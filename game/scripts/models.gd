@@ -37,6 +37,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	LV = lvl if id != "istana" else (1 if lvl < 3 else (2 if lvl < 5 else 3))
 	match id:
 		"istana": _istana(b, lvl)
+		"ladang", "kubur_cina": ModelsPlay.build(b, id, lvl)
 		"rumah": _rumah(b, lvl, variant, rng)
 		"sawah": _sawah(b)
 		"balak": _balak(b)

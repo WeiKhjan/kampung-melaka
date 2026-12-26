@@ -2,8 +2,9 @@ class_name D
 extends RefCounted
 ## Game data: resources, buildings, heroes, quests.
 
-const RES := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas"]
-const FOOD := ["padi", "ikan", "daging"]
+const RES := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat"]
+const FOOD := ["padi", "ikan", "daging"]   # raw food: always feeds everyone
+const MEAL_FEEDS := 2.0     # one cooked meal (makanan) feeds as much as this many units of raw food, and is eaten first
 const MAX_LVL := 3
 const EAT := 1.4            # food each villager eats per minute
 const LVL_OUT := [0.0, 1.0, 1.6, 2.4]
@@ -39,9 +40,9 @@ const REGROW_DAYS := 0.85   # days before an unpaved clearing grows back (about 
 const TIN_FROM := 2         # warriors after this many cost tin to equip
 const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
-const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20}
+const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["kedai", "kebun", "lombong", "balak", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "kebun", "ladang", "lombong", "balak", "pemburu", "kandang", "jeti", "sawah"]
 
 const B := {
 	"istana": {"w": 4, "d": 4, "cat": "core", "max": 5, "unique": true, "cost": {}},
@@ -56,16 +57,136 @@ const B := {
 	"kandang": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 60, "padi": 40}, "unlock": 2, "workers": 1, "cycle": 18.0, "out": {"daging": 11}, "job": "petani_f", "lim": [0, 1]},
 	"kebun": {"w": 3, "d": 2, "cat": "trade", "cost": {"kayu": 80, "emas": 40}, "unlock": 2, "workers": 2, "cycle": 20.0, "out": {"rempah": 10}, "job": "petani_f", "lim": [0, 1]},
 	"lombong": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "out": {"timah": 7}, "job": "pelombong", "ore": true, "lim": [0, 1]},
-	"kedai": {"w": 2, "d": 3, "cat": "trade", "cost": {"kayu": 150, "emas": 120}, "unlock": 3, "workers": 2, "cycle": 18.0, "in": {"rempah": 5, "padi": 5}, "out": {"emas": 32}, "job": "nyonya", "lim": [-1, 1]},
+	"kedai": {"w": 2, "d": 3, "cat": "trade", "cost": {"kayu": 150, "emas": 120}, "unlock": 3, "workers": 2, "cycle": 18.0, "in": {"rempah": 5, "padi": 5}, "out": {"emas": 32}, "job": "nyonya", "comm": "cina", "lim": [-1, 1]},
 	"pelabuhan": {"w": 3, "d": 3, "cat": "trade", "cost": {"kayu": 250, "emas": 150}, "unlock": 3, "unique": true, "water": true, "sea": true},
 	"gelanggang": {"w": 3, "d": 3, "cat": "guard", "cost": {"kayu": 120, "padi": 80, "emas": 50}, "unlock": 2, "unique": true, "troops": [0, 3, 5, 8]},
 	"menara": {"w": 1, "d": 1, "cat": "guard", "cost": {"kayu": 60, "emas": 20}, "unlock": 2, "lim": [0, 1]},
 	"pelita": {"w": 1, "d": 1, "cat": "decor", "cost": {"kayu": 5, "emas": 5}, "unlock": 1, "seri": 2, "lim": [4, 4]},
 	"kelapa": {"w": 1, "d": 1, "cat": "decor", "cost": {"emas": 8}, "unlock": 1, "seri": 2, "lim": [4, 4]},
-	"taman": {"w": 2, "d": 2, "cat": "decor", "cost": {"emas": 40}, "unlock": 2, "seri": 6, "lim": [0, 1]},
+	"taman": {"w": 2, "d": 2, "cat": "decor", "cost": {"emas": 40}, "unlock": 2, "seri": 6, "serve": {"fun": [0, 6, 9, 12]}, "lim": [0, 1]},
+	# ---- play stage: communities, production chains, services ----
+	# Keys used below (all optional):
+	#   comm    the community whose signature building this is: it welcomes that community and is staffed by them first
+	#   faith   a place of worship of that community (its ritual leader stands there; counts for faith and harmony)
+	#   any     the recipe also needs ONE of these ingredients (whichever is at hand), on top of everything under "in"
+	#   keep    goods the building keeps in stock for its own use, per level-1 (fetched from the stores by its workers)
+	#   sell    goods it sells: {resource: units per sale}; "abroad" (Chitty house) or to evening visitors (bazaar)
+	#   shift   [from, to] in fractions of a day when its workers are at their posts (default: dawn to D.WORK_END)
+	#   serve   service capacity per level: {need: [0, lvl1, lvl2, lvl3]} — how many villagers it looks after
+	#   variant a fixed model variant (the two burial grounds are one model, two menu entries; see models_play.gd)
+	#   counter finished goods a shop keeps back for its own guests instead of sending them to the stores (per level-1)
+	#   enough  the workshop rests once the stores hold this many of its product (unless a Chitty house sells the surplus)
+	#   rest    a burial ground: gives the kampung peace of mind (D.FAITH_REST)
+	#   door    where people enter, in the footprint's own coordinates (default: the middle of the front edge)
+	"rumah_panjang": {"w": 4, "d": 2, "cat": "basic", "cost": {"kayu": 90, "padi": 30}, "unlock": 2, "pop": [0, 10, 14, 18], "comm": "iban", "lim": [-1, 1]},
+	"ladang": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 25}, "unlock": 1, "workers": 2, "cycle": 18.0, "out": {"cili": 4}, "job": "petani_f", "lim": [1, 1]},
+	"tukang": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 90, "emas": 50}, "unlock": 2, "workers": 2, "cycle": 30.0, "in": {"timah": 5, "kayu": 3}, "out": {"keris": 1}, "enough": 12, "comm": "melayu", "lim": [-1, 1]},
+	"lihing": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 70, "padi": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "in": {"padi": 6}, "out": {"tuak": 5}, "enough": 80, "comm": "kadazan", "serve": {"fun": [0, 4, 5, 6]}, "lim": [-1, 1]},
+	"sinseh": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 110, "emas": 90}, "unlock": 3, "workers": 2, "cycle": 22.0, "in": {"rempah": 4}, "out": {"ubat": 4}, "enough": 40, "comm": "cina", "lim": [-2, 1]},
+	"chetti": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 180, "emas": 200}, "unlock": 5, "unique": true, "workers": 1, "cycle": 16.0, "in": {}, "sell": {"keris": 1, "tuak": 5, "ubat": 4, "rempah": 6}, "abroad": true, "out": {"emas": 30}, "comm": "india"},
+	"tabib": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 40, "emas": 10}, "unlock": 1, "workers": 1, "keep": {"ubat": 6}, "serve": {"health": [0, 10, 16, 24]}, "lim": [1, 0]},
+	"warung": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "cycle": 15.0, "in": {"padi": 4, "cili": 2}, "any": {"ikan": 3, "daging": 3}, "out": {"makanan": 8}, "counter": 8, "shift": [0.25, 0.62], "comm": "india", "serve": {"fun": [0, 8, 8, 9]}, "lim": [0, 1]},
+	"sekolah": {"w": 2, "d": 3, "cat": "town", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 1, "serve": {"learn": [0, 20, 40, 60]}, "lim": [1, 0]},
+	"balai": {"w": 4, "d": 4, "cat": "town", "cost": {"kayu": 300, "padi": 100, "emas": 250}, "unlock": 3, "unique": true, "seri": 5, "serve": {"fun": [0, 20, 30, 40]}},
+	"pasar": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 160, "emas": 120}, "unlock": 4, "unique": true, "workers": 2, "sell": {"makanan": 1, "tuak": 1, "cili": 1, "ikan": 1, "rempah": 1}, "shift": [0.42, 0.62], "serve": {"fun": [0, 20, 30, 45]}, "door": [0.51, 3.45]},
+	"hospital": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 200, "emas": 150}, "unlock": 4, "unique": true, "workers": 2, "keep": {"ubat": 12}, "serve": {"health": [0, 25, 40, 60]}},
+	"masjid": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 140, "emas": 60}, "unlock": 2, "unique": true, "faith": "melayu", "comm": "melayu", "seri": 3},
+	"kaamatan": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 120, "padi": 80}, "unlock": 2, "unique": true, "faith": "kadazan", "comm": "kadazan", "seri": 3},
+	"gawai": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 130, "padi": 60}, "unlock": 2, "unique": true, "faith": "iban", "comm": "iban", "seri": 3},
+	"tokong": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 160, "emas": 150}, "unlock": 3, "unique": true, "faith": "cina", "comm": "cina", "seri": 3},
+	"kuil": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 160, "emas": 150}, "unlock": 3, "unique": true, "faith": "india", "comm": "india", "seri": 3},
+	"kubur": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 30}, "unlock": 2, "unique": true, "variant": 0, "rest": true, "seri": 2},
+	"kubur_cina": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 60}, "unlock": 3, "unique": true, "variant": 1, "rest": true, "seri": 2},
 }
-const CATS := ["basic", "food", "trade", "guard", "decor"]
-const ORDER := ["rumah", "jalan", "balak", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman"]
+const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
+# (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
+const ORDER := ["rumah", "jalan", "balak", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
+	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "tabib", "sekolah", "balai", "pasar", "hospital",
+	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina"]
+
+# ---- the five communities ----
+# Every villager belongs to one community and wears its dress ("m" / "f" are costumes in chars.gd).
+# faith: their place of worship; leader: the ritual leader who stands there (not a villager, not a worker).
+# sig: buildings that are "something of theirs" — once one stands, newcomers of that community start to arrive.
+# tuak: whether they drink rice wine (the Malay community does not).
+const COMM := ["melayu", "cina", "india", "kadazan", "iban"]
+const COMM_INFO := {
+	"melayu": {"m": "petani", "f": "petani_f", "faith": "masjid", "leader": "imam", "sig": ["masjid", "tukang"], "tuak": false},
+	"cina": {"m": "cina", "f": "cina_f", "faith": "tokong", "leader": "tokong_sami", "sig": ["tokong", "sinseh", "kedai"], "tuak": true},
+	"india": {"m": "india", "f": "india_f", "faith": "kuil", "leader": "sami", "sig": ["kuil", "chetti", "warung"], "tuak": true},
+	"kadazan": {"m": "kadazan", "f": "kadazan_f", "faith": "kaamatan", "leader": "bobohizan", "sig": ["kaamatan", "lihing"], "tuak": true},
+	"iban": {"m": "iban", "f": "iban_f", "faith": "gawai", "leader": "lemambang", "sig": ["gawai", "rumah_panjang"], "tuak": true},
+}
+# The founding families of each place (Terrain.SITES ids). Old saves, and anywhere not listed, are Malay.
+const FOUNDERS := {"melaka": "melayu", "kinabalu": "kadazan", "langkawi": "melayu", "negara": "melayu", "rajang": "iban"}
+const ARRIVE_TOAST := 45.0  # seconds between "a newcomer has arrived" messages (the first family of a community is always announced)
+
+# ---- what the places of worship do, per level [0, 1, 2, 3] ----
+# work: Malay villagers work this much faster (and "seri" prosperity is added) · trade: ships pay this much more, and
+# the shophouse and Chitty house earn this much more · spice: spice garden and chilli plot yield · padi: paddy yield ·
+# hunt: meat per hunt · guard: warriors hit this much harder.
+const EFFECT := {
+	"masjid": {"work": [0.0, 0.05, 0.08, 0.10], "seri": [0, 4, 7, 10]},
+	"tokong": {"trade": [0.0, 0.08, 0.12, 0.16]},
+	"kuil": {"spice": [0.0, 0.10, 0.15, 0.20]},
+	"kaamatan": {"padi": [0.0, 0.10, 0.15, 0.20]},
+	"gawai": {"hunt": [0.0, 0.10, 0.15, 0.20], "guard": [0.0, 0.10, 0.15, 0.20]},
+}
+# Harmony (muhibbah): index = how many of the five communities have their place of worship standing.
+const HARMONY_HAPPY := [0, 0, 0, 8, 8, 16]   # points of happiness: a bonus at three, a bigger one at all five
+const HARMONY_SERI := [0, 0, 0, 6, 6, 15]     # prosperity, likewise
+
+# ---- needs and happiness ----
+# Six needs, each 0..1. Happiness (0..100) comes from their weighted mean (HAPPY_BASE is 50, all needs met is 100)
+# plus the harmony bonus.
+const NEEDS := ["food", "health", "faith", "learn", "fun", "safety"]
+const NEED_W := {"food": 1.0, "health": 1.0, "faith": 1.0, "learn": 0.7, "fun": 1.0, "safety": 0.8}
+const NEED_ICON := {"food": "food", "health": "health", "faith": "faith", "learn": "learn", "fun": "fun", "safety": "shield"}
+# The weighted mean of a plain hamlet (rice, fish and game in the stores, nobody to fear, nothing else) counts as
+# happiness 50, so that only real trouble - hunger, sickness, raiders - makes a kampung sad.
+const HAPPY_BASE := 0.28
+const HAPPY_WORK := 0.10    # work speed runs from -10 % (happiness 0) to +10 % (happiness 100)
+const HAPPY_TAX := 0.10     # tax likewise
+const HAPPY_GROW := 0.25    # newcomers come this much sooner (or later)
+# food variety: each kind of raw food in the stores, chilli, and above all cooked meals
+const VARIETY_RAW := 0.15   # per kind of raw food in stock (three kinds)
+const VARIETY_CILI := 0.10
+const MEAL_FULL := 0.25      # the cooked-meal part of the food need is full when a quarter of what is eaten is cooked
+const VARIETY_MEAL := 0.45  # for cooked meals from the warung (see MEAL_FULL)
+# health: a healthy kampung starts at HEALTH_BASE; healers add up to HEALTH_CARE (capacity / villagers); medicine in
+# stock adds HEALTH_UBAT; every sick villager takes away HEALTH_SICK times their share of the people
+const HEALTH_BASE := 0.4
+const HEALTH_CARE := 0.4
+const HEALTH_UBAT := 0.2
+const HEALTH_SICK := 2.0
+const SICK_CHECK := 25.0    # seconds between chances that someone falls ill
+const SICK_RATE := 0.012    # chance per check and per villager, times (1.3 - health)
+const SICK_HOME := 110.0    # seconds resting at home with no healer...
+const SICK_TABIB := 60.0    # ...on the healer's couch...
+const SICK_WARD := 40.0     # ...in an infirmary bed
+const SICK_UBAT := 0.5      # one dose of medicine cuts what is left of the cure to this share
+# faith: the share of villagers whose own community has its place of worship (x FAITH_SHARE), plus FAITH_REST when
+# a burial ground gives the families somewhere to remember their dead
+const FAITH_SHARE := 0.9
+const FAITH_REST := 0.1
+# fun: places for the evening (D.B "serve" fun) against villagers, plus FUN_TUAK when rice wine is in the stores
+# (scaled by the share of villagers who drink it)
+const FUN_PLACES := 0.85
+const FUN_TUAK := 0.15
+# safety: warriors (x1, +KERIS_ATK when they carry a keris), towers (0.5 + 0.5 per level) and the two fighting heroes,
+# against a threat that grows with the palace: THREAT[palace level]; no threat, no worry
+const THREAT := [0, 0, 4, 6, 8, 10]
+const KERIS_ATK := 0.25     # a warrior with a keris hits this much harder
+# ---- shops and carriers ----
+const CARRY := 24.0         # the most a villager carries when fetching ingredients
+const WARUNG_PRICE := 2.0   # gold a guest pays for a meal at the warung
+const PASAR_MARKUP := 1.5   # the night bazaar sells at this many times the ship price
+const PASAR_STOCK := 8.0    # units of each good a bazaar keeps on its tables at level 1
+const CHETTI_MARKUP := 1.3  # the Chitty merchant sells abroad at this many times the ship price (+0.1 per level above 1)
+# what the Chitty merchant leaves in the stores: only the surplus above this is sold abroad
+const CHETTI_KEEP := {"keris": 6.0, "tuak": 30.0, "ubat": 30.0, "rempah": 150.0}
+# what a full ship pays for one unit (gold); the bazaar and the Chitty house build on these
+const PRICE := {"rempah": 3.2, "timah": 3.0, "daging": 1.1, "ikan": 0.8, "padi": 0.55, "kayu": 0.45, "cili": 0.9, "makanan": 1.6, "tuak": 2.4, "keris": 26.0, "ubat": 4.0}
 
 # Requirements to raise the palace to level index+1
 const ISTANA := [
@@ -116,6 +237,22 @@ const QUESTS := [
 	["q_army", "troops", "", 6, {"emas": 300}],
 	["q_rich", "have", "emas", 2000, {"rempah": 200}],
 	["q_ist5", "istana", "", 5, {"emas": 2000}],
+	# ---- chapter two: the communities, the workshops and the evening ----
+	# new kinds of check: "sig" (signature buildings of any community), "comm" (communities living here),
+	# "faith" (places of worship standing), "happy" (happiness)
+	["q_sig", "sig", "", 1, {"emas": 60, "padi": 60}],
+	["q_comm2", "comm", "", 2, {"emas": 80}],
+	["q_ladang", "build", "ladang", 1, {"kayu": 60}],
+	["q_meal", "stat", "meals", 20, {"emas": 100}],
+	["q_tabib", "build", "tabib", 1, {"emas": 60}],
+	["q_sekolah", "build", "sekolah", 1, {"emas": 80}],
+	["q_faith", "faith", "", 1, {"emas": 120}],
+	["q_keris", "stat", "keris", 2, {"emas": 150}],
+	["q_balai", "build", "balai", 1, {"emas": 200}],
+	["q_harmony3", "faith", "", 3, {"emas": 300}],
+	["q_pasar", "build", "pasar", 1, {"emas": 200}],
+	["q_happy", "happy", "", 70, {"emas": 400}],
+	["q_harmony5", "faith", "", 5, {"emas": 1500}],
 ]
 
 static func size(id: String) -> Vector2i:
@@ -153,6 +290,38 @@ static func homeless_secs() -> float:
 
 static func is_store(id: String) -> bool:
 	return id in STORES
+
+## When a building's workers are at their posts: [from, to] in fractions of a day (the sky's clock).
+static func shift(id: String) -> Array:
+	return B[id].get("shift", [WAKE_AT, WORK_END])
+
+## Share of a day its workers are at their posts.
+static func shift_frac(id: String) -> float:
+	var s := shift(id)
+	return fposmod(float(s[1]) - float(s[0]), 1.0)
+
+## True at time t (0..1) for a building's shift.
+static func in_shift(id: String, t: float) -> bool:
+	var s := shift(id)
+	var a := float(s[0])
+	var b := float(s[1])
+	return (t >= a and t < b) if a <= b else (t >= a or t < b)
+
+## How many villagers a building looks after for a need at a level (0 if it does not serve that need).
+static func serve(id: String, need: String, lvl: int) -> int:
+	var sv: Dictionary = B[id].get("serve", {})
+	return int((sv[need] as Array)[lvl]) if sv.has(need) else 0
+
+## What a place of worship gives at a level: {effect: amount} (see EFFECT).
+static func effects(id: String, lvl: int) -> Dictionary:
+	var out := {}
+	for k: String in EFFECT.get(id, {}):
+		out[k] = (EFFECT[id][k] as Array)[lvl]
+	return out
+
+## The community that founds a kampung at a place (Terrain.SITES id).
+static func founder(site: String) -> String:
+	return FOUNDERS.get(site, "melayu")
 
 static func slots(id: String, lvl: int) -> int:
 	var base := int(B[id].get("workers", 0))

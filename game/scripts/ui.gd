@@ -1896,7 +1896,7 @@ func _reveal() -> void:
 ## Happiness, needs, communities and harmony as rows of picture + bar / number, from the game's town_rows();
 ## until the game has that: people, food, idle hands, warriors, prosperity, tax.
 func open_town() -> void:
-	_open("town", "%s · %s" % [site_name(), L.t("era%d" % g.istana_lvl())], "people")
+	_open("town", site_name(), "people")   # the era is already in the top bar; a long title pushed the sheet off screen
 	var holder := vbox(0)
 	sheet_body.add_child(holder)
 	var last := [""]
