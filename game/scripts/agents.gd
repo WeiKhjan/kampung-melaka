@@ -73,6 +73,7 @@ class Unit:
 	var sl := 0.0             # height above the ground as drawn (follows `lift` smoothly)
 	var off := Vector2.ZERO   # sidestep, drawn only
 	var near := false         # close to the camera while it is zoomed in: gets sounds, glances and sidesteps
+	var seen := true         # somewhere in the picture
 	var sph := -1.0           # phase of the animation when last seen (for its sounds)
 	var worn := ""            # what the hands were last dressed for
 	var worn_b: Life.Beat
@@ -711,12 +712,19 @@ func _tick(dt: float) -> void:
 ## Who is close enough to the camera to deserve the finer things: sounds, glances, stepping aside.
 func _survey(dt: float) -> void:
 	_near_r = -1.0
+	var view := 1e9          # squared radius of the ground in the picture, with a margin
+	var mid := Vector2.ZERO
+	if rig != null and rig.cam != null:
+		var sz := rig.vp_size()
+		mid = Vector2(rig.target.x, rig.target.z)
+		view = pow(rig.cam.size * maxf(1.35, 0.6 * sz.x / maxf(sz.y, 1.0)) + 1.5, 2.0)
 	if rig != null and rig.zoom < 11.0:
 		_near_at = Vector2(rig.target.x, rig.target.z)
 		_near_r = pow(rig.zoom * 0.85 + 0.8, 2.0)
 	_crowd.clear()
 	for l: Array[Unit] in _everyone:
 		for u: Unit in l:
+			u.seen = u.pos.distance_squared_to(mid) < view
 			u.near = u.node.visible and u.pos.distance_squared_to(_near_at) < _near_r
 			if u.near:
 				_crowd.append(u)
@@ -878,7 +886,7 @@ func _animate(u: Unit, dt: float) -> void:
 	else:
 		if u.sl != u.lift:
 			u.sl = move_toward(u.sl, u.lift, dt * 1.1)
-		if not HEADLESS and u.node.visible:
+		if not HEADLESS and u.node.visible and u.seen:   # nobody poses out of the picture
 			if g.sky.raining and (u.anim == "walk" or u.anim == "stroll") and u.role != "clergy" and u.role != "lanun" and not (u.state in BEATING):
 				u.anim = "rain_walk"
 			_dress(u)
