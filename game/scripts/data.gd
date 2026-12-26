@@ -5,6 +5,7 @@ extends RefCounted
 const RES := ["padi", "ikan", "daging", "kayu", "rempah", "emas"]
 const FOOD := ["padi", "ikan", "daging"]
 const MAX_LVL := 3
+const EAT := 1.4            # food each villager eats per minute
 const LVL_OUT := [0.0, 1.0, 1.6, 2.4]
 
 const B := {
@@ -22,7 +23,7 @@ const B := {
 	"pelabuhan": {"w": 3, "d": 3, "cat": "trade", "cost": {"kayu": 250, "emas": 150}, "unlock": 3, "unique": true, "water": true, "sea": true},
 	"gelanggang": {"w": 3, "d": 3, "cat": "guard", "cost": {"kayu": 120, "padi": 80, "emas": 50}, "unlock": 2, "unique": true, "troops": [0, 3, 5, 8]},
 	"menara": {"w": 1, "d": 1, "cat": "guard", "cost": {"kayu": 60, "emas": 20}, "unlock": 2, "lim": [0, 1]},
-	"jalan": {"w": 1, "d": 1, "cat": "decor", "cost": {"kayu": 2}, "unlock": 1, "max": 1, "seri": 0, "lim": [200, 0]},
+	"jalan": {"w": 1, "d": 1, "cat": "decor", "cost": {"kayu": 2}, "unlock": 1, "seri": 0, "lim": [200, 0]},
 	"pelita": {"w": 1, "d": 1, "cat": "decor", "cost": {"kayu": 5, "emas": 5}, "unlock": 1, "seri": 2, "lim": [4, 4]},
 	"kelapa": {"w": 1, "d": 1, "cat": "decor", "cost": {"emas": 8}, "unlock": 1, "seri": 2, "lim": [4, 4]},
 	"taman": {"w": 2, "d": 2, "cat": "decor", "cost": {"emas": 40}, "unlock": 2, "seri": 6, "lim": [0, 1]},
@@ -96,7 +97,7 @@ static func cost(id: String, lvl: int) -> Dictionary:
 	var out := {}
 	for k: String in base:
 		out[k] = int(round(float(base[k]) * (1.2 + lvl * 1.3) / 5.0)) * 5
-	out["emas"] = int(out.get("emas", 0)) + 25 * lvl * lvl
+	out["emas"] = int(out.get("emas", 0)) + (3 if id == "jalan" else (10 if B[id]["cat"] == "decor" else 25)) * lvl * lvl
 	return out
 
 ## How many of a building the settlement may have at a palace level (-1 = not yet).

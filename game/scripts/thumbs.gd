@@ -49,6 +49,21 @@ func _icon_mesh(key: String) -> Mesh:
 			b.box(0.1, 0.7, 0.1, 0, 0, 0, Color(0.9, 0.9, 0.95), MB.GOLD, Vector3(0, 0, 0.6))
 	return b.build()
 
+## Scale and centre a model so that it exactly fills its cell as the camera sees it.
+func _fit(key: String, mi: MeshInstance3D, fill: float) -> Array:
+	var basis := Basis.looking_at(-CamRig.DIR.normalized(), Vector3.UP)
+	var bb := mi.mesh.get_aabb()
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for k in 8:
+		var c := bb.position + bb.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
+		var q := Vector2(c.dot(basis.x), c.dot(basis.y))
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var mid := (lo + hi) * 0.5
+	var s := fill / maxf(maxf(hi.x - lo.x, hi.y - lo.y), 1.2)
+	return [key, mi, s, -(basis.x * mid.x + basis.y * mid.y)]
+
 func _viewport(px: int, cells: int, items: Array) -> SubViewport:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(px, px)
@@ -109,15 +124,7 @@ func build() -> void:
 		for lv in range(1, maxl + 1):
 			var mi := MeshInstance3D.new()
 			mi.mesh = Models.mesh(id, lv, 0)
-			var span := maxf(maxf(w, d) * 1.12, 2.0)
-			var off := Vector3(-w * 0.5, -0.55, -d * 0.5)
-			if id in ["junk", "dhow"]:
-				span = 3.4
-				off = Vector3(0, -0.7, 0)
-			if id in ["pelita", "kelapa", "menara"]:
-				span = 3.0 if id != "pelita" else 1.6
-				off = Vector3(-0.5, -1.2 if id != "pelita" else -0.55, -0.5)
-			big.append(["%s%d" % [id, lv], mi, 0.84 / span, off])
+			big.append(_fit("%s%d" % [id, lv], mi, 0.9))
 	var vp1 := _viewport(2048, 8, big)
 	# small icons and portraits
 	var small: Array = []

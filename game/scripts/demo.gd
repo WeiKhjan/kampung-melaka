@@ -146,30 +146,45 @@ static func bot(m: Node, dt: float) -> void:
 	var q := g.quest_id()
 	var kind: String = (D.QUESTS[g.quest] as Array)[1] if q != "" else ""
 	var argq = (D.QUESTS[g.quest] as Array)[2] if q != "" else ""
+	# what the current goal costs: nothing else may dip into it
+	var ist := g.find("istana")
+	var goal: Dictionary = D.cost("istana", ist.lvl)
+	if kind == "build" and g.count(argq) == 0:
+		goal = D.cost(argq, 0)
+	# a goal that does not fit in the stores yet means: more granaries first
+	var short := false
+	for k: String in goal:
+		if k != "emas" and float(goal[k]) > g.cap:
+			short = true
+	if short:
+		goal = {}
+		if not try_build(g, "gudang"):
+			for b in g.blds:
+				if b.id == "gudang" and g.upgrade_reason(b) == "":
+					g.upgrade(b)
+					break
+	var spare := func(c: Dictionary) -> bool:
+		for k: String in c:
+			if float(g.res[k]) < float(c[k]) + float(goal.get(k, 0)):
+				return false
+		return true
 	# keep everyone fed and housed
 	var per_min := 0.0
 	for b in g.blds:
 		var r := g.rate(b)
 		for k: String in D.FOOD:
 			per_min += float(r.get(k, 0.0))
-	if per_min < g.pop * 0.45 * 1.6 + 2.0:
+	if per_min < g.pop * D.EAT * 1.25 + 2.0:
 		if not try_build(g, "sawah"):
 			if not try_build(g, "jeti"):
 				try_build(g, "kandang")
-	if g.pop >= g.pop_cap - 1:
-		var grown := false
-		if g.count("rumah") >= 7:
-			for b in g.blds:
-				if b.id == "rumah" and g.upgrade_reason(b) == "":
-					g.upgrade(b)
-					grown = true
-					break
-		if not grown:
-			try_build(g, "rumah")
+	var pop_goal := int((D.ISTANA[mini(ist.lvl + 1, 5)] as Dictionary).get("pop", 0)) + 6
+	if g.pop >= g.pop_cap - 1 and (g.pop < pop_goal or g.free_pop == 0) and spare.call(D.cost("rumah", 0)):
+		try_build(g, "rumah")
 	if g.free_pop >= 2:
-		var caps := {"balak": 2, "sawah": 4, "kebun": 3, "jeti": 2, "kedai": 2, "kandang": 2}
+		var caps := {"balak": 4, "sawah": 4, "kebun": 3, "jeti": 2, "kedai": 2, "kandang": 2}
 		for id: String in caps:
-			if g.count(id) < int(caps[id]) and try_build(g, id):
+			if g.count(id) < int(caps[id]) and (id == "balak" or spare.call(D.cost(id, 0))) and try_build(g, id):
 				break
 	match kind:
 		"build":
@@ -191,26 +206,17 @@ static func bot(m: Node, dt: float) -> void:
 			for k in (g.ship["deals"] as Array).size():
 				if not (g.ship["deals"] as Array)[k]["give"].has("emas"):
 					g.do_deal(k)
-	# upgrades: the palace first, then whatever is affordable with some reserve left
-	var ist := g.find("istana")
+	# upgrades: the palace first, then whatever leaves the goal affordable (lumber camps before the rest)
 	if g.upgrade_reason(ist) == "":
 		g.upgrade(ist)
-	elif g.pop < int((D.ISTANA[mini(ist.lvl + 1, 5)] as Dictionary).get("pop", 0)) and g.pop >= g.pop_cap:
-		if not try_build(g, "rumah"):
-			for b in g.blds:
-				if b.id == "rumah" and g.upgrade_reason(b) == "":
-					g.upgrade(b)
-					break
-	var want: Dictionary = D.cost("istana", ist.lvl)
-	for b in g.blds:
+	var order: Array = g.blds.duplicate()
+	order.sort_custom(func(a: Game.Bld, b: Game.Bld) -> bool: return (a.id == "balak") and (b.id != "balak"))
+	for b: Game.Bld in order:
 		if b.id == "istana" or g.upgrade_reason(b) != "":
 			continue
-		var c := D.cost(b.id, b.lvl)
-		var ok := true
-		for k: String in c:
-			if float(g.res[k]) < float(c[k]) + float(want.get(k, 0)) * (0.0 if kind == "stat" and argq == "upgrades" else 0.6):
-				ok = false
-		if ok:
+		if b.id == "rumah" and g.pop < g.pop_cap - 1:
+			continue
+		if (kind == "stat" and argq == "upgrades") or spare.call(D.cost(b.id, b.lvl)):
 			g.upgrade(b)
 			break
 	if g.troops < g.troop_cap and float(g.res["emas"]) > 400:

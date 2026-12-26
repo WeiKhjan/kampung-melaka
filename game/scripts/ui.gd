@@ -585,7 +585,7 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 		out.append(L.t("s_store", [def["store"][lvl]]))
 	if def.has("troops"):
 		out.append(L.t("s_troops", [def["troops"][lvl]]))
-	if def.has("seri"):
+	if def.has("seri") and int(def["seri"]) > 0:
 		out.append(L.t("s_seri", [int(def["seri"]) * lvl]))
 	if def.has("cycle"):
 		var parts: PackedStringArray = []

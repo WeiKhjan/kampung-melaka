@@ -121,6 +121,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 
 func new_game() -> void:
 	for b in blds.duplicate():
+		_unseat(b)
 		_remove_node(b)
 	blds.clear()
 	occ.clear()
@@ -347,7 +348,11 @@ func upgrade_reason(b: Bld) -> String:
 			return L.t("need_pop", [req["pop"]])
 	elif b.lvl + 1 > istana_lvl():
 		return L.t("need_istana", [b.lvl + 1])
-	if not afford(D.cost(b.id, b.lvl)):
+	var c := D.cost(b.id, b.lvl)
+	for k: String in c:
+		if k != "emas" and float(c[k]) > cap:
+			return L.t("need_store")
+	if not afford(c):
 		return L.t("not_enough")
 	return ""
 
@@ -403,6 +408,7 @@ func recompute() -> void:
 			var t := Vector2i(ii, jj)
 			grid.set_point_solid(t, not terrain.walkable(ii, jj) or is_solid(t))
 	var perigi: Array[Bld] = []
+	var paved := 0
 	for b in blds:
 		var def: Dictionary = D.B[b.id]
 		if def.has("pop"):
@@ -417,6 +423,9 @@ func recompute() -> void:
 			perigi.append(b)
 		if b.id == "istana":
 			seri += (b.lvl - 1) * 3
+		if b.id == "jalan":
+			paved += b.lvl - 1
+	seri += paved / 4
 	troops = mini(troops, troop_cap) if troop_cap > 0 else 0
 	pop = maxi(pop, 1)
 	var avail := pop - troops
@@ -618,7 +627,7 @@ func _process(dt: float) -> void:
 			add("emas", n, find("istana").center() + Vector3(0, 2.2, 0))
 			changed.emit()
 	# food
-	_food_acc += pop * 0.45 / 60.0 * dt
+	_food_acc += pop * D.EAT / 60.0 * dt
 	if _food_acc >= 1.0:
 		var need := floorf(_food_acc)
 		_food_acc -= need
@@ -771,7 +780,7 @@ func load_game() -> bool:
 			if b.id == "pemburu":
 				gain["daging"] = float(gain.get("daging", 0.0)) + b.workers * 5.0 * float(D.LVL_OUT[b.lvl]) * away / 60.0 * 0.5
 		gain["emas"] = float(gain.get("emas", 0.0)) + tax_rate() * away / 60.0 * 0.5
-		var eaten := pop * 0.45 * away / 60.0 * 0.5
+		var eaten := pop * D.EAT * away / 60.0 * 0.5
 		gain["padi"] = float(gain.get("padi", 0.0)) - eaten
 		offline_gain = {}
 		for k: String in gain:

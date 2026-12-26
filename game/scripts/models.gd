@@ -56,7 +56,17 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 			Props.coconut_palm(b, rng, 2.3 + 0.3 * lvl)
 			b.reset()
 		"taman": _taman(b, rng)
-		"jalan": b.box(0.98, 0.035, 0.98, 0.5, 0.0, 0.5, Color(0.72, 0.68, 0.6), MB.STONE, Vector3.ZERO, 0.0)
+		"jalan":
+			# river cobbles, then dressed flagstones with a kerb, then red Melaka laterite with a gilded kerb
+			if lvl == 1:
+				b.box(0.98, 0.035, 0.98, 0.5, 0.0, 0.5, Color(0.72, 0.68, 0.6), MB.STONE, Vector3.ZERO, 0.0)
+			else:
+				var body := Color(0.8, 0.77, 0.7) if lvl == 2 else Color(0.74, 0.4, 0.3)
+				var kerb := Color(0.56, 0.52, 0.46) if lvl == 2 else Color(0.86, 0.68, 0.3)
+				b.box(1.0, 0.04, 1.0, 0.5, 0.0, 0.5, kerb, MB.COL if lvl == 2 else MB.GOLD, Vector3.ZERO, 0.0)
+				b.box(0.84, 0.05, 0.84, 0.5, 0.0, 0.5, body, MB.STONE if lvl == 2 else MB.TILE, Vector3.ZERO, 0.0)
+				if lvl == 3:
+					b.box(0.26, 0.055, 0.26, 0.5, 0.0, 0.5, Color(0.93, 0.9, 0.82), MB.COL, Vector3(0, PI * 0.25, 0), 0.0)
 		"junk": _junk(b)
 		"dhow": _dhow(b)
 		"lanun": _lanun_boat(b)
