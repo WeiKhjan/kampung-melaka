@@ -5,10 +5,11 @@ render_mode cull_back, diffuse_burley;
 // noise_tex: R soft noise, G distance to the edge of a pebble-like cell, BA slope of R
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 global uniform float night_glow;
+uniform vec3 strata = vec3(1.0);   // tint of the soil and rock layers at the cut edge
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
-vec3 strata(out float shine) {
+vec3 soil(out float shine) {
 	float run = wp.x + wp.z;
 	vec4 w = texture(noise_tex, vec2(run * 0.045, 0.31));
 	vec4 g = texture(noise_tex, vec2(run * 0.21, wp.y * 0.55));
@@ -26,7 +27,7 @@ vec3 strata(out float shine) {
 	c = mix(c, vec3(0.44, 0.38, 0.31) * (0.7 + s.r * 0.6), gravel * stone);
 	float shale = smoothstep(-2.4, -2.46, y);
 	c = mix(c, vec3(0.2, 0.19, 0.2) * (0.75 + 0.5 * step(0.5, fract(y * 5.5)) * 0.5 + g.r * 0.3), shale);
-	c *= 0.72 + g.r * 0.56;
+	c *= (0.72 + g.r * 0.56) * strata;
 	c *= mix(1.0, 0.62, smoothstep(-2.6, -3.4, wp.y));
 	shine = 0.05;
 	return c;
@@ -37,7 +38,7 @@ void fragment() {
 	float rough = 0.95;
 	float spec = 0.1;
 	if (COLOR.a < 0.5) {
-		c = strata(spec);
+		c = soil(spec);
 	} else {
 		vec2 p = wp.xz;
 		float wd = UV2.x;

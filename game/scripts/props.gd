@@ -519,6 +519,365 @@ static func shrine_stone(b: MB, rng: RandomNumberGenerator) -> void:
 	b.sway = 0.0
 	_boulder(b, -0.36, -0.04, 0.2, Vector3(0.12, 0.13, 0.1), st, rng, 0.8, 5)
 
+# ---------- landmarks and plants of the other settling places ----------
+
+## One flat-shaded triangle facing away from `inside`.
+static func _facet(b: MB, p0: Vector3, p1: Vector3, p2: Vector3, col: Color, inside: Vector3) -> void:
+	var f := b.solid
+	var n := (p1 - p0).cross(p2 - p0).normalized()
+	if n.dot((p0 + p1 + p2) / 3.0 - inside) < 0.0:
+		n = -n
+	var i0 := f.v.size()
+	for p: Vector3 in [p0, p1, p2]:
+		f.v.append(b.base * p); f.n.append((b.base.basis * n).normalized())
+		f.c.append(Color(col.r, col.g, col.b, 1.0)); f.uv.append(Vector2(p.x + p.z, p.y)); f.uv2.append(Vector2.ZERO)
+	b._face(f, i0, i0 + 1, i0 + 2)
+
+## Light forest tree for thick jungle: a trunk under four leaf masses (about 340 triangles).
+static func canopy(b: MB, rng: RandomNumberGenerator, h := 2.8, hue := 0.0) -> void:
+	var bark := _g("93795c")
+	b.lathe(PackedVector2Array([Vector2(0.17, 0), Vector2(0.09, h * 0.2), Vector2(0.07, h * 0.7)]), 0, -0.04, 0, bark, MB.COL, 5, Vector3.ZERO, 0.45)
+	var hh := 0.28 + hue
+	var pal := [_tone(Color.from_hsv(hh + 0.04, 0.72, 0.2)), _tone(Color.from_hsv(hh, 0.64, 0.47)), _tone(Color.from_hsv(hh - 0.04, 0.58, 0.68))]
+	var turn := _r(rng, 0, TAU)
+	b.sway = 0.45
+	for i in 4:
+		var a := turn + TAU * i / 3.0
+		var rr := h * _r(rng, 0.2, 0.26) if i < 3 else 0.0
+		var cr := h * (_r(rng, 0.2, 0.25) if i < 3 else 0.25)
+		_mass(b, Vector3(cos(a) * rr, h * (_r(rng, 0.64, 0.76) if i < 3 else 0.86), sin(a) * rr), Vector3(cr * 1.1, cr * 0.8, cr * 1.1), 28 if i < 3 else 36, h * 0.125, pal, h * 0.5, h * 1.05, rng, 5)
+	b.sway = 0.0
+
+## Nepenthes rajah, the great pitcher plant of Kinabalu: a rosette of straps round squat red pitchers with lids.
+static func pitcher(b: MB, rng: RandomNumberGenerator) -> void:
+	b.sway = 0.35
+	for i in 9:
+		var a := TAU * i / 9.0 + _r(rng, -0.2, 0.2)
+		var d := Vector3(cos(a), 0, sin(a))
+		var m := d * 0.2 + Vector3.UP * _r(rng, 0.14, 0.24)
+		_leaf(b, Vector3(0, 0.03, 0), m, Vector3(-d.z, 0, d.x) * 0.05, Vector3.UP, _g("568a34"), _g("93bb48"), 0.6)
+		_leaf(b, m - d * 0.03, m + d * 0.2 - Vector3.UP * 0.05, Vector3(-d.z, 0, d.x) * 0.055, (Vector3.UP + d * 0.4).normalized(), _g("93bb48"), _g("c4cf5a"), 0.3)
+	b.sway = 0.0
+	for i in 3:
+		var a := TAU * i / 3.0 + _r(rng, -0.3, 0.3)
+		var x := cos(a) * 0.27
+		var z := sin(a) * 0.27
+		var s := _r(rng, 0.85, 1.25)
+		var c := _vary(_g("b23a2c"), rng, 0.12)
+		b.lathe(PackedVector2Array([Vector2(0.035, 0), Vector2(0.085, 0.07), Vector2(0.075, 0.15), Vector2(0.095, 0.2), Vector2(0.05, 0.19), Vector2(0.04, 0.12)]), x, 0.0, z, c, MB.GLAZE, 7, Vector3(0.12, 0, 0), 0.45)
+		_leaf(b, Vector3(x - 0.03, 0.2, z - 0.09), Vector3(x + 0.02, 0.33 * s, z + 0.05), Vector3(0.075, 0, 0), Vector3(0.2, 1, 0.4).normalized(), _g("8c2f24"), _g("e08a4a"), 0.55)
+
+## Young rice standing on a terrace.
+static func paddy_tuft(b: MB, rng: RandomNumberGenerator) -> void:
+	b.sway = 0.7
+	for i in 6:
+		var a := TAU * i / 6.0 + _r(rng, -0.4, 0.4)
+		var d := Vector3(cos(a), 0, sin(a))
+		_leaf(b, d * 0.02, d * _r(rng, 0.06, 0.12) + Vector3.UP * _r(rng, 0.17, 0.25), Vector3(-d.z, 0, d.x) * 0.02, Vector3(d.x * 0.25, 1, d.z * 0.25), _g("5f9a34"), _vary(_g("cfd65a"), rng, 0.1), 0.35)
+	b.sway = 0.0
+
+## The summits of Kinabalu, west to east: x, z, height, half width, half depth, sharpness (below 1 = horn, above 1 = dome).
+const PEAKS := [
+	[4.6, 1.8, 8.6, 1.5, 1.3, 1.2],     # western shoulder
+	[6.4, 2.1, 10.9, 1.5, 1.4, 0.85],   # South Peak, the leaning horn
+	[8.2, 1.5, 11.3, 1.25, 1.2, 1.9],   # St John's Peak
+	[10.2, 1.3, 12.6, 1.7, 1.4, 1.25],  # Low's Peak
+	[11.9, 1.5, 11.3, 0.72, 0.9, 1.5],  # Ugly Sister
+	[12.95, 1.5, 12.2, 0.42, 0.7, 1.7], # the two Donkey Ears
+	[13.7, 1.6, 11.7, 0.36, 0.62, 1.7],
+	[15.8, 1.6, 10.9, 1.1, 1.1, 1.1],   # eastern plateau across the gully
+	[16.9, 1.6, 10.0, 0.62, 0.9, 1.5],
+	[17.9, 1.7, 9.1, 0.95, 1.0, 1.0],
+]
+static func granite_h(x: float, z: float) -> float:
+	var wob := 0.32 * sin(x * 2.1) + 0.2 * sin(x * 5.3)
+	# a tilted slab, buttressed below
+	var h := 8.9 * smoothstep(4.95 + wob * 0.6, 1.2 + wob * 0.3, z) * smoothstep(1.6, 5.2, x) * smoothstep(21.6, 16.4, x)
+	h += 0.45 * absf(sin(x * 1.7 + z * 0.4)) * smoothstep(4.6, 3.0, z) * smoothstep(1.4, 2.6, z)
+	h -= 2.2 * smoothstep(0.55, 0.1, absf(x - 14.6 - (z - 1.5) * 0.3)) * smoothstep(5.0, 3.0, z)   # Low's Gully
+	for p: Array in PEAKS:
+		var d := Vector2((x - p[0]) / p[3], (z - p[1]) / p[4]).length()
+		if d < 1.35:
+			h = maxf(h, p[2] - (p[2] - 7.4) * pow(d, p[5]))
+	return h - 1.1 * smoothstep(0.55, 0.12, absf(x - 6.35 - z * 0.31)) * smoothstep(1.2, 1.9, z)   # gully of the cascade
+
+## Gunung Kinabalu above the tree line: bare grey granite, streaked by rain, under its saw-tooth skyline.
+static func granite(b: MB, rng: RandomNumberGenerator) -> void:
+	var st := 0.21
+	var nx := int(20.4 / st)
+	var nz := 24
+	var pts: Array[Vector3] = []
+	var streak := PackedFloat32Array()
+	for a in nx + 1:
+		streak.append(rng.randf())
+	for c in nz + 1:
+		for a in nx + 1:
+			var x := 1.4 + a * st + (_r(rng, -0.07, 0.07) if a > 0 and a < nx else 0.0)
+			var z := 0.12 + c * st + (_r(rng, -0.07, 0.07) if c > 0 else 0.0)
+			pts.append(Vector3(x, granite_h(x, z) * (0.0 if c == 0 else 1.0) + _r(rng, -0.05, 0.05), z))
+	var lite := _g("d8d0c2")
+	var mid := _g("aca59b")
+	var dark := _g("6f6b68")
+	var rust := _g("a98f74")
+	var moss := _g("5b7440")
+	for c in nz:
+		for a in nx:
+			var q := [pts[c * (nx + 1) + a], pts[c * (nx + 1) + a + 1], pts[(c + 1) * (nx + 1) + a + 1], pts[(c + 1) * (nx + 1) + a]]
+			if maxf(maxf(q[0].y, q[1].y), maxf(q[2].y, q[3].y)) < 0.8:
+				continue
+			for t: Array in ([[0, 1, 2], [0, 2, 3]] if (a + c) % 2 == 0 else [[0, 1, 3], [1, 2, 3]]):
+				var p0: Vector3 = q[t[0]]
+				var p1: Vector3 = q[t[1]]
+				var p2: Vector3 = q[t[2]]
+				var n := (p1 - p0).cross(p2 - p0).normalized()
+				var up := absf(n.y)
+				var m := (p0 + p1 + p2) / 3.0
+				var col := mid.lerp(lite, smoothstep(0.25, 0.75, up) * 0.8 + rng.randf() * 0.25)
+				col = col.lerp(dark, smoothstep(0.55, 0.15, up) * (0.25 + 0.65 * smoothstep(0.45, 0.8, streak[a])))   # water stains run down the walls
+				col = col.lerp(rust, smoothstep(0.7, 0.95, streak[(a * 7) % nx]) * 0.35)
+				col = col.lerp(moss, smoothstep(6.0, 3.6, m.y + rng.randf() * 1.6) * smoothstep(0.1, 0.4, up) * 0.85)
+				_facet(b, p0, p1, p2, col, m - Vector3(0, 5.0, 0.8))
+
+## Limestone stack of Langkawi: fluted grey walls, a wave-cut notch at the waterline, forest on its crown.
+static func karst(b: MB, rng: RandomNumberGenerator, r := 0.8, h := 3.0, notch := true) -> void:
+	var seg := 15
+	var prof := [[0.0, 0.8], [0.05, 0.76], [0.1, 1.04], [0.22, 1.02], [0.38, 1.03], [0.54, 0.92], [0.7, 0.88], [0.83, 0.72], [0.93, 0.48]] if notch else [[0.0, 1.15], [0.1, 1.1], [0.24, 1.02], [0.4, 1.0], [0.56, 0.9], [0.71, 0.84], [0.84, 0.68], [0.94, 0.44]]
+	var flute := PackedFloat32Array()
+	var tone := PackedFloat32Array()
+	var spin := _r(rng, 0, TAU)
+	for s in seg:
+		flute.append((1.15 if s % 3 == 0 else (0.82 if s % 3 == 1 else 0.98)) * _r(rng, 0.88, 1.12))
+		tone.append(rng.randf())
+	var lean := Vector3(_r(rng, -0.12, 0.12), 0, _r(rng, -0.12, 0.12)) * h
+	var pts: Array[Vector3] = []
+	for e: Array in prof:
+		for s in seg:
+			var a := spin + TAU * s / seg
+			var k: float = r * float(e[1]) * lerpf(flute[s], 1.0, float(e[0]) * 0.35) * _r(rng, 0.9, 1.08)
+			pts.append(Vector3(cos(a) * k, h * float(e[0]) * _r(rng, 0.96, 1.04), sin(a) * k) + lean * float(e[0]))
+			if e[0] > 0.12:
+				pts[-1].y += h * _r(rng, -0.05, 0.05)   # broken ledges
+	var top := Vector3(0, h, 0) + lean
+	var pale := _g("d9d2c2")
+	var grey := _g("a39e94")
+	var dark := _g("5f5d58")
+	var rust := _g("c08a5a")
+	var moss := _g("6d8746")
+	for ri in prof.size():
+		for s in seg:
+			var s1 := (s + 1) % seg
+			var y := float(prof[ri][0])
+			var col := grey.lerp(pale, tone[s] * 0.7 + rng.randf() * 0.3)
+			col = col.lerp(dark, 0.6 * smoothstep(0.6, 0.85, tone[(s * 3) % seg]) + (0.75 if notch and ri <= 1 else 0.0) * 0.7)
+			col = col.lerp(rust, 0.4 * smoothstep(0.7, 0.9, tone[(s * 5 + 2) % seg]))
+			if ri == prof.size() - 1:
+				_facet(b, pts[ri * seg + s], pts[ri * seg + s1], top, _g("6f8a48"), top * 0.5)
+				continue
+			var mid := lean * y + Vector3(0, h * (y + 0.05), 0)
+			var p0 := pts[ri * seg + s]
+			var p1 := pts[ri * seg + s1]
+			var p2 := pts[(ri + 1) * seg + s1]
+			var p3 := pts[(ri + 1) * seg + s]
+			if ri >= 4 and rng.randf() < 0.3:
+				col = col.lerp(moss, 0.45)
+			_facet(b, p0, p1, p2, col, mid)
+			_facet(b, p0, p2, p3, col.darkened(_r(rng, 0.0, 0.16)), mid)
+	# trees and scrub on the crown and in the clefts
+	var pal := [_g("2c4c26"), _g("52803a"), _g("9db552")]
+	b.sway = 0.25
+	var cr := clampf(r * 0.42, 0.17, 0.46)
+	var crowns := 4 if r < 0.6 else 9
+	for i in crowns:
+		var a := spin + i * 2.4
+		var rr := r * (0.0 if i == 0 else (0.38 if i < 5 else 0.66))
+		var k := _r(rng, 0.75, 1.15)
+		_mass(b, top + Vector3(cos(a) * rr, -h * (0.0 if i == 0 else (0.05 if i < 5 else 0.14)) + cr * 0.3, sin(a) * rr), Vector3(cr, cr * 0.85, cr) * k, 17, 0.17 + cr * 0.16, pal, top.y - h * 0.16, top.y + cr * 1.2, rng, 5)
+	for i in (4 if r < 0.6 else 8):   # bushes rooted in the ledges
+		var s := (i * 4 + int(i > 3)) % seg
+		var p := pts[(3 + i % (prof.size() - 5)) * seg + s]
+		_mass(b, p * Vector3(0.96, 1, 0.96), Vector3(cr, cr * 0.8, cr) * _r(rng, 0.5, 0.8), 11, 0.17 + cr * 0.1, pal, p.y - 0.25, p.y + 0.35, rng, 5)
+	for i in seg:   # creepers over the lip
+		var p := pts[(prof.size() - 2) * seg + i]
+		_leaf(b, p, p + Vector3(p.x * 0.1, -h * _r(rng, 0.12, 0.28), p.z * 0.1), Vector3(-p.z, 0, p.x).normalized() * 0.05, Vector3(p.x, 0.4, p.z).normalized(), _g("7da044"), _g("4f7a32"), 0.3)
+	b.sway = 0.0
+
+## Tualang, tallest tree of the Malayan rainforest: silver bole on plank buttresses, a high domed crown, wild honeycombs.
+static func tualang(b: MB, rng: RandomNumberGenerator, h := 8.0) -> void:
+	var bark := _g("d3c8b2")
+	b.lathe(PackedVector2Array([Vector2(0.5, 0), Vector2(0.34, h * 0.07), Vector2(0.27, h * 0.2), Vector2(0.2, h * 0.55), Vector2(0.13, h * 0.8)]), 0, -0.05, 0, bark, MB.COL, 10, Vector3.ZERO, 0.32)
+	var turn := _r(rng, 0, TAU)
+	for i in 7:
+		var a := turn + TAU * i / 7.0
+		var k := _r(rng, 0.85, 1.15)
+		b.extrude(PackedVector2Array([Vector2(0.1, 0), Vector2(0.95 * k, 0), Vector2(0.5 * k, 0.42), Vector2(0.2, 1.55 * k)]), 0.075, 0, -0.04, 0, bark.darkened(_r(rng, 0.06, 0.2)), MB.COL, Vector3(0, -a, 0), 0.45)
+	var pal := [_g("2b5226"), _g("5c9138"), _g("b3c95a")]
+	for i in 9:
+		var a := turn + i * 2.39996
+		var top := i == 8
+		var rr := 0.0 if top else _r(rng, 0.11, 0.16) * h * (0.6 if i % 3 == 0 else 1.0)
+		var c := Vector3(cos(a) * rr, h * (0.99 if top else lerpf(0.82, 0.95, float(i % 3) / 2.0)), sin(a) * rr)
+		b.sway = 0.0
+		if not top:
+			var root := Vector3(0, h * (0.62 + 0.03 * (i % 4)), 0)
+			b.tube(PackedVector3Array([root, root.lerp(c, 0.55) + Vector3(0, -0.12, 0), c]), 0.075, bark, MB.COL, 5, 0.035, 0.35, false)
+			if i % 2 == 0:   # half-moon combs of the giant honeybee under the limbs
+				var q := root.lerp(c, 0.55) + Vector3(0, -0.18, 0)
+				b.sph(0.13, q.x, q.y - 0.07, q.z, _g("6b4a22"), MB.COL, Vector3(1.0, 1.0, 0.35), 7, 4, 0.0, 0, 0.35)
+				b.sph(0.06, q.x, q.y - 0.12, q.z + 0.03, _g("e0a83c"), MB.COL, Vector3(1.0, 1.0, 0.5), 5, 3)
+		b.sway = 0.4
+		var cr := _r(rng, 0.072, 0.09) * h * (1.15 if top else 1.0)
+		_mass(b, c, Vector3(cr * 1.15, cr * 0.62, cr * 1.15), 46, 0.32, pal, h * 0.76, h * 1.06, rng, 7)
+	b.sway = 0.0
+
+## Rope walkway through the canopy from p0 to p1: sagging plank deck, hand ropes and a net of hangers.
+static func rope_walk(b: MB, p0: Vector3, p1: Vector3, sag := 0.6) -> void:
+	var flat := Vector3(p1.x - p0.x, 0, p1.z - p0.z)
+	var ln := flat.length()
+	var side := Vector3(-flat.z, 0, flat.x).normalized() * 0.23
+	var ry := atan2(-flat.z, flat.x)
+	var rope := _g("cdb488")
+	var at := func(t: float) -> Vector3:
+		return p0.lerp(p1, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+	var n := int(ln / 0.2)
+	for k in n:
+		var t := (k + 0.5) / n
+		var p: Vector3 = at.call(t)
+		var q: Vector3 = at.call(t + 0.01)
+		b.box(0.15, 0.03, 0.4, p.x, p.y, p.z, _g("a97f50").darkened(0.22 * absf(sin(k * 7.3))), MB.COL, Vector3(0, ry, atan2(q.y - p.y, ln * 0.01)), 0.35)
+	var m := int(ln / 0.62)
+	for s: float in [-1.0, 1.0]:
+		var low := PackedVector3Array()
+		var hand := PackedVector3Array()
+		for k in m + 1:
+			var p: Vector3 = at.call(float(k) / m)
+			low.append(p + side * s)
+			hand.append(p + side * s * 1.25 + Vector3(0, 0.4, 0))
+		b.tube(low, 0.02, rope, MB.COL, 4, -1.0, 0.3, false)
+		b.tube(hand, 0.024, rope.lightened(0.1), MB.COL, 4, -1.0, 0.3, false)
+		for k in m:
+			b.tube(PackedVector3Array([low[k], hand[k + 1]]), 0.01, rope, MB.COL, 3, -1.0, 0.2, false)
+			b.tube(PackedVector3Array([hand[k], low[k + 1]]), 0.01, rope, MB.COL, 3, -1.0, 0.2, false)
+
+## Look-out platform round a great trunk, reached by a long ladder; with a roof it is a hunter's hide.
+static func tree_platform(b: MB, y: float, roofed: bool) -> void:
+	var wood := _g("a97f50")
+	var dark := _g("6e4f34")
+	for k in 9:
+		b.box(1.5, 0.05, 0.15, 0, y - 0.05, -0.68 + k * 0.17, wood.darkened(0.2 * (k % 3) / 2.0), MB.COL, Vector3.ZERO, 0.3)
+	for s: float in [-0.66, 0.66]:
+		b.box(0.08, 0.08, 1.5, s, y - 0.13, 0, dark)
+		b.tube(PackedVector3Array([Vector3(s, y - 0.1, s), Vector3(s * 0.2, y - 0.9, s * 0.2)]), 0.035, dark, MB.COL, 4, -1.0, 0.3, false)
+		b.tube(PackedVector3Array([Vector3(s, y - 0.1, -s), Vector3(s * 0.2, y - 0.9, -s * 0.2)]), 0.035, dark, MB.COL, 4, -1.0, 0.3, false)
+		for q: float in [-0.66, 0.66]:
+			b.cyl(0.028, 0.034, 1.0 if roofed else 0.42, s, y, q, dark, MB.COL, 5)
+	b.box(1.36, 0.035, 0.035, 0, y + 0.32, 0.66, wood)
+	b.box(0.035, 0.035, 1.36, 0.66, y + 0.32, 0, wood)
+	if roofed:
+		b.roof(1.9, 0.55, 1.8, 0, y + 0.98, 0, MB.C("a08a5a"), false, 0.4, 0.12, 0.05, 0.05)
+		b.box(0.12, 0.16, 0.12, 0.58, y + 0.72, 0.58, MB.C("ffbe5c"), MB.GLOW, Vector3.ZERO, 0.0)
+	# ladder down the sunny side of the trunk
+	for s: float in [-0.12, 0.12]:
+		b.tube(PackedVector3Array([Vector3(0.62 + s, 0.0, 0.62 - s), Vector3(0.4 + s, y, 0.4 - s)]), 0.018, wood, MB.COL, 4, -1.0, 0.3, false)
+	for k in int(y / 0.24):
+		var t := (k + 0.5) * 0.24 / y
+		b.box(0.32, 0.025, 0.03, lerpf(0.62, 0.4, t), y * t, lerpf(0.62, 0.4, t), wood.lightened(0.1), MB.COL, Vector3(0, PI * 0.25, 0))
+
+## Soaring bird seen from above, flying towards +z: brahminy kite (chestnut, white head) or rhinoceros hornbill.
+static func soaring_bird(b: MB, hornbill := false) -> void:
+	var back := _g("a4532a") if not hornbill else _g("2c2a2c")
+	var tip := _g("3a2620") if not hornbill else _g("f2ecdf")
+	var head := _g("fbf6ec") if not hornbill else _g("2c2a2c")
+	b.sph(0.08, 0, 0, 0, back, MB.COL, Vector3(0.8, 0.7, 2.0), 7, 4)
+	b.sph(0.062, 0, 0.012, 0.17, head, MB.COL, Vector3(0.9, 0.85, 1.25), 7, 4)
+	b.cyl(0.0, 0.022 if not hornbill else 0.04, 0.09 if not hornbill else 0.2, 0, 0.0, 0.235, _g("e0b040") if not hornbill else _g("f08a28"), MB.COL, 5, Vector3(1.75, 0, 0))
+	if hornbill:
+		b.sph(0.035, 0, 0.06, 0.26, _g("e8502a"), MB.COL, Vector3(0.7, 0.8, 1.5), 5, 3)
+	for s: float in [-1.0, 1.0]:
+		_leaf(b, Vector3(0, 0.03, 0.02), Vector3(s * 0.36, 0.11, 0.05), Vector3(0, 0, 0.12), Vector3.UP, back, back.lightened(0.08), 0.7)
+		for k in 4:   # spread flight feathers
+			_leaf(b, Vector3(s * 0.26, 0.09, 0.03 - k * 0.035), Vector3(s * (0.66 - k * 0.06), 0.15 - k * 0.01, 0.06 - k * 0.11), Vector3(0, 0, 0.035), Vector3.UP, back, tip, 0.6)
+	for k in 3:
+		_leaf(b, Vector3(0, 0.02, -0.1), Vector3((k - 1) * 0.08, 0.02, -0.34), Vector3(0.045, 0, 0), Vector3.UP, back.lightened(0.05), _g("d9a070") if not hornbill else _g("f2ecdf"), 0.7)
+
+## Tin ore breaking the surface: dark boulders cut by silvery veins, a few glinting crystals, scree (2x2 tiles, origin in the middle).
+static func ore_outcrop(b: MB, rng: RandomNumberGenerator) -> void:
+	var dark := _g("5d5a62")
+	var silver := _g("d6dde6")
+	for e: Array in [[-0.32, -0.3, 0.42, 0.52], [0.34, -0.22, 0.36, 0.4], [-0.02, 0.3, 0.33, 0.3], [-0.56, 0.28, 0.2, 0.2]]:
+		_boulder(b, e[0], -0.06, e[1], Vector3(e[2], e[3], e[2] * 0.9), dark.darkened(rng.randf() * 0.12), rng, 0.0, 6)
+	# veins: thin bright sheets of cassiterite standing a little proud of the rock
+	for e: Array in [[-0.3, 0.05, -0.28, 0.42, 0.5, 0.5], [-0.24, 0.1, -0.24, 0.4, -0.6, 0.35], [0.36, 0.02, -0.2, 0.35, 0.9, 0.38], [0.0, 0.0, 0.31, 0.31, 0.2, 0.28]]:
+		b.box(0.045, float(e[5]) * 0.95, float(e[3]) * 1.72, e[0], e[1], e[2], silver, MB.GOLD, Vector3(0.12, e[4], 0.2), 0.1)
+	for k in 8:
+		var a := k * 2.4
+		var rr := 0.42 + 0.05 * (k % 3)
+		b.cyl(0.0, 0.05, _r(rng, 0.14, 0.25), cos(a) * rr, 0.03, sin(a) * rr + 0.05, silver.lerp(_g("bcd0e2"), rng.randf()), MB.GOLD if k % 2 else MB.GLAZE, 4, Vector3(sin(a) * 0.6, 0, -cos(a) * 0.6), 0.15)
+	for k in 7:   # scree
+		var a := k * 0.9 + 0.3
+		var s := _r(rng, 0.05, 0.09)
+		b.box(s * 1.4, s, s, cos(a) * 0.78, 0.0, sin(a) * 0.74, dark.lightened(_r(rng, 0.0, 0.25)) if k % 3 else silver, MB.COL if k % 3 else MB.GOLD, Vector3(0.2, a * 2.0, 0.15))
+
+## What is left of a felled jungle tile: two stumps with pale cut faces, a log, chips.
+static func stumps(b: MB, rng: RandomNumberGenerator) -> void:
+	var bark := _g("7d6246")
+	var cut := _g("e6c48c")
+	for e: Array in [[-0.12, -0.14, 0.13, 0.2], [0.25, 0.17, 0.08, 0.13]]:
+		b.lathe(PackedVector2Array([Vector2(e[2] * 1.45, 0), Vector2(e[2], e[3] * 0.5), Vector2(e[2] * 0.96, e[3])]), e[0], 0, e[1], bark, MB.COL, 7, Vector3.ZERO, 0.35)
+		b.cyl(e[2] * 0.8, e[2] * 0.84, 0.012, e[0], e[3], e[1], cut, MB.COL, 7)
+	b.tube(PackedVector3Array([Vector3(-0.36, 0.05, 0.28), Vector3(0.1, 0.05, 0.36)]), 0.05, bark.lightened(0.05), MB.COL, 5, 0.042, 0.35)
+	for k in 6:
+		b.box(0.05, 0.012, 0.03, _r(rng, -0.4, 0.4), 0.0, _r(rng, -0.4, 0.4), cut.darkened(_r(rng, 0.0, 0.2)), MB.COL, Vector3(0, k, 0))
+
+## Razor-edged limestone pinnacles in the spirit of Gunung Mulu: a crowd of grey blades standing out of the forest.
+## The tallest gather in the middle of `area`; ground(x, z) gives the height they stand on.
+static func pinnacles(b: MB, rng: RandomNumberGenerator, area: Rect2, count: int, ground: Callable) -> void:
+	var pale := _g("e0dbce")
+	var grey := _g("aba79f")
+	var dark := _g("605f60")
+	for k in count:
+		var u := (k + rng.randf()) / count
+		var x := area.position.x + area.size.x * u
+		var z := area.position.y + area.size.y * fposmod(k * 0.618, 1.0)
+		var mid := 1.0 - pow(absf(u - 0.46) * 2.0, 1.6)
+		var h := lerpf(1.7, 6.4, mid * _r(rng, 0.55, 1.0)) * lerpf(1.0, 0.6, (z - area.position.y) / area.size.y)
+		var y0: float = ground.call(x, z) - 0.3
+		var seg := 5
+		var r := _r(rng, 0.38, 0.62) * (0.75 + h * 0.08)
+		var turn := _r(rng, 0, TAU)
+		var flat := _r(rng, 0.5, 0.8)
+		var tip := Vector3(x + _r(rng, -0.12, 0.12), y0 + h, z + _r(rng, -0.12, 0.12))
+		var rings: Array = []
+		for e: Vector2 in [Vector2(0.0, 1.25), Vector2(0.42, 0.98), Vector2(0.74, 0.58)]:
+			var ring: Array[Vector3] = []
+			var c := Vector3(x, y0, z).lerp(tip, e.x)
+			for s in seg:
+				var a := turn + TAU * s / seg
+				var q := Vector2(cos(a), sin(a) * flat).rotated(turn) * r * e.y * _r(rng, 0.85, 1.15)
+				ring.append(c + Vector3(q.x, h * _r(rng, -0.03, 0.03), q.y))
+			rings.append(ring)
+		var core := Vector3(x, y0 + h * 0.4, z)
+		var tone := rng.randf()
+		for s in seg:
+			var s1 := (s + 1) % seg
+			var col := grey.lerp(pale, clampf(tone * 0.6 + rng.randf() * 0.5, 0.0, 1.0)).lerp(dark, 0.55 if rng.randf() < 0.28 else 0.0)
+			for ri in 2:
+				_facet(b, rings[ri][s], rings[ri][s1], rings[ri + 1][s1], col.darkened(0.12 * (1 - ri)), core)
+				_facet(b, rings[ri][s], rings[ri + 1][s1], rings[ri + 1][s], col, core)
+			_facet(b, rings[2][s], rings[2][s1], tip, col.lightened(0.12), core)
+
+## Kenyalang, the rhinoceros hornbill, perched: black body, white tail with a black band, great orange casque.
+static func hornbill_perched(b: MB) -> void:
+	var black := _g("2c2a2e")
+	b.sph(0.11, 0, 0.14, 0, black, MB.COL, Vector3(0.85, 1.25, 1.0), 8, 5)
+	b.sph(0.08, 0, 0.09, 0.03, _g("f4efe2"), MB.COL, Vector3(0.8, 0.8, 0.9), 6, 4)
+	b.box(0.1, 0.3, 0.03, 0, -0.2, -0.13, _g("f4efe2"), MB.COL, Vector3(0.35, 0, 0))
+	b.box(0.105, 0.07, 0.034, 0, -0.12, -0.11, black, MB.COL, Vector3(0.35, 0, 0))
+	b.sph(0.07, 0, 0.33, 0.05, black, MB.COL, Vector3.ONE, 7, 5)
+	b.tube(PackedVector3Array([Vector3(0, 0.33, 0.1), Vector3(0, 0.32, 0.22), Vector3(0, 0.26, 0.32)]), 0.036, _g("f6dca0"), MB.COL, 5, 0.01, 0.2)
+	b.tube(PackedVector3Array([Vector3(0, 0.38, 0.07), Vector3(0, 0.4, 0.17), Vector3(0, 0.46, 0.23)]), 0.034, _g("ee6a22"), MB.COL, 5, 0.012, 0.2)
+	for s: float in [-0.055, 0.055]:
+		b.sph(0.014, s, 0.35, 0.09, _g("f8f0e0"), MB.COL, Vector3.ONE, 4, 3)
+
 ## A standing oil lamp (pelita) on a post.
 static func pelita(b: MB, x: float, z: float, h := 0.7) -> void:
 	b.cyl(0.018, 0.026, h, x, 0, z, MB.C("5a4632"), MB.WOOD, 5)

@@ -78,6 +78,7 @@ var _hungry_t := 0.0
 var offline_gain := {}
 var won := false
 var loading := false
+var settled := false   # a place has been chosen: only then is there something to save
 
 func istana_lvl() -> int:
 	for b in blds:
@@ -115,7 +116,8 @@ func setup(t: Terrain, s: DaySky) -> void:
 	agents = Agents.new()
 	agents.g = self
 	add_child(agents)
-	if not load_game():
+	settled = load_game()
+	if not settled:
 		new_game()
 	recompute()
 
@@ -137,8 +139,9 @@ func new_game() -> void:
 	won = false
 	ship = {}
 	loading = true
-	place("istana", 15, 8, true)
-	place("rumah", 20, 9, true)
+	for id: String in ["istana", "rumah"]:
+		var at: Array = Terrain.site()[id]
+		place(id, at[0], at[1], true)
 	loading = false
 
 # ---------- resources ----------
@@ -470,7 +473,11 @@ func bonus(b: Bld) -> float:
 		m += hero_bonus("timah")
 	elif b.id == "kedai":
 		m += hero_bonus("meilan")
-	return m
+	return m + site_mod(b.id)
+
+## What the chosen place adds to (or takes from) a trade: a building id, or "trade" for harbour deals.
+func site_mod(k: String) -> float:
+	return float((Terrain.site()["mods"] as Dictionary).get(k, 0.0))
 
 ## Output per minute for the info panel.
 func rate(b: Bld) -> Dictionary:
@@ -565,7 +572,7 @@ func claim_quest() -> void:
 func make_deals(kind: String) -> Array:
 	var pel := find("pelabuhan")
 	var n := 2 + pel.lvl
-	var mult := (1.0 + 0.1 * (pel.lvl - 1)) * (1.0 + hero_bonus("nakhoda")) * (1.0 + seri * 0.004)
+	var mult := (1.0 + 0.1 * (pel.lvl - 1)) * (1.0 + hero_bonus("nakhoda")) * (1.0 + seri * 0.004) * (1.0 + site_mod("trade"))
 	var deals: Array = []
 	var pool: Array = ["rempah", "padi", "ikan", "daging", "kayu"]
 	pool.sort_custom(func(a: String, b: String) -> bool: return float(res[a]) * float(RATES[a]) > float(res[b]) * float(RATES[b]))
@@ -603,7 +610,7 @@ func _process(dt: float) -> void:
 		day += 1
 		changed.emit()
 	if night and not was_night:
-		if (istana_lvl() >= 2 or find("gelanggang") != null) and (quest_id() == "q_tiger" or randf() < 0.6):
+		if (istana_lvl() >= 2 or find("gelanggang") != null) and (quest_id() == "q_tiger" or randf() < float(Terrain.site()["tiger"])):
 			tiger_cd = randf_range(6.0, 22.0)
 	was_night = night
 	_full_t -= dt
@@ -737,13 +744,20 @@ func _ship_tick(dt: float) -> void:
 
 # ---------- save / load ----------
 
+## The place the save was settled in (saves from before there was a choice are at the river mouth).
+static func saved_site() -> int:
+	if SAVE_OFF or not FileAccess.file_exists(SAVE_PATH):
+		return 0
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	return int(d.get("site", 0)) if typeof(d) == TYPE_DICTIONARY else 0
+
 func save_game() -> void:
-	if SAVE_OFF:
+	if SAVE_OFF or not settled:
 		return
 	var bl: Array = []
 	for b in blds:
 		bl.append([b.id, b.lvl, b.i, b.j, b.variant, snappedf(b.prog, 0.01)])
-	var d := {"v": 1, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
+	var d := {"v": 1, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -759,6 +773,8 @@ func load_game() -> bool:
 	var d = JSON.parse_string(txt)
 	if typeof(d) != TYPE_DICTIONARY or not d.has("blds"):
 		return false
+	if int(d.get("site", 0)) != Terrain.site_id:
+		return false   # started with --site=N: another place, another game
 	loading = true
 	res = {}
 	for r: String in D.RES:
@@ -798,7 +814,7 @@ func load_game() -> bool:
 					continue
 				gain[k] = float(gain.get(k, 0.0)) + float(r[k]) * away / 60.0 * 0.5
 			if b.id == "pemburu":
-				gain["daging"] = float(gain.get("daging", 0.0)) + b.workers * 5.0 * float(D.LVL_OUT[b.lvl]) * away / 60.0 * 0.5
+				gain["daging"] = float(gain.get("daging", 0.0)) + b.workers * 5.0 * float(D.LVL_OUT[b.lvl]) * bonus(b) * away / 60.0 * 0.5
 		gain["emas"] = float(gain.get("emas", 0.0)) + tax_rate() * away / 60.0 * 0.5
 		var eaten := pop * D.EAT * away / 60.0 * 0.5
 		gain["padi"] = float(gain.get("padi", 0.0)) - eaten
