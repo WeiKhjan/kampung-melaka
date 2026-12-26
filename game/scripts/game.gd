@@ -1317,7 +1317,7 @@ func quest_progress() -> Array:
 	match q[1]:
 		"build": cur = count(q[2])
 		"pop": cur = pop
-		"stat": cur = int(stats[q[2]])
+		"stat": cur = int(stats.get(q[2], 0))   # (feasts are counted from the first one on)
 		"istana": cur = istana_lvl()
 		"troops": cur = troops
 		"herolvl":

@@ -484,6 +484,16 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 			if b.id == id and avail > 0 and int(give.get(b, 0)) < mini(1, b.slots):
 				give[b] = 1
 				avail -= 1
+	# then full crews where the quest is won, and (in a town) where the people are looked after: half a crew serves half as many
+	var care: Array[String] = []
+	if g.quest_id() == "q_meal":
+		care.append("warung")
+	elif g.quest_id() == "q_keris":
+		care.append_array(["tukang", "lombong"])
+	if g.pop >= 45:
+		care.append_array(["hospital", "sekolah", "tabib", "warung", "sinseh"])
+	care.append_array(rest)
+	rest = care
 	rest.append_array(["warung", "ladang", "tukang", "sekolah", "hospital", "pasar", "tabib", "sinseh", "lihing", "chetti"])
 	for id: String in rest:
 		for b in g.blds:
@@ -543,12 +553,15 @@ static func cheer(g: Game) -> void:
 	for n: String in order:
 		if float(g.needs.get(n, 0.0)) > 0.9:
 			break
-		for id: String in answer[n]:
-			if try_build(g, id):
+		for id: String in answer[n]:   # one of each, then better ones, then more of them
+			if g.count(id) == 0 and try_build(g, id):
 				return
 		for b in g.blds:
 			if b.id in answer[n] and g.upgrade_reason(b) == "":
 				g.upgrade(b)
+				return
+		for id: String in answer[n]:
+			if id != "ladang" and g.count(id) < 3 and try_build(g, id):
 				return
 		if n == "safety" and g.troops < g.troop_cap:
 			g.train()
@@ -764,7 +777,8 @@ static func bot(m: Node, dt: float) -> void:
 	if ist.lvl >= 4 and spare.call({"emas": 1500, "kayu": 700}):
 		g.upgrade_roads(2)
 	var pop_goal := int((D.ISTANA[mini(ist.lvl + 1, 5)] as Dictionary).get("pop", 0)) + 6
-	if g.pop >= g.pop_cap - 1 and (g.pop < pop_goal or (g.free_pop == 0 and g.pop < 70)) and spare.call(D.cost("rumah", 0)):
+	var hamlet := int(m.arg("hamlet", "999"))   # --hamlet=20: no more houses once there are this many beds (checks on a small village)
+	if g.pop >= g.pop_cap - 1 and g.pop_cap < hamlet and (g.pop < pop_goal or (g.free_pop == 0 and g.pop < 70)) and (g.pop < pop_goal or spare.call(D.cost("rumah", 0))):   # (homes for the next palace's people are part of the goal)
 		if not try_build(g, "rumah") and g.pop < pop_goal:   # no room for another house: a bigger one
 			for b in g.blds:
 				if b.id == "rumah" and g.upgrade_reason(b) == "":
@@ -776,7 +790,7 @@ static func bot(m: Node, dt: float) -> void:
 			if g.count(id) < int(caps[id]) and (id == "balak" or spare.call(D.cost(id, 0))) and try_build(g, id):
 				break
 	# the life of the town: one of each of the newer buildings when goods and hands can be spared
-	var c2 := kind in ["sig", "comm", "faith", "happy"] or q in ["q_ladang", "q_meal", "q_tabib", "q_sekolah", "q_keris", "q_balai", "q_pasar"] or q == ""
+	var c2 := kind in ["sig", "comm", "faith", "happy"] or q in ["q_ladang", "q_meal", "q_tabib", "q_sekolah", "q_keris", "q_balai", "q_pasar"] or q in ["q_fest", ""]
 	# (the big ones as soon as they can be had, while there is still a stretch of open ground for them)
 	var wish: Array[String] = ["balai", "ladang", "warung", "tabib", D.COMM_INFO[g.founder()]["faith"], "sekolah", "pasar", "hospital", "tukang", "lihing"]
 	if c2:
@@ -864,7 +878,7 @@ static func bot(m: Node, dt: float) -> void:
 	for b: Game.Bld in order:
 		if b.id == "istana" or b.id == "jalan" or g.upgrade_reason(b) != "":
 			continue
-		if D.B[b.id].has("pop") and (g.pop < g.pop_cap - 1 or g.pop >= 84):
+		if D.B[b.id].has("pop") and (g.pop < g.pop_cap - 1 or g.pop >= 84 or g.pop_cap >= hamlet):
 			continue   # (a kampung of eighty-odd is plenty: more people only need more of everything)
 		if (kind == "stat" and argq == "upgrades") or spare.call(D.cost(b.id, b.lvl)):
 			g.upgrade(b)

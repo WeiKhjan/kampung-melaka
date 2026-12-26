@@ -291,9 +291,9 @@ func _process(dt: float) -> void:
 		_bot_t += dt
 		_bot_end += dt
 		if _bot_t > 2.0:
-			_bot_t = 0.0
 			var us := Time.get_ticks_usec()
-			Demo.bot(self, 2.0)
+			Demo.bot(self, _bot_t)   # (the time that has really passed, or its clock runs slow)
+			_bot_t = 0.0
 			Demo.bot_us += Time.get_ticks_usec() - us
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("STATE ", Demo.state(self))

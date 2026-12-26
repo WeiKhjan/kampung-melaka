@@ -251,7 +251,7 @@ func _refresh_shut() -> void:
 	var open_ := {}
 	for u in g.agents.folk:
 		if u.work != null:
-			if (today["comm"] as Array).has(u.comm):
+			if off_work(u):   # (with OFF_SHARE most of a young village goes on working: its workplaces are not shut)
 				_shut[u.work] = true
 			else:
 				open_[u.work] = true
