@@ -276,7 +276,7 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null) -> String:
 		var dir := terrain.near_water(i, j, sz.x, sz.y)
 		if dir == Vector2i.ZERO:
 			return "need_sea" if def.get("sea", false) else "need_water"
-		if def.get("sea", false) and (dir != Vector2i(0, 1) or j + sz.y < 26):
+		if def.get("sea", false) and (dir != Vector2i(0, 1) or j + sz.y < int(Terrain.SEA_Z) - 1):
 			return "need_sea"
 	return ""
 

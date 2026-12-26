@@ -7,13 +7,21 @@ static func rich(g: Game, n := 9000.0) -> void:
 		g.res[r] = n
 	g.cap = 99999
 
-static func build(g: Game, id: String, i: int, j: int, lvl := 1) -> Game.Bld:
-	# the lists below are written for the river mouth: elsewhere they move with the palace, to the nearest free ground
-	if Terrain.site_id > 0:
-		var o: Array = Terrain.site()["istana"]
-		var t := near(g, id, i + int(o[0]) - 15, j + int(o[1]) - 8)
+static func build(g: Game, id: String, i: int, j: int, lvl := 1, exact := false) -> Game.Bld:
+	if exact:
+		return _build_at(g, id, i, j, lvl)
+	# the lists below are written for the river mouth with its palace at (15, 8): they move with the palace, and
+	# where that tile is taken or cannot be built on, to the nearest free ground
+	var o: Array = Terrain.site()["istana"]
+	i += int(o[0]) - 15
+	j += int(o[1]) - 8
+	if Terrain.site_id > 0 or g.can_place(id, i, j) != "":
+		var t := near(g, id, i, j)
 		i = t.x
 		j = t.y
+	return _build_at(g, id, i, j, lvl)
+
+static func _build_at(g: Game, id: String, i: int, j: int, lvl: int) -> Game.Bld:
 	var why := g.can_place(id, i, j)
 	if why != "":
 		push_error("demo: cannot place %s at %d,%d: %s" % [id, i, j, why])
@@ -67,6 +75,7 @@ static func run(m: Node, kind: String) -> void:
 		if kind != "town":
 			town = ["balai", "pasar", "warung", "ladang", "hospital", "tabib", "sekolah", "masjid", "tokong", "kuil", "kaamatan", "gawai", "kubur", "kubur_cina", "rumah_panjang",
 				"tukang", "sinseh", "lihing", "chetti"]
+		airy = m.arg("airy") != "0"   # a lane or a strip of garden round each of them, as long as such ground is left
 		for id: String in town:
 			put(g, id, lv)
 		g.troops = 3 if kind == "town" else 6
@@ -88,6 +97,7 @@ static func run(m: Node, kind: String) -> void:
 				break
 			build(g, "rumah", hs.x, hs.y, lv)
 		g.pop = mini(need, g.pop_cap)
+		airy = false
 	g.loading = false
 	g.recompute()
 	if kind != "start":
@@ -131,23 +141,27 @@ static func put(g: Game, id: String, lvl := 1) -> Game.Bld:
 	return b
 
 static func _shore_demo_0(g: Game, kind: String, lv: int) -> void:
+	var o: Array = Terrain.site()["istana"]
+	var dx := int(o[0]) - 15   # (the numbers below were written for a palace at (15, 8) and the sea at 27)
+	var dy := int(o[1]) - 8
+	var shore := int(Terrain.SEA_Z)
 	var jx := -1
-	for i in range(9, 30):
-		if g.can_place("jeti", i, 18) == "":
+	for i in range(9 + dx, Terrain.N - 2):
+		if g.can_place("jeti", i, 18 + dy) == "":
 			jx = i
 			break
-	for j in range(8, 26):
-		for i in range(2, 30):
+	for j in range(8 + dy, shore - 1):
+		for i in range(2, Terrain.N - 2):
 			if jx < 0 and g.can_place("jeti", i, j) == "":
-				build(g, "jeti", i, j, lv)
+				build(g, "jeti", i, j, lv, true)
 				jx = i
 	if kind != "town":
-		for i in range(15, 28):
-			if g.can_place("pelabuhan", i, 24) == "":
-				build(g, "pelabuhan", i, 24, lv)
+		for i in range(15 + dx, Terrain.N - 4):
+			if g.can_place("pelabuhan", i, shore - 3) == "":
+				build(g, "pelabuhan", i, shore - 3, lv, true)
 				break
 		for e: Array in [["rumah", 26, 19], ["rumah", 23, 19], ["rumah", 20, 19], ["kedai", 16, 20], ["menara", 13, 21], ["taman", 23, 22]]:
-			if g.can_place(e[0], e[1], e[2]) == "":
+			if g.can_place(e[0], e[1] + dx, e[2] + dy) == "":
 				build(g, e[0], e[1], e[2], lv)
 
 ## Jetty, harbour and the later houses on the other sites.
@@ -315,10 +329,21 @@ static var bot_rr := 0
 static var bot_goal := ""   # the building the current quest asks for
 static var bot_q := -1
 static var bot_since := 0.0
+# Breathing room: every building gets a free tile all round where such a spot exists. The demo towns always ask for
+# it; the bot only where land is plentiful (AIRY_LAND buildable tiles: more than any 32-tile map has), because on a
+# small map the whole quest list only fits when the town is packed. `--airy=1` / `--airy=0` force it for a check.
+const AIRY_LAND := 700
+static var airy := false
+static var bot_ready := false
 
 ## The free site nearest to a point (by default the palace front; lumber camps look for the nearest trees).
 static func spot(g: Game, id: String, near := Vector2(-1, -1)) -> Vector2i:
-	# first by the town plan (rows, lanes and streets), then without the streets, then anywhere it fits
+	# with room to spare: a free tile all round the building (a lane or a strip of garden between neighbours)
+	if airy:
+		var s := _spot(g, id, near, -1)
+		if s.x >= 0:
+			return s
+	# otherwise by the town plan (rows, lanes and streets), then without the streets, then anywhere it fits
 	for tight in 3:
 		var s := _spot(g, id, near, tight)
 		if s.x >= 0:
@@ -333,7 +358,7 @@ static func _spot(g: Game, id: String, near: Vector2, tight: int) -> Vector2i:
 	var best := Vector2i(-1, -1)
 	var bd := 99999.0
 	var margin := 0 if (D.B[id]["cat"] == "decor" or id == "jalan" or tight == 2) else 1
-	var grid: bool = margin > 0 and not D.B[id].get("water", false) and not D.B[id].get("ore", false) and not D.B[id].get("fell", false)
+	var grid: bool = margin > 0 and tight >= 0 and not D.B[id].get("water", false) and not D.B[id].get("ore", false) and not D.B[id].get("fell", false)
 	var home := Vector2(ist.i + 2, ist.j + 4)
 	if near.x < 0.0:
 		near = home
@@ -353,7 +378,7 @@ static func _spot(g: Game, id: String, near: Vector2, tight: int) -> Vector2i:
 		for i in Terrain.N:
 			if g.can_place(id, i, j) != "":
 				continue
-			if not D.B[id].get("sea", false) and j + sz.y > 23 and g.count("pelabuhan") == 0:
+			if not D.B[id].get("sea", false) and j + sz.y > int(Terrain.SEA_Z) - 4 and g.count("pelabuhan") == 0:
 				continue   # keep the beach free for the harbour
 			if grid and tight == 0 and (i % 7 == 0 or i % 7 + sz.x > 7):
 				continue
@@ -534,6 +559,14 @@ static func try_build(g: Game, id: String, near := Vector2(-1, -1)) -> bool:
 static func bot(m: Node, dt: float) -> void:
 	var g: Game = m.game
 	bot_t += dt
+	if not bot_ready:
+		bot_ready = true
+		var land := 0
+		for j in Terrain.N:
+			for i in Terrain.N:
+				if g.terrain.buildable(i, j):
+					land += 1
+		airy = land >= AIRY_LAND if m.arg("airy") == "" else m.arg("airy") == "1"
 	if g.quest_ok:
 		bot_log.append("%5ds  day %d  done %s  pop %d  emas %d" % [int(bot_t), g.day, g.quest_id(), g.pop, int(g.res["emas"])])
 		print(bot_log[bot_log.size() - 1])

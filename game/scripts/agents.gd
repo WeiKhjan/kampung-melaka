@@ -154,7 +154,7 @@ func _place(u: Unit) -> void:
 ## Every villager is one person with one job (or none) and one bed; they keep both for as long as they can.
 func sync() -> void:
 	var ist := g.find("istana")
-	var spawn := g.door(ist) if ist else Vector2(16, 14)
+	var spawn := g.door(ist) if ist else Vector2(Terrain.N * 0.5, Terrain.N * 0.44)
 	# people: so many villagers of each community (warriors are counted apart)
 	var want := {}
 	var total := 0
@@ -1237,7 +1237,7 @@ func mark(u: Unit) -> void:
 # ---------- tiger and pirates ----------
 
 func spawn_tiger() -> void:
-	var p := g.terrain.wild_edge(12.0, 28.0, 4.5)
+	var p := g.terrain.wild_edge(Terrain.N * 0.375, Terrain.N * 0.875, 4.5)
 	var u := _unit("harimau", "tiger", p, 0, true)
 	u.hp = 70.0 + 30.0 * g.istana_lvl()
 	u.hp_max = u.hp
@@ -1255,12 +1255,12 @@ func spawn_tiger() -> void:
 	foes.append(u)
 
 func spawn_raid(n: int) -> void:
-	var x := randf_range(14.0, 27.0)
-	var land := Vector2(x, 26.3)
+	var x := randf_range(Terrain.N * 0.44, Terrain.N * 0.84)
+	var land := Vector2(x, Terrain.SEA_Z - 0.7)
 	raid = {"n": n, "killed": 0, "stolen": 0, "gone": 0, "t": 0.0, "land": land, "spawned": false}
 	raid_boat = MeshInstance3D.new()
 	(raid_boat as MeshInstance3D).mesh = Models.mesh("lanun")
-	raid_boat.position = Vector3(x + 5.0, -0.1, 30.5)
+	raid_boat.position = Vector3(x + 5.0, -0.1, Terrain.SEA_Z + 3.5)
 	raid_boat.rotation.y = -PI * 0.5 - 0.5
 	add_child(raid_boat)
 
@@ -1303,7 +1303,7 @@ func _foes(dt: float) -> void:
 	if not raid.is_empty() and not raid["spawned"]:
 		raid["t"] = float(raid["t"]) + dt
 		var land: Vector2 = raid["land"]
-		var dst := Vector3(land.x, -0.1, 27.9)
+		var dst := Vector3(land.x, -0.1, Terrain.SEA_Z + 0.9)
 		raid_boat.position = raid_boat.position.lerp(dst, minf(1.0, dt * 0.6))
 		if float(raid["t"]) > 7.0:
 			raid["spawned"] = true
@@ -1518,7 +1518,7 @@ func rally(f: Unit) -> bool:
 func spawn_kancil() -> void:
 	if kancil:
 		return
-	var p := g.terrain.wild_edge(11.0, 28.0, 5.2)
+	var p := g.terrain.wild_edge(Terrain.N * 0.34, Terrain.N * 0.875, 5.2)
 	kancil = _unit("kancil", "kancil", p, 0, true)
 	kancil.node.scale = Vector3.ONE * 1.6
 	kancil.timer = 40.0
@@ -1557,7 +1557,7 @@ func ship_arrive(kind: String, pel: Game.Bld) -> void:
 	ship_node = MeshInstance3D.new()
 	(ship_node as MeshInstance3D).mesh = Models.mesh(kind)
 	ship_to = Vector3(pel.i + 1.5, -0.12, pel.j + 5.6)
-	ship_from = Vector3(minf(ship_to.x + 9.0, 30.0), -0.12, 30.6)
+	ship_from = Vector3(minf(ship_to.x + 9.0, Terrain.N - 2.0), -0.12, Terrain.SEA_Z + 3.6)
 	ship_node.position = ship_from
 	ship_node.rotation.y = -PI * 0.5
 	ship_node.scale = Vector3(0.3, 0.3, 0.3)
