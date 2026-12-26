@@ -135,11 +135,11 @@ void fragment() {
 		float along = (mod(k, 2.0) + mix(f.y, f.x, over)) - 1.0;   // -1..1 along the visible float
 		float across = mix(f.x, f.y, over) - 0.5;
 		float strip = hash21(vec2(mix(cell.x, cell.y, over), over * 7.0 + 1.0));
-		float s = mix(0.92, 1.05, over) * (1.0 - 0.3 * smoothstep(0.3, 0.5, abs(across)));
-		s *= 1.0 - 0.26 * smoothstep(0.55, 1.0, abs(along));
+		float s = mix(0.9, 1.04, over) * (1.0 - 0.2 * smoothstep(0.3, 0.5, abs(across)));
+		s *= 1.0 - 0.17 * smoothstep(0.55, 1.0, abs(along));
 		s *= 0.93 + 0.14 * mix(0.5, vnoise(vec2(along * 1.5 + strip * 30.0, across * 7.0)), seen(40.0, px));
 		d = mix(0.86, s, ws) * (0.97 + strip * 0.12);
-		c *= mix(vec3(1.12, 1.0, 0.8), vec3(1.05, 1.0, 0.88), strip);
+		c *= mix(vec3(1.1, 0.96, 0.72), vec3(1.04, 0.96, 0.8), strip);
 		g = mix(vec2(-across * 0.9, -along * 0.4), vec2(-along * 0.4, -across * 0.9), over) * ws;
 		rough = 0.6; spec = 0.3;
 	} else if (m == 4) { // cobbles set in mossy earth

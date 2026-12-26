@@ -59,6 +59,9 @@ void fragment() {
 	// calm neon greens: towards warm leaf green by day, deep teal at night
 	float green = max(col.g - max(col.r, col.b), 0.0);
 	col += green * mix(vec3(0.2, -0.2, 0.0), vec3(0.0, -0.8, 0.3), night);
+	// lamplight is the star of the night: push it warmer and brighter
+	float lamp = smoothstep(0.02, 0.4, col.r - col.b) * night;
+	col += lamp * vec3(0.16, 0.05, -0.03) * (0.4 + col.r);
 	float blue = max(col.b - max(col.r, col.g), 0.0);
 	col += blue * night * vec3(0.12, 0.12, -0.34);
 	col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(0.9, 0.98, 1.06), gloom * 0.36);
