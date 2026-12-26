@@ -1691,7 +1691,7 @@ func reset_game() -> void:
 		DirAccess.open("user://").remove("kampung.json")
 	agents.clear_all()
 	new_game()
-	sky.t = 0.36
+	sky.t = 0.06
 	recompute()
 
 # ---------- the five communities ----------

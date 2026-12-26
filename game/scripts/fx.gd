@@ -10,6 +10,13 @@ const SMOKE := {
 	"istana": [0.22, 0.6, 0.2, 1.1],
 	"kedai": [0.4, 0.86, 0.22, 0.8],
 	"pemburu": [0.6, 0.35, 0.8, 0.7],
+	"warung": [0.6, 0.5, 0.45, 0.9],
+	"gerai": [0.5, 0.45, 0.6, 0.7],
+	"unggun": [0.5, 0.3, 0.5, 0.8],
+	"rumah_panjang": [0.3, 0.8, 0.4, 0.9],
+	"balai": [0.2, 0.6, 0.25, 0.9],
+	"tukang": [0.6, 0.6, 0.4, 0.9],
+	"lihing": [0.5, 0.5, 0.5, 0.8],
 }
 const FLOCKS := 2
 
@@ -26,7 +33,11 @@ var _go: Array[float] = []             # progress of each crossing; below 0 = st
 var _wing: ShaderMaterial              # birds
 var _flutter: ShaderMaterial           # butterflies
 var _splash: ShaderMaterial
-var _mist: ShaderMaterial
+static var _mist: ShaderMaterial
+static var _field: ArrayMesh            # the bank of mist that lies on a paddy
+var _leaves: CPUParticles3D
+var _banks: MeshInstance3D              # mist along this site's river and shore
+var _site := -1
 var _pollen: CPUParticles3D
 var _cloud_at := Vector2(3.7, 1.2)
 var _rng := RandomNumberGenerator.new()
@@ -43,6 +54,8 @@ func setup(rig_: CamRig, sky_: DaySky, game_: Game, terrain: Terrain) -> void:
 	_make_birds()
 	_make_butterflies(terrain)
 	_make_mist()
+	_make_leaves()
+	_place_flies(terrain)
 	_make_pollen()
 	_make_splashes()
 	set_low(low)
@@ -55,6 +68,8 @@ func set_low(v: bool) -> void:
 		_smoke_mat().set_shader_parameter("amount", 0.0)
 		if _pollen:
 			_pollen.emitting = false
+		if _leaves:
+			_leaves.emitting = false
 		if sky:
 			sky.post_mat.set_shader_parameter("cloud", 0.0)
 
@@ -78,17 +93,25 @@ func _process(dt: float) -> void:
 	# hearths are lit for breakfast and supper, and smoulder in between
 	var t := sky.t
 	var meal := maxf(1.0 - smoothstep(0.03, 0.12, minf(absf(t - 0.04), 1.0 - t)), 1.0 - smoothstep(0.03, 0.14, absf(t - 0.52)))
-	_smoke_mat().set_shader_parameter("amount", lerpf(0.13, 0.42, meal) * (1.0 - wet * 0.6))
+	_smoke_mat().set_shader_parameter("amount", lerpf(0.17, 0.5, meal) * (1.0 - wet * 0.5))
+	# smoke and mist take the colour of the hour
+	var lit := sky.env.ambient_light_color.lerp(sky.sun.light_color, 0.62).lerp(Color.WHITE, 0.25)
+	lit = lit * lerpf(1.0, 0.42, sky.night)
+	_smoke_mat().set_shader_parameter("tint", Vector3(lit.r, lit.g, lit.b) * 0.95)
+	_mist.set_shader_parameter("tint", Vector3(lit.r, lit.g, lit.b))
 	# mist hangs over the river around dawn and thins out by mid-morning
 	var dawn := smoothstep(0.86, 0.98, t) if t > 0.5 else 1.0 - smoothstep(0.03, 0.13, t)
-	_mist.set_shader_parameter("amount", maxf(dawn * 0.6, 0.14 * wet))
+	_mist.set_shader_parameter("amount", maxf(dawn * 0.5, 0.16 * wet))
 	_splash.set_shader_parameter("amount", 1.0 if sky.raining else 0.0)
 	var c := rig.target
 	_splash.set_shader_parameter("centre", Vector2(c.x, c.z))
+	_splash.set_shader_parameter("reach", clampf(rig.zoom * 0.95, 3.5, 13.0))
 	var fair := day > 0.6 and wet < 0.3
 	_flutter.set_shader_parameter("size", move_toward(float(_flutter.get_shader_parameter("size")), 1.0 if fair else 0.0, dt * 0.5))
 	_pollen.emitting = fair
 	_pollen.position = Vector3(c.x, 1.3, c.z)
+	_leaves.emitting = day > 0.3
+	_leaves.position = Vector3(c.x - 1.5, 2.6, c.z)
 	_fly(dt, fair)
 	_scan -= dt
 	if _scan <= 0.0:
@@ -97,6 +120,9 @@ func _process(dt: float) -> void:
 
 ## Looks after the buildings: gives new ones their smoke and celebrates upgrades.
 func _tend() -> void:
+	if _site != Terrain.site_id:   # a new kampung in another place: its own river, its own fireflies
+		_make_mist()
+		_place_flies(game.terrain)
 	for b in game.blds:
 		if b.node == null or not is_instance_valid(b.node):
 			continue
@@ -110,6 +136,13 @@ func _tend() -> void:
 
 ## Hangs the ambient effects of a building (kitchen smoke) on its node, whose origin is the footprint corner.
 static func attach(building_id: String, level: int, node: Node3D) -> void:
+	if building_id == "sawah" and _mist != null:
+		var fog := MeshInstance3D.new()
+		if _field == null:
+			_field = _puffs(PackedVector3Array([Vector3(0.5, 0.3, 0.8), Vector3(1.7, 0.36, 0.5), Vector3(1.1, 0.32, 1.7), Vector3(2.4, 0.34, 2.1)]), PackedFloat32Array([0.8, 0.95, 1.05, 0.85]), _mist, AABB(Vector3(-1.5, -0.5, -1.5), Vector3(6, 2.5, 6)))
+		fog.mesh = _field
+		fog.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(fog)
 	if not SMOKE.has(building_id):
 		return
 	var w := float(D.B[building_id]["w"])
@@ -354,21 +387,30 @@ func _make_butterflies(terrain: Terrain) -> void:
 
 ## Banks of mist along the river, thickest at the pool under the waterfall.
 func _make_mist() -> void:
-	_mist = ShaderMaterial.new()
-	_mist.shader = load("res://shaders/fx_smoke.gdshader")
+	_site = Terrain.site_id
+	if _banks != null:
+		_banks.queue_free()
+	if _mist == null:
+		_mist = ShaderMaterial.new()
+		_mist.shader = load("res://shaders/fx_smoke.gdshader")
 	_mist.set_shader_parameter("tint", Vector3(0.93, 0.95, 1.0))
 	_mist.set_shader_parameter("rise", 0.25)
 	_mist.set_shader_parameter("speed", 0.035)
 	_mist.set_shader_parameter("drift", 1.6)
 	var at := PackedVector3Array()
 	var sz := PackedFloat32Array()
-	for k in 20:
-		var z := 6.5 + k * 1.02
-		var x := Terrain.river_x(z) if z > 7.5 else 7.1
-		at.append(Vector3(x + _rng.randf_range(-0.8, 0.8), 0.35, z))
-		sz.append(_rng.randf_range(0.8, 1.4))
+	if Terrain.site().has("river"):
+		for k in 20:
+			var z := 6.5 + k * 1.02
+			var x := Terrain.river_x(z) if z > 7.5 or Terrain.site_id > 0 else 7.1
+			at.append(Vector3(x + _rng.randf_range(-0.8, 0.8), 0.35, z))
+			sz.append(_rng.randf_range(0.8, 1.4))
+	for k in 14:   # and along the shore
+		at.append(Vector3(1.5 + k * 2.2, 0.3, Terrain.SEA_Z + _rng.randf_range(-0.4, 1.6)))
+		sz.append(_rng.randf_range(0.9, 1.6))
 	var mi := MeshInstance3D.new()
-	mi.mesh = _puffs(at, sz, _mist, AABB(Vector3(2, -1, 3), Vector3(12, 5, 28)))
+	mi.mesh = _puffs(at, sz, _mist, AABB(Vector3(0, -1, 3), Vector3(32, 5, 28)))
+	_banks = mi
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
@@ -418,6 +460,64 @@ func _make_pollen() -> void:
 	_pollen.color_ramp = gr
 	_pollen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_pollen)
+
+## Leaves and petals coming down on the breeze, a handful at a time, only around where the camera looks.
+func _make_leaves() -> void:
+	_leaves = CPUParticles3D.new()
+	_leaves.amount = 16
+	_leaves.lifetime = 9.0
+	_leaves.preprocess = 6.0
+	_leaves.emitting = false
+	_leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_leaves.emission_box_extents = Vector3(9, 1.2, 9)
+	_leaves.direction = Vector3(1, -0.55, -0.35)
+	_leaves.spread = 22.0
+	_leaves.gravity = Vector3(0, -0.02, 0)
+	_leaves.initial_velocity_min = 0.25
+	_leaves.initial_velocity_max = 0.5
+	_leaves.angular_velocity_min = -90.0
+	_leaves.angular_velocity_max = 90.0
+	_leaves.scale_amount_min = 0.7
+	_leaves.scale_amount_max = 1.3
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.055, 0, 0), Vector3(0, 0.022, 0), Vector3(0.055, 0, 0), Vector3(-0.055, 0, 0), Vector3(0.055, 0, 0), Vector3(0, -0.022, 0)])
+	arr[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color(0.75, 0.75, 0.75), Color(0.75, 0.75, 0.75), Color(0.75, 0.75, 0.75)])
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	am.surface_set_material(0, m)
+	_leaves.mesh = am
+	var g := Gradient.new()
+	g.set_color(0, Color(0.62, 0.6, 0.2))
+	g.add_point(0.35, Color(0.78, 0.55, 0.2))
+	g.add_point(0.6, Color(0.42, 0.52, 0.2))
+	g.add_point(0.8, Color(0.93, 0.66, 0.7))
+	g.set_color(g.get_point_count() - 1, Color(0.96, 0.9, 0.8))
+	_leaves.color_initial_ramp = g
+	_leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_leaves)
+
+## Fireflies keep to the water's edge and the skirts of the forest.
+func _place_flies(terrain: Terrain) -> void:
+	var at := PackedVector3Array()
+	var guard := 0
+	while at.size() < 220 and guard < 9000:
+		guard += 1
+		var x := _rng.randf_range(1.0, 31.0)
+		var z := _rng.randf_range(2.0, 27.5)
+		var wd := Terrain.water_dist(x, z)
+		var fd := Terrain.forest(x, z)
+		if (absf(wd) < 0.8 and z < 26.0) or absf(fd) < 1.2 or (wd > 0.0 and _rng.randf() < 0.03):
+			at.append(Vector3(x, maxf(terrain.height(x, z), 0.0) + _rng.randf_range(0.2, 1.1), z))
+	sky.flies.position = Vector3.ZERO
+	sky.flies.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	sky.flies.emission_points = at
 
 ## Rings on the ground where the rain lands.
 func _make_splashes() -> void:

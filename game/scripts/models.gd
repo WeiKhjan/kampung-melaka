@@ -2188,24 +2188,33 @@ static func _h_kelapa(b: MB, lvl: int, rng: RandomNumberGenerator) -> void:
 			b.box(0.03, 0.14, 0.03, 0.34 + c.x * 0.13, 0, 0.78 + c.y * 0.17, WD, MB.WOOD)
 		b.box(0.2, 0.05, 0.1, 0.34, 0.17, 0.66, Color(0.75, 0.2, 0.3), MB.SONGKET)
 
-## Path tile: trodden cobbles, then dressed flagstones between kerbs, then red Melaka brick with gilded inlay.
+## A piece of path, as seen in the build menu and under the finger while placing: loose stones on trodden earth, then
+## fitted flags, then red Melaka brick inside a stone kerb. Once laid, the ground shader draws the road as one
+## continuous ribbon with ragged edges (scripts/look.gd, shaders/ground.gdshader) and this mesh is hidden.
 static func _h_jalan(b: MB, lvl: int) -> void:
-	if lvl == 1:
-		b.box(0.98, 0.022, 0.98, 0.5, 0.0, 0.5, Color(0.7, 0.63, 0.5), MB.STONE, Vector3.ZERO, 0.0)
-		for p: Array in [[0.2, 0.24, 0.13], [0.52, 0.16, 0.1], [0.8, 0.3, 0.14], [0.36, 0.55, 0.14], [0.7, 0.64, 0.13], [0.2, 0.83, 0.12], [0.52, 0.87, 0.1]]:
-			b.cyl(p[2] * 0.86, p[2], 0.04, p[0], 0.0, p[1], Color(0.82, 0.78, 0.7).darkened(0.07 * (int(float(p[0]) * 10.0) % 3)), MB.COL, 5, Vector3(0, float(p[0]) * 5.0, 0), 0.3)
+	var earth := Color(0.55, 0.43, 0.3)
+	b.cyl(0.5, 0.56, 0.014, 0.5, 0.0, 0.5, earth, MB.COL, 11, Vector3(0, 0.3, 0), 0.0)
+	var jit := func(k: int, m: float) -> float: return fposmod(sin(k * 12.9898 + lvl) * 43758.5, 1.0) * m
+	if lvl < 3:
+		var n := 5 if lvl == 1 else 4
+		for k in n * n:
+			var gx := (k % n + 0.5) / n
+			@warning_ignore("integer_division")
+			var gz := (k / n + 0.5) / n
+			if lvl == 1 and jit.call(k + 50, 1.0) < 0.22:
+				continue
+			var x: float = gx + jit.call(k, 0.09) - 0.045
+			var z: float = gz + jit.call(k + 20, 0.09) - 0.045
+			var r: float = (0.085 if lvl == 1 else 0.125) + jit.call(k + 40, 0.025)
+			var col := Color(0.72, 0.66, 0.55) if lvl == 1 else Color(0.8, 0.74, 0.62)
+			b.cyl(r * 0.9, r, 0.03 if lvl == 1 else 0.036, x, 0.0, z, col.darkened(jit.call(k + 60, 0.22)), MB.COL, 5 + k % 2, Vector3(0, jit.call(k + 80, TAU), 0), 0.3)
 		return
-	var kerb := Color(0.6, 0.56, 0.5) if lvl == 2 else Color(0.9, 0.7, 0.32)
-	b.box(1.0, 0.03, 1.0, 0.5, 0.0, 0.5, kerb, MB.COL if lvl == 2 else MB.GOLD, Vector3.ZERO, 0.0)
-	if lvl == 2:
-		# irregular dressed flags
-		for r: Array in [[0.26, 0.2, 0.44, 0.32], [0.74, 0.27, 0.44, 0.46], [0.26, 0.53, 0.44, 0.28], [0.17, 0.83, 0.26, 0.26], [0.42, 0.83, 0.18, 0.26], [0.74, 0.74, 0.44, 0.42]]:
-			b.box(r[2], 0.045, r[3], r[0], 0.0, r[1], Color(0.84, 0.8, 0.72).darkened(0.05 * (int(float(r[1]) * 20.0) % 3)), MB.STONE, Vector3.ZERO, 0.0)
-	else:
-		b.box(0.88, 0.044, 0.88, 0.5, 0.0, 0.5, Color(0.78, 0.4, 0.3), MB.BRICK, Vector3.ZERO, 0.0)
-		b.box(0.42, 0.05, 0.42, 0.5, 0.0, 0.5, Color(0.95, 0.9, 0.78), MB.COL, Vector3(0, PI * 0.25, 0), 0.0)
-		b.box(0.3, 0.055, 0.3, 0.5, 0.0, 0.5, Color(0.14, 0.46, 0.48), MB.GLAZE, Vector3(0, PI * 0.25, 0), 0.0)
-		b.box(0.13, 0.06, 0.13, 0.5, 0.0, 0.5, Color(0.95, 0.76, 0.34), MB.GOLD, Vector3.ZERO, 0.0)
+	b.box(0.84, 0.034, 0.84, 0.5, 0.0, 0.5, Color(0.72, 0.38, 0.27), MB.BRICK, Vector3.ZERO, 0.0)
+	for k in 28:   # kerb
+		var q := (k % 7) / 7.0 * 0.92 + 0.07
+		@warning_ignore("integer_division")
+		var p: Vector2 = [Vector2(q, 0.04), Vector2(0.96, q), Vector2(1.0 - q, 0.96), Vector2(0.04, 1.0 - q)][k / 7]
+		b.cyl(0.055, 0.066, 0.05, p.x, 0.0, p.y, Color(0.82, 0.76, 0.64).darkened(jit.call(k, 0.2)), MB.COL, 6, Vector3(0, jit.call(k + 9, 3.0), 0), 0.3)
 
 static func _istana(b: MB, lvl: int) -> void:
 	# The seat of the settlement, after the timber palace of the Melaka sultans. Five stages:
