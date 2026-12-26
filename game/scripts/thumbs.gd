@@ -170,6 +170,11 @@ func _make(key: String) -> Array:
 	var parts := _split(key)
 	var mi := MeshInstance3D.new()
 	mi.mesh = Models.mesh(parts[0], parts[1], 0)
+	if mi.mesh == null or mi.mesh.get_surface_count() == 0:   # a building that has no model yet: a plain block
+		var box := BoxMesh.new()
+		box.size = Vector3(0.8, 0.6, 0.8)
+		mi.mesh = box
+		mi.position.y = 0.3
 	return _fit(key, mi, BUILDING_FILL)
 
 ## Scale and centre a model so that it exactly fills its cell as the camera sees it.

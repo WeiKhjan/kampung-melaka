@@ -191,6 +191,9 @@ static func open(m: Node, what: String) -> void:
 	if what.begins_with("tip:"):    # a building's panel with the tip of its first chip showing
 		ui.open_info(g.find(what.substr(4)))
 		ui.demo_tip()
+	if what.begins_with("contract:"):   # the real panels, fed by sample rows in the agreed shape
+		ui.use_sample_rows()
+		open(m, what.substr(9))
 	if what.begins_with("flip:"):   # open something, then turn the screen: the layout must follow
 		open(m, what.substr(5))
 		var sz: Vector2i = m.get_window().size

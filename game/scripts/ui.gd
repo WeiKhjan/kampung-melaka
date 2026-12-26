@@ -41,6 +41,7 @@ const CAT_ICON := {"basic": "basic", "food": "food", "trade": "trade", "guard": 
 const HERO_ICON := {"timah": "padi", "jaafar": "daging", "awang": "hit", "meilan": "emas", "nakhoda": "trade", "laksamana": "heart"}
 
 var g: Game
+var src: Object              # who is asked for rows: the game, or sample rows (--ui=contract:...)
 var rig: CamRig
 var thumbs: Thumbs
 var main: Node
@@ -486,6 +487,7 @@ func _place_bubble(dt: float) -> void:
 
 func setup(game: Game, cam: CamRig, th: Thumbs, m: Node) -> void:
 	g = game
+	src = game
 	rig = cam
 	thumbs = th
 	main = m
@@ -969,8 +971,8 @@ func _process(dt: float) -> void:
 
 ## The happiness row, when the game has one: the town row whose picture is a face.
 func _happy_row() -> Dictionary:
-	if g.has_method("town_rows"):
-		var rows = g.call("town_rows")
+	if src.has_method("town_rows"):
+		var rows = src.call("town_rows")
 		if rows is Array:
 			for r in rows:
 				if r is Dictionary and str(r.get("icon", "")) in ["smile", "sad"]:
@@ -1539,22 +1541,22 @@ func work_status(b: Game.Bld) -> Array:
 # ----- rows: from the game when it provides them, otherwise made here from the same figures -----
 
 func rows_for(b: Game.Bld) -> Array:
-	if g.has_method("info_rows"):
-		var got = g.call("info_rows", b)
+	if src.has_method("info_rows"):
+		var got = src.call("info_rows", b)
 		if got is Array:
 			return got
 	return _fallback_rows(b)
 
 func status_for(b: Game.Bld) -> Dictionary:
-	if g.has_method("status_row"):
-		var got = g.call("status_row", b)
+	if src.has_method("status_row"):
+		var got = src.call("status_row", b)
 		if got is Dictionary:
 			return got
 	return _fallback_status(b)
 
 func town_rows() -> Array:
-	if g.has_method("town_rows"):
-		var got = g.call("town_rows")
+	if src.has_method("town_rows"):
+		var got = src.call("town_rows")
 		if got is Array:
 			return got
 	return _fallback_town()
@@ -2221,6 +2223,26 @@ func open_glyphs() -> void:
 		h.add_child(icon(n, 72))
 		h.add_child(icon(n, 30))
 		fl.add_child(p)
+
+## Stands in for the game's three row functions, so that the real panels (a building, the village, the
+## happiness chip in the top bar) can be seen fed by rows before the game provides them.
+class Sample extends RefCounted:
+	var ui: UI
+	func info_rows(_b: Game.Bld) -> Array:
+		var pm := L.t("per_min_s")
+		return [UI.row("makanan", "31" + pm, "", "tip_out"), UI.row("cart", "24" + pm, "", "tip_arrive"), UI.row("box", "34/34", "warn", "tip_stock"),
+			UI.row("clock", "12 s", "warn", "tip_walk"), UI.row("cili", "2/5", "bad", "tip_in"), UI.row("padi", "40/10", "", "tip_in"),
+			UI.row("smile", "+4", "good"), UI.row("faith", "+2", "good"), UI.row("c_cina", "8")]
+	func status_row(_b: Game.Bld) -> Dictionary:
+		return UI.row("cili", L.t("st_no_input", [["辣椒", "chilli", "cili"][L.lang]]), "bad", "w_input", [["辣椒", "chilli", "cili"][L.lang]])
+	func town_rows() -> Array:
+		return ui.sample_rows("town")
+
+func use_sample_rows() -> void:
+	var sm := Sample.new()
+	sm.ui = self
+	src = sm
+	_dirty = true
 
 func open_contract() -> void:
 	_open("contract", "status_row · info_rows · town_rows")
