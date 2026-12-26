@@ -46,6 +46,7 @@ func _ready() -> void:
 	sky.setup(rig.cam)
 	sfx = Sfx.new()
 	sfx.sky = sky
+	sfx.rig = rig   # sounds follow what the camera looks at and how close it is
 	add_child(sfx)
 	thumbs = Thumbs.new()
 	add_child(thumbs)
@@ -55,6 +56,7 @@ func _ready() -> void:
 		return
 	await thumbs.build()
 	game = Game.new()
+	sfx.game = game   # each building has its own voice when zoomed in
 	add_child(game)
 	game.setup(terrain, sky)
 	fx = Fx.new()
