@@ -310,6 +310,11 @@ static func audit(m: Node) -> void:
 					print(line)
 				continue
 			var taken: Array = []   # [slot, place, season, front]
+			b.i = 0
+			b.j = 0
+			for q: Array in m.game.agents._spots(b):
+				if q[5] in ["eat", "bed", "shop"]:
+					taken.append([-1, Vector2(q[0], q[1]), "", Vector2(q[0], q[1])])
 			for s in D.slots(id, lvl):
 				var l := Life.work(id, lvl, s)
 				for k in l.size():
@@ -367,3 +372,29 @@ static func audit(m: Node) -> void:
 		f.store_string("class_name LifeSpots\nextends RefCounted\n## Made by --audit=1 (see Review.audit): where a beat of a working routine really takes place at one level of a building, when the place\n## in Life.WORK is taken, blocked or out of sight there. \"<id>@<level>/<worker>/<beat>\": (x, height, z).\nconst AT := {\n" + "\n".join(lines) + "\n}\n")
 		f.close()
 		print("moved ", lines.size())
+
+## --check=director: hands a few people of every kind to an outside director for a while and gives them back; prints what is wrong.
+static func check_director(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var who: Array = []
+	for l: Array in [a.folk.slice(0, 12), a.kin.slice(0, 4), a.clergy.slice(0, 3), a.guards.slice(0, 3), a.heroes.slice(0, 1)]:
+		who.append_array(l)
+	for u: Agents.Unit in who:
+		u.director = m
+	await m.get_tree().create_timer(0.5).timeout
+	var at := {}
+	for u: Agents.Unit in who:
+		u.pos += Vector2(0.3, 0.2)
+		at[u] = [u.pos, u.node.position]
+	await m.get_tree().create_timer(6.0).timeout
+	var bad := 0
+	for u: Agents.Unit in who:
+		if at[u][0] != u.pos or at[u][1] != u.node.position or u.state != "led" or a._guest(u.visit, u.place) == u if u.visit != null else false:
+			bad += 1
+			print("  moved while directed: ", u.role, " ", u.state)
+		u.director = null
+	await m.get_tree().create_timer(40.0).timeout
+	for u: Agents.Unit in who:
+		print("  %s %s: %s %s, moved %.1f" % [u.role, a.name_of(u), u.state, u.anim, (at[u][0] as Vector2).distance_to(u.pos)])
+	print("director check: %d people, %d wrong" % [who.size(), bad])

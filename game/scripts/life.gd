@@ -135,9 +135,9 @@ const WORK := {
 	],
 	"warung": [
 		["roti 27 1.16,1.41,0.06 f-50", "wave 3.2 f20", "roti 9 f-50", "tarik 9.6 1.3,1.32,0.06 f25", "wipe_brow 3.6 f30"],
-		["chop_food 10 1.84,1.45 f45", "stir 12 1.8,1.62 f45", "serve 7 0.98,1.92 f-60 need=@guest prop2=none", "tarik 14.4 1.8,1.5 f40", "talk 4.8 f40"],
+		["chop_food 10 1.84,1.45 f45", "stir 12 1.8,1.62 f45", "serve 7 1.2,1.95 f-60 need=@guest prop2=none", "tarik 14.4 1.8,1.5 f40", "talk 4.8 f40"],
 		["tarik 9.6 1.62,1.92 f40", "wash 16 2.02,1.5 f50", "wave 3.2 f45"],
-		["fan_fire 12 2.0,1.15 f50", "serve 7 1.1,1.98 f-50 need=@guest prop2=none", "sweep 6.4 1.5,2.05 f60"],
+		["fan_fire 12 2.0,1.15 f50", "serve 7 0.8,1.5 f-50 need=@guest prop2=none", "sweep 6.4 1.5,2.05 f60"],
 	],
 	"tabib": [
 		["heal 20 0.5,1.45,0.36 f90 prop=none need=@guest", "pestle 14 0.5,1.45,0.36 f60", "idle 4", "talk 4.8 f60"],

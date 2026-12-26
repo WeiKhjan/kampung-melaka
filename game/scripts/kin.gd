@@ -138,7 +138,7 @@ func tick(dt: float) -> void:
 	var t := a.g.sky.t
 	var up := t < ALL_IN or t > 0.94
 	for u in a.kin:
-		if u.led:
+		if u.led or a._held(u):
 			continue
 		u.timer -= dt
 		if u.gr > 0.0:
@@ -215,7 +215,7 @@ func _live(u: Agents.Unit, dt: float, t: float) -> void:
 			u.timer = 0.5
 
 func _free(u: Agents.Unit) -> bool:
-	return u.state == "idle" and not u.led and u.node.visible and not _of.has(u)
+	return u.state == "idle" and not u.led and u.director == null and u.node.visible and not _of.has(u)
 
 func _mates(u: Agents.Unit, age: int, n: int, r := 9.0) -> Array:
 	var out: Array = []
@@ -317,6 +317,8 @@ var _desks := {}
 
 ## Sit in on a lesson when the teacher is at the board and a mat is free.
 func _school(u: Agents.Unit) -> bool:
+	if a.on_holiday(u):
+		return false
 	for b in a.g.blds:
 		if b.id != "sekolah" or b.active <= 0 or u.pos.distance_to(Vector2(b.i, b.j)) > 16.0:
 			continue

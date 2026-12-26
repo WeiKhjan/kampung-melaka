@@ -91,8 +91,8 @@ class Unit:
 	var hail := 0.0           # not before this time does a passer-by get another greeting
 	var glance := 0.0         # when to look at something else
 	var rested := -1          # the day of their last rest at noon
-	var born_work := -1       # from the save: indexes of the job and the house in the list of buildings
-	var born_home := -1
+	var director: Object = null   # an outside system (a festival) has them: it places and poses them, nobody else touches them (see _held)
+	var held := false             # was so at the last step
 
 var g: Game
 var folk: Array[Unit] = []       # villagers (workers, hunters, idlers)
@@ -413,6 +413,42 @@ func sync() -> void:
 	saved_folk.clear()
 	kith.saved = []
 
+## True while an outside system has this person (u.director): then nothing here moves, poses or dresses them or makes their sounds.
+## Taking over puts their load into the stores and frees their seat, and releases them from the player's hand; when the director is
+## cleared they go on with their day from where they stand. Asked once a step for everybody, in _tick and in Kin.tick.
+func _held(u: Unit) -> bool:
+	if u.director == null and not u.held:
+		return false
+	if is_instance_valid(u.director):
+		if not u.held:
+			u.held = true
+			u.led = false
+			var here := u.pos
+			take(u)
+			if u.role == "clergy":
+				u.origin = here
+			u.off = Vector2.ZERO
+			u.node.visible = true
+		return true
+	u.director = null
+	u.held = false
+	u.state = "idle"
+	u.timer = randf_range(0.2, 1.5)
+	u.path = PackedVector2Array()
+	u.pi = 0
+	u.vel = 0.0
+	u.lift = 0.0
+	u.sl = 0.0
+	u.at = 0.0
+	u.beat = null
+	u.speed = D.WALK
+	u.seat = ""
+	u.hold = ""
+	u.worn = "-"        # dress them afresh
+	u.node.rotation.x = 0.0
+	u.node.rotation.z = 0.0
+	return false
+
 ## Take a villager out of whatever they are doing (the player walks them about): loads go to the stores, seats are given up.
 func take(u: Unit) -> void:
 	if u.role == "kin":
@@ -626,6 +662,10 @@ func _tick(dt: float) -> void:
 	for u in folk:
 		if u.ill > 0.0:
 			ill += 1
+		if _held(u):
+			continue
+		if u.ill > 0.0:
+			pass
 		elif asleep and u.state == "sleep" and u.home != null and not u.led and not _early(u):
 			continue   # indoors and asleep
 		if u.led:
@@ -637,19 +677,27 @@ func _tick(dt: float) -> void:
 	g.sick = ill
 	kith.tick(dt)
 	for u in kin:
+		if _held(u):
+			continue
 		if u.led:
 			lead.call(u, dt)
 		if u.node.visible:
 			_animate(u, dt)
 	for u in clergy:
+		if _held(u):
+			continue
 		u.node.visible = not asleep
 		if not asleep:
 			_keeper(u, dt)
 			_animate(u, dt)
 	for u in heroes:
+		if _held(u):
+			continue
 		_hero(u, dt, night)
 		_animate(u, dt)
 	for u in guards:
+		if _held(u):
+			continue
 		_guard(u, dt)
 		_animate(u, dt)
 	_beasts(dt)
@@ -672,10 +720,14 @@ func _survey(dt: float) -> void:
 			u.near = u.node.visible and u.pos.distance_squared_to(_near_at) < _near_r
 			if u.near:
 				_crowd.append(u)
+				if u.director != null:
+					u.off = Vector2.ZERO
 			elif u.off != Vector2.ZERO:
 				u.off = Vector2.ZERO
 	# nobody walks through anybody: people on the move drift aside for whoever stands or comes in their way
 	for u in _crowd:
+		if u.director != null:
+			continue
 		var push := Vector2.ZERO
 		if u.vel > 0.05 or not (u.state in STEADY):
 			for m in _crowd:
@@ -736,7 +788,7 @@ const HAILING := ["stroll", "to_work", "ev_walk", "ev_out", "home", "idle", "res
 
 ## Two people pass: they greet one another in their own way, or, with a load in the arms, just look and smile.
 func _meet(u: Unit, m: Unit) -> void:
-	if u.role == "lanun" or m.role == "lanun" or u.led or m.led or u.gr > 0.0 or m.gr > 0.0:
+	if u.role == "lanun" or m.role == "lanun" or u.led or m.led or u.director != null or m.director != null or u.gr > 0.0 or m.gr > 0.0:
 		return
 	var free_u := u.state in HAILING and (u.role == "villager" or u.role == "kin")
 	var free_m := (m.state in HAILING and (m.role == "villager" or m.role == "kin")) or m.state == "post"
@@ -978,10 +1030,10 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		u.node.visible = true
 		_ill(u, dt)
 		return
-	var on := b != null and g.on_shift(b)   # their own working hours (a warung keeper's are late)
+	var on := b != null and g.on_shift(b) and not on_holiday(u)   # their own working hours (a warung keeper's are late)
 	if on and u.visit != null:
 		_leave_place(u)
-	if b != null and b.id == "pemburu" and (not off_hours or u.state == "fetch" or u.state == "bring"):
+	if b != null and b.id == "pemburu" and ((not off_hours and not on_holiday(u)) or u.state == "fetch" or u.state == "bring"):
 		u.node.visible = true
 		_hunter(u, dt, b)
 		return
@@ -2268,13 +2320,13 @@ func _kind(u: Unit) -> String:
 
 func _hire(u: Unit, b: Game.Bld) -> void:
 	u.work = b
-	if u.ill <= 0.0 and not (u.state in ["sleep", "home", "haul", "pickup"]):
+	if u.ill <= 0.0 and u.director == null and not (u.state in ["sleep", "home", "haul", "pickup"]):
 		_leave_place(u)
 		u.state = "idle"
 		u.timer = randf_range(0.0, 1.5)
 
 func _at_leisure(u: Unit) -> bool:
-	return u.ill <= 0.0 and (u.work == null or off_hours or not g.on_shift(u.work))
+	return u.ill <= 0.0 and u.director == null and (u.work == null or off_hours or not g.on_shift(u.work) or on_holiday(u))
 
 func _lying_scale(u: Unit) -> float:
 	return 0.75 if u.lying else 1.0
@@ -2319,14 +2371,17 @@ func _spots(b: Game.Bld) -> Array:
 				if lv < 3:
 					for sx: float in [-0.28, 0.28]:
 						var x := t.x + sx
-						if absf(x - 0.78) > 0.03 and absf(x - 1.18) > 0.03:   # not the seats next to the roti stand
+						if absf(x - 0.78) > 0.03 and absf(x - 1.18) > 0.03 and x < 1.7:   # not the seats next to the roti stand
 							l.append([x, t.y, 0.02, PI * 0.5 if sx < 0.0 else -PI * 0.5, "floor", "eat"])
 			if lv == 1:
 				l.append([0.16, 1.24, 0.0, 0.0, "stool", "eat"])
 				l.append([1.7, 1.26, 0.0, 0.0, "stool", "eat"])
 			else:
-				for x: float in [0.4, 0.72, 1.04]:
+				for x: float in [0.4, 0.72]:
 					l.append([x, 1.27, 0.0, PI, "stool", "eat"])
+				l.append([0.98, 1.93, 0.0, 0.7, "floor", "eat"])   # on the ground before the stall, bowl in hand
+			if lv < 3:
+				l.append([0.14, 1.93, 0.0, 0.8, "floor", "eat"])
 		"pasar":
 			for x: float in ([0.52, 2.48] if lv == 1 else [0.52, 1.5, 2.48]):
 				l.append([x - 0.2, 0.95, 0.0, PI, "", "shop"])
@@ -2523,6 +2578,17 @@ const LEADER := {
 ## The keepers of the places of worship go quietly about their day (see Life.KEEPER).
 func _keeper(u: Unit, dt: float) -> void:
 	var b := u.work
+	if u.origin != Vector2.ZERO:   # back to their post after having been away with a director
+		if u.state != "go":
+			u.state = "go"
+			u.beat = null
+			u.speed = D.WALK
+			go(u, g.door(b))
+			u.path.append(u.origin)
+		u.anim = "walk"
+		if not step(u, dt):
+			return
+		u.origin = Vector2.ZERO
 	u.state = "post"
 	if u.gr > 0.0:
 		_greeting(u, dt)
@@ -2740,7 +2806,7 @@ func _at_place(u: Unit, dt: float) -> void:
 func fall_ill() -> void:
 	var well: Array[Unit] = []
 	for u in folk:
-		if u.ill <= 0.0 and not u.led and u.loot <= 0.0 and u.state != "haul" and u.state != "pickup":
+		if u.ill <= 0.0 and not u.led and u.director == null and u.loot <= 0.0 and u.state != "haul" and u.state != "pickup":
 			well.append(u)
 	if well.is_empty():
 		return
@@ -2821,3 +2887,8 @@ func _ill(u: Unit, dt: float) -> void:
 				go(u, _bed(u))
 			u.ill = t if first else minf(u.ill, t)
 			u.state = "ill_go"
+
+## Is this villager free of work today (a festival)? Then they do as at leisure although it is their shift. Overridden by the
+## festival stage; asked in _villager (going to work, staying at it, the hunters), _at_leisure and Kin._school.
+func on_holiday(_u: Unit) -> bool:
+	return false

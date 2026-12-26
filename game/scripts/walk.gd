@@ -94,7 +94,7 @@ func follow() -> void:
 		ui.close_sheet()
 
 func can_walk(u: Agents.Unit) -> bool:
-	return (u.role == "villager" or u.role == "kin") and u.ill <= 0.0
+	return (u.role == "villager" or u.role == "kin") and u.ill <= 0.0 and u.director == null
 
 func walk() -> void:
 	var u := who
@@ -148,6 +148,8 @@ func _process(dt_: float) -> void:
 		who = null
 		if mode != "":
 			close()
+	if mode == "walk" and who.director != null:   # a festival has asked for them
+		leave()
 	_duck(dt)
 	_open_up(dt)
 	if mode == "":
