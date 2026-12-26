@@ -857,7 +857,7 @@ func open_settings() -> void:
 		show_sites(_leave_title), 3, 19)   # the old save goes only once a new place is settled
 	hold[0] = rb
 	sheet_body.add_child(rb)
-	var cr := lbl("Kampung Melaka v%s · Godot Engine · LXGW WenKai (OFL)" % ProjectSettings.get_setting("application/config/version"), 14, TEAK, true)
+	var cr := lbl("Kampung Malaysia v%s · Godot Engine · LXGW WenKai (OFL)" % ProjectSettings.get_setting("application/config/version"), 14, TEAK, true)
 	cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sheet_body.add_child(cr)
 

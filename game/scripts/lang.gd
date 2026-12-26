@@ -14,7 +14,7 @@ static func t(key: String, args: Array = []) -> String:
 	return s % args
 
 const T := {
-	"title": ["满剌加物语", "Kampung Melaka", "Kampung Melaka"],
+	"title": ["甘榜马来西亚", "Kampung Malaysia", "Kampung Malaysia"],
 	"subtitle": ["耕田 · 打猎 · 养成 —— 马六甲王朝", "Farm · Hunt · Raise — the Malacca Sultanate", "Bertani · Memburu · Membina — Kesultanan Melaka"],
 	# choosing where to settle
 	"sites_title": ["在哪里开村立业？", "Where will you settle?", "Di mana hendak bertapak?"],
