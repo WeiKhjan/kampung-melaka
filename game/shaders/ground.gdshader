@@ -10,6 +10,7 @@ uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;
 global uniform float night_glow;
 global uniform float wetness;
 global uniform float fine_detail;
+uniform float map_size = 48.0;     // tiles along one side of the land, set by Look
 uniform vec3 strata = vec3(1.0);   // tint of the soil and rock layers at the cut edge
 uniform vec3 lamp_col = vec3(1.0, 0.7, 0.4);
 varying vec3 wp;
@@ -30,6 +31,9 @@ vec3 soil(out float shine) {
 	c = mix(c, vec3(0.43, 0.25, 0.125), smoothstep(-1.2, -1.26, y));
 	c = mix(c, vec3(0.56, 0.44, 0.29), smoothstep(-1.5, -1.54, y));
 	c = mix(c, vec3(0.27, 0.17, 0.105), smoothstep(-1.72, -1.76, y));
+	// a hill cut open: weathered rock under a thin skin of soil
+	vec3 hillc = mix(vec3(0.2, 0.165, 0.13), vec3(0.4, 0.35, 0.29), smoothstep(0.35, 0.65, g.r)) * (0.75 + 0.5 * s.r);
+	c = mix(c, hillc, smoothstep(0.05, 0.5, y));
 	float gravel = smoothstep(-1.72, -1.8, y) * smoothstep(-2.42, -2.34, y);
 	float stone = smoothstep(0.08, 0.24, s.g);
 	c = mix(c, vec3(0.44, 0.38, 0.31) * (0.7 + s.r * 0.6), gravel * stone);
@@ -69,9 +73,9 @@ void fragment() {
 		vec4 big = texture(noise_tex, p * 0.043);
 		vec4 mid = texture(noise_tex, p * 0.31 + big.ba * 0.05);
 		vec4 fin = texture(noise_tex, vec2(p.x * 0.9 + p.y * 0.35, p.y * 0.9 - p.x * 0.35) * 1.15);
-		vec2 muv = p / 32.0;
+		vec2 muv = p / map_size;
 		vec4 land = texture(land_map, muv);
-		vec4 path = texture(path_map, muv + (mid.ba - 0.5) * 0.012);
+		vec4 path = texture(path_map, muv + (mid.ba - 0.5) * 0.384 / map_size);
 		vec2 bump = (mid.ba - 0.5) * 0.5 + (fin.ba - 0.5) * 0.7;
 
 		// lawn: tussocks lit on one side, sun-bleached crowns, deep damp hollows, drifts of clover

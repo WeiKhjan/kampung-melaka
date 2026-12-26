@@ -1797,7 +1797,7 @@ func _beasts(dt: float) -> void:
 	var want := 4 + 2 * lodges
 	if _beast_t <= 0.0 and beasts.size() < mini(want, 12):
 		_beast_t = 7.0
-		var p := _jungle_near(Vector2(randf_range(2, 30), randf_range(1, 26)), 3)
+		var p := _jungle_near(Vector2(randf_range(2, Terrain.N - 2), randf_range(1, Terrain.SEA_Z - 1)), 3)
 		if g.terrain.tile(int(p.x), int(p.y)) == Terrain.JUNGLE:
 			var kind := "rusa" if randf() < 0.65 else "ayam"
 			var u := _unit(kind, "beast", p, 0, true)

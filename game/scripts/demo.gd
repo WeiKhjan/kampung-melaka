@@ -63,10 +63,7 @@ static func run(m: Node, kind: String) -> void:
 			build(g, e[0], e[1], e[2], lv)
 		for k in 4:
 			build(g, "jalan", 14 + k, 15)
-		if Terrain.site_id > 0:
-			_shore_demo(g, kind, lv)
-		else:
-			_shore_demo_0(g, kind, lv)
+		_shore_demo(g, kind, lv)   # every site: the shore is found, not assumed
 		var ms := spot(g, "lombong")
 		if ms.x >= 0:
 			build(g, "lombong", ms.x, ms.y, lv)

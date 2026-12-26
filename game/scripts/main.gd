@@ -80,8 +80,8 @@ func _ready() -> void:
 	rig.tapped.connect(_on_tap)
 	apply_quality()
 	rig.enabled = false
-	rig.zoom = 24.0
-	rig.target = Vector3(16.5, 0, 15.0)
+	rig.zoom = Terrain.N * 0.75
+	rig.target = Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.46)
 	if arg("t") != "":
 		sky.t = float(arg("t"))
 		sky.speed = 0.0
@@ -281,7 +281,7 @@ func _process(dt: float) -> void:
 			get_tree().quit()
 	if not playing and ui != null and ui.title != null:
 		_spin += dt
-		rig.target = Vector3(16.5 + sin(_spin * 0.08) * 3.0, 0, 15.0 + cos(_spin * 0.1) * 2.0)
+		rig.target = Vector3(Terrain.N * 0.5 + sin(_spin * 0.08) * 4.0, 0, Terrain.N * 0.46 + cos(_spin * 0.1) * 3.0)
 
 func _on_tap(sp: Vector2) -> void:
 	if not playing:

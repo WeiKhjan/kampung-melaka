@@ -10,9 +10,9 @@ const ZOOM_MIN := 2.4          # close enough to watch one villager at work
 const CLOSE := 4.0             # at this zoom and closer the camera has come down to its lowest, most side-on angle
 const FAR := 11.0              # from this zoom outward it looks down at the usual steep map angle
 const LOW_Y := 0.6             # height of the view direction when close (DIR.y when far)
-const ZOOM_MAX := 34.0
+const ZOOM_MAX := Terrain.N * 1.0625   # the whole island
 var cam: Camera3D
-var target := Vector3(17.5, 0, 15.0)
+var target := Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.46)
 var zoom := 15.0
 var _goal := Vector3.ZERO
 var _has_goal := false
@@ -65,8 +65,8 @@ func _process(dt: float) -> void:
 		target = target.lerp(_goal, minf(1.0, dt * 5.0))
 		if target.distance_to(_goal) < 0.02:
 			_has_goal = false
-	target.x = clampf(target.x, 2.0, 30.0)
-	target.z = clampf(target.z, 2.0, 30.0)
+	target.x = clampf(target.x, 2.0, Terrain.N - 2.0)
+	target.z = clampf(target.z, 2.0, Terrain.N - 2.0)
 	refresh()
 
 ## World point on the ground plane under a screen position.
