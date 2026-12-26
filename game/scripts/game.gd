@@ -305,7 +305,7 @@ func _make_node(b: Bld) -> void:
 		cs.position = Vector3(b.w() * 0.5, 0.012, b.d() * 0.5)
 		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(cs)
-	var glow: float = {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5}.get(b.id, 0.0)
+	var glow: float = {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8}.get(b.id, 0.0)
 	if glow > 0.0:
 		var pool := MeshInstance3D.new()
 		pool.mesh = _pool_mesh()
