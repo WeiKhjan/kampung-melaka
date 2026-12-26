@@ -7,6 +7,9 @@ extends RefCounted
 ## --parts also prints the triangles of every child node (body, limbs, head...).
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
 
+## Footprints of buildings that are not in the data table yet.
+const FOOT := {"kaamatan": [3, 3], "lihing": [2, 2], "gawai": [3, 3], "rumah_panjang": [4, 2]}
+
 static func tris(m: Mesh) -> int:
 	var n := 0
 	if m == null:
@@ -73,13 +76,13 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 					var vr := int(it.get_slice("#", 1)) if it.contains("#") else 0
 					it = it.get_slice("#", 0)
 					var id := it.get_slice("@", 0)
-					var w := float(D.B[id]["w"]) if D.B.has(id) else 3.0
-					var d := float(D.B[id]["d"]) if D.B.has(id) else 3.0
+					var w := float(D.B[id]["w"]) if D.B.has(id) else float(FOOT.get(id, [3, 3])[0])
+					var d := float(D.B[id]["d"]) if D.B.has(id) else float(FOOT.get(id, [3, 3])[1])
 					var lvls: Array = []
 					if it.contains("@"):
 						lvls = [int(it.get_slice("@", 1))]
 					else:
-						for lv in range(1, (D.max_lvl(id) if D.B.has(id) else 1) + 1):
+						for lv in range(1, (D.max_lvl(id) if D.B.has(id) else (3 if FOOT.has(id) else 1)) + 1):
 							lvls.append(lv)
 					for lv: int in lvls:
 						var mi := MeshInstance3D.new()

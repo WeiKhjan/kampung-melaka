@@ -58,6 +58,10 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"dhow": _dhow(b)
 		"lanun": _lanun_boat(b)
 		"rice": _rice(b)
+		"kaamatan": ModelsBorneo.kaamatan(b, lvl)
+		"lihing": ModelsBorneo.lihing(b, lvl)
+		"gawai": ModelsBorneo.gawai(b, lvl)
+		"rumah_panjang": ModelsBorneo.rumah_panjang(b, lvl)
 	if lvl >= 2:
 		_upgrade(b, id, lvl, rng)
 	LV = 1
