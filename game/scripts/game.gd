@@ -1576,7 +1576,7 @@ func save_game() -> void:
 	for t: Vector2i in cleared:
 		cl.append([t.x, t.y, int(cleared[t])])
 	# v 2 adds the communities (comm, tcomm, welcomed) and the warriors' keris (armed); the needs are worked out afresh
-	var d := {"v": 2, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
+	var d := {"v": 2, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"cleared": cl,
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
@@ -1631,7 +1631,8 @@ func load_game() -> bool:
 	var away := maxf(0.0, minf(Time.get_unix_time_from_system() - float(d.get("time", 0.0)), 4.0 * 3600.0))
 	_regrow_all()
 	var cl: Array = []
-	for e: Array in d.get("cleared", []):
+	var small := int(d.get("n", 32)) != Terrain.N   # saved on the old 32-tile land: every tile has moved
+	for e: Array in ([] if small else d.get("cleared", [])):
 		if float(e[2]) > away:   # the jungle kept growing while the player was away
 			cl.append([int(e[0]), int(e[1])])
 			cleared[Vector2i(int(e[0]), int(e[1]))] = float(e[2]) - away
@@ -1640,7 +1641,12 @@ func load_game() -> bool:
 	for e: Array in d["blds"]:
 		if not D.B.has(e[0]):
 			continue
-		var b := place(e[0], int(e[2]), int(e[3]), true)
+		var at := Vector2i(int(e[2]), int(e[3]))
+		if small:
+			at = _resettle(e[0], at)
+			if at.x < 0:
+				continue
+		var b := place(e[0], at.x, at.y, true)
 		b.lvl = int(e[1])
 		b.variant = int(e[4])
 		b.prog = float(e[5])
@@ -1685,6 +1691,24 @@ func load_game() -> bool:
 			if absf(after - before) >= 1.0:
 				offline_gain[k] = int(round(after - before))
 	return true
+
+## A building from a save of the old land: the same spot relative to the palace, or the nearest free one.
+## Roads that would run into water or trees are dropped.
+func _resettle(id: String, at: Vector2i) -> Vector2i:
+	var p := Terrain.from_small(at.x, at.y)
+	if can_place(id, p.x, p.y) == "":
+		return p
+	var best := Vector2i(-1, -1)
+	if id == "jalan":
+		return best
+	var bd := 1 << 30
+	for j in Terrain.N:
+		for i in Terrain.N:
+			var dd := (i - p.x) * (i - p.x) + (j - p.y) * (j - p.y)
+			if dd < bd and can_place(id, i, j) == "":
+				bd = dd
+				best = Vector2i(i, j)
+	return best
 
 func reset_game() -> void:
 	if FileAccess.file_exists(SAVE_PATH):

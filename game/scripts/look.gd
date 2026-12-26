@@ -7,7 +7,7 @@ extends Node
 ## Models builds (still used by the build menu and the placing ghost) are hidden once the road lies on the ground.
 ## Reads game.blds / game.agents only; owned by Terrain. Nothing here needs a call from the game.
 
-const N := 32
+const N := Terrain.N
 const PX := 4                 # map pixels per tile
 const POLL := 0.25            # seconds between looks at the building list
 const WALK_EVERY := 8.0       # seconds between repaints of the walked-in tracks
@@ -42,6 +42,7 @@ func _init() -> void:
 func bind(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("path_map", path_tex)
 	m.set_shader_parameter("land_map", land_tex)
+	m.set_shader_parameter("map_size", float(N))
 
 ## Optional: call after placing, removing or upgrading to repaint on the very next frame instead of within POLL.
 func touch() -> void:
