@@ -140,6 +140,26 @@ static func open(m: Node, what: String) -> void:
 			"settings": ui.open_settings()
 			"title": ui.show_title()
 			"sites": ui.show_sites(ui.show_title)
+			"town": ui.open_town()
+			"stores": ui.open_stores()
+			"contract": ui.open_contract()
+			"glyphs": ui.open_glyphs()
+			"smoke": print("SMOKE ", ui.smoke())
+			"icons": ui.open_icons()
+			"hidden": ui.set_hidden(true)
+			"quest":
+				ui.quest_open = true
+				ui._dirty = true
+			"claim":
+				g.quest_ok = true
+				ui._dirty = true
+			"offline":
+				g.offline_gain = {"padi": 420, "kayu": 310, "emas": 96, "ikan": 75}
+				ui.show_offline()
+			"toasts":
+				ui.toast(L.t("built", [L.t("b_rumah")]), 0)
+				ui.toast(L.t("food_low"), 1)
+				ui.toast(L.t("quest_done"), 2)
 	if what == "paint":
 		# drag a path with the pointer, as a player would: press on the lit tile, drag six tiles along, let go
 		ui.start_place("jalan")
@@ -165,6 +185,18 @@ static func open(m: Node, what: String) -> void:
 	if what.begins_with("build:"):
 		ui.build_cat = what.substr(6)
 		ui.open_build()
+	if what.begins_with("card:"):   # the description card of a building
+		ui.open_info(g.find(what.substr(5)))
+		ui._info_card(g.find(what.substr(5)))
+	if what.begins_with("tip:"):    # a building's panel with the tip of its first chip showing
+		ui.open_info(g.find(what.substr(4)))
+		ui.demo_tip()
+	if what.begins_with("flip:"):   # open something, then turn the screen: the layout must follow
+		open(m, what.substr(5))
+		var sz: Vector2i = m.get_window().size
+		m.get_tree().create_timer(0.1).timeout.connect(func() -> void: m.get_window().size = Vector2i(sz.y, sz.x))
+	if m.arg("lazy") == "":
+		ui.thumbs.flush()   # screenshots do not wait for pictures to be drawn in the background (--lazy=1: they do)
 
 static func state(m: Node) -> String:
 	var g: Game = m.game

@@ -1,18 +1,404 @@
 class_name Thumbs
 extends Node
-## Renders every building (at each level), hero and resource icon once into two atlases, so the UI matches the 3D world.
+## Little pictures of the 3D things (buildings at every level, ships, people, resource icons), so that the interface
+## matches the world.
+##
+## Nothing but the resource icons is drawn at start-up. Every other picture is made the first time somebody asks
+## for it: `get_tex("rumah2")` answers at once with a texture that shows a plain tile, and the real picture appears
+## in that same texture a few frames later (the model is built in the background, a few milliseconds per frame,
+## rendered once into a small page and kept). Any building id in D.B works, at any level it has.
+##
+##   get_tex(key)      "padi" (resource icon), "rumah2" (building + level), "rumah" (level 1), "junk1" / "dhow1" (ships),
+##                     "pop", "troops", "hero_<id>"; null for anything else
+##   get_now(key)      the same, made before the pictures already waiting
+##   is_ready(key)     the real picture is in
+##   flush()           build everything that is waiting now (screenshots; blocks)
+##   pending()         pictures still to be made
 
-var tex := {}
-var _jobs: Array = []
+const CELL := 256            # pixels of a building picture or portrait
+const ICON_CELL := 128       # pixels of a resource icon
+const BUDGET_MS := 5.0       # model building per frame while pictures are waiting
+const BATCH := 8             # pictures rendered together
+const BATCH_WAIT_MS := 160.0 # ...or whatever is ready after this long, so the first ones do not wait for the last
+const BUILDING_FILL := 0.9   # share of its cell a building fills
+const ICON_FILL := 0.84
+const PEOPLE_FILL := 0.9     # villagers and warriors
+const HERO_FILL := 0.95      # hero portraits (raise or lower to taste)
+const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit"]
+const SHIPS := ["junk", "dhow"]
+
+var tex := {}                # key -> AtlasTexture (its atlas is the placeholder until the picture is ready)
+var _ready_keys := {}
+var _queue: Array[String] = []    # keys waiting for their model
+var _staged: Array = []           # [key, node, scale, offset] built, waiting for a page
+var _staged_big := true
+var _staged_at := 0.0
+var _pages: Array = []            # pages being rendered: {vp, items, cell, cols, frames}
+var _blank: ImageTexture
+var _headless := false
+
+func _ready() -> void:
+	_headless = DisplayServer.get_name() == "headless"   # nothing is drawn without a screen (automated checks)
+	if not _headless:
+		RenderingServer.frame_post_draw.connect(_after_frame)
+
+# ---------- what the interface calls ----------
+
+## Start-up: only the resource icons, which the top bar shows at once.
+func build() -> void:
+	var timing := "--timing" in OS.get_cmdline_user_args()
+	if timing:
+		print("TIMING thumbs start ", Time.get_ticks_msec())
+	for key: String in ICONS:
+		get_tex(key)
+	if _headless:
+		return
+	flush()   # sent off now, ready two drawn frames later; nothing waits for them
+	if timing:
+		print("TIMING thumbs end ", Time.get_ticks_msec())
+
+func get_tex(key: String) -> Texture2D:
+	if tex.has(key):
+		return tex[key]
+	if not _known(key):
+		return null
+	var at := AtlasTexture.new()
+	at.atlas = _placeholder()
+	tex[key] = at
+	if not _headless:
+		_queue.append(key)
+	return at
+
+## The same, and its picture is made before the ones already waiting (the panel the player has just opened).
+func get_now(key: String) -> Texture2D:
+	var t := get_tex(key)
+	var at := _queue.find(key)
+	if at > 0:
+		_queue.remove_at(at)
+		_queue.insert(0, key)
+	return t
+
+func is_ready(key: String) -> bool:
+	return _ready_keys.has(key)
+
+func pending() -> int:
+	var n := _queue.size() + _staged.size()
+	for pg: Dictionary in _pages:
+		n += (pg["items"] as Array).size()
+	return n
+
+func flush() -> void:
+	while not _queue.is_empty():
+		_stage_next()
+	_send_page()
+
+# ---------- which keys there are ----------
+
+## "rumah2" -> ["rumah", 2]; a bare id means level 1. Empty when the key is not a building or a ship.
+func _split(key: String) -> Array:
+	var n := key.length()
+	var k := n
+	while k > 0 and key.unicode_at(k - 1) >= 48 and key.unicode_at(k - 1) <= 57:
+		k -= 1
+	var id := key.substr(0, k)
+	var lvl := int(key.substr(k)) if k < n else 1
+	if D.B.has(id):
+		return [id, clampi(lvl, 1, D.max_lvl(id))]
+	if id in SHIPS:
+		return [id, 1]
+	return []
+
+func _known(key: String) -> bool:
+	if key in ICONS or key == "pop" or key == "troops":
+		return true
+	if key.begins_with("hero_"):
+		return D.HEROES.has(key.substr(5))
+	return not _split(key).is_empty()
+
+func _is_big(key: String) -> bool:
+	return not (key in ICONS)
+
+# ---------- building the models, a little per frame ----------
+
+func _process(_dt: float) -> void:
+	if _headless or (_queue.is_empty() and _staged.is_empty()):
+		return
+	var t0 := Time.get_ticks_usec()
+	while not _queue.is_empty() and _staged.size() < BATCH:
+		if not _staged.is_empty() and _is_big(_queue[0]) != _staged_big:
+			break   # icons and buildings go on pages of their own
+		_stage_next()
+		if (Time.get_ticks_usec() - t0) * 0.001 > BUDGET_MS:
+			break
+	if _staged.is_empty():
+		return
+	var mixed := not _queue.is_empty() and _is_big(_queue[0]) != _staged_big
+	if _queue.is_empty() or mixed or _staged.size() >= BATCH or Time.get_ticks_msec() - _staged_at > BATCH_WAIT_MS:
+		_send_page()
+
+func _stage_next() -> void:
+	var key: String = _queue.pop_front()
+	if _staged.is_empty():
+		_staged_big = _is_big(key)
+		_staged_at = Time.get_ticks_msec()
+	elif _is_big(key) != _staged_big:
+		_send_page()
+		_staged_big = _is_big(key)
+		_staged_at = Time.get_ticks_msec()
+	_staged.append(_make(key))
+
+func _make(key: String) -> Array:
+	if key in ICONS:
+		var im := MeshInstance3D.new()
+		im.mesh = _icon_mesh(key)
+		return _fit(key, im, ICON_FILL, 0.1)
+	if key == "pop" or key == "troops" or key.begins_with("hero_"):
+		var kind := "petani"
+		var fill := PEOPLE_FILL
+		if key == "troops":
+			kind = "pendekar"
+		elif key != "pop":
+			kind = D.HEROES[key.substr(5)]["kind"]
+			fill = HERO_FILL
+		var c := Chars.make(kind, 0)
+		Chars.set_seed(c, 0)
+		if key != "troops":
+			Chars.set_mood(c, "happy")
+		for q in range(10, -1, -1):   # a third of a second of standing, so that cloth and gaze have settled
+			Chars.pose_lod(c, "idle", 0.35 - q / 30.0, 0)
+		return _fit_node(key, c, fill)
+	var parts := _split(key)
+	var mi := MeshInstance3D.new()
+	mi.mesh = Models.mesh(parts[0], parts[1], 0)
+	return _fit(key, mi, BUILDING_FILL)
+
+## Scale and centre a model so that it exactly fills its cell as the camera sees it.
+func _fit(key: String, mi: MeshInstance3D, fill: float, min_span := 1.2) -> Array:
+	var basis := Basis.looking_at(-CamRig.DIR.normalized(), Vector3.UP)
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for c in _mesh_points(mi.mesh):
+		var q := Vector2(c.dot(basis.x), c.dot(basis.y))
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var mid := (lo + hi) * 0.5
+	var s := fill / maxf(maxf(hi.x - lo.x, hi.y - lo.y), min_span)
+	return [key, mi, s, -(basis.x * mid.x + basis.y * mid.y)]
+
+## The shape of a mesh as the points that matter for its outline: a sample of its real vertices (a model's box
+## is much larger than what the camera sees of it, which made pictures small); its box corners if it has none.
+static func _mesh_points(mesh: Mesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for sidx in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(sidx)
+		if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null:
+			continue
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var step := maxi(1, vs.size() / 1500)
+		for vi in range(0, vs.size(), step):
+			out.append(vs[vi])
+	if out.is_empty():
+		var bb := mesh.get_aabb()
+		for k in 8:
+			out.append(bb.position + bb.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1))
+	return out
+
+static func _skeleton_of(mi: MeshInstance3D) -> Skeleton3D:
+	if mi.skin == null:
+		return null
+	var p := mi.get_parent()
+	while p != null:
+		if p is Skeleton3D:
+			return p
+		p = p.get_parent()
+	return null
+
+static func _bone_global(sk: Skeleton3D, bone: int, memo: Dictionary) -> Transform3D:
+	if memo.has(bone):
+		return memo[bone]
+	var t := sk.get_bone_pose(bone)
+	var par := sk.get_bone_parent(bone)
+	if par >= 0:
+		t = _bone_global(sk, par, memo) * t
+	memo[bone] = t
+	return t
+
+## Every point that matters for the outline of a figure, in the space of `xf`: the corners of each plain mesh, and
+## for a skinned mesh its own vertices moved by the bones as posed (the mesh's box is the resting figure, and
+## its custom box is "room for every pose", so neither says where the figure is now).
+static func _points(n: Node, xf: Transform3D, out: PackedVector3Array) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null and (n as MeshInstance3D).visible:
+		var mi := n as MeshInstance3D
+		var sk := _skeleton_of(mi)
+		if sk != null:
+			# skinned vertices live in the skeleton's space, not the mesh instance's
+			var skx := xf
+			var up: Node = mi
+			while up != sk:
+				skx = skx * (up as Node3D).transform.affine_inverse()
+				up = up.get_parent()
+			var memo := {}
+			var mats: Array[Transform3D] = []
+			for k in mi.skin.get_bind_count():
+				var bone := mi.skin.get_bind_bone(k)
+				if bone < 0:
+					bone = sk.find_bone(mi.skin.get_bind_name(k))
+				if bone < 0:
+					bone = k
+				mats.append(_bone_global(sk, bone, memo) * mi.skin.get_bind_pose(k))
+			for sidx in mi.mesh.get_surface_count():
+				var arr := mi.mesh.surface_get_arrays(sidx)
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var bones = arr[Mesh.ARRAY_BONES]
+				var weights = arr[Mesh.ARRAY_WEIGHTS]
+				if bones == null or weights == null or vs.is_empty():
+					continue
+				var per: int = bones.size() / vs.size()
+				for vi in range(0, vs.size(), 2):   # every other vertex is plenty for an outline
+					var best := 0
+					for q in range(1, per):
+						if weights[vi * per + q] > weights[vi * per + best]:
+							best = q
+					var bi: int = bones[vi * per + best]
+					if bi < mats.size():
+						out.append(skx * (mats[bi] * vs[vi]))
+		else:
+			for c in _mesh_points(mi.mesh):
+				out.append(xf * c)
+	for ch in n.get_children():
+		if ch is Node3D:
+			_points(ch, xf * (ch as Node3D).transform, out)
+
+## Like _fit, for a posed figure: turned to face the camera and filling its cell.
+func _fit_node(key: String, node: Node3D, fill: float) -> Array:
+	node.rotation.y = PI * 0.25
+	var cam := Basis.looking_at(-CamRig.DIR.normalized(), Vector3.UP)
+	var pts := PackedVector3Array()
+	_points(node, Transform3D(Basis(Vector3.UP, node.rotation.y), Vector3.ZERO), pts)
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for p in pts:
+		var q := Vector2(p.dot(cam.x), p.dot(cam.y))
+		lo = lo.min(q)
+		hi = hi.max(q)
+	if pts.is_empty():
+		lo = Vector2(-0.3, 0.0)
+		hi = Vector2(0.3, 0.6)
+	var mid := (lo + hi) * 0.5
+	var s := fill / maxf(maxf(hi.x - lo.x, hi.y - lo.y), 0.1)
+	return [key, node, s, -(cam.x * mid.x + cam.y * mid.y)]
+
+# ---------- rendering a page of pictures ----------
+
+func _placeholder() -> ImageTexture:
+	if _blank == null:
+		var n := 32
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		var c := Vector2(n - 1, n - 1) * 0.5
+		for y in n:
+			for x in n:
+				var d := Vector2(x, y) - c
+				var q := Vector2(maxf(absf(d.x) - 5.0, 0.0), maxf(absf(d.y) - 5.0, 0.0)).length()   # rounded square
+				if q < 6.5:
+					img.set_pixel(x, y, Color(0.42, 0.3, 0.2, 0.16 * clampf(6.5 - q, 0.0, 1.0)))
+		_blank = ImageTexture.create_from_image(img)
+	return _blank
+
+func _send_page() -> void:
+	if _staged.is_empty():
+		return
+	var items := _staged
+	_staged = []
+	var cell := CELL if _staged_big else ICON_CELL
+	var cols := int(ceil(sqrt(float(items.size()))))
+	var rows := int(ceil(float(items.size()) / cols))
+	var vp := _viewport(Vector2i(cols * cell, rows * cell), cols, rows, items)
+	_pages.append({"vp": vp, "items": items, "cell": cell, "cols": cols, "frames": 0})
+
+func _viewport(px: Vector2i, cols: int, rows: int, items: Array) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.size = px
+	vp.transparent_bg = true
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = float(rows)
+	cam.near = 1.0
+	cam.far = 200.0
+	vp.add_child(cam)
+	cam.position = CamRig.DIR.normalized() * 60.0
+	cam.look_at(Vector3.ZERO, Vector3.UP)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75, 0.8, 0.9)
+	env.ambient_light_energy = 0.75
+	cam.environment = env
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(-70.0), 0)
+	sun.light_energy = 0.95
+	sun.light_color = Color(1.0, 0.95, 0.85)
+	vp.add_child(sun)
+	var right := cam.global_transform.basis.x
+	var up := cam.global_transform.basis.y
+	for k in items.size():
+		var it: Array = items[k]
+		var col := k % cols
+		var row := k / cols
+		var holder := Node3D.new()
+		vp.add_child(holder)
+		holder.position = right * (col + 0.5 - cols * 0.5) + up * (rows * 0.5 - row - 0.5)
+		var node: Node3D = it[1]
+		holder.add_child(node)
+		var s: float = it[2]
+		node.scale = Vector3(s, s, s)
+		node.position = (it[3] as Vector3) * s
+	return vp
+
+## After each drawn frame: a page that has been on screen for two frames is read back and its pictures handed out.
+func _after_frame() -> void:
+	if _pages.is_empty():
+		return
+	for pg: Dictionary in _pages.duplicate():
+		pg["frames"] = int(pg["frames"]) + 1
+		if int(pg["frames"]) < 2:
+			continue
+		_pages.erase(pg)
+		var vp: SubViewport = pg["vp"]
+		var img := vp.get_texture().get_image()
+		vp.queue_free()
+		if img == null or img.is_empty():
+			continue
+		img.generate_mipmaps()
+		var sheet := ImageTexture.create_from_image(img)
+		var cell := float(pg["cell"])
+		var cols: int = pg["cols"]
+		var items: Array = pg["items"]
+		for k in items.size():
+			var key: String = items[k][0]
+			var at: AtlasTexture = tex[key]
+			at.atlas = sheet
+			at.region = Rect2((k % cols) * cell, (k / cols) * cell, cell, cell)
+			_ready_keys[key] = true
+
+# ---------- the little 3D icons ----------
 
 func _icon_mesh(key: String) -> Mesh:
 	var b := MB.new()
 	match key:
 		"padi":
-			b.sph(0.3, 0, 0.26, 0, Color(0.82, 0.72, 0.5), MB.CLOTH, Vector3(1, 0.9, 0.85), 10, 6)
-			for i in 9:
-				b.frond(0.55, 0.07, 0.5, 0, 0.45, 0, TAU * i / 9.0, 1.0, Color(0.9, 0.75, 0.25), Color(0.98, 0.88, 0.4))
-			b.cyl(0.13, 0.13, 0.05, 0, 0.44, 0, Color(0.6, 0.2, 0.15), MB.COL, 8)
+			# a tied sheaf: bold and golden, so that it still reads at 20 px
+			b.cyl(0.11, 0.2, 0.42, 0, 0.0, 0, Color(0.86, 0.66, 0.2), MB.COL, 9)
+			b.cyl(0.15, 0.11, 0.2, 0, 0.42, 0, Color(0.9, 0.72, 0.24), MB.COL, 9)
+			b.cyl(0.135, 0.135, 0.07, 0, 0.36, 0, Color(0.7, 0.2, 0.14), MB.COL, 9)
+			for i in 10:
+				b.frond(0.46, 0.15, 0.75, 0, 0.56, 0, TAU * i / 10.0 + 0.2, 0.75, Color(0.93, 0.74, 0.2), Color(1.0, 0.9, 0.42))
+			for i in 5:
+				b.frond(0.34, 0.13, 0.4, 0, 0.6, 0, TAU * i / 5.0, 1.25, Color(0.96, 0.8, 0.26), Color(1.0, 0.93, 0.5))
 		"ikan":
 			b.sph(0.3, 0, 0.35, 0, Color(0.55, 0.72, 0.85), MB.COL, Vector3(1.45, 0.72, 0.42), 12, 7)
 			b.sph(0.22, 0.05, 0.3, 0, Color(0.92, 0.95, 0.97), MB.COL, Vector3(1.4, 0.55, 0.44), 10, 5)
@@ -59,142 +445,64 @@ func _icon_mesh(key: String) -> Mesh:
 			b.frond(0.5, 0.3, 0.3, 0, 0.1, 0, 0.6, 0.3, Color(0.25, 0.55, 0.25), Color(0.4, 0.7, 0.3), true)
 		"hit":
 			b.box(0.1, 0.7, 0.1, 0, 0, 0, Color(0.9, 0.9, 0.95), MB.GOLD, Vector3(0, 0, 0.6))
+		"cili":
+			# three red chillies, stalks together, tips curling up
+			var right := Vector3(1, 0, -1).normalized()
+			var front := Vector3(1, 0, 1).normalized()
+			for k in 3:
+				var c := front * (k - 1) * 0.17 + Vector3(0, 0.1 + (0.02 if k == 1 else 0.0), 0)
+				var fan := right.rotated(Vector3.UP, (k - 1) * -0.3)
+				var red := Color(0.86, 0.13, 0.1).lightened(0.06 * k)
+				b.tube(PackedVector3Array([c - fan * 0.36, c - fan * 0.12 + Vector3(0, 0.035, 0), c + fan * 0.16 + Vector3(0, 0.02, 0), c + fan * 0.36 + Vector3(0, 0.1, 0), c + fan * 0.45 + Vector3(0, 0.2, 0)]), 0.085, red, MB.GLAZE, 7, 0.012)
+				b.tube(PackedVector3Array([c - fan * 0.34, c - fan * 0.43 + Vector3(0, 0.03, 0), c - fan * 0.5 + Vector3(0, 0.1, 0)]), 0.05, Color(0.3, 0.55, 0.2), MB.COL, 6, 0.018)
+		"makanan":
+			# a meal on a banana leaf: rice, sambal, half an egg, cucumber, fried anchovies
+			b.sph(0.5, 0, 0.0, 0, Color(0.25, 0.55, 0.24), MB.COL, Vector3(1.0, 0.07, 0.78), 14, 4)
+			b.box(0.96, 0.012, 0.03, 0, 0.034, 0, Color(0.5, 0.72, 0.36))
+			b.sph(0.25, -0.05, 0.03, -0.05, Color(0.98, 0.97, 0.92), MB.COL, Vector3(1.0, 0.8, 1.0), 12, 6)
+			b.sph(0.12, 0.3, 0.035, 0.12, Color(0.75, 0.14, 0.08), MB.GLAZE, Vector3(1.0, 0.5, 1.0), 9, 5)
+			b.sph(0.115, 0.14, 0.035, 0.27, Color(0.99, 0.98, 0.95), MB.COL, Vector3(1.0, 0.5, 1.25), 9, 5)
+			b.sph(0.062, 0.14, 0.075, 0.27, Color(0.98, 0.76, 0.18), MB.COL, Vector3(1.0, 0.5, 1.0), 8, 4)
+			for k in 3:
+				b.cyl(0.075, 0.075, 0.022, -0.36 + k * 0.07, 0.035 + k * 0.012, 0.2 - k * 0.07, Color(0.72, 0.87, 0.55), MB.COL, 10, Vector3(0.25, 0, 0.3))
+			for k in 4:
+				b.box(0.13, 0.02, 0.03, 0.3 + (k % 2) * 0.05, 0.04 + k * 0.012, -0.2 + k * 0.035, Color(0.72, 0.52, 0.3), MB.COL, Vector3(0, k * 0.9, 0))
+		"tuak":
+			# a jar of rice wine with its cloth cover, and a bamboo cup
+			var clay := Color(0.55, 0.33, 0.2)
+			b.lathe(PackedVector2Array([Vector2(0.16, 0), Vector2(0.3, 0.14), Vector2(0.33, 0.34), Vector2(0.24, 0.52), Vector2(0.15, 0.6), Vector2(0.17, 0.67)]), -0.12, 0, -0.12, clay, MB.GLAZE, 14)
+			b.sph(0.19, -0.12, 0.66, -0.12, Color(0.95, 0.9, 0.78), MB.CLOTH, Vector3(1.0, 0.5, 1.0), 10, 5)
+			b.torus(0.165, 0.02, -0.12, 0.645, -0.12, Color(0.75, 0.2, 0.15), MB.COL, 12, 5)
+			b.cyl(0.115, 0.105, 0.3, 0.3, 0, 0.3, Color(0.72, 0.74, 0.36), MB.COL, 10)
+			b.cyl(0.118, 0.118, 0.03, 0.3, 0.1, 0.3, Color(0.52, 0.56, 0.24), MB.COL, 10)
+			b.cyl(0.09, 0.09, 0.012, 0.3, 0.292, 0.3, Color(0.96, 0.95, 0.88), MB.COL, 10)
+		"keris":
+			# the wavy dagger, drawn and held point up, flat towards the camera
+			b.at(0, 0, 0, PI * 0.25)
+			var blade := PackedVector2Array()
+			var n := 14
+			for k in n + 1:   # one edge up
+				var t := float(k) / n
+				blade.append(Vector2(-0.12 * (1.0 - t * 0.9) + sin(t * TAU * 1.6) * 0.06 * (1.0 - t * 0.6), t * 0.74))
+			for k in range(n, -1, -1):   # the other edge back down
+				var t := float(k) / n
+				blade.append(Vector2(0.12 * (1.0 - t * 0.9) + sin(t * TAU * 1.6) * 0.06 * (1.0 - t * 0.6), t * 0.74))
+			var tilt := Vector3(0, 0, -0.5)
+			var up := Vector3(sin(0.5), cos(0.5), 0)
+			var at := up * 0.3
+			b.extrude(blade, 0.035, at.x, at.y, 0, Color(0.8, 0.83, 0.88), MB.GOLD, tilt)
+			b.box(0.36, 0.07, 0.08, at.x, at.y - 0.02, 0, Color(0.95, 0.76, 0.26), MB.GOLD, tilt)   # guard
+			b.tube(PackedVector3Array([at, up * 0.17, up * 0.07 + Vector3(-0.05, 0, 0), up * 0.0 + Vector3(-0.15, 0.0, 0)]), 0.06, Color(0.5, 0.29, 0.14), MB.WOOD, 8, 0.075)   # hilt, bent like a pistol grip
+			b.reset()
+		"ubat":
+			# a medicine jar with herbs
+			var glaze := Color(0.35, 0.6, 0.62)
+			b.lathe(PackedVector2Array([Vector2(0.2, 0), Vector2(0.3, 0.12), Vector2(0.3, 0.36), Vector2(0.2, 0.47), Vector2(0.16, 0.52), Vector2(0.19, 0.57)]), -0.08, 0, -0.08, glaze, MB.GLAZE, 14)
+			b.cyl(0.14, 0.17, 0.09, -0.08, 0.55, -0.08, Color(0.7, 0.5, 0.3), MB.WOOD, 10)
+			for k in 5:
+				b.frond(0.36, 0.13, 0.25, 0.33, 0.02, 0.28, 0.5 + k * 1.2, 0.75, Color(0.22, 0.52, 0.22), Color(0.45, 0.72, 0.3), true)
+			b.sph(0.05, 0.33, 0.04, 0.28, Color(0.85, 0.3, 0.45), MB.COL, Vector3.ONE, 6, 4)
 	return b.build()
-
-## Scale and centre a model so that it exactly fills its cell as the camera sees it.
-func _fit(key: String, mi: MeshInstance3D, fill: float, min_span := 1.2) -> Array:
-	var basis := Basis.looking_at(-CamRig.DIR.normalized(), Vector3.UP)
-	var bb := mi.mesh.get_aabb()
-	var lo := Vector2(1e9, 1e9)
-	var hi := Vector2(-1e9, -1e9)
-	for k in 8:
-		var c := bb.position + bb.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)
-		var q := Vector2(c.dot(basis.x), c.dot(basis.y))
-		lo = lo.min(q)
-		hi = hi.max(q)
-	var mid := (lo + hi) * 0.5
-	var s := fill / maxf(maxf(hi.x - lo.x, hi.y - lo.y), min_span)
-	return [key, mi, s, -(basis.x * mid.x + basis.y * mid.y)]
-
-func _points(n: Node, xf: Transform3D, out: PackedVector3Array) -> void:
-	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
-		var bb := (n as MeshInstance3D).mesh.get_aabb()
-		for k in 8:
-			out.append(xf * (bb.position + bb.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)))
-	for ch in n.get_children():
-		if ch is Node3D:
-			_points(ch, xf * (ch as Node3D).transform, out)
-
-## Like _fit, for a posed figure made of several parts: turned to face the camera and filling its cell.
-func _fit_node(key: String, node: Node3D, fill: float) -> Array:
-	node.rotation.y = PI * 0.25
-	var cam := Basis.looking_at(-CamRig.DIR.normalized(), Vector3.UP)
-	var pts := PackedVector3Array()
-	_points(node, Transform3D(Basis(Vector3.UP, node.rotation.y), Vector3.ZERO), pts)
-	var lo := Vector2(1e9, 1e9)
-	var hi := Vector2(-1e9, -1e9)
-	for p in pts:
-		var q := Vector2(p.dot(cam.x), p.dot(cam.y))
-		lo = lo.min(q)
-		hi = hi.max(q)
-	var mid := (lo + hi) * 0.5
-	var s := fill / maxf(maxf(hi.x - lo.x, hi.y - lo.y), 0.1)
-	return [key, node, s, -(cam.x * mid.x + cam.y * mid.y)]
-
-func _viewport(px: int, cells: int, items: Array) -> SubViewport:
-	var vp := SubViewport.new()
-	vp.size = Vector2i(px, px)
-	vp.transparent_bg = true
-	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_4X
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(vp)
-	var cam := Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = float(cells)
-	cam.near = 1.0
-	cam.far = 200.0
-	vp.add_child(cam)
-	cam.position = CamRig.DIR.normalized() * 60.0
-	cam.look_at(Vector3.ZERO, Vector3.UP)
-	var env := Environment.new()
-	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.8, 0.9)
-	env.ambient_light_energy = 0.75
-	cam.environment = env
-	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(-70.0), 0)
-	sun.light_energy = 0.95
-	sun.light_color = Color(1.0, 0.95, 0.85)
-	vp.add_child(sun)
-	var right := cam.global_transform.basis.x
-	var up := cam.global_transform.basis.y
-	for k in items.size():
-		var it: Array = items[k]
-		var col := k % cells
-		var row := k / cells
-		var holder := Node3D.new()
-		vp.add_child(holder)
-		holder.position = right * (col + 0.5 - cells * 0.5) + up * (cells * 0.5 - row - 0.5)
-		var node: Node3D = it[1]
-		holder.add_child(node)
-		var s: float = it[2]
-		node.scale = Vector3(s, s, s)
-		node.position = (it[3] as Vector3) * s
-		var cell := float(px) / cells
-		var at := AtlasTexture.new()
-		at.region = Rect2(col * cell, row * cell, cell, cell)
-		tex[it[0]] = at
-	return vp
-
-func build() -> void:
-	# buildings, at every level
-	var big: Array = []
-	var ids: Array = ["istana"]
-	ids.append_array(D.ORDER)
-	ids.append_array(["junk", "dhow"])
-	for id: String in ids:
-		var maxl := D.max_lvl(id) if D.B.has(id) else 1
-		var w := float(D.B[id]["w"]) if D.B.has(id) else 1.0
-		var d := float(D.B[id]["d"]) if D.B.has(id) else 1.0
-		for lv in range(1, maxl + 1):
-			var mi := MeshInstance3D.new()
-			mi.mesh = Models.mesh(id, lv, 0)
-			big.append(_fit("%s%d" % [id, lv], mi, 0.9))
-	var vp1 := _viewport(2048, 8, big)
-	# small icons and portraits
-	var small: Array = []
-	for key: String in ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "seri", "hit"]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = _icon_mesh(key)
-		small.append(_fit(key, mi, 0.84, 0.1))
-	var pops := Chars.make("petani", 0)
-	Chars.pose(pops, "idle", 0.0)
-	small.append(_fit_node("pop", pops, 0.84))
-	var pk := Chars.make("pendekar", 0)
-	Chars.pose(pk, "silat", 0.3)
-	small.append(_fit_node("troops", pk, 0.84))
-	for h: String in D.HERO_ORDER:
-		var c := Chars.make(D.HEROES[h]["kind"], 0)
-		Chars.pose(c, "idle", 0.0)
-		small.append(_fit_node("hero_" + h, c, 0.88))
-	var vp2 := _viewport(1024, 6, small)
-	if DisplayServer.get_name() == "headless":
-		return   # nothing is drawn without a screen (automated checks)
-	for k in 3:
-		await RenderingServer.frame_post_draw
-	for pair in [[vp1, big], [vp2, small]]:
-		var vp: SubViewport = pair[0]
-		var img := vp.get_texture().get_image()
-		img.generate_mipmaps()
-		var it := ImageTexture.create_from_image(img)
-		for e: Array in pair[1]:
-			(tex[e[0]] as AtlasTexture).atlas = it
-		vp.queue_free()
-
-func get_tex(key: String) -> Texture2D:
-	return tex.get(key, null)
 
 ## Renders the picture used for the app icon (run with `-- --icon=/path/out.png`; tools/make_icons.py finishes it).
 func render_icon(path: String) -> void:
@@ -228,7 +536,8 @@ func render_icon(path: String) -> void:
 	hero.rotation.y = 0.9
 	holder.add_child(hero)
 	RenderingServer.global_shader_parameter_set("night_glow", 0.55)
-	var vp := _viewport(1024, 1, [["app", holder, 0.168, Vector3(0, -1.15, 0)]])
+	var vp := _viewport(Vector2i(1024, 1024), 1, 1, [["app", holder, 0.168, Vector3(0, -1.15, 0)]])
 	for k in 4:
 		await RenderingServer.frame_post_draw
 	vp.get_texture().get_image().save_png(path)
+	vp.queue_free()
