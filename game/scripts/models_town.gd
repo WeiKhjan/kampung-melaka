@@ -657,9 +657,10 @@ static func sekolah(b: MB, lvl: int) -> void:
 # ---------- warung: the mamak food stall ----------
 
 static func warung(b: MB, lvl: int) -> void:
-	# people: the cook stands behind the griddle (0.82, 0.06, 0.72) facing +z. Guests sit round the low tables on the mats:
-	# levels 1-2 tables (0.5, 1.6) and (1.46, 1.64), seats 0.28 to either side in x and 0.22 in front / behind (eight);
-	# level 3 tables (0.42, 1.6), (1.05, 1.68), (1.66, 1.58), seats 0.22 in front / behind (six). Counter stools from level 2:
+	# people: the cook stands in the open at (1.36, 0.06, 1.28) facing +z, by the roti stand at (0.98, 1.58). Guests sit
+	# round the low tables on the mats: levels 1-2 tables (0.5, 1.6) and (1.46, 1.64), seats 0.28 to either side in x and
+	# 0.22 in front / behind (eight; skip the seat at x 0.78 and 1.18, next to the roti stand);
+	# level 3 tables (0.42, 1.6), (1.66, 1.58), seats 0.22 in front / behind (four). Counter stools from level 2:
 	# x 0.4 / 0.72 / 1.04, z 1.27, y 0.13, facing -z. Entrance: the whole front edge.
 	var post: Color = [WD, Color(0.42, 0.25, 0.15), Color(0.2, 0.38, 0.42)][lvl - 1]
 	var trim: Color = [WL, Color(0.95, 0.82, 0.5), Color(0.95, 0.72, 0.3)][lvl - 1]
@@ -711,7 +712,15 @@ static func warung(b: MB, lvl: int) -> void:
 	Props.tempayan(b, 1.76, 0.012, 0.42, Color(0.24, 0.4, 0.5) if lvl == 3 else Color(0.5, 0.29, 0.18))
 	Props.firewood(b, 1.72, 0.012, 0.18, PI * 0.5)
 	# seats out front: mats, low tables with banana-leaf plates, cups and a lamp
-	var seats := [[0.5, 1.6], [1.46, 1.64]] if lvl < 3 else [[0.42, 1.6], [1.05, 1.68], [1.66, 1.58]]
+	var seats := [[0.5, 1.6], [1.46, 1.64]] if lvl < 3 else [[0.42, 1.6], [1.66, 1.58]]
+	# the roti stand out in the open, where everyone can watch: a clay brazier with a flat griddle. The cook stands at
+	# (1.36, 0.06, 1.28) facing +z and flicks the bread onto it.
+	var gx := 0.98
+	var gz := 1.58
+	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.075, 0.04), Vector2(0.06, 0.17), Vector2(0.085, 0.25), Vector2(0.07, 0.262)]), gx, 0.012, gz, CLAY.darkened(0.05), MB.COL, 9)
+	b.cyl(0.058, 0.058, 0.01, gx, 0.262, gz, Color(1.0, 0.46, 0.12), MB.FIRE, 8)
+	b.cyl(0.1, 0.092, 0.018, gx, 0.274, gz, Color(0.2, 0.19, 0.2), MB.COL, 12)
+	b.cyl(0.05, 0.052, 0.008, gx - 0.02, 0.292, gz + 0.01, Color(0.96, 0.8, 0.48), MB.COL, 7)
 	for k in seats.size():
 		var x: float = seats[k][0]
 		var z: float = seats[k][1]
@@ -725,7 +734,7 @@ static func warung(b: MB, lvl: int) -> void:
 		_pelita(b, x, 0.15, z, 1.1)
 	if lvl == 1:
 		_stool(b, 0.16, 1.24)
-		_stool(b, 1.42, 1.24)
+		_stool(b, 1.7, 1.26)
 		return
 	# --- level 2: a second stove under its own awning, stools at the counter, lanterns on poles
 	for x: float in [1.6, 1.92]:
