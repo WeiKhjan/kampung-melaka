@@ -164,9 +164,9 @@ func open_year() -> void:
 			var id := str(m[0]["id"])
 			return [ui.row("f_" + id, L.t("fest_" + id), "good"), ui.row("clock", L.t("fest_in", [m[1]]) if int(m[1]) > 1 else L.t("fest_tomorrow"))]))
 	var w := ui._sheet_w() - 24.0
-	var cols := 6
+	var cols := 10 if w >= 520.0 else 6
 	var cell := floorf((w - 5.0 * (cols - 1)) / cols)
-	cell = clampf(cell, 40.0, 64.0)
+	cell = clampf(cell, 40.0, 90.0)
 	var grid := GridContainer.new()
 	grid.columns = cols
 	grid.add_theme_constant_override("h_separation", 5)
@@ -181,7 +181,7 @@ func open_year() -> void:
 		var p := PanelContainer.new()
 		var kept := not e.is_empty() and f._kept(e)
 		p.add_theme_stylebox_override("panel", ui.sbox(Color("d3ebd6") if kept else UI.PAPER2, 9, UI.MAROON if y == now else Color(UI.INK, 0.15), 3 if y == now else 1, 2))
-		p.custom_minimum_size = Vector2(cell, maxf(cell * 0.92, 44.0))
+		p.custom_minimum_size = Vector2(cell, clampf(cell * 0.92, 44.0, 66.0))
 		var c := CenterContainer.new()
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(c)

@@ -620,7 +620,7 @@ func hidden(i: int, j: int, solemn := false) -> float:
 			elif g.terrain.tile(t.x, t.y) == Terrain.ROCK:
 				h += [0.0, 1.2, 1.0, 0.7, 0.3][k]
 			elif g.terrain.tile(t.x, t.y) == Terrain.SAND:
-				h += 0.12   # now and then a palm
+				h += 0.5 if k < 4 and float(Terrain.site().get("palms", 0.13)) > 0.1 else 0.1   # palms
 	return h
 
 ## The free ground of w x d tiles nearest to a point, or as nearly free as there is.
@@ -709,16 +709,16 @@ func yards(comms: Array) -> Array[Venue]:
 			continue   # those who lodge at the palace do not keep open house at its gate
 		var dr := g.door(b)
 		var best := Vector2i(-1, -1)
-		var bs := 9.0
-		for j in range(int(dr.y) - 6, int(dr.y) + 6):
-			for i in range(int(dr.x) - 7, int(dr.x) + 6):
+		var bs := 14.0
+		for j in range(int(dr.y) - 8, int(dr.y) + 8):
+			for i in range(int(dr.x) - 9, int(dr.x) + 8):
 				var s := Vector2(i + 1.5, j + 1.0).distance_to(dr)
 				for q in 6:
 					var t := Vector2i(i + q % 3, j + q / 3)
 					if used.has(t) or not free_at(Vector2(t.x + 0.5, t.y + 0.5)):
 						s = 99.0
 						break
-					s += hidden(t.x, t.y) * 0.5
+					s += hidden(t.x, t.y)
 					if g.occ.has(t):
 						s += 0.4   # rather beside the path than on it
 				if s < bs:

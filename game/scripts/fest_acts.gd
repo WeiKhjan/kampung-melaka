@@ -1234,7 +1234,8 @@ static func sharing(f: Festival) -> Festival.Act:
 	var v := f.of(b) if b != null else f.hall()
 	var x := v.w * 0.5
 	var z := v.d + 0.7
-	if b == null or not f.free_at(v.at(x, z)):
+	var spot := v.at(x, z)
+	if b == null or not f.free_at(spot) or f.hidden(floori(spot.x), floori(spot.y)) > 0.9:
 		v = f.open_ground(3, 3, gate(f, "masjid"), "share")
 		x = 1.5
 		z = 1.4
@@ -1263,15 +1264,16 @@ static func fair(f: Festival) -> Festival.Act:
 	var y := sq(v)
 	var l: Array = []
 	var things: Array = []
-	var spots := [[1.25, 2.55, 0.0], [2.75, 2.55, 0.0], [1.25, 3.55, 0.0], [2.75, 3.55, 0.0]]
-	for k in 4:
-		var e: Array = spots[k]
-		things.append([ModelsStage.mesh("stall:%d" % k), e[0], e[1] - 0.05, 0.0, y])
-		l.append(m(e[0], e[1] - 0.42, 0.0, "talk", {"y": y, "who": "any", "own": true, "next": [["talk", 4.0], ["wave", 3.0], ["point", 3.0]]}))
+	for k in 3:   # stalls along the steps, buyers in front of them in full view
+		var x := 1.05 + k * 0.95
+		things.append([ModelsStage.mesh("stall:%d" % [0, 1, 3][k]), x, 2.5, 0.0, y])
+		l.append(m(x, 2.13, 0.0, "talk", {"y": y, "who": "any", "own": true, "next": [["talk", 4.0], ["wave", 3.0], ["point", 3.0]]}))
 		for q in 2:
-			l.append(m(e[0] - 0.22 + q * 0.4, e[1] + 0.42, BACK, ["listen", "point"][q], {"y": y, "who": "any", "own": true, "next": [["listen", 4.0], ["point", 3.0], ["talk", 4.0], ["laugh", 2.0]]}))
+			l.append(m(x - 0.22 + q * 0.42, 3.05 + q * 0.12, BACK, ["listen", "point"][q], {"y": y, "who": "any", "own": true, "next": [["listen", 4.0], ["point", 3.0], ["talk", 4.0], ["laugh", 2.0]]}))
+	for k in 4:   # a dance of whoever feels like it
+		l.append(m(1.0 + k * 0.62, 3.72, 0.0, "joget", {"y": y, "who": "any", "fem": k % 2, "own": true, "off": k * 0.4}))
 	l.append_array(band(v, ["rebana_sit", "flute", "gong_beat"], "any"))
-	l.append(m(2.0, 3.0, 0.0, "cheer", {"y": y, "who": "kid", "own": true}))
+	l.append(m(3.3, 3.5, LEFT, "cheer", {"y": y, "who": "kid", "own": true}))
 	return scene(f, v, Festival.ALL, l, things)
 
 ## Games on open ground: tops, takraw in a ring, a kite, tag.
