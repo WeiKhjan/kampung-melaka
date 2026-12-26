@@ -95,7 +95,11 @@ func flush() -> void:
 # ---------- which keys there are ----------
 
 ## "rumah2" -> ["rumah", 2]; a bare id means level 1. Empty when the key is not a building or a ship.
+## "pagar~2" is a building in its third variant (the placing bar's choice of looks).
 func _split(key: String) -> Array:
+	if "~" in key:
+		var vid := key.get_slice("~", 0)
+		return [vid, 1, int(key.get_slice("~", 1))] if D.B.has(vid) else []
 	var n := key.length()
 	var k := n
 	while k > 0 and key.unicode_at(k - 1) >= 48 and key.unicode_at(k - 1) <= 57:
@@ -178,7 +182,7 @@ func _make(key: String) -> Array:
 		return _fit_node(key, c, fill)
 	var parts := _split(key)
 	var mi := MeshInstance3D.new()
-	mi.mesh = Models.mesh(parts[0], parts[1], 0)
+	mi.mesh = Models.mesh(parts[0], parts[1], parts[2] if parts.size() > 2 else 0)
 	if mi.mesh == null or mi.mesh.get_surface_count() == 0:   # a building that has no model yet: a plain block
 		var box := BoxMesh.new()
 		box.size = Vector3(0.8, 0.6, 0.8)

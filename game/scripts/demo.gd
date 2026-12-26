@@ -190,6 +190,11 @@ static func open(m: Node, what: String) -> void:
 			"sites": ui.show_sites(ui.show_title)
 			"town": ui.open_town()
 			"stores": ui.open_stores()
+			"orders", "orderchip":   # tools
+				for k in 3:
+					g.orders.ask()
+				if what == "orders":
+					ui.open_orders()
 			"feast", "year": ui.fui.open(what)  # fest
 			"contract": ui.open_contract()
 			"glyphs": ui.open_glyphs()
@@ -234,6 +239,35 @@ static func open(m: Node, what: String) -> void:
 	if what.begins_with("build:"):
 		ui.build_cat = what.substr(6)
 		ui.open_build()
+	if what.begins_with("decor"):   # tools: a little garden of joined pieces round the view; "decor:<group>" opens that shelf
+		decorate(m)
+		if ":" in what:
+			ui.build_cat = "decor"
+			ui.build_grp = what.get_slice(":", 1)
+			ui.open_build()
+	if what.begins_with("look:"):   # tools: placing look:<id>:<variant>:<turns>
+		ui.last_look[what.get_slice(":", 1)] = int(what.get_slice(":", 2))
+		ui.start_place(what.get_slice(":", 1))
+		for k in int(what.get_slice(":", 3)):
+			ui.turn_ghost()
+	if what.begins_with("drag:"):   # tools: drag:<id> lays a row of it, as a finger would
+		_drag(m, what.substr(5))
+	if what.begins_with("turn:"):   # tools: turn:<id>:<times> turns a building where it stands, then its panel
+		var tb := g.find(what.get_slice(":", 1))
+		for k in int(what.get_slice(":", 2)):
+			print("TURN ", what, " ", g.turn(tb), " at ", tb.i, ",", tb.j, " heading ", tb.turn, " door ", g.door(tb))
+		m.rig.focus(tb.center())
+		if what.get_slice_count(":") > 3:
+			ui.open_info(tb)
+	if what.begins_with("story:"):   # tools: the culture card of a building
+		ui.open_info(g.find(what.substr(6)))
+		ui.open_culture(g.find(what.substr(6)))
+	if what.begins_with("tut:"):   # tools: one of the first-minutes hints, 0..6
+		ui.tutor = Tutor.new(ui, true)
+		ui.tutor.step = int(what.get_slice(":", 1))
+		ui.tutor._rest = 0.0
+		if what.get_slice_count(":") > 2:
+			open(m, what.get_slice(":", 2) + (":" + what.get_slice(":", 3) if what.get_slice_count(":") > 3 else ""))
 	if what.begins_with("card:"):   # the description card of a building
 		ui.open_info(g.find(what.substr(5)))
 		ui._info_card(g.find(what.substr(5)))
@@ -261,6 +295,68 @@ static func open(m: Node, what: String) -> void:
 		m.get_tree().create_timer(0.1).timeout.connect(func() -> void: m.get_window().size = Vector2i(sz.y, sz.x))
 	if m.arg("lazy") == "":
 		ui.thumbs.flush()   # screenshots do not wait for pictures to be drawn in the background (--lazy=1: they do)
+
+## tools: a finger drags a row of six pieces.
+static func _drag(m: Node, id: String) -> void:
+	var ui: UI = m.ui
+	ui.start_place(id)
+	var before: int = m.game.count(id)
+	var t0 := Vector2i(ui.placing["i"], ui.placing["j"])
+	for k in 15:
+		var ev: InputEvent
+		if k in [0, 14]:
+			ev = InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = k == 0
+		else:
+			ev = InputEventMouseMotion.new()
+		ev.position = m.rig.screen_of(Vector3(t0.x + 0.5 + clampf((k - 1) * 0.5, 0.0, 6.0), 0.0, t0.y + 0.5))
+		ui._unhandled_input(ev)
+	print("DRAG %s from %s: %d -> %d" % [id, str(t0), before, m.game.count(id)])
+
+## tools: a fenced garden with a gate, a path, an archway over a road and one of every other piece, on free ground near the view.
+static func decorate(m: Node) -> void:
+	var g: Game = m.game
+	var at := Vector2i(-1, -1)
+	var bd := 1e9
+	for j in range(1, Terrain.N - 9):
+		for i in range(1, Terrain.N - 9):
+			var ok := true
+			for q in 81:
+				ok = ok and g.can_place("pokok", i + q % 9, j + q / 9) == ""
+			var d: float = Vector2(i + 4.5, j + 4.5).distance_to(Vector2(m.rig.target.x, m.rig.target.z))
+			if ok and d < bd:
+				bd = d
+				at = Vector2i(i, j)
+	if at.x < 0:
+		print("DECOR no room")
+		return
+	var put_ := func(id: String, x: int, y: int, v := 0, t := 0) -> void:
+		if g.can_place(id, at.x + x, at.y + y, null, t) == "":
+			g.place(id, at.x + x, at.y + y, true, v, t)
+	for k in 9:
+		put_.call("pagar", k, 0, 0)
+		put_.call("pagar", 0, k, 1)
+		if k != 4:
+			put_.call("pagar", k, 8, 3)
+			put_.call("pagar", 8, k, 2)
+	put_.call("gate", 4, 8, 1)
+	for k in range(4, 8):
+		put_.call("laluan", 4, k, 2)
+	for k in range(4, 9):
+		put_.call("jalan", k, 4)
+	put_.call("pintu_gerbang", 7, 4, 1, 1)
+	put_.call("taman_batu", 1, 1)
+	put_.call("kereta_lembu", 3, 1, 0, 1)
+	put_.call("perahu", 4, 1)
+	var rest: Array = ["bunga", "pokok", "lampu", "bangku", "kolam", "pasu", "tugu_keris", "singa_batu", "kolam_rangoli", "wau", "unggun", "gerai", "tugu_kancil"]
+	for y in [6, 3, 2, 7, 5]:
+		for x in [1, 2, 3, 5, 6, 7]:
+			if not rest.is_empty() and not g.occ.has(at + Vector2i(x, y)):
+				put_.call(rest.pop_front(), x, y, (x + y) % 2)
+	m.rig.target = Vector3(at.x + 4.5, 0, at.y + 4.5)
+	m.rig._has_goal = false
+	print("DECOR at %s pieces %d beauty %.1f fun %.2f" % [str(at), g.blds.size(), g.beauty, float(g.needs["fun"])])
 
 static func state(m: Node) -> String:
 	var g: Game = m.game
