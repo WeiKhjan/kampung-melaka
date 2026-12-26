@@ -1,93 +1,114 @@
-# 满剌加物语 · Kampung Melaka
+# Kampung Malaysia · 甘榜马来西亚
 
-耕田 · 打猎 · 养成 —— 以十五世纪**马六甲王朝（满剌加苏丹国）**为背景的微缩景观经营游戏。
-A cosy farming, hunting and village-raising game set in the 15th-century **Malacca Sultanate**, drawn as a tilt-shift miniature diorama.
+**[中文](#中文) · [English](#english) · [Bahasa Melayu](#bahasa-melayu)**
 
-| | |
-|---|---|
-| ![白天的市镇](docs/town-day.jpg) | ![夜里老虎进村，武士迎战](docs/city-night.jpg) |
-| ![黄昏时商船靠岸](docs/harbour-sunset.jpg) | <img src="docs/phone-upgrade.jpg" width="300" alt="手机竖屏：建筑升级面板"> |
-
-用 **Godot 4.6** 制作，同一份代码可出 **Android APK**、**浏览器版**（也可在 iPhone 上「添加到主屏幕」）和 **iOS Xcode 工程**。
-界面语言：中文 / English / Bahasa Melayu（游戏内随时切换）。
-
-## 玩法 · What you do
+A relaxing village-building game in the dress of the 15th-century Malacca Sultanate, drawn as a miniature diorama. Farm, hunt, raise a kampung of five communities, and zoom in to watch them work, eat at the warung and celebrate their festivals.
 
 | | |
 |---|---|
-| 🌾 **耕田** | 开垦稻田（sawah）、香料园、牲畜栏、渔栈；下雨时稻田和香料长得更快 |
-| 🏹 **打猎** | 建猎人小屋，猎人进丛林追鹿和野鸡；点丛林里的猎物可以指定目标 |
-| 🏠 **养成** | 村民增加 → 盖高脚屋 → 升级王宫：甘榜 → 市镇 → 港城 → 王城 → 帝都 |
-| ⬆️ **升级** | **每一座建筑都能升级**（资源够、王宫等级够即可），外观随等级变化：旧亚答屋顶 → 金色新亚答 → 铁木瓦顶，加上石基、金饰、旗帜和新的附属建筑 |
-| 🥋 **马来武士** | 在武术场（Gelanggang Silat）训练 Pendekar，抵御夜里进村的老虎和从海上来的海盗（lanun） |
-| 🏮 **峇峇娘惹** | 峇峇娘惹店屋把香料和稻米做成娘惹糕点和货品，换成金币 |
-| ⛵ **海上贸易** | 建港口后，大明宝船和古吉拉特商船会定期靠岸做买卖 |
-| ⭐ **英雄** | 蒂玛大婶、猎王贾法、武士阿旺、娘惹美兰、马船长、水师提督，各有加成，可用金币升级 |
-| 🦌 **白鼠鹿** | 传说中让拜里米苏拉决定建城的白鼠鹿偶尔现身，点它讨个祥瑞 |
+| ![Kuala Melaka, the whole island](docs/island-day.jpg) | ![Batang Rajang at dusk](docs/island-dusk.jpg) |
+| ![The town by day](docs/town-day.jpg) | ![The palace square at night](docs/night-palace.jpg) |
+| ![Lion dance at Chinese New Year](docs/lion-dance.jpg) | ![Founding Day at the great hall](docs/founding-day.jpg) |
 
-还有昼夜交替、下雨、萤火虫、离线收益，以及 25 个循序渐进的任务。
+![Villagers at their work](docs/workers.jpg)
 
-操作：拖动 = 移动镜头；滚轮 / 双指 = 缩放；点建筑 = 查看 / 升级 / 移动 / 拆除。
+<img src="docs/walk-mode.jpg" width="270" alt="Walk mode"> <img src="docs/decor-garden.jpg" width="270" alt="A garden built from decorations">
 
-## 下载和游玩 · Getting the game
+Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser version** and an **iOS Xcode project**. Languages: 中文 / English / Bahasa Melayu, switchable in the game.
 
-每次推送到 `main`，GitHub Actions（`.github/workflows/build.yml`）会自动构建，并更新 **Releases → latest**：
+---
 
-| 平台 | 文件 | 说明 |
+## 中文
+
+**甘榜马来西亚**是一款以十五世纪马六甲王朝为背景的休闲养成游戏：耕田、打猎、盖房子，看着甘榜一点点热闹起来。
+
+- **五个落脚点**：马六甲河口、京那巴鲁山、浮罗交怡、国家公园、拉让江，各有地形和资源。
+- **五个族群**：马来人、华人、印度人、卡达山杜顺人、伊班人，各有礼拜场所和自己的建筑（清真寺、庙宇、兴都庙、丰收节祭场、达雅节祭场、长屋、峇峇娘惹店屋、仄迪商行……）。
+- **工人看得见**：把村民派到建筑里，他们就在那里干活——插秧、撒网、淘锡、打克里斯剑、甩印度煎饼、拉茶；没原料时在店里拍苍蝇。天黑回家睡觉。
+- **生产链**：稻米、辣椒、鱼肉送到仓库，再送到小食摊做成饭菜；锡矿做成克里斯剑；香料做成药；货物都要靠人挑、靠路送。
+- **一天 12 分钟**，有暂停和 1×/2×/3× 速度；有昼夜、下雨、萤火虫。
+- **节日年历**：一年 30 天、19 个节日。族群自己的节日只有该族群放假、去庙里、在大会堂表演（舞狮、卡瓦第游行、苏马绍舞、雅甲舞、开斋节开门迎客、清明扫墓……），会堂坐满了就在别处摆席；开村日等共同节日全村一起庆祝。还有婚礼、新生儿和葬礼。
+- **跟随与散步**：点一位村民可以跟着看，也可以用摇杆带着他在村里走、打招呼、坐下。
+- **装饰和摆设**：33 种篱笆、花木、街景和地标；建筑可以转向、搬动、升级，外观随等级变化。
+- **和平开局**：一开始没有老虎和海盗；建了瞭望塔或武术场之后它们才会来。设置里可以永久开启和平模式。
+
+## English
+
+**Kampung Malaysia** is a leisure village-raising game set in the 15th-century Malacca Sultanate: farm, hunt, build, and watch the kampung come alive.
+
+- **Five places to settle:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara and Batang Rajang, each with its own land and resources.
+- **Five communities:** Malay, Chinese, Indian, Kadazan-Dusun and Iban, each with a place of worship and buildings of its own (mosque, temples, Kaamatan and Gawai grounds, longhouse, Baba Nyonya shophouse, Chitty house and more).
+- **Workers you can see:** villagers you assign really work there — planting rice, casting nets, panning tin, forging keris, flipping roti, pulling tea — and swat flies when the shop has nothing to cook. At night they go home to sleep.
+- **Production chains:** rice, chilli, fish and meat go to the stores and on to the warung to become meals; tin becomes keris; spice becomes medicine. Everything is carried by people along the roads you lay.
+- **A day lasts 12 minutes,** with pause and 1×/2×/3× speed, day and night, rain and fireflies.
+- **A festival year:** 30 days, 19 festivals. On a community's own festival only that community rests, fills its place of worship and performs at the great hall (lion dance, kavadi procession, sumazau, ngajat, Raya open house, Qingming grave-sweeping …); when the hall is full the rest feast elsewhere. Common days such as Founding Day bring everyone together. There are weddings, births and funerals too.
+- **Follow and walk:** tap a villager to follow them, or walk as them with a joystick, greet people and sit down.
+- **Decorations:** 33 fences, plants, street pieces and landmarks; buildings can be turned, moved and upgraded, and change their look with each level.
+- **A peaceful start:** no tigers or pirates at first; they come only once a watchtower or silat arena stands. A setting keeps them away for good.
+
+## Bahasa Melayu
+
+**Kampung Malaysia** ialah permainan santai membina kampung berlatarkan Kesultanan Melaka abad ke-15: bertani, memburu, membina, dan melihat kampung menjadi meriah.
+
+- **Lima tapak:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara dan Batang Rajang, masing-masing dengan bentuk muka bumi dan sumbernya.
+- **Lima kaum:** Melayu, Cina, India, Kadazan-Dusun dan Iban, masing-masing dengan rumah ibadat dan bangunan sendiri (masjid, tokong, kuil, tapak Kaamatan dan Gawai, rumah panjang, rumah kedai Baba Nyonya, rumah Chetti dan lain-lain).
+- **Pekerja yang kelihatan:** penduduk yang ditugaskan benar-benar bekerja — menanam padi, menebar jala, mendulang timah, menempa keris, menebar roti, menarik teh — dan menepuk lalat apabila kedai kehabisan bahan. Malam, mereka pulang tidur.
+- **Rantaian pengeluaran:** padi, cili, ikan dan daging dihantar ke gudang lalu ke warung untuk dimasak; timah menjadi keris; rempah menjadi ubat. Semuanya dipikul orang melalui jalan yang anda bina.
+- **Sehari 12 minit,** dengan jeda dan kelajuan 1×/2×/3×, siang dan malam, hujan dan kelip-kelip.
+- **Setahun perayaan:** 30 hari, 19 perayaan. Pada perayaan sesuatu kaum, hanya kaum itu bercuti, memenuhi rumah ibadatnya dan membuat persembahan di balai raya (tarian singa, perarakan kavadi, sumazau, ngajat, rumah terbuka Raya, Qingming …); jika balai penuh, yang lain berkenduri di tempat lain. Hari bersama seperti Hari Kampung diraikan semua. Ada juga perkahwinan, kelahiran dan pengebumian.
+- **Ikut dan berjalan:** ketik seorang penduduk untuk mengikutnya, atau berjalan sebagai dia dengan kayu bedik, menyapa orang dan duduk.
+- **Hiasan:** 33 pagar, tanaman, hiasan jalan dan mercu tanda; bangunan boleh dipusing, dipindah dan dinaik taraf, dan rupanya berubah mengikut tahap.
+- **Permulaan yang aman:** tiada harimau atau lanun pada mulanya; mereka hanya datang selepas menara kawal atau gelanggang silat dibina. Satu tetapan menjauhkan mereka selama-lamanya.
+
+---
+
+## Getting the game · 下载 · Muat turun
+
+Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`) and published under **Releases → latest**:
+
+| Platform | File | Notes |
 |---|---|---|
-| **Android** | `KampungMelaka-Android.apk` | 下载后直接安装（需要允许「安装未知来源应用」）。默认是测试签名；要上架或长期更新，请在仓库 Secrets 里加 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_USER`、`ANDROID_KEYSTORE_PASSWORD` |
-| **浏览器** | `KampungMelaka-Web.zip` | 解压后放到任何静态网站空间。仓库设为 **public** 后，工作流会自动发布到 GitHub Pages：`https://<用户名>.github.io/kampung-melaka/` |
-| **iOS** | `KampungMelaka-iOS-Xcode.zip` | Xcode 工程。需要一台 Mac 和 Apple 开发者账号：打开工程 → 选自己的 Team → 运行到 iPhone。没有 Mac 的话，用 iPhone 的 Safari 打开浏览器版，再「分享 → 添加到主屏幕」即可像 App 一样全屏玩 |
+| **Android** | `KampungMalaysia-Android.apk` | Download and install (allow "install unknown apps"). Signed with a test key unless the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_USER` and `ANDROID_KEYSTORE_PASSWORD` are set. |
+| **Browser** | `KampungMalaysia-Web.zip` | Unzip onto any static web host. `cloud/` holds a Cloudflare Worker that serves the game and stores saves (not deployed by default). |
+| **iOS** | `KampungMalaysia-iOS-Xcode.zip` | An Xcode project; needs a Mac and an Apple developer account. Without a Mac, open the browser version in Safari and "Add to Home Screen". |
 
-> 仓库是私有的时候，GitHub 免费方案不提供 Pages，所以浏览器版要等仓库公开后才会有网址；在那之前可以下载 zip 自己托管，或在本机运行（见下）。
+While the repository is private, the download links work only when signed in to GitHub.
 
-## 本机运行 · Run it yourself
+## Run it yourself
 
-1. 安装 [Godot 4.6](https://godotengine.org/download)（标准版即可）。
-2. 用 Godot 打开 `game/project.godot`，按 F5。
-
-命令行：
+1. Install [Godot 4.6](https://godotengine.org/download) (standard edition).
+2. Open `game/project.godot` and press F5.
 
 ```bash
-godot --path game                                  # 运行
-godot --headless --path game --export-release Web ../build/web/index.html   # 导出浏览器版（需要导出模板）
-python3 -m http.server -d build/web 8000           # 然后打开 http://localhost:8000
+godot --path game                                    # run
+godot --headless --path game -- --fresh --bot=2400 --speed=20     # let the built-in auto-player play 40 game minutes
+godot --path game -- --fresh --demo=city --t=0.3 --shot=/tmp/city.png --wait=8   # a picture of the test city (needs a display, e.g. xvfb-run)
 ```
 
-自动检查（工作流里也会跑）：
-
-```bash
-# 让内置的自动玩家玩 40 个游戏分钟，任何脚本错误都会显示出来
-godot --headless --path game -- --fresh --bot=2400 --speed=20
-# 截图（需要显示环境，例如 xvfb-run）
-godot --path game -- --fresh --demo=town --t=0.3 --shot=/tmp/town.png --wait=8
-```
-
-## 项目结构 · Layout
+## Layout
 
 ```
 game/
-  project.godot, main.tscn, export_presets.cfg
   scripts/
-    main.gd      启动、点击分发          game.gd    模拟：资源、建筑、升级、任务、事件、存档
-    agents.gd    村民、猎人、武士、动物、海盗、商船   ui.gd      全部界面（代码生成，横竖屏自适应）
-    data.gd      建筑 / 英雄 / 任务数值     lang.gd    中 / 英 / 马来文
-    models.gd    所有建筑和船的程序化模型（含各等级外观）
-    chars.gd     Q 版人物和动物            terrain.gd 地形、河流、瀑布、丛林
-    sky.gd       昼夜、天气、移轴后期       mb.gd      网格生成器
-    thumbs.gd    用游戏模型渲染图标         sfx.gd     音效和音乐
-  shaders/       茅草、木纹、瓦片、水面、移轴等着色器
-  assets/audio   音乐和音效（由 tools/make_audio.py 合成）
-  assets/fonts   界面字体（霞鹜文楷子集）
-tools/
-  make_audio.py  合成全部声音      make_icons.py  生成应用图标
+    main.gd  game.gd  data.gd  lang.gd          start-up, rules and save, numbers, the three languages
+    agents.gd  life.gd  kin.gd  walk.gd         villagers, their routines, children and elders, follow and walk mode
+    festival.gd  fest_acts.gd  events.gd        the festival year, staged celebrations, weddings, births, funerals
+    ui.gd  fest_ui.gd  tutor.gd  orders.gd      interface, calendar, first-minutes hints, orders
+    models*.gd  props.gd  chars.gd  anims_*.gd  every building, prop, character and animation, made in code
+    terrain.gd  look.gd  sky.gd  cam.gd  fx.gd  the five sites, ground, sky and weather, camera, effects
+    sfx.gd  cloud.gd  demo.gd  review.gd        sound, cloud saves, test towns and auto-player, capture helpers
+  shaders/       one shared diorama material, water, sky, post-processing
+  assets/audio   music and sounds (made by tools/make_audio.py)
+  assets/fonts   interface font (a subset of LXGW WenKai, rebuilt by tools/make_font.py)
+cloud/           Cloudflare Worker for hosting the browser version with saves
+tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh
 ```
 
-## 素材和授权 · Credits
+## Credits
 
-- **美术**：全部模型、贴图效果和图标都由本仓库的代码生成，没有使用外部美术素材。
-- **声音**：音乐（甘美兰风格）、环境声和音效全部由 `tools/make_audio.py` 合成，没有采样或下载的音频。
-- **字体**：[霞鹜文楷 LXGW WenKai](https://github.com/lxgw/LxgwWenKai)（SIL Open Font License 1.1，见 `game/assets/fonts/OFL.txt`），只保留了常用汉字和游戏用到的字符；按 OFL 对修改版的要求，子集字体内部已改名为 “Kampung UI”。
-- **引擎**：[Godot Engine](https://godotengine.org)（MIT）。
+- **Art:** every model, pattern and icon is generated by the code in this repository; no outside art assets.
+- **Sound:** music, ambience and effects are synthesised by `tools/make_audio.py`; no samples or downloaded audio.
+- **Font:** [LXGW WenKai 霞鹜文楷](https://github.com/lxgw/LxgwWenKai) (SIL Open Font License 1.1, see `game/assets/fonts/OFL.txt`), subset to the characters the game uses and renamed "Kampung UI" inside the file, as the licence asks of a modified version.
+- **Engine:** [Godot Engine](https://godotengine.org) (MIT).
 
-历史背景参考《马来纪年》里拜里米苏拉与白鼠鹿的建城传说，以及郑和船队到访满剌加的记载；人物和剧情为游戏创作。
+The setting draws on the Malay Annals' story of Parameswara and the white mouse-deer and on records of Zheng He's fleet calling at Malacca. People and events in the game are invented. Names, customs and festival scenes were written with care but have not yet been reviewed by members of each community.
