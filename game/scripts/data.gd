@@ -295,7 +295,7 @@ const QUESTS := [
 	["q_rumah", "build", "rumah", 2, {"padi": 30}],
 	["q_balak", "build", "balak", 1, {"padi": 30, "emas": 10}],
 	["q_pop", "pop", "", 8, {"kayu": 40, "emas": 10}],
-	["q_perigi", "build", "perigi", 1, {"padi": 30}],   # tavern
+	["q_perigi", "build", "perigi", 1, {"kayu": 30, "emas": 10}],   # tavern
 	["q_pemburu", "build", "pemburu", 1, {"emas": 15}],
 	["q_hunt", "stat", "hunts", 3, {"emas": 20, "padi": 30}],
 	["q_jeti", "build", "jeti", 1, {"kayu": 40}],

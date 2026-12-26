@@ -656,6 +656,8 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	var first := ["balak", "perigi", "ladang", "warung", "tabib", "sekolah", "lombong", "tukang", "kebun", "sinseh", "lihing", "hospital", "pasar", "kedai", "chetti", "kedai_tuak"]
 	for id: String in first:
 		for b in g.blds:
+			if id == "perigi" and (float(g.res["air"]) >= 100.0 or g.count("warung") + g.count("lihing") + g.count("sinseh") + g.count("tukang") + g.count("kedai") == 0):
+				continue   # tavern: nobody needs the water just now
 			if b.id == id and avail > 0 and int(give.get(b, 0)) < mini(1, b.slots):
 				give[b] = 1
 				avail -= 1

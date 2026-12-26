@@ -48,7 +48,8 @@ static func _label(s: Node3D, size: int, y: float) -> Label3D:
 	l.font = _font
 	l.font_size = size * 4   # drawn large and shrunk, so that it stays sharp close up
 	l.pixel_size = PX * 0.25
-	l.outline_size = 0
+	l.outline_size = size / 5
+	l.outline_modulate = Color(1.0, 0.93, 0.7)
 	l.modulate = Color(1.0, 0.93, 0.7)
 	l.position = Vector3(0, y, 0.032)
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -59,6 +60,11 @@ static func _label(s: Node3D, size: int, y: float) -> Label3D:
 func _process(_dt: float) -> void:
 	if _lang != L.lang:
 		_say()
+	# from far off the board grows a little, so that the words can still be read
+	var c := get_viewport().get_camera_3d()
+	if c != null and c.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		var px := get_viewport().get_visible_rect().size.y / maxf(1.0, c.size)
+		scale = Vector3.ONE * clampf(60.0 / px, 1.0, 1.55)
 
 func _say() -> void:
 	_lang = L.lang
