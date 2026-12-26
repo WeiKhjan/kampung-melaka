@@ -28,6 +28,9 @@ func _ready() -> void:
 	if arg("lang") != "":
 		L.lang = int(arg("lang"))
 	MB.init_materials()
+	if arg("sheet") != "":
+		await _sheet()
+		return
 	terrain = Terrain.new()
 	add_child(terrain)
 	rig = CamRig.new()
@@ -94,6 +97,34 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(arg("shot"))
 		print("STATE ", Demo.state(self))
 		get_tree().quit()
+
+## Art review mode: models in rows under the real light, no world and no interface.
+func _sheet() -> void:
+	rig = CamRig.new()
+	rig.enabled = false
+	add_child(rig)
+	sky = DaySky.new()
+	add_child(sky)
+	sky.setup(rig.cam)
+	sky.t = float(arg("t", "0.3"))
+	sky.speed = 0.0
+	var vs := get_viewport().get_visible_rect().size
+	var fit := Sheet.build(self, arg("sheet"), vs.x / vs.y)
+	rig.set_process(false)
+	rig.target = fit[0]
+	rig.zoom = float(arg("zoom")) if arg("zoom") != "" else float(fit[1])
+	if arg("at") != "":
+		var p := arg("at").split(",")
+		rig.target = Vector3(float(p[0]), 0, float(p[1]))
+	rig.refresh()
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+	set_process(false)
+	for k in 6:
+		sky.apply(0.016)
+		await RenderingServer.frame_post_draw
+	if arg("shot") != "":
+		get_viewport().get_texture().get_image().save_png(arg("shot"))
+	get_tree().quit()
 
 func start_play() -> void:
 	playing = true

@@ -82,6 +82,48 @@ void fragment() {
 	} else if (m == 10) { // flooded paddy: muddy mirror
 		d = 0.86 + 0.2 * vnoise(uv * 6.0 + vec2(TIME * 0.1, 0.0)) + 0.16 * smoothstep(0.55, 0.9, vnoise(uv * 2.2 - vec2(TIME * 0.05, 0.0)));
 		rough = 0.12; metal = 0.15;
+	} else if (m == 11) { // lime plaster: soft blotches, grime creeping up from the ground
+		d = 0.93 + 0.1 * vnoise(uv * 3.0) + 0.04 * vnoise(uv * 17.0);
+		d *= mix(0.74, 1.0, smoothstep(0.0, 0.28, uv.y + 0.08 * vnoise(uv * 5.0)));
+	} else if (m == 12) { // laterite brick courses
+		float v = uv.y * 13.0;
+		float row = floor(v);
+		float u = uv.x * 6.5 + 0.5 * mod(row, 2.0);
+		float id = hash21(vec2(floor(u), row));
+		d = 0.8 + id * 0.3 + 0.08 * vnoise(uv * 40.0);
+		float mx = smoothstep(0.42, 0.5, abs(fract(u) - 0.5));
+		float my = smoothstep(0.38, 0.5, abs(fract(v) - 0.5));
+		d = mix(d, 1.25, max(mx, my) * 0.55);
+	} else if (m == 13) { // timber shingles: staggered rows with a dark lower edge
+		float v = uv.y * 6.0;
+		float row = floor(v);
+		float u = uv.x * 9.0 + 0.5 * mod(row, 2.0);
+		float id = hash21(vec2(floor(u), row));
+		d = 0.78 + id * 0.32;
+		d *= mix(0.55, 1.0, smoothstep(0.0, 0.3, fract(v)));
+		d *= 1.0 - 0.3 * smoothstep(0.42, 0.5, abs(fract(u) - 0.5));
+		rough = 0.8;
+	} else if (m == 14) { // pierced wood carving: rows of four-petal flowers
+		vec2 g = fract(uv * 9.0) - 0.5;
+		float r = length(g);
+		float petal = 0.2 + 0.16 * abs(cos(atan(g.y, g.x) * 2.0));
+		float hole = smoothstep(petal, petal - 0.06, r) * smoothstep(0.05, 0.09, r);
+		d = mix(1.05, 0.38, hole);
+		d *= 1.0 - 0.25 * smoothstep(0.42, 0.5, max(abs(g.x), abs(g.y)));
+	} else if (m == 15) { // songket: gold-thread diamonds and bands on rich cloth
+		vec2 g = fract(uv * 11.0) - 0.5;
+		float dia = 1.0 - smoothstep(0.16, 0.2, abs(g.x) + abs(g.y));
+		float band = step(0.82, fract(uv.y * 2.75));
+		float gold = max(dia, band * step(0.3, fract(uv.x * 22.0)));
+		c = mix(c, vec3(0.95, 0.74, 0.28), gold * 0.85);
+		metal = gold * 0.5; rough = mix(0.85, 0.4, gold);
+	} else if (m == 16) { // woven pandan mat: fine two-tone diagonal weave
+		vec2 g = vec2(uv.x + uv.y, uv.x - uv.y) * 22.0;
+		float chk = mod(floor(g.x) + floor(g.y), 2.0);
+		d = mix(0.78, 1.06, chk) * (0.94 + 0.12 * hash21(floor(g)));
+	} else if (m == 17) { // glazed ceramic
+		d = 0.96 + 0.08 * vnoise(uv * 9.0);
+		rough = 0.14; metal = 0.05;
 	} else if (m == 20) { // foliage
 		d = 0.9 + 0.2 * vnoise(uv * vec2(14.0, 5.0));
 		rough = 0.75;

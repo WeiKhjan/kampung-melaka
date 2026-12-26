@@ -1,0 +1,129 @@
+class_name Sheet
+extends RefCounted
+## Review sheet for the art: lays models out in rows under the game's real light and camera angle and saves a picture.
+##   --sheet="b:rumah,kedai;c:pendekar:0:silat,nyonya;a:harimau;p:coconut_palm;m:all" --shot=out.png [--t=0.3] [--zoom=N]
+## Rows are separated by ';'. Items:  b:<building>[@level]  (no level = every level)   c:<kind>[:variant[:anim]]
+##   a:<animal>   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)
+## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
+
+static func tris(m: Mesh) -> int:
+	var n := 0
+	if m == null:
+		return 0
+	for s in m.get_surface_count():
+		var arr := m.surface_get_arrays(s)
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		n += idx.size() / 3
+	return n
+
+static func _node_tris(n: Node) -> int:
+	var c := 0
+	if n is MeshInstance3D:
+		c += tris((n as MeshInstance3D).mesh)
+	for ch in n.get_children():
+		c += _node_tris(ch)
+	return c
+
+static func _prims() -> MeshInstance3D:
+	var b := MB.new()
+	b.lathe(PackedVector2Array([Vector2(0.12, 0), Vector2(0.2, 0.12), Vector2(0.22, 0.3), Vector2(0.1, 0.42), Vector2(0.13, 0.5)]), 0.3, 0, 0.3, Color(0.3, 0.45, 0.7), MB.GLAZE, 12)
+	b.tube(PackedVector3Array([Vector3(0.8, 0, 0.3), Vector3(0.8, 0.4, 0.3), Vector3(1.0, 0.6, 0.3), Vector3(1.3, 0.55, 0.5)]), 0.05, Color(0.5, 0.4, 0.3), MB.WOOD, 6, 0.02)
+	b.torus(0.25, 0.06, 1.8, 0.06, 0.4, Color(0.7, 0.7, 0.66), MB.STONE)
+	b.torus(0.25, 0.04, 1.8, 0.3, 0.9, Color(0.8, 0.3, 0.2), MB.COL, 10, 5, Vector3(PI * 0.5, 0, 0), PI)
+	b.extrude(PackedVector2Array([Vector2(-0.3, 0), Vector2(0.3, 0), Vector2(0.3, 0.3), Vector2(0, 0.6), Vector2(-0.3, 0.3)]), 0.1, 2.6, 0, 0.4, Color(0.9, 0.87, 0.78), MB.PLASTER)
+	b.roof(1.4, 0.6, 1.0, 3.8, 0.4, 0.5, Color(0.6, 0.53, 0.38), false, 0.5, 0.25, 0.08, 0.06)
+	b.box(1.1, 0.4, 0.7, 3.8, 0, 0.5, Color(0.7, 0.55, 0.36), MB.WEAVE)
+	b.roof(1.0, 0.5, 1.2, 5.4, 0.4, 0.5, Color(0.72, 0.36, 0.26), true, 0.3, 0.0, 0.0, 0.05, MB.TILE)
+	b.box(1.0, 0.4, 0.9, 5.4, 0, 0.5, Color(0.9, 0.87, 0.78), MB.PLASTER)
+	return b.instance()
+
+static func _swatches() -> MeshInstance3D:
+	var b := MB.new()
+	var cols := [Color(0.7, 0.7, 0.7), Color(0.6, 0.53, 0.38), Color(0.52, 0.39, 0.26), Color(0.8, 0.71, 0.5), Color(0.72, 0.7, 0.66), Color(0.72, 0.36, 0.26), Color(1.0, 0.72, 0.34), Color(1.0, 0.6, 0.2), Color(0.93, 0.76, 0.2), Color(0.72, 0.2, 0.16), Color(0.38, 0.52, 0.5), Color(0.91, 0.87, 0.78), Color(0.7, 0.36, 0.27), Color(0.42, 0.33, 0.26), Color(0.52, 0.39, 0.26), Color(0.5, 0.12, 0.2), Color(0.8, 0.71, 0.5), Color(0.25, 0.4, 0.7)]
+	for k in cols.size():
+		b.box(0.8, 0.8, 0.8, k * 1.0, 0, 0, cols[k], float(k))
+		b.roof(0.8, 0.3, 0.8, k * 1.0, 0.8, 0, cols[k], false, 0.3, 0.0, 0.0, 0.03, float(k), false)
+	b.sph(0.4, cols.size() * 1.0, 0.4, 0, Color(0.3, 0.55, 0.25), MB.LEAF)
+	return b.instance()
+
+## Builds the sheet under `root`; returns the bounding rectangle centre and the zoom that fits it.
+static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
+	var right := Vector3(1, 0, -1).normalized()   # screen right for the game camera
+	var down := Vector3(1, 0, 1).normalized()     # towards the viewer
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var row_off := 0.0
+	var max_w := 0.0
+	var rows := spec.split(";", false)
+	for r in rows:
+		var items: Array = []   # [node, footprint w, footprint d, label]
+		var kind := "b"
+		for raw in r.split(",", false):
+			var it := raw.strip_edges()
+			if it.length() > 2 and it[1] == ":":
+				kind = it[0]
+				it = it.substr(2)
+			match kind:
+				"b":
+					var id := it.get_slice("@", 0)
+					var w := float(D.B[id]["w"]) if D.B.has(id) else 3.0
+					var d := float(D.B[id]["d"]) if D.B.has(id) else 3.0
+					var lvls: Array = []
+					if it.contains("@"):
+						lvls = [int(it.get_slice("@", 1))]
+					else:
+						for lv in range(1, (D.max_lvl(id) if D.B.has(id) else 1) + 1):
+							lvls.append(lv)
+					for lv: int in lvls:
+						var mi := MeshInstance3D.new()
+						mi.mesh = Models.mesh(id, lv, 0)
+						items.append([mi, w, d, "%s@%d" % [id, lv]])
+				"c":
+					var p := it.split(":")
+					var n := Chars.make(p[0], int(p[1]) if p.size() > 1 else 0)
+					Chars.pose(n, p[2] if p.size() > 2 else "idle", 0.35)
+					n.scale *= 3.0
+					n.rotation.y = PI * 0.25
+					items.append([n, 1.2, 1.2, "c:" + it, "centre"])
+				"a":
+					var n := Chars.make_animal(it)
+					Chars.pose_animal(n, 0.0, 0.3)
+					n.scale *= 3.0
+					n.rotation.y = PI * 0.6
+					items.append([n, 2.0, 2.0, "a:" + it, "centre"])
+				"p":
+					var b := MB.new()
+					Callable(Props, it).call(b, rng)
+					items.append([b.instance(), 2.4, 2.4, "p:" + it, "centre"])
+				"m":
+					items.append([_swatches(), 19.0, 1.0, "m:all", "line"])
+				"x":
+					items.append([_prims(), 6.2, 1.2, "x:prims", "line"])
+		var x := 0.0
+		var depth := 0.0
+		for it: Array in items:
+			var n: Node3D = it[0]
+			var w: float = it[1]
+			var d: float = it[2]
+			var mode: String = it[4] if it.size() > 4 else "foot"
+			var span := (w + d) * 0.7071 if mode != "line" else w
+			var c := right * (x + span * 0.5) + down * row_off
+			if mode == "centre":
+				n.position = c
+			elif mode == "line":   # the model's own x axis runs along the screen
+				n.rotation.y = PI * 0.25
+				n.position = right * x + down * row_off
+			else:
+				n.position = c - Vector3(w * 0.5, 0, d * 0.5)
+			root.add_child(n)
+			print("TRIS %s %d" % [it[3], _node_tris(n)])
+			x += span + 0.6
+			depth = maxf(depth, span if mode != "line" else 2.0)
+		max_w = maxf(max_w, x)
+		row_off += depth * 0.8 + 2.6
+	var g := MB.new()
+	g.quad(120, 120, 0, -0.01, 0, Color(0.36, 0.55, 0.27))
+	var gi := g.instance(false)
+	root.add_child(gi)
+	var centre := right * (max_w * 0.5) + down * (row_off * 0.5 - 2.4)
+	return [centre, maxf(max_w / aspect, row_off * 0.6 + 1.5) * 1.06]

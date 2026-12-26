@@ -14,6 +14,13 @@ const FIRE := 7.0
 const GOLD := 8.0
 const CLOTH := 9.0
 const PADDY := 10.0
+const PLASTER := 11.0   # lime-washed wall, grimy near the ground
+const BRICK := 12.0     # laterite brick courses
+const SHINGLE := 13.0   # staggered timber roof shingles
+const CARVE := 14.0     # pierced floral wood carving (kerawang)
+const SONGKET := 15.0   # rich cloth with gold-thread motifs
+const PANDAN := 16.0    # fine two-tone woven mat
+const GLAZE := 17.0     # glossy glazed ceramic
 const LEAF := 20.0  # routed to the double-sided surface
 
 class Buf:
@@ -292,6 +299,263 @@ func quad(w: float, d: float, x: float, y: float, z: float, col: Color, mat := C
 	for k in 4:
 		b.n.append(nn); b.c.append(c); b.uv2.append(m2)
 	b.idx.append(i0); b.idx.append(i0 + 2); b.idx.append(i0 + 1); b.idx.append(i0); b.idx.append(i0 + 3); b.idx.append(i0 + 2)
+	return self
+
+# ---------- richer primitives ----------
+
+## Adds one triangle between existing vertices, wound so that it faces the way their normals point.
+func _face(b: Buf, ia: int, ib: int, ic: int) -> void:
+	var g := (b.v[ic] - b.v[ia]).cross(b.v[ib] - b.v[ia])
+	if g.dot(b.n[ia] + b.n[ib] + b.n[ic]) < 0.0:
+		b.idx.append(ia); b.idx.append(ic); b.idx.append(ib)
+	else:
+		b.idx.append(ia); b.idx.append(ib); b.idx.append(ic)
+
+func _shaded(col: Color, k: float) -> Color:
+	return Color(col.r * k, col.g * k, col.b * k, 1.0 - sway)
+
+## Solid of revolution about the y axis. profile lists (radius, height) points from bottom to top.
+## For jars, turned posts, finials, domes, lanterns, drums, tree trunks with a flare.
+func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color, mat := COL, seg := 10, rot := Vector3.ZERO, shade := 0.25) -> MB:
+	var b := _buf(mat)
+	var t := _xf(Vector3(x, y, z), rot)
+	var m2 := Vector2(mat, 0)
+	var n := profile.size()
+	var i0 := b.v.size()
+	var y0 := profile[0].y
+	var y1 := profile[n - 1].y
+	var rmax := 0.0
+	for p in profile:
+		rmax = maxf(rmax, p.x)
+	var run := 0.0
+	for k in n:
+		var p := profile[k]
+		var tan := profile[mini(k + 1, n - 1)] - profile[maxi(k - 1, 0)]
+		var nr := Vector2(tan.y, -tan.x)
+		nr = nr.normalized() if nr.length() > 0.00001 else Vector2(1, 0)
+		if k > 0:
+			run += p.distance_to(profile[k - 1])
+		var f := clampf((p.y - y0) / (y1 - y0), 0.0, 1.0) if y1 != y0 else 1.0
+		var cc := _shaded(col, 1.0 - shade * (1.0 - f))
+		for s in seg + 1:
+			var a := TAU * s / seg
+			b.v.append(t * Vector3(cos(a) * p.x, p.y, sin(a) * p.x))
+			b.n.append((t.basis * Vector3(cos(a) * nr.x, nr.y, sin(a) * nr.x)).normalized())
+			b.c.append(cc)
+			b.uv.append(Vector2(TAU * rmax * s / seg, run)); b.uv2.append(m2)
+	var w := seg + 1
+	for k in n - 1:
+		for s in seg:
+			var a0 := i0 + k * w + s
+			_face(b, a0, a0 + w + 1, a0 + 1)
+			_face(b, a0, a0 + w, a0 + w + 1)
+	var rt := profile[n - 1].x
+	if rt > 0.004:
+		var nt := (t.basis * Vector3.UP).normalized()
+		var c0 := b.v.size()
+		var lite := _shaded(col, 1.0)
+		b.v.append(t * Vector3(0, y1, 0)); b.n.append(nt); b.c.append(lite); b.uv.append(Vector2.ZERO); b.uv2.append(m2)
+		for s in seg + 1:
+			var a := TAU * s / seg
+			b.v.append(t * Vector3(cos(a) * rt, y1, sin(a) * rt)); b.n.append(nt); b.c.append(lite); b.uv.append(Vector2(cos(a) * rt, sin(a) * rt)); b.uv2.append(m2)
+		for s in seg:
+			_face(b, c0, c0 + 1 + s, c0 + 2 + s)
+	return self
+
+## Round bar swept along a list of points: ropes, railings, branches, curved beams, tusks.
+## r1 < 0 keeps the radius constant; otherwise it tapers from r0 to r1.
+func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, r1 := -1.0, shade := 0.2, caps := true) -> MB:
+	var b := _buf(mat)
+	var m2 := Vector2(mat, 0)
+	var n := pts.size()
+	if n < 2:
+		return self
+	var i0 := b.v.size()
+	var run := 0.0
+	var dirs: Array[Vector3] = []
+	for k in n:
+		var tg := (pts[mini(k + 1, n - 1)] - pts[maxi(k - 1, 0)]).normalized()
+		dirs.append(tg)
+		var ref := Vector3.UP if absf(tg.y) < 0.95 else Vector3.RIGHT
+		var u := tg.cross(ref).normalized()
+		var v := tg.cross(u).normalized()
+		var r := r0 if r1 < 0.0 else lerpf(r0, r1, float(k) / (n - 1))
+		if k > 0:
+			run += pts[k].distance_to(pts[k - 1])
+		for s in seg + 1:
+			var a := TAU * s / seg
+			var o := u * cos(a) + v * sin(a)
+			b.v.append(base * (pts[k] + o * r))
+			b.n.append((base.basis * o).normalized())
+			b.c.append(_shaded(col, 1.0 - shade * (0.5 - o.y * 0.5)))
+			b.uv.append(Vector2(TAU * r0 * s / seg, run)); b.uv2.append(m2)
+	var w := seg + 1
+	for k in n - 1:
+		for s in seg:
+			var a0 := i0 + k * w + s
+			_face(b, a0, a0 + w + 1, a0 + 1)
+			_face(b, a0, a0 + w, a0 + w + 1)
+	if caps:
+		for e in 2:
+			var k := 0 if e == 0 else n - 1
+			var nn := (base.basis * (dirs[k] * (-1.0 if e == 0 else 1.0))).normalized()
+			var c0 := b.v.size()
+			b.v.append(base * pts[k]); b.n.append(nn); b.c.append(_shaded(col, 1.0)); b.uv.append(Vector2.ZERO); b.uv2.append(m2)
+			for s in seg + 1:
+				b.v.append(b.v[i0 + k * w + s]); b.n.append(nn); b.c.append(_shaded(col, 1.0)); b.uv.append(Vector2.ZERO); b.uv2.append(m2)
+			for s in seg:
+				_face(b, c0, c0 + 1 + s, c0 + 2 + s)
+	return self
+
+## Ring lying flat (axis = y) centred at (x,y,z): well rims, wheels, wreaths, hoops. arc < TAU gives an arch piece.
+func torus(big_r: float, r: float, x: float, y: float, z: float, col: Color, mat := COL, seg := 14, sides := 6, rot := Vector3.ZERO, arc := TAU, shade := 0.22) -> MB:
+	var b := _buf(mat)
+	var t := _xf(Vector3(x, y, z), rot)
+	var m2 := Vector2(mat, 0)
+	var i0 := b.v.size()
+	for k in seg + 1:
+		var a := arc * k / seg
+		var c := Vector3(cos(a), 0, sin(a))
+		for s in sides + 1:
+			var ph := TAU * s / sides
+			var o := c * cos(ph) + Vector3.UP * sin(ph)
+			b.v.append(t * (c * big_r + o * r))
+			b.n.append((t.basis * o).normalized())
+			b.c.append(_shaded(col, 1.0 - shade * (0.5 - sin(ph) * 0.5)))
+			b.uv.append(Vector2(arc * big_r * k / seg, TAU * r * s / sides)); b.uv2.append(m2)
+	var w := sides + 1
+	for k in seg:
+		for s in sides:
+			var a0 := i0 + k * w + s
+			_face(b, a0, a0 + w + 1, a0 + 1)
+			_face(b, a0, a0 + w, a0 + w + 1)
+	return self
+
+## Convex outline of (x, y) points extruded along z by depth, centred on z: gable walls, pediments,
+## wedges, ramps, shaped boards, boat ribs. The outline may be given in either direction.
+func extrude(outline: PackedVector2Array, depth: float, x: float, y: float, z: float, col: Color, mat := COL, rot := Vector3.ZERO, shade := 0.22) -> MB:
+	var b := _buf(mat)
+	var t := _xf(Vector3(x, y, z), rot)
+	var m2 := Vector2(mat, 0)
+	var n := outline.size()
+	var lo := outline[0]
+	var hi := outline[0]
+	var mid := Vector2.ZERO
+	for p in outline:
+		lo = lo.min(p); hi = hi.max(p); mid += p / n
+	var hz := depth * 0.5
+	var span := maxf(hi.y - lo.y, 0.0001)
+	for sgn: float in [1.0, -1.0]:
+		var nn := (t.basis * Vector3(0, 0, sgn)).normalized()
+		var c0 := b.v.size()
+		for p in outline:
+			b.v.append(t * Vector3(p.x, p.y, hz * sgn)); b.n.append(nn)
+			b.c.append(_shaded(col, 1.0 - shade * (1.0 - (p.y - lo.y) / span)))
+			b.uv.append(p - lo); b.uv2.append(m2)
+		for k in range(1, n - 1):
+			_face(b, c0, c0 + k, c0 + k + 1)
+	var run := 0.0
+	for k in n:
+		var p0 := outline[k]
+		var p1 := outline[(k + 1) % n]
+		var e := p1 - p0
+		var o := Vector2(e.y, -e.x).normalized()
+		if o.dot((p0 + p1) * 0.5 - mid) < 0.0:
+			o = -o
+		var nn := (t.basis * Vector3(o.x, o.y, 0)).normalized()
+		var c0 := b.v.size()
+		var ln := e.length()
+		for q: Array in [[p0, hz, run], [p1, hz, run + ln], [p1, -hz, run + ln], [p0, -hz, run]]:
+			var pp: Vector2 = q[0]
+			b.v.append(t * Vector3(pp.x, pp.y, q[1])); b.n.append(nn)
+			b.c.append(_shaded(col, 1.0 - shade * (1.0 - (pp.y - lo.y) / span)))
+			b.uv.append(Vector2(q[2], float(q[1]) + hz)); b.uv2.append(m2)
+		_face(b, c0, c0 + 1, c0 + 2)
+		_face(b, c0, c0 + 2, c0 + 3)
+		run += ln
+	return self
+
+## Curved Malay roof anchored at the eave centre; the ridge runs along x (or z when axis_z).
+## curve > 0 makes the slopes sag (steep at the ridge, shallow at the eaves); lift raises the ridge ends;
+## flare kicks the eave corners up; thick gives the roof a visible edge. ends closes the gables with boards.
+func roof(w: float, h: float, d: float, x: float, y: float, z: float, col: Color, axis_z := false, curve := 0.35, lift := 0.0, flare := 0.0, thick := 0.05, mat := THATCH, ends := true, end_col := Color(0.45, 0.33, 0.22), end_inset := 0.1) -> MB:
+	var b := _buf(mat)
+	var t := _xf(Vector3(x, y, z), Vector3(0, PI * 0.5 if axis_z else 0.0, 0))
+	var hw := w * 0.5
+	var hd := d * 0.5
+	var m2 := Vector2(mat, 0)
+	var nu := 8 if (lift != 0.0 or flare != 0.0) else 1
+	var nv := 5 if curve != 0.0 else 1
+	var sl := Vector2(hd, h).length()
+	var edge := _shaded(col, 0.5)
+	var prof := func(u: float, v: float, sgn: float) -> Vector3:
+		var e := pow(absf(u * 2.0 - 1.0), 2.2)
+		return Vector3(-hw + w * u, h * pow(v, 1.0 + curve) + lift * e * v + flare * e * (1.0 - v), sgn * hd * (1.0 - v))
+	for sgn: float in [1.0, -1.0]:
+		var i0 := b.v.size()
+		for iu in nu + 1:
+			for iv in nv + 1:
+				var u := float(iu) / nu
+				var v := float(iv) / nv
+				var p: Vector3 = prof.call(u, v, sgn)
+				var du: Vector3 = prof.call(minf(u + 0.02, 1.0), v, sgn) - prof.call(maxf(u - 0.02, 0.0), v, sgn)
+				var dv: Vector3 = prof.call(u, minf(v + 0.02, 1.0), sgn) - prof.call(u, maxf(v - 0.02, 0.0), sgn)
+				var nn := du.cross(dv).normalized()
+				if nn.y < 0.0:
+					nn = -nn
+				b.v.append(t * p); b.n.append((t.basis * nn).normalized())
+				b.c.append(_shaded(col, 0.68 + 0.32 * v))
+				b.uv.append(Vector2(p.x, v * sl)); b.uv2.append(m2)
+		var row := nv + 1
+		for iu in nu:
+			for iv in nv:
+				var a0 := i0 + iu * row + iv
+				_face(b, a0, a0 + row + 1, a0 + 1)
+				_face(b, a0, a0 + row, a0 + row + 1)
+		if thick > 0.0:
+			# eave edge
+			var mm := Vector2(COL, 0)
+			var ne := (t.basis * Vector3(0, 0, sgn)).normalized()
+			var e0 := b.v.size()
+			for iu in nu + 1:
+				var p: Vector3 = prof.call(float(iu) / nu, 0.0, sgn)
+				b.v.append(t * p); b.v.append(t * (p - Vector3(0, thick, 0)))
+				b.n.append(ne); b.n.append(ne); b.c.append(edge); b.c.append(_shaded(col, 0.4))
+				b.uv.append(Vector2.ZERO); b.uv.append(Vector2.ZERO); b.uv2.append(mm); b.uv2.append(mm)
+			for iu in nu:
+				_face(b, e0 + iu * 2, e0 + iu * 2 + 2, e0 + iu * 2 + 3)
+				_face(b, e0 + iu * 2, e0 + iu * 2 + 3, e0 + iu * 2 + 1)
+			# rake edges at both gable ends
+			for u: float in [0.0, 1.0]:
+				var nr := (t.basis * Vector3(u * 2.0 - 1.0, 0, 0)).normalized()
+				var r0 := b.v.size()
+				for iv in nv + 1:
+					var p: Vector3 = prof.call(u, float(iv) / nv, sgn)
+					b.v.append(t * p); b.v.append(t * (p - Vector3(0, thick, 0)))
+					b.n.append(nr); b.n.append(nr); b.c.append(edge); b.c.append(_shaded(col, 0.4))
+					b.uv.append(Vector2.ZERO); b.uv.append(Vector2.ZERO); b.uv2.append(mm); b.uv2.append(mm)
+				for iv in nv:
+					_face(b, r0 + iv * 2, r0 + iv * 2 + 2, r0 + iv * 2 + 3)
+					_face(b, r0 + iv * 2, r0 + iv * 2 + 3, r0 + iv * 2 + 1)
+	if ends:
+		var mm := Vector2(WOOD, 0)
+		var k := (hd - end_inset) / hd
+		for sx: float in [1.0, -1.0]:
+			var ex := sx * (hw - end_inset)
+			var u := (ex + hw) / w
+			var nn := (t.basis * Vector3(sx, 0, 0)).normalized()
+			var c0 := solid.v.size()
+			solid.v.append(t * Vector3(ex, 0, 0)); solid.n.append(nn); solid.c.append(_shaded(end_col, 0.75)); solid.uv.append(Vector2(hd, 0)); solid.uv2.append(mm)
+			var cnt := 0
+			for sgn: float in [1.0, -1.0]:
+				for iv in nv + 1:
+					var v := float(iv) / nv if sgn > 0.0 else 1.0 - float(iv) / nv
+					var p: Vector3 = prof.call(u, v, sgn)
+					solid.v.append(t * Vector3(ex, p.y * k, p.z * k)); solid.n.append(nn)
+					solid.c.append(_shaded(end_col, 0.75 + 0.25 * v)); solid.uv.append(Vector2(p.z * k + hd, p.y * k)); solid.uv2.append(mm)
+					cnt += 1
+			for q in cnt - 1:
+				_face(solid, c0, c0 + 1 + q, c0 + 2 + q)
 	return self
 
 func is_empty() -> bool:
