@@ -39,6 +39,8 @@ func _ready() -> void:
 		return
 	# the land comes first: the place in the save (or --site=N), so the saved buildings find their ground
 	Game.SAVE_OFF = arg("fresh") != ""
+	if arg("seed") != "":   # checks: the same luck every time
+		seed(int(arg("seed")))
 	Terrain.use_site(int(arg("site")) if arg("site") != "" else Game.saved_site())
 	terrain = Terrain.new()
 	add_child(terrain)
@@ -290,7 +292,9 @@ func _process(dt: float) -> void:
 		_bot_end += dt
 		if _bot_t > 2.0:
 			_bot_t = 0.0
+			var us := Time.get_ticks_usec()
 			Demo.bot(self, 2.0)
+			Demo.bot_us += Time.get_ticks_usec() - us
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("STATE ", Demo.state(self))
 			_bot = false

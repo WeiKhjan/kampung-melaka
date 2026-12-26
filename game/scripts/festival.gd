@@ -232,7 +232,8 @@ func _refresh_quota() -> void:
 	var n := 0
 	for c: String in today["comm"]:
 		n += int(g.comm.get(c, 0))
-	_quota = clampf(OFF_SHARE * g.pop / maxf(1.0, n), OFF_SHARE, 1.0)
+	var most := OFF_SHARE if main.arg("off") == "" else float(main.arg("off"))   # --off=0.5: try another share (checks)
+	_quota = clampf(most * g.pop / maxf(1.0, n), most, 1.0)
 
 ## Workplaces whose people are all away at their feast.
 func shut(b: Game.Bld) -> bool:
