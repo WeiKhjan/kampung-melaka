@@ -977,11 +977,12 @@ class Weld:
 		arr[Mesh.ARRAY_BONES] = bones
 		arr[Mesh.ARRAY_WEIGHTS] = wts
 		arr[Mesh.ARRAY_INDEX] = idx
-		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		MB.init_materials()
-		m.surface_set_material(0, MB.mat_solid)
-		return m
+		# with simpler versions inside, which the renderer picks by itself when the figure is small on the screen
+		var im := ImporterMesh.new()
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, MB.mat_solid)
+		im.generate_lods(60.0, 60.0, [])
+		return im.get_mesh()
 
 static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 	var cs: Dictionary = COSTUMES[kind]

@@ -152,6 +152,8 @@ func _ready() -> void:
 			return
 		if arg("bench") != "":
 			await Review.bench(self, float(arg("bench")))
+			if arg("weigh") != "":
+				Review.weigh(self)
 			get_tree().quit()
 			return
 		RenderingServer.render_loop_enabled = true

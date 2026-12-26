@@ -18,7 +18,6 @@ varying vec3 v_wp;      // world position before the wind moves it, so patterns 
 // Only on what stands between the camera and a followed villager (scripts/walk.gd): a round window opens in it.
 global uniform vec4 see_at;    // xyz: the villager's chest, w: radius of the window in tiles (0 = shut)
 global uniform vec3 see_dir;   // from the villager towards the camera
-const float SEE_DITHER[16] = { 0.03, 0.53, 0.16, 0.66, 0.78, 0.28, 0.91, 0.41, 0.22, 0.72, 0.09, 0.59, 0.97, 0.47, 0.84, 0.34 };
 #endif
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -56,15 +55,20 @@ void vertex() {
 
 void fragment() {
 #ifdef SEE_HOLE
+	float brim = 1.0;      // the cut edge stands in a soft shade, so that it reads as a cut and not as a hole
 	if (see_at.w > 0.0) {
 		vec3 sv = v_wp - see_at.xyz;
 		float along = dot(sv, see_dir);
 		float off = length(sv - see_dir * along);
-		float open = (1.0 - smoothstep(see_at.w * 0.6, see_at.w, off)) * smoothstep(0.25, 0.45, along);
-		ivec2 sq = ivec2(FRAGCOORD.xy) & ivec2(3);
-		if (open > SEE_DITHER[sq.y * 4 + sq.x]) {
+		// what stands nearer than they do, but never the floor they stand on
+		float in_front = smoothstep(0.13, 0.22, along) * smoothstep(-0.27, -0.2, sv.y);
+		float open = (1.0 - smoothstep(see_at.w * 0.92, see_at.w, off)) * in_front;
+		// a fine even grain (interleaved gradient noise) instead of a visible grid
+		float grain = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+		if (open > grain * 0.98 + 0.01) {
 			discard;
 		}
+		brim = mix(1.0, mix(0.5, 1.0, smoothstep(see_at.w * 0.9, see_at.w * 0.9 + 0.32, off)), in_front);
 	}
 #endif
 	vec3 c = COLOR.rgb;
@@ -416,6 +420,19 @@ void fragment() {
 	float edge = 1.0 - facing;
 	em += (c * 0.8 + 0.05) * edge * edge * edge * rim * (0.4 + 0.6 * up) * (0.35 + 0.65 * day) * step(0.0002, bend);
 
+#ifdef SEE_HOLE
+	c *= brim;
+	em *= brim;
+#ifndef DIORAMA_LEAF
+	if (!FRONT_FACING) {   // the inside of walls and roofs, seen through the window: bare boards in the half-dark
+		float board = 0.8 + 0.2 * step(0.12, fract((v_wp.x + v_wp.z + v_wp.y * 0.4) * 5.0));
+		c = mix(vec3(0.15, 0.1, 0.065), c * 0.45, 0.35) * board;
+		em = vec3(0.05, 0.026, 0.01) * night_glow * board;
+		n = n0;
+		shine = 0.0;
+	}
+#endif
+#endif
 	NORMAL = n;
 	ALBEDO = c;
 	ROUGHNESS = rough;
