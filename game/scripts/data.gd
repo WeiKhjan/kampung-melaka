@@ -152,7 +152,7 @@ const BEAUTY_EACH := 1.0
 const PATH_SPEED := 1.15    # walking speed on a garden path (a road of level 1 gives 1.3)
 
 # ---- peaceful mode ----
-const PEACE_DEFAULT := true # what a new kampung starts with (a kampung saved before there was a choice stays with raids and tigers)
+const PEACE_DEFAULT := false # the peaceful setting of a new kampung. Off: it still begins in peace, and tigers and raids start with its first watchtower or silat ground (Game.calm)
 const PEACE_THREAT := 0.5   # how much the guard still counts for people's feeling of safety (share of THREAT)
 # the tasks about tigers and pirates, in a peaceful kampung
 const PEACE_QUESTS := {

@@ -72,7 +72,7 @@ var blds: Array[Bld] = []
 var occ := {}
 var under := {}               # Vector2i -> the path that runs on beneath a gate or an archway
 var beauty := 0.0             # what the decorations are worth together (D.B "beauty")
-var peace := false            # peaceful: no raids, no tigers
+var peace := false            # peaceful (the player's choice in the settings): never any raids or tigers
 var next_uid := 1
 var pop := 4
 var pop_cap := 0
@@ -347,6 +347,8 @@ func place(id: String, i: int, j: int, free := false, variant := -1, turn := 0) 
 		recompute()
 		if not free and id != "jalan" and not D.is_decor(id):   # (a dozen flower beds need no dozen messages)
 			toast.emit(L.t("built", [L.t("b_" + id)]), 0)
+			if (id == "menara" or id == "gelanggang") and not peace and count("menara") + count("gelanggang") == 1:
+				toast.emit(L.t("guard_on"), 1)   # from now on tigers and pirates may come
 		_unlock_heroes()
 		_greet_communities()
 	return b
@@ -1528,8 +1530,8 @@ func _step(dt: float) -> void:
 		day += 1
 		_new_day()
 		changed.emit()
-	if night and not was_night and not peace:
-		if (istana_lvl() >= 2 or find("gelanggang") != null) and (quest_id() == "q_tiger" or randf() < float(Terrain.site()["tiger"])):
+	if night and not was_night and not calm():
+		if (quest_id() == "q_tiger" or randf() < float(Terrain.site()["tiger"])):
 			tiger_cd = randf_range(6.0, 22.0)
 	was_night = night
 	_full_t -= dt
@@ -1651,7 +1653,7 @@ func _step(dt: float) -> void:
 			agents.spawn_tiger()
 			toast.emit(L.t("tiger_warn"), 1)
 			alert.emit(true)
-	if istana_lvl() >= 3 and not peace:
+	if istana_lvl() >= 3 and not calm():
 		raid_cd -= dt
 		if raid_cd <= 0.0 and not agents.has_foe():
 			raid_cd = randf_range(240.0, 380.0)
@@ -1697,6 +1699,14 @@ func quest_id() -> String:
 func quest_def() -> Array:
 	var q: Array = D.QUESTS[quest]
 	return D.PEACE_QUESTS.get(q[0], q) if peace else q
+
+## Owner's rule: a kampung begins in peace. Tigers and pirates come only once it keeps guards: a watchtower or a
+## silat ground stands. (The peaceful setting keeps them away for good.)
+func guarded() -> bool:
+	return find("menara") != null or find("gelanggang") != null
+
+func calm() -> bool:
+	return peace or not guarded()
 
 ## Peaceful mode on or off. Whoever is attacking just now goes home.
 func set_peace(on: bool) -> void:
@@ -2099,7 +2109,7 @@ func _refresh_needs() -> void:
 	needs["faith"] = clampf(D.FAITH_SHARE * faithful / p + (D.FAITH_REST if rest else 0.0), 0.0, 1.0)
 	needs["learn"] = clampf(float(svc["learn"]) / p, 0.0, 1.0)
 	needs["fun"] = clampf(D.FUN_PLACES * minf(1.0, float(svc["fun"]) / p) + (D.FUN_TUAK * drinkers / p if float(res["tuak"]) >= 1.0 else 0.0) + D.BEAUTY_FUN * minf(1.0, beauty / (p * D.BEAUTY_EACH)), 0.0, 1.0)
-	var threat := float(D.THREAT[clampi(istana_lvl(), 0, D.THREAT.size() - 1)]) * (D.PEACE_THREAT if peace else 1.0)
+	var threat := float(D.THREAT[clampi(istana_lvl(), 0, D.THREAT.size() - 1)]) * (D.PEACE_THREAT if calm() else 1.0)
 	needs["safety"] = 1.0 if threat <= 0.0 else clampf(defence() / threat, 0.0, 1.0)
 	var sum := 0.0
 	var wsum := 0.0

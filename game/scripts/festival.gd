@@ -35,7 +35,7 @@ const CAL := [
 const FOUNDER_FEAST := {"melayu": "raya", "cina": "cny", "india": "deepavali", "kadazan": "kaamatan", "iban": "gawai"}
 const FAITH := {"melayu": "masjid", "cina": "tokong", "india": "kuil", "kadazan": "kaamatan", "iban": "gawai"}
 const SERI_MAX := 18
-const OFF_SHARE := 0.25        # at most this part of the village rests for a feast of one community
+const OFF_SHARE := 1.0         # the whole community rests for its feast (owner's rule); below 1 only that part of a young kampung would
 const SLOTS := ["r", "l", "both", "head", "back", "shoulder", "waist", "prop", "prop2"]
 
 const GO := 0        # walking to the mark
@@ -223,8 +223,8 @@ func off_work(u: Agents.Unit) -> bool:
 	var o: Array = today["off"]
 	return h >= float(o[0]) and h < float(o[1]) and (_quota >= 1.0 or hash(u.get_instance_id()) % 100 < _quota * 100.0)
 
-## Where nearly everybody belongs to the community that celebrates (a young kampung), a quarter of the village makes
-## merry and the rest see to the work: otherwise its first feast would stand the whole place still for a day.
+## With OFF_SHARE below 1, a kampung where nearly everybody belongs to the celebrating community would keep part of
+## it at work. The owner's rule is that the whole community rests, so the share is 1 and everybody is off.
 func _refresh_quota() -> void:
 	_quota = 1.0
 	if today.is_empty() or (today["comm"] as Array).size() > 1:
@@ -836,7 +836,7 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 	var bd := 1e9
 	if who != "kin":
 		for u in g.agents.folk:
-			if (who == "own" and not comms.has(u.comm)) or (who == "guest" and comms.size() < 5 and comms.has(u.comm)):
+			if ((who == "own" or who == "rest") and not comms.has(u.comm)) or (who == "guest" and comms.size() < 5 and comms.has(u.comm)):
 				continue
 			if fem >= 0 and u.fem != (fem == 1):
 				continue
