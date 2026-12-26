@@ -54,8 +54,8 @@ const SITES := [
 		"id": "kinabalu", "ore": [[18, 7], [28, 7], [43, 13], [42, 26], [5, 26]], "istana": [21, 13], "was": [15, 10], "rumah": [26, 14], "view": [0.0, 0.5, 14.5], "mods": {"balak": 0.2, "pemburu": 0.2, "sawah": -0.15, "jeti": -0.15}, "tiger": 0.6,
 		"mark": [3.0, 0.0, 1.25],
 		"river": [11.2, 2.6, -0.9, 0.15, 0.3, 1.3], "z0": 9.25, "half": 1.2, "mouth": 1.2, "pools": [[13.9, 9.6, 1.7]],
-		"copses": [[48.5, 19.0, 6.0, 11.0], [30.5, 27.0, 2.0, 1.6], [22.0, 32.0, 1.8, 1.8], [46.0, 36.0, 3.6, 3.0]], "glades": [[3.6, 33.6, 5.2, 5.0]],
-		"knolls": [[36.5, 21.0, 1.9, 0.9], [34.8, 34.2, 1.7, 0.75]],
+		"copses": [[48.5, 19.0, 6.0, 11.0], [32.0, 30.5, 2.0, 1.6], [22.0, 32.0, 1.8, 1.8], [46.0, 36.0, 3.6, 3.0]], "glades": [[3.6, 33.6, 5.2, 5.0]],
+		"knolls": [[36.5, 21.0, 1.9, 0.9], [39.0, 33.0, 1.7, 0.75]],
 		"bridges": [[17, 8, 18], [33, 4, 14]],
 		"grass": ["557c4a", "6c9458", "8f9c62"], "floor": ["3d5c30", "5a7238"], "sand": ["b3aa98", "9a917f"], "bank": "857a68", "bed": ["a8a594", "6d8078"],
 		"layers": [[[0.14, "rain2"], [0.26, "canopy"], [0.36, "banana"], [0.5, "bamboo"]],
@@ -83,7 +83,7 @@ const SITES := [
 	{
 		"id": "negara", "ore": [[32, 5], [40, 5], [42, 21], [15, 17], [3, 25]], "istana": [25, 14], "was": [18, 11], "rumah": [30, 15], "view": [-0.5, 1.0, 13.5], "mods": {"sawah": 0.15, "pemburu": 0.2, "jeti": -0.1}, "tiger": 0.9,
 		"river": [10.0, 1.4, 12.0, 0.22, 0.35, 0.8], "z0": -9.0, "half": 2.2, "mouth": 1.4, "brook": [12.6, 17.0, 22.5, 1.25], "pools": [[37.0, 23.5, 1.5]],
-		"copses": [[48.5, 15.0, 6.5, 11.5], [31.0, 26.5, 2.2, 1.8], [22.5, 33.0, 1.9, 2.3], [39.5, 33.0, 2.4, 1.9], [48.0, 37.0, 3.0, 3.6]], "glades": [[2.8, 32.0, 4.2, 4.4]],
+		"copses": [[48.5, 15.0, 6.5, 11.5], [31.5, 30.0, 2.2, 1.8], [22.5, 33.0, 1.9, 2.3], [39.5, 33.0, 2.4, 1.9], [48.0, 37.0, 3.0, 3.6]], "glades": [[2.8, 32.0, 4.2, 4.4]],
 		"bridges": [[14, 16, 24], [32, 3, 16]],
 		"grass": ["4a7436", "608a40", "8b9048"], "floor": ["3c5a28", "5c7030"], "sand": ["cdb387", "b2976a"], "bank": "866a44", "bed": ["a8935c", "5f6b40"],
 		"layers": [[[0.18, "rain2"], [0.3, "banana"], [0.4, "bamboo"], [0.5, "canopy"]],
@@ -98,8 +98,8 @@ const SITES := [
 		"mark": [2.5, 0.0, 1.25],
 		"river": [8.6, 2.3, 12.5, 0.2, 0.4, 0.7], "z0": -9.0, "half": 3.4, "mouth": 1.8, "pools": [],
 		"bars": [[8.5, 13.4, 1.0, 2.3], [9.5, 25.6, 0.8, 2.0]],   # sandbanks in the stream: x, z, half width, half length
-		"copses": [[16.6, 8.0, 3.1, 3.6], [31.5, 27.0, 2.2, 1.8], [22.5, 32.5, 1.9, 1.7], [48.0, 37.0, 2.6, 3.2]], "glades": [[1.4, 32.0, 3.6, 5.0]],
-		"knolls": [[36.0, 32.0, 1.8, 0.8]],
+		"copses": [[16.6, 8.0, 3.1, 3.6], [32.5, 29.5, 2.2, 1.8], [22.5, 32.5, 1.9, 1.7], [48.0, 37.0, 2.6, 3.2]], "glades": [[1.4, 32.0, 3.6, 5.0]],
+		"knolls": [[39.0, 31.0, 1.8, 0.8]],
 		"bridges": [[18, 4, 17], [32, 1, 14]],
 		"grass": ["4f7a3e", "658f4a", "8c9650"], "floor": ["35542a", "526a30"], "sand": ["d9bd88", "bfa06a"], "bank": "8f6a40", "bed": ["b8995e", "6f6a42"],
 		"layers": [[[0.2, "canopy"], [0.34, "rain2"], [0.44, "banana"], [0.52, "bamboo"]],
@@ -805,6 +805,7 @@ func _spray(at: Vector3, amount: int, radius: float, size: float) -> void:
 	p.position = at
 	p.amount = amount
 	p.lifetime = 2.2
+	p.preprocess = 2.2   # without it the unborn particles show as a dark smudge for the first seconds
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = radius
 	p.direction = Vector3.UP
@@ -1201,7 +1202,7 @@ func _build_plants() -> void:
 			if absf(water_dist(x, z) + 0.05) < 0.16 and not _on_bridge(z):
 				put.call("reeds", x, z, rng.randf_range(0.7, 1.15), WATER_Y - 0.02)
 		for k in 14:   # lotus where the water stands still
-			var z := fz + 0.4 + k * (SEA_Z - fz - 4.0) / 14.0
+			var z := fz + 2.6 + k * (SEA_Z - fz - 6.4) / 14.0
 			var x := river_x(z) + (0.75 if k % 2 else -0.75)
 			if water_dist(x, z) < -0.2 and not _on_bridge(z):
 				put.call("lotus", x, z, 0.8 + 0.07 * (k % 4), WATER_Y + 0.004)
@@ -1802,7 +1803,7 @@ func set_tufts(i: int, j: int, on: bool) -> void:
 		_scale_plants(key, 1.0 if on else 0.0)
 
 func _scale_plants(key: int, k: float) -> void:
-	for e: Array in tufts[key]:
+	for e: Array in tufts.get(key, []):   # (deep in the forest some tiles have nothing of their own)
 		var mm: MultiMesh = e[0]
 		var xf: Transform3D = e[2]
 		mm.set_instance_transform(e[1], xf if k == 1.0 else Transform3D(xf.basis.scaled(Vector3(k, k, k)), xf.origin))

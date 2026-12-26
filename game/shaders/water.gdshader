@@ -33,6 +33,8 @@ void fragment() {
 		vec4 a = texture(noise_tex, vec2(UV2.x * 0.3, UV2.y * 0.12 - TIME * 0.05));       // runs with the current
 		vec4 b = texture(noise_tex, p * 0.17 + TIME * vec2(0.009, -0.013));                // slow swell
 		vec2 g = (a.ba - 0.5) * mix(0.3, 1.0, flow) + (b.ba - 0.5) * mix(1.0, 0.5, flow);
+		float high = smoothstep(0.03, 0.07, fwidth(p.x));   // seen from high up: ripples smaller than a pixel must not sparkle
+		g *= 1.0 - 0.72 * high;
 		vec3 nw = normalize(vec3(-g.x * 0.9, 1.0, -g.y * 0.9));
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 		float d = s + (b.r - 0.5) * 0.35;
@@ -69,12 +71,12 @@ void fragment() {
 		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), wetness);
 		ALBEDO = c * dim;
 		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s)) + foam * 0.55 + web * 0.2, 0.0, 0.97);
-		ROUGHNESS = mix(0.09, 0.7, foam);
-		SPECULAR = 0.6;
+		ROUGHNESS = mix(0.09 + 0.2 * high, 0.7, foam);
+		SPECULAR = 0.6 - 0.46 * high;
 		// sun and lamp glints that catch the bloom
 		if (fine_detail > 0.5) {
 			float gl = texture(noise_tex, p * vec2(1.5, 2.1) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, p * vec2(1.9, 1.3) - TIME * vec2(0.017, 0.021)).r;
-			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - smoothstep(0.045, 0.085, fwidth(p.x)) * 0.6) * (1.0 - pond * 0.7);
+			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - high * 0.6) * (1.0 - pond * 0.7);
 		}
 	}
 }

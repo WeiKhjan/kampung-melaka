@@ -31,6 +31,9 @@ vec3 soil(out float shine) {
 	c = mix(c, vec3(0.43, 0.25, 0.125), smoothstep(-1.2, -1.26, y));
 	c = mix(c, vec3(0.56, 0.44, 0.29), smoothstep(-1.5, -1.54, y));
 	c = mix(c, vec3(0.27, 0.17, 0.105), smoothstep(-1.72, -1.76, y));
+	// a hill cut open: weathered rock under a thin skin of soil
+	vec3 hillc = mix(vec3(0.2, 0.165, 0.13), vec3(0.4, 0.35, 0.29), smoothstep(0.35, 0.65, g.r)) * (0.75 + 0.5 * s.r);
+	c = mix(c, hillc, smoothstep(0.05, 0.5, y));
 	float gravel = smoothstep(-1.72, -1.8, y) * smoothstep(-2.42, -2.34, y);
 	float stone = smoothstep(0.08, 0.24, s.g);
 	c = mix(c, vec3(0.44, 0.38, 0.31) * (0.7 + s.r * 0.6), gravel * stone);
