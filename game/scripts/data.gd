@@ -2,7 +2,7 @@ class_name D
 extends RefCounted
 ## Game data: resources, buildings, heroes, quests.
 
-const RES := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat"]
+const RES := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air"]   # (air = water, from the well)
 const FOOD := ["padi", "ikan", "daging"]   # raw food: always feeds everyone
 const MEAL_FEEDS := 2.0     # one cooked meal (makanan) feeds as much as this many units of raw food, and is eaten first
 const MAX_LVL := 3
@@ -42,7 +42,7 @@ const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "kebun", "ladang", "lombong", "balak", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["kedai_tuak", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "pemburu", "kandang", "jeti", "sawah"]
 
 const B := {
 	"istana": {"w": 4, "d": 4, "cat": "core", "max": 5, "unique": true, "cost": {}},
@@ -50,14 +50,14 @@ const B := {
 	"jalan": {"w": 1, "d": 1, "cat": "basic", "cost": {"kayu": 2}, "unlock": 1, "seri": 0, "lim": [120, 40]},
 	"balak": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 15, "padi": 10}, "unlock": 1, "workers": 2, "fell": true, "out": {"kayu": 10}, "job": "petani", "lim": [1, 1]},
 	"gudang": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 70}, "unlock": 1, "store": [0, 300, 650, 1200], "lim": [0, 1]},
-	"perigi": {"w": 1, "d": 1, "cat": "basic", "cost": {"kayu": 25, "emas": 10}, "unlock": 2, "lim": [0, 1]},
+	"perigi": {"w": 1, "d": 1, "cat": "basic", "cost": {"kayu": 25, "emas": 10}, "unlock": 1, "workers": 1, "cycle": 10.0, "out": {"air": 12}, "enough": 200, "job": "petani_f", "lim": [0, 1]},   # tavern: draws water
 	"sawah": {"w": 3, "d": 3, "cat": "food", "cost": {"kayu": 20}, "unlock": 1, "workers": 2, "cycle": 16.0, "out": {"padi": 20}, "job": "petani", "lim": [1, 2]},
 	"jeti": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 40}, "unlock": 1, "workers": 2, "cycle": 12.5, "out": {"ikan": 14}, "water": true, "job": "nelayan", "lim": [0, 1]},
 	"pemburu": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "job": "pemburu", "lim": [0, 1]},
 	"kandang": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 60, "padi": 40}, "unlock": 2, "workers": 1, "cycle": 18.0, "out": {"daging": 11}, "job": "petani_f", "lim": [0, 1]},
 	"kebun": {"w": 3, "d": 2, "cat": "trade", "cost": {"kayu": 80, "emas": 40}, "unlock": 2, "workers": 2, "cycle": 20.0, "out": {"rempah": 10}, "job": "petani_f", "lim": [0, 1]},
 	"lombong": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "out": {"timah": 7}, "job": "pelombong", "ore": true, "lim": [0, 1]},
-	"kedai": {"w": 2, "d": 3, "cat": "trade", "cost": {"kayu": 150, "emas": 120}, "unlock": 3, "workers": 2, "cycle": 18.0, "in": {"rempah": 5, "padi": 5}, "out": {"emas": 32}, "job": "nyonya", "comm": "cina", "lim": [-1, 1]},
+	"kedai": {"w": 2, "d": 3, "cat": "trade", "cost": {"kayu": 150, "emas": 120}, "unlock": 3, "workers": 2, "cycle": 18.0, "in": {"rempah": 5, "padi": 5, "air": 1}, "out": {"emas": 32}, "job": "nyonya", "comm": "cina", "lim": [-1, 1]},
 	"pelabuhan": {"w": 3, "d": 3, "cat": "trade", "cost": {"kayu": 250, "emas": 150}, "unlock": 3, "unique": true, "water": true, "sea": true},
 	"gelanggang": {"w": 3, "d": 3, "cat": "guard", "cost": {"kayu": 120, "padi": 80, "emas": 50}, "unlock": 2, "unique": true, "troops": [0, 3, 5, 8]},
 	"menara": {"w": 1, "d": 1, "cat": "guard", "cost": {"kayu": 60, "emas": 20}, "unlock": 2, "lim": [0, 1]},
@@ -80,15 +80,17 @@ const B := {
 	#   door    where people enter, in the footprint's own coordinates (default: the middle of the front edge)
 	"rumah_panjang": {"w": 4, "d": 2, "cat": "basic", "cost": {"kayu": 90, "padi": 30}, "unlock": 2, "pop": [0, 10, 14, 18], "comm": "iban", "lim": [-1, 1]},
 	"ladang": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 25}, "unlock": 1, "workers": 2, "cycle": 18.0, "out": {"cili": 4}, "job": "petani_f", "lim": [1, 1]},
-	"tukang": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 90, "emas": 50}, "unlock": 2, "workers": 2, "cycle": 30.0, "in": {"timah": 5, "kayu": 3}, "out": {"keris": 1}, "enough": 12, "comm": "melayu", "lim": [-1, 1]},
-	"lihing": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 70, "padi": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "in": {"padi": 6}, "out": {"tuak": 5}, "enough": 80, "comm": "kadazan", "serve": {"fun": [0, 4, 5, 6]}, "lim": [-1, 1]},
-	"sinseh": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 110, "emas": 90}, "unlock": 3, "workers": 2, "cycle": 22.0, "in": {"rempah": 4}, "out": {"ubat": 4}, "enough": 40, "comm": "cina", "lim": [-2, 1]},
+	"tukang": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 90, "emas": 50}, "unlock": 2, "workers": 2, "cycle": 30.0, "in": {"timah": 5, "kayu": 3, "air": 1}, "out": {"keris": 1}, "enough": 12, "comm": "melayu", "lim": [-1, 1]},
+	"lihing": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 70, "padi": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "in": {"padi": 6, "air": 2}, "out": {"tuak": 5}, "enough": 80, "comm": "kadazan", "serve": {"fun": [0, 4, 5, 6]}, "lim": [-1, 1]},
+	"sinseh": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 110, "emas": 90}, "unlock": 3, "workers": 2, "cycle": 22.0, "in": {"rempah": 4, "air": 1}, "out": {"ubat": 4}, "enough": 40, "comm": "cina", "lim": [-2, 1]},
 	"chetti": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 180, "emas": 200}, "unlock": 5, "unique": true, "workers": 1, "cycle": 16.0, "in": {}, "sell": {"keris": 1, "tuak": 5, "ubat": 4, "rempah": 6}, "abroad": true, "out": {"emas": 30}, "comm": "india"},
 	"tabib": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 40, "emas": 10}, "unlock": 1, "workers": 1, "keep": {"ubat": 6}, "serve": {"health": [0, 10, 16, 24]}, "lim": [1, 0]},
-	"warung": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "cycle": 15.0, "in": {"padi": 4, "cili": 2}, "any": {"ikan": 3, "daging": 3}, "out": {"makanan": 8}, "counter": 8, "shift": [0.25, 0.62], "comm": "india", "serve": {"fun": [0, 8, 8, 9]}, "lim": [0, 1]},
+	"warung": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "cycle": 15.0, "in": {"padi": 4, "cili": 2, "air": 2}, "any": {"ikan": 3, "daging": 3}, "out": {"makanan": 8}, "counter": 8, "shift": [0.25, 0.62], "comm": "india", "serve": {"fun": [0, 8, 8, 9]}, "lim": [0, 1]},
 	"sekolah": {"w": 2, "d": 3, "cat": "town", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 1, "serve": {"learn": [0, 20, 40, 60]}, "lim": [1, 0]},
 	"balai": {"w": 4, "d": 4, "cat": "town", "cost": {"kayu": 300, "padi": 100, "emas": 250}, "unlock": 3, "unique": true, "seri": 5, "serve": {"fun": [0, 20, 30, 40]}},
 	"pasar": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 160, "emas": 120}, "unlock": 4, "unique": true, "workers": 2, "sell": {"makanan": 1, "tuak": 1, "cili": 1, "ikan": 1, "rempah": 1}, "shift": [0.42, 0.62], "serve": {"fun": [0, 20, 30, 45]}, "door": [0.51, 3.45]},
+	#   pour    a drink it serves by the cup from its own jars, in the evening and into the night, to the communities that drink
+	"kedai_tuak": {"w": 3, "d": 2, "cat": "town", "cost": {"kayu": 80, "emas": 50}, "unlock": 2, "workers": 1, "pour": {"tuak": 10}, "shift": [0.5, 0.68], "serve": {"fun": [0, 8, 12, 18]}, "lim": [-1, 1]},   # tavern
 	"hospital": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 200, "emas": 150}, "unlock": 4, "unique": true, "workers": 2, "keep": {"ubat": 12}, "serve": {"health": [0, 25, 40, 60]}},
 	"masjid": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 140, "emas": 60}, "unlock": 2, "unique": true, "faith": "melayu", "comm": "melayu", "seri": 3},
 	"kaamatan": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 120, "padi": 80}, "unlock": 2, "unique": true, "faith": "kadazan", "comm": "kadazan", "seri": 3},
@@ -141,7 +143,8 @@ const ORDER := ["rumah", "jalan", "balak", "gudang", "perigi", "sawah", "jeti", 
 	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina",
 	"pagar", "gate", "laluan", "bunga", "pokok", "pasu", "kebun_mini", "kolam", "kolam_teratai", "pokok_hujan", "lampu",
 	"bangku", "tiang_panji", "unggun", "wau", "congkak", "sangkar_merbok", "rumah_merpati", "papan_tanda", "gerai", "kereta_lembu", "perahu",
-	"tugu_kancil", "tugu_keris", "tugu_timah", "tugu_enggang", "singa_batu", "kolam_rangoli", "gong_besar", "pintu_gerbang", "tiang_matahari", "taman_batu", "pentas_kecil"]
+	"tugu_kancil", "tugu_keris", "tugu_timah", "tugu_enggang", "singa_batu", "kolam_rangoli", "gong_besar", "pintu_gerbang", "tiang_matahari", "taman_batu", "pentas_kecil",
+	"kedai_tuak"]   # tavern
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]
@@ -253,6 +256,10 @@ const KERIS_ATK := 0.25     # a warrior with a keris hits this much harder
 # ---- shops and carriers ----
 const CARRY := 24.0         # the most a villager carries when fetching ingredients
 const WARUNG_PRICE := 2.0   # gold a guest pays for a meal at the warung
+const CUP_PRICE := 3.0      # tavern: gold a guest pays for a cup of rice wine (one unit of tuak)
+const CUPS_MAX := 2         # tavern: cups one guest drinks in an evening
+const WATER_JAR := 2.0      # tavern: a workshop's water jar holds this many times the usual store of an ingredient, so that few trips go for water
+const WATER_GIFT := 120.0   # tavern: water a kampung saved before there was any finds in its stores
 const PASAR_MARKUP := 1.5   # the night bazaar sells at this many times the ship price
 const PASAR_STOCK := 8.0    # units of each good a bazaar keeps on its tables at level 1
 const CHETTI_MARKUP := 1.3  # the Chitty merchant sells abroad at this many times the ship price (+0.1 per level above 1)
@@ -288,6 +295,7 @@ const QUESTS := [
 	["q_rumah", "build", "rumah", 2, {"padi": 30}],
 	["q_balak", "build", "balak", 1, {"padi": 30, "emas": 10}],
 	["q_pop", "pop", "", 8, {"kayu": 40, "emas": 10}],
+	["q_perigi", "build", "perigi", 1, {"padi": 30}],   # tavern
 	["q_pemburu", "build", "pemburu", 1, {"emas": 15}],
 	["q_hunt", "stat", "hunts", 3, {"emas": 20, "padi": 30}],
 	["q_jeti", "build", "jeti", 1, {"kayu": 40}],

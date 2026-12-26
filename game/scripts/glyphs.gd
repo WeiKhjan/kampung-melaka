@@ -37,7 +37,7 @@ const NAMES := [
 	"eye_off", "gift", "target", "rotate", "reset", "quality", "rain", "down", "right", "bad", "dot", "bed", "tax", "harmony",
 	"basic", "decor", "town", "none",
 	"walk", "chat", "sit", "cat",
-	"book", "order",
+	"book", "order", "tuak",
 ]
 
 static var _cache := {}
@@ -250,6 +250,11 @@ static func paint(ci: RID, rect: Rect2, name: String, col: Color, modulate := Co
 			p.fb([15, 16, 19, 16, 19, 20.5], GOLD)
 			for q in 3:
 				p.d(12.5 + q * 3.0, 13, 1.0, INK)
+		"tuak":   # tavern: a bamboo cup, brim full
+			p.rb(6, 7, 12, 13.5, 2.0, GOLD)
+			p.l(6, 15.5, 18, 15.5, k, 1.4)
+			p.e(12, 7, 6.0, 2.4, WHITE)
+			p.el(12, 7, 6.0, 2.4, k, 1.6)
 		"sit":   # a stool
 			p.rb(4, 8, 16, 4, 1.8, GOLD)
 			p.l(6.5, 12.5, 5, 20.5, k, 2.4)

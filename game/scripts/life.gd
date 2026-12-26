@@ -133,6 +133,17 @@ const WORK := {
 		["haggle_sell 9 1.05,1.85 f40", "count 12", "idle 3", "sell 8"],
 		["idle 4 0.4,1.9 f40", "sweep 8 0.5,1.95 f60", "talk 4.8 f70"],
 	],
+	# tavern
+	"perigi": [
+		["draw_water 16.8 0.17,0.87 f137 prop=none", "wipe_brow 3.6 f50", "draw_water 16.8 0.17,0.87 f137 prop=none", "talk 3.6 f60", "idle 3 f45"],
+		["wash 12 0.92,0.92 f45", "sweep 8 f60", "idle 3"],
+		["talk 6 0.92,0.4 f45", "wipe_brow 3.6", "idle 4"],
+	],
+	"kedai_tuak": [
+		["tarik 9.6 2.4,0.62 f10", "serve 7 1.1,1.08 f50 need=@guest prop2=none", "talk 4.8 f60 need=@guest", "talk 4.8 2.4,0.62 f30", "serve 7 2.0,1.12 f-60 need=@guest prop2=none", "laugh 2.4 f40 need=@guest", "polish 7 2.4,0.62 f20"],
+		["serve 7 2.0,1.14 f40 need=@guest prop2=none", "wave 3.2 f45", "serve 7 1.04,1.16 f-50 need=@guest prop2=none", "sweep 6.4 1.98,1.86 f60", "talk 4.8 f45"],
+		["serve 7 1.0,1.86 f130 need=@guest prop2=none", "idle 3 f45", "sweep 6.4 0.98,1.86 f60"],
+	],
 	"warung": [
 		["roti 27 1.16,1.41,0.06 f-50", "wave 3.2 f20", "roti 9 f-50", "tarik 9.6 1.3,1.32,0.06 f25", "wipe_brow 3.6 f30"],
 		["chop_food 10 1.84,1.45 f45", "stir 12 1.8,1.62 f45", "serve 7 1.2,1.95 f-60 need=@guest prop2=none", "tarik 14.4 1.8,1.5 f40", "talk 4.8 f40"],
@@ -407,7 +418,8 @@ const DOING := {
 	"kite": "do_play", "gasing": "do_play", "congkak": "do_play", "congkak_b": "do_play", "sepak": "do_play", "sepak_b": "do_play", "batu_seremban": "do_play", "marbles": "do_play", "tag": "do_play",
 	"hide_count": "do_play", "skip_rope": "do_play", "cat_play": "do_cat", "sleep": "do_sleep", "carry": "do_carry", "carry_head": "do_carry", "carry_pole": "do_carry", "carry_log": "do_carry",
 	"lift_up": "do_carry", "set_down": "do_carry", "lamp_up": "do_lamp", "shelter": "do_shelter", "rain_walk": "do_walk", "call_in": "do_call", "shout": "do_call", "run": "do_hurry", "throw": "do_hunt",
-	"attack": "do_fight", "child_skip": "do_play", "walk": "do_walk", "stroll": "do_walk", "wave": "do_greet", "idle": "do_look",
+	"attack": "do_fight", "child_skip": "do_play", "walk": "do_walk", "stroll": "do_walk", "tipsy_walk": "do_sway", "merry": "do_merry",   # tavern
+	 "wave": "do_greet", "idle": "do_look",
 }
 
 static func doing(u: Agents.Unit) -> String:

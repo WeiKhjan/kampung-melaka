@@ -179,7 +179,7 @@ func new_game() -> void:
 	under.clear()
 	peace = D.PEACE_DEFAULT
 	orders.clear()
-	res = {"padi": 80.0, "ikan": 20.0, "daging": 0.0, "kayu": 120.0, "rempah": 0.0, "emas": 40.0}
+	res = {"padi": 80.0, "ikan": 20.0, "daging": 0.0, "kayu": 120.0, "rempah": 0.0, "emas": 40.0, "air": 20.0}   # (tavern: a little water to begin with)
 	for r: String in D.RES:   # every resource in data.gd exists in the stores
 		if not res.has(r):
 			res[r] = 0.0
@@ -345,6 +345,8 @@ func place(id: String, i: int, j: int, free := false, variant := -1, turn := 0) 
 		# a new work site takes idle villagers straight away; the player can change it afterwards
 		b.workers = mini(D.slots(id, b.lvl), free_pop)
 		recompute()
+		if not free and D.B[id].get("in", {}).has("air"):
+			_thirst(true)   # tavern
 		if not free and id != "jalan" and not D.is_decor(id):   # (a dozen flower beds need no dozen messages)
 			toast.emit(L.t("built", [L.t("b_" + id)]), 0)
 			if (id == "menara" or id == "gelanggang") and not peace and count("menara") + count("gelanggang") == 1:
@@ -433,7 +435,7 @@ func _make_node(b: Bld) -> void:
 		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(cs)
 	var glow: float = {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
-		"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8,
+		"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
 		"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}.get(b.id, ModelsDecor.CATALOGUE.get(b.id, {}).get("glow", 0.0))
 	if glow > 0.0:
 		var pool := MeshInstance3D.new()
@@ -442,6 +444,8 @@ func _make_node(b: Bld) -> void:
 		pool.position = Vector3(plan.x * 0.5, 0.03, plan.y * 0.5)
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(pool)
+	if b.id == "kedai_tuak":   # tavern: its sign, in the language of the game
+		b.node.add_child(TavernSign.make(b.lvl, b.rot))
 	add_child(b.node)
 
 static var _contact: Shader
@@ -734,6 +738,8 @@ func assign(b: Bld, d: int) -> String:
 			return L.t("w_full")
 		if free_pop <= 0:
 			return L.t("w_none")
+		if D.B[b.id].has("pour") and b.workers >= hosts():
+			return L.t("w_hosts")   # tavern
 		b.workers += 1
 	else:
 		if b.workers <= 0:
@@ -750,6 +756,31 @@ func auto_staff() -> void:
 		avail -= b.workers
 	recompute(false)
 
+# tavern
+## Villagers of the communities that drink rice wine (warriors included), those among them who are free to keep a tavern, and
+## whether there is a cup of it anywhere (in the stores or in the tavern's own jars: it is one and the same good).
+func drinking() -> int:
+	var n := 0
+	for c: String in D.COMM:
+		if D.COMM_INFO[c]["tuak"]:
+			n += int(comm.get(c, 0))
+	return n
+
+func hosts() -> int:
+	var n := 0
+	for c: String in D.COMM:
+		if D.COMM_INFO[c]["tuak"]:
+			n += maxi(0, int(comm.get(c, 0)) - int(tcomm.get(c, 0)))
+	return n
+
+func has_wine() -> bool:
+	if float(res.get("tuak", 0.0)) >= 1.0:
+		return true
+	for b in blds:
+		if D.B[b.id].has("pour") and stock_of(b, "tuak") >= 1.0:
+			return true
+	return false
+
 ## Fewer villagers than jobs (someone left or became a warrior): take workers off, food producers last.
 func _fit_workers() -> void:
 	var avail := maxi(0, pop - troops)
@@ -757,6 +788,12 @@ func _fit_workers() -> void:
 	for b in blds:
 		total += b.workers
 	var lost: PackedStringArray = []
+	for b in blds:   # tavern: kept only by the communities that drink
+		if D.B[b.id].has("pour"):
+			var most := hosts()
+			if b.workers > most:
+				total -= b.workers - most
+				b.workers = most
 	while total > avail:
 		var from: Bld = null
 		for id: String in D.SHED:
@@ -1005,11 +1042,13 @@ func stock_take(b: Bld, r: String, n: float) -> float:
 func wants(b: Bld) -> Dictionary:
 	var def: Dictionary = D.B[b.id]
 	var out := {}
-	if not (def.has("in") or def.has("keep") or def.has("sell")):
+	if not (def.has("in") or def.has("keep") or def.has("sell") or def.has("pour")):
 		return out
 	var m := D.level_mult(b.lvl)
 	for r: String in def.get("in", {}):
-		out[r] = float(def["in"][r]) * 2.0 * D.STOCK_BATCHES * m
+		out[r] = float(def["in"][r]) * 2.0 * D.STOCK_BATCHES * m * (D.WATER_JAR if r == "air" else 1.0)
+	for r: String in def.get("pour", {}):   # tavern
+		out[r] = float(def["pour"][r]) * m
 	for r: String in def.get("any", {}):
 		out[r] = float(def["any"][r]) * 2.0 * D.STOCK_BATCHES * m
 	for r: String in def.get("keep", {}):
@@ -1037,6 +1076,9 @@ func missing(b: Bld) -> Array[String]:
 	var out: Array[String] = []
 	for r: String in def.get("in", {}):
 		if stock_of(b, r) < float(def["in"][r]) - 0.01:
+			out.append(r)
+	for r: String in def.get("pour", {}):   # tavern
+		if stock_of(b, r) < 1.0:
 			out.append(r)
 	var any: Dictionary = def.get("any", {})
 	if not any.is_empty() and _any_pick(b) == "":
@@ -1190,9 +1232,11 @@ func idle_reason(b: Bld) -> String:
 	if fest != null and fest.shut(b): return "holiday"  # fest
 	if is_recipe(b) and b.prog <= 0.0 and not has_inputs(b):
 		return "no_input"
+	if def.has("pour") and not missing(b).is_empty():
+		return "no_input"   # tavern: the jars are empty
 	if def.has("enough") and b.prog <= 0.0 and float(res[r]) >= float(def["enough"]):
 		var ch := find("chetti")
-		if ch == null or ch.workers <= 0:
+		if ch == null or ch.workers <= 0 or not D.B["chetti"]["sell"].has(r):
 			return "enough"   # plenty in the stores and nobody to sell the surplus abroad: no point making more
 	return ""
 
@@ -1603,6 +1647,10 @@ func _step(dt: float) -> void:
 			toast.emit(L.t("food_low"), 1)
 		changed.emit()
 	_warn_t -= dt
+	_thirst_t -= dt
+	if _thirst_t <= 0.0:   # tavern
+		_thirst_t = 20.0
+		_thirst(false)
 	# hunger that lasts drives villagers away, one at a time
 	if hungry and pop > D.MIN_POP:
 		_starve_t += dt
@@ -1681,6 +1729,29 @@ func _step(dt: float) -> void:
 	if _save_t > 20.0:
 		_save_t = 0.0
 		save_game()
+
+## Workers in the shops that need water.  # tavern
+func thirsty() -> int:
+	var n := 0
+	for b in blds:
+		if D.B[b.id].get("in", {}).has("air"):
+			n += b.workers
+	return n
+
+var _thirst_t := 5.0
+## Shops that need water, none in the stores and nobody at a well: say so (once in a while).  # tavern
+func _thirst(now: bool) -> void:
+	if float(res["air"]) >= 6.0:
+		return
+	var need := now
+	for b in blds:
+		if b.id == "perigi" and b.workers > 0:
+			return
+		if b.workers > 0 and D.B[b.id].get("in", {}).has("air"):
+			need = true
+	if need:
+		_thirst_t = 240.0
+		toast.emit(L.t("need_well" if count("perigi") == 0 else "need_drawer"), 1)
 
 ## Dawn: fold yesterday's deliveries into each site's day average (used for earnings while away).
 func _new_day() -> void:
@@ -1774,7 +1845,7 @@ func save_game() -> void:
 	for t: Vector2i in cleared:
 		cl.append([t.x, t.y, int(cleared[t])])
 	# v 2 adds the communities (comm, tcomm, welcomed) and the warriors' keris (armed); the needs are worked out afresh
-	var d := {"v": 2, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
+	var d := {"v": 2, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "orders": orders.to_save(),
 		"cleared": cl, "fest": fest.save(),  # fest
@@ -1825,7 +1896,7 @@ func load_game() -> bool:
 	for h: String in d["heroes"]:
 		if D.HEROES.has(h):
 			heroes[h] = int(d["heroes"][h])
-	quest = int(d["quest"])
+	quest = _quest_from(d)
 	for s: String in d["stats"]:
 		stats[s] = int(d["stats"][s])
 	day = int(d.get("day", 1))
@@ -1877,6 +1948,11 @@ func load_game() -> bool:
 	recompute()
 	if legacy:
 		auto_staff()
+	if not (d["res"] as Dictionary).has("air"):   # tavern: saved before water was a good: a full jar to go on with, and somebody at the well
+		res["air"] = minf(D.WATER_GIFT, cap)
+		for b in blds:
+			if b.id == "perigi" and b.workers == 0 and free_pop > 0:
+				assign(b, 1)
 	# what the kampung earned while the player was away (half speed, up to 4 hours)
 	# (each site counts with what it really delivered per minute over its recent days and nights)
 	if away > 90.0:
@@ -1899,6 +1975,19 @@ func load_game() -> bool:
 			if absf(after - before) >= 1.0:
 				offline_gain[k] = int(round(after - before))
 	return true
+
+## The task a save was at. Saves name it since the well has a task of its own; before that they only had its number.
+func _quest_from(d: Dictionary) -> int:   # tavern
+	var n := int(d["quest"])
+	if d.has("qid"):
+		for k in D.QUESTS.size():
+			if D.QUESTS[k][0] == d["qid"]:
+				return k
+		return mini(n, D.QUESTS.size())
+	for k in D.QUESTS.size():
+		if D.QUESTS[k][0] == "q_perigi" and n >= k:
+			n += 1
+	return n
 
 ## A building from a save of the old land: the same spot relative to the palace, or the nearest free one.
 ## Roads that would run into water or trees are dropped.
@@ -2080,6 +2169,7 @@ func _refresh_needs() -> void:
 	svc = {"health": 0.0, "learn": 0.0, "fun": 0.0}
 	var faiths := {}
 	var rest := false
+	var wine := has_wine()  # tavern
 	for b in blds:
 		var def: Dictionary = D.B[b.id]
 		if def.has("faith"):
@@ -2089,7 +2179,10 @@ func _refresh_needs() -> void:
 		if def.has("serve"):
 			var open := 1.0 if b.slots <= 0 else float(b.workers) / b.slots   # a service needs its people
 			for n: String in def["serve"]:
-				svc[n] = float(svc[n]) + D.serve(b.id, n, b.lvl) * open
+				var looks := D.serve(b.id, n, b.lvl) * open
+				if def.has("pour"):   # tavern: only for those who drink, and only while there is something to pour
+					looks = minf(looks, float(drinking())) if wine else 0.0
+				svc[n] = float(svc[n]) + looks
 	var p := maxf(1.0, float(pop))
 	var v := D.VARIETY_MEAL * clampf(meal_share / D.MEAL_FULL, 0.0, 1.0)
 	for r: String in D.FOOD:
@@ -2108,7 +2201,7 @@ func _refresh_needs() -> void:
 			drinkers += int(comm.get(c, 0))
 	needs["faith"] = clampf(D.FAITH_SHARE * faithful / p + (D.FAITH_REST if rest else 0.0), 0.0, 1.0)
 	needs["learn"] = clampf(float(svc["learn"]) / p, 0.0, 1.0)
-	needs["fun"] = clampf(D.FUN_PLACES * minf(1.0, float(svc["fun"]) / p) + (D.FUN_TUAK * drinkers / p if float(res["tuak"]) >= 1.0 else 0.0) + D.BEAUTY_FUN * minf(1.0, beauty / (p * D.BEAUTY_EACH)), 0.0, 1.0)
+	needs["fun"] = clampf(D.FUN_PLACES * minf(1.0, float(svc["fun"]) / p) + (D.FUN_TUAK * drinkers / p if wine else 0.0) + D.BEAUTY_FUN * minf(1.0, beauty / (p * D.BEAUTY_EACH)), 0.0, 1.0)
 	var threat := float(D.THREAT[clampi(istana_lvl(), 0, D.THREAT.size() - 1)]) * (D.PEACE_THREAT if calm() else 1.0)
 	needs["safety"] = 1.0 if threat <= 0.0 else clampf(defence() / threat, 0.0, 1.0)
 	var sum := 0.0
@@ -2179,6 +2272,10 @@ func serve(b: Bld, c: String, at: Vector3) -> String:
 		if b.active > 0 and (stock_take(b, "makanan", 1.0) >= 1.0 or _take_store("makanan")):
 			got = "makanan"
 			gold = D.WARUNG_PRICE
+	elif def.has("pour"):   # tavern
+		if drinks and b.active > 0 and stock_take(b, "tuak", 1.0) >= 1.0:
+			got = "tuak"
+			gold = D.CUP_PRICE
 	elif def.has("sell") and not def.get("abroad", false):
 		if b.active > 0:
 			var pool: Array[String] = []
@@ -2308,11 +2405,13 @@ func info_rows(b: Bld) -> Array:
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(any[k])], "bad" if _any_pick(b) == "" else "", "tip_any"))
 	for k: String in def.get("keep", {}):
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(round(stock_cap(b, k)))], "warn" if stock_of(b, k) < 1.0 else "", "tip_keep"))
+	for k: String in def.get("pour", {}):   # tavern
+		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(round(stock_cap(b, k)))], "bad" if stock_of(b, k) < 1.0 else "", "tip_pour"))
 	if def.has("sell"):
 		var abroad: bool = def.get("abroad", false)
 		for k: String in def["sell"]:
 			out.append(_row(k, "×%d" % int(stock_of(b, k)), "", "tip_sell_abroad" if abroad else "tip_sell"))
-	if int(b.sold) > 0 and (b.id == "warung" or (def.has("sell") and not def.get("abroad", false))):
+	if int(b.sold) > 0 and (b.id == "warung" or def.has("pour") or (def.has("sell") and not def.get("abroad", false))):
 		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_sold"))
 	# services: how many villagers this building looks after, and how many of the villagers are covered in all
 	for n: String in def.get("serve", {}):

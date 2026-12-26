@@ -24,7 +24,7 @@ const BUILDING_FILL := 0.9   # share of its cell a building fills
 const ICON_FILL := 0.84
 const PEOPLE_FILL := 0.9     # villagers and warriors
 const HERO_FILL := 0.95      # hero portraits (raise or lower to taste)
-const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit"]
+const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit", "air"]
 const SHIPS := ["junk", "dhow"]
 
 var tex := {}                # key -> AtlasTexture (its atlas is the placeholder until the picture is ready)
@@ -188,6 +188,8 @@ func _make(key: String) -> Array:
 		box.size = Vector3(0.8, 0.6, 0.8)
 		mi.mesh = box
 		mi.position.y = 0.3
+	if parts[0] == "kedai_tuak":   # tavern: the house under its board
+		mi.add_child(TavernSign.make(parts[1]))
 	return _fit(key, mi, BUILDING_FILL)
 
 ## Scale and centre a model so that it exactly fills its cell as the camera sees it.
@@ -485,6 +487,11 @@ func _icon_mesh(key: String) -> Mesh:
 				b.cyl(0.075, 0.075, 0.022, -0.36 + k * 0.07, 0.035 + k * 0.012, 0.2 - k * 0.07, Color(0.72, 0.87, 0.55), MB.COL, 10, Vector3(0.25, 0, 0.3))
 			for k in 4:
 				b.box(0.13, 0.02, 0.03, 0.3 + (k % 2) * 0.05, 0.04 + k * 0.012, -0.2 + k * 0.035, Color(0.72, 0.52, 0.3), MB.COL, Vector3(0, k * 0.9, 0))
+		"air":   # tavern: a clay jar brim full, a dipper across it, and one bright drop
+			b.lathe(PackedVector2Array([Vector2(0.17, 0), Vector2(0.33, 0.14), Vector2(0.36, 0.32), Vector2(0.25, 0.5), Vector2(0.29, 0.58), Vector2(0.24, 0.58)]), -0.06, 0, -0.06, Color(0.8, 0.45, 0.28), MB.COL, 16)
+			b.torus(0.352, 0.018, -0.06, 0.29, -0.06, Color(0.62, 0.3, 0.18), MB.COL, 18, 5)
+			b.cyl(0.25, 0.25, 0.02, -0.06, 0.55, -0.06, Color(0.25, 0.66, 0.92), MB.GLAZE, 16)
+			b.lathe(PackedVector2Array([Vector2(0.0, 0), Vector2(0.1, 0.03), Vector2(0.15, 0.12), Vector2(0.12, 0.22), Vector2(0.045, 0.34), Vector2(0.0, 0.44)]), 0.36, 0.02, 0.36, Color(0.22, 0.6, 0.95), MB.GLAZE, 14)
 		"tuak":
 			# a jar of rice wine with its cloth cover, and a bamboo cup
 			var clay := Color(0.55, 0.33, 0.2)

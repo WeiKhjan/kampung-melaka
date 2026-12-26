@@ -94,6 +94,10 @@ class Unit:
 	var rested := -1          # the day of their last rest at noon
 	var director: Object = null   # an outside system (a festival) has them: it places and poses them, nobody else touches them (see _held)
 	var held := false             # was so at the last step
+	var tipsy := 0            # cups of rice wine drunk this evening: merry, rosy, and swaying on the way home; gone by morning  # tavern
+	var sip := 0.0            # seconds until the next cup is poured, or tried for
+	var cups := 0             # poured for them at this visit
+	var worn_t := 0
 
 var g: Game
 var folk: Array[Unit] = []       # villagers (workers, hunters, idlers)
@@ -292,7 +296,10 @@ func sync() -> void:
 			if u.work != null:
 				_quit(u)
 			idle.append(u)
+	_hosts(need, idle)   # tavern
 	for b: Game.Bld in need:
+		if D.B[b.id].has("pour"):
+			continue
 		var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 		var own: String = D.B[b.id].get("comm", "")
 		for k in int(need[b]):
@@ -556,7 +563,8 @@ func go(u: Unit, dest: Vector2) -> void:
 		# keep to one side of the way, so that people coming the other way pass by
 		for k in range(1, pts.size() - 1):
 			var d := (pts[k + 1] - pts[k - 1]).normalized()
-			u.path.append(pts[k] + Vector2(-d.y, d.x) * (0.15 if not u.animal else 0.0) + Vector2(randf_range(-0.06, 0.06), randf_range(-0.06, 0.06)))
+			u.path.append(pts[k] + Vector2(-d.y, d.x) * ((0.15 if not u.animal else 0.0) + (0.0 if u.tipsy <= 0 else (0.15 if k % 2 == 0 else -0.24))) +   # (the tipsy weave a little)
+				Vector2(randf_range(-0.06, 0.06), randf_range(-0.06, 0.06)))
 	u.path.append(dest)
 
 ## Advance along the path; true once the destination is reached. People turn before they set off, get going within
@@ -578,6 +586,8 @@ func step(u: Unit, dt: float) -> bool:
 			_face(u, d, dt)
 		return u.pi >= u.path.size()
 	var sp := u.speed * u.gait * EASE * g.speed_at(u.pos)   # people walk faster on a path
+	if u.tipsy > 0:
+		sp *= TIPSY_PACE   # tavern
 	if u.vel < 0.1 and dist > 0.05:
 		var left := absf(angle_difference(u.node.rotation.y, atan2(d.x, d.y)))
 		if left > 1.1:
@@ -599,6 +609,7 @@ func step(u: Unit, dt: float) -> bool:
 	return u.pi >= u.path.size()
 
 const EASE := 1.05
+const TIPSY_PACE := 0.68   # tavern: how fast one gets home after a cup or two
 
 ## Turn toward a direction: quick at first, settling softly, never faster than a person spins on their heel.
 func _face(u: Unit, d: Vector2, dt: float) -> void:
@@ -889,6 +900,8 @@ func _animate(u: Unit, dt: float) -> void:
 		if not HEADLESS and u.node.visible and u.seen:   # nobody poses out of the picture
 			if g.sky.raining and (u.anim == "walk" or u.anim == "stroll") and u.role != "clergy" and u.role != "lanun" and not (u.state in BEATING):
 				u.anim = "rain_walk"
+			if u.tipsy > 0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk"):   # tavern
+				u.anim = "tipsy_walk"
 			_dress(u)
 			Chars.pose(u.node, u.anim, clock if u.clocked else u.at)
 			if u.near:
@@ -901,15 +914,16 @@ func _dress(u: Unit) -> void:
 	if u.role != "villager" and u.role != "clergy" and u.role != "kin":
 		return
 	var b := u.beat if u.state in BEATING else null
-	if u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s:
+	if u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t:
 		return
+	u.worn_t = u.tipsy   # tavern
 	u.worn = u.anim
 	u.worn_b = b
 	u.worn_w = u.walking
 	u.worn_h = u.hold
 	u.worn_s = u.state
 	var n := u.node
-	u.clocked = (b != null and b.clk and not u.walking) or u.song
+	u.clocked = (b != null and b.clk and not u.walking) or u.song or (u.tipsy > 0 and u.anim == "tuak_toast")   # (a table raises its cups together)
 	var both := ""
 	var head := ""
 	var shoulder := ""
@@ -917,6 +931,8 @@ func _dress(u: Unit) -> void:
 		match u.bear:
 			"carry": both = _cargo_item(u.cargo)
 			"carry_head": head = _cargo_item(u.cargo, "head")
+	if u.tipsy > 0:   # tavern
+		head = "tipsy_cheeks"
 	if b != null and not u.walking:
 		Chars.set_item(n, "r", b.r)
 		Chars.set_item(n, "l", b.l)
@@ -949,6 +965,8 @@ func _cargo_item(r: String, slot := "both") -> String:
 			"kayu": return "load_wood"
 			"daging": return "load_meat"
 			"padi": return "load_padi"
+	if r == "air" and slot != "both":
+		return "water_pot"   # tavern: a jar of water on the head
 	var id := ("cargo_" if slot == "both" else "hcargo_") + r
 	if not _cargo.has(id):
 		_cargo[id] = true
@@ -979,6 +997,9 @@ func _cargo_mesh(r: String) -> ArrayMesh:
 			if r == "tuak":   # a stoneware jar of rice wine, stoppered with cloth
 				b.lathe(PackedVector2Array([Vector2(0.05, -0.05), Vector2(0.095, 0.0), Vector2(0.1, 0.06), Vector2(0.06, 0.12), Vector2(0.045, 0.14), Vector2(0.055, 0.15)]), 0, 0, 0, Color(0.5, 0.32, 0.2), MB.GLAZE, 10)
 				b.sph(0.05, 0, 0.155, 0, Color(0.92, 0.88, 0.76), MB.CLOTH, Vector3(1, 0.6, 1), 7, 4)
+			elif r == "air":   # tavern: a clay jar, brim full
+				b.lathe(PackedVector2Array([Vector2(0.05, -0.05), Vector2(0.1, 0.0), Vector2(0.105, 0.05), Vector2(0.066, 0.1), Vector2(0.08, 0.125)]), 0, 0, 0, Color(0.74, 0.43, 0.28), MB.COL, 11)
+				b.cyl(0.07, 0.07, 0.006, 0, 0.115, 0, Color(0.4, 0.66, 0.74), MB.GLAZE, 10)
 			elif r == "keris":   # blades wrapped in cloth on a tray
 				b.box(0.24, 0.014, 0.14, 0, -0.02, 0, Color(0.5, 0.36, 0.24), MB.WOOD)
 				b.box(0.2, 0.03, 0.09, 0, 0.0, 0, Color(0.82, 0.68, 0.2), MB.SONGKET)
@@ -1007,6 +1028,8 @@ func _cargo_mesh(r: String) -> ArrayMesh:
 
 func _villager(u: Unit, dt: float, night: bool) -> void:
 	u.timer -= dt
+	if u.tipsy > 0 and not off_hours:
+		u.tipsy = 0   # slept off  # tavern
 	if u.gr > 0.0:
 		_greeting(u, dt)
 		return
@@ -1041,6 +1064,10 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 	var on := b != null and g.on_shift(b) and not on_holiday(u)   # their own working hours (a warung keeper's are late)
 	if on and u.visit != null:
 		_leave_place(u)
+	if night and _up_late(u, on):   # tavern
+		night = false
+	elif u.tipsy > 0 and u.visit == null and not on and u.state != "ev_out":
+		night = true   # that was enough for one evening: home and to bed
 	if b != null and b.id == "pemburu" and ((not off_hours and not on_holiday(u)) or u.state == "fetch" or u.state == "bring"):
 		u.node.visible = true
 		_hunter(u, dt, b)
@@ -1210,6 +1237,8 @@ func _leisure(u: Unit, dt: float) -> void:
 						return
 				elif u.work == null and _errand(u):
 					return
+				elif u.work != null and _stock_up(u):   # tavern
+					return
 				if g.sky.raining:
 					shelter(u)
 					return
@@ -1321,6 +1350,8 @@ func _carry(u: Unit, from: Game.Bld, r: String, n: float, drop: Game.Bld) -> voi
 	# timber on the shoulder; heavy or precious things in both arms; market goods on the head or a pole, as one is used to
 	if r == "kayu":
 		u.bear = "carry_log"
+	elif r == "air":
+		u.bear = "carry_head"   # tavern
 	elif r in ["padi", "rempah", "cili", "ikan", "makanan"] and u.serial % 3 != 0:
 		u.bear = "carry_head" if u.fem else ("carry_pole" if r != "makanan" and r != "ikan" else "carry")
 	else:
@@ -2457,6 +2488,10 @@ func _spots(b: Game.Bld) -> Array:
 			else:
 				l.append([1.4, 1.35, 0.0, PI, "", "drink"])
 			l.append([1.55, 1.9, 0.0, PI, "", "drink"])
+		"kedai_tuak":   # tavern: stools round the tables
+			for t: Vector2 in ModelsTavern.tables(lv):
+				for a: float in ModelsTavern.ROUND[lv - 1]:
+					l.append([t.x + sin(a) * 0.3, t.y + cos(a) * 0.3, 0.022, a + PI, "stool", "pub"])
 		"taman":
 			for k in 4:
 				var a := 0.5 + k * 1.45
@@ -2507,6 +2542,9 @@ func guests(b: Game.Bld) -> int:
 	return n
 
 func _claim(u: Unit, b: Game.Bld, k: int) -> void:
+	if D.B[b.id].has("pour") and not D.COMM_INFO[u.comm]["tuak"]:
+		push_error("tavern: not a guest here")   # tavern: whoever asks, this never happens
+		return
 	_leave_place(u)
 	b.guests[k] = u
 	u.visit = b
@@ -2685,6 +2723,7 @@ func _go_out(u: Unit) -> bool:
 			"pasar": w = 3.0 if b.active > 0 else 0.0
 			"balai": w = 2.0
 			"lihing": w = (2.0 if float(g.res["tuak"]) + g.stock_of(b, "tuak") >= 1.0 else 0.3) if c["tuak"] else 0.0
+			"kedai_tuak": w = 4.0 if c["tuak"] and b.active > 0 and g.stock_of(b, "tuak") >= 1.0 else 0.0   # tavern
 			"taman": w = 0.8
 			_: w = 2.5 if D.B[b.id].get("faith", "") == u.comm else 0.0   # one's own place of worship
 		if w <= 0.0:
@@ -2759,6 +2798,8 @@ func _arrive_place(u: Unit) -> void:
 		"drink":
 			u.got = g.serve(b, u.comm, at)
 			u.timer = randf_range(20.0, 32.0) if u.got != "" else randf_range(6.0, 9.0)
+		"pub":   # tavern
+			_sit_down(u)
 		"square":
 			if u.place < 3 and g.phase() == "evening":   # the first to come have brought their instruments
 				u.song = true
@@ -2791,6 +2832,10 @@ func _at_place(u: Unit, dt: float) -> void:
 		return
 	var s: Array = _spots(b)[u.place]
 	_face(u, u.face, dt)
+	if s[5] == "pub":   # tavern
+		_at_table(u, dt)
+		if u.timer > 0.0:
+			return
 	var beat := int(u.at / 3.5) + u.variant + u.place
 	var chat := said(b.uid * 5 + u.place / 2, u.place)
 	match s[5]:
@@ -2922,3 +2967,99 @@ func _ill(u: Unit, dt: float) -> void:
 ## True while a villager's community keeps its feast: they do not go to work, and spend the day as in their free time.
 func on_holiday(u: Unit) -> bool:
 	return g.fest != null and g.fest.off_work(u)
+
+# ---------- the tavern ----------  # tavern
+# Only the communities that drink keep it and sit in it (D.COMM_INFO "tuak"): see _hosts, _go_out, _claim and Walk.
+
+## Somebody to keep the tavern: an idle villager of a community that drinks, or one from another job, whose place an idle villager takes.
+func _hosts(need: Dictionary, idle: Array[Unit]) -> void:
+	for b: Game.Bld in need:
+		if not D.B[b.id].has("pour"):
+			continue
+		for n in int(need[b]):
+			var who: Unit = null
+			for u in idle:
+				if D.COMM_INFO[u.comm]["tuak"] and (who == null or u.pos.distance_squared_to(Vector2(b.i, b.j)) < who.pos.distance_squared_to(Vector2(b.i, b.j))):
+					who = u
+			if who != null:
+				idle.erase(who)
+				_hire(who, b)
+				continue
+			if idle.is_empty():
+				return
+			for u in folk:
+				if u.work != null and D.COMM_INFO[u.comm]["tuak"] and not D.B[u.work.id].has("pour") and D.B[u.work.id].get("comm", "") != u.comm:
+					who = u
+					break
+			if who == null:
+				return
+			var other := who.work
+			var stand_in: Unit = idle.pop_back()
+			_quit(who)
+			_hire(who, b)
+			_hire(stand_in, other)
+
+## At bedtime the tavern is still open for a while: its keepers and guests stay up, and see themselves home later.
+func _up_late(u: Unit, on: bool) -> bool:
+	if on:
+		return true
+	if u.state == "ev_out" and u.tipsy > 0:
+		return true
+	return u.visit != null and D.B[u.visit.id].has("pour") and (u.state == "ev_at" or u.state == "ev_walk")
+
+## In the afternoon the keeper fetches the evening's jars.
+func _stock_up(u: Unit) -> bool:
+	var b := u.work
+	if not D.B[b.id].has("pour") or b.from == null or not g.blds.has(b.from):
+		return false
+	var f := g.to_fetch(b)
+	return not f.is_empty() and job(u, b.from, b, f[0], f[1])
+
+func _sit_down(u: Unit) -> void:
+	u.cups = 0
+	u.sip = 0.0
+	u.timer = randf_range(8.0, 12.0)   # nobody serving: a chat, and on
+
+## An evening at the tavern: a cup is poured, drunk among friends, perhaps another; the cheeks turn rosy and the talk louder. Not
+## more than D.CUPS_MAX, and nobody ever comes to grief.
+func _at_table(u: Unit, dt: float) -> void:
+	var b := u.visit
+	var open := g.on_shift(b)
+	u.sip -= dt
+	if u.sip <= 0.0 and open:
+		if u.got != "":   # the cup is empty
+			u.tipsy = maxi(u.tipsy, u.cups)
+			u.got = ""
+			u.hold = ""
+		if u.cups < D.CUPS_MAX and (u.cups == 0 or (u.serial + g.day) % 3 != 0):
+			u.got = g.serve(b, u.comm, Vector3(u.pos.x, 1.0, u.pos.y))
+			if u.got != "":
+				u.cups += 1
+				u.hold = "tuak_cup"
+				u.sip = randf_range(15.0, 19.0)
+				u.timer = u.sip + randf_range(9.0, 14.0)
+				if sfx != null and u.near:
+					sfx.play_at("cup", u.node.position, 0.6)
+			else:
+				u.sip = 2.5   # the keeper is busy: in a moment
+		else:
+			u.sip = 100.0
+	if not open and u.timer > 4.0:
+		u.timer = randf_range(0.5, 4.0)   # closing time
+		if u.got != "":
+			u.tipsy = maxi(u.tipsy, u.cups)
+	if u.got != "" and u.cups > 0 and u.sip < 9.0:
+		u.tipsy = maxi(u.tipsy, u.cups)   # it begins to show
+	# the table on the shared clock: cups up together, then everyone at their own; who has had enough sways, hums and laughs
+	var seats: int = ModelsTavern.ROUND[b.lvl - 1].size()
+	var table := u.place / seats
+	var turn := int(clock / 6.0) + table * 2
+	var k := (turn * 5 + u.place * 3) % 7
+	if u.got != "" and turn % 3 == 0:
+		u.anim = "tuak_toast"
+	elif u.got != "" and k < 3:
+		u.anim = "drink"
+	elif u.tipsy > 0 and k < 5:
+		u.anim = "merry" if k != 3 else "laugh"
+	else:
+		u.anim = said(b.uid * 5 + table, u.place)

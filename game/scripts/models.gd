@@ -69,6 +69,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"rice": _rice(b)
 		"kaamatan": ModelsBorneo.kaamatan(b, lvl)
 		"lihing": ModelsBorneo.lihing(b, lvl)
+		"kedai_tuak": ModelsTavern.build(b, lvl)   # tavern
 		"gawai": ModelsBorneo.gawai(b, lvl)
 		"rumah_panjang": ModelsBorneo.rumah_panjang(b, lvl)
 		"masjid": _c_masjid(b)
@@ -2048,8 +2049,8 @@ static func _perigi(b: MB) -> void:
 	else:
 		_h_limas(b, 0.92, 0.27, 0.68, 0.5, 0.75, 0.5, _th(1), 0.3, {"flare": 0.05, "capr": 0.02})
 	# water pails and wet stones
-	b.cyl(0.055, 0.042, 0.09, 0.22, 0, 0.86, WM, MB.WOOD, 7)
-	b.cyl(0.045, 0.045, 0.004, 0.22, 0.09, 0.86, Color(0.3, 0.55, 0.6), MB.PADDY, 7)
+	b.cyl(0.055, 0.042, 0.09, 0.46, 0, 0.9, WM, MB.WOOD, 7)   # (clear of whoever draws water at the left corner)  # tavern
+	b.cyl(0.045, 0.045, 0.004, 0.46, 0.09, 0.9, Color(0.3, 0.55, 0.6), MB.PADDY, 7)
 	Props.jar(b, 0.84, 0, 0.84, Color(0.72, 0.4, 0.26))
 	if lvl >= 2:
 		if lvl == 2:
