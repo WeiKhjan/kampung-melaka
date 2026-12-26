@@ -256,6 +256,8 @@ static func film(m: Node, who: String) -> void:
 								if s.contains("jeti"):
 									u.pos = g.agents._world(b, 1.2, 1.9)
 									u.lift = 0.26
+								if at == "taman":
+									u.pos = g.agents._world(b, 1.75, 1.95)
 								break
 					m.rig.target = Vector3(u.pos.x, 0, u.pos.y)
 					left = 0.3
@@ -495,18 +497,20 @@ static func check_save(m: Node) -> void:
 	await m.get_tree().create_timer(2.0).timeout
 	print("people now ", who.call().size(), ", e.g. ", who.call()[0])
 
-## --film=all: one still of somebody at work in every kind of building that has workers, and of those who keep the places of worship.
+## --film=all [--only=<id>,...]: one still of somebody at work in every kind of building that has workers, and of those who keep the places of worship.
 static func _all(m: Node) -> void:
 	var g: Game = m.game
 	var w: Walk = m.walk
 	var ims: Array = []
 	var ids: Array = Life.WORK.keys().filter(func(k: String) -> bool: return not ("@" in k)) + ["balak", "clergy/0", "clergy/1", "clergy/2", "clergy/3", "clergy/4", "guard"]
+	if m.arg("only") != "":
+		ids = Array(m.arg("only").split(","))
 	for id: String in ids:
-		if id == "balak" and ims.size() < 5:
+		if id == "balak" and m.arg("only") == "" and ims.size() < 5:
 			continue
 		var u: Agents.Unit = null
 		var t0 := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - t0 < 6000:
+		while Time.get_ticks_msec() - t0 < (6000 if m.arg("only") == "" else 40000):
 			await m.get_tree().process_frame
 			for v: Agents.Unit in (g.agents.folk if not ("/" in id or id == "guard") else []):
 				if v.work != null and v.work.id == id and v.state in ["work", "chop", "yard"] and not v.walking and not (v.anim in ["idle", "talk", "wipe_brow", "walk"]):

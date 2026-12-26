@@ -555,7 +555,7 @@ func _near_person() -> Agents.Unit:
 ## The nearest free seat: [place, height, direction, how one sits, building, spot or -1, eating place].
 func _near_seat() -> Array:
 	var best: Array = []
-	var bd := 0.8
+	var bd := 1.0
 	for b in g.blds:
 		if who.pos.distance_squared_to(Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)) > 12.0:
 			continue

@@ -198,7 +198,7 @@ static func keeper(id: String) -> Array:
 ## The little things people do before work, by their own door: [anim, seconds, prop fixes]. Which one depends on the person and the day.
 const MORNING := ["yawn_stretch 6 f45", "sweep 9.6 f60", "feed 9 f50", "wash 12 f50", "hang 7.5 f40", "split_wood 7.6 f50", "fan_fire 9 f40", "water_plants 5.2 f60"]
 ## A rest in the shade at noon.
-const NOON := ["eat 12 seat=floor f45", "drink 8.4 f50", "sit_floor 12 f45", "doze 14 seat=floor f45", "flute 12.8 f45", "net_mend 12 seat=floor f50", "ketupat_weave 12 f45"]
+const NOON := ["eat 12 seat=floor f45", "drink 8.4 f50", "sit_floor 12 f45", "doze 14 seat=floor f45", "flute 12.8 f45", "sit_floor 9 f50", "ketupat_weave 12 f45"]
 
 ## The sound that goes with a movement: animation -> [phase of the cycle 0..1, sound, loudness], ... Played as the
 ## figure itself passes that phase, so a hammer is heard when it lands whatever the person's own tempo.
