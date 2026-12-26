@@ -19,20 +19,35 @@ var speed := 1.0
 var wet := 0.0           # 0..1, soaked surfaces: rises in rain, dries slowly afterwards
 
 # time, sun colour, sun energy, ambient colour, ambient energy, background, night
+# Ambient is the colour of every shadow: cool by day, violet at the ends of the day, deep blue at night.
 # (the sun and moon hand over at 0.0 and 0.6: both are faded out there, see apply)
 const KEYS := [
-	[0.00, Color(1.0, 0.7, 0.52), 0.8, Color(0.76, 0.68, 0.84), 0.84, Color(0.2, 0.16, 0.22), 0.5],
-	[0.07, Color(1.0, 0.84, 0.64), 1.02, Color(0.68, 0.69, 0.86), 0.62, Color(0.17, 0.2, 0.24), 0.0],
-	[0.15, Color(1.0, 0.93, 0.79), 1.0, Color(0.62, 0.72, 0.88), 0.54, Color(0.14, 0.2, 0.24), 0.0],
-	[0.27, Color(1.0, 0.96, 0.87), 1.0, Color(0.66, 0.76, 0.88), 0.56, Color(0.13, 0.2, 0.24), 0.0],
-	[0.40, Color(1.0, 0.86, 0.64), 1.0, Color(0.64, 0.69, 0.84), 0.53, Color(0.15, 0.19, 0.22), 0.0],
-	[0.50, Color(1.0, 0.68, 0.42), 1.02, Color(0.6, 0.6, 0.84), 0.5, Color(0.2, 0.14, 0.18), 0.3],
-	[0.55, Color(1.0, 0.58, 0.42), 0.72, Color(0.56, 0.53, 0.82), 0.56, Color(0.15, 0.1, 0.17), 0.65],
-	[0.60, Color(0.8, 0.55, 0.7), 0.4, Color(0.48, 0.5, 0.86), 0.66, Color(0.07, 0.065, 0.14), 0.88],
-	[0.68, Color(0.6, 0.72, 1.0), 0.52, Color(0.42, 0.5, 0.86), 0.68, Color(0.025, 0.04, 0.09), 1.0],
-	[0.92, Color(0.6, 0.72, 1.0), 0.52, Color(0.42, 0.5, 0.86), 0.68, Color(0.025, 0.04, 0.09), 1.0],
-	[1.00, Color(1.0, 0.7, 0.52), 0.8, Color(0.76, 0.68, 0.84), 0.84, Color(0.2, 0.16, 0.22), 0.5],
+	[0.00, Color(1.0, 0.72, 0.5), 1.05, Color(0.7, 0.68, 0.92), 1.0, Color(0.68, 0.55, 0.55), 0.4],
+	[0.05, Color(1.0, 0.79, 0.5), 1.75, Color(0.66, 0.68, 0.9), 0.95, Color(0.84, 0.74, 0.62), 0.06],
+	[0.13, Color(1.0, 0.86, 0.62), 1.5, Color(0.6, 0.71, 0.93), 0.8, Color(0.6, 0.66, 0.62), 0.0],
+	[0.25, Color(1.0, 0.91, 0.75), 1.34, Color(0.6, 0.74, 0.92), 0.86, Color(0.46, 0.6, 0.62), 0.0],
+	[0.36, Color(1.0, 0.86, 0.63), 1.38, Color(0.62, 0.71, 0.92), 0.8, Color(0.55, 0.62, 0.58), 0.0],
+	[0.44, Color(1.0, 0.76, 0.47), 1.4, Color(0.62, 0.65, 0.92), 0.76, Color(0.66, 0.57, 0.5), 0.08],
+	[0.50, Color(1.0, 0.65, 0.38), 1.3, Color(0.6, 0.58, 0.92), 0.74, Color(0.6, 0.44, 0.45), 0.34],
+	[0.55, Color(1.0, 0.55, 0.42), 0.85, Color(0.55, 0.53, 0.92), 0.76, Color(0.37, 0.26, 0.38), 0.66],
+	[0.60, Color(0.8, 0.55, 0.72), 0.5, Color(0.47, 0.51, 0.94), 0.92, Color(0.17, 0.15, 0.31), 0.9],
+	[0.68, Color(0.56, 0.72, 1.0), 0.78, Color(0.4, 0.53, 0.95), 0.98, Color(0.07, 0.11, 0.22), 1.0],
+	[0.92, Color(0.56, 0.72, 1.0), 0.78, Color(0.4, 0.53, 0.95), 0.98, Color(0.07, 0.11, 0.22), 1.0],
+	[1.00, Color(1.0, 0.72, 0.5), 1.05, Color(0.7, 0.68, 0.92), 1.0, Color(0.68, 0.55, 0.55), 0.4],
 ]
+
+const SUN_LOW := 20.0        # height of the sun at sunrise and sunset, degrees
+const SUN_HIGH := 52.0       # ... and at noon: never overhead, so noon keeps its shadows
+const HAZE_DAY := 0.2        # aerial haze on the far side of the view at noon
+const HAZE_DAWN := 0.42       # ... around sunrise
+const HAZE_DUSK := 0.34      # ... around sunset
+const HAZE_NIGHT := 0.3
+const HAZE_RAIN := 0.55
+
+var backdrop: MeshInstance3D
+var _back_mat: ShaderMaterial
+var dawn := 0.0              # 0..1 how much this is the misty hour after sunrise (Fx reads it)
+var gold := 0.0              # 0..1 low golden sun, morning or evening
 
 func setup(camera: Camera3D) -> void:
 	cam = camera
@@ -49,15 +64,20 @@ func setup(camera: Camera3D) -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 2.6
+	env.tonemap_white = 3.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.1
+	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.03
-	env.adjustment_contrast = 1.02
+	# air: haze that thickens away from the viewer, and a low layer that hugs the ground and hides the foot of the slab
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 88.0       # the point the camera looks at is 90 away
+	env.fog_depth_end = 112.0
+	env.fog_depth_curve = 1.0
+	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -73,6 +93,7 @@ func setup(camera: Camera3D) -> void:
 	cr.material = post_mat
 	layer.add_child(cr)
 	add_child(layer)
+	_make_backdrop()
 	_make_rain()
 	_make_flies()
 	if "--rain" in OS.get_cmdline_user_args():   # review renders: start in a steady downpour
@@ -88,6 +109,29 @@ func _fit_shadows() -> void:
 	cam.near = 90.0 - half
 	cam.far = 90.0 + half       # with an orthographic camera the shadow range follows the clip planes
 	sun.directional_shadow_max_distance = cam.far
+	var vs := cam.get_viewport().get_visible_rect().size
+	backdrop.position = Vector3(0, 0, -(cam.far - 0.5))
+	backdrop.scale = Vector3(cam.size * vs.x / maxf(1.0, vs.y), cam.size, 1.0) * 1.02
+	_back_mat.set_shader_parameter("span", cam.size)
+	_back_mat.set_shader_parameter("shift", Vector2(cam.global_position.x - cam.global_position.z, 0.0) * 0.004)
+
+func _make_backdrop() -> void:
+	_back_mat = ShaderMaterial.new()
+	_back_mat.shader = load("res://shaders/backdrop.gdshader")
+	_back_mat.render_priority = -10
+	var fn := FastNoiseLite.new()
+	fn.seed = 3
+	fn.frequency = 0.03
+	fn.fractal_octaves = 3
+	var im := fn.get_seamless_image(128, 128)
+	im.generate_mipmaps()
+	_back_mat.set_shader_parameter("noise_tex", ImageTexture.create_from_image(im))
+	var q := QuadMesh.new()
+	q.material = _back_mat
+	backdrop = MeshInstance3D.new()
+	backdrop.mesh = q
+	backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cam.add_child(backdrop)
 
 func _make_rain() -> void:
 	rain = CPUParticles3D.new()
@@ -171,23 +215,45 @@ func apply(dt: float) -> void:
 	env.ambient_light_color = (a[3] as Color).lerp(b[3], f)
 	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * lerpf(1.0, 1.2, gloom)
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.62, 0.7, 0.8), gloom * 0.5 * (1.0 - night))
-	var bg := (a[5] as Color).lerp(b[5], f)
-	env.background_color = (bg * (0.8 if raining else 1.0)).srgb_to_linear()
+	# the hour's air: one colour shared by the haze, the backdrop and the mist
+	dawn = 1.0 - smoothstep(0.03, 0.13, minf(absf(t - 0.03), absf(t - 1.03)))
+	gold = maxf(1.0 - smoothstep(0.03, 0.12, absf(t - 0.06)), 1.0 - smoothstep(0.04, 0.12, absf(t - 0.46)))
+	var air := (a[5] as Color).lerp(b[5], f)
+	air = air.lerp(Color(0.42, 0.49, 0.52) * lerpf(1.0, 0.3, night), gloom * 0.75)
+	env.background_color = air
+	env.fog_light_color = air
+	env.fog_light_energy = 1.0
+	var hz := lerpf(HAZE_DAY, HAZE_DUSK, 1.0 - smoothstep(0.04, 0.16, absf(t - 0.5)))
+	hz = lerpf(hz, HAZE_DAWN, dawn)
+	hz = lerpf(hz, HAZE_NIGHT, night * (1.0 - dawn))
+	env.fog_density = lerpf(hz, HAZE_RAIN, gloom)
+	env.fog_height = lerpf(-0.6, 0.45, dawn)
+	env.fog_height_density = lerpf(0.16, 0.3, dawn)
+	var lin := air.srgb_to_linear()
+	_back_mat.set_shader_parameter("top", Vector3(air.r, air.g, air.b) * 0.95)
+	_back_mat.set_shader_parameter("low", Vector3(lin.r, lin.g, lin.b).lerp(Vector3(air.r, air.g, air.b), 0.3))
+	var pc := air.lerp(sun.light_color, 0.4 * (1.0 - night)).lightened(0.12 * (1.0 - night * 0.7))
+	_back_mat.set_shader_parameter("puff", Vector3(pc.r, pc.g, pc.b))
+	_back_mat.set_shader_parameter("cover", lerpf(0.55, 0.8, maxf(dawn, gloom)))
 	RenderingServer.global_shader_parameter_set("night_glow", clampf(night + (0.25 if raining else 0.0), 0.0, 1.0))
 	RenderingServer.global_shader_parameter_set("wind_power", 1.0 if raining else 0.3)
 	# the sun swings across the back-left so shadows fall toward the viewer's right
 	var day := t < 0.6
 	var ang := (t / 0.6) if day else ((t - 0.6) / 0.4)
-	var elev := deg_to_rad(lerpf(20.0, 60.0, pow(sin(ang * PI), 0.8)) if day else lerpf(30.0, 56.0, sin(ang * PI)))
+	var elev := deg_to_rad(lerpf(SUN_LOW, SUN_HIGH, pow(sin(ang * PI), 0.8)) if day else lerpf(30.0, 56.0, sin(ang * PI)))
 	var az := deg_to_rad(lerpf(-115.0, -20.0, ang) if day else lerpf(-150.0, -60.0, ang))
 	sun.rotation = Vector3(-elev, az, 0)
-	env.glow_intensity = lerpf(0.3, 1.0, night)
-	# grade: warm shadows by day, blue by night, and a haze that thickens at dawn, dusk and in rain
+	env.glow_intensity = lerpf(lerpf(0.4, 0.55, gold), 1.0, night)
+	# grade (post.gdshader). The Saver setting has no post pass: the environment carries a plain version of it.
+	var fresh := 0.0 if raining else smoothstep(0.0, 0.5, wet)   # washed and glowing after a shower
+	env.adjustment_saturation = lerpf(0.9, 1.04, fresh) if Prefs.low else 1.0
+	env.adjustment_contrast = 1.05 if Prefs.low else 1.0
+	env.adjustment_brightness = 1.04 if Prefs.low else 1.0
 	post_mat.set_shader_parameter("night", night)
 	post_mat.set_shader_parameter("gloom", gloom)
-	post_mat.set_shader_parameter("haze_col", env.ambient_light_color.lerp(sun.light_color, 0.45))
-	var low_sun := 1.0 - smoothstep(0.0, 0.12, minf(absf(t - 0.52), minf(t, 1.0 - t)))
-	post_mat.set_shader_parameter("haze", lerpf(0.07, 0.2, low_sun) * lerpf(1.0, 0.45, night) + (0.12 if raining else 0.0))
+	post_mat.set_shader_parameter("fresh", fresh)
+	post_mat.set_shader_parameter("gold", gold * (1.0 - gloom))
+	post_mat.set_shader_parameter("haze_col", sun.light_color.lerp(air, 0.4))
 	wet = move_toward(wet, 1.0 if raining else 0.0, dt / (8.0 if raining else 40.0))
 	RenderingServer.global_shader_parameter_set("wetness", wet)
 	# weather

@@ -1,6 +1,7 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
-// Lamplight spilling onto the ground around a lit building: a bright amber core with a wide, dim skirt.
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+// The glow of the lamps themselves in the night air close to a lit building: a wide, very soft skirt.
+// The light that lies on the ground is painted by ground.gdshader from Look's land_map.
 global uniform float night_glow;
 varying flat float beat;
 void vertex() {
@@ -9,6 +10,6 @@ void vertex() {
 }
 void fragment() {
 	float d = clamp(1.0 - length(UV - 0.5) * 2.0, 0.0, 1.0);
-	float a = d * d * (0.7 + 0.3 * d);
-	ALBEDO = mix(vec3(1.0, 0.36, 0.1), vec3(1.0, 0.54, 0.2), d) * a * night_glow * beat * 1.15;
+	d = d * d * (3.0 - 2.0 * d);
+	ALBEDO = vec3(0.26, 0.125, 0.045) * d * night_glow * night_glow * beat;
 }

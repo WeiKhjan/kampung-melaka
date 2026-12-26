@@ -7,7 +7,10 @@
 global uniform float night_glow;
 global uniform float wind_power;
 global uniform float wetness;
+uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;   // G = lamplight (scripts/look.gd)
 varying flat float v_mat;
+varying flat float v_id;   // 0..1, one number per building: no two roofs have weathered alike
+varying float v_lamp;      // lamplight reaching this spot from the houses around it
 varying vec3 v_wp;      // world position before the wind moves it, so patterns never swim
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -30,6 +33,8 @@ float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px)
 void vertex() {
 	v_mat = UV2.x;
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_id = hash21(floor(NODE_POSITION_WORLD.xz * 4.0 + 0.5) * 0.37 + 1.7);
+	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / 32.0, 0.0).g * night_glow : 0.0;
 	float sway = 1.0 - COLOR.a;
 	if (sway > 0.002) {
 		// gusts roll across the island; leaves flutter a little on top
@@ -71,7 +76,8 @@ void fragment() {
 	d = mix(0.92, mix(0.8, 1.1, dab), 0.35 + 0.65 * leaf_seen);
 	g = -a1.yz * 0.5 * leaf_seen;
 	float patchy = vnoise(v_wp.xz * 0.55 + v_wp.y * 0.3);
-	c *= mix(vec3(0.88, 0.95, 1.06), vec3(1.1, 1.03, 0.84), patchy * 0.65 + dab * 0.35);
+	c *= mix(vec3(0.76, 0.86, 0.93), vec3(1.1, 0.98, 0.72), patchy * 0.65 + dab * 0.35);
+	c *= mix(0.72, 1.06, smoothstep(0.0, 1.7, v_wp.y));    // the crowns take the sun, the undergrowth stays in shade
 	rough = 0.62;
 	rim = 0.16;
 	BACKLIGHT = c * vec3(0.16, 0.17, 0.05) * (0.6 + 0.4 * dab);
@@ -92,6 +98,7 @@ void fragment() {
 		d *= mix(1.0, 0.5, smoothstep(0.5, 1.0, fr));          // tucked under the course above
 		d *= 1.0 + 0.24 * (1.0 - smoothstep(0.0, 0.2, fr));    // sun-bleached tips
 		c *= mix(vec3(0.93, 0.98, 1.0), vec3(1.1, 1.01, 0.82), id * 0.6 + straw * 0.4);
+		c *= 0.86 + 0.28 * vnoise(uv * 1.3 + 7.0);               // old and new patches
 		float bx = fract(bu + row * 0.37) - 0.5;
 		g = vec2(-bx * 0.8 * bs, -0.3 + 1.3 * (1.0 - smoothstep(0.0, 0.14, fr)));
 		rough = 0.82; rim = 0.14;
@@ -124,6 +131,9 @@ void fragment() {
 			float peg = length(vec2(jx - 0.035, (abs(fr - 0.5) - 0.24) / 7.0));
 			d *= 1.0 - 0.4 * (1.0 - smoothstep(0.006, 0.006 + px, peg)) * seen(50.0, px);
 		}
+		// weathered toward the ground: damp, dark, a little green
+		float damp = 1.0 - smoothstep(0.0, 0.6, v_wp.y + (grain - 0.5) * 0.25);
+		c *= mix(vec3(1.0), vec3(0.74, 0.78, 0.7), damp * 0.8);
 		rough = 0.72;
 	} else if (m == 3) { // woven bamboo: split strips passing over and under
 		// twill weave: every strip runs over two, under two, stepping along by one
@@ -180,7 +190,8 @@ void fragment() {
 		d *= 1.0 + 0.2 * (1.0 - smoothstep(0.0, 0.16, fr));
 		c *= mix(vec3(0.86, 0.9, 1.02), vec3(1.1, 1.02, 0.86), fract(id * 9.1));
 		float moss = smoothstep(0.62, 0.85, vnoise(uv * vec2(2.3, 1.6) + 4.0));
-		c = mix(c, c * vec3(0.66, 0.78, 0.6), moss * 0.55);
+		c = mix(c, c * vec3(0.56, 0.7, 0.5), moss * 0.6);
+		c *= mix(vec3(0.84, 0.88, 0.92), vec3(1.05, 1.0, 0.94), v_id) * (0.9 + 0.2 * vnoise(uv * 0.9 + v_id * 20.0));
 		g = vec2(-x * 1.15 * ts, -0.2 + 1.0 * (1.0 - smoothstep(0.0, 0.12, fr)));
 		rough = mix(0.42, 0.8, moss); spec = 0.45; shine = 0.12 * (1.0 - moss);
 	} else if (m == 6) { // windows and lanterns: dull panes by day, warm lamplight by night
@@ -267,6 +278,13 @@ void fragment() {
 		d *= 1.0 + 0.22 * (1.0 - smoothstep(0.0, 0.14, fr));
 		d *= 1.0 - 0.45 * smoothstep(0.4, 0.5, abs(fu)) * ss;
 		c = mix(c, vec3(dot(c, vec3(0.34, 0.45, 0.21))) * vec3(1.04, 1.03, 1.02), fract(id * 7.7) * 0.4);
+		// every roof has aged differently: silver where the sun beats, moss where it stays damp, red new wood between
+		float age = vnoise(uv * vec2(0.9, 1.3) + v_id * 31.0);
+		vec3 old_ = mix(vec3(0.27, 0.225, 0.185), vec3(0.34, 0.2, 0.125), v_id);
+		c = mix(c, old_ * (dot(c, vec3(0.34, 0.45, 0.21)) * 5.2), 0.25 + 0.4 * smoothstep(0.4, 0.8, age));
+		float moss = smoothstep(0.6, 0.82, vnoise(uv * vec2(2.1, 2.7) + v_id * 13.0) * 0.75 + (1.0 - age) * 0.25);
+		c = mix(c, vec3(0.13, 0.15, 0.06) * (0.7 + 0.6 * id), moss * 0.6);
+		c *= 1.12 + 0.25 * v_id;
 		g = vec2(-sign(fu) * smoothstep(0.3, 0.5, abs(fu)) * 0.7 * ss, -0.22 + 1.2 * (1.0 - smoothstep(0.0, 0.12, fr)));
 		rough = 0.78;
 	} else if (m == 14) { // pierced wood carving: flowers with leaf scrolls between them
@@ -347,9 +365,14 @@ void fragment() {
 	// contact shade where walls, posts and feet meet the ground, and under floors
 	float side = 1.0 - smoothstep(0.3, 0.8, up);
 	float contact = mix(1.0, 0.68 + 0.32 * smoothstep(-0.02, 0.3, v_wp.y), side * step(-0.05, v_wp.y));
+	contact *= mix(0.88, 1.0, smoothstep(0.0, 0.6, v_wp.y));
 	c *= contact;
 	// cool light from the sky above, warm bounce from the ground below
-	c *= mix(vec3(1.05, 0.99, 0.92), vec3(0.98, 1.0, 1.03), up * 0.5 + 0.5);
+	c *= mix(vec3(1.08, 0.98, 0.88), vec3(0.98, 1.0, 1.03), up * 0.5 + 0.5);
+	// sunlight thrown back up by the ground onto walls and the undersides of eaves
+	em += c * vec3(0.16, 0.11, 0.055) * (1.0 - smoothstep(-0.6, 0.7, up)) * (1.0 - smoothstep(0.2, 1.6, v_wp.y)) * day * (1.0 - 0.7 * wetness);
+	// lamplight from the houses near by: strongest low down, on whatever stands in it
+	em += c * d * vec3(1.0, 0.6, 0.27) * v_lamp * v_lamp * (1.0 - smoothstep(0.3, 1.5, v_wp.y)) * (0.55 + 0.45 * max(1.0 - up, 0.0));
 
 	// rain: upward faces darken and turn glossy
 	float wet = wetness * smoothstep(-0.1, 0.6, up);

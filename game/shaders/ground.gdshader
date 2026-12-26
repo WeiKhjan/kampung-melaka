@@ -3,11 +3,18 @@ render_mode cull_back, diffuse_burley;
 // COLOR.rgb zone colour, COLOR.a 1 = ground surface / 0 = cut side of the diorama slab
 // UV = (grass, sand) weights   UV2 = (signed distance to water, jungle weight)
 // noise_tex: R soft noise, G distance to the edge of a pebble-like cell, BA slope of R
+// path_map / land_map: roads, wear and lamplight, painted by Look (scripts/look.gd)
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D path_map : repeat_disable, filter_linear, hint_default_black;
+uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;
 global uniform float night_glow;
+global uniform float wetness;
 uniform vec3 strata = vec3(1.0);   // tint of the soil and rock layers at the cut edge
+uniform vec3 lamp_col = vec3(1.0, 0.61, 0.28);
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 
 vec3 soil(out float shine) {
 	float run = wp.x + wp.z;
@@ -15,12 +22,12 @@ vec3 soil(out float shine) {
 	vec4 g = texture(noise_tex, vec2(run * 0.21, wp.y * 0.55));
 	vec4 s = texture(noise_tex, vec2(run * 0.3, wp.y * 0.34));
 	float y = wp.y + (w.r - 0.5) * 0.75 + (g.r - 0.5) * 0.1;
-	// from the top: humus, topsoil, red laterite, pale clay seam, gravel, grey shale
+	// from the top: humus, topsoil, laterite, pale clay seam, gravel, grey shale
 	vec3 c = vec3(0.07, 0.045, 0.028);
 	c = mix(c, vec3(0.2, 0.115, 0.06), smoothstep(-0.2, -0.3, y));
-	c = mix(c, vec3(0.42, 0.185, 0.075), smoothstep(-0.62, -0.74, y));
-	c = mix(c, vec3(0.5, 0.27, 0.12), smoothstep(-1.2, -1.26, y));
-	c = mix(c, vec3(0.62, 0.47, 0.29), smoothstep(-1.5, -1.54, y));
+	c = mix(c, vec3(0.35, 0.175, 0.085), smoothstep(-0.62, -0.74, y));
+	c = mix(c, vec3(0.43, 0.25, 0.125), smoothstep(-1.2, -1.26, y));
+	c = mix(c, vec3(0.56, 0.44, 0.29), smoothstep(-1.5, -1.54, y));
 	c = mix(c, vec3(0.27, 0.17, 0.105), smoothstep(-1.72, -1.76, y));
 	float gravel = smoothstep(-1.72, -1.8, y) * smoothstep(-2.42, -2.34, y);
 	float stone = smoothstep(0.08, 0.24, s.g);
@@ -31,6 +38,22 @@ vec3 soil(out float shine) {
 	c *= mix(1.0, 0.62, smoothstep(-2.6, -3.4, wp.y));
 	shine = 0.05;
 	return c;
+}
+
+// nearest and second nearest of scattered points: x gap between stones, yz towards the stone's middle, w its number
+vec4 stones(vec2 q, float loose) {
+	vec2 ip = floor(q), fp = q - ip;
+	float md = 9.0, md2 = 9.0;
+	vec2 best = vec2(0.0), who = vec2(0.0);
+	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+		vec2 o = vec2(float(x), float(y));
+		float h = hash21(ip + o);
+		vec2 r = o + 0.5 + (vec2(h, fract(h * 37.7)) - 0.5) * loose - fp;
+		float dd = dot(r, r);
+		if (dd < md) { md2 = md; md = dd; best = r; who = ip + o; }
+		else if (dd < md2) { md2 = dd; }
+	}
+	return vec4(sqrt(md2) - sqrt(md), best, hash21(who + 5.0));
 }
 
 void fragment() {
@@ -45,41 +68,130 @@ void fragment() {
 		vec4 big = texture(noise_tex, p * 0.043);
 		vec4 mid = texture(noise_tex, p * 0.31 + big.ba * 0.05);
 		vec4 fin = texture(noise_tex, vec2(p.x * 0.9 + p.y * 0.35, p.y * 0.9 - p.x * 0.35) * 1.15);
-		// lawn: sunlit and shaded patches, short brush strokes
-		float strokes = texture(noise_tex, vec2(p.x + p.y * 0.5, p.y * 0.32) * 1.9).r;
-		vec3 g = c * (0.56 + big.r * 0.52 + mid.r * 0.3 + (strokes - 0.5) * 0.36);
-		g = mix(g, g * vec3(1.22, 1.06, 0.8), smoothstep(0.52, 0.76, big.r + (mid.r - 0.5) * 0.35) * 0.5);
-		// jungle floor: leaf litter in browns and golds over moss
-		float litter = smoothstep(0.5, 0.6, fin.r) * smoothstep(0.36, 0.56, mid.r);
-		g = mix(g, mix(vec3(0.2, 0.11, 0.045), vec3(0.36, 0.22, 0.06), smoothstep(0.55, 0.7, fin.r)), litter * UV2.y * 0.55);
+		vec2 muv = p / 32.0;
+		vec4 land = texture(land_map, muv);
+		vec4 path = texture(path_map, muv + (mid.ba - 0.5) * 0.012);
+		vec2 bump = (mid.ba - 0.5) * 0.5 + (fin.ba - 0.5) * 0.7;
+
+		// lawn: tussocks lit on one side, sun-bleached crowns, deep damp hollows, drifts of clover
+		vec4 tus = texture(noise_tex, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 0.85 + mid.ba * 0.09);
+		float clump = smoothstep(0.0, 0.42, tus.g);
+		float broad = big.r + (mid.r - 0.5) * 0.45;
+		vec3 g = c * vec3(0.93, 0.83, 0.74);
+		g *= 0.62 + 0.3 * broad + 0.34 * clump * (0.6 + 0.4 * fin.r) + (fin.r - 0.5) * 0.3;
+		g = mix(g, g * vec3(1.3, 1.08, 0.72), smoothstep(0.48, 0.74, broad) * 0.75);          // bleached by the sun
+		g = mix(g, g * vec3(0.62, 0.8, 0.82), smoothstep(0.5, 0.28, broad) * 0.8);            // shade and damp
+		float clover = smoothstep(0.56, 0.64, texture(noise_tex, p * 0.12 + 0.43).r) * UV.x;
+		g = mix(g, vec3(0.075, 0.15, 0.05) * (0.6 + 0.9 * smoothstep(0.02, 0.2, fin.g)), clover * 0.55);
+		// jungle floor and the ground just outside the trees: leaf litter in browns and golds over moss
+		float litter = smoothstep(0.47, 0.58, fin.r) * smoothstep(0.34, 0.54, mid.r);
+		vec3 leafc = mix(vec3(0.15, 0.085, 0.04), vec3(0.3, 0.19, 0.06), smoothstep(0.55, 0.7, fin.r));
+		g = mix(g, leafc, litter * clamp(UV2.y * 0.65 + smoothstep(0.0, 0.5, UV2.y) * 0.15, 0.0, 0.8));
 		// sand: wind ripples and coarse grains
 		float rip = sin((p.y * 1.0 + p.x * 0.35) * 26.0 + mid.r * 11.0);
-		vec3 s = c * (0.86 + big.r * 0.14 + mid.r * 0.1 + rip * 0.025 + (fin.r - 0.5) * 0.12);
+		vec3 s = c * vec3(0.96, 0.92, 0.86) * (0.8 + big.r * 0.16 + mid.r * 0.16 + rip * 0.03 + (fin.r - 0.5) * 0.14);
 		// bare earth and river bed
-		vec3 e = c * (0.68 + mid.r * 0.44 + (fin.r - 0.5) * 0.3);
+		vec3 e = c * (0.66 + mid.r * 0.44 + (fin.r - 0.5) * 0.3);
 		float bare = max(0.0, 1.0 - UV.x - UV.y);
-		c = g * UV.x + s * UV.y + e * bare;
+		// the lawn runs out into the sand in tongues, not along a line
+		float gw = smoothstep(0.25, 0.75, UV.x + (mid.r - 0.5) * 0.7 * step(0.02, UV.y) + (clump - 0.6) * 0.2 * step(0.02, UV.y));
+		gw = mix(UV.x, gw, step(0.02, UV.y));
+		c = g * gw + s * (UV.y + max(UV.x - gw, 0.0)) + e * bare;
+
+		// packed earth round the houses and along the villagers' tracks
+		float ragged = (mid.r - 0.5) * 0.75 + (fin.r - 0.5) * 0.3 + (tus.g - 0.25) * 0.35;
+		float dry = 1.0 - UV.y;
+		float shoulder = smoothstep(0.03, 0.4, path.r);
+		float worn = smoothstep(0.24, 0.62, max(land.r, shoulder * 0.72) + ragged);
+		float thin = smoothstep(0.02, 0.4, max(land.r, shoulder * 0.6) + ragged * 0.8) * 0.45;   // tired grass before the earth shows
+		vec3 dirt = mix(vec3(0.25, 0.17, 0.1), vec3(0.45, 0.335, 0.215), clamp(mid.r * 0.75 + fin.r * 0.4 - 0.05, 0.0, 1.0));
+		dirt = mix(dirt, vec3(0.5, 0.42, 0.3), smoothstep(0.2, 0.34, fin.g) * smoothstep(0.5, 0.62, mid.r) * 0.6);   // grit
+		c = mix(c, c * vec3(1.18, 0.96, 0.72), thin * dry * UV.x);
+		c = mix(c, dirt, worn * dry * 0.92);
+		bump *= 1.0 - 0.5 * worn;
+
+		// roads: trodden earth with cobbles; dressed flags with grass in the joints; red brick between stone kerbs
+		if (path.r > 0.12) {
+			float lv = path.g * 3.0 + (mid.r - 0.5) * 0.3;
+			float edge = path.r + (mid.r - 0.5) * 0.22;
+			vec3 pc; float on; vec2 pb;
+			if (lv > 2.5) {
+				vec2 q = vec2(p.x + p.y, p.x - p.y) * 4.6;
+				vec2 i = floor(q), f = q - i;
+				float t = mod(i.x - i.y, 4.0);
+				vec2 l = t < 0.5 ? f : (t < 1.5 ? vec2(f.x + 1.0, f.y) : (t < 2.5 ? vec2(f.y + 1.0, f.x) : vec2(f.y, f.x)));
+				vec2 who = t < 0.5 ? i : (t < 1.5 ? i - vec2(1.0, 0.0) : (t < 2.5 ? i - vec2(0.0, 1.0) : i));
+				float id = hash21(who + 3.0);
+				float joint = smoothstep(0.03, 0.11, min(min(l.x, 2.0 - l.x), min(l.y, 1.0 - l.y)));
+				vec3 br = mix(vec3(0.33, 0.115, 0.065), vec3(0.5, 0.22, 0.125), id) * (0.82 + 0.36 * fin.r);
+				pc = mix(vec3(0.24, 0.19, 0.13), br, joint);
+				pb = vec2(0.0);
+				on = smoothstep(0.44, 0.47, edge + (id - 0.5) * 0.03);
+				vec4 st = stones(p * 4.6, 0.6);                               // kerb of pale stones
+				float kerb = smoothstep(0.35, 0.38, edge) * (1.0 - smoothstep(0.52, 0.55, edge));
+				float kg = smoothstep(0.05, 0.16, st.x);
+				pc = mix(pc, mix(vec3(0.16, 0.13, 0.09), mix(vec3(0.42, 0.37, 0.29), vec3(0.6, 0.54, 0.43), st.w) * (0.85 + 0.3 * fin.r), kg), kerb);
+				pb = mix(pb, st.yz * 1.3 * kg, kerb);
+				on = max(on, kerb * smoothstep(0.02, 0.09, st.x));
+			} else {
+				float flag_ = smoothstep(1.35, 1.65, lv);
+				vec4 st = stones(p * mix(4.7, 3.3, flag_), 0.78);
+				float gap = mix(smoothstep(0.08, 0.24, st.x), smoothstep(0.035, 0.12, st.x), flag_);
+				vec3 cob = mix(vec3(0.27, 0.24, 0.2), vec3(0.5, 0.44, 0.35), st.w);
+				vec3 fl = mix(vec3(0.36, 0.32, 0.26), vec3(0.56, 0.5, 0.4), st.w);
+				pc = mix(cob, fl, flag_) * (0.8 + 0.4 * fin.r);
+				pc = mix(pc, pc * vec3(0.72, 0.8, 0.55), smoothstep(0.55, 0.75, tus.r) * 0.6);   // moss
+				pb = st.yz * mix(1.7, 0.9, flag_);
+				// whole stones come and go along the border, a few lie out in the grass
+				float keep = smoothstep(0.46, 0.5, edge + (st.w - 0.5) * 0.44 - mix(0.04, 0.0, flag_));
+				keep *= mix(step(0.2, fract(st.w * 7.3)), 1.0, flag_);
+				on = gap * keep;
+				// a dark seat round every stone; grass creeps into the joints of the flags
+				c *= 1.0 - 0.3 * keep * (1.0 - gap);
+			}
+			c = mix(c, pc, on);
+			bump = mix(bump, pb, on);
+			rough = mix(rough, 0.82, on);
+			spec = mix(spec, 0.2, on);
+		}
+
 		// pebbles along the river edge
-		float band = smoothstep(0.42, 0.1, wd + (mid.r - 0.5) * 0.5) * smoothstep(-0.75, -0.35, wd) * (1.0 - UV.y);
+		float band = smoothstep(0.5, 0.1, wd + (mid.r - 0.5) * 0.7) * smoothstep(-0.75, -0.35, wd) * (1.0 - UV.y);
 		if (band > 0.01) {
 			vec4 pb = texture(noise_tex, p * 0.52);
 			float dome = smoothstep(0.05, 0.3, pb.g);
-			vec3 pc = mix(vec3(0.3, 0.27, 0.23), vec3(0.6, 0.54, 0.44), pb.r) * (0.75 + dome * 0.45);
+			vec3 pc = mix(vec3(0.24, 0.22, 0.19), vec3(0.5, 0.45, 0.37), pb.r) * (0.75 + dome * 0.45);
 			c = mix(c * (1.0 - 0.35 * band), pc, dome * smoothstep(0.35, 0.6, band));
 		}
-		// wet margin: darker and shinier where the water has just been; follows the lapping waves of the sea
+		// damp bank, then the wet margin: darker and shinier where the water has just been
+		c *= mix(vec3(1.0), vec3(0.74, 0.76, 0.7), smoothstep(1.3, 0.3, wd + (mid.r - 0.5) * 0.9) * (1.0 - UV.y));
 		float lap = 0.09 * sin(TIME * 0.9 + p.x * 0.7) * UV.y;
 		float wet = smoothstep(0.34, 0.06, wd + lap + (mid.r - 0.5) * 0.16);
-		c *= mix(vec3(1.0), vec3(0.66, 0.6, 0.55), wet);
+		c *= mix(vec3(1.0), vec3(0.62, 0.57, 0.53), wet);
 		rough = mix(rough, 0.42, wet);
 		spec = mix(spec, 0.4, wet);
+		// monsoon: everything soaks up the water, puddles stand in the hollows of the worn ground
+		if (wetness > 0.01) {
+			float pud = smoothstep(0.56, 0.4, mid.r + (big.r - 0.5) * 0.3) * smoothstep(0.15, 0.6, max(worn, shoulder)) * wetness * dry * step(0.0, wd);
+			c *= mix(vec3(1.0), vec3(0.62, 0.66, 0.68), wetness);
+			c = mix(c, vec3(0.2, 0.25, 0.29) * (1.0 - night_glow * 0.75), pud * 0.6);
+			rough = mix(rough, 0.5, wetness * 0.8);
+			rough = mix(rough, 0.12, pud);
+			spec = mix(spec, 0.5, wetness * 0.7);
+			bump *= 1.0 - pud;
+		}
 		// caustic light on the bed
 		if (wd < -0.2) {
 			float c1 = texture(noise_tex, p * 0.23 + TIME * vec2(0.012, 0.009)).g;
 			float c2 = texture(noise_tex, p * 0.29 - TIME * vec2(0.011, 0.013) + 0.37).g;
 			float web = smoothstep(0.2, 0.0, min(c1, c2) + abs(c1 - c2) * 0.35);
-			c += vec3(0.42, 0.46, 0.34) * web * smoothstep(-0.2, -0.45, wd) * (1.0 - night_glow * 0.8);
+			c += vec3(0.36, 0.4, 0.3) * web * smoothstep(-0.2, -0.45, wd) * (1.0 - night_glow * 0.8);
 		}
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(bump.x, 0.0, bump.y) * -0.55);
+		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+		// lamplight lying on the ground, uneven like light through lattice
+		float lamp = land.g * land.g * (1.3 - 0.3 * land.g) * (0.75 + 0.5 * mid.r);
+		EMISSION = c * lamp_col * lamp * night_glow * 1.5;
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;

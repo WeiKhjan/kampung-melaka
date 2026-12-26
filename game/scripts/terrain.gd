@@ -125,6 +125,7 @@ var _ore_mm: MultiMesh
 var _stump_mm: MultiMesh
 var _patch_mm: MultiMesh
 var _pal := {}                         # this site's ground colours
+var look: Look                         # roads, wear and lamplight on the ground
 
 static func river_x(z: float) -> float:
 	if _riv.is_empty():
@@ -357,6 +358,10 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 
 func _ready() -> void:
 	_noise_tex = _make_noise()
+	look = Look.new()
+	add_child(look)
+	look.bind(MB.mat_solid)
+	look.bind(MB.mat_leaf)
 	_build_ground()
 	_build_water()
 	if site_id <= 1:
@@ -413,6 +418,8 @@ func _shader(path: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(path)
 	m.set_shader_parameter("noise_tex", _noise_tex)
+	if look:
+		look.bind(m)
 	for k: String in ["shallow", "middle", "deep", "surf", "rapid", "strata"]:   # shaders ignore the ones they do not have
 		if _s.has(k):
 			m.set_shader_parameter(k, _s[k])
@@ -1714,9 +1721,9 @@ func _show_clearings() -> void:
 		@warning_ignore("integer_division")
 		var p := Vector3(key % N + 0.5, 0, key / N + 0.5)
 		p.y = _look_h(p.x, p.z)
-		_patch_mm.set_instance_transform(deposits.size() + n, Transform3D(Basis.IDENTITY.scaled(Vector3(1.75, 1, 1.75)), p + Vector3(0, 0.045, 0)))
-		n += 1
-		if not _paved.has(key):
+		if not _paved.has(key):   # the ground shader draws the road and its worn edges
+			_patch_mm.set_instance_transform(deposits.size() + n, Transform3D(Basis.IDENTITY.scaled(Vector3(1.75, 1, 1.75)), p + Vector3(0, 0.045, 0)))
+			n += 1
 			_stump_mm.set_instance_transform(stumps, Transform3D(Basis(Vector3.UP, key * 1.7), p))
 			stumps += 1
 	_patch_mm.visible_instance_count = deposits.size() + n
