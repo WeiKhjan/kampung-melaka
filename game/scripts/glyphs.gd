@@ -36,6 +36,7 @@ const NAMES := [
 	"demolish", "upgrade", "plus", "minus", "quest", "camera", "sound", "music", "lang", "save", "back", "check", "map", "eye",
 	"eye_off", "gift", "target", "rotate", "reset", "quality", "rain", "down", "right", "bad", "dot", "bed", "tax", "harmony",
 	"basic", "decor", "town", "none",
+	"walk", "chat", "sit", "cat",
 ]
 
 static var _cache := {}
@@ -235,6 +236,31 @@ static func paint(ci: RID, rect: Rect2, name: String, col: Color, modulate := Co
 			p.f(p._arc_pts(12, 12, 8.5, 8, 0.0, 180.0), RED)
 			p.pl(p._arc_pts(12, 12, 8.5, 8, 0.0, 180.0), k, -1.0, true)
 			p.l(9, 20.3, 15, 20.3, k)
+		"walk":   # two footprints
+			for q: Array in [[8.0, 14.5], [16.0, 8.5]]:
+				p.e(q[0], q[1], 3.1, 4.6, GOLD)
+				p.el(q[0], q[1], 3.1, 4.6, k, 1.5)
+				p.e(q[0], q[1] + 6.0, 2.1, 1.7, GOLD)
+				p.el(q[0], q[1] + 6.0, 2.1, 1.7, k, 1.3)
+		"chat":   # two people talking
+			p.rb(2.5, 3.5, 13, 9, 3.2, PAPER)
+			p.fb([5.5, 11.5, 9.5, 11.5, 5.5, 16], PAPER)
+			p.rb(9.5, 9, 12, 8, 3.0, GOLD)
+			p.fb([15, 16, 19, 16, 19, 20.5], GOLD)
+			for q in 3:
+				p.d(12.5 + q * 3.0, 13, 1.0, INK)
+		"sit":   # a stool
+			p.rb(4, 8, 16, 4, 1.8, GOLD)
+			p.l(6.5, 12.5, 5, 20.5, k, 2.4)
+			p.l(17.5, 12.5, 19, 20.5, k, 2.4)
+			p.l(6, 16.5, 18, 16.5, k, 1.6)
+		"cat":
+			p.fb([4.5, 12, 4.5, 3.5, 10, 7], GOLD)
+			p.fb([19.5, 12, 19.5, 3.5, 14, 7], GOLD)
+			p.db(12, 13, 7.6, GOLD)
+			p.d(9, 12, 1.3, INK)
+			p.d(15, 12, 1.3, INK)
+			p.f([11, 15, 13, 15, 12, 16.4], RED)
 		"heart":
 			p.fb(_heart(12, 12.6, 0.56), RED)
 		"health":

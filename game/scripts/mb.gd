@@ -38,6 +38,8 @@ var sway := 0.0  # 0..1 wind sway baked into vertex alpha for following primitiv
 
 static var mat_solid: ShaderMaterial
 static var mat_leaf: ShaderMaterial
+static var mat_solid_see: ShaderMaterial   # the same two with a window in them, for what hides a followed villager
+static var mat_leaf_see: ShaderMaterial
 
 static func init_materials() -> void:
 	if mat_solid != null:
@@ -46,6 +48,10 @@ static func init_materials() -> void:
 	mat_solid.shader = load("res://shaders/diorama.gdshader")
 	mat_leaf = ShaderMaterial.new()
 	mat_leaf.shader = load("res://shaders/diorama_leaf.gdshader")
+	mat_solid_see = ShaderMaterial.new()
+	mat_solid_see.shader = load("res://shaders/diorama_see.gdshader")
+	mat_leaf_see = ShaderMaterial.new()
+	mat_leaf_see.shader = load("res://shaders/diorama_leaf_see.gdshader")
 
 static func C(hex: String) -> Color:
 	return Color.html(hex)

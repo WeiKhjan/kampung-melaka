@@ -431,6 +431,8 @@ func _ready() -> void:
 	add_child(look)
 	look.bind(MB.mat_solid)
 	look.bind(MB.mat_leaf)
+	look.bind(MB.mat_solid_see)
+	look.bind(MB.mat_leaf_see)
 	_mark = Node3D.new()
 	_mark.position = Vector3(_mo.x, 0, _mo.y)
 	_mark.scale = Vector3.ONE * _ms

@@ -14,6 +14,12 @@ varying flat float v_mat;
 varying flat float v_id;   // 0..1, one number per building: no two roofs have weathered alike
 varying float v_lamp;      // lamplight reaching this spot from the houses around it
 varying vec3 v_wp;      // world position before the wind moves it, so patterns never swim
+#ifdef SEE_HOLE
+// Only on what stands between the camera and a followed villager (scripts/walk.gd): a round window opens in it.
+global uniform vec4 see_at;    // xyz: the villager's chest, w: radius of the window in tiles (0 = shut)
+global uniform vec3 see_dir;   // from the villager towards the camera
+const float SEE_DITHER[16] = { 0.03, 0.53, 0.16, 0.66, 0.78, 0.28, 0.91, 0.41, 0.22, 0.72, 0.09, 0.59, 0.97, 0.47, 0.84, 0.34 };
+#endif
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
@@ -49,6 +55,18 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef SEE_HOLE
+	if (see_at.w > 0.0) {
+		vec3 sv = v_wp - see_at.xyz;
+		float along = dot(sv, see_dir);
+		float off = length(sv - see_dir * along);
+		float open = (1.0 - smoothstep(see_at.w * 0.6, see_at.w, off)) * smoothstep(0.25, 0.45, along);
+		ivec2 sq = ivec2(FRAGCOORD.xy) & ivec2(3);
+		if (open > SEE_DITHER[sq.y * 4 + sq.x]) {
+			discard;
+		}
+	}
+#endif
 	vec3 c = COLOR.rgb;
 	vec2 uv = UV;
 	vec3 n0 = normalize(NORMAL);

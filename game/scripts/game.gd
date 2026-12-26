@@ -432,6 +432,31 @@ func _update_rice(b: Bld) -> void:
 			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0, s, 1.0)), Vector3(0.3 + a * step + jx, 0.03, 0.3 + c * step + jz)))
 			mm.set_instance_color(k, col.darkened(0.12 * absf(sin(float(k) * 5.1))))
 
+## Close up, the rice gives way around whoever is working in it, so that they and their hands can be seen. `who` = their places
+## on the map; with none the field closes again.
+func part_rice(b: Bld, who: PackedVector2Array) -> void:
+	if b.rice == null:
+		return
+	var mm := b.rice.multimesh
+	var n := 7 + b.lvl
+	var hgt := lerpf(0.35, 1.25, smoothstep(0.0, 0.7, b.prog))
+	var step := 2.4 / (n - 1)
+	for a in n:
+		for c in n:
+			var k := a * n + c
+			var at := Vector2(0.3 + a * step + sin(float(k) * 12.9898) * 0.05, 0.3 + c * step + cos(float(k) * 78.233) * 0.05)
+			var low := 1.0
+			var push := Vector2.ZERO
+			for p in who:
+				var d := at + Vector2(b.i, b.j) - p
+				# more on the camera's side of them, where the stalks would stand before the hands
+				var r := d.length() - 0.12 * maxf(0.0, (d.x + d.y) * 0.7071)
+				if r < 0.42:
+					low = minf(low, lerpf(0.3, 1.0, smoothstep(0.12, 0.42, r)))
+					push += d.normalized() * (0.42 - maxf(r, 0.0)) * 0.22
+			var s := hgt * (0.85 + 0.3 * absf(sin(float(k) * 3.7))) * low
+			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0, s, 1.0)), Vector3(at.x + push.x, 0.03, at.y + push.y)))
+
 func upgrade_reason(b: Bld) -> String:
 	if b.lvl >= D.max_lvl(b.id):
 		return L.t("max")
@@ -1579,6 +1604,7 @@ func save_game() -> void:
 	var d := {"v": 2, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"cleared": cl,
+		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -1666,6 +1692,8 @@ func load_game() -> bool:
 		return false
 	for c: String in welcome():
 		welcomed[c] = true   # nobody is announced again after loading
+	if agents:
+		agents.remember(d)
 	recompute()
 	if legacy:
 		auto_staff()
