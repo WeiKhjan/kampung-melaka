@@ -144,6 +144,7 @@ const MOODS := {
 ## Files that add animations. ADD YOURS HERE, one line each (wrapped in a lambda so that load order does not matter).
 static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsCore.install(),
+	func() -> void: AnimsWork.install(),
 ]
 
 static var ANIMS := {}      # name -> spec
