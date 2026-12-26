@@ -35,7 +35,7 @@ const SLACK := 0.9            # share of a working day left after walking betwee
 const CHOP_TIME := 9.0      # seconds to cut one load of logs
 const TREE_CHOPS := 6       # loads in one tile of trees before it is cleared
 const CHOP_RANGE := 9.0     # how far from their camp woodcutters go (tiles)
-const REGROW_DAYS := 2.0    # days before an unpaved clearing grows back
+const REGROW_DAYS := 0.85   # days before an unpaved clearing grows back (about ten minutes with a 12-minute day)
 const TIN_FROM := 2         # warriors after this many cost tin to equip
 const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade

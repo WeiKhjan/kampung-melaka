@@ -2,11 +2,13 @@ class_name Sheet
 extends RefCounted
 ## Review sheet for the art: lays models out in rows under the game's real light and camera angle and saves a picture.
 ##   --sheet="b:rumah,kedai;c:pendekar:0:silat,nyonya;a:harimau;p:coconut_palm;m:all" --shot=out.png [--t=0.3] [--zoom=N]
-## Rows are separated by ';'. Items:  b:<building>[@level][#variant]  (no level = every level)   c:<kind>[:variant[:anim[:time[:heading]]]]
+## Rows are separated by ';'. Items:  b:<building>[@level][#variant]  (no level = every level)   c:<kind>[:variant[:anim[:time[:heading[:age[:mood[:seat]]]]]]]
 ##   w:<street effect or shell>:<seconds>   (festival fireworks: burst0..3, rocket, crackers, cannon, fountain)
 ##   l:<variant>[:anim[:time[:heading]]]   (lion dance, shown at the same 3x scale as people)
 ##   h:<ModelsFest prop>:<kind>:<hand|shoulder|crown|neck>[:anim[:time]]   (prop carried by a villager)
 ##   f:<ModelsFest prop>[:scale]   f:decor:<festival>[:building behind it]
+##   s:<kind>:<variant>:<anim>:<frames>[:age[:heading[:from[:to[:seat]]]]]   film strip: one cycle (or part of it, 0..1) as a row of figures
+##   k:<anim>[:time[:x:z]]   the mamak cook at work in the stall, standing at x, z of its footprint
 ##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)
 ## --parts also prints the triangles of every child node (body, limbs, head...).
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
@@ -58,6 +60,18 @@ static func _swatches() -> MeshInstance3D:
 	b.lathe(PackedVector2Array([Vector2(0.1, 0), Vector2(0.28, 0.1), Vector2(0.3, 0.3), Vector2(0.08, 0.5), Vector2(0.14, 0.62)]), cols.size() + 2.5, 0, 0, Color(0.93, 0.76, 0.2), MB.GOLD, 16)
 	return b.instance()
 
+## A person who has been doing something for a while (so that cloth and gaze have settled), three times life size.
+static func _acted(kind: String, variant: int, anim: String, time: float, age: int, mood: String, seat: String) -> Node3D:
+	var n := Chars.make(kind, variant, age)
+	Chars.set_seed(n, 0)
+	Chars.set_mood(n, mood)
+	Chars.set_seat(n, seat)
+	var k := maxi(0, int(minf(time, 1.0) * 30.0))
+	for q in range(k, -1, -1):
+		Chars.pose(n, anim, time - q / 30.0)
+	n.scale *= 3.0
+	return n
+
 ## Builds the sheet under `root`; returns the bounding rectangle centre and the zoom that fits it.
 static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 	var right := Vector3(1, 0, -1).normalized()   # screen right for the game camera
@@ -94,11 +108,29 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 						items.append([mi, w, d, "%s@%d#%d" % [id, lv, vr]])
 				"c":
 					var p := it.split(":")
-					var n := Chars.make(p[0], int(p[1]) if p.size() > 1 else 0)
-					Chars.pose(n, p[2] if p.size() > 2 else "idle", float(p[3]) if p.size() > 3 else 0.35)
-					n.scale *= 3.0
+					var n := _acted(p[0], int(p[1]) if p.size() > 1 else 0, p[2] if p.size() > 2 else "idle", float(p[3]) if p.size() > 3 else 0.35, int(p[5]) if p.size() > 5 else 1, p[6] if p.size() > 6 else "", p[7] if p.size() > 7 else "")
 					n.rotation.y = PI * (float(p[4]) if p.size() > 4 else 0.25)   # heading in half turns; 0.25 faces the camera
 					items.append([n, 1.2, 1.2, "c:" + it, "centre"])
+				"s":
+					var p := it.split(":")
+					var an := p[2] if p.size() > 2 else "walk"
+					var cnt := int(p[3]) if p.size() > 3 else 8
+					var a0 := float(p[6]) if p.size() > 6 else 0.0
+					var a1 := float(p[7]) if p.size() > 7 else 1.0
+					var ln: float = Chars.anim_info(an).get("len", 2.0)
+					for k in cnt:
+						var tt := ln * lerpf(a0, a1, float(k) / cnt)
+						var n := _acted(p[0], int(p[1]) if p.size() > 1 else 0, an, tt, int(p[4]) if p.size() > 4 else 1, "", p[8] if p.size() > 8 else "")
+						n.rotation.y = PI * (float(p[5]) if p.size() > 5 else 0.25)
+						items.append([n, 0.45, 0.45, "s:%s:%.2fs" % [it, tt], "centre"])
+				"k":   # the mamak cook at work in the stall
+					var mi := MeshInstance3D.new()
+					mi.mesh = Models.mesh("warung", 1, 0)
+					var n := _acted("india", 0, it.get_slice(":", 0), float(it.get_slice(":", 1)) if it.contains(":") else 2.3, 1, "", "")
+					n.scale = Vector3.ONE
+					n.position = Vector3(float(it.get_slice(":", 2)), 0.06, float(it.get_slice(":", 3))) if it.get_slice_count(":") > 3 else Vector3(0.82, 0.06, 0.72)
+					mi.add_child(n)
+					items.append([mi, 2, 2, "k:" + it])
 				"a":
 					var p := it.split(":")
 					var n := Chars.make_animal(p[0])
@@ -128,12 +160,9 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 					var p := it.split(":")   # h:<prop>:<kind>:<where>[:anim[:time]]
 					var n := Chars.make(p[1], 0)
 					Chars.pose(n, p[3] if p.size() > 3 else "idle", float(p[4]) if p.size() > 4 else 0.35)
-					var rg: Chars.Rig = n.get_meta("rig")
-					match p[2]:
-						"hand": rg.item.mesh = ModelsFest.mesh(p[0])
-						"shoulder": Chars._part(rg.body, ModelsFest.mesh(p[0]), Vector3(0, 0.305, 0))
-						"crown": Chars._part(rg.head, ModelsFest.mesh(p[0]), Vector3(0, 0.235, 0))
-						"neck": rg.head.mesh = ModelsFest.mesh(p[0])
+					var pid := "fest_" + p[0]
+					Anim.register_item(pid, ModelsFest.mesh.bind(p[0]), "r")
+					Chars.set_item(n, {"hand": "r", "shoulder": "shoulder", "crown": "head", "neck": "head"}.get(p[2], "r"), pid)
 					n.scale *= 3.0
 					n.rotation.y = PI * 0.2
 					items.append([n, 1.4, 1.4, "h:" + it, "centre"])

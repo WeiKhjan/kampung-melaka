@@ -360,25 +360,25 @@ func _animate(u: Unit, dt: float) -> void:
 func _dress(u: Unit) -> void:
 	if u.role != "villager":
 		return
-	var rg = u.node.get_meta("rig")
-	if u.anim == "carry" and u.cargo != "" and rg.cargo != null:
-		var m := _cargo_mesh(u.cargo)
-		if rg.cargo.mesh != m:
-			rg.cargo.mesh = m
-	var chopping := u.state == "chop"
-	if chopping:
-		var m := Chars.item_mesh("parang")
-		if rg.item.mesh != m:
-			rg.item.mesh = m
-		u.tool = true
-	elif u.tool:
-		u.tool = false
-		rg.item.mesh = Chars.item_mesh(rg.shown) if rg.shown != "" else null
+	Chars.set_item(u.node, "both", _cargo_item(u.cargo) if u.anim == "carry" and u.cargo != "" else "")
+	Chars.set_item(u.node, "r", "parang" if u.state == "chop" else "")
 
-func _cargo_mesh(r: String) -> Mesh:
+## The name the animation system knows a load of goods by (registered the first time it is carried).
+func _cargo_item(r: String) -> String:
+	match r:
+		"kayu": return "load_wood"
+		"daging": return "load_meat"
+		"padi": return "load_padi"
+	var id := "cargo_" + r
+	if not _cargo.has(id):
+		_cargo[id] = true
+		Anim.register_item(id, _cargo_mesh.bind(r), "both")
+	return id
+
+func _cargo_mesh(r: String) -> ArrayMesh:
 	if _cargo.has(r):
 		return _cargo[r]
-	var m: Mesh
+	var m: ArrayMesh
 	match r:
 		"kayu": m = Chars.item_mesh("load_wood")
 		"daging": m = Chars.item_mesh("load_meat")
