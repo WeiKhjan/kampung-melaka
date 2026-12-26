@@ -1,16 +1,36 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, unshaded, depth_draw_never;
-float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vnoise(vec2 p) {
-	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
-}
+// White water. mode 0: falling sheet (UV.x across, UV.y metres down)  1: churning plunge pool  2: foam collar round a boulder
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform int mode = 0;
+global uniform float night_glow;
+varying vec2 seed;
+void vertex() { seed = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz; }
 void fragment() {
-	vec2 uv = UV;
-	float s = vnoise(vec2(uv.x * 22.0, uv.y * 2.5 + TIME * 2.6));
-	float s2 = vnoise(vec2(uv.x * 9.0, uv.y * 1.2 + TIME * 1.7));
-	float edge = smoothstep(0.0, 0.18, uv.x) * smoothstep(1.0, 0.82, uv.x);
-	float a = (0.45 + s * 0.4 + s2 * 0.25) * edge;
-	ALBEDO = mix(vec3(0.62, 0.84, 0.9), vec3(1.0), s * 0.7 + s2 * 0.3) * COLOR.rgb;
-	ALPHA = clamp(a, 0.0, 0.95);
+	vec3 dim = mix(vec3(1.0), vec3(0.34, 0.42, 0.56), night_glow);
+	if (mode == 0) {
+		float a = texture(noise_tex, vec2(UV.x * 0.42 + COLOR.g, UV.y * 0.07 - TIME * 0.2)).r;
+		float b = texture(noise_tex, vec2(UV.x * 0.95 - COLOR.g, UV.y * 0.11 - TIME * 0.33)).r;
+		float st = a * 0.55 + b * 0.45;
+		float e = min(UV.x, 1.0 - UV.x) * 2.0;
+		float edge = smoothstep(0.0, 0.3, e - (0.62 - st) * 0.55);
+		vec3 c = mix(vec3(0.3, 0.62, 0.7), vec3(0.62, 0.87, 0.9), smoothstep(0.4, 0.56, st));
+		c = mix(c, vec3(1.0), smoothstep(0.55, 0.66, st + COLOR.r * COLOR.r * 0.24));
+		ALBEDO = c * dim;
+		ALPHA = edge * clamp(0.72 + COLOR.r * 0.3 + st * 0.2, 0.0, 0.97) * COLOR.a;
+	} else {
+		vec2 q = UV * 2.0 - 1.0;
+		float r = length(q);
+		float n = texture(noise_tex, q * 0.16 + seed * 0.13 + vec2(TIME * 0.02, -TIME * 0.03)).r;
+		float al;
+		if (mode == 1) {
+			float w = fract(r * 1.6 - TIME * 0.3 + n * 0.8);
+			al = smoothstep(1.0, 0.3, r + (n - 0.5) * 0.5) * mix(1.0, smoothstep(0.0, 0.25, w) * smoothstep(1.0, 0.6, w), smoothstep(0.25, 0.6, r));
+		} else {
+			float o = 0.62 + 0.05 * sin(TIME * 1.1 + seed.x * 3.0) + (n - 0.5) * 0.7 + q.y * 0.08;
+			al = smoothstep(o + 0.12, o - 0.02, r) * (0.55 + 0.3 * smoothstep(0.35, 0.55, n));
+		}
+		ALBEDO = vec3(0.95, 1.0, 1.0) * dim;
+		ALPHA = clamp(al, 0.0, 0.95);
+	}
 }
