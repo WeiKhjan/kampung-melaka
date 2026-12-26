@@ -7,6 +7,9 @@ var sky: DaySky
 var fx: Fx
 var game: Game
 var ui: UI
+var cloud: Cloud
+var _cloud_t := 0.0
+static var _cloud_tested := false
 var thumbs: Thumbs
 var sfx: Sfx
 var playing := false
@@ -62,6 +65,10 @@ func _ready() -> void:
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(rig, sky, game, terrain)
+	cloud = Cloud.new()
+	add_child(cloud)
+	if arg("cloud") != "":   # tests: point cloud saves at a local server
+		cloud.set_server(arg("cloud"))
 	ui = UI.new()
 	add_child(ui)
 	ui.setup(game, rig, thumbs, self)
@@ -97,7 +104,22 @@ func _ready() -> void:
 		# Capture mode for checks: skip drawing while the simulation runs, then draw a few frames and save.
 		RenderingServer.render_loop_enabled = false
 		await get_tree().create_timer(float(arg("wait", "1.0")), true, false, true).timeout
-		if arg("ui") != "":
+		if arg("cloudtest") != "" and not _cloud_tested:   # checks: "push", or "pull:<code>" (restarts from that save)
+			_cloud_tested = true
+			if arg("cloudtest") == "push":
+				game.save_game()
+				cloud.push(FileAccess.get_file_as_string(Game.SAVE_PATH))
+				print("CLOUD push ", await cloud.saved)
+			else:
+				cloud.pull(arg("cloudtest").get_slice(":", 1))
+				var got: Array = await cloud.loaded
+				print("CLOUD pull ok=", got[0], " err=", got[2])
+				if got[0]:
+					adopt_save(JSON.stringify(got[1]))
+					return
+		if arg("ui") == "cloud":
+			ui.open_cloud()
+		elif arg("ui") != "":
 			Demo.open(self, arg("ui"))
 			await get_tree().create_timer(0.3, true, false, true).timeout
 		if arg("noui") != "":
@@ -217,6 +239,7 @@ func apply_quality() -> void:
 	get_viewport().scaling_3d_scale = 0.75 if low else 1.0
 
 func _process(dt: float) -> void:
+	_cloud_tick(dt)
 	sky.apply(dt)
 	_speed_check(dt)
 	if _bot:
@@ -331,3 +354,23 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if playing:
 			game.save_game()
+
+## A kampung fetched from the cloud replaces the local save; the game then starts again from it.
+func adopt_save(text: String) -> void:
+	Game.SAVE_OFF = true          # nothing may write the old kampung over the new file while we restart
+	var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(text)
+		f.close()
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
+
+## With a kampung code, the cloud copy is refreshed every few minutes of play.
+func _cloud_tick(dt: float) -> void:
+	if cloud == null or cloud.code == "" or not cloud.available() or not playing or Game.SAVE_OFF:
+		return
+	_cloud_t += dt / maxf(Engine.time_scale, 0.01)
+	if _cloud_t > 300.0 and not cloud.busy:
+		_cloud_t = 0.0
+		game.save_game()
+		cloud.push(FileAccess.get_file_as_string(Game.SAVE_PATH))

@@ -2066,6 +2066,8 @@ func open_settings() -> void:
 		Prefs.save_all()
 		main.apply_quality()
 		open_settings()))
+	if main.get("cloud") != null and main.cloud.available():
+		grid.add_child(_tile("save", L.t("cloud"), Cloud.pretty(main.cloud.code) if main.cloud.code != "" else L.t("cloud_none"), 2 if main.cloud.code != "" else 1, open_cloud))
 	var hold: Array = [null]   # a lambda keeps the value it sees when made, so the button goes in a box
 	var rb := _tile("rotate", L.t("reset"), "", 3, func() -> void:
 		if not _reset_armed:
@@ -2082,6 +2084,87 @@ func open_settings() -> void:
 	var cr := lbl("Kampung Malaysia v%s · Godot Engine · LXGW WenKai (OFL)" % ProjectSettings.get_setting("application/config/version"), 13, TEAK, true)
 	cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sheet_body.add_child(cr)
+
+# ---------- cloud save ----------
+
+var _cloud_typed := ""
+
+## The kampung code, a Save button, and a letter pad to load another kampung by its code (no keyboard needed).
+func open_cloud() -> void:
+	var c: Cloud = main.cloud
+	_open("cloud", L.t("cloud"), "save")
+	var note := lbl(L.t("cloud_tip"), F_S, TEAK, true)
+	sheet_body.add_child(note)
+	var top := hbox(GAP)
+	sheet_body.add_child(top)
+	if c.code != "":
+		var code := lbl(Cloud.pretty(c.code), 30, MAROON)
+		code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(code)
+	else:
+		var sp := Control.new()
+		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(sp)
+	var state := lbl("", F_S, JADE, true)
+	var sb := ibtn("save", func() -> void: pass, 2, L.t("cloud_save"))
+	top.add_child(sb)
+	sb.pressed.connect(func() -> void:
+		if c.busy:
+			return
+		state.text = L.t("cloud_wait")
+		g.save_game()
+		c.push(FileAccess.get_file_as_string(Game.SAVE_PATH))
+		var r: Array = await c.saved
+		if not is_instance_valid(state):
+			return
+		if r[0]:
+			toast(L.t("cloud_ok"), 2)
+			open_cloud()
+		else:
+			state.text = L.t("cloud_slow" if r[2] == "slow_down" else "cloud_fail"))
+	sheet_body.add_child(state)
+	# load by code
+	_cloud_typed = ""
+	var typed := lbl("____-____-____", 26, INK)
+	typed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sheet_body.add_child(typed)
+	var show := func() -> void:
+		var t := _cloud_typed + "_".repeat(12 - _cloud_typed.length())
+		typed.text = "%s-%s-%s" % [t.substr(0, 4), t.substr(4, 4), t.substr(8, 4)]
+	var pad := GridContainer.new()
+	pad.columns = 8
+	pad.add_theme_constant_override("h_separation", 4)
+	pad.add_theme_constant_override("v_separation", 4)
+	sheet_body.add_child(pad)
+	for ch in Cloud.LETTERS:
+		var kb := btn(ch, func() -> void: pass, 1, 20)
+		kb.custom_minimum_size = Vector2(TOUCH, TOUCH)
+		kb.pressed.connect(func() -> void:
+			if _cloud_typed.length() < 12:
+				_cloud_typed += ch
+				show.call())
+		pad.add_child(kb)
+	var acts := hbox(GAP)
+	sheet_body.add_child(acts)
+	acts.add_child(ibtn("back", func() -> void:
+		_cloud_typed = _cloud_typed.substr(0, maxi(0, _cloud_typed.length() - 1))
+		show.call(), 1))
+	var warn := lbl(L.t("cloud_replace"), F_S, TEAK, true)
+	warn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	acts.add_child(warn)
+	var lb := ibtn("down", func() -> void: pass, 3, L.t("cloud_load"))
+	acts.add_child(lb)
+	lb.pressed.connect(func() -> void:
+		if c.busy or _cloud_typed.length() != 12:
+			return
+		state.text = L.t("cloud_wait")
+		c.pull(_cloud_typed)
+		var r: Array = await c.loaded
+		if not r[0]:
+			if is_instance_valid(state):
+				state.text = L.t("cloud_bad" if r[2] in ["no_such_code", "bad_code"] else "cloud_fail")
+			return
+		main.adopt_save(JSON.stringify(r[1])))
 
 # ---------- popup cards ----------
 
