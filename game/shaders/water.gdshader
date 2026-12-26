@@ -49,7 +49,7 @@ void fragment() {
 		roll *= smoothstep(0.28, 0.52, a.r) * smoothstep(0.02, 0.16, b.g + 0.05);
 		float churn = smoothstep(1.02 - COLOR.b, 1.25 - COLOR.b, a.r * 0.55 + b.r * 0.45 + 0.12) * step(0.01, COLOR.b);
 		float foam = clamp(max(max(lace * 0.9, roll * 0.85), churn), 0.0, 1.0);
-		c = mix(c, vec3(0.86, 1.0, 0.97), clamp(web + streak, 0.0, 0.75));
+		c = mix(c, vec3(0.86, 1.0, 0.97), clamp(web + streak, 0.0, 0.75) * (1.0 - 0.5 * night_glow));
 		c = mix(c, vec3(0.93, 0.96, 0.93), foam);
 		// a touch of earth in the turquoise, so that the sea belongs to the same picture as the land
 		c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.74, 1.04, 1.05), 0.32);
@@ -69,7 +69,7 @@ void fragment() {
 		// sun and lamp glints that catch the bloom
 		if (fine_detail > 0.5) {
 			float gl = texture(noise_tex, p * vec2(1.5, 2.1) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, p * vec2(1.9, 1.3) - TIME * vec2(0.017, 0.021)).r;
-			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.3, night_glow);
+			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6);
 		}
 	}
 }

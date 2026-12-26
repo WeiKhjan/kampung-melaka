@@ -11,7 +11,7 @@ global uniform float night_glow;
 global uniform float wetness;
 global uniform float fine_detail;
 uniform vec3 strata = vec3(1.0);   // tint of the soil and rock layers at the cut edge
-uniform vec3 lamp_col = vec3(1.0, 0.61, 0.28);
+uniform vec3 lamp_col = vec3(1.0, 0.7, 0.4);
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
@@ -80,11 +80,11 @@ void fragment() {
 		float broad = big.r + (mid.r - 0.5) * 0.45;
 		vec3 g = c * vec3(0.93, 0.83, 0.74);
 		g *= 0.62 + 0.3 * broad + 0.34 * clump * (0.6 + 0.4 * fin.r) + (fin.r - 0.5) * 0.3;
-		g = mix(g, g * vec3(1.3, 1.08, 0.72), smoothstep(0.48, 0.74, broad) * 0.75);          // bleached by the sun
-		g = mix(g, g * vec3(0.62, 0.8, 0.82), smoothstep(0.5, 0.28, broad) * 0.8);            // shade and damp
+		g = mix(g, g * vec3(1.2, 1.06, 0.76), smoothstep(0.46, 0.78, broad) * 0.75);          // bleached by the sun
+		g = mix(g, g * vec3(0.62, 0.8, 0.82), smoothstep(0.52, 0.24, broad) * 0.8);            // shade and damp
 		if (fine_detail > 0.5) {
-			float clover = smoothstep(0.56, 0.64, texture(noise_tex, p * 0.12 + 0.43).r) * UV.x;
-			g = mix(g, vec3(0.075, 0.15, 0.05) * (0.6 + 0.9 * smoothstep(0.02, 0.2, fin.g)), clover * 0.55);
+			float clover = smoothstep(0.5, 0.7, texture(noise_tex, p * 0.12 + 0.43).r + (tus.g - 0.2) * 0.12) * UV.x;
+			g = mix(g, vec3(0.075, 0.15, 0.05) * (0.6 + 0.9 * smoothstep(0.02, 0.2, fin.g)), clover * 0.42);
 		}
 		// jungle floor and the ground just outside the trees: leaf litter in browns and golds over moss
 		float litter = smoothstep(0.47, 0.58, fin.r) * smoothstep(0.34, 0.54, mid.r);
@@ -93,6 +93,7 @@ void fragment() {
 		// sand: wind ripples and coarse grains
 		float rip = sin((p.y * 1.0 + p.x * 0.35) * 26.0 + mid.r * 11.0);
 		vec3 s = c * vec3(0.96, 0.92, 0.86) * (0.8 + big.r * 0.16 + mid.r * 0.16 + rip * 0.03 + (fin.r - 0.5) * 0.14);
+		s *= 1.0 - 0.42 * night_glow;   // white sand must not outshine the lamps
 		// bare earth and river bed
 		vec3 e = c * (0.66 + mid.r * 0.44 + (fin.r - 0.5) * 0.3);
 		float bare = max(0.0, 1.0 - UV.x - UV.y);
@@ -126,16 +127,18 @@ void fragment() {
 				vec2 who = t < 0.5 ? i : (t < 1.5 ? i - vec2(1.0, 0.0) : (t < 2.5 ? i - vec2(0.0, 1.0) : i));
 				float id = hash21(who + 3.0);
 				float joint = smoothstep(0.03, 0.11, min(min(l.x, 2.0 - l.x), min(l.y, 1.0 - l.y)));
-				vec3 br = mix(vec3(0.33, 0.115, 0.065), vec3(0.5, 0.22, 0.125), id) * (0.82 + 0.36 * fin.r);
-				pc = mix(vec3(0.24, 0.19, 0.13), br, joint);
+				vec3 br = mix(vec3(0.3, 0.15, 0.1), vec3(0.47, 0.27, 0.18), id) * (0.78 + 0.4 * fin.r);
+				br = mix(br, vec3(0.42, 0.34, 0.25), smoothstep(0.5, 0.75, mid.r) * 0.45);   // worn pale where feet pass
+				pc = mix(vec3(0.24, 0.2, 0.15), br, joint);
 				pb = vec2(0.0);
-				on = smoothstep(0.44, 0.47, edge + (id - 0.5) * 0.03);
-				vec4 st = stones(p * 4.6, 0.6);                               // kerb of pale stones
-				float kerb = smoothstep(0.35, 0.38, edge) * (1.0 - smoothstep(0.52, 0.55, edge));
-				float kg = smoothstep(0.05, 0.16, st.x);
-				pc = mix(pc, mix(vec3(0.16, 0.13, 0.09), mix(vec3(0.42, 0.37, 0.29), vec3(0.6, 0.54, 0.43), st.w) * (0.85 + 0.3 * fin.r), kg), kerb);
+				edge = path.r + (mid.r - 0.5) * 0.08;
+				on = smoothstep(0.5, 0.53, edge);
+				vec4 st = stones(p * 6.2, 0.55);                               // kerb of pale stones
+				float kerb = smoothstep(0.3, 0.34, edge + (st.w - 0.5) * 0.05) * (1.0 - smoothstep(0.58, 0.6, edge));
+				float kg = smoothstep(0.04, 0.13, st.x);
+				pc = mix(pc, mix(vec3(0.16, 0.13, 0.09), mix(vec3(0.38, 0.34, 0.27), vec3(0.54, 0.48, 0.38), st.w) * (0.85 + 0.3 * fin.r), kg), kerb);
 				pb = mix(pb, st.yz * 1.3 * kg, kerb);
-				on = max(on, kerb * smoothstep(0.02, 0.09, st.x));
+				on = max(on, kerb);
 			} else {
 				float flag_ = smoothstep(1.35, 1.65, lv);
 				vec4 st = stones(p * mix(4.7, 3.3, flag_), 0.78);
@@ -176,7 +179,7 @@ void fragment() {
 		// monsoon: everything soaks up the water, puddles stand in the hollows of the worn ground
 		if (wetness > 0.01) {
 			float pud = smoothstep(0.56, 0.4, mid.r + (big.r - 0.5) * 0.3) * smoothstep(0.15, 0.6, max(worn, shoulder)) * wetness * dry * step(0.0, wd);
-			c *= mix(vec3(1.0), vec3(0.62, 0.66, 0.68), wetness);
+			c *= mix(vec3(1.0), vec3(0.76, 0.78, 0.8), wetness);
 			c = mix(c, vec3(0.2, 0.25, 0.29) * (1.0 - night_glow * 0.75), pud * 0.6);
 			rough = mix(rough, 0.5, wetness * 0.8);
 			rough = mix(rough, 0.12, pud);
@@ -194,7 +197,7 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 		// lamplight lying on the ground, uneven like light through lattice
 		float lamp = land.g * land.g * (1.3 - 0.3 * land.g) * (0.75 + 0.5 * mid.r);
-		EMISSION = c * lamp_col * lamp * night_glow * 1.5;
+		EMISSION = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.35) * lamp_col * lamp * night_glow * 1.5;
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;

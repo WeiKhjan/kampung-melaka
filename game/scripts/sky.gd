@@ -24,7 +24,7 @@ var wet := 0.0           # 0..1, soaked surfaces: rises in rain, dries slowly af
 const KEYS := [
 	[0.00, Color(1.0, 0.72, 0.5), 1.05, Color(0.7, 0.68, 0.92), 1.0, Color(0.68, 0.55, 0.55), 0.4],
 	[0.05, Color(1.0, 0.79, 0.5), 1.75, Color(0.66, 0.68, 0.9), 0.95, Color(0.84, 0.74, 0.62), 0.06],
-	[0.13, Color(1.0, 0.86, 0.62), 1.5, Color(0.62, 0.71, 0.93), 0.92, Color(0.6, 0.66, 0.62), 0.0],
+	[0.13, Color(1.0, 0.86, 0.62), 1.5, Color(0.62, 0.71, 0.93), 0.92, Color(0.68, 0.74, 0.72), 0.0],
 	[0.25, Color(1.0, 0.91, 0.75), 1.34, Color(0.62, 0.74, 0.92), 0.98, Color(0.46, 0.6, 0.62), 0.0],
 	[0.36, Color(1.0, 0.86, 0.63), 1.38, Color(0.62, 0.71, 0.92), 0.92, Color(0.54, 0.64, 0.64), 0.0],
 	[0.44, Color(1.0, 0.76, 0.47), 1.4, Color(0.62, 0.65, 0.92), 0.76, Color(0.74, 0.65, 0.55), 0.08],
@@ -262,6 +262,7 @@ func apply(dt: float) -> void:
 	var elev := deg_to_rad(lerpf(SUN_LOW, SUN_HIGH, pow(sin(ang * PI), 0.8)) if day else lerpf(30.0, 56.0, sin(ang * PI)))
 	var az := deg_to_rad(lerpf(-115.0, -20.0, ang) if day else lerpf(-150.0, -60.0, ang))
 	sun.rotation = Vector3(-elev, az, 0)
+	env.glow_enabled = not Prefs.low or night > 0.2   # Saver: bloom only when there are lamps to bloom
 	env.glow_intensity = lerpf(lerpf(0.4, 0.55, gold), 1.0, night)
 	# grade (post.gdshader). The Saver setting has no post pass: the environment carries a plain version of it.
 	var fresh := 0.0 if raining else smoothstep(0.0, 0.5, wet)   # washed and glowing after a shower
@@ -302,6 +303,7 @@ func apply(dt: float) -> void:
 		var zoom := cam.size / maxf(1.0, vs.y / maxf(1.0, vs.x))
 		post_mat.set_shader_parameter("blur", lerpf(BLUR_CLOSE, BLUR_MAP, smoothstep(5.0, 13.0, zoom)) * (1.0 - smoothstep(16.0, 27.0, zoom)))
 		post_mat.set_shader_parameter("band", lerpf(0.2, 0.27, smoothstep(5.0, 13.0, zoom)))
+		env.fog_height_density *= lerpf(0.4, 1.0, smoothstep(3.0, 9.0, zoom))   # keep faces clear when watching one villager
 		rain.emission_box_extents = Vector3(1, 0.1, 1) * clampf(cam.size * 0.62, 7.0, 17.0)
 		rain.emission_box_extents.y = 1.5
 		rain.scale_amount_min = clampf(zoom / 13.0, 0.35, 1.0)

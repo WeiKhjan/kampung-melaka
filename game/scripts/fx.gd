@@ -36,6 +36,8 @@ var _splash: ShaderMaterial
 static var _mist: ShaderMaterial
 static var _field: ArrayMesh            # the bank of mist that lies on a paddy
 var _leaves: CPUParticles3D
+var _banks: MeshInstance3D              # mist along this site's river and shore
+var _site := -1
 var _pollen: CPUParticles3D
 var _cloud_at := Vector2(3.7, 1.2)
 var _rng := RandomNumberGenerator.new()
@@ -118,6 +120,9 @@ func _process(dt: float) -> void:
 
 ## Looks after the buildings: gives new ones their smoke and celebrates upgrades.
 func _tend() -> void:
+	if _site != Terrain.site_id:   # a new kampung in another place: its own river, its own fireflies
+		_make_mist()
+		_place_flies(game.terrain)
 	for b in game.blds:
 		if b.node == null or not is_instance_valid(b.node):
 			continue
@@ -382,8 +387,12 @@ func _make_butterflies(terrain: Terrain) -> void:
 
 ## Banks of mist along the river, thickest at the pool under the waterfall.
 func _make_mist() -> void:
-	_mist = ShaderMaterial.new()
-	_mist.shader = load("res://shaders/fx_smoke.gdshader")
+	_site = Terrain.site_id
+	if _banks != null:
+		_banks.queue_free()
+	if _mist == null:
+		_mist = ShaderMaterial.new()
+		_mist.shader = load("res://shaders/fx_smoke.gdshader")
 	_mist.set_shader_parameter("tint", Vector3(0.93, 0.95, 1.0))
 	_mist.set_shader_parameter("rise", 0.25)
 	_mist.set_shader_parameter("speed", 0.035)
@@ -401,6 +410,7 @@ func _make_mist() -> void:
 		sz.append(_rng.randf_range(0.9, 1.6))
 	var mi := MeshInstance3D.new()
 	mi.mesh = _puffs(at, sz, _mist, AABB(Vector3(0, -1, 3), Vector3(32, 5, 28)))
+	_banks = mi
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 

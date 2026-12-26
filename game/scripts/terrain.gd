@@ -26,7 +26,7 @@ const SLAB_Y := -3.4      # underside of the cut slab
 ## layers: what grows at the forest's edge, middle and heart, as [cumulative chance, kind]; low: undergrowth
 const SITES := [
 	{
-		"id": "melaka", "ore": [[10, 4], [20, 4], [25, 4], [4, 18]], "istana": [15, 8], "rumah": [20, 9], "view": [1.5, 2.5, 12.0], "mods": {}, "tiger": 0.6,
+		"id": "melaka", "ore": [[10, 4], [20, 4], [25, 4], [4, 18]], "istana": [15, 8], "rumah": [20, 9], "view": [1.4, 1.6, 11.5], "mods": {}, "tiger": 0.6,
 		"river": [7.4, 1.1, 6.5, 0.42, 0.35, 1.1], "z0": 6.2, "half": 0.95, "mouth": 0.7, "pools": [[7.1, 6.7, 1.45]],
 		"bridges": [[13, 0, 32], [21, 0, 32]],
 		"grass": ["638a4a", "7c9f56", "a0a45c"], "floor": ["4a6b30", "6b8038"], "sand": ["ecd6a4", "dcc188"], "bank": "9b7f55", "bed": ["c9b482", "7c8f6c"],
@@ -37,7 +37,7 @@ const SITES := [
 		"crag": ["rain2", "rain", "tall", "bamboo"],
 	},
 	{
-		"id": "kinabalu", "ore": [[13, 6], [22, 5], [28, 13], [5, 18], [4, 11]], "istana": [15, 10], "rumah": [20, 11], "view": [0.5, 0.0, 17.0], "mods": {"balak": 0.2, "pemburu": 0.2, "sawah": -0.15, "jeti": -0.15}, "tiger": 0.6,
+		"id": "kinabalu", "ore": [[13, 6], [22, 5], [28, 13], [5, 18], [4, 11]], "istana": [15, 10], "rumah": [20, 11], "view": [0.0, 0.5, 14.5], "mods": {"balak": 0.2, "pemburu": 0.2, "sawah": -0.15, "jeti": -0.15}, "tiger": 0.6,
 		"river": [8.9, 0.9, 5.0, 0.5, 0.3, 1.3], "z0": 7.4, "half": 1.0, "mouth": 1.0, "pools": [[8.7, 7.7, 1.35]],
 		"bridges": [[13, 0, 32], [21, 0, 32]],
 		"grass": ["557c4a", "6c9458", "8f9c62"], "floor": ["3d5c30", "5a7238"], "sand": ["b3aa98", "9a917f"], "bank": "857a68", "bed": ["a8a594", "6d8078"],
@@ -49,7 +49,7 @@ const SITES := [
 		"shallow": Color(0.62, 0.86, 0.82), "middle": Color(0.2, 0.56, 0.6), "deep": Color(0.07, 0.3, 0.4), "surf": 0.55, "rapid": 0.7, "strata": Color(0.92, 0.98, 1.12),
 	},
 	{
-		"id": "langkawi", "ore": [[9, 4], [16, 4], [23, 4]], "istana": [15, 9], "rumah": [20, 10], "view": [1.0, 1.5, 14.0], "mods": {"jeti": 0.2, "trade": 0.15, "balak": -0.15}, "tiger": 0.45,
+		"id": "langkawi", "ore": [[9, 4], [16, 4], [23, 4]], "istana": [15, 9], "rumah": [20, 10], "view": [0.5, 1.5, 12.5], "mods": {"jeti": 0.2, "trade": 0.15, "balak": -0.15}, "tiger": 0.45,
 		"shores": [6.0, 29.4], "pools": [[29.6, 6.6, 2.3]],
 		"bridges": [],
 		"grass": ["6d9450", "88a85a", "b0ad66"], "floor": ["557a34", "768a3c"], "sand": ["f6ead0", "eadbb6"], "bank": "cdb88a", "bed": ["efe0b4", "b9d0a8"],
@@ -61,7 +61,7 @@ const SITES := [
 		"shallow": Color(0.62, 0.96, 0.84), "middle": Color(0.12, 0.76, 0.76), "deep": Color(0.02, 0.45, 0.62), "strata": Color(1.18, 1.14, 1.05),
 	},
 	{
-		"id": "negara", "ore": [[24, 3], [29, 2], [3, 17], [9, 10]], "istana": [18, 11], "rumah": [23, 12], "view": [0.0, 1.0, 15.0], "mods": {"sawah": 0.15, "pemburu": 0.2, "jeti": -0.1}, "tiger": 0.9,
+		"id": "negara", "ore": [[24, 3], [29, 2], [3, 17], [9, 10]], "istana": [18, 11], "rumah": [23, 12], "view": [-0.5, 1.0, 13.5], "mods": {"sawah": 0.15, "pemburu": 0.2, "jeti": -0.1}, "tiger": 0.9,
 		"river": [7.0, 1.0, 9.0, 0.3, 0.3, 0.9], "z0": -9.0, "half": 1.75, "mouth": 1.2, "brook": [8.2, 12.6, 15.5, 1.05], "pools": [],
 		"bridges": [[9, 10, 20], [21, 0, 32]],
 		"grass": ["4a7436", "608a40", "8b9048"], "floor": ["3c5a28", "5c7030"], "sand": ["cdb387", "b2976a"], "bank": "866a44", "bed": ["a8935c", "5f6b40"],
@@ -73,7 +73,7 @@ const SITES := [
 		"shallow": Color(0.6, 0.7, 0.42), "middle": Color(0.28, 0.46, 0.27), "deep": Color(0.1, 0.27, 0.2), "surf": 0.12, "rapid": -0.5, "strata": Color(0.9, 0.86, 0.84),
 	},
 	{
-		"id": "rajang", "ore": [[18, 5], [25, 5], [27, 9], [28, 16], [2, 16]], "istana": [15, 11], "rumah": [20, 12], "view": [-1.0, 0.0, 16.0], "mods": {"balak": 0.2, "jeti": 0.15, "pemburu": 0.1, "sawah": -0.15}, "tiger": 0.6,
+		"id": "rajang", "ore": [[18, 5], [25, 5], [27, 9], [28, 16], [2, 16]], "istana": [15, 11], "rumah": [20, 12], "view": [-1.0, 0.5, 14.0], "mods": {"balak": 0.2, "jeti": 0.15, "pemburu": 0.1, "sawah": -0.15}, "tiger": 0.6,
 		"river": [5.9, 1.7, 9.5, 0.3, 0.35, 0.8], "z0": -9.0, "half": 2.7, "mouth": 1.4, "pools": [],
 		"bars": [[5.9, 9.6, 0.75, 1.7], [7.0, 17.6, 0.6, 1.5]],   # sandbanks in the stream: x, z, half width, half length
 		"bridges": [[13, 0, 14], [21, 0, 14]],
