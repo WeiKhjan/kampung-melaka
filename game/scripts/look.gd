@@ -105,16 +105,18 @@ func _paint(g: Game) -> void:
 				var r := maxi(dx, dy)
 				if r == 0:
 					_wear[k] = maxf(_wear[k], wear)
+				elif r == 1 and wear > 0.6:
+					_wear[k] = maxf(_wear[k], 0.36 if dx == 0 or dy == 0 else 0.16)
 				_lamp[k] += lamp * ([1.0, 0.42, 0.1][r] as float) * (0.7 if dx > 0 and dy > 0 else 1.0)
 	# footpaths: the gap between a building and a road, and wherever people have been walking
 	for j in N:
 		for i in N:
 			var k := j * N + i
-			if lv[k] == 0 and _wear[k] == 0.0:
+			if lv[k] == 0 and _wear[k] < 0.4:
 				var near_road := (i > 0 and lv[k - 1] > 0) or (i < N - 1 and lv[k + 1] > 0) or (j > 0 and lv[k - N] > 0) or (j < N - 1 and lv[k + N] > 0)
 				var near_home := (i > 0 and _wear[k - 1] >= 0.7) or (i < N - 1 and _wear[k + 1] >= 0.7) or (j > 0 and _wear[k - N] >= 0.7) or (j < N - 1 and _wear[k + N] >= 0.7)
 				var h := smoothstep(0.12, 0.7, _heat[k]) * 0.75
-				_wear[k] = maxf(h, 0.3 if near_road and near_home else 0.0)
+				_wear[k] = maxf(_wear[k], maxf(h, 0.45 if near_road and near_home else 0.0))
 	var land := Image.create(N, N, false, Image.FORMAT_RGBA8)
 	for j in N:
 		for i in N:

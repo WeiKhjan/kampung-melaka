@@ -9,6 +9,7 @@ uniform sampler2D path_map : repeat_disable, filter_linear, hint_default_black;
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;
 global uniform float night_glow;
 global uniform float wetness;
+global uniform float fine_detail;
 uniform vec3 strata = vec3(1.0);   // tint of the soil and rock layers at the cut edge
 uniform vec3 lamp_col = vec3(1.0, 0.61, 0.28);
 varying vec3 wp;
@@ -81,8 +82,10 @@ void fragment() {
 		g *= 0.62 + 0.3 * broad + 0.34 * clump * (0.6 + 0.4 * fin.r) + (fin.r - 0.5) * 0.3;
 		g = mix(g, g * vec3(1.3, 1.08, 0.72), smoothstep(0.48, 0.74, broad) * 0.75);          // bleached by the sun
 		g = mix(g, g * vec3(0.62, 0.8, 0.82), smoothstep(0.5, 0.28, broad) * 0.8);            // shade and damp
-		float clover = smoothstep(0.56, 0.64, texture(noise_tex, p * 0.12 + 0.43).r) * UV.x;
-		g = mix(g, vec3(0.075, 0.15, 0.05) * (0.6 + 0.9 * smoothstep(0.02, 0.2, fin.g)), clover * 0.55);
+		if (fine_detail > 0.5) {
+			float clover = smoothstep(0.56, 0.64, texture(noise_tex, p * 0.12 + 0.43).r) * UV.x;
+			g = mix(g, vec3(0.075, 0.15, 0.05) * (0.6 + 0.9 * smoothstep(0.02, 0.2, fin.g)), clover * 0.55);
+		}
 		// jungle floor and the ground just outside the trees: leaf litter in browns and golds over moss
 		float litter = smoothstep(0.47, 0.58, fin.r) * smoothstep(0.34, 0.54, mid.r);
 		vec3 leafc = mix(vec3(0.15, 0.085, 0.04), vec3(0.3, 0.19, 0.06), smoothstep(0.55, 0.7, fin.r));

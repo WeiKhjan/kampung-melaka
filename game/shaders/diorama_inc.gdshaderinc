@@ -7,6 +7,7 @@
 global uniform float night_glow;
 global uniform float wind_power;
 global uniform float wetness;
+global uniform float fine_detail;   // 0 in the Saver setting: skips the weathering that costs extra noise
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;   // G = lamplight (scripts/look.gd)
 varying flat float v_mat;
 varying flat float v_id;   // 0..1, one number per building: no two roofs have weathered alike
@@ -76,8 +77,8 @@ void fragment() {
 	d = mix(0.92, mix(0.8, 1.1, dab), 0.35 + 0.65 * leaf_seen);
 	g = -a1.yz * 0.5 * leaf_seen;
 	float patchy = vnoise(v_wp.xz * 0.55 + v_wp.y * 0.3);
-	c *= mix(vec3(0.76, 0.86, 0.93), vec3(1.1, 0.98, 0.72), patchy * 0.65 + dab * 0.35);
-	c *= mix(0.72, 1.06, smoothstep(0.0, 1.7, v_wp.y));    // the crowns take the sun, the undergrowth stays in shade
+	c *= mix(vec3(0.78, 0.87, 0.9), vec3(1.12, 0.99, 0.72), patchy * 0.65 + dab * 0.35);
+	c *= mix(0.9, 1.06, smoothstep(0.0, 1.7, v_wp.y));    // the crowns take the sun, the undergrowth stays in shade
 	rough = 0.62;
 	rim = 0.16;
 	BACKLIGHT = c * vec3(0.16, 0.17, 0.05) * (0.6 + 0.4 * dab);
@@ -98,7 +99,7 @@ void fragment() {
 		d *= mix(1.0, 0.5, smoothstep(0.5, 1.0, fr));          // tucked under the course above
 		d *= 1.0 + 0.24 * (1.0 - smoothstep(0.0, 0.2, fr));    // sun-bleached tips
 		c *= mix(vec3(0.93, 0.98, 1.0), vec3(1.1, 1.01, 0.82), id * 0.6 + straw * 0.4);
-		c *= 0.86 + 0.28 * vnoise(uv * 1.3 + 7.0);               // old and new patches
+		if (fine_detail > 0.5) c *= 0.86 + 0.28 * vnoise(uv * 1.3 + 7.0);               // old and new patches
 		float bx = fract(bu + row * 0.37) - 0.5;
 		g = vec2(-bx * 0.8 * bs, -0.3 + 1.3 * (1.0 - smoothstep(0.0, 0.14, fr)));
 		rough = 0.82; rim = 0.14;
@@ -191,7 +192,8 @@ void fragment() {
 		c *= mix(vec3(0.86, 0.9, 1.02), vec3(1.1, 1.02, 0.86), fract(id * 9.1));
 		float moss = smoothstep(0.62, 0.85, vnoise(uv * vec2(2.3, 1.6) + 4.0));
 		c = mix(c, c * vec3(0.56, 0.7, 0.5), moss * 0.6);
-		c *= mix(vec3(0.84, 0.88, 0.92), vec3(1.05, 1.0, 0.94), v_id) * (0.9 + 0.2 * vnoise(uv * 0.9 + v_id * 20.0));
+		c *= mix(vec3(0.84, 0.88, 0.92), vec3(1.05, 1.0, 0.94), v_id);
+		if (fine_detail > 0.5) c *= 0.9 + 0.2 * vnoise(uv * 0.9 + v_id * 20.0);
 		g = vec2(-x * 1.15 * ts, -0.2 + 1.0 * (1.0 - smoothstep(0.0, 0.12, fr)));
 		rough = mix(0.42, 0.8, moss); spec = 0.45; shine = 0.12 * (1.0 - moss);
 	} else if (m == 6) { // windows and lanterns: dull panes by day, warm lamplight by night
@@ -241,6 +243,7 @@ void fragment() {
 		float fine = vnoise(uv * 21.0);
 		d = 0.92 + 0.1 * a1.x + 0.04 * fine - 0.07 * smoothstep(0.55, 0.9, streak);
 		c *= mix(vec3(0.97, 0.99, 1.02), vec3(1.03, 1.0, 0.94), a1.x);
+		if (fine_detail > 0.5) c *= mix(vec3(1.0), vec3(0.8, 0.79, 0.72), smoothstep(0.5, 0.85, vnoise(vec2(uv.x * 6.0, uv.y * 0.9) + v_id * 9.0)) * 0.7);   // rain stains
 		float low = 1.0 - smoothstep(0.0, 0.3, uv.y + 0.1 * (fine - 0.5) + 0.12 * (a1.x - 0.5));
 		d *= mix(1.0, 0.74, low);
 		c *= mix(vec3(1.0), vec3(0.96, 1.0, 0.88), low);
@@ -279,11 +282,11 @@ void fragment() {
 		d *= 1.0 - 0.45 * smoothstep(0.4, 0.5, abs(fu)) * ss;
 		c = mix(c, vec3(dot(c, vec3(0.34, 0.45, 0.21))) * vec3(1.04, 1.03, 1.02), fract(id * 7.7) * 0.4);
 		// every roof has aged differently: silver where the sun beats, moss where it stays damp, red new wood between
-		float age = vnoise(uv * vec2(0.9, 1.3) + v_id * 31.0);
+		float age = fine_detail > 0.5 ? vnoise(uv * vec2(0.9, 1.3) + v_id * 31.0) : 0.6;
 		vec3 old_ = mix(vec3(0.27, 0.225, 0.185), vec3(0.34, 0.2, 0.125), v_id);
 		c = mix(c, old_ * (dot(c, vec3(0.34, 0.45, 0.21)) * 5.2), 0.25 + 0.4 * smoothstep(0.4, 0.8, age));
-		float moss = smoothstep(0.6, 0.82, vnoise(uv * vec2(2.1, 2.7) + v_id * 13.0) * 0.75 + (1.0 - age) * 0.25);
-		c = mix(c, vec3(0.13, 0.15, 0.06) * (0.7 + 0.6 * id), moss * 0.6);
+		float moss = fine_detail > 0.5 ? smoothstep(0.62, 0.84, vnoise(uv * vec2(2.1, 2.7) + v_id * 13.0) * 0.75 + (1.0 - age) * 0.25) : 0.0;
+		c = mix(c, vec3(0.13, 0.15, 0.06) * (0.7 + 0.6 * id), moss * 0.42);
 		c *= 1.12 + 0.25 * v_id;
 		g = vec2(-sign(fu) * smoothstep(0.3, 0.5, abs(fu)) * 0.7 * ss, -0.22 + 1.2 * (1.0 - smoothstep(0.0, 0.12, fr)));
 		rough = 0.78;

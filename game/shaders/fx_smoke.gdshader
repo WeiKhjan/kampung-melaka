@@ -3,16 +3,22 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // Soft puffs moved entirely on the GPU: kitchen smoke (rises and leans with the wind) and river mist (drifts).
 // Every vertex sits at the puff's origin; UV is the corner, UV2 = (start of its cycle, size).
 global uniform float wind_power;
-global uniform float night_glow;
 uniform vec3 tint = vec3(0.93, 0.92, 0.9);
 uniform float amount = 0.0;    // 0 collapses the puffs, so an idle column costs nothing
 uniform float rise = 1.7;
 uniform float speed = 0.13;
 uniform float drift = 0.0;     // > 0: mist wandering sideways instead of rising
 varying float fade;
+varying float vseed;
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+}
 void vertex() {
 	float life = fract(TIME * speed + UV2.x);
 	float seed = UV2.x * 17.0 + VERTEX.x * 1.7 + VERTEX.z;
+	vseed = seed * 3.1 + life * 1.5;
 	vec3 p = VERTEX;
 	float lean = life * life * (0.5 + wind_power * 1.2);
 	p += vec3(lean + sin(TIME * 0.9 + seed + life * 5.0) * 0.07 * life, life * rise, -lean * 0.5);
@@ -24,7 +30,8 @@ void vertex() {
 }
 void fragment() {
 	float r = length(UV - 0.5) * 2.0;
-	float a = 1.0 - smoothstep(0.0, 1.0, r);
-	ALBEDO = tint * mix(1.0, 0.5, night_glow);
-	ALPHA = a * a * fade;
+	float n = vnoise(UV * 3.0 + vseed);
+	float a = 1.0 - smoothstep(0.0, 1.0, r + (n - 0.5) * 0.7 * (1.0 - r * 0.5));   // curling, never a clean disc
+	ALBEDO = tint * (0.9 + 0.2 * (1.0 - UV.y));
+	ALPHA = a * a * (3.0 - 2.0 * a) * fade * smoothstep(1.0, 0.8, r);
 }

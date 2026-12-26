@@ -24,10 +24,10 @@ var wet := 0.0           # 0..1, soaked surfaces: rises in rain, dries slowly af
 const KEYS := [
 	[0.00, Color(1.0, 0.72, 0.5), 1.05, Color(0.7, 0.68, 0.92), 1.0, Color(0.68, 0.55, 0.55), 0.4],
 	[0.05, Color(1.0, 0.79, 0.5), 1.75, Color(0.66, 0.68, 0.9), 0.95, Color(0.84, 0.74, 0.62), 0.06],
-	[0.13, Color(1.0, 0.86, 0.62), 1.5, Color(0.6, 0.71, 0.93), 0.8, Color(0.6, 0.66, 0.62), 0.0],
-	[0.25, Color(1.0, 0.91, 0.75), 1.34, Color(0.6, 0.74, 0.92), 0.86, Color(0.46, 0.6, 0.62), 0.0],
-	[0.36, Color(1.0, 0.86, 0.63), 1.38, Color(0.62, 0.71, 0.92), 0.8, Color(0.55, 0.62, 0.58), 0.0],
-	[0.44, Color(1.0, 0.76, 0.47), 1.4, Color(0.62, 0.65, 0.92), 0.76, Color(0.66, 0.57, 0.5), 0.08],
+	[0.13, Color(1.0, 0.86, 0.62), 1.5, Color(0.62, 0.71, 0.93), 0.92, Color(0.6, 0.66, 0.62), 0.0],
+	[0.25, Color(1.0, 0.91, 0.75), 1.34, Color(0.62, 0.74, 0.92), 0.98, Color(0.46, 0.6, 0.62), 0.0],
+	[0.36, Color(1.0, 0.86, 0.63), 1.38, Color(0.62, 0.71, 0.92), 0.92, Color(0.54, 0.64, 0.64), 0.0],
+	[0.44, Color(1.0, 0.76, 0.47), 1.4, Color(0.62, 0.65, 0.92), 0.76, Color(0.74, 0.65, 0.55), 0.08],
 	[0.50, Color(1.0, 0.65, 0.38), 1.3, Color(0.6, 0.58, 0.92), 0.74, Color(0.6, 0.44, 0.45), 0.34],
 	[0.55, Color(1.0, 0.55, 0.42), 0.85, Color(0.55, 0.53, 0.92), 0.76, Color(0.37, 0.26, 0.38), 0.66],
 	[0.60, Color(0.8, 0.55, 0.72), 0.5, Color(0.47, 0.51, 0.94), 0.92, Color(0.17, 0.15, 0.31), 0.9],
@@ -42,7 +42,13 @@ const HAZE_DAY := 0.2        # aerial haze on the far side of the view at noon
 const HAZE_DAWN := 0.42       # ... around sunrise
 const HAZE_DUSK := 0.34      # ... around sunset
 const HAZE_NIGHT := 0.3
-const HAZE_RAIN := 0.55
+const HAZE_RAIN := 0.5
+const RAIN_DROPS := 1000     # a third of that in the Saver setting
+const FIREFLIES := 90
+const BLUR_CLOSE := 2.1      # tilt-shift when watching one villager
+const BLUR_MAP := 1.35       # ... at the default zoom; it fades out by the whole-island view
+
+var _low := -1
 
 var backdrop: MeshInstance3D
 var _back_mat: ShaderMaterial
@@ -135,22 +141,23 @@ func _make_backdrop() -> void:
 
 func _make_rain() -> void:
 	rain = CPUParticles3D.new()
-	rain.amount = 640
+	rain.amount = RAIN_DROPS
 	rain.lifetime = 0.9
 	rain.emitting = false
 	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	rain.emission_box_extents = Vector3(15, 1.5, 15)
-	rain.direction = Vector3(0.12, -1, 0.05)
+	rain.direction = Vector3(0.2, -1, 0.02)
 	rain.spread = 2.0
 	rain.gravity = Vector3.ZERO
 	rain.initial_velocity_min = 15.0
 	rain.initial_velocity_max = 18.0
 	var m := BoxMesh.new()
-	m.size = Vector3(0.016, 0.75, 0.016)
+	m.size = Vector3(0.014, 0.95, 0.014)
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.albedo_color = Color(0.84, 0.92, 1.0, 0.5)
+	sm.albedo_color = Color(0.86, 0.93, 1.0, 0.42)
+	sm.disable_fog = true
 	m.material = sm
 	rain.mesh = m
 	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -158,7 +165,7 @@ func _make_rain() -> void:
 
 func _make_flies() -> void:
 	flies = CPUParticles3D.new()
-	flies.amount = 60
+	flies.amount = FIREFLIES
 	flies.lifetime = 5.0
 	flies.emitting = false
 	flies.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -169,14 +176,26 @@ func _make_flies() -> void:
 	flies.gravity = Vector3.ZERO
 	flies.initial_velocity_min = 0.1
 	flies.initial_velocity_max = 0.35
-	var m := SphereMesh.new()
-	m.radius = 0.028
-	m.height = 0.056
-	m.radial_segments = 6
-	m.rings = 3
+	var m := QuadMesh.new()
+	m.size = Vector2(0.17, 0.17)
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.albedo_color = Color(2.2, 2.6, 0.8)
+	sm.albedo_color = Color(1.9, 2.1, 0.7)
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	sm.disable_fog = true
+	var tg := Gradient.new()
+	tg.set_color(0, Color(1, 1, 1, 1))
+	tg.add_point(0.16, Color(1, 1, 1, 0.9))
+	tg.add_point(0.3, Color(1, 1, 1, 0.22))
+	tg.set_color(tg.get_point_count() - 1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = tg
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 32
+	tex.height = 32
+	sm.albedo_texture = tex
 	sm.vertex_color_use_as_albedo = true
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.material = sm
@@ -207,13 +226,13 @@ func apply(dt: float) -> void:
 	f = f * f * (3.0 - 2.0 * f)
 	night = lerpf(a[6], b[6], f)
 	var gloom := smoothstep(0.0, 0.6, wet) if raining else smoothstep(0.75, 1.0, wet)   # overcast sky
-	var dim := lerpf(1.0, 0.42, gloom)
+	var dim := lerpf(1.0, 0.34, gloom)
 	sun.light_color = (a[1] as Color).lerp(b[1], f)
 	# fade the light out while sun and moon swap sides, so shadows never jump
 	var swap := smoothstep(0.0, 0.03, minf(absf(t - 0.6), minf(t, 1.0 - t)))
 	sun.light_energy = lerpf(a[2], b[2], f) * dim * lerpf(0.12, 1.0, swap)
 	env.ambient_light_color = (a[3] as Color).lerp(b[3], f)
-	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * lerpf(1.0, 1.2, gloom)
+	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * lerpf(1.0, 1.42, gloom)
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.62, 0.7, 0.8), gloom * 0.5 * (1.0 - night))
 	# the hour's air: one colour shared by the haze, the backdrop and the mist
 	dawn = 1.0 - smoothstep(0.03, 0.13, minf(absf(t - 0.03), absf(t - 1.03)))
@@ -234,7 +253,7 @@ func apply(dt: float) -> void:
 	_back_mat.set_shader_parameter("low", Vector3(lin.r, lin.g, lin.b).lerp(Vector3(air.r, air.g, air.b), 0.3))
 	var pc := air.lerp(sun.light_color, 0.4 * (1.0 - night)).lightened(0.12 * (1.0 - night * 0.7))
 	_back_mat.set_shader_parameter("puff", Vector3(pc.r, pc.g, pc.b))
-	_back_mat.set_shader_parameter("cover", lerpf(0.55, 0.8, maxf(dawn, gloom)))
+	_back_mat.set_shader_parameter("cover", lerpf(0.5, 0.75, maxf(dawn, gloom)))
 	RenderingServer.global_shader_parameter_set("night_glow", clampf(night + (0.25 if raining else 0.0), 0.0, 1.0))
 	RenderingServer.global_shader_parameter_set("wind_power", 1.0 if raining else 0.3)
 	# the sun swings across the back-left so shadows fall toward the viewer's right
@@ -270,8 +289,23 @@ func apply(dt: float) -> void:
 				rain_left = randf_range(35.0, 70.0)
 	rain.emitting = raining
 	flies.emitting = night > 0.75 and not raining
+	if _low != int(Prefs.low):
+		_low = int(Prefs.low)
+		RenderingServer.global_shader_parameter_set("fine_detail", 0.0 if Prefs.low else 1.0)
+		@warning_ignore("integer_division")
+		rain.amount = RAIN_DROPS / 3 if Prefs.low else RAIN_DROPS
+		@warning_ignore("integer_division")
+		flies.amount = FIREFLIES / 3 if Prefs.low else FIREFLIES
 	if cam:
 		_fit_shadows()
+		var vs := cam.get_viewport().get_visible_rect().size
+		var zoom := cam.size / maxf(1.0, vs.y / maxf(1.0, vs.x))
+		post_mat.set_shader_parameter("blur", lerpf(BLUR_CLOSE, BLUR_MAP, smoothstep(5.0, 13.0, zoom)) * (1.0 - smoothstep(16.0, 27.0, zoom)))
+		post_mat.set_shader_parameter("band", lerpf(0.2, 0.27, smoothstep(5.0, 13.0, zoom)))
+		rain.emission_box_extents = Vector3(1, 0.1, 1) * clampf(cam.size * 0.62, 7.0, 17.0)
+		rain.emission_box_extents.y = 1.5
+		rain.scale_amount_min = clampf(zoom / 13.0, 0.35, 1.0)
+		rain.scale_amount_max = rain.scale_amount_min
 		var fwd := -cam.global_transform.basis.z
 		var hit := cam.global_position + fwd * (cam.global_position.y / maxf(0.01, -fwd.y))
 		rain.position = Vector3(hit.x, 9.0, hit.z)

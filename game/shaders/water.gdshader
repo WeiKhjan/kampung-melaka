@@ -9,6 +9,8 @@ uniform vec3 deep : source_color = vec3(0.04, 0.36, 0.49);
 uniform float surf = 1.0;    // how much the open water swells and breaks (great rivers: hardly at all)
 uniform float rapid = 0.0;   // extra current streaks on mountain streams
 global uniform float night_glow;
+global uniform float wetness;
+global uniform float fine_detail;
 varying vec3 wp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -48,10 +50,26 @@ void fragment() {
 		float churn = smoothstep(1.02 - COLOR.b, 1.25 - COLOR.b, a.r * 0.55 + b.r * 0.45 + 0.12) * step(0.01, COLOR.b);
 		float foam = clamp(max(max(lace * 0.9, roll * 0.85), churn), 0.0, 1.0);
 		c = mix(c, vec3(0.86, 1.0, 0.97), clamp(web + streak, 0.0, 0.75));
-		c = mix(c, vec3(0.97, 1.0, 0.99), foam);
+		c = mix(c, vec3(0.93, 0.96, 0.93), foam);
+		// a touch of earth in the turquoise, so that the sea belongs to the same picture as the land
+		c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.74, 1.04, 1.05), 0.32);
+		// rain: rings everywhere, and the light goes out of the water
+		if (wetness > 0.02 && fine_detail > 0.5) {
+			vec2 rq = p * 3.2; vec2 ri = floor(rq), rf = fract(rq) - 0.5;
+			float rh = fract(sin(dot(ri, vec2(12.9898, 78.233))) * 43758.5453);
+			float rt = fract(TIME * 1.1 + rh);
+			float rr = length(rf - (vec2(rh, fract(rh * 7.7)) - 0.5) * 0.4);
+			c += vec3(0.5) * smoothstep(0.05, 0.0, abs(rr - rt * 0.32)) * (1.0 - rt) * wetness;
+		}
+		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), wetness);
 		ALBEDO = c * dim;
 		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s)) + foam * 0.55 + web * 0.2, 0.0, 0.97);
 		ROUGHNESS = mix(0.09, 0.7, foam);
 		SPECULAR = 0.6;
+		// sun and lamp glints that catch the bloom
+		if (fine_detail > 0.5) {
+			float gl = texture(noise_tex, p * vec2(1.5, 2.1) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, p * vec2(1.9, 1.3) - TIME * vec2(0.017, 0.021)).r;
+			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.3, night_glow);
+		}
 	}
 }
