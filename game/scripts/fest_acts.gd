@@ -602,6 +602,71 @@ static func table(f: Festival, v: Festival.Venue, mats: Array, comms: Array, n: 
 		l.append_array(round_mat(c.x, c.y, 2.3 if big else 1.2, 0.62 if big else 0.9, 14 if big else 8, who, {"y": y if k == 0 else 0.0}))
 	return scene(f, v, comms, l.slice(0, n), things)
 
+const SPILL_MATS := 10   # at most so many mats are spread away from the hall
+const FEAST_OF := {"melayu": "feast_raya", "cina": "feast_cny", "india": "feast_deepavali", "kadazan": "feast_kaamatan", "iban": "feast_gawai"}
+
+## The hall holds only so many. Whoever of the feasting communities is still free once it is full sits down to eat on
+## mats spread elsewhere: before their place of worship, among their homes, at the market, by the palace gate.
+## Only villagers are seated here ("rest": nobody is made up to fill a mat). It begins a little after the hall's
+## feast, band and children's scenes, so that those find their people first.
+static func spill(f: Festival, comms: Array, mats: Array = []) -> Festival.Act:
+	var n := 0
+	for u: Agents.Unit in f.g.agents.folk:
+		if comms.has(u.comm) and f.at_leisure(u):
+			n += 1
+	if n < 3:
+		return null
+	var anchors: Array = []
+	for c: String in comms:
+		if int(f.g.comm.get(c, 0)) > 0 and f.g.find(Festival.FAITH[c]) != null:
+			anchors.append([f.gate_of(Festival.FAITH[c]), FEAST_OF[c]])
+	for k in 3:
+		var hs := f.homes(comms)
+		if hs.size() > k * 3:
+			anchors.append([f.g.door(hs[k * 3]), ""])
+	anchors.append([_market(f), ""])
+	anchors.append([gate(f, "istana"), ""])
+	var used: Array[Rect2] = []
+	var hv := f.hall()
+	used.append(Rect2(hv.o - Vector2(2, 2), Vector2(hv.w + 4, hv.d + 4)))
+	var list: Array = []
+	var left := mini(ceili(n / 7.0), SPILL_MATS)
+	var ak := 0
+	while left > 0 and ak < anchors.size() * 3:
+		var e: Array = anchors[ak % anchors.size()]
+		var near: Vector2 = e[0] + Vector2(0.0, 5.0 * (ak / anchors.size()))
+		ak += 1
+		var row := mini(left, 3)
+		var v: Festival.Venue = null
+		for tries in 4:
+			v = f.open_ground(1 + 2 * row, 3, near)
+			var r := Rect2(v.o - Vector2(0.5, 0.5), Vector2(v.w + 1, v.d + 1))
+			var clash := false
+			for o: Rect2 in used:
+				clash = clash or o.intersects(r)
+			for q in int(v.w * v.d):
+				clash = clash or not f.free_at(v.o + Vector2(q % int(v.w) + 0.5, q / int(v.w) + 0.5))
+			if not clash:
+				break
+			v = null
+			near += Vector2(4.0, 3.0).rotated(tries * 1.9)
+		if v == null:
+			continue
+		used.append(Rect2(v.o, Vector2(v.w, v.d)))
+		var l: Array = []
+		var things: Array = []
+		for q in row:
+			var id: String = mats[(list.size() + q) % mats.size()] if not mats.is_empty() else str(e[1])
+			if id == "":
+				id = FEAST_OF[comms[(list.size() + q) % comms.size()]]
+			var cx := 1.5 + q * 2.0
+			things.append([ModelsFest.mesh(id), cx, 1.5, 0.0])
+			l.append_array(round_mat(cx, 1.5, 1.2, 0.9, 7, ["rest"]))
+		var a := scene(f, v, comms, l, things)
+		list.append(a)
+		left -= row
+	return many(list)
+
 ## One mat before each of the first few homes; hosts, guests of the other communities, a child or two.
 static func open_houses(f: Festival, comms: Array, mesh_id: String, n: int, seats := 6, extra := Callable()) -> Festival.Act:
 	var hs := f.yards(comms)
@@ -768,6 +833,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.11, 0.46, func() -> Festival.Act: return open_houses(f, c, "feast_raya", 3, 7, elder_pairs(c, 2)), "show"],
 				[0.24, 0.44, func() -> Festival.Act: return play(f, c), "play"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, h, ["feast_raya", "feast_raya"], c, 16), "main"],
+				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
 				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["rebana_sit", "flute", "rebana_sit"])), "band"],
 				[0.5, 0.62, func() -> Festival.Act: return children(f, c, "sparkler", 6), "kids"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "raya"), "fw"]]
@@ -779,6 +845,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.08, 0.155, func() -> Festival.Act: return open_houses(f, c, "feast_cny", 2, 4, elder_pairs(c, 2, "ang_pow")), "main"],
 				[0.16, 0.44, func() -> Festival.Act: return lion_round(f), "main"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, h, ["feast_cny", "feast_cny"], c, 16), "main"],
+				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
 				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["erhu", "flute"])), "band"],
 				[0.5, 0.62, func() -> Festival.Act: return children(f, c, "sparkler", 6), "kids"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "cny"), "fw"]]
@@ -812,6 +879,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.11, 0.46, func() -> Festival.Act: return open_houses(f, c, "feast_deepavali", 3, 7, elder_pairs(c, 2)), "main"],
 				[0.24, 0.44, func() -> Festival.Act: return dance(f, h, "kolattam", c, 6), "show"],
 				[0.46, 0.64, func() -> Festival.Act: return dance(f, h, "kolattam", c, 8, 8), "main"],
+				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
 				[0.47, 0.62, func() -> Festival.Act: return children(f, c, "sparkler", 8), "kids"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "deepavali"), "fw"]]
 		"kaamatan":
@@ -821,6 +889,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.09, 0.46, func() -> Festival.Act: return harvest_march(f), "main"],
 				[0.2, 0.44, func() -> Festival.Act: return buffalo(f, c), "play"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, h, ["feast_kaamatan", "feast_kaamatan"], c, 16), "main"],
+				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
 				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["gong_beat", "drum_stand", "tuak_toast"])), "band"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "kaamatan"), "fw"]]
 		"gawai":
@@ -831,6 +900,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.1, 0.45, func() -> Festival.Act: return dance(f, h, "ngajat", c, 6, 8), "main"],
 				[0.22, 0.44, func() -> Festival.Act: return roosters(f, c), "play"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, h, ["feast_gawai", "feast_gawai"], c, 16), "main"],
+				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
 				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["sape", "gong_beat", "tuak_toast"])), "band"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "gawai"), "fw"]]
 		"haji":
@@ -852,6 +922,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.4, 0.46, func() -> Festival.Act: return lions_at_hall(f, 2) if _has(f, "cina") else dance(f, h, "joget", Festival.ALL, 6, 12), "main"],
 				[0.2, 0.45, func() -> Festival.Act: return play(f, Festival.ALL), "play"],
 				[0.46, 0.65, func() -> Festival.Act: return table(f, h, ["long_feast", "long_feast"], Festival.ALL, 28), "main"],
+				[0.505, 0.65, func() -> Festival.Act: return spill(f, Festival.ALL), "spill"],
 				[0.47, 0.65, func() -> Festival.Act: return scene(f, h, Festival.ALL, band(h, ["kompang", "flute", "gong_beat"], "any") + onlookers(h, 9, "any", 0, "fireworks_watch")), "band"],
 				[0.52, 0.64, func() -> Festival.Act: return sky_show(f, "raya"), "fw"]]
 	return []

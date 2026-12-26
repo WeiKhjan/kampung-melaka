@@ -751,7 +751,7 @@ func _survey(dt: float) -> void:
 					continue
 				var r := sqrt(q)
 				if r < 0.01:
-					d = Vector2(sin(u.serial), cos(u.serial))
+					d = Vector2(sin(u.serial * 2.4), cos(u.serial * 2.4))   # all round, not in a heap
 					r = 0.01
 				var share := 1.0 if m.vel < 0.05 else 0.6
 				if u.vel > 0.05:   # to the side, not backwards
@@ -1480,7 +1480,7 @@ func _spot_of(b: Game.Bld, u: Unit) -> Vector2:
 			if u.face == Vector2.ZERO and q.turn:
 				u.face = _dir(b, q.face)
 			return _world(b, q.x, q.z)
-	return _world(b, b.w() * 0.5, b.d() - 0.2)
+	return _world(b, b.plan().x * 0.5, b.plan().y - 0.2)   # tools
 
 ## Woodcutters: walk to the nearest trees at the jungle's edge, cut a load, carry it to storage, come back.
 func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
@@ -2370,7 +2370,7 @@ func _set_lying(u: Unit, on: bool) -> void:
 ## A point of a building's own frame (x toward +x, z toward the front) on the map.
 func _world(b: Game.Bld, x: float, z: float) -> Vector2:
 	var half := Vector2(b.w() * 0.5, b.d() * 0.5)
-	var o := Vector2(x, z) - half
+	var o := Vector2(x, z) - b.plan() * 0.5   # tools: a turned building keeps its own plan
 	var cs := cos(b.rot)
 	var sn := sin(b.rot)
 	return Vector2(b.i, b.j) + half + Vector2(o.x * cs + o.y * sn, -o.x * sn + o.y * cs)

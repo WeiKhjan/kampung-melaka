@@ -156,6 +156,8 @@ func _ready() -> void:
 			return
 		if arg("bench") != "":
 			await Review.bench(self, float(arg("bench")))
+			if arg("weigh") != "":
+				Review.weigh(self)
 			get_tree().quit()
 			return
 		RenderingServer.render_loop_enabled = true
@@ -351,7 +353,7 @@ func _on_tap(sp: Vector2) -> void:
 		var p2 := p + rig.dir() * (0.9 / rig.dir().y)
 		var t2 := Vector2i(int(floor(p2.x)), int(floor(p2.z)))
 		var b2: Game.Bld = game.occ.get(t2, null)
-		if b2 != null and b2.id not in ["jalan", "sawah", "taman"]:
+		if b2 != null and b2.id not in ["jalan", "sawah", "taman"] and not D.is_decor(b2.id):   # tools: decorations are low
 			b = b2
 	if b != null:
 		sfx.play("tap")

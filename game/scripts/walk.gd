@@ -271,11 +271,13 @@ func _duck(dt: float) -> void:
 				var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 				if c.distance_squared_to(p0) > 64.0:
 					continue
-				var r := Rect2(b.i, b.j, b.w(), b.d())
+				var bx := b.mesh.mesh.get_aabb()   # eaves and palm fronds reach out over the neighbours
+				var out := maxf(maxf(-bx.position.x, bx.end.x - b.w()), maxf(-bx.position.z, bx.end.z - b.d())) if absf(sin(b.rot)) < 0.1 else 0.3
+				var r := Rect2(b.i, b.j, b.w(), b.d()).grow(clampf(out, 0.0, 1.5))
 				if r.grow(reach).has_point(p0):
 					_down[b] = true
 					continue
-				var top := b.mesh.mesh.get_aabb().end.y
+				var top := bx.end.y
 				for q in 5:
 					var from := p0 + side * (q - 2) * 0.5 * (reach + 0.2)
 					var s := _enter(r, from, dir)
@@ -311,59 +313,47 @@ func _wear(b: Game.Bld, yes: bool) -> void:
 			if mi.get_surface_override_material(k) != over:
 				mi.set_surface_override_material(k, over)
 
-var _trees := {}             # tile -> [how tall its trees stand now, how tall they should]: those between the camera and us bow down
 var _trees_t := 0.0
+var _trees_on := false
 var _tall := {}              # mesh -> its box
 
+## Trees between the camera and us get the same round window as the houses do.
 func _part_trees(dt: float) -> void:
 	_trees_t -= dt
-	if _trees_t <= 0.0:
-		_trees_t = 0.25
-		for key: int in _trees:
-			_trees[key][1] = 1.0
-		if (mode == "follow" or mode == "walk") and who.node.visible and rig.zoom < 9.0:
-			var d := rig.dir()
-			var flat := Vector2(d.x, d.z)
-			var rise := d.y / flat.length()
-			var dir := flat.normalized()
-			var side := Vector2(-dir.y, dir.x)
-			var c := a._tile(who.pos)
-			for j in range(c.y - 2, c.y + 7):
-				for i in range(c.x - 2, c.x + 7):
-					var key := j * Terrain.N + i
-					if i < 0 or j < 0 or i >= Terrain.N or j >= Terrain.N or who.tree == Vector2i(i, j) or not g.terrain.tufts.has(key) or not _grown(i, j):
+	if _trees_t > 0.0:
+		return
+	_trees_t = 0.2
+	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0
+	if not on and (not _trees_on or _see_r > 0.0):   # (the window closes before the woods change back)
+		return
+	_trees_on = on
+	var want := {}
+	if on:
+		var d := rig.dir()
+		var flat := Vector2(d.x, d.z)
+		var rise := d.y / flat.length()
+		var dir := flat.normalized()
+		var side := Vector2(-dir.y, dir.x)
+		var c := a._tile(who.pos)
+		for j in range(maxi(c.y - 3, 0), mini(c.y + 9, Terrain.N)):
+			for i in range(maxi(c.x - 3, 0), mini(c.x + 9, Terrain.N)):
+				var key := j * Terrain.N + i
+				if not g.terrain.tufts.has(key) or not _grown(i, j):
+					continue
+				for e: Array in g.terrain.tufts[key]:
+					var mm: MultiMesh = e[0]
+					if want.has(mm) or mm.mesh == null:
 						continue
-					for e: Array in g.terrain.tufts[key]:
-						if (e[0] as MultiMesh).mesh == null:
-							continue
-						var xf: Transform3D = e[2]
-						var bx := _box((e[0] as MultiMesh).mesh)
-						var sc := xf.basis.get_scale()
-						var h := bx.end.y * sc.y
-						var r := maxf(bx.size.x, bx.size.z) * 0.5 * sc.x
-						var v := Vector2(xf.origin.x, xf.origin.z) - who.pos
-						var s := v.dot(dir)
-						if h > 0.5 and s > -0.1 and absf(v.dot(side)) < r * 0.85 + 0.2 and (s - r) * rise < h:
-							if not _trees.has(key):
-								_trees[key] = [1.0, 0.0]
-							_trees[key][1] = 0.12
-							break
-	for key: int in _trees.keys():
-		var t: Array = _trees[key]
-		if not _grown(key % Terrain.N, key / Terrain.N):
-			_trees.erase(key)   # felled or built over meanwhile: the land has seen to it
-			continue
-		if t[0] == t[1]:
-			if t[1] == 1.0:
-				_trees.erase(key)
-			continue
-		t[0] = move_toward(t[0], t[1], dt * 3.5)
-		for e: Array in g.terrain.tufts[key]:
-			var mm: MultiMesh = e[0]
-			if mm.mesh == null or _box(mm.mesh).end.y * (e[2] as Transform3D).basis.get_scale().y < 0.35:
-				continue
-			var xf: Transform3D = e[2]
-			mm.set_instance_transform(e[1], xf if t[0] == 1.0 else Transform3D(xf.basis.scaled(Vector3.ONE * float(t[0])), xf.origin))
+					var xf: Transform3D = e[2]
+					var bx := _box(mm.mesh)
+					var sc := xf.basis.get_scale()
+					var h := bx.end.y * sc.y + xf.origin.y
+					var r := maxf(bx.size.x, bx.size.z) * 0.6 * sc.x
+					var v := Vector2(xf.origin.x, xf.origin.z) - who.pos
+					var s := v.dot(dir)
+					if h > 0.4 and s > -r and absf(v.dot(side)) < r + 1.4 and (s - r) * rise < h + 0.6:
+						want[mm] = true
+	g.terrain.open_woods(want)
 
 func _box(m: Mesh) -> AABB:
 	if not _tall.has(m):
@@ -519,7 +509,7 @@ func local(b: Game.Bld, q: Vector2) -> Vector2:
 	var o := q - Vector2(b.i, b.j) - half
 	var cs := cos(b.rot)
 	var sn := sin(b.rot)
-	return half + Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)
+	return b.plan() * 0.5 + Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)   # tools: a turned building keeps its own plan
 
 # ---------- things to do ----------
 

@@ -7,6 +7,10 @@ static func _r(rng: RandomNumberGenerator, a: float, b: float) -> float:
 
 # ---------- plants: shared building blocks ----------
 
+## 1 = the full plant. n > 1 grows the same plant from every n-th leaf, each so much larger that the crown stays as
+## full: for forests seen from far away (Terrain swaps the meshes with the zoom).
+static var lean := 1
+
 ## Vertex colours reach the shader as linear values; this gamma makes a colour picked by eye look right when lit.
 static func _tone(c: Color) -> Color:
 	return Color(pow(c.r, 1.45), pow(c.g, 1.45), pow(c.b, 1.45))
@@ -85,7 +89,11 @@ static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal
 		var sz := size * _r(rng, 0.8, 1.25)
 		var p := c + d * rad * 0.96
 		var cc: Color = _vary(tone.call(p.y, d.y), rng, 0.17)
-		_leaf(b, p - down * sz * 0.45, p + down * sz * 0.6 + n * sz * _r(rng, 0.1, 0.42), n.cross(down) * sz * 0.31, n.lerp(Vector3.UP, 0.2), Color(cc.r * 0.66, cc.g * 0.68, cc.b * 0.7), cc.lightened(0.05))
+		var lift := _r(rng, 0.1, 0.42)
+		if k % lean > 0:
+			continue
+		sz *= 1.0 + (lean - 1) * 0.34
+		_leaf(b, p - down * sz * 0.45, p + down * sz * 0.6 + n * sz * lift / (1.0 + (lean - 1) * 0.34), n.cross(down) * sz * 0.31, n.lerp(Vector3.UP, 0.2), Color(cc.r * 0.66, cc.g * 0.68, cc.b * 0.7), cc.lightened(0.05))
 
 ## Feathered palm frond: an arched midrib with drooping leaflets on both sides.
 static func _feather(b: MB, o: Vector3, ry: float, length: float, rise: float, droop: float, wid: float, pairs: int, c0: Color, c1: Color, hang := 0.45, rib := true) -> void:
@@ -94,7 +102,7 @@ static func _feather(b: MB, o: Vector3, ry: float, length: float, rise: float, d
 	var at := func(t: float) -> Vector3:
 		return o + fwd * length * (t - 0.18 * t * t * droop) + Vector3.UP * length * (rise * t - droop * t * t)
 	var n0 := Vector3.UP
-	for k in pairs:
+	for k in range(0, pairs, lean):
 		var t := 0.14 + 0.86 * float(k) / pairs
 		var p: Vector3 = at.call(t)
 		var q: Vector3 = at.call(minf(t + 0.1, 1.0))
@@ -106,7 +114,7 @@ static func _feather(b: MB, o: Vector3, ry: float, length: float, rise: float, d
 		var cc := c0.lerp(c1, t)
 		for s: float in [-1.0, 1.0]:
 			var out := (side * s + ax * 0.75 - n0 * hang).normalized()
-			_leaf(b, p, p + out * w, ax * length * 0.62 / pairs, (n0 + side * s * 0.35 + fwd * 0.2).normalized(), cc.darkened(0.12), cc.lightened(0.04), 0.35)
+			_leaf(b, p, p + out * w, ax * length * 0.62 * lean / pairs, (n0 + side * s * 0.35 + fwd * 0.2).normalized(), cc.darkened(0.12), cc.lightened(0.04), 0.35)
 	if not rib:
 		return
 	# midrib with a pointed end leaflet
@@ -831,8 +839,8 @@ static func stumps(b: MB, rng: RandomNumberGenerator) -> void:
 ## Razor-edged limestone pinnacles in the spirit of Gunung Mulu: a crowd of grey blades standing out of the forest.
 ## The tallest gather in the middle of `area`; ground(x, z) gives the height they stand on.
 static func pinnacles(b: MB, rng: RandomNumberGenerator, area: Rect2, count: int, ground: Callable) -> void:
-	var pale := _g("e0dbce")
-	var grey := _g("aba79f")
+	var pale := _g("cdc7b9")
+	var grey := _g("9c988f")
 	var dark := _g("605f60")
 	for k in count:
 		var u := (k + rng.randf()) / count

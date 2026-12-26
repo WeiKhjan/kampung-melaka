@@ -23,8 +23,8 @@ static func install() -> void:
 	Anim.register("call_in", {"fn": _call_in, "len": 3.0, "face": "happy"})
 	Anim.register("lift_up", {"fn": _lift, "len": 1.0, "loop": false, "items": {"both": "@load"}, "face": "focus"})
 	Anim.register("set_down", {"fn": _set_down, "len": 1.0, "loop": false, "items": {"both": "@load"}, "face": "focus"})
-	Anim.register("carry_log", {"fn": _carry_log, "len": 0.68, "stride": 0.22, "rate_max": 2.3, "pace": 0.5, "items": {"shoulder": "log_shoulder"}})
-	Anim.register("rain_walk", {"fn": _rain_walk, "len": 0.6, "stride": 0.24, "rate_max": 2.5, "pace": 0.7, "items": {"r": "leaf_shade"}, "face": "focus"})
+	Anim.register("carry_log", {"fn": _carry_log, "len": 0.68, "stride": 0.22, "rate_max": 3.0, "pace": 0.5, "items": {"shoulder": "log_shoulder"}})
+	Anim.register("rain_walk", {"fn": _rain_walk, "len": 0.6, "stride": 0.24, "rate_max": 3.1, "pace": 0.7, "items": {"r": "leaf_shade"}, "face": "focus"})
 	Anim.register("shelter", {"fn": _shelter, "len": 8.0, "face": "calm"})
 	Anim.register("lamp_up", {"fn": _lamp_up, "len": 3.2, "items": {"r": "hand_lamp"}, "face": "calm"})
 
@@ -145,9 +145,10 @@ static func _tread(p: PackedVector3Array, r: Anim.Rig, s: float, duty: float, li
 
 ## A log over the right shoulder, the head tilted out of its way, the free arm swinging wide.
 static func _carry_log(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
-	var s := 0.05 * (0.82 if r.skirt else 1.0)
+	var q := AnimsCore._haste(r)
+	var s := lerpf(0.05, 0.084, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0)
 	AnimsCore._gait(p, r.ph * TAU, 0.0075, 0.008, 0.08, 0.06)
-	var a := _tread(p, r, s, 0.56, 0.027)
+	var a := _tread(p, r, s, lerpf(0.56, 0.4, q), 0.027 + q * 0.008)
 	p[J.LOAD_P] = Vector3(0, -cos(a * 2.0 - 1.4) * 0.005, 0)
 	p[J.LOAD_R] = Vector3(sin(a * 2.0 - 1.0) * 0.03 - 0.1, 0.05, 0)
 	Anim.hand(p, R, Vector3(-0.115, 0.335, 0.125), CHEST, 0.2)
@@ -157,9 +158,10 @@ static func _carry_log(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float)
 
 ## Hurrying through the rain with a leaf or an umbrella held over the head.
 static func _rain_walk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
-	var s := 0.066 * (0.8 if r.skirt else 1.0)
+	var q := AnimsCore._haste(r)
+	var s := lerpf(0.06, 0.09, q) * (lerpf(0.8, 0.86, q) if r.skirt else 1.0)
 	AnimsCore._gait(p, r.ph * TAU, 0.007, 0.006, 0.12, 0.16)
-	var a := _tread(p, r, s, 0.5, 0.036)
+	var a := _tread(p, r, s, lerpf(0.52, 0.38, q), 0.036)
 	Anim.hand(p, R, Vector3(-0.085, 0.385 + sin(a * 2.0) * 0.004, 0.1), CHEST, 0.35)
 	p[J.ITEM_R] = Vector3(-0.02 + sin(t * 2.0) * 0.03, 0, -0.06 if r.ids[0] == "leaf_shade" else -0.14)
 	Anim.arm(p, L, -cos(a) * 0.75, 0.16, 0.12, 0.9)

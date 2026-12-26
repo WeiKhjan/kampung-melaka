@@ -2067,7 +2067,7 @@ static func _taman(b: MB, rng: RandomNumberGenerator) -> void:
 	var pink := Color(0.98, 0.58, 0.7)
 	var gold := Color(1.0, 0.82, 0.26)
 	# lawn and ring path
-	b.cyl(0.97, 0.98, 0.018, 1.0, 0, 1.0, Color(0.45, 0.66, 0.3), MB.COL, 18, Vector3.ZERO, 0.0)
+	b.cyl(0.97, 0.98, 0.018, 1.0, 0, 1.0, Color(0.33, 0.44, 0.17), MB.COL, 26, Vector3.ZERO, 0.0)
 	b.cyl(0.56, 0.58, 0.026, 1.0, 0, 1.0, Color(0.86, 0.79, 0.64), MB.STONE, 16)
 	b.box(0.32, 0.027, 0.5, 1.0, 0, 1.74, Color(0.86, 0.79, 0.64), MB.STONE)
 	# pond with a rounded kerb, lotus pads and carp

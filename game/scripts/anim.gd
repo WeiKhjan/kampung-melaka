@@ -600,7 +600,8 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 				r.vel = lerpf(r.vel, v, minf(1.0, dt * 10.0))
 			var rate := 1.0 / r.length
 			if r.vel > 0.12:
-				rate = clampf(r.vel / r.stride, rate * 0.5, r.rate_max)
+				var sc := n.scale.y   # short legs take more steps
+				rate = clampf(r.vel / (r.stride * sc), rate * 0.5, r.rate_max * (1.0 + maxf(0.0, 1.0 - sc) * 0.9))
 			r.ph = fposmod(r.ph + rate * dt, 1.0)
 	else:
 		if r.vel > 0.0:

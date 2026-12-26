@@ -190,6 +190,11 @@ static func open(m: Node, what: String) -> void:
 			"sites": ui.show_sites(ui.show_title)
 			"town": ui.open_town()
 			"stores": ui.open_stores()
+			"orders", "orderchip":   # tools
+				for k in 3:
+					g.orders.ask()
+				if what == "orders":
+					ui.open_orders()
 			"feast", "year": ui.fui.open(what)  # fest
 			"contract": ui.open_contract()
 			"glyphs": ui.open_glyphs()
@@ -234,6 +239,138 @@ static func open(m: Node, what: String) -> void:
 	if what.begins_with("build:"):
 		ui.build_cat = what.substr(6)
 		ui.open_build()
+	if what.begins_with("decor"):   # tools: a little garden of joined pieces round the view; "decor:<group>" opens that shelf
+		decorate(m)
+		if ":" in what:
+			ui.build_cat = "decor"
+			ui.build_grp = what.get_slice(":", 1)
+			ui.open_build()
+	if what.begins_with("look:"):   # tools: placing look:<id>:<variant>:<turns>
+		ui.last_look[what.get_slice(":", 1)] = int(what.get_slice(":", 2))
+		ui.start_place(what.get_slice(":", 1))
+		for k in int(what.get_slice(":", 3)):
+			ui.turn_ghost()
+	if what == "ground":   # tools: moves and turns everything that can be, then looks whether the ground, the roads and the crews still agree
+		decorate(m)
+		var roads := g.count("jalan")
+		var gate := g.find("pintu_gerbang")
+		var over := g.under.size()
+		var crews := {}
+		for b in g.blds:
+			crews[b.uid] = b.workers
+		var moved := 0
+		var turned := 0
+		for b in g.blds.duplicate():
+			if b.id == "istana":
+				continue
+			var t: Vector2i = ui._nearest_ok(b.id, b.i + 3, b.j + 2, b, b.turn)
+			if g.can_place(b.id, t.x, t.y, b, b.turn) == "":
+				g.move(b, t.x, t.y, b.turn)
+				moved += 1
+			for k in 3:
+				if Game.can_turn(b.id) and g.turn(b):
+					turned += 1
+		var bad := 0
+		var seen := {}
+		for b in g.blds:
+			for q in b.w() * b.d():
+				var t := Vector2i(b.i + q % b.w(), b.j + q / b.w())
+				if g.under.get(t) == b:
+					continue
+				if seen.has(t) or g.occ.get(t) != b:
+					bad += 1
+					print("GROUND wrong at ", t, " ", b.id)
+				seen[t] = true
+			if crews.get(b.uid, b.workers) != b.workers:
+				print("GROUND crew of ", b.id, " was ", crews[b.uid], " is ", b.workers)
+		for t: Vector2i in g.occ:
+			if not seen.has(t):
+				bad += 1
+				print("GROUND ghost at ", t, " ", g.occ[t].id)
+		if gate != null:
+			g.demolish(gate)
+		print("GROUND moved %d turned %d wrong %d, roads %d -> %d, gates over roads %d -> %d" % [moved, turned, bad, roads, g.count("jalan"), over, g.under.size()])
+	if what in ["keep", "kept"]:   # tools: lays out decorations, turns, moves, orders and saves; "kept" (a new process, no --demo) prints what was loaded
+		if what == "keep":
+			decorate(m)
+			for id: String in ["kedai", "tukang", "kandang", "rumah"]:
+				var tb := g.find(id)
+				if tb != null:
+					print("TURN ", id, " ", g.turn(tb))
+			for k in 3:
+				g.orders.ask()
+			g.set_peace(false)
+			g.settled = true
+			g.save_game()
+		var ls: Array = []
+		for b in g.blds:
+			ls.append("%s %d %d,%d v%d t%d" % [b.id, b.lvl, b.i, b.j, b.variant, b.turn])
+		for t: Vector2i in g.under:
+			ls.append("under %s %s" % [str(t), g.under[t].id])
+		ls.sort()
+		print("KEPT n=%d peace=%s orders=%s beauty=%.1f hash=%d" % [ls.size(), g.peace, JSON.stringify(g.orders.to_save()), g.beauty, hash("\n".join(ls))])
+		for q: String in ls:
+			print("KEPT  ", q)
+	if what.begins_with("turnall"):   # tools: every building that can be turned is turned (turnall:<times>); later prints who is at their post
+		for b in g.blds.duplicate():
+			var ok := 0
+			for k in maxi(1, int(what.get_slice(":", 1))) if ":" in what else 1:
+				ok += 1 if g.turn(b) else 0
+			if ok == 0 and Game.can_turn(b.id):
+				print("TURN no room for ", b.id)
+		m.get_tree().create_timer(float(m.arg("settle", "60"))).timeout.connect(func() -> void:
+			var solid_doors := 0
+			for b in g.blds:
+				var t := g.agents._tile(g.door(b))
+				if g.grid.is_point_solid(t):
+					solid_doors += 1
+					print("TURN door shut: ", b.id, " ", b.turn)
+				if b.slots > 0:
+					var inside := 0
+					for u in g.agents.folk:
+						if u.work == b and u.state == "work" and Rect2(b.i, b.j, b.w(), b.d()).grow(0.7).has_point(u.pos):
+							inside += 1
+					print("TURN %s heading %d workers %d at post %d inside %d reason '%s'" % [b.id, b.turn, b.workers, b.active, inside, b.idle_reason])
+			print("TURN doors shut: ", solid_doors))
+	if what.begins_with("drag:"):   # tools: drag:<id> lays a row of it, as a finger would
+		_drag(m, what.substr(5))
+	if what.begins_with("turn:") and g.find(what.get_slice(":", 1)) == null:
+		print("TURN there is no ", what.get_slice(":", 1))
+	elif what.begins_with("turn:"):   # tools: turn:<id>:<times> turns a building where it stands, then its panel
+		var tb := g.find(what.get_slice(":", 1))
+		for k in int(what.get_slice(":", 2)):
+			print("TURN ", what, " ", g.turn(tb), " at ", tb.i, ",", tb.j, " heading ", tb.turn, " door ", g.door(tb))
+		m.rig.focus(tb.center())
+		if what.get_slice_count(":") > 3:
+			ui.open_info(tb)
+	if what.begins_with("story:"):   # tools: the culture card of a building
+		ui.open_info(g.find(what.substr(6)))
+		ui.open_culture(g.find(what.substr(6)))
+	if what == "tutplay":   # tools: does what each hint asks, one after the other, and prints how the hints go on
+		ui.tutor = Tutor.new(ui, true)
+		ui.tutor.step = 0
+		var said := func(when: String) -> void:
+			print("TUT %s: step %d '%s' on=%s saved=%d" % [when, ui.tutor.step, ui.tutor._key, ui.tutor.on, Prefs.tutor])
+		var acts: Array = [["start", func() -> void: pass], ["build open", func() -> void: ui.open_build()], ["paddy chosen", func() -> void: ui.start_place("sawah")],
+			["paddy placed", func() -> void: ui.confirm_place()], ["placing ended", func() -> void: ui.cancel_place()], ["reward taken", func() -> void: g.claim_quest()],
+			["house built", func() -> void:
+				ui.start_place("rumah")
+				ui.confirm_place()
+				ui.cancel_place()], ["field opened", func() -> void: ui.open_info(g.find("sawah"))], ["read a while", func() -> void: pass], ["closed", func() -> void: ui.close_sheet()],
+			["path laid", func() -> void:
+				ui.start_place("jalan")
+				ui.confirm_place()
+				ui.cancel_place()], ["faster", func() -> void: ui.speed_btn.pressed.emit()], ["villager", func() -> void: m.walk.open(g.agents.folk[0])], ["end", func() -> void: pass]]
+		for e: Array in acts:
+			(e[1] as Callable).call()
+			await m.get_tree().create_timer(4.5, true, false, true).timeout
+			said.call(e[0])
+	if what.begins_with("tut:"):   # tools: one of the first-minutes hints, 0..6
+		ui.tutor = Tutor.new(ui, true)
+		ui.tutor.step = int(what.get_slice(":", 1))
+		ui.tutor._rest = 0.0
+		if what.get_slice_count(":") > 2:
+			open(m, what.get_slice(":", 2) + (":" + what.get_slice(":", 3) if what.get_slice_count(":") > 3 else ""))
 	if what.begins_with("card:"):   # the description card of a building
 		ui.open_info(g.find(what.substr(5)))
 		ui._info_card(g.find(what.substr(5)))
@@ -261,6 +398,68 @@ static func open(m: Node, what: String) -> void:
 		m.get_tree().create_timer(0.1).timeout.connect(func() -> void: m.get_window().size = Vector2i(sz.y, sz.x))
 	if m.arg("lazy") == "":
 		ui.thumbs.flush()   # screenshots do not wait for pictures to be drawn in the background (--lazy=1: they do)
+
+## tools: a finger drags a row of six pieces.
+static func _drag(m: Node, id: String) -> void:
+	var ui: UI = m.ui
+	ui.start_place(id)
+	var before: int = m.game.count(id)
+	var t0 := Vector2i(ui.placing["i"], ui.placing["j"])
+	for k in 15:
+		var ev: InputEvent
+		if k in [0, 14]:
+			ev = InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = k == 0
+		else:
+			ev = InputEventMouseMotion.new()
+		ev.position = m.rig.screen_of(Vector3(t0.x + 0.5 + clampf((k - 1) * 0.5, 0.0, 6.0), 0.0, t0.y + 0.5))
+		ui._unhandled_input(ev)
+	print("DRAG %s from %s: %d -> %d" % [id, str(t0), before, m.game.count(id)])
+
+## tools: a fenced garden with a gate, a path, an archway over a road and one of every other piece, on free ground near the view.
+static func decorate(m: Node) -> void:
+	var g: Game = m.game
+	var at := Vector2i(-1, -1)
+	var bd := 1e9
+	for j in range(1, Terrain.N - 9):
+		for i in range(1, Terrain.N - 9):
+			var ok := true
+			for q in 81:
+				ok = ok and g.can_place("pokok", i + q % 9, j + q / 9) == ""
+			var d: float = Vector2(i + 4.5, j + 4.5).distance_to(Vector2(m.rig.target.x, m.rig.target.z))
+			if ok and d < bd:
+				bd = d
+				at = Vector2i(i, j)
+	if at.x < 0:
+		print("DECOR no room")
+		return
+	var put_ := func(id: String, x: int, y: int, v := 0, t := 0) -> void:
+		if g.can_place(id, at.x + x, at.y + y, null, t) == "":
+			g.place(id, at.x + x, at.y + y, true, v, t)
+	for k in 9:
+		put_.call("pagar", k, 0, 0)
+		put_.call("pagar", 0, k, 1)
+		if k != 4:
+			put_.call("pagar", k, 8, 3)
+			put_.call("pagar", 8, k, 2)
+	put_.call("gate", 4, 8, 1)
+	for k in range(4, 8):
+		put_.call("laluan", 4, k, 2)
+	for k in range(4, 9):
+		put_.call("jalan", k, 4)
+	put_.call("pintu_gerbang", 7, 4, 1, 1)
+	put_.call("taman_batu", 1, 1)
+	put_.call("kereta_lembu", 3, 1, 0, 1)
+	put_.call("perahu", 4, 1)
+	var rest: Array = ["bunga", "pokok", "lampu", "bangku", "kolam", "pasu", "tugu_keris", "singa_batu", "kolam_rangoli", "wau", "unggun", "gerai", "tugu_kancil"]
+	for y in [6, 3, 2, 7, 5]:
+		for x in [1, 2, 3, 5, 6, 7]:
+			if not rest.is_empty() and not g.occ.has(at + Vector2i(x, y)):
+				put_.call(rest.pop_front(), x, y, (x + y) % 2)
+	m.rig.target = Vector3(at.x + 4.5, 0, at.y + 4.5)
+	m.rig._has_goal = false
+	print("DECOR at %s pieces %d beauty %.1f fun %.2f" % [str(at), g.blds.size(), g.beauty, float(g.needs["fun"])])
 
 static func state(m: Node) -> String:
 	var g: Game = m.game
@@ -294,7 +493,7 @@ static func state(m: Node) -> String:
 	var tail := " comm=%s happy=%d needs=%s harmony=%d sick=%d armed=%d/%d land=%d" % [",".join(cm), int(g.happy), ",".join(nd), g.harmony, g.sick, g.armed, g.troops, open_land]
 	var none: PackedStringArray = []   # the kinds of building this kampung does not have (yet)
 	for id: String in D.ORDER:
-		if g.count(id) == 0:
+		if g.count(id) == 0 and not D.B[id].has("grp"):   # (the decorations are a matter of taste)
 			none.append(id)
 	tail += " unbuilt=%s" % ("-" if none.is_empty() else ",".join(none))
 	if m.arg("where") != "":   # where everything stands, for aiming the camera
@@ -877,6 +1076,9 @@ static func bot(m: Node, dt: float) -> void:
 							g.do_deal(k)
 				elif spare.call(give) and spare_later(g, ist, give):   # never sell what the goal or the next palace needs
 					g.do_deal(k)
+	for o: Dictionary in g.orders.open.duplicate():
+		if spare.call({o["r"]: o["n"]}) and spare_later(g, ist, {o["r"]: o["n"]}):
+			g.orders.fill(o)
 	# upgrades: the palace first, then whatever leaves the goal affordable (lumber camps before the rest)
 	if g.upgrade_reason(ist) == "":
 		g.upgrade(ist)

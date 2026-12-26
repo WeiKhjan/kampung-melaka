@@ -21,7 +21,8 @@ class Bld:
 	var i := 0
 	var j := 0
 	var rot := 0.0
-	var variant := 0
+	var turn := 0             # quarter turns the player has given it (0..3); waterside buildings turn by themselves instead
+	var variant := 0          # the look; for pieces that join up, their neighbours are packed above it (ModelsDecor.pack)
 	var prog := 0.0
 	var workers := 0          # villagers the player has put to work here
 	var slots := 0            # worker places at this level
@@ -49,10 +50,12 @@ class Bld:
 	var pop_t := 1.0
 	var cd := 0.0
 	var boost := 0.0
-	func w() -> int:
-		return D.B[id]["w"]
+	func w() -> int:          # tiles taken on the map, along x and z
+		return D.B[id]["w"] if turn % 2 == 0 else D.B[id]["d"]
 	func d() -> int:
-		return D.B[id]["d"]
+		return D.B[id]["d"] if turn % 2 == 0 else D.B[id]["w"]
+	func plan() -> Vector2:   # the same in the building's own frame, however it is turned
+		return Vector2(D.B[id]["w"], D.B[id]["d"])
 	func center() -> Vector3:
 		return Vector3(i + w() * 0.5, 0, j + d() * 0.5)
 
@@ -61,11 +64,15 @@ var sky: DaySky
 var agents: Agents
 var fest: Festival   # the calendar and its stage  # fest
 var grid := AStarGrid2D.new()
+var orders := Orders.new(self)   # what people ask for now and then
 
 var res := {}
 var cap := 250
 var blds: Array[Bld] = []
 var occ := {}
+var under := {}               # Vector2i -> the path that runs on beneath a gate or an archway
+var beauty := 0.0             # what the decorations are worth together (D.B "beauty")
+var peace := false            # peaceful (the player's choice in the settings): never any raids or tigers
 var next_uid := 1
 var pop := 4
 var pop_cap := 0
@@ -169,6 +176,9 @@ func new_game() -> void:
 		_remove_node(b)
 	blds.clear()
 	occ.clear()
+	under.clear()
+	peace = D.PEACE_DEFAULT
+	orders.clear()
 	res = {"padi": 80.0, "ikan": 20.0, "daging": 0.0, "kayu": 120.0, "rempah": 0.0, "emas": 40.0}
 	for r: String in D.RES:   # every resource in data.gd exists in the stores
 		if not res.has(r):
@@ -238,12 +248,22 @@ func door(b: Bld) -> Vector2:
 	var w := b.w()
 	var d := b.d()
 	var cands: Array[Vector2] = []
-	if D.B[b.id].has("door"):
+	if b.turn > 0:   # turned by the player: the same doors, carried round with it
+		var pl := b.plan()
+		var own: Array[Vector2] = []
+		if D.B[b.id].has("door"):
+			own.append(Vector2(D.B[b.id]["door"][0], D.B[b.id]["door"][1]))
+		if b.id == "kedai":
+			own.append(Vector2(pl.x + 0.45, pl.y * 0.5))
+		own.append_array([Vector2(pl.x * 0.5, pl.y + 0.45), Vector2(pl.x + 0.45, pl.y * 0.5), Vector2(-0.45, pl.y * 0.5), Vector2(pl.x * 0.5, -0.45)])
+		for q in own:
+			cands.append(agents._world(b, q.x, q.y))
+	elif D.B[b.id].has("door"):
 		var dr: Array = D.B[b.id]["door"]
 		cands.append(Vector2(b.i + float(dr[0]), b.j + float(dr[1])))
-	if b.id == "kedai":
+	if b.id == "kedai" and b.turn == 0:
 		cands.append(Vector2(b.i + w + 0.45, b.j + d * 0.5))
-	if b.rot != 0.0:
+	if b.rot != 0.0 and b.turn == 0:
 		cands.append(Vector2(b.i + w * 0.5, b.j - 0.45))
 		cands.append(Vector2(b.i + w + 0.45, b.j + d * 0.5))
 	cands.append(Vector2(b.i + w * 0.5, b.j + d + 0.45))
@@ -260,18 +280,30 @@ func is_solid(t: Vector2i) -> bool:
 	if not occ.has(t):
 		return false
 	var b: Bld = occ[t]
-	return b.id != "jalan" and b.id != "sawah"
+	return b.id != "jalan" and b.id != "sawah" and not D.passable(b.id)
 
-func can_place(id: String, i: int, j: int, ignore: Bld = null) -> String:
+## The path on a tile, also where it runs on beneath a gate or an archway (null if there is none).
+func road_at(t: Vector2i) -> Bld:
+	var b: Bld = under.get(t, occ.get(t, null))
+	return b if b != null and b.id == "jalan" else null
+
+## Tiles a building takes with so many quarter turns.
+static func size_of(id: String, turn: int) -> Vector2i:
 	var sz := D.size(id)
+	return sz if turn % 2 == 0 else Vector2i(sz.y, sz.x)
+
+func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> String:
+	var sz := size_of(id, turn)
 	var def: Dictionary = D.B[id]
 	if def.get("ore", false):
 		return "" if ore_ok(i, j, ignore) else "need_ore"
 	for dj in sz.y:
 		for di in sz.x:
 			var t := Vector2i(i + di, j + dj)
-			if not (road_ok(t.x, t.y) if id == "jalan" else terrain.buildable(t.x, t.y)):
+			if not (road_ok(t.x, t.y) if (id == "jalan" or id == "laluan" or D.spans(id)) else terrain.buildable(t.x, t.y)):
 				return "cant_place"
+			if D.spans(id) and occ.has(t) and occ[t].id == "jalan":
+				continue   # a gate or an archway may stand over a path
 			if occ.has(t) and occ[t] != ignore:
 				return "cant_place"
 	if def.get("water", false):
@@ -293,34 +325,46 @@ func can_build(id: String) -> String:
 		return L.t("not_enough")
 	return ""
 
-func place(id: String, i: int, j: int, free := false) -> Bld:
+func place(id: String, i: int, j: int, free := false, variant := -1, turn := 0) -> Bld:
 	var b := Bld.new()
 	b.uid = next_uid
 	next_uid += 1
 	b.id = id
 	b.i = i
 	b.j = j
-	b.variant = int(D.B[id].get("variant", b.uid % 3))
+	b.turn = turn
+	b.variant = variant if variant >= 0 else (0 if D.is_decor(id) else int(D.B[id].get("variant", b.uid % 3)))
 	if not free:
 		pay(D.cost(id, 0))
 	_seat(b)
 	blds.append(b)
 	_make_node(b)
 	if not loading:
+		_rejoin(b)
 		b.pop_t = 0.0
 		# a new work site takes idle villagers straight away; the player can change it afterwards
 		b.workers = mini(D.slots(id, b.lvl), free_pop)
 		recompute()
-		if not free and id != "jalan":
+		if not free and id != "jalan" and not D.is_decor(id):   # (a dozen flower beds need no dozen messages)
 			toast.emit(L.t("built", [L.t("b_" + id)]), 0)
+			if (id == "menara" or id == "gelanggang") and not peace and count("menara") + count("gelanggang") == 1:
+				toast.emit(L.t("guard_on"), 1)   # from now on tigers and pirates may come
 		_unlock_heroes()
 		_greet_communities()
 	return b
 
 func _seat(b: Bld) -> void:
+	b.rot = b.turn * PI * 0.5
 	for dj in b.d():
 		for di in b.w():
-			occ[Vector2i(b.i + di, b.j + dj)] = b
+			var t := Vector2i(b.i + di, b.j + dj)
+			var was: Bld = occ.get(t, null)
+			if b.id == "jalan" and was != null and D.spans(was.id):   # (a save may list the gate before its path)
+				under[t] = b
+			else:
+				if D.spans(b.id) and was != null and was.id == "jalan":
+					under[t] = was
+				occ[t] = b
 			terrain.set_tufts(b.i + di, b.j + dj, false)
 	if D.B[b.id].get("water", false):
 		var dir := terrain.near_water(b.i, b.j, b.w(), b.d())
@@ -331,26 +375,36 @@ func _seat(b: Bld) -> void:
 func _unseat(b: Bld) -> void:
 	for dj in b.d():
 		for di in b.w():
-			occ.erase(Vector2i(b.i + di, b.j + dj))
-			terrain.set_tufts(b.i + di, b.j + dj, true)
+			var t := Vector2i(b.i + di, b.j + dj)
+			if under.get(t, null) == b:
+				under.erase(t)
+				continue
+			occ.erase(t)
+			if under.has(t):
+				occ[t] = under[t]
+				under.erase(t)
+			else:
+				terrain.set_tufts(t.x, t.y, true)
 	if D.B[b.id].get("ore", false):
 		terrain.set_deposit_used(b.i, b.j, false)
 
 func _make_node(b: Bld) -> void:
 	if b.node:
 		b.node.queue_free()
+	# the node's own frame is the building's (origin at the corner of its plan), so whatever hangs on it turns with it
+	var plan := b.plan()
+	var flat := b.id == "jalan" or D.flat(b.id)
 	b.node = Node3D.new()
-	b.node.position = Vector3(b.i, 0, b.j)
-	var pivot := Node3D.new()
-	pivot.position = Vector3(b.w() * 0.5, 0, b.d() * 0.5)
-	pivot.rotation.y = b.rot
-	b.node.add_child(pivot)
+	b.node.rotation.y = b.rot
+	b.node.position = b.center() - Basis(Vector3.UP, b.rot) * Vector3(plan.x * 0.5, 0, plan.y * 0.5)
 	b.mesh = MeshInstance3D.new()
+	if D.joins(b.id):
+		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))
 	b.mesh.mesh = Models.mesh(b.id, b.lvl, b.variant)
-	b.mesh.position = Vector3(-b.w() * 0.5, 0.005 if b.id == "jalan" else 0.0, -b.d() * 0.5)
-	if b.id == "jalan":
+	b.mesh.position = Vector3(0, 0.005 if flat else 0.0, 0)
+	if flat:
 		b.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pivot.add_child(b.mesh)
+	b.node.add_child(b.mesh)
 	b.rice = null
 	b.rice_stage = -1
 	if b.id == "sawah":
@@ -365,27 +419,27 @@ func _make_node(b: Bld) -> void:
 		b.rice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(b.rice)
 	# contact shade: buildings on land sit in a soft dark patch instead of floating on the grass
-	if not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"]:
+	if not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id):
 		var cs := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
-		pm.size = Vector2(b.w() + 1.1, b.d() + 1.1)
+		pm.size = plan + Vector2(1.1, 1.1)
 		var cm := ShaderMaterial.new()
 		cm.shader = _contact_shader()
-		cm.set_shader_parameter("half_size", Vector2(b.w() * 0.5, b.d() * 0.5))
+		cm.set_shader_parameter("half_size", plan * 0.5)
 		cm.render_priority = -1
 		pm.material = cm
 		cs.mesh = pm
-		cs.position = Vector3(b.w() * 0.5, 0.012, b.d() * 0.5)
+		cs.position = Vector3(plan.x * 0.5, 0.012, plan.y * 0.5)
 		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(cs)
 	var glow: float = {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
 		"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8,
-		"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}.get(b.id, 0.0)
+		"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}.get(b.id, ModelsDecor.CATALOGUE.get(b.id, {}).get("glow", 0.0))
 	if glow > 0.0:
 		var pool := MeshInstance3D.new()
 		pool.mesh = _pool_mesh()
 		pool.scale = Vector3(glow * 2.0, 1.0, glow * 2.0)
-		pool.position = Vector3(b.w() * 0.5, 0.03, b.d() * 0.5)
+		pool.position = Vector3(plan.x * 0.5, 0.03, plan.y * 0.5)
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(pool)
 	add_child(b.node)
@@ -406,6 +460,33 @@ static func _pool_mesh() -> PlaneMesh:
 		m.shader = load("res://shaders/pool.gdshader")
 		_pool.material = m
 	return _pool
+
+# --- pieces that join their neighbours (fences, gates, garden paths) ---
+
+const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]   # mask bits 1 N, 2 E, 4 S, 8 W
+
+func join_mask(id: String, i: int, j: int) -> int:
+	var m := 0
+	for k in 4:
+		var t: Vector2i = Vector2i(i, j) + SIDES[k]
+		var o: Bld = occ.get(t, null)
+		if o != null and D.joined(id, o.id) or (id == "laluan" and road_at(t) != null):
+			m |= 1 << k
+	return m
+
+## After something has come, gone or moved: the joining pieces on and around its tiles take the shape that fits.
+func _rejoin(b: Bld) -> void:
+	for dj in range(-1, b.d() + 1):
+		for di in range(-1, b.w() + 1):
+			_refit(occ.get(Vector2i(b.i + di, b.j + dj), null))
+
+func _refit(o: Bld) -> void:
+	if o == null or not D.joins(o.id) or o.mesh == null:
+		return
+	var v := ModelsDecor.pack(o.variant, join_mask(o.id, o.i, o.j))
+	if v != o.variant:
+		o.variant = v
+		o.mesh.mesh = Models.mesh(o.id, o.lvl, v)
 
 func _remove_node(b: Bld) -> void:
 	if b.node:
@@ -524,20 +605,66 @@ func demolish(b: Bld) -> void:
 	_unseat(b)
 	_remove_node(b)
 	blds.erase(b)
-	toast.emit(L.t("removed", [L.t("b_" + b.id)]), 0)
+	_rejoin(b)
+	if not D.is_decor(b.id):
+		toast.emit(L.t("removed", [L.t("b_" + b.id)]), 0)
 	recompute()
 
-func move(b: Bld, i: int, j: int) -> bool:
-	if can_place(b.id, i, j, b) != "":
+func move(b: Bld, i: int, j: int, turn := -1) -> bool:
+	if turn < 0:
+		turn = b.turn
+	if can_place(b.id, i, j, b, turn) != "":
 		return false
 	_unseat(b)
+	_rejoin(b)
 	b.i = i
 	b.j = j
+	b.turn = turn
 	_seat(b)
 	_make_node(b)
+	_rejoin(b)
 	b.pop_t = 0.0
+	b.tree = Vector2i(-1, -1)
 	recompute()
+	_resettle_folk(b)
 	return true
+
+## May the player turn this building? Not the waterside ones (they face the water), nor what looks the same all round
+## or joins its neighbours, nor the palace, which stays where it is.
+static func can_turn(id: String) -> bool:
+	return not (D.B[id].get("water", false) or D.joins(id) or id in ["istana", "sawah", "jalan", "perigi", "kelapa", "pelita"])
+
+## A quarter turn where it stands. A long building may shift a tile to fit, and failing that turns right round.
+func turn(b: Bld) -> bool:
+	if not can_turn(b.id):
+		return false
+	for q in 3:
+		var n := (b.turn + 1 + q) % 4
+		for o: Vector2i in [Vector2i.ZERO, Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			if (q == 1 or b.plan().x == b.plan().y) and o != Vector2i.ZERO:
+				continue
+			if move(b, b.i + o.x, b.j + o.y, n):
+				return true
+	return false
+
+## The building has moved under its people: whoever works or sits there walks over to the new place, and nobody is left standing
+## inside a wall.
+func _resettle_folk(b: Bld) -> void:
+	if agents == null:
+		return
+	for u in agents.folk:
+		if u.work == b and u.ill <= 0.0 and u.state in ["work", "work_walk", "to_work"]:
+			agents._hire(u, b)
+		elif u.visit == b:
+			agents._leave_place(u)
+			if u.ill <= 0.0:
+				u.state = "idle"
+				u.timer = 0.3
+	var tiles: Array[Vector2i] = []
+	for dj in b.d():
+		for di in b.w():
+			tiles.append(Vector2i(b.i + di, b.j + dj))
+	agents.unstick(tiles)
 
 # ---------- derived state ----------
 
@@ -548,6 +675,7 @@ func recompute(layout := true) -> void:
 	cap = 250
 	troop_cap = 0
 	seri = 0
+	beauty = 0.0
 	if layout:
 		_refresh_grid()
 	_refresh_effects()
@@ -564,6 +692,7 @@ func recompute(layout := true) -> void:
 			troop_cap += int((def["troops"] as Array)[b.lvl])
 		if def.has("seri"):
 			seri += int(def["seri"]) * b.lvl
+		beauty += float(def.get("beauty", 0.0))
 		if b.id == "perigi":
 			perigi.append(b)
 		if b.id == "istana":
@@ -743,8 +872,11 @@ func food_days() -> float:
 const GRASS_W := 2.2   # path-finding weight of open ground; a level-3 path weighs 1.0
 
 func speed_at(p: Vector2) -> float:
-	var b: Bld = occ.get(Vector2i(int(floor(p.x)), int(floor(p.y))), null)
-	return float(D.ROAD_SPEED[b.lvl]) if b != null and b.id == "jalan" else 1.0
+	var t := Vector2i(int(floor(p.x)), int(floor(p.y)))
+	var b := road_at(t)
+	if b != null:
+		return float(D.ROAD_SPEED[b.lvl])
+	return D.PATH_SPEED if occ.has(t) and occ[t].id == "laluan" else 1.0
 
 func _refresh_grid() -> void:
 	for jj in Terrain.N:
@@ -798,8 +930,7 @@ func _by_road(b: Bld) -> bool:
 			var edge_j := dj == -1 or dj == b.d()
 			if edge_i == edge_j:
 				continue   # inside the footprint, or a corner
-			var o: Bld = occ.get(Vector2i(b.i + di, b.j + dj), null)
-			if o != null and o.id == "jalan":
+			if road_at(Vector2i(b.i + di, b.j + dj)) != null:
 				return true
 	return false
 
@@ -1312,7 +1443,7 @@ func train_cost() -> Dictionary:
 func quest_progress() -> Array:
 	if quest >= D.QUESTS.size():
 		return [1, 1]
-	var q: Array = D.QUESTS[quest]
+	var q := quest_def()
 	var cur := 0
 	match q[1]:
 		"build": cur = count(q[2])
@@ -1337,7 +1468,7 @@ func quest_progress() -> Array:
 func claim_quest() -> void:
 	if not quest_ok or quest >= D.QUESTS.size():
 		return
-	var rew: Dictionary = (D.QUESTS[quest] as Array)[4]
+	var rew: Dictionary = quest_def()[4]
 	var ist := find("istana")
 	for k: String in rew:
 		res[k] = float(res[k]) + float(rew[k])
@@ -1400,8 +1531,8 @@ func _step(dt: float) -> void:
 		day += 1
 		_new_day()
 		changed.emit()
-	if night and not was_night:
-		if (istana_lvl() >= 2 or find("gelanggang") != null) and (quest_id() == "q_tiger" or randf() < float(Terrain.site()["tiger"])):
+	if night and not was_night and not calm():
+		if (quest_id() == "q_tiger" or randf() < float(Terrain.site()["tiger"])):
 			tiger_cd = randf_range(6.0, 22.0)
 	was_night = night
 	_full_t -= dt
@@ -1523,7 +1654,7 @@ func _step(dt: float) -> void:
 			agents.spawn_tiger()
 			toast.emit(L.t("tiger_warn"), 1)
 			alert.emit(true)
-	if istana_lvl() >= 3:
+	if istana_lvl() >= 3 and not calm():
 		raid_cd -= dt
 		if raid_cd <= 0.0 and not agents.has_foe():
 			raid_cd = randf_range(240.0, 380.0)
@@ -1536,6 +1667,7 @@ func _step(dt: float) -> void:
 		agents.spawn_kancil()
 		toast.emit(L.t("kancil"), 2)
 	_ship_tick(dt)
+	orders.tick(dt)
 	# quests
 	_quest_t += dt
 	if _quest_t > 0.5:
@@ -1562,7 +1694,41 @@ func _new_day() -> void:
 		b.del_day = 0.0
 
 func quest_id() -> String:
-	return (D.QUESTS[quest] as Array)[0] if quest < D.QUESTS.size() else ""
+	return quest_def()[0] if quest < D.QUESTS.size() else ""
+
+## The present task; in a peaceful kampung the ones about tigers and pirates are exchanged for quieter ones.
+func quest_def() -> Array:
+	var q: Array = D.QUESTS[quest]
+	return D.PEACE_QUESTS.get(q[0], q) if peace else q
+
+## Owner's rule: a kampung begins in peace. Tigers and pirates come only once it keeps guards: a watchtower or a
+## silat ground stands. (The peaceful setting keeps them away for good.)
+func guarded() -> bool:
+	return find("menara") != null or find("gelanggang") != null
+
+func calm() -> bool:
+	return peace or not guarded()
+
+## Peaceful mode on or off. Whoever is attacking just now goes home.
+func set_peace(on: bool) -> void:
+	peace = on
+	if on:
+		tiger_cd = -1.0
+		if agents != null:
+			for u in agents.foes:
+				u.dead = true
+				agents._vanish(u)
+			agents.foes.clear()
+			agents.raid = {}
+			if agents.raid_boat != null:
+				agents.raid_boat.queue_free()
+				agents.raid_boat = null
+			agents._all_clear()
+	if quest_ok:   # the task may be another one now
+		quest_ok = false
+	_quest_t = 1.0
+	_refresh_needs()
+	changed.emit()
 
 func _ship_tick(dt: float) -> void:
 	var pel := find("pelabuhan")
@@ -1601,13 +1767,17 @@ func save_game() -> void:
 		return
 	var bl: Array = []
 	for b in blds:
-		bl.append([b.id, b.lvl, b.i, b.j, b.variant, snappedf(b.prog, 0.01), b.workers, b.res, b.stock, snappedf(b.del_avg, 0.01)])
+		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, b.stock, snappedf(b.del_avg, 0.01)]
+		if b.turn > 0:
+			e.append(b.turn)
+		bl.append(e)
 	var cl: Array = []
 	for t: Vector2i in cleared:
 		cl.append([t.x, t.y, int(cleared[t])])
 	# v 2 adds the communities (comm, tcomm, welcomed) and the warriors' keris (armed); the needs are worked out afresh
 	var d := {"v": 2, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
+		"peace": peace, "orders": orders.to_save(),
 		"cleared": cl, "fest": fest.save(),  # fest
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
@@ -1648,6 +1818,9 @@ func load_game() -> bool:
 	else:
 		comm = {"melayu": pop}   # a save from before the communities: everyone is Malay
 	armed = int(d.get("armed", 0))
+	peace = bool(d.get("peace", false))   # (a kampung from before there was a choice stays as it was)
+	orders.load_from(d.get("orders", []))
+	under.clear()
 	meal_share = float(d.get("meal_share", 0.0))
 	heroes = {}
 	for h: String in d["heroes"]:
@@ -1678,9 +1851,9 @@ func load_game() -> bool:
 			at = _resettle(e[0], at)
 			if at.x < 0:
 				continue
-		var b := place(e[0], at.x, at.y, true)
+		var tn := int(e[10]) % 4 if e.size() > 10 and can_turn(e[0]) else 0
+		var b := place(e[0], at.x, at.y, true, int(e[4]), tn)
 		b.lvl = int(e[1])
-		b.variant = int(e[4])
 		b.prog = float(e[5])
 		if e.size() > 9:
 			b.workers = int(e[6])
@@ -1694,6 +1867,8 @@ func load_game() -> bool:
 			legacy = true   # a save from before workers were deployed by hand
 		_make_node(b)
 	loading = false
+	for b in blds:   # everything stands: fences and paths can find their neighbours
+		_refit(b)
 	if find("istana") == null:
 		return false
 	for c: String in welcome():
@@ -1934,10 +2109,10 @@ func _refresh_needs() -> void:
 			drinkers += int(comm.get(c, 0))
 	needs["faith"] = clampf(D.FAITH_SHARE * faithful / p + (D.FAITH_REST if rest else 0.0), 0.0, 1.0)
 	needs["learn"] = clampf(float(svc["learn"]) / p, 0.0, 1.0)
-	needs["fun"] = clampf(D.FUN_PLACES * minf(1.0, float(svc["fun"]) / p) + (D.FUN_TUAK * drinkers / p if float(res["tuak"]) >= 1.0 else 0.0), 0.0, 1.0)
-	var threat := float(D.THREAT[clampi(istana_lvl(), 0, D.THREAT.size() - 1)])
-	var calm := float(D.CALM[clampi(istana_lvl(), 0, D.CALM.size() - 1)])
-	needs["safety"] = 1.0 if threat <= 0.0 else lerpf(calm, 1.0, clampf(defence() / threat, 0.0, 1.0))
+	needs["fun"] = clampf(D.FUN_PLACES * minf(1.0, float(svc["fun"]) / p) + (D.FUN_TUAK * drinkers / p if float(res["tuak"]) >= 1.0 else 0.0) + D.BEAUTY_FUN * minf(1.0, beauty / (p * D.BEAUTY_EACH)), 0.0, 1.0)
+	var threat := float(D.THREAT[clampi(istana_lvl(), 0, D.THREAT.size() - 1)]) * (D.PEACE_THREAT if calm() else 1.0)
+	var ease := float(D.CALM[clampi(istana_lvl(), 0, D.CALM.size() - 1)])
+	needs["safety"] = 1.0 if threat <= 0.0 else lerpf(ease, 1.0, clampf(defence() / threat, 0.0, 1.0))
 	var sum := 0.0
 	var wsum := 0.0
 	for n: String in D.NEEDS:
@@ -1947,6 +2122,7 @@ func _refresh_needs() -> void:
 	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
+	happy = minf(happy + orders.joy(), 100.0)
 
 ## Spare keris in the stores go to warriors who have none.
 func _arm_guards() -> void:
@@ -2111,6 +2287,8 @@ func info_rows(b: Bld) -> Array:
 		out.append(_row("keris", "%d/%d" % [armed, troops], "", "tip_armed"))
 	if int(def.get("seri", 0)) > 0:
 		out.append(_row("seri", "+%d" % (int(def["seri"]) * b.lvl), "", "tip_seri"))
+	if def.has("beauty"):
+		out.append(_row("smile", "+%s" % _num(float(def["beauty"])), "good", "tip_beauty"))
 	# what it makes, what reaches the stores, what waits here, how far the stores are
 	var r := out_res(b)
 	if r != "":

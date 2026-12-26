@@ -240,7 +240,11 @@ static func water_dist(x: float, z: float) -> float:
 	if not _brook.is_empty() and z < _brook[2]:
 		d = minf(d, absf(x - brook_x(z)) * 0.8 - _brook[3])
 	for p: Array in _s.get("bars", []):
-		d = maxf(d, 0.55 * (1.0 - Vector2((x - p[0]) / p[2], (z - p[1]) / p[3]).length()))
+		# drawn out and bent by the current: a blunt head upstream, a long tail, a bitten edge
+		var u: float = (z - p[1]) / p[3]
+		var q: float = x - p[0] - 0.42 * p[2] * sin(u * 1.9 + p[1])
+		var wide: float = p[2] * (1.0 - 0.34 * u) * (1.0 + 0.2 * sin(z * 2.9 + p[0]) * (0.6 + 0.4 * sin(x * 4.0)) + 0.1 * sin(z * 6.1 + x * 2.0))
+		d = maxf(d, 0.8 * (1.0 - Vector2(q / wide, u * (1.1 if u < 0.0 else 0.94)).length()))
 	for k in _pools.size():
 		var p: Array = _pools[k]
 		var wob := 0.14 * sin(x * 1.7 + z * 0.6) + 0.1 * sin(z * 2.3 - x) if k > 0 or site_id > 2 else 0.0   # no pond is quite round
@@ -552,7 +556,7 @@ func _ground_zone(x: float, z: float, wd: float) -> Array:
 	var beach := smoothstep(SEA_Z - 3.1 + n * 0.9, SEA_Z - 2.0, z if _shores.is_empty() else SEA_Z - shore(x, z))
 	c = c.lerp((_pal["sand"][0] as Color).lerp(_pal["sand"][1], n2), beach)
 	if site_id == 4 and _on_bar(x, z):
-		beach = smoothstep(0.02, 0.2, wd)
+		beach = smoothstep(-0.34, -0.04, wd)
 		c = c.lerp(_pal["sand"][0], beach)
 	# river banks: grass thins into earth
 	var bank := smoothstep(0.62 + (n2 - 0.5) * 0.5, 0.08, wd) * (1.0 - beach)
@@ -1009,6 +1013,7 @@ const KINDS := {
 }
 
 const LITTER := ["pebbles", "frond", "clump", "wild", "shells"]   # too small to see from far off: hidden beyond LITTER_FAR
+const FAR := 27.0          # zoom from which the woods wear their lighter meshes, grown from fewer and larger leaves
 const LITTER_FAR := 33.0   # zoom (tiles across the short side of the screen)
 
 func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> void:
@@ -1087,6 +1092,40 @@ static func _open_view(x: float, z: float) -> int:
 			if Vector2(x - BELIAN.x, z - BELIAN.y).length() < 1.5:
 				return 2
 	return 0
+
+## Plants with enough leaves for the lighter mesh to matter.
+static func heavy_kind(kname: String) -> bool:
+	return KINDS[kname].size() > 2 or kname in ["bush", "flower", "fern", "mangrove", "nipah"]
+
+var _woods := {}          # MultiMesh -> [full mesh, mesh for the far view or null, has a window in it]
+var _names := {}          # MultiMesh -> kind of plant (for --weigh)
+var _far := false
+var _see := {}         # mesh -> its copy in the windowed materials (MB.mat_*_see)
+
+func _dress(mm: MultiMesh) -> void:
+	var e: Array = _woods[mm]
+	var m: ArrayMesh = e[1] if _far and e[1] != null else e[0]
+	if e[2]:
+		m = see_mesh(m)
+	if mm.mesh != m:
+		mm.mesh = m
+
+func see_mesh(m: ArrayMesh) -> ArrayMesh:
+	if not _see.has(m):
+		if _see.size() > 40:
+			_see.clear()
+		var c: ArrayMesh = m.duplicate()
+		for k in c.get_surface_count():
+			c.surface_set_material(k, MB.mat_leaf_see if c.surface_get_material(k) == MB.mat_leaf else MB.mat_solid_see)
+		_see[m] = c
+	return _see[m]
+
+## The plants that get a window to see somebody through (scripts/walk.gd); all others lose theirs.
+func open_woods(want: Dictionary) -> void:
+	for mm: MultiMesh in _woods:
+		if _woods[mm][2] != want.has(mm):
+			_woods[mm][2] = want.has(mm)
+			_dress(mm)
 
 func _build_plants() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -1274,6 +1313,7 @@ func _build_plants() -> void:
 			if l.is_empty():
 				continue
 			var b := MB.new()
+			var luck := rng.state
 			_grow(kname, vi, b, rng)
 			var xs: Array = []
 			var tints: Array = []
@@ -1282,6 +1322,16 @@ func _build_plants() -> void:
 				tints.append(e[1])
 			# plants that are heavy in sum are split by region, so that a close view does not draw the whole forest
 			var mesh := b.build()
+			var far_mesh: ArrayMesh = null
+			if heavy_kind(kname):   # the same plants again with half of the leaves
+				var after := rng.state
+				rng.state = luck
+				var fb := MB.new()
+				Props.lean = 2
+				_grow(kname, vi, fb, rng)
+				Props.lean = 1
+				rng.state = after
+				far_mesh = fb.build()
 			var split := {}   # region -> indices into the list
 			var verts := 0
 			for q in mesh.get_surface_count():
@@ -1299,6 +1349,8 @@ func _build_plants() -> void:
 				var mm := mi.multimesh
 				if kname in LITTER:
 					_litter.append(mi)
+				_woods[mm] = [mesh, far_mesh, false]
+				_names[mm] = kname
 				# every plant is remembered by the tile it stands on, so that building and felling can clear it
 				for q in pick.size():
 					var key: int = l[pick[q]][2]
@@ -1742,7 +1794,14 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and not _litter.is_empty():
 		var vs := get_viewport().get_visible_rect().size
-		var near := cam.size / maxf(1.0, vs.y / maxf(1.0, vs.x)) < LITTER_FAR
+		var zoom := cam.size / maxf(1.0, vs.y / maxf(1.0, vs.x))
+		var far := zoom > (FAR - 1.0 if _far else FAR + 1.0)
+		if far != _far:
+			_far = far
+			get_viewport().mesh_lod_threshold = 3.0 if far else 1.0   # people wear their simplest meshes from here
+			for mm: MultiMesh in _woods:
+				_dress(mm)
+		var near := zoom < LITTER_FAR
 		if near != _litter[0].visible:
 			for mi in _litter:
 				mi.visible = near
