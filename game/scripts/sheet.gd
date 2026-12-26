@@ -2,8 +2,9 @@ class_name Sheet
 extends RefCounted
 ## Review sheet for the art: lays models out in rows under the game's real light and camera angle and saves a picture.
 ##   --sheet="b:rumah,kedai;c:pendekar:0:silat,nyonya;a:harimau;p:coconut_palm;m:all" --shot=out.png [--t=0.3] [--zoom=N]
-## Rows are separated by ';'. Items:  b:<building>[@level][#variant]  (no level = every level)   c:<kind>[:variant[:anim]]
-##   a:<animal>   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)
+## Rows are separated by ';'. Items:  b:<building>[@level][#variant]  (no level = every level)   c:<kind>[:variant[:anim[:time[:heading]]]]
+##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)
+## --parts also prints the triangles of every child node (body, limbs, head...).
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
 
 static func tris(m: Mesh) -> int:
@@ -83,15 +84,16 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 				"c":
 					var p := it.split(":")
 					var n := Chars.make(p[0], int(p[1]) if p.size() > 1 else 0)
-					Chars.pose(n, p[2] if p.size() > 2 else "idle", 0.35)
+					Chars.pose(n, p[2] if p.size() > 2 else "idle", float(p[3]) if p.size() > 3 else 0.35)
 					n.scale *= 3.0
-					n.rotation.y = PI * 0.25
+					n.rotation.y = PI * (float(p[4]) if p.size() > 4 else 0.25)   # heading in half turns; 0.25 faces the camera
 					items.append([n, 1.2, 1.2, "c:" + it, "centre"])
 				"a":
-					var n := Chars.make_animal(it)
-					Chars.pose_animal(n, 0.0, 0.3)
+					var p := it.split(":")
+					var n := Chars.make_animal(p[0])
+					Chars.pose_animal(n, float(p[1]) if p.size() > 1 else 0.0, float(p[2]) if p.size() > 2 else 0.3)
 					n.scale *= 3.0
-					n.rotation.y = PI * 0.6
+					n.rotation.y = PI * (float(p[3]) if p.size() > 3 else 0.6)
 					items.append([n, 2.0, 2.0, "a:" + it, "centre"])
 				"p":
 					var b := MB.new()
@@ -119,6 +121,11 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 				n.position = c - Vector3(w * 0.5, 0, d * 0.5)
 			root.add_child(n)
 			print("TRIS %s %d" % [it[3], _node_tris(n)])
+			if OS.get_cmdline_user_args().has("--parts"):   # triangles of every part of a figure
+				var parts: Array = []
+				for ch in n.get_children():
+					parts.append(_node_tris(ch))
+				print("  parts ", parts)
 			x += span + 0.6
 			depth = maxf(depth, span if mode != "line" else 2.0)
 		max_w = maxf(max_w, x)
