@@ -17,6 +17,7 @@ var _key := ""
 var _box: PanelContainer
 var _ring: Control
 var _at := Rect2()
+var _spotted := false       # pointing into the kampung, not at a button
 var _clock := 0.0
 
 func _init(u: UI, test := false) -> void:
@@ -132,6 +133,7 @@ func tick(dt: float) -> void:
 	if h[1] != _key or _box == null or not is_instance_valid(_box):
 		_clear()
 		_show(h[1])
+	_spotted = h[0] is Rect2
 	_at = (h[0] as Control).get_global_rect() if h[0] is Control else h[0]
 	_t += dt
 	if _t > (LONG if step < 3 else SHORT) and not (step == 3 and _key == "tut_crew"):
@@ -174,7 +176,7 @@ func _lay() -> void:
 	var sz := _box.size
 	var x := clampf(_at.get_center().x - sz.x * 0.5, 8.0, ui._vp.x - sz.x - 8.0)
 	var y := _at.position.y - sz.y - 18.0
-	if y < 8.0 or _at.end.y < 160.0:
+	if y < 8.0 or _at.end.y < 160.0 or (_spotted and y < ui._top_bottom + 60.0):   # a spot in the kampung: clear of the task chip
 		y = _at.end.y + 18.0
 	_box.position = Vector2(x, y + sin(_clock * 3.0) * 2.0)
 	_ring.queue_redraw()

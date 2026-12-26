@@ -250,6 +250,88 @@ static func open(m: Node, what: String) -> void:
 		ui.start_place(what.get_slice(":", 1))
 		for k in int(what.get_slice(":", 3)):
 			ui.turn_ghost()
+	if what == "ground":   # tools: moves and turns everything that can be, then looks whether the ground, the roads and the crews still agree
+		decorate(m)
+		var roads := g.count("jalan")
+		var gate := g.find("pintu_gerbang")
+		var over := g.under.size()
+		var crews := {}
+		for b in g.blds:
+			crews[b.uid] = b.workers
+		var moved := 0
+		var turned := 0
+		for b in g.blds.duplicate():
+			if b.id == "istana":
+				continue
+			var t: Vector2i = ui._nearest_ok(b.id, b.i + 3, b.j + 2, b, b.turn)
+			if g.can_place(b.id, t.x, t.y, b, b.turn) == "":
+				g.move(b, t.x, t.y, b.turn)
+				moved += 1
+			for k in 3:
+				if Game.can_turn(b.id) and g.turn(b):
+					turned += 1
+		var bad := 0
+		var seen := {}
+		for b in g.blds:
+			for q in b.w() * b.d():
+				var t := Vector2i(b.i + q % b.w(), b.j + q / b.w())
+				if g.under.get(t) == b:
+					continue
+				if seen.has(t) or g.occ.get(t) != b:
+					bad += 1
+					print("GROUND wrong at ", t, " ", b.id)
+				seen[t] = true
+			if crews.get(b.uid, b.workers) != b.workers:
+				print("GROUND crew of ", b.id, " was ", crews[b.uid], " is ", b.workers)
+		for t: Vector2i in g.occ:
+			if not seen.has(t):
+				bad += 1
+				print("GROUND ghost at ", t, " ", g.occ[t].id)
+		if gate != null:
+			g.demolish(gate)
+		print("GROUND moved %d turned %d wrong %d, roads %d -> %d, gates over roads %d -> %d" % [moved, turned, bad, roads, g.count("jalan"), over, g.under.size()])
+	if what in ["keep", "kept"]:   # tools: lays out decorations, turns, moves, orders and saves; "kept" (a new process, no --demo) prints what was loaded
+		if what == "keep":
+			decorate(m)
+			for id: String in ["kedai", "tukang", "kandang", "rumah"]:
+				var tb := g.find(id)
+				if tb != null:
+					print("TURN ", id, " ", g.turn(tb))
+			for k in 3:
+				g.orders.ask()
+			g.set_peace(false)
+			g.settled = true
+			g.save_game()
+		var ls: Array = []
+		for b in g.blds:
+			ls.append("%s %d %d,%d v%d t%d" % [b.id, b.lvl, b.i, b.j, b.variant, b.turn])
+		for t: Vector2i in g.under:
+			ls.append("under %s %s" % [str(t), g.under[t].id])
+		ls.sort()
+		print("KEPT n=%d peace=%s orders=%s beauty=%.1f hash=%d" % [ls.size(), g.peace, JSON.stringify(g.orders.to_save()), g.beauty, hash("\n".join(ls))])
+		for q: String in ls:
+			print("KEPT  ", q)
+	if what.begins_with("turnall"):   # tools: every building that can be turned is turned (turnall:<times>); later prints who is at their post
+		for b in g.blds.duplicate():
+			var ok := 0
+			for k in maxi(1, int(what.get_slice(":", 1))) if ":" in what else 1:
+				ok += 1 if g.turn(b) else 0
+			if ok == 0 and Game.can_turn(b.id):
+				print("TURN no room for ", b.id)
+		m.get_tree().create_timer(float(m.arg("settle", "60"))).timeout.connect(func() -> void:
+			var solid_doors := 0
+			for b in g.blds:
+				var t := g.agents._tile(g.door(b))
+				if g.grid.is_point_solid(t):
+					solid_doors += 1
+					print("TURN door shut: ", b.id, " ", b.turn)
+				if b.slots > 0:
+					var inside := 0
+					for u in g.agents.folk:
+						if u.work == b and u.state == "work" and Rect2(b.i, b.j, b.w(), b.d()).grow(0.7).has_point(u.pos):
+							inside += 1
+					print("TURN %s heading %d workers %d at post %d inside %d reason '%s'" % [b.id, b.turn, b.workers, b.active, inside, b.idle_reason])
+			print("TURN doors shut: ", solid_doors))
 	if what.begins_with("drag:"):   # tools: drag:<id> lays a row of it, as a finger would
 		_drag(m, what.substr(5))
 	if what.begins_with("turn:"):   # tools: turn:<id>:<times> turns a building where it stands, then its panel
