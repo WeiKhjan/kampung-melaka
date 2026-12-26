@@ -62,6 +62,8 @@ func _ready() -> void:
 	sfx.game = game   # each building has its own voice when zoomed in
 	add_child(game)
 	game.setup(terrain, sky)
+	game.agents.rig = rig   # who is close to the camera gets sounds and glances
+	game.agents.sfx = sfx
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(rig, sky, game, terrain)
@@ -124,9 +126,21 @@ func _ready() -> void:
 			await get_tree().create_timer(0.3, true, false, true).timeout
 		if arg("noui") != "":
 			ui.visible = false
+		if arg("bench") != "":
+			await Review.bench(self, float(arg("bench")))
+			get_tree().quit()
+			return
 		RenderingServer.render_loop_enabled = true
 		for k in 5:
 			await RenderingServer.frame_post_draw
+		if arg("layout") != "":
+			await Review.layout(self, arg("layout"))
+			get_tree().quit()
+			return
+		if arg("survey") != "":
+			await Review.survey(self, arg("survey"))
+			get_tree().quit()
+			return
 		_follow_now()
 		get_viewport().get_texture().get_image().save_png(arg("shot"))
 		# --frames=N --every=S: a film strip of the same view (shot_1.png ...), optionally --follow=<building id> a worker

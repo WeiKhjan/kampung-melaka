@@ -1,0 +1,342 @@
+class_name Life
+extends RefCounted
+## What people do, minute by minute: the working routine at every building, the little chores of the day, the sounds
+## that go with a movement, the names people carry and the word for what they are doing. Data only — Agents plays it.
+##
+## A routine is a list of beats, written as short lines:
+##     <animation> <seconds> [x,z[,height]] [f<facing>] [key=value ...]
+## x,z are in the building's own footprint (z toward the front), the facing is in degrees (0 = toward the front,
+## 90 = toward +x); the camera looks from between the two, so 0..90 shows a face. Without a place the beat is done where the
+## last one was. Keys: seat (floor side stool kneel squat legs); r l both head shoulder prop prop2 = things in the hands or
+## standing before them ("none" takes away what the animation brings along); go = how they walk there and load = what they carry
+## on the way (both arms), lh = on the head; need = only while a workmate at the building is doing that animation;
+## at = only at that season of the field (young grow ripe); clk = keep time with the workmate; mood.
+
+class Beat:
+	var anim := "idle"
+	var secs := 4.0
+	var here := true            # stays where the last beat was
+	var x := 0.0
+	var z := 0.0
+	var y := 0.0
+	var turn := false
+	var face := 0.0             # radians
+	var seat := ""
+	var r := ""
+	var l := ""
+	var both := ""
+	var head := ""
+	var shoulder := ""
+	var prop := ""
+	var prop2 := ""
+	var go := "walk"
+	var load := ""
+	var lh := ""
+	var need := ""
+	var at := ""
+	var mood := ""
+	var clk := false
+
+# One list per worker place. "id" is for every level, "id@3" for that level only.
+const WORK := {
+	"sawah": [
+		["plant 16.8 1.7,2.35 f70 at=young", "wipe_brow 3.6 at=young", "plant 8.4 1.4,2.5 f70 at=young", "look_up 4 at=young",
+			"work 9 1.7,2.78 f30 r=hoe at=grow", "wipe_brow 3.6 at=grow", "sow 7.8 1.75,2.5 f50 at=grow", "clap 2.7 f60 at=grow", "wave 3.2 at=grow",
+			"harvest 9.6 1.75,2.4 f60 at=ripe", "wipe_brow 3.6 at=ripe", "harvest 4.8 1.4,2.5 f60 at=ripe", "thresh 10.8 1.5,2.82 f55 load=load_padi go=carry at=ripe"],
+		["plant 8.4 2.5,1.9 f45 at=young", "plant 8.4 2.45,2.3 f45 at=young", "drink 4.2 2.55,2.55 f50 at=young",
+			"harvest 7.2 2.5,1.95 f50 at=grow", "look_up 5 at=grow", "work 7.5 2.76,2.3 f70 r=hoe at=grow",
+			"harvest 7.2 2.5,1.9 f40 at=ripe", "idle 2.5 at=ripe", "harvest 7.2 2.5,2.3 f40 at=ripe", "winnow 8.1 2.72,2.72 f45 load=load_padi go=carry at=ripe"],
+		["plant 8.4 1.12,2.25 f80 at=young", "wipe_brow 3.6 at=young", "plant 8.4 0.55,2.0 f80 at=young",
+			"work 7.5 0.6,2.1 f40 r=hoe at=grow", "talk 4.8 f70 at=grow", "sow 5.2 1.2,2.3 f60 at=grow",
+			"harvest 9.6 1.12,2.25 f70 at=ripe", "wipe_brow 3.6 at=ripe", "harvest 4.8 0.55,2.05 f60 at=ripe"],
+		["plant 8.4 1.25,1.9 f60 at=young", "look_up 5 at=young", "harvest 7.2 1.3,1.9 f60 at=grow", "idle 4 at=grow", "harvest 9.6 1.25,1.9 f50 at=ripe", "wipe_brow 3.6 at=ripe"],
+	],
+	"kebun": [
+		["pick 16 1.6,1.72 f115", "wipe_brow 3.6", "pick 8 1.95,1.72 f115", "winnow 8.1 2.35,1.75 f40 go=carry load=cargo_rempah", "idle 3"],
+		["water_plants 10.4 0.22,1.75 f60", "pick 8 0.3,1.7 f118", "idle 4", "winnow 8.1 2.1,1.75 f50", "wipe_brow 3.6"],
+		["pick 8 1.8,1.68 f115", "talk 3.6 f60", "pick 8 0.35,1.68 f120", "water_plants 10.4 0.2,1.78 f60"],
+		["winnow 8.1 2.5,1.72 f45", "pick 8 1.7,1.75 f115", "look_up 5 f45"],
+	],
+	"kandang": [
+		["feed 9 1.22,1.58 f60", "idle 3", "sweep 8 1.28,1.65 f50", "feed 6 1.12,1.66 f75", "wipe_brow 3.6", "squat 5 1.0,1.66 f30", "look_up 4"],
+		["sweep 9.6 1.3,1.62 f70", "squat 5 1.15,1.68 f60", "feed 9 1.25,1.55 f35", "wipe_brow 3.6"],
+		["water_plants 5.2 1.3,1.66 f40 load=load_padi go=carry", "feed 6 1.12,1.62 f60", "idle 4", "sweep 6.4 1.25,1.68 f80"],
+	],
+	"lombong": [
+		["mine 13.6 1.05,1.3 f115", "wipe_brow 3.6", "mine 6.8", "pan 16 1.42,1.72 f45 go=carry load=load_ore", "idle 2.5"],
+		["pan 16 0.95,1.8 f60", "wipe_brow 3.6 f50", "mine 10.2 1.25,1.45 f130", "drink 4.2 f50"],
+		["mine 10.2 0.75,1.5 f110", "talk 4.8 f60", "pan 8 1.2,1.88 f50 go=carry load=load_ore", "wipe_brow 3.6"],
+		["cast_tin 18 1.3,1.75 f30", "smelt 10.8 1.62,1.7 f60", "wipe_brow 3.6 f45", "count 6 1.0,1.85 f30"],
+	],
+	"lombong@3": [
+		["mine 13.6 1.42,1.9 f112", "wipe_brow 3.6 f60", "mine 6.8 f112", "pan 16 1.38,1.72 f45 go=carry load=load_ore", "idle 2.5"],
+		["pan 16 0.9,2.0 f60", "wipe_brow 3.6 f50", "mine 10.2 0.6,2.1 f112", "drink 4.2 f50"],
+		["mine 10.2 0.55,2.05 f112", "talk 4.8 f60", "pan 8 1.2,1.98 f50 go=carry load=load_ore", "wipe_brow 3.6"],
+		["cast_tin 18 1.7,1.85 f30", "smelt 10.8 1.62,1.7 f60", "wipe_brow 3.6 f45", "count 6 1.8,1.95 f30"],
+	],
+	"ladang": [
+		["pick 16 0.55,1.68 f110", "wipe_brow 3.6", "pick 8 1.0,1.68 f110", "winnow 8.1 1.6,1.6 f45 go=carry load=cargo_cili", "idle 3"],
+		["water_plants 10.4 0.3,1.72 f70", "work 7.5 1.15,1.7 f55 r=hoe", "wipe_brow 3.6", "pick 8 1.5,1.68 f115"],
+		["work 7.5 0.8,1.72 f60 r=hoe", "talk 3.6 f50", "pick 8 0.4,1.68 f110", "look_up 5 f45"],
+		["winnow 8.1 1.75,1.75 f45", "pick 8 1.3,1.75 f115", "drink 4.2 f40"],
+	],
+	"balak": [   # the yard: what woodcutters do while nothing stands ready to be felled
+		["saw_log 12 1.0,1.6 f60", "wipe_brow 3.6", "split_wood 11.4 1.4,1.75 f40", "drink 4.2"],
+		["split_wood 11.4 1.55,1.8 f50", "wipe_brow 3.6", "saw_log 9 0.8,1.75 f70", "idle 4"],
+		["saw_log 9 1.75,1.95 f60", "talk 4.8", "wipe_brow 3.6"],
+		["split_wood 7.6 1.2,1.9 f30", "idle 4", "yawn_stretch 6"],
+	],
+	"jeti": [
+		["net_cast 19.2 1.0,2.66,0.26 f0", "idle 3", "net_cast 9.6", "squat 5 1.05,2.35,0.26 f60", "wipe_brow 3.6"],
+		["net_mend 18 1.15,1.9,0.26 f70 seat=floor", "yawn_stretch 6 f70", "fish 14 1.22,2.2,0.26 f90", "idle 3"],
+		["fish 21 1.22,1.6,0.26 f90", "wipe_brow 3.6", "net_mend 12 1.1,1.55,0.26 f60 seat=floor"],
+		["fish 14 0.8,2.3,0.26 f-90", "talk 4.8 f60", "net_mend 12 0.9,2.0,0.26 f30 seat=floor"],
+	],
+	"kedai": [
+		["sell 16 1.42,1.45,0.08 f90", "wave 3.2 f70", "count 12 1.4,1.05,0.08 f80", "haggle_sell 9 1.42,1.45,0.08 f80", "drink 4.2"],
+		["sweep 9.6 1.95,1.2 f60", "haggle_sell 9 1.45,1.9,0.08 f90", "sell 8", "idle 4", "talk 4.8 f60"],
+		["count 12 1.42,2.15,0.08 f80", "swat 5", "sell 8 1.42,2.1,0.08 f90", "yawn_stretch 6"],
+		["haggle_sell 9 1.45,0.65,0.08 f80", "sweep 6.4 1.95,0.7 f50", "sell 8 1.45,0.75,0.08 f90"],
+	],
+	"tukang": [
+		["smelt 7.2 0.9,1.6 f60", "forge 19.2 0.72,0.86,0.07 f90 prop=none", "wipe_brow 3.6 f60", "forge 12.8 f90 prop=none", "polish 14 0.95,1.62 f45", "idle 2.5"],
+		["carve 15 0.5,1.7 f50", "polish 7", "smelt 9 1.15,1.65 f60", "wipe_brow 3.6 f40"],
+		["polish 14 1.35,1.78 f30", "carve 10 1.5,1.75 f45", "drink 4.2"],
+		["split_wood 11.4 1.75,1.7 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.8,1.8 f40"],
+	],
+	"tukang@3": [
+		["smelt 7.2 0.5,1.85 f60", "forge 19.2 0.62,1.75 f75", "wipe_brow 3.6 f50", "forge 12.8 f75", "polish 14 0.4,1.75 f45", "idle 2.5"],
+		["carve 15 1.95,1.45 f45", "polish 7", "wipe_brow 3.6 f40"],
+		["polish 14 0.25,1.6 f50", "carve 10 0.3,1.7 f45", "drink 4.2"],
+		["split_wood 11.4 1.95,1.85 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.9,1.95 f40"],
+	],
+	"lihing": [
+		["pound 15.6 0.95,1.72 f90 clk=1", "winnow 8.1 f50", "stir 12 0.85,1.7 f60", "brew 16 0.75,1.8 f50", "idle 3"],
+		["pound2 7.8 1.34,1.72 f-90 need=pound clk=1", "winnow 10.8 1.55,1.8 f45", "brew 8 1.62,1.6 f60", "wipe_brow 3.6"],
+		["fan_fire 12 0.35,1.85 f50", "winnow 8.1 f40", "talk 4.8 f70", "idle 4 f50"],
+		["count 6 1.9,1.9 f40", "brew 8 1.85,1.75 f30", "idle 4", "sweep 6.4 1.7,1.95 f60"],
+	],
+	"lihing@3": [
+		["pound 15.6 0.75,2.02 f90 clk=1", "winnow 8.1 f50", "stir 12 0.6,1.95 f45", "brew 16 0.65,2.0 f50", "idle 3"],
+		["pound2 7.8 1.17,2.02 f-90 need=pound clk=1", "winnow 10.8 1.5,2.08 f45", "brew 8 2.05,1.7 f50", "wipe_brow 3.6"],
+		["fan_fire 12 0.35,1.95 f50", "winnow 8.1 f40", "talk 4.8 f70"],
+		["count 6 1.95,2.0 f40", "brew 8 2.08,1.75 f30", "idle 4", "sweep 6.4 1.7,2.05 f60"],
+	],
+	"sinseh": [
+		["sell 16 0.56,1.24 f0", "pestle 14 f30", "count 6 f10", "talk 4.8 f40"],
+		["grind 15 1.4,1.85 f45", "pestle 7", "wipe_brow 3.6", "winnow 8.1 1.75,1.85 f50", "idle 3"],
+		["pestle 14 1.0,1.78 f50", "brew 8 0.95,1.85 f30", "sweep 6.4 1.1,1.88 f70"],
+		["brew 16 1.95,1.6 f40", "fan_fire 12 1.9,1.7 f20", "yawn_stretch 6"],
+	],
+	"chetti": [
+		["count 18 0.83,1.13,0.14 f0", "talk 4.8 f30", "sell 16 1.42,1.72 f45", "count 6 0.83,1.13,0.14 f0", "drink 4.2"],
+		["haggle_sell 9 1.45,1.8 f40", "count 12", "idle 3", "sell 8"],
+		["idle 4 0.4,1.9 f40", "sweep 8 0.5,1.95 f60", "talk 4.8 f70"],
+	],
+	"warung": [
+		["roti 27 1.16,1.41,0.06 f-50", "wave 3.2 f20", "roti 9 f-50", "tarik 9.6 1.3,1.32,0.06 f25", "wipe_brow 3.6 f30"],
+		["chop_food 10 1.84,1.45 f45", "stir 12 1.8,1.62 f45", "serve 7 0.98,1.92 f-60 need=@guest prop2=none", "tarik 14.4 1.8,1.5 f40", "talk 4.8 f40"],
+		["tarik 9.6 1.62,1.92 f40", "wash 16 2.02,1.5 f50", "wave 3.2 f45"],
+		["fan_fire 12 2.0,1.15 f50", "serve 7 1.1,1.98 f-50 need=@guest prop2=none", "sweep 6.4 1.5,2.05 f60"],
+	],
+	"tabib": [
+		["heal 20 0.5,1.45,0.36 f90 prop=none need=@guest", "pestle 14 0.5,1.45,0.36 f60", "idle 4", "talk 4.8 f60"],
+		["grind 15 0.62,1.98 f45", "pestle 7", "fan_fire 12 0.75,1.98 f35", "wipe_brow 3.6"],
+		["pick 16 1.25,2.0 f100", "wipe_brow 3.6 f45", "water_plants 10.4 1.5,2.05 f110"],
+	],
+	"hospital": [
+		["heal 10 1.51,1.07,0.3 f0 prop=none need=@guest", "talk 4.8 1.51,1.07,0.3 f30", "pestle 14 f20", "idle 3"],
+		["hang 15 0.95,2.6 f20", "wash 16 1.5,2.55 f40", "stir 8 0.75,2.65 f45", "wipe_brow 3.6 f45"],
+		["pestle 14 2.62,0.8,0.3 f0", "idle 4", "talk 4.8 f40"],
+		["sweep 9.6 1.75,2.25,0.02 f60", "wash 16 1.85,2.5 f30", "wipe_brow 3.6"],
+	],
+	"hospital@3": [
+		["heal 10 1.56,1.0,0.3 f0 prop=none need=@guest", "talk 4.8 1.56,1.0,0.3 f30", "pestle 14 f20", "idle 3"],
+		["hang 15 0.55,2.62 f20", "wash 16 0.6,2.95 f40", "stir 8 0.5,2.8 f45", "wipe_brow 3.6 f45"],
+		["pestle 14 2.62,0.8,0.3 f0", "idle 4", "talk 4.8 f40"],
+		["sweep 9.6 1.35,3.0 f60", "wash 16 1.5,3.02 f30", "wipe_brow 3.6"],
+	],
+	"sekolah": [
+		["teach 18 0.4,1.44,0.33 f90 prop=none", "talk 4.8 f70", "clap 2.7 f80", "point 6 f90", "listen 6.4 f80"],
+		["study 16 1.0,2.72 f45", "sweep 8 0.95,2.65 f60", "wave 3.2 f45"],
+		["sweep 9.6 1.36,2.56,0.02 f50", "study 16 1.3,2.7 f40", "yawn_stretch 6 f45"],
+	],
+	"pasar": [
+		["sell 16 0.7,0.22 f10", "wave 3.2 f30", "haggle_sell 9 f10", "clap 1.8 f30"],
+		["haggle_sell 9 2.52,0.22 f20", "sell 8", "talk 4.8 f-20", "wave 3.2 f20"],
+		["tarik 9.6 1.65,2.1 f45", "sell 8", "wave 3.2 f30", "tarik 4.8"],
+		["count 6 1.05,2.82 f40", "haggle_sell 9 f50", "clap 1.8 f40", "wave 3.2 f30", "sell 8 f40"],
+	],
+	"pemburu": [   # at the lodge between two hunts
+		["fan_fire 12 1.05,1.95 f40", "polish 7 1.2,1.9 f50", "sit 8 f45"],
+		["carve 10 0.6,1.85 f50", "yawn_stretch 6 f40", "polish 7"],
+		["polish 14 1.75,1.85 f30", "wipe_brow 3.6", "talk 4.8 f-20"],
+		["fan_fire 6 1.5,2.05 f20", "idle 5 f45", "look_up 5"],
+	],
+}
+# When nothing can be made: why is plain to see.
+const IDLE := {
+	"no_input": [["swat_sit 20 prop2=stool_low", "yawn_stretch 6", "swat_sit 10 prop2=stool_low"], ["doze 14 prop2=stool_low", "look_up 5", "swat 10"], ["swat 10", "yawn_stretch 6"], ["idle 9", "swat_sit 20 prop2=stool_low"]],
+	"stock_full": [["sit_bench 16 prop2=sacks", "yawn_stretch 6", "sit_bench 10 prop2=sacks"], ["idle 7", "sit_bench 14 prop2=sacks", "look_up 5"]],
+	"enough": [["sit_bench 16 prop2=sacks", "yawn_stretch 6", "sit_bench 10 prop2=sacks"], ["drink 8.4", "sit_bench 14 prop2=sacks", "look_up 5"]],
+	"": [["idle 9", "yawn_stretch 6", "look_up 5"]],
+}
+
+## The ritual leaders, on their own spot before the place of worship: nothing but what anyone may see from the road. No image
+## of anything worshipped, and never a word of any scripture.
+const KEEPER := {
+	"masjid": ["idle 9", "doa 14", "talk 7.2 f40", "study 16 seat=floor f30", "idle 6"],
+	"tokong": ["sweep 9.6 f30", "incense 20 f180 prop=none", "idle 9", "talk 7.2 f40"],
+	"kuil": ["idle 6", "aarti 20 f150", "bell 9.6 f30", "talk 7.2 f40", "kolam_draw 16 f45"],
+	"kaamatan": ["chant 19 f200", "idle 6 f20", "bless 10 f30", "talk 7.2 f20"],
+	"gawai": ["chant 19 f-60", "miring 20 f60", "idle 6 f40", "talk 7.2 f50"],
+}
+
+static func keeper(id: String) -> Array:
+	return _read("keeper:" + id, KEEPER.get(id, ["idle 9"]))
+
+## The little things people do before work, by their own door: [anim, seconds, prop fixes]. Which one depends on the person and the day.
+const MORNING := ["yawn_stretch 6 f45", "sweep 9.6 f60", "feed 9 f50", "wash 12 f50", "hang 7.5 f40", "split_wood 7.6 f50", "fan_fire 9 f40", "water_plants 5.2 f60"]
+## A rest in the shade at noon.
+const NOON := ["eat 12 seat=floor f45", "drink 8.4 f50", "sit_floor 12 f45", "doze 14 seat=floor f45", "flute 12.8 f45", "net_mend 12 seat=floor f50", "ketupat_weave 12 f45"]
+
+## The sound that goes with a movement: animation -> [phase of the cycle 0..1, sound, loudness], ... Played as the
+## figure itself passes that phase, so a hammer is heard when it lands whatever the person's own tempo.
+const SOUND := {
+	"plant": [[0.07, "plant", 0.5], [0.19, "plant", 0.5], [0.32, "plant", 0.5], [0.44, "plant", 0.5], [0.57, "plant", 0.5], [0.7, "plant", 0.5]],
+	"thresh": [[0.24, "thresh", 0.8], [0.59, "thresh", 0.8], [0.78, "rustle", 0.4]],
+	"winnow": [[0.45, "rustle", 0.35]],
+	"harvest": [[0.22, "rustle", 0.5], [0.42, "rustle", 0.5]],
+	"sow": [[0.4, "rustle", 0.3]],
+	"pick": [[0.3, "rustle", 0.35], [0.7, "rustle", 0.35]],
+	"pound": [[0.66, "pound", 0.7]],
+	"pound2": [[0.16, "pound", 0.6]],
+	"water_plants": [[0.2, "water_draw", 0.4], [0.6, "pour_water", 0.6]],
+	"feed": [[0.3, "hens", 0.8]],
+	"work": [[0.61, "hoe", 0.6]],
+	"chop": [[0.55, "chop", 0.9]],
+	"split_wood": [[0.36, "chop", 0.8]],
+	"saw_log": [[0.02, "saw", 0.7]],
+	"net_cast": [[0.36, "net_splash", 0.9], [0.8, "fish_flop", 0.6]],
+	"fish": [[0.68, "net_splash", 0.35]],
+	"mine": [[0.61, "pick", 0.8]],
+	"pan": [[0.05, "pan_wash", 0.7], [0.25, "pan_wash", 0.7], [0.52, "ore_drop", 0.4]],
+	"smelt": [[0.12, "bellows", 0.8], [0.62, "bellows", 0.8]],
+	"cast_tin": [[0.45, "ember_hiss", 0.5]],
+	"forge": [[0.076, "hammer_anvil", 0.9], [0.172, "hammer_anvil", 0.9], [0.269, "hammer_anvil", 0.9], [0.366, "hammer_anvil", 0.9], [0.516, "hammer_anvil", 0.5],
+		[0.578, "hammer_anvil", 0.5], [0.641, "hammer_anvil", 0.5], [0.75, "quench", 0.4]],
+	"polish": [[0.1, "fletch", 0.4], [0.4, "fletch", 0.4]],
+	"carve": [[0.08, "fletch", 0.5], [0.33, "fletch", 0.5]],
+	"weave": [[0.3, "loom", 0.7], [0.8, "loom", 0.7]],
+	"grind": [[0.25, "mortar", 0.5]],
+	"pestle": [[0.1, "mortar", 0.6]],
+	"stir": [[0.1, "stir_pot", 0.6]],
+	"brew": [[0.12, "stir_pot", 0.4], [0.62, "cup", 0.4]],
+	"chop_food": [[0.127, "chop", 0.25], [0.203, "chop", 0.25], [0.279, "chop", 0.25], [0.355, "chop", 0.25], [0.431, "chop", 0.25], [0.507, "chop", 0.25]],
+	"serve": [[0.28, "cup", 0.6]],
+	"sell": [[0.2, "scales", 0.6], [0.78, "coin_count", 0.5]],
+	"count": [[0.03, "abacus", 0.6], [0.3, "abacus", 0.6], [0.63, "coin_count", 0.6]],
+	"roti": [[0.038, "roti_slap", 0.9], [0.093, "roti_slap", 0.9], [0.149, "roti_slap", 0.9], [0.31, "cloth", 0.4], [0.577, "cloth", 0.4], [0.9, "sizzle", 0.8]],
+	"tarik": [[0.1, "pour_tea", 0.8], [0.6, "pour_tea", 0.8]],
+	"sweep": [[0.15, "broom", 0.6]],
+	"wash": [[0.08, "water_draw", 0.4], [0.42, "pour_water", 0.5], [0.84, "cloth", 0.6]],
+	"hang": [[0.27, "cloth", 0.7]],
+	"draw_water": [[0.16, "water_draw", 0.7], [0.74, "pour_water", 0.7]],
+	"fan_fire": [[0.1, "ember_hiss", 0.3]],
+	"study": [[0.6, "page", 0.5]],
+	"laugh": [[0.15, "laugh", 0.5]],
+	"clap": [[0.4, "clap", 0.25]],
+	"swat": [[0.3, "fly_buzz", 0.6], [0.74, "swat", 0.6]],
+	"swat_sit": [[0.3, "fly_buzz", 0.6], [0.74, "swat", 0.6]],
+	"shout": [[0.12, "work_call", 0.8]],
+	"cat_play": [[0.62, "cat", 0.7]],
+	"gasing": [[0.4, "top_spin", 0.8]],
+	"flute": [],
+	"bell": [[0.2, "handbell", 0.5], [0.7, "handbell", 0.5]],
+	"kompang": [[0.1, "hand_drum", 0.5], [0.6, "hand_drum", 0.5]],
+	"rebana_sit": [[0.1, "hand_drum", 0.5], [0.6, "hand_drum", 0.5]],
+	"sape": [[0.05, "sape_phrase", 0.8]],
+	"gong_beat": [[0.3, "gong_small", 0.5]],
+	"skip_rope": [[0.9, "footsteps", 0.6]],
+}
+
+# ---------- reading the beats ----------
+
+static var _cache := {}
+
+static func beat(line: String) -> Beat:
+	var b := Beat.new()
+	var w := line.split(" ", false)
+	b.anim = w[0]
+	b.secs = float(w[1])
+	for k in range(2, w.size()):
+		var s := w[k]
+		if s.contains("="):
+			var v := s.get_slice("=", 1)
+			match s.get_slice("=", 0):
+				"seat": b.seat = "" if v == "none" else v
+				"r": b.r = v
+				"l": b.l = v
+				"both": b.both = v
+				"head": b.head = v
+				"shoulder": b.shoulder = v
+				"prop": b.prop = v
+				"prop2": b.prop2 = v
+				"go": b.go = v
+				"load": b.load = v
+				"lh": b.lh = v
+				"need": b.need = v
+				"at": b.at = v
+				"mood": b.mood = v
+				"clk": b.clk = true
+				_: push_error("beat: " + line)
+		elif s.begins_with("f"):
+			b.turn = true
+			b.face = deg_to_rad(float(s.substr(1)))
+		else:
+			var p := s.split(",")
+			b.here = false
+			b.x = float(p[0])
+			b.z = float(p[1])
+			b.y = float(p[2]) if p.size() > 2 else 0.0
+	return b
+
+static func _read(key: String, lines: Array) -> Array:
+	if not _cache.has(key):
+		var out: Array = []
+		var y := 0.0
+		for s: String in lines:
+			var b := beat(s)
+			if b.here:
+				b.y = y      # still on the same floor
+			y = b.y
+			out.append(b)
+		_cache[key] = out
+	return _cache[key]
+
+## The working routine of worker place `slot` at a building.
+static func work(id: String, lvl: int, slot: int) -> Array:
+	var key := "%s@%d" % [id, lvl]
+	if not WORK.has(key):
+		key = id
+	if not WORK.has(key):
+		return _read("none", ["idle 6"])
+	var l: Array = WORK[key]
+	var s := slot % l.size()
+	return _read("%s/%d" % [key, s], l[s])
+
+static func idle(why: String, slot: int) -> Array:
+	var key := why if IDLE.has(why) else ""
+	var l: Array = IDLE[key]
+	var s := slot % l.size()
+	return _read("idle:%s/%d" % [key, s], l[s])
+
+static func chore(which: Array, n: int) -> Beat:
+	var s: String = which[posmod(n, which.size())]
+	if not _cache.has(s):
+		_cache[s] = beat(s)
+	return _cache[s]
+
+## Which part of the year a field is in.
+static func season(prog: float) -> String:
+	return "young" if prog < 0.3 else ("grow" if prog < 0.7 else "ripe")
