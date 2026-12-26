@@ -59,6 +59,7 @@ class Bld:
 var terrain: Terrain
 var sky: DaySky
 var agents: Agents
+var fest: Festival   # the calendar and its stage  # fest
 var grid := AStarGrid2D.new()
 
 var res := {}
@@ -156,6 +157,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	agents = Agents.new()
 	agents.g = self
 	add_child(agents)
+	fest = Festival.open(self)  # fest
 	settled = load_game()
 	if not settled:
 		new_game()
@@ -544,6 +546,7 @@ func recompute(layout := true) -> void:
 		if b.id == "jalan":
 			paved += b.lvl - 1
 	seri += paved / 4
+	seri += fest.seri_bonus() if fest != null else 0  # fest
 	troops = mini(troops, troop_cap) if troop_cap > 0 else 0
 	pop = maxi(pop, 1)
 	for b in blds:
@@ -1028,6 +1031,7 @@ func idle_reason(b: Bld) -> String:
 		if phase() == "work":
 			return "closed"   # a warung or bazaar by day: it opens later
 		return "asleep" if phase() == "sleep" else "evening"
+	if fest != null and fest.shut(b): return "holiday"  # fest
 	if is_recipe(b) and b.prog <= 0.0 and not has_inputs(b):
 		return "no_input"
 	if def.has("enough") and b.prog <= 0.0 and float(res[r]) >= float(def["enough"]):
@@ -1578,7 +1582,7 @@ func save_game() -> void:
 	# v 2 adds the communities (comm, tcomm, welcomed) and the warriors' keris (armed); the needs are worked out afresh
 	var d := {"v": 2, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
-		"cleared": cl,
+		"cleared": cl, "fest": fest.save(),  # fest
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -1626,6 +1630,7 @@ func load_game() -> bool:
 	for s: String in d["stats"]:
 		stats[s] = int(d["stats"][s])
 	day = int(d.get("day", 1))
+	fest.load_from(d.get("fest", {}))  # fest
 	won = bool(d.get("won", false))
 	sky.t = float(d.get("t", 0.36))
 	var away := maxf(0.0, minf(Time.get_unix_time_from_system() - float(d.get("time", 0.0)), 4.0 * 3600.0))
@@ -1713,6 +1718,7 @@ func _resettle(id: String, at: Vector2i) -> Vector2i:
 func reset_game() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.open("user://").remove("kampung.json")
+	fest.restart()  # fest
 	agents.clear_all()
 	new_game()
 	sky.t = 0.06
@@ -1910,6 +1916,7 @@ func _refresh_needs() -> void:
 	var m := sum / wsum
 	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
+	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
 
 ## Spare keris in the stores go to warriors who have none.
 func _arm_guards() -> void:
@@ -2045,6 +2052,7 @@ func status_row(b: Bld) -> Dictionary:
 		"asleep": return _row("sleep", L.t("st_asleep"), "", "w_asleep")
 		"evening": return _row("moon", L.t("st_evening"), "", "w_evening")
 		"closed": return _row("clock", L.t("st_closed"), "", "tip_closed")
+		"holiday": return _row("f_" + fest.sign_of(), L.t("st_holiday"), "good", "tip_holiday")  # fest
 		"enough": return _row("box", L.t("st_enough"), "", "tip_enough")
 		"no_input":
 			var m := missing(b)

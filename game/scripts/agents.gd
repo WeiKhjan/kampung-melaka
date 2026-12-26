@@ -57,6 +57,7 @@ class Unit:
 	var gone := false         # has left the kampung
 	var lying := false        # in a sick-bed (drawn a little smaller so as to fit it)
 	var t0 := 0.0             # when the present chat began (for the greeting)
+	var director: Object = null   # while set, somebody else moves and poses them (festival.gd)  # fest
 
 var g: Game
 var folk: Array[Unit] = []       # villagers (workers, hunters, idlers)
@@ -404,6 +405,7 @@ func tick(dt: float) -> void:
 	_zz(dt, asleep)
 	var ill := 0
 	for u in folk:
+		if u.director != null and u.ill <= 0.0: continue  # fest
 		if u.ill > 0.0:
 			ill += 1
 		elif asleep and u.state == "sleep" and u.home != null:
@@ -527,10 +529,10 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		u.node.visible = true
 		_ill(u, dt)
 		return
-	var on := b != null and g.on_shift(b)   # their own working hours (a warung keeper's are late)
+	var on := b != null and g.on_shift(b) and not on_holiday(u)   # their own working hours (a warung keeper's are late)  # fest
 	if on and u.visit != null:
 		_leave_place(u)
-	if b != null and b.id == "pemburu" and (not off_hours or u.state == "fetch" or u.state == "bring"):
+	if b != null and b.id == "pemburu" and (not on_holiday(u) or u.state == "fetch" or u.state == "bring") and (not off_hours or u.state == "fetch" or u.state == "bring"):
 		u.node.visible = true
 		_hunter(u, dt, b)
 		return
@@ -1637,7 +1639,7 @@ func _hire(u: Unit, b: Game.Bld) -> void:
 		u.timer = randf_range(0.0, 1.5)
 
 func _at_leisure(u: Unit) -> bool:
-	return u.ill <= 0.0 and (u.work == null or off_hours or not g.on_shift(u.work))
+	return u.ill <= 0.0 and u.director == null and (u.work == null or off_hours or not g.on_shift(u.work))
 
 func _lying_scale(u: Unit) -> float:
 	return 0.75 if u.lying else 1.0
@@ -2149,3 +2151,9 @@ func _ill(u: Unit, dt: float) -> void:
 				go(u, _bed(u))
 			u.ill = t if first else minf(u.ill, t)
 			u.state = "ill_go"
+
+# ---------- feast days ----------
+
+## True while a villager's community keeps its feast: they do not go to work, and spend the day as in their free time.
+func on_holiday(u: Unit) -> bool:
+	return g.fest != null and g.fest.off_work(u)

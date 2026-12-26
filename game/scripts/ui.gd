@@ -102,6 +102,7 @@ var _floaters: Array = []
 var _reset_armed := false
 var font: Font
 var _alert := false
+var fui: FestUI   # the calendar's chip, sheets and marks  # fest
 var _vp := Vector2.ZERO
 var _wide := true
 var _top_bottom := 60.0
@@ -191,6 +192,7 @@ func set_glyph(b: Button, glyph: String, px := 26) -> void:
 ## The picture for a key: a resource id or anything else Thumbs can draw (building + level, ship, "hero_<id>", "pop",
 ## "troops"), otherwise the glyph of that name. `dark` gives glyphs a cream outline, for dark backgrounds.
 func tex_of(key: String, px := 30, dark := false) -> Texture2D:
+	if key.begins_with("f_"): return FestUI.tex(key, px, CREAM if dark else Glyphs.INK)  # fest
 	var t: Texture2D = thumbs.get_tex(key) if thumbs != null else null
 	if t == null:
 		t = Glyphs.tex(key, px, CREAM if dark else Glyphs.INK)
@@ -674,6 +676,7 @@ func rebuild() -> void:
 	eye_btn.visible = false
 	root.add_child(eye_btn)
 	hud.visible = not hidden
+	fui = FestUI.new(self)  # fest
 
 	_vp = Vector2.ZERO
 	_dirty = true
@@ -844,6 +847,7 @@ func _layout() -> void:
 	var tx := (s.x - tw) * 0.5
 	var beside := _wide and tx > quest_box.position.x + quest_box.size.x + 8.0
 	toasts.position = Vector2(tx, ty + 6.0 if beside else quest_box.position.y + quest_box.size.y + 6.0)
+	if fui != null: fui.layout()  # fest
 	bar.reset_size()
 	bar.position = Vector2((s.x - bar.size.x) * 0.5, s.y - bar.size.y - m - ins.y)
 	_place_sheet()
@@ -1150,6 +1154,7 @@ func _badge(p: Vector2, kind: int) -> void:
 func _draw_overlay() -> void:
 	if title != null:
 		return
+	fui.draw()  # fest
 	var ag := g.agents
 	var now := Time.get_ticks_msec() * 0.001
 	# work sites that need the player's attention
@@ -1856,6 +1861,7 @@ func open_info(b: Game.Bld) -> void:
 		var tr := ibtn("trade", open_trade, 2, L.t("trade"), 24)
 		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		acts.add_child(tr)
+	fui.host_btn(b, acts)  # fest
 	if b.id != "istana":
 		var mv := ibtn("move", func() -> void: start_move(b), 1, L.t("move"), 24)
 		mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1898,6 +1904,7 @@ func _reveal() -> void:
 func open_town() -> void:
 	_open("town", site_name(), "people")   # the era is already in the top bar; a long title pushed the sheet off screen
 	var holder := vbox(0)
+	fui.town_btn(sheet_body)  # fest
 	sheet_body.add_child(holder)
 	var last := [""]
 	var upd := func() -> void:
@@ -2822,7 +2829,7 @@ func smoke() -> String:
 		open_build()
 		_refresh()
 		n += _press_all(sheet)
-	for f: Callable in [open_heroes, open_trade, open_town, open_contract, open_glyphs, open_icons, open_settings]:
+	for f: Callable in [fui.open_feast, fui.open_year, open_heroes, open_trade, open_town, open_contract, open_glyphs, open_icons, open_settings]:
 		f.call()
 		_refresh()
 		n += _press_all(sheet)

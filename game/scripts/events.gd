@@ -1,0 +1,399 @@
+class_name Events
+extends RefCounted
+## Life in the houses between the feasts: weddings, births, now and then the funeral of an old grandparent, and the
+## family's visits to the grave afterwards. A household is simply the people of one community who share a home; it is
+## remembered by the tile of the house ("i,j"), which survives saving. The elders who die belong to the households
+## but were never counted among the villagers (Game.pop), so nobody at work is lost; a child joins the count only when
+## it has grown up and there is a bed for it.
+
+const GROWN := 8              # days until a child counts as a villager
+const FUNERAL_FROM := 12      # no funeral before this day, nor in a kampung smaller than FUNERAL_POP
+const FUNERAL_POP := 16
+const MAX_GRAVES := 8
+
+var f: Festival
+var g: Game
+var next := {"wedding": 6, "birth": 8, "funeral": FUNERAL_FROM + 3}   # the first day each may come again
+var births: Array = []        # [day of birth, community]
+var graves: Array = []        # [community, x, z, turn, day]
+var mourn := {}               # home "i,j" -> last day of mourning
+var now := {}                 # today's event: {"kind", "comm", "home", "day"}
+var forced := ""              # --event=<kind>[:<community>]
+var _happy_day := -9
+var _nodes: Array[Node3D] = []
+var _hinted := false
+var _t := 0.0
+
+static func key(b: Game.Bld) -> String:
+	return "%d,%d" % [b.i, b.j]
+
+func house(k: String) -> Game.Bld:
+	var p := k.split(",")
+	if p.size() != 2:
+		return null
+	var b: Game.Bld = g.occ.get(Vector2i(int(p[0]), int(p[1])), null)
+	return b if b != null and D.B[b.id].has("pop") else null
+
+func save() -> Dictionary:
+	return {"next": next, "births": births, "graves": graves, "mourn": mourn, "now": now}
+
+func load_from(d: Dictionary) -> void:
+	clear()
+	for k: String in next.keys():
+		next[k] = int((d.get("next", {}) as Dictionary).get(k, maxi(int(next[k]), g.day + 2)))
+	for e: Array in d.get("births", []):
+		births.append([int(e[0]), str(e[1])])
+	for e: Array in d.get("graves", []):
+		graves.append([str(e[0]), float(e[1]), float(e[2]), float(e[3]), int(e[4])])
+	for k: String in d.get("mourn", {}):
+		mourn[k] = int(d["mourn"][k])
+	var n: Dictionary = d.get("now", {})
+	if n.has("kind") and int(n.get("day", -1)) == g.day:
+		now = {"kind": str(n["kind"]), "comm": str(n["comm"]), "home": str(n["home"]), "day": g.day}
+	_stones()
+
+func clear() -> void:
+	next = {"wedding": 6, "birth": 8, "funeral": FUNERAL_FROM + 3}
+	births = []
+	graves = []
+	mourn = {}
+	now = {}
+	_happy_day = -9
+	_stones()
+
+func lift() -> float:
+	return 3.0 if g.day - _happy_day <= 1 else 0.0
+
+func music() -> String:
+	if now.is_empty():
+		return ""
+	var h := f.hour()
+	match now["kind"]:
+		"wedding": return "fest_wedding" if h > 0.29 and h < 0.63 else ""
+		"funeral": return "fest_mourning" if h > 0.0 and h < 0.24 else ""
+	return ""
+
+func mourns(u: Agents.Unit) -> bool:
+	if mourn.is_empty() or u.home == null:
+		return false
+	return int(mourn.get(key(u.home), -1)) >= g.day and not now.is_empty() and now.get("comm", "") == u.comm
+
+func tick(dt: float) -> void:
+	_t -= dt
+	if _t > 0.0:
+		return
+	_t = 5.0
+	for k in _nodes.size():   # a house built over an old grave: the stone gives way
+		var e: Array = graves[k]
+		_nodes[k].visible = not g.is_solid(Vector2i(floori(e[1]), floori(e[2])))
+
+## Called at dawn, after the feasts of the day are known.
+func new_day() -> void:
+	for e: Array in births.duplicate():
+		if g.day - int(e[0]) >= GROWN and _join(e[1]):
+			births.erase(e)
+	for k: String in mourn.keys():
+		if int(mourn[k]) < g.day:
+			mourn.erase(k)
+	if int(now.get("day", -1)) != g.day:
+		now = {}
+	if now.is_empty() and (forced != "" or (f.today.is_empty() and f.tomorrow.is_empty())):
+		_choose()
+	if now.is_empty():
+		_anniversary()
+		return
+	match now["kind"]:
+		"wedding":
+			f._plan.append([0.29, 0.44, func() -> Festival.Act: return bridal_walk(), "main", null, false])
+			f._plan.append([0.44, 0.63, func() -> Festival.Act: return wedding(), "main", null, false])
+		"birth":
+			f._plan.append([0.2, 0.44, func() -> Festival.Act: return cradle(), "main", null, false])
+		"funeral":
+			f._plan.append([0.0, 0.14, func() -> Festival.Act: return last_walk(), "main", null, false])
+			f._plan.append([0.14, 0.24, func() -> Festival.Act: return rite(), "main", null, false])
+
+func _choose() -> void:
+	var kind := ""
+	var c := ""
+	if forced != "":
+		kind = forced.get_slice(":", 0)
+		c = forced.get_slice(":", 1) if forced.contains(":") else ""
+	else:
+		if g.day >= int(next["funeral"]) and g.day >= FUNERAL_FROM and g.pop >= FUNERAL_POP:
+			kind = "funeral"
+		elif g.day >= int(next["wedding"]) and g.pop >= 10:
+			kind = "wedding"
+		elif g.day >= int(next["birth"]) and g.pop >= 8:
+			kind = "birth"
+	if kind == "":
+		return
+	if c == "":
+		var l: Array[String] = []
+		for q: String in D.COMM:
+			if int(g.comm.get(q, 0)) >= 4:
+				l.append(q)
+		if l.is_empty():
+			return
+		c = l[randi() % l.size()]
+	var hs := f.homes([c])
+	if hs.is_empty():
+		return
+	now = {"kind": kind, "comm": c, "home": key(hs[randi() % hs.size()]), "day": g.day}
+	match kind:
+		"wedding":
+			next[kind] = g.day + randi_range(6, 9)
+			_happy_day = g.day
+			g.stats["weddings"] = int(g.stats.get("weddings", 0)) + 1
+		"birth":
+			next[kind] = g.day + randi_range(5, 8)
+			births.append([g.day, c])
+		"funeral":
+			next[kind] = g.day + randi_range(14, 20)
+			mourn[now["home"]] = g.day
+			if forced == "" and not _hinted and ((c == "melayu" and g.find("kubur") == null) or (c == "cina" and g.find("kubur_cina") == null)):
+				_hinted = true
+				g.toast.emit(L.t("ev_need_grave"), 0)
+	g.toast.emit(L.t("ev_" + kind + "_t", [L.t("c_" + c)]), 2 if kind != "funeral" else 0)
+
+## One more villager of a community, if there is a bed.
+func _join(c: String) -> bool:
+	if g.pop >= g.pop_cap or g.homeless > 0:
+		return false
+	g.pop += 1
+	g.comm[c] = int(g.comm.get(c, 0)) + 1
+	g.recompute(false)
+	return true
+
+# ---------- the wedding ----------
+
+func _bride() -> Game.Bld:
+	return house(now["home"])
+
+func bridal_walk() -> Festival.Act:
+	var c: String = now["comm"]
+	var b := _bride()
+	var from := g.door(b) if b != null else f.hall_gate()
+	var beat: Array = {"melayu": ["kompang_walk", "kompang"], "cina": ["cymbals_w", "cymbals"], "india": ["drum_walk", "drum_stand"]}.get(c, ["gong_w", "gong_beat"])
+	var rows: Array = []
+	var front := {"melayu": "manggar_0", "cina": "banner_1", "india": "banner_2", "kadazan": "banner_3", "iban": "banner_4"}
+	for k in 2:
+		rows.append(FestActs.r(0.0, -0.22 + k * 0.44, "banner_w", "", {"it": {"r": front[c]}}))
+	for k in 4:
+		rows.append(FestActs.r(0.5 + (k / 2) * 0.4, -0.2 + (k % 2) * 0.4, beat[0], beat[1], {"fem": 0 if k < 2 else -1}))
+	if c == "melayu":
+		rows.append(FestActs.r(1.62, 0.0, "procession", "", {"it": {"r": "manggar_1"}}))
+	rows.append(FestActs.r(1.4, 0.14, "stroll", "wave", _pair(c, 0)))
+	rows.append(FestActs.r(1.4, -0.14, "stroll", "wave", _pair(c, 1)))
+	for k in 4:
+		rows.append(FestActs.r(1.95 + (k / 2) * 0.38, -0.2 + (k % 2) * 0.4, "carry", "", {"it": {"both": "offer_tray"}, "who": ["own", "guest"][k % 2], "fem": 1 if k < 2 else -1}))
+	for k in 5:
+		rows.append(FestActs.r(2.75 + k * 0.3, -0.2 + (k % 2) * 0.4, "walk" if k < 2 else "stroll", "clap", {"who": ["kid", "kid", "guest", "own", "guest"][k]}))
+	var stops: Array = [from, f.gate_of("istana"), f.hall_gate()]
+	return FestActs.march(f, stops, [c], rows, 0.34)
+
+func _pair(c: String, w: int) -> Dictionary:
+	var d := {"fem": w}
+	if c == "cina":
+		d["who"] = "@baba" if w == 0 else "@nyonya"
+	elif c == "melayu" and w == 0:
+		d["who"] = "@pendekar"
+	return d
+
+func wedding() -> Festival.Act:
+	var c: String = now["comm"]
+	var v := f.hall()
+	var y := FestActs.sq(v)
+	var l: Array = []
+	var things: Array = []
+	var m := FestActs.m
+	match c:
+		"melayu":   # bersanding: king and queen for a day; the guests come up one by one to bless them
+			things = [[ModelsFest.mesh("pelamin"), 2.0, 2.62, 0.0, y]]
+			l = [m.call(1.81, 2.4, 0.0, "sit_bench", _with(_pair(c, 0), {"y": y + 0.12, "own": true})), m.call(2.19, 2.4, 0.0, "sit_bench", _with(_pair(c, 1), {"y": y + 0.12, "own": true})), m.call(2.0, 3.3, FestActs.BACK, "bless", {"y": y, "own": true})]
+		"cina":   # tea for the elders, on their knees
+			things = [[FestActs.stool(), 1.75, 2.5, 0.0, y], [FestActs.stool(), 2.25, 2.5, 0.0, y], [ModelsStage.decor_mesh("cny", 2.0, 0.4), 1.0, 1.9, 0.0, y]]
+			l = [m.call(1.75, 2.5, 0.0, "drink", {"who": "own", "seat": "stool", "y": y, "own": true, "next": [["drink", 5.0], ["laugh", 3.0], ["talk", 4.0]]}), m.call(2.25, 2.5, 0.0, "talk", {"who": "own", "seat": "stool", "y": y, "own": true, "next": [["talk", 5.0], ["drink", 4.0]]}),
+				m.call(1.78, 3.05, FestActs.BACK, "carry", _with(_pair(c, 0), {"seat": "kneel", "it": {"both": "offer_tray"}, "y": y})), m.call(2.22, 3.05, FestActs.BACK, "carry", _with(_pair(c, 1), {"seat": "kneel", "it": {"both": "offer_tray"}, "y": y}))]
+		"india":   # garlands exchanged under a canopy, a lamp and a kolam before them
+			things = [[ModelsStage.mesh("canopy"), 2.0, 2.75, 0.0, y]]
+			l = [m.call(1.82, 2.75, FestActs.RIGHT, "garland_give", {"y": y, "fem": 0, "grp": "w"}), m.call(2.18, 2.75, FestActs.LEFT, "garland_give", {"y": y, "fem": 1, "grp": "w"}), m.call(2.0, 2.35, 0.0, "bell", {"who": "@sami", "y": y}), m.call(2.62, 2.7, FestActs.LEFT, "aarti", {"y": y})]
+		_:   # the couple sit on gongs before woven cloths
+			things = [[ModelsStage.mesh("gong_seat"), 2.0, 2.6, 0.0, y]]
+			l = [m.call(1.8, 2.61, 0.0, "sit_bench", {"y": y, "fem": 0, "own": true}), m.call(2.2, 2.61, 0.0, "sit_bench", {"y": y, "fem": 1, "own": true}), m.call(2.75, 2.8, FestActs.LEFT, "bless", {"who": "@bobohizan" if c == "kadazan" else "@lemambang", "y": y}), m.call(1.3, 2.9, FestActs.RIGHT, "sumazau" if c == "kadazan" else "ngajat", {"y": y})]
+	var music: Array = {"melayu": ["rebana_sit", "flute", "rebana_sit"], "cina": ["erhu", "flute"], "india": ["drum_stand", "flute"], "kadazan": ["gong_beat", "drum_stand"], "iban": ["sape", "gong_beat"]}[c]
+	l.append_array(FestActs.band(v, music, "own", [c]))
+	for k in 6:   # the guests in front, from every community
+		l.append(m.call(1.15 + (k % 3) * 0.85, 3.5 + (k / 3) * 0.42, FestActs.BACK, "watch", {"who": ["guest", "own"][k % 2], "own": true, "y": y if k < 3 else 0.0, "next": [["watch", 6.0], ["clap", 4.0], ["talk", 4.0], ["cheer", 3.0]]}))
+	l.append_array(FestActs.onlookers(v, 6, "any", 3))
+	return FestActs.scene(f, v, [c], l, things)
+
+static func _with(a: Dictionary, b: Dictionary) -> Dictionary:
+	var d := a.duplicate()
+	d.merge(b, true)
+	return d
+
+# ---------- the child ----------
+
+func cradle() -> Festival.Act:
+	var c: String = now["comm"]
+	var b := _bride()
+	if b == null:
+		return null
+	var v := f.of(b)
+	var x := v.w * 0.5
+	var z := v.d + 0.5
+	return FestActs.scene(f, v, [c], [FestActs.m(x, z, 0.0, "cradle", {"fem": 1, "own": true}), FestActs.m(x - 0.6, z + 0.35, 0.9, "carry", {"who": "guest", "it": {"both": "offer_tray"}}), FestActs.m(x + 0.6, z + 0.35, -0.9, "carry", {"who": "any", "it": {"both": "offer_tray"}}),
+		FestActs.m(x + 0.5, z - 0.1, -0.6, "laugh", {"fem": 0, "own": true, "next": [["laugh", 4.0], ["talk", 5.0], ["watch", 4.0]]}), FestActs.m(x - 0.25, z + 0.75, FestActs.BACK, "watch", {"who": "kid", "own": true}), FestActs.m(x + 0.25, z + 0.8, FestActs.BACK, "watch", {"who": "kid", "own": true})])
+
+# ---------- the last journey ----------
+
+## Where a community lays its dead: [venue, spot of the new grave, its turn, door to walk to].
+func _ground(c: String) -> Array:
+	var id: String = {"melayu": "kubur", "cina": "kubur_cina"}.get(c, "")
+	var b := g.find(id) if id != "" else null
+	if b != null:
+		var v := f.of(b)
+		for side: float in [v.w + 0.42, -0.42]:
+			for k in 6:
+				var p := v.at(side, 0.4 + k * 0.52)
+				if f.free_at(p) and not _taken(p):
+					return [v, p, v.rot, g.door(b)]
+		return [v, v.at(v.w * 0.5 + 0.5, v.d + 0.45), v.rot, g.door(b)]
+	if c == "india":
+		var bk := f.bank(f.gate_of("kuil"))
+		return [null, bk[0], atan2((bk[1] as Vector2).x, (bk[1] as Vector2).y), bk[0]]
+	var e := edge(f.gate_of(Festival.FAITH[c]))
+	return [null, e, 0.0, e]
+
+func _taken(p: Vector2) -> bool:
+	for e: Array in graves:
+		if Vector2(e[1], e[2]).distance_to(p) < 0.4:
+			return true
+	return false
+
+## Open ground at the edge of the forest nearest to a point, with room for the family in front.
+func edge(near: Vector2) -> Vector2:
+	var best := near
+	var bs := 1e9
+	for j in range(3, Terrain.N - 3):
+		for i in range(3, Terrain.N - 3):
+			var p := Vector2(i + 0.5, j + 0.5)
+			var s := p.distance_to(near)
+			if s >= bs or not f.free_at(p) or _taken(p):
+				continue
+			if g.terrain.tile(i, j - 1) != Terrain.JUNGLE and g.terrain.tile(i - 1, j) != Terrain.JUNGLE:
+				continue
+			if not (f.free_at(p + Vector2(0, 1)) and f.free_at(p + Vector2(1, 1)) and f.free_at(p + Vector2(-1, 1))):
+				continue
+			bs = s
+			best = p
+	return best
+
+const LITTER := {"melayu": "bier", "cina": "litter_0", "india": "litter_1", "kadazan": "litter_2", "iban": "litter_2"}
+const CLERGY := {"melayu": "@imam", "cina": "@tokong_sami", "india": "@sami", "kadazan": "@bobohizan", "iban": "@lemambang"}
+
+func last_walk() -> Festival.Act:
+	var c: String = now["comm"]
+	var b := _bride()
+	var from := g.door(b) if b != null else f.hall_gate()
+	var to: Array = _ground(c)
+	var r := FestActs.r
+	var lead: String = "gong_w" if c in ["cina", "kadazan", "iban"] else "stroll"
+	var rows: Array = [r.call(0.0, 0.0, "stroll", "doa", {"who": CLERGY[c]}), r.call(0.95, -0.288, "bier_lead", "", {"fem": 0, "it": {"prop": LITTER[c]}}), r.call(0.95, 0.288, "bier_carry_l", "", {"fem": 0}), r.call(2.07, -0.288, "bier_carry", "", {"fem": 0}), r.call(2.07, 0.288, "bier_carry_l", "", {"fem": 0}),
+		r.call(2.6, 0.0, "mourn_w", "mourn", {"fem": 1}), r.call(2.8, 0.28, "mourn_w", "mourn"), r.call(2.85, -0.28, "mourn_w", "mourn")]
+	if lead == "gong_w":
+		rows.append(r.call(0.42, 0.25, "gong_w", "gong_beat"))
+	for k in 6:
+		rows.append(r.call(3.2 + (k / 2) * 0.42, -0.2 + (k % 2) * 0.4, "stroll", "idle", {"who": ["own", "guest"][k % 2]}))
+	var a := FestActs.march(f, [from, to[3]], [c], rows, 0.26)
+	a.stay = 5.0
+	a.until = 0.15
+	return a
+
+func rite() -> Festival.Act:
+	var c: String = now["comm"]
+	var to: Array = _ground(c)
+	var at: Vector2 = to[1]
+	var turn: float = to[2]
+	var v := Festival.Venue.new()   # a frame of 3 x 3 whose centre is the new grave
+	v.w = 3.0
+	v.d = 3.0
+	v.o = at - Vector2(1.5, 1.5)
+	v.rot = turn
+	graves.append([c, at.x, at.y, turn, g.day])
+	if graves.size() > MAX_GRAVES:
+		graves.pop_front()
+	_stones()
+	var m := FestActs.m
+	var l: Array = []
+	var things: Array = []
+	var cb := Callable()
+	match c:
+		"melayu":
+			l = [m.call(1.5, 0.95, 0.0, "doa", {"who": "@imam"}), m.call(1.05, 1.5, FestActs.RIGHT, "grave_pray", {}), m.call(1.95, 1.4, FestActs.LEFT, "grave_pray", {"off": 1.5}), m.call(1.3, 2.05, FestActs.BACK, "doa", {"own": true, "fem": 1})]
+		"cina":
+			things = [[ModelsFest.mesh("offer_qingming"), 1.5, 1.95, 0.0]]
+			l = [m.call(1.1, 2.2, FestActs.BACK, "incense", {}), m.call(1.6, 2.35, FestActs.BACK, "bow_low", {"own": true}), m.call(2.2, 2.1, FestActs.BACK, "paper_burn", {}), m.call(0.9, 1.5, FestActs.RIGHT, "doa", {"who": "@tokong_sami", "own": true})]
+		"india":   # at the river: flowers and little lamps go out with the water
+			l = [m.call(1.2, 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(1.75, 1.6, 0.0, "offer", {"own": true}), m.call(2.1, 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(0.85, 1.3, 0.0, "doa", {"own": true})]
+			var lamps: Array = []
+			for k in 5:
+				lamps.append([ModelsStage.mesh("leaf_lamp"), 1.0 + k * 0.28, 2.3, 0.0, 0.0])
+			things = lamps
+			cb = func(a: Festival.Act, _dt: float) -> void:
+				for k in mini(5, a.props.size()):
+					var p := v.at(0.7 + k * 0.38 + sin(a.t * 0.2 + k) * 0.15, 2.35 + minf(1.9, a.t * 0.03) + 0.2 * sin(k * 2.0))
+					a.props[k].position = Vector3(p.x, Terrain.WATER_Y + 0.02 + sin(a.t * 1.6 + k) * 0.006, p.y)
+		_:
+			l = [m.call(1.5, 2.25, FestActs.BACK, "chant", {"who": CLERGY[c]}), m.call(0.9, 1.6, FestActs.RIGHT, "gong_beat", {"fem": 0}), m.call(2.1, 1.8, FestActs.LEFT, "mourn", {"own": true, "fem": 1}), m.call(1.1, 2.2, FestActs.BACK, "doa", {"own": true})]
+	for k in 7:
+		var x := 0.55 + (k % 4) * 0.6 + (0.3 if k > 3 else 0.0)
+		var z := 2.75 + (k / 4) * 0.45
+		if c == "india":
+			z = 0.75 - (k / 4) * 0.42
+		if f.free_at(v.at(x, z)):
+			l.append(m.call(x, z, FestActs.BACK if c != "india" else 0.0, "mourn" if k % 3 == 0 else "idle", {"who": ["own", "guest"][k % 2], "own": true}))
+	var a := FestActs.scene(f, v, [c], l, things)
+	a.mid = Vector3(at.x, 0, at.y)
+	a.tick_cb = cb
+	return a
+
+func _stones() -> void:
+	for n in _nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_nodes.clear()
+	if f == null or g == null:
+		return
+	for e: Array in graves:
+		var k := ["melayu", "cina", "india", "kadazan", "iban"].find(e[0])
+		_nodes.append(f.prop(null, ModelsStage.mesh("grave:%d" % k), Vector2(e[1], e[2]), e[3]))
+
+## Family at the newer graves of a community (at Raya, at Qingming, and on the anniversaries). null if there are none.
+func visitors(c: String) -> Festival.Act:
+	for k in range(graves.size() - 1, -1, -1):
+		var e: Array = graves[k]
+		if e[0] != c:
+			continue
+		var v := Festival.Venue.new()
+		v.w = 3.0
+		v.d = 3.0
+		v.o = Vector2(e[1], e[2]) - Vector2(1.5, 1.5)
+		v.rot = e[3]
+		var back := FestActs.BACK
+		var z := 2.05 if c != "india" else 0.95
+		if c == "india":
+			back = 0.0
+		var a := FestActs.scene(f, v, [c], [FestActs.m(1.45, z, back, "grave_tend", {"own": true}), FestActs.m(1.95, z, back, "grave_pray" if c in ["melayu", "cina"] else "doa", {"own": true}), FestActs.m(1.0, z + 0.1, back, "doa", {"who": "kid", "own": true})])
+		a.mid = Vector3(e[1], 0, e[2])
+		return a
+	return null
+
+## Six days after, and every twelfth day from then on, somebody goes to tidy the grave towards evening.
+func _anniversary() -> void:
+	for e: Array in graves:
+		var n := g.day - int(e[4])
+		if n == 6 or (n > 6 and n % 12 == 0):
+			var c: String = e[0]
+			f._plan.append([0.5, 0.6, func() -> Festival.Act: return visitors(c), "main", null, false])
+			return

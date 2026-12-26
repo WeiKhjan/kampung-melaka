@@ -186,6 +186,7 @@ static func open(m: Node, what: String) -> void:
 			"sites": ui.show_sites(ui.show_title)
 			"town": ui.open_town()
 			"stores": ui.open_stores()
+			"feast", "year": ui.fui.open(what)  # fest
 			"contract": ui.open_contract()
 			"glyphs": ui.open_glyphs()
 			"smoke": print("SMOKE ", ui.smoke())

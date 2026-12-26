@@ -253,6 +253,7 @@ const QUESTS := [
 	["q_pasar", "build", "pasar", 1, {"emas": 200}],
 	["q_happy", "happy", "", 70, {"emas": 400}],
 	["q_harmony5", "faith", "", 5, {"emas": 1500}],
+	["q_fest", "stat", "fests", 5, {"emas": 500}],  # fest
 ]
 
 static func size(id: String) -> Vector2i:
