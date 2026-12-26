@@ -420,6 +420,9 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	var rest := ["balak", "kebun", "lombong", "kedai", "sawah", "jeti", "kandang", "pemburu"]
 	if goal.has("timah") and float(g.res["timah"]) < float(goal["timah"]) + 40.0:
 		rest = ["lombong", "balak", "kebun", "kedai", "sawah", "jeti", "kandang", "pemburu"]
+	if goal.has("padi") and float(g.res["padi"]) < float(goal["padi"]) + 40.0:
+		rest.erase("sawah")
+		rest.push_front("sawah")   # rice for the goal: the paddies come first (the warung and the brewer use rice too)
 	# one pair of hands first at each of the shops and services, so that every one of them is open
 	var first := ["balak", "ladang", "warung", "tabib", "sekolah", "lombong", "tukang", "kebun", "sinseh", "lihing", "hospital", "pasar", "kedai", "chetti"]
 	for id: String in first:
@@ -471,7 +474,11 @@ static func cheer(g: Game) -> void:
 # does: it marks out a plot for each of them on the first day and builds nothing else there (paths included).
 # (The first chapter's own one-of-a-kind buildings are in the list too, so that the second chapter's plots do not crowd them out.)
 const KEEP_ROOM := ["balai", "gelanggang", "pasar", "hospital", "masjid", "tokong", "kuil", "kaamatan", "gawai", "kebun", "kedai", "sekolah",
-	"gudang", "ladang", "warung", "tabib", "tukang", "lihing", "rumah_panjang"]
+	"gudang", "ladang", "warung", "tabib", "tukang", "lihing", "rumah_panjang", "sinseh", "chetti", "kubur", "kubur_cina"]
+# The plots of KEEP_LATER may be taken by the FIRST_NEEDS when they find no other ground (farms and houses come
+# first on a small map); the plots of the rest only by the building the current quest asks for.
+const KEEP_LATER := ["hospital", "lihing", "rumah_panjang", "sinseh", "chetti", "kubur", "kubur_cina"]
+const FIRST_NEEDS := ["sawah", "rumah", "jeti", "kandang", "pemburu", "balak", "kebun", "lombong", "kedai", "gudang", "pelabuhan", "gelanggang"]
 static var plots := {}      # building id -> the tile kept for it
 static var held := {}       # tile -> the building id it is kept for
 static var planning := false
@@ -507,11 +514,15 @@ static func try_build(g: Game, id: String, near := Vector2(-1, -1)) -> bool:
 	if g.can_build(id) != "":
 		return false
 	var s := spot(g, id, near)
-	if s.x < 0 and id == bot_goal:
-		# nowhere left for what the quest asks for: it takes the plot kept for something that can wait
+	if s.x < 0 and not planning and (id == bot_goal or id in FIRST_NEEDS):
+		# nowhere left: it takes a plot kept for something that can wait
 		var sz := D.size(id)
-		for other: String in plots.keys():
-			if other != id and D.size(other).x >= sz.x and D.size(other).y >= sz.y and g.can_place(id, plots[other].x, plots[other].y) == "":
+		var from: Array = KEEP_LATER.duplicate()
+		from.reverse()
+		if id == bot_goal:
+			from.append_array(plots.keys())
+		for other: String in from:
+			if other != id and plots.has(other) and D.size(other).x >= sz.x and D.size(other).y >= sz.y and g.can_place(id, plots[other].x, plots[other].y) == "":
 				s = plots[other]
 				_unhold(other)
 				break
@@ -558,6 +569,12 @@ static func bot(m: Node, dt: float) -> void:
 			why += " cap %d cost %s timah %d keris %d gel %s" % [g.troop_cap, str(g.train_cost()), int(g.res["timah"]), int(g.res["keris"]), "-" if gel == null else g.upgrade_reason(gel)]
 		if kind == "happy":
 			why += " needs %s" % str(g.needs)
+		if kind == "istana":
+			var sw := 0
+			for b in g.blds:
+				if b.id == "sawah":
+					sw += b.workers
+			why += " cost %s padi %d kayu %d emas %d sawah %d (%d hands) food_net %.1f" % [str(D.cost("istana", g.istana_lvl())), int(g.res["padi"]), int(g.res["kayu"]), int(g.res["emas"]), g.count("sawah"), sw, g.food_net()]
 		print("  bot: %ds on %s %s  pop %d/%d free %d happy %d%s" % [int(bot_t - bot_since), q, str(g.quest_progress()), g.pop, g.pop_cap, g.free_pop, int(g.happy), why])
 	# what the current goal costs: nothing else may dip into it
 	var ist := g.find("istana")
@@ -650,7 +667,8 @@ static func bot(m: Node, dt: float) -> void:
 				wish.append(D.COMM_INFO[c]["faith"])
 	if g.pop >= 12 and not hungry_soon:
 		for id: String in wish:
-			if g.count(id) == 0 and (D.slots(id, 1) == 0 or g.free_pop >= 1) and spare.call(D.cost(id, 0)) and try_build(g, id):
+			# (in the second chapter a new shop need not wait for idle hands: plan_jobs gives every shop its first pair)
+			if g.count(id) == 0 and (D.slots(id, 1) == 0 or g.free_pop >= 1 or c2) and spare.call(D.cost(id, 0)) and try_build(g, id):
 				break
 	match kind:
 		"sig":
