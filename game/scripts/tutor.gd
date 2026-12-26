@@ -131,6 +131,8 @@ func tick(dt: float) -> void:
 		_clear()
 		return
 	if h[1] != _key or _box == null or not is_instance_valid(_box):
+		if h[1] != _key:
+			_t = 0.0
 		_clear()
 		_show(h[1])
 	_spotted = h[0] is Rect2

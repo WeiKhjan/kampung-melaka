@@ -334,7 +334,9 @@ static func open(m: Node, what: String) -> void:
 			print("TURN doors shut: ", solid_doors))
 	if what.begins_with("drag:"):   # tools: drag:<id> lays a row of it, as a finger would
 		_drag(m, what.substr(5))
-	if what.begins_with("turn:"):   # tools: turn:<id>:<times> turns a building where it stands, then its panel
+	if what.begins_with("turn:") and g.find(what.get_slice(":", 1)) == null:
+		print("TURN there is no ", what.get_slice(":", 1))
+	elif what.begins_with("turn:"):   # tools: turn:<id>:<times> turns a building where it stands, then its panel
 		var tb := g.find(what.get_slice(":", 1))
 		for k in int(what.get_slice(":", 2)):
 			print("TURN ", what, " ", g.turn(tb), " at ", tb.i, ",", tb.j, " heading ", tb.turn, " door ", g.door(tb))
@@ -344,6 +346,25 @@ static func open(m: Node, what: String) -> void:
 	if what.begins_with("story:"):   # tools: the culture card of a building
 		ui.open_info(g.find(what.substr(6)))
 		ui.open_culture(g.find(what.substr(6)))
+	if what == "tutplay":   # tools: does what each hint asks, one after the other, and prints how the hints go on
+		ui.tutor = Tutor.new(ui, true)
+		ui.tutor.step = 0
+		var said := func(when: String) -> void:
+			print("TUT %s: step %d '%s' on=%s saved=%d" % [when, ui.tutor.step, ui.tutor._key, ui.tutor.on, Prefs.tutor])
+		var acts: Array = [["start", func() -> void: pass], ["build open", func() -> void: ui.open_build()], ["paddy chosen", func() -> void: ui.start_place("sawah")],
+			["paddy placed", func() -> void: ui.confirm_place()], ["placing ended", func() -> void: ui.cancel_place()], ["reward taken", func() -> void: g.claim_quest()],
+			["house built", func() -> void:
+				ui.start_place("rumah")
+				ui.confirm_place()
+				ui.cancel_place()], ["field opened", func() -> void: ui.open_info(g.find("sawah"))], ["read a while", func() -> void: pass], ["closed", func() -> void: ui.close_sheet()],
+			["path laid", func() -> void:
+				ui.start_place("jalan")
+				ui.confirm_place()
+				ui.cancel_place()], ["faster", func() -> void: ui.speed_btn.pressed.emit()], ["villager", func() -> void: m.walk.open(g.agents.folk[0])], ["end", func() -> void: pass]]
+		for e: Array in acts:
+			(e[1] as Callable).call()
+			await m.get_tree().create_timer(4.5, true, false, true).timeout
+			said.call(e[0])
 	if what.begins_with("tut:"):   # tools: one of the first-minutes hints, 0..6
 		ui.tutor = Tutor.new(ui, true)
 		ui.tutor.step = int(what.get_slice(":", 1))
