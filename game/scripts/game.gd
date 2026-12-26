@@ -291,6 +291,20 @@ func _make_node(b: Bld) -> void:
 		b.rice.multimesh = mm
 		b.rice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(b.rice)
+	# contact shade: buildings on land sit in a soft dark patch instead of floating on the grass
+	if not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"]:
+		var cs := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(b.w() + 1.1, b.d() + 1.1)
+		var cm := ShaderMaterial.new()
+		cm.shader = _contact_shader()
+		cm.set_shader_parameter("half_size", Vector2(b.w() * 0.5, b.d() * 0.5))
+		cm.render_priority = -1
+		pm.material = cm
+		cs.mesh = pm
+		cs.position = Vector3(b.w() * 0.5, 0.012, b.d() * 0.5)
+		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.node.add_child(cs)
 	var glow: float = {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5}.get(b.id, 0.0)
 	if glow > 0.0:
 		var pool := MeshInstance3D.new()
@@ -300,6 +314,12 @@ func _make_node(b: Bld) -> void:
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(pool)
 	add_child(b.node)
+
+static var _contact: Shader
+static func _contact_shader() -> Shader:
+	if _contact == null:
+		_contact = load("res://shaders/contact.gdshader")
+	return _contact
 
 static var _pool: PlaneMesh
 ## A warm pool of lamplight on the ground; the shader fades it in at dusk.

@@ -13,6 +13,8 @@ var _spin := 0.0
 var _bot := false
 var _bot_t := 0.0
 var _bot_end := 0.0
+var _fps_t := 0.0
+var _fps_n := 0
 
 func arg(name_: String, def := "") -> String:
 	for a in OS.get_cmdline_user_args():
@@ -98,6 +100,21 @@ func _ready() -> void:
 		print("STATE ", Demo.state(self))
 		get_tree().quit()
 
+## Once per device: if the first seconds of play run slowly on fine graphics, switch to the smooth setting.
+func _speed_check(dt: float) -> void:
+	if Prefs.auto_done or not playing or _bot or arg("shot") != "" or Engine.time_scale != 1.0:
+		return
+	_fps_t += dt
+	_fps_n += 1
+	if _fps_t < 6.0:
+		return
+	Prefs.auto_done = true
+	if not Prefs.low and _fps_n / _fps_t < 24.0:
+		Prefs.low = true
+		apply_quality()
+		ui.toast(L.t("auto_low"), 0)
+	Prefs.save_all()
+
 ## Art review mode: models in rows under the real light, no world and no interface.
 func _sheet() -> void:
 	rig = CamRig.new()
@@ -144,6 +161,7 @@ func apply_quality() -> void:
 
 func _process(dt: float) -> void:
 	sky.apply(dt)
+	_speed_check(dt)
 	if _bot:
 		_bot_t += dt
 		_bot_end += dt

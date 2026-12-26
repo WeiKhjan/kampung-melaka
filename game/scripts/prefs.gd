@@ -7,6 +7,7 @@ static var sound := true
 static var music := true
 static var low := false
 static var seen_intro := false
+static var auto_done := false   # the one-time speed check has run on this device
 
 static func load_all() -> void:
 	var loc := OS.get_locale_language()
@@ -22,9 +23,10 @@ static func load_all() -> void:
 	music = bool(d.get("music", true))
 	low = bool(d.get("low", low))
 	seen_intro = bool(d.get("intro", false))
+	auto_done = bool(d.get("auto", false))
 
 static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "low": low, "intro": seen_intro}))
+		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "low": low, "intro": seen_intro, "auto": auto_done}))
 		f.close()

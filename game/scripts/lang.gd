@@ -49,6 +49,7 @@ const T := {
 	"cant_place": ["这里不能建造", "Can't build here", "Tidak boleh bina di sini"],
 	"place_hint": ["点击地面选位置，再按确认", "Tap the ground to pick a spot, then confirm", "Ketik tanah untuk pilih tapak, kemudian sahkan"],
 	"built": ["建成：%s", "Built: %s", "Siap: %s"],
+	"auto_low": ["已切换到流畅画质（可在设置里改回精细）", "Switched to smooth graphics (change it back in Settings)", "Grafik lancar dihidupkan (boleh tukar di Tetapan)"],
 	"upgraded": ["%s 升到 %d 级", "%s is now level %d", "%s kini tahap %d"],
 	"removed": ["已拆除：%s", "Removed: %s", "Dirobohkan: %s"],
 	"claim": ["领取奖励", "Claim", "Tuntut"],
