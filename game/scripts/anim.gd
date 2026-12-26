@@ -1,0 +1,885 @@
+class_name Anim
+extends RefCounted
+## The animation framework: how villagers move. chars.gd sculpts people, this file moves them, anims_*.gd say what
+## they do. Game code only needs Chars.pose / look / set_mood / set_item (see chars.gd); this guide is for animators.
+##
+## ===== HOW TO ADD ANIMATIONS (a complete example) =====
+## 1. Make game/scripts/anims_farm.gd:
+##
+##      class_name AnimsFarm
+##      extends RefCounted
+##      const J := Anim.J
+##
+##      static func install() -> void:
+##          Anim.register_item("alu", _alu, "r")                       # a held item (mesh builder, usual slot)
+##          Anim.register("pound", {"fn": _pound, "len": 1.2, "items": {"r": "alu"}, "face": "focus"})
+##
+##      static func _alu() -> ArrayMesh:                               # grip at the origin, shaft along +y
+##          var b := MB.new()
+##          b.cyl(0.018, 0.022, 0.4, 0, -0.2, 0, Color(0.5, 0.35, 0.2), MB.WOOD, 7)
+##          return b.build()
+##
+##      static func _pound(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+##          var up := Anim.hill(r.ph, 0.0, 0.45, 0.5, 0.62)            # slow lift, quick drop
+##          p[J.HIPS] = Vector3(0, -0.012 + up * 0.012, 0)             # knees give by themselves
+##          p[J.CHEST] = Vector3(0.28 - up * 0.3, 0, 0)
+##          Anim.tool(p, Vector3(0.0, 0.2 + up * 0.13, 0.15), Vector3.ZERO, 0.07)   # both hands on the pestle
+##
+## 2. Add ONE line to INSTALLERS below:  func() -> void: AnimsFarm.install(),
+## 3. Look at it:  --sheet="s:petani_f:0:pound:8"  draws 8 frames of one cycle in a row, facing the camera.
+##    s:<kind>:<variant>:<anim>:<frames>[:<age>[:<heading>[:<from>:<to>]]]   heading 0.25 = towards the camera, 0.75 = side;
+##    from / to pick a part of the cycle (0..1). Single figures: c:<kind>:<variant>:<anim>:<seconds>:<heading>:<age>:<mood>.
+##    Add --zoom=3 (smaller = closer) and --at=x,z for close-ups. Check arcs, silhouettes, feet, hands on their targets.
+##
+## ===== THE POSE =====
+## fn(p, r, t, k) fills p, a PackedVector3Array indexed by J, already reset to "standing upright, arms hanging".
+##   t = seconds (personal tempo included), k = seconds since this animation began, r.ph = 0..1 through the cycle,
+##   r = the figure: r.kind, r.folk, r.rest, r.age (0 child, 1 adult, 2 elder), r.skirt, r.female, r.seed, r.vel (ground speed).
+## Units are those of the model: a standing adult is 0.59 tall. +x = the figure's own LEFT, +y up, +z the way it faces.
+## All points are given where they would be on the RESTING figure, and travel with the space they are given in:
+##   ROOT stays put on the ground (tables, tools standing on the floor, the other end of a litter), CHEST and HIPS follow
+##   the body, HEAD follows the head (mouth, brow, cheek).  Handy points: shoulder (+-0.093, 0.29, 0), navel (0, 0.19, 0.09),
+##   chest front (0, 0.26, 0.08), mouth (0, 0.37, 0.15), eyes y 0.425, crown y 0.58, hanging hand (+-0.12, 0.162, 0.03).
+##   An arm reaches 0.138 from its shoulder and stretches (cartoon style) up to 1.45 times that.
+##
+##   J.HIPS   offset of the pelvis (metres of model space; y -0.085 = sitting on the ground, +0.048 = on a 0.13 stool)
+##   J.HIPR   pelvis turn, J.CHEST bend at the waist, J.HEAD neck: (x + = forward / down, y + = turn to own left, z + = tilt to own right)
+##   J.ARM_L / ARM_R   shoulder: (x raise forward: 1.57 = level, 3 = overhead; y swing inward; z out to the side)
+##   J.ELB_L / ELB_R   (x elbow flex, y twist)     J.HND_L / HND_R   wrist turn (x + = palm bends forward)
+##   J.TGT_* and J.IK_*   hand target; use hand(), which fills them. IK = (weight 0..1, space, elbow out)
+##   J.FOOT_L / FOOT_R offset of the foot from where it stands (feet are ALWAYS solved: move the hips and the knees bend)
+##   J.LEG_L / LEG_R   (x foot pitch, + = on tiptoe; y toes outward; z knee outward)
+##   J.ITEM_L / ITEM_R turn of the held item, in the space of its hand target (chest when the arm is not targeted):
+##            0 = shaft upright, x 1.57 = pointing forward, z 1.57 = pointing to own right
+##   J.LOAD_P / LOAD_R nudge of whatever sits in the slots both, head, back, shoulder, waist (bouncing loads)
+##   J.PROP_P / R / S and J.PROP2_P / R / S   place, turn and size of free props in ROOT space: a tossed ball, a spinning top
+##   J.FACE   (x eyes closed 0..1, y mouth openness 0..1, z brows up)   J.EXPR (x mouth shape 0..5, y 1 = laughing eyes, z brow tilt + sad - stern)
+##
+## ===== HELPERS =====
+##   hand(p, L or R or BOTH, point, space, elbow_out)   put a hand on a point (BOTH mirrors x)
+##   reach(p, side, point, weight, space, elbow_out)    the same, blended in by weight (gestures on top of a pose)
+##   arm(p, side, raise, out, swing_in, flex)           plain joint angles       palm(p, side, turn)
+##   foot(p, side, offset, pitch, toes_out, knee_out)   legs(p, side, swing, out, lift)  a leg by angles (kicks, lunges)
+##   tool(p, grip, turn, other_hand_at, space)          two-handed tool: right hand at grip, left further along the shaft
+##   seat(p, style)  cross-legged / side-sitting / kneeling / stool / squat        lie(p, roll)  lying down
+##   mood(p, name)   talk(p, t)   gaze(p, yaw, pitch)   mirror(p)
+##   seg(c, a, b) eased 0..1    hill(c, a, b, c, d) up and down again    bump(c, a, b) one hump    osc(t, hz, phase)
+##   key poses instead of code: const SONG := [[0.0, {J.CHEST: Vector3(...)}], [0.4, {...}], ...]; register with "keys": SONG
+##   (times in seconds, last = first for a loop; a fn may still be given and runs afterwards for extras).
+##
+## Seats: Chars.set_seat(node, "stool") plays any standing animation (talk, laugh, drink, swat, clap ...) sitting down;
+##   r.sit tells a pose function about it. ROOT targets do not move with the seat, CHEST / HEAD / HIPS targets do.
+##
+## ===== SPEC =====  register(name, {...}) - every key but fn / keys is optional
+##   fn, keys, len (seconds of one cycle, default 2), loop (default true; false = plays once, r.ph stops at 1),
+##   items {slot: id}: slots r l both head back shoulder waist prop prop2; id may be "@own" (what this person normally
+##     carries), "@weapon" (own, also when it is usually sheathed), "@tool" (hoe, pick ...), "@sickle", "@rod",
+##     "@load" (what they carry home).
+##     Slots not named are empty. Swap a prop in mid-animation with r.show("prop", "disc").
+##   face (mood name), stride (model units covered per cycle: makes the cycle follow the real ground speed),
+##   rate_max (cycles per second), pace (ground speed that looks best), seated, lying (feet follow the hips), blend (seconds).
+## Slots: r / l grip at the origin with the shaft along +y and the working side towards +z. both: centred between the
+##   hands. head: stands on the crown. back: against the shoulder blades. shoulder: on the right shoulder. waist: belly.
+##   Two people with one litter: both play the same animation, the rear one turned round, the litter is a prop of the first.
+##
+## ===== PERFORMANCE =====  up to 120 people are posed every frame, on phones, in this language.
+##   Chars.pose does less for people who are small on the screen or out of sight, so an animation may skip frames.
+##   No strings, dictionaries, arrays or lambdas inside fn; a dozen sines are fine. Use Vector3 assignments, not += chains.
+##   Never call get_bone_global_pose() on a figure while it is being posed: the drawn pose is then only half updated.
+##   Figures are ONE skinned mesh (a Skeleton3D); each held item is one more draw. Prefer one item per person.
+
+enum J { HIPS, HIPR, CHEST, HEAD,
+	ARM_L, ELB_L, HND_L, TGT_L, IK_L, ARM_R, ELB_R, HND_R, TGT_R, IK_R,
+	FOOT_L, LEG_L, FOOT_R, LEG_R, ITEM_L, ITEM_R, LOAD_P, LOAD_R,
+	PROP_P, PROP_R, PROP_S, PROP2_P, PROP2_R, PROP2_S, FACE, EXPR, COUNT }
+
+## Bones of the shared skeleton. SOFT_*: cloth tails that lag behind (head, front sash, back).
+enum B { HIPS, CHEST, HEAD, LID, MOUTH, BROW_L, BROW_R, SOFT_H, SOFT_F, SOFT_B,
+	UARM_L, FARM_L, HAND_L, UARM_R, FARM_R, HAND_R, THIGH_L, SHIN_L, FOOT_L, THIGH_R, SHIN_R, FOOT_R, COUNT }
+
+const L := 0
+const R := 1
+const BOTH := 2
+enum { CHEST, ROOT, HEAD, HIPS }                          # spaces for hand targets
+enum { CROSSED, SIDE, KNEEL, STOOL, SQUAT, LEGS_OUT }     # ways to sit
+
+# joints of the resting figure
+const HIP := 0.135
+const P_HIP := Vector3(0, 0.135, 0)
+const P_WAIST := Vector3(0, 0.175, 0)
+const P_NECK := Vector3(0, 0.312, 0)
+const P_SHOULDER := Vector3(0.093, 0.29, 0)               # left; the right one is mirrored
+const ELBOW := Vector3(0.022, -0.068, 0.002)              # from the shoulder
+const WRIST := Vector3(0.004, -0.04, 0.016)               # from the elbow
+const GRIP := Vector3(0.001, -0.02, 0.012)                # from the wrist: what the palm closes on
+const FORE := Vector3(0.005, -0.06, 0.028)                # elbow to grip
+const P_THIGH := Vector3(0.045, 0.135, 0)
+const THIGH := 0.063
+const SHIN := 0.045
+const ANKLE := 0.027
+const P_LID := Vector3(0, 0.455, 0.066)
+const P_MOUTH := Vector3(0, 0.37, 0.04)
+const P_BROW := Vector3(0.062, 0.4695, 0.13)
+const MOUTH_STEP := PI / 3.0                              # the mouths sit round a drum inside the head
+
+const SLOTS := ["r", "l", "both", "head", "back", "shoulder", "waist", "prop", "prop2"]
+
+## Mood name -> [eyes closed, mouth open, brows up, mouth shape, laughing eyes, brow tilt]
+## Mouth shapes: 0 resting, 1 smile, 2 open, 3 "o", 4 sad, 5 wide grin.
+const MOODS := {
+	"neutral": [0.0, 0.0, 0.0, 0, 0, 0.0],
+	"happy": [0.0, 0.0, 0.3, 1, 0, 0.0],
+	"laugh": [1.0, 0.8, 0.6, 5, 1, 0.0],
+	"cheer": [0.0, 1.0, 1.0, 5, 0, 0.0],
+	"talk": [0.0, 0.5, 0.2, 2, 0, 0.0],
+	"surprise": [0.0, 1.0, 1.0, 3, 0, 0.0],
+	"sad": [0.22, 0.0, 0.2, 4, 0, 1.0],
+	"focus": [0.12, 0.0, -0.4, 0, 0, -0.5],
+	"angry": [0.05, 0.6, -0.7, 2, 0, -1.0],
+	"sleep": [1.0, 0.0, 0.0, 0, 0, 0.0],
+	"pain": [1.0, 0.4, -0.2, 4, 0, 1.0],
+	"calm": [0.3, 0.0, 0.0, 1, 0, 0.0],
+}
+
+## Files that add animations. ADD YOURS HERE, one line each (wrapped in a lambda so that load order does not matter).
+static var INSTALLERS: Array[Callable] = [
+	func() -> void: AnimsCore.install(),
+]
+
+static var ANIMS := {}      # name -> spec
+static var ITEMS := {}      # item id -> {fn, slot, mesh}
+static var _ready := false
+static var _serial := 0
+
+# ---------- registry ----------
+
+static func ready() -> void:
+	if _ready:
+		return
+	_ready = true
+	Chars.register_items()
+	for f in INSTALLERS:
+		f.call()
+
+## Adds (or replaces) an animation. See SPEC above.
+static func register(name: String, spec: Dictionary) -> void:
+	var s := {"fn": Callable(), "len": 2.0, "loop": true, "items": {}, "face": "neutral", "stride": 0.0, "rate_max": 2.5, "pace": 0.0,
+		"seated": false, "lying": false, "moving": spec.has("stride"), "variants": 1, "blend": 0.25}
+	s.merge(spec, true)
+	if s.has("keys"):   # key poses are unpacked once
+		var times := PackedFloat32Array()
+		var frames: Array = []
+		for kf: Array in s["keys"]:
+			times.append(kf[0])
+			var f := PackedVector3Array()
+			f.resize(J.COUNT)
+			_reset(f)
+			for j: int in kf[1]:
+				f[j] = kf[1][j]
+			frames.append(f)
+		s["times"] = times
+		s["frames"] = frames
+		s["len"] = times[times.size() - 1]
+	ANIMS[name] = s
+
+## Adds a held item: fn() returns its mesh (built once, on first use); slot is where it usually goes.
+static func register_item(id: String, fn: Callable, slot := "r") -> void:
+	ITEMS[id] = {"fn": fn, "slot": slot, "mesh": null}
+
+static func item(id: String) -> ArrayMesh:
+	if not ITEMS.has(id):
+		push_warning("unknown item " + id)
+		return null
+	var e: Dictionary = ITEMS[id]
+	if e["mesh"] == null:
+		e["mesh"] = (e["fn"] as Callable).call()
+	return e["mesh"]
+
+# ---------- the figure ----------
+
+## One person: its skeleton, what it holds and what it needs to remember between frames.
+class Rig extends RefCounted:
+	var kind := ""
+	var rest := ""         # how it stands when idle: staff shoulder hold clasp fan proud ready cane
+	var folk := ""         # community costumes: "worker", "miner" or "elder" (clergy, bards)
+	var own := ""          # the item it normally carries
+	var age := 1
+	var skirt := false
+	var female := false
+	var way := 0           # greeting: 0 nod, 1 salam, 2 fist in palm, 3 palms together
+	var sit := -1          # seat given by Chars.set_seat (CROSSED .. LEGS_OUT), -1 = on its feet
+	var armed := false     # own item stays sheathed except for fighting
+	var seed := 0          # 0 = no personal variation (review sheets)
+	var tempo := 1.0
+	var blink := 3.4       # seconds between blinks
+	var root: Node3D
+	var skel: Skeleton3D
+	var head_top := 0.58   # where a load on the head stands
+	var head_s := 1.0      # children have bigger heads
+	# the current animation
+	var anim := ""
+	var prev := ""
+	var spec := {}
+	var fn: Callable
+	var has_fn := false
+	var frames: Array = []
+	var times := PackedFloat32Array()
+	var length := 2.0
+	var loop := true
+	var lying := false
+	var stoops := true
+	var can_sit := true
+	var stride := 0.0
+	var rate_max := 2.5
+	var t0 := 0.0
+	var last := -1.0
+	var ph := 0.0
+	var p := PackedVector3Array()
+	# blending
+	var blend := 0.0
+	var from: Array[Quaternion] = []
+	var from_hip := Vector3.ZERO
+	# ground speed
+	var vel := 0.0
+	var px := 0.0
+	var pz := 0.0
+	# held things: per slot a mesh node (made on demand) and what it shows
+	var nodes: Array[MeshInstance3D] = [null, null, null, null, null, null, null, null, null]
+	var ids := PackedStringArray(["", "", "", "", "", "", "", "", ""])
+	var fixed := PackedStringArray(["", "", "", "", "", "", "", "", ""])   # overrides by Chars.set_item
+	var active := PackedInt32Array()
+	# face
+	var m_base := [0.0, 0.0, 0.0, 0, 0, 0.0]
+	var mood := ""
+	var lid := -1.0
+	var joy := -1
+	var mouth := -1.0
+	var gape := -1.0
+	var brow := Vector2(-9, -9)
+	# gaze
+	var look_on := false
+	var look_at := Vector3.ZERO
+	var look := Vector2.ZERO
+	# stretch of the arms, secondary motion
+	var ext := PackedFloat32Array([1.0, 1.0])
+	var grip := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+	var sa := Vector2.ZERO
+	var sv := Vector2.ZERO
+	var s_hip := Vector3.ZERO
+	var s_yaw := 0.0
+	var skip := 0
+	var was_full := true
+
+	## Repeatable pseudo-random number 0..1 for this person (n picks one of many).
+	func rnd(n: int) -> float:
+		var h := sin(float(seed * 127 + n * 311) * 12.9898) * 43758.5453
+		return h - floorf(h)
+
+	## Changes what a slot shows during an animation ("" = nothing).
+	func show(slot: String, id: String) -> void:
+		var k := SLOTS.find(slot)
+		if ids[k] != id and fixed[k] == "":
+			_set_slot(k, id)
+
+	func _set_slot(k: int, id: String) -> void:
+		ids[k] = id
+		var mi := nodes[k]
+		if id == "" or id == "none":
+			if mi != null:
+				mi.visible = false
+		else:
+			if mi == null:
+				mi = MeshInstance3D.new()
+				nodes[k] = mi
+				root.add_child(mi)
+			mi.mesh = Anim.item(id)
+			mi.visible = true
+		active = PackedInt32Array()
+		for q in ids.size():
+			if ids[q] != "" and ids[q] != "none":
+				active.append(q)
+
+# ---------- helpers for pose functions ----------
+
+## 0..1 through a repeating span of seconds.
+static func cyc(t: float, length: float) -> float:
+	return fposmod(t, length) / length
+
+## Eased 0 -> 1 while c goes from a to b.
+static func seg(c: float, a: float, b: float) -> float:
+	return smoothstep(a, b, c)
+
+## Eased up between a and b, held, down between c0 and d.
+static func hill(c: float, a: float, b: float, c0: float, d: float) -> float:
+	return smoothstep(a, b, c) - smoothstep(c0, d, c)
+
+## One smooth hump between a and b.
+static func bump(c: float, a: float, b: float) -> float:
+	return sin(PI * (c - a) / (b - a)) if c > a and c < b else 0.0
+
+## Sine by frequency in cycles per second; phase in cycles.
+static func osc(t: float, hz: float, phase := 0.0) -> float:
+	return sin((t * hz + phase) * TAU)
+
+## Puts a hand on a point of a space (see the guide above). BOTH mirrors the point for the right hand.
+static func hand(p: PackedVector3Array, side: int, at: Vector3, space := CHEST, out := 0.0) -> void:
+	if side != R:
+		p[J.TGT_L] = at
+		p[J.IK_L] = Vector3(1.0, space, out)
+	if side != L:
+		p[J.TGT_R] = Vector3(-at.x, at.y, at.z) if side == BOTH else at
+		p[J.IK_R] = Vector3(1.0, space, out)
+
+## Like hand(), mixed over the arm's joint angles by weight w: for gestures that come and go.
+static func reach(p: PackedVector3Array, side: int, at: Vector3, w: float, space := CHEST, out := 0.0) -> void:
+	if w <= 0.001:
+		return
+	if side != R:
+		p[J.TGT_L] = at
+		p[J.IK_L] = Vector3(w, space, out)
+	if side != L:
+		p[J.TGT_R] = Vector3(-at.x, at.y, at.z) if side == BOTH else at
+		p[J.IK_R] = Vector3(w, space, out)
+
+## Arm by joint angles: raise forward (1.57 level), out to the side, swing inward, elbow flex.
+static func arm(p: PackedVector3Array, side: int, raise: float, out := 0.1, inward := 0.0, flex := 0.15) -> void:
+	if side != R:
+		p[J.ARM_L] = Vector3(raise, inward, out)
+		p[J.ELB_L] = Vector3(flex, 0, 0)
+	if side != L:
+		p[J.ARM_R] = Vector3(raise, inward, out)
+		p[J.ELB_R] = Vector3(flex, 0, 0)
+
+static func palm(p: PackedVector3Array, side: int, turn: Vector3) -> void:
+	if side != R:
+		p[J.HND_L] = turn
+	if side != L:
+		p[J.HND_R] = turn
+
+## Foot offset from its standing place, pitch (+ = tiptoe), toes and knee outward. BOTH mirrors x.
+static func foot(p: PackedVector3Array, side: int, off: Vector3, pitch := 0.0, toes := 0.0, knee := 0.0) -> void:
+	if side != R:
+		p[J.FOOT_L] = off
+		p[J.LEG_L] = Vector3(pitch, toes, knee)
+	if side != L:
+		p[J.FOOT_R] = Vector3(-off.x, off.y, off.z) if side == BOTH else off
+		p[J.LEG_R] = Vector3(pitch, toes, knee)
+
+## Leg by angles from the hip: swing (+ = forward), out, lift (0 straight .. 1 folded). Set J.HIPS first.
+static func legs(p: PackedVector3Array, side: int, swing: float, out := 0.06, lift := 0.0) -> void:
+	var ln := (THIGH + SHIN) * (1.0 - lift * 0.6)
+	var s := 1.0 if side == L else -1.0
+	var v := Vector3(s * sin(out), -cos(out) * cos(swing), cos(out) * sin(swing)) * ln
+	var off := v + p[J.HIPS] + Vector3(0, THIGH + SHIN, 0)
+	foot(p, side, off, clampf(-swing * 0.6, -1.2, 0.5) if off.y > 0.01 else clampf(-swing * 0.35, 0.0, 0.5), out * 0.6, out * 0.5)
+
+## Two-handed tool: the right hand grips it at a point, turned by an Euler angle (0 = shaft upright, x + = leaning
+## forward); the left hand takes the shaft other metres further along +y (negative = below).
+static func tool(p: PackedVector3Array, grip: Vector3, turn: Vector3, other := 0.07, space := CHEST, out := 0.3) -> void:
+	p[J.TGT_R] = grip
+	p[J.IK_R] = Vector3(1.0, space, out)
+	p[J.ITEM_R] = turn
+	p[J.TGT_L] = grip + Quaternion.from_euler(turn) * Vector3(0, other, 0)
+	p[J.IK_L] = Vector3(1.0, space, out)
+
+## Sits the figure down; hands and torso are left to the animation.
+static func seat(p: PackedVector3Array, style: int) -> void:
+	match style:
+		CROSSED:
+			p[J.HIPS] = Vector3(0, -0.083, -0.02)
+			foot(p, L, Vector3(-0.055, -0.006, 0.05), 0.25, 0.9, 1.25)
+			foot(p, R, Vector3(0.055, 0.004, 0.066), 0.25, 0.9, 1.25)
+		SIDE:   # bersimpuh: knees together to one side, feet tucked behind
+			p[J.HIPS] = Vector3(0, -0.08, 0)
+			p[J.HIPR] = Vector3(0, -0.45, 0)
+			p[J.CHEST] = Vector3(0.04, 0.4, 0)
+			foot(p, L, Vector3(-0.02, -0.004, 0.012), 1.2, 0.0, 0.15)
+			foot(p, R, Vector3(-0.055, -0.004, -0.02), 1.2, 0.3, 0.3)
+		KNEEL:
+			p[J.HIPS] = Vector3(0, -0.062, -0.025)
+			foot(p, BOTH, Vector3(-0.012, -0.004, -0.045), 1.35, 0.0, 0.25)
+		STOOL:
+			p[J.HIPS] = Vector3(0, 0.048, -0.01)
+			foot(p, BOTH, Vector3(0.0, 0.035, 0.066), 0.1, 0.1, 0.12)
+		SQUAT:
+			p[J.HIPS] = Vector3(0, -0.066, -0.03)
+			foot(p, BOTH, Vector3(0.018, 0, 0.012), 0.0, 0.35, 0.65)
+		_:      # legs stretched out in front
+			p[J.HIPS] = Vector3(0, -0.083, -0.03)
+			foot(p, BOTH, Vector3(0.012, 0.0, 0.066), -1.0, 0.25, 0.2)
+
+## Lies the figure down along z with the head towards -z. roll 0 = on the back, -1.3 = on its right side, facing
+## -x, +1.3 = on its left side, facing +x.
+## Register the animation with "lying": true, so that the feet are placed relative to the hips.
+static func lie(p: PackedVector3Array, roll := 0.0, height := 0.085, slope := 0.16) -> void:
+	p[J.HIPS] = Vector3(0, height - HIP, 0.12)
+	p[J.HIPR] = (Quaternion(Vector3.RIGHT, -PI * 0.5 + slope) * Quaternion(Vector3.UP, roll)).get_euler()
+
+static func mood(p: PackedVector3Array, name: String) -> void:
+	var m: Array = MOODS[name]
+	p[J.FACE] = Vector3(m[0], m[1], m[2])
+	p[J.EXPR] = Vector3(m[3], m[4], m[5])
+
+## Mouth chattering in irregular bursts; quiet 0..1 closes it.
+static func talk(p: PackedVector3Array, t: float, quiet := 0.0) -> void:
+	var on := smoothstep(-0.55, -0.2, sin(t * 1.7) + sin(t * 0.63 + 1.0) * 0.6)
+	var o := absf(sin(t * 9.0) * 0.6 + sin(t * 14.3) * 0.4) * on * (1.0 - quiet)
+	p[J.EXPR].x = 2.0 if o > 0.16 else 1.0
+	p[J.FACE].y = o
+
+static func gaze(p: PackedVector3Array, yaw: float, pitch: float) -> void:
+	p[J.HEAD] += Vector3(pitch, yaw, 0)
+
+## Swaps left and right of the whole pose.
+static func mirror(p: PackedVector3Array) -> void:
+	for j: int in [J.HIPS, J.PROP_P, J.PROP2_P, J.LOAD_P]:
+		p[j].x = -p[j].x
+	for j: int in [J.HIPR, J.CHEST, J.HEAD, J.ITEM_L, J.ITEM_R, J.PROP_R, J.PROP2_R, J.LOAD_R]:
+		p[j] = Vector3(p[j].x, -p[j].y, -p[j].z)
+	for j: int in [J.TGT_L, J.TGT_R, J.FOOT_L, J.FOOT_R]:
+		p[j].x = -p[j].x
+	for q in 5:
+		var a := p[J.ARM_L + q]
+		p[J.ARM_L + q] = p[J.ARM_R + q]
+		p[J.ARM_R + q] = a
+	for j: int in [J.FOOT_L, J.LEG_L]:
+		var a := p[j]
+		p[j] = p[j + 2]
+		p[j + 2] = a
+	var i := p[J.ITEM_L]
+	p[J.ITEM_L] = p[J.ITEM_R]
+	p[J.ITEM_R] = i
+
+# ---------- running an animation ----------
+
+static func _reset(p: PackedVector3Array) -> void:
+	p.fill(Vector3.ZERO)
+	p[J.ARM_L] = Vector3(0, 0, 0.1)
+	p[J.ARM_R] = Vector3(0, 0, 0.1)
+	p[J.ELB_L] = Vector3(0.12, 0, 0)
+	p[J.ELB_R] = Vector3(0.12, 0, 0)
+	p[J.PROP_S] = Vector3.ONE
+	p[J.PROP2_S] = Vector3.ONE
+
+static func _switch(r: Rig, anim: String, t: float) -> void:
+	if not ANIMS.has(anim):
+		push_warning("unknown animation " + anim)
+		ANIMS[anim] = ANIMS["idle"]
+	var s: Dictionary = ANIMS[anim]
+	if r.anim != "":   # remember where every joint is and ease out of it
+		r.blend = s["blend"]
+		r.from.resize(B.COUNT)
+		for b in B.COUNT:
+			r.from[b] = r.skel.get_bone_pose_rotation(b)
+		r.from_hip = r.skel.get_bone_pose_position(B.HIPS)
+	r.prev = r.anim
+	r.anim = anim
+	r.was_full = true
+	r.spec = s
+	r.fn = s["fn"]
+	r.has_fn = r.fn.is_valid()
+	r.frames = s.get("frames", [])
+	r.times = s.get("times", PackedFloat32Array())
+	r.length = s["len"]
+	r.loop = s["loop"]
+	r.lying = s["lying"]
+	r.stoops = r.age == 2 and not r.lying
+	r.can_sit = not (r.lying or s["seated"] or s["moving"])
+	r.stride = s["stride"]
+	r.rate_max = s["rate_max"]
+	r.t0 = t
+	r.ph = fposmod(t * r.tempo, r.length) / r.length if r.loop else 0.0
+	r.px = r.root.position.x
+	r.pz = r.root.position.z
+	_face_base(r)
+	_equip(r)
+
+static func _face_base(r: Rig) -> void:
+	var name: String = r.mood
+	if name == "" or r.spec.get("face", "neutral") in ["sleep", "laugh", "pain"]:
+		name = r.spec.get("face", "neutral")
+	r.m_base = MOODS.get(name, MOODS["neutral"])
+
+## Hands the figure what the animation asks for, unless Chars.set_item has fixed a slot.
+static func _equip(r: Rig) -> void:
+	var items: Dictionary = r.spec["items"]
+	for k in SLOTS.size():
+		var id: String = items.get(SLOTS[k], "")
+		if id.begins_with("@"):
+			id = Chars.item_for(r, id)
+		if r.fixed[k] != "":
+			id = r.fixed[k]
+		if r.ids[k] != id:
+			r._set_slot(k, id)
+
+# what the camera sees, worked out once a frame
+static var _frame := -1
+static var _cam_on := false
+static var _cam_at := Vector3.ZERO
+static var _cam_x := Vector3.RIGHT
+static var _cam_y := Vector3.UP
+static var _cam_w := 1.0
+static var _cam_h := 1.0
+static var _cam_px := 100.0      # pixels per unit
+static var _every := PackedInt32Array([1, 1, 1, 1])   # frames between poses: middling, small, out of sight, tiny
+
+static func _survey(n: Node3D) -> void:
+	_frame = Engine.get_process_frames()
+	var vp := n.get_viewport()
+	var cam := vp.get_camera_3d()
+	_cam_on = cam != null and cam.projection == Camera3D.PROJECTION_ORTHOGONAL
+	if not _cam_on:
+		return
+	var xf := cam.global_transform
+	var sz := vp.get_visible_rect().size
+	_cam_at = xf.origin
+	_cam_x = xf.basis.x
+	_cam_y = xf.basis.y
+	_cam_h = cam.size * 0.5 + 0.7   # a margin for shadows and tall loads
+	_cam_w = cam.size * 0.5 * sz.x / maxf(1.0, sz.y) + 0.7
+	_cam_px = float(vp.get_texture().get_height() if vp is SubViewport else (vp as Window).size.y) / cam.size
+	var dt := maxf(0.004, n.get_process_delta_time())
+	_every[0] = maxi(1, roundi(0.032 / dt))
+	_every[1] = maxi(1, roundi(0.045 / dt))
+	_every[2] = maxi(1, roundi(0.4 / dt))
+	_every[3] = maxi(1, roundi(0.066 / dt))
+
+## Poses a figure at time t. lod 0 = everything; 1 = no face, gaze, wrists or cloth; 2 = as 1, renewed every third call;
+## -1 = chosen from its size on the screen: everything for people taller than 70 pixels, everything at half rate down
+## to 36, then lod 1 at 20 or 15 poses a second, and hardly any work for those out of sight. A figure outside the tree is always posed in full.
+static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
+	var r: Rig = n.get_meta(&"rig")
+	if lod != 0 and r.anim == anim and r.last >= 0.0:
+		if lod > 1:
+			r.skip += 1
+			if (r.skip + r.seed) % 3 != 0:
+				return
+		elif lod < 0:
+			lod = 0
+			if n.is_inside_tree():
+				var now := Engine.get_process_frames()
+				if _frame != now:
+					_survey(n)
+				if _cam_on:
+					var d := n.position - _cam_at
+					var ev := 1
+					if absf(d.dot(_cam_x)) > _cam_w or absf(d.dot(_cam_y)) > _cam_h:
+						lod = 1
+						ev = _every[2]
+					else:
+						var px := _cam_px * n.scale.y * 0.55
+						if px < 36.0:
+							lod = 1
+							ev = _every[1] if px > 20.0 else _every[3]
+						elif px < 70.0:
+							ev = _every[0]
+					if ev > 1 and (now + r.seed) % ev != 0:
+						return
+	elif lod < 0:
+		lod = 0
+	if r.anim != anim:
+		_switch(r, anim, t)
+		if r.last < 0.0:
+			r.last = t
+	var dt := clampf(t - r.last, 0.0, 0.6)
+	r.last = t
+	var k := t - r.t0
+	# where we are in the cycle; steps follow the ground actually covered
+	if r.stride > 0.0:
+		var at := n.position
+		var dx := at.x - r.px
+		var dz := at.z - r.pz
+		r.px = at.x
+		r.pz = at.z
+		if dt > 0.0:
+			var v := sqrt(dx * dx + dz * dz) / dt
+			if v < 6.0:
+				r.vel = lerpf(r.vel, v, minf(1.0, dt * 10.0))
+			var rate := 1.0 / r.length
+			if r.vel > 0.12:
+				rate = clampf(r.vel / r.stride, rate * 0.5, r.rate_max)
+			r.ph = fposmod(r.ph + rate * dt, 1.0)
+	else:
+		if r.vel > 0.0:
+			r.vel = maxf(0.0, r.vel - dt * 4.0)
+		if r.loop:
+			t *= r.tempo
+			r.ph = fposmod(t, r.length) / r.length
+		else:
+			r.ph = clampf(k / r.length, 0.0, 1.0)
+	# the pose
+	var p := r.p
+	p.fill(Vector3.ZERO)
+	p[J.ARM_L] = Vector3(0, 0, 0.1)
+	p[J.ARM_R] = Vector3(0, 0, 0.1)
+	p[J.ELB_L] = Vector3(0.12, 0, 0)
+	p[J.ELB_R] = Vector3(0.12, 0, 0)
+	p[J.PROP_S] = Vector3.ONE
+	p[J.PROP2_S] = Vector3.ONE
+	var m := r.m_base
+	p[J.FACE] = Vector3(m[0], m[1], m[2])
+	p[J.EXPR] = Vector3(m[3], m[4], m[5])
+	if not r.frames.is_empty():
+		_keyed(r, p)
+	if r.has_fn:
+		r.fn.call(p, r, t, k)
+	if r.sit >= 0 and r.can_sit:   # any standing animation can be played on a seat
+		var bend := p[J.CHEST]
+		p[J.HIPR] = Vector3.ZERO
+		p[J.CHEST] = Vector3.ZERO
+		seat(p, SIDE if r.sit == CROSSED and r.skirt and r.female else r.sit)
+		p[J.CHEST] += bend
+	# age: a slight stoop, the head held up to see
+	if r.stoops:
+		p[J.CHEST].x += 0.2
+		p[J.HEAD].x -= 0.13
+	_solve(r, p, t, dt, lod)
+
+## Key poses: eased from one to the next.
+static func _keyed(r: Rig, p: PackedVector3Array) -> void:
+	var c := r.ph * r.length
+	var k := 0
+	var last := r.times.size() - 2
+	while k < last and c >= r.times[k + 1]:
+		k += 1
+	var a: PackedVector3Array = r.frames[k]
+	var b: PackedVector3Array = r.frames[k + 1]
+	var w := smoothstep(r.times[k], r.times[k + 1], c)
+	for j in J.FACE:
+		p[j] = a[j].lerp(b[j], w)
+	p[J.IK_L].y = a[J.IK_L].y if a[J.IK_L].x > 0.0 else b[J.IK_L].y   # spaces do not mix
+	p[J.IK_R].y = a[J.IK_R].y if a[J.IK_R].x > 0.0 else b[J.IK_R].y
+
+# elbow triangle, prepared: |upper + turned forearm| as a cosine of the flex
+const _A := 0.022 * 0.005
+const _S2 := 0.022 * 0.022 + 0.068 * 0.068 + 0.002 * 0.002 + 0.005 * 0.005 + 0.06 * 0.06 + 0.028 * 0.028
+const _ARM_MAX := 0.1369
+const _LEG2 := THIGH * THIGH + SHIN * SHIN
+const _LEGM := 2.0 * THIGH * SHIN
+const _FWD := Quaternion(-0.70710678, 0, 0, 0.70710678)   # arm raised level
+
+static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int) -> void:
+	var sk := r.skel
+	var full := lod == 0 or r.was_full   # the first cheap pose still leaves face and wrists in order
+	r.was_full = lod == 0
+	var hp := p[J.HIPS] + P_HIP
+	var qh := Quaternion.from_euler(p[J.HIPR])
+	var ch := p[J.CHEST]
+	var hd := p[J.HEAD]
+	if full:
+		ch.x += sin(t * 2.2) * 0.012   # breathing
+		if r.look_on or r.look.length_squared() > 0.0001:
+			_look(r, hd, ch.y + p[J.HIPR].y, dt)
+			hd += Vector3(r.look.y, r.look.x, 0)
+	var qc := Quaternion.from_euler(ch)
+	var qn := Quaternion.from_euler(hd)
+	var bw := 0.0
+	if r.blend > 0.0:
+		var since := r.last - r.t0
+		bw = 1.0 - smoothstep(0.0, r.blend, since)
+		if since < 0.0 or bw <= 0.0:
+			r.blend = 0.0
+			bw = 0.0
+		else:
+			hp = hp.lerp(r.from_hip, bw)
+			qh = qh.slerp(r.from[B.HIPS], bw)
+			qc = qc.slerp(r.from[B.CHEST], bw)
+			qn = qn.slerp(r.from[B.HEAD], bw)
+	sk.set_bone_pose_position(B.HIPS, hp)
+	sk.set_bone_pose_rotation(B.HIPS, qh)
+	sk.set_bone_pose_rotation(B.CHEST, qc)
+	sk.set_bone_pose_rotation(B.HEAD, qn)
+	var qg := qh * qc
+	var cg := hp + qh * (P_WAIST - P_HIP)
+	var holds := not r.active.is_empty()
+	# arms
+	for side in 2:
+		var o := side * 5
+		var s := 1.0 - 2.0 * side
+		var ik := p[J.IK_L + o]
+		var q1: Quaternion
+		var q2: Quaternion
+		var ext := 1.0
+		if ik.x < 0.999:
+			var a := p[J.ARM_L + o]
+			q1 = Quaternion.from_euler(Vector3(-a.x, -s * a.y, s * a.z))
+			var e := p[J.ELB_L + o]
+			q2 = Quaternion(Vector3.RIGHT, -e.x)
+			if e.y != 0.0:
+				q2 = q2 * Quaternion(Vector3.UP, -s * e.y)
+		if ik.x > 0.0:
+			var v := p[J.TGT_L + o]
+			var sp := int(ik.y)
+			if sp == ROOT:
+				v = qg.inverse() * (v - cg) + P_WAIST
+			elif sp == HEAD:
+				v = qn * ((v - P_NECK) * r.head_s) + P_NECK
+			elif sp == HIPS:
+				v = qc.inverse() * (v - P_WAIST) + P_WAIST
+			v -= Vector3(s * P_SHOULDER.x, P_SHOULDER.y, 0)
+			var d := maxf(v.length(), 0.02)
+			v /= d
+			if d > _ARM_MAX:
+				ext = minf(d / _ARM_MAX, 1.45)
+				d = _ARM_MAX
+			var fl := 0.4072 - acos(clampf((d * d - _S2 - 2.0 * _A) / 0.0090087, -1.0, 1.0))
+			var c := cos(fl)
+			var sn := sin(fl)
+			# the reach of the bent arm, raised level, then swung onto the target
+			var h := Vector3(s * 0.027, 0.002 - 0.06 * sn + 0.028 * c, 0.068 + 0.06 * c + 0.028 * sn).normalized()
+			var a1 := Quaternion(h, v) * _FWD
+			if ik.z != 0.0:
+				a1 = Quaternion(v, s * ik.z) * a1
+			var a2 := Quaternion(Vector3.RIGHT, fl)
+			if ik.x < 0.999:
+				q1 = q1.slerp(a1, ik.x)
+				q2 = q2.slerp(a2, ik.x)
+				ext = lerpf(1.0, ext, ik.x)
+			else:
+				q1 = a1
+				q2 = a2
+		var bo := B.UARM_L + side * 3
+		if bw > 0.0:
+			q1 = q1.slerp(r.from[bo], bw)
+			q2 = q2.slerp(r.from[bo + 1], bw)
+			ext = lerpf(ext, r.ext[side], bw)
+		sk.set_bone_pose_rotation(bo, q1)
+		sk.set_bone_pose_rotation(bo + 1, q2)
+		var q3 := Quaternion.IDENTITY
+		if full:
+			var w := p[J.HND_L + o]
+			q3 = Quaternion.from_euler(Vector3(-w.x, -s * w.y, s * w.z)) if w != Vector3.ZERO else Quaternion.IDENTITY
+			if bw > 0.0:
+				q3 = q3.slerp(r.from[bo + 2], bw)
+			sk.set_bone_pose_rotation(bo + 2, q3)
+		if holds:   # where the palm is (asking the skeleton in the middle of posing would leave it half updated)
+			var qu := qg * q1
+			var qf := qu * q2
+			r.grip[side] = cg + qg * Vector3(s * P_SHOULDER.x, P_SHOULDER.y - P_WAIST.y, 0) + qu * (Vector3(s * ELBOW.x, ELBOW.y, ELBOW.z) * ext) \
+				+ qf * (Vector3(s * WRIST.x, WRIST.y, WRIST.z) * ext + q3 * Vector3(s * GRIP.x, GRIP.y, GRIP.z))
+		if absf(ext - r.ext[side]) > 0.004:
+			r.ext[side] = ext
+			sk.set_bone_pose_position(bo + 1, Vector3(s * ELBOW.x, ELBOW.y, ELBOW.z) * ext)
+			sk.set_bone_pose_position(bo + 2, Vector3(s * WRIST.x, WRIST.y, WRIST.z) * ext)
+	# legs
+	var qi := qh.inverse()
+	for side in 2:
+		var s := 1.0 - 2.0 * side
+		var v := p[J.FOOT_L + side * 2]
+		var lg := p[J.LEG_L + side * 2]
+		if r.lying:
+			v.y -= THIGH + SHIN
+		else:
+			v = qi * (v + Vector3(s * P_THIGH.x, ANKLE, 0) - hp) - Vector3(s * P_THIGH.x, 0, 0)
+		var d := clampf(v.length(), 0.03, 0.1076)
+		v = v.normalized()
+		var kn := acos(clampf((d * d - _LEG2) / _LEGM, -1.0, 1.0))
+		var h := Vector3(0, -THIGH - SHIN * cos(kn), -SHIN * sin(kn)) / d
+		var q1 := Quaternion(h, v)
+		if lg.z != 0.0:
+			q1 = Quaternion(v, -s * lg.z) * q1
+		var q2 := Quaternion(Vector3.RIGHT, kn)
+		var bo := B.THIGH_L + side * 3
+		if bw > 0.0:
+			q1 = q1.slerp(r.from[bo], bw)
+			q2 = q2.slerp(r.from[bo + 1], bw)
+		sk.set_bone_pose_rotation(bo, q1)
+		sk.set_bone_pose_rotation(bo + 1, q2)
+		var q3 := Quaternion(Vector3.UP, s * lg.y) * Quaternion(Vector3.RIGHT, lg.x)
+		if r.lying:
+			q3 = (q1 * q2).inverse() * q3
+		else:
+			q3 = (qh * q1 * q2).inverse() * q3
+		if bw > 0.0:
+			q3 = q3.slerp(r.from[bo + 2], bw)
+		sk.set_bone_pose_rotation(bo + 2, q3)
+	if full:
+		_face(r, p, t, lod == 0)
+		if dt > 0.0:
+			_soft(r, hp, hd.y + ch.y, dt)
+	# things held
+	for q in r.active:
+		var xf: Transform3D
+		if q < 2:
+			var side := 1 - q   # slot 0 is the right hand
+			var sp := int(p[J.IK_L + side * 5].y)
+			var f := qg if sp == CHEST else (Quaternion.IDENTITY if sp == ROOT else (qg * qn if sp == HEAD else qh))
+			xf = Transform3D(Basis(f * Quaternion.from_euler(p[J.ITEM_L + side])), r.grip[side])
+		elif q == 7:
+			xf = Transform3D(Basis.from_euler(p[J.PROP_R]).scaled_local(p[J.PROP_S]), p[J.PROP_P])
+		elif q == 8:
+			xf = Transform3D(Basis.from_euler(p[J.PROP2_R]).scaled_local(p[J.PROP2_S]), p[J.PROP2_P])
+		else:
+			var lp := p[J.LOAD_P]
+			var lr := Quaternion.from_euler(p[J.LOAD_R])
+			match q:
+				2:
+					xf = Transform3D(Basis(qg * lr), (r.grip[0] + r.grip[1]) * 0.5 + qg * lp)
+				3:
+					var qq := qg * qn
+					xf = Transform3D(Basis(qq * lr), cg + qg * (P_NECK - P_WAIST) + qq * (Vector3(0, (r.head_top - P_NECK.y) * r.head_s, -0.006) + lp))
+				4:
+					xf = Transform3D(Basis(qg * lr), cg + qg * (Vector3(0, 0.23, -0.085) - P_WAIST + lp))
+				5:
+					xf = Transform3D(Basis(qg * lr), cg + qg * (Vector3(-0.118, 0.326, 0) - P_WAIST + lp))
+				_:
+					xf = Transform3D(Basis(qh * lr), hp + qh * (Vector3(0, 0.03, 0.09) + lp))
+		r.nodes[q].transform = xf
+
+## Eases the gaze towards a point of the world.
+static func _look(r: Rig, hd: Vector3, body_yaw: float, dt: float) -> void:
+	var want := Vector2.ZERO
+	if r.look_on and not r.lying:
+		var d := r.look_at - r.root.position
+		d = d.rotated(Vector3.UP, -r.root.rotation.y)
+		d.y -= 0.42 * r.root.scale.y
+		want.x = clampf(wrapf(atan2(d.x, d.z) - body_yaw, -PI, PI), -1.15, 1.15) - hd.y
+		want.y = clampf(-atan2(d.y, maxf(0.05, Vector2(d.x, d.z).length())), -0.75, 0.55) - hd.x * 0.6
+	r.look = r.look.lerp(want, minf(1.0, dt * 6.0) if dt > 0.0 else 1.0)
+
+static func _face(r: Rig, p: PackedVector3Array, t: float, blinks: bool) -> void:
+	var sk := r.skel
+	var f := p[J.FACE]
+	var e := p[J.EXPR]
+	# blinking, each person in their own time
+	var per := r.blink
+	var b := fposmod(t + 0.6 + per * 0.37, per)
+	var lid := f.x
+	if b < 0.16 and blinks:
+		lid = maxf(lid, 1.0 - absf(b - 0.08) * 12.5)
+	var joy := 1 if e.y > 0.5 and f.x > 0.5 else 0
+	if absf(lid - r.lid) > 0.02 or joy != r.joy:
+		r.lid = lid
+		sk.set_bone_pose_scale(B.LID, Vector3(1, maxf(lid, 0.02), 1.0 if lid > 0.03 else 0.5))
+		if joy != r.joy:
+			r.joy = joy
+			sk.set_bone_pose_rotation(B.LID, Quaternion(Vector3.UP, PI * joy))
+	if e.x != r.mouth:
+		r.mouth = e.x
+		sk.set_bone_pose_rotation(B.MOUTH, Quaternion(Vector3.UP, MOUTH_STEP * roundf(e.x)))
+	var gape := 0.35 + 0.85 * f.y if e.x > 1.5 and e.x < 3.5 or e.x > 4.5 else 1.0
+	if absf(gape - r.gape) > 0.03:
+		r.gape = gape
+		sk.set_bone_pose_scale(B.MOUTH, Vector3(1, gape, 1))
+	var bw := Vector2(f.z, e.z)
+	if bw != r.brow:
+		r.brow = bw
+		sk.set_bone_pose_position(B.BROW_L, P_BROW - P_NECK + Vector3(0, bw.x * 0.007, 0))
+		sk.set_bone_pose_position(B.BROW_R, Vector3(-P_BROW.x, P_BROW.y, P_BROW.z) - P_NECK + Vector3(0, bw.x * 0.007, 0))
+		sk.set_bone_pose_rotation(B.BROW_L, Quaternion(Vector3.BACK, -bw.y * 0.32))
+		sk.set_bone_pose_rotation(B.BROW_R, Quaternion(Vector3.BACK, bw.y * 0.32))
+
+## Cloth tails lag behind the body on a loose spring.
+static func _soft(r: Rig, hp: Vector3, yaw: float, dt: float) -> void:
+	var h := minf(dt, 0.05)
+	var push := Vector2(r.vel * 0.45, 0) - r.sa
+	var jolt := hp - r.s_hip
+	r.s_hip = hp
+	var turn := yaw - r.s_yaw
+	r.s_yaw = yaw
+	r.sv += push * 110.0 * h - r.sv * minf(1.0, 7.0 * h) + Vector2(-jolt.y * 95.0 + jolt.z * 60.0, turn * 5.0 + jolt.x * 60.0)
+	r.sa = (r.sa + r.sv * h).clampf(-0.7, 0.9)
+	var q := Quaternion.from_euler(Vector3(r.sa.x, 0, r.sa.y))
+	r.skel.set_bone_pose_rotation(B.SOFT_H, q)
+	r.skel.set_bone_pose_rotation(B.SOFT_B, q)
+	r.skel.set_bone_pose_rotation(B.SOFT_F, Quaternion.from_euler(Vector3(r.sa.x * 0.5, 0, r.sa.y * 0.8)))

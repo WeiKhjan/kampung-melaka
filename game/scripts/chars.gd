@@ -1,7 +1,16 @@
 class_name Chars
 extends RefCounted
-## Chibi villagers and animals. Every figure is a handful of cached meshes (body, limbs, head, held item)
-## sculpted from smooth lofts, with faces, hems and stripes laid onto the surface, and animated by code.
+## Chibi villagers and animals, sculpted from smooth lofts, with faces, hems and stripes laid onto the surface.
+## A person is one skinned mesh on a small shared skeleton (see Anim for the joints and how animations are written).
+##
+##   Chars.make(kind, variant, age)      build someone: age 0 child, 1 adult, 2 elder
+##   Chars.pose(node, anim, t)           move them; changing anim blends by itself. pose_lod(..., 1 or 2) is cheaper
+##   Chars.look(node, world_point)       turn the head to something (null = stop)
+##   Chars.set_mood(node, "happy")       neutral happy laugh cheer talk surprise sad focus angry sleep pain calm ("" = by animation)
+##   Chars.set_item(node, "l", "cup")    fix what a slot holds, whatever the animation says ("none" = empty, "" = undo)
+##   Chars.set_seat(node, "stool")       play standing animations sitting: floor stool kneel squat legs ("" = stand)
+##   Chars.anim_list(), anim_info(name)  what exists: cycle length, pace (ground speed that suits it), seated / lying ...
+##   Chars.register(), register_item()   add animations and props from other files (guide in anim.gd)
 
 const SKIN := [Color(0.92, 0.65, 0.44), Color(0.8, 0.53, 0.34), Color(1.0, 0.78, 0.58)]
 const HAIR := Color(0.13, 0.1, 0.1)
@@ -14,10 +23,12 @@ const CANE := Color(0.82, 0.68, 0.4)
 const FRONT := -PI * 0.5   # angle of the wearer's front on an upright loft
 const HIP := 0.135         # pelvis height
 const NECK := 0.312        # head pivot
-const SHOULDER := Vector3(0.093, 0.29, 0.0)
-const HAND := Vector3(0.027, -0.128, 0.03)   # grip, relative to the right shoulder
+const HAND := Vector3(0.027, -0.128, 0.03)   # grip, relative to the shoulder
 
 static var _cache := {}
+static var _hc := HAIR          # hair colour of the person being sculpted
+static var _marks: Array = []   # vertex ranges of the current part that belong to a bone of their own
+
 
 # kind -> costume. cut: baju (tunic + trousers), vest (bare chest), sarong (tunic over a sarong), robe (long gown).
 # (sirat: bare chest and legs with a loincloth. veshti: long wrapped cloth.)
@@ -299,6 +310,27 @@ static func _turn(b: MB, p: Vector3, rot := Vector3.ZERO, s := Vector3.ONE) -> v
 static func _facing(a: float) -> float:
 	return 0.5 + 0.5 * cos(a - FRONT)
 
+## Marks everything added since vertex i0 as hanging from a soft bone: fixed at height y0, free at y1.
+static func _hang(b: MB, i0: int, bone: int, y0: float, y1: float) -> void:
+	_marks.append([i0, b.solid.v.size(), bone, y0, y1])
+
+## Marks everything added since vertex i0 as moving rigidly with a bone.
+static func _rigid(b: MB, i0: int, bone: int) -> void:
+	_marks.append([i0, b.solid.v.size(), bone, INF, INF])
+
+## A limb of loose cloth: hangs from its first point and lags behind the body.
+static func _tail(b: MB, bone: int, pts: Array, rad: Array, col: Variant, mat := MB.COL, seg := 6) -> void:
+	var i0 := b.solid.v.size()
+	_limb(b, pts, rad, col, mat, seg)
+	_hang(b, i0, bone, (pts[0] as Vector3).y, (pts[pts.size() - 1] as Vector3).y)
+
+## Turns vertices added since i0 about the upright axis through p (faces kept on a drum or a flap inside the head).
+static func _swing(b: MB, i0: int, p: Vector3, a: float) -> void:
+	var q := Basis(Vector3.UP, a)
+	for i in range(i0, b.solid.v.size()):
+		b.solid.v[i] = q * (b.solid.v[i] - p) + p
+		b.solid.n[i] = q * b.solid.n[i]
+
 # ---------- people: heads ----------
 
 static func _head_loft() -> Loft:
@@ -307,7 +339,9 @@ static func _head_loft() -> Loft:
 
 static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) -> void:
 	var lips: bool = cs.get("lips", false)
-	var hair := Color(0.42, 0.38, 0.36) if kind == "timah" else HAIR
+	var hair := Color(0.42, 0.38, 0.36) if kind == "timah" else _hc
+	var pm := Anim.P_MOUTH - Anim.P_NECK
+	var pl := Anim.P_LID - Anim.P_NECK
 	if cs.get("grey", false):
 		hair = Color(0.6, 0.57, 0.54)
 	var ue := hl.uy(0.112, FRONT)
@@ -323,17 +357,55 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 		hl.line(h, ue, a, lash, 0.0085, INK, 0.0065, 0.5)
 		# brow: stern on fighters, soft on everybody else
 		var stern := 0.007 if cs.get("rest", "") in ["proud", "ready"] else -0.003
+		var i0 := h.solid.v.size()
 		hl.line(h, ue, a, [Vector2(-0.024, 0.044 + s * stern), Vector2(0.0, 0.0475), Vector2(0.024, 0.044 - s * -stern)], 0.007 if lips else 0.0115, hair, 0.0045, 0.45)
+		_rigid(h, i0, Anim.B.BROW_L if s > 0.0 else Anim.B.BROW_R)
+		if kind != "lanun" or s > 0.0:   # (the eye patch never blinks)
+			# eyelid with its lashes, folded away under the brow until it closes
+			i0 = h.solid.v.size()
+			hl.dot(h, ue, a, 0.0275, 0.0315, skin.darkened(0.06), 0.0098, 9)
+			hl.line(h, ue, a, [Vector2(-0.026, -0.015), Vector2(-0.011, -0.0245), Vector2(0.011, -0.0245), Vector2(0.026, -0.015)], 0.009, INK, 0.0125, 0.5)
+			_rigid(h, i0, Anim.B.LID)
+			# laughing eye, kept inside the head and swung round to the front
+			i0 = h.solid.v.size()
+			hl.dot(h, ue, a, 0.0275, 0.0315, skin, 0.0098, 9)
+			hl.line(h, ue, a, [Vector2(-0.027, -0.012), Vector2(-0.012, 0.009), Vector2(0.012, 0.009), Vector2(0.027, -0.012)], 0.0105, INK, 0.0125, 0.5)
+			_swing(h, i0, pl, PI)
+			_rigid(h, i0, Anim.B.LID)
 		# blush
 		hl.dot(h, hl.uy(0.079, FRONT), FRONT + s * 0.66, 0.0235, 0.0145, skin.lerp(Color(1.0, 0.36, 0.32), 0.55 if skin.r > 0.75 else 0.32), 0.0045, 8)
 	# nose, mouth
 	var nz := hl.at(hl.uy(0.086, FRONT), FRONT)
 	_ball(h, 0.0125, 0, nz.y, nz.z, skin.lerp(Color(0.85, 0.4, 0.3), 0.12), MB.COL, Vector3(1.1, 0.8, 0.8), 6, 4, 0.0, 0, 0.1)
 	var um := hl.uy(0.058, FRONT)
-	if lips:
-		hl.dot(h, um, FRONT, 0.0135, 0.0075, Color(0.82, 0.2, 0.24), 0.0045, 7)
-	else:
-		hl.line(h, um, FRONT, [Vector2(-0.02, 0.005), Vector2(-0.009, -0.003), Vector2(0.009, -0.003), Vector2(0.02, 0.005)], 0.0075, Color(0.5, 0.17, 0.14), 0.0045, 0.5)
+	var lipc := Color(0.82, 0.2, 0.24) if lips else Color(0.5, 0.17, 0.14)
+	var dark := Color(0.36, 0.08, 0.09)
+	var tongue := Color(0.9, 0.42, 0.42)
+	for k in 6:   # resting, smile, open, "o", sad, grin: round a drum, one showing at a time
+		var i0 := h.solid.v.size()
+		match k:
+			0:
+				if lips:
+					hl.dot(h, um, FRONT, 0.0135, 0.0075, lipc, 0.0045, 7)
+				else:
+					hl.line(h, um, FRONT, [Vector2(-0.02, 0.005), Vector2(-0.009, -0.003), Vector2(0.009, -0.003), Vector2(0.02, 0.005)], 0.0075, lipc, 0.0045, 0.5)
+			1:
+				hl.line(h, um, FRONT, [Vector2(-0.025, 0.009), Vector2(-0.012, -0.004), Vector2(0.012, -0.004), Vector2(0.025, 0.009)], 0.0095 if lips else 0.0085, lipc, 0.0045, 0.4)
+			2, 3:
+				var rx := 0.0155 if k == 2 else 0.0095
+				var ry := 0.0125 if k == 2 else 0.0135
+				hl.dot(h, um, FRONT, rx + 0.003, ry + 0.003, lipc, 0.0045, 8)
+				hl.dot(h, um, FRONT, rx, ry, dark, 0.0055, 8)
+				if k == 2:
+					hl.dot(h, hl.uy(0.0515, FRONT), FRONT, 0.0095, 0.0052, tongue, 0.0065, 6)
+			4:
+				hl.line(h, um, FRONT, [Vector2(-0.018, -0.007), Vector2(-0.008, 0.002), Vector2(0.008, 0.002), Vector2(0.018, -0.007)], 0.008, lipc, 0.0045, 0.5)
+			5:   # half moon with a row of teeth
+				hl.line(h, um, FRONT, [Vector2(-0.026, 0.006), Vector2(-0.012, -0.0015), Vector2(0.012, -0.0015), Vector2(0.026, 0.006)], 0.0235, dark, 0.0048, 0.12)
+				hl.line(h, um, FRONT, [Vector2(-0.0185, 0.0085), Vector2(0.0, 0.006), Vector2(0.0185, 0.0085)], 0.0068, Color(1, 0.98, 0.94), 0.0062, 0.5)
+				hl.dot(h, hl.uy(0.0505, FRONT), FRONT, 0.0095, 0.0042, tongue, 0.0062, 6)
+		_swing(h, i0, pm, -Anim.MOUTH_STEP * k)
+		_rigid(h, i0, Anim.B.MOUTH)
 	# whiskers
 	if kind in ["laksamana", "awang", "ming", "nakhoda", "jaafar"]:
 		for s: float in [-1.0, 1.0]:
@@ -356,7 +428,7 @@ static func _ears(h: MB, skin: Color, ring := false) -> void:
 			_ball(h, 0.0095, s * 0.158, 0.066, 0.0, GOLD, MB.GOLD, Vector3.ONE, 5, 3)
 
 ## Hair cap with a hairline at height front over the brow and nape at the back.
-static func _hair(h: MB, hl: Loft, front := 0.176, nape := 0.045, col := HAIR, off := 0.012, hidden := false) -> void:
+static func _hair(h: MB, hl: Loft, front := 0.176, nape := 0.045, col := _hc, off := 0.012, hidden := false) -> void:
 	var line := func(a: float) -> float:
 		var f := _facing(a)
 		var y := lerpf(nape, 0.11, smoothstep(0.2, 0.5, f))
@@ -367,7 +439,7 @@ static func _hair(h: MB, hl: Loft, front := 0.176, nape := 0.045, col := HAIR, o
 static func _strands(h: MB, hl: Loft, y: float, off: float) -> void:
 	for k in 5:
 		var a := FRONT + (k - 2) * 0.5
-		hl.line(h, hl.uy(y, a), a, [Vector2(0, -0.012), Vector2(-(k - 2) * 0.004, 0.02), Vector2(-(k - 2) * 0.011, 0.048)], 0.0085, Color(0.33, 0.25, 0.24), off, 0.15)
+		hl.line(h, hl.uy(y, a), a, [Vector2(0, -0.012), Vector2(-(k - 2) * 0.004, 0.02), Vector2(-(k - 2) * 0.011, 0.048)], 0.0085, _hc.lerp(Color(0.78, 0.6, 0.57), 0.31), off, 0.15)
 
 ## Flat pointed fold of cloth standing up from p: the peaks of a tanjak.
 static func _fold(h: MB, p: Vector3, rot: Vector3, w: float, ht: float, curl: float, col: Color, mat: float, edge: Color) -> void:
@@ -382,7 +454,7 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 	match cs["hat"]:
 		"terendak":   # wide conical straw hat
 			_ears(h, skin, gold)
-			_hair(h, hl, 0.176, 0.045, Color(0.42, 0.38, 0.36) if gold else HAIR, 0.012, true)
+			_hair(h, hl, 0.176, 0.045, Color(0.42, 0.38, 0.36) if gold else _hc, 0.012, true)
 			if gold:   # Mak Timah keeps her grey hair in a bun
 				_ball(h, 0.05, 0, 0.07, -0.158, Color(0.42, 0.38, 0.36), MB.COL, Vector3.ONE, 8, 5)
 			_turn(h, Vector3(0, 0.178, -0.012), Vector3(-0.1, 0, 0))
@@ -397,15 +469,17 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			for s: float in [-1.0, 1.0]:   # chin cord
 				h.tube(PackedVector3Array([Vector3(s * 0.156, 0.18, 0.02), Vector3(s * 0.146, 0.08, 0.05), Vector3(s * 0.06, 0.018, 0.092)]), 0.0045, Color(0.72, 0.24, 0.16), MB.COL, 3, -1.0, 0.1, false)
 		"selendang":   # shawl draped over the hair and shoulders
-			hl.shell(h, FRONT - 0.85, FRONT + 0.85, hl.uy(0.168), hl.uy(0.222), 0.006, 6, 1, HAIR)
+			hl.shell(h, FRONT - 0.85, FRONT + 0.85, hl.uy(0.168), hl.uy(0.222), 0.006, 6, 1, _hc)
 			var sc := top.lerp(Color(1, 0.96, 0.86), 0.62)
 			var rim := func(a: float) -> float:
 				return hl.uy(lerpf(0.01, 0.202, smoothstep(0.62, 0.86, _facing(a))), a)
 			hl.shell(h, 0.0, TAU, rim, 1.0, 0.019, 16, 4, sc, MB.CLOTH, 0.004)
 			hl.shell(h, 0.0, TAU, rim, func(a: float) -> float: return float(rim.call(a)) + 0.045, 0.0225, 16, 1, top.lightened(0.1))
+			var i0 := h.solid.v.size()
 			_turn(h, Vector3(0, 0.0, -0.09), Vector3(0.12, 0, 0))   # tail of the shawl down the back
 			Loft.new([[-0.125, -0.02, 0.066, 0.008], [-0.06, -0.012, 0.075, 0.014], [0.0, -0.01, 0.085, 0.02], [0.05, -0.02, 0.09, 0.02]]).skin(h, 8, 4, sc, MB.CLOTH)
 			h.reset()
+			_hang(h, i0, Anim.B.SOFT_H, 0.03, -0.12)
 		"semutar":   # cotton cloth wound round the brow
 			_ears(h, skin)
 			_hair(h, hl, 0.18)
@@ -414,21 +488,21 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			for k in 2:
 				h.torus(0.143 - k * 0.012, 0.0255, 0, 0.187 + k * 0.029, -0.006, cl if k == 0 else cl.darkened(0.08), MB.CLOTH, 12, 5, Vector3(0.12 - k * 0.3, 0, 0.1 - k * 0.2))
 			_ball(h, 0.03, 0.09, 0.2, -0.125, cl, MB.COL, Vector3.ONE, 6, 4)
-			_limb(h, [Vector3(0.09, 0.2, -0.13), Vector3(0.12, 0.155, -0.15), Vector3(0.115, 0.1, -0.16)], [0.012, 0.022, 0.006], cl, MB.COL, 5)
-			_limb(h, [Vector3(0.09, 0.2, -0.13), Vector3(0.075, 0.15, -0.165), Vector3(0.06, 0.115, -0.165)], [0.012, 0.018, 0.005], cl.darkened(0.08), MB.COL, 5)
+			_tail(h, Anim.B.SOFT_H, [Vector3(0.09, 0.2, -0.13), Vector3(0.12, 0.155, -0.15), Vector3(0.115, 0.1, -0.16)], [0.012, 0.022, 0.006], cl, MB.COL, 5)
+			_tail(h, Anim.B.SOFT_H, [Vector3(0.09, 0.2, -0.13), Vector3(0.075, 0.15, -0.165), Vector3(0.06, 0.115, -0.165)], [0.012, 0.018, 0.005], cl.darkened(0.08), MB.COL, 5)
 		"band":   # head band, top-knot and a hornbill feather
 			_ears(h, skin)
 			_hair(h, hl, 0.182)
 			hl.shell(h, 0.0, TAU, hl.uy(0.17), hl.uy(0.198), 0.0185, 16, 1, Color(0.82, 0.24, 0.16), MB.CLOTH)
 			_strands(h, hl, 0.215, 0.0155)
-			_ball(h, 0.046, 0, 0.293, -0.03, HAIR, MB.COL, Vector3(1, 0.95, 1), 7, 4)
+			_ball(h, 0.046, 0, 0.293, -0.03, _hc, MB.COL, Vector3(1, 0.95, 1), 7, 4)
 			h.torus(0.027, 0.01, 0, 0.262, -0.026, Color(0.82, 0.24, 0.16), MB.COL, 7, 3)
 			_turn(h, Vector3(-0.118, 0.19, -0.08), Vector3(-0.35, 0, 0.3))
 			Loft.new([[0.0, 0.0, 0.004, 0.004], [0.05, 0.0, 0.006, 0.018], [0.12, -0.006, 0.006, 0.02], [0.165, -0.016, 0.002, 0.003]]).skin(h, 4, 5, Color(0.97, 0.95, 0.9))
 			h.box(0.0135, 0.022, 0.044, 0, 0.082, -0.002, INK)
 			h.reset()
 		"pelt":   # tiger-head hood with ears, brow stripes and fangs
-			_hair(h, hl, 0.17, 0.1, HAIR, 0.012, true)
+			_hair(h, hl, 0.17, 0.1, _hc, 0.012, true)
 			var fur := MB.C("ee9428")
 			var hood := func(a: float) -> float:
 				return hl.uy(lerpf(0.012, 0.19, smoothstep(0.56, 0.84, _facing(a))), a)
@@ -445,7 +519,7 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 				hl.line(h, 0.76 + k * 0.05, FRONT, [Vector2(-0.034 + k * 0.006, 0.006), Vector2(0, -0.004), Vector2(0.034 - k * 0.006, 0.006)], 0.0115, INK, 0.037, 0.2)
 		"tanjak":   # folded headcloth of rank with a swept peak
 			_ears(h, skin)
-			_hair(h, hl, 0.172, 0.045, HAIR, 0.012, true)
+			_hair(h, hl, 0.172, 0.045, _hc, 0.012, true)
 			var tc := cloth if kind == "laksamana" else (MB.C("2c2834") if kind == "awang" else top.darkened(0.12))
 			var edge := GOLD
 			var mt := MB.SONGKET
@@ -457,22 +531,22 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			_fold(h, Vector3(0.045, 0.195, 0.062), Vector3(-0.26, 0.35, -0.42), 0.105, 0.19 * tall, -0.045, tc, mt, edge)
 			_fold(h, Vector3(-0.05, 0.195, 0.088), Vector3(-0.3, -0.25, 0.12), 0.09, 0.15 * tall, -0.03, tc.lightened(0.08), mt, edge)
 			_fold(h, Vector3(0.022, 0.2, 0.012), Vector3(-0.3, 0.2, -0.3), 0.09, 0.15 * tall, -0.03, tc.darkened(0.12), mt, edge)
-			_limb(h, [Vector3(0.0, 0.18, -0.15), Vector3(0.03, 0.13, -0.185), Vector3(0.04, 0.075, -0.18)], [0.012, 0.024, 0.006], tc, MB.COL, 5)   # knot tails
-			_limb(h, [Vector3(0.0, 0.18, -0.15), Vector3(-0.03, 0.14, -0.18), Vector3(-0.045, 0.1, -0.175)], [0.012, 0.02, 0.005], tc.darkened(0.1), MB.COL, 5)
+			_tail(h, Anim.B.SOFT_H, [Vector3(0.0, 0.18, -0.15), Vector3(0.03, 0.13, -0.185), Vector3(0.04, 0.075, -0.18)], [0.012, 0.024, 0.006], tc, MB.COL, 5)   # knot tails
+			_tail(h, Anim.B.SOFT_H, [Vector3(0.0, 0.18, -0.15), Vector3(-0.03, 0.14, -0.18), Vector3(-0.045, 0.1, -0.175)], [0.012, 0.02, 0.005], tc.darkened(0.1), MB.COL, 5)
 			if gold:   # jewelled brooch
 				var bp := hl.at(hl.uy(0.19, FRONT), FRONT)
 				_ball(h, 0.02, 0, bp.y, bp.z + 0.032, GOLD, MB.GOLD, Vector3(1, 1.2, 0.5), 8, 4)
 				_ball(h, 0.011, 0, bp.y, bp.z + 0.041, Color(0.85, 0.1, 0.16) if kind == "laksamana" else Color(0.15, 0.7, 0.5), MB.GLAZE, Vector3(1, 1.2, 0.6), 6, 4)
 		"cap":   # black silk skullcap with a coral bead
 			_ears(h, skin)
-			_hair(h, hl, 0.172, 0.045, HAIR, 0.012, true)
+			_hair(h, hl, 0.172, 0.045, _hc, 0.012, true)
 			h.lathe(PackedVector2Array([Vector2(0.157, 0.172), Vector2(0.158, 0.2), Vector2(0.142, 0.245), Vector2(0.1, 0.283), Vector2(0.05, 0.3), Vector2(0.003, 0.305)]), 0, 0, -0.006, Color(0.17, 0.16, 0.21), MB.COL, 16)
 			h.lathe(PackedVector2Array([Vector2(0.161, 0.17), Vector2(0.162, 0.196), Vector2(0.158, 0.198)]), 0, 0, -0.006, top.darkened(0.1), MB.COL, 16)
 			_ball(h, 0.021, 0, 0.317, -0.006, Color(0.88, 0.2, 0.14), MB.GLAZE, Vector3.ONE, 7, 5)
 			_ball(h, 0.013, 0, 0.184, 0.156, Color(0.35, 0.78, 0.55), MB.GLAZE, Vector3(1, 1, 0.6), 6, 4)
 		"gauze":   # Ming black gauze hat with its two long wings
 			_ears(h, skin)
-			_hair(h, hl, 0.172, 0.045, HAIR, 0.012, true)
+			_hair(h, hl, 0.172, 0.045, _hc, 0.012, true)
 			var bk := Color(0.15, 0.14, 0.18)
 			h.lathe(PackedVector2Array([Vector2(0.158, 0.17), Vector2(0.159, 0.215), Vector2(0.15, 0.24), Vector2(0.112, 0.27), Vector2(0.04, 0.29)]), 0, 0, -0.006, bk, MB.COL, 16)
 			_turn(h, Vector3(0, 0.225, -0.058), Vector3(-0.1, 0, 0))
@@ -486,9 +560,9 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			_ball(h, 0.014, 0, 0.215, 0.153, Color(0.35, 0.78, 0.55), MB.GLAZE, Vector3(1.2, 1, 0.6), 6, 4)
 		"bun":   # sanggul with gold hairpins and flowers
 			_ears(h, skin, true)
-			_hair(h, hl, 0.18, 0.04, HAIR, 0.016)
+			_hair(h, hl, 0.18, 0.04, _hc, 0.016)
 			_strands(h, hl, 0.205, 0.0195)
-			_ball(h, 0.075, 0, 0.278, -0.058, HAIR, MB.COL, Vector3(1.1, 0.8, 1.0), 9, 5)
+			_ball(h, 0.075, 0, 0.278, -0.058, _hc, MB.COL, Vector3(1.1, 0.8, 1.0), 9, 5)
 			h.torus(0.058, 0.0125, 0, 0.246, -0.054, Color(0.99, 0.95, 0.88), MB.COL, 10, 3, Vector3(-0.15, 0, 0))   # jasmine garland
 			for k in 5:   # fan of gold hairpins
 				var f := (k - 2) * 0.42
@@ -501,7 +575,7 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			_ball(h, 0.0105, 0.152, 0.175, 0.056, GOLD, MB.GOLD, Vector3.ONE, 5, 3)
 		"bandana":
 			_ears(h, skin)
-			_hair(h, hl, 0.16, 0.055, HAIR, 0.012, true)
+			_hair(h, hl, 0.16, 0.055, _hc, 0.012, true)
 			for s: float in [-1.0, 1.0]:
 				h.torus(0.017, 0.0045, s * 0.158, 0.057, 0.0, GOLD, MB.GOLD, 8, 4, Vector3(0, 0, PI * 0.5))
 			var rim := func(a: float) -> float: return hl.uy(lerpf(0.125, 0.172, smoothstep(0.2, 0.8, _facing(a))), a)
@@ -509,15 +583,15 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			for k in 7:   # white dots on the cloth
 				hl.dot(h, 0.72 + 0.1 * (k % 2), FRONT + (k - 3) * 0.52, 0.0125, 0.0125, Color(1, 0.94, 0.84), 0.0255, 6)
 			_ball(h, 0.026, 0.055, 0.145, -0.155, cloth, MB.COL, Vector3.ONE, 6, 4)
-			_limb(h, [Vector3(0.055, 0.145, -0.16), Vector3(0.1, 0.1, -0.19), Vector3(0.11, 0.035, -0.185)], [0.01, 0.026, 0.004], cloth, MB.COL, 5)
-			_limb(h, [Vector3(0.055, 0.145, -0.16), Vector3(0.045, 0.09, -0.195), Vector3(0.03, 0.04, -0.19)], [0.01, 0.022, 0.004], cloth.darkened(0.12), MB.COL, 5)
+			_tail(h, Anim.B.SOFT_H, [Vector3(0.055, 0.145, -0.16), Vector3(0.1, 0.1, -0.19), Vector3(0.11, 0.035, -0.185)], [0.01, 0.026, 0.004], cloth, MB.COL, 5)
+			_tail(h, Anim.B.SOFT_H, [Vector3(0.055, 0.145, -0.16), Vector3(0.045, 0.09, -0.195), Vector3(0.03, 0.04, -0.19)], [0.01, 0.022, 0.004], cloth.darkened(0.12), MB.COL, 5)
 			# eye patch and scar: one dashing rogue
 			var ue := hl.uy(0.112, FRONT)
 			hl.dot(h, ue, FRONT - 0.43, 0.031, 0.032, Color(0.14, 0.12, 0.14), 0.0085, 8)
 			hl.line(h, ue, FRONT - 0.43, [Vector2(-0.06, 0.06), Vector2(0, 0.012), Vector2(0.07, 0.062)], 0.008, Color(0.14, 0.12, 0.14), 0.0075, 1.0)
 		"turban":   # sea-captain's wound turban with jewel and plume
 			_ears(h, skin, true)
-			_hair(h, hl, 0.172, 0.045, HAIR, 0.012, true)
+			_hair(h, hl, 0.172, 0.045, _hc, 0.012, true)
 			var tc := Color(0.98, 0.95, 0.88)
 			hl.shell(h, 0.0, TAU, hl.uy(0.18), 1.0, 0.024, 12, 3, tc.darkened(0.12))
 			for k in 3:
@@ -587,11 +661,15 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 		var neckc := trim if gold or kind == "pendekar" else top.lightened(0.35)
 		t.shell(b, 0.0, TAU, t.uy(0.297), t.uy(0.312), 0.007, 12, 1, neckc, MB.GOLD if gold else MB.COL)
 	match kind:
+		"kid":   # a child's plain tunic with a bright sash
+			_belt(b, t, 0.15, 0.172, cloth, 0.011, MB.CLOTH)
+			_tail(b, Anim.B.SOFT_F, [Vector3(-0.045, 0.16, 0.08), Vector3(-0.05, 0.125, 0.1), Vector3(-0.05, 0.09, 0.098)], [0.008, 0.015, 0.005], cloth, MB.COL, 5)
+			t.line(b, t.uy(0.262, FRONT), FRONT, [Vector2(0, -0.02), Vector2(0, 0.005), Vector2(0, 0.036)], 0.0085, top.darkened(0.3), 0.005, 0.9)
 		"petani":
 			t.line(b, t.uy(0.262, FRONT), FRONT, [Vector2(-0.024, 0.036), Vector2(0, -0.02), Vector2(0.024, 0.036)], 0.0075, top.darkened(0.35), 0.005, 0.8)
 			t.dot(b, t.uy(0.288, FRONT), FRONT, 0.017, 0.022, skin, 0.004, 6)
 			_belt(b, t, 0.148, 0.172, Color(0.8, 0.27, 0.18), 0.011, MB.CLOTH)
-			_limb(b, [Vector3(-0.06, 0.16, 0.075), Vector3(-0.064, 0.125, 0.095), Vector3(-0.066, 0.09, 0.09)], [0.008, 0.016, 0.004], Color(0.8, 0.27, 0.18), MB.COL, 5)
+			_tail(b, Anim.B.SOFT_F, [Vector3(-0.06, 0.16, 0.075), Vector3(-0.064, 0.125, 0.095), Vector3(-0.066, 0.09, 0.09)], [0.008, 0.016, 0.004], Color(0.8, 0.27, 0.18), MB.COL, 5)
 			# good-morning towel round the neck
 			b.torus(0.062, 0.016, 0, 0.299, 0.002, Color(0.96, 0.93, 0.85), MB.COL, 12, 5, Vector3(0.22, 0, 0))
 			_limb(b, [Vector3(0.05, 0.29, 0.045), Vector3(0.054, 0.25, 0.075), Vector3(0.05, 0.2, 0.082)], [0.014, 0.02, 0.015], [Color(0.96, 0.93, 0.85), Color(0.96, 0.93, 0.85), Color(0.82, 0.3, 0.22)], MB.COL, 5)
@@ -621,24 +699,28 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 			for k in 6:
 				t.dot(b, t.uy(0.262, 0.4 + k), FRONT + (k - 2.5) * 0.62, 0.0105, 0.008, Color(0.96, 0.88, 0.7), 0.0235, 5)
 			b.tube(PackedVector3Array([Vector3(-0.076, 0.27, 0.05), Vector3(-0.01, 0.212, 0.092), Vector3(0.082, 0.155, 0.05)]), 0.0085, TIMBER.darkened(0.1), MB.COL, 4, -1.0, 0.2, false)
+			var iq := b.solid.v.size()
 			_turn(b, Vector3(0.045, 0.16, -0.105), Vector3(0, 0, 0.42))
 			b.lathe(PackedVector2Array([Vector2(0.024, 0.0), Vector2(0.03, 0.02), Vector2(0.03, 0.13), Vector2(0.034, 0.14)]), 0, 0, 0, CANE.darkened(0.15), MB.WEAVE, 7)
 			for k in 3:
 				b.cyl(0.007, 0.003, 0.05, (k - 1) * 0.015, 0.135, 0.004 * (k % 2), [Color(0.9, 0.25, 0.18), Color(0.97, 0.94, 0.86), GOLD][k], MB.COL, 4)
 			b.reset()
+			_rigid(b, iq, Anim.B.CHEST)
 		"jaafar":
 			_belt(b, t, 0.138, 0.168, Color(0.72, 0.18, 0.12), 0.012, MB.SONGKET)
 			_ball(b, 0.02, 0, 0.153, 0.096, GOLD, MB.GOLD, Vector3(1.2, 1, 0.4), 8, 4)
 			# tiger pelt cape with stripes and paws knotted on the chest
 			var fur := MB.C("ee9428")
 			var cape := Loft.new([[0.075, -0.03, 0.118, 0.105], [0.13, -0.022, 0.113, 0.1], [0.19, -0.012, 0.106, 0.09], [0.245, -0.005, 0.1, 0.08], [0.285, 0, 0.082, 0.066], [0.31, 0, 0.05, 0.05]])
+			var i0 := b.solid.v.size()
 			cape.shell(b, FRONT + 0.95, FRONT + TAU - 0.95, 0.0, 1.0, 0.004, 14, 4, fur)
 			for k in 4:
 				for s: float in [-1.0, 1.0]:
 					cape.band(b, 0.14 + k * 0.17, PI * 0.5 + s * 0.12, PI * 0.5 + s * (1.3 + 0.2 * (k % 2)), 0.019, INK, 0.009, 0.1, MB.COL, 4, 0.05)
+			_hang(b, i0, Anim.B.SOFT_B, 0.27, 0.03)
 			for s: float in [-1.0, 1.0]:
 				_limb(b, [Vector3(s * 0.066, 0.29, 0.045), Vector3(s * 0.04, 0.262, 0.078), Vector3(s * 0.018, 0.235, 0.088)], [0.022, 0.018, 0.021], [fur, fur, Color(0.99, 0.93, 0.8)], MB.COL, 6)
-			_limb(b, [Vector3(0, 0.12, -0.13), Vector3(0.01, 0.07, -0.165), Vector3(0.03, 0.05, -0.2), Vector3(0.05, 0.075, -0.225), Vector3(0.055, 0.1, -0.23)], [0.017, 0.0155, 0.0145, 0.014, 0.003], [fur, INK, fur, INK, INK], MB.COL, 6)
+			_tail(b, Anim.B.SOFT_B, [Vector3(0, 0.12, -0.13), Vector3(0.01, 0.07, -0.165), Vector3(0.03, 0.05, -0.2), Vector3(0.05, 0.075, -0.225), Vector3(0.055, 0.1, -0.23)], [0.017, 0.0155, 0.0145, 0.014, 0.003], [fur, INK, fur, INK, INK], MB.COL, 6)
 			b.torus(0.052, 0.006, 0, 0.292, 0.012, Color(0.97, 0.94, 0.86), MB.COL, 12, 4, Vector3(0.35, 0, 0))   # bone necklace
 		"pendekar", "awang", "laksamana":
 			_placket(b, t, 0.205, 0.302, GOLD, 0.016, GOLD.lightened(0.3), 3)
@@ -649,8 +731,8 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 			sl.line(b, sl.uy(0.13, FRONT), FRONT - 0.42, [Vector2(0.03, 0.05), Vector2(0.012, 0.015), Vector2(-0.004, -0.02), Vector2(-0.01, -0.048)], 0.011, GOLD, 0.006, 1.0, MB.GOLD)
 			var sash := MB.C("f4ead0") if kind == "pendekar" else (MB.C("f0b428") if kind == "laksamana" else MB.C("c02630"))
 			_belt(b, t, 0.176, 0.206, sash, 0.013)
-			_limb(b, [Vector3(-0.072, 0.19, 0.062), Vector3(-0.088, 0.14, 0.088), Vector3(-0.084, 0.085, 0.092)], [0.009, 0.018, 0.012], sash, MB.COL, 5)
-			_limb(b, [Vector3(-0.072, 0.19, 0.062), Vector3(-0.066, 0.15, 0.096), Vector3(-0.06, 0.11, 0.104)], [0.009, 0.016, 0.01], sash.darkened(0.1), MB.COL, 5)
+			_tail(b, Anim.B.SOFT_F, [Vector3(-0.072, 0.19, 0.062), Vector3(-0.088, 0.14, 0.088), Vector3(-0.084, 0.085, 0.092)], [0.009, 0.018, 0.012], sash, MB.COL, 5)
+			_tail(b, Anim.B.SOFT_F, [Vector3(-0.072, 0.19, 0.062), Vector3(-0.066, 0.15, 0.096), Vector3(-0.06, 0.11, 0.104)], [0.009, 0.016, 0.01], sash.darkened(0.1), MB.COL, 5)
 			_sheathed_keris(b, gold)
 			if gold:
 				_ball(b, 0.024, 0, 0.191, 0.091, GOLD, MB.GOLD, Vector3(1.3, 0.9, 0.35), 8, 4)   # pending buckle
@@ -660,8 +742,10 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 				t.shell(b, 0.0, TAU, func(a: float) -> float: return t.uy(0.254 - 0.013 * absf(sin(a * 3.0)), a), func(a: float) -> float: return t.uy(0.264 - 0.013 * absf(sin(a * 3.0)), a), 0.018, 24, 1, GOLD, MB.GOLD)
 				# short cloak of rank
 				var ck := Loft.new([[0.062, -0.055, 0.125, 0.092], [0.12, -0.036, 0.118, 0.092], [0.19, -0.018, 0.106, 0.085], [0.25, -0.005, 0.099, 0.077], [0.288, 0, 0.082, 0.062]])
+				var i0 := b.solid.v.size()
 				ck.shell(b, 0.25, PI - 0.25, 0.0, 1.0, 0.004, 10, 4, MB.C("a8182c"), MB.COL)
 				ck.shell(b, 0.25, PI - 0.25, 0.0, 0.1, 0.008, 10, 1, GOLD, MB.GOLD)
+				_hang(b, i0, Anim.B.SOFT_B, 0.27, 0.03)
 			elif kind == "awang":
 				t.line(b, t.uy(0.24, FRONT), FRONT, [Vector2(-0.085, 0.045), Vector2(-0.03, 0.012), Vector2(0.03, -0.018), Vector2(0.075, -0.04)], 0.022, MB.C("a01c28"), 0.009, 1.0)
 		"nyonya":
@@ -714,7 +798,7 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 				b.tube(pts, 0.0085, GOLD, MB.GOLD, 4, -1.0, 0.2, false)
 			t.line(b, t.uy(0.25, FRONT), FRONT, [Vector2(0, -0.04), Vector2(0, 0), Vector2(0, 0.04)], 0.007, GOLD, 0.005, 1.0, MB.GOLD)
 			_belt(b, t, 0.158, 0.192, MB.C("c8342c"), 0.018, MB.SONGKET)
-			_limb(b, [Vector3(0.05, 0.175, 0.088), Vector3(0.058, 0.13, 0.118), Vector3(0.052, 0.075, 0.122)], [0.01, 0.019, 0.013], MB.C("c8342c"), MB.SONGKET, 5)
+			_tail(b, Anim.B.SOFT_F, [Vector3(0.05, 0.175, 0.088), Vector3(0.058, 0.13, 0.118), Vector3(0.052, 0.075, 0.122)], [0.01, 0.019, 0.013], MB.C("c8342c"), MB.SONGKET, 5)
 			# jambiya dagger in the sash
 			_turn(b, Vector3(-0.025, 0.16, 0.108), Vector3(0.1, 0, -0.5))
 			_limb(b, [Vector3(-0.014, -0.05, 0), Vector3(0.0, -0.035, 0), Vector3(0.002, 0.0, 0), Vector3(0, 0.02, 0)], [0.006, 0.0115, 0.014, 0.013], GOLD, MB.GOLD, 5)
@@ -731,7 +815,7 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 				b.tube(pts, 0.0065, GOLD.darkened(0.1), MB.COL, 4, -1.0, 0.2, false)
 			t.line(b, t.uy(0.23, FRONT), FRONT, [Vector2(-0.02, 0.012), Vector2(0, 0), Vector2(0.02, -0.014)], 0.006, skin.lerp(Color(0.8, 0.3, 0.25), 0.55), 0.004, 0.3)
 			_belt(b, t, 0.142, 0.182, cloth, 0.015, MB.CLOTH)
-			_limb(b, [Vector3(-0.055, 0.165, 0.08), Vector3(-0.066, 0.12, 0.105), Vector3(-0.062, 0.07, 0.1)], [0.01, 0.021, 0.006], cloth, MB.COL, 5)
+			_tail(b, Anim.B.SOFT_F, [Vector3(-0.055, 0.165, 0.08), Vector3(-0.066, 0.12, 0.105), Vector3(-0.062, 0.07, 0.1)], [0.01, 0.021, 0.006], cloth, MB.COL, 5)
 			_ball(b, 0.017, 0.01, 0.163, 0.098, GOLD, MB.GOLD, Vector3(1.2, 1, 0.4), 7, 4)
 			b.torus(0.05, 0.0045, 0, 0.283, 0.018, TIMBER.darkened(0.3), MB.COL, 12, 3, Vector3(0.42, 0, 0))
 			b.cyl(0.007, 0.001, 0.028, 0, 0.238, 0.075, Color(0.98, 0.95, 0.86), MB.COL, 5)
@@ -744,7 +828,7 @@ static func _arm(a: MB, s: float, cs: Dictionary, kind: String, top: Color, skin
 	var wrist := Vector3(s * 0.026, -0.108, 0.018)
 	var hand := Vector3(s * HAND.x, HAND.y, HAND.z)
 	if cs["cut"] == "vest":   # bare arm with an armlet
-		_limb(a, [Vector3(0, 0.024, 0), Vector3(0, 0.008, 0), Vector3(s * 0.012, -0.032, 0), elbow, wrist, hand], [0.008, 0.031, 0.033, 0.027, 0.024, 0.02], skin, MB.COL, 6)
+		_limb(a, [Vector3(0, 0.024, 0), Vector3(0, 0.008, 0), Vector3(s * 0.012, -0.032, 0), Vector3(s * 0.018, -0.053, 0), elbow, Vector3(s * 0.0235, -0.084, 0.0075), wrist, hand], [0.008, 0.031, 0.033, 0.0295, 0.0275, 0.0262, 0.024, 0.02], skin, MB.COL, 6)
 		a.torus(0.031, 0.006, s * 0.013, -0.036, 0, GOLD, MB.GOLD, 8, 4, Vector3(0, 0, s * 0.28))
 	else:
 		var wide := 0.0
@@ -755,28 +839,37 @@ static func _arm(a: MB, s: float, cs: Dictionary, kind: String, top: Color, skin
 			end = elbow
 		var up := Vector3(s * 0.012, -0.032, 0)
 		var last := end.lerp(up, 0.14)
-		_limb(a, [Vector3(0, 0.026, 0), Vector3(0, 0.01, 0), up, last, end, end.lerp(up, -0.02)], [0.008, 0.032, 0.0335, 0.031 + wide * 0.8, 0.033 + wide, 0.02], [top, top, top, top, top, top.darkened(0.4)], MB.COL, 6)
+		if end == elbow:
+			_limb(a, [Vector3(0, 0.026, 0), Vector3(0, 0.01, 0), up, last, end, end.lerp(up, -0.02)], [0.008, 0.032, 0.0335, 0.031, 0.033, 0.02], [top, top, top, top, top, top.darkened(0.4)], MB.COL, 6)
+		else:   # long sleeves bend at the elbow
+			_limb(a, [Vector3(0, 0.026, 0), Vector3(0, 0.01, 0), up, Vector3(s * 0.018, -0.053, 0), Vector3(s * 0.022, -0.068, 0.002), Vector3(s * 0.0235, -0.084, 0.0075), last, end, end.lerp(up, -0.02)],
+				[0.008, 0.032, 0.0335, 0.0325 + wide * 0.35, 0.032 + wide * 0.5, 0.0315 + wide * 0.65, 0.031 + wide * 0.8, 0.033 + wide, 0.02], [top, top, top, top, top, top, top, top, top.darkened(0.4)], MB.COL, 6)
 		_limb(a, [last.lerp(up, 0.12), last.lerp(end, 0.2), end.lerp(up, -0.05)], [0.031 + wide * 0.75, 0.0355 + wide, 0.036 + wide], cuff, cmat, 6)
-		_limb(a, [end.lerp(up, 0.2), end.lerp(wrist, 0.5), wrist, hand], [0.022, 0.024, 0.0215, 0.018], skin, MB.COL, 6)
+		if end == elbow:
+			_limb(a, [Vector3(s * 0.018, -0.054, 0), elbow, Vector3(s * 0.0235, -0.084, 0.0075), wrist, hand], [0.023, 0.0245, 0.0245, 0.0215, 0.018], skin, MB.COL, 6)
+		else:
+			_limb(a, [end.lerp(up, 0.2), wrist, hand], [0.022, 0.0215, 0.018], skin, MB.COL, 6)
 		if kind in ["nyonya", "timah"]:
 			a.torus(0.0235, 0.005, wrist.x, wrist.y - 0.006, wrist.z + 0.004, GOLD, MB.GOLD, 6, 3, Vector3(0.5, 0, 0))
 		elif kind in ["jaafar", "pemburu"]:   # leather bracer
 			_limb(a, [wrist.lerp(elbow, 0.7), wrist], [0.0265, 0.0255], TIMBER.darkened(0.2), MB.COL, 6)
-	_ball(a, 0.0275, hand.x, hand.y - 0.003, hand.z, skin, MB.COL, Vector3(0.88, 1.0, 1.0), 6, 4, 0.0, 0, 0.18)
-	_ball(a, 0.0115, hand.x - s * 0.02, hand.y + 0.004, hand.z + 0.014, skin, MB.COL, Vector3(0.9, 1.2, 1.0), 5, 3, 0.0, 0, 0.1)
+	# mitten hand: palm, curled fingers, thumb on the inner side
+	_ball(a, 0.0262, hand.x, hand.y - 0.001, hand.z, skin, MB.COL, Vector3(0.84, 1.0, 1.0), 7, 4, 0.0, 0, 0.18)
+	_ball(a, 0.0165, hand.x - s * 0.002, hand.y - 0.0205, hand.z + 0.008, skin, MB.COL, Vector3(1.0, 0.85, 1.25), 6, 4, 0.0, 0, 0.2)
+	_ball(a, 0.0115, hand.x - s * 0.0185, hand.y + 0.001, hand.z + 0.0155, skin, MB.COL, Vector3(0.9, 1.35, 1.0), 5, 3, 0.0, 0, 0.1)
 
 ## One leg, pivoted at the hip.
 static func _leg(l: MB, cs: Dictionary, kind: String, bot: Color, skin: Color) -> void:
 	var cut: String = cs["cut"]
 	var foot := skin
 	if cut in ["robe", "sarong"]:
-		_limb(l, [Vector3(0, 0.0, 0), Vector3(0, -0.06, 0), Vector3(0, -0.118, 0)], [0.03, 0.03, 0.02], bot.lightened(0.15) if cut == "robe" else skin, MB.COL, 6)
+		_limb(l, [Vector3(0, 0.0, 0), Vector3(0, -0.05, 0), Vector3(0, -0.064, 0), Vector3(0, -0.078, 0), Vector3(0, -0.118, 0)], [0.03, 0.03, 0.029, 0.027, 0.02], bot.lightened(0.15) if cut == "robe" else skin, MB.COL, 6)
 	elif cs.get("rolled", false):
 		_limb(l, [Vector3(0, 0.015, 0), Vector3(0, -0.02, 0), Vector3(0, -0.055, 0), Vector3(0, -0.056, 0)], [0.036, 0.041, 0.0385, 0.02], bot, MB.COL, 7)
 		_limb(l, [Vector3(0, -0.044, 0), Vector3(0, -0.05, 0), Vector3(0, -0.062, 0), Vector3(0, -0.066, 0)], [0.036, 0.044, 0.044, 0.03], bot.lightened(0.18), MB.COL, 7)
-		_limb(l, [Vector3(0, -0.05, 0), Vector3(0, -0.08, -0.003), Vector3(0, -0.12, 0)], [0.025, 0.027, 0.02], skin, MB.COL, 6)
+		_limb(l, [Vector3(0, -0.05, 0), Vector3(0, -0.066, 0), Vector3(0, -0.082, -0.003), Vector3(0, -0.12, 0)], [0.025, 0.027, 0.027, 0.02], skin, MB.COL, 6)
 	else:
-		_limb(l, [Vector3(0, 0.015, 0), Vector3(0, -0.02, 0), Vector3(0, -0.07, 0), Vector3(0, -0.1, 0), Vector3(0, -0.102, 0)], [0.036, 0.042, 0.038, 0.034, 0.02], bot, MB.COL, 6)
+		_limb(l, [Vector3(0, 0.015, 0), Vector3(0, -0.02, 0), Vector3(0, -0.047, 0), Vector3(0, -0.063, 0), Vector3(0, -0.079, 0), Vector3(0, -0.1, 0), Vector3(0, -0.102, 0)], [0.036, 0.042, 0.0402, 0.0388, 0.037, 0.034, 0.02], bot, MB.COL, 6)
 		_limb(l, [Vector3(0, -0.09, 0), Vector3(0, -0.103, 0)], [0.0365, 0.037], GOLD if kind in ["pendekar", "awang", "laksamana"] else bot.darkened(0.25), MB.GOLD if cs.get("gold", false) else MB.COL, 7)
 		_limb(l, [Vector3(0, -0.095, 0), Vector3(0, -0.125, 0)], [0.023, 0.02], skin, MB.COL, 6)
 	match kind:
@@ -800,12 +893,102 @@ static func _leg(l: MB, cs: Dictionary, kind: String, bot: Color, skin: Color) -
 			_ball(l, 0.034, 0, -0.1275, 0.017, TIMBER.darkened(0.25), MB.COL, Vector3(0.84, 0.22, 1.28), 8, 3)
 			l.torus(0.0245, 0.005, 0, -0.121, 0.026, TIMBER.darkened(0.25), MB.COL, 6, 3, Vector3(-PI * 0.5, 0, 0), PI)
 
-static func _meshes(kind: String, variant: int) -> Dictionary:
+const ELDER_HAIR := Color(0.74, 0.72, 0.69)
+enum { ON_BODY, ON_HEAD, ON_ARM, ON_LEG }
+
+## All parts of a person welded into one mesh, every vertex tied to its bones. Parts keep their own coordinates
+## (arms from the shoulder, legs from the hip, head from the neck) until they are added here.
+class Weld:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var bones := PackedInt32Array()
+	var wts := PackedFloat32Array()
+	var skirt := 0.5   # how far cloth below the waist follows the legs
+
+	func add(b: MB, part: int, off := Vector3.ZERO, side := 0) -> void:
+		var q := b.solid
+		var i0 := v.size()
+		var who := PackedInt32Array()   # which mark a vertex belongs to
+		who.resize(q.v.size())
+		who.fill(-1)
+		for m in Chars._marks.size():
+			for i in range(int(Chars._marks[m][0]), int(Chars._marks[m][1])):
+				who[i] = m
+		for i in q.v.size():
+			var p := q.v[i]
+			v.append(p + off)
+			_bind(part, p, side, Chars._marks[who[i]] if who[i] >= 0 else [])
+		n.append_array(q.n)
+		c.append_array(q.c)
+		uv.append_array(q.uv)
+		uv2.append_array(q.uv2)
+		for i in q.idx:
+			idx.append(i0 + i)
+		Chars._marks = []
+
+	func _put(b0: int, w0: float, b1 := 0, w1 := 0.0, b2 := 0, w2 := 0.0, b3 := 0, w3 := 0.0) -> void:
+		bones.append(b0); bones.append(b1); bones.append(b2); bones.append(b3)
+		wts.append(w0); wts.append(w1); wts.append(w2); wts.append(w3)
+
+	func _bind(part: int, p: Vector3, side: int, mark: Array) -> void:
+		var sb := 0
+		var sw := 0.0
+		if not mark.is_empty():
+			sb = mark[2]
+			if float(mark[3]) == INF:
+				_put(sb, 1.0)
+				return
+			sw = smoothstep(float(mark[3]), float(mark[4]), p.y)
+		var k := 1.0 - sw
+		match part:
+			ON_HEAD:
+				_put(Anim.B.HEAD, k, sb, sw)
+			ON_ARM:
+				var o := Anim.B.UARM_L + side * 3
+				var f := smoothstep(-0.05, -0.086, p.y)
+				var w := smoothstep(-0.102, -0.116, p.y)
+				_put(o, 1.0 - f, o + 1, f * (1.0 - w), o + 2, f * w)
+			ON_LEG:
+				var o := Anim.B.THIGH_L + side * 3
+				var f := smoothstep(-0.047, -0.079, p.y)
+				var w := smoothstep(-0.099, -0.111, p.y)
+				_put(o, 1.0 - f, o + 1, f * (1.0 - w), o + 2, f * w)
+			_:
+				if p.y > 0.15:   # waist
+					var ch := smoothstep(0.15, 0.212, p.y)
+					_put(Anim.B.HIPS, (1.0 - ch) * k, Anim.B.CHEST, ch * k, sb, sw)
+				else:            # seat and skirts are pushed about by the thighs
+					var lg := smoothstep(0.15, 0.06, p.y) * skirt
+					var le := smoothstep(-0.055, 0.055, p.x)
+					_put(Anim.B.HIPS, (1.0 - lg) * k, Anim.B.THIGH_L, lg * le * k, Anim.B.THIGH_R, lg * (1.0 - le) * k, sb, sw)
+
+	func build() -> ArrayMesh:
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = n
+		arr[Mesh.ARRAY_COLOR] = c
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		arr[Mesh.ARRAY_TEX_UV2] = uv2
+		arr[Mesh.ARRAY_BONES] = bones
+		arr[Mesh.ARRAY_WEIGHTS] = wts
+		arr[Mesh.ARRAY_INDEX] = idx
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		MB.init_materials()
+		m.surface_set_material(0, MB.mat_solid)
+		return m
+
+static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 	var cs: Dictionary = COSTUMES[kind]
 	var tops: Array = cs["top"]
 	var bots: Array = cs["bottom"]
 	variant = posmod(variant, 3 if tops.size() > 1 else 1)
-	var key := "%s:%d" % [kind, variant]
+	var key := "%s:%d:%d" % [kind, variant, age]
 	if _cache.has(key):
 		return _cache[key]
 	var top := MB.C(tops[variant % tops.size()])
@@ -817,37 +1000,119 @@ static func _meshes(kind: String, variant: int) -> Dictionary:
 		skin = TONES[kind][variant % (TONES[kind] as Array).size()]
 	elif kind in ["nyonya", "ming", "baba"]:
 		skin = SKIN[2].lerp(SKIN[0], 0.15 * variant)
-	var b := MB.new()
 	var folk: bool = cs.has("folk")
+	var cut: String = cs["cut"]
+	var girl: bool = cs.get("lips", false)
+	var bk := kind      # whose accessories the body and limbs wear
+	var bv := variant
+	_hc = HAIR
+	if age != 1:
+		cs = cs.duplicate()
+	if age == 0:   # children: plain clothes in bright colours, nothing heavy to carry
+		for k: String in ["moustache", "stubble", "gold", "armed", "grey"]:
+			cs.erase(k)
+		cs["rest"] = "idle"
+		top = top.lightened(0.1)
+		if not folk and kind not in ["nyonya", "baba", "ming"]:
+			bk = "kid"
+			cs["cut"] = "sarong" if girl else ("baju" if cut != "robe" else cut)
+		if kind in ["iban", "kadazan_f"] and variant == 2:   # no shield, no carrying basket
+			bv = 0
+	elif age == 2:
+		_hc = ELDER_HAIR
+		cs["grey"] = true
+		skin = skin.lerp(Color(0.86, 0.68, 0.54), 0.12)
+	_marks = []
+	var w := Weld.new()
+	w.skirt = {"robe": 0.82, "sarong": 0.86, "veshti": 0.84}.get(cs["cut"], 0.5)
+	var b := MB.new()
 	if folk:
-		_folk_body(b, cs, kind, variant, top, bot, cloth, skin)
+		_folk_body(b, cs, kind, bv, top, bot, cloth, skin)
 	else:
-		_body(b, cs, kind, variant, top, bot, cloth, skin)
+		_body(b, cs, bk, variant, top, bot, cloth, skin)
+	w.add(b, ON_BODY)
 	var h := MB.new()
 	var hl := _head_loft()
 	hl.skin(h, 14, 8, skin, MB.COL, Color(-1, 0, 0), 0.0, hl.uy(0.21), 0.16)   # hair or a hat closes the crown
-	_face(h, hl, cs, skin, kind)
+	_face(h, hl, cs, skin, kind if age > 0 else "")
 	if folk:
-		_folk_face(h, hl, cs, kind, variant)
+		_folk_face(h, hl, cs, kind if age > 0 or kind == "india_f" else "", variant)
+	if age == 0:
+		_child_hair(h, hl, kind, variant, girl, cloth, skin)
+	elif folk:
 		_folk_hat(h, hl, cs, kind, variant, top, cloth, skin)
 	else:
 		_headgear(h, hl, cs, kind, top, cloth, skin)
-	var arms: Array = []
-	for s: float in [-1.0, 1.0]:
+	if age == 2 and not girl and variant == 1 and kind != "pelombong":   # a wise white beard
+		_limb(h, [Vector3(0, 0.04, 0.108), Vector3(0, 0.02, 0.115), Vector3(0, -0.018, 0.112)], [0.022, 0.025, 0.003], _hc, MB.COL, 6)
+	var crown := 0.0   # what a load on the head would stand on
+	for p in h.solid.v:
+		if p.x * p.x + p.z * p.z < 0.0036:
+			crown = maxf(crown, p.y)
+	w.add(h, ON_HEAD, Anim.P_NECK)
+	for side in 2:
+		var s := 1.0 - 2.0 * side
 		var a := MB.new()
 		if folk:
 			_folk_arm(a, s, cs, kind, variant, top, skin)
 		else:
-			_arm(a, s, cs, kind, top, skin)
-		arms.append(a.build())
-	var l := MB.new()
-	if folk:
-		_folk_leg(l, cs, kind, bot, skin)
-	else:
-		_leg(l, cs, kind, bot, skin)
-	var d := {"body": b.build(), "head": h.build(), "arm_l": arms[0], "arm_r": arms[1], "leg": l.build(), "scale": cs.get("scale", 1.0)}
+			_arm(a, s, cs, kind if bk != "kid" else ("petani" if not girl else ""), top, skin)
+		w.add(a, ON_ARM, Vector3(s * Anim.P_SHOULDER.x, Anim.P_SHOULDER.y, 0), side)
+		var l := MB.new()
+		if folk:
+			_folk_leg(l, cs, kind, bot, skin)
+		else:
+			_leg(l, cs, kind if bk != "kid" else "petani", bot, skin)
+		w.add(l, ON_LEG, Vector3(s * Anim.P_THIGH.x, Anim.P_THIGH.y, 0), side)
+	_hc = HAIR
+	var d := {"mesh": w.build(), "scale": cs.get("scale", 1.0), "crown": Anim.P_NECK.y + crown - 0.012, "skirt": cs["cut"] in ["robe", "sarong", "veshti"], "female": girl, "rest": cs.get("rest", "")}
 	_cache[key] = d
 	return d
+
+## Children wear no hats: each people has its own way of doing a child's hair.
+static func _child_hair(h: MB, hl: Loft, kind: String, variant: int, girl: bool, cloth: Color, skin: Color) -> void:
+	_ears(h, skin, kind in ["india_f", "iban_f"])
+	var red := MB.C("d8342a")
+	if kind in ["cina", "baba", "ming", "tokong_sami"]:   # shaven but for a fringe and a tied tuft
+		hl.shell(h, 0.0, TAU, hl.uy(0.19), 1.0, 0.003, 14, 2, skin.lerp(_hc, 0.32))
+		hl.shell(h, FRONT - 0.62, FRONT + 0.62, hl.uy(0.166), hl.uy(0.222), 0.012, 8, 2, _hc)
+		_ball(h, 0.03, 0, 0.292, -0.01, _hc, MB.COL, Vector3(1, 1.15, 1), 7, 5)
+		h.torus(0.021, 0.0085, 0, 0.274, -0.01, red, MB.COL, 8, 3)
+		for s: float in [-1.0, 1.0]:
+			_ball(h, 0.013, s * 0.03, 0.28, 0.004, red, MB.COL, Vector3(1.3, 0.8, 0.6), 5, 3)
+		return
+	if girl:
+		_hair(h, hl, 0.17, 0.04, _hc, 0.015)
+		_strands(h, hl, 0.2, 0.0185)
+		match kind:
+			"cina_f", "nyonya":   # two round buns with ribbons
+				for s: float in [-1.0, 1.0]:
+					_ball(h, 0.05, s * 0.098, 0.262, -0.02, _hc, MB.COL, Vector3.ONE, 8, 5)
+					h.torus(0.036, 0.009, s * 0.082, 0.236, -0.018, red if kind == "cina_f" else MB.C("f0b428"), MB.COL, 8, 3, Vector3(0, 0, -s * 0.6))
+					_tail(h, Anim.B.SOFT_H, [Vector3(s * 0.125, 0.235, -0.02), Vector3(s * 0.158, 0.2, -0.02), Vector3(s * 0.165, 0.155, -0.015)], [0.006, 0.013, 0.007], red if kind == "cina_f" else MB.C("f0b428"), MB.COL, 4)
+			"india_f":   # one long plait with jasmine
+				_tail(h, Anim.B.SOFT_H, [Vector3(0, 0.13, -0.13), Vector3(0, 0.08, -0.17), Vector3(0.004, 0.02, -0.17), Vector3(0, -0.05, -0.155), Vector3(0, -0.085, -0.15)], [0.036, 0.033, 0.026, 0.021, 0.005], _hc, MB.COL, 6)
+				for k in 5:
+					_ball(h, 0.0155, (k - 2) * 0.026, 0.142 - 0.006 * absf(k - 2), -0.158, JASMINE if k % 2 == 0 else Color(1.0, 0.6, 0.16), MB.COL, Vector3.ONE, 5, 3)
+				_ball(h, 0.016, 0, -0.052, -0.156, red, MB.COL, Vector3(1.4, 0.8, 1), 5, 3)
+			"kadazan_f", "bobohizan", "iban_f":   # beaded band and a high tail of hair
+				hl.shell(h, 0.0, TAU, hl.uy(0.178), hl.uy(0.2), 0.021, 16, 1, cloth, MB.SONGKET)
+				_ball(h, 0.032, 0, 0.262, -0.095, _hc, MB.COL, Vector3.ONE, 7, 4)
+				_tail(h, Anim.B.SOFT_H, [Vector3(0, 0.262, -0.11), Vector3(0, 0.235, -0.172), Vector3(0, 0.16, -0.19), Vector3(0, 0.1, -0.178)], [0.024, 0.034, 0.029, 0.005], _hc, MB.COL, 6)
+				h.torus(0.026, 0.0085, 0, 0.262, -0.112, cloth if kind != "iban_f" else SILVER, MB.COL, 8, 3, Vector3(PI * 0.5, 0, 0))
+			_:   # two pigtails with ribbons
+				for s: float in [-1.0, 1.0]:
+					_tail(h, Anim.B.SOFT_H, [Vector3(s * 0.142, 0.125, -0.05), Vector3(s * 0.178, 0.095, -0.055), Vector3(s * 0.18, 0.045, -0.05), Vector3(s * 0.168, 0.005, -0.045)], [0.02, 0.031, 0.027, 0.005], _hc, MB.COL, 6)
+					_ball(h, 0.016, s * 0.158, 0.118, -0.05, cloth.lightened(0.1), MB.COL, Vector3(0.8, 1.2, 1.4), 6, 4)
+		return
+	_hair(h, hl, 0.166, 0.045, _hc, 0.014)
+	_strands(h, hl, 0.2, 0.0175)
+	_limb(h, [Vector3(0, 0.27, -0.02), Vector3(0.012, 0.302, -0.03), Vector3(0.034, 0.318, -0.04)], [0.02, 0.012, 0.002], _hc, MB.COL, 5)   # cowlick
+	if kind in ["kadazan", "iban", "lemambang"] or (kind == "petani" and variant == 1):
+		hl.shell(h, 0.0, TAU, hl.uy(0.176), hl.uy(0.204), 0.02, 16, 1, cloth, MB.SONGKET if kind != "petani" else MB.CLOTH)
+		_tail(h, Anim.B.SOFT_H, [Vector3(0.04, 0.188, -0.16), Vector3(0.062, 0.15, -0.178), Vector3(0.064, 0.105, -0.172)], [0.01, 0.018, 0.006], cloth, MB.COL, 5)
+	if kind == "iban":
+		_feather(h, Vector3(-0.09, 0.2, -0.09), Vector3(-0.3, 0.5, 0.28), 0.14)
 
 # ---------- the communities: Indian, Chinese, Kadazan and Iban villagers, clergy and miners ----------
 # Their dress is described by the "folk" costumes: hats, sleeves and what they hold may differ by variant.
@@ -986,7 +1251,7 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 				sl.dot(b, sl.uy(0.085 + 0.03 * (k % 2), FRONT + (k - 3) * 0.36), FRONT + (k - 3) * 0.36 + 0.12, 0.006, 0.008, GOLD, 0.005, 4)
 			_belt(b, t, 0.142, 0.166, bot, 0.011)
 			_ribbon(b, t, [Vector2(0.15, FRONT - 1.35), Vector2(0.18, FRONT - 0.6), Vector2(0.225, FRONT + 0.05), Vector2(0.27, FRONT + 0.62), Vector2(0.302, 0.0), Vector2(0.27, 0.75), Vector2(0.2, 1.05), Vector2(0.14, 1.15)], 0.066, bot, 0.012, MB.COL, cloth, 0.3)
-			_limb(b, [Vector3(0.05, 0.15, -0.09), Vector3(0.055, 0.1, -0.122), Vector3(0.05, 0.05, -0.125)], [0.026, 0.034, 0.03], [bot, bot, cloth], MB.COL, 6)   # its fall behind
+			_tail(b, Anim.B.SOFT_B, [Vector3(0.05, 0.15, -0.09), Vector3(0.055, 0.1, -0.122), Vector3(0.05, 0.05, -0.125)], [0.026, 0.034, 0.03], [bot, bot, cloth], MB.COL, 6)   # its fall behind
 			_beads(b, t, 0.306, 0.038, [GOLD], 12, 0.0075, 0.006, MB.GOLD)
 		"sami":
 			# priest: white veshti with a gold border, saffron sash, bead necklace and shoulder cloth
@@ -996,7 +1261,7 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 			_pleats(b, sl, 0.06, 0.15, 5, Color(0.86, 0.82, 0.74))
 			_belt(b, t, 0.144, 0.178, cloth, 0.013)
 			_belt(b, t, 0.157, 0.164, GOLD, 0.0155, MB.GOLD)
-			_limb(b, [Vector3(0.045, 0.165, 0.085), Vector3(0.052, 0.115, 0.112), Vector3(0.048, 0.06, 0.115)], [0.01, 0.022, 0.018], [cloth, cloth, GOLD], MB.COL, 6)
+			_tail(b, Anim.B.SOFT_F, [Vector3(0.045, 0.165, 0.085), Vector3(0.052, 0.115, 0.112), Vector3(0.048, 0.06, 0.115)], [0.01, 0.022, 0.018], [cloth, cloth, GOLD], MB.COL, 6)
 			_ribbon(b, t, [Vector2(0.18, PI * 0.5 - 0.2), Vector2(0.28, 0.7), Vector2(0.304, 0.0), Vector2(0.27, FRONT + 0.75), Vector2(0.2, FRONT + 0.68), Vector2(0.17, FRONT + 0.64)], 0.042, cloth, 0.012, MB.COL, GOLD)
 			_ribbon(b, t, [Vector2(0.29, FRONT + 0.6), Vector2(0.23, FRONT), Vector2(0.18, FRONT - 0.65)], 0.0055, JASMINE, 0.005)
 			_beads(b, t, 0.306, 0.07, [MB.C("6e3420"), MB.C("6e3420"), MB.C("8a4a28")], 17, 0.0085)
@@ -1008,8 +1273,8 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 			_belt(b, t, 0.134, 0.146, top.darkened(0.3), 0.0255)
 			_crosscollar(b, t, cloth, JASMINE)
 			_belt(b, t, 0.158, 0.18, cloth, 0.018)
-			_limb(b, [Vector3(-0.03, 0.166, 0.094), Vector3(-0.036, 0.125, 0.112), Vector3(-0.034, 0.085, 0.112)], [0.008, 0.013, 0.012], cloth, MB.COL, 5)
-			_limb(b, [Vector3(-0.03, 0.166, 0.094), Vector3(-0.014, 0.135, 0.11), Vector3(-0.012, 0.1, 0.112)], [0.008, 0.012, 0.011], cloth.darkened(0.12), MB.COL, 5)
+			_tail(b, Anim.B.SOFT_F, [Vector3(-0.03, 0.166, 0.094), Vector3(-0.036, 0.125, 0.112), Vector3(-0.034, 0.085, 0.112)], [0.008, 0.013, 0.012], cloth, MB.COL, 5)
+			_tail(b, Anim.B.SOFT_F, [Vector3(-0.03, 0.166, 0.094), Vector3(-0.014, 0.135, 0.11), Vector3(-0.012, 0.1, 0.112)], [0.008, 0.012, 0.011], cloth.darkened(0.12), MB.COL, 5)
 			_ball(b, 0.013, -0.03, 0.168, 0.1, cloth, MB.COL, Vector3.ONE, 5, 3)
 			if variant == 0:   # coin purse
 				_ball(b, 0.021, 0.062, 0.135, 0.085, MB.C("b8342c"), MB.COL, Vector3(1, 1.15, 0.7), 6, 4)
@@ -1027,7 +1292,7 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 			_belt(b, t, 0.144, 0.172, cloth, 0.012)
 			_belt(b, t, 0.155, 0.161, GOLD, 0.0145)
 			for s: float in [-1.0, 1.0]:   # sash ribbons
-				_limb(b, [Vector3(0.012, 0.158, 0.092), Vector3(0.014 + s * 0.012, 0.115, 0.11), Vector3(0.014 + s * 0.016, 0.066, 0.11)], [0.006, 0.0095, 0.009], cloth, MB.COL, 4)
+				_tail(b, Anim.B.SOFT_F, [Vector3(0.012, 0.158, 0.092), Vector3(0.014 + s * 0.012, 0.115, 0.11), Vector3(0.014 + s * 0.016, 0.066, 0.11)], [0.006, 0.0095, 0.009], cloth, MB.COL, 4)
 			b.torus(0.011, 0.0045, 0.014, 0.135, 0.114, Color(0.45, 0.82, 0.62), MB.GLAZE, 8, 4, Vector3(PI * 0.5, 0, 0))
 		"imam":
 			# white jubah with a pale outer coat and a shawl over the shoulders
@@ -1050,7 +1315,7 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 				_ribbon(b, t, [Vector2(0.303, FRONT + s * 1.25), Vector2(0.27, FRONT + s * 0.55), Vector2(0.2, FRONT + s * 0.17), Vector2(0.12, FRONT + s * 0.13), Vector2(0.05, FRONT + s * 0.12)], 0.026, cloth, 0.011)
 			_belt(b, t, 0.166, 0.178, GOLD, 0.016)
 			for s: float in [-1.0, 1.0]:
-				_limb(b, [Vector3(0.0, 0.172, 0.103), Vector3(s * 0.012, 0.13, 0.12), Vector3(s * 0.014, 0.088, 0.122)], [0.0055, 0.0055, 0.0095], [GOLD, GOLD, MB.C("c8322a")], MB.COL, 5)
+				_tail(b, Anim.B.SOFT_F, [Vector3(0.0, 0.172, 0.103), Vector3(s * 0.012, 0.13, 0.12), Vector3(s * 0.014, 0.088, 0.122)], [0.0055, 0.0055, 0.0095], [GOLD, GOLD, MB.C("c8322a")], MB.COL, 5)
 			_beads(b, t, 0.3, 0.075, [MB.C("7a3a22")], 15, 0.008, 0.014)
 		"pelombong":
 			# tin miner: sleeveless work shirt, clay-stained, tool belt and a towel
@@ -1077,7 +1342,7 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 			for k in 4:
 				t.dot(b, t.uy(0.192 + 0.027 * k, FRONT), FRONT, 0.007, 0.007, GOLD, 0.006, 6, MB.GOLD, 0.004)
 			_belt(b, t, 0.152, 0.184, cloth, 0.017, MB.SONGKET)
-			_limb(b, [Vector3(0.05, 0.17, 0.088), Vector3(0.058, 0.12, 0.112), Vector3(0.055, 0.066, 0.11)], [0.01, 0.02, 0.017], [cloth, cloth, GOLD], MB.SONGKET, 6)
+			_tail(b, Anim.B.SOFT_F, [Vector3(0.05, 0.17, 0.088), Vector3(0.058, 0.12, 0.112), Vector3(0.055, 0.066, 0.11)], [0.01, 0.02, 0.017], [cloth, cloth, GOLD], MB.SONGKET, 6)
 		"kadazan_f":
 			# black velvet sinuangga and long skirt, gold seams, silver-coin himpogot and brass hip rings
 			var sl := _skirt(b, bot, MB.COL)
@@ -1101,6 +1366,7 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 				_fine(b, v0, 2.4)
 				b.torus(0.064, 0.007, 0, 0.29, -0.135, TIMBER, MB.COL, 10, 4)
 				_ball(b, 0.056, 0, 0.285, -0.135, Color(0.5, 0.7, 0.3), MB.COL, Vector3(1, 0.5, 1), 7, 4)
+				_rigid(b, v0, Anim.B.CHEST)
 				for s: float in [-1.0, 1.0]:
 					_ribbon(b, t, [Vector2(0.25, FRONT + s * 2.3), Vector2(0.302, FRONT + s * 1.5), Vector2(0.27, FRONT + s * 0.85), Vector2(0.2, FRONT + s * 1.0), Vector2(0.18, FRONT + s * 1.7)], 0.013, CANE.darkened(0.2), 0.009)
 		"bobohizan":
@@ -1125,7 +1391,7 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 			for q in 2:   # front and back panels with banded ends
 				var z := 1.0 if q == 0 else -1.0
 				var lo := 0.042 if q == 0 else 0.075
-				_limb(b, [Vector3(0, 0.158, z * 0.088), Vector3(0, 0.115, z * 0.108), Vector3(0, lo + 0.022, z * 0.106), Vector3(0, lo + 0.021, z * 0.106), Vector3(0, lo, z * 0.104)], [0.022, 0.029, 0.031, 0.031, 0.03], [bot, bot, bot, cloth, cloth], MB.SONGKET, 4)
+				_tail(b, Anim.B.SOFT_F, [Vector3(0, 0.158, z * 0.088), Vector3(0, 0.115, z * 0.108), Vector3(0, lo + 0.022, z * 0.106), Vector3(0, lo + 0.021, z * 0.106), Vector3(0, lo, z * 0.104)], [0.022, 0.029, 0.031, 0.031, 0.03], [bot, bot, bot, cloth, cloth], MB.SONGKET, 4)
 				for k in (3 if q == 0 else 0):
 					b.box(0.012, 0.018, 0.012, (k - 1) * 0.018, lo - 0.014, z * 0.105, [GOLD, JASMINE, GOLD][k], MB.COL)
 			_beads(b, t, 0.306, 0.028, [MB.C("d8342a"), GOLD, JASMINE], 11, 0.0085)
@@ -1139,6 +1405,7 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 				_limb(b, [Vector3(0, 0.024, 0), Vector3(0, 0.055, 0), Vector3(0, 0.07, 0.016)], [0.009, 0.0095, 0.014], JASMINE.darkened(0.08), MB.COL, 5)
 				b.reset()
 			if variant == 2:   # painted shield slung behind the shoulders
+				var i0 := b.solid.v.size()
 				_turn(b, Vector3(0, 0.2, -0.125), Vector3(0.12, 0, 0.16))
 				var out := PackedVector2Array([Vector2(-0.03, -0.17), Vector2(0.03, -0.17), Vector2(0.07, -0.1), Vector2(0.07, 0.1), Vector2(0.03, 0.17), Vector2(-0.03, 0.17), Vector2(-0.07, 0.1), Vector2(-0.07, -0.1)])
 				b.extrude(out, 0.014, 0, 0, 0, MB.C("8a2a1c"), MB.COL)
@@ -1147,6 +1414,7 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 					for sx: float in [-1.0, 1.0]:
 						b.tube(PackedVector3Array([Vector3(0, sy * 0.035, -0.009), Vector3(sx * 0.036, sy * 0.055, -0.009), Vector3(sx * 0.044, sy * 0.095, -0.009), Vector3(sx * 0.02, sy * 0.112, -0.009), Vector3(sx * 0.014, sy * 0.088, -0.009)]), 0.0055, MB.C("f0c860") if sx > 0.0 else JASMINE, MB.COL, 3, -1.0, 0.0, false)
 				b.reset()
+				_rigid(b, i0, Anim.B.CHEST)
 		"iban_f":
 			# ngepan: ikat kain kebat, silver belts, beaded marik empang over the shoulders
 			var sl := _skirt(b, bot, MB.CLOTH, 0.045, 0.092)
@@ -1200,21 +1468,21 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 		"india":
 			_ears(h, skin)
 			if variant == 1:   # combed hair with a side parting
-				_hair(h, hl, 0.178, 0.045, HAIR, 0.014)
+				_hair(h, hl, 0.178, 0.045, _hc, 0.014)
 				_strands(h, hl, 0.212, 0.0175)
-				_limb(h, [Vector3(-0.05, 0.215, 0.098), Vector3(0.02, 0.226, 0.108), Vector3(0.085, 0.208, 0.09)], [0.01, 0.024, 0.008], HAIR, MB.COL, 6)
+				_limb(h, [Vector3(-0.05, 0.215, 0.098), Vector3(0.02, 0.226, 0.108), Vector3(0.085, 0.208, 0.09)], [0.01, 0.024, 0.008], _hc, MB.COL, 6)
 			else:
-				_hair(h, hl, 0.178, 0.045, HAIR, 0.012, true)
+				_hair(h, hl, 0.178, 0.045, _hc, 0.012, true)
 				_wrap(h, hl, cloth if variant == 2 else Color(0.98, 0.95, 0.88), 3 if variant == 2 else 2, MB.COL)
 				_ball(h, 0.024, 0.1, 0.2, -0.118, cloth if variant == 2 else Color(0.98, 0.95, 0.88), MB.COL, Vector3.ONE, 6, 4)
-				_limb(h, [Vector3(0.1, 0.2, -0.12), Vector3(0.128, 0.15, -0.14), Vector3(0.12, 0.09, -0.145)], [0.01, 0.022, 0.012], cloth, MB.COL, 5)
+				_tail(h, Anim.B.SOFT_H, [Vector3(0.1, 0.2, -0.12), Vector3(0.128, 0.15, -0.14), Vector3(0.12, 0.09, -0.145)], [0.01, 0.022, 0.012], cloth, MB.COL, 5)
 				if variant == 0:   # coloured edge on the white cloth
 					h.torus(0.146, 0.0075, 0, 0.207, -0.006, cloth, MB.COL, 14, 3, Vector3(0.1, 0, 0.14))
 		"india_f":   # centre parting, low bun wrapped in jasmine, jhumka earrings
 			_ears(h, skin, true)
-			_hair(h, hl, 0.182, 0.04, HAIR, 0.015)
+			_hair(h, hl, 0.182, 0.04, _hc, 0.015)
 			_strands(h, hl, 0.205, 0.0185)
-			_ball(h, 0.066, 0, 0.125, -0.165, HAIR, MB.COL, Vector3(1.1, 1, 0.85), 9, 5)
+			_ball(h, 0.066, 0, 0.125, -0.165, _hc, MB.COL, Vector3(1.1, 1, 0.85), 9, 5)
 			for k in 10:   # string of jasmine buds, seen from the sides
 				var f := TAU * k / 10.0
 				_ball(h, 0.0165, cos(f) * 0.074, 0.125 + sin(f) * 0.068, -0.15, JASMINE if k % 3 else Color(1.0, 0.6, 0.16), MB.COL, Vector3.ONE, 5, 3)
@@ -1225,40 +1493,40 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 				h.cyl(0.004, 0.012, 0.018, s * 0.158, 0.042, 0.0, GOLD, MB.GOLD, 6)
 		"sami":   # hair drawn to a knot at the back, ash on the brow
 			_ears(h, skin, true)
-			_hair(h, hl, 0.192, 0.045, HAIR, 0.012)
+			_hair(h, hl, 0.192, 0.045, _hc, 0.012)
 			_strands(h, hl, 0.216, 0.0155)
-			_ball(h, 0.045, 0.02, 0.235, -0.125, HAIR, MB.COL, Vector3(1, 1, 0.9), 8, 5)
+			_ball(h, 0.045, 0.02, 0.235, -0.125, _hc, MB.COL, Vector3(1, 1, 0.9), 8, 5)
 			h.torus(0.03, 0.009, 0.014, 0.22, -0.105, C_SAFFRON, MB.COL, 8, 3, Vector3(-0.9, 0, 0))
 		"cina":
 			_ears(h, skin)
 			match variant:
 				0:   # topknot under a cloth wrap
-					_hair(h, hl, 0.182, 0.045, HAIR, 0.014)
+					_hair(h, hl, 0.182, 0.045, _hc, 0.014)
 					_strands(h, hl, 0.212, 0.0175)
 					_ball(h, 0.046, 0, 0.292, -0.02, cloth, MB.COL, Vector3(1, 0.95, 1), 8, 5)
 					h.torus(0.03, 0.0105, 0, 0.264, -0.018, cloth.darkened(0.15), MB.COL, 8, 4)
 					for s: float in [-1.0, 1.0]:
-						_limb(h, [Vector3(0, 0.27, -0.05), Vector3(s * 0.02, 0.24, -0.1), Vector3(s * 0.026, 0.19, -0.13)], [0.006, 0.014, 0.009], cloth, MB.COL, 4)
+						_tail(h, Anim.B.SOFT_H, [Vector3(0, 0.27, -0.05), Vector3(s * 0.02, 0.24, -0.1), Vector3(s * 0.026, 0.19, -0.13)], [0.006, 0.014, 0.009], cloth, MB.COL, 4)
 				1:   # soft square merchant's cap
-					_hair(h, hl, 0.178, 0.045, HAIR, 0.012, true)
+					_hair(h, hl, 0.178, 0.045, _hc, 0.012, true)
 					var bk := Color(0.17, 0.17, 0.23)
 					h.lathe(PackedVector2Array([Vector2(0.157, 0.172), Vector2(0.158, 0.205), Vector2(0.142, 0.25), Vector2(0.128, 0.29), Vector2(0.06, 0.303), Vector2(0.003, 0.303)]), 0, 0, -0.006, bk, MB.COL, 12)
 					h.lathe(PackedVector2Array([Vector2(0.162, 0.17), Vector2(0.163, 0.196), Vector2(0.158, 0.198)]), 0, 0, -0.006, cloth, MB.COL, 14)
 					_ball(h, 0.014, 0, 0.186, 0.157, Color(0.45, 0.82, 0.62), MB.GLAZE, Vector3(1.2, 1, 0.6), 6, 4)
 				_:   # labourer's head cloth, topknot showing
-					_hair(h, hl, 0.182, 0.045, HAIR, 0.014)
-					_ball(h, 0.044, 0, 0.29, -0.025, HAIR, MB.COL, Vector3(1, 0.95, 1), 7, 4)
+					_hair(h, hl, 0.182, 0.045, _hc, 0.014)
+					_ball(h, 0.044, 0, 0.29, -0.025, _hc, MB.COL, Vector3(1, 0.95, 1), 7, 4)
 					h.torus(0.026, 0.009, 0, 0.264, -0.022, cloth, MB.COL, 7, 3)
 					hl.shell(h, 0.0, TAU, hl.uy(0.168), hl.uy(0.208), 0.02, 16, 1, cloth)
 					_ball(h, 0.022, 0.03, 0.184, -0.165, cloth, MB.COL, Vector3.ONE, 6, 4)
-					_limb(h, [Vector3(0.03, 0.184, -0.17), Vector3(0.05, 0.14, -0.185), Vector3(0.05, 0.09, -0.18)], [0.009, 0.018, 0.008], cloth, MB.COL, 5)
+					_tail(h, Anim.B.SOFT_H, [Vector3(0.03, 0.184, -0.17), Vector3(0.05, 0.14, -0.185), Vector3(0.05, 0.09, -0.18)], [0.009, 0.018, 0.008], cloth, MB.COL, 5)
 		"cina_f":   # looped buns, hairpin with a jade drop, blossoms
 			_ears(h, skin)
-			_hair(h, hl, 0.184, 0.04, HAIR, 0.015)
+			_hair(h, hl, 0.184, 0.04, _hc, 0.015)
 			_strands(h, hl, 0.208, 0.0185)
-			_ball(h, 0.058, 0, 0.285, -0.045, HAIR, MB.COL, Vector3(1.15, 0.85, 1), 9, 5)
+			_ball(h, 0.058, 0, 0.285, -0.045, _hc, MB.COL, Vector3(1.15, 0.85, 1), 9, 5)
 			for s: float in [-1.0, 1.0]:
-				h.torus(0.036, 0.0165, s * 0.062, 0.298, -0.045, HAIR, MB.COL, 10, 5, Vector3(PI * 0.5, 0, s * 0.35))
+				h.torus(0.036, 0.0165, s * 0.062, 0.298, -0.045, _hc, MB.COL, 10, 5, Vector3(PI * 0.5, 0, s * 0.35))
 			h.torus(0.05, 0.0085, 0, 0.256, -0.042, cloth, MB.COL, 10, 3, Vector3(-0.15, 0, 0))
 			h.tube(PackedVector3Array([Vector3(-0.09, 0.262, -0.01), Vector3(0.1, 0.285, -0.01)]), 0.0045, GOLD, MB.GOLD, 4)
 			_ball(h, 0.014, 0.105, 0.286, -0.01, Color(0.45, 0.82, 0.62), MB.GLAZE, Vector3.ONE, 6, 4)
@@ -1278,14 +1546,14 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 			for k in 3:
 				h.torus(0.133 - k * 0.026, 0.035 - k * 0.002, 0, 0.196 + k * 0.032, -0.008, tc.darkened(0.05 * (k % 2)), MB.COL, 13 - k, 4, Vector3(0.1 - k * 0.12, 0, 0.16 * (1.0 if k % 2 == 0 else -1.0)))
 			_ball(h, 0.062, 0, 0.285, -0.012, MB.C("2e7a5c"), MB.COL, Vector3(1, 0.7, 1), 9, 5)
-			_limb(h, [Vector3(0.06, 0.19, -0.14), Vector3(0.085, 0.12, -0.165), Vector3(0.085, 0.03, -0.155)], [0.014, 0.026, 0.022], tc.darkened(0.05), MB.COL, 5)
+			_tail(h, Anim.B.SOFT_H, [Vector3(0.06, 0.19, -0.14), Vector3(0.085, 0.12, -0.165), Vector3(0.085, 0.03, -0.155)], [0.014, 0.026, 0.022], tc.darkened(0.05), MB.COL, 5)
 		"tokong_sami":   # small black cap, topknot held by a jade pin
 			_ears(h, skin)
-			_hair(h, hl, 0.178, 0.045, HAIR, 0.012, true)
+			_hair(h, hl, 0.178, 0.045, _hc, 0.012, true)
 			var bk := Color(0.15, 0.15, 0.2)
 			h.lathe(PackedVector2Array([Vector2(0.157, 0.176), Vector2(0.16, 0.2), Vector2(0.148, 0.232), Vector2(0.09, 0.258), Vector2(0.045, 0.262)]), 0, 0, -0.006, bk, MB.COL, 14)
 			h.lathe(PackedVector2Array([Vector2(0.1625, 0.176), Vector2(0.1635, 0.19), Vector2(0.16, 0.192)]), 0, 0, -0.006, GOLD, MB.GOLD, 14)
-			_ball(h, 0.044, 0, 0.285, -0.008, HAIR, MB.COL, Vector3(1, 0.9, 1), 8, 5)
+			_ball(h, 0.044, 0, 0.285, -0.008, _hc, MB.COL, Vector3(1, 0.9, 1), 8, 5)
 			h.torus(0.042, 0.009, 0, 0.267, -0.008, bk.lightened(0.1), MB.COL, 8, 3)
 			h.tube(PackedVector3Array([Vector3(-0.085, 0.282, -0.008), Vector3(0.085, 0.29, -0.008)]), 0.0055, Color(0.45, 0.82, 0.62), MB.GLAZE, 4)
 			_ball(h, 0.015, 0, 0.21, 0.153, Color(0.45, 0.82, 0.62), MB.GLAZE, Vector3(1.2, 1, 0.5), 6, 4)
@@ -1293,7 +1561,7 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 			_headgear(h, hl, {"hat": "terendak" if variant == 0 else "semutar"}, "", top, cloth, skin)
 		"kadazan":   # siga: woven headcloth folded into a stiff peak
 			_ears(h, skin)
-			_hair(h, hl, 0.176, 0.045, HAIR, 0.012, true)
+			_hair(h, hl, 0.176, 0.045, _hc, 0.012, true)
 			var brim := func(a: float) -> float: return hl.uy(0.168 + 0.012 * _facing(a), a)
 			hl.shell(h, 0.0, TAU, brim, 1.0, 0.018, 14, 3, cloth.darkened(0.2), MB.COL)
 			hl.shell(h, 0.0, TAU, brim, func(a: float) -> float: return float(brim.call(a)) + 0.07, 0.028, 14, 1, cloth, MB.SONGKET, 0.002)
@@ -1301,12 +1569,12 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 			hl.shell(h, 0.0, TAU, func(a: float) -> float: return float(brim.call(a)) + 0.02, func(a: float) -> float: return float(brim.call(a)) + 0.03, 0.032, 14, 1, GOLD, MB.GOLD)
 			_fold(h, Vector3(-0.07, 0.205, 0.05), Vector3(-0.2, -0.45, 0.34), 0.09, 0.2, -0.025, cloth, MB.SONGKET, GOLD)
 			_fold(h, Vector3(0.03, 0.21, 0.055), Vector3(-0.28, 0.2, -0.1), 0.09, 0.13, -0.025, cloth.darkened(0.15), MB.SONGKET, GOLD)
-			_limb(h, [Vector3(0.05, 0.19, -0.14), Vector3(0.075, 0.145, -0.17), Vector3(0.08, 0.09, -0.165)], [0.012, 0.024, 0.01], [cloth, cloth, GOLD], MB.COL, 5)
+			_tail(h, Anim.B.SOFT_H, [Vector3(0.05, 0.19, -0.14), Vector3(0.075, 0.145, -0.17), Vector3(0.08, 0.09, -0.165)], [0.012, 0.024, 0.01], [cloth, cloth, GOLD], MB.COL, 5)
 		"kadazan_f":   # high bun with gold pins and flowers
 			_ears(h, skin, true)
-			_hair(h, hl, 0.182, 0.04, HAIR, 0.015)
+			_hair(h, hl, 0.182, 0.04, _hc, 0.015)
 			_strands(h, hl, 0.206, 0.0185)
-			_ball(h, 0.07, 0, 0.278, -0.055, HAIR, MB.COL, Vector3(1.1, 0.85, 1), 9, 5)
+			_ball(h, 0.07, 0, 0.278, -0.055, _hc, MB.COL, Vector3(1.1, 0.85, 1), 9, 5)
 			h.torus(0.054, 0.011, 0, 0.245, -0.052, cloth, MB.SONGKET, 10, 3, Vector3(-0.15, 0, 0))
 			for k in 3:
 				var f := (k - 1) * 0.6
@@ -1335,7 +1603,7 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 					_ball(h, 0.011, s * 0.163, 0.165 - 0.024 * k, 0.045, [MB.C("d8342a"), GOLD, JASMINE, MB.C("2f9a80")][k], MB.COL, Vector3.ONE, 5, 3)
 		"iban":
 			_ears(h, skin, true)
-			_hair(h, hl, 0.176, 0.02, HAIR, 0.014)
+			_hair(h, hl, 0.176, 0.02, _hc, 0.014)
 			if variant == 1:   # woven headcloth, one feather
 				_strands(h, hl, 0.23, 0.0175)
 				hl.shell(h, 0.0, TAU, hl.uy(0.172), hl.uy(0.214), 0.02, 16, 1, cloth, MB.SONGKET)
@@ -1353,8 +1621,8 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 				_ball(h, 0.019, 0, 0.215, 0.158, SILVER, MB.GOLD, Vector3(1, 1, 0.4), 7, 4)
 		"iban_f":   # sugu tinggi: tall silver comb crown with trembling flowers
 			_ears(h, skin)
-			_hair(h, hl, 0.182, 0.04, HAIR, 0.015)
-			_ball(h, 0.062, 0, 0.13, -0.16, HAIR, MB.COL, Vector3(1.1, 1, 0.8), 8, 5)
+			_hair(h, hl, 0.182, 0.04, _hc, 0.015)
+			_ball(h, 0.062, 0, 0.13, -0.16, _hc, MB.COL, Vector3(1.1, 1, 0.8), 8, 5)
 			hl.shell(h, 0.0, TAU, hl.uy(0.186), hl.uy(0.214), 0.021, 16, 1, cloth, MB.SONGKET)
 			_turn(h, Vector3(0, 0.235, 0.012), Vector3(-0.12, 0, 0))
 			var fan := PackedVector2Array([Vector2(-0.088, 0), Vector2(0.088, 0), Vector2(0.128, 0.09), Vector2(0.092, 0.142), Vector2(0.034, 0.166), Vector2(-0.034, 0.166), Vector2(-0.092, 0.142), Vector2(-0.128, 0.09)])
@@ -1389,7 +1657,7 @@ const C_SAFFRON := Color(0.96, 0.55, 0.12)
 
 ## Whiskers and marks of dignity: moustache, beards, pottu, ash lines.
 static func _folk_face(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: int) -> void:
-	var hair := HAIR
+	var hair := _hc
 	if cs.get("grey", false):
 		hair = Color(0.66, 0.63, 0.6)
 	var um := hl.uy(0.058, FRONT)
@@ -1435,7 +1703,7 @@ static func _folk_arm(a: MB, s: float, cs: Dictionary, kind: String, variant: in
 static func _folk_leg(l: MB, cs: Dictionary, kind: String, bot: Color, skin: Color) -> void:
 	match kind:
 		"iban":   # bare legs, black rattan rings under the knee
-			_limb(l, [Vector3(0, 0.015, 0), Vector3(0, -0.02, 0), Vector3(0, -0.06, 0), Vector3(0, -0.09, -0.003), Vector3(0, -0.122, 0)], [0.034, 0.038, 0.029, 0.029, 0.021], skin, MB.COL, 7)
+			_limb(l, [Vector3(0, 0.015, 0), Vector3(0, -0.02, 0), Vector3(0, -0.05, 0), Vector3(0, -0.066, 0), Vector3(0, -0.09, -0.003), Vector3(0, -0.122, 0)], [0.034, 0.038, 0.032, 0.029, 0.029, 0.021], skin, MB.COL, 7)
 			for k in 2:
 				l.torus(0.03, 0.0052, 0, -0.064 - 0.012 * k, -0.001, INK.lightened(0.06), MB.COL, 7, 3)
 			_ball(l, 0.032, 0, -0.1185, 0.017, skin, MB.COL, Vector3(0.86, 0.5, 1.3), 7, 4, 0.0, 0, 0.2)
@@ -1458,23 +1726,23 @@ static func _folk_item(b: MB, id: String) -> void:
 			_limb(b, [Vector3(0, 0.245, -0.12), Vector3(0, 0.285, -0.055), Vector3(0, 0.298, 0), Vector3(0, 0.285, 0.055), Vector3(0, 0.235, 0.13)], [0.004, 0.014, 0.019, 0.014, 0.002], STEEL.darkened(0.25), MB.GOLD, 5)
 			_limb(b, [Vector3(0, 0.27, 0), Vector3(0, 0.325, 0)], [0.017, 0.016], STEEL.darkened(0.4), MB.COL, 6)
 		"dulang":   # broad wooden washing pan with a crescent of tin ore
-			b.lathe(PackedVector2Array([Vector2(0.002, -0.03), Vector2(0.05, -0.022), Vector2(0.1, 0.008), Vector2(0.105, 0.014), Vector2(0.094, 0.012), Vector2(0.045, -0.012), Vector2(0.002, -0.017)]), -0.035, 0.012, 0.075, TIMBER.lightened(0.16), MB.WOOD, 11)
-			b.cyl(0.072, 0.05, 0.004, -0.035, 0.002, 0.075, Color(0.36, 0.6, 0.66), MB.GLAZE, 12)
-			_ball(b, 0.035, -0.018, 0.006, 0.09, Color(0.32, 0.27, 0.23), MB.COL, Vector3(1.2, 0.35, 1), 7, 3)
+			b.lathe(PackedVector2Array([Vector2(0.002, -0.03), Vector2(0.05, -0.022), Vector2(0.1, 0.008), Vector2(0.105, 0.014), Vector2(0.094, 0.012), Vector2(0.045, -0.012), Vector2(0.002, -0.017)]), 0.035, 0.012, 0.075, TIMBER.lightened(0.16), MB.WOOD, 11)
+			b.cyl(0.072, 0.05, 0.004, 0.035, 0.002, 0.075, Color(0.36, 0.6, 0.66), MB.GLAZE, 12)
+			_ball(b, 0.035, 0.018, 0.006, 0.09, Color(0.32, 0.27, 0.23), MB.COL, Vector3(1.2, 0.35, 1), 7, 3)
 			for k in 5:
-				_ball(b, 0.0105, -0.035 + 0.014 * k, 0.018, 0.09 + 0.01 * (k % 2), SILVER, MB.GOLD, Vector3.ONE, 4, 3)
+				_ball(b, 0.0105, 0.035 - 0.014 * k, 0.018, 0.09 + 0.01 * (k % 2), SILVER, MB.GOLD, Vector3.ONE, 4, 3)
 		"tasbih":   # loop of prayer beads
 			for k in 12:
 				var a := TAU * k / 12.0
 				_ball(b, 0.0098, sin(a) * 0.026, -0.05 - cos(a) * 0.052, 0.012, MB.C("8a4a28") if k else GOLD, MB.COL, Vector3.ONE, 4, 3)
 			_limb(b, [Vector3(0, -0.105, 0.012), Vector3(0, -0.135, 0.012)], [0.005, 0.011], MB.C("2e7a5c"), MB.COL, 5)
 		"lamp":   # brass plate with a burning lamp, flowers and a bell-shaped cup
-			b.lathe(PackedVector2Array([Vector2(0.002, 0.004), Vector2(0.06, 0.006), Vector2(0.078, 0.02), Vector2(0.074, 0.022), Vector2(0.055, 0.012), Vector2(0.002, 0.01)]), -0.012, 0.012, 0.045, BRASS.lightened(0.1), MB.GOLD, 12)
-			b.lathe(PackedVector2Array([Vector2(0.018, 0.0), Vector2(0.008, 0.014), Vector2(0.026, 0.032), Vector2(0.028, 0.038), Vector2(0.004, 0.034)]), -0.012, 0.022, 0.045, GOLD, MB.GOLD, 8)
-			_limb(b, [Vector3(-0.012, 0.055, 0.045), Vector3(-0.012, 0.072, 0.045), Vector3(-0.012, 0.105, 0.045)], [0.008, 0.013, 0.001], Color(1.0, 0.62, 0.16), MB.FIRE, 6)
+			b.lathe(PackedVector2Array([Vector2(0.002, 0.004), Vector2(0.06, 0.006), Vector2(0.078, 0.02), Vector2(0.074, 0.022), Vector2(0.055, 0.012), Vector2(0.002, 0.01)]), 0.012, 0.012, 0.045, BRASS.lightened(0.1), MB.GOLD, 12)
+			b.lathe(PackedVector2Array([Vector2(0.018, 0.0), Vector2(0.008, 0.014), Vector2(0.026, 0.032), Vector2(0.028, 0.038), Vector2(0.004, 0.034)]), 0.012, 0.022, 0.045, GOLD, MB.GOLD, 8)
+			_limb(b, [Vector3(0.012, 0.055, 0.045), Vector3(0.012, 0.072, 0.045), Vector3(0.012, 0.105, 0.045)], [0.008, 0.013, 0.001], Color(1.0, 0.62, 0.16), MB.FIRE, 6)
 			for k in 6:
 				var a := TAU * k / 6.0
-				_ball(b, 0.0125, -0.012 + cos(a) * 0.05, 0.028, 0.045 + sin(a) * 0.05, [C_SAFFRON, JASMINE, MB.C("e83a50")][k % 3], MB.COL, Vector3(1, 0.7, 1), 5, 3)
+				_ball(b, 0.0125, 0.012 + cos(a) * 0.05, 0.028, 0.045 + sin(a) * 0.05, [C_SAFFRON, JASMINE, MB.C("e83a50")][k % 3], MB.COL, Vector3(1, 0.7, 1), 5, 3)
 		"incense":   # three joss sticks held upright, glowing tips and a wisp of smoke
 			for k in 3:
 				var x := (k - 1) * 0.011
@@ -1489,10 +1757,10 @@ static func _folk_item(b: MB, id: String) -> void:
 				var r := 0.055 + 0.012 * (k % 2)
 				_limb(b, [Vector3(cos(a) * 0.01, 0.04, sin(a) * 0.01), Vector3(cos(a) * 0.035, 0.12, sin(a) * 0.035), Vector3(cos(a) * r, 0.145 - 0.012 * (k % 3), sin(a) * r), Vector3(cos(a) * (r + 0.03), 0.112, sin(a) * (r + 0.03))], [0.004, 0.0075, 0.013, 0.002], [Color(0.72, 0.72, 0.32), Color(0.92, 0.76, 0.3), Color(0.98, 0.82, 0.32), Color(0.98, 0.82, 0.32)], MB.COL, 4)
 		"tray":   # winnowing tray (nyiru) with rice
-			b.lathe(PackedVector2Array([Vector2(0.002, -0.012), Vector2(0.075, -0.01), Vector2(0.1, 0.008), Vector2(0.094, 0.012), Vector2(0.07, -0.002), Vector2(0.002, -0.004)]), -0.035, 0.01, 0.07, CANE, MB.WEAVE, 11)
+			b.lathe(PackedVector2Array([Vector2(0.002, -0.012), Vector2(0.075, -0.01), Vector2(0.1, 0.008), Vector2(0.094, 0.012), Vector2(0.07, -0.002), Vector2(0.002, -0.004)]), 0.035, 0.01, 0.07, CANE, MB.WEAVE, 11)
 			_fine(b, 0, 2.2)
-			b.torus(0.099, 0.0065, -0.035, 0.018, 0.07, TIMBER, MB.COL, 11, 3)
-			_ball(b, 0.06, -0.035, 0.008, 0.07, Color(0.97, 0.93, 0.8), MB.COL, Vector3(1, 0.28, 1), 9, 4)
+			b.torus(0.099, 0.0065, 0.035, 0.018, 0.07, TIMBER, MB.COL, 11, 3)
+			_ball(b, 0.06, 0.035, 0.008, 0.07, Color(0.97, 0.93, 0.8), MB.COL, Vector3(1, 0.28, 1), 9, 4)
 		"staff":   # bard's staff: carved shaft, bead bindings, feather and cloth
 			_limb(b, [Vector3(0, -0.16, 0), Vector3(0, 0.1, 0.003), Vector3(0, 0.36, 0)], [0.0095, 0.0105, 0.0095], TIMBER.darkened(0.1), MB.COL, 6)
 			for k in 3:
@@ -1534,7 +1802,7 @@ static func item_mesh(id: String) -> ArrayMesh:
 			b.reset()
 		"sickle":   # sabit with a bright inner edge
 			_limb(b, [Vector3(0, -0.035, 0), Vector3(0, 0.03, 0)], [0.012, 0.01], TIMBER, MB.COL, 6)
-			_turn(b, Vector3.ZERO, Vector3.ZERO, Vector3(0.4, 1, 1))
+			_turn(b, Vector3.ZERO, Vector3(0, PI * 0.5, 0), Vector3(0.4, 1, 1))   # cuts sideways
 			_limb(b, [Vector3(0, 0.025, 0), Vector3(0, 0.065, -0.026), Vector3(0, 0.115, -0.02), Vector3(0, 0.145, 0.022), Vector3(0, 0.135, 0.066), Vector3(0, 0.105, 0.092)], [0.006, 0.0115, 0.013, 0.0125, 0.009, 0.001], STEEL, MB.GOLD, 4)
 			b.reset()
 		"spear":   # lembing with a red horsehair tassel
@@ -1585,7 +1853,7 @@ static func item_mesh(id: String) -> ArrayMesh:
 				var a := TAU * k / 3.0 + 0.5
 				_ball(b, 0.015, cos(a) * 0.014, 0.092 + sin(a) * 0.014, 0.005, Color(0.95, 0.3, 0.42), MB.COL, Vector3(1, 1, 0.3), 5, 3)
 		"chart":   # rolled sea chart tied with a red ribbon
-			_turn(b, Vector3(0, 0.01, 0.012), Vector3(0, 0, 0.35))
+			_turn(b, Vector3(0, 0.01, 0.012), Vector3(0, 0, -0.35))
 			_limb(b, [Vector3(0, -0.085, 0), Vector3(0, -0.083, 0), Vector3(0, 0.083, 0), Vector3(0, 0.085, 0)], [0.002, 0.021, 0.021, 0.002], Color(0.96, 0.88, 0.68), MB.COL, 8)
 			_limb(b, [Vector3(0, 0.03, 0), Vector3(0, 0.046, 0)], [0.024, 0.024], Color(0.85, 0.2, 0.15), MB.COL, 8)
 			for s: float in [-1.0, 1.0]:
@@ -1621,35 +1889,189 @@ static func item_mesh(id: String) -> ArrayMesh:
 	_cache[key] = m
 	return m
 
-# ---------- assembling and posing people ----------
+# ---------- assembling people ----------
 
-# joint channels of a pose
-enum J { HX, HY, HZ, LEAN, TWIST, ROLL, NX, NY, NZ, LX, LO, LI, RX, RO, RI, LLX, LLO, LLU, RLX, RLO, RLU, TOOL, BR, COUNT }
-# HX..HZ pelvis offset, NX..NZ head turn, L*/R* arm raise (negative = forward), out and in,
-# LL*/RL* leg swing, splay and lift, TOOL pitch of the held item relative to the chest, BR breathing.
+# bone -> [parent, joint of the resting figure]
+const BONES := [
+	[-1, Vector3(0, 0.135, 0)], [Anim.B.HIPS, Vector3(0, 0.175, 0)], [Anim.B.CHEST, Vector3(0, 0.312, 0)],
+	[Anim.B.HEAD, Anim.P_LID], [Anim.B.HEAD, Anim.P_MOUTH], [Anim.B.HEAD, Anim.P_BROW], [Anim.B.HEAD, Vector3(-0.062, 0.4695, 0.13)],
+	[Anim.B.HEAD, Vector3(0, 0.5, -0.13)], [Anim.B.HIPS, Vector3(0, 0.17, 0.085)], [Anim.B.CHEST, Vector3(0, 0.285, -0.06)],
+	[Anim.B.CHEST, Vector3(0.093, 0.29, 0)], [Anim.B.UARM_L, Vector3(0.115, 0.222, 0.002)], [Anim.B.FARM_L, Vector3(0.119, 0.182, 0.018)],
+	[Anim.B.CHEST, Vector3(-0.093, 0.29, 0)], [Anim.B.UARM_R, Vector3(-0.115, 0.222, 0.002)], [Anim.B.FARM_R, Vector3(-0.119, 0.182, 0.018)],
+	[Anim.B.HIPS, Vector3(0.045, 0.135, 0)], [Anim.B.THIGH_L, Vector3(0.045, 0.072, 0)], [Anim.B.SHIN_L, Vector3(0.045, 0.027, 0)],
+	[Anim.B.HIPS, Vector3(-0.045, 0.135, 0)], [Anim.B.THIGH_R, Vector3(-0.045, 0.072, 0)], [Anim.B.SHIN_R, Vector3(-0.045, 0.027, 0)],
+]
 
-## The moving parts of one figure and what it needs to blend from one animation into the next.
-class Rig extends RefCounted:
-	var kind := ""
-	var rest := ""
-	var skirt := false
-	var armed := false
-	var item_id := ""
-	var folk := ""   # community costumes: "worker", "miner" or "elder" (clergy, bards)
-	var shown := ""
-	var body: MeshInstance3D
-	var al: MeshInstance3D
-	var ar: MeshInstance3D
-	var ll: MeshInstance3D
-	var lr: MeshInstance3D
-	var head: MeshInstance3D
-	var item: MeshInstance3D
-	var cargo: MeshInstance3D
-	var anim := ""
-	var prev := ""
-	var t0 := 0.0
-	var cur := PackedFloat32Array()
-	var off := PackedFloat32Array()
+static var _skin: Skin   # every figure has the same joints, so they share the binding
+
+## Builds a person. age: 0 child, 1 adult, 2 elder. The node holds one skeleton with one mesh; things carried are
+## added beside it when an animation asks for them. The node may be moved, turned and scaled freely.
+static func make(kind: String, variant := 0, age := 1) -> Node3D:
+	Anim.ready()
+	var m := _meshes(kind, variant, age)
+	var cs: Dictionary = COSTUMES[kind]
+	var v3 := posmod(variant, 3)
+	var root := Node3D.new()
+	var rg := Anim.Rig.new()
+	rg.root = root
+	rg.kind = kind
+	rg.age = age
+	rg.skirt = m["skirt"]
+	rg.female = m["female"]
+	rg.head_top = m["crown"]
+	rg.folk = cs.get("folk", "")
+	if age > 0:
+		rg.rest = _per(cs, "rest", v3, "")
+		rg.armed = cs.get("armed", false)
+		rg.own = _per(cs, "item", v3, "")
+		if age == 2 and not rg.female and (rg.folk == "worker" or rg.own == "hoe") and rg.own != "sumpit":
+			rg.own = "cane"   # old men lean on a stick
+			rg.rest = "cane"
+	else:
+		rg.rest = "idle"
+	if kind in ["cina", "cina_f", "baba", "nyonya", "ming", "tokong_sami"]:
+		rg.way = 2
+	elif kind in ["india", "india_f", "sami"]:
+		rg.way = 3
+	elif rg.folk == "" or kind == "imam":
+		rg.way = 1
+	Anim._serial += 1
+	rg.seed = Anim._serial
+	rg.tempo = (0.95 + 0.1 * rg.rnd(1)) * (0.86 if age == 2 else (1.08 if age == 0 else 1.0))
+	rg.blink = 2.8 + 1.9 * rg.rnd(2)
+	rg.p.resize(Anim.J.COUNT)
+	var sk := Skeleton3D.new()
+	for k in BONES.size():
+		sk.add_bone("b%d" % k)
+		var par: int = BONES[k][0]
+		var at: Vector3 = BONES[k][1]
+		if par >= 0:
+			sk.set_bone_parent(k, par)
+			at -= BONES[par][1]
+		sk.set_bone_rest(k, Transform3D(Basis.IDENTITY, at))
+		sk.set_bone_pose_position(k, at)
+	if _skin == null:
+		_skin = sk.create_skin_from_rest_transforms()
+	rg.skel = sk
+	root.add_child(sk)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m["mesh"]
+	mi.skin = _skin
+	mi.custom_aabb = AABB(Vector3(-0.6, -0.2, -0.6), Vector3(1.2, 1.3, 1.2))   # room for every pose
+	sk.add_child(mi)
+	mi.skeleton = NodePath("..")
+	var s: float = m["scale"]
+	if age == 0:
+		s = 0.62
+		rg.head_s = 1.14
+		sk.set_bone_pose_scale(Anim.B.HEAD, Vector3.ONE * rg.head_s)
+	elif age == 2:
+		s *= 0.97
+	root.scale = Vector3(s, s, s)
+	root.set_meta("s", s)
+	root.set_meta("rig", rg)
+	return root
+
+## What "@own", "@weapon", "@tool" and "@load" mean for a person.
+static func item_for(r: Anim.Rig, what: String) -> String:
+	match what:
+		"@own":
+			return "" if r.armed else r.own
+		"@weapon":   # the Iban draws the parang from his hip
+			return "parang" if r.own == "" and r.kind == "iban" else r.own
+		"@tool":
+			if r.kind in ["petani", "petani_f", "timah"] or r.folk == "worker":
+				return "hoe"
+			return "pick" if r.folk == "miner" else r.own
+		"@sickle":
+			return "sickle" if r.kind in ["petani", "petani_f", "timah"] or r.folk == "worker" else r.own
+		"@rod":
+			return "rod_cast" if r.own == "rod" else r.own
+		"@load":
+			if r.kind == "petani":
+				return "load_wood"
+			if r.kind in ["pemburu", "jaafar"]:
+				return "load_meat"
+			return "load_ore" if r.folk == "miner" else "load_padi"
+	return ""
+
+## The things sculpted in this file, known to the animation system by name.
+static func register_items() -> void:
+	for id: String in ["hoe", "sickle", "spear", "keris", "parang", "rod", "rod_cast", "basket", "fan", "chart", "pick", "dulang", "tasbih", "lamp", "incense", "padi", "tray", "staff", "sumpit"]:
+		Anim.register_item(id, item_mesh.bind(id), "r")
+	for id: String in ["load_wood", "load_meat", "load_padi", "load_ore"]:
+		Anim.register_item(id, item_mesh.bind(id), "both")
+
+# ---------- moving people: what the game calls ----------
+
+## Pose a character for an animation at time t (seconds). Changing animation blends over about a quarter second.
+## Call it every frame: it saves work by itself for people who look small or are out of sight.
+static func pose(n: Node3D, anim: String, t: float) -> void:
+	Anim.pose(n, anim, t, -1)
+
+## The same with a fixed level of detail. 0: everything, always (portraits); 1: no face, gaze, wrists or swaying cloth;
+## 2: also only every third call.
+static func pose_lod(n: Node3D, anim: String, t: float, lod: int) -> void:
+	Anim.pose(n, anim, t, lod)
+
+## Turns the head towards a point of the world while it can (Vector3), or lets it go (null).
+static func look(n: Node3D, at: Variant) -> void:
+	var r: Anim.Rig = n.get_meta(&"rig")
+	r.look_on = at is Vector3
+	if r.look_on:
+		r.look_at = at
+
+## Keeps an expression until changed; "" returns to the one that goes with each animation.
+static func set_mood(n: Node3D, mood: String) -> void:
+	var r: Anim.Rig = n.get_meta(&"rig")
+	if r.mood != mood:
+		r.mood = mood
+		if r.anim != "":
+			Anim._face_base(r)
+
+## Fixes what a slot (r l both head back shoulder waist prop prop2) holds: an item id, "none" for empty, "" to undo.
+static func set_item(n: Node3D, slot: String, id: String) -> void:
+	var r: Anim.Rig = n.get_meta(&"rig")
+	var k := Anim.SLOTS.find(slot)
+	if k < 0 or r.fixed[k] == id:
+		return
+	r.fixed[k] = id
+	if r.anim != "":
+		Anim._equip(r)
+
+## Sits someone down whatever they are doing: "floor", "stool" (a seat 0.13 high), "kneel", "squat", "legs" or "" to stand.
+static func set_seat(n: Node3D, seat: String) -> void:
+	var r: Anim.Rig = n.get_meta(&"rig")
+	r.sit = {"floor": Anim.CROSSED, "side": Anim.SIDE, "kneel": Anim.KNEEL, "stool": Anim.STOOL, "squat": Anim.SQUAT, "legs": Anim.LEGS_OUT}.get(seat, -1)
+
+## Fixes a figure's personal variation (timing, order of idle gestures). 0 = none, for repeatable pictures.
+static func set_seed(n: Node3D, seed_: int) -> void:
+	var r: Anim.Rig = n.get_meta(&"rig")
+	r.seed = seed_
+	if seed_ == 0:
+		r.tempo = 1.0
+		r.blink = 3.4
+
+static func register(name: String, spec: Dictionary) -> void:
+	Anim.register(name, spec)
+
+static func register_item(id: String, fn: Callable, slot := "r") -> void:
+	Anim.register_item(id, fn, slot)
+
+## Facts about an animation: len, loop, pace (ground speed in tiles per second that looks right, 0 = stands still),
+## stride, seated, lying, moving, items, face, variants. Empty when there is none of that name.
+static func anim_info(name: String) -> Dictionary:
+	Anim.ready()
+	var s: Dictionary = Anim.ANIMS.get(name, {})
+	var out := {}
+	for k: String in ["len", "loop", "pace", "stride", "seated", "lying", "moving", "items", "face", "variants"]:
+		if s.has(k):
+			out[k] = s[k]
+	return out
+
+static func anim_list() -> PackedStringArray:
+	Anim.ready()
+	return PackedStringArray(Anim.ANIMS.keys())
 
 static func _part(root: Node3D, mesh: Mesh, p := Vector3.ZERO, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -1659,382 +2081,6 @@ static func _part(root: Node3D, mesh: Mesh, p := Vector3.ZERO, shadow := true) -
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 	return mi
-
-## Build a character node: children are body, arm_l, arm_r, leg_l, leg_r (in that order), then the head;
-## the held item hangs from arm_r.
-static func make(kind: String, variant := 0) -> Node3D:
-	var m := _meshes(kind, variant)
-	var cs: Dictionary = COSTUMES[kind]
-	var root := Node3D.new()
-	var rg := Rig.new()
-	rg.kind = kind
-	rg.rest = _per(cs, "rest", posmod(variant, 3), "")
-	rg.skirt = cs["cut"] in ["robe", "sarong", "veshti"]
-	rg.armed = cs.get("armed", false)
-	rg.item_id = _per(cs, "item", posmod(variant, 3), "")
-	rg.folk = cs.get("folk", "")
-	rg.body = _part(root, m["body"])
-	rg.al = _part(root, m["arm_l"], Vector3(-SHOULDER.x, SHOULDER.y, 0))
-	rg.ar = _part(root, m["arm_r"], SHOULDER)
-	rg.ll = _part(root, m["leg"], Vector3(-0.045, HIP, 0), not rg.skirt)
-	rg.lr = _part(root, m["leg"], Vector3(0.045, HIP, 0), not rg.skirt)
-	rg.head = _part(root, m["head"], Vector3(0, NECK, 0))
-	rg.item = _part(rg.ar, null, HAND)
-	var s: float = m["scale"]
-	root.scale = Vector3(s, s, s)
-	root.set_meta("s", s)
-	root.set_meta("rig", rg)
-	_equip(rg, "idle")
-	return root
-
-## Chooses what the hands hold for an animation: tool, weapon, or a load carried in both arms.
-static func _equip(rg: Rig, anim: String) -> void:
-	var id := rg.item_id
-	var farmer := rg.kind in ["petani", "petani_f", "timah"] or rg.folk == "worker"
-	match anim:
-		"harvest":
-			if farmer:
-				id = "sickle"
-		"work":
-			if farmer:
-				id = "hoe"
-			elif rg.folk == "miner":
-				id = "pick"
-		"fish":
-			if id == "rod":
-				id = "rod_cast"
-		"carry", "sit":
-			id = ""
-		"silat", "attack":
-			pass
-		_:
-			if rg.armed:
-				id = ""
-	if id != rg.shown:
-		rg.shown = id
-		rg.item.mesh = item_mesh(id) if id != "" else null
-	if anim == "carry" and rg.cargo == null:
-		var ld := "load_padi"
-		if rg.kind == "petani":
-			ld = "load_wood"
-		elif rg.kind in ["pemburu", "jaafar"]:
-			ld = "load_meat"
-		elif rg.folk == "miner":
-			ld = "load_ore"
-		rg.cargo = _part(rg.body, item_mesh(ld), Vector3(0, 0.235, 0.175))
-	if rg.cargo != null:
-		rg.cargo.visible = anim == "carry"
-
-# Silat as key poses [time, {channel: value}]: guard, langkah step, bunga hand flourish, keris thrust,
-# turn-away, high kick, low sweep, open-armed rise, sembah salute, back to guard.
-const SILAT_LEN := 6.6
-const SILAT := [
-	[0.0, {J.HX: 0.012, J.LEAN: 0.08, J.TWIST: 0.35, J.NY: -0.3, J.LX: -1.75, J.LO: 0.25, J.LI: 0.15, J.RX: -0.9, J.RO: 0.75, J.LLX: -0.55, J.LLO: 0.32, J.RLX: 0.5, J.RLO: 0.42, J.TOOL: 0.75}],
-	[0.6, {J.HX: 0.016, J.LEAN: 0.1, J.TWIST: 0.4, J.NY: -0.35, J.LX: -1.85, J.LO: 0.3, J.LI: 0.15, J.RX: -1.0, J.RO: 0.8, J.LLX: -0.6, J.LLO: 0.34, J.RLX: 0.55, J.RLO: 0.44, J.TOOL: 0.65}],
-	[1.05, {J.HX: -0.02, J.LEAN: 0.02, J.TWIST: -0.35, J.NY: 0.25, J.LX: -0.7, J.LO: 0.9, J.RX: -2.2, J.RO: 0.35, J.LLX: 0.1, J.LLO: 0.25, J.LLU: 0.0, J.RLX: -0.5, J.RLO: 0.35, J.RLU: 0.3, J.TOOL: 0.1}],
-	[1.5, {J.HX: 0.02, J.LEAN: 0.12, J.TWIST: -0.55, J.NY: 0.4, J.LX: -1.3, J.LO: 0.15, J.LI: 0.6, J.RX: -1.5, J.RO: 1.0, J.LLX: 0.6, J.LLO: 0.3, J.RLX: -0.6, J.RLO: 0.35, J.TOOL: 0.5}],
-	[1.9, {J.HX: -0.01, J.LEAN: -0.08, J.TWIST: -0.7, J.NY: 0.5, J.LX: -1.5, J.LO: 0.3, J.RX: 0.4, J.RO: 0.5, J.LLX: 0.45, J.LLO: 0.3, J.RLX: -0.45, J.RLO: 0.35, J.TOOL: 1.2}],
-	[2.1, {J.HZ: 0.045, J.LEAN: 0.3, J.TWIST: 0.45, J.NY: -0.4, J.LX: 0.5, J.LO: 0.8, J.RX: -1.62, J.RO: 0.0, J.RI: 0.15, J.LLX: 0.75, J.LLO: 0.2, J.RLX: -0.8, J.RLO: 0.15, J.TOOL: 1.55}],
-	[2.55, {J.HZ: 0.05, J.LEAN: 0.32, J.TWIST: 0.5, J.NY: -0.45, J.LX: 0.6, J.LO: 0.9, J.RX: -1.62, J.RO: 0.0, J.RI: 0.15, J.LLX: 0.8, J.LLO: 0.2, J.RLX: -0.85, J.RLO: 0.15, J.TOOL: 1.55}],
-	[3.05, {J.HX: 0.0, J.LEAN: 0.05, J.TWIST: -0.2, J.LX: -1.4, J.LO: 0.5, J.RX: -1.2, J.RO: 0.7, J.LLX: 0.0, J.LLO: 0.12, J.RLX: -0.9, J.RLO: 0.1, J.RLU: 0.35, J.TOOL: 0.5}],
-	[3.3, {J.HZ: -0.01, J.LEAN: -0.38, J.TWIST: -0.3, J.NX: 0.3, J.NY: 0.2, J.LX: -1.0, J.LO: 0.95, J.RX: -0.4, J.RO: 1.25, J.LLX: 0.05, J.LLO: 0.12, J.RLX: -1.75, J.RLO: 0.05, J.TOOL: 0.3}],
-	[3.55, {J.HZ: -0.01, J.LEAN: -0.36, J.TWIST: -0.3, J.NX: 0.3, J.NY: 0.2, J.LX: -1.0, J.LO: 0.95, J.RX: -0.4, J.RO: 1.25, J.LLX: 0.05, J.LLO: 0.12, J.RLX: -1.65, J.RLO: 0.05, J.TOOL: 0.3}],
-	[4.0, {J.HX: 0.0, J.LEAN: 0.35, J.TWIST: 0.3, J.NX: -0.25, J.LX: -1.5, J.LO: 0.4, J.RX: -0.6, J.RO: 1.1, J.LLX: -0.85, J.LLO: 0.45, J.RLX: 0.75, J.RLO: 0.55, J.TOOL: 1.4}],
-	[4.6, {J.LEAN: 0.15, J.TWIST: -0.3, J.NY: 0.2, J.LX: -0.9, J.LO: 1.2, J.RX: -0.9, J.RO: 1.2, J.LLX: -0.3, J.LLO: 0.5, J.RLX: 0.2, J.RLO: 0.5, J.TOOL: 0.2}],
-	[5.1, {J.LEAN: -0.1, J.NX: -0.12, J.LX: -2.7, J.LO: 0.45, J.RX: -2.7, J.RO: 0.45, J.LLX: 0.0, J.LLO: 0.1, J.RLX: 0.0, J.RLO: 0.1, J.TOOL: -0.2}],
-	[5.6, {J.LEAN: 0.12, J.NX: 0.18, J.LX: -1.65, J.LI: 0.68, J.RX: -1.65, J.RI: 0.68, J.LLO: 0.05, J.RLO: 0.05, J.TOOL: 0.0}],
-	[6.0, {J.LEAN: 0.12, J.NX: 0.18, J.LX: -1.65, J.LI: 0.68, J.RX: -1.65, J.RI: 0.68, J.LLO: 0.05, J.RLO: 0.05, J.TOOL: 0.0}],
-	[6.6, {J.HX: 0.012, J.LEAN: 0.08, J.TWIST: 0.35, J.NY: -0.3, J.LX: -1.75, J.LO: 0.25, J.LI: 0.15, J.RX: -0.9, J.RO: 0.75, J.LLX: -0.55, J.LLO: 0.32, J.RLX: 0.5, J.RLO: 0.42, J.TOOL: 0.75}],
-]
-
-static func _silat(p: PackedFloat32Array, t: float) -> PackedFloat32Array:
-	var c := fmod(t, SILAT_LEN)
-	var k := 0
-	while k < SILAT.size() - 2 and c >= float(SILAT[k + 1][0]):
-		k += 1
-	var t0: float = SILAT[k][0]
-	var w := smoothstep(0.0, 1.0, (c - t0) / (float(SILAT[k + 1][0]) - t0))
-	var a: Dictionary = SILAT[k][1]
-	var b: Dictionary = SILAT[k + 1][1]
-	for j: int in J.COUNT:
-		p[j] = lerpf(a.get(j, 0.0), b.get(j, 0.0), w)
-	p[J.LLO] *= 1.45   # low, wide stances
-	p[J.RLO] *= 1.45
-	# a slow roll of the wrists and weight keeps the holds alive
-	p[J.HX] += sin(t * 2.1) * 0.004
-	p[J.LO] += sin(t * 3.0) * 0.06
-	p[J.RO] += cos(t * 3.0) * 0.06
-	return p
-
-## Joint values of an animation at time t; k is the time since it began (used by one-shot moves).
-static func _target(rg: Rig, anim: String, t: float, k: float) -> PackedFloat32Array:
-	var p := PackedFloat32Array()
-	p.resize(J.COUNT)
-	p[J.LO] = 0.1
-	p[J.RO] = 0.1
-	p[J.LLO] = 0.06
-	p[J.RLO] = 0.06
-	p[J.BR] = sin(t * 2.2)
-	var stride := 0.62 if rg.skirt else 1.0
-	match anim:
-		"walk", "run", "carry":
-			var run := anim == "run"
-			var ph := t * (13.0 if run else 9.0)
-			var s := sin(ph)
-			var c := cos(ph)
-			var amp := (0.95 if run else 0.66) * stride
-			p[J.LLX] = s * amp
-			p[J.RLX] = -s * amp
-			p[J.LLU] = maxf(0.0, -c) * (0.34 if run else 0.24)   # the swinging foot clears the ground
-			p[J.RLU] = maxf(0.0, c) * (0.34 if run else 0.24)
-			p[J.HY] = absf(c) * (0.03 if run else 0.012)
-			p[J.HX] = c * 0.007
-			p[J.ROLL] = c * 0.05
-			p[J.TWIST] = s * (0.2 if run else 0.13)
-			p[J.NY] = -p[J.TWIST] * 0.8
-			p[J.NZ] = -p[J.ROLL] * 0.7
-			p[J.NX] = sin(ph * 2.0) * 0.03 - (0.14 if run else 0.0)
-			p[J.LEAN] = 0.26 if run else 0.07
-			p[J.LX] = -s * (1.0 if run else 0.65) - (0.25 if run else 0.0)
-			p[J.RX] = s * (1.0 if run else 0.65) - (0.25 if run else 0.0)
-			if anim == "carry":
-				p[J.LX] = -1.12 + sin(ph * 2.0) * 0.04
-				p[J.RX] = -1.12 + sin(ph * 2.0) * 0.04
-				p[J.LEAN] = -0.07
-				p[J.NX] = 0.05
-			elif rg.item_id in ["hoe", "rod", "spear", "pick", "staff", "sumpit"]:   # tool over the shoulder
-				var pole := rg.item_id in ["spear", "staff", "sumpit"]
-				p[J.RX] = -0.78 + s * 0.08 if not pole else -0.55 + s * 0.2
-				p[J.RO] = 0.16
-				p[J.TOOL] = (-0.72 if not pole else (0.95 if rg.item_id == "spear" else 0.12)) + s * 0.05
-			elif rg.item_id in ["dulang", "tray", "lamp", "incense", "padi"]:   # carried level in front
-				p[J.RX] = -0.7 + sin(ph * 2.0) * 0.03
-				p[J.RO] = 0.12
-				p[J.TOOL] = 0.0
-			elif rg.item_id == "basket":
-				p[J.RX] = -0.35 + s * 0.1
-				p[J.RO] = 0.35
-				p[J.TOOL] = s * 0.1
-			elif rg.item_id == "parang":
-				p[J.TOOL] = p[J.RX] + 1.1
-			else:
-				p[J.TOOL] = 0.25
-		"work":   # swing the hoe: slow lift, quick chop, a bite and a drag
-			var c := fmod(t, 1.35) / 1.35
-			var up := smoothstep(0.0, 0.42, c) - smoothstep(0.5, 0.62, c)
-			var hit := smoothstep(0.5, 0.62, c) - smoothstep(0.78, 1.0, c)
-			var bite := sin(clampf((c - 0.62) / 0.16, 0.0, 1.0) * PI) * 0.12
-			p[J.LEAN] = 0.2 - up * 0.36 + hit * 0.34 - bite * 0.4
-			p[J.RX] = -1.05 - up * 1.45 + hit * 0.1 + bite
-			p[J.LX] = -1.3 - up * 1.1 + hit * 0.15 + bite
-			p[J.LI] = 0.5
-			p[J.RI] = 0.3
-			p[J.TOOL] = 0.75 - up * 1.35 + hit * 1.15 - bite
-			p[J.TWIST] = -up * 0.2 + hit * 0.1
-			p[J.NX] = 0.12 + up * 0.1
-			p[J.LLX] = -0.42 * stride
-			p[J.RLX] = 0.42 * stride
-			p[J.HZ] = -up * 0.018 + hit * 0.02
-			p[J.HY] = up * 0.008
-		"harvest":   # bend, gather with the left, cut with the right, then lift the sheaf
-			var c := fmod(t, 1.9) / 1.9
-			var cut := sin(c * TAU * 2.0) * (1.0 - smoothstep(0.62, 0.72, c))
-			var rise := smoothstep(0.66, 0.8, c) - smoothstep(0.86, 1.0, c)
-			p[J.LEAN] = 0.62 - rise * 0.4
-			p[J.TWIST] = cut * 0.16 + rise * 0.25
-			p[J.RX] = -0.95 + cut * 0.4 + rise * 0.3
-			p[J.RI] = 0.2 + cut * 0.4
-			p[J.LX] = -1.05 - rise * 0.6
-			p[J.LI] = 0.25 - cut * 0.15
-			p[J.TOOL] = 1.05 + cut * 0.3 - rise * 0.6
-			p[J.NX] = -0.12 + rise * 0.1
-			p[J.LLX] = -0.35 * stride
-			p[J.RLX] = 0.3 * stride
-			p[J.LLO] = 0.16
-			p[J.RLO] = 0.16
-		"fish":   # watch the float, a twitch now and then, an occasional strike
-			var c := fmod(t, 6.0)
-			var strike := smoothstep(4.6, 4.8, c) - smoothstep(5.1, 5.8, c)
-			p[J.RX] = -1.12 + sin(t * 1.6) * 0.05 - strike * 0.5
-			p[J.LX] = -1.2 + sin(t * 1.6) * 0.05 - strike * 0.4
-			p[J.LI] = 0.62
-			p[J.RI] = 0.2
-			p[J.TOOL] = 0.95 + sin(t * 1.6) * 0.05 - strike * 0.7
-			p[J.LEAN] = 0.05 - strike * 0.24
-			p[J.NX] = 0.16 - strike * 0.1
-			p[J.NY] = sin(t * 0.6) * 0.12
-			p[J.LLX] = -0.25
-			p[J.RLX] = 0.2
-			p[J.HX] = sin(t * 0.8) * 0.006
-		"throw":   # wind up, step through, release half a second in, follow through
-			var c := fmod(k, 1.1)
-			var wind := smoothstep(0.0, 0.26, c) - smoothstep(0.34, 0.48, c)
-			var rel := smoothstep(0.34, 0.5, c) - smoothstep(0.75, 1.1, c)
-			p[J.RX] = -1.0 - wind * 1.75 + rel * 0.15
-			p[J.RO] = 0.12 + wind * 0.35
-			p[J.RI] = rel * 0.4
-			p[J.LX] = -0.4 - wind * 1.1 + rel * 1.0
-			p[J.LO] = 0.2 + rel * 0.5
-			p[J.TWIST] = -wind * 0.65 + rel * 0.6
-			p[J.NY] = wind * 0.6 - rel * 0.5
-			p[J.LEAN] = -wind * 0.22 + rel * 0.38
-			p[J.HZ] = -wind * 0.02 + rel * 0.035
-			p[J.LLX] = -0.25 - wind * 0.35 - rel * 0.45
-			p[J.LLU] = wind * 0.2
-			p[J.RLX] = 0.3 + rel * 0.45
-			p[J.TOOL] = 1.45 + rel * 0.3
-		"silat":
-			p = _silat(p, t)
-			p[J.BR] = sin(t * 2.2)
-		"attack":   # coil, lunge, recover
-			var c := fmod(k * 1.6, 1.0)
-			var coil := smoothstep(0.0, 0.25, c) - smoothstep(0.3, 0.42, c)
-			var hit := smoothstep(0.3, 0.44, c) - smoothstep(0.62, 1.0, c)
-			var chop := 1.0 if rg.item_id != "keris" else 0.0
-			p[J.LEAN] = 0.1 - coil * 0.22 + hit * 0.3
-			p[J.TWIST] = -0.1 - coil * 0.5 + hit * 0.65
-			p[J.NY] = 0.1 + coil * 0.45 - hit * 0.55
-			p[J.RX] = -0.9 + (coil * -1.7 + hit * -0.35) * chop + (coil * 1.0 - hit * 0.72) * (1.0 - chop)
-			p[J.RO] = 0.25 + coil * 0.3 - hit * 0.2
-			p[J.TOOL] = lerpf(1.1 + hit * 0.42, 0.7 - coil * 1.2 + hit * 1.1, chop)
-			p[J.LX] = -1.25 + hit * 1.5
-			p[J.LO] = 0.3 + hit * 0.45
-			p[J.LLX] = 0.35 + hit * 0.35
-			p[J.RLX] = -0.35 - hit * 0.4
-			p[J.LLO] = 0.18
-			p[J.RLO] = 0.18
-			p[J.HZ] = -coil * 0.015 + hit * 0.045
-		"cheer":   # crouch, leap, both fists up
-			var c := fmod(t * 1.5, 1.0)
-			var air := maxf(0.0, sin((c - 0.25) / 0.6 * PI)) if c > 0.25 and c < 0.85 else 0.0
-			var sq := maxf(0.0, cos((c - 0.12) * TAU * 1.6)) * (1.0 - air) if c < 0.3 or c > 0.85 else 0.0
-			p[J.HY] = air * 0.075
-			p[J.LEAN] = sq * 0.16 - air * 0.1
-			p[J.LX] = -2.75 + sq * 0.7
-			p[J.RX] = -2.75 + sq * 0.7
-			p[J.LO] = 0.42 + sin(t * 9.0) * 0.1
-			p[J.RO] = 0.42 - sin(t * 9.0) * 0.1
-			p[J.LLX] = sq * 0.5
-			p[J.RLX] = -sq * 0.5
-			p[J.LLO] = 0.12 + air * 0.3
-			p[J.RLO] = 0.12 + air * 0.3
-			p[J.NX] = -0.2 * air
-			p[J.NZ] = sin(t * 4.7) * 0.1
-			p[J.TOOL] = 0.0
-		"sit":
-			p[J.LLX] = -1.45
-			p[J.RLX] = -1.4
-			p[J.LLO] = 0.25
-			p[J.RLO] = 0.25
-			p[J.HY] = -0.095
-			p[J.LEAN] = 0.14 + sin(t * 1.8) * 0.03
-			p[J.LX] = -0.55
-			p[J.RX] = -0.55
-			p[J.NX] = 0.2 + sin(t * 1.8) * 0.04
-		_:   # idle: breathe, shift the weight, look about
-			var sh := sin(t * 0.75)
-			p[J.HX] = sh * 0.007
-			p[J.ROLL] = -sh * 0.03
-			p[J.NZ] = sh * 0.05
-			p[J.NY] = smoothstep(0.35, 0.8, sin(t * 0.47)) * 0.5 - smoothstep(0.35, 0.8, sin(t * 0.47 + 2.6)) * 0.5
-			p[J.NX] = sin(t * 1.1) * 0.03
-			p[J.LX] = sin(t * 2.2 - 0.6) * 0.04
-			p[J.RX] = sin(t * 2.2 - 0.6) * 0.04
-			match rg.rest:
-				"staff":   # leaning on the tool
-					p[J.RX] = -0.5
-					p[J.RO] = 0.55
-					p[J.TOOL] = -0.03
-				"shoulder":
-					p[J.RX] = -0.8
-					p[J.RO] = 0.14
-					p[J.TOOL] = -0.6
-				"hold":
-					p[J.RX] = -0.55
-					p[J.RO] = 0.3
-					p[J.TOOL] = sin(t * 1.5) * 0.05
-				"clasp":
-					p[J.LX] = -0.92
-					p[J.RX] = -0.92
-					p[J.LO] = 0.02
-					p[J.RO] = 0.02
-					p[J.LI] = 0.78
-					p[J.RI] = 0.78
-				"fan":   # fluttering her fan
-					p[J.RX] = -1.0
-					p[J.RO] = 0.5
-					p[J.RI] = 0.15 + sin(t * 5.0) * 0.12
-					p[J.TOOL] = -0.12
-					p[J.LX] = -0.55
-					p[J.LI] = 0.6
-				"proud":   # feet apart, chest out, fists ready
-					p[J.LLO] = 0.24
-					p[J.RLO] = 0.24
-					p[J.LEAN] = -0.05
-					p[J.LX] = -0.38
-					p[J.RX] = -0.38
-					p[J.LO] = 0.5
-					p[J.RO] = 0.5
-				"ready":
-					p[J.LLO] = 0.2
-					p[J.RLO] = 0.2
-					p[J.LEAN] = 0.06
-					p[J.LO] = 0.42
-					p[J.RX] = -0.75
-					p[J.RO] = 0.3
-					p[J.TOOL] = 0.35 + sin(t * 2.2) * 0.06
-	return p
-
-## Pose a character for an animation at time t (seconds). Changing animation blends over a quarter second.
-static func pose(n: Node3D, anim: String, t: float) -> void:
-	var rg: Rig = n.get_meta("rig")
-	if rg.anim != anim:
-		if rg.anim != "":
-			rg.t0 = t
-			rg.off = rg.cur.duplicate()   # remembered until the first new frame is known
-		rg.prev = rg.anim
-		rg.anim = anim
-		_equip(rg, anim)
-		if not rg.off.is_empty():
-			var first := _target(rg, anim, t, 0.0)
-			for j in J.COUNT:
-				rg.off[j] -= first[j]
-	var since := t - rg.t0
-	var p := _target(rg, anim, t, since)
-	if not rg.off.is_empty():
-		var w := 1.0 - smoothstep(0.0, 0.25, since)
-		if w > 0.0 and since >= 0.0:
-			for j in J.COUNT:
-				p[j] += rg.off[j] * w
-		else:
-			rg.off = PackedFloat32Array()
-	rg.cur = p
-	# a thrown spear is gone from the hand for a moment
-	rg.item.visible = not (rg.kind in ["pemburu", "jaafar"] and ((anim == "throw" and fmod(since, 1.1) > 0.48) or (rg.prev == "throw" and anim == "idle" and since < 0.7)))
-	# legs, and a pelvis height that keeps the lower foot on the ground
-	var bl := Basis.from_euler(Vector3(p[J.LLX], p[J.TWIST] * 0.3, -p[J.LLO]))
-	var br := Basis.from_euler(Vector3(p[J.RLX], p[J.TWIST] * 0.3, p[J.RLO]))
-	var kl := 1.0 - p[J.LLU]
-	var kr := 1.0 - p[J.RLU]
-	var reach := maxf(bl.y.y * kl, br.y.y * kr) if anim != "sit" else 1.0
-	var pel := Vector3(p[J.HX], HIP * reach + p[J.HY], p[J.HZ])
-	var tb := Basis.from_euler(Vector3(p[J.LEAN], p[J.TWIST], p[J.ROLL]))
-	var piv := Vector3(0, HIP, 0)
-	var br_s := 1.0 + p[J.BR] * 0.009
-	rg.body.transform = Transform3D(tb * Basis.from_scale(Vector3(1.0 + p[J.BR] * 0.006, br_s, 1.0 + p[J.BR] * 0.012)), pel - tb * piv)
-	var lift := Vector3(0, p[J.BR] * 0.0022, 0)
-	var sl := pel + tb * (Vector3(-SHOULDER.x, SHOULDER.y, 0) + lift - piv)
-	var sr := pel + tb * (SHOULDER + lift - piv)
-	rg.al.transform = Transform3D(tb * Basis.from_euler(Vector3(p[J.LX], p[J.LI], -p[J.LO])), sl)
-	rg.ar.transform = Transform3D(tb * Basis.from_euler(Vector3(p[J.RX], -p[J.RI], p[J.RO])), sr)
-	rg.head.transform = Transform3D(tb * Basis.from_euler(Vector3(p[J.NX] - p[J.LEAN] * 0.45, p[J.NY], p[J.NZ])), pel + tb * (Vector3(0, NECK, 0) + lift - piv))
-	var hb := Basis(Vector3.UP, p[J.TWIST] * 0.3)
-	rg.ll.transform = Transform3D(bl * Basis.from_scale(Vector3(1, kl, 1)), pel + hb * Vector3(-0.045, 0, 0))
-	rg.lr.transform = Transform3D(br * Basis.from_scale(Vector3(1, kr, 1)), pel + hb * Vector3(0.045, 0, 0))
-	if rg.shown != "":
-		rg.item.basis = rg.ar.basis.inverse() * tb * Basis.from_euler(Vector3(p[J.TOOL], 0, 0))
-		if rg.shown == "sickle":   # cuts sideways
-			rg.item.basis *= Basis(Vector3.UP, -PI * 0.5)
 
 # ---------- animals ----------
 
