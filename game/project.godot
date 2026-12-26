@@ -1,0 +1,54 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="满剌加物语"
+config/name_localized={
+"en": "Kampung Melaka",
+"ms": "Kampung Melaka"
+}
+config/description="耕田、打猎、养成 —— 马六甲王朝的甘榜物语"
+config/version="0.1.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.07, 0.1, 0.11, 1)
+boot_splash/show_image=false
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+environment/defaults/default_clear_color=Color(0.07, 0.1, 0.11, 1)
+
+[shader_globals]
+
+night_glow={
+"type": "float",
+"value": 0.0
+}
+wind_power={
+"type": "float",
+"value": 0.3
+}

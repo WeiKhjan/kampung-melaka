@@ -1,0 +1,224 @@
+extends Node3D
+## Boot: builds the world, the simulation and the interface, and routes taps on the map.
+
+var terrain: Terrain
+var rig: CamRig
+var sky: DaySky
+var game: Game
+var ui: UI
+var thumbs: Thumbs
+var sfx: Sfx
+var playing := false
+var _spin := 0.0
+var _bot := false
+var _bot_t := 0.0
+var _bot_end := 0.0
+
+func arg(name_: String, def := "") -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + name_ + "="):
+			return a.substr(name_.length() + 3)
+		if a == "--" + name_:
+			return "1"
+	return def
+
+func _ready() -> void:
+	get_tree().auto_accept_quit = false
+	Prefs.load_all()
+	if arg("lang") != "":
+		L.lang = int(arg("lang"))
+	MB.init_materials()
+	terrain = Terrain.new()
+	add_child(terrain)
+	rig = CamRig.new()
+	add_child(rig)
+	sky = DaySky.new()
+	add_child(sky)
+	sky.setup(rig.cam)
+	sfx = Sfx.new()
+	sfx.sky = sky
+	add_child(sfx)
+	thumbs = Thumbs.new()
+	add_child(thumbs)
+	if arg("icon") != "":
+		await thumbs.render_icon(arg("icon"))
+		get_tree().quit()
+		return
+	await thumbs.build()
+	game = Game.new()
+	if arg("fresh") != "":
+		Game.SAVE_OFF = true
+	add_child(game)
+	game.setup(terrain, sky)
+	ui = UI.new()
+	add_child(ui)
+	ui.setup(game, rig, thumbs, self)
+	rig.tapped.connect(_on_tap)
+	apply_quality()
+	rig.enabled = false
+	rig.zoom = 24.0
+	rig.target = Vector3(16.5, 0, 15.0)
+	if arg("t") != "":
+		sky.t = float(arg("t"))
+		sky.speed = 0.0
+	if arg("demo") != "":
+		Demo.run(self, arg("demo"))
+	if arg("play") != "" or arg("demo") != "" or arg("bot") != "":
+		start_play()
+	else:
+		ui.show_title()
+	if arg("zoom") != "":
+		rig.zoom = float(arg("zoom"))
+	if arg("at") != "":
+		var p := arg("at").split(",")
+		rig.target = Vector3(float(p[0]), 0, float(p[1]))
+		rig._has_goal = false
+	if arg("speed") != "":
+		Engine.time_scale = float(arg("speed"))
+	if arg("bot") != "":
+		_bot = true
+		if arg("shot") == "":
+			RenderingServer.render_loop_enabled = false   # checks only: no need to draw
+	if arg("shot") != "":
+		# Capture mode for checks: skip drawing while the simulation runs, then draw a few frames and save.
+		RenderingServer.render_loop_enabled = false
+		await get_tree().create_timer(float(arg("wait", "1.0")), true, false, true).timeout
+		if arg("ui") != "":
+			Demo.open(self, arg("ui"))
+			await get_tree().create_timer(0.3, true, false, true).timeout
+		if arg("noui") != "":
+			ui.visible = false
+		RenderingServer.render_loop_enabled = true
+		for k in 5:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(arg("shot"))
+		print("STATE ", Demo.state(self))
+		get_tree().quit()
+
+func start_play() -> void:
+	playing = true
+	rig.enabled = true
+	sfx.start()
+	var ist := game.find("istana")
+	rig.zoom = 12.0
+	rig.focus(ist.center() + Vector3(1.5, 0, 2.5))
+	ui.show_offline()
+
+func apply_quality() -> void:
+	var low := Prefs.low
+	sky.sun.shadow_enabled = not low
+	sky.post_layer.visible = not low
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+	get_viewport().scaling_3d_scale = 0.75 if low else 1.0
+
+func _process(dt: float) -> void:
+	sky.apply(dt)
+	if _bot:
+		_bot_t += dt
+		_bot_end += dt
+		if _bot_t > 2.0:
+			_bot_t = 0.0
+			Demo.bot(self, 2.0)
+		if _bot_end > float(arg("bot")) and arg("shot") == "":
+			print("STATE ", Demo.state(self))
+			_bot = false
+			get_tree().quit()
+	if not playing and ui != null and ui.title != null:
+		_spin += dt
+		rig.target = Vector3(16.5 + sin(_spin * 0.08) * 3.0, 0, 15.0 + cos(_spin * 0.1) * 2.0)
+
+func _on_tap(sp: Vector2) -> void:
+	if not playing:
+		return
+	if not ui.placing.is_empty():
+		ui.place_tap(sp)
+		return
+	var hit := game.agents.pick(sp, rig)
+	if not hit.is_empty():
+		var u: Agents.Unit = hit[1]
+		match hit[0]:
+			"kancil":
+				sfx.play("coin")
+				game.agents.catch_kancil()
+			"foe":
+				if game.agents.rally(u):
+					sfx.play("alarm")
+				else:
+					ui.toast(L.t("need_troops"), 1)
+			"beast":
+				var ok := false
+				for b in game.blds:
+					if b.id == "pemburu" and b.workers > 0:
+						ok = true
+				if ok or game.hero_lvl("jaafar") > 0:
+					game.agents.mark(u)
+					sfx.play("tap")
+					ui.toast(L.t("marked"), 0)
+				else:
+					ui.toast(L.t("need_hunter"), 1)
+		return
+	var p := rig.ground_at(sp)
+	var t := Vector2i(int(floor(p.x)), int(floor(p.z)))
+	var b: Game.Bld = game.occ.get(t, null)
+	if b == null:
+		# tall buildings cover the tiles behind them: try where the tap would hit at roof height
+		var p2 := p + CamRig.DIR.normalized() * (0.9 / CamRig.DIR.normalized().y)
+		var t2 := Vector2i(int(floor(p2.x)), int(floor(p2.z)))
+		var b2: Game.Bld = game.occ.get(t2, null)
+		if b2 != null and b2.id not in ["jalan", "sawah", "taman"]:
+			b = b2
+	if b != null:
+		sfx.play("tap")
+		ui.open_info(b)
+	elif ui.sheet.visible:
+		ui.close_sheet()
+
+## A little burst of dust and leaves when something is built or upgraded.
+func puff(b: Game.Bld) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 26
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.lifetime = 0.8
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(b.w() * 0.5, 0.1, b.d() * 0.5)
+	p.direction = Vector3.UP
+	p.spread = 60.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 2.6
+	p.gravity = Vector3(0, -3.0, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var q := QuadMesh.new()
+	q.size = Vector2(0.28, 0.28)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = terrain.soft_tex
+	m.albedo_color = Color(1.0, 0.93, 0.7, 0.85)
+	m.vertex_color_use_as_albedo = true
+	q.material = m
+	p.mesh = q
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 1))
+	gr.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = gr
+	p.position = b.center() + Vector3(0, 0.3, 0)
+	p.emitting = true
+	add_child(p)
+	get_tree().create_timer(1.6).timeout.connect(p.queue_free)
+
+func _notification(what: int) -> void:
+	if game == null:
+		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and (ui.sheet.visible or not ui.placing.is_empty()):
+			ui.cancel_place()
+			ui.close_sheet()
+			return
+		game.save_game()
+		get_tree().quit()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if playing:
+			game.save_game()
