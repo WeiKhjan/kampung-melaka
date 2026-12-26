@@ -536,6 +536,13 @@ static func figures(g: Game) -> String:
 	var st: PackedStringArray = []
 	for r: String in D.RES:
 		st.append("%s=%d" % [r, int(g.res[r])])
+	var today := {"kayu": 0.0, "food": 0.0}   # brought in since dawn
+	for b in g.blds:
+		if b.id == "balak":
+			today["kayu"] += b.del_day
+		elif b.id == "pemburu" or g.out_res(b) in D.FOOD:
+			today["food"] += b.del_day
+	st.append("got_wood=%d got_food=%d" % [int(today["kayu"]), int(today["food"])])
 	return "LOG wall=%d bot=%d t=%d day=%d q=%d pop=%d/%d idle=%d happy=%d ist=%d sick=%d cap=%d blds=%d food=%d %s wood_in=%d wood=%s hands=%s needs=%s" % [Time.get_ticks_msec() / 1000, bot_us / 1000000, int(bot_t), g.day, g.quest, g.pop, g.pop_cap, g.free_pop, int(g.happy),
 		g.istana_lvl(), g.sick, g.cap, g.blds.size(), int(g.food()), " ".join(st), need + int(g.res["kayu"]), str(wood).replace(" ", ""), str(hands).replace(" ", ""), str(g.needs).replace(" ", "")]
 

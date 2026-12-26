@@ -16,6 +16,7 @@ var playing := false
 var _spin := 0.0
 var _bot := false
 var _bot_t := 0.0
+var _bot_every := 2.0
 var _bot_end := 0.0
 var _fps_t := 0.0
 var _fps_n := 0
@@ -105,6 +106,7 @@ func _ready() -> void:
 		Engine.time_scale = float(arg("speed"))
 	if arg("bot") != "":
 		_bot = true
+		_bot_every = float(arg("pace", "2"))   # --pace=30: a player who looks in only every half minute
 		if arg("shot") == "":
 			RenderingServer.render_loop_enabled = false   # checks only: no need to draw
 	if arg("shot") != "":
@@ -290,7 +292,7 @@ func _process(dt: float) -> void:
 	if _bot:
 		_bot_t += dt
 		_bot_end += dt
-		if _bot_t > 2.0:
+		if _bot_t > _bot_every:
 			var us := Time.get_ticks_usec()
 			Demo.bot(self, _bot_t)   # (the time that has really passed, or its clock runs slow)
 			_bot_t = 0.0
