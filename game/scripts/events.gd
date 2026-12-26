@@ -97,7 +97,7 @@ func new_day() -> void:
 			mourn.erase(k)
 	if int(now.get("day", -1)) != g.day:
 		now = {}
-	if now.is_empty() and (forced != "" or (f.today.is_empty() and f.tomorrow.is_empty())):
+	if now.is_empty() and (forced != "" or f.today.is_empty()):
 		_choose()
 	if now.is_empty():
 		_anniversary()

@@ -18,7 +18,7 @@ const CAL := [
 	{"id": "chapgoh", "yd": 8, "comm": ["cina"], "off": [0.0, 0.0], "decor": "lantern", "pal": "cny", "music": "fest_cny", "card": "cny"},
 	{"id": "raya", "yd": 10, "comm": ["melayu"], "off": [-0.05, 0.5], "decor": "raya", "pal": "raya", "music": "fest_raya", "card": "raya", "big": true, "major": true},
 	{"id": "qingming", "yd": 12, "comm": ["cina"], "off": [-0.05, 0.2], "decor": "", "pal": "cny", "music": "", "card": "qingming"},
-	{"id": "fair", "yd": 14, "comm": ALL, "off": [0.33, 0.5], "decor": "founding", "pal": "kaamatan", "music": "fest_national", "card": "gotong_royong"},
+	{"id": "fair", "yd": 14, "comm": ALL, "off": [0.41, 0.5], "decor": "founding", "pal": "kaamatan", "music": "fest_national", "card": "gotong_royong"},
 	{"id": "kaamatan", "yd": 15, "comm": ["kadazan"], "off": [-0.05, 0.5], "decor": "kaamatan", "pal": "kaamatan", "music": "fest_kaamatan", "card": "kaamatan_fest", "big": true, "major": true},
 	{"id": "gawai", "yd": 16, "comm": ["iban"], "off": [-0.05, 0.5], "decor": "gawai", "pal": "gawai", "music": "fest_gawai", "card": "gawai_fest", "big": true, "major": true},
 	{"id": "haji", "yd": 17, "comm": ["melayu"], "off": [-0.05, 0.2], "decor": "raya", "pal": "raya", "music": "fest_raya", "card": "raya"},
@@ -35,6 +35,7 @@ const CAL := [
 const FOUNDER_FEAST := {"melayu": "raya", "cina": "cny", "india": "deepavali", "kadazan": "kaamatan", "iban": "gawai"}
 const FAITH := {"melayu": "masjid", "cina": "tokong", "india": "kuil", "kadazan": "kaamatan", "iban": "gawai"}
 const SERI_MAX := 18
+const OFF_SHARE := 0.34        # at most this part of the village rests for a feast of one community
 const SLOTS := ["r", "l", "both", "head", "back", "shoulder", "waist", "prop", "prop2"]
 
 const GO := 0        # walking to the mark
@@ -114,6 +115,7 @@ var _decor_for := ""
 var _music := ""
 var _slow := 0.0
 var _look := false
+var _quota := 1.0              # part of the celebrating community that is off work today
 var _lift := 0.0               # happiness given by the last feasts
 var _lift_day := -9
 var _told := ""
@@ -219,7 +221,18 @@ func off_work(u: Agents.Unit) -> bool:
 		return false
 	var h := hour()
 	var o: Array = today["off"]
-	return h >= float(o[0]) and h < float(o[1])
+	return h >= float(o[0]) and h < float(o[1]) and (_quota >= 1.0 or hash(u.get_instance_id()) % 100 < _quota * 100.0)
+
+## Where nearly everybody belongs to the community that celebrates (a young kampung), a third of the village makes
+## merry and the rest see to the work: otherwise its first feast would stand the whole place still for a day.
+func _refresh_quota() -> void:
+	_quota = 1.0
+	if today.is_empty() or (today["comm"] as Array).size() > 1:
+		return
+	var n := 0
+	for c: String in today["comm"]:
+		n += int(g.comm.get(c, 0))
+	_quota = clampf(OFF_SHARE * g.pop / maxf(1.0, n), OFF_SHARE, 1.0)
 
 ## Workplaces whose people are all away at their feast.
 func shut(b: Game.Bld) -> bool:
@@ -227,6 +240,7 @@ func shut(b: Game.Bld) -> bool:
 
 func _refresh_shut() -> void:
 	_shut.clear()
+	_refresh_quota()
 	if today.is_empty():
 		return
 	var h := hour()
@@ -395,6 +409,7 @@ func _process(dt: float) -> void:
 		snap_for -= 1
 	if _look:   # review: --look=1 keeps the camera on the scene and lists what is on
 		if Engine.get_process_frames() % 20 == 0:
+			print("COST process %.2f ms, %d draw calls, %d k triangles, %d folk" % [Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0, g.agents.folk.size()])
 			for a in acts:
 				var c := {}
 				for p in a.parts:
@@ -755,7 +770,7 @@ func _walk_grid() -> AStarGrid2D:
 			var w := 1.0 + hidden(i, j) * 1.2
 			for q: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				if g.is_solid(t + q):
-					w += 0.4
+					w += 0.9
 			a.set_point_weight_scale(t, w)
 	_venue["grid"] = a
 	return a

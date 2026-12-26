@@ -838,7 +838,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 		"maulid":
 			return [] if eve else [[0.46, 0.63, func() -> Festival.Act: return maulid(f), "main"]]
 		"fair":
-			return [] if eve else [[0.3, 0.6, func() -> Festival.Act: return fair(f), "main"], [0.32, 0.6, func() -> Festival.Act: return play(f, Festival.ALL), "play"]]
+			return [] if eve else [[0.41, 0.62, func() -> Festival.Act: return fair(f), "main"], [0.42, 0.61, func() -> Festival.Act: return play(f, Festival.ALL), "play"]]
 		"sultan":
 			return [] if eve else [[-0.03, 0.14, func() -> Festival.Act: return royal(f), "main"]]
 		"founding":
@@ -1178,6 +1178,8 @@ static func magavau(f: Festival) -> Festival.Act:
 
 static func harvest_march(f: Festival) -> Festival.Act:
 	var c := ["kadazan"]
+	if f.hour() > 0.34:
+		return dance(f, f.hall(), "sumazau", c, 8, 9)
 	var a := march(f, [gate(f, "kaamatan"), gate(f, "istana"), f.hall_gate()], c, [
 		r(0.0, 0.0, "stroll", "chant", {"who": "@bobohizan"}), r(0.5, 0.22, "gong_w", "gong_beat", {"fem": 0}), r(0.5, -0.22, "drum_walk", "drum_stand", {"fem": 0}),
 		r(1.05, 0.0, "carry", "", {"fem": 1, "it": {"both": "offer_tray"}}), r(1.45, -0.2, "stroll", "wave", {"fem": 1}), r(1.45, 0.2, "stroll", "wave", {"fem": 1}),
