@@ -2,7 +2,7 @@ class_name DaySky
 extends Node3D
 ## Day and night, weather and the post-processing layer.
 
-const DAY_LEN := 300.0   # seconds for a full day
+const DAY_LEN := 720.0   # seconds for a full day (12 minutes at normal speed)
 var t := 0.36            # 0 dawn, 0.25 noon, 0.5 dusk, 0.75 midnight
 var night := 0.0         # 0..1, drives lamps and windows
 var raining := false

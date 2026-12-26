@@ -204,6 +204,25 @@ func setup(game: Game, cam: CamRig, th: Thumbs, m: Node) -> void:
 		_popup(L.t("era5"), L.t("win")))
 	rebuild()
 
+## Game speed: 0 paused, 1 to 3 times. The whole world (clock, villagers, animation) follows Engine.time_scale;
+## the automatic player and screenshots set their own speed and are left alone.
+var speed := 1
+var _last_speed := 1
+var pause_btn: Button
+var speed_btn: Button
+
+func set_speed(n: int) -> void:
+	speed = clampi(n, 0, 3)
+	if speed > 0:
+		_last_speed = speed
+	if main == null or main.get("_bot") != true:
+		Engine.time_scale = float(speed)
+	if pause_btn:
+		pause_btn.text = "▶" if speed == 0 else "II"
+	if speed_btn:
+		speed_btn.text = "%d×" % _last_speed
+		speed_btn.modulate = Color(1, 1, 1, 0.55) if speed == 0 else Color.WHITE
+
 func rebuild() -> void:
 	if root:
 		root.queue_free()
@@ -252,6 +271,13 @@ func rebuild() -> void:
 	trow.add_child(era_lbl)
 	food_lbl = lbl("", 18, JADE)
 	trow.add_child(food_lbl)
+	pause_btn = btn("II", func() -> void: set_speed(0 if speed > 0 else maxi(1, _last_speed)), 1, 20)
+	pause_btn.custom_minimum_size = Vector2(44, 40)
+	trow.add_child(pause_btn)
+	speed_btn = btn("1×", func() -> void: set_speed(maxi(1, _last_speed) % 3 + 1), 1, 20)
+	speed_btn.custom_minimum_size = Vector2(52, 40)
+	trow.add_child(speed_btn)
+	set_speed(speed)
 	var gear := btn("☰", open_settings, 1, 22)
 	gear.custom_minimum_size = Vector2(46, 40)
 	trow.add_child(gear)
