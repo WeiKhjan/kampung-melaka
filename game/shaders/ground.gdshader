@@ -112,7 +112,7 @@ void fragment() {
 		float shoulder = smoothstep(0.03, 0.4, path.r);
 		float worn = smoothstep(0.24, 0.62, max(land.r, shoulder * 0.72) + ragged);
 		float thin = smoothstep(0.02, 0.4, max(land.r, shoulder * 0.6) + ragged * 0.8) * 0.45;   // tired grass before the earth shows
-		vec3 dirt = mix(vec3(0.25, 0.17, 0.1), vec3(0.45, 0.335, 0.215), clamp(mid.r * 0.75 + fin.r * 0.4 - 0.05, 0.0, 1.0));
+		vec3 dirt = mix(vec3(0.245, 0.185, 0.12), vec3(0.45, 0.365, 0.25), clamp(mid.r * 0.75 + fin.r * 0.4 - 0.05, 0.0, 1.0));
 		dirt = mix(dirt, vec3(0.5, 0.42, 0.3), smoothstep(0.2, 0.34, fin.g) * smoothstep(0.5, 0.62, mid.r) * 0.6);   // grit
 		c = mix(c, c * vec3(1.18, 0.96, 0.72), thin * dry * UV.x);
 		c = mix(c, dirt, worn * dry * 0.92);
@@ -147,8 +147,11 @@ void fragment() {
 				float flag_ = smoothstep(1.35, 1.65, lv);
 				vec4 st = stones(p * mix(4.7, 3.3, flag_), 0.78);
 				float gap = mix(smoothstep(0.08, 0.24, st.x), smoothstep(0.035, 0.12, st.x), flag_);
-				vec3 cob = mix(vec3(0.27, 0.24, 0.2), vec3(0.5, 0.44, 0.35), st.w);
-				vec3 fl = mix(vec3(0.36, 0.32, 0.26), vec3(0.56, 0.5, 0.4), st.w);
+				float ps = 1.0 - smoothstep(0.16, 0.42, length(fwidth(p)) * 4.0);   // from far off the stones run together instead of glittering
+				gap = mix(0.72, gap, ps);
+				st.w = mix(0.5, st.w, 0.35 + 0.65 * ps);
+				vec3 cob = mix(vec3(0.29, 0.28, 0.255), vec3(0.55, 0.515, 0.45), st.w);
+				vec3 fl = mix(vec3(0.38, 0.36, 0.32), vec3(0.6, 0.565, 0.49), st.w);
 				pc = mix(cob, fl, flag_) * (0.8 + 0.4 * fin.r);
 				pc = mix(pc, pc * vec3(0.72, 0.8, 0.55), smoothstep(0.55, 0.75, tus.r) * 0.6);   // moss
 				pb = st.yz * mix(1.7, 0.9, flag_);

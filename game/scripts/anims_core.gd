@@ -15,12 +15,12 @@ const CHEST := Anim.CHEST
 static func install() -> void:
 	_items()
 	# getting about: stride = ground covered by one cycle (two steps)
-	Anim.register("walk", {"fn": _walk, "len": 0.62, "stride": 0.24, "rate_max": 2.4, "pace": 0.6, "items": {"r": "@own"}})
+	Anim.register("walk", {"fn": _walk, "len": 0.62, "stride": 0.24, "rate_max": 3.0, "pace": 0.6, "items": {"r": "@own"}})
 	Anim.register("stroll", {"fn": _stroll, "len": 1.05, "stride": 0.21, "rate_max": 1.6, "pace": 0.25, "items": {"r": "@own"}, "face": "calm"})
 	Anim.register("run", {"fn": _run, "len": 0.42, "stride": 0.55, "rate_max": 3.3, "pace": 1.5, "items": {"r": "@own"}, "face": "focus"})
-	Anim.register("carry", {"fn": _carry, "len": 0.7, "stride": 0.22, "rate_max": 2.3, "pace": 0.5, "items": {"both": "@load"}})
-	Anim.register("carry_head", {"fn": _carry_head, "len": 0.74, "stride": 0.21, "rate_max": 2.2, "pace": 0.45, "items": {"head": "water_pot"}, "face": "calm"})
-	Anim.register("carry_pole", {"fn": _carry_pole, "len": 0.66, "stride": 0.22, "rate_max": 2.3, "pace": 0.5, "items": {"shoulder": "pole_loads"}})
+	Anim.register("carry", {"fn": _carry, "len": 0.7, "stride": 0.22, "rate_max": 3.0, "pace": 0.5, "items": {"both": "@load"}})
+	Anim.register("carry_head", {"fn": _carry_head, "len": 0.74, "stride": 0.21, "rate_max": 3.0, "pace": 0.45, "items": {"head": "water_pot"}, "face": "calm"})
+	Anim.register("carry_pole", {"fn": _carry_pole, "len": 0.66, "stride": 0.22, "rate_max": 3.0, "pace": 0.5, "items": {"shoulder": "pole_loads"}})
 	Anim.register("child_skip", {"fn": _skip, "len": 0.8, "stride": 0.55, "rate_max": 2.4, "pace": 0.8, "face": "happy"})
 	# resting
 	Anim.register("idle", {"fn": _idle, "len": 4.6, "items": {"r": "@own"}, "variants": 9})
@@ -250,11 +250,16 @@ static func _gait(p: PackedVector3Array, a: float, bob: float, sway: float, twis
 	p[J.CHEST] = Vector3(lean * 0.65 + cos(a * 2.0) * 0.03, c * twist * 1.7, -s * sway * 7.0)
 	p[J.HEAD] = Vector3(-lean * 0.7 - cos(a * 2.0 - 0.9) * 0.035, -c * twist, s * sway * 3.0)
 
+## 0 at an easy pace .. 1 when the ground passes quickly (a paved road): longer steps, less time on each foot. Together
+## with the cadence this keeps the feet from sliding at every speed people go at.
+static func _haste(r: Anim.Rig) -> float:
+	return clampf((r.vel - 0.45) / 0.85, 0.0, 1.0)
+
 static func _walk(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
 	# a stroll at low speed, a scurry with flying steps when the ground passes quickly
-	var q := clampf((r.vel - 0.45) / 0.85, 0.0, 1.0)
-	var s := lerpf(0.06, 0.086, q) * (0.78 if r.skirt else 1.0)
-	var duty := lerpf(0.54, 0.4, q)
+	var q := _haste(r)
+	var s := lerpf(0.06, 0.09, q) * (lerpf(0.78, 0.86, q) if r.skirt else 1.0)
+	var duty := lerpf(0.54, 0.38, q)
 	r.stride = 2.0 * s / duty
 	var a := r.ph * TAU
 	_gait(p, a, lerpf(0.006, 0.011, q), 0.006, 0.12 + q * 0.05, 0.08 + q * 0.12)
@@ -287,12 +292,14 @@ static func _run(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> vo
 	_swing(p, r, cos(a), 0.95, 1.35)
 
 static func _carry(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
-	var s := 0.05 * (0.82 if r.skirt else 1.0)
-	r.stride = 2.0 * s / 0.56
+	var q := _haste(r)
+	var s := lerpf(0.05, 0.082, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0)
+	var duty := lerpf(0.56, 0.4, q)
+	r.stride = 2.0 * s / duty
 	var a := r.ph * TAU
-	_gait(p, a, 0.0065, 0.009, 0.07, -0.1)
-	_step(p, L, r.ph, s, 0.026, 0.56, 0.008)
-	_step(p, R, fposmod(r.ph + 0.5, 1.0), s, 0.026, 0.56, 0.008)
+	_gait(p, a, lerpf(0.0065, 0.009, q), 0.009, 0.07, lerpf(-0.1, -0.02, q))
+	_step(p, L, r.ph, s, 0.026 + q * 0.01, duty, 0.008)
+	_step(p, R, fposmod(r.ph + 0.5, 1.0), s, 0.026 + q * 0.01, duty, 0.008)
 	# the load rides on the belly and arrives a little late
 	var b := cos(a * 2.0 - 1.1) * 0.005
 	Anim.hand(p, BOTH, Vector3(0.1, 0.2 + b, 0.115), CHEST, 0.5)
@@ -301,12 +308,14 @@ static func _carry(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> 
 	p[J.HEAD].x += 0.05
 
 static func _carry_head(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
-	var s := 0.048 * (0.82 if r.skirt else 1.0)
-	r.stride = 2.0 * s / 0.57
+	var q := _haste(r)
+	var s := lerpf(0.048, 0.08, q) * (lerpf(0.82, 0.9, q) if r.skirt else 1.0)
+	var duty := lerpf(0.57, 0.42, q)
+	r.stride = 2.0 * s / duty
 	var a := r.ph * TAU
 	_gait(p, a, 0.004, 0.011, 0.1, -0.03)
-	_step(p, L, r.ph, s, 0.022, 0.57)
-	_step(p, R, fposmod(r.ph + 0.5, 1.0), s, 0.022, 0.57)
+	_step(p, L, r.ph, s, 0.022 + q * 0.008, duty)
+	_step(p, R, fposmod(r.ph + 0.5, 1.0), s, 0.022 + q * 0.008, duty)
 	# hips sway, the head stays level
 	p[J.HEAD] = Vector3(0.0, -cos(a) * 0.1 * 1.0, sin(a) * 0.011 * 2.0)
 	p[J.LOAD_R] = Vector3(cos(a * 2.0) * 0.02, 0, sin(a - 0.6) * 0.035)
@@ -318,12 +327,14 @@ static func _carry_head(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	p[J.HEAD].y += smoothstep(0.6, 0.95, sin(t * 0.6)) * 0.35
 
 static func _carry_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
-	var s := 0.05 * (0.82 if r.skirt else 1.0)
-	r.stride = 2.0 * s / 0.54
+	var q := _haste(r)
+	var s := lerpf(0.05, 0.084, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0)
+	var duty := lerpf(0.54, 0.4, q)
+	r.stride = 2.0 * s / duty
 	var a := r.ph * TAU
 	_gait(p, a, 0.008, 0.007, 0.08, 0.1)
-	_step(p, L, r.ph, s, 0.028, 0.54)
-	_step(p, R, fposmod(r.ph + 0.5, 1.0), s, 0.028, 0.54)
+	_step(p, L, r.ph, s, 0.028 + q * 0.008, duty)
+	_step(p, R, fposmod(r.ph + 0.5, 1.0), s, 0.028 + q * 0.008, duty)
 	# the pole springs a beat behind the steps
 	p[J.LOAD_P] = Vector3(0, -cos(a * 2.0 - 1.9) * 0.008, 0)
 	p[J.LOAD_R] = Vector3(sin(a * 2.0 - 1.0) * 0.045 - 0.05, 0.06, 0)

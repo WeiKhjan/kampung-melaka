@@ -751,7 +751,7 @@ func _survey(dt: float) -> void:
 					continue
 				var r := sqrt(q)
 				if r < 0.01:
-					d = Vector2(sin(u.serial), cos(u.serial))
+					d = Vector2(sin(u.serial * 2.4), cos(u.serial * 2.4))   # all round, not in a heap
 					r = 0.01
 				var share := 1.0 if m.vel < 0.05 else 0.6
 				if u.vel > 0.05:   # to the side, not backwards

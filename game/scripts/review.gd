@@ -21,8 +21,46 @@ static func bench(m: Node, secs: float) -> void:
 		cpu += Performance.get_monitor(Performance.TIME_PROCESS)
 	worst = Agents.prof_max
 	var all := (Time.get_ticks_usec() - t0) / 1000.0
-	print("BENCH zoom=%.1f frames=%d frame=%.1fms scripts=%.2fms people=%.2fms (worst %.2fms) folk=%d draws=%d" % [m.rig.zoom, n, all / n, cpu / n * 1000.0,
-		Agents.prof / 1000.0 / n, worst / 1000.0, m.game.agents.folk.size(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	print("BENCH zoom=%.1f frames=%d frame=%.1fms scripts=%.2fms people=%.2fms (worst %.2fms) folk=%d draws=%d prims=%d" % [m.rig.zoom, n, all / n, cpu / n * 1000.0,
+		Agents.prof / 1000.0 / n, worst / 1000.0, m.game.agents.folk.size(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+
+## --weigh=1   where the triangles are: per kind of thing on the map, largest first (each counts twice when it casts a shadow).
+static func weigh(m: Node) -> void:
+	var sum := {}
+	var t: Terrain = m.terrain
+	for mi: Node in m.find_children("*", "GeometryInstance3D", true, false):
+		if not (mi as Node3D).is_visible_in_tree():
+			continue
+		var mesh: Mesh = null
+		var n := 1
+		if mi is MultiMeshInstance3D:
+			mesh = mi.multimesh.mesh
+			n = mi.multimesh.instance_count if mi.multimesh.visible_instance_count < 0 else mi.multimesh.visible_instance_count
+		elif mi is MeshInstance3D:
+			mesh = mi.mesh
+		if mesh == null:
+			continue
+		var tri := 0
+		for k in mesh.get_surface_count():
+			tri += (mesh.surface_get_array_index_len(k) if mesh is ArrayMesh and mesh.surface_get_array_index_len(k) > 0 else 384) / 3
+		var key := "other"
+		if t.is_ancestor_of(mi):
+			key = "plants " + str(t._names.get(mi.multimesh, "?")) if mi is MultiMeshInstance3D else "land"
+		else:
+			for b in m.game.blds:
+				if b.node.is_ancestor_of(mi):
+					key = "house " + b.id
+			for l: Array in [m.game.agents.folk, m.game.agents.kin, m.game.agents.clergy, m.game.agents.guards]:
+				for u: Agents.Unit in l:
+					if u.node.is_ancestor_of(mi):
+						key = "people"
+		var e: Array = sum.get(key, [0, 0])
+		sum[key] = [e[0] + tri * n * (2 if mi.cast_shadow else 1), e[1] + n]
+	var keys := sum.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return sum[a][0] > sum[b][0])
+	for k: String in keys.slice(0, 40):
+		print("WEIGH %-22s %8d  x%d" % [k, sum[k][0], sum[k][1]])
 
 static func _snap(m: Node, name_: String, frames := 2) -> void:
 	for q in frames:

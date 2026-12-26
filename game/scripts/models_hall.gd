@@ -493,17 +493,17 @@ static func balai(b: MB, lvl: int) -> void:
 	Models._h_payung(b, 3.16, 1.98, 0.9 if lvl == 2 else 1.02, GOLD, lvl - 1)
 	var rim := [Vector2(3.93, 1.75), Vector2(3.92, 3.1), Vector2(3.92, 3.92), Vector2(2.75, 3.92), Vector2(1.25, 3.92)]
 	var h := 0.86 if lvl == 2 else 1.1
-	for q: Vector2 in rim:
-		_post(b, q.x, q.y, h, lvl)
+	for q: Vector2 in rim:   # those along the front are low, not to stand before the dancers
+		_post(b, q.x, q.y, h if q.y < 3.5 else h * 0.52, lvl)
 	if lvl == 2:
 		_bench(b, 3.35, 3.88, 0.7, false)
 		_bench(b, 3.88, 3.52, 0.56, true)
 		return
-	# lantern lines from the hall round the rim to the last banner pole
+	# lantern lines from the hall down its right side
 	var hy := h - 0.01
 	var prev := Vector3(3.88, 1.46, 1.36)
-	for k in rim.size() + 1:
-		var next := Vector3(rim[k].x, hy, rim[k].y) if k < rim.size() else Vector3(0.055, 1.05, 3.91)
+	for k in 2:
+		var next := Vector3(rim[k].x, hy, rim[k].y)
 		ModelsTown._string(b, prev, next, clampi(int(round(prev.distance_to(next) / 0.2)), 3, 7), 0.07, k)
 		prev = next
 	_planter(b, 2.86, 3.9, 3.8, 3.9)

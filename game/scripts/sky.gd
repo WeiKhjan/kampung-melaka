@@ -23,13 +23,13 @@ var wet := 0.0           # 0..1, soaked surfaces: rises in rain, dries slowly af
 # (the sun and moon hand over at 0.0 and 0.6: both are faded out there, see apply)
 const KEYS := [
 	[0.00, Color(1.0, 0.72, 0.5), 1.05, Color(0.7, 0.68, 0.92), 1.0, Color(0.68, 0.55, 0.55), 0.4],
-	[0.05, Color(1.0, 0.79, 0.5), 1.75, Color(0.66, 0.68, 0.9), 0.95, Color(0.84, 0.74, 0.62), 0.06],
+	[0.05, Color(1.0, 0.82, 0.58), 1.75, Color(0.64, 0.69, 0.93), 0.98, Color(0.85, 0.79, 0.72), 0.06],
 	[0.13, Color(1.0, 0.86, 0.62), 1.5, Color(0.62, 0.71, 0.93), 0.92, Color(0.68, 0.74, 0.72), 0.0],
 	[0.25, Color(1.0, 0.91, 0.75), 1.34, Color(0.62, 0.74, 0.92), 0.98, Color(0.46, 0.6, 0.62), 0.0],
 	[0.36, Color(1.0, 0.86, 0.63), 1.38, Color(0.62, 0.71, 0.92), 0.92, Color(0.54, 0.64, 0.64), 0.0],
-	[0.44, Color(1.0, 0.76, 0.47), 1.4, Color(0.62, 0.65, 0.92), 0.76, Color(0.74, 0.65, 0.55), 0.08],
-	[0.50, Color(1.0, 0.65, 0.38), 1.3, Color(0.6, 0.58, 0.92), 0.74, Color(0.6, 0.44, 0.45), 0.34],
-	[0.55, Color(1.0, 0.55, 0.42), 0.85, Color(0.55, 0.53, 0.92), 0.76, Color(0.37, 0.26, 0.38), 0.66],
+	[0.44, Color(1.0, 0.79, 0.53), 1.4, Color(0.61, 0.66, 0.94), 0.8, Color(0.75, 0.67, 0.59), 0.08],
+	[0.50, Color(1.0, 0.71, 0.48), 1.24, Color(0.56, 0.6, 0.96), 0.86, Color(0.61, 0.48, 0.52), 0.34],
+	[0.55, Color(1.0, 0.6, 0.5), 0.85, Color(0.52, 0.54, 0.95), 0.84, Color(0.37, 0.26, 0.38), 0.66],
 	[0.60, Color(0.8, 0.55, 0.72), 0.5, Color(0.47, 0.51, 0.94), 0.92, Color(0.17, 0.15, 0.31), 0.9],
 	[0.68, Color(0.56, 0.72, 1.0), 0.78, Color(0.4, 0.53, 0.95), 0.98, Color(0.07, 0.11, 0.22), 1.0],
 	[0.92, Color(0.56, 0.72, 1.0), 0.78, Color(0.4, 0.53, 0.95), 0.98, Color(0.07, 0.11, 0.22), 1.0],
@@ -233,7 +233,7 @@ func apply(dt: float) -> void:
 	var swap := smoothstep(0.0, 0.03, minf(absf(t - 0.6), minf(t, 1.0 - t)))
 	sun.light_energy = lerpf(a[2], b[2], f) * dim * lerpf(0.12, 1.0, swap)
 	env.ambient_light_color = (a[3] as Color).lerp(b[3], f)
-	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * lerpf(1.0, 1.42, gloom)
+	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * lerpf(1.0, 1.62, gloom)
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.62, 0.7, 0.8), gloom * 0.5 * (1.0 - night))
 	# the hour's air: one colour shared by the haze, the backdrop and the mist
 	dawn = 1.0 - smoothstep(0.03, 0.13, minf(absf(t - 0.03), absf(t - 1.03)))
@@ -306,6 +306,8 @@ func apply(dt: float) -> void:
 		post_mat.set_shader_parameter("band", lerpf(0.2, 0.27, smoothstep(5.0, 13.0, zoom)))
 		env.fog_depth_end = lerpf(112.0, 90.0 + Terrain.N * 0.72, smoothstep(16.0, CamRig.ZOOM_MAX, zoom))   # the far corner is further away than it used to be
 		env.fog_height_density *= lerpf(0.4, 1.0, smoothstep(3.0, 9.0, zoom))   # keep faces clear when watching one villager
+		env.fog_height_density *= lerpf(1.0, 0.22, smoothstep(22.0, 44.0, zoom))   # the whole island: the slab and its stand are solid, not half lost in fog
+		env.ambient_light_energy *= 1.0 + 0.32 * night * (1.0 - smoothstep(4.0, 10.0, zoom))   # faces can be read by moonlight when one is close
 		rain.emission_box_extents = Vector3(1, 0.1, 1) * clampf(cam.size * 0.62, 7.0, Terrain.N * 0.53)
 		rain.emission_box_extents.y = 1.5
 		rain.scale_amount_min = clampf(zoom / 13.0, 0.35, 1.0)
