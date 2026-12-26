@@ -1639,7 +1639,7 @@ func _hire(u: Unit, b: Game.Bld) -> void:
 		u.timer = randf_range(0.0, 1.5)
 
 func _at_leisure(u: Unit) -> bool:
-	return u.ill <= 0.0 and u.director == null and (u.work == null or off_hours or not g.on_shift(u.work))
+	return u.ill <= 0.0 and u.director == null and (u.work == null or off_hours or not g.on_shift(u.work))   # fest
 
 func _lying_scale(u: Unit) -> float:
 	return 0.75 if u.lying else 1.0

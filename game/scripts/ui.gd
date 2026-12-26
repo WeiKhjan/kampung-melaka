@@ -2829,7 +2829,7 @@ func smoke() -> String:
 		open_build()
 		_refresh()
 		n += _press_all(sheet)
-	for f: Callable in [fui.open_feast, fui.open_year, open_heroes, open_trade, open_town, open_contract, open_glyphs, open_icons, open_settings]:
+	for f: Callable in [fui.open_feast, fui.open_year, open_heroes, open_trade, open_town, open_contract, open_glyphs, open_icons, open_settings]:   # fest
 		f.call()
 		_refresh()
 		n += _press_all(sheet)

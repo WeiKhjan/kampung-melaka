@@ -35,7 +35,7 @@ const CAL := [
 const FOUNDER_FEAST := {"melayu": "raya", "cina": "cny", "india": "deepavali", "kadazan": "kaamatan", "iban": "gawai"}
 const FAITH := {"melayu": "masjid", "cina": "tokong", "india": "kuil", "kadazan": "kaamatan", "iban": "gawai"}
 const SERI_MAX := 18
-const OFF_SHARE := 0.34        # at most this part of the village rests for a feast of one community
+const OFF_SHARE := 0.25        # at most this part of the village rests for a feast of one community
 const SLOTS := ["r", "l", "both", "head", "back", "shoulder", "waist", "prop", "prop2"]
 
 const GO := 0        # walking to the mark
@@ -223,7 +223,7 @@ func off_work(u: Agents.Unit) -> bool:
 	var o: Array = today["off"]
 	return h >= float(o[0]) and h < float(o[1]) and (_quota >= 1.0 or hash(u.get_instance_id()) % 100 < _quota * 100.0)
 
-## Where nearly everybody belongs to the community that celebrates (a young kampung), a third of the village makes
+## Where nearly everybody belongs to the community that celebrates (a young kampung), a quarter of the village makes
 ## merry and the rest see to the work: otherwise its first feast would stand the whole place still for a day.
 func _refresh_quota() -> void:
 	_quota = 1.0
