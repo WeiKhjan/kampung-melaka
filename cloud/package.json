@@ -1,0 +1,11 @@
+{
+  "name": "kampung-malaysia-cloud",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute kampung-saves --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute kampung-saves --remote --file=schema.sql"
+  },
+  "devDependencies": { "wrangler": "^4.34.0" }
+}

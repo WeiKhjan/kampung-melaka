@@ -24,8 +24,8 @@ const HOMELESS_DAYS := 1.0  # a villager without a bed camps by the palace for t
 const FOOD_WARN_DAYS := 0.5 # the "food is running out" warning comes when the stores hold less than this
 const HOMELESS_NEXT := 60.0
 # ---- delivery ----
-const WALK := 1.25          # tiles per second on grass
-const ROAD_SPEED := [1.0, 1.6, 1.9, 2.2]   # walking speed on a path of level 1..3
+const WALK := 0.85          # tiles per second on grass (an unhurried walk; faster looks like scurrying)
+const ROAD_SPEED := [1.0, 1.3, 1.5, 1.7]   # walking speed on a path of level 1..3
 const STOCK_BATCHES := 3    # a work site holds this many finished batches, then stops until someone carries them off
 const HANDLE := 2.0         # seconds a porter loses picking up and setting down
 const FAR_EFF := 0.7        # below this share of working time, the panel says storage is too far

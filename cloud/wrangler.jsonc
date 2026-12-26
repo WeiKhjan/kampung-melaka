@@ -1,0 +1,16 @@
+// Kampung Malaysia on Cloudflare: one Worker serves the browser game and keeps cloud saves.
+{
+  "name": "kampung-malaysia",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-06-01",
+  // ./site is produced by build.sh from the Web build (KampungMalaysia-Web.zip)
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/index.wasm"]
+  },
+  // Create once with:  npx wrangler d1 create kampung-saves   and paste the id it prints here.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "kampung-saves", "database_id": "REPLACE_WITH_YOUR_D1_ID" }
+  ]
+}
