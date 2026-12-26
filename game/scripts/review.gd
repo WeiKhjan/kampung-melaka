@@ -200,6 +200,8 @@ static func film(m: Node, who: String) -> void:
 	var w: Walk = m.walk
 	var want: String = m.arg("when")
 	RenderingServer.render_loop_enabled = false
+	if m.arg("settle") != "":   # let the crowd of the demo's first moments spread out
+		await m.get_tree().create_timer(float(m.arg("settle"))).timeout
 	var u: Agents.Unit = _find(g, who, want)
 	var t0 := Time.get_ticks_msec()
 	m.rig.zoom = 6.0
@@ -398,3 +400,18 @@ static func check_director(m: Node) -> void:
 	for u: Agents.Unit in who:
 		print("  %s %s: %s %s, moved %.1f" % [u.role, a.name_of(u), u.state, u.anim, (at[u][0] as Vector2).distance_to(u.pos)])
 	print("director check: %d people, %d wrong" % [who.size(), bad])
+
+## --check=fields: how many people walk through standing rice (or anything else that is not a way) in two minutes.
+static func check_fields(m: Node) -> void:
+	var g: Game = m.game
+	var seen := {}
+	for k in 240:
+		await m.get_tree().create_timer(0.5).timeout
+		for u: Agents.Unit in g.agents.folk:
+			if u.vel < 0.1 or not (u.state in ["haul", "to_work", "stroll", "ev_walk", "home", "pickup", "to_tree"]):
+				continue
+			var b: Game.Bld = g.occ.get(Vector2i(int(u.pos.x), int(u.pos.y)))
+			if b != null and b.id != "jalan" and b != u.work and b != u.home and b != u.visit and b != u.src and b != u.dst:
+				var key: String = u.state + " " + b.id
+				seen[key] = int(seen.get(key, 0)) + 1
+	print("samples of people crossing a building that is not theirs: ", seen)

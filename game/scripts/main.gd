@@ -134,6 +134,10 @@ func _ready() -> void:
 			Review.audit(self)
 			get_tree().quit()
 			return
+		if arg("check") == "fields":
+			await Review.check_fields(self)
+			get_tree().quit()
+			return
 		if arg("check") == "director":
 			await Review.check_director(self)
 			get_tree().quit()
