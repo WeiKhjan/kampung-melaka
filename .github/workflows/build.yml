@@ -135,9 +135,9 @@ jobs:
         run: |
           mkdir -p build/android build/web build/ios
           # Godot can print an error and still exit 0, so each build must also leave a real file behind.
-          godot --headless --path game --export-$ANDROID_MODE "Android" ../build/android/KampungMelaka.apk 2>&1 | grep -v savepack | tail -20
-          test "$(stat -c %s build/android/KampungMelaka.apk)" -gt 20000000
-          unzip -tq build/android/KampungMelaka.apk
+          godot --headless --path game --export-$ANDROID_MODE "Android" ../build/android/KampungMalaysia.apk 2>&1 | grep -v savepack | tail -20
+          test "$(stat -c %s build/android/KampungMalaysia.apk)" -gt 20000000
+          unzip -tq build/android/KampungMalaysia.apk
           godot --headless --path game --export-release "Web" ../build/web/index.html 2>&1 | grep -v savepack | tail -20
           test "$(stat -c %s build/web/index.wasm)" -gt 10000000
           test -s build/web/index.pck
@@ -146,24 +146,24 @@ jobs:
       - name: Export the iOS Xcode project
         continue-on-error: true
         run: |
-          godot --headless --path game --export-release "iOS" ../build/ios/KampungMelaka.xcodeproj 2>&1 | grep -v -E "savepack|ADDING|READ|Creating" | tail -20
-          test -d build/ios/KampungMelaka.xcodeproj
-          (cd build/ios && zip -q -r ../KampungMelaka-iOS-Xcode.zip .)
-          ls -la build/KampungMelaka-iOS-Xcode.zip
+          godot --headless --path game --export-release "iOS" ../build/ios/KampungMalaysia.xcodeproj 2>&1 | grep -v -E "savepack|ADDING|READ|Creating" | tail -20
+          test -d build/ios/KampungMalaysia.xcodeproj
+          (cd build/ios && zip -q -r ../KampungMalaysia-iOS-Xcode.zip .)
+          ls -la build/KampungMalaysia-iOS-Xcode.zip
       - name: Package
         run: |
           cd build
-          cp android/KampungMelaka.apk KampungMelaka-Android.apk
-          (cd web && zip -q -r ../KampungMelaka-Web.zip .)
+          cp android/KampungMalaysia.apk KampungMalaysia-Android.apk
+          (cd web && zip -q -r ../KampungMalaysia-Web.zip .)
           ls -la
       - uses: actions/upload-artifact@v4
         with:
-          name: kampung-melaka-builds
+          name: kampung-malaysia-builds
           if-no-files-found: error
           path: |
-            build/KampungMelaka-Android.apk
-            build/KampungMelaka-Web.zip
-            build/KampungMelaka-iOS-Xcode.zip
+            build/KampungMalaysia-Android.apk
+            build/KampungMalaysia-Web.zip
+            build/KampungMalaysia-iOS-Xcode.zip
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
@@ -177,24 +177,27 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: kampung-melaka-builds
+          name: kampung-malaysia-builds
           path: build
       - name: Update the "latest" pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd build
-          FILES=$(ls KampungMelaka-*)
-          NOTES="满剌加物语 Kampung Melaka 试玩包（自动生成，提交 ${GITHUB_SHA::7}）。
-          安卓 Android：下载 KampungMelaka-Android.apk 安装（需允许「安装未知来源应用」）。卸载会删除存档。
-          浏览器 Browser：KampungMelaka-Web.zip 解压后放到任何静态网站空间即可游玩。
-          iOS：KampungMelaka-iOS-Xcode.zip 是 Xcode 工程，需要 Mac 和 Apple 开发者账号签名后才能装到 iPhone；也可以直接用 Safari 打开浏览器版并「添加到主屏幕」。"
+          FILES=$(ls KampungMalaysia-*)
+          NOTES="甘榜马来西亚 Kampung Malaysia 试玩包（自动生成，提交 ${GITHUB_SHA::7}）。
+          安卓 Android：下载 KampungMalaysia-Android.apk 安装（需允许「安装未知来源应用」）。卸载会删除存档。
+          浏览器 Browser：KampungMalaysia-Web.zip 解压后放到任何静态网站空间即可游玩。
+          iOS：KampungMalaysia-iOS-Xcode.zip 是 Xcode 工程，需要 Mac 和 Apple 开发者账号签名后才能装到 iPhone；也可以直接用 Safari 打开浏览器版并「添加到主屏幕」。"
           if gh release view latest > /dev/null 2>&1; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
-            gh release edit latest --notes "$NOTES"
+            gh release edit latest --notes "$NOTES" --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版"
+            for OLD in KampungMelaka-Android.apk KampungMelaka-Web.zip KampungMelaka-iOS-Xcode.zip; do
+              gh release delete-asset latest "$OLD" -y > /dev/null 2>&1 || true
+            done
             gh release upload latest $FILES --clobber
           else
-            gh release create latest $FILES --prerelease --title "满剌加物语 Kampung Melaka - 最新试玩版" --notes "$NOTES" --target "$GITHUB_SHA"
+            gh release create latest $FILES --prerelease --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
 
   # The browser version on GitHub Pages. On the free plan Pages needs a public repository,
