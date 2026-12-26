@@ -12,7 +12,7 @@ signal sound(name: String, at: Vector3)
 
 const SAVE_PATH := "user://kampung.json"
 static var SAVE_OFF := false
-const RATES := {"rempah": 3.2, "timah": 3.0, "daging": 1.1, "ikan": 0.8, "padi": 0.55, "kayu": 0.45}
+const RATES := D.PRICE   # what a ship pays for one unit of each good
 
 class Bld:
 	var uid := 0
@@ -26,6 +26,11 @@ class Bld:
 	var workers := 0          # villagers the player has put to work here
 	var slots := 0            # worker places at this level
 	var active := 0           # how many of them are at their posts right now (counted by Agents every frame)
+	var eff := 0.0            # the same, each counted with their own pace (1.0, more for the faithful)
+	var guests: Array = []    # evening visitors and patients, by place (Agents.Unit or null); kept by Agents
+	var from: Bld             # the store its ingredients are fetched from
+	var fetch_t := 0.0        # seconds until its workers look again for something to fetch
+	var sold := 0.0           # gold taken from visitors since dawn (warung, bazaar)
 	var res := 0              # residents, for a house
 	var stock := {}             # goods kept at the building itself: {resource id: amount} (finished goods waiting for pickup; later, ingredients)
 	var idle_reason := ""       # why nothing is being made right now: "" | no_worker | asleep | no_input | stock_full | store_full | no_tree
@@ -73,7 +78,22 @@ var train_t := -1.0
 var heroes := {}
 var quest := 0
 var quest_ok := false
-var stats := {"hunts": 0, "tigers": 0, "trades": 0, "raids": 0, "upgrades": 0}
+var stats := {"hunts": 0, "tigers": 0, "trades": 0, "raids": 0, "upgrades": 0, "meals": 0, "keris": 0, "served": 0, "cured": 0}
+var comm := {}                # villagers by community: {community id: count}; the counts add up to pop
+var tcomm := {}               # how many of each community are warriors
+var armed := 0                # warriors who carry a keris
+var needs := {}               # the six needs (D.NEEDS), each 0..1; refreshed a few times a second
+var happy := 50.0             # happiness, 0..100
+var harmony := 0              # how many communities have their place of worship standing
+var fx := {}                  # effects of the places of worship in force: {effect: amount} (see D.EFFECT)
+var svc := {}                 # service capacity by need: {need: villagers looked after}
+var sick := 0                 # villagers who are ill right now (counted by Agents)
+var welcomed := {}            # communities that have been told they are welcome (so each is announced once)
+var _need_t := 0.0
+var _sick_t := 0.0
+var _arrive_t := 0.0
+var meal_share := 0.0      # share of the food eaten lately that was cooked meals (0..1)
+var _train_keris := false
 var seri := 0
 var day := 1
 var hungry := false
@@ -161,7 +181,12 @@ func new_game() -> void:
 	heroes = {"timah": 1}
 	quest = 0
 	quest_ok = false
-	stats = {"hunts": 0, "tigers": 0, "trades": 0, "raids": 0, "upgrades": 0}
+	stats = {"hunts": 0, "tigers": 0, "trades": 0, "raids": 0, "upgrades": 0, "meals": 0, "keris": 0, "served": 0, "cured": 0}
+	comm = {founder(): pop}
+	tcomm = {}
+	armed = 0
+	welcomed = {}
+	sick = 0
 	day = 1
 	won = false
 	ship = {}
@@ -198,8 +223,9 @@ func add(r: String, n: float, at = null) -> float:
 		floater.emit(at, "+%d" % int(round(got)), r)
 	return got
 
+## Everything edible in the stores, in units of raw food (a cooked meal counts for D.MEAL_FEEDS).
 func food() -> float:
-	var n := 0.0
+	var n := float(res["makanan"]) * D.MEAL_FEEDS
 	for r: String in D.FOOD:
 		n += float(res[r])
 	return n
@@ -210,6 +236,9 @@ func door(b: Bld) -> Vector2:
 	var w := b.w()
 	var d := b.d()
 	var cands: Array[Vector2] = []
+	if D.B[b.id].has("door"):
+		var dr: Array = D.B[b.id]["door"]
+		cands.append(Vector2(b.i + float(dr[0]), b.j + float(dr[1])))
 	if b.id == "kedai":
 		cands.append(Vector2(b.i + w + 0.45, b.j + d * 0.5))
 	if b.rot != 0.0:
@@ -269,7 +298,7 @@ func place(id: String, i: int, j: int, free := false) -> Bld:
 	b.id = id
 	b.i = i
 	b.j = j
-	b.variant = b.uid % 3
+	b.variant = int(D.B[id].get("variant", b.uid % 3))
 	if not free:
 		pay(D.cost(id, 0))
 	_seat(b)
@@ -283,6 +312,7 @@ func place(id: String, i: int, j: int, free := false) -> Bld:
 		if not free and id != "jalan":
 			toast.emit(L.t("built", [L.t("b_" + id)]), 0)
 		_unlock_heroes()
+		_greet_communities()
 	return b
 
 func _seat(b: Bld) -> void:
@@ -346,7 +376,9 @@ func _make_node(b: Bld) -> void:
 		cs.position = Vector3(b.w() * 0.5, 0.012, b.d() * 0.5)
 		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(cs)
-	var glow: float = {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8}.get(b.id, 0.0)
+	var glow: float = {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
+		"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8,
+		"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}.get(b.id, 0.0)
 	if glow > 0.0:
 		var pool := MeshInstance3D.new()
 		pool.mesh = _pool_mesh()
@@ -491,6 +523,8 @@ func recompute(layout := true) -> void:
 	seri = 0
 	if layout:
 		_refresh_grid()
+	_refresh_effects()
+	seri += int(fx.get("seri", 0)) + int(D.HARMONY_SERI[harmony])
 	var perigi: Array[Bld] = []
 	var paved := 0
 	for b in blds:
@@ -516,14 +550,16 @@ func recompute(layout := true) -> void:
 		b.slots = D.slots(b.id, b.lvl)
 		b.workers = clampi(b.workers, 0, b.slots)
 		b.boost = 0.0
-		if b.id in ["sawah", "kebun", "kandang"]:
+		if b.id in ["sawah", "kebun", "kandang", "ladang"]:
 			for p in perigi:
 				if p.center().distance_to(b.center()) < 4.2:
 					b.boost = maxf(b.boost, 0.05 + 0.05 * p.lvl)
+	_fit_comm()
 	_house_people()
 	_fit_workers()
 	if layout:
 		_refresh_routes()
+	_refresh_needs()
 	if agents:
 		agents.sync()
 	changed.emit()
@@ -633,6 +669,7 @@ func _leave(why: String) -> bool:
 	if pop <= D.MIN_POP or pop - troops <= 1:
 		return false
 	pop -= 1
+	_depart()
 	toast.emit(L.t(why), 1)
 	recompute(false)
 	return true
@@ -648,10 +685,18 @@ func food_net() -> float:
 			continue
 		if b.id == "pemburu" or out_res(b) in D.FOOD:
 			n += day_rate(b)
-		if def.has("in") and has_inputs(b):   # food used up as an ingredient
+		elif out_res(b) == "makanan":
+			n += day_rate(b) * D.MEAL_FEEDS
+		if def.has("in") and (b.prog > 0.0 or has_inputs(b)):   # food used up as an ingredient
+			var per := day_rate(b) / maxf(1.0, batch(b))
 			for r: String in def["in"]:
 				if r in D.FOOD:
-					n -= day_rate(b) / maxf(1.0, batch(b)) * float(def["in"][r])
+					n -= per * float(def["in"][r])
+			var alt := 0.0   # one of the "any" ingredients, on average
+			for r: String in def.get("any", {}):
+				if r in D.FOOD:
+					alt = maxf(alt, float(def["any"][r]))
+			n -= per * alt
 	return n
 
 ## How many days the stores will feed everyone at the present rate (99 = the kampung feeds itself).
@@ -732,6 +777,9 @@ func _by_road(b: Bld) -> bool:
 func _refresh_routes() -> void:
 	for b in blds:
 		b.road = _by_road(b)
+		b.from = null
+		if not wants(b).is_empty():
+			b.from = drop_for(door(b), "padi")   # ingredients come from the nearest store
 		var r := out_res(b)
 		if b.id == "pemburu":
 			r = "daging"
@@ -770,12 +818,9 @@ func stock_of(b: Bld, r := "") -> float:
 
 ## How much of a resource fits in the building: a few batches of its product, a few cycles of each ingredient.
 func stock_cap(b: Bld, r := "") -> float:
-	var def: Dictionary = D.B[b.id]
 	if r == "" or r == out_res(b):
 		return batch(b) * D.STOCK_BATCHES
-	if def.get("in", {}).has(r):
-		return float(def["in"][r]) * D.STOCK_BATCHES * D.level_mult(b.lvl)
-	return 0.0
+	return float(wants(b).get(r, 0.0))
 
 ## Put goods into the building's stock; returns what fitted.
 func stock_put(b: Bld, r: String, n: float) -> float:
@@ -795,28 +840,127 @@ func stock_take(b: Bld, r: String, n: float) -> float:
 
 # --- ingredients: a recipe is D.B[id]["in"] -> D.B[id]["out"] ---
 
-## True when the ingredients for one batch are at hand: in the building's own stock, or else in the town's stores.
-func has_inputs(b: Bld) -> bool:
-	var need: Dictionary = D.B[b.id].get("in", {})
-	if need.is_empty():
-		return true
-	var local := true
-	for r: String in need:
-		if stock_of(b, r) < float(need[r]):
-			local = false
-	return local or afford(need)
+## What a building keeps in its own stock to work with, and how much of each fits: ingredients for a few batches
+## (twice D.STOCK_BATCHES, so that one trip to the stores lasts a while), medicine for a healer, goods for the bazaar's
+## tables, the next lots a Chitty merchant will sell abroad. Carriers bring these from the stores.
+func wants(b: Bld) -> Dictionary:
+	var def: Dictionary = D.B[b.id]
+	var out := {}
+	if not (def.has("in") or def.has("keep") or def.has("sell")):
+		return out
+	var m := D.level_mult(b.lvl)
+	for r: String in def.get("in", {}):
+		out[r] = float(def["in"][r]) * 2.0 * D.STOCK_BATCHES * m
+	for r: String in def.get("any", {}):
+		out[r] = float(def["any"][r]) * 2.0 * D.STOCK_BATCHES * m
+	for r: String in def.get("keep", {}):
+		out[r] = float(def["keep"][r]) * m
+	for r: String in def.get("sell", {}):
+		out[r] = float(def["sell"][r]) * D.STOCK_BATCHES * m if def.get("abroad", false) else D.PASAR_STOCK * m
+	return out
 
-## Use up the ingredients for one batch (the building's own stock first).
+## True for a workshop that turns ingredients into goods (or, the Chitty house, goods into gold).
+func is_recipe(b: Bld) -> bool:
+	var def: Dictionary = D.B[b.id]
+	return def.has("cycle") and (def.has("in") or def.get("abroad", false))
+
+## True when everything for one batch is in the building's own stock (carriers bring it from the stores).
+func has_inputs(b: Bld) -> bool:
+	if not is_recipe(b):
+		return true
+	if D.B[b.id].get("abroad", false):
+		return _lot(b) != ""
+	return missing(b).is_empty()
+
+## Which ingredients one batch still lacks. For "one of these" ingredients the first is named when none is at hand.
+func missing(b: Bld) -> Array[String]:
+	var def: Dictionary = D.B[b.id]
+	var out: Array[String] = []
+	for r: String in def.get("in", {}):
+		if stock_of(b, r) < float(def["in"][r]) - 0.01:
+			out.append(r)
+	var any: Dictionary = def.get("any", {})
+	if not any.is_empty() and _any_pick(b) == "":
+		out.append(any.keys()[0])
+	return out
+
+## Of the "one of these" ingredients, the one to use now: the one the building holds most of ("" if none will do).
+func _any_pick(b: Bld) -> String:
+	var any: Dictionary = D.B[b.id].get("any", {})
+	var best := ""
+	for r: String in any:
+		if stock_of(b, r) >= float(any[r]) - 0.01 and (best == "" or stock_of(b, r) > stock_of(b, best)):
+			best = r
+	return best
+
+## Use up the ingredients for one batch from the building's own stock.
 func use_inputs(b: Bld) -> void:
-	var need: Dictionary = D.B[b.id].get("in", {})
-	if need.is_empty():
-		return
-	for r: String in need:
-		if stock_of(b, r) < float(need[r]):
-			pay(need)
-			return
-	for r: String in need:
-		stock_take(b, r, float(need[r]))
+	var def: Dictionary = D.B[b.id]
+	for r: String in def.get("in", {}):
+		stock_take(b, r, float(def["in"][r]))
+	var pick := _any_pick(b)
+	if pick != "":
+		stock_take(b, pick, float(def["any"][pick]))
+
+## The Chitty merchant's next lot: the most valuable good in the house ("" if there is nothing to sell).
+func _lot(b: Bld) -> String:
+	var best := ""
+	var bv := 0.0
+	for r: String in D.B[b.id].get("sell", {}):
+		var v := minf(stock_of(b, r), float(D.B[b.id]["sell"][r])) * float(D.PRICE[r])
+		if stock_of(b, r) >= 1.0 and v > bv:
+			bv = v
+			best = r
+	return best
+
+## How much of a good a building may take out of the stores right now. Food is left alone when the kampung is short
+## of it, unless it is cooked into meals; the Chitty merchant takes only the surplus above D.CHETTI_KEEP; the bazaar
+## never takes the last of anything.
+func available(b: Bld, r: String) -> float:
+	var def: Dictionary = D.B[b.id]
+	var n := float(res.get(r, 0.0))
+	if def.get("abroad", false):
+		return n - float(D.CHETTI_KEEP.get(r, 0.0))
+	if def.has("sell"):
+		n -= 20.0
+	if r in D.FOOD and out_res(b) != "makanan" and food_days() < D.FOOD_WARN_DAYS:
+		return 0.0
+	return n
+
+## What a carrier should bring this building next: [resource, amount], or [] when nothing is running low (or the
+## stores have none, or someone is already on the way with it).
+func to_fetch(b: Bld) -> Array:
+	var def: Dictionary = D.B[b.id]
+	var w := wants(b)
+	if w.is_empty() or b.workers <= 0:
+		return []
+	var any: Dictionary = def.get("any", {})
+	var have_any := false
+	for r: String in any:
+		if stock_of(b, r) >= 2.0 * float(any[r]):
+			have_any = true
+	var best := ""
+	var bu := 0.0
+	var bn := 0.0
+	for r: String in w:
+		if any.has(r) and have_any:
+			continue   # one of the alternatives is well stocked: that will do
+		var have := stock_of(b, r)
+		var low := float(w[r]) * 0.5
+		if def.get("in", {}).has(r):
+			low = 2.0 * float(def["in"][r])   # top up before the last two batches are gone
+		elif any.has(r):
+			low = 2.0 * float(any[r])
+		var room := float(w[r]) - have
+		var n := minf(minf(room, available(b, r)), D.CARRY)
+		if have >= low or n < 1.0 or (agents != null and agents.on_way(b, r)):
+			continue
+		var u := 1.0 - have / low + (0.001 * float(res[r]) if any.has(r) else 0.0)   # of the alternatives, the plentiful one
+		if u > bu:
+			bu = u
+			best = r
+			bn = n
+	return [best, floorf(bn)] if best != "" else []
 
 # --- carrying: every trip is (from building, to building, resource, amount) ---
 
@@ -858,6 +1002,15 @@ func phase() -> String:
 		return "work"
 	return "evening" if t < D.SLEEP_AT else "sleep"
 
+## True while a building's workers should be at their posts (most: dawn to D.WORK_END; a warung or the night
+## bazaar: the afternoon and the evening — see "shift" in data.gd).
+func on_shift(b: Bld) -> bool:
+	return D.in_shift(b.id, sky.t)
+
+## How fast everyone works: half speed when hungry, and up to 10 % more or less with happiness.
+func work_mult() -> float:
+	return (0.5 if hungry else 1.0) * (1.0 + D.HAPPY_WORK * (happy - 50.0) / 50.0)
+
 ## Why a work site is making nothing right now ("" = it is working). One place decides; panels, markers and
 ## the villagers' animation all read b.idle_reason.
 func idle_reason(b: Bld) -> String:
@@ -871,10 +1024,16 @@ func idle_reason(b: Bld) -> String:
 	var r := out_res(b)
 	if r != "" and def.has("cycle") and stock_of(b) >= stock_cap(b) - 0.01:
 		return "store_full" if (r != "emas" and float(res[r]) >= cap - 0.5) else "stock_full"
-	if phase() != "work":
+	if not on_shift(b):
+		if phase() == "work":
+			return "closed"   # a warung or bazaar by day: it opens later
 		return "asleep" if phase() == "sleep" else "evening"
-	if b.prog >= 0.999 and not has_inputs(b):
+	if is_recipe(b) and b.prog <= 0.0 and not has_inputs(b):
 		return "no_input"
+	if def.has("enough") and b.prog <= 0.0 and float(res[r]) >= float(def["enough"]):
+		var ch := find("chetti")
+		if ch == null or ch.workers <= 0:
+			return "enough"   # plenty in the stores and nobody to sell the surplus abroad: no point making more
 	return ""
 
 ## What holds a working site back: hunger, a long walk to storage, no path at the door.
@@ -894,7 +1053,7 @@ func arrives(b: Bld) -> float:
 	var def: Dictionary = D.B[b.id]
 	if b.workers <= 0 or out_res(b) == "":
 		return 0.0
-	var wf := 0.5 if hungry else 1.0
+	var wf := work_mult()
 	var haul := 2.0 * b.trip + D.HANDLE
 	if def.has("cycle"):
 		return D.SLACK * batch(b) * b.workers * 60.0 / (float(def["cycle"]) * b.slots / wf + haul)
@@ -924,7 +1083,7 @@ func day_rate(b: Bld) -> float:
 		return b.del_avg
 	if b.id == "pemburu":
 		return b.workers * 4.0 * D.per_worker(b.id, b.lvl)
-	return arrives(b) * D.DAY_FRAC * 0.95
+	return arrives(b) * D.shift_frac(b.id) * 0.95
 
 # ---------- trees and clearings ----------
 # Woodcutters fell real tiles of jungle. A cleared tile can be walked on and paved; left unpaved it grows back.
@@ -1036,11 +1195,17 @@ func ore_ok(i: int, j: int, ignore: Bld = null) -> bool:
 
 func bonus(b: Bld) -> float:
 	var m := 1.0 + b.boost
-	if b.id == "sawah":
-		m += hero_bonus("timah")
-	elif b.id == "kedai":
-		m += hero_bonus("meilan")
+	match b.id:
+		"sawah": m += hero_bonus("timah") + effect("padi")
+		"kedai": m += hero_bonus("meilan") + effect("trade")
+		"chetti": m += effect("trade")
+		"kebun", "ladang": m += effect("spice")
+		"pemburu": m += effect("hunt")
 	return m + site_mod(b.id)
+
+## What the places of worship add right now for an effect in D.EFFECT (0 when none stands).
+func effect(k: String) -> float:
+	return float(fx.get(k, 0.0))
 
 ## What the chosen place adds to (or takes from) a trade: a building id, or "trade" for harbour deals.
 func site_mod(k: String) -> float:
@@ -1053,7 +1218,7 @@ func rate(b: Bld) -> Dictionary:
 	var r := out_res(b)
 	if r == "" or b.slots <= 0:
 		return out
-	var wf := 0.5 if hungry else 1.0
+	var wf := work_mult()
 	if def.has("cycle"):
 		out[r] = float(b.workers) / b.slots * 60.0 / float(def["cycle"]) * batch(b) * wf
 	elif def.get("fell", false) and not b.no_tree:
@@ -1061,7 +1226,7 @@ func rate(b: Bld) -> Dictionary:
 	return out
 
 func tax_rate() -> float:
-	return pop * 0.55 * (0.6 + 0.4 * istana_lvl()) * (1.0 + seri * 0.01)
+	return pop * 0.55 * (0.6 + 0.4 * istana_lvl()) * (1.0 + seri * 0.01) * (1.0 + D.HAPPY_TAX * (happy - 50.0) / 50.0)
 
 func _unlock_heroes() -> void:
 	for h: String in D.HERO_ORDER:
@@ -1099,14 +1264,17 @@ func train() -> String:
 		return L.t("no_free_pop")
 	if not afford(train_cost()):
 		return L.t("not_enough")
+	_train_keris = train_cost().has("keris")
 	pay(train_cost())
 	train_t = 12.0
 	return ""
 
 func train_cost() -> Dictionary:
 	var c := {"padi": 40 + troops * 15, "emas": 25 + troops * 15}
-	if troops >= D.TIN_FROM:
-		c["timah"] = D.TIN_TRAIN   # tin for the keris and spearheads of a growing guard
+	if float(res["keris"]) >= 1.0:
+		c["keris"] = 1             # a keris from the forge arms the new warrior (and spares the tin)
+	elif troops >= D.TIN_FROM:
+		c["timah"] = D.TIN_TRAIN   # tin for the spearheads of a growing guard
 	return c
 
 # ---------- quests ----------
@@ -1127,6 +1295,13 @@ func quest_progress() -> Array:
 				cur = maxi(cur, int(heroes[h]))
 		"seri": cur = seri
 		"have": cur = int(res[q[2]])
+		"sig":
+			for b in blds:
+				if D.B[b.id].has("comm") and D.B[b.id]["comm"] != founder():
+					cur += 1
+		"comm": cur = communities().size()
+		"faith": cur = harmony
+		"happy": cur = int(happy)
 	return [mini(cur, int(q[3])), int(q[3])]
 
 func claim_quest() -> void:
@@ -1146,7 +1321,7 @@ func claim_quest() -> void:
 func make_deals(kind: String) -> Array:
 	var pel := find("pelabuhan")
 	var n := 2 + pel.lvl
-	var mult := (1.0 + 0.1 * (pel.lvl - 1)) * (1.0 + hero_bonus("nakhoda")) * (1.0 + seri * 0.004) * (1.0 + site_mod("trade"))
+	var mult := (1.0 + 0.1 * (pel.lvl - 1)) * (1.0 + hero_bonus("nakhoda")) * (1.0 + seri * 0.004) * (1.0 + site_mod("trade")) * (1.0 + effect("trade"))
 	var deals: Array = []
 	var pool: Array = []
 	for r: String in D.RES:   # everything with a price can be sold
@@ -1215,18 +1390,21 @@ func _step(dt: float) -> void:
 		if b.slots > 0:
 			b.idle_reason = idle_reason(b)
 			b.hint = work_hint(b) if b.idle_reason == "" else ""
-		if def.has("cycle") and b.active > 0 and stock_of(b) < stock_cap(b) - 0.01:
-			var sp := float(b.active) / b.slots * (0.5 if hungry else 1.0)
-			if b.id == "sawah" or b.id == "kebun":
-				sp *= rainy
-			b.prog += dt * sp / float(def["cycle"])
-			if b.prog >= 1.0:
-				if not has_inputs(b):
-					b.prog = 1.0
-				else:
+			b.fetch_t -= dt
+		if def.has("cycle") and b.eff > 0.0 and stock_of(b) < stock_cap(b) - 0.01 and b.idle_reason != "enough":
+			# a workshop takes the ingredients for a batch out of its own stock when it starts one
+			var recipe := is_recipe(b)
+			if recipe and b.prog <= 0.0 and has_inputs(b):
+				use_inputs(b)
+				b.prog = 0.01
+			if not recipe or b.prog > 0.0:
+				var sp := b.eff / b.slots * work_mult()
+				if b.id == "sawah" or b.id == "kebun" or b.id == "ladang":
+					sp *= rainy
+				b.prog += dt * sp / float(def["cycle"])
+				if b.prog >= 1.0:
 					b.prog = 0.0
-					use_inputs(b)
-					b.stock[out_res(b)] = stock_of(b) + batch(b)
+					_made(b)
 					changed.emit()
 		if b.rice:
 			_update_rice(b)
@@ -1245,6 +1423,12 @@ func _step(dt: float) -> void:
 	if _food_acc >= 1.0:
 		var need := floorf(_food_acc)
 		_food_acc -= need
+		# cooked meals are eaten first, and each goes further than raw food
+		var meals := minf(ceilf(need / D.MEAL_FEEDS), floorf(float(res["makanan"])))
+		res["makanan"] = float(res["makanan"]) - meals
+		# how much of what the kampung eats is cooked, averaged over about a day (the food need reads this)
+		meal_share = lerpf(meal_share, minf(1.0, meals * D.MEAL_FEEDS / need), clampf(need / maxf(1.0, pop * D.EAT * DaySky.DAY_LEN / 60.0), 0.0, 1.0))
+		need = maxf(0.0, need - meals * D.MEAL_FEEDS)
 		for r: String in D.FOOD:
 			var take := minf(need, float(res[r]))
 			res[r] = float(res[r]) - take
@@ -1274,12 +1458,22 @@ func _step(dt: float) -> void:
 			_homeless_t -= D.HOMELESS_NEXT
 			_leave("left_homeless")
 	# growth: a newcomer needs a free bed and food in the stores
-	_grow_t += dt
+	_grow_t += dt * (1.0 + D.HAPPY_GROW * (happy - 50.0) / 50.0)   # a happy kampung draws people sooner
 	if _grow_t > 13.0:
 		_grow_t = 0.0
 		if pop < pop_cap and homeless == 0 and not hungry and food() >= maxf(15.0, pop * D.EAT * D.GROW_FOOD_DAYS * DaySky.DAY_LEN / 60.0):
-			pop += 1
-			recompute(false)
+			_arrive()
+	_arrive_t -= dt
+	_need_t += dt
+	if _need_t >= 0.5:
+		_need_t = 0.0
+		_refresh_needs()
+		_arm_guards()
+	_sick_t += dt
+	if _sick_t >= D.SICK_CHECK:
+		_sick_t = 0.0
+		if sick < 1 + pop / 12 and randf() < D.SICK_RATE * pop * (1.3 - float(needs.get("health", 0.5))):
+			agents.fall_ill()
 	_clear_t += dt
 	if _clear_t >= 1.0:
 		_tick_clearings(_clear_t)
@@ -1289,6 +1483,8 @@ func _step(dt: float) -> void:
 		train_t -= dt
 		if train_t < 0.0:
 			troops = mini(troop_cap, troops + 1)
+			if _train_keris:
+				armed += 1
 			recompute(false)
 	# events
 	if tiger_cd >= 0.0:
@@ -1328,6 +1524,7 @@ func _step(dt: float) -> void:
 ## Dawn: fold yesterday's deliveries into each site's day average (used for earnings while away).
 func _new_day() -> void:
 	for b in blds:
+		b.sold = 0.0
 		if out_res(b) == "" and b.id != "pemburu":
 			continue
 		var per := b.del_day / (DaySky.DAY_LEN / 60.0)
@@ -1378,7 +1575,9 @@ func save_game() -> void:
 	var cl: Array = []
 	for t: Vector2i in cleared:
 		cl.append([t.x, t.y, int(cleared[t])])
-	var d := {"v": 1, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
+	# v 2 adds the communities (comm, tcomm, welcomed) and the warriors' keris (armed); the needs are worked out afresh
+	var d := {"v": 2, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
+		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"cleared": cl,
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -1403,6 +1602,22 @@ func load_game() -> bool:
 		res[r] = float((d["res"] as Dictionary).get(r, 0.0))
 	pop = int(d["pop"])
 	troops = int(d.get("troops", 0))
+	comm = {}
+	tcomm = {}
+	welcomed = {}
+	if typeof(d.get("comm")) == TYPE_DICTIONARY:
+		for c: String in d["comm"]:
+			if D.COMM.has(c):
+				comm[c] = int(d["comm"][c])
+		for c: String in d.get("tcomm", {}):
+			if D.COMM.has(c):
+				tcomm[c] = int(d["tcomm"][c])
+		for c: String in d.get("welcomed", []):
+			welcomed[c] = true
+	else:
+		comm = {"melayu": pop}   # a save from before the communities: everyone is Malay
+	armed = int(d.get("armed", 0))
+	meal_share = float(d.get("meal_share", 0.0))
 	heroes = {}
 	for h: String in d["heroes"]:
 		if D.HEROES.has(h):
@@ -1443,6 +1658,8 @@ func load_game() -> bool:
 	loading = false
 	if find("istana") == null:
 		return false
+	for c: String in welcome():
+		welcomed[c] = true   # nobody is announced again after loading
 	recompute()
 	if legacy:
 		auto_staff()
@@ -1452,7 +1669,7 @@ func load_game() -> bool:
 		var gain := {}
 		for b in blds:
 			var k := "daging" if b.id == "pemburu" else out_res(b)
-			if k == "" or D.B[b.id].has("in"):
+			if k == "" or D.B[b.id].has("in") or D.B[b.id].has("sell"):
 				continue
 			gain[k] = float(gain.get(k, 0.0)) + day_rate(b) * away / 60.0 * 0.5
 		gain["emas"] = float(gain.get("emas", 0.0)) + tax_rate() * away / 60.0 * 0.5
@@ -1476,3 +1693,428 @@ func reset_game() -> void:
 	new_game()
 	sky.t = 0.36
 	recompute()
+
+# ---------- the five communities ----------
+# Every villager belongs to one community (D.COMM). `comm` counts them, warriors included; `tcomm` says how many of
+# each are warriors. The founding families follow the place; the others come once the kampung has something of theirs.
+
+## The community of the founding families at this place.
+func founder() -> String:
+	return D.founder(str(Terrain.site().get("id", "")))
+
+## Communities with at least one villager here.
+func communities() -> Array[String]:
+	var out: Array[String] = []
+	for c: String in D.COMM:
+		if int(comm.get(c, 0)) > 0:
+			out.append(c)
+	return out
+
+## Communities whose people will come to settle: the founders, and any that has something of its own in the
+## kampung — its place of worship or one of its signature buildings (D.COMM_INFO "sig").
+func welcome() -> Array[String]:
+	var out: Array[String] = [founder()]
+	for c: String in D.COMM:
+		if out.has(c):
+			continue
+		for id: String in D.COMM_INFO[c]["sig"]:
+			if find(id) != null:
+				out.append(c)
+				break
+	return out
+
+## The community of the next newcomer: of those that are welcome, the one with the fewest people here, so that a
+## kampung where all five are welcome ends up mixed.
+func _next_comm() -> String:
+	var best := ""
+	for c: String in welcome():
+		if best == "" or int(comm.get(c, 0)) < int(comm.get(best, 0)):
+			best = c
+	return best
+
+## A newcomer moves in.
+func _arrive() -> void:
+	var c := _next_comm()
+	var first := int(comm.get(c, 0)) == 0
+	pop += 1
+	comm[c] = int(comm.get(c, 0)) + 1
+	if first:
+		toast.emit(L.t("comm_first", [L.t("c_" + c)]), 2)
+		_arrive_t = D.ARRIVE_TOAST
+	elif _arrive_t <= 0.0:
+		toast.emit(L.t("comm_new", [L.t("c_" + c)]), 0)
+		_arrive_t = D.ARRIVE_TOAST
+	recompute(false)
+
+## Someone has left: the community with the most villagers (warriors aside) has one fewer.
+func _depart() -> void:
+	var best := ""
+	var bn := 0
+	for c: String in D.COMM:
+		var n := int(comm.get(c, 0)) - int(tcomm.get(c, 0))
+		if n > bn:
+			bn = n
+			best = c
+	if best != "":
+		comm[best] = int(comm[best]) - 1
+
+## Keep the community counts in step with the head counts (pop, troops) however those were changed.
+func _fit_comm() -> void:
+	var total := 0
+	for c: String in D.COMM:
+		comm[c] = maxi(0, int(comm.get(c, 0)))
+		tcomm[c] = maxi(0, int(tcomm.get(c, 0)))
+		total += int(comm[c])
+	while total < pop:
+		var c := _next_comm()
+		comm[c] = int(comm[c]) + 1
+		total += 1
+	while total > pop:
+		var big := ""
+		for c: String in D.COMM:
+			if big == "" or int(comm[c]) > int(comm[big]):
+				big = c
+		comm[big] = int(comm[big]) - 1
+		total -= 1
+	var tt := 0
+	for c: String in D.COMM:
+		tcomm[c] = mini(int(tcomm[c]), int(comm[c]))
+		tt += int(tcomm[c])
+	while tt < troops:   # a new warrior comes from the community with the most villagers
+		var big := ""
+		var bn := 0
+		for c: String in D.COMM:
+			var n := int(comm[c]) - int(tcomm[c])
+			if n > bn:
+				bn = n
+				big = c
+		if big == "":
+			break
+		tcomm[big] = int(tcomm[big]) + 1
+		tt += 1
+	while tt > troops:
+		var big := ""
+		for c: String in D.COMM:
+			if big == "" or int(tcomm[c]) > int(tcomm[big]):
+				big = c
+		tcomm[big] = int(tcomm[big]) - 1
+		tt -= 1
+	armed = clampi(armed, 0, troops)
+
+## Tell the player, once, when a community becomes welcome (something of theirs has been built).
+func _greet_communities() -> void:
+	for c: String in welcome():
+		if not welcomed.has(c):
+			welcomed[c] = true
+			if c != founder() and int(comm.get(c, 0)) == 0:
+				toast.emit(L.t("comm_welcome", [L.t("c_" + c)]), 2)
+
+# ---------- places of worship, needs, happiness ----------
+
+## What the places of worship give (D.EFFECT) and how many communities have theirs (harmony).
+func _refresh_effects() -> void:
+	fx = {}
+	harmony = 0
+	for b in blds:
+		if D.B[b.id].has("faith"):
+			harmony += 1
+			var e := D.effects(b.id, b.lvl)
+			for k: String in e:
+				fx[k] = float(fx.get(k, 0.0)) + float(e[k])
+
+## Medicine at hand: in the stores and on the healers' shelves.
+func ubat() -> float:
+	var n := float(res["ubat"])
+	for b in blds:
+		if D.B[b.id].has("keep"):
+			n += stock_of(b, "ubat")
+	return n
+
+## How well the kampung is defended, in warriors' worth, against D.THREAT.
+func defence() -> float:
+	var n := float(troops) + D.KERIS_ATK * armed
+	for b in blds:
+		if b.id == "menara":
+			n += 0.5 + 0.5 * b.lvl
+	for h: String in ["awang", "laksamana"]:
+		if hero_lvl(h) > 0:
+			n += 1.0
+	return n * (1.0 + effect("guard"))
+
+## The six needs (0..1 each) and happiness, from what stands, who works there and what is in the stores.
+## Called twice a second and whenever buildings or people change — never per villager.
+func _refresh_needs() -> void:
+	svc = {"health": 0.0, "learn": 0.0, "fun": 0.0}
+	var faiths := {}
+	var rest := false
+	for b in blds:
+		var def: Dictionary = D.B[b.id]
+		if def.has("faith"):
+			faiths[def["faith"]] = true
+		if def.get("rest", false):
+			rest = true
+		if def.has("serve"):
+			var open := 1.0 if b.slots <= 0 else float(b.workers) / b.slots   # a service needs its people
+			for n: String in def["serve"]:
+				svc[n] = float(svc[n]) + D.serve(b.id, n, b.lvl) * open
+	var p := maxf(1.0, float(pop))
+	var v := D.VARIETY_MEAL * clampf(meal_share / D.MEAL_FULL, 0.0, 1.0)
+	for r: String in D.FOOD:
+		if float(res[r]) >= p * 0.5:
+			v += D.VARIETY_RAW
+	if float(res["cili"]) >= 1.0:
+		v += D.VARIETY_CILI
+	needs["food"] = minf(1.0, v)
+	needs["health"] = clampf(D.HEALTH_BASE + D.HEALTH_CARE * minf(1.0, float(svc["health"]) / p) + (D.HEALTH_UBAT if ubat() >= 1.0 else 0.0) - D.HEALTH_SICK * sick / p, 0.0, 1.0)
+	var faithful := 0
+	var drinkers := 0
+	for c: String in D.COMM:
+		if faiths.has(c):
+			faithful += int(comm.get(c, 0))
+		if D.COMM_INFO[c]["tuak"]:
+			drinkers += int(comm.get(c, 0))
+	needs["faith"] = clampf(D.FAITH_SHARE * faithful / p + (D.FAITH_REST if rest else 0.0), 0.0, 1.0)
+	needs["learn"] = clampf(float(svc["learn"]) / p, 0.0, 1.0)
+	needs["fun"] = clampf(D.FUN_PLACES * minf(1.0, float(svc["fun"]) / p) + (D.FUN_TUAK * drinkers / p if float(res["tuak"]) >= 1.0 else 0.0), 0.0, 1.0)
+	var threat := float(D.THREAT[clampi(istana_lvl(), 0, D.THREAT.size() - 1)])
+	needs["safety"] = 1.0 if threat <= 0.0 else clampf(defence() / threat, 0.0, 1.0)
+	var sum := 0.0
+	var wsum := 0.0
+	for n: String in D.NEEDS:
+		sum += float(needs[n]) * float(D.NEED_W[n])
+		wsum += float(D.NEED_W[n])
+	happy = clampf(100.0 * sum / wsum + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
+
+## Spare keris in the stores go to warriors who have none.
+func _arm_guards() -> void:
+	if armed < troops and float(res["keris"]) >= 1.0:
+		res["keris"] = float(res["keris"]) - 1.0
+		armed += 1
+		var gel := find("gelanggang")
+		if gel != null:
+			floater.emit(gel.center() + Vector3(0, 1.4, 0), "+1", "keris")
+		recompute(false)
+
+# ---------- workshops and sales ----------
+
+## A batch is finished: the goods go into the building's own stock until someone carries them to the stores.
+func _made(b: Bld) -> void:
+	if D.B[b.id].get("abroad", false):
+		_sell_abroad(b)
+		return
+	var r := out_res(b)
+	var n := batch(b)
+	b.stock[r] = stock_of(b) + n
+	if r == "makanan":
+		stats["meals"] = float(stats["meals"]) + n
+	elif r == "keris":
+		stats["keris"] = float(stats["keris"]) + n
+
+## The Chitty merchant sells one lot of the most valuable surplus in the house; the gold waits to be carried to the palace.
+func _sell_abroad(b: Bld) -> void:
+	var r := _lot(b)
+	if r == "":
+		return
+	var n := stock_take(b, r, float(D.B[b.id]["sell"][r]) * D.level_mult(b.lvl))
+	var gold := n * float(D.PRICE[r]) * (D.CHETTI_MARKUP + 0.1 * (b.lvl - 1)) * bonus(b)
+	b.stock["emas"] = stock_of(b, "emas") + gold
+
+## What a worker carries off in one go: a finished batch; at the Chitty house, all the gold taken so far.
+func load_of(b: Bld) -> float:
+	if D.B[b.id].get("abroad", false):
+		return stock_of(b) if stock_of(b) >= 1.0 else 0.0
+	var q := batch(b)
+	if q <= 0.0:
+		return 0.0
+	# a warung keeps some meals on the counter for its guests ("counter" in data.gd)
+	var keep := float(D.B[b.id].get("counter", 0.0)) * D.level_mult(b.lvl)
+	return q if q > 0.0 and stock_of(b) >= q + keep - 0.01 else 0.0
+
+## An evening visitor of community `c` is served at a warung (a meal), a bazaar stall (whatever is on the tables) or
+## where rice wine is poured (rice-wine house, harvest and Gawai grounds, the great hall). Returns the good served
+## ("" if there was nothing, or nobody to serve it). The gold goes straight to the treasury.
+func serve(b: Bld, c: String, at: Vector3) -> String:
+	var def: Dictionary = D.B[b.id]
+	var drinks: bool = D.COMM_INFO[c]["tuak"]
+	var got := ""
+	var gold := 0.0
+	if b.id == "warung":
+		if b.active > 0 and (stock_take(b, "makanan", 1.0) >= 1.0 or _take_store("makanan")):
+			got = "makanan"
+			gold = D.WARUNG_PRICE
+	elif def.has("sell") and not def.get("abroad", false):
+		if b.active > 0:
+			var pool: Array[String] = []
+			for r: String in def["sell"]:
+				if stock_of(b, r) >= 1.0 and (r != "tuak" or drinks):
+					pool.append(r)
+			if not pool.is_empty():
+				got = pool[randi() % pool.size()]
+				stock_take(b, got, 1.0)
+				gold = maxf(1.0, float(D.PRICE[got]) * D.PASAR_MARKUP)
+	elif drinks and (stock_take(b, "tuak", 1.0) >= 1.0 or _take_store("tuak")):
+		got = "tuak"
+	if got != "":
+		stats["served"] = int(stats["served"]) + 1
+	if gold > 0.0:
+		b.sold += gold
+		add("emas", gold, at)
+		changed.emit()
+	return got
+
+func _take_store(r: String) -> bool:
+	if float(res[r]) < 1.0:
+		return false
+	res[r] = float(res[r]) - 1.0
+	return true
+
+## A sick villager is given medicine, from the healer's shelf or else the stores. True if there was some.
+func dose(b: Bld) -> bool:
+	return (b != null and stock_take(b, "ubat", 1.0) >= 1.0) or _take_store("ubat")
+
+# ---------- what the interface shows ----------
+# The contract with the interface: every row is {"icon", "text", "tone", "tip"}. icon is a resource id or one of the
+# glyph names (worker idle sleep home food heart health faith learn fun shield clock cart box road tree ore warn ok
+# lock up coin star people smile sad moon sun c_melayu c_cina c_india c_kadazan c_iban); text is short; tone is
+# "", "good", "warn" or "bad"; tip is a lang.gd key for one sentence shown on tap.
+
+func _row(icon: String, text: String, tone := "", tip := "") -> Dictionary:
+	return {"icon": icon, "text": text, "tone": tone, "tip": tip}
+
+func _num(n: float) -> String:
+	return str(int(round(n))) if absf(n) >= 10.0 or absf(n - round(n)) < 0.05 else "%.1f" % n
+
+func _per_min(n: float) -> String:
+	return L.t("u_min", [_num(n)])
+
+func _tone(v: float) -> String:
+	return "good" if v >= 0.66 else ("warn" if v >= 0.33 else "bad")
+
+const FX_ICON := {"work": "worker", "seri": "star", "trade": "coin", "spice": "rempah", "padi": "padi", "hunt": "daging", "guard": "shield"}
+
+## The one status chip of a building: working, or the reason it is not (an empty dictionary: nothing to say).
+func status_row(b: Bld) -> Dictionary:
+	var def: Dictionary = D.B[b.id]
+	if b.slots <= 0:
+		if def.has("pop"):
+			return _row("home", "%d/%d" % [b.res, beds(b)], "", "tip_beds")
+		if def.has("faith"):
+			var n := int(comm.get(def["faith"], 0))
+			return _row("c_" + str(def["faith"]), str(n), "good" if n > 0 else "", "tip_faithful")
+		return {}
+	match b.idle_reason:
+		"no_worker": return _row("worker", L.t("st_no_worker"), "bad", "tip_no_worker")
+		"no_tree": return _row("tree", L.t("st_no_tree"), "bad", "tip_no_tree")
+		"store_full": return _row("box", L.t("st_store_full"), "bad", "tip_store_full")
+		"stock_full": return _row("box", L.t("st_stock_full"), "warn", "tip_stock_full")
+		"asleep": return _row("sleep", L.t("st_asleep"), "", "tip_asleep")
+		"evening": return _row("moon", L.t("st_evening"), "", "tip_evening")
+		"closed": return _row("clock", L.t("st_closed"), "", "tip_closed")
+		"enough": return _row("box", L.t("st_enough"), "", "tip_enough")
+		"no_input":
+			var m := missing(b)
+			if m.is_empty():
+				return _row("box", L.t("st_no_goods"), "warn", "tip_no_goods")
+			var nm := L.t(m[0]) if L.lang == 0 else L.t(m[0]).to_lower()
+			return _row(m[0], L.t("st_no", [nm]), "bad", "tip_no_input")
+	match b.hint:
+		"hungry": return _row("food", L.t("st_hungry"), "bad", "tip_hungry")
+		"far": return _row("cart", L.t("st_far"), "warn", "tip_far")
+		"no_road": return _row("road", L.t("st_no_road"), "warn", "tip_no_road")
+	return _row("ok", L.t("st_working"), "good", "tip_working")
+
+## Everything the building panel shows beyond the name, level, picture and worker row.
+func info_rows(b: Bld) -> Array:
+	var def: Dictionary = D.B[b.id]
+	var out: Array = []
+	if def.has("pop"):
+		out.append(_row("home", "%d/%d" % [b.res, beds(b)], "", "tip_beds"))
+	if def.has("store"):
+		out.append(_row("box", "+%d" % int((def["store"] as Array)[b.lvl]), "", "tip_store"))
+	if def.has("troops"):
+		out.append(_row("shield", "%d/%d" % [troops, troop_cap], "", "tip_troops"))
+		out.append(_row("keris", "%d/%d" % [armed, troops], "", "tip_armed"))
+	if b.id == "istana":
+		out.append(_row("coin", _per_min(tax_rate()), "", "tip_tax"))
+		if homeless > 0:
+			out.append(_row("home", "-%d" % homeless, "bad", "tip_homeless"))
+	# what it makes, what reaches the stores, what waits here
+	var r := out_res(b)
+	if r != "":
+		if def.has("cycle"):
+			out.append(_row(r, _per_min(float(rate(b).get(r, 0.0))), "", "tip_rate"))
+		else:
+			out.append(_row(r, _num(batch(b)), "", "tip_load"))
+		out.append(_row("cart", _per_min(arrives(b)), "warn" if is_far(b) else "", "tip_arrives"))
+		if def.has("cycle"):
+			var full := stock_of(b) >= stock_cap(b) - 0.01
+			out.append(_row("box", "%d/%d" % [int(stock_of(b)), int(round(stock_cap(b)))], "warn" if full else "", "tip_stock"))
+		if b.del_avg >= 0.0 and b.workers > 0:
+			out.append(_row("clock", _per_min(b.del_avg), "", "tip_day_avg"))
+	elif b.id == "pemburu":
+		out.append(_row("daging", _per_min(day_rate(b)), "", "tip_day_avg"))
+	# ingredients: in stock here / needed for one batch
+	for k: String in def.get("in", {}):
+		var need := float(def["in"][k])
+		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(need)], "bad" if stock_of(b, k) < need - 0.01 else "", "tip_in"))
+	var any: Dictionary = def.get("any", {})
+	for k: String in any:
+		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(any[k])], "bad" if _any_pick(b) == "" else "", "tip_any"))
+	for k: String in def.get("keep", {}):
+		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(round(stock_cap(b, k)))], "warn" if stock_of(b, k) < 1.0 else "", "tip_keep"))
+	if def.has("sell"):
+		var abroad: bool = def.get("abroad", false)
+		for k: String in def["sell"]:
+			out.append(_row(k, str(int(stock_of(b, k))), "", "tip_sell_abroad" if abroad else "tip_sell"))
+	if b.id == "warung" or (def.has("sell") and not def.get("abroad", false)):
+		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_sold"))
+	# services: how many villagers this building looks after, and how many of the villagers are covered in all
+	for n: String in def.get("serve", {}):
+		var open := 1.0 if b.slots <= 0 else float(b.workers) / maxi(1, b.slots)
+		out.append(_row(D.NEED_ICON[n], str(int(D.serve(b.id, n, b.lvl) * open)), "", "tip_serve_" + n))
+		out.append(_row("people", "%d/%d" % [mini(pop, int(float(svc.get(n, 0.0)))), pop], "good" if float(svc.get(n, 0.0)) >= pop else "warn", "tip_cover"))
+	if agents != null and agents.places(b) > 0:
+		out.append(_row("moon" if not def.has("keep") else "sad", "%d/%d" % [agents.guests(b), agents.places(b)], "", "tip_patients" if def.has("keep") else "tip_guests"))
+	# a place of worship: its people, what it gives, harmony
+	if def.has("faith"):
+		var c: String = def["faith"]
+		out.append(_row("c_" + c, str(int(comm.get(c, 0))), "", "tip_faithful"))
+		var e := D.effects(b.id, b.lvl)
+		for k: String in e:
+			out.append(_row(FX_ICON[k], "+%d" % int(e[k]) if k == "seri" else "+%d%%" % int(round(float(e[k]) * 100.0)), "good", "tip_fx_" + k))
+		out.append(_row("heart", "%d/5" % harmony, "good" if harmony >= 3 else "", "tip_harmony"))
+	if def.get("rest", false):
+		out.append(_row("faith", "+%d%%" % int(D.FAITH_REST * 100.0), "good", "tip_rest"))
+	if def.has("seri") and int(def["seri"]) > 0:
+		out.append(_row("star", "+%d" % (int(def["seri"]) * b.lvl), "", "tip_seri"))
+	if b.boost > 0.0:
+		out.append(_row("up", "+%d%%" % int(round(b.boost * 100.0)), "good", "tip_boosted"))
+	match b.id:
+		"perigi": out.append(_row("up", "+%d%%" % (5 + 5 * b.lvl), "", "tip_boost"))
+		"menara": out.append(_row("shield", "%d" % (5 + 4 * b.lvl), "", "tip_tower"))
+		"jalan": out.append(_row("road", "×%.1f" % float(D.ROAD_SPEED[b.lvl]), "", "tip_road"))
+		"pelabuhan": out.append(_row("coin", "×%d" % (2 + b.lvl), "", "tip_deals"))
+	return out
+
+## The town overview: happiness, the six needs, harmony, food, sickness, and the people by community.
+func town_rows() -> Array:
+	var out: Array = []
+	out.append(_row("smile" if happy >= 50.0 else "sad", str(int(round(happy))), _tone(happy / 100.0), "tip_happy"))
+	for n: String in D.NEEDS:
+		var v := float(needs.get(n, 0.0))
+		out.append(_row(D.NEED_ICON[n], "%d%%" % int(round(v * 100.0)), _tone(v), "tip_need_" + n))
+	out.append(_row("heart", "%d/5" % harmony, "good" if harmony >= 3 else "", "tip_harmony"))
+	var fd := food_days()
+	if hungry:
+		out.append(_row("food", "0", "bad", "tip_food_days"))
+	elif fd >= 99.0:
+		out.append(_row("food", L.t("st_plenty"), "good", "tip_food_days"))
+	else:
+		out.append(_row("food", L.t("u_days", ["%.1f" % fd]), "bad" if fd < D.FOOD_WARN_DAYS else ("warn" if fd < 1.5 else ""), "tip_food_days"))
+	if sick > 0:
+		out.append(_row("health", str(sick), "warn", "tip_sick"))
+	out.append(_row("people", "%d/%d" % [pop, pop_cap], "bad" if homeless > 0 else "", "tip_pop"))
+	for c: String in D.COMM:
+		if int(comm.get(c, 0)) > 0:
+			out.append(_row("c_" + c, str(int(comm[c])), "", "tip_c_" + c))
+	return out
