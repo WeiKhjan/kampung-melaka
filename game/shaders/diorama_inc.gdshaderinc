@@ -61,7 +61,7 @@ void fragment() {
 		float along = dot(sv, see_dir);
 		float off = length(sv - see_dir * along);
 		// what stands nearer than they do, but never the floor they stand on
-		float in_front = smoothstep(0.13, 0.22, along) * smoothstep(-0.27, -0.2, sv.y);
+		float in_front = smoothstep(0.28, 0.34, along) * smoothstep(-0.215, -0.2, sv.y);
 		float open = (1.0 - smoothstep(see_at.w * 0.92, see_at.w, off)) * in_front;
 		// a fine even grain (interleaved gradient noise) instead of a visible grid
 		float grain = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
@@ -423,15 +423,6 @@ void fragment() {
 #ifdef SEE_HOLE
 	c *= brim;
 	em *= brim;
-#ifndef DIORAMA_LEAF
-	if (!FRONT_FACING) {   // the inside of walls and roofs, seen through the window: bare boards in the half-dark
-		float board = 0.8 + 0.2 * step(0.12, fract((v_wp.x + v_wp.z + v_wp.y * 0.4) * 5.0));
-		c = mix(vec3(0.15, 0.1, 0.065), c * 0.45, 0.35) * board;
-		em = vec3(0.05, 0.026, 0.01) * night_glow * board;
-		n = n0;
-		shine = 0.0;
-	}
-#endif
 #endif
 	NORMAL = n;
 	ALBEDO = c;

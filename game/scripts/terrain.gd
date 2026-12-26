@@ -1100,7 +1100,7 @@ static func heavy_kind(kname: String) -> bool:
 var _woods := {}          # MultiMesh -> [full mesh, mesh for the far view or null, has a window in it]
 var _names := {}          # MultiMesh -> kind of plant (for --weigh)
 var _far := false
-static var _see := {}     # mesh -> its copy in the windowed materials (MB.mat_*_see)
+var _see := {}         # mesh -> its copy in the windowed materials (MB.mat_*_see)
 
 func _dress(mm: MultiMesh) -> void:
 	var e: Array = _woods[mm]
@@ -1110,7 +1110,7 @@ func _dress(mm: MultiMesh) -> void:
 	if mm.mesh != m:
 		mm.mesh = m
 
-static func see_mesh(m: ArrayMesh) -> ArrayMesh:
+func see_mesh(m: ArrayMesh) -> ArrayMesh:
 	if not _see.has(m):
 		if _see.size() > 40:
 			_see.clear()

@@ -654,7 +654,7 @@ func open_ground(w: int, d: int, near: Vector2, key := "") -> Venue:
 				if not free_at(Vector2(i + q % w + 0.5, j + q / w + 0.5)):
 					s += 6.0
 				else:
-					s += hidden(i + q % w, j + q / w) * 4.0 / (w * d)
+					s += hidden(i + q % w, j + q / w) * 9.0 / (w * d)
 					if g.occ.has(Vector2i(i + q % w, j + q / w)):
 						s += 0.3
 				if s >= bs:
@@ -1091,7 +1091,7 @@ func _decorate(id: String) -> void:
 		piv.position = Vector3(b.i + b.w() * 0.5, 0, b.j + b.d() * 0.5)
 		piv.rotation.y = b.rot
 		var m := MeshInstance3D.new()
-		m.mesh = ModelsStage.decor_mesh(kind, b.w(), b.d())
+		m.mesh = ModelsStage.decor_mesh(kind, b.w(), 2.05 if b.id == "balai" else float(b.d()))   # at the hall behind the dancers, not before them
 		m.position = Vector3(-b.w() * 0.5, 0, -b.d() * 0.5)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		piv.add_child(m)
