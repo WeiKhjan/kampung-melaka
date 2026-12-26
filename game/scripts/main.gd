@@ -103,9 +103,38 @@ func _ready() -> void:
 		RenderingServer.render_loop_enabled = true
 		for k in 5:
 			await RenderingServer.frame_post_draw
+		_follow_now()
 		get_viewport().get_texture().get_image().save_png(arg("shot"))
+		# --frames=N --every=S: a film strip of the same view (shot_1.png ...), optionally --follow=<building id> a worker
+		for k in int(arg("frames", "0")):
+			RenderingServer.render_loop_enabled = false
+			await get_tree().create_timer(float(arg("every", "0.5")), true, false, true).timeout
+			_follow_now()
+			RenderingServer.render_loop_enabled = true
+			for q in 3:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(arg("shot").replace(".png", "_%d.png" % (k + 1)))
 		print("STATE ", Demo.state(self))
 		get_tree().quit()
+
+var _followed: Agents.Unit
+## Review: keeps the camera on one villager — the first who works at the building id given by --follow (or "any").
+func _follow_now() -> void:
+	var want := arg("follow")
+	if want == "":
+		return
+	if _followed == null or not is_instance_valid(_followed.node):
+		var skip := int(arg("nth", "0"))
+		for u: Agents.Unit in game.agents.folk:
+			if u.node.visible and (want == "any" or (u.work != null and u.work.id == want)):
+				_followed = u
+				skip -= 1
+				if skip < 0:
+					break
+	if _followed != null:
+		var at := _followed.node.global_position
+		rig.target = Vector3(at.x, 0, at.z)
+		rig._has_goal = false
 
 ## Once per device: if the first seconds of play run slowly on fine graphics, switch to the smooth setting.
 func _speed_check(dt: float) -> void:
@@ -237,7 +266,7 @@ func _on_tap(sp: Vector2) -> void:
 	var b: Game.Bld = game.occ.get(t, null)
 	if b == null:
 		# tall buildings cover the tiles behind them: try where the tap would hit at roof height
-		var p2 := p + CamRig.DIR.normalized() * (0.9 / CamRig.DIR.normalized().y)
+		var p2 := p + rig.dir() * (0.9 / rig.dir().y)
 		var t2 := Vector2i(int(floor(p2.x)), int(floor(p2.z)))
 		var b2: Game.Bld = game.occ.get(t2, null)
 		if b2 != null and b2.id not in ["jalan", "sawah", "taman"]:
