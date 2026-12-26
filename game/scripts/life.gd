@@ -54,7 +54,7 @@ const WORK := {
 	"kebun": [
 		["pick 16 1.6,1.72 f115", "wipe_brow 3.6", "pick 8 1.95,1.72 f115", "winnow 8.1 2.35,1.75 f40 go=carry load=cargo_rempah", "idle 3"],
 		["water_plants 10.4 0.22,1.75 f60", "pick 8 0.3,1.7 f118", "idle 4", "winnow 8.1 2.1,1.75 f50", "wipe_brow 3.6"],
-		["pick 8 1.8,1.68 f115", "talk 3.6 f60", "pick 8 0.35,1.68 f120", "water_plants 10.4 0.2,1.78 f60"],
+		["pick 8 1.8,1.68 f115", "talk 3.6 f60", "winnow 8.1 1.2,1.85 f50", "water_plants 10.4 0.9,1.8 f60"],
 		["winnow 8.1 2.5,1.72 f45", "pick 8 1.7,1.75 f115", "look_up 5 f45"],
 	],
 	"kandang": [
@@ -77,8 +77,8 @@ const WORK := {
 	"ladang": [
 		["pick 16 0.55,1.68 f110", "wipe_brow 3.6", "pick 8 1.0,1.68 f110", "winnow 8.1 1.6,1.6 f45 go=carry load=cargo_cili", "idle 3"],
 		["water_plants 10.4 0.3,1.72 f70", "work 7.5 1.15,1.7 f55 r=hoe", "wipe_brow 3.6", "pick 8 1.5,1.68 f115"],
-		["work 7.5 0.8,1.72 f60 r=hoe", "talk 3.6 f50", "pick 8 0.4,1.68 f110", "look_up 5 f45"],
-		["winnow 8.1 1.75,1.75 f45", "pick 8 1.3,1.75 f115", "drink 4.2 f40"],
+		["work 7.5 0.8,1.72 f60 r=hoe", "talk 3.6 f50", "water_plants 5.2 0.4,1.75 f70", "look_up 5 f45"],
+		["winnow 8.1 1.75,1.75 f45", "work 7.5 1.4,1.8 f60 r=hoe", "drink 4.2 f40"],
 	],
 	"balak": [   # the yard: what woodcutters do while nothing stands ready to be felled
 		["saw_log 12 1.0,1.6 f60", "wipe_brow 3.6", "split_wood 11.4 1.4,1.75 f40", "drink 4.2"],
@@ -95,7 +95,7 @@ const WORK := {
 	"kedai": [
 		["sell 16 1.42,1.45,0.08 f90", "wave 3.2 f70", "count 12 1.4,1.05,0.08 f80", "haggle_sell 9 1.42,1.45,0.08 f80", "drink 4.2"],
 		["sweep 9.6 1.95,1.2 f60", "haggle_sell 9 1.45,1.9,0.08 f90", "sell 8", "idle 4", "talk 4.8 f60"],
-		["count 12 1.42,2.15,0.08 f80", "swat 5", "sell 8 1.42,2.1,0.08 f90", "yawn_stretch 6"],
+		["count 12 1.42,2.15,0.08 f80", "swat 5", "sell 8 1.42,2.25,0.08 f90", "yawn_stretch 6"],
 		["haggle_sell 9 1.45,0.65,0.08 f80", "sweep 6.4 1.95,0.7 f50", "sell 8 1.45,0.75,0.08 f90"],
 	],
 	"tukang": [
@@ -130,7 +130,7 @@ const WORK := {
 	],
 	"chetti": [
 		["count 18 0.83,1.13,0.14 f0", "talk 4.8 f30", "sell 16 1.42,1.72 f45", "count 6 0.83,1.13,0.14 f0", "drink 4.2"],
-		["haggle_sell 9 1.45,1.8 f40", "count 12", "idle 3", "sell 8"],
+		["haggle_sell 9 1.05,1.85 f40", "count 12", "idle 3", "sell 8"],
 		["idle 4 0.4,1.9 f40", "sweep 8 0.5,1.95 f60", "talk 4.8 f70"],
 	],
 	"warung": [
@@ -153,7 +153,7 @@ const WORK := {
 	"hospital@3": [
 		["heal 10 1.56,1.0,0.3 f0 prop=none need=@guest", "talk 4.8 1.56,1.0,0.3 f30", "pestle 14 f20", "idle 3"],
 		["hang 15 0.55,2.62 f20", "wash 16 0.6,2.95 f40", "stir 8 0.5,2.8 f45", "wipe_brow 3.6 f45"],
-		["pestle 14 2.62,0.8,0.3 f0", "idle 4", "talk 4.8 f40"],
+		["pestle 14 2.5,2.9 f45", "idle 4", "fan_fire 9 2.4,2.95 f30", "talk 4.8 f40"],
 		["sweep 9.6 1.35,3.0 f60", "wash 16 1.5,3.02 f30", "wipe_brow 3.6"],
 	],
 	"sekolah": [
@@ -323,7 +323,27 @@ static func work(id: String, lvl: int, slot: int) -> Array:
 		return _read("none", ["idle 6"])
 	var l: Array = WORK[key]
 	var s := slot % l.size()
-	return _read("%s/%d" % [key, s], l[s])
+	if raw:
+		return _read("%s/%d" % [key, s], l[s])
+	var own := "%s@%d/%d" % [id, lvl, s]
+	if not _cache.has(own):
+		var out: Array = []
+		var y := 0.0
+		for k in (l[s] as Array).size():
+			var b := beat(l[s][k])
+			if LifeSpots.AT.has("%s/%d" % [own, k]):
+				var v: Vector3 = LifeSpots.AT["%s/%d" % [own, k]]
+				b.x = v.x
+				b.y = v.y
+				b.z = v.z
+			if b.here:
+				b.y = y
+			y = b.y
+			out.append(b)
+		_cache[own] = out
+	return _cache[own]
+
+static var raw := false      # the audit wants the places as they are written
 
 static func idle(why: String, slot: int) -> Array:
 	var key := why if IDLE.has(why) else ""
@@ -373,7 +393,7 @@ static func name_of(comm: String, fem: bool, n: int) -> String:
 
 ## animation -> language key.
 const DOING := {
-	"plant": "do_plant", "harvest": "do_harvest", "thresh": "do_thresh", "winnow": "do_winnow", "pound": "do_pound", "pound2": "do_pound", "sow": "do_sow",
+	"work": "do_hoe", "plant": "do_plant", "harvest": "do_harvest", "thresh": "do_thresh", "winnow": "do_winnow", "pound": "do_pound", "pound2": "do_pound", "sow": "do_sow",
 	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
 	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "forge": "do_forge", "polish": "do_polish",
 	"weave": "do_weave", "batik": "do_weave", "carve": "do_carve", "pot": "do_pot", "grind": "do_grind", "pestle": "do_grind", "stir": "do_cook", "chop_food": "do_cook", "serve": "do_serve",

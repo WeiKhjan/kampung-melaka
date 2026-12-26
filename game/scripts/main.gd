@@ -130,6 +130,10 @@ func _ready() -> void:
 		if arg("noui") != "":
 			ui.visible = false
 			walk.visible = false
+		if arg("audit") != "" or arg("plan") != "":
+			Review.audit(self)
+			get_tree().quit()
+			return
 		if arg("bench") != "":
 			await Review.bench(self, float(arg("bench")))
 			get_tree().quit()

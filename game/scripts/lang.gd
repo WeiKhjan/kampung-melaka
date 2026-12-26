@@ -489,6 +489,7 @@ const T := {
 	"act_join": ["加入", "Join", "Sertai"],
 	"act_pet": ["摸猫", "Pet", "Belai"],
 	"do_plant": ["插秧", "Planting", "Menanam"],
+	"do_hoe": ["锄地", "Hoeing", "Mencangkul"],
 	"do_harvest": ["收割", "Reaping", "Menuai"],
 	"do_thresh": ["打谷", "Threshing", "Membanting padi"],
 	"do_winnow": ["筛谷", "Winnowing", "Menampi"],

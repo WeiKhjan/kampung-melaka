@@ -621,6 +621,7 @@ func _tick(dt: float) -> void:
 	_zz(dt, asleep)
 	clock += dt
 	_survey(dt)
+	_rice(dt)
 	var ill := 0
 	for u in folk:
 		if u.ill > 0.0:
@@ -702,6 +703,33 @@ func _survey(dt: float) -> void:
 		u.off = u.off.move_toward(push.limit_length(0.24), dt * 0.7)
 		if clock > u.glance:
 			_look_about(u)
+
+var _rice_t := 0.0
+var _parted := {}                # fields whose rice has been parted round the people in it
+
+## Close to the camera the rice bends aside for the people in it.
+func _rice(dt: float) -> void:
+	_rice_t -= dt
+	if _rice_t > 0.0 or HEADLESS:
+		return
+	_rice_t = 0.12
+	for b: Game.Bld in _parted.keys():
+		if _near_r < 0.0 or not g.blds.has(b) or Vector2(b.i + 1.5, b.j + 1.5).distance_squared_to(_near_at) > _near_r + 9.0:
+			if g.blds.has(b):
+				g.part_rice(b, PackedVector2Array())
+			_parted.erase(b)
+	if _near_r < 0.0:
+		return
+	for b in g.blds:
+		if b.id != "sawah" or Vector2(b.i + 1.5, b.j + 1.5).distance_squared_to(_near_at) > _near_r + 9.0:
+			continue
+		var who := PackedVector2Array()
+		for u in _crowd:
+			if u.pos.x > b.i - 0.3 and u.pos.x < b.i + 3.3 and u.pos.y > b.j - 0.3 and u.pos.y < b.j + 3.3:
+				who.append(u.pos.snappedf(0.04))
+		if _parted.get(b) != who or b.rice_stage != int(b.prog * 12.0):
+			_parted[b] = who
+			g.part_rice(b, who)
 
 const STEADY := ["work", "ev_at", "ill_at", "post", "chore", "chop", "yard", "sleep", "play", "tag", "school", "led", "lodge"]
 const HAILING := ["stroll", "to_work", "ev_walk", "ev_out", "home", "idle", "rest", "go", "to_tree"]
@@ -1464,7 +1492,7 @@ func _stand_by(t: Vector2i, st: Vector2i, slot: int) -> Vector2:
 	var tr := _trunk(t, from + Vector2(((slot % 3) - 1) * 0.4, 0))
 	var d := Vector2(st - t)
 	var side := Vector2(0.94, -0.35) if d.x > 0 else (Vector2(-0.35, 0.94) if d.y > 0 else (Vector2(-0.94, 0.35) if d.x < 0 else Vector2(0.35, -0.94)))
-	return tr + side.rotated((slot % 3) * 0.5) * 0.36
+	return tr + side.rotated((slot % 3) * 1.0) * 0.38
 
 ## Villagers without a job stroll about the kampung, rest, or stop to chat with one another.
 func _idler(u: Unit, dt: float) -> void:

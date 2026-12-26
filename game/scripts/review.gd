@@ -258,3 +258,112 @@ static func film(m: Node, who: String) -> void:
 		if m.arg("say") != "":
 			print("  ", k, " ", u.state, " ", u.anim, " ", L.t(Life.doing(u)), " ", u.pos, " lift %.2f" % u.lift)
 	out.save_png(m.arg("shot"))
+
+## Things done with one's own props or none, which can be done a step to the side as well.
+const LOOSE := ["wipe_brow", "sweep", "winnow", "pan", "smelt", "cast_tin", "carve", "polish", "split_wood", "saw_log", "grind", "brew", "stir", "fan_fire", "wash", "water_plants",
+	"feed", "squat", "talk", "pestle", "count", "chop_food", "tarik", "forge", "mine", "work", "plant", "harvest", "sow", "thresh", "net_mend", "study", "hang", "idle", "drink", "look_up"]
+const NO_PROP := ["wipe_brow", "sweep", "winnow", "feed", "squat", "talk", "pestle", "idle", "drink", "look_up", "polish", "tarik"]
+
+static func _ok(gr: Solid.Grid, x: float, z: float, y: float, body: float) -> float:
+	var f := Solid.floor_at(gr, x, z, y + 0.03, 0.09)
+	if f < 0.0 or absf(f - y) > 0.12:
+		return -1.0
+	for o: Vector2 in [Vector2(body, 0), Vector2(-body, 0), Vector2(0, body), Vector2(0, -body)]:
+		var e := Solid.floor_at(gr, x + o.x, z + o.y, y + 0.03, 0.09)
+		if e < 0.0 or absf(e - f) > 0.09:
+			return -1.0
+	return f
+
+## --audit=1: every worker's place against the model of the building: is there a floor at that height, is the figure hidden from the
+## close camera by the house itself, do two workers ever stand closer than a body's width. Whatever is not at home where the
+## routine puts it is moved a step aside, and the result is written to scripts/life_spots.gd (run it again after a model or a
+## routine has changed). --plan=<id>[@lvl] prints the floor plan instead.
+static func audit(m: Node) -> void:
+	var dir := Vector3(1.0, 0.6, 1.0).normalized()
+	var plan: String = m.arg("plan")
+	var lines: Array[String] = []
+	Life.raw = true
+	for id: String in Life.WORK:
+		if "@" in id or (plan != "" and plan.get_slice("@", 0) != id):
+			continue
+		for lvl in range(1, D.max_lvl(id) + 1):
+			if plan != "" and "@" in plan and int(plan.get_slice("@", 1)) != lvl:
+				continue
+			var b := Game.Bld.new()
+			b.id = id
+			b.lvl = lvl
+			b.mesh = MeshInstance3D.new()
+			b.mesh.mesh = Models.mesh(id, lvl, 0)
+			var gr := Solid.of(b)
+			while not gr.ready:
+				Solid.work(50.0)
+			if plan != "":
+				print("%s@%d  floor in tenths (. ground, # blocked, letters = hidden from the camera), 0.1 apart, z down" % [id, lvl])
+				for z in gr.h:
+					var line := "%4.1f " % (z * 0.1)
+					for x in gr.w:
+						var f := Solid.floor_at(gr, x * 0.1 + 0.05, z * 0.1 + 0.05, 0.4, 0.3)
+						var c := "#" if f < 0.0 else ("." if f < 0.05 else str(int(round(f * 10.0))))
+						if f >= 0.0 and Solid.hides(gr, x * 0.1 + 0.05, z * 0.1 + 0.05, f, dir):
+							c = "o" if f < 0.05 else char(97 + int(round(f * 10.0)))
+						line += c
+					print(line)
+				continue
+			var taken: Array = []   # [slot, place, season, front]
+			for s in D.slots(id, lvl):
+				var l := Life.work(id, lvl, s)
+				for k in l.size():
+					var q: Life.Beat = l[k]
+					if q.here or (q.need != "" and q.need[0] != "@"):
+						continue
+					var front := Vector2(sin(q.face), cos(q.face)) * (0.0 if q.anim in NO_PROP else 0.24)
+					var best := Vector3.INF
+					var cost := 1e9
+					var loose := q.anim in LOOSE and not (q.y > 0.1 and id != "jeti")
+					var n := 14 if loose else 0
+					for dz in range(-n, n + 1):
+						for dx in range(-n, n + 1):
+							var x := q.x + dx * 0.05
+							var z := q.z + dz * 0.05
+							if x < 0.12 or z < 0.12 or x > b.w() - 0.12 or z > b.d() + (0.8 if id == "jeti" else -0.02):
+								continue
+							var f := _ok(gr, x, z, q.y, 0.07)
+							var c := sqrt(dx * dx + dz * dz) * 0.05
+							if f < 0.0:
+								c += 2.0
+							if f >= 0.0 and front != Vector2.ZERO and z + front.y < b.d() and _ok(gr, x + front.x, z + front.y, q.y, 0.05) < 0.0:
+								c += 0.7
+							if id == "jeti" and f < 0.1:
+								c += 5.0
+							if absf(f - q.y) > 0.04 and f >= 0.0:
+								c += 0.6
+							if Solid.hides(gr, x, z, maxf(f, q.y), dir):
+								c += 1.0
+							for e: Array in taken:
+								if e[0] == s or not (q.at == "" or e[2] == "" or e[2] == q.at):
+									continue
+								var d: float = (e[1] as Vector2).distance_to(Vector2(x, z))
+								if d < 0.36:
+									c += (0.36 - d) * 4.0
+								d = (e[3] as Vector2).distance_to(Vector2(x, z))
+								if d < 0.24:
+									c += (0.24 - d) * 3.0
+								d = (e[1] as Vector2).distance_to(Vector2(x, z) + front)
+								if d < 0.24:
+									c += (0.24 - d) * 3.0
+							if c < cost:
+								cost = c
+								best = Vector3(x, f if f >= 0.0 else q.y, z)
+					if best == Vector3.INF:
+						best = Vector3(q.x, q.y, q.z)
+					taken.append([s, Vector2(best.x, best.z), q.at, Vector2(best.x, best.z) + front])
+					if best.distance_to(Vector3(q.x, q.y, q.z)) > 0.015:
+						lines.append('\t"%s@%d/%d/%d": Vector3(%.2f, %.2f, %.2f),' % [id, lvl, s, k, best.x, best.y, best.z])
+					if cost > 0.9:
+						print("  still bad: %s@%d #%d %s %.2f,%.2f -> %s  cost %.2f" % [id, lvl, s, q.anim, q.x, q.z, best, cost])
+	Life.raw = false
+	if plan == "":
+		var f := FileAccess.open("res://scripts/life_spots.gd", FileAccess.WRITE)
+		f.store_string("class_name LifeSpots\nextends RefCounted\n## Made by --audit=1 (see Review.audit): where a beat of a working routine really takes place at one level of a building, when the place\n## in Life.WORK is taken, blocked or out of sight there. \"<id>@<level>/<worker>/<beat>\": (x, height, z).\nconst AT := {\n" + "\n".join(lines) + "\n}\n")
+		f.close()
+		print("moved ", lines.size())

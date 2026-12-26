@@ -149,6 +149,7 @@ func _process(dt_: float) -> void:
 		if mode != "":
 			close()
 	_duck(dt)
+	_open_up(dt)
 	if mode == "":
 		card.visible = false
 		acts.visible = false
@@ -186,8 +187,9 @@ func _place() -> void:
 	if mode != "walk" and ui.bar.visible:
 		y = ui.bar.position.y - card.size.y - 8.0
 	card.position = Vector2((s.x - card.size.x) * 0.5, y)
-	if mode == "walk":   # out of the way of the thumbs: at the top
+	if mode == "walk" and s.x < s.y * 1.2:   # out of the way of the thumbs: at the top on a narrow screen
 		card.position = Vector2((s.x - card.size.x) * 0.5, ui._top_bottom + 8.0)
+		ui.toasts.position.y = card.position.y + card.size.y + 6.0
 	acts.reset_size()
 	acts.position = Vector2(s.x - acts.size.x - 14.0, s.y - acts.size.y - 16.0 - ui._inset_b)
 	card.visible = not ui.hidden and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
@@ -249,7 +251,7 @@ func _duck(dt: float) -> void:
 			var p0 := who.pos
 			var y0 := who.sl
 			for b in g.blds:
-				if b.id in ["jalan", "sawah", "pelita", "kelapa"] or b.mesh == null or b.mesh.mesh == null:
+				if b.id in ["jalan", "sawah", "pelita"] or b.mesh == null or b.mesh.mesh == null:
 					continue
 				var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 				if c.distance_squared_to(p0) > 49.0:
@@ -286,6 +288,44 @@ static func _enter(r: Rect2, p: Vector2, d: Vector2) -> float:
 		t0 = maxf(t0, minf(lo, hi))
 		t1 = minf(t1, maxf(lo, hi))
 	return t0 if t0 < t1 else -1.0
+
+var _open_b: Game.Bld        # the building we are in, with its roof off
+var _open_y := 0.0
+var _open_t := 0.0
+
+## Inside a building, behind a wall or under a roof: the upper part of the house comes off for as long as that is so.
+func _open_up(dt: float) -> void:
+	var u := who
+	var b: Game.Bld = null
+	if (mode == "follow" or mode == "walk") and u != null and u.node.visible and rig.zoom < 9.0:
+		b = g.occ.get(a._tile(u.pos))
+		if b != null and (b.id == "jalan" or b.id == "sawah" or b.mesh == null):
+			b = null
+	if b != null:
+		var l := local(b, u.pos)
+		var d := rig.dir()
+		var f := local(b, u.pos + Vector2(d.x, d.z)) - l
+		if Solid.hides(Solid.of(b), l.x, l.y, u.sl, Vector3(f.x, d.y, f.y)):
+			_open_t = 0.8
+			var y := snappedf(u.lift + 0.3, 0.1)
+			if b != _open_b or absf(y - _open_y) > 0.05:
+				var m := Solid.low(b, y)
+				if m != null:
+					_shut()
+					_open_b = b
+					_open_y = y
+					b.mesh.mesh = m
+		elif b == _open_b:
+			_open_t -= dt
+			if _open_t <= 0.0:
+				_shut()
+	if _open_b != null and b != _open_b:
+		_shut()
+
+func _shut() -> void:
+	if _open_b != null and _open_b.mesh != null and is_instance_valid(_open_b.mesh):
+		_open_b.mesh.mesh = Models.mesh(_open_b.id, _open_b.lvl, _open_b.variant)
+	_open_b = null
 
 # ---------- on foot ----------
 
@@ -357,6 +397,10 @@ func stand(q: Vector2, y: float) -> float:
 		return -1.0
 	var t := a._tile(q)
 	var b: Game.Bld = g.occ.get(t)
+	if b == null and g.terrain.tile(t.x, t.y) == Terrain.WATER:   # the far end of a pier
+		b = g.occ.get(t - Vector2i(0, 1))
+		if b == null or not (b.id in Solid.ON_WATER):
+			return -1.0
 	if b == null or b.id == "jalan" or b.id == "sawah":
 		if not g.terrain.walkable(t.x, t.y):
 			return -1.0
@@ -365,7 +409,12 @@ func stand(q: Vector2, y: float) -> float:
 		return 0.0
 	var l := local(b, q)
 	var wet := g.terrain.tile(t.x, t.y) == Terrain.WATER
-	return Solid.floor_at(Solid.of(b), l.x, l.y, y, 0.3 if b.id in ["jeti", "pelabuhan"] else Solid.STEP, wet)
+	var up := Solid.STEP
+	if b.id == "jeti" or b.id == "pelabuhan":
+		up = 0.3
+	elif b.id.begins_with("kubur"):
+		up = 0.05   # nobody steps on a grave
+	return Solid.floor_at(Solid.of(b), l.x, l.y, y, up, wet)
 
 ## A point of the map in a building's own frame.
 func local(b: Game.Bld, q: Vector2) -> Vector2:
