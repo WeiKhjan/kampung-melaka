@@ -54,6 +54,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"kelapa": _h_kelapa(b, lvl, rng)
 		"taman": _taman(b, rng)
 		"jalan": _h_jalan(b, lvl)
+		"balai": ModelsHall.balai(b, lvl)
 		"tabib": ModelsTown.tabib(b, lvl)
 		"hospital": ModelsTown.hospital(b, lvl)
 		"sekolah": ModelsTown.sekolah(b, lvl)

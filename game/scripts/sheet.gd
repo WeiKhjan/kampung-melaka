@@ -8,7 +8,7 @@ extends RefCounted
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
 
 ## Footprints of buildings that are not in the data table yet.
-const FOOT := {"kaamatan": [3, 3], "lihing": [2, 2], "gawai": [3, 3], "rumah_panjang": [4, 2]}
+const FOOT := {"kaamatan": [3, 3], "lihing": [2, 2], "gawai": [3, 3], "rumah_panjang": [4, 2], "balai": [4, 4]}
 
 static func tris(m: Mesh) -> int:
 	var n := 0
