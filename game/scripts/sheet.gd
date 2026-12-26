@@ -3,6 +3,7 @@ extends RefCounted
 ## Review sheet for the art: lays models out in rows under the game's real light and camera angle and saves a picture.
 ##   --sheet="b:rumah,kedai;c:pendekar:0:silat,nyonya;a:harimau;p:coconut_palm;m:all" --shot=out.png [--t=0.3] [--zoom=N]
 ## Rows are separated by ';'. Items:  b:<building>[@level][#variant]  (no level = every level)   c:<kind>[:variant[:anim[:time[:heading]]]]
+##   d:<decor id>[#variant[/mask]]   d:all:<group>   d:scene:garden   d:scene:joins:<v>   d:scene:paths:<v>   (decoration catalogue, see ModelsDecor)
 ##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)
 ## --parts also prints the triangles of every child node (body, limbs, head...).
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
@@ -53,6 +54,80 @@ static func _swatches() -> MeshInstance3D:
 	b.cyl(0.12, 0.14, 1.1, cols.size() + 1.8, 0, 0, Color(0.52, 0.39, 0.26), MB.WOOD, 10)
 	b.lathe(PackedVector2Array([Vector2(0.1, 0), Vector2(0.28, 0.1), Vector2(0.3, 0.3), Vector2(0.08, 0.5), Vector2(0.14, 0.62)]), cols.size() + 2.5, 0, 0, Color(0.93, 0.76, 0.2), MB.GOLD, 16)
 	return b.instance()
+
+## Decoration pieces: "<id>" (every variant), "<id>#v", "<id>#v/mask", "all:<group>", or "scene:garden" / "scene:joins:v" / "scene:paths:v".
+static func _decor(it: String) -> Array:
+	var out: Array = []
+	if it.begins_with("scene:"):
+		return [_decor_scene(it.substr(6))]
+	var ids: Array = [it]
+	if it.begins_with("all:"):
+		ids = ModelsDecor.CATALOGUE.keys().filter(func(k: String) -> bool: return ModelsDecor.CATALOGUE[k]["group"] == it.get_slice(":", 1))
+	for one: String in ids:
+		var id := one.get_slice("#", 0)
+		var c: Dictionary = ModelsDecor.CATALOGUE[id]
+		var vs: Array = range(int(c["variants"]))
+		var mask := 0
+		if one.contains("#"):
+			vs = [int(one.get_slice("#", 1).get_slice("/", 0))]
+			mask = int(one.get_slice("/", 1)) if one.contains("/") else 0
+		for v: int in vs:
+			var mi := MeshInstance3D.new()
+			mi.mesh = Models.mesh(id, 1, ModelsDecor.pack(v, mask))
+			out.append([mi, float(c["w"]), float(c["d"]), "d:%s#%d/%d" % [id, v, mask]])
+	return out
+
+## Decoration laid out on a tile grid, with the neighbour masks worked out as the game would.
+static func _decor_scene(name: String) -> Array:
+	var root := Node3D.new()
+	var tiles := {}   # Vector2i -> [id, variant]
+	var size := Vector2i(10, 10)
+	if name.begins_with("joins") or name.begins_with("paths"):   # joins:<v>, paths:<v>: small courts with every kind of corner
+		var v := int(name.get_slice(":", 1))
+		size = Vector2i(5, 5)
+		for i in 5:
+			for j in 5:
+				if i in [0, 2, 4] or j in [0, 2, 4]:
+					tiles[Vector2i(i, j)] = ["pagar" if name.begins_with("joins") else "laluan", v]
+		if name.begins_with("joins"):
+			tiles[Vector2i(1, 4)] = ["gate", v]
+			tiles[Vector2i(4, 1)] = ["gate", v]
+			tiles.erase(Vector2i(2, 1))
+	else:
+		var plan := {
+			Vector2i(3, 2): ["rumah", 0], Vector2i(0, 0): ["pokok", 5], Vector2i(1, 1): ["pokok", 1], Vector2i(2, 1): ["pokok", 3], Vector2i(6, 1): ["pokok_hujan", 0],
+			Vector2i(0, 9): ["pokok", 0], Vector2i(1, 5): ["kolam_teratai", 0], Vector2i(1, 3): ["bangku", 2], Vector2i(1, 7): ["bunga", 1], Vector2i(2, 7): ["bunga", 0],
+			Vector2i(4, 5): ["lampu", 0], Vector2i(6, 5): ["bunga", 3], Vector2i(7, 5): ["bunga", 4], Vector2i(7, 7): ["kebun_mini", 1], Vector2i(6, 7): ["kebun_mini", 3],
+			Vector2i(4, 7): ["bunga", 2], Vector2i(7, 3): ["bunga", 5], Vector2i(9, 3): ["pokok", 6], Vector2i(9, 8): ["lampu", 1], Vector2i(4, 9): ["tiang_panji", 2],
+			Vector2i(6, 9): ["tugu_kancil", 0], Vector2i(9, 5): ["gerai", 0], Vector2i(2, 9): ["wau", 0], Vector2i(8, 9): ["bangku", 0], Vector2i(9, 6): ["sangkar_merbok", 0]}
+		for k in 9:
+			tiles[Vector2i(k, 8)] = ["pagar", 3 if k < 5 else 0]
+			tiles[Vector2i(8, k)] = ["pagar", 0]
+		tiles[Vector2i(5, 8)] = ["gate", 0]
+		for k in [4, 5, 6, 7, 9]:
+			tiles[Vector2i(5, k)] = ["laluan", 2]
+		for k in [3, 4]:
+			tiles[Vector2i(k, 4)] = ["laluan", 0]
+		tiles.merge(plan)
+	for at: Vector2i in tiles:
+		var id: String = tiles[at][0]
+		var v: int = tiles[at][1]
+		var set_ := ["pagar", "gate"] if id in ["pagar", "gate"] else (["laluan", "jalan", "gate"] if id in ["laluan", "jalan"] else [])
+		if not set_.is_empty():
+			var mask := 0
+			for q: Array in [[Vector2i(0, -1), 1], [Vector2i(1, 0), 2], [Vector2i(0, 1), 4], [Vector2i(-1, 0), 8]]:
+				var n: Vector2i = at + (q[0] as Vector2i)
+				if tiles.has(n) and tiles[n][0] in set_:
+					mask |= int(q[1])
+			v = ModelsDecor.pack(v, mask)
+		var mi := MeshInstance3D.new()
+		mi.mesh = Models.mesh(id, 1, v)
+		mi.position = Vector3(at.x, 0, at.y)
+		root.add_child(mi)
+	var shift := ((size.x + size.y) * 0.7071 * 0.8 + 2.6) * 0.5 - 2.4   # the sheet frames a single row a little below its middle
+	for n: Node3D in root.get_children():
+		n.position += Vector3(1, 0, 1).normalized() * shift
+	return [root, float(size.x), float(size.y), "d:scene:" + name]
 
 ## Builds the sheet under `root`; returns the bounding rectangle centre and the zoom that fits it.
 static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
@@ -106,6 +181,8 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 					var b := MB.new()
 					Callable(Props, it).call(b, rng)
 					items.append([b.instance(), 2.4, 2.4, "p:" + it, "centre"])
+				"d":   # d:<id>[#variant][/mask]   d:all:<group>   d:scene:<name>
+					items.append_array(_decor(it))
 				"m":
 					items.append([_swatches(), 21.0, 1.0, "m:all", "line"])
 				"x":
