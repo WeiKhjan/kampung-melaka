@@ -12,9 +12,10 @@ static func build(g: Game, id: String, i: int, j: int, lvl := 1, exact := false)
 		return _build_at(g, id, i, j, lvl)
 	# the lists below are written for the river mouth with its palace at (15, 8): they move with the palace, and
 	# where that tile is taken or cannot be built on, to the nearest free ground
+	# and they spread out from it by SPREAD, so that the town uses the room the larger land gives
 	var o: Array = Terrain.site()["istana"]
-	i += int(o[0]) - 15
-	j += int(o[1]) - 8
+	i = int(o[0]) + roundi((i - 15) * SPREAD)
+	j = int(o[1]) + roundi((j - 8) * SPREAD)
 	if Terrain.site_id > 0 or g.can_place(id, i, j) != "":
 		var t := near(g, id, i, j)
 		i = t.x
@@ -31,6 +32,9 @@ static func _build_at(g: Game, id: String, i: int, j: int, lvl: int) -> Game.Bld
 		b.lvl += 1
 	g._make_node(b)
 	return b
+
+const SPREAD := 1.5   # how far apart the listed buildings stand, compared with the 32-tile land they were written for
+static var gap := 1      # free tiles kept round a building when `airy` (the demo towns ask for two)
 
 ## Free spot for a building closest to (i, j).
 static func near(g: Game, id: String, i: int, j: int) -> Vector2i:
@@ -61,8 +65,6 @@ static func run(m: Node, kind: String) -> void:
 		for e: Array in [["rumah", 20, 12], ["rumah", 23, 9], ["rumah", 23, 12], ["sawah", 11, 9], ["sawah", 11, 13], ["balak", 12, 6], ["pemburu", 20, 6], ["gudang", 26, 9],
 				["perigi", 14, 12], ["kandang", 26, 12], ["kebun", 19, 15], ["gelanggang", 23, 15], ["menara", 27, 16], ["kedai", 15, 16], ["taman", 18, 13], ["pelita", 19, 12], ["pelita", 14, 14], ["kelapa", 22, 14]]:
 			build(g, e[0], e[1], e[2], lv)
-		for k in 4:
-			build(g, "jalan", 14 + k, 15)
 		_shore_demo(g, kind, lv)   # every site: the shore is found, not assumed
 		var ms := spot(g, "lombong")
 		if ms.x >= 0:
@@ -72,7 +74,8 @@ static func run(m: Node, kind: String) -> void:
 		if kind != "town":
 			town = ["balai", "pasar", "warung", "ladang", "hospital", "tabib", "sekolah", "masjid", "tokong", "kuil", "kaamatan", "gawai", "kubur", "kubur_cina", "rumah_panjang",
 				"tukang", "sinseh", "lihing", "chetti"]
-		airy = m.arg("airy") != "0"   # a lane or a strip of garden round each of them, as long as such ground is left
+		airy = m.arg("airy") != "0"   # a lane and a strip of garden round each of them, as long as such ground is left
+		gap = 2
 		for id: String in town:
 			put(g, id, lv)
 		g.troops = 3 if kind == "town" else 6
@@ -95,6 +98,7 @@ static func run(m: Node, kind: String) -> void:
 			build(g, "rumah", hs.x, hs.y, lv)
 		g.pop = mini(need, g.pop_cap)
 		airy = false
+		gap = 1
 	g.loading = false
 	g.recompute()
 	if kind != "start":
@@ -355,7 +359,7 @@ static func _spot(g: Game, id: String, near: Vector2, tight: int) -> Vector2i:
 	var sz := D.size(id)
 	var best := Vector2i(-1, -1)
 	var bd := 99999.0
-	var margin := 0 if (D.B[id]["cat"] == "decor" or id == "jalan" or tight == 2) else 1
+	var margin := 0 if (D.B[id]["cat"] == "decor" or id == "jalan" or tight == 2) else (gap if tight < 0 else 1)
 	var grid: bool = margin > 0 and tight >= 0 and not D.B[id].get("water", false) and not D.B[id].get("ore", false) and not D.B[id].get("fell", false)
 	var home := Vector2(ist.i + 2, ist.j + 4)
 	if near.x < 0.0:
