@@ -144,6 +144,8 @@ const MOODS := {
 ## Files that add animations. ADD YOURS HERE, one line each (wrapped in a lambda so that load order does not matter).
 static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsCore.install(),
+	func() -> void: AnimsWork.install(),
+	func() -> void: AnimsFest.install(),
 ]
 
 static var ANIMS := {}      # name -> spec
@@ -717,8 +719,9 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 			elif sp == HIPS:
 				v = qc.inverse() * (v - P_WAIST) + P_WAIST
 			v -= Vector3(s * P_SHOULDER.x, P_SHOULDER.y, 0)
-			var d := maxf(v.length(), 0.02)
-			v /= d
+			var vl := v.length()
+			v = v / vl if vl > 0.0001 else Vector3(0, -1, 0)   # a hand right on the shoulder still needs a direction
+			var d := maxf(vl, 0.02)
 			if d > _ARM_MAX:
 				ext = minf(d / _ARM_MAX, 1.45)
 				d = _ARM_MAX

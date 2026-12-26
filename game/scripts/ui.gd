@@ -1,6 +1,20 @@
 class_name UI
 extends CanvasLayer
 ## Everything on screen that is not the 3D world. Built in code so it reflows for portrait and landscape.
+##
+## The interface is icon-first: a small picture with a number or two short words, and the explanation one tap away.
+## What other code may use:
+##   icon(key, px)                 a picture for any key: resource id, building + level, "hero_<id>", or a Glyphs name
+##   chip(row)                     one {"icon", "text", "tone", "tip"} row as a chip (see below); chips(rows) for a row of them
+##   show_card(title, body, extra) a small popup card (descriptions, later the culture cards)
+##   bubble(text, at)              a one-sentence tip beside a control that goes away by itself
+##   toast(text, kind)             a short message at the top (0 note, 1 warning, 2 good news)
+##   place_extra                   an empty box in the placement bar, between cancel and confirm (for a rotate button)
+##
+## Rows. The game may provide `info_rows(b)`, `status_row(b)` and `town_rows()`; each row is a Dictionary
+##   {"icon": resource id or glyph name, "text": short text, "tone": "" | "good" | "warn" | "bad", "tip": lang.gd key}
+## (optional "tip_args": Array for a tip with %d in it). Until the game has them, the same rows are made here from
+## the figures the old panel showed (_fallback_rows, _fallback_status, _fallback_town).
 
 const INK := Color("3b2416")
 const PAPER := Color("f7ead0")
@@ -10,26 +24,50 @@ const MAROON := Color("8c2b22")
 const GOLD := Color("e6b33c")
 const JADE := Color("2f7d5f")
 const RED := Color("c63a2b")
+const CREAM := Color("fff3d6")
+const AMBER := Color("a8700c")
+# one set of sizes for everything
+const TOUCH := 44.0          # smallest thing meant to be pressed
+const R_PANEL := 16          # corner radius of panels...
+const R_BTN := 12            # ...buttons and cards...
+const R_CHIP := 10           # ...and chips
+const GAP := 8
+const F_S := 15              # small print
+const F_M := 18              # chips, body text
+const F_L := 22              # titles
+const TONE_FG := {"": Color("3b2416"), "good": Color("1f6b4f"), "warn": Color("8a5a06"), "bad": Color("b02a1c")}
+const TONE_BG := {"": Color("ecd9b0"), "good": Color("d3ebd6"), "warn": Color("fbe5a8"), "bad": Color("f7cdc1")}
+const CAT_ICON := {"basic": "basic", "food": "food", "trade": "trade", "guard": "shield", "faith": "faith", "town": "town", "decor": "decor"}
+const HERO_ICON := {"timah": "padi", "jaafar": "daging", "awang": "hit", "meilan": "emas", "nakhoda": "trade", "laksamana": "heart"}
 
 var g: Game
+var src: Object              # who is asked for rows: the game, or sample rows (--ui=contract:...)
 var rig: CamRig
 var thumbs: Thumbs
 var main: Node
 
 var root: Control
-var top: PanelContainer
-var chips := {}
+var hud: Control                 # everything the hide button hides
+var top: PanelContainer          # the strip at the top left: place, day and the main figures
+var pill2: PanelContainer        # portrait: the figures on a row of their own
+var chip_box: HBoxContainer
+var btn_box: HBoxContainer
+var dial: Control
+var place_name: Label
 var era_lbl: Label
+var chips := {}
+var chip_pan := {}
+var idle_box: PanelContainer
+var happy_icon: TextureRect
 var quest_box: PanelContainer
-var quest_lbl: Label
-var quest_prog: Label
-var quest_btn: Button
+var quest_open := false
+var _quest_key := ""
 var bar: HBoxContainer
 var trade_btn: Button
 var sheet: PanelContainer
+var head_box: HBoxContainer
 var sheet_body: VBoxContainer
 var sheet_kind := ""
-var sheet_title: Label
 var updaters: Array[Callable] = []
 var sel: Game.Bld
 var sel_lvl := 0
@@ -41,25 +79,39 @@ var alert_frame: Panel
 var title: Control
 var place_bar: PanelContainer
 var place_lbl: Label
+var place_hint: Label
+var place_pic: TextureRect
 var place_ok: Button
+var place_extra: HBoxContainer
 var placing := {}
 var ghost: Node3D
 var ghost_pivot: Node3D
 var ghost_tile: MeshInstance3D
+var pop_layer: Control
+var pop_panel: PanelContainer
+var pop_kind := ""
+var _pop_upd: Array[Callable] = []
+var bubble_layer: Control
+var _bubble: PanelContainer
+var _bubble_at := Rect2()
+var _bubble_t := 0.0
+var eye_btn: Button
+var hidden := false
 var _dirty := true
 var _floaters: Array = []
 var _reset_armed := false
 var font: Font
 var _alert := false
 var _vp := Vector2.ZERO
-var food_lbl: Label
-var idle_box: PanelContainer
+var _wide := true
+var _top_bottom := 60.0
+var _inset_b := 0.0
 var _tick := 0.0
+var _reveal_n := 0
 var _paint := 0                        # painting a road: 0 no, 1 pressed on the lit tile, 2 dragging
 var _paint_from := Vector2.ZERO
 var _paint_last := Vector2i(-99, -99)
 var _paint_warned := false
-var _fallback := {}
 
 # ---------- small builders ----------
 
@@ -84,60 +136,87 @@ func lbl(text: String, size := 22, col := INK, wrap := false) -> Label:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return l
 
+## A label that is cut with "…" rather than pushing its neighbours away; never wider than `maxw`.
+func lbl_clip(text: String, size: int, col: Color, maxw: float) -> Label:
+	var l := lbl(text, size, col)
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.custom_minimum_size = Vector2(minf(text_w(text, size) + 2.0, maxw), 0)
+	return l
+
+func text_w(text: String, size: int) -> float:
+	var f: Font = font if font != null else ThemeDB.fallback_font
+	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
 func btn(text: String, cb: Callable, kind := 0, size := 22) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", size)
 	var base: Color = [MAROON, TEAK, JADE, RED][kind]
-	b.add_theme_stylebox_override("normal", sbox(base, 12, base.darkened(0.35), 2, 10))
-	b.add_theme_stylebox_override("hover", sbox(base.lightened(0.08), 12, base.darkened(0.35), 2, 10))
-	b.add_theme_stylebox_override("pressed", sbox(base.darkened(0.18), 12, base.darkened(0.45), 2, 10))
-	b.add_theme_stylebox_override("disabled", sbox(Color(0.55, 0.5, 0.45), 12, Color(0.4, 0.36, 0.32), 2, 10))
+	b.add_theme_stylebox_override("normal", sbox(base, R_BTN, base.darkened(0.35), 2, 8))
+	b.add_theme_stylebox_override("hover", sbox(base.lightened(0.08), R_BTN, base.darkened(0.35), 2, 8))
+	b.add_theme_stylebox_override("pressed", sbox(base.darkened(0.18), R_BTN, base.darkened(0.45), 2, 8))
+	b.add_theme_stylebox_override("disabled", sbox(Color(0.55, 0.5, 0.45), R_BTN, Color(0.4, 0.36, 0.32), 2, 8))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, Color("fff3d6"))
+		b.add_theme_color_override(c, CREAM)
 	b.add_theme_color_override("font_disabled_color", Color(0.85, 0.82, 0.78))
-	b.custom_minimum_size = Vector2(0, 48)
+	for c in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+		b.add_theme_color_override(c, Color.WHITE)
+	b.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.45))
+	b.custom_minimum_size = Vector2(TOUCH, TOUCH + 4.0)
 	b.pressed.connect(func() -> void:
 		main.sfx.play("tap")
 		cb.call())
 	return b
 
-func icon(key: String, px := 30) -> TextureRect:
+## A button that is a picture, with one word beside it (or under it with `stack`) when given.
+func ibtn(glyph: String, cb: Callable, kind := 1, word := "", px := 26, stack := false) -> Button:
+	var b := btn(word, cb, kind, 19 if not stack else 16)
+	b.icon = Glyphs.tex(glyph, px, CREAM)
+	b.add_theme_constant_override("icon_max_width", px)
+	b.add_theme_constant_override("h_separation", 6)
+	if word == "":
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	elif stack:
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.custom_minimum_size = Vector2(TOUCH + 28.0, TOUCH + 18.0)
+	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, TOUCH)
+	return b
+
+func set_glyph(b: Button, glyph: String, px := 26) -> void:
+	b.icon = Glyphs.tex(glyph, px, CREAM)
+
+## The picture for a key: a resource id or anything else Thumbs can draw (building + level, ship, "hero_<id>", "pop",
+## "troops"), otherwise the glyph of that name. `dark` gives glyphs a cream outline, for dark backgrounds.
+func tex_of(key: String, px := 30, dark := false) -> Texture2D:
+	var t: Texture2D = thumbs.get_tex(key) if thumbs != null else null
+	if t == null:
+		t = Glyphs.tex(key, px, CREAM if dark else Glyphs.INK)
+	return t
+
+func icon(key: String, px := 30, dark := false) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = thumbs.get_tex(key)
-	if t.texture == null:
-		t.texture = _fallback_icon(key)
+	t.texture = tex_of(key, px, dark)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	t.custom_minimum_size = Vector2(px, px)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
 
-## A plain stand-in for an icon the atlas does not have (tin, until its model is added to thumbs.gd).
-func _fallback_icon(key: String) -> Texture2D:
-	if _fallback.has(key):
-		return _fallback[key]
-	var n := 48
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	# (tin is grey; any other resource without a thumbnail gets the same slab in a colour derived from its name)
-	var body := Color(0.63, 0.67, 0.73) if key == "timah" else Color.from_hsv(float(key.hash() % 360) / 360.0, 0.45, 0.78)
-	# an ingot: a slab with slanted ends, lit top and dark rim
-	for y in range(15, 37):
-		var k := (y - 15) / 21.0
-		var x0 := int(lerpf(13.0, 5.0, k))
-		var x1 := int(lerpf(34.0, 42.0, k))
-		for x in range(x0, x1 + 1):
-			var c := body.lightened(0.3) if y < 22 else body
-			if x == x0 or x == x1 or y == 15 or y == 36:
-				c = body.darkened(0.45)
-			img.set_pixel(x, y, c)
-	for x in range(16, 26):
-		img.set_pixel(x, 18, Color(1, 1, 1, 0.9))
-	var tex := ImageTexture.create_from_image(img)
-	_fallback[key] = tex
-	return tex
+## A building's picture in a frame; `now` puts it at the head of the queue of pictures still to be drawn.
+func pic(key: String, px: int, now := false) -> PanelContainer:
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", sbox(PAPER2, R_BTN, Color(TEAK, 0.55), 2, 2))
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if now:
+		thumbs.get_now(key)
+	frame.add_child(icon(key, px))
+	return frame
 
 func hbox(sep := 6) -> HBoxContainer:
 	var h := HBoxContainer.new()
@@ -151,6 +230,19 @@ func vbox(sep := 6) -> VBoxContainer:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return v
 
+func flow(hsep := 6, vsep := 6) -> HFlowContainer:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", hsep)
+	f.add_theme_constant_override("v_separation", vsep)
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return f
+
+func spacer() -> Control:
+	var c := Control.new()
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
 func num(v: float) -> String:
 	var n := int(floor(v))
 	if n >= 100000:
@@ -159,26 +251,243 @@ func num(v: float) -> String:
 		return "%.1fk" % (n / 1000.0)
 	return str(n)
 
+## Makes any control answer a tap (not a swipe). With `scrolls` the press is also passed on, so that a list of
+## such controls can still be dragged.
+func tappable(c: Control, cb: Callable, scrolls := false) -> void:
+	c.mouse_filter = Control.MOUSE_FILTER_PASS if scrolls else Control.MOUSE_FILTER_STOP
+	c.set_meta("tap", true)
+	c.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				c.set_meta("at", ev.global_position)
+				c.self_modulate = Color(0.85, 0.85, 0.85)
+			else:
+				c.self_modulate = Color.WHITE
+				if c.has_meta("at") and (ev.global_position as Vector2).distance_to(c.get_meta("at")) < 16.0:
+					c.remove_meta("at")
+					main.sfx.play("tap")
+					cb.call())
+
 ## A row of resource amounts; turns red where the player is short.
-func cost_row(cost: Dictionary, check := true, size := 19) -> HBoxContainer:
-	var h := hbox(8)
+func cost_row(cost: Dictionary, check := true, size := 19, dark := false, pic_px := 0) -> HBoxContainer:
+	var h := hbox(6)
 	for k: String in cost:
-		var c := hbox(2)
-		c.add_child(icon(k, size + 7))
-		var l := lbl(str(int(cost[k])), size)
+		var c := hbox(1)
+		c.add_child(icon(k, pic_px if pic_px > 0 else size + 7))
+		var fg := CREAM if dark else INK
+		var short := Color("ffb09c") if dark else RED
+		var l := lbl(str(int(cost[k])), size, fg)
 		c.add_child(l)
 		h.add_child(c)
 		if check:
 			var need := float(cost[k])
 			updaters.append(func() -> void:
 				if is_instance_valid(l):
-					l.add_theme_color_override("font_color", INK if float(g.res.get(k, 0.0)) >= need else RED))
+					l.add_theme_color_override("font_color", fg if float(g.res.get(k, 0.0)) >= need else short))
 	return h
+
+# ---------- chips: the one way a fact is shown ----------
+
+static func row(icon_key: String, text: String, tone := "", tip := "", tip_args: Array = []) -> Dictionary:
+	var r := {"icon": icon_key, "text": text, "tone": tone, "tip": tip}
+	if not tip_args.is_empty():
+		r["tip_args"] = tip_args
+	return r
+
+## The sentence behind a row: its "tip" is a lang.gd key; nothing when the key is empty or unknown.
+func tip_text(r: Dictionary) -> String:
+	var k := str(r.get("tip", ""))
+	if k == "":
+		return ""
+	if L.T.has(k):
+		var args = r.get("tip_args", [])
+		return L.t(k, args if args is Array else [])
+	return k if k.contains(" ") else ""   # already a sentence
+
+## One row as a chip: picture + short text, coloured by tone. Tapping it shows its tip.
+## `plain` leaves out the background (inside buttons and cards); `dark` is for dark surfaces.
+func chip(r: Dictionary, size := F_M, plain := false, dark := false) -> PanelContainer:
+	var tone := str(r.get("tone", ""))
+	if not TONE_FG.has(tone):
+		tone = ""
+	var p := PanelContainer.new()
+	var sb := sbox(Color(0, 0, 0, 0) if plain else TONE_BG[tone], R_CHIP, Color(TONE_FG[tone], 0.0 if plain else 0.28), 0 if plain else 1, 0)
+	sb.content_margin_left = 0.0 if plain else 7.0
+	sb.content_margin_right = 0.0 if plain else 9.0
+	sb.content_margin_top = 0.0 if plain else 4.0
+	sb.content_margin_bottom = 0.0 if plain else 4.0
+	p.add_theme_stylebox_override("panel", sb)
+	var h := hbox(4)
+	p.add_child(h)
+	var ik := str(r.get("icon", ""))
+	if ik != "":
+		h.add_child(icon(ik, size + 9, dark))
+	var txt := str(r.get("text", ""))
+	if txt != "":
+		var fg: Color = TONE_FG[tone]
+		if dark:
+			fg = {"": CREAM, "good": Color("a8e6c1"), "warn": Color("ffd97a"), "bad": Color("ffb09c")}[tone]
+		h.add_child(lbl(txt, size, fg))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if plain:
+		return p
+	# the chip is drawn 36 high inside a clear holder 44 high, so that it is easy to hit without looking heavy
+	p.custom_minimum_size = Vector2(0, 36)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var hold := PanelContainer.new()
+	hold.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	hold.custom_minimum_size = Vector2(0, TOUCH)
+	hold.add_child(p)
+	var tip := tip_text(r)
+	if tip != "":
+		tappable(hold, func() -> void: bubble(tip, p), true)
+		hold.gui_input.connect(func(_ev: InputEvent) -> void: p.self_modulate = hold.self_modulate)
+	else:
+		hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return hold
+
+## A wrapping row of chips that follows the game: `getter` returns the rows, and the chips are made again only
+## when they change.
+func chips_live(getter: Callable, size := F_M, list: Array = updaters) -> HFlowContainer:
+	var fl := flow(6, 0)
+	var last := [""]
+	var upd := func() -> void:
+		if not is_instance_valid(fl):
+			return
+		var rows: Array = getter.call()
+		var sig := str(rows)
+		if sig == last[0]:
+			return
+		last[0] = sig
+		for c in fl.get_children():
+			fl.remove_child(c)
+			c.queue_free()
+		for r in rows:
+			if r is Dictionary and not (r as Dictionary).is_empty():
+				fl.add_child(chip(r, size))
+		fl.visible = fl.get_child_count() > 0
+	list.append(upd)
+	upd.call()
+	return fl
+
+## A share written as "72%" or "3/4" -> 0..1; -1 when the text is something else.
+static func frac_of(text: String) -> float:
+	var t := text.strip_edges()
+	if t.ends_with("%") and t.trim_suffix("%").strip_edges().is_valid_float():
+		return clampf(float(t.trim_suffix("%")) / 100.0, 0.0, 1.0)
+	var parts := t.split("/")
+	if parts.size() == 2 and parts[0].strip_edges().is_valid_float() and parts[1].strip_edges().is_valid_float() and float(parts[1]) > 0.0:
+		return clampf(float(parts[0]) / float(parts[1]), 0.0, 1.0)
+	return -1.0
+
+## One row as a line with a bar: picture, bar, figure (the town panel). Tapping it shows its tip.
+func bar_row(r: Dictionary) -> PanelContainer:
+	var tone := str(r.get("tone", ""))
+	if not TONE_FG.has(tone):
+		tone = ""
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sbox(Color(0, 0, 0, 0), R_CHIP, Color(0, 0, 0, 0), 0, 2))
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.custom_minimum_size = Vector2(0, TOUCH)
+	var h := hbox(6)
+	p.add_child(h)
+	h.add_child(icon(str(r.get("icon", "")), 28))
+	var pb := ProgressBar.new()
+	pb.show_percentage = false
+	pb.min_value = 0.0
+	pb.max_value = 1.0
+	pb.value = frac_of(str(r.get("text", "")))
+	pb.custom_minimum_size = Vector2(70, 14)
+	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pb.add_theme_stylebox_override("background", sbox(Color(TEAK, 0.22), 7, Color(0, 0, 0, 0), 0, 0))
+	var fillc: Color = {"": GOLD.darkened(0.08), "good": JADE.lightened(0.1), "warn": Color("e0a020"), "bad": RED}[tone]
+	pb.add_theme_stylebox_override("fill", sbox(fillc, 7, Color(0, 0, 0, 0), 0, 0))
+	h.add_child(pb)
+	var l := lbl(str(r.get("text", "")), F_M, TONE_FG[tone])
+	l.custom_minimum_size = Vector2(52, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(l)
+	var tip := tip_text(r)
+	if tip != "":
+		tappable(p, func() -> void: bubble(tip, p), true)
+	else:
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+## Rows for a town-style panel: the ones that are a share ("72%", "3/4") become lines with a bar, in two
+## columns when there is room; the rest follow as chips.
+func rows_view(rows: Array, width: float) -> VBoxContainer:
+	var v := vbox(6)
+	var grid := GridContainer.new()
+	grid.columns = 2 if width >= 400.0 else 1
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 0)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fl := flow(6, 0)
+	for r in rows:
+		if not (r is Dictionary) or (r as Dictionary).is_empty():
+			continue
+		if frac_of(str(r.get("text", ""))) >= 0.0:
+			grid.add_child(bar_row(r))
+		else:
+			fl.add_child(chip(r))
+	if grid.get_child_count() > 0:
+		v.add_child(grid)
+	else:
+		grid.free()
+	if fl.get_child_count() > 0:
+		v.add_child(fl)
+	else:
+		fl.free()
+	return v
+
+## A small dark bubble with one sentence, beside `at`; it goes away by itself.
+func bubble(text: String, at: Control) -> void:
+	if _bubble != null and is_instance_valid(_bubble):
+		_bubble.queue_free()
+	_bubble = null
+	if text == "" or bubble_layer == null or at == null or not is_instance_valid(at):
+		return
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sbox(Color(INK, 0.95), R_CHIP, GOLD, 1, 9))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var w := minf(minf(text_w(text, 17) + 24.0, 330.0), _vp.x - 16.0)
+	p.custom_minimum_size = Vector2(w, 0)
+	var l := lbl(text, 17, CREAM, true)
+	p.add_child(l)
+	bubble_layer.add_child(p)
+	p.modulate.a = 0.0
+	_bubble = p
+	_bubble_at = at.get_global_rect()
+	_bubble_t = 0.0
+
+func _place_bubble(dt: float) -> void:
+	if _bubble == null or not is_instance_valid(_bubble):
+		_bubble = null
+		return
+	_bubble_t += dt
+	var life := 2.2 + (_bubble.get_child(0) as Label).text.length() * 0.035
+	if _bubble_t > life:
+		_bubble.queue_free()
+		_bubble = null
+		return
+	_bubble.reset_size()
+	_bubble.size.x = _bubble.custom_minimum_size.x
+	var sz := _bubble.size
+	var x := clampf(_bubble_at.get_center().x - sz.x * 0.5, 8.0, _vp.x - sz.x - 8.0)
+	var y := _bubble_at.position.y - sz.y - 6.0
+	if y < 8.0:
+		y = _bubble_at.end.y + 6.0
+	_bubble.position = Vector2(x, y)
+	_bubble.modulate.a = clampf(minf(_bubble_t * 8.0 - 0.3, (life - _bubble_t) * 4.0), 0.0, 1.0)
 
 # ---------- construction ----------
 
 func setup(game: Game, cam: CamRig, th: Thumbs, m: Node) -> void:
 	g = game
+	src = game
 	rig = cam
 	thumbs = th
 	main = m
@@ -194,6 +503,8 @@ func setup(game: Game, cam: CamRig, th: Thumbs, m: Node) -> void:
 			open_trade())
 	g.alert.connect(func(on: bool) -> void:
 		_alert = on
+		if on and hidden:
+			set_hidden(false)   # trouble: the player needs the interface back
 		main.sfx.play("alarm" if on else "win"))
 	g.sound.connect(func(n: String, at: Vector3) -> void:
 		# only what happens on screen is heard
@@ -202,7 +513,10 @@ func setup(game: Game, cam: CamRig, th: Thumbs, m: Node) -> void:
 	g.celebrate.connect(func() -> void:
 		main.sfx.play("win")
 		_popup(L.t("era5"), L.t("win")))
+	_timing = "--timing" in OS.get_cmdline_user_args()
 	rebuild()
+	if _timing:
+		print("TIMING ui built ", Time.get_ticks_msec())
 
 ## Game speed: 0 paused, 1 to 3 times. The whole world (clock, villagers, animation) follows Engine.time_scale;
 ## the automatic player and screenshots set their own speed and are left alone.
@@ -218,212 +532,406 @@ func set_speed(n: int) -> void:
 	if main == null or main.get("_bot") != true:
 		Engine.time_scale = float(speed)
 	if pause_btn:
-		pause_btn.text = "▶" if speed == 0 else "II"
+		set_glyph(pause_btn, "play" if speed == 0 else "pause")
 	if speed_btn:
-		speed_btn.text = "%d×" % _last_speed
+		set_glyph(speed_btn, "speed%d" % _last_speed)
 		speed_btn.modulate = Color(1, 1, 1, 0.55) if speed == 0 else Color.WHITE
 
 func rebuild() -> void:
 	if root:
 		root.queue_free()
 	updaters.clear()
+	_pop_upd.clear()
 	chips.clear()
+	chip_pan.clear()
 	sheet_kind = ""
+	pop_kind = ""
+	pop_panel = null
+	_bubble = null
+	_quest_key = ""
+	title = null
+	picking = false
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var th := Theme.new()
 	if font:
 		th.default_font = font
-	th.default_font_size = 22
+	th.default_font_size = 20
 	root.theme = th
 	add_child(root)
+	var vs := root.get_viewport_rect().size
+	_wide = vs.x > vs.y
 
+	hud = Control.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hud)
 	overlay = Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.draw.connect(_draw_overlay)
-	root.add_child(overlay)
+	hud.add_child(overlay)
 	floats = Control.new()
 	floats.set_anchors_preset(Control.PRESET_FULL_RECT)
 	floats.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(floats)
+	hud.add_child(floats)
 	_floaters.clear()
 
 	alert_frame = Panel.new()
 	alert_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	alert_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var af := sbox(Color(0, 0, 0, 0), 0, Color(0.9, 0.15, 0.1, 0.8), 10, 0)
-	alert_frame.add_theme_stylebox_override("panel", af)
+	alert_frame.add_theme_stylebox_override("panel", sbox(Color(0, 0, 0, 0), 0, Color(0.9, 0.15, 0.1, 0.8), 10, 0))
 	alert_frame.visible = false
 	root.add_child(alert_frame)
 
-	# top bar
-	top = PanelContainer.new()
-	top.add_theme_stylebox_override("panel", sbox(Color(PAPER, 0.94), 16, TEAK, 3, 8))
-	root.add_child(top)
-	var tv := vbox(2)
-	top.add_child(tv)
-	var trow := hbox(6)
-	tv.add_child(trow)
-	era_lbl = lbl("", 20, MAROON)
-	era_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	trow.add_child(era_lbl)
-	food_lbl = lbl("", 18, JADE)
-	trow.add_child(food_lbl)
-	pause_btn = btn("II", func() -> void: set_speed(0 if speed > 0 else maxi(1, _last_speed)), 1, 20)
-	pause_btn.custom_minimum_size = Vector2(44, 40)
-	trow.add_child(pause_btn)
-	speed_btn = btn("1×", func() -> void: set_speed(maxi(1, _last_speed) % 3 + 1), 1, 20)
-	speed_btn.custom_minimum_size = Vector2(52, 40)
-	trow.add_child(speed_btn)
-	set_speed(speed)
-	var gear := btn("☰", open_settings, 1, 22)
-	gear.custom_minimum_size = Vector2(46, 40)
-	trow.add_child(gear)
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 12)
-	flow.add_theme_constant_override("v_separation", 2)
-	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tv.add_child(flow)
-	for k: String in ["pop"] + D.RES + ["seri"]:   # every resource in data.gd gets a chip
-		var c := hbox(3)
-		c.add_child(icon(k, 32))
-		var l := lbl("0", 21)
-		l.custom_minimum_size = Vector2(58 if k != "pop" else 60, 0)
-		c.add_child(l)
-		flow.add_child(c)
-		chips[k] = l
-		if k == "pop":
-			# villagers with no job, right beside the head count: "3 idle"
-			idle_box = PanelContainer.new()
-			idle_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			idle_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			var il := lbl("", 17, Color("fff6e0"))
-			idle_box.add_child(il)
-			c.add_child(idle_box)
-			chips["idle"] = il
+	_build_top()
 
-	# quest tracker
+	# quest chip
 	quest_box = PanelContainer.new()
-	quest_box.add_theme_stylebox_override("panel", sbox(Color(INK, 0.82), 14, GOLD, 2, 10))
-	root.add_child(quest_box)
-	var qh := hbox(10)
-	quest_box.add_child(qh)
-	var qv := vbox(0)
-	qv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	qh.add_child(qv)
-	quest_prog = lbl("", 16, GOLD)
-	qv.add_child(quest_prog)
-	quest_lbl = lbl("", 20, Color("fff3d6"), true)
-	qv.add_child(quest_lbl)
-	quest_btn = btn(L.t("claim"), func() -> void:
-		g.claim_quest()
-		main.sfx.play("coin"), 2, 20)
-	quest_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	qh.add_child(quest_btn)
+	hud.add_child(quest_box)
+	tappable(quest_box, func() -> void:
+		quest_open = not quest_open
+		_dirty = true)
 
 	# toasts
 	toasts = vbox(6)
 	toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
-	root.add_child(toasts)
+	hud.add_child(toasts)
 
-	# bottom bar
-	bar = hbox(12)
-	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	root.add_child(bar)
-	for e: Array in [["build", open_build, 0], ["heroes", open_heroes, 1], ["trade", open_trade, 1]]:
-		var b := btn(L.t(e[0]), e[1], e[2], 26)
-		b.custom_minimum_size = Vector2(150, 64)
+	# bottom bar: the three things the player does
+	bar = hbox(10)
+	hud.add_child(bar)
+	for e: Array in [["build", open_build, 0], ["hero", open_heroes, 1], ["trade", open_trade, 1]]:
+		var b := ibtn(e[0], e[1], e[2], L.t({"hero": "heroes"}.get(e[0], e[0])), 30)
+		b.add_theme_font_size_override("font_size", 21)
+		b.custom_minimum_size = Vector2(118, 56)
 		bar.add_child(b)
 		if e[0] == "trade":
 			trade_btn = b
 
-	# sheet
+	# sheet: one panel at a time (build menu, a building, heroes, trade, settings, the village)
 	sheet = PanelContainer.new()
-	sheet.add_theme_stylebox_override("panel", sbox(PAPER, 18, TEAK, 4, 14))
+	sheet.add_theme_stylebox_override("panel", sbox(PAPER, R_PANEL, TEAK, 3, 12))
 	sheet.visible = false
-	root.add_child(sheet)
-	var sv := vbox(8)
+	hud.add_child(sheet)
+	var sv := vbox(GAP)
 	sheet.add_child(sv)
-	var head := hbox(8)
+	var head := hbox(GAP)
 	sv.add_child(head)
-	sheet_title = lbl("", 26, MAROON)
-	sheet_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(sheet_title)
-	var x := btn("×", close_sheet, 1, 22)
-	x.custom_minimum_size = Vector2(48, 44)
+	head_box = hbox(GAP)
+	head_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(head_box)
+	var x := ibtn("close", close_sheet, 1)
+	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	head.add_child(x)
-	sheet_body = vbox(8)
+	sheet_body = vbox(GAP)
 	sv.add_child(sheet_body)
 
-	# placement bar
+	# placement bar: picture, name and hint, then cancel / (room for rotate) / confirm
 	place_bar = PanelContainer.new()
-	place_bar.add_theme_stylebox_override("panel", sbox(PAPER, 18, TEAK, 4, 12))
+	place_bar.add_theme_stylebox_override("panel", sbox(PAPER, R_PANEL, TEAK, 3, 8))
 	place_bar.visible = false
-	root.add_child(place_bar)
-	var pv := vbox(8)
-	place_bar.add_child(pv)
-	place_lbl = lbl("", 20, INK, true)
-	place_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud.add_child(place_bar)
+	var ph := hbox(GAP)
+	place_bar.add_child(ph)
+	place_pic = icon("none", 52)
+	ph.add_child(place_pic)
+	var pv := vbox(0)
+	pv.alignment = BoxContainer.ALIGNMENT_CENTER
+	ph.add_child(pv)
+	place_lbl = lbl("", 20, MAROON)
 	pv.add_child(place_lbl)
-	var ph := hbox(12)
-	ph.alignment = BoxContainer.ALIGNMENT_CENTER
-	pv.add_child(ph)
-	var pc := btn(L.t("cancel"), cancel_place, 1, 24)
-	pc.custom_minimum_size = Vector2(150, 56)
+	place_hint = lbl("", 16, INK, true)
+	place_hint.custom_minimum_size = Vector2(minf(250.0, vs.x - 260.0), 0)
+	pv.add_child(place_hint)
+	var pc := ibtn("close", cancel_place, 1, "", 30)
+	pc.custom_minimum_size = Vector2(60, 56)
 	ph.add_child(pc)
-	place_ok = btn(L.t("confirm"), confirm_place, 2, 24)
-	place_ok.custom_minimum_size = Vector2(190, 56)
+	place_extra = hbox(GAP)
+	ph.add_child(place_extra)
+	place_ok = ibtn("check", confirm_place, 2, "", 30)
+	place_ok.custom_minimum_size = Vector2(76, 56)
 	ph.add_child(place_ok)
+
+	# popovers (the stores), closed by a tap anywhere else
+	pop_layer = Control.new()
+	pop_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pop_layer.visible = false
+	pop_layer.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			close_pop())
+	hud.add_child(pop_layer)
+
+	bubble_layer = Control.new()
+	bubble_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bubble_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bubble_layer)
+
+	# what is left on screen when the interface is hidden
+	eye_btn = ibtn("eye", func() -> void: set_hidden(false), 1)
+	eye_btn.modulate = Color(1, 1, 1, 0.8)
+	eye_btn.visible = false
+	root.add_child(eye_btn)
+	hud.visible = not hidden
 
 	_vp = Vector2.ZERO
 	_dirty = true
 	_layout()
 
-func _layout() -> void:
-	var s := root.get_viewport_rect().size
-	_vp = s
+func _vsep() -> Control:
+	var c := ColorRect.new()
+	c.color = Color(TEAK, 0.3)
+	c.custom_minimum_size = Vector2(2, 30)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+## A figure in the top bar: picture + number, tappable. Returns its label.
+func _top_chip(key: String, icon_key: String, minw: float, cb: Callable) -> Label:
+	var p := PanelContainer.new()
+	var sb := sbox(Color(0, 0, 0, 0), R_CHIP, Color(0, 0, 0, 0), 0, 0)
+	sb.content_margin_left = 5.0
+	sb.content_margin_right = 5.0
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(0, TOUCH)
+	var h := hbox(4)
+	p.add_child(h)
+	var ic := icon(icon_key, 30)
+	h.add_child(ic)
+	var l := lbl("", 21)
+	l.custom_minimum_size = Vector2(minw, 0)
+	h.add_child(l)
+	tappable(p, func() -> void: cb.call(p))
+	chip_box.add_child(p)
+	chips[key] = l
+	chip_pan[key] = p
+	if key == "happy":
+		happy_icon = ic
+	return l
+
+func _build_top() -> void:
+	var style := sbox(Color(PAPER, 0.94), R_PANEL, TEAK, 2, 4)
+	style.content_margin_left = 8.0
+	style.content_margin_right = 8.0
+	top = PanelContainer.new()
+	top.add_theme_stylebox_override("panel", style)
+	hud.add_child(top)
+	var trow := hbox(GAP)
+	top.add_child(trow)
+	dial = Control.new()
+	dial.custom_minimum_size = Vector2(40, 40)
+	dial.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dial.draw.connect(_draw_dial)
+	trow.add_child(dial)
+	var tv := vbox(-3)
+	tv.alignment = BoxContainer.ALIGNMENT_CENTER
+	trow.add_child(tv)
+	place_name = lbl("", 16, MAROON)
+	tv.add_child(place_name)
+	era_lbl = lbl("", 14, TEAK)
+	tv.add_child(era_lbl)
+	chip_box = hbox(2)
+	pill2 = null
+	if _wide:
+		trow.add_child(_vsep())
+		trow.add_child(chip_box)
+	else:
+		pill2 = PanelContainer.new()
+		pill2.add_theme_stylebox_override("panel", style)
+		hud.add_child(pill2)
+		pill2.add_child(chip_box)
+	# people (with the idle ones as a badge), happiness when the game has it, food, gold, then all the stores
+	_top_chip("pop", "people", 46, func(_p: Control) -> void: open_town())
+	idle_box = PanelContainer.new()
+	idle_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	idle_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var isb := sbox(JADE, 9, Color(0, 0, 0, 0), 0, 1)
+	isb.content_margin_left = 4.0
+	isb.content_margin_right = 7.0
+	idle_box.add_theme_stylebox_override("panel", isb)
+	var ih := hbox(1)
+	idle_box.add_child(ih)
+	ih.add_child(icon("idle", 20, true))
+	var il := lbl("", 16, CREAM)
+	ih.add_child(il)
+	chips["idle"] = il
+	(chip_pan["pop"] as Control).get_child(0).add_child(idle_box)
+	_top_chip("happy", "smile", 30, func(_p: Control) -> void: open_town())
+	_top_chip("food", "food", 40, func(p: Control) -> void: bubble(L.t("tip_food"), p))
+	_top_chip("emas", "emas", 52, func(p: Control) -> void: bubble("%s — %s" % [L.t("emas"), L.t("tip_emas")], p))
+	_top_chip("stores", "box", 0, func(_p: Control) -> void: open_stores())
+	(chips["stores"] as Label).visible = false
+	(chip_pan["stores"] as Control).get_child(0).add_child(icon("down", 16))
+	# pause, speed, hide, menu
+	btn_box = hbox(6)
+	hud.add_child(btn_box)
+	pause_btn = ibtn("pause", func() -> void: set_speed(0 if speed > 0 else maxi(1, _last_speed)), 1)
+	btn_box.add_child(pause_btn)
+	speed_btn = ibtn("speed1", func() -> void: set_speed(maxi(1, _last_speed) % 3 + 1), 1)
+	btn_box.add_child(speed_btn)
+	set_speed(speed)
+	btn_box.add_child(ibtn("eye", func() -> void: set_hidden(true), 1))
+	btn_box.add_child(ibtn("menu", open_settings, 1))
+
+## The little clock: the sun crosses by day, the moon by night.
+func _draw_dial() -> void:
+	if g == null or g.sky == null:
+		return
+	var c := Vector2(20, 20)
+	var r := 18.0
+	var t: float = g.sky.t
+	var night: float = g.sky.night
+	dial.draw_circle(c, r, Color("9ad2ee").lerp(Color("f0a868"), clampf(1.0 - absf(night - 0.4) * 2.5, 0.0, 1.0) * 0.8).lerp(Color("232f58"), smoothstep(0.45, 1.0, night)))
+	var by_day := t < 0.5
+	var a := PI * (1.0 - (t if by_day else t - 0.5) / 0.5)
+	var p := c + Vector2(cos(a) * 11.0, 5.0 - sin(a) * 13.0)
+	if by_day:
+		dial.draw_circle(p, 5.2, Color("ffd24a"))
+		dial.draw_arc(p, 5.2, 0, TAU, 20, Color("e39a1c"), 1.2, true)
+	else:
+		dial.draw_circle(p, 4.8, Color("f6ecc0"))
+		dial.draw_circle(p + Vector2(2.4, -1.4), 4.0, Color("232f58"))
+	var land := PackedVector2Array()
+	var a0 := asin(8.0 / r)
+	for k in 13:
+		var an := lerpf(a0, PI - a0, k / 12.0)
+		land.append(c + Vector2(cos(an), sin(an)) * r)
+	dial.draw_colored_polygon(land, Color("5c9a48").lerp(Color("1d3a2c"), night))
+	if g.sky.raining:
+		for k in 3:
+			dial.draw_line(c + Vector2(-7 + k * 7, -9), c + Vector2(-9 + k * 7, -3), Color("d4ecff"), 1.6, true)
+	dial.draw_arc(c, r, 0, TAU, 40, TEAK, 2.4, true)
+
+func _insets(s: Vector2) -> Vector2:
 	# keep clear of notches and rounded corners
-	var inset_t := 0.0
-	var inset_b := 0.0
+	var it := 0.0
+	var ib := 0.0
 	if OS.has_feature("mobile"):
 		var safe := DisplayServer.get_display_safe_area()
 		var win := DisplayServer.window_get_size()
 		if win.y > 0 and safe.size.y > 0:
 			var k := s.y / float(win.y)
-			inset_t = maxf(0.0, safe.position.y * k)
-			inset_b = maxf(0.0, (win.y - safe.end.y) * k)
-	var m := 10.0
-	var wide := s.x > s.y
-	top.position = Vector2(m, m + inset_t)
-	top.size = Vector2(s.x - m * 2, 0)
+			it = maxf(0.0, safe.position.y * k)
+			ib = maxf(0.0, (win.y - safe.end.y) * k)
+	return Vector2(it, ib)
+
+func _layout() -> void:
+	var s := root.get_viewport_rect().size
+	if _vp != Vector2.ZERO and (s.x > s.y) != _wide:
+		_reflow()
+		return
+	_vp = s
+	var ins := _insets(s)
+	_inset_b = ins.y
+	var m := 8.0
 	top.reset_size()
-	top.size.x = s.x - m * 2
-	var qw := minf(430.0, s.x - m * 2)
-	quest_box.custom_minimum_size = Vector2(qw, 0)
+	top.position = Vector2(m, m + ins.x)
+	btn_box.reset_size()
+	btn_box.position = Vector2(s.x - m - btn_box.size.x, m + ins.x + maxf(0.0, (top.size.y - btn_box.size.y) * 0.5))
+	var ty := top.position.y + top.size.y
+	if pill2 != null:
+		pill2.reset_size()
+		pill2.position = Vector2(m, ty + 4.0)
+		ty = pill2.position.y + pill2.size.y
+	_top_bottom = ty
 	quest_box.reset_size()
-	quest_box.size.x = qw
-	var ty := top.position.y + top.size.y + 8
-	quest_box.position = Vector2(m, ty)
-	toasts.size = Vector2(minf(520.0, s.x - 24), 0)
-	toasts.position = Vector2((s.x - toasts.size.x) * 0.5 if wide else m + 2, ty + (0.0 if wide and s.x > 1100 else quest_box.size.y + 8))
-	if wide and s.x > 1100:
-		toasts.position.x = maxf(toasts.position.x, quest_box.position.x + qw + 12)
-	bar.size = Vector2(s.x, 64)
-	bar.position = Vector2(0, s.y - 64 - m - inset_b)
-	var sw := minf(760.0, s.x - m * 2)
-	for p: PanelContainer in [sheet, place_bar]:
-		p.custom_minimum_size = Vector2(sw, 0)
-		p.reset_size()
-		p.size.x = sw
-		p.position = Vector2((s.x - sw) * 0.5, s.y - p.size.y - m - inset_b)
+	quest_box.size.x = quest_box.custom_minimum_size.x
+	quest_box.position = Vector2(m, ty + 6.0)
+	var tw := minf(470.0, s.x - m * 2.0)
+	toasts.size = Vector2(tw, 0)
+	var tx := (s.x - tw) * 0.5
+	var beside := _wide and tx > quest_box.position.x + quest_box.size.x + 8.0
+	toasts.position = Vector2(tx, ty + 6.0 if beside else quest_box.position.y + quest_box.size.y + 6.0)
+	bar.reset_size()
+	bar.position = Vector2((s.x - bar.size.x) * 0.5, s.y - bar.size.y - m - ins.y)
+	_place_sheet()
+	if place_bar.visible:
+		place_bar.reset_size()
+		place_bar.position = Vector2((s.x - place_bar.size.x) * 0.5, s.y - place_bar.size.y - m - ins.y)
+	_place_pop()
+	eye_btn.position = Vector2(s.x - m - TOUCH, m + ins.x)
+	eye_btn.size = Vector2(TOUCH, TOUCH + 4.0)
 	if title:
 		title.size = s
 		if picking and (s.x > s.y) != _pick_wide:
 			_draw_sites()
 
+## A building's panel, the village and the menus sit at the side in landscape and at the bottom in portrait;
+## the build menu is a strip along the bottom.
+func _sheet_w() -> float:
+	var full := _vp.x - 16.0
+	if sheet_kind == "contract":
+		return full
+	if sheet_kind == "build":
+		return minf(full, 1060.0)
+	return minf(full, 440.0 if _wide else 720.0)
+
+func _sheet_max_h() -> float:
+	return _vp.y - _top_bottom - 14.0 - _inset_b
+
+func _place_sheet() -> void:
+	if not sheet.visible:
+		return
+	var w := _sheet_w()
+	sheet.custom_minimum_size = Vector2(w, 0)
+	sheet.reset_size()
+	sheet.size.x = w
+	var side := _wide and sheet_kind != "build" and sheet_kind != "contract"
+	var x := _vp.x - w - 8.0 if side else (_vp.x - w) * 0.5
+	sheet.position = Vector2(x, maxf(_top_bottom + 6.0, _vp.y - sheet.size.y - 8.0 - _inset_b))
+
+## The screen turned: lay everything out again and bring back what was open.
+func _reflow() -> void:
+	var kind := sheet_kind
+	var b := sel
+	var had_title := title != null
+	var was_pick := picking
+	cancel_place()
+	rebuild()
+	if had_title:
+		if was_pick:
+			_draw_sites()
+		else:
+			show_title()
+		return
+	match kind:
+		"build": open_build()
+		"heroes": open_heroes()
+		"trade": open_trade()
+		"settings": open_settings()
+		"town": open_town()
+		"contract": open_contract()
+		"info":
+			if b != null and g.blds.has(b):
+				open_info(b)
+
+var _timing := false
+var _frames := 0
+var _pend_from := 0
+var _pend_n := 0
+var _pend_frames := 0
+var _pend_worst := 0.0
+
 func _process(dt: float) -> void:
+	if _timing:   # --timing: when the interface first runs, and how long queued pictures take to appear
+		var pn := thumbs.pending()
+		if _frames < 3:
+			_frames += 1
+			print("TIMING ui frame %d at %d ms, pictures still to draw: %d" % [_frames, Time.get_ticks_msec(), pn])
+		if pn > 0 and _pend_from == 0:
+			_pend_from = Time.get_ticks_msec()
+			_pend_n = pn
+			_pend_frames = 0
+			_pend_worst = 0.0
+		elif _pend_from > 0:
+			_pend_frames += 1
+			_pend_worst = maxf(_pend_worst, dt * 1000.0 / maxf(Engine.time_scale, 0.01))
+			_pend_n = maxi(_pend_n, pn)
+			if pn == 0:
+				print("TIMING %d pictures drawn in %d ms over %d frames (longest frame %d ms), done at %d ms" % [_pend_n, Time.get_ticks_msec() - _pend_from, _pend_frames, int(_pend_worst), Time.get_ticks_msec()])
+				_pend_from = 0
 	_layout()
 	if _dirty:
 		_dirty = false
@@ -432,12 +940,16 @@ func _process(dt: float) -> void:
 	if now_ms - _tick > 400.0:
 		_tick = now_ms
 		_dirty = true   # dusk, dawn and people on the move change what the panels say
-	if sheet.visible or place_bar.visible:
-		for p: PanelContainer in [sheet, place_bar]:
-			if p.visible:
-				p.reset_size()
-				p.size.x = p.custom_minimum_size.x
-				p.position.y = _vp.y - p.size.y - 10.0 - (_vp.y - 74.0 - bar.position.y)
+	_place_bubble(dt if Engine.time_scale <= 0.0 else dt / Engine.time_scale)
+	if not _bubble_pending.is_empty():
+		_bubble_pending[2] = int(_bubble_pending[2]) - 1
+		if int(_bubble_pending[2]) <= 0:
+			bubble(_bubble_pending[0], _bubble_pending[1])
+			_bubble_pending = []
+	if _reveal_n > 0:
+		_reveal_n -= 1
+		if _reveal_n == 0:
+			_reveal()
 	# floating numbers
 	for f: Dictionary in _floaters.duplicate():
 		f["t"] = float(f["t"]) + dt
@@ -457,40 +969,51 @@ func _process(dt: float) -> void:
 	if not placing.is_empty() and ghost:
 		ghost.position.y = 0.06 + 0.04 * sin(Time.get_ticks_msec() * 0.005)
 
+## The happiness row, when the game has one: the town row whose picture is a face.
+func _happy_row() -> Dictionary:
+	if src.has_method("town_rows"):
+		var rows = src.call("town_rows")
+		if rows is Array:
+			for r in rows:
+				if r is Dictionary and str(r.get("icon", "")) in ["smile", "sad"]:
+					return r
+	var h = g.get("happiness")
+	if h is float or h is int:
+		return row("smile" if float(h) >= 50.0 else "sad", str(int(round(float(h)))), "" if float(h) >= 50.0 else "bad")
+	return {}
+
 func _refresh() -> void:
 	chips["pop"].text = "%d/%d" % [g.pop, g.pop_cap]
 	chips["pop"].add_theme_color_override("font_color", RED if g.homeless > 0 else INK)
-	chips["idle"].text = L.t("idle_n", [g.free_pop])
-	var isb := sbox(JADE if g.free_pop > 0 else Color(0.6, 0.55, 0.48), 9, Color(0, 0, 0, 0), 0, 2)
-	isb.content_margin_left = 7
-	isb.content_margin_right = 7
-	idle_box.add_theme_stylebox_override("panel", isb)
+	chips["idle"].text = str(g.free_pop)
+	idle_box.visible = g.free_pop > 0
+	var hr := _happy_row()
+	(chip_pan["happy"] as Control).visible = not hr.is_empty()
+	if not hr.is_empty():
+		happy_icon.texture = tex_of(str(hr["icon"]), 30)
+		chips["happy"].text = str(hr.get("text", ""))
+		chips["happy"].add_theme_color_override("font_color", TONE_FG.get(str(hr.get("tone", "")), INK))
 	var fd := g.food_days()
 	if g.hungry:
-		food_lbl.text = L.t("food_out")
+		chips["food"].text = "0"
 	elif fd >= 99.0:
-		food_lbl.text = L.t("food_ok")
+		chips["food"].text = L.t("food_fine")
 	else:
-		food_lbl.text = L.t("food_days", ["%.1f" % fd if fd < 9.95 else "9+"])
-	food_lbl.add_theme_color_override("font_color", RED if (g.hungry or fd < 0.5) else (Color("a8700c") if fd < 1.5 else JADE))
+		chips["food"].text = L.t("n_days", ["%.1f" % fd if fd < 9.95 else "9+"])
+	chips["food"].add_theme_color_override("font_color", RED if (g.hungry or fd < 0.5) else (AMBER if fd < 1.5 else TONE_FG["good"]))
+	chips["emas"].text = num(g.res["emas"])
+	var full := false
 	for k: String in D.RES:
-		var l: Label = chips[k]
-		l.text = num(g.res[k])
-		l.add_theme_color_override("font_color", RED if (k != "emas" and float(g.res[k]) >= g.cap - 0.5) else INK)
-	chips["seri"].text = str(g.seri)
-	era_lbl.text = "%s · %s · %s%s" % [site_name(), L.t("era%d" % g.istana_lvl()), L.t("day", [g.day]), ("  ☂" if g.sky.raining else "")]
-	if g.quest < D.QUESTS.size():
-		var q: Array = D.QUESTS[g.quest]
-		var p := g.quest_progress()
-		quest_lbl.text = L.t(q[0])
-		quest_prog.text = "%s %d/%d   ·   %d/%d" % [L.t("quest"), g.quest + 1, D.QUESTS.size(), p[0], p[1]]
-		quest_btn.visible = g.quest_ok
-	else:
-		quest_lbl.text = L.t("all_done")
-		quest_prog.text = "★"
-		quest_btn.visible = false
+		if k != "emas" and float(g.res[k]) >= g.cap - 0.5:
+			full = true
+	(chip_pan["stores"] as Control).modulate = Color(1.0, 0.55, 0.5) if full else Color.WHITE
+	place_name.text = site_name()
+	era_lbl.text = "%s · %s" % [L.t("day", [g.day]), L.t("era%d" % g.istana_lvl())]
+	dial.queue_redraw()
+	_quest_draw()
 	trade_btn.visible = g.find("pelabuhan") != null
-	trade_btn.text = L.t("trade") + (" ●" if (not g.ship.is_empty() and g.ship.get("docked", false)) else "")
+	var docked: bool = not g.ship.is_empty() and g.ship.get("docked", false)
+	trade_btn.text = L.t("trade") + (" ●" if docked else "")
 	if sheet_kind == "info" and sel != null:
 		if not g.blds.has(sel):
 			close_sheet()
@@ -498,19 +1021,84 @@ func _refresh() -> void:
 			open_info(sel)
 	for u in updaters:
 		u.call()
+	for u in _pop_upd:
+		u.call()
+
+# ---------- quest chip ----------
+
+## Collapsed: picture, the task cut short, progress. A tap opens it: the whole task and what it pays.
+## When the task is done the chip turns green and holds the claim button.
+func _quest_draw() -> void:
+	var done := g.quest >= D.QUESTS.size()
+	var prog := g.quest_progress()
+	var key := "%d|%s|%s|%d|%d|%d" % [g.quest, str(g.quest_ok), str(quest_open), prog[0], prog[1], L.lang]
+	if key == _quest_key:
+		return
+	_quest_key = key
+	for c in quest_box.get_children():
+		quest_box.remove_child(c)
+		c.queue_free()
+	var ok := g.quest_ok and not done
+	quest_box.add_theme_stylebox_override("panel", sbox(Color(JADE.darkened(0.25), 0.92) if ok else Color(INK, 0.84), R_BTN, GOLD, 2, 7))
+	var maxw := minf(360.0, _vp.x - 16.0)
+	var v := vbox(4)
+	quest_box.add_child(v)
+	var h := hbox(GAP)
+	v.add_child(h)
+	h.add_child(icon("gift" if ok else ("star" if done else "quest"), 28, true))
+	var text := L.t("all_done") if done else L.t((D.QUESTS[g.quest] as Array)[0])
+	if quest_open:
+		quest_box.custom_minimum_size = Vector2(maxw, TOUCH)
+		var tl := lbl(text, 18, CREAM, true)
+		h.add_child(tl)
+	else:
+		quest_box.custom_minimum_size = Vector2(0, TOUCH)
+		h.add_child(lbl_clip(text, 18, CREAM, maxw - (190.0 if ok else 110.0)))
+	if not done:
+		h.add_child(lbl("%d/%d" % [prog[0], prog[1]], 17, GOLD))
+	if ok:
+		var cb := ibtn("check", func() -> void:
+			g.claim_quest()
+			main.sfx.play("coin"), 2, L.t("claim"), 22)
+		cb.custom_minimum_size = Vector2(0, TOUCH)
+		cb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(cb)
+	if quest_open and not done:
+		var rh := hbox(GAP)
+		v.add_child(rh)
+		rh.add_child(lbl("%s %d/%d" % [L.t("quest"), g.quest + 1, D.QUESTS.size()], F_S, Color(CREAM, 0.7)))
+		rh.add_child(spacer())
+		rh.add_child(icon("gift", 22, true))
+		var rew: Dictionary = (D.QUESTS[g.quest] as Array)[4]
+		for k: String in rew:
+			rh.add_child(chip(row(k, "+%d" % int(rew[k])), 17, true, true))
 
 # ---------- toasts, floaters, overlay ----------
 
 func toast(text: String, kind := 0) -> void:
-	if toasts.get_child_count() >= 4:
+	if toasts.get_child_count() >= 3:
 		toasts.get_child(0).queue_free()
+	var glyph: String = ["info", "warn", "ok"][clampi(kind, 0, 2)]
+	if text.begins_with("★ "):
+		glyph = "star"
+		text = text.substr(2)
 	var p := PanelContainer.new()
-	var col: Color = [Color(INK, 0.86), Color(RED, 0.92), Color(JADE, 0.92)][kind]
-	p.add_theme_stylebox_override("panel", sbox(col, 12, Color(1, 1, 1, 0.25), 1, 8))
+	var col: Color = [Color(INK, 0.88), Color(Color("7d1f14"), 0.94), Color(JADE.darkened(0.3), 0.94)][clampi(kind, 0, 2)]
+	var sb := sbox(col, R_BTN, Color(1, 1, 1, 0.25), 1, 6)
+	sb.content_margin_left = 9.0
+	sb.content_margin_right = 12.0
+	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := lbl(text, 20, Color("fff6e0"), true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	p.add_child(l)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var h := hbox(GAP)
+	p.add_child(h)
+	h.add_child(icon(glyph, 26, true))
+	var room := toasts.size.x - 60.0
+	var long := text_w(text, 18) > room
+	var l := lbl(text, 18, CREAM, long)
+	if long:
+		l.custom_minimum_size = Vector2(room, 0)
+	h.add_child(l)
 	toasts.add_child(p)
 	if kind == 1:
 		main.sfx.play("warn")
@@ -522,11 +1110,11 @@ func toast(text: String, kind := 0) -> void:
 	tw.tween_callback(p.queue_free)
 
 func _on_floater(pos: Vector3, text: String, kind: String) -> void:
-	if _floaters.size() > 24 or title != null:
+	if _floaters.size() > 24 or title != null or hidden:
 		return
 	var h := hbox(2)
 	if kind != "hit" and kind != "zz":
-		h.add_child(icon(kind, 30))
+		h.add_child(icon(kind, 30, true))
 	var l := lbl(text, 24 if kind != "hit" else 20, Color("fff3c4") if kind != "hit" else Color("ff8a70"))
 	if kind == "zz":
 		l.add_theme_font_size_override("font_size", 19)
@@ -572,14 +1160,14 @@ func _draw_overlay() -> void:
 		if b.idle_reason == "no_worker" or b.idle_reason == "no_tree":
 			kind = 0
 		elif b.idle_reason == "stock_full" or b.idle_reason == "no_input":
-			kind = 1   # (when it is the stores that are full, the red figures in the top bar already say so)
+			kind = 1   # (when it is the stores that are full, the stores chip in the top bar already says so)
 		elif g.free_pop > 0 and b.workers < b.slots:
 			kind = 2
 		if kind >= 0:
 			var p := rig.screen_of(b.center() + Vector3(0, 1.25 if b.id != "sawah" else 0.7, 0))
 			_badge(p + Vector2(0, -3.0 * absf(sin(now * 2.2 + b.uid))), kind)
 	# tin deposits light up while a mine is being placed
-	if not placing.is_empty() and placing["id"] == "lombong":
+	if not placing.is_empty() and D.B[placing["id"]].get("ore", false):
 		for d: Vector2i in g.terrain.deposits:
 			if g.ore_ok(d.x, d.y, placing["move"]):
 				var c := rig.screen_of(Vector3(d.x + 1.0, 0.3, d.y + 1.0)) + Vector2(0, -22 - 4 * sin(now * 4.0))
@@ -624,20 +1212,130 @@ func _bar(p: Vector2, f: float, col: Color) -> void:
 	overlay.draw_rect(Rect2(p + Vector2(-22, -4), Vector2(44, 8)), Color(0.1, 0.06, 0.04, 0.85))
 	overlay.draw_rect(Rect2(p + Vector2(-20, -2), Vector2(40 * clampf(f, 0.0, 1.0), 4)), col)
 
+# ---------- hiding the interface ----------
+
+## One tap hides everything but a small eye to bring it back: for players who just want to watch.
+func set_hidden(on: bool) -> void:
+	if on:
+		close_pop()
+		close_sheet()
+		cancel_place()
+		bubble("", null)
+	hidden = on
+	hud.visible = not on and title == null
+	eye_btn.visible = on and title == null
+
+# ---------- popovers ----------
+
+func close_pop() -> void:
+	if pop_panel != null and is_instance_valid(pop_panel):
+		pop_panel.queue_free()
+	pop_panel = null
+	pop_kind = ""
+	_pop_upd.clear()
+	if pop_layer != null:
+		pop_layer.visible = false
+
+func _popover(kind: String) -> VBoxContainer:
+	close_pop()
+	pop_kind = kind
+	pop_panel = PanelContainer.new()
+	pop_panel.add_theme_stylebox_override("panel", sbox(PAPER, R_PANEL, TEAK, 3, 10))
+	pop_layer.add_child(pop_panel)
+	pop_layer.visible = true
+	var v := vbox(GAP)
+	pop_panel.add_child(v)
+	return v
+
+func _place_pop() -> void:
+	if pop_panel == null or not is_instance_valid(pop_panel):
+		return
+	pop_panel.reset_size()
+	var anchor: Control = chip_pan.get("stores", top)
+	var ar := anchor.get_global_rect()
+	var x := clampf(ar.get_center().x - pop_panel.size.x * 0.5, 8.0, maxf(8.0, _vp.x - pop_panel.size.x - 8.0))
+	pop_panel.position = Vector2(x, _top_bottom + 6.0)
+
+## Every store at a glance: picture + amount, red when that store is full. A tap on one says what it is.
+func open_stores() -> void:
+	if pop_kind == "stores":
+		close_pop()
+		return
+	var v := _popover("stores")
+	var hd := hbox(GAP)
+	v.add_child(hd)
+	hd.add_child(icon("box", 26))
+	var sl := lbl(L.t("stores"), 20, MAROON)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hd.add_child(sl)
+	hd.add_child(spacer())
+	var capc := hbox(0)
+	hd.add_child(capc)
+	var last_cap := [-1]
+	_pop_upd.append(func() -> void:
+		if is_instance_valid(capc) and last_cap[0] != g.cap:
+			last_cap[0] = g.cap
+			for c in capc.get_children():
+				c.queue_free()
+			capc.add_child(chip(row("", "≤ " + num(g.cap), "", "tip_cap"))))
+	var grid := GridContainer.new()
+	grid.columns = 4 if _vp.x >= 600.0 else 3
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	v.add_child(grid)
+	var keys: Array = D.RES.duplicate()
+	keys.append("seri")
+	for k: String in keys:
+		var cell := PanelContainer.new()
+		cell.add_theme_stylebox_override("panel", sbox(PAPER2, R_CHIP, Color(TEAK, 0.25), 1, 5))
+		cell.custom_minimum_size = Vector2(0, TOUCH)
+		var h := hbox(4)
+		cell.add_child(h)
+		h.add_child(icon(k, 32))
+		var l := lbl("0", 20)
+		l.custom_minimum_size = Vector2(58, 0)
+		h.add_child(l)
+		grid.add_child(cell)
+		tappable(cell, func() -> void:
+			var nm := L.t(k) if L.T.has(k) else k
+			bubble("%s — %s" % [nm, L.t("tip_" + k)] if L.T.has("tip_" + k) else nm, cell))
+		_pop_upd.append(func() -> void:
+			if not is_instance_valid(l):
+				return
+			if k == "seri":
+				l.text = str(g.seri)
+				return
+			l.text = num(g.res.get(k, 0.0))
+			l.add_theme_color_override("font_color", RED if (k != "emas" and float(g.res.get(k, 0.0)) >= g.cap - 0.5) else INK))
+	_dirty = true
+
 # ---------- sheets ----------
 
-func _open(kind: String, title_text: String) -> void:
+func _open(kind: String, title_text: String, glyph := "") -> void:
 	cancel_place()
+	close_pop()
+	bubble("", null)
 	for c in sheet_body.get_children():
+		sheet_body.remove_child(c)
+		c.queue_free()
+	for c in head_box.get_children():
+		head_box.remove_child(c)
 		c.queue_free()
 	updaters.clear()
 	sheet_kind = kind
-	sheet_title.text = title_text
+	sel = null
+	if glyph != "":
+		head_box.add_child(icon(glyph, 30))
+	if title_text != "":
+		var tl := lbl(title_text, F_L + 2, MAROON)
+		tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head_box.add_child(tl)
 	sheet.visible = true
 	bar.visible = false
 	_dirty = true
 
 func close_sheet() -> void:
+	bubble("", null)
 	sheet.visible = false
 	sheet_kind = ""
 	sel = null
@@ -645,78 +1343,131 @@ func close_sheet() -> void:
 	bar.visible = placing.is_empty()
 	_reset_armed = false
 
-func open_build() -> void:
-	_open("build", L.t("build"))
+func _tabs() -> ScrollContainer:
+	var ts := ScrollContainer.new()
+	ts.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ts.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	ts.scroll_deadzone = 12
+	ts.custom_minimum_size = Vector2(0, TOUCH + 4.0)
+	ts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var tabs := hbox(6)
-	sheet_body.add_child(tabs)
+	ts.add_child(tabs)
 	for cat: String in D.CATS:
-		var b := btn(L.t("cat_" + cat), func() -> void:
+		var b := ibtn(CAT_ICON.get(cat, "dot"), func() -> void:
 			build_cat = cat
-			open_build(), 0 if cat == build_cat else 1, 20)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 44)
+			open_build(), 0 if cat == build_cat else 1, L.t("cat_" + cat) if L.T.has("cat_" + cat) else cat.capitalize(), 24)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS   # so the row can be dragged when there are many
 		tabs.add_child(b)
-	var sc := ScrollContainer.new()
-	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.custom_minimum_size = Vector2(0, 236)
-	sheet_body.add_child(sc)
-	var row := hbox(10)
-	sc.add_child(row)
-	for id: String in D.ORDER:
-		var def: Dictionary = D.B[id]
-		if def["cat"] != build_cat:
-			continue
-		var card := Button.new()
-		card.focus_mode = Control.FOCUS_NONE
-		card.custom_minimum_size = Vector2(168, 222)
-		card.add_theme_stylebox_override("normal", sbox(PAPER2, 14, TEAK, 2, 6))
-		card.add_theme_stylebox_override("hover", sbox(PAPER2.lightened(0.1), 14, TEAK, 2, 6))
-		card.add_theme_stylebox_override("pressed", sbox(PAPER2.darkened(0.1), 14, MAROON, 3, 6))
-		row.add_child(card)
-		var v := vbox(2)
-		v.set_anchors_preset(Control.PRESET_FULL_RECT)
-		v.offset_left = 6
-		v.offset_right = -6
-		v.offset_top = 4
-		v.offset_bottom = -4
-		card.add_child(v)
-		var th := icon(id + "1", 108)
-		v.add_child(th)
-		var nm := lbl(L.t("b_" + id), 19, INK)
-		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nm.clip_text = true
-		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		v.add_child(nm)
-		var cr := cost_row(D.cost(id, 0), true, 17)
-		cr.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.add_child(cr)
-		var sub := lbl("", 15, TEAK)
-		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sub.clip_text = true
-		v.add_child(sub)
-		updaters.append(func() -> void:
-			if not is_instance_valid(card):
-				return
-			var ist := g.istana_lvl()
-			var locked := int(def.get("unlock", 1)) > ist
-			var lim := D.limit(id, ist)
-			if locked:
-				sub.text = L.t("need_istana", [def["unlock"]])
-			elif lim < 99:
-				sub.text = "%d/%d" % [g.count(id), lim]
-			else:
-				sub.text = "×%d" % g.count(id)
-			th.modulate = Color(0.35, 0.35, 0.4) if locked else Color.WHITE
-			card.modulate = Color(1, 1, 1, 1.0 if g.can_build(id) == "" else 0.62))
-		card.pressed.connect(func() -> void:
-			var why := g.can_build(id)
-			if why != "":
-				toast(why, 1)
-				return
-			main.sfx.play("tap")
-			start_place(id))
+	return ts
 
-## Facts about a building at a level. With `b` they are its live figures; without, what a full crew would do.
+const CARD_H := 162.0
+
+func open_build() -> void:
+	_open("build", L.t("build") if _wide else "", "build")
+	if not D.CATS.has(build_cat) and build_cat != "*" and not D.CATS.is_empty():
+		build_cat = D.CATS[0]
+	if _wide:
+		head_box.add_child(_tabs())
+	else:
+		head_box.add_child(lbl(L.t("build"), F_L + 2, MAROON))
+		sheet_body.add_child(_tabs())
+	var ids: Array[String] = []
+	for id: String in D.ORDER:
+		if D.B.has(id) and (D.B[id]["cat"] == build_cat or build_cat == "*"):
+			ids.append(id)
+	var sc := ScrollContainer.new()
+	sc.scroll_deadzone = 12
+	sheet_body.add_child(sc)
+	var grid := GridContainer.new()
+	grid.add_theme_constant_override("h_separation", GAP)
+	grid.add_theme_constant_override("v_separation", GAP)
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	sc.add_child(grid)
+	var cw := 156.0
+	if _wide:
+		# one row that slides sideways
+		grid.columns = maxi(1, ids.size())
+		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.custom_minimum_size = Vector2(0, CARD_H + 12.0)
+	else:
+		# a grid that slides up and down
+		var cols := 4 if _vp.x >= 640.0 else 3
+		grid.columns = cols
+		cw = floorf((_sheet_w() - 24.0 - 12.0 - GAP * (cols - 1)) / cols)
+		var rows := int(ceil(float(ids.size()) / cols))
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.custom_minimum_size = Vector2(0, minf(rows * (CARD_H + GAP) - GAP, 2.3 * (CARD_H + GAP)))
+	for id in ids:
+		grid.add_child(_build_card(id, cw))
+
+## One building in the build menu: picture, short name, cost as picture + number; a lock with the palace level
+## while it cannot be built yet; how many there are of how many allowed in the corner.
+func _build_card(id: String, cw: float) -> PanelContainer:
+	var def: Dictionary = D.B[id]
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(cw, CARD_H)
+	card.add_theme_stylebox_override("panel", sbox(PAPER2, R_BTN, Color(TEAK, 0.7), 2, 5))
+	var v := vbox(1)
+	card.add_child(v)
+	var top_row := Control.new()
+	top_row.custom_minimum_size = Vector2(0, 92)
+	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(top_row)
+	var th := icon(id + "1", 100)
+	th.set_anchors_preset(Control.PRESET_CENTER)
+	th.position = Vector2(-50, -50)
+	th.size = Vector2(100, 100)
+	top_row.add_child(th)
+	var cnt := lbl("", F_S, TEAK)
+	cnt.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	cnt.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	cnt.position = Vector2(-2, -2)
+	top_row.add_child(cnt)
+	var nm := lbl(L.t("b_" + id), 17, INK)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.clip_text = true
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(nm)
+	var cr := flow(4, 0)
+	cr.alignment = FlowContainer.ALIGNMENT_CENTER
+	var costs := cost_row(D.cost(id, 0), true, 15, false, 19)
+	for c in costs.get_children():
+		costs.remove_child(c)
+		cr.add_child(c)
+	costs.free()
+	v.add_child(cr)
+	var lock := hbox(3)
+	lock.alignment = BoxContainer.ALIGNMENT_CENTER
+	lock.add_child(icon("lock", 22))
+	lock.add_child(lbl(L.t("need_palace", [int(def.get("unlock", 1))]), 16, MAROON))
+	v.add_child(lock)
+	updaters.append(func() -> void:
+		if not is_instance_valid(card):
+			return
+		var ist := g.istana_lvl()
+		var locked := int(def.get("unlock", 1)) > ist
+		var lim := D.limit(id, ist)
+		lock.visible = locked
+		cr.visible = not locked
+		if locked:
+			cnt.text = ""
+		elif lim < 99:
+			cnt.text = "%d/%d" % [g.count(id), lim]
+		else:
+			cnt.text = "×%d" % g.count(id)
+		th.modulate = Color(0.45, 0.42, 0.42, 0.75) if locked else Color.WHITE
+		nm.modulate = Color(1, 1, 1, 0.6) if locked else Color.WHITE
+		card.modulate = Color(1, 1, 1, 1.0 if (locked or g.can_build(id) == "") else 0.62))
+	tappable(card, func() -> void:
+		var why := g.can_build(id)
+		if why != "":
+			toast(why, 1)
+			return
+		start_place(id), true)
+	return card
+
+## Facts about a building at a level, as sentences (the info card). With `b` they are its live figures;
+## without, what a full crew would do.
 func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 	var def: Dictionary = D.B[id]
 	var out: PackedStringArray = []
@@ -746,25 +1497,19 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 			if def.has("cycle"):
 				var per := float(def["out"][r]) * 60.0 / float(def["cycle"]) * D.level_mult(lvl)
 				out.append("%s: %s %d / %s%s" % [L.t("output"), L.t(r), int(round(per)), L.t("per_min"), ins])
-			else:
+			elif def.get("fell", false):
 				out.append(L.t("s_fell", [int(round(float(def["out"][r]) * D.per_worker(id, lvl))), int(D.CHOP_RANGE)]))
 			out.append(L.t("w_slots", [n]))
 		else:
 			# what the crew makes while at work, and what of it reaches storage once the carrying is counted
 			# (a lumber camp has no output of its own: its timber is whatever the cutters carry back)
 			if def.has("cycle"):
-				var line := "%s: %s %d / %s%s" % [L.t("output"), L.t(r), int(round(float(g.rate(b).get(r, 0.0)))), L.t("per_min"), ins]
-				if g.phase() != "work" and b.workers > 0:
-					line += "  · " + L.t("asleep" if g.phase() == "sleep" else "evening")
-				out.append(line)
+				out.append("%s: %s %d / %s%s" % [L.t("output"), L.t(r), int(round(float(g.rate(b).get(r, 0.0)))), L.t("per_min"), ins])
 			var to := L.t("b_" + b.drop.id) if b.drop != null else "?"
-			var arr := "%s: %s %d / %s  (%s → %s)" % [L.t("arrives"), L.t(r), int(round(g.arrives(b))), L.t("per_min"), L.t("trip", [int(round(b.trip))]), to]
-			if not def.has("cycle") and g.phase() != "work" and b.workers > 0:
-				arr += "  · " + L.t("asleep" if g.phase() == "sleep" else "evening")
-			out.append(arr)
+			out.append("%s: %s %d / %s  (%s → %s)" % [L.t("arrives"), L.t(r), int(round(g.arrives(b))), L.t("per_min"), L.t("trip", [int(round(b.trip))]), to])
 			if def.has("cycle"):
 				out.append(L.t("stock", [int(g.stock_of(b)), int(round(g.stock_cap(b)))]))
-			else:
+			elif def.get("fell", false):
 				out.append(L.t("s_fell", [int(round(g.batch(b))), int(D.CHOP_RANGE)]))
 			if b.del_avg >= 0.0 and b.workers > 0:
 				out.append(L.t("day_avg", ["%.1f" % b.del_avg]))
@@ -774,8 +1519,6 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 			out.append(L.t("era%d" % lvl))
 			if b != null:
 				out.append(L.t("s_drop"))
-				if g.homeless > 0:
-					out.append(L.t("homeless_n", [g.homeless]))
 		"perigi": out.append(L.t("s_boost", [5 + 5 * lvl]))
 		"menara": out.append(L.t("s_menara", [4 + lvl, 5 + 4 * lvl]))
 		"pemburu":
@@ -788,119 +1531,319 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 		"jalan": out.append(L.t("s_road", ["%.1f" % float(D.ROAD_SPEED[lvl])]))
 	return "\n".join(out)
 
-## Why a work site is (or is not) producing, in one line: [text, colour].
+## Why a work site is (or is not) producing, in one line: [text, colour]. (Kept for other code; the panel uses
+## status_for.)
 func work_status(b: Game.Bld) -> Array:
-	var amber := Color("a8700c")
-	match b.idle_reason:
-		"no_worker": return [L.t("w_zero"), RED]
-		"no_tree": return [L.t("no_tree"), RED]
-		"store_full": return [L.t("store_full_w"), RED]
-		"stock_full": return [L.t("stock_full"), amber]
-		"asleep": return [L.t("w_asleep"), TEAK]
-		"evening": return [L.t("w_evening"), TEAK]
-		"no_input":
-			var parts: PackedStringArray = []
-			for k: String in D.B[b.id]["in"]:
-				parts.append(L.t(k))
-			return [L.t("w_input", [", ".join(parts)]), RED]
-	match b.hint:
-		"hungry": return [L.t("w_hungry"), RED]
-		"far": return [L.t("far"), amber]
-		"no_road": return [L.t("no_road"), TEAK]
-	return [L.t("w_working"), JADE]
+	var r := _fallback_status(b)
+	var tip := tip_text(r)
+	return [tip if tip != "" else str(r.get("text", "")), TONE_FG.get(str(r.get("tone", "")), INK)]
 
-## The worker row of a work site: who is deployed, big − and + buttons, and why it is or is not producing.
+# ----- rows: from the game when it provides them, otherwise made here from the same figures -----
+
+func rows_for(b: Game.Bld) -> Array:
+	if src.has_method("info_rows"):
+		var got = src.call("info_rows", b)
+		if got is Array:
+			return got
+	return _fallback_rows(b)
+
+func status_for(b: Game.Bld) -> Dictionary:
+	if src.has_method("status_row"):
+		var got = src.call("status_row", b)
+		if got is Dictionary:
+			return got
+	return _fallback_status(b)
+
+func town_rows() -> Array:
+	if src.has_method("town_rows"):
+		var got = src.call("town_rows")
+		if got is Array:
+			return got
+	return _fallback_town()
+
+func _fallback_status(b: Game.Bld) -> Dictionary:
+	if b.slots > 0:
+		match b.idle_reason:
+			"no_worker": return row("idle", L.t("st_no_worker"), "bad", "w_zero")
+			"no_tree": return row("tree", L.t("st_no_tree"), "bad", "no_tree")
+			"store_full": return row("box", L.t("st_store_full"), "bad", "store_full_w")
+			"stock_full": return row("box", L.t("st_stock_full"), "warn", "stock_full")
+			"asleep": return row("sleep", L.t("st_asleep"), "", "w_asleep")
+			"evening": return row("moon", L.t("st_evening"), "", "w_evening")
+			"no_input":
+				var parts: PackedStringArray = []
+				var first := "box"
+				for k: String in D.B[b.id].get("in", {}):
+					if float(g.res.get(k, 0.0)) + g.stock_of(b, k) < float(D.B[b.id]["in"][k]):
+						parts.append(L.t(k))
+						if first == "box":
+							first = k
+				if parts.is_empty():
+					for k: String in D.B[b.id].get("in", {}):
+						parts.append(L.t(k))
+				return row(first, L.t("st_no_input", [parts[0] if not parts.is_empty() else "?"]), "bad", "w_input", [", ".join(parts)])
+		match b.hint:
+			"hungry": return row("food", L.t("st_hungry"), "bad", "w_hungry")
+			"far": return row("clock", L.t("st_far"), "warn", "far")
+			"no_road": return row("road", L.t("st_no_road"), "", "no_road")
+		return row("ok", L.t("st_work"), "good")
+	match b.id:
+		"rumah":
+			if g.homeless > 0:
+				return row("home", L.t("st_homeless", [g.homeless]), "bad", "homeless_n", [g.homeless])
+			if b.res < g.beds(b):
+				return row("bed", L.t("st_beds"), "", "home_wait")
+			return row("ok", L.t("st_full"), "good")
+		"gudang":
+			if not b.road:
+				return row("road", L.t("st_no_road"), "warn", "no_road")
+		"istana":
+			if g.homeless > 0:
+				return row("home", L.t("st_homeless", [g.homeless]), "bad", "homeless_n", [g.homeless])
+			return row("star", L.t("era%d" % b.lvl))
+	return {}
+
+func _fallback_rows(b: Game.Bld) -> Array:
+	var def: Dictionary = D.B[b.id]
+	var out: Array = []
+	var lvl := b.lvl
+	var pm := L.t("per_min_s")
+	if def.has("pop"):
+		out.append(row("bed", "%d/%d" % [b.res, g.beds(b)], "", "tip_beds"))
+	if def.has("store"):
+		out.append(row("box", "+%d" % int(def["store"][lvl]), "", "tip_store"))
+	if def.has("troops"):
+		out.append(row("shield", "%d/%d" % [g.troops, g.troop_cap], "", "tip_troops"))
+	if int(def.get("seri", 0)) > 0:
+		out.append(row("seri", "+%d" % (int(def["seri"]) * lvl), "", "tip_seri"))
+	var r := g.out_res(b)
+	if r != "":
+		if def.has("cycle"):
+			out.append(row(r, "%d%s" % [int(round(float(g.rate(b).get(r, 0.0)))), pm], "", "tip_out"))
+		out.append(row("cart", "%d%s" % [int(round(g.arrives(b))), pm], "", "tip_arrive"))
+		if def.has("cycle"):
+			var full := g.stock_of(b) >= g.stock_cap(b) - 0.01
+			out.append(row("box", "%d/%d" % [int(g.stock_of(b)), int(round(g.stock_cap(b)))], "warn" if full else "", "tip_stock"))
+		elif def.get("fell", false):
+			out.append(row(r, "×%d" % int(round(g.batch(b))), "", "tip_load"))
+		if b.drop != null:
+			out.append(row("clock", "%d s" % int(round(b.trip)), "warn" if g.is_far(b) else "", "tip_walk"))
+		for k: String in def.get("in", {}):
+			var have := float(g.res.get(k, 0.0)) + g.stock_of(b, k)
+			var need := float(def["in"][k])
+			out.append(row(k, "%s/%d" % [num(have), int(need)], "bad" if have < need else "", "tip_in"))
+	match b.id:
+		"istana":
+			out.append(row("tax", "+%.1f%s" % [g.tax_rate(), pm], "", "tip_tax"))
+			out.append(row("people", "%d/%d" % [g.pop, g.pop_cap], "bad" if g.homeless > 0 else "", "tip_pop"))
+		"perigi": out.append(row("up", "+%d%%" % (5 + 5 * lvl), "good", "tip_boost"))
+		"menara":
+			out.append(row("target", str(4 + lvl), "", "tip_range"))
+			out.append(row("hit", str(5 + 4 * lvl), "", "tip_dmg"))
+		"pemburu": out.append(row("daging", "×%.1f" % D.per_worker(b.id, lvl), "", "tip_hunt"))
+		"pelabuhan": out.append(row("trade", "×%d" % (2 + lvl), "", "tip_deals"))
+		"jalan": out.append(row("road", "×%.1f" % float(D.ROAD_SPEED[lvl]), "", "tip_speed"))
+	return out
+
+func _fallback_town() -> Array:
+	var out: Array = []
+	out.append(row("people", "%d/%d" % [g.pop, g.pop_cap], "bad" if g.homeless > 0 else "", "tip_pop"))
+	var fd := g.food_days()
+	var ft := "0" if g.hungry else (L.t("food_fine") if fd >= 99.0 else L.t("n_days", ["%.1f" % fd if fd < 9.95 else "9+"]))
+	out.append(row("food", ft, "bad" if (g.hungry or fd < 0.5) else ("warn" if fd < 1.5 else "good"), "tip_food"))
+	out.append(row("idle", str(g.free_pop), "good" if g.free_pop > 0 else "", "tip_idle"))
+	if g.homeless > 0:
+		out.append(row("home", L.t("st_homeless", [g.homeless]), "bad", "homeless_n", [g.homeless]))
+	if g.troop_cap > 0:
+		out.append(row("shield", "%d/%d" % [g.troops, g.troop_cap], "", "tip_troops"))
+	out.append(row("seri", str(g.seri), "", "tip_seri"))
+	out.append(row("tax", "+%.1f%s" % [g.tax_rate(), L.t("per_min_s")], "", "tip_tax"))
+	return out
+
+# ----- a building -----
+
+func _stars(lvl: int, maxl: int) -> HBoxContainer:
+	var h := hbox(0)
+	for k in maxl:
+		var s := icon("star", 17)
+		if k >= lvl:
+			s.modulate = Color(0.35, 0.28, 0.22, 0.28)
+		h.add_child(s)
+	return h
+
+## A wide button: picture and word on the left, a cost (or what it is waiting for) on the right. Many costs wrap
+## onto a second line and the button grows with them.
+func _cost_btn(glyph: String, word: String, kind: int, cb: Callable) -> Dictionary:
+	var b := btn("", cb, kind, 20)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(0, TOUCH + 6.0)
+	var h := hbox(6)
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 10
+	h.offset_right = -10
+	b.add_child(h)
+	h.add_child(icon(glyph, 28, true))
+	var wl := lbl(word, 20, CREAM)
+	wl.visible = word != ""
+	h.add_child(wl)
+	var costs := flow(8, 0)
+	costs.alignment = FlowContainer.ALIGNMENT_END
+	costs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	costs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(costs)
+	updaters.append(func() -> void:
+		if is_instance_valid(b):
+			b.custom_minimum_size.y = maxf(TOUCH + 6.0, costs.get_minimum_size().y + 14.0))
+	return {"btn": b, "word": wl, "costs": costs}
+
+func _set_costs(box: Container, cost: Dictionary, extra: Array = []) -> void:
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+	for r: Dictionary in extra:
+		box.add_child(chip(r, 18, true, true))
+	for k: String in cost:
+		var short := float(g.res.get(k, 0.0)) < float(cost[k])
+		box.add_child(chip(row(k, str(int(cost[k])), "bad" if short else ""), 18, true, true))
+
+## The worker row of a work site: a figure for every place (filled or empty) and big − and + buttons.
 func _worker_row(b: Game.Bld) -> void:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", sbox(PAPER2, 12, JADE.darkened(0.1), 2, 8))
-	sheet_body.add_child(p)
-	var v := vbox(2)
-	p.add_child(v)
-	var h := hbox(8)
-	v.add_child(h)
-	var pips := hbox(0)
+	var h := hbox(GAP)
+	sheet_body.add_child(h)
+	var pips := flow(0, 0)
+	pips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(pips)
 	var faces: Array[TextureRect] = []
 	for k in b.slots:
-		var f := icon("pop", 42)
+		var f := icon("worker", 34)
 		pips.add_child(f)
 		faces.append(f)
-	var cnt := lbl("", 24, INK)
-	cnt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cnt := lbl("", 19, INK)
 	h.add_child(cnt)
-	var minus := btn("−", func() -> void: g.assign(b, -1), 1, 32)
-	minus.custom_minimum_size = Vector2(68, 54)
+	var minus := ibtn("minus", func() -> void: g.assign(b, -1), 1, "", 24)
+	minus.custom_minimum_size = Vector2(58, TOUCH + 4.0)
 	h.add_child(minus)
-	var plus := btn("+", func() -> void:
+	var pb: Array = [null]   # a lambda keeps the value it sees when made, so the button goes in a box
+	var plus := ibtn("plus", func() -> void:
+		if b.workers < b.slots and g.free_pop <= 0:
+			bubble(L.t("w_none"), pb[0])
+			return
 		var why := g.assign(b, 1)
 		if why != "":
-			toast(why, 1), 2, 32)
-	plus.custom_minimum_size = Vector2(68, 54)
+			bubble(why, pb[0]), 2, "", 24)
+	pb[0] = plus
+	plus.custom_minimum_size = Vector2(58, TOUCH + 4.0)
 	h.add_child(plus)
-	var st := lbl("", 17, TEAK, true)
-	v.add_child(st)
 	updaters.append(func() -> void:
-		if not is_instance_valid(st) or not g.blds.has(b):
+		if not is_instance_valid(cnt) or not g.blds.has(b):
 			return
 		for k in faces.size():
-			faces[k].modulate = Color.WHITE if k < b.workers else Color(0.2, 0.16, 0.14, 0.3)
-		cnt.text = "%s  %d / %d" % [L.t("workers"), b.workers, b.slots]
+			faces[k].modulate = Color.WHITE if k < b.workers else Color(0.3, 0.24, 0.2, 0.3)
+		cnt.text = "%d/%d" % [b.workers, b.slots]
 		minus.disabled = b.workers <= 0
-		plus.disabled = b.workers >= b.slots or g.free_pop <= 0
-		var ws := work_status(b)
-		var txt: String = ws[0]
-		if b.workers < b.slots and g.free_pop <= 0:
-			txt += "\n" + L.t("w_none")
-		st.text = txt
-		st.add_theme_color_override("font_color", ws[1]))
+		plus.disabled = b.workers >= b.slots
+		plus.modulate = Color(1, 1, 1, 0.55) if (b.workers < b.slots and g.free_pop <= 0) else Color.WHITE)
+
+func _info_card(b: Game.Bld) -> void:
+	var extra := stat_lines(b.id, b.lvl, b)
+	if b.lvl < D.max_lvl(b.id):
+		var parts: PackedStringArray = []
+		var cost := D.cost(b.id, b.lvl)
+		for k: String in cost:
+			parts.append("%s %d" % [L.t(k) if L.T.has(k) else k, int(cost[k])])
+		extra += "\n\n%s → %s  (%s)\n%s" % [L.t("upgrade"), L.t("lv", [b.lvl + 1]), ", ".join(parts), stat_lines(b.id, b.lvl + 1)]
+	show_card(L.t("b_" + b.id), L.t("d_" + b.id), extra)
 
 func open_info(b: Game.Bld) -> void:
-	_open("info", "%s  ·  %s" % [L.t("b_" + b.id), L.t("lv", [b.lvl])])
+	if b == null or hidden:
+		return
+	_open("info", "")
 	sel = b
 	sel_lvl = b.lvl
-	var row := hbox(12)
-	sheet_body.add_child(row)
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", sbox(PAPER2, 12, TEAK, 2, 2))
-	frame.add_child(icon("%s%d" % [b.id, b.lvl], 116))
-	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(frame)
-	var v := vbox(4)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(v)
-	v.add_child(lbl(L.t("d_" + b.id), 18, TEAK, true))
-	var st := lbl("", 19, INK, true)
-	v.add_child(st)
-	updaters.append(func() -> void:
-		if is_instance_valid(st) and g.blds.has(b):
-			st.text = stat_lines(b.id, b.lvl, b))
+	var maxl := D.max_lvl(b.id)
+	# picture, name, level stars; the description is behind the info button
+	head_box.add_child(pic("%s%d" % [b.id, b.lvl], 64, true))
+	var hv := vbox(0)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.alignment = BoxContainer.ALIGNMENT_CENTER
+	head_box.add_child(hv)
+	var nm_text := L.t("b_" + b.id)
+	var nm := lbl(nm_text, F_L if text_w(nm_text, F_L) <= _sheet_w() - 232.0 else 18, MAROON)
+	nm.clip_text = true
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hv.add_child(nm)
+	hv.add_child(_stars(b.lvl, maxl))
+	var ib := ibtn("info", func() -> void: _info_card(b), 1)
+	ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	head_box.add_child(ib)
+	# the status chip, then the figures
+	sheet_body.add_child(chips_live(func() -> Array:
+		if not g.blds.has(b):
+			return []
+		var rows: Array = [status_for(b)]
+		rows.append_array(rows_for(b))
+		return rows))
 	if b.slots > 0:
 		_worker_row(b)
-	if b.id == "rumah" or b.id == "gudang":
-		# houses: why nobody is moving in; granaries: no path leads here
-		var hint := lbl("", 17, TEAK, true)
-		sheet_body.add_child(hint)
+	if b.id == "gelanggang":
+		var tb := _cost_btn("shield", L.t("train"), 0, func() -> void:
+			var why := g.train()
+			if why != "":
+				toast(why, 1)
+			else:
+				main.sfx.play("build"))
+		sheet_body.add_child(tb["btn"])
+		var last := [""]
 		updaters.append(func() -> void:
-			if not is_instance_valid(hint) or not g.blds.has(b):
+			if not is_instance_valid(tb["btn"]):
 				return
-			var txt := ""
-			if b.id == "gudang":
-				txt = "" if b.road else L.t("no_road")
-			elif g.homeless > 0:
-				txt = L.t("homeless_n", [g.homeless])
-			elif b.res < g.beds(b):
-				txt = L.t("home_wait")
-			hint.text = txt
-			hint.visible = txt != ""
-			hint.add_theme_color_override("font_color", RED if g.homeless > 0 and b.id == "rumah" else TEAK))
-	if b.id == "jalan" and b.lvl < D.max_lvl("jalan"):
+			(tb["word"] as Label).text = L.t("training") if g.train_t >= 0.0 else L.t("train")
+			var sig := str(g.train_cost()) + str(g.afford(g.train_cost()))
+			if sig != last[0]:
+				last[0] = sig
+				_set_costs(tb["costs"], g.train_cost()))
+	# upgrade: the cost as chips; what is missing in red, or the lock that stands in the way
+	if b.lvl < maxl:
+		var ub := _cost_btn("upgrade", L.t("upgrade"), 2, func() -> void:
+			var why := g.upgrade_reason(b)
+			if why != "":
+				toast(why, 1)
+			elif g.upgrade(b):
+				main.sfx.play("build")
+				main.puff(b))
+		sheet_body.add_child(ub["btn"])
+		var last := [""]
+		updaters.append(func() -> void:
+			if not is_instance_valid(ub["btn"]) or not g.blds.has(b):
+				return
+			var why := g.upgrade_reason(b)
+			(ub["btn"] as Button).modulate = Color(1, 1, 1, 1.0 if why == "" else 0.62)
+			var extra: Array = []
+			if b.id == "istana":
+				var need := int((D.ISTANA[b.lvl + 1] as Dictionary).get("pop", 0))
+				if g.pop < need:
+					extra.append(row("people", str(need), "bad"))
+			elif b.lvl + 1 > g.istana_lvl():
+				extra.append(row("lock", L.t("need_palace", [b.lvl + 1]), "warn"))
+			var cost := D.cost(b.id, b.lvl)
+			if b.id != "istana" and not extra.is_empty():
+				cost = {}   # while the palace is too small the lock is what matters; the cost is on the info card
+			var sig := str(extra) + str(cost) + str(g.afford(cost)) + why
+			if sig != last[0]:
+				last[0] = sig
+				_set_costs(ub["costs"], cost, extra))
+	# what else can be done with it: one row of picture + word buttons
+	var acts := hbox(GAP)
+	if b.id == "jalan" and b.lvl < maxl:
 		var lv := b.lvl
-		var all := btn("", func() -> void:
+		var all := ibtn("upgrade", func() -> void:
 			if g.upgrade_roads(lv) > 0:
 				main.sfx.play("build")
 			else:
-				toast(g.upgrade_reason(b), 1), 2, 20)
-		sheet_body.add_child(all)
+				toast(g.upgrade_reason(b), 1), 2, L.t("all_n", [0]), 24)
+		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		acts.add_child(all)
 		updaters.append(func() -> void:
 			if not is_instance_valid(all) or not g.blds.has(b):
 				return
@@ -908,270 +1851,404 @@ func open_info(b: Game.Bld) -> void:
 			for o in g.blds:
 				if o.id == "jalan" and o.lvl == lv:
 					n += 1
-			all.text = L.t("up_roads", [n, L.t("lv", [lv + 1])]))
-	if b.id == "gelanggang":
-		var tr := hbox(10)
-		sheet_body.add_child(tr)
-		tr.add_child(icon("troops", 44))
-		var tl := lbl("", 20, INK)
-		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tr.add_child(tl)
-		var tc := hbox(4)
-		tr.add_child(tc)
-		var tb := btn(L.t("train"), func() -> void:
-			var why := g.train()
-			if why != "":
-				toast(why, 1)
-			else:
-				main.sfx.play("build"), 0, 20)
-		tr.add_child(tb)
-		var last := [-1]
-		updaters.append(func() -> void:
-			if not is_instance_valid(tl):
-				return
-			tl.text = "%s %d/%d%s" % [L.t("troops"), g.troops, g.troop_cap, ("  " + L.t("training")) if g.train_t >= 0.0 else ""]
-			if last[0] != g.troops:
-				last[0] = g.troops
-				for c in tc.get_children():
-					c.queue_free()
-				var cr := cost_row(g.train_cost(), false, 17)
-				tc.add_child(cr))
+			all.text = L.t("all_n", [n]))
 	if b.id == "pelabuhan":
-		sheet_body.add_child(btn(L.t("trade"), open_trade, 2, 22))
-	# upgrade
-	var up := PanelContainer.new()
-	up.add_theme_stylebox_override("panel", sbox(PAPER2, 12, GOLD.darkened(0.2), 2, 8))
-	sheet_body.add_child(up)
-	var uh := hbox(10)
-	up.add_child(uh)
-	if b.lvl < D.max_lvl(b.id):
-		uh.add_child(icon("%s%d" % [b.id, b.lvl + 1], 84))
-		var uv := vbox(2)
-		uv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		uh.add_child(uv)
-		uv.add_child(lbl("%s → %s" % [L.t("upgrade"), L.t("lv", [b.lvl + 1])], 20, MAROON))
-		uv.add_child(lbl(stat_lines(b.id, b.lvl + 1), 16, TEAK, true))
-		uv.add_child(cost_row(D.cost(b.id, b.lvl), true, 18))
-		var why := lbl("", 16, RED, true)
-		uv.add_child(why)
-		var ub := btn(L.t("upgrade"), func() -> void:
-			if g.upgrade(b):
-				main.sfx.play("build")
-				main.puff(b), 2, 22)
-		ub.custom_minimum_size = Vector2(120, 60)
-		ub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		uh.add_child(ub)
-		updaters.append(func() -> void:
-			if not is_instance_valid(ub) or not g.blds.has(b):
-				return
-			var r := g.upgrade_reason(b)
-			ub.disabled = r != ""
-			why.text = r
-			why.visible = r != "")
-	else:
-		var ml := lbl("★ " + L.t("max"), 20, MAROON)
-		uh.add_child(ml)
+		var tr := ibtn("trade", open_trade, 2, L.t("trade"), 24)
+		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		acts.add_child(tr)
 	if b.id != "istana":
-		var acts := hbox(10)
-		sheet_body.add_child(acts)
-		var mv := btn(L.t("move"), func() -> void: start_move(b), 1, 20)
+		var mv := ibtn("move", func() -> void: start_move(b), 1, L.t("move"), 24)
 		mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		acts.add_child(mv)
-		var armed := [false]
-		var dm: Button
-		dm = btn(L.t("demolish"), func() -> void:
+		var armed: Array = [false, null]   # [asked once, the button]
+		var dm := ibtn("demolish", func() -> void:
 			if not armed[0]:
 				armed[0] = true
-				dm.text = L.t("demolish") + " ?"
+				(armed[1] as Button).text = L.t("sure")
+				set_glyph(armed[1], "check", 24)
 				return
 			close_sheet()
-			g.demolish(b), 3, 20)
+			g.demolish(b), 3, L.t("demolish"), 24)
+		armed[1] = dm
+		dm.set_meta("danger", true)
 		dm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		acts.add_child(dm)
+	if acts.get_child_count() > 0:
+		sheet_body.add_child(acts)
+	else:
+		acts.free()
+	_reveal_n = 3
+
+## Keeps the selected building in view: if the panel covers it, the camera slides it into the open part of the screen.
+func _reveal() -> void:
+	if sel == null or sheet_kind != "info" or not sheet.visible:
+		return
+	var p := rig.screen_of(sel.center() + Vector3(0, 0.5, 0))
+	var covered := Rect2(sheet.position, sheet.size).grow(40.0)
+	if not covered.has_point(p) and p.y > _top_bottom + 50.0 and p.y < _vp.y - 30.0 and p.x > 30.0 and p.x < _vp.x - 30.0:
+		return
+	var free := Rect2(0, _top_bottom, sheet.position.x, _vp.y - _top_bottom) if _wide else Rect2(0, _top_bottom, _vp.x, sheet.position.y - _top_bottom)
+	var d := rig.ground_at(p) - rig.ground_at(free.get_center())
+	rig.focus(rig.target + Vector3(d.x, 0, d.z))
+
+# ----- the village -----
+
+## Happiness, needs, communities and harmony as rows of picture + bar / number, from the game's town_rows();
+## until the game has that: people, food, idle hands, warriors, prosperity, tax.
+func open_town() -> void:
+	_open("town", "%s · %s" % [site_name(), L.t("era%d" % g.istana_lvl())], "people")
+	var holder := vbox(0)
+	sheet_body.add_child(holder)
+	var last := [""]
+	var upd := func() -> void:
+		if not is_instance_valid(holder):
+			return
+		var rows := town_rows()
+		var sig := str(rows)
+		if sig == last[0]:
+			return
+		last[0] = sig
+		for c in holder.get_children():
+			holder.remove_child(c)
+			c.queue_free()
+		holder.add_child(rows_view(rows, _sheet_w() - 24.0))
+	updaters.append(upd)
+	upd.call()
+
+# ----- heroes -----
 
 func open_heroes() -> void:
-	_open("heroes", L.t("heroes"))
+	_open("heroes", L.t("heroes"), "hero")
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.custom_minimum_size = Vector2(0, minf(470.0, _vp.y * 0.52))
+	sc.scroll_deadzone = 12
+	sc.custom_minimum_size = Vector2(0, minf(D.HERO_ORDER.size() * 90.0 - 6.0, _sheet_max_h() - 90.0))
 	sheet_body.add_child(sc)
-	var list := vbox(8)
+	var list := vbox(6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(list)
 	for h: String in D.HERO_ORDER:
 		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", sbox(PAPER2, 12, TEAK, 2, 6))
+		p.add_theme_stylebox_override("panel", sbox(PAPER2, R_BTN, Color(TEAK, 0.5), 1, 5))
+		p.mouse_filter = Control.MOUSE_FILTER_PASS
 		list.add_child(p)
-		var row := hbox(10)
-		p.add_child(row)
-		var pic := icon("hero_" + h, 84)
-		row.add_child(pic)
-		var v := vbox(0)
+		var rw := hbox(GAP)
+		p.add_child(rw)
+		var face := icon("hero_" + h, 70)
+		rw.add_child(face)
+		var v := vbox(2)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(v)
-		var nm := lbl("", 21, MAROON)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		rw.add_child(v)
+		var nm := lbl(L.t("h_" + h), 19, MAROON)
+		nm.clip_text = true
+		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		v.add_child(nm)
-		v.add_child(lbl(L.t("ht_" + h), 16, TEAK))
-		var bl := lbl("", 18, INK, true)
-		v.add_child(bl)
-		var right := vbox(2)
-		right.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_child(right)
-		var cbox := hbox(0)
-		cbox.alignment = BoxContainer.ALIGNMENT_CENTER
-		right.add_child(cbox)
-		var ub := btn(L.t("lvl_up"), func() -> void:
+		var line := hbox(6)
+		v.add_child(line)
+		var facts := hbox(6)
+		line.add_child(facts)
+		line.add_child(spacer())
+		var ub := _cost_btn("upgrade", "", 2, func() -> void:
 			if g.hero_up(h):
 				main.sfx.play("good")
 			else:
-				toast(L.t("not_enough"), 1), 2, 19)
-		ub.custom_minimum_size = Vector2(118, 46)
-		right.add_child(ub)
-		var last := [-1]
+				toast(L.t("not_enough"), 1))
+		(ub["btn"] as Button).size_flags_horizontal = Control.SIZE_SHRINK_END
+		(ub["btn"] as Button).custom_minimum_size.y = TOUCH
+		line.add_child(ub["btn"])
+		var last := [""]
 		updaters.append(func() -> void:
 			if not is_instance_valid(nm):
 				return
 			var lv := g.hero_lvl(h)
 			var per := int(D.HEROES[h]["per"])
-			nm.text = L.t("h_" + h) + ("   " + L.t("lv", [lv]) if lv > 0 else "")
-			pic.modulate = Color.WHITE if lv > 0 else Color(0.2, 0.2, 0.25, 0.8)
-			bl.text = L.t("hb_" + h, [lv * per]) if lv > 0 else L.t("hu_" + h)
-			ub.visible = lv > 0 and lv < D.HERO_MAX
+			var cost := D.hero_cost(maxi(lv, 1))
+			var sig := "%d|%s" % [lv, str(g.afford(cost))]
+			if sig == last[0]:
+				return
+			last[0] = sig
+			face.modulate = Color.WHITE if lv > 0 else Color(0.25, 0.22, 0.25, 0.7)
+			for c in facts.get_children():
+				facts.remove_child(c)
+				c.queue_free()
 			if lv > 0:
-				ub.disabled = not g.afford(D.hero_cost(lv))
-			if last[0] != lv:
-				last[0] = lv
-				for c in cbox.get_children():
-					c.queue_free()
-				if lv > 0 and lv < D.HERO_MAX:
-					cbox.add_child(cost_row(D.hero_cost(lv), false, 17)))
+				facts.add_child(chip(row("star", str(lv), "", "ht_" + h)))
+				facts.add_child(chip(row(HERO_ICON.get(h, "up"), "+%d%%" % (lv * per), "good", "hb_" + h, [lv * per])))
+			else:
+				var u := str(D.HEROES[h]["unlock"])
+				var what := L.t("need_palace", [int(u.substr(6))]) if u.begins_with("istana") else L.t("b_" + u)
+				facts.add_child(chip(row("lock", what, "", "hu_" + h)))
+			var can := lv > 0 and lv < D.HERO_MAX
+			(ub["btn"] as Button).visible = can
+			if can:
+				(ub["btn"] as Button).modulate = Color(1, 1, 1, 1.0 if g.afford(cost) else 0.62)
+				_set_costs(ub["costs"], cost)
+				(ub["btn"] as Button).custom_minimum_size.x = 56.0 + 60.0 * cost.size())
+
+# ----- trade -----
 
 func open_trade() -> void:
-	_open("trade", L.t("trade"))
+	_open("trade", L.t("trade"), "trade")
 	if g.ship.is_empty() or not g.ship.get("docked", false):
-		sheet_body.add_child(lbl(L.t("no_ship"), 21, TEAK, true))
+		var nh := hbox(GAP)
+		sheet_body.add_child(nh)
+		nh.add_child(icon("clock", 30))
+		nh.add_child(lbl(L.t("no_ship"), 19, TEAK, true))
 		return
 	var kind: String = g.ship["kind"]
-	var hd := hbox(10)
+	var hd := hbox(GAP)
 	sheet_body.add_child(hd)
-	hd.add_child(icon(kind + "1", 96))
-	var hl := lbl(L.t("ship_" + kind), 22, INK, true)
-	hd.add_child(hl)
+	hd.add_child(pic(kind + "1", 64, true))
+	hd.add_child(lbl(L.t("ship_" + kind), 20, INK, true))
 	var deals: Array = g.ship["deals"]
 	for k in deals.size():
 		var deal: Dictionary = deals[k]
 		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", sbox(PAPER2, 12, TEAK, 2, 8))
+		p.add_theme_stylebox_override("panel", sbox(PAPER2, R_BTN, Color(TEAK, 0.5), 1, 6))
 		sheet_body.add_child(p)
-		var row := hbox(10)
-		p.add_child(row)
-		row.add_child(cost_row(deal["give"], true, 21))
-		var ar := lbl("→", 26, MAROON)
-		ar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		row.add_child(ar)
-		row.add_child(cost_row(deal["get"], false, 21))
-		var db: Button
-		db = btn(L.t("deal"), func() -> void:
+		var rw := hbox(GAP)
+		p.add_child(rw)
+		rw.add_child(cost_row(deal["give"], true, 20))
+		rw.add_child(icon("right", 22))
+		rw.add_child(cost_row(deal["get"], false, 20))
+		rw.add_child(spacer())
+		var db := ibtn("check", func() -> void:
 			if g.do_deal(k):
 				main.sfx.play("coin")
 			else:
-				toast(L.t("not_enough"), 1), 2, 20)
-		db.custom_minimum_size = Vector2(110, 48)
-		row.add_child(db)
+				toast(L.t("not_enough"), 1), 2, L.t("deal"), 22)
+		db.custom_minimum_size = Vector2(104, TOUCH + 2.0)
+		rw.add_child(db)
 		updaters.append(func() -> void:
 			if not is_instance_valid(db):
 				return
-			db.disabled = deal["done"] or not g.afford(deal["give"])
+			db.disabled = deal["done"]
+			db.modulate = Color(1, 1, 1, 1.0 if (deal["done"] or g.afford(deal["give"])) else 0.62)
 			db.text = L.t("sold_out") if deal["done"] else L.t("deal"))
 
+# ----- settings -----
+
+func _tile(glyph: String, word: String, state: String, kind: int, cb: Callable) -> Button:
+	var b := ibtn(glyph, cb, kind, word if state == "" else "%s\n%s" % [word, state], 32)
+	b.add_theme_font_size_override("font_size", 17)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(0, 66)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_text = true
+	return b
+
 func open_settings() -> void:
-	_open("settings", L.t("settings"))
-	var pl := lbl("%s: %s — %s" % [L.t("site"), site_name(), L.t("s_%s_kind" % Terrain.site()["id"])], 20, TEAK, true)
-	sheet_body.add_child(pl)
-	var rows: Array = [
-		[L.t("lang"), L.NAMES[L.lang], func() -> void:
-			L.lang = (L.lang + 1) % 3
-			Prefs.save_all()
-			rebuild()
-			open_settings()],
-		[L.t("sound"), L.t("on") if Prefs.sound else L.t("off"), func() -> void:
-			Prefs.sound = not Prefs.sound
-			Prefs.save_all()
-			open_settings()],
-		[L.t("music"), L.t("on") if Prefs.music else L.t("off"), func() -> void:
-			Prefs.music = not Prefs.music
-			Prefs.save_all()
-			main.sfx.apply()
-			open_settings()],
-		[L.t("quality"), L.t("low") if Prefs.low else L.t("high"), func() -> void:
-			Prefs.low = not Prefs.low
-			Prefs.save_all()
-			main.apply_quality()
-			open_settings()],
-	]
-	for r: Array in rows:
-		var h := hbox(10)
-		sheet_body.add_child(h)
-		var l := lbl(r[0], 22, INK)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(l)
-		var b := btn(r[1], r[2], 1, 21)
-		b.custom_minimum_size = Vector2(220, 50)
-		h.add_child(b)
-	var rb: Button
+	_open("settings", L.t("settings"), "settings")
+	sheet_body.add_child(chips_live(func() -> Array:
+		return [row("map", "%s · %s" % [site_name(), L.t("s_%s_kind" % Terrain.site()["id"])]), row("star", L.t("era%d" % g.istana_lvl())), row("sun", L.t("day", [g.day]))]))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", GAP)
+	grid.add_theme_constant_override("v_separation", GAP)
+	sheet_body.add_child(grid)
+	grid.add_child(_tile("sound", L.t("sound"), L.t("on") if Prefs.sound else L.t("off"), 2 if Prefs.sound else 1, func() -> void:
+		Prefs.sound = not Prefs.sound
+		Prefs.save_all()
+		open_settings()))
+	grid.add_child(_tile("music", L.t("music"), L.t("on") if Prefs.music else L.t("off"), 2 if Prefs.music else 1, func() -> void:
+		Prefs.music = not Prefs.music
+		Prefs.save_all()
+		main.sfx.apply()
+		open_settings()))
+	grid.add_child(_tile("lang", L.t("lang"), L.NAMES[L.lang], 1, func() -> void:
+		L.lang = (L.lang + 1) % 3
+		Prefs.save_all()
+		rebuild()
+		open_settings()))
+	grid.add_child(_tile("quality", L.t("quality"), L.t("low") if Prefs.low else L.t("high"), 1, func() -> void:
+		Prefs.low = not Prefs.low
+		Prefs.save_all()
+		main.apply_quality()
+		open_settings()))
 	var hold: Array = [null]   # a lambda keeps the value it sees when made, so the button goes in a box
-	rb = btn(L.t("reset"), func() -> void:
+	var rb := _tile("rotate", L.t("reset"), "", 3, func() -> void:
 		if not _reset_armed:
 			_reset_armed = true
 			hold[0].text = L.t("reset_confirm")
 			return
 		_reset_armed = false
 		close_sheet()
-		show_sites(_leave_title), 3, 19)   # the old save goes only once a new place is settled
+		show_sites(_leave_title))   # the old save goes only once a new place is settled
 	hold[0] = rb
+	rb.set_meta("danger", true)
+	rb.custom_minimum_size = Vector2(0, TOUCH + 8.0)
 	sheet_body.add_child(rb)
-	var cr := lbl("Kampung Malaysia v%s · Godot Engine · LXGW WenKai (OFL)" % ProjectSettings.get_setting("application/config/version"), 14, TEAK, true)
+	var cr := lbl("Kampung Malaysia v%s · Godot Engine · LXGW WenKai (OFL)" % ProjectSettings.get_setting("application/config/version"), 13, TEAK, true)
 	cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sheet_body.add_child(cr)
 
-func _popup(head: String, body: String, gains: Dictionary = {}) -> void:
+# ---------- popup cards ----------
+
+## A small card in the middle of the screen: a title, a text and, below a line, more text in small print.
+## Closed by its button or a tap beside it. Used for building descriptions; a later stage feeds it culture cards.
+func show_card(title_text: String, body: String, extra: String = "") -> void:
+	_card(title_text, body, extra, {})
+
+func _card(head: String, body: String, extra: String, gains: Dictionary) -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.03, 0.02, 0.55)
+	dim.color = Color(0.05, 0.03, 0.02, 0.5)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
+	root.move_child(dim, bubble_layer.get_index())
+	dim.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			dim.queue_free())
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dim.add_child(cc)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", sbox(PAPER, 20, GOLD.darkened(0.15), 5, 22))
-	p.custom_minimum_size = Vector2(minf(520.0, _vp.x - 40), 0)
+	p.add_theme_stylebox_override("panel", sbox(PAPER, R_PANEL + 2, GOLD.darkened(0.15), 4, 16))
+	p.custom_minimum_size = Vector2(minf(470.0, _vp.x - 32.0), 0)
 	cc.add_child(p)
-	var v := vbox(12)
+	var v := vbox(10)
 	p.add_child(v)
-	var hl := lbl(head, 32, MAROON)
-	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(hl)
+	var hh := hbox(GAP)
+	v.add_child(hh)
+	var hl := lbl(head, 26, MAROON, true)
+	hh.add_child(hl)
+	if gains.is_empty():
+		var xb := ibtn("close", dim.queue_free, 1)
+		xb.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		hh.add_child(xb)
+	else:
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if body != "":
-		var bl := lbl(body, 21, INK, true)
-		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(bl)
+		v.add_child(lbl(body, 19, INK, true))
+	if extra != "":
+		var ep := PanelContainer.new()
+		ep.add_theme_stylebox_override("panel", sbox(PAPER2, R_CHIP, Color(0, 0, 0, 0), 0, 9))
+		ep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ep.add_child(lbl(extra, 16, TEAK, true))
+		v.add_child(ep)
 	if not gains.is_empty():
-		var fl := HFlowContainer.new()
+		var fl := flow(8, 6)
 		fl.alignment = FlowContainer.ALIGNMENT_CENTER
-		fl.add_theme_constant_override("h_separation", 18)
 		v.add_child(fl)
 		for k: String in gains:
-			var c := hbox(3)
-			c.add_child(icon(k, 36))
-			c.add_child(lbl(("+%d" if int(gains[k]) >= 0 else "%d") % int(gains[k]), 24, JADE if int(gains[k]) >= 0 else RED))
-			fl.add_child(c)
-	v.add_child(btn(L.t("done"), dim.queue_free, 0, 24))
+			var n := int(gains[k])
+			fl.add_child(chip(row(k, ("+%d" if n >= 0 else "%d") % n, "good" if n >= 0 else "bad"), 22))
+		var ok := ibtn("check", dim.queue_free, 0, L.t("done"), 24)
+		ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ok.custom_minimum_size = Vector2(160, TOUCH + 8.0)
+		v.add_child(ok)
+
+func _popup(head: String, body: String, gains: Dictionary = {}) -> void:
+	_card(head, body, "", gains)
 
 func show_offline() -> void:
 	if not g.offline_gain.is_empty():
 		_popup(L.t("offline"), "", g.offline_gain)
 		g.offline_gain = {}
+
+# ---------- proving the row contract without the game's side ----------
+
+const SAMPLE_TEXT := [
+	["46/分", "3/4", "缺辣椒", "仓库满了", "72%", "12 秒", "+8", "没有工人", "38", "傍晚收工"],
+	["46/min", "3/4", "No chilli", "Stores full", "72%", "12 s", "+8", "No workers", "38", "Evening off"],
+	["46/min", "3/4", "Tiada cili", "Stor penuh", "72%", "12 s", "+8", "Tiada pekerja", "38", "Rehat petang"],
+]
+
+## Sample rows in the shape the game will return: every glyph name of the contract and every resource picture,
+## every tone, short and longer texts in the language in use. `--ui=contract` shows them through the same
+## functions the real panels use (chip, chips_live, rows_view).
+func sample_rows(what: String) -> Array:
+	var tones := ["", "good", "warn", "bad"]
+	var txt: Array = SAMPLE_TEXT[L.lang]
+	var out: Array = []
+	match what:
+		"status":
+			out = [row("ok", L.t("st_work"), "good", "w_working"), row("sleep", L.t("st_asleep"), "", "w_asleep"), row("clock", L.t("st_far"), "warn", "far"),
+				row("idle", L.t("st_no_worker"), "bad", "w_zero"), row("cili", L.t("st_no_input", [txt[2].get_slice(" ", 1) if " " in txt[2] else "辣椒"]), "bad", "w_input", ["cili"])]
+		"info":
+			var names: Array = Glyphs.NAMES.slice(0, 33)
+			names.append_array(Thumbs.ICONS.slice(0, 12))
+			for k in names.size():
+				# a real tip, no tip, and a tip key that does not exist (nothing may show for the last two)
+				out.append(row(names[k], txt[k % txt.size()], tones[k % 4], ["tip_out", "", "no_such_key"][k % 3]))
+		"town":
+			out = [row("smile", "72%", "good", "tip_pop"), row("food", "90%", "good", "tip_food"), row("home", "64%", "", "tip_beds"), row("health", "38%", "warn"),
+				row("faith", "55%", ""), row("learn", "12%", "bad"), row("fun", "47%", "warn"), row("shield", "4/6", ""), row("harmony", "81%", "good"),
+				row("food", L.t("n_days", ["3.2"]), "good", "tip_food"), row("c_melayu", "24"), row("c_cina", "12"), row("c_india", "9"), row("c_kadazan", "6"), row("c_iban", "5"),
+				row("sad", txt[7], "bad", "w_zero"), row("moon", txt[9], "", "w_evening")]
+	return out
+
+## The 3D pictures: resources, people, heroes and a few buildings (`--ui=icons`).
+func open_icons() -> void:
+	_open("contract", "")
+	var fl := flow(4, 4)
+	sheet_body.add_child(fl)
+	var keys: Array = Thumbs.ICONS.duplicate()
+	keys.append_array(["pop", "troops"])
+	for h: String in D.HERO_ORDER:
+		keys.append("hero_" + h)
+	for n: String in keys:
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", sbox(PAPER2, 8, Color(TEAK, 0.4), 1, 0))
+		var h := hbox(3)
+		p.add_child(h)
+		h.add_child(icon(n, 104))
+		h.add_child(icon(n, 30))
+		fl.add_child(p)
+
+## Every glyph, on paper and on dark, large and at chip size (`--ui=glyphs`).
+func open_glyphs() -> void:
+	_open("contract", "")
+	var fl := flow(4, 4)
+	sheet_body.add_child(fl)
+	for n: String in Glyphs.NAMES:
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", sbox(PAPER2, 8, Color(0, 0, 0, 0), 0, 3))
+		var h := hbox(3)
+		p.add_child(h)
+		h.add_child(icon(n, 56))
+		h.add_child(icon(n, 26))
+		var d := PanelContainer.new()
+		d.add_theme_stylebox_override("panel", sbox(Color(INK, 0.9), 6, Color(0, 0, 0, 0), 0, 3))
+		d.add_child(icon(n, 26, true))
+		d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(d)
+		fl.add_child(p)
+	for n: String in Thumbs.ICONS:
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", sbox(PAPER2, 8, Color(0, 0, 0, 0), 0, 3))
+		var h := hbox(3)
+		p.add_child(h)
+		h.add_child(icon(n, 72))
+		h.add_child(icon(n, 30))
+		fl.add_child(p)
+
+## Stands in for the game's three row functions, so that the real panels (a building, the village, the
+## happiness chip in the top bar) can be seen fed by rows before the game provides them.
+class Sample extends RefCounted:
+	var ui: UI
+	func info_rows(_b: Game.Bld) -> Array:
+		var pm := L.t("per_min_s")
+		return [UI.row("makanan", "31" + pm, "", "tip_out"), UI.row("cart", "24" + pm, "", "tip_arrive"), UI.row("box", "34/34", "warn", "tip_stock"),
+			UI.row("clock", "12 s", "warn", "tip_walk"), UI.row("cili", "2/5", "bad", "tip_in"), UI.row("padi", "40/10", "", "tip_in"),
+			UI.row("smile", "+4", "good"), UI.row("faith", "+2", "good"), UI.row("c_cina", "8")]
+	func status_row(_b: Game.Bld) -> Dictionary:
+		return UI.row("cili", L.t("st_no_input", [["辣椒", "chilli", "cili"][L.lang]]), "bad", "w_input", [["辣椒", "chilli", "cili"][L.lang]])
+	func town_rows() -> Array:
+		return ui.sample_rows("town")
+
+func use_sample_rows() -> void:
+	var sm := Sample.new()
+	sm.ui = self
+	src = sm
+	_dirty = true
+
+func open_contract() -> void:
+	_open("contract", "status_row · info_rows · town_rows")
+	sheet_body.add_child(chips_live(func() -> Array: return sample_rows("status")))
+	sheet_body.add_child(chips_live(func() -> Array: return sample_rows("info")))
+	sheet_body.add_child(rows_view(sample_rows("town"), _sheet_w() - 24.0))
 
 # ---------- title ----------
 
@@ -1179,19 +2256,21 @@ func _new_title() -> void:
 	if title != null and is_instance_valid(title):
 		title.queue_free()
 	picking = false
+	bubble("", null)
 	title = Control.new()
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(title)
-	for n: Control in [top, quest_box, bar, toasts]:
-		n.visible = false
+	root.move_child(title, bubble_layer.get_index())
+	hud.visible = false
+	eye_btn.visible = false
 
 func _leave_title() -> void:
 	if title != null:
 		title.queue_free()
 		title = null
 	picking = false
-	for n: Control in [top, quest_box, bar, toasts]:
-		n.visible = true
+	hud.visible = not hidden
+	eye_btn.visible = hidden
 
 func show_title() -> void:
 	_new_title()
@@ -1212,32 +2291,33 @@ func show_title() -> void:
 	t1.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
 	t1.add_theme_constant_override("shadow_offset_y", 6)
 	v.add_child(t1)
-	var t2 := lbl(L.t("subtitle"), 24, Color("fff6e0"), true)
+	var t2 := lbl(L.t("subtitle"), 24, CREAM, true)
 	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t2.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02))
 	t2.add_theme_constant_override("outline_size", 8)
 	v.add_child(t2)
 	if not Prefs.seen_intro:
 		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", sbox(Color(PAPER, 0.93), 16, TEAK, 3, 14))
+		p.add_theme_stylebox_override("panel", sbox(Color(PAPER, 0.93), R_PANEL, TEAK, 3, 14))
 		v.add_child(p)
 		p.add_child(lbl("%s\n%s\n%s" % [L.t("intro1"), L.t("intro2"), L.t("intro3")], 19, INK, true))
 	var sp := Control.new()
 	sp.custom_minimum_size = Vector2(0, 6)
 	v.add_child(sp)
-	var play := btn(L.t("start"), func() -> void:
+	var play := ibtn("play", func() -> void:
 		Prefs.seen_intro = true
 		Prefs.save_all()
 		if not g.settled:
 			show_sites(show_title)
 			return
 		_leave_title()
-		main.start_play(), 0, 32)
+		main.start_play(), 0, L.t("start"), 34)
+	play.add_theme_font_size_override("font_size", 32)
 	play.custom_minimum_size = Vector2(280, 76)
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(play)
 	# one button per language, so the English and Malay versions are one tap away
-	var langs := hbox(8)
+	var langs := hbox(GAP)
 	langs.alignment = BoxContainer.ALIGNMENT_CENTER
 	langs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for k in L.NAMES.size():
@@ -1246,7 +2326,7 @@ func show_title() -> void:
 			Prefs.save_all()
 			rebuild()
 			show_title(), 0 if k == L.lang else 1, 19)
-		lg.custom_minimum_size = Vector2(150 if k < 2 else 190, 46)
+		lg.custom_minimum_size = Vector2(150 if k < 2 else 190, TOUCH + 4.0)
 		langs.add_child(lg)
 	v.add_child(langs)
 
@@ -1321,14 +2401,16 @@ func _draw_sites() -> void:
 	var row := hbox(14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
-	var bb := btn(L.t("back"), func() -> void: _pick_back.call(), 1, 24)
-	bb.custom_minimum_size = Vector2(170, 64)
+	var bb := ibtn("back", func() -> void: _pick_back.call(), 1, L.t("back"), 26)
+	bb.add_theme_font_size_override("font_size", 22)
+	bb.custom_minimum_size = Vector2(170, 60)
 	row.add_child(bb)
-	var ok := btn(L.t("settle"), func() -> void:
+	var ok := ibtn("check", func() -> void:
 		_leave_title()
 		main.found(_pick)
-		_dirty = true, 2, 28)
-	ok.custom_minimum_size = Vector2(300, 64)
+		_dirty = true, 2, L.t("settle"), 28)
+	ok.add_theme_font_size_override("font_size", 26)
+	ok.custom_minimum_size = Vector2(300, 60)
 	row.add_child(ok)
 	_mark_card()
 
@@ -1376,20 +2458,17 @@ func _site_card(k: int, sz: Vector2) -> PanelContainer:
 	v.add_child(fl)
 	var mods: Dictionary = s["mods"]
 	if mods.is_empty():
-		fl.add_child(lbl("★ " + L.t("mod_even"), 17, JADE))
+		fl.add_child(chip(row("star", L.t("mod_even"), "good"), 16, true))
 	for m: String in mods:
-		var c := hbox(2)
-		c.add_child(icon(MOD_ICON[m], 24))
-		c.add_child(lbl("%s %+d%%" % [L.t("mod_" + m), int(round(float(mods[m]) * 100.0))], 16, JADE if float(mods[m]) > 0.0 else RED))
-		fl.add_child(c)
+		fl.add_child(chip(row(MOD_ICON.get(m, "up"), "%+d%%" % int(round(float(mods[m]) * 100.0)), "good" if float(mods[m]) > 0.0 else "bad"), 16, true))
 	if float(s["tiger"]) > 0.7:
-		fl.add_child(lbl("! " + L.t("mod_tiger"), 16, RED))
+		fl.add_child(chip(row("warn", L.t("mod_tiger"), "bad"), 16, true))
 	return p
 
 func _mark_card() -> void:
 	for k in _cards.size():
 		var on := k == _pick
-		_cards[k].add_theme_stylebox_override("panel", sbox(PAPER if on else PAPER2, 16, GOLD if on else TEAK, 6 if on else 3, 8))
+		_cards[k].add_theme_stylebox_override("panel", sbox(PAPER if on else PAPER2, R_PANEL, GOLD if on else TEAK, 6 if on else 3, 8))
 		_cards[k].modulate = Color.WHITE if on else Color(0.9, 0.88, 0.86)
 
 # ---------- placing and moving ----------
@@ -1454,6 +2533,8 @@ func start_move(b: Game.Bld) -> void:
 func _begin_place() -> void:
 	bar.visible = false
 	place_bar.visible = true
+	var lv := 1 if placing["move"] == null else (placing["move"] as Game.Bld).lvl
+	place_pic.texture = thumbs.get_now("%s%d" % [placing["id"], lv])
 	_update_ghost()
 	rig.focus(Vector3(placing["i"] + 1.0, 0, placing["j"] + 2.0))
 
@@ -1471,8 +2552,10 @@ func _update_ghost() -> void:
 		ghost_pivot.rotation.y = atan2(float(dir.x), float(dir.y)) if dir != Vector2i.ZERO else 0.0
 	place_ok.disabled = why != ""
 	var hint := "paint_hint" if id == "jalan" and placing["move"] == null else "place_hint"
-	place_lbl.text = "%s — %s" % [L.t("b_" + id), L.t(hint) if why == "" else L.t(why)]
-	place_lbl.add_theme_color_override("font_color", INK if why == "" else RED)
+	place_lbl.text = L.t("b_" + id)
+	place_hint.text = L.t(hint) if why == "" else L.t(why)
+	place_hint.add_theme_color_override("font_color", INK if why == "" else RED)
+	place_ok.modulate = Color(1, 1, 1, 0.5) if why != "" else Color.WHITE
 
 func place_tap(sp: Vector2) -> void:
 	var p := rig.ground_at(sp)
@@ -1582,3 +2665,136 @@ func cancel_place() -> void:
 	_free_ghost()
 	place_bar.visible = false
 	bar.visible = not sheet.visible
+
+## Screenshots: shows the tip of the first chip of the open panel, as a tap on it would.
+func demo_tip() -> void:
+	for c in sheet_body.get_children():
+		if c is HFlowContainer and c.get_child_count() > 1:
+			var rows: Array = [status_for(sel)] if sel != null else []
+			if sel != null:
+				rows.append_array(rows_for(sel))
+			for k in mini(rows.size(), c.get_child_count()):
+				var tip := tip_text(rows[k])
+				if tip != "" and k > 0:
+					_bubble_pending = [tip, c.get_child(k), 3]
+					return
+			return
+
+var _bubble_pending: Array = []
+
+# ---------- an automated run through the interface ----------
+
+func _press(c: Control) -> void:
+	if c is Button:
+		if not (c as Button).disabled:
+			(c as Button).pressed.emit()
+		return
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = c.size * 0.5
+		ev.global_position = c.global_position + c.size * 0.5
+		c.gui_input.emit(ev)
+
+## Presses everything under `at` that can be pressed, the way a finger would (buttons, chips, cards), except
+## what destroys things. Returns how many were pressed.
+func _press_all(at: Node) -> int:
+	var list: Array = []
+	var walk: Array = [at]
+	while not walk.is_empty():
+		var c: Node = walk.pop_back()
+		for ch in c.get_children():
+			walk.append(ch)
+		if c is Control and (c is Button or c.has_meta("tap")) and not c.has_meta("danger"):
+			list.append(c)
+	var n := 0
+	var was := root
+	for c: Control in list:
+		if root != was or not is_instance_valid(c) or not c.is_inside_tree():
+			break
+		_press(c)
+		n += 1
+		if not placing.is_empty():
+			cancel_place()
+		_refresh()
+	return n
+
+## `--ui=smoke`: opens every panel for every kind of building and presses every control in it, then pulls a
+## road down and starts over. A script error anywhere shows in the log; the count is printed at the end.
+func smoke() -> String:
+	var keep := [Prefs.sound, Prefs.music, Prefs.low, L.lang]
+	var n := 0
+	var seen := {}
+	for b in g.blds.duplicate():
+		if seen.has(b.id) or not g.blds.has(b):
+			continue
+		seen[b.id] = true
+		open_info(b)
+		_refresh()
+		_info_card(b)
+		n += _press_all(sheet)
+	for cat: String in D.CATS:
+		build_cat = cat
+		open_build()
+		_refresh()
+		n += _press_all(sheet)
+	for f: Callable in [open_heroes, open_trade, open_town, open_contract, open_glyphs, open_icons, open_settings]:
+		f.call()
+		_refresh()
+		n += _press_all(sheet)
+	open_stores()
+	_refresh()
+	n += _press_all(pop_layer)
+	close_pop()
+	g.quest_ok = g.quest < D.QUESTS.size()
+	_quest_key = ""
+	_refresh()
+	n += _press_all(quest_box)
+	n += _press_all(top)
+	if pill2 != null:
+		n += _press_all(pill2)
+	n += _press_all(btn_box)
+	_press(eye_btn)
+	set_speed(1)
+	for k in 3:   # all three languages, back to the first
+		open_settings()
+		for c in sheet_body.get_children():
+			if c is GridContainer:
+				_press(c.get_child(2))
+				n += 1
+				break
+	var idle := g.free_pop
+	g.free_pop = 0
+	for b in g.blds:
+		if b.slots > 0 and b.workers < b.slots:
+			open_info(b)
+			_refresh()
+			n += _press_all(sheet_body)
+			break
+	g.free_pop = idle
+	start_place("rumah")
+	_press(place_ok)
+	cancel_place()
+	var road := g.find("jalan")
+	if road != null:
+		open_info(road)
+		for k in 2:
+			var walk: Array = [sheet_body]
+			while not walk.is_empty():
+				var c: Node = walk.pop_back()
+				for ch in c.get_children():
+					walk.append(ch)
+				if c.has_meta("danger") and is_instance_valid(c):
+					_press(c)
+					n += 1
+					break
+	toast("a", 0); toast("b", 1); toast("★ c", 2); toast("d", 0)
+	Prefs.sound = keep[0]; Prefs.music = keep[1]; Prefs.low = keep[2]; L.lang = keep[3]   # the settings as they were
+	Prefs.save_all()
+	main.apply_quality()
+	main.sfx.apply()
+	open_settings()
+	for k in 2:
+		_press(sheet_body.get_child(2))
+	return "pressed %d controls, picking a place: %s, road gone: %s" % [n, str(picking), str(road != null and not g.blds.has(road))]

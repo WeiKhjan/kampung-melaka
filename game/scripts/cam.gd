@@ -6,7 +6,10 @@ signal tapped(screen_pos: Vector2)
 signal dragged()
 
 const DIR := Vector3(1.0, 1.08, 1.0)
-const ZOOM_MIN := 5.0
+const ZOOM_MIN := 2.4          # close enough to watch one villager at work
+const CLOSE := 4.0             # at this zoom and closer the camera has come down to its lowest, most side-on angle
+const FAR := 11.0              # from this zoom outward it looks down at the usual steep map angle
+const LOW_Y := 0.6             # height of the view direction when close (DIR.y when far)
 const ZOOM_MAX := 34.0
 var cam: Camera3D
 var target := Vector3(17.5, 0, 15.0)
@@ -35,8 +38,21 @@ func vp_size() -> Vector2:
 func refresh() -> void:
 	var s := vp_size()
 	cam.size = zoom * maxf(1.0, s.y / maxf(1.0, s.x))
-	cam.position = target + DIR.normalized() * 90.0
-	cam.look_at(target, Vector3.UP)
+	var look := target + Vector3(0, lift(), 0)
+	cam.position = look + dir() * 90.0
+	cam.look_at(look, Vector3.UP)
+
+## 0 far away .. 1 fully zoomed in.
+func closeness() -> float:
+	return smoothstep(FAR, CLOSE, zoom)
+
+## Direction from the scene to the camera: steep for the map, lower when close so faces and hands show under hats and eaves.
+func dir() -> Vector3:
+	return Vector3(DIR.x, lerpf(DIR.y, LOW_Y, closeness()), DIR.z).normalized()
+
+## Close up the view aims at chest height, not at the feet.
+func lift() -> float:
+	return 0.28 * closeness()
 
 func focus(p: Vector3, z := -1.0) -> void:
 	_goal = Vector3(p.x, 0, p.z)
@@ -74,7 +90,7 @@ func _pan(delta: Vector2) -> void:
 	var upp := cam.size / vp_size().y
 	var right := Vector3(1, 0, -1).normalized()
 	var back := Vector3(-1, 0, -1).normalized()
-	target += -right * delta.x * upp + back * delta.y * upp / DIR.normalized().y
+	target += -right * delta.x * upp + back * delta.y * upp / dir().y
 	_has_goal = false
 
 func _zoom_by(f: float) -> void:
