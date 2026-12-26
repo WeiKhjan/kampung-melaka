@@ -79,17 +79,17 @@ const B := {
 	#   rest    a burial ground: gives the kampung peace of mind (D.FAITH_REST)
 	#   door    where people enter, in the footprint's own coordinates (default: the middle of the front edge)
 	"rumah_panjang": {"w": 4, "d": 2, "cat": "basic", "cost": {"kayu": 90, "padi": 30}, "unlock": 2, "pop": [0, 10, 14, 18], "comm": "iban", "lim": [-1, 1]},
-	"ladang": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 25}, "unlock": 1, "workers": 2, "cycle": 18.0, "out": {"cili": 4}, "job": "petani_f", "lim": [1, 1]},
+	"ladang": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 25}, "unlock": 1, "workers": 2, "cycle": 18.0, "out": {"cili": 4}, "enough": 150, "job": "petani_f", "lim": [1, 1]},
 	"tukang": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 90, "emas": 50}, "unlock": 2, "workers": 2, "cycle": 30.0, "in": {"timah": 5, "kayu": 3}, "out": {"keris": 1}, "enough": 12, "comm": "melayu", "lim": [-1, 1]},
 	"lihing": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 70, "padi": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "in": {"padi": 6}, "out": {"tuak": 5}, "enough": 80, "comm": "kadazan", "serve": {"fun": [0, 4, 5, 6]}, "lim": [-1, 1]},
 	"sinseh": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 110, "emas": 90}, "unlock": 3, "workers": 2, "cycle": 22.0, "in": {"rempah": 4}, "out": {"ubat": 4}, "enough": 40, "comm": "cina", "lim": [-2, 1]},
 	"chetti": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 180, "emas": 200}, "unlock": 5, "unique": true, "workers": 1, "cycle": 16.0, "in": {}, "sell": {"keris": 1, "tuak": 5, "ubat": 4, "rempah": 6}, "abroad": true, "out": {"emas": 30}, "comm": "india"},
 	"tabib": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 40, "emas": 10}, "unlock": 1, "workers": 1, "keep": {"ubat": 6}, "serve": {"health": [0, 10, 16, 24]}, "lim": [1, 0]},
 	"warung": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "cycle": 15.0, "in": {"padi": 4, "cili": 2}, "any": {"ikan": 3, "daging": 3}, "out": {"makanan": 8}, "counter": 8, "shift": [0.25, 0.62], "comm": "india", "serve": {"fun": [0, 8, 8, 9]}, "lim": [0, 1]},
-	"sekolah": {"w": 2, "d": 3, "cat": "town", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 1, "serve": {"learn": [0, 20, 40, 60]}, "lim": [1, 0]},
+	"sekolah": {"w": 2, "d": 3, "cat": "town", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 1, "serve": {"learn": [0, 25, 50, 90]}, "lim": [1, 0]},
 	"balai": {"w": 4, "d": 4, "cat": "town", "cost": {"kayu": 300, "padi": 100, "emas": 250}, "unlock": 3, "unique": true, "seri": 5, "serve": {"fun": [0, 20, 30, 40]}},
 	"pasar": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 160, "emas": 120}, "unlock": 4, "unique": true, "workers": 2, "sell": {"makanan": 1, "tuak": 1, "cili": 1, "ikan": 1, "rempah": 1}, "shift": [0.42, 0.62], "serve": {"fun": [0, 20, 30, 45]}, "door": [0.51, 3.45]},
-	"hospital": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 200, "emas": 150}, "unlock": 4, "unique": true, "workers": 2, "keep": {"ubat": 12}, "serve": {"health": [0, 25, 40, 60]}},
+	"hospital": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 200, "emas": 150}, "unlock": 4, "unique": true, "workers": 2, "keep": {"ubat": 12}, "serve": {"health": [0, 25, 45, 75]}},
 	"masjid": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 140, "emas": 60}, "unlock": 2, "unique": true, "faith": "melayu", "comm": "melayu", "seri": 3},
 	"kaamatan": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 120, "padi": 80}, "unlock": 2, "unique": true, "faith": "kadazan", "comm": "kadazan", "seri": 3},
 	"gawai": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 130, "padi": 60}, "unlock": 2, "unique": true, "faith": "iban", "comm": "iban", "seri": 3},
@@ -156,7 +156,7 @@ const PEACE_DEFAULT := false # the peaceful setting of a new kampung. Off: it st
 const PEACE_THREAT := 0.5   # how much the guard still counts for people's feeling of safety (share of THREAT)
 # the tasks about tigers and pirates, in a peaceful kampung
 const PEACE_QUESTS := {
-	"q_tiger": ["q_tiger_p", "stat", "hunts", 80, {"emas": 60}],
+	"q_tiger": ["q_tiger_p", "stat", "hunts", 40, {"emas": 60}],
 	"q_raid": ["q_raid_p", "stat", "trades", 4, {"emas": 200}],
 }
 
@@ -231,9 +231,9 @@ const VARIETY_MEAL := 0.45  # for cooked meals from the warung (see MEAL_FULL)
 const HEALTH_BASE := 0.4
 const HEALTH_CARE := 0.4
 const HEALTH_UBAT := 0.2
-const HEALTH_SICK := 2.0
+const HEALTH_SICK := 1.5
 const SICK_CHECK := 25.0    # seconds between chances that someone falls ill
-const SICK_RATE := 0.012    # chance per check and per villager, times (1.3 - health)
+const SICK_RATE := 0.007    # chance per check and per villager, times (1.3 - health)
 const SICK_HOME := 110.0    # seconds resting at home with no healer...
 const SICK_TABIB := 60.0    # ...on the healer's couch...
 const SICK_WARD := 40.0     # ...in an infirmary bed
@@ -249,6 +249,7 @@ const FUN_TUAK := 0.15
 # safety: warriors (x1, +KERIS_ATK when they carry a keris), towers (0.5 + 0.5 per level) and the two fighting heroes,
 # against a threat that grows with the palace: THREAT[palace level]; no threat, no worry
 const THREAT := [0, 0, 4, 6, 8, 10]
+const CALM := [1.0, 1.0, 0.6, 0.4, 0.2, 0.0]   # how safe people feel with nobody on guard, by palace level (a market town is not in a panic the day it is founded)
 const KERIS_ATK := 0.25     # a warrior with a keris hits this much harder
 # ---- shops and carriers ----
 const CARRY := 24.0         # the most a villager carries when fetching ingredients
@@ -291,8 +292,8 @@ const QUESTS := [
 	["q_pemburu", "build", "pemburu", 1, {"emas": 15}],
 	["q_hunt", "stat", "hunts", 3, {"emas": 20, "padi": 30}],
 	["q_jeti", "build", "jeti", 1, {"kayu": 40}],
-	["q_up", "stat", "upgrades", 1, {"emas": 20, "kayu": 30}],
 	["q_ist2", "istana", "", 2, {"emas": 60, "kayu": 60}],
+	["q_up", "stat", "upgrades", 2, {"emas": 20, "kayu": 30}],   # (after the palace: before it is raised nothing else can be)
 	["q_gel", "build", "gelanggang", 1, {"emas": 30}],
 	["q_train", "troops", "", 2, {"padi": 60}],
 	["q_tiger", "stat", "tigers", 1, {"emas": 60}],
@@ -316,17 +317,17 @@ const QUESTS := [
 	["q_sig", "sig", "", 1, {"emas": 60, "padi": 60}],
 	["q_comm2", "comm", "", 2, {"emas": 80}],
 	["q_ladang", "build", "ladang", 1, {"kayu": 60}],
-	["q_meal", "stat", "meals", 20, {"emas": 100}],
+	["q_meal", "stat", "meals", 60, {"emas": 100}],
 	["q_tabib", "build", "tabib", 1, {"emas": 60}],
 	["q_sekolah", "build", "sekolah", 1, {"emas": 80}],
 	["q_faith", "faith", "", 1, {"emas": 120}],
-	["q_keris", "stat", "keris", 2, {"emas": 150}],
+	["q_keris", "stat", "keris", 5, {"emas": 150}],
 	["q_balai", "build", "balai", 1, {"emas": 200}],
 	["q_harmony3", "faith", "", 3, {"emas": 300}],
 	["q_pasar", "build", "pasar", 1, {"emas": 200}],
-	["q_happy", "happy", "", 70, {"emas": 400}],
+	["q_happy", "happy", "", 80, {"emas": 400}],
 	["q_harmony5", "faith", "", 5, {"emas": 1500}],
-	["q_fest", "stat", "fests", 5, {"emas": 500}],  # fest
+	["q_fest", "stat", "fests", 8, {"emas": 500}],  # fest
 ]
 
 static func is_decor(id: String) -> bool:

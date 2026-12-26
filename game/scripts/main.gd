@@ -16,6 +16,7 @@ var playing := false
 var _spin := 0.0
 var _bot := false
 var _bot_t := 0.0
+var _bot_every := 2.0
 var _bot_end := 0.0
 var _fps_t := 0.0
 var _fps_n := 0
@@ -39,6 +40,8 @@ func _ready() -> void:
 		return
 	# the land comes first: the place in the save (or --site=N), so the saved buildings find their ground
 	Game.SAVE_OFF = arg("fresh") != ""
+	if arg("seed") != "":   # checks: the same luck every time
+		seed(int(arg("seed")))
 	Terrain.use_site(int(arg("site")) if arg("site") != "" else Game.saved_site())
 	terrain = Terrain.new()
 	add_child(terrain)
@@ -103,6 +106,7 @@ func _ready() -> void:
 		Engine.time_scale = float(arg("speed"))
 	if arg("bot") != "":
 		_bot = true
+		_bot_every = float(arg("pace", "2"))   # --pace=30: a player who looks in only every half minute
 		if arg("shot") == "":
 			RenderingServer.render_loop_enabled = false   # checks only: no need to draw
 	if arg("shot") != "":
@@ -290,9 +294,11 @@ func _process(dt: float) -> void:
 	if _bot:
 		_bot_t += dt
 		_bot_end += dt
-		if _bot_t > 2.0:
+		if _bot_t > _bot_every:
+			var us := Time.get_ticks_usec()
+			Demo.bot(self, _bot_t)   # (the time that has really passed, or its clock runs slow)
 			_bot_t = 0.0
-			Demo.bot(self, 2.0)
+			Demo.bot_us += Time.get_ticks_usec() - us
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("STATE ", Demo.state(self))
 			_bot = false

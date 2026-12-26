@@ -699,6 +699,7 @@ func recompute(layout := true) -> void:
 			seri += (b.lvl - 1) * 3
 		if b.id == "jalan":
 			paved += b.lvl - 1
+	pop_cap = mini(pop_cap, maxi(pop, Agents.MAX_FOLK + troops))   # beds beyond what the island can hold draw nobody (everyone walks about in person)
 	seri += paved / 4
 	seri += fest.seri_bonus() if fest != null else 0  # fest
 	troops = mini(troops, troop_cap) if troop_cap > 0 else 0
@@ -1192,7 +1193,7 @@ func idle_reason(b: Bld) -> String:
 		return "no_input"
 	if def.has("enough") and b.prog <= 0.0 and float(res[r]) >= float(def["enough"]):
 		var ch := find("chetti")
-		if ch == null or ch.workers <= 0:
+		if ch == null or ch.workers <= 0 or not (D.B["chetti"]["sell"] as Dictionary).has(r):
 			return "enough"   # plenty in the stores and nobody to sell the surplus abroad: no point making more
 	return ""
 
@@ -1447,7 +1448,7 @@ func quest_progress() -> Array:
 	match q[1]:
 		"build": cur = count(q[2])
 		"pop": cur = pop
-		"stat": cur = int(stats[q[2]])
+		"stat": cur = int(stats.get(q[2], 0))   # (feasts are counted from the first one on)
 		"istana": cur = istana_lvl()
 		"troops": cur = troops
 		"herolvl":
@@ -1493,8 +1494,8 @@ func make_deals(kind: String) -> Array:
 		var q := int(clampf(float(res[r]) * randf_range(0.3, 0.6), 10.0, 40.0 + 25.0 * pel.lvl) / 5.0) * 5
 		var price := q * float(RATES[r]) * mult * randf_range(0.9, 1.3) * (1.35 if (kind == "junk" and r == "rempah") else 1.0)
 		deals.append({"give": {r: q}, "get": {"emas": int(round(price))}, "done": false})
-	var br: String = ["kayu", "padi"][randi() % 2]
-	var bq := 40 + 20 * pel.lvl
+	var br := "kayu" if float(res["kayu"]) <= float(res["padi"]) else "padi"   # they bring what the kampung is short of
+	var bq := 50 + 50 * pel.lvl
 	deals.append({"give": {"emas": int(round(bq * float(RATES[br]) * 2.2))}, "get": {br: bq}, "done": false})
 	return deals
 
@@ -1632,7 +1633,7 @@ func _step(dt: float) -> void:
 	_sick_t += dt
 	if _sick_t >= D.SICK_CHECK:
 		_sick_t = 0.0
-		if sick < 1 + pop / 12 and randf() < D.SICK_RATE * pop * (1.3 - float(needs.get("health", 0.5))):
+		if day > 1 and sick < 1 + pop / 12 and randf() < D.SICK_RATE * pop * (1.3 - float(needs.get("health", 0.5))):
 			agents.fall_ill()
 	_clear_t += dt
 	if _clear_t >= 1.0:
@@ -2110,7 +2111,8 @@ func _refresh_needs() -> void:
 	needs["learn"] = clampf(float(svc["learn"]) / p, 0.0, 1.0)
 	needs["fun"] = clampf(D.FUN_PLACES * minf(1.0, float(svc["fun"]) / p) + (D.FUN_TUAK * drinkers / p if float(res["tuak"]) >= 1.0 else 0.0) + D.BEAUTY_FUN * minf(1.0, beauty / (p * D.BEAUTY_EACH)), 0.0, 1.0)
 	var threat := float(D.THREAT[clampi(istana_lvl(), 0, D.THREAT.size() - 1)]) * (D.PEACE_THREAT if calm() else 1.0)
-	needs["safety"] = 1.0 if threat <= 0.0 else clampf(defence() / threat, 0.0, 1.0)
+	var ease := float(D.CALM[clampi(istana_lvl(), 0, D.CALM.size() - 1)])
+	needs["safety"] = 1.0 if threat <= 0.0 else lerpf(ease, 1.0, clampf(defence() / threat, 0.0, 1.0))
 	var sum := 0.0
 	var wsum := 0.0
 	for n: String in D.NEEDS:
@@ -2257,7 +2259,7 @@ func status_row(b: Bld) -> Dictionary:
 		"evening": return _row("moon", L.t("st_evening"), "", "w_evening")
 		"closed": return _row("clock", L.t("st_closed"), "", "tip_closed")
 		"holiday": return _row("f_" + fest.sign_of(), L.t("st_holiday"), "good", "tip_holiday")  # fest
-		"enough": return _row("box", L.t("st_enough"), "", "tip_enough")
+		"enough": return _row("box", L.t("st_enough"), "", "tip_enough" if (D.B["chetti"]["sell"] as Dictionary).has(out_res(b)) else "tip_enough2")
 		"no_input":
 			var m := missing(b)
 			if m.is_empty():

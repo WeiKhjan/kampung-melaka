@@ -405,15 +405,15 @@ const T := {
 	"q_sig": ["为另一个族群盖一座建筑", "Build something for another community", "Bina sesuatu untuk kaum lain"],
 	"q_comm2": ["让 2 个族群住进甘榜", "Have 2 communities in the kampung", "Dua kaum tinggal di kampung"],
 	"q_ladang": ["开一个辣椒园", "Build a Chilli Farm", "Bina Ladang Cili"],
-	"q_meal": ["小食摊做出 20 份熟食", "Cook 20 meals at the Warung", "Masak 20 hidangan di Warung"],
+	"q_meal": ["小食摊做出 60 份熟食", "Cook 60 meals at the Warung", "Masak 60 hidangan di Warung"],
 	"q_tabib": ["盖一间草药师小屋", "Build a Healer's Hut", "Bina Pondok Tabib"],
 	"q_sekolah": ["盖一间学堂", "Build a School", "Bina Sekolah"],
 	"q_faith": ["盖一座礼拜场所", "Build a place of worship", "Bina sebuah rumah ibadat"],
-	"q_keris": ["打造 2 把克里斯剑", "Forge 2 keris", "Tempa 2 bilah keris"],
+	"q_keris": ["打造 5 把克里斯剑", "Forge 5 keris", "Tempa 5 bilah keris"],
 	"q_balai": ["盖大会堂", "Build the Great Hall", "Bina Balai Raya"],
 	"q_harmony3": ["3 个族群都有礼拜场所", "Places of worship for 3 communities", "Rumah ibadat untuk 3 kaum"],
 	"q_pasar": ["开办夜市", "Open the Night Bazaar", "Buka Pasar Malam"],
-	"q_happy": ["幸福度达到 70", "Reach 70 Happiness", "Capai 70 Kegembiraan"],
+	"q_happy": ["幸福度达到 80", "Reach 80 Happiness", "Capai 80 Kegembiraan"],
 	"q_harmony5": ["五大族群都有礼拜场所", "Places of worship for all 5 communities", "Rumah ibadat untuk kelima-lima kaum"],
 	# the communities
 	"c_melayu": ["马来人", "Malay", "Melayu"],
@@ -614,7 +614,7 @@ const T := {
 	"ev_birth_t": ["★ 有宝宝出生了（%s）", "★ A baby is born (%s)", "★ Seorang bayi dilahirkan (%s)"],
 	"ev_funeral_t": ["一位老人安详离世（%s）", "An elder has passed away in peace (%s)", "Seorang warga tua telah pergi dengan tenang (%s)"],
 	"ev_need_grave": ["有了墓园，家人就有地方扫墓", "A burial ground would give families a place to visit", "Tanah perkuburan memberi keluarga tempat berziarah"],
-	"q_fest": ["一起过 5 个节日", "Celebrate 5 festivals", "Raikan 5 perayaan"],
+	"q_fest": ["一起过 8 个节日", "Celebrate 8 festivals", "Raikan 8 perayaan"],
 	# --- tools stage ---
 	"b_pagar": ["围栏", "Fence", "Pagar"],
 	"b_gate": ["院门", "Gate", "Pintu Pagar"],
@@ -660,7 +660,7 @@ const T := {
 	"peace_on": ["没有海盗和老虎来犯", "No raids, no tigers", "Tiada lanun, tiada harimau"],
 	"peace_off": ["有了瞭望塔或武术场，海盗和老虎才会来", "Raids and tigers come once you post guards", "Lanun dan harimau datang selepas ada pengawal"],
 	"guard_on": ["有了守卫：老虎和海盗可能来犯", "Guards posted: tigers and raids may come", "Pengawal bertugas: harimau dan lanun mungkin datang"],
-	"q_tiger_p": ["猎到 80 只猎物", "Bring down 80 animals", "Tumpaskan 80 ekor buruan"],
+	"q_tiger_p": ["猎到 40 只猎物", "Bring down 40 animals", "Tumpaskan 40 ekor buruan"],
 	"q_raid_p": ["和商船做成 4 笔买卖", "Close 4 deals with trading ships", "Selesaikan 4 urus niaga dengan kapal dagang"],
 	"orders": ["订单", "Orders", "Pesanan"],
 	"order_give": ["交货", "Deliver", "Hantar"],
@@ -677,4 +677,6 @@ const T := {
 	"tut_road": ["铺条路，搬货更快", "A path makes carrying quicker", "Jalan mempercepat angkutan"],
 	"tut_speed": ["想快一点？点这里", "Too slow? Tap here", "Terlalu perlahan? Ketik sini"],
 	"tut_walk": ["点一位村民，跟着他走走", "Tap a villager to follow them", "Ketik seorang penduduk untuk mengikutinya"],
+	# --- tuning stage ---
+	"tip_enough2": ["仓库里已经够用，用掉一些后会继续生产。", "The stores hold enough of this; work goes on once some is used.", "Stor sudah cukup; kerja disambung selepas sebahagiannya digunakan."],
 }
