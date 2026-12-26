@@ -58,6 +58,13 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"dhow": _dhow(b)
 		"lanun": _lanun_boat(b)
 		"rice": _rice(b)
+		"masjid": _c_masjid(b)
+		"tokong": _c_tokong(b)
+		"kuil": _c_kuil(b)
+		"tukang": _c_tukang(b)
+		"sinseh": _c_sinseh(b)
+		"chetti": _c_chetti(b)
+		"lombong": _c_lombong(b)
 	if lvl >= 2:
 		_upgrade(b, id, lvl, rng)
 	LV = 1
@@ -3436,3 +3443,1718 @@ static func _upgrade(b: MB, id: String, lvl: int, rng: RandomNumberGenerator) ->
 			pass   # levels are built in place, see _h_kelapa
 		"taman":
 			pass   # levels are built in place, see _taman
+
+# ---------- the communities: places of worship and trade houses ----------
+
+const C_WHITE := Color(0.96, 0.93, 0.85)
+const C_GREEN := Color(0.16, 0.5, 0.36)     # glazed roof tiles
+const C_TERRA := Color(0.8, 0.37, 0.2)
+const C_MARI := Color(1.0, 0.56, 0.08)      # marigold
+const C_OXIDE := Color(0.66, 0.25, 0.17)    # red oxide floor
+const C_BRONZE := Color(0.62, 0.46, 0.22)
+const C_JOY := [Color(0.16, 0.62, 0.66), Color(0.95, 0.42, 0.5), Color(0.98, 0.74, 0.2), Color(0.3, 0.5, 0.82), Color(0.94, 0.5, 0.2), Color(0.36, 0.66, 0.36)]
+
+## Round-headed panel facing +z in the current frame: lamplit openings, niches, doors.
+static func _c_arch(b: MB, w: float, h: float, x: float, y: float, z: float, col: Color, mat := MB.COL, seg := 6) -> void:
+	var s := b._buf(mat)
+	var i0 := s.v.size()
+	var nn := (b.base.basis * Vector3(0, 0, 1)).normalized()
+	var r := w * 0.5
+	var pts := PackedVector2Array([Vector2(-r, 0), Vector2(r, 0)])
+	for k in seg + 1:
+		var a := PI * k / seg
+		pts.append(Vector2(cos(a) * r, h - r + sin(a) * r))
+	for p in pts:
+		s.v.append(b.base * Vector3(x + p.x, y + p.y, z)); s.n.append(nn)
+		s.c.append(b._shaded(col, 0.86 + 0.14 * p.y / h)); s.uv.append(Vector2(p.x + r, p.y)); s.uv2.append(Vector2(mat, 0))
+	for k in range(1, pts.size() - 1):
+		b._face(s, i0, i0 + k, i0 + k + 1)
+
+## Raised moulding round such a panel.
+static func _c_archrim(b: MB, w: float, h: float, x: float, y: float, z: float, r: float, col: Color, mat := MB.COL) -> void:
+	var pts := PackedVector3Array([Vector3(x + w * 0.5, y, z)])
+	for k in 7:
+		var a := PI * k / 6.0
+		pts.append(Vector3(x + cos(a) * w * 0.5, y + h - w * 0.5 + sin(a) * w * 0.5, z))
+	pts.append(Vector3(x - w * 0.5, y, z))
+	b.tube(pts, r, col, mat, 4, -1.0, 0.1, false)
+
+## Arched window with a moulding, a pierced screen in its foot and a pair of open shutters.
+static func _c_archwin(b: MB, x: float, y: float, z: float, w: float, h: float, rim: Color, shut: Color, rmat := MB.COL) -> void:
+	_c_arch(b, w, h, x, y, z + 0.006, LAMPC, MB.GLOW)
+	_h_card(b, w, h * 0.34, x, y, z + 0.012, rim.lerp(WL, 0.4), MB.CARVE, 1.4)
+	_h_card(b, 0.012, h - 0.02, x, y, z + 0.017, WD, MB.COL)
+	_c_archrim(b, w, h, x, y, z + 0.008, 0.014, rim, rmat)
+	b.box(w + 0.07, 0.022, 0.04, x, y - 0.022, z + 0.015, rim, rmat)
+	if shut.r >= 0.0:
+		for s: float in [-1.0, 1.0]:
+			b.box(w * 0.48, h - w * 0.42, 0.014, x + s * w * 0.7, y, z + 0.03, shut, MB.WOOD, Vector3(0, -s * 0.45, 0))
+
+## Low compound wall centred at (x, z), seen from +z (or +x when face_x).
+## kind: 0 limewashed with a coping, 1 Chinese wall under a little tile roof, 2 temple wall in red and white stripes.
+static func _c_wall(b: MB, x: float, z: float, ln: float, face_x: bool, h: float, kind: int, wall: Color, cap: Color, gold := false) -> void:
+	var old := _h_in(b, x, 0, z, PI * 0.5 if face_x else 0.0)
+	b.box(ln, 0.06, 0.13, 0, 0, 0, STONEC, MB.PLASTER)
+	b.box(ln, h, 0.085, 0, 0, 0, wall, MB.PLASTER, Vector3.ZERO, 0.1)
+	var n := maxi(2, int(round(ln / 0.3)))
+	match kind:
+		0:
+			b.box(ln + 0.02, 0.03, 0.13, 0, h, 0, cap, MB.GLAZE if gold else MB.COL)
+			for k in n:   # pierced panels
+				_h_card(b, ln / n - 0.1, h * 0.45, -ln * 0.5 + ln * (k + 0.5) / n, h * 0.36, 0.048, cap if not gold else ROYAL, MB.CARVE, 1.6)
+		1:
+			b.gable(ln + 0.03, 0.075, 0.2, 0, h, 0, cap, false, 0.0, MB.TILE, wall, true)
+			b.box(ln + 0.04, 0.026, 0.035, 0, h + 0.066, 0, cap.darkened(0.25), MB.COL)
+			_h_card(b, ln, 0.035, 0, h - 0.05, 0.048, C_WHITE if not gold else ROYAL, MB.CARVE, 2.4)
+			for k in range(0, n, 2):   # fretted openings
+				_h_card(b, 0.13, 0.13, -ln * 0.5 + ln * (k + 0.5) / n, h * 0.36, 0.049, C_GREEN.lightened(0.15), MB.CARVE, 1.7)
+		2:
+			var m := maxi(2, int(round(ln / 0.075)))
+			for k in range(0, m, 2):
+				_h_card(b, ln / m, h * 0.82, -ln * 0.5 + ln * (k + 0.5) / m, 0.03, 0.049, Color(0.74, 0.2, 0.14), MB.COL)
+			b.box(ln + 0.02, 0.03, 0.12, 0, h, 0, cap, MB.COL)
+			if gold:
+				for k in n:   # row of lotus buds along the coping
+					b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.042, 0.03), Vector2(0.004, 0.075)]), -ln * 0.5 + ln * (k + 0.5) / n, h + 0.03, 0, C_JOY[k % 6], MB.COL, 5)
+	b.base = old
+
+## Two-tone square paving over a court.
+static func _c_paving(b: MB, x0: float, z0: float, x1: float, z1: float, n: int, col: Color, alt: Color, y := 0.03) -> void:
+	b.box(x1 - x0, y, z1 - z0, (x0 + x1) * 0.5, 0, (z0 + z1) * 0.5, col, MB.COL, Vector3.ZERO, 0.2)
+	var s := (x1 - x0) / n
+	var m := maxi(1, int(round((z1 - z0) / s)))
+	var t := (z1 - z0) / m
+	for i in n:
+		for j in m:
+			if (i + j) % 2 == 0:
+				b.quad(s, t, x0 + s * (i + 0.5), y + 0.005, z0 + t * (j + 0.5), alt, MB.COL)
+
+## Hanging brass lamp (pelita gantung) on a chain.
+static func _c_lamp(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
+	b.box(0.007, 0.08 * s, 0.007, x, y - 0.08 * s, z, C_BRONZE, MB.COL)
+	b.lathe(PackedVector2Array([Vector2(0.018, 0) * s, Vector2(0.044, 0.03) * s, Vector2(0.036, 0.085) * s]), x, y - 0.17 * s, z, LAMPC, MB.GLOW, 6, Vector3.ZERO, 0.0)
+	b.cyl(0.006 * s, 0.046 * s, 0.028 * s, x, y - 0.09 * s, z, ROYAL, MB.GOLD, 6)
+	b.cyl(0.02 * s, 0.004, 0.03 * s, x, y - 0.198 * s, z, ROYAL, MB.GOLD, 5)
+
+# ---- masjid ----
+
+## Carved crown of the roof (mahkota atap): a lotus of curling leaves round a tall bud.
+static func _c_mahkota(b: MB, x: float, y: float, z: float, s: float, col: Color, mat: float) -> void:
+	b.lathe(PackedVector2Array([Vector2(0.095, 0) * s, Vector2(0.1, 0.035) * s, Vector2(0.05, 0.06) * s, Vector2(0.075, 0.11) * s, Vector2(0.036, 0.165) * s, Vector2(0.044, 0.19) * s, Vector2(0.018, 0.25) * s, Vector2(0.002, 0.37) * s]), x, y, z, col, mat, 8 if s > 0.7 else 6, Vector3.ZERO, 0.1)
+	if s < 0.7:
+		return
+	for k in 4:
+		var a := PI * 0.5 * k + PI * 0.25
+		var d := Vector3(cos(a), 0, sin(a)) * s
+		var o := Vector3(x, y, z)
+		b.tube(PackedVector3Array([o + d * 0.06, o + d * 0.13 + Vector3(0, 0.03, 0) * s, o + d * 0.155 + Vector3(0, 0.1, 0) * s, o + d * 0.125 + Vector3(0, 0.13, 0) * s]), 0.019 * s, col, mat, 4, 0.007 * s)
+
+## Square tier of the meru roof with capped, upswept hips. thin = simpler small roofs (minaret, gate, drum house).
+static func _c_meru(b: MB, x: float, y: float, z: float, w0: float, w1: float, h: float, col: Color, mat: float, cap: Color, cmat: float, flare: float, trim: Color, thin := false) -> void:
+	_h_loft(b, w0, w0, w1, w1, h, x, y, z, col, mat, 0.0 if thin else 0.3, flare, 0.04)
+	_h_hips(b, w0, w0, w1, w1, h, x, y, z, cap, cmat, 0.0 if thin else 0.3, flare, 0.016 if thin else 0.022)
+	if LV >= 2:
+		if not thin:
+			_h_fret(b, x, y - 0.035, z, w0 - 0.04, w0 - 0.04, flare, trim)
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:   # curled hip ends
+			var p := Vector3(x + c.x * w0 * 0.5, y + flare, z + c.y * w0 * 0.5)
+			var d := Vector3(c.x, 0, c.y) * (0.4 if thin else 0.7)
+			b.tube(PackedVector3Array([p - d * 0.03, p + d * 0.06 + Vector3(0, 0.01, 0), p + d * 0.085 + Vector3(0, 0.055, 0)]), 0.013 if thin else 0.02, cap, cmat, 4, 0.006)
+
+static func _c_masjid(b: MB) -> void:
+	# Old Melaka mosque: square prayer hall under a tiered pyramidal roof with a carved crown, pagoda-like minaret,
+	# ablution pool (kolah), beduk drum house, arched porch and a low wall with a gateway.
+	# Level 1 timber surau under two thatch tiers; level 2 masonry, three terracotta tiers, minaret;
+	# level 3 glazed green tiles, gilding, carved panels, taller minaret, tiled court.
+	var lvl := LV
+	var roof: Color = [_th(1), C_TERRA, C_GREEN][lvl - 1]
+	var rm := MB.THATCH if lvl == 1 else MB.TILE
+	var cap: Color = [_th(1).darkened(0.3), C_WHITE, ROYAL][lvl - 1]
+	var cmat: float = [MB.THATCH, MB.COL, MB.GOLD][lvl - 1]
+	var trim: Color = [WL, Color(0.95, 0.85, 0.62), Color(0.98, 0.83, 0.42)][lvl - 1]
+	var tm := MB.GOLD if lvl == 3 else MB.COL
+	var crown: Color = [WL, C_WHITE, ROYAL][lvl - 1]
+	var post: Color = [WD, Color(0.4, 0.24, 0.14), Color(0.42, 0.2, 0.12)][lvl - 1]
+	var shut := Color(0.13, 0.42, 0.34)
+	var cx := 1.2
+	var cz := 1.08
+	var w: float = [1.34, 1.5, 1.56][lvl - 1]
+	var pl: float = [0.14, 0.18, 0.24][lvl - 1]
+	var wh: float = [0.5, 0.56, 0.58][lvl - 1]
+	var hw := w * 0.5
+	var zf := cz + hw
+	# court
+	if lvl == 1:
+		for k in 5:
+			b.cyl(0.085, 0.095, 0.02, cx + 0.06 * (1 if k % 2 == 0 else -1), 0, 2.94 - k * 0.13, STONEC.darkened(0.12 * _w_h(k, 7)), MB.COL, 6)
+	elif lvl == 2:
+		b.box(0.56, 0.025, 2.98 - zf, cx, 0, (2.98 + zf) * 0.5, STONEC, MB.STONE)
+	else:
+		_c_paving(b, 0.12, zf + 0.1, 2.84, 2.84, 13, Color(0.9, 0.85, 0.74), Color(0.62, 0.74, 0.66))
+	# plinth with a moulded edge
+	b.box(w + 0.34, pl * 0.45, w + 0.34, cx, 0, cz, STONEC, MB.STONE if lvl == 1 else MB.PLASTER)
+	b.box(w + 0.24, pl, w + 0.24, cx, 0, cz, C_WHITE if lvl >= 2 else STONEC, MB.PLASTER)
+	b.box(w + 0.27, 0.024, w + 0.27, cx, pl - 0.02, cz, trim if lvl == 3 else (C_TERRA if lvl == 2 else WM), MB.COL if lvl > 1 else MB.WOOD)
+	# prayer hall
+	b.box(w, wh, w, cx, pl, cz, Color(0.84, 0.7, 0.46) if lvl == 1 else C_WHITE, MB.WEAVE if lvl == 1 else MB.PLASTER, Vector3.ZERO, 0.1)
+	for f in 2:
+		var old := _h_in(b, cx + (hw if f == 1 else 0.0), pl, cz + (hw if f == 0 else 0.0), PI * 0.5 * f)
+		if lvl == 1:
+			_h_facade(b, w, wh, 3, 1 if f == 0 else -1, post, Color(0.5, 0.35, 0.22), trim, Color(0.3, 0.46, 0.34))
+		else:
+			_h_card(b, w, 0.13, 0, 0, 0.006, shut.lightened(0.12) if lvl == 2 else Color(0.14, 0.46, 0.44), MB.GLAZE if lvl == 3 else MB.COL)
+			_h_card(b, w, 0.1, 0, wh - 0.11, 0.007, trim, MB.CARVE, 1.11)
+			b.box(w + 0.02, 0.022, 0.03, 0, 0.13, 0.012, trim, tm)
+			b.box(w + 0.02, 0.022, 0.03, 0, wh - 0.135, 0.012, trim, tm)
+			var n := 4 if f == 1 else 5
+			for k in n:
+				if f == 0 and k == 2:
+					continue
+				_c_archwin(b, (k - (n - 1) * 0.5) * w / n, 0.165, 0.004, 0.13, 0.235, trim, shut, tm)
+			for k in n + 1:   # half columns between the bays
+				b.box(0.04, wh, 0.034, -w * 0.5 + w * k / n, 0, 0.014, post if lvl == 2 else shut, MB.WOOD)
+			if f == 0:
+				_c_arch(b, 0.27, 0.4, 0, 0, 0.008, LAMPC, MB.GLOW)
+				_c_archrim(b, 0.27, 0.4, 0, 0, 0.012, 0.02, trim, tm)
+		b.base = old
+	b.box(w + 0.07, 0.04, w + 0.07, cx, pl + wh, cz, post, MB.WOOD)
+	# tiered roof: every step is a lamplit clerestory
+	var y := pl + wh + 0.05
+	var tw := w + 0.42
+	var tiers := 2 if lvl == 1 else 3
+	for t in tiers:
+		if t == tiers - 1:
+			var top: float = 0.54 if lvl == 1 else 0.46
+			_c_meru(b, cx, y, cz, tw, 0.05, top, roof, rm, cap, cmat, 0.05, trim)
+			_c_mahkota(b, cx, y + top - 0.03, cz, 0.8 if lvl == 1 else 1.0, crown, tm)
+			break
+		var th := 0.3
+		var gap := 0.19 if lvl == 1 else 0.27
+		var up := tw * (0.5 if lvl == 1 else 0.58)
+		_c_meru(b, cx, y, cz, tw, up, th, roof, rm, cap, cmat, 0.07, trim)
+		b.box(up - 0.02, 0.2 + gap - 0.17, up - 0.02, cx, y + th - 0.02, cz, C_WHITE if lvl >= 2 else WM, MB.PLASTER if lvl >= 2 else MB.WOOD)
+		for f in 2:
+			var e := up * 0.5 - 0.01
+			var old := _h_in(b, cx + (e if f == 1 else 0.0), y + th + 0.022, cz + (e if f == 0 else 0.0), PI * 0.5 * f)
+			_h_card(b, up - 0.1, gap - 0.06, 0, 0, 0.005, LAMPC, MB.GLOW, 1.0, 0.0)
+			var m := maxi(3, int(round(up / 0.13)))
+			for k in m + 1:
+				_h_card(b, 0.03, gap - 0.06, (up - 0.1) * (float(k) / m - 0.5), 0, 0.011, shut if lvl >= 2 else WD, MB.WOOD)
+			b.base = old
+		y += th + gap
+		tw = up + 0.2
+	# arched entrance porch
+	var pz := zf + 0.4
+	var pw := 0.6
+	b.box(pw + 0.06, pl, pz - zf - 0.08, cx, 0, (zf + 0.12 + pz + 0.04) * 0.5, C_WHITE if lvl >= 2 else STONEC, MB.PLASTER)
+	b.box(pw, 0.012, pz - zf - 0.1, cx, pl + 0.004, (zf + 0.12 + pz) * 0.5, Color(0.24, 0.52, 0.42) if lvl >= 2 else Color(0.84, 0.7, 0.46), MB.PANDAN)
+	_stairs(b, cx, pz + 0.03, 0.34, pl, 2, lvl >= 2)
+	var ph := 0.46 if lvl == 1 else 0.5
+	for s: float in [-1.0, 1.0]:
+		if lvl == 1:
+			_h_col(b, cx + s * (pw * 0.5 - 0.03), pl, pz - 0.03, ph, post, 0.022)
+		else:
+			b.box(0.075, ph, 0.075, cx + s * (pw * 0.5 - 0.035), pl, pz - 0.03, C_WHITE, MB.PLASTER, Vector3.ZERO, 0.08)
+			b.box(0.095, 0.05, 0.095, cx + s * (pw * 0.5 - 0.035), pl, pz - 0.03, shut, MB.COL)
+			for k in 4:   # arch haunch cut from the wall
+				var a0 := PI * 0.5 * k / 4.0
+				var a1 := PI * 0.5 * (k + 1) / 4.0
+				var r := pw * 0.5 - 0.07
+				var q := PackedVector2Array([Vector2(cos(a0) * r, sin(a0) * r * 0.8), Vector2(cos(a1) * r, sin(a1) * r * 0.8), Vector2(cos(a1) * r, r * 0.8 + 0.03), Vector2(cos(a0) * r, r * 0.8 + 0.03)])
+				for i in 4:
+					q[i].x *= s
+				b.extrude(q, 0.06, cx, pl + ph - r * 0.8 - 0.03, pz - 0.03, C_WHITE, MB.COL, Vector3.ZERO, 0.05)
+		_h_rail(b, cx + s * (pw * 0.5 - 0.03), pz - 0.05, cx + s * (pw * 0.5 - 0.03), zf + 0.02, pl, 0.15, post, trim if lvl >= 2 else NOC, 0.4)
+	b.box(pw + 0.06, 0.05, 0.09, cx, pl + ph, pz - 0.03, trim if lvl == 3 else post, MB.GOLD if lvl == 3 else MB.WOOD)
+	if lvl == 1:
+		_h_roof(b, 0.62, 0.3, pw + 0.24, cx, pl + ph + 0.05, pz - 0.2, roof, true, 0.06, {"trim": trim, "screen": trim, "inset": 0.08})
+	else:
+		_c_meru(b, cx, pl + ph + 0.05, pz - 0.2, pw + 0.24, 0.04, 0.32, roof, rm, cap, cmat, 0.05, trim)
+		_c_mahkota(b, cx, pl + ph + 0.34, pz - 0.2, 0.5, crown, tm)
+	_c_lamp(b, cx, pl + ph, pz - 0.04, 1.0)
+	# minaret
+	var mx := 2.52
+	var mz := 0.44
+	if lvl >= 2:
+		var my := 0.1
+		var ms := 0.52
+		b.box(ms + 0.16, 0.1, ms + 0.16, mx, 0, mz, STONEC, MB.STONE)
+		for k in lvl:
+			var sh: float = [0.8, 0.52, 0.46][k]
+			b.box(ms, sh, ms, mx, my, mz, C_WHITE, MB.PLASTER, Vector3.ZERO, 0.1)
+			for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
+				b.box(0.05, sh, 0.05, mx + c.x * (ms * 0.5 - 0.012), my, mz + c.y * (ms * 0.5 - 0.012), shut if lvl == 3 else C_WHITE.darkened(0.12), MB.PLASTER)
+			for f in 2:
+				var old := _h_in(b, mx + (ms * 0.5 if f == 1 else 0.0), my, mz + (ms * 0.5 if f == 0 else 0.0), PI * 0.5 * f)
+				if k == 0:
+					_c_arch(b, 0.17, 0.36, 0, 0, 0.006, shut, MB.WOOD)
+					_c_archrim(b, 0.17, 0.36, 0, 0, 0.008, 0.014, trim, tm)
+					_h_card(b, 0.26, 0.17, 0, 0.44, 0.007, Color(0.14, 0.46, 0.44) if lvl == 3 else trim, MB.CARVE, 1.2)
+				else:
+					_c_archwin(b, 0, 0.13, 0.004, 0.15, 0.24, trim, NOC, tm)
+				b.box(ms + 0.02, 0.03, 0.03, 0, sh - 0.1, 0.01, trim, tm)
+				b.base = old
+			my += sh
+			_c_meru(b, mx, my, mz, ms + 0.24, ms - 0.1, 0.14, roof, rm, cap, cmat, 0.04, trim, true)
+			my += 0.13
+			ms -= 0.09
+		# open call gallery under the topmost roof
+		b.box(ms, 0.07, ms, mx, my - 0.02, mz, C_WHITE, MB.COL)
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			b.box(0.04, 0.32, 0.04, mx + c.x * (ms * 0.5 - 0.02), my, mz + c.y * (ms * 0.5 - 0.02), post if lvl == 2 else shut, MB.WOOD)
+		_h_rail(b, mx - ms * 0.5 + 0.02, mz + ms * 0.5 - 0.02, mx + ms * 0.5 - 0.02, mz + ms * 0.5 - 0.02, my + 0.04, 0.11, trim, trim, 0.6)
+		_h_rail(b, mx + ms * 0.5 - 0.02, mz + ms * 0.5 - 0.02, mx + ms * 0.5 - 0.02, mz - ms * 0.5 + 0.02, my + 0.04, 0.11, trim, trim, 0.6)
+		_c_lamp(b, mx, my + 0.34, mz, 1.1)
+		_c_meru(b, mx, my + 0.32, mz, ms + 0.24, 0.03, 0.34, roof, rm, cap, cmat, 0.05, trim)
+		_c_mahkota(b, mx, my + 0.63, mz, 0.6, crown, tm)
+	else:
+		# before the minaret there is only a shady banana clump
+		_c_banana(b, 2.5, 0.5, 0.8, 0.4)
+		_c_banana(b, 2.68, 0.74, 0.6, 1.1)
+	# kolah: ablution pool with a rim to sit on and coconut-shell dippers
+	var kx := 2.44
+	var kz := 1.86
+	var kw := 0.5 if lvl == 1 else 0.6
+	var kd := 0.56 if lvl == 1 else 0.8
+	var rimc: Color = [STONEC, C_WHITE, Color(0.16, 0.5, 0.5)][lvl - 1]
+	b.box(kw + 0.24, 0.05, kd + 0.24, kx, 0, kz, STONEC, MB.STONE)
+	for s: float in [-1.0, 1.0]:
+		b.box(kw + 0.08, 0.17, 0.08, kx, 0, kz + s * kd * 0.5, rimc, MB.GLAZE if lvl == 3 else MB.PLASTER)
+		b.box(0.08, 0.17, kd - 0.08, kx + s * kw * 0.5, 0, kz, rimc, MB.GLAZE if lvl == 3 else MB.PLASTER)
+		if lvl >= 2:
+			b.box(kw + 0.1, 0.022, 0.1, kx, 0.17, kz + s * kd * 0.5, trim, MB.COL)
+			b.box(0.1, 0.022, kd - 0.1, kx + s * kw * 0.5, 0.17, kz, trim, MB.COL)
+	b.quad(kw - 0.07, kd - 0.07, kx, 0.13, kz, Color(0.24, 0.66, 0.74), MB.GLAZE)
+	b.quad(kw * 0.4, 0.02, kx - 0.06, 0.136, kz + 0.2, Color(0.62, 0.88, 0.9), MB.COL)
+	b.quad(kw * 0.3, 0.018, kx + 0.08, 0.136, kz - 0.2, Color(0.62, 0.88, 0.9), MB.COL)
+	for k in 2:
+		b.sph(0.035, kx - kw * 0.5, 0.205 if lvl > 1 else 0.185, kz + 0.16 - 0.26 * k, Color(0.4, 0.26, 0.15), MB.COL, Vector3(1, 0.6, 1), 6, 3)
+		b.box(0.13, 0.01, 0.012, kx - kw * 0.5 - 0.08, 0.2 if lvl > 1 else 0.18, kz + 0.16 - 0.26 * k, WL, MB.WOOD)
+	if lvl == 3:   # carved fountain bowl
+		b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.035, 0.05), Vector2(0.04, 0.16), Vector2(0.1, 0.22), Vector2(0.105, 0.24)]), kx, 0.1, kz, C_WHITE, MB.COL, 8)
+		b.cyl(0.088, 0.088, 0.004, kx, 0.342, kz, Color(0.36, 0.76, 0.82), MB.GLAZE, 8)
+	# beduk drum house
+	var dx := 0.42
+	var dz := 2.36
+	b.box(0.6, 0.07, 0.5, dx, 0, dz, STONEC, MB.STONE)
+	for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		b.box(0.036, 0.5, 0.036, dx + c.x * 0.24, 0.07, dz + c.y * 0.2, post, MB.WOOD)
+	for s: float in [-1.0, 1.0]:
+		b.box(0.04, 0.13, 0.34, dx + s * 0.12, 0.07, dz, post, MB.WOOD)
+	b.lathe(PackedVector2Array([Vector2(0.12, 0), Vector2(0.145, 0.2), Vector2(0.12, 0.4)]), dx - 0.2, 0.32, dz, Color(0.62, 0.26, 0.14) if lvl > 1 else WM, MB.WOOD, 10, Vector3(0, 0, -PI * 0.5), 0.1)
+	_w_disc(b, Vector3(dx + 0.206, 0.32, dz), Vector3.RIGHT, 0.112, Color(0.95, 0.88, 0.72), MB.COL, 10)
+	_w_disc(b, Vector3(dx + 0.211, 0.32, dz), Vector3.RIGHT, 0.045, Color(0.78, 0.62, 0.42), MB.COL, 8)
+	b.torus(0.122, 0.011, dx + 0.19, 0.32, dz, ROYAL if lvl == 3 else WD, tm, 10, 3, Vector3(0, 0, PI * 0.5))
+	b.tube(PackedVector3Array([Vector3(dx + 0.27, 0.09, dz + 0.24), Vector3(dx + 0.24, 0.36, dz + 0.21)]), 0.012, WL, MB.WOOD, 4)   # mallet
+	if lvl == 1:
+		_h_roof(b, 0.72, 0.24, 0.62, dx, 0.57, dz, roof, false, 0.05, {"trim": trim, "vent": false})
+	else:
+		_c_meru(b, dx, 0.57, dz, 0.76, 0.03, 0.3, roof, rm, cap, cmat, 0.05, trim)
+		_c_mahkota(b, dx, 0.84, dz, 0.45, crown, tm)
+	# low wall and gateway
+	if lvl == 1:
+		_w_wattle(b, Vector2(0.1, 2.9), Vector2(cx - 0.32, 2.9), 0.2)
+		_w_wattle(b, Vector2(cx + 0.32, 2.9), Vector2(2.9, 2.9), 0.2)
+		_w_wattle(b, Vector2(2.9, 2.9), Vector2(2.9, 1.3), 0.2)
+	else:
+		var wc := C_TERRA if lvl == 2 else C_GREEN
+		_c_wall(b, (0.1 + cx - 0.34) * 0.5, 2.9, cx - 0.44, false, 0.2, 0, C_WHITE, wc, lvl == 3)
+		_c_wall(b, (2.94 + cx + 0.34) * 0.5, 2.9, 2.6 - cx, false, 0.2, 0, C_WHITE, wc, lvl == 3)
+		_c_wall(b, 2.9, 1.95, 1.8, true, 0.2, 0, C_WHITE, wc, lvl == 3)
+	for s: float in [-1.0, 1.0]:
+		var gx := cx + s * 0.29
+		if lvl == 1:
+			_h_col(b, gx, 0, 2.9, 0.6, post, 0.028)
+		else:
+			b.box(0.13, 0.6, 0.13, gx, 0, 2.9, C_WHITE, MB.PLASTER, Vector3.ZERO, 0.1)
+			b.box(0.16, 0.07, 0.16, gx, 0, 2.9, shut, MB.COL)
+			b.box(0.16, 0.03, 0.16, gx, 0.44, 2.9, trim, tm)
+			_h_card(b, 0.08, 0.22, gx, 0.16, 2.97, trim, MB.CARVE, 1.3)
+			_c_meru(b, gx, 0.6, 2.9, 0.24, 0.02, 0.13, roof, MB.COL, cap, cmat, 0.03, trim, true)
+			_c_mahkota(b, gx, 0.71, 2.9, 0.4, crown, tm)
+	if lvl == 1:   # the gate is a carved beam only, so the porch stays in view
+		b.box(0.86, 0.045, 0.06, cx, 0.6, 2.9, post, MB.WOOD)
+		b.box(0.74, 0.03, 0.045, cx, 0.5, 2.9, trim, MB.WOOD)
+	else:   # wrought arch between the gate piers
+		var ga := PackedVector3Array()
+		for k in 9:
+			var a := PI * k / 8.0
+			ga.append(Vector3(cx + cos(a) * 0.24, 0.5 + sin(a) * 0.17, 2.9))
+		b.tube(ga, 0.018, trim, tm, 5)
+		_c_lamp(b, cx, 0.67, 2.9, 0.8)
+	# lamps and planting
+	Props.pelita(b, 1.86, 2.62, 0.5)
+	if lvl >= 2:
+		Props.plant_pot(b, 0.86, 0.02, 2.7, Color(0.16, 0.5, 0.44))
+		Props.plant_pot(b, 1.56, 0.02, 2.7, Color(0.16, 0.5, 0.44))
+	if lvl >= 3:
+		_h_topiary(b, 2.25, 2.62)
+		_h_topiary(b, 2.68, 2.62)
+	else:
+		Props.tempayan(b, 2.6, 0, 2.5)
+
+# ---- tokong ----
+
+## Small rectangle facing +x (s = 1) or -x.
+static func _c_card_x(b: MB, p: Vector3, w: float, h: float, s: float, col: Color) -> void:
+	var old := _h_in(b, p.x, p.y, p.z, s * PI * 0.5)
+	_h_card(b, w, h, 0, 0, 0, col)
+	b.base = old
+
+## Tile roof of a southern Chinese hall: curved ridge with forked swallow tails, painted ridge band, porcelain
+## flowers; from level 3 a pair of glazed dragons (abstract, sinuous) turned toward a pearl.
+static func _c_swallow(b: MB, w: float, h: float, d: float, x: float, y: float, z: float, col: Color, rich: int, lift := 0.1) -> void:
+	var gable := Color(0.95, 0.88, 0.74) if rich < 3 else Color(0.82, 0.3, 0.2)
+	var rc: Color = [Color(0.72, 0.3, 0.18), Color(0.14, 0.48, 0.5), Color(0.12, 0.46, 0.52)][rich - 1]
+	var tc := rc if rich < 3 else ROYAL
+	var tm := MB.COL if rich < 3 else MB.GOLD
+	_h_roof(b, w, h, d, x, y, z, col, false, lift, {"mat": MB.TILE, "trim": C_WHITE if rich < 3 else ROYAL, "tmat": tm, "cap": rc, "cmat": MB.COL, "capr": 0.03, "gable": gable, "vent": false, "fin": false, "inset": 0.07, "fret": false, "curve": 0.3, "flare": 0.05, "thick": 0.05})
+	var hw := w * 0.5
+	var pts := PackedVector3Array()
+	var crest := PackedVector3Array()
+	for k in 9:
+		var u := k / 8.0
+		var yy := y + h + lift * pow(absf(u * 2.0 - 1.0), 2.2)
+		pts.append(Vector3(x - hw + w * u, yy + 0.1, z + 0.024))
+		crest.append(Vector3(x - hw + w * u, yy + 0.105, z))
+	_h_strip(b, pts, 0.09, Vector3(0, 0, 1), C_WHITE if rich == 1 else C_JOY[2], MB.CARVE if rich > 1 else MB.COL, 2.3)
+	b.tube(crest, 0.022, tc, tm, 5, -1.0, 0.1, false)
+	for s: float in [-1.0, 1.0]:
+		var e := Vector3(x + s * hw, y + h + lift, z)
+		_c_card_x(b, e + Vector3(s * 0.002, 0.005, 0), 0.05, 0.1, s, rc)
+		for q: float in [-1.0, 1.0]:   # the forked tail
+			b.tube(PackedVector3Array([e + Vector3(-s * 0.05, 0.095, 0), e + Vector3(s * 0.05, 0.13, q * 0.02), e + Vector3(s * 0.12, 0.2, q * 0.045), e + Vector3(s * 0.15, 0.29, q * 0.07)]), 0.024, tc, tm, 4, 0.006, 0.1)
+		# descending verge ridge with an upturned toe
+		var vr := PackedVector3Array()
+		for k in 5:
+			var v := 1.0 - k * 0.2
+			vr.append(Vector3(x + s * (hw - 0.035), y + h * pow(v, 1.3) + lift * v + 0.05 * (1.0 - v) + 0.03, z + d * 0.5 * (1.0 - v)))
+		vr.append(vr[4] + Vector3(s * 0.02, 0.05, 0.035))
+		b.tube(vr, 0.022, C_WHITE if rich < 3 else C_JOY[0], MB.COL if rich < 3 else MB.GLAZE, 4, -1.0, 0.1)
+	# round tile ends along the eave
+	var n := int(w / 0.09)
+	for k in n:
+		var u := (k + 0.5) / n
+		_h_card(b, 0.045, 0.04, x - hw + w * u, y - 0.045 + 0.05 * pow(absf(u * 2.0 - 1.0), 2.2), z + d * 0.5 + 0.007, ROYAL if rich > 1 else col.lightened(0.15), MB.COL)
+	if rich >= 2:   # cut-porcelain peonies on the ridge
+		for k in ([0, 1, 2, 3, 4] if rich == 2 else [0, 4]):
+			var u: float = 0.12 + 0.19 * k
+			b.sph(0.04, x - hw + w * u, y + h + lift * pow(absf(u * 2.0 - 1.0), 2.2) + 0.13, z, C_JOY[(int(k) + 1) % 5], MB.GLAZE, Vector3(1, 0.8, 0.7), 6, 3)
+	if rich >= 3:
+		var ry := y + h + 0.13
+		for s: float in [-1.0, 1.0]:
+			var body := PackedVector3Array()
+			for k in 9:
+				var t := k / 8.0
+				body.append(Vector3(x + s * lerpf(0.13, minf(hw - 0.12, 0.52), t), ry + 0.05 + sin(t * 9.0 + 1.2) * 0.045 + 0.05 * (1.0 - t), z + cos(t * 9.0) * 0.012))
+			b.tube(body, 0.036, Color(0.1, 0.56, 0.5), MB.GLAZE, 5, 0.007)
+			b.sph(0.05, body[0].x, body[0].y + 0.014, z, Color(0.12, 0.6, 0.52), MB.GLAZE, Vector3(1.3, 0.85, 0.9), 6, 3)
+			for k in 4:   # mane and dorsal flames
+				var p := body[k * 2]
+				b.cyl(0.0, 0.024, 0.08, p.x + s * 0.012, p.y + 0.02, z, [ROYAL, Color(0.95, 0.4, 0.2)][k % 2], MB.COL, 4, Vector3(0, 0, -s * 0.5))
+		b.sph(0.05, x, ry + 0.12, z, Color(1.0, 0.5, 0.16), MB.GLOW, Vector3.ONE, 8, 5)
+		b.torus(0.066, 0.011, x, ry + 0.12, z, ROYAL, MB.GOLD, 10, 3, Vector3(PI * 0.5, 0, 0))
+
+## Seated guardian lion of pale stone on a pedestal, facing +z; the mane is a cap of curls.
+static func _c_lion(b: MB, x: float, z: float, s := 1.0, turn := 0.0) -> void:
+	var old := b.base
+	b.base = old * Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(s, s, s)), Vector3(x, 0, z))
+	var c := Color(0.8, 0.78, 0.71)
+	b.box(0.19, 0.045, 0.25, 0, 0, 0, c.darkened(0.25), MB.COL)
+	b.box(0.15, 0.09, 0.21, 0, 0.04, 0, C_OXIDE, MB.COL)
+	b.box(0.18, 0.025, 0.24, 0, 0.13, 0, c, MB.COL)
+	b.lathe(PackedVector2Array([Vector2(0.066, 0), Vector2(0.074, 0.05), Vector2(0.052, 0.13), Vector2(0.03, 0.17)]), 0, 0.155, -0.015, c, MB.COL, 7, Vector3(0.18, 0, 0), 0.35)
+	b.sph(0.07, 0, 0.335, 0.022, c.darkened(0.12), MB.COL, Vector3(1.05, 1, 0.85), 8, 5, 0.32, 4)
+	b.sph(0.05, 0, 0.33, 0.058, c.lightened(0.05), MB.COL, Vector3(1, 0.85, 0.9), 7, 4)
+	b.box(0.05, 0.026, 0.03, 0, 0.302, 0.09, c, MB.COL)
+	_h_card(b, 0.03, 0.009, 0, 0.312, 0.107, Color(0.62, 0.24, 0.18))
+	for q: float in [-1.0, 1.0]:
+		_h_card(b, 0.014, 0.013, q * 0.023, 0.342, 0.107, Color(0.16, 0.13, 0.12))
+		b.cyl(0.0, 0.018, 0.03, q * 0.05, 0.385, 0.03, c, MB.COL, 4)
+		b.tube(PackedVector3Array([Vector3(q * 0.045, 0.27, 0.045), Vector3(q * 0.045, 0.165, 0.07)]), 0.02, c, MB.COL, 4, 0.022, 0.2, false)
+		b.sph(0.027, q * 0.045, 0.168, 0.08, c, MB.COL, Vector3(1, 0.6, 1.3), 5, 3)
+	b.sph(0.03, 0.045, 0.19, 0.085, ROYAL, MB.GOLD, Vector3.ONE, 6, 4)
+	b.torus(0.052, 0.009, 0, 0.275, 0.018, Color(0.8, 0.16, 0.12), MB.COL, 8, 3, Vector3(0.3, 0, 0))
+	b.base = old
+
+## Rising smoke: thin pale ribbons that drift with the wind.
+static func _c_smoke(b: MB, x: float, y: float, z: float, h: float, n := 2, r := 0.024) -> void:
+	for k in n:
+		var pts := PackedVector3Array()
+		for i in 7:
+			var t := i / 6.0
+			pts.append(Vector3(x + (k - (n - 1) * 0.5) * 0.05 + sin(t * 5.5 + k * 1.3) * 0.075 * (0.25 + t), y + h * t * (1.0 - 0.18 * k), z + cos(t * 4.5 + k) * 0.05 * t))
+		b.sway = 0.3
+		b.tube(pts, r, Color(0.93, 0.92, 0.88), MB.COL, 4, 0.004, 0.05, false)
+		b.sway = 0.0
+
+## Great bronze censer on three legs, with loop handles and burning joss sticks.
+static func _c_urn(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
+	var old := b.base
+	b.base = old * Transform3D(Basis.from_scale(Vector3(s, s, s)), Vector3(x, y, z))
+	b.cyl(0.17, 0.18, 0.05, 0, 0, 0, STONEC, MB.COL, 8)
+	for k in 3:
+		var a := TAU * k / 3.0 + PI * 0.5
+		b.tube(PackedVector3Array([Vector3(cos(a) * 0.1, 0.15, sin(a) * 0.1), Vector3(cos(a) * 0.14, 0.1, sin(a) * 0.14), Vector3(cos(a) * 0.12, 0.05, sin(a) * 0.12)]), 0.024, C_BRONZE, MB.GOLD, 5, 0.018)
+	b.lathe(PackedVector2Array([Vector2(0.05, 0.11), Vector2(0.135, 0.15), Vector2(0.155, 0.21), Vector2(0.125, 0.27), Vector2(0.15, 0.29), Vector2(0.15, 0.31)]), 0, 0, 0, C_BRONZE, MB.GOLD, 12, Vector3.ZERO, 0.25)
+	b.torus(0.15, 0.01, 0, 0.21, 0, ROYAL, MB.GOLD, 12, 3)
+	b.cyl(0.13, 0.13, 0.004, 0, 0.312, 0, Color(0.74, 0.69, 0.62), MB.COL, 10)
+	for q: float in [-1.0, 1.0]:
+		b.tube(PackedVector3Array([Vector3(q * 0.13, 0.27, 0), Vector3(q * 0.19, 0.3, 0), Vector3(q * 0.2, 0.38, 0), Vector3(q * 0.15, 0.4, 0)]), 0.015, C_BRONZE, MB.GOLD, 5)
+	for k in 7:
+		var a := k * 2.4
+		var p := Vector3(cos(a), 0, sin(a)) * (0.02 + 0.011 * k)
+		b.cyl(0.004, 0.004, 0.12 + 0.012 * (k % 3), p.x, 0.31, p.z, Color(0.8, 0.2, 0.14), MB.COL, 3)
+		b.cyl(0.0, 0.008, 0.018, p.x, 0.43 + 0.012 * (k % 3), p.z, Color(1.0, 0.45, 0.12), MB.FIRE, 3)
+	_c_smoke(b, 0, 0.45, 0, 0.55, 3)
+	b.base = old
+
+## Joss-paper furnace shaped like a little six-sided pagoda.
+static func _c_burner(b: MB, x: float, z: float, tiers: int, tile: Color) -> void:
+	b.cyl(0.21, 0.23, 0.08, x, 0, z, STONEC, MB.COL, 6)
+	var y := 0.08
+	var r := 0.155
+	for k in tiers:
+		var h := 0.3 - 0.07 * k
+		var o := _h_in(b, x, y, z, PI * 0.25)   # mouth toward the viewer, between +x and +z
+		b.cyl(r * 0.96, r, h, 0, 0, 0, Color(0.82, 0.36, 0.24), MB.BRICK, 6)
+		b.cyl(r + 0.02, r + 0.02, 0.022, 0, h - 0.02, 0, ROYAL, MB.GOLD, 6)
+		var ap := r * 0.87   # flat face of the hexagon
+		if k == 0:
+			_c_arch(b, 0.13, 0.17, 0, 0.03, ap + 0.004, Color(1.0, 0.42, 0.1), MB.FIRE)
+			_c_archrim(b, 0.13, 0.17, 0, 0.03, ap + 0.004, 0.015, C_WHITE, MB.COL)
+		else:
+			_h_card(b, 0.07, 0.08, 0, 0.05, ap + 0.004, LAMPC, MB.GLOW)
+		y += h
+		b.lathe(PackedVector2Array([Vector2(r + 0.085, 0.02), Vector2(r + 0.03, 0.03), Vector2(r * 0.8, 0.09), Vector2(r * 0.62, 0.13)]), 0, h - 0.01, 0, tile, MB.TILE, 6)
+		for q in 6:
+			var a := TAU * q / 6.0
+			b.cyl(0.0, 0.014, 0.05, cos(a) * (r + 0.075), h + 0.005, sin(a) * (r + 0.075), ROYAL, MB.GOLD, 3)
+		b.base = o
+		y += 0.11
+		r *= 0.76
+	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.066, 0.035), Vector2(0.02, 0.07), Vector2(0.034, 0.1), Vector2(0.002, 0.16)]), x, y - 0.01, z, ROYAL, MB.GOLD, 7)
+	_c_smoke(b, x, y + 0.14, z, 0.35, 1)
+
+## Round lattice window (moon window) facing +z in the current frame.
+static func _c_moon(b: MB, x: float, y: float, z: float, r: float, rim: Color, bars: Color) -> void:
+	_w_disc(b, Vector3(x, y, z + 0.006), Vector3(0, 0, 1), r, LAMPC, MB.GLOW, 12)
+	for k in 3:
+		var q := (k - 1) * r * 0.55
+		var l := 2.0 * sqrt(r * r - q * q)
+		_h_card(b, 0.012, l, x + q, y - l * 0.5, z + 0.012, bars, MB.COL)
+		_h_card(b, l, 0.012, x, y + q - 0.006, z + 0.016, bars, MB.COL)
+	b.torus(r, 0.017, x, y, z + 0.01, rim, MB.COL, 14, 4, Vector3(PI * 0.5, 0, 0))
+
+## Name plaque: gold strokes on a dark lacquer board in a gilt frame, leaning forward.
+static func _c_plaque(b: MB, x: float, y: float, z: float, w: float, n: int, col := Color(0.1, 0.12, 0.2)) -> void:
+	var old := b.base
+	b.base = old * Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(x, y, z))
+	b.box(w + 0.05, 0.17, 0.03, 0, 0, 0, ROYAL, MB.GOLD, Vector3.ZERO, 0.05)
+	_h_card(b, w, 0.13, 0, 0.02, 0.02, col, MB.COL)
+	for k in n:
+		_h_glyph(b, (k - (n - 1) * 0.5) * w / n, 0.035, 0.025, k, ROYAL, MB.GOLD, 0.95)
+	b.base = old
+
+## Front of a Chinese hall in the current frame: red timber doors with gold studs, moon windows, tiled dado.
+static func _c_hallfront(b: MB, w: float, h: float, rich: int, door := 0.34) -> void:
+	var red := Color(0.74, 0.16, 0.12)
+	_h_card(b, w, 0.16, 0, 0, 0.005, STONEC if rich == 1 else Color(0.14, 0.46, 0.48), MB.COL if rich == 1 else MB.GLAZE)
+	_h_card(b, w, 0.09, 0, h - 0.1, 0.006, C_GREEN if rich == 1 else ROYAL, MB.CARVE, 1.11)
+	_h_card(b, door, h - 0.16, 0, 0, 0.011, LAMPC, MB.GLOW, 1.0, 0.2)
+	for s: float in [-1.0, 1.0]:
+		var old := _h_in(b, s * door * 0.5, 0, 0.02, -s * 0.85)   # door leaf standing open
+		b.box(door * 0.46, h - 0.18, 0.02, s * door * 0.23, 0, 0, red, MB.COL)
+		for k in 6:   # gilt studs
+			_h_card(b, 0.018, 0.018, s * door * (0.14 + 0.18 * (k % 2)), 0.1 + 0.12 * (k >> 1), 0.014, ROYAL, MB.GOLD)
+		b.base = old
+		b.box(0.04, h - 0.14, 0.035, s * (door * 0.5 + 0.02), 0, 0.012, red.darkened(0.2), MB.COL)
+		if w > door + 0.55:
+			_c_moon(b, s * (door * 0.5 + (w - door) * 0.29), 0.31, 0.004, minf(0.1, (w - door) * 0.16), C_WHITE if rich < 3 else ROYAL, C_GREEN)
+	b.box(door + 0.12, 0.035, 0.04, 0, h - 0.17, 0.014, red.darkened(0.2), MB.COL)
+
+static func _c_tokong(b: MB) -> void:
+	# Southern Hokkien temple: hall with red columns under a swallow-tail ridge, bronze censer, lions, lanterns,
+	# joss-paper furnace. Level 1 a single shrine hall; level 2 adds a gate hall and courtyard walls;
+	# level 3 two grand halls with split roofs, porcelain dragons and gilding.
+	var lvl := LV
+	var red := Color(0.76, 0.15, 0.11)
+	var tile: Color = [Color(0.76, 0.4, 0.26), Color(0.84, 0.4, 0.2), Color(0.15, 0.52, 0.36)][lvl - 1]
+	var wall: Color = [Color(0.93, 0.84, 0.68), Color(0.95, 0.8, 0.6), Color(0.86, 0.34, 0.24)][lvl - 1]
+	var goldm := MB.GOLD if lvl >= 2 else MB.COL
+	var goldc := ROYAL if lvl >= 2 else C_GREEN
+	var cx := 1.5
+	var w: float = [1.5, 1.86, 2.1][lvl - 1]
+	var pl: float = [0.12, 0.2, 0.28][lvl - 1]
+	var h: float = [0.62, 0.7, 0.78][lvl - 1]
+	var z0 := 0.2
+	var zb := 0.92    # wall line of the main hall
+	var zp := 1.16     # its front columns
+	# court
+	if lvl == 1:
+		b.box(1.3, 0.03, 1.55, cx, 0, 2.15, STONEC, MB.STONE)
+	else:
+		_c_paving(b, 0.1, 1.3, 2.9, 2.96, 12, Color(0.86, 0.8, 0.7), Color(0.78, 0.5, 0.38) if lvl == 2 else Color(0.7, 0.36, 0.28))
+	# main hall on its platform
+	b.box(w + 0.2, pl, zp + 0.2 - z0, cx, 0, (z0 + zp) * 0.5, STONEC, MB.PLASTER)
+	b.box(w + 0.24, 0.025, zp + 0.24 - z0, cx, pl - 0.02, (z0 + zp) * 0.5, C_WHITE, MB.COL)
+	b.box(w, h, zb - z0, cx, pl, (zb + z0) * 0.5, wall, MB.PLASTER if lvl < 3 else MB.BRICK, Vector3.ZERO, 0.1)
+	var old := _h_in(b, cx, pl, zb)
+	_c_hallfront(b, w, h, lvl, 0.4)
+	b.base = old
+	old = _h_in(b, cx + w * 0.5, pl, (zb + z0) * 0.5, PI * 0.5)
+	_c_moon(b, 0, 0.36, 0.004, 0.13, C_WHITE if lvl < 3 else ROYAL, C_GREEN)
+	_h_card(b, zb - z0, 0.13, 0, 0, 0.005, STONEC.darkened(0.1), MB.COL)
+	b.base = old
+	for k in 4:
+		var x := cx - w * 0.5 + 0.05 + (w - 0.1) * k / 3.0
+		b.cyl(0.05, 0.055, 0.05, x, pl, zp, STONEC, MB.COL, 8)
+		b.cyl(0.032, 0.034, h - 0.05, x, pl + 0.05, zp, red, MB.COL, 8)
+		b.box(0.09, 0.03, 0.14, x, pl + h - 0.07, zp, goldc, goldm)
+		if lvl == 3:   # gilt cloud scroll winding up the column
+			var sp := PackedVector3Array()
+			for q in 9:
+				sp.append(Vector3(x + cos(q * 0.9 + k) * 0.036, pl + 0.1 + q * 0.055, zp + sin(q * 0.9 + k) * 0.036))
+			b.tube(sp, 0.01, ROYAL, MB.GOLD, 3, -1.0, 0.1, false)
+	b.box(w + 0.06, 0.06, 0.06, cx, pl + h - 0.05, zp, red.darkened(0.1), MB.COL)
+	_h_strip(b, PackedVector3Array([Vector3(cx - w * 0.5, pl + h - 0.05, zp + 0.034), Vector3(cx + w * 0.5, pl + h - 0.05, zp + 0.034)]), 0.07, Vector3(0, 0, 1), goldc.lightened(0.05), MB.CARVE, 1.7)
+	b.box(w - 0.1, 0.05, zp - zb, cx, pl + h - 0.03, (zp + zb) * 0.5, red.darkened(0.25), MB.COL)
+	_stairs(b, cx, zp + 0.1, 0.42, pl, 2, false)
+	var ry := pl + h + 0.02
+	var rd := zp - z0 + 0.4
+	var rz := (zp + z0) * 0.5
+	if lvl == 1:
+		_c_swallow(b, w + 0.26, 0.4, rd, cx, ry, rz, tile, 1, 0.09)
+	else:
+		# lower wings, then the raised centre bay
+		_c_swallow(b, w + 0.26, 0.38, rd, cx, ry, rz, tile.darkened(0.05), 2, 0.1)
+		b.box(w * 0.56, 0.34, 0.6, cx, ry + 0.12, rz, wall, MB.PLASTER)
+		old = _h_in(b, cx, ry + 0.33, rz + 0.3)
+		_h_card(b, w * 0.5, 0.1, 0, 0, 0.005, LAMPC, MB.GLOW, 1.0, 0.0)
+		for k in 7:
+			_h_card(b, 0.02, 0.1, w * 0.5 * (k / 6.0 - 0.5), 0, 0.01, red, MB.COL)
+		b.base = old
+		_c_swallow(b, w * 0.64, 0.36, 0.86, cx, ry + 0.45, rz, tile, lvl, 0.1)
+	_c_plaque(b, cx, pl + h - 0.16, zp + 0.06, 0.5 if lvl > 1 else 0.4, 4 if lvl > 1 else 3)
+	for s: float in [-1.0, 1.0]:
+		_h_lantern(b, cx + s * (w * 0.5 - 0.17), pl + h - 0.02, zp + 0.09, 1.1)
+	if lvl == 1:
+		_c_urn(b, cx, 0.03, 2.0, 0.9)
+		_c_lion(b, cx - 0.52, 1.62, 0.95)
+		_c_lion(b, cx + 0.52, 1.62, 0.95)
+		_c_burner(b, 2.56, 1.9, 1, tile)
+		for s: float in [-1.0, 1.0]:   # gate posts with lanterns
+			b.box(0.1, 0.5, 0.1, cx + s * 0.62, 0, 2.82, red, MB.COL)
+			b.box(0.15, 0.03, 0.15, cx + s * 0.62, 0.5, 2.82, STONEC, MB.COL)
+			b.lathe(PackedVector2Array([Vector2(0.035, 0), Vector2(0.075, 0.045), Vector2(0.075, 0.09), Vector2(0.035, 0.135)]), cx + s * 0.62, 0.53, 2.82, Color(1.0, 0.27, 0.15), MB.GLOW, 8, Vector3.ZERO, 0.1)
+			b.cyl(0.0, 0.05, 0.05, cx + s * 0.62, 0.665, 2.82, ROYAL, MB.GOLD, 6)
+			_w_wattle(b, Vector2(cx + s * 0.7, 2.82), Vector2(cx + s * 1.36, 2.82), 0.2, Color(0.76, 0.6, 0.36))
+		Props.plant_pot(b, 0.4, 0, 1.75, Color(0.14, 0.34, 0.62))
+		Props.plant_pot(b, 0.42, 0, 2.4, Color(0.72, 0.36, 0.24))
+		return
+	# side walls of the courtyard
+	_c_wall(b, 2.84, 1.12, 1.9, true, 0.36, 1, wall, tile, lvl == 3)
+	_c_wall(b, 0.16, 1.12, 1.9, true, 0.36, 1, wall, tile, lvl == 3)
+	# gate hall
+	var gw: float = 1.12 if lvl == 2 else 1.3
+	var gz := 1.96      # its front wall
+	var gh: float = 0.56 if lvl == 2 else 0.6
+	b.box(gw + 0.1, 0.1, 0.62, cx, 0, gz - 0.02, STONEC, MB.PLASTER)
+	b.box(gw, gh, 0.26, cx, 0.1, gz - 0.13, wall, MB.PLASTER if lvl < 3 else MB.BRICK, Vector3.ZERO, 0.1)
+	old = _h_in(b, cx, 0.1, gz)
+	_c_hallfront(b, gw, gh, lvl, 0.34)
+	b.base = old
+	for s: float in [-1.0, 1.0]:
+		var x := cx + s * (gw * 0.5 - 0.04)
+		b.cyl(0.045, 0.05, 0.04, x, 0.1, gz + 0.2, STONEC, MB.COL, 7)
+		b.cyl(0.027, 0.029, gh - 0.04, x, 0.14, gz + 0.2, red, MB.COL, 7)
+		b.box(0.075, 0.03, 0.12, x, gh + 0.03, gz + 0.2, ROYAL, MB.GOLD)
+		_h_lantern(b, cx + s * 0.34, gh + 0.07, gz + 0.26, 1.05)
+	b.box(gw + 0.06, 0.05, 0.05, cx, gh + 0.06, gz + 0.2, red.darkened(0.1), MB.COL)
+	_c_plaque(b, cx, gh - 0.02, gz + 0.26, 0.4, 3, Color(0.5, 0.08, 0.07) if lvl == 3 else Color(0.1, 0.12, 0.2))
+	if lvl == 2:
+		_c_swallow(b, gw + 0.26, 0.28, 0.72, cx, gh + 0.12, gz, tile, 2, 0.09)
+		for s: float in [-1.0, 1.0]:
+			_c_wall(b, cx + s * (gw * 0.25 + 0.68), 2.0, 1.36 - gw * 0.5, false, 0.36, 1, wall, tile)
+	else:
+		# flanking bays under their own lower roofs
+		for s: float in [-1.0, 1.0]:
+			var x := cx + s * 0.98
+			b.box(0.66, 0.5, 0.3, x, 0.0, gz - 0.13, wall, MB.BRICK, Vector3.ZERO, 0.1)
+			old = _h_in(b, x, 0.1, gz + 0.02)
+			_h_card(b, 0.66, 0.1, 0, -0.1, 0.005, Color(0.14, 0.46, 0.48), MB.GLAZE)
+			_c_moon(b, 0, 0.17, 0.004, 0.1, ROYAL, C_GREEN)
+			b.base = old
+			_h_roof(b, 0.78, 0.2, 0.54, x, 0.5, gz - 0.08, tile.darkened(0.05), false, 0.05, {"mat": MB.TILE, "trim": ROYAL, "tmat": MB.GOLD, "cap": Color(0.12, 0.46, 0.52), "cmat": MB.COL, "gable": Color(0.82, 0.3, 0.2), "vent": false, "fin": false, "fret": false, "capr": 0.028, "inset": 0.06, "thick": 0.04})
+		_c_swallow(b, gw + 0.24, 0.3, 0.74, cx, gh + 0.14, gz + 0.02, tile, 3, 0.1)
+	# forecourt
+	_c_urn(b, cx, 0.03, 2.66, 0.85)
+	_c_lion(b, cx - 0.52, 2.5, 1.0)
+	_c_lion(b, cx + 0.52, 2.5, 1.0)
+	_c_burner(b, 2.58, 2.56, 2 if lvl == 2 else 3, tile)
+	_h_topiary(b, 0.36, 2.4)
+	Props.plant_pot(b, 0.32, 0.03, 2.72, Color(0.14, 0.34, 0.62))
+	if lvl == 3:
+		for s: float in [-1.0, 1.0]:   # lantern posts at the corners of the forecourt
+			var x := 0.16 if s < 0.0 else 2.86
+			var z := 2.88 if s < 0.0 else 2.2
+			b.box(0.045, 0.72, 0.045, x, 0, z, red, MB.COL)
+			b.box(0.2, 0.03, 0.03, x - s * 0.06, 0.7, z, ROYAL, MB.GOLD)
+			_h_lantern(b, x - s * 0.13, 0.7, z, 1.1)
+
+# ---- kuil ----
+
+## Swag of marigold and jasmine between two points.
+static func _c_garland(b: MB, p0: Vector3, p1: Vector3, sag: float, n := 8, r := 0.016) -> void:
+	b.sway = 0.12
+	var prev := p0
+	for k in n:
+		var t := (k + 1.0) / n
+		var p := p0.lerp(p1, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		b.tube(PackedVector3Array([prev, p]), r, C_MARI if k % 3 != 1 else Color(0.99, 0.97, 0.9), MB.COL, 3, -1.0, 0.2, false)
+		prev = p
+	b.sway = 0.0
+
+## Fresh mango leaves strung over a doorway (thoranam).
+static func _c_mango(b: MB, x0: float, x1: float, y: float, z: float, ln := 0.075) -> void:
+	var n := maxi(3, int(round((x1 - x0) / 0.042)))
+	b.box(x1 - x0, 0.014, 0.014, (x0 + x1) * 0.5, y, z, C_MARI, MB.COL)
+	b.sway = 0.15
+	for k in n:
+		var x := x0 + (x1 - x0) * (k + 0.5) / n
+		_w_poly(b, PackedVector3Array([Vector3(x - 0.013, y, z + 0.008), Vector3(x + 0.013, y, z + 0.008), Vector3(x + 0.009, y - ln * 0.6, z + 0.012), Vector3(x, y - ln, z + 0.012), Vector3(x - 0.009, y - ln * 0.6, z + 0.012)]), Color(0.3, 0.58, 0.2).lightened(0.12 * (k % 2)), MB.LEAF, Vector3(0, 0, 1))
+	b.sway = 0.0
+
+## Kolam: rice-flour drawing on the ground, a lotus of outlined petals in a ring of dots.
+static func _c_kolam(b: MB, x: float, y: float, z: float, r: float, rich := 1) -> void:
+	var up := Vector3.UP
+	var white := Color(1.0, 0.99, 0.95)
+	if rich >= 2:
+		_w_disc(b, Vector3(x, y, z), up, r * 1.04, Color(0.72, 0.3, 0.2), MB.COL, 16)
+	for q in (2 if rich >= 2 else 1):
+		var rr := r * (1.0 - 0.36 * q)
+		for k in 8:
+			var a := TAU * (k + 0.5 * q) / 8.0
+			var d := Vector3(cos(a), 0, sin(a))
+			var s := Vector3(-sin(a), 0, cos(a))
+			var o := Vector3(x, y + 0.004 + 0.008 * q, z)
+			for lay in 2:
+				var m := 1.0 - 0.3 * lay
+				var c: Color = white if lay == 0 else (C_JOY[(k + q * 2) % 6] if rich >= 2 else Color(0.8, 0.62, 0.44))
+				var mid := o + d * rr * 0.58 + up * 0.004 * lay
+				_w_poly(b, PackedVector3Array([mid - d * rr * 0.4 * m, mid + s * rr * 0.19 * m, mid + d * rr * 0.4 * m, mid - s * rr * 0.19 * m]), c, MB.COL, up)
+			if q == 0:
+				var p := o + d.rotated(up, PI / 8.0) * r * 0.93
+				_w_poly(b, PackedVector3Array([p + d * r * 0.05, p + s * r * 0.05, p - d * r * 0.05, p - s * r * 0.05]), white, MB.COL, up)
+	_w_disc(b, Vector3(x, y + 0.022, z), up, r * 0.15, C_MARI, MB.COL, 8)
+
+## Tall brass oil lamp (kuthu vilakku) with five wicks.
+static func _c_vilakku(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
+	b.lathe(PackedVector2Array([Vector2(0.075, 0) * s, Vector2(0.07, 0.02) * s, Vector2(0.02, 0.07) * s, Vector2(0.028, 0.12) * s, Vector2(0.013, 0.16) * s, Vector2(0.013, 0.26) * s, Vector2(0.03, 0.29) * s, Vector2(0.014, 0.32) * s, Vector2(0.078, 0.37) * s, Vector2(0.02, 0.38) * s, Vector2(0.026, 0.42) * s, Vector2(0.003, 0.48) * s]), x, y, z, ROYAL, MB.GOLD, 7, Vector3.ZERO, 0.15)
+	for k in 5:
+		var a := TAU * k / 5.0 + 0.3
+		b.cyl(0.0, 0.013 * s, 0.05 * s, x + cos(a) * 0.066 * s, y + 0.375 * s, z + sin(a) * 0.066 * s, Color(1.0, 0.62, 0.16), MB.FIRE, 4)
+
+## Gilded water-pot finial (kalasam).
+static func _c_kalasam(b: MB, x: float, y: float, z: float, s := 1.0, seg := 6) -> void:
+	b.lathe(PackedVector2Array([Vector2(0.02, 0) * s, Vector2(0.042, 0.03) * s, Vector2(0.018, 0.06) * s, Vector2(0.026, 0.075) * s, Vector2(0.002, 0.13) * s]), x, y, z, ROYAL, MB.GOLD, seg, Vector3.ZERO, 0.1)
+
+## Banana plant tied beside a doorway.
+static func _c_banana(b: MB, x: float, z: float, h: float, ry := 0.0) -> void:
+	b.lathe(PackedVector2Array([Vector2(0.04, 0), Vector2(0.03, h * 0.6), Vector2(0.018, h)]), x, 0, z, Color(0.6, 0.68, 0.36), MB.COL, 5, Vector3.ZERO, 0.4)
+	b.sway = 0.5
+	for k in 6:
+		b.frond(h * 0.62, 0.16, 0.6, x, h - 0.03, z, ry + TAU * k / 6.0, 0.6 + 0.35 * (k % 2), Color(0.28, 0.54, 0.2), Color(0.58, 0.76, 0.3), true, 0.35)
+	b.sway = 0.0
+
+## One storey of a temple tower: painted wall with niches and pilasters on the two seen faces, a moulded cornice
+## with little arched gables. y is its foot; returns the height of the next one.
+static func _c_tier(b: MB, x: float, y: float, z: float, w: float, d: float, h: float, k: int, rich: int) -> float:
+	var body: Color = C_JOY[k % 6]
+	var alt: Color = C_JOY[(k + 2) % 6]
+	b.box(w, h, d, x, y, z, body.lerp(C_WHITE, 0.2), MB.COL, Vector3.ZERO, 0.15)
+	for f in 2:
+		var ln := w if f == 0 else d
+		var old := _h_in(b, x + (w * 0.5 if f == 1 else 0.0), y, z + (d * 0.5 if f == 0 else 0.0), PI * 0.5 * f)
+		var n := maxi(3, int(round(ln / 0.15)))
+		n += 1 - n % 2
+		for i in n:
+			var u := (i - (n - 1) * 0.5) * ln / n
+			if i == n >> 1:   # the middle opening of every storey holds a lamp
+				_c_arch(b, ln / n * 0.8, h * 0.82, u, 0.012, 0.012, C_WHITE, MB.COL, 5)
+				_c_arch(b, ln / n * 0.5, h * 0.62, u, 0.012, 0.018, LAMPC, MB.GLOW, 5)
+			else:   # painted niche with a rosette
+				_c_arch(b, ln / n * 0.68, h * 0.72, u, 0.015, 0.008, alt if i % 2 == 0 else C_JOY[(k + 4) % 6], MB.COL, 4)
+				_w_disc(b, Vector3(u, h * 0.36, 0.014), Vector3(0, 0, 1), ln / n * 0.19, C_WHITE if rich < 3 else ROYAL, MB.COL if rich < 3 else MB.GOLD, 6)
+		for i in n + 1:
+			_h_card(b, 0.022, h, (float(i) / n - 0.5) * (ln - 0.02), 0, 0.022, C_WHITE if rich < 3 else C_JOY[2], MB.COL)
+		b.base = old
+	b.box(w + 0.05, 0.022, d + 0.05, x, y + h, z, C_WHITE, MB.COL)
+	b.box(w + 0.12, 0.016, d + 0.12, x, y + h + 0.022, z, C_WHITE if rich < 3 else ROYAL, MB.COL if rich < 3 else MB.GOLD)
+	b.box(w + 0.1, 0.03, d + 0.1, x, y + h + 0.038, z, C_JOY[(k + 1) % 6], MB.COL, Vector3.ZERO, 0.2)
+	var m := maxi(2, int(round(w / 0.2)))
+	for i in m:
+		_c_arch(b, 0.07, 0.06, x + ((i + 0.5) / m - 0.5) * w, y + h + 0.014, z + d * 0.5 + 0.06, C_JOY[(k + 3) % 6], MB.COL, 4)
+	return y + h + 0.068
+
+## Small domed pavilions on the three seen corners.
+static func _c_corner_domes(b: MB, x: float, y: float, z: float, w: float, d: float, s: float, k: int) -> void:
+	for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
+		b.lathe(PackedVector2Array([Vector2(0.034, 0) * s, Vector2(0.034, 0.05) * s, Vector2(0.05, 0.065) * s, Vector2(0.04, 0.1) * s, Vector2(0.002, 0.14) * s]), x + c.x * w * 0.5, y, z + c.y * d * 0.5, C_JOY[(k + 5) % 6], MB.COL, 5, Vector3.ZERO, 0.2)
+
+## Barrel-vaulted crown of a gopuram (sala) with horseshoe gables and a row of kalasams.
+static func _c_sala(b: MB, x: float, y: float, z: float, w: float, d: float, h: float, n: int, rich: int) -> void:
+	var out := PackedVector2Array()
+	for k in 8:
+		var a := PI * k / 7.0
+		out.append(Vector2(cos(a) * d * 0.5, sin(a) * h))
+	b.extrude(out, w, x, y, z, C_JOY[0] if rich < 3 else Color(0.12, 0.56, 0.6), MB.COL, Vector3(0, PI * 0.5, 0), 0.3)
+	for k in 5:   # ribs
+		var pts := PackedVector3Array()
+		for p in out:
+			pts.append(Vector3(x + (k / 4.0 - 0.5) * (w - 0.03), y + p.y + 0.003, z + p.x))
+		b.tube(pts, 0.012, C_JOY[2] if rich < 3 else ROYAL, MB.COL if rich < 3 else MB.GOLD, 3, -1.0, 0.1, false)
+	var old := _h_in(b, x + w * 0.5, y, z, PI * 0.5)
+	_c_arch(b, d * 0.86, h * 0.92, 0, 0, 0.012, C_JOY[1], MB.COL)
+	_c_arch(b, d * 0.55, h * 0.66, 0, 0, 0.018, C_JOY[2], MB.COL)
+	_c_arch(b, d * 0.28, h * 0.42, 0, 0, 0.024, LAMPC, MB.GLOW)
+	b.base = old
+	_c_arch(b, 0.17, h * 0.95, x, y, z + d * 0.5 + 0.03, C_JOY[1], MB.COL)   # front medallion
+	_c_arch(b, 0.11, h * 0.68, x, y, z + d * 0.5 + 0.036, ROYAL, MB.GOLD)
+	for k in n:
+		_c_kalasam(b, x + ((k + 0.5) / n - 0.5) * w * 0.92, y + h - 0.006, z, 1.0)
+
+static func _c_kuil(b: MB) -> void:
+	# South Indian temple: gopuram gate tower, pillared mandapa, domed vimana over the sanctum, brass lamps,
+	# flagstaff, kolam, garlands and banana plants. The ornament is flowers, niches and colour only.
+	# Level 1 modest shrine and gateway; level 2 tower of three storeys; level 3 five storeys, gilding, full colour.
+	var lvl := LV
+	var cx := 1.5
+	var goldc: Color = [C_WHITE, C_JOY[2], ROYAL][lvl - 1]
+	var goldm: float = MB.GOLD if lvl == 3 else MB.COL
+	var wall: Color = [Color(0.95, 0.88, 0.7), Color(0.98, 0.84, 0.52), Color(0.99, 0.8, 0.48)][lvl - 1]
+	var fy := 0.0 if lvl == 1 else 0.03
+	# court
+	if lvl == 1:
+		b.box(0.62, 0.025, 1.3, cx, 0, 2.3, Color(0.8, 0.62, 0.44), MB.COL)
+		b.box(1.8, 0.02, 0.62, cx, 0, 2.66, Color(0.8, 0.62, 0.44), MB.COL)
+	else:
+		_c_paving(b, 0.1, 0.12, 2.9, 2.96, 10, Color(0.9, 0.8, 0.64), Color(0.82, 0.56, 0.42) if lvl == 2 else Color(0.8, 0.44, 0.34))
+	# sanctum and vimana
+	var sz := 0.52
+	var sw := 0.8
+	var sh: float = [0.6, 0.74, 0.8][lvl - 1]
+	b.box(sw + 0.14, 0.14, sw + 0.1, cx, 0, sz, STONEC, MB.PLASTER)
+	b.box(sw, sh, sw - 0.04, cx, 0.1, sz, wall, MB.PLASTER, Vector3.ZERO, 0.1)
+	var old := _h_in(b, cx + sw * 0.5, 0.14, sz, PI * 0.5)
+	for k in 5:   # red and white temple stripes along the plinth
+		_h_card(b, 0.075, 0.2, (k - 2) * 0.15, 0, 0.005, Color(0.76, 0.2, 0.14), MB.COL)
+	# blind niche flanked by pilasters on the sanctum wall
+	_c_arch(b, 0.26, sh - 0.3, 0, 0.23, 0.008, C_JOY[0], MB.COL)
+	_c_arch(b, 0.17, sh - 0.4, 0, 0.23, 0.014, LAMPC, MB.GLOW)
+	_c_archrim(b, 0.26, sh - 0.3, 0, 0.23, 0.01, 0.018, goldc, goldm)
+	for k in 4:
+		var px: float = [-0.34, -0.19, 0.19, 0.34][k]
+		b.box(0.04, sh - 0.24, 0.024, px, 0.2, 0.008, C_JOY[1] if lvl > 1 else C_WHITE, MB.COL)
+		b.box(0.065, 0.03, 0.035, px, sh - 0.08, 0.01, goldc, goldm)
+	b.box(sw, 0.025, 0.03, 0, 0.2, 0.008, goldc, goldm)
+	b.base = old
+	var vy := 0.1 + sh
+	b.box(sw + 0.1, 0.04, sw + 0.06, cx, vy, sz, C_JOY[1], MB.COL)
+	vy += 0.04
+	var vw := sw - 0.14
+	for k in mini(lvl, 2):
+		vy = _c_tier(b, cx, vy, sz, vw, vw, 0.17, k + 1, lvl)
+		_c_corner_domes(b, cx, vy, sz, vw, vw, 0.9, k)
+		vw -= 0.15
+	# eight-sided dome on a waisted neck
+	var dr := vw * 0.5 + 0.03
+	b.lathe(PackedVector2Array([Vector2(dr * 0.8, 0), Vector2(dr * 0.8, 0.06), Vector2(dr * 1.18, 0.085), Vector2(dr * 1.2, 0.12), Vector2(dr * 1.02, 0.2), Vector2(dr * 0.6, 0.275), Vector2(dr * 0.18, 0.3)]), cx, vy, sz, C_JOY[0] if lvl < 3 else ROYAL, goldm, 8, Vector3.ZERO, 0.3)
+	b.torus(dr * 1.18, 0.014, cx, vy + 0.1, sz, C_JOY[1], MB.COL, 8, 4)
+	for k in 4:
+		var a := PI * 0.5 * k
+		b.sph(0.045, cx + cos(a) * dr * 1.08, vy + 0.15, sz + sin(a) * dr * 1.08, C_JOY[2] if lvl < 3 else C_JOY[1], MB.COL, Vector3(1, 1.2, 1), 5, 3)
+	_c_kalasam(b, cx, vy + 0.29, sz, 1.35, 7)
+	# pillared hall
+	var hw: float = [1.2, 1.62, 1.8][lvl - 1]
+	var hz0 := 0.92
+	var hz1: float = 1.55 if lvl == 1 else 1.62
+	var hc := (hz0 + hz1) * 0.5
+	var hd := hz1 - hz0
+	var hh := 0.6
+	b.box(hw + 0.14, 0.09, hd + 0.12, cx, 0, hc, STONEC, MB.PLASTER)
+	b.box(hw + 0.04, 0.14, hd + 0.02, cx, 0, hc, C_OXIDE, MB.COL)
+	# polished floor with a cream border and an inlaid lotus
+	b.quad(hw - 0.1, hd - 0.1, cx, 0.145, hc, Color(0.96, 0.84, 0.6), MB.COL)
+	b.quad(hw - 0.16, hd - 0.16, cx, 0.15, hc, Color(0.78, 0.34, 0.24), MB.COL)
+	for q in 3:
+		_c_kolam(b, cx + (q - 1) * hw * 0.31, 0.155, hc + 0.03, 0.13, 1)
+	b.box(hw, hh, 0.05, cx, 0.14, hz0 + 0.02, wall.darkened(0.08), MB.PLASTER)
+	old = _h_in(b, cx, 0.14, hz0 + 0.046)
+	_c_arch(b, 0.34, 0.5, 0, 0, 0.006, LAMPC, MB.GLOW)
+	_c_archrim(b, 0.34, 0.5, 0, 0, 0.012, 0.022, goldc, goldm)
+	b.base = old
+	for k in 5:
+		if k == 4:
+			b.box(0.07, hh, 0.07, cx + hw * 0.5 - 0.06, 0.14, hz0 + 0.12, C_JOY[0], MB.COL)
+			break
+		var x := cx - hw * 0.5 + 0.06 + (hw - 0.12) * k / 3.0
+		var z := hz1 - 0.06
+		var pc: Color = C_WHITE if lvl == 1 else C_JOY[[0, 1, 1, 0][k]]
+		b.box(0.1, 0.09, 0.1, x, 0.14, z, goldc, goldm)
+		b.cyl(0.033, 0.036, hh - 0.16, x, 0.23, z, pc, MB.COL, 8)
+		b.torus(0.036, 0.009, x, 0.42, z, goldc, goldm, 7, 3)
+		b.lathe(PackedVector2Array([Vector2(0.034, 0), Vector2(0.06, 0.035), Vector2(0.075, 0.06)]), x, 0.14 + hh - 0.075, z, goldc, goldm, 6)
+		if k < 3:
+			_c_garland(b, Vector3(x, 0.71, z + 0.05), Vector3(x + (hw - 0.12) / 3.0, 0.71, z + 0.05), 0.09, 8)
+	var ry := 0.14 + hh
+	if lvl == 1:
+		b.box(hw + 0.04, 0.05, hd + 0.04, cx, ry, hc, WM, MB.WOOD)
+		_h_limas(b, hw + 0.3, 0.34, hd + 0.32, cx, ry + 0.04, hc, C_TERRA.darkened(0.08), 0.7, {"mat": MB.TILE, "cap": C_WHITE, "cmat": MB.COL, "capr": 0.024})
+		for s: float in [-1.0, 1.0]:
+			_c_kalasam(b, cx + s * 0.33, ry + 0.4, hc, 0.8)
+	else:
+		b.box(hw + 0.16, 0.05, hd + 0.14, cx, ry, hc, C_JOY[1], MB.COL, Vector3.ZERO, 0.3)
+		b.box(hw + 0.08, 0.05, hd + 0.06, cx, ry + 0.05, hc, C_WHITE, MB.COL)
+		b.quad(hw - 0.06, hd - 0.06, cx, ry + 0.106, hc, Color(0.78, 0.44, 0.32), MB.BRICK)
+		# painted parapet of arched niches with small domes at the corners
+		for f in 2:
+			var ln := hw if f == 0 else hd
+			old = _h_in(b, cx + (hw * 0.5 if f == 1 else 0.0), ry + 0.1, hc + (hd * 0.5 if f == 0 else 0.0), PI * 0.5 * f)
+			b.box(ln, 0.1, 0.05, 0, 0, -0.02, wall, MB.COL)
+			b.box(ln + 0.03, 0.02, 0.08, 0, 0.1, -0.02, goldc, goldm)
+			var n := int(round(ln / 0.15))
+			for k in n:
+				_c_arch(b, 0.09, 0.085, ((k + 0.5) / n - 0.5) * ln, 0.004, 0.009, C_JOY[(k + f) % 6], MB.COL, 4)
+			b.base = old
+		_c_corner_domes(b, cx, ry + 0.12, hc, hw - 0.04, hd - 0.04, 1.25, 2)
+		# arched panel over the entrance
+		old = _h_in(b, cx, ry + 0.1, hz1 + 0.05)
+		_c_arch(b, 0.42, 0.27, 0, 0, 0.0, C_JOY[0], MB.COL)
+		_c_arch(b, 0.32, 0.21, 0, 0, 0.006, C_JOY[1], MB.COL)
+		_w_disc(b, Vector3(0, 0.1, 0.014), Vector3(0, 0, 1), 0.06, ROYAL, MB.GOLD, 8)
+		_c_archrim(b, 0.42, 0.27, 0, 0, 0.0, 0.018, goldc, goldm)
+		b.base = old
+	for k in 2:
+		b.box(0.46, 0.09 - 0.045 * k, 0.08, cx, 0, hz1 + 0.09 + 0.08 * k, STONEC, MB.PLASTER)
+	# gateway
+	var gz: float = 2.24 if lvl > 1 else 2.3
+	var gw: float = [0.92, 1.0, 1.1][lvl - 1]
+	var gd: float = [0.24, 0.44, 0.5][lvl - 1]
+	var bh := 0.56
+	for s: float in [-1.0, 1.0]:
+		var x := cx + s * (gw * 0.5 + 0.15) * 0.5
+		var jw := gw * 0.5 - 0.15
+		b.box(jw + 0.06, 0.09, gd + 0.06, x, 0, gz, STONEC, MB.PLASTER)
+		b.box(jw, bh, gd, x, 0.03, gz, wall, MB.PLASTER, Vector3.ZERO, 0.1)
+		for k in 3:   # banded pilasters
+			b.box(0.035, bh - 0.09, 0.024, x + (k - 1) * jw * 0.4, 0.1, gz + gd * 0.5 + 0.008, C_JOY[1] if lvl > 1 else Color(0.76, 0.2, 0.14), MB.COL)
+		b.box(jw + 0.045, 0.03, gd + 0.045, x, 0.3, gz, goldc, goldm)
+	for f in 3:
+		b.box(0.024, bh - 0.1, 0.035, cx + gw * 0.5 + 0.008, 0.1, gz + (f - 1) * gd * 0.38, C_JOY[0] if lvl > 1 else Color(0.76, 0.2, 0.14), MB.COL)
+	b.box(gw - 0.01, 0.12, gd - 0.01, cx, bh - 0.09, gz, wall, MB.PLASTER, Vector3.ZERO, 0.1)
+	_h_card(b, 0.32, bh - 0.1, cx, 0.03, gz - gd * 0.3, LAMPC.darkened(0.15), MB.GLOW)   # lamplight in the passage
+	b.box(gw + 0.12, 0.05, gd + 0.12, cx, 0.03 + bh, gz, C_JOY[0], MB.COL, Vector3.ZERO, 0.3)
+	b.box(gw + 0.06, 0.02, gd + 0.06, cx, 0.08 + bh, gz, goldc, goldm)
+	_c_mango(b, cx - 0.16, cx + 0.16, bh - 0.08, gz + gd * 0.5 + 0.012)
+	var gy := 0.1 + bh
+	var nt: int = [1, 3, 5][lvl - 1]
+	var tw := gw - 0.1
+	var td := gd - 0.04
+	for k in nt:
+		gy = _c_tier(b, cx, gy, gz, tw, td, 0.2 if lvl == 1 else (0.28 if lvl == 2 else 0.29 - 0.022 * k), k, lvl)
+		if k < nt - 1:
+			_c_corner_domes(b, cx, gy - 0.004, gz, tw, td, 0.95 - 0.07 * k, k)
+		tw *= 0.86
+		td *= 0.88
+	_c_sala(b, cx, gy, gz, tw * 1.08, td * 1.04, 0.2 if lvl > 1 else 0.15, nt if lvl > 1 else 3, lvl)
+	# compound wall
+	for s: float in [-1.0, 1.0]:
+		var xa := cx + s * (gw * 0.5 + 0.02)
+		var xb := cx + s * 1.4
+		_c_wall(b, (xa + xb) * 0.5, gz, absf(xb - xa), false, 0.26, 2, C_WHITE, C_JOY[2] if lvl > 1 else C_WHITE, lvl == 3)
+	if lvl > 1:
+		_c_wall(b, 2.86, 1.18, 2.04, true, 0.26, 2, C_WHITE, C_JOY[2], lvl == 3)
+	# flagstaff (kodimaram) with its three crossbars
+	var fx := 2.6
+	var fz := 1.5
+	var fh: float = [1.0, 1.45, 1.75][lvl - 1]
+	b.box(0.26, 0.07, 0.26, fx, 0, fz, STONEC, MB.PLASTER)
+	b.box(0.18, 0.1, 0.18, fx, 0.07, fz, C_JOY[1] if lvl > 1 else C_WHITE, MB.COL)
+	b.cyl(0.02, 0.028, fh - 0.17, fx, 0.17, fz, WM if lvl == 1 else ROYAL, MB.WOOD if lvl == 1 else MB.GOLD, 7)
+	for k in int(fh / 0.24):
+		b.torus(0.03, 0.008, fx, 0.26 + k * 0.2, fz, ROYAL, MB.GOLD, 6, 3)
+	for k in 3:
+		b.box(0.2, 0.014, 0.03, fx + 0.1, fh - 0.03 - k * 0.05, fz, ROYAL, MB.GOLD)
+	_c_kalasam(b, fx, fh, fz, 0.8)
+	_w_pennant(b, fx, fh - 0.18, fz, Vector3(0.8, 0, 0.6), 0.34, 0.15, Color(0.95, 0.42, 0.1))
+	# forecourt
+	_c_kolam(b, cx, 0.036, 2.74, 0.2 if lvl < 3 else 0.225, lvl)
+	for s: float in [-1.0, 1.0]:
+		_c_vilakku(b, cx + s * 0.4, 0.03, 2.72, 0.95 if lvl > 1 else 0.8)
+		_c_banana(b, cx + s * (gw * 0.5 + 0.11), gz + gd * 0.5 + 0.1, 0.6 if lvl > 1 else 0.5, s)
+	_c_garland(b, Vector3(cx - gw * 0.5, 0.55, gz + gd * 0.5 + 0.05), Vector3(cx - 0.17, bh - 0.02, gz + gd * 0.5 + 0.05), 0.07, 6)
+	_c_garland(b, Vector3(cx + 0.17, bh - 0.02, gz + gd * 0.5 + 0.05), Vector3(cx + gw * 0.5, 0.55, gz + gd * 0.5 + 0.05), 0.07, 6)
+	# baskets of marigold, jasmine and roses, coconuts
+	Props.basket(b, 2.42, fy, 2.72, C_MARI)
+	Props.basket(b, 2.66, fy, 2.64, Color(0.99, 0.97, 0.9))
+	Props.basket(b, 2.64, fy, 2.85, Color(0.92, 0.26, 0.4))
+	for k in 3:
+		b.sph(0.045, 0.42 + 0.08 * k, fy + 0.04, 2.76 + 0.05 * (k % 2), Color(0.5, 0.34, 0.2), MB.COL, Vector3.ONE, 6, 4)
+	Props.plant_pot(b, 0.34, fy, 1.72, C_JOY[0])
+	if lvl == 3:
+		_h_topiary(b, 0.34, 1.35)
+
+# ---- tukang ----
+
+## Keris standing point up in the current frame: wavy blade in two facets, flared base, carved hilt below.
+static func _c_keris(b: MB, x: float, y: float, z: float, s: float, rich := false) -> void:
+	var old := b.base
+	b.base = old * Transform3D(Basis.from_scale(Vector3(s, s, s)), Vector3(x, y, z))
+	var g0 := Color(0.88, 0.9, 0.93)
+	for k in 7:
+		var y0 := 0.1 + k * 0.05
+		var y1 := y0 + 0.05
+		var c0 := sin(k * 1.5) * 0.013
+		var c1 := sin((k + 1) * 1.5) * 0.013 if k < 6 else 0.0
+		var w0 := 0.024 - 0.0022 * k
+		var w1 := 0.024 - 0.0022 * (k + 1) if k < 6 else 0.0
+		_w_poly(b, PackedVector3Array([Vector3(c0 - w0, y0, 0), Vector3(c0, y0, 0.006), Vector3(c1, y1, 0.006), Vector3(c1 - w1, y1, 0)]), g0, MB.GOLD, Vector3(-0.4, 0, 1))
+		_w_poly(b, PackedVector3Array([Vector3(c0, y0, 0.006), Vector3(c0 + w0, y0, 0), Vector3(c1 + w1, y1, 0), Vector3(c1, y1, 0.006)]), g0.darkened(0.3), MB.GOLD, Vector3(0.4, 0, 1))
+	_w_poly(b, PackedVector3Array([Vector3(-0.05, 0.11, 0.01), Vector3(-0.022, 0.085, 0.01), Vector3(0.026, 0.085, 0.01), Vector3(0.034, 0.105, 0.01), Vector3(0.0, 0.125, 0.01)]), g0.darkened(0.12), MB.GOLD, Vector3(0, 0, 1))
+	b.cyl(0.016, 0.018, 0.02, 0, 0.068, 0, ROYAL, MB.GOLD, 6)
+	b.tube(PackedVector3Array([Vector3(0, 0.07, 0), Vector3(0.002, 0.035, 0), Vector3(-0.012, 0.008, 0), Vector3(-0.036, 0.004, 0)]), 0.013, ROYAL if rich else Color(0.42, 0.24, 0.13), MB.GOLD if rich else MB.COL, 5, 0.016)
+	b.base = old
+
+static func _c_tukang(b: MB) -> void:
+	# Keris smithy (pandai besi): open timber shed over a clay furnace with bamboo piston bellows, anvil, quenching
+	# trough and a rack of finished blades. Level 2 adds a brick floor, grinding wheel and carved trim;
+	# level 3 a shingled double roof and a display pavilion with a gilded keris.
+	var lvl := LV
+	var post: Color = [WD, Color(0.42, 0.26, 0.15), Color(0.5, 0.2, 0.12)][lvl - 1]
+	var trim: Color = [WL, Color(0.94, 0.82, 0.56), Color(0.95, 0.7, 0.3)][lvl - 1]
+	var x0 := 0.16
+	var x1 := 1.5
+	var z0 := 0.14
+	var z1 := 1.06
+	var cx := (x0 + x1) * 0.5
+	var cz := (z0 + z1) * 0.5
+	var fy := 0.05 if lvl == 1 else 0.09
+	b.box(x1 - x0 + 0.14, fy, z1 - z0 + 0.14, cx, 0, cz, EARTH if lvl == 1 else Color(0.72, 0.4, 0.29), MB.COL if lvl == 1 else MB.BRICK)
+	if lvl >= 2:
+		b.quad(x1 - x0 + 0.06, z1 - z0 + 0.06, cx, fy + 0.005, cz, Color(0.7, 0.46, 0.34), MB.BRICK)
+	b.cyl(0.5, 0.56, 0.015, 1.25, 0, 1.4, EARTH.lightened(0.12), MB.COL, 12)
+	# posts, back wall of woven bamboo
+	var ph := 0.84 + 0.03 * lvl
+	for k in 3:
+		for r in 2:
+			_h_col(b, x0 + 0.04 + (x1 - x0 - 0.08) * k / 2.0, fy, z0 + 0.04 if r == 0 else z1 - 0.04, ph, post, 0.027, trim if lvl == 3 else NOC)
+	b.box(x1 - x0, 0.6, 0.03, cx, fy, z0 + 0.04, Color(0.8, 0.66, 0.42), MB.WEAVE)
+	b.box(0.03, 0.4, z1 - z0 - 0.1, x0 + 0.04, fy, cz, Color(0.8, 0.66, 0.42), MB.WEAVE)
+	for z: float in [z0 + 0.04, z1 - 0.04]:
+		b.box(x1 - x0, 0.045, 0.045, cx, fy + ph, z, post, MB.WOOD)
+	for x: float in [x0 + 0.04, x1 - 0.04]:
+		b.box(0.045, 0.045, z1 - z0, x, fy + ph, cz, post, MB.WOOD)
+	if lvl >= 2:
+		_h_strip(b, PackedVector3Array([Vector3(x0, fy + ph, z1 - 0.012), Vector3(x1, fy + ph, z1 - 0.012)]), 0.08, Vector3(0, 0, 1), trim, MB.CARVE, 1.4)
+	# roof with a raised smoke vent
+	var ry := fy + ph + 0.04
+	_h_roof(b, x1 - x0 + 0.3, 0.42, z1 - z0 + 0.3, cx, ry, cz, _th(1), false, 0.1, {"trim": trim, "screen": trim, "gable": Color(0.6, 0.42, 0.26)})
+	b.box(0.4, 0.2, 0.2, cx + 0.12, ry + 0.3, cz, WM, MB.WOOD)
+	var old := _h_in(b, cx + 0.12, ry + 0.41, cz + 0.1)
+	_h_card(b, 0.36, 0.07, 0, 0, 0.005, Color(0.95, 0.4, 0.12), MB.GLOW)   # forge light in the vent
+	for k in 5:
+		_h_card(b, 0.016, 0.07, (k - 2) * 0.08, 0, 0.01, WD, MB.WOOD)
+	b.base = old
+	_h_roof(b, 0.62, 0.17, 0.44, cx + 0.12, ry + 0.5, cz, _th(1).lightened(0.05), false, 0.05, {"trim": trim, "vent": false, "fin": lvl == 3, "thick": 0.035})
+	_c_smoke(b, cx + 0.3, ry + 0.66, cz, 0.5, 2, 0.02)
+	# clay furnace, mouth toward the viewer, with heaped coals
+	var ux := 1.2
+	var uz := 0.46
+	b.lathe(PackedVector2Array([Vector2(0.22, 0), Vector2(0.21, 0.15), Vector2(0.17, 0.24), Vector2(0.175, 0.27)]), ux, fy, uz, Color(0.7, 0.42, 0.28), MB.PLASTER, 8 if lvl == 1 else 10)
+	b.cyl(0.145, 0.145, 0.012, ux, fy + 0.265, uz, Color(0.95, 0.3, 0.06), MB.FIRE, 9)
+	for k in 8:
+		var a := k * 2.4
+		b.box(0.05, 0.035, 0.045, ux + cos(a) * 0.013 * k, fy + 0.27, uz + sin(a) * 0.013 * k, Color(1.0, 0.5, 0.12) if k % 3 else Color(0.17, 0.14, 0.14), MB.FIRE if k % 3 else MB.COL, Vector3(0.2, a, 0.2))
+	_w_flame(b, ux, fy + 0.28, uz, 0.7)
+	old = _h_in(b, ux, fy, uz, PI * 0.25)
+	_c_arch(b, 0.15, 0.13, 0, 0.02, 0.22, Color(1.0, 0.42, 0.08), MB.FIRE)
+	_c_archrim(b, 0.15, 0.13, 0, 0.02, 0.216, 0.018, Color(0.55, 0.32, 0.22), MB.COL)
+	b.base = old
+	# red-hot blade resting on the coals
+	b.box(0.03, 0.012, 0.28, ux + 0.03, fy + 0.31, uz + 0.14, Color(1.0, 0.45, 0.12), MB.FIRE, Vector3(0.06, 0.3, 0))
+	# bamboo piston bellows
+	for k in 2:
+		var bx := 0.6 + 0.17 * k
+		b.cyl(0.066, 0.07, 0.42, bx, fy, 0.36, BAMBOO, MB.COL, 8)
+		for q in 2:
+			b.torus(0.069, 0.009, bx, fy + 0.1 + 0.2 * q, 0.36, BAMBOO.darkened(0.3), MB.COL, 6, 3)
+		b.cyl(0.011, 0.011, 0.24, bx, fy + 0.3 + 0.1 * k, 0.36, WL, MB.WOOD, 4)
+		b.box(0.1, 0.022, 0.022, bx, fy + 0.54 + 0.1 * k, 0.36, WD, MB.WOOD)
+		b.tube(PackedVector3Array([Vector3(bx, fy + 0.06, 0.38), Vector3(0.95, fy + 0.07, 0.42), Vector3(ux - 0.12, fy + 0.07, uz)]), 0.02, BAMBOO.darkened(0.1), MB.COL, 5)
+	# anvil on its stump, hammer on the face
+	var ax := 0.98
+	var az := 0.84
+	b.cyl(0.1, 0.115, 0.16, ax, fy, az, W_BARK, MB.WOOD, 8)
+	b.box(0.1, 0.05, 0.09, ax, fy + 0.16, az, W_IRON.darkened(0.2), MB.COL)
+	b.box(0.2, 0.045, 0.1, ax, fy + 0.21, az, W_IRON, MB.GOLD)
+	b.cyl(0.0, 0.042, 0.11, ax - 0.1, fy + 0.233, az, W_IRON, MB.GOLD, 6, Vector3(0, 0, PI * 0.5))
+	b.box(0.06, 0.05, 0.05, ax + 0.03, fy + 0.262, az, W_IRON.darkened(0.3), MB.COL, Vector3(0, 0.4, 0))
+	b.box(0.17, 0.018, 0.02, ax + 0.1, fy + 0.28, az - 0.03, WL, MB.WOOD, Vector3(0, 0.4, 0))
+	# quenching trough hollowed from a log
+	b.box(0.17, 0.13, 0.38, 1.76, 0, 0.8, W_BARK.lightened(0.08), MB.WOOD)
+	b.quad(0.12, 0.33, 1.76, 0.135, 0.8, Color(0.2, 0.5, 0.58), MB.GLAZE)
+	b.box(0.018, 0.1, 0.2, 1.74, 0.09, 0.82, W_STEEL, MB.GOLD, Vector3(0.5, 0, 0))
+	for k in 2:   # charcoal
+		Props.basket(b, 1.7 + 0.1 * k, 0, 0.3 + 0.2 * k, Color(0.16, 0.14, 0.14))
+	# rack of finished keris at the front of the yard
+	var rx := 0.52
+	var rz := 1.44
+	for s: float in [-1.0, 1.0]:
+		b.box(0.035, 0.5, 0.035, rx + s * 0.36, 0, rz, post, MB.WOOD)
+		b.box(0.05, 0.03, 0.2, rx + s * 0.36, 0, rz, post, MB.WOOD)
+		b.cyl(0.0, 0.026, 0.05, rx + s * 0.36, 0.5, rz, ROYAL if lvl == 3 else trim, MB.GOLD if lvl == 3 else MB.COL, 4)
+	b.box(0.7, 0.4, 0.016, rx, 0.05, rz - 0.01, Color(0.5, 0.14, 0.13) if lvl >= 2 else WM.darkened(0.1), MB.SONGKET if lvl == 3 else MB.WOOD)
+	b.box(0.74, 0.028, 0.03, rx, 0.44, rz, post, MB.WOOD)
+	b.box(0.72, 0.028, 0.03, rx, 0.12, rz + 0.01, post, MB.WOOD)
+	var nk: int = [3, 4, 4][lvl - 1]
+	for k in nk:
+		_c_keris(b, rx + (k - (nk - 1) * 0.5) * 0.66 / nk, 0.06, rz + 0.032, 0.95, lvl == 3 and k % 2 == 0)
+	# the smith's own water jar
+	Props.tempayan(b, 1.76, 0, 1.14, Color(0.5, 0.29, 0.18) if lvl < 3 else Color(0.18, 0.38, 0.5))
+	if lvl >= 2:
+		# grinding wheel in its frame
+		var gx := 1.12
+		var gz := 1.54
+		for s: float in [-1.0, 1.0]:
+			b.box(0.028, 0.22, 0.03, gx + s * 0.09, 0, gz, post, MB.WOOD)
+			b.box(0.03, 0.03, 0.3, gx + s * 0.09, 0.03, gz, post, MB.WOOD)
+		b.cyl(0.135, 0.135, 0.07, gx + 0.035, 0.22, gz, Color(0.74, 0.7, 0.62), MB.COL, 14, Vector3(0, 0, PI * 0.5), 0.05)
+		_w_disc(b, Vector3(gx + 0.041, 0.22, gz), Vector3.RIGHT, 0.135, Color(0.66, 0.62, 0.54), MB.COL, 14)
+		b.tube(PackedVector3Array([Vector3(gx + 0.02, 0.22, gz), Vector3(gx + 0.15, 0.22, gz), Vector3(gx + 0.15, 0.13, gz), Vector3(gx + 0.21, 0.13, gz)]), 0.012, W_IRON, MB.COL, 4)
+		Props.pelita(b, 0.14, 1.78, 0.52)
+	if lvl == 2:
+		_w_chest(b, 1.66, 0, 1.6, 0.2, Color(0.5, 0.2, 0.14), 0.4)
+		_h_lantern(b, 1.0, fy + ph, z1, 0.85, Color(1.0, 0.5, 0.16))
+	if lvl >= 3:
+		# carved pavilion with a gilded keris on a stand
+		old = _h_in(b, 1.55, 0, 1.55, PI * 0.25)
+		b.box(0.62, 0.08, 0.62, 0, 0, 0, C_WHITE, MB.PLASTER)
+		b.box(0.6, 0.02, 0.6, 0, 0.08, 0, C_OXIDE, MB.COL)
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			_h_col(b, c.x * 0.24, 0.1, c.y * 0.24, 0.68, post, 0.017, ROYAL, MB.GOLD)
+		_h_limas(b, 0.66, 0.22, 0.66, 0, 0.79, 0, _th(1), 0.1, {"flare": 0.06, "capr": 0.018, "cap": ROYAL, "cmat": MB.GOLD})
+		_h_card(b, 0.46, 0.07, 0, 0.71, 0.245, trim, MB.CARVE, 1.4)
+		_h_spire(b, 0, 1.0, 0, 0.7)
+		b.box(0.36, 0.4, 0.02, 0, 0.1, -0.16, Color(0.5, 0.1, 0.13), MB.SONGKET)   # songket hanging behind
+		b.box(0.26, 0.09, 0.18, 0, 0.1, 0.08, Color(0.45, 0.2, 0.12), MB.WOOD)
+		b.box(0.29, 0.018, 0.21, 0, 0.19, 0.08, ROYAL, MB.GOLD)
+		_c_keris(b, 0, 0.2, 0.09, 0.98, true)
+		b.base = old
+		_h_lantern(b, 0.42, fy + ph, z1, 0.9, Color(1.0, 0.5, 0.16))
+		_h_lantern(b, 1.2, fy + ph, z1, 0.9, Color(1.0, 0.5, 0.16))
+
+# ---- sinseh ----
+
+## Wall of little medicine drawers with paper labels and brass pulls, facing +z in the current frame.
+static func _c_drawers(b: MB, x0: float, x1: float, y: float, h: float, z: float, nx: int, ny: int, wood: Color) -> void:
+	b.box(x1 - x0 + 0.04, h + 0.04, 0.05, (x0 + x1) * 0.5, y - 0.02, z, wood.darkened(0.45), MB.WOOD)
+	var w := (x1 - x0) / nx
+	var hh := h / ny
+	for i in nx:
+		for j in ny:
+			var c := wood.lightened(0.16 * _w_h(i * 7 + j, 31)).darkened(0.12 * _w_h(i + j * 5, 32))
+			var px := x0 + w * (i + 0.5)
+			var py := y + hh * j
+			_h_card(b, w - 0.012, hh - 0.012, px, py + 0.006, z + 0.03, c, MB.COL, 1.0, 0.2)
+			_h_card(b, w * 0.45, hh * 0.24, px, py + hh * 0.56, z + 0.035, Color(0.96, 0.92, 0.8), MB.COL)
+			_h_card(b, w * 0.2, hh * 0.2, px, py + hh * 0.2, z + 0.035, ROYAL, MB.GOLD)
+
+## Brass balance scales standing on a counter.
+static func _c_scales(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
+	b.cyl(0.03 * s, 0.042 * s, 0.02 * s, x, y, z, ROYAL, MB.GOLD, 7)
+	b.cyl(0.007 * s, 0.01 * s, 0.2 * s, x, y + 0.02 * s, z, ROYAL, MB.GOLD, 5)
+	b.box(0.24 * s, 0.011 * s, 0.012 * s, x, y + 0.2 * s, z, ROYAL, MB.GOLD, Vector3(0, 0, 0.1))
+	b.sph(0.014 * s, x, y + 0.222 * s, z, ROYAL, MB.GOLD, Vector3.ONE, 5, 3)
+	for q: float in [-1.0, 1.0]:
+		var yy := y + (0.2 + 0.012 * q) * s
+		for k in 3:
+			var a := TAU * k / 3.0
+			_w_bar(b, Vector3(x + q * 0.11 * s, yy, z), Vector3(x + q * 0.11 * s + cos(a) * 0.04 * s, yy - 0.1 * s, z + sin(a) * 0.04 * s), 0.003 * s, C_BRONZE, 3, -1.0, MB.COL)
+		b.cyl(0.044 * s, 0.024 * s, 0.016 * s, x + q * 0.11 * s, yy - 0.112 * s, z, ROYAL, MB.GOLD, 8)
+
+## Ceramic apothecary jar with a lid.
+static func _c_potjar(b: MB, x: float, y: float, z: float, s: float, col: Color) -> void:
+	b.lathe(PackedVector2Array([Vector2(0.055, 0) * s, Vector2(0.09, 0.05) * s, Vector2(0.095, 0.13) * s, Vector2(0.06, 0.18) * s, Vector2(0.062, 0.19) * s]), x, y, z, col, MB.GLAZE, 9, Vector3.ZERO, 0.1)
+	b.lathe(PackedVector2Array([Vector2(0.07, 0) * s, Vector2(0.05, 0.028) * s, Vector2(0.012, 0.036) * s, Vector2(0.016, 0.055) * s, Vector2(0.002, 0.065) * s]), x, y + 0.19 * s, z, C_OXIDE if col.r > 0.8 else col.lightened(0.2), MB.GLAZE, 8)
+
+static func _c_sinseh(b: MB) -> void:
+	# Chinese medicine hall (kedai ubat): herb drawers behind an open front, counter with scales, drying trays,
+	# jars, mortar, red-and-gold signboard. Level 2 adds a drying loft and herb beds; level 3 a full upper storey
+	# with a balcony, glazed roof, and a walled herb garden with a moon gate.
+	var lvl := LV
+	var red := Color(0.74, 0.14, 0.11)
+	var wall: Color = [Color(0.93, 0.85, 0.7), Color(0.94, 0.88, 0.76), Color(0.95, 0.9, 0.8)][lvl - 1]
+	var tile: Color = [Color(0.68, 0.38, 0.27), Color(0.8, 0.38, 0.22), Color(0.14, 0.47, 0.42)][lvl - 1]
+	var post: Color = [Color(0.5, 0.3, 0.18), red.darkened(0.08), red][lvl - 1]
+	var x0 := 0.14
+	var x1 := 1.48
+	var cx := (x0 + x1) * 0.5
+	var w := x1 - x0
+	var z0 := 0.16
+	var zb := 0.98
+	var zf := 1.12
+	var h := 0.74
+	var fy := 0.08
+	b.box(w + 0.12, fy, zf - z0 + 0.12, cx, 0, (zf + z0) * 0.5, STONEC, MB.PLASTER)
+	b.box(w, h, zb - z0, cx, fy, (z0 + zb) * 0.5, wall, MB.PLASTER, Vector3.ZERO, 0.1)
+	for s: float in [-1.0, 1.0]:
+		b.box(0.06, h, zf - zb, cx + s * (w * 0.5 - 0.03), fy, (zb + zf) * 0.5, wall, MB.PLASTER, Vector3.ZERO, 0.1)
+	# open front: lamplit wall, drawers, a doorway to the back room
+	var old := _h_in(b, cx, fy, zb)
+	_h_card(b, w - 0.12, h - 0.04, 0, 0, 0.004, LAMPC.darkened(0.1), MB.GLOW, 1.0, 0.3)
+	_c_drawers(b, -0.56, 0.24, 0.12, 0.4, 0.03, 8, 5, Color(0.66, 0.36, 0.19))
+	b.box(0.86, 0.1, 0.09, -0.16, 0, 0.04, Color(0.5, 0.26, 0.14), MB.WOOD)
+	for k in 5:   # jars along the top of the cabinet
+		b.cyl(0.03, 0.036, 0.07, -0.5 + k * 0.17, 0.54, 0.045, [Color(0.93, 0.95, 0.98), Color(0.2, 0.4, 0.66), Color(0.5, 0.28, 0.16)][k % 3], MB.GLAZE, 6)
+	for s: float in [-1.0, 1.0]:
+		b.box(0.03, 0.54, 0.03, 0.42 + s * 0.12, 0, 0.02, post, MB.WOOD)
+	b.sway = 0.1   # split cloth curtain in the doorway
+	for s: float in [-1.0, 1.0]:
+		_h_card(b, 0.105, 0.3, 0.42 + s * 0.055, 0.24, 0.02, Color(0.18, 0.32, 0.56), MB.CLOTH)
+	b.sway = 0.0
+	b.base = old
+	for k in [0, 1, 2, 3]:
+		_h_col(b, x0 + 0.03 + (w - 0.06) * k / 3.0, fy, zf - 0.01, h - 0.02, post, 0.02, ROYAL if lvl == 3 else NOC, MB.GOLD if lvl == 3 else MB.WOOD)
+	b.box(w + 0.04, 0.05, 0.05, cx, fy + h - 0.04, zf - 0.01, post, MB.WOOD)
+	# signboard, lanterns, scrolls
+	_c_plaque(b, cx, fy + h - 0.13, zf + 0.04, 0.46 + 0.06 * lvl, 4, Color(0.62, 0.08, 0.07))
+	for s: float in [-1.0, 1.0]:
+		_h_lantern(b, cx + s * 0.52, fy + h - 0.02, zf + 0.06, 1.0)
+		if lvl >= 2:
+			b.box(0.085, 0.4, 0.014, cx + s * (w * 0.5 - 0.03), fy + 0.12, zf + 0.022, Color(0.68, 0.1, 0.08), MB.COL)
+			for q in 3:
+				_h_glyph(b, cx + s * (w * 0.5 - 0.03), fy + 0.15 + q * 0.12, zf + 0.034, q + 1, ROYAL, MB.GOLD, 0.7)
+	# side wall toward +x
+	old = _h_in(b, x1, fy, 0.6, PI * 0.5)
+	_h_card(b, 0.9, 0.14, 0.02, 0, 0.005, STONEC.darkened(0.12), MB.COL)
+	_c_moon(b, 0.0, 0.4, 0.004, 0.12, post, Color(0.16, 0.4, 0.36))
+	b.base = old
+	var ry := fy + h + 0.02
+	if lvl == 1:
+		_h_roof(b, w + 0.22, 0.4, zf - z0 + 0.22, cx, ry, (zf + z0) * 0.5, tile, false, 0.07, {"mat": MB.TILE, "trim": WL, "cap": tile.darkened(0.25), "cmat": MB.COL, "gable": Color(0.88, 0.78, 0.6), "vent": false, "fin": false, "inset": 0.09, "fret": false})
+	else:
+		# pent roof, then the upper storey
+		var uh: float = 0.36 if lvl == 2 else 0.5
+		var uz: float = 0.9 if lvl == 2 else 0.86
+		b.box(w - 0.04, uh + 0.16, uz - z0, cx, ry, (z0 + uz) * 0.5, wall if lvl == 3 else Color(0.66, 0.42, 0.25), MB.PLASTER if lvl == 3 else MB.WOOD, Vector3.ZERO, 0.1)
+		_h_lean(b, cx, uz - 0.02, w + 0.18, zf + 0.12 - uz, ry + 0.17, 0.14, tile, ROYAL if lvl == 3 else WL, MB.TILE)
+		var uy := ry + 0.17
+		old = _h_in(b, cx, uy, uz)
+		if lvl == 2:
+			# drying loft: open louvres hung with bunches of herbs
+			_h_card(b, w - 0.16, 0.24, 0, 0.03, 0.005, LAMPC, MB.GLOW)
+			for k in 7:
+				b.box(0.03, 0.28, 0.03, (k / 6.0 - 0.5) * (w - 0.14), 0.01, 0.014, post, MB.WOOD)
+			for k in 12:
+				_w_bar(b, Vector3(-0.54 + k * 0.098, 0.27, 0.04), Vector3(-0.54 + k * 0.098, 0.12 + 0.04 * (k % 2), 0.04), 0.022, [Color(0.5, 0.62, 0.26), Color(0.8, 0.5, 0.2), Color(0.62, 0.36, 0.2)][k % 3], 4, 0.008, MB.COL)
+			b.box(w - 0.08, 0.03, 0.05, 0, 0.27, 0.02, post, MB.WOOD)
+		else:
+			# upper room behind a balcony with a gilt-panelled rail
+			for k in 4:
+				var x := (k - 1.5) * 0.32
+				_h_card(b, 0.2, 0.32, x, 0.07, 0.006, LAMPC, MB.GLOW)
+				_h_card(b, 0.2, 0.11, x, 0.07, 0.012, red, MB.CARVE, 1.4)
+				for q: float in [-1.0, 0.0, 1.0]:
+					_h_card(b, 0.014, 0.32, x + q * 0.095, 0.07, 0.017, red, MB.COL)
+			_h_card(b, w - 0.06, 0.07, 0, uh - 0.08, 0.008, ROYAL, MB.CARVE, 1.5)
+			b.box(w - 0.04, 0.03, 0.16, 0, -0.03, 0.08, post, MB.WOOD)
+			_h_rail(b, -w * 0.5 + 0.06, 0.14, w * 0.5 - 0.06, 0.14, 0.0, 0.14, red, ROYAL, 0.36)
+			for s: float in [-1.0, 1.0]:
+				_h_lantern(b, s * 0.48, uh + 0.02, 0.1, 0.9)
+		b.base = old
+		old = _h_in(b, x1 - 0.02, uy, (z0 + uz) * 0.5, PI * 0.5)
+		_c_moon(b, 0, uh * 0.45, 0.004, 0.1, post, Color(0.16, 0.4, 0.36))
+		b.base = old
+		if lvl == 2:
+			_h_roof(b, w + 0.2, 0.36, uz - z0 + 0.28, cx, uy + uh, (uz + z0) * 0.5, tile, false, 0.08, {"mat": MB.TILE, "trim": WL, "cap": C_WHITE, "cmat": MB.COL, "gable": Color(0.7, 0.46, 0.28), "vent": false, "fin": false, "inset": 0.08})
+		else:
+			_c_swallow(b, w + 0.18, 0.36, uz - z0 + 0.36, cx, uy + uh, (uz + z0) * 0.5 + 0.03, tile, 2, 0.09)
+	# counter with scales and a mortar
+	b.box(0.56, 0.18, 0.15, 0.56, 0, 1.42, Color(0.56, 0.3, 0.17), MB.WOOD)
+	b.box(0.6, 0.022, 0.19, 0.56, 0.18, 1.42, Color(0.4, 0.2, 0.12), MB.WOOD)
+	_h_card(b, 0.46, 0.11, 0.56, 0.035, 1.5, ROYAL if lvl == 3 else WL, MB.CARVE, 1.3)
+	_c_scales(b, 0.44, 0.202, 1.42, 0.95)
+	for k in 3:   # paper packets tied with red string
+		b.box(0.06, 0.035, 0.05, 0.64 + 0.07 * k, 0.202, 1.4 + 0.03 * (k % 2), Color(0.95, 0.9, 0.76), MB.COL, Vector3(0, 0.3 * k, 0))
+		b.box(0.063, 0.04, 0.008, 0.64 + 0.07 * k, 0.202, 1.4 + 0.03 * (k % 2), red, MB.COL, Vector3(0, 0.3 * k, 0))
+	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.04, 0.03), Vector2(0.065, 0.1), Vector2(0.068, 0.12)]), 1.02, 0, 1.46, STONEC, MB.COL, 9)
+	b.cyl(0.056, 0.056, 0.004, 1.02, 0.12, 1.46, Color(0.44, 0.52, 0.24), MB.COL, 8)
+	_w_bar(b, Vector3(1.01, 0.11, 1.46), Vector3(1.06, 0.24, 1.42), 0.016, WL, 6, 0.02)
+	# drying trays on trestles
+	for k in (2 if lvl == 1 else 3):
+		var tx := 0.3 + 0.31 * k
+		var ty := 0.12 + 0.03 * (k % 2)
+		b.box(0.26, 0.022, 0.26, tx, ty, 1.77, BAMBOO, MB.WEAVE)
+		for q: float in [-1.0, 1.0]:
+			b.box(0.02, ty, 0.02, tx + q * 0.11, 0, 1.87, WD, MB.WOOD)
+		for q in 6:
+			var a := q * 2.4
+			b.box(0.055, 0.016, 0.028, tx + cos(a) * 0.012 * q, ty + 0.022, 1.77 + sin(a) * 0.012 * q, [Color(0.84, 0.56, 0.26), Color(0.42, 0.6, 0.24), Color(0.78, 0.26, 0.16)][k], MB.COL, Vector3(0, a, 0))
+	# jars
+	_c_potjar(b, 1.68, 0, 1.12, 1.1, Color(0.93, 0.95, 0.98))
+	_c_potjar(b, 1.84, 0, 0.96, 0.9, Color(0.18, 0.42, 0.4))
+	_c_potjar(b, 1.66, 0, 0.9, 1.0, Color(0.55, 0.3, 0.17))
+	Props.basket(b, 1.34, 0, 1.36, Color(0.62, 0.42, 0.24))
+	if lvl == 1:
+		_w_blades(b, 1.72, 0, 0.34, 9, 0.18, 4, Color(0.4, 0.62, 0.28), 0.1)
+		Props.plant_pot(b, 1.72, 0, 0.55, Color(0.72, 0.4, 0.28))
+	else:
+		# herb garden beds edged with brick
+		for k in 2:
+			var bz := 0.3 + 0.3 * k
+			b.box(0.34, 0.06, 0.24, 1.72, 0, bz, Color(0.74, 0.42, 0.3), MB.BRICK)
+			b.box(0.29, 0.012, 0.19, 1.72, 0.06, bz, Color(0.36, 0.26, 0.18), MB.COL)
+			for q in 6:
+				var hx := 1.62 + 0.095 * (q % 3)
+				var hz := bz - 0.045 + 0.09 * floorf(q / 3.0)
+				b.sph(0.045, hx, 0.1, hz, [Color(0.36, 0.6, 0.28), Color(0.5, 0.68, 0.3), Color(0.3, 0.5, 0.32)][(q + k) % 3], MB.COL, Vector3(0.9, 1.1, 0.9), 5, 3, 0.4, q)
+				if q % 2 == 0:
+					b.sph(0.02, hx, 0.15, hz + 0.02, [Color(0.98, 0.95, 0.9), Color(0.94, 0.4, 0.5)][k], MB.COL, Vector3.ONE, 4, 2)
+	if lvl >= 3:
+		# garden wall and a moon gate toward the lane
+		_c_wall(b, 1.92, 0.5, 0.74, true, 0.24, 1, wall, tile, true)
+		var mg := Vector3(1.62, 0.28, 1.68)
+		for k in 16:   # wall round the circular opening
+			var a0 := TAU * k / 16.0
+			var a1 := TAU * (k + 1) / 16.0
+			var o0 := Vector2(cos(a0), sin(a0)) / maxf(absf(cos(a0)), absf(sin(a0)))
+			var o1 := Vector2(cos(a1), sin(a1)) / maxf(absf(cos(a1)), absf(sin(a1)))
+			b.extrude(PackedVector2Array([Vector2(cos(a0), sin(a0)) * 0.21, o0 * 0.28, o1 * 0.28, Vector2(cos(a1), sin(a1)) * 0.21]), 0.08, mg.x, mg.y, mg.z, wall, MB.COL, Vector3.ZERO, 0.05)
+		b.torus(0.21, 0.018, mg.x, mg.y, mg.z + 0.042, red, MB.COL, 16, 4, Vector3(PI * 0.5, 0, 0))
+		b.box(0.6, 0.05, 0.13, mg.x, 0, mg.z, STONEC, MB.PLASTER)
+		b.gable(0.68, 0.11, 0.26, mg.x, 0.56, mg.z, tile, false, 0.02, MB.TILE, wall, true)
+		b.box(0.7, 0.028, 0.04, mg.x, 0.655, mg.z, ROYAL, MB.GOLD)
+		_h_lantern(b, mg.x, 0.52, mg.z, 0.75)
+		Props.plant_pot(b, 1.27, 0, 1.8, Color(0.14, 0.34, 0.62))
+
+# ---- chetti ----
+
+static func _c_chetti(b: MB) -> void:
+	# Chitty merchant's house: colourful masonry with a pillared verandah (thinnai) and raised benches, painted
+	# doors, mango-leaf garland, kolam at the step, and the wares of a spice and cloth trader.
+	# Level 2 adds an upper floor with a balcony; level 3 parapet gables, awnings, gilding and more goods.
+	var lvl := LV
+	var wall: Color = [Color(0.96, 0.8, 0.5), Color(0.99, 0.76, 0.36), Color(0.98, 0.56, 0.5)][lvl - 1]
+	var wall2: Color = [wall, Color(0.42, 0.74, 0.76), Color(0.99, 0.82, 0.42)][lvl - 1]
+	var door := Color(0.12, 0.42, 0.66)
+	var frame: Color = Color(0.95, 0.88, 0.66) if lvl < 3 else ROYAL
+	var fm := MB.COL if lvl < 3 else MB.GOLD
+	var tile := Color(0.74, 0.38, 0.25) if lvl == 1 else C_TERRA
+	var pc: Color = [Color(0.52, 0.32, 0.19), Color(0.13, 0.5, 0.52), Color(0.13, 0.5, 0.56)][lvl - 1]
+	var x0 := 0.14
+	var x1 := 1.52
+	var w := x1 - x0
+	var cx := (x0 + x1) * 0.5
+	var z0 := 0.16
+	var zb := 0.96
+	var zf := 1.26
+	var fy := 0.13
+	var h := 0.62
+	# striped plinth and the red-oxide verandah floor
+	b.box(w + 0.08, fy, zf - z0 + 0.06, cx, 0, (z0 + zf) * 0.5, C_WHITE, MB.PLASTER)
+	for k in 10:
+		_h_card(b, w / 20.0, fy - 0.03, x0 + w * (k + 0.5) / 10.0, 0.005, zf + 0.036, Color(0.76, 0.2, 0.14), MB.COL)
+	b.box(w + 0.1, 0.02, zf - z0 + 0.08, cx, fy - 0.01, (z0 + zf) * 0.5, C_OXIDE, MB.COL)
+	b.box(w, h, zb - z0, cx, fy, (z0 + zb) * 0.5, wall, MB.PLASTER, Vector3.ZERO, 0.1)
+	# front wall
+	var old := _h_in(b, cx, fy + 0.01, zb)
+	_h_card(b, 0.26, 0.42, 0, 0, 0.007, LAMPC, MB.GLOW, 1.0, 0.2)
+	for s: float in [-1.0, 1.0]:
+		b.box(0.12, 0.41, 0.018, s * 0.17, 0, 0.055, door, MB.WOOD, Vector3(0, -s * 0.95, 0))
+		b.box(0.05, 0.46, 0.05, s * 0.155, 0, 0.015, frame, fm)
+		_window(b, s * 0.45, 0.17, 0.004, 0.17, 0.24, false, C_JOY[5] if lvl == 1 else C_JOY[1])
+	b.box(0.42, 0.05, 0.06, 0, 0.44, 0.02, frame, fm)
+	_h_tri(b, 0.38, 0.1, 0, 0.49, 0.03, C_JOY[1], MB.CARVE, 1.4)
+	_c_mango(b, -0.13, 0.13, 0.42, 0.045, 0.07)
+	b.base = old
+	# raised sitting benches either side of the door, faced with painted tiles
+	for s: float in [-1.0, 1.0]:
+		b.box(0.42, 0.09, 0.16, cx + s * 0.44, fy + 0.01, zb + 0.08, C_OXIDE, MB.COL, Vector3.ZERO, 0.1)
+		b.box(0.44, 0.014, 0.18, cx + s * 0.44, fy + 0.1, zb + 0.08, Color(0.9, 0.78, 0.5), MB.PANDAN)
+		for k in 5:
+			_h_card(b, 0.072, 0.06, cx + s * 0.44 + (k - 2) * 0.084, fy + 0.02, zb + 0.166, C_JOY[k % 3], MB.COL)
+	# verandah pillars with bulbous turned shafts
+	for k in 4:
+		var x := x0 + 0.06 + (w - 0.12) * k / 3.0
+		b.box(0.085, 0.07, 0.085, x, fy + 0.01, zf - 0.05, STONEC if lvl == 1 else frame, fm)
+		b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.038, 0.06), Vector2(0.026, 0.12), Vector2(0.026, 0.33), Vector2(0.034, 0.36), Vector2(0.024, 0.39)]), x, fy + 0.08, zf - 0.05, pc, MB.WOOD if lvl == 1 else MB.COL, 8)
+		b.box(0.12, 0.035, 0.07, x, fy + 0.47, zf - 0.05, frame, fm)
+		b.box(0.075, 0.05, 0.065, x, fy + 0.5, zf - 0.05, pc, MB.COL)
+		if k < 3:
+			_c_garland(b, Vector3(x, fy + 0.52, zf - 0.005), Vector3(x + (w - 0.12) / 3.0, fy + 0.52, zf - 0.005), 0.06, 6, 0.013)
+	b.box(w + 0.02, 0.05, 0.06, cx, fy + 0.54, zf - 0.05, WM if lvl == 1 else C_WHITE, MB.WOOD if lvl == 1 else MB.COL)
+	# side wall toward +x
+	old = _h_in(b, x1, fy, (z0 + zb) * 0.5, PI * 0.5)
+	_window(b, -0.18, 0.18, 0.003, 0.16, 0.24, false, door)
+	_window(b, 0.2, 0.18, 0.003, 0.16, 0.24, false, door)
+	_h_card(b, zb - z0, 0.1, 0, 0, 0.005, C_JOY[0] if lvl > 1 else C_OXIDE, MB.COL)
+	b.base = old
+	var top := fy + h
+	if lvl == 1:
+		_h_lean(b, cx, zb - 0.02, w + 0.18, zf - zb + 0.13, top + 0.12, 0.17, tile, WL, MB.TILE)
+		b.box(w, 0.16, zb - z0, cx, top, (z0 + zb) * 0.5, wall, MB.PLASTER)
+		_h_roof(b, w + 0.22, 0.38, zb - z0 + 0.26, cx, top + 0.15, (z0 + zb) * 0.5, tile, false, 0.05, {"mat": MB.TILE, "trim": WL, "cap": tile.darkened(0.25), "cmat": MB.COL, "gable": wall, "vent": false, "fin": false, "fret": false, "inset": 0.09})
+		_c_kalasam(b, cx, top + 0.55, (z0 + zb) * 0.5, 0.8)
+	else:
+		# balcony slab and the upper storey
+		b.box(w + 0.1, 0.05, zf - z0 + 0.04, cx, top - 0.02, (z0 + zf) * 0.5, C_WHITE, MB.COL, Vector3.ZERO, 0.2)
+		b.box(w + 0.14, 0.02, zf - z0 + 0.08, cx, top + 0.03, (z0 + zf) * 0.5, frame, fm)
+		var uy := top + 0.05
+		var uh := 0.52
+		b.box(w, uh, zb - z0, cx, uy, (z0 + zb) * 0.5, wall2, MB.PLASTER, Vector3.ZERO, 0.06)
+		old = _h_in(b, cx, uy, zb)
+		for k in 3:
+			var x := (k - 1) * 0.44
+			_c_archwin(b, x, 0.02 if k == 1 else 0.1, 0.004, 0.17, 0.4 if k == 1 else 0.3, C_WHITE, door if lvl == 2 else C_JOY[5], MB.COL)
+		for k in 4:
+			b.box(0.05, uh, 0.03, (k / 3.0 - 0.5) * (w - 0.05), 0, 0.01, C_WHITE, MB.COL)
+		_h_card(b, w, 0.07, 0, uh - 0.08, 0.008, C_JOY[1], MB.CARVE, 1.5)
+		b.base = old
+		old = _h_in(b, x1, uy, (z0 + zb) * 0.5, PI * 0.5)
+		_c_archwin(b, -0.18, 0.1, 0.004, 0.15, 0.28, C_WHITE, door)
+		_c_archwin(b, 0.2, 0.1, 0.004, 0.15, 0.28, C_WHITE, door)
+		b.base = old
+		var rc: Color = C_JOY[1] if lvl == 2 else ROYAL
+		_h_rail(b, x0 + 0.02, zf - 0.02, x1 - 0.02, zf - 0.02, uy, 0.17, C_WHITE.darkened(0.04), rc, 0.44)
+		_h_rail(b, x1 - 0.02, zf - 0.02, x1 - 0.02, zb, uy, 0.17, C_WHITE.darkened(0.04), rc, 0.44)
+		var ry := uy + uh
+		var mz := (z0 + zb) * 0.5
+		b.box(w + 0.08, 0.04, zb - z0 + 0.08, cx, ry, mz, C_WHITE, MB.COL)
+		var ro := {"mat": MB.TILE, "trim": C_WHITE, "tmat": MB.COL, "cap": C_WHITE, "cmat": MB.COL, "gable": wall2, "vent": false, "fin": false, "inset": 0.09}
+		if lvl == 2:
+			_h_roof(b, w + 0.24, 0.36, zb - z0 + 0.28, cx, ry + 0.03, mz, tile, false, 0.06, ro)
+		else:
+			_h_roof(b, w + 0.02, 0.36, zb - z0 + 0.2, cx, ry + 0.03, mz, tile, false, 0.02, ro)
+			# stepped parapet gables painted in bands
+			for s: float in [-1.0, 1.0]:
+				for k in 4:
+					var pd: float = [1.0, 0.72, 0.46, 0.2][k]
+					b.box(0.08, 0.13, pd, cx + s * w * 0.5, ry + 0.02 + 0.13 * k, mz, C_JOY[[0, 2, 1, 3][k]].lerp(C_WHITE, 0.15), MB.COL, Vector3.ZERO, 0.1)
+					b.box(0.11, 0.022, pd + 0.03, cx + s * w * 0.5, ry + 0.14 + 0.13 * k, mz, C_WHITE, MB.COL)
+				_c_kalasam(b, cx + s * w * 0.5, ry + 0.56, mz, 1.0)
+			# front pediment with the trader's gilt sunflower
+			b.box(0.5, 0.26, 0.12, cx, ry, zb + 0.06, C_JOY[1], MB.COL)
+			old = _h_in(b, cx, ry + 0.02, zb + 0.13)
+			_c_arch(b, 0.52, 0.34, 0, 0, 0.0, C_JOY[1], MB.COL, 8)
+			_c_arch(b, 0.42, 0.27, 0, 0, 0.006, C_JOY[0], MB.COL, 8)
+			_w_disc(b, Vector3(0, 0.12, 0.014), Vector3(0, 0, 1), 0.085, ROYAL, MB.GOLD, 10)
+			_w_disc(b, Vector3(0, 0.12, 0.02), Vector3(0, 0, 1), 0.04, Color(0.8, 0.3, 0.12), MB.COL, 8)
+			_c_archrim(b, 0.52, 0.34, 0, 0, 0.0, 0.022, C_WHITE, MB.COL)
+			b.base = old
+	for s: float in [-1.0, 1.0]:
+		_c_lamp(b, cx + s * 0.2, fy + 0.53, zf - 0.02, 1.0)
+	# front steps and kolam
+	b.box(0.36, 0.07, 0.12, cx, 0, zf + 0.09, C_OXIDE, MB.COL)
+	b.box(0.46, 0.012, 0.46, cx, 0, 1.68, Color(0.72, 0.5, 0.36), MB.COL)
+	_c_kolam(b, cx, 0.016, 1.68, 0.21, lvl)
+	_c_vilakku(b, cx - 0.3, 0, 1.52, 0.72)
+	if lvl >= 2:
+		_c_vilakku(b, cx + 0.3, 0, 1.52, 0.72)
+	# wares: cloth trestle, spice sacks, scales, strongbox
+	Props.cloth_bolts(b, 1.78, 0, 0.5)
+	for k in (4 if lvl > 1 else 3):
+		_w_opensack(b, 1.7 + 0.13 * (k % 2), 0, 0.86 + 0.16 * k, [Color(0.95, 0.66, 0.1), Color(0.84, 0.24, 0.1), Color(0.44, 0.27, 0.14), Color(0.62, 0.68, 0.28)][k], 0.078)
+	b.box(0.36, 0.12, 0.2, 1.62, 0, 1.7, WM, MB.WOOD)
+	b.box(0.4, 0.02, 0.24, 1.62, 0.12, 1.7, C_JOY[3] if lvl > 1 else WL, MB.CLOTH if lvl > 1 else MB.WOOD)
+	_c_scales(b, 1.56, 0.14, 1.7, 0.85)
+	for k in 5:   # stacked coins
+		b.cyl(0.018, 0.018, 0.014 + 0.012 * (k % 3), 1.72 + 0.04 * (k % 2), 0.14, 1.64 + 0.03 * k, ROYAL, MB.GOLD, 6)
+	_w_chest(b, 0.34, 0, 1.56, 0.17, Color(0.36, 0.2, 0.13), 0.35)
+	if lvl >= 2:
+		_w_bale(b, 0.2, 0, 1.84, 0.22, 0.12, 0.16, C_JOY[1])
+		_w_bale(b, 0.21, 0.12, 1.84, 0.18, 0.1, 0.14, C_JOY[3])
+	if lvl >= 3:
+		# striped awning over the goods along the side
+		for k in 7:
+			var ac: Color = [C_WHITE, C_JOY[1], C_JOY[2]][k % 3]
+			b.box(0.42, 0.014, 0.15, 1.73, 0.6, 0.36 + k * 0.15, ac, MB.COL, Vector3(0, 0, -0.32))
+			_c_card_x(b, Vector3(1.93, 0.47, 0.36 + k * 0.15), 0.14, 0.07, 1.0, ac)
+		for z: float in [0.32, 1.3]:
+			b.box(0.028, 0.53, 0.028, 1.9, 0, z, pc, MB.WOOD)
+		b.sway = 0.2   # lengths of dyed silk hung over the balcony rail
+		for k in 3:
+			_h_card(b, 0.16, 0.3, x0 + 0.24 + k * 0.45, top - 0.07, zf + 0.05, [C_JOY[3], C_JOY[4], Color(0.6, 0.2, 0.5)][k], MB.SONGKET if k == 2 else MB.CLOTH)
+		b.sway = 0.0
+
+# ---- lombong ----
+
+const C_TIN := Color(0.9, 0.93, 0.97)
+
+## Cast tin ingot (jongkong): a tapered silver block.
+static func _c_ingot(b: MB, x: float, y: float, z: float, along_x: bool, s := 1.0) -> void:
+	_h_loft(b, (0.13 if along_x else 0.06) * s, (0.06 if along_x else 0.13) * s, (0.1 if along_x else 0.04) * s, (0.04 if along_x else 0.1) * s, 0.04 * s, x, y, z, C_TIN, MB.GOLD, 0.0, 0.0, 0.0, 0.25)
+	b.quad((0.1 if along_x else 0.04) * s, (0.04 if along_x else 0.1) * s, x, y + 0.04 * s, z, C_TIN.lightened(0.2), MB.GOLD)
+
+## Melaka tin money: a stepped pagoda ingot (tampang).
+static func _c_tampang(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
+	for k in 4:
+		var w := (0.14 - 0.034 * k) * s
+		b.box(w, 0.028 * s, w, x, y + 0.028 * s * k, z, C_TIN.lightened(0.06 * (k % 2)), MB.GOLD)
+	b.cyl(0.0, 0.018 * s, 0.04 * s, x, y + 0.112 * s, z, C_TIN, MB.GOLD, 4)
+
+## Animal-shaped tin money: 0 tortoise, 1 crocodile, 2 cockerel; it looks toward +x turned by ry.
+static func _c_tinbeast(b: MB, x: float, y: float, z: float, kind: int, ry: float, s := 1.0) -> void:
+	var old := b.base
+	b.base = old * Transform3D(Basis(Vector3.UP, ry).scaled(Vector3(s, s, s)), Vector3(x, y, z))
+	match kind:
+		0:
+			b.sph(0.06, 0, 0.022, 0, C_TIN, MB.GOLD, Vector3(1.15, 0.7, 0.95), 7, 4)
+			b.sph(0.022, 0.078, 0.028, 0, C_TIN, MB.GOLD, Vector3(1.3, 0.9, 0.9), 5, 3)
+			for c: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+				b.box(0.03, 0.014, 0.024, c.x * 0.045, 0, c.y * 0.052, C_TIN.darkened(0.1), MB.GOLD)
+		1:
+			b.tube(PackedVector3Array([Vector3(-0.15, 0.012, 0.025), Vector3(-0.09, 0.022, 0), Vector3(0, 0.03, 0), Vector3(0.06, 0.026, 0), Vector3(0.13, 0.018, 0)]), 0.027, C_TIN, MB.GOLD, 5, 0.013)
+			for k in 5:
+				b.cyl(0.0, 0.012, 0.024, -0.07 + 0.03 * k, 0.045, 0, C_TIN.darkened(0.08), MB.GOLD, 3)
+			for c: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+				b.box(0.02, 0.014, 0.05, c.x * 0.045, 0, c.y * 0.035, C_TIN.darkened(0.1), MB.GOLD)
+		2:
+			b.cyl(0.03, 0.045, 0.02, 0, 0, 0, C_TIN.darkened(0.1), MB.GOLD, 6)
+			b.sph(0.045, 0, 0.065, 0, C_TIN, MB.GOLD, Vector3(1.2, 1, 0.75), 7, 4)
+			b.sph(0.022, 0.05, 0.12, 0, C_TIN, MB.GOLD, Vector3.ONE, 5, 3)
+			b.cyl(0.0, 0.01, 0.026, 0.066, 0.12, 0, C_TIN.darkened(0.15), MB.GOLD, 3, Vector3(0, 0, -PI * 0.5))
+			b.tube(PackedVector3Array([Vector3(-0.035, 0.07, 0), Vector3(-0.075, 0.12, 0), Vector3(-0.1, 0.09, 0)]), 0.02, C_TIN, MB.GOLD, 4, 0.006)
+	b.base = old
+
+## Pickaxe (beliung) between two points, head at p1.
+static func _c_pick(b: MB, p0: Vector3, p1: Vector3) -> void:
+	_w_bar(b, p0, p1, 0.011, WL, 4)
+	var d := (p1 - p0).normalized()
+	var s := d.cross(Vector3(1, 0.2, 1)).normalized() * 0.1
+	b.tube(PackedVector3Array([p1 + s - d * 0.035, p1, p1 - s - d * 0.035]), 0.016, W_IRON, MB.GOLD, 4, 0.006)
+
+## Wooden washing pan (dulang) with dark sand and a crescent of bright ore.
+static func _c_dulang(b: MB, x: float, y: float, z: float, r := 0.11) -> void:
+	b.cyl(r, r * 0.45, 0.035, x, y, z, WL.darkened(0.1), MB.WOOD, 10)
+	b.cyl(r * 0.8, r * 0.8, 0.004, x, y + 0.034, z, Color(0.34, 0.27, 0.2), MB.COL, 9)
+	b.cyl(r * 0.42, r * 0.42, 0.004, x + r * 0.2, y + 0.038, z + r * 0.15, C_TIN, MB.GOLD, 7)
+
+static func _c_lombong(b: MB) -> void:
+	# Tin mine on a rocky outcrop: timbered tunnel mouth, silvery veins, washing pans, ore baskets.
+	# Level 1 adit with a windlass and a lean-to; level 2 adds the palong sluice, ore cart on plank rails, a real
+	# shelter; level 3 a clay smelting furnace, ingots and tampang tin money, headframe, storage shed, banners.
+	var lvl := LV
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11   # the hill keeps its shape through every level
+	var rock := Color(0.6, 0.52, 0.44)
+	var post: Color = [WD.lightened(0.06), Color(0.45, 0.29, 0.17), Color(0.5, 0.25, 0.15)][lvl - 1]
+	var trim: Color = [WL, Color(0.94, 0.82, 0.56), Color(0.95, 0.7, 0.3)][lvl - 1]
+	# trampled ochre ground
+	var yard := PackedVector3Array()
+	for k in 20:
+		var a := TAU * k / 20.0
+		var q := pow(absf(cos(a)), 4.0) + pow(absf(sin(a)), 4.0)
+		var rr := pow(q, -0.25) * (0.93 + 0.05 * _w_h(k, 71))
+		yard.append(Vector3(1.0 + cos(a) * rr, 0.013, 1.0 + sin(a) * rr))
+	_w_poly(b, yard, Color(0.74, 0.55, 0.36), MB.COL, Vector3.UP)
+	# outcrop
+	Props._boulder(b, 0.72, -0.05, 0.56, Vector3(0.54, 1.12, 0.46), rock, rng, 0.8, 9)
+	Props._boulder(b, 0.3, -0.05, 0.72, Vector3(0.24, 0.66, 0.34), rock.darkened(0.08), rng, 0.7, 7)
+	Props._boulder(b, 1.24, -0.05, 0.46, Vector3(0.34, 0.76, 0.36), rock.lightened(0.05), rng, 0.8, 8)
+	Props._boulder(b, 0.36, -0.02, 1.08, Vector3(0.17, 0.26, 0.15), rock, rng, 0.4, 6)
+	Props._boulder(b, 1.56, -0.02, 0.22, Vector3(0.2, 0.32, 0.17), rock.darkened(0.05), rng, 0.7, 6)
+	Props._boulder(b, 0.98, 0.52, 0.74, Vector3(0.24, 0.3, 0.2), rock.lightened(0.07), rng, 0.9, 7)
+	Props._boulder(b, 0.42, 0.42, 0.66, Vector3(0.24, 0.34, 0.24), rock.darkened(0.05), rng, 0.9, 7)
+	Props._boulder(b, 1.46, 0.0, 0.66, Vector3(0.17, 0.42, 0.16), rock, rng, 0.5, 6)
+	# veins of bright tin ore running up the rock faces: angle, height at each end
+	var hill := [[Vector3(0.72, -0.05, 0.56), Vector3(0.54, 1.12, 0.46)], [Vector3(1.24, -0.05, 0.46), Vector3(0.34, 0.76, 0.36)], [Vector3(0.36, -0.02, 1.08), Vector3(0.17, 0.26, 0.15)], [Vector3(0.98, 0.52, 0.74), Vector3(0.24, 0.3, 0.2)], [Vector3(0.42, 0.42, 0.66), Vector3(0.24, 0.34, 0.24)]]
+	for v: Array in [[0, 0.75, 0.5, 0.35, 0.78, 6], [0, 1.9, 0.66, 1.45, 0.8, 5], [1, 1.25, 0.45, 0.6, 0.8, 6], [1, 0.35, 0.4, 0.1, 0.72, 4], [2, 1.3, 0.35, 0.8, 0.75, 3], [3, 1.4, 0.3, 0.7, 0.8, 5], [4, 1.9, 0.25, 1.4, 0.85, 5]]:
+		var o: Vector3 = hill[int(v[0])][0]
+		var rd: Vector3 = hill[int(v[0])][1]
+		var n: int = v[5]
+		for k in n:
+			var t := float(k) / (n - 1)
+			var a := lerpf(v[1], v[3], t) + 0.16 * (_w_h(k, 63) - 0.5)
+			var f := lerpf(v[2], v[4], t)
+			var rr := lerpf(1.04, 0.74, clampf((f - 0.38) / 0.44, 0.0, 1.0))
+			var s := 0.032 + 0.018 * _w_h(k + n, 64)
+			b.sph(s, o.x + cos(a) * rd.x * rr, o.y + rd.y * f, o.z + sin(a) * rd.z * rr, C_TIN.darkened(0.1 * (k % 2)), MB.GOLD if k % 3 else MB.COL, Vector3(1.0, 1.35, 1.0), 4, 3, 0.4, k * 7 + n)
+	# grass and a fern along the top
+	for k in 4:
+		_w_blades(b, [0.62, 0.86, 1.28, 0.26][k], [1.0, 0.98, 0.66, 0.56][k], [0.52, 0.6, 0.4, 0.66][k], 6, 0.17, k * 5, W_GRASS, 0.07)
+	# adit: timber sets framing the dark tunnel, a lamp glowing inside
+	var ax := 0.78
+	var az := 1.12
+	var aw := 0.42
+	b.box(aw + 0.02, 0.56, 0.3, ax, 0, az - 0.18, Color(0.13, 0.1, 0.09), MB.COL)
+	_h_card(b, aw * 0.5, 0.3, ax, 0.02, az - 0.024, Color(0.75, 0.34, 0.1), MB.GLOW, 1.0, 0.5)
+	for k in 2:
+		var zz := az + 0.03 - 0.11 * k
+		var o := 0.03 * k
+		for s: float in [-1.0, 1.0]:
+			_w_bar(b, Vector3(ax + s * (aw * 0.5 + 0.05 - o), 0, zz), Vector3(ax + s * (aw * 0.5 - o), 0.56, zz), 0.036, post, 6)
+		_w_log(b, Vector3(ax - aw * 0.5 - 0.12, 0.58 + o, zz), Vector3(ax + aw * 0.5 + 0.12, 0.58 + o, zz), 0.042, post, WL, false)
+	b.box(aw + 0.3, 0.03, 0.26, ax, 0.64, az - 0.03, WM, MB.WOOD, Vector3(0.12, 0, 0))
+	for k in 3:   # spoil and loose ore round the mouth
+		Props._boulder(b, ax + [0.34, 0.42, -0.36][k], -0.01, az + [0.06, 0.16, 0.12][k], Vector3(0.07, 0.08, 0.07), rock, rng, 0.0, 5)
+	# windlass over a shaft, or the headframe that replaces it
+	var hx := 1.6
+	var hz := 0.72
+	if lvl < 3:
+		b.cyl(0.17, 0.18, 0.06, hx, 0, hz, WM, MB.WOOD, 8)
+		b.cyl(0.13, 0.13, 0.004, hx, 0.062, hz, Color(0.1, 0.08, 0.07), MB.COL, 8)
+		for s: float in [-1.0, 1.0]:
+			_w_bar(b, Vector3(hx + s * 0.2, 0, hz - 0.08), Vector3(hx + s * 0.2, 0.42, hz), 0.019, post, 5)
+			_w_bar(b, Vector3(hx + s * 0.2, 0, hz + 0.08), Vector3(hx + s * 0.2, 0.42, hz), 0.019, post, 5)
+		_w_bar(b, Vector3(hx - 0.24, 0.4, hz), Vector3(hx + 0.25, 0.4, hz), 0.032, WL, 7, -1.0, MB.WOOD, true)
+		b.tube(PackedVector3Array([Vector3(hx + 0.25, 0.4, hz), Vector3(hx + 0.27, 0.31, hz), Vector3(hx + 0.33, 0.31, hz)]), 0.01, W_IRON, MB.COL, 4)
+		b.cyl(0.04, 0.04, 0.14, hx + 0.07, 0.4, hz, W_ROPE, MB.WEAVE, 7, Vector3(0, 0, PI * 0.5))
+		_w_bar(b, Vector3(hx, 0.38, hz + 0.03), Vector3(hx, 0.2, hz + 0.03), 0.007, W_ROPE, 3)
+		b.cyl(0.055, 0.042, 0.08, hx, 0.12, hz + 0.03, WM, MB.WOOD, 7)
+	else:
+		# proper headframe: four raking legs, bracing, a sheave wheel and a bucket
+		var tp := 1.12
+		b.box(0.46, 0.06, 0.46, hx, 0, hz, WM, MB.WOOD)
+		b.box(0.26, 0.004, 0.26, hx, 0.061, hz, Color(0.1, 0.08, 0.07), MB.COL)
+		var legs := [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]
+		for k in 4:
+			var c: Vector2 = legs[k]
+			var c2: Vector2 = legs[(k + 1) % 4]
+			_w_bar(b, Vector3(hx + c.x * 0.24, 0, hz + c.y * 0.24), Vector3(hx + c.x * 0.1, tp, hz + c.y * 0.1), 0.024, post, 5)
+			if k < 2:
+				for q in 2:
+					var y0 := 0.1 + 0.46 * q
+					var y1 := y0 + 0.44
+					var r0 := lerpf(0.24, 0.1, y0 / tp)
+					var r1 := lerpf(0.24, 0.1, y1 / tp)
+					_w_bar(b, Vector3(hx + c.x * r0, y0, hz + c.y * r0), Vector3(hx + c2.x * r1, y1, hz + c2.y * r1), 0.012, WL, 3)
+					_w_bar(b, Vector3(hx + c.x * r1, y1, hz + c.y * r1), Vector3(hx + c2.x * r1, y1, hz + c2.y * r1), 0.014, post, 3)
+		b.box(0.28, 0.035, 0.28, hx, tp, hz, post, MB.WOOD)
+		b.torus(0.11, 0.016, hx, tp + 0.13, hz, W_IRON, MB.COL, 10, 3, Vector3(0, 0, PI * 0.5))
+		b.box(0.016, 0.2, 0.02, hx, tp + 0.03, hz, WD, MB.WOOD)
+		_h_roof(b, 0.42, 0.17, 0.42, hx, tp + 0.24, hz, _th(1), false, 0.05, {"trim": trim, "vent": false, "fin": false, "thick": 0.035, "fret": false})
+		for c: Vector2 in legs:
+			b.box(0.02, 0.22, 0.02, hx + c.x * 0.12, tp + 0.03, hz + c.y * 0.12, post, MB.WOOD)
+		_w_bar(b, Vector3(hx, tp + 0.02, hz + 0.02), Vector3(hx, 0.34, hz + 0.02), 0.008, W_ROPE, 3)
+		b.cyl(0.075, 0.055, 0.12, hx, 0.24, hz + 0.02, WM, MB.WOOD, 8)
+		b.cyl(0.0, 0.065, 0.05, hx, 0.35, hz + 0.02, C_TIN, MB.GOLD, 6)
+		_w_pennant(b, hx, tp + 0.62, hz, Vector3(0.8, 0, 0.6), 0.28, 0.13, RED)
+		b.box(0.014, 0.28, 0.014, hx, tp + 0.38, hz, post, MB.WOOD)
+	# washing place: a little trough of water and the dulang pans
+	var tx: float = 1.42 if lvl == 1 else 1.68
+	var tz: float = 1.62 if lvl == 1 else 1.66
+	b.box(0.44, 0.1, 0.26, tx, 0, tz, W_BARK.lightened(0.08), MB.WOOD)
+	b.quad(0.37, 0.19, tx, 0.105, tz, Color(0.32, 0.66, 0.72), MB.GLAZE)
+	_c_dulang(b, tx - 0.06, 0.1, tz + 0.02, 0.1)
+	_c_dulang(b, tx - 0.36, 0.014, tz + 0.12, 0.11)
+	# ore baskets, tools against the rock
+	for k in mini(2 + lvl, 3):
+		Props.basket(b, [0.32, 0.5, 0.36, 1.18, 1.3][k], 0.01, [1.42, 1.36, 1.6, 1.24, 1.14][k], C_TIN.darkened(0.25))
+		for q in 3:
+			b.box(0.04, 0.035, 0.035, [0.32, 0.5, 0.36, 1.18, 1.3][k] + 0.03 * (q - 1), 0.125 + 0.015 * (q % 2), [1.42, 1.36, 1.6, 1.24, 1.14][k] + 0.02 * (q % 2), C_TIN, MB.GOLD, Vector3(0.4, q, 0.3))
+	_c_pick(b, Vector3(1.1, 0, 1.2), Vector3(1.1, 0.4, 1.02))
+	_c_pick(b, Vector3(0.44, 0, 1.28), Vector3(0.4, 0.4, 1.12))
+	if lvl == 1:
+		# lean-to shelter with a sleeping mat and a water jar
+		for s: float in [-1.0, 1.0]:
+			_w_bar(b, Vector3(0.36 + s * 0.24, 0, 1.92), Vector3(0.36 + s * 0.24, 0.44, 1.92), 0.018, post, 5)
+			_w_bar(b, Vector3(0.36 + s * 0.24, 0, 1.68), Vector3(0.36 + s * 0.24, 0.58, 1.68), 0.018, post, 5)
+		_h_lean(b, 0.36, 1.6, 0.62, 0.4, 0.62, 0.18, _th(1), WL)
+		b.box(0.42, 0.03, 0.24, 0.36, 0.05, 1.8, BAMBOO, MB.PANDAN)
+		Props.jar(b, 0.72, 0.01, 1.84, Color(0.5, 0.29, 0.18))
+		_w_ladder(b, Vector3(1.1, 0.0, 0.94), Vector3(0.98, 0.72, 0.74), Vector3(0.07, 0, 0.03), 5)
+		return
+	# palong: the long sluice box running down on trestles beside the hill
+	var pa := Vector3(1.86, 0.78, 0.2)
+	var pb := Vector3(1.86, 0.2, 1.52)
+	if lvl == 3:
+		pa.x = 1.92
+		pb.x = 1.92
+	var pd := pb - pa
+	var ang := -atan2(pd.y, pd.z)
+	var pm := (pa + pb) * 0.5
+	var pl := pd.length()
+	var old := b.base
+	b.base = old * Transform3D(Basis(Vector3.RIGHT, ang), pm)
+	b.box(0.17, 0.02, pl, 0, 0, 0, WM, MB.WOOD)
+	for s: float in [-1.0, 1.0]:
+		b.box(0.02, 0.09, pl, s * 0.085, 0, 0, WL.darkened(0.08), MB.WOOD)
+	b.quad(0.15, pl - 0.02, 0, 0.05, 0, Color(0.36, 0.7, 0.78), MB.GLAZE)
+	for k in 8:   # riffles with white water spilling over them
+		b.box(0.15, 0.036, 0.014, 0, 0.02, (k / 7.0 - 0.5) * (pl - 0.14), WD, MB.WOOD)
+		b.quad(0.12, 0.03, 0, 0.059, (k / 7.0 - 0.5) * (pl - 0.14) + 0.03, Color(0.9, 0.97, 0.97), MB.COL)
+	b.base = old
+	for k in 4:
+		var t := 0.06 + 0.29 * k
+		var p := pa.lerp(pb, t)
+		for s: float in [-1.0, 1.0]:
+			_w_bar(b, Vector3(p.x + s * 0.11 - (0.06 if s > 0.0 else 0.0), 0, p.z), Vector3(p.x + s * 0.06, p.y, p.z), 0.017, post, 4)
+		_w_bar(b, Vector3(p.x - 0.1, p.y * 0.45, p.z), Vector3(p.x + 0.08, p.y * 0.45, p.z), 0.012, post, 3)
+	b.sway = 0.1   # water falling into the trough
+	_h_card(b, 0.12, 0.16, pb.x - 0.01, 0.07, pb.z + 0.02, Color(0.82, 0.94, 0.96), MB.COL)
+	b.sway = 0.0
+	# ore cart on plank rails coming out of the tunnel
+	for s: float in [-1.0, 1.0]:
+		b.box(0.03, 0.026, 0.74, ax + s * 0.09, 0.03, az + 0.32, W_BARK.lightened(0.1), MB.WOOD)
+	for k in 5:
+		b.box(0.3, 0.022, 0.05, ax, 0.012, az + 0.02 + 0.15 * k, WM, MB.WOOD)
+	var cz := az + 0.44
+	_h_loft(b, 0.18, 0.22, 0.26, 0.32, 0.16, ax, 0.12, cz, WM, MB.WOOD)
+	b.box(0.27, 0.02, 0.33, ax, 0.262, cz, W_IRON, MB.COL)
+	b.sph(0.13, ax, 0.27, cz, rock.darkened(0.15), MB.COL, Vector3(0.9, 0.5, 1.15), 7, 4, 0.35, 2)
+	for k in 5:
+		b.box(0.05, 0.045, 0.045, ax + 0.05 * (k % 3 - 1), 0.31, cz + 0.045 * (k - 2), C_TIN, MB.GOLD, Vector3(0.5, k, 0.3))
+	for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
+		b.cyl(0.055, 0.055, 0.024, ax + c.x * 0.125 + 0.012, 0.09, cz + c.y * 0.1, W_IRON, MB.COL, 8, Vector3(0, 0, PI * 0.5))
+	# shelter: a thatched hut on posts, a store shed later on
+	var sx := 0.3
+	var sz := 1.66
+	if lvl == 2:
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			b.box(0.035, 0.5, 0.035, sx + c.x * 0.2, 0, sz + c.y * 0.24, post, MB.WOOD)
+		_h_roof(b, 0.68, 0.26, 0.6, sx, 0.5, sz, _th(1), true, 0.05, {"trim": trim, "screen": trim, "fin": false})
+		b.box(0.34, 0.1, 0.24, sx, 0, sz - 0.08, WM, MB.WOOD)
+		_c_dulang(b, sx, 0.1, sz - 0.06, 0.09)
+		_c_lamp(b, sx, 0.5, sz + 0.24, 0.9)
+		Props.pelita(b, 1.2, 1.86, 0.5)
+		for k in 3:
+			_c_ingot(b, 1.12 + 0.02 * k, 0.012 + 0.04 * (k >> 1), 1.62 + 0.075 * (k % 2) + 0.035 * (k >> 1), true)
+		return
+	# level 3: plank store with an open hatch
+	b.box(0.46, 0.42, 0.5, sx, 0.04, sz, Color(0.7, 0.45, 0.27), MB.WOOD)
+	b.box(0.52, 0.04, 0.56, sx, 0, sz, STONEC, MB.PLASTER)
+	old = _h_in(b, sx, 0.04, sz + 0.25)
+	_door(b, 0, 0, 0.004, 0.17, 0.26, true, Color(0.3, 0.42, 0.44))
+	b.base = old
+	_window(b, sx + 0.23, 0.2, sz, 0.14, 0.13, true, Color(0.3, 0.42, 0.44))
+	_h_roof(b, 0.7, 0.28, 0.62, sx, 0.46, sz, _th(1), true, 0.06, {"trim": trim, "screen": trim, "fin": false})
+	# clay smelting furnace with a stubby chimney and molten tin running into a mould
+	var ux := 1.18
+	var uz := 1.44
+	b.lathe(PackedVector2Array([Vector2(0.17, 0), Vector2(0.175, 0.1), Vector2(0.13, 0.24), Vector2(0.075, 0.34), Vector2(0.075, 0.5), Vector2(0.092, 0.53)]), ux, 0.01, uz, Color(0.76, 0.42, 0.28), MB.PLASTER, 10)
+	b.torus(0.155, 0.013, ux, 0.17, uz, W_IRON, MB.COL, 10, 3)
+	b.cyl(0.07, 0.07, 0.006, ux, 0.54, uz, Color(1.0, 0.36, 0.08), MB.FIRE, 7)
+	old = _h_in(b, ux, 0.01, uz, PI * 0.25)
+	_c_arch(b, 0.14, 0.14, 0, 0.01, 0.185, Color(1.0, 0.42, 0.08), MB.FIRE)
+	_c_archrim(b, 0.14, 0.14, 0, 0.01, 0.18, 0.018, Color(0.55, 0.32, 0.22), MB.COL)
+	b.base = old
+	_c_smoke(b, ux, 0.56, uz, 0.5, 2, 0.02)
+	for k in 4:
+		var a := k * 1.7
+		b.sph(0.035, ux + 0.2 + 0.03 * cos(a), 0.02, uz + 0.17 + 0.05 * sin(a), Color(0.17, 0.14, 0.14), MB.COL, Vector3.ONE, 5, 3, 0.3, k)
+	# ingots stacked crosswise, and the famous tin money on a red cloth
+	for k in 9:
+		var row := int(k / 3.0)
+		if row % 2 == 0:
+			_c_ingot(b, 0.7, 0.012 + 0.04 * row, 1.74 + 0.07 * (k % 3), true, 1.05)
+		else:
+			_c_ingot(b, 0.65 + 0.05 * (k % 3), 0.012 + 0.04 * row, 1.81, false, 1.05)
+	b.box(0.5, 0.09, 0.2, 1.13, 0, 1.85, WM, MB.WOOD)
+	b.box(0.52, 0.012, 0.22, 1.13, 0.09, 1.85, Color(0.66, 0.12, 0.13), MB.SONGKET)
+	_c_tampang(b, 1.13, 0.102, 1.84, 0.95)
+	_c_tinbeast(b, 0.97, 0.102, 1.86, 0, -0.9, 0.95)
+	_c_tinbeast(b, 1.3, 0.102, 1.87, 2, -0.7, 0.95)
+	_c_tinbeast(b, 1.44, 0.012, 1.9, 1, -0.5, 1.0)
+	_h_umbul(b, 0.06, 1.9, 0.95, Color(0.2, 0.42, 0.56))
+	_h_umbul(b, 1.44, 1.02, 0.85, Color(0.72, 0.16, 0.14))
