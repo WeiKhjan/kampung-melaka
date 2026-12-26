@@ -2,7 +2,7 @@ class_name Sheet
 extends RefCounted
 ## Review sheet for the art: lays models out in rows under the game's real light and camera angle and saves a picture.
 ##   --sheet="b:rumah,kedai;c:pendekar:0:silat,nyonya;a:harimau;p:coconut_palm;m:all" --shot=out.png [--t=0.3] [--zoom=N]
-## Rows are separated by ';'. Items:  b:<building>[@level]  (no level = every level)   c:<kind>[:variant[:anim]]
+## Rows are separated by ';'. Items:  b:<building>[@level][#variant]  (no level = every level)   c:<kind>[:variant[:anim]]
 ##   a:<animal>   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
 
@@ -65,6 +65,8 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 				it = it.substr(2)
 			match kind:
 				"b":
+					var vr := int(it.get_slice("#", 1)) if it.contains("#") else 0
+					it = it.get_slice("#", 0)
 					var id := it.get_slice("@", 0)
 					var w := float(D.B[id]["w"]) if D.B.has(id) else 3.0
 					var d := float(D.B[id]["d"]) if D.B.has(id) else 3.0
@@ -76,8 +78,8 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 							lvls.append(lv)
 					for lv: int in lvls:
 						var mi := MeshInstance3D.new()
-						mi.mesh = Models.mesh(id, lv, 0)
-						items.append([mi, w, d, "%s@%d" % [id, lv]])
+						mi.mesh = Models.mesh(id, lv, vr)
+						items.append([mi, w, d, "%s@%d#%d" % [id, lv, vr]])
 				"c":
 					var p := it.split(":")
 					var n := Chars.make(p[0], int(p[1]) if p.size() > 1 else 0)
