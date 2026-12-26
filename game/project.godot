@@ -61,3 +61,7 @@ wetness={
 "type": "float",
 "value": 0.0
 }
+fine_detail={
+"type": "float",
+"value": 1.0
+}

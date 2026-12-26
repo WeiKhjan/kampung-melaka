@@ -26,7 +26,7 @@ const SLAB_Y := -3.4      # underside of the cut slab
 ## layers: what grows at the forest's edge, middle and heart, as [cumulative chance, kind]; low: undergrowth
 const SITES := [
 	{
-		"id": "melaka", "ore": [[10, 4], [20, 4], [25, 4], [4, 18]], "istana": [15, 8], "rumah": [20, 9], "view": [1.5, 2.5, 12.0], "mods": {}, "tiger": 0.6,
+		"id": "melaka", "ore": [[10, 4], [20, 4], [25, 4], [4, 18]], "istana": [15, 8], "rumah": [20, 9], "view": [1.4, 1.6, 11.5], "mods": {}, "tiger": 0.6,
 		"river": [7.4, 1.1, 6.5, 0.42, 0.35, 1.1], "z0": 6.2, "half": 0.95, "mouth": 0.7, "pools": [[7.1, 6.7, 1.45]],
 		"bridges": [[13, 0, 32], [21, 0, 32]],
 		"grass": ["638a4a", "7c9f56", "a0a45c"], "floor": ["4a6b30", "6b8038"], "sand": ["ecd6a4", "dcc188"], "bank": "9b7f55", "bed": ["c9b482", "7c8f6c"],
@@ -37,7 +37,7 @@ const SITES := [
 		"crag": ["rain2", "rain", "tall", "bamboo"],
 	},
 	{
-		"id": "kinabalu", "ore": [[13, 6], [22, 5], [28, 13], [5, 18], [4, 11]], "istana": [15, 10], "rumah": [20, 11], "view": [0.5, 0.0, 17.0], "mods": {"balak": 0.2, "pemburu": 0.2, "sawah": -0.15, "jeti": -0.15}, "tiger": 0.6,
+		"id": "kinabalu", "ore": [[13, 6], [22, 5], [28, 13], [5, 18], [4, 11]], "istana": [15, 10], "rumah": [20, 11], "view": [0.0, 0.5, 14.5], "mods": {"balak": 0.2, "pemburu": 0.2, "sawah": -0.15, "jeti": -0.15}, "tiger": 0.6,
 		"river": [8.9, 0.9, 5.0, 0.5, 0.3, 1.3], "z0": 7.4, "half": 1.0, "mouth": 1.0, "pools": [[8.7, 7.7, 1.35]],
 		"bridges": [[13, 0, 32], [21, 0, 32]],
 		"grass": ["557c4a", "6c9458", "8f9c62"], "floor": ["3d5c30", "5a7238"], "sand": ["b3aa98", "9a917f"], "bank": "857a68", "bed": ["a8a594", "6d8078"],
@@ -49,7 +49,7 @@ const SITES := [
 		"shallow": Color(0.62, 0.86, 0.82), "middle": Color(0.2, 0.56, 0.6), "deep": Color(0.07, 0.3, 0.4), "surf": 0.55, "rapid": 0.7, "strata": Color(0.92, 0.98, 1.12),
 	},
 	{
-		"id": "langkawi", "ore": [[9, 4], [16, 4], [23, 4]], "istana": [15, 9], "rumah": [20, 10], "view": [1.0, 1.5, 14.0], "mods": {"jeti": 0.2, "trade": 0.15, "balak": -0.15}, "tiger": 0.45,
+		"id": "langkawi", "ore": [[9, 4], [16, 4], [23, 4]], "istana": [15, 9], "rumah": [20, 10], "view": [0.5, 1.5, 12.5], "mods": {"jeti": 0.2, "trade": 0.15, "balak": -0.15}, "tiger": 0.45,
 		"shores": [6.0, 29.4], "pools": [[29.6, 6.6, 2.3]],
 		"bridges": [],
 		"grass": ["6d9450", "88a85a", "b0ad66"], "floor": ["557a34", "768a3c"], "sand": ["f6ead0", "eadbb6"], "bank": "cdb88a", "bed": ["efe0b4", "b9d0a8"],
@@ -61,7 +61,7 @@ const SITES := [
 		"shallow": Color(0.62, 0.96, 0.84), "middle": Color(0.12, 0.76, 0.76), "deep": Color(0.02, 0.45, 0.62), "strata": Color(1.18, 1.14, 1.05),
 	},
 	{
-		"id": "negara", "ore": [[24, 3], [29, 2], [3, 17], [9, 10]], "istana": [18, 11], "rumah": [23, 12], "view": [0.0, 1.0, 15.0], "mods": {"sawah": 0.15, "pemburu": 0.2, "jeti": -0.1}, "tiger": 0.9,
+		"id": "negara", "ore": [[24, 3], [29, 2], [3, 17], [9, 10]], "istana": [18, 11], "rumah": [23, 12], "view": [-0.5, 1.0, 13.5], "mods": {"sawah": 0.15, "pemburu": 0.2, "jeti": -0.1}, "tiger": 0.9,
 		"river": [7.0, 1.0, 9.0, 0.3, 0.3, 0.9], "z0": -9.0, "half": 1.75, "mouth": 1.2, "brook": [8.2, 12.6, 15.5, 1.05], "pools": [],
 		"bridges": [[9, 10, 20], [21, 0, 32]],
 		"grass": ["4a7436", "608a40", "8b9048"], "floor": ["3c5a28", "5c7030"], "sand": ["cdb387", "b2976a"], "bank": "866a44", "bed": ["a8935c", "5f6b40"],
@@ -73,7 +73,7 @@ const SITES := [
 		"shallow": Color(0.6, 0.7, 0.42), "middle": Color(0.28, 0.46, 0.27), "deep": Color(0.1, 0.27, 0.2), "surf": 0.12, "rapid": -0.5, "strata": Color(0.9, 0.86, 0.84),
 	},
 	{
-		"id": "rajang", "ore": [[18, 5], [25, 5], [27, 9], [28, 16], [2, 16]], "istana": [15, 11], "rumah": [20, 12], "view": [-1.0, 0.0, 16.0], "mods": {"balak": 0.2, "jeti": 0.15, "pemburu": 0.1, "sawah": -0.15}, "tiger": 0.6,
+		"id": "rajang", "ore": [[18, 5], [25, 5], [27, 9], [28, 16], [2, 16]], "istana": [15, 11], "rumah": [20, 12], "view": [-1.0, 0.5, 14.0], "mods": {"balak": 0.2, "jeti": 0.15, "pemburu": 0.1, "sawah": -0.15}, "tiger": 0.6,
 		"river": [5.9, 1.7, 9.5, 0.3, 0.35, 0.8], "z0": -9.0, "half": 2.7, "mouth": 1.4, "pools": [],
 		"bars": [[5.9, 9.6, 0.75, 1.7], [7.0, 17.6, 0.6, 1.5]],   # sandbanks in the stream: x, z, half width, half length
 		"bridges": [[13, 0, 14], [21, 0, 14]],
@@ -125,6 +125,7 @@ var _ore_mm: MultiMesh
 var _stump_mm: MultiMesh
 var _patch_mm: MultiMesh
 var _pal := {}                         # this site's ground colours
+var look: Look                         # roads, wear and lamplight on the ground
 
 static func river_x(z: float) -> float:
 	if _riv.is_empty():
@@ -357,6 +358,10 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 
 func _ready() -> void:
 	_noise_tex = _make_noise()
+	look = Look.new()
+	add_child(look)
+	look.bind(MB.mat_solid)
+	look.bind(MB.mat_leaf)
 	_build_ground()
 	_build_water()
 	if site_id <= 1:
@@ -413,6 +418,8 @@ func _shader(path: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(path)
 	m.set_shader_parameter("noise_tex", _noise_tex)
+	if look:
+		look.bind(m)
 	for k: String in ["shallow", "middle", "deep", "surf", "rapid", "strata"]:   # shaders ignore the ones they do not have
 		if _s.has(k):
 			m.set_shader_parameter(k, _s[k])
@@ -915,6 +922,7 @@ const KINDS := {
 	"nipah": [1, true], "fern": [2, false], "bush": [2, true], "flower": [3, true], "pandan": [1, false], "rock": [3, true],
 	"reeds": [2, false], "lotus": [2, false], "shells": [1, false], "driftwood": [1, true], "wild": [3, false], "tuft": [3, false],
 	"canopy": [3, true, 1], "pitcher": [2, false], "mangrove": [2, true], "paddy": [1, false],
+	"clump": [2, false], "pebbles": [2, false], "frond": [1, false],
 }
 
 func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> void:
@@ -941,6 +949,25 @@ func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> vo
 		"pitcher": Props.pitcher(b, rng)
 		"mangrove": Props.mangrove(b, rng)
 		"paddy": Props.paddy_tuft(b, rng)
+		"clump":   # a waist-high clump of lalang
+			b.sway = 0.85
+			for i in 16:
+				var a := TAU * i / 16.0 + rng.randf_range(-0.3, 0.3)
+				var d := Vector3(cos(a), 0, sin(a))
+				var o := d * rng.randf_range(0.0, 0.09)
+				Props._leaf(b, o, o + d * rng.randf_range(0.05, 0.17) + Vector3.UP * rng.randf_range(0.16, 0.31), Vector3(-d.z, 0, d.x) * 0.013, Vector3(d.x * 0.25, 1, d.z * 0.25), Props._g("56762f"), Props._g("a9ad58").lerp(Props._g("8aa04a"), rng.randf()), 0.3)
+			b.sway = 0.0
+		"pebbles":
+			for i in 5:
+				var s := rng.randf_range(0.018, 0.05)
+				Props._boulder(b, rng.randf_range(-0.16, 0.16), -s * 0.4, rng.randf_range(-0.16, 0.16), Vector3(s, s * 0.8, s * 0.85), Props._g("9a8f7c").lerp(Props._g("73695a"), rng.randf()), rng, 0.2, 5)
+		"frond":   # a palm frond that came down in the wind
+			var p0 := Vector3(-0.28, 0.02, 0)
+			for i in 9:
+				var x := -0.2 + i * 0.055
+				for sg: float in [-1.0, 1.0]:
+					Props._leaf(b, Vector3(x, 0.022, 0), Vector3(x + 0.09, 0.012, sg * (0.15 - absf(i - 4) * 0.022)), Vector3(0.012, 0, 0), Vector3.UP, Props._g("8a7340"), Props._g("b39a5c"), 0.3)
+			b.cyl(0.006, 0.01, 0.56, p0.x, p0.y, 0, Props._g("8d7447"), MB.COL, 3, Vector3(0, 0, -PI * 0.5))
 
 ## First entry of a [cumulative chance, kind] table that covers r ("" when none does).
 static func _pick(table: Array, r: float) -> String:
@@ -1099,6 +1126,34 @@ func _build_plants() -> void:
 			var bloom := _noise.get_noise_2d(i * 6.0 - 200.0, j * 6.0) * 0.5 + 0.5
 			if rng.randf() < smoothstep(0.5, 0.75, bloom) * 0.55:
 				put.call("wild", i + rng.randf_range(0.1, 0.9), j + rng.randf_range(0.1, 0.9), rng.randf_range(0.9, 1.3))
+	# finer litter: taller clumps in the wild corners, pebbles near water and stone, fronds under the palms.
+	# Positions are free of the tiles, denser where the noise says so. A separate generator keeps the rest where it was.
+	var own := rng
+	rng = RandomNumberGenerator.new()
+	rng.seed = 77
+	for k in 900:
+		var x := rng.randf_range(0.6, N - 0.6)
+		var z := rng.randf_range(0.6, N - 0.6)
+		var kind := tile(int(x), int(z))
+		if kind != GRASS and kind != SAND:
+			continue
+		var wd := water_dist(x, z)
+		var wild := _noise.get_noise_2d(x * 5.0 + 60.0, z * 5.0) * 0.5 + 0.5
+		var fringe := smoothstep(-2.2, -0.3, forest(x, z))
+		if wd < 0.25:
+			continue
+		if kind == SAND:
+			if rng.randf() < 0.22:
+				put.call("pebbles", x, z, rng.randf_range(0.7, 1.3))
+			elif rng.randf() < 0.1:
+				put.call("frond", x, z, rng.randf_range(0.8, 1.2))
+		elif rng.randf() < smoothstep(0.55, 0.8, wild) * 0.6 + fringe * 0.5 + smoothstep(1.4, 0.4, wd) * 0.35:
+			put.call("clump", x, z, rng.randf_range(0.65, 1.15))
+		elif rng.randf() < 0.12 + smoothstep(1.6, 0.4, wd) * 0.3:
+			put.call("pebbles", x, z, rng.randf_range(0.6, 1.1))
+		elif rng.randf() < fringe * 0.3:
+			put.call("frond", x, z, rng.randf_range(0.7, 1.0))
+	rng = own
 	for kname: String in KINDS:
 		for vi in int(KINDS[kname][0]):
 			var l: Array = (lists[kname] as Array)[vi]
@@ -1714,9 +1769,9 @@ func _show_clearings() -> void:
 		@warning_ignore("integer_division")
 		var p := Vector3(key % N + 0.5, 0, key / N + 0.5)
 		p.y = _look_h(p.x, p.z)
-		_patch_mm.set_instance_transform(deposits.size() + n, Transform3D(Basis.IDENTITY.scaled(Vector3(1.75, 1, 1.75)), p + Vector3(0, 0.045, 0)))
-		n += 1
-		if not _paved.has(key):
+		if not _paved.has(key):   # the ground shader draws the road and its worn edges
+			_patch_mm.set_instance_transform(deposits.size() + n, Transform3D(Basis.IDENTITY.scaled(Vector3(1.75, 1, 1.75)), p + Vector3(0, 0.045, 0)))
+			n += 1
 			_stump_mm.set_instance_transform(stumps, Transform3D(Basis(Vector3.UP, key * 1.7), p))
 			stumps += 1
 	_patch_mm.visible_instance_count = deposits.size() + n
