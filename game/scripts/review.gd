@@ -202,6 +202,9 @@ static func film(m: Node, who: String) -> void:
 	RenderingServer.render_loop_enabled = false
 	if m.arg("settle") != "":   # let the crowd of the demo's first moments spread out
 		await m.get_tree().create_timer(float(m.arg("settle"))).timeout
+	if who == "all":
+		await _all(m)
+		return
 	var u: Agents.Unit = _find(g, who, want)
 	var t0 := Time.get_ticks_msec()
 	m.rig.zoom = 6.0
@@ -374,6 +377,8 @@ static func audit(m: Node) -> void:
 								var d: float = (e[1] as Vector2).distance_to(Vector2(x, z))
 								if d < 0.36:
 									c += (0.36 - d) * 4.0
+								if d < 0.62:   # one right behind the other as the camera sees them
+									c += maxf(0.0, 0.2 - absf(x - z - (e[1] as Vector2).x + (e[1] as Vector2).y) * 0.7071) * 2.5
 								d = (e[3] as Vector2).distance_to(Vector2(x, z))
 								if d < 0.24:
 									c += (0.24 - d) * 3.0
@@ -489,3 +494,49 @@ static func check_save(m: Node) -> void:
 	print("load an older save: ", g.load_game())
 	await m.get_tree().create_timer(2.0).timeout
 	print("people now ", who.call().size(), ", e.g. ", who.call()[0])
+
+## --film=all: one still of somebody at work in every kind of building that has workers, and of those who keep the places of worship.
+static func _all(m: Node) -> void:
+	var g: Game = m.game
+	var w: Walk = m.walk
+	var ims: Array = []
+	var ids: Array = Life.WORK.keys().filter(func(k: String) -> bool: return not ("@" in k)) + ["balak", "clergy/0", "clergy/1", "clergy/2", "clergy/3", "clergy/4", "guard"]
+	for id: String in ids:
+		if id == "balak" and ims.size() < 5:
+			continue
+		var u: Agents.Unit = null
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 6000:
+			await m.get_tree().process_frame
+			for v: Agents.Unit in (g.agents.folk if not ("/" in id or id == "guard") else []):
+				if v.work != null and v.work.id == id and v.state in ["work", "chop", "yard"] and not v.walking and not (v.anim in ["idle", "talk", "wipe_brow", "walk"]):
+					u = v
+					break
+			if u == null and ("/" in id or id == "guard"):
+				u = _find(g, id, "")
+			if u != null:
+				break
+		if u == null:
+			print("nobody at ", id)
+			continue
+		w.open(u)
+		w.follow()
+		w._glide = false
+		m.rig.zoom = 2.7
+		m.rig.target = Vector3(u.pos.x, 0, u.pos.y)
+		await m.get_tree().create_timer(1.6).timeout
+		RenderingServer.render_loop_enabled = true
+		for q in 2:
+			await RenderingServer.frame_post_draw
+		var im: Image = m.get_viewport().get_texture().get_image()
+		RenderingServer.render_loop_enabled = false
+		im.convert(Image.FORMAT_RGB8)
+		var c := int(minf(im.get_width(), im.get_height()) * 0.72)
+		im = im.get_region(Rect2i((im.get_width() - c) / 2, (im.get_height() - c) / 2, c, c))
+		im.resize(320, 320, Image.INTERPOLATE_LANCZOS)
+		ims.append(im)
+		print("ALL %d %s %s %s" % [ims.size(), id, u.anim, Life.doing(u)])
+	var out := Image.create(6 * 320, ((ims.size() + 5) / 6) * 320, false, Image.FORMAT_RGB8)
+	for k in ims.size():
+		out.blit_rect(ims[k], Rect2i(0, 0, 320, 320), Vector2i((k % 6) * 320, (k / 6) * 320))
+	out.save_png(m.arg("shot"))

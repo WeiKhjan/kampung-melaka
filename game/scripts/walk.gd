@@ -268,6 +268,7 @@ func _duck(dt: float) -> void:
 					if s >= 0.0 and y0 + s * rise < top - 0.15:
 						_down[b] = true
 						break
+	_part_trees(dt)
 	for b: Game.Bld in _down.keys():
 		if b.node == null or not is_instance_valid(b.node):
 			_down.erase(b)
@@ -279,6 +280,69 @@ func _duck(dt: float) -> void:
 			if not _down[b]:
 				_down.erase(b)
 		b.node.scale.y = y
+
+var _trees := {}             # tile -> [how tall its trees stand now, how tall they should]: those between the camera and us bow down
+var _trees_t := 0.0
+var _tall := {}              # mesh -> its box
+
+func _part_trees(dt: float) -> void:
+	_trees_t -= dt
+	if _trees_t <= 0.0:
+		_trees_t = 0.25
+		for key: int in _trees:
+			_trees[key][1] = 1.0
+		if (mode == "follow" or mode == "walk") and who.node.visible and rig.zoom < 9.0:
+			var d := rig.dir()
+			var flat := Vector2(d.x, d.z)
+			var rise := d.y / flat.length()
+			var dir := flat.normalized()
+			var side := Vector2(-dir.y, dir.x)
+			var c := a._tile(who.pos)
+			for j in range(c.y - 2, c.y + 7):
+				for i in range(c.x - 2, c.x + 7):
+					var key := j * Terrain.N + i
+					if i < 0 or j < 0 or i >= Terrain.N or j >= Terrain.N or who.tree == Vector2i(i, j) or not g.terrain.tufts.has(key) or not _grown(i, j):
+						continue
+					for e: Array in g.terrain.tufts[key]:
+						if (e[0] as MultiMesh).mesh == null:
+							continue
+						var xf: Transform3D = e[2]
+						var bx := _box((e[0] as MultiMesh).mesh)
+						var sc := xf.basis.get_scale()
+						var h := bx.end.y * sc.y
+						var r := maxf(bx.size.x, bx.size.z) * 0.5 * sc.x
+						var v := Vector2(xf.origin.x, xf.origin.z) - who.pos
+						var s := v.dot(dir)
+						if h > 0.5 and s > -0.1 and absf(v.dot(side)) < r * 0.85 + 0.2 and (s - r) * rise < h:
+							if not _trees.has(key):
+								_trees[key] = [1.0, 0.0]
+							_trees[key][1] = 0.12
+							break
+	for key: int in _trees.keys():
+		var t: Array = _trees[key]
+		if not _grown(key % Terrain.N, key / Terrain.N):
+			_trees.erase(key)   # felled or built over meanwhile: the land has seen to it
+			continue
+		if t[0] == t[1]:
+			if t[1] == 1.0:
+				_trees.erase(key)
+			continue
+		t[0] = move_toward(t[0], t[1], dt * 3.5)
+		for e: Array in g.terrain.tufts[key]:
+			var mm: MultiMesh = e[0]
+			if mm.mesh == null or _box(mm.mesh).end.y * (e[2] as Transform3D).basis.get_scale().y < 0.35:
+				continue
+			var xf: Transform3D = e[2]
+			mm.set_instance_transform(e[1], xf if t[0] == 1.0 else Transform3D(xf.basis.scaled(Vector3.ONE * float(t[0])), xf.origin))
+
+func _box(m: Mesh) -> AABB:
+	if not _tall.has(m):
+		_tall[m] = m.get_aabb()
+	return _tall[m]
+
+## Do the plants of this tile stand as they were made (nothing built there, nothing felled)?
+func _grown(i: int, j: int) -> bool:
+	return not g.occ.has(Vector2i(i, j)) and not g.terrain.is_cleared(i, j)
 
 ## How far along a ray a plot is met (-1: never).
 static func _enter(r: Rect2, p: Vector2, d: Vector2) -> float:

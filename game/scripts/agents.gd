@@ -1087,6 +1087,26 @@ func _early(u: Unit) -> bool:
 
 func _morning(u: Unit, dt: float) -> void:
 	if u.state != "chore":
+		if u.state == "sleep" and u.timer > 0.0:
+			return
+		var up: Array[Unit] = []
+		for m in folk:
+			if m.state == "chore" and m.home == u.home:
+				up.append(m)
+		var at := Vector2.INF
+		if up.size() < 3:
+			for k in 8:   # each a place of their own before the house
+				var q := open_near(g.door(u.home), 1.0 + 0.15 * k)
+				var free := q != Vector2.INF
+				for m in up:
+					if free and m.path.size() > 0 and m.path[m.path.size() - 1].distance_to(q) < 0.7:
+						free = false
+				if free:
+					at = q
+					break
+		if at == Vector2.INF:
+			u.timer = 6.0   # enough of them are about already: a little longer in bed
+			return
 		_leave_place(u)
 		u.state = "chore"
 		u.node.visible = true
@@ -1096,8 +1116,7 @@ func _morning(u: Unit, dt: float) -> void:
 		var d := g.door(u.home)
 		if u.pos.distance_squared_to(d) > 4.0:
 			u.pos = d
-		var c := open_near(d, 1.1)
-		go(u, c if c != Vector2.INF else d)
+		go(u, at)
 		u.speed = D.WALK * 0.7
 	if u.beat == null:
 		u.anim = "walk"
@@ -1549,10 +1568,10 @@ func _trunk(t: Vector2i, near_ := Vector2.INF) -> Vector2:
 ## Beside the trunk, to the left or the right of it as the camera sees it, so that neither hides the other.
 func _stand_by(t: Vector2i, st: Vector2i, slot: int) -> Vector2:
 	var from := Vector2(st.x + 0.5, st.y + 0.5)
-	var tr := _trunk(t, from + Vector2(((slot % 3) - 1) * 0.4, 0))
+	var tr := _trunk(t, from)   # the same one for all, or their places overlap
 	var d := Vector2(st - t)
 	var side := Vector2(0.94, -0.35) if d.x > 0 else (Vector2(-0.35, 0.94) if d.y > 0 else (Vector2(-0.94, 0.35) if d.x < 0 else Vector2(0.35, -0.94)))
-	return tr + side.rotated((slot % 3) * 1.0) * 0.38
+	return tr + side.rotated((slot % 3) * 1.05) * (0.4 + 0.1 * (slot / 3))
 
 ## Villagers without a job stroll about the kampung, rest, or stop to chat with one another.
 func _idler(u: Unit, dt: float) -> void:
