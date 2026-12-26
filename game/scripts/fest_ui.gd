@@ -1,0 +1,397 @@
+class_name FestUI
+extends RefCounted
+## The little that the interface shows of the calendar: a chip under the quest while a feast is on or near, its sheet,
+## the year as a page of days, and the button that gives a feast from the great hall. Made anew with every UI.rebuild().
+
+const OWN_CARD := ["raya", "cny", "qingming", "thaipusam", "theemithi", "deepavali", "kaamatan", "gawai"]
+
+var ui: UI
+var g: Game
+var f: Festival
+var box: PanelContainer
+var _sig := ""
+
+func _init(u: UI) -> void:
+	ui = u
+	g = u.g
+	f = g.fest
+	box = PanelContainer.new()
+	box.visible = false
+	ui.hud.add_child(box)
+	ui.tappable(box, open_feast)
+
+# ---------- what is on ----------
+
+## [feast, days ahead] (0 = today, 1 = tomorrow, more = the next one).
+func near() -> Array:
+	if not f.today.is_empty():
+		return [f.today, 0]
+	if not f.eve_of().is_empty():
+		return [f.tomorrow, 1]
+	var n := f.next_after(g.day)
+	return n
+
+func _event() -> String:
+	return str(f.events.now.get("kind", ""))
+
+func layout() -> void:
+	if f == null or not is_instance_valid(box):
+		return
+	var on: bool = ui.title == null and ui.main.playing
+	var id := ""
+	var word := ""
+	if on and not f.today.is_empty():
+		id = f.today["id"]
+		word = L.t("fest_" + id)
+	elif on and _event() != "" and (f.hour() < 0.65):
+		id = _event()
+		word = L.t("ev_" + id)
+	elif on and not f.eve_of().is_empty():
+		id = f.tomorrow["id"]
+		word = L.t("fest_" + id)
+	var sig := "%s|%s|%d" % [id, word, f._day]
+	if sig != _sig:
+		_sig = sig
+		for c in box.get_children():
+			box.remove_child(c)
+			c.queue_free()
+		if id != "":
+			box.add_theme_stylebox_override("panel", ui.sbox(Color(UI.MAROON, 0.92), UI.R_BTN, UI.GOLD, 2, 7))
+			box.custom_minimum_size = Vector2(0, UI.TOUCH)
+			var h := ui.hbox(6)
+			box.add_child(h)
+			h.add_child(ui.icon("f_" + id, 28, true))
+			if f.today.is_empty() and _event() == "":
+				h.add_child(ui.icon("moon", 18, true))
+			h.add_child(ui.lbl_clip(word, 18, UI.CREAM, 210.0))
+	box.visible = id != ""
+	if not box.visible:
+		return
+	box.reset_size()
+	var q := ui.quest_box
+	box.position = Vector2(q.position.x, q.position.y + q.size.y + 6.0)
+	if ui.toasts.position.x < box.position.x + box.size.x + 8.0:
+		ui.toasts.position.y = maxf(ui.toasts.position.y, box.position.y + box.size.y + 6.0)
+
+func open(what: String) -> void:
+	if what == "feast":
+		open_feast()
+	else:
+		open_year()
+
+## Glide to the scene and say in a few chips who, where and what it gives.
+func open_feast() -> void:
+	var ev := _event()
+	if f.today.is_empty() and ev != "":
+		ui._open("feast", L.t("ev_" + ev), "f_" + ev)
+		ui.sheet_body.add_child(ui.chips_live(func() -> Array:
+			var c := str(f.events.now.get("comm", "melayu"))
+			var rows: Array = [ui.row("c_" + c, L.t("c_" + c))]
+			if ev == "wedding":
+				rows.append(ui.row("smile", "+3", "good", "tip_fest_happy"))
+			return rows))
+		_foot(false)
+		ui.rig.focus(f.scene_at(), 6.5)
+		return
+	var n := near()
+	if n.is_empty():
+		open_year()
+		return
+	var e: Dictionary = n[0]
+	var id: String = e["id"]
+	ui._open("feast", L.t("fest_" + id), "f_" + id)
+	var ib := ui.ibtn("info", func() -> void: ui.show_card(_title(e), _body(e)), 1)
+	ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	ui.head_box.add_child(ui.spacer())
+	ui.head_box.add_child(ib)
+	ui.sheet_body.add_child(ui.chips_live(func() -> Array:
+		var rows: Array = []
+		if int(n[1]) > 0:
+			rows.append(ui.row("clock", L.t("fest_in", [n[1]]) if int(n[1]) > 1 else L.t("fest_tomorrow"), "", ""))
+		var comms: Array = e["comm"]
+		rows.append(ui.row("people", L.t("fest_all")) if comms.size() > 1 else ui.row("c_" + str(comms[0]), L.t("c_" + str(comms[0]))))
+		var place := _place(e)
+		if place != "":
+			rows.append(ui.row("map", L.t("b_" + place)))
+		var w := f.worth(e)
+		rows.append(ui.row("smile", "+%d" % int(round(float(w[0]))), "good", "tip_fest_happy"))
+		if not f.held.has(id):
+			rows.append(ui.row("star", "+1", "good", "tip_fest_seri"))
+		var o: Array = e["off"]
+		if float(o[1]) > float(o[0]):
+			rows.append(ui.row("sleep", L.t("st_holiday"), "", "tip_holiday"))
+		if w[1] != "":
+			rows.append(ui.row("up", (L.t("b_" + w[1]) if D.B.has(w[1]) else L.t(w[1])), "warn", "tip_fest_more"))
+		return rows))
+	_foot(true)
+	if int(n[1]) == 0 or not f.acts.is_empty():
+		ui.rig.focus(f.scene_at(), 6.5)
+
+func _foot(_year: bool) -> void:
+	var h := ui.hbox(UI.GAP)
+	ui.sheet_body.add_child(h)
+	for e: Array in [["target", func() -> void: ui.rig.focus(f.scene_at(), 4.5), "fest_watch"], ["f_year", open_year, "fest_year"]]:
+		var b := ui.ibtn("target", e[1], 2 if e[0] == "target" else 1, L.t(e[2]), 24)
+		b.icon = ui.tex_of(e[0], 24, true)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(b)
+
+func _title(e: Dictionary) -> String:
+	return Cards.title(e["card"], L.lang) if OWN_CARD.has(e["id"]) else L.t("fest_" + str(e["id"]))
+
+func _body(e: Dictionary) -> String:
+	return Cards.body(e["card"], L.lang) if OWN_CARD.has(e["id"]) else L.t("fd_" + str(e["id"]))
+
+func _place(e: Dictionary) -> String:
+	var id: String = e["id"]
+	if id == "qingming":
+		return "kubur_cina"
+	if g.find("balai") != null and (e.get("big", false) or (e["comm"] as Array).size() > 1):
+		return "balai"
+	if (e["comm"] as Array).size() == 1 and g.find(Festival.FAITH[e["comm"][0]]) != null:
+		return Festival.FAITH[e["comm"][0]]
+	return ""
+
+## The year as a page of days: today ringed, feasts by their picture, those that nobody here keeps greyed.
+func open_year() -> void:
+	ui._open("year", L.t("fest_year"), "f_year")
+	var n := f.next_after(g.day)
+	if not n.is_empty():
+		ui.sheet_body.add_child(ui.chips_live(func() -> Array:
+			var m := f.next_after(g.day)
+			if m.is_empty():
+				return []
+			var id := str(m[0]["id"])
+			return [ui.row("f_" + id, L.t("fest_" + id), "good"), ui.row("clock", L.t("fest_in", [m[1]]) if int(m[1]) > 1 else L.t("fest_tomorrow"))]))
+	var w := ui._sheet_w() - 24.0
+	var cols := 10 if w >= 520.0 else 6
+	var cell := floorf((w - 5.0 * (cols - 1)) / cols)
+	cell = clampf(cell, 40.0, 90.0)
+	var grid := GridContainer.new()
+	grid.columns = cols
+	grid.add_theme_constant_override("h_separation", 5)
+	grid.add_theme_constant_override("v_separation", 5)
+	ui.sheet_body.add_child(grid)
+	var now := f.yd(g.day)
+	for y in range(1, Festival.YEAR + 1):
+		var e := {}
+		for q: Dictionary in Festival.CAL:
+			if int(q["yd"]) == y:
+				e = q
+		var p := PanelContainer.new()
+		var kept := not e.is_empty() and f._kept(e)
+		p.add_theme_stylebox_override("panel", ui.sbox(Color("d3ebd6") if kept else UI.PAPER2, 9, UI.MAROON if y == now else Color(UI.INK, 0.15), 3 if y == now else 1, 2))
+		p.custom_minimum_size = Vector2(cell, clampf(cell * 0.92, 44.0, 66.0))
+		var c := CenterContainer.new()
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(c)
+		if e.is_empty():
+			c.add_child(ui.lbl(str(y), 14, Color(UI.INK, 0.45)))
+		else:
+			var ic := ui.icon("f_" + str(e["id"]), int(minf(cell - 12.0, 36.0)))
+			ic.modulate.a = 1.0 if kept else 0.35
+			c.add_child(ic)
+			var tone := e
+			ui.tappable(p, func() -> void: ui.bubble(L.t("fest_" + str(tone["id"])), p), true)
+		grid.add_child(p)
+
+func town_btn(to: Container) -> void:
+	var b := ui.ibtn("clock", open_year, 1, L.t("fest_year"), 24)
+	b.icon = ui.tex_of("f_year", 24, true)
+	to.add_child(b)
+
+## On the great hall's panel: a feast for everyone, paid for in food.
+func host_btn(b: Game.Bld, acts: Container) -> void:
+	if b.id != "balai":
+		return
+	var h := ui.ibtn("food", func() -> void:
+		var why := f.host_reason()
+		if why != "":
+			ui.toast(L.t(why), 1)
+		elif f.host():
+			ui.main.sfx.play("good")
+			ui.close_sheet()
+			ui.rig.focus(b.center(), 6.0), 2, "%s %d" % [L.t("host"), int(Festival.HOST_COST)], 24)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	acts.add_child(h)
+
+## A small mark over the shops that are shut for the feast.
+func draw() -> void:
+	if f == null or f._shut.is_empty() or ui.rig.zoom > 26.0:
+		return
+	var t := ui.tex_of("f_" + f.sign_of(), 22, false)
+	for b: Game.Bld in f._shut:
+		if not g.blds.has(b) or b.idle_reason != "holiday":
+			continue
+		var p := ui.rig.screen_of(b.center() + Vector3(0, 1.2, 0))
+		ui.overlay.draw_circle(p, 15.0, Color(UI.PAPER, 0.92))
+		ui.overlay.draw_arc(p, 15.0, 0, TAU, 24, UI.MAROON, 2.0, true)
+		ui.overlay.draw_texture_rect(t, Rect2(p - Vector2(11, 11), Vector2(22, 22)), false)
+
+# ---------- pictures ----------
+
+static var _texs := {}
+
+static func tex(name: String, px: int, col: Color) -> Texture2D:
+	var k := "%s|%d|%s" % [name, px, col.to_html()]
+	if not _texs.has(k):
+		var t := FestTex.new()
+		t.name = name
+		t.px = px
+		t.col = col
+		_texs[k] = t
+	return _texs[k]
+
+class FestTex extends Glyphs.GlyphTex:
+	func _draw(ci: RID, pos: Vector2, modulate: Color, _transpose: bool) -> void:
+		FestUI.paint(ci, Rect2(pos, Vector2(px, px)), name, col, modulate)
+	func _draw_rect(ci: RID, rect: Rect2, _tile: bool, modulate: Color, _transpose: bool) -> void:
+		FestUI.paint(ci, rect, name, col, modulate)
+	func _draw_rect_region(ci: RID, rect: Rect2, _src: Rect2, modulate: Color, _transpose: bool, _clip_uv: bool) -> void:
+		FestUI.paint(ci, rect, name, col, modulate)
+
+static func paint(ci: RID, rect: Rect2, name: String, col: Color, mod: Color) -> void:
+	var p := Glyphs.Pen.new()
+	p.ci = ci
+	var side := minf(rect.size.x, rect.size.y)
+	p.o = rect.position + (rect.size - Vector2(side, side)) * 0.5
+	p.s = side / 24.0
+	p.m = mod
+	p.k = col
+	var k := col
+	var red := Glyphs.RED
+	var gold := Glyphs.GOLD
+	var white := Glyphs.WHITE
+	match name.substr(2):
+		"year":
+			p.rb(3.5, 5, 17, 15.5, 2, Glyphs.PAPER)
+			p.rr(3.5, 5, 17, 5, 1.6, red)
+			for q in 6:
+				p.d(7.5 + (q % 3) * 4.5, 13.2 + (q / 3) * 4.0, 1.3, gold if q == 4 else k)
+		"raya":     # ketupat
+			p.fb([12, 4, 20, 12, 12, 20, 4, 12], Glyphs.LEAF)
+			for q in 2:
+				p.l(8 + q * 4.0, 8 + q * 4.0 + 0.0, 8 + q * 4.0, 16 - q * 4.0 + 0.0, white, 1.1)
+			p.l(8, 8, 16, 16, gold, 1.5)
+			p.l(16, 8, 8, 16, gold, 1.5)
+			p.pl([12, 4, 14, 1.8], k, 1.4)
+			p.pl([12, 20, 10, 22.5], k, 1.4)
+		"haji":     # a parcel to share
+			p.rb(4, 9, 16, 10, 2, Glyphs.LEAF)
+			p.l(12, 9, 12, 19, gold, 2.2)
+			p.l(4, 14, 20, 14, gold, 2.2)
+			p.pl([9, 6, 12, 9, 15, 6], k, 1.6)
+		"maulid":   # hand drum
+			p.db(12, 12, 8.4, Glyphs.WOOD)
+			p.d(12, 12, 6.0, white)
+			for q in 4:
+				var a := q * PI * 0.5 + 0.78
+				p.d(12 + cos(a) * 8.4, 12 + sin(a) * 8.4, 1.5, gold)
+		"cny":      # lantern
+			p.l(12, 2, 12, 5, k)
+			p.e(12, 12, 8, 6.6, red)
+			p.el(12, 12, 8, 6.6, k)
+			p.el(12, 12, 3.4, 6.6, gold, 1.2)
+			p.rr(8.5, 4.4, 7, 2, 0.8, gold)
+			p.rr(8.5, 17.8, 7, 2, 0.8, gold)
+			p.l(12, 20, 12, 22.8, gold, 1.8)
+		"chapgoh":  # mandarin
+			p.db(12, 13.5, 7.4, Color("f08a24"))
+			p.l(12, 6, 12.5, 3.5, k, 1.6)
+			p.f([12.5, 5.5, 18.5, 2.5, 18, 6.8], Glyphs.LEAF)
+		"qingming": # tablet and joss sticks
+			p.rb(7.5, 4, 9, 13, 3.5, Glyphs.STONE)
+			p.rr(4.5, 17, 15, 3.2, 0.8, k)
+			p.l(5, 17, 4, 9.5, red, 1.4)
+			p.l(19, 17, 20, 9.5, red, 1.4)
+			p.d(4, 9, 1.3, gold)
+			p.d(20, 9, 1.3, gold)
+		"duanwu":   # rice dumpling
+			p.fb([12, 4, 20.5, 19, 3.5, 19], Glyphs.LEAF.darkened(0.1))
+			p.l(6.6, 13.6, 17.4, 13.6, Glyphs.STRAW, 2.0)
+			p.l(12, 4, 12, 19, Glyphs.LEAF.lightened(0.3), 1.2)
+			p.pl([12, 4, 14.5, 1.8], k, 1.4)
+		"ghost":    # three joss sticks in a bowl
+			for q in 3:
+				p.l(12, 14, 8 + q * 4.0, 4.5, red, 1.6)
+				p.d(8 + q * 4.0, 4.0, 1.5, gold)
+			p.f(p._arc_pts(12, 13.5, 7.5, 7, 0.0, 180.0), Glyphs.STONE)
+			p.pl(p._arc_pts(12, 13.5, 7.5, 7, 0.0, 180.0), k, -1.0, true)
+		"autumn":   # moon and mooncake
+			p.db(14, 9, 6.6, Color("f3e3a0"))
+			p.db(8.5, 16.5, 5.2, Glyphs.WOOD)
+			p.d(8.5, 16.5, 2.6, Glyphs.STRAW)
+		"solstice": # bowl of rice balls
+			for q in 3:
+				p.db(7.8 + q * 4.2, 10.5 - (q % 2) * 1.6, 2.7, [white, Color("f2a0a8"), white][q])
+			p.f(p._arc_pts(12, 12, 8.8, 8, 0.0, 180.0), Glyphs.SKY)
+			p.pl(p._arc_pts(12, 12, 8.8, 8, 0.0, 180.0), k, -1.0, true)
+		"ponggal":  # pot boiling over
+			p.db(12, 14.5, 6.6, Color("c06a3c"))
+			p.rb(7.5, 7, 9, 3, 1.4, Color("c06a3c"))
+			p.d(9, 6.4, 2.2, white)
+			p.d(12, 5.2, 2.6, white)
+			p.d(15, 6.4, 2.2, white)
+			p.l(8.6, 7, 8.2, 11, white, 1.8)
+			p.l(15.6, 7, 16, 12, white, 1.8)
+		"thaipusam": # kavadi arch
+			p.pl(p._arc_pts(12, 14, 8.5, 9.5, 180.0, 360.0), Glyphs.JADE, 3.4)
+			p.l(3.5, 14, 20.5, 14, k, 2.2)
+			for q in 5:
+				var a := deg_to_rad(200 + q * 35.0)
+				p.d(12 + cos(a) * 8.5, 14 + sin(a) * 9.5, 1.7, gold)
+			p.d(6, 17.5, 1.9, white)
+			p.d(18, 17.5, 1.9, white)
+		"theemithi": # fire
+			p.fb([12, 2.5, 17.5, 10, 18.5, 16, 12, 21, 5.5, 16, 7, 9.5, 9.5, 11.5], Color("f08a24"))
+			p.f([12, 10.5, 15, 15.5, 12, 19, 9, 15.5], gold)
+		"deepavali": # oil lamp
+			p.fb([12, 2.8, 14.8, 8, 12, 11, 9.2, 8], gold)
+			p.f([3, 12.5, 21, 12.5, 16.5, 19, 7.5, 19], Color("c06a3c"))
+			p.pl([3, 12.5, 21, 12.5, 16.5, 19, 7.5, 19], k, -1.0, true)
+			p.d(12, 15.6, 1.4, gold)
+		"kaamatan": # sheaf of rice
+			for q in 5:
+				var x := 6.0 + q * 3.0
+				p.l(12, 20.5, x, 6.5 + absf(q - 2.0) * 0.9, Glyphs.STRAW.darkened(0.15), 1.8)
+				p.d(x, 5.6 + absf(q - 2.0) * 0.9, 1.9, gold)
+			p.l(9.4, 15, 14.6, 15, red, 2.6)
+		"gawai":    # shield with a feather
+			p.fb([12, 3, 16.5, 7, 16.5, 17, 12, 21.5, 7.5, 17, 7.5, 7], red.darkened(0.15))
+			p.l(12, 6, 12, 18.5, gold, 1.6)
+			p.l(9.4, 12.2, 14.6, 12.2, gold, 1.6)
+			p.fb([18, 2.5, 21.5, 6.5, 19, 13], white)
+		"fair":     # stall
+			p.rb(5, 13, 14, 7, 0.8, Glyphs.WOOD)
+			for q in 4:
+				p.f([3.5 + q * 4.25, 5, 7.75 + q * 4.25, 5, 7.75 + q * 4.25, 11, 3.5 + q * 4.25, 11], red if q % 2 == 0 else white)
+			p.pl([3.5, 5, 20.5, 5, 20.5, 11, 3.5, 11], k, -1.0, true)
+		"sultan":   # royal parasol
+			p.f(p._arc_pts(12, 11.5, 9, 7.5, 180.0, 360.0), gold)
+			p.pl(p._arc_pts(12, 11.5, 9, 7.5, 180.0, 360.0), k, -1.0, true)
+			p.l(12, 11.5, 12, 22, k, 2.0)
+			p.d(12, 3, 1.7, gold)
+			for q in 4:
+				p.l(5.4 + q * 4.4, 11.8, 5.4 + q * 4.4, 14, red, 1.5)
+		"founding": # rocket stars
+			for q in 8:
+				var a := q * TAU / 8.0
+				p.l(12 + cos(a) * 3.4, 12 + sin(a) * 3.4, 12 + cos(a) * 8.4, 12 + sin(a) * 8.4, [gold, red, Glyphs.JADE, Glyphs.SKY][q % 4], 2.2)
+			p.d(12, 12, 2.2, white)
+		"wedding":  # two rings of flowers
+			p.r(8.8, 13, 5.4, gold, 2.6)
+			p.r(15.2, 13, 5.4, red, 2.6)
+			p.d(12, 5.2, 2.0, white)
+		"birth":    # cradle
+			p.l(3.5, 4.5, 20.5, 4.5, k, 2.2)
+			p.l(7, 4.5, 6, 12, k, 1.4)
+			p.l(17, 4.5, 18, 12, k, 1.4)
+			p.f(p._arc_pts(12, 12, 7, 7.5, 0.0, 180.0), Glyphs.SKY)
+			p.pl(p._arc_pts(12, 12, 7, 7.5, 0.0, 180.0), k, -1.0, true)
+			p.db(9.5, 11.2, 2.4, Glyphs.SKIN)
+		"funeral":  # a white flower
+			p.pl([12, 12, 12.5, 18, 11, 22], Glyphs.LEAF, 2.0)
+			for q in 5:
+				var a := q * TAU / 5.0 - PI * 0.5
+				p.db(12 + cos(a) * 4.2, 9.5 + sin(a) * 4.2, 2.9, white)
+			p.d(12, 9.5, 2.2, gold)

@@ -2917,7 +2917,8 @@ func _ill(u: Unit, dt: float) -> void:
 			u.ill = t if first else minf(u.ill, t)
 			u.state = "ill_go"
 
-## Is this villager free of work today (a festival)? Then they do as at leisure although it is their shift. Overridden by the
-## festival stage; asked in _villager (going to work, staying at it, the hunters), _at_leisure and Kin._school.
-func on_holiday(_u: Unit) -> bool:
-	return false
+# ---------- feast days ----------
+
+## True while a villager's community keeps its feast: they do not go to work, and spend the day as in their free time.
+func on_holiday(u: Unit) -> bool:
+	return g.fest != null and g.fest.off_work(u)
