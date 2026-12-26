@@ -417,6 +417,8 @@ static func doing(u: Agents.Unit) -> String:
 		return "do_sick"
 	if u.walking:
 		return "do_work"
+	if u.led and u.seat != "" and u.anim != "eat":
+		return "do_rest"
 	match u.state:
 		"to_work", "work_walk", "to_tree", "pickup": return "do_to_work"
 		"home": return "do_home"

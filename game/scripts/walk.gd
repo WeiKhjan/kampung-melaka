@@ -442,7 +442,7 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 		u.seat = _seat[3]
 	match act:
 		"sit":
-			u.anim = ["listen", "look_up", "drink", "listen"][int(act_t / 6.0) % 4]
+			u.anim = ["idle", "look_up", "idle", "listen" if _near_person() != null else "idle"][int(act_t / 6.0) % 4]
 		"eat":
 			u.anim = "eat"
 			if act_t > 14.0:
@@ -557,7 +557,11 @@ func _do(what: String) -> void:
 			if _cat != null:
 				_cat.held = true
 				_seat = []
-				u.node.rotation.y = a.yaw(_cat.pos - u.pos)
+				var back := _cat.pos + Vector2(-0.17, -0.17)   # on the far side of the cat, so that it can be seen
+				if stand(back, u.lift) >= 0.0:
+					_seat = [back, u.lift, _cat.pos - back, ""]
+				else:
+					u.node.rotation.y = a.yaw(_cat.pos - u.pos)
 				act = "pet"
 				act_t = 0.0
 	_acts_key = "-"
@@ -574,7 +578,7 @@ func _actions() -> void:
 		if _near_fun():
 			l.append(["join", "fun"])
 	else:
-		if act == "sit" and _seat.size() > 6 and _seat[6] and (g.stock_of(_seat[4], "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0):
+		if act == "sit" and _seat.size() > 6 and _seat[6] and (_seat[4] as Game.Bld).active > 0 and (g.stock_of(_seat[4], "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0):
 			l.append(["eat", "food"])
 		if act != "pet":
 			l.append(["stand", "up"])

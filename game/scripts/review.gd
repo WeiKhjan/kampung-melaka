@@ -221,7 +221,7 @@ static func film(m: Node, who: String) -> void:
 	if m.arg("steps") != "":
 		w.walk()
 		w._glide = false
-		steps = Array(m.arg("steps").split(";"))
+		steps = Array(m.arg("steps").split("_"))
 	var n := int(m.arg("n", "8"))
 	var cols := int(m.arg("cols", str(n)))
 	var cell := int(m.arg("cell", "240"))
@@ -234,7 +234,29 @@ static func film(m: Node, who: String) -> void:
 		while wait > 0.0:
 			while left <= 0.0 and not steps.is_empty():
 				var s: String = steps.pop_front()
-				if ":" in s:
+				if s.begins_with("to="):   # set down before a building, beside somebody, or by a cat
+					var at := s.substr(3)
+					if at == "friend":
+						for f: Agents.Unit in g.agents.folk:
+							if f != u and f.node.visible and f.state in ["idle", "chat", "rest", "stroll", "to_work"]:
+								u.pos = f.pos + Vector2(0.5, 0.1)
+								break
+					elif at == "cat":
+						for p: Kin.Pet in g.agents.kith.pets:
+							if p.cat:
+								u.pos = p.pos + Vector2(0.3, 0.2)
+								break
+					else:
+						for b in g.blds:
+							if b.id == at:
+								u.pos = g.door(b)
+								if s.contains("jeti"):
+									u.pos = g.agents._world(b, 1.2, 1.9)
+									u.lift = 0.26
+								break
+					m.rig.target = Vector3(u.pos.x, 0, u.pos.y)
+					left = 0.3
+				elif ":" in s:
 					w.auto = Vector2(float(s.get_slice(",", 0)), float(s.get_slice(":", 0).get_slice(",", 1)))
 					left = float(s.get_slice(":", 1))
 				else:
@@ -415,3 +437,55 @@ static func check_fields(m: Node) -> void:
 				var key: String = u.state + " " + b.id
 				seen[key] = int(seen.get(key, 0)) + 1
 	print("samples of people crossing a building that is not theirs: ", seen)
+
+## --check=save: names, households and children survive a save and a load; a save from before they were written loads too.
+## (Writes the save file: run it with XDG_DATA_HOME set to an empty folder.)
+static func check_save(m: Node) -> void:
+	var g: Game = m.game
+	g.SAVE_OFF = false
+	g.settled = true
+	var a := g.agents
+	var who := func() -> Array:
+		var l: Array = []
+		for u: Agents.Unit in a.folk:
+			l.append("%s|%s|%s|%d|%d|%s" % [u.comm, u.fem, a.name_of(u), u.variant, u.hh, u.work.id if u.work != null else "-"])
+		var kids := 0
+		for u: Agents.Unit in a.kin:
+			l.append("kin %s|%s|%s|%d" % [u.comm, u.fem, a.name_of(u), u.age])
+			kids += 1
+		l.sort()
+		return l
+	var was: Array = who.call()
+	g.save_game()
+	var empty := func() -> void:   # as when the game starts
+		for b in g.blds.duplicate():
+			if b.node != null:
+				b.node.queue_free()
+		g.blds.clear()
+		g.occ.clear()
+		a.clear_all()
+		a.folk.clear()
+	empty.call()
+	print("load: ", g.load_game())
+	await m.get_tree().create_timer(2.0).timeout
+	var now: Array = who.call()
+	var same := 0
+	for s: String in was:
+		if s in now:
+			same += 1
+	print("people before %d, after %d, the same %d" % [was.size(), now.size(), same])
+	if same < was.size():
+		for s: String in was:
+			if not (s in now):
+				print("  lost ", s)
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Game.SAVE_PATH))
+	print("size of folk+kin in the save: ", JSON.stringify(d["folk"]).length() + JSON.stringify(d["kin"]).length(), " of ", JSON.stringify(d).length())
+	d.erase("folk")
+	d.erase("kin")
+	var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	empty.call()
+	print("load an older save: ", g.load_game())
+	await m.get_tree().create_timer(2.0).timeout
+	print("people now ", who.call().size(), ", e.g. ", who.call()[0])

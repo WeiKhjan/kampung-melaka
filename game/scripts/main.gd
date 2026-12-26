@@ -138,6 +138,10 @@ func _ready() -> void:
 			await Review.check_fields(self)
 			get_tree().quit()
 			return
+		if arg("check") == "save":
+			await Review.check_save(self)
+			get_tree().quit()
+			return
 		if arg("check") == "director":
 			await Review.check_director(self)
 			get_tree().quit()
