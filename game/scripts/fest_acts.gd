@@ -159,12 +159,26 @@ class March extends Festival.Act:
 				bd = d
 				best = cum[k]
 		return best
+	## Joined midway: where, between a tenth and three quarters of the way, the whole line can best be seen.
+	func _open_stretch(from: float) -> float:
+		var best := lerpf(from, length, 0.35)
+		var bh := 1e9
+		for k in 14:
+			var q := lerpf(from, length, 0.1 + 0.05 * k)
+			var h := 0.0
+			for j in 5:
+				var p := at(q - troop * j * 0.25)
+				h += f.hidden(floori(p.x), floori(p.y)) * (1.5 if j == 0 else 1.0)
+			if h < bh - 0.01:
+				bh = h
+				best = q
+		return best
 	func start(snap: bool) -> void:
 		for r: Dictionary in rows:
 			troop = maxf(troop, r["back"])
 		s = minf(troop, length * 0.8)
 		if snap:
-			s = lerpf(s, length, 0.35)
+			s = _open_stretch(s)
 		mid = Vector3(at(s).x, 0, at(s).y)
 		for h: Array in halts:
 			h[0] = nearest(h[0]) if h[0] is Vector2 else float(h[0])
@@ -291,9 +305,9 @@ class LionMarch extends March:
 		for k in lions.size():
 			f.add_child(lions[k])
 			props.append(lions[k])
-			riders.append([lions[k], 0.15, -0.28 if k == 0 and lions.size() > 1 else (0.28 if k == 1 else 0.0), 0.0, 0.0])
+			riders.append([lions[k], 0.15, -0.42 if k == 0 and lions.size() > 1 else (0.42 if k == 1 else 0.0), 0.0, 0.0])
 		var cart := f.prop(self, ModelsFest.mesh("lion_drum"), at(0))
-		riders.append([cart, 1.55, 0.0, -PI * 0.5, 0.0])
+		riders.append([cart, 1.75, 0.0, -PI * 0.5, 0.0])
 		super.start(snap)
 	func tick(dt: float) -> void:
 		var was := s
@@ -343,8 +357,8 @@ class LionShow extends Scene:
 			var a2 := a + 0.05
 			var q := Vector2(2.0 + 0.62 * sin(a2), 2.95 + 0.42 * sin(a2) * cos(a2) * 1.6 + (0.12 if k == 0 else -0.12))
 			if lions.size() > 1:
-				p = Vector2(1.45 + k * 1.1 + 0.26 * sin(t * 0.5 + k * 1.6), 2.95 + 0.2 * cos(t * 0.5 + k * 1.6))
-				q = Vector2(1.45 + k * 1.1, 4.4)
+				p = Vector2(1.4 + k * 1.2 + 0.2 * sin(t * 0.5 + k * 1.6), 2.95 + 0.2 * cos(t * 0.5 + k * 1.6))
+				q = Vector2(1.4 + k * 1.2, 4.4)
 			var w := v.at(p.x, p.y)
 			var w2 := v.at(q.x, q.y)
 			l.position = Vector3(w.x, y, w.y)
@@ -761,9 +775,9 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			if eve:
 				return [[0.47, 0.6, func() -> Festival.Act: return open_houses(f, c, "feast_cny", 2, 8), "main"],
 					[0.55, 0.62, func() -> Festival.Act: return crackers(f, c), "crack"]]
-			return [[-0.03, 0.1, func() -> Festival.Act: return worship(f, "cina", 16), "main"],
-				[0.1, 0.2, func() -> Festival.Act: return open_houses(f, c, "feast_cny", 2, 4, elder_pairs(c, 2, "ang_pow")), "home"],
-				[0.11, 0.44, func() -> Festival.Act: return lion_round(f), "main"],
+			return [[-0.03, 0.08, func() -> Festival.Act: return worship(f, "cina", 16), "main"],
+				[0.08, 0.155, func() -> Festival.Act: return open_houses(f, c, "feast_cny", 2, 4, elder_pairs(c, 2, "ang_pow")), "main"],
+				[0.16, 0.44, func() -> Festival.Act: return lion_round(f), "main"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, h, ["feast_cny", "feast_cny"], c, 16), "main"],
 				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["erhu", "flute"])), "band"],
 				[0.5, 0.62, func() -> Festival.Act: return children(f, c, "sparkler", 6), "kids"],
@@ -900,6 +914,12 @@ static func crackers(f: Festival, c: Array) -> Festival.Act:
 		list.append(a)
 	return many(list)
 
+## The lion holds two grown men: it has to be bigger than one.
+static func big_lion(k: int) -> LionDance:
+	var l := LionDance.make(k)
+	l.scale = Vector3.ONE * 1.5
+	return l
+
 static func lion_round(f: Festival) -> Festival.Act:
 	var c := ["cina"]
 	if f.hour() > 0.34:
@@ -915,8 +935,8 @@ static func lion_round(f: Festival) -> Festival.Act:
 	a.pace = 0.5
 	a.setup_line(f.route(stops))
 	for k in (1 if Prefs.low else 2):
-		a.lions.append(LionDance.make(k))
-	a.rows = [r(1.98, 0.0, "drum_push", "drum_lion", {"fem": 0}), r(1.45, 0.55, "cymbals_w", "cymbals", {"fem": 0}), r(1.45, -0.55, "gong_w", "gong_beat"), r(0.75, 0.45, "buddha_w", "buddha_tease", {"who": "kin", "fem": 0}),
+		a.lions.append(big_lion(k))
+	a.rows = [r(2.18, 0.0, "drum_push", "drum_lion", {"fem": 0}), r(1.65, 0.55, "cymbals_w", "cymbals", {"fem": 0}), r(1.65, -0.55, "gong_w", "gong_beat"), r(-0.75, 0.1, "buddha_w", "buddha_tease", {"who": "kin", "fem": 0}),
 		r(2.4, 0.2, "walk", "clap", {"who": "kid"}), r(2.55, -0.2, "walk", "cheer", {"who": "kid"}), r(2.85, 0.1, "walk", "watch", {"who": "kid"}), r(3.1, -0.25, "stroll", "clap"), r(3.3, 0.25, "stroll", "watch"), r(3.6, 0.0, "stroll", "clap")]
 	for k in mini(3, hs.size()):
 		var w := hs[k].at(1.0, 2.9)
@@ -934,7 +954,7 @@ static func lions_at_hall(f: Festival, n := 2) -> Festival.Act:
 	a.v = v
 	a.comms = ["cina"]
 	for k in (1 if Prefs.low else n):
-		a.lions.append(LionDance.make(k))
+		a.lions.append(big_lion(k))
 	a.things = [[ModelsFest.mesh("lion_drum"), 0.95, 3.35, 0.0, y], [ModelsFest.mesh("cai_qing"), 3.1, 3.5, -0.5, y]]
 	a.marks = [m(0.53, 3.35, RIGHT, "drum_lion", {"y": y + 0.11, "fem": 0}), m(0.95, 3.93, RIGHT + 0.4, "cymbals", {"y": y}), m(0.95, 2.76, RIGHT - 0.2, "gong_beat", {"y": y}), m(2.75, 3.62, LEFT, "buddha_tease", {"y": y, "who": "kin", "fem": 0})]
 	a.marks.append_array(onlookers(v, 13, "own", 4))

@@ -394,7 +394,7 @@ func _process(dt: float) -> void:
 	if snap_for > 0:
 		snap_for -= 1
 	if _look:   # review: --look=1 keeps the camera on the scene and lists what is on
-		if Engine.get_process_frames() % 60 == 0:
+		if Engine.get_process_frames() % 20 == 0:
 			for a in acts:
 				var c := {}
 				for p in a.parts:
@@ -603,13 +603,24 @@ func free_at(p: Vector2) -> bool:
 	return g.terrain.walkable(t.x, t.y) and not g.is_solid(t) and not g.is_tree(t.x, t.y) and g.terrain.tile(t.x, t.y) != Terrain.WATER and g.terrain.tile(t.x, t.y) != Terrain.JUNGLE and not (g.occ.has(t) and g.occ[t].id == "sawah")
 
 ## How much a tile is hidden from the camera, which looks from +x +z: buildings and trees stand in the line of sight.
-func hidden(i: int, j: int) -> float:
+func hidden(i: int, j: int, solemn := false) -> float:
 	var h := 0.0
+	for id: String in (["kubur", "kubur_cina"] if not solemn else []):   # no merry-making at the gate of a burial ground
+		var b := g.find(id)
+		if b != null and Rect2(b.i - 2, b.j - 2, b.w() + 4, b.d() + 4).has_point(Vector2(i + 0.5, j + 0.5)):
+			h += 3.0
+	var ist := g.find("istana")
+	if ist != null and g.door(ist).distance_to(Vector2(i + 0.5, j + 0.5)) < 3.0:
+		h += 1.2   # the way in and out of the palace is kept clear
 	for k in range(1, 5):
 		for q: Vector2i in [Vector2i(k, k), Vector2i(k + 1, k), Vector2i(k, k + 1)]:
 			var t := Vector2i(i, j) + q
 			if (g.occ.has(t) and g.is_solid(t) and not (g.occ[t].id in ["taman", "perigi", "pelita", "kubur", "kebun", "ladang"])) or g.terrain.tile(t.x, t.y) == Terrain.JUNGLE:
 				h += [0.0, 1.0, 0.8, 0.5, 0.2][k] * (1.0 if q.x == q.y else 0.4)
+			elif g.terrain.tile(t.x, t.y) == Terrain.ROCK:
+				h += [0.0, 1.2, 1.0, 0.7, 0.3][k]
+			elif g.terrain.tile(t.x, t.y) == Terrain.SAND:
+				h += 0.12   # now and then a palm
 	return h
 
 ## The free ground of w x d tiles nearest to a point, or as nearly free as there is.
@@ -661,7 +672,7 @@ func bank(near: Vector2) -> Array:
 					for s in [-1, 1]:
 						if not free_at(Vector2(i + side.x * s + 0.5, j + side.y * s + 0.5)):
 							room += 3.0
-					var dd := Vector2(i, j).distance_to(near) + room + (1.5 if q.x + q.y < 0 else 0.0)
+					var dd := Vector2(i, j).distance_to(near) + room + hidden(i, j) * 2.0
 					if dd < bs:
 						bs = dd
 						best = [Vector2(i + 0.5, j + 0.5), Vector2(q)]
@@ -694,6 +705,8 @@ func yards(comms: Array) -> Array[Venue]:
 	for b in hs:
 		if out.size() >= 3:
 			break
+		if b.id == "istana" and hs.size() > 1:
+			continue   # those who lodge at the palace do not keep open house at its gate
 		var dr := g.door(b)
 		var best := Vector2i(-1, -1)
 		var bs := 9.0
@@ -723,6 +736,30 @@ func yards(comms: Array) -> Array[Venue]:
 	_venue[key] = out
 	return out
 
+## The kampung's path grid, weighed anew for processions: they keep to where they can be seen and have room.
+func _walk_grid() -> AStarGrid2D:
+	if _venue.has("grid"):
+		return _venue["grid"]
+	var a := AStarGrid2D.new()
+	a.region = g.grid.region
+	a.cell_size = g.grid.cell_size
+	a.offset = g.grid.offset
+	a.diagonal_mode = g.grid.diagonal_mode
+	a.update()
+	for j in Terrain.N:
+		for i in Terrain.N:
+			var t := Vector2i(i, j)
+			if g.grid.is_point_solid(t):
+				a.set_point_solid(t)
+				continue
+			var w := 1.0 + hidden(i, j) * 1.2
+			for q: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if g.is_solid(t + q):
+					w += 0.4
+			a.set_point_weight_scale(t, w)
+	_venue["grid"] = a
+	return a
+
 ## A walking route through places: a smoothed line along the kampung's paths.
 func route(stops: Array) -> PackedVector2Array:
 	var raw := PackedVector2Array()
@@ -731,10 +768,11 @@ func route(stops: Array) -> PackedVector2Array:
 		var b := Vector2i(floori(stops[k + 1].x), floori(stops[k + 1].y))
 		if raw.is_empty():
 			raw.append(stops[k])
-		if a == b or g.grid.is_point_solid(a) or g.grid.is_point_solid(b):
+		var grid := _walk_grid()
+		if a == b or grid.is_point_solid(a) or grid.is_point_solid(b):
 			raw.append(stops[k + 1])
 			continue
-		var pts := g.grid.get_point_path(a, b)
+		var pts := grid.get_point_path(a, b)
 		for q in range(1, pts.size()):
 			if pts[q].distance_to(raw[raw.size() - 1]) > 0.3:
 				raw.append(pts[q])

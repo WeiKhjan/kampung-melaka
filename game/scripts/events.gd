@@ -236,10 +236,10 @@ static func _with(a: Dictionary, b: Dictionary) -> Dictionary:
 
 func cradle() -> Festival.Act:
 	var c: String = now["comm"]
-	var b := _bride()
-	if b == null:
+	var ys := f.yards([c])
+	if ys.is_empty():
 		return null
-	var v := f.of(b)
+	var v := ys[g.day % ys.size()]
 	var x := v.w * 0.5
 	var z := v.d + 0.5
 	return FestActs.scene(f, v, [c], [FestActs.m(x, z, 0.0, "cradle", {"fem": 1, "own": true}), FestActs.m(x - 0.6, z + 0.35, 0.9, "carry", {"who": "guest", "it": {"both": "offer_tray"}}), FestActs.m(x + 0.6, z + 0.35, -0.9, "carry", {"who": "any", "it": {"both": "offer_tray"}}),
@@ -253,11 +253,19 @@ func _ground(c: String) -> Array:
 	var b := g.find(id) if id != "" else null
 	if b != null:
 		var v := f.of(b)
-		for side: float in [v.w + 0.42, -0.42]:
+		var best := Vector2.INF
+		var bh := 1e9
+		for q: Vector2 in [Vector2(v.w + 0.5, 0.0), Vector2(-0.5, 0.0)]:
 			for k in 6:
-				var p := v.at(side, 0.4 + k * 0.52)
-				if f.free_at(p) and not _taken(p):
-					return [v, p, v.rot, g.door(b)]
+				var p := v.at(q.x, 0.4 + k * 0.55)
+				var front := v.at(q.x, 1.3 + k * 0.55)
+				if f.free_at(p) and f.free_at(front) and not _taken(p):
+					var h := f.hidden(floori(p.x), floori(p.y), true) + f.hidden(floori(front.x), floori(front.y), true) + k * 0.05
+					if h < bh:
+						bh = h
+						best = p
+		if best != Vector2.INF:
+			return [v, best, v.rot, g.door(b)]
 		return [v, v.at(v.w * 0.5 + 0.5, v.d + 0.45), v.rot, g.door(b)]
 	if c == "india":
 		var bk := f.bank(f.gate_of("kuil"))
