@@ -32,6 +32,17 @@ class Unit:
 	var origin := Vector2.ZERO
 	var repath := 0.0
 	var variant := 0
+	var slot := 0             # which work spot at the building is theirs
+	var bout := 0
+	var perch := 0.0          # height of the work spot (a jetty deck, a shop floor)
+	var face := Vector2.ZERO  # which way to look while working
+	var cargo := ""           # the kind of goods being carried
+	var src: Game.Bld         # the site the load came from
+	var dst: Game.Bld          # where the goods in hand (or about to be picked up) are going
+	var want := 0.0            # amount to pick up at `src` while walking there (state "pickup")
+	var tree := Vector2i(-1, -1)
+	var mate: Unit            # whoever they stopped to chat with
+	var tool := false
 
 var g: Game
 var folk: Array[Unit] = []       # villagers (workers, hunters, idlers)
@@ -52,7 +63,11 @@ var rally_t := 0.0
 var _beast_t := 2.0
 var _shot_mesh: Mesh
 
-const MAX_FOLK := 36
+const MAX_FOLK := 96
+static var HEADLESS := DisplayServer.get_name() == "headless"
+var _zz_t := 3.0
+var off_hours := false   # true in the evening and at night: nobody is at work
+var _cargo := {}
 
 func _ready() -> void:
 	var b := MB.new()
@@ -99,10 +114,13 @@ func _reskin(u: Unit, kind: String) -> void:
 	if u.kind == kind:
 		return
 	var rot := u.node.rotation.y
+	var vis := u.node.visible
 	u.node.queue_free()
 	u.kind = kind
+	u.tool = false
 	u.node = Chars.make(kind, u.variant)
 	u.node.rotation.y = rot
+	u.node.visible = vis
 	add_child(u.node)
 	_place(u)
 
@@ -110,6 +128,7 @@ func _place(u: Unit) -> void:
 	u.node.position = Vector3(u.pos.x, g.terrain.walk_y(u.pos.x, u.pos.y) + u.lift, u.pos.y)
 
 ## Match the walking population to the game state: jobs, homes, warriors and heroes.
+## Every villager is one person with one job (or none) and one bed; they keep both for as long as they can.
 func sync() -> void:
 	var want := mini(maxi(0, g.pop - g.troops), MAX_FOLK)
 	var ist := g.find("istana")
@@ -118,44 +137,79 @@ func sync() -> void:
 		var u := _unit("petani" if folk.size() % 2 == 0 else "petani_f", "villager", spawn + Vector2(randf_range(-1, 1), randf_range(0, 1)), folk.size() % 3)
 		folk.append(u)
 	while folk.size() > want:
-		var u: Unit = folk.pop_back()
+		# whoever leaves is someone without a job, and without a bed, if there is such a person
+		var pick := folk.size() - 1
+		var best := -1
+		for k in folk.size():
+			var sc := (2 if folk[k].work == null else 0) + (1 if folk[k].home == null else 0)
+			if sc > best:
+				best = sc
+				pick = k
+		var u := folk[pick]
+		_drop_load(u)
+		folk.remove_at(pick)
 		u.node.queue_free()
-	# jobs: keep workers where they are when possible
+	# jobs: workers stay where they are when possible; the nearest idle villager takes each open place
 	var need := {}
 	for b in g.blds:
 		if b.workers > 0:
 			need[b] = b.workers
 	var idle: Array[Unit] = []
 	for u in folk:
-		if u.work != null and need.has(u.work) and int(need[u.work]) > 0:
+		if u.work != null and int(need.get(u.work, 0)) > 0:
 			need[u.work] = int(need[u.work]) - 1
 		else:
 			if u.work != null:
-				u.state = "idle"
-				u.foe = null
-			u.work = null
+				_quit(u)
 			idle.append(u)
 	for b: Game.Bld in need:
+		var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 		for k in int(need[b]):
 			if idle.is_empty():
 				break
-			var u: Unit = idle.pop_back()
+			var pick := 0
+			for q in idle.size():
+				if idle[q].pos.distance_squared_to(c) < idle[pick].pos.distance_squared_to(c):
+					pick = q
+			var u: Unit = idle[pick]
+			idle.remove_at(pick)
 			u.work = b
-			u.state = "idle"
-			u.timer = 0.0
+			u.mate = null
+			if u.state != "sleep" and u.state != "home":
+				u.state = "idle"
+				u.timer = 0.0
 			var job: String = D.B[b.id].get("job", "petani")
 			if job == "nyonya" and u.variant == 1:
 				job = "baba"
 			_reskin(u, job)
 	for u in idle:
 		_reskin(u, "petani" if u.variant != 1 else "petani_f")
-	# homes
-	var houses: Array[Game.Bld] = []
+	var taken := {}
+	for u in folk:
+		if u.work != null:
+			u.slot = int(taken.get(u.work, 0))
+			taken[u.work] = u.slot + 1
+	# homes: residents keep their bed; newcomers and the evicted take the free ones; the rest are homeless
+	var free := {}
 	for b in g.blds:
-		if b.id == "rumah":
-			houses.append(b)
-	for k in folk.size():
-		folk[k].home = houses[k % houses.size()] if not houses.is_empty() else null
+		if b.res > 0:
+			free[b] = b.res
+	var roofless: Array[Unit] = []
+	for u in folk:
+		if u.home != null and int(free.get(u.home, 0)) > 0:
+			free[u.home] = int(free[u.home]) - 1
+		else:
+			if u.home != null:
+				u.home = null
+				_rouse(u)
+			roofless.append(u)
+	for b: Game.Bld in free:
+		for k in int(free[b]):
+			if roofless.is_empty():
+				break
+			var u: Unit = roofless.pop_back()
+			u.home = b
+			_rouse(u)
 	# warriors
 	var gel := g.find("gelanggang")
 	while guards.size() < g.troops and gel != null:
@@ -221,6 +275,8 @@ func step(u: Unit, dt: float) -> bool:
 	var d := tgt - u.pos
 	var dist := d.length()
 	var mv := u.speed * dt
+	if not u.animal and u.role != "lanun":
+		mv *= g.speed_at(u.pos)   # people walk faster on a path
 	if dist <= mv:
 		u.pos = tgt
 		u.pi += 1
@@ -240,7 +296,7 @@ func _rand_in(b: Game.Bld, m := 0.5) -> Vector2:
 func _jungle_near(p: Vector2, r: int) -> Vector2:
 	for k in 30:
 		var t := _tile(p) + Vector2i(randi_range(-r, r), randi_range(-r, r))
-		if g.terrain.tile(t.x, t.y) == Terrain.JUNGLE and not g.occ.has(t):
+		if g.terrain.tile(t.x, t.y) == Terrain.JUNGLE and not g.occ.has(t) and not g.is_cleared(t.x, t.y):
 			return Vector2(t.x + 0.5, t.y + 0.5)
 	return p
 
@@ -259,12 +315,20 @@ func _nearest_jungle(p: Vector2) -> Vector2:
 
 # ---------- per-frame ----------
 
-func _process(dt: float) -> void:
-	dt = minf(dt, 0.1)
-	var night := g.sky.is_night()
+## One step of everyone who moves; called by Game right after its own step, so both always see the same time.
+func tick(dt: float) -> void:
+	var night := g.sky.is_night()        # for heroes, guards and beasts
+	var ph := g.phase()                  # the villagers' own day: work, evening, sleep
+	var asleep := ph == "sleep"
+	off_hours = ph != "work"
 	rally_t -= dt
+	for b in g.blds:
+		b.active = 0   # counted afresh below: who is at their post this frame
+	_zz(dt, asleep)
 	for u in folk:
-		_villager(u, dt, night)
+		if asleep and u.state == "sleep" and u.home != null:
+			continue   # indoors and asleep
+		_villager(u, dt, asleep)
 		_animate(u, dt)
 	for u in heroes:
 		_hero(u, dt, night)
@@ -287,116 +351,472 @@ func _animate(u: Unit, dt: float) -> void:
 		if u.pi < u.path.size() and not u.dead:
 			moving = u.speed
 		Chars.pose_animal(u.node, moving, u.at)
-	else:
+	elif not HEADLESS and u.node.visible:
 		Chars.pose(u.node, u.anim, u.at)
+		_dress(u)
 	_place(u)
+
+## What is in the villager's hands: the goods being carried, or a parang while felling trees.
+func _dress(u: Unit) -> void:
+	if u.role != "villager":
+		return
+	var rg = u.node.get_meta("rig")
+	if u.anim == "carry" and u.cargo != "" and rg.cargo != null:
+		var m := _cargo_mesh(u.cargo)
+		if rg.cargo.mesh != m:
+			rg.cargo.mesh = m
+	var chopping := u.state == "chop"
+	if chopping:
+		var m := Chars.item_mesh("parang")
+		if rg.item.mesh != m:
+			rg.item.mesh = m
+		u.tool = true
+	elif u.tool:
+		u.tool = false
+		rg.item.mesh = Chars.item_mesh(rg.shown) if rg.shown != "" else null
+
+func _cargo_mesh(r: String) -> Mesh:
+	if _cargo.has(r):
+		return _cargo[r]
+	var m: Mesh
+	match r:
+		"kayu": m = Chars.item_mesh("load_wood")
+		"daging": m = Chars.item_mesh("load_meat")
+		"padi": m = Chars.item_mesh("load_padi")
+		_:
+			var b := MB.new()
+			if r == "timah":   # a tray of tin ingots
+				b.box(0.2, 0.014, 0.14, 0, -0.02, 0, Color(0.5, 0.36, 0.24), MB.WOOD)
+				for k in 5:
+					b.box(0.052, 0.03, 0.105, -0.062 + (k % 3) * 0.062 + (0.03 if k >= 3 else 0.0), 0.0 + (0.032 if k >= 3 else 0.0), 0, Color(0.74, 0.77, 0.82), MB.GOLD)
+			else:   # a basket: fish, spices or coin
+				var cane := Color(0.78, 0.62, 0.38)
+				b.lathe(PackedVector2Array([Vector2(0.06, -0.04), Vector2(0.092, -0.015), Vector2(0.105, 0.012), Vector2(0.096, 0.012)]), 0, 0, 0, cane, MB.WEAVE, 12)
+				b.torus(0.102, 0.007, 0, 0.012, 0, cane.darkened(0.25), MB.COL, 11, 3)
+				var fill: Color = {"ikan": Color(0.66, 0.76, 0.86), "rempah": Color(0.72, 0.2, 0.12), "emas": Color(0.98, 0.8, 0.25)}.get(r, Color(0.9, 0.8, 0.5))
+				b.sph(0.09, 0, 0.012, 0, fill, MB.GOLD if r == "emas" else MB.COL, Vector3(1, 0.5, 1), 9, 4)
+				if r == "ikan":
+					for k in 3:
+						b.sph(0.045, -0.04 + k * 0.04, 0.05, 0.02 - k * 0.02, Color(0.8, 0.86, 0.92), MB.COL, Vector3(1.6, 0.5, 0.6), 7, 4)
+			m = b.build()
+	_cargo[r] = m
+	return m
+
+# ---------- villagers: work by day, home at night ----------
 
 func _villager(u: Unit, dt: float, night: bool) -> void:
 	u.timer -= dt
-	if u.work != null and u.work.id == "pemburu" and not night:
-		u.node.visible = true
-		_hunter(u, dt, u.work)
+	var b := u.work
+	# whoever is carrying goods finishes the delivery first, even at dusk
+	if u.state == "haul":
+		u.anim = "carry"
+		if step(u, dt):
+			_unload(u)
 		return
-	if night and u.home != null:
+	# on the way to collect goods for a carrying job (see job())
+	if u.state == "pickup":
+		u.anim = "walk"
+		if night or u.src == null or u.dst == null or not g.blds.has(u.src) or not g.blds.has(u.dst):
+			_unload(u)   # nothing in hand yet: the job is simply dropped
+		elif step(u, dt):
+			var got := g.pickup(u.src, u.cargo, u.want)
+			if got > 0.0:
+				_carry(u, u.src, u.cargo, got, u.dst)
+			else:
+				_unload(u)
+		return
+	if b != null and b.id == "pemburu" and (not off_hours or u.state == "fetch" or u.state == "bring"):
+		u.node.visible = true
+		_hunter(u, dt, b)
+		return
+	if night:
 		if u.state != "home" and u.state != "sleep":
 			u.state = "home"
 			u.lift = 0.0
-			go(u, g.door(u.home))
+			u.speed = D.WALK
+			u.mate = null
+			go(u, _bed(u))
 		if u.state == "home":
 			u.anim = "walk"
 			if step(u, dt):
 				u.state = "sleep"
-				u.node.visible = false
+				u.node.visible = u.home == null   # the homeless sleep in the open by the palace
+		else:
+			u.anim = "sit"
 		return
 	if u.state == "sleep" or u.state == "home":
 		u.node.visible = true
 		u.state = "idle"
 		u.timer = randf_range(0.0, 3.0)
+	if b == null:
+		_idler(u, dt)
+	elif off_hours:
+		_leisure(u, dt)
+	elif D.B[b.id].get("fell", false):
+		_woodcutter(u, dt, b)
+	else:
+		_worker(u, dt, b)
+
+## Evening: work is over and it is not yet bedtime (D.WORK_END .. D.SLEEP_AT). For now everyone strolls, chats and
+## rests around the kampung like the idle do — this is the place to send them to a warung or the night bazaar.
+func _leisure(u: Unit, dt: float) -> void:
+	if not (u.state in ["idle", "stroll", "chat", "rest"]):
+		u.state = "idle"
+		u.timer = randf_range(0.0, 2.5)
+		u.lift = 0.0
+		u.speed = D.WALK
+		u.foe = null
+		u.mate = null
+	_idler(u, dt)
+
+## Where a villager spends the night: the door of their house, or a spot before the palace.
+func _bed(u: Unit) -> Vector2:
+	if u.home != null:
+		return g.door(u.home)
+	var ist := g.find("istana")
+	var p := g.door(ist) if ist != null else u.pos
+	return p + Vector2(randf_range(-1.6, 1.6), randf_range(0.2, 1.0))
+
+## Wake someone whose bed has changed in the middle of the night so that they walk to the new one.
+func _rouse(u: Unit) -> void:
+	if u.state == "sleep" or u.state == "home":
+		u.state = "idle"
+		u.timer = 0.0
+		u.node.visible = true
+
+## Leaving a job: anything in their arms goes straight into storage.
+func _quit(u: Unit) -> void:
+	_drop_load(u)
+	u.work = null
+	u.foe = null
+	u.speed = D.WALK
+	u.lift = 0.0
+	if u.state != "sleep" and u.state != "home":
+		u.state = "idle"
+		u.timer = 0.0
+
+func _drop_load(u: Unit) -> void:
+	if u.loot > 0.0:
+		var r := u.cargo if u.cargo != "" else "daging"
+		g.dropoff(u.src if u.src != null and g.blds.has(u.src) else null, u.dst, r, u.loot, Vector3(u.pos.x, 1.0, u.pos.y))
+	u.loot = 0.0
+	u.want = 0.0
+	u.cargo = ""
+	u.src = null
+	u.dst = null
+
+func _unload(u: Unit) -> void:
+	_drop_load(u)
+	u.state = "idle"
+	u.timer = randf_range(0.2, 0.8)
+
+## Pick up a finished batch from the site's stock and set off for the drop-off. False if there is nothing to take
+## or the stores have no room for it.
+func _take_load(u: Unit, b: Game.Bld) -> bool:
+	var q := g.batch(b)
+	if q <= 0.0 or g.stock_of(b) < q - 0.01:
+		return false
+	var r := g.out_res(b)
+	if r != "emas" and float(g.res[r]) >= g.cap - 0.5:
+		return false
+	var drop := b.drop if b.drop != null and g.blds.has(b.drop) else g.drop_for(u.pos, r)
+	if drop == null:
+		return false
+	return job(u, b, drop, r, q, true)
+
+## A carrying job, the same for every kind of trip: take `n` of resource `r` at building `from` and bring it to
+## building `to`. `from` and `to` may be any building: a store (palace, granary) stands for the town's stores, any
+## other building for its own stock. With `at_hand` the villager is already standing at `from` and loads at once;
+## otherwise they first walk to its door (state "pickup"), then carry (state "haul"). False if there is nothing to take.
+func job(u: Unit, from: Game.Bld, to: Game.Bld, r: String, n: float, at_hand := false) -> bool:
+	if from == null or to == null or n <= 0.0:
+		return false
+	if at_hand:
+		var got := g.pickup(from, r, n)
+		if got <= 0.0:
+			return false
+		_carry(u, from, r, got, to)
+		return true
+	u.src = from
+	u.dst = to
+	u.cargo = r
+	u.want = n
+	u.loot = 0.0
+	u.state = "pickup"
+	u.lift = 0.0
+	u.speed = D.WALK
+	go(u, g.door(from) + Vector2(randf_range(-0.2, 0.2), randf_range(0.0, 0.2)))
+	return true
+
+## Goods in the arms, on the way to a building's door.
+func _carry(u: Unit, from: Game.Bld, r: String, n: float, drop: Game.Bld) -> void:
+	u.loot = n
+	u.cargo = r
+	u.src = from
+	u.dst = drop
+	u.state = "haul"
+	u.lift = 0.0
+	u.speed = D.WALK
+	go(u, g.door(drop) + Vector2(randf_range(-0.25, 0.25), randf_range(-0.1, 0.2)))
+
+func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 	match u.state:
 		"idle":
 			u.anim = "idle"
 			if u.timer <= 0.0:
-				if u.work != null:
-					u.state = "to_work"
-					u.lift = 0.0
-					go(u, g.door(u.work))
-				else:
-					u.state = "stroll"
-					var b: Game.Bld = g.blds[randi() % g.blds.size()]
-					go(u, g.door(b) + Vector2(randf_range(-0.5, 0.5), randf_range(-0.3, 0.6)))
-		"stroll":
-			u.anim = "walk"
-			if step(u, dt):
-				u.state = "idle"
-				u.timer = randf_range(3.0, 9.0)
+				u.state = "to_work"
+				u.lift = 0.0
+				go(u, g.door(b))
 		"to_work":
 			u.anim = "walk"
 			if step(u, dt):
 				_begin_work(u)
-		"errand":
-			u.anim = "walk"
-			if step(u, dt):
-				u.state = "chop"
-				u.timer = randf_range(4.0, 7.0)
-		"chop":
-			u.anim = "work"
-			if u.timer <= 0.0:
-				u.state = "haul"
-				go(u, g.door(u.work))
-		"haul":
-			u.anim = "carry"
-			if step(u, dt):
-				u.state = "idle"
-				u.timer = randf_range(0.5, 2.0)
 		"work_walk":
 			u.anim = "walk"
 			if step(u, dt):
 				u.state = "work"
-				u.timer = randf_range(4.0, 8.0)
+				u.lift = u.perch
+				u.timer = randf_range(5.0, 9.0)
 		"work":
-			var b := u.work
-			if b == null:
-				u.state = "idle"
+			b.active += 1
+			if _take_load(u, b):
 				return
-			match b.id:
-				"sawah": u.anim = "harvest" if b.prog > 0.72 else "work"
-				"jeti": u.anim = "fish"
-				"kebun", "kandang": u.anim = "harvest"
-				"kedai": u.anim = "idle"
-				_: u.anim = "work"
-			if u.timer <= 0.0:
-				if b.id == "jeti" or randf() < 0.75:
-					_begin_work(u)
-				else:
-					u.state = "idle"
-					u.lift = 0.0
-					u.timer = randf_range(1.0, 3.0)
+			if u.face != Vector2.ZERO:
+				_face(u, u.face, dt)
+			if b.idle_reason != "":
+				u.anim = "idle"   # at their post with nothing to do (no ingredients, or no room for more goods)
+			else:
+				match b.id:
+					"sawah": u.anim = "harvest" if b.prog > 0.72 else "work"
+					"jeti": u.anim = "fish"
+					"kebun", "kandang": u.anim = "harvest"
+					"kedai": u.anim = "idle"
+					_: u.anim = "work"
+			if u.timer <= 0.0 and b.id != "jeti" and b.id != "kedai":
+				_begin_work(u)
+		_:
+			u.state = "idle"
+			u.timer = 0.0
+
+## Work spots, in the building's own frame (x toward +x, z toward the front), one per worker place.
+const SPOTS := {
+	"sawah": [Vector2(0.8, 0.85), Vector2(2.2, 1.4), Vector2(1.4, 2.25), Vector2(2.25, 2.35)],
+	"kebun": [Vector2(0.55, 0.55), Vector2(1.45, 1.05), Vector2(2.0, 1.55), Vector2(0.9, 1.55)],
+	"kandang": [Vector2(1.0, 1.45), Vector2(1.5, 1.0), Vector2(0.62, 1.3)],
+	"jeti": [Vector2(1.0, 2.7), Vector2(1.2, 2.15), Vector2(0.8, 1.65), Vector2(1.2, 1.3)],
+	"kedai": [Vector2(1.42, 0.75), Vector2(1.42, 2.0), Vector2(1.42, 1.4), Vector2(1.42, 2.45)],
+	"balak": [Vector2(0.6, 1.95), Vector2(1.25, 1.55), Vector2(0.4, 1.05), Vector2(1.0, 1.85)],
+	"lombong": [Vector2(0.55, 1.75), Vector2(1.5, 1.75), Vector2(1.0, 1.45), Vector2(1.8, 1.3)],
+}
+const SPOT_FACE := {
+	"kebun": [Vector2(0, -1)],
+	"jeti": [Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0), Vector2(1, 0)],
+	"kedai": [Vector2(1, 0)],
+	"lombong": [Vector2(0, -1)],
+}
+const SPOT_JITTER := {"sawah": 0.3, "kebun": 0.22, "kandang": 0.12, "lombong": 0.1, "balak": 0.08}
+const SPOT_LIFT := {"jeti": 0.26, "kedai": 0.08}
 
 func _begin_work(u: Unit) -> void:
 	var b := u.work
 	if b == null:
 		u.state = "idle"
 		return
-	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
-	var spot := g.door(b)
-	match b.id:
-		"sawah": spot = _rand_in(b, 0.5)
-		"kebun": spot = Vector2(b.i + randf_range(0.4, 2.0), b.j + [0.55, 1.05, 1.55][randi() % 3])
-		"kandang": spot = Vector2(b.i + randf_range(0.5, 1.5), b.j + randf_range(1.1, 1.6))
-		"jeti":
-			var dir := Vector2(sin(b.rot), cos(b.rot))
-			spot = c + dir * randf_range(0.5, 1.6) + Vector2(dir.y, -dir.x) * randf_range(-0.2, 0.2)
-			u.lift = 0.26
-		"kedai": spot = Vector2(b.i + 2.25, b.j + randf_range(0.4, 2.6))
-		"balak":
-			if randf() < 0.7:
-				u.state = "errand"
-				go(u, _nearest_jungle(c))
-				return
-			spot = Vector2(b.i + 1.45, b.j + 1.85)
+	u.bout += 1
+	var half := Vector2(b.w() * 0.5, b.d() * 0.5)
+	var p := Vector2(half.x, b.d() + 0.3)
+	u.face = Vector2.ZERO
+	if SPOTS.has(b.id):
+		var l: Array = SPOTS[b.id]
+		p = l[u.slot % l.size()]
+		var jit: float = SPOT_JITTER.get(b.id, 0.0)
+		p += Vector2(randf_range(-jit, jit), randf_range(-jit, jit) if b.id != "kebun" else 0.0)
+		if SPOT_FACE.has(b.id):
+			var f: Array = SPOT_FACE[b.id]
+			u.face = f[u.slot % f.size()]
+	u.perch = SPOT_LIFT.get(b.id, 0.0)
+	# buildings on the water are turned to face it
+	var o := p - half
+	var cs := cos(b.rot)
+	var sn := sin(b.rot)
+	var spot := Vector2(b.i, b.j) + half + Vector2(o.x * cs + o.y * sn, -o.x * sn + o.y * cs)
+	u.face = Vector2(u.face.x * cs + u.face.y * sn, -u.face.x * sn + u.face.y * cs)
 	u.state = "work_walk"
 	u.path = PackedVector2Array([spot])
 	u.pi = 0
+
+## Woodcutters: walk to the nearest trees at the jungle's edge, cut a load, carry it to storage, come back.
+func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
+	match u.state:
+		"idle":
+			u.anim = "idle"
+			if u.timer <= 0.0:
+				var t := g.find_tree(b)
+				var st := g.tree_stand(t, u.slot) if t.x >= 0 else Vector2i(-1, -1)
+				if st.x < 0:
+					u.state = "to_work"   # nothing to fell within reach: wait in the yard
+					go(u, g.door(b))
+				else:
+					u.tree = t
+					var from := Vector2(st.x + 0.5, st.y + 0.5)
+					var to := Vector2(t.x + 0.5, t.y + 0.5)
+					var side := Vector2(to.y - from.y, from.x - to.x)
+					u.state = "to_tree"
+					go(u, from + (to - from) * 0.3 + side * ((u.slot % 3) - 1) * 0.28)
+		"to_tree":
+			u.anim = "walk"
+			if step(u, dt):
+				if g.is_tree(u.tree.x, u.tree.y):
+					u.state = "chop"
+					u.timer = D.CHOP_TIME * (2.0 if g.hungry else 1.0)
+					u.cd = 0.4
+				else:
+					u.state = "idle"   # a workmate brought it down first
+					u.timer = 0.2
+		"chop":
+			b.active += 1
+			u.anim = "work"
+			_face(u, Vector2(u.tree.x + 0.5, u.tree.y + 0.5) - u.pos, dt)
+			u.cd -= dt
+			if u.cd <= 0.0:
+				u.cd = 1.15
+				g.sound.emit("chop", Vector3(u.pos.x, 0.5, u.pos.y))
+			if not g.is_tree(u.tree.x, u.tree.y):
+				u.state = "idle"
+				u.timer = 0.2
+			elif u.timer <= 0.0:
+				var r := g.out_res(b)
+				var n := g.batch(b)
+				g.chop(u.tree)
+				_carry(u, b, r, n, g.drop_for(u.pos, r))
+		"to_work":
+			u.anim = "walk"
+			if step(u, dt):
+				_begin_work(u)
+		"work_walk":
+			u.anim = "walk"
+			if step(u, dt):
+				u.state = "yard"
+				u.timer = randf_range(5.0, 8.0)
+		"yard":
+			u.anim = "sit" if u.slot % 2 == 1 else "idle"
+			if u.timer <= 0.0:
+				u.state = "idle"
+				u.timer = 0.0
+				if g.find_tree(b).x < 0:
+					u.state = "yard"
+					u.timer = randf_range(5.0, 8.0)
+		_:
+			u.state = "idle"
+			u.timer = 0.0
+
+## Villagers without a job stroll about the kampung, rest, or stop to chat with one another.
+func _idler(u: Unit, dt: float) -> void:
+	match u.state:
+		"idle":
+			u.anim = "idle"
+			if u.timer <= 0.0:
+				var r := randf()
+				var m: Unit = _chat_mate(u) if r < 0.3 else null
+				if m != null:
+					u.mate = m
+					u.state = "stroll"
+					var d := (u.pos - m.pos).normalized() if u.pos.distance_to(m.pos) > 0.1 else Vector2(1, 0)
+					go(u, m.pos + d * 0.5)
+				elif r > 0.82:
+					u.state = "rest"
+					u.timer = randf_range(6.0, 12.0)
+				else:
+					u.mate = null
+					u.state = "stroll"
+					var places: Array[Game.Bld] = []
+					for b in g.blds:
+						if b.id in ["istana", "rumah", "taman", "perigi", "pelita", "kelapa", "gudang", "kedai"]:
+							places.append(b)
+					var b: Game.Bld = places[randi() % places.size()] if not places.is_empty() else g.blds[randi() % g.blds.size()]
+					go(u, g.door(b) + Vector2(randf_range(-0.7, 0.7), randf_range(-0.3, 0.7)))
+		"stroll":
+			u.anim = "walk"
+			if step(u, dt):
+				var m := u.mate
+				if m != null and folk.has(m) and (m.work == null or off_hours) and m.pos.distance_to(u.pos) < 1.3 and m.state in ["idle", "rest", "chat"]:
+					u.state = "chat"
+					u.timer = randf_range(5.0, 9.0)
+					m.state = "chat"
+					m.mate = u
+					m.timer = u.timer
+				else:
+					u.mate = null
+					u.state = "idle"
+					u.timer = randf_range(2.0, 6.0)
+		"chat":
+			var m := u.mate
+			u.anim = "cheer" if int(u.at * 0.35 + u.variant) % 5 == 0 else "idle"
+			if m == null or not folk.has(m) or m.state != "chat" or u.timer <= 0.0:
+				u.mate = null
+				u.state = "idle"
+				u.timer = randf_range(1.0, 4.0)
+			else:
+				_face(u, m.pos - u.pos, dt)
+		"rest":
+			u.anim = "sit"
+			if u.timer <= 0.0:
+				u.state = "idle"
+				u.timer = randf_range(0.5, 2.0)
+		_:
+			u.state = "idle"
+			u.timer = randf_range(0.0, 2.0)
+
+func _chat_mate(u: Unit) -> Unit:
+	var best: Unit = null
+	var bd := 7.0
+	for m in folk:
+		if m != u and (m.work == null or off_hours) and (m.state == "idle" or m.state == "rest") and m.node.visible:
+			var d := m.pos.distance_to(u.pos)
+			if d < bd:
+				bd = d
+				best = m
+	return best
+
+## A little "z z" now and then over the houses where people are asleep.
+func _zz(dt: float, night: bool) -> void:
+	if not night:
+		return
+	_zz_t -= dt
+	if _zz_t > 0.0:
+		return
+	_zz_t = randf_range(1.4, 2.8)
+	var asleep: Array[Unit] = []
+	for u in folk:
+		if u.state == "sleep":
+			asleep.append(u)
+	if asleep.is_empty():
+		return
+	var u: Unit = asleep[randi() % asleep.size()]
+	var p := u.home.center() + Vector3(randf_range(-0.4, 0.4), 1.5, 0.3) if u.home != null else Vector3(u.pos.x, 0.7, u.pos.y)
+	g.floater.emit(p, "z z", "zz")
+
+## Trees have grown back on these tiles: nobody may be left standing inside them.
+func unstick(tiles: Array[Vector2i]) -> void:
+	for l: Array in [folk, heroes, guards]:
+		for u: Unit in l:
+			var t := _tile(u.pos)
+			if not tiles.has(t) or not g.grid.is_point_solid(t):
+				continue
+			var best := t
+			var bd := 999.0
+			for dj in range(-4, 5):
+				for di in range(-4, 5):
+					var n := t + Vector2i(di, dj)
+					if n.x < 0 or n.y < 0 or n.x >= Terrain.N or n.y >= Terrain.N or g.grid.is_point_solid(n):
+						continue
+					var d := Vector2(di, dj).length()
+					if d < bd:
+						bd = d
+						best = n
+			u.pos = Vector2(best.x + 0.5, best.y + 0.5)
+			u.path = PackedVector2Array()
+			u.pi = 0
 
 # ---------- hunting ----------
 
@@ -448,21 +868,23 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 			if step(u, dt):
 				var a := u.foe
 				if a != null and beasts.has(a):
-					u.loot = (14.0 if a.kind == "rusa" else 5.0) * float(D.LVL_OUT[lodge.lvl]) * (1.0 + g.hero_bonus("jaafar"))
+					u.loot = (14.0 if a.kind == "rusa" else 5.0) * D.per_worker("pemburu", lodge.lvl) * (1.0 + g.hero_bonus("jaafar"))
 					beasts.erase(a)
 					a.node.queue_free()
 				u.foe = null
 				u.state = "bring"
 				u.speed = 1.3
-				go(u, g.door(lodge))
+				u.cargo = "daging"
+				u.src = lodge
+				go(u, g.door(g.drop_for(u.pos, "daging")))   # the meat goes to the palace or the nearest granary
 		"bring":
 			u.anim = "carry"
 			if step(u, dt):
 				if u.loot > 0.0:
-					g.add("daging", u.loot, Vector3(u.pos.x, 1.0, u.pos.y))
 					g.stats["hunts"] = int(g.stats["hunts"]) + 1
-					g.changed.emit()
+					g.deliver(lodge, "daging", u.loot, Vector3(u.pos.x, 1.0, u.pos.y))
 				u.loot = 0.0
+				u.cargo = ""
 				u.state = "idle"
 				u.timer = randf_range(2.0, 5.0)
 		"idle", "wait":

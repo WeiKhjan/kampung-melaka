@@ -52,6 +52,14 @@ var _reset_armed := false
 var font: Font
 var _alert := false
 var _vp := Vector2.ZERO
+var food_lbl: Label
+var idle_box: PanelContainer
+var _tick := 0.0
+var _paint := 0                        # painting a road: 0 no, 1 pressed on the lit tile, 2 dragging
+var _paint_from := Vector2.ZERO
+var _paint_last := Vector2i(-99, -99)
+var _paint_warned := false
+var _fallback := {}
 
 # ---------- small builders ----------
 
@@ -98,11 +106,38 @@ func btn(text: String, cb: Callable, kind := 0, size := 22) -> Button:
 func icon(key: String, px := 30) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = thumbs.get_tex(key)
+	if t.texture == null:
+		t.texture = _fallback_icon(key)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(px, px)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
+
+## A plain stand-in for an icon the atlas does not have (tin, until its model is added to thumbs.gd).
+func _fallback_icon(key: String) -> Texture2D:
+	if _fallback.has(key):
+		return _fallback[key]
+	var n := 48
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	# (tin is grey; any other resource without a thumbnail gets the same slab in a colour derived from its name)
+	var body := Color(0.63, 0.67, 0.73) if key == "timah" else Color.from_hsv(float(key.hash() % 360) / 360.0, 0.45, 0.78)
+	# an ingot: a slab with slanted ends, lit top and dark rim
+	for y in range(15, 37):
+		var k := (y - 15) / 21.0
+		var x0 := int(lerpf(13.0, 5.0, k))
+		var x1 := int(lerpf(34.0, 42.0, k))
+		for x in range(x0, x1 + 1):
+			var c := body.lightened(0.3) if y < 22 else body
+			if x == x0 or x == x1 or y == 15 or y == 36:
+				c = body.darkened(0.45)
+			img.set_pixel(x, y, c)
+	for x in range(16, 26):
+		img.set_pixel(x, 18, Color(1, 1, 1, 0.9))
+	var tex := ImageTexture.create_from_image(img)
+	_fallback[key] = tex
+	return tex
 
 func hbox(sep := 6) -> HBoxContainer:
 	var h := HBoxContainer.new()
@@ -160,6 +195,10 @@ func setup(game: Game, cam: CamRig, th: Thumbs, m: Node) -> void:
 	g.alert.connect(func(on: bool) -> void:
 		_alert = on
 		main.sfx.play("alarm" if on else "win"))
+	g.sound.connect(func(n: String, at: Vector3) -> void:
+		# only what happens on screen is heard
+		if title == null and Rect2(Vector2.ZERO, _vp).has_point(rig.screen_of(at)):
+			main.sfx.play(n))
 	g.celebrate.connect(func() -> void:
 		main.sfx.play("win")
 		_popup(L.t("era5"), L.t("win")))
@@ -211,6 +250,8 @@ func rebuild() -> void:
 	era_lbl = lbl("", 20, MAROON)
 	era_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	trow.add_child(era_lbl)
+	food_lbl = lbl("", 18, JADE)
+	trow.add_child(food_lbl)
 	var gear := btn("☰", open_settings, 1, 22)
 	gear.custom_minimum_size = Vector2(46, 40)
 	trow.add_child(gear)
@@ -219,14 +260,23 @@ func rebuild() -> void:
 	flow.add_theme_constant_override("v_separation", 2)
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tv.add_child(flow)
-	for k: String in ["pop", "padi", "ikan", "daging", "kayu", "rempah", "emas", "seri"]:
+	for k: String in ["pop"] + D.RES + ["seri"]:   # every resource in data.gd gets a chip
 		var c := hbox(3)
 		c.add_child(icon(k, 32))
 		var l := lbl("0", 21)
-		l.custom_minimum_size = Vector2(58 if k != "pop" else 66, 0)
+		l.custom_minimum_size = Vector2(58 if k != "pop" else 60, 0)
 		c.add_child(l)
 		flow.add_child(c)
 		chips[k] = l
+		if k == "pop":
+			# villagers with no job, right beside the head count: "3 idle"
+			idle_box = PanelContainer.new()
+			idle_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			idle_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var il := lbl("", 17, Color("fff6e0"))
+			idle_box.add_child(il)
+			c.add_child(idle_box)
+			chips["idle"] = il
 
 	# quest tracker
 	quest_box = PanelContainer.new()
@@ -350,6 +400,10 @@ func _process(dt: float) -> void:
 	if _dirty:
 		_dirty = false
 		_refresh()
+	var now_ms := Time.get_ticks_msec()
+	if now_ms - _tick > 400.0:
+		_tick = now_ms
+		_dirty = true   # dusk, dawn and people on the move change what the panels say
 	if sheet.visible or place_bar.visible:
 		for p: PanelContainer in [sheet, place_bar]:
 			if p.visible:
@@ -377,6 +431,20 @@ func _process(dt: float) -> void:
 
 func _refresh() -> void:
 	chips["pop"].text = "%d/%d" % [g.pop, g.pop_cap]
+	chips["pop"].add_theme_color_override("font_color", RED if g.homeless > 0 else INK)
+	chips["idle"].text = L.t("idle_n", [g.free_pop])
+	var isb := sbox(JADE if g.free_pop > 0 else Color(0.6, 0.55, 0.48), 9, Color(0, 0, 0, 0), 0, 2)
+	isb.content_margin_left = 7
+	isb.content_margin_right = 7
+	idle_box.add_theme_stylebox_override("panel", isb)
+	var fd := g.food_days()
+	if g.hungry:
+		food_lbl.text = L.t("food_out")
+	elif fd >= 99.0:
+		food_lbl.text = L.t("food_ok")
+	else:
+		food_lbl.text = L.t("food_days", ["%.1f" % fd if fd < 9.95 else "9+"])
+	food_lbl.add_theme_color_override("font_color", RED if (g.hungry or fd < 0.5) else (Color("a8700c") if fd < 1.5 else JADE))
 	for k: String in D.RES:
 		var l: Label = chips[k]
 		l.text = num(g.res[k])
@@ -429,22 +497,66 @@ func _on_floater(pos: Vector3, text: String, kind: String) -> void:
 	if _floaters.size() > 24 or title != null:
 		return
 	var h := hbox(2)
-	if kind != "hit":
+	if kind != "hit" and kind != "zz":
 		h.add_child(icon(kind, 30))
 	var l := lbl(text, 24 if kind != "hit" else 20, Color("fff3c4") if kind != "hit" else Color("ff8a70"))
+	if kind == "zz":
+		l.add_theme_font_size_override("font_size", 19)
+		l.add_theme_color_override("font_color", Color("cfe0ff"))
 	l.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.03))
 	l.add_theme_constant_override("outline_size", 7)
 	h.add_child(l)
 	floats.add_child(h)
 	_floaters.append({"node": h, "pos": pos, "t": 0.0})
-	if kind != "hit":
+	if kind != "hit" and kind != "zz":
 		main.sfx.play("pop")
+
+## Round marker over a work site: 0 nobody works here, 1 stock waiting for pickup, 2 a place is free and someone is idle.
+func _badge(p: Vector2, kind: int) -> void:
+	var col: Color = [RED, Color("c9861a"), JADE][kind]
+	var r := 15.0 if kind < 2 else 11.0
+	overlay.draw_circle(p + Vector2(0, 2), r + 2.0, Color(0.1, 0.06, 0.04, 0.45))
+	overlay.draw_circle(p, r + 2.0, col)
+	overlay.draw_circle(p, r, PAPER)
+	match kind:
+		0:   # a villager, struck out
+			overlay.draw_circle(p + Vector2(0, -5), 4.0, col)
+			overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, 9), p + Vector2(-5, 1), p + Vector2(5, 1), p + Vector2(7, 9)]), col)
+			overlay.draw_line(p + Vector2(-9, 9), p + Vector2(9, -9), col.darkened(0.25), 3.0, true)
+		1:   # a crate
+			overlay.draw_rect(Rect2(p + Vector2(-8, -6), Vector2(16, 13)), col)
+			overlay.draw_line(p + Vector2(-8, -1), p + Vector2(8, -1), PAPER, 2.0)
+			overlay.draw_line(p + Vector2(0, -6), p + Vector2(0, 7), PAPER, 2.0)
+		2:   # plus
+			overlay.draw_rect(Rect2(p + Vector2(-6, -1.5), Vector2(12, 3)), col)
+			overlay.draw_rect(Rect2(p + Vector2(-1.5, -6), Vector2(3, 12)), col)
 
 func _draw_overlay() -> void:
 	if title != null:
 		return
 	var ag := g.agents
 	var now := Time.get_ticks_msec() * 0.001
+	# work sites that need the player's attention
+	for b in g.blds:
+		if b.slots <= 0:
+			continue
+		var kind := -1
+		if b.idle_reason == "no_worker" or b.idle_reason == "no_tree":
+			kind = 0
+		elif b.idle_reason == "stock_full" or b.idle_reason == "no_input":
+			kind = 1   # (when it is the stores that are full, the red figures in the top bar already say so)
+		elif g.free_pop > 0 and b.workers < b.slots:
+			kind = 2
+		if kind >= 0:
+			var p := rig.screen_of(b.center() + Vector3(0, 1.25 if b.id != "sawah" else 0.7, 0))
+			_badge(p + Vector2(0, -3.0 * absf(sin(now * 2.2 + b.uid))), kind)
+	# tin deposits light up while a mine is being placed
+	if not placing.is_empty() and placing["id"] == "lombong" and g.terrain.has_method("deposit_at") and g.terrain.get("deposits") != null:
+		for d: Vector2i in g.terrain.get("deposits"):
+			if g.ore_ok(d.x, d.y, placing["move"]):
+				var c := rig.screen_of(Vector3(d.x + 1.0, 0.3, d.y + 1.0)) + Vector2(0, -22 - 4 * sin(now * 4.0))
+				overlay.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -12), c + Vector2(10, 0), c + Vector2(0, 12), c + Vector2(-10, 0)]), Color(0.8, 0.86, 0.95))
+				overlay.draw_polyline(PackedVector2Array([c + Vector2(0, -12), c + Vector2(10, 0), c + Vector2(0, 12), c + Vector2(-10, 0), c + Vector2(0, -12)]), Color(0.2, 0.25, 0.35), 2.0, true)
 	for f in ag.foes:
 		var p := rig.screen_of(Vector3(f.pos.x, 1.1, f.pos.y))
 		_bar(p, f.hp / f.hp_max, Color(0.9, 0.2, 0.15))
@@ -576,42 +688,143 @@ func open_build() -> void:
 			main.sfx.play("tap")
 			start_place(id))
 
+## Facts about a building at a level. With `b` they are its live figures; without, what a full crew would do.
 func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 	var def: Dictionary = D.B[id]
 	var out: PackedStringArray = []
 	if def.has("pop"):
 		out.append(L.t("s_pop", [def["pop"][lvl]]))
+		if b != null:
+			out.append(L.t("residents", [b.res, g.beds(b)]))
 	if def.has("store"):
 		out.append(L.t("s_store", [def["store"][lvl]]))
+		out.append(L.t("s_drop"))
 	if def.has("troops"):
 		out.append(L.t("s_troops", [def["troops"][lvl]]))
 	if def.has("seri") and int(def["seri"]) > 0:
 		out.append(L.t("s_seri", [int(def["seri"]) * lvl]))
-	if def.has("cycle"):
-		var parts: PackedStringArray = []
-		for k: String in def["out"]:
-			var per := float(def["out"][k]) * 60.0 / float(def["cycle"]) * float(D.LVL_OUT[lvl])
-			if b != null:
-				per = float(g.rate(b).get(k, 0.0))
-			parts.append("%s %d" % [L.t(k), int(round(per))])
-		var line := "%s: %s / %s" % [L.t("output"), ", ".join(parts), L.t("per_min")]
+	var r := ""
+	for k: String in def.get("out", {}):
+		r = k
+	if r != "":
+		var n := D.slots(id, lvl)
+		var ins := ""
 		if def.has("in"):
-			var ins: PackedStringArray = []
+			var parts: PackedStringArray = []
 			for k: String in def["in"]:
-				ins.append("%s %d" % [L.t(k), int(def["in"][k])])
-			line += "  (− " + ", ".join(ins) + ")"
-		out.append(line)
+				parts.append("%s %d" % [L.t(k), int(def["in"][k])])
+			ins = "  (− " + ", ".join(parts) + ")"
+		if b == null:
+			if def.has("cycle"):
+				var per := float(def["out"][r]) * 60.0 / float(def["cycle"]) * D.level_mult(lvl)
+				out.append("%s: %s %d / %s%s" % [L.t("output"), L.t(r), int(round(per)), L.t("per_min"), ins])
+			else:
+				out.append(L.t("s_fell", [int(round(float(def["out"][r]) * D.per_worker(id, lvl))), int(D.CHOP_RANGE)]))
+			out.append(L.t("w_slots", [n]))
+		else:
+			# what the crew makes while at work, and what of it reaches storage once the carrying is counted
+			# (a lumber camp has no output of its own: its timber is whatever the cutters carry back)
+			if def.has("cycle"):
+				var line := "%s: %s %d / %s%s" % [L.t("output"), L.t(r), int(round(float(g.rate(b).get(r, 0.0)))), L.t("per_min"), ins]
+				if g.phase() != "work" and b.workers > 0:
+					line += "  · " + L.t("asleep" if g.phase() == "sleep" else "evening")
+				out.append(line)
+			var to := L.t("b_" + b.drop.id) if b.drop != null else "?"
+			var arr := "%s: %s %d / %s  (%s → %s)" % [L.t("arrives"), L.t(r), int(round(g.arrives(b))), L.t("per_min"), L.t("trip", [int(round(b.trip))]), to]
+			if not def.has("cycle") and g.phase() != "work" and b.workers > 0:
+				arr += "  · " + L.t("asleep" if g.phase() == "sleep" else "evening")
+			out.append(arr)
+			if def.has("cycle"):
+				out.append(L.t("stock", [int(g.stock_of(b)), int(round(g.stock_cap(b)))]))
+			else:
+				out.append(L.t("s_fell", [int(round(g.batch(b))), int(D.CHOP_RANGE)]))
+			if b.del_avg >= 0.0 and b.workers > 0:
+				out.append(L.t("day_avg", ["%.1f" % b.del_avg]))
 	match id:
 		"istana":
 			out.append(L.t("s_tax", ["%.1f" % (g.tax_rate() if b != null else g.pop * 0.55 * (0.6 + 0.4 * lvl))]))
 			out.append(L.t("era%d" % lvl))
+			if b != null:
+				out.append(L.t("s_drop"))
+				if g.homeless > 0:
+					out.append(L.t("homeless_n", [g.homeless]))
 		"perigi": out.append(L.t("s_boost", [5 + 5 * lvl]))
 		"menara": out.append(L.t("s_menara", [4 + lvl, 5 + 4 * lvl]))
-		"pemburu": out.append(L.t("s_hunt", [def["workers"]]) + "  ×%.1f" % float(D.LVL_OUT[lvl]))
+		"pemburu":
+			out.append(L.t("s_hunt", [b.workers if b != null else D.slots(id, lvl)]) + "  ×%.1f" % D.per_worker(id, lvl))
+			if b != null and b.del_avg >= 0.0:
+				out.append(L.t("day_avg", ["%.1f" % b.del_avg]))
+			if b == null:
+				out.append(L.t("w_slots", [D.slots(id, lvl)]))
 		"pelabuhan": out.append(L.t("s_ship", [2 + lvl]))
-	if b != null and b.slots > 0:
-		out.append("%s %d/%d" % [L.t("workers"), b.workers, b.slots])
+		"jalan": out.append(L.t("s_road", ["%.1f" % float(D.ROAD_SPEED[lvl])]))
 	return "\n".join(out)
+
+## Why a work site is (or is not) producing, in one line: [text, colour].
+func work_status(b: Game.Bld) -> Array:
+	var amber := Color("a8700c")
+	match b.idle_reason:
+		"no_worker": return [L.t("w_zero"), RED]
+		"no_tree": return [L.t("no_tree"), RED]
+		"store_full": return [L.t("store_full_w"), RED]
+		"stock_full": return [L.t("stock_full"), amber]
+		"asleep": return [L.t("w_asleep"), TEAK]
+		"evening": return [L.t("w_evening"), TEAK]
+		"no_input":
+			var parts: PackedStringArray = []
+			for k: String in D.B[b.id]["in"]:
+				parts.append(L.t(k))
+			return [L.t("w_input", [", ".join(parts)]), RED]
+	match b.hint:
+		"hungry": return [L.t("w_hungry"), RED]
+		"far": return [L.t("far"), amber]
+		"no_road": return [L.t("no_road"), TEAK]
+	return [L.t("w_working"), JADE]
+
+## The worker row of a work site: who is deployed, big − and + buttons, and why it is or is not producing.
+func _worker_row(b: Game.Bld) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sbox(PAPER2, 12, JADE.darkened(0.1), 2, 8))
+	sheet_body.add_child(p)
+	var v := vbox(2)
+	p.add_child(v)
+	var h := hbox(8)
+	v.add_child(h)
+	var pips := hbox(0)
+	h.add_child(pips)
+	var faces: Array[TextureRect] = []
+	for k in b.slots:
+		var f := icon("pop", 42)
+		pips.add_child(f)
+		faces.append(f)
+	var cnt := lbl("", 24, INK)
+	cnt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(cnt)
+	var minus := btn("−", func() -> void: g.assign(b, -1), 1, 32)
+	minus.custom_minimum_size = Vector2(68, 54)
+	h.add_child(minus)
+	var plus := btn("+", func() -> void:
+		var why := g.assign(b, 1)
+		if why != "":
+			toast(why, 1), 2, 32)
+	plus.custom_minimum_size = Vector2(68, 54)
+	h.add_child(plus)
+	var st := lbl("", 17, TEAK, true)
+	v.add_child(st)
+	updaters.append(func() -> void:
+		if not is_instance_valid(st) or not g.blds.has(b):
+			return
+		for k in faces.size():
+			faces[k].modulate = Color.WHITE if k < b.workers else Color(0.2, 0.16, 0.14, 0.3)
+		cnt.text = "%s  %d / %d" % [L.t("workers"), b.workers, b.slots]
+		minus.disabled = b.workers <= 0
+		plus.disabled = b.workers >= b.slots or g.free_pop <= 0
+		var ws := work_status(b)
+		var txt: String = ws[0]
+		if b.workers < b.slots and g.free_pop <= 0:
+			txt += "\n" + L.t("w_none")
+		st.text = txt
+		st.add_theme_color_override("font_color", ws[1]))
 
 func open_info(b: Game.Bld) -> void:
 	_open("info", "%s  ·  %s" % [L.t("b_" + b.id), L.t("lv", [b.lvl])])
@@ -633,6 +846,41 @@ func open_info(b: Game.Bld) -> void:
 	updaters.append(func() -> void:
 		if is_instance_valid(st) and g.blds.has(b):
 			st.text = stat_lines(b.id, b.lvl, b))
+	if b.slots > 0:
+		_worker_row(b)
+	if b.id == "rumah" or b.id == "gudang":
+		# houses: why nobody is moving in; granaries: no path leads here
+		var hint := lbl("", 17, TEAK, true)
+		sheet_body.add_child(hint)
+		updaters.append(func() -> void:
+			if not is_instance_valid(hint) or not g.blds.has(b):
+				return
+			var txt := ""
+			if b.id == "gudang":
+				txt = "" if b.road else L.t("no_road")
+			elif g.homeless > 0:
+				txt = L.t("homeless_n", [g.homeless])
+			elif b.res < g.beds(b):
+				txt = L.t("home_wait")
+			hint.text = txt
+			hint.visible = txt != ""
+			hint.add_theme_color_override("font_color", RED if g.homeless > 0 and b.id == "rumah" else TEAK))
+	if b.id == "jalan" and b.lvl < D.max_lvl("jalan"):
+		var lv := b.lvl
+		var all := btn("", func() -> void:
+			if g.upgrade_roads(lv) > 0:
+				main.sfx.play("build")
+			else:
+				toast(g.upgrade_reason(b), 1), 2, 20)
+		sheet_body.add_child(all)
+		updaters.append(func() -> void:
+			if not is_instance_valid(all) or not g.blds.has(b):
+				return
+			var n := 0
+			for o in g.blds:
+				if o.id == "jalan" and o.lvl == lv:
+					n += 1
+			all.text = L.t("up_roads", [n, L.t("lv", [lv + 1])]))
 	if b.id == "gelanggang":
 		var tr := hbox(10)
 		sheet_body.add_child(tr)
@@ -1035,7 +1283,8 @@ func _update_ghost() -> void:
 		var dir := g.terrain.near_water(i, j, sz.x, sz.y)
 		ghost_pivot.rotation.y = atan2(float(dir.x), float(dir.y)) if dir != Vector2i.ZERO else 0.0
 	place_ok.disabled = why != ""
-	place_lbl.text = "%s — %s" % [L.t("b_" + id), L.t("place_hint") if why == "" else L.t(why)]
+	var hint := "paint_hint" if id == "jalan" and placing["move"] == null else "place_hint"
+	place_lbl.text = "%s — %s" % [L.t("b_" + id), L.t(hint) if why == "" else L.t(why)]
 	place_lbl.add_theme_color_override("font_color", INK if why == "" else RED)
 
 func place_tap(sp: Vector2) -> void:
@@ -1067,13 +1316,74 @@ func confirm_place() -> void:
 	main.sfx.play("build")
 	main.puff(b)
 	# paths and decorations can be laid one after another
-	if D.B[id]["cat"] == "decor" and g.can_build(id) == "":
+	if (D.B[id]["cat"] == "decor" or id == "jalan") and g.can_build(id) == "":
 		var t := _nearest_ok(id, b.i + 1, b.j, null)
 		placing["i"] = t.x
 		placing["j"] = t.y
 		_update_ghost()
 	else:
 		cancel_place()
+
+# ---------- painting roads ----------
+# While a path is being placed, pressing on the lit tile (or right beside it) and dragging lays a line of path
+# tiles; a drag that starts anywhere else still moves the camera.
+
+func _tile_at(sp: Vector2) -> Vector2i:
+	var p := rig.ground_at(sp)
+	return Vector2i(clampi(int(floor(p.x)), 0, Terrain.N - 1), clampi(int(floor(p.z)), 0, Terrain.N - 1))
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if placing.is_empty() or placing["id"] != "jalan" or placing["move"] != null:
+		_paint = 0
+		return
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		if ev.pressed:
+			var t := _tile_at(ev.position)
+			if absi(t.x - int(placing["i"])) <= 1 and absi(t.y - int(placing["j"])) <= 1:
+				_paint = 1
+				_paint_from = ev.position
+				_paint_warned = false
+				get_viewport().set_input_as_handled()
+		elif _paint > 0:
+			var was := _paint
+			_paint = 0
+			get_viewport().set_input_as_handled()
+			if was == 1:
+				place_tap(ev.position)   # a plain tap still just moves the marker
+			elif g.can_place("jalan", placing["i"], placing["j"]) != "":
+				var t := _nearest_ok("jalan", placing["i"], placing["j"], null)
+				placing["i"] = t.x
+				placing["j"] = t.y
+				_update_ghost()
+	elif ev is InputEventMouseMotion and _paint > 0:
+		get_viewport().set_input_as_handled()
+		if _paint == 1 and ev.position.distance_to(_paint_from) > 9.0:
+			_paint = 2
+			_paint_last = Vector2i(placing["i"], placing["j"])
+			_paint_tile(_paint_last)
+		if _paint == 2:
+			var t := _tile_at(ev.position)
+			while t != _paint_last:   # tile by tile, so a fast drag leaves no gaps
+				var d := t - _paint_last
+				if absi(d.x) >= absi(d.y):
+					_paint_last.x += signi(d.x)
+				else:
+					_paint_last.y += signi(d.y)
+				_paint_tile(_paint_last)
+
+func _paint_tile(t: Vector2i) -> void:
+	placing["i"] = t.x
+	placing["j"] = t.y
+	if g.can_place("jalan", t.x, t.y) == "":
+		var why := g.can_build("jalan")
+		if why == "":
+			var b := g.place("jalan", t.x, t.y)
+			main.sfx.play("build")
+			main.puff(b)
+		elif not _paint_warned:
+			_paint_warned = true
+			toast(why, 1)
+	_update_ghost()
 
 func cancel_place() -> void:
 	if placing.is_empty():
