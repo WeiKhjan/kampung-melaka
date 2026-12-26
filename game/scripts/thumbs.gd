@@ -34,6 +34,18 @@ func _icon_mesh(key: String) -> Mesh:
 			b.sph(0.33, 0, 0.26, 0, Color(0.16, 0.12, 0.1), MB.COL, Vector3(1, 0.35, 1), 10, 5)
 			for k in 3:
 				b.cyl(0.0, 0.07, 0.4, -0.12 + k * 0.12, 0.3, 0.05, Color(0.85, 0.15, 0.1), MB.COL, 7, Vector3(0.9, k * 0.8, 0.3))
+		"timah":
+			# a stack of tin ingots, the top one cast as a tortoise in the old "animal money" manner
+			var tin := Color(0.66, 0.7, 0.76)
+			for k in 3:
+				b.box(0.34, 0.11, 0.2, -0.34 + k * 0.36 - 0.02, 0.0, -0.1, tin.darkened(0.06 * k), MB.GOLD)
+			for k in 2:
+				b.box(0.34, 0.11, 0.2, -0.17 + k * 0.36 - 0.02, 0.115, -0.1, tin.lightened(0.05), MB.GOLD)
+			b.sph(0.17, 0.0, 0.3, 0.0, tin.lightened(0.12), MB.GOLD, Vector3(1.15, 0.6, 0.9), 10, 6)
+			b.sph(0.06, 0.2, 0.3, 0.0, tin.lightened(0.12), MB.GOLD, Vector3.ONE, 7, 5)
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					b.sph(0.045, sx * 0.11, 0.25, sz * 0.12, tin, MB.GOLD, Vector3.ONE, 6, 4)
 		"emas":
 			for k in 4:
 				b.cyl(0.3, 0.3, 0.085, (k % 2) * 0.05, k * 0.1, 0, Color(0.98, 0.8, 0.25), MB.GOLD, 16)
@@ -153,7 +165,7 @@ func build() -> void:
 	var vp1 := _viewport(2048, 8, big)
 	# small icons and portraits
 	var small: Array = []
-	for key: String in ["padi", "ikan", "daging", "kayu", "rempah", "emas", "seri", "hit"]:
+	for key: String in ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "seri", "hit"]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = _icon_mesh(key)
 		small.append(_fit(key, mi, 0.84, 0.1))
