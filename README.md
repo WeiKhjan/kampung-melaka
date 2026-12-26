@@ -3,6 +3,11 @@
 耕田 · 打猎 · 养成 —— 以十五世纪**马六甲王朝（满剌加苏丹国）**为背景的微缩景观经营游戏。
 A cosy farming, hunting and village-raising game set in the 15th-century **Malacca Sultanate**, drawn as a tilt-shift miniature diorama.
 
+| | |
+|---|---|
+| ![白天的市镇](docs/town-day.jpg) | ![夜里老虎进村，武士迎战](docs/city-night.jpg) |
+| ![黄昏时商船靠岸](docs/harbour-sunset.jpg) | <img src="docs/phone-upgrade.jpg" width="300" alt="手机竖屏：建筑升级面板"> |
+
 用 **Godot 4.6** 制作，同一份代码可出 **Android APK**、**浏览器版**（也可在 iPhone 上「添加到主屏幕」）和 **iOS Xcode 工程**。
 界面语言：中文 / English / Bahasa Melayu（游戏内随时切换）。
 

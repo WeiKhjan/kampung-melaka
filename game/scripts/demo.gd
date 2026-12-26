@@ -35,8 +35,8 @@ static func run(m: Node, kind: String) -> void:
 		for e: Array in [["rumah", 20, 12], ["rumah", 23, 9], ["rumah", 23, 12], ["sawah", 11, 9], ["sawah", 11, 13], ["balak", 12, 6], ["pemburu", 20, 6], ["gudang", 26, 9],
 				["perigi", 14, 12], ["kandang", 26, 12], ["kebun", 19, 15], ["gelanggang", 23, 15], ["menara", 27, 16], ["kedai", 15, 16], ["taman", 18, 13], ["pelita", 19, 12], ["pelita", 14, 14], ["kelapa", 22, 14]]:
 			build(g, e[0], e[1], e[2], lv)
-		for k in 8:
-			build(g, "jalan", 14 + k, 14 if k > 4 else 15)
+		for k in 4:
+			build(g, "jalan", 14 + k, 15)
 		var jx := -1
 		for i in range(9, 30):
 			if g.can_place("jeti", i, 18) == "":
@@ -148,8 +148,10 @@ static func bot(m: Node, dt: float) -> void:
 	var argq = (D.QUESTS[g.quest] as Array)[2] if q != "" else ""
 	# what the current goal costs: nothing else may dip into it
 	var ist := g.find("istana")
-	var goal: Dictionary = D.cost("istana", ist.lvl)
-	if kind == "build" and g.count(argq) == 0:
+	var goal := {}
+	if kind == "istana":
+		goal = D.cost("istana", ist.lvl)
+	elif kind == "build" and g.count(argq) == 0:
 		goal = D.cost(argq, 0)
 	# a goal that does not fit in the stores yet means: more granaries first
 	var short := false
@@ -192,8 +194,11 @@ static func bot(m: Node, dt: float) -> void:
 				print("  bot: cannot build %s yet: %s spot=%s" % [argq, g.can_build(argq), str(spot(g, argq))])
 		"troops", "stat":
 			if kind == "troops" or argq in ["tigers", "raids"]:
-				if g.find("gelanggang") == null:
+				var gel := g.find("gelanggang")
+				if gel == null:
 					try_build(g, "gelanggang")
+				elif g.troops >= g.troop_cap and g.upgrade_reason(gel) == "":
+					g.upgrade(gel)
 				g.train()
 		"herolvl":
 			g.hero_up("timah")
