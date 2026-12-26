@@ -1579,6 +1579,7 @@ func save_game() -> void:
 	var d := {"v": 2, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"cleared": cl,
+		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -1660,6 +1661,8 @@ func load_game() -> bool:
 		return false
 	for c: String in welcome():
 		welcomed[c] = true   # nobody is announced again after loading
+	if agents:
+		agents.remember(d)
 	recompute()
 	if legacy:
 		auto_staff()

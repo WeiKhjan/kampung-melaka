@@ -170,3 +170,91 @@ static func survey(m: Node, what: String) -> void:
 				out.blit_rect(im, Rect2i(0, 0, cell, cell), Vector2i(k * cell, s * cell))
 			u.node.visible = false
 		out.save_png(m.arg("shot").replace(".png", "_%s%d.png" % [id, b.lvl]))
+
+static func _find(g: Game, who: String, anim: String) -> Agents.Unit:
+	var a := g.agents
+	var id := who.get_slice("/", 0)
+	var nth := int(who.get_slice("/", 1)) if "/" in who else -1
+	var l: Array = a.folk
+	match id:
+		"child", "elder": l = a.kin
+		"clergy": l = a.clergy
+		"guard": l = a.guards
+	for u: Agents.Unit in l:
+		if not u.node.visible or (nth >= 0 and u.slot != nth and l == a.folk):
+			continue
+		if anim != "" and not (u.anim in anim.split("+")):
+			continue
+		var ok := id == "any" or id == "clergy" or id == "guard" or (id == "child" and u.age == 0) or (id == "elder" and u.age == 2)
+		ok = ok or (u.work != null and u.work.id == id) or (id.begins_with("guest:") and u.visit != null and u.visit.id == id.substr(6)) or u.state == id
+		if ok and (id != "clergy" or nth < 0 or a.clergy.find(u) == nth):
+			return u
+	return null
+
+## --film=<who>[/n]   a film strip (one picture) of somebody going about their life: a building id, child, elder, clergy, guard,
+## guest:<id>, any, or a state such as haul. --when=<anim>[+<anim>] waits until somebody is doing that. --n=8 pictures, --every= seconds
+## apart, --cell= pixels, --cols=, --crop=, --zoom=. --card shows the follow card. --steps="<x>,<y>:<secs>;greet;sit;..." walks
+## them about instead (stick directions and buttons).
+static func film(m: Node, who: String) -> void:
+	var g: Game = m.game
+	var w: Walk = m.walk
+	var want: String = m.arg("when")
+	RenderingServer.render_loop_enabled = false
+	var u: Agents.Unit = _find(g, who, want)
+	var t0 := Time.get_ticks_msec()
+	m.rig.zoom = 6.0
+	while u == null and Time.get_ticks_msec() - t0 < int(m.arg("find", "90")) * 1000:
+		await m.get_tree().process_frame
+		u = _find(g, who, want)
+	if u == null:
+		print("FILM nobody: ", who, " ", want)
+		return
+	w.open(u)
+	w.follow()
+	w._glide = false
+	var z := float(m.arg("zoom", "3.0"))
+	m.rig.zoom = z
+	m.rig.target = Vector3(u.pos.x, 0, u.pos.y)
+	var steps: Array = []
+	if m.arg("steps") != "":
+		w.walk()
+		w._glide = false
+		steps = Array(m.arg("steps").split(";"))
+	var n := int(m.arg("n", "8"))
+	var cols := int(m.arg("cols", str(n)))
+	var cell := int(m.arg("cell", "240"))
+	var every := float(m.arg("every", "1.0"))
+	var out := Image.create(cols * cell, ((n + cols - 1) / cols) * cell, false, Image.FORMAT_RGB8)
+	var left := 0.0
+	print("FILM %s %s age %d at %s, %s" % [g.agents.name_of(u), u.kind, u.age, u.pos, u.state])
+	for k in n:
+		var wait := every if k > 0 else 0.5
+		while wait > 0.0:
+			while left <= 0.0 and not steps.is_empty():
+				var s: String = steps.pop_front()
+				if ":" in s:
+					w.auto = Vector2(float(s.get_slice(",", 0)), float(s.get_slice(":", 0).get_slice(",", 1)))
+					left = float(s.get_slice(":", 1))
+				else:
+					w.auto = Vector2.ZERO
+					w._do(s)
+					left = 0.4
+			await m.get_tree().process_frame
+			var d := m.get_process_delta_time()
+			wait -= d
+			left -= d
+			if left <= 0.0 and steps.is_empty() and w.mode == "walk":
+				w.auto = Vector2.ZERO
+		RenderingServer.render_loop_enabled = true
+		for q in 2:
+			await RenderingServer.frame_post_draw
+		var im: Image = m.get_viewport().get_texture().get_image()
+		RenderingServer.render_loop_enabled = false
+		im.convert(Image.FORMAT_RGB8)
+		var c := int(minf(im.get_width(), im.get_height()) * float(m.arg("crop", "0.7")))
+		im = im.get_region(Rect2i((im.get_width() - c) / 2, (im.get_height() - c) / 2, c, c))
+		im.resize(cell, cell, Image.INTERPOLATE_LANCZOS)
+		out.blit_rect(im, Rect2i(0, 0, cell, cell), Vector2i((k % cols) * cell, (k / cols) * cell))
+		if m.arg("say") != "":
+			print("  ", k, " ", u.state, " ", u.anim, " ", L.t(Life.doing(u)), " ", u.pos, " lift %.2f" % u.lift)
+	out.save_png(m.arg("shot"))

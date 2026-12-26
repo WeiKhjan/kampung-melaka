@@ -111,6 +111,8 @@ func _split(key: String) -> Array:
 func _known(key: String) -> bool:
 	if key in ICONS or key == "pop" or key == "troops":
 		return true
+	if key.begins_with("who:"):   # one villager: who:<kind>:<variant>:<age>
+		return true
 	if key.begins_with("hero_"):
 		return D.HEROES.has(key.substr(5))
 	return not _split(key).is_empty()
@@ -152,6 +154,13 @@ func _make(key: String) -> Array:
 		var im := MeshInstance3D.new()
 		im.mesh = _icon_mesh(key)
 		return _fit(key, im, ICON_FILL, 0.1)
+	if key.begins_with("who:"):
+		var p := key.split(":")
+		var w := Chars.make(p[1], int(p[2]), int(p[3]))
+		Chars.set_mood(w, "happy")
+		for q in range(10, -1, -1):
+			Chars.pose_lod(w, "idle", 0.35 - q / 30.0, 0)
+		return _fit_node(key, w, HERO_FILL)
 	if key == "pop" or key == "troops" or key.begins_with("hero_"):
 		var kind := "petani"
 		var fill := PEOPLE_FILL

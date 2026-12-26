@@ -74,6 +74,9 @@ func _ready() -> void:
 	ui = UI.new()
 	add_child(ui)
 	ui.setup(game, rig, thumbs, self)
+	walk = Walk.new()
+	add_child(walk)
+	walk.setup(game, rig, ui, self)
 	rig.tapped.connect(_on_tap)
 	apply_quality()
 	rig.enabled = false
@@ -126,6 +129,7 @@ func _ready() -> void:
 			await get_tree().create_timer(0.3, true, false, true).timeout
 		if arg("noui") != "":
 			ui.visible = false
+			walk.visible = false
 		if arg("bench") != "":
 			await Review.bench(self, float(arg("bench")))
 			get_tree().quit()
@@ -135,6 +139,10 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 		if arg("layout") != "":
 			await Review.layout(self, arg("layout"))
+			get_tree().quit()
+			return
+		if arg("film") != "":
+			await Review.film(self, arg("film"))
 			get_tree().quit()
 			return
 		if arg("survey") != "":
@@ -155,6 +163,7 @@ func _ready() -> void:
 		print("STATE ", Demo.state(self))
 		get_tree().quit()
 
+var walk: Walk
 var _followed: Agents.Unit
 ## Review: keeps the camera on one villager — the first who works at the building id given by --follow (or "any").
 func _follow_now() -> void:
@@ -163,8 +172,8 @@ func _follow_now() -> void:
 		return
 	if _followed == null or not is_instance_valid(_followed.node):
 		var skip := int(arg("nth", "0"))
-		for u: Agents.Unit in game.agents.folk:
-			if u.node.visible and (want == "any" or (u.work != null and u.work.id == want)):
+		for u: Agents.Unit in game.agents.kin if want == "child" or want == "elder" else game.agents.folk:
+			if u.node.visible and (want == "any" or (want == "child" and u.age == 0) or (want == "elder" and u.age == 2) or (u.work != null and u.work.id == want)):
 				_followed = u
 				skip -= 1
 				if skip < 0:
@@ -299,6 +308,14 @@ func _on_tap(sp: Vector2) -> void:
 					ui.toast(L.t("marked"), 0)
 				else:
 					ui.toast(L.t("need_hunter"), 1)
+		return
+	var man := game.agents.pick_person(sp, rig)
+	if man != null and not ui.sheet.visible:
+		sfx.play("tap")
+		walk.open(man)
+		return
+	if walk.mode != "":
+		walk.close()
 		return
 	var p := rig.ground_at(sp)
 	var t := Vector2i(int(floor(p.x)), int(floor(p.z)))

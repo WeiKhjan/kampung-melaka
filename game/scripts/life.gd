@@ -340,3 +340,66 @@ static func chore(which: Array, n: int) -> Beat:
 ## Which part of the year a field is in.
 static func season(prog: float) -> String:
 	return "young" if prog < 0.3 else ("grow" if prog < 0.7 else "ripe")
+
+## What each community's musicians bring to the square of an evening.
+const TUNE := {"melayu": "rebana_sit", "cina": "erhu", "india": "flute", "kadazan": "gong_beat", "iban": "sape"}
+
+# ---------- names ----------
+
+## Everyday given names, men then women, by community. No titles, no heroes of legend, no names of the divine.
+## Chinese names carry their characters after a bar. For a native reader to go over: see the notes with this stage.
+const NAMES := {
+	"melayu": [["Kassim", "Hamid", "Jusoh", "Leman", "Mamat", "Saman", "Dollah", "Salleh", "Bakar", "Tahir", "Seman", "Deris", "Hitam", "Puteh"],
+		["Melur", "Kiah", "Minah", "Cempaka", "Zainab", "Salmah", "Kuntum", "Halimah", "Dayang", "Seroja", "Kesuma", "Mawar", "Limah", "Senah"]],
+	"cina": [["Ah Seng|阿成", "Boon Kee|文记", "Chin Huat|振发", "Kok Leong|国良", "Hock Soon|福顺", "Teck Guan|德源", "Beng Chuan|明泉", "Soon Lee|顺利", "Eng Hoe|荣和", "Swee Lim|瑞林", "Kim Tiong|金忠"],
+		["Siew Eng|秀英", "Yuet Ngo|月娥", "Yoke Lian|玉莲", "Kwai Fah|桂花", "Choy Foong|彩凤", "Sook Fun|淑芬", "Poh Choo|宝珠", "Choon Mooi|春梅", "Ah Lan|阿兰", "Siew Ling|秀玲"]],
+	"india": [["Muthu", "Raman", "Velu", "Sundaram", "Mani", "Nagappan", "Chelliah", "Kandan", "Rengasamy", "Maruthu", "Ponnan"],
+		["Valli", "Kamala", "Ponni", "Malliga", "Thangam", "Selvi", "Pushpa", "Kanmani", "Poongodi", "Meena", "Rasathi"]],
+	"kadazan": [["Gumbilai", "Majimbun", "Gantang", "Lakim", "Sikul", "Angkangon", "Kinsuan", "Guntin"],
+		["Rumbiah", "Sualin", "Lunsin", "Ansung", "Baimin", "Gunih", "Jaimi", "Bianti"]],
+	"iban": [["Linggir", "Jugah", "Ngumbang", "Munan", "Bantin", "Unggang", "Layang", "Ensing", "Unting", "Lintong"],
+		["Lulong", "Suri", "Selaka", "Tambong", "Mindu", "Sendi", "Rinda", "Dara", "Telusa", "Bunsu"]],
+}
+
+static func name_count(comm: String, fem: bool) -> int:
+	return (NAMES[comm][1 if fem else 0] as Array).size()
+
+static func name_of(comm: String, fem: bool, n: int) -> String:
+	var l: Array = NAMES[comm][1 if fem else 0]
+	var s: String = l[posmod(n, l.size())]
+	return s if not s.contains("|") else s.get_slice("|", 1 if L.lang == 0 else 0)
+
+# ---------- what somebody is doing, in a word or two ----------
+
+## animation -> language key.
+const DOING := {
+	"plant": "do_plant", "harvest": "do_harvest", "thresh": "do_thresh", "winnow": "do_winnow", "pound": "do_pound", "pound2": "do_pound", "sow": "do_sow",
+	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
+	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "forge": "do_forge", "polish": "do_polish",
+	"weave": "do_weave", "batik": "do_weave", "carve": "do_carve", "pot": "do_pot", "grind": "do_grind", "pestle": "do_grind", "stir": "do_cook", "chop_food": "do_cook", "serve": "do_serve",
+	"sell": "do_sell", "haggle_sell": "do_sell", "count": "do_count", "brew": "do_brew", "sweep": "do_sweep", "wash": "do_wash", "hang": "do_hang", "draw_water": "do_water",
+	"fan_fire": "do_fire", "teach": "do_teach", "study": "do_read", "heal": "do_heal", "haggle": "do_shop", "point": "do_shop", "roti": "do_roti", "tarik": "do_tarik",
+	"eat": "do_eat", "drink": "do_drink", "tuak_toast": "do_drink", "doze": "do_doze", "yawn_stretch": "do_stretch", "swat": "do_wait", "swat_sit": "do_wait", "sit_bench": "do_rest",
+	"sit": "do_rest", "sit_floor": "do_rest", "squat": "do_rest", "wipe_brow": "do_rest", "talk": "do_chat", "listen": "do_chat", "laugh": "do_chat", "greet": "do_greet",
+	"solat": "do_pray", "doa": "do_pray", "incense": "do_pray", "kneel_pray": "do_pray", "offer": "do_pray", "aarti": "do_pray", "chant": "do_pray", "bless": "do_pray", "miring": "do_pray",
+	"bell": "do_pray", "kolam_draw": "do_kolam", "ketupat_weave": "do_ketupat", "flute": "do_music", "erhu": "do_music", "sape": "do_music", "gong_beat": "do_music", "rebana_sit": "do_music", "kompang": "do_music",
+	"dance_free": "do_dance", "sumazau": "do_dance", "ngajat": "do_dance", "joget": "do_dance", "clap": "do_watch", "watch": "do_watch", "look_up": "do_look", "silat": "do_train", "lie_sick": "do_sick",
+	"kite": "do_play", "gasing": "do_play", "congkak": "do_play", "congkak_b": "do_play", "sepak": "do_play", "sepak_b": "do_play", "batu_seremban": "do_play", "marbles": "do_play", "tag": "do_play",
+	"hide_count": "do_play", "skip_rope": "do_play", "cat_play": "do_cat", "sleep": "do_sleep", "carry": "do_carry", "carry_head": "do_carry", "carry_pole": "do_carry", "carry_log": "do_carry",
+	"lift_up": "do_carry", "set_down": "do_carry", "lamp_up": "do_lamp", "shelter": "do_shelter", "rain_walk": "do_walk", "call_in": "do_call", "shout": "do_call", "run": "do_hurry", "throw": "do_hunt",
+	"attack": "do_fight", "child_skip": "do_play", "walk": "do_walk", "stroll": "do_walk", "wave": "do_greet", "idle": "do_look",
+}
+
+static func doing(u: Agents.Unit) -> String:
+	if not u.node.visible:
+		return "do_sleep" if u.ill <= 0.0 else "do_sick"
+	if u.ill > 0.0:
+		return "do_sick"
+	if u.walking:
+		return "do_work"
+	match u.state:
+		"to_work", "work_walk", "to_tree", "pickup": return "do_to_work"
+		"home": return "do_home"
+		"hunt": return "do_hunt"
+		"school": return "do_learn"
+	return DOING.get(u.anim, "do_look")
