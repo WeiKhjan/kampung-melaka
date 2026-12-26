@@ -1,136 +1,381 @@
-// Shared body of the world material. Vertex colour = albedo (sRGB), UV2.x = material id, COLOR.a = 1 - wind sway.
+// Shared body of the world material: every building, prop, character and plant is drawn with it.
+// Vertex colour = albedo (sRGB), UV = world units, UV2.x = material id, COLOR.a = 1 - wind sway.
+// Each material branch sets  d    brightness of the pattern
+//                            g    surface slope along (u, v), used to bend the normal so light catches the relief
+//                            c / rough / spec / metal / em as needed.
+// Fine detail is faded with seen(): 0 once a repeat gets smaller than about two pixels, so nothing shimmers.
 global uniform float night_glow;
 global uniform float wind_power;
+global uniform float wetness;
 varying flat float v_mat;
+varying vec3 v_wp;      // world position before the wind moves it, so patterns never swim
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
 }
+// value noise with its exact slope: (value, d/dx, d/dy)
+vec3 dnoise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 du = 6.0 * f * (1.0 - f);
+	float a = hash21(i), b = hash21(i + vec2(1, 0)), c = hash21(i + vec2(0, 1)), e = hash21(i + vec2(1, 1));
+	float k = a - b - c + e;
+	return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * (vec2(b - a, c - a) + k * u.yx));
+}
+// how visible a pattern repeating `freq` times per unit is, given the pixel size in world units
+float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px); }
 
 void vertex() {
 	v_mat = UV2.x;
+	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float sway = 1.0 - COLOR.a;
 	if (sway > 0.002) {
-		vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		float ph = wp.x * 0.7 + wp.z * 0.9;
-		float k = sway * (0.6 + wind_power);
-		VERTEX.x += sin(TIME * 1.3 + ph) * 0.07 * k;
-		VERTEX.z += cos(TIME * 1.1 + ph * 1.3) * 0.05 * k;
+		// gusts roll across the island; leaves flutter a little on top
+		float ph = v_wp.x * 0.7 + v_wp.z * 0.9;
+		float gust = 0.7 + 0.5 * sin(v_wp.x * 0.32 + v_wp.z * 0.21 - TIME * 0.9);
+		float k = sway * (0.6 + wind_power) * gust;
+		VERTEX.x += (sin(TIME * 1.3 + ph) * 0.07 + sin(TIME * 4.7 + ph * 5.0) * 0.012) * k;
+		VERTEX.z += (cos(TIME * 1.1 + ph * 1.3) * 0.05 + cos(TIME * 5.3 + ph * 6.0) * 0.01) * k;
 	}
 }
 
 void fragment() {
 	vec3 c = COLOR.rgb;
-	float d = 1.0;
-	float rough = 0.92;
-	float metal = 0.0;
-	vec3 em = vec3(0.0);
-	int m = int(v_mat + 0.5);
 	vec2 uv = UV;
-	if (m == 1) { // thatch: overlapping rows of strands
-		float v = uv.y * 4.5;
-		float row = fract(v);
-		float strand = hash21(vec2(floor(uv.x * 70.0), floor(v)));
-		float fine = vnoise(vec2(uv.x * 160.0, v * 3.0));
-		d = 0.72 + strand * 0.3 + fine * 0.14;
-		d *= mix(1.0, 0.55, smoothstep(0.62, 1.0, row));
-		d *= 1.0 + 0.12 * smoothstep(0.12, 0.0, row);
-	} else if (m == 2) { // timber planks
-		float v = uv.y * 7.0;
-		float plank = hash21(vec2(floor(v), 3.0));
-		float grain = vnoise(vec2(uv.x * 9.0 + plank * 20.0, v * 14.0));
-		d = 0.8 + plank * 0.22 + grain * 0.12;
-		float e = abs(fract(v) - 0.5) * 2.0;
-		d *= mix(1.0, 0.6, smoothstep(0.86, 1.0, e));
-	} else if (m == 3) { // woven bamboo
-		vec2 g = uv * 13.0;
-		vec2 f = fract(g);
-		float chk = mod(floor(g.x) + floor(g.y), 2.0);
-		d = mix(0.8, 1.04, chk) + (hash21(floor(g)) - 0.5) * 0.1;
-		d *= 1.0 - 0.3 * smoothstep(0.8, 1.0, mix(f.x, f.y, chk));
-	} else if (m == 4) { // cobbles
-		vec2 g = uv * 5.5;
-		vec2 ip = floor(g);
-		float md = 9.0; float id = 0.0;
+	vec3 n0 = normalize(NORMAL);
+	vec3 up_v = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	float up = dot(n0, up_v);
+	vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX);
+	vec2 dux = dFdx(uv), duy = dFdy(uv);
+	float px = max(length(dux), length(duy));   // pixel size in world units
+	float bend = length(fwidth(NORMAL));         // > 0 on round things (posts, trunks, jars)
+	float day = 1.0 - night_glow * 0.8;
+
+	float d = 1.0;
+	vec2 g = vec2(0.0);
+	float rough = 0.9;
+	float metal = 0.0;
+	float spec = 0.25;
+	float shine = 0.0;       // strength of the painted studio-light reflection
+	float rim = 0.1;         // soft light edge on round shapes
+	vec3 em = vec3(0.0);
+
+#ifdef DIORAMA_LEAF
+	// foliage: dabs of light and dark leaves, sun glowing through
+	float leaf_seen = seen(9.0, px);
+	vec3 a1 = dnoise(uv * vec2(9.0, 7.0));
+	float fine = mix(0.5, vnoise(uv * vec2(24.0, 17.0) + 3.7), seen(24.0, px));
+	float dab = smoothstep(0.35, 0.68, a1.x * 0.62 + fine * 0.38);
+	d = mix(0.92, mix(0.8, 1.1, dab), 0.35 + 0.65 * leaf_seen);
+	g = -a1.yz * 0.5 * leaf_seen;
+	float patchy = vnoise(v_wp.xz * 0.55 + v_wp.y * 0.3);
+	c *= mix(vec3(0.88, 0.95, 1.06), vec3(1.1, 1.03, 0.84), patchy * 0.65 + dab * 0.35);
+	rough = 0.62;
+	rim = 0.16;
+	BACKLIGHT = c * vec3(0.16, 0.17, 0.05) * (0.6 + 0.4 * dab);
+#else
+	int m = int(v_mat + 0.5);
+	if (m == 0) { // plain paint: a hint of brushwork
+		d = 0.97 + 0.06 * vnoise(uv * 6.0);
+		rough = 0.8;
+	} else if (m == 1) { // thatch: courses of straw bundles with ragged tips
+		float bu = uv.x * 14.0;
+		float bs = seen(14.0, px);
+		float v = uv.y * 4.5 + (vnoise(vec2(uv.x * 40.0, 1.0)) - 0.5) * 0.2 * seen(20.0, px);
+		float row = floor(v), fr = v - row;
+		float id = hash21(vec2(floor(bu + row * 0.37), row));
+		float ss = seen(30.0, px);
+		float straw = mix(0.5, vnoise(vec2(uv.x * 62.0, uv.y * 7.0 + row * 9.0)), ss);
+		d = 0.86 + (id - 0.5) * 0.15 * bs + (straw - 0.5) * 0.5;
+		d *= mix(1.0, 0.5, smoothstep(0.5, 1.0, fr));          // tucked under the course above
+		d *= 1.0 + 0.24 * (1.0 - smoothstep(0.0, 0.2, fr));    // sun-bleached tips
+		c *= mix(vec3(0.93, 0.98, 1.0), vec3(1.1, 1.01, 0.82), id * 0.6 + straw * 0.4);
+		float bx = fract(bu + row * 0.37) - 0.5;
+		g = vec2(-bx * 0.8 * bs, -0.3 + 1.3 * (1.0 - smoothstep(0.0, 0.14, fr)));
+		rough = 0.82; rim = 0.14;
+	} else if (m == 2) { // timber: planks with seams, grain and knots; round posts get grain along their length
+		bool post = bend > 0.006;
+		vec2 q = post ? uv.yx : uv;
+		float v = q.y * 7.0;
+		float row = floor(v), fr = v - row;
+		float id = post ? 0.5 : hash21(vec2(row, 3.0));
+		float ps = seen(7.0, px);
+		// one knot now and then; the grain flows around it
+		vec2 kc = vec2(q.x * 1.3 + id * 9.0, row);
+		float kh = hash21(vec2(floor(kc.x), row + 11.0));
+		vec2 kd = vec2((fract(kc.x) - 0.3 - kh * 0.4) * 5.0, (fr - 0.35 - kh * 0.3) * 1.3);
+		float knot = (1.0 - smoothstep(0.0, 0.42, length(kd))) * step(0.55, kh) * ps * (post ? 0.0 : 1.0);
+		float grain = vnoise(vec2(q.x * 4.0 + id * 20.0, q.y * 46.0 + knot * 3.0));
+		float fine = mix(0.5, vnoise(vec2(q.x * 11.0, q.y * 120.0)), seen(60.0, px));
+		float gs = seen(23.0, px);
+		d = 0.92 + (id - 0.5) * 0.3 + (grain - 0.5) * 0.36 * gs + (fine - 0.5) * 0.16;
+		d *= 1.0 - 0.45 * smoothstep(0.1, 0.9, knot);
+		c *= mix(vec3(1.07, 0.99, 0.9), vec3(0.95, 1.0, 1.05), fract(id * 7.3));
+		if (!post) {
+			float e = abs(fr - 0.5) * 2.0;
+			d *= mix(1.0, 0.5, smoothstep(0.84, 1.0, e) * mix(0.6, 1.0, ps));
+			d *= 1.0 + 0.14 * smoothstep(0.6, 0.78, fr) * (1.0 - smoothstep(0.78, 0.86, fr)) * ps;
+			g.y = -sign(fr - 0.5) * smoothstep(0.62, 1.0, e) * 0.8 * ps;
+			// butt joints with a pair of peg heads
+			float jx = abs(fract(q.x * 0.55 + id * 5.0) - 0.5) / 0.55;
+			d *= 1.0 - 0.45 * (1.0 - smoothstep(0.006, 0.006 + px * 1.5, jx)) * ps;
+			float peg = length(vec2(jx - 0.035, (abs(fr - 0.5) - 0.24) / 7.0));
+			d *= 1.0 - 0.4 * (1.0 - smoothstep(0.006, 0.006 + px, peg)) * seen(50.0, px);
+		}
+		rough = 0.72;
+	} else if (m == 3) { // woven bamboo: split strips passing over and under
+		// twill weave: every strip runs over two, under two, stepping along by one
+		vec2 q = uv * 17.0;
+		vec2 cell = floor(q), f = q - cell;
+		float k = mod(cell.x + cell.y, 4.0);
+		float over = 1.0 - step(1.5, k);              // 1 = the strip along u is on top here
+		float ws = seen(10.0, px);
+		float along = (mod(k, 2.0) + mix(f.y, f.x, over)) - 1.0;   // -1..1 along the visible float
+		float across = mix(f.x, f.y, over) - 0.5;
+		float strip = hash21(vec2(mix(cell.x, cell.y, over), over * 7.0 + 1.0));
+		float s = mix(0.92, 1.05, over) * (1.0 - 0.3 * smoothstep(0.3, 0.5, abs(across)));
+		s *= 1.0 - 0.26 * smoothstep(0.55, 1.0, abs(along));
+		s *= 0.93 + 0.14 * mix(0.5, vnoise(vec2(along * 1.5 + strip * 30.0, across * 7.0)), seen(40.0, px));
+		d = mix(0.86, s, ws) * (0.97 + strip * 0.12);
+		c *= mix(vec3(1.12, 1.0, 0.8), vec3(1.05, 1.0, 0.88), strip);
+		g = mix(vec2(-across * 0.9, -along * 0.4), vec2(-along * 0.4, -across * 0.9), over) * ws;
+		rough = 0.6; spec = 0.3;
+	} else if (m == 4) { // cobbles set in mossy earth
+		vec2 q = uv * 5.5;
+		vec2 ip = floor(q), fp = q - ip;
+		float md = 9.0, md2 = 9.0;
+		vec2 best = vec2(0.0), who = vec2(0.0);
 		for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
 			vec2 o = vec2(float(x), float(y));
-			vec2 pp = o + vec2(hash21(ip + o), hash21(ip + o + 17.0)) * 0.8 + 0.1;
-			float dd = length(pp - fract(g));
-			if (dd < md) { md = dd; id = hash21(ip + o + 5.0); }
+			float h = hash21(ip + o);
+			vec2 r = o + vec2(h, fract(h * 37.7)) * 0.8 + 0.1 - fp;
+			float dd = dot(r, r);
+			if (dd < md) { md2 = md; md = dd; best = r; who = ip + o; }
+			else if (dd < md2) { md2 = dd; }
 		}
-		d = (0.74 + id * 0.34) * mix(1.05, 0.5, smoothstep(0.3, 0.62, md));
-	} else if (m == 5) { // clay roof tiles
-		float col = abs(sin(uv.x * 26.0));
-		float row = fract(uv.y * 5.0);
-		d = 0.62 + col * 0.42;
-		d *= mix(1.0, 0.6, smoothstep(0.8, 1.0, row));
-		rough = 0.6;
-	} else if (m == 6) { // windows and lanterns: dim by day, glowing by night
-		em = c * mix(0.25, 3.2, night_glow);
-		c *= 0.35;
-		rough = 0.4;
-	} else if (m == 7) { // fire: always on, flickering
-		float fl = 0.8 + 0.4 * vnoise(vec2(TIME * 9.0, uv.x * 3.0 + v_mat));
-		em = c * 3.0 * fl;
-	} else if (m == 8) { // gold
-		rough = 0.32; metal = 0.6; em = c * 0.12;
-	} else if (m == 9) { // cloth / batik: soft diamond pattern
-		vec2 g = fract(uv * 9.0) - 0.5;
-		d = 1.0 - 0.22 * step(abs(g.x) + abs(g.y), 0.28);
+		float id = hash21(who + 5.0);
+		float ss = seen(5.5, px);
+		float gap = smoothstep(0.03, 0.2, sqrt(md2) - sqrt(md));
+		float speck = vnoise(uv * 34.0);
+		d = (0.8 + id * 0.3) * (0.93 + 0.14 * mix(0.5, speck, seen(20.0, px)));
+		d *= mix(1.0, 1.06 - md * 0.45, ss);
+		c *= mix(vec3(0.95, 0.99, 1.06), vec3(1.07, 1.0, 0.9), fract(id * 5.7));
+		vec3 earth = c * mix(vec3(0.5, 0.47, 0.42), vec3(0.42, 0.52, 0.3), vnoise(uv * 1.7));
+		c = mix(earth, c, gap);
+		g = best * 1.7 * gap * ss;
+		rough = 0.78;
+	} else if (m == 5) { // clay roof tiles: rounded, lapped, sun-baked at different heats
+		float q = uv.x * 8.276;
+		float col = floor(q), x = (q - col) * 2.0 - 1.0;
+		float v = uv.y * 5.0 + 0.16 * x * x;
+		float row = floor(v), fr = v - row;
+		float id = hash21(vec2(col, row));
+		float ts = seen(8.3, px);
+		float round_ = 1.0 - x * x;
+		d = mix(0.92, 0.58 + round_ * 0.46, ts);
+		d *= 1.0 + (id - 0.5) * 0.3 * ts;
+		d *= mix(1.0, 0.52, smoothstep(0.74, 1.0, fr));
+		d *= 1.0 + 0.2 * (1.0 - smoothstep(0.0, 0.16, fr));
+		c *= mix(vec3(0.86, 0.9, 1.02), vec3(1.1, 1.02, 0.86), fract(id * 9.1));
+		float moss = smoothstep(0.62, 0.85, vnoise(uv * vec2(2.3, 1.6) + 4.0));
+		c = mix(c, c * vec3(0.66, 0.78, 0.6), moss * 0.55);
+		g = vec2(-x * 1.15 * ts, -0.2 + 1.0 * (1.0 - smoothstep(0.0, 0.12, fr)));
+		rough = mix(0.42, 0.8, moss); spec = 0.45; shine = 0.12 * (1.0 - moss);
+	} else if (m == 6) { // windows and lanterns: dull panes by day, warm lamplight by night
+		float fl = 0.94 + 0.06 * sin(TIME * 2.1 + v_wp.x * 4.0 + v_wp.z * 7.0) * sin(TIME * 5.3 + v_wp.x * 9.0);
+		vec3 warm = c * mix(vec3(1.0), vec3(1.05, 0.86, 0.6), 0.75);
+		em = warm * mix(0.16, 3.0 * fl, night_glow) * mix(1.12, 0.86, smoothstep(0.0, 0.4, uv.y));
+		c *= 0.42;
+		rough = 0.35; spec = 0.4; shine = 0.18 * (1.0 - night_glow);
+	} else if (m == 7) { // fire: always on, licking upwards
+		float fl = vnoise(vec2(uv.x * 9.0 + v_wp.x * 5.0, uv.y * 7.0 - TIME * 5.0));
+		float beat = 0.85 + 0.3 * vnoise(vec2(TIME * 7.0, v_wp.x + v_wp.z));
+		em = c * mix(vec3(1.0, 0.62, 0.4), vec3(1.05, 1.1, 1.0), fl) * (1.9 + fl) * beat;
+		c *= 0.3;
+	} else if (m == 8) { // burnished metal: gold leaf, brass, blades
+		vec3 a1 = dnoise(uv * 26.0);
+		g = a1.yz * 0.05 * seen(26.0, px);
+		c = mix(c, c * vec3(1.12, 0.95, 0.75), clamp((c.r - c.b) * 1.5, 0.0, 1.0));   // yellow metal turns to warm gold
+		d = 0.9 + 0.12 * a1.x;
+		rough = 0.3; metal = 0.35; spec = 0.7; shine = 0.8; rim = 0.3;
+		em = c * 0.16 * (0.4 + 0.6 * day);
+	} else if (m == 9) { // batik: wax-drawn flowers in a diamond lattice
+		vec2 q = uv * 9.0;
+		vec2 f = fract(q) - 0.5;
+		float cs = seen(9.0, px);
+		float dia = abs(f.x) + abs(f.y);
+		float r = length(f);
+		float petal = 0.13 + 0.09 * cos(atan(f.y, f.x) * 4.0);
+		float w = max(px * 9.0, 0.03);
+		float flower = 1.0 - smoothstep(petal - w * 0.5, petal + w * 0.5, r);
+		float lattice = 1.0 - smoothstep(0.02, 0.02 + w, abs(dia - 0.47));
+		float thread = mix(0.5, hash21(floor(uv * 90.0)), seen(60.0, px));
+		d = 1.0 - 0.24 * flower * cs - 0.09 * lattice * cs + (thread - 0.5) * 0.08;
+		c = mix(c, c * 0.55 + vec3(0.4, 0.34, 0.22), lattice * 0.24 * cs + (1.0 - smoothstep(0.04, 0.04 + w, r)) * 0.4 * cs);
+		rough = 0.88; rim = 0.16;
 	} else if (m == 10) { // flooded paddy: muddy mirror
-		d = 0.86 + 0.2 * vnoise(uv * 6.0 + vec2(TIME * 0.1, 0.0)) + 0.16 * smoothstep(0.55, 0.9, vnoise(uv * 2.2 - vec2(TIME * 0.05, 0.0)));
-		rough = 0.12; metal = 0.15;
-	} else if (m == 11) { // lime plaster: soft blotches, grime creeping up from the ground
-		d = 0.93 + 0.1 * vnoise(uv * 3.0) + 0.04 * vnoise(uv * 17.0);
-		d *= mix(0.74, 1.0, smoothstep(0.0, 0.28, uv.y + 0.08 * vnoise(uv * 5.0)));
-	} else if (m == 12) { // laterite brick courses
+		vec3 r1 = dnoise(uv * 5.0 + vec2(TIME * 0.22, TIME * 0.1));
+		vec3 r2 = dnoise(uv * 11.0 - vec2(TIME * 0.18, -TIME * 0.24));
+		float mud = vnoise(uv * 1.9);
+		d = 0.84 + 0.18 * mud + 0.1 * r1.x;
+		c = mix(c, c * vec3(0.92, 0.84, 0.6), smoothstep(0.45, 0.8, mud) * 0.7);
+		c = mix(c, vec3(0.62, 0.76, 0.82) * mix(1.0, 0.35, night_glow), smoothstep(0.62, 0.86, r1.x * 0.6 + r2.x * 0.4) * 0.4);
+		g = (r1.yz * 0.07 + r2.yz * 0.05);
+		rough = 0.1; spec = 0.6; metal = 0.1; shine = 0.3;
+	} else if (m == 11) { // lime plaster: trowel marks, rain streaks, grime and flaking near the ground
+		vec3 a1 = dnoise(uv * 3.2);
+		float streak = vnoise(vec2(uv.x * 15.0, uv.y * 1.4 + 3.0));
+		float fine = vnoise(uv * 21.0);
+		d = 0.92 + 0.1 * a1.x + 0.04 * fine - 0.07 * smoothstep(0.55, 0.9, streak);
+		c *= mix(vec3(0.97, 0.99, 1.02), vec3(1.03, 1.0, 0.94), a1.x);
+		float low = 1.0 - smoothstep(0.0, 0.3, uv.y + 0.1 * (fine - 0.5) + 0.12 * (a1.x - 0.5));
+		d *= mix(1.0, 0.74, low);
+		c *= mix(vec3(1.0), vec3(0.96, 1.0, 0.88), low);
+		float flake = smoothstep(0.7, 0.74, a1.x * 0.7 + fine * 0.3) * (1.0 - smoothstep(0.22, 0.5, uv.y));
+		c = mix(c, vec3(0.62, 0.4, 0.3), flake * 0.55);
+		g = a1.yz * 0.1;
+		rough = 0.9;
+	} else if (m == 12) { // laterite brick courses in lime mortar
 		float v = uv.y * 13.0;
-		float row = floor(v);
+		float row = floor(v), fv = v - row - 0.5;
 		float u = uv.x * 6.5 + 0.5 * mod(row, 2.0);
-		float id = hash21(vec2(floor(u), row));
-		d = 0.8 + id * 0.3 + 0.08 * vnoise(uv * 40.0);
-		float mx = smoothstep(0.42, 0.5, abs(fract(u) - 0.5));
-		float my = smoothstep(0.38, 0.5, abs(fract(v) - 0.5));
-		d = mix(d, 1.25, max(mx, my) * 0.55);
-	} else if (m == 13) { // timber shingles: staggered rows with a dark lower edge
+		float col = floor(u), fu = u - col - 0.5;
+		float id = hash21(vec2(col, row));
+		float bs = seen(10.0, px);
+		float mx = smoothstep(0.43, 0.49, abs(fu)), my = smoothstep(0.37, 0.48, abs(fv));
+		float mortar = max(mx, my) * bs;
+		d = 0.82 + id * 0.3 + 0.12 * (vnoise(uv * 38.0) - 0.5) * seen(24.0, px);
+		c *= mix(vec3(0.84, 0.86, 1.0), vec3(1.08, 1.0, 0.88), fract(id * 6.3));
+		c = mix(c, c * 0.5 + vec3(0.34, 0.31, 0.26), mortar * 0.62);
+		d = mix(d, 0.95, mortar);
+		g = vec2(-sign(fu) * mx * 0.7, -sign(fv) * my * 0.9) * bs;
+		rough = 0.88;
+	} else if (m == 13) { // timber shingles: staggered, split, silvering with age
 		float v = uv.y * 6.0;
-		float row = floor(v);
+		float col0 = hash21(vec2(floor(uv.x * 9.0), 8.0));
+		v += (col0 - 0.5) * 0.12 * seen(9.0, px);
+		float row = floor(v), fr = v - row;
 		float u = uv.x * 9.0 + 0.5 * mod(row, 2.0);
+		float fu = fract(u) - 0.5;
 		float id = hash21(vec2(floor(u), row));
-		d = 0.78 + id * 0.32;
-		d *= mix(0.55, 1.0, smoothstep(0.0, 0.3, fract(v)));
-		d *= 1.0 - 0.3 * smoothstep(0.42, 0.5, abs(fract(u) - 0.5));
-		rough = 0.8;
-	} else if (m == 14) { // pierced wood carving: rows of four-petal flowers
-		vec2 g = fract(uv * 9.0) - 0.5;
-		float r = length(g);
-		float petal = 0.2 + 0.16 * abs(cos(atan(g.y, g.x) * 2.0));
-		float hole = smoothstep(petal, petal - 0.06, r) * smoothstep(0.05, 0.09, r);
-		d = mix(1.05, 0.38, hole);
-		d *= 1.0 - 0.25 * smoothstep(0.42, 0.5, max(abs(g.x), abs(g.y)));
-	} else if (m == 15) { // songket: gold-thread diamonds and bands on rich cloth
-		vec2 g = fract(uv * 11.0) - 0.5;
-		float dia = 1.0 - smoothstep(0.16, 0.2, abs(g.x) + abs(g.y));
-		float band = step(0.82, fract(uv.y * 2.75));
-		float gold = max(dia, band * step(0.3, fract(uv.x * 22.0)));
-		c = mix(c, vec3(0.95, 0.74, 0.28), gold * 0.85);
-		metal = gold * 0.5; rough = mix(0.85, 0.4, gold);
-	} else if (m == 16) { // woven pandan mat: fine two-tone diagonal weave
-		vec2 g = vec2(uv.x + uv.y, uv.x - uv.y) * 22.0;
-		float chk = mod(floor(g.x) + floor(g.y), 2.0);
-		d = mix(0.78, 1.06, chk) * (0.94 + 0.12 * hash21(floor(g)));
-	} else if (m == 17) { // glazed ceramic
-		d = 0.96 + 0.08 * vnoise(uv * 9.0);
-		rough = 0.14; metal = 0.05;
-	} else if (m == 20) { // foliage
-		d = 0.9 + 0.2 * vnoise(uv * vec2(14.0, 5.0));
-		rough = 0.75;
+		float ss = seen(9.0, px);
+		float grain = mix(0.5, vnoise(vec2(uv.x * 60.0, v * 1.7 + id * 8.0)), seen(30.0, px));
+		d = 0.9 + (id - 0.5) * 0.4 * ss + (grain - 0.5) * 0.36;
+		d *= mix(1.0, 0.46, smoothstep(0.68, 1.0, fr));
+		d *= 1.0 + 0.22 * (1.0 - smoothstep(0.0, 0.14, fr));
+		d *= 1.0 - 0.45 * smoothstep(0.4, 0.5, abs(fu)) * ss;
+		c = mix(c, vec3(dot(c, vec3(0.34, 0.45, 0.21))) * vec3(1.04, 1.03, 1.02), fract(id * 7.7) * 0.4);
+		g = vec2(-sign(fu) * smoothstep(0.3, 0.5, abs(fu)) * 0.7 * ss, -0.22 + 1.2 * (1.0 - smoothstep(0.0, 0.12, fr)));
+		rough = 0.78;
+	} else if (m == 14) { // pierced wood carving: flowers with leaf scrolls between them
+		vec2 q = uv * 9.0;
+		vec2 f = fract(q) - 0.5;
+		float cs = seen(8.0, px);
+		float w = max(px * 9.0, 0.05);
+		float r = length(f);
+		float petal = 0.19 + 0.13 * abs(cos(atan(f.y, f.x) * 2.0));
+		vec2 cf = 0.5 - abs(f);                       // corner leaves
+		float leaf_ = length(cf - vec2(0.13)) - 0.09;
+		float hole = (1.0 - smoothstep(petal - w, petal, r)) * smoothstep(0.05, 0.05 + w, r);
+		hole = max(hole, 1.0 - smoothstep(-w * 0.5, w * 0.5, leaf_));
+		d = mix(0.76, mix(1.08, 0.3, hole), cs);
+		d *= 1.0 - 0.3 * smoothstep(0.44, 0.5, max(abs(f.x), abs(f.y))) * cs;
+		float lip = (1.0 - smoothstep(petal, petal + 0.09, r)) * smoothstep(petal - 0.07, petal, r);
+		d += lip * 0.14 * cs;
+		g = f / max(r, 0.05) * lip * -0.9 * cs;
+		c *= vec3(1.05, 1.0, 0.92);
+		rough = 0.6; spec = 0.35;
+	} else if (m == 15) { // songket: gold-thread stars, bands and bamboo-shoot points on silk
+		vec2 q = uv * 11.0;
+		vec2 cell = floor(q), f = q - cell - 0.5;
+		float cs = seen(9.0, px);
+		float w = max(px * 11.0, 0.04);
+		vec2 af = abs(f);
+		float star = min(af.x + af.y, max(af.x, af.y) * 1.45);
+		float gold = 1.0 - smoothstep(0.26 - w * 0.5, 0.26 + w * 0.5, star);
+		gold *= smoothstep(0.06, 0.06 + w, star);
+		float bv = fract(uv.y * 2.75);
+		float tooth = abs(fract(uv.x * 11.0) - 0.5) * 2.0;
+		float inband = smoothstep(0.7, 0.72, bv);
+		float shoots = step(tooth, 1.0 - (bv - 0.74) / 0.16) * step(0.74, bv) * step(bv, 0.9);
+		float line = step(0.93, bv);
+		gold = mix(gold, max(shoots * 0.9, line), inband);
+		gold = mix(0.28, gold, cs);
+		float thr = hash21(floor(uv * vec2(70.0, 90.0)));
+		float glint = step(0.93, thr) * (0.5 + 0.5 * sin(TIME * 2.5 + thr * 900.0)) * seen(45.0, px);
+		d = 0.94 + 0.12 * thr * seen(45.0, px);
+		c = mix(c, vec3(1.0, 0.76, 0.3), gold * 0.88);
+		em = vec3(1.0, 0.78, 0.36) * gold * (0.07 + glint * 0.6) * day;
+		metal = gold * 0.3; rough = mix(0.55, 0.32, gold); spec = 0.5; shine = gold * 0.4 + 0.05; rim = 0.22;
+	} else if (m == 16) { // pandan mat: fine two-tone diagonal weave
+		vec2 q = vec2(uv.x + uv.y, uv.x - uv.y) * 20.0;
+		vec2 cell = floor(q), f = q - cell - 0.5;
+		float chk = mod(cell.x + cell.y, 2.0);
+		float ps = seen(20.0, px);
+		float across = mix(f.x, f.y, chk), along = mix(f.y, f.x, chk);
+		float dye = step(0.8, hash21(floor(cell / 4.0) + 3.0));     // dyed blocks
+		d = mix(0.93, mix(0.82, 1.08, chk) * (1.0 - 0.36 * smoothstep(0.28, 0.5, abs(across))) * (1.0 - 0.2 * smoothstep(0.25, 0.5, abs(along))), ps);
+		c = mix(c, c * vec3(0.82, 0.6, 0.5), dye * 0.4);
+		g = vec2(-across - along, across * (1.0 - 2.0 * chk) - along * (2.0 * chk - 1.0)) * 0.4 * ps;
+		rough = 0.62; spec = 0.35;
+	} else if (m == 17) { // glazed ceramic; near-white glaze is painted blue-and-white
+		float pool = vnoise(uv * 8.0);
+		d = 0.92 + 0.14 * pool;
+		float white = max(smoothstep(0.76, 0.84, min(c.r, min(c.g, c.b))), step(0.5, UV2.y));
+		if (white > 0.0) {
+			float bv = uv.y * 6.0;                     // a painted band every sixth of a unit
+			float fb = fract(bv), w = max(px * 6.0, 0.05);
+			float wave = fb - 0.5 - 0.17 * sin(uv.x * 62.0 + floor(bv) * 2.0);
+			float ink = 1.0 - smoothstep(0.05, 0.05 + w, abs(wave));                  // scrolling vine
+			vec2 bud = vec2(fract(uv.x * 9.87 + 0.25 * floor(bv)) - 0.5, fb - 0.5);
+			ink = max(ink, 1.0 - smoothstep(0.13, 0.13 + w, length(bud * vec2(1.0, 1.1))));
+			ink = max(ink, 1.0 - smoothstep(0.04, 0.04 + w, abs(abs(fb - 0.5) - 0.42)));  // border lines
+			c = mix(c, mix(vec3(0.1, 0.2, 0.52), vec3(0.24, 0.38, 0.72), pool), ink * white * 0.86 * seen(6.0, px));
+		}
+		rough = 0.12; spec = 0.6; shine = 0.55; rim = 0.3;
 	}
-	ALBEDO = c * d;
+#endif
+
+	// bend the normal by the pattern's slope (surface-gradient bump: no tangents or textures needed)
+	vec3 r1 = cross(dpy, n0), r2 = cross(n0, dpx);
+	float det = dot(dpx, r1);
+	vec3 sg = sign(det) * (dot(g, dux) * r1 + dot(g, duy) * r2);
+	vec3 n = normalize(max(abs(det), 1e-12) * n0 - sg);
+
+	// contact shade where walls, posts and feet meet the ground, and under floors
+	float side = 1.0 - smoothstep(0.3, 0.8, up);
+	float contact = mix(1.0, 0.68 + 0.32 * smoothstep(-0.02, 0.3, v_wp.y), side * step(-0.05, v_wp.y));
+	c *= contact;
+	// cool light from the sky above, warm bounce from the ground below
+	c *= mix(vec3(1.05, 0.99, 0.92), vec3(0.98, 1.0, 1.03), up * 0.5 + 0.5);
+
+	// rain: upward faces darken and turn glossy
+	float wet = wetness * smoothstep(-0.1, 0.6, up);
+	c *= mix(1.0, 0.62, wet);
+	rough = mix(rough, 0.42, wet * 0.6);
+	spec = mix(spec, 0.35, wet);
+	shine += wet * 0.06 * (1.0 - step(0.0002, bend));
+
+	c *= d * 1.06;
+	// painted studio light: a soft window reflected in shiny things, and a light edge on round ones
+	float facing = clamp(dot(n, VIEW), 0.0, 1.0);
+	if (shine > 0.0) {
+		vec3 r = reflect(-VIEW, n);
+		float box_ = smoothstep(0.62, 0.95, dot(r, vec3(-0.41, 0.82, 0.4)));
+		float ground_ = 1.0 - smoothstep(-0.7, 0.2, r.y);
+		em += mix(vec3(1.0, 0.98, 0.93), c * 1.7, clamp(metal * 2.6, 0.0, 1.0)) * (box_ - ground_ * 0.12) * shine * day;
+		em = max(em, vec3(0.0));
+	}
+	float edge = 1.0 - facing;
+	em += (c * 0.8 + 0.05) * edge * edge * edge * rim * (0.4 + 0.6 * up) * (0.35 + 0.65 * day) * step(0.0002, bend);
+
+	NORMAL = n;
+	ALBEDO = c;
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	SPECULAR = 0.25;
+	SPECULAR = spec;
+	AO = mix(0.78, 1.0, clamp(up * 0.5 + 0.62, 0.0, 1.0)) * mix(0.85, 1.0, contact);
 	EMISSION = em;
 }

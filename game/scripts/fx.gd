@@ -1,0 +1,432 @@
+class_name Fx
+extends Node3D
+## Ambient life: cloud shadows, birds, butterflies, dawn mist, pollen, kitchen smoke, rain splashes, upgrade sparkle.
+## Purely decorative: reads the sky and the building list, never writes to the game. Off in low quality.
+## Nearly everything is animated in vertex shaders, so the per-frame script cost is a handful of uniform updates.
+
+# where the smoke comes out, as a share of the building's width / height / depth, and how strong it is
+const SMOKE := {
+	"rumah": [0.36, 0.72, 0.3, 0.8],
+	"istana": [0.22, 0.6, 0.2, 1.1],
+	"kedai": [0.4, 0.86, 0.22, 0.8],
+	"pemburu": [0.6, 0.35, 0.8, 0.7],
+}
+const FLOCKS := 2
+
+var rig: CamRig
+var sky: DaySky
+var game: Game
+var low := false
+var _scan := 0.0
+var _lvls := {}                        # building uid -> level last seen, to notice upgrades
+var _flocks: Array[Node3D] = []
+var _from: Array[Vector3] = []
+var _to: Array[Vector3] = []
+var _go: Array[float] = []             # progress of each crossing; below 0 = still away
+var _wing: ShaderMaterial              # birds
+var _flutter: ShaderMaterial           # butterflies
+var _splash: ShaderMaterial
+var _mist: ShaderMaterial
+var _pollen: CPUParticles3D
+var _cloud_at := Vector2(3.7, 1.2)
+var _rng := RandomNumberGenerator.new()
+
+static var _smoke: ShaderMaterial
+static var _column: ArrayMesh
+static var _star_mat: StandardMaterial3D
+
+func setup(rig_: CamRig, sky_: DaySky, game_: Game, terrain: Terrain) -> void:
+	rig = rig_
+	sky = sky_
+	game = game_
+	_rng.seed = 1511
+	_make_birds()
+	_make_butterflies(terrain)
+	_make_mist()
+	_make_pollen()
+	_make_splashes()
+	set_low(low)
+
+func set_low(v: bool) -> void:
+	low = v
+	visible = not v
+	set_process(not v)
+	if v:
+		_smoke_mat().set_shader_parameter("amount", 0.0)
+		if _pollen:
+			_pollen.emitting = false
+		if sky:
+			sky.post_mat.set_shader_parameter("cloud", 0.0)
+
+func _process(dt: float) -> void:
+	if sky == null:
+		return
+	var day := 1.0 - sky.night
+	var wet := sky.wet
+	# cloud shadows: tell the post pass which patch of ground the screen shows
+	_cloud_at -= Vector2(0.012, 0.005) * dt * (2.0 if sky.raining else 1.0)
+	var o := rig.ground_at(Vector2.ZERO)
+	var s := rig.vp_size()
+	var ex := rig.ground_at(Vector2(s.x, 0)) - o
+	var ey := rig.ground_at(Vector2(0, s.y)) - o
+	var pm := sky.post_mat
+	pm.set_shader_parameter("gnd_o", Vector2(o.x, o.z))
+	pm.set_shader_parameter("gnd_x", Vector2(ex.x, ex.z))
+	pm.set_shader_parameter("gnd_y", Vector2(ey.x, ey.z))
+	pm.set_shader_parameter("cloud_at", _cloud_at)
+	pm.set_shader_parameter("cloud", smoothstep(0.35, 0.9, day) * (1.0 - wet) * 0.8)
+	# hearths are lit for breakfast and supper, and smoulder in between
+	var t := sky.t
+	var meal := maxf(1.0 - smoothstep(0.03, 0.12, minf(absf(t - 0.04), 1.0 - t)), 1.0 - smoothstep(0.03, 0.14, absf(t - 0.52)))
+	_smoke_mat().set_shader_parameter("amount", lerpf(0.13, 0.42, meal) * (1.0 - wet * 0.6))
+	# mist hangs over the river around dawn and thins out by mid-morning
+	var dawn := smoothstep(0.86, 0.98, t) if t > 0.5 else 1.0 - smoothstep(0.03, 0.13, t)
+	_mist.set_shader_parameter("amount", maxf(dawn * 0.6, 0.14 * wet))
+	_splash.set_shader_parameter("amount", 1.0 if sky.raining else 0.0)
+	var c := rig.target
+	_splash.set_shader_parameter("centre", Vector2(c.x, c.z))
+	var fair := day > 0.6 and wet < 0.3
+	_flutter.set_shader_parameter("size", move_toward(float(_flutter.get_shader_parameter("size")), 1.0 if fair else 0.0, dt * 0.5))
+	_pollen.emitting = fair
+	_pollen.position = Vector3(c.x, 1.3, c.z)
+	_fly(dt, fair)
+	_scan -= dt
+	if _scan <= 0.0:
+		_scan = 0.5
+		_tend()
+
+## Looks after the buildings: gives new ones their smoke and celebrates upgrades.
+func _tend() -> void:
+	for b in game.blds:
+		if b.node == null or not is_instance_valid(b.node):
+			continue
+		if not b.node.has_meta("fx"):
+			b.node.set_meta("fx", true)
+			attach(b.id, b.lvl, b.node)
+		var was: int = _lvls.get(b.uid, b.lvl)
+		if b.lvl > was:
+			sparkle(b.node, Vector3(b.w() * 0.5, 0.0, b.d() * 0.5), float(b.w()))
+		_lvls[b.uid] = b.lvl
+
+## Hangs the ambient effects of a building (kitchen smoke) on its node, whose origin is the footprint corner.
+static func attach(building_id: String, level: int, node: Node3D) -> void:
+	if not SMOKE.has(building_id):
+		return
+	var w := float(D.B[building_id]["w"])
+	var d := float(D.B[building_id]["d"])
+	var top := Models.mesh(building_id, level, 0).get_aabb().end.y
+	var k: Array = SMOKE[building_id]
+	var mi := MeshInstance3D.new()
+	mi.mesh = _smoke_column()
+	mi.position = Vector3(w * float(k[0]), top * float(k[1]), d * float(k[2]))
+	mi.scale = Vector3.ONE * float(k[3])
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+
+## A ring of little gold stars drifting up, for upgrades. `at` is relative to `node`.
+static func sparkle(node: Node3D, at: Vector3, width: float) -> void:
+	if Prefs.low:
+		return
+	var p := CPUParticles3D.new()
+	p.amount = 22
+	p.one_shot = true
+	p.explosiveness = 0.7
+	p.lifetime = 1.5
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p.emission_ring_axis = Vector3.UP
+	p.emission_ring_radius = width * 0.62
+	p.emission_ring_inner_radius = width * 0.45
+	p.emission_ring_height = 0.2
+	p.direction = Vector3.UP
+	p.spread = 12.0
+	p.gravity = Vector3(0, 0.4, 0)
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.7
+	p.angular_velocity_min = -160.0
+	p.angular_velocity_max = 160.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var cv := Curve.new()
+	cv.add_point(Vector2(0, 0))
+	cv.add_point(Vector2(0.2, 1))
+	cv.add_point(Vector2(1, 0))
+	p.scale_amount_curve = cv
+	p.mesh = _star()
+	p.position = at + Vector3(0, 0.15, 0)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	node.add_child(p)
+	p.finished.connect(p.queue_free)
+
+# ---------- shared meshes ----------
+
+static func _star() -> ArrayMesh:
+	if _star_mat == null:
+		_star_mat = StandardMaterial3D.new()
+		_star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_star_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_star_mat.billboard_keep_scale = true
+		_star_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_star_mat.albedo_color = Color(1.0, 0.86, 0.42)
+	# four-pointed star
+	var v := PackedVector3Array()
+	for k in 8:
+		var r0 := 0.09 if k % 2 == 0 else 0.022
+		var r1 := 0.022 if k % 2 == 0 else 0.09
+		v.append(Vector3.ZERO)
+		v.append(Vector3(sin(TAU * k / 8.0) * r0, cos(TAU * k / 8.0) * r0, 0))
+		v.append(Vector3(sin(TAU * (k + 1) / 8.0) * r1, cos(TAU * (k + 1) / 8.0) * r1, 0))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.surface_set_material(0, _star_mat)
+	return m
+
+## Quads for fx_smoke: all corners at the puff origin, spread out by the shader.
+static func _puffs(at: PackedVector3Array, sizes: PackedFloat32Array, mat: Material, box: AABB) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for k in at.size():
+		var i0 := v.size()
+		for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+			v.append(at[k])
+			uv.append(c)
+			uv2.append(Vector2(fposmod(k * 0.618, 1.0), sizes[k]))
+		idx.append_array([i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.surface_set_material(0, mat)
+	m.custom_aabb = box
+	return m
+
+static func _smoke_mat() -> ShaderMaterial:
+	if _smoke == null:
+		_smoke = ShaderMaterial.new()
+		_smoke.shader = load("res://shaders/fx_smoke.gdshader")
+	return _smoke
+
+static func _smoke_column() -> ArrayMesh:
+	if _column == null:
+		var at := PackedVector3Array()
+		var sz := PackedFloat32Array()
+		for k in 9:
+			at.append(Vector3.ZERO)
+			sz.append(0.3 + 0.06 * (k % 3))
+		_column = _puffs(at, sz, _smoke_mat(), AABB(Vector3(-0.6, -0.3, -1.2), Vector3(2.4, 2.6, 1.8)))
+	return _column
+
+## Body plus two wings; UV2.x grows along the wing so that the shader can flap it.
+static func _winged(span: float, chord: float, length: float, col: Color, tip: Color, beak: Color, mat: Material) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv2 := PackedVector2Array()
+	var tri := func(p: Array, cols: Array, f: Array) -> void:
+		for k in 3:
+			v.append(p[k])
+			c.append(cols[k])
+			uv2.append(Vector2(f[k], 0))
+	for sg: float in [-1.0, 1.0]:
+		var r0 := Vector3(0, 0, chord * 0.5)
+		var r1 := Vector3(0, 0, -chord * 0.5)
+		var m0 := Vector3(sg * span * 0.5, 0, chord * 0.62)
+		var m1 := Vector3(sg * span * 0.5, 0, -chord * 0.42)
+		var t := Vector3(sg * span, 0, -chord * 0.2)
+		var hf := span * 0.35
+		tri.call([r0, m0, r1], [col, col, col], [0.0, hf, 0.0])
+		tri.call([r1, m0, m1], [col, col, col], [0.0, hf, hf])
+		tri.call([m0, t, m1], [col, tip, tip], [hf, span * 0.8, hf])
+	if length > 0.0:   # body, neck, beak and tail
+		var bw := length * 0.13
+		for sg: float in [-1.0, 1.0]:
+			tri.call([Vector3(sg * bw, 0.01, 0), Vector3(0, 0.02, length * 0.55), Vector3(0, 0.02, -length * 0.6)], [col, col, col], [0.0, 0.0, 0.0])
+		tri.call([Vector3(-bw * 0.35, 0.03, length * 0.5), Vector3(bw * 0.35, 0.03, length * 0.5), Vector3(0, 0.03, length * 0.8)], [beak, beak, beak], [0.0, 0.0, 0.0])
+		tri.call([Vector3(0, 0.01, -length * 0.3), Vector3(-bw, 0.01, -length * 0.8), Vector3(bw, 0.01, -length * 0.8)], [tip, tip, tip], [0.0, 0.0, 0.0])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.surface_set_material(0, mat)
+	return m
+
+static func _swarm(mesh: Mesh, n: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = n
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	return mi
+
+# ---------- the residents ----------
+
+## A skein of white egrets and a pair of hornbills, each crossing the island now and then.
+func _make_birds() -> void:
+	_wing = ShaderMaterial.new()
+	_wing.shader = load("res://shaders/fx_wing.gdshader")
+	for f in FLOCKS:
+		var egret := f == 0
+		var mesh := _winged(0.4, 0.17, 0.42, Color(0.96, 0.96, 0.93), Color(0.86, 0.88, 0.9), Color(0.95, 0.7, 0.25), _wing) if egret \
+			else _winged(0.46, 0.22, 0.56, Color(0.13, 0.13, 0.16), Color(0.92, 0.92, 0.88), Color(0.98, 0.62, 0.15), _wing)
+		var n := 6 if egret else 2
+		var mi := _swarm(mesh, n)
+		for k in n:
+			# V formation, the leader in front
+			var rank := (k + 1) >> 1
+			var side := -1.0 if k % 2 == 0 else 1.0
+			var p := Vector3(side * rank * 0.75, _rng.randf_range(-0.12, 0.12), -rank * 0.7 + _rng.randf_range(-0.12, 0.12))
+			mi.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, p))
+			mi.multimesh.set_instance_color(k, Color.WHITE)
+			mi.multimesh.set_instance_custom_data(k, Color(_rng.randf(), 0.42 if egret else 0.32, 0.0, 0.9))
+		mi.custom_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 2, 8))
+		mi.visible = false
+		add_child(mi)
+		_flocks.append(mi)
+		_from.append(Vector3.ZERO)
+		_to.append(Vector3.ZERO)
+		_go.append(-6.0 - 22.0 * f)
+
+func _fly(dt: float, fair: bool) -> void:
+	for f in FLOCKS:
+		if _go[f] < 0.0:
+			_go[f] += dt
+			if _go[f] >= 0.0:
+				if not fair:
+					_go[f] = -8.0
+					continue
+				# from one side of the island to the other, passing near what the player is looking at
+				var a := _rng.randf_range(0.0, TAU)
+				var dir := Vector3(cos(a), 0, sin(a))
+				var h := 5.2 + f * 0.8
+				var lift := h / CamRig.DIR.y   # shift towards the camera so that they cross the middle of the screen
+				var mid := rig.target + Vector3(lift + _rng.randf_range(-2.5, 2.5), h, lift + _rng.randf_range(-2.5, 2.5))
+				_from[f] = mid - dir * 34.0
+				_to[f] = mid + dir * 34.0
+				_go[f] = 0.0
+				_flocks[f].visible = true
+				_flocks[f].rotation.y = atan2(dir.x, dir.z)
+		else:
+			_go[f] += dt / 30.0
+			var k := _go[f]
+			var p := _from[f].lerp(_to[f], k)
+			_flocks[f].position = p + Vector3(0, sin(k * 14.0) * 0.35, 0)
+			if k >= 1.0:
+				_go[f] = -_rng.randf_range(25.0, 70.0)
+				_flocks[f].visible = false
+
+## Butterflies loop round patches of grass near the forest edge and the river.
+func _make_butterflies(terrain: Terrain) -> void:
+	_flutter = ShaderMaterial.new()
+	_flutter.shader = load("res://shaders/fx_wing.gdshader")
+	_flutter.set_shader_parameter("size", 0.0)
+	var cols := [Color(1.0, 0.82, 0.25), Color(0.35, 0.62, 1.0), Color(1.0, 0.52, 0.2), Color(0.97, 0.95, 0.9), Color(0.95, 0.45, 0.65)]
+	var mi := _swarm(_winged(0.11, 0.12, 0.0, Color.WHITE, Color(0.55, 0.5, 0.5), Color.BLACK, _flutter), 16)
+	var k := 0
+	var guard := 0
+	while k < 16 and guard < 600:
+		guard += 1
+		var x := _rng.randf_range(9.0, 30.0)
+		var z := _rng.randf_range(4.0, 26.0)
+		if terrain.tile(int(x), int(z)) != Terrain.GRASS and guard < 500:
+			continue
+		var y := terrain.height(x, z) + _rng.randf_range(0.55, 1.0)
+		mi.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * _rng.randf_range(0.85, 1.25)), Vector3(x, y, z)))
+		mi.multimesh.set_instance_color(k, cols[k % cols.size()])
+		mi.multimesh.set_instance_custom_data(k, Color(_rng.randf(), _rng.randf_range(0.7, 1.0), _rng.randf_range(0.1, 0.22), 0.4))
+		k += 1
+	mi.custom_aabb = AABB(Vector3.ZERO, Vector3(32, 6, 32))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+## Banks of mist along the river, thickest at the pool under the waterfall.
+func _make_mist() -> void:
+	_mist = ShaderMaterial.new()
+	_mist.shader = load("res://shaders/fx_smoke.gdshader")
+	_mist.set_shader_parameter("tint", Vector3(0.93, 0.95, 1.0))
+	_mist.set_shader_parameter("rise", 0.25)
+	_mist.set_shader_parameter("speed", 0.035)
+	_mist.set_shader_parameter("drift", 1.6)
+	var at := PackedVector3Array()
+	var sz := PackedFloat32Array()
+	for k in 20:
+		var z := 6.5 + k * 1.02
+		var x := Terrain.river_x(z) if z > 7.5 else 7.1
+		at.append(Vector3(x + _rng.randf_range(-0.8, 0.8), 0.35, z))
+		sz.append(_rng.randf_range(0.8, 1.4))
+	var mi := MeshInstance3D.new()
+	mi.mesh = _puffs(at, sz, _mist, AABB(Vector3(2, -1, 3), Vector3(12, 5, 28)))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+## Motes of pollen catching the sun, only around where the camera looks.
+func _make_pollen() -> void:
+	_pollen = CPUParticles3D.new()
+	_pollen.amount = 36
+	_pollen.lifetime = 7.0
+	_pollen.preprocess = 5.0
+	_pollen.emitting = false
+	_pollen.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_pollen.emission_box_extents = Vector3(9, 1.0, 9)
+	_pollen.direction = Vector3(1, 0.25, -0.5)
+	_pollen.spread = 50.0
+	_pollen.gravity = Vector3.ZERO
+	_pollen.initial_velocity_min = 0.08
+	_pollen.initial_velocity_max = 0.3
+	_pollen.scale_amount_min = 0.5
+	_pollen.scale_amount_max = 1.2
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.05)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(1.0, 0.95, 0.72, 0.6)
+	var g := Gradient.new()
+	g.set_color(0, Color.WHITE)
+	g.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 16
+	tex.height = 16
+	m.albedo_texture = tex
+	q.material = m
+	_pollen.mesh = q
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 0))
+	gr.add_point(0.3, Color.WHITE)
+	gr.add_point(0.6, Color(1, 1, 1, 0.5))
+	gr.set_color(gr.get_point_count() - 1, Color(1, 1, 1, 0))
+	_pollen.color_ramp = gr
+	_pollen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_pollen)
+
+## Rings on the ground where the rain lands.
+func _make_splashes() -> void:
+	_splash = ShaderMaterial.new()
+	_splash.shader = load("res://shaders/fx_splash.gdshader")
+	var q := PlaneMesh.new()
+	q.size = Vector2.ONE
+	q.material = _splash
+	var mi := _swarm(q, 90)
+	mi.custom_aabb = AABB(Vector3.ZERO, Vector3(32, 1, 32))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)

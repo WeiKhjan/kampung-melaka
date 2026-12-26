@@ -16,18 +16,22 @@ var rain: CPUParticles3D
 var flies: CPUParticles3D
 var cam: Camera3D
 var speed := 1.0
+var wet := 0.0           # 0..1, soaked surfaces: rises in rain, dries slowly afterwards
 
 # time, sun colour, sun energy, ambient colour, ambient energy, background, night
+# (the sun and moon hand over at 0.0 and 0.6: both are faded out there, see apply)
 const KEYS := [
-	[0.00, Color(1.0, 0.72, 0.5), 0.6, Color(0.62, 0.6, 0.78), 0.42, Color(0.17, 0.15, 0.2), 0.45],
-	[0.08, Color(1.0, 0.9, 0.74), 0.88, Color(0.66, 0.74, 0.86), 0.54, Color(0.13, 0.19, 0.22), 0.0],
-	[0.25, Color(1.0, 0.97, 0.9), 0.92, Color(0.7, 0.8, 0.9), 0.56, Color(0.13, 0.2, 0.24), 0.0],
-	[0.42, Color(1.0, 0.86, 0.66), 0.9, Color(0.7, 0.74, 0.84), 0.54, Color(0.14, 0.19, 0.22), 0.0],
-	[0.52, Color(1.0, 0.6, 0.36), 0.8, Color(0.68, 0.58, 0.72), 0.42, Color(0.18, 0.13, 0.16), 0.35],
-	[0.6, Color(0.75, 0.5, 0.6), 0.4, Color(0.5, 0.5, 0.74), 0.5, Color(0.07, 0.07, 0.13), 0.85],
-	[0.68, Color(0.62, 0.72, 1.0), 0.46, Color(0.46, 0.52, 0.78), 0.56, Color(0.03, 0.045, 0.09), 1.0],
-	[0.92, Color(0.62, 0.72, 1.0), 0.46, Color(0.46, 0.52, 0.78), 0.56, Color(0.03, 0.045, 0.09), 1.0],
-	[1.00, Color(1.0, 0.72, 0.5), 0.6, Color(0.62, 0.6, 0.78), 0.42, Color(0.17, 0.15, 0.2), 0.45],
+	[0.00, Color(1.0, 0.7, 0.52), 0.8, Color(0.76, 0.68, 0.84), 0.84, Color(0.2, 0.16, 0.22), 0.5],
+	[0.07, Color(1.0, 0.84, 0.64), 1.02, Color(0.68, 0.69, 0.86), 0.62, Color(0.17, 0.2, 0.24), 0.0],
+	[0.15, Color(1.0, 0.93, 0.79), 1.0, Color(0.62, 0.72, 0.88), 0.54, Color(0.14, 0.2, 0.24), 0.0],
+	[0.27, Color(1.0, 0.96, 0.87), 1.0, Color(0.66, 0.76, 0.88), 0.56, Color(0.13, 0.2, 0.24), 0.0],
+	[0.40, Color(1.0, 0.86, 0.64), 1.0, Color(0.64, 0.69, 0.84), 0.53, Color(0.15, 0.19, 0.22), 0.0],
+	[0.50, Color(1.0, 0.68, 0.42), 1.02, Color(0.6, 0.6, 0.84), 0.5, Color(0.2, 0.14, 0.18), 0.3],
+	[0.55, Color(1.0, 0.58, 0.42), 0.72, Color(0.56, 0.53, 0.82), 0.56, Color(0.15, 0.1, 0.17), 0.65],
+	[0.60, Color(0.8, 0.55, 0.7), 0.4, Color(0.48, 0.5, 0.86), 0.66, Color(0.07, 0.065, 0.14), 0.88],
+	[0.68, Color(0.6, 0.72, 1.0), 0.52, Color(0.42, 0.5, 0.86), 0.68, Color(0.025, 0.04, 0.09), 1.0],
+	[0.92, Color(0.6, 0.72, 1.0), 0.52, Color(0.42, 0.5, 0.86), 0.68, Color(0.025, 0.04, 0.09), 1.0],
+	[1.00, Color(1.0, 0.7, 0.52), 0.8, Color(0.76, 0.68, 0.84), 0.84, Color(0.2, 0.16, 0.22), 0.5],
 ]
 
 func setup(camera: Camera3D) -> void:
@@ -36,23 +40,24 @@ func setup(camera: Camera3D) -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 140.0
-	sun.shadow_bias = 0.06
-	sun.shadow_normal_bias = 1.2
-	sun.shadow_blur = 1.4
+	sun.directional_shadow_fade_start = 1.0   # the range is fitted to the view in _fit_shadows
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 1.6
+	sun.shadow_blur = 1.25
 	add_child(sun)
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 2.2
+	env.tonemap_white = 2.6
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.15
+	env.glow_hdr_threshold = 1.1
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.08
-	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 1.03
+	env.adjustment_contrast = 1.02
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -70,26 +75,38 @@ func setup(camera: Camera3D) -> void:
 	add_child(layer)
 	_make_rain()
 	_make_flies()
+	if "--rain" in OS.get_cmdline_user_args():   # review renders: start in a steady downpour
+		raining = true
+		rain_left = 1.0e9
+		wet = 1.0
 	apply(0.0)
+
+## The orthographic camera sits 90 units away, so a default shadow range wastes most of the shadow map on empty air.
+## Clip the view to the slab that holds the island at this zoom: shadows come out several times sharper.
+func _fit_shadows() -> void:
+	var half := snappedf(cam.size * 0.66, 2.0) + 12.0
+	cam.near = 90.0 - half
+	cam.far = 90.0 + half       # with an orthographic camera the shadow range follows the clip planes
+	sun.directional_shadow_max_distance = cam.far
 
 func _make_rain() -> void:
 	rain = CPUParticles3D.new()
-	rain.amount = 420
+	rain.amount = 640
 	rain.lifetime = 0.9
 	rain.emitting = false
 	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	rain.emission_box_extents = Vector3(16, 0.5, 16)
+	rain.emission_box_extents = Vector3(15, 1.5, 15)
 	rain.direction = Vector3(0.12, -1, 0.05)
 	rain.spread = 2.0
 	rain.gravity = Vector3.ZERO
 	rain.initial_velocity_min = 15.0
 	rain.initial_velocity_max = 18.0
 	var m := BoxMesh.new()
-	m.size = Vector3(0.012, 0.5, 0.012)
+	m.size = Vector3(0.016, 0.75, 0.016)
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.albedo_color = Color(0.8, 0.9, 1.0, 0.4)
+	sm.albedo_color = Color(0.84, 0.92, 1.0, 0.5)
 	m.material = sm
 	rain.mesh = m
 	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -144,23 +161,35 @@ func apply(dt: float) -> void:
 			break
 	var f := inverse_lerp(a[0], b[0], t) as float
 	f = f * f * (3.0 - 2.0 * f)
-	var dim := 0.72 if raining else 1.0
+	night = lerpf(a[6], b[6], f)
+	var gloom := smoothstep(0.0, 0.6, wet) if raining else smoothstep(0.75, 1.0, wet)   # overcast sky
+	var dim := lerpf(1.0, 0.42, gloom)
 	sun.light_color = (a[1] as Color).lerp(b[1], f)
-	sun.light_energy = lerpf(a[2], b[2], f) * dim
+	# fade the light out while sun and moon swap sides, so shadows never jump
+	var swap := smoothstep(0.0, 0.03, minf(absf(t - 0.6), minf(t, 1.0 - t)))
+	sun.light_energy = lerpf(a[2], b[2], f) * dim * lerpf(0.12, 1.0, swap)
 	env.ambient_light_color = (a[3] as Color).lerp(b[3], f)
-	env.ambient_light_energy = lerpf(a[4], b[4], f)
+	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * lerpf(1.0, 1.2, gloom)
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.62, 0.7, 0.8), gloom * 0.5 * (1.0 - night))
 	var bg := (a[5] as Color).lerp(b[5], f)
 	env.background_color = (bg * (0.8 if raining else 1.0)).srgb_to_linear()
-	night = lerpf(a[6], b[6], f)
 	RenderingServer.global_shader_parameter_set("night_glow", clampf(night + (0.25 if raining else 0.0), 0.0, 1.0))
 	RenderingServer.global_shader_parameter_set("wind_power", 1.0 if raining else 0.3)
 	# the sun swings across the back-left so shadows fall toward the viewer's right
 	var day := t < 0.6
 	var ang := (t / 0.6) if day else ((t - 0.6) / 0.4)
-	var elev := deg_to_rad(lerpf(34.0, 62.0, sin(ang * PI)))
+	var elev := deg_to_rad(lerpf(20.0, 60.0, pow(sin(ang * PI), 0.8)) if day else lerpf(30.0, 56.0, sin(ang * PI)))
 	var az := deg_to_rad(lerpf(-115.0, -20.0, ang) if day else lerpf(-150.0, -60.0, ang))
 	sun.rotation = Vector3(-elev, az, 0)
-	env.glow_intensity = lerpf(0.35, 0.95, night)
+	env.glow_intensity = lerpf(0.3, 1.0, night)
+	# grade: warm shadows by day, blue by night, and a haze that thickens at dawn, dusk and in rain
+	post_mat.set_shader_parameter("night", night)
+	post_mat.set_shader_parameter("gloom", gloom)
+	post_mat.set_shader_parameter("haze_col", env.ambient_light_color.lerp(sun.light_color, 0.45))
+	var low_sun := 1.0 - smoothstep(0.0, 0.12, minf(absf(t - 0.52), minf(t, 1.0 - t)))
+	post_mat.set_shader_parameter("haze", lerpf(0.07, 0.2, low_sun) * lerpf(1.0, 0.45, night) + (0.12 if raining else 0.0))
+	wet = move_toward(wet, 1.0 if raining else 0.0, dt / (8.0 if raining else 40.0))
+	RenderingServer.global_shader_parameter_set("wetness", wet)
 	# weather
 	if dt > 0.0:
 		if raining:
@@ -176,6 +205,7 @@ func apply(dt: float) -> void:
 	rain.emitting = raining
 	flies.emitting = night > 0.75 and not raining
 	if cam:
+		_fit_shadows()
 		var fwd := -cam.global_transform.basis.z
 		var hit := cam.global_position + fwd * (cam.global_position.y / maxf(0.01, -fwd.y))
 		rain.position = Vector3(hit.x, 9.0, hit.z)

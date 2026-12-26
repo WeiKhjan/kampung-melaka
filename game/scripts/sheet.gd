@@ -44,6 +44,10 @@ static func _swatches() -> MeshInstance3D:
 		b.box(0.8, 0.8, 0.8, k * 1.0, 0, 0, cols[k], float(k))
 		b.roof(0.8, 0.3, 0.8, k * 1.0, 0.8, 0, cols[k], false, 0.3, 0.0, 0.0, 0.03, float(k), false)
 	b.sph(0.4, cols.size() * 1.0, 0.4, 0, Color(0.3, 0.55, 0.25), MB.LEAF)
+	# near-white glaze: painted blue-and-white porcelain
+	b.lathe(PackedVector2Array([Vector2(0.16, 0), Vector2(0.3, 0.2), Vector2(0.36, 0.5), Vector2(0.16, 0.78), Vector2(0.2, 0.9)]), cols.size() + 1.0, 0, 0, Color(0.93, 0.94, 0.95), MB.GLAZE, 16)
+	b.cyl(0.12, 0.14, 1.1, cols.size() + 1.8, 0, 0, Color(0.52, 0.39, 0.26), MB.WOOD, 10)
+	b.lathe(PackedVector2Array([Vector2(0.1, 0), Vector2(0.28, 0.1), Vector2(0.3, 0.3), Vector2(0.08, 0.5), Vector2(0.14, 0.62)]), cols.size() + 2.5, 0, 0, Color(0.93, 0.76, 0.2), MB.GOLD, 16)
 	return b.instance()
 
 ## Builds the sheet under `root`; returns the bounding rectangle centre and the zoom that fits it.
@@ -96,7 +100,7 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 					Callable(Props, it).call(b, rng)
 					items.append([b.instance(), 2.4, 2.4, "p:" + it, "centre"])
 				"m":
-					items.append([_swatches(), 19.0, 1.0, "m:all", "line"])
+					items.append([_swatches(), 21.0, 1.0, "m:all", "line"])
 				"x":
 					items.append([_prims(), 6.2, 1.2, "x:prims", "line"])
 		var x := 0.0

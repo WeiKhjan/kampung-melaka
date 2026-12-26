@@ -4,6 +4,7 @@ extends Node3D
 var terrain: Terrain
 var rig: CamRig
 var sky: DaySky
+var fx: Fx
 var game: Game
 var ui: UI
 var thumbs: Thumbs
@@ -53,6 +54,9 @@ func _ready() -> void:
 		Game.SAVE_OFF = true
 	add_child(game)
 	game.setup(terrain, sky)
+	fx = Fx.new()
+	add_child(fx)
+	fx.setup(rig, sky, game, terrain)
 	ui = UI.new()
 	add_child(ui)
 	ui.setup(game, rig, thumbs, self)
@@ -139,6 +143,7 @@ func apply_quality() -> void:
 	var low := Prefs.low
 	sky.sun.shadow_enabled = not low
 	sky.post_layer.visible = not low
+	fx.set_low(low)
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
 	get_viewport().scaling_3d_scale = 0.75 if low else 1.0
 
