@@ -115,6 +115,9 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 				n.position = right * x + down * row_off
 			else:
 				n.position = c - Vector3(w * 0.5, 0, d * 0.5)
+			if (it[3] as String).get_slice("@", 0) in ["junk", "dhow", "lanun"]:   # ships lie as they do at the pier
+				n.rotation.y = -PI * 0.5
+				n.position = c
 			root.add_child(n)
 			print("TRIS %s %d" % [it[3], _node_tris(n)])
 			x += span + 0.6
