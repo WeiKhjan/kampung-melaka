@@ -943,15 +943,19 @@ func show_title() -> void:
 	play.custom_minimum_size = Vector2(280, 76)
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(play)
-	var lg := btn(L.NAMES[L.lang], func() -> void:
-		L.lang = (L.lang + 1) % 3
-		Prefs.save_all()
-		rebuild()
-		show_title(), 1, 20)
-	lg.text = L.NAMES[L.lang]
-	lg.custom_minimum_size = Vector2(200, 46)
-	lg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(lg)
+	# one button per language, so the English and Malay versions are one tap away
+	var langs := hbox(8)
+	langs.alignment = BoxContainer.ALIGNMENT_CENTER
+	langs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for k in L.NAMES.size():
+		var lg := btn(L.NAMES[k], func() -> void:
+			L.lang = k
+			Prefs.save_all()
+			rebuild()
+			show_title(), 0 if k == L.lang else 1, 19)
+		lg.custom_minimum_size = Vector2(150 if k < 2 else 190, 46)
+		langs.add_child(lg)
+	v.add_child(langs)
 
 # ---------- placing and moving ----------
 
