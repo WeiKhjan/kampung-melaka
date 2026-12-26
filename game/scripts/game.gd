@@ -1883,7 +1883,9 @@ func _refresh_needs() -> void:
 	for n: String in D.NEEDS:
 		sum += float(needs[n]) * float(D.NEED_W[n])
 		wsum += float(D.NEED_W[n])
-	happy = clampf(100.0 * sum / wsum + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
+	var m := sum / wsum
+	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
+	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 
 ## Spare keris in the stores go to warriors who have none.
 func _arm_guards() -> void:
@@ -1975,84 +1977,91 @@ func dose(b: Bld) -> bool:
 # ---------- what the interface shows ----------
 # The contract with the interface: every row is {"icon", "text", "tone", "tip"}. icon is a resource id or one of the
 # glyph names (worker idle sleep home food heart health faith learn fun shield clock cart box road tree ore warn ok
-# lock up coin star people smile sad moon sun c_melayu c_cina c_india c_kadazan c_iban); text is short; tone is
-# "", "good", "warn" or "bad"; tip is a lang.gd key for one sentence shown on tap.
+# lock up coin star people smile sad moon sun c_melayu c_cina c_india c_kadazan c_iban, and the interface's own
+# bed seri tax target hit trade); text is short; tone is "", "good", "warn" or "bad"; tip is a lang.gd key for one
+# sentence shown on tap, with optional "tip_args" to fill it.
 
-func _row(icon: String, text: String, tone := "", tip := "") -> Dictionary:
-	return {"icon": icon, "text": text, "tone": tone, "tip": tip}
+func _row(icon: String, text: String, tone := "", tip := "", tip_args: Array = []) -> Dictionary:
+	var r := {"icon": icon, "text": text, "tone": tone, "tip": tip}
+	if not tip_args.is_empty():
+		r["tip_args"] = tip_args   # fills the %s / %d of the tip sentence
+	return r
 
 func _num(n: float) -> String:
 	return str(int(round(n))) if absf(n) >= 10.0 or absf(n - round(n)) < 0.05 else "%.1f" % n
 
 func _per_min(n: float) -> String:
-	return L.t("u_min", [_num(n)])
+	return _num(n) + L.t("per_min_s")
 
-func _tone(v: float) -> String:
-	return "good" if v >= 0.66 else ("warn" if v >= 0.33 else "bad")
-
-const FX_ICON := {"work": "worker", "seri": "star", "trade": "coin", "spice": "rempah", "padi": "padi", "hunt": "daging", "guard": "shield"}
+const FX_ICON := {"work": "worker", "seri": "seri", "trade": "coin", "spice": "rempah", "padi": "padi", "hunt": "daging", "guard": "shield"}
 
 ## The one status chip of a building: working, or the reason it is not (an empty dictionary: nothing to say).
 func status_row(b: Bld) -> Dictionary:
 	var def: Dictionary = D.B[b.id]
 	if b.slots <= 0:
-		if def.has("pop"):
-			return _row("home", "%d/%d" % [b.res, beds(b)], "", "tip_beds")
+		if def.has("pop") or b.id == "istana":
+			if homeless > 0:
+				return _row("home", L.t("st_homeless", [homeless]), "bad", "homeless_n", [homeless])
+			if b.id == "istana":
+				return _row("star", L.t("era%d" % b.lvl))
+			if b.res < beds(b):
+				return _row("bed", L.t("st_beds"), "", "home_wait")
+			return _row("ok", L.t("st_full"), "good")
 		if def.has("faith"):
 			var n := int(comm.get(def["faith"], 0))
 			return _row("c_" + str(def["faith"]), str(n), "good" if n > 0 else "", "tip_faithful")
+		if b.id == "gudang" and not b.road:
+			return _row("road", L.t("st_no_road"), "warn", "no_road")
 		return {}
 	match b.idle_reason:
-		"no_worker": return _row("worker", L.t("st_no_worker"), "bad", "tip_no_worker")
-		"no_tree": return _row("tree", L.t("st_no_tree"), "bad", "tip_no_tree")
-		"store_full": return _row("box", L.t("st_store_full"), "bad", "tip_store_full")
-		"stock_full": return _row("box", L.t("st_stock_full"), "warn", "tip_stock_full")
-		"asleep": return _row("sleep", L.t("st_asleep"), "", "tip_asleep")
-		"evening": return _row("moon", L.t("st_evening"), "", "tip_evening")
+		"no_worker": return _row("idle", L.t("st_no_worker"), "bad", "w_zero")
+		"no_tree": return _row("tree", L.t("st_no_tree"), "bad", "no_tree")
+		"store_full": return _row("box", L.t("st_store_full"), "bad", "store_full_w")
+		"stock_full": return _row("box", L.t("st_stock_full"), "warn", "stock_full")
+		"asleep": return _row("sleep", L.t("st_asleep"), "", "w_asleep")
+		"evening": return _row("moon", L.t("st_evening"), "", "w_evening")
 		"closed": return _row("clock", L.t("st_closed"), "", "tip_closed")
 		"enough": return _row("box", L.t("st_enough"), "", "tip_enough")
 		"no_input":
 			var m := missing(b)
 			if m.is_empty():
 				return _row("box", L.t("st_no_goods"), "warn", "tip_no_goods")
-			var nm := L.t(m[0]) if L.lang == 0 else L.t(m[0]).to_lower()
-			return _row(m[0], L.t("st_no", [nm]), "bad", "tip_no_input")
+			var names: PackedStringArray = []
+			for r: String in m:
+				names.append(L.t(r))
+			return _row(m[0], L.t("st_no_input", [names[0]]), "bad", "w_input", [", ".join(names)])
 	match b.hint:
-		"hungry": return _row("food", L.t("st_hungry"), "bad", "tip_hungry")
-		"far": return _row("cart", L.t("st_far"), "warn", "tip_far")
-		"no_road": return _row("road", L.t("st_no_road"), "warn", "tip_no_road")
-	return _row("ok", L.t("st_working"), "good", "tip_working")
+		"hungry": return _row("food", L.t("st_hungry"), "bad", "w_hungry")
+		"far": return _row("clock", L.t("st_far"), "warn", "far")
+		"no_road": return _row("road", L.t("st_no_road"), "", "no_road")
+	return _row("ok", L.t("st_work"), "good", "tip_working")
 
 ## Everything the building panel shows beyond the name, level, picture and worker row.
 func info_rows(b: Bld) -> Array:
 	var def: Dictionary = D.B[b.id]
 	var out: Array = []
 	if def.has("pop"):
-		out.append(_row("home", "%d/%d" % [b.res, beds(b)], "", "tip_beds"))
+		out.append(_row("bed", "%d/%d" % [b.res, beds(b)], "", "tip_beds"))
 	if def.has("store"):
 		out.append(_row("box", "+%d" % int((def["store"] as Array)[b.lvl]), "", "tip_store"))
 	if def.has("troops"):
 		out.append(_row("shield", "%d/%d" % [troops, troop_cap], "", "tip_troops"))
 		out.append(_row("keris", "%d/%d" % [armed, troops], "", "tip_armed"))
-	if b.id == "istana":
-		out.append(_row("coin", _per_min(tax_rate()), "", "tip_tax"))
-		if homeless > 0:
-			out.append(_row("home", "-%d" % homeless, "bad", "tip_homeless"))
-	# what it makes, what reaches the stores, what waits here
+	if int(def.get("seri", 0)) > 0:
+		out.append(_row("seri", "+%d" % (int(def["seri"]) * b.lvl), "", "tip_seri"))
+	# what it makes, what reaches the stores, what waits here, how far the stores are
 	var r := out_res(b)
 	if r != "":
 		if def.has("cycle"):
-			out.append(_row(r, _per_min(float(rate(b).get(r, 0.0))), "", "tip_rate"))
-		else:
-			out.append(_row(r, _num(batch(b)), "", "tip_load"))
-		out.append(_row("cart", _per_min(arrives(b)), "warn" if is_far(b) else "", "tip_arrives"))
+			out.append(_row(r, _per_min(float(rate(b).get(r, 0.0))), "", "tip_out"))
+		out.append(_row("cart", _per_min(arrives(b)), "", "tip_arrive"))
 		if def.has("cycle"):
 			var full := stock_of(b) >= stock_cap(b) - 0.01
 			out.append(_row("box", "%d/%d" % [int(stock_of(b)), int(round(stock_cap(b)))], "warn" if full else "", "tip_stock"))
-		if b.del_avg >= 0.0 and b.workers > 0:
-			out.append(_row("clock", _per_min(b.del_avg), "", "tip_day_avg"))
-	elif b.id == "pemburu":
-		out.append(_row("daging", _per_min(day_rate(b)), "", "tip_day_avg"))
+		elif def.get("fell", false):
+			out.append(_row(r, "×%d" % int(round(batch(b))), "", "tip_load"))
+		if b.drop != null:
+			out.append(_row("clock", "%d s" % int(round(b.trip)), "warn" if is_far(b) else "", "tip_walk"))
 	# ingredients: in stock here / needed for one batch
 	for k: String in def.get("in", {}):
 		var need := float(def["in"][k])
@@ -2065,16 +2074,16 @@ func info_rows(b: Bld) -> Array:
 	if def.has("sell"):
 		var abroad: bool = def.get("abroad", false)
 		for k: String in def["sell"]:
-			out.append(_row(k, str(int(stock_of(b, k))), "", "tip_sell_abroad" if abroad else "tip_sell"))
+			out.append(_row(k, "×%d" % int(stock_of(b, k)), "", "tip_sell_abroad" if abroad else "tip_sell"))
 	if b.id == "warung" or (def.has("sell") and not def.get("abroad", false)):
 		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_sold"))
 	# services: how many villagers this building looks after, and how many of the villagers are covered in all
 	for n: String in def.get("serve", {}):
 		var open := 1.0 if b.slots <= 0 else float(b.workers) / maxi(1, b.slots)
-		out.append(_row(D.NEED_ICON[n], str(int(D.serve(b.id, n, b.lvl) * open)), "", "tip_serve_" + n))
+		out.append(_row(D.NEED_ICON[n], "+%d" % int(D.serve(b.id, n, b.lvl) * open), "", "tip_serve_" + n))
 		out.append(_row("people", "%d/%d" % [mini(pop, int(float(svc.get(n, 0.0)))), pop], "good" if float(svc.get(n, 0.0)) >= pop else "warn", "tip_cover"))
 	if agents != null and agents.places(b) > 0:
-		out.append(_row("moon" if not def.has("keep") else "sad", "%d/%d" % [agents.guests(b), agents.places(b)], "", "tip_patients" if def.has("keep") else "tip_guests"))
+		out.append(_row("health" if def.has("keep") else "moon", "%d/%d" % [agents.guests(b), agents.places(b)], "", "tip_patients" if def.has("keep") else "tip_guests"))
 	# a place of worship: its people, what it gives, harmony
 	if def.has("faith"):
 		var c: String = def["faith"]
@@ -2085,35 +2094,44 @@ func info_rows(b: Bld) -> Array:
 		out.append(_row("heart", "%d/5" % harmony, "good" if harmony >= 3 else "", "tip_harmony"))
 	if def.get("rest", false):
 		out.append(_row("faith", "+%d%%" % int(D.FAITH_REST * 100.0), "good", "tip_rest"))
-	if def.has("seri") and int(def["seri"]) > 0:
-		out.append(_row("star", "+%d" % (int(def["seri"]) * b.lvl), "", "tip_seri"))
 	if b.boost > 0.0:
 		out.append(_row("up", "+%d%%" % int(round(b.boost * 100.0)), "good", "tip_boosted"))
 	match b.id:
-		"perigi": out.append(_row("up", "+%d%%" % (5 + 5 * b.lvl), "", "tip_boost"))
-		"menara": out.append(_row("shield", "%d" % (5 + 4 * b.lvl), "", "tip_tower"))
-		"jalan": out.append(_row("road", "×%.1f" % float(D.ROAD_SPEED[b.lvl]), "", "tip_road"))
-		"pelabuhan": out.append(_row("coin", "×%d" % (2 + b.lvl), "", "tip_deals"))
+		"istana":
+			out.append(_row("tax", "+%.1f%s" % [tax_rate(), L.t("per_min_s")], "", "tip_tax"))
+			out.append(_row("people", "%d/%d" % [pop, pop_cap], "bad" if homeless > 0 else "", "tip_pop"))
+		"perigi": out.append(_row("up", "+%d%%" % (5 + 5 * b.lvl), "good", "tip_boost"))
+		"menara":
+			out.append(_row("target", str(4 + b.lvl), "", "tip_range"))
+			out.append(_row("hit", str(5 + 4 * b.lvl), "", "tip_dmg"))
+		"pemburu": out.append(_row("daging", "×%.1f" % D.per_worker(b.id, b.lvl), "", "tip_hunt"))
+		"pelabuhan": out.append(_row("trade", "×%d" % (2 + b.lvl), "", "tip_deals"))
+		"jalan": out.append(_row("road", "×%.1f" % float(D.ROAD_SPEED[b.lvl]), "", "tip_speed"))
 	return out
 
-## The town overview: happiness, the six needs, harmony, food, sickness, and the people by community.
+## The town overview: happiness, the six needs, harmony, then people, food, idle hands, warriors, prosperity, tax,
+## the sick, and the people by community.
 func town_rows() -> Array:
 	var out: Array = []
-	out.append(_row("smile" if happy >= 50.0 else "sad", str(int(round(happy))), _tone(happy / 100.0), "tip_happy"))
-	for n: String in D.NEEDS:
+	var mood := "good" if happy >= 60.0 else ("" if happy >= 45.0 else ("warn" if happy >= 30.0 else "bad"))
+	out.append(_row("smile" if happy >= 45.0 else "sad", str(int(round(happy))), mood, "tip_happy"))
+	for n: String in D.NEEDS:   # (a need nobody answers yet is a wish, not an alarm: no red here)
 		var v := float(needs.get(n, 0.0))
-		out.append(_row(D.NEED_ICON[n], "%d%%" % int(round(v * 100.0)), _tone(v), "tip_need_" + n))
+		out.append(_row(D.NEED_ICON[n], "%d%%" % int(round(v * 100.0)), "good" if v >= 0.66 else ("" if v >= 0.33 else "warn"), "tip_need_" + n))
 	out.append(_row("heart", "%d/5" % harmony, "good" if harmony >= 3 else "", "tip_harmony"))
+	out.append(_row("people", "%d/%d" % [pop, pop_cap], "bad" if homeless > 0 else "", "tip_pop"))
 	var fd := food_days()
-	if hungry:
-		out.append(_row("food", "0", "bad", "tip_food_days"))
-	elif fd >= 99.0:
-		out.append(_row("food", L.t("st_plenty"), "good", "tip_food_days"))
-	else:
-		out.append(_row("food", L.t("u_days", ["%.1f" % fd]), "bad" if fd < D.FOOD_WARN_DAYS else ("warn" if fd < 1.5 else ""), "tip_food_days"))
+	var ft := "0" if hungry else (L.t("food_fine") if fd >= 99.0 else L.t("n_days", ["%.1f" % fd if fd < 9.95 else "9+"]))
+	out.append(_row("food", ft, "bad" if (hungry or fd < D.FOOD_WARN_DAYS) else ("warn" if fd < 1.5 else "good"), "tip_food"))
+	out.append(_row("idle", str(free_pop), "good" if free_pop > 0 else "", "tip_idle"))
+	if homeless > 0:
+		out.append(_row("home", L.t("st_homeless", [homeless]), "bad", "homeless_n", [homeless]))
+	if troop_cap > 0:
+		out.append(_row("shield", "%d/%d" % [troops, troop_cap], "", "tip_troops"))
+	out.append(_row("seri", str(seri), "", "tip_seri"))
+	out.append(_row("tax", "+%.1f%s" % [tax_rate(), L.t("per_min_s")], "", "tip_tax"))
 	if sick > 0:
 		out.append(_row("health", str(sick), "warn", "tip_sick"))
-	out.append(_row("people", "%d/%d" % [pop, pop_cap], "bad" if homeless > 0 else "", "tip_pop"))
 	for c: String in D.COMM:
 		if int(comm.get(c, 0)) > 0:
 			out.append(_row("c_" + c, str(int(comm[c])), "", "tip_c_" + c))

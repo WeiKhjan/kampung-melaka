@@ -414,7 +414,7 @@ func tick(dt: float) -> void:
 	for u in clergy:
 		u.node.visible = not asleep
 		if not asleep:
-			u.anim = "idle"
+			u.anim = "chant" if (u.kind == "bobohizan" or u.kind == "lemambang") and int(u.at / 8.0) % 3 == 0 else "idle"
 			_animate(u, dt)
 	for u in heroes:
 		_hero(u, dt, night)
@@ -760,7 +760,7 @@ func _work_anim(u: Unit, b: Game.Bld) -> String:
 		"tabib": return ("talk" if beat % 4 == 0 else "idle") if u.slot == 0 else ("work" if u.slot == 1 else "harvest")
 		"hospital": return "idle" if u.slot != 1 else "work"
 		"sekolah": return ["talk", "point", "idle"][beat % 3] if u.slot == 0 else "clap"
-		"pasar": return ["idle", "wave", "talk", "idle"][beat % 4]
+		"pasar": return ["sell", "wave", "sell", "talk"][beat % 4]
 	return "work"
 
 ## Work spots, in the building's own frame (x toward +x, z toward the front), one per worker place.
@@ -2030,11 +2030,15 @@ func _at_place(u: Unit, dt: float) -> void:
 	var chat: String = ["talk", "listen", "laugh", "listen"][beat % 4]
 	match s[5]:
 		"eat": u.anim = "eat" if u.got != "" and beat % 4 != 3 else chat
-		"shop": u.anim = ["point", "idle", "talk", "idle"][beat % 4]
+		"shop": u.anim = ["point", "haggle", "talk", "haggle"][beat % 4]
 		"browse": u.anim = ["idle", "talk", "look_up", "laugh", "listen"][beat % 5]
-		"drink": u.anim = "drink" if u.got != "" and beat % 3 != 2 else chat
+		"drink": u.anim = ("tuak_toast" if beat % 3 == 0 else "drink") if u.got != "" and beat % 3 != 2 else chat
 		"square": u.anim = "drink" if u.got != "" and beat % 4 == 0 else (chat if beat % 7 != 6 else "clap")
-		"pray": u.anim = ("clap" if beat % 3 == 0 else ("drink" if u.got != "" else "cheer")) if b.id == "kaamatan" or b.id == "gawai" else "idle"
+		"pray":
+			match b.id:
+				"kaamatan", "gawai": u.anim = "clap" if beat % 3 == 0 else ("tuak_toast" if u.got != "" else "watch")
+				"masjid": u.anim = "doa"
+				_: u.anim = "idle"   # incense or a lamp in the hand (see _arrive_place)
 		_: u.anim = ["idle", "look_up", "talk", "idle"][beat % 4]
 	if u.timer > 0.0:
 		return

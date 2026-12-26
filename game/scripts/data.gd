@@ -137,10 +137,14 @@ const HARMONY_HAPPY := [0, 0, 0, 8, 8, 16]   # points of happiness: a bonus at t
 const HARMONY_SERI := [0, 0, 0, 6, 6, 15]     # prosperity, likewise
 
 # ---- needs and happiness ----
-# Six needs, each 0..1. Happiness (0..100) is their weighted mean x 100 plus the harmony bonus.
+# Six needs, each 0..1. Happiness (0..100) comes from their weighted mean (HAPPY_BASE is 50, all needs met is 100)
+# plus the harmony bonus.
 const NEEDS := ["food", "health", "faith", "learn", "fun", "safety"]
 const NEED_W := {"food": 1.0, "health": 1.0, "faith": 1.0, "learn": 0.7, "fun": 1.0, "safety": 0.8}
 const NEED_ICON := {"food": "food", "health": "health", "faith": "faith", "learn": "learn", "fun": "fun", "safety": "shield"}
+# The weighted mean of a plain hamlet (rice, fish and game in the stores, nobody to fear, nothing else) counts as
+# happiness 50, so that only real trouble - hunger, sickness, raiders - makes a kampung sad.
+const HAPPY_BASE := 0.28
 const HAPPY_WORK := 0.10    # work speed runs from -10 % (happiness 0) to +10 % (happiness 100)
 const HAPPY_TAX := 0.10     # tax likewise
 const HAPPY_GROW := 0.25    # newcomers come this much sooner (or later)
