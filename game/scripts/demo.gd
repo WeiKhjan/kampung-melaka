@@ -194,6 +194,18 @@ static func open(m: Node, what: String) -> void:
 	if what.begins_with("contract:"):   # the real panels, fed by sample rows in the agreed shape
 		ui.use_sample_rows()
 		open(m, what.substr(9))
+	if what.begins_with("click:"):   # real presses at "x,y;x,y;...", through the same path as a finger or the mouse
+		var k := 0
+		for xy: String in what.substr(6).split(";"):
+			var at := Vector2(float(xy.get_slice(",", 0)), float(xy.get_slice(",", 1)))
+			for down: bool in [true, false]:
+				var ev := InputEventMouseButton.new()
+				ev.button_index = MOUSE_BUTTON_LEFT
+				ev.pressed = down
+				ev.position = at
+				ev.global_position = at
+				m.get_tree().create_timer(0.01 + 0.05 * k, true, false, true).timeout.connect(func() -> void: Input.parse_input_event(ev))
+				k += 1
 	if what.begins_with("flip:"):   # open something, then turn the screen: the layout must follow
 		open(m, what.substr(5))
 		var sz: Vector2i = m.get_window().size
