@@ -252,7 +252,7 @@ func _nearest_jungle(p: Vector2) -> Vector2:
 			if g.terrain.tile(ii, jj) == Terrain.JUNGLE and g.terrain.walkable(ii, jj):
 				var q := Vector2(ii + 0.5, jj + 0.5)
 				var d := q.distance_to(p) + randf() * 2.5
-				if d < bd and (ii > Terrain.river_x(jj + 0.5) or jj < 6):
+				if d < bd and g.terrain.wood_ok(ii, jj):
 					bd = d
 					best = q
 	return best
@@ -448,7 +448,7 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 			if step(u, dt):
 				var a := u.foe
 				if a != null and beasts.has(a):
-					u.loot = (14.0 if a.kind == "rusa" else 5.0) * float(D.LVL_OUT[lodge.lvl]) * (1.0 + g.hero_bonus("jaafar"))
+					u.loot = (14.0 if a.kind == "rusa" else 5.0) * float(D.LVL_OUT[lodge.lvl]) * (1.0 + g.hero_bonus("jaafar")) * g.bonus(lodge)
 					beasts.erase(a)
 					a.node.queue_free()
 				u.foe = null
@@ -616,7 +616,7 @@ func mark(u: Unit) -> void:
 # ---------- tiger and pirates ----------
 
 func spawn_tiger() -> void:
-	var p := Vector2(randf_range(12.0, 28.0), 4.5)
+	var p := g.terrain.wild_edge(12.0, 28.0, 4.5)
 	var u := _unit("harimau", "tiger", p, 0, true)
 	u.hp = 70.0 + 30.0 * g.istana_lvl()
 	u.hp_max = u.hp
@@ -897,7 +897,7 @@ func rally(f: Unit) -> bool:
 func spawn_kancil() -> void:
 	if kancil:
 		return
-	var p := Vector2(randf_range(11.0, 28.0), 5.2)
+	var p := g.terrain.wild_edge(11.0, 28.0, 5.2)
 	kancil = _unit("kancil", "kancil", p, 0, true)
 	kancil.node.scale = Vector3.ONE * 1.6
 	kancil.timer = 40.0

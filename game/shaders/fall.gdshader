@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, unshaded, depth_draw_never;
-// White water. mode 0: falling sheet (UV.x across, UV.y metres down)  1: churning plunge pool  2: foam collar round a boulder
+// White water. mode 0: falling sheet (UV.x across, UV.y metres down)  1: churning plunge pool  2: foam collar round a boulder  3: bank of cloud
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform int mode = 0;
 global uniform float night_glow;
@@ -18,6 +18,13 @@ void fragment() {
 		c = mix(c, vec3(1.0), smoothstep(0.55, 0.66, st + COLOR.r * COLOR.r * 0.24));
 		ALBEDO = c * dim;
 		ALPHA = edge * clamp(0.72 + COLOR.r * 0.3 + st * 0.2, 0.0, 0.97) * COLOR.a;
+	} else if (mode == 3) {
+		vec2 q = UV * 2.0 - 1.0;
+		float a = texture(noise_tex, vec2(UV.x * 0.35 + seed.x * 0.17 + TIME * 0.006, UV.y * 0.16 + seed.y * 0.1)).r;
+		float b = texture(noise_tex, vec2(UV.x * 0.8 - TIME * 0.004, UV.y * 0.35 + seed.x * 0.3)).r;
+		float body = 1.0 - length(q * vec2(1.0, 1.15));
+		ALBEDO = mix(vec3(0.8, 0.86, 0.92), vec3(1.0), smoothstep(0.75, 0.2, UV.y)) * dim;
+		ALPHA = smoothstep(0.0, 0.75, body + (a * 0.65 + b * 0.35 - 0.5) * 1.1) * 0.72;
 	} else {
 		vec2 q = UV * 2.0 - 1.0;
 		float r = length(q);

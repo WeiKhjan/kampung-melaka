@@ -33,6 +33,9 @@ func _ready() -> void:
 	if arg("sheet") != "":
 		await _sheet()
 		return
+	# the land comes first: the place in the save (or --site=N), so the saved buildings find their ground
+	Game.SAVE_OFF = arg("fresh") != ""
+	Terrain.use_site(int(arg("site")) if arg("site") != "" else Game.saved_site())
 	terrain = Terrain.new()
 	add_child(terrain)
 	rig = CamRig.new()
@@ -51,8 +54,6 @@ func _ready() -> void:
 		return
 	await thumbs.build()
 	game = Game.new()
-	if arg("fresh") != "":
-		Game.SAVE_OFF = true
 	add_child(game)
 	game.setup(terrain, sky)
 	ui = UI.new()
@@ -143,13 +144,31 @@ func _sheet() -> void:
 		get_viewport().get_texture().get_image().save_png(arg("shot"))
 	get_tree().quit()
 
+## Settle a new kampung at place n: swap the land if it is another one, then start from nothing.
+func found(n: int) -> void:
+	if n != Terrain.site_id:
+		Terrain.use_site(n)
+		var old := terrain
+		terrain = Terrain.new()
+		add_child(terrain)
+		game.terrain = terrain   # game, agents and ui all look the land up here
+		old.queue_free()
+	else:
+		terrain.set_cleared([])
+		for d in terrain.deposits:
+			terrain.set_deposit_used(d.x, d.y, false)
+	game.reset_game()
+	start_play()
+
 func start_play() -> void:
 	playing = true
+	game.settled = true
 	rig.enabled = true
 	sfx.start()
 	var ist := game.find("istana")
-	rig.zoom = 12.0
-	rig.focus(ist.center() + Vector3(1.5, 0, 2.5))
+	var view: Array = Terrain.site()["view"]
+	rig.zoom = view[2]
+	rig.focus(ist.center() + Vector3(view[0], 0, view[1]))
 	ui.show_offline()
 
 func apply_quality() -> void:
@@ -260,6 +279,9 @@ func puff(b: Game.Bld) -> void:
 
 func _notification(what: int) -> void:
 	if game == null:
+		return
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and ui.picking:
+		ui._pick_back.call()
 		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and (ui.sheet.visible or not ui.placing.is_empty()):

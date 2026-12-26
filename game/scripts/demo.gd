@@ -8,6 +8,12 @@ static func rich(g: Game, n := 9000.0) -> void:
 	g.cap = 99999
 
 static func build(g: Game, id: String, i: int, j: int, lvl := 1) -> Game.Bld:
+	# the lists below are written for the river mouth: elsewhere they move with the palace, to the nearest free ground
+	if Terrain.site_id > 0:
+		var o: Array = Terrain.site()["istana"]
+		var t := near(g, id, i + int(o[0]) - 15, j + int(o[1]) - 8)
+		i = t.x
+		j = t.y
 	var why := g.can_place(id, i, j)
 	if why != "":
 		push_error("demo: cannot place %s at %d,%d: %s" % [id, i, j, why])
@@ -17,6 +23,18 @@ static func build(g: Game, id: String, i: int, j: int, lvl := 1) -> Game.Bld:
 		b.lvl += 1
 	g._make_node(b)
 	return b
+
+## Free spot for a building closest to (i, j).
+static func near(g: Game, id: String, i: int, j: int) -> Vector2i:
+	var best := Vector2i(i, j)
+	var bd := 99999
+	for jj in Terrain.N:
+		for ii in Terrain.N:
+			var d := (ii - i) * (ii - i) + (jj - j) * (jj - j)
+			if d < bd and g.can_place(id, ii, jj) == "":
+				bd = d
+				best = Vector2i(ii, jj)
+	return best
 
 static func run(m: Node, kind: String) -> void:
 	var g: Game = m.game
@@ -37,24 +55,10 @@ static func run(m: Node, kind: String) -> void:
 			build(g, e[0], e[1], e[2], lv)
 		for k in 4:
 			build(g, "jalan", 14 + k, 15)
-		var jx := -1
-		for i in range(9, 30):
-			if g.can_place("jeti", i, 18) == "":
-				jx = i
-				break
-		for j in range(8, 26):
-			for i in range(2, 30):
-				if jx < 0 and g.can_place("jeti", i, j) == "":
-					build(g, "jeti", i, j, lv)
-					jx = i
-		if kind != "town":
-			for i in range(15, 28):
-				if g.can_place("pelabuhan", i, 24) == "":
-					build(g, "pelabuhan", i, 24, lv)
-					break
-			for e: Array in [["rumah", 26, 19], ["rumah", 23, 19], ["rumah", 20, 19], ["kedai", 16, 20], ["menara", 13, 21], ["taman", 23, 22]]:
-				if g.can_place(e[0], e[1], e[2]) == "":
-					build(g, e[0], e[1], e[2], lv)
+		if Terrain.site_id > 0:
+			_shore_demo(g, kind, lv)
+		else:
+			_shore_demo_0(g, kind, lv)
 		g.troops = 3 if kind == "town" else 6
 	g.loading = false
 	g.recompute()
@@ -71,6 +75,34 @@ static func run(m: Node, kind: String) -> void:
 		"ship":
 			g.ship_cd = 0.5
 
+static func _shore_demo_0(g: Game, kind: String, lv: int) -> void:
+	var jx := -1
+	for i in range(9, 30):
+		if g.can_place("jeti", i, 18) == "":
+			jx = i
+			break
+	for j in range(8, 26):
+		for i in range(2, 30):
+			if jx < 0 and g.can_place("jeti", i, j) == "":
+				build(g, "jeti", i, j, lv)
+				jx = i
+	if kind != "town":
+		for i in range(15, 28):
+			if g.can_place("pelabuhan", i, 24) == "":
+				build(g, "pelabuhan", i, 24, lv)
+				break
+		for e: Array in [["rumah", 26, 19], ["rumah", 23, 19], ["rumah", 20, 19], ["kedai", 16, 20], ["menara", 13, 21], ["taman", 23, 22]]:
+			if g.can_place(e[0], e[1], e[2]) == "":
+				build(g, e[0], e[1], e[2], lv)
+
+## Jetty, harbour and the later houses on the other sites.
+static func _shore_demo(g: Game, kind: String, lv: int) -> void:
+	build(g, "jeti", 4, 16, lv)
+	if kind != "town":
+		build(g, "pelabuhan", 20, 24, lv)
+		for e: Array in [["rumah", 26, 19], ["rumah", 23, 19], ["rumah", 20, 19], ["kedai", 16, 20], ["menara", 13, 21], ["taman", 23, 22]]:
+			build(g, e[0], e[1], e[2], lv)
+
 static func open(m: Node, what: String) -> void:
 	var ui: UI = m.ui
 	var g: Game = m.game
@@ -85,6 +117,7 @@ static func open(m: Node, what: String) -> void:
 			"trade": ui.open_trade()
 			"settings": ui.open_settings()
 			"title": ui.show_title()
+			"sites": ui.show_sites(ui.show_title)
 	if what.begins_with("build:"):
 		ui.build_cat = what.substr(6)
 		ui.open_build()

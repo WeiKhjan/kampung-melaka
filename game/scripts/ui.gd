@@ -344,6 +344,8 @@ func _layout() -> void:
 		p.position = Vector2((s.x - sw) * 0.5, s.y - p.size.y - m - inset_b)
 	if title:
 		title.size = s
+		if picking and (s.x > s.y) != _pick_wide:
+			_draw_sites()
 
 func _process(dt: float) -> void:
 	_layout()
@@ -382,7 +384,7 @@ func _refresh() -> void:
 		l.text = num(g.res[k])
 		l.add_theme_color_override("font_color", RED if (k != "emas" and float(g.res[k]) >= g.cap - 0.5) else INK)
 	chips["seri"].text = str(g.seri)
-	era_lbl.text = "%s · %s%s" % [L.t("era%d" % g.istana_lvl()), L.t("day", [g.day]), ("  ☂" if g.sky.raining else "")]
+	era_lbl.text = "%s · %s · %s%s" % [site_name(), L.t("era%d" % g.istana_lvl()), L.t("day", [g.day]), ("  ☂" if g.sky.raining else "")]
 	if g.quest < D.QUESTS.size():
 		var q: Array = D.QUESTS[g.quest]
 		var p := g.quest_progress()
@@ -811,6 +813,8 @@ func open_trade() -> void:
 
 func open_settings() -> void:
 	_open("settings", L.t("settings"))
+	var pl := lbl("%s: %s — %s" % [L.t("site"), site_name(), L.t("s_%s_kind" % Terrain.site()["id"])], 20, TEAK, true)
+	sheet_body.add_child(pl)
 	var rows: Array = [
 		[L.t("lang"), L.NAMES[L.lang], func() -> void:
 			L.lang = (L.lang + 1) % 3
@@ -842,15 +846,16 @@ func open_settings() -> void:
 		b.custom_minimum_size = Vector2(220, 50)
 		h.add_child(b)
 	var rb: Button
+	var hold: Array = [null]   # a lambda keeps the value it sees when made, so the button goes in a box
 	rb = btn(L.t("reset"), func() -> void:
 		if not _reset_armed:
 			_reset_armed = true
-			rb.text = L.t("reset_confirm")
+			hold[0].text = L.t("reset_confirm")
 			return
 		_reset_armed = false
 		close_sheet()
-		g.reset_game()
-		rig.focus(g.find("istana").center(), 15.0), 3, 19)
+		show_sites(_leave_title), 3, 19)   # the old save goes only once a new place is settled
+	hold[0] = rb
 	sheet_body.add_child(rb)
 	var cr := lbl("Kampung Melaka v%s · Godot Engine · LXGW WenKai (OFL)" % ProjectSettings.get_setting("application/config/version"), 14, TEAK, true)
 	cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -896,12 +901,26 @@ func show_offline() -> void:
 
 # ---------- title ----------
 
-func show_title() -> void:
+func _new_title() -> void:
+	if title != null and is_instance_valid(title):
+		title.queue_free()
+	picking = false
 	title = Control.new()
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(title)
 	for n: Control in [top, quest_box, bar, toasts]:
 		n.visible = false
+
+func _leave_title() -> void:
+	if title != null:
+		title.queue_free()
+		title = null
+	picking = false
+	for n: Control in [top, quest_box, bar, toasts]:
+		n.visible = true
+
+func show_title() -> void:
+	_new_title()
 	var shade := ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(0.06, 0.04, 0.03, 0.34)
@@ -935,10 +954,10 @@ func show_title() -> void:
 	var play := btn(L.t("start"), func() -> void:
 		Prefs.seen_intro = true
 		Prefs.save_all()
-		title.queue_free()
-		title = null
-		for n: Control in [top, quest_box, bar, toasts]:
-			n.visible = true
+		if not g.settled:
+			show_sites(show_title)
+			return
+		_leave_title()
 		main.start_play(), 0, 32)
 	play.custom_minimum_size = Vector2(280, 76)
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -956,6 +975,148 @@ func show_title() -> void:
 		lg.custom_minimum_size = Vector2(150 if k < 2 else 190, 46)
 		langs.add_child(lg)
 	v.add_child(langs)
+
+# ---------- choosing a place ----------
+
+const MOD_ICON := {"balak": "kayu", "pemburu": "daging", "sawah": "padi", "jeti": "ikan", "trade": "emas"}
+var picking := false
+var _pick_wide := true
+var _pick := 0
+var _pick_back: Callable
+var _cards: Array[PanelContainer] = []
+
+static func site_name() -> String:
+	return L.t("s_" + str(Terrain.site()["id"]))
+
+## The five places as cards: a row in landscape, a list in portrait. `back` runs when the player changes their mind.
+func show_sites(back: Callable) -> void:
+	_pick = Terrain.site_id
+	_pick_back = back
+	_draw_sites()
+
+func _draw_sites() -> void:
+	_new_title()
+	picking = true
+	var vs := root.get_viewport_rect().size
+	_pick_wide = vs.x > vs.y
+	var shade := ColorRect.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.05, 0.035, 0.03, 0.72)
+	title.add_child(shade)
+	var pad := MarginContainer.new()
+	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: String in ["left", "right", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 16)
+	pad.add_theme_constant_override("margin_top", int(top.position.y) + 8)   # below a notch
+	title.add_child(pad)
+	var v := vbox(12)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	pad.add_child(v)
+	var hl := lbl(L.t("sites_title"), 36, Color("ffe9a8"))
+	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hl.add_theme_color_override("font_outline_color", Color("4a1810"))
+	hl.add_theme_constant_override("outline_size", 12)
+	v.add_child(hl)
+	var scroll := ScrollContainer.new()
+	scroll.scroll_deadzone = 14
+	var n := Terrain.SITES.size()
+	var gap := 12
+	var cards: BoxContainer
+	var card := Vector2.ZERO
+	if _pick_wide:
+		# all five side by side when they fit, otherwise the row scrolls
+		card = Vector2(clampf((vs.x - 32.0 - gap * (n - 1)) / n, 228.0, 300.0), minf(500.0, vs.y - 200.0))
+		cards = hbox(gap)
+		cards.alignment = BoxContainer.ALIGNMENT_CENTER
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.custom_minimum_size = Vector2(0, card.y)
+	else:
+		card = Vector2(vs.x - 32.0, clampf((vs.y - 220.0 - gap * (n - 1)) / n, 176.0, 215.0))
+		cards = vbox(gap)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.custom_minimum_size = Vector2(0, minf(card.y * n + gap * (n - 1), vs.y - 200.0))
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(scroll)
+	scroll.add_child(cards)
+	_cards.clear()
+	for k in n:
+		var c := _site_card(k, card)
+		cards.add_child(c)
+		_cards.append(c)
+	var row := hbox(14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	var bb := btn(L.t("back"), func() -> void: _pick_back.call(), 1, 24)
+	bb.custom_minimum_size = Vector2(170, 64)
+	row.add_child(bb)
+	var ok := btn(L.t("settle"), func() -> void:
+		_leave_title()
+		main.found(_pick)
+		_dirty = true, 2, 28)
+	ok.custom_minimum_size = Vector2(300, 64)
+	row.add_child(ok)
+	_mark_card()
+
+func _site_card(k: int, sz: Vector2) -> PanelContainer:
+	var s: Dictionary = Terrain.SITES[k]
+	var id := str(s["id"])
+	var p := PanelContainer.new()
+	p.custom_minimum_size = sz
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				p.set_meta("at", ev.global_position)
+			elif p.has_meta("at") and (ev.global_position as Vector2).distance_to(p.get_meta("at")) < 16.0 and _pick != k:   # a tap, not a swipe
+				_pick = k
+				main.sfx.play("tap")
+				_mark_card())
+	var box: BoxContainer = vbox(6) if _pick_wide else hbox(12)
+	p.add_child(box)
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/sites/%s.webp" % id)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.custom_minimum_size = Vector2(0, roundf((sz.x - 16.0) * 0.86)) if _pick_wide else Vector2(roundf(sz.x * 0.4), 0)
+	pic.clip_contents = true
+	box.add_child(pic)
+	var v := vbox(3)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if not _pick_wide:
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(v)
+	v.add_child(lbl(L.t("s_" + id), 23, MAROON, true))
+	v.add_child(lbl(L.t("s_%s_kind" % id), 16, JADE))
+	v.add_child(lbl(L.t("s_%s_text" % id), 17, INK, true))
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL if _pick_wide else Control.SIZE_FILL
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(fill)
+	var fl := HFlowContainer.new()
+	fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fl.add_theme_constant_override("h_separation", 10)
+	fl.add_theme_constant_override("v_separation", 0)
+	v.add_child(fl)
+	var mods: Dictionary = s["mods"]
+	if mods.is_empty():
+		fl.add_child(lbl("★ " + L.t("mod_even"), 17, JADE))
+	for m: String in mods:
+		var c := hbox(2)
+		c.add_child(icon(MOD_ICON[m], 24))
+		c.add_child(lbl("%s %+d%%" % [L.t("mod_" + m), int(round(float(mods[m]) * 100.0))], 16, JADE if float(mods[m]) > 0.0 else RED))
+		fl.add_child(c)
+	if float(s["tiger"]) > 0.7:
+		fl.add_child(lbl("! " + L.t("mod_tiger"), 16, RED))
+	return p
+
+func _mark_card() -> void:
+	for k in _cards.size():
+		var on := k == _pick
+		_cards[k].add_theme_stylebox_override("panel", sbox(PAPER if on else PAPER2, 16, GOLD if on else TEAK, 6 if on else 3, 8))
+		_cards[k].modulate = Color.WHITE if on else Color(0.9, 0.88, 0.86)
 
 # ---------- placing and moving ----------
 
