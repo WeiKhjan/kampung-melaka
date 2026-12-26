@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_never, diffuse_burley, specular_schlick_ggx;
-// COLOR.r depth 0..1, .g 1 = river / 0 = sea, .b churn below the waterfall, .a 0 = glassy cut face at the slab edge
+// COLOR.r depth 0..1, .g 1 = river / 0 = sea, .b churn below the waterfall, .a 0 = glassy cut face at the slab edge, 0.75 = a still pond
 // UV.x signed distance to the bank   UV2 = (offset from the river's centre line, distance downstream)
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 shallow : source_color = vec3(0.5, 0.86, 0.76);
@@ -28,6 +28,7 @@ void fragment() {
 	} else {
 		vec2 p = wp.xz;
 		float flow = COLOR.g;
+		float pond = step(COLOR.a, 0.9);
 		float s = -UV.x - 0.2;   // distance out from the waterline
 		vec4 a = texture(noise_tex, vec2(UV2.x * 0.3, UV2.y * 0.12 - TIME * 0.05));       // runs with the current
 		vec4 b = texture(noise_tex, p * 0.17 + TIME * vec2(0.009, -0.013));                // slow swell
@@ -40,6 +41,7 @@ void fragment() {
 		c *= 0.86 + 0.28 * mix(b.r, a.r, flow * 0.7);
 		// light web on the surface and current streaks
 		float web = smoothstep(0.13, 0.0, b.g + a.g * 0.35) * (0.3 + 0.5 * smoothstep(1.6, 0.1, s));
+		web *= 1.0 - pond * 0.8;
 		float streak = smoothstep(0.6, 0.74, a.r + (b.r - 0.5) * 0.3) * flow * (0.4 + rapid * 0.5);
 		// foam: ragged lace at the waterline, crests rolling in from the sea, churn under the fall
 		float lap = mix(0.075 + 0.05 * sin(TIME * 0.9 + p.x * 0.7 + 1.2), 0.015, flow);
@@ -47,6 +49,9 @@ void fragment() {
 		float f = fract(s * 0.62 + TIME * 0.11 + (b.r - 0.5) * 0.5 + sin(p.x * 0.35) * 0.2);
 		float roll = smoothstep(0.0, 0.03, f) * smoothstep(0.2, 0.05, f) * smoothstep(2.7, 0.7, s) * (1.0 - flow) * surf;
 		roll *= smoothstep(0.28, 0.52, a.r) * smoothstep(0.02, 0.16, b.g + 0.05);
+		lace *= 1.0 - pond * 0.75;
+		roll *= 1.0 - pond;
+		c = mix(c, c * vec3(0.4, 0.42, 0.34) + vec3(0.02, 0.035, 0.012), pond * 0.9);   // dark, leafy water
 		float churn = smoothstep(1.02 - COLOR.b, 1.25 - COLOR.b, a.r * 0.55 + b.r * 0.45 + 0.12) * step(0.01, COLOR.b);
 		float foam = clamp(max(max(lace * 0.9, roll * 0.85), churn), 0.0, 1.0);
 		c = mix(c, vec3(0.86, 1.0, 0.97), clamp(web + streak, 0.0, 0.75) * (1.0 - 0.5 * night_glow));
@@ -69,7 +74,7 @@ void fragment() {
 		// sun and lamp glints that catch the bloom
 		if (fine_detail > 0.5) {
 			float gl = texture(noise_tex, p * vec2(1.5, 2.1) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, p * vec2(1.9, 1.3) - TIME * vec2(0.017, 0.021)).r;
-			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6);
+			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - smoothstep(0.045, 0.085, fwidth(p.x)) * 0.6) * (1.0 - pond * 0.7);
 		}
 	}
 }

@@ -9,6 +9,7 @@ global uniform float wind_power;
 global uniform float wetness;
 global uniform float fine_detail;   // 0 in the Saver setting: skips the weathering that costs extra noise
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;   // G = lamplight (scripts/look.gd)
+uniform float map_size = 48.0;   // tiles along one side of the land, set by Look
 varying flat float v_mat;
 varying flat float v_id;   // 0..1, one number per building: no two roofs have weathered alike
 varying float v_lamp;      // lamplight reaching this spot from the houses around it
@@ -35,7 +36,7 @@ void vertex() {
 	v_mat = UV2.x;
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_id = hash21(floor(NODE_POSITION_WORLD.xz * 4.0 + 0.5) * 0.37 + 1.7);
-	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / 32.0, 0.0).g * night_glow : 0.0;
+	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / map_size, 0.0).g * night_glow : 0.0;
 	float sway = 1.0 - COLOR.a;
 	if (sway > 0.002) {
 		// gusts roll across the island; leaves flutter a little on top

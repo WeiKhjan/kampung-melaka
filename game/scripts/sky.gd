@@ -44,7 +44,7 @@ const HAZE_DUSK := 0.34      # ... around sunset
 const HAZE_NIGHT := 0.3
 const HAZE_RAIN := 0.5
 const RAIN_DROPS := 1000     # a third of that in the Saver setting
-const FIREFLIES := 90
+const FIREFLIES := 150
 const BLUR_CLOSE := 2.1      # tilt-shift when watching one villager
 const BLUR_MAP := 1.35       # ... at the default zoom; it fades out by the whole-island view
 
@@ -96,6 +96,7 @@ func setup(camera: Camera3D) -> void:
 	cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post_mat = ShaderMaterial.new()
 	post_mat.shader = load("res://shaders/post.gdshader")
+	post_mat.set_shader_parameter("map_size", float(Terrain.N))
 	cr.material = post_mat
 	layer.add_child(cr)
 	add_child(layer)
@@ -111,7 +112,7 @@ func setup(camera: Camera3D) -> void:
 ## The orthographic camera sits 90 units away, so a default shadow range wastes most of the shadow map on empty air.
 ## Clip the view to the slab that holds the island at this zoom: shadows come out several times sharper.
 func _fit_shadows() -> void:
-	var half := snappedf(cam.size * 0.66, 2.0) + 12.0
+	var half := minf(snappedf(cam.size * 0.66, 2.0) + 12.0, Terrain.N * 1.2 + 12.0)   # no deeper than the island itself
 	cam.near = 90.0 - half
 	cam.far = 90.0 + half       # with an orthographic camera the shadow range follows the clip planes
 	sun.directional_shadow_max_distance = cam.far
@@ -169,8 +170,8 @@ func _make_flies() -> void:
 	flies.lifetime = 5.0
 	flies.emitting = false
 	flies.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	flies.emission_box_extents = Vector3(14, 0.5, 14)
-	flies.position = Vector3(16, 0.7, 16)
+	flies.emission_box_extents = Vector3(Terrain.N * 0.44, 0.5, Terrain.N * 0.44)
+	flies.position = Vector3(Terrain.N * 0.5, 0.7, Terrain.N * 0.5)   # Fx gives them their real places
 	flies.direction = Vector3(1, 0.2, 0)
 	flies.spread = 180.0
 	flies.gravity = Vector3.ZERO
@@ -301,10 +302,11 @@ func apply(dt: float) -> void:
 		_fit_shadows()
 		var vs := cam.get_viewport().get_visible_rect().size
 		var zoom := cam.size / maxf(1.0, vs.y / maxf(1.0, vs.x))
-		post_mat.set_shader_parameter("blur", lerpf(BLUR_CLOSE, BLUR_MAP, smoothstep(5.0, 13.0, zoom)) * (1.0 - smoothstep(16.0, 27.0, zoom)))
+		post_mat.set_shader_parameter("blur", lerpf(BLUR_CLOSE, BLUR_MAP, smoothstep(5.0, 13.0, zoom)) * (1.0 - smoothstep(16.0, Terrain.N * 0.8, zoom)))
 		post_mat.set_shader_parameter("band", lerpf(0.2, 0.27, smoothstep(5.0, 13.0, zoom)))
+		env.fog_depth_end = lerpf(112.0, 90.0 + Terrain.N * 0.72, smoothstep(16.0, CamRig.ZOOM_MAX, zoom))   # the far corner is further away than it used to be
 		env.fog_height_density *= lerpf(0.4, 1.0, smoothstep(3.0, 9.0, zoom))   # keep faces clear when watching one villager
-		rain.emission_box_extents = Vector3(1, 0.1, 1) * clampf(cam.size * 0.62, 7.0, 17.0)
+		rain.emission_box_extents = Vector3(1, 0.1, 1) * clampf(cam.size * 0.62, 7.0, Terrain.N * 0.53)
 		rain.emission_box_extents.y = 1.5
 		rain.scale_amount_min = clampf(zoom / 13.0, 0.35, 1.0)
 		rain.scale_amount_max = rain.scale_amount_min

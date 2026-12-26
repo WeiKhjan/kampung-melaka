@@ -10,6 +10,7 @@ uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;
 global uniform float night_glow;
 global uniform float wetness;
 global uniform float fine_detail;
+uniform float map_size = 48.0;     // tiles along one side of the land, set by Look
 uniform vec3 strata = vec3(1.0);   // tint of the soil and rock layers at the cut edge
 uniform vec3 lamp_col = vec3(1.0, 0.7, 0.4);
 varying vec3 wp;
@@ -69,9 +70,9 @@ void fragment() {
 		vec4 big = texture(noise_tex, p * 0.043);
 		vec4 mid = texture(noise_tex, p * 0.31 + big.ba * 0.05);
 		vec4 fin = texture(noise_tex, vec2(p.x * 0.9 + p.y * 0.35, p.y * 0.9 - p.x * 0.35) * 1.15);
-		vec2 muv = p / 32.0;
+		vec2 muv = p / map_size;
 		vec4 land = texture(land_map, muv);
-		vec4 path = texture(path_map, muv + (mid.ba - 0.5) * 0.012);
+		vec4 path = texture(path_map, muv + (mid.ba - 0.5) * 0.384 / map_size);
 		vec2 bump = (mid.ba - 0.5) * 0.5 + (fin.ba - 0.5) * 0.7;
 
 		// lawn: tussocks lit on one side, sun-bleached crowns, deep damp hollows, drifts of clover

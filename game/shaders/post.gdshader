@@ -19,6 +19,7 @@ uniform vec2 gnd_o;
 uniform vec2 gnd_x;
 uniform vec2 gnd_y;
 uniform vec2 cloud_at;
+uniform float map_size = 48.0;
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
@@ -49,7 +50,7 @@ void fragment() {
 	// cloud shadows sliding over the island, and pools of sun between them
 	if (cloud > 0.0) {
 		vec2 w = gnd_o + gnd_x * uv.x + gnd_y * uv.y;
-		vec2 e = smoothstep(vec2(-1.0), vec2(2.0), w) * (1.0 - smoothstep(vec2(30.0), vec2(33.0), w));
+		vec2 e = smoothstep(vec2(-1.0), vec2(2.0), w) * (1.0 - smoothstep(vec2(map_size - 2.0), vec2(map_size + 1.0), w));
 		vec2 p = w * 0.085 + cloud_at;
 		float n = vnoise(p) * 0.66 + vnoise(p * 2.7 + 5.0) * 0.34;
 		float in_ = e.x * e.y * cloud;

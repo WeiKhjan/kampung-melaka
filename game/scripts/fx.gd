@@ -19,6 +19,10 @@ const SMOKE := {
 	"lihing": [0.5, 0.5, 0.5, 0.8],
 }
 const FLOCKS := 2
+const BUTTERFLIES := 30
+const FLY_SPOTS := 420                  # places where a firefly may light up
+
+const CROSSING := Terrain.N * 1.06      # half the length of a flock's flight
 
 var rig: CamRig
 var sky: DaySky
@@ -347,13 +351,13 @@ func _fly(dt: float, fair: bool) -> void:
 				var h := 5.2 + f * 0.8
 				var lift := h / CamRig.DIR.y   # shift towards the camera so that they cross the middle of the screen
 				var mid := rig.target + Vector3(lift + _rng.randf_range(-2.5, 2.5), h, lift + _rng.randf_range(-2.5, 2.5))
-				_from[f] = mid - dir * 34.0
-				_to[f] = mid + dir * 34.0
+				_from[f] = mid - dir * CROSSING
+				_to[f] = mid + dir * CROSSING
 				_go[f] = 0.0
 				_flocks[f].visible = true
 				_flocks[f].rotation.y = atan2(dir.x, dir.z)
 		else:
-			_go[f] += dt / 30.0
+			_go[f] += dt / (CROSSING * 0.88)
 			var k := _go[f]
 			var p := _from[f].lerp(_to[f], k)
 			_flocks[f].position = p + Vector3(0, sin(k * 14.0) * 0.35, 0)
@@ -367,21 +371,21 @@ func _make_butterflies(terrain: Terrain) -> void:
 	_flutter.shader = load("res://shaders/fx_wing.gdshader")
 	_flutter.set_shader_parameter("size", 0.0)
 	var cols := [Color(1.0, 0.82, 0.25), Color(0.35, 0.62, 1.0), Color(1.0, 0.52, 0.2), Color(0.97, 0.95, 0.9), Color(0.95, 0.45, 0.65)]
-	var mi := _swarm(_winged(0.11, 0.12, 0.0, Color.WHITE, Color(0.55, 0.5, 0.5), Color.BLACK, _flutter), 16)
+	var mi := _swarm(_winged(0.11, 0.12, 0.0, Color.WHITE, Color(0.55, 0.5, 0.5), Color.BLACK, _flutter), BUTTERFLIES)
 	var k := 0
 	var guard := 0
-	while k < 16 and guard < 600:
+	while k < BUTTERFLIES and guard < 1200:
 		guard += 1
-		var x := _rng.randf_range(9.0, 30.0)
-		var z := _rng.randf_range(4.0, 26.0)
-		if terrain.tile(int(x), int(z)) != Terrain.GRASS and guard < 500:
+		var x := _rng.randf_range(4.0, Terrain.N - 2.0)
+		var z := _rng.randf_range(6.0, Terrain.SEA_Z - 1.0)
+		if terrain.tile(int(x), int(z)) != Terrain.GRASS and guard < 1000:
 			continue
 		var y := terrain.height(x, z) + _rng.randf_range(0.55, 1.0)
 		mi.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * _rng.randf_range(0.85, 1.25)), Vector3(x, y, z)))
 		mi.multimesh.set_instance_color(k, cols[k % cols.size()])
 		mi.multimesh.set_instance_custom_data(k, Color(_rng.randf(), _rng.randf_range(0.7, 1.0), _rng.randf_range(0.1, 0.22), 0.4))
 		k += 1
-	mi.custom_aabb = AABB(Vector3.ZERO, Vector3(32, 6, 32))
+	mi.custom_aabb = AABB(Vector3.ZERO, Vector3(Terrain.N, 6, Terrain.N))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
@@ -400,16 +404,18 @@ func _make_mist() -> void:
 	var at := PackedVector3Array()
 	var sz := PackedFloat32Array()
 	if Terrain.site().has("river"):
-		for k in 20:
-			var z := 6.5 + k * 1.02
-			var x := Terrain.river_x(z) if z > 7.5 or Terrain.site_id > 0 else 7.1
+		var z0 := maxf(float(Terrain.site()["z0"]) + 0.6, 5.0)
+		var n := int((Terrain.SEA_Z - z0) / 1.05)
+		for k in n:
+			var z := z0 + k * 1.05
+			var x := Terrain.river_x(z)
 			at.append(Vector3(x + _rng.randf_range(-0.8, 0.8), 0.35, z))
 			sz.append(_rng.randf_range(0.8, 1.4))
-	for k in 14:   # and along the shore
+	for k in int(Terrain.N / 2.25):   # and along the shore
 		at.append(Vector3(1.5 + k * 2.2, 0.3, Terrain.SEA_Z + _rng.randf_range(-0.4, 1.6)))
 		sz.append(_rng.randf_range(0.9, 1.6))
 	var mi := MeshInstance3D.new()
-	mi.mesh = _puffs(at, sz, _mist, AABB(Vector3(0, -1, 3), Vector3(32, 5, 28)))
+	mi.mesh = _puffs(at, sz, _mist, AABB(Vector3(0, -1, 3), Vector3(Terrain.N, 5, Terrain.N - 3)))
 	_banks = mi
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -507,13 +513,13 @@ func _make_leaves() -> void:
 func _place_flies(terrain: Terrain) -> void:
 	var at := PackedVector3Array()
 	var guard := 0
-	while at.size() < 220 and guard < 9000:
+	while at.size() < FLY_SPOTS and guard < 20000:
 		guard += 1
-		var x := _rng.randf_range(1.0, 31.0)
-		var z := _rng.randf_range(2.0, 27.5)
+		var x := _rng.randf_range(1.0, Terrain.N - 1.0)
+		var z := _rng.randf_range(2.0, Terrain.SEA_Z + 0.5)
 		var wd := Terrain.water_dist(x, z)
 		var fd := Terrain.forest(x, z)
-		if (absf(wd) < 0.8 and z < 26.0) or absf(fd) < 1.2 or (wd > 0.0 and _rng.randf() < 0.03):
+		if (absf(wd) < 0.8 and z < Terrain.SEA_Z - 1.0) or absf(fd) < 1.2 or (wd > 0.0 and _rng.randf() < 0.03):
 			at.append(Vector3(x, maxf(terrain.height(x, z), 0.0) + _rng.randf_range(0.2, 1.1), z))
 	sky.flies.position = Vector3.ZERO
 	sky.flies.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
@@ -523,10 +529,11 @@ func _place_flies(terrain: Terrain) -> void:
 func _make_splashes() -> void:
 	_splash = ShaderMaterial.new()
 	_splash.shader = load("res://shaders/fx_splash.gdshader")
+	_splash.set_shader_parameter("map_size", float(Terrain.N))
 	var q := PlaneMesh.new()
 	q.size = Vector2.ONE
 	q.material = _splash
 	var mi := _swarm(q, 90)
-	mi.custom_aabb = AABB(Vector3.ZERO, Vector3(32, 1, 32))
+	mi.custom_aabb = AABB(Vector3.ZERO, Vector3(Terrain.N, 1, Terrain.N))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
