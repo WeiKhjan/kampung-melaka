@@ -607,9 +607,9 @@ func _heart() -> Vector2:
 func of(b: Game.Bld) -> Venue:
 	var v := Venue.new()
 	v.b = b
-	v.o = Vector2(b.i, b.j)
-	v.w = b.w()
-	v.d = b.d()
+	v.w = b.plan().x   # tools: a turned building keeps its own plan
+	v.d = b.plan().y
+	v.o = Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5) - b.plan() * 0.5
 	v.rot = b.rot
 	return v
 
@@ -1091,8 +1091,8 @@ func _decorate(id: String) -> void:
 		piv.position = Vector3(b.i + b.w() * 0.5, 0, b.j + b.d() * 0.5)
 		piv.rotation.y = b.rot
 		var m := MeshInstance3D.new()
-		m.mesh = ModelsStage.decor_mesh(kind, b.w(), 2.05 if b.id == "balai" else float(b.d()))   # at the hall behind the dancers, not before them
-		m.position = Vector3(-b.w() * 0.5, 0, -b.d() * 0.5)
+		m.mesh = ModelsStage.decor_mesh(kind, b.plan().x, 2.05 if b.id == "balai" else b.plan().y)   # tools; at the hall behind the dancers, not before them
+		m.position = Vector3(-b.plan().x * 0.5, 0, -b.plan().y * 0.5)   # tools
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		piv.add_child(m)
 		add_child(piv)

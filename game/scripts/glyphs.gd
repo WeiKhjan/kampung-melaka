@@ -37,6 +37,7 @@ const NAMES := [
 	"eye_off", "gift", "target", "rotate", "reset", "quality", "rain", "down", "right", "bad", "dot", "bed", "tax", "harmony",
 	"basic", "decor", "town", "none",
 	"walk", "chat", "sit", "cat",
+	"book", "order",
 ]
 
 static var _cache := {}
@@ -446,6 +447,20 @@ static func paint(ci: RID, rect: Rect2, name: String, col: Color, modulate := Co
 			p.db(12, 12, 8.8, SKY)
 			p.d(12, 7.8, 1.4, WHITE)
 			p.l(12, 11.3, 12, 16.6, WHITE, 2.2)
+		"book":
+			p.fb([12, 6.5, 4, 4.5, 3, 18, 12, 20], PAPER)
+			p.fb([12, 6.5, 20, 4.5, 21, 18, 12, 20], PAPER.darkened(0.08))
+			for q in 3:
+				p.l(5.6, 8.4 + q * 3.0, 9.8, 9.2 + q * 3.0, k, 1.2)
+				p.l(14.2, 9.2 + q * 3.0, 18.4, 8.4 + q * 3.0, k, 1.2)
+		"order":   # a carrying basket with a note
+			p.pl(p._arc_pts(12, 11, 7, 7.5, 180.0, 360.0), WOOD, 2.0)
+			p.fb([3.5, 11, 20.5, 11, 18, 20.5, 6, 20.5], STRAW)
+			for q in 2:
+				p.l(5.2 + q * 0.8, 14 + q * 3.2, 18.8 - q * 0.8, 14 + q * 3.2, WOOD, 1.2)
+			p.d(12, 15.6, 3.0, RED)
+			p.l(10.7, 15.8, 11.7, 16.8, WHITE, 1.2)
+			p.l(11.7, 16.8, 13.5, 14.4, WHITE, 1.2)
 		"build":   # a mallet
 			p.l(6, 19, 13.5, 11.5, WOOD.darkened(0.25), 3.6)
 			p.l(6, 19, 13.5, 11.5, WOOD, 2.0)

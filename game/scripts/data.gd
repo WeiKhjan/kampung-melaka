@@ -97,12 +97,85 @@ const B := {
 	"kuil": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 160, "emas": 150}, "unlock": 3, "unique": true, "faith": "india", "comm": "india", "seri": 3},
 	"kubur": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 30}, "unlock": 2, "unique": true, "variant": 0, "rest": true, "seri": 2},
 	"kubur_cina": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 60}, "unlock": 3, "unique": true, "variant": 1, "rest": true, "seri": 2},
+	# ---- decorations (the pieces of ModelsDecor.CATALOGUE) ----
+	#   grp     the tab they stand under (border, garden, street, monument)
+	#   beauty  what a piece adds to the fun people have in the kampung (see BEAUTY_FUN)
+	"pagar": {"w": 1, "d": 1, "cat": "decor", "grp": "border", "max": 1, "cost": {"kayu": 1}, "unlock": 1, "beauty": 0.1, "lim": [40, 20]},
+	"gate": {"w": 1, "d": 1, "cat": "decor", "grp": "border", "max": 1, "cost": {"kayu": 8, "emas": 3}, "unlock": 1, "beauty": 0.5, "lim": [2, 2]},
+	"laluan": {"w": 1, "d": 1, "cat": "decor", "grp": "border", "max": 1, "cost": {"kayu": 1, "emas": 1}, "unlock": 1, "beauty": 0.1, "lim": [40, 20]},
+	"bunga": {"w": 1, "d": 1, "cat": "decor", "grp": "garden", "max": 1, "cost": {"emas": 6}, "unlock": 1, "beauty": 1.0, "lim": [6, 4]},
+	"pokok": {"w": 1, "d": 1, "cat": "decor", "grp": "garden", "max": 1, "cost": {"emas": 8}, "unlock": 1, "beauty": 1.0, "lim": [6, 4]},
+	"pasu": {"w": 1, "d": 1, "cat": "decor", "grp": "garden", "max": 1, "cost": {"emas": 8}, "unlock": 1, "beauty": 1.0, "lim": [4, 3]},
+	"kebun_mini": {"w": 1, "d": 1, "cat": "decor", "grp": "garden", "max": 1, "cost": {"kayu": 10, "emas": 4}, "unlock": 1, "beauty": 1.0, "lim": [2, 2]},
+	"kolam": {"w": 1, "d": 1, "cat": "decor", "grp": "garden", "max": 1, "cost": {"emas": 20}, "unlock": 2, "beauty": 1.5, "lim": [2, 2]},
+	"kolam_teratai": {"w": 2, "d": 2, "cat": "decor", "grp": "garden", "max": 1, "cost": {"kayu": 10, "emas": 60}, "unlock": 3, "beauty": 4.0, "lim": [0, 1]},
+	"pokok_hujan": {"w": 2, "d": 2, "cat": "decor", "grp": "garden", "max": 1, "cost": {"emas": 50}, "unlock": 2, "beauty": 4.0, "lim": [1, 1]},
+	"lampu": {"w": 1, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 8, "emas": 8}, "unlock": 1, "beauty": 1.0, "lim": [6, 4]},
+	"bangku": {"w": 1, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 12}, "unlock": 1, "beauty": 1.0, "lim": [4, 3]},
+	"tiang_panji": {"w": 1, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 10, "emas": 8}, "unlock": 1, "beauty": 1.0, "lim": [4, 3]},
+	"unggun": {"w": 1, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 20}, "unlock": 1, "beauty": 1.0, "lim": [1, 1]},
+	"wau": {"w": 1, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 10, "emas": 12}, "unlock": 1, "beauty": 1.0, "lim": [2, 1]},
+	"congkak": {"w": 1, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 12, "emas": 8}, "unlock": 1, "beauty": 1.0, "lim": [1, 1]},
+	"sangkar_merbok": {"w": 1, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 15, "emas": 12}, "unlock": 2, "beauty": 1.5, "lim": [1, 1]},
+	"rumah_merpati": {"w": 1, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 25, "emas": 10}, "unlock": 2, "beauty": 1.5, "lim": [0, 1]},
+	"papan_tanda": {"w": 1, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 10, "emas": 4}, "unlock": 1, "beauty": 0.5, "lim": [2, 1]},
+	"gerai": {"w": 1, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 30, "emas": 15}, "unlock": 2, "beauty": 1.5, "lim": [1, 1]},
+	"kereta_lembu": {"w": 2, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 30, "emas": 10}, "unlock": 2, "beauty": 2.0, "lim": [0, 1]},
+	"perahu": {"w": 2, "d": 1, "cat": "decor", "grp": "street", "max": 1, "cost": {"kayu": 30, "emas": 5}, "unlock": 2, "beauty": 2.0, "lim": [0, 1]},
+	"tugu_kancil": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 20, "emas": 80}, "unlock": 2, "beauty": 4.0, "lim": [0, 1]},
+	"tugu_keris": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 20, "emas": 100}, "unlock": 3, "beauty": 4.0, "lim": [-1, 1]},
+	"tugu_timah": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"emas": 100}, "unlock": 3, "beauty": 4.0, "lim": [-1, 1]},
+	"tugu_enggang": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 40, "emas": 80}, "unlock": 2, "beauty": 4.0, "lim": [0, 1]},
+	"singa_batu": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"emas": 60}, "unlock": 2, "beauty": 2.0, "lim": [0, 2]},
+	"kolam_rangoli": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"emas": 15}, "unlock": 1, "beauty": 1.0, "lim": [2, 1]},
+	"gong_besar": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 30, "emas": 60}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
+	"pintu_gerbang": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 50, "emas": 60}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
+	"tiang_matahari": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 40, "emas": 60}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
+	"taman_batu": {"w": 2, "d": 2, "cat": "decor", "grp": "monument", "max": 1, "cost": {"emas": 120}, "unlock": 3, "beauty": 6.0, "lim": [-1, 1]},
+	"pentas_kecil": {"w": 2, "d": 2, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 80, "emas": 60}, "unlock": 3, "beauty": 5.0, "lim": [-1, 1]},
 }
 const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
 # (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
 const ORDER := ["rumah", "jalan", "balak", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
 	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "tabib", "sekolah", "balai", "pasar", "hospital",
-	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina"]
+	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina",
+	"pagar", "gate", "laluan", "bunga", "pokok", "pasu", "kebun_mini", "kolam", "kolam_teratai", "pokok_hujan", "lampu",
+	"bangku", "tiang_panji", "unggun", "wau", "congkak", "sangkar_merbok", "rumah_merpati", "papan_tanda", "gerai", "kereta_lembu", "perahu",
+	"tugu_kancil", "tugu_keris", "tugu_timah", "tugu_enggang", "singa_batu", "kolam_rangoli", "gong_besar", "pintu_gerbang", "tiang_matahari", "taman_batu", "pentas_kecil"]
+
+# ---- decorations ----
+const DECOR_GROUPS := ["border", "garden", "street", "monument"]
+const OLD_DECOR := {"pelita": "street", "kelapa": "garden", "taman": "garden"}   # the tab of the pieces from before the catalogue
+# Decorations add to the "fun" need: at most BEAUTY_FUN (0..1 of the need), reached with BEAUTY_EACH points of beauty per villager.
+const BEAUTY_FUN := 0.15
+const BEAUTY_EACH := 1.0
+const PATH_SPEED := 1.15    # walking speed on a garden path (a road of level 1 gives 1.3)
+
+# ---- peaceful mode ----
+const PEACE_DEFAULT := true # what a new kampung starts with (a kampung saved before there was a choice stays with raids and tigers)
+const PEACE_THREAT := 0.5   # how much the guard still counts for people's feeling of safety (share of THREAT)
+# the tasks about tigers and pirates, in a peaceful kampung
+const PEACE_QUESTS := {
+	"q_tiger": ["q_tiger_p", "stat", "hunts", 80, {"emas": 60}],
+	"q_raid": ["q_raid_p", "stat", "trades", 4, {"emas": 200}],
+}
+
+# ---- orders: now and then somebody asks for goods ----
+# who asks ("home" or "ship"), what, how much at palace level 1, the building the kampung must have for it
+const ORDERS := [
+	["home", "ikan", 20, "jeti"], ["home", "padi", 30, "sawah"], ["home", "daging", 10, "pemburu"], ["home", "kayu", 25, "balak"],
+	["home", "cili", 6, "ladang"], ["home", "makanan", 10, "warung"], ["home", "ubat", 3, "sinseh"],
+	["ship", "kayu", 50, "balak"], ["ship", "padi", 50, "sawah"], ["ship", "rempah", 25, "kebun"], ["ship", "timah", 15, "lombong"],
+	["ship", "keris", 3, "tukang"], ["ship", "tuak", 12, "lihing"],
+]
+const ORDER_MAX := 3                # open at the same time
+const ORDER_FROM := 4               # none before this many tasks are done
+const ORDER_EVERY := [120.0, 260.0] # seconds between two
+const ORDER_GROW := 0.3             # so much more is asked for per palace level
+const ORDER_PAY := {"home": 1.3, "ship": 1.6}   # times the ship price of the goods
+const ORDER_JOY := 1.5              # happiness for an order filled, fading over a day...
+const ORDER_JOY_MAX := 4.5          # ...and the most that several give together
+const ORDER_DAYS := 3               # then they have found it elsewhere, no harm done
 
 # ---- the five communities ----
 # Every villager belongs to one community and wears its dress ("m" / "f" are costumes in chars.gd).
@@ -255,6 +328,34 @@ const QUESTS := [
 	["q_harmony5", "faith", "", 5, {"emas": 1500}],
 	["q_fest", "stat", "fests", 5, {"emas": 500}],  # fest
 ]
+
+static func is_decor(id: String) -> bool:
+	return B[id].has("grp")
+
+## Pieces that take their shape from their neighbours; pieces that lie flat; pieces people walk over or through; the ones that
+## stand over a path.
+static func joins(id: String) -> bool:
+	return id == "pagar" or id == "gate" or id == "laluan"
+
+static func flat(id: String) -> bool:
+	return is_decor(id) and ModelsDecor.CATALOGUE[id].get("flat", false)
+
+static func passable(id: String) -> bool:
+	return is_decor(id) and ModelsDecor.CATALOGUE[id].get("pass", false)
+
+static func spans(id: String) -> bool:
+	return id == "gate" or id == "pintu_gerbang"
+
+## Does a piece reach out to a neighbour of this kind?
+static func joined(id: String, other: String) -> bool:
+	return other == "gate" or other == "pagar" and id != "laluan" or id == "laluan" and other == "laluan"
+
+## Laid by dragging, like a road.
+static func paints(id: String) -> bool:
+	return id == "jalan" or id == "pagar" or id == "laluan"
+
+static func decor_group(id: String) -> String:
+	return B[id].get("grp", OLD_DECOR.get(id, "garden"))
 
 static func size(id: String) -> Vector2i:
 	return Vector2i(B[id]["w"], B[id]["d"])

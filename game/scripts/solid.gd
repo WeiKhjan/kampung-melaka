@@ -32,8 +32,8 @@ static func of(b: Game.Bld) -> Grid:
 	if _all.has(key):
 		return _all[key]
 	var g := Grid.new()
-	g.w = int(ceil(b.w() / CELL))
-	g.h = int(ceil((b.d() + (1.0 if b.id in ON_WATER else 0.0)) / CELL))   # a pier runs out beyond its plot
+	g.w = int(ceil(b.plan().x / CELL))   # tools
+	g.h = int(ceil((b.plan().y + (1.0 if b.id in ON_WATER else 0.0)) / CELL))   # a pier runs out beyond its plot
 	g.bits.resize(g.w * g.h)
 	g.tops.resize(g.w * g.h * TALL)
 	g.mesh = b.mesh.mesh as ArrayMesh
