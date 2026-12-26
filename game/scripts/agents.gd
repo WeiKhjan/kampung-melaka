@@ -1504,7 +1504,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 			if step(u, dt):
 				if g.is_tree(u.tree.x, u.tree.y):
 					u.state = "chop"
-					u.timer = D.CHOP_TIME / (g.work_mult() * _pace(u))
+					u.timer = (D.CHOP_TIME - LIFTING) / (g.work_mult() * _pace(u))
 					u.beat = null
 					u.face = _trunk(u.tree, u.pos) - u.pos
 				else:
@@ -1545,6 +1545,8 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 		_:
 			u.state = "idle"
 			u.timer = 0.0
+
+const LIFTING := 2.4   # what bending for the log, setting it down and going round the tree take now: a day still yields as many loads as before
 
 ## The trunk to be cut on a tile of trees: the tallest thing growing there.
 func _trunk(t: Vector2i, near_ := Vector2.INF) -> Vector2:

@@ -146,6 +146,10 @@ func _ready() -> void:
 			await Review.check_director(self)
 			get_tree().quit()
 			return
+		if arg("check") == "hands":
+			await Review.check_hands(self)
+			get_tree().quit()
+			return
 		if arg("bench") != "":
 			await Review.bench(self, float(arg("bench")))
 			get_tree().quit()

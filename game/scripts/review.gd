@@ -544,3 +544,24 @@ static func _all(m: Node) -> void:
 	for k in ims.size():
 		out.blit_rect(ims[k], Rect2i(0, 0, 320, 320), Vector2i((k % 6) * 320, (k / 6) * 320))
 	out.save_png(m.arg("shot"))
+
+## --check=hands: how many hands are at work on average over a day, building by building (to compare two versions of the game).
+static func check_hands(m: Node) -> void:
+	var g: Game = m.game
+	Engine.time_scale = 12.0
+	var sum := {}
+	var n := 0
+	var t := 0.0
+	while t < 720.0:
+		await m.get_tree().process_frame
+		t += m.get_process_delta_time()
+		n += 1
+		for b in g.blds:
+			if b.eff > 0.0:
+				sum[b.id] = float(sum.get(b.id, 0.0)) + b.eff
+	var all := 0.0
+	var line := ""
+	for id: String in sum:
+		all += float(sum[id]) / n
+		line += "%s %.2f  " % [id, float(sum[id]) / n]
+	print("HANDS %.2f  | " % all, line)
