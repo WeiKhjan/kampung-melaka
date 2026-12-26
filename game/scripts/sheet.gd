@@ -3,6 +3,10 @@ extends RefCounted
 ## Review sheet for the art: lays models out in rows under the game's real light and camera angle and saves a picture.
 ##   --sheet="b:rumah,kedai;c:pendekar:0:silat,nyonya;a:harimau;p:coconut_palm;m:all" --shot=out.png [--t=0.3] [--zoom=N]
 ## Rows are separated by ';'. Items:  b:<building>[@level][#variant]  (no level = every level)   c:<kind>[:variant[:anim[:time[:heading]]]]
+##   w:<street effect or shell>:<seconds>   (festival fireworks: burst0..3, rocket, crackers, cannon, fountain)
+##   l:<variant>[:anim[:time[:heading]]]   (lion dance, shown at the same 3x scale as people)
+##   h:<ModelsFest prop>:<kind>:<hand|shoulder|crown|neck>[:anim[:time]]   (prop carried by a villager)
+##   f:<ModelsFest prop>[:scale]   f:decor:<festival>[:building behind it]
 ##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)
 ## --parts also prints the triangles of every child node (body, limbs, head...).
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
@@ -106,6 +110,56 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 					var b := MB.new()
 					Callable(Props, it).call(b, rng)
 					items.append([b.instance(), 2.4, 2.4, "p:" + it, "centre"])
+				# --- festival kit: begin ---
+				"w":
+					items.append([_fw_item(it), 1.6, 1.6, "w:" + it, "centre"])
+				"l":
+					var p := it.split(":")   # l:<variant>[:anim[:time[:heading]]]
+					var li := LionDance.make(int(p[0]))
+					if p.size() > 1:
+						li.play(p[1])
+					li._clock = 1.0
+					li.advance(float(p[2]) if p.size() > 2 else 0.4)
+					li.process_mode = Node.PROCESS_MODE_DISABLED
+					li.scale *= 3.0
+					li.rotation.y = PI * (float(p[3]) if p.size() > 3 else 0.12)
+					items.append([li, 1.9, 1.9, "l:" + it, "centre"])
+				"h":
+					var p := it.split(":")   # h:<prop>:<kind>:<where>[:anim[:time]]
+					var n := Chars.make(p[1], 0)
+					Chars.pose(n, p[3] if p.size() > 3 else "idle", float(p[4]) if p.size() > 4 else 0.35)
+					var rg: Chars.Rig = n.get_meta("rig")
+					match p[2]:
+						"hand": rg.item.mesh = ModelsFest.mesh(p[0])
+						"shoulder": Chars._part(rg.body, ModelsFest.mesh(p[0]), Vector3(0, 0.305, 0))
+						"crown": Chars._part(rg.head, ModelsFest.mesh(p[0]), Vector3(0, 0.235, 0))
+						"neck": rg.head.mesh = ModelsFest.mesh(p[0])
+					n.scale *= 3.0
+					n.rotation.y = PI * 0.2
+					items.append([n, 1.4, 1.4, "h:" + it, "centre"])
+				"f":   # f:<prop>[:scale]   f:decor:<festival>[:building]
+					var p := it.split(":")
+					if p[0] == "decor":
+						var bid := p[2] if p.size() > 2 else ""
+						var dw := float(D.B[bid]["w"]) if D.B.has(bid) else 2.0
+						var dd := float(D.B[bid]["d"]) if D.B.has(bid) else 2.0
+						var dm := MeshInstance3D.new()
+						dm.mesh = ModelsFest.decor_mesh(p[1], dw, dd)
+						if bid != "":
+							print("TRIS decor:%s %d" % [p[1], tris(dm.mesh)])
+							var hm := MeshInstance3D.new()
+							hm.mesh = Models.mesh(bid, 2, 0)
+							dm.add_child(hm)
+						items.append([dm, dw, dd, "f:" + it])
+					else:
+						var fm := MeshInstance3D.new()
+						fm.mesh = ModelsFest.mesh(p[0])
+						var fs := float(p[1]) if p.size() > 1 else 1.0
+						fm.scale *= fs
+						var ab := fm.mesh.get_aabb()
+						print("SIZE %s %s from %s" % [p[0], ab.size.snappedf(0.01), ab.position.snappedf(0.01)])
+						items.append([fm, maxf(0.4, ab.size.x * fs), maxf(0.4, ab.size.z * fs), "f:" + it, "centre"])
+				# --- festival kit: end ---
 				"m":
 					items.append([_swatches(), 21.0, 1.0, "m:all", "line"])
 				"x":
@@ -146,3 +200,35 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 	root.add_child(gi)
 	var centre := right * (max_w * 0.5) + down * (row_off * 0.5 - 2.4)
 	return [centre, maxf(max_w / aspect, row_off * 0.6 + 1.5) * 1.06]
+
+# ---------- festival kit: begin ----------
+
+## One firework frozen at a chosen moment: w:burst0:0.8, w:crackers:2.
+static func _fw_item(it: String) -> Node3D:
+	var fw := Fireworks.make()
+	var id := it.get_slice(":", 0)
+	var t := float(it.get_slice(":", 1)) if it.contains(":") else 0.8
+	var pals := Fireworks.PAL.values()
+	match id:
+		"crackers": fw.crackers(Vector3.ZERO, 4.0)
+		"cannon": fw.cannon(Vector3(0, 0.3, 0), Vector3(1, 0.5, 0))
+		"fountain": fw.fountain(Vector3.ZERO, 5.0, Color(1.0, 0.75, 0.3))
+		"rocket": fw.rocket(Vector3.ZERO, 4.0, pals[0])
+		_: fw._burst(Vector3(0, 1.0, 0), pals[(int(id[5]) + 1) % pals.size()], int(id[5]), 0.0)
+	for k in 60:
+		fw.step(t / 60.0)
+	fw.process_mode = Node.PROCESS_MODE_DISABLED
+	return fw
+
+## A running show over the real town (main scene flag --fw=<festival>).
+static func fireworks(root: Node3D, fest: String, at: Vector3) -> void:
+	var fw := Fireworks.make()
+	root.add_child(fw)
+	fw.show_at(at, 5.0, 60.0, Fireworks.PAL.get(fest, Fireworks.PAL["cny"]))
+	for k in 90:   # start in full swing
+		fw.step(0.1)
+		if k % 45 == 40:
+			fw.crackers(at + Vector3(0.6, 0, 1.0), 12.0)
+			fw.fountain(at + Vector3(2.2, 0, 0.2), 12.0, Color(1.0, 0.75, 0.3))
+
+# ---------- festival kit: end ----------

@@ -83,6 +83,8 @@ func _ready() -> void:
 		var p := arg("at").split(",")
 		rig.target = Vector3(float(p[0]), 0, float(p[1]))
 		rig._has_goal = false
+	if arg("fw") != "":   # review: festival fireworks over the town
+		Sheet.fireworks(self, arg("fw"), rig.target)
 	if arg("speed") != "":
 		Engine.time_scale = float(arg("speed"))
 	if arg("bot") != "":
