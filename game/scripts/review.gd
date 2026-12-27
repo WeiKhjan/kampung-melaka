@@ -754,7 +754,7 @@ static func check_site(m: Node) -> void:
 		if s.x < 0:
 			continue
 		b = g.place(id, s.x, s.y)
-		var way := g.path_time(g.door(g.works.job_of(b).src), g.door(b))
+		var way := g.path_time(g.works._store(b, g.works.job_of(b).loads[0]), g.door(b))
 		var t: float = await until.call(b, 90.0)
 		ok.call("%-14s %4.1f s  (%d trips, way %.0f s, t %.2f)" % [id, t, g.works.times.back()[2] if not g.works.times.is_empty() else 0, way, g.sky.t], t < 48.0 and g.blds.has(b))
 	for id: String in ["rumah", "istana", "sawah", "gudang"]:
@@ -821,7 +821,7 @@ static func check_site(m: Node) -> void:
 	f.store_string(JSON.stringify(d))
 	f.close()
 	empty.call()
-	ok.call("an older save loads", g.load_game() and g.works.jobs.is_empty() and g.blds.size() == n)
+	ok.call("an older save loads", g.load_game() and g.works.jobs.is_empty() and g.blds.size() == n + 1)
 	# nobody there at all
 	g.pop = 1
 	g.agents.clear_all()
@@ -830,8 +830,43 @@ static func check_site(m: Node) -> void:
 	rich.call()
 	at = Demo.spot(g, "rumah")
 	b = g.place("rumah", at.x, at.y)
-	for u in g.agents.folk:
-		u.ill = 999.0
-	var alone: float = await until.call(b, 90.0)
+	var t0 := 0.0
+	while g.works.busy(b) and t0 < 90.0:
+		for u in g.agents.folk:
+			u.ill = 999.0
+		await m.get_tree().process_frame
+		t0 += m.get_process_delta_time()
+	var alone := t0
 	ok.call("nobody at all: %.1f s" % alone, alone < 40.0 and g.blds.has(b))
 	print("SITE ", "all well" if bad.is_empty() else "%d bad: %s" % [bad.size(), str(bad)])
+
+## --build=<id>[:x,z][:<secs>] or --build=up:<id>[:<secs>]: the player builds (or raises) something, <secs> before the first picture; the
+## camera goes there. With --frames, --every and --follow=carrier: a film of it. --info=1 opens its panel.  # site
+static func build(m: Node, what: String) -> void:
+	var g: Game = m.game
+	for r: String in g.res:
+		g.res[r] = maxf(g.res[r], 2000.0)
+	g.cap = 9999
+	var p := what.split(":")
+	var b: Game.Bld
+	var secs := 0.0
+	if p[0] == "up":
+		b = g.find(p[1])
+		g.pop = maxi(g.pop, int((D.ISTANA[mini(b.lvl + 1, 5)] as Dictionary).get("pop", 0)))
+		print("BUILD up ", p[1], " ", g.upgrade_reason(b), " ", g.upgrade(b))
+		secs = float(p[2]) if p.size() > 2 else 0.0
+	else:
+		var at := Demo.spot(g, p[0])
+		if p.size() > 1 and "," in p[1]:
+			at = Vector2i(int(p[1].get_slice(",", 0)), int(p[1].get_slice(",", 1)))
+		print("BUILD ", p[0], " at ", at, " ", g.can_place(p[0], at.x, at.y))
+		b = g.place(p[0], at.x, at.y)
+		secs = float(p[p.size() - 1]) if p.size() > 1 and not ("," in p[p.size() - 1]) else 0.0
+	if m.arg("at") == "":
+		m.rig.target = b.center()
+	m.rig._has_goal = false
+	if m.arg("info") != "":
+		m.ui.open_info(b)
+	if secs > 0.0:
+		await m.get_tree().create_timer(secs).timeout
+	print("BUILD ", g.works.state(b), " ", g.works.to_save())

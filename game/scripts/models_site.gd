@@ -7,7 +7,7 @@ const BAMBOO := Color(0.80, 0.70, 0.38)
 const GREEN := Color(0.62, 0.66, 0.34)
 const CORD := Color(0.93, 0.86, 0.68)
 const TIMBER := Color(0.62, 0.43, 0.26)
-const EARTH := Color(0.66, 0.50, 0.34)
+const EARTH := Color(0.55, 0.40, 0.26)
 
 # places without a roof: low posts and rails only
 const OPEN := ["sawah", "ladang", "kebun", "kandang", "kubur", "kubur_cina", "gelanggang", "perigi", "lombong", "jeti"]
@@ -42,12 +42,17 @@ static func ground(plan: Vector2) -> ArrayMesh:
 		var b := MB.new()
 		var w := plan.x
 		var d := plan.y
-		b.box(w - 0.16, 0.022, d - 0.16, w * 0.5, 0.0, d * 0.5, EARTH, MB.COL)
-		b.box(w - 0.5, 0.008, d - 0.5, w * 0.5, 0.021, d * 0.5, EARTH.lightened(0.1), MB.COL)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(w * 7 + d)
-		for k in int(w * d * 3.0):   # chips and clods
-			b.box(0.05, 0.012, 0.022, rng.randf_range(0.2, w - 0.2), 0.026, rng.randf_range(0.2, d - 0.2), (TIMBER.lightened(0.25) if k % 2 == 0 else EARTH.darkened(0.15)), MB.COL, Vector3(0, rng.randf() * TAU, 0))
+		var nx := int(ceil(w / 0.42))
+		var nz := int(ceil(d / 0.42))
+		for k in nx * nz:   # trodden patches that run into one another; grass is left at the rim
+			var r := rng.randf_range(0.27, 0.36)
+			var x := clampf(((k * 7 % (nx * nz)) % nx + rng.randf_range(0.2, 0.8)) / nx * w, r * 0.98, w - r * 0.98)
+			var z := clampf(((k * 7 % (nx * nz)) / nx + rng.randf_range(0.2, 0.8)) / nz * d, r * 0.98, d - r * 0.98)
+			b.cyl(r * 0.92, r, 0.010 + 0.0012 * (k % 9), x, 0.0, z, EARTH.lerp(EARTH.darkened(0.22), rng.randf()), MB.COL, 11, Vector3(0, rng.randf() * TAU, 0), 0.05)
+		for k in int(w * d * 5.0):   # chips and clods
+			b.box(0.055, 0.014, 0.024, rng.randf_range(0.2, w - 0.2), 0.018, rng.randf_range(0.2, d - 0.2), (Color(0.9, 0.74, 0.48) if k % 2 == 0 else EARTH.darkened(0.3)), MB.COL, Vector3(0, rng.randf() * TAU, 0))
 		var c := [Vector3(0.07, 0, 0.07), Vector3(w - 0.07, 0, 0.07), Vector3(w - 0.07, 0, d - 0.07), Vector3(0.07, 0, d - 0.07)]
 		for k in 4:
 			var p: Vector3 = c[k]
@@ -146,10 +151,10 @@ static func stack(goods: Array) -> ArrayMesh:
 			for k in n:
 				var z := (k - (n - 1) * 0.5) * 0.094
 				var ln := 0.52 + rng.randf() * 0.1
-				var col := TIMBER.lightened(rng.randf() * 0.16)
-				b.cyl(0.043, 0.047, ln, -ln * 0.5 + rng.randf_range(-0.03, 0.03), y, z, col, MB.WOOD, 7, Vector3(0, 0, -PI * 0.5))
+				var col := Color(0.80, 0.58, 0.36).darkened(rng.randf() * 0.16)
+				b.cyl(0.043, 0.047, ln, -ln * 0.5 + rng.randf_range(-0.03, 0.03), y, z, col, MB.COL, 8, Vector3(0, 0, -PI * 0.5), 0.35)
 				for e: float in [-1.0, 1.0]:   # pale cut ends
-					b.cyl(0.036, 0.036, 0.006, e * (ln * 0.5 + 0.004) - 0.003, y, z, Color(0.93, 0.76, 0.5), MB.COL, 7, Vector3(0, 0, -PI * 0.5))
+					b.cyl(0.037, 0.037, 0.008, e * (ln * 0.5 + 0.004) - 0.003, y, z, Color(0.93, 0.76, 0.5), MB.COL, 7, Vector3(0, 0, -PI * 0.5))
 			left -= n
 			row = maxi(1, row - 1)
 			y += 0.078

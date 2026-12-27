@@ -12,9 +12,11 @@ const LOAD := 60.0          # units of the cost to one trip (gold is wages: it i
 const MOST := 4             # trips at the most
 const CREW := 2             # carriers at a time
 const BUILD := 3.0          # seconds of building
-const PACE := 1.15          # carriers step out a little...
-const HURRY := 1.6          # ...and more over a long way
-const TARGET := 32.0        # seconds a site should take at the most (the plan; people who come from afar add a little)
+const PACE := 1.3          # carriers step out a little...
+const HURRY := 1.9          # ...and more over a long way
+const TARGET := 20.0        # seconds a site should take at the most (the plan; people who come from afar add a little)
+const RUN := 2.2            # whoever is called from further away than NEAR seconds comes running
+const NEAR := 4.0
 const ROUSE := 4.0          # nobody up: after this somebody gets out of bed
 const PATIENCE := 20.0      # after this anybody is called, whatever they are doing
 const ALONE := 30.0         # and if there is nobody at all, it gets done by itself
@@ -23,7 +25,9 @@ class Hand:
 	var u: Agents.Unit
 	var phase := ""         # fetch, lift, bring, drop, come, build, admire
 	var r := ""             # what they carry
+	var next := ""          # what they have come for
 	var t := 0.0            # seconds in this phase
+	var run := false
 	var most := 60.0        # a walk that takes longer than this is over (nobody gets lost)
 
 class Job:
@@ -32,10 +36,9 @@ class Job:
 	var loads: Array = []   # the goods of each trip
 	var done := 0           # trips delivered
 	var crew: Array[Hand] = []
-	var wait := 0.0         # seconds without anybody at it
+	var wait := 0.0         # seconds without anybody at it since the last delivery
 	var age := 0.0
 	var pace := PACE
-	var src: Game.Bld       # where the materials come from
 	var built := 0.0        # seconds of building done
 	var prop: Node3D        # what is to be seen of it
 	var look := ""
@@ -94,6 +97,16 @@ func state(b: Game.Bld) -> String:
 		return "build"
 	return "carry" if not j.crew.is_empty() else "wait"
 
+## Everybody who is at it just now (for the camera of the checks).
+func crew() -> Array[Agents.Unit]:
+	var out: Array[Agents.Unit] = []
+	for j in jobs:
+		for h in j.crew:
+			out.append(h.u)
+	for h in _after:
+		out.append(h.u)
+	return out
+
 ## The rows of the building's panel: the work, then the materials as delivered / needed.
 func rows(b: Game.Bld) -> Array:
 	var j := job_of(b)
@@ -135,8 +148,7 @@ func _plan(j: Job) -> void:
 		goods = ["emas"]
 	goods.sort_custom(func(a: String, c: String) -> bool: return float(cost.get(a, 0.0)) > float(cost.get(c, 0.0)))
 	var n := clampi(int(ceil(sum / LOAD)), 1, MOST)
-	j.src = _source(j.b)
-	var way := g.path_time(g.door(j.src), g.door(j.b)) / Agents.EASE if j.src != null else 0.0
+	var way := g.path_time(_store(j.b, goods[0]), g.door(j.b)) / Agents.EASE
 	while n > CREW and _secs(way, n, PACE) > TARGET:
 		n -= 1
 	j.pace = clampf(way * _legs(n) / maxf(TARGET - _secs(0.0, n, 1.0), 1.0), PACE, HURRY)
@@ -162,23 +174,33 @@ static func _legs(n: int) -> float:
 static func _secs(way: float, n: int, pace: float) -> float:
 	return 4.0 + way * _legs(n) / pace + 1.3 * ceilf(float(n) / CREW) + BUILD
 
-## Where the materials lie: the nearest store. For work on the store itself another one, or the lumber camp, or whatever stands
-## a little way off: somebody must be seen to bring them.
-func _source(b: Game.Bld) -> Game.Bld:
+## Where goods for the work are fetched: at the door of the nearest store. For work on the store itself, at another one if it is
+## near, or else where such goods are made (the lumber camp, a rice field), or whatever stands a little way off: somebody
+## must be seen to bring them.
+func _store(b: Game.Bld, r: String) -> Vector2:
 	var at := g.door(b)
-	var best: Game.Bld = null
+	if not D.is_store(b.id):
+		var o := g.drop_for(at, r if r != "emas" else "padi")
+		return g.door(o) if o != null else at
+	var best := at
 	var bs := 1e9
 	for o in g.blds:
 		if o == b or not takes(o.id):
 			continue
 		var d := g.door(o).distance_to(at)
-		var s := d + (0.0 if D.is_store(o.id) else (40.0 if o.id == "balak" else 60.0) + (30.0 if d < 3.0 else 0.0))
-		if D.is_store(o.id) and D.is_store(b.id) and d > 16.0:
-			s += 45.0
+		var s := d + (0.0 if D.is_store(o.id) else (2.0 if g.out_res(o) == r else 14.0)) + (8.0 if d < 3.0 else 0.0)
 		if s < bs:
 			bs = s
-			best = o
+			best = g.door(o)
 	return best
+
+## The first load that nobody has brought or is bringing.
+func _next(j: Job, but: Hand = null) -> String:
+	var with := j.done
+	for h in j.crew:
+		if h != but and h.phase in ["fetch", "lift", "bring"]:
+			with += 1
+	return j.loads[mini(with, j.loads.size() - 1)]
 
 ## An unfinished building is taken away: everything it cost comes back (also over the limit of the stores).
 func cancel(b: Game.Bld) -> void:
@@ -306,10 +328,8 @@ func _job(j: Job, dt: float) -> void:
 		j.wait += dt
 	# whoever is still needed: carriers for the loads that nobody has yet, then a builder
 	var open := j.loads.size() - j.done - j.crew.size()
-	if j.src == null or not g.blds.has(j.src):
-		j.src = _source(j.b)
 	if open > 0 and j.crew.size() < CREW and (j.crew.is_empty() or j.crew[0].t > 0.7 or j.crew[0].phase != "fetch"):
-		var u := _pick(j, g.door(j.src) if j.src != null else g.door(j.b))
+		var u := _pick(j, _store(j.b, _next(j)))
 		if u != null:
 			_fetch(j, _call(j, u))
 	elif j.done >= j.loads.size() and j.crew.is_empty():
@@ -324,12 +344,13 @@ func _job(j: Job, dt: float) -> void:
 ## then one gets up. Never children, guards, the sick, or anybody a feast or the player has.
 func _pick(j: Job, at: Vector2) -> Agents.Unit:
 	var a := g.agents
-	var out := 0
+	var away := 0          # workers who have left their posts for this: never too many at once
 	for q in jobs:
-		out += q.crew.size()
+		for h in q.crew:
+			if h.u.work != null and not a.off_hours:
+				away += 1
 	var any := j.wait > PATIENCE
-	if out >= maxi(2, int(g.pop * 0.35)) and not any:
-		return null
+	var spare := away < maxi(2, int(g.pop * 0.25)) or any
 	var best: Agents.Unit = null
 	var bs := 1e9
 	for u in a.folk:
@@ -341,13 +362,15 @@ func _pick(j: Job, at: Vector2) -> Agents.Unit:
 				continue
 			s += 40.0
 		elif u.state in ["sleep", "home", "dusk"]:
-			if j.wait < ROUSE and not any:
+			if j.age < ROUSE and not any:
 				continue
 			s += 20.0
 		elif a._at_leisure(u):
 			s += 6.0 if u.visit != null else 0.0
+		elif spare:
+			s += 12.0
 		else:
-			s += 9.0
+			continue
 		if s < bs:
 			bs = s
 			best = u
@@ -363,7 +386,6 @@ func _call(j: Job, u: Agents.Unit) -> Hand:
 	u.hold = ""
 	u.cargo = ""
 	j.crew.append(h)
-	j.wait = 0.0
 	return h
 
 func _release(h: Hand) -> void:
@@ -385,11 +407,16 @@ func _go(h: Hand, to: Vector2, pace: float) -> void:
 	else:
 		g.agents.go(u, to)
 	h.t = 0.0
-	h.most = 12.0 + 3.0 * g.path_time(u.pos, to) / pace
+	var way := g.path_time(u.pos, to)
+	h.run = h.r == "" and way > NEAR   # (never with a load, or having brought one)
+	if h.run:
+		u.speed = D.WALK * RUN
+	h.most = 12.0 + 3.0 * way / pace
 
 func _fetch(j: Job, h: Hand) -> void:
+	h.next = _next(j, h)
 	h.phase = "fetch"
-	_go(h, (g.door(j.src) if j.src != null else g.door(j.b)) + Vector2(randf_range(-0.22, 0.22), randf_range(0.0, 0.2)), j.pace)
+	_go(h, _store(j.b, h.next) + Vector2(randf_range(-0.22, 0.22), randf_range(0.0, 0.2)), j.pace)
 
 func _come(j: Job, h: Hand) -> void:
 	h.phase = "come"
@@ -401,16 +428,11 @@ func _hand(j: Job, h: Hand, dt: float) -> void:
 	match h.phase:
 		"fetch":
 			u.state = "led"
-			u.anim = "walk"
+			u.anim = "run" if h.run else "walk"
 			if g.agents.step(u, dt) or h.t > h.most:
 				h.phase = "lift"
 				h.t = 0.0
-				# the first load that nobody has brought or is bringing
-				var with := j.done
-				for o in j.crew:
-					if o != h and o.phase in ["lift", "bring", "drop"]:
-						with += 1
-				h.r = j.loads[mini(with, j.loads.size() - 1)]
+				h.r = h.next
 		"lift":
 			_loaded(h)
 			u.anim = "lift_up"
@@ -424,6 +446,7 @@ func _hand(j: Job, h: Hand, dt: float) -> void:
 				h.phase = "drop"
 				h.t = 0.0
 				u.vel = 0.0
+				j.wait = 0.0
 				j.done = mini(j.done + 1, j.loads.size())
 				_show(j)
 				g.sound.emit("sack_drop" if h.r != "kayu" else "pound", Vector3(u.pos.x, 0.2, u.pos.y))
@@ -442,7 +465,7 @@ func _hand(j: Job, h: Hand, dt: float) -> void:
 					_release(h)
 		"come":
 			u.state = "led"
-			u.anim = "walk"
+			u.anim = "run" if h.run else "walk"
 			if g.agents.step(u, dt) or h.t > h.most:
 				h.phase = "build"
 				h.t = 0.0
