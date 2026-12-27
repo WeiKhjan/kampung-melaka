@@ -42,7 +42,7 @@ const MAX_TRIES := 2
 # came back empty and every attempt blacked the whole screen out for a frame or two. What is not in the bake (or all of
 # it, when the game runs from source without one) is still drawn the old way.
 const BAKED_DIR := "res://baked/"
-const BAKED_COLS := 8
+const BAKED_COLS := 4             # small pages (1024 px, 5.6 MB in graphics memory each), so only what is looked at is loaded
 var _baked := {}                  # canonical key -> [page, column, row, cell]
 var _baked_pages := {}            # page -> Texture2D, loaded the first time one of its pictures is asked for
 var _blank: ImageTexture
@@ -147,13 +147,27 @@ func _baked_page(n: int) -> Texture2D:
 
 ## Every picture the interface can ask for.
 func all_keys() -> Array:
+	# In the order they are looked at together, because a page is loaded whole: the build menu tab by tab (first
+	# levels), then the decorations group by group, then the higher levels, then people.
 	var out: Array = ICONS.duplicate()
+	var ids: Array = []
+	for id: String in D.B:
+		if not D.is_decor(id):
+			ids.append(id)
+	ids.sort_custom(func(a: String, b: String) -> bool: return str(D.B[a].get("cat", "")) < str(D.B[b].get("cat", "")))
+	for id: String in ids:
+		out.append(id + "1")
+	var looks: Array = []
 	for id: String in D.B:
 		if D.is_decor(id):
-			for k in int(ModelsDecor.CATALOGUE[id]["variants"]):
-				out.append("%s~%d" % [id, k])
-		else:
-			for lvl in range(1, D.max_lvl(id) + 1):
+			looks.append(id)
+	looks.sort_custom(func(a: String, b: String) -> bool: return str(ModelsDecor.CATALOGUE[a].get("group", "")) < str(ModelsDecor.CATALOGUE[b].get("group", "")))
+	for id: String in looks:
+		for k in int(ModelsDecor.CATALOGUE[id]["variants"]):
+			out.append("%s~%d" % [id, k])
+	for lvl in range(2, 9):
+		for id: String in ids:
+			if lvl <= D.max_lvl(id):
 				out.append("%s%d" % [id, lvl])
 	for id: String in SHIPS:
 		out.append(id + "1")
