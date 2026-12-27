@@ -361,7 +361,7 @@ func _pick(j: Job, at: Vector2) -> Agents.Unit:
 			if not any:
 				continue
 			s += 40.0
-		elif u.state in ["sleep", "home", "dusk"]:
+		elif u.state in ["sleep", "home", "dusk", "enter"]:
 			if j.age < ROUSE and not any:
 				continue
 			s += 20.0

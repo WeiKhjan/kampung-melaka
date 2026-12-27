@@ -242,6 +242,54 @@ static func open(m: Node, what: String) -> void:
 						m.rig.focus(b.center(), 8.0)
 						break
 				g.spot.emit(L.t("ev_wedding_t", [L.t("c_melayu")]), 2, func() -> Vector3: return g.find("istana").center())
+			"help":   # walk mode: the player's villager lends a hand at a workplace (--pick=<building id>, the paddy field if none)
+				var id: String = m.arg("pick") if m.arg("pick") != "" else "sawah"
+				var hb := g.find(id)
+				var hu: Agents.Unit = null
+				for u in g.agents.folk:
+					if u.work != hb and u.node.visible and m.walk.can_walk(u) and u.age == 1 and (hu == null or u.pos.distance_to(g.door(hb)) < hu.pos.distance_to(g.door(hb))):
+						hu = u
+				if hb != null and hu != null:
+					m.walk.open(hu)
+					m.walk.walk()
+					hu.pos = g.door(hb)
+					hu.lift = 0.0
+					print("HELP near ", m.walk._near_work().id if m.walk._near_work() != null else "nothing")
+					m.walk._do("work")
+			"door":   # a family comes home at nightfall: up the steps, the door opened, in, and the door shut (--t=0.95: they come out)
+				var house: Game.Bld = null
+				var most := 0
+				for hb2 in g.blds:
+					if hb2.id == "rumah":
+						var n := 0
+						for u in g.agents.folk:
+							if u.home == hb2:
+								n += 1
+						if n > most or (n == most and house != null and hb2.center().distance_to(g.find("istana").center()) < house.center().distance_to(g.find("istana").center())):
+							most = n
+							house = hb2
+				if house != null:
+					var out: bool = m.arg("pick") == "out"
+					g.sky.t = 0.9 if out else 0.64
+					g.sky.speed = 1.0 if out else 0.0
+					var k := 0
+					for u in g.agents.folk:
+						if u.home == house:
+							if out:
+								u.state = "sleep"
+								u.node.visible = false
+								u.pos = g.door(house)
+							else:
+								g.agents._leave_place(u)
+								u.state = "idle"
+								u.node.visible = true
+								u.lift = 0.0
+								u.pos = g.door(house) + Vector2(0.5 * k - 0.4, 1.3 + 0.3 * k)
+							k += 1
+					if out:
+						g.sky.t = D.WAKE_AT - 0.004
+					print("DOOR house at ", house.i, ",", house.j, " lvl ", house.lvl, " variant ", house.variant, " with ", most, " people")
+					m.rig.focus(house.center() + Vector3(0.4, 0, 0.6), float(m.arg("zoom")) if m.arg("zoom") != "" else 3.6)
 			"gaze":   # the lights on the water at dusk, and a few of the kampung come down to the bank to look (Glimmer)
 				g.sky.t = 0.58
 				g.sky.speed = 1.0
