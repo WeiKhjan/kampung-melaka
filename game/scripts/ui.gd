@@ -2208,6 +2208,81 @@ func _tile(glyph: String, word: String, state: String, kind: int, cb: Callable) 
 	b.clip_text = true
 	return b
 
+## One line of Settings: [icon + word: on/off] [a bar to drag]. Dragging the bar to the left end switches it off.
+func _vol_row(glyph: String, word: String, is_sound: bool) -> Control:
+	var on: bool = Prefs.sound if is_sound else Prefs.music
+	var h := hbox(GAP)
+	var b := ibtn(glyph, func() -> void:
+		if is_sound:
+			Prefs.sound = not Prefs.sound
+			if Prefs.sound and Prefs.vol_sound < 0.05:
+				Prefs.vol_sound = 0.6
+		else:
+			Prefs.music = not Prefs.music
+			if Prefs.music and Prefs.vol_music < 0.05:
+				Prefs.vol_music = 0.6
+		Prefs.save_all()
+		main.sfx.apply()
+		open_settings(), 2 if on else 1, word, 28)
+	b.custom_minimum_size = Vector2(118, TOUCH + 8.0)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	h.add_child(b)
+	var s := HSlider.new()
+	s.min_value = 0.0
+	s.max_value = 1.0
+	s.step = 0.01
+	s.value = (Prefs.vol_sound if is_sound else Prefs.vol_music) if on else 0.0
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.custom_minimum_size = Vector2(120, TOUCH + 8.0)
+	s.focus_mode = Control.FOCUS_NONE
+	s.add_theme_stylebox_override("slider", _bar_box(Color(TEAK, 0.22)))
+	s.add_theme_stylebox_override("grabber_area", _bar_box(GOLD if is_sound else JADE))
+	s.add_theme_stylebox_override("grabber_area_highlight", _bar_box(GOLD if is_sound else JADE))
+	for k: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		s.add_theme_icon_override(k, _knob())
+	s.value_changed.connect(func(v: float) -> void:
+		if is_sound:
+			Prefs.vol_sound = v
+			Prefs.sound = v > 0.02
+		else:
+			Prefs.vol_music = v
+			Prefs.music = v > 0.02
+		main.sfx.apply())
+	s.drag_ended.connect(func(_changed: bool) -> void:
+		Prefs.save_all()
+		if is_sound and Prefs.sound:
+			main.sfx.play("tap")   # how loud it is now
+		if (Prefs.sound if is_sound else Prefs.music) != on:
+			open_settings())       # the button shows off / on
+	h.add_child(s)
+	return h
+
+func _bar_box(c: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.set_corner_radius_all(6)
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
+	return sb
+
+var _knob_tex: ImageTexture
+## The round handle of a bar: cream with a teak rim, big enough for a thumb.
+func _knob() -> ImageTexture:
+	if _knob_tex == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		var c := Vector2(n - 1, n - 1) * 0.5
+		for y in n:
+			for x in n:
+				var d := Vector2(x, y).distance_to(c)
+				var a := clampf(30.0 - d, 0.0, 1.0)
+				var col := CREAM.lerp(TEAK, clampf(d - 24.5, 0.0, 1.0))
+				img.set_pixel(x, y, Color(col.r, col.g, col.b, a))
+		img.resize(34, 34, Image.INTERPOLATE_LANCZOS)
+		_knob_tex = ImageTexture.create_from_image(img)
+	return _knob_tex
+
 func open_settings() -> void:
 	_open("settings", L.t("settings"), "settings")
 	sheet_body.add_child(chips_live(func() -> Array:
@@ -2217,15 +2292,10 @@ func open_settings() -> void:
 	grid.add_theme_constant_override("h_separation", GAP)
 	grid.add_theme_constant_override("v_separation", GAP)
 	sheet_body.add_child(grid)
-	grid.add_child(_tile("sound", L.t("sound"), L.t("on") if Prefs.sound else L.t("off"), 2 if Prefs.sound else 1, func() -> void:
-		Prefs.sound = not Prefs.sound
-		Prefs.save_all()
-		open_settings()))
-	grid.add_child(_tile("music", L.t("music"), L.t("on") if Prefs.music else L.t("off"), 2 if Prefs.music else 1, func() -> void:
-		Prefs.music = not Prefs.music
-		Prefs.save_all()
-		main.sfx.apply()
-		open_settings()))
+	# sound and music: a button that switches it off and on, and a bar to drag for how loud
+	sheet_body.add_child(_vol_row("sound", L.t("sound"), true))
+	sheet_body.add_child(_vol_row("music", L.t("music"), false))
+	sheet_body.move_child(grid, -1)
 	grid.add_child(_tile("lang", L.t("lang"), L.NAMES[L.lang], 1, func() -> void:
 		L.lang = (L.lang + 1) % 3
 		Prefs.save_all()
@@ -2260,9 +2330,22 @@ func open_settings() -> void:
 	sheet_body.add_child(cr)
 	# one small line about the device, so that a screenshot of this sheet says what the game is running on
 	var dev := lbl("%s · %s%s" % [RenderingServer.get_video_adapter_name(), L.t("low") if Prefs.low else L.t("high"),
-		(" · pics -%d" % thumbs.failed) if thumbs != null and thumbs.failed > 0 else ""], 11, Color(TEAK, 0.7), true)
+		(" · pics %d%s" % [thumbs.baked_count(), (" -%d" % thumbs.failed) if thumbs.failed > 0 else ""]) if thumbs != null else ""], 11, Color(TEAK, 0.7), true)
 	dev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dev.custom_minimum_size = Vector2(0, 26)
+	tappable(dev, open_log)   # for bug reports: what the game and the phone's graphics driver wrote down
 	sheet_body.add_child(dev)
+
+## The record for bug reports (Diag): small print, and one button that copies it.
+func open_log() -> void:
+	_open("log", L.t("log"), "settings")
+	var lines := Diag.report()
+	sheet_body.add_child(ibtn("save", func() -> void:
+		DisplayServer.clipboard_set("\n".join(lines))
+		toast(L.t("copied"), 0), 2, L.t("copy"), 24))
+	var t := lbl("\n".join(lines), 10, INK, true)
+	t.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	sheet_body.add_child(t)
 
 # ---------- cloud save ----------
 
@@ -3140,5 +3223,8 @@ func smoke() -> String:
 	g.set_peace(calm)
 	open_settings()
 	for k in 2:
-		_press(sheet_body.get_child(2))
+		for c in sheet_body.get_children():
+			if c.has_meta("danger"):   # start over: asks first, then goes to the choice of places
+				_press(c)
+				break
 	return "pressed %d controls, picking a place: %s, road gone: %s" % [n, str(picking), str(road != null and not g.blds.has(road))]

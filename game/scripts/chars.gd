@@ -1930,6 +1930,21 @@ static var _skin: Skin   # every figure has the same joints, so they share the b
 
 ## Builds a person. age: 0 child, 1 adult, 2 elder. The node holds one skeleton with one mesh; things carried are
 ## added beside it when an animation asks for them. The node may be moved, turned and scaled freely.
+static var _shade_mesh: SphereMesh
+## What casts a person's shadow (never seen itself): a squat ball standing on the ground between the feet.
+static func _shade() -> MeshInstance3D:
+	if _shade_mesh == null:
+		_shade_mesh = SphereMesh.new()
+		_shade_mesh.radius = 0.17
+		_shade_mesh.height = 0.36
+		_shade_mesh.radial_segments = 10
+		_shade_mesh.rings = 5
+	var sh := MeshInstance3D.new()
+	sh.mesh = _shade_mesh
+	sh.position = Vector3(0, 0.17, 0)
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	return sh
+
 static func make(kind: String, variant := 0, age := 1) -> Node3D:
 	Anim.ready()
 	var m := _meshes(kind, variant, age)
@@ -1984,6 +1999,11 @@ static func make(kind: String, variant := 0, age := 1) -> Node3D:
 	mi.custom_aabb = AABB(Vector3(-0.6, -0.2, -0.6), Vector3(1.2, 1.3, 1.2))   # room for every pose
 	sk.add_child(mi)
 	mi.skeleton = NodePath("..")
+	# The figure itself casts no shadow: with a big head and hat on short legs, the shadow that mattered was the hat's,
+	# and it fell a body's width away from the feet with nothing joining the two (the owner: "the shadow can move
+	# closer"). A low rounded stand-in at the feet casts instead: a soft shadow that starts under them.
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(_shade())
 	var s: float = m["scale"]
 	if age == 0:
 		s = 0.62

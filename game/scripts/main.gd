@@ -32,6 +32,7 @@ func arg(name_: String, def := "") -> String:
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	Prefs.load_all()
+	Diag.note("start, %s, window %s" % [RenderingServer.get_video_adapter_name(), get_window().size])
 	if arg("lang") != "":
 		L.lang = int(arg("lang"))
 	MB.init_materials()
@@ -59,6 +60,10 @@ func _ready() -> void:
 	if arg("icon") != "":
 		await thumbs.render_icon(arg("icon"))
 		get_tree().quit()
+		return
+	if arg("bake") == "thumbs":   # build step: the interface's pictures, drawn once and shipped (Thumbs.bake)
+		var good: bool = await thumbs.bake()
+		get_tree().quit(0 if good else 1)
 		return
 	await thumbs.build()
 	game = Game.new()
@@ -202,8 +207,8 @@ func _follow_now() -> void:
 		return
 	if _followed == null or not is_instance_valid(_followed.node):
 		var skip := int(arg("nth", "0"))
-		for u: Agents.Unit in game.agents.kin if want == "child" or want == "elder" else game.agents.folk:
-			if u.node.visible and (want == "any" or (want == "child" and u.age == 0) or (want == "elder" and u.age == 2) or (u.work != null and u.work.id == want)):
+		for u: Agents.Unit in game.agents.heroes if want == "hero" else (game.agents.kin if want == "child" or want == "elder" else game.agents.folk):
+			if u.node.visible and (want == "any" or want == "hero" or (want == "child" and u.age == 0) or (want == "elder" and u.age == 2) or (u.work != null and u.work.id == want)):
 				_followed = u
 				skip -= 1
 				if skip < 0:
@@ -417,6 +422,51 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if playing:
 			game.save_game()
+		if what == NOTIFICATION_APPLICATION_PAUSED:
+			Diag.note("paused, window %s" % [get_window().size])
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		Diag.note("resumed, window %s" % [get_window().size])
+		_wake()
+		_probe()
+
+## Back from another app. On the owner's phone the screen came back as noise (and turned to portrait). The cause is not
+## known: this is a precaution, not a proven cure. The drawing surfaces of the main view are made afresh (changing the
+## multisampling does that) and the screen pass is left out for a few frames, so that nothing reads a surface that the
+## phone has just thrown away.
+## What the game itself has drawn, half a second after coming back, written to the log (Diag): if this reads as a
+## proper picture while the phone shows noise, the fault lies between the game's picture and the screen; if it reads
+## as nothing, the phone has thrown the game's graphics away.
+func _probe() -> void:
+	for k in 30:
+		await get_tree().process_frame
+	var img := get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		Diag.note("probe: no picture")
+		return
+	var w := img.get_width()
+	var h := img.get_height()
+	var seen := {}
+	var sum := 0.0
+	for q: Vector2 in [Vector2(0.5, 0.5), Vector2(0.2, 0.3), Vector2(0.8, 0.3), Vector2(0.3, 0.7), Vector2(0.7, 0.8), Vector2(0.1, 0.9), Vector2(0.9, 0.1), Vector2(0.5, 0.2)]:
+		var c := img.get_pixel(int(q.x * (w - 1)), int(q.y * (h - 1)))
+		seen[c.to_html(false)] = true
+		sum += c.r + c.g + c.b
+	Diag.note("probe: picture %dx%d, window %s, %d different of 8 samples, brightness %.2f, fps %d" % [w, h, get_window().size, seen.size(), sum / 24.0, int(Engine.get_frames_per_second())])
+
+var _waking := false
+func _wake() -> void:
+	if _waking or sky == null or not is_inside_tree():
+		return
+	_waking = true
+	var vp := get_viewport()
+	var aa := vp.msaa_3d
+	vp.msaa_3d = Viewport.MSAA_DISABLED if aa != Viewport.MSAA_DISABLED else Viewport.MSAA_2X
+	sky.post_layer.visible = false
+	for k in 3:
+		await get_tree().process_frame
+	vp.msaa_3d = aa
+	sky.post_layer.visible = not Prefs.low
+	_waking = false
 
 ## A kampung fetched from the cloud replaces the local save; the game then starts again from it.
 func adopt_save(text: String) -> void:

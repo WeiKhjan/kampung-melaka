@@ -693,4 +693,8 @@ const T := {
 	"act_tuak": ["喝米酒", "Drink", "Minum tuak"],
 	"do_sway": ["摇摇晃晃走回家", "Swaying home", "Pulang terhuyung-hayang"],
 	"do_merry": ["喝得正开心", "Making merry", "Bersuka ria"],
+	# --- diag stage ---
+	"log": ["记录", "Log", "Log"],
+	"copy": ["复制", "Copy", "Salin"],
+	"copied": ["已复制", "Copied", "Disalin"],
 }

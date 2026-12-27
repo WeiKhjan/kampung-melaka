@@ -65,6 +65,13 @@ func setup(camera: Camera3D) -> void:
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.6
 	sun.shadow_blur = 1.25
+	for q: String in OS.get_cmdline_user_args():   # review: --shadowmap=2048 is what phones get (project setting size.mobile)
+		if q.begins_with("--shadowmap="):
+			RenderingServer.directional_shadow_atlas_set_size(int(q.get_slice("=", 1)), true)
+		elif q.begins_with("--nbias="):
+			sun.shadow_normal_bias = float(q.get_slice("=", 1))
+		elif q.begins_with("--sbias="):
+			sun.shadow_bias = float(q.get_slice("=", 1))
 	add_child(sun)
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
