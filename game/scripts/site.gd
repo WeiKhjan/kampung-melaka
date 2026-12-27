@@ -369,6 +369,8 @@ func _pick(j: Job, at: Vector2) -> Agents.Unit:
 			s += 6.0 if u.visit != null else 0.0
 		elif spare:
 			s += 12.0
+			if u.work != null and u.work.id == "balak":
+				s += 14.0   # (whoever fells the wood is the last to be asked: everything waits for wood)
 		else:
 			continue
 		if s < bs:
