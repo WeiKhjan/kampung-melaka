@@ -309,6 +309,7 @@ func _give(e: Dictionary) -> void:
 	var id: String = e["id"]
 	if not held.has(id):
 		g.toast.emit(L.t("fest_seri", [L.t("fest_" + id)]), 2)
+		g.story.note("fest", ["f:" + id])
 	held[id] = int(held.get(id, 0)) + 1
 	g.stats["fests"] = int(g.stats.get("fests", 0)) + 1
 	g.recompute(false)

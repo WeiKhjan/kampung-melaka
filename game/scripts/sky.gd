@@ -8,6 +8,8 @@ var night := 0.0         # 0..1, drives lamps and windows
 var raining := false
 var rain_left := 0.0
 var next_rain := 150.0
+var rain_gap := 1.0   # the season: how long the dry spells are, times the usual (Story.RAIN_GAP: the north-east monsoon is wet)
+var wind := 0.3       # the season: how hard the wind blows on a dry day (Story.WIND)
 var sun: DirectionalLight3D
 var env: Environment
 var post_mat: ShaderMaterial
@@ -285,7 +287,7 @@ func apply(dt: float) -> void:
 		lamps = glow > 0.0
 		if is_inside_tree():
 			get_tree().call_group("lamp_pools", "set_visible", lamps)
-	RenderingServer.global_shader_parameter_set("wind_power", 1.0 if raining else 0.3)
+	RenderingServer.global_shader_parameter_set("wind_power", 1.0 if raining else wind)
 	# the sun swings across the back-left so shadows fall toward the viewer's right
 	var day := t < 0.6
 	var ang := (t / 0.6) if day else ((t - 0.6) / 0.4)
@@ -313,7 +315,7 @@ func apply(dt: float) -> void:
 			if rain_left <= 0.0:
 				raining = false
 				heavy = false
-				next_rain = randf_range(180.0, 420.0)
+				next_rain = randf_range(180.0, 420.0) * rain_gap
 		else:
 			next_rain -= dt
 			if next_rain <= 0.0:

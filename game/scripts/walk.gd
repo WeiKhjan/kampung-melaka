@@ -28,6 +28,14 @@ var card: PanelContainer
 var acts: HBoxContainer
 var stick: Control
 var word: Label              # what they are doing
+var say: Label               # what they are saying (Talk)
+var shy := false             # a photograph is being taken: the card keeps out of it
+var talk_layer: Control      # a few words over the heads of people greeting or chatting, when the view is close
+var _says: Array = []        # [unit, panel, seconds left, seconds in all]
+var _quiet := {}             # serial -> the clock time until which they have nothing more to say
+var _say_t := 0.0
+const SAY_ZOOM := 7.5        # nearer than this the words can be read
+const SAY_MAX := 3
 var _key := ""
 var _acts_key := ""
 var _held := 0.0             # the player has moved the view: wait a little before going back
@@ -64,6 +72,10 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	stick.set_anchors_preset(Control.PRESET_FULL_RECT)
 	stick.draw.connect(_draw_stick)
 	root.add_child(stick)
+	talk_layer = Control.new()
+	talk_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	talk_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(talk_layer)
 	card = PanelContainer.new()
 	root.add_child(card)
 	acts = ui.hbox(10)
@@ -153,6 +165,7 @@ func _process(dt_: float) -> void:
 	if mode == "walk" and who.director != null:   # a festival has asked for them
 		leave()
 	_duck(dt)
+	_chatter(dt)
 	if OPEN_ROOF:
 		_open_up(dt)
 	if mode == "":
@@ -197,7 +210,7 @@ func _place() -> void:
 		ui.toasts.position.y = card.position.y + card.size.y + 6.0
 	acts.reset_size()
 	acts.position = Vector2(s.x - acts.size.x - 14.0, s.y - acts.size.y - 16.0 - ui._inset_b)
-	card.visible = not ui.hidden and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
+	card.visible = not ui.hidden and not shy and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
 
 ## Portrait, name, community and what they are doing; on the card also where they work and live, with whom, and what
 ## they have been doing today; then what one can do.
@@ -219,6 +232,11 @@ func _draw_card() -> void:
 		card.add_child(col)
 		var h := ui.hbox(9)
 		col.add_child(h)
+		say = null
+		if mode != "walk" and speaks(u):   # what they have to say, under their name
+			say = ui.lbl("", 16 if slim else 17, UI.TEAK, true)
+			say.custom_minimum_size = Vector2(250, 0)
+			col.add_child(say)
 		h.add_child(ui.pic(face_key(u), 44 if slim else 62, true))
 		var v := ui.vbox(0)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -239,6 +257,8 @@ func _draw_card() -> void:
 				h.add_child(ui.ibtn("walk", walk, 1, L.t("walk_as")))
 			if mode != "walk" and u.role == "villager":
 				h.add_child(ui.ibtn("star", pin, 2 if u.pin else 1))
+			if mode != "walk" and has_life(u):
+				h.add_child(ui.ibtn("book", func() -> void: ui.book.open_life(u), 1))
 			if mode == "walk":
 				h.add_child(ui.ibtn("back", leave, 1, L.t("walk_leave")))
 			else:
@@ -263,9 +283,82 @@ func _draw_card() -> void:
 			for b: Button in l:
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				row.add_child(b)
+			if has_life(u):   # their page in the kampung's book
+				row.add_child(ui.ibtn("book", func() -> void: ui.book.open_life(u), 1))
 	var now := L.t(Life.doing(u))
 	if word.text != now:
 		word.text = now
+	if say != null and is_instance_valid(say):
+		var asleep := u.anim == "sleep" or not u.node.visible
+		var line := "" if asleep else "“%s”" % Talk.line(g, u, int(Time.get_ticks_msec() / 9000.0))
+		if say.text != line:
+			say.text = line
+			say.visible = line != ""
+
+# ---------- words over heads ----------
+
+## People who greet one another or sit talking say something one can read, when the view is near enough: the greeting of
+## their community, or a line about their day (Talk). A few at a time, and nobody goes on and on.
+func _chatter(dt: float) -> void:
+	var s := root.get_viewport_rect().size
+	for e: Array in _says.duplicate():
+		e[2] = float(e[2]) - dt
+		var u: Agents.Unit = e[0]
+		var p: PanelContainer = e[1]
+		if float(e[2]) <= 0.0 or u.gone or not is_instance_valid(u.node) or not u.node.visible or rig.zoom > SAY_ZOOM + 1.0:
+			p.queue_free()
+			_says.erase(e)
+			continue
+		var at := rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
+		p.reset_size()
+		p.position = Vector2(clampf(at.x - p.size.x * 0.5, 4.0, s.x - p.size.x - 4.0), at.y - p.size.y)
+		p.modulate.a = clampf(minf(float(e[2]) / 0.35, (float(e[3]) - float(e[2])) / 0.2), 0.0, 1.0)
+	_say_t -= dt
+	if _say_t > 0.0:
+		return
+	_say_t = 0.35
+	talk_layer.visible = ui.title == null and main.playing and ui.placing.is_empty() and not ui.sheet.visible
+	if not talk_layer.visible or rig.zoom > SAY_ZOOM or _says.size() >= SAY_MAX:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	for l: Array[Agents.Unit] in [a.folk, a.kin]:
+		for u: Agents.Unit in l:
+			if _says.size() >= SAY_MAX:
+				return
+			var hail := u.gr > 0.6 and u.gm != null and u.serial < u.gm.serial
+			if not (hail or u.anim == "talk") or u == who or u.gone or not u.node.visible or now < float(_quiet.get(u.serial, 0.0)):
+				continue
+			var at := rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
+			if at.x < 40.0 or at.x > s.x - 40.0 or at.y < ui._top_bottom + 40.0 or at.y > s.y - 120.0:
+				continue
+			var crowded := false
+			for e: Array in _says:
+				if (e[0] as Agents.Unit).pos.distance_squared_to(u.pos) < 2.2:
+					crowded = true
+			if crowded:
+				continue
+			var text := Talk.hail(u) if hail else Talk.line(g, u, int(now / 5.0))
+			var p := PanelContainer.new()
+			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.add_theme_stylebox_override("panel", ui.sbox(Color(UI.CREAM, 0.94), 10, Color(UI.TEAK, 0.7), 1, 5))
+			var lb := ui.lbl(text, 15, UI.INK, true)
+			lb.custom_minimum_size = Vector2(minf(190.0, ui.text_w(text, 15) + 4.0), 0)
+			p.add_child(lb)
+			p.modulate.a = 0.0
+			talk_layer.add_child(p)
+			var secs := 2.2 if hail else 3.2
+			_says.append([u, p, secs, secs])
+			_quiet[u.serial] = now + (20.0 if hail else 16.0)
+	if _quiet.size() > 400:
+		_quiet.clear()
+
+## People with something to say (not the cat).
+static func speaks(u: Agents.Unit) -> bool:
+	return u.role in ["villager", "kin", "hero", "pendekar"]
+
+## People whose life the kampung remembers: villagers, their children and their elders.
+static func has_life(u: Agents.Unit) -> bool:
+	return u.role == "villager" or u.role == "kin"
 
 var _about: Array = []
 var _about_at := 0
