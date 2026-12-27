@@ -285,7 +285,6 @@ const LIFE := [
 	["gull", "gulls", 8.0, 22.0, 0.45],
 	["sea_eagle", "eagles", 12.0, 30.0, 0.5],
 	["tiger_far", "tiger", 45.0, 120.0, 0.6],
-	["thunder", "rain", 14.0, 40.0, 0.8],
 	["wave_wash", "sea", 6.0, 15.0, 0.4],
 ]
 
@@ -364,6 +363,8 @@ var _as_stream := {}              # loop / music path -> streamed rather than sa
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if sky != null:
+		sky.thunder.connect(_on_thunder)
 	for k in UI_VOICES:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -414,6 +415,10 @@ func apply() -> void:
 			p.stop()
 
 # ---------- one-shots ----------
+
+func _on_thunder(pan: float, gain: float) -> void:
+	if auto_life:
+		_emit("thunder", pan, gain * (1.0 - 0.35 * _zt))
 
 func play(n: String, gain := 1.0) -> void:
 	_emit(n, 0.0, gain)
@@ -715,8 +720,8 @@ func _scan() -> void:
 	var on := started and Prefs.sound
 	var t := sky.t if sky != null else 0.25
 	var night := sky.night if sky != null else 0.0
-	var rain := sky != null and sky.raining
-	var dry := 0.3 if rain else 1.0
+	var rain := sky.rain_strength if sky != null else 0.0
+	var dry := 1.0 - 0.82 * rain
 	var dawn := 0.0
 	if t > 0.9 or t < 0.25:
 		dawn = smoothstep(0.93, 1.0, t) if t > 0.5 else 1.0 - smoothstep(0.1, 0.22, t)
@@ -734,13 +739,13 @@ func _scan() -> void:
 	_targets.clear()
 	_targets["amb_dawn"] = dawn * dry
 	_targets["amb_day"] = dayw * (1.0 - 0.6 * dawn) * 0.8 * dry
-	_targets["amb_night"] = nightw * (0.45 if rain else 1.0) * (1.0 + 0.3 * jungle)
-	_targets["amb_rain"] = 1.0 if rain else 0.0
+	_targets["amb_night"] = nightw * (1.0 - 0.6 * rain) * (1.0 + 0.3 * jungle)
+	_targets["amb_rain"] = rain
 	_targets["amb_sea"] = sea
 	_targets["amb_river"] = river * (1.0 - 0.6 * fall)
 	_targets["amb_fall"] = fall
 	_targets["amb_jungle"] = jungle * (0.25 + 0.75 * dayw) * dry
-	_targets["amb_wind"] = float(_place.get("wind", 0.0))
+	_targets["amb_wind"] = maxf(float(_place.get("wind", 0.0)), 0.76 * rain * rain)
 	_cond = {
 		"dawn_village": dawn * (1.0 - jungle) * dry,
 		"day_open": dayw * (1.0 - 0.5 * sea) * dry * 0.8,
@@ -753,7 +758,6 @@ func _scan() -> void:
 		"gulls": sea * dayw * dry * float([1.0, 0.3, 0.5, 0.3, 0.3][site]),
 		"eagles": (sea * dayw * dry) if site == 2 else 0.0,
 		"tiger": (nightw * (0.4 + 0.6 * jungle)) if site == 3 else 0.0,
-		"rain": 1.0 if rain else 0.0,
 		"sea": sea,
 	}
 	_scan_buildings()

@@ -2163,8 +2163,17 @@ func _idler(u: Unit, dt: float) -> void:
 				u.state = "idle"
 				u.timer = 0.0
 			elif step(u, dt):
-				u.state = "gaze"
-				u.timer = randf_range(GAZE_STAY[0], GAZE_STAY[1])
+				# Turn on the bank before sitting, even when arriving from the side.
+				u.anim = "idle"
+				var way := g.glim.water_from(u.pos)
+				if way == Vector2.ZERO:
+					u.state = "idle"
+					u.timer = 0.0
+				else:
+					_face(u, way, dt)
+					if absf(angle_difference(u.node.rotation.y, atan2(way.x, way.y))) < 0.2:
+						u.state = "gaze"
+						u.timer = randf_range(GAZE_STAY[0], GAZE_STAY[1])
 		"gaze":
 			u.anim = "sit" if (u.serial + u.variant) % 3 != 0 else "idle"   # most sit down; a few stand
 			_face(u, g.glim.water_from(u.pos), dt)
@@ -2964,11 +2973,16 @@ func pick_person(sp: Vector2, rig_: CamRig) -> Unit:
 		return null
 	var px := rig_.vp_size().y / rig_.cam.size
 	var best: Unit = null
-	var bd := clampf(px * 0.3, 16.0, 90.0)
+	var radius := clampf(px * 0.16, 16.0, 52.0)
+	var bd := radius * radius
 	for l: Array[Unit] in _everyone:
 		for u: Unit in l:
-			if u.node.visible:
-				var d := rig_.screen_of(u.node.position + Vector3(0, 0.33 if u.age > 0 else 0.22, 0)).distance_to(sp)
+			if u.node.is_visible_in_tree():
+				var base := u.node.global_position
+				var feet := rig_.screen_of(base)
+				var head := rig_.screen_of(base + Vector3.UP * (0.62 if u.age > 0 else 0.40))
+				var nearest := Geometry2D.get_closest_point_to_segment(sp, feet, head)
+				var d := nearest.distance_squared_to(sp)
 				if d < bd:
 					bd = d
 					best = u

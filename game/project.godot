@@ -61,6 +61,14 @@ wetness={
 "type": "float",
 "value": 0.0
 }
+precipitation={
+"type": "float",
+"value": 0.0
+}
+sky_reflection={
+"type": "vec3",
+"value": Vector3(0.46, 0.6, 0.62)
+}
 fine_detail={
 "type": "float",
 "value": 1.0

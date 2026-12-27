@@ -29,10 +29,12 @@ float vnoise(vec2 p) {
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec3 col = texture(screen_tex, uv).rgb;
-	vec2 px = SCREEN_PIXEL_SIZE * 1.5;                       // sharpen slightly against the four neighbours
-	vec3 soft = (texture(screen_tex, uv + vec2(px.x, 0.0)).rgb + texture(screen_tex, uv - vec2(px.x, 0.0)).rgb
-		+ texture(screen_tex, uv + vec2(0.0, px.y)).rgb + texture(screen_tex, uv - vec2(0.0, px.y)).rgb) * 0.25;
-	col = max(col + clamp(col - soft, -0.2, 0.2) * sharpen, 0.0);
+	if (sharpen > 0.0) {
+		vec2 px = SCREEN_PIXEL_SIZE * 1.5;
+		vec3 soft = (texture(screen_tex, uv + vec2(px.x, 0.0)).rgb + texture(screen_tex, uv - vec2(px.x, 0.0)).rgb
+			+ texture(screen_tex, uv + vec2(0.0, px.y)).rgb + texture(screen_tex, uv - vec2(0.0, px.y)).rgb) * 0.25;
+		col = max(col + clamp(col - soft, -0.2, 0.2) * sharpen, 0.0);
+	}
 
 	// cloud shadows sliding over the island, and pools of sun between them
 	if (cloud > 0.0) {

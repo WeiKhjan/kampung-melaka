@@ -119,6 +119,8 @@ godot --headless --path game -- --fresh --bot=2400 --speed=20     # let the buil
 godot --path game -- --fresh --demo=city --t=0.3 --shot=/tmp/city.png --wait=8   # a picture of the test city (needs a display, e.g. xvfb-run)
 ```
 
+To watch the weather, run `godot --path game -- --fresh --demo=town --t=0.04` for morning mist. Use `--t=0.26` for midday sun. Add `--drizzle`, `--rain` or `--storm` to keep that weather active while you pan and zoom. Omit the time and weather flags to watch the natural cycle.
+
 ## Layout
 
 ```

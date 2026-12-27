@@ -7,6 +7,8 @@ uniform vec3 top = vec3(0.4, 0.55, 0.6);
 uniform vec3 low = vec3(0.2, 0.32, 0.38);
 uniform vec3 puff = vec3(0.7, 0.8, 0.82);
 uniform float cover = 0.4;
+uniform float storm = 0.0;
+uniform vec2 lightning = vec2(0.0); // horizontal position and strength of light within the clouds
 uniform vec2 shift = vec2(0.0);   // pans a little with the camera: parallax
 uniform float span = 1.0;         // height of the view in world units
 void fragment() {
@@ -18,5 +20,13 @@ void fragment() {
 	float n = a * 0.56 + b * 0.3 + e * 0.14;
 	vec3 c = mix(low, top, smoothstep(0.0, 1.0, y));
 	float m = smoothstep(0.42, 0.78, n) * mix(1.0, 0.45, y);
-	ALBEDO = mix(c, puff, m * cover);
+	c = mix(c, puff, m * cover);
+	// Dense banks have dark undersides. Light spreads through the cloud from behind.
+	c *= 1.0 - storm * (0.1 + 0.46 * smoothstep(0.34, 0.7, n + 0.12 * b));
+	if (lightning.y > 0.0) {
+		vec2 d = UV - vec2(0.5 + lightning.x * 0.48, 0.26);
+		float light = 1.0 - smoothstep(0.0, 0.52, length(d * vec2(0.85, 1.2)));
+		c += vec3(0.54, 0.7, 1.0) * light * lightning.y * (0.32 + 0.68 * b);
+	}
+	ALBEDO = c;
 }
