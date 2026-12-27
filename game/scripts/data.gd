@@ -277,6 +277,12 @@ const SICK_RATE := 0.007    # chance per check and per villager, times (1.3 - he
 const SICK_HOME := 110.0    # seconds resting at home with no healer...
 const SICK_TABIB := 60.0    # ...on the healer's couch...
 const SICK_WARD := 40.0     # ...in an infirmary bed
+## A warrior struck down in a fight is out of it for days: least in an infirmary bed, longer on the healer's couch,
+## longest with no bed at all (sitting it out at the arena). Medicine cuts what is left, as for the sick. The beds
+## are the same ones the sick lie in, so a hard fight needs room in the infirmary.
+const WOUND_WARD := 1.5 * 720.0
+const WOUND_TABIB := 2.5 * 720.0
+const WOUND_ALONE := 4.0 * 720.0
 const SICK_UBAT := 0.5      # one dose of medicine cuts what is left of the cure to this share
 # faith: the share of villagers whose own community has its place of worship (x FAITH_SHARE), plus FAITH_REST when
 # a burial ground gives the families somewhere to remember their dead

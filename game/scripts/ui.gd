@@ -1820,6 +1820,8 @@ func _fallback_rows(b: Game.Bld) -> Array:
 		out.append(row("box", "+%d" % int(def["store"][lvl]), "", "tip_store"))
 	if def.has("troops"):
 		out.append(row("shield", "%d/%d" % [g.troops, g.troop_cap], "", "tip_troops"))
+		if g.agents != null and g.agents.wounded() > 0:
+			out.append(row("health", L.t("st_wounded", [g.agents.wounded()]), "warn", "tip_wounded"))
 	if int(def.get("seri", 0)) > 0:
 		out.append(row("seri", "+%d" % (int(def["seri"]) * lvl), "", "tip_seri"))
 	out.append_array(g.replant_rows(b))

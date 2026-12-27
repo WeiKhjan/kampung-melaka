@@ -1296,6 +1296,88 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=wounded: warriors struck down go to a sick-bed for days, share the beds with the sick, sit it out far
+## longer when there is none, and are not counted among the defenders meanwhile.
+static func check_wounded(m: Node) -> void:
+	var g: Game = m.game
+	var ag: Agents = g.agents
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.3
+	var beds := 0
+	var wards: Array = []
+	for b in g.blds:
+		if D.B[b.id].has("keep") and b.workers > 0:
+			beds += ag._spots(b).size() - ag.guests(b)
+			wards.append("%s (%d beds, %d taken)" % [b.id, ag._spots(b).size(), ag.guests(b)])
+	var n0 := ag._defenders().size()
+	print("WOUNDED %d warriors and fighting heroes; sick-beds: %s" % [n0, ", ".join(wards) if not wards.is_empty() else "none"])
+	if ag.guards.size() < 2:
+		print("WOUNDED wrong: this town has no warriors to test with")
+		return
+	var down: Array = []
+	for u in ag.guards:
+		if down.size() < beds + 1:
+			ag._die(u)
+			down.append(u)
+	var in_bed := 0
+	var no_bed := 0
+	for u: Agents.Unit in down:
+		if u.visit != null:
+			in_bed += 1
+		else:
+			no_bed += 1
+	var days := []
+	for u: Agents.Unit in down:
+		days.append("%.1f" % (u.timer / DaySky.DAY_LEN))
+	print("WOUNDED %d struck down: %d given a bed, %d without; days to mend %s; defenders left %d; wounded counted %d" % [down.size(), in_bed, no_bed, days, ag._defenders().size(), ag.wounded()])
+	if in_bed != mini(beds, down.size()) or ag._defenders().size() != n0 - down.size() or ag.wounded() != down.size():
+		bad += 1
+	if no_bed > 0 and (down[down.size() - 1] as Agents.Unit).timer < D.WOUND_ALONE - 1.0:
+		bad += 1
+	# they reach their beds and lie there
+	Engine.time_scale = 4.0
+	var w := 0.0
+	while w < 90.0:
+		w += await _frame(m)
+	var lying := 0
+	var sitting := 0
+	for u: Agents.Unit in down:
+		if u.lying and u.anim == "lie_sick":
+			lying += 1
+		elif u.anim == "sit":
+			sitting += 1
+	print("WOUNDED after 90 s: %d lying in a bed, %d sitting it out; still wounded %d" % [lying, sitting, ag.wounded()])
+	if lying != in_bed or ag.wounded() != down.size():
+		bad += 1
+	# a villager who falls ill now finds the beds taken
+	var care_now := ag._care(ag.folk[0])
+	if in_bed == beds and beds > 0 and care_now != null:
+		print("bad: a bed is still offered though the wounded fill them all")
+		bad += 1
+	# the days pass (here: at once): up they get, whole
+	var first: Agents.Unit = down[0]
+	first.timer = 0.5
+	w = 0.0
+	while w < 6.0:
+		w += await _frame(m)
+	print("WOUNDED the first is up again: state %s, lying %s, hp %.0f/%.0f, bed given up %s; defenders %d" % [first.state, first.lying, first.hp, first.hp_max, first.visit == null, ag._defenders().size()])
+	if first.state == "recover" or first.lying or first.hp < first.hp_max or first.visit != null:
+		bad += 1
+	# and whoever had no bed takes the one that came free
+	if no_bed > 0 and in_bed > 0:
+		w = 0.0
+		while w < 30.0:
+			w += await _frame(m)
+		var last: Agents.Unit = down[down.size() - 1]
+		print("WOUNDED the one without a bed: now %s, %.1f days left" % ["has one" if last.visit != null else "still without", last.timer / DaySky.DAY_LEN])
+		if last.visit == null:
+			bad += 1
+	Engine.time_scale = 1.0
+	print("WOUNDED all well" if bad == 0 else "WOUNDED %d wrong" % bad)
+
 ## --check=shore: the seaside pavilion fills of an evening (benches, the rail, a line in the water) and the seaside
 ## grill feeds its guests from the stores of fish, into the night (run with --placed=wakaf,ikan_bakar).
 static func check_shore(m: Node) -> void:

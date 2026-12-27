@@ -199,6 +199,10 @@ func _ready() -> void:
 			await Review.check_hazard(self)
 			get_tree().quit()
 			return
+		if arg("check") == "wounded":
+			await Review.check_wounded(self)
+			get_tree().quit()
+			return
 		if arg("check") == "shore":
 			await Review.check_shore(self)
 			get_tree().quit()

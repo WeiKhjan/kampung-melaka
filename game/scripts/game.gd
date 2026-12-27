@@ -2839,6 +2839,8 @@ func info_rows(b: Bld) -> Array:
 	if def.has("troops"):
 		out.append(_row("shield", "%d/%d" % [troops, troop_cap], "", "tip_troops"))
 		out.append(_row("keris", "%d/%d" % [armed, troops], "", "tip_armed"))
+		if agents != null and agents.wounded() > 0:
+			out.append(_row("health", L.t("st_wounded", [agents.wounded()]), "warn", "tip_wounded"))
 	out.append_array(replant_rows(b))
 	if int(def.get("seri", 0)) > 0:
 		out.append(_row("seri", "+%d" % (int(def["seri"]) * b.lvl), "", "tip_seri"))

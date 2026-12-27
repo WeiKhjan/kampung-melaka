@@ -41,6 +41,7 @@ class Unit:
 	var dst: Game.Bld          # where the goods in hand (or about to be picked up) are going
 	var want := 0.0            # amount to pick up at `src` while walking there (state "pickup")
 	var tree := Vector2i(-1, -1)
+	var mend_t := 0.0   # wounded warrior without a bed: until the next look for one
 	var sown := 0       # forester: which sapling of the clearing is being set
 	var span := 0.0     # forester: how long this clearing takes
 	var mate: Unit            # whoever they stopped to chat with
@@ -2524,14 +2525,85 @@ func _die(u: Unit) -> void:
 			_vanish(u)
 			_raid_check()
 		"pendekar", "hero":
-			# knocked out: recover at the arena
+			# struck down, not killed: to a sick-bed for days (see _wounded)
 			u.dead = false
-			u.state = "recover"
-			u.timer = 25.0
-			u.hp = u.hp_max * 0.3
+			u.hp = u.hp_max * 0.1
 			u.foe = null
-			if u.work != null:
-				go(u, g.door(u.work))
+			_wounded(u, true)
+
+## A warrior (or a fighting hero) who has been struck down: off to an infirmary bed or the healer's couch if one is
+## free, else to sit it out at the arena, which takes far longer. `first` = just now (the kampung is told).
+func _wounded(u: Unit, first: bool) -> void:
+	_leave_place(u)
+	_set_lying(u, false)
+	u.state = "recover"
+	u.speed = D.WALK * 0.5
+	u.lift = 0.0
+	var b := _care(u)
+	var t := D.WOUND_ALONE
+	if b != null:
+		t = D.WOUND_WARD if b.id == "hospital" else D.WOUND_TABIB
+		_claim(u, b, _free_spot(b))
+		go(u, g.door(b))
+	elif u.work != null:
+		go(u, g.door(u.work))
+	u.timer = t if first else minf(u.timer, t)
+	if first:
+		var days := "%.1f" % (t / DaySky.DAY_LEN)
+		g.toast.emit(L.t("wounded_ward", [L.t("b_" + b.id), days]) if b != null else L.t("wounded_alone", [days]), 1)
+
+## How many warriors and heroes are laid up with wounds.
+func wounded() -> int:
+	var n := 0
+	for u in guards:
+		if u.state == "recover":
+			n += 1
+	for u in heroes:
+		if u.state == "recover":
+			n += 1
+	return n
+
+## Days of mending: the walk to the bed, the bed, and up again when the time is served.
+func _mend(u: Unit, dt: float) -> void:
+	if u.visit != null and (not g.blds.has(u.visit) or _guest(u.visit, u.place) != u):
+		_leave_place(u)
+		_set_lying(u, false)
+		_wounded(u, false)   # the bed is gone: another, or none
+	if u.pi < u.path.size():
+		u.anim = "walk"
+		u.speed = D.WALK * 0.5
+		if step(u, dt) and u.visit != null:
+			var s: Array = _spots(u.visit)[u.place]
+			u.pos = _world(u.visit, s[0], s[1])
+			u.lift = s[2]
+			var d := _dir(u.visit, s[3])
+			u.node.rotation.y = atan2(d.x, d.y)
+			_set_lying(u, true)
+			if g.dose(u.visit):
+				u.timer *= D.SICK_UBAT
+				g.floater.emit(Vector3(u.pos.x, 1.2, u.pos.y), "-1", "ubat")
+	elif u.visit != null:
+		u.anim = "lie_sick"
+	else:
+		u.anim = "sit"
+		u.mend_t -= dt
+		if u.mend_t <= 0.0:   # no bed yet: is one free by now?
+			u.mend_t = 12.0
+			if _care(u) != null:
+				_wounded(u, false)
+	if u.timer <= 0.0:
+		var nursed := u.visit != null
+		var out := g.door(u.visit) if nursed else u.pos
+		_leave_place(u)
+		_set_lying(u, false)
+		u.lift = 0.0
+		u.pos = out
+		u.hp = u.hp_max
+		u.state = "idle"
+		u.speed = 1.3
+		if nursed:
+			g.stats["cured"] = int(g.stats["cured"]) + 1
+		g.toast.emit(L.t("wounded_back"), 0)
 
 func _vanish(u: Unit) -> void:
 	var n := u.node
@@ -2742,11 +2814,7 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 		_greeting(u, dt)
 		return true
 	if u.state == "recover":
-		u.anim = "walk" if u.pi < u.path.size() else "sit"
-		step(u, dt)
-		if u.timer <= 0.0:
-			u.state = "idle"
-			u.hp = u.hp_max
+		_mend(u, dt)
 		return true
 	if not foes.is_empty():
 		if u.foe == null or not foes.has(u.foe):
