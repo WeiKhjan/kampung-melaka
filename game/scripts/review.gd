@@ -477,7 +477,7 @@ static func audit(m: Node) -> void:
 				var does: Array = []
 				for e: String in g_does[q[5]]:
 					does.append([e, q[4], q[3]])
-				var reach: float = {"eat": 0.1, "pub": 0.0, "shop": 0.2}.get(q[5], 0.6)
+				var reach: float = 0.0 if q[4] == "stool" else float({"eat": 0.1, "shop": 0.2}.get(q[5], 0.6))   # (a stool stays where it is)
 				var v := _settle(m, t, gr, b, "cina", Vector3(q[0], q[2], q[1]), does, "", reach, "g%d" % k, taken, dir)
 				if v[0].distance_to(Vector3(q[0], q[2], q[1])) > 0.012:
 					lines.append('\t"%s@%d/g%d": Vector3(%.2f, %.3f, %.2f),' % [id, lvl, k, v[0].x, v[0].y, v[0].z])
@@ -498,7 +498,7 @@ static func audit(m: Node) -> void:
 							break
 						fk = l[n].face if l[n].turn else fk
 						does.append([l[n].anim, l[n].seat, fk])
-					var reach := 0.7 if q.anim in LOOSE and not (q.y > 0.1 and id != "jeti") else (0.3 if q.anim in LOOSE else 0.12)
+					var reach := 0.0 if q.anim == "draw_water" else 0.7 if q.anim in LOOSE and not (q.y > 0.1 and id != "jeti") else (0.3 if q.anim in LOOSE else 0.12)
 					var at := Vector3(q.x, q.y, q.z)
 					var v := _settle(m, t, gr, b, "petani", at, does, q.at, reach, "s%d" % s, taken, dir)
 					if v[0].distance_to(at) > 0.012:

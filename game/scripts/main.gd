@@ -94,6 +94,10 @@ func _ready() -> void:
 		start_play()
 	else:
 		ui.show_title()
+	for id: String in arg("build").split(",", false):   # stand: --build=balak,jeti: built as a player builds them, on a good plot
+		var at := Demo.spot(game, id)
+		var b := game.place(id, at.x, at.y)
+		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("zoom") != "":
 		rig.zoom = float(arg("zoom"))
 	if arg("at") != "":
@@ -113,6 +117,16 @@ func _ready() -> void:
 		# Capture mode for checks: skip drawing while the simulation runs, then draw a few frames and save.
 		RenderingServer.render_loop_enabled = false
 		await get_tree().create_timer(float(arg("wait", "1.0")), true, false, true).timeout
+		if arg("when") != "":   # stand: --when=chop: only once the one followed does that (no pictures are drawn until then)
+			RenderingServer.render_loop_enabled = false
+			for k in 40000:
+				await get_tree().process_frame
+				_follow_now()
+				if _followed != null and _followed.anim in arg("when").split(",") and (_followed.vel < 0.1 or _followed.anim.begins_with("carry")):
+					print("WHEN %s after %.0f s, day %d" % [_followed.anim, Time.get_ticks_msec() * 0.001, game.day])
+					break
+			RenderingServer.render_loop_enabled = true
+			await get_tree().create_timer(float(arg("then", "1.0")), true, false, true).timeout
 		if arg("cloudtest") != "" and not _cloud_tested:   # checks: "push", or "pull:<code>" (restarts from that save)
 			_cloud_tested = true
 			if arg("cloudtest") == "push":

@@ -179,11 +179,14 @@ static func shape(n: Node3D, who: String, anim: String, seat: String, a: float) 
 	if not _shapes.has(key):
 		n.position = Vector3.ZERO
 		n.rotation = Vector3(0, a, 0)
+		var full := n.scale
+		n.scale *= 0.75 if Chars.anim_info(anim).get("lying", false) else 1.0   # (as Agents._set_lying)
 		var ln: float = Chars.anim_info(anim).get("len", 1.0)
 		var out: Array = []
 		for q in 4:
 			_pose(n, anim, seat, 50.0 * ln + ln * q / 4.0)
 			out.append(body(n))
+		n.scale = full
 		_shapes[key] = out
 	return _shapes[key]
 
@@ -274,7 +277,37 @@ static func places(m: Node, id: String, lvl: int) -> Array:
 			out.append(["seat on foot", s[1], s[3], s[2], deg_to_rad(s[4]), "idle", s[5], "petani", 1, ""])
 	return out
 
+## --check=stand --find=<id>,<anim>,<seat>,<degrees>[,<kind>,<age>]: where at every level a body in that pose is clear of everything
+## (map in twentieths, z down: the height of the floor in fortieths, # no floor, x something in the way).
+static func find(m: Node) -> void:
+	var q: PackedStringArray = m.arg("find").split(",")
+	var who: String = q[4] if q.size() > 4 else "petani"
+	for lvl in range(1, D.max_lvl(q[0]) + 1):
+		var t := tris(Models.mesh(q[0], lvl, 0))
+		var n := Chars.make(who, 0, int(q[5]) if q.size() > 5 else 1)
+		Chars.set_seed(n, 0)
+		m.add_child(n)
+		var sh := shape(n, who, q[1], q[2], deg_to_rad(float(q[3])))
+		var b := Game.Bld.new()
+		b.id = q[0]
+		print("%s@%d %s" % [q[0], lvl, q[1]])
+		for j in int(b.d() * 20.0) + 14:
+			var line := "%5.2f " % (j * 0.05)
+			for i in int(b.w() * 20.0) + 1:
+				var f := footing(t, i * 0.05, 0.45, j * 0.05, 0.05)
+				if f.y > 0.05:
+					line += "#"
+				elif worst(t, sh, Chars.anim_info(q[1]).get("lying", false), Vector3(i * 0.05, f.x, j * 0.05))[0] > 0.03:
+					line += "x"
+				else:
+					line += "0123456789abcdefghijk"[mini(20, int(round(f.x * 40.0)))]
+			print(line)
+		n.queue_free()
+
 static func houses(m: Node) -> void:
+	if m.arg("find") != "":
+		find(m)
+		return
 	var deep := float(m.arg("deep", "0.03"))
 	var only: Array = Array(m.arg("only").split(",", false))
 	var g: Game = m.game

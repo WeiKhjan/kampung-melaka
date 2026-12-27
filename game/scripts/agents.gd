@@ -597,24 +597,63 @@ func _tile(p: Vector2) -> Vector2i:
 
 ## Beside the houses' steps and jars, the trees and the stones.
 func clear_spot(p: Vector2) -> Vector2:   # stand
-	var at := _tile(p)
-	var q := g.terrain.clear_of(p) if not g.occ.has(at) else p
+	if _room_at(p):
+		return p
+	for r in range(1, 11):
+		for k in 6 + r * 2:
+			var q := p + Vector2.from_angle((k + 0.25 * (r % 2)) * TAU / (6 + r * 2)) * r * 0.1
+			if _room_at(q):
+				return q
+	return p
+
+## Room for a person at this point of open ground: no trunk, stone, post, step or eave of any building round about.
+func _room_at(p: Vector2) -> bool:   # stand
+	var t := _tile(p)
+	if g.grid.is_point_solid(t) or not g.terrain.bars(p, 0.15).is_empty():
+		return false
+	var on: Game.Bld = g.occ.get(t)
+	if on != null and on.id != "jalan" and on.id != "sawah" and not D.flat(on.id):
+		return on.id in Solid.ON_WATER
 	var done := {}
-	for d: Vector2 in [Vector2.ZERO, Vector2(0.4, 0), Vector2(-0.4, 0), Vector2(0, 0.4), Vector2(0, -0.4), Vector2(0.4, 0.4), Vector2(-0.4, -0.4), Vector2(0.4, -0.4), Vector2(-0.4, 0.4)]:
-		var b: Game.Bld = g.occ.get(_tile(q + d))
+	for d: Vector2 in NEAR8:
+		var b: Game.Bld = g.occ.get(_tile(p + d))
 		if b == null or b.id == "jalan" or b.id == "sawah" or D.flat(b.id) or b.mesh == null or done.has(b):
 			continue
 		done[b] = true
 		var gr := Solid.of(b)
 		if gr.ready:
-			var l := _local(b, q)
-			var o := Solid.beside(gr, l)
-			if o != l:
-				q = _world(b, o.x, o.y)
-	return q if not g.grid.is_point_solid(_tile(q)) else p
+			var l := _local(b, p)
+			if not Solid.roomy(gr, Vector2i(floori(l.x / Solid.CELL), floori(l.y / Solid.CELL)), 0.0):
+				return false
+	return true
 
-func go(u: Unit, dest: Vector2) -> void:
-	if not u.animal:
+const NEAR8 := [Vector2(0.4, 0), Vector2(-0.4, 0), Vector2(0, 0.4), Vector2(0, -0.4), Vector2(0.4, 0.4), Vector2(-0.4, -0.4), Vector2(0.4, -0.4), Vector2(-0.4, 0.4)]
+
+## Near p, but not where somebody else stands or is on the way to stand; `also`: more places that are taken.
+func apart(u: Unit, p: Vector2, also := PackedVector2Array()) -> Vector2:   # stand
+	var full := also.duplicate()
+	for l: Array[Unit] in [folk, kin, clergy, heroes, guards]:
+		for v in l:
+			if v != u and v.node.visible:
+				var q := v.pos if v.pi >= v.path.size() else v.path[v.path.size() - 1]
+				if absf(q.x - p.x) < 1.6 and absf(q.y - p.y) < 1.6:
+					full.append(q)
+	var best := p
+	var most := -1.0
+	for k in 25:
+		var q := clear_spot(p + (Vector2.ZERO if k == 0 else Vector2.from_angle(k * TAU / 8.0 + float((k - 1) / 8) * 0.4) * 0.3 * (1.0 + float((k - 1) / 8))))
+		var d := 9.0
+		for o in full:
+			d = minf(d, o.distance_to(q))
+		if d > most:
+			most = d
+			best = q
+		if d >= 0.27:
+			break
+	return best
+
+func go(u: Unit, dest: Vector2, exact := false) -> void:
+	if not u.animal and not exact:
 		dest = clear_spot(dest)
 	var a := _tile(u.pos)
 	var b := _tile(dest)
@@ -1292,7 +1331,7 @@ func shelter(u: Unit) -> void:
 	var p := g.door(best)
 	go(u, p + Vector2(randf_range(-0.45, 0.45), 0.0))
 	var mid := Vector2(best.i + best.w() * 0.5, best.j + best.d() * 0.5)
-	u.path.append(clear_spot(u.path[u.path.size() - 1] + (mid - p).normalized() * 0.32))   # stand
+	u.path.append(apart(u, u.path[u.path.size() - 1] + (mid - p).normalized() * 0.32))   # stand
 	u.speed = 1.25
 
 func _sheltering(u: Unit, dt: float) -> void:
@@ -1469,7 +1508,7 @@ func _carry(u: Unit, from: Game.Bld, r: String, n: float, drop: Game.Bld) -> voi
 		u.bear = "carry_head" if u.fem else ("carry_pole" if r != "makanan" and r != "ikan" else "carry")
 	else:
 		u.bear = "carry"
-	go(u, g.door(drop) + Vector2(randf_range(-0.25, 0.25), randf_range(-0.1, 0.2)))
+	go(u, apart(u, g.door(drop) + Vector2(randf_range(-0.25, 0.25), randf_range(-0.1, 0.2))))
 
 func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 	match u.state:
@@ -1645,7 +1684,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				else:
 					u.tree = t
 					u.state = "to_tree"
-					go(u, _stand_by(t, st, u.slot))   # stand
+					go(u, _stand_by(t, st, u.slot), true)   # stand
 		"to_tree":
 			u.anim = "walk"
 			if step(u, dt):
@@ -1746,7 +1785,7 @@ func _idler(u: Unit, dt: float) -> void:
 					u.mate = m
 					u.state = "stroll"
 					var d := (u.pos - m.pos).normalized() if u.pos.distance_to(m.pos) > 0.1 else Vector2(1, 0)
-					go(u, m.pos + d * 0.5)
+					go(u, apart(u, m.pos + d * 0.5))
 				elif r > 0.82:
 					u.state = "rest"
 					u.timer = randf_range(6.0, 12.0)
@@ -1758,7 +1797,7 @@ func _idler(u: Unit, dt: float) -> void:
 						if b.id in ["istana", "rumah", "taman", "perigi", "pelita", "kelapa", "gudang", "kedai", "rumah_panjang", "balai", "masjid", "tokong", "kuil", "kaamatan", "gawai"]:
 							places.append(b)
 					var b: Game.Bld = places[randi() % places.size()] if not places.is_empty() else g.blds[randi() % g.blds.size()]
-					go(u, g.door(b) + Vector2(randf_range(-0.7, 0.7), randf_range(-0.3, 0.7)))
+					go(u, apart(u, g.door(b) + Vector2(randf_range(-0.7, 0.7), randf_range(-0.3, 0.7))))
 		"stroll":
 			u.anim = "walk"
 			if step(u, dt):
@@ -1932,7 +1971,7 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 					u.repath = 0.0
 				elif u.state != "lodge":
 					u.state = "to_lodge"
-					go(u, g.door(lodge) + Vector2(randf_range(-0.6, 0.6), randf_range(0, 0.6)))
+					go(u, apart(u, g.door(lodge) + Vector2(randf_range(-0.6, 0.6), randf_range(0, 0.6))))
 		_:
 			u.anim = "walk"
 			u.speed = 1.3
@@ -2345,7 +2384,7 @@ func _hero(u: Unit, dt: float, night: bool) -> void:
 				go(u, g.door(b))
 				u.path.append_array(indoors(b, u.path[u.path.size() - 1], _rand_in(b, 0.5)))   # stand
 			else:
-				go(u, spot)
+				go(u, apart(u, spot))
 
 func _towers(dt: float) -> void:
 	if foes.is_empty():
@@ -2553,10 +2592,10 @@ func _spots(b: Game.Bld) -> Array:
 	var lv := b.lvl
 	match b.id:
 		"warung":
-			var tables := [Vector2(0.5, 1.6), Vector2(1.46, 1.64)] if lv < 3 else [Vector2(0.42, 1.6), Vector2(1.66, 1.58)]
+			var tables := [Vector2(0.5, 1.6 if lv < 2 else 1.7), Vector2(1.46, 1.64)] if lv < 3 else [Vector2(0.42, 1.7), Vector2(1.66, 1.58)]
 			for t: Vector2 in tables:
 				l.append([t.x, t.y + 0.22, 0.02, PI, "floor", "eat"])
-				l.append([t.x, t.y - 0.22, 0.02, 0.0, "floor", "eat"])
+				l.append([0.56 if lv > 1 and t.x < 1.0 else t.x, t.y - 0.22, 0.02, 0.0, "floor", "eat"])   # (between the stools behind)
 				if lv < 3:
 					for sx: float in [-0.28, 0.28]:
 						var x := t.x + sx
@@ -2567,7 +2606,7 @@ func _spots(b: Game.Bld) -> Array:
 				l.append([1.7, 1.26, 0.0, 0.0, "stool", "eat"])
 			else:
 				for x: float in [0.4, 0.72]:
-					l.append([x, 1.27, 0.0, PI, "stool", "eat"])
+					l.append([x, 1.32, 0.0, PI, "stool", "eat"])
 				l.append([0.98, 1.93, 0.0, 0.7, "floor", "eat"])   # on the ground before the stall, bowl in hand
 			if lv < 3:
 				l.append([0.14, 1.93, 0.0, 0.8, "floor", "eat"])
@@ -2592,8 +2631,12 @@ func _spots(b: Game.Bld) -> Array:
 				for k in int(c.z):
 					var a := k * TAU / c.z + c.x * 2.0
 					l.append([c.x + sin(a) * 0.3, c.y + cos(a) * 0.3, y, a + PI, "", "square"])
-			l.append([3.35, 3.88, 0.0, PI, "stool", "square"])
-			l.append([3.86, 3.5, 0.0, -PI * 0.5, "stool", "square"])
+			if lv < 3:   # on the two benches
+				l.append([3.35, 3.81, 0.0, PI, "stool", "square"])
+				l.append([3.8, 3.5, 0.0, -PI * 0.5, "stool", "square"])
+			else:
+				l.append([3.42, 3.7, y, PI, "", "square"])
+				l.append([3.7, 3.4, y, -PI * 0.5, "", "square"])
 		"masjid":
 			for q: Vector2 in [Vector2(1.2, 2.6), Vector2(1.7, 2.35), Vector2(0.8, 2.6)]:
 				l.append([q.x, q.y, 0.0, PI, "", "pray"])
@@ -2626,16 +2669,16 @@ func _spots(b: Game.Bld) -> Array:
 				var a := 0.5 + k * 1.45
 				l.append([1.0 + sin(a) * 0.57, 1.0 + cos(a) * 0.57, 0.03, a + PI, "", "garden"])
 		"tabib":
-			l.append([0.86, 1.4, 0.47, PI * 0.5, "", "bed"])
+			l.append([0.905, 1.4, 0.47, PI * 0.5, "", "bed"])
 		"hospital":
 			if lv == 1:
 				for x: float in [0.42, 0.78, 1.14, 1.88, 2.22, 2.56]:
-					l.append([x, 0.97, 0.41, 0.0, "", "bed"])
+					l.append([x, 1.02, 0.41, 0.0, "", "bed"])
 			else:
 				for x: float in [1.26, 1.86, 2.18]:
-					l.append([x, 0.85, 0.41, 0.0, "", "bed"])
-				for z: float in [1.46, 1.77, 2.08]:
-					l.append([0.68, z, 0.41, PI * 0.5, "", "bed"])
+					l.append([x, 0.9, 0.41, 0.0, "", "bed"])
+				for z: float in [1.45, 1.75, 2.05]:
+					l.append([0.73, z, 0.41, PI * 0.5, "", "bed"])
 	for k in l.size():   # stand: moved clear of the posts and pots of this level (Review.audit)
 		var v: Variant = LifeSpots.AT.get("%s@%d/g%d" % [b.id, lv, k]) if not Life.raw else null
 		if v != null:
@@ -2774,7 +2817,7 @@ func _sync_places() -> void:
 
 # Where the ritual leader stands at each place of worship, levels 1-3: [x, z, height, facing].
 const LEADER := {
-	"masjid": [[1.2, 2.0, 0.14, 0.0], [1.2, 2.0, 0.18, 0.0], [1.2, 2.0, 0.24, 0.0]],
+	"masjid": [[1.2, 2.0, 0.14, 0.0], [1.2, 1.45, 0.18, 0.0], [1.2, 1.45, 0.24, 0.0]],
 	"tokong": [[1.5, 1.7, 0.0, 0.0], [1.5, 2.38, 0.0, 0.0], [1.5, 2.38, 0.0, 0.0]],
 	"kuil": [[0.8, 2.72, 0.0, 0.0], [0.8, 2.72, 0.0, 0.0], [0.8, 2.72, 0.0, 0.0]],
 	"kaamatan": [[2.4, 2.5, 0.0, PI], [2.4, 2.5, 0.0, PI], [2.4, 2.5, 0.0, PI]],

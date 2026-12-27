@@ -1719,8 +1719,9 @@ static func _kedai(b: MB) -> void:
 	# rolled bamboo blinds between the columns, stacked crates inside
 	for k in 2:
 		var bz := zc + (0.86 if k == 0 else -0.86)
-		b.box(0.014, 0.15 if k == 0 else 0.24, 0.72, xf - 0.02, y1 - (0.15 if k == 0 else 0.24), bz, Color(0.9, 0.76, 0.48), MB.PANDAN)
-		b.cyl(0.024, 0.024, 0.74, xf - 0.02, y1 - (0.17 if k == 0 else 0.26), bz - 0.37, Color(0.8, 0.62, 0.36), MB.WEAVE, 6, Vector3(PI * 0.5, 0, 0))
+		# stand: outside the columns, so that nobody in the arcade has them in the face
+		b.box(0.014, 0.15 if k == 0 else 0.2, 0.72, xf + 0.08, y1 - (0.15 if k == 0 else 0.2), bz, Color(0.9, 0.76, 0.48), MB.PANDAN)
+		b.cyl(0.024, 0.024, 0.74, xf + 0.08, y1 - (0.17 if k == 0 else 0.22), bz - 0.37, Color(0.8, 0.62, 0.36), MB.WEAVE, 6, Vector3(PI * 0.5, 0, 0))
 	Props.crate(b, 1.38, 0.082, 2.52, 0.17)
 	Props.crate(b, 1.38, 0.252, 2.5, 0.13, Color(0.72, 0.54, 0.34))
 	Props.barrel(b, 1.38, 0.082, 2.3)
@@ -2026,12 +2027,13 @@ static func _perigi(b: MB) -> void:
 	var post := WD if lvl < 3 else RED.darkened(0.15)
 	if lvl >= 2:
 		b.cyl(0.47, 0.49, 0.035, 0.5, 0, 0.5, STONEC, MB.STONE, 12)
-	b.lathe(PackedVector2Array([Vector2(0.29, 0), Vector2(0.265, 0.2), Vector2(0.3, 0.22), Vector2(0.3, 0.27), Vector2(0.21, 0.27), Vector2(0.2, 0.2)]), 0.5, 0, 0.5, Color(0.78, 0.74, 0.67) if lvl < 3 else Color(0.74, 0.42, 0.32), MB.STONE if lvl < 3 else MB.BRICK, 12)
-	b.cyl(0.205, 0.205, 0.004, 0.5, 0.215, 0.5, Color(0.16, 0.4, 0.46), MB.PADDY, 12)
+	# stand: a rim to the hip, low and thin enough for rope and bucket to go down inside it (see _draw_water)
+	b.lathe(PackedVector2Array([Vector2(0.28, 0), Vector2(0.262, 0.1), Vector2(0.29, 0.115), Vector2(0.29, 0.15), Vector2(0.235, 0.15), Vector2(0.23, 0.1)]), 0.5, 0, 0.5, Color(0.78, 0.74, 0.67) if lvl < 3 else Color(0.74, 0.42, 0.32), MB.STONE if lvl < 3 else MB.BRICK, 12)
+	b.cyl(0.232, 0.232, 0.004, 0.5, 0.105, 0.5, Color(0.16, 0.4, 0.46), MB.PADDY, 12)
 	if lvl >= 3:
 		# glazed tile band and gilded lip
-		b.cyl(0.285, 0.285, 0.07, 0.5, 0.1, 0.5, Color(0.12, 0.44, 0.48), MB.GLAZE, 12)
-		b.torus(0.3, 0.014, 0.5, 0.265, 0.5, ROYAL, MB.GOLD, 12, 3)
+		b.cyl(0.275, 0.275, 0.05, 0.5, 0.045, 0.5, Color(0.12, 0.44, 0.48), MB.GLAZE, 12)
+		b.torus(0.288, 0.014, 0.5, 0.146, 0.5, ROYAL, MB.GOLD, 12, 3)
 	for sx: float in [-1.0, 1.0]:
 		b.box(0.045, 0.74, 0.045, 0.5 + sx * 0.32, 0, 0.5, post, MB.WOOD)
 		b.box(0.075, 0.06, 0.075, 0.5 + sx * 0.32, 0, 0.5, STONEC, MB.STONE)
@@ -2049,13 +2051,16 @@ static func _perigi(b: MB) -> void:
 	else:
 		_h_limas(b, 0.92, 0.27, 0.68, 0.5, 0.75, 0.5, _th(1), 0.3, {"flare": 0.05, "capr": 0.02})
 	# water pails and wet stones
-	b.cyl(0.055, 0.042, 0.09, 0.46, 0, 0.9, WM, MB.WOOD, 7)   # (clear of whoever draws water at the left corner)  # tavern
-	b.cyl(0.045, 0.045, 0.004, 0.46, 0.09, 0.9, Color(0.3, 0.55, 0.6), MB.PADDY, 7)
+	b.cyl(0.055, 0.042, 0.09, 0.58, 0, 0.91, WM, MB.WOOD, 7)   # (clear of whoever draws water at the left corner)  # tavern
+	b.cyl(0.045, 0.045, 0.004, 0.58, 0.09, 0.91, Color(0.3, 0.55, 0.6), MB.PADDY, 7)
 	Props.jar(b, 0.84, 0, 0.84, Color(0.72, 0.4, 0.26))
+	# stand: the jar the bucket is tipped into, at the left hand of whoever draws
+	b.lathe(PackedVector2Array([Vector2(0.036, 0), Vector2(0.062, 0.03), Vector2(0.068, 0.07), Vector2(0.046, 0.105), Vector2(0.054, 0.116), Vector2(0.044, 0.116), Vector2(0.04, 0.1)]), 0.18, 0.0 if lvl < 2 else 0.03, 0.604, Color(0.74, 0.42, 0.27), MB.COL, 12)
+	b.cyl(0.041, 0.041, 0.002, 0.18, 0.1 if lvl < 2 else 0.13, 0.604, Color(0.45, 0.72, 0.84), MB.GLAZE, 11)
 	if lvl >= 2:
 		if lvl == 2:
-			Props.plant_pot(b, 0.12, 0.0, 0.5, Color(0.72, 0.4, 0.28))
-		Props.plant_pot(b, 0.62, 0.03, 0.9, Color(0.72, 0.4, 0.28))
+			Props.plant_pot(b, 0.1, 0.0, 0.24, Color(0.72, 0.4, 0.28))
+		Props.plant_pot(b, 0.74, 0.03, 0.9, Color(0.72, 0.4, 0.28))
 	if lvl >= 3:
 		_h_spire(b, 0.5, 1.02, 0.5, 0.7)
 		Props.pelita(b, 0.12, 0.14, 0.5)

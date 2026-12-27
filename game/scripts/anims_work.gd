@@ -2155,8 +2155,8 @@ static func _draw_water(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	Anim.hand(p, R, g, ROOT, 0.4)
 	# the bucket comes up into view, is caught by its handle and carried over
 	var rise := Anim.seg(c, 3.9, 4.75)
-	var hang := Vector3(0, lerpf(0.12, 0.265, rise), 0.235)
-	hang = hang.lerp(Vector3(0.115, 0.268, 0.165), Anim.hill(c, 5.0, 5.6, 6.9, 7.5))
+	var hang := Vector3(0, lerpf(0.14, 0.285, rise), 0.235)   # stand: clear of the rim
+	hang = hang.lerp(Vector3(0.115, 0.288, 0.165), Anim.hill(c, 5.0, 5.6, 6.9, 7.5))
 	var gone := Anim.seg(c, 7.5, 7.95)
 	hang.y -= gone * 0.16
 	p[J.PROP2_P] = hang

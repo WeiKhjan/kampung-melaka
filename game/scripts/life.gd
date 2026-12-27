@@ -54,8 +54,8 @@ const WORK := {
 	"kebun": [
 		["pick 16 1.6,1.72 f115", "wipe_brow 3.6", "pick 8 1.95,1.72 f115", "winnow 8.1 2.35,1.75 f40 go=carry load=cargo_rempah", "idle 3"],
 		["water_plants 10.4 0.22,1.75 f60", "pick 8 0.3,1.7 f118", "idle 4", "winnow 8.1 2.1,1.75 f50", "wipe_brow 3.6"],
-		["pick 8 1.8,1.68 f115", "talk 3.6 f60", "winnow 8.1 1.2,1.85 f50", "water_plants 10.4 0.9,1.8 f60"],
-		["winnow 8.1 2.5,1.72 f45", "pick 8 1.7,1.75 f115", "look_up 5 f45"],
+		["pick 8 1.3,1.62 f150", "talk 3.6 f60", "winnow 8.1 1.45,1.95 f50", "water_plants 10.4 1.3,1.8 f-80"],
+		["winnow 8.1 2.5,1.72 f45", "pick 8 0.95,1.62 f150", "look_up 5 f45"],
 	],
 	"kandang": [
 		["feed 9 1.22,1.58 f60", "idle 3", "sweep 8 1.28,1.65 f50", "feed 6 1.12,1.66 f75", "wipe_brow 3.6", "squat 5 1.0,1.66 f30", "look_up 4"],
@@ -135,13 +135,13 @@ const WORK := {
 	],
 	# tavern
 	"perigi": [
-		["draw_water 16.8 0.17,0.87 f137 prop=none", "wipe_brow 3.6 f50", "draw_water 16.8 0.17,0.87 f137 prop=none", "talk 3.6 f60", "idle 3 f45"],
+		["draw_water 16.8 0.29,0.864 f150 prop=none", "wipe_brow 3.6 f50", "draw_water 16.8 0.29,0.864 f150 prop=none", "talk 3.6 f60", "idle 3 f45"],
 		["wash 12 0.92,0.92 f45", "sweep 8 f60", "idle 3"],
 		["talk 6 0.92,0.4 f45", "wipe_brow 3.6", "idle 4"],
 	],
 	"kedai_tuak": [
 		["tarik 9.6 2.4,0.62 f10", "serve 7 1.1,1.08 f50 need=@guest prop2=none", "talk 4.8 f60 need=@guest", "talk 4.8 2.4,0.62 f30", "serve 7 2.0,1.12 f-60 need=@guest prop2=none", "laugh 2.4 f40 need=@guest", "polish 7 2.4,0.62 f20"],
-		["serve 7 2.0,1.14 f40 need=@guest prop2=none", "wave 3.2 f45", "serve 7 1.04,1.16 f-50 need=@guest prop2=none", "sweep 6.4 1.98,1.86 f60", "talk 4.8 f45"],
+		["serve 7 2.0,1.55 f90 need=@guest prop2=none", "wave 3.2 f45", "serve 7 1.0,1.5 f-90 need=@guest prop2=none", "sweep 6.4 1.98,1.86 f60", "talk 4.8 f45"],
 		["serve 7 1.0,1.86 f130 need=@guest prop2=none", "idle 3 f45", "sweep 6.4 0.98,1.86 f60"],
 	],
 	"warung": [

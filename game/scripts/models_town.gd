@@ -186,14 +186,14 @@ static func _bed(b: MB, x: float, y: float, z: float, ry: float, cloth: Color, n
 	b.sph(0.05, 0, 0.125, -0.16, Color(1.0, 0.98, 0.94), MB.COL, Vector3(1.9, 0.6, 0.9), 6, 4, 0.0, 0, 0.12)
 	if net:
 		# white netting gathered at a ring above the pillow, drawn back to the two head corners
-		var top := Vector3(0, 0.5, -0.23)
+		var top := Vector3(0, 0.5, -0.24)
 		b.sway = 0.12
 		var wh := Color(0.97, 0.98, 0.95)
 		for s: float in [-1.0, 1.0]:
-			Models._w_poly(b, PackedVector3Array([top, Vector3(s * 0.135, 0.12, -0.05), Vector3(s * 0.15, 0.08, -0.235)]), wh, MB.LEAF, Vector3(s, 0.4, 0))
-			Models._w_poly(b, PackedVector3Array([top, Vector3(s * 0.15, 0.08, -0.235), Vector3(0, 0.08, -0.245)]), wh.darkened(0.06), MB.LEAF, Vector3(0, 0.2, 1))
+			Models._w_poly(b, PackedVector3Array([top + Vector3(s * 0.1, 0, 0), Vector3(s * 0.15, 0.12, -0.05), Vector3(s * 0.155, 0.08, -0.245)]), wh, MB.LEAF, Vector3(s, 0.4, 0))
+			Models._w_poly(b, PackedVector3Array([top + Vector3(s * 0.1, 0, 0), Vector3(s * 0.155, 0.08, -0.245), Vector3(0, 0.08, -0.25), top]), wh.darkened(0.06), MB.LEAF, Vector3(0, 0.2, 1))
 		b.sway = 0.0
-		b.cyl(0.035, 0.035, 0.014, 0, 0.495, -0.225, frame, MB.WOOD, 6)
+		b.box(0.22, 0.014, 0.022, 0, 0.495, -0.24, frame, MB.WOOD)   # stand: a rail as wide as the pillow, the head lies free below
 	b.base = old
 
 ## Small shade tree. pal = dark, mid, light leaf colours.
@@ -311,9 +311,9 @@ static func tabib(b: MB, lvl: int) -> void:
 	# consulting verandah: only its back half is roofed, so the couch lies in the light
 	Models._h_deck(b, cx, 1.33, 1.22, 0.72, st, post)
 	for k in 3:
-		Models._h_col(b, 0.21 + 0.55 * k, fy, 1.31, 0.5, post, 0.02, trim)
+		Models._h_col(b, 0.21 + 0.55 * k, fy, 1.26, 0.5, post, 0.02, trim)   # stand: clear of the patient's head
 	Models._h_lean(b, cx, 0.95, 1.3, 0.44, fy + 0.66, 0.13, roof.darkened(0.06), trim)
-	_herbs(b, Vector3(0.2, fy + 0.5, 1.4), Vector3(1.36, fy + 0.5, 1.4), 3 + lvl * 2, 1.2)
+	_herbs(b, Vector3(0.2, fy + 0.52, 1.29), Vector3(1.36, fy + 0.52, 1.29), 3 + lvl * 2, 1.2)
 	Models._h_rail(b, 0.18, 1.66, 0.95, 1.66, fy, 0.13, post, trim if lvl >= 2 else Models.NOC, 0.38)
 	# the patient's couch and the mats
 	var old := Models._h_in(b, 0.96, fy, 1.4, PI * 0.5)
@@ -331,7 +331,7 @@ static func tabib(b: MB, lvl: int) -> void:
 	old = Models._h_in(b, 0.22, fy, 1.43, PI * 0.5)
 	_shelf(b, 0.4, 1 + mini(lvl, 2), 3 if lvl == 1 else 4, post, 0.14)
 	b.base = old
-	_oil(b, 0.76, fy + 0.52, 1.42, 0.95)
+	_oil(b, 0.76, fy + 0.52, 1.2, 0.95)
 	Models._stairs(b, 1.15, 1.68, 0.24, st, 3 if lvl < 2 else 2, lvl >= 2)
 	if lvl == 1:
 		_pot(b, 0.78, 0, 1.84, 2.4, Color(0.5, 0.29, 0.18))
@@ -469,7 +469,7 @@ static func hospital(b: MB, lvl: int) -> void:
 	b.box(0.03, h, 2.18 - zf, 0.16, st, (zf + 2.18) * 0.5, Color(0.9, 0.82, 0.62), MB.WEAVE)
 	Models._h_roof(b, 1.42, 0.5, wx1 - 0.14 + 0.3, 0.6, r2, 1.64, roof.darkened(0.05), true, 0.1, ro)
 	for k in 3:
-		_bed(b, wx1 - 0.28, st, zf + 0.24 + k * 0.31, PI * 0.5, cloths[(k + 3) % 5])
+		_bed(b, wx1 - 0.28, st, zf + 0.23 + k * 0.3, PI * 0.5, cloths[(k + 3) % 5])
 	# dispensary: the last bay of the long ward, with counter, scales and a wall of jars
 	b.box(0.03, h * 0.9, zf - zb - 0.05, 2.38, st, (zb + zf) * 0.5, Color(0.92, 0.86, 0.7), MB.PLASTER)
 	b.box(0.42, 0.22, 0.13, 2.61, st, zf - 0.1, Color(0.5, 0.3, 0.18), MB.WOOD)
@@ -661,7 +661,7 @@ static func warung(b: MB, lvl: int) -> void:
 	# round the low tables on the mats: levels 1-2 tables (0.5, 1.6) and (1.46, 1.64), seats 0.28 to either side in x and
 	# 0.22 in front / behind (eight; skip the seat at x 0.78 and 1.18, next to the roti stand);
 	# level 3 tables (0.42, 1.6), (1.66, 1.58), seats 0.22 in front / behind (four). Counter stools from level 2:
-	# x 0.4 / 0.72 / 1.04, z 1.27, y 0.13, facing -z. Entrance: the whole front edge.
+	# x 0.4 / 0.72 / 1.04, z 1.32, y 0.13, facing -z. Entrance: the whole front edge.
 	var post: Color = [WD, Color(0.42, 0.25, 0.15), Color(0.2, 0.38, 0.42)][lvl - 1]
 	var trim: Color = [WL, Color(0.95, 0.82, 0.5), Color(0.95, 0.72, 0.3)][lvl - 1]
 	var ca: Color = [Color(0.8, 0.56, 0.26), Color(0.86, 0.36, 0.16), Color(0.72, 0.16, 0.16)][lvl - 1]
@@ -712,7 +712,7 @@ static func warung(b: MB, lvl: int) -> void:
 	Props.tempayan(b, 1.76, 0.012, 0.42, Color(0.24, 0.4, 0.5) if lvl == 3 else Color(0.5, 0.29, 0.18))
 	Props.firewood(b, 1.72, 0.012, 0.18, PI * 0.5)
 	# seats out front: mats, low tables with banana-leaf plates, cups and a lamp
-	var seats := [[0.5, 1.6], [1.46, 1.64]] if lvl < 3 else [[0.42, 1.6], [1.66, 1.58]]
+	var seats := [[0.5, 1.6 if lvl < 2 else 1.7], [1.46, 1.64]] if lvl < 3 else [[0.42, 1.7], [1.66, 1.58]]   # stand: clear of the counter stools
 	# the roti stand out in the open, where everyone can watch: a clay brazier with a flat griddle. The cook stands at
 	# (1.36, 0.06, 1.28) facing +z and flicks the bread onto it.
 	var gx := 0.98
@@ -743,7 +743,7 @@ static func warung(b: MB, lvl: int) -> void:
 	_sail(b, 1.55, 1.97, 0.1, 0.56, 0.95, 0.8, 3, cb, ca, 0.03, true)
 	_cook(b, 1.72, 0.012, 1.24, 0.95, CLAY.darkened(0.2), Color(0.96, 0.82, 0.62))
 	for x: float in [0.4, 0.72, 1.04]:
-		_stool(b, x, 1.27, 0.13, [RED, TEAL, WM][int(x * 3.0) % 3])
+		_stool(b, x, 1.32, 0.13, [RED, TEAL, WM][int(x * 3.0) % 3])
 	for x: float in [0.08, 1.92]:
 		b.cyl(0.016, 0.022, 1.02, x, 0, 1.93, post, MB.WOOD, 5)
 		b.box(0.05, 0.03, 0.05, x, 1.02, 1.93, ROYAL, MB.GOLD)

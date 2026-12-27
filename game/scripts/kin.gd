@@ -312,7 +312,7 @@ func _alone(u: Agents.Unit, line: String, r: float) -> void:
 
 # ---------- school ----------
 
-const PUPIL := [Vector2(0.84, 1.32), Vector2(1.18, 1.32), Vector2(1.52, 1.32), Vector2(0.84, 1.7), Vector2(1.18, 1.7), Vector2(1.52, 1.7)]
+const PUPIL := [Vector2(0.89, 1.32), Vector2(1.23, 1.32), Vector2(1.57, 1.32), Vector2(0.89, 1.7), Vector2(1.23, 1.7), Vector2(1.57, 1.7)]   # stand: behind their book-rests
 var _desks := {}
 
 ## Sit in on a lesson when the teacher is at the board and a mat is free.
@@ -353,7 +353,7 @@ func _begin(what: String, who: Array, c: Vector2, at: Array, lines: Array, secs:
 			s.at.append(c + Vector2(sin(k * 1.4), cos(k * 1.4)) * 0.6)
 			s.beats.append(null)
 		else:
-			s.at.append(a.clear_spot(c + at[k]))   # stand
+			s.at.append(a.apart(who[k], c + at[k], s.at))   # stand
 			var line: String = lines[k]
 			s.beats.append(Life.chore([line.trim_prefix("@")], 0))
 	_send(s, Vector2.INF)
