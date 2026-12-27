@@ -302,6 +302,7 @@ func apply(dt: float) -> void:
 		_fit_shadows()
 		var vs := cam.get_viewport().get_visible_rect().size
 		var zoom := cam.size / maxf(1.0, vs.y / maxf(1.0, vs.x))
+		# (the two lens settings below only act in the trailer's post_film.gdshader; the game's pass has no blurred bands)
 		post_mat.set_shader_parameter("blur", lerpf(BLUR_CLOSE, BLUR_MAP, smoothstep(5.0, 13.0, zoom)) * (1.0 - smoothstep(16.0, Terrain.N * 0.8, zoom)))
 		post_mat.set_shader_parameter("band", lerpf(0.2, 0.27, smoothstep(5.0, 13.0, zoom)))
 		env.fog_depth_end = lerpf(112.0, 90.0 + Terrain.N * 0.72, smoothstep(16.0, CamRig.ZOOM_MAX, zoom))   # the far corner is further away than it used to be

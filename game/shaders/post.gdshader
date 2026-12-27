@@ -1,11 +1,10 @@
 shader_type canvas_item;
-// Lens and grade, one full-screen pass: tilt-shift blur, a touch of sharpening in the focus band, drifting cloud
-// shadows, low sun through the air, colour grade and vignette. Makes the village read as a photographed miniature.
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
-uniform float blur = 1.8;                                    // strength of the tilt-shift, set by DaySky from the zoom
-uniform float focus = 0.52;
-uniform float band = 0.25;
-uniform float vignette = 0.34;
+// Grade, one full-screen pass: a touch of sharpening, drifting cloud shadows, low sun through the air, colour grade
+// and a light vignette. No blurred bands at the top and bottom (the owner found them distracting, and on phones the
+// smaller copies of the screen they were read from came out washed): the picture is sharp from edge to edge, and
+// the screen is read at full size only. The trailer keeps the lens blur in post_film.gdshader.
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;
+uniform float vignette = 0.24;
 uniform float sharpen = 0.2;
 uniform float calm = 0.3;                                    // how far the loudest colours are pulled together
 uniform float night = 0.0;                                   // from DaySky
@@ -29,23 +28,11 @@ float vnoise(vec2 p) {
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
-	float a = smoothstep(band, 0.6, abs(uv.y - focus)) * step(0.05, blur);
-	vec3 col;
-	if (a > 0.02) { // out of focus: a small ring of blurry samples
-		float lod = a * blur;
-		vec2 px = SCREEN_PIXEL_SIZE * (0.6 + lod * 2.4);
-		col = textureLod(screen_tex, uv, lod).rgb * 0.28;
-		col += textureLod(screen_tex, uv + px * vec2(1.0, 0.0), lod).rgb * 0.12;
-		col += textureLod(screen_tex, uv + px * vec2(-1.0, 0.0), lod).rgb * 0.12;
-		col += textureLod(screen_tex, uv + px * vec2(0.5, 0.87), lod).rgb * 0.12;
-		col += textureLod(screen_tex, uv + px * vec2(-0.5, 0.87), lod).rgb * 0.12;
-		col += textureLod(screen_tex, uv + px * vec2(0.5, -0.87), lod).rgb * 0.12;
-		col += textureLod(screen_tex, uv + px * vec2(-0.5, -0.87), lod).rgb * 0.12;
-	} else { // in focus: sharpen slightly against a blurred copy
-		col = textureLod(screen_tex, uv, 0.0).rgb;
-		vec3 soft = textureLod(screen_tex, uv, 1.6).rgb;
-		col = max(col + clamp(col - soft, -0.2, 0.2) * sharpen * (1.0 - a * 50.0), 0.0);
-	}
+	vec3 col = texture(screen_tex, uv).rgb;
+	vec2 px = SCREEN_PIXEL_SIZE * 1.5;                       // sharpen slightly against the four neighbours
+	vec3 soft = (texture(screen_tex, uv + vec2(px.x, 0.0)).rgb + texture(screen_tex, uv - vec2(px.x, 0.0)).rgb
+		+ texture(screen_tex, uv + vec2(0.0, px.y)).rgb + texture(screen_tex, uv - vec2(0.0, px.y)).rgb) * 0.25;
+	col = max(col + clamp(col - soft, -0.2, 0.2) * sharpen, 0.0);
 
 	// cloud shadows sliding over the island, and pools of sun between them
 	if (cloud > 0.0) {

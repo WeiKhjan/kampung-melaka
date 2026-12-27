@@ -33,7 +33,10 @@ var _queue: Array[String] = []    # keys waiting for their model
 var _staged: Array = []           # [key, node, scale, offset] built, waiting for a page
 var _staged_big := true
 var _staged_at := 0.0
-var _pages: Array = []            # pages being rendered: {vp, items, cell, cols, frames}
+var _pages: Array = []            # pages being rendered: {vp, items, cell, cols, frames, wait}
+var _tries := {}                  # key -> how often its picture came back empty (some phones: a page read too early, or not drawn)
+var failed := 0                   # pictures given up on after MAX_TRIES (shown in Settings, for bug reports)
+const MAX_TRIES := 4
 var _blank: ImageTexture
 var _headless := false
 
@@ -339,14 +342,18 @@ func _send_page() -> void:
 	var cols := int(ceil(sqrt(float(items.size()))))
 	var rows := int(ceil(float(items.size()) / cols))
 	var vp := _viewport(Vector2i(cols * cell, rows * cell), cols, rows, items)
-	_pages.append({"vp": vp, "items": items, "cell": cell, "cols": cols, "frames": 0})
+	var again := 0   # a page with pictures that failed before is given longer before it is read
+	for it: Array in items:
+		again = maxi(again, int(_tries.get(it[0], 0)))
+	_pages.append({"vp": vp, "items": items, "cell": cell, "cols": cols, "frames": 0, "wait": 2 + again * 3})
 
 func _viewport(px: Vector2i, cols: int, rows: int, items: Array) -> SubViewport:
 	var vp := SubViewport.new()
 	vp.size = px
 	vp.transparent_bg = true
 	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_4X
+	# no multisampling: the pictures are drawn at 256 px and shown much smaller through their mipmaps, which smooths
+	# the edges just as well, and multisampled off-screen pages are the least dependable thing on phone drivers
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 	var cam := Camera3D.new()
@@ -390,25 +397,48 @@ func _after_frame() -> void:
 		return
 	for pg: Dictionary in _pages.duplicate():
 		pg["frames"] = int(pg["frames"]) + 1
-		if int(pg["frames"]) < 2:
+		if int(pg["frames"]) < int(pg["wait"]):
 			continue
 		_pages.erase(pg)
 		var vp: SubViewport = pg["vp"]
 		var img := vp.get_texture().get_image()
 		vp.queue_free()
-		if img == null or img.is_empty():
-			continue
-		img.generate_mipmaps()
-		var sheet := ImageTexture.create_from_image(img)
-		var cell := float(pg["cell"])
+		var cell := int(pg["cell"])
 		var cols: int = pg["cols"]
 		var items: Array = pg["items"]
+		var got := img != null and not img.is_empty()
+		var sheet: ImageTexture = null
+		var empty := []
+		if got:   # which pictures really have something in them (looked at before the mipmaps are made)
+			for k in items.size():
+				if _cell_empty(img, (k % cols) * cell, (k / cols) * cell, cell):
+					empty.append(k)
+			if empty.size() < items.size():
+				img.generate_mipmaps()
+				sheet = ImageTexture.create_from_image(img)
 		for k in items.size():
 			var key: String = items[k][0]
+			if sheet == null or k in empty:   # nothing came back: draw it again, a few times, each time waiting longer
+				_tries[key] = int(_tries.get(key, 0)) + 1
+				if int(_tries[key]) < MAX_TRIES:
+					_queue.append(key)
+				else:
+					failed += 1
+				continue
 			var at: AtlasTexture = tex[key]
 			at.atlas = sheet
 			at.region = Rect2((k % cols) * cell, (k / cols) * cell, cell, cell)
 			_ready_keys[key] = true
+
+## True when a picture's square of the page is completely see-through (a coarse grid of samples is enough).
+func _cell_empty(img: Image, x0: int, y0: int, cell: int) -> bool:
+	@warning_ignore("integer_division")
+	var step := maxi(cell / 24, 1)
+	for y in range(y0 + step / 2, mini(y0 + cell, img.get_height()), step):
+		for x in range(x0 + step / 2, mini(x0 + cell, img.get_width()), step):
+			if img.get_pixel(x, y).a > 0.03:
+				return false
+	return true
 
 # ---------- the little 3D icons ----------
 
