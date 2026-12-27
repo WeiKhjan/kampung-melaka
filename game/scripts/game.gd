@@ -10,6 +10,8 @@ signal ship_changed
 signal alert(on: bool)
 signal celebrate
 signal sound(name: String, at: Vector3)
+signal dying(u: Agents.Unit)   # somebody is about to be taken out of the kampung for good (Hayat.die)
+signal passed(rec: Dictionary, led: bool, told: bool)   # ...and has died: their life as it stood, whether the player walked as them, whether it is to be told
 signal finished(b: Bld)   # a building, or its next level, has just been completed by the villagers  # site
 
 const SAVE_PATH := SaveFile.PATH
@@ -1933,6 +1935,7 @@ func _step(dt: float) -> void:
 			return Vector3(agents.kancil.pos.x, 0, agents.kancil.pos.y) if agents.kancil != null else Vector3.INF)
 	_ship_tick(dt)
 	story.tick(dt)
+	hayat.tick(dt)
 	orders.tick(dt)
 	bonds.tick(dt)
 	haz.tick(dt)

@@ -538,6 +538,10 @@ func birth(c: String, home_key: String) -> Array:
 	var tok := "n:%s:%d:%d" % [c, 1 if girl else 0, nm]
 	if mother != null:
 		note("birth", [tok, who(mother)])
+		g.hayat.mile(mother, "child", [tok])
+		var father := g.agents.by_pid(mother.wed)
+		if father != null:
+			g.hayat.mile(father, "child", [tok])
 	else:
 		note("birth_c", [tok])
 	return [girl, nm, mother.pid if mother != null else 0]

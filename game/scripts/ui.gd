@@ -515,6 +515,7 @@ func setup(game: Game, cam: CamRig, th: Thumbs, m: Node) -> void:
 	g.changed.connect(func() -> void: _dirty = true)
 	g.toast.connect(toast)
 	g.spot.connect(func(text: String, kind: int, where: Callable) -> void: toast(text, kind, where))
+	g.passed.connect(_on_passed)
 	g.floater.connect(_on_floater)
 	g.ship_changed.connect(func() -> void:
 		_dirty = true
@@ -1229,6 +1230,17 @@ func toast(text: String, kind := 0, where := Callable()) -> void:
 	tw.tween_interval(8.0 if where.is_valid() else 3.6)
 	tw.tween_property(p, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(p.queue_free)
+
+## Somebody has died (Hayat). Whoever the player was walking as: their life is told there and then. A favourite, or
+## anybody taken suddenly: a word of it, and a tap tells the life.
+func _on_passed(rec: Dictionary, led: bool, told: bool) -> void:
+	var sudden := not str(rec["cause"]) in ["age", "ill"]
+	if led:
+		book.open_memorial(rec)
+	elif told or sudden:
+		toast(("★ " if told else "") + g.hayat.died_text(rec), 1 if sudden else 0, func() -> Vector3:
+			book.open_memorial(rec)
+			return Vector3.INF)
 
 func _on_floater(pos: Vector3, text: String, kind: String) -> void:
 	if _floaters.size() > 24 or title != null or hidden:
@@ -2361,7 +2373,7 @@ func open_town() -> void:
 	# the player's favourites: a tap goes to them and stays with them
 	var fr := hbox(6)
 	fr.add_child(icon("star", 22))
-	for u: Agents.Unit in g.agents.folk:
+	for u: Agents.Unit in (g.agents.folk + g.agents.kin):
 		if u.pin and not u.gone and fr.get_child_count() < 8:
 			var pc := pic(Walk.face_key(u), 40, true)
 			pc.tooltip_text = g.agents.name_of(u)
@@ -2374,6 +2386,7 @@ func open_town() -> void:
 		fr.add_child(lbl(L.t("card_pin_tip"), F_S, TEAK, true))
 		(fr.get_child(1) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sheet_body.add_child(fr)
+	book.gone_row(sheet_body)
 	# who lives here comes first (this sheet opens from the people count); on a low screen the rest scrolls
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

@@ -226,7 +226,7 @@ func pasangan() -> Festival.Act:
 	if cs.is_empty() and forced != "":   # (a review run in a kampung where nobody has married yet)
 		for u in g.agents.folk:
 			for w in g.agents.folk:
-				if cs.is_empty() and not u.fem and w.fem and u.comm == w.comm and f.at_leisure(u) and f.at_leisure(w):
+				if cs.is_empty() and not u.fem and w.fem and u.comm == w.comm and u.age == 1 and w.age == 1 and u.role == "villager" and w.role == "villager" and f.at_leisure(u) and f.at_leisure(w):
 					cs.append([u, w])
 	if cs.is_empty():
 		return null
@@ -246,7 +246,8 @@ func pasangan() -> Festival.Act:
 	var a := Stroll.new()
 	a.f = f
 	a.comms = Festival.ALL
-	a.rows = [FestActs.r(0.0, -0.11, "stroll", "point", {"u": man}), FestActs.r(0.0, 0.11, "stroll", "look_up", {"u": woman})]
+	var bare := {"r": "none", "l": "none", "both": "none"}   # nobody takes a hoe or a spear on an evening walk
+	a.rows = [FestActs.r(0.0, -0.16, "stroll", "point", {"u": man, "it": bare}), FestActs.r(0.0, 0.16, "stroll", "look_up", {"u": woman, "it": bare})]
 	a.pace = 0.2
 	a.setup_line(line)
 	a.stay = 5.0

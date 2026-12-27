@@ -2045,6 +2045,304 @@ static func check_life(m: Node) -> void:
 	g.day = day
 	print("LIFE all well" if bad == 0 else "LIFE %d things wrong" % bad)
 
+## --check=fate: the years of a life and its end. A child of the house comes of age as the same person, the grown
+## grow old, people die of age, at their work, of a fever, by a tiger, and whoever the player walks as too; those
+## close to them grieve, the funeral is theirs, a favourite's turns are told, and the life is kept for the telling.
+static func check_fate(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var hy := g.hayat
+	var ev: Events = g.fest.events
+	var bad := 0
+	g.sky.t = 0.3
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.day = maxi(g.day, 6)
+	var t0 := 0.0
+	while t0 < 6.0:
+		t0 += await _frame(m)
+	var heard: Array = []
+	g.spot.connect(func(text: String, _k: int, _w: Callable) -> void: heard.append(text))
+	var told: Array = []
+	g.passed.connect(func(rec: Dictionary, led: bool, tell: bool) -> void: told.append([rec, led, tell]))
+	# everybody has years that suit them
+	var ages := {0: [99, 0], 1: [99, 0], 2: [99, 0]}
+	for l: Array in [a.folk, a.kin]:
+		for c: Agents.Unit in l:
+			var y := hy.years(c)
+			ages[c.age][0] = mini(ages[c.age][0], y)
+			ages[c.age][1] = maxi(ages[c.age][1], y)
+			if y >= hy.span(c) or (c.age == 0 and y >= Hayat.GROWN_AT) or (c.age == 1 and (y < Hayat.GROWN_AT or y >= Hayat.OLD_AT)):
+				print("bad: %s is %d (a %d), with %d years to live" % [a.name_of(c), y, c.age, hy.span(c)])
+				bad += 1
+	print("FATE years: children %s, the grown %s, elders %s" % [ages[0], ages[1], ages[2]])
+	# a favourite child of the house comes of age: the same person, with what their childhood made of them
+	var kid: Agents.Unit = null
+	for c in a.kin:
+		if c.age == 0 and c.home != null:
+			kid = c
+			break
+	if kid == null or g.pop >= g.pop_cap:
+		print("bad: no child in this town, or no bed for one more (%d of %d)" % [g.pop, g.pop_cap])
+		bad += 1
+	else:
+		kid.pin = true
+		hy.life(kid)["tags"]["handy"] = g.day
+		hy.life(kid)["born"] = g.day - Hayat.GROWN_AT
+		var pid := kid.pid
+		var name := a.name_of(kid)
+		var before := g.pop
+		hy._ages()
+		var grown := a.by_pid(pid)
+		print("FATE %s at sixteen: %s, pop %d -> %d, heard %s" % [name, "one of the villagers" if grown != null and grown.role == "villager" else "not", before, g.pop, heard])
+		if grown == null or grown.role != "villager" or a.name_of(grown) != name or not grown.pin or not (hy.life(grown)["tags"] as Dictionary).has("handy") or g.pop < before + 1 or a.kin.has(kid):
+			print("bad: a child of age does not join the villagers as who they were")
+			bad += 1
+		if heard.is_empty() or not str(heard[-1]).contains(name):
+			print("bad: a favourite comes of age and nothing is said")
+			bad += 1
+	# a favourite among the grown turns sixty
+	var old: Agents.Unit = null
+	for c in a.folk:
+		if c.age == 1 and c.node.visible and c.director == null and c.wed <= 0:
+			old = c
+			break
+	old.pin = true
+	hy.life(old)["born"] = g.day - Hayat.OLD_AT
+	heard.clear()
+	hy._ages()
+	t0 = 0.0
+	while t0 < 4.0:
+		t0 += await _frame(m)
+	print("FATE %s at sixty: age %d, a %s; heard %s" % [a.name_of(old), old.age, hy.stage(old), heard])
+	if old.age != 2 or hy.stage(old) != "elder" or heard.is_empty() or not is_instance_valid(old.node):
+		print("bad: the grown do not grow old")
+		bad += 1
+	# somebody married dies of age: the one left behind, the chronicle, the funeral, the telling
+	var x: Agents.Unit = null
+	for c in a.folk:   # (a man and a woman of one community, married for the purpose if nobody is yet)
+		if c == old or c.fem or c.wed > 0 or c.work == null:
+			continue
+		for d in a.folk:
+			if d.fem and d.comm == c.comm and d.wed <= 0 and d != old and hy.now(d).is_empty() and x == null:
+				c.wed = d.pid
+				d.wed = c.pid
+				x = c
+		if x != null:
+			break
+	if x == null:
+		print("bad: nobody married in this town")
+		bad += 1
+	else:
+		var mate := a.by_pid(x.wed)
+		var name := a.name_of(x)
+		var tok := Story.who(x)
+		var pid := x.pid
+		var comm := x.comm
+		x.pin = true
+		mate.pin = true
+		hy.offer(x, "w_home")
+		hy.choose(x, "together")
+		hy.did(x, "greet", mate)
+		hy._cool = {}
+		hy.did(x, "greet", mate)
+		hy.did(x, "sit")
+		hy.life(x)["born"] = g.day - 90
+		var before := g.pop
+		heard.clear()
+		told.clear()
+		hy._ages()
+		var rec: Dictionary = hy.gone[-1] if not hy.gone.is_empty() else {}
+		print("FATE %s at ninety: %s; pop %d -> %d; %s is %s, at %s; heard %s" % [name, "gone" if a.by_pid(pid) == null else "still here", before, g.pop,
+			a.name_of(mate), hy.marks(mate, 9), hy.title(mate) if hy.at_cross(mate) else "no crossroads", heard])
+		if a.by_pid(pid) != null or a.folk.has(x) or not x.gone or hy.lives.has(str(pid)) or g.pop > before - 1:
+			print("bad: somebody whose years are up is still of the kampung")
+			bad += 1
+		if mate.wed != 0 or not (hy.life(mate)["tags"] as Dictionary).has("widowed") or not hy.at_cross(mate) or str(hy.now(mate)["id"]) != "g_grief" or Talk.mood(g, mate)[1] != "mood_grief":
+			print("bad: the one left behind does not grieve")
+			bad += 1
+		if rec.is_empty() or int(rec["pid"]) != pid or str(rec["cause"]) != "age" or int(rec["kept"]) != 1 or int(rec["heir"]) != mate.pid or told.is_empty() or not bool(told[-1][2]):
+			print("bad: the life of somebody who died is not kept, or not told: ", rec)
+			bad += 1
+		var noted := false
+		for e: Array in g.story.log:
+			noted = noted or (str(e[1]) == "died_age" and str(e[2]) == tok)
+		if not noted or ev.passed.is_empty() or str(ev.passed[-1][3]) != tok:
+			print("bad: the chronicle or the burial ground does not know of it")
+			bad += 1
+		ev.now = {}
+		while ev.passed.size() > 1:
+			ev.passed.pop_front()
+		heard.clear()
+		ev._choose()
+		print("FATE the day after: %s; heard %s; chronicle: %s" % [ev.now, heard, g.story.text(g.story.log[-1])])
+		if str(ev.now.get("kind", "")) != "funeral" or str(ev.now.get("comm", "")) != comm or heard.is_empty() or not str(heard[-1]).contains(name) or str(g.story.log[-1][1]) != "funeral_of":
+			print("bad: the funeral is not theirs")
+			bad += 1
+		ev.now = {}
+		m.ui.book.open_memorial(rec)
+		await _frame(m)
+		if not m.ui.sheet.visible:
+			print("bad: the page of a life that is over does not open")
+			bad += 1
+		m.ui.close_sheet()
+	# a tiger out for blood, and nobody near to stop it
+	var prey: Agents.Unit = null
+	for c in a.folk:
+		if not c.node.visible or c.director != null or c.led or c == old:
+			continue
+		var safe := false
+		for d in a._defenders():
+			safe = safe or d.pos.distance_to(c.pos) < 8.0
+		if not safe:
+			prey = c
+			break
+	if prey == null:
+		print("bad: nobody out of doors away from the warriors")
+		bad += 1
+	else:
+		var name := a.name_of(prey)
+		var pid := prey.pid
+		a.spawn_tiger()
+		var tiger: Agents.Unit = a.foes[-1]
+		tiger.prey = true
+		heard.clear()
+		told.clear()
+		t0 = 0.0
+		while t0 < 20.0 and a.by_pid(pid) != null:
+			tiger.pos = prey.pos + Vector2(0.3, 0.2)
+			tiger.cd = 0.0
+			t0 += await _frame(m)
+		print("FATE a tiger beside %s: %s after %.1f s; told %s" % [name, "dead" if a.by_pid(pid) == null else "alive", t0, hy.died_text(hy.gone[-1])])
+		if a.by_pid(pid) != null or str(hy.gone[-1]["cause"]) != "tiger" or tiger.prey or told.is_empty():
+			print("bad: a tiger out for blood harms nobody")
+			bad += 1
+		a.foes.erase(tiger)
+		tiger.node.queue_free()
+		a._all_clear()
+	# the sea takes a fisherman; a fever takes somebody nobody tended
+	var fisher: Agents.Unit = null
+	for c in a.folk:
+		if c.work != null and Hayat.RISK.has(c.work.id) and not c.led and c.ill <= 0.0:
+			fisher = c
+			break
+	if fisher == null:
+		print("bad: nobody at dangerous work in this town")
+		bad += 1
+	else:
+		var pid := fisher.pid
+		var cause := str(Hayat.RISK[fisher.work.id])
+		hy._due = [[pid, -9.0, cause]]
+		t0 = 0.0
+		while t0 < 8.0 and a.by_pid(pid) != null:
+			t0 += await _frame(m)
+		print("FATE at work: ", hy.died_text(hy.gone[-1]))
+		if a.by_pid(pid) != null or str(hy.gone[-1]["cause"]) != cause:
+			print("bad: dangerous work never costs anybody")
+			bad += 1
+	var sick: Agents.Unit = a.folk[a.folk.size() / 2]
+	var sick_pid := sick.pid
+	hy.doom(sick, "ill")
+	hy.doom(sick, "ill")
+	await _frame(m)
+	await _frame(m)
+	if a.by_pid(sick_pid) != null or str(hy.gone[-1]["cause"]) != "ill":
+		print("bad: somebody doomed in the middle of a step is still here after it")
+		bad += 1
+	# whoever the player walks as can die too: the walk ends and their life is told
+	var me: Agents.Unit = null
+	for c in a.folk:
+		if c.node.visible and w.can_walk(c) and c != old:
+			me = c
+			break
+	w.open(me)
+	w.walk()
+	await _frame(m)
+	told.clear()
+	hy.die(me, "raid")
+	await _frame(m)
+	print("FATE walking as somebody who dies: mode '%s', page open %s, told %s" % [w.mode, m.ui.sheet.visible, told.size()])
+	if w.mode != "" or w.who != null or not m.ui.sheet.visible or told.is_empty() or not bool(told[-1][1]):
+		print("bad: the walk goes on after whoever is walked as has died")
+		bad += 1
+	m.ui.close_sheet()
+	# an elder of a house: nobody takes their place at once
+	var elder: Agents.Unit = null
+	for c in a.kin:
+		if c.age == 2 and c.home != null:
+			elder = c
+			break
+	if elder != null:
+		var home := elder.home
+		hy.die(elder, "age")
+		a.kith.sync()
+		var again := false
+		for c in a.kin:
+			again = again or (c.age == 2 and c.home == home)
+		if a.kin.has(elder) or again or not hy.still(home, 2):
+			print("bad: an elder who dies is at once replaced")
+			bad += 1
+	# every life that is over can be told, in every language; and a save keeps them
+	var was := L.lang
+	for lang in 3:
+		L.lang = lang
+		for rec: Dictionary in hy.gone:
+			var all := hy.died_text(rec) + str(hy.told_life(rec)) + str(hy.marks_of(rec, 99)) + str(hy.turns_of(rec)) + str(hy.road_of(rec["path"], str(rec["tok"])))
+			if all.contains("hm_") or all.contains("hy_") or all.contains("{") or all.contains("%") or all.contains(":0:") or all.contains(":1:"):
+				print("bad: words missing in language %d: %s" % [lang, all.left(400)])
+				bad += 1
+				break
+		for k: String in Hayat.KEPT_LOG + ["ill", "well", "chose"]:
+			if not L.T.has("hm_" + k):
+				print("bad: the turn ", k, " has no words")
+				bad += 1
+	L.lang = 1
+	for e: Array in hy.told_life(hy.gone[0]):
+		print("FATE   ", e[1])
+	L.lang = was
+	var s1 := JSON.stringify(hy.save())
+	var n_gone := hy.gone.size()
+	hy.load_from(JSON.parse_string(s1))
+	var s2 := JSON.stringify(hy.save())
+	if s1 != s2 or hy.gone.size() != n_gone or n_gone < 5:
+		print("bad: a save does not keep the lives that are over (%d and %d letters, %d lives)" % [s1.length(), s2.length(), hy.gone.size()])
+		bad += 1
+	var e1 := JSON.stringify(ev.save())
+	ev.passed.append([g.day, "melayu", "3,4", "n:melayu:0:1"])
+	var keep: Dictionary = JSON.parse_string(JSON.stringify(ev.save()))
+	ev.load_from(keep)
+	if ev.passed.is_empty() or str(ev.passed[-1][3]) != "n:melayu:0:1":
+		print("bad: a save forgets who is to be buried")
+		bad += 1
+	ev.load_from(JSON.parse_string(e1))
+	# sixty days on, left to itself: people are born, grow up, grow old and die, and the kampung is still there
+	var day := g.day
+	var pop0 := g.pop
+	var deaths0 := int(g.stats.get("deaths", 0))
+	var most := 0
+	for k in 60:
+		g.day += 1
+		var d0 := int(g.stats.get("deaths", 0))
+		hy.new_day()
+		most = maxi(most, int(g.stats.get("deaths", 0)) - d0)
+		for q in 3:
+			await _frame(m)
+		while g.pop < mini(pop0, g.pop_cap) and g.homeless == 0:   # (newcomers take the empty beds, as they do in a day)
+			g._arrive()
+	var olds := 0
+	for c in a.folk:
+		olds += 1 if c.age == 2 else 0
+	var whole := JSON.stringify(hy.gone).length()
+	print("FATE sixty days on: pop %d -> %d, %d died (%d in the worst night), %d of the villagers are old, %d lives remembered, %d letters in a save (%d of them the lives that are over)" % [pop0, g.pop,
+		int(g.stats.get("deaths", 0)) - deaths0, most, olds, hy.gone.size(), JSON.stringify(hy.save()).length(), whole])
+	if int(g.stats.get("deaths", 0)) - deaths0 < 5 or most > Hayat.AGE_DEATHS or g.pop < pop0 - 6 or hy.gone.size() > Hayat.GONE_MAX:
+		print("bad: sixty days do not go by as they should")
+		bad += 1
+	g.day = day
+	print("FATE all well" if bad == 0 else "FATE %d things wrong" % bad)
+
 ## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
 static func check_help(m: Node) -> void:
 	var g: Game = m.game
