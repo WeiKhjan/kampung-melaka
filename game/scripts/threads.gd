@@ -481,7 +481,12 @@ func _tall(i: int, j: int) -> int:
 	var tile := g.terrain.tile(i, j)
 	if tile == Terrain.JUNGLE or (b != null and b.id in ["pokok", "pokok_hujan", "kelapa"]) or g.terrain.tall_plant(i, j):
 		return 2
-	return 1 if tile == Terrain.ROCK or (b != null and g.is_solid(t) and not FLAT.has(b.id)) else 0
+	# (the floor of a cave lies under its roof: nothing is staged there)
+	return 1 if tile == Terrain.ROCK or tile == Terrain.CAVE or (b != null and g.is_solid(t) and not FLAT.has(b.id)) else 0
+
+## Ground people can get to (in a land of rivers: by foot or by boat from the palace), and not inside a cave.
+func _open(i: int, j: int) -> bool:
+	return g.reachable(i, j) and g.terrain.tile(i, j) != Terrain.CAVE
 
 ## Is a spot behind something, as the camera sees it (from +x +z)?
 func _screened(p: Vector2) -> bool:
@@ -510,7 +515,7 @@ func shore(near: Vector2, apart := 5.0) -> Array:
 	for j in range(2, Terrain.N - 2):
 		for i in range(2, Terrain.N - 2):
 			var c := Vector2(i + 0.5, j + 0.5)
-			if not f.free_at(c) or g.occ.has(Vector2i(i, j)) or _solemn(i, j):
+			if not f.free_at(c) or g.occ.has(Vector2i(i, j)) or _solemn(i, j) or not _open(i, j):
 				continue
 			var crowded := false
 			for o: Vector2 in _shores:
@@ -519,7 +524,8 @@ func shore(near: Vector2, apart := 5.0) -> Array:
 			if crowded:
 				continue
 			for q: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
-				if g.terrain.tile(i + q.x, j + q.y) != Terrain.WATER or g.terrain.tile(i + q.x * 2, j + q.y * 2) != Terrain.WATER or g.terrain.bridge.has(Vector2i(i, j) + q):
+				if g.terrain.tile(i + q.x, j + q.y) != Terrain.WATER or g.terrain.tile(i + q.x * 2, j + q.y * 2) != Terrain.WATER or g.terrain.bridge.has(Vector2i(i, j) + q) \
+						or g.terrain.ferry.has(Vector2i(i, j) + q) or g.terrain.ferry.has(Vector2i(i, j) + q * 2):   # (not where the boats come and go)
 					continue
 				var back := c - Vector2(q) * 1.2
 				if not f.free_at(back):
@@ -550,7 +556,7 @@ func _ground(w: int, d: int, near: Vector2, reach := 12.0) -> Festival.Venue:
 		for i in n:
 			var b: Game.Bld = g.occ.get(Vector2i(i, j))
 			tall[j * n + i] = _tall(i, j)
-			bad[j * n + i] = 0 if f.free_at(Vector2(i + 0.5, j + 0.5)) and (b == null or b.id == "jalan") and tall[j * n + i] == 0 and not _solemn(i, j) else 1
+			bad[j * n + i] = 0 if f.free_at(Vector2(i + 0.5, j + 0.5)) and (b == null or b.id == "jalan") and tall[j * n + i] == 0 and not _solemn(i, j) and _open(i, j) else 1
 	var m1 := n + 1
 	var sb := PackedInt32Array()   # how many tiles above and to the left are taken / screened
 	var ss := PackedInt32Array()

@@ -229,16 +229,22 @@ func pasangan() -> Festival.Act:
 				if cs.is_empty() and not u.fem and w.fem and u.comm == w.comm and u.age == 1 and w.age == 1 and u.role == "villager" and w.role == "villager" and f.at_leisure(u) and f.at_leisure(w):
 					cs.append([u, w])
 	if cs.is_empty():
+		if f._look:
+			print("NIGHT pasangan: no couple at leisure")
 		return null
 	var man: Agents.Unit = cs[0][0]
 	var woman: Agents.Unit = cs[0][1]
 	var home := g.door(man.home) if man.home != null and g.blds.has(man.home) else f._heart()
 	var s := th.shore(home, 7.0)
 	if s.is_empty():
+		if f._look:
+			print("NIGHT pasangan: no shore")
 		return null
 	var line := _waterside(Vector2i((s[0] as Vector2).floor()), 8)
+	if f._look:
+		print("NIGHT pasangan: shore %s, %d tiles of waterside" % [str(s), line.size()])
 	if line.size() < 3:
-		return null
+		return _stand(man, woman, s)
 	var back := line.duplicate()
 	back.reverse()
 	back.remove_at(0)
@@ -260,6 +266,22 @@ func pasangan() -> Festival.Act:
 	_walked[man.pid] = g.day
 	return a
 
+## Where the bank is too crowded to walk along, the two stand at the water side by side and look at it.
+func _stand(man: Agents.Unit, woman: Agents.Unit, s: Array) -> Festival.Act:
+	var v := Festival.Venue.new()
+	v.o = (s[0] as Vector2) - Vector2(1.5, 1.5)
+	v.w = 3.0
+	v.d = 3.0
+	var d := (s[1] as Vector2).normalized()
+	var side := Vector2(-d.y, d.x)
+	var bare := {"r": "none", "l": "none", "both": "none"}
+	var a := FestActs.scene(f, v, Festival.ALL, [
+		_wm(v, (s[0] as Vector2) - side * 0.17, d + side * 0.15, "point", {"u": man, "own": true, "it": bare, "next": [["point", 3.0], ["talk", 6.0], ["look_up", 5.0], ["listen", 6.0]]}),
+		_wm(v, (s[0] as Vector2) + side * 0.17, d - side * 0.15, "look_up", {"u": woman, "own": true, "it": bare, "next": [["look_up", 5.0], ["listen", 5.0], ["laugh", 3.0], ["talk", 6.0]]})], [])
+	a.mid = Vector3((s[0] as Vector2).x, 0, (s[0] as Vector2).y)
+	_walked[man.pid] = g.day
+	return a
+
 ## The tiles along the water from one of them, as far as they go each way: up to n, in order, as a line to walk.
 func _waterside(from: Vector2i, n: int) -> PackedVector2Array:
 	var chain: Array[Vector2i] = [from]
@@ -268,14 +290,14 @@ func _waterside(from: Vector2i, n: int) -> PackedVector2Array:
 		var cur := from
 		while chain.size() < n:
 			var nxt := Vector2i(-1, -1)
-			for q: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
-				var t := cur + q
-				if seen.has(t) or not _by_water(t):
-					continue
-				if q.x != 0 and q.y != 0 and not (_dry(cur + Vector2i(q.x, 0)) or _dry(cur + Vector2i(0, q.y))):
-					continue   # no cutting a corner through water or a wall
-				nxt = t
-				break
+			for far: bool in [false, true]:   # right along the water where the bank lets one, else a step back from it
+				for q: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+					var t := cur + q
+					if nxt.x >= 0 or seen.has(t) or not _by_water(t, far):
+						continue
+					if q.x != 0 and q.y != 0 and not (_dry(cur + Vector2i(q.x, 0)) or _dry(cur + Vector2i(0, q.y))):
+						continue   # no cutting a corner through water or a wall
+					nxt = t
 			if nxt.x < 0:
 				break
 			seen[nxt] = true
@@ -290,14 +312,15 @@ func _waterside(from: Vector2i, n: int) -> PackedVector2Array:
 	return out
 
 func _dry(t: Vector2i) -> bool:
-	return t.x > 1 and t.y > 1 and t.x < Terrain.N - 2 and t.y < Terrain.N - 2 and f.free_at(Vector2(t.x + 0.5, t.y + 0.5)) and not g.occ.has(t)
+	return t.x > 1 and t.y > 1 and t.x < Terrain.N - 2 and t.y < Terrain.N - 2 and f.free_at(Vector2(t.x + 0.5, t.y + 0.5)) and not g.occ.has(t) and th._open(t.x, t.y)
 
-func _by_water(t: Vector2i) -> bool:
+func _by_water(t: Vector2i, far := false) -> bool:
 	if not _dry(t):
 		return false
-	for q: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
-		if g.terrain.tile(t.x + q.x, t.y + q.y) == Terrain.WATER and not g.terrain.bridge.has(t + q):
-			return true
+	for q: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		for k in range(1, 3 if far else 2):
+			if (q.x == 0 or q.y == 0 or far) and g.terrain.tile(t.x + q.x * k, t.y + q.y * k) == Terrain.WATER and not g.terrain.bridge.has(t + q * k):
+				return true
 	return false
 
 ## Fishing by torchlight: the fish come to the light, a second man waits with the creel, a child has been let stay up.
