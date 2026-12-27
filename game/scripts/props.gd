@@ -1421,3 +1421,78 @@ static func cave_camp(b: MB, rng: RandomNumberGenerator, m: Array) -> void:
 			b.cyl(0.02, 0.024, 0.14, cx + 0.5 + 0.12 * sin(k * 2.0) + s, -0.06, fz + 1.2 - k * 0.9, _g("6e4f34"), MB.COL, 5)
 	for e: Array in [[-0.9, 0.5], [2.6, 0.4], [0.0, 2.6]]:   # lamps for the night's work
 		pelita(b, cx + float(e[0]), fz - float(e[1]), 0.5)
+
+## A length of clipped tea hedge, lying along x: dark below, the pale flush of new leaf on top.
+static func tea(b: MB, rng: RandomNumberGenerator) -> void:
+	b.sway = 0.12
+	var pal := [_tone(_g("2c5a2a")), _tone(_g("3f7a34")), _tone(_g("7fae48"))]
+	for i in 2:
+		var cx := -0.15 + 0.3 * i + _r(rng, -0.03, 0.03)
+		_mass(b, Vector3(cx, 0.1, _r(rng, -0.02, 0.02)), Vector3(0.2, 0.105, 0.15), 15, 0.13, pal, 0.0, 0.3, rng, 5, true)
+	b.sway = 0.0
+
+## A green turtle hauled out on the sand.
+static func turtle(b: MB, rng: RandomNumberGenerator) -> void:
+	var shell := _g("5d6a44")
+	var skin := _g("7c8460")
+	_boulder(b, 0.0, 0.0, 0.0, Vector3(0.15, 0.085, 0.19), shell, rng, 0.0, 9)
+	_boulder(b, 0.0, 0.012, 0.22, Vector3(0.045, 0.05, 0.06), skin, rng, 0.0, 6)
+	for s: float in [-1.0, 1.0]:
+		b.box(0.15, 0.014, 0.06, s * 0.17, 0.004, 0.1, skin, MB.COL, Vector3(0, -s * 0.6, 0))
+		b.box(0.08, 0.012, 0.045, s * 0.13, 0.004, -0.15, skin, MB.COL, Vector3(0, s * 0.7, 0))
+	for k in 5:   # the drag marks it left coming up
+		b.box(0.22, 0.004, 0.02, _r(rng, -0.02, 0.02), 0.002, -0.3 - 0.11 * k, _g("d9caa4"), MB.COL)
+
+## What is left of a temple of old Kedah: a brick plinth, the stump of the sanctuary, the stone feet of the pillars
+## that carried a hall before it. w, d: the ground it covers; great: the chief temple, with a sanctuary to walk round.
+static func candi(b: MB, rng: RandomNumberGenerator, w: float, d: float, great := false) -> void:
+	var brick := _g("a4603c")
+	var old := _g("8c6a4e")
+	var stone := _g("8f897a")
+	var moss := _g("6f8f3f")
+	var course := func(bw: float, bd: float, y: float, h: float, cx: float, cz: float) -> void:
+		# one course of the platform, laid of blocks so that the edge is not a ruled line
+		var n := maxi(2, int(round(bw / 0.42)))
+		var m := maxi(2, int(round(bd / 0.42)))
+		for i in n:
+			for j in m:
+				if i > 0 and i < n - 1 and j > 0 and j < m - 1:
+					continue
+				var c: Color = brick.lerp(old, rng.randf()).darkened(rng.randf() * 0.12).lerp(moss, 0.35 if rng.randf() < 0.14 else 0.0)
+				b.box(bw / n * 0.98, h * _r(rng, 0.86, 1.04), bd / m * 0.98, cx - bw * 0.5 + (i + 0.5) * bw / n, y, cz - bd * 0.5 + (j + 0.5) * bd / m, c, MB.STONE)
+		b.box(bw - bw / n * 1.6, h * 0.9, bd - bd / m * 1.6, cx, y, cz, old.darkened(0.08), MB.STONE)
+	course.call(w, d, 0.0, 0.16, 0.0, 0.0)
+	course.call(w - 0.36, d - 0.36, 0.16, 0.14, 0.0, 0.0)
+	# the sanctuary at the back: walls broken off at different heights, a doorway to the front
+	var sw := minf(w - 0.9, 1.5)
+	var sz := -d * 0.5 + 0.5 + sw * 0.5
+	course.call(sw + 0.3, sw + 0.3, 0.3, 0.12, 0.0, sz)
+	var t := 0.2
+	for e: Array in [[-1, 0, 0.62], [1, 0, 0.44], [0, -1, 0.8]]:
+		var along: bool = int(e[0]) == 0
+		var hgt: float = float(e[2]) * (1.25 if great else 1.0)
+		for k in 3:
+			var o := (k - 1) * (sw - t) / 3.0
+			var c: Color = brick.lerp(old, rng.randf()).darkened(rng.randf() * 0.1)
+			b.box(((sw - t) / 3.0 if along else t) * 0.98, hgt * _r(rng, 0.6, 1.0), (t if along else (sw - t) / 3.0) * 0.98,
+				(o if along else float(e[0]) * (sw - t) * 0.5), 0.42, sz + (float(e[1]) * (sw - t) * 0.5 if along else o), c, MB.STONE)
+	for s: float in [-1.0, 1.0]:   # the door jambs
+		b.box(sw * 0.26, 0.5 * _r(rng, 0.7, 1.0), t, s * sw * 0.36, 0.42, sz + (sw - t) * 0.5, brick.lerp(old, 0.5), MB.STONE)
+	b.box(0.3, 0.1, 0.3, 0.0, 0.42, sz, stone, MB.STONE)                       # the pedestal that held the image
+	b.cyl(0.07, 0.09, 0.1, 0.0, 0.52, sz, stone.darkened(0.1), MB.STONE, 8)
+	# the hall in front: stone feet in two rows, a few of them fallen; steps down to the ground
+	var hz := sz + sw * 0.5 + 0.45
+	var rows := int((d * 0.5 - 0.3 - hz) / 0.5) + 1
+	for k in maxi(rows, 0):
+		for s: float in [-1.0, 1.0]:
+			var c: Color = stone.darkened(rng.randf() * 0.12).lerp(moss, 0.3 if rng.randf() < 0.3 else 0.0)
+			if rng.randf() < 0.2:
+				b.box(0.16, 0.14, 0.3, s * (sw * 0.42 + _r(rng, 0.1, 0.3)), 0.3, hz + k * 0.5 + 0.1, c, MB.STONE, Vector3(0, _r(rng, 0, PI), 0))
+			else:
+				b.box(0.2, 0.1, 0.2, s * sw * 0.42, 0.3, hz + k * 0.5, c, MB.STONE)
+				b.cyl(0.06, 0.075, 0.12 + 0.2 * rng.randf(), s * sw * 0.42, 0.4, hz + k * 0.5, c.darkened(0.06), MB.STONE, 8)
+	for k in 2:
+		b.box(0.7, 0.1, 0.2, 0.0, 0.1 * (1 - k), d * 0.5 - 0.06 + 0.14 * k, old.lerp(stone, 0.4), MB.STONE)
+	for k in (7 if great else 4):   # blocks that have rolled off into the grass
+		var a := _r(rng, 0, TAU)
+		b.box(_r(rng, 0.12, 0.22), _r(rng, 0.08, 0.13), _r(rng, 0.12, 0.2), cos(a) * (w * 0.5 + _r(rng, 0.0, 0.22)), -0.01, sin(a) * (d * 0.5 + _r(rng, 0.0, 0.22)), brick.lerp(old, rng.randf()).lerp(moss, 0.25), MB.STONE, Vector3(0, a, _r(rng, -0.2, 0.2)))

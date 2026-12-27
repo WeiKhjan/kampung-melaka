@@ -116,7 +116,13 @@ func _run() -> void:
 			print("== %s (zoom 6; s surf, ~ open sea, r river, b brook, F falls, o pond, j forest edge, f deep forest, l grove, . meadow)" % name_)
 			for r: String in rows:
 				print("   ", r)
+		var deepest := 0.0   # how far into the great forest one can get here
+		for j in Terrain.N:
+			for i in Terrain.N:
+				deepest = maxf(deepest, Terrain.forest(i + 0.5, j + 0.5, true))
 		for n: String in ["amb_sea", "amb_swell", "amb_jungle", "amb_forest", "amb_meadow"]:
+			if n == "amb_forest" and deepest < 4.0:
+				continue   # (an island of sand and palms has no deep forest to hear)
 			_check(seen.has(n), "%s: nowhere is %s the thing heard" % [name_, n])
 		# on the sand, close: the surf leads, and it is strong
 		var mid := 24.0 if site != 2 else 26.0
@@ -130,10 +136,10 @@ func _run() -> void:
 		var out := _at(mid, Terrain.N - 2.0, 6.0)
 		_check(_top(out, PLACES) == "amb_swell", "%s: out at sea the swell should lead (%s)" % [name_, _top(out, PLACES)])
 		if not Terrain._riv.is_empty():
-			var z := 20.0
+			var z := maxf(20.0, float(Terrain.site()["z0"]) + 8.0)   # (a river out of a lake begins further south)
 			var bank := _at(Terrain.river_x(z) + float(Terrain.site()["half"]) + 0.5, z, 5.0)
 			_check(_top(bank, PLACES) in ["amb_river", "amb_stream"] and maxf(float(bank["amb_river"]), float(bank["amb_stream"])) > 0.6, "%s: the river bank should sound of the river (%s)" % [name_, _top(bank, PLACES)])
-			var inland := _at(Terrain.river_x(z) + 16.0, z, 5.0)
+			var inland := _at(Terrain.river_x(z) + (16.0 if Terrain.river_x(z) < Terrain.N * 0.5 else -16.0), z, 5.0)
 			_check(float(inland["amb_river"]) + float(inland["amb_stream"]) < 0.05, "%s: sixteen tiles from the river, close up, it should not be heard" % name_)
 		if Terrain.fall_at().x > 0.0:
 			var f := Terrain.fall_at()
