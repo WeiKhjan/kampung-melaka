@@ -141,6 +141,7 @@ func _process(dt: float) -> void:
 	_leaves.emitting = day > 0.3
 	_leaves.position = Vector3(c.x - 1.5, 2.6, c.z)
 	_fly(dt, fair)
+	_bat_flight(dt)
 	_scan -= dt
 	if _scan <= 0.0:
 		_scan = 0.5
@@ -379,6 +380,60 @@ func _fly(dt: float, fair: bool) -> void:
 			if k >= 1.0:
 				_go[f] = -_rng.randf_range(25.0, 70.0)
 				_flocks[f].visible = false
+
+# ---------- the bats of Gua Niah ----------
+
+const BATS := 60
+const BAT_FLIGHT := 34.0   # seconds the ribbon of them takes to pass
+var _bats: MultiMeshInstance3D
+var _bat_t := -1.0         # how far this evening's flight has got (0..1); -1 before it, 2 after it
+
+## At dusk the bats leave the Great Cave: a long wavering ribbon of them out of its mouth, over the meadow and away to sea.
+## (Only at Gua Niah; not in the rain.)
+func _bat_flight(dt: float) -> void:
+	if Terrain.site_id != 5:
+		if _bats != null:
+			_bats.visible = false
+		return
+	if _bats == null:
+		_bats = _swarm(Flight.mesh(Flight.Species.KITE, 0.17, _wing), BATS)
+		for k in BATS:
+			_bats.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO))
+			_bats.multimesh.set_instance_color(k, Color(0.1, 0.09, 0.11))
+			_bats.multimesh.set_instance_custom_data(k, Color(_rng.randf(), 1.05 + 0.2 * _rng.randf(), 0.0, 0.1))   # quick beats, hardly a glide
+		_bats.custom_aabb = AABB(Vector3(-20, 0, -5), Vector3(70, 20, 80))
+		_bats.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_bats)
+	var evening := sky.t > 0.44 and sky.t < 0.6
+	if _bat_t < 0.0:
+		if evening and not sky.raining:
+			_bat_t = 0.0
+	elif _bat_t >= 1.0:
+		_bats.visible = false
+		if not evening:
+			_bat_t = -1.0
+		return
+	if _bat_t < 0.0:
+		_bats.visible = false
+		return
+	_bat_t += dt / BAT_FLIGHT
+	_bats.visible = true
+	var m: Array = Terrain.MOUTHS[0]
+	var from := Vector3(m[0], float(m[2]) * 0.45, float(m[4]) - 1.6)        # inside the mouth, under its arch
+	var over := Vector3(float(m[0]) - 2.0, float(m[2]) + 1.2, float(m[4]) + 9.0)   # up over the meadow
+	var away := Vector3(float(m[0]) - 20.0, 9.5, Terrain.N + 14.0)          # and out over the sea
+	for k in BATS:
+		var q := _bat_t * 1.6 - 0.6 * k / float(BATS)   # each sets off a little after the one before
+		if q <= 0.0 or q >= 1.0:
+			_bats.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), from))
+			continue
+		var h := float(hash(k * 31 + 5) % 1000) / 1000.0
+		var sway := Vector3(sin(q * 23.0 + h * 40.0) * (0.3 + 1.1 * q), cos(q * 31.0 + h * 17.0) * (0.2 + 0.5 * q), sin(q * 17.0 + h * 9.0) * 0.5)
+		var p := from.lerp(over, q).lerp(over.lerp(away, q), q) + sway * smoothstep(0.0, 0.12, q)
+		var q2 := q + 0.01
+		var ahead := from.lerp(over, q2).lerp(over.lerp(away, q2), q2) - from.lerp(over, q).lerp(over.lerp(away, q), q)
+		var grow := smoothstep(0.0, 0.04, q) * smoothstep(1.0, 0.93, q)
+		_bats.multimesh.set_instance_transform(k, Transform3D(Basis.looking_at(-ahead.normalized(), Vector3.UP).scaled(Vector3.ONE * grow), p))
 
 ## Butterflies loop round patches of grass near the forest edge and the river.
 func _make_butterflies(terrain: Terrain) -> void:

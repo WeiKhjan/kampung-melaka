@@ -28,6 +28,11 @@ static func _th(k: int) -> Color:
 	return Color(0.53, 0.46, 0.34) if k == 0 else Color(0.64, 0.54, 0.37)
 
 static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
+	# Placement supplies a variant for every building. Only these builders use it.
+	if id == "kubur":
+		variant %= 2
+	elif variant != 0 and id != "rumah" and id != "door_leaf" and not ModelsDecor.CATALOGUE.has(id):
+		variant = 0
 	var key := "%s:%d:%d" % [id, lvl, variant]
 	if _cache.has(key):
 		return _cache[key]
@@ -44,6 +49,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"sawah": _sawah(b)
 		"balak": _balak(b)
 		"jeti": _jeti(b)
+		"pangkalan": _pangkalan(b)
 		"pemburu": _pemburu(b)
 		"kandang": _kandang(b)
 		"kebun": _kebun(b, rng)
@@ -110,7 +116,13 @@ static func _window(b: MB, x: float, y: float, z: float, w: float, h: float, fac
 	b.box(w + 0.1, 0.022, 0.05, 0, -0.022, 0.022, WD, MB.WOOD)
 	b.box(w + 0.07, 0.022, 0.036, 0, h, 0.018, WD, MB.WOOD)
 	for s: float in [-1.0, 1.0]:
-		b.box(w * 0.46, h, 0.018, s * (w * 0.5 + w * 0.2), 0.0, 0.02 + w * 0.12, leaf, MB.WOOD, Vector3(0, -s * 0.52, 0))
+		var frame := _h_in(b, s * w * 0.7, 0, 0.02 + w * 0.12, -s * 0.52)
+		b.box(w * 0.46, h, 0.018, 0, 0, 0, leaf, MB.WOOD)
+		# Recessed panels and sunlit rails on the outward face of each shutter.
+		_h_card(b, w * 0.34, h * 0.8, 0, h * 0.1, 0.011, leaf.darkened(0.24), MB.WOOD, 1.0, 0.24)
+		for rail in [0.1, 0.48, 0.86]:
+			_h_card(b, w * 0.36, h * 0.055, 0, h * rail, 0.013, leaf.lerp(WL, 0.32), MB.WOOD, 1.0, 0.35)
+		b.base = frame
 	b.base = old
 
 static func _stairs(b: MB, x: float, z: float, w: float, top: float, steps: int, tiled := true) -> void:
@@ -229,11 +241,16 @@ static func _h_card(b: MB, w: float, h: float, x: float, y: float, z: float, col
 	var i0 := s.v.size()
 	var nn := (b.base.basis * Vector3(0, 0, 1)).normalized()
 	var m2 := Vector2(mat, 0)
+	# Window cards use pane-relative coordinates and a seed stable in model space.
+	var pane := mat == MB.GLOW and col == LAMPC
+	if pane:
+		m2.y = 1.0 + float(hash(b.base * Vector3(x, y, z)) & 255) / 256.0
+	var size := Vector2.ONE if pane else Vector2(w, h) * uvs
 	for p: Vector2 in [Vector2(-0.5, 0), Vector2(0.5, 0), Vector2(0.5, 1), Vector2(-0.5, 1)]:
 		s.v.append(b.base * Vector3(x + p.x * w, y + p.y * h, z))
 		s.n.append(nn)
 		s.c.append(b._shaded(col, 1.0 - shade * (1.0 - p.y)))
-		s.uv.append(Vector2((p.x + 0.5) * w, p.y * h) * uvs); s.uv2.append(m2)
+		s.uv.append(Vector2(p.x + 0.5, p.y) * size); s.uv2.append(m2)
 	b._face(s, i0, i0 + 1, i0 + 2)
 	b._face(s, i0, i0 + 2, i0 + 3)
 
@@ -540,7 +557,7 @@ static func _door_leaf(b: MB, lvl: int, variant: int) -> void:
 	b.box(w, DOOR_H * 0.96, 0.016, w * 0.5, 0.0, 0.0, paint, MB.WOOD)
 	for y: float in [0.06, 0.2]:
 		b.box(w, 0.022, 0.022, w * 0.5, y, 0.0, paint.darkened(0.3), MB.WOOD)
-	b.box(0.012, 0.03, 0.03, w - 0.014, 0.15, 0.0, Color(0.78, 0.62, 0.3), MB.WOOD)
+	b.box(0.012, 0.03, 0.03, w - 0.014, 0.15, 0.0, Color(0.78, 0.62, 0.3), MB.GOLD if lvl > 1 else MB.WOOD)
 
 static func _rumah(b: MB, lvl: int, variant: int, rng: RandomNumberGenerator) -> void:
 	# Family house. Variants: 0 long roof with a gabled porch (anjung); 1 hip roof (limas) behind a wide verandah;
@@ -673,7 +690,8 @@ static func _rumah(b: MB, lvl: int, variant: int, rng: RandomNumberGenerator) ->
 	b.at(0.26, 0, 1.72, rng.randf() * 6.0, 0.72)
 	Props.banana(b, rng)
 	b.at(1.5 if v != 1 else 0.75, 0, 1.78, 0, 0.62)
-	Props.bush(b, rng, Color(0.88, 0.25, 0.2))
+	var blossom: Color = [Color(0.88, 0.25, 0.2), Color(1.0, 0.73, 0.17), Color(0.94, 0.42, 0.61)][v]
+	Props.bush(b, rng, blossom)
 	b.reset()
 
 static func _sawah(b: MB) -> void:
@@ -943,6 +961,77 @@ static func _balak(b: MB) -> void:
 		_w_bar(b, Vector3(1.74, 1.32, 0.98), Vector3(1.74, 0.86, 0.98), 0.007, W_ROPE, 3, -1.0, MB.COL)
 		_w_log(b, Vector3(1.74, 0.8, 0.62), Vector3(1.74, 0.8, 1.32), 0.06)
 		Props.banner(b, 1.93, 0.12, 1.2, Color(0.3, 0.55, 0.34))
+
+## boats: a boat landing. The water lies toward +z. People walk straight across it to the boats, so the ground is kept free
+## down the middle of each tile: an open waiting shed over the way on the left, the goods and the sign at the right edge, and
+## a broad plank pier out over the water with the sampans made fast along its sides.
+static func _pangkalan(b: MB) -> void:
+	var plank := Color(0.62, 0.48, 0.32)
+	# the waiting shed: four posts, an attap roof, a bench along the two outer sides
+	for x: float in [0.09, 0.93]:
+		for z: float in [0.09, 0.93]:
+			_h_col(b, x, 0, z, 0.66, WD.lightened(0.08), 0.026, WL)
+	for x: float in [0.09, 0.93]:
+		_w_bar(b, Vector3(x, 0.64, 0.05), Vector3(x, 0.64, 0.97), 0.02, WM)
+	for z: float in [0.09, 0.93]:
+		_w_bar(b, Vector3(0.05, 0.66, z), Vector3(0.97, 0.66, z), 0.02, WM)
+	_h_limas(b, 1.14, 0.34, 1.14, 0.51, 0.68, 0.51, _th(0), 0.3, {"flare": 0.05})
+	b.box(0.13, 0.025, 0.7, 0.17, 0.15, 0.51, WL, MB.WOOD)
+	for z: float in [0.22, 0.8]:
+		b.box(0.1, 0.15, 0.035, 0.17, 0, z, WM, MB.WOOD)
+	b.box(0.5, 0.025, 0.13, 0.52, 0.15, 0.16, WL, MB.WOOD)
+	for x: float in [0.32, 0.72]:
+		b.box(0.035, 0.15, 0.1, x, 0, 0.16, WM, MB.WOOD)
+	_w_lantern(b, 0.51, 0.6, 0.93, 0.04, Color(1.0, 0.7, 0.3))
+	# what waits to be taken across: crates, sacks, a cask and a bundle of cane at the right edge
+	Props.crate(b, 1.82, 0, 0.2, 0.22)
+	Props.crate(b, 1.84, 0.22, 0.22, 0.17, Color(0.56, 0.44, 0.3))
+	Props.crate(b, 1.83, 0, 0.47, 0.19, Color(0.66, 0.5, 0.31))
+	Props.sack(b, 1.82, 0, 0.72)
+	Props.sack(b, 1.86, 0, 0.93, Color(0.72, 0.66, 0.5))
+	Props.sack(b, 1.83, 0.14, 0.82, Color(0.8, 0.73, 0.56))
+	Props.barrel(b, 1.84, 0, 1.16)
+	for k in 4:
+		_w_bar(b, Vector3(1.56 + 0.035 * k, 0.02 + 0.02 * (k % 2), 0.1), Vector3(1.6 + 0.03 * k, 0.03 + 0.02 * (k % 2), 0.72), 0.012, BAMBOO, 4, -1.0, MB.COL)
+	# the sign of the landing: a painted board with a little boat on it, on two posts, and a pennant on a tall cane
+	for x: float in [1.12, 1.52]:
+		_w_bar(b, Vector3(x, 0, 0.07), Vector3(x, 0.62, 0.07), 0.016, WD, 5)
+	b.box(0.5, 0.17, 0.022, 1.32, 0.42, 0.07, Color(0.2, 0.46, 0.5), MB.WOOD)
+	b.box(0.54, 0.02, 0.03, 1.32, 0.59, 0.07, WL, MB.WOOD)
+	_w_poly(b, PackedVector3Array([Vector3(1.16, 0.515, 0.084), Vector3(1.24, 0.46, 0.084), Vector3(1.4, 0.46, 0.084), Vector3(1.48, 0.515, 0.084)]), Color(0.95, 0.85, 0.5), MB.LEAF, Vector3(0, 0, 1))
+	_w_bar(b, Vector3(1.32, 0.515, 0.084), Vector3(1.32, 0.57, 0.084), 0.005, Color(0.95, 0.85, 0.5), 3, -1.0, MB.COL)
+	_w_bar(b, Vector3(1.93, 0, 1.36), Vector3(1.95, 1.22, 1.36), 0.014, BAMBOO, 5, 0.008, MB.COL)
+	_w_poly(b, PackedVector3Array([Vector3(1.95, 1.2, 1.36), Vector3(1.95, 1.04, 1.36), Vector3(1.95, 1.1, 1.7)]), RED, MB.LEAF, Vector3(1, 0, 0))
+	_w_poly(b, PackedVector3Array([Vector3(1.95, 1.02, 1.36), Vector3(1.95, 0.9, 1.36), Vector3(1.95, 0.95, 1.6)]), Color(0.95, 0.8, 0.25), MB.LEAF, Vector3(1, 0, 0))
+	# trodden sand down to the water, then the pier: boards on kelong piles, a step up from the bank
+	b.box(1.5, 0.05, 0.14, 1.0, 0.0, 1.26, plank.darkened(0.12), MB.WOOD, Vector3(0.0, 0.0, 0.0))
+	_w_planks(b, 0.14, 1.86, 1.33, 2.93, 0.12, 13, true, plank, 0.035, 0.05)
+	for s: float in [0.2, 1.0, 1.8]:
+		b.box(0.05, 0.05, 1.56, s, 0.036, 2.13, WD, MB.WOOD)
+	for k in 5:
+		var z := 1.4 + k * 0.375
+		for x: float in [0.11, 1.89]:
+			_w_pile(b, x, z, -0.6, 0.12 + ([0.34, 0.1, 0.4, 0.12, 0.46][k] if x < 1.0 else [0.12, 0.38, 0.1, 0.42, 0.44][k]), 0.034, k % 2 == (0 if x < 1.0 else 1))
+	_w_pile(b, 1.0, 2.94, -0.6, 0.1, 0.03)
+	for x: float in [0.11, 1.89]:   # a rail along each side, as far as where the boats lie
+		_w_bar(b, Vector3(x, 0.4, 1.4), Vector3(x, 0.4, 2.15), 0.014, WL, 4)
+	# lamps at the head, a coil of rope, a spare pole and paddles
+	_w_lantern(b, 0.11, 0.62, 2.9, 0.042, Color(1.0, 0.7, 0.3))
+	_w_lantern(b, 1.89, 0.6, 2.9, 0.042, Color(1.0, 0.7, 0.3))
+	_w_coil(b, 0.3, 0.125, 2.78, 0.07)
+	_w_bar(b, Vector3(1.78, 0.13, 1.5), Vector3(1.74, 0.14, 2.6), 0.011, BAMBOO, 4, 0.007, MB.COL)
+	_w_oar(b, Vector3(0.22, 0.13, 1.5), Vector3(0.14, 0.48, 1.42))
+	# the sampans, made fast along both sides
+	b.at(-0.22, -0.1, 2.5, 0.06)
+	_w_boat(b, Color(0.5, 0.34, 0.22), Color(0.86, 0.72, 0.3), 0.95, 0.32)
+	b.reset()
+	b.at(2.22, -0.1, 2.42, -0.05)
+	_w_boat(b, Color(0.22, 0.46, 0.5), Color(0.92, 0.84, 0.6), 0.9, 0.3)
+	b.reset()
+	_w_rope(b, Vector3(0.11, 0.4, 2.52), Vector3(-0.2, 0.06, 2.9), 0.05)
+	_w_rope(b, Vector3(1.89, 0.4, 2.52), Vector3(2.2, 0.06, 2.84), 0.05)
+	for k in 5:
+		_w_blades(b, [0.06, 1.95, 0.08, 1.4, 1.02][k], 0, [1.15, 1.2, 0.5, 1.12, 1.12][k], 5, 0.14, k + 140)
 
 static func _jeti(b: MB) -> void:
 	# fisherman's hut on the shore; the water lies toward +z
@@ -3174,6 +3263,8 @@ static func _w_log(b: MB, p0: Vector3, p1: Vector3, r: float, bark := W_BARK, wo
 		var rr := r * (0.94 if e == 0 else 1.0)
 		_w_disc(b, p, dd, rr, wood.darkened(0.12), MB.COL, 7)
 		_w_disc(b, p + dd * 0.004, dd, rr * 0.8, wood.lightened(0.16), MB.COL, 7)
+		if r < 0.05:
+			continue
 		_w_disc(b, p + dd * 0.008, dd, rr * 0.5, wood.darkened(0.04), MB.COL, 6)
 		_w_disc(b, p + dd * 0.012, dd, rr * 0.34, wood.lightened(0.12), MB.COL, 6)
 

@@ -26,7 +26,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 
 **甘榜马来西亚**是一款以十五世纪马六甲王朝为背景的休闲养成游戏：耕田、打猎、盖房子，看着甘榜一点点热闹起来。
 
-- **五个落脚点**：马六甲河口、京那巴鲁山、浮罗交怡、国家公园、拉让江，各有地形和资源。
+- **七个落脚点**：马六甲河口、京那巴鲁山、浮罗交怡、国家公园、拉让江、尼亚石洞（可以走进去的石灰岩大洞，黄昏时蝙蝠成群飞出）和京那巴当岸河（河网水乡，没有桥，要建渡口坐舢板过河），各有地形和资源。在一张十五世纪航海图风格的马来西亚地图上挑选：指到哪里，哪里的介绍就弹出来。
 - **五个族群**：马来人、华人、印度人、卡达山杜顺人、伊班人，各有礼拜场所和自己的建筑（清真寺、庙宇、兴都庙、丰收节祭场、达雅节祭场、长屋、峇峇娘惹店屋、仄迪商行……）。
 - **工人看得见**：把村民派到建筑里，他们就在那里干活——插秧、撒网、淘锡、打克里斯剑、甩印度煎饼、拉茶；没原料时在店里拍苍蝇。天黑回家睡觉。
 - **生产链**：稻米、辣椒、鱼肉送到仓库，再送到小食摊做成饭菜；锡矿做成克里斯剑；香料做成药；货物都要靠人挑、靠路送。
@@ -54,7 +54,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 
 **Kampung Malaysia** is a leisure village-raising game set in the 15th-century Malacca Sultanate: farm, hunt, build, and watch the kampung come alive.
 
-- **Five places to settle:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara and Batang Rajang, each with its own land and resources.
+- **Seven places to settle:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara, Batang Rajang, Gua Niah (a limestone wall with a Great Cave you can walk into; bats pour out at dusk) and Sungai Kinabatangan (a land of rivers with no bridges, where the far banks are reached from Boat Landing to Boat Landing by sampan), each with its own land and resources. You choose on a chart of Malaysia drawn like a 15th-century sea chart: point at a place and its card pops out.
 - **Five communities:** Malay, Chinese, Indian, Kadazan-Dusun and Iban, each with a place of worship and buildings of its own (mosque, temples, Kaamatan and Gawai grounds, longhouse, Baba Nyonya shophouse, Chitty house and more).
 - **Workers you can see:** villagers you assign really work there — planting rice, casting nets, panning tin, forging keris, flipping roti, pulling tea — and swat flies when the shop has nothing to cook. At night they go home to sleep.
 - **Production chains:** rice, chilli, fish and meat go to the stores and on to the warung to become meals; tin becomes keris; spice becomes medicine. Everything is carried by people along the roads you lay.
@@ -82,7 +82,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 
 **Kampung Malaysia** ialah permainan santai membina kampung berlatarkan Kesultanan Melaka abad ke-15: bertani, memburu, membina, dan melihat kampung menjadi meriah.
 
-- **Lima tapak:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara dan Batang Rajang, masing-masing dengan bentuk muka bumi dan sumbernya.
+- **Tujuh tapak:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara, Batang Rajang, Gua Niah (tebing batu kapur dengan Gua Besar yang boleh dimasuki; kelawar keluar berpusu-pusu waktu senja) dan Sungai Kinabatangan (negeri sungai tanpa jambatan: tebing seberang dicapai dengan sampan dari Pangkalan Perahu ke Pangkalan Perahu), masing-masing dengan bentuk muka bumi dan sumbernya. Tapak dipilih pada carta Malaysia yang dilukis seperti carta pelayaran abad ke-15: tuding pada satu tempat dan kadnya muncul.
 - **Lima kaum:** Melayu, Cina, India, Kadazan-Dusun dan Iban, masing-masing dengan rumah ibadat dan bangunan sendiri (masjid, tokong, kuil, tapak Kaamatan dan Gawai, rumah panjang, rumah kedai Baba Nyonya, rumah Chetti dan lain-lain).
 - **Pekerja yang kelihatan:** penduduk yang ditugaskan benar-benar bekerja — menanam padi, menebar jala, mendulang timah, menempa keris, menebar roti, menarik teh — dan menepuk lalat apabila kedai kehabisan bahan. Malam, mereka pulang tidur.
 - **Rantaian pengeluaran:** padi, cili, ikan dan daging dihantar ke gudang lalu ke warung untuk dimasak; timah menjadi keris; rempah menjadi ubat. Semuanya dipikul orang melalui jalan yang anda bina.
@@ -127,6 +127,7 @@ While the repository is private, the download links work only when signed in to 
 
 ```bash
 godot --path game                                    # run
+godot --headless --path game --script ../tools/test_models.gd    # check procedural meshes, variants and character rigs
 godot --headless --path game -- --fresh --bot=2400 --speed=20     # let the built-in auto-player play 40 game minutes
 godot --path game -- --fresh --demo=city --t=0.3 --shot=/tmp/city.png --wait=8   # a picture of the test city (needs a display, e.g. xvfb-run)
 ```
@@ -155,7 +156,7 @@ game/
   assets/audio   music and sounds (made by tools/make_audio.py)
   assets/fonts   interface font (a subset of LXGW WenKai, rebuilt by tools/make_font.py)
 cloud/           Cloudflare Worker for hosting the browser version with saves
-tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, test_saves.gd, test_weather.gd
+tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, test_saves.gd, test_weather.gd, test_boats.gd
 ```
 
 ## Credits

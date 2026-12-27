@@ -82,6 +82,8 @@ class Unit:
 	var fl_till := -1.0
 	var near := false         # close to the camera while it is zoomed in: gets sounds, glances and sidesteps
 	var seen := true         # somewhere in the picture
+	var afloat := false       # boats: in a sampan on a lane between two landings (a beast: swimming there)
+	var worn_f := false
 	var sph := -1.0           # phase of the animation when last seen (for its sounds)
 	var worn := ""            # what the hands were last dressed for
 	var worn_b: Life.Beat
@@ -155,6 +157,7 @@ var clock := 0.0         # one time for everybody: pairs and groups move to it
 var _near_r := -1.0      # squared radius around the camera's target in which people are drawn with all the trimmings
 var _near_at := Vector2.ZERO
 var _crowd: Array[Unit] = []
+var _foot_shade: MultiMeshInstance3D
 var _everyone: Array = [folk, clergy, guards, heroes, kin]
 var off_hours := false   # true in the evening and at night: nobody is at work
 var _cargo := {}
@@ -182,6 +185,9 @@ func foe_at() -> Vector3:
 	return Vector3.INF
 
 func clear_all() -> void:
+	_crowd.clear()
+	if _foot_shade != null:
+		_foot_shade.hide()
 	for l: Array in [folk, guards, heroes, beasts, foes, clergy, kin]:
 		for u: Unit in l:
 			u.gone = true
@@ -250,7 +256,7 @@ func _place(u: Unit) -> void:
 		u.gy = ground_y(u.pos)
 		u.gy_pos = u.pos
 		u.gy_till = clock + LOOK_AGAIN
-	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl, u.pos.y + u.off.y)
+	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y)
 	if u.node.position != p:
 		u.node.position = p
 
@@ -309,6 +315,8 @@ func indoors(b: Game.Bld, from: Vector2, to: Vector2) -> PackedVector2Array:   #
 func ground_y(p: Vector2) -> float:   # stand
 	var y := g.terrain.walk_y(p.x, p.y)
 	if y < -0.005:
+		if y == Terrain.BOAT_Y and pier_at(p) == null:
+			return y   # boats: on the water between two landings
 		var b: Game.Bld = g.occ.get(_tile(p))   # (a yard laid out over the edge of a stream)
 		if (b != null and b.id != "jalan") or pier_at(p) != null:
 			return 0.0
@@ -725,7 +733,7 @@ func clear_spot(p: Vector2, wide := 5, far := 26) -> Vector2:   # stand
 ## Room for a person at this point of open ground: no trunk, stone, post, step or eave of any building round about.
 func _room_at(p: Vector2, wide := 5) -> bool:   # stand
 	var t := _tile(p)
-	if g.grid.is_point_solid(t) or not g.terrain.bars(p, 0.15).is_empty() or (Terrain.water_dist(p.x, p.y) < 0.12 and not g.terrain.bridge.has(t)):
+	if g.grid.is_point_solid(t) or not g.terrain.bars(p, 0.15).is_empty() or (Terrain.water_dist(p.x, p.y) < 0.12 and not g.terrain.bridge.has(t) and not g.terrain.ferry.has(t)):
 		return false
 	var on: Game.Bld = g.occ.get(t)
 	if on != null and on.id != "jalan" and on.id != "sawah" and not D.flat(on.id):
@@ -1030,6 +1038,49 @@ func _tick(dt: float) -> void:
 	_ship(dt)
 	if kancil:
 		_kancil(dt)
+	if Prefs.low and not HEADLESS and rig != null and rig.cam != null and rig.zoom < CamRig.FAR:
+		_ground_people()
+	elif _foot_shade != null:
+		_foot_shade.hide()
+
+## Saver turns the sun's shadows off. Reuse the building contact shader in one
+## batch for nearby feet, after people have moved and stepped onto their floors.
+func _ground_people() -> void:
+	if _foot_shade == null:
+		var mat := ShaderMaterial.new()
+		mat.shader = Game._contact_shader()
+		mat.set_shader_parameter("half_size", Vector2(0.25, 0.25))
+		mat.render_priority = -1
+		var patch := PlaneMesh.new()
+		patch.size = Vector2(0.6, 0.5)
+		patch.material = mat
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = patch
+		batch.instance_count = MAX_FOLK
+		_foot_shade = MultiMeshInstance3D.new()
+		_foot_shade.multimesh = batch
+		_foot_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_foot_shade)
+	var mm := _foot_shade.multimesh
+	var fade := 1.0 - smoothstep(8.0, CamRig.FAR, rig.zoom)
+	var count := 0
+	# The camera sees beyond the social circle at the top and bottom of a tall screen.
+	for group: Array[Unit] in _everyone:
+		for u in group:
+			if not u.seen or u.gone or u.dead or u.lying or not u.node.visible or u.node.get_parent() != self:
+				continue
+			var p := u.node.position
+			p.y += 0.018
+			var size := u.node.scale.x * fade
+			mm.set_instance_transform(count, Transform3D(Basis.from_scale(Vector3(size, 1.0, size)), p))
+			count += 1
+			if count == mm.instance_count:
+				break
+		if count == mm.instance_count:
+			break
+	mm.visible_instance_count = count
+	_foot_shade.visible = count > 0
 
 ## Who is close enough to the camera to deserve the finer things: sounds, glances, stepping aside.
 func _survey(dt: float) -> void:
@@ -1209,6 +1260,7 @@ func _animate(u: Unit, dt: float) -> void:
 		if u.pi < u.path.size() and not u.dead:
 			moving = u.speed
 		Chars.pose_animal(u.node, moving, u.at)
+		u.afloat = not g.terrain.ferry.is_empty() and _afloat(u)   # boats: a beast swims across
 	else:
 		var up := _floor(u) if (u.director == null or u.director == g.works) and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
 		if u.shrink != 1.0 and not (u.state == "enter" or u.state == "exit"):
@@ -1224,6 +1276,9 @@ func _animate(u: Unit, dt: float) -> void:
 				u.anim = "wade"   # through the flood water
 			if u.tipsy > 0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk"):   # tavern
 				u.anim = "tipsy_walk"
+			u.afloat = not g.terrain.ferry.is_empty() and _afloat(u)   # boats
+			if u.afloat:
+				u.anim = "pole_boat" if u.vel > 0.05 or u.pi < u.path.size() else "idle"
 			_dress(u)
 			Chars.pose(u.node, u.anim, clock if u.clocked else u.at)
 			if u.near:
@@ -1236,8 +1291,9 @@ func _dress(u: Unit) -> void:
 	if u.role != "villager" and u.role != "clergy" and u.role != "kin":
 		return
 	var b := u.beat if u.state in BEATING else null
-	if u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t:
+	if u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t and u.afloat == u.worn_f:
 		return
+	u.worn_f = u.afloat   # boats
 	u.worn_t = u.tipsy   # tavern
 	u.worn = u.anim
 	u.worn_b = b
@@ -1273,9 +1329,28 @@ func _dress(u: Unit) -> void:
 	Chars.set_item(n, "both", both)
 	Chars.set_item(n, "head", head)
 	Chars.set_item(n, "shoulder", shoulder)
-	Chars.set_item(n, "prop", "")
+	Chars.set_item(n, "prop", _ferry_item() if u.afloat else "")
 	Chars.set_item(n, "prop2", "")
 	Chars.set_seat(n, u.seat if u.state in SEATED else "")
+
+## boats: is this one out on a lane between two landings (and not on a landing's pier)?
+func _afloat(u: Unit) -> bool:
+	return g.terrain.ferry.has(_tile(u.pos)) and Terrain.water_dist(u.pos.x, u.pos.y) < -0.1 and pier_at(u.pos) == null
+
+## boats: the sampan somebody is poled across in, as a thing that stands about them (they stand a little aft of the middle).
+func _ferry_item() -> String:
+	if not _cargo.has("ferry_boat"):
+		_cargo["ferry_boat"] = true
+		Anim.register_item("ferry_boat", func() -> ArrayMesh:
+			var out := ArrayMesh.new()
+			var m := Rescue.sampan()
+			for k in m.get_surface_count():
+				var st := SurfaceTool.new()
+				st.append_from(m, k, Transform3D(Basis(), Vector3(0, -0.035, 0.2)))
+				st.set_material(m.surface_get_material(k))
+				out = st.commit(out)
+			return out, "prop")
+	return "ferry_boat"
 
 const SEATED := ["ev_at", "ill_at", "led"]
 const BEATING := ["work", "yard", "lodge", "chore", "post", "chop", "play", "school", "led"]   # states in which a beat (see Life) is being played
