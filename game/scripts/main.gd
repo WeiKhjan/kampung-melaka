@@ -60,6 +60,10 @@ func _ready() -> void:
 		await thumbs.render_icon(arg("icon"))
 		get_tree().quit()
 		return
+	if arg("bake") == "thumbs":   # build step: the interface's pictures, drawn once and shipped (Thumbs.bake)
+		var good: bool = await thumbs.bake()
+		get_tree().quit(0 if good else 1)
+		return
 	await thumbs.build()
 	game = Game.new()
 	sfx.game = game   # each building has its own voice when zoomed in
@@ -417,6 +421,27 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if playing:
 			game.save_game()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_wake()
+
+## Back from another app. On the owner's phone the screen came back as noise (and turned to portrait). The cause is not
+## known: this is a precaution, not a proven cure. The drawing surfaces of the main view are made afresh (changing the
+## multisampling does that) and the screen pass is left out for a few frames, so that nothing reads a surface that the
+## phone has just thrown away.
+var _waking := false
+func _wake() -> void:
+	if _waking or sky == null or not is_inside_tree():
+		return
+	_waking = true
+	var vp := get_viewport()
+	var aa := vp.msaa_3d
+	vp.msaa_3d = Viewport.MSAA_DISABLED if aa != Viewport.MSAA_DISABLED else Viewport.MSAA_2X
+	sky.post_layer.visible = false
+	for k in 3:
+		await get_tree().process_frame
+	vp.msaa_3d = aa
+	sky.post_layer.visible = not Prefs.low
+	_waking = false
 
 ## A kampung fetched from the cloud replaces the local save; the game then starts again from it.
 func adopt_save(text: String) -> void:

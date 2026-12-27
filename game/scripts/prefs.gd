@@ -5,6 +5,8 @@ extends RefCounted
 const PATH := "user://settings.json"
 static var sound := true
 static var music := true
+static var vol_sound := 1.0     # the two volume bars in Settings, 0..1 (how far the bar is; Sfx squares it)
+static var vol_music := 1.0
 static var low := false
 static var seen_intro := false
 static var auto_done := false   # the one-time speed check has run on this device
@@ -23,6 +25,8 @@ static func load_all() -> void:
 	L.lang = clampi(int(d.get("lang", L.lang)), 0, 2)
 	sound = bool(d.get("sound", true))
 	music = bool(d.get("music", true))
+	vol_sound = clampf(float(d.get("vs", 1.0)), 0.0, 1.0)
+	vol_music = clampf(float(d.get("vm", 1.0)), 0.0, 1.0)
 	low = bool(d.get("low", low))
 	seen_intro = bool(d.get("intro", false))
 	auto_done = bool(d.get("auto", false))
@@ -31,5 +35,5 @@ static func load_all() -> void:
 static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "low": low, "intro": seen_intro, "auto": auto_done, "tutor": tutor}))
+		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "auto": auto_done, "tutor": tutor}))
 		f.close()

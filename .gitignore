@@ -1,6 +1,8 @@
 # Godot
 game/.godot/
 game/android/
+# the interface's pictures, drawn by the build (-- --bake=thumbs)
+game/baked/
 *.translation
 *.tmp
 # builds

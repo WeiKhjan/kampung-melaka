@@ -36,12 +36,21 @@ var _staged_at := 0.0
 var _pages: Array = []            # pages being rendered: {vp, items, cell, cols, frames, wait}
 var _tries := {}                  # key -> how often its picture came back empty (some phones: a page read too early, or not drawn)
 var failed := 0                   # pictures given up on after MAX_TRIES (shown in Settings, for bug reports)
-const MAX_TRIES := 4
+const MAX_TRIES := 2
+# Pictures made when the app is built (`-- --bake=thumbs`, see bake() below): the phone then only loads them. Drawing a page
+# of pictures while the game runs is the least dependable thing on phone graphics drivers: on the owner's phone most pages
+# came back empty and every attempt blacked the whole screen out for a frame or two. What is not in the bake (or all of
+# it, when the game runs from source without one) is still drawn the old way.
+const BAKED_DIR := "res://baked/"
+const BAKED_COLS := 8
+var _baked := {}                  # canonical key -> [page, column, row, cell]
+var _baked_pages := {}            # page -> Texture2D, loaded the first time one of its pictures is asked for
 var _blank: ImageTexture
 var _headless := false
 
 func _ready() -> void:
 	_headless = DisplayServer.get_name() == "headless"   # nothing is drawn without a screen (automated checks)
+	_load_baked()
 	if not _headless:
 		RenderingServer.frame_post_draw.connect(_after_frame)
 
@@ -66,8 +75,17 @@ func get_tex(key: String) -> Texture2D:
 	if not _known(key):
 		return null
 	var at := AtlasTexture.new()
-	at.atlas = _placeholder()
 	tex[key] = at
+	var hit: Array = _baked.get(_canon(key), [])
+	if not hit.is_empty():
+		var page := _baked_page(int(hit[0]))
+		if page != null:
+			var cell := int(hit[3])
+			at.atlas = page
+			at.region = Rect2(int(hit[1]) * cell, int(hit[2]) * cell, cell, cell)
+			_ready_keys[key] = true
+			return at
+	at.atlas = _placeholder()
 	if not _headless:
 		_queue.append(key)
 	return at
@@ -80,6 +98,10 @@ func get_now(key: String) -> Texture2D:
 		_queue.remove_at(at)
 		_queue.insert(0, key)
 	return t
+
+## How many pictures came with the app (shown in Settings, for bug reports).
+func baked_count() -> int:
+	return _baked.size()
 
 func is_ready(key: String) -> bool:
 	return _ready_keys.has(key)
@@ -94,6 +116,109 @@ func flush() -> void:
 	while not _queue.is_empty():
 		_stage_next()
 	_send_page()
+
+# ---------- pictures made at build time ----------
+
+## One name for the same picture: "rumah" and "rumah1" are one, a decoration's "pagar" is its first look "pagar~0".
+func _canon(key: String) -> String:
+	if key in ICONS or key == "pop" or key == "troops" or key.begins_with("who:") or key.begins_with("hero_"):
+		return key
+	var parts := _split(key)
+	if parts.is_empty():
+		return key
+	if parts.size() > 2:
+		return "%s~%d" % [parts[0], parts[2]]
+	if D.B.has(parts[0]) and D.is_decor(parts[0]):
+		return "%s~0" % parts[0]
+	return "%s%d" % [parts[0], parts[1]]
+
+func _load_baked() -> void:
+	if "--live" in OS.get_cmdline_user_args() or not FileAccess.file_exists(BAKED_DIR + "thumbs.json"):
+		return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(BAKED_DIR + "thumbs.json"))
+	if d is Dictionary:
+		_baked = (d as Dictionary).get("keys", {})
+
+func _baked_page(n: int) -> Texture2D:
+	if not _baked_pages.has(n):
+		var path := "%sthumbs_%d.res" % [BAKED_DIR, n]
+		_baked_pages[n] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _baked_pages[n]
+
+## Every picture the interface can ask for.
+func all_keys() -> Array:
+	var out: Array = ICONS.duplicate()
+	for id: String in D.B:
+		if D.is_decor(id):
+			for k in int(ModelsDecor.CATALOGUE[id]["variants"]):
+				out.append("%s~%d" % [id, k])
+		else:
+			for lvl in range(1, D.max_lvl(id) + 1):
+				out.append("%s%d" % [id, lvl])
+	for id: String in SHIPS:
+		out.append(id + "1")
+	out.append("pop")
+	out.append("troops")
+	for id: String in D.HEROES:
+		out.append("hero_" + id)
+	for c: String in D.COMM_INFO:
+		for sex: String in ["m", "f"]:
+			for variant in 3:
+				for age in 3:
+					out.append("who:%s:%d:%d" % [D.COMM_INFO[c][sex], variant, age])
+	return out
+
+## `-- --bake=thumbs` (needs a screen: run under xvfb): draws every picture once and writes them into game/baked/ as
+## pages of BAKED_COLS x BAKED_COLS pictures plus thumbs.json, which says where each one is. The build does this before
+## exporting. Returns false when a picture came out empty.
+func bake() -> bool:
+	_baked = {}
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BAKED_DIR))
+	var groups := [[], []]   # icons, big pictures
+	for key: String in all_keys():
+		(groups[1 if _is_big(key) else 0] as Array).append(key)
+	var index := {}
+	var page := 0
+	var ok := true
+	for gi in 2:
+		var keys: Array = groups[gi]
+		var cell := CELL if gi == 1 else ICON_CELL
+		var at := 0
+		while at < keys.size():
+			var chunk: Array = keys.slice(at, at + BAKED_COLS * BAKED_COLS)
+			at += chunk.size()
+			var items: Array = []
+			for key: String in chunk:
+				items.append(_make(key))
+			var rows := int(ceil(float(items.size()) / BAKED_COLS))
+			var vp := _viewport(Vector2i(BAKED_COLS * cell, rows * cell), BAKED_COLS, rows, items)
+			for k in 4:
+				await RenderingServer.frame_post_draw
+			var img := vp.get_texture().get_image()
+			vp.queue_free()
+			for k in chunk.size():
+				@warning_ignore("integer_division")
+				var row := k / BAKED_COLS
+				if _cell_empty(img, (k % BAKED_COLS) * cell, row * cell, cell):
+					push_error("bake: the picture of %s came out empty" % chunk[k])
+					ok = false
+				index[chunk[k]] = [page, k % BAKED_COLS, row, cell]
+			img.convert(Image.FORMAT_RGBA8)
+			img.generate_mipmaps()
+			var t := PortableCompressedTexture2D.new()
+			t.keep_compressed_buffer = true   # outside the editor the packed data is otherwise dropped and nothing is saved
+			t.create_from_image(img, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY, false, 0.9)
+			var err := ResourceSaver.save(t, "%sthumbs_%d.res" % [BAKED_DIR, page])
+			if err != OK:
+				push_error("bake: could not write page %d (%d)" % [page, err])
+				ok = false
+			print("BAKE page %d: %d pictures of %d px" % [page, chunk.size(), cell])
+			page += 1
+	var f := FileAccess.open(BAKED_DIR + "thumbs.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"v": 1, "keys": index}))
+	f.close()
+	print("BAKE %d pictures on %d pages, ok=%s" % [index.size(), page, ok])
+	return ok
 
 # ---------- which keys there are ----------
 
