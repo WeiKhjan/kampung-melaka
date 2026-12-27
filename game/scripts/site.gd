@@ -579,6 +579,20 @@ func _show(j: Job) -> void:
 		var wall: Vector2 = f[0] - f[2] * 0.55
 		if ModelsSite.scaffolds(b.id):
 			_put(j, ModelsSite.scaffold(top, share, stage), Vector3(wall.x + n.x * 0.1, 0, wall.y + n.y * 0.1), atan2(n.x, n.y))
+		# the site is fenced all the way round, with a way in where the door is and the scaffold stands
+		var near: Vector2 = f[0]
+		var along: float = near.x - b.i if n.x == 0.0 else near.y - b.j
+		var lo: float = along - 0.28
+		var hi: float = along + (1.0 if ModelsSite.scaffolds(b.id) else 0.28)
+		var ln := float(b.w() if n.x == 0.0 else b.d())
+		if hi > ln - 0.3 and lo > 0.75:   # the scaffold stands past the corner: the way in is at the door alone
+			hi = along + 0.28
+		var side := (0 if n.y < 0.0 else 2) if n.x == 0.0 else (1 if n.x > 0.0 else 3)
+		if side >= 2:   # these two sides run the other way
+			var t: float = lo
+			lo = ln - hi
+			hi = ln - t
+		_put(j, ModelsSite.fence(b.w(), b.d(), side, clampf(lo, 0.0, ln), clampf(hi, 0.0, ln)), Vector3(b.i, 0, b.j), 0.0)
 	else:
 		var plan := b.plan()
 		var o := b.center() - Basis(Vector3.UP, b.rot) * Vector3(plan.x * 0.5, 0, plan.y * 0.5)

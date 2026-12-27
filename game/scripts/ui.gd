@@ -1962,6 +1962,51 @@ func _worker_row(b: Game.Bld) -> void:
 		plus.disabled = b.workers >= b.slots
 		plus.modulate = Color(1, 1, 1, 0.55) if (b.workers < b.slots and g.free_pop <= 0) else Color.WHITE)
 
+## Whose work it is: a face for every community that lives here and may work at this place. A tap chooses it (more
+## than one may be chosen; none = anybody). The chosen take the places, and on a feast day those who are not
+## keeping it stand in. Muslims are not offered where rice wine is made or poured.
+func _pref_row(b: Game.Bld) -> void:
+	var here: Array[String] = []
+	for c: String in D.COMM:
+		if int(g.comm.get(c, 0)) > 0 and D.may_work(c, b.id):
+			here.append(c)
+	if here.size() < 2:
+		return
+	var h := hbox(6)
+	sheet_body.add_child(h)
+	var cap := lbl(L.t("pref"), 16, INK.lightened(0.25))
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(cap)
+	var row := flow(6, 6)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(row)
+	var faces := {}
+	for c in here:
+		var p := PanelContainer.new()
+		p.custom_minimum_size = Vector2(TOUCH, TOUCH)
+		p.tooltip_text = L.t("c_" + c)
+		var f := icon("who:%s:0:1" % D.COMM_INFO[c]["m"], 38)
+		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(f)
+		tappable(p, func() -> void:
+			main.sfx.play("tap")
+			g.prefer(b, c)
+			bubble(L.t("pref_all") if b.pref.is_empty() else L.t("pref_set", [", ".join(b.pref.map(func(x: String) -> String: return L.t("c_" + x)))]), p))
+		row.add_child(p)
+		faces[c] = p
+	updaters.append(func() -> void:
+		if not is_instance_valid(row) or not g.blds.has(b):
+			return
+		for c: String in faces:
+			var on := b.pref.has(c)
+			var p: PanelContainer = faces[c]
+			var key := "%s%s" % [on, b.pref.is_empty()]
+			if p.has_meta("on") and p.get_meta("on") == key:
+				continue
+			p.set_meta("on", key)
+			p.add_theme_stylebox_override("panel", sbox(JADE if on else Color(0, 0, 0, 0.06), R_CHIP, JADE.darkened(0.35) if on else Color(0, 0, 0, 0.18), 2, 2))
+			p.modulate = Color.WHITE if on or b.pref.is_empty() else Color(1, 1, 1, 0.55))
+
 func _info_card(b: Game.Bld) -> void:
 	var extra := stat_lines(b.id, b.lvl, b)
 	if b.lvl < D.max_lvl(b.id):
@@ -2034,6 +2079,7 @@ func open_info(b: Game.Bld) -> void:
 		return rows))
 	if b.slots > 0:
 		_worker_row(b)
+		_pref_row(b)
 	if b.id == "gelanggang":
 		var tb := _cost_btn("shield", L.t("train"), 0, func() -> void:
 			var why := g.train()
@@ -2260,22 +2306,100 @@ func open_town() -> void:
 		fr.add_child(lbl(L.t("card_pin_tip"), F_S, TEAK, true))
 		(fr.get_child(1) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sheet_body.add_child(fr)
-	sheet_body.add_child(holder)
+	# who lives here comes first (this sheet opens from the people count); on a low screen the rest scrolls
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.scroll_deadzone = 12
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	holder.add_theme_constant_override("separation", 8)
+	sc.add_child(holder)
+	sheet_body.add_child(sc)
 	var last := [""]
 	var upd := func() -> void:
 		if not is_instance_valid(holder):
 			return
-		var rows := town_rows()
-		var sig := str(rows)
+		var rows := town_rows().filter(func(r: Dictionary) -> bool: return not str(r.get("icon", "")).begins_with("c_"))   # the communities are in the table below
+		var who := _resident_counts()
+		var sig := str(rows) + str(who)
 		if sig == last[0]:
 			return
 		last[0] = sig
 		for c in holder.get_children():
 			holder.remove_child(c)
 			c.queue_free()
-		holder.add_child(rows_view(rows, _sheet_w() - 24.0))
+		holder.add_child(_residents(who))
+		holder.add_child(rows_view(rows, _sheet_w() - 34.0))
+		var need := holder.get_combined_minimum_size().y
+		sc.custom_minimum_size.y = minf(need, maxf(160.0, _sheet_max_h() - 225.0))
+		_place_sheet.call_deferred()
 	updaters.append(upd)
 	upd.call()
+
+## Who lives here: for every community its children, grown-ups and elders (the young and the old are Agents.kin).
+func _resident_counts() -> Array:
+	var n := {}
+	for c: String in D.COMM:
+		n[c] = [0, int(g.comm.get(c, 0)), 0]
+	for u: Agents.Unit in g.agents.kin:
+		if n.has(u.comm) and not u.dead and not u.gone:
+			n[u.comm][0 if u.age == 0 else 2] += 1
+	var out: Array = []
+	for c: String in D.COMM:
+		if int(n[c][0]) + int(n[c][1]) + int(n[c][2]) > 0:
+			out.append([c, n[c][0], n[c][1], n[c][2]])
+	return out
+
+## The residents as one small table: a row for each community, a column each for children, grown-ups and elders,
+## and the sums along the bottom.
+func _residents(who: Array) -> Control:
+	var box := PanelContainer.new()
+	var sb := sbox(PAPER2, R_CHIP, Color(TEAK, 0.3), 1, 8)
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
+	box.add_theme_stylebox_override("panel", sb)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 1)
+	box.add_child(grid)
+	var cell := func(text: String, col: Color, size := F_M) -> Label:
+		var l := lbl(text, size, col)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.custom_minimum_size.x = 44.0
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		grid.add_child(l)
+		return l
+	var soft := INK.lightened(0.3)
+	grid.add_child(Control.new())
+	var head := lbl(L.t("who_lives"), F_S, soft)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	grid.add_child(head)
+	for k: String in ["age_child", "age_grown", "age_old", "age_all"]:
+		cell.call(L.t(k), soft, 13)
+	var sum := [0, 0, 0]
+	for r: Array in who:
+		var c: String = r[0]
+		var f := icon("who:%s:0:1" % D.COMM_INFO[c]["m"], 26)
+		grid.add_child(f)
+		var nm := lbl(L.t("c_" + c), F_M, INK)
+		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		nm.clip_text = true
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(nm)
+		for k in 3:
+			sum[k] += int(r[1 + k])
+			cell.call(str(int(r[1 + k])) if int(r[1 + k]) > 0 else "–", INK if int(r[1 + k]) > 0 else Color(INK, 0.35))
+		cell.call(str(int(r[1]) + int(r[2]) + int(r[3])), MAROON)
+	if who.size() > 1:
+		grid.add_child(Control.new())
+		var all := lbl(L.t("age_all"), F_S, soft)
+		all.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		grid.add_child(all)
+		for k in 3:
+			cell.call(str(sum[k]), TEAK)
+		cell.call(str(sum[0] + sum[1] + sum[2]), MAROON)
+	return box
 
 # ----- heroes -----
 
@@ -2565,21 +2689,30 @@ var _cloud_typed := ""
 func open_cloud() -> void:
 	var c: Cloud = main.cloud
 	_open("cloud", L.t("cloud"), "save")
-	var note := lbl(L.t("cloud_tip"), F_S, TEAK, true)
+	var note := lbl(L.t("cloud_tip" if c.code != "" else "cloud_first"), F_S, TEAK, true)
 	sheet_body.add_child(note)
-	var top := hbox(GAP)
-	sheet_body.add_child(top)
-	if c.code != "":
+	var state := lbl("", F_S, JADE, true)
+	if c.code != "":   # the code, large, with a button that copies it
+		var mine := hbox(GAP)
+		sheet_body.add_child(mine)
 		var code := lbl(Cloud.pretty(c.code), 30, MAROON)
 		code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(code)
-	else:
-		var sp := Control.new()
-		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(sp)
-	var state := lbl("", F_S, JADE, true)
-	var sb := ibtn("save", func() -> void: pass, 2, L.t("cloud_save"))
+		mine.add_child(code)
+		var cb: Array = [null]
+		var copy := ibtn("book", func() -> void:
+			var text := Cloud.pretty(c.code)
+			DisplayServer.clipboard_set(text)
+			if OS.has_feature("web"):
+				JavaScriptBridge.eval("if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText('%s');" % text, true)
+			bubble(L.t("cloud_copied"), cb[0]), 1, L.t("cloud_copy"))
+		cb[0] = copy
+		mine.add_child(copy)
+	var top := hbox(GAP)
+	sheet_body.add_child(top)
+	var sb := ibtn("save", func() -> void: pass, 2, L.t("cloud_again" if c.code != "" else "cloud_get"))
 	top.add_child(sb)
+	state.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(state)
 	sb.pressed.connect(func() -> void:
 		if c.busy:
 			return
@@ -2594,7 +2727,6 @@ func open_cloud() -> void:
 			open_cloud()
 		else:
 			state.text = L.t("cloud_slow" if r[2] == "slow_down" else "cloud_fail"))
-	sheet_body.add_child(state)
 	# load by code
 	_cloud_typed = ""
 	var typed := lbl("____-____-____", 26, INK)
@@ -2621,6 +2753,25 @@ func open_cloud() -> void:
 	acts.add_child(ibtn("back", func() -> void:
 		_cloud_typed = _cloud_typed.substr(0, maxi(0, _cloud_typed.length() - 1))
 		show.call(), 1))
+	var pb: Array = [null]
+	var paste := ibtn("book", func() -> void:   # a code copied on another phone or sent in a message
+		var got := DisplayServer.clipboard_get()
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("window._kmPaste=''; if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function(t){window._kmPaste=t;}).catch(function(){});", true)
+			await get_tree().create_timer(0.5).timeout
+			var js = JavaScriptBridge.eval("window._kmPaste || ''", true)
+			if js != null and str(js) != "":
+				got = str(js)
+		if not is_instance_valid(typed):
+			return
+		var t := Cloud.tidy(got)
+		if t.length() == 12:
+			_cloud_typed = t
+			show.call()
+		else:
+			bubble(L.t("cloud_nopaste"), pb[0]), 1, L.t("cloud_paste"))
+	pb[0] = paste
+	acts.add_child(paste)
 	var warn := lbl(L.t("cloud_replace"), F_S, TEAK, true)
 	warn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	acts.add_child(warn)

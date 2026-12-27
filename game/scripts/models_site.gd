@@ -110,6 +110,41 @@ static func frame(plan: Vector2, id: String, share: float, stage: int) -> ArrayM
 				b.box(p.distance_to(q), h * 0.5, 0.02, c.x, 0.06, c.z, Color(0.83, 0.7, 0.46), MB.WEAVE, Vector3(0, atan2(-(q - p).z, (q - p).x), 0))
 		return b.build())
 
+## A bamboo fence round the whole plot of a building that is being raised: posts, two rails and a brace in every other
+## bay, with a way in on the side of the door (side 0 = -z, 1 = +x, 2 = +z, 3 = -x; from..to along that side).
+static func fence(w: float, d: float, side: int, from: float, to: float) -> ArrayMesh:
+	return _kept("f%.1f %.1f %d %.2f %.2f" % [w, d, side, from, to], func() -> ArrayMesh:
+		var b := MB.new()
+		var e := 0.035
+		var c := [Vector3(e, 0, e), Vector3(w - e, 0, e), Vector3(w - e, 0, d - e), Vector3(e, 0, d - e)]
+		for k in 4:
+			var p: Vector3 = c[k]
+			var q: Vector3 = c[(k + 1) % 4]
+			var ln := p.distance_to(q)
+			if k != side or to - from < 0.1:
+				_run(b, p, q, k)
+				continue
+			if from > 0.3:
+				_run(b, p, p.lerp(q, from / ln), k)
+			if to < ln - 0.3:
+				_run(b, p.lerp(q, to / ln), q, k)
+		return b.build())
+
+static func _run(b: MB, p: Vector3, q: Vector3, k: int) -> void:
+	var n := maxi(1, int(ceil(p.distance_to(q) / 0.42)))
+	var up := Vector3(0, 1, 0)
+	for i in n + 1:
+		var at := p.lerp(q, float(i) / n)
+		_pole(b, at, at + up * (0.43 + 0.03 * ((i + k) % 2)), 0.022, BAMBOO if (i + k) % 3 else GREEN)
+		if i == 0 or i == n:
+			_tie(b, at + up * 0.33)
+	var o := (q - p).normalized() * 0.05
+	_pole(b, p - o + up * 0.33, q + o + up * 0.33, 0.016)
+	_pole(b, p - o + up * 0.16, q + o + up * 0.16, 0.016)
+	for i in n:
+		if (i + k) % 2 == 0:
+			_pole(b, p.lerp(q, float(i) / n) + up * 0.06, p.lerp(q, float(i + 1) / n) + up * 0.38, 0.012, GREEN)
+
 ## Two lifts of bamboo with a ladder, standing against a wall (at z = 0; the open side is +z).
 static func scaffold(top: float, share: float, stage: int) -> ArrayMesh:
 	var step := mini(3, int(share * 2.0) + stage)

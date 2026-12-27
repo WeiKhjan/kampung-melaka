@@ -173,7 +173,7 @@ static func _cook(b: MB, x: float, y: float, z: float, s := 1.0, pot := Color(0.
 	for k in 3:
 		var a := TAU * k / 3.0 + 0.5
 		b.cyl(0.03 * s, 0.042 * s, 0.075 * s, x + cos(a) * 0.085 * s, y, z + sin(a) * 0.085 * s, STONEC.darkened(0.3), MB.COL, 5)
-	b.lathe(PackedVector2Array([Vector2(0.06, 0) * s, Vector2(0.075, 0.03) * s, Vector2(0.02, 0.085) * s]), x, y + 0.005, z, Color(1.0, 0.5, 0.12), MB.FIRE, 6)
+	b.lathe(PackedVector2Array([Vector2(0.06, 0) * s, Vector2(0.075, 0.03) * s, Vector2(0.02, 0.085) * s]), x, y + 0.005, z, Color(1.0, 0.5, 0.12), MB.FLAME, 6)
 	b.lathe(PackedVector2Array([Vector2(0.05, 0) * s, Vector2(0.112, 0.055) * s, Vector2(0.1, 0.12) * s, Vector2(0.115, 0.14) * s]), x, y + 0.07 * s, z, pot, MB.GLAZE, 9)
 	b.cyl(0.09 * s, 0.09 * s, 0.006, x, y + 0.208 * s, z, food, MB.COL, 8)
 
@@ -849,7 +849,7 @@ static func _stall(b: MB, x: float, z: float, kind: String, hi: float, lvl: int,
 		Models._h_lantern(b, w * 0.46, hi - 0.2, 0.2, 0.85, [Color(1.0, 0.27, 0.13), Color(1.0, 0.62, 0.16)][int(kind.length()) % 2])
 	if kind == "spice":   # salted fish hung from the awning bar
 		for k in 5:
-			Models._w_fish(b, -0.06 + k * 0.075, hi - 0.215, 0.19, 0.13, Color(0.8, 0.74, 0.62) if k % 2 == 0 else Color(0.86, 0.66, 0.46))
+			Models._w_fish(b, -0.06 + k * 0.075, hi - 0.215, 0.19, 0.13, Color(0.8, 0.74, 0.62) if k % 2 == 0 else Color(0.86, 0.66, 0.46), false, 0.75)
 	_pelita(b, w * 0.36, ty, 0.12, 1.1)
 	b.base = old
 

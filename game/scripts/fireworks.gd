@@ -45,6 +45,8 @@ class Fire extends RefCounted:
 	var secs := 0.0
 	var pop := 0.0
 	var at := Vector3.ZERO
+	var ground := 0.0        # crackers: the height of the earth under them, for the paper they leave
+	var swept := false       # crackers: the paper is down
 	# rockets only: what they carry
 	var top := Vector3.ZERO
 	var pal: Array = []
@@ -58,6 +60,86 @@ var _shows: Array[Dictionary] = []
 
 static var _mesh := {}
 static var _shader := {}
+
+# The light they throw on the kampung: a few lamps without shadows, handed from burst to burst. Each flashes in the
+# colour of its shell and dies away with it, so faces and the walls that look towards the burst light up.
+const LAMPS := 3                # for shells; one more flickers by a string of crackers
+var _lamps: Array[OmniLight3D] = []
+var _lamp_left := PackedFloat32Array()
+var _lamp_secs := PackedFloat32Array()
+var _lamp_peak := PackedFloat32Array()
+var _litter: Array[MeshInstance3D] = []   # red paper where a string of crackers has burnt out
+
+func _lamp(k: int) -> OmniLight3D:
+	while _lamps.size() <= k:
+		var l := OmniLight3D.new()
+		l.shadow_enabled = false
+		l.visible = false
+		l.omni_attenuation = 0.7
+		add_child(l)
+		_lamps.append(l)
+		_lamp_left.append(0.0)
+		_lamp_secs.append(1.0)
+		_lamp_peak.append(0.0)
+	return _lamps[k]
+
+## A flash of light at a place: `street` is the cracker's own lamp, otherwise the shell lamp with least left to give.
+func glow(at: Vector3, col: Color, energy: float, reach: float, secs: float, street := false) -> void:
+	var k := LAMPS
+	if not street:
+		k = 0
+		_lamp(LAMPS - 1)
+		for q in (1 if low else LAMPS):
+			if _lamp_left[q] / _lamp_secs[q] < _lamp_left[k] / _lamp_secs[k]:
+				k = q
+	var l := _lamp(k)
+	l.position = at
+	l.light_color = col.lerp(Color.WHITE, 0.25)
+	l.omni_range = reach
+	l.light_energy = energy
+	l.visible = true
+	_lamp_left[k] = secs
+	_lamp_secs[k] = secs
+	_lamp_peak[k] = energy
+
+func _lamps_step(dt: float) -> void:
+	for k in _lamps.size():
+		if _lamp_left[k] <= 0.0:
+			continue
+		_lamp_left[k] -= dt
+		var t := maxf(0.0, _lamp_left[k] / _lamp_secs[k])
+		# a shell stays bright while its stars spread, then dies away with them; a cracker is only a flicker
+		_lamps[k].light_energy = _lamp_peak[k] * (smoothstep(0.0, 0.65, t) if k < LAMPS else t * t)
+		_lamps[k].visible = t > 0.0
+
+## Red paper on the ground under a string of crackers that has burnt out. It lies there for the rest of the feast.
+func _paper(at: Vector3) -> void:
+	if not _mesh.has("paper"):
+		MB.init_materials()
+		var b := MB.new()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		for k in 54:
+			var a := rng.randf() * TAU
+			var r := 0.5 * pow(rng.randf(), 0.7)
+			var c: Color = [Color(0.86, 0.1, 0.07), Color(0.7, 0.07, 0.06), Color(0.95, 0.2, 0.1), Color(0.93, 0.72, 0.25)][k % 4 if k % 9 else 3]
+			b.box(rng.randf_range(0.022, 0.04), 0.003, rng.randf_range(0.012, 0.022), cos(a) * r, 0.002 + 0.0006 * (k % 5), sin(a) * r * 0.8, c, MB.COL, Vector3(0, rng.randf() * TAU, 0))
+		_mesh["paper"] = b.build()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _mesh["paper"]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = at
+	mi.rotation.y = randf() * TAU
+	add_child(mi)
+	_litter.append(mi)
+	if _litter.size() > 14:
+		_litter.pop_front().queue_free()
+
+## Sweeps the red paper away (the morning after).
+func sweep() -> void:
+	for mi in _litter:
+		mi.queue_free()
+	_litter.clear()
 
 static func make() -> Fireworks:
 	return Fireworks.new()
@@ -79,6 +161,10 @@ func clear() -> void:
 			_drop(f)
 		list.clear()
 	_shows.clear()
+	for k in _lamps.size():
+		_lamp_left[k] = 0.0
+		_lamps[k].visible = false
+	sweep()
 
 ## One shell: climbs from `from` and bursts `height` above it. kind: see the constants above, -1 = any.
 func rocket(from: Vector3, height: float, palette: Array, kind: int = -1) -> void:
@@ -103,7 +189,7 @@ func show_at(centre: Vector3, radius: float, seconds: float, palette: Array) -> 
 	_shows.append({"c": centre, "r": radius, "t": 0.0, "len": maxf(seconds, 1.0), "pal": palette, "next": 0.0})
 
 ## A string of firecrackers on a bamboo pole at a ground position, burning from the bottom up.
-func crackers(at: Vector3, seconds: float) -> void:
+func crackers(at: Vector3, seconds: float, ground := -999.0) -> void:
 	if not _street_room():
 		return
 	var f := Fire.new()
@@ -119,6 +205,7 @@ func crackers(at: Vector3, seconds: float) -> void:
 	f.extra = _solid("string", f.node)
 	_solid("pole", f.node)
 	f.extra.position = Vector3(0, 0.86, 0)
+	f.ground = ground if ground > -900.0 else at.y - 0.34
 	_street.append(f)
 
 ## The bamboo cannon goes off: `at` is its mouth, `dir` the way it points.
@@ -162,6 +249,7 @@ func _process(dt: float) -> void:
 
 ## Advances everything by dt seconds (also used by the review sheet to look at a chosen moment).
 func step(dt: float) -> void:
+	_lamps_step(dt)
 	for s: Dictionary in _shows.duplicate():
 		_run_show(s, dt)
 	for f: Fire in _up.duplicate():
@@ -189,6 +277,10 @@ func step(dt: float) -> void:
 			if f.pop <= 0.0 and f.age < f.secs:
 				f.pop = randf_range(0.07, 0.2)
 				bang.emit(f.at + Vector3(0, 0.5, 0), false)
+				glow(f.at + Vector3(0.1, 0.86 * (1.0 - f.age / f.secs) + 0.1, 0.25), Color(1.0, 0.62, 0.3), randf_range(1.6, 2.6), 3.2, 0.16, true)
+			if not f.swept and f.age >= f.secs * 0.45:   # the paper comes down as it burns
+				f.swept = true
+				_paper(Vector3(f.at.x, f.ground, f.at.z))
 		if f.age >= f.life:
 			_drop(f)
 			_street.erase(f)
@@ -237,6 +329,7 @@ func _burst(at: Vector3, pal: Array, kind: int, late: float) -> void:
 		f.mat.set_shader_parameter(q[0], q[1])
 	_open.append(f)
 	bang.emit(at, true)
+	glow(at + Vector3(0, -0.4, 0), c0 if kind != WILLOW else c1, 2.5 if not low else 2.1, 16.0, minf(2.0, float(form[0]) * 0.8))
 
 func _street_room() -> bool:
 	return _street.size() < (STREET_CAP_LOW if low else STREET_CAP)

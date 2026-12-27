@@ -647,7 +647,7 @@ static func shrine_stone(b: MB, rng: RandomNumberGenerator) -> void:
 	b.box(0.07, 0.17, 0.012, 0.08, 0.14, 0.045, _g("f0c030"), MB.CLOTH)
 	for s: float in [-0.16, 0.16]:
 		b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.045, 0.025), Vector2(0.04, 0.035)]), s, 0.12, 0.13, _g("b0643c"), MB.COL, 6)
-		b.sph(0.02, s, 0.17, 0.13, _g("ffc860"), MB.FIRE, Vector3(1, 1.7, 1), 4, 3)
+		b.sph(0.02, s, 0.17, 0.13, _g("ffc860"), MB.FLAME, Vector3(1, 1.7, 1), 4, 3)
 	b.sway = 0.1
 	for k in 3:
 		_flower(b, Vector3(-0.06 + 0.06 * k, 0.135, 0.12), Vector3(0.2, 1, 0.3).normalized(), 0.035, _g("fff4e8"))
@@ -1125,8 +1125,9 @@ static func drying_rack(b: MB, x: float, z: float, ry := 0.0) -> void:
 		b.box(0.02, 0.32, 0.02, s * 0.2, 0, -0.1, MB.C("9a7b4c"), MB.WOOD)
 		b.box(0.02, 0.18, 0.02, s * 0.2, 0, 0.12, MB.C("9a7b4c"), MB.WOOD)
 	b.box(0.46, 0.012, 0.29, 0, 0.235, 0.01, MB.C("d9bd82"), MB.WEAVE, Vector3(0.56, 0, 0))
+	b.base = b.base * Transform3D(Basis(Vector3.RIGHT, 0.56), Vector3(0, 0.25, 0.015))   # on the slope of the rack
 	for k in 5:
-		b.box(0.035, 0.014, 0.15, -0.17 + k * 0.085, 0.248, 0.015, MB.C("e4ddcf") if k % 2 == 0 else MB.C("d49a6a"), MB.COL, Vector3(0.56, 0, 0))
+		Models._w_fish(b, -0.17 + k * 0.085, 0.0, -0.085 + 0.012 * (k % 2), 0.16, MB.C("e4ddcf") if k % 2 == 0 else MB.C("d49a6a"), true, 0.8)
 	b.base = old
 
 ## Standing sheaf of ripe rice tied at the waist.
