@@ -18,6 +18,7 @@ const WORK_END := 0.5       # tools down
 const SLEEP_AT := 0.62      # bedtime; WORK_END..SLEEP_AT is the evening, kept free for leisure
 const DAY_FRAC := WORK_END + 1.0 - WAKE_AT   # share of a day spent working (0.53)
 const MIN_POP := 4          # the founding families never leave
+const DECOR_ROOM := 2       # how many times the listed number of each decoration may be put up (their charm is capped by the people, see BEAUTY_EACH)
 const GROW_FOOD_DAYS := 0.5 # newcomers only move in when there is a free bed and this many days of food
 const STARVE_FIRST := 90.0  # seconds without any food before the first villager leaves...
 const STARVE_NEXT := 60.0   # ...and between the ones after
@@ -470,7 +471,8 @@ static func limit(id: String, ist: int) -> int:
 	if def.get("unique", false):
 		return 1
 	var lim: Array = def.get("lim", [1, 1])
-	return maxi(0, int(lim[0]) + int(lim[1]) * ist)
+	var n := maxi(0, int(lim[0]) + int(lim[1]) * ist)
+	return n * DECOR_ROOM if def.has("grp") else n   # decorations: room to make the kampung one's own
 
 static func hero_cost(lvl: int) -> Dictionary:
 	return {"emas": 25 * lvl + 8 * lvl * lvl, "padi": 20 * lvl}

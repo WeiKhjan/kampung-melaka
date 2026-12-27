@@ -572,13 +572,34 @@ static func check_save(m: Node) -> void:
 	var who := func() -> Array:
 		var l: Array = []
 		for u: Agents.Unit in a.folk:
-			l.append("%s|%s|%s|%d|%d|%s" % [u.comm, u.fem, a.name_of(u), u.variant, u.hh, u.work.id if u.work != null else "-"])
+			l.append("%s|%s|%s|%d|%d|%s|%d|%d|%d|%d" % [u.comm, u.fem, a.name_of(u), u.variant, u.hh, u.work.id if u.work != null else "-", u.pid, u.since, u.wed, u.kid])   # (and their lives: Story)
 		var kids := 0
 		for u: Agents.Unit in a.kin:
 			l.append("kin %s|%s|%s|%d" % [u.comm, u.fem, a.name_of(u), u.age])
 			kids += 1
 		l.sort()
 		return l
+	# the kampung's memory goes into the save too: give it something to remember
+	for k in 60:   # (what the kampung has is written down first, so that nothing new turns up after loading)
+		g.story._scan()
+	g.story.name = "Kampung Melati"
+	g.story.wedding(g.founder(), "")
+	g.story.birth(g.founder(), "")
+	g.story.goods["silk"] = g.day
+	g.story.find("kancil", "")
+	g.story.done["photo1"] = g.day
+	var tale := func() -> String:
+		var st := g.story
+		var married := 0
+		for u: Agents.Unit in a.folk:
+			if u.wed > 0 and a.by_pid(u.wed) != null and a.by_pid(u.wed).wed == u.pid:
+				married += 1
+		var got: Array = st.goods.keys()
+		var reached: Array = st.done.keys()
+		got.sort()
+		reached.sort()
+		return "name=%s log=%d cards=%d goods=%s done=%s births=%d married=%d santai=%s" % [st.name, st.log.size(), st.seen.size(), str(got), str(reached), g.fest.events.births.size(), married, g.santai]
+	var told: String = tale.call()
 	var was: Array = who.call()
 	g.save_game()
 	var empty := func() -> void:   # as when the game starts
@@ -598,6 +619,9 @@ static func check_save(m: Node) -> void:
 		if s in now:
 			same += 1
 	print("people before %d, after %d, the same %d" % [was.size(), now.size(), same])
+	print("story before: ", told)
+	print("story after:  ", tale.call())
+	print("story the same: ", told == tale.call())
 	if same < was.size():
 		for s: String in was:
 			if not (s in now):
@@ -610,9 +634,16 @@ static func check_save(m: Node) -> void:
 	f.store_string(JSON.stringify(d))
 	f.close()
 	empty.call()
+	d.erase("story")   # and from before there was a book
+	d.erase("santai")
+	f = FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	empty.call()
 	print("load an older save: ", g.load_game())
-	await m.get_tree().create_timer(2.0).timeout
+	await m.get_tree().create_timer(4.0).timeout
 	print("people now ", who.call().size(), ", e.g. ", who.call()[0])
+	print("story of an older save: ", tale.call(), " quiet=", g.story.quiet, " first line: ", g.story.text(g.story.log[0]) if not g.story.log.is_empty() else "-")
 
 ## --film=all [--only=<id>,...]: one still of somebody at work in every kind of building that has workers, and of those who keep the places of worship.
 static func _all(m: Node) -> void:

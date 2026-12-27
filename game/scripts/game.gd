@@ -78,6 +78,8 @@ var occ := {}
 var under := {}               # Vector2i -> the path that runs on beneath a gate or an archway
 var beauty := 0.0             # what the decorations are worth together (D.B "beauty")
 var peace := false            # peaceful (the player's choice in the settings): never any raids or tigers
+var santai := true            # easy-going (the player's choice in the settings): nobody ever leaves for hunger or want of a bed
+var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
 var next_uid := 1
 var pop := 4
 var pop_cap := 0
@@ -177,6 +179,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	agents = Agents.new()
 	agents.g = self
 	add_child(agents)
+	story = Story.new(self)
 	fest = Festival.open(self)  # fest
 	settled = load_game()
 	if not settled:
@@ -216,6 +219,8 @@ func new_game() -> void:
 	day = 1
 	won = false
 	ship = {}
+	santai = true   # a new kampung is easy-going unless the player says otherwise
+	story.begin()
 	loading = true
 	for id: String in ["istana", "rumah"]:
 		var at: Array = Terrain.site()[id]
@@ -630,6 +635,8 @@ func _raise(b: Bld) -> void:
 	toast.emit(L.t("upgraded", [L.t("b_" + b.id), b.lvl]), 0)
 	recompute()
 	_unlock_heroes()
+	if b.id == "istana":
+		story.note("era", ["e:%d" % b.lvl])
 	if b.id == "istana" and b.lvl == 5 and not won:
 		won = true
 		celebrate.emit()
@@ -1580,6 +1587,7 @@ func _unlock_heroes() -> void:
 			heroes[h] = 1
 			if not loading:
 				toast.emit("★ " + L.t("h_" + h), 2)
+				story.note("hero", ["h:" + h])
 			if agents:
 				agents.sync()
 
@@ -1692,6 +1700,7 @@ func do_deal(k: int) -> bool:
 		add(r, float(deal["get"][r]), pel.center() + Vector3(0, 1.2, 1.5))
 	deal["done"] = true
 	stats["trades"] = int(stats["trades"]) + 1
+	story.dealt()
 	changed.emit()
 	return true
 
@@ -1714,6 +1723,7 @@ func _step(dt: float) -> void:
 			toast.emit(L.t("dawn_gone"), 0)
 		day += 1
 		_new_day()
+		story.new_day()
 		changed.emit()
 	if night and not was_night and not calm():
 		if (quest_id() == "q_tiger" or randf() < float(Terrain.site()["tiger"])):
@@ -1793,7 +1803,7 @@ func _step(dt: float) -> void:
 		_thirst_t = 20.0
 		_thirst(false)
 	# hunger that lasts drives villagers away, one at a time
-	if hungry and pop > D.MIN_POP:
+	if hungry and pop > D.MIN_POP and not santai:
 		_starve_t += dt
 		if _starve_t >= D.STARVE_FIRST:
 			_starve_t -= D.STARVE_NEXT
@@ -1801,7 +1811,7 @@ func _step(dt: float) -> void:
 	else:
 		_starve_t = 0.0
 	# so does having no bed
-	if homeless > 0 and pop > D.MIN_POP:
+	if homeless > 0 and pop > D.MIN_POP and not santai:
 		_homeless_t += dt
 		if _homeless_t >= D.homeless_secs():
 			_homeless_t -= D.HOMELESS_NEXT
@@ -1856,6 +1866,7 @@ func _step(dt: float) -> void:
 		spot.emit(L.t("kancil"), 2, func() -> Vector3:
 			return Vector3(agents.kancil.pos.x, 0, agents.kancil.pos.y) if agents.kancil != null else Vector3.INF)
 	_ship_tick(dt)
+	story.tick(dt)
 	orders.tick(dt)
 	# quests
 	_quest_t += dt
@@ -1931,6 +1942,12 @@ func calm() -> bool:
 	return peace or not guarded()
 
 ## Peaceful mode on or off. Whoever is attacking just now goes home.
+func set_santai(on: bool) -> void:
+	santai = on
+	_starve_t = 0.0
+	_homeless_t = 0.0
+	save_game()
+
 func set_peace(on: bool) -> void:
 	peace = on
 	if on:
@@ -1958,20 +1975,23 @@ func _ship_tick(dt: float) -> void:
 	if ship.is_empty():
 		ship_cd -= dt
 		if ship_cd <= 0.0:
-			var kind := "junk" if randf() < 0.5 else "dhow"
-			ship = {"kind": kind, "t": 0.0, "docked": false, "deals": make_deals(kind)}
+			var from := story.ship_from()   # whose ships the wind of the season brings
+			var kind: String = Story.ORIGIN[from]["kind"]
+			ship = {"kind": kind, "from": from, "t": 0.0, "docked": false, "deals": make_deals(kind)}
 			agents.ship_arrive(kind, pel)
 	else:
 		ship["t"] = float(ship["t"]) + dt
 		if not ship["docked"] and float(ship["t"]) > 9.0:
 			ship["docked"] = true
-			spot.emit(L.t("ship_in", [L.t("ship_" + str(ship["kind"]))]), 2, func() -> Vector3:
+			spot.emit(L.t("ship_in", [L.t("ship_" + str(ship.get("from", ship["kind"])))]), 2, func() -> Vector3:
 				var hb := find("pelabuhan")
 				return hb.center() if hb != null and not ship.is_empty() else Vector3.INF)
+			if ship.has("from"):
+				story.ship_came(str(ship["from"]))
 			ship_changed.emit()
 		elif float(ship["t"]) > 9.0 + 80.0:
 			ship = {}
-			ship_cd = randf_range(80.0, 130.0)
+			ship_cd = randf_range(80.0, 130.0) * story.ship_gap()   # few sails in the calm between the monsoons
 			agents.ship_leave()
 			toast.emit(L.t("ship_gone"), 0)
 			ship_changed.emit()
@@ -2004,7 +2024,7 @@ func save_game() -> void:
 			off.append([blds[k].i, blds[k].j])
 	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
-		"peace": peace, "orders": orders.to_save(),
+		"peace": peace, "santai": santai, "story": story.save(), "orders": orders.to_save(),
 		"cleared": cl, "fest": fest.save(),  # fest
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
@@ -2048,6 +2068,7 @@ func load_game() -> bool:
 		comm = {"melayu": pop}   # a save from before the communities: everyone is Malay
 	armed = int(d.get("armed", 0))
 	peace = bool(d.get("peace", false))   # (a kampung from before there was a choice stays as it was)
+	santai = bool(d.get("santai", false))
 	orders.load_from(d.get("orders", []))
 	under.clear()
 	meal_share = float(d.get("meal_share", 0.0))
@@ -2061,8 +2082,10 @@ func load_game() -> bool:
 	day = int(d.get("day", 1))
 	fest.load_from(d.get("fest", {}))  # fest
 	won = bool(d.get("won", false))
+	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	sky.t = float(d.get("t", 0.36))
-	var away := maxf(0.0, minf(Time.get_unix_time_from_system() - float(d.get("time", 0.0)), 4.0 * 3600.0))
+	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") else 0.0
+	var away := minf(gone, 4.0 * 3600.0)
 	_regrow_all()
 	var cl: Array = []
 	var small := int(d.get("n", 32)) != Terrain.N   # saved on the old 32-tile land: every tile has moved
@@ -2139,6 +2162,7 @@ func load_game() -> bool:
 			res[k] = after
 			if absf(after - before) >= 1.0:
 				offline_gain[k] = int(round(after - before))
+	story.came_back(gone)
 	return true
 
 ## The task a save was at. Saves name it since the well has a task of its own; before that they only had its number.
@@ -2229,6 +2253,7 @@ func _arrive() -> void:
 		spot.emit(L.t("comm_first", [L.t("c_" + c)]), 2, func() -> Vector3:
 			var ist := find("istana")
 			return ist.center() + Vector3(0, 0, 1.5) if ist != null else Vector3.INF)
+		story.note("comm", ["c:" + c])
 		_arrive_t = D.ARRIVE_TOAST
 	elif _arrive_t <= 0.0:
 		toast.emit(L.t("comm_new", [L.t("c_" + c)]), 0)
@@ -2389,7 +2414,7 @@ func _refresh_needs() -> void:
 	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
-	happy = minf(happy + orders.joy(), 100.0)
+	happy = minf(happy + orders.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
 
 ## Spare keris in the stores go to warriors who have none.
 func _arm_guards() -> void:

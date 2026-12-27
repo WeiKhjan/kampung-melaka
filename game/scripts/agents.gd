@@ -93,6 +93,10 @@ class Unit:
 	var age := 1              # 0 child, 1 grown, 2 old
 	var nm := -1              # which name of their community (Life.NAMES)
 	var hh := 0               # household: people who share a house (room for families later)
+	var pid := 0              # this person's number for good: it goes into the save, and husband and wife know each other by it
+	var since := -1           # the day they came to the kampung or were born here (0 = with the founders, -1 = nobody remembers)
+	var wed := 0              # whom they are married to (their pid), 0 = nobody
+	var kid := 0              # born here: the parent's pid (0 = came from elsewhere)
 	var led := false          # the player is walking them about (see Walk)
 	var pin := false          # one of the player's favourites (kept in the save)
 	var diary: Array = []     # what they have been doing lately: [[hour of the day, Life.doing key], ...], newest last
@@ -181,6 +185,7 @@ func clear_all() -> void:
 		l.clear()
 	kith.clear()
 	starred = null
+	_pid = 0
 	for b in g.blds:
 		b.guests = []
 	if kancil:
@@ -362,8 +367,17 @@ func sync() -> void:
 			u.fem = fem
 			if was.is_empty():
 				u.nm = fresh_name(u)
+				u.pid = new_pid()
+				u.since = 0 if g.day <= 1 else g.day
 			else:
 				u.nm = int(was[2])
+				if was.size() > 10:   # (saves from before people had lives of their own stop at the favourite, or before it)
+					u.pid = int(was[7])
+					u.since = int(was[8])
+					u.wed = int(was[9])
+					u.kid = int(was[10])
+				if u.pid <= 0:
+					u.pid = new_pid()
 				u.hh = int(was[3])
 				_houses = maxi(_houses, u.hh)
 				var n := g.blds.size()
@@ -586,17 +600,54 @@ func fresh_name(u: Unit) -> int:
 			return (at + k) % n
 	return at % n
 
-## The people as they go into the save (see Game.save_game): who they are, their household, their job and their house.
+## The people as they go into the save (see Game.save_game): who they are, their household, their job and their house,
+## whether they are a favourite, and their life so far (number, the day they came, whom they married, whose child they are).
 func to_save() -> Array:
 	var out: Array = []
 	for u in folk:
-		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home), u.pin])
+		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home), u.pin, u.pid, u.since, u.wed, u.kid])
 	return out
+
+var _pid := 0
+
+## A number nobody has had before.
+func new_pid() -> int:
+	_pid += 1
+	return _pid
+
+## The villager with that number (null once they have gone).
+func by_pid(pid: int) -> Unit:
+	if pid <= 0:
+		return null
+	for l: Array[Unit] in [folk, kin]:
+		for u: Unit in l:
+			if u.pid == pid and not u.gone:
+				return u
+	return null
+
+## A name of that community that nobody carries yet, for somebody who is not here yet (a newborn).
+func free_name(comm: String, fem: bool) -> int:
+	var used := {}
+	for l: Array[Unit] in [folk, kin]:
+		for m: Unit in l:
+			if m.comm == comm and m.fem == fem:
+				used[m.nm] = true
+	if g.fest != null and g.fest.events != null:   # nor the name of a child still in the cradle
+		for e: Array in g.fest.events.births:
+			if e.size() >= 5 and e[1] == comm and bool(e[2]) == fem:
+				used[int(e[3])] = true
+	var n := Life.name_count(comm, fem)
+	var at := randi() % n
+	for k in n:
+		if not used.has((at + k) % n):
+			return (at + k) % n
+	return at
 
 ## People from a save, to be brought back by the next sync. Older saves have none: everyone is then drawn afresh.
 func remember(d: Dictionary) -> void:
 	saved_folk = {}
 	kith.saved = []
+	_pid = 0
 	var l = d.get("folk", [])
 	if typeof(l) == TYPE_ARRAY:
 		for e in l:
@@ -604,11 +655,15 @@ func remember(d: Dictionary) -> void:
 				if not saved_folk.has(e[0]):
 					saved_folk[e[0]] = []
 				(saved_folk[e[0]] as Array).append((e as Array).slice(1))
+				if e.size() > 8:
+					_pid = maxi(_pid, int(e[8]))
 	l = d.get("kin", [])
 	if typeof(l) == TYPE_ARRAY:
 		for e in l:
 			if typeof(e) == TYPE_ARRAY and e.size() >= 7 and D.COMM.has(e[0]):
 				kith.saved.append(e)
+				if e.size() > 7:
+					_pid = maxi(_pid, int(e[7]))
 
 func name_of(u: Unit) -> String:
 	if u.hero != "":
@@ -2630,6 +2685,7 @@ func catch_kancil() -> void:
 	g.add(r, (60.0 if r != "emas" else 35.0) * ist, p)
 	g.add("emas", 15.0 * ist, p + Vector3(0.4, 0.3, 0))
 	g.toast.emit(L.t("kancil_got"), 2)
+	g.stats["kancil"] = int(g.stats.get("kancil", 0)) + 1
 	g.changed.emit()
 	_vanish(u)
 	kancil = null

@@ -379,6 +379,7 @@ func _process(dt: float) -> void:
 			Demo.bot_us += Time.get_ticks_usec() - us
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("STATE ", Demo.state(self))
+			print("STORY ", Demo.tale(self))
 			_bot = false
 			get_tree().quit()
 	if not playing and ui != null and ui.title != null:
