@@ -1730,10 +1730,10 @@ func ore_ok(i: int, j: int, ignore: Bld = null) -> bool:
 func bonus(b: Bld) -> float:
 	var m := 1.0 + b.boost + (Hazard.SILT if b.silt > 0.0 else 0.0)
 	match b.id:
-		"sawah": m += hero_bonus("timah") + effect("padi")
-		"kedai": m += hero_bonus("meilan") + effect("trade")
-		"chetti": m += effect("trade")
-		"kebun", "ladang": m += effect("spice")
+		"sawah": m += hero_bonus("timah") + effect("padi") + study("almanac")
+		"kedai": m += hero_bonus("meilan") + effect("trade") + study("charts")
+		"chetti": m += effect("trade") + study("charts")
+		"kebun", "ladang": m += effect("spice") + study("almanac")
 		"pemburu": m += effect("hunt")
 	return m + site_mod(b.id)
 
@@ -1760,7 +1760,7 @@ func rate(b: Bld) -> Dictionary:
 	return out
 
 func tax_rate() -> float:
-	return pop * 0.55 * (0.6 + 0.4 * istana_lvl()) * (1.0 + seri * 0.01) * (1.0 + D.HAPPY_TAX * (happy - 50.0) / 50.0)
+	return pop * 0.55 * (0.6 + 0.4 * istana_lvl()) * (1.0 + seri * 0.01) * (1.0 + D.HAPPY_TAX * (happy - 50.0) / 50.0) * (1.0 + study("ledger"))
 
 func _unlock_heroes() -> void:
 	for h: String in D.HERO_ORDER:
@@ -1882,7 +1882,63 @@ func market() -> Bld:
 
 func market_rate() -> float:
 	var b := market()
-	return float(D.MARKET_RATE[clampi(b.lvl, 1, 3)]) if b != null else 0.0
+	return float(D.MARKET_RATE[clampi(b.lvl, 1, 3)]) + study("charts") if b != null else 0.0
+
+# ---------- the academy's studies ----------
+
+var studies := {}        # study -> how far it has got (1 = done, for good)
+var study_now := ""      # the one the scholars are at
+
+## What a finished study is worth (0 while it is not finished).
+func study(k: String) -> float:
+	return float(D.STUDIES[k]["v"]) if float(studies.get(k, 0.0)) >= 1.0 else 0.0
+
+func academy() -> Bld:
+	var b := find("akademi")
+	return b if b != null and not works.busy(b) else null
+
+func study_pick(k: String) -> void:
+	if D.STUDIES.has(k) and float(studies.get(k, 0.0)) < 1.0:
+		study_now = k
+		changed.emit()
+
+## The share of the present study done in a second (0: nobody at the desks, or nothing left to study).
+func study_rate() -> float:
+	var b := academy()
+	if b == null or study_now == "" or not b.staffed() or not on_shift(b):
+		return 0.0
+	var at := clampf(float(maxi(b.active, b.manned)) / maxf(1.0, float(D.B["akademi"]["workers"])), 0.0, 1.5)
+	return at * (0.5 + 0.5 * b.lvl) / (float(D.STUDIES[study_now]["days"]) * DaySky.DAY_LEN)
+
+func _tick_studies(dt: float) -> void:
+	if academy() == null:
+		return
+	if study_now == "" or float(studies.get(study_now, 0.0)) >= 1.0:
+		study_now = ""
+		for k: String in D.STUDY_ORDER:   # the next one, in the usual order, unless the player says otherwise
+			if float(studies.get(k, 0.0)) < 1.0:
+				study_now = k
+				break
+		if study_now == "":
+			return
+	var p := float(studies.get(study_now, 0.0)) + study_rate() * dt
+	studies[study_now] = minf(p, 1.0)
+	if p >= 1.0:
+		toast.emit(L.t("study_done", [L.t("study_" + study_now)]) + " — " + L.t("sd_" + study_now, [int(round(float(D.STUDIES[study_now]["v"]) * 100.0))]), 2)
+		sound.emit("unlock", academy().center())
+		study_now = ""
+		recompute()
+		changed.emit()
+
+func study_rows(b: Bld) -> Array:
+	var out: Array = []
+	if b.id != "akademi" or works.busy(b):
+		return out
+	if study_now == "":
+		out.append(_row("learn", L.t("st_all"), "good", "tip_study"))
+	else:
+		out.append(_row(str(D.STUDIES[study_now]["icon"]), "%s %d%%" % [L.t("study_" + study_now), int(float(studies.get(study_now, 0.0)) * 100.0)], "" if study_rate() > 0.0 else "warn", "tip_study"))
+	return out
 
 static func market_worth(r: String) -> float:
 	return 1.0 if r == "emas" else float(D.PRICE.get(r, 0.0))
@@ -2071,6 +2127,7 @@ func _step(dt: float) -> void:
 	_clear_t += dt
 	if _clear_t >= 1.0:
 		_tick_clearings(_clear_t)
+		_tick_studies(_clear_t)
 		_clear_t = 0.0
 	# training
 	if train_t >= 0.0:
@@ -2262,6 +2319,7 @@ func save_game() -> void:
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "santai": santai, "story": story.save(), "orders": orders.to_save(),
 		"cleared": cl, "fest": fest.save(),  # fest
+		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
 		"haz": haz.to_save(),
@@ -2325,6 +2383,10 @@ func load_game() -> bool:
 	var away := minf(gone, 4.0 * 3600.0)
 	_regrow_all()
 	var small := int(d.get("n", 32)) != Terrain.N   # saved on the old 32-tile land: every tile has moved
+	studies = (d.get("studies", {}) as Dictionary).duplicate() if typeof(d.get("studies")) == TYPE_DICTIONARY else {}
+	study_now = str(d.get("study_now", ""))
+	if not D.STUDIES.has(study_now):
+		study_now = ""
 	var cl := clearings_load([] if small else d.get("cleared", []), away)
 	_set_cleared(cl)
 	var legacy := false
@@ -2842,6 +2904,7 @@ func info_rows(b: Bld) -> Array:
 		if agents != null and agents.wounded() > 0:
 			out.append(_row("health", L.t("st_wounded", [agents.wounded()]), "warn", "tip_wounded"))
 	out.append_array(replant_rows(b))
+	out.append_array(study_rows(b))
 	if int(def.get("seri", 0)) > 0:
 		out.append(_row("seri", "+%d" % (int(def["seri"]) * b.lvl), "", "tip_seri"))
 	if def.has("beauty"):

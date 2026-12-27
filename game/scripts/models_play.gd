@@ -16,6 +16,7 @@ static func build(b: MB, id: String, lvl: int) -> void:
 		"tukar": tukar(b, lvl)
 		"wakaf": wakaf(b, lvl)
 		"ikan_bakar": ikan_bakar(b, lvl)
+		"akademi": akademi(b, lvl)
 
 ## One young tree in its bag of earth (or straight in a bed when bag is false), h tall.
 static func _sapling(b: MB, x: float, y: float, z: float, h: float, seed_: int, bag := true) -> void:
@@ -326,3 +327,101 @@ static func ikan_bakar(b: MB, lvl: int) -> void:
 	if lvl >= 3:
 		for k in 5:
 			_lantern(b, 0.4 + k * 0.3, 0.84, 0.96, [Color(0.95, 0.75, 0.25), Color(0.92, 0.3, 0.16)][k % 2])
+
+
+# ---------- the academy: a hall of books, a reading verandah, and a tower to watch the stars from ----------
+
+## people: two scholars read on the verandah at (0.75, 0.35, 1.62) and (1.45, 0.35, 1.62), facing the yard; a third
+## stands at the chart table in the yard (2.15, 0, 2.3). Entrance: steps at x 1.1, z 2.0..2.3.
+static func akademi(b: MB, lvl: int) -> void:
+	var post := ModelsTown._post(lvl)
+	var trim: Color = [Color(0.7, 0.55, 0.34), Color(0.95, 0.86, 0.62), Color(0.93, 0.74, 0.34)][lvl - 1]
+	var paint: Color = [Color(0.3, 0.36, 0.5), Color(0.2, 0.34, 0.56), Color(0.16, 0.3, 0.52)][lvl - 1]
+	var wall: Color = [Color(0.86, 0.74, 0.5), Color(0.93, 0.9, 0.82), Color(0.95, 0.93, 0.86)][lvl - 1]
+	var wmat := MB.WEAVE if lvl == 1 else MB.PLASTER
+	var roof := Models._th(1)
+	var st := 0.3
+	var fy := st + 0.05
+	var wh := 0.6 + 0.04 * lvl
+	var brass := Color(0.86, 0.68, 0.28)
+	# swept yard
+	ModelsTown._pad(b, 0.08, 2.0, 2.92, 2.94, 0.015, Color(0.72, 0.6, 0.42) if lvl < 3 else Color(0.8, 0.74, 0.62), MB.COL if lvl < 3 else MB.STONE)
+	# the hall of books
+	Models._house(b, 1.1, 0.72, 1.8, 0.9, st, wh, 0.6 + 0.05 * lvl, wall, roof, false, 0.13, wmat, ModelsTown._ro(trim, lvl, {"ox": 0.3, "oz": 0.34, "dado": paint.darkened(0.1)}))
+	Models._door(b, 1.1, fy, 1.17, 0.24, 0.4, true, paint)
+	for x: float in [0.5, 1.7]:
+		Models._window(b, x, fy + 0.2, 1.17, 0.2, 0.22, false, paint)
+	# the reading verandah, its back half under a lean roof
+	Models._h_deck(b, 1.1, 1.6, 1.9, 0.8, st, post)
+	for k in 4:
+		Models._h_col(b, 0.2 + 0.6 * k, fy, 1.52, 0.52, post, 0.022, trim)
+	Models._h_lean(b, 1.1, 1.15, 2.0, 0.46, fy + 0.7, 0.14, roof.darkened(0.06), trim)
+	Models._h_rail(b, 0.17, 1.98, 0.9, 1.98, fy, 0.13, post, trim if lvl >= 2 else Models.NOC, 0.36)
+	Models._h_rail(b, 1.3, 1.98, 2.03, 1.98, fy, 0.13, post, trim if lvl >= 2 else Models.NOC, 0.36)
+	Models._stairs(b, 1.1, 2.01, 0.32, st, 3, lvl >= 2)
+	for x: float in [0.75, 1.45]:   # the scholars' mats and book-rests
+		ModelsTown._mat(b, x, fy, 1.62, 0.3, 0.32, paint if x < 1.0 else Color(0.62, 0.22, 0.18))
+		ModelsTown._rehal(b, x, fy + 0.01, 1.79)
+	# the shelf of manuscripts against the wall, and scrolls in a jar
+	var old := Models._h_in(b, 1.76, fy, 1.26, 0.0)
+	ModelsTown._shelf(b, 0.42, 2 + mini(lvl, 2), 4, post, 0.13)
+	b.base = old
+	ModelsTown._pot(b, 0.3, fy, 1.3, 1.5, Color(0.3, 0.42, 0.5))
+	for k in 3:
+		b.cyl(0.011, 0.011, 0.16, 0.285 + 0.018 * k, fy + 0.09, 1.3 + 0.012 * (k % 2), Color(0.93, 0.88, 0.72), MB.COL, 5, Vector3(0.12 * (k - 1), 0, 0.1 * (k - 1)))
+	ModelsTown._oil(b, 1.1, fy + 0.56, 1.5, 0.95)
+	# the star tower: a room at level 1, a storey more with each level, and on its flat top the armillary sphere
+	var tx := 2.5
+	var tz := 0.68
+	var tw := 0.62
+	var ty := 0.0
+	b.box(tw + 0.14, 0.1, tw + 0.14, tx, 0, tz, Models.STONEC, MB.STONE)
+	ty = 0.1
+	for k in lvl:
+		var sh: float = [0.66, 0.5, 0.44][k]
+		b.box(tw, sh, tw, tx, ty, tz, wall if lvl > 1 else Color(0.8, 0.68, 0.46), wmat, Vector3.ZERO, 0.1)
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
+			b.box(0.045, sh, 0.045, tx + c.x * (tw * 0.5 - 0.01), ty, tz + c.y * (tw * 0.5 - 0.01), post, MB.WOOD)
+		old = Models._h_in(b, tx, ty, tz + tw * 0.5, 0.0)
+		if k == 0:
+			b.box(0.17, 0.32, 0.012, 0, 0, 0.004, paint, MB.WOOD)
+		else:
+			b.box(0.13, 0.17, 0.012, 0, 0.14, 0.004, Color(0.16, 0.14, 0.12), MB.COL)
+			b.box(0.16, 0.02, 0.02, 0, 0.12, 0.008, trim, MB.WOOD)
+		b.base = old
+		ty += sh
+		b.box(tw + 0.1, 0.035, tw + 0.1, tx, ty, tz, post, MB.WOOD)
+		ty += 0.035
+		tw -= 0.06
+	Models._h_rail(b, tx - tw * 0.5 - 0.02, tz + tw * 0.5 + 0.02, tx + tw * 0.5 + 0.02, tz + tw * 0.5 + 0.02, ty, 0.1, post, Models.NOC, 0.2)
+	Models._h_rail(b, tx + tw * 0.5 + 0.02, tz + tw * 0.5 + 0.02, tx + tw * 0.5 + 0.02, tz - tw * 0.5 - 0.02, ty, 0.1, post, Models.NOC, 0.2)
+	b.cyl(0.035, 0.05, 0.12, tx, ty, tz, Models.STONEC, MB.STONE, 8)   # its stand
+	var ay := ty + 0.27
+	b.tube(PackedVector3Array([Vector3(tx, ty + 0.12, tz), Vector3(tx, ay - 0.13, tz)]), 0.01, brass, MB.GOLD, 5)
+	b.torus(0.13, 0.009, tx, ay, tz, brass, MB.GOLD, 16, 5, Vector3(PI * 0.5, 0, 0))
+	b.torus(0.13, 0.009, tx, ay, tz, brass, MB.GOLD, 16, 5, Vector3(PI * 0.5, PI * 0.5, 0))
+	b.torus(0.125, 0.008, tx, ay, tz, brass.lightened(0.1), MB.GOLD, 16, 5, Vector3(0.41, 0, 0))
+	b.torus(0.09, 0.007, tx, ay, tz, brass, MB.GOLD, 14, 4, Vector3(PI * 0.5 - 0.41, 0.6, 0))
+	b.sph(0.03, tx, ay - 0.03, tz, Color(0.3, 0.5, 0.62), MB.GLAZE, Vector3.ONE, 8, 5)
+	if lvl >= 2:   # a far-seeing tube on a stand, pointed at the sky
+		b.cyl(0.012, 0.018, 0.2, tx - 0.17, ty, tz + 0.17, post, MB.WOOD, 5)
+		b.tube(PackedVector3Array([Vector3(tx - 0.24, ty + 0.16, tz + 0.2), Vector3(tx - 0.08, ty + 0.3, tz + 0.12)]), 0.02, brass, MB.GOLD, 6, 0.014)
+	# the yard: the chart table, the sundial, a globe of the heavens (level 3), a lamp, a tree for shade
+	b.box(0.5, 0.03, 0.34, 2.15, 0.2, 2.56, Models.WM, MB.WOOD)
+	for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		b.box(0.03, 0.2, 0.03, 2.15 + c.x * 0.22, 0, 2.56 + c.y * 0.14, post, MB.WOOD)
+	b.box(0.4, 0.004, 0.26, 2.15, 0.231, 2.56, Color(0.92, 0.86, 0.68), MB.COL, Vector3(0, 0.08, 0))
+	for k in 4:   # coast and courses on the chart
+		b.box(0.26 - 0.05 * k, 0.002, 0.008, 2.13 + 0.02 * k, 0.236, 2.48 + 0.045 * k, Color(0.3, 0.42, 0.6) if k % 2 == 0 else Color(0.6, 0.28, 0.2), MB.COL, Vector3(0, 0.08 + 0.25 * k, 0))
+	b.cyl(0.02, 0.02, 0.012, 2.33, 0.232, 2.47, brass, MB.GOLD, 8)   # a compass
+	b.cyl(0.09, 0.11, 0.26, 0.5, 0.015, 2.5, Models.STONEC, MB.STONE, 8)   # the sundial
+	b.cyl(0.13, 0.13, 0.02, 0.5, 0.275, 2.5, Color(0.9, 0.88, 0.8), MB.STONE, 12)
+	b.tube(PackedVector3Array([Vector3(0.5, 0.295, 2.5), Vector3(0.5, 0.39, 2.43)]), 0.008, brass, MB.GOLD, 4, 0.003)
+	if lvl == 3:
+		b.cyl(0.05, 0.07, 0.2, 1.62, 0.015, 2.62, Models.WM, MB.WOOD, 8)
+		b.sph(0.1, 1.62, 0.21, 2.62, Color(0.2, 0.3, 0.5), MB.GLAZE, Vector3.ONE, 12, 8)
+		b.torus(0.105, 0.007, 1.62, 0.31, 2.62, brass, MB.GOLD, 14, 4, Vector3(0.41, 0, 0))
+	ModelsTown._lamp(b, 0.82, 2.2, 0.5)
+	ModelsTown._plant(b, "pandan", 2.78, 0.02, 2.2, 0.4, 5)
+	if lvl >= 2:
+		ModelsTown._pot(b, 1.42, 0.015, 2.2, 1.4, Color(0.3, 0.44, 0.52))

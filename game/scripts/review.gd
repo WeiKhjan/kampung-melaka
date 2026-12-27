@@ -1296,6 +1296,95 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=academy (with --placed=akademi): it needs a palace of level 4, its scholars come to work, a study
+## moves only while they are at their desks, a finished one pays what it says, and all of it is kept in a save.
+static func check_academy(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var bad := 0
+	g.peace = true
+	var b := g.find("akademi")
+	print("ACADEMY needs palace level %d (the palace goes to %d); cost %s; stands: %s" % [int(D.B["akademi"]["unlock"]), int(D.B["istana"]["max"]), D.B["akademi"]["cost"], b != null])
+	if b == null or int(D.B["akademi"]["unlock"]) != 4:
+		print("ACADEMY wrong: no academy stands (run with --placed=akademi)")
+		return
+	g.sky.t = 0.05
+	g.sky.speed = 0.0   # the morning stays
+	Engine.time_scale = 6.0
+	var w := 0.0
+	while w < 60.0 and b.active < 1:
+		w += await _frame(m)
+	print("ACADEMY scholars at their desks after %.0f s: %d of %d; studying %s at %.3f %% a second (%.2f days to go)" % [w, b.active, b.workers, g.study_now, g.study_rate() * 100.0,
+		(1.0 / maxf(g.study_rate(), 1e-9)) / DaySky.DAY_LEN])
+	if b.active < 1 or g.study_now != "almanac" or g.study_rate() <= 0.0:
+		bad += 1
+	var seen := {}
+	w = 0.0
+	while w < 30.0:
+		w += await _frame(m)
+		for u in a.folk:
+			if u.work == b and u.state in Agents.BEATING:
+				seen[u.anim] = true
+	print("ACADEMY what they do: %s" % [seen.keys()])
+	var p0 := float(g.studies.get("almanac", 0.0))
+	if p0 <= 0.0 or p0 >= 1.0 or seen.size() < 2:
+		print("bad: after 30 s the almanac stands at %.3f" % p0)
+		bad += 1
+	# what a finished study is worth
+	var sawah := g.find("sawah")
+	var before := {"sawah": g.bonus(sawah) if sawah != null else 0.0, "tax": g.tax_rate(), "rate": g.market_rate(), "ill": 0.0}
+	g.study_pick("ledger")
+	var picked := g.study_now
+	for k: String in D.STUDY_ORDER:
+		g.studies[k] = 0.999
+	g.study_now = "almanac"
+	var toasts: Array = []
+	var on_toast := func(t: String, _k: int) -> void:
+		if t.contains(" — "):
+			toasts.append(t)
+	g.toast.connect(on_toast)
+	w = 0.0
+	while w < 40.0 and float(g.studies.get("arms", 0.0)) < 1.0:
+		w += await _frame(m)
+	g.toast.disconnect(on_toast)
+	var after := {"sawah": g.bonus(sawah) if sawah != null else 0.0, "tax": g.tax_rate(), "rate": g.market_rate()}
+	print("ACADEMY picked by hand: %s; all five done after %.0f s, told %d times; now studying '%s'" % [picked, w, toasts.size(), g.study_now])
+	print("ACADEMY paddy x%.2f -> x%.2f; tax %.2f -> %.2f; market %.0f %% -> %.0f %%; mending -%d %%; arms +%d %%" % [before["sawah"], after["sawah"], before["tax"], after["tax"],
+		float(before["rate"]) * 100.0, float(after["rate"]) * 100.0, int(g.study("physic") * 100.0), int(g.study("arms") * 100.0)])
+	if picked != "ledger" or toasts.size() != 5 or g.study_now != "":
+		bad += 1
+	if sawah != null and not is_equal_approx(float(after["sawah"]) - float(before["sawah"]), 0.1):
+		bad += 1
+	if not is_equal_approx(float(after["tax"]) / maxf(float(before["tax"]), 0.001), 1.1) or (g.market() != null and not is_equal_approx(float(after["rate"]) - float(before["rate"]), 0.08)):
+		bad += 1
+	if g.market() != null:   # the market must still lose on a round trip, and never beat a ship
+		g.res["kayu"] = 1000.0
+		var got := g.market_get("kayu", "padi", 500.0)
+		var back := g.market_get("padi", "kayu", float(got))
+		if back >= 500 or g.market_rate() >= 1.0:
+			print("bad: with the charts the market gives back %d of 500" % back)
+			bad += 1
+	# kept in a save
+	g.SAVE_OFF = false
+	g.save_game()
+	var kept := g.studies.size()
+	g.studies = {}
+	for o in g.blds.duplicate():   # as when the game starts
+		if o.node != null:
+			o.node.queue_free()
+	g.blds.clear()
+	g.occ.clear()
+	a.clear_all()
+	a.folk.clear()
+	var loaded: bool = g.load_game()
+	g.SAVE_OFF = true
+	await m.get_tree().create_timer(1.0).timeout
+	print("ACADEMY saved %d studies; loaded %s; after loading %d are done" % [kept, loaded, g.studies.values().filter(func(v: float) -> bool: return v >= 1.0).size()])
+	if g.study("arms") <= 0.0 or g.study("almanac") <= 0.0:
+		bad += 1
+	Engine.time_scale = 1.0
+	print("ACADEMY all well" if bad == 0 else "ACADEMY %d wrong" % bad)
+
 ## --check=variety: people walk in more ways than one and not all alike; a lesson has more in it than reading;
 ## the warriors' drill goes through a programme; the way home from the tavern has its stops, and nobody is sick twice.
 static func check_variety(m: Node) -> void:

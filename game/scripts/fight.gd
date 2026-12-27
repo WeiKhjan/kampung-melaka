@@ -39,7 +39,7 @@ static func begin(a: Agents, u: Agents.Unit, foe: Agents.Unit, dmg: float, rest:
 	u.swing = 0.0
 	u.swing_kind = kind if kind != "" else ("attack_heavy" if heavy else "attack")
 	u.swing_foe = foe
-	u.swing_dmg = dmg * (HEAVY_DMG if heavy and u.role != "tiger" else 1.0)
+	u.swing_dmg = dmg * (HEAVY_DMG if heavy and u.role != "tiger" else 1.0) * (1.0 + a.g.study("arms") if u.role == "pendekar" or u.role == "hero" else 1.0)
 	u.cd = rest + (0.35 if heavy else 0.0)
 	seen["begun"] += 1
 	if kind == "" and u.near:

@@ -252,6 +252,7 @@ const BUILDING_SOUNDS := {
 	"pemburu": {"shots": ["bowstring", "fletch", "fletch", "deer_call"], "every": [4.5, 10.0], "when": "work"},
 	"ikan_bakar": {"shots": ["sizzle", "sizzle", "tap", "coin"], "every": [2.5, 6.0], "when": "work"},
 	"tukar": {"shots": ["coin", "tap", "tap"], "every": [2.5, 6.0], "when": "work"},
+	"akademi": {"shots": ["page", "abacus", "page", "drawer"], "every": [4.0, 9.0], "when": "work", "gain": 0.8},
 	"semaian": {"shots": ["hoe", "plant", "plant", "rustle"], "every": [3.0, 7.0], "when": "work"},
 	"balak": {"shots": ["chop", "chop", "chop", "saw", "saw", "tree_fall"], "every": [1.6, 4.0], "when": "work"},
 	"kebun": {"loop": "amb_bees", "shots": ["rustle", "rustle", "bird_song"], "every": [3.5, 8.0], "when": "work", "gain": 0.8},

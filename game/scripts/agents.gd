@@ -2664,6 +2664,7 @@ func _wounded(u: Unit, first: bool) -> void:
 		go(u, g.door(b))
 	elif u.work != null:
 		go(u, g.door(u.work))
+	t *= 1.0 - g.study("physic")
 	u.timer = t if first else minf(u.timer, t)
 	if first:
 		var days := "%.1f" % (t / DaySky.DAY_LEN)
@@ -3150,7 +3151,7 @@ func _towers(dt: float) -> void:
 		for f in foes:
 			if f.pos.distance_to(c) < 4.5 + b.lvl:
 				b.cd = 1.4
-				_shoot(c, f, 5.0 + 4.0 * b.lvl, null)
+				_shoot(c, f, (5.0 + 4.0 * b.lvl) * (1.0 + g.study("arms")), null)
 				(shots[shots.size() - 1] as Dictionary)["from"] = Vector3(c.x, 1.6, c.y)
 				break
 
@@ -3946,6 +3947,7 @@ func _ill(u: Unit, dt: float) -> void:
 				go(u, g.door(b))
 			else:
 				go(u, _bed(u))
+			t *= 1.0 - g.study("physic")
 			u.ill = t if first else minf(u.ill, t)
 			u.state = "ill_go"
 

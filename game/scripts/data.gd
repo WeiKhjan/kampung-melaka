@@ -59,7 +59,7 @@ const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["akademi", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
 
 const B := {
 	"istana": {"w": 4, "d": 4, "cat": "core", "max": 5, "unique": true, "cost": {}},
@@ -106,6 +106,8 @@ const B := {
 	"chetti": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 180, "emas": 200}, "unlock": 5, "unique": true, "workers": 1, "cycle": 16.0, "in": {}, "sell": {"keris": 1, "tuak": 5, "ubat": 4, "rempah": 6}, "abroad": true, "out": {"emas": 30}, "comm": "india"},
 	"tabib": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 40, "emas": 10}, "unlock": 1, "workers": 1, "keep": {"ubat": 6}, "serve": {"health": [0, 10, 16, 24]}, "lim": [1, 0]},
 	"warung": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "cycle": 15.0, "in": {"padi": 4, "cili": 2, "air": 2}, "any": {"ikan": 3, "daging": 3}, "out": {"makanan": 8}, "counter": 8, "shift": [0.25, SUPPER_SHUT], "comm": "india", "serve": {"fun": [0, 8, 8, 9]}, "lim": [0, 1]},
+	# the step after the school: scholars whose studies, once done, hold for good (see STUDIES)
+	"akademi": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 220, "emas": 180, "timah": 20}, "unlock": 4, "unique": true, "workers": 2, "serve": {"learn": [0, 60, 100, 150]}, "study": true},
 	"sekolah": {"w": 2, "d": 3, "cat": "town", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 1, "serve": {"learn": [0, 25, 50, 90]}, "lim": [1, 0]},
 	"balai": {"w": 4, "d": 4, "cat": "town", "cost": {"kayu": 300, "padi": 100, "emas": 250}, "unlock": 3, "unique": true, "seri": 5, "serve": {"fun": [0, 20, 30, 40]}},
 	"pasar": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 160, "emas": 120}, "unlock": 4, "unique": true, "workers": 2, "sell": {"makanan": 1, "tuak": 1, "cili": 1, "ikan": 1, "rempah": 1}, "shift": [0.42, 0.62], "serve": {"fun": [0, 20, 30, 45]}, "door": [0.51, 3.45]},
@@ -168,7 +170,7 @@ const GRAVES := ["kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_i
 const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
 # (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
 const ORDER := ["rumah", "jalan", "balak", "semaian", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "tukar", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
-	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "wakaf", "ikan_bakar", "tabib", "sekolah", "balai", "pasar", "hospital",
+	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "wakaf", "ikan_bakar", "tabib", "sekolah", "akademi", "balai", "pasar", "hospital",
 	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina",
 	"pagar", "gate", "laluan", "bunga", "pokok", "pasu", "kebun_mini", "kolam", "kolam_teratai", "pokok_hujan", "lampu",
 	"bangku", "tiang_panji", "unggun", "wau", "congkak", "sangkar_merbok", "rumah_merpati", "papan_tanda", "gerai", "kereta_lembu", "perahu",
@@ -280,6 +282,19 @@ const SICK_WARD := 40.0     # ...in an infirmary bed
 ## A warrior struck down in a fight is out of it for days: least in an infirmary bed, longer on the healer's couch,
 ## longest with no bed at all (sitting it out at the arena). Medicine cuts what is left, as for the sick. The beds
 ## are the same ones the sick lie in, so a hard fight needs room in the infirmary.
+## What the academy's scholars work out, one study at a time. days: how long two scholars take at level 1 (the
+## academy's level and how many are at their desks change that); v: what it is worth for good once it is done.
+##   almanac: fields, farms and gardens bear more     physic: the sick and the wounded mend sooner
+##   ledger: more tax                                 charts: better prices at the shop, the chetti and the barter market
+##   arms: warriors and watchtowers strike harder
+const STUDIES := {
+	"almanac": {"days": 1.5, "v": 0.1, "icon": "padi"},
+	"physic": {"days": 1.5, "v": 0.25, "icon": "health"},
+	"ledger": {"days": 2.0, "v": 0.1, "icon": "tax"},
+	"charts": {"days": 2.0, "v": 0.08, "icon": "trade"},
+	"arms": {"days": 3.0, "v": 0.2, "icon": "hit"},
+}
+const STUDY_ORDER := ["almanac", "physic", "ledger", "charts", "arms"]
 const WOUND_WARD := 1.5 * 720.0
 const WOUND_TABIB := 2.5 * 720.0
 const WOUND_ALONE := 4.0 * 720.0

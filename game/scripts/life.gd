@@ -87,6 +87,11 @@ const WORK := {
 		["saw_log 9 1.75,1.95 f60", "talk 4.8", "wipe_brow 3.6"],
 		["split_wood 7.6 1.2,1.9 f30", "idle 4", "yawn_stretch 6"],
 	],
+	"akademi": [   # two at their books on the verandah, a third over the chart in the yard
+		["study 16 0.75,1.62,0.35 f0", "count 9", "yawn_stretch 5", "study 12", "talk 4.8 f40"],
+		["point 6 2.15,2.3 f10", "look_up 5", "count 10 f350", "talk 4.8 f300", "wipe_brow 3.6"],
+		["study 14 1.45,1.62,0.35 f0", "listen 6 f320", "talk 4.8 f320"],
+	],
 	"tukar": [   # the trader behind the counter (z 1.1): the scales, the count, a customer to win over
 		["sell 8 1.0,0.84 f0", "count 6 f10", "haggle_sell 9 0.7,0.84 f10", "wave 3.2 f20", "show_cloth 4 f-10"],
 		["count 6 1.45,0.62 f60", "sell 8 1.3,0.84 f0", "talk 4.8 f20", "haggle_sell 9 f0"],

@@ -994,6 +994,7 @@ func _reflow() -> void:
 		"heroes": open_heroes()
 		"trade": open_trade()
 		"market": open_market()
+		"studies": open_studies()
 		"settings": open_settings()
 		"town": open_town()
 		"orders": open_orders()
@@ -1726,6 +1727,7 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 		"perigi": out.append(L.t("s_boost", [5 + 5 * lvl]))
 		"menara": out.append(L.t("s_menara", [4 + lvl, 5 + 4 * lvl]))
 		"bomba": out.append(L.t("s_bomba", [int(Hazard.reach_of(lvl))]))
+		"akademi": out.append(L.t("s_akademi"))
 		"tabib": out.append(L.t("s_beds", [1 + (ModelsTown.TABIB_COTS[lvl - 1] as Array).size()]))
 		"hospital": out.append(L.t("s_beds", [6]))
 		"pemburu":
@@ -2118,6 +2120,10 @@ func open_info(b: Game.Bld) -> void:
 				if o.id == "jalan" and o.lvl == lv:
 					n += 1
 			all.text = L.t("all_n", [n]))
+	if b.id == "akademi":
+		var sb := ibtn("learn", open_studies, 2, L.t("st_open"), 24)
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		acts.add_child(sb)
 	if b.id == "tukar":
 		var mk := ibtn("trade", open_market, 2, L.t("mk_open"), 24)
 		mk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2413,6 +2419,56 @@ var mk_to := "kayu"
 var mk_n := 50
 
 ## Pick what to give, what to get and how much; one line says what the market hands over, one button does it.
+## The academy's studies: what each is worth, how far it has got, and which one the scholars are at.
+func open_studies() -> void:
+	_open("studies", L.t("b_akademi"), "learn")
+	if g.academy() == null:
+		sheet_body.add_child(lbl(L.t("st_none"), 19, TEAK, true))
+		return
+	if g.study_now != "" and g.study_rate() <= 0.0:
+		sheet_body.add_child(lbl(L.t("st_idle"), 17, Color("b4532a"), true))
+	for k: String in D.STUDY_ORDER:
+		var s: Dictionary = D.STUDIES[k]
+		var got := float(g.studies.get(k, 0.0))
+		var now: bool = k == g.study_now
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", sbox(PAPER2 if not now else Color("fff1c9"), R_BTN, Color(TEAK, 0.9 if now else 0.4), 2 if now else 1, 8))
+		sheet_body.add_child(p)
+		var rw := hbox(GAP)
+		p.add_child(rw)
+		rw.add_child(icon(str(s["icon"]), 40))
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rw.add_child(col)
+		col.add_child(lbl(L.t("study_" + k), 20, TEAK))
+		col.add_child(lbl(L.t("sd_" + k, [int(round(float(s["v"]) * 100.0))]), 16, Color(TEAK, 0.8), true))
+		if got >= 1.0:
+			rw.add_child(lbl("✓ " + L.t("st_done"), 18, Color("3d7a3a")))
+			continue
+		var bar := ProgressBar.new()
+		bar.min_value = 0.0
+		bar.max_value = 1.0
+		bar.value = got
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 10)
+		col.add_child(bar)
+		var left := lbl("", 15, Color(TEAK, 0.75))
+		col.add_child(left)
+		var upd := func() -> void:
+			bar.value = float(g.studies.get(k, 0.0))
+			var r := g.study_rate() if k == g.study_now else 0.0
+			left.text = (L.t("st_now") + " · " + L.t("st_left", ["%.1f" % ((1.0 - bar.value) / r / DaySky.DAY_LEN)])) if r > 0.0 else "%d%%" % int(bar.value * 100.0)
+			if bar.value >= 1.0 or (k == g.study_now) != now:
+				open_studies.call_deferred()
+		upd.call()
+		updaters.append(upd)
+		if not now:
+			var pb := btn(L.t("st_pick"), func() -> void:
+				g.study_pick(k)
+				open_studies(), 2, 17)
+			pb.custom_minimum_size = Vector2(0, TOUCH)
+			rw.add_child(pb)
+
 func open_market() -> void:
 	_open("market", L.t("b_tukar"), "trade")
 	if g.market() == null:

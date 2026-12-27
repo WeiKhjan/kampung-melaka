@@ -183,6 +183,12 @@ static func open(m: Node, what: String) -> void:
 	if what == "market":
 		ui.open_market()
 		return
+	if what == "studies":
+		g.studies["almanac"] = 1.0
+		g.studies["physic"] = 0.4
+		g.study_now = "physic"
+		ui.open_studies()
+		return
 	if what.begins_with("info:"):   # a building's own sheet; "info:<id>:tap" then taps its first worker's face
 		var ib: Game.Bld = g.find(what.get_slice(":", 1))
 		ui.open_info(ib)
