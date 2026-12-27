@@ -76,6 +76,7 @@ var agents: Agents
 var fest: Festival   # the calendar and its stage  # fest
 var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
+var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
 var works := Works.new(self)     # what is being built (see Works)  # site
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
 var glim := Glimmer.new(self)    # the lights of the kampung on the water after dark
@@ -205,6 +206,7 @@ func new_game() -> void:
 	under.clear()
 	peace = D.PEACE_DEFAULT
 	orders.clear()
+	bonds.clear()
 	res = {"padi": 80.0, "ikan": 20.0, "daging": 0.0, "kayu": 120.0, "rempah": 0.0, "emas": 40.0, "air": 20.0}   # (tavern: a little water to begin with)
 	for r: String in D.RES:   # every resource in data.gd exists in the stores
 		if not res.has(r):
@@ -1928,6 +1930,7 @@ func _step(dt: float) -> void:
 	_ship_tick(dt)
 	story.tick(dt)
 	orders.tick(dt)
+	bonds.tick(dt)
 	haz.tick(dt)
 	glim.tick(dt)
 	# quests
@@ -2089,7 +2092,7 @@ func save_game() -> void:
 			off.append([blds[k].i, blds[k].j])
 	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
-		"peace": peace, "santai": santai, "story": story.save(), "orders": orders.to_save(),
+		"peace": peace, "santai": santai, "story": story.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "fest": fest.save(),  # fest
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
@@ -2136,6 +2139,7 @@ func load_game() -> bool:
 	peace = bool(d.get("peace", false))   # (a kampung from before there was a choice stays as it was)
 	santai = bool(d.get("santai", false))
 	orders.load_from(d.get("orders", []))
+	bonds.load_from(d.get("bonds"))
 	under.clear()
 	meal_share = float(d.get("meal_share", 0.0))
 	heroes = {}
@@ -2485,7 +2489,7 @@ func _refresh_needs() -> void:
 	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
-	happy = minf(happy + orders.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
+	happy = minf(happy + orders.joy() + bonds.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
 
 ## Spare keris in the stores go to warriors who have none.
 func _arm_guards() -> void:

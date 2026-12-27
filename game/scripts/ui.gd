@@ -91,6 +91,8 @@ var crew_row: Control
 var tutor: Tutor
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
+var me_box: PanelContainer             # the player's own villager, below it
+var _me_key := ""
 var build_grp := "border"
 var last_look := {}                    # decoration -> the look chosen last, kept while the game runs
 var placing := {}
@@ -762,6 +764,17 @@ func rebuild() -> void:
 	hud.move_child(order_box, quest_box.get_index())
 	tappable(order_box, open_orders)
 	_order_key = ""
+	me_box = PanelContainer.new()
+	me_box.visible = false
+	hud.add_child(me_box)
+	hud.move_child(me_box, quest_box.get_index())
+	tappable(me_box, func() -> void:
+		main.sfx.play("tap")
+		if g.bonds.my_unit() != null:
+			book.open_me()
+		else:
+			main.walk.as_me())
+	_me_key = ""
 	tutor = Tutor.new(self, tutor != null and tutor.on)
 
 	_vp = Vector2.ZERO
@@ -935,6 +948,7 @@ func _layout() -> void:
 	toasts.position = Vector2(tx, ty + 6.0 if beside else quest_box.position.y + quest_box.size.y + 6.0)
 	if fui != null: fui.layout()  # fest
 	_order_chip()
+	_me_chip()
 	bar.reset_size()
 	bar.position = Vector2((s.x - bar.size.x) * 0.5, s.y - bar.size.y - m - ins.y)
 	_place_sheet()
@@ -998,6 +1012,7 @@ func _reflow() -> void:
 		"orders": open_orders()
 		"book": book.open()
 		"life": book.reopen_life()
+		"me": book.open_me()
 		"name": book.open_name()
 		"contract": open_contract()
 		"info":
@@ -2239,6 +2254,33 @@ func _reveal() -> void:
 # ----- orders -----
 
 ## The chip at the right: a basket and how many are waiting; green when one can be filled from the stores.
+## The player's own villager: a face under the orders. A tap opens their page; before there is one, it goes for a first walk.
+func _me_chip() -> void:
+	var w = main.get("walk")
+	me_box.visible = playing_now() and not (sheet.visible and _wide) and w != null and w.mode == "" and placing.is_empty()
+	if not me_box.visible:
+		return
+	var u := g.bonds.my_unit()
+	var key := "%s|%s" % [Walk.face_key(u) if u != null else "", not g.bonds.errand.is_empty()]
+	if key != _me_key:
+		_me_key = key
+		for c in me_box.get_children():
+			me_box.remove_child(c)
+			c.queue_free()
+		me_box.add_theme_stylebox_override("panel", sbox(Color(INK, 0.84), R_BTN, GOLD, 2, 5))
+		me_box.custom_minimum_size = Vector2(TOUCH, TOUCH)
+		var h := hbox(4)
+		me_box.add_child(h)
+		if u != null:
+			thumbs.get_now(Walk.face_key(u))
+			h.add_child(icon(Walk.face_key(u), 34))
+		h.add_child(icon("walk" if g.bonds.errand.is_empty() else "quest", 26, true))
+	me_box.reset_size()
+	me_box.position = Vector2(_vp.x - 8.0 - me_box.size.x, _top_bottom + 6.0 + (order_box.size.y + 6.0 if order_box.visible else 0.0))
+
+func playing_now() -> bool:
+	return main.playing and title == null
+
 func _order_chip() -> void:
 	var n := g.orders.open.size()
 	var at_side := sheet.visible and _wide

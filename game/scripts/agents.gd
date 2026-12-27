@@ -104,6 +104,7 @@ class Unit:
 	var diary: Array = []     # what they have been doing lately: [[hour of the day, Life.doing key], ...], newest last
 	var gr := 0.0             # seconds left of a greeting...
 	var gm: Unit              # ...and who is being greeted
+	var chat := ""            # what they do instead of waving while the player's villager talks with them (Meet)
 	var hail := 0.0           # not before this time does a passer-by get another greeting
 	var glance := 0.0         # when to look at something else
 	var rested := -1          # the day of their last rest at noon
@@ -343,7 +344,7 @@ func sync() -> void:
 			for k in folk.size():
 				if folk[k].comm != c:
 					continue
-				var sc := (2 if folk[k].work == null else 0) + (1 if folk[k].home == null else 0) - (2 if folk[k].led else 0)
+				var sc := (2 if folk[k].work == null else 0) + (1 if folk[k].home == null else 0) - (2 if folk[k].led else 0) - (8 if g.bonds.is_me(folk[k]) else 0)
 				if sc > best or pick < 0:
 					best = sc
 					pick = k
@@ -1140,7 +1141,7 @@ func greet(u: Unit, m: Unit, secs := 2.5) -> void:
 func _greeting(u: Unit, dt: float) -> void:
 	u.gr -= dt
 	u.vel = 0.0
-	u.anim = "greet"
+	u.anim = u.chat if u.chat != "" else "greet"
 	if u.gm != null and not u.gm.gone:
 		_face(u, u.gm.pos - u.pos, dt)
 	if u.gr <= 0.0:

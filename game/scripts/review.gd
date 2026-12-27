@@ -1667,6 +1667,231 @@ static func _frame(m: Node) -> float:
 	await m.get_tree().process_frame
 	return m.get_process_delta_time()
 
+## Role play (--check=deeds): every building has something to do and it can be done; new buildings get deeds without being told; talk,
+## presents, errands and the saving of all that. Best with --demo=city.
+static func check_deeds(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var bo := g.bonds
+	var bad := PackedStringArray()
+	Anim.ready()
+	# ---- the tables ----
+	for id: String in D.B:
+		var l := Deeds.of(id)
+		if l.is_empty() and not (id in Deeds.DRESS):
+			bad.append("nothing to do at " + id)
+		if not l.is_empty() and D.B[id]["cat"] != "decor" and l.size() < 3:
+			bad.append("only %d things to do at %s" % [l.size(), id])
+		bad.append_array(Deeds.faults(id, l))
+	var count := PackedStringArray()
+	for id: String in D.B:
+		count.append("%s %d" % [id, Deeds.of(id).size()])
+	print("DEEDS ", ", ".join(count))
+	for k: String in Deeds.KINDS:
+		bad.append_array(Deeds.faults("kind " + k, Deeds.KINDS[k]))
+	# buildings nobody has heard of yet
+	for e: Array in [["wayang", {"cat": "town", "serve": {"fun": [0, 20, 30, 40]}}, "show"], ["pelancong", {"cat": "town", "workers": [2], "kind": "guide"}, "guide"],
+			["kilang_x", {"cat": "trade", "workers": [2], "in": {"kayu": 1}, "out": {"emas": 1}}, ""], ["apa_x", {"cat": "town"}, ""], ["hias_x", {"cat": "decor"}, ""]]:
+		var k := Deeds.kind_of(e[0], e[1])
+		var l := Deeds.list_for(e[0], e[1])
+		print("DEEDS a new building %s would be a %s with %d deeds" % [e[0], k, l.size()])
+		if l.is_empty() or (e[2] != "" and k != e[2]):
+			bad.append("a new building '%s' gets kind '%s' and %d deeds" % [e[0], k, l.size()])
+	# ---- the letters: the font of the game holds only the characters it needs ----
+	var texts: Array = []
+	for id: String in D.B:
+		for d: Dictionary in Deeds.of(id):
+			texts.append_array([d["name"]] + (d["say"] as Array))
+	for k: String in Deeds.KINDS:
+		for d: Dictionary in Deeds.KINDS[k]:
+			texts.append_array([d["name"]] + (d["say"] as Array))
+	for k: String in Parley.LINES:
+		texts.append_array(Parley.LINES[k])
+	for k: String in L.T:
+		texts.append(L.T[k])
+	var lost := {}
+	for t: Array in texts:
+		for s: String in t:
+			for c in s.length():
+				if s.unicode_at(c) > 32 and not m.ui.font.has_char(s.unicode_at(c)):
+					lost[s[c]] = s
+	for c: String in lost:
+		bad.append("no '%s' in the font, for: %s" % [c, lost[c]])
+	# ---- doing it ----
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	Engine.time_scale = 4.0
+	for r: String in D.RES:
+		g.res[r] = maxf(float(g.res.get(r, 0.0)), 60.0)
+	var t0 := 0.0
+	while t0 < 6.0:
+		t0 += await _frame(m)
+	var u: Agents.Unit = null
+	for c in a.folk:
+		if c.node.visible and w.can_walk(c) and c.age == 1 and c.work != null:
+			u = c
+			break
+	if u == null:
+		bad.append("nobody to take in hand")
+	else:
+		w.open(u)
+		w.walk()
+		if not bo.is_me(u):
+			bad.append("the first villager walked as is not the player's own")
+		var seen := {}
+		var places := 0
+		var tried := 0
+		var crews := 0
+		for b in g.blds.duplicate():
+			if seen.has(b.id) or not Deeds.any(b.id) or g.works.is_site(b) or b.woe != "":
+				continue
+			seen[b.id] = true
+			places += 1
+			u.pos = g.door(b) if D.B[b.id]["cat"] != "decor" else Vector2(b.center().x, b.center().z)
+			u.lift = 0.0
+			w._place_t = 0.0
+			await _frame(m)
+			var near := w.near_place()
+			if near == null or (near.id != b.id and D.B[b.id]["cat"] != "decor"):
+				bad.append("at the door of %s one is offered %s" % [b.id, near.id if near != null else "nothing"])
+			var menu := Deeds.menu(g, b, u)
+			if menu.is_empty():
+				bad.append("an empty panel at " + b.id)
+			var done := 0
+			for e: Array in menu:
+				var d: Dictionary = e[0]
+				if d.get("do", "") == "crew":
+					if e[1] == "" and crews < 4:   # over to them, and a talk opens
+						crews += 1
+						w.do_deed(b, d)
+						t0 = 0.0
+						while w.act == "deed" and t0 < 30.0:
+							t0 += await _frame(m)
+						if w.meet.kind != "talk" or w.meet.m.work != b or w._crew != null:
+							bad.append("no talk with those who work at " + b.id)
+						w.meet.shut()
+					continue
+				if e[1] != "" or done >= 1 + int(places % 6 == 0):
+					continue
+				var was := int(bo.places.get(b.id, 0))
+				w.do_deed(b, d)
+				if w.act != "deed":
+					bad.append("%s/%s does not begin" % [b.id, d["id"]])
+					continue
+				t0 = 0.0
+				var anim := ""
+				while w.act == "deed" and t0 < 30.0:
+					t0 += await _frame(m)
+					if w.act == "deed" and not u.walking:
+						anim = u.anim
+						w.act_t = maxf(w.act_t, float(d.get("secs", 8.0)) - 0.4)
+				tried += 1
+				done += 1
+				var short: bool = d.get("do", "") == "serve" and int(bo.places.get(b.id, 0)) == was
+				if w.act != "" or (not short and (anim != d["anim"] or int(bo.places.get(b.id, 0)) != was + 1)):
+					bad.append("%s/%s: after %.0f s act '%s' anim '%s'" % [b.id, d["id"], t0, w.act, anim])
+				if u.path.size() > 0 or u.walking or u.hold != "" or u.visit != null:
+					bad.append("%s/%s leaves something behind" % [b.id, d["id"]])
+				m.ui.close_sheet()
+				if is_instance_valid(m.ui._card_dim):
+					m.ui._card_dim.queue_free()
+				w.meet.shut()
+		print("DEEDS %d done at %d sorts of building, %d talks with who works there" % [tried, places, crews])
+		if crews == 0:
+			bad.append("nobody at work to talk with anywhere")
+		# ---- a talk ----
+		var o: Agents.Unit = null
+		for c in a.folk:
+			if c != u and c.node.visible and not c.lying and c.age == 1 and c.home != u.home and c.wed != u.pid and c.director == null and c.role == "villager":
+				o = c
+				break
+		u.pos = o.pos + Vector2(0.4, 0.0)
+		w._do("greet")
+		if w.meet.kind != "talk":
+			bad.append("no talk with somebody near")
+		else:
+			o = w.meet.m
+			var p0 := bo.points(o)
+			for t: String in Parley.TONES:
+				w.meet._tone(t)
+			await _frame(m)
+			if bo.points(o) <= p0:
+				bad.append("a talk brings nobody closer")
+			var p1 := bo.points(o)
+			w.meet._tone("kind")
+			if bo.points(o) != p1:
+				bad.append("a second talk on the same day counts again")
+			for c: Callable in [w.meet._work, w.meet._self]:
+				c.call()
+				if w.meet.said == "":
+					bad.append("no answer")
+			var r: String = Bonds.likes(o)
+			var stock := float(g.res[r])
+			w.meet._give(r)
+			if float(g.res[r]) > stock - 0.9 or bo.points(o) < p1 + Bonds.GIFT_LIKED - 0.1 or bo.can_give(o):
+				bad.append("a present goes wrong")
+			w.meet.shut()
+			if u.gr != 0.0 or o.chat != "":
+				bad.append("a talk leaves something behind")
+			# ---- the errands, one of each sort ----
+			var kinds := {}
+			for day in 60:
+				g.day += 1
+				var e := bo.offer(o)
+				if e.is_empty():
+					bad.append("no errand on day %d" % g.day)
+					break
+				if Parley.request(g, e) == "" or Parley.request(g, e).contains("b_"):
+					bad.append("asked badly: " + Parley.request(g, e))
+				if kinds.has(e["kind"]):
+					continue
+				kinds[e["kind"]] = true
+				bo.accept(e)
+				if bo.goal_at() == Vector2.INF or Parley.todo(g) == "":
+					bad.append("an errand that leads nowhere: " + str(e))
+				var saved := JSON.stringify(bo.to_save())
+				bo.load_from(JSON.parse_string(saved))
+				if JSON.stringify(bo.to_save()) != saved:
+					bad.append("not the same after saving: %s / %s" % [saved, JSON.stringify(bo.to_save())])
+				if e["kind"] != "carry":
+					var gb := bo.goal_building()
+					u.pos = g.door(gb)
+					w.do_errand(gb)
+					t0 = 0.0
+					while w.act == "deed" and t0 < 30.0:
+						t0 += await _frame(m)
+					if int(bo.errand.get("step", 0)) != 1:
+						bad.append("errand not done at " + gb.id)
+						bo.drop()
+						continue
+				var to := bo.goal_person()
+				var before := bo.points(to)
+				var runs := bo.runs
+				w.meet.open_talk(to)
+				w.meet._finish()
+				w.meet.shut()
+				if bo.runs != runs + 1 or not bo.errand.is_empty() or (before < 100.0 and bo.points(to) <= before):
+					bad.append("errand not thanked for: " + str(e))
+				if kinds.size() == 3:
+					break
+			print("DEEDS errands ", kinds.keys(), "; ", bo.friends(), " friends, happiness +%.1f" % bo.joy())
+			if kinds.size() < 3:
+				bad.append("only these errands in 60 days: " + str(kinds.keys()))
+		w.leave()
+		if w.act != "" or u.led:
+			bad.append("still led after leaving")
+		m.ui.book.open_me()
+		await _frame(m)
+		m.ui.close_sheet()
+	Engine.time_scale = 1.0
+	for t in bad:
+		print("bad: ", t)
+	print("DEEDS ", "all well" if bad.is_empty() else "%d bad" % bad.size())
+
 static func check_hazard(m: Node) -> void:
 	var g: Game = m.game
 	var hz := g.haz

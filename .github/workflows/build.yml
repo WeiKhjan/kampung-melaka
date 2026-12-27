@@ -33,6 +33,11 @@ jobs:
           XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --bot=2400 --speed=20 2>&1 | tee play.log | tail -40
           if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' play.log; then exit 1; fi
           grep -q 'done q_ist2' play.log
+      - name: Role play - something to do at every building
+        run: |
+          XDG_DATA_HOME="$(mktemp -d)" timeout 600 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=deeds --shot=deeds.png --wait=2 2>&1 | tee deeds.log | tail -40
+          if grep -E 'SCRIPT ERROR|Parse Error|^bad:' deeds.log; then exit 1; fi
+          grep -q 'DEEDS all well' deeds.log
       - name: Review pictures
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

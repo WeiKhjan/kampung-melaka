@@ -33,6 +33,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **一天 12 分钟**，有暂停和 1×/2×/3× 速度；有昼夜、下雨、萤火虫。
 - **节日年历**：一年 30 天、19 个节日。族群自己的节日只有该族群放假、去庙里、在大会堂表演（舞狮、卡瓦第游行、苏马绍舞、雅甲舞、开斋节开门迎客、清明扫墓……），会堂坐满了就在别处摆席；开村日等共同节日全村一起庆祝。还有婚礼、新生儿和葬礼。
 - **跟随与散步**：点一位村民可以看到他在哪里干活、住哪里、和谁同住、今天做过什么；可以跟着看，收藏起来，也可以用摇杆带着他在村里走、打招呼、坐下。 走到稻田、伐木场、码头、矿场这些干活的地方，还可以点“帮忙干活”，亲手跟大家一起插秧、锯木、撒网，多一双手，产量也真的多一些；推一下摇杆就放下工具。
+- **当一个甘榜人**：第一次带着散步的村民就是“你”（随时可以换）。走到别人身边可以聊天——说句好话、讲笑话、问近况、听老人讲故事、送礼物，慢慢从陌生人变成像一家人；问一声“有什么要帮忙的吗”，还会托你送东西、去看看、拿东西。几乎每座建筑旁边都有事可做：在小食摊坐下吃饭、在作坊搭把手、听王宫的告示、在清真寺和庙宇帮忙打扫。
 - **回家进门**：天黑回家时，村民不再在屋前凭空消失，而是走上台阶、穿过前廊、拉开两扇门走进去，门在身后关上；清晨则推门出来，回身把门带上，再走下台阶。
 - **坐下来慢慢看**：隐藏界面后点 ▶，镜头会自己从一位村民飘到另一位。节日、婚礼、新生儿、葬礼、老虎和海盗出现时，镜头会自己过去（设置里可关闭）；全村入睡后夜晚会快些过去。
 - **缺什么一眼看到**：作坊缺原料停工时，屋顶上会冒出一个气泡，画着缺的东西。
@@ -57,6 +58,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **A day lasts 12 minutes,** with pause and 1×/2×/3× speed, day and night, rain and fireflies.
 - **A festival year:** 30 days, 19 festivals. On a community's own festival only that community rests, fills its place of worship and performs at the great hall (lion dance, kavadi procession, sumazau, ngajat, Raya open house, Qingming grave-sweeping …); when the hall is full the rest feast elsewhere. Common days such as Founding Day bring everyone together. There are weddings, births and funerals too.
 - **Follow and walk:** tap a villager to see where they work and live, who they live with and what they have done today; follow them, keep them as a favourite, or walk as them with a joystick, greet people and sit down. At a paddy field, lumber camp, jetty, mine or workshop there is also "Lend a hand": your villager does that place's work alongside the others, and counts as a real extra pair of hands, until you move the stick.
+- **Be somebody here:** the first villager you walk as becomes your own (you can change at any time). Walk up to people to talk: say something kind, tell a joke, ask what is new, hear an elder's story, give a present, and go from stranger to family over the days; ask if you can help and they will send you to carry, look in or fetch something. Nearly every building has things to do: sit down to a meal, try the work, hear the news at the palace, sweep the yard of the mosque or temple.
 - **Home by the door:** at nightfall villagers no longer vanish in front of the house: they climb the steps, cross the verandah, draw the two leaves of the door open and go in, and it shuts behind them; in the morning they come out, turn to push it shut, and walk down the steps.
 - **Sit back and watch:** hide the interface and tap ▶, and the camera drifts from one villager to the next. It also goes by itself to festivals, weddings, births, funerals, tigers and pirates (a setting turns this off), and the night goes by faster once everyone is asleep.
 - **See what is missing:** a workshop that stops for want of ingredients shows a bubble with the goods it is waiting for.
@@ -81,6 +83,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **Sehari 12 minit,** dengan jeda dan kelajuan 1×/2×/3×, siang dan malam, hujan dan kelip-kelip.
 - **Setahun perayaan:** 30 hari, 19 perayaan. Pada perayaan sesuatu kaum, hanya kaum itu bercuti, memenuhi rumah ibadatnya dan membuat persembahan di balai raya (tarian singa, perarakan kavadi, sumazau, ngajat, rumah terbuka Raya, Qingming …); jika balai penuh, yang lain berkenduri di tempat lain. Hari bersama seperti Hari Kampung diraikan semua. Ada juga perkahwinan, kelahiran dan pengebumian.
 - **Ikut dan berjalan:** ketik seorang penduduk untuk melihat tempat kerja dan rumahnya, dengan siapa dia tinggal dan apa yang dibuatnya hari ini; ikut dia, simpan sebagai kegemaran, atau berjalan sebagai dia dengan kayu bedik, menyapa orang dan duduk. Di sawah, kem balak, jeti, lombong atau bengkel ada juga "Tolong kerja": penduduk anda membuat kerja tempat itu bersama yang lain, dan dikira sebagai sepasang tangan tambahan, sehingga anda menggerakkan kayu bedik.
+- **Jadi orang kampung:** penduduk pertama yang anda bawa berjalan menjadi watak anda (boleh ditukar bila-bila masa). Hampiri orang untuk berbual: kata yang baik, berjenaka, tanya khabar, dengar cerita orang tua, beri hadiah, dan daripada tidak kenal menjadi macam keluarga; tanya jika boleh menolong, dan mereka akan meminta anda menghantar, menjenguk atau mengambil sesuatu. Hampir setiap bangunan ada sesuatu untuk dibuat: duduk makan, cuba kerjanya, dengar pengumuman di istana, menyapu halaman masjid atau tokong.
 - **Pulang melalui pintu:** apabila malam tiba penduduk tidak lagi hilang di depan rumah: mereka menaiki tangga, melintasi serambi, menarik dua daun pintu dan masuk, lalu pintu tertutup di belakang mereka; pada waktu pagi mereka keluar, berpaling menolak pintu rapat, dan menuruni tangga.
 - **Duduk dan menonton:** sembunyikan antara muka dan ketik ▶, lalu kamera beralih dari seorang penduduk ke seorang yang lain. Kamera juga pergi sendiri ke perayaan, kenduri kahwin, kelahiran, pengebumian, harimau dan lanun (boleh dimatikan dalam tetapan), dan malam berlalu lebih pantas apabila semua sudah tidur.
 - **Nampak apa yang kurang:** bengkel yang terhenti kerana kehabisan bahan menunjukkan gelembung dengan barang yang ditunggunya.
@@ -128,6 +131,7 @@ game/
   scripts/
     main.gd  game.gd  data.gd  lang.gd          start-up, rules and save, numbers, the three languages
     agents.gd  life.gd  kin.gd  walk.gd         villagers, their routines, children and elders, follow and walk mode
+    deeds.gd  bonds.gd  parley.gd  meet.gd      role play: what to do at each building, friends and errands, talks, the panel (docs/ROLEPLAY.md)
     festival.gd  fest_acts.gd  events.gd        the festival year, staged celebrations, weddings, births, funerals
     hazard.gd  rescue.gd                        the long rain, floods and lightning; who comes to help, the sampans
     glimmer.gd                                  the lights of the kampung on the water after dark, and where to sit and watch
