@@ -41,6 +41,8 @@ class Unit:
 	var dst: Game.Bld          # where the goods in hand (or about to be picked up) are going
 	var want := 0.0            # amount to pick up at `src` while walking there (state "pickup")
 	var tree := Vector2i(-1, -1)
+	var sown := 0       # forester: which sapling of the clearing is being set
+	var span := 0.0     # forester: how long this clearing takes
 	var mate: Unit            # whoever they stopped to chat with
 	var look := 0             # the scene they are going to watch, or watching (Crowd)
 	var saw := 0              # and the last one they have watched
@@ -1435,6 +1437,8 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		_leisure(u, dt)   # the evening; the hours before a late shift; all day for those without a job
 	elif D.B[b.id].get("fell", false):
 		_woodcutter(u, dt, b)
+	elif D.B[b.id].get("replant", false):
+		_forester(u, dt, b)
 	else:
 		_worker(u, dt, b)
 
@@ -2068,6 +2072,89 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 		_:
 			u.state = "idle"
 			u.timer = 0.0
+
+## The nursery's people: a basket of saplings on the back out to the nearest bare clearing, each one set in the
+## ground and watered, and back for more; with nothing to replant, the seed beds in the yard.
+func _forester(u: Unit, dt: float, b: Game.Bld) -> void:
+	match u.state:
+		"idle":
+			u.anim = "idle"
+			if u.timer <= 0.0:
+				var taken: Array = []
+				for v in folk:
+					if v != u and v.work != null and v.tree.x >= 0 and (v.state == "to_plant" or v.state == "planting") and D.B[v.work.id].get("replant", false):
+						taken.append(v.tree)
+				var t := g.find_clearing(b, taken)
+				if t.x < 0:
+					u.tree = Vector2i(-1, -1)
+					u.state = "to_work"   # every clearing is planted: the seed beds
+					go(u, g.door(b))
+				else:
+					u.tree = t
+					u.state = "to_plant"
+					u.sown = 0
+					go(u, _plot(t, 0), true)
+		"to_plant":
+			u.anim = "carry"
+			if step(u, dt):
+				if g.cleared.has(u.tree) and not g.planted.has(u.tree) and not g.occ.has(u.tree):
+					u.state = "planting"
+					u.timer = D.PLANT_TIME / (g.work_mult() * _pace(u))
+					u.span = u.timer
+					u.beat = null
+				else:
+					u.state = "idle"   # paved or grown over meanwhile
+					u.timer = 0.2
+		"planting":
+			b.active += 1
+			b.eff += _pace(u)
+			# three saplings to a clearing: each is set, then watered; a hand across the brow at the end
+			var k := 1.0 - u.timer / maxf(0.1, u.span)
+			var n := mini(2, int(k * 3.0))
+			var part := fposmod(k * 3.0, 1.0)
+			if n != u.sown and not u.walking:
+				u.sown = n
+				u.walking = true
+				go(u, _plot(u.tree, n), true)
+			if u.walking:
+				u.anim = "carry"
+				u.timer += dt   # the steps between the saplings are not planting time
+				if step(u, dt):
+					u.walking = false
+			else:
+				u.anim = "plant" if part < 0.62 else ("water_plants" if k < 0.93 else "wipe_brow")
+				_face(u, Vector2(u.tree.x + 0.5, u.tree.y + 0.5) - u.pos, dt)
+			if u.timer <= 0.0:
+				u.walking = false
+				g.plant(u.tree)
+				u.tree = Vector2i(-1, -1)
+				u.state = "idle"
+				u.timer = 0.6
+		"to_work":
+			u.anim = "walk"
+			if step(u, dt):
+				_begin_work(u)
+		"work_walk":
+			u.anim = "walk"
+			if step(u, dt):
+				u.state = "yard"
+				u.timer = randf_range(7.0, 11.0)
+		"yard":
+			_play(u, b, dt)
+			if u.timer <= 0.0:
+				u.state = "idle"
+				u.timer = 0.0
+				if g.find_clearing(b).x < 0:
+					u.state = "yard"
+					u.timer = randf_range(7.0, 11.0)
+		_:
+			u.state = "idle"
+			u.timer = 0.0
+
+## Where the k-th sapling of a clearing goes in: three spots round the old stump, clear of it.
+func _plot(t: Vector2i, k: int) -> Vector2:
+	var a := 0.9 + k * TAU / 3.0 + (t.x * 7 + t.y * 13) % 5 * 0.3
+	return Vector2(t.x + 0.5, t.y + 0.5) + Vector2(cos(a), sin(a)) * 0.27
 
 const LIFTING := 2.4   # what bending for the log, setting it down and going round the tree take now: a day still yields as many loads as before
 

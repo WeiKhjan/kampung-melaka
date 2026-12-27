@@ -1679,6 +1679,9 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 		out.append(L.t("s_troops", [def["troops"][lvl]]))
 	if def.has("seri") and int(def["seri"]) > 0:
 		out.append(L.t("s_seri", [int(def["seri"]) * lvl]))
+	if def.get("replant", false):
+		out.append(L.t("s_replant", [int(D.PLANT_RANGE)]))
+		out.append(L.t("w_slots", [D.slots(id, lvl)]))
 	var r := ""
 	for k: String in def.get("out", {}):
 		r = k
@@ -1814,6 +1817,7 @@ func _fallback_rows(b: Game.Bld) -> Array:
 		out.append(row("shield", "%d/%d" % [g.troops, g.troop_cap], "", "tip_troops"))
 	if int(def.get("seri", 0)) > 0:
 		out.append(row("seri", "+%d" % (int(def["seri"]) * lvl), "", "tip_seri"))
+	out.append_array(g.replant_rows(b))
 	var r := g.out_res(b)
 	if r != "":
 		if def.has("cycle"):

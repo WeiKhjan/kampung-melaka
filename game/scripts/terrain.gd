@@ -2188,6 +2188,13 @@ func regrow(i: int, j: int) -> void:
 	tw.tween_method(func(k: float) -> void: _scale_plants(key, k), 0.05, 1.0, 1.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void: _regrowing.erase(key))
 
+## Saplings on a felled tile, at this share of the grown trees' size (0 takes them away again). The tile stays a
+## clearing that can be walked on until regrow() closes it.
+func sapling(i: int, j: int, k: float) -> void:
+	var key := j * N + i
+	if _cleared.has(key) and not _regrowing.has(key):
+		_scale_plants(key, k)
+
 func _stop_regrowth(key: int) -> void:
 	if _regrowing.has(key):
 		(_regrowing[key] as Tween).kill()

@@ -98,6 +98,7 @@ var pop_cap := 0
 var free_pop := 0             # villagers with no job (idle)
 var homeless := 0             # villagers with no bed
 var cleared := {}             # Vector2i -> seconds until the felled trees grow back
+var planted := {}             # Vector2i -> true: a clearing the foresters have set with saplings (it grows back much sooner)
 var tree_hp := {}             # Vector2i -> loads of logs left in a tile of trees that is being cut
 var troops := 0
 var troop_cap := 0
@@ -1530,15 +1531,76 @@ func chop(t: Vector2i) -> bool:
 	recompute()
 	return true
 
+## A clearing the foresters of a nursery can replant: the nearest bare one within D.PLANT_RANGE that nobody is
+## on the way to (taken) and nothing is built or paved on; (-1, -1) if there is none.
+func find_clearing(b: Bld, taken: Array = []) -> Vector2i:
+	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
+	var best := Vector2i(-1, -1)
+	var bd := 1e9
+	for t: Vector2i in cleared:
+		if planted.has(t) or occ.has(t) or taken.has(t) or float(cleared[t]) < 4.0:
+			continue
+		var d := Vector2(t.x + 0.5, t.y + 0.5).distance_to(c)
+		if d <= D.PLANT_RANGE and d < bd and walk_ok(t.x, t.y):
+			bd = d
+			best = t
+	return best
+
+## The clearings for the save: [i, j, seconds left], with a fourth entry for those set with saplings.
+func clearings_save() -> Array:
+	var cl: Array = []
+	for t: Vector2i in cleared:
+		cl.append([t.x, t.y, int(cleared[t]), 1] if planted.has(t) else [t.x, t.y, int(cleared[t])])
+	return cl
+
+## ... and back from it, less the time the player was away. Returns the tiles that are still bare.
+func clearings_load(list: Array, away: float) -> Array:
+	var cl: Array = []
+	for e: Array in list:
+		if float(e[2]) > away:   # the jungle kept growing while the player was away
+			var t := Vector2i(int(e[0]), int(e[1]))
+			cl.append([t.x, t.y])
+			cleared[t] = float(e[2]) - away
+			if e.size() > 3:
+				planted[t] = true   # the saplings show again at the next tick
+	return cl
+
+## [saplings growing, bare clearings] within a nursery's reach.
+func clearings(b: Bld) -> Array:
+	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
+	var n := [0, 0]
+	for t: Vector2i in cleared:
+		if not occ.has(t) and Vector2(t.x + 0.5, t.y + 0.5).distance_to(c) <= D.PLANT_RANGE:
+			n[0 if planted.has(t) else 1] += 1
+	return n
+
+## Saplings are set on a clearing: it is forest again after D.SAPLING_SECS. False if it could not be planted.
+func plant(t: Vector2i) -> bool:
+	if not cleared.has(t) or planted.has(t) or occ.has(t):
+		return false
+	planted[t] = true
+	cleared[t] = minf(float(cleared[t]), D.SAPLING_SECS)
+	terrain.sapling(t.x, t.y, SAPLING_FROM)
+	return true
+
+const SAPLING_FROM := 0.2   # how big saplings are when set, as a share of the grown tree
+const SAPLING_TO := 0.55    # ... and just before they close into forest again
+
 func _tick_clearings(dt: float) -> void:
 	var grown: Array[Vector2i] = []
 	for t: Vector2i in cleared.keys():
 		if occ.has(t):
 			cleared[t] = D.regrow_secs()   # paved: nothing grows; lifting the path starts the wait again
+			if planted.has(t):
+				planted.erase(t)
+				terrain.sapling(t.x, t.y, 0.0)
 			continue
 		cleared[t] = float(cleared[t]) - dt
+		if planted.has(t) and float(cleared[t]) > 0.0:
+			terrain.sapling(t.x, t.y, lerpf(SAPLING_TO, SAPLING_FROM, clampf(float(cleared[t]) / D.SAPLING_SECS, 0.0, 1.0)))
 		if float(cleared[t]) <= 0.0:
 			cleared.erase(t)
+			planted.erase(t)
 			_regrow(t.x, t.y)
 			grown.append(t)
 	if not grown.is_empty():
@@ -1550,6 +1612,7 @@ func _regrow_all() -> void:
 	for t: Vector2i in cleared.keys():
 		_regrow(t.x, t.y)
 	cleared.clear()
+	planted.clear()
 	tree_hp.clear()
 
 # ---------- terrain hooks ----------
@@ -2062,9 +2125,7 @@ func save_game() -> void:
 		if b.turn > 0:
 			e.append(b.turn)
 		bl.append(e)
-	var cl: Array = []
-	for t: Vector2i in cleared:
-		cl.append([t.x, t.y, int(cleared[t])])
+	var cl := clearings_save()
 	# v 2 adds the communities (comm, tcomm, welcomed) and the warriors' keris (armed); the needs are worked out afresh
 	var off: Array = []   # stand
 	for k in blds.size():
@@ -2136,12 +2197,8 @@ func load_game() -> bool:
 	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") else 0.0
 	var away := minf(gone, 4.0 * 3600.0)
 	_regrow_all()
-	var cl: Array = []
 	var small := int(d.get("n", 32)) != Terrain.N   # saved on the old 32-tile land: every tile has moved
-	for e: Array in ([] if small else d.get("cleared", [])):
-		if float(e[2]) > away:   # the jungle kept growing while the player was away
-			cl.append([int(e[0]), int(e[1])])
-			cleared[Vector2i(int(e[0]), int(e[1]))] = float(e[2]) - away
+	var cl := clearings_load([] if small else d.get("cleared", []), away)
 	_set_cleared(cl)
 	var legacy := false
 	for e: Array in d["blds"]:
@@ -2625,6 +2682,20 @@ func status_row(b: Bld) -> Dictionary:
 		"no_road": return _row("road", L.t("st_no_road"), "", "no_road")
 	return _row("ok", L.t("st_work"), "good", "tip_working")
 
+## The nursery's chips: saplings growing and bare ground still to plant within its reach.
+func replant_rows(b: Bld) -> Array:
+	if not D.B[b.id].get("replant", false):
+		return []
+	var n := clearings(b)
+	var out: Array = []
+	if int(n[0]) > 0:
+		out.append(_row("tree", L.t("st_saplings", [n[0]]), "good", "tip_saplings"))
+	if int(n[1]) > 0:
+		out.append(_row("tree", L.t("st_bare", [n[1]]), "warn", "tip_bare"))
+	if out.is_empty():
+		out.append(_row("ok", L.t("st_all_green"), "good", "tip_saplings"))
+	return out
+
 ## Everything the building panel shows beyond the name, level, picture and worker row.
 func info_rows(b: Bld) -> Array:
 	var def: Dictionary = D.B[b.id]
@@ -2636,6 +2707,7 @@ func info_rows(b: Bld) -> Array:
 	if def.has("troops"):
 		out.append(_row("shield", "%d/%d" % [troops, troop_cap], "", "tip_troops"))
 		out.append(_row("keris", "%d/%d" % [armed, troops], "", "tip_armed"))
+	out.append_array(replant_rows(b))
 	if int(def.get("seri", 0)) > 0:
 		out.append(_row("seri", "+%d" % (int(def["seri"]) * b.lvl), "", "tip_seri"))
 	if def.has("beauty"):

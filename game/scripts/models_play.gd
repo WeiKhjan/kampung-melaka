@@ -12,6 +12,78 @@ static func build(b: MB, id: String, lvl: int) -> void:
 	match id:
 		"ladang": ladang(b, lvl)
 		"kubur_cina": ModelsTown.kubur(b, lvl, 1)
+		"semaian": semaian(b, lvl)
+
+## One young tree in its bag of earth (or straight in a bed when bag is false), h tall.
+static func _sapling(b: MB, x: float, y: float, z: float, h: float, seed_: int, bag := true) -> void:
+	if bag:
+		b.cyl(0.03, 0.036, 0.06, x, y, z, Color(0.2, 0.19, 0.18), MB.COL, 6)
+		b.cyl(0.028, 0.028, 0.006, x, y + 0.058, z, BED.darkened(0.15), MB.COL, 6)
+		y += 0.05
+	b.cyl(0.006, 0.01, h, x, y, z, Color(0.4, 0.3, 0.18), MB.COL, 4)
+	var g := Color(0.17, 0.46, 0.13).lightened(0.05 * float(seed_ % 3))
+	b.sph(0.026 + h * 0.15, x, y + h * 0.8, z, g, MB.COL, Vector3(1.0, 0.75, 1.0), 6, 4, 0.3, seed_)
+	if h > 0.14:
+		b.sph(0.02 + h * 0.11, x + 0.015, y + h * 1.06, z - 0.01, g.lightened(0.1), MB.COL, Vector3(0.9, 0.9, 0.9), 6, 3, 0.3, seed_ + 3)
+
+## Tree nursery, 2 x 2. Seedling trays under a shade roof at the back, two beds of young trees that get taller
+## row by row, and bagged saplings by the gate ready to be carried out to the clearings.
+# people: paths at z 0.92 (shade house, face -z), z 1.31 (between the beds) and z 1.76 (front); the bagged saplings
+# stand along x 1.6..1.85; the gate is the gap in the front fence at x 0.85..1.2.
+static func semaian(b: MB, lvl: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 311 + lvl
+	b.quad(1.92, 1.92, 1.0, 0.01, 1.0, EARTH.lightened(0.06))
+	# the shade house: bamboo posts, a lean-to roof of palm leaf (attap from level 2), split-bamboo benches with trays
+	var x0 := 0.14
+	var x1 := 1.3 if lvl < 3 else 1.4
+	for x: float in [x0, (x0 + x1) * 0.5, x1]:
+		b.cyl(0.02, 0.022, 0.54, x, 0, 0.14, BAMBOO.darkened(0.12), MB.COL, 5)
+		b.cyl(0.02, 0.022, 0.4, x, 0, 0.72, BAMBOO.darkened(0.12), MB.COL, 5)
+	var mid := (x0 + x1) * 0.5
+	b.box(x1 - x0 + 0.12, 0.025, 0.72, mid, 0.465, 0.43, (Color(0.5, 0.47, 0.25) if lvl == 1 else Models._th(1)), MB.THATCH, Vector3(0.24, 0, 0))
+	for k in 5:   # slats that let a little sun through
+		b.box(x1 - x0 + 0.16, 0.012, 0.02, mid, 0.495 - (k - 2) * 0.034, 0.43 + (k - 2) * 0.14, BAMBOO.darkened(0.2), MB.COL, Vector3(0.24, 0, 0))
+	b.box(x1 - x0 - 0.1, 0.02, 0.36, mid, 0.2, 0.42, BAMBOO, MB.COL)
+	for x: float in [x0 + 0.1, x1 - 0.1]:
+		for z: float in [0.27, 0.57]:
+			b.cyl(0.012, 0.012, 0.2, x, 0, z, BAMBOO.darkened(0.25), MB.COL, 4)
+	var trays := int((x1 - x0 - 0.16) / 0.27)
+	for k in trays:
+		var tx := x0 + 0.2 + k * 0.27
+		b.box(0.22, 0.03, 0.3, tx, 0.21, 0.42, Color(0.36, 0.26, 0.17), MB.WOOD)
+		b.box(0.19, 0.012, 0.27, tx, 0.236, 0.42, BED.darkened(0.2), MB.COL)
+		for i in 3:
+			for j in 4:   # seedlings just through the earth
+				b.sph(0.016 + 0.004 * ((i + j + k) % 3), tx - 0.06 + i * 0.06, 0.25, 0.31 + j * 0.07, Color(0.3, 0.6, 0.2), MB.COL, Vector3(1, 0.8, 1), 5, 3)
+	# two raised beds: the young trees stand in rows, taller toward the gate side
+	for r in 2:
+		var z := 1.12 + r * 0.4
+		b.box(1.2, 0.05, 0.24, 0.74, 0.008, z, BED, MB.COL)
+		b.box(1.14, 0.02, 0.18, 0.74, 0.05, z, BED.darkened(0.18), MB.COL)
+		for k in 7:
+			var h := (0.07 + 0.022 * k + 0.05 * r) * rng.randf_range(0.9, 1.1)
+			for s: float in [-0.045, 0.045]:
+				_sapling(b, 0.2 + k * 0.18, 0.062, z + s, h, k + r * 7, false)
+	# bagged saplings ready to go, more of them with each level; the carrying basket, a watering jar, a hoe
+	for k in 4 + lvl * 3:
+		_sapling(b, 1.62 + (k % 3) * 0.1, 0.0, 0.92 + float(k / 3) * 0.11 + (k % 3) * 0.02, 0.2 + 0.05 * rng.randf(), k)
+	Props.basket(b, 1.44, 0.0, 1.76, LEAFC.lightened(0.15))
+	Props.tempayan(b, 0.22, 0.0, 1.78)
+	b.cyl(0.008, 0.008, 0.5, 1.84, 0.0, 1.72, Color(0.52, 0.38, 0.22), MB.COL, 4, Vector3(0.25, 0, 0.1))
+	b.box(0.09, 0.012, 0.07, 1.85, 0.02, 1.8, Color(0.4, 0.4, 0.42), MB.COL, Vector3(0.6, 0, 0))
+	if lvl >= 2:   # a young shade tree in the corner, grown from the nursery's own seed
+		ModelsTown._tree(b, 1.72, 0, 0.4, 0.7 + 0.2 * (lvl - 2), 0.3 + 0.06 * (lvl - 2), 57, 0.2, 14, 3)
+	# bamboo fence: back, both sides and the front, with a gap for the gate
+	for q: Array in [[0.05, 0.05, 1.95, 0.05], [1.95, 0.05, 1.95, 1.95], [0.05, 0.05, 0.05, 1.95], [0.05, 1.95, 0.85, 1.95], [1.2, 1.95, 1.95, 1.95]]:
+		var p0 := Vector3(q[0], 0, q[1])
+		var p1 := Vector3(q[2], 0, q[3])
+		for h: float in [0.08, 0.17]:
+			b.tube(PackedVector3Array([p0 + Vector3(0, h, 0), p1 + Vector3(0, h, 0)]), 0.01, BAMBOO, MB.COL, 4)
+		var n := int(ceil(p0.distance_to(p1) / 0.24))
+		for k in n + 1:
+			var p := p0.lerp(p1, float(k) / n)
+			b.cyl(0.011, 0.012, 0.22, p.x, 0, p.z, BAMBOO.darkened(0.1), MB.COL, 4)
 
 ## Chilli farm, 2 x 2. Three raised beds of chilli bushes with clear paths between them for the pickers.
 # people: pickers walk the paths z 0.62 / 1.02 / 1.42 (x 0.2..1.5) and face -z to the bed behind; drying mats at

@@ -1296,6 +1296,131 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=nursery: the foresters replant felled ground and it is forest again far sooner than when left alone
+## (run with --placed=semaian).
+static func check_nursery(m: Node) -> void:
+	var g: Game = m.game
+	var b := g.find("semaian")
+	var bad := 0
+	if b == null:
+		print("NURSERY wrong: no nursery was placed")
+		return
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.12
+	g.sky.speed = 0.0
+	# fell the standing trees nearest to it, as a camp would have
+	var c := Vector2(b.i + 1.0, b.j + 1.0)
+	var trees: Array = []
+	for j in range(b.j - 10, b.j + 12):
+		for i in range(b.i - 10, b.i + 12):
+			if g.terrain.has_trunk(i, j) and Vector2(i + 0.5, j + 0.5).distance_to(c) < D.PLANT_RANGE - 1.0:
+				trees.append(Vector2i(i, j))
+	trees.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return Vector2(p).distance_to(c) < Vector2(q).distance_to(c))
+	var felled: Array = []
+	for t: Vector2i in trees:
+		if felled.size() >= 6:
+			break
+		if g.tree_stand(t, 0).x >= 0 or felled.size() > 0:
+			g._fell(t.x, t.y)
+			g.cleared[t] = D.regrow_secs()
+			felled.append(t)
+	g.recompute()
+	var far := Vector2i(-1, -1)   # and one out of reach, left to itself
+	for j in Terrain.N:
+		for i in Terrain.N:
+			if far.x < 0 and g.terrain.has_trunk(i, j) and Vector2(i + 0.5, j + 0.5).distance_to(c) > D.PLANT_RANGE + 6.0 and g.tree_stand(Vector2i(i, j), 0).x >= 0:
+				far = Vector2i(i, j)
+	if far.x >= 0:
+		g._fell(far.x, far.y)
+		g.cleared[far] = D.regrow_secs()
+	print("NURSERY at %d,%d with %d foresters; %d tiles felled within reach, one far away at %s; chips %s" % [b.i, b.j, b.workers, felled.size(), far, g.replant_rows(b).map(func(r: Dictionary) -> String: return r["text"])])
+	if felled.size() < 3 or b.workers < 1:
+		bad += 1
+	var w := 0.0
+	var first_plant := -1.0
+	var all_planted := -1.0
+	var all_grown := -1.0
+	var seen := {}
+	var most_planting := 0
+	Engine.time_scale = 4.0
+	while w < 420.0 and all_grown < 0.0:
+		w += await _frame(m)
+		var planting := 0
+		for u in g.agents.folk:
+			if u.work == b:
+				seen[u.state] = true
+				if u.state == "planting":
+					planting += 1
+					seen["anim:" + u.anim] = true
+					if not g.cleared.has(u.tree) or Vector2(u.tree.x + 0.5, u.tree.y + 0.5).distance_to(u.pos) > 0.6:   # (the town's own camp has felled ground of its own)
+						seen["astray"] = true
+		most_planting = maxi(most_planting, planting)
+		var np := 0
+		var ng := 0
+		for t: Vector2i in felled:
+			if g.planted.has(t):
+				np += 1
+			if g.is_tree(t.x, t.y):
+				ng += 1
+		if first_plant < 0.0 and np + ng > 0:
+			first_plant = w
+		if all_planted < 0.0 and np + ng == felled.size():
+			all_planted = w
+		if ng == felled.size():
+			all_grown = w
+	Engine.time_scale = 1.0
+	var anims: Array = []
+	for k: String in seen:
+		if k.begins_with("anim:"):
+			anims.append(k.substr(5))
+	anims.sort()
+	print("NURSERY first clearing planted after %.0f s, all %d after %.0f s, all forest again after %.0f s (left alone: %.0f s); up to %d planting at once; seen while planting: %s" % [first_plant, felled.size(), all_planted, all_grown, D.regrow_secs(), most_planting, anims])
+	if all_grown < 0.0 or all_grown > D.regrow_secs() * 0.6:
+		print("bad: the replanted ground was not forest again in good time")
+		bad += 1
+	if seen.has("astray"):
+		print("bad: a forester planted away from the clearing")
+		bad += 1
+	for a: String in ["plant", "water_plants", "carry"]:
+		if not anims.has(a):
+			print("bad: never seen while planting: " + a)
+			bad += 1
+	if far.x >= 0 and (g.is_tree(far.x, far.y) or g.planted.has(far)):
+		print("bad: the clearing out of reach was planted too")
+		bad += 1
+	# with nothing left to plant they tend the seed beds, inside their own fence
+	w = 0.0
+	var yard := 0.0
+	var out := 0.0
+	Engine.time_scale = 4.0
+	while w < 60.0:
+		var dt: float = await _frame(m)
+		w += dt
+		for u in g.agents.folk:
+			if u.work == b and u.state == "yard":
+				yard += dt
+				if u.pos.x < b.i - 0.2 or u.pos.x > b.i + 2.2 or u.pos.y < b.j - 0.2 or u.pos.y > b.j + 2.6:
+					out += dt
+	Engine.time_scale = 1.0
+	print("NURSERY afterwards: %.0f forester-seconds at the seed beds, %.0f of them outside the fence; chips %s" % [yard, out, g.replant_rows(b).map(func(r: Dictionary) -> String: return r["text"])])
+	if yard < 30.0 or out > 3.0:
+		bad += 1
+	# a save keeps the saplings
+	g.cleared[felled[0]] = 40.0
+	g.planted[felled[0]] = true
+	g.terrain.fell(felled[0].x, felled[0].y)
+	var list: Array = JSON.parse_string(JSON.stringify(g.clearings_save()))
+	g.cleared.clear()
+	g.planted.clear()
+	g._set_cleared(g.clearings_load(list, 10.0))
+	var kept: bool = g.planted.has(felled[0]) and absf(float(g.cleared.get(felled[0], 0.0)) - 30.0) < 1.5 and g.is_cleared(felled[0].x, felled[0].y)
+	print("NURSERY a save keeps the saplings: %s" % kept)
+	if not kept:
+		bad += 1
+	print("NURSERY all well" if bad == 0 else "NURSERY %d wrong" % bad)
+
 ## --check=when: asking after today's event says when it begins, counts down, and shows the scene only when there
 ## is one (run with --event=birth).
 static func check_when(m: Node) -> void:

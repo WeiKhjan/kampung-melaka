@@ -43,19 +43,23 @@ const SLACK := 0.9            # share of a working day left after walking betwee
 const CHOP_TIME := 9.0      # seconds to cut one load of logs
 const TREE_CHOPS := 6       # loads in one tile of trees before it is cleared
 const CHOP_RANGE := 9.0     # how far from their camp woodcutters go (tiles)
+const PLANT_RANGE := 11.0   # how far from their nursery the foresters go to replant a clearing (tiles)
+const PLANT_TIME := 9.0     # seconds one forester spends setting and watering the saplings of one clearing
+const SAPLING_SECS := 70.0  # a replanted clearing is forest again after this long: about a tenth of the wait when left to itself
 const REGROW_DAYS := 0.85   # days before an unpaved clearing grows back (about ten minutes with a 12-minute day)
 const TIN_FROM := 2         # warriors after this many cost tin to equip
 const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["kedai_tuak", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["kedai_tuak", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "pemburu", "kandang", "jeti", "sawah"]
 
 const B := {
 	"istana": {"w": 4, "d": 4, "cat": "core", "max": 5, "unique": true, "cost": {}},
 	"rumah": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 30}, "unlock": 1, "pop": [0, 4, 6, 9], "lim": [2, 3]},
 	"jalan": {"w": 1, "d": 1, "cat": "basic", "cost": {"kayu": 2}, "unlock": 1, "seri": 0, "lim": [120, 40]},
 	"balak": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 15, "padi": 10}, "unlock": 1, "workers": 2, "fell": true, "out": {"kayu": 10}, "job": "petani", "lim": [1, 1]},
+	"semaian": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 10, "padi": 15}, "unlock": 1, "workers": 2, "replant": true, "job": "petani", "lim": [1, 1]},
 	"gudang": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 70}, "unlock": 1, "store": [0, 300, 650, 1200], "lim": [0, 1]},
 	"perigi": {"w": 1, "d": 1, "cat": "basic", "cost": {"kayu": 25, "emas": 10}, "unlock": 1, "workers": 1, "cycle": 10.0, "out": {"air": 12}, "enough": 200, "job": "petani_f", "lim": [0, 1]},   # tavern: draws water
 	"sawah": {"w": 3, "d": 3, "cat": "food", "cost": {"kayu": 20}, "unlock": 1, "workers": 2, "cycle": 16.0, "out": {"padi": 20}, "job": "petani", "lim": [1, 2]},
@@ -153,7 +157,7 @@ const GRAVE_OF := {"melayu": "kubur", "cina": "kubur_cina", "india": "kubur_indi
 const GRAVES := ["kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban"]
 const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
 # (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
-const ORDER := ["rumah", "jalan", "balak", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
+const ORDER := ["rumah", "jalan", "balak", "semaian", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
 	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "tabib", "sekolah", "balai", "pasar", "hospital",
 	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina",
 	"pagar", "gate", "laluan", "bunga", "pokok", "pasu", "kebun_mini", "kolam", "kolam_teratai", "pokok_hujan", "lampu",

@@ -87,6 +87,12 @@ const WORK := {
 		["saw_log 9 1.75,1.95 f60", "talk 4.8", "wipe_brow 3.6"],
 		["split_wood 7.6 1.2,1.9 f30", "idle 4", "yawn_stretch 6"],
 	],
+	"semaian": [   # the seed beds: what the foresters do while every clearing is planted
+		["water_plants 10.4 0.45,1.31 f20", "plant 8 0.95,1.31 f160", "wipe_brow 3.6", "plant 8 1.3,1.33 f20", "idle 3"],
+		["plant 8 0.5,0.92 f170", "water_plants 5.2 0.9,0.92 f170", "look_up 5 f45", "pick 8 1.45,1.1 f80"],
+		["pick 8 1.45,1.3 f80", "talk 3.6 f50", "water_plants 10.4 1.1,1.76 f170", "wipe_brow 3.6"],
+		["sweep 9 1.0,1.78 f60", "plant 8 0.6,1.76 f170", "drink 4.2 f40"],
+	],
 	"jeti": [
 		["net_cast 19.2 1.0,2.66,0.26 f0", "idle 3", "net_cast 9.6", "squat 5 1.05,2.35,0.26 f60", "wipe_brow 3.6"],
 		["net_mend 18 1.15,1.9,0.26 f70 seat=floor", "yawn_stretch 6 f70", "fish 14 1.22,2.2,0.26 f90", "idle 3"],
