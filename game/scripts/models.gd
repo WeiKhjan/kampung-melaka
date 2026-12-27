@@ -38,6 +38,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	match id:
 		"istana": _istana(b, lvl)
 		"ladang", "kubur_cina": ModelsPlay.build(b, id, lvl)
+		"kubur_india", "kubur_kadazan", "kubur_iban": ModelsRest.build(b, id, lvl)
 		"rumah": _rumah(b, lvl, variant, rng)
 		"door_leaf": _door_leaf(b, lvl, variant)
 		"sawah": _sawah(b)

@@ -622,7 +622,7 @@ func free_at(p: Vector2) -> bool:
 ## How much a tile is hidden from the camera, which looks from +x +z: buildings and trees stand in the line of sight.
 func hidden(i: int, j: int, solemn := false) -> float:
 	var h := 0.0
-	for id: String in (["kubur", "kubur_cina"] if not solemn else []):   # no merry-making at the gate of a burial ground
+	for id: String in (D.GRAVES if not solemn else []):   # no merry-making at the gate of a burial ground
 		var b := g.find(id)
 		if b != null and Rect2(b.i - 2, b.j - 2, b.w() + 4, b.d() + 4).has_point(Vector2(i + 0.5, j + 0.5)):
 			h += 3.0
@@ -632,7 +632,7 @@ func hidden(i: int, j: int, solemn := false) -> float:
 	for k in range(1, 5):
 		for q: Vector2i in [Vector2i(k, k), Vector2i(k + 1, k), Vector2i(k, k + 1)]:
 			var t := Vector2i(i, j) + q
-			if (g.occ.has(t) and g.is_solid(t) and not (g.occ[t].id in ["taman", "perigi", "pelita", "kubur", "kebun", "ladang"])) or g.terrain.tile(t.x, t.y) == Terrain.JUNGLE:
+			if (g.occ.has(t) and g.is_solid(t) and not (g.occ[t].id in ["taman", "perigi", "pelita", "kubur", "kebun", "ladang", "kubur_india", "kubur_kadazan", "kubur_iban"])) or g.terrain.tile(t.x, t.y) == Terrain.JUNGLE:
 				h += [0.0, 1.0, 0.8, 0.5, 0.2][k] * (1.0 if q.x == q.y else 0.4)
 			elif g.terrain.tile(t.x, t.y) == Terrain.ROCK:
 				h += [0.0, 1.2, 1.0, 0.7, 0.3][k]

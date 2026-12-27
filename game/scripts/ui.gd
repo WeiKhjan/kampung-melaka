@@ -1973,7 +1973,7 @@ func _info_card(b: Game.Bld) -> void:
 	show_card(L.t("b_" + b.id), L.t("d_" + b.id) if L.T.has("d_" + b.id) else "", extra)
 
 # the card that tells of a piece whose own name has none
-const CARD_OF := {"ladang": "cili", "kubur_cina": "kubur", "tugu_kancil": "kancil", "tugu_keris": "keris", "tugu_timah": "tin_money", "tugu_enggang": "enggang",
+const CARD_OF := {"ladang": "cili", "kubur_cina": "kubur", "kubur_india": "kubur", "kubur_kadazan": "kubur", "kubur_iban": "kubur", "tugu_kancil": "kancil", "tugu_keris": "keris", "tugu_timah": "tin_money", "tugu_enggang": "enggang",
 	"kolam_rangoli": "kolam", "gerai": "satay", "kereta_lembu": "kerbau", "perahu": "nelayan", "gong_besar": "gamelan_gong", "pentas_kecil": "dondang_sayang"}
 
 static func culture_of(id: String) -> String:

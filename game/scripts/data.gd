@@ -107,6 +107,10 @@ const B := {
 	"kuil": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 160, "emas": 150}, "unlock": 3, "unique": true, "faith": "india", "comm": "india", "seri": 3},
 	"kubur": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 30}, "unlock": 2, "unique": true, "variant": 0, "rest": true, "seri": 2},
 	"kubur_cina": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 60}, "unlock": 3, "unique": true, "variant": 1, "rest": true, "seri": 2},
+	# the resting grounds of the other communities (ModelsRest; GRAVE_OF says whose each is)
+	"kubur_india": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 60}, "unlock": 3, "unique": true, "variant": 0, "rest": true, "seri": 2},
+	"kubur_kadazan": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "padi": 30}, "unlock": 2, "unique": true, "variant": 0, "rest": true, "seri": 2},
+	"kubur_iban": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 50, "padi": 20}, "unlock": 2, "unique": true, "variant": 0, "rest": true, "seri": 2},
 	# ---- decorations (the pieces of ModelsDecor.CATALOGUE) ----
 	#   grp     the tab they stand under (border, garden, street, monument)
 	#   beauty  what a piece adds to the fun people have in the kampung (see BEAUTY_FUN)
@@ -144,6 +148,9 @@ const B := {
 	"taman_batu": {"w": 2, "d": 2, "cat": "decor", "grp": "monument", "max": 1, "cost": {"emas": 120}, "unlock": 3, "beauty": 6.0, "lim": [-1, 1]},
 	"pentas_kecil": {"w": 2, "d": 2, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 80, "emas": 60}, "unlock": 3, "beauty": 5.0, "lim": [-1, 1]},
 }
+## Where each community lays its dead to rest.
+const GRAVE_OF := {"melayu": "kubur", "cina": "kubur_cina", "india": "kubur_india", "kadazan": "kubur_kadazan", "iban": "kubur_iban"}
+const GRAVES := ["kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban"]
 const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
 # (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
 const ORDER := ["rumah", "jalan", "balak", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
@@ -153,7 +160,8 @@ const ORDER := ["rumah", "jalan", "balak", "gudang", "perigi", "sawah", "jeti", 
 	"bangku", "tiang_panji", "unggun", "wau", "congkak", "sangkar_merbok", "rumah_merpati", "papan_tanda", "gerai", "kereta_lembu", "perahu",
 	"tugu_kancil", "tugu_keris", "tugu_timah", "tugu_enggang", "singa_batu", "kolam_rangoli", "gong_besar", "pintu_gerbang", "tiang_matahari", "taman_batu", "pentas_kecil",
 	"kedai_tuak",   # tavern
-	"bomba"]
+	"bomba",
+	"kubur_india", "kubur_kadazan", "kubur_iban"]
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]

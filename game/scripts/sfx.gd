@@ -271,6 +271,9 @@ const BUILDING_SOUNDS := {
 	"warung": {"loop": "amb_feast", "shots": ["sizzle", "sizzle", "roti_slap", "pour_tea", "cup", "cup", "laugh"], "every": [2.0, 5.0], "when": "work", "gain": 0.8, "idle": IDLE},
 	"pasar": {"loop": "amb_crowd", "shots": ["vendor_call", "vendor_call", "sizzle", "coin_count", "laugh"], "every": [2.5, 6.0], "when": "evening"},
 	"kubur": {"loop": "amb_wind", "shots": ["bird_lone"], "every": [16.0, 36.0], "when": "day", "gain": 0.45, "night": {"loop": "amb_wind", "gain": 0.35}},
+	"kubur_india": {"loop": "amb_wind", "shots": ["bird_lone"], "every": [16.0, 36.0], "when": "day", "gain": 0.45, "night": {"loop": "amb_wind", "gain": 0.35}},
+	"kubur_kadazan": {"loop": "amb_wind", "shots": ["bird_lone"], "every": [16.0, 36.0], "when": "day", "gain": 0.45, "night": {"loop": "amb_wind", "gain": 0.35}},
+	"kubur_iban": {"loop": "amb_wind", "shots": ["bird_lone"], "every": [16.0, 36.0], "when": "day", "gain": 0.45, "night": {"loop": "amb_wind", "gain": 0.35}},
 	"balai": {"loop": "amb_crowd", "shots": ["drum_call", "gong_big", "clap", "cheer"], "every": [8.0, 18.0], "when": "day", "gain": 0.7},
 }
 

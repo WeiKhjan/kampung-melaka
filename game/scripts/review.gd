@@ -1296,6 +1296,41 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=rest: every community has its own resting ground, and its last journey ends there (run with
+## --placed=kubur,kubur_cina,kubur_india,kubur_kadazan,kubur_iban).
+static func check_rest(m: Node) -> void:
+	var g: Game = m.game
+	var ev: Events = g.fest.events
+	var bad := 0
+	for c: String in D.COMM_INFO:
+		var id: String = D.GRAVE_OF.get(c, "")
+		var ok: bool = id != "" and D.B.has(id) and D.GRAVES.has(id) and L.T.has("b_" + id) and L.T.has("d_" + id) and D.ORDER.has(id) and D.B[id].get("rest", false)
+		var tris := []
+		for lvl in [1, 2, 3]:
+			var mesh := Models.mesh(id, lvl, int(D.B[id].get("variant", 0))) if ok else null
+			tris.append(Sheet.tris(mesh))
+			ok = ok and mesh != null and int(tris[lvl - 1]) > 200
+		var b := g.find(id)
+		var where := "not built"
+		if b != null:
+			var to: Array = ev._ground(c)
+			var v: Festival.Venue = to[0]
+			var spot: Vector2 = to[1]
+			var near: float = spot.distance_to(Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5))
+			where = "the new grave %.1f tiles from its middle, free ground %s" % [near, g.fest.free_at(spot)]
+			ok = ok and v != null and v.b == b and near < 4.0
+			ev.now = {"kind": "funeral", "comm": c, "home": "", "day": g.day}
+			var n0 := ev.graves.size()
+			var act := ev.rite()
+			ok = ok and act != null and ev.graves.size() == n0 + 1 and not (c == "india" and ev._by_water(spot))
+			var vis := ev.visitors(c)
+			ok = ok and vis != null
+		print("REST %s: %s, triangles at the three levels %s; %s%s" % [c, id, tris, where, "" if ok else "  <- wrong"])
+		if not ok or b == null:
+			bad += 1
+	ev.now = {}
+	print("REST all well" if bad == 0 else "REST %d wrong" % bad)
+
 ## --check=night: after bedtime the tavern and the warung still have guests, and in the end everyone is in bed.
 static func check_night(m: Node) -> void:
 	var g: Game = m.game

@@ -10,7 +10,7 @@ const TIMBER := Color(0.62, 0.43, 0.26)
 const EARTH := Color(0.55, 0.40, 0.26)
 
 # places without a roof: low posts and rails only
-const OPEN := ["sawah", "ladang", "kebun", "kandang", "kubur", "kubur_cina", "gelanggang", "perigi", "lombong", "jeti"]
+const OPEN := ["sawah", "ladang", "kebun", "kandang", "kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban", "gelanggang", "perigi", "lombong", "jeti"]
 
 static var _cache := {}
 
@@ -23,7 +23,7 @@ static func _kept(key: String, make: Callable) -> ArrayMesh:
 
 ## Fields have nothing to put a scaffold against.
 static func scaffolds(id: String) -> bool:
-	return not (id in ["sawah", "ladang", "kebun", "kandang", "kubur", "kubur_cina", "gelanggang"])
+	return not (id in ["sawah", "ladang", "kebun", "kandang", "kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban", "gelanggang"])
 
 static func _pole(b: MB, p: Vector3, q: Vector3, r := 0.022, col := BAMBOO) -> void:
 	b.tube(PackedVector3Array([p, q]), r, col, MB.COL, 6, r * 0.85, 0.15)
