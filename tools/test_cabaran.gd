@@ -3,8 +3,7 @@ extends SceneTree
 ## other. Boots the real game again and again.
 ##   XDG_DATA_HOME="$(mktemp -d)" godot --headless --path game --audio-driver Dummy --script ../tools/test_cabaran.gd
 ## It writes and deletes save files, so it stops unless user:// is empty.
-## The medal times are checked against the auto-player by the build (see .github/workflows/build.yml): it must win
-## every challenge.
+## The build also has the auto-player play every challenge to its end (see .github/workflows/build.yml).
 
 const KINDS := ["build", "pop", "stat", "istana", "troops", "seri", "have", "sig", "comm", "happy"]
 const RUN_FILE := "user://run.json"

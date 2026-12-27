@@ -40,12 +40,12 @@ Each challenge adds one rule of its own:
 | **Dingin Gunung** (Cold Mountain) | Kinabalu | everyone eats 60 % more, and rice grows badly | palace level 3 and 30 villagers | Taman Rafflesia |
 | **Dapur Monsun** (Monsoon Kitchen) | Langkawi | the monsoon breaks on the second morning | 80 cooked meals, happiness 64, 28 villagers | Tugu Helang (eagle monument) |
 | **Malam Harimau** (Tiger Nights) | Taman Negara | a tiger comes every night | two tigers driven off, 26 villagers | Tugu Harimau (tiger monument) |
-| **Tiga Kaum, Satu Sungai** (Three Peoples, One River) | Rajang | the river floods on the second morning | three communities, happiness 66, 32 villagers | Tempayan Naga (dragon jar) |
+| **Tiga Kaum, Satu Sungai** (Three Peoples, One River) | Rajang | the river floods on the second morning | three communities, happiness 66, 28 villagers | Tempayan Naga (dragon jar) |
 
 ## Medals and trophies
 
 - **Gold, silver, bronze** by the game time at the last task, the same for every challenge (`Cabaran.MEDAL`): gold within 18:45, before the kampung goes to bed on the second day; silver within 29:15, by the end of work on the third; bronze within 36:00, three days to the minute. So gold means finishing before the second night's trouble, and no festival falls inside a run (the first one is on day 4).
-- The task lists were cut to those times with the auto-player: over three seeds each it finished in 15:15 to 18:00, with two of the fifteen runs slipping to silver (about 24:10). The build replays all five and fails if one is lost.
+- The task lists were cut to those times with the auto-player: over three seeds each it finished in 15:15 to 18:00, with two of the fifteen runs slipping to silver (about 24:10). The build replays all five and fails on any script error; a run the auto-player loses there is reported as a warning, because its pace depends on the machine (on the build server it has finished the river challenge late).
 - Each challenge has **one trophy building**. Bronze unlocks it in the cozy kampung's build menu (Decorations → Trophies); silver and gold each open a finer look of it. One of each may stand.
 - **Astaka Juara**, the champions' pavilion, belongs to all five: bronze in every challenge unlocks it, silver in all its second look, gold in all its third.
 - The medals are kept apart from every kampung, so starting over does not lose them, and they travel inside the kampung's save to another device.

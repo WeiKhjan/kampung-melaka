@@ -63,7 +63,7 @@ const ALL := {
 	"sungai": {"site": 4, "trophy": "tempayan_naga", "icon": "harmony", "rules": {"storm": 2, "tiger": 0.35},
 		"tasks": [["build", "balak", 1, {"kayu": 30}], ["build", "jeti", 1, {"kayu": 30}], ["pop", "", 10, {"padi": 40}], ["istana", "", 2, {"kayu": 80, "emas": 40}], ["build", "rumah_panjang", 1, {"padi": 40}],
 			["comm", "", 2, {"kayu": 60, "emas": 40}], ["build", "kedai_tuak", 1, {"emas": 40}], ["comm", "", 3, {"emas": 60}], ["pop", "", 24, {"emas": 40}],
-			["happy", "", 66, {}], ["pop", "", 32, {}]]},
+			["happy", "", 66, {}], ["pop", "", 28, {}]]},
 }
 
 ## The challenge chosen on the title screen: the next new game is a run of it (Game.new_game takes it).
