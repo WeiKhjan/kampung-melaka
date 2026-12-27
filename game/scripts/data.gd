@@ -455,6 +455,16 @@ static func effects(id: String, lvl: int) -> Dictionary:
 static func founder(site: String) -> String:
 	return FOUNDERS.get(site, "melayu")
 
+## Premises where rice wine is made or poured are not halal.
+static func halal(id: String) -> bool:
+	var def: Dictionary = B[id]
+	return not (def.has("pour") or (def.get("out", {}) as Dictionary).has("tuak"))
+
+## May somebody of this community work there? Muslims (the communities that do not drink: COMM_INFO "tuak") never
+## work at premises that are not halal.
+static func may_work(comm_id: String, id: String) -> bool:
+	return halal(id) or bool(COMM_INFO[comm_id]["tuak"])
+
 static func slots(id: String, lvl: int) -> int:
 	var base := int(B[id].get("workers", 0))
 	return base + maxi(0, lvl - 1) if base > 0 else 0

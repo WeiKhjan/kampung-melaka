@@ -109,6 +109,7 @@ var events: Events
 var today := {}                # the entry of CAL that is on, {} = none
 var tomorrow := {}
 var _day := -1
+var _off_was := false   # were the feast's hours on at the last look
 var _plan: Array = []          # [t0, t1, Callable, key, act or null, done]
 var _decor: Array[Node3D] = []
 var _decor_for := ""
@@ -433,6 +434,13 @@ func _direct() -> void:
 	if g.day != _day:
 		_day = g.day
 		_new_day()
+	var off_now := not today.is_empty() and h >= float((today["off"] as Array)[0]) and h < float((today["off"] as Array)[1])
+	if off_now != _off_was:   # the feast's hours begin or end: where the player chose whose work it is, they change over
+		_off_was = off_now
+		for b in g.blds:
+			if not b.pref.is_empty() and b.workers > 0:
+				g.agents.sync()
+				break
 	_refresh_shut()
 	if fw.low != Prefs.low:
 		fw.set_low(Prefs.low)

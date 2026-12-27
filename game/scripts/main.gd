@@ -179,6 +179,10 @@ func _ready() -> void:
 			await Review.check_save(self)
 			get_tree().quit()
 			return
+		if arg("check") == "staff":
+			await Review.check_staff(self)
+			get_tree().quit()
+			return
 		if arg("check") == "site":   # site
 			await Review.check_site(self)
 			get_tree().quit()

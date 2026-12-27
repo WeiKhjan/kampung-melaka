@@ -1962,6 +1962,51 @@ func _worker_row(b: Game.Bld) -> void:
 		plus.disabled = b.workers >= b.slots
 		plus.modulate = Color(1, 1, 1, 0.55) if (b.workers < b.slots and g.free_pop <= 0) else Color.WHITE)
 
+## Whose work it is: a face for every community that lives here and may work at this place. A tap chooses it (more
+## than one may be chosen; none = anybody). The chosen take the places, and on a feast day those who are not
+## keeping it stand in. Muslims are not offered where rice wine is made or poured.
+func _pref_row(b: Game.Bld) -> void:
+	var here: Array[String] = []
+	for c: String in D.COMM:
+		if int(g.comm.get(c, 0)) > 0 and D.may_work(c, b.id):
+			here.append(c)
+	if here.size() < 2:
+		return
+	var h := hbox(6)
+	sheet_body.add_child(h)
+	var cap := lbl(L.t("pref"), 16, INK.lightened(0.25))
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(cap)
+	var row := flow(6, 6)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(row)
+	var faces := {}
+	for c in here:
+		var p := PanelContainer.new()
+		p.custom_minimum_size = Vector2(TOUCH, TOUCH)
+		p.tooltip_text = L.t("c_" + c)
+		var f := icon("who:%s:0:1" % D.COMM_INFO[c]["m"], 38)
+		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(f)
+		tappable(p, func() -> void:
+			main.sfx.play("tap")
+			g.prefer(b, c)
+			bubble(L.t("pref_all") if b.pref.is_empty() else L.t("pref_set", [", ".join(b.pref.map(func(x: String) -> String: return L.t("c_" + x)))]), p))
+		row.add_child(p)
+		faces[c] = p
+	updaters.append(func() -> void:
+		if not is_instance_valid(row) or not g.blds.has(b):
+			return
+		for c: String in faces:
+			var on := b.pref.has(c)
+			var p: PanelContainer = faces[c]
+			var key := "%s%s" % [on, b.pref.is_empty()]
+			if p.has_meta("on") and p.get_meta("on") == key:
+				continue
+			p.set_meta("on", key)
+			p.add_theme_stylebox_override("panel", sbox(JADE if on else Color(0, 0, 0, 0.06), R_CHIP, JADE.darkened(0.35) if on else Color(0, 0, 0, 0.18), 2, 2))
+			p.modulate = Color.WHITE if on or b.pref.is_empty() else Color(1, 1, 1, 0.55))
+
 func _info_card(b: Game.Bld) -> void:
 	var extra := stat_lines(b.id, b.lvl, b)
 	if b.lvl < D.max_lvl(b.id):
@@ -2034,6 +2079,7 @@ func open_info(b: Game.Bld) -> void:
 		return rows))
 	if b.slots > 0:
 		_worker_row(b)
+		_pref_row(b)
 	if b.id == "gelanggang":
 		var tb := _cost_btn("shield", L.t("train"), 0, func() -> void:
 			var why := g.train()

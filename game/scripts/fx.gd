@@ -133,10 +133,30 @@ func _tend() -> void:
 		if not b.node.has_meta("fx"):
 			b.node.set_meta("fx", true)
 			attach(b.id, b.lvl, b.node)
+		_fire(b)
 		var was: int = _lvls.get(b.uid, b.lvl)
 		if b.lvl > was:
 			sparkle(b.node, Vector3(b.w() * 0.5, 0.0, b.d() * 0.5), float(b.w()))
 		_lvls[b.uid] = b.lvl
+
+# why the fires of a workplace are out: nobody to tend them, nothing to cook or forge, nowhere to put more, shut, under water
+const COLD := ["no_worker", "no_input", "store_full", "enough", "closed", "flood", "mend", "scorch"]
+
+## A workplace with nothing to do lets its fire go out: stove mouths and embers turn to cold charcoal, flames and
+## smoke are gone (MB.mat_cold over the fire surface of its mesh). It is lit again as soon as there is work.
+func _fire(b: Game.Bld) -> void:
+	if b.mesh == null or not is_instance_valid(b.mesh) or b.mesh.mesh == null:
+		return
+	var out := b.idle_reason in COLD
+	for k in b.mesh.mesh.get_surface_count():   # looked at every time: an upgrade or a look inside brings another mesh
+		var want: Material = MB.mat_cold if out and b.mesh.mesh.surface_get_material(k) == MB.mat_fire else null
+		var has := b.mesh.get_surface_override_material(k)
+		if has != want and (has == null or has == MB.mat_cold):
+			b.mesh.set_surface_override_material(k, want)
+	if b.node.has_meta("smoke"):
+		var smoke: Variant = b.node.get_meta("smoke")
+		if is_instance_valid(smoke):
+			(smoke as Node3D).visible = not out
 
 ## Hangs the ambient effects of a building (kitchen smoke) on its node, whose origin is the footprint corner.
 static func attach(building_id: String, level: int, node: Node3D) -> void:
@@ -159,6 +179,7 @@ static func attach(building_id: String, level: int, node: Node3D) -> void:
 	mi.scale = Vector3.ONE * float(k[3])
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
+	node.set_meta("smoke", mi)
 
 ## A ring of little gold stars drifting up, for upgrades. `at` is relative to `node`.
 static func sparkle(node: Node3D, at: Vector3, width: float) -> void:
