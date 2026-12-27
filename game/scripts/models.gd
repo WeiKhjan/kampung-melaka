@@ -39,6 +39,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"istana": _istana(b, lvl)
 		"ladang", "kubur_cina": ModelsPlay.build(b, id, lvl)
 		"rumah": _rumah(b, lvl, variant, rng)
+		"door_leaf": _door_leaf(b, lvl, variant)
 		"sawah": _sawah(b)
 		"balak": _balak(b)
 		"jeti": _jeti(b)
@@ -191,13 +192,14 @@ static func _house(b: MB, cx: float, cz: float, w: float, d: float, stilt: float
 		_h_roof(b, w + ox, roof_h, d + oz, cx, ry, cz, roof, false, lift, o)
 	return ry
 
-static func _door(b: MB, x: float, y: float, z: float, w: float, h: float, lit := true, paint := Color(-1, 0, 0)) -> void:
-	# framed doorway with a carved fanlight; two leaves stand open when lit, otherwise it is barred
+static func _door(b: MB, x: float, y: float, z: float, w: float, h: float, lit := true, paint := Color(-1, 0, 0), leaves := true) -> void:
+	# framed doorway with a carved fanlight; two leaves stand open when lit, otherwise it is barred (leaves = false: the
+	# leaves are hung separately and swing: see rumah_door and Game._hang_doors)
 	var leaf := WM if paint.r < 0.0 else paint
 	var old := _h_in(b, x, y, z)
 	if lit:
 		_h_card(b, w, h, 0, 0, 0.007, LAMPC, MB.GLOW, 1.0, 0.25)
-		for s: float in [-1.0, 1.0]:
+		for s: float in ([-1.0, 1.0] if leaves else []):
 			b.box(w * 0.42, h * 0.96, 0.018, s * (w * 0.5 + w * 0.09), 0.0, 0.02 + w * 0.18, leaf, MB.WOOD, Vector3(0, -s * 1.12, 0))
 	else:
 		_h_card(b, w, h, 0, 0, 0.007, leaf, MB.WOOD)
@@ -516,6 +518,29 @@ static func _h_lean(b: MB, cx: float, z0: float, w: float, d: float, hy: float, 
 
 # ---------- buildings ----------
 
+const DOOR_W := 0.2
+const DOOR_H := 0.34
+const STAIR_RUN := 0.33     # how far the three steps of a house reach out from the verandah
+
+## The front door of a family house in its own frame: x, z of the doorway (it looks toward +z), y of the floor,
+## pz the edge of the verandah where the stairs begin, and the colour of its leaves. (The numbers are those of _rumah.)
+static func rumah_door(lvl: int, variant: int) -> Dictionary:
+	var v := variant % 3
+	var paint: Color = [Color(0.16, 0.5, 0.5), Color(0.24, 0.4, 0.66), Color(0.3, 0.52, 0.27)][v]
+	if lvl == 1:
+		paint = Color(0.52, 0.38, 0.24)
+	var at: Array = [[1.13, 1.13, 1.55], [1.41, 1.02, 1.42], [1.14, 1.14, 1.5]][v]
+	return {"x": at[0], "z": at[1], "pz": at[2], "y": 0.45, "paint": paint}
+
+## One leaf of that door, hinged at the origin and reaching toward +x when shut.
+static func _door_leaf(b: MB, lvl: int, variant: int) -> void:
+	var paint: Color = rumah_door(lvl, variant)["paint"]
+	var w := DOOR_W * 0.5
+	b.box(w, DOOR_H * 0.96, 0.016, w * 0.5, 0.0, 0.0, paint, MB.WOOD)
+	for y: float in [0.06, 0.2]:
+		b.box(w, 0.022, 0.022, w * 0.5, y, 0.0, paint.darkened(0.3), MB.WOOD)
+	b.box(0.012, 0.03, 0.03, w - 0.014, 0.15, 0.0, Color(0.78, 0.62, 0.3), MB.WOOD)
+
 static func _rumah(b: MB, lvl: int, variant: int, rng: RandomNumberGenerator) -> void:
 	# Family house. Variants: 0 long roof with a gabled porch (anjung); 1 hip roof (limas) behind a wide verandah;
 	# 2 gable front with the verandah under one great roof. Levels: attap hut, painted house with a kitchen, carved belian house.
@@ -545,7 +570,7 @@ static func _rumah(b: MB, lvl: int, variant: int, rng: RandomNumberGenerator) ->
 	if v == 0:
 		_house(b, cx, cz, w, d, st, wh, 0.6 + 0.04 * lvl, wall, roof, false, 0.12, wmat, o)
 		var fz := cz + d * 0.5
-		_door(b, cx, fy, fz, 0.2, 0.34, true, paint)
+		_door(b, cx, fy, fz, DOOR_W, DOOR_H, true, paint, false)
 		for s: float in [-1.0, 1.0]:
 			_window(b, cx + s * 0.43, fy + 0.17, fz, 0.17, 0.2, false, paint)
 		_window(b, cx + w * 0.5, fy + 0.17, cz + 0.17, 0.17, 0.2, true, paint)
@@ -560,7 +585,7 @@ static func _rumah(b: MB, lvl: int, variant: int, rng: RandomNumberGenerator) ->
 		var fz := cz + d * 0.5
 		sx = cx + 0.28
 		pz = 1.42
-		_door(b, sx, fy, fz, 0.2, 0.34, true, paint)
+		_door(b, sx, fy, fz, DOOR_W, DOOR_H, true, paint, false)
 		_window(b, cx - 0.02, fy + 0.17, fz, 0.17, 0.2, false, paint)
 		_window(b, cx - 0.36, fy + 0.17, fz, 0.17, 0.2, false, paint)
 		_window(b, cx + w * 0.5, fy + 0.17, cz + 0.14, 0.17, 0.2, true, paint)
@@ -586,7 +611,7 @@ static func _rumah(b: MB, lvl: int, variant: int, rng: RandomNumberGenerator) ->
 		# the roof runs on over the verandah, so shift it forward of the walls
 		o["shift"] = 0.24
 		_house(b, cx, cz, w, d, st, wh + 0.03, 0.66 + 0.04 * lvl, wall, roof, true, 0.13, wmat, o)
-		_door(b, sx, fy, fz, 0.2, 0.34, true, paint)
+		_door(b, sx, fy, fz, DOOR_W, DOOR_H, true, paint, false)
 		for s: float in [-1.0, 1.0]:
 			_window(b, cx + s * 0.33, fy + 0.17, fz, 0.15, 0.2, false, paint)
 			_window(b, cx + w * 0.5, fy + 0.17, cz + s * 0.21, 0.17, 0.2, true, paint)

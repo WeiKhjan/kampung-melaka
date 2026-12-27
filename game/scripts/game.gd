@@ -57,6 +57,9 @@ class Bld:
 	var woe := ""             # what has befallen it: "" | flood | fire | scorch | mend (Hazard); nothing is made meanwhile
 	var woe_t := 0.0          # seconds of mending left
 	var silt := 0.0           # days for which a field the flood covered bears more
+	var leaves: Array = []    # a family house: the two leaves of its door (MeshInstance3D), which swing
+	var ajar := 0.0           # how far they stand open, 0..1
+	var ajar_t := 0.0         # seconds for which somebody still holds them open
 	func w() -> int:          # tiles taken on the map, along x and z
 		return D.B[id]["w"] if turn % 2 == 0 else D.B[id]["d"]
 	func d() -> int:
@@ -268,6 +271,27 @@ func food() -> float:
 
 # ---------- placement ----------
 
+## The two leaves of a family house's door, each on its own hinge so that it can swing (Agents opens and shuts them).
+func _hang_doors(b: Bld) -> void:
+	var dd := Models.rumah_door(b.lvl, b.variant)
+	for s: float in [-1.0, 1.0]:
+		var leaf := MeshInstance3D.new()
+		leaf.mesh = Models.mesh("door_leaf", b.lvl, b.variant % 3)
+		leaf.position = Vector3(float(dd["x"]) - s * Models.DOOR_W * 0.5, dd["y"], float(dd["z"]) + 0.028)
+		leaf.set_meta("side", s)
+		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.node.add_child(leaf)
+		b.leaves.append(leaf)
+	swing(b)
+
+## Set the leaves to where `ajar` says: shut across the doorway, or folded back against the wall outside.
+func swing(b: Bld) -> void:
+	for leaf: MeshInstance3D in b.leaves:
+		var s: float = leaf.get_meta("side")
+		leaf.rotation.y = (0.0 if s > 0.0 else PI) - s * b.ajar * DOOR_SWING   # the left leaf is hinged on the left, the right one on the right; both swing outward
+
+const DOOR_SWING := 1.9     # radians a leaf turns from shut to open
+
 ## How far a building's lamps and windows throw their light at night (0: it has none).
 const GLOW := {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
 	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
@@ -469,6 +493,9 @@ func _make_node(b: Bld) -> void:
 	b.node.add_child(b.mesh)
 	b.rice = null
 	b.rice_stage = -1
+	b.leaves = []
+	if b.id == "rumah":
+		_hang_doors(b)
 	if b.id == "sawah":
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D

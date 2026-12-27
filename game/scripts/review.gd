@@ -1296,6 +1296,89 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=door: going home by the door of the house at nightfall, and out by it in the morning.
+static func check_door(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var bad := 0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	var houses := 0
+	for b in g.blds:
+		if b.id == "rumah":
+			houses += 1
+			if b.leaves.size() != 2:
+				print("bad: a house without the two leaves of its door")
+				bad += 1
+	if Models.mesh("door_leaf", 2, 0).get_surface_count() == 0:
+		print("bad: the leaf of a door has no shape")
+		bad += 1
+	# 1. nightfall
+	g.sky.t = 0.6
+	g.sky.speed = 1.0
+	Engine.time_scale = 4.0
+	var came := {}
+	var high := 0.0
+	var open_most := 0
+	var small := 1.0
+	var long := {}
+	while g.sky.t < 0.74:
+		var dt := await _frame(m)
+		for u in a.folk:
+			if u.state == "enter":
+				long[u.serial] = float(long.get(u.serial, 0.0)) + dt
+				came[u.serial] = true
+				high = maxf(high, u.lift)
+				small = minf(small, u.shrink)
+		open_most = maxi(open_most, a._ajar.size())
+	var stuck := 0
+	var odd := 0
+	var abed := 0
+	var longest := 0.0
+	for k: int in long:
+		longest = maxf(longest, long[k])
+	if longest > 25.0:
+		stuck += 1
+	for u in a.folk:
+		if u.state == "sleep" and u.home != null:
+			abed += 1
+			if u.node.visible or u.lift != 0.0 or u.shrink != 1.0:
+				odd += 1
+	var ajar := 0
+	for b in g.blds:
+		if b.ajar > 0.0:
+			ajar += 1
+	print("DOOR night: %d houses, %d people came in by the door (highest %.2f, smallest %.2f), %d doors open at once at most; at t=0.74 %d in bed, the slowest took %.0f s from the steps to bed, %d left odd, %d doors open" % [houses, came.size(), high, small, open_most, abed, longest, odd, ajar])
+	if came.is_empty() or high < 0.4 or small > 0.7 or stuck > 0 or odd > 0 or ajar > 1:
+		print("bad: the way in by the door")
+		bad += 1
+	# 2. morning
+	g.sky.t = D.WAKE_AT - 0.01
+	var went := {}
+	var t0 := 0.0
+	while t0 < 60.0:
+		t0 += await _frame(m)
+		for u in a.folk:
+			if u.state == "exit":
+				went[u.serial] = true
+	stuck = 0
+	odd = 0
+	for u in a.folk:
+		if u.state == "exit" or u.state == "enter":
+			stuck += 1
+		elif u.node.visible and u.director == null and not u.led and (u.shrink != 1.0 or (u.lift > 0.3 and u.beat == null and u.state in ["idle", "to_work", "stroll"])):
+			odd += 1
+	ajar = 0
+	for b in g.blds:
+		if b.ajar > 0.0:
+			ajar += 1
+	print("DOOR morning: %d people came out by the door; a minute later %d still on the steps, %d left odd, %d doors open" % [went.size(), stuck, odd, ajar])
+	if went.is_empty() or stuck > 0 or odd > 0 or ajar > 0:
+		print("bad: the way out by the door")
+		bad += 1
+	Engine.time_scale = 1.0
+	print("DOOR all well" if bad == 0 else "DOOR %d wrong" % bad)
+
 ## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
 static func check_help(m: Node) -> void:
 	var g: Game = m.game
