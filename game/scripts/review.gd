@@ -1909,12 +1909,12 @@ static func check_fate(m: Node) -> void:
 		heard.clear()
 		told.clear()
 		t0 = 0.0
-		while t0 < 3.0:   # somebody has died today: for now nobody else does, tiger or no tiger
+		while Hayat.GAP > 0 and t0 < 3.0:   # somebody has died today: where there is a gap between deaths, nobody else does for now, tiger or no tiger
 			tiger.pos = prey.pos + Vector2(0.3, 0.2)
 			tiger.cd = 0.0
 			t0 += await _frame(m)
-		if a.by_pid(pid) == null or hy.may_take() or hy.takes(prey):
-			print("bad: two die on one day")
+		if Hayat.GAP > 0 and (a.by_pid(pid) == null or hy.may_take() or hy.takes(prey)):
+			print("bad: two die within the gap")
 			bad += 1
 		hy.last_death = -99
 		t0 = 0.0
@@ -2019,13 +2019,13 @@ static func check_fate(m: Node) -> void:
 		print("bad: a save does not keep the lives that are over (%d and %d letters, %d lives)" % [s1.length(), s2.length(), hy.gone.size()])
 		bad += 1
 	var older: Dictionary = JSON.parse_string(s1)
-	older.erase("year")
+	older["year"] = Hayat.YEAR_DAYS * 3   # (a save from when a year was three times as long)
 	var somebody: Agents.Unit = a.folk[0]
 	var age_was := hy.years(somebody)
-	older["lives"][str(somebody.pid)]["born"] = g.day - age_was
+	older["lives"][str(somebody.pid)]["born"] = g.day - age_was * Hayat.YEAR_DAYS * 3
 	hy.load_from(older)
 	if hy.years(somebody) != age_was:
-		print("bad: a save from when a day was a year makes %s %d, not %d" % [a.name_of(somebody), hy.years(somebody), age_was])
+		print("bad: a save from when a year was longer makes %s %d, not %d" % [a.name_of(somebody), hy.years(somebody), age_was])
 		bad += 1
 	hy.load_from(JSON.parse_string(s1))
 	var e1 := JSON.stringify(ev.save())
@@ -2065,7 +2065,7 @@ static func check_fate(m: Node) -> void:
 	print("FATE sixty days on: pop %d -> %d, %d died (%d in the worst night, never fewer than %d days apart), %d of the villagers are old, %d lives remembered, %d letters in a save (%d of them the lives that are over)" % [pop0, g.pop,
 		int(g.stats.get("deaths", 0)) - deaths0, most, gap, olds, hy.gone.size(), JSON.stringify(hy.save()).length(), whole])
 	var died := int(g.stats.get("deaths", 0)) - deaths0
-	if died < 4 or died > 60 / Hayat.GAP or most > 1 or gap < Hayat.GAP or g.pop < pop0 - 6 or hy.gone.size() > Hayat.GONE_MAX:
+	if died < 4 or most > Hayat.AGE_DEATHS or gap < Hayat.GAP or g.pop < pop0 - 6 or hy.gone.size() > Hayat.GONE_MAX:
 		print("bad: sixty days do not go by as they should")
 		bad += 1
 	g.day = day

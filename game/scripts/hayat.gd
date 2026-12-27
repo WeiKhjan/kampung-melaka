@@ -11,7 +11,7 @@ extends RefCounted
 ##
 ## A life has years (YEAR_DAYS days of the calendar are a year of it), and an end. A child of the house comes of age as the same
 ## person; the grown grow old; everybody dies, of age if of nothing sooner: a fever nobody tended, their work, a tiger,
-## a raid (die), and never two within GAP days of each other. The turns of a life are told of a favourite as they happen (mile), those left behind grieve, and the
+## a raid (die). The turns of a life are told of a favourite as they happen (mile), those left behind grieve, and the
 ## life is kept as it stood for the telling of it (gone, told_life).
 ##
 ## Every text is [中文, English, Bahasa Melayu]; {me} and {to} stand for the names of the two people. Everyday matters
@@ -30,17 +30,17 @@ const GROUPS := {"sea": ["jeti"], "land": ["sawah", "kebun", "ladang", "kandang"
 # The years of a life. Everybody has a day they were born (people who were here before their years were counted are
 # given one that suits them), and from it: a child of the house joins the villagers, the grown grow old, and
 # everybody dies, of age if of nothing sooner.
-const YEAR_DAYS := 4         # days of the calendar to a year of somebody's life (with a hundred villagers, about one of them dies of age every third day)
-const GAP := 2               # after anybody has died, nobody else does, of anything, before this many days are over: a death every two or three days at the most
+const YEAR_DAYS := 1         # days of the calendar to a year of somebody's life (owner's choice: with a hundred villagers, one or two die of age in a day; at 4, one every third day)
+const GAP := 0               # after anybody has died, nobody else does, of anything, before this many days are over (0: no such rule)
 const GROWN_AT := 16         # a child of the house joins the villagers
 const OLD_AT := 60           # the grown are old
 const SPAN_FROM := 64        # nobody dies of age before this...
 const SPAN_MORE := 21        # ...and everybody has by this many years later (their number says when; what life made of them moves it)
-const AGE_DEATHS := 1        # no more than this many die of age in one night
+const AGE_DEATHS := 2        # no more than this many die of age in one night
 const RISK := {"jeti": "sea", "balak": "tree", "lombong": "mine"}   # work that now and then takes somebody
-const RISK_DAY := 0.003      # ...this often, for each day of it (a trade learnt halves it, a wandering mind doubles it)
-const ILL_TAKES := [0.008, 0.06]   # how often a fever nobody tends is the end: of the grown, of the old
-const PREY := 0.2            # how often a tiger, or one of a raid, is out for blood (Agents)
+const RISK_DAY := 0.004      # ...this often, for each day of it (a trade learnt halves it, a wandering mind doubles it)
+const ILL_TAKES := [0.012, 0.08]   # how often a fever nobody tends is the end: of the grown, of the old
+const PREY := 0.3            # how often a tiger, or one of a raid, is out for blood (Agents)
 const STILL := 8             # days a house keeps the place of an elder or a child who has died
 const GONE_MAX := 12         # lives remembered after they are over
 const LOG_MAX := 6           # the turns of a life kept for the telling of it
@@ -1086,7 +1086,7 @@ static func _span0(pid: int) -> int:
 
 ## The day somebody was born. People whose years were never counted are given a day that suits them: a child of the
 ## house is four to twelve, an elder past sixty, somebody born here sixteen when they joined the villagers, and
-## whoever came from elsewhere eighteen to fifty-five on the day they came.
+## whoever came from elsewhere eighteen to forty-two on the day they came.
 func born(u: Agents.Unit) -> int:
 	var l := life(u)
 	if int(l["born"]) != NO_BORN:
@@ -1099,8 +1099,8 @@ func born(u: Agents.Unit) -> int:
 	elif u.kid != 0 and u.since > 0 and g.day - u.since < 40:
 		y = GROWN_AT + maxi(0, g.day - u.since - Events.GROWN) / YEAR_DAYS
 	else:
-		y = 18 + (u.pid * 7) % 38 + maxi(0, g.day - maxi(u.since, 0)) / YEAR_DAYS
-		if y > 58:   # (a kampung older than the count of its people's years)
+		y = 18 + (u.pid * 7) % 25 + maxi(0, g.day - maxi(u.since, 0)) / YEAR_DAYS
+		if y > 50:   # (a kampung older than the count of its people's years)
 			y = 18 + (u.pid * 11) % 33
 	l["born"] = g.day - y * YEAR_DAYS
 	return int(l["born"])
