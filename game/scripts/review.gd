@@ -1312,6 +1312,15 @@ static func check_wounded(m: Node) -> void:
 		if D.B[b.id].has("keep") and b.workers > 0:
 			beds += ag._spots(b).size() - ag.guests(b)
 			wards.append("%s (%d beds, %d taken)" % [b.id, ag._spots(b).size(), ag.guests(b)])
+	var hut := Game.Bld.new()
+	hut.id = "tabib"
+	var cots := []
+	for lv in [1, 2, 3]:
+		hut.lvl = lv
+		cots.append(ag._spots(hut).size())
+	print("WOUNDED the healer's hut has %s beds at its three levels" % [cots])
+	if cots != [1, 2, 3]:
+		bad += 1
 	var n0 := ag._defenders().size()
 	print("WOUNDED %d warriors and fighting heroes; sick-beds: %s" % [n0, ", ".join(wards) if not wards.is_empty() else "none"])
 	if ag.guards.size() < 2:

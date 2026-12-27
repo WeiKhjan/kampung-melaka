@@ -494,6 +494,7 @@ const T := {
 	"tip_cover": ["全甘榜已照顾到的人数 / 人口。", "Villagers covered across the kampung / population.", "Penduduk yang dilayani di seluruh kampung / jumlah penduduk."],
 	"tip_guests": ["现在的客人 / 位子。", "Visitors now / places.", "Pengunjung kini / tempat."],
 	"tip_patients": ["现在的病人 / 病床。", "Patients now / beds.", "Pesakit kini / katil."],
+	"s_beds": ["病床 %d 张（病人和伤员共用）", "%d beds, for the sick and the wounded alike", "%d katil, untuk pesakit dan yang cedera"],
 	"tip_faithful": ["来这里礼拜的村民人数。", "Villagers who worship here.", "Penduduk yang beribadat di sini."],
 	"tip_fx_work": ["马来村民干活加快。", "Malay villagers work faster.", "Orang Melayu bekerja lebih pantas."],
 	"tip_fx_seri": ["增加繁荣。", "Adds Prosperity.", "Menambah Seri."],

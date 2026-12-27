@@ -1726,6 +1726,8 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 		"perigi": out.append(L.t("s_boost", [5 + 5 * lvl]))
 		"menara": out.append(L.t("s_menara", [4 + lvl, 5 + 4 * lvl]))
 		"bomba": out.append(L.t("s_bomba", [int(Hazard.reach_of(lvl))]))
+		"tabib": out.append(L.t("s_beds", [1 + (ModelsTown.TABIB_COTS[lvl - 1] as Array).size()]))
+		"hospital": out.append(L.t("s_beds", [6]))
 		"pemburu":
 			out.append(L.t("s_hunt", [b.workers if b != null else D.slots(id, lvl)]) + "  ×%.1f" % D.per_worker(id, lvl))
 			if b != null and b.del_avg >= 0.0:

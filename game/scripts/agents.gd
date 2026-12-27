@@ -3307,6 +3307,8 @@ func _spots(b: Game.Bld) -> Array:
 				l.append([1.0 + sin(a) * 0.57, 1.0 + cos(a) * 0.57, 0.03, a + PI, "", "garden"])
 		"tabib":
 			l.append([0.905, 1.4, 0.47, PI * 0.5, "", "bed"])
+			for z: float in ModelsTown.TABIB_COTS[lv - 1]:   # a bed more with each level, in the sick-bay beside the house
+				l.append([ModelsTown.TABIB_COT_X - 0.055, z, ModelsTown.TABIB_COT_Y + 0.12, PI * 0.5, "", "bed"])
 		"hospital":
 			if lv == 1:
 				for x: float in [0.42, 0.78, 1.14, 1.88, 2.22, 2.56]:

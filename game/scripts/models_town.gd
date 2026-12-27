@@ -293,6 +293,11 @@ static func _wall(b: MB, x0: float, z0: float, x1: float, z1: float, h := 0.2, c
 
 # ---------- tabib: the healer's house ----------
 
+## The sick-bay beside the healer's house (from level 2): where its cots stand (see Agents._spots).
+const TABIB_COTS := [[], [0.95], [0.93, 1.19]]
+const TABIB_COT_X := 1.62
+const TABIB_COT_Y := 0.29
+
 static func tabib(b: MB, lvl: int) -> void:
 	# people: healer sits (0.5, 0.36, 1.45) facing +x; patient lies on the couch (0.96, 0.47, 1.4), head toward -x;
 	# a relative stands (1.22, 0.35, 1.58); someone pounding (0.5, 0, 1.98); gardener (1.36, 0, 1.5). Entrance: steps at x 1.15, z 1.68..2.
@@ -341,8 +346,8 @@ static func tabib(b: MB, lvl: int) -> void:
 	_cook(b, 0.2, 0, 1.83, 0.85, CLAY.darkened(0.25), Color(0.35, 0.42, 0.18))
 	Props.lesung(b, 0.5, 0, 1.86)
 	# medicine garden in a raised bed: lemongrass, turmeric, pandan
-	b.box(0.44, 0.07, 1.0 if lvl >= 2 else 0.7, 1.7, 0, 1.45 if lvl >= 2 else 1.55, Color(0.4, 0.28, 0.19), MB.COL)
-	var z0 := 0.95 if lvl >= 2 else 1.2
+	var z0: float = [1.2, 1.2, 1.4][lvl - 1]   # (the sick-bay takes the back of it)
+	b.box(0.44, 0.07, 1.9 - z0, 1.7, 0, (1.9 + z0) * 0.5, Color(0.4, 0.28, 0.19), MB.COL)
 	for z: float in [z0, 1.92]:
 		b.box(0.5, 0.09, 0.04, 1.7, 0, z, WM if lvl < 3 else STONEC, MB.WOOD if lvl < 3 else MB.STONE)
 	for x: float in [1.46, 1.94]:
@@ -357,7 +362,7 @@ static func tabib(b: MB, lvl: int) -> void:
 			b.frond(0.19, 0.06, 0.6, x, 0.07, z, TAU * q / 3.0 + k, 1.1, Color(0.32, 0.58, 0.24), Color(0.56, 0.75, 0.3), true, 0.2)
 	b.sway = 0.0
 	if lvl >= 2:
-		_plant(b, "pandan", 1.7, 0.02, 1.18, 0.42, 3)
+		_plant(b, "pandan", 1.7, 0.02, z0 + 0.1, 0.42 if lvl == 2 else 0.3, 3)
 	else:
 		Models._w_blades(b, 1.7, 0.06, 1.33, 14, 0.24, 31, Color(0.4, 0.62, 0.26), 0.06)
 	if lvl == 1:
@@ -368,6 +373,19 @@ static func tabib(b: MB, lvl: int) -> void:
 	Models._window(b, 1.87, st + 0.13, 0.52, 0.17, 0.17, true, paint)
 	_lamp(b, 0.96, 1.94, 0.5)
 	Models._w_tray(b, 0.38, 0.0, 1.72, 0.1, TURMERIC)
+	# the sick-bay: an open verandah before that room, with a cot for every bed the healer has more
+	var sd := 0.32 if lvl == 2 else 0.56
+	Models._h_deck(b, TABIB_COT_X, 0.8 + sd * 0.5, 0.52, sd, TABIB_COT_Y - 0.05, post)
+	for s: float in [-1.0, 1.0]:
+		Models._h_col(b, TABIB_COT_X + s * 0.235, TABIB_COT_Y, 0.8 + sd - 0.03, 0.4, post, 0.018, trim)
+	Models._h_lean(b, TABIB_COT_X, 0.79, 0.6, sd + 0.06, TABIB_COT_Y + 0.5, 0.1, roof.darkened(0.06), trim)
+	for z: float in TABIB_COTS[lvl - 1]:
+		var was := Models._h_in(b, TABIB_COT_X, TABIB_COT_Y, z, PI * 0.5)
+		b.box(0.22, 0.075, 0.44, 0, 0, 0, WM, MB.WOOD)
+		b.box(0.2, 0.028, 0.42, 0, 0.075, 0, LINEN)
+		b.box(0.205, 0.015, 0.17, 0, 0.097, 0.115, Color(0.3, 0.55, 0.5) if z < 1.0 else Color(0.62, 0.4, 0.3), MB.CLOTH)
+		b.box(0.15, 0.032, 0.075, 0, 0.103, -0.16, Color(1, 0.98, 0.94))
+		b.base = was
 	if lvl == 2:
 		return
 	# --- level 3: raised ventilating roof, gilded crest, carved panels, more jars, a paved apron
