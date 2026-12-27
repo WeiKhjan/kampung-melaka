@@ -28,6 +28,11 @@ static func _th(k: int) -> Color:
 	return Color(0.53, 0.46, 0.34) if k == 0 else Color(0.64, 0.54, 0.37)
 
 static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
+	# Placement supplies a variant for every building. Only these builders use it.
+	if id == "kubur":
+		variant %= 2
+	elif variant != 0 and id != "rumah" and id != "door_leaf" and not ModelsDecor.CATALOGUE.has(id):
+		variant = 0
 	var key := "%s:%d:%d" % [id, lvl, variant]
 	if _cache.has(key):
 		return _cache[key]
@@ -110,7 +115,13 @@ static func _window(b: MB, x: float, y: float, z: float, w: float, h: float, fac
 	b.box(w + 0.1, 0.022, 0.05, 0, -0.022, 0.022, WD, MB.WOOD)
 	b.box(w + 0.07, 0.022, 0.036, 0, h, 0.018, WD, MB.WOOD)
 	for s: float in [-1.0, 1.0]:
-		b.box(w * 0.46, h, 0.018, s * (w * 0.5 + w * 0.2), 0.0, 0.02 + w * 0.12, leaf, MB.WOOD, Vector3(0, -s * 0.52, 0))
+		var frame := _h_in(b, s * w * 0.7, 0, 0.02 + w * 0.12, -s * 0.52)
+		b.box(w * 0.46, h, 0.018, 0, 0, 0, leaf, MB.WOOD)
+		# Recessed panels and sunlit rails on the outward face of each shutter.
+		_h_card(b, w * 0.34, h * 0.8, 0, h * 0.1, 0.011, leaf.darkened(0.24), MB.WOOD, 1.0, 0.24)
+		for rail in [0.1, 0.48, 0.86]:
+			_h_card(b, w * 0.36, h * 0.055, 0, h * rail, 0.013, leaf.lerp(WL, 0.32), MB.WOOD, 1.0, 0.35)
+		b.base = frame
 	b.base = old
 
 static func _stairs(b: MB, x: float, z: float, w: float, top: float, steps: int, tiled := true) -> void:
@@ -229,11 +240,16 @@ static func _h_card(b: MB, w: float, h: float, x: float, y: float, z: float, col
 	var i0 := s.v.size()
 	var nn := (b.base.basis * Vector3(0, 0, 1)).normalized()
 	var m2 := Vector2(mat, 0)
+	# Window cards use pane-relative coordinates and a seed stable in model space.
+	var pane := mat == MB.GLOW and col == LAMPC
+	if pane:
+		m2.y = 1.0 + float(hash(b.base * Vector3(x, y, z)) & 255) / 256.0
+	var size := Vector2.ONE if pane else Vector2(w, h) * uvs
 	for p: Vector2 in [Vector2(-0.5, 0), Vector2(0.5, 0), Vector2(0.5, 1), Vector2(-0.5, 1)]:
 		s.v.append(b.base * Vector3(x + p.x * w, y + p.y * h, z))
 		s.n.append(nn)
 		s.c.append(b._shaded(col, 1.0 - shade * (1.0 - p.y)))
-		s.uv.append(Vector2((p.x + 0.5) * w, p.y * h) * uvs); s.uv2.append(m2)
+		s.uv.append(Vector2(p.x + 0.5, p.y) * size); s.uv2.append(m2)
 	b._face(s, i0, i0 + 1, i0 + 2)
 	b._face(s, i0, i0 + 2, i0 + 3)
 
@@ -540,7 +556,7 @@ static func _door_leaf(b: MB, lvl: int, variant: int) -> void:
 	b.box(w, DOOR_H * 0.96, 0.016, w * 0.5, 0.0, 0.0, paint, MB.WOOD)
 	for y: float in [0.06, 0.2]:
 		b.box(w, 0.022, 0.022, w * 0.5, y, 0.0, paint.darkened(0.3), MB.WOOD)
-	b.box(0.012, 0.03, 0.03, w - 0.014, 0.15, 0.0, Color(0.78, 0.62, 0.3), MB.WOOD)
+	b.box(0.012, 0.03, 0.03, w - 0.014, 0.15, 0.0, Color(0.78, 0.62, 0.3), MB.GOLD if lvl > 1 else MB.WOOD)
 
 static func _rumah(b: MB, lvl: int, variant: int, rng: RandomNumberGenerator) -> void:
 	# Family house. Variants: 0 long roof with a gabled porch (anjung); 1 hip roof (limas) behind a wide verandah;
@@ -673,7 +689,8 @@ static func _rumah(b: MB, lvl: int, variant: int, rng: RandomNumberGenerator) ->
 	b.at(0.26, 0, 1.72, rng.randf() * 6.0, 0.72)
 	Props.banana(b, rng)
 	b.at(1.5 if v != 1 else 0.75, 0, 1.78, 0, 0.62)
-	Props.bush(b, rng, Color(0.88, 0.25, 0.2))
+	var blossom: Color = [Color(0.88, 0.25, 0.2), Color(1.0, 0.73, 0.17), Color(0.94, 0.42, 0.61)][v]
+	Props.bush(b, rng, blossom)
 	b.reset()
 
 static func _sawah(b: MB) -> void:
@@ -3087,6 +3104,8 @@ static func _w_log(b: MB, p0: Vector3, p1: Vector3, r: float, bark := W_BARK, wo
 		var rr := r * (0.94 if e == 0 else 1.0)
 		_w_disc(b, p, dd, rr, wood.darkened(0.12), MB.COL, 7)
 		_w_disc(b, p + dd * 0.004, dd, rr * 0.8, wood.lightened(0.16), MB.COL, 7)
+		if r < 0.05:
+			continue
 		_w_disc(b, p + dd * 0.008, dd, rr * 0.5, wood.darkened(0.04), MB.COL, 6)
 		_w_disc(b, p + dd * 0.012, dd, rr * 0.34, wood.lightened(0.12), MB.COL, 6)
 
