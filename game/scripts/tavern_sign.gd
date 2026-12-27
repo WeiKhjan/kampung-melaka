@@ -71,6 +71,7 @@ func _say() -> void:
 	_lang = L.lang
 	var w: Array = L.T["non_halal"]
 	_big.text = str(w[_lang]).to_upper()
+	_big.font_size = 132 if _big.text.length() <= 9 else 114
 	var other: Array[String] = []
 	for k in 3:
 		if k != _lang:
