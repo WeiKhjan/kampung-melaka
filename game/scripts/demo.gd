@@ -820,6 +820,8 @@ static func plan(g: Game) -> void:
 				held[Vector2i(s.x + di, s.y + dj)] = id
 
 static func try_build(g: Game, id: String, near := Vector2(-1, -1)) -> bool:
+	if g.works.pending(id) > 0:
+		return true   # site: one is on its way
 	if g.can_build(id) != "":
 		return false
 	var s := spot(g, id, near)
@@ -912,7 +914,9 @@ static func bot(m: Node, dt: float) -> void:
 	# what the current goal costs: nothing else may dip into it
 	var ist := g.find("istana")
 	var goal := {}
-	if kind == "istana":
+	if kind == "istana" and g.works.busy(ist):
+		pass   # site: paid for, and on its way
+	elif kind == "istana":
 		goal = D.cost("istana", ist.lvl)
 	elif kind == "build" and g.count(argq) == 0:
 		goal = D.cost(argq, 0)
@@ -1000,8 +1004,9 @@ static func bot(m: Node, dt: float) -> void:
 	if ist.lvl >= 4 and spare.call({"emas": 1500, "kayu": 700}):
 		g.upgrade_roads(2)
 	var pop_goal := int((D.ISTANA[mini(ist.lvl + 1, 5)] as Dictionary).get("pop", 0)) + 6
+	var beds := g.pop_cap + g.works.beds()   # site
 	var hamlet := int(m.arg("hamlet", "999"))   # --hamlet=20: no more houses once there are this many beds (checks on a small village)
-	if g.pop >= g.pop_cap - 1 and g.pop_cap < hamlet and (g.pop < pop_goal or (g.free_pop == 0 and g.pop < 70)) and (g.pop < pop_goal or spare.call(D.cost("rumah", 0))):   # (homes for the next palace's people are part of the goal)
+	if g.pop >= beds - 1 and beds < hamlet and (g.pop < pop_goal or (g.free_pop == 0 and g.pop < 70)) and (g.pop < pop_goal or spare.call(D.cost("rumah", 0))):   # (homes for the next palace's people are part of the goal)
 		if not try_build(g, "rumah") and g.pop < pop_goal:   # no room for another house: a bigger one
 			for b in g.blds:
 				if b.id == "rumah" and g.upgrade_reason(b) == "":
@@ -1108,7 +1113,7 @@ static func bot(m: Node, dt: float) -> void:
 	for b: Game.Bld in order:
 		if b.id == "istana" or b.id == "jalan" or g.upgrade_reason(b) != "":
 			continue
-		if D.B[b.id].has("pop") and (g.pop < g.pop_cap - 1 or g.pop >= 84 or g.pop_cap >= hamlet):
+		if D.B[b.id].has("pop") and (g.pop < beds - 1 or g.pop >= 84 or beds >= hamlet):
 			continue   # (a kampung of eighty-odd is plenty: more people only need more of everything)
 		if (kind == "stat" and argq == "upgrades") or spare.call(D.cost(b.id, b.lvl)):
 			g.upgrade(b)

@@ -708,3 +708,130 @@ static func check_tavern(m: Node) -> void:
 				w.leave()
 				break
 	print("TAVERN ", "all well" if bad == 0 else "%d bad" % bad)
+
+## --check=site: building sites from beginning to end (use --fresh --demo=town --speed=10): times, what a site may and may not do,
+## giving the materials back, a save in the middle and an older save. Writes the save file: use an empty XDG_DATA_HOME.  # site
+static func check_site(m: Node) -> void:
+	var g: Game = m.game
+	var bad: Array = []
+	var ok := func(what: String, yes: bool) -> void:
+		print("  %s %s" % ["ok " if yes else "BAD", what])
+		if not yes:
+			bad.append(what)
+	var rich := func() -> void:
+		for r: String in g.res:
+			g.res[r] = 3000.0
+	var until := func(b: Game.Bld, most: float) -> float:
+		var t := 0.0
+		while g.works.busy(b) and t < most:
+			await m.get_tree().process_frame
+			t += m.get_process_delta_time()
+		return t
+	rich.call()
+	var ids: Array = []
+	for id: String in D.ORDER:
+		if Works.takes(id):
+			ids.append(id)
+	print("built by hand: ", ids)
+	# a house: nothing until it is finished
+	var beds := g.pop_cap
+	var had: float = g.res["kayu"]
+	var at := Demo.spot(g, "rumah")
+	var all := g.count("rumah")
+	var b := g.place("rumah", at.x, at.y)
+	ok.call("counted at once", g.count("rumah") == all + 1 and g.built("rumah") == all)
+	ok.call("no beds yet", g.pop_cap == beds and not g.blds.has(b))
+	ok.call("tiles taken", g.can_place("rumah", at.x, at.y) != "")
+	g.demolish(b)
+	ok.call("everything back", is_equal_approx(g.res["kayu"], had) and g.count("rumah") == all and g.can_place("rumah", at.x, at.y) == "")
+	# one after another: how long each takes
+	g.agents.kith.clear()
+	for id: String in ids:
+		rich.call()
+		if D.B[id].get("unique", false) and g.count(id) > 0:
+			continue
+		var s := Demo.spot(g, id)
+		if s.x < 0:
+			continue
+		b = g.place(id, s.x, s.y)
+		var way := g.path_time(g.door(g.works.job_of(b).src), g.door(b))
+		var t: float = await until.call(b, 90.0)
+		ok.call("%-14s %4.1f s  (%d trips, way %.0f s, t %.2f)" % [id, t, g.works.times.back()[2] if not g.works.times.is_empty() else 0, way, g.sky.t], t < 48.0 and g.blds.has(b))
+	for id: String in ["rumah", "istana", "sawah", "gudang"]:
+		rich.call()
+		b = g.find(id)
+		if b == null:
+			continue
+		g.cap = 9999
+		g.pop = maxi(g.pop, 30)
+		if g.upgrade_reason(b) != "":
+			print("  - ", id, ": ", g.upgrade_reason(b))
+			continue
+		var was := b.lvl
+		g.upgrade(b)
+		ok.call("old level meanwhile, no second upgrade", b.lvl == was and not g.upgrade(b))
+		var t: float = await until.call(b, 90.0)
+		ok.call("%s raised in %.1f s" % [id, t], t < 48.0 and b.lvl == was + 1)
+	# a save in the middle
+	rich.call()
+	Game.SAVE_OFF = false
+	g.settled = true
+	at = Demo.spot(g, "rumah")
+	b = g.place("rumah", at.x, at.y)
+	var up: Game.Bld = null
+	for o in g.blds:
+		if o.id == "istana" or o.id == "gudang" or o.id == "rumah":
+			if g.upgrade_reason(o) == "":
+				up = o
+				break
+	if up != null:
+		g.upgrade(up)
+	await m.get_tree().create_timer(6.0).timeout
+	g.save_game()
+	print("  saved: ", JSON.stringify(g.works.to_save()))
+	var n := g.blds.size()
+	var want := g.works.jobs.size()
+	var ui_id := up.id if up != null else ""
+	var from := up.lvl if up != null else 0
+	var i := up.i if up != null else 0
+	var empty := func() -> void:   # as when the game starts
+		g.works.clear()
+		for o in g.blds.duplicate():
+			if o.node != null:
+				o.node.queue_free()
+		g.blds.clear()
+		g.occ.clear()
+		g.agents.clear_all()
+		g.agents.folk.clear()
+	empty.call()
+	ok.call("loaded", g.load_game())
+	ok.call("%d works resumed" % want, g.works.jobs.size() == want and g.blds.size() == n)
+	b = g.occ.get(at)
+	ok.call("the site is a site", b != null and g.works.is_site(b))
+	await until.call(b, 90.0)
+	ok.call("and gets finished", g.blds.has(b))
+	for o in g.blds:
+		if o.id == ui_id and o.i == i:
+			await until.call(o, 90.0)
+			ok.call("the raised one too", o.lvl == from + 1)
+	# an older save: everything stands
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Game.SAVE_PATH))
+	d.erase("works")
+	var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	empty.call()
+	ok.call("an older save loads", g.load_game() and g.works.jobs.is_empty() and g.blds.size() == n)
+	# nobody there at all
+	g.pop = 1
+	g.agents.clear_all()
+	g.agents.folk.clear()
+	g.comm = {}
+	rich.call()
+	at = Demo.spot(g, "rumah")
+	b = g.place("rumah", at.x, at.y)
+	for u in g.agents.folk:
+		u.ill = 999.0
+	var alone: float = await until.call(b, 90.0)
+	ok.call("nobody at all: %.1f s" % alone, alone < 40.0 and g.blds.has(b))
+	print("SITE ", "all well" if bad.is_empty() else "%d bad: %s" % [bad.size(), str(bad)])

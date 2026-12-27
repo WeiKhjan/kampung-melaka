@@ -85,6 +85,9 @@ func _ready() -> void:
 	add_child(walk)
 	walk.setup(game, rig, ui, self)
 	rig.tapped.connect(_on_tap)
+	game.finished.connect(func(b: Game.Bld) -> void:   # site
+		puff(b)
+		sfx.play("build"))
 	apply_quality()
 	rig.enabled = false
 	rig.zoom = Terrain.N * 0.75
@@ -148,6 +151,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "save":
 			await Review.check_save(self)
+			get_tree().quit()
+			return
+		if arg("check") == "site":   # site
+			await Review.check_site(self)
 			get_tree().quit()
 			return
 		if arg("check") == "director":

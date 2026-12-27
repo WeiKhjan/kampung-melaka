@@ -237,6 +237,7 @@ const SOUND := {
 	"forge": [[0.076, "hammer_anvil", 0.9], [0.172, "hammer_anvil", 0.9], [0.269, "hammer_anvil", 0.9], [0.366, "hammer_anvil", 0.9], [0.516, "hammer_anvil", 0.5],
 		[0.578, "hammer_anvil", 0.5], [0.641, "hammer_anvil", 0.5], [0.75, "quench", 0.4]],
 	"polish": [[0.1, "fletch", 0.4], [0.4, "fletch", 0.4]],
+	"build_post": [[0.155, "pound", 0.9], [0.33, "pound", 0.9], [0.503, "pound", 0.9], [0.64, "creak", 0.4], [0.86, "pound", 0.55], [0.97, "pound", 0.55]],   # site
 	"carve": [[0.08, "fletch", 0.5], [0.33, "fletch", 0.5]],
 	"weave": [[0.3, "loom", 0.7], [0.8, "loom", 0.7]],
 	"grind": [[0.25, "mortar", 0.5]],
@@ -419,7 +420,7 @@ const DOING := {
 	"hide_count": "do_play", "skip_rope": "do_play", "cat_play": "do_cat", "sleep": "do_sleep", "carry": "do_carry", "carry_head": "do_carry", "carry_pole": "do_carry", "carry_log": "do_carry",
 	"lift_up": "do_carry", "set_down": "do_carry", "lamp_up": "do_lamp", "shelter": "do_shelter", "rain_walk": "do_walk", "call_in": "do_call", "shout": "do_call", "run": "do_hurry", "throw": "do_hunt",
 	"attack": "do_fight", "child_skip": "do_play", "walk": "do_walk", "stroll": "do_walk", "tipsy_walk": "do_sway", "merry": "do_merry",   # tavern
-	 "wave": "do_greet", "idle": "do_look",
+	 "wave": "do_greet", "idle": "do_look", "build_post": "do_build",   # site
 }
 
 static func doing(u: Agents.Unit) -> String:

@@ -71,6 +71,7 @@ var sheet_kind := ""
 var updaters: Array[Callable] = []
 var sel: Game.Bld
 var sel_lvl := 0
+var sel_work := false        # it was being built or raised when the panel was opened  # site
 var build_cat := "basic"
 var toasts: VBoxContainer
 var floats: Control
@@ -938,7 +939,7 @@ func _reflow() -> void:
 		"orders": open_orders()
 		"contract": open_contract()
 		"info":
-			if b != null and g.blds.has(b):
+			if b != null and g.stands(b):   # site
 				open_info(b)
 
 var _timing := false
@@ -1050,9 +1051,9 @@ func _refresh() -> void:
 	var docked: bool = not g.ship.is_empty() and g.ship.get("docked", false)
 	trade_btn.text = L.t("trade") + (" ●" if docked else "")
 	if sheet_kind == "info" and sel != null:
-		if not g.blds.has(sel):
+		if not g.stands(sel):   # site
 			close_sheet()
-		elif sel.lvl != sel_lvl:
+		elif sel.lvl != sel_lvl or sel_work != g.works.busy(sel):   # site
 			open_info(sel)
 	for u in updaters:
 		u.call()
@@ -1236,7 +1237,7 @@ func _draw_overlay() -> void:
 		overlay.draw_colored_polygon(pts, Color(1.0, 0.85, 0.25))
 		pts.append(pts[0])
 		overlay.draw_polyline(pts, Color(0.45, 0.25, 0.02), 2.0, true)
-	if sel != null and sheet_kind == "info" and g.blds.has(sel):
+	if sel != null and sheet_kind == "info" and g.stands(sel):   # site
 		var c := [Vector3(sel.i, 0.02, sel.j), Vector3(sel.i + sel.w(), 0.02, sel.j), Vector3(sel.i + sel.w(), 0.02, sel.j + sel.d()), Vector3(sel.i, 0.02, sel.j + sel.d())]
 		var pts := PackedVector2Array()
 		for v: Vector3 in c:
@@ -1850,6 +1851,7 @@ func open_info(b: Game.Bld) -> void:
 	_open("info", "")
 	sel = b
 	sel_lvl = b.lvl
+	sel_work = g.works.busy(b)   # site
 	var maxl := D.max_lvl(b.id)
 	# picture, name, level stars; the description is behind the info button
 	head_box.add_child(pic("%s%d" % [b.id, b.lvl] if not D.is_decor(b.id) else "%s~%d" % [b.id, b.variant & 15], 64, true))
@@ -1868,6 +1870,9 @@ func open_info(b: Game.Bld) -> void:
 		var ib := ibtn("info", func() -> void: open_culture(b), 1)
 		ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		head_box.add_child(ib)
+	if g.works.is_site(b):   # site: not finished yet
+		_site_panel(b)
+		return
 	# the status chip, then the figures
 	sheet_body.add_child(chips_live(func() -> Array:
 		if not g.blds.has(b):
@@ -1895,12 +1900,17 @@ func open_info(b: Game.Bld) -> void:
 				last[0] = sig
 				_set_costs(tb["costs"], g.train_cost()))
 	# upgrade: the cost as chips; what is missing in red, or the lock that stands in the way
-	if b.lvl < maxl:
+	if sel_work:   # site: its next level is being built
+		sheet_body.add_child(chips_live(func() -> Array: return g.works.rows(b)))
+	elif b.lvl < maxl:
 		var ub := _cost_btn("upgrade", L.t("upgrade"), 2, func() -> void:
 			var why := g.upgrade_reason(b)
 			if why != "":
 				toast(why, 1)
 			elif g.upgrade(b):
+				if g.works.busy(b):
+					main.sfx.play("pop")   # site
+					return
 				main.sfx.play("build")
 				main.puff(b))
 		sheet_body.add_child(ub["btn"])
@@ -1975,6 +1985,19 @@ func open_info(b: Game.Bld) -> void:
 		sheet_body.add_child(acts)
 	else:
 		acts.free()
+	_reveal_n = 3
+
+## A building site: what has been delivered, and a button that gives everything back.  # site
+func _site_panel(b: Game.Bld) -> void:
+	sheet_body.add_child(chips_live(func() -> Array: return g.works.rows(b)))
+	var rm := _cost_btn("demolish", L.t("site_undo"), 3, func() -> void:
+		close_sheet()
+		g.demolish(b))
+	(rm["btn"] as Button).set_meta("danger", true)
+	var cost := D.cost(b.id, 0)
+	for k: String in cost:
+		(rm["costs"] as Container).add_child(chip(row(k, "+%d" % int(cost[k])), 18, true, true))
+	sheet_body.add_child(rm["btn"])
 	_reveal_n = 3
 
 ## Keeps the selected building in view: if the panel covers it, the camera slides it into the open part of the screen.
@@ -2970,8 +2993,11 @@ func confirm_place() -> void:
 		cancel_place()
 		return
 	var b := g.place(id, placing["i"], placing["j"], false, placing["look"], placing["turn"])
-	main.sfx.play("build")
-	main.puff(b)
+	if g.works.is_site(b):   # site: the dust and the music come when it stands (Main)
+		main.sfx.play("pop")
+	else:
+		main.sfx.play("build")
+		main.puff(b)
 	# paths and decorations can be laid one after another
 	if (D.B[id]["cat"] == "decor" or id == "jalan") and g.can_build(id) == "":
 		var t := _nearest_ok(id, b.i + b.w(), b.j, null, placing["turn"])

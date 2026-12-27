@@ -693,4 +693,12 @@ const T := {
 	"act_tuak": ["喝米酒", "Drink", "Minum tuak"],
 	"do_sway": ["摇摇晃晃走回家", "Swaying home", "Pulang terhuyung-hayang"],
 	"do_merry": ["喝得正开心", "Making merry", "Bersuka ria"],
+	# --- site stage ---
+	"site_carry": ["搬运材料", "Carrying", "Mengangkut"],
+	"site_build": ["建造中", "Building", "Membina"],
+	"site_wait": ["等人手", "Waiting", "Menunggu"],
+	"site_busy": ["正在施工", "Work under way", "Sedang dibina"],
+	"site_undo": ["取消", "Cancel", "Batal"],
+	"tip_site": ["村民把材料搬来，就动手建造", "Villagers bring the materials, then build", "Penduduk mengangkut bahan, kemudian membina"],
+	"do_build": ["建造", "Building", "Membina"],
 }
