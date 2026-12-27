@@ -295,6 +295,8 @@ const SITE_MIX := [
 	{"sea": 1.3, "river": 0.5, "jungle": 0.9, "wind": 0.12},
 	{"sea": 0.6, "river": 1.0, "jungle": 1.4, "wind": 0.0},
 	{"sea": 0.6, "river": 1.4, "jungle": 1.1, "wind": 0.0},
+	{"sea": 0.5, "river": 0.7, "jungle": 1.3, "wind": 0.1},    # Gua Niah
+	{"sea": 0.6, "river": 1.5, "jungle": 1.2, "wind": 0.0},    # Sungai Kinabatangan
 ]
 
 class Layer:

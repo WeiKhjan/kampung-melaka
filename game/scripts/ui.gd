@@ -3126,17 +3126,22 @@ func show_title() -> void:
 
 # ---------- choosing a place ----------
 
-const MOD_ICON := {"balak": "kayu", "pemburu": "daging", "sawah": "padi", "jeti": "ikan", "trade": "emas"}
+const MOD_ICON := {"balak": "kayu", "pemburu": "daging", "sawah": "padi", "jeti": "ikan", "trade": "emas", "lombong": "timah", "kebun": "rempah"}
 var picking := false
 var _pick_wide := true
 var _pick := 0
 var _pick_back: Callable
 var _cards: Array[PanelContainer] = []
+var _site_map: SiteMap
+var _hov := -1                         # the place the mouse is on, -1 none
+var _shown := -1                       # the place whose card is up
+var _card_tw: Tween
 
 static func site_name() -> String:
 	return L.t("s_" + str(Terrain.site()["id"]))
 
-## The five places as cards: a row in landscape, a list in portrait. `back` runs when the player changes their mind.
+## The places as pins on a chart of Malaysia. Pointing at a pin pops out that place's card; pressing it chooses the
+## place, whose card stays up while nothing else is pointed at. `back` runs when the player changes their mind.
 func show_sites(back: Callable) -> void:
 	_pick = Terrain.site_id
 	_pick_back = back
@@ -3156,7 +3161,8 @@ func _draw_sites() -> void:
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
 		pad.add_theme_constant_override("margin_" + side, 16)
-	pad.add_theme_constant_override("margin_top", int(top.position.y) + 8)   # below a notch
+	var above := int(top.position.y) + 8   # below a notch
+	pad.add_theme_constant_override("margin_top", above)
 	title.add_child(pad)
 	var v := vbox(12)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3166,32 +3172,52 @@ func _draw_sites() -> void:
 	hl.add_theme_color_override("font_outline_color", Color("4a1810"))
 	hl.add_theme_constant_override("outline_size", 12)
 	v.add_child(hl)
-	var scroll := ScrollContainer.new()
-	scroll.scroll_deadzone = 14
 	var n := Terrain.SITES.size()
-	var gap := 12
-	var cards: BoxContainer
-	var card := Vector2.ZERO
-	if _pick_wide:
-		# all five side by side when they fit, otherwise the row scrolls
-		card = Vector2(clampf((vs.x - 32.0 - gap * (n - 1)) / n, 228.0, 300.0), minf(500.0, vs.y - 200.0))
-		cards = hbox(gap)
-		cards.alignment = BoxContainer.ALIGNMENT_CENTER
-		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.custom_minimum_size = Vector2(0, card.y)
-	else:
-		card = Vector2(vs.x - 32.0, clampf((vs.y - 220.0 - gap * (n - 1)) / n, 176.0, 215.0))
-		cards = vbox(gap)
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.custom_minimum_size = Vector2(0, minf(card.y * n + gap * (n - 1), vs.y - 200.0))
-	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_child(scroll)
-	scroll.add_child(cards)
+	_pick = clampi(_pick, 0, n - 1)
+	var ids: PackedStringArray = []
+	var names: PackedStringArray = []
+	for s: Dictionary in Terrain.SITES:
+		ids.append(str(s["id"]))
+		names.append(L.t("s_" + str(s["id"])))
+	_site_map = SiteMap.new()
+	_site_map.setup(ids, names, font)
+	_site_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(_site_map)
 	_cards.clear()
-	for k in n:
-		var c := _site_card(k, card)
-		cards.add_child(c)
-		_cards.append(c)
+	_shown = -1
+	if _pick_wide:
+		# the chart takes the screen; the cards wait in a layer over it and pop out beside their pins
+		_site_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_site_map.custom_minimum_size = Vector2(0, 220)
+		var layer := Control.new()
+		layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title.add_child(layer)
+		for k in n:
+			var c := _site_card(k, Vector2(roundf(clampf(vs.x * 0.28, 320.0, 380.0)), 0), false)
+			c.visible = false
+			# its lines are counted only once it has its width: it is then let shrink to fit them, and set down again
+			c.minimum_size_changed.connect(c.reset_size)
+			c.resized.connect(_place_card)
+			layer.add_child(c)
+			_cards.append(c)
+		_site_map.laid_out.connect(_place_card)
+		_site_map.item_rect_changed.connect(_place_card)
+	else:
+		# the chart across the top, as tall as leaves the card under it room for its picture
+		var w := vs.x - 32.0
+		var rest := vs.y - above - 16.0 - 56.0 - 60.0 - 36.0
+		var map_h := roundf(clampf(rest - 560.0, w / SiteMap.ASPECT_MAX, w / SiteMap.ASPECT_MIN))
+		_site_map.custom_minimum_size = Vector2(0, map_h)
+		var slot := MarginContainer.new()
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.custom_minimum_size = Vector2(0, clampf(rest - map_h, 300.0, 640.0))
+		v.add_child(slot)
+		for k in n:
+			var c := _site_card(k, Vector2(w, 0), true)
+			c.visible = false
+			slot.add_child(c)
+			_cards.append(c)
 	var row := hbox(14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
@@ -3206,45 +3232,64 @@ func _draw_sites() -> void:
 	ok.add_theme_font_size_override("font_size", 26)
 	ok.custom_minimum_size = Vector2(300, 60)
 	row.add_child(ok)
+	_site_map.picked.connect(func(k: int) -> void:
+		if k != _pick:
+			_pick = k
+			main.sfx.play("tap")
+			_site_map.sel = k
+			_mark_card()
+		_show_card())
+	_site_map.hovered.connect(func(k: int) -> void:
+		_hov = k
+		_show_card())
+	# for looking at the screen without a mouse: --hover=<n> draws it as if place n were pointed at
+	var hv := str(main.arg("hover"))
+	_hov = clampi(int(hv), 0, n - 1) if hv.is_valid_int() else -1
+	_site_map.sel = _pick
+	_site_map.hov = _hov
 	_mark_card()
+	_show_card()
 
-func _site_card(k: int, sz: Vector2) -> PanelContainer:
+## A place's card: its picture, name, kind, a line about it and what it is good and bad at. `tall` puts the picture
+## on top (under the chart on an upright screen), otherwise it is at the left (popping out beside a pin).
+func _site_card(k: int, sz: Vector2, tall: bool) -> PanelContainer:
 	var s: Dictionary = Terrain.SITES[k]
 	var id := str(s["id"])
 	var p := PanelContainer.new()
 	p.custom_minimum_size = sz
-	p.mouse_filter = Control.MOUSE_FILTER_PASS
-	p.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
-			if ev.pressed:
-				p.set_meta("at", ev.global_position)
-			elif p.has_meta("at") and (ev.global_position as Vector2).distance_to(p.get_meta("at")) < 16.0 and _pick != k:   # a tap, not a swipe
-				_pick = k
-				main.sfx.play("tap")
-				_mark_card())
-	var box: BoxContainer = vbox(6) if _pick_wide else hbox(12)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box: BoxContainer = vbox(8) if tall else hbox(10)
 	p.add_child(box)
-	var pic := TextureRect.new()
-	pic.texture = load("res://assets/sites/%s.webp" % id)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var path := "res://assets/sites/%s.webp" % id
+	var pic: Control
+	if ResourceLoader.exists(path):
+		var tr := TextureRect.new()
+		tr.texture = load(path)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.clip_contents = true
+		pic = tr
+	else:   # a place whose picture is not painted yet: plain paper
+		var blank := Panel.new()
+		blank.add_theme_stylebox_override("panel", sbox(PAPER2.darkened(0.06), R_CHIP, Color(TEAK, 0.35), 2, 0))
+		pic = blank
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pic.custom_minimum_size = Vector2(0, roundf((sz.x - 16.0) * 0.86)) if _pick_wide else Vector2(roundf(sz.x * 0.4), 0)
-	pic.clip_contents = true
+	if tall:
+		pic.custom_minimum_size = Vector2(0, 120)
+		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	else:
+		pic.custom_minimum_size = Vector2(roundf(sz.x * 0.36), 150)
 	box.add_child(pic)
 	var v := vbox(3)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	if not _pick_wide:
+	if not tall:
+		v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(v)
-	v.add_child(lbl(L.t("s_" + id), 23, MAROON, true))
-	v.add_child(lbl(L.t("s_%s_kind" % id), 16, JADE))
-	v.add_child(lbl(L.t("s_%s_text" % id), 17, INK, true))
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL if _pick_wide else Control.SIZE_FILL
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(fill)
+	var big := 3 if tall else -1   # the card beside a pin is a small one: it must not hide the next pin
+	v.add_child(lbl(L.t("s_" + id), 23 + big, MAROON, true))
+	v.add_child(lbl(L.t("s_%s_kind" % id), 16 + big, JADE))
+	v.add_child(lbl(L.t("s_%s_text" % id), 17 + big, INK, true))
 	var fl := HFlowContainer.new()
 	fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fl.add_theme_constant_override("h_separation", 10)
@@ -3252,18 +3297,92 @@ func _site_card(k: int, sz: Vector2) -> PanelContainer:
 	v.add_child(fl)
 	var mods: Dictionary = s["mods"]
 	if mods.is_empty():
-		fl.add_child(chip(row("star", L.t("mod_even"), "good"), 16, true))
+		fl.add_child(chip(row("star", L.t("mod_even"), "good"), 16 + big, true))
 	for m: String in mods:
-		fl.add_child(chip(row(MOD_ICON.get(m, "up"), "%+d%%" % int(round(float(mods[m]) * 100.0)), "good" if float(mods[m]) > 0.0 else "bad"), 16, true))
+		fl.add_child(chip(row(MOD_ICON.get(m, "up"), "%+d%%" % int(round(float(mods[m]) * 100.0)), "good" if float(mods[m]) > 0.0 else "bad"), 16 + big, true))
 	if float(s["tiger"]) > 0.7 and not D.PEACE_DEFAULT:
-		fl.add_child(chip(row("warn", L.t("mod_tiger"), "bad"), 16, true))
+		fl.add_child(chip(row("warn", L.t("mod_tiger"), "bad"), 16 + big, true))
 	return p
 
+## The chosen place's card is framed in gold, one that is only pointed at in teak.
 func _mark_card() -> void:
 	for k in _cards.size():
 		var on := k == _pick
-		_cards[k].add_theme_stylebox_override("panel", sbox(PAPER if on else PAPER2, R_PANEL, GOLD if on else TEAK, 6 if on else 3, 8))
-		_cards[k].modulate = Color.WHITE if on else Color(0.9, 0.88, 0.86)
+		var sb := sbox(PAPER if on else PAPER2.lightened(0.25), R_PANEL, GOLD if on else TEAK, 5 if on else 3, 8)
+		if _pick_wide:   # it lies over the chart
+			sb.shadow_color = Color(0, 0, 0, 0.4)
+			sb.shadow_size = 12
+			sb.shadow_offset = Vector2(0, 4)
+		_cards[k].add_theme_stylebox_override("panel", sb)
+
+## Puts up the card of the place pointed at, or else of the chosen one, with a little pop when it changes.
+func _show_card() -> void:
+	if _cards.is_empty():
+		return
+	var k := _hov if _hov >= 0 and _hov < _cards.size() else clampi(_pick, 0, _cards.size() - 1)
+	if k == _shown:
+		_place_card()
+		return
+	_shown = k
+	if _card_tw != null and _card_tw.is_valid():
+		_card_tw.kill()
+	for j in _cards.size():
+		_cards[j].visible = j == k
+		_cards[j].scale = Vector2.ONE
+		_cards[j].modulate.a = 1.0
+	var c := _cards[k]
+	_place_card()
+	c.modulate.a = 0.0
+	_card_tw = c.create_tween().set_parallel()
+	_card_tw.tween_property(c, "modulate:a", 1.0, 0.12)
+	if _pick_wide:
+		c.scale = Vector2(0.86, 0.86)
+		_card_tw.tween_property(c, "scale", Vector2.ONE, 0.17).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## On a wide screen the card stands beside its pin and the pin's name: on the side of the open sea when it can,
+## slid along to where it covers no other pin, clear of the title and the buttons, and never on its own pin.
+func _place_card() -> void:
+	if not picking or not _pick_wide or _shown < 0 or _shown >= _cards.size() or _site_map == null or not is_instance_valid(_site_map):
+		return
+	var c := _cards[_shown]
+	var sz := c.size
+	var org := (c.get_parent() as Control).global_position
+	var vs := root.get_viewport_rect().size
+	var room := Rect2(8.0, _site_map.global_position.y, vs.x - 16.0, _site_map.size.y)   # between the title and the buttons
+	var me := _site_map.pin_rect(_shown)
+	var gap := 10.0
+	var lap := 8.0   # however far it slides, this much of it stays level with the pin
+	var east := _site_map.sea_east(_shown)
+	var best := me.end + Vector2(gap, gap)
+	var best_bad := INF
+	for side in 4:   # towards the sea, away from it, above, below
+		for step in 9:
+			var t := step / 8.0
+			var at := Vector2.ZERO
+			if side < 2:
+				at.x = me.end.x + gap if (side == 0) == east else me.position.x - gap - sz.x
+				at.y = lerpf(me.position.y + lap - sz.y, me.end.y - lap, t)
+			else:
+				at.x = lerpf(me.position.x + lap - sz.x, me.end.x - lap, t)
+				at.y = me.position.y - gap - sz.y if side == 2 else me.end.y + gap
+			var to := at.clamp(room.position, (room.end - sz).max(room.position))
+			var r := Rect2(to, sz)
+			var bad := side * 4.0 + absf(t - 0.5) * 6.0 + at.distance_to(to) * 0.05
+			if r.intersects(me.grow(2.0)):
+				bad += 1000.0
+			for j in _cards.size():
+				if j == _shown:
+					continue
+				if r.intersects(_site_map.pin_body(j)):
+					bad += 30.0
+				if r.intersects(_site_map.pin_label(j)):
+					bad += 15.0
+			if bad < best_bad:
+				best_bad = bad
+				best = to
+	c.position = (best - org).round()
+	# it grows out of the pin
+	c.pivot_offset = (_site_map.pin_at(_shown) - best).clamp(Vector2.ZERO, sz)
 
 # ---------- placing and moving ----------
 

@@ -10,7 +10,7 @@ const TALL := 30            # slices looked at (1.8)
 const HEAD := 8             # free slices a grown-up needs above the feet
 const STEP := 0.17          # the highest step taken without climbing
 
-const ON_WATER := ["jeti", "pelabuhan"]
+const ON_WATER := ["jeti", "pelabuhan", "pangkalan"]
 
 class Grid:
 	var w := 0

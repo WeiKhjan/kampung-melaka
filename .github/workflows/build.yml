@@ -38,6 +38,12 @@ jobs:
           curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8799/test/log
           XDG_DATA_HOME="$(mktemp -d)" timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_saves.gd 2>&1 | tee saves.log
           grep -q 'Save checks finished with 0 failures' saves.log
+      - name: Far banks are reached by boat
+        run: |
+          set -o pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_boats.gd -- --fresh --site=6 2>&1 | tee boats.log | tail -30
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' boats.log; then exit 1; fi
+          grep -q 'boats: 0 failed' boats.log
       - name: Play 40 game-minutes with the auto-player
         run: |
           set -o pipefail

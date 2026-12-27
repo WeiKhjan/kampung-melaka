@@ -10,7 +10,7 @@ const TIMBER := Color(0.62, 0.43, 0.26)
 const EARTH := Color(0.55, 0.40, 0.26)
 
 # places without a roof: low posts and rails only
-const OPEN := ["sawah", "ladang", "kebun", "kandang", "kubur", "kubur_cina", "gelanggang", "perigi", "lombong", "jeti"]
+const OPEN := ["sawah", "ladang", "kebun", "kandang", "kubur", "kubur_cina", "gelanggang", "perigi", "lombong", "jeti", "pangkalan"]
 
 static var _cache := {}
 
