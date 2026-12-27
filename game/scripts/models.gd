@@ -3705,6 +3705,26 @@ static func _c_meru(b: MB, x: float, y: float, z: float, w0: float, w1: float, h
 			var d := Vector3(c.x, 0, c.y) * (0.4 if thin else 0.7)
 			b.tube(PackedVector3Array([p - d * 0.03, p + d * 0.06 + Vector3(0, 0.01, 0), p + d * 0.085 + Vector3(0, 0.055, 0)]), 0.013 if thin else 0.02, cap, cmat, 4, 0.006)
 
+## What tells a mosque from afar: a small onion dome on a neck, a spire, and on it the crescent moon with its star
+## (turned to face the way the island is looked at). y = foot of the neck.
+static func _c_kubah(b: MB, x: float, y: float, z: float, s: float, col: Color, mat: float) -> void:
+	b.lathe(PackedVector2Array([Vector2(0.06, 0) * s, Vector2(0.064, 0.025) * s, Vector2(0.046, 0.04) * s, Vector2(0.092, 0.075) * s, Vector2(0.106, 0.13) * s, Vector2(0.094, 0.185) * s, Vector2(0.054, 0.235) * s, Vector2(0.02, 0.27) * s, Vector2(0.011, 0.33) * s]), x, y, z, col, mat, 14 if s > 1.2 else 10, Vector3.ZERO, 0.14)
+	b.sph(0.02 * s, x, y + 0.318 * s, z, ROYAL, MB.GOLD, Vector3.ONE, 6, 4)
+	var r := 0.075 * s
+	var cy := y + 0.33 * s + r
+	var e := 0.35 * r
+	var n := 12
+	for k in n:   # the crescent, horns up, as a ring of small wedges
+		var q := PackedVector2Array()
+		for i: int in [k, k + 1]:
+			var a := deg_to_rad(43.5 - 267.0 * i / n)
+			q.append(Vector2(cos(a), sin(a)) * r)
+		for i: int in [k + 1, k]:
+			var a := deg_to_rad(25.1 - 230.2 * i / n)
+			q.append(Vector2(cos(a) * r * 0.8, e + sin(a) * r * 0.8))
+		b.extrude(q, 0.022 * s, x, cy, z, ROYAL, MB.GOLD, Vector3(0, PI * 0.25, 0), 0.1)
+	b.sph(0.019 * s, x, cy + r * 0.42, z, ROYAL, MB.GOLD, Vector3.ONE, 6, 4)   # the star between the horns
+
 static func _c_masjid(b: MB) -> void:
 	# Old Melaka mosque: square prayer hall under a tiered pyramidal roof with a carved crown, pagoda-like minaret,
 	# ablution pool (kolah), beduk drum house, arched porch and a low wall with a gateway.
@@ -3718,6 +3738,7 @@ static func _c_masjid(b: MB) -> void:
 	var trim: Color = [WL, Color(0.95, 0.85, 0.62), Color(0.98, 0.83, 0.42)][lvl - 1]
 	var tm := MB.GOLD if lvl == 3 else MB.COL
 	var crown: Color = [WL, C_WHITE, ROYAL][lvl - 1]
+	var dome: Color = [Color(0.74, 0.6, 0.3), Color(0.93, 0.77, 0.3), ROYAL][lvl - 1]
 	var post: Color = [WD, Color(0.4, 0.24, 0.14), Color(0.42, 0.2, 0.12)][lvl - 1]
 	var shut := Color(0.13, 0.42, 0.34)
 	var cx := 1.2
@@ -3768,9 +3789,13 @@ static func _c_masjid(b: MB) -> void:
 	var tiers := 2 if lvl == 1 else 3
 	for t in tiers:
 		if t == tiers - 1:
-			var top: float = 0.54 if lvl == 1 else 0.46
-			_c_meru(b, cx, y, cz, tw, 0.05, top, roof, rm, cap, cmat, 0.05, trim)
-			_c_mahkota(b, cx, y + top - 0.03, cz, 0.8 if lvl == 1 else 1.0, crown, tm)
+			# the last tier carries the dome on a low drum
+			var top: float = 0.26 if lvl == 1 else 0.24
+			var dw := tw * 0.5
+			_c_meru(b, cx, y, cz, tw, dw, top, roof, rm, cap, cmat, 0.05, trim)
+			b.cyl(dw * 0.4, dw * 0.44, 0.1, cx, y + top - 0.02, cz, WM if lvl == 1 else C_WHITE, MB.WOOD if lvl == 1 else MB.PLASTER, 12)
+			b.cyl(dw * 0.44, dw * 0.44, 0.022, cx, y + top + 0.07, cz, trim, tm, 12)
+			_c_kubah(b, cx, y + top + 0.085, cz, dw * 0.42 / 0.106, dome, tm)
 			break
 		var th := 0.3
 		var gap := 0.19 if lvl == 1 else 0.27
@@ -3816,6 +3841,13 @@ static func _c_masjid(b: MB) -> void:
 		_c_meru(b, cx, pl + ph + 0.05, pz - 0.2, pw + 0.24, 0.04, 0.32, roof, rm, cap, cmat, 0.05, trim)
 		_c_mahkota(b, cx, pl + ph + 0.34, pz - 0.2, 0.5, crown, tm)
 	_c_lamp(b, cx, pl + ph, pz - 0.04, 1.0)
+	# sandals left at the foot of the steps
+	var sy := 0.004 if lvl == 1 else 0.028
+	for k in 4:
+		var sx := cx + (0.27 + 0.085 * (k / 2)) * (1.0 if k % 2 == 0 else -1.0)
+		var sz := pz + 0.1 + 0.05 * _w_h(k, 3)
+		for s: float in [-1.0, 1.0]:
+			b.box(0.021, 0.008, 0.05, sx + s * 0.015, sy, sz, [Color(0.36, 0.24, 0.15), Color(0.2, 0.36, 0.5), Color(0.66, 0.5, 0.3), Color(0.5, 0.2, 0.18)][k], MB.COL, Vector3(0, 0.25 * s + 0.4 * (_w_h(k, 9) - 0.5), 0))
 	# minaret
 	var mx := 2.52
 	var mz := 0.44
@@ -3849,12 +3881,37 @@ static func _c_masjid(b: MB) -> void:
 		_h_rail(b, mx - ms * 0.5 + 0.02, mz + ms * 0.5 - 0.02, mx + ms * 0.5 - 0.02, mz + ms * 0.5 - 0.02, my + 0.04, 0.11, trim, trim, 0.6)
 		_h_rail(b, mx + ms * 0.5 - 0.02, mz + ms * 0.5 - 0.02, mx + ms * 0.5 - 0.02, mz - ms * 0.5 + 0.02, my + 0.04, 0.11, trim, trim, 0.6)
 		_c_lamp(b, mx, my + 0.34, mz, 1.1)
-		_c_meru(b, mx, my + 0.32, mz, ms + 0.24, 0.03, 0.34, roof, rm, cap, cmat, 0.05, trim)
-		_c_mahkota(b, mx, my + 0.63, mz, 0.6, crown, tm)
+		_c_meru(b, mx, my + 0.32, mz, ms + 0.24, ms * 0.62, 0.15, roof, rm, cap, cmat, 0.05, trim, true)
+		b.cyl(ms * 0.27, ms * 0.3, 0.06, mx, my + 0.45, mz, C_WHITE, MB.PLASTER, 10)
+		_c_kubah(b, mx, my + 0.5, mz, ms * 0.3 / 0.106, dome, tm)
 	else:
-		# before the minaret there is only a shady banana clump
-		_c_banana(b, 2.5, 0.5, 0.8, 0.4)
-		_c_banana(b, 2.68, 0.74, 0.6, 1.1)
+		# the first minaret is of timber: four leaning posts, a ladder, a railed gallery for the call under a thatch cap
+		b.box(0.62, 0.06, 0.62, mx, 0, mz, STONEC, MB.STONE)
+		var gy := 1.02
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			b.tube(PackedVector3Array([Vector3(mx + c.x * 0.24, 0.06, mz + c.y * 0.24), Vector3(mx + c.x * 0.17, gy, mz + c.y * 0.17)]), 0.024, post, MB.WOOD, 5)
+			b.box(0.034, 0.34, 0.034, mx + c.x * 0.17, gy, mz + c.y * 0.17, post, MB.WOOD)
+		for k in 2:   # ties and braces on the two sides that are seen
+			var ty := 0.36 + k * 0.34
+			var tr := 0.24 - 0.07 * (ty - 0.06) / (gy - 0.06)
+			b.box(tr * 2.0, 0.03, 0.03, mx, ty, mz + tr, WM, MB.WOOD)
+			b.box(0.03, 0.03, tr * 2.0, mx + tr, ty, mz, WM, MB.WOOD)
+			var lo := ty - 0.3
+			var lr := 0.24 - 0.07 * (lo - 0.06) / (gy - 0.06)
+			b.tube(PackedVector3Array([Vector3(mx - lr, lo, mz + lr), Vector3(mx + tr, ty, mz + tr)]), 0.011, WM, MB.WOOD, 4)
+			b.tube(PackedVector3Array([Vector3(mx + lr, lo, mz + lr), Vector3(mx + tr, ty, mz - tr)]), 0.011, WM, MB.WOOD, 4)
+		for s: float in [-1.0, 1.0]:   # the ladder, up the front
+			b.tube(PackedVector3Array([Vector3(mx + s * 0.06 - 0.05, 0.06, mz + 0.4), Vector3(mx + s * 0.06 - 0.05, gy + 0.03, mz + 0.2)]), 0.011, WL, MB.WOOD, 4)
+		for k in 8:
+			var f := (k + 0.6) / 8.6
+			b.box(0.12, 0.012, 0.014, mx - 0.05, lerpf(0.06, gy + 0.03, f), lerpf(mz + 0.4, mz + 0.2, f), WL, MB.WOOD)
+		b.box(0.46, 0.03, 0.46, mx, gy, mz, WM, MB.WOOD)
+		_h_rail(b, mx - 0.19, mz + 0.19, mx + 0.19, mz + 0.19, gy + 0.03, 0.11, post, NOC, 0.2)
+		_h_rail(b, mx + 0.19, mz + 0.19, mx + 0.19, mz - 0.19, gy + 0.03, 0.11, post, NOC, 0.2)
+		_c_lamp(b, mx, gy + 0.36, mz, 0.9)
+		_c_meru(b, mx, gy + 0.34, mz, 0.62, 0.26, 0.17, roof, rm, cap, cmat, 0.05, trim, true)
+		_c_kubah(b, mx, gy + 0.49, mz, 1.05, dome, tm)
+		_c_banana(b, 2.76, 1.1, 0.62, 1.1)
 	# kolah: ablution pool with a rim to sit on and coconut-shell dippers
 	var kx := 2.44
 	var kz := 1.86
