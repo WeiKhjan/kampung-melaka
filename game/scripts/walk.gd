@@ -865,7 +865,11 @@ func near_place() -> Game.Bld:
 	return _spot_b
 
 func do_deed(b: Game.Bld, d: Dictionary) -> void:
-	if who == null or act != "" or not g.blds.has(b) or Deeds.why_not(g, b, who, d) != "":
+	if who == null or act != "" or not g.blds.has(b):
+		return
+	var no := Deeds.why_not(g, b, who, d)
+	if no != "":   # it has changed since the list was drawn
+		meet.open_place(b, L.t("cant_" + no))
 		return
 	if d.get("do", "") == "crew":   # over to whoever works there
 		_crew = Deeds.crew(g, b, who)
@@ -1155,8 +1159,9 @@ func _do(what: String) -> void:
 				Chars.set_mood(m.node, "happy")
 				meet.open_talk(m)
 		"place":
-			if near_place() != null:
-				meet.open_place(near_place())
+			var at := near_place()
+			if at != null:
+				meet.open_place(at)
 		"sit":
 			var s := _near_seat()
 			if not s.is_empty():
@@ -1228,12 +1233,13 @@ func u_can_drink() -> bool:
 
 func _actions() -> void:
 	var l: Array = []
+	var here: Game.Bld = near_place() if act == "" else null   # asked once: the answer may change between two askings
 	if meet.on():
 		pass
 	elif act == "":
 		if _near_person() != null:
 			l.append(["greet", "chat"])
-		if near_place() != null:
+		if here != null:
 			l.append(["place", "home"])
 		if not _near_seat().is_empty():
 			l.append(["sit", "sit"])
@@ -1252,7 +1258,7 @@ func _actions() -> void:
 			l.append(["tuak", "tuak"])   # (the glyph is a cup)
 		if act != "pet":
 			l.append(["stand", "up"])
-	var key := str(l) + str(L.lang) + (near_place().id if not l.is_empty() and act == "" and near_place() != null else "")
+	var key := str(l) + str(L.lang) + (here.id if here != null else "")
 	acts.visible = not ui.hidden
 	if key == _acts_key:
 		return
@@ -1264,7 +1270,7 @@ func _actions() -> void:
 		var b := ui.ibtn(e[1], _do.bind(e[0]), 2 if e[0] != "stand" else 1, L.t("act_" + e[0]), 34, true)
 		b.custom_minimum_size = Vector2(84, 78)
 		if e[0] == "place":   # the building's own picture
-			var at := near_place()
+			var at := here
 			b.icon = ui.tex_of("%s%d" % [at.id, at.lvl] if not D.is_decor(at.id) else "%s~%d" % [at.id, at.variant & 15], 34, true)
 		acts.add_child(b)
 

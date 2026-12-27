@@ -18,6 +18,7 @@ var said := ""              # what they said last, or what came of the last deed
 var mine := ""              # what the player's villager said
 var gains := {}             # goods got by it
 var card := ""              # a page found by it
+var _from := Vector2.ZERO   # where one stood when the panel of a building opened
 var _offer := {}
 var _sig := ""
 var _t := 0.0
@@ -59,6 +60,7 @@ func open_place(at: Game.Bld, text := "", got := {}, page := "") -> void:
 	g.bonds.lapse()
 	kind = "place"
 	b = at
+	_from = w.who.pos
 	said = text
 	gains = got
 	card = page
@@ -103,7 +105,7 @@ func tick(dt: float) -> void:
 			u.gm = e[1]
 		m.chat = ("laugh" if _laugh else "talk") if _speak > 0.0 else "listen"
 		me.chat = "listen" if _speak > 0.0 else "idle"
-	elif not g.blds.has(b) or w.near_place() != b:
+	elif not g.blds.has(b) or me.pos.distance_to(_from) > 1.0:
 		shut()
 		return
 	_t -= dt

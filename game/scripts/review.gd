@@ -1690,6 +1690,9 @@ static func check_deeds(m: Node) -> void:
 	print("DEEDS ", ", ".join(count))
 	for k: String in Deeds.KINDS:
 		bad.append_array(Deeds.faults("kind " + k, Deeds.KINDS[k]))
+	for c: String in Deeds.WHEN + ["pay", "serve"]:
+		if not (c in Deeds.HIDE) and not L.T.has("cant_" + c):
+			bad.append("no words for why not: " + c)
 	# buildings nobody has heard of yet
 	for e: Array in [["wayang", {"cat": "town", "serve": {"fun": [0, 20, 30, 40]}}, "show"], ["pelancong", {"cat": "town", "workers": [2], "kind": "guide"}, "guide"],
 			["kilang_x", {"cat": "trade", "workers": [2], "in": {"kayu": 1}, "out": {"emas": 1}}, ""], ["apa_x", {"cat": "town"}, ""], ["hias_x", {"cat": "decor"}, ""]]:
@@ -1765,17 +1768,18 @@ static func check_deeds(m: Node) -> void:
 			for e: Array in menu:
 				var d: Dictionary = e[0]
 				if d.get("do", "") == "crew":
-					if e[1] == "" and crews < 4:   # over to them, and a talk opens
+					if Deeds.why_not(g, b, u, d) == "" and crews < 12:   # over to them, and a talk opens
 						crews += 1
 						w.do_deed(b, d)
+						var cw := w._crew
 						t0 = 0.0
 						while w.act == "deed" and t0 < 30.0:
 							t0 += await _frame(m)
 						if w.meet.kind != "talk" or w.meet.m.work != b or w._crew != null:
-							bad.append("no talk with those who work at " + b.id)
+							bad.append("no talk with those who work at %s: after %.1f s, panel '%s', %s, %.1f apart" % [b.id, t0, w.meet.kind, cw.state if cw != null else "-", cw.pos.distance_to(u.pos) if cw != null else 0.0])
 						w.meet.shut()
 					continue
-				if e[1] != "" or done >= 1 + int(places % 6 == 0):
+				if Deeds.why_not(g, b, u, d) != "" or done >= 1 + int(places % 6 == 0):
 					continue
 				var was := int(bo.places.get(b.id, 0))
 				w.do_deed(b, d)
@@ -1796,6 +1800,9 @@ static func check_deeds(m: Node) -> void:
 					bad.append("%s/%s: after %.0f s act '%s' anim '%s'" % [b.id, d["id"], t0, w.act, anim])
 				if u.path.size() > 0 or u.walking or u.hold != "" or u.visit != null:
 					bad.append("%s/%s leaves something behind" % [b.id, d["id"]])
+				await _frame(m)
+				if d.get("do", "") != "trade" and (w.meet.kind != "place" or w.meet.b != b or (w.meet.said == "" and d.get("do", "") != "about")):
+					bad.append("%s/%s: what came of it is not shown" % [b.id, d["id"]])
 				m.ui.close_sheet()
 				if is_instance_valid(m.ui._card_dim):
 					m.ui._card_dim.queue_free()
@@ -1803,6 +1810,26 @@ static func check_deeds(m: Node) -> void:
 		print("DEEDS %d done at %d sorts of building, %d talks with who works there" % [tried, places, crews])
 		if crews == 0:
 			bad.append("nobody at work to talk with anywhere")
+		# ---- a hand at the places that make nothing ----
+		var hands := PackedStringArray()
+		for b in g.blds.duplicate():
+			if D.B[b.id].has("out") or not w.can_help(b, u) or b.id in hands:
+				continue
+			hands.append(b.id)
+			u.pos = g.door(b)
+			u.lift = 0.0
+			await _frame(m)
+			w._do("work")
+			var busy := false
+			t0 = 0.0
+			while t0 < 14.0:
+				t0 += await _frame(m)
+				busy = busy or not (u.anim in ["idle", "walk", "stroll"])
+			if w.act != "work" or not busy:
+				bad.append("no hand to lend at %s (act '%s')" % [b.id, w.act])
+			w._rise()
+			await _frame(m)
+		print("DEEDS a hand lent at ", ", ".join(hands))
 		# ---- a talk ----
 		var o: Agents.Unit = null
 		for c in a.folk:
