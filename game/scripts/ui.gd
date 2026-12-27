@@ -2306,22 +2306,100 @@ func open_town() -> void:
 		fr.add_child(lbl(L.t("card_pin_tip"), F_S, TEAK, true))
 		(fr.get_child(1) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sheet_body.add_child(fr)
-	sheet_body.add_child(holder)
+	# who lives here comes first (this sheet opens from the people count); on a low screen the rest scrolls
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.scroll_deadzone = 12
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	holder.add_theme_constant_override("separation", 8)
+	sc.add_child(holder)
+	sheet_body.add_child(sc)
 	var last := [""]
 	var upd := func() -> void:
 		if not is_instance_valid(holder):
 			return
-		var rows := town_rows()
-		var sig := str(rows)
+		var rows := town_rows().filter(func(r: Dictionary) -> bool: return not str(r.get("icon", "")).begins_with("c_"))   # the communities are in the table below
+		var who := _resident_counts()
+		var sig := str(rows) + str(who)
 		if sig == last[0]:
 			return
 		last[0] = sig
 		for c in holder.get_children():
 			holder.remove_child(c)
 			c.queue_free()
-		holder.add_child(rows_view(rows, _sheet_w() - 24.0))
+		holder.add_child(_residents(who))
+		holder.add_child(rows_view(rows, _sheet_w() - 34.0))
+		var need := holder.get_combined_minimum_size().y
+		sc.custom_minimum_size.y = minf(need, maxf(160.0, _sheet_max_h() - 225.0))
+		_place_sheet.call_deferred()
 	updaters.append(upd)
 	upd.call()
+
+## Who lives here: for every community its children, grown-ups and elders (the young and the old are Agents.kin).
+func _resident_counts() -> Array:
+	var n := {}
+	for c: String in D.COMM:
+		n[c] = [0, int(g.comm.get(c, 0)), 0]
+	for u: Agents.Unit in g.agents.kin:
+		if n.has(u.comm) and not u.dead and not u.gone:
+			n[u.comm][0 if u.age == 0 else 2] += 1
+	var out: Array = []
+	for c: String in D.COMM:
+		if int(n[c][0]) + int(n[c][1]) + int(n[c][2]) > 0:
+			out.append([c, n[c][0], n[c][1], n[c][2]])
+	return out
+
+## The residents as one small table: a row for each community, a column each for children, grown-ups and elders,
+## and the sums along the bottom.
+func _residents(who: Array) -> Control:
+	var box := PanelContainer.new()
+	var sb := sbox(PAPER2, R_CHIP, Color(TEAK, 0.3), 1, 8)
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
+	box.add_theme_stylebox_override("panel", sb)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 1)
+	box.add_child(grid)
+	var cell := func(text: String, col: Color, size := F_M) -> Label:
+		var l := lbl(text, size, col)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.custom_minimum_size.x = 44.0
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		grid.add_child(l)
+		return l
+	var soft := INK.lightened(0.3)
+	grid.add_child(Control.new())
+	var head := lbl(L.t("who_lives"), F_S, soft)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	grid.add_child(head)
+	for k: String in ["age_child", "age_grown", "age_old", "age_all"]:
+		cell.call(L.t(k), soft, 13)
+	var sum := [0, 0, 0]
+	for r: Array in who:
+		var c: String = r[0]
+		var f := icon("who:%s:0:1" % D.COMM_INFO[c]["m"], 26)
+		grid.add_child(f)
+		var nm := lbl(L.t("c_" + c), F_M, INK)
+		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		nm.clip_text = true
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(nm)
+		for k in 3:
+			sum[k] += int(r[1 + k])
+			cell.call(str(int(r[1 + k])) if int(r[1 + k]) > 0 else "–", INK if int(r[1 + k]) > 0 else Color(INK, 0.35))
+		cell.call(str(int(r[1]) + int(r[2]) + int(r[3])), MAROON)
+	if who.size() > 1:
+		grid.add_child(Control.new())
+		var all := lbl(L.t("age_all"), F_S, soft)
+		all.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		grid.add_child(all)
+		for k in 3:
+			cell.call(str(sum[k]), TEAK)
+		cell.call(str(sum[0] + sum[1] + sum[2]), MAROON)
+	return box
 
 # ----- heroes -----
 
