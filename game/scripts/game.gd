@@ -342,6 +342,7 @@ func place(id: String, i: int, j: int, free := false, variant := -1, turn := 0) 
 	if not loading:
 		_rejoin(b)
 		b.pop_t = 0.0
+		_fill_jar(b)   # tavern
 		# a new work site takes idle villagers straight away; the player can change it afterwards
 		b.workers = mini(D.slots(id, b.lvl), free_pop)
 		recompute()
@@ -1731,6 +1732,11 @@ func _step(dt: float) -> void:
 		_save_t = 0.0
 		save_game()
 
+## The builders leave the water jar of a workshop full.  # tavern
+func _fill_jar(b: Bld) -> void:
+	if D.B[b.id].get("in", {}).has("air"):
+		b.stock["air"] = float(wants(b)["air"])
+
 ## Workers in the shops that need water.  # tavern
 func thirsty() -> int:
 	var n := 0
@@ -1952,6 +1958,7 @@ func load_game() -> bool:
 	if not (d["res"] as Dictionary).has("air"):   # tavern: saved before water was a good: a full jar to go on with, and somebody at the well
 		res["air"] = minf(D.WATER_GIFT, cap)
 		for b in blds:
+			_fill_jar(b)
 			if b.id == "perigi" and b.workers == 0 and free_pop > 0:
 				assign(b, 1)
 	# what the kampung earned while the player was away (half speed, up to 4 hours)

@@ -854,6 +854,17 @@ static func bot(m: Node, dt: float) -> void:
 			g.sky.t = 0.06   # a new kampung begins in the morning, as it does for a player (Game.reset_game)
 		airy = land >= AIRY_LAND if m.arg("airy") == "" else m.arg("airy") == "1"
 	if m.arg("log") != "" and bot_t >= log_next:   # --log=<secs>: a line of figures every so often, for comparing settings
+		var dry := 0   # tavern: shops with hands but without water, out of all of them that are open
+		var shops := 0
+		var hands := 0
+		for b in g.blds:
+			if b.id == "perigi":
+				hands += b.workers
+			if b.workers > 0 and D.B[b.id].get("in", {}).has("air"):
+				shops += 1
+				if "air" in g.missing(b):
+					dry += 1
+		print("  water %d  wells %d  drawers %d  shops %d  dry %d" % [int(g.res["air"]), g.count("perigi"), hands, shops, dry])
 		log_next += float(m.arg("log"))
 		print(figures(g))
 	if g.quest_ok:
