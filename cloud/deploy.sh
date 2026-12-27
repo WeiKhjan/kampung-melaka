@@ -32,6 +32,6 @@ if [ -n "${CF_CUSTOM_DOMAIN:-}" ]; then
   grep -q "custom_domain" wrangler.deploy.jsonc || { echo "could not add the custom domain route" >&2; exit 1; }
 fi
 
-npx wrangler d1 execute "$db" --remote --file=schema.sql   # safe to repeat: every statement is IF NOT EXISTS
+npx wrangler d1 execute "$db" --remote --file=schema.sql --config wrangler.deploy.jsonc   # safe to repeat: every statement is IF NOT EXISTS
 ./build.sh "$src"
 npx wrangler deploy --config wrangler.deploy.jsonc
