@@ -148,6 +148,18 @@ func _choose() -> void:
 	if kind == "funeral" and not passed.is_empty() and (c == "" or c == str(passed[0][1])):
 		dead = passed.pop_front()
 		c = str(dead[1])
+	# who marries: two who are promised to each other need not wait for the luck of the draw, and after them the two
+	# who have been sitting by the river (Threads); only then anybody
+	var pair: Array = []
+	if kind == "wedding" and c == "":
+		for q: String in D.COMM:
+			if int(g.comm.get(q, 0)) >= 4 and not g.hayat.promised(q).is_empty():
+				c = q
+				break
+		if c == "" and f.threads != null:
+			pair = f.threads.betrothed()
+			if not pair.is_empty():
+				c = (pair[0] as Agents.Unit).comm
 	if c == "":
 		var l: Array[String] = []
 		for q: String in D.COMM:
@@ -156,11 +168,6 @@ func _choose() -> void:
 		if l.is_empty():
 			return
 		c = l[randi() % l.size()]
-		if kind == "wedding":   # two who are promised to each other need not wait for the luck of the draw
-			for q: String in l:
-				if not g.hayat.promised(q).is_empty():
-					c = q
-					break
 	var hs := f.homes([c])
 	if hs.is_empty():
 		return
@@ -168,16 +175,19 @@ func _choose() -> void:
 	if not dead.is_empty() and house(str(dead[2])) != null:   # from their own door
 		at = house(str(dead[2]))
 	if kind == "wedding":   # the bride leaves from her own door
-		var pair := g.hayat.promised(c)
-		if not pair.is_empty() and hs.has((pair[1] as Agents.Unit).home):
-			at = (pair[1] as Agents.Unit).home
+		var vow := g.hayat.promised(c)
+		var two: Array = vow if not vow.is_empty() else pair
+		if two.size() >= 2 and hs.has((two[1] as Agents.Unit).home):
+			at = (two[1] as Agents.Unit).home
 	now = {"kind": kind, "comm": c, "home": key(at), "day": g.day}
 	match kind:
 		"wedding":
 			next[kind] = g.day + randi_range(6, 9)
 			_happy_day = g.day
 			g.stats["weddings"] = int(g.stats.get("weddings", 0)) + 1
-			g.story.wedding(c, now["home"])
+			g.story.wedding(c, now["home"], pair)
+			if f.threads != null:
+				f.threads.wed()
 		"birth":
 			next[kind] = g.day + randi_range(5, 8)
 			var child: Array = [g.day, c]

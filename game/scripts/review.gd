@@ -869,6 +869,308 @@ static func check_watch(m: Node) -> void:
 	print("WATCH all well" if bad == 0 else "WATCH %d wrong" % bad)
 
 ## --check=staff (with --demo=city): the player says whose work a place is; Muslims never work where rice wine is made or poured.
+## --check=threads --days=N (with --speed=): lets the kampung live for N days and lists what stories and shows came
+## of it by themselves, day by day.
+static func watch_threads(m: Node, days: int) -> void:
+	var g: Game = m.game
+	var th: Threads = g.fest.threads
+	var until := g.day + days
+	var seen_day := g.day
+	var night: Array = [0, 0, 0.0, -1]   # begun, most at once, hour the last was on, people out late
+	var started := {}
+	var at := g.story.log.size()
+	var n := {}
+	while g.day < until:
+		await m.get_tree().process_frame
+		var on := 0   # the small things of the night that are on now
+		for act: Festival.Act in g.fest.acts:
+			if act.key == Nights.KEY:
+				on += 1
+				night[2] = g.sky.t
+				if not started.has(act):
+					started[act] = true
+					night[0] += 1
+		night[1] = maxi(night[1], on)
+		if g.sky.t > 0.86 and g.sky.t < 0.88 and night.size() < 5:
+			var late: Array = []
+			for u in g.agents.folk:
+				if u.node.visible and u.state != "sleep" and (u.work == null or not g.on_shift(u.work)):
+					late.append("%s %s%s" % [g.agents.name_of(u), u.state, " (in a scene)" if u.director != null else ""])
+			night.append(late)
+		if g.sky.t > 0.76 and g.sky.t < 0.78 and night[3] < 0:
+			night[3] = 0
+			for u in g.agents.folk:
+				if u.node.visible and u.state != "sleep" and (u.work == null or not g.on_shift(u.work)):
+					night[3] += 1
+		if g.day != seen_day:
+			print("  night of day %d: %s planned, %d begun, %d at once at most, the last ended at %.3f, %d still out of doors at 0.77, at 0.87: %s" % [seen_day, str(g.fest.nights.tonight), night[0], night[1], night[2], night[3], str(night[4]) if night.size() > 4 else "?"])
+			night = [0, 0, 0.0, -1]
+			started.clear()
+			seen_day = g.day
+			await m.get_tree().create_timer(3.0).timeout
+			print("  day %d: feast %s, event %s, story %s, show %s, padi %d of %d, teller %s, plans %s" % [g.day, str(g.fest.today.get("id", "-")), str(g.fest.events.now.get("kind", "-")), th.now, th.show, int(g.res.get("padi", 0)), int(g.cap), str(th.facts.get("teller", "-")), str(g.fest._plan.map(func(p: Array) -> String: return "%.2f-%.2f" % [p[0], p[1]]))])
+		while at < g.story.log.size():
+			var e: Array = g.story.log[at]
+			at += 1
+			var k := str(e[1])
+			if k.begins_with("th_") or k.begins_with("wedding") or k == "fest" or k == "funeral":
+				n[k] = int(n.get(k, 0)) + 1
+				if k.begins_with("th_") or k == "wedding_th":
+					print("  day %d  %s  (%s)" % [int(e[0]), k, g.story.text(e)])
+	print("THREADS in %d days: %s; tales kept: %d" % [days, str(n), th.seen.size()])
+
+## --check=threads (with --demo=city): the stories that follow from what has happened, and the evenings of the arts.
+## Every one has its words in three languages, can be staged, is written into the chronicle and kept as a tale;
+## each comes for its reason and not otherwise; the two by the river are the two who marry; all of it survives a save.
+static func check_threads(m: Node) -> void:
+	var g: Game = m.game
+	var f: Festival = g.fest
+	var th: Threads = f.threads
+	var bad: Array = []
+	var ok := func(what: String, yes: bool) -> void:
+		print("  %s %s" % ["ok " if yes else "BAD", what])
+		if not yes:
+			bad.append(what)
+	var all: Array = Threads.STORIES + Threads.SHOWS
+	var was := L.lang
+	for id: String in all:
+		var good: bool = Threads.TALES.has(id) and L.T.has("log_th_" + id) and L.T.has("th_" + id + "_t") and Talk.LINES.has("th_" + id)
+		for k in 3:
+			L.lang = k
+			good = good and Threads.title(id) != "" and Threads.body(id).length() > 40 and L.t("th_" + id + "_t") != ""
+		ok.call("words for " + id, good)
+	L.lang = was
+	# every one can be put on
+	g.ship = {"kind": "junk", "from": "ming", "t": 20.0, "docked": true, "deals": []}
+	g.story.told = "istana"
+	g.sky.t = 0.55
+	for id: String in all:
+		th.forced = id
+		if id == "pikat":
+			th.facts.erase("court")
+			th._court()
+		var lines := g.story.log.size()
+		var a: Festival.Act = th._begin(id)
+		var marks := (a as FestActs.Scene).marks.size() if a is FestActs.Scene else 0
+		if a != null:
+			f.snap_for = 3
+			f.run(a, "t_" + id)
+			for k in 4:
+				await m.get_tree().process_frame
+		var here := a.parts.size() if a != null else 0
+		var line := g.story.text(g.story.log[-1]) if g.story.log.size() > lines else ""
+		ok.call("%s: %d of %d parts filled; \"%s\"" % [id, here, marks, line], a != null and marks >= 3 and here * 2 >= marks and line != "" and not line.contains("…") and not line.begins_with("th_") and th.seen.has(id))
+		if a != null:
+			f._close(a)
+	ok.call("ten tales kept, of ten", th.seen.size() == all.size())
+	# and survive a save
+	var copy := Threads.new()
+	copy.g = g
+	copy.f = f
+	th.facts["fire"] = [g.day, "3,4"]
+	copy.load_from(JSON.parse_string(JSON.stringify(th.save())))
+	ok.call("saved and read back", copy.seen.size() == th.seen.size() and typeof(copy.seen["wayang"][0]) == TYPE_INT and copy.facts.get("fire", []) == [g.day, "3,4"] and copy.last == th.last)
+	copy.load_from({"seen": 5, "last": ["x"], "facts": {"court": "soon", "fire": [3], "rain": "wet", "won": 4.0}})
+	ok.call("a damaged save does no harm", copy.seen.is_empty() and copy.last.is_empty() and not copy.facts.has("court") and not copy.facts.has("fire") and copy.facts.get("won") == 4)
+	# each for its reason, and not otherwise
+	var fresh := func(day: int) -> void:
+		th.clear()
+		th.forced = ""
+		f.today = {}
+		f.tomorrow = {}
+		f.events.now = {}
+		f.events.next = {"wedding": day + 30, "birth": day + 30, "funeral": day + 30}
+		f._plan.clear()
+		g.day = day
+		g.story.told = ""
+		g.res["padi"] = 0.0
+	var fruit_day := -1
+	var plain_day := -1
+	for d in range(8, 70):
+		if g.story.fruit(d) and fruit_day < 0:
+			fruit_day = d
+		if not g.story.fruit(d) and g.story.season(d) == "calm" and plain_day < 0:
+			plain_day = d
+	var had: bool = g.find("gelanggang") != null
+	fresh.call(plain_day)
+	th.new_day()
+	ok.call("an ordinary day: no story%s" % ("" if had else " and no show"), th.now == "" and (had or th.show == ""))
+	fresh.call(fruit_day)
+	th.facts["rain"] = fruit_day - 1
+	th.new_day()
+	ok.call("rain in the night of durian season: the gathering at dawn", th.now == "durian" and f._plan.size() >= 1)
+	fresh.call(fruit_day)
+	th.new_day()
+	ok.call("durian season without rain: none", th.now == "")
+	fresh.call(plain_day)
+	var hs := f.homes(Festival.ALL)
+	th.facts["fire"] = [plain_day - 1, Events.key(hs[0])]
+	th.new_day()
+	ok.call("a fire yesterday: the meal of thanks", th.now == "syukur")
+	fresh.call(plain_day)
+	g.story.told = "istana"
+	th.new_day()
+	ok.call("a tale at dawn: the children's play", th.now == "lakon")
+	f.events.now = {"kind": "funeral", "day": plain_day}
+	f._plan.clear()
+	th.new_day()
+	ok.call("a funeral today: nothing", th.now == "" and th.show == "" and f._plan.is_empty())
+	fresh.call(plain_day)
+	g.story.told = "istana"
+	th.facts["won"] = plain_day - 1
+	f.today = Festival.entry("raya")
+	th.new_day()
+	ok.call("a great feast today: nothing", th.now == "" and th.show == "" and f._plan.is_empty())
+	fresh.call(plain_day)
+	g.story.told = "istana"
+	th.facts["won"] = plain_day - 1
+	f.today = Festival.entry("duanwu")
+	f._plan.append([0.3, 0.63, Callable(), "main", null, false])   # (as a wedding would take the afternoon and the evening)
+	th.new_day()
+	ok.call("a small feast, the afternoon and evening taken: nothing either", th.now == "" and th.show == "" and f._plan.size() == 1)
+	fresh.call(plain_day)
+	g.story.told = "istana"
+	th.facts["won"] = plain_day - 1
+	f.today = Festival.entry("duanwu")
+	f._plan.append([0.08, 0.3, Callable(), "main", null, false])
+	th.new_day()
+	ok.call("a small feast in the morning only: the play in the afternoon, silat at night", th.now == "lakon" and th.show == "silat")
+	fresh.call(plain_day)
+	th.facts["teller"] = plain_day - 1
+	th.facts["show"] = plain_day - 1
+	th.new_day()
+	var waits: bool = th.show == "" and th.facts.has("teller")
+	g.day = plain_day + 1
+	f._plan.clear()
+	th.new_day()
+	ok.call("a teller waits for a free evening, then tells", waits and th.show == "lipur")
+	fresh.call(plain_day)
+	th.facts["teller"] = plain_day - 6
+	th.new_day()
+	ok.call("but not for ever: he sails on", th.show != "lipur" and not th.facts.has("teller"))
+	fresh.call(plain_day)
+	th.facts["won"] = plain_day - 1
+	th.new_day()
+	ok.call("pirates driven off yesterday: silat tonight", th.show == "silat")
+	fresh.call(plain_day)
+	th.facts["won"] = plain_day - 1
+	th.facts["show"] = plain_day - 1
+	th.new_day()
+	ok.call("but not the evening after another show", th.show == "")
+	fresh.call(plain_day)
+	g.res["padi"] = float(g.cap)
+	th.facts["teller"] = plain_day
+	th.last["wayang"] = plain_day - 3
+	th.last["silat"] = plain_day - 2
+	th.new_day()
+	ok.call("a teller ashore, shadow play and silat just been: the teller", th.show == "lipur")
+	# the two by the river are the two who marry
+	fresh.call(plain_day)
+	f.events.next["wedding"] = plain_day + 1
+	th.new_day()
+	var c: Array = th.facts.get("court", [])
+	ok.call("a wedding tomorrow: two are promised, the evening is theirs", c.size() == 4 and th.now == "pikat")
+	if c.size() == 4:
+		c[3] = 1
+		g.day = plain_day + 1
+		f.events.forced = ""
+		f.events._choose()
+		var e: Array = g.story.log[-1]
+		var man := th._unit(int(c[1]))
+		var woman := th._unit(int(c[2]))
+		ok.call("next day they are married: \"%s\"" % g.story.text(e), str(e[1]) == "wedding_th" and man != null and woman != null and man.wed == woman.pid and woman.wed == man.pid and str(f.events.now.get("comm", "")) == man.comm and not th.facts.has("court"))
+	# two who gave each other a promise in their own lives (Hayat) marry first; the two by the river are the next
+	fresh.call(plain_day + 2)
+	th.last.erase("pikat")
+	f.events.next["wedding"] = plain_day + 3
+	th.new_day()
+	var c2: Array = th.facts.get("court", [])
+	var vow_m: Agents.Unit = null
+	var vow_w: Agents.Unit = null
+	for u in g.agents.folk:
+		if th._free(u) and c2.size() == 4 and u.pid != int(c2[1]) and u.pid != int(c2[2]) and int(g.comm.get(u.comm, 0)) >= 4:
+			if not u.fem and vow_m == null and (vow_w == null or vow_w.comm == u.comm):
+				vow_m = u
+			elif u.fem and vow_w == null and (vow_m == null or vow_m.comm == u.comm):
+				vow_w = u
+	if c2.size() == 4 and vow_m != null and vow_w != null:
+		c2[3] = 1
+		g.hayat.life(vow_m)["vow"] = vow_w.pid
+		g.hayat.life(vow_w)["vow"] = vow_m.pid
+		g.day = plain_day + 3
+		f.events.forced = ""
+		f.events._choose()
+		ok.call("a promise given in a life goes first", vow_m.wed == vow_w.pid and str(g.story.log[-1][1]) == "wedding" and th.betrothed().size() == 3)
+		f.events.next["wedding"] = g.day
+		f.events._choose()
+		var m2 := th._unit(int(c2[1]))
+		var w2 := th._unit(int(c2[2]))
+		ok.call("and the two by the river are the next", m2 != null and w2 != null and m2.wed == w2.pid and str(g.story.log[-1][1]) == "wedding_th" and not th.facts.has("court"))
+	else:
+		ok.call("(nobody left to give a promise: not tried)", true)
+	# ---- after dinner (nights.gd) ----
+	var ni: Nights = f.nights
+	ok.call("the night's note in three languages", L.T.has("malam_note") and (L.T["malam_note"] as Array).size() == 3)
+	var planned := func() -> Array:   # [how many, are their hours as they should be]
+		var n := 0
+		var good := true
+		for p: Array in f._plan:
+			if str(p[3]) == Nights.KEY:
+				n += 1
+				good = good and float(p[0]) >= Nights.FIRST and float(p[0]) <= Nights.LAST + 0.001 and float(p[1]) <= Nights.END + 0.001 and float(p[1]) - float(p[0]) > 0.05
+		return [n, good]
+	fresh.call(plain_day)
+	ni.clear()
+	ni.forced = ""
+	ni.new_day()
+	var pl: Array = planned.call()
+	ok.call("an ordinary night: %d small things planned %s" % [pl[0], str(ni.tonight)], int(pl[0]) >= 2 and int(pl[0]) <= Nights.MOST + 1 and pl[1])
+	ok.call("and the evening is still free for a show", th.open_hours(Threads.HOURS["wayang"]))
+	var first: Array = ni.tonight.duplicate()
+	for kind: String in first:
+		ni._last[kind] = plain_day
+	fresh.call(plain_day + 1)
+	ni.new_day()
+	var again := 0
+	for kind: String in ni.tonight:
+		again += int(first.has(kind))
+	ok.call("the next night mostly others %s" % str(ni.tonight), again * 2 <= ni.tonight.size() + 1)
+	fresh.call(plain_day)
+	f.events.now = {"kind": "funeral", "day": plain_day}
+	ni.new_day()
+	ok.call("the night of a funeral: none", int((planned.call() as Array)[0]) == 0)
+	fresh.call(plain_day)
+	f.today = Festival.entry("raya")
+	ni.new_day()
+	ok.call("the night of a great feast: none", int((planned.call() as Array)[0]) == 0)
+	fresh.call(plain_day)
+	var wet: bool = g.sky.raining
+	g.sky.raining = false
+	g.sky.t = 0.57
+	var one: Festival.Act = null
+	for kind: String in Nights.KINDS:
+		ni.forced = kind
+		th._shores.clear()
+		f._venue.clear()
+		var a: Festival.Act = ni._begin(kind)
+		if a != null:
+			f.snap_for = 3
+			f.run(a, Nights.KEY)
+			for k in 4:
+				await m.get_tree().process_frame
+		ok.call("%s: %d of them there" % [kind, a.parts.size() if a != null else 0], a != null and a.parts.size() >= 2)
+		if a != null and kind != "unggun":
+			f._close(a)
+		elif a != null:
+			one = a
+	ni.forced = ""
+	g.sky.raining = true
+	ni._t = 2.0
+	ni.tick(0.1)
+	ok.call("rain sends them home", one != null and not f.acts.has(one))
+	g.sky.raining = wet
+	print("THREADS all well" if bad.is_empty() else "THREADS BAD: %s" % str(bad))
+
 static func check_staff(m: Node) -> void:
 	var g: Game = m.game
 	var a := g.agents

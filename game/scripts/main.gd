@@ -248,6 +248,13 @@ func _ready() -> void:
 			await Review.check_glimmer(self)
 			get_tree().quit()
 			return
+		if arg("check") == "threads":
+			if arg("days") != "":
+				await Review.watch_threads(self, int(arg("days")))
+			else:
+				await Review.check_threads(self)
+			get_tree().quit()
+			return
 		if arg("check") == "tavern":
 			await Review.check_tavern(self)
 			get_tree().quit()
