@@ -265,6 +265,7 @@ const T := {
 	"ship_junk": ["大明宝船", "A Ming treasure ship", "Kapal harta Ming"],
 	"ship_dhow": ["古吉拉特商船", "A Gujarati dhow", "Dhow Gujarat"],
 	"ship_gone": ["商船启航离开了", "The ship has sailed", "Kapal telah belayar"],
+	"tour_land": ["有游人乘船来了，要到处走走看看", "Visitors have landed to see the place", "Pelawat telah mendarat untuk melihat-lihat"],
 	"no_ship": ["港里没有商船", "No ship in port", "Tiada kapal di pelabuhan"],
 	"sell": ["卖出", "Sell", "Jual"],
 	"buy": ["买入", "Buy", "Beli"],

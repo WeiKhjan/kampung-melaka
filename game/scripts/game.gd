@@ -82,6 +82,7 @@ var orders := Orders.new(self)   # what people ask for now and then
 var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
 var works := Works.new(self)     # what is being built (see Works)  # site
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
+var tours: Tours                 # the visitors who come to walk the route of the place (see Tours)
 var glim := Glimmer.new(self)    # the lights of the kampung on the water after dark
 
 var res := {}
@@ -205,6 +206,8 @@ func setup(t: Terrain, s: DaySky) -> void:
 	story = Story.new(self)
 	hayat = Hayat.new(self)
 	fest = Festival.open(self)  # fest
+	tours = Tours.new(self)     # visitors and the route they walk
+	add_child(tours)
 	settled = load_game()
 	if not settled:
 		new_game()
@@ -1964,6 +1967,7 @@ func _process(dt: float) -> void:
 		_step(h)
 		agents.tick(h)
 		works.tick(h)   # site
+		tours.tick(h)
 
 func _step(dt: float) -> void:
 	var night := sky.is_night()
