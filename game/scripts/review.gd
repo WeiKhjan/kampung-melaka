@@ -806,7 +806,7 @@ static func check_watch(m: Node) -> void:
 		bad += 1
 	# 5. a raid at night; at first light whoever is left runs
 	g.sky.t = 0.72
-	a.spawn_raid(3)
+	a.spawn_raid(3, "lanun")
 	var waited := 0.0
 	while a.foes.is_empty() and waited < 200.0:
 		await m.get_tree().process_frame
@@ -1433,6 +1433,357 @@ static func check_board(m: Node) -> void:
 			m.get_viewport().get_texture().get_image().save_png(m.arg("shot").replace(".png", "_entry.png"))
 	print("BOARD all well" if bad == 0 else "BOARD %d wrong" % bad)
 
+## --check=spirit: a roof takes fire and the whole kampung turns out: an alarm, a line of pails from the water, a
+## crowd of helpers; the fire goes out no faster for it; a cheer and the household's thanks when it is out, the
+## kampung is the happier for it, and everybody goes back to their day.
+static func check_spirit(m: Node) -> void:
+	var g: Game = m.game
+	var hz: Hazard = g.haz
+	var bad := 0
+	g.peace = true
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	var roof: Game.Bld = null
+	for b in g.blds:
+		if b.id == "rumah" and hz.can_burn(b) and (roof == null or b.center().distance_to(g.find("istana").center()) < roof.center().distance_to(g.find("istana").center())):
+			roof = b
+	var dramas := [0]
+	g.drama.connect(func(_w: Callable, _s: float) -> void: dramas[0] += 1)
+	var day0 := g.spirit_day
+	hz.strike(roof)
+	var f: Hazard.Fire = hz.fires[0]
+	var act := f.act as Rescue.FireAct
+	var marks := act.marks.size()
+	var line := 0
+	var drum := 0
+	for k: Dictionary in act.marks:
+		if k.get("all", false) and k["anim"] == "pail_pass":
+			line += 1
+		if k["anim"] == "drum_alarm":
+			drum += 1
+	var w := 0.0
+	var most := 0
+	var there := 0
+	var rate_hands := 0
+	Engine.time_scale = 5.0
+	var astray := 0   # somebody who thinks they are at their place and is not
+	while w < 120.0 and hz.fires.has(f):
+		w += await _frame(m)
+		most = maxi(most, act.turnout())
+		var at := 0
+		for p in act.parts:
+			if p.mode == Festival.AT and not act.team.has(p):
+				at += 1
+			if p.mode == Festival.AT and not act.team.has(p) and p.u.pos.distance_to(p.goal) > 0.4 and p != act.runner:
+				astray = maxi(astray, 1)
+		there = maxi(there, at)
+	var burnt := f.age
+	var cheering := 0
+	var thanks := 0
+	for p in act.parts:
+		if p.anim in ["cheer", "clap", "wipe_brow"]:
+			cheering += 1
+		if p.anim == "bow_low":
+			thanks += 1
+	var held := g.fest.acts.has(act)
+	var w2 := 0.0
+	while w2 < Rescue.RELIEF + 3.0 and g.fest.acts.has(act):
+		w2 += await _frame(m)
+	await _frame(m)
+	Engine.time_scale = 1.0
+	g.recompute()
+	print("SPIRIT pop %d: %d marks at the fire (%d in the line of pails, %d at the alarm); %d of the kampung came, %d were at their places at once; the camera was called %d times" % [g.pop, marks, line, drum, most, there, dramas[0]])
+	print("SPIRIT the fire burnt %.0f s (fire watch: %s, in reach %s); then %d cheered and %d gave thanks, the scene held %s for %.1f s and is closed %s; glad until day %d (today %d, was %d); happiness %d" % [burnt, f.watch != null, f.near, cheering, thanks, held, w2, not g.fest.acts.has(act), g.spirit_day, g.day, day0, int(g.happy)])
+	if astray > 0:
+		print("bad: somebody stands away from their place")
+		bad += 1
+	if most < 12 or line < 3 or drum != 1 or there < 8 or dramas[0] < 2 or cheering < 8 or not held or w2 < Rescue.RELIEF - 1.0 or g.fest.acts.has(act) or g.spirit_day != g.day + 1 or roof.woe == "fire":
+		bad += 1
+	print("SPIRIT all well" if bad == 0 else "SPIRIT %d wrong" % bad)
+
+## --check=guns: a landing party from a ship (--who=portugis|belanda|inggeris): the ship fires its gun, two in three of
+## the soldiers shoot from a few tiles off, the officer fights with his sabre; the raid ends as any other does.
+static func check_guns(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var bad := 0
+	var who: String = m.arg("who", "inggeris")
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.speed = 0.0
+	g.tiger_cd = 99999.0
+	g.raid_cd = 99999.0
+	var s: Dictionary = Fight.seen
+	for k: String in s:
+		s[k] = 0.0 if k == "late" else 0
+	a.spawn_raid(6, who)
+	var w := 0.0
+	var guns := 0
+	var officers := 0
+	var far := 0.0   # the furthest a musket was fired from
+	var kinds := {}
+	var counted := false
+	var shot0 := 0
+	var hp_lost := 0.0
+	var hp_was := {}
+	Engine.time_scale = 4.0
+	while w < 400.0 and not a.raid.is_empty():
+		w += await _frame(m)
+		if a.raid.get("spawned", false) and not counted:
+			counted = true
+			for u in a.foes:
+				kinds[u.kind] = true
+				if u.gun:
+					guns += 1
+				else:
+					officers += 1
+		for u in a.foes:
+			if u.swing >= 0.0 and u.swing < 0.3 and u.swing_kind == "shoot" and u.swing_foe != null:   # (as the piece comes up: the one aimed at may be carried off before the shot)
+				far = maxf(far, u.pos.distance_to(u.swing_foe.pos))
+		for d in a._defenders():
+			if hp_was.has(d) and d.hp < float(hp_was[d]):
+				hp_lost += float(hp_was[d]) - d.hp
+			hp_was[d] = d.hp
+		if int(s["shots"]) > shot0:
+			shot0 = int(s["shots"])
+	Engine.time_scale = 1.0
+	print("GUNS %s: %d with muskets, %d with the sabre, dressed as %s; the ship fired: %s" % [who, guns, officers, kinds.keys(), a.raid.is_empty() or a.raid.get("fired", false)])
+	print("GUNS shots %d (from up to %.1f tiles), blows landed %d, missed %d, parried %d; the defenders lost %.0f hp; over after %.0f s: %s" % [s["shots"], far, s["landed"], s["missed"], s["parried"], hp_lost, w, a.raid.is_empty()])
+	if guns != 4 or officers != 2 or kinds.keys() != [who] or int(s["shots"]) < 3 or far < 1.2 or far > Fight.GUN_REACH + 0.5 or not a.raid.is_empty() or hp_lost <= 0.0:
+		bad += 1
+	print("GUNS all well" if bad == 0 else "GUNS %d wrong" % bad)
+
+## --check=hunt: a kill stays where it fell; the hunter cuts it up and carries it home a load at a time, and the meat
+## of the whole kill is D.KILL_MEAT times what one carried off whole used to give (the trips take that much longer).
+static func check_hunt(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	var lodge := g.find("pemburu")
+	if lodge == null:
+		print("HUNT no hunters' lodge in this town")
+		return
+	var kills := {}   # the beast -> {kind, loads, meat, butchered secs, hunter}
+	var load_of := {}   # hunter -> the load in hand, counted once
+	var last := {}      # hunter -> the kill they last cut from
+	var done := 0
+	var w := 0.0
+	var seen_anim := false
+	var shrank := false
+	Engine.time_scale = 5.0
+	while w < 500.0 and done < 3:
+		var dt: float = await _frame(m)
+		w += dt
+		for u: Agents.Unit in a.folk + a.heroes:
+			if u.work == null or u.work.id != "pemburu":
+				continue
+			if u.state == "butcher" and u.foe != null:
+				last[u] = u.foe
+				if not kills.has(u.foe):
+					kills[u.foe] = {"kind": u.foe.kind, "loads": 0, "meat": 0.0, "secs": 0.0, "by": u, "left": false}
+				kills[u.foe]["secs"] += dt
+				if u.anim == "butcher":
+					seen_anim = true
+				if u.foe.cuts < D.cuts(u.foe.kind) and u.foe.node.scale.x < (1.15 if u.foe.kind == "rusa" else 1.0) - 0.05:
+					shrank = true
+			if u.state == "bring" and u.loot > 0.0 and not load_of.has(u):
+				load_of[u] = u.loot
+				var k: Agents.Unit = last.get(u, null)
+				if k != null and kills.has(k) and not kills[k]["left"]:
+					kills[k]["loads"] += 1
+					kills[k]["meat"] += u.loot
+					if not a.beasts.has(k):
+						kills[k]["left"] = true
+						done += 1
+			elif u.state != "bring":
+				load_of.erase(u)
+	Engine.time_scale = 1.0
+	var n := 0
+	for k: Agents.Unit in kills:
+		var e: Dictionary = kills[k]
+		if not e["left"]:
+			continue
+		n += 1
+		var whole: float = (14.0 if e["kind"] == "rusa" else 5.0) * D.KILL_MEAT * D.per_worker("pemburu", lodge.lvl) * (1.0 + g.hero_bonus("jaafar")) * g.bonus(lodge)
+		print("HUNT a %s: %d loads (should be %d), %.1f meat in all (a whole kill is %.1f), %.1f s of cutting" % [e["kind"], e["loads"], D.cuts(e["kind"]), e["meat"], whole, e["secs"]])
+		if e["loads"] != D.cuts(e["kind"]) or absf(e["meat"] - whole) > 0.05 or e["secs"] < D.BUTCHER_SECS * D.cuts(e["kind"]) - 0.5:
+			bad += 1
+	print("HUNT kills followed to the last load: %d in %.0f s; the cutting is played: %s; the carcass gets smaller: %s" % [n, w, seen_anim, shrank])
+	if n < 2 or not seen_anim or not shrank:
+		bad += 1
+	print("HUNT all well" if bad == 0 else "HUNT %d wrong" % bad)
+
+## --check=land: a new kampung stands in the jungle with a glade round its palace; land marked with the clear-land
+## tool is felled before anything else and is meadow to build on from then on; marks and cleared land are saved.
+## (run on a new game: --fresh --play=1)
+static func check_land(m: Node) -> void:
+	var g: Game = m.game
+	var tr: Terrain = g.terrain
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	var ist := g.find("istana")
+	var kinds := {}
+	var glade := 0
+	for j in Terrain.N:
+		for i in Terrain.N:
+			var k := tr.tile(i, j)
+			kinds[k] = int(kinds.get(k, 0)) + 1
+			if tr.buildable(i, j) and Vector2(i - ist.i - 2, j - ist.j - 2).length() < 13.0:
+				glade += 1
+	print("LAND %d tiles a side, jungle start %s: meadow %d (round the palace %d), sand %d, jungle %d, water %d, rock %d" % [Terrain.N, Terrain.wild_on, kinds.get(Terrain.GRASS, 0), glade, kinds.get(Terrain.SAND, 0), kinds.get(Terrain.JUNGLE, 0), kinds.get(Terrain.WATER, 0), kinds.get(Terrain.ROCK, 0)])
+	if not Terrain.wild_on or glade < 170 or glade > 420 or int(kinds.get(Terrain.JUNGLE, 0)) < 1500:
+		print("bad: not the jungle a new kampung should begin in")
+		bad += 1
+	# a camp at the edge of the glade, with its woodcutters
+	g.pop = 8
+	g.recompute()
+	var at := Vector2i(-1, -1)
+	var far := -1.0
+	for j in range(ist.j - 12, ist.j + 14):
+		for i in range(ist.i - 12, ist.i + 14):
+			var d := Vector2(i - ist.i - 1, j - ist.j - 1).length()
+			if i > ist.i + 4 and d > far and d < 11.0 and g.can_place("balak", i, j) == "":
+				far = d
+				at = Vector2i(i, j)
+	var camp := g.place("balak", at.x, at.y, true)
+	g._make_node(camp)
+	g.recompute()
+	for k in 2:
+		g.assign(camp, 1)
+	var c := Vector2(camp.i + 1.0, camp.j + 1.0)
+	var cand: Array = []
+	for j in range(camp.j - 8, camp.j + 10):
+		for i in range(camp.i - 8, camp.i + 10):
+			if tr.can_open(i, j):
+				cand.append(Vector2i(i, j))
+	cand.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return Vector2(p.x + 0.5, p.y + 0.5).distance_to(c) < Vector2(q.x + 0.5, q.y + 0.5).distance_to(c))
+	var want: Array = cand.slice(0, 16)
+	var other: Vector2i = cand[20]   # stays unmarked
+	var no_build := 0
+	for t: Vector2i in want:
+		if g.can_place("jalan", t.x, t.y) != "" and not tr.buildable(t.x, t.y):
+			no_build += 1
+	var water := Vector2i(-1, -1)
+	for j in Terrain.N:
+		for i in Terrain.N:
+			if water.x < 0 and tr.tile(i, j) == Terrain.WATER:
+				water = Vector2i(i, j)
+	var refused := not g.mark_land(water) and not g.mark_land(Vector2i(ist.i + 5, ist.j + 5)) and g.can_place("tebang", ist.i + 5, ist.j + 5) == "mark_no"
+	var trunks := 0
+	for t: Vector2i in want:
+		if tr.has_trunk(t.x, t.y):
+			trunks += 1
+		g.mark_land(t)
+	var wood0 := float(g.res["kayu"])
+	print("LAND camp at %s with %d woodcutters; %d tiles marked beside it (%d with a tree; %d could not be built on before); water and meadow refused: %s; marks shown: %d" % [at, camp.workers, want.size(), trunks, no_build, refused, tr._marks.visible_instance_count if tr._marks != null else -1])
+	if camp.workers < 2 or no_build != want.size() or not refused or g.marked.size() + g.opened.size() != want.size():
+		print("bad: the marks were not taken as they should be")
+		bad += 1
+	var w := 0.0
+	var first := -1.0
+	var astray := 0
+	Engine.time_scale = 6.0
+	while w < 900.0 and g.opened.size() < want.size():
+		w += await _frame(m)
+		if first < 0.0 and g.opened.size() > 0:
+			first = w
+		if not g.marked.is_empty() and camp.tree.x >= 0 and not g.marked.has(camp.tree) and tr.has_trunk(camp.tree.x, camp.tree.y):
+			astray += 1
+	Engine.time_scale = 1.0
+	var built := 0
+	for t: Vector2i in want:
+		if tr.buildable(t.x, t.y) and tr.tile(t.x, t.y) == Terrain.GRASS and not g.cleared.has(t):
+			built += 1
+	var house := ""
+	for t: Vector2i in want:
+		if house != "ok" and g.can_place("rumah", t.x, t.y) == "":
+			house = "ok"
+	print("LAND first tile cleared after %.0f s, all %d after %.0f s (%.1f tiles a minute with two woodcutters); %d are meadow now; a house fits: %s; wood gained %d; frames spent on unmarked trees %d; the unmarked tile still jungle: %s" % [first, want.size(), w, want.size() * 60.0 / maxf(w, 1.0), built, house, int(float(g.res["kayu"]) - wood0), astray, tr.is_tree(other.x, other.y)])
+	if built != want.size() or house != "ok" or astray > 0 or float(g.res["kayu"]) <= wood0 or not tr.is_tree(other.x, other.y):
+		print("bad: the marked land was not cleared as it should be")
+		bad += 1
+	# marks can be taken off again; a felled tile that is marked becomes meadow at once
+	var extra: Array = []
+	for t: Vector2i in cand.slice(16):
+		if extra.size() < 3 and tr.has_trunk(t.x, t.y):
+			extra.append(t)
+			g.mark_land(t)
+	var off := g.unmark_land(extra[2]) and not g.marked.has(extra[2])
+	g._fell(other.x, other.y)
+	g.cleared[other] = D.regrow_secs()
+	var at_once := g.mark_land(other) and tr.buildable(other.x, other.y) and not g.cleared.has(other)
+	print("LAND a mark taken off: %s; a felled tile marked is meadow at once: %s" % [off, at_once])
+	if not off or not at_once:
+		bad += 1
+	# saved and loaded
+	var n_open := g.opened.size()
+	var n_mark := g.marked.size()
+	g.SAVE_OFF = false
+	g.settled = true
+	g.save_game()
+	g.marked.clear()
+	var empty := func() -> void:   # (a save is loaded into an empty land)
+		for b in g.blds:
+			if b.node:
+				b.node.queue_free()
+		g.blds.clear()
+		g.occ.clear()
+		g.agents.clear_all()
+		g.agents.folk.clear()
+	empty.call()
+	var ok: bool = g.load_game()
+	var same := 0
+	for t: Vector2i in want:
+		if tr.buildable(t.x, t.y):
+			same += 1
+	print("LAND saved and loaded: %s; cleared %d -> %d, marked %d -> %d, still meadow %d of %d, palace at %s" % [ok, n_open, g.opened.size(), n_mark, g.marked.size(), same, want.size(), Vector2i(g.find("istana").i, g.find("istana").j)])
+	if not ok or g.opened.size() != n_open or g.marked.size() != n_mark or same != want.size():
+		print("bad: the cleared land did not come back from the save")
+		bad += 1
+	# a kampung saved on the land of 48 tiles: it moves as one piece with its palace
+	var txt := FileAccess.get_file_as_string(Game.SAVE_PATH)
+	var d: Dictionary = JSON.parse_string(txt)
+	var was: Array = Terrain.site()["was48"]
+	d["n"] = 48
+	d.erase("opened")
+	d.erase("marked")
+	d.erase("wild")
+	d["cleared"] = []
+	var old_blds: Array = []
+	for e: Array in d["blds"]:
+		if e[0] == "istana":
+			e[2] = was[0]
+			e[3] = was[1]
+			old_blds.append(e)
+	old_blds.append(["rumah", 1, was[0] + 5, was[1] + 1, 0, 0.0, 0, 2, {}, -1.0])
+	old_blds.append(["jalan", 1, was[0] + 4, was[1] + 4, 0, 0.0, 0, 0, {}, -1.0])
+	old_blds.append(["jeti", 1, was[0], 39, 0, 0.0, 0, 0, {}, -1.0])
+	d["blds"] = old_blds
+	var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	empty.call()
+	ok = g.load_game()
+	var ni := g.find("istana")
+	var nh := g.find("rumah")
+	var nj := g.find("jeti")
+	print("LAND a save from the smaller land loads: %s; palace %s (was %s), house %s, path laid: %s, jetty %s; wild flag of that save: %s" % [ok, Vector2i(ni.i, ni.j) if ni else null, was, Vector2i(nh.i - ni.i, nh.j - ni.j) if nh and ni else null, g.occ.has(Vector2i(ni.i + 4, ni.j + 4)) if ni else false, Vector2i(nj.i, nj.j) if nj else null, Game.saved_wild()])
+	if not ok or ni == null or Vector2i(ni.i, ni.j) != Vector2i(int(Terrain.site()["istana"][0]), int(Terrain.site()["istana"][1])) or nh == null or Vector2i(nh.i - ni.i, nh.j - ni.j) != Vector2i(5, 1) or nj == null or Game.saved_wild():
+		print("bad: the older save did not come over as it should")
+		bad += 1
+	DirAccess.open("user://").remove("kampung.json")
+	g.SAVE_OFF = true
+	print("LAND all well" if bad == 0 else "LAND %d wrong" % bad)
+
 ## --check=planner: three plans for the town as it stands; each can be laid (only on free ground), links more
 ## doors to the palace than before, costs what it says, and is paid for only once it is chosen.
 static func check_planner(m: Node) -> void:
@@ -1745,7 +2096,7 @@ static func check_fight(m: Node) -> void:
 	Engine.time_scale = 2.0
 	# 1. a raid on a town with warriors
 	var men := a._defenders().size()
-	a.spawn_raid(5)
+	a.spawn_raid(5, "lanun")
 	var w := 0.0
 	while a.foes.is_empty() and w < 60.0:
 		w += await _frame(m)
@@ -1942,6 +2293,69 @@ static func check_wounded(m: Node) -> void:
 
 ## --check=shore: the seaside pavilion fills of an evening (benches, the rail, a line in the water) and the seaside
 ## grill feeds its guests from the stores of fish, into the night (run with --placed=wakaf,ikan_bakar).
+## --check=wayang: the shadow play. From dusk the dalang and his drummer sit behind the lit screen, villagers come
+## and sit on the mats facing it, some stay on after bedtime; in the rain nobody comes (run with --placed=wayang).
+static func check_wayang(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	var wy := g.find("wayang")
+	if wy == null:
+		print("WAYANG wrong: the stage was not placed")
+		return
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	var seats := g.agents._spots(wy).size()
+	g.sky.t = 0.52
+	g.sky.speed = 1.0
+	Engine.time_scale = 4.0
+	var most := 0
+	var late := 0
+	var anims := {}
+	var who := {}
+	var dalang := 0.0
+	var drum := 0.0
+	var off := 0.0   # the worst angle by which a seated guest looks away from the screen
+	var w := 0.0
+	var to: Vector2 = (g.agents._world(wy, 1.5, ModelsPlay.WAYANG_SCREEN_Z) - g.agents._world(wy, 1.5, 2.4)).normalized()   # from the mats to the screen
+	while w < 300.0 and (g.sky.t > 0.5 and g.sky.t < 0.86):
+		var dt: float = await _frame(m)
+		w += dt
+		var n := 0
+		for u in g.agents.folk:
+			if u.state == "ev_at" and u.visit == wy:
+				n += 1
+				who[u] = true
+				anims[u.anim] = true
+				var fw := Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y))
+				if u.at > 2.0:
+					off = maxf(off, rad_to_deg(acos(clampf(fw.dot(to), -1.0, 1.0))))
+			if u.work == wy and u.anim == "dalang":
+				dalang += dt
+			if u.work == wy and u.anim == "rebana_sit":
+				drum += dt
+		most = maxi(most, n)
+		if g.phase() == "sleep":
+			late = maxi(late, n)
+	Engine.time_scale = 1.0
+	var names: Array = anims.keys()
+	names.sort()
+	print("WAYANG %d mats; evening to t=%.2f: up to %d watching (%d still there after bedtime), %d different guests; dalang at the screen %.0f s, drummer %.0f s; a seated guest looks at most %.0f degrees away from it" % [seats, g.sky.t, most, late, who.size(), dalang, drum, off])
+	print("WAYANG seen: " + ", ".join(names))
+	if seats < 12 or most < 4 or late < 1 or dalang < 30.0 or drum < 20.0 or off > 40.0 or not anims.has("sit_floor"):
+		bad += 1
+	# in the rain the mats stay empty
+	g.sky.t = 0.56
+	g.sky.raining = true
+	var wish := 0.0
+	for u in g.agents.folk:
+		wish = maxf(wish, g.agents._late_wish(u, wy))
+	print("WAYANG in the rain the wish to go is %.1f" % wish)
+	if wish > 0.0:
+		bad += 1
+	g.sky.raining = false
+	print("WAYANG all well" if bad == 0 else "WAYANG wrong: %d" % bad)
+
 static func check_shore(m: Node) -> void:
 	var g: Game = m.game
 	var bad := 0
@@ -3309,6 +3723,7 @@ static func check_hazard(m: Node) -> void:
 	g.heroes["jaga"] = 10
 	g.agents.sync()
 	var led: Array = burn.call(other)
+	live.call(Rescue.RELIEF + 1.5)   # (the cheer and the thanks afterwards keep the scene a few seconds more)
 	var held := 0
 	for u in g.agents.folk:
 		if u.director != null:

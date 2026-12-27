@@ -22,6 +22,12 @@ const RUN := 2.4              # tiles a second at which the fire watch comes
 const BANK := 32.0            # seconds for the fire watch to bank a workshop's door
 const BOAT := [0.75, 1.5]     # tiles a second: the neighbours' sampan, the fire watch's
 const FETCH_MAX := 6          # buildings whose people are fetched in one flood
+const RELIEF := 6.0           # seconds of cheering and thanks once a fire is out, before everybody goes home
+const TURNOUT := 0.5          # share of the kampung that comes running to a fire (beyond the first six: they are
+const TURNOUT_MAX := 26       #   there for one another, and add nothing to how fast it is put out)
+const LINE_STEP := 0.62       # tiles from hand to hand in the line of pails
+const RALLY := ["shout", "wave_help", "point", "watch", "call_in", "watch", "shout", "point"]
+const REACH_DRY := 0.5        # helpers at a landing stand where the water does not come
 const SITE_ANIMS := ["sit_floor", "talk", "sit_floor", "listen", "eat", "sit_floor", "laugh", "sit_floor"]
 const NEAR := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
@@ -63,7 +69,7 @@ class Urgent extends FestActs.Scene:
 		for k: Dictionary in todo:
 			var at := v.at(k["x"], k["z"])
 			var best: Agents.Unit = null
-			var bd := 16.0
+			var bd := 16.0 if not k.get("all", false) else 60.0   # (the whole kampung: from however far)
 			for u in f.g.agents.folk:
 				if u.director != null or u.ill > 0.0 or u.gone or u.state in ["sleep", "ill_at", "ill_walk"]:
 					continue
@@ -71,9 +77,10 @@ class Urgent extends FestActs.Scene:
 				if d < bd:
 					bd = d
 					best = u
-			var p: Festival.Part = f._claim(best) if best != null else f.cast("own", comms, at)
+			var p: Festival.Part = f._claim(best) if best != null else (f.cast("own", comms, at) if not k.get("all", false) else null)
 			if p == null:
-				later.append(k)
+				if not k.get("all", false):
+					later.append(k)   # (the first hands are waited for; the turnout is whoever can come)
 				continue
 			_seat(p, k)
 			p.speed = 1.9
@@ -92,11 +99,38 @@ class FireAct extends Urgent:
 	var _end := 0
 	var _hold := 0.0
 	var team: Array[Festival.Part] = []
+	var relieved := false
 	func start(_snap: bool) -> void:
 		mid = v.mid3()
 		todo = marks.duplicate()
 		_fill()
 		_team()
+	## How many of the kampung are on the scene (the fire watch not counted).
+	func turnout() -> int:
+		var n := 0
+		for p in parts:
+			if not team.has(p):
+				n += 1
+		return n
+	## The fire is out: a cheer goes up, the men of the watch wipe their brows, and the people of the house thank
+	## everybody who came.
+	func relief() -> void:
+		relieved = true
+		runner = null
+		for k in parts.size():
+			var p := parts[k]
+			p.next = []
+			p.own_time = true
+			p.off = k * 0.37
+			if p.mode != Festival.AT:   # still on the way: they stop where they are and join in
+				p.goal = p.u.pos
+			if team.has(p):
+				p.anim = "wipe_brow" if k % 2 == 0 else "cheer"
+			elif p.u.home == fire.b or p.u.work == fire.b:
+				p.anim = "bow_low"
+				p.face = wrapf(v.rot, -PI, PI)   # (to the neighbours, with the house behind them)
+			else:
+				p.anim = ["cheer", "clap", "cheer", "wipe_brow", "clap"][k % 5]
 	func _got(p: Festival.Part, k: Dictionary) -> void:
 		if k.get("runner", false):
 			runner = p
@@ -131,7 +165,7 @@ class FireAct extends Urgent:
 			team.append(p)
 	func tick(dt: float) -> void:
 		super.tick(dt)
-		if runner != null and parts.has(runner) and runner.mode == Festival.AT and ends.size() == 2:
+		if not relieved and runner != null and parts.has(runner) and runner.mode == Festival.AT and ends.size() == 2:
 			_hold -= dt
 			if _hold <= 0.0:   # fills at the far end, empties at the near one, and off again
 				_hold = 2.6 if _end == 0 else 1.4
@@ -178,8 +212,65 @@ static func fire_scene(hz: Hazard, fire: Hazard.Fire) -> FireAct:
 				bd = d
 				far = g.door(w)
 	a.ends = [near, far]
+	a.marks.append_array(turnout_marks(g, v, near, far, clampi(int(g.pop * TURNOUT), 0, TURNOUT_MAX)))
 	g.fest.run(a, "fire")
 	return a
+
+## A venue's own coordinates for a spot on the land (the reverse of Venue.at).
+static func into(v: Festival.Venue, p: Vector2) -> Vector2:
+	var q := p - v.o - Vector2(v.w * 0.5, v.d * 0.5)
+	return Vector2(q.x * cos(v.rot) - q.y * sin(v.rot) + v.w * 0.5, q.x * sin(v.rot) + q.y * cos(v.rot) + v.d * 0.5)
+
+## Can somebody stand here? (open ground or a path, and not in the water)
+static func _free(g: Game, p: Vector2) -> bool:
+	var t := Vector2i(floori(p.x), floori(p.y))
+	if t.x < 1 or t.y < 1 or t.x >= Terrain.N - 1 or t.y >= Terrain.N - 1:
+		return false
+	var o: Game.Bld = g.occ.get(t, null)
+	return (o == null or o.id == "jalan") and g.terrain.tile(t.x, t.y) != Terrain.WATER and not g.terrain.is_tree(t.x, t.y)
+
+## The whole kampung at a fire, beyond the first six: somebody beating the alarm on the kentung, a line of hands
+## passing pails all the way from the water (`far`) to the fire (`near`), more pails and wet sacks at the walls, and
+## everybody else calling, pointing and waving the others on. n = how many in all.
+static func turnout_marks(g: Game, v: Festival.Venue, near: Vector2, far: Vector2, n: int) -> Array:
+	var out: Array = []
+	if n <= 0:
+		return out
+	var cx := v.w * 0.5
+	var z := v.d + 0.45
+	var all := {"own": true, "walk": "run", "all": true}
+	var add := func(p: Vector2, face: float, anim: String, off: float) -> void:   # p in the venue's own coordinates
+		if out.size() < n and Rescue._free(g, v.at(p.x, p.y)):
+			var more := all.duplicate()
+			more["off"] = off
+			out.append(FestActs.m(p.x, p.y, face, anim, more))
+	add.call(Vector2(cx - 1.6, z + 1.5), FestActs.BACK, "drum_alarm", 0.0)   # the alarm: it carries across the kampung
+	# the line of pails, a step to the side of the runner's way
+	var d := far - near
+	var ln := d.length()
+	if ln > 1.2:
+		var dir := d / ln
+		var side := Vector2(-dir.y, dir.x) * 0.38
+		var face := atan2(side.x, side.y) + PI - v.rot   # every one of them turned the same way, across the line
+		var k := 0
+		var s := 0.5
+		while s < ln - 0.3 and out.size() < int(n * 0.6) + 1:
+			var q := Rescue.into(v, near + dir * s + side)
+			add.call(q, face, "pail_pass", k * 0.55)
+			k += 1
+			s += LINE_STEP
+	# more hands at the walls
+	for e: Array in [[-0.55, v.d * 0.5, FestActs.RIGHT, "pail_throw"], [v.w + 0.55, v.d * 0.45, FestActs.LEFT, "beat_fire"], [cx + 1.3, z + 0.1, FestActs.BACK, "pail_throw"], [cx - 1.5, z + 0.1, FestActs.BACK, "beat_fire"]]:
+		add.call(Vector2(e[0], e[1]), e[2], e[3], out.size() * 0.4)
+	# and everybody else, in a half ring before the house
+	var ring := 0
+	while out.size() < n and ring < 40:
+		var row := ring / 9
+		var a := lerpf(-1.25, 1.25, (ring % 9 + 0.5 * (row % 2)) / 8.5)
+		var r := 2.5 + row * 0.75
+		add.call(Vector2(cx + sin(a) * r, z + 0.2 + cos(a) * r), FestActs.BACK - a * 0.6, RALLY[ring % RALLY.size()], ring * 0.31)
+		ring += 1
+	return out
 
 # ---------- in a flood ----------
 
@@ -214,6 +305,7 @@ class Evac extends Urgent:
 	var site: Game.Bld
 	var seats := 0
 	var walkers: Array[Festival.Part] = []  # on their way to the hall on foot
+	var helpers := 0                        # neighbours on the dry ground where the boats come in
 	var _sacks: ArrayMesh
 	func start(_snap: bool) -> void:
 		mid = v.mid3()
@@ -607,6 +699,34 @@ static func evacuate(hz: Hazard) -> Evac:
 		if not Agents.HEADLESS:
 			bt.node = f.prop(a, sampan(), bt.pos, 0.0, 0.0, false)
 		a.boats.append(bt)
+		# the kampung at the water's edge where this boat lands: calling it in, wading out to lift the children and
+		# the old ashore, waving the others on to the hall
+		var inland := (bt.pos - from).normalized()
+		var along := Vector2(-inland.y, inland.x)
+		var want := clampi(g.pop / 6, 2, 5)
+		for q in want:
+			var at := bt.pos + inland * (0.7 + 0.45 * (q % 2)) + along * (q - (want - 1) * 0.5) * 0.7
+			if not _free(g, at) or hz.low_at(Vector2i(floori(at.x), floori(at.y))) < REACH_DRY:
+				continue
+			var who: Agents.Unit = null
+			var wd := 40.0
+			for u in g.agents.folk:
+				if u.director == null and u.ill <= 0.0 and not u.gone and not (u.state in ["sleep", "ill_at", "ill_walk"]) and u.pos.distance_to(at) < wd:
+					wd = u.pos.distance_to(at)
+					who = u
+			if who == null:
+				break
+			var p := f._claim(who)
+			p.act = a
+			p.anim = ["wave_help", "call_in", "shout", "watch", "wave_help"][q]
+			p.face = atan2(-inland.x, -inland.y)   # (towards the water)
+			p.own_time = true
+			p.off = q * 0.6
+			p.walk = "run"
+			p.speed = 1.9
+			f.send(p, at, null)
+			a.parts.append(p)
+			a.helpers += 1
 	if f._look:   # review: --look=1 says who is fetched and by what
 		for h in a.houses:
 			print("EVAC %s at %s: %d waiting, shore %d tiles off" % [h.b.id, h.door, h.people.size(), a._to_shore(h.door).size()])

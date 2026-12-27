@@ -250,6 +250,7 @@ const BUILDING_SOUNDS := {
 	"jeti": {"loop": "amb_lap", "shots": ["net_splash", "fish_flop", "creak", "gull", "wave_wash"], "every": [3.0, 7.0], "when": "work", "idle": LAP, "night": LAP},
 	"kandang": {"shots": ["hens", "hens", "duck", "buffalo", "rooster"], "every": [3.0, 8.0], "when": "day", "night": {"shots": ["hens"], "every": [18.0, 40.0], "gain": 0.4}},
 	"pemburu": {"shots": ["bowstring", "fletch", "fletch", "deer_call"], "every": [4.5, 10.0], "when": "work"},
+	"wayang": {"shots": ["gong_small", "hand_drum", "hand_drum", "gong_small", "clapper"], "every": [1.6, 4.0], "when": "work"},
 	"ikan_bakar": {"shots": ["sizzle", "sizzle", "tap", "coin"], "every": [2.5, 6.0], "when": "work"},
 	"tukar": {"shots": ["coin", "tap", "tap"], "every": [2.5, 6.0], "when": "work"},
 	"akademi": {"shots": ["page", "abacus", "page", "drawer"], "every": [4.0, 9.0], "when": "work", "gain": 0.8},

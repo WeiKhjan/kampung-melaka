@@ -8,6 +8,7 @@ signal spot(text: String, kind: int, where: Callable)   # the same, of something
 signal floater(pos: Vector3, text: String, kind: String)
 signal ship_changed
 signal alert(on: bool)
+signal drama(where: Callable, secs: float)   # a moment the whole kampung is part of (a fire, a flood, the relief after): the camera goes close and holds
 signal celebrate
 signal sound(name: String, at: Vector3)
 signal finished(b: Bld)   # a building, or its next level, has just been completed by the villagers  # site
@@ -102,6 +103,9 @@ var homeless := 0             # villagers with no bed
 var cleared := {}             # Vector2i -> seconds until the felled trees grow back
 var planted := {}             # Vector2i -> true: a clearing the foresters have set with saplings (it grows back much sooner)
 var tree_hp := {}             # Vector2i -> loads of logs left in a tile of trees that is being cut
+var _old_n := Terrain.N       # size of the land the save being loaded was made on
+var marked := {}              # Vector2i -> true: jungle the player wants cleared for good
+var opened := {}              # Vector2i -> true: tiles that were jungle and are meadow now
 var troops := 0
 var troop_cap := 0
 var train_t := -1.0
@@ -130,6 +134,7 @@ var hungry := false
 var ship := {}
 var ship_cd := 50.0
 var raid_cd := 200.0
+var spirit_day := -1          # until the end of this day the kampung is glad of having stood together (Hazard)
 var kancil_cd := 90.0
 var tiger_cd := -1.0
 var was_night := false
@@ -370,13 +375,15 @@ static func size_of(id: String, turn: int) -> Vector2i:
 func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> String:
 	var sz := size_of(id, turn)
 	var def: Dictionary = D.B[id]
+	if D.tool(id):
+		return "" if marked.has(Vector2i(i, j)) or terrain.can_open(i, j) else "mark_no"
 	if def.get("ore", false):
 		return "" if ore_ok(i, j, ignore) else "need_ore"
 	for dj in sz.y:
 		for di in sz.x:
 			var t := Vector2i(i + di, j + dj)
 			if not (road_ok(t.x, t.y) if (id == "jalan" or id == "laluan" or D.spans(id)) else terrain.buildable(t.x, t.y)):
-				return "cant_place"
+				return "need_clear" if terrain.can_open(t.x, t.y) else "cant_place"   # jungle: the Clear Land tool opens it
 			if D.spans(id) and occ.has(t) and occ[t].id == "jalan":
 				continue   # a gate or an archway may stand over a path
 			if occ.has(t) and occ[t] != ignore:
@@ -392,6 +399,8 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 func can_build(id: String) -> String:
 	var def: Dictionary = D.B[id]
 	var ist := istana_lvl()
+	if D.tool(id):
+		return ""
 	if int(def.get("unlock", 1)) > ist:
 		return L.t("need_istana", [def["unlock"]])
 	if count(id) >= D.limit(id, ist):
@@ -1581,11 +1590,28 @@ func day_rate(b: Bld) -> float:
 
 ## A tile of trees a camp can reach: the nearest one at the jungle's edge within D.CHOP_RANGE.
 func find_tree(b: Bld) -> Vector2i:
-	if b.tree.x >= 0 and terrain.has_trunk(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0:   # stand: a trunk, not just undergrowth
-		return b.tree
 	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 	var best := Vector2i(-1, -1)
 	var bd := 1e9
+	# land the player has marked comes first, and from farther off
+	var keep := b.tree.x >= 0 and terrain.has_trunk(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0   # stand: a trunk, not just undergrowth
+	if keep and marked.has(b.tree):
+		return b.tree
+	for t: Vector2i in marked:
+		var d := Vector2(t.x + 0.5, t.y + 0.5).distance_to(c)
+		if d > D.MARK_RANGE or not terrain.has_trunk(t.x, t.y):
+			continue
+		if tree_hp.has(t):
+			d -= 1.5
+		if d < bd and tree_stand(t, 0).x >= 0:
+			bd = d
+			best = t
+	if best.x >= 0:
+		b.tree = best
+		b.no_tree = false
+		return best
+	if keep:
+		return b.tree
 	var r := int(ceil(D.CHOP_RANGE))
 	for j in range(b.j - r, b.j + r + 2):
 		for i in range(b.i - r, b.i + r + 2):
@@ -1617,15 +1643,99 @@ func tree_stand(t: Vector2i, k: int) -> Vector2i:
 
 ## One load of logs has been cut from a tile; the trees fall when the last load is taken. True if they fell.
 func chop(t: Vector2i) -> bool:
-	var left := mini(int(tree_hp.get(t, D.TREE_CHOPS)), D.TREE_CHOPS) - 1   # (an older save may still count six)
+	var full := D.MARK_CHOPS if marked.has(t) else D.TREE_CHOPS
+	var left := mini(int(tree_hp.get(t, full)), full) - 1   # (an older save may still count six)
 	if left > 0:
 		tree_hp[t] = left
 		return false
 	tree_hp.erase(t)
 	_fell(t.x, t.y)
+	if marked.has(t):
+		open_land(t)   # the stumps are grubbed out: meadow from now on
+		return true
 	cleared[t] = D.regrow_secs()
+	for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+		_brush(t + d)
 	recompute()
 	return true
+
+# ---------- clearing land for good ----------
+# The player marks jungle with the "clear land" tool. Woodcutters fell marked tiles first; what they fell there does
+# not grow back: it is meadow, to build on. Undergrowth without a tree goes as soon as there is open ground beside it.
+
+## May this tile be marked (or is it marked already)?
+func can_mark(t: Vector2i) -> bool:
+	return marked.has(t) or terrain.can_open(t.x, t.y)
+
+## Marks a tile of jungle for clearing. A tile that is felled already becomes meadow at once. False if nothing changed.
+func mark_land(t: Vector2i) -> bool:
+	if marked.has(t) or not terrain.can_open(t.x, t.y):
+		return false
+	if terrain.is_cleared(t.x, t.y):
+		open_land(t)
+		return true
+	marked[t] = true
+	_brush(t)
+	_show_marks()
+	return true
+
+func unmark_land(t: Vector2i) -> bool:
+	if not marked.has(t):
+		return false
+	marked.erase(t)
+	if tree_hp.has(t):
+		tree_hp[t] = mini(int(tree_hp[t]), D.TREE_CHOPS)
+	_show_marks()
+	return true
+
+## A marked tile with nothing but undergrowth on it is cleared as soon as open ground lies beside it.
+func _brush(t: Vector2i) -> void:
+	if not marked.has(t) or terrain.has_trunk(t.x, t.y):
+		return
+	for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+		var k := terrain.tile(t.x + d.x, t.y + d.y)
+		if k == Terrain.GRASS or k == Terrain.SAND or k == Terrain.CLEARED:
+			open_land(t)
+			return
+
+## The jungle on this tile is gone for good: meadow. Undergrowth marked beside it goes with it.
+func open_land(t: Vector2i) -> void:
+	var todo: Array[Vector2i] = [t]
+	var any := false
+	while not todo.is_empty():
+		var q: Vector2i = todo.pop_back()
+		if not terrain.open_land(q.x, q.y):
+			continue
+		any = true
+		opened[q] = true
+		marked.erase(q)
+		cleared.erase(q)
+		planted.erase(q)
+		tree_hp.erase(q)
+		stats["opened"] = int(stats.get("opened", 0)) + 1
+		for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+			var n := q + d
+			if marked.has(n) and not terrain.has_trunk(n.x, n.y):
+				todo.append(n)
+	if any:
+		_show_marks()
+		recompute()
+		changed.emit()
+
+func _show_marks() -> void:
+	terrain.show_marks(marked.keys())
+
+## Marked land that has a tree on it and a camp of woodcutters within reach / without one.
+func marks_reach() -> Array:
+	var n := [0, 0]
+	for t: Vector2i in marked:
+		var ok := false
+		for b in blds:
+			if D.B[b.id].get("fell", false) and Vector2(t.x + 0.5, t.y + 0.5).distance_to(Vector2(b.i + 1.0, b.j + 1.0)) <= D.MARK_RANGE:
+				ok = true
+				break
+		n[0 if ok else 1] += 1
+	return n
 
 ## A clearing the foresters of a nursery can replant: the nearest bare one within D.PLANT_RANGE that nobody is
 ## on the way to (taken) and nothing is built or paved on; (-1, -1) if there is none.
@@ -1710,6 +1820,10 @@ func _regrow_all() -> void:
 	cleared.clear()
 	planted.clear()
 	tree_hp.clear()
+	marked.clear()
+	opened.clear()
+	terrain.set_opened([])
+	_show_marks()
 
 # ---------- terrain hooks ----------
 # Felling, clearings and ore deposits live in terrain.gd; these are the game's names for them.
@@ -2258,7 +2372,8 @@ func _step(dt: float) -> void:
 		if raid_cd <= 0.0 and raid_hour() and not agents.has_foe():
 			raid_cd = randf_range(420.0, 900.0)
 			agents.spawn_raid(1 + istana_lvl())
-			spot.emit(L.t("raid_warn"), 1, agents.foe_at)
+			var who: String = agents.raid.get("who", "lanun")
+			spot.emit(L.t("raid_warn" if who == "lanun" else "raid_warn_" + who), 1, agents.foe_at)
 			alert.emit(true)
 	kancil_cd -= dt
 	if kancil_cd <= 0.0:
@@ -2409,6 +2524,14 @@ static func saved_site() -> int:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	return int(d.get("site", 0)) if typeof(d) == TYPE_DICTIONARY else 0
 
+## Does the saved kampung stand in the jungle a new one begins in? (One from before that keeps its open country;
+## with no save there is a new kampung to found.)
+static func saved_wild() -> bool:
+	if SAVE_OFF or not FileAccess.file_exists(SAVE_PATH):
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	return bool(d.get("wild", false)) if typeof(d) == TYPE_DICTIONARY and d.has("blds") else true
+
 func save_game() -> void:
 	if SAVE_OFF or not settled:
 		return
@@ -2429,7 +2552,7 @@ func save_game() -> void:
 	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "santai": santai, "story": story.save(), "orders": orders.to_save(),
-		"cleared": cl, "fest": fest.save(),  # fest
+		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(),  # fest
 		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
@@ -2493,13 +2616,25 @@ func load_game() -> bool:
 	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") else 0.0
 	var away := minf(gone, 4.0 * 3600.0)
 	_regrow_all()
-	var small := int(d.get("n", 32)) != Terrain.N   # saved on the old 32-tile land: every tile has moved
+	_old_n = int(d.get("n", 32))
+	var small := _old_n != Terrain.N   # saved on a smaller land (32 or 48 tiles): every tile has moved
 	studies = (d.get("studies", {}) as Dictionary).duplicate() if typeof(d.get("studies")) == TYPE_DICTIONARY else {}
 	study_now = str(d.get("study_now", ""))
 	if not D.STUDIES.has(study_now):
 		study_now = ""
 	var cl := clearings_load([] if small else d.get("cleared", []), away)
 	_set_cleared(cl)
+	if not small:
+		terrain.set_opened(d.get("opened", []) if typeof(d.get("opened")) == TYPE_ARRAY else [])
+		for key: int in terrain.opened_tiles():
+			@warning_ignore("integer_division")
+			opened[Vector2i(key % Terrain.N, key / Terrain.N)] = true
+		for key: Variant in (d.get("marked", []) if typeof(d.get("marked")) == TYPE_ARRAY else []):
+			@warning_ignore("integer_division")
+			var t := Vector2i(int(key) % Terrain.N, int(key) / Terrain.N)
+			if terrain.is_tree(t.x, t.y):
+				marked[t] = true
+		_show_marks()
 	var legacy := false
 	for e: Array in d["blds"]:
 		if not D.B.has(e[0]):
@@ -2508,6 +2643,8 @@ func load_game() -> bool:
 		if small:
 			at = _resettle(e[0], at)
 			if at.x < 0:
+				for r: String in D.cost(e[0], 0):   # no ground for it on the new land: what it cost comes back
+					res[r] = float(res.get(r, 0.0)) + float(D.cost(e[0], 0)[r])
 				continue
 		var tn := int(e[10]) % 4 if e.size() > 10 and can_turn(e[0]) else 0
 		var b := place(e[0], at.x, at.y, true, int(e[4]), tn)
@@ -2528,8 +2665,9 @@ func load_game() -> bool:
 		else:
 			legacy = true   # a save from before workers were deployed by hand
 		_make_node(b)
-	for e: Array in ([] if small else d.get("off", [])):   # stand
-		var b: Bld = occ.get(Vector2i(int(e[0]), int(e[1])))
+	for e: Array in d.get("off", []):   # stand
+		var at := Terrain.from_old(_old_n, int(e[0]), int(e[1]))
+		var b: Bld = occ.get(at)
 		if b != null:
 			b.off = b.workers == 0
 	loading = false
@@ -2592,7 +2730,7 @@ func _quest_from(d: Dictionary) -> int:   # tavern
 ## A building from a save of the old land: the same spot relative to the palace, or the nearest free one.
 ## Roads that would run into water or trees are dropped.
 func _resettle(id: String, at: Vector2i) -> Vector2i:
-	var p := Terrain.from_small(at.x, at.y)
+	var p := Terrain.from_old(_old_n, at.x, at.y)
 	if can_place(id, p.x, p.y) == "":
 		return p
 	var best := Vector2i(-1, -1)
@@ -2826,6 +2964,8 @@ func _refresh_needs() -> void:
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
 	happy = minf(happy + orders.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
+	if day <= spirit_day:
+		happy = minf(happy + D.SPIRIT_HAPPY, 100.0)   # they stood by one another when it mattered
 
 ## Spare keris in the stores go to warriors who have none.
 func _arm_guards() -> void:

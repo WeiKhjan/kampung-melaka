@@ -127,6 +127,9 @@ var _paint := 0                        # painting a road: 0 no, 1 pressed on the
 var _paint_from := Vector2.ZERO
 var _paint_last := Vector2i(-99, -99)
 var _paint_warned := false
+var _made_k := ""            # the goods last tapped in the stores, and which of their makers the camera went to
+var _made_n := 0
+var _mark_warned := false   # the advice about woodcutters is given once a session
 
 # ---------- small builders ----------
 
@@ -556,6 +559,44 @@ func set_speed(n: int) -> void:
 
 ## The night going by faster while everyone sleeps (Moments): on top of the speed the player has chosen, up to 8 times.
 var pace := 1.0
+
+## Two dark bars slide in above and below, as in a film, for `secs` seconds (a fire, a flood, the relief after).
+## They lie behind the controls, which stay usable; one touch of the map sends them away.
+var _bars: Array[ColorRect] = []
+var _bars_tw: Tween
+func letterbox(secs: float) -> void:
+	if _bars.is_empty():
+		for k in 2:
+			var r := ColorRect.new()
+			r.color = Color(0.03, 0.02, 0.02, 0.92)
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			r.set_anchors_preset(Control.PRESET_TOP_WIDE if k == 0 else Control.PRESET_BOTTOM_WIDE)
+			r.grow_vertical = Control.GROW_DIRECTION_END if k == 0 else Control.GROW_DIRECTION_BEGIN
+			r.custom_minimum_size = Vector2(0, 0)
+			add_child(r)
+			move_child(r, 0)
+			_bars.append(r)
+	if _bars_tw != null and _bars_tw.is_valid():
+		_bars_tw.kill()
+	var h := _vp.y * 0.085
+	_bars_tw = create_tween().set_ignore_time_scale(true)
+	_bars_tw.tween_method(_bars_h, _bars[0].size.y, h, 0.6).set_trans(Tween.TRANS_SINE)
+	_bars_tw.tween_interval(maxf(secs, 1.0))
+	_bars_tw.tween_method(_bars_h, h, 0.0, 0.8).set_trans(Tween.TRANS_SINE)
+
+func _bars_h(h: float) -> void:
+	for k in _bars.size():
+		var r := _bars[k]
+		r.visible = h > 0.5
+		r.size = Vector2(_vp.x, h)
+		r.position = Vector2(0, 0 if k == 0 else _vp.y - h)
+
+func letterbox_off() -> void:
+	if _bars_tw != null and _bars_tw.is_valid():
+		_bars_tw.kill()
+	if not _bars.is_empty() and _bars[0].visible:
+		_bars_tw = create_tween().set_ignore_time_scale(true)
+		_bars_tw.tween_method(_bars_h, _bars[0].size.y, 0.0, 0.3)
 
 func set_pace(p: float) -> void:
 	pace = p
@@ -1432,10 +1473,38 @@ func _place_pop() -> void:
 
 ## Every store at a glance: picture + amount out of the room there is for it, with a bar that fills as the store does;
 ## red when that store is full. Gold and prosperity have no limit. A tap on one says what it is.
+## Which buildings make a kind of goods, as a line for its tip in the stores: their names and how many the kampung
+## has. Tapping the goods again and again walks the camera round the ones that stand.
+func _made_by(k: String) -> String:
+	var ids: Array = D.makers(k)
+	if ids.is_empty():
+		return ""
+	var names: PackedStringArray = []
+	var have: Array = []
+	for id: String in ids:
+		var n := 0
+		for b in g.blds:
+			if b.id == id and not g.works.is_site(b):
+				n += 1
+				have.append(b)
+		var unlock := int(D.B[id].get("unlock", 1))
+		names.append("%s ×%d" % [L.t("b_" + id), n] if n > 0 else ("%s (%s)" % [L.t("b_" + id), L.t("need_palace", [unlock])] if unlock > g.istana_lvl() else L.t("b_" + id)))
+	var out := "\n" + L.t("made_by", [", ".join(names)])
+	if have.is_empty():
+		return out + "\n" + L.t("made_none")
+	_made_n = (_made_n + 1) % have.size() if _made_k == k else 0
+	_made_k = k
+	var b: Game.Bld = have[_made_n]
+	rig.focus(b.center())
+	return out + ("\n" + L.t("made_next", [_made_n + 1, have.size()]) if have.size() > 1 else "")
+
+var store_taps := {}   # the stores: goods -> what a tap on its cell does (for the review pictures)
+
 func open_stores() -> void:
 	if pop_kind == "stores":
 		close_pop()
 		return
+	store_taps.clear()
 	var v := _popover("stores")
 	var hd := hbox(GAP)
 	v.add_child(hd)
@@ -1488,9 +1557,11 @@ func open_stores() -> void:
 			pb.add_theme_stylebox_override("background", sbox(Color(TEAK, 0.18), 2, Color(0, 0, 0, 0), 0, 0))
 			col.add_child(pb)
 		grid.add_child(cell)
-		tappable(cell, func() -> void:
+		var tap := func() -> void:
 			var nm := L.t(k) if L.T.has(k) else k
-			bubble("%s — %s" % [nm, L.t("tip_" + k)] if L.T.has("tip_" + k) else nm, cell))
+			bubble(("%s — %s" % [nm, L.t("tip_" + k)] if L.T.has("tip_" + k) else nm) + _made_by(k), cell)
+		tappable(cell, tap)
+		store_taps[k] = tap
 		_pop_upd.append(func() -> void:
 			if not is_instance_valid(l):
 				return
@@ -1681,6 +1752,8 @@ func _build_card(id: String, cw: float) -> PanelContainer:
 		cr.visible = not locked
 		if locked:
 			cnt.text = ""
+		elif D.tool(id):
+			cnt.text = str(g.marked.size()) if not g.marked.is_empty() else ""
 		elif lim < 99:
 			cnt.text = "%d/%d" % [g.count(id), lim]
 		else:
@@ -3727,7 +3800,7 @@ func _begin_place() -> void:
 	place_bar.visible = true
 	var lv := 1 if placing["move"] == null else (placing["move"] as Game.Bld).lvl
 	place_pic.texture = thumbs.get_now("%s%d" % [placing["id"], lv])
-	turn_btn.visible = Game.can_turn(placing["id"])
+	turn_btn.visible = Game.can_turn(placing["id"]) and not D.tool(placing["id"])
 	place_hint.custom_minimum_size.x = minf(250.0, _vp.x - (330.0 if turn_btn.visible else 262.0))
 	_fill_looks()
 	_update_ghost()
@@ -3790,6 +3863,8 @@ func _update_ghost() -> void:
 		ghost_pivot.rotation.y = atan2(float(dir.x), float(dir.y)) if dir != Vector2i.ZERO else 0.0
 	place_ok.disabled = why != ""
 	var hint := "paint_hint" if D.paints(id) and placing["move"] == null else "place_hint"
+	if D.tool(id):
+		hint = "unmark_hint" if g.marked.has(Vector2i(i, j)) else "mark_hint"
 	place_lbl.text = L.t("b_" + id)
 	place_hint.text = L.t(hint) if why == "" else L.t(why)
 	place_hint.add_theme_color_override("font_color", INK if why == "" else RED)
@@ -3814,6 +3889,15 @@ func confirm_place() -> void:
 			cancel_place()
 		return
 	if g.can_place(id, placing["i"], placing["j"], null, placing["turn"]) != "":
+		return
+	if D.tool(id):   # nothing is built: the tile is marked for clearing, or its mark taken off again
+		var t := Vector2i(placing["i"], placing["j"])
+		if g.marked.has(t):
+			g.unmark_land(t)
+			main.sfx.play("pop")
+		else:
+			_mark(t)
+		_update_ghost()
 		return
 	var why := g.can_build(id)
 	if why != "":
@@ -3882,10 +3966,23 @@ func _unhandled_input(ev: InputEvent) -> void:
 					_paint_last.y += signi(d.y)
 				_paint_tile(_paint_last)
 
+## Marks a tile of jungle for clearing, with a word of advice the first time no woodcutter could come for it.
+func _mark(t: Vector2i) -> void:
+	if not g.mark_land(t):
+		return
+	main.sfx.play("pop")
+	if not _mark_warned and g.marked.has(t) and g.marks_reach()[1] > 0:
+		_mark_warned = true
+		toast(L.t("mark_far" if g.count("balak") > 0 else "mark_camp"), 1)
+
 func _paint_tile(t: Vector2i) -> void:
 	placing["i"] = t.x
 	placing["j"] = t.y
 	var id: String = placing["id"]
+	if D.tool(id):
+		_mark(t)
+		_update_ghost()
+		return
 	if g.can_place(id, t.x, t.y) == "":
 		var why := g.can_build(id)
 		if why == "":

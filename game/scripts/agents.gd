@@ -29,6 +29,9 @@ class Unit:
 	var target_b: Game.Bld
 	var loot := 0.0
 	var hunters := 0
+	var gun := false          # a soldier with a musket: fights from a few tiles off
+	var aimed := false
+	var cuts := 0             # a kill: the loads of meat still on it
 	var origin := Vector2.ZERO
 	var repath := 0.0
 	var variant := 0
@@ -1500,7 +1503,7 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		night = false
 	elif u.tipsy > 0 and u.visit == null and not on and u.state != "ev_out":
 		night = true   # that was enough for one evening: home and to bed
-	if b != null and b.id == "pemburu" and ((not off_hours and not on_holiday(u)) or u.state == "fetch" or u.state == "bring"):
+	if b != null and b.id == "pemburu" and ((not off_hours and not on_holiday(u)) or u.state == "fetch" or u.state == "bring" or u.state == "butcher"):
 		u.node.visible = true
 		_hunter(u, dt, b)
 		return
@@ -2506,7 +2509,7 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 			if a.dead:
 				u.state = "fetch"
 				a.foe = u
-				go(u, a.pos)
+				go(u, a.pos + (u.pos - a.pos).normalized() * 0.34)
 				return
 			var dist := a.pos.distance_to(u.pos)
 			if dist < 2.6:
@@ -2524,14 +2527,39 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 				u.speed = 2.3
 				step(u, dt)
 		"fetch":
-			u.anim = "run"
+			u.anim = "run" if u.loot >= 0.0 and u.foe != null and u.foe.cuts == D.cuts(u.foe.kind) else "walk"   # (back for the rest at a walk)
+			u.speed = 2.3 if u.anim == "run" else 1.5
 			if step(u, dt):
 				var a := u.foe
-				if a != null and beasts.has(a):
-					u.loot = (14.0 if a.kind == "rusa" else 5.0) * D.per_worker("pemburu", lodge.lvl) * (1.0 + g.hero_bonus("jaafar")) * g.bonus(lodge)
+				if a == null or not beasts.has(a):
+					u.foe = null
+					u.state = "idle"
+					u.timer = 1.0
+					return
+				u.state = "butcher"   # down beside it with the parang: one load is cut and tied at a time
+				u.timer = D.BUTCHER_SECS
+		"butcher":
+			var a := u.foe
+			if a == null or not beasts.has(a):
+				u.foe = null
+				u.state = "idle"
+				u.timer = 1.0
+				return
+			u.anim = "butcher"
+			_face(u, a.pos - u.pos, dt)
+			if u.timer <= 0.0:
+				# the whole kill is worth what it always was; it comes home in as many loads as the beast has
+				var n := D.cuts(a.kind)
+				u.loot = (14.0 if a.kind == "rusa" else 5.0) * D.KILL_MEAT / n * D.per_worker("pemburu", lodge.lvl) * (1.0 + g.hero_bonus("jaafar")) * g.bonus(lodge)
+				a.cuts -= 1
+				a.timer = 150.0   # (what is left waits for the hunter)
+				if a.cuts <= 0:
 					beasts.erase(a)
 					a.node.queue_free()
-				u.foe = null
+					u.foe = null
+				else:
+					var left := float(a.cuts) / n
+					a.node.scale = Vector3.ONE * (1.15 if a.kind == "rusa" else 1.0) * lerpf(0.62, 1.0, left)   # less of it each time
 				u.state = "bring"
 				u.speed = 1.3
 				u.cargo = "daging"
@@ -2541,10 +2569,16 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 			u.anim = "carry"
 			if step(u, dt):
 				if u.loot > 0.0:
-					g.stats["hunts"] = int(g.stats["hunts"]) + 1
+					if u.foe == null:
+						g.stats["hunts"] = int(g.stats["hunts"]) + 1   # (counted when the last of it is home)
 					g.deliver(lodge, "daging", u.loot, Vector3(u.pos.x, 1.0, u.pos.y))
 				u.loot = 0.0
 				u.cargo = ""
+				if u.foe != null and beasts.has(u.foe) and u.foe.dead:   # back for the next load
+					u.state = "fetch"
+					go(u, u.foe.pos + (u.pos - u.foe.pos).normalized() * 0.34)
+					return
+				u.foe = null
 				u.state = "idle"
 				u.pause = 0.6
 				u.timer = randf_range(2.0, 5.0)
@@ -2640,6 +2674,7 @@ func _die(u: Unit) -> void:
 		"beast":
 			Fight.fall(self, u, false)
 			u.timer = 45.0
+			u.cuts = D.cuts(u.kind)
 		"tiger":
 			var gold := 40 + 20 * g.istana_lvl()
 			g.add("emas", gold, Vector3(u.pos.x, 1.0, u.pos.y))
@@ -2764,6 +2799,8 @@ func _beasts(dt: float) -> void:
 	for u: Unit in beasts.duplicate():
 		u.timer -= dt
 		if u.dead:
+			if u.foe != null and (not (folk.has(u.foe) or heroes.has(u.foe)) or u.foe.foe != u):
+				u.foe = null   # the hunter who claimed it was called away: it is anybody's now
 			if u.timer <= 0.0 and u.foe == null:
 				beasts.erase(u)
 				u.node.queue_free()
@@ -2809,12 +2846,18 @@ func spawn_tiger() -> void:
 	go(u, g.door(u.target_b))
 	foes.append(u)
 
-func spawn_raid(n: int) -> void:
+## Who comes raiding: pirates in their perahu, or now and then a landing party from a ship of Portugal, Holland
+## or Britain. The soldiers are no stronger than pirates, man for man, but two in three carry muskets (see _foes).
+const RAIDERS := ["lanun", "lanun", "lanun", "portugis", "belanda", "inggeris"]
+
+func spawn_raid(n: int, who := "") -> void:
+	if who == "":
+		who = RAIDERS[randi() % RAIDERS.size()]
 	var x := randf_range(Terrain.N * 0.44, Terrain.N * 0.84)
 	var land := Vector2(x, Terrain.SEA_Z - 0.7)
-	raid = {"n": n, "killed": 0, "stolen": 0, "gone": 0, "t": 0.0, "land": land, "spawned": false}
+	raid = {"n": n, "killed": 0, "stolen": 0, "gone": 0, "t": 0.0, "land": land, "spawned": false, "who": who, "fired": false}
 	raid_boat = MeshInstance3D.new()
-	(raid_boat as MeshInstance3D).mesh = Models.mesh("lanun")
+	(raid_boat as MeshInstance3D).mesh = Models.mesh("lanun" if who == "lanun" else "kapal_" + who)
 	raid_boat.position = Vector3(x + 5.0, -0.1, Terrain.SEA_Z + 3.5)
 	raid_boat.rotation.y = -PI * 0.5 - 0.5
 	add_child(raid_boat)
@@ -2830,9 +2873,9 @@ func _raid_check() -> void:
 		var gold := 50 * g.istana_lvl() + stolen
 		g.add("emas", gold)
 		g.stats["raids"] = int(g.stats["raids"]) + 1
-		g.toast.emit(L.t("raid_won", [gold]), 2)
+		g.toast.emit(L.t("raid_won", [L.t("foe_" + str(raid.get("who", "lanun"))), gold]), 2)
 	else:
-		g.toast.emit(L.t("raid_lost", [stolen]), 1)
+		g.toast.emit(L.t("raid_lost", [L.t("foe_" + str(raid.get("who", "lanun"))), stolen]), 1)
 	raid = {}
 	if raid_boat:
 		var rb := raid_boat
@@ -2860,6 +2903,15 @@ func _foes(dt: float) -> void:
 		var land: Vector2 = raid["land"]
 		var dst := Vector3(land.x, -0.1, Terrain.SEA_Z + 0.9)
 		raid_boat.position = raid_boat.position.lerp(dst, minf(1.0, dt * 0.6))
+		var who: String = raid.get("who", "lanun")
+		if who != "lanun" and not raid["fired"] and float(raid["t"]) > 4.6:
+			# a ship of the line announces itself: one gun over the kampung's heads, and the ball throws up the sand
+			raid["fired"] = true
+			var from := raid_boat.position + Vector3(0, 0.55, -0.5)
+			Fx.gunsmoke(self, from, Vector3(-0.2, 0.25, -1.0), 4.0)
+			g.sound.emit("bamboo_cannon", from)
+			var hit := land + Vector2(randf_range(-2.5, 2.5), randf_range(-2.6, -1.2))
+			Fx.dust(self, Vector3(hit.x, ground_y(hit) + 0.05, hit.y), 14)
 		if float(raid["t"]) > 7.0:
 			raid["spawned"] = true
 			var targets: Array[Game.Bld] = []
@@ -2867,7 +2919,8 @@ func _foes(dt: float) -> void:
 				if b.id in ["gudang", "istana", "kedai", "pelabuhan"]:
 					targets.append(b)
 			for k in int(raid["n"]):
-				var u := _unit("lanun", "lanun", land + Vector2(randf_range(-0.8, 0.8), randf_range(-0.3, 0.3)), k % 3)
+				var u := _unit(who, "lanun", land + Vector2(randf_range(-0.8, 0.8), randf_range(-0.3, 0.3)), k % 3)
+				u.gun = who != "lanun" and k % 3 != 2   # (the third of each three is the officer, with his sabre)
 				u.hp = 34.0 + 8.0 * g.istana_lvl()
 				u.hp_max = u.hp
 				u.atk = 4.0 + g.istana_lvl()
@@ -2885,7 +2938,7 @@ func _foes(dt: float) -> void:
 		u.timer -= dt
 		# fight whoever is on top of us
 		var near: Unit = null
-		var nd := 0.85
+		var nd := 3.9 if u.gun else 0.85
 		for d in defs:
 			var dist := d.pos.distance_to(u.pos)
 			if dist < nd:
@@ -2894,7 +2947,15 @@ func _foes(dt: float) -> void:
 		if near != null and u.state != "leave":
 			u.anim = "guard"
 			_face(u, near.pos - u.pos, dt)
-			if u.cd <= 0.0 and Fight.ready(u):
+			if u.gun and (nd > 0.85 or (u.cd <= 0.0 and Fight.ready(u) and randf() < 0.5)):
+				# a musket: one shot is three blows' worth, and takes three blows' time to load again; with
+				# somebody upon them it is fired point-blank as often as it is swung by the barrel
+				if not u.aimed:
+					u.aimed = true
+					u.cd = maxf(u.cd, randf_range(0.3, 0.9))   # (halt, and up with the piece)
+				if u.cd <= 0.0 and Fight.ready(u):
+					Fight.begin(self, u, near, u.atk * 3.0 * randf_range(0.8, 1.2) / (1.0 - Fight.GUN_MISS) * 0.8, 3.0, "shoot")
+			elif u.cd <= 0.0 and Fight.ready(u):
 				Fight.begin(self, u, near, u.atk * randf_range(0.8, 1.2), 1.0)
 		else:
 			match u.state:
@@ -3465,6 +3526,9 @@ func _spots(b: Game.Bld) -> Array:
 			for t: Vector2 in ModelsPlay.GRILL_TABLES:
 				for a: float in [0.0, PI * 0.5, PI, -PI * 0.5]:
 					l.append([t.x + sin(a) * 0.3, t.y + cos(a) * 0.3, top, a + PI, "floor", "eat"])
+		"wayang":   # shadow play: the mats before the screen, everybody turned towards it
+			for q: Vector2 in ModelsPlay.wayang_seats(lv):
+				l.append([q.x, q.y, 0.02, PI, "floor", "show"])
 		"kedai_tuak":   # tavern: stools round the tables
 			for t: Vector2 in ModelsTavern.tables(lv):
 				for a: float in ModelsTavern.ROUND[lv - 1]:
@@ -3726,6 +3790,7 @@ func _go_out(u: Unit) -> bool:
 			"taman": w = 0.8
 			"wakaf": w = 1.8 if g.sky.raining == false else 0.3   # the sea breeze of an evening
 			"ikan_bakar": w = 3.4 if b.manned > 0 and float(g.res["ikan"]) >= 1.0 else 0.0
+			"wayang": w = 3.8 if b.manned > 0 and not g.sky.raining else 0.0   # the show is on
 			_: w = 2.5 if D.B[b.id].get("faith", "") == u.comm else 0.0   # one's own place of worship
 		if w <= 0.0:
 			continue
@@ -3844,6 +3909,7 @@ func _at_place(u: Unit, dt: float) -> void:
 		"shop": u.anim = ["point", "haggle", "talk", "haggle"][beat % 4]
 		"browse": u.anim = ["idle", "talk", "look_up", "laugh", "listen"][beat % 5]
 		"shore": u.anim = ["idle", "look_up", chat, "idle", "wave", chat][beat % 6]
+		"show": u.anim = ["sit_floor", "sit_floor", "laugh", "sit_floor", "clap", "sit_floor", "point", "sit_floor"][(beat + int(u.at / 30.0)) % 8] if b.manned > 0 else chat
 		"angle": u.anim = "fish" if beat % 5 != 4 else "wipe_brow"
 		"drink": u.anim = ("tuak_toast" if beat % 3 == 0 else "drink") if u.got != "" and beat % 3 != 2 else chat
 		"square" when u.song: u.anim = Life.TUNE[u.comm]
@@ -4047,7 +4113,7 @@ func _up_late(u: Unit, on: bool) -> bool:
 		return g.on_shift(u.visit) or u.state == "ev_at"   # at the table until they are told it is closing time
 	return _owl(u) and _late_place(u) != null
 
-const LATE := ["kedai_tuak", "warung", "ikan_bakar"]   # where the lamps stay lit after bedtime
+const LATE := ["kedai_tuak", "warung", "ikan_bakar", "wayang"]   # where the lamps stay lit after bedtime
 
 ## Is it this villager's turn to stay up tonight? One in D.OWLS each night, in turn; not twice in one night, and
 ## not after a cup in the evening.
@@ -4063,6 +4129,8 @@ func _late_wish(u: Unit, b: Game.Bld) -> float:
 		return 4.0 if D.COMM_INFO[u.comm]["tuak"] and u.tipsy < D.CUPS_MAX and g.stock_of(b, "tuak") >= 1.0 else 0.0
 	if b.id == "ikan_bakar":
 		return 3.0 if float(g.res["ikan"]) >= 1.0 else 0.0
+	if b.id == "wayang":
+		return 3.2 if not g.sky.raining else 0.0
 	return 3.0 if g.stock_of(b, "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0 else 0.0
 
 ## A place open late with a seat free that this villager has not been to today, or null.

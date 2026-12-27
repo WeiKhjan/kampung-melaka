@@ -45,6 +45,8 @@ func _ready() -> void:
 	Game.SAVE_OFF = arg("fresh") != ""
 	if arg("seed") != "":   # checks: the same luck every time
 		seed(int(arg("seed")))
+	# the jungle of a new kampung: not for a save from before it, nor for the ready-made towns of the checks
+	Terrain.wild_on = (arg("wild") == "1") if arg("wild") != "" else (Game.saved_wild() and arg("demo") == "" and arg("placed") == "")
 	Terrain.use_site(int(arg("site")) if arg("site") != "" else Game.saved_site())
 	terrain = Terrain.new()
 	add_child(terrain)
@@ -110,6 +112,8 @@ func _ready() -> void:
 		ui.show_title()
 	for id: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
 		var at := Demo.spot(game, id)
+		if arg("spot") != "" and game.can_place(id, int(arg("spot").split(",")[0]), int(arg("spot").split(",")[1])) == "":   # review: --spot=i,j: there
+			at = Vector2i(int(arg("spot").split(",")[0]), int(arg("spot").split(",")[1]))
 		var b := game.place(id, at.x, at.y)
 		if game.works.is_site(b):
 			game.works._drop(game.works.job_of(b))
@@ -117,10 +121,43 @@ func _ready() -> void:
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("zoom") != "":
 		rig.zoom = float(arg("zoom"))
-	if arg("at") != "":
+	if arg("at") == "foe" and game.agents.foe_at() != Vector3.INF:   # review: the camera on a raid's landing place
+		rig.target = game.agents.foe_at() + Vector3(float(arg("dx", "0")), 0, 0.6 + float(arg("dz", "0")))
+		rig._has_goal = false
+	elif arg("at") != "" and not arg("at").contains(","):   # review: the camera on a building, by its id
+		var b := game.find(arg("at"))
+		if b != null:
+			rig.target = b.center() + Vector3(float(arg("dx", "0")), 0, float(arg("dz", "0")))
+			rig._has_goal = false
+	elif arg("at") != "":
 		var p := arg("at").split(",")
 		rig.target = Vector3(float(p[0]), 0, float(p[1]))
 		rig._has_goal = false
+	if arg("pins") != "":   # review: --pins=x,z,label;x,z,label (or --pins=grid): numbered labels standing on the land
+		var pins: Array = []
+		if arg("pins") == "grid":
+			for j in range(4, Terrain.N, 8):
+				for i in range(4, Terrain.N, 8):
+					pins.append([float(i), float(j), "%d,%d" % [i, j]])
+		else:
+			for e: String in arg("pins").split(";", false):
+				var q := e.split(",")
+				pins.append([float(q[0]), float(q[1]), q[2] if q.size() > 2 else "?"])
+		for e: Array in pins:
+			var l := Label3D.new()
+			l.text = str(e[2])
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.no_depth_test = true
+			l.fixed_size = true
+			l.pixel_size = 0.0011 if arg("pins") == "grid" else 0.0018
+			l.font_size = 32 if arg("pins") == "grid" else 64
+			l.outline_size = 14 if arg("pins") == "grid" else 36
+			l.modulate = Color(1, 0.95, 0.5) if arg("pins") == "grid" else Color(1, 1, 1)
+			l.outline_modulate = Color(0.2, 0.08, 0.02) if arg("pins") == "grid" else Color(0.75, 0.12, 0.08)
+			l.render_priority = 100   # over the water, which is drawn late
+			l.outline_render_priority = 99
+			l.position = Vector3(e[0], maxf(terrain.height(e[0], e[1]), 0.0) + 0.6, e[1])
+			add_child(l)
 	if arg("smooth") != "":   # checks: --smooth=1 poses at the smooth rate whatever the device does, --smooth=0 never
 		Anim.force_smooth = int(arg("smooth"))
 	if arg("fw") != "":   # review: festival fireworks over the town
@@ -163,7 +200,7 @@ func _ready() -> void:
 			ui.open_cloud()
 		elif arg("ui") != "":
 			Demo.open(self, arg("ui"))
-			await get_tree().create_timer(0.3, true, false, true).timeout
+			await get_tree().create_timer(float(arg("after", "0.3")), true, false, true).timeout   # --after=20: so long after it began
 		if arg("build") != "":   # site
 			await Review.build(self, arg("build"))
 		if arg("noui") != "":
@@ -209,6 +246,22 @@ func _ready() -> void:
 			await Review.check_board(self)
 			get_tree().quit()
 			return
+		if arg("check") == "spirit":
+			await Review.check_spirit(self)
+			get_tree().quit()
+			return
+		if arg("check") == "guns":
+			await Review.check_guns(self)
+			get_tree().quit()
+			return
+		if arg("check") == "hunt":
+			await Review.check_hunt(self)
+			get_tree().quit()
+			return
+		if arg("check") == "land":
+			await Review.check_land(self)
+			get_tree().quit()
+			return
 		if arg("check") == "planner":
 			await Review.check_planner(self)
 			get_tree().quit()
@@ -227,6 +280,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "wounded":
 			await Review.check_wounded(self)
+			get_tree().quit()
+			return
+		if arg("check") == "wayang":
+			await Review.check_wayang(self)
 			get_tree().quit()
 			return
 		if arg("check") == "shore":
@@ -423,7 +480,8 @@ func _sheet() -> void:
 
 ## Settle a new kampung at place n: swap the land if it is another one, then start from nothing.
 func found(n: int) -> void:
-	if n != Terrain.site_id:
+	if n != Terrain.site_id or not Terrain.wild_on:
+		Terrain.wild_on = arg("wild") != "0" and arg("demo") == "" and arg("placed") == ""   # a new kampung begins in the jungle
 		Terrain.use_site(n)
 		var old := terrain
 		terrain = Terrain.new()

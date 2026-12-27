@@ -12,8 +12,10 @@ extends RefCounted
 ## Knock-back, the step into a blow and the shudder are drawn only (Unit.push, lunge, shake): nobody is moved
 ## through a wall, and the paths stay as they were.
 
-const CONTACT := {"attack": 0.27, "attack_heavy": 0.43, "throw": 0.5}
-const LENGTH := {"attack": 0.62, "attack_heavy": 0.86, "throw": 1.05}
+const CONTACT := {"attack": 0.27, "attack_heavy": 0.43, "throw": 0.5, "shoot": 0.74}
+const LENGTH := {"attack": 0.62, "attack_heavy": 0.86, "throw": 1.05, "shoot": 1.3}
+const GUN_REACH := 4.2         # a musket ball is spent beyond this
+const GUN_MISS := 0.2          # ...and one shot in five goes wide
 const HEAVY := 0.28            # share of blows struck with the whole weight
 const HEAVY_DMG := 1.6
 const HOLD := [0.07, 0.12]     # seconds both stand still on a light, a heavy blow
@@ -26,7 +28,7 @@ const PARRY := 0.2             # chance that somebody on guard meets a blow with
 const REACH := 1.3             # a blow lands only on somebody still this near
 
 ## What has happened so far (for Review.check_fight).
-static var seen := {"begun": 0, "landed": 0, "heavy": 0, "parried": 0, "cut_short": 0, "missed": 0, "thrown": 0, "fell": 0, "late": 0.0}
+static var seen := {"begun": 0, "landed": 0, "heavy": 0, "parried": 0, "cut_short": 0, "missed": 0, "thrown": 0, "shots": 0, "fell": 0, "late": 0.0}
 
 static func ready(u: Agents.Unit) -> bool:
 	return u.swing < 0.0 and u.reel <= 0.0 and u.stop <= 0.0 and u.parry <= 0.0
@@ -107,6 +109,22 @@ static func land(a: Agents, u: Agents.Unit) -> void:
 		a.g.sound.emit("swing", Vector3(u.pos.x, 0.4, u.pos.y))
 		return
 	var d := f.pos - u.pos
+	if u.swing_kind == "shoot":   # a musket: flash, smoke and the report; the ball is there at once
+		seen["shots"] += 1
+		var way := d.normalized()
+		var muzzle := Vector3(u.pos.x + way.x * 0.5, a.ground_y(u.pos) + 0.42, u.pos.y + way.y * 0.5)
+		Fx.gunsmoke(a, muzzle, Vector3(way.x, 0.15, way.y), 1.0)
+		a.g.sound.emit("bamboo_cannon", muzzle)
+		u.kvel -= way * 0.5
+		if d.length() > GUN_REACH or randf() < GUN_MISS:
+			seen["missed"] += 1
+			var past := f.pos + way * randf_range(0.5, 1.3) + Vector2(-way.y, way.x) * randf_range(-0.5, 0.5)
+			Fx.dust(a, Vector3(past.x, a.ground_y(past) + 0.04, past.y), 5)   # it kicks up the dirt beyond
+			return
+		seen["landed"] += 1
+		impact(a, f, way, true, u)
+		a.hurt(f, u.swing_dmg, u)
+		return
 	if d.length() > REACH:
 		seen["missed"] += 1
 		return

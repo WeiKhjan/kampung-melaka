@@ -16,6 +16,7 @@ static func build(b: MB, id: String, lvl: int) -> void:
 		"tukar": tukar(b, lvl)
 		"wakaf": wakaf(b, lvl)
 		"ikan_bakar": ikan_bakar(b, lvl)
+		"wayang": wayang(b, lvl)
 		"akademi": akademi(b, lvl)
 
 ## One young tree in its bag of earth (or straight in a bed when bag is false), h tall.
@@ -284,6 +285,94 @@ static func wakaf(b: MB, lvl: int) -> void:
 ## Seaside grill, 2 x 2 on the shore with its deck out over the water (+z). The charcoal grill and its smoke-black
 ## roof stand on the sand; the guests sit on mats round low tables out on the deck, under strings of lanterns.
 # people: the cook behind the grill at z 0.42 faces +z; the tables are GRILL_TABLES, four mats round each.
+const WAYANG_FLOOR := 0.3      # the stage the dalang sits on
+const WAYANG_SCREEN_Z := 1.02   # the screen, facing the mats
+
+## Where the audience of the shadow play sits: rows of six mats, one row more with each level. [x, z]
+static func wayang_seats(lvl: int) -> Array:
+	var l: Array = []
+	for r in 1 + lvl:
+		for k in 6:
+			l.append(Vector2(0.42 + k * 0.432 + (0.1 if r % 2 == 1 else 0.0), 1.56 + r * 0.42))
+	return l
+
+static func _grown(pts: Array, k: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p: Vector2 in pts:
+		out.append(p * k)
+	return out
+
+## Shadow-play stage (wayang kulit). A thatched hut on short posts at the back of the plot, open to the front,
+## where the white screen (kelir) is stretched in its frame: the lamp hangs behind it, so by night the screen glows
+## and the puppets stand dark against it. The dalang sits behind the screen at x 1.5, z 0.62, the drummer at x 2.3,
+## z 0.5. The mats of the audience lie before it (wayang_seats).
+static func wayang(b: MB, lvl: int) -> void:
+	var wood := Color(0.42, 0.29, 0.18)
+	var fl := WAYANG_FLOOR
+	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.6, 0.52, 0.36))
+	# the stage: a floor of split bamboo on short posts, a low wall behind, the roof on four posts
+	for x: float in [0.42, 2.58]:
+		for z: float in [0.16, 1.0]:
+			b.cyl(0.03, 0.036, 1.5 if z < 0.5 else 1.72, x, 0.0, z, wood.darkened(0.2), MB.WOOD, 6)
+	for x: float in [0.9, 1.5, 2.1]:
+		b.cyl(0.028, 0.032, fl, x, 0.0, 0.2, wood.darkened(0.25), MB.WOOD, 5)
+		b.cyl(0.028, 0.032, fl, x, 0.0, 0.96, wood.darkened(0.25), MB.WOOD, 5)
+	b.box(2.3, 0.04, 0.94, 1.5, fl - 0.04, 0.58, Color(0.74, 0.62, 0.38), MB.PANDAN)
+	b.box(2.2, 0.5, 0.03, 1.5, fl, 0.14, Color(0.66, 0.54, 0.34), MB.PANDAN)
+	b.box(2.56, 0.04, 1.3, 1.5, 1.6, 0.56, Models._th(lvl), MB.THATCH, Vector3(-0.2, 0, 0))
+	b.box(2.6, 0.05, 0.06, 1.5, 1.74, 1.18, wood.darkened(0.3), MB.WOOD)
+	# the screen in its frame, the lamp behind it
+	var z := WAYANG_SCREEN_Z
+	var w := 1.7 + 0.1 * lvl
+	var y0 := fl + 0.12
+	var y1 := y0 + 0.92
+	b.box(w, y1 - y0, 0.012, 1.5, y0, z, Color(0.86, 0.7, 0.44), MB.GLOW, Vector3.ZERO, 0.0)
+	b.box(w + 0.1, 0.045, 0.05, 1.5, y1, z, wood.darkened(0.15), MB.CARVE if lvl >= 3 else MB.WOOD)
+	b.box(w + 0.1, 0.045, 0.05, 1.5, y0 - 0.045, z, wood.darkened(0.15), MB.WOOD)
+	for s: float in [-1.0, 1.0]:
+		b.box(0.045, y1 - y0 + 0.09, 0.05, 1.5 + s * (w * 0.5 + 0.03), y0 - 0.045, z, wood.darkened(0.15), MB.WOOD)
+	b.cyl(0.05, 0.05, w, 1.5 - w * 0.5, y0 - 0.11, z - 0.06, Color(0.62, 0.7, 0.36), MB.COL, 7, Vector3(0, 0, -PI * 0.5))   # the banana trunk the puppets are stuck in
+	b.sph(0.05, 1.5, y0 + 0.62, z - 0.34, Color(1.0, 0.8, 0.4), MB.GLOW, Vector3(1, 1.2, 1), 6, 4)
+	Models._w_bar(b, Vector3(1.5, 1.6, z - 0.34), Vector3(1.5, y0 + 0.68, z - 0.34), 0.004, Color(0.2, 0.2, 0.2), 3, -1.0, MB.COL)
+	# the shadows on the screen: the tree of life in the middle, a prince and a demon king facing one another
+	var dark := Color(0.13, 0.08, 0.06)
+	var zf := z + 0.008
+	b.extrude(PackedVector2Array([Vector2(0, 0), Vector2(0.11, 0.16), Vector2(0.13, 0.36), Vector2(0.07, 0.56), Vector2(0, 0.7), Vector2(-0.07, 0.56), Vector2(-0.13, 0.36), Vector2(-0.11, 0.16)]), 0.006, 1.5, y0 + 0.08, zf, dark, MB.COL)
+	for s: float in [-1.0, 1.0]:
+		var x := 1.5 + s * 0.5
+		var big := 1.0 if s < 0.0 else 1.16
+		# body and skirt, head with its crown, the long arm held out towards the other
+		b.extrude(_grown([Vector2(-0.07, 0), Vector2(0.07, 0), Vector2(0.05, 0.2), Vector2(0.075, 0.36), Vector2(0.02, 0.4), Vector2(-0.02, 0.4), Vector2(-0.075, 0.36), Vector2(-0.05, 0.2)], big), 0.006, x, y0 + 0.06, zf, dark, MB.COL)
+		b.extrude(_grown([Vector2(-0.045, 0), Vector2(0.045, 0), Vector2(0.06, 0.06), Vector2(0.03, 0.12), Vector2(0.0, 0.2 if s < 0.0 else 0.15), Vector2(-0.03, 0.12), Vector2(-0.06, 0.06)], big), 0.006, x - s * 0.01, y0 + 0.06 + 0.4 * big, zf, dark, MB.COL)
+		Models._w_bar(b, Vector3(x - s * 0.06, y0 + 0.4 * big, zf + 0.003), Vector3(x - s * 0.2, y0 + 0.3 * big, zf + 0.003), 0.008, dark, 4, -1.0, MB.COL)
+		Models._w_bar(b, Vector3(x - s * 0.2, y0 + 0.3 * big, zf + 0.003), Vector3(x - s * 0.3, y0 + 0.42 * big, zf + 0.003), 0.008, dark, 4, -1.0, MB.COL)
+		Models._w_bar(b, Vector3(x, y0 - 0.1, zf - 0.02), Vector3(x, y0 + 0.1, zf - 0.004), 0.005, Color(0.5, 0.4, 0.26), 3, -1.0, MB.COL)   # its stick
+	# the gamelan beside the dalang: a hanging gong, a row of small pot gongs, a drum
+	Models._w_bar(b, Vector3(0.62, fl, 0.36), Vector3(0.62, fl + 0.62, 0.36), 0.014, wood.darkened(0.2))
+	Models._w_bar(b, Vector3(0.98, fl, 0.36), Vector3(0.98, fl + 0.62, 0.36), 0.014, wood.darkened(0.2))
+	Models._w_bar(b, Vector3(0.58, fl + 0.6, 0.36), Vector3(1.02, fl + 0.6, 0.36), 0.014, wood.darkened(0.2))
+	Models._w_disc(b, Vector3(0.8, fl + 0.36, 0.37), Vector3(0, 0, 1), 0.15, Color(0.72, 0.56, 0.22), MB.GOLD, 10)
+	Models._w_disc(b, Vector3(0.8, fl + 0.36, 0.376), Vector3(0, 0, 1), 0.045, Color(0.86, 0.7, 0.3), MB.GOLD, 8)
+	for k in 4:
+		b.cyl(0.035, 0.05, 0.05, 1.08 + k * 0.105, fl + 0.06, 0.34, Color(0.72, 0.56, 0.22), MB.GOLD, 7)
+	b.box(0.46, 0.06, 0.14, 1.24, fl, 0.34, wood, MB.WOOD)
+	# the mats of the audience, an oil lamp on a post at each side of them
+	var seats := wayang_seats(lvl)
+	for k in seats.size():
+		var p: Vector2 = seats[k]
+		b.box(0.36, 0.008, 0.34, p.x, 0.012, p.y, [Color(0.82, 0.7, 0.42), Color(0.7, 0.3, 0.24), Color(0.36, 0.56, 0.4)][(k + k / 6) % 3], MB.PANDAN)
+	for x: float in [0.12, 2.88]:
+		Models._w_bar(b, Vector3(x, 0.0, 1.5), Vector3(x, 0.7, 1.5), 0.014, wood.darkened(0.2))
+		_lantern(b, x, 0.74, 1.5, Color(0.95, 0.75, 0.25))
+		if lvl >= 2:
+			Models._w_bar(b, Vector3(x, 0.0, 2.75), Vector3(x, 0.7, 2.75), 0.014, wood.darkened(0.2))
+			_lantern(b, x, 0.74, 2.75, Color(0.92, 0.3, 0.16))
+	if lvl >= 3:   # a carved board over the screen, and pennants at the corners of the roof
+		b.box(1.3, 0.16, 0.03, 1.5, y1 + 0.06, z + 0.02, Color(0.62, 0.16, 0.14), MB.CARVE)
+		for x: float in [0.3, 2.7]:
+			Models._w_bar(b, Vector3(x, 1.5, 1.14), Vector3(x, 2.1, 1.14), 0.008, wood.darkened(0.2))
+			Models._w_poly(b, PackedVector3Array([Vector3(x, 2.1, 1.14), Vector3(x, 1.86, 1.14), Vector3(x + 0.24, 1.98, 1.14)]), Color(0.86, 0.2, 0.16), MB.LEAF, Vector3(0, 0, 1))
+
 static func ikan_bakar(b: MB, lvl: int) -> void:
 	var wood := Color(0.46, 0.32, 0.2)
 	b.quad(1.92, 0.95, 1.0, 0.01, 0.5, Color(0.86, 0.78, 0.56))

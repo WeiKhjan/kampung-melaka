@@ -50,6 +50,7 @@ static func install() -> void:
 	Anim.register("work", {"fn": _work, "len": 1.5, "items": {"r": "@tool"}, "face": "focus"})
 	Anim.register("harvest", {"fn": _harvest, "len": 2.4, "items": {"r": "@sickle", "l": "padi_cut"}, "face": "focus"})
 	Anim.register("fish", {"fn": _fish, "len": 7.0, "items": {"r": "@rod"}, "face": "calm"})
+	Anim.register("shoot", {"fn": _shoot, "len": 1.3, "items": {"r": "@weapon"}, "face": "focus"})
 	Anim.register("throw", {"fn": _throw, "len": 1.1, "items": {"r": "@weapon"}, "face": "focus"})
 	Anim.register("silat", {"keys": SILAT, "fn": _silat, "items": {"r": "@weapon"}, "face": "focus"})
 	Anim.register("attack", {"fn": _attack, "len": 0.625, "items": {"r": "@weapon"}, "face": "angry", "blend": 0.12})
@@ -1167,6 +1168,25 @@ static func _throw(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> v
 		r.show("r", "")
 	elif c < 0.4 and r.ids[0] == "":
 		r.show("r", r.own)
+
+## A musket brought up to the shoulder, held on the mark, fired (at 0.74 s: Fight.CONTACT) and taken down again.
+## The left foot goes forward and the body turns side-on; the shot kicks the shoulder back.
+static func _shoot(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> void:
+	var c := fposmod(k, 1.3)
+	var up := Anim.hill(c, 0.0, 0.34, 1.05, 1.3)
+	var kick := Anim.hill(c, 0.74, 0.78, 0.84, 1.02)
+	p[J.HIPS] = Vector3(0, -0.012 * up, -0.012 * kick)
+	p[J.HIPR] = Vector3(0, -0.3 * up, 0)
+	p[J.CHEST] = Vector3(0.05 * up - 0.14 * kick, -0.25 * up, 0)
+	p[J.HEAD] = Vector3(0.06 * up, 0.5 * up, -0.14 * up)
+	p[J.FOOT_L] = Vector3(0.005, 0, 0.055 * up)
+	p[J.FOOT_R] = Vector3(-0.012, 0, -0.045 * up)
+	p[J.LEG_R] = Vector3(0, 0.5 * up, 0)
+	Anim.hand(p, R, Vector3(-0.14, 0.25, 0.06).lerp(Vector3(-0.085, 0.335, 0.06 - 0.03 * kick), up), CHEST, 0.3)
+	p[J.ITEM_R] = Vector3((PI * 0.5 - 0.1 * kick) * up, 0.5 * up, 0)
+	Anim.hand(p, L, Vector3(0.09, 0.24, 0.12).lerp(Vector3(0.07, 0.345, 0.2 - 0.03 * kick), up), CHEST, 0.3)
+	p[J.FACE] = Vector3(0, 0, -0.5 * up)
+	p[J.EXPR] = Vector3(2 if kick > 0.2 else 0, 0, -0.6 * up)
 
 # Silat as key poses: guard, langkah step, bunga hand flourish, keris thrust, turn-away, high kick, low sweep,
 # open-armed rise, sembah salute, back to guard.

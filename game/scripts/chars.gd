@@ -42,6 +42,10 @@ const COSTUMES := {
 	"baba": {"cut": "robe", "top": ["2f62b0", "2f8468", "7a3f90"], "bottom": ["e8e0cc", "e8e0cc", "e8e0cc"], "hat": "cap", "item": "", "rest": "clasp"},
 	"nyonya": {"cut": "sarong", "top": ["f58cb0", "4fc4b8", "f6c850"], "bottom": ["a82848", "28589a", "3f8040"], "hat": "bun", "item": "fan", "rest": "fan", "lips": true},
 	"lanun": {"cut": "vest", "top": ["4a3a58", "7a2c24", "2c5450"], "bottom": ["34323c", "3c2e26", "26323c"], "cloth": ["c8302a", "d88a2a", "3a7a9a"], "hat": "bandana", "item": "parang", "rest": "ready"},
+	# landing parties from the ships of Portugal, Holland and Britain (Agents.spawn_raid): two with muskets, an officer with a sabre
+	"portugis": {"cut": "baju", "top": ["a8322a", "c29a34", "7a2a3a"], "bottom": ["3a3440", "4a3a2c", "34343c"], "cloth": ["e8dcc0", "e8dcc0", "c9a23a"], "hat": "morion", "item": ["musket", "musket", "sabre"], "rest": "staff", "moustache": true},
+	"belanda": {"cut": "baju", "top": ["2c4474", "34506a", "20304e"], "bottom": ["4a4238", "3a3a40", "e8dcc0"], "cloth": ["e07a1e", "e07a1e", "f0e6cc"], "hat": "brim", "item": ["musket", "musket", "sabre"], "rest": "staff", "moustache": true},
+	"inggeris": {"cut": "baju", "top": ["b4262c", "b4262c", "9a1e2a"], "bottom": ["ece6d6", "ece6d6", "ece6d6"], "cloth": ["f2eee2", "f2eee2", "d9a02c"], "hat": "tricorn", "item": ["musket", "musket", "sabre"], "rest": "staff"},
 	"ming": {"cut": "robe", "top": ["b8342c", "2f7a56", "3a4f96"], "bottom": ["f0e8d4", "f0e8d4", "f0e8d4"], "hat": "gauze", "item": "", "rest": "clasp"},
 	# heroes
 	"awang": {"cut": "baju", "top": ["26232e"], "bottom": ["26232e"], "cloth": ["a01c28"], "hat": "tanjak", "item": "keris", "armed": true, "rest": "proud", "gold": true, "scale": 1.12},
@@ -568,6 +572,32 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 				var bp := hl.at(hl.uy(0.19, FRONT), FRONT)
 				_ball(h, 0.02, 0, bp.y, bp.z + 0.032, GOLD, MB.GOLD, Vector3(1, 1.2, 0.5), 8, 4)
 				_ball(h, 0.011, 0, bp.y, bp.z + 0.041, Color(0.85, 0.1, 0.16) if kind == "laksamana" else Color(0.15, 0.7, 0.5), MB.GLAZE, Vector3(1, 1.2, 0.6), 6, 4)
+		"morion":   # Portuguese steel helmet: a comb along the crown and a brim all round
+			_ears(h, skin)
+			_hair(h, hl, 0.172, 0.045, _hc, 0.012, true)
+			h.lathe(PackedVector2Array([Vector2(0.16, 0.178), Vector2(0.162, 0.215), Vector2(0.143, 0.262), Vector2(0.097, 0.3), Vector2(0.04, 0.318), Vector2(0.003, 0.322)]), 0, 0, -0.006, Color(0.5, 0.53, 0.58), MB.GOLD, 14)
+			h.lathe(PackedVector2Array([Vector2(0.158, 0.186), Vector2(0.198, 0.174), Vector2(0.203, 0.181), Vector2(0.16, 0.198)]), 0, 0, -0.006, Color(0.42, 0.45, 0.5), MB.GOLD, 14)
+			h.box(0.012, 0.04, 0.2, 0, 0.318, -0.006, Color(0.58, 0.61, 0.66), MB.GOLD)
+			h.lathe(PackedVector2Array([Vector2(0.163, 0.2), Vector2(0.164, 0.212)]), 0, 0, -0.006, GOLD, MB.GOLD, 14)
+		"brim":   # Dutch felt hat: a tall crown, a broad brim, an orange band and plume
+			_ears(h, skin)
+			_hair(h, hl, 0.172, 0.03, _hc, 0.014, true)
+			var felt := Color(0.2, 0.18, 0.19)
+			_turn(h, Vector3(0, 0.0, -0.006), Vector3(0.0, 0, 0.1))
+			h.lathe(PackedVector2Array([Vector2(0.158, 0.19), Vector2(0.15, 0.262), Vector2(0.128, 0.318), Vector2(0.003, 0.325)]), 0, 0, 0, felt, MB.COL, 14)
+			h.lathe(PackedVector2Array([Vector2(0.15, 0.2), Vector2(0.222, 0.192), Vector2(0.226, 0.2), Vector2(0.15, 0.212)]), 0, 0, 0, felt.lightened(0.04), MB.COL, 16)
+			h.lathe(PackedVector2Array([Vector2(0.158, 0.206), Vector2(0.155, 0.232)]), 0, 0, 0, cloth, MB.COL, 14)
+			h.reset()
+			_tail(h, Anim.B.SOFT_H, [Vector3(0.13, 0.225, 0.02), Vector3(0.17, 0.3, -0.05), Vector3(0.15, 0.345, -0.14)], [0.012, 0.03, 0.006], cloth.lightened(0.1), MB.COL, 5)
+		"tricorn":   # British cocked hat: the brim pinned up on three sides, a gold edge
+			_ears(h, skin)
+			_hair(h, hl, 0.176, 0.04, _hc, 0.012, true)
+			_ball(h, 0.03, 0, 0.066, -0.162, _hc, MB.COL, Vector3(0.8, 1.3, 0.8), 6, 4)   # the queue, tied at the nape
+			var black := Color(0.14, 0.13, 0.16)
+			h.lathe(PackedVector2Array([Vector2(0.158, 0.19), Vector2(0.154, 0.24), Vector2(0.12, 0.272), Vector2(0.003, 0.28)]), 0, 0, -0.006, black, MB.COL, 14)
+			h.lathe(PackedVector2Array([Vector2(0.1, 0.2), Vector2(0.232, 0.2), Vector2(0.243, 0.25)]), 0, 0, -0.006, black.lightened(0.03), MB.COL, 3, Vector3(0, PI / 6.0, 0), 0.0)
+			h.lathe(PackedVector2Array([Vector2(0.243, 0.249), Vector2(0.24, 0.256)]), 0, 0, -0.006, GOLD, MB.GOLD, 3, Vector3(0, PI / 6.0, 0), 0.0)
+			_ball(h, 0.022, 0.1, 0.24, 0.1, Color(0.96, 0.94, 0.88), MB.COL, Vector3(1, 1, 0.4), 6, 3)   # cockade
 		"cap":   # black silk skullcap with a coral bead
 			_ears(h, skin)
 			_hair(h, hl, 0.172, 0.045, _hc, 0.012, true)
@@ -835,6 +865,19 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 			_limb(b, [Vector3(-0.014, -0.05, 0), Vector3(0.0, -0.035, 0), Vector3(0.002, 0.0, 0), Vector3(0, 0.02, 0)], [0.006, 0.0115, 0.014, 0.013], GOLD, MB.GOLD, 5)
 			_limb(b, [Vector3(0, 0.02, 0), Vector3(0, 0.04, 0), Vector3(0, 0.062, 0)], [0.009, 0.008, 0.015], TIMBER.darkened(0.3), MB.COL, 5)
 			b.reset()
+		"portugis", "belanda", "inggeris":
+			_belt(b, t, 0.146, 0.182, cloth, 0.014, MB.CLOTH)
+			for s: float in ([-1.0, 1.0] if kind == "inggeris" else ([1.0] if kind == "belanda" else [])):   # white cross-belts, a bandolier
+				var pts := PackedVector3Array()
+				for k in 6:
+					var a := FRONT + s * lerpf(-0.62, 0.6, k / 5.0)
+					var u := t.uy(lerpf(0.292, 0.168, k / 5.0), a)
+					pts.append(t.at(u, a) + t.normal(u, a) * 0.012)
+				b.tube(pts, 0.0085, Color(0.95, 0.93, 0.86) if kind == "inggeris" else TIMBER.darkened(0.2), MB.COL, 4, -1.0, 0.2, false)
+			if kind == "portugis":   # a ruff at the neck and a steel gorget
+				b.torus(0.06, 0.014, 0, 0.298, 0.006, Color(0.96, 0.94, 0.88), MB.COL, 12, 4)
+			elif kind == "belanda":   # a falling collar of white linen
+				b.torus(0.062, 0.01, 0, 0.292, 0.008, Color(0.96, 0.94, 0.88), MB.COL, 12, 4, Vector3(0.25, 0, 0))
 		"lanun":
 			# open vest, chest scar, broad sash, amulet
 			t.shell(b, FRONT + 0.52, FRONT + TAU - 0.52, t.uy(0.15), t.uy(0.298), 0.012, 14, 4, top, MB.COL, 0.004)
@@ -920,6 +963,8 @@ static func _leg(l: MB, cs: Dictionary, kind: String, bot: Color, skin: Color) -
 			_limb(l, [Vector3(0, -0.12, 0.05), Vector3(0, -0.113, 0.068), Vector3(0, -0.094, 0.07)], [0.014, 0.009, 0.002], foot, MB.COL, 4)
 		"pendekar", "awang", "lanun", "petani", "petani_f":
 			pass   # barefoot
+		"portugis", "belanda", "inggeris":   # black leather shoes
+			_ball(l, 0.036, 0, -0.118, 0.018, Color(0.15, 0.13, 0.13), MB.COL, Vector3(0.86, 0.5, 1.32), 8, 4)
 		_:   # sandals
 			_ball(l, 0.034, 0, -0.1275, 0.017, TIMBER.darkened(0.25), MB.COL, Vector3(0.84, 0.22, 1.28), 8, 3)
 			l.torus(0.0245, 0.005, 0, -0.121, 0.026, TIMBER.darkened(0.25), MB.COL, 6, 3, Vector3(-PI * 0.5, 0, 0), PI)
@@ -1038,6 +1083,10 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 	var bk := kind      # whose accessories the body and limbs wear
 	var bv := variant
 	_hc = HAIR
+	if kind in ["belanda", "inggeris"]:
+		_hc = [Color(0.62, 0.44, 0.22), Color(0.4, 0.26, 0.16), Color(0.72, 0.56, 0.3)][variant % 3]
+	elif kind == "portugis":
+		_hc = [HAIR, Color(0.3, 0.2, 0.14), HAIR][variant % 3]
 	if age != 1:
 		cs = cs.duplicate()
 	if age == 0:   # children: plain clothes in bright colours, nothing heavy to carry
@@ -1159,6 +1208,9 @@ const TONES := {   # skin by community, from lighter to deeper
 	"cina": [Color(1.0, 0.8, 0.61), Color(0.95, 0.72, 0.52), Color(0.98, 0.77, 0.58)],
 	"cina_f": [Color(1.0, 0.83, 0.67), Color(0.99, 0.79, 0.61), Color(1.0, 0.82, 0.64)],
 	"tokong_sami": [Color(0.97, 0.77, 0.58)],
+	"portugis": [Color(0.93, 0.7, 0.54), Color(0.88, 0.64, 0.48), Color(0.96, 0.74, 0.58)],
+	"belanda": [Color(1.0, 0.8, 0.68), Color(0.98, 0.76, 0.64), Color(1.0, 0.82, 0.7)],
+	"inggeris": [Color(1.0, 0.8, 0.68), Color(0.99, 0.77, 0.65), Color(1.0, 0.83, 0.72)],
 	"imam": [Color(0.86, 0.59, 0.39)],
 	"pelombong": [Color(0.94, 0.7, 0.5), Color(0.76, 0.5, 0.33), Color(0.55, 0.36, 0.24)],
 	"kadazan": [Color(0.94, 0.7, 0.49), Color(0.88, 0.62, 0.42), Color(0.97, 0.74, 0.54)],
@@ -1850,6 +1902,17 @@ static func item_mesh(id: String) -> ArrayMesh:
 				w.append([0.042 + k * 0.022, sin(k * 1.75) * 0.0085, 0.0045 - k * 0.0002, 0.0165 - k * 0.001])
 			w.append([0.247, 0.004, 0.0009, 0.0009])
 			Loft.new(w).skin(b, 4, 13, STEEL.lightened(0.05), MB.GOLD)
+		"musket":   # walnut stock from butt to fore-end, a long iron barrel, brass bands
+			_limb(b, [Vector3(0, -0.2, -0.016), Vector3(0, -0.11, -0.002), Vector3(0, 0.0, 0.004), Vector3(0, 0.22, 0.004)], [0.021, 0.016, 0.0125, 0.0105], TIMBER.darkened(0.22), MB.COL, 6)
+			_limb(b, [Vector3(0, -0.05, 0.015), Vector3(0, 0.45, 0.015)], [0.0078, 0.0066], STEEL.darkened(0.45), MB.GOLD, 6)
+			b.box(0.012, 0.034, 0.02, 0.012, -0.045, 0.012, STEEL.darkened(0.3), MB.GOLD)
+			for y: float in [0.1, 0.21]:
+				b.torus(0.0125, 0.0035, 0, y, 0.009, GOLD.darkened(0.1), MB.GOLD, 6, 3)
+		"sabre":   # an officer's sword: a curved blade and a brass knuckle-bow
+			_limb(b, [Vector3(0, 0.026, 0), Vector3(0, -0.03, 0)], [0.0095, 0.0105], Color(0.16, 0.14, 0.15), MB.COL, 6)
+			b.torus(0.016, 0.0045, 0, 0.03, 0, GOLD, MB.GOLD, 8, 4)
+			b.tube(PackedVector3Array([Vector3(0, 0.03, 0.016), Vector3(0, 0.0, 0.03), Vector3(0, -0.03, 0.012)]), 0.0035, GOLD, MB.GOLD, 4)
+			Loft.new([[0.035, 0, 0.0038, 0.0105], [0.15, 0.004, 0.0038, 0.0105], [0.27, 0.017, 0.0034, 0.009], [0.335, 0.032, 0.001, 0.002]]).skin(b, 4, 8, STEEL.lightened(0.06), MB.GOLD)
 		"parang":   # heavy jungle blade, broad towards the tip
 			_limb(b, [Vector3(0, 0.028, 0), Vector3(0, -0.03, 0), Vector3(0, -0.048, 0.012)], [0.0105, 0.0115, 0.01], TIMBER.darkened(0.25), MB.COL, 6)
 			b.torus(0.013, 0.0055, 0, 0.031, 0, GOLD, MB.GOLD, 8, 4)
@@ -2049,7 +2112,7 @@ static func item_for(r: Anim.Rig, what: String) -> String:
 
 ## The things sculpted in this file, known to the animation system by name.
 static func register_items() -> void:
-	for id: String in ["hoe", "sickle", "spear", "keris", "parang", "rod", "rod_cast", "basket", "fan", "chart", "pick", "dulang", "tasbih", "lamp", "incense", "padi", "tray", "staff", "sumpit"]:
+	for id: String in ["hoe", "sickle", "spear", "keris", "parang", "rod", "rod_cast", "basket", "fan", "chart", "pick", "dulang", "tasbih", "lamp", "incense", "padi", "tray", "staff", "sumpit", "musket", "sabre"]:
 		Anim.register_item(id, item_mesh.bind(id), "r")
 	for id: String in ["load_wood", "load_meat", "load_padi", "load_ore"]:
 		Anim.register_item(id, item_mesh.bind(id), "both")

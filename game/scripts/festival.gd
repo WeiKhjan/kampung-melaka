@@ -1058,6 +1058,10 @@ func _part(p: Part, dt: float) -> void:
 	var u := p.u
 	u.at += dt
 	if p.mode == GO:
+		if u.pi >= u.path.size() and snap_for <= 0 and u.pos.distance_to(p.goal) > 0.35:
+			# their way was taken from them (Agents.take, the first time somebody is called away from their day in
+			# the same step as the scene began): they set out again
+			send(p, p.goal, (p.act as FestActs.Scene).v if p.act is FestActs.Scene else null)
 		var far := u.pi < u.path.size() and u.path.size() - u.pi > 14
 		u.speed = p.speed * (1.55 if far else 1.0)
 		if snap_for > 0:

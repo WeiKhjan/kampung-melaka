@@ -59,7 +59,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	LV = lvl if id != "istana" else (1 if lvl < 3 else (2 if lvl < 5 else 3))
 	match id:
 		"istana": _istana(b, lvl)
-		"ladang", "kubur_cina", "semaian", "tukar", "wakaf", "ikan_bakar", "akademi": ModelsPlay.build(b, id, lvl)
+		"ladang", "kubur_cina", "semaian", "tukar", "wakaf", "ikan_bakar", "akademi", "wayang": ModelsPlay.build(b, id, lvl)
 		"ladang_bare": ModelsPlay.build(b, "ladang", lvl)
 		"kebun_bare": _kebun(b, rng)
 		"fruit_chilli": b.cyl(0.013, 0.004, 0.065, 0, 0, 0, Color(1, 1, 1), MB.COL, 4)
@@ -69,6 +69,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"door_leaf": _door_leaf(b, lvl, variant)
 		"sawah": _sawah(b)
 		"balak": _balak(b)
+		"tebang": _tebang(b)
 		"jeti": _jeti(b)
 		"pemburu": _pemburu(b)
 		"kandang": _kandang(b)
@@ -95,6 +96,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"junk": _junk(b)
 		"dhow": _dhow(b)
 		"lanun": _lanun_boat(b)
+		"kapal_portugis", "kapal_belanda", "kapal_inggeris": _warship(b, id.trim_prefix("kapal_"))
 		"rice": _rice(b)
 		"kaamatan": ModelsBorneo.kaamatan(b, lvl)
 		"lihing": ModelsBorneo.lihing(b, lvl)
@@ -2164,6 +2166,21 @@ static func _bomba(b: MB) -> void:
 		b.box(0.008, 0.16, 0.008, 0.48, fy + 0.78, 1.5, W_ROPE)
 		_h_spire(b, 1.0, fy + 1.52, 1.0, 0.8)
 
+## The mark of land to be cleared: a stump with an axe in it and a pennant on a pole beside it.
+static func _tebang(b: MB) -> void:
+	b.cyl(0.15, 0.19, 0.2, 0.42, 0, 0.56, Color(0.52, 0.38, 0.24), MB.WOOD, 9)
+	b.cyl(0.13, 0.13, 0.012, 0.42, 0.2, 0.56, Color(0.84, 0.72, 0.5), MB.COL, 9)
+	for k in 3:   # roots
+		var a := k * TAU / 3.0 + 0.4
+		b.box(0.08, 0.07, 0.2, 0.42 + cos(a) * 0.2, 0, 0.56 + sin(a) * 0.2, Color(0.47, 0.34, 0.21), MB.WOOD, Vector3(0, -a + PI * 0.5, 0))
+	# the axe, struck into the top
+	b.box(0.03, 0.44, 0.03, 0.5, 0.2, 0.52, Color(0.66, 0.5, 0.3), MB.WOOD, Vector3(0, 0, -0.62))
+	b.box(0.13, 0.09, 0.022, 0.43, 0.2, 0.52, Color(0.62, 0.64, 0.68), MB.COL, Vector3(0, 0, -0.62))
+	# the pennant
+	b.cyl(0.014, 0.018, 0.86, 0.76, 0, 0.36, Color(0.72, 0.6, 0.38), MB.WOOD, 5)
+	b.box(0.26, 0.15, 0.012, 0.63, 0.68, 0.36, Color(0.86, 0.2, 0.16), MB.COL)
+	b.box(0.26, 0.03, 0.013, 0.63, 0.74, 0.36, Color(0.96, 0.92, 0.82), MB.COL)
+
 static func _perigi(b: MB) -> void:
 	# village well with a windlass under a little hip roof
 	var lvl := LV
@@ -2932,6 +2949,66 @@ static func _dhow(b: MB) -> void:
 	Props.jar(b, -0.2, 0.3, 0.1, Color(0.66, 0.4, 0.26))
 	Props.jar(b, -0.24, 0.3, -0.12, Color(0.55, 0.34, 0.22))
 	_w_coil(b, 0, 0.4, 1.06, 0.06)
+
+## A ship of Portugal, Holland or Britain, as it comes for a raid: a high-sterned hull with a row of gun ports, two
+## masts of square sails, and its colours aloft. Portugal: the red cross on the main sail; Holland: orange, white
+## and blue; Britain: the red ensign.
+static func _warship(b: MB, who: String) -> void:
+	var hull: Color = {"portugis": Color(0.3, 0.2, 0.14), "belanda": Color(0.25, 0.21, 0.16), "inggeris": Color(0.2, 0.18, 0.17)}[who]
+	var band: Color = {"portugis": Color(0.62, 0.16, 0.14), "belanda": Color(0.2, 0.42, 0.34), "inggeris": Color(0.82, 0.66, 0.26)}[who]
+	var st := [[-1.5, 0.34, 0.2, 0.92, 0.5], [-1.2, 0.42, 0.02, 0.84, 0.48], [-0.75, 0.47, -0.1, 0.6, 0.38], [-0.2, 0.49, -0.13, 0.5, 0.33], [0.4, 0.47, -0.13, 0.48, 0.32], [0.9, 0.38, -0.09, 0.52, 0.35], [1.25, 0.24, -0.01, 0.6, 0.41], [1.55, 0.06, 0.16, 0.7, 0.5]]
+	_hull(b, st, [[0.3, Color(0.86, 0.82, 0.72)], [0.42, hull.darkened(0.3)], [0.7, hull], [0.84, band], [1.0, hull.lightened(0.08)]], WL, WL.darkened(0.15), 0.022)
+	for s: float in [-1.0, 1.0]:   # gun ports, lids up, a muzzle in each
+		for k in 4:
+			var z := -0.72 + k * 0.42
+			b.box(0.012, 0.085, 0.1, s * 0.475, 0.2, z, Color(0.1, 0.09, 0.09), MB.COL, Vector3(0, 0, s * -0.12), 0.0)
+			b.tube(PackedVector3Array([Vector3(s * 0.44, 0.2, z), Vector3(s * 0.56, 0.205, z)]), 0.022, W_IRON.darkened(0.2), MB.COL, 5)
+			b.box(0.02, 0.012, 0.11, s * 0.5, 0.26, z, band.darkened(0.1), MB.COL, Vector3(0, 0, s * 0.5), 0.0)
+	# stern castle with lit windows and a lantern, the beak and bowsprit forward
+	_w_planks(b, -0.4, 0.4, -1.46, -0.78, 0.72, 6, true, WL, 0.03, 0.0)
+	b.box(0.8, 0.3, 0.03, 0, 0.56, -1.5, band.darkened(0.2), MB.CARVE)
+	for k in 4:
+		b.box(0.11, 0.12, 0.014, -0.27 + k * 0.18, 0.6, -1.52, GLOWC, MB.GLOW, Vector3.ZERO, 0.0)
+	_w_bar(b, Vector3(0, 0.74, -1.5), Vector3(0, 0.98, -1.56), 0.012, WD)
+	b.sph(0.045, 0, 1.0, -1.56, GLOWC, MB.GLOW, Vector3(1, 1.3, 1), 6, 4)
+	_w_bar(b, Vector3(0, 0.3, 1.4), Vector3(0, 0.62, 2.15), 0.03, WD, 5, 0.016)
+	# masts, yards and sails
+	var cream := Color(0.93, 0.89, 0.78)
+	for m in 2:
+		var z := 0.62 - m * 1.12
+		var ht := 2.3 - m * 0.28
+		_w_bar(b, Vector3(0, 0.2, z), Vector3(0, ht, z), 0.035, WD, 6, 0.018)
+		b.base = Transform3D(Basis(Vector3.UP, 0.22), Vector3(0, 0, z)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -z))   # braced to the wind
+		b.sway = 0.2
+		for tier in 2:
+			var y0 := 0.72 + tier * 0.74 - m * 0.06
+			var y1 := y0 + (0.66 if tier == 0 else 0.5)
+			var w0 := 0.62 - tier * 0.14
+			var w1 := 0.5 - tier * 0.14
+			_w_bar(b, Vector3(-w1 - 0.05, y1, z), Vector3(w1 + 0.05, y1, z), 0.016, WD, 4)
+			var rows: Array = []
+			for i in 4:
+				var v := i / 3.0
+				var row := PackedVector3Array()
+				for j in 7:
+					var u := j / 6.0
+					var wd := lerpf(w1, w0, v)
+					row.append(Vector3(lerpf(-wd, wd, u), lerpf(y1, y0, v), z + 0.02 + 0.17 * sin(u * PI) * sin(clampf(v + 0.12, 0.0, 1.0) * PI)))
+				rows.append(row)
+			_w_skin(b, rows, [cream, cream.darkened(0.06)], MB.LEAF, Vector3(0, 0, -60), Vector3(0, 0, -60))
+			if who == "portugis" and tier == 0:   # the cross of the Order of Christ
+				var yc := lerpf(y0, y1, 0.5)
+				for q: Array in [[0.07, 0.36], [0.36, 0.07]]:
+					_w_poly(b, PackedVector3Array([Vector3(-float(q[0]), yc - float(q[1]) * 0.5, z + 0.21), Vector3(float(q[0]), yc - float(q[1]) * 0.5, z + 0.21), Vector3(float(q[0]), yc + float(q[1]) * 0.5, z + 0.21), Vector3(-float(q[0]), yc + float(q[1]) * 0.5, z + 0.21)]), Color(0.78, 0.14, 0.12), MB.LEAF, Vector3(0, 0, 1))
+		b.base = Transform3D.IDENTITY
+		# the colours at the masthead
+		var cols: Array = {"portugis": [Color(0.95, 0.93, 0.88), Color(0.78, 0.14, 0.12), Color(0.95, 0.93, 0.88)], "belanda": [Color(0.9, 0.45, 0.1), Color(0.95, 0.94, 0.9), Color(0.16, 0.26, 0.56)], "inggeris": [Color(0.78, 0.12, 0.14), Color(0.78, 0.12, 0.14), Color(0.78, 0.12, 0.14)]}[who]
+		for k in 3:
+			var fy := ht - 0.05 - k * 0.055
+			_w_poly(b, PackedVector3Array([Vector3(0, fy, z), Vector3(0, fy, z - 0.36), Vector3(0, fy - 0.055, z - 0.36), Vector3(0, fy - 0.055, z)]), cols[k], MB.LEAF, Vector3(1, 0, 0))
+		if who == "inggeris":   # the union in the corner of the ensign
+			_w_poly(b, PackedVector3Array([Vector3(0.004, ht - 0.05, z), Vector3(0.004, ht - 0.05, z - 0.15), Vector3(0.004, ht - 0.13, z - 0.15), Vector3(0.004, ht - 0.13, z)]), Color(0.14, 0.2, 0.5), MB.LEAF, Vector3(1, 0, 0))
+	b.sway = 0.0
 
 static func _lanun_boat(b: MB) -> void:
 	# pirate perahu: black lean hull, outriggers, a ragged tanja sail and a brass swivel gun

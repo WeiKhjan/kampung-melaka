@@ -348,6 +348,39 @@ static func sick(node: Node3D, at: Vector3, dir: Vector3) -> void:
 	node.add_child(p)
 	p.finished.connect(p.queue_free)
 
+## Powder smoke: a white burst along `dir` that hangs and drifts (a musket: size 1; a ship's gun: 4), and the flash.
+static func gunsmoke(node: Node3D, at: Vector3, dir: Vector3, size: float) -> void:
+	if Prefs.low or Agents.HEADLESS:
+		return
+	dust(node, at, 0)   # (makes the shared mesh)
+	var p := CPUParticles3D.new()
+	p.amount = 10 if size < 2.0 else 22
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.lifetime = 1.5 if size < 2.0 else 2.6
+	p.direction = dir.normalized()
+	p.spread = 20.0
+	p.gravity = Vector3(0.12, 0.22, 0.0)
+	p.damping_min = 1.6
+	p.damping_max = 2.6
+	p.initial_velocity_min = 0.5 * sqrt(size)
+	p.initial_velocity_max = 1.7 * sqrt(size)
+	p.scale_amount_min = 0.8 * size
+	p.scale_amount_max = 1.9 * size
+	var cv := Curve.new()
+	cv.add_point(Vector2(0, 0.35))
+	cv.add_point(Vector2(0.25, 1.0))
+	cv.add_point(Vector2(1, 0.0))
+	p.scale_amount_curve = cv
+	p.color = Color(0.93, 0.92, 0.9, 0.8)
+	p.mesh = _dust_mesh
+	p.position = at
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	node.add_child(p)
+	p.finished.connect(p.queue_free)
+	hit(node, at, dir, size >= 2.0, Color(1.0, 0.82, 0.4))
+
 # ---------- shared meshes ----------
 
 static func _star() -> ArrayMesh:

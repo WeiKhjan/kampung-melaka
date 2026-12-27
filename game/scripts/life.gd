@@ -96,6 +96,10 @@ const WORK := {
 		["sell 8 1.0,0.84 f0", "count 6 f10", "haggle_sell 9 0.7,0.84 f10", "wave 3.2 f20", "show_cloth 4 f-10"],
 		["count 6 1.45,0.62 f60", "sell 8 1.3,0.84 f0", "talk 4.8 f20", "haggle_sell 9 f0"],
 	],
+	"wayang": [   # behind the screen: the dalang with his puppets (x 1.5), the drummer beside the gongs (x 2.3)
+		["dalang 12 1.5,0.66 f0", "dalang 12 1.36,0.66 f0", "dalang 12 1.62,0.66 f0"],
+		["rebana_sit 9.6 2.3,0.52 f-30", "rebana_sit 6.4 2.3,0.52 f-30", "clap 2.7 2.3,0.52 f-30"],
+	],
 	"ikan_bakar": [   # the grill at the shore end (z 0.62): the fan, the fish turned, a plate carried out
 		["fan_fire 9 1.0,0.42 f0", "serve 6 f0", "chop_food 8 0.62,0.42 f0", "wipe_brow 3.6", "fan_fire 6 1.3,0.42 f0", "wave 3.2 f10"],
 	],
