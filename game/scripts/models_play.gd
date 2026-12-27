@@ -309,7 +309,7 @@ static func _grown(pts: Array, k: float) -> PackedVector2Array:
 static func wayang(b: MB, lvl: int) -> void:
 	var wood := Color(0.42, 0.29, 0.18)
 	var fl := WAYANG_FLOOR
-	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.6, 0.52, 0.36))
+	b.quad(2.8, 1.72, 1.5, 0.008, 2.1, Color(0.8, 0.68, 0.46))   # trodden earth under the mats
 	# the stage: a floor of split bamboo on short posts, a low wall behind, the roof on four posts
 	for x: float in [0.42, 2.58]:
 		for z: float in [0.16, 1.0]:
