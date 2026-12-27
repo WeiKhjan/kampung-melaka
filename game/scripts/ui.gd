@@ -119,6 +119,7 @@ var _reset_armed := false
 var font: Font
 var _alert := false
 var fui: FestUI   # the calendar's chip, sheets and marks  # fest
+var rui: RunUI    # the short runs: their cards, clock and medals
 var _vp := Vector2.ZERO
 var _wide := true
 var _top_bottom := 60.0
@@ -536,6 +537,9 @@ func setup(game: Game, cam: CamRig, th: Thumbs, m: Node) -> void:
 	g.celebrate.connect(func() -> void:
 		main.sfx.play("win")
 		_popup(L.t("era5"), L.t("win")))
+	g.run_over.connect(func() -> void:
+		_dirty = true
+		rui.show_result())
 	_timing = "--timing" in OS.get_cmdline_user_args()
 	rebuild()
 	if _timing:
@@ -644,6 +648,7 @@ func rebuild() -> void:
 	_quest_key = ""
 	title = null
 	picking = false
+	cab_picking = false
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -798,6 +803,7 @@ func rebuild() -> void:
 	root.add_child(tour_cap)
 	hud.visible = not hidden
 	fui = FestUI.new(self)  # fest
+	rui = RunUI.new(self)
 	book = BookUI.new(self)
 	book.btn = book_btn
 	order_box = PanelContainer.new()
@@ -1006,6 +1012,8 @@ func _layout() -> void:
 		title.size = s
 		if picking and (s.x > s.y) != _pick_wide:
 			_draw_sites()
+		elif cab_picking and (s.x > s.y) != _pick_wide:
+			rui.show_picker(_pick_back)
 
 ## A building's panel, the village and the menus sit at the side in landscape and at the bottom in portrait;
 ## the build menu is a strip along the bottom.
@@ -1037,10 +1045,13 @@ func _reflow() -> void:
 	var b := sel
 	var had_title := title != null
 	var was_pick := picking
+	var was_cab := cab_picking
 	cancel_place()
 	rebuild()
 	if had_title:
-		if was_pick:
+		if was_cab:
+			rui.show_picker(_pick_back)
+		elif was_pick:
 			_draw_sites()
 		else:
 			show_title()
@@ -1091,6 +1102,8 @@ func _process(dt: float) -> void:
 				print("TIMING %d pictures drawn in %d ms over %d frames (longest frame %d ms), done at %d ms" % [_pend_n, Time.get_ticks_msec() - _pend_from, _pend_frames, int(_pend_worst), Time.get_ticks_msec()])
 				_pend_from = 0
 	_layout()
+	if rui != null:
+		rui.tick()
 	if _dirty:
 		_dirty = false
 		_refresh()
@@ -1166,7 +1179,7 @@ func _refresh() -> void:
 		if k != "emas" and float(g.res[k]) >= g.cap - 0.5:
 			full = true
 	(chip_pan["stores"] as Control).modulate = Color(1.0, 0.55, 0.5) if full else Color.WHITE
-	place_name.text = book.title()
+	place_name.text = book.title() if g.run == null else Cabaran.title(g.run.id)
 	book.refresh()
 	era_lbl.text = "%s · %s" % [L.t("day", [g.day]), L.t("era%d" % g.istana_lvl())]
 	dial.queue_redraw()
@@ -1189,6 +1202,10 @@ func _refresh() -> void:
 ## Collapsed: picture, the task cut short, progress. A tap opens it: the whole task and what it pays.
 ## When the task is done the chip turns green and holds the claim button.
 func _quest_draw() -> void:
+	if g.run != null:   # a short run has a chip of its own
+		_quest_key = ""
+		rui.quest_draw()
+		return
 	var done := g.quest >= D.QUESTS.size()
 	var prog := g.quest_progress()
 	var key := "%s|%s|%s|%d|%d|%d" % [g.quest_id(), str(g.quest_ok), str(quest_open), prog[0], prog[1], L.lang]
@@ -1668,7 +1685,12 @@ func _tabs() -> ScrollContainer:
 ## The four shelves of the decorations, each shown by one of its pieces.
 func _decor_tabs() -> HBoxContainer:
 	var h := hbox(6)
-	for e: Array in [["border", "pagar"], ["garden", "bunga"], ["street", "lampu"], ["monument", "tugu_kancil"]]:
+	var tabs: Array = [["border", "pagar"], ["garden", "bunga"], ["street", "lampu"], ["monument", "tugu_kancil"]]
+	if g.run == null:
+		tabs.append(["trophy", "astaka_juara"])   # what was won in the short runs stands at home
+	elif build_grp == "trophy":
+		build_grp = "border"
+	for e: Array in tabs:
 		var on: bool = e[0] == build_grp
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", sbox(PAPER if on else PAPER2, R_CHIP, MAROON if on else Color(TEAK, 0.35), 3 if on else 1, 3))
@@ -1677,8 +1699,8 @@ func _decor_tabs() -> HBoxContainer:
 		var c := hbox(4)
 		c.alignment = BoxContainer.ALIGNMENT_CENTER
 		p.add_child(c)
-		c.add_child(icon(e[1] + "1", 36))
-		c.add_child(lbl(L.t("grp_" + e[0]), 16 if L.lang == 0 else 14, MAROON if on else INK))
+		c.add_child(icon(e[1] + "1", 36 if tabs.size() < 5 or _wide else 28))
+		c.add_child(lbl(L.t("grp_" + e[0]), 16 if L.lang == 0 else (14 if tabs.size() < 5 or _wide else 12), MAROON if on else INK))
 		tappable(p, func() -> void:
 			build_grp = e[0]
 			open_build())
@@ -1741,7 +1763,8 @@ func _build_card(id: String, cw: float) -> PanelContainer:
 	top_row.custom_minimum_size = Vector2(0, 92)
 	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(top_row)
-	var th := icon(id + "1", 100)
+	var trophy := Piala.is_trophy(id)
+	var th := icon(("%s~%d" % [id, maxi(Piala.looks(id), 1) - 1]) if trophy else id + "1", 100)
 	th.set_anchors_preset(Control.PRESET_CENTER)
 	th.position = Vector2(-50, -50)
 	th.size = Vector2(100, 100)
@@ -1767,13 +1790,18 @@ func _build_card(id: String, cw: float) -> PanelContainer:
 	var lock := hbox(3)
 	lock.alignment = BoxContainer.ALIGNMENT_CENTER
 	lock.add_child(icon("lock", 22))
-	lock.add_child(lbl(L.t("need_palace", [int(def.get("unlock", 1))]), 16, MAROON))
+	if trophy and Piala.looks(id) == 0:   # to be won, not bought
+		var won_in := Piala.won_in(id)
+		var wl := lbl_clip(Cabaran.title(won_in) if won_in != "" else L.t("trophy_all_short"), 15, MAROON, cw - 40.0)
+		lock.add_child(wl)
+	else:
+		lock.add_child(lbl(L.t("need_palace", [int(def.get("unlock", 1))]), 16, MAROON))
 	v.add_child(lock)
 	updaters.append(func() -> void:
 		if not is_instance_valid(card):
 			return
 		var ist := g.istana_lvl()
-		var locked := int(def.get("unlock", 1)) > ist
+		var locked := int(def.get("unlock", 1)) > ist or (trophy and Piala.looks(id) == 0)
 		var lim := D.limit(id, ist)
 		lock.visible = locked
 		cr.visible = not locked
@@ -3207,43 +3235,55 @@ func open_settings() -> void:
 		Prefs.save_all()
 		main.apply_quality()
 		open_settings()))
-	grid.add_child(_tile("heart", L.t("peace"), L.t("on") if g.peace else L.t("off"), 2 if g.peace else 1, func() -> void:
-		g.set_peace(not g.peace)
-		toast(L.t("peace_on" if g.peace else "peace_off"), 0)
-		open_settings()))
-	grid.add_child(_tile("smile", L.t("santai"), L.t("on") if g.santai else L.t("off"), 2 if g.santai else 1, func() -> void:
-		g.set_santai(not g.santai)
-		toast(L.t("santai_on" if g.santai else "santai_off"), 0)
-		open_settings()))
-	grid.add_child(_tile("map", L.t("name_tile"), book.title(), 1, book.pick_name))
-	grid.add_child(_tile("moon", L.t("quick_night"), L.t("on") if Prefs.quick_night else L.t("off"), 2 if Prefs.quick_night else 1, func() -> void:
-		Prefs.quick_night = not Prefs.quick_night
-		Prefs.save_all()
-		open_settings()))
+	var own := g.run == null   # in a short run the rules are the run's: nothing here to switch, only the way home
+	if own:
+		grid.add_child(_tile("heart", L.t("peace"), L.t("on") if g.peace else L.t("off"), 2 if g.peace else 1, func() -> void:
+			g.set_peace(not g.peace)
+			toast(L.t("peace_on" if g.peace else "peace_off"), 0)
+			open_settings()))
+		grid.add_child(_tile("smile", L.t("santai"), L.t("on") if g.santai else L.t("off"), 2 if g.santai else 1, func() -> void:
+			g.set_santai(not g.santai)
+			toast(L.t("santai_on" if g.santai else "santai_off"), 0)
+			open_settings()))
+		grid.add_child(_tile("map", L.t("name_tile"), book.title(), 1, book.pick_name))
+		grid.add_child(_tile("moon", L.t("quick_night"), L.t("on") if Prefs.quick_night else L.t("off"), 2 if Prefs.quick_night else 1, func() -> void:
+			Prefs.quick_night = not Prefs.quick_night
+			Prefs.save_all()
+			open_settings()))
 	grid.add_child(_tile("target", L.t("auto_cam"), L.t("on") if Prefs.auto_cam else L.t("off"), 2 if Prefs.auto_cam else 1, func() -> void:
 		Prefs.auto_cam = not Prefs.auto_cam
 		Prefs.save_all()
 		open_settings()))
-	grid.add_child(_tile("rain", L.t("hazards"), L.t("on") if Prefs.hazards else L.t("off"), 2 if Prefs.hazards else 1, func() -> void:
-		Prefs.hazards = not Prefs.hazards
-		Prefs.save_all()
-		open_settings()))
-	grid.add_child(_tile("star", L.t("board"), "%d" % Game.score_of(g.score_parts()), 2, open_board))
-	if main.get("cloud") != null and main.cloud.available():
-		grid.add_child(_tile("save", L.t("cloud"), Cloud.pretty(main.cloud.code) if main.cloud.code != "" else L.t("cloud_none"), 2 if main.cloud.code != "" else 1, open_cloud))
-	var hold: Array = [null]   # a lambda keeps the value it sees when made, so the button goes in a box
-	var rb := _tile("rotate", L.t("reset"), "", 3, func() -> void:
-		if not _reset_armed:
-			_reset_armed = true
-			hold[0].text = L.t("reset_confirm")
-			return
-		_reset_armed = false
-		close_sheet()
-		show_sites(_leave_title))   # the old save goes only once a new place is settled
-	hold[0] = rb
-	rb.set_meta("danger", true)
-	rb.custom_minimum_size = Vector2(0, TOUCH + 8.0)
-	sheet_body.add_child(rb)
+	if own:
+		grid.add_child(_tile("rain", L.t("hazards"), L.t("on") if Prefs.hazards else L.t("off"), 2 if Prefs.hazards else 1, func() -> void:
+			Prefs.hazards = not Prefs.hazards
+			Prefs.save_all()
+			open_settings()))
+		grid.add_child(_tile("star", L.t("board"), "%d" % Game.score_of(g.score_parts()), 2, open_board))
+		if main.get("cloud") != null and main.cloud.available():
+			grid.add_child(_tile("save", L.t("cloud"), Cloud.pretty(main.cloud.code) if main.cloud.code != "" else L.t("cloud_none"), 2 if main.cloud.code != "" else 1, open_cloud))
+		var won := 0
+		for c: String in Cabaran.ORDER:
+			won += Piala.medal_of(c)
+		grid.add_child(_tile("clock", L.t("mode_run"), L.t("cab_medals_n", [won, Cabaran.ORDER.size() * 3]), 2, func() -> void:
+			close_sheet()
+			g.save_game()
+			rui.show_picker(_leave_title)))
+		var hold: Array = [null]   # a lambda keeps the value it sees when made, so the button goes in a box
+		var rb := _tile("rotate", L.t("reset"), "", 3, func() -> void:
+			if not _reset_armed:
+				_reset_armed = true
+				hold[0].text = L.t("reset_confirm")
+				return
+			_reset_armed = false
+			close_sheet()
+			show_sites(_leave_title))   # the old save goes only once a new place is settled
+		hold[0] = rb
+		rb.set_meta("danger", true)
+		rb.custom_minimum_size = Vector2(0, TOUCH + 8.0)
+		sheet_body.add_child(rb)
+	else:
+		grid.add_child(_tile("home", L.t("cab_leave"), L.t("cab_leave_text"), 1, func() -> void: main.go_home()))
 	var cr := lbl("Kampung Malaysia v%s · Godot Engine · LXGW WenKai (OFL)" % ProjectSettings.get_setting("application/config/version"), 13, TEAK, true)
 	cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sheet_body.add_child(cr)
@@ -3499,6 +3539,10 @@ func _popup(head: String, body: String, gains: Dictionary = {}) -> void:
 func show_offline() -> void:
 	book.welcome()
 
+## A short run begins: what it asks, before its clock starts.
+func show_brief() -> void:
+	rui.show_brief()
+
 # ---------- proving the row contract without the game's side ----------
 
 const SAMPLE_TEXT := [
@@ -3608,6 +3652,7 @@ func _new_title() -> void:
 	if title != null and is_instance_valid(title):
 		title.queue_free()
 	picking = false
+	cab_picking = false
 	bubble("", null)
 	title = Control.new()
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3621,6 +3666,7 @@ func _leave_title() -> void:
 		title.queue_free()
 		title = null
 	picking = false
+	cab_picking = false
 	hud.visible = not hidden
 	watch_box.visible = hidden
 
@@ -3656,18 +3702,45 @@ func show_title() -> void:
 	var sp := Control.new()
 	sp.custom_minimum_size = Vector2(0, 6)
 	v.add_child(sp)
-	var play := ibtn("play", func() -> void:
+	# two ways to play: the kampung that has no end, and the short runs against the sun
+	var cozy := func() -> void:
 		Prefs.seen_intro = true
 		Prefs.save_all()
 		if not g.settled:
 			show_sites(show_title)
 			return
 		_leave_title()
-		main.start_play(), 0, L.t("start"), 34)
-	play.add_theme_font_size_override("font_size", 32)
-	play.custom_minimum_size = Vector2(280, 76)
-	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(play)
+		main.start_play()
+	var race := func() -> void:
+		Prefs.seen_intro = true
+		Prefs.save_all()
+		rui.show_picker(show_title)
+	var narrow := root.get_viewport_rect().size.x < 620.0
+	var modes: BoxContainer = vbox(10) if narrow else hbox(16)
+	modes.alignment = BoxContainer.ALIGNMENT_CENTER
+	modes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(modes)
+	for e: Array in [["home", "mode_cozy", 0, cozy], ["clock", "mode_run", 2, race]]:
+		var col := vbox(4)
+		modes.add_child(col)
+		var play := ibtn(e[0], e[3], e[2], L.t(e[1]), 34)
+		play.add_theme_font_size_override("font_size", 30)
+		play.custom_minimum_size = Vector2(264, 72)
+		play.set_meta("mode", e[1])
+		col.add_child(play)
+		var cap := lbl(L.t(e[1] + "_text"), 16, CREAM, true)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.custom_minimum_size = Vector2(264, 0)
+		cap.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02))
+		cap.add_theme_constant_override("outline_size", 6)
+		col.add_child(cap)
+	# back from a short run: on to where the player asked to go
+	var then := RunUI.after
+	RunUI.after = ""
+	if then == "picker":
+		race.call_deferred()
+	elif then == "play" and g.settled:
+		cozy.call_deferred()
 	# one button per language, so the English and Malay versions are one tap away
 	var langs := hbox(GAP)
 	langs.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3687,6 +3760,7 @@ func show_title() -> void:
 
 const MOD_ICON := {"balak": "kayu", "pemburu": "daging", "sawah": "padi", "jeti": "ikan", "trade": "emas", "lombong": "timah", "kebun": "rempah"}
 var picking := false
+var cab_picking := false   ## the cards of the short runs are up (RunUI.show_picker)
 var _pick_wide := true
 var _pick := 0
 var _pick_back: Callable
@@ -3995,7 +4069,7 @@ func start_place(id: String) -> void:
 	var t := _nearest_ok(id, int(round(c.x - sz.x * 0.5)), int(round(c.z - sz.y * 0.5)), null)
 	placing = {"id": id, "i": t.x, "j": t.y, "move": null, "turn": 0, "look": -1}
 	if D.is_decor(id):
-		placing["look"] = int(last_look.get(id, 0))
+		placing["look"] = int(last_look.get(id, maxi(Piala.looks(id), 1) - 1 if Piala.is_trophy(id) else 0))
 	_make_ghost(id, 1, placing["look"] if D.is_decor(id) else g.next_uid % 3)
 	_begin_place()
 
@@ -4024,6 +4098,8 @@ func _fill_looks() -> void:
 		c.queue_free()
 	var id: String = placing["id"]
 	var n := int(ModelsDecor.CATALOGUE[id]["variants"]) if D.is_decor(id) else 1
+	if Piala.is_trophy(id):
+		n = mini(n, Piala.looks(id))   # the looks its medal has opened
 	place_opts.visible = n > 1 and placing["move"] == null
 	if not place_opts.visible:
 		return
@@ -4322,7 +4398,7 @@ func smoke() -> String:
 	_refresh()
 	n += _press_all(pop_layer)
 	close_pop()
-	g.quest_ok = g.quest < D.QUESTS.size()
+	g.quest_ok = g.quest < g.tasks().size()
 	_quest_key = ""
 	_refresh()
 	n += _press_all(quest_box)

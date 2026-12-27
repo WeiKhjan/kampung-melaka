@@ -309,6 +309,29 @@ static func open(m: Node, what: String) -> void:
 				print("FOLLOW mode=%s view=%s worker=%s lift=%.2f state=%s anim=%s" % [m.walk.mode, str(Vector2(m.rig.target.x, m.rig.target.z)), str(u.pos), u.lift, u.state, u.anim])
 	elif what.begins_with("place:"):
 		ui.start_place(what.substr(6))
+	elif what.begins_with("cabaran"):   # the short runs: "cabaran" the cards, "cabaran:won" some medals first; in a run "cabaran:brief", ":tasks", ":end", ":late"
+		var how := what.get_slice(":", 1)
+		if how == "won" or how == "trophies":
+			Piala.medals = {"pelabuhan": 3, "gunung": 1, "pulau": 2}
+			Piala.best = {"pelabuhan": 1012.0, "gunung": 1840.0, "pulau": 1490.0}
+		if how == "trophies":
+			ui.build_cat = "decor"
+			ui.build_grp = "trophy"
+			ui.open_build()
+		elif g.run == null:
+			ui.rui.show_picker(ui.show_title)
+		elif how == "brief":
+			g.run.briefed = false
+			ui.show_brief()
+		elif how == "tasks":
+			ui.quest_open = true
+			ui._dirty = true
+		elif how == "end" or how == "late":
+			if how == "end":
+				g.quest = g.run.tasks.size()
+			else:
+				g.run.t = float(Cabaran.times(g.run.id)[2])
+			g._step(0.1)
 	else:
 		match what:
 			"build": ui.open_build()
@@ -1044,7 +1067,7 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	var avail := maxi(0, g.pop - g.troops)
 	var give := {}
 	var est := {"sawah": 15.0, "pemburu": 11.0, "jeti": 11.0, "kandang": 10.0}   # food a day-and-night per worker
-	var need := g.pop * D.EAT * 1.35 + 3.0
+	var need := g.pop * D.EAT * g.rule("eat") * 1.35 + 3.0
 	if g.food() > g.cap * 2.2:
 		need *= 0.5   # the stores are nearly full
 	var got := 0.0
@@ -1341,13 +1364,15 @@ static func bot(m: Node, dt: float) -> void:
 		mark_t = bot_t
 		more_land(g, 14)   # a player in the jungle keeps a little land being cleared ahead of the building
 	var q := g.quest_id()
-	var kind: String = (D.QUESTS[g.quest] as Array)[1] if q != "" else ""
-	var argq = (D.QUESTS[g.quest] as Array)[2] if q != "" else ""
+	var kind: String = (g.tasks()[g.quest] as Array)[1] if q != "" else ""
+	var argq = (g.tasks()[g.quest] as Array)[2] if q != "" else ""
 	bot_goal = argq if kind == "build" else ""
 	if bot_t - plan_t > 20.0:
 		plan_t = bot_t
 		plan(g)
 	if g.quest != bot_q:
+		if g.run != null and g.quest > 0:   # a short run pays its tasks by itself: note when each was passed
+			print("%5ds  day %d  task %d/%d %s  pop %d  emas %d" % [int(g.run.t), g.day, g.quest, g.tasks().size(), str((g.tasks()[g.quest - 1] as Array).slice(1, 4)), g.pop, int(g.res["emas"])])
 		bot_q = g.quest
 		bot_since = bot_t
 	elif bot_t - bot_since > 300.0 and int(bot_t) % 300 < 2 and q != "":
@@ -1420,7 +1445,7 @@ static func bot(m: Node, dt: float) -> void:
 				return false
 		return true
 	# deploy the villagers
-	var hungry_soon := g.food_net() < g.pop * D.EAT * 0.25 + 2.0   # less than a quarter to spare
+	var hungry_soon := g.food_net() < g.pop * D.EAT * g.rule("eat") * 0.25 + 2.0   # less than a quarter to spare
 	plan_jobs(g, goal)
 	# boats: in a land of many rivers, a pair of landings to the next piece of land whenever there are logs to spare
 	if Terrain.boats() and g.day != _boat_day and float(g.res["kayu"]) > 140.0 and g.works.pending("pangkalan") == 0:
@@ -1508,7 +1533,11 @@ static func bot(m: Node, dt: float) -> void:
 			for id: String in ["warung", "lihing", "tukang", "kedai", "sinseh"]:
 				if D.B[id]["comm"] != g.founder() and try_build(g, id):
 					break
-		"comm":   # newcomers need somewhere to live
+		"comm":   # a community comes once something of its own stands; and newcomers need somewhere to live
+			if g.welcome().size() < int(g.quest_def()[3]):
+				for id: String in ["warung", "lihing", "tukang", "rumah_panjang", "kedai", "sinseh"]:
+					if not (str(D.B[id].get("comm", "")) in g.welcome()) and try_build(g, id):
+						break
 			if g.pop >= g.pop_cap - 1 and not try_build(g, "rumah") and not try_build(g, "rumah_panjang"):
 				for b in g.blds:
 					if D.B[b.id].has("pop") and g.upgrade_reason(b) == "":
@@ -1606,6 +1635,9 @@ static func _story(g: Game) -> void:
 	st.done["pop25"] = g.day
 	for id in Cards.ids("legend"):
 		st.find(id, "")
+	if g.fest != null:   # a few of the tales of the kampung, as if they had been seen
+		for e: Array in [["durian", 5, 2], ["wayang", 8, 3], ["pikat", 11, 1], ["lakon", 12, 4], ["silat", 14, 1]]:
+			g.fest.threads.seen[e[0]] = [maxi(1, g.day - 20 + int(e[1])), e[2]]
 	st.fresh = 3
 
 ## The kampung's memory in a line, and its chronicle in full, for the automated run's log.

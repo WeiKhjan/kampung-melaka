@@ -10,6 +10,14 @@ const FRESH := "user://kampung.new.json"             ## a save being written
 const ASIDE := "user://kampung.damaged.json"         ## files that could not be read
 const ASIDE_BACKUP := "user://kampung.damaged.bak.json"
 
+## Which save is meant: "" the player's own kampung, "run" the short run being played (Cabaran), which has files of its
+## own beside it (run.json and so on) so that neither can harm the other.
+static var slot := ""
+
+## The file of the present slot that stands for one of the paths above.
+static func at(path: String) -> String:
+	return path if slot == "" else path.replace("kampung", slot)
+
 ## What happened when the kampung was read: "" all well (or nothing there), "backup" the file was damaged and the backup
 ## was used, "damaged" neither could be used.
 static var trouble := ""
@@ -44,40 +52,40 @@ static func read(path: String) -> Dictionary:
 
 ## The newest kampung that can be read.
 static func newest() -> Dictionary:
-	var d := read(PATH)
-	return d if not d.is_empty() else read(BACKUP)
+	var d := read(at(PATH))
+	return d if not d.is_empty() else read(at(BACKUP))
 
 static func exists() -> bool:
-	return FileAccess.file_exists(PATH) or FileAccess.file_exists(BACKUP)
+	return FileAccess.file_exists(at(PATH)) or FileAccess.file_exists(at(BACKUP))
 
 ## Saves the text. False when it could not be written whole (no room left, say): the save before it is then untouched.
 static func write(text: String) -> bool:
-	var f := FileAccess.open(FRESH, FileAccess.WRITE)
+	var f := FileAccess.open(at(FRESH), FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(text)
 	var err := f.get_error()
 	f.close()
-	if err != OK or FileAccess.get_file_as_string(FRESH) != text:
+	if err != OK or FileAccess.get_file_as_string(at(FRESH)) != text:
 		return false
 	var dir := DirAccess.open("user://")
-	if dir == null or (dir.file_exists(PATH) and dir.rename(PATH, BACKUP) != OK):
+	if dir == null or (dir.file_exists(at(PATH)) and dir.rename(at(PATH), at(BACKUP)) != OK):
 		return false
-	return dir.rename(FRESH, PATH) == OK   # (stopped between the two renames, the backup is there to load)
+	return dir.rename(at(FRESH), at(PATH)) == OK   # (stopped between the two renames, the backup is there to load)
 
 ## Another kampung takes the place of this one, so the backup must not be the old one's.
 static func replace(text: String) -> bool:
 	if not write(text):
 		return false
-	DirAccess.open("user://").copy(PATH, BACKUP)
+	DirAccess.open("user://").copy(at(PATH), at(BACKUP))
 	return true
 
 ## Puts files that could not be read out of the way of the next save.
 static func set_aside(path: String) -> void:
 	if FileAccess.file_exists(path):
-		DirAccess.open("user://").rename(path, ASIDE if path == PATH else ASIDE_BACKUP)
+		DirAccess.open("user://").rename(path, at(ASIDE) if path == at(PATH) else at(ASIDE_BACKUP))
 
 static func clear() -> void:
-	for p: String in [BACKUP, PATH, FRESH]:
+	for p: String in [at(BACKUP), at(PATH), at(FRESH)]:
 		if FileAccess.file_exists(p):
 			DirAccess.open("user://").remove(p)

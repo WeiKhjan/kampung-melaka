@@ -26,7 +26,8 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 
 **甘榜马来西亚**是一款以十五世纪马六甲王朝为背景的休闲养成游戏：耕田、打猎、盖房子，看着甘榜一点点热闹起来。
 
-- **七个落脚点**：马六甲河口、京那巴鲁山、浮罗交怡、国家公园、拉让江、尼亚石洞（可以走进去的石灰岩大洞，黄昏时蝙蝠成群飞出）和京那巴当岸河（河网水乡，没有桥，要建渡口坐舢板过河），各有地形和资源。在一张十五世纪航海图风格的马来西亚地图上挑选：指到哪里，哪里的介绍就弹出来。
+- **十一个落脚点**：马六甲河口、京那巴鲁山、浮罗交怡、国家公园、拉让江、尼亚石洞（可以走进去的石灰岩大洞，黄昏时蝙蝠成群飞出）、京那巴当岸河（河网水乡，没有桥，要建渡口坐舢板过河）、金马仑高原（层层茶山，云雾终日不散）、热浪岛（四面环海的白沙椰林小岛）、珍尼湖（开满莲花的大湖）和布秧谷（日莱峰下的稻原与千年古庙），各有地形和资源。在一张十五世纪航海图风格的马来西亚地图上挑选：指到哪里，哪里的介绍就弹出来。
+- **两种玩法**：**悠闲**是你自己的甘榜，按自己的步调来，什么都不会失去；**挑战**是两三天的短局，更难也更快——五局各在一个地方，各有一道难题（夜夜来袭的老虎、季风暴雨、吃不饱的高山……），任务一项接一项，和太阳赛跑。按用时拿铜、银、金牌，并赢得一座买不到的奖杯建筑，摆进自己的甘榜；奖牌越好，建筑越华丽。五局全胜还有冠军亭。挑战有自己的存档，不会动你的甘榜。（[设计说明](docs/CABARAN.md)）
 - **五个族群**：马来人、华人、印度人、卡达山杜顺人、伊班人，各有礼拜场所和自己的建筑（清真寺、庙宇、兴都庙、丰收节祭场、达雅节祭场、长屋、峇峇娘惹店屋、仄迪商行……）。
 - **工人看得见**：把村民派到建筑里，他们就在那里干活——插秧、撒网、淘锡、打克里斯剑、甩印度煎饼、拉茶；没原料时在店里拍苍蝇。天黑回家睡觉。
 - **生产链**：稻米、辣椒、鱼肉送到仓库，再送到小食摊做成饭菜；锡矿做成克里斯剑；香料做成药；货物都要靠人挑、靠路送。
@@ -63,7 +64,8 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 
 **Kampung Malaysia** is a leisure village-raising game set in the 15th-century Malacca Sultanate: farm, hunt, build, and watch the kampung come alive.
 
-- **Seven places to settle:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara, Batang Rajang, Gua Niah (a limestone wall with a Great Cave you can walk into; bats pour out at dusk) and Sungai Kinabatangan (a land of rivers with no bridges, where the far banks are reached from Boat Landing to Boat Landing by sampan), each with its own land and resources. You choose on a chart of Malaysia drawn like a 15th-century sea chart: point at a place and its card pops out.
+- **Eleven places to settle:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara, Batang Rajang, Gua Niah (a limestone wall with a Great Cave you can walk into; bats pour out at dusk), Sungai Kinabatangan (a land of rivers with no bridges, where the far banks are reached from Boat Landing to Boat Landing by sampan), Cameron Highlands (hills cut into steps for tea, in mist at every hour), Pulau Redang (a small island with sea on all four sides, white sand and coconut palms), Tasik Chini (a lake of lotus in the middle of the land) and Lembah Bujang (an open rice plain under Gunung Jerai, with temple ruins a thousand years older than Melaka), each with its own land and resources. You choose on a chart of Malaysia drawn like a 15th-century sea chart: point at a place and its card pops out.
+- **Two ways to play:** **Santai** is your own kampung at your own pace, where nothing is ever lost. **Cabaran** is a short run of two or three game days, harder and faster: five challenges, each in a place and with a twist of its own (a tiger every night, the monsoon breaking, a hungry mountain …) and a list of tasks to finish against the sun. Bronze, silver or gold by your time; a win gives a trophy building that cannot be bought, to stand in your own kampung, and a better medal gives it a finer look. Win all five for the champions' pavilion. A run has its own save and never touches your kampung. ([design](docs/CABARAN.md))
 - **Five communities:** Malay, Chinese, Indian, Kadazan-Dusun and Iban, each with a place of worship and buildings of its own (mosque, temples, Kaamatan and Gawai grounds, longhouse, Baba Nyonya shophouse, Chitty house and more).
 - **Workers you can see:** villagers you assign really work there — planting rice, casting nets, panning tin, forging keris, flipping roti, pulling tea — and swat flies when the shop has nothing to cook. At night they go home to sleep.
 - **Production chains:** rice, chilli, fish and meat go to the stores and on to the warung to become meals; tin becomes keris; spice becomes medicine. Everything is carried by people along the roads you lay.
@@ -92,6 +94,8 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **A peaceful start:** no tigers or pirates at first; they come only once a watchtower or silat arena stands. A setting keeps them away for good.
 - **Every villager has a life:** tap someone to see the day they arrived, whom they married, whose child they are, their mood and their nature, and to hear what they have to say about the work in hand, the weather, a feast or a ship in port. Zoom in and people who greet or chat speak in little bubbles.
 - **The kampung's book:** it writes itself. A chronicle of what has happened (who married, who was born, the first keeping of each feast); 119 pages of culture to collect by building, keeping feasts, welcoming communities and listening to the elders' tales; 10 treasures left by ships' captains; and milestones that go on after the last task.
+- **One thing leads to another:** what happens in the kampung has consequences worth watching. Rain in the night of durian season, and at first light everyone is out gathering and sharing them; a roof that caught fire, and next morning the house gives its neighbours a meal of thanks; a ship in port during a wedding, and her captain comes ashore with a chest; a junk in port at Chinese New Year, and her crew come to see the lions; the tale an elder told at dawn is the children's play by afternoon; and two who sit by the lit river one evening are the two who marry a few days later. There are evenings of the arts as well, each for a reason: a shadow play by lamplight when the granary is full, a teller of tales who came with a ship, silat by torchlight after tiger or pirates were driven off, kites when the monsoon blows. At most one story a day, nothing is ever lost by them, and those you have seen are kept as tales in the book.
+- **After dinner:** the night is no longer empty once the lamps are lit. On every fair night a few small things go on out of doors, begun before bedtime and carried on under the moon after the rest have gone in: a husband and wife walk along the water and stop to look at it, men fish by the light of a torch stuck in the bank, children sit at their lesson before the imam by an oil lamp, two play congkak on a mat, children watch the fireflies over the reeds, a family counts stars, somebody plays to the river, tapioca roasts in a small fire with the day talked over round it, the night watch goes its round with a lamp and a clapper, women plait and talk at the foot of the steps. Each has its own quiet sounds (a fish jumping, shells dropping into the congkak board, somebody humming, a lullaby). How many depends on the size of the kampung, which ones changes from night to night, and rain sends everyone home. Nothing is counted or lost; the quick night begins only when the last of them has gone in.
 - **The monsoons:** the north-east monsoon brings rain and the ships of China and Ryukyu; the south-west monsoon brings those of Gujarat, the Coromandel coast and Arabia; between them the sea falls calm. In the middle of the year the durians drop and the whole kampung is glad.
 - **Photographs:** hide the interface and tap the camera for a picture with the kampung's name, day and era on it.
 - **Easy-going:** on by default in a new kampung: nobody leaves when food or beds run short. Give the kampung a name of its own. Come back after a while away and it tells you what happened meanwhile.
@@ -100,7 +104,8 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 
 **Kampung Malaysia** ialah permainan santai membina kampung berlatarkan Kesultanan Melaka abad ke-15: bertani, memburu, membina, dan melihat kampung menjadi meriah.
 
-- **Tujuh tapak:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara, Batang Rajang, Gua Niah (tebing batu kapur dengan Gua Besar yang boleh dimasuki; kelawar keluar berpusu-pusu waktu senja) dan Sungai Kinabatangan (negeri sungai tanpa jambatan: tebing seberang dicapai dengan sampan dari Pangkalan Perahu ke Pangkalan Perahu), masing-masing dengan bentuk muka bumi dan sumbernya. Tapak dipilih pada carta Malaysia yang dilukis seperti carta pelayaran abad ke-15: tuding pada satu tempat dan kadnya muncul.
+- **Sebelas tapak:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara, Batang Rajang, Gua Niah (tebing batu kapur dengan Gua Besar yang boleh dimasuki; kelawar keluar berpusu-pusu waktu senja), Sungai Kinabatangan (negeri sungai tanpa jambatan: tebing seberang dicapai dengan sampan dari Pangkalan Perahu ke Pangkalan Perahu), Tanah Tinggi Cameron (bukit teh bertingkat yang sentiasa berkabus), Pulau Redang (pulau kecil dikelilingi laut di keempat-empat sisi, berpasir putih dan berpokok kelapa), Tasik Chini (tasik teratai di tengah daratan) dan Lembah Bujang (dataran padi di kaki Gunung Jerai dengan runtuhan candi seribu tahun lebih tua daripada Melaka), masing-masing dengan bentuk muka bumi dan sumbernya. Tapak dipilih pada carta Malaysia yang dilukis seperti carta pelayaran abad ke-15: tuding pada satu tempat dan kadnya muncul.
+- **Dua cara bermain:** **Santai** ialah kampung anda sendiri mengikut rentak sendiri; tiada apa yang hilang. **Cabaran** ialah larian singkat dua atau tiga hari permainan, lebih sukar dan lebih pantas: lima cabaran, masing-masing di tapaknya sendiri dengan dugaannya (harimau setiap malam, ribut monsun, gunung yang lapar …) dan senarai tugas yang mesti disiapkan melawan matahari. Gangsa, perak atau emas mengikut masa anda; kemenangan memberi bangunan piala yang tidak boleh dibeli untuk kampung anda, dan pingat yang lebih baik memberinya rupa yang lebih indah. Menangi kelima-limanya untuk Astaka Juara. Larian ada simpanannya sendiri dan tidak menyentuh kampung anda. ([reka bentuk](docs/CABARAN.md))
 - **Lima kaum:** Melayu, Cina, India, Kadazan-Dusun dan Iban, masing-masing dengan rumah ibadat dan bangunan sendiri (masjid, tokong, kuil, tapak Kaamatan dan Gawai, rumah panjang, rumah kedai Baba Nyonya, rumah Chetti dan lain-lain).
 - **Pekerja yang kelihatan:** penduduk yang ditugaskan benar-benar bekerja — menanam padi, menebar jala, mendulang timah, menempa keris, menebar roti, menarik teh — dan menepuk lalat apabila kedai kehabisan bahan. Malam, mereka pulang tidur.
 - **Rantaian pengeluaran:** padi, cili, ikan dan daging dihantar ke gudang lalu ke warung untuk dimasak; timah menjadi keris; rempah menjadi ubat. Semuanya dipikul orang melalui jalan yang anda bina.
@@ -156,6 +161,7 @@ While the repository is private, the download links work only when signed in to 
 godot --path game                                    # run
 godot --headless --path game --script ../tools/test_models.gd    # check procedural meshes, variants and character rigs
 godot --headless --path game -- --fresh --bot=2400 --speed=20     # let the built-in auto-player play 40 game minutes
+godot --headless --path game -- --fresh --run=rimba --bot=2300 --speed=20   # the auto-player plays one short run (Cabaran)
 godot --path game -- --fresh --demo=city --t=0.3 --shot=/tmp/city.png --wait=8   # a picture of the test city (needs a display, e.g. xvfb-run)
 ```
 
@@ -168,6 +174,7 @@ game/
   scripts/
     main.gd  game.gd  data.gd  lang.gd          start-up, rules and save, numbers, the three languages
     save_file.gd                                the save on the device: written safely, with a backup
+    cabaran.gd  piala.gd  run_ui.gd            the short runs: five challenges, medals and trophy buildings, their screens (docs/CABARAN.md)
     agents.gd  life.gd  kin.gd  walk.gd         villagers, their routines, children and elders, follow and walk mode
     deeds.gd  bonds.gd  parley.gd  meet.gd      role play: what to do at each building, friends and errands, talks, the panel (docs/ROLEPLAY.md)
     hayat.gd                                    everybody's road through life: crossroads, what each way asks, what comes of keeping it or not; their years, how they end, and the telling of it
@@ -175,6 +182,7 @@ game/
     hazard.gd  rescue.gd                        the long rain, floods and lightning; who comes to help, the sampans
     glimmer.gd                                  the lights of the kampung on the water after dark, and where to sit and watch
     story.gd  talk.gd  book_ui.gd               chronicle, book, treasures, milestones, monsoons; what villagers say; their sheets
+    threads.gd  nights.gd  models_tale.gd       stories that follow from what has happened, evenings of the arts, what goes on after dinner; their props
     ui.gd  fest_ui.gd  tutor.gd  orders.gd      interface, calendar, first-minutes hints, orders
     models*.gd  props.gd  chars.gd  anims_*.gd  every building, prop, character and animation, made in code
     terrain.gd  look.gd  sky.gd  cam.gd  fx.gd  the five sites, ground, sky and weather, camera, effects
@@ -183,7 +191,7 @@ game/
   assets/audio   music and sounds (made by tools/make_audio.py)
   assets/fonts   interface font (a subset of LXGW WenKai, rebuilt by tools/make_font.py)
 cloud/           Cloudflare Worker for hosting the browser version with saves
-tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, test_saves.gd, test_weather.gd, test_boats.gd
+tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, test_saves.gd, test_cabaran.gd, test_weather.gd, test_boats.gd, test_places.gd
 ```
 
 ## Credits

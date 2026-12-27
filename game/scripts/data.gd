@@ -180,6 +180,13 @@ const B := {
 	"tiang_matahari": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 40, "emas": 60}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
 	"taman_batu": {"w": 2, "d": 2, "cat": "decor", "grp": "monument", "max": 1, "cost": {"emas": 120}, "unlock": 3, "beauty": 6.0, "lim": [-1, 1]},
 	"pentas_kecil": {"w": 2, "d": 2, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 80, "emas": 60}, "unlock": 3, "beauty": 5.0, "lim": [-1, 1]},
+	# ---- trophies: each is won in one short run (Cabaran.ALL names it), and stands in the player's own kampung ----
+	"rumah_api": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 60, "emas": 60}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"taman_rafflesia": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 20, "emas": 60}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"tugu_helang": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 20, "emas": 80}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"tugu_harimau": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 20, "emas": 80}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"tempayan_naga": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 60, "emas": 60}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"astaka_juara": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 80, "emas": 120}, "unlock": 1, "beauty": 12.0, "unique": true},
 }
 ## Where each community lays its dead to rest.
 const GRAVE_OF := {"melayu": "kubur", "cina": "kubur_cina", "india": "kubur_india", "kadazan": "kubur_kadazan", "iban": "kubur_iban"}
@@ -196,7 +203,8 @@ const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perig
 	"kedai_tuak",   # tavern
 	"bomba",
 	"kubur_india", "kubur_kadazan", "kubur_iban",
-	"pangkalan"]   # boats
+	"pangkalan",   # boats
+	"rumah_api", "taman_rafflesia", "tugu_helang", "tugu_harimau", "tempayan_naga", "astaka_juara"]   # trophies (Cabaran)
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]
@@ -252,7 +260,7 @@ const COMM_INFO := {
 	"iban": {"m": "iban", "f": "iban_f", "faith": "gawai", "leader": "lemambang", "sig": ["gawai", "rumah_panjang"], "tuak": true},
 }
 # The founding families of each place (Terrain.SITES ids). Old saves, and anywhere not listed, are Malay.
-const FOUNDERS := {"melaka": "melayu", "kinabalu": "kadazan", "langkawi": "melayu", "negara": "melayu", "rajang": "iban", "niah": "iban", "kinabatangan": "kadazan"}
+const FOUNDERS := {"melaka": "melayu", "kinabalu": "kadazan", "langkawi": "melayu", "negara": "melayu", "rajang": "iban", "niah": "iban", "kinabatangan": "kadazan", "cameron": "melayu", "redang": "melayu", "chini": "melayu", "bujang": "melayu"}
 const ARRIVE_TOAST := 45.0  # seconds between "a newcomer has arrived" messages (the first family of a community is always announced)
 
 # ---- what the places of worship do, per level [0, 1, 2, 3] ----
