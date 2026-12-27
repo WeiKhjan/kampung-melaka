@@ -8,7 +8,7 @@ void fragment() {
 	vec2 p = (UV - 0.5) * 2.0 * (half_size + soft);
 	vec2 q = abs(p) - (half_size - 0.25);
 	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-	float a = smoothstep(soft + 0.25, -0.15, d);
+	float a = 1.0 - smoothstep(-0.15, soft + 0.25, d);
 	ALBEDO = vec3(0.045, 0.05, 0.055);
 	ALPHA = a * a * mix(0.5, 0.3, night_glow);
 }

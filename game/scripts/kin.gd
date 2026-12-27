@@ -332,11 +332,8 @@ func _watch(u: Agents.Unit) -> bool:
 	s.who = [u]
 	s.at = PackedVector2Array([w[0]])
 	var f := int(rad_to_deg(float(w[1])))
-	var what: String = ["watch", "clap", "watch"][u.serial % 3] if u.age == 0 else "watch"
 	var sh := a.crowd.show(u.look)
-	if sh != null and sh.solemn:
-		what = "idle"
-	s.beats = [Life.chore(["%s 60 f%d" % [what, f]], 0)]
+	s.beats = [Life.chore(["%s 60 f%d" % ["idle" if sh != null and sh.solemn else "watch", f]], 0)]   # (what they do as they watch: see _run)
 	s.secs = randf_range(18.0, 30.0)
 	s.mid = w[0]
 	_send(s, Vector2.INF)
@@ -472,7 +469,14 @@ func _run(s: Scene, dt: float) -> void:
 			continue
 		var b: Life.Beat = s.beats[k]
 		u.anim = b.anim
-		if s.what == "chat" or s.what == "talk":
+		if s.what == "watch" and b.anim == "watch":
+			# children clap, laugh and wave by turns, each in their own time; the old look on and clap now and then
+			var turn := int((u.at + u.serial * 3.7) / 3.0) + u.serial
+			if u.age == 0:
+				u.anim = ["watch", "clap", "watch", "laugh", "watch", "wave"][turn % 6]
+			elif turn % 5 == 2:
+				u.anim = "clap"
+		elif s.what == "chat" or s.what == "talk":
 			u.anim = a.said(int(s.mid.x * 31.0 + s.mid.y * 17.0), k)
 		elif s.what == "school":
 			u.lift = 0.29

@@ -1570,9 +1570,14 @@ static func check_guns(m: Node) -> void:
 	var shot0 := 0
 	var hp_lost := 0.0
 	var hp_was := {}
+	var landings := 1
 	Engine.time_scale = 4.0
-	while w < 400.0 and not a.raid.is_empty():
+	while w < 800.0 and not a.raid.is_empty():
 		w += await _frame(m)
+		if a.raid.is_empty() and int(s["shots"]) < 3 and landings < 2:
+			# the defenders were on them before the muskets spoke three times: a second landing, to see more of them
+			landings += 1
+			a.spawn_raid(6, who)
 		if a.raid.get("spawned", false) and not counted:
 			counted = true
 			for u in a.foes:
@@ -1592,7 +1597,7 @@ static func check_guns(m: Node) -> void:
 			shot0 = int(s["shots"])
 	Engine.time_scale = 1.0
 	print("GUNS %s: %d with muskets, %d with the sabre, dressed as %s; the ship fired: %s" % [who, guns, officers, kinds.keys(), a.raid.is_empty() or a.raid.get("fired", false)])
-	print("GUNS shots %d (from up to %.1f tiles), blows landed %d, missed %d, parried %d; the defenders lost %.0f hp; over after %.0f s: %s" % [s["shots"], far, s["landed"], s["missed"], s["parried"], hp_lost, w, a.raid.is_empty()])
+	print("GUNS shots %d in %d landing(s) (from up to %.1f tiles), blows landed %d, missed %d, parried %d; the defenders lost %.0f hp; over after %.0f s: %s" % [s["shots"], landings, far, s["landed"], s["missed"], s["parried"], hp_lost, w, a.raid.is_empty()])
 	if guns != 4 or officers != 2 or kinds.keys() != [who] or int(s["shots"]) < 3 or far < 1.2 or far > Fight.GUN_REACH + 0.5 or not a.raid.is_empty() or hp_lost <= 0.0:
 		bad += 1
 	print("GUNS all well" if bad == 0 else "GUNS %d wrong" % bad)

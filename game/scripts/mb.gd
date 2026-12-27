@@ -22,6 +22,7 @@ const SONGKET := 15.0   # rich cloth with gold-thread motifs
 const PANDAN := 16.0    # fine two-tone woven mat
 const GLAZE := 17.0     # glossy glazed ceramic
 const FLAME := 18.0     # a free-standing flame: drawn like FIRE, and not drawn at all while the building's fire is out
+const SKIN := 19.0      # soft reflected light on faces, no painted grain
 const LEAF := 20.0  # routed to the double-sided surface
 
 class Buf:
@@ -103,7 +104,7 @@ static func ring(seg: int) -> PackedVector2Array:
 	return _rings[seg]
 
 ## What the shader needs to round the rim of a flat face: kind 1 = rectangle a x b, 2 = strip with rims at v = 0 and v = b,
-## 3 = disc of radius a. Stored below zero, so that glaze keeps the positive side (blue-and-white painting) for itself.
+## 3 = disc of radius a. Positive values are reserved for material-specific patterns.
 static func edge_code(kind: int, a: float, b: float) -> float:
 	var qa := int(sqrt(a / 8.0) * 2047.0 + 0.5) if a < 7.9 else EDGE_NONE
 	var qb := int(sqrt(b / 8.0) * 2047.0 + 0.5) if b < 7.9 else EDGE_NONE
@@ -460,7 +461,7 @@ func frond(length: float, wid: float, droop: float, x: float, y: float, z: float
 	var seg := 6 if broad else 4
 	var across: Array = [-0.5, -0.27, 0.0, 0.27, 0.5] if broad else [-0.5, 0.0, 0.5]
 	var row := across.size()
-	var m2 := Vector2(LEAF, 0)
+	var m2 := Vector2(LEAF, 1 if paddle else 0)
 	var i0 := b.v.size()
 	var tipc := col if tip.r < 0.0 else tip
 	for s in seg + 1:
@@ -473,7 +474,9 @@ func frond(length: float, wid: float, droop: float, x: float, y: float, z: float
 			var arch := 2.0 * px * px if broad else absf(px)
 			var p := Vector3(px * wid * taper, yy - arch * wid * taper * fold, tt * length)
 			b.v.append(t * p)
-			b.n.append((t.basis * Vector3(px * 0.6, 1.0, -droop * tt)).normalized())
+			# Follow the cross fold and the downward parabolic bend of the frond.
+			var slope := (4.0 * px if broad else signf(px)) * fold
+			b.n.append((t.basis * Vector3(slope, 1.0, 2.0 * droop * tt)).normalized())
 			b.c.append(Color(cc.r * (1.0 - absf(px) * 0.25), cc.g * (1.0 - absf(px) * 0.25), cc.b * (1.0 - absf(px) * 0.25), cc.a))
 			b.uv.append(Vector2(px, tt)); b.uv2.append(m2)
 	for s in seg:
@@ -514,14 +517,15 @@ func _shaded(col: Color, k: float) -> Color:
 
 ## Solid of revolution about the y axis. profile lists (radius, height) points from bottom to top.
 ## For jars, turned posts, finials, domes, lanterns, drums, tree trunks with a flare.
-func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color, mat := COL, seg := 10, rot := Vector3.ZERO, shade := 0.25) -> MB:
+## Set refine to false for a finished silhouette whose exact rings matter, such as the inside of a jar.
+func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color, mat := COL, seg := 10, rot := Vector3.ZERO, shade := 0.25, refine := true) -> MB:
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var m2 := Vector2(mat, 0)
 	var rmax := 0.0
 	for p in profile:
 		rmax = maxf(rmax, p.x)
-	if mat < LEAF and not (mat == TILE and seg < 9):
+	if refine and mat < LEAF and not (mat == TILE and seg < 9):
 		seg = many(rmax, seg)
 		if rmax > 0.03:
 			var flat := PackedVector3Array()

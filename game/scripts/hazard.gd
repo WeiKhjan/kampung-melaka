@@ -28,7 +28,7 @@ const SILT_DAYS := 2
 const FIRE_ODDS := 0.65         # storms in which lightning finds a roof
 const FIELDS := ["sawah", "ladang", "kebun"]
 const DRY := ["bomba", "perigi", "menara", "jalan", "istana"]   # never stopped by the water
-const NO_FIRE := ["jalan", "sawah", "ladang", "kebun", "kandang", "perigi", "pelita", "kelapa", "taman", "kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban", "istana", "bomba", "lombong", "jeti", "pelabuhan"]
+const NO_FIRE := ["jalan", "sawah", "ladang", "kebun", "kandang", "perigi", "pelita", "kelapa", "taman", "kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban", "istana", "bomba", "lombong", "jeti", "pelabuhan", "pangkalan"]
 
 class Fire:
 	var b: Game.Bld
@@ -56,6 +56,13 @@ var _rumble := 0.0
 var _wet_t := 0.0
 var _low := PackedFloat32Array()   # by tile: distance to open water, 99 where the ground is high or is water
 var _sheet: MeshInstance3D
+var _low_site := -1
+var _sheet_site := -1
+
+## How far the high water spreads at this place, against the usual: a land of many rivers lies a little higher above them,
+## or all of it would go under (Terrain "flood").
+static func _spread() -> float:
+	return float(Terrain.site().get("flood", 1.0))
 var _sheet_mat: ShaderMaterial
 var _told_flood := false
 var _tipped := false
@@ -157,7 +164,8 @@ func tick(dt: float) -> void:
 
 ## Distance from each tile to open water; 99 where the water never comes (high ground, the water itself).
 func _lows() -> PackedFloat32Array:
-	if _low.is_empty():
+	if _low.is_empty() or _low_site != Terrain.site_id:   # (another place has been settled since)
+		_low_site = Terrain.site_id
 		_low.resize(Terrain.N * Terrain.N)
 		for j in Terrain.N:
 			for i in Terrain.N:
@@ -165,7 +173,7 @@ func _lows() -> PackedFloat32Array:
 				var z := j + 0.5
 				var wd := Terrain.water_dist(x, z)
 				var dry := wd < 0.0 or Terrain.hill(x, z) > HIGH or g.terrain.tile(i, j) == Terrain.ROCK
-				_low[j * Terrain.N + i] = 99.0 if dry else wd
+				_low[j * Terrain.N + i] = 99.0 if dry else wd / _spread()
 	return _low
 
 ## How near the water a building's lowest corner stands (99: out of its reach for good).
@@ -264,7 +272,11 @@ func _wet() -> void:
 func _show() -> void:
 	if Agents.HEADLESS:
 		return
+	if _sheet != null and _sheet_site != Terrain.site_id:
+		_sheet.queue_free()
+		_sheet = null
 	if _sheet == null:
+		_sheet_site = Terrain.site_id
 		if level <= 0.0:
 			return
 		_sheet = MeshInstance3D.new()
@@ -323,6 +335,8 @@ func _sheet_mesh() -> ArrayMesh:
 			var near := false
 			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 				var wd := Terrain.water_dist(i + q.x, j + q.y)
+				if wd > 0.0:
+					wd /= _spread()
 				w.append(wd)
 				near = near or (wd < far and wd > -0.6)
 			if not near or Terrain.hill(i + 0.5, j + 0.5) > 0.4:

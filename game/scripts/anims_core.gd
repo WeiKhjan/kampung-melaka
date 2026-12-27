@@ -399,6 +399,9 @@ static func _rest(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
 	match r.rest:
 		"staff":   # leaning on the shaft
 			Anim.hand(p, R, Vector3(-0.152, 0.176, 0.055), ROOT, 0.25)
+			if r.own == "hoe":
+				# Angle the blade away from the face and the brim of the terendak.
+				p[J.ITEM_R] = Vector3(0.12, -0.55, 0.22)
 			p[J.HIPS].x -= 0.006
 			p[J.CHEST].z += 0.03
 		"cane":

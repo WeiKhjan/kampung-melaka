@@ -313,6 +313,7 @@ const BUILDING_SOUNDS := {
 	# ---- leisure, learning and trade added since ----
 	"wayang": {"shots": ["gong_small", "hand_drum", "hand_drum", "gong_small", "clapper"], "every": [1.6, 4.0], "when": "work"},
 	"ikan_bakar": {"shots": ["sizzle", "sizzle", "tap", "coin"], "every": [2.5, 6.0], "when": "work"},
+	"wakaf": {"loop": "amb_lap", "shots": ["chatter"], "every": [12.0, 28.0], "when": "day", "gain": 0.5},
 	"tukar": {"shots": ["coin", "tap", "tap"], "every": [2.5, 6.0], "when": "work"},
 	"akademi": {"shots": ["page", "abacus", "page", "drawer"], "every": [4.0, 9.0], "when": "work", "gain": 0.8},
 	"semaian": {"shots": ["hoe", "plant", "plant", "rustle"], "every": [3.0, 7.0], "when": "work"},
@@ -415,6 +416,8 @@ const SITE_MIX := [
 	{"sea": 1.0, "swell": 1.0, "river": 0.0, "stream": 0.0, "lap": 0.0, "jungle": 0.9, "wind": 0.1, "palms": 0.6, "bamboo": 0.0},
 	{"sea": 0.5, "swell": 0.6, "river": 1.0, "stream": 0.0, "lap": 0.25, "jungle": 1.3, "wind": 0.0, "palms": 0.0, "bamboo": 0.3},
 	{"sea": 0.5, "swell": 0.7, "river": 0.9, "stream": 0.0, "lap": 0.4, "jungle": 1.1, "wind": 0.0, "palms": 0.0, "bamboo": 0.3},
+	{"sea": 0.5, "swell": 0.6, "river": 0.45, "stream": 0.9, "lap": 0.0, "jungle": 1.3, "wind": 0.1, "palms": 0.0, "bamboo": 0.3},    # Gua Niah: a stream out of a cave
+	{"sea": 0.5, "swell": 0.6, "river": 0.8, "stream": 0.0, "lap": 0.7, "jungle": 1.2, "wind": 0.0, "palms": 0.1, "bamboo": 0.3},    # Sungai Kinabatangan
 ]
 ## How much the music gives way to each place bed at full weight (the rest: 0.3).
 const PLACE_LEAD := {"sea": 1.0, "swell": 1.0, "river": 1.0, "stream": 1.0, "fall": 1.0, "pond": 0.8, "forest": 0.9, "jungle": 0.6, "leaves": 0.5, "kampung": 0.4}
@@ -896,6 +899,9 @@ func auto_scene(focus: Vector3, _terrain: Object = null) -> void:
 	var wood := Terrain.forest(x, z, true)
 	var deep := smoothstep(1.5, 5.0, wood) * land
 	var edge := _near(maxf(-wood, 0.0), reach * 0.8) * (1.0 - 0.75 * deep) * land
+	var uncut := _jungle_near(x, z)   # the jungle a new kampung begins in, as much of it as still stands here
+	deep = maxf(deep, smoothstep(0.6, 0.95, uncut) * land)
+	edge = maxf(edge, smoothstep(0.1, 0.5, uncut) * (1.0 - 0.75 * deep) * land)
 	var grove := _near(maxf(-Terrain.grove(x, z), 0.0), reach * 0.6) * land
 	var high := smoothstep(0.4, 3.0, Terrain.hill(x, z))
 	# open country is what is left when nothing else is near
@@ -922,6 +928,23 @@ func auto_scene(focus: Vector3, _terrain: Object = null) -> void:
 	p["bamboo"] = float(p["jungle"]) * float(mix["bamboo"])
 	p["wind"] = minf(1.0, float(mix["wind"]) + 0.5 * high) * lerpf(0.6, 1.0, _close) * (1.0 - 0.6 * deep)   # under the canopy the air is still
 	_place = p
+
+## How much of the ground round a spot is still jungle (0..1), by the tiles as they are now: what has been cleared
+## sounds of open country.
+func _jungle_near(x: float, z: float) -> float:
+	var t: Terrain = game.get("terrain") if game != null else null
+	if t == null:
+		return 0.0
+	var n := 0
+	var of := 0
+	for dj in range(-3, 4):
+		for di in range(-3, 4):
+			if di * di + dj * dj > 10:
+				continue
+			of += 1
+			if t.tile(int(x) + di, int(z) + dj) == Terrain.JUNGLE:
+				n += 1
+	return float(n) / of
 
 ## The weights auto_scene found for the spot under the camera (0..1 each), and "kampung" for the houses round it.
 func place() -> Dictionary:

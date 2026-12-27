@@ -83,6 +83,7 @@ const B := {
 	"gudang": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 70}, "unlock": 1, "store": [0, 300, 650, 1200], "lim": [0, 1]},
 	"perigi": {"w": 1, "d": 1, "cat": "basic", "cost": {"kayu": 25, "emas": 10}, "unlock": 1, "workers": 1, "cycle": 10.0, "out": {"air": 12}, "enough": 200, "job": "petani_f", "lim": [0, 1]},   # tavern: draws water
 	"sawah": {"w": 3, "d": 3, "cat": "food", "cost": {"kayu": 20}, "unlock": 1, "workers": 2, "cycle": 16.0, "out": {"padi": 20}, "job": "petani", "lim": [1, 2]},
+	"pangkalan": {"w": 2, "d": 2, "cat": "basic", "max": 1, "cost": {"kayu": 30}, "unlock": 1, "water": true, "lim": [2, 1]},   # boats: a boat landing (see Game._lay_ferry)
 	"jeti": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 40}, "unlock": 1, "workers": 2, "cycle": 12.5, "out": {"ikan": 14}, "water": true, "job": "nelayan", "lim": [0, 1]},
 	"pemburu": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "job": "pemburu", "lim": [0, 1]},
 	"kandang": {"w": 2, "d": 2, "cat": "food", "cost": {"kayu": 60, "padi": 40}, "unlock": 2, "workers": 1, "cycle": 18.0, "out": {"daging": 11}, "job": "petani_f", "lim": [0, 1]},
@@ -185,6 +186,7 @@ const GRAVE_OF := {"melayu": "kubur", "cina": "kubur_cina", "india": "kubur_indi
 const GRAVES := ["kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban"]
 const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
 # (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
+const BOAT_SPEED := 1.6   # boats: a sampan between two landings, against a walk over open ground
 const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "tukar", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
 	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "wakaf", "ikan_bakar", "wayang", "tabib", "sekolah", "akademi", "balai", "pasar", "hospital",
 	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina",
@@ -193,7 +195,8 @@ const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perig
 	"tugu_kancil", "tugu_keris", "tugu_timah", "tugu_enggang", "singa_batu", "kolam_rangoli", "gong_besar", "pintu_gerbang", "tiang_matahari", "taman_batu", "pentas_kecil",
 	"kedai_tuak",   # tavern
 	"bomba",
-	"kubur_india", "kubur_kadazan", "kubur_iban"]
+	"kubur_india", "kubur_kadazan", "kubur_iban",
+	"pangkalan"]   # boats
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]
@@ -249,7 +252,7 @@ const COMM_INFO := {
 	"iban": {"m": "iban", "f": "iban_f", "faith": "gawai", "leader": "lemambang", "sig": ["gawai", "rumah_panjang"], "tuak": true},
 }
 # The founding families of each place (Terrain.SITES ids). Old saves, and anywhere not listed, are Malay.
-const FOUNDERS := {"melaka": "melayu", "kinabalu": "kadazan", "langkawi": "melayu", "negara": "melayu", "rajang": "iban"}
+const FOUNDERS := {"melaka": "melayu", "kinabalu": "kadazan", "langkawi": "melayu", "negara": "melayu", "rajang": "iban", "niah": "iban", "kinabatangan": "kadazan"}
 const ARRIVE_TOAST := 45.0  # seconds between "a newcomer has arrived" messages (the first family of a community is always announced)
 
 # ---- what the places of worship do, per level [0, 1, 2, 3] ----

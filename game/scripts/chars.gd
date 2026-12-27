@@ -397,9 +397,13 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 			hl.line(h, hl.uy(0.058, FRONT), FRONT, [Vector2(s * 0.029, 0.025), Vector2(s * 0.038, 0.013), Vector2(s * 0.0385, -0.002)], 0.0046, fold, 0.0045, 0.3)
 		# eye: white, dark iris, sparkle, upper lash line
 		hl.dot(h, ue, a, 0.0245, 0.0285, Color(0.98, 0.96, 0.92), 0.004, 9)
-		hl.dot(h, ue - 0.003, a - s * 0.02, 0.0195, 0.0255, Color(0.35, 0.18, 0.09), 0.0055, 9)
-		hl.dot(h, ue + 0.003, a - s * 0.02, 0.014, 0.019, Color(0.095, 0.054, 0.043), 0.0063, 12)
-		hl.dot(h, ue + 0.015, a - 0.045, 0.0075, 0.0085, Color.WHITE, 0.0076, 7)
+		var iris := h.solid.v.size()
+		hl.dot(h, ue - 0.003, a - s * 0.02, 0.0205, 0.026, Color(0.32, 0.15, 0.065), 0.0055, 9)
+		# Amber below, shaded by the upper lid. The colour travels with the eye.
+		for i in range(iris + 1, h.solid.v.size()):
+			h.solid.c[i] = Color(0.53, 0.265, 0.10).lerp(INK, smoothstep(-0.026, 0.012, h.solid.uv[i].y))
+		hl.dot(h, ue + 0.003, a - s * 0.02, 0.0145, 0.0185, Color(0.08, 0.045, 0.04), 0.0064, 12)
+		hl.dot(h, ue + 0.022, a - 0.049, 0.0075, 0.008, Color.WHITE, 0.0079, 7)
 		hl.dot(h, ue - 0.041, a + 0.047, 0.003, 0.0035, Color(0.96, 0.79, 0.54), 0.0075, 6)
 		var lash: Array = [Vector2(-0.0235, 0.0185), Vector2(-0.014, 0.0268), Vector2(0.0, 0.0302), Vector2(0.0145, 0.0268), Vector2(0.0275, 0.0145)]
 		if lips:
@@ -408,12 +412,12 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 			lash = _mirrored(lash)
 		hl.line(h, ue, a, lash, 0.0085, INK, 0.0065, 0.5)
 		# brow: the end by the nose drawn down on fighters, a soft arch on everybody else
-		var stern := 0.0045 if cs.get("rest", "") in ["proud", "ready"] else -0.0025
+		var stern := 0.003 if cs.get("rest", "") in ["proud", "ready"] else -0.006
 		var i0 := h.solid.v.size()
 		var brow: Array = [Vector2(-0.0235, 0.0445 - stern), Vector2(-0.01, 0.0475 - stern * 0.4), Vector2(0.006, 0.049 + stern * 0.3), Vector2(0.0265, 0.0435 + stern * 0.6)]
 		if s < 0.0:
 			brow = _mirrored(brow)
-		hl.line(h, ue, a, brow, 0.007 if lips else (0.0135 if old else 0.011), hair, 0.0045, 0.5)
+		hl.line(h, ue, a, brow, 0.007 if lips else (0.0135 if old else 0.010), hair, 0.005, 0.3)
 		_rigid(h, i0, Anim.B.BROW_L if s > 0.0 else Anim.B.BROW_R)
 		if kind != "lanun" or s > 0.0:   # (the eye patch never blinks)
 			# eyelid with its lashes, folded away under the brow until it closes
@@ -429,12 +433,12 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 			_rigid(h, i0, Anim.B.LID)
 		# Fade the cheek colour into the surrounding skin.
 		i0 = h.solid.v.size()
-		hl.dot(h, hl.uy(0.079, FRONT), FRONT + s * 0.66, 0.0235, 0.0145, skin.lerp(Color(1.0, 0.36, 0.32), 0.55 if skin.r > 0.75 else 0.32), 0.0045, 8)
+		hl.dot(h, hl.uy(0.078, FRONT), FRONT + s * 0.66, 0.029, 0.0175, skin.lerp(Color(0.98, 0.27, 0.22), 0.49 if skin.r > 0.75 else 0.32), 0.0045, 8, MB.SKIN)
 		for i in range(i0 + 1, h.solid.v.size()):
-			h.solid.c[i] = skin
+			h.solid.c[i] = skin.darkened(0.08)
 	# nose, mouth
 	var nz := hl.at(hl.uy(0.086, FRONT), FRONT)
-	_ball(h, 0.0125, 0, nz.y, nz.z, skin.lerp(Color(0.85, 0.4, 0.3), 0.12), MB.COL, Vector3(1.1, 0.8, 0.8), 6, 4, 0.0, 0, 0.1)
+	_ball(h, 0.0125, 0, nz.y, nz.z, skin.lerp(Color(0.85, 0.4, 0.3), 0.12), MB.SKIN, Vector3(1.1, 0.8, 0.8), 6, 4, 0.0, 0, 0.1)
 	var um := hl.uy(0.058, FRONT)
 	var lipc := Color(0.82, 0.2, 0.24) if lips else Color(0.5, 0.17, 0.14)
 	var dark := Color(0.36, 0.08, 0.09)
@@ -481,7 +485,7 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 
 static func _ears(h: MB, skin: Color, ring := false) -> void:
 	for s: float in [-1.0, 1.0]:
-		_ball(h, 0.026, s * 0.15, 0.096, -0.006, skin, MB.COL, Vector3(0.5, 1.0, 0.8), 6, 4, 0.0, 0, 0.15)
+		_ball(h, 0.026, s * 0.15, 0.096, -0.006, skin, MB.SKIN, Vector3(0.5, 1.0, 0.8), 6, 4, 0.0, 0, 0.15)
 		if ring:
 			_ball(h, 0.0095, s * 0.158, 0.066, 0.0, GOLD, MB.GOLD, Vector3.ONE, 5, 3)
 
@@ -1192,7 +1196,7 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 	w.add(b, ON_BODY)
 	var h := MB.new()
 	var hl := _head_loft()
-	hl.skin(h, 14, 8, skin, MB.COL, Color(-1, 0, 0), 0.0, hl.uy(0.21), 0.16)   # hair or a hat closes the crown
+	hl.skin(h, 14, 8, skin, MB.SKIN, Color(-1, 0, 0), 0.0, hl.uy(0.21), 0.16)   # hair or a hat closes the crown
 	_face(h, hl, cs, skin, kind if age > 0 else "")
 	if folk:
 		_folk_face(h, hl, cs, kind if age > 0 or kind == "india_f" else "", variant)
@@ -1645,7 +1649,7 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 			if variant == 1:   # combed hair with a side parting
 				_hair(h, hl, 0.178, 0.045, _hc, 0.014)
 				_strands(h, hl, 0.212, 0.0175)
-				_limb(h, [Vector3(-0.05, 0.215, 0.098), Vector3(0.02, 0.226, 0.108), Vector3(0.085, 0.208, 0.09)], [0.01, 0.024, 0.008], _hc, MB.COL, 6)
+				hl.line(h, hl.uy(0.207, FRONT), FRONT, [Vector2(-0.068, -0.017), Vector2(-0.024, 0.002), Vector2(0.01, 0.009), Vector2(0.078, -0.002)], 0.024, _hc.lightened(0.055), 0.019, 0.12)
 			else:
 				_hair(h, hl, 0.178, 0.045, _hc, 0.012, true)
 				_wrap(h, hl, cloth if variant == 2 else Color(0.98, 0.95, 0.88), 3 if variant == 2 else 2, MB.COL)
@@ -2304,6 +2308,7 @@ class Beast extends RefCounted:
 	var kind := ""
 	var head: MeshInstance3D
 	var tail: MeshInstance3D
+	var phase := 0.0   # integrated stride angle, independent of how long the world has run
 	var mv := 0.0      # smoothed speed
 	var last := -1.0
 
@@ -2313,7 +2318,13 @@ static func _eyes(h: MB, l: Loft, u: float, a: float, r: float, iris := Color(0.
 		var aa := PI * 0.5 + s * a
 		if white.r >= 0.0:
 			l.dot(h, u, aa, r * 1.3, r * 1.25, white, 0.004, 8)
+		var pupil := h.solid.v.size()
 		l.dot(h, u, aa, r, r * 1.1, iris, 0.006, 8, MB.GLAZE, r * 0.25)
+		# Amber at the lower edge, in head space even when the animal grazes.
+		var center := h.solid.v[pupil].y
+		for i in range(pupil + 1, h.solid.v.size()):
+			var lower := smoothstep(0.0, r, center - h.solid.v[i].y)
+			h.solid.c[i] = iris.lerp(Color(0.53, 0.26, 0.085), lower)
 		l.dot(h, u - r * 0.8, aa - s * 0.12, r * 0.32, r * 0.32, Color.WHITE, 0.008 + r * 0.2, 5)
 
 ## Darkens the hide along the back, fading out down the flanks (w: how far from the spine it reaches).
@@ -2346,10 +2357,13 @@ static func _animal_meshes(kind: String) -> Dictionary:
 			var pale := MB.C("fff0d6")
 			var bl := Loft.new([[0.285, -0.3, 0.004, 0.004], [0.275, -0.285, 0.062, 0.062], [0.262, -0.225, 0.107, 0.105], [0.252, -0.1, 0.104, 0.1], [0.256, 0.03, 0.112, 0.108], [0.268, 0.14, 0.123, 0.122], [0.282, 0.22, 0.1, 0.1], [0.29, 0.265, 0.05, 0.05], [0.29, 0.275, 0.004, 0.004]])
 			bl.skin(b, 12, 10, fur, MB.COL, pale)
+			_saddle(b, 0.12, MB.C("ce601b"))
 			for j in 9:   # flank stripes, forked in pairs from the spine down
-				var u := 0.16 + j * 0.077
+				var u := 0.16 + j * 0.077 + 0.009 * sin(j * 2.4)
+				var slant := 0.042 * cos(j * 2.5)
 				for s: float in [-1.0, 1.0]:
-					bl.band(b, u, PI * 0.5 + s * 0.05, PI * 0.5 + s * (1.55 + 0.25 * (j % 2)), 0.026 if j % 2 == 0 else 0.019, INK, 0.0045, 0.12, MB.COL, 4, 0.035)
+					var reach := 1.56 + 0.29 * sin(j * 2.1 + s * 0.6)
+					bl.band(b, u, PI * 0.5 + s * 0.05, PI * 0.5 + s * reach, 0.026 if j % 2 == 0 else 0.019, INK, 0.0045, 0.12, MB.COL, 4, slant)
 			for s: float in [-1.0, 1.0]:   # haunch and shoulder muscle
 				_ball(b, 0.076, s * 0.066, 0.232, -0.19, fur, MB.COL, Vector3(0.72, 1.15, 1.05), 7, 5)
 				_ball(b, 0.073, s * 0.074, 0.24, 0.16, fur, MB.COL, Vector3(0.72, 1.15, 0.95), 7, 5)
@@ -2392,12 +2406,14 @@ static func _animal_meshes(kind: String) -> Dictionary:
 			var pale := MB.C("f8e4c2")
 			var bl := Loft.new([[0.3, -0.225, 0.003, 0.003], [0.292, -0.212, 0.045, 0.048], [0.272, -0.15, 0.083, 0.086], [0.26, -0.04, 0.083, 0.082], [0.262, 0.06, 0.084, 0.086], [0.278, 0.14, 0.074, 0.082], [0.302, 0.19, 0.05, 0.055], [0.312, 0.205, 0.004, 0.004]])
 			bl.skin(b, 12, 10, fur, MB.COL, pale)
-			_saddle(b, 0.085, fur.darkened(0.45))
+			_saddle(b, 0.085, MB.C("884224"))
 			for s: float in [-1.0, 1.0]:
 				_ball(b, 0.058, s * 0.045, 0.248, -0.14, fur, MB.COL, Vector3(0.75, 1.15, 1.05), 8, 5)
 				_ball(b, 0.05, s * 0.05, 0.248, 0.122, fur, MB.COL, Vector3(0.7, 1.15, 0.95), 8, 5)
 				for j in 11:   # rows of cream spots
-					bl.dot(b, 0.24 + (j % 6) * 0.083 + (0.04 if j > 5 else 0.0), PI * 0.5 + s * (0.42 if j < 6 else 0.88), 0.0115, 0.0125, Color(1.0, 0.94, 0.8), 0.005, 6)
+					var spot := 0.010 + 0.0025 * sin(j * 4.3 + s)
+					var angle := (0.42 if j < 6 else 0.88) + 0.085 * cos(j * 2.7 + s)
+					bl.dot(b, 0.24 + (j % 6) * 0.083 + (0.04 if j > 5 else 0.0), PI * 0.5 + s * angle, spot, spot * 1.2, Color(1.0, 0.94, 0.8), 0.005, 6)
 			bl.dot(b, 0.09, PI * 0.5, 0.036, 0.026, pale, 0.004, 8)
 			var nl := Loft.new([[-0.105, -0.085, 0.012, 0.014], [-0.06, -0.04, 0.049, 0.056], [0.0, 0.0, 0.05, 0.056], [0.06, 0.03, 0.04, 0.045], [0.11, 0.045, 0.036, 0.04]])
 			nl.skin(h, 9, 5, fur, MB.COL, pale)
@@ -2448,7 +2464,7 @@ static func _animal_meshes(kind: String) -> Dictionary:
 			var pale := MB.C("9a8f98")
 			var bl := Loft.new([[0.3, -0.285, 0.004, 0.004], [0.29, -0.27, 0.07, 0.072], [0.272, -0.2, 0.127, 0.122], [0.254, -0.06, 0.142, 0.13], [0.258, 0.06, 0.138, 0.13], [0.278, 0.16, 0.12, 0.122], [0.3, 0.225, 0.082, 0.085], [0.31, 0.255, 0.004, 0.004]])
 			bl.skin(b, 14, 10, hide, MB.COL, pale)
-			_saddle(b, 0.17, hide.darkened(0.4))
+			_saddle(b, 0.17, MB.C("40383a"))
 			for s: float in [-1.0, 1.0]:
 				_ball(b, 0.082, s * 0.078, 0.232, -0.18, hide, MB.COL, Vector3(0.7, 1.12, 1.0), 9, 6)
 				_ball(b, 0.078, s * 0.082, 0.238, 0.165, hide, MB.COL, Vector3(0.7, 1.15, 0.92), 9, 6)
@@ -2521,12 +2537,23 @@ static func make_animal(kind: String) -> Node3D:
 static func pose_animal(n: Node3D, moving: float, t: float) -> void:
 	var bs: Beast = n.get_meta("beast")
 	var sp: Dictionary = ANIMALS[bs.kind]
-	var dt := clampf(t - bs.last, 0.0, 0.2) if bs.last >= 0.0 else 1.0
+	# Integrate cadence rather than multiplying the current speed by the
+	# entire clock. The exact exponential keeps the same gait at 30/60/120 Hz.
+	var base := 13.0 if bs.kind == "ayam" else 7.0
+	if bs.last < 0.0 or t < bs.last or t - bs.last > 0.5:
+		bs.mv = moving
+		bs.phase = fposmod(t * (base + minf(moving, 3.0) * 3.0), TAU)
+	else:
+		var dt := t - bs.last
+		var decay := exp(-7.0 * dt)
+		var speed := minf(moving, 3.0)
+		var distance := speed * dt + (minf(bs.mv, 3.0) - speed) * (1.0 - decay) / 7.0
+		bs.phase = fposmod(bs.phase + base * dt + 3.0 * distance, TAU)
+		bs.mv = lerpf(moving, bs.mv, decay)
 	bs.last = t
-	bs.mv = lerpf(bs.mv, moving, minf(1.0, dt * 7.0))
 	var go := minf(1.0, bs.mv * 1.4)
 	var gallop := smoothstep(1.3, 2.2, bs.mv) if bs.kind != "ayam" else 0.0
-	var ph := t * ((7.0 if bs.kind != "ayam" else 13.0) + minf(bs.mv, 3.0) * 3.0)
+	var ph := bs.phase
 	var legs := n.get_child_count() - 3
 	var hip: float = sp["legs"]
 	var step: float = float(sp["step"]) * (1.0 + gallop * 0.45)
