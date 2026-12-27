@@ -108,7 +108,8 @@ func _lamps_step(dt: float) -> void:
 			continue
 		_lamp_left[k] -= dt
 		var t := maxf(0.0, _lamp_left[k] / _lamp_secs[k])
-		_lamps[k].light_energy = _lamp_peak[k] * t * t
+		# a shell stays bright while its stars spread, then dies away with them; a cracker is only a flicker
+		_lamps[k].light_energy = _lamp_peak[k] * (smoothstep(0.0, 0.65, t) if k < LAMPS else t * t)
 		_lamps[k].visible = t > 0.0
 
 ## Red paper on the ground under a string of crackers that has burnt out. It lies there for the rest of the feast.
@@ -328,7 +329,7 @@ func _burst(at: Vector3, pal: Array, kind: int, late: float) -> void:
 		f.mat.set_shader_parameter(q[0], q[1])
 	_open.append(f)
 	bang.emit(at, true)
-	glow(at + Vector3(0, -0.4, 0), c0 if kind != WILLOW else c1, 3.4 if not low else 2.6, 15.0, 1.5)
+	glow(at + Vector3(0, -0.4, 0), c0 if kind != WILLOW else c1, 2.5 if not low else 2.1, 16.0, minf(2.0, float(form[0]) * 0.8))
 
 func _street_room() -> bool:
 	return _street.size() < (STREET_CAP_LOW if low else STREET_CAP)
