@@ -147,6 +147,7 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsWork.install(),
 	func() -> void: AnimsFest.install(),
 	func() -> void: AnimsLife.install(),
+	func() -> void: AnimsTavern.install(),   # tavern
 ]
 
 static var ANIMS := {}      # name -> spec
@@ -823,6 +824,8 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 				3:
 					var qq := qg * qn
 					xf = Transform3D(Basis(qq * lr), cg + qg * (P_NECK - P_WAIST) + qq * (Vector3(0, (r.head_top - P_NECK.y) * r.head_s, -0.006) + lp))
+					if r.ids[3] == "tipsy_cheeks":   # tavern: on the face, not on the crown
+						xf.origin = cg + qg * (P_NECK - P_WAIST)
 				4:
 					xf = Transform3D(Basis(qg * lr), cg + qg * (Vector3(0, 0.23, -0.085) - P_WAIST + lp))
 				5:

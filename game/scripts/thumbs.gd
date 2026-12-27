@@ -24,7 +24,7 @@ const BUILDING_FILL := 0.9   # share of its cell a building fills
 const ICON_FILL := 0.84
 const PEOPLE_FILL := 0.9     # villagers and warriors
 const HERO_FILL := 0.95      # hero portraits (raise or lower to taste)
-const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit"]
+const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit", "air"]
 const SHIPS := ["junk", "dhow"]
 
 var tex := {}                # key -> AtlasTexture (its atlas is the placeholder until the picture is ready)
@@ -188,14 +188,21 @@ func _make(key: String) -> Array:
 		box.size = Vector3(0.8, 0.6, 0.8)
 		mi.mesh = box
 		mi.position.y = 0.3
+	if parts[0] == "kedai_tuak":   # tavern: the house under its board
+		var sg := TavernSign.make(parts[1])
+		mi.add_child(sg)
+		var pts := PackedVector3Array()
+		for q: Vector2 in [Vector2(-1.05, 0.6), Vector2(1.05, 0.6)]:
+			pts.append(sg.transform * Vector3(q.x, q.y, 0))
+		return _fit(key, mi, BUILDING_FILL, 1.2, pts)
 	return _fit(key, mi, BUILDING_FILL)
 
 ## Scale and centre a model so that it exactly fills its cell as the camera sees it.
-func _fit(key: String, mi: MeshInstance3D, fill: float, min_span := 1.2) -> Array:
+func _fit(key: String, mi: MeshInstance3D, fill: float, min_span := 1.2, more := PackedVector3Array()) -> Array:
 	var basis := Basis.looking_at(-CamRig.DIR.normalized(), Vector3.UP)
 	var lo := Vector2(1e9, 1e9)
 	var hi := Vector2(-1e9, -1e9)
-	for c in _mesh_points(mi.mesh):
+	for c in _mesh_points(mi.mesh) + more:
 		var q := Vector2(c.dot(basis.x), c.dot(basis.y))
 		lo = lo.min(q)
 		hi = hi.max(q)
@@ -485,6 +492,10 @@ func _icon_mesh(key: String) -> Mesh:
 				b.cyl(0.075, 0.075, 0.022, -0.36 + k * 0.07, 0.035 + k * 0.012, 0.2 - k * 0.07, Color(0.72, 0.87, 0.55), MB.COL, 10, Vector3(0.25, 0, 0.3))
 			for k in 4:
 				b.box(0.13, 0.02, 0.03, 0.3 + (k % 2) * 0.05, 0.04 + k * 0.012, -0.2 + k * 0.035, Color(0.72, 0.52, 0.3), MB.COL, Vector3(0, k * 0.9, 0))
+		"air":   # tavern: one bright drop over a full bowl
+			b.lathe(PackedVector2Array([Vector2(0.14, 0), Vector2(0.32, 0.08), Vector2(0.4, 0.2), Vector2(0.36, 0.2)]), 0, 0, 0, Color(0.8, 0.45, 0.28), MB.COL, 18)
+			b.cyl(0.37, 0.37, 0.02, 0, 0.17, 0, Color(0.3, 0.7, 0.95), MB.GLAZE, 18)
+			b.lathe(PackedVector2Array([Vector2(0.0, 0), Vector2(0.13, 0.03), Vector2(0.215, 0.13), Vector2(0.2, 0.26), Vector2(0.11, 0.42), Vector2(0.04, 0.56), Vector2(0.0, 0.64)]), 0, 0.2, 0, Color(0.16, 0.55, 0.95), MB.GLAZE, 18)
 		"tuak":
 			# a jar of rice wine with its cloth cover, and a bamboo cup
 			var clay := Color(0.55, 0.33, 0.2)

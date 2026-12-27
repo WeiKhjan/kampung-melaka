@@ -263,6 +263,7 @@ const BUILDING_SOUNDS := {
 	"tabib": {"loop": ["amb_bubble", "amb_murmur"], "shots": ["mortar", "pour_water"], "every": [6.0, 12.0], "when": "work", "gain": 0.6, "idle": IDLE},
 	"hospital": {"loop": "amb_trickle", "shots": ["cloth", "cough", "footsteps", "pour_water"], "every": [7.0, 15.0], "when": "always", "gain": 0.45},
 	"sekolah": {"loop": "amb_recite", "shots": ["children_laugh", "hand_drum", "top_spin"], "every": [5.0, 11.0], "when": "work", "gain": 0.9},
+	"kedai_tuak": {"loop": "amb_murmur", "shots": ["cup", "cup", "pour_water", "laugh", "laugh"], "every": [3.0, 7.0], "when": "work", "gain": 0.7, "idle": IDLE},   # tavern
 	"warung": {"loop": "amb_feast", "shots": ["sizzle", "sizzle", "roti_slap", "pour_tea", "cup", "cup", "laugh"], "every": [2.0, 5.0], "when": "work", "gain": 0.8, "idle": IDLE},
 	"pasar": {"loop": "amb_crowd", "shots": ["vendor_call", "vendor_call", "sizzle", "coin_count", "laugh"], "every": [2.5, 6.0], "when": "evening"},
 	"kubur": {"loop": "amb_wind", "shots": ["bird_lone"], "every": [16.0, 36.0], "when": "day", "gain": 0.45, "night": {"loop": "amb_wind", "gain": 0.35}},

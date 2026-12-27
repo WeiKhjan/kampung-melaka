@@ -57,6 +57,7 @@ static func run(m: Node, kind: String) -> void:
 	elif kind in ["city", "raid", "tiger", "ship"]:
 		lv = 3
 	rich(g, 600.0 if kind == "start" else 9000.0)
+	g.res["air"] = 60.0   # tavern: so that the wells have work
 	if kind != "start":
 		var ist := g.find("istana")
 		ist.lvl = 2 if kind == "town" else 5
@@ -74,6 +75,9 @@ static func run(m: Node, kind: String) -> void:
 		if kind != "town":
 			town = ["balai", "pasar", "warung", "ladang", "hospital", "tabib", "sekolah", "masjid", "tokong", "kuil", "kaamatan", "gawai", "kubur", "kubur_cina", "rumah_panjang",
 				"tukang", "sinseh", "lihing", "chetti"]
+		town.insert(2, "kedai_tuak")   # tavern
+		if kind != "town":
+			town.insert(3, "perigi")
 		airy = m.arg("airy") != "0"   # a lane and a strip of garden round each of them, as long as such ground is left
 		gap = 2
 		for id: String in town:
@@ -674,12 +678,14 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 		rest.erase("kebun")
 		rest.push_front("kebun")
 	# one pair of hands first at each of the shops and services, so that every one of them is open
-	var first := ["balak", "ladang", "warung", "tabib", "sekolah", "lombong", "tukang", "kebun", "sinseh", "lihing", "hospital", "pasar", "kedai", "chetti"]
+	var first := ["balak", "perigi", "ladang", "warung", "tabib", "sekolah", "lombong", "tukang", "kebun", "sinseh", "lihing", "hospital", "pasar", "kedai", "chetti", "kedai_tuak"]
 	if saving:
 		first.erase("kedai")
 		first.erase("sinseh")
 	for id: String in first:
 		for b in g.blds:
+			if id == "perigi" and (float(g.res["air"]) >= 100.0 or g.count("warung") + g.count("lihing") + g.count("sinseh") + g.count("tukang") + g.count("kedai") == 0):
+				continue   # tavern: nobody needs the water just now
 			if b.id == id and avail > 0 and int(give.get(b, 0)) < mini(1, b.slots):
 				give[b] = 1
 				avail -= 1
@@ -755,7 +761,7 @@ static func cheer(g: Game) -> void:
 			faiths.append(D.COMM_INFO[c]["faith"])
 	faiths.append("kubur")
 	var answer := {"food": ["ladang", "warung", "kandang", "jeti"], "health": ["tabib", "hospital", "sinseh"], "faith": faiths, "learn": ["sekolah"],
-		"fun": ["balai", "pasar", "warung", "lihing", "taman"], "safety": ["gelanggang", "tukang", "menara"]}
+		"fun": ["balai", "pasar", "warung", "lihing", "kedai_tuak", "taman"], "safety": ["gelanggang", "tukang", "menara"]}
 	for n: String in order:
 		if float(g.needs.get(n, 0.0)) > 0.9:
 			break
@@ -848,6 +854,17 @@ static func bot(m: Node, dt: float) -> void:
 			g.sky.t = 0.06   # a new kampung begins in the morning, as it does for a player (Game.reset_game)
 		airy = land >= AIRY_LAND if m.arg("airy") == "" else m.arg("airy") == "1"
 	if m.arg("log") != "" and bot_t >= log_next:   # --log=<secs>: a line of figures every so often, for comparing settings
+		var dry := 0   # tavern: shops with hands but without water, out of all of them that are open
+		var shops := 0
+		var hands := 0
+		for b in g.blds:
+			if b.id == "perigi":
+				hands += b.workers
+			if b.workers > 0 and D.B[b.id].get("in", {}).has("air"):
+				shops += 1
+				if "air" in g.missing(b):
+					dry += 1
+		print("  water %d  wells %d  drawers %d  shops %d  dry %d" % [int(g.res["air"]), g.count("perigi"), hands, shops, dry])
 		log_next += float(m.arg("log"))
 		print(figures(g))
 	if g.quest_ok:
@@ -1006,6 +1023,10 @@ static func bot(m: Node, dt: float) -> void:
 		for c: String in D.COMM:
 			if int(g.comm.get(c, 0)) > 0:
 				wish.append(D.COMM_INFO[c]["faith"])
+	if float(g.res["air"]) < 12.0 and (g.count("perigi") == 0 or g.thirsty() > 5):   # tavern: water for the shops
+		try_build(g, "perigi")
+	if c2 and g.count("lihing") > 0 and g.hosts() >= 4:
+		wish.append("kedai_tuak")
 	if g.pop >= 12 and not hungry_soon:
 		for id: String in wish:
 			# (in the second chapter a new shop need not wait for idle hands: plan_jobs gives every shop its first pair)

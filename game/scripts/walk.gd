@@ -437,6 +437,8 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	if u.age != 1:
 		goal *= 0.8 if u.age == 2 else 0.9
 	goal *= sqrt(g.speed_at(u.pos))
+	if u.tipsy > 0:
+		goal *= Agents.TIPSY_PACE   # tavern
 	u.vel = move_toward(u.vel, goal, dt * (3.4 if goal > u.vel else 5.5))
 	if want > 0.12:
 		_way = way.normalized()
@@ -461,6 +463,8 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 			break
 	if not done:
 		u.vel = 0.0
+	if u.tipsy > 0 and done:   # tavern: the ground sways a little
+		_way = _way.rotated(sin(a.clock * 2.3) * dt * 0.9)
 	u.anim = "walk" if u.vel > 0.55 and done else ("stroll" if done else "idle")
 
 func _tile_ok(q: Vector2) -> bool:
@@ -527,12 +531,21 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 		u.seat = _seat[3]
 	match act:
 		"sit":
-			u.anim = ["idle", "look_up", "idle", "listen" if _near_person() != null else "idle"][int(act_t / 6.0) % 4]
+			u.anim = "merry" if u.tipsy > 0 and _at_tavern() else ["idle", "look_up", "idle", "listen" if _near_person() != null else "idle"][int(act_t / 6.0) % 4]
 		"eat":
 			u.anim = "eat"
 			if act_t > 14.0:
 				act = "sit"
 				act_t = 1.0
+		"tuak":   # tavern
+			u.anim = "drink" if int(act_t / 6.0) % 2 == 0 else "tuak_toast"
+			if act_t > 6.0:
+				u.tipsy = maxi(u.tipsy, u.cups)
+			if act_t > 15.0:
+				u.hold = ""
+				act = "sit"
+				act_t = 1.0
+				_acts_key = "-"
 		"join":
 			u.song = true
 			u.anim = "dance_free"
@@ -580,6 +593,8 @@ func _near_seat() -> Array:
 	for b in g.blds:
 		if who.pos.distance_squared_to(Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)) > 12.0:
 			continue
+		if D.B[b.id].has("pour") and not D.COMM_INFO[who.comm]["tuak"]:
+			continue   # tavern: no seat (and so no cup) for those who do not drink
 		var l := a._spots(b)
 		for k in l.size():
 			var s: Array = l[k]
@@ -627,9 +642,16 @@ func _do(what: String) -> void:
 				_seat = s
 				act = "sit"
 				act_t = 0.0
+				u.cups = 0
 		"eat":
 			if u.visit != null and g.serve(u.visit, u.comm, u.node.position + Vector3(0, 1, 0)) != "":
 				act = "eat"
+				act_t = 0.0
+		"tuak":   # tavern
+			if _at_tavern() and g.serve(u.visit, u.comm, u.node.position + Vector3(0, 1, 0)) != "":
+				u.cups += 1
+				u.hold = "tuak_cup"
+				act = "tuak"
 				act_t = 0.0
 		"stand":
 			_rise()
@@ -651,6 +673,13 @@ func _do(what: String) -> void:
 				act_t = 0.0
 	_acts_key = "-"
 
+## Sitting at a tavern, as somebody who drinks; and is there a cup to be had?  # tavern
+func _at_tavern() -> bool:
+	return who != null and who.visit != null and D.B[who.visit.id].has("pour") and D.COMM_INFO[who.comm]["tuak"]
+
+func u_can_drink() -> bool:
+	return _at_tavern() and who.age > 0 and who.tipsy < D.CUPS_MAX and who.visit.active > 0 and g.stock_of(who.visit, "tuak") >= 1.0
+
 func _actions() -> void:
 	var l: Array = []
 	if act == "":
@@ -665,6 +694,8 @@ func _actions() -> void:
 	else:
 		if act == "sit" and _seat.size() > 6 and _seat[6] and (_seat[4] as Game.Bld).active > 0 and (g.stock_of(_seat[4], "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0):
 			l.append(["eat", "food"])
+		if act == "sit" and u_can_drink():   # tavern
+			l.append(["tuak", "tuak"])   # (the glyph is a cup)
 		if act != "pet":
 			l.append(["stand", "up"])
 	var key := str(l) + str(L.lang)

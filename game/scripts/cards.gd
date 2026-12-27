@@ -299,6 +299,20 @@ const CARDS := {
 			"Lihing ialah arak beras orang Kadazan-Dusun, dibuat dengan menggaul pulut kukus bersama ragi buatan sendiri lalu diperam di dalam tajau selama beberapa minggu. Warnanya keemasan, rasanya manis sedikit masam. Lihing diminum ketika menuai, dihidangkan kepada tetamu, dan dicampur ke dalam sup ayam untuk ibu yang baru bersalin.",
 		],
 	},
+	"kedai_tuak": {
+		"group": "building",
+		"title": ["酒肆", "The Tavern", "Kedai Tuak"],
+		"body": [
+			"米酒（tuak）是婆罗洲许多民族自酿的酒，棕榈花序割取的汁液发酵后也能成酒；蒸馏过的烈酒叫亚力（arak）。满剌加是各国商人往来的港口，十五、十六世纪的中国和葡萄牙记载都提到当地有酒买卖。穆斯林依教规不饮酒，所以酒肆挂着「非清真」的牌子，让大家一看就明白。",
+			"Tuak is the home-brewed rice wine of many peoples of Borneo; the sap of palm flowers ferments into a wine of its own, and the distilled spirit is called arak. Melaka was a port for traders of many nations, and Chinese and Portuguese accounts of the 15th and 16th centuries mention drink being made and sold there. Muslims abstain, as their faith asks, so the tavern hangs out a NON-HALAL board that everyone can read.",
+			"Tuak ialah minuman beras yang dibuat sendiri oleh banyak kaum di Borneo; air nira daripada mayang palma juga boleh ditapai, dan minuman yang disuling dipanggil arak. Melaka ialah pelabuhan pedagang pelbagai bangsa, dan catatan Cina serta Portugis abad ke-15 dan ke-16 menyebut minuman seperti ini dibuat dan dijual di sana. Orang Islam tidak meminumnya, sebagaimana ajaran agama mereka, maka kedai ini menggantung papan TIDAK HALAL supaya semua orang tahu.",
+		],
+		"era": [
+			"「清真」标示是现代才有的做法；游戏把它挂在酒肆上，是为了把今天马来西亚人的互相尊重放进老港口里。",
+			"Halal signs are a modern custom; the game hangs one here to bring today's Malaysian courtesy into the old port.",
+			"Papan tanda halal ialah amalan zaman moden; permainan ini menggantungnya di sini untuk membawa adab orang Malaysia hari ini ke pelabuhan lama.",
+		],
+	},
 	"gawai": {
 		"group": "building",
 		"title": ["达雅节庆场", "The Gawai Ground", "Laman Gawai"],

@@ -679,4 +679,18 @@ const T := {
 	"tut_walk": ["点一位村民，跟着他走走", "Tap a villager to follow them", "Ketik seorang penduduk untuk mengikutinya"],
 	# --- tuning stage ---
 	"tip_enough2": ["仓库里已经够用，用掉一些后会继续生产。", "The stores hold enough of this; work goes on once some is used.", "Stor sudah cukup; kerja disambung selepas sebahagiannya digunakan."],
+	# --- tavern stage ---
+	"air": ["水", "Water", "Air"],
+	"tip_air": ["井水：做饭、酿酒、煎药、淬火都要用", "Well water: for cooking, brewing, medicine and quenching", "Air perigi: untuk memasak, membuat tuak, ubat dan sepuh"],
+	"b_kedai_tuak": ["酒肆", "Tavern", "Kedai Tuak"],
+	"d_kedai_tuak": ["傍晚到夜里卖米酒，给喝酒的族群。穆斯林不喝。", "Rice wine by the cup, evening and night, for the communities that drink. Muslims abstain.", "Tuak secawan demi secawan, petang dan malam, untuk kaum yang meminumnya. Orang Islam tidak minum."],
+	"non_halal": ["非清真", "Non-Halal", "Tidak Halal"],
+	"tip_pour": ["坛里的米酒，一杯一杯卖。", "Rice wine in the jars, sold by the cup.", "Tuak di dalam tajau, dijual secawan demi secawan."],
+	"q_perigi": ["挖一口水井", "Dig a well", "Gali sebuah perigi"],
+	"need_well": ["小食摊和工坊要用水：挖一口井", "Kitchens and workshops need water: dig a well", "Dapur dan bengkel perlu air: gali perigi"],
+	"need_drawer": ["没水了：派人去井边打水", "Out of water: put someone at the well", "Air habis: letak pekerja di perigi"],
+	"w_hosts": ["要由喝酒的族群来经营", "Needs a keeper from a community that drinks", "Perlu penjaga daripada kaum yang minum tuak"],
+	"act_tuak": ["喝米酒", "Drink", "Minum tuak"],
+	"do_sway": ["摇摇晃晃走回家", "Swaying home", "Pulang terhuyung-hayang"],
+	"do_merry": ["喝得正开心", "Making merry", "Bersuka ria"],
 }

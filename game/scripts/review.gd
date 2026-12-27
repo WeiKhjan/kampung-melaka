@@ -606,3 +606,105 @@ static func check_hands(m: Node) -> void:
 		all += float(sum[id]) / n
 		line += "%s %.2f  " % [id, float(sum[id]) / n]
 	print("HANDS %.2f  | " % all, line)
+
+## --check=tavern: two evenings and nights of a town (use --demo=city --t=0.45 --speed=20): who sits in the tavern, who keeps it, who
+## walks home swaying, who is still out after bedtime; and what happens when somebody of a community that abstains is sent there
+## all the same. Prints "bad" lines for anything that should not be.
+static func check_tavern(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var seen := {"guest": {}, "keeper": {}, "tipsy": {}, "sway": {}}
+	var bad := 0
+	var late := 0.0
+	var cups := 0
+	var left := 2
+	var was: float = g.sky.t
+	var up := 0
+	var out_late := {}
+	g.sky.speed = 1.0   # (--t= stops the clock)
+	while left > 0:
+		await m.get_tree().process_frame
+		var t: float = g.sky.t
+		if was < 0.9 and t >= 0.9:
+			left -= 1
+		if int(t * 20.0) != int(was * 20.0):
+			print("  t %.2f  %s" % [t, seen])
+		was = t
+		for l: Array in [a.folk, a.kin, a.clergy, a.guards]:
+			for u: Agents.Unit in l:
+				var dry: bool = u.comm != "" and not D.COMM_INFO[u.comm]["tuak"]
+				var here: bool = u.visit != null and D.B[u.visit.id].has("pour")
+				var keeps: bool = l == a.folk and u.work != null and D.B[u.work.id].has("pour")
+				for k: Array in [["guest", here], ["keeper", keeps], ["tipsy", u.tipsy > 0], ["sway", u.anim == "tipsy_walk"]]:
+					if k[1]:
+						(seen[k[0]] as Dictionary)[u.comm] = int(seen[k[0]].get(u.comm, 0)) + 1
+						if dry:
+							bad += 1
+							if bad < 6:
+								print("bad: ", k[0], " ", u.comm, " ", a.name_of(u))
+				if dry and (u.hold == "tuak_cup" or u.got == "tuak" or u.anim == "tuak_toast"):
+					bad += 1
+					print("bad: a cup in the hand of ", u.comm, " ", a.name_of(u))
+				cups = maxi(cups, u.cups)
+				if t > D.SLEEP_AT and t < 0.9 and l == a.folk and u.node.visible and u.home != null and u.ill <= 0.0 and u.state != "haul":
+					late = maxf(late, t)
+					if t > 0.72:
+						out_late["%s %s" % [a.name_of(u), u.state]] = [snappedf(t, 0.001), u.tipsy, u.work.id if u.work != null else "", u.pos, u.home.id if u.home != null else ""]
+				if t > 0.2 and t < 0.3 and u.tipsy > 0:
+					up += 1
+	print("TAVERN frames seen, by community: ", seen)
+	print("TAVERN most cups ", cups, ", last one out of doors at t=%.3f" % late, ", still tipsy next day ", up)
+	print("TAVERN out after t=0.72: ", out_late)
+	# somebody who abstains, sent there by hand
+	var pub := _bld(g, "kedai_tuak")
+	var who: Agents.Unit = null
+	for u in a.folk:
+		if not D.COMM_INFO[u.comm]["tuak"]:
+			who = u
+			break
+	if pub != null and who != null:
+		pub.active = 1
+		pub.stock["tuak"] = 9.0
+		if g.serve(pub, who.comm, Vector3.ZERO) != "":
+			bad += 1
+			print("bad: served")
+		for k in a._spots(pub).size():
+			a._claim(who, pub, k)   # (says "not a guest here" each time)
+		if who.visit != null:
+			bad += 1
+			print("bad: seated")
+		var w: Walk = m.walk
+		for comm: String in [who.comm, "iban"]:
+			var keep := who.comm
+			who.comm = comm
+			w.who = who
+			var s: Array = a._spots(pub)[0]
+			who.pos = a._world(pub, s[0], s[1])
+			var seat := w._near_seat()
+			var here: bool = not seat.is_empty() and seat[4] == pub
+			print("TAVERN on foot, ", comm, ": seat offered ", here)
+			if here == (comm == keep):
+				bad += 1
+			who.comm = keep
+		w.who = null
+		# the player walks somebody of a drinking community there: sit, drink, get up
+		for u in a.folk:
+			if D.COMM_INFO[u.comm]["tuak"] and u.visit == null and u.ill <= 0.0 and (u.work == null or u.work != pub):
+				w.open(u)
+				w.walk()
+				var k := a._free_spot(pub)
+				var s: Array = a._spots(pub)[maxi(k, 0)]
+				u.pos = a._world(pub, s[0], s[1])
+				pub.active = 1
+				w._do("sit")
+				var can := w.u_can_drink()
+				var had: float = g.stock_of(pub, "tuak")
+				w._do("tuak")
+				print("TAVERN walking ", u.comm, ": may drink ", can, ", does ", w.act, ", jar ", had, " -> ", g.stock_of(pub, "tuak"))
+				if not can or w.act != "tuak":
+					bad += 1
+				w._acting(u, 7.0)
+				print("TAVERN then tipsy ", u.tipsy)
+				w.leave()
+				break
+	print("TAVERN ", "all well" if bad == 0 else "%d bad" % bad)
