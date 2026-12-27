@@ -22,6 +22,7 @@ class Bld:
 	var j := 0
 	var rot := 0.0
 	var turn := 0             # quarter turns the player has given it (0..3); waterside buildings turn by themselves instead
+	var cut := Rect2()        # stand: the ground whose plants are gone (a pier's runs out over the water)
 	var variant := 0          # the look; for pieces that join up, their neighbours are packed above it (ModelsDecor.pack)
 	var prog := 0.0
 	var workers := 0          # villagers the player has put to work here
@@ -369,13 +370,19 @@ func _seat(b: Bld) -> void:
 					under[t] = was
 				occ[t] = b
 			terrain.set_tufts(b.i + di, b.j + dj, false)
+	b.cut = Rect2(b.i, b.j, b.w(), b.d())   # stand
 	if D.B[b.id].get("water", false):
 		var dir := terrain.near_water(b.i, b.j, b.w(), b.d())
 		b.rot = atan2(float(dir.x), float(dir.y))
+		b.cut = b.cut.merge(Rect2(b.cut.position + Vector2(dir), b.cut.size))
+	if b.id != "jalan" and not D.flat(b.id):
+		terrain.clear_round(b.cut, false)   # stand: a stone at the edge of the next tile would reach into the house
 	if D.B[b.id].get("ore", false):
 		terrain.set_deposit_used(b.i, b.j, true)
 
 func _unseat(b: Bld) -> void:
+	if b.id != "jalan" and not D.flat(b.id):   # stand
+		terrain.clear_round(b.cut, true)
 	for dj in b.d():
 		for di in b.w():
 			var t := Vector2i(b.i + di, b.j + dj)
@@ -1296,7 +1303,7 @@ func day_rate(b: Bld) -> float:
 
 ## A tile of trees a camp can reach: the nearest one at the jungle's edge within D.CHOP_RANGE.
 func find_tree(b: Bld) -> Vector2i:
-	if b.tree.x >= 0 and is_tree(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0:
+	if b.tree.x >= 0 and terrain.has_trunk(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0:   # stand: a trunk, not just undergrowth
 		return b.tree
 	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 	var best := Vector2i(-1, -1)
@@ -1304,7 +1311,7 @@ func find_tree(b: Bld) -> Vector2i:
 	var r := int(ceil(D.CHOP_RANGE))
 	for j in range(b.j - r, b.j + r + 2):
 		for i in range(b.i - r, b.i + r + 2):
-			if not is_tree(i, j):
+			if not terrain.has_trunk(i, j):   # stand
 				continue
 			var t := Vector2i(i, j)
 			var d := Vector2(i + 0.5, j + 0.5).distance_to(c)
@@ -1326,7 +1333,7 @@ func tree_stand(t: Vector2i, k: int) -> Vector2i:
 		var n := t + d
 		if n.x < 0 or n.y < 0 or n.x >= Terrain.N or n.y >= Terrain.N:
 			continue
-		if not is_tree(n.x, n.y) and walk_ok(n.x, n.y) and not is_solid(n):
+		if not terrain.has_trunk(n.x, n.y) and walk_ok(n.x, n.y) and not is_solid(n):   # stand: undergrowth can be stood in
 			ok.append(n)
 	return ok[k % ok.size()] if not ok.is_empty() else Vector2i(-1, -1)
 

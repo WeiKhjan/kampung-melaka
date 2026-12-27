@@ -960,7 +960,7 @@ static func _jeti(b: MB) -> void:
 	for s: float in [0.0, 1.0]:
 		_w_bar(b, Vector3(1.32 - s * 0.64, 0.24, 2.8), Vector3(1.55 - s * 1.05, 0.66, 3.2), 0.01, BAMBOO, 3, 0.004, MB.COL)
 		_w_bar(b, Vector3(1.55 - s * 1.05, 0.66, 3.2), Vector3(1.58 - s * 1.1, -0.06, 3.26), 0.003, LIME, 3, -1.0, MB.COL)
-	Props.pelita(b, 1.3, 2.84, 0.62)
+	Props.pelita(b, 0.7, 1.46, 0.62)   # stand: by the walkway, clear of whoever casts the net at the end
 	b.at(1.72, -0.1, 2.42, 0.12)
 	_w_boat(b)
 	_w_oar(b, Vector3(-0.05, 0.12, 0.35), Vector3(0.09, 0.12, -0.4))

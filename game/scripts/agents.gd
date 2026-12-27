@@ -214,7 +214,20 @@ func _reskin(u: Unit, kind: String) -> void:
 	_place(u)
 
 func _place(u: Unit) -> void:
-	u.node.position = Vector3(u.pos.x + u.off.x, g.terrain.walk_y(u.pos.x, u.pos.y) + u.sl, u.pos.y + u.off.y)
+	u.node.position = Vector3(u.pos.x + u.off.x, ground_y(u.pos) + u.sl, u.pos.y + u.off.y)
+
+## The height on which people walk. Over the water a pier carries them: its model counts from the shore, not from the bed of the sea.
+func ground_y(p: Vector2) -> float:   # stand
+	var y := g.terrain.walk_y(p.x, p.y)
+	if y < -0.005 and pier_at(p) != null:
+		return 0.0
+	return y
+
+func pier_at(p: Vector2) -> Game.Bld:   # stand
+	for b in g.blds:
+		if b.id in Solid.ON_WATER and b.cut.has_point(p):
+			return b
+	return null
 
 ## Match the walking population to the game state: jobs, homes, warriors and heroes.
 ## Every villager is one person with one job (or none) and one bed; they keep both for as long as they can.
@@ -540,7 +553,10 @@ func open_near(p: Vector2, r: float) -> Vector2:
 		var s := t + Vector2i(1, 1)
 		if g.is_solid(s) or g.terrain.tile(s.x, s.y) == Terrain.JUNGLE:
 			continue
-		return Vector2(t.x + 0.5, t.y + 0.5).lerp(q, 0.4)
+		var at := g.terrain.clear_of(Vector2(t.x + 0.5, t.y + 0.5).lerp(q, 0.4), 0.3)   # stand
+		if _tile(at) != t and (g.occ.has(_tile(at)) or not g.terrain.bars(at, 0.2).is_empty()):
+			continue
+		return at
 	return Vector2.INF
 
 # ---------- movement ----------
@@ -566,6 +582,8 @@ func go(u: Unit, dest: Vector2) -> void:
 			u.path.append(pts[k] + Vector2(-d.y, d.x) * ((0.15 if not u.animal else 0.0) + (0.0 if u.tipsy <= 0 else (0.15 if k % 2 == 0 else -0.24))) +   # (the tipsy weave a little)
 				Vector2(randf_range(-0.06, 0.06), randf_range(-0.06, 0.06)))
 	u.path.append(dest)
+	if not u.animal:   # stand: round the trunks, stones and bushes on the way
+		u.path = g.terrain.bend(u.pos, u.path)
 
 ## Advance along the path; true once the destination is reached. People turn before they set off, get going within
 ## a step or two and slow down before they stop; the cruising speed makes up for the time that takes.
@@ -1528,8 +1546,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				else:
 					u.tree = t
 					u.state = "to_tree"
-					go(u, Vector2(st.x + 0.5, st.y + 0.5))
-					u.path.append(_stand_by(t, st, u.slot))
+					go(u, _stand_by(t, st, u.slot))   # stand
 		"to_tree":
 			u.anim = "walk"
 			if step(u, dt):
@@ -1537,7 +1554,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 					u.state = "chop"
 					u.timer = (D.CHOP_TIME - LIFTING) / (g.work_mult() * _pace(u))
 					u.beat = null
-					u.face = _trunk(u.tree, u.pos) - u.pos
+					u.face = _trunk(u.tree) - u.pos
 				else:
 					u.state = "idle"   # a workmate brought it down first
 					u.timer = 0.2
@@ -1579,32 +1596,42 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 
 const LIFTING := 2.4   # what bending for the log, setting it down and going round the tree take now: a day still yields as many loads as before
 
-## The trunk to be cut on a tile of trees: the tallest thing growing there.
-func _trunk(t: Vector2i, near_ := Vector2.INF) -> Vector2:
-	var mid := Vector2(t.x + 0.5, t.y + 0.5)
-	var best := mid
-	var top := -INF
-	for e: Array in g.terrain.tufts.get(t.y * Terrain.N + t.x, []):
-		var mm: MultiMesh = e[0]
-		var xf: Transform3D = e[2]
-		if mm.mesh == null:
-			continue
-		var h := mm.mesh.get_aabb().size.y * xf.basis.get_scale().y
-		var at := Vector2(xf.origin.x, xf.origin.z)
-		if h > 1.0 and near_ != Vector2.INF:
-			h = 10.0 - at.distance_to(near_)   # of the real trees, the one nearest to where one stands
-		if h > top:
-			top = h
-			best = at
-	return best
+## The trunk to be cut on a tile of trees.
+func _trunk(t: Vector2i) -> Vector2:   # stand
+	return g.terrain.trunk(t.x, t.y)[0]
 
-## Beside the trunk, to the left or the right of it as the camera sees it, so that neither hides the other.
-func _stand_by(t: Vector2i, st: Vector2i, slot: int) -> Vector2:
-	var from := Vector2(st.x + 0.5, st.y + 0.5)
-	var tr := _trunk(t, from)   # the same one for all, or their places overlap
-	var d := Vector2(st - t)
-	var side := Vector2(0.94, -0.35) if d.x > 0 else (Vector2(-0.35, 0.94) if d.y > 0 else (Vector2(-0.94, 0.35) if d.x < 0 else Vector2(0.35, -0.94)))
-	return tr + side.rotated((slot % 3) * 1.05) * (0.4 + 0.1 * (slot / 3))
+const AXE := 0.3   # from the feet to where the blade bites
+
+## At the trunk, the length of the axe away, where neither a stone nor another trunk, a wall or the water is in the way: to the left or
+## the right of it as the camera sees it, so that neither hides the other; each workmate on another side.
+func _stand_by(t: Vector2i, st: Vector2i, slot: int) -> Vector2:   # stand
+	var tr: Array = g.terrain.trunk(t.x, t.y)
+	var c: Vector2 = tr[0]
+	var away: float = maxf(float(tr[1]), 0.08) + AXE - 0.05
+	var ok: Array = []
+	for k in 24:
+		var d := Vector2(sin(k * TAU / 24.0), cos(k * TAU / 24.0))
+		var p := c + d * away
+		var q := _tile(p)
+		if not g.terrain.walkable(q.x, q.y) or g.occ.has(q) or Terrain.water_dist(p.x, p.y) < 0.15:
+			continue
+		var bad := 0.0
+		for e: Array in g.terrain.bars(p, 0.17):
+			if (e[0] as Vector2).distance_to(c) > 0.02:
+				bad += 1.0 + float(e[1])
+		# seen from the camera: beside it (or before it, on the way there)
+		ok.append([bad * 3.0 + absf(d.x + d.y) * 0.5 + (0.4 if d.x + d.y < -0.5 else 0.0) + p.distance_to(Vector2(st.x + 0.5, st.y + 0.5)) * 0.35, p])
+	ok.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var got := PackedVector2Array()
+	for e: Array in ok:
+		var room := true
+		for p in got:
+			room = room and p.distance_to(e[1]) > 0.42
+		if room:
+			got.append(e[1])
+			if got.size() > slot:
+				return e[1]
+	return got[slot % got.size()] if not got.is_empty() else Vector2(st.x + 0.5, st.y + 0.5)
 
 ## Villagers without a job stroll about the kampung, rest, or stop to chat with one another.
 func _idler(u: Unit, dt: float) -> void:
@@ -2507,6 +2534,14 @@ func _spots(b: Game.Bld) -> Array:
 					l.append([x, 0.85, 0.41, 0.0, "", "bed"])
 				for z: float in [1.46, 1.77, 2.08]:
 					l.append([0.68, z, 0.41, PI * 0.5, "", "bed"])
+	for k in l.size():   # stand: moved clear of the posts and pots of this level (Review.audit)
+		var v: Variant = LifeSpots.AT.get("%s@%d/g%d" % [b.id, lv, k]) if not Life.raw else null
+		if v != null:
+			l[k][0] = v.x
+			l[k][1] = v.z
+			l[k][2] = v.y
+	if Life.raw:
+		return l
 	_spot_cache[key] = l
 	return l
 
@@ -2622,7 +2657,7 @@ func _sync_places() -> void:
 			u = _unit(D.COMM_INFO[D.B[b.id]["faith"]]["leader"], "clergy", Vector2(b.i, b.j))
 			u.work = b
 			clergy.append(u)
-		var q: Array = LEADER[b.id][clampi(b.lvl, 1, 3) - 1]
+		var q := leader_at(b.id, clampi(b.lvl, 1, 3))   # stand
 		u.pos = _world(b, q[0], q[1])
 		u.lift = q[2]
 		u.sl = u.lift
@@ -2641,6 +2676,11 @@ const LEADER := {
 	"kaamatan": [[2.4, 2.5, 0.0, PI], [2.4, 2.5, 0.0, PI], [2.4, 2.5, 0.0, PI]],
 	"gawai": [[1.45, 2.1, 0.0, -PI * 0.5], [1.45, 2.1, 0.0, -PI * 0.5], [1.45, 2.1, 0.0, -PI * 0.5]],
 }
+
+static func leader_at(id: String, lvl: int) -> Array:   # stand
+	var q: Array = LEADER[id][lvl - 1]
+	var v: Variant = LifeSpots.AT.get("%s@%d/keeper" % [id, lvl]) if not Life.raw else null
+	return q if v == null else [v.x, v.z, v.y, q[3]]
 
 ## The keepers of the places of worship go quietly about their day (see Life.KEEPER).
 func _keeper(u: Unit, dt: float) -> void:

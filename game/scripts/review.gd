@@ -334,27 +334,95 @@ const LOOSE := ["wipe_brow", "sweep", "winnow", "pan", "smelt", "cast_tin", "car
 	"feed", "squat", "talk", "pestle", "count", "chop_food", "tarik", "forge", "mine", "work", "plant", "harvest", "sow", "thresh", "net_mend", "study", "hang", "idle", "drink", "look_up"]
 const NO_PROP := ["wipe_brow", "sweep", "winnow", "feed", "squat", "talk", "pestle", "idle", "drink", "look_up", "polish", "tarik"]
 
-static func _ok(gr: Solid.Grid, x: float, z: float, y: float, body: float) -> float:
-	var f := Solid.floor_at(gr, x, z, y + 0.03, 0.09)
-	if f < 0.0 or absf(f - y) > 0.12:
-		return -1.0
-	for o: Vector2 in [Vector2(body, 0), Vector2(-body, 0), Vector2(0, body), Vector2(0, -body)]:
-		var e := Solid.floor_at(gr, x + o.x, z + o.y, y + 0.03, 0.09)
-		if e < 0.0 or absf(e - f) > 0.09:
-			return -1.0
-	return f
-
 ## --audit=1: every worker's place against the model of the building: is there a floor at that height, is the figure hidden from the
 ## close camera by the house itself, do two workers ever stand closer than a body's width. Whatever is not at home where the
 ## routine puts it is moved a step aside, and the result is written to scripts/life_spots.gd (run it again after a model or a
 ## routine has changed). --plan=<id>[@lvl] prints the floor plan instead.
+static var _dolls := {}
+
+## The best place near `at` for somebody who does all of `does` ([animation, seat, facing]) there: [place, what is still wrong with it].
+static func _settle(m: Node, t: Stand.Tris, gr: Solid.Grid, b: Game.Bld, kind: String, at: Vector3, does: Array, season: String, reach: float, me: String, taken: Array, dir: Vector3) -> Array:   # stand
+	if not _dolls.has(kind):
+		_dolls[kind] = Chars.make(kind, 0, 1)
+		Chars.set_seed(_dolls[kind], 0)
+		m.add_child(_dolls[kind])
+	var shapes: Array = []
+	for d: Array in does:
+		shapes.append([Stand.shape(_dolls[kind], kind, d[0], d[1], d[2]), Chars.anim_info(d[0]).get("lying", false)])
+	if me[0] == "s":   # now and then they rest there as well
+		shapes.append([Stand.shape(_dolls[kind], kind, "sit_floor", "floor", does[0][2]), false])
+	var pier := b.id in Solid.ON_WATER
+	var front := Vector2(sin(does[0][2]), cos(does[0][2])) * (0.0 if does[0][0] in NO_PROP or me[0] != "s" else 0.24)
+	var stool: bool = does[0][1] == "stool"
+	var opts: Array = []
+	var n := int(round(reach / 0.05))
+	for dz in range(-n, n + 1):
+		for dx in range(-n, n + 1):
+			var c := sqrt(dx * dx + dz * dz) * 0.05
+			if c > reach + 0.01:
+				continue
+			var x := at.x + dx * 0.05
+			var z := at.z + dz * 0.05
+			if n > 0 and (dx != 0 or dz != 0) and (x < 0.12 or z < 0.12 or x > b.w() - 0.12 or z > b.d() + (0.8 if pier else -0.02)):
+				continue
+			c *= 1.0 if reach > 0.25 else 3.0
+			var f := Stand.footing(t, x, at.y + 0.02, z, 0.2 if not stool else 0.02)
+			var y := f.x
+			if stool:
+				y = at.y
+			elif f.y > 0.05:
+				c += 1.5
+			elif absf(y - at.y) > 0.04:
+				c += 0.45
+			if pier and y < 0.1:
+				c += 5.0
+			if front != Vector2.ZERO:   # what they work on stands before them
+				var o := Stand.footing(t, x + front.x, y, z + front.y, 0.1)
+				if (o.x - y) > 0.04 or o.y > 0.05:
+					c += 0.7
+			if Solid.hides(gr, x, z, maxf(y, 0.0), dir):
+				c += 1.0
+			for e: Array in taken:
+				if e[0] == me or not (season == "" or e[2] == "" or e[2] == season):
+					continue
+				var d: float = (e[1] as Vector2).distance_to(Vector2(x, z))
+				if d < 0.36:
+					c += (0.36 - d) * 4.0 + (3.0 if d < 0.22 else 0.0)
+				if d < 0.62 and me[0] == "s":   # one right behind the other as the camera sees them
+					c += maxf(0.0, 0.2 - absf(x - z - (e[1] as Vector2).x + (e[1] as Vector2).y) * 0.7071) * 2.5
+				d = (e[3] as Vector2).distance_to(Vector2(x, z))
+				if d < 0.24:
+					c += (0.24 - d) * 3.0
+				d = (e[1] as Vector2).distance_to(Vector2(x, z) + front)
+				if d < 0.24:
+					c += (0.24 - d) * 3.0
+			opts.append([c, Vector3(x, y, z)])
+	opts.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+	var best := at
+	var cost := 1e9
+	for o: Array in opts:
+		if o[0] >= cost:
+			break
+		var c: float = o[0]
+		for k in shapes.size():
+			var d: float = Stand.worst(t, shapes[k][0], shapes[k][1], o[1])[0]
+			if d > 0.022:
+				c += 2.0 + d * 20.0
+				if c >= cost:
+					break
+		if c < cost:
+			cost = c
+			best = o[1]
+	taken.append([me, Vector2(best.x, best.z), season, Vector2(best.x, best.z) + front])
+	return [best, cost]
+
 static func audit(m: Node) -> void:
 	var dir := Vector3(1.0, 0.6, 1.0).normalized()
 	var plan: String = m.arg("plan")
 	var lines: Array[String] = []
 	Life.raw = true
-	for id: String in Life.WORK:
-		if "@" in id or (plan != "" and plan.get_slice("@", 0) != id):
+	for id: String in D.B:
+		if D.is_decor(id) or id == "jalan" or (plan != "" and plan.get_slice("@", 0) != id) or (m.arg("only") != "" and not (id in m.arg("only").split(","))):
 			continue
 		for lvl in range(1, D.max_lvl(id) + 1):
 			if plan != "" and "@" in plan and int(plan.get_slice("@", 1)) != lvl:
@@ -379,69 +447,66 @@ static func audit(m: Node) -> void:
 						line += c
 					print(line)
 				continue
-			var taken: Array = []   # [slot, place, season, front]
+			# stand: every place is tried with the posed body itself (Stand), not with the plan of the house alone
+			var t := Stand.tris(b.mesh.mesh)
+			var taken: Array = []   # [who, place, season, front]
+			var ag: Agents = m.game.agents
 			b.i = 0
 			b.j = 0
-			for q: Array in m.game.agents._spots(b):
-				if q[5] in ["eat", "bed", "shop"]:
-					taken.append([-1, Vector2(q[0], q[1]), "", Vector2(q[0], q[1])])
-			for s in D.slots(id, lvl):
+			var spots := ag._spots(b)
+			if Agents.LEADER.has(id):
+				var q := Agents.leader_at(id, lvl)
+				var does: Array = []
+				var f: float = q[3]
+				for e: Life.Beat in Life.keeper(id):
+					f = e.face if e.turn else f
+					does.append([e.anim, e.seat, f])
+				var v := _settle(m, t, gr, b, D.COMM_INFO[D.B[id]["faith"]]["leader"], Vector3(q[0], q[2], q[1]), does, "", 0.4, "leader", taken, dir)
+				if v[0].distance_to(Vector3(q[0], q[2], q[1])) > 0.012:
+					lines.append('\t"%s@%d/keeper": Vector3(%.2f, %.3f, %.2f),' % [id, lvl, v[0].x, v[0].y, v[0].z])
+				if v[1] > 0.9:
+					print("  still bad: %s@%d keeper %s cost %.2f" % [id, lvl, v[0], v[1]])
+			var g_does := {"eat": ["eat"], "shop": ["haggle"], "browse": ["talk", "look_up"], "drink": ["drink", "laugh"], "square": ["dance_free", "talk"], "pray": ["doa"] if id != "tokong" else ["incense", "kneel_pray"], "garden": ["look_up", "talk"], "pub": ["drink", "laugh"]}
+			for k in spots.size():
+				var q: Array = spots[k]
+				if q[5] == "bed":
+					taken.append(["g%d" % k, Vector2(q[0], q[1]), "", Vector2(q[0], q[1])])
+					continue
+				var does: Array = []
+				for e: String in g_does[q[5]]:
+					does.append([e, q[4], q[3]])
+				var reach: float = {"eat": 0.1, "pub": 0.0, "shop": 0.2}.get(q[5], 0.6)
+				var v := _settle(m, t, gr, b, "cina", Vector3(q[0], q[2], q[1]), does, "", reach, "g%d" % k, taken, dir)
+				if v[0].distance_to(Vector3(q[0], q[2], q[1])) > 0.012:
+					lines.append('\t"%s@%d/g%d": Vector3(%.2f, %.3f, %.2f),' % [id, lvl, k, v[0].x, v[0].y, v[0].z])
+				if v[1] > 0.9:
+					print("  still bad: %s@%d guest %d %s %s -> %s cost %.2f" % [id, lvl, k, q[5], Vector2(q[0], q[1]), v[0], v[1]])
+			for s in (D.slots(id, lvl) if Life.WORK.has(id) else 0):
 				var l := Life.work(id, lvl, s)
+				var f := 0.0
 				for k in l.size():
 					var q: Life.Beat = l[k]
-					if q.here or (q.need != "" and q.need[0] != "@"):
+					f = q.face if q.turn else f
+					if q.here:
 						continue
-					var front := Vector2(sin(q.face), cos(q.face)) * (0.0 if q.anim in NO_PROP else 0.24)
-					var best := Vector3.INF
-					var cost := 1e9
-					var loose := q.anim in LOOSE and not (q.y > 0.1 and id != "jeti")
-					var n := 14 if loose else 0
-					for dz in range(-n, n + 1):
-						for dx in range(-n, n + 1):
-							var x := q.x + dx * 0.05
-							var z := q.z + dz * 0.05
-							if x < 0.12 or z < 0.12 or x > b.w() - 0.12 or z > b.d() + (0.8 if id == "jeti" else -0.02):
-								continue
-							var f := _ok(gr, x, z, q.y, 0.07)
-							var c := sqrt(dx * dx + dz * dz) * 0.05
-							if f < 0.0:
-								c += 2.0
-							if f >= 0.0 and front != Vector2.ZERO and z + front.y < b.d() and _ok(gr, x + front.x, z + front.y, q.y, 0.05) < 0.0:
-								c += 0.7
-							if id == "jeti" and f < 0.1:
-								c += 5.0
-							if absf(f - q.y) > 0.04 and f >= 0.0:
-								c += 0.6
-							if Solid.hides(gr, x, z, maxf(f, q.y), dir):
-								c += 1.0
-							for e: Array in taken:
-								if e[0] == s or not (q.at == "" or e[2] == "" or e[2] == q.at):
-									continue
-								var d: float = (e[1] as Vector2).distance_to(Vector2(x, z))
-								if d < 0.36:
-									c += (0.36 - d) * 4.0
-								if d < 0.62:   # one right behind the other as the camera sees them
-									c += maxf(0.0, 0.2 - absf(x - z - (e[1] as Vector2).x + (e[1] as Vector2).y) * 0.7071) * 2.5
-								d = (e[3] as Vector2).distance_to(Vector2(x, z))
-								if d < 0.24:
-									c += (0.24 - d) * 3.0
-								d = (e[1] as Vector2).distance_to(Vector2(x, z) + front)
-								if d < 0.24:
-									c += (0.24 - d) * 3.0
-							if c < cost:
-								cost = c
-								best = Vector3(x, f if f >= 0.0 else q.y, z)
-					if best == Vector3.INF:
-						best = Vector3(q.x, q.y, q.z)
-					taken.append([s, Vector2(best.x, best.z), q.at, Vector2(best.x, best.z) + front])
-					if best.distance_to(Vector3(q.x, q.y, q.z)) > 0.015:
-						lines.append('\t"%s@%d/%d/%d": Vector3(%.2f, %.2f, %.2f),' % [id, lvl, s, k, best.x, best.y, best.z])
-					if cost > 0.9:
-						print("  still bad: %s@%d #%d %s %.2f,%.2f -> %s  cost %.2f" % [id, lvl, s, q.anim, q.x, q.z, best, cost])
+					var does: Array = []
+					var fk := f
+					for n in range(k, l.size()):   # and what is done there after it
+						if n > k and not l[n].here:
+							break
+						fk = l[n].face if l[n].turn else fk
+						does.append([l[n].anim, l[n].seat, fk])
+					var reach := 0.7 if q.anim in LOOSE and not (q.y > 0.1 and id != "jeti") else (0.3 if q.anim in LOOSE else 0.12)
+					var at := Vector3(q.x, q.y, q.z)
+					var v := _settle(m, t, gr, b, "petani", at, does, q.at, reach, "s%d" % s, taken, dir)
+					if v[0].distance_to(at) > 0.012:
+						lines.append('\t"%s@%d/%d/%d": Vector3(%.2f, %.3f, %.2f),' % [id, lvl, s, k, v[0].x, v[0].y, v[0].z])
+					if v[1] > 0.9:
+						print("  still bad: %s@%d #%d/%d %s %s -> %s  cost %.2f" % [id, lvl, s, k, q.anim, at, v[0], v[1]])
 	Life.raw = false
-	if plan == "":
+	if plan == "" and m.arg("only") == "":
 		var f := FileAccess.open("res://scripts/life_spots.gd", FileAccess.WRITE)
-		f.store_string("class_name LifeSpots\nextends RefCounted\n## Made by --audit=1 (see Review.audit): where a beat of a working routine really takes place at one level of a building, when the place\n## in Life.WORK is taken, blocked or out of sight there. \"<id>@<level>/<worker>/<beat>\": (x, height, z).\nconst AT := {\n" + "\n".join(lines) + "\n}\n")
+		f.store_string("class_name LifeSpots\nextends RefCounted\n## Made by --audit=1 (see Review.audit): where a beat of a working routine really takes place at one level of a building, when the place\n## in Life.WORK is taken, blocked or out of sight there. \"<id>@<level>/<worker>/<beat>\": (x, height, z); /g<n>: a guest, /keeper: the leader.\nconst AT := {\n" + "\n".join(lines) + "\n}\n")
 		f.close()
 		print("moved ", lines.size())
 
