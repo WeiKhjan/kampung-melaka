@@ -960,7 +960,8 @@ static func _jeti(b: MB) -> void:
 	for s: float in [0.0, 1.0]:
 		_w_bar(b, Vector3(1.32 - s * 0.64, 0.24, 2.8), Vector3(1.55 - s * 1.05, 0.66, 3.2), 0.01, BAMBOO, 3, 0.004, MB.COL)
 		_w_bar(b, Vector3(1.55 - s * 1.05, 0.66, 3.2), Vector3(1.58 - s * 1.1, -0.06, 3.26), 0.003, LIME, 3, -1.0, MB.COL)
-	Props.pelita(b, 0.7, 1.46, 0.62)   # stand: by the walkway, clear of whoever casts the net at the end
+	if LV < 3:
+		Props.pelita(b, 0.7, 1.46, 0.62)   # stand: by the walkway, clear of whoever casts the net at the end
 	b.at(1.72, -0.1, 2.42, 0.12)
 	_w_boat(b)
 	_w_oar(b, Vector3(-0.05, 0.12, 0.35), Vector3(0.09, 0.12, -0.4))
@@ -977,7 +978,7 @@ static func _jeti(b: MB) -> void:
 	b.at(0.12, -0.1, 1.95, -0.16)
 	_w_boat(b, Color(0.24, 0.5, 0.52), Color(0.93, 0.8, 0.45), 0.85, 0.3)
 	b.reset()
-	_w_tray(b, 0.36, 0.25, 2.42, 0.13, Color(0.86, 0.62, 0.45))
+	_w_tray(b, 0.36, 0.25, 2.42 if LV < 3 else 2.5, 0.13, Color(0.86, 0.62, 0.45))
 	Props.basket(b, 0.34, 0.235, 2.72, Color(0.9, 0.5, 0.35))
 	Props.barrel(b, 1.68, 0, 0.24)
 	# fish-shaped shop sign over the door
@@ -988,17 +989,18 @@ static func _jeti(b: MB) -> void:
 	if LV == 2:
 		Props.pelita(b, 0.22, 2.84, 0.62)
 		return
-	# --- level 3: a roofed landing stage, painted piles, a sailing perahu and bunting
+	# --- level 3: a roofed walkway, painted piles, a sailing perahu and bunting
+	# stand: the roof keeps to the shore half, so that the people fishing at the head of the pier can be seen
 	for x: float in [0.7, 1.3]:
-		for z: float in [2.12, 2.82]:
+		for z: float in [1.26, 1.8]:
 			b.box(0.045, 0.66, 0.045, x, 0.23, z, RED.darkened(0.1), MB.WOOD)
 			b.box(0.055, 0.03, 0.055, x, 0.78, z, ROYAL, MB.GOLD)
-	b.box(0.7, 0.05, 0.04, 1.0, 0.86, 2.82, WM, MB.CARVE)
-	b.box(0.04, 0.05, 0.76, 1.3, 0.86, 2.47, WM, MB.CARVE)
-	_w_pyr(b, 1.0, 0.34, 1.06, 1.0, 0.9, 2.47, _th(1), MB.SHINGLE, 0.0, 0.4, 0.09)
-	_w_bud(b, 1.0, 1.23, 2.47, 1.1)
-	_w_lantern(b, 1.42, 0.86, 2.94, 0.05)
-	_w_lantern(b, 0.58, 0.86, 2.94, 0.05)
+	b.box(0.7, 0.05, 0.04, 1.0, 0.86, 1.8, WM, MB.CARVE)
+	b.box(0.04, 0.05, 0.6, 1.3, 0.86, 1.53, WM, MB.CARVE)
+	_w_pyr(b, 0.96, 0.32, 0.84, 1.0, 0.9, 1.53, _th(1), MB.SHINGLE, 0.0, 0.4, 0.09)
+	_w_bud(b, 1.0, 1.21, 1.53, 1.1)
+	_w_lantern(b, 1.42, 0.86, 1.9, 0.05)
+	_w_lantern(b, 0.58, 0.86, 1.9, 0.05)
 	# furled sail and mast on the big perahu
 	b.at(1.72, -0.1, 2.42, 0.12)
 	_w_bar(b, Vector3(0, 0.05, 0.12), Vector3(0, 1.05, 0.08), 0.018, WD, 5, 0.012)
@@ -1008,9 +1010,9 @@ static func _jeti(b: MB) -> void:
 	b.sway = 0.0
 	_w_pennant(b, 0, 1.12, 0.08, Vector3(0, 0, -1), 0.24, 0.09, RED)
 	b.reset()
-	_w_bunting(b, Vector3(0.24, 0.62, 1.94), Vector3(0.7, 0.86, 2.82), 5, [RED, ROYAL, TEAL], 0.08, 0.05)
-	Props.crate(b, 0.52, 0.235, 2.7, 0.16)
-	_w_ming(b, 0.5, 0.235, 2.42, 0.7)
+	_w_bunting(b, Vector3(0.24, 0.62, 1.94), Vector3(0.7, 0.86, 1.8), 4, [RED, ROYAL, TEAL], 0.08, 0.05)
+	Props.crate(b, 0.25, 0.235, 2.27, 0.14)
+	_w_ming(b, 0.25, 0.375, 2.27, 0.6)
 	Props.banner(b, 0.12, 0.2, 1.25, TEAL)
 
 static func _pemburu(b: MB) -> void:

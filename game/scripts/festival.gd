@@ -1094,6 +1094,8 @@ func _decorate(id: String) -> void:
 		if b != null and not list.has(b):
 			list.append(b)
 	for b in list:
+		if b.id != "balai" and b.id != "istana" and _built_up(b):
+			continue   # stand: a neighbour's floor lies right before the steps
 		var piv := Node3D.new()
 		piv.position = Vector3(b.i + b.w() * 0.5, 0, b.j + b.d() * 0.5)
 		piv.rotation.y = b.rot
@@ -1104,6 +1106,15 @@ func _decorate(id: String) -> void:
 		piv.add_child(m)
 		add_child(piv)
 		_decor.append(piv)
+
+## Does another building stand on the strip before a house where its lamps, arch and kolam go?
+func _built_up(b: Game.Bld) -> bool:   # stand
+	var pl := b.plan()
+	for x: float in [0.3, pl.x * 0.5, pl.x - 0.3]:
+		var t := Vector2i(g.agents._world(b, x, pl.y + 0.3).floor())
+		if g.is_solid(t) and g.occ[t] != b:
+			return true
+	return false
 
 func sound(n: String, at: Vector3, gain := 0.7) -> void:
 	if main.sfx != null and main.sfx.has_sound(n):

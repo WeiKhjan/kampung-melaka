@@ -92,6 +92,12 @@ const WORK := {
 		["fish 21 1.22,1.6,0.26 f90", "wipe_brow 3.6", "net_mend 12 1.1,1.55,0.26 f60 seat=floor"],
 		["fish 14 0.8,2.3,0.26 f-90", "talk 4.8 f60", "net_mend 12 0.9,2.0,0.26 f30 seat=floor"],
 	],
+	"jeti@3": [   # stand: all of them out from under the roof
+		["net_cast 19.2 1.0,2.7,0.26 f0", "idle 3", "net_cast 9.6", "squat 5 1.02,2.62,0.26 f60", "wipe_brow 3.6"],
+		["net_mend 18 1.2,2.25,0.26 f70 seat=floor", "yawn_stretch 6 f70", "fish 14 1.22,2.25,0.26 f90", "idle 3"],
+		["fish 21 0.62,2.72,0.26 f0", "wipe_brow 3.6", "net_mend 12 0.62,2.66,0.26 f20 seat=floor"],
+		["fish 14 0.72,2.25,0.26 f-90", "talk 4.8 f60", "net_mend 12 0.8,2.2,0.26 f30 seat=floor"],
+	],
 	"kedai": [
 		["sell 16 1.42,1.45,0.08 f90", "wave 3.2 f70", "count 12 1.4,1.05,0.08 f80", "haggle_sell 9 1.42,1.45,0.08 f80", "drink 4.2"],
 		["sweep 9.6 1.95,1.2 f60", "haggle_sell 9 1.45,1.9,0.08 f90", "sell 8", "idle 4", "talk 4.8 f60"],

@@ -958,7 +958,7 @@ static func pelamin(b: MB) -> void:
 		b.box(0.2, 0.22, 0.02, x, y + 0.11, -0.35, Color(0.14, 0.42, 0.34) if s < 0.0 else Color(0.7, 0.16, 0.3), MB.SONGKET)
 		_cushion(b, x, y + 0.1, -0.23, 0.18, 0.05, YELLOW)
 		_flower_tower(b, s * 0.5, y, -0.2, 0.42, [Color(1.0, 0.95, 0.92), Color(0.98, 0.52, 0.62), Color(1.0, 0.8, 0.3)])
-		_manggar(b, s * 0.74, 0.42, 0.92, [YELLOW, RED][int(s > 0.0)], Color(0.98, 0.5, 0.65), 11, 0.3)
+		_manggar(b, s * 0.8, -0.1, 0.92, [YELLOW, RED][int(s > 0.0)], Color(0.98, 0.5, 0.65), 11, 0.3)   # stand: beside the couple, not between them and the camera
 		# bunga telur: gilt trees of wrapped eggs and paper flowers
 		var q := Vector3(s * 0.5, 0.075, 0.38)
 		b.cyl(0.045, 0.06, 0.05, q.x, q.y, q.z, GOLD, MB.GOLD, 8)
