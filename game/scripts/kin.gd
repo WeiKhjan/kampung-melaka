@@ -233,6 +233,8 @@ func _child(u: Agents.Unit, t: float) -> void:
 	if t > CALL and t < 0.9:
 		_alone(u, "look_up 5 f45", 0.8)
 		return
+	if _watch(u):
+		return
 	if t > 0.06 and t < 0.42 and _school(u):
 		return
 	var base := a.g.door(u.home)
@@ -269,6 +271,8 @@ func _child(u: Agents.Unit, t: float) -> void:
 const BY_DOOR := ["doze 16 prop2=stool_low f45", "sit_bench 16 prop2=stool_low f45", "ketupat_weave 24 seat=floor f45", "drink 8.4 f50", "look_up 5 f45", "feed 9 f50", "net_mend 18 seat=floor f50", "sweep 9.6 f60", "swat_sit 20 prop2=stool_low f45"]
 
 func _elder(u: Agents.Unit, t: float) -> void:
+	if (t < 0.49 or t > 0.6) and _watch(u):
+		return
 	# towards evening: somebody sees to the lamps, the rest call the children in
 	if t > 0.49 and t < 0.6:
 		var l := _next_lamp(u)
@@ -312,6 +316,31 @@ func _alone(u: Agents.Unit, line: String, r: float) -> void:
 	if c == Vector2.INF:
 		c = a.g.door(u.home)
 	_begin("alone", [u], c, [Vector2.ZERO], [line], float(line.get_slice(" ", 1)))
+
+# ---------- onlookers ----------
+
+## A celebration close by: run over and watch (Crowd finds the place). Old people come too, at their own pace.
+func _watch(u: Agents.Unit) -> bool:
+	var w: Array = a.crowd.for_child(u)
+	if w.is_empty():
+		return false
+	var s := Scene.new()
+	s.what = "watch"
+	s.who = [u]
+	s.at = PackedVector2Array([w[0]])
+	var f := int(rad_to_deg(float(w[1])))
+	var what: String = ["watch", "clap", "watch"][u.serial % 3] if u.age == 0 else "watch"
+	var sh := a.crowd.show(u.look)
+	if sh != null and sh.solemn:
+		what = "idle"
+	s.beats = [Life.chore(["%s 60 f%d" % [what, f]], 0)]
+	s.secs = randf_range(18.0, 30.0)
+	s.mid = w[0]
+	_send(s, Vector2.INF)
+	return true
+
+func watching(u: Agents.Unit) -> bool:
+	return _of.has(u) and (_of[u] as Scene).what == "watch"
 
 # ---------- school ----------
 

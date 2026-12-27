@@ -42,6 +42,8 @@ class Unit:
 	var want := 0.0            # amount to pick up at `src` while walking there (state "pickup")
 	var tree := Vector2i(-1, -1)
 	var mate: Unit            # whoever they stopped to chat with
+	var look := 0             # the scene they are going to watch, or watching (Crowd)
+	var saw := 0              # and the last one they have watched
 	var tool := false
 	var comm := "melayu"      # the community they belong to (D.COMM)
 	var fem := false          # a woman (decides which of the community's two costumes is worn)
@@ -127,6 +129,7 @@ var beasts: Array[Unit] = []     # deer, junglefowl
 var foes: Array[Unit] = []       # tiger, pirates
 var kancil: Unit
 var kith: Kin
+var crowd: Crowd
 var starred: Unit                # whom the camera is following: others glance at them now and then
 var lead := Callable()          # called every step for the villager the player is walking about
 var saved_folk := {}             # community -> [[fem, variant, name, household, job index, house index], ...] from the save
@@ -159,6 +162,7 @@ var _cargo := {}
 
 func _init() -> void:
 	kith = Kin.new(self)
+	crowd = Crowd.new(self)
 
 func _ready() -> void:
 	var b := MB.new()
@@ -986,6 +990,7 @@ func _tick(dt: float) -> void:
 		_villager(u, dt, asleep)
 		_animate(u, dt)
 	g.sick = ill
+	crowd.tick(dt)
 	kith.tick(dt)
 	_doors(dt)
 	for u in kin:
@@ -1521,7 +1526,7 @@ func _sheltering(u: Unit, dt: float) -> void:
 ## the great hall's square, their place of worship, the garden — and then home. By day those without work run
 ## errands for the workshops, and otherwise stroll, chat and rest.
 func _leisure(u: Unit, dt: float) -> void:
-	if not (u.state in ["idle", "stroll", "chat", "rest", "ev_walk", "ev_at", "ev_out", "chore", "shelter", "gaze_go", "gaze"]):
+	if not (u.state in ["idle", "stroll", "chat", "rest", "ev_walk", "ev_at", "ev_out", "chore", "shelter", "gaze_go", "gaze", "look_go", "look"]):
 		u.state = "idle"
 		u.timer = randf_range(0.0, 2.5)
 		u.lift = 0.0
@@ -2116,6 +2121,8 @@ func _idler(u: Unit, dt: float) -> void:
 			u.anim = "idle"
 			if u.timer <= 0.0:
 				var r := randf()
+				if crowd.call_over(u):
+					return
 				if g.sky.night > GAZE_DARK and not g.sky.raining and g.phase() != "work" and randf() < GAZE_ODDS and _to_water(u):
 					return
 				var m: Unit = _chat_mate(u) if r < 0.3 else null
@@ -2136,8 +2143,12 @@ func _idler(u: Unit, dt: float) -> void:
 							places.append(b)
 					var b: Game.Bld = places[randi() % places.size()] if not places.is_empty() else g.blds[randi() % g.blds.size()]
 					go(u, apart(u, g.door(b) + Vector2(randf_range(-0.7, 0.7), randf_range(-0.3, 0.7))))
+		"look_go", "look":
+			crowd.step(u, dt)
 		"stroll":
 			u.anim = "walk"
+			if u.mate == null and u.serial % 4 == Engine.get_process_frames() % 4 and crowd.near(u) != null and crowd.call_over(u):
+				return
 			if step(u, dt):
 				var m := u.mate
 				if m != null and folk.has(m) and _at_leisure(m) and m.pos.distance_to(u.pos) < 1.3 and m.state in ["idle", "rest", "chat"]:
@@ -2177,6 +2188,8 @@ func _idler(u: Unit, dt: float) -> void:
 				u.timer = randf_range(0.5, 2.0)
 		"rest":
 			u.anim = "sit"
+			if u.serial % 8 == Engine.get_process_frames() % 8 and crowd.near(u) != null and crowd.call_over(u):
+				return
 			if u.timer <= 0.0:
 				u.state = "idle"
 				u.timer = randf_range(0.5, 2.0)

@@ -1296,6 +1296,95 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=crowd: whoever is free and near a celebration comes over and stands round it (run with --event=wedding,
+## or --event=funeral for the quiet kind).
+static func check_crowd(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var cr := a.crowd
+	var bad := 0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	var quiet: bool = str(g.fest.events.forced).begins_with("funeral")
+	g.sky.t = 0.17 if quiet else 0.47
+	g.sky.speed = 0.0
+	Engine.time_scale = 3.0
+	var t := 0.0
+	var most := 0
+	var kids := 0
+	var front := 0
+	var close := 0
+	var away := 0
+	var turned := 0
+	var far := 0
+	var merry := 0
+	var frames := 0
+	var seen_show := false
+	while t < 100.0:
+		t += await _frame(m)
+		if cr.shows.is_empty():
+			continue
+		seen_show = true
+		var lookers: Array[Agents.Unit] = []
+		var kid_n := 0
+		for u in a.folk:
+			if u.state == "look" and not u.walking:
+				lookers.append(u)
+		for u in a.kin:
+			if a.kith.watching(u) and u.state != "go":
+				lookers.append(u)
+				kid_n += 1
+		most = maxi(most, lookers.size())
+		kids = maxi(kids, kid_n)
+		frames += 1
+		for u in lookers:
+			var s := cr.show(u.look)
+			if s == null or s.moving:
+				continue
+			var d := u.pos - s.c
+			if (d.x + d.y) * 0.70710678 / maxf(0.01, d.length()) > 0.45:
+				front += 1
+			if d.length() > s.r + 1.6:
+				far += 1
+			for q in s.marks:
+				if q.distance_to(u.pos) < 0.3:
+					close += 1
+			var want := atan2(-d.x, -d.y)
+			if absf(angle_difference(u.node.rotation.y, want)) > 0.9 and a.folk.has(u) and u.at - u.t0 > 2.0:
+				turned += 1
+			if u.anim in ["clap", "laugh", "wave"]:
+				merry += 1
+			for o in lookers:
+				if o != u and o.pos.distance_to(u.pos) < 0.22:
+					away += 1
+	print("CROWD %s: a scene to watch: %s; up to %d onlookers at once (%d of them children or old people), %d came in all; frames with one before the scene %d, among the performers %d, on top of another %d, facing away %d, too far off %d; clapping, laughing or waving %d" % ["funeral" if quiet else "celebration", seen_show, most, kids, cr.came, front, close, away, turned, far, merry])
+	if not seen_show or most < 2 or front > 0 or close > 0 or away > 0 or turned > frames / 20 or far > 0:
+		print("bad: the onlookers")
+		bad += 1
+	if quiet and merry > 0:
+		print("bad: merry-making at a funeral")
+		bad += 1
+	if not quiet and merry == 0:
+		print("bad: nobody clapped")
+		bad += 1
+	# when it is over they go their way
+	g.sky.t = 0.3 if quiet else 0.66
+	g.sky.speed = 1.0
+	t = 0.0
+	while t < 30.0:
+		t += await _frame(m)
+	var left := 0
+	for u in a.folk:
+		if u.state == "look" or u.state == "look_go":
+			left += 1
+	print("CROWD afterwards: %d scenes, %d still standing there" % [cr.shows.size(), left])
+	if left > 0:
+		print("bad: onlookers left behind")
+		bad += 1
+	Engine.time_scale = 1.0
+	print("CROWD all well" if bad == 0 else "CROWD %d wrong" % bad)
+
 ## --check=sound: a track that comes back is the same object (a browser decodes a new one all over again and
 ## keeps both), and what a browser keeps decoded goes to the day's music first, the beds next, festivals last.
 static func check_sound(m: Node) -> void:
