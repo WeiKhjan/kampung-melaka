@@ -155,6 +155,7 @@ var clock := 0.0         # one time for everybody: pairs and groups move to it
 var _near_r := -1.0      # squared radius around the camera's target in which people are drawn with all the trimmings
 var _near_at := Vector2.ZERO
 var _crowd: Array[Unit] = []
+var _foot_shade: MultiMeshInstance3D
 var _everyone: Array = [folk, clergy, guards, heroes, kin]
 var off_hours := false   # true in the evening and at night: nobody is at work
 var _cargo := {}
@@ -182,6 +183,9 @@ func foe_at() -> Vector3:
 	return Vector3.INF
 
 func clear_all() -> void:
+	_crowd.clear()
+	if _foot_shade != null:
+		_foot_shade.hide()
 	for l: Array in [folk, guards, heroes, beasts, foes, clergy, kin]:
 		for u: Unit in l:
 			u.gone = true
@@ -1030,6 +1034,49 @@ func _tick(dt: float) -> void:
 	_ship(dt)
 	if kancil:
 		_kancil(dt)
+	if Prefs.low and not HEADLESS and rig != null and rig.cam != null and rig.zoom < CamRig.FAR:
+		_ground_people()
+	elif _foot_shade != null:
+		_foot_shade.hide()
+
+## Saver turns the sun's shadows off. Reuse the building contact shader in one
+## batch for nearby feet, after people have moved and stepped onto their floors.
+func _ground_people() -> void:
+	if _foot_shade == null:
+		var mat := ShaderMaterial.new()
+		mat.shader = Game._contact_shader()
+		mat.set_shader_parameter("half_size", Vector2(0.25, 0.25))
+		mat.render_priority = -1
+		var patch := PlaneMesh.new()
+		patch.size = Vector2(0.6, 0.5)
+		patch.material = mat
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = patch
+		batch.instance_count = MAX_FOLK
+		_foot_shade = MultiMeshInstance3D.new()
+		_foot_shade.multimesh = batch
+		_foot_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_foot_shade)
+	var mm := _foot_shade.multimesh
+	var fade := 1.0 - smoothstep(8.0, CamRig.FAR, rig.zoom)
+	var count := 0
+	# The camera sees beyond the social circle at the top and bottom of a tall screen.
+	for group: Array[Unit] in _everyone:
+		for u in group:
+			if not u.seen or u.gone or u.dead or u.lying or not u.node.visible or u.node.get_parent() != self:
+				continue
+			var p := u.node.position
+			p.y += 0.018
+			var size := u.node.scale.x * fade
+			mm.set_instance_transform(count, Transform3D(Basis.from_scale(Vector3(size, 1.0, size)), p))
+			count += 1
+			if count == mm.instance_count:
+				break
+		if count == mm.instance_count:
+			break
+	mm.visible_instance_count = count
+	_foot_shade.visible = count > 0
 
 ## Who is close enough to the camera to deserve the finer things: sounds, glances, stepping aside.
 func _survey(dt: float) -> void:

@@ -34,8 +34,12 @@ static func _leaf(b: MB, p: Vector3, tip: Vector3, side: Vector3, n: Vector3, c0
 	f.v.append(b.base * p); f.v.append(b.base * (m - side)); f.v.append(b.base * tip); f.v.append(b.base * (m + side))
 	f.c.append(Color(c0.r, c0.g, c0.b, a0)); f.c.append(Color(cm.r, cm.g, cm.b, a1)); f.c.append(Color(c1.r, c1.g, c1.b, a1)); f.c.append(Color(cm.r * 0.76, cm.g * 0.78, cm.b * 0.78, a1))
 	f.uv.append(Vector2(0, 0)); f.uv.append(Vector2(-0.3, 0.4)); f.uv.append(Vector2(0, 1)); f.uv.append(Vector2(0.3, 0.4))
+	# Roll the blade away from its midrib without subdividing the two triangles.
+	var roll := (b.base.basis * side).normalized() * 0.36
+	f.n.append(nn); f.n.append((nn - roll).normalized())
+	f.n.append(nn); f.n.append((nn + roll).normalized())
 	for k in 4:
-		f.n.append(nn); f.uv2.append(Vector2(MB.LEAF, 0))
+		f.uv2.append(Vector2(MB.LEAF, 1))
 	b._face(f, i0, i0 + 1, i0 + 2)
 	b._face(f, i0, i0 + 2, i0 + 3)
 
@@ -341,11 +345,20 @@ static func banana(b: MB, rng: RandomNumberGenerator) -> void:
 		b.sway = 0.0
 		if s == 0:
 			# hanging bunch: tiers of fingers on a curved stalk, flower bud at the end
-			var p := o + Vector3(0.1, h - 0.08, 0.1)
-			b.tube(PackedVector3Array([o + Vector3(0, h, 0), o + Vector3(0.1, h + 0.05, 0.1), p + Vector3(0.05, -0.36, 0.05)]), 0.014, _g("8fa04a"), MB.COL, 3, 0.01, 0.2, false)
+			var p := o + Vector3(0.165, h - 0.14, 0.165)
+			var bud := p - Vector3.UP * 0.265
+			b.tube(PackedVector3Array([o + Vector3(0, h, 0), o + Vector3(0.16, h + 0.05, 0.16), p, bud]), 0.014, _g("8fa04a"), MB.COL, 3, 0.01, 0.2, false)
 			for k in 3:
-				b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.075 - 0.01 * k, 0.05), Vector2(0.05, 0.1)]), p.x + 0.03, p.y - 0.09 * k - 0.05, p.z + 0.03, _g("e3cb45") if k == 0 else _g("b9c04a"), MB.COL, 5, Vector3.ZERO, 0.4)
-			b.cyl(0.0, 0.045, 0.12, p.x + 0.055, p.y - 0.34, p.z + 0.055, _g("8c2f52"), MB.COL, 5, Vector3(PI, 0, 0))
+				var hand := p - Vector3.UP * (0.068 * k)
+				var peel := _g("eac338").lerp(_g("9eb844"), k * 0.5)
+				if lean > 1:
+					b.cyl(0.08 - 0.009 * k, 0.04, 0.072, hand.x, hand.y, hand.z, peel, MB.COL, 5)
+					continue
+				for j in 6:
+					var angle := TAU * (j + k * 0.5) / 6.0
+					var out := Vector3(cos(angle), 0, sin(angle)) * (0.081 - 0.009 * k)
+					b.tube(PackedVector3Array([hand, hand + out * 0.76 + Vector3.UP * 0.018, hand + out + Vector3.UP * 0.076]), 0.029, peel, MB.COL, 3, 0.014, 0.36)
+			b.lathe(PackedVector2Array([Vector2(0.002, -0.1), Vector2(0.04, -0.035), Vector2(0.029, 0.0), Vector2(0.008, 0.017)]), bud.x, bud.y, bud.z, _g("b44567"), MB.COL, 4, Vector3.ZERO, 0.52)
 
 ## Rain tree: buttressed trunk forking into limbs under a broad umbrella crown, hung with lianas.
 static func rain_tree(b: MB, rng: RandomNumberGenerator, h := 3.2, hue := 0.0) -> void:
@@ -1096,14 +1109,17 @@ static func clothesline(b: MB, x0: float, z0: float, x1: float, z1: float, pick 
 		b.box(ln * 0.25, hh, 0.012, x0 + v.x * t, 0.424 - hh, z0 + v.y * t, pal[(k + pick) % pal.size()], [MB.CLOTH, MB.SONGKET, MB.CLOTH][k], Vector3(0, ry, 0), 0.1)
 	b.sway = 0.0
 
-## Neat stack of split firewood between two stakes; ry turns the row.
+## Split firewood with staggered, freshly cut ends visible from either side.
 static func firewood(b: MB, x: float, y: float, z: float, ry := 0.0) -> void:
-	var c := cos(ry)
-	var s := sin(ry)
+	var along := Vector3(sin(ry), 0, cos(ry))
+	var across := Vector3(along.z, 0, -along.x)
 	for r in 3:
 		for k in 4 - r:
-			var o := (k - (3 - r) * 0.5) * 0.085
-			b.cyl(0.04, 0.04, 0.24, x + o * c - 0.12 * s, y + 0.04 + r * 0.068, z - o * s - 0.12 * c, [MB.C("d9a566"), MB.C("eec08a"), MB.C("c08a52")][(k + r) % 3], MB.COL, 5, Vector3(PI * 0.5, ry, 0), 0.62)
+			var tint := (k + r) % 3
+			var center := Vector3(x, y + 0.04 + r * 0.068, z) + across * ((k - (3 - r) * 0.5) * 0.085)
+			center += along * (0.012 * (tint - 1))
+			var bark := MB.C("79523a").lightened(0.055 * tint)
+			Models._w_log(b, center - along * 0.12, center + along * 0.12, 0.04, bark, MB.C("d9a566").darkened(0.08 * tint), true)
 
 ## Bell-shaped bamboo coop (serkap) with a chick beside it.
 static func serkap(b: MB, x: float, y: float, z: float) -> void:
