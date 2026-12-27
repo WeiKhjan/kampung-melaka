@@ -701,4 +701,8 @@ const T := {
 	"site_undo": ["取消", "Cancel", "Batal"],
 	"tip_site": ["村民把材料搬来，就动手建造", "Villagers bring the materials, then build", "Penduduk mengangkut bahan, kemudian membina"],
 	"do_build": ["建造", "Building", "Membina"],
+	# --- diag stage ---
+	"log": ["记录", "Log", "Log"],
+	"copy": ["复制", "Copy", "Salin"],
+	"copied": ["已复制", "Copied", "Disalin"],
 }

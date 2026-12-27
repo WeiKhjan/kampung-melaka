@@ -2355,7 +2355,20 @@ func open_settings() -> void:
 	var dev := lbl("%s · %s%s" % [RenderingServer.get_video_adapter_name(), L.t("low") if Prefs.low else L.t("high"),
 		(" · pics %d%s" % [thumbs.baked_count(), (" -%d" % thumbs.failed) if thumbs.failed > 0 else ""]) if thumbs != null else ""], 11, Color(TEAK, 0.7), true)
 	dev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dev.custom_minimum_size = Vector2(0, 26)
+	tappable(dev, open_log)   # for bug reports: what the game and the phone's graphics driver wrote down
 	sheet_body.add_child(dev)
+
+## The record for bug reports (Diag): small print, and one button that copies it.
+func open_log() -> void:
+	_open("log", L.t("log"), "settings")
+	var lines := Diag.report()
+	sheet_body.add_child(ibtn("save", func() -> void:
+		DisplayServer.clipboard_set("\n".join(lines))
+		toast(L.t("copied"), 0), 2, L.t("copy"), 24))
+	var t := lbl("\n".join(lines), 10, INK, true)
+	t.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	sheet_body.add_child(t)
 
 # ---------- cloud save ----------
 

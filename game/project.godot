@@ -73,3 +73,9 @@ see_dir={
 "type": "vec3",
 "value": Vector3(0, 1, 0)
 }
+
+[debug]
+
+file_logging/enable_file_logging=true
+file_logging/log_path="user://logs/godot.log"
+file_logging/max_log_files=6

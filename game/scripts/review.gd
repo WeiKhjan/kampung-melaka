@@ -784,13 +784,12 @@ static func check_site(m: Node) -> void:
 		var to := Demo.spot(g, "rumah")
 		g.upgrade(b)
 		await m.get_tree().create_timer(4.0).timeout
-		ok.call("moved while it is being raised", g.move_to(b, to.x, to.y, b.turn))
+		ok.call("moved while it is being raised", g.move(b, to.x, to.y, b.turn))
 		await until.call(b, 90.0)
 		ok.call("and raised where it stands now", b.lvl == was + 1 and b.i == to.x)
 	for o in g.blds:
 		if o.id == "rumah" and g.upgrade_reason(o) == "":
 			var wood: float = g.res["kayu"]
-			var worth: int = int(g.refund(o).get("kayu", 0)) if g.has_method("refund") else 0
 			g.upgrade(o)
 			var paid: float = wood - g.res["kayu"]
 			await m.get_tree().create_timer(4.0).timeout
@@ -866,7 +865,7 @@ static func check_site(m: Node) -> void:
 	print("SITE ", "all well" if bad.is_empty() else "%d bad: %s" % [bad.size(), str(bad)])
 
 ## --build=<id>[:x,z][:<secs>] or --build=up:<id>[:<secs>]: the player builds (or raises) something, <secs> before the first picture; the
-## camera goes there. With --frames, --every and --follow=carrier: a film of it. --info=1 opens its panel.  # site
+## camera goes there. With --frames, --every and --follow=carrier: a film of it. --info=1 opens its panel, --again=1 saves and loads after <secs>.  # site
 static func build(m: Node, what: String) -> void:
 	var g: Game = m.game
 	for r: String in g.res:
@@ -895,3 +894,16 @@ static func build(m: Node, what: String) -> void:
 	if secs > 0.0:
 		await m.get_tree().create_timer(secs).timeout
 	print("BUILD ", g.works.state(b), " ", g.works.to_save())
+	if m.arg("again") != "":   # saved and loaded in the middle of it
+		Game.SAVE_OFF = false
+		g.settled = true
+		g.save_game()
+		g.works.clear()
+		for o in g.blds:
+			if o.node != null:
+				o.node.queue_free()
+		g.blds.clear()
+		g.occ.clear()
+		g.agents.clear_all()
+		g.agents.folk.clear()
+		print("BUILD loaded ", g.load_game(), " ", g.works.to_save())

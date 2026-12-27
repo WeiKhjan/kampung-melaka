@@ -190,6 +190,12 @@ static func open(m: Node, what: String) -> void:
 			"heroes": ui.open_heroes()
 			"trade": ui.open_trade()
 			"settings": ui.open_settings()
+			"log":   # the record for bug reports, after a pretended trip to another app and back
+				ui.main._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+				ui.main._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+				for k in 40:
+					await ui.get_tree().process_frame
+				ui.open_log()
 			"title": ui.show_title()
 			"sites": ui.show_sites(ui.show_title)
 			"town": ui.open_town()
