@@ -48,6 +48,74 @@ static func near(g: Game, id: String, i: int, j: int) -> Vector2i:
 				best = Vector2i(ii, jj)
 	return best
 
+## boats: joins the pieces of a land of many rivers: time and again the two free spots for a landing that lie closest across
+## the water, one on land people can already get to and one on the largest piece they cannot. Returns how many were built.
+static func landings(g: Game, most: int, free := true) -> int:
+	var n := Terrain.N
+	var built := 0
+	for turn in 6:
+		if g.piers.size() + 2 > most:
+			break
+		# the pieces of land that cannot be reached yet, and their sizes
+		var piece := {}
+		var sizes: Array[int] = []
+		for j in n:
+			for i in n:
+				var t := Vector2i(i, j)
+				if piece.has(t) or g.reachable(i, j) or not g.terrain.buildable(i, j):
+					continue
+				var todo: Array[Vector2i] = [t]
+				piece[t] = sizes.size()
+				var count := 0
+				while not todo.is_empty():
+					var p: Vector2i = todo.pop_back()
+					count += 1
+					for d: Vector2i in Game.SIDES:
+						var q := p + d
+						if not piece.has(q) and g.terrain.walkable(q.x, q.y) and not g.reachable(q.x, q.y):
+							piece[q] = sizes.size()
+							todo.append(q)
+				sizes.append(count)
+		var big := -1
+		for k in sizes.size():
+			if sizes[k] >= 24 and (big < 0 or sizes[k] > sizes[big]):
+				big = k
+		if big < 0:
+			break
+		var here: Array[Vector2i] = []
+		var there: Array[Vector2i] = []
+		var was := g.loading
+		g.loading = true   # (the far bank may be looked at too)
+		for j in n:
+			for i in n:
+				if g.can_place("pangkalan", i, j) != "":
+					continue
+				if g.reachable(i, j):
+					here.append(Vector2i(i, j))
+				elif piece.get(Vector2i(i, j), -1) == big:
+					there.append(Vector2i(i, j))
+		g.loading = was
+		var best: Array[Vector2i] = []
+		var bd := 1e9
+		for a in here:
+			var near := 0.0   # rather from a landing that is there already
+			for b in g.piers:
+				if absi(b.i - a.x) + absi(b.j - a.y) < 3:
+					near = 99.0
+			for c in there:
+				var d := float((a - c).length_squared()) + near
+				if d < bd and (a - c).length_squared() > 8:
+					bd = d
+					best = [a, c]
+		if best.is_empty():
+			break
+		for t in best:
+			if g.can_place("pangkalan", t.x, t.y) == "" and (free or g.can_build("pangkalan") == ""):
+				g.place("pangkalan", t.x, t.y, free)
+				built += 1
+		g.recompute()
+	return built
+
 static func run(m: Node, kind: String) -> void:
 	var g: Game = m.game
 	g.loading = true
@@ -63,6 +131,8 @@ static func run(m: Node, kind: String) -> void:
 		ist.lvl = 2 if kind == "town" else 5
 		g._make_node(ist)
 		g.pop = 14 if kind == "town" else 40
+		if Terrain.boats():   # boats: a landing on every piece of land worth having, before anything is built there
+			landings(g, 5 if kind == "town" else 8)
 		for e: Array in [["rumah", 20, 12], ["rumah", 23, 9], ["rumah", 23, 12], ["sawah", 11, 9], ["sawah", 11, 13], ["balak", 12, 6], ["pemburu", 20, 6], ["gudang", 26, 9],
 				["perigi", 14, 12], ["kandang", 26, 12], ["kebun", 19, 15], ["gelanggang", 23, 15], ["menara", 27, 16], ["kedai", 15, 16], ["taman", 18, 13], ["pelita", 19, 12], ["pelita", 14, 14], ["kelapa", 22, 14]]:
 			build(g, e[0], e[1], e[2], lv)
@@ -279,6 +349,37 @@ static func open(m: Node, what: String) -> void:
 						if what == "vow":
 							hy.choose(u, "court")
 							hy.did(u, "greet", g.agents.by_pid(int(hy.now(u)["to"])))
+					break
+			"memorial", "passed":   # life: somebody with a road behind them dies; their life as it is told, or the word of it for a favourite
+				var hy := g.hayat
+				for u: Agents.Unit in g.agents.folk:
+					if u.work == null or u.fem:
+						continue
+					for v: Agents.Unit in g.agents.folk:   # (nobody is married yet on the first day)
+						if u.wed <= 0 and v.wed <= 0 and v.fem and v.comm == u.comm:
+							u.wed = v.pid
+							v.wed = u.pid
+					if g.agents.by_pid(u.wed) == null or not hy.offer(u, "w_home"):
+						continue
+					hy.choose(u, "together")
+					hy.did(u, "greet", g.agents.by_pid(u.wed))
+					hy._cool = {}
+					hy.did(u, "greet", g.agents.by_pid(u.wed))
+					hy.did(u, "sit")
+					hy.offer(u, "y_neighbour")
+					hy.choose(u, "help")
+					hy.drop(u)
+					hy.life(u)["tags"]["trade:land"] = 2
+					hy.mile(u, "job", ["b:sawah"])
+					hy.life(u)["born"] = g.day - 67
+					u.pin = true
+					m.rig.focus(Vector3(u.pos.x, 0, u.pos.y), 7.0)
+					if what == "memorial":
+						hy.die(u, "age")
+						ui.book.open_memorial(hy.gone[-1])
+					else:
+						g.story.quiet = false   # (a still picture: the chronicle would be catching up for ever, and nothing told)
+						hy.die(u, "tiger")
 					break
 			"lack":   # moments: the workshops run out of what they need, and stay so
 				m.get_tree().process_frame.connect(func() -> void:
@@ -1151,6 +1252,8 @@ static func try_build(g: Game, id: String, near := Vector2(-1, -1)) -> bool:
 	g.place(id, s.x, s.y)
 	return true
 
+static var _boat_day := -1
+
 static func bot(m: Node, dt: float) -> void:
 	var g: Game = m.game
 	bot_t += dt
@@ -1275,6 +1378,10 @@ static func bot(m: Node, dt: float) -> void:
 	# deploy the villagers
 	var hungry_soon := g.food_net() < g.pop * D.EAT * g.rule("eat") * 0.25 + 2.0   # less than a quarter to spare
 	plan_jobs(g, goal)
+	# boats: in a land of many rivers, a pair of landings to the next piece of land whenever there are logs to spare
+	if Terrain.boats() and g.day != _boat_day and float(g.res["kayu"]) > 140.0 and g.works.pending("pangkalan") == 0:
+		_boat_day = g.day
+		landings(g, D.limit("pangkalan", ist.lvl), false)
 	# keep everyone fed and housed
 	if hungry_soon:
 		if not try_build(g, "sawah"):

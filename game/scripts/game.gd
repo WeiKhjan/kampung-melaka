@@ -10,6 +10,8 @@ signal ship_changed
 signal alert(on: bool)
 signal celebrate
 signal sound(name: String, at: Vector3)
+signal dying(u: Agents.Unit)   # somebody is about to be taken out of the kampung for good (Hayat.die)
+signal passed(rec: Dictionary, led: bool, told: bool)   # ...and has died: their life as it stood, whether the player walked as them, whether it is to be told
 signal run_over              # the short run has ended, won or lost (Cabaran)
 signal finished(b: Bld)   # a building, or its next level, has just been completed by the villagers  # site
 
@@ -215,6 +217,10 @@ func new_game() -> void:
 		_remove_node(b)
 	blds.clear()
 	occ.clear()
+	piers.clear()   # boats
+	terrain.ferry.clear()
+	terrain.mark_ferry()
+	_reach_old = true
 	under.clear()
 	peace = D.PEACE_DEFAULT
 	orders.clear()
@@ -370,7 +376,7 @@ func is_solid(t: Vector2i) -> bool:
 	if not occ.has(t):
 		return false
 	var b: Bld = occ[t]
-	return b.id != "jalan" and b.id != "sawah" and not D.passable(b.id)
+	return b.id != "jalan" and b.id != "sawah" and b.id != "pangkalan" and not D.passable(b.id)   # (boats: one walks across a landing to its boats)
 
 ## The path on a tile, also where it runs on beneath a gate or an archway (null if there is none).
 func road_at(t: Vector2i) -> Bld:
@@ -386,7 +392,9 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 	var sz := size_of(id, turn)
 	var def: Dictionary = D.B[id]
 	if def.get("ore", false):
-		return "" if ore_ok(i, j, ignore) else "need_ore"
+		if not ore_ok(i, j, ignore):
+			return "need_ore"
+		return "" if _in_reach(id, i, j, sz, ignore) else "need_boat"
 	for dj in sz.y:
 		for di in sz.x:
 			var t := Vector2i(i + di, j + dj)
@@ -402,7 +410,7 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 			return "need_sea" if def.get("sea", false) else "need_water"
 		if def.get("sea", false) and (dir != Vector2i(0, 1) or j + sz.y < int(Terrain.SEA_Z) - 1):
 			return "need_sea"
-	return ""
+	return "" if _in_reach(id, i, j, sz, ignore) else "need_boat"
 
 func can_build(id: String) -> String:
 	var def: Dictionary = D.B[id]
@@ -482,6 +490,11 @@ func _seat(b: Bld) -> void:
 		terrain.clear_round(b.cut, false)   # stand: a stone at the edge of the next tile would reach into the house
 	if D.B[b.id].get("ore", false):
 		terrain.set_deposit_used(b.i, b.j, true)
+	if b.id == "pangkalan":   # boats
+		piers.append(b)
+		_lay_ferry()
+	elif b.id == "istana":
+		_reach_old = true
 
 func _unseat(b: Bld) -> void:
 	if b.id != "jalan" and not D.flat(b.id):   # stand
@@ -500,6 +513,9 @@ func _unseat(b: Bld) -> void:
 				terrain.set_tufts(t.x, t.y, true)
 	if D.B[b.id].get("ore", false):
 		terrain.set_deposit_used(b.i, b.j, false)
+	if b.id == "pangkalan":   # boats
+		piers.erase(b)
+		_lay_ferry()
 
 func _make_node(b: Bld) -> void:
 	if b.node:
@@ -1068,12 +1084,156 @@ func food_days() -> float:
 
 const GRASS_W := 2.2   # path-finding weight of open ground; a level-3 path weighs 1.0
 
+# ---------- boats ----------
+# Where a river has no bridge, people cross from one boat landing to another. Every two landings are joined by a lane of water
+# tiles; on a lane everybody is poled across in a sampan (see Agents), and the path-finder takes it like a bridge. In a place
+# that lies in pieces between its rivers (Terrain "boats") one can only build where people can get to.
+
+var piers: Array[Bld] = []        # the boat landings, also those still being built
+var _reach := PackedByteArray()   # per tile: 1 where people can get to from the palace, on foot, by bridge and by boat
+var _reach_old := true
+
+## The water tiles under a landing's pier.
+func _pier_tiles(b: Bld) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for jj in range(int(b.cut.position.y), int(b.cut.end.y)):
+		for ii in range(int(b.cut.position.x), int(b.cut.end.x)):
+			var t := Vector2i(ii, jj)
+			if occ.get(t) != b and terrain.tile(ii, jj) == Terrain.WATER and not terrain.bridge.has(t):
+				out.append(t)
+	return out
+
+## Lays the lanes anew: from each landing the cheapest way over open water to every other, rather down the middle of a channel
+## than along its bank, rather along a lane that is already there, and never under a bridge or somebody's jetty.
+func _lay_ferry() -> void:
+	var n := Terrain.N
+	terrain.ferry.clear()
+	_reach_old = true
+	var ends: Array = []
+	var taken := {}
+	for b in piers:
+		var e := _pier_tiles(b)
+		ends.append(e)
+		for t in e:
+			taken[t] = true
+	for b in blds:
+		if b.id in Solid.ON_WATER and b.id != "pangkalan":
+			for t in _pier_tiles(b):
+				taken[t] = true
+	var wat := PackedByteArray()
+	wat.resize(n * n)
+	for jj in n:
+		for ii in n:
+			wat[jj * n + ii] = 1 if terrain.tile(ii, jj) == Terrain.WATER and not terrain.bridge.has(Vector2i(ii, jj)) else 0
+	var toll := PackedFloat32Array()
+	toll.resize(n * n)
+	for jj in n:
+		for ii in n:
+			var c := 1.0
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+				var q := Vector2i(ii, jj) + d
+				if q.x >= 0 and q.y >= 0 and q.x < n and q.y < n and wat[q.y * n + q.x] == 0:
+					c += 0.7
+			toll[jj * n + ii] = c
+	for a in piers.size():
+		if (ends[a] as Array).is_empty():
+			continue
+		var cost := PackedFloat32Array()
+		cost.resize(n * n)
+		cost.fill(1e9)
+		var from := PackedInt32Array()
+		from.resize(n * n)
+		from.fill(-1)
+		var open: Array[int] = []
+		for t: Vector2i in ends[a]:
+			cost[t.y * n + t.x] = 0.0
+			open.append(t.y * n + t.x)
+		while not open.is_empty():
+			var bi := 0
+			for k in range(1, open.size()):
+				if cost[open[k]] < cost[open[bi]]:
+					bi = k
+			var cur := open[bi]
+			open.remove_at(bi)
+			var ct := Vector2i(cur % n, cur / n)
+			for d: Vector2i in SIDES:
+				var q := ct + d
+				if q.x < 0 or q.y < 0 or q.x >= n or q.y >= n or wat[q.y * n + q.x] == 0:
+					continue
+				var qk := q.y * n + q.x
+				if taken.has(q) and not terrain.ferry.has(q) and not q in ends[a]:   # (another landing's own water: only to arrive there)
+					var mine := false
+					for m in range(a + 1, piers.size()):
+						mine = mine or q in ends[m]
+					if not mine:
+						continue
+				var c := cost[cur] + (toll[qk] if not terrain.ferry.has(q) else 0.6)
+				if c < cost[qk] - 0.0001:
+					if cost[qk] > 1e8:
+						open.append(qk)
+					cost[qk] = c
+					from[qk] = cur
+		for m in range(a + 1, piers.size()):
+			var best := -1
+			for t: Vector2i in ends[m]:
+				var k := t.y * n + t.x
+				if cost[k] < 1e8 and (best < 0 or cost[k] < cost[best]):
+					best = k
+			while best >= 0:
+				terrain.ferry[Vector2i(best % n, best / n)] = 1
+				best = from[best]
+	for e: Array in ends:
+		for t: Vector2i in e:
+			terrain.ferry[t] = 2
+	terrain.mark_ferry()
+
+## Can people get to this tile from the palace?
+func reachable(i: int, j: int) -> bool:
+	if _reach_old:
+		_reach_old = false
+		var n := Terrain.N
+		_reach.resize(n * n)
+		_reach.fill(0)
+		var home := find("istana")
+		if home == null:
+			_reach.fill(1)
+		else:
+			var todo: Array[Vector2i] = []
+			for dj in home.d():
+				for di in home.w():
+					todo.append(Vector2i(home.i + di, home.j + dj))
+					_reach[(home.j + dj) * n + home.i + di] = 1
+			while not todo.is_empty():
+				var p: Vector2i = todo.pop_back()
+				for d: Vector2i in SIDES:
+					var q := p + d
+					if q.x < 0 or q.y < 0 or q.x >= n or q.y >= n or _reach[q.y * n + q.x] == 1 or not terrain.walkable(q.x, q.y):
+						continue
+					_reach[q.y * n + q.x] = 1
+					todo.append(q)
+	return i >= 0 and j >= 0 and i < Terrain.N and j < Terrain.N and _reach[j * Terrain.N + i] == 1
+
+## In a place of many rivers: only where people can get to. A boat landing may also stand on a far bank, once there is one
+## to cross from.
+func _in_reach(id: String, i: int, j: int, sz: Vector2i, ignore: Bld = null) -> bool:
+	if not Terrain.boats() or loading or find("istana") == null:
+		return true
+	if id == "pangkalan" and (piers.size() > 1 or (piers.size() == 1 and piers[0] != ignore)):
+		return true
+	for dj in range(-1, sz.y + 1):
+		for di in range(-1, sz.x + 1):
+			if reachable(i + di, j + dj):
+				return true
+	return false
+
 func speed_at(p: Vector2) -> float:
 	var t := Vector2i(int(floor(p.x)), int(floor(p.y)))
 	var b := road_at(t)
 	if b != null:
 		return float(D.ROAD_SPEED[b.lvl])
-	return D.PATH_SPEED if occ.has(t) and occ[t].id == "laluan" else 1.0
+	if occ.has(t):
+		return D.PATH_SPEED if occ[t].id == "laluan" else 1.0
+	return D.BOAT_SPEED if terrain.ferry.get(t, 0) == 1 else 1.0   # boats
 
 var _grid_was := PackedFloat32Array()   # what the grid was last told of every tile: its weight, negative when solid
 var _fastest := 1.0                      # the best walking speed anywhere on the land
@@ -1095,6 +1255,9 @@ func _refresh_grid() -> void:
 				solid = solid or is_solid(t)
 				w = GRASS_W / v
 				_fastest = maxf(_fastest, v)
+			elif terrain.ferry.get(t, 0) == 1:   # boats
+				w = GRASS_W / D.BOAT_SPEED
+				_fastest = maxf(_fastest, D.BOAT_SPEED)
 			var now := -w if solid else w
 			if is_equal_approx(_grid_was[k], now):
 				continue
@@ -1954,6 +2117,7 @@ func _step(dt: float) -> void:
 			return Vector3(agents.kancil.pos.x, 0, agents.kancil.pos.y) if agents.kancil != null else Vector3.INF)
 	_ship_tick(dt)
 	story.tick(dt)
+	hayat.tick(dt)
 	orders.tick(dt)
 	bonds.tick(dt)
 	haz.tick(dt)
@@ -2182,6 +2346,10 @@ func _unload() -> void:
 		_remove_node(b)
 	blds.clear()
 	occ.clear()
+	piers.clear()   # boats
+	terrain.ferry.clear()
+	terrain.mark_ferry()
+	_reach_old = true
 	cleared.clear()
 	under.clear()
 

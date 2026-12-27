@@ -9,19 +9,45 @@ extends RefCounted
 ## the while: the choice is theirs to make and the promise theirs to keep, to let go, or to leave to the villager, who
 ## carries on from wherever the player left it.
 ##
+## A life has years (a day of the calendar is a year of it), and an end. A child of the house comes of age as the same
+## person; the grown grow old; everybody dies, of age if of nothing sooner: a fever nobody tended, their work, a tiger,
+## a raid (die). The turns of a life are told of a favourite as they happen (mile), those left behind grieve, and the
+## life is kept as it stood for the telling of it (gone, told_life).
+##
 ## Every text is [中文, English, Bahasa Melayu]; {me} and {to} stand for the names of the two people. Everyday matters
 ## only, as in Talk: nothing here speaks for a faith. For a native reader of each language to go over.
 
 const OFTEN := 0.55          # the chance, each dawn, that somebody with nothing in hand comes to a crossroads
 const KEEPS := 0.65          # how often people keep their word when left to themselves...
 const KEEPS_BY := {"diligent": 0.2, "devout": 0.15, "dreamy": -0.2, "playful": -0.15}   # ...and how their nature moves that
-const PATH_MAX := 10         # crossroads remembered for each person (a save holds every life)
+const PATH_MAX := 6          # crossroads remembered for each person (a save holds every life)
 const GREET_AGAIN := 40.0    # seconds before a second greeting of the same person counts
 const WATCH_NEAR := 1.8      # how near the door of a workplace a child must stand to be watching the work
 
 ## Which workplaces make a trade.
 const GROUPS := {"sea": ["jeti"], "land": ["sawah", "kebun", "ladang", "kandang"], "craft": ["tukang", "lombong", "balak"]}
 ## Marks of something left undone. An elder may yet put them right.
+# The years of a life. Everybody has a day they were born (people who were here before their years were counted are
+# given one that suits them), and from it: a child of the house joins the villagers, the grown grow old, and
+# everybody dies, of age if of nothing sooner.
+const YEAR_DAYS := 1         # days of the calendar to a year of somebody's life
+const GROWN_AT := 16         # a child of the house joins the villagers
+const OLD_AT := 60           # the grown are old
+const SPAN_FROM := 64        # nobody dies of age before this...
+const SPAN_MORE := 21        # ...and everybody has by this many years later (their number says when; what life made of them moves it)
+const AGE_DEATHS := 2        # no more than this many die of age in one night
+const RISK := {"jeti": "sea", "balak": "tree", "lombong": "mine"}   # work that now and then takes somebody
+const RISK_DAY := 0.004      # ...this often, for each day of it (a trade learnt halves it, a wandering mind doubles it)
+const ILL_TAKES := [0.012, 0.08]   # how often a fever nobody tends is the end: of the grown, of the old
+const PREY := 0.3            # how often a tiger, or one of a raid, is out for blood (Agents)
+const STILL := 8             # days a house keeps the place of an elder or a child who has died
+const GONE_MAX := 12         # lives remembered after they are over
+const LOG_MAX := 6           # the turns of a life kept for the telling of it
+const NO_BORN := -99999
+const CAUSES := ["age", "ill", "tiger", "raid", "sea", "tree", "mine"]
+const KEPT_LOG := ["grown", "old", "job", "vow", "wed", "child", "lost"]   # the turns that go into the telling of a life
+const SAD := ["ill", "lost"]   # turns that are not good news
+
 const SORE := ["heartsore", "unreliable", "cold", "distant", "absent", "busy", "aloof", "proud"]
 
 ## The crossroads. "stage": whose it is (child youth wed parent elder); "to": whom it is about (sweet spouse child old
@@ -157,6 +183,19 @@ const CHOICES := [
 				"keep": {"tag": ["provider"], "drop": ["weary"], "say": ["{to}碗里多了一块鱼。", "There is a piece of fish more in {to}'s bowl.", "Ada lebih sepotong ikan di dalam pinggan {to}."]},
 				"fail": {"tag": ["weary"], "say": ["{me}想得多，做得少。", "{me} meant to, and did not.", "{me} berniat, tetapi tidak berbuat."]}},
 		]},
+	{"id": "g_grief", "stage": ["child", "youth", "wed", "parent", "elder"], "need": ["grieving"], "again": 1,
+		"t": ["有人走了", "Someone is gone", "Yang telah pergi"],
+		"d": ["屋里少了一个人。日子还得过，可是怎么过？", "There is one fewer at home. The days go on; how shall {me} go on with them?", "Seorang sudah tiada di rumah. Hari tetap berjalan; bagaimana {me} mahu meneruskannya?"],
+		"opts": [
+			{"id": "mourn", "days": 2, "do": [["sit", "", 1], ["greet", "other", 1]],
+				"t": ["坐下来，和别人一起怀念", "Sit a while, and remember with others", "Duduk sebentar, mengenang bersama yang lain"],
+				"keep": {"tag": ["at_peace"], "drop": ["grieving"], "say": ["{me}说起从前的事，哭了，也笑了。", "{me} spoke of the old days, and wept, and laughed too.", "{me} bercerita tentang dahulu, menangis, dan ketawa juga."]},
+				"fail": {"tag": ["heartsore"], "drop": ["grieving"], "say": ["{me}把话都咽了回去。", "{me} swallowed every word of it.", "{me} menelan semua kata-kata itu."]}},
+			{"id": "work", "days": 2, "do": [["work", "any", 40]],
+				"t": ["埋头干活", "Lose oneself in work", "Menyibukkan diri dengan kerja"],
+				"keep": {"tag": ["steady"], "drop": ["grieving"], "say": ["{me}的手没有停，心慢慢静了。", "{me}'s hands never stopped, and the heart grew quiet.", "Tangan {me} tidak berhenti, dan hati pun tenang."]},
+				"fail": {"tag": ["weary"], "drop": ["grieving"], "say": ["{me}拿起工具，又放下了。", "{me} picked up the tools, and put them down again.", "{me} mengangkat perkakas, lalu meletakkannya semula."]}},
+		]},
 	{"id": "e_tale", "stage": ["elder"], "again": 6,
 		"t": ["孩子们围过来了", "The children gather round", "Kanak-kanak berkerumun"],
 		"d": ["“讲个故事吧！”", "“Tell us a story!”", "“Ceritalah satu kisah!”"],
@@ -200,6 +239,11 @@ var lives := {}              # a person's number (as text, as a save keeps it) -
 var _cool := {}              # "who:what" -> the clock time before which it does not count again
 var _watch := 0.0
 var _told := -9              # the day a crossroads was last pointed out
+var gone: Array = []         # the lives that are over, oldest first: see _memorial()
+var _doomed: Array = []      # [person, cause]: taken in the middle of a step, laid to rest at the end of it
+var _due: Array = []         # what the day's work will cost: [person's number, hour, cause]
+var _still := {}             # house -> [day, age]: nobody takes the place of the child or elder who died there before then
+var _t := 0.0
 
 func _init(game: Game) -> void:
 	g = game
@@ -208,9 +252,13 @@ func clear() -> void:
 	lives = {}
 	_cool = {}
 	_told = -9
+	gone = []
+	_doomed = []
+	_due = []
+	_still = {}
 
 func save() -> Dictionary:
-	return {"lives": lives}
+	return {"lives": lives, "gone": gone}
 
 func load_from(d: Dictionary) -> void:
 	clear()
@@ -233,6 +281,11 @@ func load_from(d: Dictionary) -> void:
 				(x["path"] as Array).append([int(p[0]), str(p[1]), str(p[2]), int(p[3]), str(p[4])])
 		x["rest"] = int(e.get("rest", 0))
 		x["vow"] = int(e.get("vow", 0))
+		x["born"] = int(e.get("born", NO_BORN))
+		x["aged"] = bool(e.get("aged", false))
+		x["kept"] = int(e.get("kept", 0))
+		x["broke"] = int(e.get("broke", 0))
+		x["log"] = _log_in(e.get("log", []))
 		x["me"] = bool(e.get("me", false))
 		var last = e.get("last", [])
 		if typeof(last) == TYPE_ARRAY and (last as Array).size() >= 2:
@@ -252,18 +305,59 @@ func load_from(d: Dictionary) -> void:
 					(nw["n"] as Array).append(float(have[k2]) if k2 < have.size() else 0.0)
 				x["now"] = nw
 		lives[k] = x
+	var was = d.get("gone", [])
+	if typeof(was) == TYPE_ARRAY:
+		for r in was:
+			if typeof(r) != TYPE_DICTIONARY or not (r as Dictionary).has("tok"):
+				continue
+			var m := {}
+			for k: String in ["tok", "comm", "face", "role", "cause", "work", "wed"]:
+				m[k] = str(r.get(k, ""))
+			for k: String in ["pid", "age", "years", "day", "since", "kept", "broke", "heir"]:
+				m[k] = int(r.get(k, 0))
+			for k: String in ["here", "fav"]:
+				m[k] = bool(r.get(k, false))
+			for k: String in ["kids", "near", "tags", "friends"]:
+				var l2: Array = []
+				for t in (r.get(k, []) if typeof(r.get(k)) == TYPE_ARRAY else []):
+					l2.append(str(t))
+				m[k] = l2
+			var path: Array = []
+			for q in (r.get("path", []) if typeof(r.get("path")) == TYPE_ARRAY else []):
+				if typeof(q) == TYPE_ARRAY and (q as Array).size() >= 5 and not choice(str(q[1])).is_empty():
+					path.append([int(q[0]), str(q[1]), str(q[2]), int(q[3]), str(q[4])])
+			m["path"] = path
+			m["log"] = _log_in(r.get("log", []))
+			if CAUSES.has(m["cause"]):
+				gone.append(m)
+
+static func _log_in(l) -> Array:
+	var out: Array = []
+	if typeof(l) != TYPE_ARRAY:
+		return out
+	for e in l:
+		if typeof(e) != TYPE_ARRAY or (e as Array).size() < 2:
+			continue
+		var x: Array = [int(e[0]), str(e[1])]
+		for k in range(2, (e as Array).size()):
+			x.append(str(e[k]))
+		out.append(x)
+	return out
 
 # ---------- a life ----------
 
 func _blank(day: int) -> Dictionary:
-	return {"tags": {}, "bonds": {}, "path": [], "seen": {}, "now": {}, "rest": day, "vow": 0, "me": false, "last": []}
+	return {"tags": {}, "bonds": {}, "path": [], "seen": {}, "now": {}, "rest": day, "vow": 0, "me": false, "last": [],
+		"born": NO_BORN, "aged": false, "kept": 0, "broke": 0, "log": []}
 
 func knows(u: Agents.Unit) -> bool:
 	return u != null and u.pid > 0 and (u.role == "villager" or u.role == "kin")
 
 ## Somebody's life so far: {"tags": mark -> the day it came, "bonds": person -> warmth, "path": [[day, crossroads, way,
 ## kept, the other], ...], "seen": crossroads -> day, "now": what is in hand, "rest": no new crossroads before that day,
-## "vow": whom they are promised to, "me": the player has walked as them, "last": [day, kept] of the last thing settled}.
+## "vow": whom they are promised to, "me": the player has walked as them, "last": [day, kept] of the last thing settled,
+## "born": the day they were born, "aged": they have grown old, "kept" and "broke": promises in all, "log": the turns
+## of their life [[day, kind, ...], ...] (see mile)}.
 func life(u: Agents.Unit) -> Dictionary:
 	var k := str(u.pid)
 	if not lives.has(k):
@@ -486,6 +580,8 @@ func choose(u: Agents.Unit, opt: String, mine := true) -> bool:
 		(nw["need"] as Array).append(_amount(l["tags"], t))
 	if mine:
 		l["me"] = true
+	elif not (nw["need"] as Array).is_empty():   # (what comes of a way that asks nothing is told as it is settled)
+		mile(u, "chose", [way(u)])
 	if (nw["need"] as Array).is_empty():
 		_settle(u, true)
 	return true
@@ -629,6 +725,8 @@ func _settle(u: Agents.Unit, kept: bool) -> void:
 		tl["tags"]["vow"] = g.day
 		if not g.story.quiet:
 			g.story.note("hy_vow", [Story.who(u), Story.who(to)])
+		mile(u, "vow", [Story.who(to)])
+		mile(to, "vow", [Story.who(u)])
 	elif fx == "card":
 		var id := g.story._tale()
 		if id != "":
@@ -648,6 +746,7 @@ func _settle(u: Agents.Unit, kept: bool) -> void:
 	l["last"] = [g.day, 1 if kept else 0]
 	var key := "kept" if kept else "broken"
 	g.stats[key] = int(g.stats.get(key, 0)) + 1
+	l["kept" if kept else "broke"] = int(l["kept" if kept else "broke"]) + 1
 	if (bool(l["me"]) or u.pin or u.led) and not g.story.quiet and not g.loading:   # the lives the player has a hand in are told
 		var line := fill(tx(out["say"]), Story.who(u), str(nw["tok"]))
 		if not tx(out["say"]).contains("{me}"):
@@ -702,6 +801,7 @@ func _to_trade(u: Agents.Unit, grp: String) -> void:
 		if led:   # the player still has them by the hand
 			u.state = "led"
 		g.recompute(false)
+		mile(u, "job", ["b:" + vb.id])
 		return
 
 ## Two of a community who are promised to each other and both still free: [man, woman], or [].
@@ -728,7 +828,9 @@ func wed(man: Agents.Unit, woman: Agents.Unit) -> void:
 			l["tags"]["lovematch"] = g.day
 		l["vow"] = 0
 		(l["tags"] as Dictionary).erase("vow")
+		(l["tags"] as Dictionary).erase("widowed")
 		_bond(u, e[1], 2)
+		mile(u, "wed", [Story.who(e[1])])
 
 # ---------- every dawn ----------
 
@@ -736,6 +838,12 @@ func new_day() -> void:
 	var a := g.agents
 	if a == null:
 		return
+	_due = []
+	for b in _still.keys():
+		if not g.blds.has(b) or int(_still[b][0]) < g.day:
+			_still.erase(b)
+	_ages()
+	_risks()
 	var alive := {}
 	var fresh: Array = []
 	for list: Array in [a.folk, a.kin]:
@@ -909,11 +1017,12 @@ func marks(u: Agents.Unit, most := 5) -> PackedStringArray:
 
 ## The road so far, newest first: [[kept, day, the way taken, what came of it], ...].
 func road(u: Agents.Unit, most := 8) -> Array:
-	var out: Array = []
 	if not knows(u) or not lives.has(str(u.pid)):
-		return out
-	var p: Array = lives[str(u.pid)]["path"]
-	var me := Story.who(u)
+		return []
+	return road_of(lives[str(u.pid)]["path"], Story.who(u), most)
+
+func road_of(p: Array, me: String, most := 8) -> Array:
+	var out: Array = []
 	for k in range(p.size() - 1, -1, -1):
 		var e: Array = p[k]
 		var o := option(choice(str(e[1])), str(e[2]))
@@ -941,6 +1050,9 @@ func close_to(u: Agents.Unit, most := 2) -> Array:
 func mood(u: Agents.Unit) -> Array:
 	if not knows(u) or not lives.has(str(u.pid)):
 		return []
+	var tags: Dictionary = lives[str(u.pid)]["tags"]
+	if tags.has("grieving") and g.day - int(tags["grieving"]) <= 3:
+		return ["sad", "mood_grief", ""]
 	var last: Array = lives[str(u.pid)]["last"]
 	if last.size() < 2 or g.day - int(last[0]) > 2:
 		return []
@@ -956,4 +1068,363 @@ func says(u: Agents.Unit) -> Array:
 	var m := mood(u)
 	if m.is_empty():
 		return []
+	if str(m[1]) == "mood_grief":
+		return ["hy_grief", "hy_grief"]
 	return ["hy_kept"] if str(m[1]) == "mood_proud" else ["hy_broken", "hy_broken"]
+
+# ---------- the years of a life ----------
+
+static func _span0(pid: int) -> int:
+	return SPAN_FROM + (pid * 37) % SPAN_MORE
+
+## The day somebody was born. People whose years were never counted are given a day that suits them: a child of the
+## house is four to twelve, an elder past sixty, somebody born here sixteen when they joined the villagers, and
+## whoever came from elsewhere eighteen to forty-two on the day they came.
+func born(u: Agents.Unit) -> int:
+	var l := life(u)
+	if int(l["born"]) != NO_BORN:
+		return int(l["born"])
+	var y := 0
+	if u.age == 0:
+		y = 4 + u.pid % 9
+	elif u.age == 2:
+		y = mini(OLD_AT + 1 + u.pid % 8, _span0(u.pid) - 6 - u.pid % 5)
+	elif u.kid != 0 and u.since > 0 and g.day - u.since < 40:
+		y = GROWN_AT + maxi(0, g.day - u.since - Events.GROWN) / YEAR_DAYS
+	else:
+		y = 18 + (u.pid * 7) % 25 + maxi(0, g.day - maxi(u.since, 0)) / YEAR_DAYS
+		if y > 50:   # (a kampung older than the count of its people's years)
+			y = 18 + (u.pid * 11) % 33
+	l["born"] = g.day - y * YEAR_DAYS
+	return int(l["born"])
+
+func years(u: Agents.Unit) -> int:
+	return maxi(0, (g.day - born(u)) / YEAR_DAYS) if knows(u) else 0
+
+## The years they have in them, if nothing takes them sooner. A life that was loved is a little longer, a lonely one
+## a little shorter.
+func span(u: Agents.Unit) -> int:
+	var tags: Dictionary = life(u)["tags"]
+	var n := _span0(u.pid)
+	for t: String in ["cherished", "loved", "at_peace", "lovematch"]:
+		if tags.has(t):
+			n += 2
+	for t: String in ["lonely", "heartsore", "regret"]:
+		if tags.has(t):
+			n -= 2
+	return maxi(SPAN_FROM - 2, n)
+
+## A turn in somebody's life: kept for the telling of it afterwards, and told at once of a favourite, or of whoever
+## the player walks as, whether or not the player was there.
+func mile(u: Agents.Unit, kind: String, args: Array = []) -> void:
+	if not knows(u) or u.gone:
+		return
+	var e: Array = [g.day, kind]
+	e.append_array(args)
+	if KEPT_LOG.has(kind):
+		var log: Array = life(u)["log"]
+		log.append(e)
+		while log.size() > LOG_MAX:
+			log.pop_front()
+	if (u.pin or u.led or g.bonds.is_me(u)) and not g.story.quiet and not g.loading:   # a favourite, or the player's own villager
+		g.spot.emit("★ " + mile_text(Story.who(u), e), 0 if SAD.has(kind) else 2, func() -> Vector3:
+			return u.node.position if not u.gone and is_instance_valid(u.node) else Vector3.INF)
+
+func mile_text(tok: String, e: Array) -> String:
+	var args: Array = [g.story.word(tok)]
+	for k in range(2, e.size()):
+		args.append(g.story.word(e[k]))
+	return L.t("hm_" + str(e[1]), args)
+
+## Dawn: the children of the house who are of age join the villagers, the grown who are sixty are old, and those
+## whose years are up do not wake.
+func _ages() -> void:
+	var a := g.agents
+	var taken := 0
+	for u: Agents.Unit in (a.folk + a.kin):
+		if u.gone or u.pid <= 0:
+			continue
+		var y := years(u)
+		if y >= span(u) and taken < AGE_DEATHS and (u.role == "kin" or g.pop > D.MIN_POP):
+			taken += 1
+			die(u, "age")
+		elif u.led:
+			continue
+		elif u.role == "kin" and u.age == 0 and y >= GROWN_AT:
+			_grow_up(u)
+		elif u.role == "villager" and u.age == 1 and y >= OLD_AT and not bool(life(u)["aged"]):
+			life(u)["aged"] = true
+			mile(u, "old")
+
+## A child of the house is of age: the same person, with all that their childhood made of them, is one of the
+## villagers from today, if there is a bed for one more.
+func _grow_up(u: Agents.Unit) -> bool:
+	if g.pop >= g.pop_cap or g.homeless > 0:
+		return false
+	var a := g.agents
+	var c := u.comm
+	var parent: Agents.Unit = null
+	for m in a.folk:
+		if m.home == u.home and m.comm == c and not m.gone and (parent == null or (m.wed > 0 and parent.wed <= 0)):
+			parent = m
+	if not a.saved_folk.has(c):
+		a.saved_folk[c] = []
+	# as a save would hand them over: [woman, look, name, household, job, house, favourite, number, since, married to, child of]
+	(a.saved_folk[c] as Array).push_front([u.fem, u.variant, u.nm, 0, -1, -1, u.pin, u.pid, maxi(1, born(u)), 0, parent.pid if parent != null else -1])
+	var home := u.home
+	a.kith._leave_scene(u)
+	u.gone = true
+	a.kin.erase(u)
+	u.node.queue_free()
+	if a.starred == u:
+		a.starred = null
+	g.pop += 1
+	g.comm[c] = int(g.comm.get(c, 0)) + 1
+	g.recompute(false)
+	var v := a.by_pid(u.pid)
+	if v == null:
+		return true
+	if home != null and g.blds.has(home):
+		v.pos = g.door(home)
+	if not g.story.quiet:
+		g.story.note("grown", [Story.who(v)])
+	mile(v, "grown")
+	return true
+
+## Dawn: is today's work going to cost anybody dear? (One at the most; when, see tick.)
+func _risks() -> void:
+	if g.day < 4 or g.pop <= D.MIN_POP:
+		return
+	for u in g.agents.folk:
+		if u.gone or u.led or u.work == null or not RISK.has(u.work.id):
+			continue
+		var tags: Dictionary = life(u)["tags"]
+		var p := RISK_DAY
+		if _has(tags, "trade:*") or tags.has("handy") or tags.has("apprentice"):
+			p *= 0.5
+		if tags.has("dreamy") or tags.has("weary") or tags.has("tired"):
+			p *= 2.0
+		if randf() < p:
+			_due.append([u.pid, randf_range(0.2, 0.5), str(RISK[u.work.id])])
+			return
+
+## Is this fever, that nobody tended, the end of them? (Agents asks when it has run its course at home.)
+func takes(u: Agents.Unit) -> bool:
+	if not knows(u) or u.led or g.pop <= D.MIN_POP or g.day < 4:
+		return false
+	return randf() < float(ILL_TAKES[1 if years(u) >= OLD_AT else 0])
+
+## Somebody is to die at the end of this step (from the middle of the villagers' own step, where nobody may be
+## taken out of the kampung).
+func doom(u: Agents.Unit, cause: String) -> void:
+	if not knows(u) or u.gone:
+		return
+	for e: Array in _doomed:
+		if e[0] == u:
+			return
+	_doomed.append([u, cause])
+
+func tick(dt: float) -> void:
+	if not _doomed.is_empty():
+		var l := _doomed
+		_doomed = []
+		for e: Array in l:
+			die(e[0], str(e[1]))
+	_t -= dt
+	if _t > 0.0:
+		return
+	_t = 3.0
+	var a := g.agents
+	if a == null:
+		return
+	for u in a.folk:   # the old look their years (made again when nobody has them by the hand)
+		if u.age == 1 and not u.gone and not u.led and u.director == null and lives.has(str(u.pid)) and bool(lives[str(u.pid)]["aged"]):
+			u.age = 2
+			a.relook(u)
+	if _due.is_empty():
+		return
+	var h := g.fest.hour()
+	for e: Array in _due.duplicate():
+		if h < float(e[1]):
+			continue
+		_due.erase(e)
+		var u := a.by_pid(int(e[0]))
+		if u != null and not u.led and u.ill <= 0.0 and u.work != null and str(RISK.get(u.work.id, "")) == str(e[2]) and g.pop > D.MIN_POP:
+			die(u, str(e[2]))
+
+## Who would carry on after them: wife or husband, a grown child, a parent, whoever they were closest to, somebody
+## of the house.
+func heir(u: Agents.Unit) -> Agents.Unit:
+	var a := g.agents
+	var m := a.by_pid(u.wed)
+	if m != null and m != u:
+		return m
+	for v in a.folk:
+		if v.kid == u.pid and v != u and not v.gone:
+			return v
+	m = a.by_pid(u.kid)
+	if m != null and m != u:
+		return m
+	for v: Agents.Unit in close_to(u, 1):
+		return v
+	for v: Agents.Unit in (a.folk + a.kin):
+		if v != u and not v.gone and v.home != null and v.home == u.home and v.comm == u.comm:
+			return v
+	return null
+
+## Is nobody to take the place of a child (0) or an elder (2) of this house yet? (Kin asks.)
+func still(b: Game.Bld, age: int) -> bool:
+	return _still.has(b) and int(_still[b][0]) >= g.day and int(_still[b][1]) == age
+
+## Somebody dies: of age, of a fever ("ill"), by a tiger, in a raid, or at their work ("sea", "tree", "mine"). Their
+## life is kept as it stood (gone), the people close to them grieve, the chronicle and the burial ground have their
+## name, and they are no longer of the kampung.
+func die(u: Agents.Unit, cause: String) -> bool:
+	if not knows(u) or u.gone or not CAUSES.has(cause):
+		return false
+	var a := g.agents
+	var tok := Story.who(u)
+	var l := life(u)
+	var rec := _memorial(u, cause)
+	var led := u.led
+	var told := u.pin or led or bool(l["me"]) or g.bonds.is_me(u)
+	var at := u.node.position if is_instance_valid(u.node) and u.node.visible else Vector3.INF
+	gone.append(rec)
+	while gone.size() > GONE_MAX:
+		gone.pop_front()
+	for m: Agents.Unit in (a.folk + a.kin):   # those they leave behind
+		if m == u or m.gone or m.pid <= 0:
+			continue
+		var ml := life(m)
+		var family := m.wed == u.pid or m.kid == u.pid or (u.kid > 0 and u.kid == m.pid) or (m.home != null and m.home == u.home and (m.role == "kin" or u.role == "kin"))
+		if not family and int((ml["bonds"] as Dictionary).get(str(u.pid), 0)) < 2:
+			continue
+		ml["tags"]["grieving"] = g.day
+		(ml["seen"] as Dictionary).erase("g_grief")
+		if m.wed == u.pid:
+			m.wed = 0
+			ml["tags"]["widowed"] = g.day
+		mile(m, "lost", [tok])
+		if (ml["now"] as Dictionary).is_empty():
+			offer(m, "g_grief")
+	g.stats["deaths"] = int(g.stats.get("deaths", 0)) + 1
+	if not g.story.quiet:
+		g.story.note("died_" + cause, [tok, int(rec["years"])])
+	if g.fest != null and g.fest.events != null:
+		g.fest.events.passed_on(u, tok)
+	g.dying.emit(u)   # (whoever has them by the hand lets go: Walk)
+	if u.role == "kin":
+		a.kith._leave_scene(u)
+		a.kin.erase(u)
+		if u.home != null:
+			_still[u.home] = [g.day + STILL, u.age]
+	else:
+		a._drop_load(u)
+		a._leave_place(u)
+		a.folk.erase(u)
+	u.gone = true
+	u.led = false
+	if is_instance_valid(u.node):
+		u.node.queue_free()
+	if a.starred == u:
+		a.starred = null
+	lives.erase(str(u.pid))
+	if u.role != "kin":
+		g.pop = maxi(0, g.pop - 1)
+		g.comm[u.comm] = maxi(0, int(g.comm.get(u.comm, 0)) - 1)
+		g.recompute(false)
+	if at != Vector3.INF and cause != "age" and cause != "ill":
+		g.floater.emit(at + Vector3(0, 0.8, 0), "", "sad")
+		g.sound.emit("error", at)
+	if not g.story.quiet and not g.loading:
+		g.passed.emit(rec, led, told)
+	return true
+
+## A life as it stood on its last day: who they were, whom they leave, what life made of them and the road they took.
+func _memorial(u: Agents.Unit, cause: String) -> Dictionary:
+	var a := g.agents
+	var l := life(u)
+	var kids: Array = []
+	for m in a.folk:
+		if m.kid == u.pid and not m.gone and kids.size() < 4:
+			kids.append(Story.who(m))
+	var near: Array = []
+	for m: Agents.Unit in close_to(u, 3):
+		near.append(Story.who(m))
+	var tags: Dictionary = l["tags"]
+	var tl: Array = tags.keys()
+	tl.sort_custom(func(x: String, y: String) -> bool: return int(tags[x]) > int(tags[y]) or (int(tags[x]) == int(tags[y]) and x < y))
+	var mate := a.by_pid(u.wed)
+	var h := heir(u)
+	var friends: Array = []   # the player's own villager: the friends the player made as them (Bonds)
+	if g.bonds.is_me(u):
+		for m: Agents.Unit in g.bonds.circle():
+			if friends.size() < 4 and g.bonds.level(m) >= 2:
+				friends.append(Story.who(m))
+	return {"friends": friends, "pid": u.pid, "tok": Story.who(u), "comm": u.comm, "face": Walk.face_key(u), "role": u.role, "age": u.age,
+		"years": years(u), "day": g.day, "cause": cause, "since": u.since, "here": u.kid != 0 or (u.role == "kin" and u.age == 0),
+		"work": u.work.id if u.work != null and g.blds.has(u.work) else "", "wed": Story.who(mate) if mate != null else "",
+		"kids": kids, "near": near, "tags": tl.slice(0, 8), "path": (l["path"] as Array).duplicate(true), "log": (l["log"] as Array).duplicate(true),
+		"kept": int(l["kept"]), "broke": int(l["broke"]), "fav": u.pin, "heir": h.pid if h != null else 0}
+
+# ---------- a life that is over, in words ----------
+
+func _names(toks: Array) -> String:
+	var out: PackedStringArray = []
+	for t in toks:
+		out.append(g.story.word(str(t)))
+	return ", ".join(out)
+
+## "Saman has died of old age, at 71."
+func died_text(rec: Dictionary) -> String:
+	return L.t("hm_died_" + str(rec["cause"]), [g.story.word(str(rec["tok"])), int(rec["years"])])
+
+## The telling of it: [[picture, line], ...], from where they came to how it ended and what will be said of them.
+func told_life(rec: Dictionary) -> Array:
+	var name := g.story.word(str(rec["tok"]))
+	var out: Array = []
+	if str(rec["role"]) == "kin":
+		out.append(["home", L.t("hm_was_child" if int(rec["age"]) == 0 else "hm_was_elder", [name])])
+	elif bool(rec["here"]):
+		out.append(["smile", L.t("hm_was_born", [name, maxi(1, int(rec["since"]))])])
+	elif int(rec["since"]) == 0:
+		out.append(["star", L.t("hm_was_founder", [name])])
+	elif int(rec["since"]) > 0:
+		out.append(["walk", L.t("hm_was_came", [name, int(rec["since"])])])
+	if str(rec["work"]) != "":
+		out.append(["worker", L.t("hm_worked", [L.t("b_" + str(rec["work"]))])])
+	if str(rec["wed"]) != "":
+		out.append(["heart", L.t("hm_of_wed", [g.story.word(str(rec["wed"]))])])
+	if not (rec["kids"] as Array).is_empty():
+		out.append(["people", L.t("hm_of_kids", [_names(rec["kids"])])])
+	if not (rec["near"] as Array).is_empty():
+		out.append(["chat", L.t("hy_near", [_names(rec["near"])])])
+	if not (rec.get("friends", []) as Array).is_empty():
+		out.append(["smile", L.t("hm_friends", [_names(rec["friends"])])])
+	var n := int(rec["kept"]) + int(rec["broke"])
+	if n > 0:
+		out.append(["check", L.t("hm_kept", [int(rec["kept"]), n])])
+	out.append(["clock", L.t("hm_end_" + str(rec["cause"]), [int(rec["day"]), int(rec["years"])])])
+	var last := "quiet"
+	if n > 0:
+		last = "good" if int(rec["kept"]) * 2 > n else ("sore" if int(rec["broke"]) * 2 > n else "both")
+	out.append(["book", L.t("hm_last_" + last, [name])])
+	return out
+
+func marks_of(rec: Dictionary, most := 6) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for t in rec["tags"]:
+		if out.size() < most and not str(t) in ["grieving", "vow"]:
+			out.append(L.t("hy_t_" + str(t).replace(":", "_")))
+	return out
+
+## The turns of their life, oldest first: [[day, line], ...].
+func turns_of(rec: Dictionary) -> Array:
+	var out: Array = []
+	for e: Array in rec["log"]:
+		out.append([int(e[0]), mile_text(str(rec["tok"]), e)])
+	return out
+
+## Whoever would carry on after them, if they are still here.
+func heir_of(rec: Dictionary) -> Agents.Unit:
+	return g.agents.by_pid(int(rec["heir"]))

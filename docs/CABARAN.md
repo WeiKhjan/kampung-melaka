@@ -14,7 +14,7 @@ The two never touch each other: a run has its own save, and the player's kampung
 
 ## One run
 
-1. **Pick a challenge.** Five cards, one per place. Each shows its twist, the medals won, the best time and its trophy.
+1. **Pick a challenge.** Five cards, each in a place of its own (five of the seven places). Each shows its twist, the medals won, the best time and its trophy.
 2. **Read the brief.** The world stands still: the tasks in order, the three medal times, the prize. The clock starts with the button.
 3. **Play.** The chip under the top bar shows the best medal still to be had and the time left for it, then the task at hand. A tap opens the whole list. Tasks are passed in order and paid at once; one that is already met when its turn comes is passed immediately, so building ahead loses nothing.
 4. **Finish.** The last task stops the clock. The time decides the medal. After the bronze time the run is lost.

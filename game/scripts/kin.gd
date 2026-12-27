@@ -67,7 +67,7 @@ func sync() -> void:
 	var want: Array = []
 	for k in 3:
 		for b in a.g.blds:
-			if want.size() < most and living.has(b) and (living[b] as Array).size() > k * 2:
+			if want.size() < most and living.has(b) and (living[b] as Array).size() > k * 2 and not a.g.hayat.still(b, [0, 2, 0][k]):
 				want.append([b, [0, 2, 0][k]])
 	var have := a.kin.duplicate()
 	for w: Array in want:
@@ -107,6 +107,7 @@ func _make(home: Game.Bld, age: int, parent: Agents.Unit) -> void:
 	var variant := (a._people / 2) % 3
 	var nm := -1
 	var pid := 0
+	var pin := false
 	var idx := a.g.blds.find(home)
 	for e: Array in saved:
 		if int(e[6]) == idx and int(e[4]) == age and e[0] == parent.comm:
@@ -114,6 +115,7 @@ func _make(home: Game.Bld, age: int, parent: Agents.Unit) -> void:
 			variant = int(e[2])
 			nm = int(e[3])
 			pid = int(e[7]) if e.size() > 7 else 0
+			pin = e.size() > 8 and bool(e[8])
 			saved.erase(e)
 			break
 	var u := a._unit(D.COMM_INFO[parent.comm]["f" if fem else "m"], "kin", a.g.door(home), variant, false, age)
@@ -124,6 +126,7 @@ func _make(home: Game.Bld, age: int, parent: Agents.Unit) -> void:
 	u.hh = parent.hh
 	u.nm = nm if nm >= 0 else a.fresh_name(u)
 	u.pid = pid if pid > 0 else a.new_pid()
+	u.pin = pin
 	u.speed = 1.0 if age == 0 else 0.55
 	u.state = "sleep"
 	u.node.visible = false
@@ -132,7 +135,7 @@ func _make(home: Game.Bld, age: int, parent: Agents.Unit) -> void:
 func to_save() -> Array:
 	var out: Array = []
 	for u in a.kin:
-		out.append([u.comm, u.fem, u.variant, u.nm, u.age, u.hh, a.g.blds.find(u.home), u.pid])
+		out.append([u.comm, u.fem, u.variant, u.nm, u.age, u.hh, a.g.blds.find(u.home), u.pid, u.pin])
 	return out
 
 # ---------- the day ----------

@@ -228,6 +228,10 @@ func _ready() -> void:
 			await Review.check_life(self)
 			get_tree().quit()
 			return
+		if arg("check") == "fate":
+			await Review.check_fate(self)
+			get_tree().quit()
+			return
 		if arg("check") == "help":
 			await Review.check_help(self)
 			get_tree().quit()
@@ -392,6 +396,8 @@ func found(n: int) -> void:
 	start_play()
 	if left != "":
 		ui.toast(L.t("cloud_left", [Cloud.pretty(left)]), 0)
+	if Terrain.boats():   # boats: how one gets about in a land of many rivers
+		ui.toast(L.t("boats_hint"), 1)
 
 func start_play() -> void:
 	playing = true
