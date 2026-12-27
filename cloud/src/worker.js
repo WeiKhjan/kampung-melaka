@@ -4,8 +4,8 @@
 //   POST /api/save          body: the save (JSON)            -> {code, rev}     a new kampung code
 //   PUT  /api/save/<code>   body: the save (JSON)            -> {code, rev}     overwrite
 //   GET  /api/save/<code>                                    -> {code, rev, updated, data}
-//   POST /api/play          body: {id}                       -> 204             a browser is playing (sent every two minutes)
-//   GET  /api/players                                        -> {now, today, days: [{date, players}]}   anonymous totals
+//   POST /api/play          body: {id, game}                 -> 204             a browser is playing (sent every two minutes)
+//   GET  /api/players                                        -> {games: {name: {now, today, days: [{date, players}]}}}   anonymous totals
 //   everything else         static files of the Web build
 //
 // No accounts: the 12-letter code is the key. Limits keep the free tier safe from abuse.
@@ -68,6 +68,8 @@ async function readSave(request) {
 }
 
 // ---- how many people play ----
+// The owner's other browser games report here too, so one place holds all the totals.
+const GAMES = ["kampung", "qingchuan", "qingchuan2d", "tiganegara", "ashencrown"];
 const PLAY_ID = /^[0-9a-f]{16}$/;    // random, made by the browser, new every day
 const PLAYERS_PER_ADDRESS = 300;     // a school or a phone network can share one address
 const NOW_SECONDS = 270;             // "playing now": heard from within two beats
@@ -75,19 +77,19 @@ const SHOW_DAYS = 14;
 const myDay = (seconds) => Math.floor((seconds + 8 * 3600) / 86400);   // the day turns at midnight in Malaysia
 
 async function played(request, env, now) {
-  let id = "";
-  try { id = String(JSON.parse((await request.text()).slice(0, 200)).id || ""); } catch { /* answered below */ }
-  if (!PLAY_ID.test(id)) return json({ error: "bad_id" }, 400);
+  let id = "", game = "";
+  try { const b = JSON.parse((await request.text()).slice(0, 200)); id = String(b.id || ""); game = String(b.game || ""); } catch { /* answered below */ }
+  if (!PLAY_ID.test(id) || !GAMES.includes(game)) return json({ error: "bad_play" }, 400);
   const day = myDay(now);
-  const known = await env.DB.prepare("UPDATE plays SET seen = ?3 WHERE day = ?1 AND id = ?2").bind(day, id, now).run();
+  const known = await env.DB.prepare("UPDATE plays SET seen = ?4 WHERE day = ?1 AND game = ?2 AND id = ?3").bind(day, game, id, now).run();
   if (known.meta.changes === 0) {
     const row = await env.DB.prepare(
       "INSERT INTO play_limits (who, day, made) VALUES (?1, ?2, 1) ON CONFLICT (who, day) DO UPDATE SET made = made + 1 RETURNING made"
     ).bind(await who(request), day).first();
     if (row.made > PLAYERS_PER_ADDRESS) return json({ error: "slow_down" }, 429);
-    const added = await env.DB.prepare("INSERT OR IGNORE INTO plays (day, id, seen) VALUES (?1, ?2, ?3)").bind(day, id, now).run();
+    const added = await env.DB.prepare("INSERT OR IGNORE INTO plays (day, game, id, seen) VALUES (?1, ?2, ?3, ?4)").bind(day, game, id, now).run();
     if (added.meta.changes === 1) {
-      await env.DB.prepare("INSERT INTO play_days (day, players) VALUES (?1, 1) ON CONFLICT (day) DO UPDATE SET players = players + 1").bind(day).run();
+      await env.DB.prepare("INSERT INTO play_days (day, game, players) VALUES (?1, ?2, 1) ON CONFLICT (day, game) DO UPDATE SET players = players + 1").bind(day, game).run();
     }
     if (Math.random() < 0.05) {
       await env.DB.batch([
@@ -102,16 +104,20 @@ async function played(request, env, now) {
 async function players(env, now) {
   const day = myDay(now);
   const [live, totals] = await env.DB.batch([
-    env.DB.prepare("SELECT COUNT(*) AS n FROM plays WHERE day >= ?1 AND seen > ?2").bind(day - 1, now - NOW_SECONDS),
-    env.DB.prepare("SELECT day, players FROM play_days WHERE day > ?1 AND day <= ?2 ORDER BY day").bind(day - SHOW_DAYS, day),
+    env.DB.prepare("SELECT game, COUNT(*) AS n FROM plays WHERE day >= ?1 AND seen > ?2 GROUP BY game").bind(day - 1, now - NOW_SECONDS),
+    env.DB.prepare("SELECT day, game, players FROM play_days WHERE day > ?1 AND day <= ?2 ORDER BY day").bind(day - SHOW_DAYS, day),
   ]);
-  const rows = totals.results;
-  const days = [];
-  // from the first day that was counted, so that days before the counter existed are not shown as empty
-  for (let d = rows.length ? rows[0].day : day; d <= day; d++) {
-    days.push({ date: new Date(d * 86400000).toISOString().slice(0, 10), players: rows.find((r) => r.day === d)?.players || 0 });
+  const games = {};
+  for (const game of GAMES) {
+    const rows = totals.results.filter((r) => r.game === game);
+    const days = [];
+    // from the first day that was counted, so that days before the counter existed are not shown as empty
+    for (let d = rows.length ? rows[0].day : day; d <= day; d++) {
+      days.push({ date: new Date(d * 86400000).toISOString().slice(0, 10), players: rows.find((r) => r.day === d)?.players || 0 });
+    }
+    games[game] = { now: live.results.find((r) => r.game === game)?.n || 0, today: days[days.length - 1].players, days };
   }
-  return json({ now: live.results[0].n, today: days[days.length - 1].players, days, timezone: "Asia/Kuala_Lumpur" });
+  return json({ games, timezone: "Asia/Kuala_Lumpur" });
 }
 
 // The totals are kept for 20 seconds, so a busy page does not read the database for every visitor.
