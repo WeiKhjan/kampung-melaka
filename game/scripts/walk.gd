@@ -58,6 +58,18 @@ const HELP_NEAR := 1.0       # how near the door of a workplace counts as being 
 const HELP := 1.0            # how much of a worker somebody lending a hand is
 const HELP_THANKS := 12.0    # seconds of work between the little signs that it counts
 var _way := Vector2.ZERO
+var meet: Meet               # the panel of a talk, or of what there is to do at a building
+var _deed := {}              # what is being done (Deeds) ...
+var _deed_b: Game.Bld        # ...and where
+var _deed_to: Array = []     # the place for it: [where, height, facing, seat]
+var _crew: Agents.Unit       # the one of the building we are going over to, for a talk
+var _errand_here := false    # it is the errand's business, not a deed of the building
+const PLACE_NEAR := 0.75     # how near the edge of a building counts as being there
+const DEED_WALK := 7.0       # seconds after which whoever has not got to the place for a deed does it where they stand
+var err_box: PanelContainer  # what the errand in hand asks for next
+var _err_key := ""
+var _spot_b: Game.Bld
+var _place_t := 0.0
 var _cross := true           # the crossroads of whoever is walked as lies open on the card (false: put by for now)
 
 func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
@@ -92,6 +104,11 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	acts = ui.hbox(10)
 	root.add_child(acts)
 	card.visible = false
+	meet = Meet.new(self)
+	err_box = PanelContainer.new()
+	err_box.visible = false
+	err_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(err_box)
 	rig.dragged.connect(func() -> void: _held = 3.5)
 	a.lead = _drive
 
@@ -135,10 +152,39 @@ func walk() -> void:
 	a.take(u)
 	u.led = true
 	_cross = true
+	if g.bonds.my_unit() == null:
+		become(u)
+
+## The first villager one walks as is the player's own from then on, until another is chosen.
+func become(u: Agents.Unit) -> void:
+	if g.bonds.can_be_me(u) and not g.bonds.is_me(u):
+		g.bonds.become(u)
+		_key = ""
+		ui.toast("★ " + L.t("me_new", [a.name_of(u)]), 2)
+
+## Out for a walk as the player's own villager, from wherever the camera is.
+func as_me() -> void:
+	var u := g.bonds.my_unit()
+	if u == null:
+		var best := 1e9
+		for m in a.folk:
+			var d := Vector2(rig.target.x, rig.target.z).distance_to(m.pos)
+			if can_walk(m) and m.node.visible and d < best:
+				best = d
+				u = m
+		if u == null:
+			return
+	if not can_walk(u):
+		ui.toast(L.t("me_ill" if u.ill > 0.0 else "me_busy", [a.name_of(u)]), 1)
+		open(u)
+		return
+	open(u)
+	walk()
 
 ## The villager goes back to what they were about, from where they stand.
 func leave() -> void:
 	var u := who
+	meet.shut()
 	if u != null and u.led:
 		_rise()
 		u.led = false
@@ -183,6 +229,7 @@ func _process(dt_: float) -> void:
 	if mode == "":
 		card.visible = false
 		acts.visible = false
+		err_box.visible = false
 		return
 	if ui.title != null:
 		close()
@@ -204,12 +251,15 @@ func _process(dt_: float) -> void:
 		ui.bar.visible = false
 		ui.quest_box.visible = false
 		_keys()
+		meet.tick(dt)
 		_actions()
+		_errand_line()
 		if act == "":   # (a child standing by people at work is watching them)
 			g.hayat.near(who, dt_)
 	else:
 		ui.quest_box.visible = true
 		acts.visible = false
+		err_box.visible = false
 	stick.queue_redraw()
 
 func _place() -> void:
@@ -222,6 +272,8 @@ func _place() -> void:
 	if mode == "walk" and s.x < s.y * 1.2:   # out of the way of the thumbs: at the top on a narrow screen
 		card.position = Vector2((s.x - card.size.x) * 0.5, ui._top_bottom + 8.0)
 		ui.toasts.position.y = card.position.y + card.size.y + 6.0
+	if meet.on() and s.x > s.y * 1.2:   # beside the panel, not under it
+		card.position.x = clampf(meet.box.position.x - card.size.x - 8.0, 8.0, card.position.x)
 	elif mode == "walk" and not g.hayat.now(who).is_empty():   # their crossroads or their promise is on it: to the side, not in front of whoever is walking
 		card.position = Vector2(s.x - card.size.x - 14.0, ui._top_bottom + 8.0)
 	acts.reset_size()
@@ -236,9 +288,9 @@ func _draw_card() -> void:
 	if full and Time.get_ticks_msec() > _about_at:
 		_about_at = Time.get_ticks_msec() + 500
 		_about = about(u)
-	var key := "%s|%d|%d|%s|%s|%s|%s" % [mode, u.serial, L.lang, u.kind, can_walk(u), u.pin, str(_about) if full else ""]
+	var key := "%s|%d|%d|%s|%s|%s|%s|%s" % [mode, u.serial, L.lang, u.kind, can_walk(u), u.pin, g.bonds.is_me(u), str(_about) if full else ""]
 	if mode == "walk":
-		key += "|%s|%s|%s" % [g.hayat.key(u), _cross, _where(g.hayat.other(u))]
+		key += "|%s|%s|%s|%s" % [g.hayat.key(u), _cross, _where(g.hayat.other(u)), meet.on()]
 	if key != _key:
 		_key = key
 		for c in card.get_children():
@@ -277,9 +329,12 @@ func _draw_card() -> void:
 				h.add_child(ui.ibtn("star", pin, 2 if u.pin else 1))
 			if mode != "walk" and has_life(u):
 				h.add_child(ui.ibtn("book", func() -> void: ui.book.open_life(u), 1))
+			if mode == "walk" and g.bonds.is_me(u):
+				h.add_child(ui.ibtn("hero", ui.book.open_me, 1))
 			if mode == "walk":
 				h.add_child(ui.ibtn("back", leave, 1, L.t("walk_leave")))
-				_life_rows(col, u)
+				if not meet.on():   # (a talk comes first: their crossroads can wait)
+					_life_rows(col, u)
 			else:
 				h.add_child(ui.ibtn("close", close, 1))
 		else:
@@ -304,7 +359,7 @@ func _draw_card() -> void:
 				row.add_child(b)
 			if has_life(u):   # their page in the kampung's book
 				row.add_child(ui.ibtn("book", func() -> void: ui.book.open_life(u), 1))
-	var now := L.t(Life.doing(u))
+	var now := L.t(Life.doing(u)) if act != "deed" or _errand_here else Deeds.title(_deed)
 	if word.text != now:
 		word.text = now
 	if say != null and is_instance_valid(say):
@@ -418,7 +473,7 @@ func _chatter(dt: float) -> void:
 			if _says.size() >= SAY_MAX:
 				return
 			var hail := u.gr > 0.6 and u.gm != null and u.serial < u.gm.serial
-			if not (hail or u.anim == "talk") or u == who or u.gone or not u.node.visible or now < float(_quiet.get(u.serial, 0.0)):
+			if not (hail or u.anim == "talk") or u == who or u == meet.m or u.gone or not u.node.visible or now < float(_quiet.get(u.serial, 0.0)):
 				continue
 			var at := rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
 			if at.x < 40.0 or at.x > s.x - 40.0 or at.y < ui._top_bottom + 40.0 or at.y > s.y - 120.0:
@@ -775,7 +830,7 @@ func local(b: Game.Bld, q: Vector2) -> Vector2:
 
 func _acting(u: Agents.Unit, dt: float) -> void:
 	act_t += dt
-	if act != "work":   # (at work they walk between the places of the routine)
+	if act != "work" and not u.walking:   # (at work they walk between the places of the routine)
 		u.vel = 0.0
 	if _seat.size() > 0:
 		var to: Vector2 = _seat[0]
@@ -820,11 +875,13 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 			if _job_t >= HELP_THANKS:
 				_job_t = 0.0
 				g.stats["helped"] = float(g.stats.get("helped", 0.0)) + HELP_THANKS
-				ui._on_floater(u.node.position + Vector3(0, 0.75, 0), "", (D.B[b.id]["out"] as Dictionary).keys()[0])
+				ui._on_floater(u.node.position + Vector3(0, 0.75, 0), "", (D.B[b.id].get("out", {"heart": 1}) as Dictionary).keys()[0])
 		"pet":
 			u.anim = "cat_play"
 			if act_t > 9.2:
 				_rise()
+		"deed":
+			_deed_on(u, dt)
 
 ## Up again, on one's own feet.
 func _rise() -> void:
@@ -848,6 +905,16 @@ func _rise() -> void:
 		u.hold = ""
 		u.face = Vector2.ZERO
 		y = u.lift
+	if not _deed.is_empty():
+		_deed = {}
+		_crew = null
+		_deed_b = null
+		_deed_to = []
+		_errand_here = false
+		u.walking = false
+		u.path = PackedVector2Array()
+		u.pi = 0
+		u.hold = ""
 	u.lift = y
 	act = ""
 	act_t = 0.0
@@ -857,12 +924,260 @@ func _rise() -> void:
 		_cat = null
 	_acts_key = "-"
 
+# ---------- what a building offers (Deeds) ----------
+
+func stick_moved() -> bool:
+	return _joy_v.length() > 0.35
+
+## The building at hand: the one we stand in, or the nearest whose edge or door is within reach and that has something to do.
+func near_place() -> Game.Bld:
+	if who == null:
+		return null
+	var now := Time.get_ticks_msec() / 1000.0
+	if now < _place_t and (_spot_b == null or g.blds.has(_spot_b)):
+		return _spot_b
+	_place_t = now + 0.15
+	var p := who.pos
+	var best := PLACE_NEAR
+	var was := _spot_b
+	_spot_b = null
+	for b in g.blds:
+		if absf(b.i + b.w() * 0.5 - p.x) > 5.0 or absf(b.j + b.d() * 0.5 - p.y) > 5.0 or not Deeds.any(b.id) or g.works.is_site(b) or b.woe != "":
+			continue
+		var q := Vector2(clampf(p.x, b.i, b.i + b.w()), clampf(p.y, b.j, b.j + b.d()))
+		var d := q.distance_to(p)
+		if not D.is_decor(b.id) and g.door(b).distance_to(p) < 0.6:
+			d = minf(d, 0.05)
+		if D.B[b.id]["cat"] == "decor" and d > 0.0:
+			d += 0.2   # a lamp by the door is not what one came for
+		if b == was:
+			d -= 0.1   # no flickering between two neighbours
+		if d < best:
+			best = d
+			_spot_b = b
+	return _spot_b
+
+func do_deed(b: Game.Bld, d: Dictionary) -> void:
+	if who == null or act != "" or not g.blds.has(b):
+		return
+	var no := Deeds.why_not(g, b, who, d)
+	if no != "":   # it has changed since the list was drawn
+		meet.open_place(b, L.t("cant_" + no))
+		return
+	if d.get("do", "") == "crew":   # over to whoever works there
+		_crew = Deeds.crew(g, b, who)
+		_crew.gr = 1.0
+		_crew.gm = who
+	_begin_deed(b, d, false)
+	if _crew != null:
+		var off := (who.pos - _crew.pos).normalized() * 0.42
+		var to := _crew.pos + (off if off.length() > 0.1 else Vector2(0.42, 0.0))
+		_deed_to = [to, _crew.lift, _crew.pos - to, ""]
+		who.path = a.indoors(b, who.pos, to)
+		who.pi = 0
+		who.speed = D.WALK * 0.8
+		who.walking = true
+
+const ERRAND_DEED := {"id": "errand", "anim": "talk", "secs": 5.0}
+
+func do_errand(b: Game.Bld) -> void:
+	if who != null and act == "" and g.bonds.wants_here(b):
+		_begin_deed(b, ERRAND_DEED, true)
+
+func _begin_deed(b: Game.Bld, d: Dictionary, errand: bool) -> void:
+	var u := who
+	meet.shut()
+	_deed = d
+	_deed_b = b
+	_errand_here = errand
+	_deed_to = _deed_place(u, b, d)
+	_seat = []
+	act = "deed"
+	act_t = 0.0
+	u.cups = 0
+	u.path = PackedVector2Array()
+	u.pi = 0
+	u.walking = false
+	if not _deed_to.is_empty() and u.pos.distance_to(_deed_to[0]) > 0.06:
+		u.path = a.indoors(b, u.pos, _deed_to[0])
+		u.speed = D.WALK * 0.8
+		u.walking = true
+	_acts_key = "-"
+
+## Where a deed is done: at a free guest's place of its sort, at a point of the plan, or ([]) just here.
+func _deed_place(u: Agents.Unit, b: Game.Bld, d: Dictionary) -> Array:
+	if d.has("spot"):
+		var l := a._spots(b)
+		if b.guests.size() != l.size():
+			b.guests.resize(l.size())
+		var near := 1e9
+		var pick := -1
+		for k in l.size():
+			var q := a._world(b, l[k][0], l[k][1])
+			if l[k][5] == d["spot"] and a._guest(b, k) == null and q.distance_to(u.pos) < near:
+				near = q.distance_to(u.pos)
+				pick = k
+		if pick >= 0:
+			a._claim(u, b, pick)
+			var s: Array = l[pick]
+			return [a._world(b, s[0], s[1]), float(s[2]), a._dir(b, s[3]), s[4]]
+	elif d.has("at"):
+		var p: Array = d["at"]
+		var q := a._world(b, p[0], p[1])
+		var y := stand(q, u.lift)
+		if y > -0.5:
+			var mid := Vector2(b.center().x, b.center().z)
+			return [q, y, a._dir(b, deg_to_rad(p[2])) if p.size() > 2 else mid - q, ""]
+	return []
+
+func _deed_on(u: Agents.Unit, dt: float) -> void:
+	var b := _deed_b
+	if b == null or not g.blds.has(b) or b.woe != "":
+		_rise()
+		return
+	if _crew != null:
+		if _crew.gone or not _crew.node.visible or _crew.director != null:
+			_rise()
+			return
+		_crew.gr = 1.0   # they wait
+		if act_t > DEED_WALK or u.pos.distance_to(_crew.pos) < 0.5:
+			u.walking = false
+	if u.walking:
+		u.anim = "walk"
+		if a.step(u, dt) or act_t > DEED_WALK:
+			u.walking = false
+			u.vel = 0.0
+			if u.pos.distance_to(_deed_to[0]) < 0.1:
+				u.lift = _deed_to[1]
+			act_t = 0.0
+		return
+	if _crew != null:
+		var c := _crew
+		_rise()
+		if c.pos.distance_to(u.pos) < Meet.FAR:
+			a.greet(u, c, 2.6)
+			g.hayat.did(u, "greet", c)
+			meet.open_talk(c)
+		return
+	if act_t <= dt * 1.5:   # it begins
+		if _deed.get("do", "") == "serve":
+			var got := g.serve(u.visit, u.comm, u.node.position + Vector3(0, 1, 0)) if u.visit != null else ""
+			if got == "":
+				_rise()
+				meet.open_place(b, L.t("cant_serve"))
+				return
+			if got == "tuak":
+				u.cups += 1
+				u.hold = "tuak_cup"
+				u.tipsy = maxi(u.tipsy, u.cups)
+		if _deed.has("sound"):
+			main.sfx.play_at(_deed["sound"], u.node.position, 0.7)
+	var to := Vector2(b.center().x, b.center().z) - u.pos
+	if not _deed_to.is_empty():
+		to = _deed_to[2]
+	if to.length() > 0.05:
+		a._face(u, to, dt)
+	u.seat = _deed.get("seat", _deed_to[3] if not _deed_to.is_empty() else "")
+	u.anim = _deed["anim"]
+	if act_t >= float(_deed.get("secs", 8.0)):
+		_deed_done(u, b)
+
+func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
+	var d := _deed
+	var errand := _errand_here
+	var sat := u.seat != ""
+	_rise()
+	if errand:
+		var ok := g.bonds.do_here(b)
+		meet.open_place(b, L.t("err_ok") + " " + Parley.todo(g) if ok else L.t("cant_pay"))
+		main.sfx.play("good" if ok else "warn")
+		return
+	var r := g.bonds.did(b, d, u)
+	if r["short"]:
+		meet.open_place(b, L.t("cant_pay"))
+		return
+	if d.get("do", "") == "serve":   # it counts toward what they have promised (Hayat), as sitting down anywhere does
+		g.hayat.did(u, "eat")
+	if sat:
+		g.hayat.did(u, "sit")
+	var text := ""
+	if not (d["say"] as Array).is_empty():
+		text = (d["say"][randi() % (d["say"] as Array).size()] as Array)[L.lang]
+	meet.open_place(b, text, r["get"], r["card"])
+	if float(d.get("joy", 0.0)) > 0.0:
+		ui._on_floater(u.node.position + Vector3(0, 0.75, 0), "", "smile")
+	match d.get("do", ""):
+		"trade": ui.open_trade()
+		"about": meet.show_page(b.id)
+
+# ---------- the errand in hand ----------
+
+## What to do next, in a line at the top, and how far it is.
+func _errand_line() -> void:
+	var bo := g.bonds
+	if bo.lapse():
+		ui.toast(L.t("err_lost"), 0)
+	err_box.visible = bo.is_me(who) and not bo.errand.is_empty() and not ui.hidden and not shy
+	if not err_box.visible:
+		return
+	var far := int(round(bo.goal_at().distance_to(who.pos))) if bo.goal_at() != Vector2.INF else 0
+	var to := bo.goal_person()
+	var text := Parley.todo(g) + " · " + L.t("err_far", [far])
+	if to != null and not to.node.visible:
+		text += " · " + L.t("err_asleep")
+	var s := root.get_viewport_rect().size
+	var tall := s.x < s.y * 1.2
+	var key := "%s|%d" % [text, int(s.x)]
+	if key != _err_key:
+		_err_key = key
+		for c in err_box.get_children():
+			err_box.remove_child(c)
+			c.queue_free()
+		err_box.add_theme_stylebox_override("panel", ui.sbox(Color(UI.INK, 0.84), UI.R_BTN, UI.GOLD, 2, 7))
+		var h := ui.hbox(6)
+		err_box.add_child(h)
+		h.add_child(ui.icon("quest", 24, true))
+		var wd := minf(ui.text_w(text, 17) + 4.0, minf(420.0, s.x - 70.0))
+		var lb := ui.lbl(text, 17, UI.CREAM, true)
+		lb.custom_minimum_size = Vector2(wd, 0)
+		h.add_child(lb)
+	err_box.reset_size()
+	err_box.position = Vector2((s.x - err_box.size.x) * 0.5, card.position.y + card.size.y + 6.0) if tall else Vector2(8.0, ui._top_bottom + 6.0)
+	if tall:
+		ui.toasts.position.y = err_box.position.y + err_box.size.y + 6.0
+
+## An arrow over the one the errand leads to, or at the edge of the screen, pointing their way.
+func _draw_goal() -> void:
+	var bo := g.bonds
+	if who == null or not bo.is_me(who) or bo.errand.is_empty():
+		return
+	var at := bo.goal_at()
+	if at == Vector2.INF:
+		return
+	var s := root.get_viewport_rect().size
+	var high := 0.95 if bo.goal_person() != null else 1.7
+	var p := rig.screen_of(Vector3(at.x, g.terrain.walk_y(at.x, at.y) + high, at.y))
+	var safe := Rect2(Vector2(34, ui._top_bottom + 60.0), s - Vector2(68, ui._top_bottom + 60.0 + 130.0))
+	var dir := Vector2.DOWN
+	if safe.has_point(p):
+		p.y += sin(Time.get_ticks_msec() * 0.005) * 5.0
+	else:
+		var mid := safe.get_center()
+		dir = (p - mid).normalized()
+		var k := minf(safe.size.x * 0.5 / maxf(absf(dir.x), 0.001), safe.size.y * 0.5 / maxf(absf(dir.y), 0.001))
+		p = mid + dir * k
+	var side := Vector2(-dir.y, dir.x)
+	var tri := PackedVector2Array([p + dir * 14.0, p - dir * 10.0 + side * 13.0, p - dir * 10.0 - side * 13.0])
+	stick.draw_colored_polygon(tri, UI.GOLD)
+	tri.append(tri[0])
+	stick.draw_polyline(tri, Color(0.3, 0.18, 0.08), 2.5, true)
+
 func _near_person() -> Agents.Unit:
 	var best: Agents.Unit = null
 	var bd := REACH * REACH
 	for l: Array[Agents.Unit] in a._everyone:
 		for m: Agents.Unit in l:
-			if m == who or not m.node.visible or m.lying or m.gr > 0.0 or m.role == "lanun":
+			if m == who or not m.node.visible or m.lying or m.gr > 0.0 or m.role == "lanun" or m.director != null:
 				continue
 			var q := m.pos.distance_squared_to(who.pos)
 			if q < bd:
@@ -928,11 +1243,10 @@ func _near_work() -> Game.Bld:
 
 func can_help(b: Game.Bld, u: Agents.Unit) -> bool:
 	var def: Dictionary = D.B[b.id]
-	if not def.has("out") or not Life.WORK.has(b.id) or b.woe != "" or g.works.is_site(b):
+	if not Life.WORK.has(b.id) or b.woe != "" or g.works.is_site(b) or not D.may_work(u.comm, b.id):
 		return false
-	if (def["out"] as Dictionary).has("tuak") and not D.COMM_INFO[u.comm]["tuak"]:
-		return false
-	return true
+	# a place that makes nothing (a school, an infirmary, a bazaar) is glad of a hand while it is open; hunters and lookouts have their own ways
+	return def.has("out") or (def.has("workers") and not def.has("watch") and b.id != "pemburu" and D.in_shift(b.id, g.sky.t))
 
 func _do(what: String) -> void:
 	var u := who
@@ -943,8 +1257,11 @@ func _do(what: String) -> void:
 				a.greet(u, m, 2.6)
 				g.hayat.did(u, "greet", m)
 				Chars.set_mood(m.node, "happy")
-				ui._on_floater(m.node.position + Vector3(0, 0.75, 0), "", "heart")
-				main.sfx.play_at("laugh", m.node.position, 0.4)
+				meet.open_talk(m)
+		"place":
+			var at := near_place()
+			if at != null:
+				meet.open_place(at)
 		"sit":
 			var s := _near_seat()
 			if not s.is_empty():
@@ -971,6 +1288,7 @@ func _do(what: String) -> void:
 		"work":
 			var b := _near_work()
 			if b != null:
+				meet.shut()
 				_job = b
 				_job_slot = u.slot
 				_job_t = 0.0
@@ -1019,9 +1337,14 @@ func u_can_drink() -> bool:
 
 func _actions() -> void:
 	var l: Array = []
-	if act == "":
+	var here: Game.Bld = near_place() if act == "" else null   # asked once: the answer may change between two askings
+	if meet.on():
+		pass
+	elif act == "":
 		if _near_person() != null:
 			l.append(["greet", "chat"])
+		if here != null:
+			l.append(["place", "home"])
 		if not _near_seat().is_empty():
 			l.append(["sit", "sit"])
 		if a.kith.cat_near(who.pos, 0.8) != null:
@@ -1030,7 +1353,7 @@ func _actions() -> void:
 			l.append(["join", "fun"])
 		if _near_work() != null:
 			l.append(["work", "worker"])
-	elif act == "work":
+	elif act == "work" or act == "deed":
 		l.append(["stop", "up"])
 	else:
 		if act == "sit" and _seat.size() > 6 and _seat[6] and (_seat[4] as Game.Bld).active > 0 and (g.stock_of(_seat[4], "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0):
@@ -1039,7 +1362,7 @@ func _actions() -> void:
 			l.append(["tuak", "tuak"])   # (the glyph is a cup)
 		if act != "pet":
 			l.append(["stand", "up"])
-	var key := str(l) + str(L.lang)
+	var key := str(l) + str(L.lang) + (here.id if here != null else "")
 	acts.visible = not ui.hidden
 	if key == _acts_key:
 		return
@@ -1050,6 +1373,9 @@ func _actions() -> void:
 	for e: Array in l:
 		var b := ui.ibtn(e[1], _do.bind(e[0]), 2 if e[0] != "stand" else 1, L.t("act_" + e[0]), 34, true)
 		b.custom_minimum_size = Vector2(84, 78)
+		if e[0] == "place":   # the building's own picture
+			var at := here
+			b.icon = ui.tex_of("%s%d" % [at.id, at.lvl] if not D.is_decor(at.id) else "%s~%d" % [at.id, at.variant & 15], 34, true)
 		acts.add_child(b)
 
 # ---------- hands ----------
@@ -1077,7 +1403,7 @@ func _input(ev: InputEvent) -> void:
 	if mode != "walk":
 		return
 	if ev is InputEventScreenTouch and ev.pressed and ev.index > 0:
-		for box: Control in [acts, card]:
+		for box: Control in [acts, card, meet.box]:
 			var l: Array[Node] = box.find_children("*", "Button", true, false)
 			for b: Button in l:
 				if b.is_visible_in_tree() and b.get_global_rect().grow(6.0).has_point(ev.position):
@@ -1090,7 +1416,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		if ev.physical_keycode == KEY_ESCAPE:
-			if mode == "walk":
+			if meet.on():
+				meet.shut()
+			elif mode == "walk":
 				leave()
 			else:
 				close()
@@ -1155,6 +1483,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _draw_stick() -> void:
 	if mode != "walk" or ui.hidden:
+		return
+	_draw_goal()
+	if meet.on():
 		return
 	var s := root.get_viewport_rect().size
 	var at := _joy_at if _joy != -1 else Vector2(R + 34.0, s.y - R - 40.0 - ui._inset_b)

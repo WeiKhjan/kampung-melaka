@@ -24,9 +24,10 @@ def load(path):
             if w.getnchannels() == 2:
                 x = x.reshape(-1, 2).mean(axis=1)
             return x, w.getframerate()
-    rate = int(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip())
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-"], capture_output=True).stdout
-    return np.frombuffer(raw, dtype="<f4").astype(float), rate
+    rate, ch = (int(v) for v in subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=sample_rate,channels", "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip().split(","))
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-"], capture_output=True).stdout
+    x = np.frombuffer(raw, dtype="<f4").astype(float)
+    return (x.reshape(-1, ch).mean(axis=1) if ch > 1 else x), rate      # the mean of the sides (ffmpeg's own mono mix adds them)
 
 
 def find(name):

@@ -317,7 +317,7 @@ func load_from(d: Dictionary) -> void:
 				m[k] = int(r.get(k, 0))
 			for k: String in ["here", "fav"]:
 				m[k] = bool(r.get(k, false))
-			for k: String in ["kids", "near", "tags"]:
+			for k: String in ["kids", "near", "tags", "friends"]:
 				var l2: Array = []
 				for t in (r.get(k, []) if typeof(r.get(k)) == TYPE_ARRAY else []):
 					l2.append(str(t))
@@ -679,6 +679,17 @@ func drop(u: Agents.Unit) -> void:
 	life(u)["me"] = true
 	_settle(u, false)
 
+## How warm somebody is with another (-5..20); whom they are promised to (0: nobody); and a step warmer. For Bonds.
+func warmth(u: Agents.Unit, m: Agents.Unit) -> int:
+	return int(lives[str(u.pid)]["bonds"].get(str(m.pid), 0)) if lives.has(str(u.pid)) else 0
+
+func vow_of(u: Agents.Unit) -> int:
+	return int(lives[str(u.pid)]["vow"]) if lives.has(str(u.pid)) else 0
+
+func warm(u: Agents.Unit, m: Agents.Unit, n: int) -> void:
+	if knows(u):
+		_bond(u, m, n)
+
 func _bond(u: Agents.Unit, m: Agents.Unit, n: int) -> void:
 	if m == null or not knows(m) or m == u:
 		return
@@ -705,6 +716,7 @@ func _settle(u: Agents.Unit, kept: bool) -> void:
 		tags[t] = g.day
 	if out.has("bond"):
 		_bond(u, to, int(out["bond"]))
+		g.bonds.felt(u, to, int(out["bond"]))
 	var fx := str(out.get("fx", ""))
 	if fx == "vow":
 		l["vow"] = to.pid
@@ -1114,7 +1126,7 @@ func mile(u: Agents.Unit, kind: String, args: Array = []) -> void:
 		log.append(e)
 		while log.size() > LOG_MAX:
 			log.pop_front()
-	if (u.pin or u.led) and not g.story.quiet and not g.loading:
+	if (u.pin or u.led or g.bonds.is_me(u)) and not g.story.quiet and not g.loading:   # a favourite, or the player's own villager
 		g.spot.emit("★ " + mile_text(Story.who(u), e), 0 if SAD.has(kind) else 2, func() -> Vector3:
 			return u.node.position if not u.gone and is_instance_valid(u.node) else Vector3.INF)
 
@@ -1275,7 +1287,7 @@ func die(u: Agents.Unit, cause: String) -> bool:
 	var l := life(u)
 	var rec := _memorial(u, cause)
 	var led := u.led
-	var told := u.pin or led or bool(l["me"])
+	var told := u.pin or led or bool(l["me"]) or g.bonds.is_me(u)
 	var at := u.node.position if is_instance_valid(u.node) and u.node.visible else Vector3.INF
 	gone.append(rec)
 	while gone.size() > GONE_MAX:
@@ -1344,7 +1356,12 @@ func _memorial(u: Agents.Unit, cause: String) -> Dictionary:
 	tl.sort_custom(func(x: String, y: String) -> bool: return int(tags[x]) > int(tags[y]) or (int(tags[x]) == int(tags[y]) and x < y))
 	var mate := a.by_pid(u.wed)
 	var h := heir(u)
-	return {"pid": u.pid, "tok": Story.who(u), "comm": u.comm, "face": Walk.face_key(u), "role": u.role, "age": u.age,
+	var friends: Array = []   # the player's own villager: the friends the player made as them (Bonds)
+	if g.bonds.is_me(u):
+		for m: Agents.Unit in g.bonds.circle():
+			if friends.size() < 4 and g.bonds.level(m) >= 2:
+				friends.append(Story.who(m))
+	return {"friends": friends, "pid": u.pid, "tok": Story.who(u), "comm": u.comm, "face": Walk.face_key(u), "role": u.role, "age": u.age,
 		"years": years(u), "day": g.day, "cause": cause, "since": u.since, "here": u.kid != 0 or (u.role == "kin" and u.age == 0),
 		"work": u.work.id if u.work != null and g.blds.has(u.work) else "", "wed": Story.who(mate) if mate != null else "",
 		"kids": kids, "near": near, "tags": tl.slice(0, 8), "path": (l["path"] as Array).duplicate(true), "log": (l["log"] as Array).duplicate(true),
@@ -1382,6 +1399,8 @@ func told_life(rec: Dictionary) -> Array:
 		out.append(["people", L.t("hm_of_kids", [_names(rec["kids"])])])
 	if not (rec["near"] as Array).is_empty():
 		out.append(["chat", L.t("hy_near", [_names(rec["near"])])])
+	if not (rec.get("friends", []) as Array).is_empty():
+		out.append(["smile", L.t("hm_friends", [_names(rec["friends"])])])
 	var n := int(rec["kept"]) + int(rec["broke"])
 	if n > 0:
 		out.append(["check", L.t("hm_kept", [int(rec["kept"]), n])])

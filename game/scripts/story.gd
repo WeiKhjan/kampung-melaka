@@ -149,6 +149,7 @@ const MILES := [
 	["cards50", "cards", 50, 200], ["cards90", "cards", 90, 600], ["cards119", "cards", 119, 2000],
 	["goods5", "goods", 5, 400], ["goods10", "goods", 10, 1500],
 	["photo1", "photos", 1, 50],
+	["friends3", "friends", 3, 150], ["friends10", "friends", 10, 600], ["errands10", "errands", 10, 400], ["places15", "places", 15, 400],
 ]
 const POP_MARKS := [10, 20, 30, 40, 50, 60, 80, 100]
 
@@ -393,6 +394,8 @@ func value(what: String) -> int:
 		"cards": return seen.size()
 		"goods": return goods.size()
 		"photos": return photos
+		"friends": return g.bonds.friends() if g.agents != null else 0
+		"places": return g.bonds.places.size()
 	return int(g.stats.get(what, 0))
 
 func _miles() -> void:
