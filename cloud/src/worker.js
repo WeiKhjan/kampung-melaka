@@ -4,6 +4,8 @@
 //   POST /api/save          body: the save (JSON)            -> {code, rev}     a new kampung code
 //   PUT  /api/save/<code>   body: the save (JSON)            -> {code, rev}     overwrite
 //   GET  /api/save/<code>                                    -> {code, rev, updated, data}
+//   POST /api/play          body: {id}                       -> 204             a browser is playing (sent every two minutes)
+//   GET  /api/players                                        -> {now, today, days: [{date, players}]}   anonymous totals
 //   everything else         static files of the Web build
 //
 // No accounts: the 12-letter code is the key. Limits keep the free tier safe from abuse.
@@ -65,9 +67,70 @@ async function readSave(request) {
   return { text };
 }
 
-async function api(request, env, url) {
+// ---- how many people play ----
+const PLAY_ID = /^[0-9a-f]{16}$/;    // random, made by the browser, new every day
+const PLAYERS_PER_ADDRESS = 300;     // a school or a phone network can share one address
+const NOW_SECONDS = 270;             // "playing now": heard from within two beats
+const SHOW_DAYS = 14;
+const myDay = (seconds) => Math.floor((seconds + 8 * 3600) / 86400);   // the day turns at midnight in Malaysia
+
+async function played(request, env, now) {
+  let id = "";
+  try { id = String(JSON.parse((await request.text()).slice(0, 200)).id || ""); } catch { /* answered below */ }
+  if (!PLAY_ID.test(id)) return json({ error: "bad_id" }, 400);
+  const day = myDay(now);
+  const known = await env.DB.prepare("UPDATE plays SET seen = ?3 WHERE day = ?1 AND id = ?2").bind(day, id, now).run();
+  if (known.meta.changes === 0) {
+    const row = await env.DB.prepare(
+      "INSERT INTO play_limits (who, day, made) VALUES (?1, ?2, 1) ON CONFLICT (who, day) DO UPDATE SET made = made + 1 RETURNING made"
+    ).bind(await who(request), day).first();
+    if (row.made > PLAYERS_PER_ADDRESS) return json({ error: "slow_down" }, 429);
+    const added = await env.DB.prepare("INSERT OR IGNORE INTO plays (day, id, seen) VALUES (?1, ?2, ?3)").bind(day, id, now).run();
+    if (added.meta.changes === 1) {
+      await env.DB.prepare("INSERT INTO play_days (day, players) VALUES (?1, 1) ON CONFLICT (day) DO UPDATE SET players = players + 1").bind(day).run();
+    }
+    if (Math.random() < 0.05) {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM plays WHERE day < ?1").bind(day - 1),
+        env.DB.prepare("DELETE FROM play_limits WHERE day < ?1").bind(day - 1),
+      ]);
+    }
+  }
+  return new Response(null, { status: 204, headers: CORS });
+}
+
+async function players(env, now) {
+  const day = myDay(now);
+  const [live, totals] = await env.DB.batch([
+    env.DB.prepare("SELECT COUNT(*) AS n FROM plays WHERE day >= ?1 AND seen > ?2").bind(day - 1, now - NOW_SECONDS),
+    env.DB.prepare("SELECT day, players FROM play_days WHERE day > ?1 AND day <= ?2 ORDER BY day").bind(day - SHOW_DAYS, day),
+  ]);
+  const rows = totals.results;
+  const days = [];
+  // from the first day that was counted, so that days before the counter existed are not shown as empty
+  for (let d = rows.length ? rows[0].day : day; d <= day; d++) {
+    days.push({ date: new Date(d * 86400000).toISOString().slice(0, 10), players: rows.find((r) => r.day === d)?.players || 0 });
+  }
+  return json({ now: live.results[0].n, today: days[days.length - 1].players, days, timezone: "Asia/Kuala_Lumpur" });
+}
+
+// The totals are kept for 20 seconds, so a busy page does not read the database for every visitor.
+async function playersKept(env, ctx, url, now) {
+  const key = new Request(new URL("/api/players", url));
+  const hit = await caches.default.match(key);
+  if (hit) return new Response(hit.body, { headers: { ...Object.fromEntries(hit.headers), "cache-control": "no-store" } });
+  const fresh = await players(env, now);
+  const keep = new Response(fresh.clone().body, fresh);
+  keep.headers.set("cache-control", "public, max-age=20");
+  ctx.waitUntil(caches.default.put(key, keep));
+  return fresh;
+}
+
+async function api(request, env, url, ctx) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const parts = url.pathname.split("/").filter(Boolean);   // ["api", "save", code?]
+  if (parts.length === 2 && parts[1] === "play" && request.method === "POST") return played(request, env, Math.floor(Date.now() / 1000));
+  if (parts.length === 2 && parts[1] === "players" && request.method === "GET") return playersKept(env, ctx, url, Math.floor(Date.now() / 1000));
   if (parts[1] !== "save" || parts.length > 3) return json({ error: "not_found" }, 404);
   const code = (parts[2] || "").toUpperCase();
   const now = Math.floor(Date.now() / 1000);
@@ -102,10 +165,10 @@ async function api(request, env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
-      try { return await api(request, env, url); }
+      try { return await api(request, env, url, ctx); }
       catch (e) { return json({ error: "server", detail: String(e && e.message || e) }, 500); }
     }
     if (url.pathname === "/index.wasm") {

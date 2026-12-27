@@ -14,3 +14,21 @@ CREATE TABLE IF NOT EXISTS limits (
   writes INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (who, day)
 );
+-- Players today: one row per browser per Malaysian day. The id is a random number the browser makes afresh every day, so nobody can be followed
+-- from one day to the next. Rows go after two days; only the daily totals stay.
+CREATE TABLE IF NOT EXISTS plays (
+  day INTEGER NOT NULL,
+  id TEXT NOT NULL,
+  seen INTEGER NOT NULL,
+  PRIMARY KEY (day, id)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS play_days (
+  day INTEGER PRIMARY KEY,
+  players INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS play_limits (
+  who TEXT NOT NULL,
+  day INTEGER NOT NULL,
+  made INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (who, day)
+);
