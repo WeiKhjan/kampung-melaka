@@ -107,6 +107,7 @@ const T := {
 	"tip_load": ["每趟扛回的木材", "Timber carried back per load", "Kayu yang dipikul setiap muatan"],
 	"tip_beds": ["住户 / 床位", "Residents / beds", "Penghuni / katil"],
 	"tip_store": ["每种货物多存这么多", "Extra room for every kind of goods", "Ruang tambahan bagi setiap barang"],
+	"cap_each": ["每种上限 %s", "Max %s each", "Maks %s setiap satu"],
 	"tip_cap": ["每种货物的储存上限——建谷仓可以提高", "Room for each kind of goods — Granaries add more", "Had simpanan setiap barang — Gudang menambahnya"],
 	"tip_troops": ["武士 / 上限", "Warriors / places", "Pendekar / tempat"],
 	"tip_seri": ["繁荣：赋税更多，贸易价格更好", "Prosperity: more tax and better trade prices", "Seri: cukai dan harga dagangan lebih baik"],
