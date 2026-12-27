@@ -8,6 +8,7 @@ uniform float amount = 0.0;    // 0 collapses the puffs, so an idle column costs
 uniform float rise = 1.7;
 uniform float speed = 0.13;
 uniform float drift = 0.0;     // > 0: mist wandering sideways instead of rising
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 varying float fade;
 varying float vseed;
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -25,13 +26,20 @@ void vertex() {
 	p.xz += drift * vec2(life - 0.5, (life - 0.5) * 0.35);
 	float size = amount > 0.004 ? UV2.y * mix(0.35 + drift, 1.25 + drift, life) : 0.0;
 	vec2 k = (UV - 0.5) * 2.0;
-	VERTEX = p + (INV_VIEW_MATRIX[0].xyz * k.x + INV_VIEW_MATRIX[1].xyz * k.y * (drift > 0.0 ? 0.42 : 1.0)) * size;
+	VERTEX = p + (INV_VIEW_MATRIX[0].xyz * k.x + INV_VIEW_MATRIX[1].xyz * k.y * (drift > 0.0 ? 0.32 : 1.0)) * size;
 	fade = smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.45, 1.0, life)) * amount;
 }
 void fragment() {
 	float r = length(UV - 0.5) * 2.0;
-	float n = vnoise(UV * 3.0 + vseed);
+	float n;
+	if (drift > 0.0) {
+		vec2 uv = UV * vec2(0.9, 0.46) + vseed;
+		n = texture(noise_tex, uv - vec2(TIME * 0.012, 0.0)).r;
+		n = mix(n, texture(noise_tex, uv * 2.1 + vec2(0.0, TIME * 0.008)).r, 0.32);
+	} else {
+		n = vnoise(UV * 3.0 + vseed);
+	}
 	float a = 1.0 - smoothstep(0.0, 1.0, r + (n - 0.5) * 0.7 * (1.0 - r * 0.5));   // curling, never a clean disc
 	ALBEDO = tint * (0.9 + 0.2 * (1.0 - UV.y));
-	ALPHA = a * a * (3.0 - 2.0 * a) * fade * smoothstep(1.0, 0.8, r);
+	ALPHA = a * a * (3.0 - 2.0 * a) * fade * (1.0 - smoothstep(0.8, 1.0, r));
 }

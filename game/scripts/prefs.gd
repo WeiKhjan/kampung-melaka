@@ -20,8 +20,7 @@ static var told_night := false  # the note about the quick night has been shown
 static var tutor := 0           # how far the first-minutes hints have got; -1: seen or skipped
 
 static func load_all() -> void:
-	var loc := OS.get_locale_language()
-	L.lang = 0 if loc == "zh" else (2 if loc in ["ms", "id"] else 1)
+	L.lang = 2   # everybody starts in Bahasa Malaysia; the choice made in the game is kept (below)
 	low = OS.has_feature("mobile") and OS.get_processor_count() <= 4
 	if not FileAccess.file_exists(PATH):
 		return

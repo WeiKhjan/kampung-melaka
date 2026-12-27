@@ -10,9 +10,11 @@ signal board_posted(ok: bool, d: Dictionary, err: String)   ## after board_post(
 signal board_listed(ok: bool, top: Array, of: int, err: String)   ## after board_top(): [{id, name, score, parts, updated, shot}]
 signal board_pic(id: int, tex: Texture2D)                   ## after board_shot(): the kampung's picture (null: none)
 
-## The server's address for the phone apps and for web builds hosted elsewhere, e.g. "https://kampung-malaysia.example.workers.dev".
+## The server's address for the phone and desktop apps and for web builds hosted elsewhere (the Worker in /cloud).
 ## Empty: a browser build uses the address it was loaded from; the apps have no cloud saves.
-const HOST := ""
+## A browser build served by this server, by a workers.dev address or from this computer keeps talking to where it came from.
+## Runs from the editor and runs with test switches never use it, so that checks cannot write to the players' server.
+const HOST := "https://kampung-malaysia.aitomate.it.com"
 const FILE := "user://cloud.cfg"
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -40,10 +42,24 @@ func _ready() -> void:
 		board_id = int(cf.get_value("board", "id", 0))
 		board_rank = int(cf.get_value("board", "rank", 0))
 		board_score = int(cf.get_value("board", "score", 0))
-	_base = HOST
-	if _base == "" and OS.has_feature("web"):
+	_base = default_server()
+
+## Where saves go when nothing else is said (see HOST).
+static func default_server() -> String:
+	if OS.has_feature("web"):
 		var o = JavaScriptBridge.eval("location.protocol.indexOf('http') === 0 ? location.origin : ''", true)
-		_base = str(o) if o != null else ""
+		var here := str(o) if o != null else ""
+		return here if HOST == "" or own_server(here) else HOST
+	if OS.has_feature("editor") or not OS.get_cmdline_user_args().is_empty():
+		return ""
+	return HOST
+
+## True for an address that serves the save API itself: the game's server, a workers.dev address, this computer.
+static func own_server(origin: String) -> bool:
+	if origin == "":
+		return false
+	var h := origin.get_slice("://", 1).get_slice("/", 0).get_slice(":", 0).to_lower()
+	return origin.trim_suffix("/") == HOST or h == "localhost" or h == "127.0.0.1" or h.ends_with(".workers.dev")
 
 ## True when there is a server to talk to.
 func available() -> bool:

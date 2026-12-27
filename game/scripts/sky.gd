@@ -2,10 +2,28 @@ class_name DaySky
 extends Node3D
 ## Day and night, weather and the post-processing layer.
 
+signal thunder(pan: float, gain: float)
+
 const DAY_LEN := 720.0   # seconds for a full day (12 minutes at normal speed)
+const NIGHT_CALM := 0.5  # how fast a dry spell runs out after dark, against...
+const DAY_RAIN := 1.15   # ...by day
+const DRIZZLE := 0.24
+const SHOWER := 0.65
+const STORM := 1.0
 var t := 0.36            # 0 dawn, 0.25 noon, 0.5 dusk, 0.75 midnight
 var night := 0.0         # 0..1, drives lamps and windows
-var raining := false
+var raining := false     # the crop bonus, umbrellas and shelter follow the same shower
+var rain_strength := 0.0
+var overcast := 0.0
+var wind_power := 0.3   # seasonal wind plus gusts, shared by foliage, rain and cloud shadows
+var _peak := SHOWER
+var _weather_rng := RandomNumberGenerator.new()
+var _gust_time := 0.0
+var _lightning_in := 0.0
+var _flash := 0.0
+var _thunder_in := 0.0
+var _pan := 0.0
+var _distance := 0.0
 var rain_left := 0.0
 var next_rain := 150.0
 var rain_gap := 1.0   # the season: how long the dry spells are, times the usual (Story.RAIN_GAP: the north-east monsoon is wet)
@@ -14,15 +32,14 @@ var sun: DirectionalLight3D
 var env: Environment
 var post_mat: ShaderMaterial
 var post_layer: CanvasLayer
-var rain: CPUParticles3D
+var rain: MultiMeshInstance3D
+var _rain_mat: ShaderMaterial
+var _fall_phase := 0.0
 var flies: CPUParticles3D
 var cam: Camera3D
 var lamps := false       # any lamplight at all: the pools of it on the ground are drawn only then
 var speed := 1.0
 var heavy := false       # the long rain of a storm (Hazard): a darker sky
-var flash := 0.0         # lightning: 1 at the stroke, gone in a quarter of a second
-var _flash_at := 0
-var _storm := 0.0
 var wet := 0.0           # 0..1, soaked surfaces: rises in rain, dries slowly afterwards
 
 # time, sun colour, sun energy, ambient colour, ambient energy, background, night
@@ -44,7 +61,7 @@ const KEYS := [
 ]
 
 const SUN_LOW := 20.0        # height of the sun at sunrise and sunset, degrees
-const SUN_HIGH := 52.0       # ... and at noon: never overhead, so noon keeps its shadows
+const SUN_HIGH := 63.0       # short shadows under the midday sun
 const HAZE_DAY := 0.2        # aerial haze on the far side of the view at noon
 const HAZE_DAWN := 0.42       # ... around sunrise
 const HAZE_DUSK := 0.34      # ... around sunset
@@ -58,9 +75,11 @@ const BLUR_MAP := 1.35       # ... at the default zoom; it fades out by the whol
 var _low := -1
 
 var backdrop: MeshInstance3D
+var cloud_noise: ImageTexture
 var _back_mat: ShaderMaterial
 var dawn := 0.0              # 0..1 how much this is the misty hour after sunrise (Fx reads it)
 var gold := 0.0              # 0..1 low golden sun, morning or evening
+var noon := 0.0              # clear light at the top of the sun's arc
 
 func setup(camera: Camera3D) -> void:
 	cam = camera
@@ -117,10 +136,21 @@ func setup(camera: Camera3D) -> void:
 	_make_backdrop()
 	_make_rain()
 	_make_flies()
-	if "--rain" in OS.get_cmdline_user_args():   # review renders: start in a steady downpour
-		raining = true
-		rain_left = 1.0e9
-		wet = 1.0
+	# Pin a weather state for review renders. Keep the simulation's random stream independent.
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--seed="):
+			_weather_rng.seed = int(arg.get_slice("=", 1))
+		elif arg in ["--drizzle", "--rain", "--storm"]:
+			_peak = {"--drizzle": DRIZZLE, "--rain": SHOWER, "--storm": STORM}[arg]
+			raining = true
+			rain_left = 1.0e9
+			rain_strength = _peak
+			overcast = sqrt(_peak)
+	if not raining:
+		_choose_shower()
+	else:
+		wet = minf(1.0, rain_strength * 1.6)
+	_lightning_in = _weather_rng.randf_range(1.5, 3.5)
 	apply(0.0)
 
 ## The orthographic camera sits 90 units away, so a default shadow range wastes most of the shadow map on empty air.
@@ -146,7 +176,8 @@ func _make_backdrop() -> void:
 	fn.fractal_octaves = 3
 	var im := fn.get_seamless_image(128, 128)
 	im.generate_mipmaps()
-	_back_mat.set_shader_parameter("noise_tex", ImageTexture.create_from_image(im))
+	cloud_noise = ImageTexture.create_from_image(im)
+	_back_mat.set_shader_parameter("noise_tex", cloud_noise)
 	var q := QuadMesh.new()
 	q.material = _back_mat
 	backdrop = MeshInstance3D.new()
@@ -155,28 +186,105 @@ func _make_backdrop() -> void:
 	cam.add_child(backdrop)
 
 func _make_rain() -> void:
-	rain = CPUParticles3D.new()
-	rain.amount = RAIN_DROPS
-	rain.lifetime = 0.9
-	rain.emitting = false
-	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	rain.emission_box_extents = Vector3(15, 1.5, 15)
-	rain.direction = Vector3(0.2, -1, 0.02)
-	rain.spread = 2.0
-	rain.gravity = Vector3.ZERO
-	rain.initial_velocity_min = 15.0
-	rain.initial_velocity_max = 18.0
-	var m := BoxMesh.new()
-	m.size = Vector3(0.014, 0.95, 0.014)
-	var sm := StandardMaterial3D.new()
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.albedo_color = Color(0.86, 0.93, 1.0, 0.42)
-	sm.disable_fog = true
-	m.material = sm
-	rain.mesh = m
+	_rain_mat = ShaderMaterial.new()
+	_rain_mat.shader = load("res://shaders/fx_rain.gdshader")
+	_rain_mat.render_priority = 2
+	var drop := QuadMesh.new()
+	drop.material = _rain_mat
+	rain = MultiMeshInstance3D.new()
+	rain.multimesh = MultiMesh.new()
+	rain.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	rain.multimesh.mesh = drop
+	rain.multimesh.instance_count = RAIN_DROPS
+	rain.custom_aabb = AABB(Vector3.ZERO, Vector3(Terrain.N, 9, Terrain.N))
 	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(rain)
+
+func _draw_rain(dt: float, zoom: float) -> void:
+	rain.visible = rain_strength > 0.005
+	if not rain.visible:
+		return
+	var budget := RAIN_DROPS * (0.33 if Prefs.low else 1.0)
+	rain.multimesh.visible_instance_count = roundi(budget * sqrt(rain_strength))
+	var span := minf(Terrain.N, 10.0 + zoom * 1.6)
+	var forward := -cam.global_transform.basis.z
+	var middle := cam.global_position + forward * ((cam.global_position.y - 3.5) / -forward.y)
+	var margin := Vector2.ONE * (span * 0.5)
+	var centre := Vector2(middle.x, middle.z).clamp(margin, Vector2.ONE * Terrain.N - margin)
+	# Integrate speed so a change in intensity doesn't teleport every drop.
+	_fall_phase = fposmod(_fall_phase + dt * lerpf(0.75, 2.0, rain_strength), 512.0)
+	_rain_mat.set_shader_parameter("centre", centre)
+	_rain_mat.set_shader_parameter("span", span)
+	_rain_mat.set_shader_parameter("phase", _fall_phase)
+	_rain_mat.set_shader_parameter("zoom", zoom)
+	_rain_mat.set_shader_parameter("flash", _flash)
+
+func _choose_shower() -> void:
+	var chance := _weather_rng.randf()
+	if chance < 0.35:
+		_peak = DRIZZLE
+	elif chance < 0.75:
+		_peak = SHOWER
+	else:
+		_peak = STORM
+
+func _advance_weather(dt: float) -> void:
+	if raining:
+		rain_left -= dt
+		if rain_left <= 0.0:
+			raining = false
+			heavy = false
+			next_rain = _weather_rng.randf_range(180.0, 420.0) * rain_gap
+			_choose_shower()
+	else:
+		# Nights are mostly still (the lights lie on the river then): a dry spell runs out half as fast after dark,
+		# and a little faster by day so that the fields get nearly the rain they did.
+		next_rain -= dt * (NIGHT_CALM if night > 0.6 else DAY_RAIN)
+		if next_rain <= 0.0:
+			raining = true
+			rain_left = _weather_rng.randf_range(35.0, 70.0)
+			_lightning_in = _weather_rng.randf_range(1.5, 3.5)
+	# Cloud builds before the first drops. A squall trails off into drizzle, leaving wet roads.
+	var peak := STORM if heavy else _peak
+	var cloud_target := sqrt(peak) if raining or next_rain < 14.0 else 0.0
+	overcast = move_toward(overcast, cloud_target, dt / 13.0)
+	var target := peak * smoothstep(0.0, 10.0, rain_left) if raining else 0.0
+	rain_strength = move_toward(rain_strength, target, dt * maxf(peak, rain_strength) / 7.0)
+	var saturation := minf(1.0, rain_strength * 1.6)
+	wet = move_toward(wet, saturation, dt / (10.0 if saturation > wet else 40.0))
+	_gust_time = fposmod(_gust_time + dt, TAU * 10.0)
+	var gust := 0.17 * sin(_gust_time * 0.8) + 0.09 * sin(_gust_time * 2.1)
+	wind_power = wind + overcast * 0.12 + rain_strength * (0.68 + gust)
+	_advance_thunder(dt / maxf(Engine.time_scale, 0.01))
+
+## A single pulse of sheet lightning, followed by a softer, later rumble for distant strikes.
+## Keep the delay and spacing in real seconds even at triple game speed.
+func _advance_thunder(dt: float) -> void:
+	_flash = move_toward(_flash, 0.0, dt * 1.65)
+	if _thunder_in > 0.0:
+		_thunder_in -= dt
+		if _thunder_in <= 0.0:
+			thunder.emit(_pan, lerpf(0.82, 0.4, _distance))
+	if heavy or rain_strength < 0.8:   # Hazard times its own distant lightning and roof strikes
+		return
+	_lightning_in -= dt
+	if _lightning_in <= 0.0:
+		distant_bolt(_weather_rng.randf())
+		_lightning_in = _weather_rng.randf_range(11.0, 21.0)
+
+func distant_bolt(distance: float) -> void:
+	if _thunder_in > 0.0 or _flash > 0.0:
+		return
+	_distance = distance
+	_pan = _weather_rng.randf_range(-0.7, 0.7)
+	_flash = lerpf(1.0, 0.48, distance)
+	_thunder_in = lerpf(1.0, 3.8, distance)
+
+## A roof strike has its own immediate, positional thunder in Hazard.
+func bolt(power := 1.0) -> void:
+	_flash = power
+	_pan = 0.0
+	_thunder_in = 0.0
 
 func _make_flies() -> void:
 	flies = CPUParticles3D.new()
@@ -225,16 +333,12 @@ func _make_flies() -> void:
 	flies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flies)
 
-## Lightning: the whole sky lights up for a moment.
-func bolt(power := 1.0) -> void:
-	flash = power
-	_flash_at = Time.get_ticks_msec()
-
 func is_night() -> bool:
 	return night > 0.6
 
 func apply(dt: float) -> void:
 	t = fposmod(t + dt * speed / DAY_LEN, 1.0)
+	_advance_weather(dt)
 	var a: Array = KEYS[0]
 	var b: Array = KEYS[1]
 	for k in KEYS.size() - 1:
@@ -245,49 +349,51 @@ func apply(dt: float) -> void:
 	var f := inverse_lerp(a[0], b[0], t) as float
 	f = f * f * (3.0 - 2.0 * f)
 	night = lerpf(a[6], b[6], f)
-	var gloom := smoothstep(0.0, 0.6, wet) if raining else smoothstep(0.75, 1.0, wet)   # overcast sky
-	_storm = move_toward(_storm, 1.0 if heavy and raining else 0.0, dt / 5.0)
-	var dim := lerpf(1.0, 0.34, gloom) * lerpf(1.0, 0.8, _storm)
-	sun.light_color = (a[1] as Color).lerp(b[1], f)
+	var gloom := overcast
+	var squall := smoothstep(0.62, 1.0, rain_strength)
+	noon = (1.0 - smoothstep(0.025, 0.15, absf(t - 0.27))) * (1.0 - gloom)
+	var dim := lerpf(1.0, 0.18, gloom) + 0.10 * noon
+	sun.light_color = (a[1] as Color).lerp(b[1], f).lerp(Color(0.79, 0.86, 1.0), gloom * 0.75)
 	# fade the light out while sun and moon swap sides, so shadows never jump
 	var swap := smoothstep(0.0, 0.03, minf(absf(t - 0.6), minf(t, 1.0 - t)))
-	sun.light_energy = lerpf(a[2], b[2], f) * dim * lerpf(0.12, 1.0, swap)
+	sun.light_energy = lerpf(a[2], b[2], f) * dim * lerpf(0.12, 1.0, swap) + _flash * 0.7
 	env.ambient_light_color = (a[3] as Color).lerp(b[3], f)
-	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * lerpf(1.0, 1.62, gloom)
-	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.62, 0.7, 0.8), gloom * 0.5 * (1.0 - night))
-	if flash > 0.0:
-		var now := Time.get_ticks_msec()
-		flash = maxf(0.0, flash - (now - _flash_at) * 0.004)
-		_flash_at = now
-		env.ambient_light_energy += flash * 2.6
-		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.9, 0.93, 1.0), flash)
+	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * (1.0 + 0.46 * gloom - 0.38 * squall) + 0.55 * _flash
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.65, 0.73, 0.81), gloom * 0.72 * (1.0 - night))
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.76, 0.85, 1.0), _flash * 0.55)
 	# the hour's air: one colour shared by the haze, the backdrop and the mist
 	dawn = 1.0 - smoothstep(0.03, 0.13, minf(absf(t - 0.03), absf(t - 1.03)))
 	gold = maxf(1.0 - smoothstep(0.03, 0.12, absf(t - 0.06)), 1.0 - smoothstep(0.04, 0.12, absf(t - 0.46)))
 	var air := (a[5] as Color).lerp(b[5], f)
-	air = air.lerp(Color(0.42, 0.49, 0.52) * lerpf(1.0, 0.3, night), gloom * 0.75)
+	air = air.lerp(Color(0.46, 0.55, 0.61) * lerpf(1.0, 0.32, night), gloom)
+	air = air.lerp(Color(0.24, 0.32, 0.41) * lerpf(1.0, 0.4, night), squall)
+	air = air.lerp(Color(0.74, 0.82, 1.0), _flash * 0.46)
 	env.background_color = air
 	env.fog_light_color = air
 	env.fog_light_energy = 1.0
 	var hz := lerpf(HAZE_DAY, HAZE_DUSK, 1.0 - smoothstep(0.04, 0.16, absf(t - 0.5)))
 	hz = lerpf(hz, HAZE_DAWN, dawn)
 	hz = lerpf(hz, HAZE_NIGHT, night * (1.0 - dawn))
-	env.fog_density = lerpf(hz, HAZE_RAIN, gloom)
-	env.fog_height = lerpf(-0.6, 0.45, dawn)
+	env.fog_density = lerpf(hz - 0.055 * noon, HAZE_RAIN, gloom)
+	env.fog_height = lerpf(-0.6, 0.55, dawn)
 	env.fog_height_density = lerpf(0.16, 0.3, dawn)
 	var lin := air.srgb_to_linear()
+	RenderingServer.global_shader_parameter_set("sky_reflection", Vector3(air.r, air.g, air.b))
 	_back_mat.set_shader_parameter("top", Vector3(air.r, air.g, air.b) * 0.95)
 	_back_mat.set_shader_parameter("low", Vector3(lin.r, lin.g, lin.b).lerp(Vector3(air.r, air.g, air.b), 0.3))
-	var pc := air.lerp(sun.light_color, 0.4 * (1.0 - night)).lightened(0.12 * (1.0 - night * 0.7))
+	var pc := air.lerp(sun.light_color, 0.4 * (1.0 - night) * (1.0 - gloom)).lightened(0.12 * (1.0 - night * 0.7))
 	_back_mat.set_shader_parameter("puff", Vector3(pc.r, pc.g, pc.b))
 	_back_mat.set_shader_parameter("cover", lerpf(0.5, 0.75, maxf(dawn, gloom)))
-	var glow := clampf(night + (0.25 if raining else 0.0), 0.0, 1.0)
+	_back_mat.set_shader_parameter("storm", squall)
+	_back_mat.set_shader_parameter("lightning", Vector2(_pan, _flash))
+	var glow := clampf(night + 0.32 * rain_strength, 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("night_glow", glow)
 	if lamps != (glow > 0.0):
 		lamps = glow > 0.0
 		if is_inside_tree():
 			get_tree().call_group("lamp_pools", "set_visible", lamps)
-	RenderingServer.global_shader_parameter_set("wind_power", 1.0 if raining else wind)
+	RenderingServer.global_shader_parameter_set("wind_power", wind_power)
+	RenderingServer.global_shader_parameter_set("precipitation", rain_strength)
 	# the sun swings across the back-left so shadows fall toward the viewer's right
 	var day := t < 0.6
 	var ang := (t / 0.6) if day else ((t - 0.6) / 0.4)
@@ -297,7 +403,7 @@ func apply(dt: float) -> void:
 	env.glow_enabled = not Prefs.low or night > 0.2   # Saver: bloom only when there are lamps to bloom
 	env.glow_intensity = lerpf(lerpf(0.4, 0.55, gold), 1.0, night)
 	# grade (post.gdshader). The Saver setting has no post pass: the environment carries a plain version of it.
-	var fresh := 0.0 if raining else smoothstep(0.0, 0.5, wet)   # washed and glowing after a shower
+	var fresh := smoothstep(0.0, 0.5, wet) * (1.0 - gloom)   # washed and glowing after a shower
 	env.adjustment_saturation = lerpf(0.9, 1.04, fresh) if Prefs.low else 1.0
 	env.adjustment_contrast = 1.05 if Prefs.low else 1.0
 	env.adjustment_brightness = 1.04 if Prefs.low else 1.0
@@ -306,45 +412,27 @@ func apply(dt: float) -> void:
 	post_mat.set_shader_parameter("fresh", fresh)
 	post_mat.set_shader_parameter("gold", gold * (1.0 - gloom))
 	post_mat.set_shader_parameter("haze_col", sun.light_color.lerp(air, 0.4))
-	wet = move_toward(wet, 1.0 if raining else 0.0, dt / (8.0 if raining else 40.0))
 	RenderingServer.global_shader_parameter_set("wetness", wet)
-	# weather
-	if dt > 0.0:
-		if raining:
-			rain_left -= dt
-			if rain_left <= 0.0:
-				raining = false
-				heavy = false
-				next_rain = randf_range(180.0, 420.0) * rain_gap
-		else:
-			next_rain -= dt
-			if next_rain <= 0.0:
-				raining = true
-				rain_left = randf_range(35.0, 70.0)
-	rain.emitting = raining
 	flies.emitting = night > 0.75 and not raining
 	if _low != int(Prefs.low):
 		_low = int(Prefs.low)
 		RenderingServer.global_shader_parameter_set("fine_detail", 0.0 if Prefs.low else 1.0)
-		@warning_ignore("integer_division")
-		rain.amount = RAIN_DROPS / 3 if Prefs.low else RAIN_DROPS
 		@warning_ignore("integer_division")
 		flies.amount = FIREFLIES / 3 if Prefs.low else FIREFLIES
 	if cam:
 		_fit_shadows()
 		var vs := cam.get_viewport().get_visible_rect().size
 		var zoom := cam.size / maxf(1.0, vs.y / maxf(1.0, vs.x))
+		var close := 1.0 - smoothstep(4.0, 13.0, zoom)
+		var wide := smoothstep(20.0, CamRig.ZOOM_MAX, zoom)
+		# Keep faces and shaded porches readable, then bring back a little air over the island.
+		env.ambient_light_energy *= 1.0 + close * lerpf(0.17, 0.25, night)
+		env.fog_density *= 1.0 + wide * 0.12
+		post_mat.set_shader_parameter("sharpen", 0.0 if OS.has_feature("mobile") or OS.has_feature("web") else lerpf(0.14, 0.04, wide))
 		# (the two lens settings below only act in the trailer's post_film.gdshader; the game's pass has no blurred bands)
 		post_mat.set_shader_parameter("blur", lerpf(BLUR_CLOSE, BLUR_MAP, smoothstep(5.0, 13.0, zoom)) * (1.0 - smoothstep(16.0, Terrain.N * 0.8, zoom)))
 		post_mat.set_shader_parameter("band", lerpf(0.2, 0.27, smoothstep(5.0, 13.0, zoom)))
 		env.fog_depth_end = lerpf(112.0, 90.0 + Terrain.N * 0.72, smoothstep(16.0, CamRig.ZOOM_MAX, zoom))   # the far corner is further away than it used to be
 		env.fog_height_density *= lerpf(0.4, 1.0, smoothstep(3.0, 9.0, zoom))   # keep faces clear when watching one villager
 		env.fog_height_density *= lerpf(1.0, 0.22, smoothstep(22.0, 44.0, zoom))   # the whole island: the slab and its stand are solid, not half lost in fog
-		env.ambient_light_energy *= 1.0 + 0.32 * night * (1.0 - smoothstep(4.0, 10.0, zoom))   # faces can be read by moonlight when one is close
-		rain.emission_box_extents = Vector3(1, 0.1, 1) * clampf(cam.size * 0.62, 7.0, Terrain.N * 0.53)
-		rain.emission_box_extents.y = 1.5
-		rain.scale_amount_min = clampf(zoom / 13.0, 0.35, 1.0)
-		rain.scale_amount_max = rain.scale_amount_min
-		var fwd := -cam.global_transform.basis.z
-		var hit := cam.global_position + fwd * (cam.global_position.y / maxf(0.01, -fwd.y))
-		rain.position = Vector3(hit.x, 9.0, hit.z)
+		_draw_rain(dt, zoom)

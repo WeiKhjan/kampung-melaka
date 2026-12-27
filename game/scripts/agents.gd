@@ -430,7 +430,7 @@ func sync() -> void:
 			need[b] = b.workers
 	var idle: Array[Unit] = []
 	for u in folk:
-		if u.work != null and int(need.get(u.work, 0)) > 0:
+		if u.work != null and int(need.get(u.work, 0)) > 0 and D.may_work(u.comm, u.work.id):
 			need[u.work] = int(need[u.work]) - 1
 		else:
 			if u.work != null:
@@ -438,7 +438,7 @@ func sync() -> void:
 			idle.append(u)
 	_hosts(need, idle)   # tavern
 	for b: Game.Bld in need:
-		if D.B[b.id].has("pour"):
+		if not D.halal(b.id):
 			continue
 		var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 		var own: String = D.B[b.id].get("comm", "")
@@ -449,6 +449,8 @@ func sync() -> void:
 			var best := 1e12
 			for q in idle.size():
 				var sc := idle[q].pos.distance_squared_to(c) + (1e6 if own != "" and idle[q].comm != own else 0.0) + (1e5 if idle[q].ill > 0.0 else 0.0)
+				if not b.pref.is_empty():   # whose work the player says it is; and of those, somebody who is not keeping a feast
+					sc += (1e7 if not b.pref.has(idle[q].comm) else 0.0) + (3e5 if on_holiday(idle[q]) else 0.0)
 				if sc < best:
 					best = sc
 					pick = q
@@ -460,16 +462,17 @@ func sync() -> void:
 		if u.work == null or idle.is_empty():
 			continue
 		var own: String = D.B[u.work.id].get("comm", "")
-		if own == "" or u.comm == own:
+		if own == "" or u.comm == own or not u.work.pref.is_empty():
 			continue
 		for q in idle.size():
-			if idle[q].comm == own:
+			if idle[q].comm == own and D.may_work(idle[q].comm, u.work.id):
 				var v: Unit = idle[q]
 				var b := u.work
 				_quit(u)
 				_hire(v, b)
 				idle[q] = u
 				break
+	_dedicate(idle)
 	for u in folk:
 		_reskin(u, _kind(u))
 	var taken := {}
@@ -2380,8 +2383,17 @@ func _idler(u: Unit, dt: float) -> void:
 				u.state = "idle"
 				u.timer = 0.0
 			elif step(u, dt):
-				u.state = "gaze"
-				u.timer = randf_range(GAZE_STAY[0], GAZE_STAY[1])
+				# Turn on the bank before sitting, even when arriving from the side.
+				u.anim = "idle"
+				var way := g.glim.water_from(u.pos)
+				if way == Vector2.ZERO:
+					u.state = "idle"
+					u.timer = 0.0
+				else:
+					_face(u, way, dt)
+					if absf(angle_difference(u.node.rotation.y, atan2(way.x, way.y))) < 0.2:
+						u.state = "gaze"
+						u.timer = randf_range(GAZE_STAY[0], GAZE_STAY[1])
 		"gaze":
 			u.anim = "sit" if (u.serial + u.variant) % 3 != 0 else "idle"   # most sit down; a few stand
 			_face(u, g.glim.water_from(u.pos), dt)
@@ -3293,11 +3305,16 @@ func pick_person(sp: Vector2, rig_: CamRig) -> Unit:
 		return null
 	var px := rig_.vp_size().y / rig_.cam.size
 	var best: Unit = null
-	var bd := clampf(px * 0.3, 16.0, 90.0)
+	var radius := clampf(px * 0.16, 16.0, 52.0)
+	var bd := radius * radius
 	for l: Array[Unit] in _everyone:
 		for u: Unit in l:
-			if u.node.visible:
-				var d := rig_.screen_of(u.node.position + Vector3(0, 0.33 if u.age > 0 else 0.22, 0)).distance_to(sp)
+			if u.node.is_visible_in_tree():
+				var base := u.node.global_position
+				var feet := rig_.screen_of(base)
+				var head := rig_.screen_of(base + Vector3.UP * (0.62 if u.age > 0 else 0.40))
+				var nearest := Geometry2D.get_closest_point_to_segment(sp, feet, head)
+				var d := nearest.distance_squared_to(sp)
 				if d < bd:
 					bd = d
 					best = u
@@ -3960,10 +3977,42 @@ func on_holiday(u: Unit) -> bool:
 # ---------- the tavern ----------  # tavern
 # Only the communities that drink keep it and sit in it (D.COMM_INFO "tuak"): see _hosts, _go_out, _claim and Walk.
 
-## Somebody to keep the tavern: an idle villager of a community that drinks, or one from another job, whose place an idle villager takes.
+## Where the player has said whose work it is (Bld.pref): somebody of another community, or somebody whose feast it
+## is today, hands over to one of the chosen who is free, or changes places with one who works elsewhere.
+func _dedicate(idle: Array[Unit]) -> void:
+	for u in folk.duplicate():
+		var b: Game.Bld = u.work
+		if b == null or b.pref.is_empty() or (b.pref.has(u.comm) and not on_holiday(u)):
+			continue
+		var v: Unit = null
+		for q in idle:
+			if _suits(q, b) and (v == null or q.pos.distance_squared_to(u.pos) < v.pos.distance_squared_to(u.pos)):
+				v = q
+		if v != null:
+			idle.erase(v)
+			_quit(u)
+			_hire(v, b)
+			idle.append(u)
+			continue
+		for q in folk:
+			if q.work != null and q.work != b and q.work.pref.is_empty() and _suits(q, b) and D.may_work(u.comm, q.work.id) \
+					and D.B[q.work.id].get("comm", "") != q.comm:
+				v = q
+				break
+		if v != null:
+			var other := v.work
+			_quit(v)
+			_quit(u)
+			_hire(v, b)
+			_hire(u, other)
+
+func _suits(q: Unit, b: Game.Bld) -> bool:
+	return b.pref.has(q.comm) and D.may_work(q.comm, b.id) and q.ill <= 0.0 and not on_holiday(q)
+
+## Somebody to keep the tavern or the brewery: an idle villager of a community that drinks, or one from another job, whose place an idle villager takes.
 func _hosts(need: Dictionary, idle: Array[Unit]) -> void:
 	for b: Game.Bld in need:
-		if not D.B[b.id].has("pour"):
+		if D.halal(b.id):
 			continue
 		for n in int(need[b]):
 			var who: Unit = null
@@ -3977,7 +4026,7 @@ func _hosts(need: Dictionary, idle: Array[Unit]) -> void:
 			if idle.is_empty():
 				return
 			for u in folk:
-				if u.work != null and D.COMM_INFO[u.comm]["tuak"] and not D.B[u.work.id].has("pour") and D.B[u.work.id].get("comm", "") != u.comm:
+				if u.work != null and D.COMM_INFO[u.comm]["tuak"] and D.halal(u.work.id) and D.B[u.work.id].get("comm", "") != u.comm:
 					who = u
 					break
 			if who == null:

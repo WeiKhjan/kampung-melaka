@@ -850,9 +850,11 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
 				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["erhu", "flute"])), "band"],
 				[0.5, 0.62, func() -> Festival.Act: return children(f, c, "sparkler", 6), "kids"],
-				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "cny"), "fw"]]
+				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "cny"), "fw"],
+				[0.555, 0.635, func() -> Festival.Act: return crackers(f, c), "crack"]]   # red crackers in the yards again at nightfall
 		"chapgoh":
 			return [] if eve else [[0.46, 0.63, func() -> Festival.Act: return oranges(f), "main"],
+				[0.52, 0.6, func() -> Festival.Act: return crackers(f, c), "crack"],
 				[0.47, 0.62, func() -> Festival.Act: return lantern_walk(f, "cina", [_home(f, c), gate(f, "tokong"), hg], 6), "walk"]]
 		"qingming":
 			return [] if eve else [[-0.02, 0.19, func() -> Festival.Act: return graves(f, "qingming"), "main"]]
@@ -975,7 +977,7 @@ static func raya_eve(f: Festival) -> Festival.Act:
 static func crackers(f: Festival, c: Array) -> Festival.Act:
 	var hs := f.yards(c)
 	var list: Array = []
-	for k in mini(2, hs.size()):
+	for k in mini(2 if Prefs.low else 3, hs.size()):
 		var v := hs[k]
 		var x := v.w * 0.5 + 0.7
 		var a := scene(f, v, c, [m(x, v.d + 1.1, BACK, "cracker", {"fem": 0}), m(x - 1.1, v.d + 1.0, 0.8, "fireworks_watch", {"who": "kid", "own": true}), m(x - 1.4, v.d + 0.7, 0.8, "cheer", {"who": "kid", "own": true})])

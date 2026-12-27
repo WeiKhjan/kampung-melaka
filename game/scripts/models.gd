@@ -53,6 +53,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	if _cache.has(key):
 		return _cache[key]
 	var b := MB.new()
+	b.split_fire = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key) if id == "rumah" or ModelsDecor.CATALOGUE.has(id) or variant == 0 else hash("%s:%d:0" % [id, lvl])   # stand: the bushes of a garden where its guests expect them
 	LV = lvl if id != "istana" else (1 if lvl < 3 else (2 if lvl < 5 else 3))
@@ -991,7 +992,7 @@ static func _jeti(b: MB) -> void:
 	for y: float in [0.36, 0.58]:
 		_w_bar(b, Vector3(0.24, y, 1.0), Vector3(0.24, y, 1.94), 0.01, BAMBOO, 4, -1.0, MB.COL)
 		for k in 6:
-			_w_fish(b, 0.255, y, 1.13 + k * 0.135 + (0.05 if y < 0.5 else 0.0), 0.15 + 0.03 * _w_h(k, 3), [Color(0.72, 0.79, 0.85), Color(0.88, 0.66, 0.5), Color(0.6, 0.72, 0.78)][k % 3])
+			_w_fish(b, 0.255, y, 1.13 + k * 0.135 + (0.05 if y < 0.5 else 0.0), 0.15 + 0.03 * _w_h(k, 3), [Color(0.8, 0.76, 0.66), Color(0.84, 0.69, 0.47), Color(0.72, 0.68, 0.6), Color(0.78, 0.6, 0.4)][(k + (1 if y < 0.5 else 0)) % 4], false, 0.75)
 	# net drying on poles beside the hut
 	for z: float in [1.2, 1.92]:
 		_w_bar(b, Vector3(1.78, 0, z), Vector3(1.78, 0.74, z), 0.017, WD, 5)
@@ -1165,17 +1166,49 @@ static func _pemburu(b: MB) -> void:
 	b.box(1.05, 0.045, 0.02, 0.78, 0.565, 1.2, ROYAL.darkened(0.08), MB.GOLD)
 	_w_bunting(b, Vector3(0.12, 0.62, 1.42), Vector3(0.12, 0.3, 1.95), 3, [LIME, W_STRAW], 0.05, 0.03)
 	Props.banner(b, 0.12, 0.15, 1.35, RED)
-
-static func _hen(b: MB, x: float, z: float, ry: float, col: Color) -> void:
-	b.at(x, 0, z, ry)
-	b.sph(0.052, 0, 0.078, 0, col, MB.COL, Vector3(0.8, 0.85, 1.15), 6, 4)
-	b.sph(0.027, 0, 0.14, 0.05, col.lightened(0.05), MB.COL, Vector3.ONE, 5, 3)
-	b.box(0.01, 0.03, 0.03, 0, 0.158, 0.045, RED)
-	_w_poly(b, PackedVector3Array([Vector3(0, 0.08, -0.03), Vector3(0, 0.135, -0.05), Vector3(0, 0.145, -0.095), Vector3(0, 0.08, -0.08)]), col.darkened(0.3), MB.LEAF, Vector3(1, 0, 0))
-	_w_bar(b, Vector3(0, 0.138, 0.072), Vector3(0, 0.132, 0.098), 0.009, Color(0.95, 0.72, 0.2), 3, 0.001, MB.COL)
-	for s: float in [-0.018, 0.018]:
-		_w_bar(b, Vector3(s, 0, 0.005), Vector3(s, 0.05, 0), 0.005, Color(0.9, 0.65, 0.2), 3, -1.0, MB.COL)
+## A hen (or a cock: taller comb, sickle tail): breast, folded wings, a fan of tail feathers, comb and wattles, toes.
+static func _hen(b: MB, x: float, z: float, ry: float, col: Color, cock := false) -> void:
+	b.at(x, 0, z, ry, 1.12 if cock else 1.0)
+	var dark := col.darkened(0.28)
+	var horn := Color(0.93, 0.7, 0.22)
+	b.sph(0.052, 0, 0.088, -0.004, col, MB.COL, Vector3(0.78, 0.82, 1.18), 7, 5)
+	b.sph(0.036, 0, 0.082, 0.034, col.lightened(0.12), MB.COL, Vector3(0.8, 0.9, 1.0), 6, 4)        # breast
+	for sx: float in [-1.0, 1.0]:
+		b.sph(0.04, sx * 0.034, 0.094, -0.014, dark, MB.COL, Vector3(0.32, 0.62, 1.15), 6, 4)          # wing
+		_w_poly(b, PackedVector3Array([Vector3(sx * 0.036, 0.1, -0.05), Vector3(sx * 0.03, 0.082, -0.085), Vector3(sx * 0.034, 0.068, -0.04)]), dark.darkened(0.15), MB.LEAF, Vector3(sx, 0.2, 0))
+	b.tube(PackedVector3Array([Vector3(0, 0.105, 0.03), Vector3(0, 0.135, 0.046), Vector3(0, 0.152, 0.052)]), 0.024, col.lightened(0.06), MB.COL, 5, 0.017, 0.2, false)
+	b.sph(0.023, 0, 0.158, 0.056, col.lightened(0.06), MB.COL, Vector3(0.9, 0.95, 1.08), 6, 4)
+	# tail: feathers fanned out behind
+	for k in 5 if cock else 3:
+		var f := (k - (2.0 if cock else 1.0)) * 0.35
+		var tip := Vector3(sin(f) * 0.03, 0.17 + (0.05 if cock else 0.0) - absf(f) * 0.03, -0.1 - (0.03 if cock else 0.0))
+		var side := Vector3(cos(f), 0, 0) * 0.012
+		_w_poly(b, PackedVector3Array([Vector3(sin(f) * 0.01, 0.095, -0.045), tip.lerp(Vector3(0, 0.1, -0.05), 0.4) - side + Vector3(0, 0.012, 0), tip, tip.lerp(Vector3(0, 0.1, -0.05), 0.5) + side - Vector3(0, 0.012, 0)]),
+			(Color(0.12, 0.2, 0.16) if cock else dark.darkened(0.1 + 0.08 * k)), MB.LEAF, Vector3(1, 0, 0.3))
+	# comb, wattles, beak, eyes
+	var ch := 0.022 if cock else 0.013
+	for k in 3:
+		var cz := 0.04 + k * 0.014
+		_w_poly(b, PackedVector3Array([Vector3(0, 0.174, cz - 0.009), Vector3(0, 0.178 + ch * (1.0 - 0.2 * absf(k - 1.0)), cz), Vector3(0, 0.174, cz + 0.009)]), RED, MB.LEAF, Vector3(1, 0, 0))
+	_w_poly(b, PackedVector3Array([Vector3(0, 0.15, 0.07), Vector3(0, 0.128 - ch * 0.4, 0.074), Vector3(0, 0.146, 0.058)]), RED, MB.LEAF, Vector3(1, 0, 0))
+	_w_bar(b, Vector3(0, 0.158, 0.074), Vector3(0, 0.15, 0.1), 0.008, horn, 3, 0.001, MB.COL)
+	for sx: float in [-1.0, 1.0]:
+		b.sph(0.0045, sx * 0.019, 0.163, 0.064, Color(0.07, 0.05, 0.03), MB.COL, Vector3.ONE, 4, 2)
+		_w_bar(b, Vector3(sx * 0.018, 0.05, 0.0), Vector3(sx * 0.018, 0.004, 0.008), 0.0045, horn, 3, -1.0, MB.COL)
+		_w_poly(b, PackedVector3Array([Vector3(sx * 0.018, 0.004, -0.008), Vector3(sx * 0.018 - 0.014, 0.004, 0.03), Vector3(sx * 0.018, 0.004, 0.036), Vector3(sx * 0.018 + 0.014, 0.004, 0.03)]), horn, MB.LEAF, Vector3(0, 1, 0))
 	b.reset()
+
+## A chick: down, a head, a beak.
+static func _chick(b: MB, x: float, z: float, ry: float) -> void:
+	b.at(x, 0, z, ry)
+	var c := Color(0.98, 0.86, 0.35)
+	b.sph(0.021, 0, 0.026, 0, c, MB.COL, Vector3(0.9, 0.95, 1.15), 5, 3)
+	b.sph(0.014, 0, 0.048, 0.016, c.lightened(0.1), MB.COL, Vector3.ONE, 5, 3)
+	_w_bar(b, Vector3(0, 0.047, 0.027), Vector3(0, 0.044, 0.04), 0.004, Color(0.95, 0.6, 0.2), 3, 0.001, MB.COL)
+	for sx: float in [-1.0, 1.0]:
+		b.sph(0.003, sx * 0.011, 0.052, 0.024, Color(0.07, 0.05, 0.03), MB.COL, Vector3.ONE, 4, 2)
+	b.reset()
+
 
 static func _kandang(b: MB) -> void:
 	b.quad(1.76, 1.76, 1.0, 0.01, 1.0, Color(0.6, 0.49, 0.34))
@@ -1219,10 +1252,10 @@ static func _kandang(b: MB) -> void:
 		b.box(0.014, 0.012, 0.1, cx + 0.22 + k * 0.065, 0.2 - k * 0.053, cz, WD, MB.COL, Vector3(0, 0, -0.68))
 	_hen(b, 1.0, 1.3, 0.5, Color(0.82, 0.48, 0.22))
 	_hen(b, 1.42 if LV == 1 else 1.12, 1.15, 2.4, Color(0.95, 0.93, 0.87))
-	_hen(b, 0.85, 1.72, 4.0, Color(0.36, 0.25, 0.2))
+	_hen(b, 0.85, 1.72, 4.0, Color(0.36, 0.25, 0.2), true)   # the cock
 	_hen(b, 1.55 if LV == 1 else 1.08, 1.62, 1.2, Color(0.82, 0.48, 0.22))
 	for k in 3:   # chicks
-		b.sph(0.022, 1.08 + k * 0.05, 0.03, 1.45 + 0.05 * (k % 2), Color(0.98, 0.86, 0.35), MB.COL, Vector3(0.9, 1, 1.1), 5, 3)
+		_chick(b, 1.08 + k * 0.05, 1.45 + 0.05 * (k % 2), 0.6 + k * 1.3)
 	_w_goat(b, 1.36, 0.8, 0.5, Color(0.93, 0.85, 0.7))
 	for k in 6:
 		_w_blades(b, [0.05, 1.95, 0.6, 1.5, 1.95, 0.05][k], 0, [0.6, 0.5, 1.95, 1.95, 1.4, 1.2][k], 5, 0.13, k + 160)
@@ -3140,8 +3173,8 @@ static func _w_blades(b: MB, x: float, y: float, z: float, n: int, h: float, k: 
 
 ## Flames: two nested teardrops.
 static func _w_flame(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
-	b.lathe(PackedVector2Array([Vector2(0.045, 0) * s, Vector2(0.065, 0.05) * s, Vector2(0.032, 0.14) * s, Vector2(0.002, 0.23) * s]), x, y, z, Color(1.0, 0.45, 0.1), MB.FIRE, 5)
-	b.lathe(PackedVector2Array([Vector2(0.03, 0) * s, Vector2(0.045, 0.05) * s, Vector2(0.002, 0.15) * s]), x + 0.03 * s, y, z + 0.03 * s, Color(1.0, 0.8, 0.25), MB.FIRE, 5)
+	b.lathe(PackedVector2Array([Vector2(0.045, 0) * s, Vector2(0.065, 0.05) * s, Vector2(0.032, 0.14) * s, Vector2(0.002, 0.23) * s]), x, y, z, Color(1.0, 0.45, 0.1), MB.FLAME, 5)
+	b.lathe(PackedVector2Array([Vector2(0.03, 0) * s, Vector2(0.045, 0.05) * s, Vector2(0.002, 0.15) * s]), x + 0.03 * s, y, z + 0.03 * s, Color(1.0, 0.8, 0.25), MB.FLAME, 5)
 
 ## Campfire: ring of stones, crossed logs and flames.
 static func _w_fire(b: MB, x: float, z: float, s := 1.0) -> void:
@@ -3295,12 +3328,55 @@ static func _w_tray(b: MB, x: float, y: float, z: float, r: float, fill: Color, 
 static func _w_hat(b: MB, x: float, y: float, z: float, r := 0.1) -> void:
 	b.cyl(0.004, r, r * 0.55, x, y, z, Color(0.88, 0.75, 0.47), MB.WEAVE, 9)
 
-## A fish hanging by its tail (or lying flat).
-static func _w_fish(b: MB, x: float, y: float, z: float, s := 0.12, col := Color(0.7, 0.77, 0.83), flat_ := false) -> void:
-	var pts := PackedVector3Array()
-	for q: Vector2 in [Vector2(-0.16, 0), Vector2(0.16, 0), Vector2(0.05, -0.2), Vector2(0.2, -0.55), Vector2(0, -1.0), Vector2(-0.2, -0.55), Vector2(-0.05, -0.2)]:
-		pts.append(Vector3(x + q.x * s * 0.7, y, z - q.y * s) if flat_ else Vector3(x + q.x * s * 0.7, y + q.y * s, z - q.x * s * 0.7))
-	_w_poly(b, pts, col, MB.LEAF, Vector3(0, 1, 0) if flat_ else Vector3(1, 0, 1))
+## A whole fish, s long: hanging by its tail from (x, y, z), or lying on its side with its tail at (x, y, z) and its
+## nose toward +z. A rounded body, dark along the back and pale under the belly, a forked tail, fins and an eye.
+## `dry` is how far it has dried in the sun (0 fresh from the net ... 1 salted and stiff): thinner, duller, browner.
+const FISH_BODY := [[0.0, 0.03, 0.013], [0.16, 0.078, 0.034], [0.4, 0.128, 0.058], [0.64, 0.138, 0.062], [0.85, 0.096, 0.047], [1.0, 0.014, 0.012]]   # along the body, half its height, half its thickness
+static func _w_fish(b: MB, x: float, y: float, z: float, s := 0.12, col := Color(0.7, 0.77, 0.83), flat_ := false, dry := 0.0) -> void:
+	var al := Vector3(0, 0, 1) if flat_ else Vector3(0, -1, 0)            # tail to nose
+	var up := Vector3(1, 0, 0) if flat_ else Vector3(0.7071, 0, -0.7071)  # belly to back
+	var out := Vector3(0, 1, 0) if flat_ else Vector3(0.7071, 0, 0.7071)  # through its sides
+	var thin := 1.0 - 0.45 * dry
+	var o := Vector3(x, y + (0.06 * s * thin if flat_ else 0.0), z)
+	var tail := 0.22 * s
+	var len := 0.78 * s
+	var back := col.darkened(0.38).lerp(Color(0.2, 0.26, 0.3), 0.35 * (1.0 - dry))
+	var belly := col.lightened(0.5 - 0.2 * dry)
+	var buf := b._buf(MB.COL)
+	var i0 := buf.v.size()
+	var seg := 6
+	for row: Array in FISH_BODY:
+		for q in seg:
+			var a := TAU * q / seg
+			var h: float = row[1]
+			var w: float = float(row[2]) * thin
+			var pos := o + al * (tail + float(row[0]) * len) + up * (cos(a) * h * s) + out * (sin(a) * w * s)
+			var nn := (up * (cos(a) / h) + out * (sin(a) / w)).normalized()
+			var k := 0.5 - 0.5 * cos(a)   # 0 along the back, 1 under the belly
+			var c := back.lerp(col, smoothstep(0.0, 0.4, k)).lerp(belly, smoothstep(0.45, 1.0, k))
+			if float(row[0]) > 0.8:   # the head, a shade darker
+				c = c.darkened(0.12)
+			buf.v.append(b.base * pos); buf.n.append((b.base.basis * nn).normalized()); buf.c.append(b._shaded(c, 1.0))
+			buf.uv.append(Vector2(float(row[0]), float(q) / seg)); buf.uv2.append(Vector2(MB.COL, 0))
+	for r in FISH_BODY.size() - 1:
+		for q in seg:
+			var a0 := i0 + r * seg + q
+			var a1 := i0 + r * seg + (q + 1) % seg
+			b._face(buf, a0, a1, a1 + seg)
+			b._face(buf, a0, a1 + seg, a0 + seg)
+	var fin := col.darkened(0.3).lerp(Color(0.45, 0.38, 0.28), 0.5 * dry)
+	var at := func(t: float, h: float, side := 0.0) -> Vector3:   # a point of its outline: along the body, above its middle
+		return o + al * (tail + t * len) + up * (h * s) + out * (side * s)
+	# forked tail, back fin, belly fin
+	_w_poly(b, PackedVector3Array([at.call(-0.13, 0.0), at.call(-0.28, -0.15), at.call(0.03, -0.028), at.call(0.03, 0.028), at.call(-0.28, 0.15)]), fin, MB.LEAF, out)
+	_w_poly(b, PackedVector3Array([at.call(0.36, 0.11), at.call(0.47, 0.215), at.call(0.72, 0.12)]), fin, MB.LEAF, out)
+	_w_poly(b, PackedVector3Array([at.call(0.3, -0.1), at.call(0.36, -0.17), at.call(0.5, -0.115)]), fin, MB.LEAF, out)
+	for sd: float in [-1.0, 1.0]:   # gill and eye on each side
+		var w := 0.05 * thin * sd
+		_w_poly(b, PackedVector3Array([at.call(0.76, 0.085, w * 1.14), at.call(0.79, 0.0, w * 1.2), at.call(0.76, -0.085, w * 1.14), at.call(0.775, 0.0, w * 1.2)]), back.darkened(0.25), MB.COL, out * sd)
+		_w_poly(b, PackedVector3Array([at.call(0.865, 0.062, w * 0.98), at.call(0.9, 0.04, w * 0.84), at.call(0.865, 0.018, w * 0.98), at.call(0.83, 0.04, w * 1.1)]), Color(0.08, 0.08, 0.09), MB.COL, out * sd)
+	if not flat_:   # the cord through its tail
+		_w_bar(b, Vector3(x, y + 0.012, z), o + al * (tail * 1.05), 0.0028, W_ROPE, 3, -1.0, MB.COL)
 
 ## Fishing net of thin cords hung between two top corners, sagging and drifting.
 static func _w_net(b: MB, p0: Vector3, p1: Vector3, drop: float, out: Vector3, nx := 9, ny := 5, col := Color(0.5, 0.62, 0.56)) -> void:
@@ -3376,20 +3452,35 @@ static func _w_duck(b: MB, x: float, y: float, z: float, ry: float, col: Color, 
 	b.box(0.018, 0.01, 0.03, 0, 0.066, 0.083, Color(0.95, 0.66, 0.15))
 	b.reset()
 
-## Little goat with horns and a beard.
+## Little goat: deep chest and lean rump, legs with knees and hooves, a long face with a pale muzzle, drooping ears,
+## horns swept back, a beard, a bell on a cord and its tail in the air.
 static func _w_goat(b: MB, x: float, z: float, ry: float, col: Color, s := 1.0) -> void:
 	b.at(x, 0, z, ry, s)
-	b.sph(0.095, 0, 0.2, -0.01, col, MB.COL, Vector3(0.8, 0.82, 1.45), 7, 4)
-	_w_bar(b, Vector3(0, 0.22, 0.09), Vector3(0, 0.31, 0.15), 0.045, col, 5, 0.035, MB.COL)
-	b.sph(0.045, 0, 0.32, 0.185, col.lightened(0.05), MB.COL, Vector3(0.85, 0.85, 1.35), 6, 4)
+	var dark := col.darkened(0.3)
+	var horn := Color(0.36, 0.31, 0.26)
+	b.sph(0.088, 0, 0.212, 0.05, col, MB.COL, Vector3(0.8, 0.95, 1.0), 7, 5)                       # chest
+	b.sph(0.092, 0, 0.2, -0.01, col, MB.COL, Vector3(0.84, 0.86, 1.3), 7, 5)                       # barrel
+	b.sph(0.08, 0, 0.212, -0.085, col.darkened(0.08), MB.COL, Vector3(0.8, 0.88, 1.0), 7, 5)       # rump
+	b.sph(0.07, 0, 0.262, -0.02, dark.lerp(col, 0.45), MB.COL, Vector3(0.62, 0.35, 1.5), 6, 4)     # the darker stripe down its back
+	b.tube(PackedVector3Array([Vector3(0, 0.235, 0.1), Vector3(0, 0.3, 0.15), Vector3(0, 0.345, 0.172)]), 0.046, col, MB.COL, 6, 0.033, 0.2, false)
+	b.sph(0.043, 0, 0.356, 0.182, col.lightened(0.04), MB.COL, Vector3(0.84, 0.9, 1.05), 7, 5)     # skull
+	b.tube(PackedVector3Array([Vector3(0, 0.352, 0.2), Vector3(0, 0.338, 0.245), Vector3(0, 0.328, 0.272)]), 0.033, col.lightened(0.14), MB.COL, 6, 0.019, 0.2, true)
+	b.sph(0.011, 0, 0.33, 0.274, Color(0.2, 0.16, 0.14), MB.COL, Vector3(1.3, 0.8, 0.7), 5, 3)     # nose
 	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-0.085, 0.075]:
-			_w_bar(b, Vector3(sx * 0.045, 0, sz), Vector3(sx * 0.045, 0.15, sz), 0.012, col.darkened(0.25), 4, 0.018, MB.COL)
-		_w_bar(b, Vector3(sx * 0.018, 0.35, 0.165), Vector3(sx * 0.035, 0.42, 0.115), 0.011, WD, 4, 0.003, MB.COL)
-		_w_poly(b, PackedVector3Array([Vector3(sx * 0.03, 0.34, 0.16), Vector3(sx * 0.09, 0.325, 0.15), Vector3(sx * 0.035, 0.31, 0.17)]), col.darkened(0.12), MB.LEAF, Vector3(0, 1, 0.4))
-	_w_bar(b, Vector3(0, 0.29, 0.22), Vector3(0, 0.24, 0.22), 0.012, LIME, 3, 0.002, MB.COL)
-	_w_bar(b, Vector3(0, 0.25, -0.13), Vector3(0, 0.29, -0.17), 0.012, col.darkened(0.1), 3, 0.004, MB.COL)
+		b.sph(0.0065, sx * 0.031, 0.366, 0.205, Color(0.1, 0.07, 0.04), MB.COL, Vector3.ONE, 5, 3)
+		# front leg with a knee, hind leg with a hock; dark hooves
+		b.tube(PackedVector3Array([Vector3(sx * 0.045, 0.18, 0.072), Vector3(sx * 0.045, 0.092, 0.08), Vector3(sx * 0.045, 0.02, 0.07)]), 0.021, col.darkened(0.06), MB.COL, 5, 0.012, 0.2, false)
+		b.tube(PackedVector3Array([Vector3(sx * 0.045, 0.19, -0.09), Vector3(sx * 0.045, 0.105, -0.112), Vector3(sx * 0.045, 0.02, -0.09)]), 0.026, col.darkened(0.12), MB.COL, 5, 0.012, 0.2, false)
+		for hz: float in [0.07, -0.09]:
+			b.cyl(0.012, 0.016, 0.022, sx * 0.045, 0, hz + 0.003, Color(0.17, 0.14, 0.12), MB.COL, 5)
+		b.tube(PackedVector3Array([Vector3(sx * 0.018, 0.388, 0.168), Vector3(sx * 0.03, 0.432, 0.15), Vector3(sx * 0.042, 0.448, 0.112), Vector3(sx * 0.05, 0.436, 0.082)]), 0.012, horn, MB.COL, 4, 0.003, 0.2, true)
+		_w_poly(b, PackedVector3Array([Vector3(sx * 0.03, 0.368, 0.166), Vector3(sx * 0.078, 0.36, 0.15), Vector3(sx * 0.1, 0.326, 0.156), Vector3(sx * 0.066, 0.336, 0.172)]), dark.lerp(col, 0.3), MB.LEAF, Vector3(sx * 0.3, 1, 0.5))
+	_w_bar(b, Vector3(0, 0.322, 0.232), Vector3(0, 0.262, 0.226), 0.013, LIME, 4, 0.002, MB.COL)   # beard
+	b.torus(0.036, 0.0045, 0, 0.286, 0.142, Color(0.62, 0.2, 0.16), MB.COL, 8, 3, Vector3(0.9, 0, 0))
+	b.sph(0.012, 0, 0.243, 0.158, Color(0.86, 0.66, 0.24), MB.GOLD, Vector3(1, 1.1, 1), 5, 3)      # bell
+	b.tube(PackedVector3Array([Vector3(0, 0.25, -0.15), Vector3(0, 0.285, -0.175), Vector3(0, 0.31, -0.168)]), 0.013, dark, MB.COL, 4, 0.005, 0.2, true)
 	b.reset()
+
 
 ## Bamboo fence with a woven infill panel and posts.
 static func _w_wattle(b: MB, p0: Vector2, p1: Vector2, h := 0.24, col := BAMBOO) -> void:
@@ -3451,6 +3542,16 @@ static func _w_pelt(b: MB, c: Vector3, s: float, col: Color, striped: bool) -> v
 			var d := Vector3(cos(a), 0, 0) + tilt * sin(a)
 			_w_bar(b, c + d * s * 0.9, c + d * s * 1.22, 0.004, W_ROPE, 3, -1.0, MB.COL)
 
+## A leaf folded along its midrib: its stalk at p, growing along d and drooping by `drop`, sd to either side.
+## `heart` rounds two lobes back past the stalk (pepper, betel, yam).
+static func _w_leaf(b: MB, p: Vector3, d: Vector3, sd: Vector3, ln: float, drop: float, col: Color, heart := false) -> void:
+	var tip := p + d * ln - Vector3(0, drop, 0)
+	var up := (d + Vector3(0, 0.9, 0)).normalized()
+	for s: float in [-1.0, 1.0]:
+		var a := p.lerp(tip, -0.1 if heart else 0.18) + sd * s * (0.8 if heart else 0.62) + up * ln * 0.06
+		var c := p.lerp(tip, 0.42) + sd * s + up * ln * 0.1
+		_w_poly(b, PackedVector3Array([p, a, c, tip]), col if s < 0.0 else col.darkened(0.16), MB.LEAF, (up + sd.normalized() * s * 0.55).normalized())
+
 ## Pepper vine climbing a pole: heart-shaped leaves all round and hanging strings of peppercorns.
 static func _w_vine(b: MB, x: float, z: float, h: float, k: int) -> void:
 	_w_bar(b, Vector3(x, 0, z), Vector3(x, h + 0.08, z), 0.016, WD, 4)
@@ -3466,13 +3567,15 @@ static func _w_vine(b: MB, x: float, z: float, h: float, k: int) -> void:
 		var sd := Vector3(-sin(a), 0, cos(a)) * 0.052
 		var p := Vector3(x, 0.1 + t * (h - 0.06), z) + d * r * 0.75
 		var c := g.lightened(0.26 * _w_h(k + i, 4)).lerp(Color(0.62, 0.74, 0.3), 0.3 * t)
-		_w_poly(b, PackedVector3Array([p + Vector3(0, 0.035, 0), p + d * 0.035 + sd, p + d * 0.075 - Vector3(0, 0.075, 0), p + d * 0.035 - sd]), c, MB.LEAF, (d + Vector3(0, 0.8, 0)).normalized())
-	for i in 5:
+		_w_leaf(b, p + Vector3(0, 0.03, 0), d, sd * 0.95, 0.09, 0.085, c, true)
+	for i in 7:   # the pepper hangs in thin strings of berries: green, yellowing, then red when ripe
 		var a := i * 1.9 + k * 0.7
 		var p := Vector3(x + cos(a) * 0.125, 0.2 + h * 0.62 * _w_h(k + i, 6), z + sin(a) * 0.125)
 		if fruit_at(p):
 			continue
-		_w_bar(b, p, p - Vector3(0, 0.085, 0), 0.017, [Color(0.86, 0.2, 0.12), Color(0.55, 0.72, 0.25), Color(0.86, 0.2, 0.12)][i % 3], 4, 0.006, MB.COL)
+		var ripe: Color = [Color(0.42, 0.62, 0.2), Color(0.8, 0.22, 0.12), Color(0.55, 0.72, 0.25), Color(0.42, 0.62, 0.2), Color(0.86, 0.5, 0.16)][i % 5]
+		_w_bar(b, p, p - Vector3(0, 0.11, 0), 0.0085, ripe, 4, 0.0045, MB.COL)
+		_w_bar(b, p + Vector3(0, 0.012, 0), p, 0.0025, g.darkened(0.2), 3, -1.0, MB.COL)
 	b.sway = 0.0
 
 ## Nutmeg or clove sapling: rounded crown with fruit or buds.
@@ -3487,7 +3590,7 @@ static func _w_spice_tree(b: MB, x: float, z: float, h: float, k: int, fruit: Co
 		var d := Vector3(cos(a), 0, sin(a))
 		var p := Vector3(x, h * (0.45 + 0.62 * t), z) + d * h * (0.3 * sqrt(maxf(0.0, 1.0 - pow(absf(t * 2.0 - 0.8), 2.2) * 0.6)))
 		var sd := Vector3(-sin(a), 0, cos(a)) * 0.045
-		_w_poly(b, PackedVector3Array([p - d * 0.05 + Vector3(0, 0.03, 0), p + sd, p + d * 0.08 - Vector3(0, 0.05, 0), p - sd]), Color(0.3, 0.52, 0.22).lightened(0.25 * _w_h(i, k)), MB.LEAF, (d + Vector3(0, 0.9, 0)).normalized())
+		_w_leaf(b, p - d * 0.05 + Vector3(0, 0.03, 0), d, sd * 0.8, 0.13, 0.08, Color(0.3, 0.52, 0.22).lightened(0.25 * _w_h(i, k)))
 	for i in 9:
 		var a := i * 2.4
 		var r := 0.3 * h
@@ -4354,7 +4457,7 @@ static func _c_vilakku(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.075, 0) * s, Vector2(0.07, 0.02) * s, Vector2(0.02, 0.07) * s, Vector2(0.028, 0.12) * s, Vector2(0.013, 0.16) * s, Vector2(0.013, 0.26) * s, Vector2(0.03, 0.29) * s, Vector2(0.014, 0.32) * s, Vector2(0.078, 0.37) * s, Vector2(0.02, 0.38) * s, Vector2(0.026, 0.42) * s, Vector2(0.003, 0.48) * s]), x, y, z, ROYAL, MB.GOLD, 7, Vector3.ZERO, 0.15)
 	for k in 5:
 		var a := TAU * k / 5.0 + 0.3
-		b.cyl(0.0, 0.013 * s, 0.05 * s, x + cos(a) * 0.066 * s, y + 0.375 * s, z + sin(a) * 0.066 * s, Color(1.0, 0.62, 0.16), MB.FIRE, 4)
+		b.cyl(0.0, 0.013 * s, 0.05 * s, x + cos(a) * 0.066 * s, y + 0.375 * s, z + sin(a) * 0.066 * s, Color(1.0, 0.62, 0.16), MB.FLAME, 4)
 
 ## Gilded water-pot finial (kalasam).
 static func _c_kalasam(b: MB, x: float, y: float, z: float, s := 1.0, seg := 6) -> void:

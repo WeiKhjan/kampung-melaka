@@ -13,11 +13,12 @@ uniform vec2 glim_dir = vec2(0.7071, 0.7071);   // from a light toward the viewe
 uniform float glim_n = 48.0;                    // tiles across that picture
 global uniform float night_glow;
 global uniform float wetness;
+global uniform float precipitation;
 global uniform float fine_detail;
 varying vec3 wp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float amp = mix(0.028 * surf, 0.004, COLOR.g);
+	float amp = mix(0.028 * surf, 0.004, COLOR.g) * (1.0 + 0.55 * precipitation);
 	if (COLOR.a > 0.5 || UV.y > 0.5) VERTEX.y += (sin(TIME * 0.9 + wp.x * 0.7) + 0.5 * sin(TIME * 1.3 + wp.z * 1.7 - wp.x * 0.4)) * amp;
 }
 void fragment() {
@@ -38,7 +39,7 @@ void fragment() {
 		vec2 g = (a.ba - 0.5) * mix(0.3, 1.0, flow) + (b.ba - 0.5) * mix(1.0, 0.5, flow);
 		float high = smoothstep(0.03, 0.07, fwidth(p.x));   // seen from high up: ripples smaller than a pixel must not sparkle
 		g *= 1.0 - 0.72 * high;
-		g *= 1.0 - 0.9 * night_glow;   // after dark the water lies still
+		g *= 1.0 - 0.9 * night_glow + 0.54 * precipitation;   // calm after dark unless rain disturbs the surface
 		vec3 nw = normalize(vec3(-g.x * 0.9, 1.0, -g.y * 0.9));
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 		float d = s + (b.r - 0.5) * 0.35;
@@ -65,14 +66,15 @@ void fragment() {
 		// a touch of earth in the turquoise, so that the sea belongs to the same picture as the land
 		c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.74, 1.04, 1.05), 0.32);
 		// rain: rings everywhere, and the light goes out of the water
-		if (wetness > 0.02 && fine_detail > 0.5) {
+		if (precipitation > 0.02 && fine_detail > 0.5 && high < 1.0) {
 			vec2 rq = p * 3.2; vec2 ri = floor(rq), rf = fract(rq) - 0.5;
 			float rh = fract(sin(dot(ri, vec2(12.9898, 78.233))) * 43758.5453);
 			float rt = fract(TIME * 1.1 + rh);
 			float rr = length(rf - (vec2(rh, fract(rh * 7.7)) - 0.5) * 0.4);
-			c += vec3(0.5) * smoothstep(0.05, 0.0, abs(rr - rt * 0.32)) * (1.0 - rt) * wetness;
+			float ring = 1.0 - smoothstep(0.0, 0.07, abs(rr - rt * 0.32));
+			c += vec3(0.5) * ring * (1.0 - rt) * precipitation * (1.0 - high);
 		}
-		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), wetness);
+		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), precipitation);
 		// after dark the water lies still and black, and the lights of the bank lie on it in long broken columns
 		vec3 lit = vec3(0.0);
 		if (night_glow > 0.02) {
@@ -83,9 +85,11 @@ void fragment() {
 			float slide = (r1.r - 0.5) * 0.34 + (r2.g - 0.5) * 0.22;                    // each one slides the light sideways
 			vec4 gt = texture(glim_tex, (p + pe * slide) / glim_n);
 			float dash = 0.6 + 1.2 * smoothstep(0.36, 0.7, r1.g * 0.6 + r2.r * 0.4);
-			float calm = (1.0 - foam) * mix(1.0, 0.35, wetness) * night_glow;
+			// the lights lie on the water from the hour the lamps are lit until first light, not only in the dead of night;
+			// a shower breaks them up but does not put them out
+			float calm = (1.0 - foam) * mix(1.0, 0.5, precipitation) * smoothstep(0.1, 0.6, night_glow);
 			lit = gt.rgb * dash * 2.4 * calm;
-			lit += vec3(0.62, 0.74, 0.95) * gt.a * dash * smoothstep(0.5, 1.0, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
+			lit += vec3(0.62, 0.74, 0.95) * gt.a * dash * smoothstep(0.35, 0.85, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
 		}
 		ALBEDO = c * dim;
 		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s)) + foam * 0.55 + web * 0.2, 0.0, 0.97);

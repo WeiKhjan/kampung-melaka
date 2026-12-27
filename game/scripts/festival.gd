@@ -17,20 +17,20 @@ const CAL := [
 	{"id": "cny", "yd": 6, "comm": ["cina"], "off": [-0.05, 0.5], "decor": "cny", "pal": "cny", "music": "fest_cny", "card": "cny", "big": true, "major": true},
 	{"id": "chapgoh", "yd": 8, "comm": ["cina"], "off": [0.0, 0.0], "decor": "lantern", "pal": "cny", "music": "fest_cny", "card": "cny"},
 	{"id": "raya", "yd": 10, "comm": ["melayu"], "off": [-0.05, 0.5], "decor": "raya", "pal": "raya", "music": "fest_raya", "card": "raya", "big": true, "major": true},
-	{"id": "qingming", "yd": 12, "comm": ["cina"], "off": [-0.05, 0.2], "decor": "", "pal": "cny", "music": "", "card": "qingming"},
+	{"id": "qingming", "yd": 12, "comm": ["cina"], "off": [-0.05, 0.2], "decor": "", "pal": "cny", "music": "fest_mourning", "card": "qingming"},
 	{"id": "fair", "yd": 14, "comm": ALL, "off": [0.41, 0.5], "decor": "founding", "pal": "kaamatan", "music": "fest_national", "card": "gotong_royong"},
 	{"id": "kaamatan", "yd": 15, "comm": ["kadazan"], "off": [-0.05, 0.5], "decor": "kaamatan", "pal": "kaamatan", "music": "fest_kaamatan", "card": "kaamatan_fest", "big": true, "major": true},
 	{"id": "gawai", "yd": 16, "comm": ["iban"], "off": [-0.05, 0.5], "decor": "gawai", "pal": "gawai", "music": "fest_gawai", "card": "gawai_fest", "big": true, "major": true},
 	{"id": "haji", "yd": 17, "comm": ["melayu"], "off": [-0.05, 0.2], "decor": "raya", "pal": "raya", "music": "fest_raya", "card": "raya"},
 	{"id": "duanwu", "yd": 18, "comm": ["cina"], "off": [0.1, 0.3], "decor": "", "pal": "cny", "music": "fest_cny", "card": "cny"},
 	{"id": "sultan", "yd": 19, "comm": ALL, "off": [-0.05, 0.1], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "silat"},
-	{"id": "ghost", "yd": 21, "comm": ["cina"], "off": [0.0, 0.0], "decor": "", "pal": "cny", "music": "", "card": "wayang_kulit"},
+	{"id": "ghost", "yd": 21, "comm": ["cina"], "off": [0.0, 0.0], "decor": "", "pal": "cny", "music": "fest_cny", "card": "wayang_kulit"},
 	{"id": "founding", "yd": 22, "comm": ALL, "off": [-0.05, 0.5], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "national", "big": true, "major": true},
 	{"id": "maulid", "yd": 24, "comm": ["melayu"], "off": [0.0, 0.0], "decor": "raya", "pal": "raya", "music": "fest_raya", "card": "kompang"},
 	{"id": "autumn", "yd": 25, "comm": ["cina"], "off": [0.0, 0.0], "decor": "lantern", "pal": "cny", "music": "fest_cny", "card": "cny"},
 	{"id": "theemithi", "yd": 26, "comm": ["india"], "off": [0.34, 0.5], "decor": "thaipusam", "pal": "thaipusam", "music": "fest_thaipusam", "card": "theemithi"},
 	{"id": "deepavali", "yd": 27, "comm": ["india"], "off": [-0.05, 0.5], "decor": "deepavali", "pal": "deepavali", "music": "fest_deepavali", "card": "deepavali", "big": true, "major": true},
-	{"id": "solstice", "yd": 30, "comm": ["cina"], "off": [0.0, 0.0], "decor": "", "pal": "cny", "music": "", "card": "kuih"},
+	{"id": "solstice", "yd": 30, "comm": ["cina"], "off": [0.0, 0.0], "decor": "", "pal": "cny", "music": "fest_cny", "card": "kuih"},
 ]
 const FOUNDER_FEAST := {"melayu": "raya", "cina": "cny", "india": "deepavali", "kadazan": "kaamatan", "iban": "gawai"}
 const FAITH := {"melayu": "masjid", "cina": "tokong", "india": "kuil", "kadazan": "kaamatan", "iban": "gawai"}
@@ -109,6 +109,7 @@ var events: Events
 var today := {}                # the entry of CAL that is on, {} = none
 var tomorrow := {}
 var _day := -1
+var _off_was := false   # were the feast's hours on at the last look
 var _plan: Array = []          # [t0, t1, Callable, key, act or null, done]
 var _decor: Array[Node3D] = []
 var _decor_for := ""
@@ -433,6 +434,13 @@ func _direct() -> void:
 	if g.day != _day:
 		_day = g.day
 		_new_day()
+	var off_now := not today.is_empty() and h >= float((today["off"] as Array)[0]) and h < float((today["off"] as Array)[1])
+	if off_now != _off_was:   # the feast's hours begin or end: where the player chose whose work it is, they change over
+		_off_was = off_now
+		for b in g.blds:
+			if not b.pref.is_empty() and b.workers > 0:
+				g.agents.sync()
+				break
 	_refresh_shut()
 	if fw.low != Prefs.low:
 		fw.set_low(Prefs.low)
@@ -492,6 +500,7 @@ func _new_day() -> void:
 			_close(p[4])
 	_plan.clear()
 	_venue.clear()
+	fw.sweep()   # the red paper of last night's crackers
 	today = on_day(g.day)
 	tomorrow = on_day(g.day + 1)
 	if forced != "":

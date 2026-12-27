@@ -1,0 +1,117 @@
+name: Google Play bundle
+# Makes the signed app bundle (.aab) that the Google Play Console takes. Run it by hand: Actions > Google Play bundle >
+# Run workflow; the file is under "Artifacts" at the bottom of the finished run.
+# One-time set-up in Settings > Secrets and variables > Actions (see store/google-play/README.md):
+#   ANDROID_KEYSTORE_BASE64     the upload key's file, as base64 text
+#   ANDROID_KEYSTORE_USER       the key's alias
+#   ANDROID_KEYSTORE_PASSWORD   its password (the same for the file and the key)
+# Without them a throwaway key is used: the bundle proves that the build works, but it must not be uploaded.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version shown to players"
+        default: "1.0.0"
+permissions:
+  contents: read
+concurrency:
+  group: google-play
+env:
+  GODOT_VERSION: "4.6.3"
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Get Godot and the Android template
+        run: |
+          B="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable"
+          curl -fsSL --retry 3 -o g.zip "${B}_linux.x86_64.zip" &
+          curl -fsSL --retry 3 -o t.tpz "${B}_export_templates.tpz" & wait
+          unzip -q g.zip && sudo install -m755 Godot_v*_linux.x86_64 /usr/local/bin/godot
+          D=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p $D && unzip -q -j t.tpz "templates/version.txt" "templates/android_*" -d $D && rm t.tpz g.zip
+          ls -la $D
+      - name: Signing and SDK paths
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          KEY_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p ~/keys ~/.config/godot
+          keytool -genkeypair -keystore ~/keys/debug.keystore -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" 2> /dev/null
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > ~/keys/release.keystore
+            keytool -list -keystore ~/keys/release.keystore -storepass "$KEY_PASS" -alias "$KEY_USER" > /dev/null   # stops here if the three do not match
+            echo "OUT=KampungMalaysia-GooglePlay.aab" >> $GITHUB_ENV
+          else
+            cp ~/keys/debug.keystore ~/keys/release.keystore; KEY_USER=androiddebugkey; KEY_PASS=android
+            echo "OUT=TEST-ONLY-do-not-upload.aab" >> $GITHUB_ENV
+            echo "::warning::No signing key is set, so this bundle is only a test and must not be uploaded to Google Play."
+          fi
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/keys/release.keystore" >> $GITHUB_ENV
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$KEY_USER" >> $GITHUB_ENV
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$KEY_PASS" >> $GITHUB_ENV
+          V=$(echo $GODOT_VERSION | cut -d. -f1,2)
+          printf '%s\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' \
+            "export/android/android_sdk_path = \"$ANDROID_HOME\"" "export/android/java_sdk_path = \"$JAVA_HOME\"" \
+            "export/android/debug_keystore = \"$HOME/keys/debug.keystore\"" 'export/android/debug_keystore_user = "androiddebugkey"' \
+            'export/android/debug_keystore_pass = "android"' > ~/.config/godot/editor_settings-$V.tres
+      - name: Version
+        env:
+          NAME: ${{ inputs.version || '1.0.0' }}
+        run: |
+          echo "$NAME" | grep -qE '^[0-9]+(\.[0-9]+){1,2}$'
+          CODE=$((GITHUB_RUN_NUMBER + 10))   # Google Play wants a higher number every time
+          sed -i "s/^version\/code=.*/version\/code=$CODE/; s/^version\/name=.*/version\/name=\"$NAME\"/" game/export_presets.cfg
+          sed -i "s/^config\/version=.*/config\/version=\"$NAME\"/" game/project.godot
+          echo "CODE=$CODE" >> $GITHUB_ENV
+      - name: Import
+        run: timeout 900 godot --headless --path game --import
+      # The interface's pictures of buildings, people and goods are drawn here, once, and shipped in the app:
+      # drawing them on the phone left most of them empty on some phones and flashed the screen black.
+      - name: Draw the interface's pictures
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri libgl1 > /dev/null
+          set -o pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --rendering-driver opengl3 \
+            --audio-driver Dummy --resolution 1280x720 -- --fresh --bake=thumbs 2>&1 | tee bake.log | grep -E "BAKE|ERROR" | tail -20
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|came out empty' bake.log; then exit 1; fi
+          grep -q 'ok=true' bake.log
+          test -s game/baked/thumbs.json
+          ls -la game/baked
+      - name: Make the bundle
+        run: |
+          mkdir -p build
+          godot --headless --path game --install-android-build-template --export-release "Google Play" "$PWD/build/$OUT" 2>&1 | grep -v savepack | tail -60
+          test "$(stat -c %s "build/$OUT")" -gt 20000000
+      - name: Check the bundle
+        run: |
+          cd build
+          jarsigner -verify "$OUT" | grep "jar verified"
+          unzip -l "$OUT" > list.txt
+          grep -q "lib/arm64-v8a/libgodot_android.so" list.txt
+          grep -q "baked/thumbs.json" list.txt
+          curl -fsSL --retry 3 -o bt.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar bt.jar validate --bundle="$OUT" > /dev/null
+          java -jar bt.jar dump manifest --bundle="$OUT" > manifest.xml
+          grep -oE '(package|android:versionCode|android:versionName|android:targetSdkVersion|android:minSdkVersion|android:debuggable)="[^"]*"' manifest.xml
+          grep -o '<uses-permission[^>]*' manifest.xml || true
+          grep -q 'package="my.kampung.malaysia"' manifest.xml
+          grep -q "android:versionCode=\"$CODE\"" manifest.xml
+          test "$(grep -oE 'targetSdkVersion="[0-9]+' manifest.xml | grep -oE '[0-9]+$')" -ge 36
+          if grep -q 'android:debuggable="true"' manifest.xml; then exit 1; fi
+          ls -la "$OUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play-bundle
+          path: build/*.aab
+          if-no-files-found: error

@@ -6,6 +6,7 @@
 //                            c / rough / spec / metal / em as needed.
 // Fine detail is faded with seen(): 0 once a repeat gets smaller than about two pixels, so nothing shimmers.
 global uniform float night_glow;
+uniform float fire_on = 1.0;   // 0 in MB.mat_cold, which Fx puts on the fire surface of a workplace whose fires are out
 global uniform float wind_power;
 global uniform float wetness;
 global uniform float fine_detail;   // 0 in the Saver setting: skips the weathering that costs extra noise
@@ -41,6 +42,10 @@ float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px)
 
 void vertex() {
 	v_mat = UV2.x;
+	if (UV2.x > 17.5 && UV2.x < 18.5) {   // a free-standing flame: drawn as fire, and gone altogether when the fire is out
+		v_mat = 7.0;
+		if (fire_on < 0.04) VERTEX = vec3(0.0);
+	}
 	v_rim = vec3(0.0);
 	if (UV2.y < 0.0) {
 		float e = -UV2.y;
@@ -237,11 +242,13 @@ void fragment() {
 		em = warm * mix(0.16, 3.0 * fl, night_glow) * mix(1.12, 0.86, smoothstep(0.0, 0.4, uv.y));
 		c *= 0.42;
 		rough = 0.35; spec = 0.4; shine = 0.18 * (1.0 - night_glow);
-	} else if (m == 7) { // fire: always on, licking upwards
+	} else if (m == 7) { // fire: licking upwards while fire_on (see Fx: a workplace with nothing to do lets it go out)
 		float fl = vnoise(vec2(uv.x * 9.0 + v_wp.x * 5.0, uv.y * 7.0 - TIME * 5.0));
 		float beat = 0.85 + 0.3 * vnoise(vec2(TIME * 7.0, v_wp.x + v_wp.z));
-		em = c * mix(vec3(1.0, 0.62, 0.4), vec3(1.05, 1.1, 1.0), fl) * (1.9 + fl) * beat;
-		c *= 0.3;
+		em = c * mix(vec3(1.0, 0.62, 0.4), vec3(1.05, 1.1, 1.0), fl) * (1.9 + fl) * beat * fire_on;
+		// out (nobody working, nothing to work with): cold charcoal and ash
+		c = mix(vec3(0.085, 0.078, 0.074) * (0.75 + 0.5 * vnoise(uv * 38.0)), c * 0.3, fire_on);
+		rough = mix(0.95, rough, fire_on);
 	} else if (m == 8) { // burnished metal: gold leaf, brass, blades
 		vec3 a1 = dnoise(uv * 26.0);
 		g = a1.yz * 0.05 * seen(26.0, px);

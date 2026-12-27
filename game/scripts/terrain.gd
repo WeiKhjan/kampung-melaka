@@ -457,6 +457,8 @@ func _ready() -> void:
 	add_child(look)
 	look.bind(MB.mat_solid)
 	look.bind(MB.mat_leaf)
+	look.bind(MB.mat_fire)
+	look.bind(MB.mat_cold)
 	look.bind(MB.mat_solid_see)
 	look.bind(MB.mat_leaf_see)
 	_mark = Node3D.new()

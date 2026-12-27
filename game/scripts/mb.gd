@@ -21,6 +21,7 @@ const CARVE := 14.0     # pierced floral wood carving (kerawang)
 const SONGKET := 15.0   # rich cloth with gold-thread motifs
 const PANDAN := 16.0    # fine two-tone woven mat
 const GLAZE := 17.0     # glossy glazed ceramic
+const FLAME := 18.0     # a free-standing flame: drawn like FIRE, and not drawn at all while the building's fire is out
 const LEAF := 20.0  # routed to the double-sided surface
 
 class Buf:
@@ -32,6 +33,8 @@ class Buf:
 	var idx := PackedInt32Array()
 
 var solid := Buf.new()
+var fire := Buf.new()     # FIRE and FLAME, when split_fire: a surface of its own, so that one building's fires can go out
+var split_fire := false
 var leaf := Buf.new()
 var base := Transform3D.IDENTITY
 var _walls: Array = []   # large upright boxes of this mesh, see _join
@@ -39,6 +42,8 @@ var sway := 0.0  # 0..1 wind sway baked into vertex alpha for following primitiv
 
 static var mat_solid: ShaderMaterial
 static var mat_leaf: ShaderMaterial
+static var mat_fire: ShaderMaterial        # the fire surface of a building (the same shader as mat_solid)...
+static var mat_cold: ShaderMaterial        # ...and what Fx puts over it when the fire is out
 static var mat_solid_see: ShaderMaterial   # the same two with a window in them, for what hides a followed villager
 static var mat_leaf_see: ShaderMaterial
 
@@ -49,6 +54,11 @@ static func init_materials() -> void:
 	mat_solid.shader = load("res://shaders/diorama.gdshader")
 	mat_leaf = ShaderMaterial.new()
 	mat_leaf.shader = load("res://shaders/diorama_leaf.gdshader")
+	mat_fire = ShaderMaterial.new()
+	mat_fire.shader = mat_solid.shader
+	mat_cold = ShaderMaterial.new()
+	mat_cold.shader = mat_solid.shader
+	mat_cold.set_shader_parameter("fire_on", 0.0)
 	mat_solid_see = ShaderMaterial.new()
 	mat_solid_see.shader = load("res://shaders/diorama_see.gdshader")
 	mat_leaf_see = ShaderMaterial.new()
@@ -67,6 +77,8 @@ func reset() -> MB:
 	return self
 
 func _buf(mat: float) -> Buf:
+	if split_fire and (mat == FIRE or mat == FLAME):
+		return fire
 	return leaf if mat >= LEAF else solid
 
 # ---------- softness ----------
@@ -803,14 +815,14 @@ func roof(w: float, h: float, d: float, x: float, y: float, z: float, col: Color
 	return self
 
 func is_empty() -> bool:
-	return solid.v.is_empty() and leaf.v.is_empty()
+	return solid.v.is_empty() and leaf.v.is_empty() and fire.v.is_empty()
 
 func build() -> ArrayMesh:
 	if _walls.size() > 1:
 		_join()
 	_walls = []
 	var mesh := ArrayMesh.new()
-	for pair in [[solid, mat_solid], [leaf, mat_leaf]]:
+	for pair in [[solid, mat_solid], [leaf, mat_leaf], [fire, mat_fire]]:
 		var b: Buf = pair[0]
 		if b.v.is_empty():
 			continue
@@ -826,6 +838,7 @@ func build() -> ArrayMesh:
 		mesh.surface_set_material(mesh.get_surface_count() - 1, pair[1])
 	solid = Buf.new()
 	leaf = Buf.new()
+	fire = Buf.new()
 	reset()
 	return mesh
 

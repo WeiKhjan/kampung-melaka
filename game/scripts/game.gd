@@ -29,6 +29,7 @@ class Bld:
 	var variant := 0          # the look; for pieces that join up, their neighbours are packed above it (ModelsDecor.pack)
 	var prog := 0.0
 	var workers := 0          # villagers the player has put to work here
+	var pref: Array[String] = []   # the communities the player wants at work here ([] = anybody): see Agents._dedicate
 	var slots := 0            # worker places at this level
 	var active := 0           # how many of them are at their posts right now (counted by Agents every frame)
 	var manned := 0           # the same as it stood at the end of the last frame (while `active` is being counted afresh, read this)
@@ -927,8 +928,8 @@ func assign(b: Bld, d: int) -> String:
 			return L.t("w_full")
 		if free_pop <= 0:
 			return L.t("w_none")
-		if D.B[b.id].has("pour") and b.workers >= hosts():
-			return L.t("w_hosts")   # tavern
+		if not D.halal(b.id) and wine_hands() >= hosts():
+			return L.t("w_hosts")   # tavern, brewery: only those who drink work there
 		b.workers += 1
 		b.off = false
 	else:
@@ -938,6 +939,24 @@ func assign(b: Bld, d: int) -> String:
 		b.off = b.workers == 0   # stand
 	recompute(false)
 	return ""
+
+## Villagers at work where rice wine is made or poured.
+func wine_hands() -> int:
+	var n := 0
+	for b in blds:
+		if not D.halal(b.id):
+			n += b.workers
+	return n
+
+## The player says whose work this is: a community is added to (or taken off) the list. Nobody chosen = anybody.
+func prefer(b: Bld, c: String) -> void:
+	if b.pref.has(c):
+		b.pref.erase(c)
+	elif D.may_work(c, b.id):
+		b.pref.append(c)
+	if agents:
+		agents.sync()
+	changed.emit()
 
 ## Fill every work site in building order (old saves and demo scenes, which carry no assignments).
 func auto_staff() -> void:
@@ -2396,8 +2415,10 @@ func save_game() -> void:
 	var bl: Array = []
 	for b in blds:
 		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, b.stock, snappedf(b.del_avg, 0.01)]
-		if b.turn > 0:
+		if b.turn > 0 or not b.pref.is_empty():
 			e.append(b.turn)
+		if not b.pref.is_empty():
+			e.append(b.pref)
 		bl.append(e)
 	var cl := clearings_save()
 	# v 2 adds the communities (comm, tcomm, welcomed) and the warriors' keris (armed); the needs are worked out afresh
@@ -2500,6 +2521,10 @@ func load_game() -> bool:
 					if D.RES.has(r) and float(e[8][r]) > 0.0:
 						b.stock[r] = float(e[8][r])
 			b.del_avg = float(e[9])
+			if e.size() > 11 and typeof(e[11]) == TYPE_ARRAY:
+				for c in e[11]:
+					if D.COMM.has(c) and D.may_work(c, b.id):
+						b.pref.append(c)
 		else:
 			legacy = true   # a save from before workers were deployed by hand
 		_make_node(b)

@@ -1723,7 +1723,7 @@ static func unggun(b: MB, _variant := 0) -> void:
 		var p := Vector3(0.5 + cos(a) * 0.25, 0, 0.5 + sin(a) * 0.25)
 		var t := Vector3(0.5 + cos(a) * 0.19, 0.2, 0.5 + sin(a) * 0.19)
 		_bar(b, p, t, 0.006, WL, 3, MB.COL)
-		b.sph(0.022, t.x, t.y - 0.03, t.z, Color(0.8, 0.55, 0.32), MB.COL, Vector3(0.8, 1.9, 0.8), 5, 3)
+		Models._w_fish(b, t.x, t.y + 0.005, t.z, 0.1, Color(0.8, 0.55, 0.32), false, 0.6)
 	Props.firewood(b, 0.3, 0.0, 0.86, PI * 0.5)
 
 ## Dovecote: a painted house on a pole for the village pigeons.
