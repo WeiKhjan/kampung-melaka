@@ -145,6 +145,7 @@ const MOODS := {
 static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsCore.install(),
 	func() -> void: AnimsWork.install(),
+	func() -> void: AnimsRescue.install(),
 	func() -> void: AnimsFest.install(),
 	func() -> void: AnimsLife.install(),
 	func() -> void: AnimsTavern.install(),   # tavern

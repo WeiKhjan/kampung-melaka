@@ -1190,7 +1190,10 @@ static func check_moments(m: Node) -> void:
 	var notes := ui.toasts.get_child_count()
 	g.spot.emit("check", 2, func() -> Vector3: return far)
 	await real.call(0.2)
-	var note: Control = ui.toasts.get_child(ui.toasts.get_child_count() - 1) if ui.toasts.get_child_count() > 0 else null
+	var note: Control = null
+	for c in ui.toasts.get_children():   # the newest that can be tapped: another note may arrive in the same moment
+		if c.has_meta("tap"):
+			note = c
 	print("MOMENTS note: %d -> %d, can be tapped %s" % [notes, ui.toasts.get_child_count(), note != null and note.has_meta("tap")])
 	if note == null or not note.has_meta("tap"):
 		bad += 1
@@ -1258,3 +1261,334 @@ static func check_moments(m: Node) -> void:
 		bad += 1
 	print("MOMENTS %s" % ("all well" if bad == 0 else "%d wrong" % bad))
 
+
+
+## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
+## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+static func check_hazard(m: Node) -> void:
+	var g: Game = m.game
+	var hz := g.haz
+	var bad := 0
+	g.peace = true
+	g.raid_cd = 99999.0
+	var spin := func(secs: float) -> void:
+		for k in int(ceil(secs / 0.2)):
+			hz.tick(0.2)
+	# 1. the land: the water reaches some of it, and far from all
+	var lows := hz._lows()
+	var under := 0
+	var land := 0
+	for k in lows.size():
+		if g.terrain.tiles[k] != Terrain.WATER:
+			land += 1
+			if lows[k] < Hazard.REACH - 0.25:
+				under += 1
+	print("HAZARD land: %d of %d tiles can go under (%d%%)" % [under, land, under * 100 / maxi(land, 1)])
+	if under < 20 or under * 100 > land * 45:
+		print("bad: the low ground is ", under, " tiles")
+		bad += 1
+	# 2. a long rain: a workshop by the water waits and starts again, one on high ground never notices
+	var shop: Game.Bld = null
+	var high: Game.Bld = null
+	var field: Game.Bld = null
+	for b in g.blds:
+		if hz.stops(b) and hz.low_ground(b) and shop == null:
+			shop = b
+		if hz.stops(b) and hz.low_of(b) > Hazard.REACH + 0.5 and high == null:
+			high = b
+		if b.id in Hazard.FIELDS and hz.low_ground(b) and field == null:
+			field = b
+	if shop == null:   # nothing of this town stands low: a smithy is put by the water
+		var spot_at := Vector2i(-1, -1)
+		for j in Terrain.N:
+			for i in Terrain.N:
+				if spot_at.x < 0 and lows[j * Terrain.N + i] < 1.0 and g.can_place("tukang", i, j) == "":
+					spot_at = Vector2i(i, j)
+		if spot_at.x >= 0:
+			shop = g.place("tukang", spot_at.x, spot_at.y, true)
+			g.recompute()
+			shop.workers = maxi(shop.workers, 1)
+	if field == null:
+		for j in Terrain.N:
+			for i in Terrain.N:
+				if field == null and lows[j * Terrain.N + i] < 1.0 and g.can_place("sawah", i, j) == "":
+					field = g.place("sawah", i, j, true)
+		g.recompute()
+	var n_blds := g.blds.size()
+	var goods := 0.0
+	for r: String in g.res:
+		goods += float(g.res[r])
+	var was_bonus := g.bonus(field) if field != null else 0.0
+	var notes: Array = []
+	var hear := func(text: String, kind: int, _w: Callable) -> void: notes.append([text, kind])
+	g.spot.connect(hear)
+	hz.begin(0, 1.0)
+	spin.call(Hazard.RISE_AFTER - 2.0)
+	var early := shop.woe if shop != null else "?"
+	spin.call(Hazard.RISE + 6.0)
+	print("HAZARD high water: level %.2f, raining %s; by the water %s '%s' (was '%s' at the start), on high ground %s '%s', field silt %.0f days" % [hz.level, g.sky.raining,
+		shop.id if shop != null else "-", shop.woe if shop != null else "", early, high.id if high != null else "-", high.woe if high != null else "", field.silt if field != null else -1.0])
+	if hz.level < 0.95 or not g.sky.raining or shop == null or shop.woe != "flood" or early != "" or g.idle_reason(shop) != "flood" or (high != null and high.woe != "") or notes.is_empty():
+		print("bad: the flood did not come as it should; notes ", notes)
+		bad += 1
+	if field == null or field.silt <= 0.0 or field.woe != "" or g.bonus(field) < was_bonus + Hazard.SILT - 0.01:
+		print("bad: the field got no silt")
+		bad += 1
+	spin.call(hz.storm + Hazard.FALL + 8.0)
+	var goods2 := 0.0
+	for r: String in g.res:
+		goods2 += float(g.res[r])
+	print("HAZARD after it: level %.2f, storm %.0f, heavy %s, the workshop '%s', buildings %d (were %d), goods %.0f (were %.0f)" % [hz.level, hz.storm, g.sky.heavy, shop.woe if shop != null else "", g.blds.size(), n_blds, goods2, goods])
+	if hz.level > 0.0 or hz.storm > 0.0 or g.sky.heavy or (shop != null and shop.woe != "") or g.blds.size() != n_blds or goods2 < goods - 0.5:
+		print("bad: something stayed behind after the flood")
+		bad += 1
+	# 3. lightning with no fire watch: the neighbours put it out, the roof is scorched and mended for a little wood
+	for b in g.blds:
+		if b.id == "bomba":
+			b.workers = 0
+	var roof: Game.Bld = null
+	for b in g.blds:
+		if b.id == "rumah" and hz.can_burn(b):
+			roof = b
+			break
+	var cannot := 0
+	for id: String in ["istana", "sawah", "perigi", "jalan"]:
+		var e := g.find(id)
+		if e != null and hz.can_burn(e):
+			cannot += 1
+	g.res["kayu"] = 0.0
+	notes.clear()
+	var hit := hz.strike(roof)
+	var lit := roof.woe
+	var hands := 0
+	if not hz.fires.is_empty() and hz.fires[0].act != null:
+		var sc := hz.fires[0].act as FestActs.Scene
+		hands = sc.parts.size() + sc.todo.size()
+	spin.call(Hazard.SCORCH_AFTER)
+	var mid := roof.woe
+	spin.call(Hazard.BURN - Hazard.SCORCH_AFTER + 2.0)
+	var after := roof.woe
+	spin.call(6.0)
+	var waits := roof.woe
+	g.res["kayu"] = 100.0
+	spin.call(1.0)
+	var paid := 100.0 - float(g.res["kayu"])
+	var mending := roof.woe
+	spin.call(Hazard.MEND + 1.0)
+	print("HAZARD fire, no watch: struck %s, '%s', %d called to it; still '%s' after %.0f s; then '%s'; without wood '%s'; with wood '%s' for %.0f; in the end '%s'; fires left %d" % [hit, lit, hands, mid,
+		Hazard.SCORCH_AFTER, after, waits, mending, paid, roof.woe, hz.fires.size()])
+	if not hit or lit != "fire" or hands < 3 or mid != "fire" or after != "scorch" or waits != "scorch" or mending != "mend" or absf(paid - Hazard.mend_cost(roof)) > 0.01 or roof.woe != "" or not hz.fires.is_empty() or cannot > 0 or notes.is_empty():
+		print("bad: the fire without a watch went wrong (", cannot, " of the things that cannot burn could)")
+		bad += 1
+	# 4. the same with a staffed fire watch near: out sooner, nothing scorched, no wood spent; out of its reach it does not help
+	var watch := Demo.put_near(g, "bomba", Vector2i(roof.i, roof.j))
+	var far: Game.Bld = null
+	if watch != null:
+		for b in g.blds:
+			if hz.can_burn(b) and Vector2(b.center().x - watch.center().x, b.center().z - watch.center().z).length() > Hazard.reach_of(1) + 1.0:
+				far = b
+	var wood := float(g.res["kayu"])
+	var answers := hz.watch_for(roof)
+	hz.strike(roof)
+	var team_n := (hz.fires[0].act as Rescue.FireAct).team.size() if not hz.fires.is_empty() and hz.fires[0].act != null else 0
+	var out_in := 0.0
+	while not hz.fires.is_empty() and out_in < 60.0:
+		hz.tick(0.2)
+		out_in += 0.2
+	print("HAZARD fire, with a watch: %d of the fire watch came, out in %.0f s (a roof is scorched after %.0f)" % [team_n, out_in, Hazard.SCORCH_AFTER])
+	if team_n < 2 or out_in >= Hazard.SCORCH_AFTER:
+		print("bad: the fire watch was too slow")
+		bad += 1
+	print("HAZARD fire, with a watch: placed %s, answers %s, the roof '%s', wood spent %.0f; a roof %.0f tiles off is %s" % [watch != null, answers == watch, roof.woe, wood - float(g.res["kayu"]),
+		Vector2(far.center().x - watch.center().x, far.center().z - watch.center().z).length() if far != null and watch != null else -1.0, "covered" if far != null and hz.watch_for(far) != null else "not covered"])
+	if watch == null or answers != watch or roof.woe != "" or wood != float(g.res["kayu"]) or (far != null and hz.watch_for(far) != null) or hz.saved != 1:
+		print("bad: the fire watch did not save the roof")
+		bad += 1
+	watch.workers = 0
+	if hz.watch_for(roof) != null:
+		print("bad: an empty fire watch answers")
+		bad += 1
+	# 5. pulling down a burning house ends its fire; a scorched roof and the next storm survive a save
+	hz.strike(roof)
+	var keep := g.blds.size()
+	g.demolish(roof)
+	if not hz.fires.is_empty() or g.blds.size() != keep - 1:
+		print("bad: a fire outlived its house")
+		bad += 1
+	var other: Game.Bld = null
+	for b in g.blds:
+		if b.id == "rumah" and hz.can_burn(b):
+			other = b
+			break
+	other.woe = "scorch"
+	hz.next_in = 3
+	var d := hz.to_save()
+	other.woe = ""
+	hz.next_in = -1
+	hz.load_from(JSON.parse_string(JSON.stringify(d)))
+	print("HAZARD save: the roof '%s', next storm in %d days" % [other.woe, hz.next_in])
+	if other.woe != "scorch" or hz.next_in != 3:
+		print("bad: the save lost it")
+		bad += 1
+	other.woe = ""
+	# 6. the calendar: none when switched off, none in the first days, then one every few days, in the morning
+	var was_day := g.day
+	Prefs.hazards = false
+	hz.next_in = -1
+	var none := 0
+	for k in 20:
+		g.day += 1
+		hz.new_day()
+		if hz.storm_at >= 0.0:
+			none += 1
+	Prefs.hazards = true
+	hz.next_in = -1
+	g.day = 1
+	var days: Array = []
+	for k in 40:
+		hz.new_day()
+		if hz.storm_at >= 0.0:
+			days.append(g.day)
+			if hz.storm_at < 0.1 or hz.storm_at > 0.3:
+				bad += 1
+		g.day += 1
+	g.day = was_day
+	hz.storm_at = -1.0
+	print("HAZARD calendar: %d storms when switched off; in 40 days from a new kampung on days %s" % [none, days])
+	var ok := none == 0 and days.size() >= 4 and days.size() <= 10 and int(days[0]) >= Hazard.FIRST_DAY
+	for k in range(1, days.size()):
+		ok = ok and int(days[k]) - int(days[k - 1]) >= Hazard.GAP[0]
+	if not ok:
+		print("bad: the calendar of storms")
+		bad += 1
+	# 7. who puts a fire out: the neighbours' pails hardly count, the fire watch does, and its captain makes it faster
+	var fest: Festival = g.fest
+	var live := func(secs: float) -> void:
+		for k in int(ceil(secs / 0.2)):
+			hz.tick(0.2)
+			fest._process(0.2)
+	var burn := func(b: Game.Bld) -> Array:   # [seconds it burnt, how it ended, most neighbours at it, most of the team at it]
+		hz.strike(b)
+		var secs := 0.0
+		var most := 0
+		var most_team := 0
+		while not hz.fires.is_empty() and secs < 90.0:
+			hz.tick(0.2)
+			fest._process(0.2)
+			secs += 0.2
+			var act := hz.fires[0].act as Rescue.FireAct if not hz.fires.is_empty() else null
+			if act != null:
+				var n := 0
+				var tn := 0
+				for p in act.parts:
+					if p.mode == Festival.AT:
+						if act.team.has(p):
+							tn += 1
+						else:
+							n += 1
+				most = maxi(most, n)
+				most_team = maxi(most_team, tn)
+		var how := b.woe
+		b.woe = ""
+		for k in 10:
+			fest._process(0.2)
+		return [secs, how, most, most_team]
+	g.res["kayu"] = 0.0
+	g.heroes.erase("jaga")
+	g.agents.sync()
+	watch.workers = 0
+	var alone: Array = burn.call(other)
+	g.heroes["jaga"] = 1
+	g.agents.sync()
+	var cap: Array = burn.call(other)
+	g.heroes.erase("jaga")
+	g.agents.sync()
+	g.demolish(watch)
+	watch = Demo.put_near(g, "bomba", Vector2i(other.i, other.j))
+	g.heroes.erase("jaga")
+	g.agents.sync()
+	var team: Array = burn.call(other)
+	g.heroes["jaga"] = 10
+	g.agents.sync()
+	var led: Array = burn.call(other)
+	var held := 0
+	for u in g.agents.folk:
+		if u.director != null:
+			held += 1
+	print("HAZARD rescue at a fire: neighbours alone %.0f s '%s' (%d with pails); the captain alone %.0f s '%s'; the fire watch %.0f s '%s' (%d of its men); with the captain at level 10 %.0f s '%s'; %d people still held" % [
+		alone[0], alone[1], alone[2], cap[0], cap[1], team[0], team[1], team[3], led[0], led[1], held])
+	if alone[1] != "scorch" or int(alone[2]) < 3 or float(alone[0]) < Hazard.BURN / (1.0 + 6 * Rescue.HAND) - 0.5 or team[1] != "" or float(team[0]) > float(alone[0]) * 0.6 or int(team[3]) < 2 \
+			or float(led[0]) > float(team[0]) - 1.0 or float(cap[0]) > float(alone[0]) - 1.0 or held > 0 or Rescue.HAND * 6 > Rescue.TEAM * 0.2:
+		print("bad: the rescue at a fire is not as it should be")
+		bad += 1
+	g.heroes["jaga"] = 1
+	g.agents.sync()
+	# 8. in a flood the sampans fetch the stranded to dry ground, and the fire watch banks a workshop's door
+	var first := Demo.low_houses(g, 3)
+	if shop != null and g.blds.has(shop):
+		g.demolish(watch)
+		watch = Demo.put_near(g, "bomba", Vector2i(shop.i, shop.j))
+		shop.workers = maxi(shop.workers, 1)
+	hz.begin(0, 1.0)
+	live.call(Hazard.RISE_AFTER + Hazard.RISE * Hazard.EVAC_AT + 3.0)
+	var ev := hz.evac
+	var n_boats := ev.boats.size() if ev != null else 0
+	var n_houses := ev.houses.size() if ev != null else 0
+	var site_id := ev.site.id if ev != null else "-"
+	var on_land := 0
+	var secs := 0.0
+	var banked_at := -1.0
+	while ev != null and secs < 150.0:
+		live.call(1.0)
+		secs += 1.0
+		for bt in ev.boats:   # a boat never leaves the water
+			var t := Vector2i(floori(bt.pos.x), floori(bt.pos.y))
+			if not ev._wet_tile(t):
+				on_land += 1
+		if banked_at < 0.0 and shop != null and hz.banked.has(shop) and shop.woe == "":
+			banked_at = secs
+		var left := 0
+		for h in ev.houses:
+			if not h.done:
+				left += 1
+		if left == 0 and ev.banks.is_empty():
+			break
+	var level_then := hz.level
+	var fetched := hz.fetched
+	var at_site := 0
+	if ev != null:
+		for p in ev.parts:
+			if p.mode == Festival.AT and p.u.pos.distance_to(Vector2(ev.site.center().x, ev.site.center().z)) < 6.0:
+				at_site += 1
+	print("HAZARD rescue in a flood: %d doors in the water, %d boats, to the %s; after %.0f s (water at %.2f) %d fetched by boat, %d people at the %s; boat on dry land %d times; the %s banked after %.0f s, now '%s'" % [
+		n_houses, n_boats, site_id, secs, level_then, fetched, at_site, site_id, on_land, shop.id if shop != null else "-", banked_at, shop.woe if shop != null else ""])
+	if ev == null or n_boats < 1 or n_houses < 1 or fetched < 1 or at_site < 2 or on_land > 0 or level_then <= 0.0 or first == null or (watch != null and shop != null and hz.watch_for(shop) != null and banked_at < 0.0):
+		print("bad: the rescue in a flood is not as it should be")
+		bad += 1
+	live.call(hz.storm + Hazard.FALL + 12.0)
+	held = 0
+	for u in g.agents.folk:
+		if u.director != null:
+			held += 1
+	print("HAZARD after the flood: evacuation %s, %d people still held, %d doors banked, the workshop '%s'" % ["over" if hz.evac == null and fest.act("evac") == null else "still on", held, hz.banked.size(), shop.woe if shop != null else ""])
+	if hz.evac != null or fest.act("evac") != null or held > 0 or not hz.banked.is_empty() or (shop != null and shop.woe != ""):
+		print("bad: the evacuation did not end")
+		bad += 1
+	if not D.HEROES.has("jaga") or not Chars.COSTUMES.has("jaga") or not Chars.COSTUMES.has("bomba"):
+		print("bad: the captain or his men are missing")
+		bad += 1
+	for an: String in ["pail_throw", "pail_pass", "pail_run", "beat_fire", "bail", "wave_help", "wade", "wade_load", "squirt", "hook_pull", "drum_alarm", "command", "sandbag", "pole_boat", "help_aboard"]:
+		if not Anim.ANIMS.has(an):
+			print("bad: no animation ", an)
+			bad += 1
+	for key: String in ["h_jaga", "ht_jaga", "hb_jaga", "hu_jaga", "flood_gone_boats", "flood_banked", "evac_start", "evac_start_yard"]:
+		if not L.T.has(key) or (L.T[key] as Array).size() != 3:
+			print("bad: no words for ", key)
+			bad += 1
+	for key: String in ["b_bomba", "d_bomba", "s_bomba", "storm_comes", "flood_rise", "flood_fields", "flood_gone", "fire_at", "fire_at_alone", "fire_saved", "fire_scorched", "tip_bomba",
+			"st_flood", "st_fire", "st_scorch", "st_mend", "w_flood", "w_fire", "w_scorch", "w_mend", "tip_silt", "low_ground", "tip_low_ground", "hazards", "tip_bomba_range"]:
+		if not L.T.has(key) or (L.T[key] as Array).size() != 3:
+			print("bad: no words for ", key)
+			bad += 1
+	g.spot.disconnect(hear)
+	print("HAZARD all well" if bad == 0 else "HAZARD %d wrong" % bad)

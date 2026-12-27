@@ -54,6 +54,9 @@ class Bld:
 	var pop_t := 1.0
 	var cd := 0.0
 	var boost := 0.0
+	var woe := ""             # what has befallen it: "" | flood | fire | scorch | mend (Hazard); nothing is made meanwhile
+	var woe_t := 0.0          # seconds of mending left
+	var silt := 0.0           # days for which a field the flood covered bears more
 	func w() -> int:          # tiles taken on the map, along x and z
 		return D.B[id]["w"] if turn % 2 == 0 else D.B[id]["d"]
 	func d() -> int:
@@ -70,6 +73,7 @@ var fest: Festival   # the calendar and its stage  # fest
 var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
 var works := Works.new(self)     # what is being built (see Works)  # site
+var haz := Hazard.new(self)      # the long rain, the flood and the lightning
 
 var res := {}
 var cap := 250
@@ -654,6 +658,7 @@ func upgrade_roads(lvl: int) -> int:
 func demolish(b: Bld) -> void:
 	if b.id == "istana":
 		return
+	haz.forget(b)
 	if works.busy(b):   # site: what was paid for unfinished work comes back
 		var new := works.is_site(b)
 		works.cancel(b)
@@ -1354,6 +1359,8 @@ func idle_reason(b: Bld) -> String:
 	var def: Dictionary = D.B[b.id]
 	if b.slots <= 0:
 		return ""
+	if b.woe != "":
+		return b.woe   # under water, alight or being mended: see Hazard
 	if b.workers <= 0:
 		return "no_worker"
 	if def.get("fell", false) and b.no_tree:
@@ -1536,7 +1543,7 @@ func ore_ok(i: int, j: int, ignore: Bld = null) -> bool:
 	return terrain.deposit_at(i, j)
 
 func bonus(b: Bld) -> float:
-	var m := 1.0 + b.boost
+	var m := 1.0 + b.boost + (Hazard.SILT if b.silt > 0.0 else 0.0)
 	match b.id:
 		"sawah": m += hero_bonus("timah") + effect("padi")
 		"kedai": m += hero_bonus("meilan") + effect("trade")
@@ -1736,7 +1743,7 @@ func _step(dt: float) -> void:
 			b.idle_reason = idle_reason(b)
 			b.hint = work_hint(b) if b.idle_reason == "" else ""
 			b.fetch_t -= dt
-		if def.has("cycle") and b.eff > 0.0 and stock_of(b) < stock_cap(b) - 0.01 and b.idle_reason != "enough":
+		if def.has("cycle") and b.eff > 0.0 and b.woe == "" and stock_of(b) < stock_cap(b) - 0.01 and b.idle_reason != "enough":
 			# a workshop takes the ingredients for a batch out of its own stock when it starts one
 			var recipe := is_recipe(b)
 			if recipe and b.prog <= 0.0 and has_inputs(b):
@@ -1857,6 +1864,7 @@ func _step(dt: float) -> void:
 			return Vector3(agents.kancil.pos.x, 0, agents.kancil.pos.y) if agents.kancil != null else Vector3.INF)
 	_ship_tick(dt)
 	orders.tick(dt)
+	haz.tick(dt)
 	# quests
 	_quest_t += dt
 	if _quest_t > 0.5:
@@ -1902,6 +1910,7 @@ func _thirst(now: bool) -> void:
 
 ## Dawn: fold yesterday's deliveries into each site's day average (used for earnings while away).
 func _new_day() -> void:
+	haz.new_day()
 	for b in blds:
 		b.sold = 0.0
 		if out_res(b) == "" and b.id != "pemburu":
@@ -2008,6 +2017,7 @@ func save_game() -> void:
 		"cleared": cl, "fest": fest.save(),  # fest
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
+		"haz": haz.to_save(),
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -2101,6 +2111,7 @@ func load_game() -> bool:
 			b.off = b.workers == 0
 	loading = false
 	works.load_from(d.get("works", []), small)   # site
+	haz.load_from(d.get("haz"))
 	for b in blds:   # everything stands: fences and paths can find their neighbours
 		_refit(b)
 	if find("istana") == null:
@@ -2506,6 +2517,11 @@ const FX_ICON := {"work": "worker", "seri": "seri", "trade": "coin", "spice": "r
 ## The one status chip of a building: working, or the reason it is not (an empty dictionary: nothing to say).
 func status_row(b: Bld) -> Dictionary:
 	var def: Dictionary = D.B[b.id]
+	match b.woe:
+		"flood": return _row("rain", L.t("st_flood"), "warn", "w_flood")
+		"fire": return _row("fire", L.t("st_fire"), "bad", "w_fire")
+		"scorch": return _row("fire", L.t("st_scorch", [Hazard.mend_cost(b)]), "bad", "w_scorch", [Hazard.mend_cost(b)])
+		"mend": return _row("build", L.t("st_mend"), "warn", "w_mend")
 	if b.slots <= 0:
 		if def.has("pop") or b.id == "istana":
 			if homeless > 0:
@@ -2609,11 +2625,16 @@ func info_rows(b: Bld) -> Array:
 		out.append(_row("faith", "+%d%%" % int(D.FAITH_REST * 100.0), "good", "tip_rest"))
 	if b.boost > 0.0:
 		out.append(_row("up", "+%d%%" % int(round(b.boost * 100.0)), "good", "tip_boosted"))
+	if b.silt > 0.0:
+		out.append(_row("rain", "+%d%%" % int(round(Hazard.SILT * 100.0)), "good", "tip_silt"))
+	elif b.woe == "" and b.id != "bomba" and haz.stops(b) and haz.low_ground(b):
+		out.append(_row("rain", L.t("low_ground"), "", "tip_low_ground"))
 	match b.id:
 		"istana":
 			out.append(_row("tax", "+%.1f%s" % [tax_rate(), L.t("per_min_s")], "", "tip_tax"))
 			out.append(_row("people", "%d/%d" % [pop, pop_cap], "bad" if homeless > 0 else "", "tip_pop"))
 		"perigi": out.append(_row("up", "+%d%%" % (5 + 5 * b.lvl), "good", "tip_boost"))
+		"bomba": out.append(_row("target", str(int(Hazard.reach_of(b.lvl))), "", "tip_bomba_range"))
 		"menara":
 			out.append(_row("target", str(4 + b.lvl), "", "tip_range"))
 			out.append(_row("hit", str(5 + 4 * b.lvl), "", "tip_dmg"))

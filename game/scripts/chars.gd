@@ -49,6 +49,9 @@ const COSTUMES := {
 	"jaafar": {"cut": "baju", "top": ["8a4a24"], "bottom": ["4a3826"], "hat": "pelt", "item": "spear", "rest": "staff", "gold": true, "scale": 1.1},
 	"laksamana": {"cut": "baju", "top": ["2450b0"], "bottom": ["2450b0"], "cloth": ["a8182c"], "hat": "tanjak", "item": "keris", "armed": true, "rest": "proud", "gold": true, "scale": 1.16},
 	"nakhoda": {"cut": "robe", "top": ["1f7a68"], "bottom": ["f2ead8"], "hat": "turban", "item": "chart", "rest": "hold", "gold": true, "scale": 1.1},
+	"jaga": {"cut": "baju", "top": ["c2401e"], "bottom": ["3a2e28"], "cloth": ["f0c232"], "hat": "tanjak", "item": "", "rest": "proud", "gold": true, "moustache": true, "scale": 1.12},
+	# the men of the fire watch (Rescue)
+	"bomba": {"cut": "baju", "top": ["d0552a", "d0552a", "c8482a"], "bottom": ["3f3630", "45382c", "3a3432"], "cloth": ["f0c232", "f0c232", "f4ead0"], "hat": "semutar", "item": "", "rest": "ready", "rolled": true},
 	# the communities. folk: worker (farms like the others), miner, elder. sleeve, item and rest may differ by variant.
 	"india": {"folk": "worker", "cut": "veshti", "top": ["f4ecd8", "e88a2c", "3f9a8c"], "bottom": ["c02a34", "2f7a4c", "6a3a8c"], "cloth": ["d8482e", "f4ecd8", "e8a82c"], "sleeve": ["bare", "short", "long"], "moustache": [true, false, true], "hat": "folk", "item": "", "rest": "idle"},
 	"india_f": {"folk": "worker", "cut": "sarong", "top": ["2f8a5c", "7a2c86", "c83a2c"], "bottom": ["e8385c", "f09a20", "2f74b8"], "cloth": ["f2b830", "7a2c86", "f2b830"], "sleeve": "short", "bangle": Color(0.95, 0.75, 0.22), "hat": "folk", "item": "", "rest": "idle", "lips": true},

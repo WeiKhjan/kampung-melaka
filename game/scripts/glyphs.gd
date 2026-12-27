@@ -34,7 +34,7 @@ const NAMES := [
 	# the interface's own
 	"pause", "play", "speed1", "speed2", "speed3", "menu", "build", "hero", "trade", "settings", "close", "info", "move",
 	"demolish", "upgrade", "plus", "minus", "quest", "camera", "sound", "music", "lang", "save", "back", "check", "map", "eye",
-	"eye_off", "gift", "target", "rotate", "reset", "quality", "rain", "down", "right", "bad", "dot", "bed", "tax", "harmony",
+	"eye_off", "gift", "target", "rotate", "reset", "quality", "rain", "fire", "down", "right", "bad", "dot", "bed", "tax", "harmony",
 	"basic", "decor", "town", "none",
 	"walk", "chat", "sit", "cat",
 	"book", "order", "tuak",
@@ -432,6 +432,10 @@ static func _sketch(p: Pen, name: String, col: Color) -> void:
 			for i in 8:
 				var an := i * TAU / 8.0
 				p.l(12 + cos(an) * 7.6, 12 + sin(an) * 7.6, 12 + cos(an) * 9.6, 12 + sin(an) * 9.6, GOLD.darkened(0.12), 2.0)
+		"fire":   # a flame with a bright heart
+			p.fb([12, 2.5, 15.2, 7.5, 14.6, 10.2, 17.6, 8.6, 19.2, 14.0, 17.0, 19.2, 12, 21.5,
+				7.0, 19.2, 4.8, 14.2, 6.6, 9.4, 9.0, 11.6, 9.6, 6.6], Color("e8642a"))
+			p.f([12, 10.5, 14.6, 15.0, 13.8, 18.6, 12, 19.6, 10.2, 18.6, 9.4, 15.0], Color("f9d24a"))
 		"rain":
 			p.db(9, 10.5, 4.6, STONE)
 			p.db(14.5, 9.5, 5.4, STONE)

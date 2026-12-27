@@ -17,6 +17,10 @@ var flies: CPUParticles3D
 var cam: Camera3D
 var lamps := false       # any lamplight at all: the pools of it on the ground are drawn only then
 var speed := 1.0
+var heavy := false       # the long rain of a storm (Hazard): a darker sky
+var flash := 0.0         # lightning: 1 at the stroke, gone in a quarter of a second
+var _flash_at := 0
+var _storm := 0.0
 var wet := 0.0           # 0..1, soaked surfaces: rises in rain, dries slowly afterwards
 
 # time, sun colour, sun energy, ambient colour, ambient energy, background, night
@@ -219,6 +223,11 @@ func _make_flies() -> void:
 	flies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flies)
 
+## Lightning: the whole sky lights up for a moment.
+func bolt(power := 1.0) -> void:
+	flash = power
+	_flash_at = Time.get_ticks_msec()
+
 func is_night() -> bool:
 	return night > 0.6
 
@@ -235,7 +244,8 @@ func apply(dt: float) -> void:
 	f = f * f * (3.0 - 2.0 * f)
 	night = lerpf(a[6], b[6], f)
 	var gloom := smoothstep(0.0, 0.6, wet) if raining else smoothstep(0.75, 1.0, wet)   # overcast sky
-	var dim := lerpf(1.0, 0.34, gloom)
+	_storm = move_toward(_storm, 1.0 if heavy and raining else 0.0, dt / 5.0)
+	var dim := lerpf(1.0, 0.34, gloom) * lerpf(1.0, 0.8, _storm)
 	sun.light_color = (a[1] as Color).lerp(b[1], f)
 	# fade the light out while sun and moon swap sides, so shadows never jump
 	var swap := smoothstep(0.0, 0.03, minf(absf(t - 0.6), minf(t, 1.0 - t)))
@@ -243,6 +253,12 @@ func apply(dt: float) -> void:
 	env.ambient_light_color = (a[3] as Color).lerp(b[3], f)
 	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * lerpf(1.0, 1.62, gloom)
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.62, 0.7, 0.8), gloom * 0.5 * (1.0 - night))
+	if flash > 0.0:
+		var now := Time.get_ticks_msec()
+		flash = maxf(0.0, flash - (now - _flash_at) * 0.004)
+		_flash_at = now
+		env.ambient_light_energy += flash * 2.6
+		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.9, 0.93, 1.0), flash)
 	# the hour's air: one colour shared by the haze, the backdrop and the mist
 	dawn = 1.0 - smoothstep(0.03, 0.13, minf(absf(t - 0.03), absf(t - 1.03)))
 	gold = maxf(1.0 - smoothstep(0.03, 0.12, absf(t - 0.06)), 1.0 - smoothstep(0.04, 0.12, absf(t - 0.46)))
@@ -296,6 +312,7 @@ func apply(dt: float) -> void:
 			rain_left -= dt
 			if rain_left <= 0.0:
 				raining = false
+				heavy = false
 				next_rain = randf_range(180.0, 420.0)
 		else:
 			next_rain -= dt
