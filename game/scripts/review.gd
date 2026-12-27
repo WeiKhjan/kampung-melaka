@@ -1090,3 +1090,171 @@ static func build(m: Node, what: String) -> void:
 		g.agents.clear_all()
 		g.agents.folk.clear()
 		print("BUILD loaded ", g.load_game(), " ", g.works.to_save())
+
+## Moments: the tasks of a peaceful kampung and of the later years, the quick night, the camera going to what happens,
+## the bubble over a workshop short of something, diaries and favourites, and sitting back. `--demo=town --check=moments`.
+static func check_moments(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var mo: Moments = m.moments
+	var ui: UI = m.ui
+	var bad := 0
+	var real := func(secs: float) -> void:
+		var till := Time.get_ticks_msec() + int(secs * 1000.0)
+		while Time.get_ticks_msec() < till:
+			await m.get_tree().process_frame
+	# 1. every task has its words, a check the game knows and a reward it can pay; a peaceful kampung has none about arms
+	var was_q := g.quest
+	var was_p := g.peace
+	for peace: bool in [false, true]:
+		g.peace = peace
+		for k in D.QUESTS.size():
+			g.quest = k
+			var q := g.quest_def()
+			var p := g.quest_progress()
+			var ok: bool = L.T.has(q[0]) and int(p[1]) == int(q[3]) and q[1] in ["build", "pop", "stat", "istana", "troops", "herolvl", "seri", "have", "sig", "comm", "faith", "happy"]
+			for r: String in q[4]:
+				ok = ok and g.res.has(r)
+			if q[1] == "build":
+				ok = ok and D.B.has(q[2])
+			if peace and (q[1] == "troops" or q[2] in ["gelanggang", "menara", "tigers", "raids"]):
+				ok = false
+			if not ok:
+				print("bad: task ", q, " peace ", peace)
+				bad += 1
+	g.quest = was_q
+	g.peace = was_p
+	print("MOMENTS tasks: %d, of which %d differ in a peaceful kampung" % [D.QUESTS.size(), D.PEACE_QUESTS.size()])
+	# 2. the night goes by faster while everyone sleeps, and only then
+	mo.on = true
+	Prefs.quick_night = true
+	Prefs.auto_cam = true
+	Prefs.told_night = true
+	g.sky.speed = 1.0
+	ui.set_speed(1)
+	g.raid_cd = 99999.0
+	g.peace = true   # (or a tiger may set out at nightfall, and then the night is not hurried)
+	g.sky.t = 0.75
+	await real.call(2.5)
+	g.tiger_cd = -1.0
+	await real.call(1.5)
+	print("MOMENTS night: pace %.1f, game speed %.1f (want %.1f); foes %s, scenes %d" % [mo.pace, Engine.time_scale, D.NIGHT_PACE, a.has_foe(), g.fest.acts.size()])
+	if not is_equal_approx(Engine.time_scale, D.NIGHT_PACE):
+		bad += 1
+	g.tiger_cd = 400.0   # a tiger is on its way: no hurry now
+	await real.call(2.0)
+	print("MOMENTS night with a tiger about: game speed %.1f (want 1.0)" % Engine.time_scale)
+	if not is_equal_approx(Engine.time_scale, 1.0):
+		bad += 1
+	g.tiger_cd = -1.0
+	Prefs.quick_night = false
+	await real.call(2.0)
+	print("MOMENTS night, switched off: game speed %.1f (want 1.0)" % Engine.time_scale)
+	if not is_equal_approx(Engine.time_scale, 1.0):
+		bad += 1
+	Prefs.quick_night = true
+	g.peace = was_p
+	g.sky.t = 0.2
+	await real.call(2.0)
+	print("MOMENTS day: game speed %.1f (want 1.0)" % Engine.time_scale)
+	if not is_equal_approx(Engine.time_scale, 1.0):
+		bad += 1
+	# 3. the camera goes to trouble and to a scene; not when it is switched off, not while the player is building
+	var ist := g.find("istana")
+	var far := Vector3(clampf(ist.center().x + 14.0, 4.0, Terrain.N - 4.0), 0, clampf(ist.center().z + 12.0, 4.0, Terrain.N - 4.0))
+	var home := ist.center()
+	var trip := func(how: String, want: bool, send: Callable) -> void:
+		m.rig.focus(home, 15.0)
+		m.rig.target = home
+		await real.call(0.3)
+		send.call()
+		await real.call(4.5)
+		var there: bool = m.rig.target.distance_to(far) < 1.0
+		print("MOMENTS camera, %s: %s (want %s), zoom %.1f" % [how, "went" if there else "stayed", "went" if want else "stayed", m.rig.zoom])
+		if there != want:
+			bad += 1
+	var alarm := func() -> void: g.spot.emit("check", 1, func() -> Vector3: return far)
+	await trip.call("trouble", true, alarm)
+	Prefs.auto_cam = false
+	await trip.call("switched off", false, alarm)
+	Prefs.auto_cam = true
+	ui.open_town()
+	await trip.call("a panel open", false, alarm)
+	ui.close_sheet()
+	mo._todo = []
+	var act := Festival.Act.new()
+	act.key = "main"
+	act.mid = far
+	await trip.call("a scene of a feast", true, func() -> void: g.fest.acts.append(act))
+	g.fest.acts.erase(act)
+	var notes := ui.toasts.get_child_count()
+	g.spot.emit("check", 2, func() -> Vector3: return far)
+	await real.call(0.2)
+	var note: Control = ui.toasts.get_child(ui.toasts.get_child_count() - 1) if ui.toasts.get_child_count() > 0 else null
+	print("MOMENTS note: %d -> %d, can be tapped %s" % [notes, ui.toasts.get_child_count(), note != null and note.has_meta("tap")])
+	if note == null or not note.has_meta("tap"):
+		bad += 1
+	m.rig.target = home
+	ui.go_see(far)
+	await real.call(4.0)
+	print("MOMENTS note tapped: camera %s" % ("went" if m.rig.target.distance_to(far) < 1.0 else "stayed"))
+	if m.rig.target.distance_to(far) >= 1.0:
+		bad += 1
+	# 4. a workshop short of something says what
+	var shop: Game.Bld = null
+	for b in g.blds:
+		if not (D.B[b.id].get("in", {}) as Dictionary).is_empty() and b.workers > 0:
+			shop = b
+			break
+	if shop == null:
+		print("MOMENTS no workshop in this town")
+	else:
+		g.sky.t = 0.2
+		Engine.time_scale = 8.0
+		var left := 400
+		while left > 0 and g.idle_reason(shop) != "no_input":
+			for r: String in D.B[shop.id]["in"]:
+				shop.stock[r] = 0.0
+				g.res[r] = 0.0
+			shop.prog = 0.0
+			left -= 1
+			await m.get_tree().process_frame
+		print("MOMENTS %s without goods: '%s', short of %s" % [shop.id, g.idle_reason(shop), g.missing(shop)])
+		if g.idle_reason(shop) != "no_input" or g.missing(shop).is_empty():
+			bad += 1
+		Engine.time_scale = 1.0
+	# 5. diaries fill up through a morning; the card has something to say; favourites go into the save
+	g.sky.t = 0.05
+	Engine.time_scale = 8.0
+	await real.call(6.0)
+	Engine.time_scale = 1.0
+	var wrote := 0
+	var lines := 0
+	for u: Agents.Unit in a.folk:
+		if not u.diary.is_empty():
+			wrote += 1
+		lines = maxi(lines, m.walk.about(u).size())
+	print("MOMENTS diaries: %d of %d villagers have one; the fullest card has %d lines" % [wrote, a.folk.size(), lines])
+	if wrote * 2 < a.folk.size() or lines < 3:
+		bad += 1
+	var star: Agents.Unit = a.folk[0]
+	star.pin = true
+	var kept: Array = a.to_save()[0]
+	print("MOMENTS favourite in the save: ", kept.size() > 7 and bool(kept[7]))
+	if kept.size() < 8 or not bool(kept[7]):
+		bad += 1
+	# 6. sitting back: the camera finds somebody, names them, and lets go again
+	ui.set_hidden(true)
+	mo.start_tour()
+	await real.call(3.0)
+	var with_ := a.name_of(m.walk.who) if m.walk.who != null else "nobody"
+	print("MOMENTS sitting back: with %s, mode '%s', caption '%s'" % [with_, m.walk.mode, ui.tour_cap.text])
+	if m.walk.mode != "follow" or m.walk.who == null or ui.tour_cap.text == "":
+		bad += 1
+	ui.set_hidden(false)
+	await real.call(0.3)
+	print("MOMENTS and back: touring %s, mode '%s'" % [mo.touring, m.walk.mode])
+	if mo.touring or m.walk.mode != "":
+		bad += 1
+	print("MOMENTS %s" % ("all well" if bad == 0 else "%d wrong" % bad))
+

@@ -223,6 +223,28 @@ static func open(m: Node, what: String) -> void:
 			"smoke": print("SMOKE ", ui.smoke())
 			"icons": ui.open_icons()
 			"hidden": ui.set_hidden(true)
+			"card":   # moments: somebody's card, after a little while of being watched (--moments=1)
+				for u: Agents.Unit in g.agents.folk:
+					if u.work != null and u.home != null and u.node.visible and u.diary.size() >= 2:
+						u.pin = true
+						m.walk.open(u)
+						m.rig.focus(Vector3(u.pos.x, 0, u.pos.y), 7.0)
+						break
+			"lack":   # moments: the workshops run out of what they need, and stay so
+				m.get_tree().process_frame.connect(func() -> void:
+					for b in g.blds:
+						for r: String in D.B[b.id].get("in", {}):
+							b.stock[r] = 0.0
+							g.res[r] = 0.0
+							b.prog = 0.0)
+				for b in g.blds:
+					if b.id in ["kedai", "tukang", "lihing", "sinseh"]:
+						m.rig.focus(b.center(), 8.0)
+						break
+				g.spot.emit(L.t("ev_wedding_t", [L.t("c_melayu")]), 2, func() -> Vector3: return g.find("istana").center())
+			"tour":   # moments: sitting back
+				ui.set_hidden(true)
+				m.moments.start_tour()
 			"quest":
 				ui.quest_open = true
 				ui._dirty = true

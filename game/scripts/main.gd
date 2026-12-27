@@ -87,6 +87,10 @@ func _ready() -> void:
 	walk = Walk.new()
 	add_child(walk)
 	walk.setup(game, rig, ui, self)
+	moments = Moments.new()
+	moments.setup(self)
+	# the automatic player and pictures set their own speed and want the camera left alone (--moments=1: on all the same)
+	moments.on = arg("moments") != "" or (arg("bot") == "" and arg("shot") == "" and arg("speed") == "" and arg("check") == "")
 	rig.tapped.connect(_on_tap)
 	game.finished.connect(func(b: Game.Bld) -> void:   # site
 		puff(b)
@@ -187,6 +191,10 @@ func _ready() -> void:
 			await Review.check_watch(self)
 			get_tree().quit()
 			return
+		if arg("check") == "moments":
+			await Review.check_moments(self)
+			get_tree().quit()
+			return
 		if arg("check") == "tavern":
 			await Review.check_tavern(self)
 			get_tree().quit()
@@ -238,6 +246,7 @@ func _ready() -> void:
 		get_tree().quit()
 
 var walk: Walk
+var moments: Moments
 var _followed: Agents.Unit
 ## Review: keeps the camera on one villager — the first who works at the building id given by --follow (or "any").
 func _follow_now() -> void:
@@ -358,6 +367,8 @@ func _process(dt: float) -> void:
 	_cloud_tick(dt)
 	sky.apply(dt)
 	_speed_check()
+	if moments != null:
+		moments.tick(minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
 	if _bot:
 		_bot_t += dt
 		_bot_end += dt
