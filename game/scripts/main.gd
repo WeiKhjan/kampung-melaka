@@ -387,6 +387,8 @@ func found(n: int) -> void:
 	start_play()
 	if left != "":
 		ui.toast(L.t("cloud_left", [Cloud.pretty(left)]), 0)
+	if Terrain.boats():   # boats: how one gets about in a land of many rivers
+		ui.toast(L.t("boats_hint"), 1)
 
 func start_play() -> void:
 	playing = true
