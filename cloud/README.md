@@ -27,6 +27,17 @@ npm run db:remote
 npm run deploy
 ```
 
+## Two devices on one code
+
+The server counts the saves of each kampung (`rev`). The game sends the last one it has seen (`PUT /api/save/<code>?rev=N`);
+if another device has saved since, the server answers 409 `newer`, changes nothing, and the player chooses which to keep.
+Versions of the game from before this send no `rev` and still overwrite.
+
+## Tests
+
+`npm test` checks the save API (Node 22 or newer, nothing to install). `tools/test_saves.gd` plays the game's side against
+`test/server.mjs`; how to run it is written at its top.
+
 Limits built in: one save ≤ 400 kB, 10 new codes and 600 saves per address per day.
 The engine file is 38 MB, over Cloudflare's 25 MiB per-file limit, so `build.sh` keeps only a gzip copy (9 MB)
 and the Worker passes it through with `Content-Encoding: gzip`.
