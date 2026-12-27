@@ -19,6 +19,7 @@ var rig: CamRig
 var ui: UI
 var main: Node
 var who: Agents.Unit
+var zoom_to := CLOSE         # how close the view goes to whoever is followed (sitting back keeps a little further off)
 var mode := ""               # "" nobody, "card" just tapped, "follow", "walk"
 var act := ""                # while walking: "" on foot, sit, eat, join, pet
 var act_t := 0.0
@@ -29,10 +30,6 @@ var stick: Control
 var word: Label              # what they are doing
 var say: Label               # what they are saying (Talk)
 var shy := false             # a photograph is being taken: the card keeps out of it
-var tour := false            # a stroll: the view goes from one villager to the next by itself (the interface is hidden)
-var _tour_t := 0.0
-var _spot: Game.Bld          # on a stroll with nobody about (at night): a building to look at instead
-var _past: Array = []        # whom the stroll has been with lately
 var talk_layer: Control      # a few words over the heads of people greeting or chatting, when the view is close
 var _says: Array = []        # [unit, panel, seconds left, seconds in all]
 var _quiet := {}             # serial -> the clock time until which they have nothing more to say
@@ -151,79 +148,6 @@ func close() -> void:
 	a.starred = null
 	_key = ""
 
-# ---------- a stroll: the camera wanders from one villager to the next ----------
-
-func start_tour() -> void:
-	if mode == "walk":
-		leave()
-	tour = true
-	_past.clear()
-	next()
-
-func stop_tour() -> void:
-	if not tour:
-		return
-	tour = false
-	_spot = null
-	close()
-
-## On to somebody else: whoever is out and about, sooner those in the middle of something (a feast, a game, a chat).
-func next() -> void:
-	var best: Agents.Unit = null
-	var top := -1.0
-	for l: Array[Agents.Unit] in [a.folk, a.kin, a.heroes, a.guards]:
-		for u: Agents.Unit in l:
-			if u.gone or not is_instance_valid(u.node) or not u.node.visible or u.ill > 0.0 or _past.has(u.serial):
-				continue
-			var s := randf()
-			if u.director != null:
-				s += 0.9
-			elif u.gr > 0.0 or u.anim == "talk" or u.age != 1:
-				s += 0.35
-			elif u.work != null and u.anim != "walk" and u.anim != "idle":
-				s += 0.3
-			if s > top:
-				top = s
-				best = u
-	_tour_t = randf_range(14.0, 20.0)
-	_held = 0.0
-	_glide = true
-	_key = ""
-	_spot = null
-	if best == null:
-		if not _past.is_empty():   # everybody has had a turn: begin again
-			_past.clear()
-			next()
-			return
-		# nobody is out (the middle of the night): look at the kampung itself
-		who = null
-		mode = ""
-		a.starred = null
-		var l: Array[Game.Bld] = []
-		for b in g.blds:
-			if b.id != "jalan" and not D.is_decor(b.id):
-				l.append(b)
-		if not l.is_empty():
-			_spot = l[randi() % l.size()]
-		return
-	_past.append(best.serial)
-	if _past.size() > 12:
-		_past.pop_front()
-	who = best
-	mode = "follow"
-	a.starred = best
-
-func _stroll(dt: float) -> void:
-	_tour_t -= dt
-	if _tour_t <= 0.0 or (who == null and _spot == null) or (who != null and not who.node.visible):
-		next()
-	if who == null and _spot != null and _held <= 0.0:
-		rig._has_goal = false
-		var c := _spot.center()
-		rig.target = rig.target.lerp(Vector3(c.x, 0, c.z), 1.0 - exp(-dt * 1.2))
-		rig.zoom = lerpf(rig.zoom, 8.0, 1.0 - exp(-dt * 1.0))
-		_held = 0.0
-
 func busy() -> bool:
 	return mode == "walk"
 
@@ -238,15 +162,6 @@ func _process(dt_: float) -> void:
 		who = null
 		if mode != "":
 			close()
-	if tour:
-		if ui.title != null or not ui.hidden:
-			stop_tour()
-		else:
-			_held = maxf(0.0, _held - dt) if mode == "" else _held
-			_stroll(dt)
-			if mode == "":   # looking at a building: its name at the foot of the screen
-				_draw_spot()
-				_place()
 	if mode == "walk" and who.director != null:   # a festival has asked for them
 		leave()
 	_duck(dt)
@@ -266,10 +181,10 @@ func _process(dt_: float) -> void:
 		var at := who.node.position
 		rig._has_goal = false
 		var goal := Vector3(at.x, 0, at.z)
-		rig.target = rig.target.lerp(goal, 1.0 - exp(-dt * (3.0 if _glide else 5.0)))
+		rig.target = rig.target.lerp(goal, 1.0 - exp(-dt * ((3.0 if zoom_to == CLOSE else 1.3) if _glide else 5.0)))
 		if _glide:
-			rig.zoom = lerpf(rig.zoom, CLOSE, 1.0 - exp(-dt * 2.4))
-			if absf(rig.zoom - CLOSE) < 0.05:
+			rig.zoom = lerpf(rig.zoom, zoom_to, 1.0 - exp(-dt * (2.4 if zoom_to == CLOSE else 1.2)))
+			if absf(rig.zoom - zoom_to) < 0.05 and (zoom_to == CLOSE or rig.target.distance_to(goal) < 0.3):
 				_glide = false
 	_draw_card()
 	_place()
@@ -293,35 +208,39 @@ func _place() -> void:
 	if mode == "walk" and s.x < s.y * 1.2:   # out of the way of the thumbs: at the top on a narrow screen
 		card.position = Vector2((s.x - card.size.x) * 0.5, ui._top_bottom + 8.0)
 		ui.toasts.position.y = card.position.y + card.size.y + 6.0
-	if ui.hidden:
-		card.position.y = s.y - card.size.y - 10.0 - ui._inset_b
 	acts.reset_size()
 	acts.position = Vector2(s.x - acts.size.x - 14.0, s.y - acts.size.y - 16.0 - ui._inset_b)
-	card.visible = (tour or not ui.hidden) and not shy and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
+	card.visible = not ui.hidden and not shy and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
 
-## Portrait, name, community and what they are doing; then what one can do.
+## Portrait, name, community and what they are doing; on the card also where they work and live, with whom, and what
+## they have been doing today; then what one can do.
 func _draw_card() -> void:
 	var u := who
-	var key := "%s|%d|%d|%s|%s|%s" % [mode, u.serial, L.lang, u.kind, can_walk(u), tour]
+	var full := mode == "card"
+	if full and Time.get_ticks_msec() > _about_at:
+		_about_at = Time.get_ticks_msec() + 500
+		_about = about(u)
+	var key := "%s|%d|%d|%s|%s|%s|%s" % [mode, u.serial, L.lang, u.kind, can_walk(u), u.pin, str(_about) if full else ""]
 	if key != _key:
 		_key = key
 		for c in card.get_children():
 			c.queue_free()
 			card.remove_child(c)
-		var slim := mode != "card"
+		var slim := not full
 		card.add_theme_stylebox_override("panel", ui.sbox(Color(UI.PAPER, 0.96), UI.R_PANEL, UI.TEAK, 3, 7 if slim else 10))
-		var col := ui.vbox(4)
+		var col := ui.vbox(6)
 		card.add_child(col)
 		var h := ui.hbox(9)
 		col.add_child(h)
 		say = null
-		if mode != "walk" and speaks(u):   # what they have to say, under the rest
+		if mode != "walk" and speaks(u):   # what they have to say, under their name
 			say = ui.lbl("", 16 if slim else 17, UI.TEAK, true)
 			say.custom_minimum_size = Vector2(250, 0)
 			col.add_child(say)
 		h.add_child(ui.pic(face_key(u), 44 if slim else 62, true))
 		var v := ui.vbox(0)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(v)
 		var top := ui.hbox(6)
 		v.add_child(top)
@@ -330,19 +249,42 @@ func _draw_card() -> void:
 		word = ui.lbl("", 16 if slim else 18, UI.INK)
 		word.custom_minimum_size = Vector2(112, 0)
 		v.add_child(word)
-		if tour:
-			pass   # a stroll: nothing to press, only somebody to watch
-		else:
-			if mode == "card":
-				h.add_child(ui.ibtn("eye", follow, 2, L.t("follow")))
+		var pin := func() -> void:
+			u.pin = not u.pin
+			main.sfx.play("good" if u.pin else "tap")
+		if slim:
 			if mode != "walk" and can_walk(u):
 				h.add_child(ui.ibtn("walk", walk, 1, L.t("walk_as")))
+			if mode != "walk" and u.role == "villager":
+				h.add_child(ui.ibtn("star", pin, 2 if u.pin else 1))
 			if mode != "walk" and has_life(u):
 				h.add_child(ui.ibtn("book", func() -> void: ui.book.open_life(u), 1))
 			if mode == "walk":
 				h.add_child(ui.ibtn("back", leave, 1, L.t("walk_leave")))
 			else:
 				h.add_child(ui.ibtn("close", close, 1))
+		else:
+			var x := ui.ibtn("close", close, 1)
+			x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			h.add_child(x)
+			var wide := minf(330.0, root.get_viewport_rect().size.x - 60.0)
+			for e: Array in _about:
+				var r := ui.hbox(6)
+				col.add_child(r)
+				r.add_child(ui.icon(e[0], 18))
+				r.add_child(ui.lbl_clip(e[1], 15, UI.TEAK, wide - 26.0))
+			var row := ui.hbox(6)
+			col.add_child(row)
+			var l: Array = [ui.ibtn("eye", follow, 2, L.t("follow"))]
+			if can_walk(u):
+				l.append(ui.ibtn("walk", walk, 1, L.t("walk_as")))
+			if u.role == "villager":
+				l.append(ui.ibtn("star", pin, 2 if u.pin else 1, L.t("card_pin")))
+			for b: Button in l:
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				row.add_child(b)
+			if has_life(u):   # their page in the kampung's book
+				row.add_child(ui.ibtn("book", func() -> void: ui.book.open_life(u), 1))
 	var now := L.t(Life.doing(u))
 	if word.text != now:
 		word.text = now
@@ -352,24 +294,6 @@ func _draw_card() -> void:
 		if say.text != line:
 			say.text = line
 			say.visible = line != ""
-
-## On a stroll at night: the building the view rests on.
-func _draw_spot() -> void:
-	if _spot == null:
-		card.visible = false
-		return
-	var key := "spot|%s|%d" % [_spot.id, L.lang]
-	if key == _key:
-		return
-	_key = key
-	for c in card.get_children():
-		c.queue_free()
-		card.remove_child(c)
-	card.add_theme_stylebox_override("panel", ui.sbox(Color(UI.PAPER, 0.96), UI.R_PANEL, UI.TEAK, 3, 7))
-	var h := ui.hbox(9)
-	card.add_child(h)
-	h.add_child(ui.pic(_spot.id + str(_spot.lvl), 44, true))
-	h.add_child(ui.lbl(L.t("b_" + _spot.id), 19, UI.MAROON))
 
 # ---------- words over heads ----------
 
@@ -435,6 +359,36 @@ static func speaks(u: Agents.Unit) -> bool:
 ## People whose life the kampung remembers: villagers, their children and their elders.
 static func has_life(u: Agents.Unit) -> bool:
 	return u.role == "villager" or u.role == "kin"
+
+var _about: Array = []
+var _about_at := 0
+
+## What the card says about somebody beyond their name: [[picture, line], ...] — their work, their house and who shares
+## it, and the last things they were seen doing (Moments keeps everybody's diary).
+func about(u: Agents.Unit) -> Array:
+	var out: Array = []
+	if u.role == "villager":
+		out.append(["worker", L.t("b_" + u.work.id) if u.work != null and g.blds.has(u.work) else L.t("card_no_work")])
+	if u.role == "villager" or u.role == "kin":
+		if u.home != null and g.blds.has(u.home):
+			var names: PackedStringArray = []
+			for l: Array in [a.folk, a.kin]:
+				for o: Agents.Unit in l:
+					if o != u and o.home == u.home and not o.gone and names.size() < 3:
+						names.append(a.name_of(o))
+			out.append(["home", L.t("b_" + u.home.id) if names.is_empty() else L.t("card_with", [L.t("b_" + u.home.id), ", ".join(names)])])
+		elif u.role == "villager":
+			out.append(["home", L.t("card_no_home")])
+	var doing := Life.doing(u)
+	var n := 0
+	for k in range(u.diary.size() - 1, -1, -1):
+		var e: Array = u.diary[k]
+		if (k == u.diary.size() - 1 and e[1] == doing) or n >= 3:
+			continue
+		n += 1
+		var part := Moments.part_of(float(e[0]))
+		out.append(["moon" if part == "pt_evening" or part == "pt_night" else "sun", "%s · %s" % [L.t(part), L.t(e[1])]])
+	return out
 
 static func face_key(u: Agents.Unit) -> String:
 	return "who:%s:%d:%d" % [u.kind, u.variant, u.age]

@@ -14,7 +14,7 @@ A relaxing village-building game in the dress of the 15th-century Malacca Sultan
 
 <img src="docs/walk-mode.jpg" width="270" alt="Walk mode"> <img src="docs/decor-garden.jpg" width="270" alt="A garden built from decorations">
 
-![A stroll through the kampung: the view follows one villager after another, and people say what is on their minds](docs/stroll.jpg)
+![Up close, people greeting and chatting say what is on their minds](docs/stroll.jpg)
 
 <img src="docs/life-page.jpg" width="270" alt="A villager's life page"> <img src="docs/book.jpg" width="270" alt="The kampung's book: culture cards found so far">
 
@@ -32,13 +32,15 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **生产链**：稻米、辣椒、鱼肉送到仓库，再送到小食摊做成饭菜；锡矿做成克里斯剑；香料做成药；货物都要靠人挑、靠路送。
 - **一天 12 分钟**，有暂停和 1×/2×/3× 速度；有昼夜、下雨、萤火虫。
 - **节日年历**：一年 30 天、19 个节日。族群自己的节日只有该族群放假、去庙里、在大会堂表演（舞狮、卡瓦第游行、苏马绍舞、雅甲舞、开斋节开门迎客、清明扫墓……），会堂坐满了就在别处摆席；开村日等共同节日全村一起庆祝。还有婚礼、新生儿和葬礼。
-- **跟随与散步**：点一位村民可以跟着看，也可以用摇杆带着他在村里走、打招呼、坐下。
+- **跟随与散步**：点一位村民可以看到他在哪里干活、住哪里、和谁同住、今天做过什么；可以跟着看，收藏起来，也可以用摇杆带着他在村里走、打招呼、坐下。
+- **坐下来慢慢看**：隐藏界面后点 ▶，镜头会自己从一位村民飘到另一位。节日、婚礼、新生儿、葬礼、老虎和海盗出现时，镜头会自己过去（设置里可关闭）；全村入睡后夜晚会快些过去。
+- **缺什么一眼看到**：作坊缺原料停工时，屋顶上会冒出一个气泡，画着缺的东西。
 - **装饰和摆设**：33 种篱笆、花木、街景和地标；建筑可以转向、搬动、升级，外观随等级变化。
 - **和平开局**：一开始没有老虎和海盗；建了瞭望塔或武术场之后它们才会来。设置里可以永久开启和平模式。
 - **每个村民都有自己的日子**：点一位村民，看他是哪天来的、和谁成亲、是谁的孩子、心情怎样、是什么性子，还能听他说两句——聊手头的活、天气、节日、港口来的船。镜头拉近时，打招呼和聊天的人头上会冒出话来。
 - **甘榜志**：一本会自己写的书。纪事记下甘榜的大事小事（谁成亲、谁出生、第一次过哪个节）；见闻收着 119 页文化小知识，靠建造、过节、迎来新族群和听老人讲故事慢慢集齐；还有商船船长留下的 10 件珍宝，和打完最后一个任务之后还能继续追的里程碑。
 - **季候风**：东北季候风带来雨水和中国、琉球的船；西南季候风带来古吉拉特、科罗曼德和阿拉伯的船；换季时海面平静。年中榴莲熟了，全甘榜都开心。
-- **坐着看**：隐藏界面后可以让镜头自己在村里散步，从一位村民走到下一位；还能拍一张带甘榜名字的照片。
+- **拍照**：隐藏界面后点相机，拍一张带甘榜名字、天数和时代的照片。
 - **悠闲模式**：新甘榜默认开启，缺粮缺房也不会有人离开。还可以给甘榜取个名字。离开一阵再回来，会告诉你这段时间发生了什么。
 
 ## English
@@ -51,13 +53,15 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **Production chains:** rice, chilli, fish and meat go to the stores and on to the warung to become meals; tin becomes keris; spice becomes medicine. Everything is carried by people along the roads you lay.
 - **A day lasts 12 minutes,** with pause and 1×/2×/3× speed, day and night, rain and fireflies.
 - **A festival year:** 30 days, 19 festivals. On a community's own festival only that community rests, fills its place of worship and performs at the great hall (lion dance, kavadi procession, sumazau, ngajat, Raya open house, Qingming grave-sweeping …); when the hall is full the rest feast elsewhere. Common days such as Founding Day bring everyone together. There are weddings, births and funerals too.
-- **Follow and walk:** tap a villager to follow them, or walk as them with a joystick, greet people and sit down.
+- **Follow and walk:** tap a villager to see where they work and live, who they live with and what they have done today; follow them, keep them as a favourite, or walk as them with a joystick, greet people and sit down.
+- **Sit back and watch:** hide the interface and tap ▶, and the camera drifts from one villager to the next. It also goes by itself to festivals, weddings, births, funerals, tigers and pirates (a setting turns this off), and the night goes by faster once everyone is asleep.
+- **See what is missing:** a workshop that stops for want of ingredients shows a bubble with the goods it is waiting for.
 - **Decorations:** 33 fences, plants, street pieces and landmarks; buildings can be turned, moved and upgraded, and change their look with each level.
 - **A peaceful start:** no tigers or pirates at first; they come only once a watchtower or silat arena stands. A setting keeps them away for good.
 - **Every villager has a life:** tap someone to see the day they arrived, whom they married, whose child they are, their mood and their nature, and to hear what they have to say about the work in hand, the weather, a feast or a ship in port. Zoom in and people who greet or chat speak in little bubbles.
 - **The kampung's book:** it writes itself. A chronicle of what has happened (who married, who was born, the first keeping of each feast); 119 pages of culture to collect by building, keeping feasts, welcoming communities and listening to the elders' tales; 10 treasures left by ships' captains; and milestones that go on after the last task.
 - **The monsoons:** the north-east monsoon brings rain and the ships of China and Ryukyu; the south-west monsoon brings those of Gujarat, the Coromandel coast and Arabia; between them the sea falls calm. In the middle of the year the durians drop and the whole kampung is glad.
-- **Sit back and watch:** hide the interface and let the view stroll from one villager to the next by itself, or take a photograph with the kampung's name on it.
+- **Photographs:** hide the interface and tap the camera for a picture with the kampung's name, day and era on it.
 - **Easy-going:** on by default in a new kampung: nobody leaves when food or beds run short. Give the kampung a name of its own. Come back after a while away and it tells you what happened meanwhile.
 
 ## Bahasa Melayu
@@ -70,13 +74,15 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **Rantaian pengeluaran:** padi, cili, ikan dan daging dihantar ke gudang lalu ke warung untuk dimasak; timah menjadi keris; rempah menjadi ubat. Semuanya dipikul orang melalui jalan yang anda bina.
 - **Sehari 12 minit,** dengan jeda dan kelajuan 1×/2×/3×, siang dan malam, hujan dan kelip-kelip.
 - **Setahun perayaan:** 30 hari, 19 perayaan. Pada perayaan sesuatu kaum, hanya kaum itu bercuti, memenuhi rumah ibadatnya dan membuat persembahan di balai raya (tarian singa, perarakan kavadi, sumazau, ngajat, rumah terbuka Raya, Qingming …); jika balai penuh, yang lain berkenduri di tempat lain. Hari bersama seperti Hari Kampung diraikan semua. Ada juga perkahwinan, kelahiran dan pengebumian.
-- **Ikut dan berjalan:** ketik seorang penduduk untuk mengikutnya, atau berjalan sebagai dia dengan kayu bedik, menyapa orang dan duduk.
+- **Ikut dan berjalan:** ketik seorang penduduk untuk melihat tempat kerja dan rumahnya, dengan siapa dia tinggal dan apa yang dibuatnya hari ini; ikut dia, simpan sebagai kegemaran, atau berjalan sebagai dia dengan kayu bedik, menyapa orang dan duduk.
+- **Duduk dan menonton:** sembunyikan antara muka dan ketik ▶, lalu kamera beralih dari seorang penduduk ke seorang yang lain. Kamera juga pergi sendiri ke perayaan, kenduri kahwin, kelahiran, pengebumian, harimau dan lanun (boleh dimatikan dalam tetapan), dan malam berlalu lebih pantas apabila semua sudah tidur.
+- **Nampak apa yang kurang:** bengkel yang terhenti kerana kehabisan bahan menunjukkan gelembung dengan barang yang ditunggunya.
 - **Hiasan:** 33 pagar, tanaman, hiasan jalan dan mercu tanda; bangunan boleh dipusing, dipindah dan dinaik taraf, dan rupanya berubah mengikut tahap.
 - **Permulaan yang aman:** tiada harimau atau lanun pada mulanya; mereka hanya datang selepas menara kawal atau gelanggang silat dibina. Satu tetapan menjauhkan mereka selama-lamanya.
 - **Setiap penduduk ada kisahnya:** ketik seseorang untuk melihat hari dia tiba, dengan siapa dia berkahwin, anak siapa, perasaan dan perangainya, serta mendengar apa katanya tentang kerja, cuaca, perayaan atau kapal di pelabuhan. Apabila dizum dekat, orang yang bertegur sapa dan berbual bercakap dalam belon kecil.
 - **Buku kampung:** ia tertulis sendiri. Hikayat mencatat apa yang berlaku (siapa berkahwin, siapa lahir, perayaan yang disambut buat kali pertama); 119 halaman budaya untuk dikumpul dengan membina, menyambut perayaan, menerima kaum baru dan mendengar cerita orang tua; 10 khazanah hadiah nakhoda kapal; dan pencapaian yang berterusan selepas tugasan terakhir.
 - **Musim monsun:** monsun timur laut membawa hujan serta kapal dari China dan Ryukyu; monsun barat daya membawa kapal dari Gujerat, Koromandel dan Tanah Arab; di antaranya laut tenang. Pada pertengahan tahun durian gugur dan seluruh kampung riang.
-- **Duduk dan menonton:** sembunyikan antara muka dan biarkan pandangan bersiar-siar sendiri dari seorang penduduk ke seorang yang lain, atau ambil gambar dengan nama kampung tertera.
+- **Gambar:** sembunyikan antara muka dan ketik kamera untuk mengambil gambar dengan nama kampung, hari dan zaman tertera.
 - **Santai:** dihidupkan secara lalai di kampung baru: tiada sesiapa pergi walaupun makanan atau rumah tidak cukup. Namakan kampung anda sendiri. Kembali selepas beberapa lama, dan kampung memberitahu apa yang berlaku semasa ketiadaan anda.
 
 ---

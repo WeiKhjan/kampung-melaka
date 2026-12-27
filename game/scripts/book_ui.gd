@@ -414,6 +414,7 @@ func photo() -> void:
 	_busy = true
 	var walk: Walk = ui.main.walk
 	ui.watch_box.visible = false
+	ui.tour_cap.visible = false   # (sitting back: the photograph has its own caption)
 	if _note != null and is_instance_valid(_note):
 		_note.visible = false
 	walk.shy = true
@@ -433,6 +434,7 @@ func photo() -> void:
 	cap.queue_free()
 	walk.shy = false
 	ui.watch_box.visible = ui.hidden and ui.title == null
+	ui.tour_cap.visible = ui.main.moments != null and ui.main.moments.touring
 	_busy = false
 	if img == null or img.is_empty():
 		note(L.t("photo_fail"))
@@ -473,13 +475,3 @@ func _flash() -> void:
 	var tw := f.create_tween()
 	tw.tween_property(f, "color:a", 0.0, 0.35)
 	tw.tween_callback(f.queue_free)
-
-## The stroll on and off (Walk.start_tour).
-func toggle_tour() -> void:
-	var walk: Walk = ui.main.walk
-	if walk.tour:
-		walk.stop_tour()
-	else:
-		walk.start_tour()
-		note(L.t("tour_on"))
-	ui.set_glyph(ui.tour_btn, "pause" if walk.tour else "walk")

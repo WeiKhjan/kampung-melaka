@@ -107,8 +107,7 @@ var _bubble: PanelContainer
 var _bubble_at := Rect2()
 var _bubble_t := 0.0
 var eye_btn: Button
-var watch_box: HBoxContainer   # what is left when the interface is hidden: photograph, stroll, and the eye that brings it back
-var tour_btn: Button
+var watch_box: HBoxContainer   # what is left when the interface is hidden: photograph, sitting back, and the eye that brings it back
 var book: BookUI               # the kampung's book, life pages, name, welcome back, photograph
 var book_btn: Button
 var hidden := false
@@ -513,6 +512,7 @@ func setup(game: Game, cam: CamRig, th: Thumbs, m: Node) -> void:
 		font = load("res://assets/fonts/ui.ttf")
 	g.changed.connect(func() -> void: _dirty = true)
 	g.toast.connect(toast)
+	g.spot.connect(func(text: String, kind: int, where: Callable) -> void: toast(text, kind, where))
 	g.floater.connect(_on_floater)
 	g.ship_changed.connect(func() -> void:
 		_dirty = true
@@ -547,12 +547,44 @@ func set_speed(n: int) -> void:
 	if speed > 0:
 		_last_speed = speed
 	if main == null or main.get("_bot") != true:
-		Engine.time_scale = float(speed)
+		Engine.time_scale = minf(speed * pace, maxf(speed, 8.0))
 	if pause_btn:
 		set_glyph(pause_btn, "play" if speed == 0 else "pause")
 	if speed_btn:
-		set_glyph(speed_btn, "speed%d" % _last_speed)
+		set_glyph(speed_btn, "moon" if pace > 1.5 and speed > 0 else "speed%d" % _last_speed)
 		speed_btn.modulate = Color(1, 1, 1, 0.55) if speed == 0 else Color.WHITE
+
+## The night going by faster while everyone sleeps (Moments): on top of the speed the player has chosen, up to 8 times.
+var pace := 1.0
+
+func set_pace(p: float) -> void:
+	pace = p
+	set_speed(speed)
+
+## The camera goes to a place the player has asked to see (a note that was tapped).
+func go_see(p: Vector3, z := 6.5) -> void:
+	if p == Vector3.INF or main.walk.mode == "walk":
+		return
+	if main.walk.mode != "":
+		main.walk.close()
+	if sheet.visible:
+		close_sheet()
+	rig.glide(p, z)
+
+# ----- sitting back: the interface hidden, the camera drifting from one villager to the next (Moments) -----
+
+var tour_btn: Button
+var tour_cap: Label
+
+func tour_changed() -> void:
+	var on_: bool = main.moments.touring
+	set_glyph(tour_btn, "pause" if on_ else "play")
+	tour_cap.visible = on_
+	tour_cap.text = ""
+
+func tour_caption(text: String) -> void:
+	if tour_cap.text != text:
+		tour_cap.text = text
 
 func rebuild() -> void:
 	if root:
@@ -705,10 +737,21 @@ func rebuild() -> void:
 	watch_box.visible = false
 	root.add_child(watch_box)
 	watch_box.add_child(ibtn("camera", func() -> void: book.photo(), 1))
-	tour_btn = ibtn("walk", func() -> void: book.toggle_tour(), 1)
+	tour_btn = ibtn("play", func() -> void:
+		if main.moments.touring:
+			main.moments.stop_tour()
+		else:
+			main.moments.start_tour(), 1)
 	watch_box.add_child(tour_btn)
 	eye_btn = ibtn("eye", func() -> void: set_hidden(false), 1)
 	watch_box.add_child(eye_btn)
+	tour_cap = lbl("", 19, CREAM)
+	tour_cap.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.03))
+	tour_cap.add_theme_constant_override("outline_size", 6)
+	tour_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tour_cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tour_cap.visible = false
+	root.add_child(tour_cap)
 	hud.visible = not hidden
 	fui = FestUI.new(self)  # fest
 	book = BookUI.new(self)
@@ -901,6 +944,8 @@ func _layout() -> void:
 	_place_pop()
 	watch_box.reset_size()
 	watch_box.position = Vector2(s.x - m - watch_box.size.x, m + ins.x)
+	tour_cap.size = Vector2(s.x, 30)
+	tour_cap.position = Vector2(0, s.y - 52.0 - ins.y)
 	if title:
 		title.size = s
 		if picking and (s.x > s.y) != _pick_wide:
@@ -1129,7 +1174,8 @@ func _quest_draw() -> void:
 
 # ---------- toasts, floaters, overlay ----------
 
-func toast(text: String, kind := 0) -> void:
+## A short line under the top bar. With `where` it is of something to go and see: a tap takes the camera there.
+func toast(text: String, kind := 0, where := Callable()) -> void:
 	if toasts.get_child_count() >= 3:
 		toasts.get_child(0).queue_free()
 	var glyph: String = ["info", "warn", "ok"][clampi(kind, 0, 2)]
@@ -1153,13 +1199,19 @@ func toast(text: String, kind := 0) -> void:
 	if long:
 		l.custom_minimum_size = Vector2(room, 0)
 	h.add_child(l)
+	if where.is_valid():
+		h.add_child(icon("target", 24, true))
+		tappable(p, func() -> void:
+			go_see(where.call())
+			p.queue_free())
 	toasts.add_child(p)
 	if kind == 1:
 		main.sfx.play("warn")
 	elif kind == 2:
 		main.sfx.play("good")
 	var tw := p.create_tween()
-	tw.tween_interval(3.6)
+	tw.set_ignore_time_scale(true)   # (as long to read at any speed of the game)
+	tw.tween_interval(8.0 if where.is_valid() else 3.6)
 	tw.tween_property(p, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(p.queue_free)
 
@@ -1191,6 +1243,32 @@ func _badge(p: Vector2, kind: int) -> void:
 	(_badges[kind] as Glyphs.Shape).draw(overlay.get_canvas_item(), p)
 
 var _badges: Array = []
+var _lack_box: StyleBoxFlat
+
+## A speech bubble over a workshop that stands still for want of something: the goods it is waiting for, side by side
+## (three at most), with a red mark at the corner. `p` is the tip of its tail.
+func _lack_bubble(p: Vector2, lack: Array[String]) -> void:
+	var n := mini(lack.size(), 3)
+	var ic := 28.0
+	var size := Vector2(n * ic + (n - 1) * 3.0 + 12.0, ic + 10.0)
+	var r := Rect2(Vector2(p.x - size.x * 0.5, p.y - size.y - 9.0), size)
+	if not Rect2(Vector2.ZERO, _vp).grow(30.0).intersects(r):
+		return   # a big town has many of them out of the picture
+	if _lack_box == null:
+		_lack_box = sbox(PAPER, 10, RED, 2, 0)
+		_lack_box.shadow_color = Color(0.1, 0.06, 0.04, 0.35)
+		_lack_box.shadow_size = 3
+		_lack_box.shadow_offset = Vector2(0, 2)
+	var b := Vector2(p.x, r.end.y)
+	overlay.draw_colored_polygon(PackedVector2Array([b + Vector2(-8, -1), b + Vector2(8, -1), p]), RED)
+	overlay.draw_style_box(_lack_box, r)
+	overlay.draw_colored_polygon(PackedVector2Array([b + Vector2(-5, -3), b + Vector2(5, -3), p + Vector2(0, -3.5)]), PAPER)
+	for k in n:
+		overlay.draw_texture_rect(tex_of(lack[k], 28), Rect2(r.position + Vector2(6.0 + k * (ic + 3.0), 5.0), Vector2(ic, ic)), false)
+	var c := r.position + Vector2(size.x - 1.0, 1.0)
+	overlay.draw_circle(c, 9.0, RED)
+	overlay.draw_rect(Rect2(c + Vector2(-1.5, -5.5), Vector2(3.0, 7.0)), PAPER)
+	overlay.draw_rect(Rect2(c + Vector2(-1.5, 3.0), Vector2(3.0, 3.0)), PAPER)
 
 ## Drawn once, in pixels round its own middle.
 static func _badge_shape(kind: int) -> Glyphs.Shape:
@@ -1227,7 +1305,14 @@ func _draw_overlay() -> void:
 		var kind := -1
 		if b.idle_reason == "no_worker" or b.idle_reason == "no_tree":
 			kind = 0
-		elif b.idle_reason == "stock_full" or b.idle_reason == "no_input":
+		elif b.idle_reason == "no_input":   # a workshop short of something: a bubble with what it wants
+			var lack := g.missing(b)
+			if lack.is_empty():
+				kind = 1
+			else:
+				var at := rig.screen_of(b.center() + Vector3(0, 1.25, 0))
+				_lack_bubble(at + Vector2(0, -3.0 * absf(sin(now * 2.2 + b.uid))), lack)
+		elif b.idle_reason == "stock_full":
 			kind = 1   # (when it is the stores that are full, the stores chip in the top bar already says so)
 		elif g.free_pop > 0 and b.workers < b.slots:
 			kind = 2
@@ -1292,9 +1377,16 @@ func set_hidden(on: bool) -> void:
 	hidden = on
 	hud.visible = not on and title == null
 	watch_box.visible = on and title == null
-	if not on and main.get("walk") != null and main.walk.tour:
-		main.walk.stop_tour()
-	set_glyph(tour_btn, "walk")
+	if main.moments == null:
+		return
+	if not on:
+		main.moments.stop_tour()
+	elif title == null:   # a word about the second button, for a few seconds
+		tour_cap.text = L.t("tour_tip")
+		tour_cap.visible = true
+		get_tree().create_timer(5.0, true, false, true).timeout.connect(func() -> void:
+			if not main.moments.touring:
+				tour_cap.visible = false)
 
 # ---------- popovers ----------
 
@@ -2143,6 +2235,22 @@ func open_town() -> void:
 	var holder := vbox(0)
 	fui.town_btn(sheet_body)  # fest
 	sheet_body.add_child(chips_live(book.season_rows))   # the wind of the season, and the durians when they drop
+	# the player's favourites: a tap goes to them and stays with them
+	var fr := hbox(6)
+	fr.add_child(icon("star", 22))
+	for u: Agents.Unit in g.agents.folk:
+		if u.pin and not u.gone and fr.get_child_count() < 8:
+			var pc := pic(Walk.face_key(u), 40, true)
+			pc.tooltip_text = g.agents.name_of(u)
+			tappable(pc, func() -> void:
+				close_sheet()
+				main.walk.open(u)
+				main.walk.follow())
+			fr.add_child(pc)
+	if fr.get_child_count() == 1:
+		fr.add_child(lbl(L.t("card_pin_tip"), F_S, TEAK, true))
+		(fr.get_child(1) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet_body.add_child(fr)
 	sheet_body.add_child(holder)
 	var last := [""]
 	var upd := func() -> void:
@@ -2391,6 +2499,14 @@ func open_settings() -> void:
 		toast(L.t("santai_on" if g.santai else "santai_off"), 0)
 		open_settings()))
 	grid.add_child(_tile("map", L.t("name_tile"), book.title(), 1, book.pick_name))
+	grid.add_child(_tile("moon", L.t("quick_night"), L.t("on") if Prefs.quick_night else L.t("off"), 2 if Prefs.quick_night else 1, func() -> void:
+		Prefs.quick_night = not Prefs.quick_night
+		Prefs.save_all()
+		open_settings()))
+	grid.add_child(_tile("target", L.t("auto_cam"), L.t("on") if Prefs.auto_cam else L.t("off"), 2 if Prefs.auto_cam else 1, func() -> void:
+		Prefs.auto_cam = not Prefs.auto_cam
+		Prefs.save_all()
+		open_settings()))
 	if main.get("cloud") != null and main.cloud.available():
 		grid.add_child(_tile("save", L.t("cloud"), Cloud.pretty(main.cloud.code) if main.cloud.code != "" else L.t("cloud_none"), 2 if main.cloud.code != "" else 1, open_cloud))
 	var hold: Array = [null]   # a lambda keeps the value it sees when made, so the button goes in a box

@@ -4,6 +4,7 @@ extends Node3D
 
 signal tapped(screen_pos: Vector2)
 signal dragged()
+signal touched()               # the player has zoomed (dragging says `dragged`)
 
 const DIR := Vector3(1.0, 1.08, 1.0)
 const ZOOM_MIN := 2.4          # close enough to watch one villager at work
@@ -16,6 +17,8 @@ var target := Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.46)
 var zoom := 15.0
 var _goal := Vector3.ZERO
 var _has_goal := false
+var _slow := false             # the present goal is being glided to
+var _zoom_goal := -1.0         # the zoom a glide is making for (-1: none)
 var _touches := {}
 var _press_pos := Vector2.ZERO
 var _press_time := 0
@@ -59,14 +62,30 @@ func lift() -> float:
 func focus(p: Vector3, z := -1.0) -> void:
 	_goal = Vector3(p.x, 0, p.z)
 	_has_goal = true
+	_zoom_goal = -1.0
 	if z > 0.0:
 		zoom = z
 
+## The same without a jump: the view travels there and the zoom follows, unhurried. A finger on the map ends it.
+func glide(p: Vector3, z := -1.0) -> void:
+	_goal = Vector3(p.x, 0, p.z)
+	_has_goal = true
+	_slow = true
+	_zoom_goal = clampf(z, ZOOM_MIN, ZOOM_MAX) if z > 0.0 else -1.0
+
 func _process(dt: float) -> void:
+	# the camera keeps its own time, whatever the speed of the game (and moves while it is paused)
+	dt = minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016
 	if _has_goal:
-		target = target.lerp(_goal, minf(1.0, dt * 5.0))
+		target = target.lerp(_goal, minf(1.0, dt * (2.2 if _slow else 5.0)))
 		if target.distance_to(_goal) < 0.02:
 			_has_goal = false
+	else:
+		_slow = false
+	if _zoom_goal > 0.0:
+		zoom = lerpf(zoom, _zoom_goal, 1.0 - exp(-dt * 2.0))
+		if absf(zoom - _zoom_goal) < 0.03:
+			_zoom_goal = -1.0
 	if enabled and keys:
 		_keys(dt)
 	target.x = clampf(target.x, 2.0, Terrain.N - 2.0)
@@ -98,9 +117,12 @@ func _pan(delta: Vector2) -> void:
 	var back := Vector3(-1, 0, -1).normalized()
 	target += -right * delta.x * upp + back * delta.y * upp / dir().y
 	_has_goal = false
+	_zoom_goal = -1.0
 
 func _zoom_by(f: float) -> void:
 	zoom = clampf(zoom * f, ZOOM_MIN, ZOOM_MAX)
+	_zoom_goal = -1.0
+	touched.emit()
 
 ## A keyboard: arrows or W A S D move the map, + and - zoom.
 func _keys(dt: float) -> void:

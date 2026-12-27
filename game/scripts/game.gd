@@ -4,6 +4,7 @@ extends Node3D
 
 signal changed
 signal toast(text: String, kind: int)
+signal spot(text: String, kind: int, where: Callable)   # the same, of something to go and see: where() is the place now (Vector3.INF: gone)
 signal floater(pos: Vector3, text: String, kind: String)
 signal ship_changed
 signal alert(on: bool)
@@ -1849,20 +1850,21 @@ func _step(dt: float) -> void:
 		tiger_cd -= dt
 		if tiger_cd < 0.0 and not agents.has_foe():
 			agents.spawn_tiger()
-			toast.emit(L.t("tiger_warn"), 1)
+			spot.emit(L.t("tiger_warn"), 1, agents.foe_at)
 			alert.emit(true)
 	if istana_lvl() >= 3 and not calm():   # pirates land under cover of night only (the owner's rule)
 		raid_cd -= dt
 		if raid_cd <= 0.0 and raid_hour() and not agents.has_foe():
 			raid_cd = randf_range(420.0, 900.0)
 			agents.spawn_raid(1 + istana_lvl())
-			toast.emit(L.t("raid_warn"), 1)
+			spot.emit(L.t("raid_warn"), 1, agents.foe_at)
 			alert.emit(true)
 	kancil_cd -= dt
 	if kancil_cd <= 0.0:
 		kancil_cd = randf_range(150.0, 260.0)
 		agents.spawn_kancil()
-		toast.emit(L.t("kancil"), 2)
+		spot.emit(L.t("kancil"), 2, func() -> Vector3:
+			return Vector3(agents.kancil.pos.x, 0, agents.kancil.pos.y) if agents.kancil != null else Vector3.INF)
 	_ship_tick(dt)
 	story.tick(dt)
 	orders.tick(dt)
@@ -1981,7 +1983,9 @@ func _ship_tick(dt: float) -> void:
 		ship["t"] = float(ship["t"]) + dt
 		if not ship["docked"] and float(ship["t"]) > 9.0:
 			ship["docked"] = true
-			toast.emit(L.t("ship_in", [L.t("ship_" + str(ship.get("from", ship["kind"])))]), 2)
+			spot.emit(L.t("ship_in", [L.t("ship_" + str(ship.get("from", ship["kind"])))]), 2, func() -> Vector3:
+				var hb := find("pelabuhan")
+				return hb.center() if hb != null and not ship.is_empty() else Vector3.INF)
 			if ship.has("from"):
 				story.ship_came(str(ship["from"]))
 			ship_changed.emit()
@@ -2246,7 +2250,9 @@ func _arrive() -> void:
 	pop += 1
 	comm[c] = int(comm.get(c, 0)) + 1
 	if first:
-		toast.emit(L.t("comm_first", [L.t("c_" + c)]), 2)
+		spot.emit(L.t("comm_first", [L.t("c_" + c)]), 2, func() -> Vector3:
+			var ist := find("istana")
+			return ist.center() + Vector3(0, 0, 1.5) if ist != null else Vector3.INF)
 		story.note("comm", ["c:" + c])
 		_arrive_t = D.ARRIVE_TOAST
 	elif _arrive_t <= 0.0:

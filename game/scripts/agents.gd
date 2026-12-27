@@ -98,6 +98,8 @@ class Unit:
 	var wed := 0              # whom they are married to (their pid), 0 = nobody
 	var kid := 0              # born here: the parent's pid (0 = came from elsewhere)
 	var led := false          # the player is walking them about (see Walk)
+	var pin := false          # one of the player's favourites (kept in the save)
+	var diary: Array = []     # what they have been doing lately: [[hour of the day, Life.doing key], ...], newest last
 	var gr := 0.0             # seconds left of a greeting...
 	var gm: Unit              # ...and who is being greeted
 	var hail := 0.0           # not before this time does a passer-by get another greeting
@@ -164,6 +166,16 @@ func _ready() -> void:
 
 func has_foe() -> bool:
 	return not foes.is_empty() or not raid.is_empty()
+
+## Where the trouble is: the first attacker, or the beach a boat is making for. Vector3.INF when there is none.
+func foe_at() -> Vector3:
+	for f in foes:
+		if not f.dead and not f.gone:
+			return Vector3(f.pos.x, 0, f.pos.y)
+	if not raid.is_empty():
+		var l: Vector2 = raid["land"]
+		return Vector3(l.x, 0, l.y - 1.5)
+	return Vector3.INF
 
 func clear_all() -> void:
 	for l: Array in [folk, guards, heroes, beasts, foes, clergy, kin]:
@@ -359,11 +371,11 @@ func sync() -> void:
 				u.since = 0 if g.day <= 1 else g.day
 			else:
 				u.nm = int(was[2])
-				if was.size() > 9:   # (saves from before people had lives of their own have six entries)
-					u.pid = int(was[6])
-					u.since = int(was[7])
-					u.wed = int(was[8])
-					u.kid = int(was[9])
+				if was.size() > 10:   # (saves from before people had lives of their own stop at the favourite, or before it)
+					u.pid = int(was[7])
+					u.since = int(was[8])
+					u.wed = int(was[9])
+					u.kid = int(was[10])
 				if u.pid <= 0:
 					u.pid = new_pid()
 				u.hh = int(was[3])
@@ -371,6 +383,7 @@ func sync() -> void:
 				var n := g.blds.size()
 				u.work = g.blds[int(was[4])] if int(was[4]) >= 0 and int(was[4]) < n else null
 				u.home = g.blds[int(was[5])] if int(was[5]) >= 0 and int(was[5]) < n else null
+				u.pin = was.size() > 6 and bool(was[6])
 				if u.work != null:
 					u.timer = randf_range(0.0, 1.5)
 			folk.append(u)
@@ -588,11 +601,11 @@ func fresh_name(u: Unit) -> int:
 	return at % n
 
 ## The people as they go into the save (see Game.save_game): who they are, their household, their job and their house,
-## and their life so far (number, the day they came, whom they married, whose child they are).
+## whether they are a favourite, and their life so far (number, the day they came, whom they married, whose child they are).
 func to_save() -> Array:
 	var out: Array = []
 	for u in folk:
-		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home), u.pid, u.since, u.wed, u.kid])
+		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home), u.pin, u.pid, u.since, u.wed, u.kid])
 	return out
 
 var _pid := 0
@@ -642,8 +655,8 @@ func remember(d: Dictionary) -> void:
 				if not saved_folk.has(e[0]):
 					saved_folk[e[0]] = []
 				(saved_folk[e[0]] as Array).append((e as Array).slice(1))
-				if e.size() > 7:
-					_pid = maxi(_pid, int(e[7]))
+				if e.size() > 8:
+					_pid = maxi(_pid, int(e[8]))
 	l = d.get("kin", [])
 	if typeof(l) == TYPE_ARRAY:
 		for e in l:

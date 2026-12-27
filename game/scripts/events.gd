@@ -158,6 +158,7 @@ func _choose() -> void:
 			var child: Array = [g.day, c]
 			child.append_array(g.story.birth(c, now["home"]))
 			births.append(child)
+			g.stats["births"] = int(g.stats.get("births", 0)) + 1
 		"funeral":
 			next[kind] = g.day + randi_range(14, 20)
 			mourn[now["home"]] = g.day
@@ -165,7 +166,9 @@ func _choose() -> void:
 			if forced == "" and not _hinted and ((c == "melayu" and g.find("kubur") == null) or (c == "cina" and g.find("kubur_cina") == null)):
 				_hinted = true
 				g.toast.emit(L.t("ev_need_grave"), 0)
-	g.toast.emit(L.t("ev_" + kind + "_t", [L.t("c_" + c)]), 2 if kind != "funeral" else 0)
+	var hb := house(str(now["home"]))
+	g.spot.emit(L.t("ev_" + kind + "_t", [L.t("c_" + c)]), 2 if kind != "funeral" else 0, func() -> Vector3:
+		return f.scene_at() if not f.acts.is_empty() else (hb.center() if hb != null and g.blds.has(hb) else Vector3.INF))
 
 ## One more villager of a community, if there is a bed: the child of `e` (an entry of `births`) has grown up, and
 ## comes into the kampung as the person it was born as, with its name and its parent.
@@ -178,8 +181,8 @@ func _join(e: Array) -> bool:
 	if e.size() >= 5 and g.agents != null:
 		if not g.agents.saved_folk.has(c):
 			g.agents.saved_folk[c] = []
-		# as a save would hand them over: [woman, look, name, household, job, house, number, since, married to, child of]
-		(g.agents.saved_folk[c] as Array).append([bool(e[2]), randi() % 3, int(e[3]), 0, -1, -1, g.agents.new_pid(), int(e[0]), 0, int(e[4]) if int(e[4]) > 0 else -1])   # (-1: born here, the parent no longer known)
+		# as a save would hand them over: [woman, look, name, household, job, house, favourite, number, since, married to, child of]
+		(g.agents.saved_folk[c] as Array).append([bool(e[2]), randi() % 3, int(e[3]), 0, -1, -1, false, g.agents.new_pid(), int(e[0]), 0, int(e[4]) if int(e[4]) > 0 else -1])   # (-1: born here, the parent no longer known)
 		g.story.note("grown", ["n:%s:%d:%d" % [c, 1 if bool(e[2]) else 0, int(e[3])]])
 	g.recompute(false)
 	return true

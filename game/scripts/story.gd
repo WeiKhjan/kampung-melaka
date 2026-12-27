@@ -525,7 +525,6 @@ func birth(c: String, home_key: String) -> Array:
 	var girl := randi() % 2 == 0
 	var nm := g.agents.free_name(c, girl)
 	var tok := "n:%s:%d:%d" % [c, 1 if girl else 0, nm]
-	g.stats["births"] = int(g.stats.get("births", 0)) + 1
 	if mother != null:
 		note("birth", [tok, who(mother)])
 	else:
