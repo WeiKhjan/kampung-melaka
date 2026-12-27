@@ -625,7 +625,7 @@ func _room_at(p: Vector2, wide := 5) -> bool:   # stand
 	var done := {}
 	for d: Vector2 in NEAR8:
 		var b: Game.Bld = g.occ.get(_tile(p + d))
-		if b == null or b.id == "jalan" or b.id == "sawah" or D.flat(b.id) or b.mesh == null or done.has(b):
+		if b == null or b.id == "jalan" or D.flat(b.id) or b.mesh == null or done.has(b):
 			continue
 		done[b] = true
 		var gr := Solid.of(b)
@@ -2374,6 +2374,11 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 			u.anim = rest_anim
 			u.clocked = true   # the forms are done in time with one another
 			_face(u, Vector2(0.6, 0.8), dt)
+			if u.work != null and u.work.mesh != null:   # stand: on the boards, once it is known where they are
+				var gr := Solid.of(u.work)
+				var l := _local(u.work, u.pos)
+				if gr.ready and not Solid.roomy(gr, Vector2i(floori(l.x / Solid.CELL), floori(l.y / Solid.CELL)), -1.0):
+					u.timer = 0.0
 			if u.timer <= 0.0:
 				u.state = "idle"
 		_:

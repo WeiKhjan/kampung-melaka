@@ -305,6 +305,25 @@ static func find(m: Node) -> void:
 		n.queue_free()
 
 static func houses(m: Node) -> void:
+	if m.arg("levels") != "":   # the same map of what Solid takes for floor
+		for lvl in range(1, D.max_lvl(m.arg("levels")) + 1):
+			var b := Game.Bld.new()
+			b.id = m.arg("levels")
+			b.lvl = lvl
+			b.mesh = MeshInstance3D.new()
+			b.mesh.mesh = Models.mesh(b.id, lvl, 0)
+			var gr := Solid.of(b)
+			while not gr.ready:
+				Solid.work(1000.0)
+			Solid.level(gr, Vector2.ZERO)
+			print("%s@%d floors" % [b.id, lvl])
+			for z in range(Solid.ROUND, gr.gh):
+				var line := "%5.2f " % ((z - Solid.ROUND) * Solid.CELL)
+				for x in range(Solid.ROUND, gr.gw):
+					var f := gr.level[z * gr.gw + x]
+					line += "#" if f < 0.0 else "0123456789abcdefghijk"[mini(20, int(round(f * 40.0)))]
+				print(line)
+		return
 	if m.arg("find") != "":
 		find(m)
 		return

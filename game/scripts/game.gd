@@ -272,10 +272,11 @@ func door(b: Bld) -> Vector2:
 	cands.append(Vector2(b.i + w + 0.45, b.j + d * 0.5))
 	cands.append(Vector2(b.i - 0.45, b.j + d * 0.5))
 	cands.append(Vector2(b.i + w * 0.5, b.j - 0.45))
-	for c in cands:
-		var t := Vector2i(int(floor(c.x)), int(floor(c.y)))
-		if terrain.walkable(t.x, t.y) and not is_solid(t):
-			return c
+	for dry: float in [0.1, -99.0]:   # stand: rather a side where the shore is not right at the step
+		for c in cands:
+			var t := Vector2i(int(floor(c.x)), int(floor(c.y)))
+			if terrain.walkable(t.x, t.y) and not is_solid(t) and (Terrain.water_dist(c.x, c.y) > dry or terrain.bridge.has(t)):
+				return c
 	# stand: shut in on every side, by neighbours or the sea: the nearest free ground, rather than out in the water
 	var mid := Vector2(b.i + w * 0.5, b.j + d * 0.5)
 	var best := cands[0]

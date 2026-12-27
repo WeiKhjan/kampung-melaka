@@ -26,6 +26,7 @@ class Grid:
 	var vs := PackedVector3Array()
 	var ix := PackedInt32Array()
 	var level := PackedFloat32Array()   # stand: the floor one walks on in every cell, -1 where nobody fits
+	var low := PackedFloat32Array()     # wide floors under a roof too low to walk there upright (a porch, a hut): who must cross them still treads on them
 	var star: AStarGrid2D
 
 static var _all := {}
@@ -167,12 +168,31 @@ static func _next(g: Grid, q: int) -> PackedInt32Array:
 
 static func _ways(g: Grid) -> void:
 	g.level.resize(g.gw * g.gh)
+	g.low.resize(g.gw * g.gh)
 	for z in g.gh:
 		for x in g.gw:
 			var f := floor_at(g, (x - ROUND + 0.5) * CELL, (z - ROUND + 0.5) * CELL, 0.24, CLIMB - 0.24)
+			g.low[z * g.gw + x] = f
 			if f >= 0.0 and (g.bits[z * g.gw + x] >> (int(f / SLICE) + 1 if f > 0.0 else 0)) & ((1 << (HEAD + 2)) - 1) != 0:
 				f = -1.0   # (a hat needs a little more)
 			g.level[z * g.gw + x] = f
+	var done := PackedByteArray()
+	done.resize(g.low.size())
+	for q0 in g.low.size():
+		if done[q0] == 1 or g.low[q0] < 0.05:
+			continue
+		var all := PackedInt32Array([q0])
+		done[q0] = 1
+		var n0 := 0
+		while n0 < all.size():
+			for n in _next(g, all[n0]):
+				if done[n] == 0 and absf(g.low[n] - g.low[q0]) < 0.045:
+					done[n] = 1
+					all.append(n)
+			n0 += 1
+		if all.size() < 14:
+			for q in all:
+				g.low[q] = -1.0
 	# a floor is wide, and a step leads to one; a pot, a trough or a log is neither, nor is what cannot be reached from the ground
 	var of := PackedInt32Array()
 	of.resize(g.level.size())
@@ -226,6 +246,9 @@ static func _ways(g: Grid) -> void:
 	for z in g.gh:
 		for x in g.gw:
 			var f := g.level[z * g.gw + x]
+			if f < 0.0 and g.low[z * g.gw + x] >= 0.05:   # under a low porch only if there is no other way
+				g.star.set_point_weight_scale(Vector2i(x, z) - Vector2i(ROUND, ROUND), 14.0)
+				continue
 			if f < 0.0:
 				g.star.set_point_solid(Vector2i(x, z) - Vector2i(ROUND, ROUND), true)
 				continue
@@ -250,6 +273,8 @@ static func level(g: Grid, p: Vector2, now := 0.0) -> float:
 	var f := g.level[z * g.gw + x]
 	if f >= 0.0:
 		return f
+	if g.low[z * g.gw + x] >= 0.05:
+		return g.low[z * g.gw + x]
 	for r in range(1, 4):   # brushing past a post: the floor right beside it, the one they are on if there are two
 		for d: Vector2i in [Vector2i(r, 0), Vector2i(-r, 0), Vector2i(0, r), Vector2i(0, -r)]:
 			if x + d.x >= 0 and z + d.y >= 0 and x + d.x < g.gw and z + d.y < g.gh:
