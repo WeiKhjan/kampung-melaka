@@ -127,6 +127,9 @@ static func survey(m: Node, what: String) -> void:
 	g.set_process(false)
 	m.ui.visible = false
 	m.rig.enabled = false
+	if m.arg("brief") != "":   # stand: no tree between the camera and the people
+		for n: Node in g.terrain.find_children("*", "MultiMeshInstance3D", true, false):
+			(n as Node3D).visible = false
 	var cell := int(m.arg("cell", "250"))
 	for it in what.split(","):
 		var id := it.get_slice("@", 0)
@@ -200,7 +203,7 @@ static func survey(m: Node, what: String) -> void:
 				m.rig._has_goal = false
 				for f in 3:
 					a._animate(u, 0.1667)
-				for f in 2:
+				for f in (9 if k == 0 else 2):   # stand: the camera glides there
 					await RenderingServer.frame_post_draw
 				var im: Image = m.get_viewport().get_texture().get_image()
 				im.convert(Image.FORMAT_RGB8)
