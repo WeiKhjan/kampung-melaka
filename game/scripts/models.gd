@@ -2142,8 +2142,15 @@ static func _taman(b: MB, rng: RandomNumberGenerator) -> void:
 ## Single tall bloom with two leaves for flower beds.
 static func _h_flower(b: MB, x: float, z: float, h: float, col: Color) -> void:
 	b.sway = 0.3
-	b.sph(0.07, x, 0.05, z, Color(0.28, 0.52, 0.24), MB.COL, Vector3(1, 0.9, 1), 5, 3)
-	b.sph(0.042, x, h + 0.02, z, col, MB.COL, Vector3(1, 0.6, 1), 5, 3)
+	var a := x * 12.0 + z * 7.0
+	var d := Vector3(cos(a), 0, sin(a))
+	var root := Vector3(x, 0, z)
+	var tip := root + Vector3.UP * (h + 0.02) + d * 0.028
+	Props.stem(b, root, tip, 0.004)
+	for k in 5:
+		var dir := d.rotated(Vector3.UP, 2.4 * k)
+		Props.blade(b, root, root + dir * 0.076 + Vector3.UP * (0.055 + 0.014 * k), dir.cross(Vector3.UP) * 0.026, Props._g("396326"), Props._g("94b64b"), 0.6)
+	Props._flower(b, tip, (Vector3.UP + d * 0.5).normalized(), 0.061, col)
 	b.sway = 0.0
 
 ## Lamp post tile: village lamp, then twin arms on a stone base, then a gilded four-armed royal lamp.
@@ -3014,22 +3021,14 @@ static func _w_gable(b: MB, w: float, h: float, d: float, x: float, y: float, z:
 static func _w_bud(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.028, 0) * s, Vector2(0.036, 0.03) * s, Vector2(0.014, 0.055) * s, Vector2(0.024, 0.08) * s, Vector2(0.003, 0.15) * s]), x, y, z, ROYAL, MB.GOLD, 6)
 
-## Tuft of grass: n single-triangle blades.
+## Tuft of grass: arched, rooted blades.
 static func _w_blades(b: MB, x: float, y: float, z: float, n: int, h: float, k: int, col := W_GRASS, spread := 0.05) -> void:
-	var buf := b.leaf
 	for i in n:
 		var a := TAU * _w_h(k * 7 + i, 1)
 		var o := Vector3(x + (_w_h(k + i * 3, 2) - 0.5) * 2.0 * spread, y, z + (_w_h(k + i * 5, 3) - 0.5) * 2.0 * spread)
-		var side := Vector3(cos(a), 0, sin(a)) * h * 0.16
+		var side := Vector3(cos(a), 0, sin(a)) * h * 0.105
 		var tip := o + Vector3(-sin(a) * h * 0.45, h * (0.7 + 0.5 * _w_h(k + i, 4)), cos(a) * h * 0.45)
-		var i0 := buf.v.size()
-		var c0 := col.darkened(0.25)
-		var c1 := col.lightened(0.22 * _w_h(k + i, 5))
-		for q in 3:
-			buf.v.append(b.base * ([o - side, o + side, tip][q] as Vector3))
-			buf.n.append(Vector3(0, 1, 0)); buf.uv.append(Vector2(0, q * 0.5)); buf.uv2.append(Vector2(MB.LEAF, 0))
-			buf.c.append(Color(c0.r, c0.g, c0.b, 1.0) if q < 2 else Color(c1.r, c1.g, c1.b, 0.3))
-		b._face(buf, i0, i0 + 1, i0 + 2)
+		Props.blade(b, o, tip, side, col.darkened(0.32), col.lightened(0.18 * _w_h(k + i, 5)), 0.76)
 
 ## Flames: two nested teardrops.
 static func _w_flame(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
@@ -3248,6 +3247,11 @@ static func _w_egret(b: MB, x: float, y: float, z: float, ry: float, peck := fal
 	for sx: float in [-0.015, 0.015]:
 		_w_bar(b, Vector3(sx, 0, 0), Vector3(sx, 0.12, -0.01), 0.005, Color(0.25, 0.23, 0.2), 3, -1.0, MB.COL)
 	b.sph(0.045, 0, 0.145, -0.01, w, MB.COL, Vector3(0.75, 0.8, 1.5), 6, 4)
+	var skull := Vector3(0, 0.05, 0.14) if peck else Vector3(0, 0.285, 0.075)
+	b.sph(0.020, skull.x, skull.y, skull.z, w, MB.COL, Vector3(0.87, 1, 1.13), 8, 5)
+	for side: float in [-1.0, 1.0]:
+		b.sph(0.004, side * 0.016, skull.y + 0.004, skull.z + 0.006, Color(0.06, 0.045, 0.02), MB.COL, Vector3.ONE, 5, 3)
+		b.sph(0.023, side * 0.023, 0.15, -0.022, Color(0.86, 0.89, 0.92), MB.COL, Vector3(0.67, 1.1, 2.5), 8, 5)
 	if peck:
 		b.tube(PackedVector3Array([Vector3(0, 0.15, 0.04), Vector3(0, 0.17, 0.09), Vector3(0, 0.1, 0.13), Vector3(0, 0.05, 0.14)]), 0.014, w, MB.COL, 4, 0.012)
 		_w_bar(b, Vector3(0, 0.05, 0.14), Vector3(0, 0.0, 0.16), 0.009, Color(0.95, 0.72, 0.2), 3, 0.001, MB.COL)

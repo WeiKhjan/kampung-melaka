@@ -112,16 +112,11 @@ static func _bar(b: MB, p0: Vector3, p1: Vector3, r: float, col: Color, seg := 4
 
 ## Open flower facing n: petals run from colour c0 at the heart to c1; wide = petal width.
 static func _bloom(b: MB, p: Vector3, n: Vector3, r: float, c0: Color, c1: Color, petals := 5, wide := 0.44, cup := 0.25) -> void:
-	var u := n.cross(Vector3(0.3, 0.2, 1.0)).normalized()
-	for k in petals:
-		var d := u.rotated(n, TAU * k / petals)
-		Props._leaf(b, p, p + d * r + n * r * cup, n.cross(d) * r * wide, n, c0, c1, 0.66)
+	Props.bloom(b, p, n, r, c0, c1, petals, wide, cup)
 
 ## Hibiscus (bunga raya): five broad red petals, dark heart, long golden stamen.
 static func _raya(b: MB, p: Vector3, n: Vector3, r: float, col := Color(0.86, 0.06, 0.07)) -> void:
-	_bloom(b, p, n, r, col.darkened(0.6), col, 5, 0.52, 0.22)
-	var u := n.cross(Vector3(0.3, 0.2, 1.0)).normalized()
-	Props._leaf(b, p + n * 0.012, p + n * r * 1.05 + u * r * 0.25, u.cross(n) * r * 0.13, n, Color(0.9, 0.3, 0.1), Color(1.0, 0.82, 0.2), 0.75)
+	Props._flower(b, p, n, r, col, Color(1.0, 0.75, 0.12))
 
 ## Raised bed: edging of the given material round dark soil heaped in the middle. y of the soil is about h + 0.03.
 static func _bed(b: MB, w: float, d: float, h: float, col: Color, mat: float, rim := 0.07) -> void:
@@ -540,7 +535,7 @@ static func bunga(b: MB, variant := 0) -> void:
 						var a := TAU * (k + 0.5 * ring) / 6.0
 						var d := Vector3(cos(a), 0, sin(a))
 						var p := Vector3(q[0], h - 0.01 + 0.03 * ring, q[1])
-						Props._leaf(b, p, p + d * (0.1 - 0.035 * ring) + Vector3(0, 0.02 + 0.06 * ring, 0), Vector3(-d.z, 0, d.x) * 0.03, Vector3(d.x, 0.8, d.z), Color(0.6, 0.03, 0.12), Color(0.95, 0.26, 0.36))
+						Props.petal(b, p, d * (0.1 - 0.035 * ring) + Vector3(0, 0.02 + 0.06 * ring, 0), Vector3(-d.z, 0, d.x) * 0.03, Vector3(-d.x, 0.8, -d.z), Color(0.6, 0.03, 0.12), Color(0.95, 0.26, 0.36))
 				b.lathe(_pts([0.032, 0, 0.034, 0.03, 0.002, 0.09]), q[0], h, q[1], Color(0.86, 0.12, 0.2), MB.COL, 5)
 			for q: Array in [[0.2, 0.62, 0.66], [0.62, 0.24, 0.7], [0.52, 0.58, 0.62]]:   # heliconia: zigzag of red and gold boats
 				var h: float = q[2]
@@ -574,9 +569,7 @@ static func _lotus(b: MB, x: float, y: float, z: float, s: float, rng: RandomNum
 		_bar(b, Vector3(x + cos(a) * s * 0.3, y, z + sin(a) * s * 0.3), c, 0.007, Props._g("6f9a45"), 3, MB.COL)
 		var tilt := Vector3(cos(a) * 0.35, 1, sin(a) * 0.35).normalized()
 		var g := Props._vary(Props._g("4f8f45"), rng, 0.12)
-		for q in 7:
-			var u := tilt.cross(Vector3(0.3, 0.1, 1)).normalized().rotated(tilt, q * 0.9 + a)
-			Props._leaf(b, c, c + u * s * 0.4 + tilt * s * 0.07, tilt.cross(u) * s * 0.2, tilt, g.darkened(0.25), g.lightened(0.12), 0.62)
+		Props.lily_pad(b, c, tilt, s * 0.4, s * 0.07, a, g)
 	for f in 3:
 		var a := f * 2.2 + 0.9
 		var h: float = s * [1.05, 0.72, 1.3][f]
@@ -587,7 +580,7 @@ static func _lotus(b: MB, x: float, y: float, z: float, s: float, rng: RandomNum
 			for k in 6:
 				var t := TAU * (k + 0.5 * ring) / 6.0
 				var d := Vector3(cos(t), (0.7 + ring * 1.1) if f < 2 else 2.6, sin(t)).normalized()
-				Props._leaf(b, o, o + d * r, Vector3(-sin(t), 0, cos(t)) * r * 0.32, Vector3(cos(t), 1.1, sin(t)), Color(0.98, 0.84, 0.86), Color(0.9, 0.36, 0.56), 0.55)
+				Props.petal(b, o, d * r, Vector3(-sin(t), 0, cos(t)) * r * 0.32, Vector3(-cos(t) * d.y, Vector2(d.x, d.z).length(), -sin(t) * d.y), Color(0.98, 0.84, 0.86), Color(0.9, 0.36, 0.56))
 		b.sph(r * 0.2, o.x, o.y + r * 0.35, o.z, Color(0.95, 0.72, 0.2), MB.COL, Vector3.ONE, 5, 2)
 	b.sway = 0.0
 

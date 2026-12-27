@@ -1053,7 +1053,7 @@ func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> vo
 				var a := TAU * i / 16.0 + rng.randf_range(-0.3, 0.3)
 				var d := Vector3(cos(a), 0, sin(a))
 				var o := d * rng.randf_range(0.0, 0.09)
-				Props._leaf(b, o, o + d * rng.randf_range(0.05, 0.17) + Vector3.UP * rng.randf_range(0.16, 0.31), Vector3(-d.z, 0, d.x) * 0.013, Vector3(d.x * 0.25, 1, d.z * 0.25), Props._g("56762f"), Props._g("a9ad58").lerp(Props._g("8aa04a"), rng.randf()), 0.3)
+				Props.blade(b, o, o + d * rng.randf_range(0.05, 0.17) + Vector3.UP * rng.randf_range(0.16, 0.31), Vector3(-d.z, 0, d.x) * 0.013, Props._g("56762f"), Props._g("a9ad58").lerp(Props._g("8aa04a"), rng.randf()), b.sway)
 			b.sway = 0.0
 		"pebbles":
 			for i in 5:
@@ -1100,9 +1100,13 @@ static func _open_view(x: float, z: float) -> int:
 				return 2
 	return 0
 
+## Small details disappear sooner than tree crowns, especially at Saver resolution.
+const UNDERGROWTH := ["tuft", "clump", "reeds", "paddy", "wild", "bush", "flower", "lotus"]
+var _small_far := false
+
 ## Plants with enough leaves for the lighter mesh to matter.
 static func heavy_kind(kname: String) -> bool:
-	return KINDS[kname].size() > 2 or kname in ["bush", "flower", "fern", "mangrove", "nipah"]
+	return KINDS[kname].size() > 2 or kname in UNDERGROWTH or kname in ["fern", "mangrove", "nipah"]
 
 var _woods := {}          # MultiMesh -> [full mesh, mesh for the far view or null, has a window in it]
 var _names := {}          # MultiMesh -> kind of plant (for --weigh)
@@ -1111,7 +1115,8 @@ var _see := {}         # mesh -> its copy in the windowed materials (MB.mat_*_se
 
 func _dress(mm: MultiMesh) -> void:
 	var e: Array = _woods[mm]
-	var m: ArrayMesh = e[1] if _far and e[1] != null else e[0]
+	var simple: bool = _far or (_small_far and _names[mm] in UNDERGROWTH)
+	var m: ArrayMesh = e[1] if simple and e[1] != null else e[0]
 	if e[2]:
 		m = see_mesh(m)
 	if mm.mesh != m:
@@ -1345,7 +1350,7 @@ func _build_plants() -> void:
 			# plants that are heavy in sum are split by region, so that a close view does not draw the whole forest
 			var mesh := b.build()
 			var far_mesh: ArrayMesh = null
-			if heavy_kind(kname):   # the same plants again with half of the leaves
+			if heavy_kind(kname):   # same placement, simpler leaves and petals
 				var after := rng.state
 				rng.state = luck
 				var fb := MB.new()
@@ -1792,25 +1797,27 @@ func _landmarks_rajang() -> void:
 
 # ---------- birds ----------
 
-var _wheels: Array = []   # [pivot, turning speed]
+var _wheels: Array = []   # [pivot, turning speed, flight height]
 ## Birds riding the air in circles. Each is [x, z, height, radius, speed].
 func _birds(list: Array, hornbill: bool) -> void:
-	var b := MB.new()
-	Props.soaring_bird(b, hornbill)
-	var mesh := b.build()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/fx_wing.gdshader")
+	mat.set_shader_parameter("soaring", true)
+	var mesh := Flight.mesh(Flight.Species.HORNBILL if hornbill else Flight.Species.KITE, 0.66, mat)
 	for e: Array in list:
 		var pivot := Node3D.new()
 		pivot.position = Vector3(e[0], e[2], e[1])
 		pivot.rotation.y = float(e[0]) * 1.7
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
+		mi.extra_cull_margin = 0.5   # room for the raised wingtips
 		mi.position = Vector3(e[3], 0, 0)
 		# nose along the circle, banked into the turn
 		mi.rotation = Vector3(0, PI, -0.35) if float(e[4]) > 0.0 else Vector3(0, 0, 0.35)
 		mi.scale = Vector3.ONE * 1.25
 		pivot.add_child(mi)
 		add_child(pivot)
-		_wheels.append([pivot, e[4]])
+		_wheels.append([pivot, e[4], e[2]])
 
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -1818,7 +1825,10 @@ func _process(dt: float) -> void:
 		var vs := get_viewport().get_visible_rect().size
 		var zoom := cam.size / maxf(1.0, vs.y / maxf(1.0, vs.x))
 		var far := zoom > (FAR - 1.0 if _far else FAR + 1.0)
-		if far != _far:
+		var threshold := 12.0 if Prefs.low else 22.0
+		var small_far := zoom > threshold + (-1.0 if _small_far else 1.0)
+		if far != _far or small_far != _small_far:
+			_small_far = small_far
 			_far = far
 			get_viewport().mesh_lod_threshold = 3.0 if far else 1.0   # people wear their simplest meshes from here
 			for mm: MultiMesh in _woods:
@@ -1828,7 +1838,9 @@ func _process(dt: float) -> void:
 			for mi in _litter:
 				mi.visible = near
 	for w: Array in _wheels:
-		(w[0] as Node3D).rotation.y += float(w[1]) * dt
+		var pivot := w[0] as Node3D
+		pivot.rotation.y += float(w[1]) * dt
+		pivot.position.y = float(w[2]) + 0.26 * sin(pivot.rotation.y * 2.0)
 
 ## The slab as a museum piece: stones and roots showing in the cut faces, and a rosewood stand with a brass line.
 func _build_slab_dressing() -> void:
