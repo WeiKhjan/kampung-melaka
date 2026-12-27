@@ -1296,6 +1296,124 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
+static func check_help(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var bad := 0
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	var t0 := 0.0
+	while t0 < 6.0:
+		t0 += await _frame(m)
+	for id: String in ["sawah", "balak", "jeti", "lombong", "tukang", "perigi", "kebun"]:
+		var b := g.find(id)
+		if b == null:
+			print("HELP no ", id, " in this town")
+			continue
+		var u: Agents.Unit = null
+		for c in a.folk:
+			if c.work != b and c.work != null and c.node.visible and w.can_walk(c) and c.age == 1 and c.state == "work":
+				u = c
+				break
+		if u == null:
+			print("bad: nobody to take in hand")
+			bad += 1
+			break
+		var own := u.work
+		var slot := u.slot
+		w.open(u)
+		w.walk()
+		u.pos = g.door(b)
+		u.lift = 0.0
+		await _frame(m)
+		var near := w._near_work()
+		if near != b:
+			print("bad: at the door of the ", id, " the hand is offered at ", near.id if near != null else "nothing")
+			bad += 1
+			w.close()
+			continue
+		# the hands at the place before, and with ours
+		var before := 0.0
+		var n := 0
+		t0 = 0.0
+		while t0 < 3.0:
+			t0 += await _frame(m)
+			before += b.eff
+			n += 1
+		before /= maxf(1.0, n)
+		w._do("work")
+		var with := 0.0
+		n = 0
+		var anims := {}
+		var far := 0.0
+		t0 = 0.0
+		while t0 < 24.0:
+			t0 += await _frame(m)
+			if t0 > 3.0:
+				with += b.eff
+				n += 1
+			anims[u.anim] = int(anims.get(u.anim, 0)) + 1
+			far = maxf(far, u.pos.distance_to(Vector2(b.center().x, b.center().z)))
+		with /= maxf(1.0, n)
+		var busy := 0
+		for k: String in anims:
+			if not (k in ["idle", "walk", "stroll"]):
+				busy += int(anims[k])
+		var all := 0
+		for k: String in anims:
+			all += int(anims[k])
+		print("HELP %-8s hands %.2f -> %.2f; at work %d%% of the time; strayed %.1f tiles; %s" % [id, before, with, busy * 100 / maxi(1, all), far, str(anims.keys()).left(120)])
+		if w.act != "work" or with < before + 0.8 or busy * 100 < all * 40 or far > 4.5:
+			print("bad: lending a hand at the ", id, " does not come to much")
+			bad += 1
+		# the stick ends it; they are their own again
+		w.auto = Vector2(0.0, 1.0)
+		t0 = 0.0
+		while t0 < 1.5:
+			t0 += await _frame(m)
+		w.auto = Vector2.INF
+		if w.act != "" or w._job != null or u.slot != slot or u.beat != null or u.hold != "":
+			print("bad: tools not put down: act '", w.act, "' slot ", u.slot, "/", slot, " hold '", u.hold, "'")
+			bad += 1
+		w.close()
+		t0 = 0.0
+		while t0 < 20.0 and not (u.state in ["to_work", "work_walk", "work"] and u.work == own):
+			t0 += await _frame(m)
+		if u.work != own or not (u.state in ["to_work", "work_walk", "work"]):
+			print("bad: afterwards they do not go back to their own work: ", u.state)
+			bad += 1
+	# who is not asked: children, and at the brewery those who do not drink
+	var kid: Agents.Unit = null
+	for c in a.kin:
+		if c.age == 0:
+			kid = c
+			break
+	var field := g.find("sawah")
+	if kid != null and field != null and w.can_walk(kid):
+		w.open(kid)
+		w.walk()
+		kid.pos = g.door(field)
+		await _frame(m)
+		if w._near_work() != null:
+			print("bad: a child is put to work")
+			bad += 1
+		w.close()
+	var brew := g.find("lihing")
+	for c in a.folk:
+		if brew != null and not D.COMM_INFO[c.comm]["tuak"]:
+			if w.can_help(brew, c):
+				print("bad: somebody who does not drink is asked to brew")
+				bad += 1
+			break
+	if not L.T.has("act_work") or not L.T.has("act_stop"):
+		print("bad: a text is missing")
+		bad += 1
+	print("HELP all well" if bad == 0 else "HELP %d wrong" % bad)
+
 ## --check=glimmer: the lights on the water after dark (Glimmer) and the people who come to look at them.
 static func check_glimmer(m: Node) -> void:
 	var g: Game = m.game

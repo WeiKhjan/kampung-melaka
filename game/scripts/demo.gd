@@ -242,6 +242,20 @@ static func open(m: Node, what: String) -> void:
 						m.rig.focus(b.center(), 8.0)
 						break
 				g.spot.emit(L.t("ev_wedding_t", [L.t("c_melayu")]), 2, func() -> Vector3: return g.find("istana").center())
+			"help":   # walk mode: the player's villager lends a hand at a workplace (--pick=<building id>, the paddy field if none)
+				var id: String = m.arg("pick") if m.arg("pick") != "" else "sawah"
+				var hb := g.find(id)
+				var hu: Agents.Unit = null
+				for u in g.agents.folk:
+					if u.work != hb and u.node.visible and m.walk.can_walk(u) and u.age == 1 and (hu == null or u.pos.distance_to(g.door(hb)) < hu.pos.distance_to(g.door(hb))):
+						hu = u
+				if hb != null and hu != null:
+					m.walk.open(hu)
+					m.walk.walk()
+					hu.pos = g.door(hb)
+					hu.lift = 0.0
+					print("HELP near ", m.walk._near_work().id if m.walk._near_work() != null else "nothing")
+					m.walk._do("work")
 			"gaze":   # the lights on the water at dusk, and a few of the kampung come down to the bank to look (Glimmer)
 				g.sky.t = 0.58
 				g.sky.speed = 1.0
