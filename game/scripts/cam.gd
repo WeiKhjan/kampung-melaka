@@ -23,6 +23,7 @@ var _moved := false
 var _pinch_d := 0.0
 var _down := false
 var enabled := true
+var keys := true               # off while the keyboard walks somebody
 
 func _ready() -> void:
 	cam = Camera3D.new()
@@ -31,6 +32,7 @@ func _ready() -> void:
 	cam.far = 220.0
 	add_child(cam)
 	refresh()
+	_web_gestures()
 
 func vp_size() -> Vector2:
 	return get_viewport().get_visible_rect().size
@@ -65,9 +67,13 @@ func _process(dt: float) -> void:
 		target = target.lerp(_goal, minf(1.0, dt * 5.0))
 		if target.distance_to(_goal) < 0.02:
 			_has_goal = false
+	if enabled and keys:
+		_keys(dt)
 	target.x = clampf(target.x, 2.0, Terrain.N - 2.0)
 	target.z = clampf(target.z, 2.0, Terrain.N - 2.0)
 	refresh()
+	if _web_tell:
+		JavaScriptBridge.eval("window.kmCam=[%f,%f,%f]" % [target.x, target.z, zoom])
 
 ## World point on the ground plane under a screen position.
 func ground_at(sp: Vector2) -> Vector3:
@@ -96,6 +102,121 @@ func _pan(delta: Vector2) -> void:
 func _zoom_by(f: float) -> void:
 	zoom = clampf(zoom * f, ZOOM_MIN, ZOOM_MAX)
 
+## A keyboard: arrows or W A S D move the map, + and - zoom.
+func _keys(dt: float) -> void:
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	var v := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A):
+		v.x += 1.0
+	if Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D):
+		v.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W):
+		v.y += 1.0
+	if Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S):
+		v.y -= 1.0
+	if v != Vector2.ZERO:
+		_pan(v.normalized() * vp_size().y * 0.9 * dt)
+		dragged.emit()
+	if Input.is_physical_key_pressed(KEY_EQUAL) or Input.is_physical_key_pressed(KEY_KP_ADD):
+		_zoom_by(pow(0.35, dt))
+	if Input.is_physical_key_pressed(KEY_MINUS) or Input.is_physical_key_pressed(KEY_KP_SUBTRACT):
+		_zoom_by(pow(1.0 / 0.35, dt))
+
+# --- wheels and trackpads ---
+# A mouse wheel zooms. A trackpad moves the map with two fingers and zooms with a pinch, as on a Mac. The Mac app
+# is told which is which (pan and magnify gestures); a browser only says "wheel", so there a small listener keeps
+# what the page itself was told: how far, whether it was a pinch (browsers send that as a wheel with Ctrl held),
+# and whether it looks like a real wheel (whole notches straight up or down).
+const PAN_GESTURE := 33.0      # the Mac app hands over 0.03 of the fingers' way
+var _web: Array = []           # [dx, dy, pinch, wheel, at msec] not yet matched to the engine's own wheel event
+var _web_cb: Array = []        # kept alive for the page
+var _web_tell := false
+var _pad_until := 0            # a trackpad was at work until then: a notch-like step in between is still the trackpad
+
+func _web_gestures() -> void:
+	if not OS.has_feature("web"):
+		return
+	var win := JavaScriptBridge.get_interface("window")
+	if win == null:
+		return
+	var wheel := JavaScriptBridge.create_callback(func(args: Array) -> void:
+		var e: JavaScriptObject = args[0]
+		var dx := float(e.deltaX)
+		var dy := float(e.deltaY)
+		if int(e.deltaMode) == 1:   # counted in lines
+			dx *= 16.0
+			dy *= 16.0
+		var pinch: bool = bool(e.ctrlKey) or bool(e.metaKey)
+		var notch := false
+		var legacy: Variant = e.wheelDeltaY
+		if int(e.deltaMode) == 1:
+			notch = true
+		elif legacy != null and int(legacy) != 0:
+			notch = dx == 0.0 and int(legacy) % 120 == 0
+		else:
+			notch = dx == 0.0 and absf(dy) >= 48.0 and dy == roundf(dy)
+		if _web.size() > 48:   # nobody took them (the pointer is over a sheet)
+			_web.clear()
+		_web.append([dx, dy, pinch, notch, Time.get_ticks_msec()]))
+	win.addEventListener("wheel", wheel, true)
+	_web_tell = str(JavaScriptBridge.eval("window.location.hash")) == "#cam"   # checks: the page can read where the view is
+	# Safari says a pinch in its own words
+	var last := [1.0]
+	var g_start := JavaScriptBridge.create_callback(func(args: Array) -> void:
+		last[0] = 1.0
+		args[0].preventDefault())
+	var g_change := JavaScriptBridge.create_callback(func(args: Array) -> void:
+		var sc := maxf(0.05, float(args[0].scale))
+		args[0].preventDefault()
+		if enabled:
+			_zoom_by(last[0] / sc)
+		last[0] = sc)
+	win.addEventListener("gesturestart", g_start, true)
+	win.addEventListener("gesturechange", g_change, true)
+	_web_cb = [wheel, g_start, g_change]
+
+## Wheel, pinch and two-finger moves. True when the event was one of them. `can_pan` is false where the view
+## follows somebody (walking): there only the zoom is taken.
+func gesture(ev: InputEvent, can_pan: bool) -> bool:
+	if ev is InputEventMagnifyGesture:
+		_zoom_by(1.0 / clampf(ev.factor, 0.5, 2.0))
+		return true
+	if ev is InputEventPanGesture:
+		if can_pan:
+			_pan(-ev.delta * PAN_GESTURE * maxf(1.0, DisplayServer.screen_get_scale()))
+			dragged.emit()
+		return true
+	if not (ev is InputEventMouseButton) or ev.button_index < MOUSE_BUTTON_WHEEL_UP or ev.button_index > MOUSE_BUTTON_WHEEL_RIGHT:
+		return false
+	if not ev.pressed:
+		return true
+	var now := Time.get_ticks_msec()
+	var mine: Array = []
+	for w: Array in _web:
+		if now - int(w[4]) < 250:
+			mine.append(w)
+	_web.clear()
+	if mine.is_empty():   # no page behind it: a plain wheel
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_by(0.9)
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_by(1.1)
+		return true
+	for w: Array in mine:
+		var d := Vector2(w[0], w[1])
+		if w[2]:   # pinch
+			_zoom_by(exp(clampf(d.y, -60.0, 60.0) * 0.01))
+			_pad_until = now + 400
+		elif w[3] and now > _pad_until:   # a wheel's notch
+			_zoom_by(1.1 if d.y > 0.0 else 0.9)
+		else:
+			_pad_until = now + 400
+			if can_pan:
+				_pan(-d * maxf(1.0, DisplayServer.screen_get_scale()))
+				dragged.emit()
+	return true
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if not enabled:
 		return
@@ -117,12 +238,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_zoom_by(_pinch_d / d)
 			_pinch_d = d
 			_moved = true
+	elif gesture(ev, true):
+		pass
 	elif ev is InputEventMouseButton:
-		if ev.button_index == MOUSE_BUTTON_WHEEL_UP and ev.pressed:
-			_zoom_by(0.9)
-		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN and ev.pressed:
-			_zoom_by(1.1)
-		elif ev.button_index == MOUSE_BUTTON_LEFT:
+		if ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
 				_down = true
 				_moved = false

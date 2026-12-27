@@ -759,7 +759,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if mode != "walk":
-		if ev is InputEventMouseButton and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		if ev is InputEventMagnifyGesture or (ev is InputEventMouseButton and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN)):
 			_glide = false
 		elif ev is InputEventScreenDrag and ev.index > 0:
 			_glide = false
@@ -794,14 +794,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 				rig._zoom_by(_pinch / d)
 				_glide = false
 			_pinch = d
+	elif rig.gesture(ev, false):   # wheel or pinch: the zoom is the player's again
+		_glide = false
 	elif ev is InputEventMouseButton:
-		if ev.button_index == MOUSE_BUTTON_WHEEL_UP and ev.pressed:
-			rig._zoom_by(0.9)
-			_glide = false
-		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN and ev.pressed:
-			rig._zoom_by(1.1)
-			_glide = false
-		elif ev.button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+		if ev.button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
 			if ev.pressed and ev.position.x < w * ZONE:
 				_joy = -2
 				_joy_at = ev.position
