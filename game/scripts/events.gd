@@ -135,9 +135,18 @@ func _choose() -> void:
 				kind = k
 	if kind == "":
 		return
-	var pair: Array = f.threads.betrothed() if kind == "wedding" and c == "" and f.threads != null else []
-	if not pair.is_empty():
-		c = (pair[0] as Agents.Unit).comm
+	# who marries: two who are promised to each other need not wait for the luck of the draw, and after them the two
+	# who have been sitting by the river (Threads); only then anybody
+	var pair: Array = []
+	if kind == "wedding" and c == "":
+		for q: String in D.COMM:
+			if int(g.comm.get(q, 0)) >= 4 and not g.hayat.promised(q).is_empty():
+				c = q
+				break
+		if c == "" and f.threads != null:
+			pair = f.threads.betrothed()
+			if not pair.is_empty():
+				c = (pair[0] as Agents.Unit).comm
 	if c == "":
 		var l: Array[String] = []
 		for q: String in D.COMM:
@@ -149,9 +158,13 @@ func _choose() -> void:
 	var hs := f.homes([c])
 	if hs.is_empty():
 		return
-	now = {"kind": kind, "comm": c, "home": key(hs[randi() % hs.size()]), "day": g.day}
-	if not pair.is_empty() and (pair[1] as Agents.Unit).home != null and hs.has((pair[1] as Agents.Unit).home):
-		now["home"] = key((pair[1] as Agents.Unit).home)   # the bride's house
+	var at: Game.Bld = hs[randi() % hs.size()]
+	if kind == "wedding":   # the bride leaves from her own door
+		var vow := g.hayat.promised(c)
+		var two: Array = vow if not vow.is_empty() else pair
+		if two.size() >= 2 and hs.has((two[1] as Agents.Unit).home):
+			at = (two[1] as Agents.Unit).home
+	now = {"kind": kind, "comm": c, "home": key(at), "day": g.day}
 	match kind:
 		"wedding":
 			next[kind] = g.day + randi_range(6, 9)

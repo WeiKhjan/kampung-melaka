@@ -150,6 +150,7 @@ const MILES := [
 	["cards50", "cards", 50, 200], ["cards90", "cards", 90, 600], ["cards119", "cards", 119, 2000],
 	["goods5", "goods", 5, 400], ["goods10", "goods", 10, 1500],
 	["photo1", "photos", 1, 50],
+	["friends3", "friends", 3, 150], ["friends10", "friends", 10, 600], ["errands10", "errands", 10, 400], ["places15", "places", 15, 400],
 ]
 const POP_MARKS := [10, 20, 30, 40, 50, 60, 80, 100]
 
@@ -395,6 +396,8 @@ func value(what: String) -> int:
 		"cards": return seen.size()
 		"goods": return goods.size()
 		"photos": return photos
+		"friends": return g.bonds.friends() if g.agents != null else 0
+		"places": return g.bonds.places.size()
 	return int(g.stats.get(what, 0))
 
 func _miles() -> void:
@@ -499,15 +502,19 @@ func dealt() -> void:
 func _single(c: String, fem: bool, home_key: String) -> Agents.Unit:
 	var best: Agents.Unit = null
 	for u in g.agents.folk:
-		if u.comm != c or u.fem != fem or u.wed > 0 or u.gone:
+		if u.comm != c or u.fem != fem or u.wed > 0 or u.gone or g.hayat.vowed(u):   # (the promised wait for their own)
 			continue
 		if best == null or (u.home != null and Events.key(u.home) == home_key):
 			best = u
 	return best
 
 ## A wedding in a community: two of its people who are not yet married become husband and wife.
-## `pair`: the two who were promised to each other [man, woman, seen courting] (Threads.betrothed), if there are such.
+## Two who are promised to each other (a choice made in somebody's life) come before anybody else; after them `pair`,
+## the two who were seen together by the river [man, woman, seen courting] (Threads.betrothed), if there are such.
 func wedding(c: String, home_key: String, pair: Array = []) -> void:
+	var vow := g.hayat.promised(c)
+	if not vow.is_empty():
+		pair = vow
 	var man: Agents.Unit = pair[0] if pair.size() >= 2 else _single(c, false, home_key)
 	var woman: Agents.Unit = pair[1] if pair.size() >= 2 else _single(c, true, home_key)
 	if man == null or woman == null:
@@ -515,6 +522,7 @@ func wedding(c: String, home_key: String, pair: Array = []) -> void:
 		return
 	man.wed = woman.pid
 	woman.wed = man.pid
+	g.hayat.wed(man, woman)
 	note("wedding_th" if pair.size() >= 3 and pair[2] else "wedding", [who(man), who(woman)])
 
 ## A child is born: its name, and a mother if the community has one to give. Returns [girl, name number, parent's number].

@@ -19,6 +19,21 @@ const HAIL := {
 }
 
 const LINES := {
+	"hy_cross": [
+		["有件事，我还没拿定主意。", "There's a thing I haven't made up my mind about.", "Ada satu perkara, saya belum buat keputusan."],
+		["走哪条路好呢……", "Which way to take, I wonder…", "Jalan mana satu, ya…"],
+	],
+	"hy_vow": [
+		["答应过的事，得去做。", "I gave my word. I must see to it.", "Saya sudah berjanji. Mesti ditunaikan."],
+		["心里记着一件事呢。", "I've a thing on my mind to do.", "Ada satu perkara yang perlu saya buat."],
+	],
+	"hy_kept": [
+		["说到做到，心里踏实。", "I did what I said I would. It sits well.", "Janji ditepati, hati pun lapang."],
+	],
+	"hy_broken": [
+		["有件事没做成，心里总惦记着。", "There's a thing I left undone. It nags at me.", "Ada perkara tak tertunai. Terkilan rasanya."],
+		["唉，当初要是……", "Ah, if only I had…", "Ah, kalaulah dulu saya…"],
+	],
 	"gen": [
 		["今天天气真好。", "Lovely day today.", "Cantik cuaca hari ini."],
 		["听说又有新人家搬来了。", "I hear another family has moved in.", "Dengarnya ada keluarga baru sampai."],
@@ -309,6 +324,9 @@ static func mood(g: Game, u: Agents.Unit) -> Array:
 		return ["sad", "mood_mourn", ""]
 	if u.tipsy > 0:
 		return ["smile", "mood_merry", "good"]
+	var own: Array = g.hayat.mood(u)   # a word kept, or not, sits with them for a day or two
+	if not own.is_empty():
+		return own
 	if g.fest != null and not g.fest.today.is_empty() and (g.fest.today["comm"] as Array).has(u.comm):
 		return ["star", "mood_festive", "good"]
 	if g.happy >= 75.0:
@@ -335,6 +353,7 @@ static func line(g: Game, u: Agents.Unit, salt: int) -> String:
 	else:
 		if u.tipsy > 0:
 			pool.append_array(["tipsy", "tipsy", "tipsy"])
+		pool.append_array(g.hayat.says(u))   # what they have taken on, or what came of it
 		if u.age == 0:
 			pool.append_array(["child", "child", "child", "child"])
 		elif u.age == 2:

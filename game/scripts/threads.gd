@@ -47,7 +47,7 @@ const VOICE := {
 	"wayang": [[["gong_small", 0.5], ["hand_drum", 0.5], ["gong_phrase", 0.5], ["hand_drum", 0.5], ["laugh", 0.35], ["gong_big", 0.4]], [2.5, 5.0]],
 	"lipur": [[["hand_drum", 0.4], ["laugh", 0.4], ["clap", 0.35], ["children_laugh", 0.35]], [5.0, 9.0]],
 	"silat": [[["silat_drum", 0.6], ["kiai", 0.5], ["gong_small", 0.45], ["silat_drum", 0.6], ["cheer", 0.45]], [2.5, 5.0]],
-	"wau": [[["children_laugh", 0.5], ["cheer", 0.4]], [6.0, 10.0]],
+	"wau": [[["kite_hum", 0.5], ["children_laugh", 0.5], ["kite_hum", 0.5], ["cheer", 0.4]], [5.0, 9.0]],
 }
 
 const BACK := PI
@@ -371,7 +371,8 @@ func _unit(pid: int) -> Agents.Unit:
 	return null
 
 func _free(u: Agents.Unit) -> bool:
-	return u != null and not u.gone and u.wed == 0 and u.age == 1 and u.hero == "" and u.role == "villager"
+	# (somebody who has given a promise in their own life waits for that one, not for the luck of the river)
+	return u != null and not u.gone and u.wed == 0 and u.age == 1 and u.hero == "" and u.role == "villager" and not g.hayat.vowed(u)
 
 ## The two who are to be married next, if they have been chosen and are both still here: [man, woman, seen courting].
 func betrothed() -> Array:
@@ -385,9 +386,10 @@ func betrothed() -> Array:
 		return []
 	return [man, woman, int(c[3]) == 1]
 
-## The wedding has been kept (or has gone to others).
+## A wedding has been kept: if it was theirs the two are no longer waiting; if it went to two others (who had given
+## each other a promise), theirs is the next.
 func wed() -> void:
-	facts.erase("court")
+	betrothed()
 
 ## When a wedding is near, two are promised to each other, and the evening is theirs.
 func _court() -> void:

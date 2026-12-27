@@ -106,6 +106,7 @@ func _begin(kind: String) -> Festival.Act:
 	if a == null:
 		return null
 	_last[kind] = g.day
+	_voices(a, kind)
 	if not Prefs.told_malam and forced == "" and not g.loading:
 		Prefs.told_malam = true
 		Prefs.save_all()
@@ -184,6 +185,38 @@ func _flame(a: Festival.Act, at: Vector2, y: float, energy: float, reach: float,
 			was.call(x, dt)
 		if is_instance_valid(l):
 			l.light_energy = energy * (0.86 + 0.1 * sin(x.t * 9.0) + 0.06 * sin(x.t * 23.0 + 1.3))
+
+## What is heard of each, now and then and never loud: [[sound, how loud] ...], [seconds between, at least and at most].
+const HEARD := {
+	"pasangan": [[["wave_wash", 0.4], ["laugh", 0.22]], [7.0, 12.0]],
+	"suluh": [[["fish_jump", 0.5], ["wave_wash", 0.35], ["water_plop", 0.4]], [5.0, 10.0]],
+	"congkak": [[["congkak", 0.5], ["congkak", 0.5], ["laugh", 0.25]], [3.0, 6.0]],
+	"kelip": [[["children_laugh", 0.35], ["frog", 0.3]], [6.0, 11.0]],
+	"bintang": [[["chatter", 0.25], ["owl", 0.3]], [8.0, 14.0]],
+	"lagu": [[["hum_tune", 0.4], ["wave_wash", 0.3]], [6.0, 10.0]],
+	"unggun": [[["chatter", 0.35], ["laugh", 0.3], ["ember_hiss", 0.3]], [5.0, 9.0]],
+	"anyam": [[["hum_tune", 0.4], ["lullaby", 0.4], ["chatter", 0.28]], [6.0, 11.0]],
+}
+
+func _voices(a: Festival.Act, kind: String) -> void:
+	if not HEARD.has(kind):
+		return
+	var l: Array = HEARD[kind][0]
+	var gap: Array = HEARD[kind][1]
+	var st := [randf_range(2.0, 5.0), 0]   # seconds to the next, which one
+	var was := a.tick_cb
+	a.tick_cb = func(x: Festival.Act, dt: float) -> void:
+		if was.is_valid():
+			was.call(x, dt)
+		st[0] -= dt
+		if st[0] > 0.0 or f.snap_for > 0:
+			return
+		st[0] = randf_range(float(gap[0]), float(gap[1]))
+		var p := x.where()
+		if p != Vector3.ZERO:
+			var e: Array = l[int(st[1]) % l.size()]
+			st[1] = int(st[1]) + 1 + randi() % 2
+			f.sound(str(e[0]), p, float(e[1]))
 
 # ---------- the scenes ----------
 
