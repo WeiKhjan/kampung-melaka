@@ -381,7 +381,7 @@ static func _settle(m: Node, t: Stand.Tris, gr: Solid.Grid, b: Game.Bld, kind: S
 			if absf(Solid.level(gr, Vector2(x, z), y) - y) > 0.06:   # on a rail or a chest
 				c += 5.0
 			if b.id == "lombong" and y < 0.004:   # on the trodden yard: a mine may lie right at a stream
-				c += 0.6
+				c += 3.0
 			if pier and y < 0.1:
 				c += 5.0
 			if front != Vector2.ZERO:   # what they work on stands before them

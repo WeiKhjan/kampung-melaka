@@ -276,7 +276,18 @@ func door(b: Bld) -> Vector2:
 		var t := Vector2i(int(floor(c.x)), int(floor(c.y)))
 		if terrain.walkable(t.x, t.y) and not is_solid(t):
 			return c
-	return cands[0]
+	# stand: shut in on every side, by neighbours or the sea: the nearest free ground, rather than out in the water
+	var mid := Vector2(b.i + w * 0.5, b.j + d * 0.5)
+	var best := cands[0]
+	var near := 99.0
+	for z in range(b.j - 3, b.j + d + 3):
+		for x in range(b.i - 3, b.i + w + 3):
+			var c := Vector2(x + 0.5, z + 0.5)
+			var far := c.distance_to(mid)
+			if far < near and terrain.walkable(x, z) and not is_solid(Vector2i(x, z)) and Terrain.water_dist(c.x, c.y) > 0.15:
+				near = far
+				best = c
+	return best
 
 func is_solid(t: Vector2i) -> bool:
 	if not occ.has(t):

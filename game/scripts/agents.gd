@@ -1709,7 +1709,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				else:
 					u.tree = t
 					u.state = "to_tree"
-					go(u, _stand_by(t, st, u.slot), true)   # stand
+					go(u, _stand_by(t, st, u), true)   # stand
 		"to_tree":
 			u.anim = "walk"
 			if step(u, dt):
@@ -1767,7 +1767,12 @@ const AXE := 0.3   # from the feet to where the blade bites
 
 ## At the trunk, the length of the axe away, where neither a stone nor another trunk, a wall or the water is in the way: to the left or
 ## the right of it as the camera sees it, so that neither hides the other; each workmate on another side.
-func _stand_by(t: Vector2i, st: Vector2i, slot: int) -> Vector2:   # stand
+func _stand_by(t: Vector2i, st: Vector2i, u: Unit) -> Vector2:   # stand
+	var slot := u.slot
+	var here := PackedVector2Array()   # those of another camp at the same tree
+	for v in folk:
+		if v != u and v.state in ["to_tree", "chop"] and v.pos.distance_squared_to(Vector2(t.x + 0.5, t.y + 0.5)) < 100.0:
+			here.append(v.pos if v.pi >= v.path.size() else v.path[v.path.size() - 1])
 	var tr: Array = g.terrain.trunk(t.x, t.y)
 	var c: Vector2 = tr[0]
 	var ok: Array = []
@@ -1778,6 +1783,9 @@ func _stand_by(t: Vector2i, st: Vector2i, slot: int) -> Vector2:   # stand
 		if not g.terrain.walkable(q.x, q.y) or g.occ.has(q) or Terrain.water_dist(p.x, p.y) < 0.15:
 			continue
 		var bad := 0.0
+		for o in here:
+			if o.distance_to(p) < 0.28:
+				bad += 2.0
 		for e: Array in g.terrain.bars(p, 0.17):
 			if (e[0] as Vector2).distance_to(c) > 0.02:
 				bad += 1.0 + float(e[1])
@@ -2407,7 +2415,9 @@ func _hero(u: Unit, dt: float, night: bool) -> void:
 			var b := u.work if (u.work != null and randf() < 0.75) else g.blds[randi() % g.blds.size()]
 			u.state = "move"
 			var spot := g.door(b) + Vector2(randf_range(-0.6, 0.6), randf_range(0.0, 0.6))
-			if b.id == "sawah":
+			if b.id == "sawah" and not Solid.of(b).ready:   # stand: its huts are not known yet
+				go(u, apart(u, spot))
+			elif b.id == "sawah":
 				go(u, g.door(b))
 				u.path.append_array(indoors(b, u.path[u.path.size() - 1], _rand_in(b, 0.5)))   # stand
 			else:
