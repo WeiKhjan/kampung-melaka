@@ -199,6 +199,10 @@ func _ready() -> void:
 			await Review.check_hazard(self)
 			get_tree().quit()
 			return
+		if arg("check") == "shore":
+			await Review.check_shore(self)
+			get_tree().quit()
+			return
 		if arg("check") == "market":
 			await Review.check_market(self)
 			get_tree().quit()

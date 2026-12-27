@@ -1771,6 +1771,7 @@ func _fallback_status(b: Game.Bld) -> Dictionary:
 		match b.idle_reason:
 			"no_worker": return row("idle", L.t("st_no_worker"), "bad", "w_zero")
 			"no_tree": return row("tree", L.t("st_no_tree"), "bad", "no_tree")
+			"no_fish": return row("ikan", L.t("st_no_fish"), "bad", "tip_no_fish")
 			"store_full": return row("box", L.t("st_store_full"), "bad", "store_full_w")
 			"stock_full": return row("box", L.t("st_stock_full"), "warn", "stock_full")
 			"asleep": return row("sleep", L.t("st_asleep"), "", "w_asleep")

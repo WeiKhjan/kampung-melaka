@@ -14,6 +14,8 @@ static func build(b: MB, id: String, lvl: int) -> void:
 		"kubur_cina": ModelsTown.kubur(b, lvl, 1)
 		"semaian": semaian(b, lvl)
 		"tukar": tukar(b, lvl)
+		"wakaf": wakaf(b, lvl)
+		"ikan_bakar": ikan_bakar(b, lvl)
 
 ## One young tree in its bag of earth (or straight in a bed when bag is false), h tall.
 static func _sapling(b: MB, x: float, y: float, z: float, h: float, seed_: int, bag := true) -> void:
@@ -212,3 +214,115 @@ static func tukar(b: MB, lvl: int) -> void:
 		b.box(0.78, 0.09, 0.012, 1.0, 0.935, 1.262, Color(0.9, 0.74, 0.3), MB.COL)
 		b.box(0.26, 0.14, 0.17, 0.42, 0.07, 0.86, Color(0.36, 0.22, 0.14), MB.WOOD)
 		b.box(0.22, 0.02, 0.13, 0.42, 0.21, 0.86, Color(0.95, 0.78, 0.25), MB.COL)
+
+const DECK := 0.265                                          # where feet stand on a deck over the water
+const GRILL_TABLES := [Vector2(0.62, 1.72), Vector2(1.38, 2.42)]   # seaside grill: its low tables
+
+## The deck both seaside places stand on: planks on kelong piles from the shore (z = z0) out over the water (+z),
+## with a rail along both sides.
+static func _deck(b: MB, x0: float, x1: float, z0: float, z1: float, rail := true) -> void:
+	Models._w_planks(b, x0, x1, z0, z1, 0.23, int((z1 - z0) / 0.125), true, Color(0.6, 0.46, 0.31), 0.035, 0.05)
+	for s: float in [x0 + 0.07, x1 - 0.07]:
+		b.box(0.045, 0.05, z1 - z0, s, 0.145, (z0 + z1) * 0.5, Models.WD, MB.WOOD)
+	var n := int((z1 - z0) / 0.45) + 1
+	for k in n:
+		var z := z0 + 0.12 + k * (z1 - z0 - 0.2) / maxf(1.0, n - 1.0)
+		Models._w_pile(b, x0 + 0.02, z, -0.6, 0.23 + (0.42 if rail else 0.06), 0.032, k % 2 == 0)
+		Models._w_pile(b, x1 - 0.02, z, -0.6, 0.23 + (0.42 if rail else 0.06), 0.032, k % 2 == 1)
+	if rail:
+		for x: float in [x0 + 0.02, x1 - 0.02]:
+			for h: float in [0.42, 0.58]:
+				Models._w_bar(b, Vector3(x, h, z0 + 0.12), Vector3(x, h, z1 - 0.08), 0.013, Models.WD)
+
+## A paper lantern on a string between two points.
+static func _lantern(b: MB, x: float, y: float, z: float, col := Color(0.92, 0.3, 0.16)) -> void:
+	b.cyl(0.002, 0.002, 0.07, x, y, z, Color(0.2, 0.2, 0.2), MB.COL, 3)
+	b.sph(0.042, x, y - 0.035, z, col, MB.GLOW, Vector3(1, 1.2, 1), 7, 5)
+
+## Seaside pavilion, 2 x 2 on the shore with its deck out over the water (+z). A wakaf: four posts and a roof at the
+## end of the deck, benches under it, room at the rail for a line in the water.
+# people: benches at x 0.5 / 1.5 (z 2.0..2.45) facing each other; anglers at the end (z 2.8); the shore end is open.
+static func wakaf(b: MB, lvl: int) -> void:
+	b.quad(1.92, 0.95, 1.0, 0.01, 0.5, Color(0.86, 0.78, 0.56))   # sand
+	for k in 5:
+		Models._w_blades(b, [0.14, 0.3, 1.72, 1.86, 1.6][k], 0, [0.3, 0.72, 0.25, 0.6, 0.8][k], 5, 0.16, k + 20)
+	_deck(b, 0.28, 1.72, 0.82, 2.95)
+	# steps up from the sand
+	b.box(0.6, 0.1, 0.16, 1.0, 0.0, 0.76, Color(0.56, 0.42, 0.28), MB.WOOD)
+	b.box(0.6, 0.18, 0.12, 1.0, 0.0, 0.88, Color(0.56, 0.42, 0.28), MB.WOOD)
+	# the wakaf
+	var post := Color(0.42, 0.28, 0.18) if lvl < 3 else Color(0.5, 0.2, 0.14)
+	for x: float in [0.36, 1.64]:
+		for z: float in [1.82, 2.86]:
+			b.cyl(0.03, 0.034, 0.86, x, 0.23, z, post, MB.WOOD, 6)
+	Models._w_pyr(b, 1.62, 0.5, 1.4, 1.0, 1.08, 2.34, Models._th(1), Models._w_rm(), 0.0, 0.3, 0.05)
+	b.cyl(0.012, 0.03, 0.14, 1.0, 1.56, 2.34, post.darkened(0.2), MB.WOOD, 5)
+	for x: float in [0.5, 1.5]:   # benches along both sides
+		b.box(0.2, 0.03, 0.74, x, 0.38, 2.22, Color(0.62, 0.47, 0.3), MB.WOOD)
+		for z: float in [1.92, 2.52]:
+			b.box(0.16, 0.12, 0.04, x, 0.265, z, post, MB.WOOD)
+	# a lamp by the steps, a creel and two rods at the far rail
+	ModelsTown._pelita(b, 0.3, 0.0, 0.62, 0.9)
+	Props.basket(b, 1.5, 0.265, 2.82, Color(0.72, 0.79, 0.85))
+	for x: float in [0.44, 1.56]:
+		Models._w_bar(b, Vector3(x, 0.27, 2.86), Vector3(x + (0.1 if x < 1.0 else -0.1), 1.0, 3.15), 0.006, BAMBOO.darkened(0.2), 4, 0.003, MB.COL)
+	if lvl >= 2:   # lanterns under the eaves, pots of flowers at the steps
+		for x: float in [0.44, 1.56]:
+			for z: float in [1.9, 2.78]:
+				_lantern(b, x, 1.0, z)
+		for x: float in [0.56, 1.44]:
+			ModelsTown._pot(b, x, 0.0, 0.62, 0.8, Color(0.3, 0.45, 0.62))
+	if lvl >= 3:   # a string of lanterns all the way down the deck, and a bench on the sand
+		for x: float in [0.3, 1.7]:
+			Models._w_bar(b, Vector3(x, 0.65, 0.96), Vector3(x, 0.95, 0.96), 0.012, post)
+			Models._w_bar(b, Vector3(x, 0.94, 0.96), Vector3(x + (0.06 if x < 1.0 else -0.06), 1.0, 1.82), 0.003, Color(0.2, 0.2, 0.2), 3, -1.0, MB.COL)
+			for k in 3:
+				_lantern(b, x + (0.015 if x < 1.0 else -0.015) * (k + 1), 0.95 + 0.012 * k, 1.14 + k * 0.22, [Color(0.92, 0.3, 0.16), Color(0.95, 0.75, 0.25)][k % 2])
+		ModelsTown._bench(b, 1.56, 0.0, 0.4, 0.5, 0.18, 0.16)
+
+## Seaside grill, 2 x 2 on the shore with its deck out over the water (+z). The charcoal grill and its smoke-black
+## roof stand on the sand; the guests sit on mats round low tables out on the deck, under strings of lanterns.
+# people: the cook behind the grill at z 0.42 faces +z; the tables are GRILL_TABLES, four mats round each.
+static func ikan_bakar(b: MB, lvl: int) -> void:
+	var wood := Color(0.46, 0.32, 0.2)
+	b.quad(1.92, 0.95, 1.0, 0.01, 0.5, Color(0.86, 0.78, 0.56))
+	_deck(b, 0.12, 1.88, 0.92, 2.95)
+	# the stall: four posts and a lean-to roof over the grill
+	for x: float in [0.3, 1.7]:
+		b.cyl(0.026, 0.03, 0.98, x, 0.0, 0.14, wood.darkened(0.2), MB.WOOD, 6)
+		b.cyl(0.026, 0.03, 0.82, x, 0.0, 0.84, wood.darkened(0.2), MB.WOOD, 6)
+	b.box(1.66, 0.03, 0.9, 1.0, 0.86, 0.5, Models._th(1), MB.THATCH, Vector3(0.22, 0, 0))
+	# the grill: a long trough of coals on legs, fish in split-bamboo clamps over it
+	b.box(1.0, 0.07, 0.24, 1.0, 0.36, 0.64, Color(0.2, 0.19, 0.19), MB.COL)
+	b.box(0.92, 0.012, 0.18, 1.0, 0.425, 0.64, Color(0.95, 0.42, 0.12), MB.GLOW)
+	for x: float in [0.55, 1.45]:
+		for z: float in [0.55, 0.73]:
+			b.cyl(0.014, 0.014, 0.36, x, 0.0, z, Color(0.22, 0.2, 0.2), MB.COL, 4)
+	for k in 5:
+		Models._w_fish(b, 0.64 + k * 0.18, 0.455, 0.64, 0.15, [Color(0.78, 0.6, 0.38), Color(0.62, 0.44, 0.26), Color(0.84, 0.7, 0.48)][k % 3], true)
+	# the working table beside it: a board, limes and chillies, a bowl of sambal, a stack of banana leaves
+	b.box(0.5, 0.3, 0.3, 0.52, 0.0, 0.3, wood, MB.WOOD)
+	b.box(0.3, 0.012, 0.2, 0.46, 0.3, 0.3, Color(0.3, 0.55, 0.22), MB.COL)
+	b.cyl(0.045, 0.03, 0.03, 0.66, 0.3, 0.26, Color(0.7, 0.16, 0.1), MB.COL, 7)
+	Props.basket(b, 1.5, 0.0, 0.26, Color(0.72, 0.79, 0.85))
+	Props.tempayan(b, 1.76, 0.0, 0.5)
+	# low tables on the deck, a mat on each of four sides, a plate of fish and cups
+	for t: Vector2 in GRILL_TABLES:
+		b.cyl(0.2, 0.2, 0.02, t.x, 0.365, t.y, wood.lightened(0.12), MB.WOOD, 10)
+		b.cyl(0.03, 0.04, 0.1, t.x, 0.265, t.y, wood.darkened(0.15), MB.WOOD, 6)
+		b.cyl(0.09, 0.07, 0.01, t.x, 0.386, t.y, Color(0.3, 0.55, 0.22), MB.COL, 8)
+		Models._w_fish(b, t.x, 0.4, t.y, 0.13, Color(0.74, 0.55, 0.34), true)
+		for a: float in [0.0, PI * 0.5, PI, -PI * 0.5]:
+			b.box(0.2, 0.008, 0.2, t.x + sin(a) * 0.3, 0.266, t.y + cos(a) * 0.3, [Color(0.82, 0.7, 0.42), Color(0.7, 0.3, 0.24)][int(absf(a) > 1.0)], MB.PANDAN)
+	# lanterns on a line down both sides of the deck: more of them at each level
+	for x: float in [0.14, 1.86]:
+		Models._w_bar(b, Vector3(x, 0.65, 1.04), Vector3(x, 0.98, 1.04), 0.012, wood.darkened(0.2))
+		Models._w_bar(b, Vector3(x, 0.65, 2.86), Vector3(x, 0.98, 2.86), 0.012, wood.darkened(0.2))
+		Models._w_bar(b, Vector3(x, 0.97, 1.04), Vector3(x, 0.97, 2.86), 0.003, Color(0.2, 0.2, 0.2), 3, -1.0, MB.COL)
+		for k in 2 + lvl * 2:
+			_lantern(b, x, 0.97, 1.2 + k * 1.5 / (1.0 + lvl * 2.0), [Color(0.92, 0.3, 0.16), Color(0.95, 0.75, 0.25), Color(0.3, 0.6, 0.55)][k % 3])
+	if lvl >= 2:   # a signboard of a fish, and a line across the front
+		Models._w_fish(b, 1.0, 1.02, 0.96, 0.3, Color(0.9, 0.72, 0.3))
+	if lvl >= 3:
+		for k in 5:
+			_lantern(b, 0.4 + k * 0.3, 0.84, 0.96, [Color(0.95, 0.75, 0.25), Color(0.92, 0.3, 0.16)][k % 2])

@@ -3213,6 +3213,22 @@ func _spots(b: Game.Bld) -> Array:
 			else:
 				l.append([1.4, 1.35, 0.0, PI, "", "drink"])
 			l.append([1.55, 1.9, 0.0, PI, "", "drink"])
+		"wakaf":   # seaside pavilion: the benches under the roof, the rail, and two with a line in the water
+			var top: float = ModelsPlay.DECK
+			for z: float in [2.02, 2.42]:
+				l.append([0.5, z, top, PI * 0.5, "stool", "shore"])
+				l.append([1.5, z, top, -PI * 0.5, "stool", "shore"])
+			l.append([0.78, 2.8, top, 0.0, "", "angle"])
+			l.append([1.22, 2.8, top, 0.0, "", "angle"])
+			l.append([0.42, 1.45, top, -PI * 0.5, "", "shore"])
+			l.append([1.58, 1.45, top, PI * 0.5, "", "shore"])
+			if lv >= 2:
+				l.append([1.0, 2.22, top, 0.0, "", "shore"])
+		"ikan_bakar":   # seaside grill: mats round the low tables out on the deck
+			var top: float = ModelsPlay.DECK
+			for t: Vector2 in ModelsPlay.GRILL_TABLES:
+				for a: float in [0.0, PI * 0.5, PI, -PI * 0.5]:
+					l.append([t.x + sin(a) * 0.3, t.y + cos(a) * 0.3, top, a + PI, "floor", "eat"])
 		"kedai_tuak":   # tavern: stools round the tables
 			for t: Vector2 in ModelsTavern.tables(lv):
 				for a: float in ModelsTavern.ROUND[lv - 1]:
@@ -3470,6 +3486,8 @@ func _go_out(u: Unit) -> bool:
 			"lihing": w = (2.0 if float(g.res["tuak"]) + g.stock_of(b, "tuak") >= 1.0 else 0.3) if c["tuak"] else 0.0
 			"kedai_tuak": w = 4.0 if c["tuak"] and b.manned > 0 and g.stock_of(b, "tuak") >= 1.0 else 0.0   # tavern
 			"taman": w = 0.8
+			"wakaf": w = 1.8 if g.sky.raining == false else 0.3   # the sea breeze of an evening
+			"ikan_bakar": w = 3.4 if b.manned > 0 and float(g.res["ikan"]) >= 1.0 else 0.0
 			_: w = 2.5 if D.B[b.id].get("faith", "") == u.comm else 0.0   # one's own place of worship
 		if w <= 0.0:
 			continue
@@ -3587,6 +3605,8 @@ func _at_place(u: Unit, dt: float) -> void:
 		"eat": u.anim = "eat" if u.got != "" and beat % 4 != 3 else chat
 		"shop": u.anim = ["point", "haggle", "talk", "haggle"][beat % 4]
 		"browse": u.anim = ["idle", "talk", "look_up", "laugh", "listen"][beat % 5]
+		"shore": u.anim = ["idle", "look_up", chat, "idle", "wave", chat][beat % 6]
+		"angle": u.anim = "fish" if beat % 5 != 4 else "wipe_brow"
 		"drink": u.anim = ("tuak_toast" if beat % 3 == 0 else "drink") if u.got != "" and beat % 3 != 2 else chat
 		"square" when u.song: u.anim = Life.TUNE[u.comm]
 		"square": u.anim = ["dance_free", "clap", "watch", "dance_free"][beat % 4] if u.place < 6 and music(b) else "drink" if u.got != "" and beat % 4 == 0 else (chat if beat % 7 != 6 else "clap")
@@ -3756,7 +3776,7 @@ func _up_late(u: Unit, on: bool) -> bool:
 		return g.on_shift(u.visit) or u.state == "ev_at"   # at the table until they are told it is closing time
 	return _owl(u) and _late_place(u) != null
 
-const LATE := ["kedai_tuak", "warung"]   # where the lamps stay lit after bedtime
+const LATE := ["kedai_tuak", "warung", "ikan_bakar"]   # where the lamps stay lit after bedtime
 
 ## Is it this villager's turn to stay up tonight? One in D.OWLS each night, in turn; not twice in one night, and
 ## not after a cup in the evening.
@@ -3770,6 +3790,8 @@ func _late_wish(u: Unit, b: Game.Bld) -> float:
 		return 0.0
 	if b.id == "kedai_tuak":   # (whoever has had their cups for the day goes for supper instead)
 		return 4.0 if D.COMM_INFO[u.comm]["tuak"] and u.tipsy < D.CUPS_MAX and g.stock_of(b, "tuak") >= 1.0 else 0.0
+	if b.id == "ikan_bakar":
+		return 3.0 if float(g.res["ikan"]) >= 1.0 else 0.0
 	return 3.0 if g.stock_of(b, "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0 else 0.0
 
 ## A place open late with a seat free that this villager has not been to today, or null.

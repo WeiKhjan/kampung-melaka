@@ -1296,6 +1296,76 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=shore: the seaside pavilion fills of an evening (benches, the rail, a line in the water) and the seaside
+## grill feeds its guests from the stores of fish, into the night (run with --placed=wakaf,ikan_bakar).
+static func check_shore(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	var wk := g.find("wakaf")
+	var gr := g.find("ikan_bakar")
+	if wk == null or gr == null:
+		print("SHORE wrong: the two seaside places were not placed")
+		return
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	for b: Game.Bld in [wk, gr]:
+		var dir := g.terrain.near_water(b.i, b.j, b.w(), b.d())
+		var wet := 0
+		for s: Array in g.agents._spots(b):
+			var p: Vector2 = g.agents._world(b, s[0], s[1])
+			if g.terrain.tile(floori(p.x), floori(p.y)) == Terrain.WATER:
+				wet += 1
+		print("SHORE %s at %d,%d, water toward %s, %d places for guests, %d of them out over the water, cook %d" % [b.id, b.i, b.j, dir, g.agents._spots(b).size(), wet, b.workers])
+		if dir == Vector2i.ZERO or wet == 0:
+			bad += 1
+	g.res["ikan"] = 60.0
+	var fish0: float = g.res["ikan"]
+	var gold0: float = g.res["emas"]
+	g.sky.t = 0.56
+	g.sky.speed = 1.0
+	Engine.time_scale = 4.0
+	var most := {"wakaf": 0, "ikan_bakar": 0}
+	var late := 0
+	var anims := {}
+	var cook := 0.0
+	var who := {}
+	var w := 0.0
+	while w < 300.0 and (g.sky.t > 0.5 and g.sky.t < 0.86):
+		var dt: float = await _frame(m)
+		w += dt
+		var n := {"wakaf": 0, "ikan_bakar": 0}
+		for u in g.agents.folk:
+			if u.state == "ev_at" and u.visit != null and n.has(u.visit.id):
+				n[u.visit.id] += 1
+				who[u] = true
+				anims[u.visit.id + ":" + u.anim] = true
+			if u.work == gr and u.pos.distance_to(g.agents._world(gr, 1.0, 0.42)) < 0.8:
+				cook += dt
+		for k: String in n:
+			most[k] = maxi(most[k], n[k])
+		if g.phase() == "sleep":
+			late = maxi(late, n["ikan_bakar"])
+	Engine.time_scale = 1.0
+	var eaten: float = fish0 - float(g.res["ikan"])
+	var names: Array = anims.keys()
+	names.sort()
+	print("SHORE evening to t=%.2f: up to %d at the pavilion, up to %d at the grill (%d still there after bedtime), %d different guests; cook at the grill %.0f s; grill took %.0f gold today" % [g.sky.t, most["wakaf"], most["ikan_bakar"], late, who.size(), cook, gr.sold])
+	print("SHORE seen: " + ", ".join(names))
+	if most["wakaf"] < 2 or most["ikan_bakar"] < 2 or late < 1 or gr.sold < D.GRILL_PRICE * 2.0 or cook < 20.0:
+		bad += 1
+	if not anims.has("wakaf:fish") or not anims.has("ikan_bakar:eat"):
+		print("bad: nobody fished from the pavilion, or nobody ate at the grill")
+		bad += 1
+	# with no fish in the stores the grill says so and nobody is charged
+	g.res["ikan"] = 0.0
+	var sold: float = gr.sold
+	var got := g.serve(gr, "melayu", gr.center())
+	if got != "" or gr.sold != sold:
+		print("bad: a fish was served from empty stores")
+		bad += 1
+	print("SHORE all well" if bad == 0 else "SHORE %d wrong" % bad)
+
 ## --check=market: gold buys goods, goods sell for gold, goods swap for goods; never at a profit, never past what
 ## the stores hold, and not without a trader (run with --placed=tukar).
 static func check_market(m: Node) -> void:

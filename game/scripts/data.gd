@@ -59,7 +59,7 @@ const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["kedai_tuak", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
 
 const B := {
 	"istana": {"w": 4, "d": 4, "cat": "core", "max": 5, "unique": true, "cost": {}},
@@ -110,6 +110,8 @@ const B := {
 	"balai": {"w": 4, "d": 4, "cat": "town", "cost": {"kayu": 300, "padi": 100, "emas": 250}, "unlock": 3, "unique": true, "seri": 5, "serve": {"fun": [0, 20, 30, 40]}},
 	"pasar": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 160, "emas": 120}, "unlock": 4, "unique": true, "workers": 2, "sell": {"makanan": 1, "tuak": 1, "cili": 1, "ikan": 1, "rempah": 1}, "shift": [0.42, 0.62], "serve": {"fun": [0, 20, 30, 45]}, "door": [0.51, 3.45]},
 	#   pour    a drink it serves by the cup from its own jars, in the evening and into the night, to the communities that drink
+	"wakaf": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "emas": 30}, "unlock": 2, "water": true, "seri": 4, "serve": {"fun": [0, 6, 9, 12]}, "lim": [0, 1]},   # seaside pavilion
+	"ikan_bakar": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 70, "emas": 40}, "unlock": 2, "workers": 1, "water": true, "grill": {"ikan": 1}, "shift": [0.45, LATE_SHUT], "serve": {"fun": [0, 8, 12, 16]}, "lim": [0, 1]},   # seaside grill
 	"kedai_tuak": {"w": 3, "d": 2, "cat": "town", "cost": {"kayu": 80, "emas": 50}, "unlock": 2, "workers": 1, "pour": {"tuak": 10}, "shift": [0.5, LATE_SHUT], "serve": {"fun": [0, 8, 12, 18]}, "lim": [-1, 1]},   # tavern
 	"hospital": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 200, "emas": 150}, "unlock": 4, "unique": true, "workers": 2, "keep": {"ubat": 12}, "serve": {"health": [0, 25, 45, 75]}},
 	"masjid": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 140, "emas": 60}, "unlock": 2, "unique": true, "faith": "melayu", "comm": "melayu", "seri": 3},
@@ -166,7 +168,7 @@ const GRAVES := ["kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_i
 const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
 # (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
 const ORDER := ["rumah", "jalan", "balak", "semaian", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "tukar", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
-	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "tabib", "sekolah", "balai", "pasar", "hospital",
+	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "wakaf", "ikan_bakar", "tabib", "sekolah", "balai", "pasar", "hospital",
 	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina",
 	"pagar", "gate", "laluan", "bunga", "pokok", "pasu", "kebun_mini", "kolam", "kolam_teratai", "pokok_hujan", "lampu",
 	"bangku", "tiang_panji", "unggun", "wau", "congkak", "sangkar_merbok", "rumah_merpati", "papan_tanda", "gerai", "kereta_lembu", "perahu",
@@ -292,6 +294,7 @@ const KERIS_ATK := 0.25     # a warrior with a keris hits this much harder
 # ---- shops and carriers ----
 const CARRY := 24.0         # the most a villager carries when fetching ingredients
 const WARUNG_PRICE := 2.0   # gold a guest pays for a meal at the warung
+const GRILL_PRICE := 3.0    # seaside grill: gold a guest pays for a grilled fish (one fish from the stores)
 const CUP_PRICE := 3.0      # tavern: gold a guest pays for a cup of rice wine (one unit of tuak)
 const CUPS_MAX := 2         # tavern: cups one guest drinks in an evening
 const WATER_JAR := 2.0      # tavern: a workshop's water jar holds this many times the usual store of an ingredient, so that few trips go for water

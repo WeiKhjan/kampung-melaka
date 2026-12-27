@@ -1500,6 +1500,8 @@ func idle_reason(b: Bld) -> String:
 		return "no_input"
 	if def.has("pour") and not missing(b).is_empty():
 		return "no_input"   # tavern: the jars are empty
+	if def.has("grill") and float(res["ikan"]) < 1.0:
+		return "no_fish"
 	if def.has("enough") and b.prog <= 0.0 and float(res[r]) >= float(def["enough"]):
 		var ch := find("chetti")
 		if ch == null or ch.workers <= 0 or not (D.B["chetti"]["sell"] as Dictionary).has(r):
@@ -2709,6 +2711,10 @@ func serve(b: Bld, c: String, at: Vector3) -> String:
 		if drinks and b.staffed() and stock_take(b, "tuak", 1.0) >= 1.0:
 			got = "tuak"
 			gold = D.CUP_PRICE
+	elif def.has("grill"):   # seaside grill: a fish from the stores, over the coals
+		if b.staffed() and _take_store("ikan"):
+			got = "ikan"
+			gold = D.GRILL_PRICE
 	elif def.has("sell") and not def.get("abroad", false):
 		if b.staffed():
 			var pool: Array[String] = []
@@ -2786,6 +2792,7 @@ func status_row(b: Bld) -> Dictionary:
 	match b.idle_reason:
 		"no_worker": return _row("idle", L.t("st_no_worker"), "bad", "w_zero")
 		"no_tree": return _row("tree", L.t("st_no_tree"), "bad", "no_tree")
+		"no_fish": return _row("ikan", L.t("st_no_fish"), "bad", "tip_no_fish")
 		"store_full": return _row("box", L.t("st_store_full"), "bad", "store_full_w")
 		"stock_full": return _row("box", L.t("st_stock_full"), "warn", "stock_full")
 		"asleep": return _row("sleep", L.t("st_asleep"), "", "w_asleep")
@@ -2864,7 +2871,7 @@ func info_rows(b: Bld) -> Array:
 		var abroad: bool = def.get("abroad", false)
 		for k: String in def["sell"]:
 			out.append(_row(k, "×%d" % int(stock_of(b, k)), "", "tip_sell_abroad" if abroad else "tip_sell"))
-	if int(b.sold) > 0 and (b.id == "warung" or def.has("pour") or (def.has("sell") and not def.get("abroad", false))):
+	if int(b.sold) > 0 and (b.id == "warung" or def.has("pour") or def.has("grill") or (def.has("sell") and not def.get("abroad", false))):
 		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_sold"))
 	# services: how many villagers this building looks after, and how many of the villagers are covered in all
 	for n: String in def.get("serve", {}):
