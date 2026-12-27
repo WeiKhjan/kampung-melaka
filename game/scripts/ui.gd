@@ -2611,21 +2611,30 @@ var _cloud_typed := ""
 func open_cloud() -> void:
 	var c: Cloud = main.cloud
 	_open("cloud", L.t("cloud"), "save")
-	var note := lbl(L.t("cloud_tip"), F_S, TEAK, true)
+	var note := lbl(L.t("cloud_tip" if c.code != "" else "cloud_first"), F_S, TEAK, true)
 	sheet_body.add_child(note)
-	var top := hbox(GAP)
-	sheet_body.add_child(top)
-	if c.code != "":
+	var state := lbl("", F_S, JADE, true)
+	if c.code != "":   # the code, large, with a button that copies it
+		var mine := hbox(GAP)
+		sheet_body.add_child(mine)
 		var code := lbl(Cloud.pretty(c.code), 30, MAROON)
 		code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(code)
-	else:
-		var sp := Control.new()
-		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(sp)
-	var state := lbl("", F_S, JADE, true)
-	var sb := ibtn("save", func() -> void: pass, 2, L.t("cloud_save"))
+		mine.add_child(code)
+		var cb: Array = [null]
+		var copy := ibtn("book", func() -> void:
+			var text := Cloud.pretty(c.code)
+			DisplayServer.clipboard_set(text)
+			if OS.has_feature("web"):
+				JavaScriptBridge.eval("if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText('%s');" % text, true)
+			bubble(L.t("cloud_copied"), cb[0]), 1, L.t("cloud_copy"))
+		cb[0] = copy
+		mine.add_child(copy)
+	var top := hbox(GAP)
+	sheet_body.add_child(top)
+	var sb := ibtn("save", func() -> void: pass, 2, L.t("cloud_again" if c.code != "" else "cloud_get"))
 	top.add_child(sb)
+	state.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(state)
 	sb.pressed.connect(func() -> void:
 		if c.busy:
 			return
@@ -2640,7 +2649,6 @@ func open_cloud() -> void:
 			open_cloud()
 		else:
 			state.text = L.t("cloud_slow" if r[2] == "slow_down" else "cloud_fail"))
-	sheet_body.add_child(state)
 	# load by code
 	_cloud_typed = ""
 	var typed := lbl("____-____-____", 26, INK)
@@ -2667,6 +2675,25 @@ func open_cloud() -> void:
 	acts.add_child(ibtn("back", func() -> void:
 		_cloud_typed = _cloud_typed.substr(0, maxi(0, _cloud_typed.length() - 1))
 		show.call(), 1))
+	var pb: Array = [null]
+	var paste := ibtn("book", func() -> void:   # a code copied on another phone or sent in a message
+		var got := DisplayServer.clipboard_get()
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("window._kmPaste=''; if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function(t){window._kmPaste=t;}).catch(function(){});", true)
+			await get_tree().create_timer(0.5).timeout
+			var js = JavaScriptBridge.eval("window._kmPaste || ''", true)
+			if js != null and str(js) != "":
+				got = str(js)
+		if not is_instance_valid(typed):
+			return
+		var t := Cloud.tidy(got)
+		if t.length() == 12:
+			_cloud_typed = t
+			show.call()
+		else:
+			bubble(L.t("cloud_nopaste"), pb[0]), 1, L.t("cloud_paste"))
+	pb[0] = paste
+	acts.add_child(paste)
 	var warn := lbl(L.t("cloud_replace"), F_S, TEAK, true)
 	warn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	acts.add_child(warn)

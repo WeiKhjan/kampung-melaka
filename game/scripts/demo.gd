@@ -202,6 +202,10 @@ static func open(m: Node, what: String) -> void:
 			"heroes": ui.open_heroes()
 			"trade": ui.open_trade()
 			"settings": ui.open_settings()
+			"cloud": ui.open_cloud()   # (with --cloud=<server>)
+			"cloud_code":   # as it looks once the server has handed out a code
+				m.cloud.code = "KMPG7H2QXR4T"
+				ui.open_cloud()
 			"log":   # the record for bug reports, after a pretended trip to another app and back
 				ui.main._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 				ui.main._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
