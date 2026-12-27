@@ -60,7 +60,7 @@ const B := {
 	"kedai": {"w": 2, "d": 3, "cat": "trade", "cost": {"kayu": 150, "emas": 120}, "unlock": 3, "workers": 2, "cycle": 18.0, "in": {"rempah": 5, "padi": 5, "air": 1}, "out": {"emas": 32}, "job": "nyonya", "comm": "cina", "lim": [-1, 1]},
 	"pelabuhan": {"w": 3, "d": 3, "cat": "trade", "cost": {"kayu": 250, "emas": 150}, "unlock": 3, "unique": true, "water": true, "sea": true},
 	"gelanggang": {"w": 3, "d": 3, "cat": "guard", "cost": {"kayu": 120, "padi": 80, "emas": 50}, "unlock": 2, "unique": true, "troops": [0, 3, 5, 8]},
-	"menara": {"w": 1, "d": 1, "cat": "guard", "cost": {"kayu": 60, "emas": 20}, "unlock": 2, "lim": [0, 1]},
+	"menara": {"w": 1, "d": 1, "cat": "guard", "cost": {"kayu": 60, "emas": 20}, "unlock": 2, "lim": [0, 1], "workers": 1, "shift": [SLEEP_AT, WAKE_AT], "watch": true},   # its guards keep the night watch
 	"pelita": {"w": 1, "d": 1, "cat": "decor", "cost": {"kayu": 5, "emas": 5}, "unlock": 1, "seri": 2, "lim": [4, 4]},
 	"kelapa": {"w": 1, "d": 1, "cat": "decor", "cost": {"emas": 8}, "unlock": 1, "seri": 2, "lim": [4, 4]},
 	"taman": {"w": 2, "d": 2, "cat": "decor", "cost": {"emas": 40}, "unlock": 2, "seri": 6, "serve": {"fun": [0, 6, 9, 12]}, "lim": [0, 1]},

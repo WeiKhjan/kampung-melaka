@@ -3,6 +3,12 @@ extends RefCounted
 ## Made by --audit=1 (see Review.audit): where a beat of a working routine really takes place at one level of a building, when the place
 ## in Life.WORK is taken, blocked or out of sight there. "<id>@<level>/<worker>/<beat>": (x, height, z); /g<n>: a guest, /keeper: the leader.
 const AT := {
+	"menara@1/0/0": Vector3(0.42, 1.515, 0.56),
+	"menara@2/0/0": Vector3(0.42, 1.515, 0.56),
+	"menara@2/1/0": Vector3(0.60, 1.515, 0.42),
+	"menara@3/0/0": Vector3(0.42, 1.515, 0.56),
+	"menara@3/1/0": Vector3(0.60, 1.515, 0.42),
+	"menara@3/2/0": Vector3(0.58, 1.515, 0.60),
 	"balak@1/0/0": Vector3(1.00, 0.012, 1.80),
 	"balak@1/0/2": Vector3(1.40, 0.012, 1.75),
 	"balak@1/1/0": Vector3(1.80, 0.000, 1.85),

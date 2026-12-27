@@ -2515,7 +2515,7 @@ func _towers(dt: float) -> void:
 	if foes.is_empty():
 		return
 	for b in g.blds:
-		if b.id != "menara":
+		if b.id != "menara" or b.workers <= 0 or not g.on_shift(b):   # arrows need a guard on the tower
 			continue
 		b.cd -= dt
 		if b.cd > 0.0:
@@ -2527,6 +2527,25 @@ func _towers(dt: float) -> void:
 				_shoot(c, f, 5.0 + 4.0 * b.lvl, null)
 				(shots[shots.size() - 1] as Dictionary)["from"] = Vector3(c.x, 1.6, c.y)
 				break
+
+## First light: tigers slink back to the jungle and raiders run for their boat. True if anybody was still here.
+func dawn() -> bool:
+	var any := false
+	if not raid.is_empty() and not raid["spawned"]:   # still at sea: they turn back
+		raid = {}
+		if raid_boat != null:
+			raid_boat.queue_free()
+			raid_boat = null
+		any = true
+	for u in foes:
+		if u.dead or u.state == "leave" or not (u.role == "tiger" or u.role == "lanun"):
+			continue
+		u.state = "leave"
+		u.speed *= 1.25
+		u.foe = null
+		go(u, u.origin)
+		any = true
+	return any
 
 func rally(f: Unit) -> bool:
 	if _defenders().is_empty():

@@ -1293,6 +1293,8 @@ func idle_reason(b: Bld) -> String:
 	if r != "" and def.has("cycle") and stock_of(b) >= stock_cap(b) - 0.01:
 		return "store_full" if (r != "emas" and float(res[r]) >= cap - 0.5) else "stock_full"
 	if not on_shift(b):
+		if def.get("watch", false):
+			return ""   # the night watch rests by day
 		if phase() == "work":
 			return "closed"   # a warung or bazaar by day: it opens later
 		return "asleep" if phase() == "sleep" else "evening"
@@ -1639,6 +1641,8 @@ func _process(dt: float) -> void:
 func _step(dt: float) -> void:
 	var night := sky.is_night()
 	if was_night and not night:
+		if agents.dawn():   # whoever came in the night is gone with it
+			toast.emit(L.t("dawn_gone"), 0)
 		day += 1
 		_new_day()
 		changed.emit()
@@ -1769,10 +1773,10 @@ func _step(dt: float) -> void:
 			agents.spawn_tiger()
 			toast.emit(L.t("tiger_warn"), 1)
 			alert.emit(true)
-	if istana_lvl() >= 3 and not calm():
+	if istana_lvl() >= 3 and not calm():   # pirates land under cover of night only (the owner's rule)
 		raid_cd -= dt
-		if raid_cd <= 0.0 and not agents.has_foe():
-			raid_cd = randf_range(240.0, 380.0)
+		if raid_cd <= 0.0 and raid_hour() and not agents.has_foe():
+			raid_cd = randf_range(420.0, 900.0)
 			agents.spawn_raid(1 + istana_lvl())
 			toast.emit(L.t("raid_warn"), 1)
 			alert.emit(true)
@@ -1848,6 +1852,10 @@ func quest_def() -> Array:
 ## silat ground stands. (The peaceful setting keeps them away for good.)
 func guarded() -> bool:
 	return find("menara") != null or find("gelanggang") != null
+
+## The hours in which raiders set out: from bedtime, and early enough to be gone again by first light.
+func raid_hour() -> bool:
+	return sky.t >= D.SLEEP_AT and sky.t < D.WAKE_AT - 0.1
 
 func calm() -> bool:
 	return peace or not guarded()
@@ -2241,7 +2249,7 @@ func ubat() -> float:
 func defence() -> float:
 	var n := float(troops) + D.KERIS_ATK * armed
 	for b in blds:
-		if b.id == "menara":
+		if b.id == "menara" and b.workers > 0:   # a tower with nobody on it guards nothing
 			n += 0.5 + 0.5 * b.lvl
 	for h: String in ["awang", "laksamana"]:
 		if hero_lvl(h) > 0:

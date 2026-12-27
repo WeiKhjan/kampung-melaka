@@ -145,6 +145,11 @@ const WORK := {
 		["wash 12 0.92,0.92 f45", "sweep 8 f60", "idle 3"],
 		["talk 6 0.92,0.4 f45", "wipe_brow 3.6", "idle 4"],
 	],
+	"menara": [   # the night watch, up on the lookout
+		["idle 7 0.42,0.56 f45", "look_up 4 f45", "point 3 f100", "idle 6 f135", "wave 3 f-45", "idle 8 f-135"],
+		["idle 8 0.6,0.42 f-45", "point 3 f-100", "idle 6 f-135", "look_up 4 f45"],
+		["idle 6 0.58,0.6 f135", "idle 8 f45", "look_up 4 f100"],
+	],
 	"kedai_tuak": [
 		["tarik 9.6 2.4,0.62 f10", "serve 7 1.1,1.08 f50 need=@guest prop2=none", "talk 4.8 f60 need=@guest", "talk 4.8 2.4,0.62 f30", "serve 7 2.0,1.12 f-60 need=@guest prop2=none", "laugh 2.4 f40 need=@guest", "polish 7 2.4,0.62 f20"],
 		["serve 7 2.0,1.55 f90 need=@guest prop2=none", "wave 3.2 f45", "serve 7 1.0,1.5 f-90 need=@guest prop2=none", "sweep 6.4 1.98,1.86 f60", "talk 4.8 f45"],

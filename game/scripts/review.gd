@@ -686,6 +686,113 @@ static func check_hands(m: Node) -> void:
 ## --check=tavern: two evenings and nights of a town (use --demo=city --t=0.45 --speed=20): who sits in the tavern, who keeps it, who
 ## walks home swaying, who is still out after bedtime; and what happens when somebody of a community that abstains is sent there
 ## all the same. Prints "bad" lines for anything that should not be.
+## --check=watch (with --demo=city): the night watch. Guards are up on the tower at night and off it by day, the
+## tower shoots only with a guard on it, raiders set out only at night and whoever is still here at dawn leaves.
+static func check_watch(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var tw: Game.Bld = g.find("menara")
+	var bad := 0
+	if tw == null:
+		print("WATCH no tower in this town")
+		return
+	var c := Vector2(tw.i + 0.5, tw.j + 0.5)
+	var crew := func() -> Array:
+		var l: Array = []
+		for u: Agents.Unit in a.folk:
+			if u.work == tw:
+				l.append(u)
+		return l
+	var run := func(secs: float) -> void:
+		var left := secs
+		while left > 0.0:
+			await m.get_tree().process_frame
+			left -= m.get_process_delta_time()
+	g.sky.speed = 1.0
+	Engine.time_scale = 6.0
+	# 1. by day nobody is up there
+	g.sky.t = 0.2
+	await run.call(40.0)
+	var up := 0
+	for u: Agents.Unit in crew.call():
+		if u.pos.distance_to(c) < 0.7 and u.lift > 1.0:
+			up += 1
+	print("WATCH day: %d of %d guards on the tower (want 0), marker '%s'" % [up, tw.workers, g.idle_reason(tw)])
+	if up > 0 or g.idle_reason(tw) != "":
+		bad += 1
+	# 2. no raid sets out by day
+	g.raid_cd = 0.0
+	await run.call(20.0)
+	print("WATCH day raid: raid %s foes %d (want none)" % [not a.raid.is_empty(), a.foes.size()])
+	if not a.raid.is_empty() or a.has_foe():
+		bad += 1
+	# 3. at night they are at their posts
+	g.raid_cd = 9999.0
+	g.sky.t = 0.6
+	await run.call(120.0)
+	up = 0
+	for u: Agents.Unit in crew.call():
+		print("   guard %s at %.2f from the tower, height %.2f, %s / %s" % [a.name_of(u), u.pos.distance_to(c), u.lift, u.state, u.anim])
+		if u.pos.distance_to(c) < 0.7 and u.lift > 1.0:
+			up += 1
+	print("WATCH night t=%.2f: %d of %d guards on the tower" % [g.sky.t, up, tw.workers])
+	if up < tw.workers:
+		bad += 1
+	# 4. a manned tower shoots, an empty one does not
+	var shot := func(secs: float) -> int:
+		var n := 0
+		var left := secs
+		a.spawn_tiger()
+		var f: Agents.Unit = a.foes[a.foes.size() - 1]
+		f.hp = 9999.0
+		f.hp_max = f.hp
+		var was: float = tw.cd
+		while left > 0.0:
+			await m.get_tree().process_frame
+			left -= m.get_process_delta_time()
+			if not a.foes.has(f):
+				break
+			f.pos = c + Vector2(2.0, 2.0)
+			f.hp = 9999.0
+			if tw.cd > was + 0.5:
+				n += 1
+			was = tw.cd
+		if a.foes.has(f):
+			f.dead = true
+			a._vanish(f)
+			a.foes.erase(f)
+		return n
+	var with: int = await shot.call(12.0)
+	var had: int = tw.workers
+	while tw.workers > 0:
+		g.assign(tw, -1)
+	var def0: float = g.defence()
+	var without: int = await shot.call(12.0)
+	for k in had:
+		g.assign(tw, 1)
+	print("WATCH arrows: %d with guards, %d with none; defence %.1f with none, %.1f with guards" % [with, without, def0, g.defence()])
+	if with == 0 or without > 0 or g.defence() <= def0:
+		bad += 1
+	# 5. a raid at night; at first light whoever is left runs
+	g.sky.t = 0.72
+	a.spawn_raid(3)
+	var waited := 0.0
+	while a.foes.is_empty() and waited < 200.0:
+		await m.get_tree().process_frame
+		waited += m.get_process_delta_time()
+	var here := a.foes.size()
+	g.sky.t = 0.968
+	await run.call(12.0)
+	var staying := 0
+	for f: Agents.Unit in a.foes:
+		if f.state != "leave":
+			staying += 1
+	print("WATCH dawn t=%.2f: %d raiders ashore in the night, %d still attacking after first light (want 0), raid at sea: %s" % [g.sky.t, here, staying, not a.raid.is_empty() and not a.raid["spawned"]])
+	if staying > 0:
+		bad += 1
+	Engine.time_scale = 1.0
+	print("WATCH all well" if bad == 0 else "WATCH %d wrong" % bad)
+
 static func check_tavern(m: Node) -> void:
 	var g: Game = m.game
 	var a := g.agents

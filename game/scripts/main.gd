@@ -181,6 +181,10 @@ func _ready() -> void:
 			await Review.check_director(self)
 			get_tree().quit()
 			return
+		if arg("check") == "watch":
+			await Review.check_watch(self)
+			get_tree().quit()
+			return
 		if arg("check") == "tavern":
 			await Review.check_tavern(self)
 			get_tree().quit()

@@ -288,7 +288,7 @@ const T := {
 	"d_kedai": ["峇峇娘惹的店屋：把香料和稻米做成娘惹糕点和货品，换成金币。", "A Peranakan shophouse that turns spices and rice into Nyonya kuih and goods for gold.", "Rumah kedai Peranakan: rempah dan padi dijadikan kuih Nyonya dan barangan untuk emas."],
 	"d_pelabuhan": ["各国商船在此靠岸。把货物卖给大明宝船和古吉拉特商人。", "Trading ships from many lands dock here. Sell goods to Ming and Gujarati merchants.", "Kapal dagang dari pelbagai negeri berlabuh di sini."],
 	"d_gelanggang": ["训练马来武术武士（Pendekar），抵御老虎和海盗。", "Trains silat warriors (pendekar) to fight off tigers and pirates.", "Melatih pendekar silat untuk menentang harimau dan lanun."],
-	"d_menara": ["哨兵放箭，射击靠近的敌人。", "Sentries loose arrows at enemies who come near.", "Pengawal memanah musuh yang menghampiri."],
+	"d_menara": ["夜里派哨兵上塔守夜，向靠近的敌人放箭。没人值守就不放箭。", "Post guards for the night watch; they loose arrows at enemies who come near. An empty tower shoots nothing.", "Letak pengawal untuk berjaga malam; mereka memanah musuh yang menghampiri. Menara kosong tidak memanah."],
 	"d_jalan": ["村民在路上走得更快，也会优先走路。把工地和仓库连起来；也能铺在砍空的林地上。升级后每四格增加 1 点繁荣。", "Villagers walk faster on paths and prefer them. Link work sites to storage; paths can also be laid on cleared jungle. Upgraded paths add 1 Prosperity per four tiles.", "Penduduk berjalan lebih laju di atas jalan dan memilihnya. Sambungkan tempat kerja ke stor; boleh juga diturap di hutan yang ditebang. Jalan yang dinaik taraf menambah 1 Seri setiap empat petak."],
 	"d_pelita": ["入夜后点亮，增加繁荣。", "Lit at dusk. Adds prosperity.", "Dinyalakan waktu senja. Menambah seri."],
 	"d_kelapa": ["椰影婆娑，增加繁荣。", "Swaying palms. Adds prosperity.", "Pokok kelapa melambai. Menambah seri."],
@@ -701,6 +701,7 @@ const T := {
 	"site_undo": ["取消", "Cancel", "Batal"],
 	"tip_site": ["村民把材料搬来，就动手建造", "Villagers bring the materials, then build", "Penduduk mengangkut bahan, kemudian membina"],
 	"do_build": ["建造", "Building", "Membina"],
+	"dawn_gone": ["天亮了，来犯的退走了", "Daybreak: the attackers withdraw", "Fajar menyingsing: penyerang berundur"],
 	# --- diag stage ---
 	"log": ["记录", "Log", "Log"],
 	"copy": ["复制", "Copy", "Salin"],
