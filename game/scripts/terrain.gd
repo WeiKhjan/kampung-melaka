@@ -1181,6 +1181,14 @@ func _build_plants() -> void:
 					var ov := _open_view(x, z)
 					if ov > 0 and kname != "":
 						kname = "" if ov == 2 else "banana"
+					elif ov == 0 and li < 2 and not (kname in TIMBER) and _fellable.has(j * N + i):
+						# stand: what may be felled is a tree: a young one from the storey behind, among the shrubs of the edge
+						for q in 7:
+							var tree := _pick(_s["layers"][1], fmod(r + q * 0.37, 1.0))
+							if tree in TIMBER:
+								kname = tree
+								s *= 0.74 if li == 0 else 1.0
+								break
 					if kname != "":
 						put.call(kname, x + rng.randf_range(-0.3, 0.3), z + rng.randf_range(-0.3, 0.3), s)
 					for k in (2 if deep < 1.6 else (0 if dense else 1)):

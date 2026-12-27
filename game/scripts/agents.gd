@@ -700,7 +700,39 @@ func go(u: Unit, dest: Vector2, exact := false) -> void:
 		way.append_array(_fields(on[0], g.terrain.bend(on[0], on.slice(1))))
 		u.path = way
 		return
-	u.path = _fields(u.pos, g.terrain.bend(u.pos, u.path))
+	u.path = _straighter(u.pos, g.terrain.bend(u.pos, u.path))
+	u.path = _fields(u.pos, u.path)
+
+## The same way without its loops: going round one bush after another can lead back and forth, and the lane runs by the middle of
+## every tile. Cut across wherever a body fits through.
+func _straighter(from: Vector2, path: PackedVector2Array) -> PackedVector2Array:   # stand
+	var out := PackedVector2Array()
+	var at := from
+	var k := 0
+	while k < path.size():
+		var to := k
+		var ln := at.distance_to(path[k])
+		for q in range(k + 1, mini(k + 12, path.size())):
+			ln += path[q].distance_to(path[q - 1])
+			var d := at.distance_to(path[q])
+			# winding: anywhere one gets through; a corner at either end: over open ground only
+			if d < 3.6 and ((ln > d * 1.2 and _open_way(at, path[q], 0.08)) or (d < 2.6 and (k == 0 or q == path.size() - 1) and _open_way(at, path[q], 0.15))):
+				to = q
+		out.append(path[to])
+		at = path[to]
+		k = to + 1
+	return out
+
+func _open_way(a: Vector2, b: Vector2, body: float) -> bool:   # stand
+	var ln := a.distance_to(b)
+	for k in range(1, ceili(ln / 0.15)):
+		var p := a.lerp(b, k * 0.15 / ln)
+		var t := _tile(p)
+		if g.grid.is_point_solid(t) or g.terrain.bridge.has(t) or Terrain.water_dist(p.x, p.y) < 0.12 or not g.terrain.bars(p, body).is_empty():
+			return false
+		if body > 0.1 and not _room_at(p):
+			return false
+	return true
 
 ## Across the fields, but not through the huts and scarecrows that stand in them.
 func _fields(from: Vector2, path: PackedVector2Array) -> PackedVector2Array:   # stand
