@@ -71,6 +71,8 @@ const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gu
 # who loses a worker first when there are too few villagers (food producers last)
 const SHED := ["akademi", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
 
+# The buildings. What the player's villager can do at each comes from deeds.gd by itself; "kind" (one of Deeds.KINDS) says which sort of
+# place it is where the other keys do not tell, for instance "kind": "guide" for a tourist centre. See docs/ROLEPLAY.md.
 const B := {
 	"istana": {"w": 4, "d": 4, "cat": "core", "max": 5, "unique": true, "cost": {}},
 	"rumah": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 30}, "unlock": 1, "pop": [0, 4, 6, 9], "lim": [2, 3]},
@@ -123,8 +125,8 @@ const B := {
 	"balai": {"w": 4, "d": 4, "cat": "town", "cost": {"kayu": 300, "padi": 100, "emas": 250}, "unlock": 3, "unique": true, "seri": 5, "serve": {"fun": [0, 20, 30, 40]}},
 	"pasar": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 160, "emas": 120}, "unlock": 4, "unique": true, "workers": 2, "sell": {"makanan": 1, "tuak": 1, "cili": 1, "ikan": 1, "rempah": 1}, "shift": [0.42, 0.62], "serve": {"fun": [0, 20, 30, 45]}, "door": [0.51, 3.45]},
 	#   pour    a drink it serves by the cup from its own jars, in the evening and into the night, to the communities that drink
-	"wakaf": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "emas": 30}, "unlock": 2, "water": true, "seri": 4, "serve": {"fun": [0, 6, 9, 12]}, "lim": [0, 1]},   # seaside pavilion
-	"ikan_bakar": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 70, "emas": 40}, "unlock": 2, "workers": 1, "water": true, "grill": {"ikan": 1}, "shift": [0.45, LATE_SHUT], "serve": {"fun": [0, 8, 12, 16]}, "lim": [0, 1]},   # seaside grill
+	"wakaf": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "emas": 30}, "unlock": 2, "water": true, "kind": "seat", "seri": 4, "serve": {"fun": [0, 6, 9, 12]}, "lim": [0, 1]},   # seaside pavilion
+	"ikan_bakar": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 70, "emas": 40}, "unlock": 2, "workers": 1, "water": true, "kind": "stall", "grill": {"ikan": 1}, "shift": [0.45, LATE_SHUT], "serve": {"fun": [0, 8, 12, 16]}, "lim": [0, 1]},   # seaside grill
 	# shadow-play stage (wayang kulit): the dalang and his drummer play behind the lit screen from dusk; the kampung
 	# sits on the mats before it. Not in the rain: the audience sits in the open.
 	"wayang": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 90, "emas": 60}, "unlock": 2, "workers": 2, "shift": [0.5, LATE_SHUT], "seri": 3, "serve": {"fun": [0, 12, 18, 24]}, "lim": [0, 1]},

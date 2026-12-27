@@ -24,6 +24,7 @@ class Unit:
 	var foe: Unit
 	var hero := ""
 	var marked := false
+	var prey := false         # a tiger or a raider who will fall upon a villager, given the chance (Hayat.PREY)
 	var dead := false
 	var lift := 0.0
 	var target_b: Game.Bld
@@ -135,6 +136,7 @@ class Unit:
 	var diary: Array = []     # what they have been doing lately: [[hour of the day, Life.doing key], ...], newest last
 	var gr := 0.0             # seconds left of a greeting...
 	var gm: Unit              # ...and who is being greeted
+	var chat := ""            # what they do instead of waving while the player's villager talks with them (Meet)
 	var hail := 0.0           # not before this time does a passer-by get another greeting
 	var glance := 0.0         # when to look at something else
 	var rested := -1          # the day of their last rest at noon
@@ -258,12 +260,16 @@ func _unit(kind: String, role: String, p: Vector2, variant := 0, animal := false
 func _reskin(u: Unit, kind: String) -> void:
 	if u.kind == kind:
 		return
+	u.kind = kind
+	relook(u)
+
+## The same person made again: in other clothes (_reskin), or as old as they now are (Hayat).
+func relook(u: Unit) -> void:
 	var rot := u.node.rotation.y
 	var vis := u.node.visible
 	u.node.queue_free()
-	u.kind = kind
 	u.tool = false
-	u.node = Chars.make(kind, u.variant, u.age)
+	u.node = Chars.make(u.kind, u.variant, u.age)
 	u.node.scale *= _lying_scale(u)
 	u.node.rotation.y = rot
 	u.node.visible = vis
@@ -378,7 +384,7 @@ func sync() -> void:
 			for k in folk.size():
 				if folk[k].comm != c:
 					continue
-				var sc := (2 if folk[k].work == null else 0) + (1 if folk[k].home == null else 0) - (2 if folk[k].led else 0)
+				var sc := (2 if folk[k].work == null else 0) + (1 if folk[k].home == null else 0) - (2 if folk[k].led else 0) - (8 if g.bonds.is_me(folk[k]) else 0)
 				if sc > best or pick < 0:
 					best = sc
 					pick = k
@@ -452,6 +458,8 @@ func sync() -> void:
 			var best := 1e12
 			for q in idle.size():
 				var sc := idle[q].pos.distance_squared_to(c) + (1e6 if own != "" and idle[q].comm != own else 0.0) + (1e5 if idle[q].ill > 0.0 else 0.0)
+				if g.hayat.trade_fits(idle[q], b.id):   # the trade they chose for themselves
+					sc -= 5e4
 				if not b.pref.is_empty():   # whose work the player says it is; and of those, somebody who is not keeping a feast
 					sc += (1e7 if not b.pref.has(idle[q].comm) else 0.0) + (3e5 if on_holiday(idle[q]) else 0.0)
 				if sc < best:
@@ -1244,7 +1252,7 @@ func greet(u: Unit, m: Unit, secs := 2.5) -> void:
 func _greeting(u: Unit, dt: float) -> void:
 	u.gr -= dt
 	u.vel = 0.0
-	u.anim = "greet"
+	u.anim = u.chat if u.chat != "" else "greet"
 	if u.gm != null and not u.gm.gone:
 		_face(u, u.gm.pos - u.pos, dt)
 	if u.gr <= 0.0:
@@ -2538,6 +2546,8 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 					return
 				u.state = "butcher"   # down beside it with the parang: one load is cut and tied at a time
 				u.timer = D.BUTCHER_SECS
+				a.foe = u             # (it is this hunter's now, and waits while it is being cut up)
+				a.timer = maxf(a.timer, 150.0)
 		"butcher":
 			var a := u.foe
 			if a == null or not beasts.has(a):
@@ -2842,6 +2852,7 @@ func spawn_tiger() -> void:
 		if b.id in ["kandang", "gudang", "sawah", "rumah"]:
 			cands.append(b)
 	u.target_b = cands[randi() % cands.size()] if not cands.is_empty() else g.find("istana")
+	u.prey = randf() < Hayat.PREY
 	u.state = "advance"
 	go(u, g.door(u.target_b))
 	foes.append(u)
@@ -2927,6 +2938,7 @@ func _foes(dt: float) -> void:
 				u.speed = 1.4
 				u.origin = land
 				u.target_b = targets[randi() % targets.size()]
+				u.prey = k == 0 and randf() < Hayat.PREY
 				u.state = "advance"
 				go(u, g.door(u.target_b) + Vector2(randf_range(-0.4, 0.4), randf_range(-0.2, 0.4)))
 				foes.append(u)
@@ -2958,6 +2970,13 @@ func _foes(dt: float) -> void:
 			elif u.cd <= 0.0 and Fight.ready(u):
 				Fight.begin(self, u, near, u.atk * randf_range(0.8, 1.2), 1.0)
 		else:
+			if u.prey and u.state != "leave" and u.cd <= 0.0:   # nobody to stop them, and somebody in their way
+				var v := _victim(u, defs)
+				if v != null:
+					u.prey = false
+					u.cd = 1.5
+					_face(u, v.pos - u.pos, dt)
+					g.hayat.doom(v, "tiger" if u.role == "tiger" else "raid")
 			match u.state:
 				"advance":
 					u.anim = "run" if u.role == "lanun" else "walk"
@@ -2995,6 +3014,22 @@ func _foes(dt: float) -> void:
 							_all_clear()
 						continue
 		_animate(u, dt)
+
+## Whom a tiger or a raider out for blood falls upon: somebody out of doors within reach, with no warrior near.
+func _victim(f: Unit, defs: Array[Unit]) -> Unit:
+	if g.pop <= D.MIN_POP:
+		return null
+	for l: Array[Unit] in [folk, kin]:
+		for v: Unit in l:
+			if v.gone or not v.node.visible or v.director != null or v.pos.distance_squared_to(f.pos) > 0.81:
+				continue
+			var safe := false
+			for d in defs:
+				if d.pos.distance_squared_to(v.pos) < 6.25:
+					safe = true
+			if not safe:
+				return v
+	return null
 
 func _guard(u: Unit, dt: float) -> void:
 	_fighter(u, dt, "silat")
@@ -3959,6 +3994,7 @@ func fall_ill() -> void:
 	_leave_place(u)
 	u.ill = D.SICK_HOME
 	u.state = "ill_new"
+	g.hayat.mile(u, "ill")
 	u.mate = null
 	u.foe = null
 	u.lift = 0.0
@@ -4007,6 +4043,11 @@ func _ill(u: Unit, dt: float) -> void:
 			u.node.visible = u.visit != null or u.home == null   # at home they are indoors
 			if u.ill <= 0.0:
 				var nursed := u.visit != null
+				if not nursed and g.hayat.takes(u):   # a fever nobody tended has the last word, now and then
+					u.ill = 5.0
+					g.hayat.doom(u, "ill")
+					return
+				g.hayat.mile(u, "well")
 				u.ill = 0.0
 				u.node.visible = true
 				if nursed:

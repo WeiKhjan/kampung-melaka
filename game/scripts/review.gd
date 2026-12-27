@@ -693,6 +693,50 @@ static func _all(m: Node) -> void:
 		out.blit_rect(ims[k], Rect2i(0, 0, 320, 320), Vector2i((k % 6) * 320, (k / 6) * 320))
 	out.save_png(m.arg("shot"))
 
+## --check=sound: in a real town, goes to the beach, the river, the forest, the school and the eating house, and
+## listens there: which beds have come up, how loud each is and how far the music has stepped back.
+## (Run with --demo=city --t=0.3; for the map of what is heard where, see tools/test_sound.gd.)
+static func check_sound(m: Node) -> void:
+	var g: Game = m.game
+	var s: Sfx = m.sfx
+	var bad := 0
+	var mid := Terrain.N * 0.5
+	var stops := [["beach", Vector3(mid, 0, Terrain.SEA_Z - 0.8), 5.0, "amb_sea"], ["open sea", Vector3(mid, 0, Terrain.N - 2.0), 6.0, "amb_swell"],
+		["deep forest", Vector3(mid, 0, 3.0), 5.0, "amb_forest"]]
+	if not Terrain._riv.is_empty():
+		stops.append(["river", Vector3(Terrain.river_x(20.0) + float(Terrain.site()["half"]) + 0.4, 0, 20.0), 5.0, "amb_river" if Terrain.site_id != 1 else "amb_stream"])
+	for e: Array in [["sekolah", "amb_class"], ["warung", "amb_chat"]]:
+		var b := _bld(g, e[0])
+		if b != null:
+			stops.append([e[0], Vector3(b.i + b.w() * 0.5, 0, b.j + b.d() * 0.5), 4.0, e[1]])
+	stops.append(["whole island", Vector3(mid, 0, mid), CamRig.ZOOM_MAX, ""])
+	for st: Array in stops:
+		m.rig.target = st[1]
+		m.rig._has_goal = false
+		m.rig.zoom = st[2]
+		await m.get_tree().create_timer(6.0, true, false, true).timeout
+		var lay := s.layers()
+		var names := lay.keys()
+		names.sort_custom(func(a: String, c: String) -> bool: return float(lay[a]) > float(lay[c]))
+		var line := ""
+		for n: String in names:
+			if float(lay[n]) > 0.03:
+				line += "%s %.2f (%.0f dB)  " % [n.trim_prefix("amb_"), lay[n], linear_to_db(float(lay[n])) + float(Sfx.LOOPS[n]) - 24.0]
+		var heard := []
+		for v: Dictionary in s.voices():
+			heard.append("%s %.2f" % [v["id"], v["gain"]])
+		print("SOUND %-12s music x%.2f | %s| %s" % [st[0], 1.0 - Sfx.DUCK * s._duck, line, ", ".join(heard)])
+		var want: String = st[3]
+		var shop := _bld(g, st[0])
+		if shop != null and shop.idle_reason != "":
+			print("SOUND note: the %s is not at work (%s), so it has its idle voice" % [st[0], shop.idle_reason])
+		elif want != "" and (float(lay.get(want, 0.0)) < 0.5 or names[0] != want and float(lay[names[0]]) > float(lay.get(want, 0.0)) + 0.25):
+			bad += 1
+			print("SOUND wrong: %s should lead at the %s" % [want, st[0]])
+		if want == "" and not names.is_empty() and float(lay[names[0]]) > 0.85:
+			print("SOUND note: %s is at %.2f over the whole island" % [names[0], lay[names[0]]])
+	print("sound check: %d stops, %d wrong" % [stops.size(), bad])
+
 ## --check=hands: how many hands are at work on average over a day, building by building (to compare two versions of the game).
 static func check_hands(m: Node) -> void:
 	var g: Game = m.game
@@ -1582,7 +1626,7 @@ static func check_hunt(m: Node) -> void:
 		for u: Agents.Unit in a.folk + a.heroes:
 			if u.work == null or u.work.id != "pemburu":
 				continue
-			if u.state == "butcher" and u.foe != null:
+			if u.state == "butcher" and u.foe != null and a.beasts.has(u.foe):
 				last[u] = u.foe
 				if not kills.has(u.foe):
 					kills[u.foe] = {"kind": u.foe.kind, "loads": 0, "meat": 0.0, "secs": 0.0, "by": u, "left": false}
@@ -1594,10 +1638,10 @@ static func check_hunt(m: Node) -> void:
 			if u.state == "bring" and u.loot > 0.0 and not load_of.has(u):
 				load_of[u] = u.loot
 				var k: Agents.Unit = last.get(u, null)
-				if k != null and kills.has(k) and not kills[k]["left"]:
+				if k != null and kills.has(k):   # (two hunters may tie up the last two loads in the same moment)
 					kills[k]["loads"] += 1
 					kills[k]["meat"] += u.loot
-					if not a.beasts.has(k):
+					if not a.beasts.has(k) and not kills[k]["left"]:
 						kills[k]["left"] = true
 						done += 1
 			elif u.state != "bring":
@@ -2858,6 +2902,9 @@ static func check_night(m: Node) -> void:
 				eve[k] = maxi(eve[k], now[k])
 		if g.sky.t > D.LATE_SHUT + 0.05:
 			up_most = maxi(up_most, up)
+	var at_door := 0.0   # (whoever is on their own steps just now is let in first: that takes a few seconds)
+	while at_door < 12.0 and a.folk.any(func(u: Agents.Unit) -> bool: return u.state == "enter"):
+		at_door += await _frame(m)
 	var abed := 0
 	var about := 0
 	for u in a.folk:
@@ -2972,9 +3019,9 @@ static func check_crowd(m: Node) -> void:
 	Engine.time_scale = 1.0
 	print("CROWD all well" if bad == 0 else "CROWD %d wrong" % bad)
 
-## --check=sound: a track that comes back is the same object (a browser decodes a new one all over again and
+## --check=music: a track that comes back is the same object (a browser decodes a new one all over again and
 ## keeps both), and what a browser keeps decoded goes to the day's music first, the beds next, festivals last.
-static func check_sound(m: Node) -> void:
+static func check_music(m: Node) -> void:
 	var sfx: Sfx = m.sfx
 	var bad := 0
 	Prefs.music = true
@@ -3063,7 +3110,10 @@ static func check_sound(m: Node) -> void:
 			most_s = maxf(most_s, sx._sampled)
 			sx.free()
 		print("SOUND %s: of %d tracks and beds (%.0f s) at least %d kept decoded, at most %.0f s (%.0f MB); streamed at worst: %d of the day's music, %d beds" % [dev[2], names.size(), all, least, most_s, most_s * 0.35, worst_day, worst_bed])
-		if worst_day > 0 or worst_bed > 0:
+		# every bed is kept wherever the device has room for the day's music and all of them; a phone that does
+		# not say how much memory it has keeps the ones that come first
+		var room: bool = Sfx.web_budget(dev[0], dev[1]) >= Sfx.DAILY.size() * Sfx.DAILY_LEN + Sfx.BEDS_LEN
+		if worst_day > 0 or (room and worst_bed > 0):
 			print("bad: the day's music or a bed was pushed into a stream")
 			bad += 1
 		if dev[1] and least != names.size():
@@ -3224,6 +3274,563 @@ static func check_door(m: Node) -> void:
 		bad += 1
 	Engine.time_scale = 1.0
 	print("DOOR all well" if bad == 0 else "DOOR %d wrong" % bad)
+
+## --check=life: everybody's road through life (Hayat): the texts are whole in all three languages; somebody walked as chooses a way,
+## does what it asks and is marked by it, or lets it go and is marked otherwise; two who are promised marry each other;
+## left to themselves people come to crossroads and settle them; and a save keeps all of it.
+##   godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=life --shot=x.png --speed=3
+static func check_life(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var hy := g.hayat
+	var bad := 0
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	var t0 := 0.0
+	while t0 < 6.0:
+		t0 += await _frame(m)
+	# the texts
+	var was := L.lang
+	var n_ways := 0
+	for c: Dictionary in Hayat.CHOICES:
+		var texts: Array = [c["t"], c["d"]]
+		for o: Dictionary in c["opts"]:
+			n_ways += 1
+			texts.append(o["t"])
+			if not (o.get("do", []) as Array).is_empty() and not o.has("fail"):
+				print("bad: ", c["id"], "/", o["id"], " asks something and says nothing of its not being done")
+				bad += 1
+			for t: Array in o.get("do", []):
+				var key := "hy_do_" + str(t[0]) + ("_" + str(t[1]) if str(t[0]) == "greet" else "")
+				if not L.T.has(key) or (str(t[0]) in ["work", "watch"] and str(t[1]) != "own" and not L.T.has("hy_g_" + str(t[1]))):
+					print("bad: ", c["id"], "/", o["id"], " asks for ", t, ", which has no words")
+					bad += 1
+			for r: String in ["keep", "fail"]:
+				if not o.has(r):
+					continue
+				texts.append(o[r]["say"])
+				for tag: String in (o[r] as Dictionary).get("tag", []):
+					if not L.T.has("hy_t_" + tag.replace(":", "_")):
+						print("bad: the mark ", tag, " has no name")
+						bad += 1
+				var fx := str((o[r] as Dictionary).get("fx", ""))
+				if fx.begins_with("to:") and not L.T.has("hy_t_" + fx.substr(3)):
+					print("bad: the mark ", fx, " has no name")
+					bad += 1
+		for t in texts:
+			if typeof(t) != TYPE_ARRAY or (t as Array).size() != 3 or str(t[0]) == "" or str(t[1]) == "" or str(t[2]) == "":
+				print("bad: ", c["id"], " has a text that is not in three languages: ", t)
+				bad += 1
+			elif str(c.get("to", "")) == "" and (str(t[0]) + str(t[1]) + str(t[2])).contains("{to}"):
+				print("bad: ", c["id"], " speaks of somebody it does not have: ", t[1])
+				bad += 1
+	print("LIFE %d crossroads, %d ways" % [Hayat.CHOICES.size(), n_ways])
+	# somebody young, walked as, chooses the land and keeps to it
+	var single := func(skip: Array) -> Agents.Unit:
+		for c in a.folk:
+			if c.age == 1 and c.wed <= 0 and c.node.visible and w.can_walk(c) and c.work != null and not skip.has(c) and hy.now(c).is_empty() \
+					and not (Hayat.GROUPS["land"] as Array).has(c.work.id) and hy._target(c, "sweet") != null:
+				return c
+		return null
+	var u: Agents.Unit = single.call([])
+	var field := g.find("sawah")
+	if u == null or field == null:
+		print("bad: nobody young and single in this town, or no paddy field")
+		bad += 1
+	else:
+		if not hy.offer(u, "y_trade") or not hy.at_cross(u) or hy.stage(u) != "youth":
+			print("bad: ", a.name_of(u), " does not come to the crossroads of a trade")
+			bad += 1
+		var row: Array = w.about(u)[0]
+		w.open(u)
+		w.walk()
+		await _frame(m)
+		await _frame(m)
+		var btns := w.card.find_children("*", "Button", true, false).size()
+		print("LIFE %s (%s): %s | %s | %d ways, %d buttons on the card" % [a.name_of(u), hy.stage(u), row[1], hy.about(u), hy.options(u).size(), btns])
+		if btns < hy.options(u).size() + 2:
+			print("bad: the card does not offer the ways")
+			bad += 1
+		w._choose("land")
+		var asked: Array = hy.tasks(u)
+		if asked.size() != 1 or hy.at_cross(u):
+			print("bad: choosing the land asks ", asked)
+			bad += 1
+		u.pos = g.door(field)
+		u.lift = 0.0
+		await _frame(m)
+		w._do("work")
+		t0 = 0.0
+		while t0 < 240.0 and not hy.now(u).is_empty():
+			t0 += await _frame(m)
+		var tags: Dictionary = hy.life(u)["tags"]
+		var road: Array = hy.road(u)
+		print("LIFE kept after %.0f s: marks %s; works at %s; %s" % [t0, hy.marks(u), u.work.id if u.work != null else "-", road[0][3] if not road.is_empty() else "-"])
+		if not tags.has("trade:land") or road.is_empty() or not road[0][0] or hy.mood(u).is_empty() or str(hy.mood(u)[1]) != "mood_proud":
+			print("bad: lending a hand in the field does not make a farmer")
+			bad += 1
+		if u.work == null or not (Hayat.GROUPS["land"] as Array).has(u.work.id):
+			print("bad: the new farmer does not work on the land")
+			bad += 1
+		if hy.offer(u, "") and str(hy.now(u)["id"]) == "y_trade":
+			print("bad: the same crossroads twice")
+			bad += 1
+		hy.life(u)["now"] = {}
+		w.close()
+		await _frame(m)
+	# somebody takes a thing on and lets it go
+	var v: Agents.Unit = single.call([u])
+	if v == null:
+		print("bad: nobody else young and single")
+		bad += 1
+	else:
+		hy.offer(v, "y_heart")
+		var to: Agents.Unit = a.by_pid(int(hy.now(v).get("to", 0)))
+		w.open(v)
+		w.walk()
+		await _frame(m)
+		w._choose("court")
+		var before := hy.key(v)
+		hy.drop(v)
+		var tags: Dictionary = hy.life(v)["tags"]
+		print("LIFE %s let it go (%s): marks %s; %s" % [a.name_of(v), before, hy.marks(v), hy.road(v)[0][3] if not hy.road(v).is_empty() else "-"])
+		if to == null or not tags.has("heartsore") or hy.vowed(v) or hy.vowed(to) or hy.road(v).is_empty() or hy.road(v)[0][0] or str(hy.mood(v)[1]) != "mood_weighed":
+			print("bad: a word not kept leaves the wrong mark")
+			bad += 1
+		w.close()
+		await _frame(m)
+	# courting, kept: the two are promised, and the next wedding of their people is theirs
+	var x: Agents.Unit = single.call([u, v])
+	if x == null:
+		print("bad: nobody left to go courting")
+		bad += 1
+	else:
+		hy.offer(x, "y_heart")
+		var to: Agents.Unit = a.by_pid(int(hy.now(x).get("to", 0)))
+		w.open(x)
+		w.walk()
+		await _frame(m)
+		w._choose("court")
+		var need := int(hy.tasks(x)[0][2])
+		hy.did(x, "greet", to)
+		hy.did(x, "greet", to)   # (said twice in one breath, it counts once)
+		var once := int(hy.tasks(x)[0][1])
+		for k in need - 1:
+			hy._cool.clear()
+			hy.did(x, "greet", to)
+		var pair: Array = hy.promised(x.comm)
+		print("LIFE %s courts %s: %d greetings asked, %d after two at once; promised %s; warmth %s" % [a.name_of(x), a.name_of(to), need, once, not pair.is_empty(), hy.life(x)["bonds"].get(str(to.pid), 0)])
+		if once != 1 or pair.is_empty() or not pair.has(x) or not pair.has(to) or not hy.vowed(x) or not hy.vowed(to):
+			print("bad: courting does not end in a promise")
+			bad += 1
+		w.close()
+		g.story.wedding(x.comm, "")
+		if x.wed != to.pid or to.wed != x.pid or hy.vowed(x) or not (hy.life(x)["tags"] as Dictionary).has("lovematch"):
+			print("bad: the promised two were not the ones married")
+			bad += 1
+		await _frame(m)
+	# a child cannot lend a hand, but can stand and watch; and a greeting given in walk mode is counted
+	var kid: Agents.Unit = null
+	var old: Agents.Unit = null
+	for c in a.kin:
+		if c.node.visible and w.can_walk(c) and hy.now(c).is_empty():
+			if c.age == 0 and kid == null:
+				kid = c
+			elif c.age == 2 and old == null:
+				old = c
+	if kid == null or old == null or field == null:
+		print("bad: no child and no elder out of doors")
+		bad += 1
+	else:
+		hy.offer(kid, "c_morning")
+		w.open(kid)
+		w.walk()
+		await _frame(m)
+		w._choose("tale")
+		kid.pos = old.pos + Vector2(0.25, 0.1)
+		kid.lift = old.lift
+		await _frame(m)
+		var who_near := w._near_person()
+		w._do("greet")
+		var heard: Array = hy.tasks(kid)
+		print("LIFE %s greets %s (nearest: %s): %s" % [a.name_of(kid), a.name_of(old), a.name_of(who_near) if who_near != null else "-", heard])
+		if who_near == old and int(heard[0][1]) != 1:
+			print("bad: a greeting in walk mode is not counted")
+			bad += 1
+		hy.life(kid)["now"] = {}
+		hy.life(kid)["seen"] = {}
+		hy.offer(kid, "c_morning")
+		w._choose("watch")
+		kid.pos = g.door(field) + Vector2(0.3, 0.3)
+		kid.lift = 0.0
+		t0 = 0.0
+		while t0 < 90.0 and not hy.now(kid).is_empty():
+			t0 += await _frame(m)
+		print("LIFE %s watched the field for %.0f s: marks %s" % [a.name_of(kid), t0, hy.marks(kid)])
+		if not (hy.life(kid)["tags"] as Dictionary).has("handy"):
+			print("bad: a child standing by the field learns nothing from it")
+			bad += 1
+		w.close()
+		await _frame(m)
+	# the old and the small have crossroads of their own; so do the married
+	var seen := {}
+	for l: Array in [a.kin, a.folk]:
+		for c: Agents.Unit in l:
+			var st := hy.stage(c)
+			if seen.has(st) or not hy.now(c).is_empty():
+				continue
+			hy.life(c)["rest"] = 0
+			if hy.offer(c):
+				seen[st] = "%s: %s (%d ways)" % [a.name_of(c), hy.title(c), hy.options(c).size()]
+				if hy.options(c).is_empty() or hy.thread(c).is_empty():
+					print("bad: a crossroads with no way on")
+					bad += 1
+	print("LIFE by time of life: ", seen)
+	if not seen.has("wed") and not seen.has("parent"):
+		print("bad: nothing comes the way of the married")
+		bad += 1
+	for st: String in ["child", "youth", "elder"]:
+		if not seen.has(st):
+			print("bad: nothing comes the way of a ", st)
+			bad += 1
+	# left to themselves, day after day; and a save keeps it
+	var day := g.day
+	for k in 12:
+		g.day += 1
+		hy.new_day()
+	var settled := 0
+	var open := 0
+	var kept := 0
+	for k: String in hy.lives:
+		for e: Array in hy.lives[k]["path"]:
+			settled += 1
+			kept += int(e[3])
+		open += 0 if (hy.lives[k]["now"] as Dictionary).is_empty() else 1
+	print("LIFE twelve days on: %d lives, %d things settled (%d kept), %d in hand; %d letters in a save" % [hy.lives.size(), settled, kept, open, JSON.stringify(hy.save()).length()])
+	if settled < hy.lives.size() or kept == 0 or kept == settled or open == 0:
+		print("bad: left to themselves, people's lives do not move")
+		bad += 1
+	var s1 := JSON.stringify(hy.save())
+	hy.load_from(JSON.parse_string(s1))
+	var s2 := JSON.stringify(hy.save())
+	if s1 != s2 or hy.lives.is_empty():
+		print("bad: a save does not keep people's lives (%d and %d letters)" % [s1.length(), s2.length()])
+		bad += 1
+	for lang in 3:   # every line that can be shown, in every language
+		L.lang = lang
+		for l: Array in [a.kin, a.folk]:
+			for c: Agents.Unit in l:
+				var all: String = str(hy.thread(c)) + str(hy.marks(c, 99)) + str(hy.road(c)) + str(hy.tasks(c)) + Talk.line(g, c, lang)
+				for o: Dictionary in hy.options(c):
+					all += hy.way(c, o) + hy.asks(c, o)
+				if all.contains("hy_") or all.contains("{") or all.contains("%"):
+					print("bad: words missing in language %d: %s" % [lang, all.left(300)])
+					bad += 1
+					break
+	L.lang = was
+	g.day = day
+	print("LIFE all well" if bad == 0 else "LIFE %d things wrong" % bad)
+
+## --check=fate: the years of a life and its end. A child of the house comes of age as the same person, the grown
+## grow old, people die of age, at their work, of a fever, by a tiger, and whoever the player walks as too; those
+## close to them grieve, the funeral is theirs, a favourite's turns are told, and the life is kept for the telling.
+static func check_fate(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var hy := g.hayat
+	var ev: Events = g.fest.events
+	var bad := 0
+	g.sky.t = 0.3
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.day = maxi(g.day, 6)
+	var t0 := 0.0
+	while t0 < 6.0:
+		t0 += await _frame(m)
+	var heard: Array = []
+	g.spot.connect(func(text: String, _k: int, _w: Callable) -> void: heard.append(text))
+	var told: Array = []
+	g.passed.connect(func(rec: Dictionary, led: bool, tell: bool) -> void: told.append([rec, led, tell]))
+	# everybody has years that suit them
+	var ages := {0: [99, 0], 1: [99, 0], 2: [99, 0]}
+	for l: Array in [a.folk, a.kin]:
+		for c: Agents.Unit in l:
+			var y := hy.years(c)
+			ages[c.age][0] = mini(ages[c.age][0], y)
+			ages[c.age][1] = maxi(ages[c.age][1], y)
+			if y >= hy.span(c) or (c.age == 0 and y >= Hayat.GROWN_AT) or (c.age == 1 and (y < Hayat.GROWN_AT or y >= Hayat.OLD_AT)):
+				print("bad: %s is %d (a %d), with %d years to live" % [a.name_of(c), y, c.age, hy.span(c)])
+				bad += 1
+	print("FATE years: children %s, the grown %s, elders %s" % [ages[0], ages[1], ages[2]])
+	# a favourite child of the house comes of age: the same person, with what their childhood made of them
+	var kid: Agents.Unit = null
+	for c in a.kin:
+		if c.age == 0 and c.home != null:
+			kid = c
+			break
+	if kid == null or g.pop >= g.pop_cap:
+		print("bad: no child in this town, or no bed for one more (%d of %d)" % [g.pop, g.pop_cap])
+		bad += 1
+	else:
+		kid.pin = true
+		hy.life(kid)["tags"]["handy"] = g.day
+		hy.life(kid)["born"] = g.day - Hayat.GROWN_AT
+		var pid := kid.pid
+		var name := a.name_of(kid)
+		var before := g.pop
+		hy._ages()
+		var grown := a.by_pid(pid)
+		print("FATE %s at sixteen: %s, pop %d -> %d, heard %s" % [name, "one of the villagers" if grown != null and grown.role == "villager" else "not", before, g.pop, heard])
+		if grown == null or grown.role != "villager" or a.name_of(grown) != name or not grown.pin or not (hy.life(grown)["tags"] as Dictionary).has("handy") or g.pop < before + 1 or a.kin.has(kid):
+			print("bad: a child of age does not join the villagers as who they were")
+			bad += 1
+		if heard.is_empty() or not str(heard[-1]).contains(name):
+			print("bad: a favourite comes of age and nothing is said")
+			bad += 1
+	# a favourite among the grown turns sixty
+	var old: Agents.Unit = null
+	for c in a.folk:
+		if c.age == 1 and c.node.visible and c.director == null and c.wed <= 0:
+			old = c
+			break
+	old.pin = true
+	hy.life(old)["born"] = g.day - Hayat.OLD_AT
+	heard.clear()
+	hy._ages()
+	t0 = 0.0
+	while t0 < 4.0:
+		t0 += await _frame(m)
+	print("FATE %s at sixty: age %d, a %s; heard %s" % [a.name_of(old), old.age, hy.stage(old), heard])
+	if old.age != 2 or hy.stage(old) != "elder" or heard.is_empty() or not is_instance_valid(old.node):
+		print("bad: the grown do not grow old")
+		bad += 1
+	# somebody married dies of age: the one left behind, the chronicle, the funeral, the telling
+	var x: Agents.Unit = null
+	for c in a.folk:   # (a man and a woman of one community, married for the purpose if nobody is yet)
+		if c == old or c.fem or c.wed > 0 or c.work == null:
+			continue
+		for d in a.folk:
+			if d.fem and d.comm == c.comm and d.wed <= 0 and d != old and hy.now(d).is_empty() and x == null:
+				c.wed = d.pid
+				d.wed = c.pid
+				x = c
+		if x != null:
+			break
+	if x == null:
+		print("bad: nobody married in this town")
+		bad += 1
+	else:
+		var mate := a.by_pid(x.wed)
+		var name := a.name_of(x)
+		var tok := Story.who(x)
+		var pid := x.pid
+		var comm := x.comm
+		x.pin = true
+		mate.pin = true
+		hy.offer(x, "w_home")
+		hy.choose(x, "together")
+		hy.did(x, "greet", mate)
+		hy._cool = {}
+		hy.did(x, "greet", mate)
+		hy.did(x, "sit")
+		hy.life(x)["born"] = g.day - 90
+		var before := g.pop
+		heard.clear()
+		told.clear()
+		hy._ages()
+		var rec: Dictionary = hy.gone[-1] if not hy.gone.is_empty() else {}
+		print("FATE %s at ninety: %s; pop %d -> %d; %s is %s, at %s; heard %s" % [name, "gone" if a.by_pid(pid) == null else "still here", before, g.pop,
+			a.name_of(mate), hy.marks(mate, 9), hy.title(mate) if hy.at_cross(mate) else "no crossroads", heard])
+		if a.by_pid(pid) != null or a.folk.has(x) or not x.gone or hy.lives.has(str(pid)) or g.pop > before - 1:
+			print("bad: somebody whose years are up is still of the kampung")
+			bad += 1
+		if mate.wed != 0 or not (hy.life(mate)["tags"] as Dictionary).has("widowed") or not hy.at_cross(mate) or str(hy.now(mate)["id"]) != "g_grief" or Talk.mood(g, mate)[1] != "mood_grief":
+			print("bad: the one left behind does not grieve")
+			bad += 1
+		if rec.is_empty() or int(rec["pid"]) != pid or str(rec["cause"]) != "age" or int(rec["kept"]) != 1 or int(rec["heir"]) != mate.pid or told.is_empty() or not bool(told[-1][2]):
+			print("bad: the life of somebody who died is not kept, or not told: ", rec)
+			bad += 1
+		var noted := false
+		for e: Array in g.story.log:
+			noted = noted or (str(e[1]) == "died_age" and str(e[2]) == tok)
+		if not noted or ev.passed.is_empty() or str(ev.passed[-1][3]) != tok:
+			print("bad: the chronicle or the burial ground does not know of it")
+			bad += 1
+		ev.now = {}
+		while ev.passed.size() > 1:
+			ev.passed.pop_front()
+		heard.clear()
+		ev._choose()
+		print("FATE the day after: %s; heard %s; chronicle: %s" % [ev.now, heard, g.story.text(g.story.log[-1])])
+		if str(ev.now.get("kind", "")) != "funeral" or str(ev.now.get("comm", "")) != comm or heard.is_empty() or not str(heard[-1]).contains(name) or str(g.story.log[-1][1]) != "funeral_of":
+			print("bad: the funeral is not theirs")
+			bad += 1
+		ev.now = {}
+		m.ui.book.open_memorial(rec)
+		await _frame(m)
+		if not m.ui.sheet.visible:
+			print("bad: the page of a life that is over does not open")
+			bad += 1
+		m.ui.close_sheet()
+	# a tiger out for blood, and nobody near to stop it
+	var prey: Agents.Unit = null
+	for c in a.folk:
+		if not c.node.visible or c.director != null or c.led or c == old:
+			continue
+		var safe := false
+		for d in a._defenders():
+			safe = safe or d.pos.distance_to(c.pos) < 8.0
+		if not safe:
+			prey = c
+			break
+	if prey == null:
+		print("bad: nobody out of doors away from the warriors")
+		bad += 1
+	else:
+		var name := a.name_of(prey)
+		var pid := prey.pid
+		a.spawn_tiger()
+		var tiger: Agents.Unit = a.foes[-1]
+		tiger.prey = true
+		heard.clear()
+		told.clear()
+		t0 = 0.0
+		while t0 < 20.0 and a.by_pid(pid) != null:
+			tiger.pos = prey.pos + Vector2(0.3, 0.2)
+			tiger.cd = 0.0
+			t0 += await _frame(m)
+		print("FATE a tiger beside %s: %s after %.1f s; told %s" % [name, "dead" if a.by_pid(pid) == null else "alive", t0, hy.died_text(hy.gone[-1])])
+		if a.by_pid(pid) != null or str(hy.gone[-1]["cause"]) != "tiger" or tiger.prey or told.is_empty():
+			print("bad: a tiger out for blood harms nobody")
+			bad += 1
+		a.foes.erase(tiger)
+		tiger.node.queue_free()
+		a._all_clear()
+	# the sea takes a fisherman; a fever takes somebody nobody tended
+	var fisher: Agents.Unit = null
+	for c in a.folk:
+		if c.work != null and Hayat.RISK.has(c.work.id) and not c.led and c.ill <= 0.0:
+			fisher = c
+			break
+	if fisher == null:
+		print("bad: nobody at dangerous work in this town")
+		bad += 1
+	else:
+		var pid := fisher.pid
+		var cause := str(Hayat.RISK[fisher.work.id])
+		hy._due = [[pid, -9.0, cause]]
+		t0 = 0.0
+		while t0 < 8.0 and a.by_pid(pid) != null:
+			t0 += await _frame(m)
+		print("FATE at work: ", hy.died_text(hy.gone[-1]))
+		if a.by_pid(pid) != null or str(hy.gone[-1]["cause"]) != cause:
+			print("bad: dangerous work never costs anybody")
+			bad += 1
+	var sick: Agents.Unit = a.folk[a.folk.size() / 2]
+	var sick_pid := sick.pid
+	hy.doom(sick, "ill")
+	hy.doom(sick, "ill")
+	await _frame(m)
+	await _frame(m)
+	if a.by_pid(sick_pid) != null or str(hy.gone[-1]["cause"]) != "ill":
+		print("bad: somebody doomed in the middle of a step is still here after it")
+		bad += 1
+	# whoever the player walks as can die too: the walk ends and their life is told
+	var me: Agents.Unit = null
+	for c in a.folk:
+		if c.node.visible and w.can_walk(c) and c != old:
+			me = c
+			break
+	w.open(me)
+	w.walk()
+	await _frame(m)
+	told.clear()
+	hy.die(me, "raid")
+	await _frame(m)
+	print("FATE walking as somebody who dies: mode '%s', page open %s, told %s" % [w.mode, m.ui.sheet.visible, told.size()])
+	if w.mode != "" or w.who != null or not m.ui.sheet.visible or told.is_empty() or not bool(told[-1][1]):
+		print("bad: the walk goes on after whoever is walked as has died")
+		bad += 1
+	m.ui.close_sheet()
+	# an elder of a house: nobody takes their place at once
+	var elder: Agents.Unit = null
+	for c in a.kin:
+		if c.age == 2 and c.home != null:
+			elder = c
+			break
+	if elder != null:
+		var home := elder.home
+		hy.die(elder, "age")
+		a.kith.sync()
+		var again := false
+		for c in a.kin:
+			again = again or (c.age == 2 and c.home == home)
+		if a.kin.has(elder) or again or not hy.still(home, 2):
+			print("bad: an elder who dies is at once replaced")
+			bad += 1
+	# every life that is over can be told, in every language; and a save keeps them
+	var was := L.lang
+	for lang in 3:
+		L.lang = lang
+		for rec: Dictionary in hy.gone:
+			var all := hy.died_text(rec) + str(hy.told_life(rec)) + str(hy.marks_of(rec, 99)) + str(hy.turns_of(rec)) + str(hy.road_of(rec["path"], str(rec["tok"])))
+			if all.contains("hm_") or all.contains("hy_") or all.contains("{") or all.contains("%") or all.contains(":0:") or all.contains(":1:"):
+				print("bad: words missing in language %d: %s" % [lang, all.left(400)])
+				bad += 1
+				break
+		for k: String in Hayat.KEPT_LOG + ["ill", "well", "chose"]:
+			if not L.T.has("hm_" + k):
+				print("bad: the turn ", k, " has no words")
+				bad += 1
+	L.lang = 1
+	for e: Array in hy.told_life(hy.gone[0]):
+		print("FATE   ", e[1])
+	L.lang = was
+	var s1 := JSON.stringify(hy.save())
+	var n_gone := hy.gone.size()
+	hy.load_from(JSON.parse_string(s1))
+	var s2 := JSON.stringify(hy.save())
+	if s1 != s2 or hy.gone.size() != n_gone or n_gone < 5:
+		print("bad: a save does not keep the lives that are over (%d and %d letters, %d lives)" % [s1.length(), s2.length(), hy.gone.size()])
+		bad += 1
+	var e1 := JSON.stringify(ev.save())
+	ev.passed.append([g.day, "melayu", "3,4", "n:melayu:0:1"])
+	var keep: Dictionary = JSON.parse_string(JSON.stringify(ev.save()))
+	ev.load_from(keep)
+	if ev.passed.is_empty() or str(ev.passed[-1][3]) != "n:melayu:0:1":
+		print("bad: a save forgets who is to be buried")
+		bad += 1
+	ev.load_from(JSON.parse_string(e1))
+	# sixty days on, left to itself: people are born, grow up, grow old and die, and the kampung is still there
+	var day := g.day
+	var pop0 := g.pop
+	var deaths0 := int(g.stats.get("deaths", 0))
+	var most := 0
+	for k in 60:
+		g.day += 1
+		var d0 := int(g.stats.get("deaths", 0))
+		hy.new_day()
+		most = maxi(most, int(g.stats.get("deaths", 0)) - d0)
+		for q in 3:
+			await _frame(m)
+		while g.pop < mini(pop0, g.pop_cap) and g.homeless == 0:   # (newcomers take the empty beds, as they do in a day)
+			g._arrive()
+	var olds := 0
+	for c in a.folk:
+		olds += 1 if c.age == 2 else 0
+	var whole := JSON.stringify(hy.gone).length()
+	print("FATE sixty days on: pop %d -> %d, %d died (%d in the worst night), %d of the villagers are old, %d lives remembered, %d letters in a save (%d of them the lives that are over)" % [pop0, g.pop,
+		int(g.stats.get("deaths", 0)) - deaths0, most, olds, hy.gone.size(), JSON.stringify(hy.save()).length(), whole])
+	if int(g.stats.get("deaths", 0)) - deaths0 < 5 or most > Hayat.AGE_DEATHS or g.pop < pop0 - 6 or hy.gone.size() > Hayat.GONE_MAX:
+		print("bad: sixty days do not go by as they should")
+		bad += 1
+	g.day = day
+	print("FATE all well" if bad == 0 else "FATE %d things wrong" % bad)
 
 ## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
 static func check_help(m: Node) -> void:
@@ -3451,6 +4058,292 @@ static func _gazing(a: Agents) -> int:
 static func _frame(m: Node) -> float:
 	await m.get_tree().process_frame
 	return m.get_process_delta_time()
+
+## Role play (--check=deeds): every building has something to do and it can be done; new buildings get deeds without being told; talk,
+## presents, errands and the saving of all that. Best with --demo=city.
+static func check_deeds(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var bo := g.bonds
+	var bad := PackedStringArray()
+	Anim.ready()
+	# ---- the tables ----
+	for id: String in D.B:
+		var l := Deeds.of(id)
+		if l.is_empty() and not (id in Deeds.DRESS):
+			bad.append("nothing to do at " + id)
+		if not l.is_empty() and D.B[id]["cat"] != "decor" and l.size() < 3:
+			bad.append("only %d things to do at %s" % [l.size(), id])
+		bad.append_array(Deeds.faults(id, l))
+	var count := PackedStringArray()
+	for id: String in D.B:
+		count.append("%s %d" % [id, Deeds.of(id).size()])
+	print("DEEDS ", ", ".join(count))
+	for k: String in Deeds.KINDS:
+		bad.append_array(Deeds.faults("kind " + k, Deeds.KINDS[k]))
+	for c: String in Deeds.WHEN + ["pay", "serve"]:
+		if not (c in Deeds.HIDE) and not L.T.has("cant_" + c):
+			bad.append("no words for why not: " + c)
+	# buildings nobody has heard of yet
+	for e: Array in [["wayang", {"cat": "town", "serve": {"fun": [0, 20, 30, 40]}}, "show"], ["pelancong", {"cat": "town", "workers": [2], "kind": "guide"}, "guide"],
+			["kilang_x", {"cat": "trade", "workers": [2], "in": {"kayu": 1}, "out": {"emas": 1}}, ""], ["apa_x", {"cat": "town"}, ""], ["hias_x", {"cat": "decor"}, ""]]:
+		var k := Deeds.kind_of(e[0], e[1])
+		var l := Deeds.list_for(e[0], e[1])
+		print("DEEDS a new building %s would be a %s with %d deeds" % [e[0], k, l.size()])
+		if l.is_empty() or (e[2] != "" and k != e[2]):
+			bad.append("a new building '%s' gets kind '%s' and %d deeds" % [e[0], k, l.size()])
+	# ---- the letters: the font of the game holds only the characters it needs ----
+	var texts: Array = []
+	for id: String in D.B:
+		for d: Dictionary in Deeds.of(id):
+			texts.append_array([d["name"]] + (d["say"] as Array))
+	for k: String in Deeds.KINDS:
+		for d: Dictionary in Deeds.KINDS[k]:
+			texts.append_array([d["name"]] + (d["say"] as Array))
+	for k: String in Parley.LINES:
+		texts.append_array(Parley.LINES[k])
+	for k: String in L.T:
+		texts.append(L.T[k])
+	var lost := {}
+	for t: Array in texts:
+		for s: String in t:
+			for c in s.length():
+				if s.unicode_at(c) > 32 and not m.ui.font.has_char(s.unicode_at(c)):
+					lost[s[c]] = s
+	for c: String in lost:
+		bad.append("no '%s' in the font, for: %s" % [c, lost[c]])
+	# ---- doing it ----
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	Engine.time_scale = 4.0
+	for r: String in D.RES:
+		g.res[r] = maxf(float(g.res.get(r, 0.0)), 60.0)
+	var t0 := 0.0
+	while t0 < 6.0:
+		t0 += await _frame(m)
+	var u: Agents.Unit = null
+	for c in a.folk:
+		if c.node.visible and w.can_walk(c) and c.age == 1 and c.work != null:
+			u = c
+			break
+	if u == null:
+		bad.append("nobody to take in hand")
+	else:
+		w.open(u)
+		w.walk()
+		if not bo.is_me(u):
+			bad.append("the first villager walked as is not the player's own")
+		var seen := {}
+		var places := 0
+		var tried := 0
+		var crews := 0
+		for b in g.blds.duplicate():
+			if seen.has(b.id) or not Deeds.any(b.id) or g.works.is_site(b) or b.woe != "":
+				continue
+			seen[b.id] = true
+			places += 1
+			u.pos = g.door(b) if D.B[b.id]["cat"] != "decor" else Vector2(b.center().x, b.center().z)
+			u.lift = 0.0
+			w._place_t = 0.0
+			await _frame(m)
+			var near := w.near_place()
+			if near == null or (near.id != b.id and D.B[b.id]["cat"] != "decor"):
+				bad.append("at the door of %s one is offered %s" % [b.id, near.id if near != null else "nothing"])
+			var menu := Deeds.menu(g, b, u)
+			if menu.is_empty():
+				bad.append("an empty panel at " + b.id)
+			var done := 0
+			for e: Array in menu:
+				var d: Dictionary = e[0]
+				if d.get("do", "") == "crew":
+					if Deeds.why_not(g, b, u, d) == "" and crews < 12:   # over to them, and a talk opens
+						crews += 1
+						w.do_deed(b, d)
+						var cw := w._crew
+						t0 = 0.0
+						while w.act == "deed" and t0 < 30.0:
+							t0 += await _frame(m)
+						if w.meet.kind != "talk" or w.meet.m.work != b or w._crew != null:
+							bad.append("no talk with those who work at %s: after %.1f s, panel '%s', %s, %.1f apart" % [b.id, t0, w.meet.kind, cw.state if cw != null else "-", cw.pos.distance_to(u.pos) if cw != null else 0.0])
+						w.meet.shut()
+					continue
+				if Deeds.why_not(g, b, u, d) != "" or done >= 1 + int(places % 6 == 0):
+					continue
+				var was := int(bo.places.get(b.id, 0))
+				w.do_deed(b, d)
+				if w.act != "deed":
+					bad.append("%s/%s does not begin" % [b.id, d["id"]])
+					continue
+				t0 = 0.0
+				var anim := ""
+				while w.act == "deed" and t0 < 30.0:
+					t0 += await _frame(m)
+					if w.act == "deed" and not u.walking:
+						anim = u.anim
+						w.act_t = maxf(w.act_t, float(d.get("secs", 8.0)) - 0.4)
+				tried += 1
+				done += 1
+				var short: bool = d.get("do", "") == "serve" and int(bo.places.get(b.id, 0)) == was
+				if w.act != "" or (not short and (anim != d["anim"] or int(bo.places.get(b.id, 0)) != was + 1)):
+					bad.append("%s/%s: after %.0f s act '%s' anim '%s'" % [b.id, d["id"], t0, w.act, anim])
+				if u.path.size() > 0 or u.walking or u.hold != "" or u.visit != null:
+					bad.append("%s/%s leaves something behind" % [b.id, d["id"]])
+				await _frame(m)
+				if d.get("do", "") != "trade" and (w.meet.kind != "place" or w.meet.b != b or (w.meet.said == "" and d.get("do", "") != "about")):
+					bad.append("%s/%s: what came of it is not shown" % [b.id, d["id"]])
+				m.ui.close_sheet()
+				if is_instance_valid(m.ui._card_dim):
+					m.ui._card_dim.queue_free()
+				w.meet.shut()
+		print("DEEDS %d done at %d sorts of building, %d talks with who works there" % [tried, places, crews])
+		if crews == 0:
+			bad.append("nobody at work to talk with anywhere")
+		# ---- a hand at the places that make nothing ----
+		var hands := PackedStringArray()
+		for b in g.blds.duplicate():
+			if D.B[b.id].has("out") or not w.can_help(b, u) or b.id in hands:
+				continue
+			hands.append(b.id)
+			u.pos = g.door(b)
+			u.lift = 0.0
+			await _frame(m)
+			w._do("work")
+			var busy := false
+			t0 = 0.0
+			while t0 < 14.0:
+				t0 += await _frame(m)
+				busy = busy or not (u.anim in ["idle", "walk", "stroll"])
+			if w.act != "work" or not busy:
+				bad.append("no hand to lend at %s (act '%s')" % [b.id, w.act])
+			w._rise()
+			await _frame(m)
+		print("DEEDS a hand lent at ", ", ".join(hands))
+		# ---- a talk ----
+		var o: Agents.Unit = null
+		for c in a.folk:
+			if c != u and c.node.visible and not c.lying and c.age == 1 and c.home != u.home and c.wed != u.pid and c.director == null and c.role == "villager":
+				o = c
+				break
+		u.pos = o.pos + Vector2(0.4, 0.0)
+		w._do("greet")
+		if w.meet.kind != "talk":
+			bad.append("no talk with somebody near")
+		else:
+			o = w.meet.m
+			var p0 := bo.points(o)
+			for t: String in Parley.TONES:
+				w.meet._tone(t)
+			await _frame(m)
+			if bo.points(o) <= p0:
+				bad.append("a talk brings nobody closer")
+			var p1 := bo.points(o)
+			w.meet._tone("kind")
+			if bo.points(o) != p1:
+				bad.append("a second talk on the same day counts again")
+			for c: Callable in [w.meet._work, w.meet._self]:
+				c.call()
+				if w.meet.said == "":
+					bad.append("no answer")
+			var r: String = Bonds.likes(o)
+			var stock := float(g.res[r])
+			w.meet._give(r)
+			if float(g.res[r]) > stock - 0.9 or bo.points(o) < p1 + Bonds.GIFT_LIKED - 0.1 or bo.can_give(o):
+				bad.append("a present goes wrong")
+			w.meet.shut()
+			if u.gr != 0.0 or o.chat != "":
+				bad.append("a talk leaves something behind")
+			# ---- hand in hand with their road through life (Hayat) ----
+			var far: Agents.Unit = null
+			for c in a.folk:
+				if bo.can_know(c) and c.home != u.home and c.wed != u.pid and c.kid != u.pid and u.kid != c.pid and bo.points(c) < 1.0:
+					far = c
+					break
+			if far != null:
+				g.hayat.warm(u, far, 4)
+				if absf(bo.points(far) - 4.0 * Bonds.WARMTH) > 0.1:
+					bad.append("warmth from their life so far is not felt as friendship")
+				bo.felt(u, far, -2)
+				if bo.points(far) > 4.0 * Bonds.WARMTH:
+					bad.append("a broken promise brings two closer")
+			var lf := g.hayat.life(u)
+			lf["now"] = {}
+			if g.hayat.offer(u, "y_neighbour" if u.wed <= 0 else "w_home"):
+				w._cross = true
+				w.meet.open_talk(o)
+				await _frame(m)
+				var folded := w.card.get_combined_minimum_size().y
+				w.meet.shut()
+				await _frame(m)
+				await _frame(m)
+				if folded > 110.0 or w.card.get_combined_minimum_size().y <= folded:
+					bad.append("the crossroads and a talk are open at once (%.0f, %.0f)" % [folded, w.card.get_combined_minimum_size().y])
+				var back := JSON.stringify(g.hayat.save()["lives"][str(u.pid)]["now"])
+				w.meet.open_talk(o)
+				w.meet._tone("kind")
+				if JSON.stringify(g.hayat.save()["lives"][str(u.pid)]["now"]) != back:
+					bad.append("a talk takes the crossroads away")
+				w.meet.shut()
+			else:
+				bad.append("no crossroads to try a talk at")
+			lf["now"] = {}
+			# ---- the errands, one of each sort ----
+			var kinds := {}
+			for day in 60:
+				g.day += 1
+				var e := bo.offer(o)
+				if e.is_empty():
+					bad.append("no errand on day %d" % g.day)
+					break
+				if Parley.request(g, e) == "" or Parley.request(g, e).contains("b_"):
+					bad.append("asked badly: " + Parley.request(g, e))
+				if kinds.has(e["kind"]):
+					continue
+				kinds[e["kind"]] = true
+				bo.accept(e)
+				if bo.goal_at() == Vector2.INF or Parley.todo(g) == "":
+					bad.append("an errand that leads nowhere: " + str(e))
+				var saved := JSON.stringify(bo.to_save())
+				bo.load_from(JSON.parse_string(saved))
+				if JSON.stringify(bo.to_save()) != saved:
+					bad.append("not the same after saving: %s / %s" % [saved, JSON.stringify(bo.to_save())])
+				if e["kind"] != "carry":
+					var gb := bo.goal_building()
+					u.pos = g.door(gb)
+					w.do_errand(gb)
+					t0 = 0.0
+					while w.act == "deed" and t0 < 30.0:
+						t0 += await _frame(m)
+					if int(bo.errand.get("step", 0)) != 1:
+						bad.append("errand not done at " + gb.id)
+						bo.drop()
+						continue
+				var to := bo.goal_person()
+				var before := bo.points(to)
+				var runs := bo.runs
+				w.meet.open_talk(to)
+				w.meet._finish()
+				w.meet.shut()
+				if bo.runs != runs + 1 or not bo.errand.is_empty() or (before < 100.0 and bo.points(to) <= before):
+					bad.append("errand not thanked for: " + str(e))
+				if kinds.size() == 3:
+					break
+			print("DEEDS errands ", kinds.keys(), "; ", bo.friends(), " friends, happiness +%.1f" % bo.joy())
+			if kinds.size() < 3:
+				bad.append("only these errands in 60 days: " + str(kinds.keys()))
+		w.leave()
+		if w.act != "" or u.led:
+			bad.append("still led after leaving")
+		m.ui.book.open_me()
+		await _frame(m)
+		m.ui.close_sheet()
+	Engine.time_scale = 1.0
+	for t in bad:
+		print("bad: ", t)
+	print("DEEDS ", "all well" if bad.is_empty() else "%d bad" % bad.size())
 
 static func check_hazard(m: Node) -> void:
 	var g: Game = m.game

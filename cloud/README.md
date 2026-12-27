@@ -3,6 +3,7 @@
 One Worker serves the browser game and keeps cloud saves (no accounts: each kampung gets a 12-letter code).
 
 - `src/worker.js` — static files, the gzip-packed engine at `/index.wasm`, and the save API (`/api/save`).
+- Players: the game page tells `/api/play` that somebody is playing (the game and a random number, new every day; Qingchuan and Tiga Negara report here too, see `GAMES` in `src/worker.js`); `/api/players` gives the totals shown on weikhjan.aitomate.it.com/play/. Browser only: the Android and Mac apps are not counted.
 - `schema.sql` — the D1 database (saves + daily limits).
 - `build.sh` — turns the Web build into `./site`.
 
@@ -38,6 +39,17 @@ small JPEG of the view (about 40 kB, kept in the database, so no extra storage s
   `DELETE /api/board/<id>` with the header `x-admin-key`. Without the secret nothing can be deleted this way.
 - Scores come from the game itself, so a determined player can post a made-up one; names come from the game's
   word lists, but the picture is whatever the posting device sends (JPEG only, at most 120 kB, 40 posts per address per day).
+
+## Two devices on one code
+
+The server counts the saves of each kampung (`rev`). The game sends the last one it has seen (`PUT /api/save/<code>?rev=N`);
+if another device has saved since, the server answers 409 `newer`, changes nothing, and the player chooses which to keep.
+Versions of the game from before this send no `rev` and still overwrite.
+
+## Tests
+
+`npm test` checks the save API (Node 22 or newer, nothing to install). `tools/test_saves.gd` plays the game's side against
+`test/server.mjs`; how to run it is written at its top.
 
 Limits built in: one save ≤ 400 kB, 10 new codes and 600 saves per address per day.
 The engine file is 38 MB, over Cloudflare's 25 MiB per-file limit, so `build.sh` keeps only a gzip copy (9 MB)

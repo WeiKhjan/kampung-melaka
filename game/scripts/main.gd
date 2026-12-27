@@ -83,6 +83,8 @@ func _ready() -> void:
 	add_child(cloud)
 	if arg("cloud") != "":   # tests: point cloud saves at a local server
 		cloud.set_server(arg("cloud"))
+	if not game.settled and not Game.SAVE_OFF:   # no kampung could be read here: a new one must not be sent over the cloud copy
+		cloud.retire()
 	ui = UI.new()
 	add_child(ui)
 	ui.setup(game, rig, thumbs, self)
@@ -110,6 +112,7 @@ func _ready() -> void:
 		start_play()
 	else:
 		ui.show_title()
+		ui.show_trouble()
 	for id: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
 		var at := Demo.spot(game, id)
 		if arg("spot") != "" and game.can_place(id, int(arg("spot").split(",")[0]), int(arg("spot").split(",")[1])) == "":   # review: --spot=i,j: there
@@ -186,15 +189,14 @@ func _ready() -> void:
 		if arg("cloudtest") != "" and not _cloud_tested:   # checks: "push", or "pull:<code>" (restarts from that save)
 			_cloud_tested = true
 			if arg("cloudtest") == "push":
-				game.save_game()
-				cloud.push(FileAccess.get_file_as_string(Game.SAVE_PATH))
+				cloud.push(game.save_game())
 				print("CLOUD push ", await cloud.saved)
 			else:
 				cloud.pull(arg("cloudtest").get_slice(":", 1))
 				var got: Array = await cloud.loaded
 				print("CLOUD pull ok=", got[0], " err=", got[2])
 				if got[0]:
-					adopt_save(JSON.stringify(got[1]))
+					print("CLOUD kept ", adopt_save(JSON.stringify(got[1])))
 					return
 		if arg("ui") == "cloud":
 			ui.open_cloud()
@@ -318,8 +320,8 @@ func _ready() -> void:
 			await Review.check_crowd(self)
 			get_tree().quit()
 			return
-		if arg("check") == "sound":
-			await Review.check_sound(self)
+		if arg("check") == "music":
+			await Review.check_music(self)
 			get_tree().quit()
 			return
 		if arg("check") == "school":
@@ -328,6 +330,18 @@ func _ready() -> void:
 			return
 		if arg("check") == "door":
 			await Review.check_door(self)
+			get_tree().quit()
+			return
+		if arg("check") == "deeds":
+			await Review.check_deeds(self)
+			get_tree().quit()
+			return
+		if arg("check") == "life":
+			await Review.check_life(self)
+			get_tree().quit()
+			return
+		if arg("check") == "fate":
+			await Review.check_fate(self)
 			get_tree().quit()
 			return
 		if arg("check") == "help":
@@ -351,6 +365,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "hands":
 			await Review.check_hands(self)
+			get_tree().quit()
+			return
+		if arg("check") == "sound":
+			await Review.check_sound(self)
 			get_tree().quit()
 			return
 		if arg("bench") != "":
@@ -492,8 +510,12 @@ func found(n: int) -> void:
 		terrain.set_cleared([])
 		for d in terrain.deposits:
 			terrain.set_deposit_used(d.x, d.y, false)
+	var left := cloud.code
+	cloud.retire()   # the new kampung gets a code of its own; the cloud keeps the old one
 	game.reset_game()
 	start_play()
+	if left != "":
+		ui.toast(L.t("cloud_left", [Cloud.pretty(left)]), 0)
 
 func start_play() -> void:
 	playing = true
@@ -690,21 +712,27 @@ func _wake() -> void:
 	_waking = false
 
 ## A kampung fetched from the cloud replaces the local save; the game then starts again from it.
-func adopt_save(text: String) -> void:
+## False when it could not be written: the old kampung then plays on, under its own code.
+func adopt_save(text: String) -> bool:
+	var mine := [cloud.code, cloud.rev, cloud.newer]
+	cloud.retire()   # before the file changes: stopped in between, a kampung without a code harms nothing in the cloud
+	if not SaveFile.replace(text):
+		cloud.resume(mine)
+		return false
+	cloud.keep()
 	Game.SAVE_OFF = true          # nothing may write the old kampung over the new file while we restart
-	var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(text)
-		f.close()
 	Engine.time_scale = 1.0
 	get_tree().reload_current_scene()
+	return true
 
 ## With a kampung code, the cloud copy is refreshed every few minutes of play.
 func _cloud_tick(dt: float) -> void:
-	if cloud == null or cloud.code == "" or not cloud.available() or not playing or Game.SAVE_OFF:
+	if cloud == null or cloud.code == "" or cloud.newer or not cloud.available() or not playing or Game.SAVE_OFF:
 		return
 	_cloud_t += dt / maxf(Engine.time_scale, 0.01)
 	if _cloud_t > 300.0 and not cloud.busy:
 		_cloud_t = 0.0
-		game.save_game()
-		cloud.push(FileAccess.get_file_as_string(Game.SAVE_PATH))
+		cloud.push(game.save_game())
+		var r: Array = await cloud.saved
+		if r[2] == "newer":
+			ui.toast(L.t("cloud_newer"), 1)

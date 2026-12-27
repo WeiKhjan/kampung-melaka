@@ -3,6 +3,10 @@ extends Node
 ## Cloud saves. The kampung is kept on the game's server under a 12-letter "kampung code" — no account, no
 ## personal data. Whoever has the code can load that kampung on another phone or browser and save over it.
 ## The server is the Worker in /cloud (POST /api/save, PUT and GET /api/save/<code>).
+##
+## A code belongs to one kampung. When this device begins another one, the code is retired (old): the cloud copy stays as it
+## was and can still be loaded. The server counts the saves of a kampung (rev); a device that has not seen the
+## newest one is refused ("newer") and the player chooses which to keep.
 
 signal saved(ok: bool, code: String, err: String)       ## after push(): the code the save now lives under
 signal loaded(ok: bool, data: Dictionary, err: String)  ## after pull(): the save, as game.gd wrote it
@@ -20,6 +24,9 @@ const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 var code := ""          ## this kampung's code ("" until the first cloud save)
 var last_sync := 0      ## unix time of the last successful save or load
+var rev := 0            ## the newest cloud save this device has seen (0: not known, a code from before they were counted)
+var newer := false      ## another device has saved this kampung since: nothing is sent until the player has chosen
+var old: Array = []     ## codes of kampungs this device had before, newest first
 var busy := false
 var board_key := ""     ## the scoreboard: this kampung's entry is ours to renew with this key
 var board_id := 0       ## ... and this is its number on the board (0: never posted)
@@ -28,6 +35,10 @@ var board_score := 0
 var _base := ""
 var _http: HTTPRequest
 var _what := ""
+var _text := ""         # the save being sent
+var _sent: Array = []   # times of the saves sent since the server last answered: one of them may have arrived
+var _pulled := {}       # the code and rev of the kampung just fetched, until it is this device's own (keep)
+const OLD_MAX := 5
 
 func _ready() -> void:
 	_http = HTTPRequest.new()
@@ -42,6 +53,10 @@ func _ready() -> void:
 		board_id = int(cf.get_value("board", "id", 0))
 		board_rank = int(cf.get_value("board", "rank", 0))
 		board_score = int(cf.get_value("board", "score", 0))
+		rev = int(cf.get_value("cloud", "rev", 0))
+		newer = bool(cf.get_value("cloud", "newer", false))
+		old = cf.get_value("cloud", "old", [])
+		_sent = cf.get_value("cloud", "sent", [])
 	_base = default_server()
 
 ## Where saves go when nothing else is said (see HOST).
@@ -86,15 +101,27 @@ static func pretty(s: String) -> String:
 	return "%s-%s-%s" % [c.substr(0, 4), c.substr(4, 4), c.substr(8, 4)] if c.length() == 12 else c
 
 ## Sends the save (the JSON text game.gd writes). The first time, the server hands out this kampung's code.
-func push(text: String) -> void:
+## over: the player wants this one kept, whatever another device has saved.
+func push(text: String, over := false) -> void:
 	if busy or not available():
 		saved.emit.call_deferred(false, code, "busy" if busy else "no_server")   # deferred, so callers can always await the answer
 		return
 	_what = "push"
-	var url := _base + "/api/save" + ("/" + code if code != "" else "")
-	_send(url, HTTPClient.METHOD_PUT if code != "" else HTTPClient.METHOD_POST, text)
+	_text = text
+	if code == "":
+		_send(_base + "/api/save", HTTPClient.METHOD_POST, text)
+		return
+	_sent.append(stamp(text))
+	_sent = _sent.slice(-20)
+	_store()
+	_send(_base + "/api/save/" + code + ("?rev=%d" % rev if rev > 0 and not over else ""), HTTPClient.METHOD_PUT, text)
 
-## Fetches the kampung saved under a code. On success that code becomes this device's code.
+## When a save was made: tells the saves of a kampung apart.
+static func stamp(text: String) -> float:
+	var d = JSON.parse_string(text)
+	return float(d.get("time", 0.0)) if typeof(d) == TYPE_DICTIONARY else 0.0
+
+## Fetches the kampung saved under a code. The code becomes this device's own once the kampung is in place here (keep).
 func pull(from: String) -> void:
 	var c := tidy(from)
 	if busy or not available() or c.length() != 12:
@@ -103,10 +130,36 @@ func pull(from: String) -> void:
 	_what = "pull:" + c
 	_send(_base + "/api/save/" + c, HTTPClient.METHOD_GET, "")
 
-## Forgets the code on this device (the save stays on the server).
-func forget() -> void:
+## This device leaves the kampung its code belongs to: nothing more is sent there. The code is remembered in old.
+func retire() -> void:
+	if code == "":
+		return
+	old.erase(code)
+	old.push_front(code)
+	old = old.slice(0, OLD_MAX)
 	code = ""
-	_remember()
+	rev = 0
+	newer = false
+	_sent = []
+	_store()
+
+## Takes the code up again after retire(), when the other kampung could not be put in place.
+func resume(was: Array) -> void:
+	code = was[0]
+	rev = was[1]
+	newer = was[2]
+	old.erase(code)
+	_store()
+
+## The kampung just fetched is now the one on this device.
+func keep() -> void:
+	if _pulled.is_empty():
+		return
+	code = _pulled["code"]
+	rev = _pulled["rev"]
+	_pulled = {}
+	old.erase(code)
+	_synced()
 
 func _send(url: String, method: int, body: String) -> void:
 	busy = true
@@ -132,25 +185,38 @@ func _done(result: int, status: int, _headers: PackedStringArray, body: PackedBy
 		return
 	if status < 200 or status >= 300:
 		var e := str(d.get("error", "server"))
+		if _what == "push" and e == "newer":
+			var made = d.get("time")
+			for t in _sent:
+				if made is float and absf(float(t) - made) < 0.0005:   # our own save: it arrived, the answer did not
+					rev = int(d.get("rev", 0))
+					push(_text)
+					return
+			newer = true
+			_store()
 		if _what == "push" and e == "no_such_code":   # the server no longer knows our code: start afresh next time
 			code = ""
-			_remember()
+			rev = 0
+			_sent = []
+			_store()
 		_fail(e)
 		return
 	if _what == "push":
 		code = tidy(str(d.get("code", code)))
-		_remember()
+		rev = int(d.get("rev", 0))
+		newer = false
+		_sent = []
+		_synced()
 		saved.emit(true, code, "")
 	else:
 		var data = d.get("data", null)
-		if typeof(data) != TYPE_DICTIONARY:
+		if not SaveFile.sound(data):
 			_fail("server")
 			return
-		code = _what.substr(5)
-		_remember()
+		_pulled = {"code": _what.substr(5), "rev": int(d.get("rev", 0))}
 		loaded.emit(true, data, "")
 
-func _remember() -> void:
+func _synced() -> void:
 	last_sync = int(Time.get_unix_time_from_system())
 	_store()
 
@@ -162,6 +228,10 @@ func _store() -> void:
 	cf.set_value("board", "id", board_id)
 	cf.set_value("board", "rank", board_rank)
 	cf.set_value("board", "score", board_score)
+	cf.set_value("cloud", "rev", rev)
+	cf.set_value("cloud", "newer", newer)
+	cf.set_value("cloud", "old", old)
+	cf.set_value("cloud", "sent", _sent)
 	cf.save(FILE)
 
 # ---------- the scoreboard ----------

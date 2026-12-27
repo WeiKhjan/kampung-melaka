@@ -222,7 +222,12 @@ class Loft:
 				var side_edge := a1 - a0 < TAU - 0.01 and (s == 0 or s == seg)
 				if side_edge:
 					o = minf(o, off * 0.25)
-				_vert(b, at(u, a) + nn * o, nn, col.darkened(0.25) if k == 0 else col, Vector2(a * 0.11, _c.y) * us, mat, shade)
+				var q := at(u, a) + nn * o
+				if o < 0.0 and rings > 0:   # the turned-in rim faces along the body: facing outwards, half of it would come out inside out
+					var al := pu(u, a)
+					if al.length() > 0.001:
+						nn = (al.normalized() * (-1.0 if k == 0 else 1.0) + nn * 0.25).normalized()
+				_vert(b, q, nn, col.darkened(0.25) if k == 0 else col, Vector2(a * 0.11, _c.y) * us, mat, shade)
 		for k in rows - 1:
 			for s in seg:
 				var j := i0 + k * (seg + 1) + s
@@ -367,6 +372,12 @@ static func _head_loft() -> Loft:
 	return Loft.new([[-0.03, -0.004, 0.034, 0.034], [0.012, 0.004, 0.05, 0.05], [0.028, 0.012, 0.096, 0.094], [0.062, 0.008, 0.135, 0.127], [0.105, 0.002, 0.152, 0.14],
 		[0.152, -0.002, 0.151, 0.142], [0.2, -0.005, 0.136, 0.13], [0.24, -0.007, 0.104, 0.1], [0.265, -0.008, 0.058, 0.056], [0.274, -0.008, 0.0002, 0.0002]])
 
+static func _mirrored(pts: Array) -> Array:
+	var r: Array = []
+	for k in range(pts.size() - 1, -1, -1):
+		r.append(Vector2(-(pts[k] as Vector2).x, (pts[k] as Vector2).y))
+	return r
+
 static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) -> void:
 	var lips: bool = cs.get("lips", false)
 	var hair := Color(0.42, 0.38, 0.36) if kind == "timah" else _hc
@@ -375,22 +386,34 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 	if cs.get("grey", false):
 		hair = Color(0.6, 0.57, 0.54)
 	var ue := hl.uy(0.112, FRONT)
+	var old: bool = cs.get("grey", false)
+	var fold := skin.darkened(0.2)
 	for s: float in [-1.0, 1.0]:
 		var a := FRONT + s * 0.43
+		if old:   # a long life of laughing: crow's feet, a fold under the eye, smile lines
+			hl.line(h, ue, a, [Vector2(s * 0.0325, 0.006), Vector2(s * 0.039, 0.0085), Vector2(s * 0.046, 0.0135)], 0.0042, fold, 0.0045, 0.3)
+			hl.line(h, ue, a, [Vector2(s * 0.0325, -0.004), Vector2(s * 0.0395, -0.0055), Vector2(s * 0.046, -0.0045)], 0.0042, fold, 0.0045, 0.3)
+			hl.line(h, ue, a, [Vector2(-0.018, -0.0335), Vector2(0.0, -0.0385), Vector2(0.018, -0.0335)], 0.0042, fold, 0.0045, 0.3)
+			hl.line(h, hl.uy(0.058, FRONT), FRONT, [Vector2(s * 0.029, 0.025), Vector2(s * 0.038, 0.013), Vector2(s * 0.0385, -0.002)], 0.0046, fold, 0.0045, 0.3)
 		# eye: white, dark iris, sparkle, upper lash line
 		hl.dot(h, ue, a, 0.0245, 0.0285, Color(0.98, 0.96, 0.92), 0.004, 9)
 		hl.dot(h, ue - 0.003, a - s * 0.02, 0.0195, 0.0255, Color(0.35, 0.18, 0.09), 0.0055, 9)
 		hl.dot(h, ue + 0.003, a - s * 0.02, 0.014, 0.019, Color(0.095, 0.054, 0.043), 0.0063, 12)
 		hl.dot(h, ue + 0.015, a - 0.045, 0.0075, 0.0085, Color.WHITE, 0.0076, 7)
 		hl.dot(h, ue - 0.041, a + 0.047, 0.003, 0.0035, Color(0.96, 0.79, 0.54), 0.0075, 6)
-		var lash: Array = [Vector2(-0.025, 0.013), Vector2(-0.012, 0.0275), Vector2(0.01, 0.0285), Vector2(0.027, 0.014)] if s > 0.0 else [Vector2(-0.027, 0.014), Vector2(-0.01, 0.0285), Vector2(0.012, 0.0275), Vector2(0.025, 0.013)]
+		var lash: Array = [Vector2(-0.0235, 0.0185), Vector2(-0.014, 0.0268), Vector2(0.0, 0.0302), Vector2(0.0145, 0.0268), Vector2(0.0275, 0.0145)]
 		if lips:
-			lash.insert(4 if s > 0.0 else 0, Vector2(s * 0.036, 0.019))
+			lash.append(Vector2(0.037, 0.0195))
+		if s < 0.0:
+			lash = _mirrored(lash)
 		hl.line(h, ue, a, lash, 0.0085, INK, 0.0065, 0.5)
-		# brow: stern on fighters, soft on everybody else
-		var stern := 0.007 if cs.get("rest", "") in ["proud", "ready"] else -0.003
+		# brow: the end by the nose drawn down on fighters, a soft arch on everybody else
+		var stern := 0.0045 if cs.get("rest", "") in ["proud", "ready"] else -0.0025
 		var i0 := h.solid.v.size()
-		hl.line(h, ue, a, [Vector2(-0.024, 0.044 + s * stern), Vector2(0.0, 0.0475), Vector2(0.024, 0.044 - s * stern)], 0.007 if lips else 0.0115, hair, 0.0045, 0.45)
+		var brow: Array = [Vector2(-0.0235, 0.0445 - stern), Vector2(-0.01, 0.0475 - stern * 0.4), Vector2(0.006, 0.049 + stern * 0.3), Vector2(0.0265, 0.0435 + stern * 0.6)]
+		if s < 0.0:
+			brow = _mirrored(brow)
+		hl.line(h, ue, a, brow, 0.007 if lips else (0.0135 if old else 0.011), hair, 0.0045, 0.5)
 		_rigid(h, i0, Anim.B.BROW_L if s > 0.0 else Anim.B.BROW_R)
 		if kind != "lanun" or s > 0.0:   # (the eye patch never blinks)
 			# eyelid with its lashes, folded away under the brow until it closes
@@ -442,7 +465,7 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 		_swing(h, i0, pm, -Anim.MOUTH_STEP * k)
 		_rigid(h, i0, Anim.B.MOUTH)
 	# whiskers
-	if kind in ["laksamana", "awang", "ming", "nakhoda", "jaafar"]:
+	if kind in ["laksamana", "awang", "ming", "nakhoda", "jaafar", "jaga"]:
 		for s: float in [-1.0, 1.0]:
 			hl.line(h, um, FRONT, [Vector2(s * 0.002, 0.0145), Vector2(s * 0.018, 0.0135), Vector2(s * 0.036, 0.002 if kind != "awang" else 0.02)], 0.0125, hair, 0.006, 0.35)
 	if kind in ["nakhoda", "jaafar"]:   # full beard
@@ -462,19 +485,47 @@ static func _ears(h: MB, skin: Color, ring := false) -> void:
 		if ring:
 			_ball(h, 0.0095, s * 0.158, 0.066, 0.0, GOLD, MB.GOLD, Vector3.ONE, 5, 3)
 
-## Hair cap with a hairline at height front over the brow and nape at the back.
-static func _hair(h: MB, hl: Loft, front := 0.176, nape := 0.045, col := _hc, off := 0.012, hidden := false) -> void:
+## Hair cap with a hairline at height front over the brow and nape at the back. Uncovered hair falls in soft points
+## over the brow, or is parted in the middle and drawn aside, and has a sheen round the crown.
+static func _hair(h: MB, hl: Loft, front := 0.176, nape := 0.045, col := _hc, off := 0.012, hidden := false, parted := false) -> void:
 	var line := func(a: float) -> float:
 		var f := _facing(a)
-		var y := lerpf(nape, 0.11, smoothstep(0.2, 0.5, f))
-		return hl.uy(lerpf(y, front, smoothstep(0.5, 0.82, f)), a)
-	hl.shell(h, 0.0, TAU, line, hl.uy(0.215) if hidden else 1.0, off, 14, 2 if hidden else 3, col)
+		var y := lerpf(nape, 0.104, smoothstep(0.15, 0.5, f))
+		var brow := front
+		if parted:
+			brow += lerpf(0.013, -0.012, minf(absf(wrapf(a - FRONT, -PI, PI)) / 0.85, 1.0))
+		return hl.uy(lerpf(y, brow, smoothstep(0.52, 0.84, f)), a)
+	var i0 := h.solid.v.size()
+	hl.shell(h, 0.0, TAU, line, hl.uy(0.215) if hidden else 1.0, off, 16 if hidden else 26, 2 if hidden else 5, col)
+	if hidden:
+		return
+	var lite := _sheen()
+	for i in range(i0, h.solid.v.size()):
+		var p := h.solid.v[i]
+		var ring := (p.y - 0.232) / 0.02
+		var c := h.solid.c[i]
+		var k := exp(-ring * ring) * (0.7 + 0.3 * sin(atan2(p.z, p.x) * 7.0))
+		h.solid.c[i] = Color(lerpf(c.r, lite.r, k), lerpf(c.g, lite.g, k), lerpf(c.b, lite.b, k), c.a)
+	if parted:
+		hl.line(h, hl.uy(front + 0.03, FRONT), FRONT, [Vector2(0, -0.016), Vector2(0, 0.0), Vector2(0, 0.03), Vector2(0, 0.055)], 0.0045, col.darkened(0.45), off + 0.0012, 0.3)
+		return
+	for k in 7:   # points of the fringe, swept a little to one side
+		var a := FRONT + (k - 3) * 0.235
+		var y := hl.uy(front + 0.014 - 0.0022 * absf(k - 3), a)
+		var drop := (0.0215 + 0.0055 * ((k * 2) % 3)) * (1.0 if front > 0.17 else 0.72)   # (a child's hairline is lower already)
+		hl.line(h, y, a, [Vector2(-0.003, 0.016), Vector2(0.0, 0.0), Vector2(0.004, -drop * 0.55), Vector2(0.0095, -drop)], 0.039, col, off + 0.0015, 0.12)
 
-## Lighter combed strands over an uncovered head of hair, drawn up towards the crown.
+## The lighter tone where the light runs over a head of hair.
+static func _sheen() -> Color:
+	return _hc.lerp(Color(0.72, 0.52, 0.44), 0.24) if _hc.v < 0.45 else _hc.lightened(0.35)
+
+## Fine combed strands over an uncovered head of hair, drawn up towards the crown.
 static func _strands(h: MB, hl: Loft, y: float, off: float) -> void:
-	for k in 5:
-		var a := FRONT + (k - 2) * 0.5
-		hl.line(h, hl.uy(y, a), a, [Vector2(0, -0.012), Vector2(-(k - 2) * 0.004, 0.02), Vector2(-(k - 2) * 0.011, 0.048)], 0.0085, _hc.lerp(Color(0.78, 0.6, 0.57), 0.31), off, 0.15)
+	var c := _hc.lerp(_sheen(), 0.55) if _hc.v < 0.45 else _hc.darkened(0.14)
+	for k in 9:
+		var a := FRONT + (k - 4) * 0.33
+		var x := -(k - 4) * 0.0036
+		hl.line(h, hl.uy(y, a), a, [Vector2(0, -0.02 + 0.005 * (k % 2)), Vector2(x * 0.3, 0.004), Vector2(x, 0.03), Vector2(x * 2.0, 0.058 + 0.006 * (k % 3))], 0.0052, c, off, 0.2)
 
 ## Flat pointed fold of cloth standing up from p: the peaks of a tanjak.
 static func _fold(h: MB, p: Vector3, rot: Vector3, w: float, ht: float, curl: float, col: Color, mat: float, edge: Color) -> void:
@@ -519,7 +570,7 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			_ears(h, skin)
 			_hair(h, hl, 0.18)
 			var cl := cloth
-			hl.shell(h, 0.0, TAU, hl.uy(0.168), hl.uy(0.232), 0.02, 12, 1, cl.darkened(0.12))
+			hl.shell(h, 0.0, TAU, hl.uy(0.168), hl.uy(0.232), 0.0215, 26, 2, cl.darkened(0.12))
 			for k in 2:
 				h.torus(0.143 - k * 0.012, 0.0255, 0, 0.187 + k * 0.029, -0.006, cl if k == 0 else cl.darkened(0.08), MB.CLOTH, 12, 5, Vector3(0.12 - k * 0.3, 0, 0.1 - k * 0.2))
 			_ball(h, 0.03, 0.09, 0.2, -0.125, cl, MB.COL, Vector3.ONE, 6, 4)
@@ -528,7 +579,7 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 		"band":   # head band, top-knot and a hornbill feather
 			_ears(h, skin)
 			_hair(h, hl, 0.182)
-			hl.shell(h, 0.0, TAU, hl.uy(0.17), hl.uy(0.198), 0.0185, 16, 1, Color(0.82, 0.24, 0.16), MB.CLOTH)
+			hl.shell(h, 0.0, TAU, hl.uy(0.17), hl.uy(0.198), 0.0215, 24, 1, Color(0.82, 0.24, 0.16), MB.CLOTH)
 			_strands(h, hl, 0.215, 0.0155)
 			_ball(h, 0.046, 0, 0.293, -0.03, _hc, MB.COL, Vector3(1, 0.95, 1), 7, 4)
 			h.torus(0.027, 0.01, 0, 0.262, -0.026, Color(0.82, 0.24, 0.16), MB.COL, 7, 3)
@@ -621,7 +672,7 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			_ball(h, 0.014, 0, 0.215, 0.153, Color(0.35, 0.78, 0.55), MB.GLAZE, Vector3(1.2, 1, 0.6), 6, 4)
 		"bun":   # sanggul with gold hairpins and flowers
 			_ears(h, skin, true)
-			_hair(h, hl, 0.18, 0.04, _hc, 0.016)
+			_hair(h, hl, 0.18, 0.04, _hc, 0.016, false, true)
 			_strands(h, hl, 0.205, 0.0195)
 			_ball(h, 0.075, 0, 0.278, -0.058, _hc, MB.COL, Vector3(1.1, 0.8, 1.0), 9, 5)
 			h.torus(0.058, 0.0125, 0, 0.246, -0.054, Color(0.99, 0.95, 0.88), MB.COL, 10, 3, Vector3(-0.15, 0, 0))   # jasmine garland
@@ -759,7 +810,7 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 			t.shell(b, 0.0, TAU, func(a: float) -> float: return t.uy(0.235 - 0.022 * _facing(a) + 0.012 * sin(a * 6.0), a), t.uy(0.305), 0.015, 15, 2, Color(0.66, 0.42, 0.22), MB.COL, 0.008)
 			for k in 6:
 				t.dot(b, t.uy(0.262, 0.4 + k), FRONT + (k - 2.5) * 0.62, 0.0105, 0.008, Color(0.96, 0.88, 0.7), 0.0235, 5)
-			b.tube(PackedVector3Array([Vector3(-0.076, 0.27, 0.05), Vector3(-0.01, 0.212, 0.092), Vector3(0.082, 0.155, 0.05)]), 0.0085, TIMBER.darkened(0.1), MB.COL, 4, -1.0, 0.2, false)
+			b.tube(PackedVector3Array([Vector3(-0.082, 0.274, 0.058), Vector3(-0.046, 0.24, 0.092), Vector3(0.004, 0.204, 0.1), Vector3(0.082, 0.155, 0.056)]), 0.0085, TIMBER.darkened(0.1), MB.COL, 4, -1.0, 0.2, false)
 			var iq := b.solid.v.size()
 			_turn(b, Vector3(0.045, 0.16, -0.105), Vector3(0, 0, 0.42))
 			b.lathe(PackedVector2Array([Vector2(0.024, 0.0), Vector2(0.03, 0.02), Vector2(0.03, 0.13), Vector2(0.034, 0.14)]), 0, 0, 0, CANE.darkened(0.15), MB.WEAVE, 7)
@@ -809,6 +860,33 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 				_hang(b, i0, Anim.B.SOFT_B, 0.27, 0.03)
 			elif kind == "awang":
 				t.line(b, t.uy(0.24, FRONT), FRONT, [Vector2(-0.085, 0.045), Vector2(-0.03, 0.012), Vector2(0.03, -0.018), Vector2(0.075, -0.04)], 0.022, MB.C("a01c28"), 0.009, 1.0)
+		"bomba":
+			# the fire watch: tunic piped in yellow, broad sash, water-drop badge, coil of rope on the hip
+			_placket(b, t, 0.19, 0.302, cloth, 0.017, GOLD, 3)
+			_belt(b, t, 0.137, 0.147, cloth, 0.006)
+			_belt(b, t, 0.152, 0.18, cloth, 0.013, MB.CLOTH)
+			_tail(b, Anim.B.SOFT_F, [Vector3(-0.055, 0.166, 0.08), Vector3(-0.066, 0.125, 0.102), Vector3(-0.062, 0.078, 0.1)], [0.009, 0.0185, 0.012], cloth, MB.COL, 5)
+			_tail(b, Anim.B.SOFT_F, [Vector3(-0.055, 0.166, 0.08), Vector3(-0.046, 0.135, 0.102), Vector3(-0.04, 0.1, 0.106)], [0.009, 0.0155, 0.01], cloth.darkened(0.12), MB.COL, 5)
+			t.dot(b, t.uy(0.243, FRONT), FRONT + 0.62, 0.0185, 0.0185, GOLD, 0.006, 10, MB.GOLD, 0.003)
+			t.dot(b, t.uy(0.243, FRONT), FRONT + 0.62, 0.0135, 0.0135, Color(0.97, 0.95, 0.9), 0.0105, 10)
+			t.line(b, t.uy(0.243, FRONT), FRONT + 0.62, [Vector2(0, -0.0095), Vector2(0, -0.003), Vector2(0, 0.0105)], 0.0135, Color(0.2, 0.52, 0.85), 0.0125, 0.25)
+			for k in 3:
+				b.torus(0.036 - 0.001 * k, 0.0075, 0.082 + 0.004 * k, 0.142, -0.062 - 0.008 * k, CANE.lightened(0.06 * (k % 2)), MB.COL, 12, 4, Vector3(PI * 0.5, 0, 0.55))
+			b.tube(PackedVector3Array([Vector3(0.078, 0.176, -0.066), Vector3(0.092, 0.172, -0.05), Vector3(0.098, 0.16, -0.03)]), 0.006, CANE.darkened(0.2), MB.COL, 4, -1.0, 0.2, false)
+		"jaga":
+			# their captain: songket samping, gold-edged baldric, alarm whistle on a cord
+			_placket(b, t, 0.205, 0.302, GOLD, 0.016, GOLD.lightened(0.3), 3)
+			var sl := Loft.new([[0.09, 0, 0.113, 0.101], [0.105, 0, 0.113, 0.101], [0.14, 0, 0.106, 0.094], [0.178, 0.002, 0.098, 0.086], [0.196, 0.003, 0.091, 0.079]])
+			sl.us = 2.2
+			sl.skin(b, 13, 3, MB.C("7a1f2a"), MB.SONGKET)
+			_belt(b, sl, 0.092, 0.104, GOLD, 0.004, MB.GOLD)
+			_belt(b, t, 0.174, 0.206, cloth, 0.013, MB.CLOTH)
+			_tail(b, Anim.B.SOFT_F, [Vector3(0.066, 0.19, 0.066), Vector3(0.082, 0.14, 0.09), Vector3(0.078, 0.082, 0.094)], [0.009, 0.019, 0.013], [cloth, cloth, GOLD], MB.COL, 5)
+			_ball(b, 0.024, 0, 0.19, 0.092, GOLD, MB.GOLD, Vector3(1.3, 0.95, 0.35), 8, 4)
+			t.line(b, t.uy(0.24, FRONT), FRONT, [Vector2(-0.085, 0.045), Vector2(-0.03, 0.012), Vector2(0.03, -0.018), Vector2(0.072, -0.034)], 0.027, GOLD, 0.0075, 1.0, MB.GOLD)
+			t.line(b, t.uy(0.24, FRONT), FRONT, [Vector2(-0.085, 0.045), Vector2(-0.03, 0.012), Vector2(0.03, -0.018), Vector2(0.072, -0.034)], 0.018, MB.C("3a2e28"), 0.0095, 1.0)
+			t.dot(b, t.uy(0.25, FRONT), FRONT + 0.68, 0.0185, 0.0185, GOLD, 0.006, 10, MB.GOLD, 0.003)
+			t.line(b, t.uy(0.25, FRONT), FRONT + 0.68, [Vector2(0, -0.0095), Vector2(0, -0.003), Vector2(0, 0.0105)], 0.0135, Color(0.2, 0.52, 0.85), 0.0115, 0.25)
 		"nyonya":
 			# sheer kebaya: pale lace edges meeting at three kerosang brooches, open below
 			var lace := top.lerp(Color(1, 0.98, 0.94), 0.72)
@@ -896,13 +974,13 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 
 ## One arm, pivoted at the shoulder and hanging down with a slight bend towards the front.
 static func _arm(a: MB, s: float, cs: Dictionary, kind: String, top: Color, skin: Color) -> void:
-	var cuff := GOLD if cs.get("gold", false) or kind == "pendekar" else top.lightened(0.4)
+	var cuff := GOLD if cs.get("gold", false) or kind == "pendekar" else (MB.C("f0c232") if kind == "bomba" else top.lightened(0.4))
 	var cmat := MB.GOLD if cs.get("gold", false) else MB.COL
 	var elbow := Vector3(s * 0.022, -0.068, 0.002)
 	var wrist := Vector3(s * 0.026, -0.108, 0.018)
 	var hand := Vector3(s * HAND.x, HAND.y, HAND.z)
 	if cs["cut"] == "vest":   # bare arm with an armlet
-		_limb(a, [Vector3(0, 0.024, 0), Vector3(0, 0.008, 0), Vector3(s * 0.012, -0.032, 0), Vector3(s * 0.018, -0.053, 0), elbow, Vector3(s * 0.0235, -0.084, 0.0075), wrist, hand], [0.008, 0.031, 0.033, 0.0295, 0.0275, 0.0262, 0.024, 0.02], skin, MB.COL, 6)
+		_limb(a, [Vector3(0, 0.024, 0), Vector3(0, 0.008, 0), Vector3(s * 0.012, -0.032, 0), Vector3(s * 0.018, -0.053, 0), elbow, Vector3(s * 0.0235, -0.084, 0.0075), wrist, hand], [0.0006, 0.031, 0.033, 0.0295, 0.0275, 0.0262, 0.024, 0.02], skin, MB.COL, 6)
 		a.torus(0.031, 0.006, s * 0.013, -0.036, 0, GOLD, MB.GOLD, 8, 4, Vector3(0, 0, s * 0.28))
 	else:
 		var wide := 0.0
@@ -914,10 +992,10 @@ static func _arm(a: MB, s: float, cs: Dictionary, kind: String, top: Color, skin
 		var up := Vector3(s * 0.012, -0.032, 0)
 		var last := end.lerp(up, 0.14)
 		if end == elbow:
-			_limb(a, [Vector3(0, 0.026, 0), Vector3(0, 0.01, 0), up, last, end, end.lerp(up, -0.02)], [0.008, 0.032, 0.0335, 0.031, 0.033, 0.02], [top, top, top, top, top, top.darkened(0.4)], MB.COL, 6)
+			_limb(a, [Vector3(0, 0.026, 0), Vector3(0, 0.01, 0), up, last, end, end.lerp(up, -0.02)], [0.0006, 0.032, 0.0335, 0.031, 0.033, 0.02], [top, top, top, top, top, top.darkened(0.4)], MB.COL, 6)
 		else:   # long sleeves bend at the elbow
 			_limb(a, [Vector3(0, 0.026, 0), Vector3(0, 0.01, 0), up, Vector3(s * 0.018, -0.053, 0), Vector3(s * 0.022, -0.068, 0.002), Vector3(s * 0.0235, -0.084, 0.0075), last, end, end.lerp(up, -0.02)],
-				[0.008, 0.032, 0.0335, 0.0325 + wide * 0.35, 0.032 + wide * 0.5, 0.0315 + wide * 0.65, 0.031 + wide * 0.8, 0.033 + wide, 0.02], [top, top, top, top, top, top, top, top, top.darkened(0.4)], MB.COL, 6)
+				[0.0006, 0.032, 0.0335, 0.0325 + wide * 0.35, 0.032 + wide * 0.5, 0.0315 + wide * 0.65, 0.031 + wide * 0.8, 0.033 + wide, 0.02], [top, top, top, top, top, top, top, top, top.darkened(0.4)], MB.COL, 6)
 		_limb(a, [last.lerp(up, 0.12), last.lerp(end, 0.2), end.lerp(up, -0.05)], [0.031 + wide * 0.75, 0.0355 + wide, 0.036 + wide], cuff, cmat, 6)
 		if end == elbow:
 			_limb(a, [Vector3(s * 0.018, -0.054, 0), elbow, Vector3(s * 0.0235, -0.084, 0.0075), wrist, hand], [0.023, 0.0245, 0.0245, 0.0215, 0.018], skin, MB.COL, 6)
@@ -1124,8 +1202,8 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 		_folk_hat(h, hl, cs, kind, variant, top, cloth, skin)
 	else:
 		_headgear(h, hl, cs, kind, top, cloth, skin)
-	if age == 2 and not girl and variant == 1 and kind != "pelombong":   # a wise white beard
-		_limb(h, [Vector3(0, 0.04, 0.108), Vector3(0, 0.02, 0.115), Vector3(0, -0.018, 0.112)], [0.022, 0.025, 0.003], _hc, MB.COL, 6)
+	if age == 2 and not girl and kind not in ["laksamana", "awang", "ming", "nakhoda", "jaafar", "imam", "tokong_sami", "lemambang"]:
+		_elder_whiskers(h, hl, variant)
 	var crown := 0.0   # what a load on the head would stand on
 	for p in h.solid.v:
 		if p.x * p.x + p.z * p.z < 0.0036:
@@ -1150,6 +1228,19 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 	_cache[key] = d
 	return d
 
+## The white whiskers of old men: a moustache, a wise long beard, or a trimmed one all round the jaw.
+static func _elder_whiskers(h: MB, hl: Loft, variant: int) -> void:
+	var um := hl.uy(0.058, FRONT)
+	for s: float in [-1.0, 1.0]:
+		hl.line(h, um, FRONT, [Vector2(s * 0.002, 0.0145), Vector2(s * 0.012, 0.0155), Vector2(s * 0.024, 0.0115), Vector2(s * 0.036, 0.0025)], 0.0135, _hc, 0.0065, 0.35)
+	match variant:
+		1:
+			_limb(h, [Vector3(0, 0.044, 0.106), Vector3(0, 0.026, 0.115), Vector3(0, 0.004, 0.115), Vector3(0, -0.02, 0.11)], [0.022, 0.026, 0.018, 0.003], _hc, MB.COL, 7)
+		2:
+			var lo := func(a: float) -> float: return hl.uy(lerpf(0.052, 0.024, smoothstep(0.75, 1.0, _facing(a))), a)
+			var hi := func(a: float) -> float: return hl.uy(lerpf(0.104, 0.045, smoothstep(0.66, 0.9, _facing(a))), a)
+			hl.shell(h, FRONT - 1.3, FRONT + 1.3, lo, hi, 0.0105, 14, 3, _hc)
+
 ## Children wear no hats: each people has its own way of doing a child's hair.
 static func _child_hair(h: MB, hl: Loft, kind: String, variant: int, girl: bool, cloth: Color, skin: Color) -> void:
 	_ears(h, skin, kind in ["india_f", "iban_f"])
@@ -1163,7 +1254,7 @@ static func _child_hair(h: MB, hl: Loft, kind: String, variant: int, girl: bool,
 			_ball(h, 0.013, s * 0.03, 0.28, 0.004, red, MB.COL, Vector3(1.3, 0.8, 0.6), 5, 3)
 		return
 	if girl:
-		_hair(h, hl, 0.17, 0.04, _hc, 0.015)
+		_hair(h, hl, 0.17, 0.04, _hc, 0.015, false, true)
 		_strands(h, hl, 0.2, 0.0185)
 		match kind:
 			"cina_f", "nyonya":   # two round buns with ribbons
@@ -1177,7 +1268,7 @@ static func _child_hair(h: MB, hl: Loft, kind: String, variant: int, girl: bool,
 					_ball(h, 0.0155, (k - 2) * 0.026, 0.142 - 0.006 * absf(k - 2), -0.158, JASMINE if k % 2 == 0 else Color(1.0, 0.6, 0.16), MB.COL, Vector3.ONE, 5, 3)
 				_ball(h, 0.016, 0, -0.052, -0.156, red, MB.COL, Vector3(1.4, 0.8, 1), 5, 3)
 			"kadazan_f", "bobohizan", "iban_f":   # beaded band and a high tail of hair
-				hl.shell(h, 0.0, TAU, hl.uy(0.178), hl.uy(0.2), 0.021, 16, 1, cloth, MB.SONGKET)
+				hl.shell(h, 0.0, TAU, hl.uy(0.178), hl.uy(0.2), 0.0225, 24, 1, cloth, MB.SONGKET)
 				_ball(h, 0.032, 0, 0.262, -0.095, _hc, MB.COL, Vector3.ONE, 7, 4)
 				_tail(h, Anim.B.SOFT_H, [Vector3(0, 0.262, -0.11), Vector3(0, 0.235, -0.172), Vector3(0, 0.16, -0.19), Vector3(0, 0.1, -0.178)], [0.024, 0.034, 0.029, 0.005], _hc, MB.COL, 6)
 				h.torus(0.026, 0.0085, 0, 0.262, -0.112, cloth if kind != "iban_f" else SILVER, MB.COL, 8, 3, Vector3(PI * 0.5, 0, 0))
@@ -1190,7 +1281,7 @@ static func _child_hair(h: MB, hl: Loft, kind: String, variant: int, girl: bool,
 	_strands(h, hl, 0.2, 0.0175)
 	_limb(h, [Vector3(0, 0.27, -0.02), Vector3(0.012, 0.302, -0.03), Vector3(0.034, 0.318, -0.04)], [0.02, 0.012, 0.002], _hc, MB.COL, 5)   # cowlick
 	if kind in ["kadazan", "iban", "lemambang"] or (kind == "petani" and variant == 1):
-		hl.shell(h, 0.0, TAU, hl.uy(0.176), hl.uy(0.204), 0.02, 16, 1, cloth, MB.SONGKET if kind != "petani" else MB.CLOTH)
+		hl.shell(h, 0.0, TAU, hl.uy(0.176), hl.uy(0.204), 0.0225, 24, 1, cloth, MB.SONGKET if kind != "petani" else MB.CLOTH)
 		_tail(h, Anim.B.SOFT_H, [Vector3(0.04, 0.188, -0.16), Vector3(0.062, 0.15, -0.178), Vector3(0.064, 0.105, -0.172)], [0.01, 0.018, 0.006], cloth, MB.COL, 5)
 	if kind == "iban":
 		_feather(h, Vector3(-0.09, 0.2, -0.09), Vector3(-0.3, 0.5, 0.28), 0.14)
@@ -1564,7 +1655,7 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 					h.torus(0.146, 0.0075, 0, 0.207, -0.006, cloth, MB.COL, 14, 3, Vector3(0.1, 0, 0.14))
 		"india_f":   # centre parting, low bun wrapped in jasmine, jhumka earrings
 			_ears(h, skin, true)
-			_hair(h, hl, 0.182, 0.04, _hc, 0.015)
+			_hair(h, hl, 0.182, 0.04, _hc, 0.015, false, true)
 			_strands(h, hl, 0.205, 0.0185)
 			_ball(h, 0.066, 0, 0.125, -0.165, _hc, MB.COL, Vector3(1.1, 1, 0.85), 9, 5)
 			for k in 10:   # string of jasmine buds, seen from the sides
@@ -1601,12 +1692,12 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 					_hair(h, hl, 0.182, 0.045, _hc, 0.014)
 					_ball(h, 0.044, 0, 0.29, -0.025, _hc, MB.COL, Vector3(1, 0.95, 1), 7, 4)
 					h.torus(0.026, 0.009, 0, 0.264, -0.022, cloth, MB.COL, 7, 3)
-					hl.shell(h, 0.0, TAU, hl.uy(0.168), hl.uy(0.208), 0.02, 16, 1, cloth)
+					hl.shell(h, 0.0, TAU, hl.uy(0.168), hl.uy(0.208), 0.0225, 24, 1, cloth)
 					_ball(h, 0.022, 0.03, 0.184, -0.165, cloth, MB.COL, Vector3.ONE, 6, 4)
 					_tail(h, Anim.B.SOFT_H, [Vector3(0.03, 0.184, -0.17), Vector3(0.05, 0.14, -0.185), Vector3(0.05, 0.09, -0.18)], [0.009, 0.018, 0.008], cloth, MB.COL, 5)
 		"cina_f":   # looped buns, hairpin with a jade drop, blossoms
 			_ears(h, skin)
-			_hair(h, hl, 0.184, 0.04, _hc, 0.015)
+			_hair(h, hl, 0.184, 0.04, _hc, 0.015, false, true)
 			_strands(h, hl, 0.208, 0.0185)
 			_ball(h, 0.058, 0, 0.285, -0.045, _hc, MB.COL, Vector3(1.15, 0.85, 1), 9, 5)
 			for s: float in [-1.0, 1.0]:
@@ -1656,7 +1747,7 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 			_tail(h, Anim.B.SOFT_H, [Vector3(0.05, 0.19, -0.14), Vector3(0.075, 0.145, -0.17), Vector3(0.08, 0.09, -0.165)], [0.012, 0.024, 0.01], [cloth, cloth, GOLD], MB.COL, 5)
 		"kadazan_f":   # high bun with gold pins and flowers
 			_ears(h, skin, true)
-			_hair(h, hl, 0.182, 0.04, _hc, 0.015)
+			_hair(h, hl, 0.182, 0.04, _hc, 0.015, false, true)
 			_strands(h, hl, 0.206, 0.0185)
 			_ball(h, 0.07, 0, 0.278, -0.055, _hc, MB.COL, Vector3(1.1, 0.85, 1), 9, 5)
 			h.torus(0.054, 0.011, 0, 0.245, -0.052, cloth, MB.SONGKET, 10, 3, Vector3(-0.15, 0, 0))
@@ -1705,9 +1796,9 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 				_ball(h, 0.019, 0, 0.215, 0.158, SILVER, MB.GOLD, Vector3(1, 1, 0.4), 7, 4)
 		"iban_f":   # sugu tinggi: tall silver comb crown with trembling flowers
 			_ears(h, skin)
-			_hair(h, hl, 0.182, 0.04, _hc, 0.015)
+			_hair(h, hl, 0.182, 0.04, _hc, 0.015, false, true)
 			_ball(h, 0.062, 0, 0.13, -0.16, _hc, MB.COL, Vector3(1.1, 1, 0.8), 8, 5)
-			hl.shell(h, 0.0, TAU, hl.uy(0.186), hl.uy(0.214), 0.021, 16, 1, cloth, MB.SONGKET)
+			hl.shell(h, 0.0, TAU, hl.uy(0.186), hl.uy(0.214), 0.0225, 24, 1, cloth, MB.SONGKET)
 			_turn(h, Vector3(0, 0.235, 0.012), Vector3(-0.12, 0, 0))
 			var fan := PackedVector2Array([Vector2(-0.088, 0), Vector2(0.088, 0), Vector2(0.128, 0.09), Vector2(0.092, 0.142), Vector2(0.034, 0.166), Vector2(-0.034, 0.166), Vector2(-0.092, 0.142), Vector2(-0.128, 0.09)])
 			h.extrude(fan, 0.009, 0, 0, 0, SILVER.lightened(0.5), MB.COL, Vector3.ZERO, 0.1)
@@ -2225,6 +2316,13 @@ static func _eyes(h: MB, l: Loft, u: float, a: float, r: float, iris := Color(0.
 		l.dot(h, u, aa, r, r * 1.1, iris, 0.006, 8, MB.GLAZE, r * 0.25)
 		l.dot(h, u - r * 0.8, aa - s * 0.12, r * 0.32, r * 0.32, Color.WHITE, 0.008 + r * 0.2, 5)
 
+## Darkens the hide along the back, fading out down the flanks (w: how far from the spine it reaches).
+static func _saddle(b: MB, w: float, dark: Color) -> void:
+	for i in b.solid.v.size():
+		var k := smoothstep(0.55, 0.95, b.solid.n[i].y) * (1.0 - smoothstep(0.0, w, absf(b.solid.v[i].x)))
+		var c := b.solid.c[i]
+		b.solid.c[i] = Color(lerpf(c.r, dark.r, k), lerpf(c.g, dark.g, k), lerpf(c.b, dark.b, k), c.a)
+
 ## Ear: a cupped leaf with a paler inside, growing from p and turned by rot.
 static func _ear(h: MB, p: Vector3, rot: Vector3, w: float, ln: float, col: Color, inner: Color) -> void:
 	_turn(h, p, rot)
@@ -2294,14 +2392,14 @@ static func _animal_meshes(kind: String) -> Dictionary:
 			var pale := MB.C("f8e4c2")
 			var bl := Loft.new([[0.3, -0.225, 0.003, 0.003], [0.292, -0.212, 0.045, 0.048], [0.272, -0.15, 0.083, 0.086], [0.26, -0.04, 0.083, 0.082], [0.262, 0.06, 0.084, 0.086], [0.278, 0.14, 0.074, 0.082], [0.302, 0.19, 0.05, 0.055], [0.312, 0.205, 0.004, 0.004]])
 			bl.skin(b, 12, 10, fur, MB.COL, pale)
+			_saddle(b, 0.085, fur.darkened(0.45))
 			for s: float in [-1.0, 1.0]:
 				_ball(b, 0.058, s * 0.045, 0.248, -0.14, fur, MB.COL, Vector3(0.75, 1.15, 1.05), 8, 5)
 				_ball(b, 0.05, s * 0.05, 0.248, 0.122, fur, MB.COL, Vector3(0.7, 1.15, 0.95), 8, 5)
 				for j in 11:   # rows of cream spots
 					bl.dot(b, 0.24 + (j % 6) * 0.083 + (0.04 if j > 5 else 0.0), PI * 0.5 + s * (0.42 if j < 6 else 0.88), 0.0115, 0.0125, Color(1.0, 0.94, 0.8), 0.005, 6)
 			bl.dot(b, 0.09, PI * 0.5, 0.036, 0.026, pale, 0.004, 8)
-			bl.band(b, 0.45, PI * 0.5 - 0.09, PI * 0.5 + 0.09, 0.27, fur.darkened(0.35), 0.0035, 1.0, MB.COL, 2)
-			var nl := Loft.new([[-0.06, -0.04, 0.052, 0.062], [0.0, 0.0, 0.05, 0.056], [0.06, 0.03, 0.04, 0.045], [0.11, 0.045, 0.036, 0.04]])
+			var nl := Loft.new([[-0.105, -0.085, 0.012, 0.014], [-0.06, -0.04, 0.049, 0.056], [0.0, 0.0, 0.05, 0.056], [0.06, 0.03, 0.04, 0.045], [0.11, 0.045, 0.036, 0.04]])
 			nl.skin(h, 9, 5, fur, MB.COL, pale)
 			var hl := Loft.new([[0.14, -0.012, 0.003, 0.003], [0.138, 0.0, 0.045, 0.043], [0.142, 0.045, 0.069, 0.064], [0.133, 0.09, 0.058, 0.053], [0.114, 0.135, 0.036, 0.034], [0.103, 0.166, 0.029, 0.027], [0.1, 0.18, 0.003, 0.003]])
 			hl.skin(h, 12, 9, fur, MB.COL, pale)
@@ -2350,6 +2448,7 @@ static func _animal_meshes(kind: String) -> Dictionary:
 			var pale := MB.C("9a8f98")
 			var bl := Loft.new([[0.3, -0.285, 0.004, 0.004], [0.29, -0.27, 0.07, 0.072], [0.272, -0.2, 0.127, 0.122], [0.254, -0.06, 0.142, 0.13], [0.258, 0.06, 0.138, 0.13], [0.278, 0.16, 0.12, 0.122], [0.3, 0.225, 0.082, 0.085], [0.31, 0.255, 0.004, 0.004]])
 			bl.skin(b, 14, 10, hide, MB.COL, pale)
+			_saddle(b, 0.17, hide.darkened(0.4))
 			for s: float in [-1.0, 1.0]:
 				_ball(b, 0.082, s * 0.078, 0.232, -0.18, hide, MB.COL, Vector3(0.7, 1.12, 1.0), 9, 6)
 				_ball(b, 0.078, s * 0.082, 0.238, 0.165, hide, MB.COL, Vector3(0.7, 1.15, 0.92), 9, 6)
@@ -2362,7 +2461,7 @@ static func _animal_meshes(kind: String) -> Dictionary:
 				_ear(h, Vector3(s * 0.082, 0.035, 0.0), Vector3(-0.2, 0, -s * 1.85), 0.03, 0.088, hide.darkened(0.1), MB.C("d8a8a0"))
 				var hc := MB.C("4a4038")
 				_limb(h, [Vector3(s * 0.05, 0.072, 0.012), Vector3(s * 0.115, 0.092, -0.005), Vector3(s * 0.178, 0.12, -0.04), Vector3(s * 0.2, 0.17, -0.09), Vector3(s * 0.168, 0.212, -0.128)], [0.03, 0.028, 0.0235, 0.016, 0.002], [hc.lightened(0.25), hc.lightened(0.1), hc, hc.darkened(0.1), hc.darkened(0.2)], MB.COL, 7)
-			_eyes(h, hl, 0.47, 0.92, 0.0165)
+			_eyes(h, hl, 0.47, 0.92, 0.0195, Color(0.13, 0.08, 0.06), Color(0.83, 0.77, 0.74))
 			_ball(h, 0.04, 0, 0.1, 0.012, hide.darkened(0.3), MB.COL, Vector3(1.1, 0.5, 1.0), 7, 4)   # tuft
 			h.torus(0.013, 0.0035, 0, -0.058, 0.196, GOLD, MB.GOLD, 8, 3, Vector3(PI * 0.5, 0, 0))   # nose ring
 			_limb(t, [Vector3(0, 0, 0.01), Vector3(0, -0.02, -0.022), Vector3(0.006, -0.1, -0.036), Vector3(0.008, -0.145, -0.034), Vector3(0.008, -0.17, -0.034), Vector3(0.008, -0.2, -0.03)], [0.014, 0.0135, 0.0085, 0.009, 0.018, 0.002], [hide, hide, hide, INK, INK, INK], MB.COL, 6)

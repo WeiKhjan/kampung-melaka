@@ -305,8 +305,9 @@ static func water_dist(x: float, z: float) -> float:
 		d = minf(d, shore(x, z) + 0.25 * sin(x * 0.55) + 0.3 * sin(z * 0.7) * smoothstep(SEA_Z - 1.0, SEA_Z - 4.0, z))
 	return d
 
-## How deep inside the forest a point is (negative = open country).
-static func forest(x: float, z: float) -> float:
+## How deep inside the forest a point is (negative = open country). wild: the great forest alone, without the
+## groves that stand in the meadow (those are `grove`).
+static func forest(x: float, z: float, wild := false) -> float:
 	var f := -99.0
 	var u := x / K   # the edges are written for the land of 48 tiles
 	var w := z / K
@@ -326,8 +327,9 @@ static func forest(x: float, z: float) -> float:
 			f = maxf(f, K * (u - 42.6 - 0.7 * sin(w * 0.9) - 6.0 * smoothstep(27.0, 36.0, w)))
 	for g: Array in _glades:
 		f = minf(f, minf(g[2], g[3]) * (Vector2((x - g[0]) / g[2], (z - g[1]) / g[3]).length() - 1.0))
-	f = maxf(f, _copse(x, z))
-	return maxf(f, _wild(x, z)) if wild_on else f
+	if not wild:
+		f = maxf(f, _copse(x, z))
+	return maxf(f, _wild(x, z)) if wild_on else f   # (the jungle of a new kampung is part of the great forest)
 
 static var wild_on := true   # a new kampung begins in the jungle: only a glade round the palace is open ground
 const GLADE := 10.0          # radius of that glade, in tiles
@@ -349,6 +351,53 @@ static func _copse(x: float, z: float) -> float:
 	for c: Array in _copses:
 		f = maxf(f, minf(c[2], c[3]) * (1.0 - Vector2((x - c[0]) / c[2], (z - c[1]) / c[3]).length()) + 0.25 * sin(x * 1.9 + z * 1.3))
 	return f
+
+## How deep inside a grove of the meadow a point is (negative = outside, by about that many tiles).
+static func grove(x: float, z: float) -> float:
+	return _copse(x, z)
+
+# ---------- for the ear (Sfx): each kind of water apart ----------
+
+## Distance to the bank of the main river (negative on the water, 99 where there is none).
+static func river_dist(x: float, z: float) -> float:
+	if _riv.is_empty() or z <= _s["z0"]:
+		return 99.0
+	return absf(x - river_x(z)) - _s["half"] - _s["mouth"] * smoothstep(SEA_Z - 5.0, SEA_Z + 0.5, z)
+
+## The same for the tributary brook.
+static func brook_dist(x: float, z: float) -> float:
+	if _brook.is_empty() or z >= _brook[2]:
+		return 99.0
+	return absf(x - brook_x(z)) * 0.8 - _brook[3]
+
+## Distance to the edge of the nearest still water: the ponds of the meadow and the mangrove creek (not the pool under the falls).
+static func pond_dist(x: float, z: float) -> float:
+	var d := 99.0
+	for k in range(1 if site_id <= 1 else 0, _pools.size()):
+		var p: Array = _pools[k]
+		d = minf(d, Vector2(x - p[0], z - p[1]).length() - p[2])
+	return d
+
+## Where the waterfall drops into its pool (x, z); far off the map where this place has none.
+static func fall_at() -> Vector2:
+	if site_id > 1 or _pools.is_empty():
+		return Vector2(-999.0, -999.0)
+	return Vector2(_pools[0][0], _pools[0][1])
+
+## Places where the water runs white over stones: [x, z, strength].
+static func rapids() -> Array:
+	var out := []
+	match site_id:
+		1:
+			for r: float in RAPIDS:
+				out.append(Vector3(river_x(r), r, 1.0))
+		3:
+			for r: float in [4.6, 6.4, 8.2]:
+				out.append(Vector3(brook_x(r), r, 1.0))
+		4:
+			for r: float in [3.5, 6.5]:
+				out.append(Vector3(river_x(r), r, 0.8))
+	return out
 
 func height(x: float, z: float) -> float:
 	return _height(x, z, water_dist(x, z), hill(x, z))

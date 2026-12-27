@@ -90,6 +90,30 @@ static func semaian(b: MB, lvl: int) -> void:
 			var p := p0.lerp(p1, float(k) / n)
 			b.cyl(0.011, 0.012, 0.22, p.x, 0, p.z, BAMBOO.darkened(0.1), MB.COL, 4)
 
+## A chilli plant: a leafy crown on a short stem, with the fruit hanging red (a few still green) from under the leaves.
+static func _chilli_bush(b: MB, p: Vector3, h: float, fruit: int, rng: RandomNumberGenerator) -> void:
+	var tint := rng.randf() * 0.1
+	b.sph(0.066, p.x, p.y + h + 0.012, p.z, LEAFC.darkened(0.38), MB.COL, Vector3(1.0, 0.7, 1.0), 6, 3, 0.2, 3)
+	b.sway = 0.18
+	var ph := rng.randf() * TAU
+	for k in 15:   # three rounds of leaves: drooping, spreading, upright
+		var ring := k / 5
+		var a := ph + TAU * (k % 5) / 5.0 + ring * 0.62 + rng.randf_range(-0.15, 0.15)
+		var d := Vector3(cos(a), 0, sin(a))
+		var o: Vector3 = p + Vector3(0, h + [0.0, 0.03, 0.055][ring], 0) + d * [0.03, 0.028, 0.008][ring]
+		var tip: Vector3 = o + d * [0.1, 0.085, 0.045][ring] * rng.randf_range(0.88, 1.12) + Vector3(0, [-0.03, 0.022, 0.075][ring], 0)
+		var side: Vector3 = Vector3(-d.z, 0, d.x) * [0.034, 0.032, 0.024][ring]
+		Props._leaf(b, o, tip, side, (Vector3.UP + d * 0.45).normalized(), LEAFC.darkened(0.12).lightened(tint), LEAFC.lightened([0.06, 0.16, 0.3][ring] + tint), 0.45)
+	b.sway = 0.0
+	for c in fruit:
+		var a := ph + 0.3 + c * TAU / float(fruit) + rng.randf_range(-0.2, 0.2)
+		var rr := rng.randf_range(0.07, 0.088)
+		var col := CHILLI if rng.randf() > 0.2 else Color(0.55, 0.75, 0.2)
+		var y := p.y + h - rng.randf_range(0.055, 0.075) + (0.045 if c % 3 == 0 else 0.0)
+		if Models.fruit_at(Vector3(p.x + cos(a) * rr, y - 0.062, p.z + sin(a) * rr), Vector3(0.25 * sin(a), 0, -0.25 * cos(a))):
+			continue   # (kept apart: it ripens with the work)
+		b.cyl(0.003, 0.0125, 0.062, p.x + cos(a) * rr, y, p.z + sin(a) * rr, col, MB.COL, 5, Vector3(PI + 0.25 * sin(a), 0, -0.25 * cos(a)))
+
 ## Chilli farm, 2 x 2. Three raised beds of chilli bushes with clear paths between them for the pickers.
 # people: pickers walk the paths z 0.62 / 1.02 / 1.42 (x 0.2..1.5) and face -z to the bed behind; drying mats at
 # x 1.74; the gate is the gap in the front fence at x 0.85..1.2.
@@ -107,17 +131,7 @@ static func ladang(b: MB, lvl: int) -> void:
 			b.cyl(0.008, 0.012, h, x, 0.06, z, Color(0.36, 0.3, 0.16), MB.COL, 4)
 			if lvl >= 2:   # each bush tied to a bamboo stake
 				b.cyl(0.006, 0.007, h + 0.16, x + 0.04, 0.06, z - 0.03, BAMBOO, MB.COL, 4)
-			# a low spreading bush, hung all round with chillies
-			b.sph(0.1, x, 0.06 + h, z, LEAFC.lightened(0.1 * rng.randf()), MB.COL, Vector3(1.0, 0.55, 0.95), 7, 4, 0.3, k + r * 9)
-			b.sph(0.065, x + 0.02, 0.06 + h + 0.045, z - 0.01, LEAFC.lightened(0.18), MB.COL, Vector3(1.0, 0.6, 1.0), 6, 3, 0.3, k + r * 5)
-			for c in 5 + lvl:   # red, a few still green
-				var a := c * TAU / (5.0 + lvl) + rng.randf() * 0.6
-				var rr := rng.randf_range(0.075, 0.105)
-				var col := CHILLI if rng.randf() > 0.2 else Color(0.55, 0.75, 0.2)
-				var cy := 0.045 + h * rng.randf_range(0.3, 0.9)
-				if Models.fruit_at(Vector3(x + cos(a) * rr, cy, z + sin(a) * rr), Vector3(0.3 * sin(a), 0, -0.3 * cos(a))):
-					continue
-				b.cyl(0.013, 0.004, 0.065, x + cos(a) * rr, cy, z + sin(a) * rr, col, MB.COL, 4, Vector3(0.3 * sin(a), 0, -0.3 * cos(a)))
+			_chilli_bush(b, Vector3(x, 0.05, z), h, 5 + lvl, rng)
 	# chillies drying in the sun on pandan mats (on a bamboo rack from level 2)
 	var my := 0.014 if lvl == 1 else 0.2
 	for k in 1 + lvl:
@@ -157,7 +171,10 @@ static func ladang(b: MB, lvl: int) -> void:
 		for z: float in [0.12, 0.36]:
 			b.cyl(0.014, 0.016, 0.62, x, 0.0, z, Color(0.45, 0.3, 0.18), MB.WOOD, 4)
 	b.box(0.46, 0.03, 0.32, 1.71, 0.3, 0.24, BAMBOO, MB.WEAVE)
-	b.gable(0.6, 0.2, 0.44, 1.71, 0.62, 0.24, Color(0.72, 0.6, 0.36))
+	b.roof(0.62, 0.24, 0.56, 1.69, 0.6, 0.25, Color(0.72, 0.6, 0.36), false, 0.25, 0.04, 0.03, 0.045, MB.THATCH, true, Color(0.62, 0.5, 0.3), 0.06)
+	b.tube(PackedVector3Array([Vector3(1.37, 0.885, 0.25), Vector3(1.69, 0.852, 0.25), Vector3(2.01, 0.885, 0.25)]), 0.026, Color(0.5, 0.4, 0.24), MB.THATCH, 5)
+	for z: float in [0.12, 0.36]:   # a rail to lean on
+		b.box(0.4, 0.014, 0.014, 1.71, 0.42, z, BAMBOO.darkened(0.2), MB.COL)
 	b.tube(PackedVector3Array([Vector3(1.52, 0.6, 0.36), Vector3(0.8, 0.5, 0.9), Vector3(0.08, 0.45, 1.5)]), 0.004, Color(0.6, 0.5, 0.3), MB.COL, 3)
 	b.cyl(0.012, 0.012, 0.5, 0.08, 0.0, 1.5, BAMBOO.darkened(0.3), MB.COL, 4)
 	for k in 3:

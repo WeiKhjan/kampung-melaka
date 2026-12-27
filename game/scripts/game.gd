@@ -11,9 +11,11 @@ signal alert(on: bool)
 signal drama(where: Callable, secs: float)   # a moment the whole kampung is part of (a fire, a flood, the relief after): the camera goes close and holds
 signal celebrate
 signal sound(name: String, at: Vector3)
+signal dying(u: Agents.Unit)   # somebody is about to be taken out of the kampung for good (Hayat.die)
+signal passed(rec: Dictionary, led: bool, told: bool)   # ...and has died: their life as it stood, whether the player walked as them, whether it is to be told
 signal finished(b: Bld)   # a building, or its next level, has just been completed by the villagers  # site
 
-const SAVE_PATH := "user://kampung.json"
+const SAVE_PATH := SaveFile.PATH
 static var SAVE_OFF := false
 const RATES := D.PRICE   # what a ship pays for one unit of each good
 
@@ -82,6 +84,7 @@ var agents: Agents
 var fest: Festival   # the calendar and its stage  # fest
 var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
+var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
 var works := Works.new(self)     # what is being built (see Works)  # site
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
 var glim := Glimmer.new(self)    # the lights of the kampung on the water after dark
@@ -95,6 +98,7 @@ var beauty := 0.0             # what the decorations are worth together (D.B "be
 var peace := false            # peaceful (the player's choice in the settings): never any raids or tigers
 var santai := true            # easy-going (the player's choice in the settings): nobody ever leaves for hunger or want of a bed
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
+var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var next_uid := 1
 var pop := 4
 var pop_cap := 0
@@ -200,6 +204,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	agents.g = self
 	add_child(agents)
 	story = Story.new(self)
+	hayat = Hayat.new(self)
 	fest = Festival.open(self)  # fest
 	settled = load_game()
 	if not settled:
@@ -216,6 +221,7 @@ func new_game() -> void:
 	under.clear()
 	peace = D.PEACE_DEFAULT
 	orders.clear()
+	bonds.clear()
 	res = {"padi": 80.0, "ikan": 20.0, "daging": 0.0, "kayu": 120.0, "rempah": 0.0, "emas": 40.0, "air": 20.0}   # (tavern: a little water to begin with)
 	for r: String in D.RES:   # every resource in data.gd exists in the stores
 		if not res.has(r):
@@ -241,6 +247,7 @@ func new_game() -> void:
 	ship = {}
 	santai = true   # a new kampung is easy-going unless the player says otherwise
 	story.begin()
+	hayat.clear()
 	loading = true
 	for id: String in ["istana", "rumah"]:
 		var at: Array = Terrain.site()[id]
@@ -2236,6 +2243,7 @@ func _step(dt: float) -> void:
 		day += 1
 		_new_day()
 		story.new_day()
+		hayat.new_day()
 		changed.emit()
 	if night and not was_night and not calm():
 		if (quest_id() == "q_tiger" or randf() < float(Terrain.site()["tiger"])):
@@ -2383,7 +2391,9 @@ func _step(dt: float) -> void:
 			return Vector3(agents.kancil.pos.x, 0, agents.kancil.pos.y) if agents.kancil != null else Vector3.INF)
 	_ship_tick(dt)
 	story.tick(dt)
+	hayat.tick(dt)
 	orders.tick(dt)
+	bonds.tick(dt)
 	haz.tick(dt)
 	glim.tick(dt)
 	# quests
@@ -2519,22 +2529,22 @@ func _ship_tick(dt: float) -> void:
 
 ## The place the save was settled in (saves from before there was a choice are at the river mouth).
 static func saved_site() -> int:
-	if SAVE_OFF or not FileAccess.file_exists(SAVE_PATH):
-		return 0
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	return int(d.get("site", 0)) if typeof(d) == TYPE_DICTIONARY else 0
+	return 0 if SAVE_OFF else int(SaveFile.newest().get("site", 0))
 
 ## Does the saved kampung stand in the jungle a new one begins in? (One from before that keeps its open country;
 ## with no save there is a new kampung to found.)
 static func saved_wild() -> bool:
-	if SAVE_OFF or not FileAccess.file_exists(SAVE_PATH):
+	if SAVE_OFF:
 		return true
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	return bool(d.get("wild", false)) if typeof(d) == TYPE_DICTIONARY and d.has("blds") else true
+	var d := SaveFile.newest()
+	return bool(d.get("wild", false)) if d.has("blds") else true
 
-func save_game() -> void:
+var _save_failed := false   # said once, not every 20 seconds
+
+## Writes the kampung to this device. Returns the text of the save, for the cloud ("" when there is nothing to save).
+func save_game() -> String:
 	if SAVE_OFF or not settled:
-		return
+		return ""
 	var bl: Array = []
 	for b in blds:
 		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, b.stock, snappedf(b.del_avg, 0.01)]
@@ -2551,29 +2561,59 @@ func save_game() -> void:
 			off.append([blds[k].i, blds[k].j])
 	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
-		"peace": peace, "santai": santai, "story": story.save(), "orders": orders.to_save(),
+		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(),  # fest
 		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
 		"haz": haz.to_save(),
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d))
-		f.close()
+	var text := JSON.stringify(d)
+	var bad := not SaveFile.write(text)
+	if bad and not _save_failed:
+		toast.emit(L.t("save_failed"), 1)
+	_save_failed = bad
+	return text
 
+## Reads the kampung kept on this device, or its backup when the file is damaged (SaveFile.trouble says so).
 func load_game() -> bool:
-	if SAVE_OFF:
+	SaveFile.trouble = ""
+	if SAVE_OFF or not SaveFile.exists():
 		return false
-	if not FileAccess.file_exists(SAVE_PATH):
-		return false
-	var txt := FileAccess.get_file_as_string(SAVE_PATH)
-	var d = JSON.parse_string(txt)
-	if typeof(d) != TYPE_DICTIONARY or not d.has("blds"):
-		return false
-	if int(d.get("site", 0)) != Terrain.site_id:
-		return false   # started with --site=N: another place, another game
+	for path: String in [SaveFile.PATH, SaveFile.BACKUP]:
+		var d := SaveFile.read(path)
+		if d.is_empty():
+			continue
+		if int(d.get("site", 0)) != Terrain.site_id:
+			if path == SaveFile.PATH:
+				return false   # started with --site=N: another place, another game
+			continue
+		if _load_from(d):
+			if path == SaveFile.BACKUP and FileAccess.file_exists(SaveFile.PATH):   # (no file at all: stopped in the middle of a save, nothing is damaged)
+				SaveFile.trouble = "backup"
+				SaveFile.set_aside(SaveFile.PATH)
+			return true
+		_unload()
+	SaveFile.trouble = "damaged"
+	SaveFile.set_aside(SaveFile.PATH)
+	SaveFile.set_aside(SaveFile.BACKUP)
+	return false
+
+## Clears away what a save that stopped half way has left standing.
+func _unload() -> void:
+	loading = false
+	if agents:
+		agents.clear_all()
+	works.clear()
+	for b in blds.duplicate():
+		_unseat(b)
+		_remove_node(b)
+	blds.clear()
+	occ.clear()
+	cleared.clear()
+	under.clear()
+
+func _load_from(d: Dictionary) -> bool:
 	works.clear()   # site
 	loading = true
 	res = {}
@@ -2599,6 +2639,7 @@ func load_game() -> bool:
 	peace = bool(d.get("peace", false))   # (a kampung from before there was a choice stays as it was)
 	santai = bool(d.get("santai", false))
 	orders.load_from(d.get("orders", []))
+	bonds.load_from(d.get("bonds"))
 	under.clear()
 	meal_share = float(d.get("meal_share", 0.0))
 	heroes = {}
@@ -2612,6 +2653,7 @@ func load_game() -> bool:
 	fest.load_from(d.get("fest", {}))  # fest
 	won = bool(d.get("won", false))
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
+	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
 	sky.t = float(d.get("t", 0.36))
 	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") else 0.0
 	var away := minf(gone, 4.0 * 3600.0)
@@ -2746,8 +2788,7 @@ func _resettle(id: String, at: Vector2i) -> Vector2i:
 	return best
 
 func reset_game() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.open("user://").remove("kampung.json")
+	SaveFile.clear()
 	fest.restart()  # fest
 	agents.clear_all()
 	new_game()
@@ -2963,7 +3004,7 @@ func _refresh_needs() -> void:
 	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
-	happy = minf(happy + orders.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
+	happy = minf(happy + orders.joy() + bonds.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
 	if day <= spirit_day:
 		happy = minf(happy + D.SPIRIT_HAPPY, 100.0)   # they stood by one another when it mattered
 
