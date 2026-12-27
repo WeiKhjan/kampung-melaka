@@ -5,6 +5,8 @@ extends Node3D
 signal thunder(pan: float, gain: float)
 
 const DAY_LEN := 720.0   # seconds for a full day (12 minutes at normal speed)
+const NIGHT_CALM := 0.5  # how fast a dry spell runs out after dark, against...
+const DAY_RAIN := 1.15   # ...by day
 const DRIZZLE := 0.24
 const SHOWER := 0.65
 const STORM := 1.0
@@ -235,7 +237,9 @@ func _advance_weather(dt: float) -> void:
 			next_rain = _weather_rng.randf_range(180.0, 420.0) * rain_gap
 			_choose_shower()
 	else:
-		next_rain -= dt
+		# Nights are mostly still (the lights lie on the river then): a dry spell runs out half as fast after dark,
+		# and a little faster by day so that the fields get nearly the rain they did.
+		next_rain -= dt * (NIGHT_CALM if night > 0.6 else DAY_RAIN)
 		if next_rain <= 0.0:
 			raining = true
 			rain_left = _weather_rng.randf_range(35.0, 70.0)

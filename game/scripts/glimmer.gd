@@ -12,8 +12,8 @@ extends RefCounted
 ## come or gone, and only while it is dark.
 
 const PX := 4                       # texels a tile
-const REACH := 3.4                  # tiles a column runs out from a light, plus...
-const REACH_GLOW := 1.9             # ...this for each tile its lamp-light is wide (Game.glow_of)
+const REACH := 4.6                  # tiles a column runs out from a light, plus...
+const REACH_GLOW := 2.3             # ...this for each tile its lamp-light is wide (Game.glow_of)
 const WIDTH := 0.26                 # half the width of a column at the light, tiles
 const SPREAD := 0.05                # how much wider for each tile further out
 const MOON := 0.4                   # how bright the moon's path is
