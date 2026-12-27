@@ -102,9 +102,12 @@ func _ready() -> void:
 		start_play()
 	else:
 		ui.show_title()
-	for id: String in arg("build").split(",", false):   # stand: --build=balak,jeti: built as a player builds them, on a good plot
+	for id: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
 		var at := Demo.spot(game, id)
 		var b := game.place(id, at.x, at.y)
+		if game.works.is_site(b):
+			game.works._drop(game.works.job_of(b))
+			game._stand(b, false)
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("zoom") != "":
 		rig.zoom = float(arg("zoom"))

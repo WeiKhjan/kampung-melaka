@@ -1097,7 +1097,7 @@ func _animate(u: Unit, dt: float) -> void:
 			moving = u.speed
 		Chars.pose_animal(u.node, moving, u.at)
 	else:
-		var up := _floor(u) if u.director == null and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
+		var up := _floor(u) if (u.director == null or u.director == g.works) and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
 		if u.sl != up:
 			u.sl = move_toward(u.sl, up, dt * 1.6)
 		if not HEADLESS and u.node.visible and u.seen:   # nobody poses out of the picture

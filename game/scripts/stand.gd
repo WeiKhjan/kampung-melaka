@@ -463,7 +463,7 @@ static func town(m: Node, days: float) -> void:
 			var lying: bool = Chars.anim_info(u.anim).get("lying", false)
 			var y := u.node.position.y
 			var mv := "walks" if u.vel > 0.05 or (u.pi < u.path.size() and u.anim in ["walk", "run", "carry", "carry_head", "carry_pole", "carry_log", "stroll", "tipsy_walk"]) else "stays"
-			var what := "%s (%s)" % [mv, "fest" if u.director != null else (u.state if mv == "walks" else u.state + " " + u.anim)]
+			var what := "%s (%s)" % [mv, ("site" if u.director == g.works else "fest") if u.director != null else (u.state if mv == "walks" else u.state + " " + u.anim)]
 			var c := a._tile(u.pos)
 			var floor_ := g.terrain._look_h(u.pos.x, u.pos.y)
 			var ex := "%s %s (%.2f, %.2f, %.2f) t%.2f%s" % [u.role, u.anim, u.pos.x, y, u.pos.y, g.sky.t, " at %s%d (%.2f, %.2f)" % [g.occ[c].id, g.occ[c].lvl, a._local(g.occ[c], u.pos).x, a._local(g.occ[c], u.pos).y] if g.occ.has(c) else ""]
@@ -479,6 +479,8 @@ static func town(m: Node, days: float) -> void:
 					seen[b] = true
 			for b: Game.Bld in seen:
 				var t3 := tris(Models.mesh(b.id, b.lvl, b.variant))
+				if b.node == null:   # (still being built)
+					continue
 				var xf := b.node.transform
 				floor_ = maxf(floor_, _stood(t3, xf, u.node.position))
 				var d := depth(t3, xf, bd, lying, y)

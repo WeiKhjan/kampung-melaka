@@ -383,6 +383,7 @@ func _call(j: Job, u: Agents.Unit) -> Hand:
 	h.u = u
 	u.director = self
 	g.agents._held(u)   # (their load goes to the stores, their seat is free, whoever is asleep steps out of the door)
+	u.lift = 0.0   # stand: down from the floor they were called away from
 	u.state = "led"
 	u.seat = ""
 	u.hold = ""
