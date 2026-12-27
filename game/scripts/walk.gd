@@ -489,13 +489,13 @@ func stand(q: Vector2, y: float) -> float:
 	var t := a._tile(q)
 	var b: Game.Bld = g.occ.get(t)
 	if b == null and g.terrain.tile(t.x, t.y) == Terrain.WATER:   # the far end of a pier
-		b = g.occ.get(t - Vector2i(0, 1))
-		if b == null or not (b.id in Solid.ON_WATER):
+		b = a.pier_at(q)   # stand
+		if b == null:
 			return -1.0
 	if b == null or b.id == "jalan" or b.id == "sawah":
 		if not g.terrain.walkable(t.x, t.y):
 			return -1.0
-		if g.is_tree(t.x, t.y) and a._trunk(t, q).distance_to(q) < 0.16:
+		if g.terrain.has_trunk(t.x, t.y) and a._trunk(t).distance_to(q) < 0.16:   # stand
 			return -1.0
 		return 0.0
 	var l := local(b, q)

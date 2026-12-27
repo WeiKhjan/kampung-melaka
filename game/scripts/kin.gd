@@ -353,7 +353,7 @@ func _begin(what: String, who: Array, c: Vector2, at: Array, lines: Array, secs:
 			s.at.append(c + Vector2(sin(k * 1.4), cos(k * 1.4)) * 0.6)
 			s.beats.append(null)
 		else:
-			s.at.append(c + at[k])
+			s.at.append(a.clear_spot(c + at[k]))   # stand
 			var line: String = lines[k]
 			s.beats.append(Life.chore([line.trim_prefix("@")], 0))
 	_send(s, Vector2.INF)
@@ -369,7 +369,11 @@ func _send(s: Scene, by: Vector2) -> void:
 		u.speed = 0.95 if u.age == 0 else 0.55
 		if by != Vector2.INF:
 			a.go(u, by)
-			u.path.append(s.at[k])
+			var b: Game.Bld = a.g.occ.get(a._tile(s.at[k]))   # stand
+			if b != null:
+				u.path.append_array(a.indoors(b, by, s.at[k]))
+			else:
+				u.path.append(s.at[k])
 		else:
 			a.go(u, s.at[k])
 
@@ -443,7 +447,7 @@ func _run(s: Scene, dt: float) -> void:
 func _tag(s: Scene, u: Agents.Unit, k: int, dt: float) -> void:
 	var th := a.clock * 1.55 * s.dir - k * 0.95 * s.dir
 	var r := 0.62 + 0.16 * sin(th * 1.7 + s.mid.x) + 0.05 * k
-	var goal := s.mid + Vector2(sin(th), cos(th)) * r
+	var goal := a.g.terrain.clear_of(s.mid + Vector2(sin(th), cos(th)) * r, 0.1)   # stand
 	var d := goal - u.pos
 	var mv := minf(d.length(), 1.5 * dt)
 	if d.length_squared() > 0.00001:
@@ -505,14 +509,14 @@ func _pets(dt: float) -> void:
 				p.to = p.pos
 		else:
 			p.speed = 0.0
-		p.node.position = Vector3(p.pos.x, a.g.terrain.walk_y(p.pos.x, p.pos.y), p.pos.y)
+		p.node.position = Vector3(p.pos.x, a.ground_y(p.pos), p.pos.y)
 		if p.cat:
 			Cat.pose(p.node, going, p.at)
 		else:
 			Chars.pose_animal(p.node, going, p.at)
 
 func _ground(q: Vector2) -> bool:
-	return not a.g.grid.is_point_solid(a._tile(q))
+	return not a.g.grid.is_point_solid(a._tile(q)) and a.g.terrain.bars(q, 0.05).is_empty()   # stand
 
 ## Keep a few hens about the houses and a cat or two by the jetty, the warung or somebody's door.
 func _stock() -> void:

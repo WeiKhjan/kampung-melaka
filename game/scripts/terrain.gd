@@ -157,6 +157,7 @@ var _noise := FastNoiseLite.new()
 var soft_tex: GradientTexture2D
 var _noise_tex: ImageTexture           # shared by the ground, water and waterfall shaders
 var _bridge_ends: Array[Vector2] = []
+var _decks: Array = []                 # stand: [west end, east end, z] of every bridge
 var _home := {}                        # land that can be reached from the palace without crossing a bridge
 var _edge: Array[Vector2i] = []        # forest tiles on that side with open ground beside them
 var deposits: Array[Vector2i] = []     # top-left tile of every tin deposit
@@ -298,6 +299,10 @@ func _height(x: float, z: float, wd: float, hl: float) -> float:
 
 ## Height agents stand at (bridges lift them over the water).
 func walk_y(x: float, z: float) -> float:
+	for e: Array in _decks:   # stand: up the ramp, over the arch and down again
+		if absf(z - e[2]) < 0.46 and x > e[0] and x < e[1]:
+			var o := minf(x - e[0], e[1] - x)
+			return 0.015 + 0.09 * smoothstep(0.0, 0.5, o) + 0.03 * sin((x - e[0]) / (e[1] - e[0]) * PI)
 	if bridge.has(Vector2i(int(floor(x)), int(floor(z)))):
 		return 0.13
 	return maxf(height(x, z), WATER_Y - 0.12)
@@ -928,6 +933,7 @@ func _build_bridges() -> void:
 		var x1 := i1 + 1.45
 		var z := j + 0.5
 		var ln := x1 - x0
+		_decks.append([x0, x1, z])
 		# deck height: a short ramp at each end, a slight arch between
 		var deck := func(x: float) -> float:
 			var e := minf(x - x0, x1 - x)
@@ -1146,6 +1152,8 @@ func _build_plants() -> void:
 		var k := rng.randf_range(0.86, 1.14)
 		var warm := rng.randf_range(-0.09, 0.12)
 		var key := int(floor(z)) * N + int(floor(x))
+		if kname in BLOCKS and y > -9.0 and _on_deck(Vector2(x, z), 1.0):
+			return   # stand: nothing in the way at the ends of a bridge
 		if _ore.has(key) or (_ore_view.has(key) and KINDS[kname].size() > 2):
 			return
 		((lists[kname] as Array)[vi] as Array).append([xf, Color(k * (1.0 + warm), k, k * (1.0 - warm)), key])
@@ -1903,7 +1911,7 @@ func _index_plants() -> void:
 				_bars[key] = []
 			(_bars[key] as Array).append([Vector2(c.x, c.z), float(g[1]) * k, e])
 			if kind in TIMBER and xf.origin.y < 0.6:
-				_timber[key] = [Vector2(c.x, c.z), float(g[2]) * k]
+				_timber[key] = [Vector2(c.x, c.z), float(g[2]) * k, g[3], xf]
 
 ## How a plant stands in the way of a body: [its middle, its reach from there, the reach at the height of the axe].
 static func _measure(m: Mesh, kind: String) -> Array:
@@ -1930,7 +1938,15 @@ static func _measure(m: Mesh, kind: String) -> Array:
 	var at: PackedVector2Array = cut[1] if not (cut[1] as PackedVector2Array).is_empty() else cut[0]
 	for p in at:
 		mid += p / at.size()
-	var out := [mid, 0.08, 0.08]
+	var round_ := PackedFloat32Array()   # its outline at the height of the axe, by direction
+	round_.resize(24)
+	for p in at:
+		var n := posmod(int(round((p - mid).angle() / TAU * 24.0)), 24)
+		round_[n] = maxf(round_[n], p.distance_to(mid))
+	for n in 24:
+		if round_[n] == 0.0:
+			round_[n] = minf(maxf(round_[(n + 23) % 24], 0.05), 0.12)
+	var out := [mid, 0.08, 0.08, round_]
 	for n in 3:
 		var far := PackedFloat32Array()
 		for p: Vector2 in cut[n]:
@@ -1951,6 +1967,17 @@ func has_trunk(i: int, j: int) -> bool:
 ## [where it stands, how thick it is where the axe goes in]
 func trunk(i: int, j: int) -> Array:
 	return _timber.get(j * N + i, [Vector2(i + 0.5, j + 0.5), 0.15])
+
+## How far from the middle of the trunk to stand in direction d so that an axe of that length bites into it, and the body is clear of its roots.
+func trunk_reach(i: int, j: int, d: Vector2, axe: float, body: float) -> float:
+	var e: Array = _timber[j * N + i]
+	var l := (e[3] as Transform3D).basis.inverse() * Vector3(d.x, 0, d.y)
+	var k := (e[3] as Transform3D).basis.get_scale().x
+	var n := int(round(Vector2(l.x, l.z).angle() / TAU * 24.0))
+	var r: float = e[2][posmod(n, 24)] * k + axe
+	for q in [-3, -2, -1, 1, 2, 3]:
+		r = maxf(r, e[2][posmod(n + q, 24)] * k * cos(q * TAU / 24.0) + body)
+	return r
 
 ## Trunks, stones and bushes that stand within `r` of a point: [[place, radius, entry], ...].
 func bars(p: Vector2, r: float) -> Array:
@@ -1992,42 +2019,71 @@ func clear_of(p: Vector2, body := 0.13) -> Vector2:
 				q += (d / l if l > 0.01 else Vector2(0.6, 0.8)) * (need - l)
 	return q if water_dist(q.x, q.y) > 0.05 or water_dist(p.x, p.y) < 0.05 else p
 
+func _on_deck(p: Vector2, out := 0.2) -> bool:
+	for e: Array in _decks:
+		if absf(p.y - e[2]) < 0.45 + out * 0.4 and p.x > e[0] - out and p.x < e[1] + out:
+			return true
+	return false
+
 ## A path that goes round what stands in the way.
-func bend(from: Vector2, path: PackedVector2Array, body := 0.12) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	var a := from
+func bend(from: Vector2, path: PackedVector2Array, body := 0.15) -> PackedVector2Array:
+	var was := PackedVector2Array()
 	for n in path.size():
 		var b := path[n]
-		if n < path.size() - 1:
+		if n < path.size() - 1 and not _on_deck(b):
 			b = clear_of(b, body)
-		var around: Array = []
-		var d := b - a
-		var len_ := d.length()
-		if len_ > 0.05 and len_ < 60.0:
-			var dir := d / len_
-			var side := Vector2(-dir.y, dir.x)
-			var seen := {}
-			var s := 0.0
-			while s < len_ + 0.5:
-				for e: Array in bars(a + dir * minf(s, len_), body + 0.4):
-					if seen.has(e[2]):
-						continue
-					seen[e[2]] = true
-					var o: Vector2 = e[0] - a
-					var t := o.dot(dir)
-					var off := o.dot(side)
-					var need: float = e[1] + body
-					if t > 0.05 and t < len_ - 0.05 and absf(off) < need:
-						around.append([t, a + dir * t + side * (off - signf(off if off != 0.0 else 1.0) * (need + 0.03))])
-				s += 0.8
-			around.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
-			for e: Array in around:
-				var w := clear_of(e[1], body)
-				if tile(int(w.x), int(w.y)) != WATER and tile(int(w.x), int(w.y)) != ROCK:
+			if water_dist(b.x, b.y) < 0.2:   # along the shore: the dry side of the lane
+				b = b.lerp(Vector2(floorf(b.x) + 0.5, floorf(b.y) + 0.5), 0.8)
+		was.append(b)
+	for turn in 3:
+		var out := PackedVector2Array()
+		var a := from
+		for b in was:
+			var e := _in_way(a, b, body)
+			if not e.is_empty():
+				var d := (b - a).normalized()
+				var side := Vector2(-d.y, d.x)
+				var off: float = ((e[0] as Vector2) - a).dot(side)
+				var w: Vector2 = e[0] - side * (1.0 if off >= 0.0 else -1.0) * (float(e[1]) + body + 0.03)
+				if not bars(w, body - 0.02).is_empty() or not _dry(w):   # no room on this side: the other one
+					var o: Vector2 = e[0] + side * (1.0 if off >= 0.0 else -1.0) * (float(e[1]) + body + 0.03)
+					w = o if bars(o, body - 0.02).is_empty() and _dry(o) else clear_of(w, body)
+				if _dry(w):
 					out.append(w)
-		out.append(b)
-		a = b
-	return out
+			out.append(b)
+			a = b
+		if out.size() == was.size():
+			break
+		was = out
+	return was
+
+func _dry(p: Vector2) -> bool:
+	return walkable(floori(p.x), floori(p.y)) and water_dist(p.x, p.y) > 0.1
+
+## The first thing one would walk into between two points.
+func _in_way(a: Vector2, b: Vector2, body: float) -> Array:
+	var d := b - a
+	var ln := d.length()
+	if ln < 0.05 or ln > 60.0:
+		return []
+	d /= ln
+	var side := Vector2(-d.y, d.x)
+	var s := 0.0
+	while true:
+		var first: Array = []
+		var t0 := 1e9
+		for e: Array in bars(a + d * minf(s, ln), body + 0.3):
+			var o: Vector2 = e[0] - a
+			var t := o.dot(d)
+			if t > 0.03 and t < ln - 0.03 and absf(o.dot(side)) < float(e[1]) + body - 0.02 and t < t0 and not _on_deck(e[0]):
+				t0 = t
+				first = e
+		if not first.is_empty():
+			return first
+		if s >= ln:
+			return []
+		s += 0.6
+	return []
 
 ## Plants of the tiles round about whose stones, leaves or stems reach into something built go away with it, and come back.
 func clear_round(r: Rect2, on: bool) -> void:

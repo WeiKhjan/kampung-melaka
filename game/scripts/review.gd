@@ -351,6 +351,8 @@ static func _settle(m: Node, t: Stand.Tris, gr: Solid.Grid, b: Game.Bld, kind: S
 		shapes.append([Stand.shape(_dolls[kind], kind, d[0], d[1], d[2]), Chars.anim_info(d[0]).get("lying", false)])
 	if me[0] == "s":   # now and then they rest there as well
 		shapes.append([Stand.shape(_dolls[kind], kind, "sit_floor", "floor", does[0][2]), false])
+		shapes.append([Stand.shape(_dolls[kind], kind, "sit_bench", "", does[0][2]), false])
+		shapes.append([Stand.shape(_dolls[kind], kind, "look_up", "", does[0][2]), false])
 	var pier := b.id in Solid.ON_WATER
 	var front := Vector2(sin(does[0][2]), cos(does[0][2])) * (0.0 if does[0][0] in NO_PROP or me[0] != "s" else 0.24)
 	var stool: bool = does[0][1] == "stool"

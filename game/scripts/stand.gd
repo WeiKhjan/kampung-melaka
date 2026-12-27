@@ -342,6 +342,13 @@ static func _land(m: Node) -> Tris:
 				break
 	return t
 
+## The surface that carries both feet (not the gap between two boards).
+static func _stood(t: Tris, xf: Transform3D, p: Vector3) -> float:
+	var f := -INF
+	for o: Vector3 in [Vector3.ZERO, Vector3(0.05, 0, 0), Vector3(-0.05, 0, 0), Vector3(0, 0, 0.05), Vector3(0, 0, -0.05)]:
+		f = maxf(f, under(t, xf, p + o, 0.26))
+	return f
+
 static func town(m: Node, days: float) -> void:
 	var deep := float(m.arg("deep", "0.03"))
 	var g: Game = m.game
@@ -421,7 +428,7 @@ static func town(m: Node, days: float) -> void:
 			for b: Game.Bld in seen:
 				var t3 := tris(Models.mesh(b.id, b.lvl, b.variant))
 				var xf := b.node.transform
-				floor_ = maxf(floor_, under(t3, xf, u.node.position, 0.26))
+				floor_ = maxf(floor_, _stood(t3, xf, u.node.position))
 				var d := depth(t3, xf, bd, lying, y)
 				if d[0] > deep:
 					note.call("%s in house %s" % [what, b.id], u, d[0], ex + " turn %d lvl %d %s" % [int(rad_to_deg(b.rot)), b.lvl, d[1]])
@@ -443,14 +450,14 @@ static func town(m: Node, days: float) -> void:
 						if d[0] > deep:
 							note.call("%s in plant %s" % [what, kind], u, d[0], ex)
 			var dl := depth(land, Transform3D.IDENTITY, bd, lying, y)
-			floor_ = maxf(floor_, under(land, Transform3D.IDENTITY, u.node.position, 0.26))
+			floor_ = maxf(floor_, _stood(land, Transform3D.IDENTITY, u.node.position))
 			if dl[0] > deep:
 				note.call("%s in landmark" % what, u, dl[0], ex + " %s" % dl[1])
 			if u.director != null:
 				for mi: MeshInstance3D in props:
 					if mi.position.distance_to(u.node.position) < 3.0 and mi.visible:
 						var tp := tris(mi.mesh, false)
-						floor_ = maxf(floor_, under(tp, mi.transform, u.node.position, 0.26))
+						floor_ = maxf(floor_, _stood(tp, mi.transform, u.node.position))
 						var d := depth(tp, mi.transform, bd, lying, y)
 						if d[0] > deep:
 							note.call("%s in festival prop" % what, u, d[0], ex + " act " + str(g.fest.today.get("id", "")))
@@ -475,28 +482,37 @@ static func town(m: Node, days: float) -> void:
 	for k: String in keys.slice(0, int(m.arg("list", "60"))):
 		var e: Array = sums[k]
 		print("STAND %5d looks %4d places  worst %.3f  %s   e.g. %s" % [e[0], e[1], e[2], k, e[3]])
+	print("STAND grids: ready ", Solid._all.values().filter(func(x: Solid.Grid) -> bool: return x.ready).size(), " of ", Solid._all.size())
 	print("STAND AXE looks %d, no tree at the spot %d, trunk farther than reach %d, body in the trunk %d, distance %.2f..%.2f, what is cut %s" % [chop["n"], chop["none"], chop["far"], chop["near"], chop["lo"], chop["hi"], chop["kinds"]])
 	print("STAND SUM town site %d: looks %d, [looks, places] wrong: %s" % [Terrain.site_id, n, tot])
 
 const TIMBER := ["rain", "rain2", "tall", "palm", "canopy"]
 
-## The axe and the tree: is there a trunk before the woodcutter, at the length of the axe?
+## The axe and the tree: is there a trunk before the woodcutter, where the blade comes down?
 static func _axe(g: Game, u: Agents.Unit, s: Dictionary) -> void:
 	s["n"] += 1
 	var best := 9.0
 	var kind := "nothing"
-	var aim := u.pos + Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y)) * 0.3
+	var f := Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y))
+	var bite := Vector3(u.pos.x + f.x * 0.3, u.node.position.y + 0.2, u.pos.y + f.y * 0.3)
 	for e: Array in g.terrain.tufts.get(u.tree.y * Terrain.N + u.tree.x, []):
-		var o: Vector3 = e[2].origin
-		var d := Vector2(o.x, o.z).distance_to(aim)
-		if d < best:
+		var what: String = g.terrain._names.get(e[0], "?")
+		if not (what in TIMBER) and best < 9.0 and kind in TIMBER:
+			continue
+		var t := tris((e[0] as MultiMesh).mesh, false)
+		var p := (e[2] as Transform3D).affine_inverse() * bite
+		var d := 9.0
+		for q: int in t.near(p, 0.7):
+			d = minf(d, _closest(p, t.v[q * 3], t.v[q * 3 + 1], t.v[q * 3 + 2]).distance_to(p))
+		d *= (e[2] as Transform3D).basis.get_scale().x
+		if d < best or (what in TIMBER and not (kind in TIMBER) and d < 0.6):
 			best = d
-			kind = g.terrain._names.get(e[0], "?")
+			kind = what
 	(s["kinds"] as Dictionary)[kind] = int(s["kinds"].get(kind, 0)) + 1
 	if not (kind in TIMBER):
 		s["none"] += 1
 		return
 	s["lo"] = minf(s["lo"], best)
 	s["hi"] = maxf(s["hi"], best)
-	if best > 0.25:
+	if best > 0.14:
 		s["far"] += 1

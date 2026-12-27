@@ -216,6 +216,37 @@ func _reskin(u: Unit, kind: String) -> void:
 func _place(u: Unit) -> void:
 	u.node.position = Vector3(u.pos.x + u.off.x, ground_y(u.pos) + u.sl, u.pos.y + u.off.y)
 
+## The floor under somebody on the way through a building: they go up its steps and along its deck, not through them.
+func _floor(u: Unit) -> float:   # stand
+	var t := _tile(u.pos)
+	var b: Game.Bld = g.occ.get(t)
+	if b == null and g.terrain.tile(t.x, t.y) == Terrain.WATER:
+		b = pier_at(u.pos)
+	if b == null or b.id == "jalan" or b.mesh == null:
+		return u.lift
+	var gr := Solid.of(b)
+	if not gr.ready:
+		return u.lift
+	return Solid.level(gr, _local(b, u.pos))
+
+## A point of the map in a building's own frame.
+func _local(b: Game.Bld, q: Vector2) -> Vector2:   # stand
+	var o := q - Vector2(b.i, b.j) - Vector2(b.w() * 0.5, b.d() * 0.5)
+	var cs := cos(b.rot)
+	var sn := sin(b.rot)
+	return b.plan() * 0.5 + Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)
+
+## The way between two points in and about a building, round its posts, pots and walls.
+func indoors(b: Game.Bld, from: Vector2, to: Vector2) -> PackedVector2Array:   # stand
+	var out := PackedVector2Array()
+	if b.mesh != null and b.id != "jalan":
+		var gr := Solid.of(b)
+		if gr.ready:
+			for q in Solid.way(gr, _local(b, from), _local(b, to)):
+				out.append(_world(b, q.x, q.y))
+	out.append(to)
+	return out
+
 ## The height on which people walk. Over the water a pier carries them: its model counts from the shore, not from the bed of the sea.
 func ground_y(p: Vector2) -> float:   # stand
 	var y := g.terrain.walk_y(p.x, p.y)
@@ -564,7 +595,27 @@ func open_near(p: Vector2, r: float) -> Vector2:
 func _tile(p: Vector2) -> Vector2i:
 	return Vector2i(clampi(int(floor(p.x)), 0, Terrain.N - 1), clampi(int(floor(p.y)), 0, Terrain.N - 1))
 
+## Beside the houses' steps and jars, the trees and the stones.
+func clear_spot(p: Vector2) -> Vector2:   # stand
+	var at := _tile(p)
+	var q := g.terrain.clear_of(p) if not g.occ.has(at) else p
+	var done := {}
+	for d: Vector2 in [Vector2.ZERO, Vector2(0.4, 0), Vector2(-0.4, 0), Vector2(0, 0.4), Vector2(0, -0.4), Vector2(0.4, 0.4), Vector2(-0.4, -0.4), Vector2(0.4, -0.4), Vector2(-0.4, 0.4)]:
+		var b: Game.Bld = g.occ.get(_tile(q + d))
+		if b == null or b.id == "jalan" or b.id == "sawah" or D.flat(b.id) or b.mesh == null or done.has(b):
+			continue
+		done[b] = true
+		var gr := Solid.of(b)
+		if gr.ready:
+			var l := _local(b, q)
+			var o := Solid.beside(gr, l)
+			if o != l:
+				q = _world(b, o.x, o.y)
+	return q if not g.grid.is_point_solid(_tile(q)) else p
+
 func go(u: Unit, dest: Vector2) -> void:
+	if not u.animal:
+		dest = clear_spot(dest)
 	var a := _tile(u.pos)
 	var b := _tile(dest)
 	u.path = PackedVector2Array()
@@ -582,8 +633,44 @@ func go(u: Unit, dest: Vector2) -> void:
 			u.path.append(pts[k] + Vector2(-d.y, d.x) * ((0.15 if not u.animal else 0.0) + (0.0 if u.tipsy <= 0 else (0.15 if k % 2 == 0 else -0.24))) +   # (the tipsy weave a little)
 				Vector2(randf_range(-0.06, 0.06), randf_range(-0.06, 0.06)))
 	u.path.append(dest)
-	if not u.animal:   # stand: round the trunks, stones and bushes on the way
-		u.path = g.terrain.bend(u.pos, u.path)
+	if u.animal:
+		return
+	# stand: out of the house by its own floor, then round the trunks, stones and bushes on the way
+	var b0: Game.Bld = g.occ.get(a)
+	if b0 == null:
+		b0 = pier_at(u.pos)
+	if b0 != null and b0.id != "jalan" and b0.id != "sawah" and not D.flat(b0.id):
+		var cut := b0.cut.grow(0.12)
+		var last := 0
+		while last < u.path.size() - 1 and cut.has_point(u.path[last]):
+			last += 1
+		var on := u.path.slice(last)
+		if u.path.size() == 1 and not cut.has_point(dest):   # shut in between walls and plots: by the door
+			on = PackedVector2Array([g.door(b0), dest])
+		var way := indoors(b0, u.pos, on[0])
+		way.append_array(_fields(on[0], g.terrain.bend(on[0], on.slice(1))))
+		u.path = way
+		return
+	u.path = _fields(u.pos, g.terrain.bend(u.pos, u.path))
+
+## Across the fields, but not through the huts and scarecrows that stand in them.
+func _fields(from: Vector2, path: PackedVector2Array) -> PackedVector2Array:   # stand
+	var out := PackedVector2Array()
+	var p := from
+	var k := 0
+	while k < path.size():
+		var b: Game.Bld = g.occ.get(_tile(path[k]))
+		if b == null or b.id != "sawah":
+			b = g.occ.get(_tile(p))
+		if b == null or b.id != "sawah":
+			out.append(path[k])
+		else:
+			while k < path.size() - 1 and g.occ.get(_tile(path[k])) == b:   # in at one side, out at the other
+				k += 1
+			out.append_array(indoors(b, p, path[k]))
+		p = path[k]
+		k += 1
+	return out
 
 ## Advance along the path; true once the destination is reached. People turn before they set off, get going within
 ## a step or two and slow down before they stop; the cruising speed makes up for the time that takes.
@@ -640,13 +727,19 @@ func _face(u: Unit, d: Vector2, dt: float) -> void:
 		u.node.rotation.y += clampf(left * minf(1.0, dt * 9.0), -8.0 * dt, 8.0 * dt)
 
 func _rand_in(b: Game.Bld, m := 0.5) -> Vector2:
-	return Vector2(b.i + randf_range(m, b.w() - m), b.j + randf_range(m, b.d() - m))
+	var pl := b.plan()
+	var gr := Solid.of(b) if b.mesh != null else null
+	for k in 24:   # stand: somewhere with room for a person
+		var p := Vector2(randf_range(m, pl.x - m), randf_range(m, pl.y - m))
+		if gr == null or not gr.ready or Solid.roomy(gr, Vector2i(floori(p.x / Solid.CELL), floori(p.y / Solid.CELL)), -1.0):
+			return _world(b, p.x, p.y)
+	return g.door(b)
 
 func _jungle_near(p: Vector2, r: int) -> Vector2:
 	for k in 30:
 		var t := _tile(p) + Vector2i(randi_range(-r, r), randi_range(-r, r))
 		if g.terrain.tile(t.x, t.y) == Terrain.JUNGLE and not g.occ.has(t) and not g.is_cleared(t.x, t.y):
-			return Vector2(t.x + 0.5, t.y + 0.5)
+			return g.terrain.clear_of(Vector2(t.x + 0.5, t.y + 0.5))   # stand
 	return p
 
 func _nearest_jungle(p: Vector2) -> Vector2:
@@ -686,6 +779,7 @@ func _tick(dt: float) -> void:
 		b.eff = 0.0
 	_zz(dt, asleep)
 	clock += dt
+	Solid.work(1.2)   # stand: the floors and posts of the houses, a little at a time
 	_survey(dt)
 	_rice(dt)
 	var ill := 0
@@ -913,8 +1007,9 @@ func _animate(u: Unit, dt: float) -> void:
 			moving = u.speed
 		Chars.pose_animal(u.node, moving, u.at)
 	else:
-		if u.sl != u.lift:
-			u.sl = move_toward(u.sl, u.lift, dt * 1.1)
+		var up := _floor(u) if u.director == null and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
+		if u.sl != up:
+			u.sl = move_toward(u.sl, up, dt * 1.6)
 		if not HEADLESS and u.node.visible and u.seen:   # nobody poses out of the picture
 			if g.sky.raining and (u.anim == "walk" or u.anim == "stroll") and u.role != "clergy" and u.role != "lanun" and not (u.state in BEATING):
 				u.anim = "rain_walk"
@@ -1197,7 +1292,7 @@ func shelter(u: Unit) -> void:
 	var p := g.door(best)
 	go(u, p + Vector2(randf_range(-0.45, 0.45), 0.0))
 	var mid := Vector2(best.i + best.w() * 0.5, best.j + best.d() * 0.5)
-	u.path.append(u.path[u.path.size() - 1] + (mid - p).normalized() * 0.32)
+	u.path.append(clear_spot(u.path[u.path.size() - 1] + (mid - p).normalized() * 0.32))   # stand
 	u.speed = 1.25
 
 func _sheltering(u: Unit, dt: float) -> void:
@@ -1405,7 +1500,7 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 				var f := g.to_fetch(b)
 				if not f.is_empty() and job(u, b.from, b, f[0], f[1]):
 					return
-			var why := b.idle_reason if b.idle_reason in ["no_input", "stock_full", "store_full", "enough"] else ""
+			var why := "" if b.id == "perigi" else b.idle_reason if b.idle_reason in ["no_input", "stock_full", "store_full", "enough"] else ""
 			if why != u.why:
 				_routine(u, b, why)
 			_play(u, b, dt)
@@ -1463,12 +1558,16 @@ func _start_beat(u: Unit, b: Game.Bld, q: Life.Beat) -> void:
 		u.bt = q.secs
 	if q.turn:
 		u.face = _dir(b, q.face)
+	if q.here and u.walking and u.pi < u.path.size():
+		return   # stand: called to rest on the way: they finish the way first
 	u.walking = false
+	if q.here:
+		u.vel = 0.0
 	if not q.here:
 		var p := _world(b, q.x, q.z)
 		if p.distance_squared_to(u.pos) > 0.006:
 			u.walking = true
-			u.path = PackedVector2Array([p])
+			u.path = indoors(b, u.pos, p)   # stand
 			u.pi = 0
 
 ## Play the present beat: cross over to its place, do it, go on to the next.
@@ -1517,7 +1616,7 @@ func _begin_work(u: Unit) -> void:
 	var q := u.beat
 	if q.here:
 		u.perch_y = q.y
-	u.path = PackedVector2Array([_world(b, q.x, q.z) if not q.here else _spot_of(b, u)])
+	u.path = indoors(b, u.pos, _world(b, q.x, q.z) if not q.here else _spot_of(b, u))   # stand
 	u.pi = 0
 
 ## Somewhere to stand for a beat that names no place: that of the last beat that did.
@@ -1607,11 +1706,10 @@ const AXE := 0.3   # from the feet to where the blade bites
 func _stand_by(t: Vector2i, st: Vector2i, slot: int) -> Vector2:   # stand
 	var tr: Array = g.terrain.trunk(t.x, t.y)
 	var c: Vector2 = tr[0]
-	var away: float = maxf(float(tr[1]), 0.08) + AXE - 0.05
 	var ok: Array = []
 	for k in 24:
 		var d := Vector2(sin(k * TAU / 24.0), cos(k * TAU / 24.0))
-		var p := c + d * away
+		var p := c + d * g.terrain.trunk_reach(t.x, t.y, d, AXE - 0.02, 0.17)
 		var q := _tile(p)
 		if not g.terrain.walkable(q.x, q.y) or g.occ.has(q) or Terrain.water_dist(p.x, p.y) < 0.15:
 			continue
@@ -1619,6 +1717,9 @@ func _stand_by(t: Vector2i, st: Vector2i, slot: int) -> Vector2:   # stand
 		for e: Array in g.terrain.bars(p, 0.17):
 			if (e[0] as Vector2).distance_to(c) > 0.02:
 				bad += 1.0 + float(e[1])
+		for e: Array in g.terrain.bars(p - d * AXE, 0.04):   # nor in the way of the axe
+			if (e[0] as Vector2).distance_to(c) > 0.02:
+				bad += 0.5
 		# seen from the camera: beside it (or before it, on the way there)
 		ok.append([bad * 3.0 + absf(d.x + d.y) * 0.5 + (0.4 if d.x + d.y < -0.5 else 0.0) + p.distance_to(Vector2(st.x + 0.5, st.y + 0.5)) * 0.35, p])
 	ok.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -2211,8 +2312,9 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 				go(u, g.door(ist) + Vector2(-0.45 if post == 0 else 0.45, 0.0))
 			elif u.work != null:
 				u.state = "walk"
-				u.path = PackedVector2Array([g.door(u.work), Vector2(u.work.i + randf_range(0.9, 2.1), u.work.j + randf_range(1.3, 2.3))])
-				u.pi = 0
+				var at := _rand_in(u.work, 0.8)   # stand: clear of the racks and the drums
+				go(u, g.door(u.work))
+				u.path.append_array(indoors(u.work, u.path[u.path.size() - 1], at))
 	return true
 
 func _hero(u: Unit, dt: float, night: bool) -> void:
@@ -2241,7 +2343,7 @@ func _hero(u: Unit, dt: float, night: bool) -> void:
 			var spot := g.door(b) + Vector2(randf_range(-0.6, 0.6), randf_range(0.0, 0.6))
 			if b.id == "sawah":
 				go(u, g.door(b))
-				u.path.append(_rand_in(b, 0.5))
+				u.path.append_array(indoors(b, u.path[u.path.size() - 1], _rand_in(b, 0.5)))   # stand
 			else:
 				go(u, spot)
 
@@ -2635,6 +2737,8 @@ func _sync_places() -> void:
 	var faith: Array[Game.Bld] = []
 	for b in g.blds:
 		var def: Dictionary = D.B[b.id]
+		if b.id != "jalan" and not D.is_decor(b.id) and b.mesh != null:
+			Solid.of(b)   # stand
 		if def.has("faith"):
 			faith.append(b)
 		if not g.wants(b).is_empty():
@@ -2810,9 +2914,9 @@ func _walk_in(u: Unit, from_outside: bool) -> void:
 			u.path.append(_world(b, PASAR_GATE.x, PASAR_GATE.y))
 			u.path.append_array(_aisles(b, PASAR_GATE, Vector2(s[0], s[1])))
 		else:
-			u.path.append(_world(b, s[0], s[1]))
+			u.path.append_array(indoors(b, u.path[u.path.size() - 1], _world(b, s[0], s[1])))   # stand
 	else:
-		var o := here - Vector2(b.i, b.j)
+		var o := _local(b, here)   # stand: also in a bazaar that was turned round
 		u.path = _aisles(b, o, Vector2(s[0], s[1]))
 		u.pi = 0
 		u.speed = D.WALK * 0.6   # no hurry between the stalls
@@ -2902,7 +3006,7 @@ func _at_place(u: Unit, dt: float) -> void:
 			_walk_in(u, false)
 			return
 	# on their way: out by the way they came
-	var here := u.pos - Vector2(b.i, b.j)
+	var here := _local(b, u.pos)   # stand
 	var out := g.door(b) + Vector2(randf_range(-0.4, 0.4), randf_range(0.0, 0.4))
 	_leave_place(u)
 	u.state = "ev_out"
@@ -2911,7 +3015,7 @@ func _at_place(u: Unit, dt: float) -> void:
 		u.path = _aisles(b, here, PASAR_GATE)
 		u.path.append(out)
 	else:
-		u.path = PackedVector2Array([out])
+		u.path = indoors(b, u.pos, out)   # stand
 	u.pi = 0
 
 # ---------- illness ----------

@@ -15,6 +15,8 @@ const ON_WATER := ["jeti", "pelabuhan"]
 class Grid:
 	var w := 0
 	var h := 0
+	var gw := 0                         # stand: cells in a row of the arrays: steps and porches reach out over the edge of the plot
+	var gh := 0
 	var bits := PackedInt32Array()
 	var tops := PackedFloat32Array()
 	var ready := false
@@ -23,6 +25,8 @@ class Grid:
 	var tri := 0
 	var vs := PackedVector3Array()
 	var ix := PackedInt32Array()
+	var level := PackedFloat32Array()   # stand: the floor one walks on in every cell, -1 where nobody fits
+	var star: AStarGrid2D
 
 static var _all := {}
 static var _busy: Array[Grid] = []
@@ -34,8 +38,10 @@ static func of(b: Game.Bld) -> Grid:
 	var g := Grid.new()
 	g.w = int(ceil(b.plan().x / CELL))   # tools
 	g.h = int(ceil((b.plan().y + (1.0 if b.id in ON_WATER else 0.0)) / CELL))   # a pier runs out beyond its plot
-	g.bits.resize(g.w * g.h)
-	g.tops.resize(g.w * g.h * TALL)
+	g.gw = g.w + 2 * ROUND
+	g.gh = g.h + 2 * ROUND
+	g.bits.resize(g.gw * g.gh)
+	g.tops.resize(g.gw * g.gh * TALL)
 	g.mesh = b.mesh.mesh as ArrayMesh
 	if g.mesh == null:
 		g.ready = true
@@ -48,7 +54,8 @@ static func of(b: Game.Bld) -> Grid:
 static func work(ms := 3.0) -> void:
 	if _busy.is_empty():
 		return
-	var until := Time.get_ticks_usec() + int(ms * 1000.0)
+	var t0 := Time.get_ticks_usec()
+	var until := t0 + int(ms * 1000.0)
 	while not _busy.is_empty() and Time.get_ticks_usec() < until:
 		var g := _busy[0]
 		if g.tri >= g.ix.size():
@@ -72,8 +79,8 @@ static func work(ms := 3.0) -> void:
 		var ix := g.ix
 		var tri := g.tri
 		var end := mini(tri + 900, ix.size())
-		var w := g.w
-		var h := g.h
+		var w := g.gw
+		var h := g.gh
 		while tri < end:
 			var a := vs[ix[tri]]
 			var b := vs[ix[tri + 1]]
@@ -87,11 +94,11 @@ static func work(ms := 3.0) -> void:
 				_fill(g, a, b, c)
 				continue
 			var p := (a + b + c) * 0.33333
-			if p.y < 0.03 or p.y >= 1.8 or p.x < 0.0 or p.z < 0.0:
+			if p.y < 0.03 or p.y >= 1.8:
 				continue
-			var x := int(p.x * 10.0)
-			var z := int(p.z * 10.0)
-			if x < w and z < h:
+			var x := floori(p.x * 10.0) + ROUND
+			var z := floori(p.z * 10.0) + ROUND
+			if x >= 0 and z >= 0 and x < w and z < h:
 				var q := z * w + x
 				var s := int(p.y / SLICE)
 				g.bits[q] |= 1 << s
@@ -111,11 +118,11 @@ static func _fill(g: Grid, a: Vector3, b: Vector3, c: Vector3) -> void:
 			var s := int(p.y / SLICE)
 			if p.y < 0.03 or s >= TALL:
 				continue
-			var x := int(p.x / CELL)
-			var z := int(p.z / CELL)
-			if x < 0 or z < 0 or x >= g.w or z >= g.h or p.x < 0.0 or p.z < 0.0:
+			var x := floori(p.x / CELL) + ROUND
+			var z := floori(p.z / CELL) + ROUND
+			if x < 0 or z < 0 or x >= g.gw or z >= g.gh:
 				continue
-			var q := z * g.w + x
+			var q := z * g.gw + x
 			g.bits[q] |= 1 << s
 			g.tops[q * TALL + s] = maxf(g.tops[q * TALL + s], p.y)
 
@@ -123,11 +130,11 @@ static func _fill(g: Grid, a: Vector3, b: Vector3, c: Vector3) -> void:
 static func floor_at(g: Grid, x: float, z: float, feet: float, up := STEP, wet := false) -> float:
 	if not g.ready:
 		return -1.0
-	var cx := int(floor(x / CELL))
-	var cz := int(floor(z / CELL))
-	if cx < 0 or cz < 0 or cx >= g.w or cz >= g.h:
+	var cx := floori(x / CELL) + ROUND
+	var cz := floori(z / CELL) + ROUND
+	if cx < 0 or cz < 0 or cx >= g.gw or cz >= g.gh:
 		return -1.0 if wet else 0.0
-	var q := cz * g.w + cx
+	var q := cz * g.gw + cx
 	var m := g.bits[q]
 	if m == 0:
 		return -1.0 if wet else 0.0
@@ -140,6 +147,155 @@ static func floor_at(g: Grid, x: float, z: float, feet: float, up := STEP, wet :
 		if (m >> s) & ((1 << HEAD) - 1) == 0:
 			return top
 	return -1.0
+
+# ---------- ways through a building ----------   (stand)
+
+const ROUND := 4            # cells round the plot that belong to the ways
+const CLIMB := 0.44         # floors higher than this are not walked by villagers
+
+static func _ways(g: Grid) -> void:
+	g.level.resize(g.gw * g.gh)
+	for z in g.gh:
+		for x in g.gw:
+			var f := floor_at(g, (x - ROUND + 0.5) * CELL, (z - ROUND + 0.5) * CELL, 0.24, CLIMB - 0.24)
+			if f >= 0.0 and (g.bits[z * g.gw + x] >> (int(f / SLICE) + 1 if f > 0.0 else 0)) & ((1 << (HEAD + 2)) - 1) != 0:
+				f = -1.0   # (a hat needs a little more)
+			g.level[z * g.gw + x] = f
+	# what cannot be reached from the ground step by step is a table or a trough, no floor
+	var reach := PackedByteArray()
+	reach.resize(g.gw * g.gh)
+	var todo := PackedInt32Array()
+	for q in g.level.size():
+		if g.level[q] >= 0.0 and g.level[q] < 0.05:
+			reach[q] = 1
+			todo.append(q)
+	while not todo.is_empty():
+		var q := todo[todo.size() - 1]
+		todo.remove_at(todo.size() - 1)
+		for d: int in [1, -1, g.gw, -g.gw]:
+			var n := q + d
+			if n < 0 or n >= g.level.size() or reach[n] == 1 or g.level[n] < 0.0 or absf(g.level[n] - g.level[q]) > 0.26 or (absi(d) == 1 and n / g.gw != q / g.gw):
+				continue
+			reach[n] = 1
+			todo.append(n)
+	for q in g.level.size():
+		if reach[q] == 0:
+			g.level[q] = -1.0
+	g.star = AStarGrid2D.new()
+	g.star.region = Rect2i(-ROUND - 1, -ROUND - 1, g.gw + 2, g.gh + 2)
+	g.star.cell_size = Vector2(CELL, CELL)
+	g.star.offset = Vector2(CELL * 0.5, CELL * 0.5)
+	g.star.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	g.star.update()
+	for z in g.gh:
+		for x in g.gw:
+			var f := g.level[z * g.gw + x]
+			if f < 0.0:
+				g.star.set_point_solid(Vector2i(x, z) - Vector2i(ROUND, ROUND), true)
+				continue
+			var rise := 0.0
+			for dz in range(-1, 2):
+				for dx in range(-1, 2):
+					var nx := x + dx
+					var nz := z + dz
+					var e := g.level[nz * g.gw + nx] if nx >= 0 and nz >= 0 and nx < g.gw and nz < g.gh else 0.0
+					rise = maxf(rise, (0.3 if dx == 0 or dz == 0 else 0.2) if e < 0.0 else absf(e - f))   # close to a wall or a post; a step
+			if rise > 0.05:
+				g.star.set_point_weight_scale(Vector2i(x, z) - Vector2i(ROUND, ROUND), 1.0 + rise * 14.0)
+
+## The floor at a point of the building for someone walking there.
+static func level(g: Grid, p: Vector2) -> float:
+	if g.star == null:
+		_ways(g)
+	var x := floori(p.x / CELL) + ROUND
+	var z := floori(p.y / CELL) + ROUND
+	if x < 0 or z < 0 or x >= g.gw or z >= g.gh:
+		return 0.0
+	return maxf(0.0, g.level[z * g.gw + x])
+
+## Room for a whole person on a cell, on a floor of that height (-1: any)?
+static func roomy(g: Grid, c: Vector2i, y: float) -> bool:
+	if g.star == null:
+		_ways(g)
+	for dz in range(-2, 3):
+		for dx in range(-2, 3):
+			if dx * dx + dz * dz > 5:
+				continue
+			var x := c.x + dx + ROUND
+			var z := c.y + dz + ROUND
+			var f := g.level[z * g.gw + x] if x >= 0 and z >= 0 and x < g.gw and z < g.gh else 0.0
+			if y < 0.0:
+				y = f
+			if f < 0.0 or absf(f - y) > 0.045:
+				return false
+	return true
+
+## The nearest place on the ground beside a building, clear of its steps, eaves' posts and jars.
+static func beside(g: Grid, p: Vector2) -> Vector2:
+	if g.star == null:
+		_ways(g)
+	var c := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+	var best := p
+	var bd := 1e9
+	for dz in range(-7, 8):
+		for dx in range(-7, 8):
+			var q := c + Vector2i(dx, dz)
+			if q.x >= 0 and q.y >= 0 and q.x < g.w and q.y < g.h:
+				continue   # (not in the house)
+			if not roomy(g, q, 0.0):
+				continue
+			if dx == 0 and dz == 0:
+				return p
+			var o := (Vector2(q) + Vector2(0.5, 0.5)) * CELL
+			var d := o.distance_squared_to(p)
+			if d < bd:
+				bd = d
+				best = o
+	return best
+
+## The points between a and b (without them) on a way round whatever stands in the building.
+static func way(g: Grid, a: Vector2, b: Vector2) -> PackedVector2Array:
+	if g.star == null:
+		_ways(g)
+	var r := g.star.region
+	var ca := Vector2i(floori(a.x / CELL), floori(a.y / CELL)).clamp(r.position, r.end - Vector2i.ONE)
+	var cb := Vector2i(floori(b.x / CELL), floori(b.y / CELL)).clamp(r.position, r.end - Vector2i.ONE)
+	if ca == cb:
+		return PackedVector2Array()
+	var sa := g.star.is_point_solid(ca)
+	var sb := g.star.is_point_solid(cb)
+	g.star.set_point_solid(ca, false)
+	g.star.set_point_solid(cb, false)
+	var pts := g.star.get_point_path(ca, cb)
+	g.star.set_point_solid(ca, sa)
+	g.star.set_point_solid(cb, sb)
+	var out := PackedVector2Array()
+	if pts.size() < 3:
+		return out
+	pts[0] = a
+	pts[pts.size() - 1] = b
+	# straight on for as long as nothing is in the way
+	var k := 0
+	while k < pts.size() - 1:
+		var n := k + 1
+		while n < pts.size() - 1 and _open(g, pts[k], pts[n + 1]):
+			n += 1
+		if n < pts.size() - 1:
+			out.append(pts[n])
+		k = n
+	return out
+
+static func _open(g: Grid, a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / 0.05)
+	var cost := 0.0
+	for k in range(1, n):
+		var p := a.lerp(b, float(k) / n)
+		var c := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+		if not g.star.is_in_boundsv(c):
+			continue
+		if g.star.is_point_solid(c) or g.star.get_point_weight_scale(c) > 3.0:
+			return false
+	return true
 
 # ---------- a building opened up ----------
 
@@ -206,7 +362,7 @@ static func hides(g: Grid, x: float, z: float, y: float, dir: Vector3) -> bool:
 		var p := Vector3(x, y + h, z) + dir * 0.24
 		var st := dir * 0.09
 		while p.y < TALL * SLICE and p.x >= 0.0 and p.z >= 0.0 and p.x < g.w * CELL and p.z < g.h * CELL:
-			if g.bits[int(p.z / CELL) * g.w + int(p.x / CELL)] & (1 << int(p.y / SLICE)):
+			if g.bits[(int(p.z / CELL) + ROUND) * g.gw + int(p.x / CELL) + ROUND] & (1 << int(p.y / SLICE)):
 				hit += 1
 				break
 			p += st

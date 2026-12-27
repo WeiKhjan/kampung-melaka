@@ -22,6 +22,7 @@ class Bld:
 	var j := 0
 	var rot := 0.0
 	var turn := 0             # quarter turns the player has given it (0..3); waterside buildings turn by themselves instead
+	var off := false          # stand: the player sent the last worker away: nobody goes there on their own
 	var cut := Rect2()        # stand: the ground whose plants are gone (a pier's runs out over the water)
 	var variant := 0          # the look; for pieces that join up, their neighbours are packed above it (ModelsDecor.pack)
 	var prog := 0.0
@@ -750,10 +751,12 @@ func assign(b: Bld, d: int) -> String:
 		if D.B[b.id].has("pour") and b.workers >= hosts():
 			return L.t("w_hosts")   # tavern
 		b.workers += 1
+		b.off = false
 	else:
 		if b.workers <= 0:
 			return ""
 		b.workers -= 1
+		b.off = b.workers == 0   # stand
 	recompute(false)
 	return ""
 
@@ -823,6 +826,11 @@ func _fit_workers() -> void:
 		if not lost.has(nm):
 			lost.append(nm)
 	free_pop = maxi(0, avail - total)
+	if free_pop > 0 and not loading:   # stand: a well built while everybody was busy gets its hands as soon as there are some
+		for b in blds:
+			if b.id == "perigi" and b.workers == 0 and not b.off and free_pop > 0:
+				b.workers = 1
+				free_pop -= 1
 	if not lost.is_empty() and not loading:
 		toast.emit(L.t("w_lost", [", ".join(lost)]), 1)
 
@@ -1859,7 +1867,11 @@ func save_game() -> void:
 	for t: Vector2i in cleared:
 		cl.append([t.x, t.y, int(cleared[t])])
 	# v 2 adds the communities (comm, tcomm, welcomed) and the warriors' keris (armed); the needs are worked out afresh
-	var d := {"v": 2, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
+	var off: Array = []   # stand
+	for k in blds.size():
+		if blds[k].off:
+			off.append([blds[k].i, blds[k].j])
+	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "orders": orders.to_save(),
 		"cleared": cl, "fest": fest.save(),  # fest
@@ -1950,6 +1962,10 @@ func load_game() -> bool:
 		else:
 			legacy = true   # a save from before workers were deployed by hand
 		_make_node(b)
+	for e: Array in ([] if small else d.get("off", [])):   # stand
+		var b: Bld = occ.get(Vector2i(int(e[0]), int(e[1])))
+		if b != null:
+			b.off = b.workers == 0
 	loading = false
 	for b in blds:   # everything stands: fences and paths can find their neighbours
 		_refit(b)
