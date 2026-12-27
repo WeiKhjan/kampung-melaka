@@ -232,6 +232,32 @@ static func open(m: Node, what: String) -> void:
 			"offline":
 				g.offline_gain = {"padi": 420, "kayu": 310, "emas": 96, "ikan": 75}
 				ui.show_offline()
+			"welcome":   # back after an afternoon away: the stores, and what happened meanwhile
+				g.offline_gain = {"padi": 420, "kayu": 310, "emas": 96, "ikan": 75}
+				g.story.away = 3.0 * 3600.0 + 25.0 * 60.0
+				g.story.news = [["news_new", [2]], ["news_gift", [g.story.good_title("porcelain")]], ["news_tale", [Cards.title("kancil", L.lang)]]]
+				ui.show_offline()
+			"book", "book_cards", "book_goods", "book_miles":
+				_story(g)
+				ui.book.open(what.get_slice("_", 1) if what.contains("_") else "log")
+			"life", "person":   # a villager's page / the card that a tap on somebody brings up, with what they say
+				_story(g)
+				var who: Agents.Unit = null
+				for u in g.agents.folk:
+					if u.node.visible and (who == null or (u.wed > 0 and who.wed == 0)):
+						who = u
+				if who != null:
+					m.walk.open(who)
+					if what == "life":
+						ui.book.open_life(who)
+			"name": ui.book.pick_name()
+			"tour":   # the interface away, the view strolling from one villager to the next
+				ui.set_hidden(true)
+				ui.book.toggle_tour()
+			"photo":
+				ui.set_hidden(true)
+				await ui.book.photo()
+				print("PHOTO ", g.story.photos)
 			"toasts":
 				ui.toast(L.t("built", [L.t("b_rumah")]), 0)
 				ui.toast(L.t("food_low"), 1)
@@ -1140,3 +1166,43 @@ static func bot(m: Node, dt: float) -> void:
 		g.train()
 	if g.agents.kancil:
 		g.agents.catch_kancil()
+
+
+## A kampung with some history, for the pictures of the book: what a few weeks of play would have written down.
+static func _story(g: Game) -> void:
+	var st := g.story
+	st.quiet = true
+	st._scan()
+	st.quiet = false
+	st.marks["season"] = true
+	if g.agents.folk.size() >= 2:
+		st.wedding(g.founder(), "")
+		st.birth(g.founder(), "")
+	st.note("fest", ["f:raya"])
+	st.note("ship", ["s:ming"])
+	st.goods["porcelain"] = maxi(1, g.day - 2)
+	st.goods["cloth"] = g.day
+	st.note("gift", ["s:gujarat", "t:cloth"])
+	st.note("pop", [20])
+	st.note("mile", ["m:pop:25"])
+	st.done["pop25"] = g.day
+	for id in Cards.ids("legend"):
+		st.find(id, "")
+	st.fresh = 3
+
+## The kampung's memory in a line, and its chronicle in full, for the automated run's log.
+static func tale(m: Node) -> String:
+	var g: Game = m.game
+	var st := g.story
+	var married := 0
+	var born := 0
+	for u in g.agents.folk:
+		married += 1 if u.wed > 0 else 0
+		born += 1 if u.kid != 0 else 0
+	var out := "day=%d season=%s fruit=%s cards=%d/%d goods=%d miles=%d married=%d born_here=%d santai=%s fresh=%d\n" % [g.day, st.season(), st.fruit(), st.seen.size(), st.cards_total(), st.goods.size(), st.done.size(), married, born, g.santai, st.fresh]
+	var was := L.lang
+	L.lang = 1
+	for e: Array in st.log:
+		out += "  %3d  %s\n" % [int(e[0]), st.text(e)]
+	L.lang = was
+	return out

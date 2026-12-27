@@ -1,0 +1,485 @@
+class_name BookUI
+extends RefCounted
+## What the interface shows of the kampung's memory (Story): the book (chronicle, culture cards found, treasures,
+## milestones), a villager's life page, the name picker, the welcome-back card, and the photograph.
+## Made anew with every UI.rebuild(), so what must outlive a turn of the screen is static.
+
+const TABS := [["log", "quest"], ["cards", "book"], ["goods", "gift"], ["miles", "star"]]
+const GROUP_ICON := {"building": "home", "festival": "star", "legend": "book", "wildlife": "tree", "food": "food", "craft": "build", "game": "fun", "people": "people", "history": "map"}
+const MILE_ICON := {"pop": "people", "day": "sun", "kinds": "star", "weddings": "heart", "births": "smile", "meals": "food", "keris": "shield", "trades": "trade",
+	"happy": "smile", "seri": "star", "comm": "harmony", "cards": "book", "goods": "gift", "photos": "camera"}
+
+static var tab := "log"
+static var life_pid := 0          # whose life page is open (for a turn of the screen)
+static var pick_a := 0
+static var pick_b := 0
+
+var ui: UI
+var g: Game
+var st: Story
+var btn: Button                   # the book's button in the bottom bar
+var _fresh := -1
+var _busy := false                # a photograph is being taken
+var _note: PanelContainer
+
+func _init(u: UI) -> void:
+	ui = u
+	g = u.g
+	st = g.story
+
+## The kampung's name: the player's, or the place's.
+func title() -> String:
+	return st.name if st.name != "" else UI.site_name()
+
+## Called with the interface's own refresh: the button says when there is something new to read.
+func refresh() -> void:
+	if btn == null or not is_instance_valid(btn) or st.fresh == _fresh:
+		return
+	_fresh = st.fresh
+	btn.text = L.t("book") + (" •" if _fresh > 0 else "")
+	btn.add_theme_color_override("font_color", UI.GOLD if _fresh > 0 else UI.CREAM)
+
+# ---------- the book ----------
+
+func open(which := "") -> void:
+	if which != "":
+		tab = which
+	ui._open("book", title(), "book")
+	st.fresh = 0
+	var w := ui._sheet_w() - 24.0
+	var tabs := ui.hbox(6)
+	ui.sheet_body.add_child(tabs)
+	for t: Array in TABS:
+		var id: String = t[0]
+		var b := ui.ibtn(t[1], func() -> void: open(id), 0 if id == tab else 1, L.t("book_" + id) if w >= 560.0 or id == tab else "", 24)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(b)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.scroll_deadzone = 12
+	sc.custom_minimum_size = Vector2(0, clampf(ui._sheet_max_h() - 150.0, 160.0, 560.0))
+	ui.sheet_body.add_child(sc)
+	var list := ui.vbox(6)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(list)
+	match tab:
+		"cards": _cards(list, w)
+		"goods": _goods(list)
+		"miles": _miles(list)
+		_: _log(list, w)
+
+func season_rows() -> Array:
+	var s := st.season()
+	var rows: Array = [UI.row("rain" if s == "ne" else ("sun" if s == "calm" else "cart"), L.t("sea_" + s), "", "sea_%s_d" % s)]
+	if st.fruit() and g.day > 1:
+		rows.append(UI.row("tree", L.t("durian"), "good", "durian_d"))
+	return rows
+
+func _panel(tone := "") -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", ui.sbox(UI.TONE_BG.get(tone, UI.PAPER2), UI.R_BTN, Color(UI.TEAK, 0.35), 1, 7))
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	return p
+
+func _log(list: VBoxContainer, w: float) -> void:
+	list.add_child(ui.chips_live(season_rows))
+	var day := -1
+	var box: VBoxContainer = null
+	for k in range(st.log.size() - 1, -1, -1):
+		var e: Array = st.log[k]
+		if int(e[0]) != day:
+			day = int(e[0])
+			var p := _panel()
+			list.add_child(p)
+			var h := ui.hbox(10)
+			p.add_child(h)
+			var dl := ui.lbl(L.t("day", [day]), 15, UI.MAROON)
+			dl.custom_minimum_size = Vector2(74, 0)
+			dl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			h.add_child(dl)
+			box = ui.vbox(3)
+			box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(box)
+		var l := ui.lbl(st.text(e), 17, UI.INK, true)
+		l.custom_minimum_size = Vector2(maxf(120.0, w - 120.0), 0)
+		box.add_child(l)
+	if st.log.is_empty():
+		list.add_child(ui.lbl(L.t("book_empty"), UI.F_M, UI.TEAK, true))
+
+func _cards(list: VBoxContainer, _w: float) -> void:
+	list.add_child(ui.chip(UI.row("book", "%d / %d" % [st.seen.size(), st.cards_total()], "good" if st.seen.size() >= st.cards_total() else ""), UI.F_M))
+	list.add_child(ui.lbl(L.t("book_cards_d"), 15, UI.TEAK, true))
+	for grp: String in Cards.GROUPS:
+		var ids := Cards.ids(grp)
+		var n := 0
+		for id in ids:
+			if st.seen.has(id):
+				n += 1
+		var hd := ui.hbox(6)
+		list.add_child(hd)
+		hd.add_child(ui.icon(GROUP_ICON.get(grp, "book"), 22))
+		hd.add_child(ui.lbl("%s  %d/%d" % [L.t("cg_" + grp), n, ids.size()], 18, UI.MAROON))
+		var fl := ui.flow(6, 6)
+		list.add_child(fl)
+		for id in ids:
+			var known: bool = st.seen.has(id)
+			var p := PanelContainer.new()
+			p.add_theme_stylebox_override("panel", ui.sbox(UI.CREAM if known else Color(UI.PAPER2, 0.6), UI.R_CHIP, Color(UI.TEAK, 0.5 if known else 0.2), 1, 6))
+			p.mouse_filter = Control.MOUSE_FILTER_PASS
+			p.add_child(ui.lbl(Cards.title(id, L.lang) if known else "？", 16, UI.INK if known else Color(UI.INK, 0.35)))
+			fl.add_child(p)
+			if known:
+				var cid: String = id
+				ui.tappable(p, func() -> void: ui.show_card(Cards.title(cid, L.lang), Cards.body(cid, L.lang), Cards.era(cid, L.lang)), true)
+
+func _goods(list: VBoxContainer) -> void:
+	list.add_child(ui.chip(UI.row("gift", "%d / %d" % [st.goods.size(), Story.GOODS_ORDER.size()], "good" if st.goods.size() >= Story.GOODS_ORDER.size() else ""), UI.F_M))
+	list.add_child(ui.lbl(L.t("book_goods_d"), 15, UI.TEAK, true))
+	for id: String in Story.GOODS_ORDER:
+		var known: bool = st.goods.has(id)
+		var from := st.good_from(id)
+		var p := _panel("good" if known else "")
+		list.add_child(p)
+		var h := ui.hbox(10)
+		p.add_child(h)
+		var ic := ui.icon("gift", 30)
+		ic.modulate.a = 1.0 if known else 0.3
+		h.add_child(ic)
+		var v := ui.vbox(0)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		v.add_child(ui.lbl(st.good_title(id) if known else "？", 19, UI.INK if known else Color(UI.INK, 0.4)))
+		v.add_child(ui.lbl(L.t("goods_from", [L.t("land_" + from)]), 14, UI.TEAK, true))
+		if known:
+			h.add_child(ui.lbl(L.t("day", [int(st.goods[id])]), 14, UI.TEAK))
+			var gid := id
+			ui.tappable(p, func() -> void: ui.show_card(st.good_title(gid), st.good_body(gid), L.t("goods_from", [L.t("land_" + st.good_from(gid))])), true)
+
+func _miles(list: VBoxContainer) -> void:
+	list.add_child(ui.chip(UI.row("star", "%d / %d" % [st.done.size(), Story.MILES.size()], "good" if st.done.size() >= Story.MILES.size() else ""), UI.F_M))
+	list.add_child(ui.lbl(L.t("book_miles_d"), 15, UI.TEAK, true))
+	for pass_ in 2:   # what is still ahead first, then what has been reached
+		for m: Array in Story.MILES:
+			var ok: bool = st.done.has(m[0])
+			if ok != (pass_ == 1):
+				continue
+			var goal := int(m[2]) if m[1] != "cards" else mini(int(m[2]), st.cards_total())
+			var p := _panel("good" if ok else "")
+			list.add_child(p)
+			var h := ui.hbox(10)
+			p.add_child(h)
+			h.add_child(ui.icon("ok" if ok else MILE_ICON.get(m[1], "star"), 28))
+			var v := ui.vbox(2)
+			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(v)
+			v.add_child(ui.lbl(L.t("ms_" + str(m[1]), [goal]), 18, UI.INK, true))
+			if ok:
+				v.add_child(ui.lbl(L.t("day", [int(st.done[m[0]])]), 14, UI.TEAK))
+			else:
+				var have := mini(st.value(m[1]), goal)
+				var bar := ProgressBar.new()
+				bar.show_percentage = false
+				bar.max_value = goal
+				bar.value = have
+				bar.custom_minimum_size = Vector2(0, 8)
+				bar.add_theme_stylebox_override("background", ui._bar_box(Color(UI.TEAK, 0.25)))
+				bar.add_theme_stylebox_override("fill", ui._bar_box(UI.JADE))
+				bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				v.add_child(bar)
+				v.add_child(ui.lbl("%d / %d" % [have, goal], 14, UI.TEAK))
+			h.add_child(ui.chip(UI.row("emas", "+%d" % int(m[3]), "good" if ok else ""), 16, true))
+
+# ---------- a villager's life ----------
+
+func _who(pid: int) -> Agents.Unit:
+	return g.agents.by_pid(pid)
+
+func _link(to: Container, key: String, u: Agents.Unit, glyph: String) -> void:
+	var p := _panel()
+	to.add_child(p)
+	var h := ui.hbox(8)
+	p.add_child(h)
+	h.add_child(ui.icon(glyph, 24))
+	var l := ui.lbl(L.t(key, [g.agents.name_of(u)]), 18, UI.INK, true)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	h.add_child(ui.icon("right", 18))
+	ui.tappable(p, func() -> void: open_life(u), true)
+
+func _line(to: Container, glyph: String, text: String) -> void:
+	var h := ui.hbox(8)
+	to.add_child(h)
+	var ic := ui.icon(glyph, 22)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(ic)
+	var l := ui.lbl(text, 17, UI.INK, true)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+
+func open_life(u: Agents.Unit) -> void:
+	if u == null or u.gone:
+		return
+	var a := g.agents
+	ui._open("life", a.name_of(u), "c_" + u.comm if u.comm != "" else "people")
+	life_pid = u.pid
+	var body := ui.sheet_body
+	var hd := ui.hbox(12)
+	body.add_child(hd)
+	hd.add_child(ui.pic(Walk.face_key(u), 84, true))
+	var hv := ui.vbox(4)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hd.add_child(hv)
+	hv.add_child(ui.chips_live(func() -> Array:
+		if u.gone:
+			return []
+		var m := Talk.mood(g, u)
+		var rows: Array = [UI.row("c_" + u.comm, L.t("c_" + u.comm)), UI.row(str(m[0]), L.t(str(m[1])), str(m[2]))]
+		if u.age == 0:
+			rows.append(UI.row("smile", L.t("life_child")))
+		elif u.age == 2:
+			rows.append(UI.row("sit", L.t("life_elder")))
+		else:
+			rows.append(UI.row("star", L.t("trait_" + Talk.trait_of(u))))
+		return rows, 16))
+	var doing := ui.lbl("", 17, UI.TEAK, true)
+	hv.add_child(doing)
+	# what they are saying
+	var qp := PanelContainer.new()
+	qp.add_theme_stylebox_override("panel", ui.sbox(UI.CREAM, UI.R_BTN, Color(UI.TEAK, 0.4), 1, 9))
+	body.add_child(qp)
+	var qh := ui.hbox(8)
+	qp.add_child(qh)
+	var qi := ui.icon("chat", 24)
+	qi.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	qh.add_child(qi)
+	var say := ui.lbl("", 18, UI.INK, true)
+	say.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	say.custom_minimum_size = Vector2(0, 46)
+	qh.add_child(say)
+	ui.updaters.append(func() -> void:
+		if not is_instance_valid(say) or u.gone:
+			return
+		doing.text = L.t(Life.doing(u))
+		var asleep := u.anim == "sleep" or not is_instance_valid(u.node) or not u.node.visible
+		var t := "…" if asleep else "“%s”" % Talk.line(g, u, int(Time.get_ticks_msec() / 9000.0))
+		if say.text != t:
+			say.text = t)
+	# their story so far
+	var facts := ui.vbox(6)
+	body.add_child(facts)
+	if u.role == "kin":
+		_line(facts, "home", L.t("life_kin_child" if u.age == 0 else "life_kin_elder"))
+	elif u.kid != 0:
+		_line(facts, "smile", L.t("life_born", [maxi(1, u.since)]))
+	elif u.since == 0:
+		_line(facts, "star", L.t("life_founder"))
+	elif u.since > 0:
+		_line(facts, "walk", L.t("life_since", [u.since]))
+	else:
+		_line(facts, "clock", L.t("life_old"))
+	if u.since > 0 and g.day > u.since:
+		_line(facts, "sun", L.t("life_days", [g.day - u.since]))
+	if u.role != "kin":
+		_line(facts, "worker", L.t("life_work", [L.t("b_" + u.work.id)]) if u.work != null else L.t("life_nowork"))
+	_line(facts, "bed", L.t("life_home", [L.t("b_" + u.home.id)]) if u.home != null else L.t("life_nohome"))
+	var mate := _who(u.wed)
+	if mate != null:
+		_link(facts, "life_wed", mate, "heart")
+	var parent := _who(u.kid)
+	if parent != null:
+		_link(facts, "life_kid", parent, "people")
+	for m in a.folk:
+		if m.kid == u.pid and u.pid > 0 and not m.gone:
+			_link(facts, "life_parent", m, "smile")
+	var acts := ui.hbox(GAPS)
+	body.add_child(acts)
+	var fb := ui.ibtn("eye", func() -> void:
+		ui.close_sheet()
+		ui.main.walk.open(u)
+		ui.main.walk.follow(), 2, L.t("follow"), 24)
+	fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	acts.add_child(fb)
+
+const GAPS := 8
+
+## After a turn of the screen: the life page that was open, if they are still here.
+func reopen_life() -> void:
+	var u := _who(life_pid)
+	if u != null:
+		open_life(u)
+
+# ---------- the kampung's name ----------
+
+func open_name() -> void:
+	ui._open("name", L.t("name_title"), "map")
+	var body := ui.sheet_body
+	var now := "%s %s" % [Story.NAME_A[pick_a], Story.NAME_B[pick_b]]
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", ui.sbox(UI.CREAM, UI.R_BTN, UI.GOLD.darkened(0.15), 2, 10))
+	body.add_child(p)
+	var nl := ui.lbl(now, 26, UI.MAROON)
+	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(nl)
+	body.add_child(ui.lbl(L.t("name_d"), 15, UI.TEAK, true))
+	for part in 2:
+		var fl := ui.flow(6, 6)
+		body.add_child(fl)
+		var words: Array = Story.NAME_A if part == 0 else Story.NAME_B
+		for k in words.size():
+			var on := k == (pick_a if part == 0 else pick_b)
+			var b := ui.btn(str(words[k]), func() -> void:
+				if part == 0:
+					pick_a = k
+				else:
+					pick_b = k
+				open_name(), 0 if on else 1, 17)
+			b.custom_minimum_size = Vector2(0, UI.TOUCH)
+			fl.add_child(b)
+		if part == 0:
+			body.add_child(HSeparator.new())
+	var acts := ui.hbox(GAPS)
+	body.add_child(acts)
+	var rb := ui.ibtn("back", func() -> void:
+		st.name = ""
+		g.save_game()
+		ui.close_sheet()
+		ui._dirty = true, 1, UI.site_name(), 22)
+	rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rb.clip_text = true
+	acts.add_child(rb)
+	var ok := ui.ibtn("check", func() -> void:
+		if st.name != now:
+			st.name = now
+			st.note("named", [now])
+			g.save_game()
+		ui.close_sheet()
+		ui.toast(L.t("named", [now]), 2)
+		ui._dirty = true, 2, L.t("done"), 22)
+	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	acts.add_child(ok)
+
+## Opens the picker on the name the kampung has now, if it is one of the picker's.
+func pick_name() -> void:
+	var parts := st.name.split(" ")
+	if parts.size() == 2 and Story.NAME_A.has(parts[0]) and Story.NAME_B.has(parts[1]):
+		pick_a = Story.NAME_A.find(parts[0])
+		pick_b = Story.NAME_B.find(parts[1])
+	open_name()
+
+# ---------- welcome back ----------
+
+## After a save is read: how long the player was away, what the stores gained, and what happened meanwhile.
+func welcome() -> void:
+	var gains: Dictionary = g.offline_gain
+	if gains.is_empty() and st.news.is_empty() and st.away < 600.0:
+		return
+	var lines: PackedStringArray = []
+	if st.away >= 90.0:
+		lines.append(L.t("away_for", [Story.span(st.away)]))
+	for n: Array in st.news:
+		lines.append("· " + L.t(str(n[0]), n[1]))
+	if st.news.is_empty() and gains.is_empty():
+		lines.append(L.t("away_quiet"))
+	ui._card(L.t("welcome_back"), "\n".join(lines), "", gains)
+	g.offline_gain = {}
+	st.news = []
+	st.away = 0.0
+
+# ---------- the photograph ----------
+
+## A small line under the buttons that are left when the interface is hidden.
+func note(text: String) -> void:
+	if _note != null and is_instance_valid(_note):
+		_note.queue_free()
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", ui.sbox(Color(UI.PAPER, 0.94), UI.R_CHIP, UI.TEAK, 2, 7))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := ui.lbl(text, 16, UI.INK, true)
+	l.custom_minimum_size = Vector2(minf(300.0, ui._vp.x - 40.0), 0)
+	p.add_child(l)
+	ui.root.add_child(p)
+	p.reset_size()
+	p.position = Vector2(ui._vp.x - p.size.x - 8.0, ui.watch_box.position.y + ui.watch_box.size.y + 6.0)
+	_note = p
+	var tw := p.create_tween()
+	tw.tween_interval(3.5)
+	tw.tween_property(p, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(p.queue_free)
+
+## The picture as it is on the screen, with the kampung's name in the corner, written to the device's pictures
+## (the browser's downloads on the web).
+func photo() -> void:
+	if _busy:
+		return
+	_busy = true
+	var walk: Walk = ui.main.walk
+	ui.watch_box.visible = false
+	if _note != null and is_instance_valid(_note):
+		_note.visible = false
+	walk.shy = true
+	var cap := PanelContainer.new()
+	cap.add_theme_stylebox_override("panel", ui.sbox(Color(UI.PAPER, 0.9), UI.R_CHIP, UI.TEAK, 2, 8))
+	var cv := ui.vbox(0)
+	cap.add_child(cv)
+	cv.add_child(ui.lbl(title(), 20, UI.MAROON))
+	cv.add_child(ui.lbl("%s · %s" % [L.t("day", [g.day]), L.t("era%d" % g.istana_lvl())], 14, UI.TEAK))
+	ui.root.add_child(cap)
+	cap.reset_size()
+	cap.position = Vector2(12.0, ui._vp.y - cap.size.y - 12.0 - ui._inset_b)
+	var tree := ui.get_tree()
+	await tree.process_frame
+	await RenderingServer.frame_post_draw
+	var img := ui.get_viewport().get_texture().get_image()
+	cap.queue_free()
+	walk.shy = false
+	ui.watch_box.visible = ui.hidden and ui.title == null
+	_busy = false
+	if img == null or img.is_empty():
+		note(L.t("photo_fail"))
+		return
+	var file := "kampung_%s.png" % Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_")
+	var where := save_image(img, file)
+	if where == "":
+		note(L.t("photo_fail"))
+		return
+	ui.main.sfx.play("camera")
+	_flash()
+	st.photos += 1
+	var parts := where.split("/")   # only the end of a long path: the folder and the file
+	note(L.t("photo_saved", ["…/" + "/".join(parts.slice(maxi(0, parts.size() - 3))) if parts.size() > 3 else where]))
+
+## Returns where the picture went ("" = nowhere).
+static func save_image(img: Image, file: String) -> String:
+	if OS.has_feature("web"):
+		JavaScriptBridge.download_buffer(img.save_png_to_buffer(), file, "image/png")
+		return file
+	var dir := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+	if dir != "":
+		dir = dir.path_join("KampungMalaysia")
+		if DirAccess.make_dir_recursive_absolute(dir) == OK and img.save_png(dir.path_join(file)) == OK:
+			return dir.path_join(file)
+	# no way into the device's pictures (no permission, or no such folder): keep it with the game's own files
+	DirAccess.make_dir_recursive_absolute("user://photos")
+	if img.save_png("user://photos/" + file) == OK:
+		return ProjectSettings.globalize_path("user://photos/" + file)
+	return ""
+
+func _flash() -> void:
+	var f := ColorRect.new()
+	f.color = Color(1, 1, 1, 0.7)
+	f.set_anchors_preset(Control.PRESET_FULL_RECT)
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.root.add_child(f)
+	var tw := f.create_tween()
+	tw.tween_property(f, "color:a", 0.0, 0.35)
+	tw.tween_callback(f.queue_free)
+
+## The stroll on and off (Walk.start_tour).
+func toggle_tour() -> void:
+	var walk: Walk = ui.main.walk
+	if walk.tour:
+		walk.stop_tour()
+	else:
+		walk.start_tour()
+		note(L.t("tour_on"))
+	ui.set_glyph(ui.tour_btn, "pause" if walk.tour else "walk")

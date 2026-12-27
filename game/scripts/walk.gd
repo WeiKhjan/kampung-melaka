@@ -27,6 +27,18 @@ var card: PanelContainer
 var acts: HBoxContainer
 var stick: Control
 var word: Label              # what they are doing
+var say: Label               # what they are saying (Talk)
+var shy := false             # a photograph is being taken: the card keeps out of it
+var tour := false            # a stroll: the view goes from one villager to the next by itself (the interface is hidden)
+var _tour_t := 0.0
+var _spot: Game.Bld          # on a stroll with nobody about (at night): a building to look at instead
+var _past: Array = []        # whom the stroll has been with lately
+var talk_layer: Control      # a few words over the heads of people greeting or chatting, when the view is close
+var _says: Array = []        # [unit, panel, seconds left, seconds in all]
+var _quiet := {}             # serial -> the clock time until which they have nothing more to say
+var _say_t := 0.0
+const SAY_ZOOM := 7.5        # nearer than this the words can be read
+const SAY_MAX := 3
 var _key := ""
 var _acts_key := ""
 var _held := 0.0             # the player has moved the view: wait a little before going back
@@ -63,6 +75,10 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	stick.set_anchors_preset(Control.PRESET_FULL_RECT)
 	stick.draw.connect(_draw_stick)
 	root.add_child(stick)
+	talk_layer = Control.new()
+	talk_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	talk_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(talk_layer)
 	card = PanelContainer.new()
 	root.add_child(card)
 	acts = ui.hbox(10)
@@ -135,6 +151,79 @@ func close() -> void:
 	a.starred = null
 	_key = ""
 
+# ---------- a stroll: the camera wanders from one villager to the next ----------
+
+func start_tour() -> void:
+	if mode == "walk":
+		leave()
+	tour = true
+	_past.clear()
+	next()
+
+func stop_tour() -> void:
+	if not tour:
+		return
+	tour = false
+	_spot = null
+	close()
+
+## On to somebody else: whoever is out and about, sooner those in the middle of something (a feast, a game, a chat).
+func next() -> void:
+	var best: Agents.Unit = null
+	var top := -1.0
+	for l: Array[Agents.Unit] in [a.folk, a.kin, a.heroes, a.guards]:
+		for u: Agents.Unit in l:
+			if u.gone or not is_instance_valid(u.node) or not u.node.visible or u.ill > 0.0 or _past.has(u.serial):
+				continue
+			var s := randf()
+			if u.director != null:
+				s += 0.9
+			elif u.gr > 0.0 or u.anim == "talk" or u.age != 1:
+				s += 0.35
+			elif u.work != null and u.anim != "walk" and u.anim != "idle":
+				s += 0.3
+			if s > top:
+				top = s
+				best = u
+	_tour_t = randf_range(14.0, 20.0)
+	_held = 0.0
+	_glide = true
+	_key = ""
+	_spot = null
+	if best == null:
+		if not _past.is_empty():   # everybody has had a turn: begin again
+			_past.clear()
+			next()
+			return
+		# nobody is out (the middle of the night): look at the kampung itself
+		who = null
+		mode = ""
+		a.starred = null
+		var l: Array[Game.Bld] = []
+		for b in g.blds:
+			if b.id != "jalan" and not D.is_decor(b.id):
+				l.append(b)
+		if not l.is_empty():
+			_spot = l[randi() % l.size()]
+		return
+	_past.append(best.serial)
+	if _past.size() > 12:
+		_past.pop_front()
+	who = best
+	mode = "follow"
+	a.starred = best
+
+func _stroll(dt: float) -> void:
+	_tour_t -= dt
+	if _tour_t <= 0.0 or (who == null and _spot == null) or (who != null and not who.node.visible):
+		next()
+	if who == null and _spot != null and _held <= 0.0:
+		rig._has_goal = false
+		var c := _spot.center()
+		rig.target = rig.target.lerp(Vector3(c.x, 0, c.z), 1.0 - exp(-dt * 1.2))
+		rig.zoom = lerpf(rig.zoom, 8.0, 1.0 - exp(-dt * 1.0))
+		_held = 0.0
+
 func busy() -> bool:
 	return mode == "walk"
 
@@ -149,9 +238,19 @@ func _process(dt_: float) -> void:
 		who = null
 		if mode != "":
 			close()
+	if tour:
+		if ui.title != null or not ui.hidden:
+			stop_tour()
+		else:
+			_held = maxf(0.0, _held - dt) if mode == "" else _held
+			_stroll(dt)
+			if mode == "":   # looking at a building: its name at the foot of the screen
+				_draw_spot()
+				_place()
 	if mode == "walk" and who.director != null:   # a festival has asked for them
 		leave()
 	_duck(dt)
+	_chatter(dt)
 	if OPEN_ROOF:
 		_open_up(dt)
 	if mode == "":
@@ -194,14 +293,16 @@ func _place() -> void:
 	if mode == "walk" and s.x < s.y * 1.2:   # out of the way of the thumbs: at the top on a narrow screen
 		card.position = Vector2((s.x - card.size.x) * 0.5, ui._top_bottom + 8.0)
 		ui.toasts.position.y = card.position.y + card.size.y + 6.0
+	if ui.hidden:
+		card.position.y = s.y - card.size.y - 10.0 - ui._inset_b
 	acts.reset_size()
 	acts.position = Vector2(s.x - acts.size.x - 14.0, s.y - acts.size.y - 16.0 - ui._inset_b)
-	card.visible = not ui.hidden and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
+	card.visible = (tour or not ui.hidden) and not shy and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
 
 ## Portrait, name, community and what they are doing; then what one can do.
 func _draw_card() -> void:
 	var u := who
-	var key := "%s|%d|%d|%s|%s" % [mode, u.serial, L.lang, u.kind, can_walk(u)]
+	var key := "%s|%d|%d|%s|%s|%s" % [mode, u.serial, L.lang, u.kind, can_walk(u), tour]
 	if key != _key:
 		_key = key
 		for c in card.get_children():
@@ -209,8 +310,15 @@ func _draw_card() -> void:
 			card.remove_child(c)
 		var slim := mode != "card"
 		card.add_theme_stylebox_override("panel", ui.sbox(Color(UI.PAPER, 0.96), UI.R_PANEL, UI.TEAK, 3, 7 if slim else 10))
+		var col := ui.vbox(4)
+		card.add_child(col)
 		var h := ui.hbox(9)
-		card.add_child(h)
+		col.add_child(h)
+		say = null
+		if mode != "walk" and speaks(u):   # what they have to say, under the rest
+			say = ui.lbl("", 16 if slim else 17, UI.TEAK, true)
+			say.custom_minimum_size = Vector2(250, 0)
+			col.add_child(say)
 		h.add_child(ui.pic(face_key(u), 44 if slim else 62, true))
 		var v := ui.vbox(0)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -222,17 +330,111 @@ func _draw_card() -> void:
 		word = ui.lbl("", 16 if slim else 18, UI.INK)
 		word.custom_minimum_size = Vector2(112, 0)
 		v.add_child(word)
-		if mode == "card":
-			h.add_child(ui.ibtn("eye", follow, 2, L.t("follow")))
-		if mode != "walk" and can_walk(u):
-			h.add_child(ui.ibtn("walk", walk, 1, L.t("walk_as")))
-		if mode == "walk":
-			h.add_child(ui.ibtn("back", leave, 1, L.t("walk_leave")))
+		if tour:
+			pass   # a stroll: nothing to press, only somebody to watch
 		else:
-			h.add_child(ui.ibtn("close", close, 1))
+			if mode == "card":
+				h.add_child(ui.ibtn("eye", follow, 2, L.t("follow")))
+			if mode != "walk" and can_walk(u):
+				h.add_child(ui.ibtn("walk", walk, 1, L.t("walk_as")))
+			if mode != "walk" and has_life(u):
+				h.add_child(ui.ibtn("book", func() -> void: ui.book.open_life(u), 1))
+			if mode == "walk":
+				h.add_child(ui.ibtn("back", leave, 1, L.t("walk_leave")))
+			else:
+				h.add_child(ui.ibtn("close", close, 1))
 	var now := L.t(Life.doing(u))
 	if word.text != now:
 		word.text = now
+	if say != null and is_instance_valid(say):
+		var asleep := u.anim == "sleep" or not u.node.visible
+		var line := "" if asleep else "“%s”" % Talk.line(g, u, int(Time.get_ticks_msec() / 9000.0))
+		if say.text != line:
+			say.text = line
+			say.visible = line != ""
+
+## On a stroll at night: the building the view rests on.
+func _draw_spot() -> void:
+	if _spot == null:
+		card.visible = false
+		return
+	var key := "spot|%s|%d" % [_spot.id, L.lang]
+	if key == _key:
+		return
+	_key = key
+	for c in card.get_children():
+		c.queue_free()
+		card.remove_child(c)
+	card.add_theme_stylebox_override("panel", ui.sbox(Color(UI.PAPER, 0.96), UI.R_PANEL, UI.TEAK, 3, 7))
+	var h := ui.hbox(9)
+	card.add_child(h)
+	h.add_child(ui.pic(_spot.id + str(_spot.lvl), 44, true))
+	h.add_child(ui.lbl(L.t("b_" + _spot.id), 19, UI.MAROON))
+
+# ---------- words over heads ----------
+
+## People who greet one another or sit talking say something one can read, when the view is near enough: the greeting of
+## their community, or a line about their day (Talk). A few at a time, and nobody goes on and on.
+func _chatter(dt: float) -> void:
+	var s := root.get_viewport_rect().size
+	for e: Array in _says.duplicate():
+		e[2] = float(e[2]) - dt
+		var u: Agents.Unit = e[0]
+		var p: PanelContainer = e[1]
+		if float(e[2]) <= 0.0 or u.gone or not is_instance_valid(u.node) or not u.node.visible or rig.zoom > SAY_ZOOM + 1.0:
+			p.queue_free()
+			_says.erase(e)
+			continue
+		var at := rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
+		p.reset_size()
+		p.position = Vector2(clampf(at.x - p.size.x * 0.5, 4.0, s.x - p.size.x - 4.0), at.y - p.size.y)
+		p.modulate.a = clampf(minf(float(e[2]) / 0.35, (float(e[3]) - float(e[2])) / 0.2), 0.0, 1.0)
+	_say_t -= dt
+	if _say_t > 0.0:
+		return
+	_say_t = 0.35
+	talk_layer.visible = ui.title == null and main.playing and ui.placing.is_empty() and not ui.sheet.visible
+	if not talk_layer.visible or rig.zoom > SAY_ZOOM or _says.size() >= SAY_MAX:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	for l: Array[Agents.Unit] in [a.folk, a.kin]:
+		for u: Agents.Unit in l:
+			if _says.size() >= SAY_MAX:
+				return
+			var hail := u.gr > 0.6 and u.gm != null and u.serial < u.gm.serial
+			if not (hail or u.anim == "talk") or u == who or u.gone or not u.node.visible or now < float(_quiet.get(u.serial, 0.0)):
+				continue
+			var at := rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
+			if at.x < 40.0 or at.x > s.x - 40.0 or at.y < ui._top_bottom + 40.0 or at.y > s.y - 120.0:
+				continue
+			var crowded := false
+			for e: Array in _says:
+				if (e[0] as Agents.Unit).pos.distance_squared_to(u.pos) < 2.2:
+					crowded = true
+			if crowded:
+				continue
+			var text := Talk.hail(u) if hail else Talk.line(g, u, int(now / 5.0))
+			var p := PanelContainer.new()
+			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.add_theme_stylebox_override("panel", ui.sbox(Color(UI.CREAM, 0.94), 10, Color(UI.TEAK, 0.7), 1, 5))
+			var lb := ui.lbl(text, 15, UI.INK, true)
+			lb.custom_minimum_size = Vector2(minf(190.0, ui.text_w(text, 15) + 4.0), 0)
+			p.add_child(lb)
+			p.modulate.a = 0.0
+			talk_layer.add_child(p)
+			var secs := 2.2 if hail else 3.2
+			_says.append([u, p, secs, secs])
+			_quiet[u.serial] = now + (20.0 if hail else 16.0)
+	if _quiet.size() > 400:
+		_quiet.clear()
+
+## People with something to say (not the cat).
+static func speaks(u: Agents.Unit) -> bool:
+	return u.role in ["villager", "kin", "hero", "pendekar"]
+
+## People whose life the kampung remembers: villagers, their children and their elders.
+static func has_life(u: Agents.Unit) -> bool:
+	return u.role == "villager" or u.role == "kin"
 
 static func face_key(u: Agents.Unit) -> String:
 	return "who:%s:%d:%d" % [u.kind, u.variant, u.age]

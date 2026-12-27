@@ -14,7 +14,7 @@ const MAX_GRAVES := 8
 var f: Festival
 var g: Game
 var next := {"wedding": 6, "birth": 8, "funeral": FUNERAL_FROM + 3}   # the first day each may come again
-var births: Array = []        # [day of birth, community]
+var births: Array = []        # [day of birth, community, girl, name number, parent's number] (the last three since people have names)
 var graves: Array = []        # [community, x, z, turn, day]
 var mourn := {}               # home "i,j" -> last day of mourning
 var now := {}                 # today's event: {"kind", "comm", "home", "day"}
@@ -42,7 +42,10 @@ func load_from(d: Dictionary) -> void:
 	for k: String in next.keys():
 		next[k] = int((d.get("next", {}) as Dictionary).get(k, maxi(int(next[k]), g.day + 2)))
 	for e: Array in d.get("births", []):
-		births.append([int(e[0]), str(e[1])])
+		var b: Array = [int(e[0]), str(e[1])]
+		if e.size() >= 5:   # the child has a name and a parent (Story.birth)
+			b.append_array([bool(e[2]), int(e[3]), int(e[4])])
+		births.append(b)
 	for e: Array in d.get("graves", []):
 		graves.append([str(e[0]), float(e[1]), float(e[2]), float(e[3]), int(e[4])])
 	for k: String in d.get("mourn", {}):
@@ -90,7 +93,7 @@ func tick(dt: float) -> void:
 ## Called at dawn, after the feasts of the day are known.
 func new_day() -> void:
 	for e: Array in births.duplicate():
-		if g.day - int(e[0]) >= GROWN and _join(e[1]):
+		if g.day - int(e[0]) >= GROWN and _join(e):
 			births.erase(e)
 	for k: String in mourn.keys():
 		if int(mourn[k]) < g.day:
@@ -144,23 +147,35 @@ func _choose() -> void:
 			next[kind] = g.day + randi_range(6, 9)
 			_happy_day = g.day
 			g.stats["weddings"] = int(g.stats.get("weddings", 0)) + 1
+			g.story.wedding(c, now["home"])
 		"birth":
 			next[kind] = g.day + randi_range(5, 8)
-			births.append([g.day, c])
+			var child: Array = [g.day, c]
+			child.append_array(g.story.birth(c, now["home"]))
+			births.append(child)
 		"funeral":
 			next[kind] = g.day + randi_range(14, 20)
 			mourn[now["home"]] = g.day
+			g.story.note("funeral", ["c:" + c])
 			if forced == "" and not _hinted and ((c == "melayu" and g.find("kubur") == null) or (c == "cina" and g.find("kubur_cina") == null)):
 				_hinted = true
 				g.toast.emit(L.t("ev_need_grave"), 0)
 	g.toast.emit(L.t("ev_" + kind + "_t", [L.t("c_" + c)]), 2 if kind != "funeral" else 0)
 
-## One more villager of a community, if there is a bed.
-func _join(c: String) -> bool:
+## One more villager of a community, if there is a bed: the child of `e` (an entry of `births`) has grown up, and
+## comes into the kampung as the person it was born as, with its name and its parent.
+func _join(e: Array) -> bool:
 	if g.pop >= g.pop_cap or g.homeless > 0:
 		return false
+	var c: String = e[1]
 	g.pop += 1
 	g.comm[c] = int(g.comm.get(c, 0)) + 1
+	if e.size() >= 5 and g.agents != null:
+		if not g.agents.saved_folk.has(c):
+			g.agents.saved_folk[c] = []
+		# as a save would hand them over: [woman, look, name, household, job, house, number, since, married to, child of]
+		(g.agents.saved_folk[c] as Array).append([bool(e[2]), randi() % 3, int(e[3]), 0, -1, -1, g.agents.new_pid(), int(e[0]), 0, int(e[4]) if int(e[4]) > 0 else -1])   # (-1: born here, the parent no longer known)
+		g.story.note("grown", ["n:%s:%d:%d" % [c, 1 if bool(e[2]) else 0, int(e[3])]])
 	g.recompute(false)
 	return true
 

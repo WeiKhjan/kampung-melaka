@@ -368,6 +368,7 @@ func _process(dt: float) -> void:
 			Demo.bot_us += Time.get_ticks_usec() - us
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("STATE ", Demo.state(self))
+			print("STORY ", Demo.tale(self))
 			_bot = false
 			get_tree().quit()
 	if not playing and ui != null and ui.title != null:
@@ -405,6 +406,14 @@ func _on_tap(sp: Vector2) -> void:
 					ui.toast(L.t("need_hunter"), 1)
 		return
 	var man := game.agents.pick_person(sp, rig)
+	if walk.tour:   # on a stroll: a tap on somebody goes to them, a tap anywhere else to whoever is next
+		sfx.play("tap")
+		if man != null:
+			walk.open(man)
+			walk._tour_t = 20.0
+		else:
+			walk.next()
+		return
 	if man != null and not ui.sheet.visible:
 		sfx.play("tap")
 		walk.open(man)

@@ -107,6 +107,10 @@ var _bubble: PanelContainer
 var _bubble_at := Rect2()
 var _bubble_t := 0.0
 var eye_btn: Button
+var watch_box: HBoxContainer   # what is left when the interface is hidden: photograph, stroll, and the eye that brings it back
+var tour_btn: Button
+var book: BookUI               # the kampung's book, life pages, name, welcome back, photograph
+var book_btn: Button
 var hidden := false
 var _dirty := true
 var _floaters: Array = []
@@ -615,13 +619,16 @@ func rebuild() -> void:
 	# bottom bar: the three things the player does
 	bar = hbox(10)
 	hud.add_child(bar)
-	for e: Array in [["build", open_build, 0], ["hero", open_heroes, 1], ["trade", open_trade, 1]]:
-		var b := ibtn(e[0], e[1], e[2], L.t({"hero": "heroes"}.get(e[0], e[0])), 30)
-		b.add_theme_font_size_override("font_size", 21)
-		b.custom_minimum_size = Vector2(118, 56)
+	var slim := vs.x < 560.0   # four buttons side by side on a narrow phone
+	for e: Array in [["build", open_build, 0], ["hero", open_heroes, 1], ["book", func() -> void: book.open(), 1], ["trade", open_trade, 1]]:
+		var b := ibtn(e[0], e[1], e[2], L.t({"hero": "heroes"}.get(e[0], e[0])), 26 if slim else 30)
+		b.add_theme_font_size_override("font_size", 18 if slim else 21)
+		b.custom_minimum_size = Vector2(96 if slim else 118, 56)
 		bar.add_child(b)
 		if e[0] == "trade":
 			trade_btn = b
+		elif e[0] == "book":
+			book_btn = b
 
 	# sheet: one panel at a time (build menu, a building, heroes, trade, settings, the village)
 	sheet = PanelContainer.new()
@@ -693,12 +700,19 @@ func rebuild() -> void:
 	root.add_child(bubble_layer)
 
 	# what is left on screen when the interface is hidden
+	watch_box = hbox(6)
+	watch_box.modulate = Color(1, 1, 1, 0.85)
+	watch_box.visible = false
+	root.add_child(watch_box)
+	watch_box.add_child(ibtn("camera", func() -> void: book.photo(), 1))
+	tour_btn = ibtn("walk", func() -> void: book.toggle_tour(), 1)
+	watch_box.add_child(tour_btn)
 	eye_btn = ibtn("eye", func() -> void: set_hidden(false), 1)
-	eye_btn.modulate = Color(1, 1, 1, 0.8)
-	eye_btn.visible = false
-	root.add_child(eye_btn)
+	watch_box.add_child(eye_btn)
 	hud.visible = not hidden
 	fui = FestUI.new(self)  # fest
+	book = BookUI.new(self)
+	book.btn = book_btn
 	order_box = PanelContainer.new()
 	order_box.visible = false
 	hud.add_child(order_box)
@@ -885,8 +899,8 @@ func _layout() -> void:
 		place_bar.reset_size()
 		place_bar.position = Vector2((s.x - place_bar.size.x) * 0.5, s.y - place_bar.size.y - m - ins.y)
 	_place_pop()
-	eye_btn.position = Vector2(s.x - m - TOUCH, m + ins.x)
-	eye_btn.size = Vector2(TOUCH, TOUCH + 4.0)
+	watch_box.reset_size()
+	watch_box.position = Vector2(s.x - m - watch_box.size.x, m + ins.x)
 	if title:
 		title.size = s
 		if picking and (s.x > s.y) != _pick_wide:
@@ -937,6 +951,9 @@ func _reflow() -> void:
 		"settings": open_settings()
 		"town": open_town()
 		"orders": open_orders()
+		"book": book.open()
+		"life": book.reopen_life()
+		"name": book.open_name()
 		"contract": open_contract()
 		"info":
 			if b != null and g.stands(b):   # site
@@ -1043,7 +1060,8 @@ func _refresh() -> void:
 		if k != "emas" and float(g.res[k]) >= g.cap - 0.5:
 			full = true
 	(chip_pan["stores"] as Control).modulate = Color(1.0, 0.55, 0.5) if full else Color.WHITE
-	place_name.text = site_name()
+	place_name.text = book.title()
+	book.refresh()
 	era_lbl.text = "%s · %s" % [L.t("day", [g.day]), L.t("era%d" % g.istana_lvl())]
 	dial.queue_redraw()
 	_quest_draw()
@@ -1273,7 +1291,10 @@ func set_hidden(on: bool) -> void:
 		bubble("", null)
 	hidden = on
 	hud.visible = not on and title == null
-	eye_btn.visible = on and title == null
+	watch_box.visible = on and title == null
+	if not on and main.get("walk") != null and main.walk.tour:
+		main.walk.stop_tour()
+	set_glyph(tour_btn, "walk")
 
 # ---------- popovers ----------
 
@@ -2118,9 +2139,10 @@ func open_orders() -> void:
 ## Happiness, needs, communities and harmony as rows of picture + bar / number, from the game's town_rows();
 ## until the game has that: people, food, idle hands, warriors, prosperity, tax.
 func open_town() -> void:
-	_open("town", site_name(), "people")   # the era is already in the top bar; a long title pushed the sheet off screen
+	_open("town", book.title(), "people")   # the era is already in the top bar; a long title pushed the sheet off screen
 	var holder := vbox(0)
 	fui.town_btn(sheet_body)  # fest
+	sheet_body.add_child(chips_live(book.season_rows))   # the wind of the season, and the durians when they drop
 	sheet_body.add_child(holder)
 	var last := [""]
 	var upd := func() -> void:
@@ -2223,7 +2245,7 @@ func open_trade() -> void:
 	var hd := hbox(GAP)
 	sheet_body.add_child(hd)
 	hd.add_child(pic(kind + "1", 64, true))
-	hd.add_child(lbl(L.t("ship_" + kind), 20, INK, true))
+	hd.add_child(lbl(L.t("ship_" + str(g.ship.get("from", kind))), 20, INK, true))
 	var deals: Array = g.ship["deals"]
 	for k in deals.size():
 		var deal: Dictionary = deals[k]
@@ -2364,6 +2386,11 @@ func open_settings() -> void:
 		g.set_peace(not g.peace)
 		toast(L.t("peace_on" if g.peace else "peace_off"), 0)
 		open_settings()))
+	grid.add_child(_tile("smile", L.t("santai"), L.t("on") if g.santai else L.t("off"), 2 if g.santai else 1, func() -> void:
+		g.set_santai(not g.santai)
+		toast(L.t("santai_on" if g.santai else "santai_off"), 0)
+		open_settings()))
+	grid.add_child(_tile("map", L.t("name_tile"), book.title(), 1, book.pick_name))
 	if main.get("cloud") != null and main.cloud.available():
 		grid.add_child(_tile("save", L.t("cloud"), Cloud.pretty(main.cloud.code) if main.cloud.code != "" else L.t("cloud_none"), 2 if main.cloud.code != "" else 1, open_cloud))
 	var hold: Array = [null]   # a lambda keeps the value it sees when made, so the button goes in a box
@@ -2547,9 +2574,7 @@ func _popup(head: String, body: String, gains: Dictionary = {}) -> void:
 	_card(head, body, "", gains)
 
 func show_offline() -> void:
-	if not g.offline_gain.is_empty():
-		_popup(L.t("offline"), "", g.offline_gain)
-		g.offline_gain = {}
+	book.welcome()
 
 # ---------- proving the row contract without the game's side ----------
 
@@ -2666,7 +2691,7 @@ func _new_title() -> void:
 	root.add_child(title)
 	root.move_child(title, bubble_layer.get_index())
 	hud.visible = false
-	eye_btn.visible = false
+	watch_box.visible = false
 
 func _leave_title() -> void:
 	if title != null:
@@ -2674,7 +2699,7 @@ func _leave_title() -> void:
 		title = null
 	picking = false
 	hud.visible = not hidden
-	eye_btn.visible = hidden
+	watch_box.visible = hidden
 
 func show_title() -> void:
 	_new_title()
