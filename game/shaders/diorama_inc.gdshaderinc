@@ -1,5 +1,6 @@
 // Shared body of the world material: every building, prop, character and plant is drawn with it.
 // Vertex colour = albedo (sRGB), UV = world units, UV2.x = material id, COLOR.a = 1 - wind sway.
+// UV2.y < 0 on flat faces: their size, so that the light can roll over their rims (MB.edge_code).
 // Each material branch sets  d    brightness of the pattern
 //                            g    surface slope along (u, v), used to bend the normal so light catches the relief
 //                            c / rough / spec / metal / em as needed.
@@ -11,6 +12,7 @@ global uniform float fine_detail;   // 0 in the Saver setting: skips the weather
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;   // G = lamplight (scripts/look.gd)
 uniform float map_size = 48.0;   // tiles along one side of the land, set by Look
 varying flat float v_mat;
+varying flat vec3 v_rim;   // kind of flat face (1 rectangle, 2 strip, 3 disc; 0 = not flat), its size along u and v
 varying flat float v_id;   // 0..1, one number per building: no two roofs have weathered alike
 varying float v_lamp;      // lamplight reaching this spot from the houses around it
 varying vec3 v_wp;      // world position before the wind moves it, so patterns never swim
@@ -39,6 +41,15 @@ float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px)
 
 void vertex() {
 	v_mat = UV2.x;
+	v_rim = vec3(0.0);
+	if (UV2.y < 0.0) {
+		float e = -UV2.y;
+		float q = floor(e / 4194304.0);
+		e -= q * 4194304.0;
+		float a = floor(e / 2048.0);
+		vec2 ab = vec2(a, e - a * 2048.0) / 2047.0;
+		v_rim = vec3(q, ab * ab * 8.0);
+	}
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_id = hash21(floor(NODE_POSITION_WORLD.xz * 4.0 + 0.5) * 0.37 + 1.7);
 	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / map_size, 0.0).g * night_glow : 0.0;
@@ -127,7 +138,7 @@ void fragment() {
 		g = vec2(-bx * 0.8 * bs, -0.3 + 1.3 * (1.0 - smoothstep(0.0, 0.14, fr)));
 		rough = 0.82; rim = 0.14;
 	} else if (m == 2) { // timber: planks with seams, grain and knots; round posts get grain along their length
-		bool post = bend > 0.006;
+		bool post = bend > 0.006 && (v_rim.x < 0.5 || v_rim.x > 2.5);
 		vec2 q = post ? uv.yx : uv;
 		float v = q.y * 7.0;
 		float row = floor(v), fr = v - row;
@@ -146,6 +157,7 @@ void fragment() {
 		c *= mix(vec3(1.07, 0.99, 0.9), vec3(0.95, 1.0, 1.05), fract(id * 7.3));
 		if (!post) {
 			float e = abs(fr - 0.5) * 2.0;
+			if (v_rim.x > 0.5 && v_rim.z < 7.9) e *= smoothstep(0.004, 0.024, min(uv.y, v_rim.z - uv.y));   // no seam along a rounded rim
 			d *= mix(1.0, 0.5, smoothstep(0.84, 1.0, e) * mix(0.6, 1.0, ps));
 			d *= 1.0 + 0.14 * smoothstep(0.6, 0.78, fr) * (1.0 - smoothstep(0.78, 0.86, fr)) * ps;
 			g.y = -sign(fr - 0.5) * smoothstep(0.62, 1.0, e) * 0.8 * ps;
@@ -381,6 +393,22 @@ void fragment() {
 		rough = 0.12; spec = 0.6; shine = 0.55; rim = 0.3;
 	}
 #endif
+
+	// no knife edges: within a hand's breadth of a rim the face curves away, up to halfway round to its neighbour
+	if (v_rim.x > 0.5) {
+		vec2 to = min(uv, v_rim.yz - uv);                    // distance to the nearer rim along u and v
+		vec2 way = sign(uv * 2.0 - v_rim.yz);                // which rim that is
+		float small = min(v_rim.y, v_rim.z);
+		if (v_rim.x > 2.5) {
+			float l = length(uv);
+			to = vec2(v_rim.y - l); way = uv / max(l, 0.0001); small = v_rim.y;
+		} else if (v_rim.x > 1.5) {
+			to.x = 9.0; small = v_rim.z;
+		}
+		float r = min(small * 0.36, 0.016);
+		vec2 over = clamp(1.0 - to / r, 0.0, 1.0) * 0.7071 * smoothstep(0.4, 1.4, r / px);
+		g -= way * over / sqrt(1.0 - over * over);
+	}
 
 	// bend the normal by the pattern's slope (surface-gradient bump: no tangents or textures needed)
 	vec3 r1 = cross(dpy, n0), r2 = cross(n0, dpx);
