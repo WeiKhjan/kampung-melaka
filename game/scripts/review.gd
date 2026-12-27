@@ -772,6 +772,31 @@ static func check_site(m: Node) -> void:
 		ok.call("old level meanwhile, no second upgrade", b.lvl == was and not g.upgrade(b))
 		var t: float = await until.call(b, 90.0)
 		ok.call("%s raised in %.1f s" % [id, t], t < 48.0 and b.lvl == was + 1)
+	# moving house while it is being raised; and tearing it down half way
+	rich.call()
+	b = null
+	for o in g.blds:
+		if o.id == "rumah" and g.upgrade_reason(o) == "":
+			b = o
+			break
+	if b != null:
+		var was := b.lvl
+		var to := Demo.spot(g, "rumah")
+		g.upgrade(b)
+		await m.get_tree().create_timer(4.0).timeout
+		ok.call("moved while it is being raised", g.move_to(b, to.x, to.y, b.turn))
+		await until.call(b, 90.0)
+		ok.call("and raised where it stands now", b.lvl == was + 1 and b.i == to.x)
+	for o in g.blds:
+		if o.id == "rumah" and g.upgrade_reason(o) == "":
+			var wood: float = g.res["kayu"]
+			var worth: int = int(g.refund(o).get("kayu", 0)) if g.has_method("refund") else 0
+			g.upgrade(o)
+			var paid: float = wood - g.res["kayu"]
+			await m.get_tree().create_timer(4.0).timeout
+			g.demolish(o)
+			ok.call("torn down half way: the raising (%d) comes back, %d in all, crew free" % [paid, g.res["kayu"] - wood + paid], g.res["kayu"] >= wood - 1.0 and not g.works.busy(o))
+			break
 	# a save in the middle
 	rich.call()
 	Game.SAVE_OFF = false
@@ -821,7 +846,7 @@ static func check_site(m: Node) -> void:
 	f.store_string(JSON.stringify(d))
 	f.close()
 	empty.call()
-	ok.call("an older save loads", g.load_game() and g.works.jobs.is_empty() and g.blds.size() == n + 1)
+	ok.call("an older save loads", g.load_game() and g.works.jobs.is_empty() and g.blds.size() == (d["blds"] as Array).size())
 	# nobody there at all
 	g.pop = 1
 	g.agents.clear_all()
