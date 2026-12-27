@@ -33,7 +33,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		return _cache[key]
 	var b := MB.new()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(key)
+	rng.seed = hash(key) if id == "rumah" or ModelsDecor.CATALOGUE.has(id) or variant == 0 else hash("%s:%d:0" % [id, lvl])   # stand: the bushes of a garden where its guests expect them
 	LV = lvl if id != "istana" else (1 if lvl < 3 else (2 if lvl < 5 else 3))
 	match id:
 		"istana": _istana(b, lvl)
@@ -1730,11 +1730,11 @@ static func _kedai(b: MB) -> void:
 	for k in 4:
 		var x := -ln * 0.5 + 0.05 + (ln - 0.1) * k / 3.0
 		if lvl == 1:
-			_h_col(b, x, 0.07, -0.02, y1 - 0.07, colc, 0.034, WD)
+			_h_col(b, x, 0.07, 0.02, y1 - 0.07, colc, 0.034, WD)   # stand: at the outer edge, to leave room in the arcade
 		else:
-			b.box(0.1, y1 - 0.07, 0.09, x, 0.07, -0.03, colc, MB.PLASTER, Vector3.ZERO, 0.08)
-			b.box(0.13, 0.12, 0.12, x, 0.07, -0.03, Color(0.16, 0.42, 0.46) if lvl == 3 else shut, MB.GLAZE if lvl == 3 else MB.COL)
-			b.box(0.14, 0.04, 0.13, x, y1 - 0.06, -0.03, ROYAL if lvl == 3 else lime, MB.GOLD if lvl == 3 else MB.COL)
+			b.box(0.1, y1 - 0.07, 0.09, x, 0.07, 0.015, colc, MB.PLASTER, Vector3.ZERO, 0.08)
+			b.box(0.13, 0.12, 0.12, x, 0.07, 0.015, Color(0.16, 0.42, 0.46) if lvl == 3 else shut, MB.GLAZE if lvl == 3 else MB.COL)
+			b.box(0.14, 0.04, 0.13, x, y1 - 0.06, 0.015, ROYAL if lvl == 3 else lime, MB.GOLD if lvl == 3 else MB.COL)
 			# pilaster above
 			b.box(0.08, ye - y2, 0.03, x, y2, 0.01, lime, MB.COL, Vector3.ZERO, 0.05)
 			if lvl == 3:
@@ -3792,24 +3792,24 @@ static func _c_masjid(b: MB) -> void:
 	for s: float in [-1.0, 1.0]:
 		var gx := cx + s * 0.29
 		if lvl == 1:
-			_h_col(b, gx, 0, 2.9, 0.6, post, 0.028)
+			_h_col(b, gx, 0, 2.9, 0.82, post, 0.028)
 		else:
-			b.box(0.13, 0.6, 0.13, gx, 0, 2.9, C_WHITE, MB.PLASTER, Vector3.ZERO, 0.1)
+			b.box(0.13, 0.72, 0.13, gx, 0, 2.9, C_WHITE, MB.PLASTER, Vector3.ZERO, 0.1)
 			b.box(0.16, 0.07, 0.16, gx, 0, 2.9, shut, MB.COL)
-			b.box(0.16, 0.03, 0.16, gx, 0.44, 2.9, trim, tm)
+			b.box(0.16, 0.03, 0.16, gx, 0.56, 2.9, trim, tm)
 			_h_card(b, 0.08, 0.22, gx, 0.16, 2.97, trim, MB.CARVE, 1.3)
-			_c_meru(b, gx, 0.6, 2.9, 0.24, 0.02, 0.13, roof, MB.COL, cap, cmat, 0.03, trim, true)
-			_c_mahkota(b, gx, 0.71, 2.9, 0.4, crown, tm)
+			_c_meru(b, gx, 0.72, 2.9, 0.24, 0.02, 0.13, roof, MB.COL, cap, cmat, 0.03, trim, true)
+			_c_mahkota(b, gx, 0.83, 2.9, 0.4, crown, tm)
 	if lvl == 1:   # the gate is a carved beam only, so the porch stays in view
-		b.box(0.86, 0.045, 0.06, cx, 0.6, 2.9, post, MB.WOOD)
-		b.box(0.74, 0.03, 0.045, cx, 0.5, 2.9, trim, MB.WOOD)
+		b.box(0.86, 0.045, 0.06, cx, 0.82, 2.9, post, MB.WOOD)
+		b.box(0.74, 0.03, 0.045, cx, 0.74, 2.9, trim, MB.WOOD)
 	else:   # wrought arch between the gate piers
 		var ga := PackedVector3Array()
 		for k in 9:
 			var a := PI * k / 8.0
-			ga.append(Vector3(cx + cos(a) * 0.24, 0.5 + sin(a) * 0.17, 2.9))
+			ga.append(Vector3(cx + cos(a) * 0.24, 0.66 + sin(a) * 0.17, 2.9))   # stand: high enough to walk under
 		b.tube(ga, 0.018, trim, tm, 5)
-		_c_lamp(b, cx, 0.67, 2.9, 0.8)
+		_c_lamp(b, cx, 0.83, 2.9, 0.8)
 	# lamps and planting
 	Props.pelita(b, 1.86, 2.62, 0.5)
 	if lvl >= 2:

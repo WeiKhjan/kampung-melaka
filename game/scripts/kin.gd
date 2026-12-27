@@ -447,7 +447,7 @@ func _run(s: Scene, dt: float) -> void:
 func _tag(s: Scene, u: Agents.Unit, k: int, dt: float) -> void:
 	var th := a.clock * 1.55 * s.dir - k * 0.95 * s.dir
 	var r := 0.62 + 0.16 * sin(th * 1.7 + s.mid.x) + 0.05 * k
-	var goal := a.g.terrain.clear_of(s.mid + Vector2(sin(th), cos(th)) * r, 0.1)   # stand
+	var goal := a.clear_spot(s.mid + Vector2(sin(th), cos(th)) * r, 2, 7)   # stand
 	var d := goal - u.pos
 	var mv := minf(d.length(), 1.5 * dt)
 	if d.length_squared() > 0.00001:

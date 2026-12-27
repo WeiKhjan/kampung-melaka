@@ -153,6 +153,18 @@ static func floor_at(g: Grid, x: float, z: float, feet: float, up := STEP, wet :
 const ROUND := 4            # cells round the plot that belong to the ways
 const CLIMB := 0.44         # floors higher than this are not walked by villagers
 
+static func _next(g: Grid, q: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if q % g.gw > 0:
+		out.append(q - 1)
+	if q % g.gw < g.gw - 1:
+		out.append(q + 1)
+	if q >= g.gw:
+		out.append(q - g.gw)
+	if q + g.gw < g.level.size():
+		out.append(q + g.gw)
+	return out
+
 static func _ways(g: Grid) -> void:
 	g.level.resize(g.gw * g.gh)
 	for z in g.gh:
@@ -161,25 +173,49 @@ static func _ways(g: Grid) -> void:
 			if f >= 0.0 and (g.bits[z * g.gw + x] >> (int(f / SLICE) + 1 if f > 0.0 else 0)) & ((1 << (HEAD + 2)) - 1) != 0:
 				f = -1.0   # (a hat needs a little more)
 			g.level[z * g.gw + x] = f
-	# what cannot be reached from the ground step by step is a table or a trough, no floor
-	var reach := PackedByteArray()
-	reach.resize(g.gw * g.gh)
-	var todo := PackedInt32Array()
-	for q in g.level.size():
-		if g.level[q] >= 0.0 and g.level[q] < 0.05:
-			reach[q] = 1
-			todo.append(q)
+	# a floor is wide, and a step leads to one; a pot, a trough or a log is neither, nor is what cannot be reached from the ground
+	var of := PackedInt32Array()
+	of.resize(g.level.size())
+	of.fill(-1)
+	var flats: Array = []   # [height, cells, ok]
+	for q0 in g.level.size():
+		if g.level[q0] < 0.0 or of[q0] >= 0:
+			continue
+		var all := PackedInt32Array([q0])
+		of[q0] = flats.size()
+		var k := 0
+		while k < all.size():
+			for n in _next(g, all[k]):
+				if of[n] < 0 and g.level[n] >= 0.0 and absf(g.level[n] - g.level[q0]) < 0.045:
+					of[n] = flats.size()
+					all.append(n)
+			k += 1
+		flats.append([g.level[q0], all, g.level[q0] < 0.05 or all.size() >= 14])
+	var order := range(flats.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return flats[a][0] > flats[b][0])
+	for f: int in order:
+		if flats[f][2]:
+			continue
+		for q: int in flats[f][1]:
+			for n in _next(g, q):
+				if of[n] >= 0 and flats[of[n]][2] and flats[of[n]][0] > flats[f][0] + 0.03 and flats[of[n]][0] - flats[f][0] < 0.2:
+					flats[f][2] = true
+	var reach := {}
+	var todo: Array = []
+	for f in flats.size():
+		if flats[f][0] < 0.05:
+			reach[f] = true
+			todo.append(f)
 	while not todo.is_empty():
-		var q := todo[todo.size() - 1]
-		todo.remove_at(todo.size() - 1)
-		for d: int in [1, -1, g.gw, -g.gw]:
-			var n := q + d
-			if n < 0 or n >= g.level.size() or reach[n] == 1 or g.level[n] < 0.0 or absf(g.level[n] - g.level[q]) > 0.26 or (absi(d) == 1 and n / g.gw != q / g.gw):
-				continue
-			reach[n] = 1
-			todo.append(n)
+		var f: int = todo.pop_back()
+		for q: int in flats[f][1]:
+			for n in _next(g, q):
+				var o := of[n]
+				if o >= 0 and not reach.has(o) and flats[o][2] and absf(g.level[n] - g.level[q]) < 0.2:
+					reach[o] = true
+					todo.append(o)
 	for q in g.level.size():
-		if reach[q] == 0:
+		if of[q] >= 0 and not reach.has(of[q]):
 			g.level[q] = -1.0
 	g.star = AStarGrid2D.new()
 	g.star.region = Rect2i(-ROUND - 1, -ROUND - 1, g.gw + 2, g.gh + 2)
@@ -204,22 +240,33 @@ static func _ways(g: Grid) -> void:
 				g.star.set_point_weight_scale(Vector2i(x, z) - Vector2i(ROUND, ROUND), 1.0 + rise * 14.0)
 
 ## The floor at a point of the building for someone walking there.
-static func level(g: Grid, p: Vector2) -> float:
+static func level(g: Grid, p: Vector2, now := 0.0) -> float:
 	if g.star == null:
 		_ways(g)
 	var x := floori(p.x / CELL) + ROUND
 	var z := floori(p.y / CELL) + ROUND
 	if x < 0 or z < 0 or x >= g.gw or z >= g.gh:
 		return 0.0
-	return maxf(0.0, g.level[z * g.gw + x])
+	var f := g.level[z * g.gw + x]
+	if f >= 0.0:
+		return f
+	for r in range(1, 4):   # brushing past a post: the floor right beside it, the one they are on if there are two
+		for d: Vector2i in [Vector2i(r, 0), Vector2i(-r, 0), Vector2i(0, r), Vector2i(0, -r)]:
+			if x + d.x >= 0 and z + d.y >= 0 and x + d.x < g.gw and z + d.y < g.gh:
+				var o := g.level[(z + d.y) * g.gw + x + d.x]
+				if o >= 0.0 and (f < 0.0 or absf(o - now) < absf(f - now)):
+					f = o
+		if f >= 0.0:
+			return f
+	return 0.0
 
 ## Room for a whole person on a cell, on a floor of that height (-1: any)?
-static func roomy(g: Grid, c: Vector2i, y: float) -> bool:
+static func roomy(g: Grid, c: Vector2i, y: float, wide := 5) -> bool:
 	if g.star == null:
 		_ways(g)
 	for dz in range(-2, 3):
 		for dx in range(-2, 3):
-			if dx * dx + dz * dz > 5:
+			if dx * dx + dz * dz > wide:
 				continue
 			var x := c.x + dx + ROUND
 			var z := c.y + dz + ROUND

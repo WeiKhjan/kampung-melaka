@@ -447,7 +447,7 @@ static func town(m: Node, days: float) -> void:
 			var what := "%s (%s)" % [mv, "fest" if u.director != null else (u.state if mv == "walks" else u.state + " " + u.anim)]
 			var c := a._tile(u.pos)
 			var floor_ := g.terrain._look_h(u.pos.x, u.pos.y)
-			var ex := "%s %s (%.2f, %.2f, %.2f) t%.2f" % [u.role, u.anim, u.pos.x, y, u.pos.y, g.sky.t]
+			var ex := "%s %s (%.2f, %.2f, %.2f) t%.2f%s" % [u.role, u.anim, u.pos.x, y, u.pos.y, g.sky.t, " at %s%d (%.2f, %.2f)" % [g.occ[c].id, g.occ[c].lvl, a._local(g.occ[c], u.pos).x, a._local(g.occ[c], u.pos).y] if g.occ.has(c) else ""]
 			# houses
 			var seen := {}
 			for dj in range(-1, 2):
@@ -464,7 +464,7 @@ static func town(m: Node, days: float) -> void:
 				floor_ = maxf(floor_, _stood(t3, xf, u.node.position))
 				var d := depth(t3, xf, bd, lying, y)
 				if d[0] > deep:
-					note.call("%s in house %s" % [what, b.id], u, d[0], ex + " turn %d lvl %d %s" % [int(rad_to_deg(b.rot)), b.lvl, d[1]])
+					note.call("%s in house %s" % [what, b.id], u, d[0], ex + " turn %d lvl %d %s, there (%.2f, %.2f)" % [int(rad_to_deg(b.rot)), b.lvl, d[1], a._local(b, u.pos).x, a._local(b, u.pos).y])
 			# plants and stones
 			for dj in range(-1, 2):
 				for di in range(-1, 2):
@@ -504,7 +504,7 @@ static func town(m: Node, days: float) -> void:
 			if mv == "stays":
 				for v: Agents.Unit in who:
 					if v.serial < u.serial and v.node.visible and v.vel < 0.05 and v.pos.distance_squared_to(u.pos) < 0.0324 and (v.pi >= v.path.size() or v.walking == false):
-						note.call("two on one spot (%s, %s)" % [u.state, v.state], u, v.pos.distance_to(u.pos), ex)
+						note.call("two on one spot (%s, %s)" % [u.state, v.state], u, 0.18 - v.pos.distance_to(u.pos), ex)
 	var keys := sums.keys()
 	keys.sort_custom(func(x: String, z: String) -> bool: return sums[x][0] > sums[z][0])
 	var tot := {}

@@ -161,6 +161,8 @@ static func survey(m: Node, what: String) -> void:
 				row.append([q, 0.35])
 				if Chars.anim_info(q.anim).get("len", 1.0) > 6.0:
 					row.append([q, 0.75])
+			if m.arg("brief") != "" and not row.is_empty():   # stand: --brief=1: only the first thing each of them does
+				row = [row[0]]
 			rows.append(row)
 			most = maxi(most, row.size())
 		var out := Image.create(most * cell, n * cell, false, Image.FORMAT_RGB8)
@@ -181,7 +183,7 @@ static func survey(m: Node, what: String) -> void:
 					g._update_rice(b)
 				a._start_beat(u, b, q)
 				if u.walking:
-					u.pos = u.path[0]
+					u.pos = u.path[u.path.size() - 1]   # stand
 				u.walking = false
 				u.lift = q.y
 				u.sl = q.y
@@ -376,6 +378,10 @@ static func _settle(m: Node, t: Stand.Tris, gr: Solid.Grid, b: Game.Bld, kind: S
 				c += 1.5
 			elif absf(y - at.y) > 0.04:
 				c += 0.45
+			if absf(Solid.level(gr, Vector2(x, z), y) - y) > 0.06:   # on a rail or a chest
+				c += 5.0
+			if b.id == "lombong" and y < 0.004:   # on the trodden yard: a mine may lie right at a stream
+				c += 0.6
 			if pier and y < 0.1:
 				c += 5.0
 			if front != Vector2.ZERO:   # what they work on stands before them

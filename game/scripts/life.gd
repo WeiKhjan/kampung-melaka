@@ -55,7 +55,7 @@ const WORK := {
 		["pick 16 1.6,1.72 f115", "wipe_brow 3.6", "pick 8 1.95,1.72 f115", "winnow 8.1 2.35,1.75 f40 go=carry load=cargo_rempah", "idle 3"],
 		["water_plants 10.4 0.22,1.75 f60", "pick 8 0.3,1.7 f118", "idle 4", "winnow 8.1 2.1,1.75 f50", "wipe_brow 3.6"],
 		["pick 8 1.3,1.62 f150", "talk 3.6 f60", "winnow 8.1 1.45,1.95 f50", "water_plants 10.4 1.3,1.8 f-80"],
-		["winnow 8.1 2.5,1.72 f45", "pick 8 0.95,1.62 f150", "look_up 5 f45"],
+		["winnow 8.1 2.5,1.72 f45", "pick 8 0.62,1.62 f150", "look_up 5 f45"],
 	],
 	"kandang": [
 		["feed 9 1.22,1.58 f60", "idle 3", "sweep 8 1.28,1.65 f50", "feed 6 1.12,1.66 f75", "wipe_brow 3.6", "squat 5 1.0,1.66 f30", "look_up 4"],

@@ -222,12 +222,18 @@ func _floor(u: Unit) -> float:   # stand
 	var b: Game.Bld = g.occ.get(t)
 	if b == null and g.terrain.tile(t.x, t.y) == Terrain.WATER:
 		b = pier_at(u.pos)
+	if (b == null or b.id == "jalan") and u.vel > 0.05:   # steps that reach out over the edge of the plot
+		for d: Vector2 in NEAR8.slice(0, 4):
+			var o: Game.Bld = g.occ.get(_tile(u.pos + d))
+			if o != null and o != b and o.id != "jalan" and not D.flat(o.id):
+				b = o
+				break
 	if b == null or b.id == "jalan" or b.mesh == null:
 		return u.lift
 	var gr := Solid.of(b)
 	if not gr.ready:
 		return u.lift
-	return Solid.level(gr, _local(b, u.pos))
+	return Solid.level(gr, _local(b, u.pos), u.sl)
 
 ## A point of the map in a building's own frame.
 func _local(b: Game.Bld, q: Vector2) -> Vector2:   # stand
@@ -250,8 +256,10 @@ func indoors(b: Game.Bld, from: Vector2, to: Vector2) -> PackedVector2Array:   #
 ## The height on which people walk. Over the water a pier carries them: its model counts from the shore, not from the bed of the sea.
 func ground_y(p: Vector2) -> float:   # stand
 	var y := g.terrain.walk_y(p.x, p.y)
-	if y < -0.005 and pier_at(p) != null:
-		return 0.0
+	if y < -0.005:
+		var b: Game.Bld = g.occ.get(_tile(p))   # (a yard laid out over the edge of a stream)
+		if (b != null and b.id != "jalan") or pier_at(p) != null:
+			return 0.0
 	return y
 
 func pier_at(p: Vector2) -> Game.Bld:   # stand
@@ -596,20 +604,20 @@ func _tile(p: Vector2) -> Vector2i:
 	return Vector2i(clampi(int(floor(p.x)), 0, Terrain.N - 1), clampi(int(floor(p.y)), 0, Terrain.N - 1))
 
 ## Beside the houses' steps and jars, the trees and the stones.
-func clear_spot(p: Vector2) -> Vector2:   # stand
-	if _room_at(p):
+func clear_spot(p: Vector2, wide := 5, far := 26) -> Vector2:   # stand
+	if _room_at(p, wide):
 		return p
-	for r in range(1, 11):
+	for r in range(1, far):
 		for k in 6 + r * 2:
 			var q := p + Vector2.from_angle((k + 0.25 * (r % 2)) * TAU / (6 + r * 2)) * r * 0.1
-			if _room_at(q):
+			if _room_at(q, wide):
 				return q
 	return p
 
 ## Room for a person at this point of open ground: no trunk, stone, post, step or eave of any building round about.
-func _room_at(p: Vector2) -> bool:   # stand
+func _room_at(p: Vector2, wide := 5) -> bool:   # stand
 	var t := _tile(p)
-	if g.grid.is_point_solid(t) or not g.terrain.bars(p, 0.15).is_empty():
+	if g.grid.is_point_solid(t) or not g.terrain.bars(p, 0.15).is_empty() or (Terrain.water_dist(p.x, p.y) < 0.12 and not g.terrain.bridge.has(t)):
 		return false
 	var on: Game.Bld = g.occ.get(t)
 	if on != null and on.id != "jalan" and on.id != "sawah" and not D.flat(on.id):
@@ -623,7 +631,7 @@ func _room_at(p: Vector2) -> bool:   # stand
 		var gr := Solid.of(b)
 		if gr.ready:
 			var l := _local(b, p)
-			if not Solid.roomy(gr, Vector2i(floori(l.x / Solid.CELL), floori(l.y / Solid.CELL)), 0.0):
+			if not Solid.roomy(gr, Vector2i(floori(l.x / Solid.CELL), floori(l.y / Solid.CELL)), 0.0, wide):
 				return false
 	return true
 
@@ -671,6 +679,8 @@ func go(u: Unit, dest: Vector2, exact := false) -> void:
 			var d := (pts[k + 1] - pts[k - 1]).normalized()
 			u.path.append(pts[k] + Vector2(-d.y, d.x) * ((0.15 if not u.animal else 0.0) + (0.0 if u.tipsy <= 0 else (0.15 if k % 2 == 0 else -0.24))) +   # (the tipsy weave a little)
 				Vector2(randf_range(-0.06, 0.06), randf_range(-0.06, 0.06)))
+	for k in (0 if u.animal else u.path.size()):   # stand: past the steps and eaves of the houses along the lane
+		u.path[k] = clear_spot(clear_spot(u.path[k], 5, 4), 2, 7)
 	u.path.append(dest)
 	if u.animal:
 		return
@@ -768,11 +778,20 @@ func _face(u: Unit, d: Vector2, dt: float) -> void:
 func _rand_in(b: Game.Bld, m := 0.5) -> Vector2:
 	var pl := b.plan()
 	var gr := Solid.of(b) if b.mesh != null else null
-	for k in 24:   # stand: somewhere with room for a person
+	var best := g.door(b)
+	var most := -1.0
+	for k in 40:   # stand: somewhere with room for a person, away from the others there
 		var p := Vector2(randf_range(m, pl.x - m), randf_range(m, pl.y - m))
-		if gr == null or not gr.ready or Solid.roomy(gr, Vector2i(floori(p.x / Solid.CELL), floori(p.y / Solid.CELL)), -1.0):
-			return _world(b, p.x, p.y)
-	return g.door(b)
+		if gr != null and gr.ready and not Solid.roomy(gr, Vector2i(floori(p.x / Solid.CELL), floori(p.y / Solid.CELL)), -1.0):
+			continue
+		var q := _world(b, p.x, p.y)
+		var d := 0.6
+		for v: Unit in guards + folk + heroes:
+			d = minf(d, q.distance_to(v.pos if v.pi >= v.path.size() else v.path[v.path.size() - 1]))
+		if d > most:
+			most = d
+			best = q
+	return best
 
 func _jungle_near(p: Vector2, r: int) -> Vector2:
 	for k in 30:
@@ -1234,7 +1253,7 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 			u.lift = 0.0
 			u.speed = D.WALK
 			u.mate = null
-			go(u, _bed(u))
+			go(u, apart(u, _bed(u)))
 		if u.state == "home":
 			u.anim = "walk"
 			if step(u, dt):
@@ -1355,6 +1374,12 @@ func _leisure(u: Unit, dt: float) -> void:
 		u.timer = randf_range(0.0, 2.5)
 		u.lift = 0.0
 		u.speed = D.WALK
+		var on: Game.Bld = g.occ.get(_tile(u.pos))   # stand: out of the workshop first
+		if on == null:
+			on = pier_at(u.pos)
+		if on != null and on.id != "jalan" and not D.flat(on.id):
+			u.state = "ev_out"
+			go(u, apart(u, g.door(on) + Vector2(randf_range(-0.6, 0.6), randf_range(0.0, 0.5))))
 		u.foe = null
 		u.mate = null
 	match u.state:
@@ -1763,14 +1788,16 @@ func _stand_by(t: Vector2i, st: Vector2i, slot: int) -> Vector2:   # stand
 		ok.append([bad * 3.0 + absf(d.x + d.y) * 0.5 + (0.4 if d.x + d.y < -0.5 else 0.0) + p.distance_to(Vector2(st.x + 0.5, st.y + 0.5)) * 0.35, p])
 	ok.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var got := PackedVector2Array()
-	for e: Array in ok:
-		var room := true
-		for p in got:
-			room = room and p.distance_to(e[1]) > 0.42
-		if room:
-			got.append(e[1])
-			if got.size() > slot:
-				return e[1]
+	for near: float in [0.42, 0.3, 0.22]:
+		got.clear()
+		for e: Array in ok:
+			var room := true
+			for p in got:
+				room = room and p.distance_to(e[1]) > near
+			if room:
+				got.append(e[1])
+				if got.size() > slot:
+					return e[1]
 	return got[slot % got.size()] if not got.is_empty() else Vector2(st.x + 0.5, st.y + 0.5)
 
 ## Villagers without a job stroll about the kampung, rest, or stop to chat with one another.
@@ -1941,7 +1968,7 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 				u.speed = 1.3
 				u.cargo = "daging"
 				u.src = lodge
-				go(u, g.door(g.drop_for(u.pos, "daging")))   # the meat goes to the palace or the nearest granary
+				go(u, apart(u, g.door(g.drop_for(u.pos, "daging"))))   # the meat goes to the palace or the nearest granary
 		"bring":
 			u.anim = "carry"
 			if step(u, dt):
@@ -2323,7 +2350,7 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 			u.anim = "walk"
 			u.speed = 1.3
 			if step(u, dt):
-				u.state = "drill"
+				u.state = "drill" if u.state == "walk" else "idle"   # stand: not in the doorway
 				u.timer = randf_range(12.0, 24.0)
 				u.speed = 2.3
 		"watch":   # two of them keep the palace door
@@ -2838,7 +2865,7 @@ func _keeper(u: Unit, dt: float) -> void:
 			u.beat = null
 			u.speed = D.WALK
 			go(u, g.door(b))
-			u.path.append(u.origin)
+			u.path.append_array(indoors(b, u.path[u.path.size() - 1], u.origin))   # stand
 		u.anim = "walk"
 		if not step(u, dt):
 			return

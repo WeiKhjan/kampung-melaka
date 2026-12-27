@@ -117,12 +117,12 @@ func _ready() -> void:
 		# Capture mode for checks: skip drawing while the simulation runs, then draw a few frames and save.
 		RenderingServer.render_loop_enabled = false
 		await get_tree().create_timer(float(arg("wait", "1.0")), true, false, true).timeout
-		if arg("when") != "":   # stand: --when=chop: only once the one followed does that (no pictures are drawn until then)
+		if arg("until") != "":   # stand: --until=chop: only once the one followed does that (no pictures are drawn until then)
 			RenderingServer.render_loop_enabled = false
 			for k in 40000:
 				await get_tree().process_frame
 				_follow_now()
-				if _followed != null and _followed.anim in arg("when").split(",") and (_followed.vel < 0.1 or _followed.anim.begins_with("carry")):
+				if _followed != null and _followed.anim in arg("until").split(",") and (_followed.vel < 0.1 or _followed.anim.begins_with("carry")):
 					print("WHEN %s after %.0f s, day %d" % [_followed.anim, Time.get_ticks_msec() * 0.001, game.day])
 					break
 			RenderingServer.render_loop_enabled = true
