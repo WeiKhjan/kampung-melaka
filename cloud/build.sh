@@ -6,6 +6,7 @@ src="${1:?give the Web zip or folder}"
 rm -rf site && mkdir site
 if [ -d "$src" ]; then cp -r "$src"/. site/; else unzip -q "$src" -d site; fi
 [ -f site/index.html ] || { inner=$(find site -name index.html | head -1); mv "$(dirname "$inner")"/* site/; }
+cp -r public/. site/   # what the page needs besides the game: the picture shown when the link is shared (og.jpg)
 # the engine is bigger than Cloudflare's 25 MiB per-file limit: keep only a gzip copy, which the Worker serves as /index.wasm
 gzip -9 -c site/index.wasm > site/index.wasm.gz && rm site/index.wasm
 big=$(find site -type f -size +25M | head -1)
