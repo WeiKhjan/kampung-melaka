@@ -500,6 +500,7 @@ func _new_day() -> void:
 			_close(p[4])
 	_plan.clear()
 	_venue.clear()
+	fw.sweep()   # the red paper of last night's crackers
 	today = on_day(g.day)
 	tomorrow = on_day(g.day + 1)
 	if forced != "":
