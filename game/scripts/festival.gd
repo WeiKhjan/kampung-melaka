@@ -570,13 +570,40 @@ func stop_all(now := false) -> void:
 func scene_at() -> Vector3:
 	for want: String in ["main", "show", ""]:
 		for k in range(acts.size() - 1, -1, -1):
-			if acts[k].key == want or (want == "" and acts[k].mid != Vector3.ZERO):
+			if (acts[k].key == want or want == "") and acts[k].where() != Vector3.ZERO:
 				return acts[k].where()
 	if not today.is_empty() and (today["comm"] as Array).size() == 1:
 		var b := g.find(FAITH[today["comm"][0]])
 		if b != null:
 			return b.center()
 	return hall().mid3()
+
+## What to tell and show a player who asks after today's feast or family event: [state, seconds, where].
+##   "on"    a scene is under way at `where`
+##   "soon"  the next one begins in `seconds` of the player's own time, at `where` if that is known already
+##   "over"  it is all done for today
+## where is Vector3.INF when there is nothing to look at yet: the camera should then stay where it is.
+func status() -> Array:
+	for a: Act in acts:
+		if not a.over and a.where() != Vector3.ZERO:
+			return ["on", 0.0, scene_at()]
+	var h := hour()
+	var first := 9.0
+	for p: Array in _plan:
+		if p[4] == null and not p[5] and float(p[0]) > h:
+			first = minf(first, float(p[0]))
+	var where := Vector3.INF
+	var hb := events.house(str(events.now.get("home", ""))) if not events.now.is_empty() else null
+	if hb != null and g.blds.has(hb):
+		where = hb.center()
+	elif not today.is_empty():
+		var fb := g.find(FAITH[today["comm"][0]]) if (today["comm"] as Array).size() == 1 else g.find("balai")
+		if fb != null:
+			where = fb.center()
+	if first > 8.0:
+		return ["over", 0.0, where]
+	var pace := maxf(0.05, g.sky.speed) * maxf(0.05, Engine.time_scale)
+	return ["soon", (first - h) * DaySky.DAY_LEN / pace, where]
 
 # ---------- places ----------
 

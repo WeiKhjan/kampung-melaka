@@ -1296,6 +1296,55 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=when: asking after today's event says when it begins, counts down, and shows the scene only when there
+## is one (run with --event=birth).
+static func check_when(m: Node) -> void:
+	var g: Game = m.game
+	var f := g.fest
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.speed = 0.0
+	var mid := Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
+	var seen := {}
+	g.sky.t = 0.05
+	f._day = -1      # the day is planned afresh from this early hour (the game was started later in the day)
+	for t: float in [0.05, 0.12, 0.3, 0.6]:
+		g.sky.t = t
+		g.sky.speed = 1.0
+		Engine.time_scale = 4.0
+		var w := 0.0
+		while w < (16.0 if t > 0.2 and t < 0.5 else 2.0):
+			w += await _frame(m)
+		Engine.time_scale = 1.0
+		var st: Array = f.status()
+		var where: Vector3 = st[2]
+		var on: Game.Bld = g.occ.get(Vector2i(floori(where.x), floori(where.z))) if where != Vector3.INF else null
+		var people := 0
+		if where != Vector3.INF:
+			for u in g.agents.folk:
+				if u.node.visible and Vector2(where.x, where.z).distance_to(u.pos) < 3.5:
+					people += 1
+		seen[st[0]] = true
+		print("WHEN t=%.2f: %s, in %s; the camera %s; %d people within 3.5 tiles of it" % [g.sky.t, st[0], FestUI._clock(st[1]), ("stays" if where == Vector3.INF else "goes to %.1f, %.1f (%s)" % [where.x, where.z, on.id if on != null else "open ground"]), people])
+		if st[0] == "soon" and (float(st[1]) <= 0.0 or float(st[1]) > 400.0):
+			bad += 1
+		if st[0] == "on" and people < 2:
+			print("bad: the scene the camera goes to is empty")
+			bad += 1
+		if st[0] != "on" and where != Vector3.INF and on == null:
+			print("bad: before or after the scene the camera goes to open ground")
+			bad += 1
+		m.ui.fui._look(6.5)
+		var rows: Array = m.ui.fui._when()
+		if rows.size() != 1:
+			bad += 1
+	if seen.size() != 3:
+		print("bad: wanted soon, on and over; got %s" % str(seen.keys()))
+		bad += 1
+	print("WHEN all well" if bad == 0 else "WHEN %d wrong" % bad)
+
 ## --check=rest: every community has its own resting ground, and its last journey ends there (run with
 ## --placed=kubur,kubur_cina,kubur_india,kubur_kadazan,kubur_iban).
 static func check_rest(m: Node) -> void:
