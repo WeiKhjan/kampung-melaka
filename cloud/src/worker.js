@@ -2,7 +2,9 @@
 //
 //   GET  /index.wasm        the engine, stored gzip-compressed (the plain file is over the 25 MiB asset limit)
 //   POST /api/save          body: the save (JSON)            -> {code, rev}     a new kampung code
-//   PUT  /api/save/<code>   body: the save (JSON)            -> {code, rev}     overwrite
+//   PUT  /api/save/<code>?rev=N  body: the save (JSON)       -> {code, rev}     overwrite, if save N is still the newest;
+//                                                            otherwise 409 {error: "newer", rev, time} and nothing changes.
+//                                                            Without rev (older versions of the game) it always overwrites.
 //   GET  /api/save/<code>                                    -> {code, rev, updated, data}
 //   everything else         static files of the Web build
 //
@@ -94,8 +96,14 @@ async function api(request, env, url) {
     const s = await readSave(request);
     if (s.error) return json({ error: s.error }, s.status);
     if (!(await allow(env, request, "writes", WRITES_PER_DAY))) return json({ error: "slow_down" }, 429);
-    const row = await env.DB.prepare("UPDATE saves SET data = ?2, rev = rev + 1, updated = ?3 WHERE code = ?1 RETURNING rev").bind(code, s.text, now).first();
-    if (!row) return json({ error: "no_such_code" }, 404);
+    const seen = /^[1-9]\d{0,8}$/.test(url.searchParams.get("rev") || "") ? Number(url.searchParams.get("rev")) : null;
+    const row = await env.DB.prepare(
+      "UPDATE saves SET data = ?2, rev = rev + 1, updated = ?3 WHERE code = ?1 AND (?4 IS NULL OR rev = ?4) RETURNING rev"
+    ).bind(code, s.text, now, seen).first();
+    if (!row) {   // time: when the newest save was made, so that a device can tell a save of its own
+      const there = await env.DB.prepare("SELECT rev, json_extract(data, '$.time') AS time FROM saves WHERE code = ?1").bind(code).first();
+      return there ? json({ error: "newer", rev: there.rev, time: there.time }, 409) : json({ error: "no_such_code" }, 404);
+    }
     return json({ code, rev: row.rev });
   }
   return json({ error: "method" }, 405);

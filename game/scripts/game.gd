@@ -12,7 +12,7 @@ signal celebrate
 signal sound(name: String, at: Vector3)
 signal finished(b: Bld)   # a building, or its next level, has just been completed by the villagers  # site
 
-const SAVE_PATH := "user://kampung.json"
+const SAVE_PATH := SaveFile.PATH
 static var SAVE_OFF := false
 const RATES := D.PRICE   # what a ship pays for one unit of each good
 
@@ -2063,14 +2063,14 @@ func _ship_tick(dt: float) -> void:
 
 ## The place the save was settled in (saves from before there was a choice are at the river mouth).
 static func saved_site() -> int:
-	if SAVE_OFF or not FileAccess.file_exists(SAVE_PATH):
-		return 0
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	return int(d.get("site", 0)) if typeof(d) == TYPE_DICTIONARY else 0
+	return 0 if SAVE_OFF else int(SaveFile.newest().get("site", 0))
 
-func save_game() -> void:
+var _save_failed := false   # said once, not every 20 seconds
+
+## Writes the kampung to this device. Returns the text of the save, for the cloud ("" when there is nothing to save).
+func save_game() -> String:
 	if SAVE_OFF or not settled:
-		return
+		return ""
 	var bl: Array = []
 	for b in blds:
 		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, b.stock, snappedf(b.del_avg, 0.01)]
@@ -2095,22 +2095,52 @@ func save_game() -> void:
 		"works": works.to_save(),   # site
 		"haz": haz.to_save(),
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d))
-		f.close()
+	var text := JSON.stringify(d)
+	var bad := not SaveFile.write(text)
+	if bad and not _save_failed:
+		toast.emit(L.t("save_failed"), 1)
+	_save_failed = bad
+	return text
 
+## Reads the kampung kept on this device, or its backup when the file is damaged (SaveFile.trouble says so).
 func load_game() -> bool:
-	if SAVE_OFF:
+	SaveFile.trouble = ""
+	if SAVE_OFF or not SaveFile.exists():
 		return false
-	if not FileAccess.file_exists(SAVE_PATH):
-		return false
-	var txt := FileAccess.get_file_as_string(SAVE_PATH)
-	var d = JSON.parse_string(txt)
-	if typeof(d) != TYPE_DICTIONARY or not d.has("blds"):
-		return false
-	if int(d.get("site", 0)) != Terrain.site_id:
-		return false   # started with --site=N: another place, another game
+	for path: String in [SaveFile.PATH, SaveFile.BACKUP]:
+		var d := SaveFile.read(path)
+		if d.is_empty():
+			continue
+		if int(d.get("site", 0)) != Terrain.site_id:
+			if path == SaveFile.PATH:
+				return false   # started with --site=N: another place, another game
+			continue
+		if _load_from(d):
+			if path == SaveFile.BACKUP and FileAccess.file_exists(SaveFile.PATH):   # (no file at all: stopped in the middle of a save, nothing is damaged)
+				SaveFile.trouble = "backup"
+				SaveFile.set_aside(SaveFile.PATH)
+			return true
+		_unload()
+	SaveFile.trouble = "damaged"
+	SaveFile.set_aside(SaveFile.PATH)
+	SaveFile.set_aside(SaveFile.BACKUP)
+	return false
+
+## Clears away what a save that stopped half way has left standing.
+func _unload() -> void:
+	loading = false
+	if agents:
+		agents.clear_all()
+	works.clear()
+	for b in blds.duplicate():
+		_unseat(b)
+		_remove_node(b)
+	blds.clear()
+	occ.clear()
+	cleared.clear()
+	under.clear()
+
+func _load_from(d: Dictionary) -> bool:
 	works.clear()   # site
 	loading = true
 	res = {}
@@ -2268,8 +2298,7 @@ func _resettle(id: String, at: Vector2i) -> Vector2i:
 	return best
 
 func reset_game() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.open("user://").remove("kampung.json")
+	SaveFile.clear()
 	fest.restart()  # fest
 	agents.clear_all()
 	new_game()
