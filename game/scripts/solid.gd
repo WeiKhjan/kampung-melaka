@@ -65,7 +65,8 @@ static func work(ms := 3.0) -> void:
 				g.vs = PackedVector3Array()
 				g.ix = PackedInt32Array()
 				_busy.remove_at(0)
-				continue
+				_ways(g)   # the slowest part, in one piece: no more than one building of it in a frame
+				return
 			var arr := g.mesh.surface_get_arrays(g.surf)
 			g.surf += 1
 			g.vs = arr[Mesh.ARRAY_VERTEX]
@@ -82,7 +83,8 @@ static func work(ms := 3.0) -> void:
 		var end := mini(tri + 900, ix.size())
 		var w := g.gw
 		var h := g.gh
-		while tri < end:
+		var marks := 0   # a few large triangles (a roof, a deck) can take longer than hundreds of small ones: look at the clock again
+		while tri < end and marks < 500:
 			var a := vs[ix[tri]]
 			var b := vs[ix[tri + 1]]
 			var c := vs[ix[tri + 2]]
@@ -92,7 +94,7 @@ static func work(ms := 3.0) -> void:
 			var ab := (b - a).abs()
 			var ac := (c - a).abs()
 			if ab.x + ab.y + ab.z > 0.11 or ac.x + ac.y + ac.z > 0.11:
-				_fill(g, a, b, c)
+				marks += _fill(g, a, b, c)
 				continue
 			var p := (a + b + c) * 0.33333
 			if p.y < 0.03 or p.y >= 1.8:
@@ -107,11 +109,12 @@ static func work(ms := 3.0) -> void:
 					g.tops[q * TALL + s] = p.y
 		g.tri = tri
 
-static func _fill(g: Grid, a: Vector3, b: Vector3, c: Vector3) -> void:
+## Marks every cell a large triangle passes through. Returns how many points of it were looked at.
+static func _fill(g: Grid, a: Vector3, b: Vector3, c: Vector3) -> int:
 	var lo := minf(a.y, minf(b.y, c.y))
 	var hi := maxf(a.y, maxf(b.y, c.y))
 	if hi < 0.03 or lo > TALL * SLICE:
-		return
+		return 0
 	var n := clampi(int(ceil(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / 0.06)), 1, 80)
 	for i in n + 1:
 		for j in n + 1 - i:
@@ -126,6 +129,7 @@ static func _fill(g: Grid, a: Vector3, b: Vector3, c: Vector3) -> void:
 			var q := z * g.gw + x
 			g.bits[q] |= 1 << s
 			g.tops[q * TALL + s] = maxf(g.tops[q * TALL + s], p.y)
+	return (n + 1) * (n + 2) / 2
 
 ## The height of the floor at a point of the plot for someone whose feet are at `feet`; -1 where they cannot stand.
 static func floor_at(g: Grid, x: float, z: float, feet: float, up := STEP, wet := false) -> float:

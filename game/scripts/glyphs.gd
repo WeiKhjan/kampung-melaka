@@ -80,17 +80,32 @@ class GlyphTex extends Texture2D:
 	func _draw_rect_region(ci: RID, rect: Rect2, _src: Rect2, modulate: Color, _transpose: bool, _clip_uv: bool) -> void:
 		Glyphs.paint(ci, rect, name, col, modulate)
 
-## The drawing tools: everything is given in grid units (0..24) and lands in the rectangle being painted.
+## A finished drawing: one list of triangles, so that putting it on the screen is one draw call and not one for every stroke.
+class Shape:
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var ix := PackedInt32Array()
+
+	func draw(ci: RID, at: Vector2, m := Color.WHITE) -> void:
+		if ix.is_empty():
+			return
+		var c := cols
+		if m != Color.WHITE:
+			c = cols.duplicate()
+			for i in c.size():
+				c[i] *= m
+		RenderingServer.canvas_item_add_triangle_array(ci, ix, Transform2D(0.0, at) * pts, c)
+
+## The drawing tools: everything is given in grid units (0..24) and lands in `out`, s pixels to the unit.
 class Pen:
-	var ci: RID
-	var o := Vector2.ZERO
+	const SOFT := 1.25       # pixels over which an edge fades out
+	var out := Shape.new()
 	var s := 1.0
-	var m := Color.WHITE
 	var k := Glyphs.INK      # outline colour
 	var w := 1.9             # outline width, grid units
 
 	func _p(x: float, y: float) -> Vector2:
-		return o + Vector2(x, y) * s
+		return Vector2(x, y) * s
 
 	func _pts(a: Array) -> PackedVector2Array:
 		var out := PackedVector2Array()
@@ -98,16 +113,54 @@ class Pen:
 			out.append(_p(a[i], a[i + 1]))
 		return out
 
+	func _disc(at: Vector2, rad: float, c: Color) -> void:
+		var n := clampi(int(8.0 + rad * 2.0), 10, 48)
+		var b := out.pts.size()
+		var clear := Color(c, 0.0)
+		out.pts.append(at)
+		out.cols.append(c)
+		for i in n:
+			var v := Vector2.from_angle(i * TAU / n)
+			out.pts.append(at + v * rad)
+			out.pts.append(at + v * (rad + SOFT))
+			out.cols.append(c)
+			out.cols.append(clear)
+			var p := b + 1 + i * 2
+			var q := b + 1 + (i + 1) % n * 2
+			out.ix.append_array(PackedInt32Array([b, p, q, p, p + 1, q + 1, p, q + 1, q]))
+
+	## A straight stroke, soft along both sides.
+	func _bar(from: Vector2, to: Vector2, lw: float, c: Color) -> void:
+		if from.is_equal_approx(to):
+			return
+		var v := (to - from).normalized().orthogonal()
+		var b := out.pts.size()
+		var clear := Color(c, 0.0)
+		for h: float in [-lw * 0.5 - SOFT, -lw * 0.5, lw * 0.5, lw * 0.5 + SOFT]:
+			out.pts.append(from + v * h)
+			out.pts.append(to + v * h)
+			var cc := c if absf(h) <= lw * 0.5 else clear
+			out.cols.append(cc)
+			out.cols.append(cc)
+		for i: int in [0, 2, 4]:
+			out.ix.append_array(PackedInt32Array([b + i, b + i + 1, b + i + 3, b + i, b + i + 3, b + i + 2]))
+
 	## Filled disc.
 	func d(x: float, y: float, r: float, c: Color) -> void:
-		RenderingServer.canvas_item_add_circle(ci, _p(x, y), r * s, c * m, true)
+		_disc(_p(x, y), r * s, c)
 
 	## Filled polygon from a flat list x0, y0, x1, y1...
 	func f(a: Array, c: Color) -> void:
 		var pts := _pts(a)
-		RenderingServer.canvas_item_add_polygon(ci, pts, PackedColorArray([c * m]))
-		pts.append(pts[0])
-		RenderingServer.canvas_item_add_polyline(ci, pts, PackedColorArray([c * m]), 1.0, true)   # softens the edge
+		var b := out.pts.size()
+		var tri := Geometry2D.triangulate_polygon(pts)
+		out.pts.append_array(pts)
+		for i in pts.size():
+			out.cols.append(c)
+		for i in tri:
+			out.ix.append(b + i)
+		for i in pts.size():   # softens the edge
+			_bar(pts[i], pts[(i + 1) % pts.size()], 1.0, c)
 
 	## Stroked path with round ends and corners.
 	func pl(a: Array, c: Color, lw := -1.0, closed := false) -> void:
@@ -116,9 +169,10 @@ class Pen:
 		var pts := _pts(a)
 		if closed:
 			pts.append(pts[0])
-		RenderingServer.canvas_item_add_polyline(ci, pts, PackedColorArray([c * m]), lw * s, true)
+		for i in pts.size() - 1:
+			_bar(pts[i], pts[i + 1], lw * s, c)
 		for q in pts:
-			RenderingServer.canvas_item_add_circle(ci, q, lw * s * 0.5, c * m, true)
+			_disc(q, lw * s * 0.5, c)
 
 	func l(x0: float, y0: float, x1: float, y1: float, c: Color, lw := -1.0) -> void:
 		pl([x0, y0, x1, y1], c, lw)
@@ -199,14 +253,25 @@ class Pen:
 		pl(_arc_pts(x, y + 10.6 * sc, bw, 6.4 * sc, 180.0, 360.0), k, -1.0, true)
 		db(x, y, 3.5 * sc, head)
 
-static func paint(ci: RID, rect: Rect2, name: String, col: Color, modulate := Color.WHITE) -> void:
-	var p := Pen.new()
-	p.ci = ci
+static var _shapes := {}
+
+## Puts the picture `name` in a rectangle. `sketch` is what draws it with a Pen; done once for each size and outline colour.
+static func paint(ci: RID, rect: Rect2, name: String, col: Color, modulate := Color.WHITE, sketch := _sketch) -> void:
 	var side := minf(rect.size.x, rect.size.y)
-	p.o = rect.position + (rect.size - Vector2(side, side)) * 0.5
-	p.s = side / 24.0
-	p.m = modulate
-	p.k = col
+	var key := "%s|%.2f|%s|%d" % [name, side, col.to_html(), sketch.hash()]
+	var sh: Shape = _shapes.get(key)
+	if sh == null:
+		var p := Pen.new()
+		p.s = side / 24.0
+		p.k = col
+		sketch.call(p, name, col)
+		sh = p.out
+		if _shapes.size() > 600:   # (sizes change with the window)
+			_shapes.clear()
+		_shapes[key] = sh
+	sh.draw(ci, rect.position + (rect.size - Vector2(side, side)) * 0.5, modulate)
+
+static func _sketch(p: Pen, name: String, col: Color) -> void:
 	var k := col
 	match name:
 		# ---------- people and their needs ----------

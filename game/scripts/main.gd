@@ -18,8 +18,10 @@ var _bot := false
 var _bot_t := 0.0
 var _bot_every := 2.0
 var _bot_end := 0.0
-var _fps_t := 0.0
+var _fps_from := 0       # speed check: when the present stretch began (usec)
+var _fps_at := 0         # the frame before this one
 var _fps_n := 0
+var _slow := 0           # slow stretches in a row
 
 func arg(name_: String, def := "") -> String:
 	for a in OS.get_cmdline_user_args():
@@ -259,19 +261,34 @@ func _follow_now() -> void:
 		rig.target = Vector3(at.x, 0, at.z)
 		rig._has_goal = false
 
-## Once per device: if the first seconds of play run slowly on fine graphics, switch to the smooth setting.
-func _speed_check(dt: float) -> void:
-	if Prefs.auto_done or not playing or _bot or arg("shot") != "" or Engine.time_scale != 1.0:
+const SLOW_FPS := 24.0
+
+## All through the game, since a kampung that ran well when it was small may not once it is a town: when two stretches of
+## six seconds in a row run slowly on fine graphics, switch to the smooth setting. Never once the player has chosen for themselves.
+func _speed_check() -> void:
+	if Prefs.low or Prefs.by_hand or not playing or _bot or arg("shot") != "":
+		_fps_from = 0
 		return
-	_fps_t += dt
+	var now := Time.get_ticks_usec()   # real time: the game's own runs at 1x, 2x, 3x or not at all
+	var gap := now - _fps_at
+	_fps_at = now
+	if _fps_from == 0 or gap > 3000000:   # just begun, or back from another app
+		_fps_from = now
+		_fps_n = 0
+		_slow = 0
+		return
 	_fps_n += 1
-	if _fps_t < 6.0:
+	var secs := (now - _fps_from) / 1000000.0
+	if secs < 6.0:
 		return
-	Prefs.auto_done = true
-	if not Prefs.low and _fps_n / _fps_t < 24.0:
-		Prefs.low = true
-		apply_quality()
-		ui.toast(L.t("auto_low"), 0)
+	_slow = _slow + 1 if _fps_n / secs < SLOW_FPS else 0
+	_fps_from = now
+	_fps_n = 0
+	if _slow < 2:
+		return
+	Prefs.low = true
+	apply_quality()
+	ui.toast(L.t("auto_low"), 0)
 	Prefs.save_all()
 
 ## Art review mode: models in rows under the real light, no world and no interface.
@@ -340,7 +357,7 @@ func apply_quality() -> void:
 func _process(dt: float) -> void:
 	_cloud_tick(dt)
 	sky.apply(dt)
-	_speed_check(dt)
+	_speed_check()
 	if _bot:
 		_bot_t += dt
 		_bot_end += dt

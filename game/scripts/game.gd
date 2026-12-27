@@ -484,6 +484,8 @@ func _make_node(b: Bld) -> void:
 		pool.scale = Vector3(glow * 2.0, 1.0, glow * 2.0)
 		pool.position = Vector3(plan.x * 0.5, 0.03, plan.y * 0.5)
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pool.visible = sky.lamps
+		pool.add_to_group("lamp_pools")
 		b.node.add_child(pool)
 	if b.id == "kedai_tuak":   # tavern: its sign, in the language of the game
 		b.node.add_child(TavernSign.make(b.lvl, b.rot))
@@ -981,12 +983,32 @@ func speed_at(p: Vector2) -> float:
 		return float(D.ROAD_SPEED[b.lvl])
 	return D.PATH_SPEED if occ.has(t) and occ[t].id == "laluan" else 1.0
 
+var _grid_was := PackedFloat32Array()   # what the grid was last told of every tile: its weight, negative when solid
+var _fastest := 1.0                      # the best walking speed anywhere on the land
+
 func _refresh_grid() -> void:
+	var open := terrain.walk_map()
+	if _grid_was.is_empty():
+		_grid_was.resize(Terrain.N * Terrain.N)   # (0: nothing told yet)
+	_fastest = 1.0
+	var k := -1
 	for jj in Terrain.N:
 		for ii in Terrain.N:
+			k += 1
 			var t := Vector2i(ii, jj)
-			grid.set_point_solid(t, not walk_ok(ii, jj) or is_solid(t))
-			grid.set_point_weight_scale(t, GRASS_W / speed_at(Vector2(ii + 0.5, jj + 0.5)))
+			var solid := open[k] == 0
+			var w := GRASS_W
+			if occ.has(t):
+				var v := speed_at(Vector2(ii + 0.5, jj + 0.5))
+				solid = solid or is_solid(t)
+				w = GRASS_W / v
+				_fastest = maxf(_fastest, v)
+			var now := -w if solid else w
+			if is_equal_approx(_grid_was[k], now):
+				continue
+			_grid_was[k] = now
+			grid.set_point_solid(t, solid)
+			grid.set_point_weight_scale(t, w)
 
 ## Seconds a villager needs to walk from a to b along the paths they would take.
 func path_time(a: Vector2, b: Vector2) -> float:
@@ -1014,17 +1036,42 @@ func path_time(a: Vector2, b: Vector2) -> float:
 
 ## Where goods of a kind are carried from a spot: the palace or the granary that is quickest to reach.
 func drop_for(from: Vector2, r: String) -> Bld:
-	var best := find("istana")
-	if best == null or r == "emas":
-		return best
-	var bt := path_time(from, door(best))
+	var home := find("istana")
+	if home == null or r == "emas":
+		return home
+	var to: Array[Bld] = [home]
 	for b in blds:
 		if b.id == "gudang":
-			var t := path_time(from, door(b))
-			if t < bt:
-				bt = t
-				best = b
-	return best
+			to.append(b)
+	return to[_quickest(from, _doors(to))[0]]
+
+func _doors(to: Array[Bld]) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for b in to:
+		out.append(door(b))
+	return out
+
+## Which of these places is quickest to walk to, and how long it takes: [index, seconds] (the first of equals).
+## Finding a way is slow and a big town has many stores, so the nearest as the crow flies is tried first, and then only those
+## that could still beat it if there were a straight paved path all the way.
+func _quickest(from: Vector2, to: PackedVector2Array) -> Array:
+	var least := PackedFloat32Array()
+	var first := 0
+	var mid := from.floor()
+	for k in to.size():
+		least.append(minf(mid.distance_to(to[k].floor()) / _fastest, from.distance_to(to[k]) * 2.0) / D.WALK)   # (see path_time)
+		if least[k] < least[first]:
+			first = k
+	var best := first
+	var bt := path_time(from, to[first])
+	for k in to.size():
+		if k == first or least[k] > bt + 0.001:
+			continue
+		var t := path_time(from, to[k])
+		if t < bt or (t == bt and k < best):
+			bt = t
+			best = k
+	return [best, bt]
 
 func _by_road(b: Bld) -> bool:
 	for di in range(-1, b.w() + 1):
@@ -1038,11 +1085,21 @@ func _by_road(b: Bld) -> bool:
 	return false
 
 func _refresh_routes() -> void:
+	var home := find("istana")
+	var stores: Array[Bld] = []
+	if home != null:
+		stores.append(home)
+		for b in blds:
+			if b.id == "gudang":
+				stores.append(b)
+	var doors := _doors(stores)
 	for b in blds:
 		b.road = _by_road(b)
 		b.from = null
-		if not wants(b).is_empty():
-			b.from = drop_for(door(b), "padi")   # ingredients come from the nearest store
+		var near: Array = []   # the store nearest to the door: looked for once, whether for what comes in or what goes out
+		if home != null and not wants(b).is_empty():
+			near = _quickest(door(b), doors)
+			b.from = stores[near[0]]   # ingredients come from the nearest store
 		var r := out_res(b)
 		if b.id == "pemburu":
 			r = "daging"
@@ -1054,8 +1111,19 @@ func _refresh_routes() -> void:
 			if t.x >= 0:
 				var st := tree_stand(t, 0)
 				from = Vector2(st.x + 0.5, st.y + 0.5)
-		b.drop = drop_for(from, r)
-		b.trip = path_time(from, door(b.drop)) if b.drop != null else 0.0
+				near = []
+		b.drop = null
+		b.trip = 0.0
+		if home == null:
+			continue
+		if r == "emas":   # gold always goes to the palace
+			b.drop = home
+			b.trip = path_time(from, doors[0])
+			continue
+		if near.is_empty():
+			near = _quickest(from, doors)
+		b.drop = stores[near[0]]
+		b.trip = near[1]
 
 func out_res(b: Bld) -> String:
 	for k: String in D.B[b.id].get("out", {}):

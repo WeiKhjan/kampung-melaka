@@ -325,6 +325,22 @@ func walkable(i: int, j: int) -> bool:
 	var t := tile(i, j)
 	return t == GRASS or t == SAND or t == JUNGLE or t == CLEARED or bridge.has(Vector2i(i, j))
 
+## walkable() for the whole land at once, one byte a tile (row by row).
+func walk_map() -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(N * N)
+	for k in N * N:
+		var t := tiles[k]
+		if t == GRASS or t == SAND or t == JUNGLE:
+			out[k] = 1
+	for k: int in _cleared:
+		out[k] = 1
+	for k: int in _ore:
+		out[k] = 0
+	for t: Vector2i in bridge:
+		out[t.y * N + t.x] = 1
+	return out
+
 func near_water(i: int, j: int, w: int, d: int) -> Vector2i:
 	# returns the direction (unit vector) to adjacent water for a footprint, or ZERO
 	for dir: Vector2i in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1)]:
