@@ -23,7 +23,7 @@ static func install() -> void:
 	Anim.register("carry_pole", {"fn": _carry_pole, "len": 0.66, "stride": 0.22, "rate_max": 3.0, "pace": 0.5, "items": {"shoulder": "pole_loads"}})
 	Anim.register("child_skip", {"fn": _skip, "len": 0.8, "stride": 0.55, "rate_max": 2.4, "pace": 0.8, "face": "happy"})
 	# resting
-	Anim.register("idle", {"fn": _idle, "len": 4.6, "items": {"r": "@own"}, "variants": 9})
+	Anim.register("idle", {"fn": _idle, "len": 4.6, "items": {"r": "@own"}, "variants": 12})
 	Anim.register("wait", {"fn": _wait, "len": 6.0, "variants": 2})
 	Anim.register("sit", {"fn": _sit, "len": 4.0, "seated": true, "face": "calm"})
 	Anim.register("sit_floor", {"fn": _sit_floor, "len": 5.0, "seated": true, "face": "calm", "variants": 2})
@@ -34,8 +34,8 @@ static func install() -> void:
 	Anim.register("swat", {"fn": _swat, "len": 10.0, "items": {"r": "palm_fan", "prop": "fly"}, "variants": 3})
 	Anim.register("swat_sit", {"fn": _swat_sit, "len": 10.0, "items": {"r": "palm_fan", "prop": "fly"}, "seated": true, "variants": 3})
 	# company
-	Anim.register("talk", {"fn": _talk, "len": 2.4, "face": "happy", "variants": 4})
-	Anim.register("listen", {"fn": _listen, "len": 3.2, "variants": 3})
+	Anim.register("talk", {"fn": _talk, "len": 2.4, "face": "happy", "variants": 6})
+	Anim.register("listen", {"fn": _listen, "len": 3.2, "variants": 4})
 	Anim.register("laugh", {"fn": _laugh, "len": 2.4, "face": "laugh", "variants": 2})
 	Anim.register("wave", {"fn": _wave, "len": 1.6, "face": "cheer"})
 	Anim.register("greet", {"fn": _greet, "len": 2.8, "face": "happy", "variants": 4})
@@ -99,11 +99,19 @@ static func _item(id: String) -> ArrayMesh:
 			for s: float in [-1.0, 1.0]:
 				b.sph(0.0085, s * 0.011, 0.006, -0.005, Color(0.45, 0.48, 0.55), MB.COL, Vector3(1.0, 0.18, 0.55), 5, 3)
 		"padi_cut":   # handful of cut stalks
-			for k in 4:
-				var a := (k - 1.5) * 0.26
-				b.tube(PackedVector3Array([Vector3(sin(a) * -0.02, -0.07, 0), Vector3(0, 0.0, 0), Vector3(sin(a) * 0.06, 0.075, 0.01), Vector3(sin(a) * 0.12, 0.085, 0.045)]), 0.0045, Color(0.8, 0.74, 0.32), MB.COL, 3, 0.008)
-			for k in 4:
-				b.sph(0.0125, (k - 1.5) * 0.024, 0.085, 0.045, Color(0.98, 0.8, 0.3), MB.COL, Vector3(0.7, 0.7, 1.5), 5, 3)
+			# Weighted tips droop past the stalks, with alternating kernels on each side.
+			for k in 5:
+				var x := (k - 2) * 0.021
+				var y := 0.091 + 0.009 * sin(2.3 * k)
+				var z := 0.041 + 0.009 * cos(2.3 * k)
+				var tip := Vector3(x, y, z)
+				var stem := PackedVector3Array([Vector3(-x * 0.32, -0.07, 0.0), Vector3(x * 0.16, 0, 0), Vector3(x * 0.65, y * 0.8, z * 0.22), tip, tip + Vector3(x * 0.23, -0.022, 0.024)])
+				b.tube(stem, 0.004, Color(0.78, 0.69, 0.25), MB.COL, 5, 0.0015)
+				for j in 4:
+					var u := j / 3.0
+					var at := tip + Vector3(x * 0.23 * u + (0.003 if j % 2 else -0.003), -0.022 * u * u, 0.024 * u)
+					var hull := Color(0.98, 0.79, 0.28).darkened(0.05 * j)
+					b.sph(0.006, at.x, at.y, at.z, hull, MB.COL, Vector3(0.9, 1.32, 1.13), 6, 4)
 		"water_pot":   # tempayan on a cloth ring
 			b.torus(0.045, 0.014, 0, 0.004, 0, Color(0.78, 0.26, 0.2), MB.CLOTH, 10, 4)
 			b.lathe(PackedVector2Array([Vector2(0.03, 0.005), Vector2(0.075, 0.035), Vector2(0.085, 0.07), Vector2(0.06, 0.108), Vector2(0.034, 0.122), Vector2(0.036, 0.135), Vector2(0.048, 0.146), Vector2(0.038, 0.142)]), 0, 0, 0, Color(0.72, 0.38, 0.24), MB.COL, 12)
@@ -255,17 +263,28 @@ static func _gait(p: PackedVector3Array, a: float, bob: float, sway: float, twis
 static func _haste(r: Anim.Rig) -> float:
 	return clampf((r.vel - 0.45) / 0.85, 0.0, 1.0)
 
-static func _walk(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+static func _walk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	# a stroll at low speed, a scurry with flying steps when the ground passes quickly
 	var q := _haste(r)
 	var s := lerpf(0.06, 0.09, q) * (lerpf(0.78, 0.86, q) if r.skirt else 1.0)
 	var duty := lerpf(0.54, 0.38, q)
 	r.stride = 2.0 * s / duty
 	var a := r.ph * TAU
-	_gait(p, a, lerpf(0.006, 0.011, q), 0.006, 0.12 + q * 0.05, 0.08 + q * 0.12)
+	# Vary the upper body without changing distance-driven footfall timing.
+	var bounce := 1.24 if r.age == 0 else (0.76 if r.age == 2 else 1.0)
+	var swing := bounce * (0.91 + 0.18 * r.rnd(132))
+	_gait(p, a, lerpf(0.006, 0.011, q) * bounce, 0.006, (0.12 + q * 0.05) * swing, 0.08 + q * 0.12)
 	_step(p, L, r.ph, s, 0.03 + q * 0.012, duty)
 	_step(p, R, fposmod(r.ph + 0.5, 1.0), s, 0.03 + q * 0.012, duty)
-	_swing(p, r, cos(a), 0.5 + q * 0.25, 0.5 + q * 0.7)
+	_swing(p, r, cos(a - 0.09), (0.5 + q * 0.25) * swing, 0.5 + q * 0.7)
+	if r.ids[0] == "" and r.ids[1] == "" and r.ids[2] == "":
+		var trail := sin(a - 0.35) * 0.15 * swing
+		p[J.HND_L].x = trail
+		p[J.HND_R].x = -trail
+	if not r.look_on:
+		var u := t * 0.19 + r.rnd(133)
+		var glance := Anim.hill(fposmod(u, 1.0), 0.14, 0.21, 0.31, 0.43) * (1.0 - q)
+		p[J.HEAD] += Vector3(-0.08, 0.4 if (int(u) + r.seed) % 2 else -0.4, 0.05) * glance
 
 static func _stroll(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	var s := 0.053 * (0.8 if r.skirt else 1.0)
@@ -434,11 +453,14 @@ static func _idle(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	# one small gesture every few seconds, never at the start of a turn
 	var n := int(t / 4.6)
 	var c := t - n * 4.6
-	var g := int(r.rnd(n + 10) * 9.0)
+	var choice := r.rnd(n + 10)
+	var g := int(choice * 12.0)
 	var free := r.ids[0] == "" and r.rest != "clasp"      # both hands empty
 	var calm := r.folk == "elder" or r.rest == "clasp"    # people of dignity do not fidget
 	if calm or r.sit >= 0:
-		g = [0, 1, 8, 5, 1, 0, 1, 8, 5][g]
+		g = [0, 1, 8, 5, 1, 0, 1, 8, 5][int(choice * 9.0)]
+	elif g >= 9 and (r.ids[1] != "" or r.ids[2] != "" or p[J.IK_L].x > 0.0):
+		g = 1
 	elif not free and (g == 3 or g == 7):
 		g = 2
 	match g:
@@ -494,6 +516,29 @@ static func _idle(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 			p[J.CHEST].x -= 0.1 * e
 			p[J.FACE].x = maxf(p[J.FACE].x, smoothstep(0.7, 1.0, e))
 			p[J.EXPR].x = 1.0 if e > 0.4 else p[J.EXPR].x
+		9:   # cup one ear, turning to locate a distant sound
+			var e := Anim.hill(c, 0.4, 1.0, 3.2, 3.8)
+			var scan := (0.16 - 0.46 * Anim.seg(c, 1.3, 2.6)) * e
+			p[J.HEAD] += Vector3(0.02 * e, scan, -0.09 * e)
+			p[J.CHEST].y += scan * 0.36
+			Anim.reach(p, L, Vector3(0.176, 0.394, 0.025), e, HEAD, 0.65)
+			p[J.HND_L].z = -0.42 * e
+			p[J.FACE].x = 0.36 * e
+		10:   # fan the neck, pause, one last flick
+			var e := Anim.hill(c, 0.6, 1.0, 3.3, 3.8)
+			var fan := sin(c * 11.0) * (1.0 - Anim.hill(c, 2.14, 2.35, 2.7, 2.94))
+			Anim.reach(p, L, Vector3(0.136 + fan * 0.038, 0.3 + fan * 0.017, 0.099), e, CHEST, 0.64)
+			p[J.HND_L].z = (-0.42 + fan * 0.62) * e
+			p[J.HEAD] += Vector3(-0.15, -0.24, 0.12) * e
+			p[J.FACE].x = Anim.hill(c, 2.16, 2.34, 2.61, 2.92)
+		11:   # something catches the eye, lean sideways for a better view
+			var e := Anim.hill(c, 0.6, 1.22, 2.87, 3.55)
+			var peek := Anim.hill(c, 0.35, 0.82, 3.09, 3.71)
+			p[J.HIPS].x += 0.018 * e
+			p[J.CHEST] += Vector3(0.09, 0.18, -0.21) * e
+			p[J.HEAD] += Vector3(-0.1, 0.43, 0.14) * peek
+			p[J.FACE].z = peek
+			Anim.reach(p, L, Vector3(0.134, 0.201, 0.047), e, CHEST, 0.9)
 
 static func _wait(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	var sh := sin(t * 0.8)
@@ -723,7 +768,7 @@ static func _talk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var e := Anim.hill(c, 0.04, 0.2, 0.78, 0.98)
 	var beat := sin(t * 5.2) * e
 	Anim.hand(p, BOTH, Vector3(0.05, 0.195, 0.108), CHEST, 0.35)
-	var g := int(r.rnd(n + 40) * 4.0)
+	var g := int(r.rnd(n + 40) * 6.0)
 	match g:
 		0:   # explaining with an open palm
 			p[J.TGT_R] = p[J.TGT_R].lerp(Vector3(-0.175, 0.285 + beat * 0.02, 0.145), e)
@@ -742,6 +787,20 @@ static func _talk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 			p[J.TGT_L] = p[J.TGT_L].lerp(Vector3(0.025, 0.225, 0.13), e)
 			p[J.CHEST].x = 0.14 * e
 			p[J.HEAD] = Vector3(0.04 + beat * 0.07, 0.08 * e, 0)
+		4:   # a questioning shrug, palms up one after the other
+			var answer := Anim.hill(c, 0.18, 0.33, 0.77, 0.93)
+			p[J.TGT_R] = p[J.TGT_R].lerp(Vector3(-0.182, 0.277, 0.117), e)
+			p[J.TGT_L] = p[J.TGT_L].lerp(Vector3(0.173, 0.27, 0.123), answer)
+			p[J.HND_R].z = 1.22 * e
+			p[J.HND_L].z = -1.22 * answer
+			p[J.HEAD] = Vector3(-0.12, 0.09, 0.17) * e
+			p[J.FACE].z = answer
+		5:   # trace a route in the air, glance back at the listener
+			var arc := Anim.seg(c, 0.23, 0.66)
+			p[J.TGT_L] = p[J.TGT_L].lerp(Vector3(0.013 + 0.19 * arc, 0.255 + sin(arc * PI) * 0.05, 0.151), e)
+			p[J.CHEST].y = (arc - 0.4) * e * 0.36
+			p[J.HEAD].y = Anim.hill(c, 0.18, 0.44, 0.6, 0.78) * 0.48
+			p[J.HEAD].x = 0.11 * Anim.bump(c, 0.7, 0.91)
 		_:   # hand on the heart, a little shake of the head
 			p[J.TGT_L] = p[J.TGT_L].lerp(Vector3(0.028, 0.248, 0.098), e)
 			p[J.CHEST].y = -0.1 * e
@@ -759,7 +818,7 @@ static func _listen(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> 
 	else:
 		Anim.hand(p, L, Vector3(0.11, 0.182, 0.044), CHEST, 1.0)
 	p[J.HEAD] = Vector3(0.02, 0, -0.07)
-	match int(r.rnd(n + 70) * 3.0):
+	match int(r.rnd(n + 70) * 4.0):
 		0:   # nods: yes, yes
 			p[J.HEAD].x += absf(sin(c * PI * 5.0)) * 0.17 * e
 			p[J.EXPR].x = 1.0
@@ -767,6 +826,12 @@ static func _listen(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> 
 			Anim.reach(p, R, Vector3(-0.022, 0.332, 0.14), e, HEAD, 0.3)
 			p[J.HEAD] += Vector3(0.04, 0.12, 0.13) * e
 			p[J.FACE].z = -0.6 * e
+		3:   # lean closer, then answer with a small double nod
+			var nod := Anim.bump(c, 0.52, 0.66) + 0.6 * Anim.bump(c, 0.69, 0.81)
+			p[J.CHEST] += Vector3(0.15, -0.14, 0.08) * e
+			p[J.HEAD] += Vector3(-0.1 * e + 0.2 * nod, 0.22 * e, -0.1 * e)
+			p[J.FACE].z = 0.8 * e
+			p[J.EXPR].x = 1.0
 		_:   # oh? leans back in surprise
 			var q := Anim.hill(c, 0.35, 0.45, 0.7, 0.9)
 			p[J.CHEST].x = -0.12 * q + 0.08 * e

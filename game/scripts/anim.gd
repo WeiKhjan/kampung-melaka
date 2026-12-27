@@ -851,10 +851,14 @@ static func _face(r: Rig, p: PackedVector3Array, t: float, blinks: bool) -> void
 	var e := p[J.EXPR]
 	# blinking, each person in their own time
 	var per := r.blink
-	var b := fposmod(t + 0.6 + per * 0.37, per)
+	var clock := t + 0.6 + per * 0.37
+	var b := fposmod(clock, per)
 	var lid := f.x
-	if b < 0.16 and blinks:
-		lid = maxf(lid, 1.0 - absf(b - 0.08) * 12.5)
+	if blinks and b < 0.46:
+		# Close quickly, open more slowly. Occasionally follow with a lighter blink.
+		lid = maxf(lid, hill(b, 0.0, 0.055, 0.082, 0.2))
+		if b > 0.24 and r.rnd(int(clock / per) + 982) < 0.18:
+			lid = maxf(lid, 0.84 * hill(b, 0.24, 0.29, 0.31, 0.46))
 	var joy := 1 if e.y > 0.5 and f.x > 0.5 else 0
 	if absf(lid - r.lid) > 0.02 or joy != r.joy:
 		r.lid = lid
@@ -883,7 +887,7 @@ static func _soft(r: Rig, hp: Vector3, yaw: float, dt: float) -> void:
 	var push := Vector2(r.vel * 0.45, 0) - r.sa
 	var jolt := hp - r.s_hip
 	r.s_hip = hp
-	var turn := yaw - r.s_yaw
+	var turn := wrapf(yaw - r.s_yaw, -PI, PI)
 	r.s_yaw = yaw
 	r.sv += push * 110.0 * h - r.sv * minf(1.0, 7.0 * h) + Vector2(-jolt.y * 95.0 + jolt.z * 60.0, turn * 5.0 + jolt.x * 60.0)
 	r.sa = (r.sa + r.sv * h).clampf(-0.7, 0.9)

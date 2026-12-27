@@ -42,10 +42,10 @@ const WORK := {
 	"sawah": [
 		["plant 16.8 1.7,2.35 f70 at=young", "wipe_brow 3.6 at=young", "plant 8.4 1.4,2.5 f70 at=young", "look_up 4 at=young",
 			"work 9 1.7,2.78 f30 r=hoe at=grow", "wipe_brow 3.6 at=grow", "sow 7.8 1.75,2.5 f50 at=grow", "clap 2.7 f60 at=grow", "wave 3.2 at=grow",
-			"harvest 9.6 1.75,2.4 f60 at=ripe", "wipe_brow 3.6 at=ripe", "harvest 4.8 1.4,2.5 f60 at=ripe", "thresh 10.8 1.5,2.82 f55 load=load_padi go=carry at=ripe"],
+			"harvest 9.6 1.75,2.4 f60 at=ripe", "check_padi 3.8 at=ripe", "harvest 4.8 1.4,2.5 f60 at=ripe", "thresh 10.8 1.5,2.82 f55 load=load_padi go=carry at=ripe"],
 		["plant 8.4 2.5,1.9 f45 at=young", "plant 8.4 2.45,2.3 f45 at=young", "drink 4.2 2.55,2.55 f50 at=young",
 			"harvest 7.2 2.5,1.95 f50 at=grow", "look_up 5 at=grow", "work 7.5 2.76,2.3 f70 r=hoe at=grow",
-			"harvest 7.2 2.5,1.9 f40 at=ripe", "idle 2.5 at=ripe", "harvest 7.2 2.5,2.3 f40 at=ripe", "winnow 8.1 2.72,2.72 f45 load=load_padi go=carry at=ripe"],
+			"harvest 7.2 2.5,1.9 f40 at=ripe", "check_padi 3.8 at=ripe", "harvest 7.2 2.5,2.3 f40 at=ripe", "winnow 8.1 2.72,2.72 f45 load=load_padi go=carry at=ripe"],
 		["plant 8.4 1.12,2.25 f80 at=young", "wipe_brow 3.6 at=young", "plant 8.4 0.55,2.0 f80 at=young",
 			"work 7.5 0.6,2.1 f40 r=hoe at=grow", "talk 4.8 f70 at=grow", "sow 5.2 1.2,2.3 f60 at=grow",
 			"harvest 9.6 1.12,2.25 f70 at=ripe", "wipe_brow 3.6 at=ripe", "harvest 4.8 0.55,2.05 f60 at=ripe"],
@@ -63,14 +63,14 @@ const WORK := {
 		["water_plants 5.2 1.3,1.66 f40 load=load_padi go=carry", "feed 6 1.12,1.62 f60", "idle 4", "sweep 6.4 1.25,1.68 f80"],
 	],
 	"lombong": [
-		["mine 13.6 1.05,1.3 f115", "wipe_brow 3.6", "mine 6.8", "pan 16 1.42,1.72 f45 go=carry load=load_ore", "idle 2.5"],
-		["pan 16 0.95,1.8 f60", "wipe_brow 3.6 f50", "mine 10.2 1.25,1.45 f130", "drink 4.2 f50"],
+		["mine 13.6 1.05,1.3 f115", "wipe_brow 3.6", "mine 6.8", "pan 16 1.42,1.72 f45 go=carry load=load_ore", "check_ore 4"],
+		["pan 16 0.95,1.8 f60", "check_ore 4 f50", "mine 10.2 1.25,1.45 f130", "drink 4.2 f50"],
 		["mine 10.2 0.75,1.5 f110", "talk 4.8 f60", "pan 8 1.2,1.88 f50 go=carry load=load_ore", "wipe_brow 3.6"],
 		["cast_tin 18 1.3,1.75 f30", "smelt 10.8 1.62,1.7 f60", "wipe_brow 3.6 f45", "count 6 1.0,1.85 f30"],
 	],
 	"lombong@3": [
-		["mine 13.6 1.42,1.9 f112", "wipe_brow 3.6 f60", "mine 6.8 f112", "pan 16 1.38,1.72 f45 go=carry load=load_ore", "idle 2.5"],
-		["pan 16 0.9,2.0 f60", "wipe_brow 3.6 f50", "mine 10.2 0.6,2.1 f112", "drink 4.2 f50"],
+		["mine 13.6 1.42,1.9 f112", "wipe_brow 3.6 f60", "mine 6.8 f112", "pan 16 1.38,1.72 f45 go=carry load=load_ore", "check_ore 4"],
+		["pan 16 0.9,2.0 f60", "check_ore 4 f50", "mine 10.2 0.6,2.1 f112", "drink 4.2 f50"],
 		["mine 10.2 0.55,2.05 f112", "talk 4.8 f60", "pan 8 1.2,1.98 f50 go=carry load=load_ore", "wipe_brow 3.6"],
 		["cast_tin 18 1.7,1.85 f30", "smelt 10.8 1.62,1.7 f60", "wipe_brow 3.6 f45", "count 6 1.8,1.95 f30"],
 	],
@@ -99,8 +99,8 @@ const WORK := {
 		["fish 14 0.72,2.25,0.26 f-90", "talk 4.8 f60", "net_mend 12 0.8,2.2,0.26 f30 seat=floor"],
 	],
 	"kedai": [
-		["sell 16 1.42,1.45,0.08 f90", "wave 3.2 f70", "count 12 1.4,1.05,0.08 f80", "haggle_sell 9 1.42,1.45,0.08 f80", "drink 4.2"],
-		["sweep 9.6 1.95,1.2 f60", "haggle_sell 9 1.45,1.9,0.08 f90", "sell 8", "idle 4", "talk 4.8 f60"],
+		["sell 16 1.42,1.45,0.08 f90", "show_cloth 4 f70", "count 12 1.4,1.05,0.08 f80", "haggle_sell 9 1.42,1.45,0.08 f80", "drink 4.2"],
+		["sweep 9.6 1.95,1.2 f60", "haggle_sell 9 1.45,1.9,0.08 f90", "sell 8", "show_cloth 4", "talk 4.8 f60"],
 		["count 12 1.42,2.15,0.08 f80", "swat 5", "sell 8 1.42,2.25,0.08 f90", "yawn_stretch 6"],
 		["haggle_sell 9 1.45,0.65,0.08 f80", "sweep 6.4 1.95,0.7 f50", "sell 8 1.45,0.75,0.08 f90"],
 	],
@@ -157,7 +157,7 @@ const WORK := {
 	],
 	"warung": [
 		["roti 27 1.16,1.41,0.06 f-50", "wave 3.2 f20", "roti 9 f-50", "tarik 9.6 1.3,1.32,0.06 f25", "wipe_brow 3.6 f30"],
-		["chop_food 10 1.84,1.45 f45", "stir 12 1.8,1.62 f45", "serve 7 1.2,1.95 f-60 need=@guest prop2=none", "tarik 14.4 1.8,1.5 f40", "talk 4.8 f40"],
+		["chop_food 10 1.84,1.45 f45", "stir 8 1.8,1.62 f45", "taste 4.5", "serve 7 1.2,1.95 f-60 need=@guest prop2=none", "tarik 14.4 1.8,1.5 f40", "talk 4.8 f40"],
 		["tarik 9.6 1.62,1.92 f40", "wash 16 2.02,1.5 f50", "wave 3.2 f45"],
 		["fan_fire 12 2.0,1.15 f50", "serve 7 0.8,1.5 f-50 need=@guest prop2=none", "sweep 6.4 1.5,2.05 f60"],
 	],
@@ -184,7 +184,7 @@ const WORK := {
 		["sweep 9.6 1.36,2.56,0.02 f50", "study 16 1.3,2.7 f40", "yawn_stretch 6 f45"],
 	],
 	"pasar": [
-		["sell 16 0.7,0.22 f10", "wave 3.2 f30", "haggle_sell 9 f10", "clap 1.8 f30"],
+		["sell 16 0.7,0.22 f10", "show_cloth 4 f30", "haggle_sell 9 f10", "clap 1.8 f30"],
 		["haggle_sell 9 2.52,0.22 f20", "sell 8", "talk 4.8 f-20", "wave 3.2 f20"],
 		["tarik 9.6 1.65,2.1 f45", "sell 8", "wave 3.2 f30", "tarik 4.8"],
 		["count 6 1.05,2.82 f40", "haggle_sell 9 f50", "clap 1.8 f40", "wave 3.2 f30", "sell 8 f40"],
@@ -242,6 +242,10 @@ const SOUND := {
 	"net_cast": [[0.36, "net_splash", 0.9], [0.8, "fish_flop", 0.6]],
 	"fish": [[0.68, "net_splash", 0.35]],
 	"mine": [[0.61, "pick", 0.8]],
+	"check_padi": [[0.34, "rustle", 0.32]],
+	"check_ore": [[0.18, "fletch", 0.24], [0.32, "fletch", 0.2]],
+	"taste": [[0.14, "stir_pot", 0.3]],
+	"show_cloth": [[0.27, "rustle", 0.5], [0.83, "rustle", 0.3]],
 	"pan": [[0.05, "pan_wash", 0.7], [0.25, "pan_wash", 0.7], [0.52, "ore_drop", 0.4]],
 	"smelt": [[0.12, "bellows", 0.8], [0.62, "bellows", 0.8]],
 	"cast_tin": [[0.45, "ember_hiss", 0.5]],
@@ -416,6 +420,7 @@ static func name_of(comm: String, fem: bool, n: int) -> String:
 
 ## animation -> language key.
 const DOING := {
+	"check_padi": "do_check_padi", "check_ore": "do_check_ore", "taste": "do_taste", "show_cloth": "do_show_cloth",
 	"work": "do_hoe", "plant": "do_plant", "harvest": "do_harvest", "thresh": "do_thresh", "winnow": "do_winnow", "pound": "do_pound", "pound2": "do_pound", "sow": "do_sow",
 	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
 	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "forge": "do_forge", "polish": "do_polish",

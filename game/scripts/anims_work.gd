@@ -39,6 +39,10 @@ static func install() -> void:
 	Anim.register("net_mend", {"fn": _net_mend, "len": 6.0, "items": {"r": "net_needle", "prop": "net_lap", "prop2": "thread"}, "seated": true, "face": "focus"})
 	# mine and forge
 	Anim.register("mine", {"fn": _mine, "len": 1.7, "items": {"r": "pick", "prop": "ore_face", "prop2": "bits_stone"}, "face": "focus"})
+	Anim.register("check_padi", {"fn": _check_padi, "len": 3.3, "loop": false, "items": {"l": "padi_cut"}, "face": "focus"})
+	Anim.register("check_ore", {"fn": _check_ore, "len": 3.6, "loop": false, "items": {"r": "tin_sample"}, "face": "focus"})
+	Anim.register("taste", {"fn": _taste, "len": 4.0, "loop": false, "items": {"r": "tasting_spoon", "prop": "kawah", "prop2": "steam"}, "face": "focus"})
+	Anim.register("show_cloth", {"fn": _show_cloth, "len": 3.6, "loop": false, "items": {"prop": "songket_sample"}, "face": "focus"})
 	Anim.register("pan", {"fn": _pan, "len": 8.0, "items": {"both": "pan_ore", "prop": "pan_pool", "prop2": "ripple"}, "face": "focus"})
 	Anim.register("smelt", {"fn": _smelt, "len": 1.8, "items": {"r": "piston", "l": "piston", "prop": "bellows", "prop2": "flame"}, "face": "focus"})
 	Anim.register("cast_tin", {"fn": _cast_tin, "len": 6.0, "items": {"r": "tin_ladle", "prop": "tin_moulds", "prop2": "hot_stream"}, "face": "focus"})
@@ -220,6 +224,7 @@ static func _smile(p: PackedVector3Array, w: float) -> void:
 
 ## Item id -> slot.
 const SLOT_OF := {
+	"songket_sample": "prop", "tasting_spoon": "r", "tin_sample": "r",
 	"seedlings": "l", "seedling": "r", "sprout0": "prop", "sprout1": "prop", "sprout2": "prop", "sprout3": "prop", "sprout4": "prop", "sprout5": "prop", "sprout6": "prop",
 	"sheaf": "r", "thresh_tub": "prop", "nyiru": "both", "pestle": "r", "mortar": "prop", "seed_basket": "waist", "dipper": "r", "water_jar": "prop",
 	"herb_basket": "l", "chilli": "r", "chilli_bush": "prop", "feed_bowl": "l", "hen": "prop", "axe": "r", "log_stump": "prop", "stump": "prop", "half_l": "prop2",
@@ -236,6 +241,35 @@ const SLOT_OF := {
 	"stove": "prop", "stove_fire": "prop2", "cradle_frame": "prop", "cradle_sling": "prop2", "rotan": "r", "class_board": "prop", "pointer": "r", "rehal": "prop", "page": "prop2", "heal_bowl": "prop", "compress": "r", "cloth_bolt": "l",
 }
 
+## Two-sided woven sample with a scalloped lower edge and stepped gold diamonds.
+## The top corners at x = +/-0.16 are the handholds.
+static func _songket(b: MB) -> void:
+	var buf := b.solid
+	for side: float in [-1.0, 1.0]:
+		for row in 17:
+			var v := row / 16.0
+			for col in 33:
+				var u := col / 32.0
+				var wave := TAU * 4.0 * u
+				var sag := 0.014 * sin(PI * u) + v * 0.004 * sin(wave)
+				var x := 0.32 * (u - 0.5)
+				var z := (0.006 + 0.004 * v) * sin(wave)
+				var d := absi(col % 8 - 4) + absi(row - 8)
+				var dye := Color(0.08, 0.37, 0.4) if d < 4 else Color(0.07, 0.19, 0.32)
+				if row == 1 or row == 15 or d == 4 or d <= 1:
+					dye = Color(0.99, 0.74, 0.33)
+				elif row == 2 or row == 14:
+					dye = Color(0.74, 0.25, 0.15)
+				var i := buf.v.size()
+				buf.v.append(Vector3(x, -0.164 * v - sag, z))
+				buf.n.append(Vector3(-cos(wave) * (0.47 + 0.31 * v), 0.024 * sin(wave), 1).normalized() * side)
+				buf.c.append(dye)
+				buf.uv.append(Vector2(u, v))
+				buf.uv2.append(Vector2(MB.CLOTH, 0))
+				if row and col:
+					b._face(buf, i - 34, i - 33, i)
+					b._face(buf, i - 34, i, i - 1)
+
 static func _item(id: String) -> ArrayMesh:
 	var b := MB.new()
 	var wood := Color(0.52, 0.36, 0.21)
@@ -247,6 +281,17 @@ static func _item(id: String) -> ArrayMesh:
 	var brass := Color(0.9, 0.66, 0.26)
 	var grain := Color(0.96, 0.8, 0.36)
 	match id:
+		"songket_sample":
+			_songket(b)
+		"tin_sample":
+			b.sph(0.031, 0, 0.024, 0, iron.darkened(0.36), MB.STONE, Vector3(1.18, 0.82, 1), 10, 7, 0.16, 17)
+			for k in 9:
+				var a := 2.4 * k
+				b.sph(0.009, 0.026 * cos(a), 0.036 + 0.006 * sin(k * 1.7), 0.022 * sin(a), steel if k % 3 else iron, MB.GOLD, Vector3(1.1, 0.8, 1), 7, 4, 0.12, k)
+		"tasting_spoon":
+			b.tube(PackedVector3Array([Vector3(0, 0, -0.038), Vector3(0, 0.002, 0.036), Vector3(0, 0, 0.084)]), 0.008, wood, MB.COL, 8, 0.005)
+			b.sph(0.021, 0, 0, 0.09, cane, MB.COL, Vector3(0.93, 0.36, 1.26), 12, 6)
+			b.sph(0.016, 0, 0.006, 0.09, Color(0.42, 0.2, 0.09), MB.GLAZE, Vector3(1, 0.34, 1.22), 10, 5)
 		"seedlings":   # handful of young rice, roots down
 			for k in 7:
 				var a := k * 2.4
@@ -1237,7 +1282,9 @@ static func _chop(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var n := int(t / 1.9)
 	var rest := (n + r.seed) % 6 == 5
 	var w := Anim.hill(q, 0.12, 0.28, 0.66, 0.84) if rest else 0.0
-	var up := 0.0 if rest else Anim.hill(q, 0.02, 0.36, 0.44, 0.55)
+	# Short clearing blows between full swings. Only the backswing varies.
+	var effort := 0.72 + 0.28 * r.rnd(n + 181)
+	var up := 0.0 if rest else Anim.hill(q, 0.02, 0.27 + 0.09 * effort, 0.44, 0.55) * effort
 	var hit := 1.0 if rest else 1.0 - Anim.seg(q, 0.0, 0.14) + Anim.seg(q, 0.45, 0.55)
 	var bite := 0.0 if rest else Anim.bump(q, 0.55, 0.66)
 	var wrench := 0.0 if rest else Anim.bump(q, 0.72, 0.84) + Anim.bump(q, 0.84, 0.98) * 0.7
@@ -1408,10 +1455,11 @@ static func _mine(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var n := int(t / 1.7)
 	var rest := (n + r.seed) % 7 == 6
 	var w := Anim.hill(q, 0.12, 0.3, 0.66, 0.86) if rest else 0.0
-	var up := 0.0 if rest else Anim.hill(q, 0.03, 0.42, 0.5, 0.61)
+	var effort := 0.76 + 0.24 * r.rnd(n + 233)
+	var up := 0.0 if rest else Anim.hill(q, 0.03, 0.42, 0.5, 0.61) * effort
 	var hit := 1.0 if rest else 1.0 - Anim.seg(q, 0.0, 0.16) + Anim.seg(q, 0.51, 0.61)
 	var bite := 0.0 if rest else Anim.bump(q, 0.61, 0.73)
-	var lever := 0.0 if rest else Anim.bump(q, 0.74, 0.98)
+	var lever := 0.0 if rest else Anim.bump(q, 0.74, 0.98) * (1.0 + 0.35 * sin(n * 2.4))
 	_feet(p, r, 0.022, 0.036, 0.2)
 	p[J.HIPS] = Vector3(0, -0.018 - hit * 0.008 + up * 0.008, hit * 0.02 - up * 0.018 - lever * 0.016)
 	p[J.HIPR] = Vector3(0.04 + hit * 0.08, -up * 0.26 + hit * 0.06, 0)
@@ -1526,7 +1574,7 @@ static func _forge(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	var big := 1.0
 	if c < 4.0 * _BLOW:
 		var q := c / _BLOW - int(c / _BLOW)
-		up = Anim.hill(q, 0.02, 0.5, 0.56, 0.78)
+		up = Anim.hill(q, 0.02, 0.5, 0.56, 0.78) * (0.8 if int(c / _BLOW) % 2 else 1.0)
 		hit = Anim.bump(q, 0.76, 1.0)
 		sp = (c + _BLOW * 0.22) / _BLOW
 		sp = (sp - int(sp)) / 0.8 if c > _BLOW * 0.7 else 0.0
@@ -1807,10 +1855,106 @@ static func _washing(b: MB, x: float, col: Color, band: Color, ln: float, y := 0
 static func _aim(dir: Vector3) -> Vector3:
 	return Quaternion(Vector3.UP, dir.normalized()).get_euler()
 
+## Short tasks use elapsed time, so even a late arrival sees the action from the beginning.
+static func _check_padi(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	var q := r.ph
+	var lift := Anim.hill(q, 0.02, 0.25, 0.76, 0.98)
+	var pinch := Anim.hill(q, 0.16, 0.34, 0.42, 0.57)
+	var rub := Anim.hill(q, 0.41, 0.53, 0.69, 0.78)
+	var nod := Anim.bump(q, 0.74, 0.89)
+	_feet(p, r, 0.01, 0.015, 0.1)
+	p[J.HIPS].x = 0.012 * (lift - 2.0 * rub)
+	p[J.CHEST] = Vector3(0.08 + pinch * 0.1, -0.14 * rub, -0.06 * lift)
+	p[J.HEAD] = Vector3(0.19 - lift * 0.1 + nod * 0.18, 0.14 * lift - 0.44 * rub, -0.13 * pinch)
+	var sheaf := Vector3(0.115, 0.17, 0.085).lerp(Vector3(0.049, 0.232, 0.108), lift)
+	var tilt := Vector3(-0.18, -0.14, 0.53 * lift + 0.12 * pinch)
+	var grain := sheaf + Basis.from_euler(tilt) * Vector3(-0.022, 0.085, 0.045)
+	Anim.hand(p, L, sheaf, CHEST, 0.42)
+	p[J.ITEM_L] = tilt
+	var palm := Vector3(-0.12, 0.17, 0.05).lerp(Vector3(-0.074, 0.306, 0.148), rub)
+	Anim.hand(p, R, palm.lerp(grain, pinch), CHEST, 0.36)
+	p[J.HND_R].z = rub * (0.86 + sin(q * 68.0) * 0.32)
+	_smile(p, Anim.hill(q, 0.65, 0.76, 0.91, 1.0))
+
+## Brush the grit off a piece of ore, turn it in the light and weigh it in the palm.
+static func _check_ore(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	var q := r.ph
+	var brush := Anim.hill(q, 0.04, 0.16, 0.34, 0.45)
+	var lift := Anim.hill(q, 0.34, 0.57, 0.74, 0.92)
+	var twist := Anim.hill(q, 0.55, 0.67, 0.73, 0.84)
+	var heft := Anim.bump(q, 0.83, 0.96)
+	_feet(p, r, 0.02, 0.015, 0.16)
+	p[J.HIPS] = Vector3(-0.018 * lift, -0.012 + 0.01 * lift, 0)
+	p[J.CHEST] = Vector3(0.15 - 0.25 * lift, -0.18 * lift, 0.08 * brush)
+	p[J.HEAD] = Vector3(0.24 - 0.29 * lift, -0.08 - 0.16 * lift, 0.18 * twist)
+	var palm := Vector3(-0.042, 0.218 + 0.025 * heft, 0.119).lerp(Vector3(-0.086, 0.35, 0.154), lift)
+	Anim.hand(p, R, palm, CHEST, 0.28)
+	p[J.ITEM_R] = Vector3(0.2 * lift, 1.4 * twist, -0.32 * twist)
+	p[J.HND_R].z = 0.9 - 0.32 * twist
+	var sweep := sin((q - 0.16) * TAU * 7.0)
+	Anim.hand(p, L, Vector3(0.123, 0.18, 0.058).lerp(palm + Vector3(0.032 + 0.034 * sweep, 0.047, 0.0), brush), CHEST, 0.48)
+	p[J.FACE].x = 0.37 * lift
+	_smile(p, Anim.hill(q, 0.68, 0.77, 0.89, 1.0))
+
+## Keep the bowl of the spoon on a path from the near side of the kawah to the lips.
+static func _taste(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var q := r.ph
+	var dip := Anim.hill(q, 0.0, 0.12, 0.2, 0.31)
+	var lift := Anim.hill(q, 0.25, 0.43, 0.73, 0.9)
+	var blow := Anim.bump(q, 0.38, 0.49) + Anim.bump(q, 0.5, 0.59)
+	var sip := Anim.hill(q, 0.57, 0.65, 0.7, 0.78)
+	var nod := Anim.bump(q, 0.81, 0.94)
+	_feet(p, r, 0.02, 0.018, 0.15)
+	p[J.HIPS] = Vector3(-0.01 * dip, -0.014 - 0.025 * dip, 0.02 * dip)
+	p[J.CHEST].x = 0.16 + 0.24 * dip - 0.14 * lift
+	p[J.HEAD] = Vector3(0.14 - 0.1 * dip - 0.12 * sip + 0.18 * nod, -0.1 * lift, 0.06 * lift)
+	var lip := _at(p, r, Vector3(-0.005, 0.37, 0.155), HEAD)
+	var bowl := Vector3(-0.022, 0.206, 0.213).lerp(Vector3(-0.065 + q * 0.32, 0.123, 0.22), dip)
+	bowl = bowl.lerp(lip + Vector3(-0.024, -0.039, 0.044) * (1.0 - sip), lift)
+	var rot := Vector3(0.72 * dip - 0.18 * sip, 0.55 + 1.08 * lift, 0)
+	Anim.hand(p, R, bowl - Basis.from_euler(rot) * Vector3(0, 0, 0.09), ROOT, 0.42)
+	p[J.ITEM_R] = rot
+	Anim.hand(p, L, Vector3(0.125, 0.19, 0.045).lerp(bowl + Vector3(0.042, -0.057, -0.02), lift), ROOT, 0.45)
+	_fit(p, r)
+	p[J.FACE] = Vector3(0.95 * sip, maxf(blow, sip) * 0.8, 0.4 * lift)
+	p[J.EXPR].x = 3.0 if blow > 0.1 or sip > 0.1 else 0.0
+	_smile(p, Anim.hill(q, 0.76, 0.82, 0.95, 1.0))
+	_kawah(p, t)
+
+## Both corners and the cloth share a frame. A quick snap opens the folds before the offer.
+static func _show_cloth(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> void:
+	var q := r.ph
+	var lift := Anim.hill(q, 0.02, 0.21, 0.79, 0.98)
+	var spread := Anim.hill(q, 0.13, 0.33, 0.75, 0.93)
+	var snap := Anim.bump(q, 0.22, 0.32) - Anim.bump(q, 0.32, 0.44) * 0.55
+	var offer := Anim.hill(q, 0.43, 0.57, 0.68, 0.78)
+	_feet(p, r, 0.018, 0.01, 0.12)
+	p[J.CHEST].x = 0.08 - 0.13 * lift + 0.15 * offer
+	p[J.HEAD] = Vector3(0.22 - 0.24 * spread + 0.1 * Anim.bump(q, 0.56, 0.67), sin(q * TAU) * 0.19 * lift, -0.1 * offer)
+	var center := Vector3(0, 0.213 + 0.086 * lift + 0.027 * snap, 0.124 + 0.036 * offer)
+	var width := 0.044 + 0.117 * spread
+	var angle := Vector3(-0.15 * snap + 0.07 * offer, 0, 0.08 * sin(q * 11.0) * lift)
+	var corner := Basis.from_euler(angle) * Vector3(width, 0, 0)
+	Anim.hand(p, L, center + corner, ROOT, 0.3)
+	Anim.hand(p, R, center - corner, ROOT, 0.3)
+	p[J.PROP_P] = center
+	p[J.PROP_R] = angle
+	p[J.PROP_S] = Vector3(width / 0.16, 1.0, 1.8 - spread)
+	_smile(p, spread)
+	if offer > 0.4:
+		Anim.talk(p, k)
+
 ## Stirring a wide pan (kawah) of dodol over a fire at (0, 0, 0.27): the whole body goes round with the paddle.
 static func _stir(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
-	var a := r.ph * TAU
 	var n := int(t / 2.0)
+	# Two turns each way, easing to a stop at the reversal.
+	var stroke := (n + r.seed) % 4
+	var phase := r.ph
+	if stroke % 2 == 0:
+		phase *= phase * (2.0 - phase)
+	else:
+		phase += phase * phase * (1.0 - phase)
+	var a := phase * TAU * (1.0 if stroke < 2 else -1.0)
 	var rest := (n + r.seed) % 6 == 5
 	var w := Anim.hill(r.ph, 0.1, 0.3, 0.7, 0.9) if rest else 0.0
 	var sniff := Anim.hill(r.ph, 0.1, 0.35, 0.65, 0.9) if (n + r.seed) % 6 == 2 else 0.0
@@ -1822,14 +1966,17 @@ static func _stir(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var tip := Vector3(cos(a) * 0.066, 0.118, 0.262 + sin(a) * 0.05)
 	var at := Vector3(-0.012 + cos(a) * 0.034, 0.316, 0.146 + sin(a) * 0.022)
 	_two(p, r, at, _aim(at - tip), -0.075, 0.45)
+	_kawah(p, t)
+	p[J.FACE] = Vector3(sniff * 0.9, 0, sniff * 0.7)
+	p[J.EXPR].x = 1.0
+	_brow(p, r, L, t, w)
+
+static func _kawah(p: PackedVector3Array, t: float) -> void:
 	p[J.PROP_P] = Vector3(0, 0, 0.27)
 	var d := fposmod(t * 0.55, 1.0)
 	p[J.PROP2_P] = Vector3(0.05 * sin(float(int(t * 0.55)) * 2.3) + sin(d * 5.0) * 0.012, 0.15 + d * 0.2, 0.29)
 	p[J.PROP2_R] = Vector3(0, d * 2.0, 0)
 	p[J.PROP2_S] = Vector3.ONE * sin(d * PI) * 0.8 if d > 0.02 else NONE
-	p[J.FACE] = Vector3(sniff * 0.9, 0, sniff * 0.7)
-	p[J.EXPR].x = 1.0
-	_brow(p, r, L, t, w)
 
 const _BOARD := ["board0", "board1", "board2", "board3", "board4", "board5", "board6"]
 

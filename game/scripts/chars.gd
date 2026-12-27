@@ -372,8 +372,10 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 		var a := FRONT + s * 0.43
 		# eye: white, dark iris, sparkle, upper lash line
 		hl.dot(h, ue, a, 0.0245, 0.0285, Color(0.98, 0.96, 0.92), 0.004, 9)
-		hl.dot(h, ue - 0.003, a - s * 0.02, 0.0195, 0.0255, Color(0.17, 0.09, 0.06), 0.0055, 9)
-		hl.dot(h, ue + 0.015, a - 0.045, 0.0075, 0.0085, Color.WHITE, 0.007, 5)
+		hl.dot(h, ue - 0.003, a - s * 0.02, 0.0195, 0.0255, Color(0.35, 0.18, 0.09), 0.0055, 9)
+		hl.dot(h, ue + 0.003, a - s * 0.02, 0.014, 0.019, Color(0.095, 0.054, 0.043), 0.0063, 12)
+		hl.dot(h, ue + 0.015, a - 0.045, 0.0075, 0.0085, Color.WHITE, 0.0076, 7)
+		hl.dot(h, ue - 0.041, a + 0.047, 0.003, 0.0035, Color(0.96, 0.79, 0.54), 0.0075, 6)
 		var lash: Array = [Vector2(-0.025, 0.013), Vector2(-0.012, 0.0275), Vector2(0.01, 0.0285), Vector2(0.027, 0.014)] if s > 0.0 else [Vector2(-0.027, 0.014), Vector2(-0.01, 0.0285), Vector2(0.012, 0.0275), Vector2(0.025, 0.013)]
 		if lips:
 			lash.insert(4 if s > 0.0 else 0, Vector2(s * 0.036, 0.019))
@@ -381,7 +383,7 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 		# brow: stern on fighters, soft on everybody else
 		var stern := 0.007 if cs.get("rest", "") in ["proud", "ready"] else -0.003
 		var i0 := h.solid.v.size()
-		hl.line(h, ue, a, [Vector2(-0.024, 0.044 + s * stern), Vector2(0.0, 0.0475), Vector2(0.024, 0.044 - s * -stern)], 0.007 if lips else 0.0115, hair, 0.0045, 0.45)
+		hl.line(h, ue, a, [Vector2(-0.024, 0.044 + s * stern), Vector2(0.0, 0.0475), Vector2(0.024, 0.044 - s * stern)], 0.007 if lips else 0.0115, hair, 0.0045, 0.45)
 		_rigid(h, i0, Anim.B.BROW_L if s > 0.0 else Anim.B.BROW_R)
 		if kind != "lanun" or s > 0.0:   # (the eye patch never blinks)
 			# eyelid with its lashes, folded away under the brow until it closes
@@ -395,8 +397,11 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 			hl.line(h, ue, a, [Vector2(-0.027, -0.012), Vector2(-0.012, 0.009), Vector2(0.012, 0.009), Vector2(0.027, -0.012)], 0.0105, INK, 0.0125, 0.5)
 			_swing(h, i0, pl, PI)
 			_rigid(h, i0, Anim.B.LID)
-		# blush
+		# Fade the cheek colour into the surrounding skin.
+		i0 = h.solid.v.size()
 		hl.dot(h, hl.uy(0.079, FRONT), FRONT + s * 0.66, 0.0235, 0.0145, skin.lerp(Color(1.0, 0.36, 0.32), 0.55 if skin.r > 0.75 else 0.32), 0.0045, 8)
+		for i in range(i0 + 1, h.solid.v.size()):
+			h.solid.c[i] = skin
 	# nose, mouth
 	var nz := hl.at(hl.uy(0.086, FRONT), FRONT)
 	_ball(h, 0.0125, 0, nz.y, nz.z, skin.lerp(Color(0.85, 0.4, 0.3), 0.12), MB.COL, Vector3(1.1, 0.8, 0.8), 6, 4, 0.0, 0, 0.1)
@@ -492,15 +497,15 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			for s: float in [-1.0, 1.0]:   # chin cord
 				h.tube(PackedVector3Array([Vector3(s * 0.156, 0.18, 0.02), Vector3(s * 0.146, 0.08, 0.05), Vector3(s * 0.06, 0.018, 0.092)]), 0.0045, Color(0.72, 0.24, 0.16), MB.COL, 3, -1.0, 0.1, false)
 		"selendang":   # shawl draped over the hair and shoulders
-			hl.shell(h, FRONT - 0.85, FRONT + 0.85, hl.uy(0.168), hl.uy(0.222), 0.006, 6, 1, _hc)
+			hl.shell(h, FRONT - 1.1, FRONT + 1.1, hl.uy(0.168), hl.uy(0.222), 0.007, 18, 3, _hc)
 			var sc := top.lerp(Color(1, 0.96, 0.86), 0.62)
 			var rim := func(a: float) -> float:
 				return hl.uy(lerpf(0.01, 0.202, smoothstep(0.62, 0.86, _facing(a))), a)
-			hl.shell(h, 0.0, TAU, rim, 1.0, 0.019, 16, 4, sc, MB.CLOTH, 0.004)
-			hl.shell(h, 0.0, TAU, rim, func(a: float) -> float: return float(rim.call(a)) + 0.045, 0.0225, 16, 1, top.lightened(0.1))
+			hl.shell(h, 0.0, TAU, rim, 1.0, 0.019, 36, 10, sc, MB.CLOTH, 0.004)
+			hl.shell(h, 0.0, TAU, rim, func(a: float) -> float: return float(rim.call(a)) + 0.045, 0.024, 36, 1, top.lightened(0.1))
 			var i0 := h.solid.v.size()
 			_turn(h, Vector3(0, 0.0, -0.09), Vector3(0.12, 0, 0))   # tail of the shawl down the back
-			Loft.new([[-0.125, -0.02, 0.066, 0.008], [-0.06, -0.012, 0.075, 0.014], [0.0, -0.01, 0.085, 0.02], [0.05, -0.02, 0.09, 0.02]]).skin(h, 8, 4, sc, MB.CLOTH)
+			Loft.new([[-0.128, -0.02, 0.035, 0.004], [-0.119, -0.019, 0.062, 0.009], [-0.06, -0.012, 0.075, 0.014], [0.0, -0.01, 0.085, 0.02], [0.05, -0.02, 0.09, 0.02]]).skin(h, 14, 7, sc, MB.CLOTH)
 			h.reset()
 			_hang(h, i0, Anim.B.SOFT_H, 0.03, -0.12)
 		"semutar":   # cotton cloth wound round the brow
