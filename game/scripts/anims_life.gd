@@ -45,16 +45,39 @@ static func _item(id: String) -> ArrayMesh:
 			b.sph(0.08, 0.2, 0.1, -0.05, Color(0.93, 0.76, 0.32), MB.COL, Vector3(1, 0.45, 1), 8, 4)
 			b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.078, 0.04), Vector2(0.072, 0.085)]), -0.18, 0, -0.07, cane.lightened(0.06), MB.WEAVE, 9)
 			b.sph(0.07, -0.18, 0.085, -0.07, Color(0.72, 0.3, 0.2), MB.COL, Vector3(1, 0.45, 1), 8, 4)
-		"leaf_shade":   # a banana leaf held up as an umbrella: grip at the stalk, the blade arching over the head
-			var g := Color(0.36, 0.62, 0.24)
-			b.tube(PackedVector3Array([Vector3(0, -0.05, 0), Vector3(0.01, 0.1, 0.0), Vector3(0.05, 0.24, -0.01)]), 0.008, Color(0.62, 0.74, 0.34), MB.COL, 5)
-			for k in 6:
-				var q := k / 6.0
-				var x := lerpf(-0.09, 0.27, q)
-				var w := sin(PI * clampf(q + 0.12, 0.0, 1.0)) * 0.24 + 0.03
-				var y := 0.25 + sin(q * PI) * 0.035 - q * q * 0.05
-				b.box(0.066, 0.008, w, x, y, 0.0, g if k % 2 else g.lightened(0.07), MB.LEAF)
-			b.tube(PackedVector3Array([Vector3(-0.12, 0.25, 0), Vector3(0.05, 0.294, 0), Vector3(0.29, 0.215, 0)]), 0.006, Color(0.74, 0.82, 0.42), MB.COL, 4)
+		"leaf_shade":   # a banana leaf held up as an umbrella: the fist round a long stalk, the blade arching well clear of the head
+			var g := Color(0.3, 0.58, 0.22)
+			var rib := Color(0.74, 0.83, 0.44)
+			b.tube(PackedVector3Array([Vector3(0, -0.075, 0), Vector3(0.004, 0.1, 0.0), Vector3(0.022, 0.25, -0.004), Vector3(0.05, 0.335, -0.008)]), 0.0115, Color(0.58, 0.72, 0.32), MB.COL, 6, 0.007)
+			b.torus(0.0125, 0.004, 0, -0.075, 0, Color(0.5, 0.62, 0.28), MB.COL, 6, 3)   # where it was cut from the plant
+			var n := 9
+			var mid := PackedVector3Array()
+			var wide := PackedFloat32Array()
+			for k in n + 1:
+				var q := float(k) / n
+				mid.append(Vector3(lerpf(-0.14, 0.32, q), 0.34 + sin(q * PI) * 0.05 - q * q * 0.075, 0.0))
+				wide.append(pow(sin(PI * clampf(q * 0.9 + 0.07, 0.0, 1.0)), 0.6) * 0.2)
+			b.tube(mid, 0.0075, rib, MB.COL, 4, 0.003)
+			for k in n:
+				for sd: float in [-1.0, 1.0]:
+					# each half of the blade hangs from the midrib: nearly level beside it, drooping at the edge; old leaves are torn to the rib
+					var torn := (k * 3 + (1 if sd > 0.0 else 0)) % 4 == 0
+					var a0 := mid[k]
+					var a1 := mid[k + 1] - Vector3(0.012 if torn else 0.0, 0, 0)
+					var w0 := wide[k]
+					var w1 := wide[k + 1]
+					var m0 := a0 + Vector3(0, -0.012, sd * w0 * 0.55)
+					var m1 := a1 + Vector3(0, -0.012, sd * w1 * 0.55)
+					var e0 := a0 + Vector3(-0.006, -0.05 - 0.015 * (k % 3), sd * w0)
+					var e1 := a1 + Vector3(-0.006, -0.05 - 0.015 * ((k + 1) % 3) + (0.02 if torn else 0.0), sd * w1)
+					var c := g.lightened(0.09 * (k % 2))
+					Models._w_poly(b, PackedVector3Array([a0, a1, m1, m0]), c.lightened(0.08), MB.LEAF, Vector3(0, 1, sd * 0.15))
+					Models._w_poly(b, PackedVector3Array([m0, m1, e1, e0]), c.darkened(0.1), MB.LEAF, Vector3(0, 0.75, sd * 0.65))
+					if k % 2 == 0:   # a side vein
+						b.tube(PackedVector3Array([a0 + Vector3(0, 0.002, 0), m0 + Vector3(0.012, 0.003, 0), e0 + Vector3(0.02, 0.003, 0)]), 0.0022, rib.darkened(0.12), MB.COL, 3)
+			for k in 3:   # rain running off the tip and the edges
+				var d := mid[n] + Vector3(-0.02 - 0.12 * k, -0.07 - 0.02 * k, 0.0 if k == 0 else (0.15 if k == 1 else -0.14))
+				b.sph(0.006, d.x, d.y, d.z, Color(0.8, 0.9, 0.98), MB.GLAZE, Vector3(0.8, 1.5, 0.8), 5, 3)
 		"paper_umbrella":   # oiled paper on bamboo ribs
 			b.cyl(0.006, 0.006, 0.42, 0, -0.08, 0, cane.darkened(0.2), MB.COL, 5)
 			b.cyl(0.0, 0.2, 0.085, 0, 0.262, 0, Color(0.78, 0.26, 0.18), MB.CLOTH, 14)
@@ -162,8 +185,10 @@ static func _rain_walk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) 
 	var s := lerpf(0.06, 0.09, q) * (lerpf(0.8, 0.86, q) if r.skirt else 1.0)
 	AnimsCore._gait(p, r.ph * TAU, 0.007, 0.006, 0.12, 0.16)
 	var a := _tread(p, r, s, lerpf(0.52, 0.38, q), 0.036)
-	Anim.hand(p, R, Vector3(-0.085, 0.385 + sin(a * 2.0) * 0.004, 0.1), CHEST, 0.35)
-	p[J.ITEM_R] = Vector3(-0.02 + sin(t * 2.0) * 0.03, 0, -0.06 if r.ids[0] == "leaf_shade" else -0.14)
+	var leaf: bool = r.ids[0] == "leaf_shade"
+	# the fist is up beside the brow, well forward, so that the stalk it grips is plain to see
+	Anim.hand(p, R, Vector3(-0.13 if leaf else -0.085, (0.4 if leaf else 0.385) + sin(a * 2.0) * 0.004, 0.125 if leaf else 0.1), CHEST, 0.35)
+	p[J.ITEM_R] = Vector3((-0.1 if leaf else -0.02) + sin(t * 2.0) * 0.03, 0, -0.1 if leaf else -0.14)
 	Anim.arm(p, L, -cos(a) * 0.75, 0.16, 0.12, 0.9)
 	p[J.HEAD].x += 0.08
 

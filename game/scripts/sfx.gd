@@ -833,7 +833,7 @@ func _scan_buildings() -> void:
 		var c := _bld_center(b)
 		var dist := Vector2(c.x - _focus.x, c.z - _focus.z).length()
 		if b.get("id") == "balai" and _held.begins_with("fest_"):
-			_balai = lerpf(0.6, 1.0, smoothstep(20.0, 4.0, dist))
+			_balai = lerpf(0.88, 1.0, smoothstep(20.0, 4.0, dist))   # a feast is heard all over the kampung, a little fuller by the hall
 		if dist > reach or zg <= 0.01:
 			continue
 		var entry := _bld_entry(b)
