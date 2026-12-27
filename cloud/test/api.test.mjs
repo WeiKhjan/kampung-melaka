@@ -52,3 +52,42 @@ test("codes that do not exist, and bodies that are no save", async () => {
   assert.equal((await call("GET", "/nope")).status, 400);
   assert.equal((await call("POST", "", { hello: 1 })).status, 400);
 });
+
+// The game's data in pieces (index.pck over Cloudflare's per-file limit).
+function site(files) {
+  const env = makeEnv();
+  env.ASSETS = { fetch: async (q) => {
+    const p = new URL(q.url).pathname;
+    return p in files ? new Response(q.method === "HEAD" ? null : files[p], { headers: { etag: '"e1"' } }) : new Response("", { status: 404 });
+  } };
+  return (path, method = "GET") => worker.fetch(new Request("http://x" + path, { method }), env);
+}
+const bytes = (n, from) => Uint8Array.from({ length: n }, (_, k) => (from + k * 7) % 251);
+
+test("the game's data stored in pieces arrives as one file, in order", async () => {
+  const a = bytes(70000, 1), b = bytes(70000, 2), c = bytes(123, 3);
+  const get = site({ "/index.pck.json": JSON.stringify({ size: 140123, parts: 3 }), "/index.pck.part0": a, "/index.pck.part1": b, "/index.pck.part2": c });
+  const r = await get("/index.pck");
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-length"), "140123");
+  const got = new Uint8Array(await r.arrayBuffer());
+  assert.deepEqual(got, Uint8Array.from([...a, ...b, ...c]));
+  const h = await get("/index.pck", "HEAD");
+  assert.equal(h.status, 200);
+  assert.equal(h.headers.get("content-length"), "140123");
+  assert.equal((await h.arrayBuffer()).byteLength, 0);
+});
+
+test("the game's data in one piece is served as it is", async () => {
+  const whole = bytes(5000, 9);
+  const r = await site({ "/index.pck": whole })("/index.pck");
+  assert.equal(r.status, 200);
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()), whole);
+  assert.equal((await site({})("/index.pck")).status, 404);
+});
+
+test("a missing piece breaks the download instead of passing for the whole file", async () => {
+  const get = site({ "/index.pck.json": JSON.stringify({ size: 200, parts: 2 }), "/index.pck.part0": bytes(100, 1) });
+  const r = await get("/index.pck");
+  await assert.rejects(r.arrayBuffer());
+});

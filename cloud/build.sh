@@ -10,6 +10,18 @@ cp -r public/. site/   # what the page needs besides the game: the picture shown
 python3 pages.py site   # pages that search engines can read (/ms/ /zh/ /en/), the sitemap, the full title of the game page
 # the engine is bigger than Cloudflare's 25 MiB per-file limit: keep only a gzip copy, which the Worker serves as /index.wasm
 gzip -9 -c site/index.wasm > site/index.wasm.gz && rm site/index.wasm
+# the game's data grows with the game: once it nears the limit it is cut into pieces, which the Worker sends as /index.pck
+PIECE=$((20 * 1024 * 1024))
+size=$(stat -c %s site/index.pck)
+if [ "$size" -gt $((24 * 1024 * 1024)) ]; then
+  split -b "$PIECE" -d -a 3 site/index.pck site/index.pck.cut
+  n=0
+  for f in site/index.pck.cut*; do mv "$f" "site/index.pck.part$n"; n=$((n + 1)); done
+  cat $(for k in $(seq 0 $((n - 1))); do echo "site/index.pck.part$k"; done) | cmp -s - site/index.pck || { echo "the pieces do not add up to index.pck" >&2; exit 1; }
+  echo "{\"size\": $size, \"parts\": $n}" > site/index.pck.json
+  rm site/index.pck
+  echo "index.pck ($size bytes) is stored in $n pieces"
+fi
 big=$(find site -type f -size +25M | head -1)
 [ -z "$big" ] || { echo "still over 25 MiB: $big"; exit 1; }
 du -sh site; ls -la site | awk '{print $5, $9}' | sort -n | tail -6

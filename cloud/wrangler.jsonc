@@ -7,7 +7,7 @@
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/index.wasm"]
+    "run_worker_first": ["/api/*", "/index.wasm", "/index.pck"]
   },
   // Create once with:  npx wrangler d1 create kampung-saves   and paste the id it prints here.
   "d1_databases": [
