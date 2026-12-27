@@ -232,9 +232,12 @@ jobs:
 
   # The browser version on GitHub Pages. On the free plan Pages needs a public repository,
   # so this job waits until the repository is made public.
+  # Pages must also be switched on once (Settings > Pages > Source: GitHub Actions). Until it is, this job fails;
+  # that does not fail the build, so that the Cloudflare deploy, which waits for a successful build, still runs.
   pages:
     needs: export
     if: github.ref_name == 'main' && github.event.repository.private == false
+    continue-on-error: true
     runs-on: ubuntu-latest
     permissions:
       pages: write
