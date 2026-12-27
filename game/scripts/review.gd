@@ -1440,6 +1440,265 @@ static func check_door(m: Node) -> void:
 	Engine.time_scale = 1.0
 	print("DOOR all well" if bad == 0 else "DOOR %d wrong" % bad)
 
+## --check=life: everybody's road through life (Hayat): the texts are whole in all three languages; somebody walked as chooses a way,
+## does what it asks and is marked by it, or lets it go and is marked otherwise; two who are promised marry each other;
+## left to themselves people come to crossroads and settle them; and a save keeps all of it.
+##   godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=life --shot=x.png --speed=3
+static func check_life(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var hy := g.hayat
+	var bad := 0
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	var t0 := 0.0
+	while t0 < 6.0:
+		t0 += await _frame(m)
+	# the texts
+	var was := L.lang
+	var n_ways := 0
+	for c: Dictionary in Hayat.CHOICES:
+		var texts: Array = [c["t"], c["d"]]
+		for o: Dictionary in c["opts"]:
+			n_ways += 1
+			texts.append(o["t"])
+			if not (o.get("do", []) as Array).is_empty() and not o.has("fail"):
+				print("bad: ", c["id"], "/", o["id"], " asks something and says nothing of its not being done")
+				bad += 1
+			for t: Array in o.get("do", []):
+				var key := "hy_do_" + str(t[0]) + ("_" + str(t[1]) if str(t[0]) == "greet" else "")
+				if not L.T.has(key) or (str(t[0]) in ["work", "watch"] and str(t[1]) != "own" and not L.T.has("hy_g_" + str(t[1]))):
+					print("bad: ", c["id"], "/", o["id"], " asks for ", t, ", which has no words")
+					bad += 1
+			for r: String in ["keep", "fail"]:
+				if not o.has(r):
+					continue
+				texts.append(o[r]["say"])
+				for tag: String in (o[r] as Dictionary).get("tag", []):
+					if not L.T.has("hy_t_" + tag.replace(":", "_")):
+						print("bad: the mark ", tag, " has no name")
+						bad += 1
+				var fx := str((o[r] as Dictionary).get("fx", ""))
+				if fx.begins_with("to:") and not L.T.has("hy_t_" + fx.substr(3)):
+					print("bad: the mark ", fx, " has no name")
+					bad += 1
+		for t in texts:
+			if typeof(t) != TYPE_ARRAY or (t as Array).size() != 3 or str(t[0]) == "" or str(t[1]) == "" or str(t[2]) == "":
+				print("bad: ", c["id"], " has a text that is not in three languages: ", t)
+				bad += 1
+			elif str(c.get("to", "")) == "" and (str(t[0]) + str(t[1]) + str(t[2])).contains("{to}"):
+				print("bad: ", c["id"], " speaks of somebody it does not have: ", t[1])
+				bad += 1
+	print("LIFE %d crossroads, %d ways" % [Hayat.CHOICES.size(), n_ways])
+	# somebody young, walked as, chooses the land and keeps to it
+	var single := func(skip: Array) -> Agents.Unit:
+		for c in a.folk:
+			if c.age == 1 and c.wed <= 0 and c.node.visible and w.can_walk(c) and c.work != null and not skip.has(c) and hy.now(c).is_empty() \
+					and not (Hayat.GROUPS["land"] as Array).has(c.work.id) and hy._target(c, "sweet") != null:
+				return c
+		return null
+	var u: Agents.Unit = single.call([])
+	var field := g.find("sawah")
+	if u == null or field == null:
+		print("bad: nobody young and single in this town, or no paddy field")
+		bad += 1
+	else:
+		if not hy.offer(u, "y_trade") or not hy.at_cross(u) or hy.stage(u) != "youth":
+			print("bad: ", a.name_of(u), " does not come to the crossroads of a trade")
+			bad += 1
+		var row: Array = w.about(u)[0]
+		w.open(u)
+		w.walk()
+		await _frame(m)
+		await _frame(m)
+		var btns := w.card.find_children("*", "Button", true, false).size()
+		print("LIFE %s (%s): %s | %s | %d ways, %d buttons on the card" % [a.name_of(u), hy.stage(u), row[1], hy.about(u), hy.options(u).size(), btns])
+		if btns < hy.options(u).size() + 2:
+			print("bad: the card does not offer the ways")
+			bad += 1
+		w._choose("land")
+		var asked: Array = hy.tasks(u)
+		if asked.size() != 1 or hy.at_cross(u):
+			print("bad: choosing the land asks ", asked)
+			bad += 1
+		u.pos = g.door(field)
+		u.lift = 0.0
+		await _frame(m)
+		w._do("work")
+		t0 = 0.0
+		while t0 < 240.0 and not hy.now(u).is_empty():
+			t0 += await _frame(m)
+		var tags: Dictionary = hy.life(u)["tags"]
+		var road: Array = hy.road(u)
+		print("LIFE kept after %.0f s: marks %s; works at %s; %s" % [t0, hy.marks(u), u.work.id if u.work != null else "-", road[0][3] if not road.is_empty() else "-"])
+		if not tags.has("trade:land") or road.is_empty() or not road[0][0] or hy.mood(u).is_empty() or str(hy.mood(u)[1]) != "mood_proud":
+			print("bad: lending a hand in the field does not make a farmer")
+			bad += 1
+		if u.work == null or not (Hayat.GROUPS["land"] as Array).has(u.work.id):
+			print("bad: the new farmer does not work on the land")
+			bad += 1
+		if hy.offer(u, "") and str(hy.now(u)["id"]) == "y_trade":
+			print("bad: the same crossroads twice")
+			bad += 1
+		hy.life(u)["now"] = {}
+		w.close()
+		await _frame(m)
+	# somebody takes a thing on and lets it go
+	var v: Agents.Unit = single.call([u])
+	if v == null:
+		print("bad: nobody else young and single")
+		bad += 1
+	else:
+		hy.offer(v, "y_heart")
+		var to: Agents.Unit = a.by_pid(int(hy.now(v).get("to", 0)))
+		w.open(v)
+		w.walk()
+		await _frame(m)
+		w._choose("court")
+		var before := hy.key(v)
+		hy.drop(v)
+		var tags: Dictionary = hy.life(v)["tags"]
+		print("LIFE %s let it go (%s): marks %s; %s" % [a.name_of(v), before, hy.marks(v), hy.road(v)[0][3] if not hy.road(v).is_empty() else "-"])
+		if to == null or not tags.has("heartsore") or hy.vowed(v) or hy.vowed(to) or hy.road(v).is_empty() or hy.road(v)[0][0] or str(hy.mood(v)[1]) != "mood_weighed":
+			print("bad: a word not kept leaves the wrong mark")
+			bad += 1
+		w.close()
+		await _frame(m)
+	# courting, kept: the two are promised, and the next wedding of their people is theirs
+	var x: Agents.Unit = single.call([u, v])
+	if x == null:
+		print("bad: nobody left to go courting")
+		bad += 1
+	else:
+		hy.offer(x, "y_heart")
+		var to: Agents.Unit = a.by_pid(int(hy.now(x).get("to", 0)))
+		w.open(x)
+		w.walk()
+		await _frame(m)
+		w._choose("court")
+		var need := int(hy.tasks(x)[0][2])
+		hy.did(x, "greet", to)
+		hy.did(x, "greet", to)   # (said twice in one breath, it counts once)
+		var once := int(hy.tasks(x)[0][1])
+		for k in need - 1:
+			hy._cool.clear()
+			hy.did(x, "greet", to)
+		var pair: Array = hy.promised(x.comm)
+		print("LIFE %s courts %s: %d greetings asked, %d after two at once; promised %s; warmth %s" % [a.name_of(x), a.name_of(to), need, once, not pair.is_empty(), hy.life(x)["bonds"].get(str(to.pid), 0)])
+		if once != 1 or pair.is_empty() or not pair.has(x) or not pair.has(to) or not hy.vowed(x) or not hy.vowed(to):
+			print("bad: courting does not end in a promise")
+			bad += 1
+		w.close()
+		g.story.wedding(x.comm, "")
+		if x.wed != to.pid or to.wed != x.pid or hy.vowed(x) or not (hy.life(x)["tags"] as Dictionary).has("lovematch"):
+			print("bad: the promised two were not the ones married")
+			bad += 1
+		await _frame(m)
+	# a child cannot lend a hand, but can stand and watch; and a greeting given in walk mode is counted
+	var kid: Agents.Unit = null
+	var old: Agents.Unit = null
+	for c in a.kin:
+		if c.node.visible and w.can_walk(c) and hy.now(c).is_empty():
+			if c.age == 0 and kid == null:
+				kid = c
+			elif c.age == 2 and old == null:
+				old = c
+	if kid == null or old == null or field == null:
+		print("bad: no child and no elder out of doors")
+		bad += 1
+	else:
+		hy.offer(kid, "c_morning")
+		w.open(kid)
+		w.walk()
+		await _frame(m)
+		w._choose("tale")
+		kid.pos = old.pos + Vector2(0.25, 0.1)
+		kid.lift = old.lift
+		await _frame(m)
+		var who_near := w._near_person()
+		w._do("greet")
+		var heard: Array = hy.tasks(kid)
+		print("LIFE %s greets %s (nearest: %s): %s" % [a.name_of(kid), a.name_of(old), a.name_of(who_near) if who_near != null else "-", heard])
+		if who_near == old and int(heard[0][1]) != 1:
+			print("bad: a greeting in walk mode is not counted")
+			bad += 1
+		hy.life(kid)["now"] = {}
+		hy.life(kid)["seen"] = {}
+		hy.offer(kid, "c_morning")
+		w._choose("watch")
+		kid.pos = g.door(field) + Vector2(0.3, 0.3)
+		kid.lift = 0.0
+		t0 = 0.0
+		while t0 < 90.0 and not hy.now(kid).is_empty():
+			t0 += await _frame(m)
+		print("LIFE %s watched the field for %.0f s: marks %s" % [a.name_of(kid), t0, hy.marks(kid)])
+		if not (hy.life(kid)["tags"] as Dictionary).has("handy"):
+			print("bad: a child standing by the field learns nothing from it")
+			bad += 1
+		w.close()
+		await _frame(m)
+	# the old and the small have crossroads of their own; so do the married
+	var seen := {}
+	for l: Array in [a.kin, a.folk]:
+		for c: Agents.Unit in l:
+			var st := hy.stage(c)
+			if seen.has(st) or not hy.now(c).is_empty():
+				continue
+			hy.life(c)["rest"] = 0
+			if hy.offer(c):
+				seen[st] = "%s: %s (%d ways)" % [a.name_of(c), hy.title(c), hy.options(c).size()]
+				if hy.options(c).is_empty() or hy.thread(c).is_empty():
+					print("bad: a crossroads with no way on")
+					bad += 1
+	print("LIFE by time of life: ", seen)
+	if not seen.has("wed") and not seen.has("parent"):
+		print("bad: nothing comes the way of the married")
+		bad += 1
+	for st: String in ["child", "youth", "elder"]:
+		if not seen.has(st):
+			print("bad: nothing comes the way of a ", st)
+			bad += 1
+	# left to themselves, day after day; and a save keeps it
+	var day := g.day
+	for k in 12:
+		g.day += 1
+		hy.new_day()
+	var settled := 0
+	var open := 0
+	var kept := 0
+	for k: String in hy.lives:
+		for e: Array in hy.lives[k]["path"]:
+			settled += 1
+			kept += int(e[3])
+		open += 0 if (hy.lives[k]["now"] as Dictionary).is_empty() else 1
+	print("LIFE twelve days on: %d lives, %d things settled (%d kept), %d in hand; %d letters in a save" % [hy.lives.size(), settled, kept, open, JSON.stringify(hy.save()).length()])
+	if settled < hy.lives.size() or kept == 0 or kept == settled or open == 0:
+		print("bad: left to themselves, people's lives do not move")
+		bad += 1
+	var s1 := JSON.stringify(hy.save())
+	hy.load_from(JSON.parse_string(s1))
+	var s2 := JSON.stringify(hy.save())
+	if s1 != s2 or hy.lives.is_empty():
+		print("bad: a save does not keep people's lives (%d and %d letters)" % [s1.length(), s2.length()])
+		bad += 1
+	for lang in 3:   # every line that can be shown, in every language
+		L.lang = lang
+		for l: Array in [a.kin, a.folk]:
+			for c: Agents.Unit in l:
+				var all: String = str(hy.thread(c)) + str(hy.marks(c, 99)) + str(hy.road(c)) + str(hy.tasks(c)) + Talk.line(g, c, lang)
+				for o: Dictionary in hy.options(c):
+					all += hy.way(c, o) + hy.asks(c, o)
+				if all.contains("hy_") or all.contains("{") or all.contains("%"):
+					print("bad: words missing in language %d: %s" % [lang, all.left(300)])
+					bad += 1
+					break
+	L.lang = was
+	g.day = day
+	print("LIFE all well" if bad == 0 else "LIFE %d things wrong" % bad)
+
 ## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
 static func check_help(m: Node) -> void:
 	var g: Game = m.game

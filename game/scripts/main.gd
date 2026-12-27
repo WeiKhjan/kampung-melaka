@@ -209,6 +209,10 @@ func _ready() -> void:
 			await Review.check_door(self)
 			get_tree().quit()
 			return
+		if arg("check") == "life":
+			await Review.check_life(self)
+			get_tree().quit()
+			return
 		if arg("check") == "help":
 			await Review.check_help(self)
 			get_tree().quit()

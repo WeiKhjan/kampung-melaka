@@ -291,6 +291,7 @@ func open_life(u: Agents.Unit) -> void:
 	for m in a.folk:
 		if m.kid == u.pid and u.pid > 0 and not m.gone:
 			_link(facts, "life_parent", m, "smile")
+	_road(body, u)
 	var acts := ui.hbox(GAPS)
 	body.add_child(acts)
 	var fb := ui.ibtn("eye", func() -> void:
@@ -301,6 +302,42 @@ func open_life(u: Agents.Unit) -> void:
 	acts.add_child(fb)
 
 const GAPS := 8
+
+## Their road through life (Hayat): what they have in hand, what life has made of them, whom they are close to, and
+## the crossroads behind them with what came of each.
+func _road(body: Container, u: Agents.Unit) -> void:
+	var hy := g.hayat
+	var thread: Array = hy.thread(u)
+	var marks := hy.marks(u)
+	var near: Array = hy.close_to(u)
+	var road: Array = hy.road(u)
+	if thread.is_empty() and marks.is_empty() and near.is_empty() and road.is_empty():
+		return
+	body.add_child(ui.lbl(L.t("hy_road"), 19, UI.MAROON))
+	if not thread.is_empty():
+		var p := _panel("warn")
+		body.add_child(p)
+		var h := ui.hbox(8)
+		p.add_child(h)
+		h.add_child(ui.icon(str(thread[0]), 24))
+		var l := ui.lbl(str(thread[1]), 17, UI.INK, true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+	if not marks.is_empty():
+		var fl := ui.flow(6, 6)
+		body.add_child(fl)
+		for m: String in marks:
+			var chip := PanelContainer.new()
+			chip.add_theme_stylebox_override("panel", ui.sbox(UI.PAPER2, UI.R_BTN, Color(UI.TEAK, 0.45), 1, 5))
+			chip.add_child(ui.lbl(m, 15, UI.TEAK))
+			fl.add_child(chip)
+	if not near.is_empty():
+		var names: PackedStringArray = []
+		for m: Agents.Unit in near:
+			names.append(g.agents.name_of(m))
+		_line(body, "heart", L.t("hy_near", [", ".join(names)]))
+	for e: Array in road:
+		_line(body, "check" if e[0] else "warn", "%s · %s — %s" % [L.t("hy_day", [e[1]]), e[2], e[3]])
 
 ## After a turn of the screen: the life page that was open, if they are still here.
 func reopen_life() -> void:
