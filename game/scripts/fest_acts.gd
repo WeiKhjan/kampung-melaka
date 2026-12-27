@@ -273,7 +273,7 @@ class March extends Festival.Act:
 		var look := dir_at(s - p.back) if far < 0.25 else d
 		u.node.rotation.y = lerp_angle(u.node.rotation.y, atan2(look.x, look.y), minf(1.0, dt * 5.0))
 		u.lift = p.lift
-		u.anim = p.get_meta("w") if moving or far > 0.06 else p.anim
+		u.anim = p.get_meta("w") if moving or far > 0.06 else f.fit(u, p.anim)
 	func _ride(dt: float) -> void:
 		for r: Array in riders:
 			var n: Node3D = r[0]
