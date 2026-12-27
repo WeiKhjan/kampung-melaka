@@ -395,10 +395,18 @@ func _exit_tree() -> void:
 func start() -> void:
 	started = true
 	_scan_t = 0.0
+	levels()
 
-## Call after Prefs.sound / Prefs.music change.
+## The two volume bars of Settings. Loudness is heard in ratios, so the bar's position is squared: half way is a quarter.
+func levels() -> void:
+	vol_world = Prefs.vol_sound * Prefs.vol_sound
+	vol_ui = vol_world
+	vol_music = Prefs.vol_music * Prefs.vol_music
+
+## Call after Prefs.sound / Prefs.music or the volume bars change.
 func apply() -> void:
 	_scan_t = 0.0
+	levels()
 	if not Prefs.sound:
 		for p in _ui:
 			p.stop()

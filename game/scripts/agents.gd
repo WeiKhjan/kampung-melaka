@@ -2434,6 +2434,26 @@ func _hero(u: Unit, dt: float, night: bool) -> void:
 		if _fighter(u, dt, "silat"):
 			return
 	u.timer -= dt
+	# Night: heroes keep no house. From bedtime to first light each lies down on a mat on open ground near where the
+	# evening found them (the owner: "they sleep on the ground"); the two fighters are up at once when raiders come,
+	# because _fighter above answers before this.
+	var t: float = g.sky.t
+	if t >= D.SLEEP_AT and t < D.WAKE_AT:
+		match u.state:
+			"bed":
+				u.anim = "sleep"
+			"bed_go":
+				u.anim = "walk"
+				u.speed = 1.0
+				if step(u, dt):
+					u.state = "bed"
+					u.node.rotation.y = randf_range(-0.6, 0.6) + PI * 0.75   # lying across the view, head up the slope of the screen
+			_:
+				u.state = "bed_go"
+				go(u, _bed_spot(u))
+		return
+	if u.state == "bed" or u.state == "bed_go":
+		u.state = "idle"
 	if u.hero == "jaafar" and u.work != null and u.work.id == "pemburu" and not night:
 		_hunter(u, dt, u.work)
 		return
@@ -2459,6 +2479,37 @@ func _hero(u: Unit, dt: float, night: bool) -> void:
 				u.path.append_array(indoors(b, u.path[u.path.size() - 1], _rand_in(b, 0.5)))   # stand
 			else:
 				go(u, apart(u, spot))
+
+## Open ground for a hero's mat: the nearest tile to where they stand that is free, not a road and not at a door,
+## and that no other hero has taken.
+func _bed_spot(u: Unit) -> Vector2:
+	var c := _tile(u.pos)
+	var best := u.pos
+	var best_d := 1.0e9
+	for dj in range(-4, 5):
+		for di in range(-4, 5):
+			var q := Vector2i(c.x + di, c.y + dj)
+			if q.x < 1 or q.y < 1 or q.x >= Terrain.N - 1 or q.y >= Terrain.N - 1:
+				continue
+			if g.grid.is_point_solid(q) or not g.terrain.walkable(q.x, q.y) or g.road_at(q) != null:
+				continue
+			var at := Vector2(q.x + 0.5, q.y + 0.5)
+			var bad := false
+			for b in g.blds:
+				if g.door(b).distance_squared_to(at) < 1.2:
+					bad = true
+					break
+			for h in heroes:
+				if h != u and (h.state == "bed" or h.state == "bed_go") and (h.pos if h.state == "bed" else (h.path[h.path.size() - 1] if h.path.size() > 0 else h.pos)).distance_squared_to(at) < 1.0:
+					bad = true
+					break
+			if bad:
+				continue
+			var d := at.distance_squared_to(u.pos) + randf() * 0.5
+			if d < best_d:
+				best_d = d
+				best = at
+	return best
 
 func _towers(dt: float) -> void:
 	if foes.is_empty():
