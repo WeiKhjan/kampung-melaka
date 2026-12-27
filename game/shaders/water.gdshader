@@ -85,9 +85,11 @@ void fragment() {
 			float slide = (r1.r - 0.5) * 0.34 + (r2.g - 0.5) * 0.22;                    // each one slides the light sideways
 			vec4 gt = texture(glim_tex, (p + pe * slide) / glim_n);
 			float dash = 0.6 + 1.2 * smoothstep(0.36, 0.7, r1.g * 0.6 + r2.r * 0.4);
-			float calm = (1.0 - foam) * mix(1.0, 0.35, precipitation) * night_glow;
+			// the lights lie on the water from the hour the lamps are lit until first light, not only in the dead of night;
+			// a shower breaks them up but does not put them out
+			float calm = (1.0 - foam) * mix(1.0, 0.5, precipitation) * smoothstep(0.1, 0.6, night_glow);
 			lit = gt.rgb * dash * 2.4 * calm;
-			lit += vec3(0.62, 0.74, 0.95) * gt.a * dash * smoothstep(0.5, 1.0, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
+			lit += vec3(0.62, 0.74, 0.95) * gt.a * dash * smoothstep(0.35, 0.85, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
 		}
 		ALBEDO = c * dim;
 		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s)) + foam * 0.55 + web * 0.2, 0.0, 0.97);
