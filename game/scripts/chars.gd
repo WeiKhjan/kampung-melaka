@@ -161,9 +161,19 @@ class Loft:
 		if v[i].distance_squared_to(v[j]) > 1e-7 and v[j].distance_squared_to(v[k]) > 1e-7 and v[i].distance_squared_to(v[k]) > 1e-7:
 			b._face(b.solid, i, j, k)
 
+	## The widest reach of the rings: how many sides the surface needs to look round (see MB.many).
+	func _wide(b: MB, seg: int) -> int:
+		var r := 0.0
+		for e: Array in g:
+			r = maxf(r, maxf(e[2], e[3]))
+		return b.many(r, seg)
+
 	## The whole surface. under tints everything facing down (pale bellies).
 	func skin(b: MB, seg: int, rings: int, col: Color, mat := MB.COL, under := Color(-1, 0, 0), u0 := 0.0, u1 := 1.0, shade := 0.24) -> Loft:
 		var i0 := b.solid.v.size()
+		seg = _wide(b, seg)
+		if seg >= 14 and rings > 2:
+			rings = rings * 4 / 3
 		for k in rings + 1:
 			var u := lerpf(u0, u1, float(k) / rings)
 			for s in seg + 1:
@@ -185,6 +195,9 @@ class Loft:
 	## (each a number or a function of the angle). The rim turns in so the layer looks thick.
 	func shell(b: MB, a0: float, a1: float, lo: Variant, hi: Variant, off: float, seg: int, rings: int, col: Color, mat := MB.COL, flare := 0.0, shade := 0.24) -> Loft:
 		var i0 := b.solid.v.size()
+		seg = maxi(seg, ceili(_wide(b, seg) * (a1 - a0) / TAU))
+		if rings > 1 and seg >= 12:   # hats, scarves and hair follow the round of the head
+			rings = maxi(rings, 6 if a1 - a0 > 5.0 else 4)
 		var rows := rings + (3 if hi is Callable or float(hi) < 0.999 else 2)   # an open upper edge is turned in too
 		var uls := PackedFloat32Array()   # the two edges, per column
 		var uhs := PackedFloat32Array()
@@ -219,6 +232,8 @@ class Loft:
 	func dot(b: MB, u: float, a: float, rx: float, ry: float, col: Color, off := 0.004, seg := 8, mat := MB.COL, dome := 0.0) -> Loft:
 		var nn := normal(u, a)
 		var i0 := b.solid.v.size()
+		if seg > 4 and maxf(rx, ry) > 0.007:
+			seg = maxi(seg, 14 if seg > 7 and maxf(rx, ry) > 0.015 else 8)   # eyes are looked at from closest of all
 		_vert(b, at(u, a) + nn * (off + dome), nn, col, Vector2.ZERO, mat, 0.0)
 		for s in seg:
 			var t := TAU * s / seg
@@ -264,6 +279,10 @@ static func _limb(b: MB, pts: Array, rad: Array, col: Variant, mat := MB.COL, se
 	var whole: Vector3 = ((pts[m - 1] as Vector3) - (pts[0] as Vector3)).normalized()
 	var ref := Vector3.BACK if absf(whole.z) < 0.8 else Vector3.UP
 	var i0 := b.solid.v.size()
+	var thick := 0.0
+	for r: float in rad:
+		thick = maxf(thick, r)
+	seg = b.many(thick, seg)
 	for k in m:
 		var tg: Vector3 = ((pts[mini(k + 1, m - 1)] as Vector3) - (pts[maxi(k - 1, 0)] as Vector3)).normalized()
 		var x := tg.cross(ref).normalized()
@@ -283,6 +302,10 @@ static func _limb(b: MB, pts: Array, rad: Array, col: Variant, mat := MB.COL, se
 ## Ellipsoid without wasted triangles at its poles (same arguments as MB.sph).
 static func _ball(b: MB, r: float, x: float, y: float, z: float, col: Color, mat := MB.COL, sc := Vector3.ONE, seg := 8, rings := 5, _rough := 0.0, _seed := 0, shade := 0.24) -> void:
 	var i0 := b.solid.v.size()
+	var fine := b.many(r * maxf(sc.x, sc.z), seg)
+	if fine > seg:
+		seg = fine
+		rings = maxi(rings, mini(fine * 5 / 8, rings + 3))
 	for ri in rings + 1:
 		var ph := PI * ri / rings
 		for s in seg + 1:
