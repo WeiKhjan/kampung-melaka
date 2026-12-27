@@ -138,7 +138,12 @@ void fragment() {
 		d *= mix(1.0, 0.5, smoothstep(0.5, 1.0, fr));          // tucked under the course above
 		d *= 1.0 + 0.24 * (1.0 - smoothstep(0.0, 0.2, fr));    // sun-bleached tips
 		c *= mix(vec3(0.93, 0.98, 1.0), vec3(1.1, 1.01, 0.82), id * 0.6 + straw * 0.4);
-		if (fine_detail > 0.5) c *= 0.86 + 0.28 * vnoise(uv * 1.3 + 7.0);               // old and new patches
+		c *= mix(vec3(0.86, 0.88, 0.91), vec3(1.05, 1.01, 0.95), v_id);                 // this roof was laid long ago, that one last month
+		if (fine_detail > 0.5) {
+			c *= 0.86 + 0.28 * vnoise(uv * 1.3 + 7.0 + v_id * 23.0);                    // old and new patches
+			float wear = smoothstep(0.58, 0.86, vnoise(uv * vec2(1.7, 2.3) + v_id * 41.0));
+			c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.94, 0.92, 0.86), wear * (0.5 - 0.3 * v_id));   // straw greyed by the rain
+		}
 		float bx = fract(bu + row * 0.37) - 0.5;
 		g = vec2(-bx * 0.8 * bs, -0.3 + 1.3 * (1.0 - smoothstep(0.0, 0.14, fr)));
 		rough = 0.82; rim = 0.14;

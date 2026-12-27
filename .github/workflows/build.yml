@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", ".github/workflows/build.yml"]
+    paths: ["game/**", "tools/test_sound.gd", ".github/workflows/build.yml"]
 permissions:
   contents: write
 concurrency:
@@ -27,6 +27,19 @@ jobs:
           unzip -q g.zip && sudo install -m755 Godot_v*_linux.x86_64 /usr/local/bin/godot
       - name: Import
         run: timeout 900 godot --headless --path game --import
+      - name: Sound - every place and building asks for the sounds it should
+        run: timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_sound.gd
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Damaged files, a full disk, starting over, two devices on one code: against the real server code, run here.
+      - name: A kampung must not get lost
+        run: |
+          node cloud/test/server.mjs 8799 & SERVER=$!
+          trap 'kill $SERVER' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8799/test/log
+          XDG_DATA_HOME="$(mktemp -d)" timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_saves.gd 2>&1 | tee saves.log
+          grep -q 'Save checks finished with 0 failures' saves.log
       - name: Play 40 game-minutes with the auto-player
         run: |
           set -o pipefail

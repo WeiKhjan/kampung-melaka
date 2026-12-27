@@ -629,15 +629,6 @@ def conch(rng, take):
     return _conch(rng, 392.0, 1.3)
 
 
-@fx("wave_wash", 2, gain=-9, gap=2500, long=True)
-def wave_wash(rng, take):
-    n = secs(2.8)
-    t = np.arange(n) / SR
-    e1 = np.where(t < 0.7, (t / 0.7) ** 2, np.exp(-(t - 0.7) / 0.5))
-    e2 = np.where(t < 1.0, (t / 1.0) ** 3, np.exp(-(t - 1.0) / 0.7))
-    return edges(band(n, rng, 200, 3500, 1) * e1 + 0.6 * band(n, rng, 1800, 9000, 1) * e2, 0.01, 0.4)
-
-
 @fx("thunder", 3, gain=-5, gap=6000, long=True, spread=0.03)
 def thunder(rng, take):
     d = [4.5, 5.5, 3.8][take]

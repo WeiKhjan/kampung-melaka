@@ -2779,7 +2779,7 @@ var _cloud_typed := ""
 func open_cloud() -> void:
 	var c: Cloud = main.cloud
 	_open("cloud", L.t("cloud"), "save")
-	var note := lbl(L.t("cloud_tip" if c.code != "" else "cloud_first"), F_S, TEAK, true)
+	var note := lbl(L.t("cloud_newer_tip" if c.newer else ("cloud_tip" if c.code != "" else "cloud_first")), F_S, MAROON if c.newer else TEAK, true)
 	sheet_body.add_child(note)
 	var state := lbl("", F_S, JADE, true)
 	if c.code != "":   # the code, large, with a button that copies it
@@ -2799,7 +2799,9 @@ func open_cloud() -> void:
 		mine.add_child(copy)
 	var top := hbox(GAP)
 	sheet_body.add_child(top)
-	var sb := ibtn("save", func() -> void: pass, 2, L.t("cloud_again" if c.code != "" else "cloud_get"))
+	var sb := ibtn("save", func() -> void: pass, 2, L.t("cloud_mine" if c.newer else ("cloud_again" if c.code != "" else "cloud_get")))
+	if c.newer:
+		top.add_child(ibtn("down", func() -> void: _cloud_fetch(c.code, state), 2, L.t("cloud_theirs")))
 	top.add_child(sb)
 	state.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(state)
@@ -2807,13 +2809,14 @@ func open_cloud() -> void:
 		if c.busy:
 			return
 		state.text = L.t("cloud_wait")
-		g.save_game()
-		c.push(FileAccess.get_file_as_string(Game.SAVE_PATH))
+		c.push(g.save_game(), c.newer)   # (another device has saved since: the button then says "Keep this one")
 		var r: Array = await c.saved
 		if not is_instance_valid(state):
 			return
 		if r[0]:
 			toast(L.t("cloud_ok"), 2)
+			open_cloud()
+		elif r[2] == "newer":
 			open_cloud()
 		else:
 			state.text = L.t("cloud_slow" if r[2] == "slow_down" else "cloud_fail"))
@@ -2868,16 +2871,49 @@ func open_cloud() -> void:
 	var lb := ibtn("down", func() -> void: pass, 3, L.t("cloud_load"))
 	acts.add_child(lb)
 	lb.pressed.connect(func() -> void:
-		if c.busy or _cloud_typed.length() != 12:
-			return
-		state.text = L.t("cloud_wait")
-		c.pull(_cloud_typed)
-		var r: Array = await c.loaded
-		if not r[0]:
-			if is_instance_valid(state):
-				state.text = L.t("cloud_bad" if r[2] in ["no_such_code", "bad_code"] else "cloud_fail")
-			return
-		main.adopt_save(JSON.stringify(r[1])))
+		if _cloud_typed.length() == 12:
+			_cloud_fetch(_cloud_typed, state))
+	# kampungs this device had before: a tap fills in the code
+	if not c.old.is_empty():
+		sheet_body.add_child(lbl(L.t("cloud_old"), F_S, TEAK, true))
+		var fl := flow(GAP, GAP)
+		sheet_body.add_child(fl)
+		for was: String in c.old:
+			fl.add_child(btn(Cloud.pretty(was), func() -> void:
+				_cloud_typed = was
+				show.call(), 1, 18))
+
+## Fetches a kampung from the cloud and starts again from it; `state` says how it goes.
+func _cloud_fetch(code: String, state: Label) -> void:
+	var c: Cloud = main.cloud
+	if c.busy:
+		return
+	state.text = L.t("cloud_wait")
+	c.pull(code)
+	var r: Array = await c.loaded
+	if r[0] and main.adopt_save(JSON.stringify(r[1])):
+		return
+	if is_instance_valid(state):
+		state.text = L.t("save_failed" if r[0] else ("cloud_bad" if r[2] in ["no_such_code", "bad_code"] else "cloud_fail"))
+
+## On the title page: says when the kampung on this device could not be read, and offers the one in the cloud.
+func show_trouble() -> void:
+	var c: Cloud = main.cloud
+	if SaveFile.trouble == "backup":
+		show_card(L.t("save_mended"), L.t("save_mended_text"))
+	if g.settled or Game.SAVE_OFF:
+		return
+	var there: bool = c.available() and not c.old.is_empty()
+	if SaveFile.trouble != "damaged" and not there:
+		return
+	show_card(L.t("save_lost") if SaveFile.trouble == "damaged" else L.t("cloud"), L.t("save_lost_text") if SaveFile.trouble == "damaged" else L.t("cloud_there"),
+		L.t("cloud_code") + ": " + Cloud.pretty(c.old[0]) if there else "")
+	if there:
+		var state := lbl("", F_S, JADE, true)
+		var b := ibtn("down", func() -> void: _cloud_fetch(c.old[0], state), 0, L.t("cloud_theirs"), 24)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_card_box.add_child(b)
+		_card_box.add_child(state)
 
 # ---------- popup cards ----------
 
@@ -3124,7 +3160,8 @@ func show_title() -> void:
 			L.lang = k
 			Prefs.save_all()
 			rebuild()
-			show_title(), 0 if k == L.lang else 1, 19)
+			show_title()
+			show_trouble(), 0 if k == L.lang else 1, 19)
 		lg.custom_minimum_size = Vector2(150 if k < 2 else 190, TOUCH + 4.0)
 		langs.add_child(lg)
 	v.add_child(langs)

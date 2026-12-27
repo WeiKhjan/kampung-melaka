@@ -693,6 +693,50 @@ static func _all(m: Node) -> void:
 		out.blit_rect(ims[k], Rect2i(0, 0, 320, 320), Vector2i((k % 6) * 320, (k / 6) * 320))
 	out.save_png(m.arg("shot"))
 
+## --check=sound: in a real town, goes to the beach, the river, the forest, the school and the eating house, and
+## listens there: which beds have come up, how loud each is and how far the music has stepped back.
+## (Run with --demo=city --t=0.3; for the map of what is heard where, see tools/test_sound.gd.)
+static func check_sound(m: Node) -> void:
+	var g: Game = m.game
+	var s: Sfx = m.sfx
+	var bad := 0
+	var mid := Terrain.N * 0.5
+	var stops := [["beach", Vector3(mid, 0, Terrain.SEA_Z - 0.8), 5.0, "amb_sea"], ["open sea", Vector3(mid, 0, Terrain.N - 2.0), 6.0, "amb_swell"],
+		["deep forest", Vector3(mid, 0, 3.0), 5.0, "amb_forest"]]
+	if not Terrain._riv.is_empty():
+		stops.append(["river", Vector3(Terrain.river_x(20.0) + float(Terrain.site()["half"]) + 0.4, 0, 20.0), 5.0, "amb_river" if Terrain.site_id != 1 else "amb_stream"])
+	for e: Array in [["sekolah", "amb_class"], ["warung", "amb_chat"]]:
+		var b := _bld(g, e[0])
+		if b != null:
+			stops.append([e[0], Vector3(b.i + b.w() * 0.5, 0, b.j + b.d() * 0.5), 4.0, e[1]])
+	stops.append(["whole island", Vector3(mid, 0, mid), CamRig.ZOOM_MAX, ""])
+	for st: Array in stops:
+		m.rig.target = st[1]
+		m.rig._has_goal = false
+		m.rig.zoom = st[2]
+		await m.get_tree().create_timer(6.0, true, false, true).timeout
+		var lay := s.layers()
+		var names := lay.keys()
+		names.sort_custom(func(a: String, c: String) -> bool: return float(lay[a]) > float(lay[c]))
+		var line := ""
+		for n: String in names:
+			if float(lay[n]) > 0.03:
+				line += "%s %.2f (%.0f dB)  " % [n.trim_prefix("amb_"), lay[n], linear_to_db(float(lay[n])) + float(Sfx.LOOPS[n]) - 24.0]
+		var heard := []
+		for v: Dictionary in s.voices():
+			heard.append("%s %.2f" % [v["id"], v["gain"]])
+		print("SOUND %-12s music x%.2f | %s| %s" % [st[0], 1.0 - Sfx.DUCK * s._duck, line, ", ".join(heard)])
+		var want: String = st[3]
+		var shop := _bld(g, st[0])
+		if shop != null and shop.idle_reason != "":
+			print("SOUND note: the %s is not at work (%s), so it has its idle voice" % [st[0], shop.idle_reason])
+		elif want != "" and (float(lay.get(want, 0.0)) < 0.5 or names[0] != want and float(lay[names[0]]) > float(lay.get(want, 0.0)) + 0.25):
+			bad += 1
+			print("SOUND wrong: %s should lead at the %s" % [want, st[0]])
+		if want == "" and not names.is_empty() and float(lay[names[0]]) > 0.85:
+			print("SOUND note: %s is at %.2f over the whole island" % [names[0], lay[names[0]]])
+	print("sound check: %d stops, %d wrong" % [stops.size(), bad])
+
 ## --check=hands: how many hands are at work on average over a day, building by building (to compare two versions of the game).
 static func check_hands(m: Node) -> void:
 	var g: Game = m.game
