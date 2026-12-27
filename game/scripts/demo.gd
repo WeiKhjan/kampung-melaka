@@ -242,6 +242,21 @@ static func open(m: Node, what: String) -> void:
 						m.rig.focus(b.center(), 8.0)
 						break
 				g.spot.emit(L.t("ev_wedding_t", [L.t("c_melayu")]), 2, func() -> Vector3: return g.find("istana").center())
+			"gaze":   # the lights on the water at dusk, and a few of the kampung come down to the bank to look (Glimmer)
+				g.sky.t = 0.58
+				g.sky.speed = 1.0
+				g.sky.raining = false
+				g.sky.next_rain = 9999.0
+				g.glim.paint()
+				var at: Vector2 = g.glim.best()
+				var near: Array = g.agents.folk.filter(func(u: Agents.Unit) -> bool: return u.node.visible and u.ill <= 0.0)
+				near.sort_custom(func(x: Agents.Unit, y: Agents.Unit) -> bool: return x.pos.distance_to(at) < y.pos.distance_to(at))
+				for u: Agents.Unit in near.slice(0, 6):
+					u.state = "idle"
+					u.work = null
+					u.pos = at + Vector2(randf_range(-1.5, 1.5), randf_range(-1.5, 1.5)) - Glimmer.toward() * 2.0
+					g.agents._to_water(u)
+				m.rig.focus(Vector3(at.x + 1.2, 0, at.y + 1.2), float(m.arg("zoom")) if m.arg("zoom") != "" else 6.0)
 			"flood", "evac", "evac2":   # hazard: the long rain at its highest (evac: with houses by the water, so the sampans
 				# come out; evac2: and a fire watch at hand)
 				var first: Game.Bld = null

@@ -1296,6 +1296,115 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=glimmer: the lights on the water after dark (Glimmer) and the people who come to look at them.
+static func check_glimmer(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var bad := 0
+	var was_told := Prefs.told_glim
+	Prefs.told_glim = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	if g.terrain.water_mat == null:
+		print("bad: the water has no material to give the lights to")
+		bad += 1
+	# 1. dusk: the picture is painted, there are lights in it and places on the bank to see them from
+	g.sky.t = 0.53
+	g.sky.speed = 1.0
+	Engine.time_scale = 4.0
+	var t0 := 0.0
+	while t0 < 5.0:
+		t0 += await _frame(m)
+	var lights := g.glim.lights
+	print("GLIMMER ", lights, " lights painted, ", g.glim.spots.size(), " places on the bank, the brightest at ", g.glim.best(), ", night ", snappedf(g.sky.night, 0.01))
+	if g.glim.tex == null or lights <= 0 or g.glim.spots.is_empty():
+		print("bad: nothing lies on the water")
+		bad += 1
+	elif g.terrain.water_mat.get_shader_parameter("glim_tex") != g.glim.tex:
+		print("bad: the water was not given the picture")
+		bad += 1
+	for s: Array in g.glim.spots:
+		var t := Vector2i(int(s[0].x - s[1].x * 0.22), int(s[0].y - s[1].y * 0.22))
+		if g.terrain.tile(t.x, t.y) == Terrain.WATER or g.occ.has(t) or g.terrain.tile(t.x + int(s[1].x), t.y + int(s[1].y)) != Terrain.WATER:
+			print("bad: a place to look from that is not on the bank: ", s)
+			bad += 1
+	# 2. the evening: people come down, sit on dry ground and face the water
+	var seen := {}
+	var most := 0
+	var wet := 0
+	var askew := 0
+	var sat := {}
+	while g.sky.t < 0.6:
+		var dt := await _frame(m)
+		var now := 0
+		for u in a.folk:
+			if u.state == "gaze":
+				now += 1
+				seen[u.serial] = true
+				sat[u.serial] = float(sat.get(u.serial, 0.0)) + dt
+				var t := Vector2i(int(u.pos.x), int(u.pos.y))
+				var way := g.glim.water_from(u.pos)
+				if g.terrain.tile(t.x, t.y) == Terrain.WATER or way == Vector2.ZERO:
+					wet += 1
+				elif sat[u.serial] > 3.0 and absf(angle_difference(u.node.rotation.y, atan2(way.x, way.y))) > 0.3:
+					askew += 1
+		most = maxi(most, now)
+	print("GLIMMER by t=0.60: ", seen.size(), " people came to look, ", most, " at once; not on the bank ", wet, ", not facing the water ", askew)
+	if seen.is_empty() or wet > 0 or askew > 0:
+		print("bad: nobody on the bank, or somebody in the wrong place")
+		bad += 1
+	# 3. a new lamp by the water is in the picture soon after
+	var lamp := Demo.put_near(g, "pelita", Vector2i(int(g.glim.best().x), int(g.glim.best().y)))
+	t0 = 0.0
+	while t0 < 4.0:
+		t0 += await _frame(m)
+	print("GLIMMER a lamp more: ", lights, " -> ", g.glim.lights, " lights")
+	if lamp == null or g.glim.lights != lights + 1:
+		print("bad: the new lamp is not on the water")
+		bad += 1
+	# 4. rain sends them indoors; nobody is left sitting there through the night
+	g.sky.t = 0.56
+	t0 = 0.0
+	while t0 < 30.0 and _gazing(a) == 0:
+		t0 += await _frame(m)
+	var before := _gazing(a)
+	g.sky.raining = true
+	g.sky.rain_left = 30.0
+	t0 = 0.0
+	while t0 < 3.0:
+		t0 += await _frame(m)
+	print("GLIMMER rain: ", before, " on the bank, ", _gazing(a), " a moment later")
+	if _gazing(a) > 0:
+		print("bad: somebody sits in the rain")
+		bad += 1
+	g.sky.raining = false
+	g.sky.rain_left = 0.0
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.6
+	while g.sky.t < 0.7:
+		await _frame(m)
+	print("GLIMMER at t=0.70: ", _gazing(a), " still on the bank")
+	if _gazing(a) > 0:
+		print("bad: somebody stays out on the bank all night")
+		bad += 1
+	if not L.T.has("glim_note") or not L.T.has("do_gaze"):
+		print("bad: a text is missing")
+		bad += 1
+	Engine.time_scale = 1.0
+	Prefs.told_glim = was_told
+	print("GLIMMER all well" if bad == 0 else "GLIMMER %d wrong" % bad)
+
+static func _gazing(a: Agents) -> int:
+	var n := 0
+	for u in a.folk:
+		if u.state == "gaze" or u.state == "gaze_go":
+			n += 1
+	return n
+
+static func _frame(m: Node) -> float:
+	await m.get_tree().process_frame
+	return m.get_process_delta_time()
+
 static func check_hazard(m: Node) -> void:
 	var g: Game = m.game
 	var hz := g.haz
