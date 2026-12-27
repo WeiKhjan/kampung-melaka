@@ -24,7 +24,7 @@ static func _th(k: int) -> Color:
 	if LV >= 3:
 		return Color(0.42, 0.27, 0.2) if k == 0 else Color(0.5, 0.31, 0.22)
 	if LV == 2:
-		return Color(0.7, 0.55, 0.31) if k == 0 else Color(0.84, 0.66, 0.35)
+		return Color(0.68, 0.54, 0.32) if k == 0 else Color(0.8, 0.64, 0.38)
 	return Color(0.53, 0.46, 0.34) if k == 0 else Color(0.64, 0.54, 0.37)
 
 static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
@@ -2082,61 +2082,148 @@ static func _pelabuhan(b: MB) -> void:
 	_w_ming(b, 0.78, 0.175, 4.2, 0.8)
 	_w_bale(b, 2.22, 0.175, 4.46, 0.2, 0.12, 0.15, RED, MB.SONGKET)
 
-## The fire watch: an open shed full of water jars, pails on a rail, a ladder, thatch hooks and a slit drum to call
-## the neighbours (2 x 2 tiles, door side at z = 2).
+## The fire watch: water jars under an open shed, a lookout with the alarm drum, red pails, a ladder and thatch hooks.
+## The lookout grows from a climbing mast to a roofed tower, and the water travels: on a hand cart, then in a pump
+## (2 x 2 tiles, door side at z = 2).
+# people: they stand at 0.9, 0.95 by the jars, 0.7 and 1.15, 1.4 in the yard and 1.0, 1.9 at the gate: keep those clear.
 static func _bomba(b: MB) -> void:
 	var lvl := LV
+	var red := Color(0.78, 0.16, 0.1)
 	var post := WD if lvl < 3 else RED.darkened(0.15)
 	var jar := Color(0.5, 0.29, 0.18) if lvl < 3 else Color(0.16, 0.38, 0.52)
-	if lvl >= 2:
-		b.box(1.84, 0.04, 1.84, 1.0, 0, 1.0, STONEC, MB.STONE)
-	var fy := 0.04 if lvl >= 2 else 0.0
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			b.box(0.07, 1.0, 0.07, 1.0 + sx * 0.72, fy, 1.0 + sz * 0.72, post, MB.WOOD)
-			b.box(0.11, 0.07, 0.11, 1.0 + sx * 0.72, fy, 1.0 + sz * 0.72, STONEC, MB.STONE)
-		b.box(0.05, 0.05, 1.5, 1.0 + sx * 0.72, fy + 0.95, 1.0, post, MB.WOOD)
-	for sz: float in [-1.0, 1.0]:
-		b.box(1.5, 0.05, 0.05, 1.0, fy + 0.95, 1.0 + sz * 0.72, post, MB.WOOD)
-	# half-height back wall of planks, so that the jars stand in the shade
-	b.box(1.44, 0.42, 0.03, 1.0, fy, 0.3, WM, MB.WOOD)
+	var fy := 0.04 if lvl >= 2 else 0.012
 	if lvl == 1:
-		_h_roof(b, 1.9, 0.5, 1.9, 1.0, fy + 1.0, 1.0, _th(1), false, 0.06, {"vent": false, "inset": 0.08})
+		b.box(1.9, 0.012, 1.9, 1.0, 0, 1.0, Color(0.72, 0.57, 0.39), MB.COL)
 	else:
-		_h_limas(b, 1.96, 0.52, 1.96, 1.0, fy + 1.0, 1.0, _th(lvl), 0.7, {"flare": 0.06})
-	# the water: big jars along the back, more of them with every level
-	var n := 3 + lvl
-	for k in n:
-		Props.tempayan(b, 0.42 + 1.16 * k / float(n - 1), fy, 0.5, jar)
-	Props.tempayan(b, 0.46, fy, 0.92, jar)
-	Props.tempayan(b, 1.54, fy, 0.92, jar)
-	# pails hung on a rail between the front posts
-	b.box(1.36, 0.03, 0.03, 1.0, fy + 0.62, 1.72, WL, MB.WOOD)
-	for k in 5:
-		var x := 0.5 + 0.25 * k
-		b.box(0.006, 0.09, 0.006, x, fy + 0.53, 1.72, W_ROPE)
-		b.cyl(0.05, 0.038, 0.09, x, fy + 0.44, 1.72, WM if k % 2 else WL, MB.WOOD, 7)
-	# the slit drum that calls everybody, hung under the eaves
-	b.box(0.008, 0.2, 0.008, 1.52, fy + 0.76, 1.5, W_ROPE)
-	b.cyl(0.07, 0.06, 0.34, 1.52, fy + 0.42, 1.5, Color(0.42, 0.3, 0.2), MB.WOOD, 8)
-	b.box(0.012, 0.24, 0.02, 1.52, fy + 0.47, 1.565, Color(0.12, 0.09, 0.07))
-	# ladder and long thatch hooks leaning on the eaves
-	_w_ladder(b, Vector3(1.93, 0, 0.75), Vector3(1.78, fy + 1.0, 0.75), Vector3(0, 0, 0.09), 7)
-	for k in 2:
-		_w_bar(b, Vector3(0.06, 0, 1.2 + 0.16 * k), Vector3(0.24, fy + 1.3, 1.1 + 0.16 * k), 0.012, Color(0.74, 0.66, 0.36), 5)
-		b.box(0.07, 0.014, 0.014, 0.27, fy + 1.3, 1.1 + 0.16 * k, Color(0.3, 0.3, 0.32))
+		b.box(1.9, 0.04, 1.9, 1.0, 0, 1.0, STONEC, MB.STONE)
+		b.box(1.9, 0.05, 0.05, 1.0, 0, 0.05, STONEC.darkened(0.12), MB.STONE)
+	# --- the shed over the water
+	var cx := 1.26
+	for x: float in [0.68, 1.84]:
+		for z: float in [0.24, 1.06]:
+			b.box(0.065, 0.92, 0.065, x, fy, z, post, MB.WOOD)
+			b.box(0.11, 0.06, 0.11, x, fy, z, STONEC, MB.STONE)
+		b.box(0.045, 0.045, 0.9, x, fy + 0.87, 0.65, post, MB.WOOD)
+		# knee braces
+		b.box(0.025, 0.2, 0.025, x + (0.07 if x < 1.0 else -0.07), fy + 0.71, 1.06, post, MB.WOOD, Vector3(0, 0, 0.75 if x < 1.0 else -0.75))
+	for z: float in [0.24, 1.06]:
+		b.box(1.24, 0.045, 0.045, cx, fy + 0.87, z, post, MB.WOOD)
+	b.box(1.16, 0.62, 0.03, cx, fy, 0.24, WM if lvl == 1 else red.lerp(WM, 0.35), MB.WOOD)
+	b.box(1.2, 0.035, 0.05, cx, fy + 0.62, 0.24, post, MB.WOOD)
+	var trim := {"vent": lvl >= 2, "inset": 0.08}
 	if lvl >= 2:
-		# a water cask on a hand cart
-		b.box(0.5, 0.03, 0.3, 1.12, fy + 0.12, 1.3, WM, MB.WOOD)
-		for sz: float in [-1.0, 1.0]:
-			b.cyl(0.11, 0.11, 0.025, 1.12, fy + 0.02, 1.3 + sz * 0.17, WD, MB.WOOD, 10, Vector3(PI * 0.5, 0, 0))
-		b.cyl(0.13, 0.13, 0.36, 0.94, fy + 0.29, 1.3, Color(0.56, 0.4, 0.25), MB.WOOD, 10, Vector3(0, 0, -PI * 0.5))
-		_w_bar(b, Vector3(1.36, fy + 0.14, 1.3), Vector3(1.66, fy + 0.3, 1.3), 0.012, WL)
-	if lvl >= 3:
-		# a bronze bell in place of the drum's poor cousin, and a gilded finial
-		b.cyl(0.03, 0.075, 0.12, 0.48, fy + 0.66, 1.5, Color(0.72, 0.55, 0.25), MB.GOLD, 9)
-		b.box(0.008, 0.16, 0.008, 0.48, fy + 0.78, 1.5, W_ROPE)
-		_h_spire(b, 1.0, fy + 1.52, 1.0, 0.8)
+		trim["trim"] = red if lvl == 2 else ROYAL
+	_h_roof(b, 1.46, 0.42, 1.14, cx, fy + 0.92, 0.65, _th(1), false, 0.06 + 0.02 * lvl, trim)
+	# the water: big jars along the back, more of them with every level
+	var n := 2 + lvl
+	for k in n:
+		Props.tempayan(b, 0.82 + 0.88 * k / float(n - 1), fy, 0.43, jar)
+	Props.tempayan(b, 1.62, fy, 0.78, jar)
+	if lvl >= 2:
+		Props.tempayan(b, 1.36, fy, 0.72, jar.lightened(0.08))
+	# pails hung on the back wall, under the painted sign of the water drop
+	for k in 5:
+		_bomba_pail(b, Vector3(0.84 + 0.21 * k, fy + 0.5, 0.29), red, k % 2 == 0)
+	# --- pails ready for the chain of hands: a rack by the gate and a stack beside it
+	for z: float in [1.36, 1.86]:
+		b.box(0.035, 0.5, 0.035, 1.86, fy, z, post, MB.WOOD)
+	b.box(0.035, 0.035, 0.6, 1.86, fy + 0.46, 1.61, post, MB.WOOD)
+	for k in 3:
+		_bomba_pail(b, Vector3(1.86, fy + 0.45, 1.45 + 0.16 * k), red, true)
+	for q: Vector3 in [Vector3(1.6, 0, 1.84), Vector3(1.72, 0, 1.8), Vector3(1.66, 0.085, 1.82)]:
+		b.cyl(0.055, 0.04, 0.085, q.x, fy + q.y, q.z, red if q.y > 0.0 else WM, MB.WOOD, 9)
+		b.torus(0.054, 0.005, q.x, fy + q.y + 0.083, q.z, W_IRON if q.y == 0.0 else ROYAL, MB.COL, 9, 3)
+	# ladder on the eaves, thatch hooks and wet beaters leaning on the lookout
+	_w_ladder(b, Vector3(1.95, 0, 0.95), Vector3(1.86, fy + 1.05, 0.78), Vector3(0, 0, 0.085), 7)
+	for k in 2:
+		_w_bar(b, Vector3(0.08, 0, 0.98 + 0.12 * k), Vector3(0.2, fy + 1.12, 0.6 + 0.1 * k), 0.012, Color(0.74, 0.66, 0.36), 5)
+		b.box(0.08, 0.016, 0.016, 0.23, fy + 1.12, 0.6 + 0.1 * k, W_IRON)
+	# sand to smother what water would only spread
+	b.box(0.3, 0.1, 0.2, 0.24, fy, 1.42, WM if lvl == 1 else red, MB.WOOD)
+	b.sph(0.13, 0.24, fy + 0.085, 1.42, Color(0.9, 0.79, 0.55), MB.COL, Vector3(0.95, 0.42, 0.6), 9, 4)
+	_w_bar(b, Vector3(0.3, fy + 0.11, 1.42), Vector3(0.36, fy + 0.4, 1.3), 0.009, WL)
+	# --- the lookout
+	var tx := 0.34
+	var tz := 0.36
+	var top := [1.45, 1.5, 1.72][lvl - 1] as float
+	if lvl == 1:   # a mast with rungs and a little perch
+		_w_bar(b, Vector3(tx, 0, tz), Vector3(tx, top + 0.34, tz), 0.034, WD, 6)
+		for k in 6:
+			b.cyl(0.011, 0.011, 0.24, tx - 0.12, 0.2 + 0.19 * k, tz, WL, MB.WOOD, 5, Vector3(0, 0, -PI * 0.5))
+		b.cyl(0.17, 0.15, 0.03, tx, top, tz, WL, MB.WOOD, 9)
+		_w_bar(b, Vector3(tx, top - 0.08, tz), Vector3(tx - 0.2, top - 0.02, tz + 0.2), 0.016, WD, 5)   # arm for the drum, clear of the roof
+		_bomba_drum(b, Vector3(tx - 0.18, top - 0.01, tz + 0.18))
+	else:
+		var hw := 0.2
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				_w_bar(b, Vector3(tx + sx * (hw + 0.05), 0, tz + sz * (hw + 0.05)), Vector3(tx + sx * hw * 0.85, top + 0.46, tz + sz * hw * 0.85), 0.026, post, 5)
+				b.box(0.1, 0.06, 0.1, tx + sx * (hw + 0.05), fy, tz + sz * (hw + 0.05), STONEC, MB.STONE)
+		for y: float in [0.5, 1.0]:   # crossed ties on the two sides one sees
+			var w0 := lerpf(hw + 0.05, hw * 0.85, y / (top + 0.46))
+			var w1 := lerpf(hw + 0.05, hw * 0.85, (y + 0.4) / (top + 0.46))
+			for q: float in [-1.0, 1.0]:
+				_w_bar(b, Vector3(tx - q * w0, y, tz + w0), Vector3(tx + q * w1, y + 0.4, tz + w1), 0.012, post.lightened(0.1), 4)
+				_w_bar(b, Vector3(tx + w0, y, tz - q * w0), Vector3(tx + w1, y + 0.4, tz + q * w1), 0.012, post.lightened(0.1), 4)
+		b.box(0.52, 0.035, 0.52, tx, top, tz, WL, MB.WOOD)
+		for sx: float in [-1.0, 1.0]:   # railing painted red
+			b.box(0.024, 0.024, 0.48, tx + sx * 0.23, top + 0.17, tz, red, MB.WOOD)
+			b.box(0.48, 0.024, 0.024, tx, top + 0.17, tz + sx * 0.23, red, MB.WOOD)
+			for k in 4:
+				b.box(0.014, 0.14, 0.014, tx + sx * 0.23, top + 0.03, tz - 0.18 + 0.12 * k, red.darkened(0.12))
+				b.box(0.014, 0.14, 0.014, tx - 0.18 + 0.12 * k, top + 0.03, tz + sx * 0.23, red.darkened(0.12))
+		_w_ladder(b, Vector3(tx, 0, tz + 0.36), Vector3(tx, top + 0.05, tz + 0.25), Vector3(0.075, 0, 0), 8 + lvl)
+		_h_limas(b, 0.74, 0.3, 0.74, tx, top + 0.46, tz, _th(1), 0.06, {"flare": 0.05, "capr": 0.02})
+		if lvl == 2:
+			_bomba_drum(b, Vector3(tx + 0.04, top + 0.43, tz + 0.06))
+			_w_pennant(b, tx, top + 0.98, tz, Vector3(0.6, 0, 0.8), 0.32, 0.16, red)
+			_w_bar(b, Vector3(tx, top + 0.72, tz), Vector3(tx, top + 1.0, tz), 0.01, WD)
+		else:   # a bronze bell with its rope
+			b.lathe(PackedVector2Array([Vector2(0.082, 0), Vector2(0.076, 0.016), Vector2(0.058, 0.055), Vector2(0.05, 0.1), Vector2(0.022, 0.13), Vector2(0.003, 0.134)]), tx, top + 0.25, tz, Color(0.86, 0.64, 0.26), MB.GOLD, 12)
+			b.box(0.01, 0.1, 0.01, tx, top + 0.38, tz, W_ROPE)
+			b.box(0.007, 0.36, 0.007, tx, top - 0.1, tz, W_ROPE)
+			_h_spire(b, tx, top + 0.76, tz, 0.72)
+			_w_pennant(b, tx + 0.2, top + 0.66, tz + 0.2, Vector3(0.6, 0, 0.8), 0.32, 0.16, red)
+	Props.banner(b, 0.12, 1.66, 0.98, red)
+	if lvl < 2:
+		return
+	# --- a water cask on a hand cart; the richest crew has a pump with two brass barrels
+	b.at(1.5, fy, 1.38, -PI * 0.5)
+	b.box(0.46, 0.03, 0.26, 0, 0.12, 0, WM if lvl == 2 else red, MB.WOOD)
+	for sz: float in [-1.0, 1.0]:
+		b.cyl(0.115, 0.115, 0.024, 0, 0.002, sz * 0.155, WD if lvl == 2 else ROYAL.darkened(0.1), MB.WOOD, 12, Vector3(PI * 0.5, 0, 0))
+		b.cyl(0.03, 0.03, 0.034, 0, 0.1, sz * 0.158, W_IRON, MB.COL, 7, Vector3(PI * 0.5, 0, 0))
+		_w_bar(b, Vector3(0.2, 0.14, sz * 0.09), Vector3(0.44, 0.27, sz * 0.09), 0.011, WL)
+	_w_bar(b, Vector3(0.43, 0.265, -0.11), Vector3(0.43, 0.265, 0.11), 0.011, WL)
+	if lvl == 2:
+		b.cyl(0.12, 0.12, 0.36, -0.18, 0.27, 0, Color(0.56, 0.4, 0.25), MB.WOOD, 12, Vector3(0, 0, -PI * 0.5))
+		for x: float in [-0.11, 0.11]:
+			b.torus(0.121, 0.008, x, 0.27, 0, W_IRON, MB.COL, 12, 3, Vector3(0, 0, PI * 0.5))
+	else:
+		b.box(0.36, 0.13, 0.22, -0.02, 0.15, 0, red, MB.WOOD)
+		b.box(0.38, 0.018, 0.24, -0.02, 0.27, 0, ROYAL, MB.GOLD)
+		for x: float in [-0.1, 0.06]:
+			b.cyl(0.036, 0.036, 0.15, x, 0.28, 0, Color(0.86, 0.64, 0.26), MB.GOLD, 10)
+			b.box(0.012, 0.09, 0.012, x, 0.42, 0, W_IRON)
+		_w_bar(b, Vector3(-0.27, 0.45, 0), Vector3(0.23, 0.53, 0), 0.014, WL)   # rocking beam, a handle at each end
+		for e: Vector2 in [Vector2(-0.26, 0.452), Vector2(0.22, 0.528)]:
+			_w_bar(b, Vector3(e.x, e.y, -0.1), Vector3(e.x, e.y, 0.1), 0.011, WD)
+		b.tube(PackedVector3Array([Vector3(-0.18, 0.22, 0.1), Vector3(-0.26, 0.24, 0.13), Vector3(-0.3, 0.36, 0.11), Vector3(-0.26, 0.5, 0.06)]), 0.014, Color(0.86, 0.64, 0.26), MB.GOLD, 6)
+	b.reset()
+
+## A pail hung from p by its rope, red ones for the fire only.
+static func _bomba_pail(b: MB, p: Vector3, red: Color, full: bool) -> void:
+	var c := red if full else WM
+	for s: float in [-1.0, 1.0]:
+		_w_bar(b, p, p + Vector3(s * 0.045, -0.075, 0), 0.0035, W_ROPE, 3)
+	b.cyl(0.052, 0.038, 0.09, p.x, p.y - 0.165, p.z, c, MB.WOOD, 9)
+	b.torus(0.051, 0.005, p.x, p.y - 0.077, p.z, ROYAL if full else W_IRON, MB.COL, 9, 3)
+
+## The slit drum that calls everybody, hung by its neck from p.
+static func _bomba_drum(b: MB, p: Vector3) -> void:
+	b.box(0.008, 0.07, 0.008, p.x, p.y - 0.06, p.z, W_ROPE)
+	b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.062, 0.03), Vector2(0.066, 0.15), Vector2(0.06, 0.27), Vector2(0.024, 0.31)]), p.x, p.y - 0.36, p.z, Color(0.5, 0.33, 0.2), MB.WOOD, 9)
+	b.box(0.014, 0.19, 0.01, p.x + 0.046, p.y - 0.31, p.z + 0.046, Color(0.12, 0.09, 0.07), MB.COL, Vector3(0, PI * 0.25, 0))
 
 static func _perigi(b: MB) -> void:
 	# village well with a windlass under a little hip roof
@@ -5196,9 +5283,13 @@ static func _c_lombong(b: MB) -> void:
 			var t := float(k) / (n - 1)
 			var a := lerpf(v[1], v[3], t) + 0.16 * (_w_h(k, 63) - 0.5)
 			var f := lerpf(v[2], v[4], t)
-			var rr := lerpf(1.04, 0.74, clampf((f - 0.38) / 0.44, 0.0, 1.0))
-			var s := 0.032 + 0.018 * _w_h(k + n, 64)
-			b.sph(s, o.x + cos(a) * rd.x * rr, o.y + rd.y * f, o.z + sin(a) * rd.z * rr, C_TIN.darkened(0.1 * (k % 2)), MB.GOLD if k % 3 else MB.COL, Vector3(1.0, 1.35, 1.0), 4, 3, 0.4, k * 7 + n)
+			var rr := lerpf(1.0, 0.71, clampf((f - 0.38) / 0.44, 0.0, 1.0))
+			var p := Vector3(o.x + cos(a) * rd.x * rr, o.y + rd.y * f, o.z + sin(a) * rd.z * rr)
+			for q in 3 if k % 2 == 1 else 1:   # stubby crystals half sunk in the rock, in clusters where the vein swells
+				var turn := a + (q - 1) * 0.8 if k % 2 == 1 else a
+				var out := Vector3(cos(turn), 0.5 + 0.35 * q, sin(turn)).normalized()
+				var big := (0.034 if q == 0 else 0.025) + 0.012 * _w_h(k * 3 + q + n, 64)
+				b.cyl(0.0, big, big * 1.5, p.x + 0.03 * (q - 1) * sin(a), p.y + 0.012 * q, p.z - 0.03 * (q - 1) * cos(a), C_TIN.darkened(0.16 + 0.1 * (q % 2)), MB.GOLD, 4, Quaternion(Vector3.UP, out).get_euler())
 	# grass and a fern along the top
 	for k in 4:
 		_w_blades(b, [0.62, 0.86, 1.28, 0.26][k], [1.0, 0.98, 0.66, 0.56][k], [0.52, 0.6, 0.4, 0.66][k], 6, 0.17, k * 5, W_GRASS, 0.07)
