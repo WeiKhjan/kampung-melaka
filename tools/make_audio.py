@@ -7,6 +7,7 @@ Nothing is sampled or downloaded: instruments, animals and voices are small nump
     python3 tools/make_audio.py --list       names and kinds
     python3 tools/make_audio.py --table      only rewrite the tables in game/scripts/sfx.gd
     python3 tools/make_audio.py --clean      also delete files in assets/audio that no longer belong
+    python3 tools/make_audio.py --no-table amb_sea    build without touching the tables in sfx.gd
 Needs numpy and ffmpeg (libvorbis). Run `godot --headless --path game --import` afterwards for new files.
 """
 import argparse, os, sys, time
@@ -18,6 +19,10 @@ from audio import core as c
 from audio.music import MUSIC
 from audio.ambience import LOOPS
 from audio.effects import FX
+from audio import scenery_water, scenery_land, scenery_people      # their effects register themselves in FX
+
+for _m in (scenery_water, scenery_land, scenery_people):          # the scenery beds: a name given here replaces an older one
+    LOOPS.update(_m.LOOPS)
 
 MUSIC_Q = 0.0
 MUSIC_RATE = 32000
@@ -63,7 +68,8 @@ def build(name):
     elif name in LOOPS:
         fn, _gain, q, rate = LOOPS[name]
         y = fn(c.rng_for(name))
-        y = c.limit(c.to_rms(y - np.mean(y), -24.0), -3.0)
+        y = np.asarray(y, dtype=float)
+        y = c.limit(c.to_rms(y - np.mean(y, axis=0), -24.0), -3.0)      # mono, or [n, 2] for a bed with width
         c.save_ogg(name, y, q, rate, loop=True)
     else:
         f = FX[name]
@@ -117,6 +123,7 @@ def main():
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--table", action="store_true")
     ap.add_argument("--clean", action="store_true")
+    ap.add_argument("--no-table", action="store_true", help="leave game/scripts/sfx.gd alone")
     a = ap.parse_args()
     every = list(MUSIC) + list(LOOPS) + list(FX)
     if a.list:
@@ -137,7 +144,8 @@ def main():
         for name, dt in pool.imap_unordered(build, order, chunksize=1):
             if dt > 2.0 or a.names:
                 print("%-22s %5.1f s" % (name, dt), flush=True)
-    table()
+    if not a.no_table:
+        table()
     if a.clean:
         want = {f for n in every for f in files_of(n)}
         for f in sorted(os.listdir(c.OUT)):
