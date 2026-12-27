@@ -149,6 +149,7 @@ const MILES := [
 	["cards50", "cards", 50, 200], ["cards90", "cards", 90, 600], ["cards119", "cards", 119, 2000],
 	["goods5", "goods", 5, 400], ["goods10", "goods", 10, 1500],
 	["photo1", "photos", 1, 50],
+	["friends3", "friends", 3, 150], ["friends10", "friends", 10, 600], ["errands10", "errands", 10, 400], ["places15", "places", 15, 400],
 ]
 const POP_MARKS := [10, 20, 30, 40, 50, 60, 80, 100]
 
@@ -393,6 +394,8 @@ func value(what: String) -> int:
 		"cards": return seen.size()
 		"goods": return goods.size()
 		"photos": return photos
+		"friends": return g.bonds.friends() if g.agents != null else 0
+		"places": return g.bonds.places.size()
 	return int(g.stats.get(what, 0))
 
 func _miles() -> void:
@@ -497,7 +500,7 @@ func dealt() -> void:
 func _single(c: String, fem: bool, home_key: String) -> Agents.Unit:
 	var best: Agents.Unit = null
 	for u in g.agents.folk:
-		if u.comm != c or u.fem != fem or u.wed > 0 or u.gone:
+		if u.comm != c or u.fem != fem or u.wed > 0 or u.gone or g.hayat.vowed(u):   # (the promised wait for their own)
 			continue
 		if best == null or (u.home != null and Events.key(u.home) == home_key):
 			best = u
@@ -505,13 +508,15 @@ func _single(c: String, fem: bool, home_key: String) -> Agents.Unit:
 
 ## A wedding in a community: two of its people who are not yet married become husband and wife.
 func wedding(c: String, home_key: String) -> void:
-	var man := _single(c, false, home_key)
-	var woman := _single(c, true, home_key)
+	var pair := g.hayat.promised(c)   # two who are promised to each other, before anybody else
+	var man: Agents.Unit = pair[0] if not pair.is_empty() else _single(c, false, home_key)
+	var woman: Agents.Unit = pair[1] if not pair.is_empty() else _single(c, true, home_key)
 	if man == null or woman == null:
 		note("wedding_c", ["c:" + c])
 		return
 	man.wed = woman.pid
 	woman.wed = man.pid
+	g.hayat.wed(man, woman)
 	note("wedding", [who(man), who(woman)])
 
 ## A child is born: its name, and a mother if the community has one to give. Returns [girl, name number, parent's number].
@@ -527,6 +532,10 @@ func birth(c: String, home_key: String) -> Array:
 	var tok := "n:%s:%d:%d" % [c, 1 if girl else 0, nm]
 	if mother != null:
 		note("birth", [tok, who(mother)])
+		g.hayat.mile(mother, "child", [tok])
+		var father := g.agents.by_pid(mother.wed)
+		if father != null:
+			g.hayat.mile(father, "child", [tok])
 	else:
 		note("birth_c", [tok])
 	return [girl, nm, mother.pid if mother != null else 0]

@@ -7,7 +7,7 @@ extends RefCounted
 const TABS := [["log", "quest"], ["cards", "book"], ["goods", "gift"], ["miles", "star"]]
 const GROUP_ICON := {"building": "home", "festival": "star", "legend": "book", "wildlife": "tree", "food": "food", "craft": "build", "game": "fun", "people": "people", "history": "map"}
 const MILE_ICON := {"pop": "people", "day": "sun", "kinds": "star", "weddings": "heart", "births": "smile", "meals": "food", "keris": "shield", "trades": "trade",
-	"happy": "smile", "seri": "star", "comm": "harmony", "cards": "book", "goods": "gift", "photos": "camera"}
+	"happy": "smile", "seri": "star", "comm": "harmony", "cards": "book", "goods": "gift", "photos": "camera", "friends": "heart", "errands": "quest", "places": "home"}
 
 static var tab := "log"
 static var life_pid := 0          # whose life page is open (for a turn of the screen)
@@ -277,8 +277,10 @@ func open_life(u: Agents.Unit) -> void:
 		_line(facts, "walk", L.t("life_since", [u.since]))
 	else:
 		_line(facts, "clock", L.t("life_old"))
-	if u.since > 0 and g.day > u.since:
-		_line(facts, "sun", L.t("life_days", [g.day - u.since]))
+	if u.pid > 0:
+		_line(facts, "sun", L.t("hy_age", [g.hayat.years(u)]))
+	if u.since > 0 and g.day > u.since and u.kid == 0:
+		_line(facts, "clock", L.t("life_days", [g.day - u.since]))
 	if u.role != "kin":
 		_line(facts, "worker", L.t("life_work", [L.t("b_" + u.work.id)]) if u.work != null else L.t("life_nowork"))
 	_line(facts, "bed", L.t("life_home", [L.t("b_" + u.home.id)]) if u.home != null else L.t("life_nohome"))
@@ -291,6 +293,7 @@ func open_life(u: Agents.Unit) -> void:
 	for m in a.folk:
 		if m.kid == u.pid and u.pid > 0 and not m.gone:
 			_link(facts, "life_parent", m, "smile")
+	_road(body, u)
 	var acts := ui.hbox(GAPS)
 	body.add_child(acts)
 	var fb := ui.ibtn("eye", func() -> void:
@@ -299,8 +302,189 @@ func open_life(u: Agents.Unit) -> void:
 		ui.main.walk.follow(), 2, L.t("follow"), 24)
 	fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	acts.add_child(fb)
+	if g.bonds.can_be_me(u) and not g.bonds.is_me(u):
+		var mb := ui.ibtn("hero", func() -> void:
+			ui.main.walk.become(u)
+			open_life(u), 1, L.t("me_make"), 24)
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		acts.add_child(mb)
+	elif g.bonds.my_unit() != null and g.bonds.can_know(u):
+		hv.add_child(Meet.hearts(ui, g.bonds.level(u)))
 
 const GAPS := 8
+
+# ---------- the player's own villager ----------
+
+## Who one is here: the errand in hand, the friends made, the places seen.
+func open_me() -> void:
+	var bo := g.bonds
+	var u := bo.my_unit()
+	if u == null:
+		return
+	ui._open("me", g.agents.name_of(u), "hero")
+	var body := ui.sheet_body
+	var hd := ui.hbox(12)
+	body.add_child(hd)
+	hd.add_child(ui.pic(Walk.face_key(u), 84, true))
+	var hv := ui.vbox(4)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hd.add_child(hv)
+	var been := bo.seen_places()
+	var rows := ui.flow(6, 6)
+	hv.add_child(rows)
+	for r: Dictionary in [UI.row("heart", L.t("me_friends", [bo.circle().filter(func(o: Agents.Unit) -> bool: return bo.level(o) >= 2).size()])), UI.row("quest", L.t("me_errands", [bo.runs])), UI.row("home", L.t("me_places", been))]:
+		rows.add_child(ui.chip(r, 16))
+	var acts := ui.hbox(GAPS)
+	body.add_child(acts)
+	if ui.main.walk.mode != "walk":
+		var wb := ui.ibtn("walk", func() -> void:
+			ui.close_sheet()
+			ui.main.walk.as_me(), 2, L.t("walk_as"), 24)
+		wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		acts.add_child(wb)
+	var lb := ui.ibtn("book", func() -> void: open_life(u), 1, L.t("me_life"), 24)
+	lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	acts.add_child(lb)
+	var thread: Array = g.hayat.thread(u)   # the crossroads they stand at, or the promise they are keeping
+	if not thread.is_empty():
+		var tp := _panel("warn")
+		body.add_child(tp)
+		var th := ui.hbox(8)
+		tp.add_child(th)
+		th.add_child(ui.icon(str(thread[0]), 26))
+		th.add_child(ui.lbl(str(thread[1]), 17, UI.INK, true))
+	var ep := _panel()
+	body.add_child(ep)
+	var eh := ui.hbox(8)
+	ep.add_child(eh)
+	eh.add_child(ui.icon("quest", 26))
+	var todo := Parley.todo(g)
+	eh.add_child(ui.lbl(todo if todo != "" else L.t("me_noerr"), 17, UI.INK, true))
+	if todo != "":
+		eh.add_child(ui.ibtn("close", func() -> void:
+			bo.drop()
+			open_me(), 1))
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.scroll_deadzone = 12
+	body.add_child(sc)
+	var list := ui.vbox(6)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(list)
+	var circle := bo.circle()
+	if circle.is_empty():
+		list.add_child(ui.lbl(L.t("me_nofriends"), 16, UI.TEAK, true))
+	for o: Agents.Unit in circle:
+		var p := _panel()
+		list.add_child(p)
+		var h := ui.hbox(8)
+		p.add_child(h)
+		h.add_child(ui.pic(Walk.face_key(o), 40, true))
+		var v := ui.vbox(0)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		v.add_child(ui.lbl(g.agents.name_of(o), 17, UI.MAROON))
+		v.add_child(Meet.hearts(ui, bo.level(o)))
+		h.add_child(ui.icon("right", 18))
+		ui.tappable(p, func() -> void: open_life(o), true)
+	sc.custom_minimum_size = Vector2(0, minf(list.get_combined_minimum_size().y, maxf(90.0, ui._sheet_max_h() - 300.0)))
+
+## Their road through life (Hayat): what they have in hand, what life has made of them, whom they are close to, and
+## the crossroads behind them with what came of each.
+func _road(body: Container, u: Agents.Unit) -> void:
+	var hy := g.hayat
+	var thread: Array = hy.thread(u)
+	var marks := hy.marks(u)
+	var near: Array = hy.close_to(u)
+	var road: Array = hy.road(u)
+	if thread.is_empty() and marks.is_empty() and near.is_empty() and road.is_empty():
+		return
+	body.add_child(ui.lbl(L.t("hy_road"), 19, UI.MAROON))
+	if not thread.is_empty():
+		var p := _panel("warn")
+		body.add_child(p)
+		var h := ui.hbox(8)
+		p.add_child(h)
+		h.add_child(ui.icon(str(thread[0]), 24))
+		var l := ui.lbl(str(thread[1]), 17, UI.INK, true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+	_chips(body, marks)
+	if not near.is_empty():
+		var names: PackedStringArray = []
+		for m: Agents.Unit in near:
+			names.append(g.agents.name_of(m))
+		_line(body, "heart", L.t("hy_near", [", ".join(names)]))
+	for e: Array in road:
+		_line(body, "check" if e[0] else "warn", "%s · %s — %s" % [L.t("hy_day", [e[1]]), e[2], e[3]])
+
+func _chips(body: Container, marks: PackedStringArray) -> void:
+	if marks.is_empty():
+		return
+	var fl := ui.flow(6, 6)
+	body.add_child(fl)
+	for m: String in marks:
+		var chip := PanelContainer.new()
+		chip.add_theme_stylebox_override("panel", ui.sbox(UI.PAPER2, UI.R_BTN, Color(UI.TEAK, 0.45), 1, 5))
+		chip.add_child(ui.lbl(m, 15, UI.TEAK))
+		fl.add_child(chip)
+
+## A life that is over (Hayat.gone): who they were, how it ended, what life had made of them, the turns it took and
+## the crossroads on the way; and whoever is left to walk on as.
+func open_memorial(rec: Dictionary) -> void:
+	var hy := g.hayat
+	var name := st.word(str(rec["tok"]))
+	ui._open("memorial", name, "c_" + str(rec["comm"]))
+	life_pid = 0
+	var body := ui.sheet_body
+	var hd := ui.hbox(12)
+	body.add_child(hd)
+	hd.add_child(ui.pic(str(rec["face"]), 84, true))
+	var hv := ui.vbox(4)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hd.add_child(hv)
+	hv.add_child(ui.lbl(L.t("hm_title", [name]), 20, UI.MAROON, true))
+	hv.add_child(ui.lbl(hy.died_text(rec), 16, UI.TEAK, true))
+	var facts := ui.vbox(6)
+	body.add_child(facts)
+	for e: Array in hy.told_life(rec):
+		_line(facts, str(e[0]), str(e[1]))
+	_chips(body, hy.marks_of(rec))
+	var turns: Array = hy.turns_of(rec)
+	var road: Array = hy.road_of(rec["path"], str(rec["tok"]))
+	if not turns.is_empty() or not road.is_empty():
+		body.add_child(ui.lbl(L.t("hy_road"), 19, UI.MAROON))
+	for e: Array in turns:
+		_line(body, "star", "%s · %s" % [L.t("hy_day", [e[0]]), e[1]])
+	for e: Array in road:
+		_line(body, "check" if e[0] else "warn", "%s · %s — %s" % [L.t("hy_day", [e[1]]), e[2], e[3]])
+	var h := hy.heir_of(rec)
+	if h != null and ui.main.walk.can_walk(h):
+		var wb := ui.ibtn("walk", func() -> void:
+			ui.close_sheet()
+			ui.main.walk.close()
+			ui.main.walk.open(h)
+			ui.main.walk.walk(), 2, L.t("hm_walk_on", [g.agents.name_of(h)]), 24)
+		wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(wb)
+
+## In the kampung's page: the faces of those who have died, newest first; a tap tells their life.
+func gone_row(to: Container) -> void:
+	var l: Array = g.hayat.gone
+	if l.is_empty():
+		return
+	var fr := ui.hbox(6)
+	fr.add_child(ui.icon("book", 22))
+	for k in range(l.size() - 1, -1, -1):
+		if fr.get_child_count() > 8:
+			break
+		var rec: Dictionary = l[k]
+		var pc := ui.pic(str(rec["face"]), 40, true)
+		pc.modulate = Color(0.82, 0.82, 0.82)
+		pc.tooltip_text = st.word(str(rec["tok"]))
+		ui.tappable(pc, func() -> void: open_memorial(rec))
+		fr.add_child(pc)
+	to.add_child(fr)
 
 ## After a turn of the screen: the life page that was open, if they are still here.
 func reopen_life() -> void:

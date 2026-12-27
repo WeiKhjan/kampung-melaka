@@ -1029,6 +1029,8 @@ func fit(u: Agents.Unit, anim: String) -> String:
 
 func _part(p: Part, dt: float) -> void:
 	var u := p.u
+	if u.gone or not is_instance_valid(u.node):   # (died this very step: _miss takes them out of the scene on the next)
+		return
 	u.at += dt
 	if p.mode == GO:
 		var far := u.pi < u.path.size() and u.path.size() - u.pi > 14

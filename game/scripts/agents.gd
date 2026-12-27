@@ -24,6 +24,7 @@ class Unit:
 	var foe: Unit
 	var hero := ""
 	var marked := false
+	var prey := false         # a tiger or a raider who will fall upon a villager, given the chance (Hayat.PREY)
 	var dead := false
 	var lift := 0.0
 	var target_b: Game.Bld
@@ -106,6 +107,7 @@ class Unit:
 	var diary: Array = []     # what they have been doing lately: [[hour of the day, Life.doing key], ...], newest last
 	var gr := 0.0             # seconds left of a greeting...
 	var gm: Unit              # ...and who is being greeted
+	var chat := ""            # what they do instead of waving while the player's villager talks with them (Meet)
 	var hail := 0.0           # not before this time does a passer-by get another greeting
 	var glance := 0.0         # when to look at something else
 	var rested := -1          # the day of their last rest at noon
@@ -155,6 +157,7 @@ var clock := 0.0         # one time for everybody: pairs and groups move to it
 var _near_r := -1.0      # squared radius around the camera's target in which people are drawn with all the trimmings
 var _near_at := Vector2.ZERO
 var _crowd: Array[Unit] = []
+var _foot_shade: MultiMeshInstance3D
 var _everyone: Array = [folk, clergy, guards, heroes, kin]
 var off_hours := false   # true in the evening and at night: nobody is at work
 var _cargo := {}
@@ -182,6 +185,9 @@ func foe_at() -> Vector3:
 	return Vector3.INF
 
 func clear_all() -> void:
+	_crowd.clear()
+	if _foot_shade != null:
+		_foot_shade.hide()
 	for l: Array in [folk, guards, heroes, beasts, foes, clergy, kin]:
 		for u: Unit in l:
 			u.gone = true
@@ -227,12 +233,16 @@ func _unit(kind: String, role: String, p: Vector2, variant := 0, animal := false
 func _reskin(u: Unit, kind: String) -> void:
 	if u.kind == kind:
 		return
+	u.kind = kind
+	relook(u)
+
+## The same person made again: in other clothes (_reskin), or as old as they now are (Hayat).
+func relook(u: Unit) -> void:
 	var rot := u.node.rotation.y
 	var vis := u.node.visible
 	u.node.queue_free()
-	u.kind = kind
 	u.tool = false
-	u.node = Chars.make(kind, u.variant, u.age)
+	u.node = Chars.make(u.kind, u.variant, u.age)
 	u.node.scale *= _lying_scale(u)
 	u.node.rotation.y = rot
 	u.node.visible = vis
@@ -347,7 +357,7 @@ func sync() -> void:
 			for k in folk.size():
 				if folk[k].comm != c:
 					continue
-				var sc := (2 if folk[k].work == null else 0) + (1 if folk[k].home == null else 0) - (2 if folk[k].led else 0)
+				var sc := (2 if folk[k].work == null else 0) + (1 if folk[k].home == null else 0) - (2 if folk[k].led else 0) - (8 if g.bonds.is_me(folk[k]) else 0)
 				if sc > best or pick < 0:
 					best = sc
 					pick = k
@@ -421,6 +431,8 @@ func sync() -> void:
 			var best := 1e12
 			for q in idle.size():
 				var sc := idle[q].pos.distance_squared_to(c) + (1e6 if own != "" and idle[q].comm != own else 0.0) + (1e5 if idle[q].ill > 0.0 else 0.0)
+				if g.hayat.trade_fits(idle[q], b.id):   # the trade they chose for themselves
+					sc -= 5e4
 				if not b.pref.is_empty():   # whose work the player says it is; and of those, somebody who is not keeping a feast
 					sc += (1e7 if not b.pref.has(idle[q].comm) else 0.0) + (3e5 if on_holiday(idle[q]) else 0.0)
 				if sc < best:
@@ -1026,6 +1038,49 @@ func _tick(dt: float) -> void:
 	_ship(dt)
 	if kancil:
 		_kancil(dt)
+	if Prefs.low and not HEADLESS and rig != null and rig.cam != null and rig.zoom < CamRig.FAR:
+		_ground_people()
+	elif _foot_shade != null:
+		_foot_shade.hide()
+
+## Saver turns the sun's shadows off. Reuse the building contact shader in one
+## batch for nearby feet, after people have moved and stepped onto their floors.
+func _ground_people() -> void:
+	if _foot_shade == null:
+		var mat := ShaderMaterial.new()
+		mat.shader = Game._contact_shader()
+		mat.set_shader_parameter("half_size", Vector2(0.25, 0.25))
+		mat.render_priority = -1
+		var patch := PlaneMesh.new()
+		patch.size = Vector2(0.6, 0.5)
+		patch.material = mat
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = patch
+		batch.instance_count = MAX_FOLK
+		_foot_shade = MultiMeshInstance3D.new()
+		_foot_shade.multimesh = batch
+		_foot_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_foot_shade)
+	var mm := _foot_shade.multimesh
+	var fade := 1.0 - smoothstep(8.0, CamRig.FAR, rig.zoom)
+	var count := 0
+	# The camera sees beyond the social circle at the top and bottom of a tall screen.
+	for group: Array[Unit] in _everyone:
+		for u in group:
+			if not u.seen or u.gone or u.dead or u.lying or not u.node.visible or u.node.get_parent() != self:
+				continue
+			var p := u.node.position
+			p.y += 0.018
+			var size := u.node.scale.x * fade
+			mm.set_instance_transform(count, Transform3D(Basis.from_scale(Vector3(size, 1.0, size)), p))
+			count += 1
+			if count == mm.instance_count:
+				break
+		if count == mm.instance_count:
+			break
+	mm.visible_instance_count = count
+	_foot_shade.visible = count > 0
 
 ## Who is close enough to the camera to deserve the finer things: sounds, glances, stepping aside.
 func _survey(dt: float) -> void:
@@ -1144,7 +1199,7 @@ func greet(u: Unit, m: Unit, secs := 2.5) -> void:
 func _greeting(u: Unit, dt: float) -> void:
 	u.gr -= dt
 	u.vel = 0.0
-	u.anim = "greet"
+	u.anim = u.chat if u.chat != "" else "greet"
 	if u.gm != null and not u.gm.gone:
 		_face(u, u.gm.pos - u.pos, dt)
 	if u.gr <= 0.0:
@@ -2533,6 +2588,7 @@ func spawn_tiger() -> void:
 		if b.id in ["kandang", "gudang", "sawah", "rumah"]:
 			cands.append(b)
 	u.target_b = cands[randi() % cands.size()] if not cands.is_empty() else g.find("istana")
+	u.prey = randf() < Hayat.PREY
 	u.state = "advance"
 	go(u, g.door(u.target_b))
 	foes.append(u)
@@ -2602,6 +2658,7 @@ func _foes(dt: float) -> void:
 				u.speed = 1.4
 				u.origin = land
 				u.target_b = targets[randi() % targets.size()]
+				u.prey = k == 0 and randf() < Hayat.PREY
 				u.state = "advance"
 				go(u, g.door(u.target_b) + Vector2(randf_range(-0.4, 0.4), randf_range(-0.2, 0.4)))
 				foes.append(u)
@@ -2624,6 +2681,13 @@ func _foes(dt: float) -> void:
 				u.cd = 1.0
 				hurt(near, u.atk * randf_range(0.8, 1.2), u)
 		else:
+			if u.prey and u.state != "leave" and u.cd <= 0.0:   # nobody to stop them, and somebody in their way
+				var v := _victim(u, defs)
+				if v != null:
+					u.prey = false
+					u.cd = 1.5
+					_face(u, v.pos - u.pos, dt)
+					g.hayat.doom(v, "tiger" if u.role == "tiger" else "raid")
 			match u.state:
 				"advance":
 					u.anim = "run" if u.role == "lanun" else "walk"
@@ -2661,6 +2725,22 @@ func _foes(dt: float) -> void:
 							_all_clear()
 						continue
 		_animate(u, dt)
+
+## Whom a tiger or a raider out for blood falls upon: somebody out of doors within reach, with no warrior near.
+func _victim(f: Unit, defs: Array[Unit]) -> Unit:
+	if g.pop <= D.MIN_POP:
+		return null
+	for l: Array[Unit] in [folk, kin]:
+		for v: Unit in l:
+			if v.gone or not v.node.visible or v.director != null or v.pos.distance_squared_to(f.pos) > 0.81:
+				continue
+			var safe := false
+			for d in defs:
+				if d.pos.distance_squared_to(v.pos) < 6.25:
+					safe = true
+			if not safe:
+				return v
+	return null
 
 func _guard(u: Unit, dt: float) -> void:
 	_fighter(u, dt, "silat")
@@ -3563,6 +3643,7 @@ func fall_ill() -> void:
 	_leave_place(u)
 	u.ill = D.SICK_HOME
 	u.state = "ill_new"
+	g.hayat.mile(u, "ill")
 	u.mate = null
 	u.foe = null
 	u.lift = 0.0
@@ -3611,6 +3692,11 @@ func _ill(u: Unit, dt: float) -> void:
 			u.node.visible = u.visit != null or u.home == null   # at home they are indoors
 			if u.ill <= 0.0:
 				var nursed := u.visit != null
+				if not nursed and g.hayat.takes(u):   # a fever nobody tended has the last word, now and then
+					u.ill = 5.0
+					g.hayat.doom(u, "ill")
+					return
+				g.hayat.mile(u, "well")
 				u.ill = 0.0
 				u.node.visible = true
 				if nursed:

@@ -187,9 +187,8 @@ static func stack(goods: Array) -> ArrayMesh:
 				var z := (k - (n - 1) * 0.5) * 0.094
 				var ln := 0.52 + rng.randf() * 0.1
 				var col := Color(0.80, 0.58, 0.36).darkened(rng.randf() * 0.16)
-				b.cyl(0.043, 0.047, ln, -ln * 0.5 + rng.randf_range(-0.03, 0.03), y, z, col, MB.COL, 8, Vector3(0, 0, -PI * 0.5), 0.35)
-				for e: float in [-1.0, 1.0]:   # pale cut ends
-					b.cyl(0.037, 0.037, 0.008, e * (ln * 0.5 + 0.004) - 0.003, y, z, Color(0.93, 0.76, 0.5), MB.COL, 7, Vector3(0, 0, -PI * 0.5))
+				var start := Vector3(-ln * 0.5 + rng.randf_range(-0.03, 0.03), y, z)
+				Models._w_log(b, start, start + Vector3.RIGHT * ln, 0.047, col, Models.WL, true)
 			left -= n
 			row = maxi(1, row - 1)
 			y += 0.078
