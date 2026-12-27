@@ -339,6 +339,8 @@ const BUILDING_SOUNDS := {
 	"pelita": {"loop": "amb_fire", "shots": ["ember_hiss"], "every": [12.0, 28.0], "when": "night", "gain": 0.3},
 	"lampu": {"loop": "amb_fire", "when": "night", "gain": 0.2},
 	"unggun": {"loop": "amb_fire", "shots": ["ember_hiss", "ember_hiss", "chatter"], "every": [6.0, 14.0], "when": "always", "gain": 0.6},
+	"rumah_api": {"loop": "amb_fire", "shots": ["ember_hiss", "flag_flap"], "every": [7.0, 16.0], "when": "always", "gain": 0.6},   # trophies (Cabaran): the beacon's fire basket
+	"tempayan_naga": {"shots": ["gong_big"], "every": [40.0, 90.0], "when": "evening", "gain": 0.4},
 	"kelapa": {"loop": "amb_leaves", "shots": ["leaf_gust"], "every": [10.0, 22.0], "when": "always", "gain": 0.4},
 	"pokok": {"loop": "amb_leaves", "shots": ["leaf_gust", "bird_song"], "every": [10.0, 22.0], "when": "day", "gain": 0.4},
 	"pokok_hujan": {"loop": "amb_leaves", "shots": ["leaf_gust", "bird_song", "bird_song", "cicada"], "every": [6.0, 14.0], "when": "day", "gain": 0.6, "night": {"loop": "amb_leaves", "gain": 0.35}},
@@ -399,6 +401,10 @@ const SITE_MIX := [
 	{"sea": 0.5, "swell": 0.7, "river": 0.9, "stream": 0.0, "lap": 0.4, "jungle": 1.1, "wind": 0.0, "palms": 0.0, "bamboo": 0.3},
 	{"sea": 0.5, "swell": 0.6, "river": 0.45, "stream": 0.9, "lap": 0.0, "jungle": 1.3, "wind": 0.1, "palms": 0.0, "bamboo": 0.3},    # Gua Niah: a stream out of a cave
 	{"sea": 0.5, "swell": 0.6, "river": 0.8, "stream": 0.0, "lap": 0.7, "jungle": 1.2, "wind": 0.0, "palms": 0.1, "bamboo": 0.3},    # Sungai Kinabatangan
+	{"sea": 0.5, "swell": 0.6, "river": 0.4, "stream": 0.9, "lap": 0.0, "jungle": 0.9, "wind": 0.5, "palms": 0.0, "bamboo": 0.4},    # Cameron Highlands: a cold stream, wind on the hills
+	{"sea": 1.0, "swell": 1.0, "river": 0.0, "stream": 0.0, "lap": 0.0, "jungle": 0.5, "wind": 0.3, "palms": 1.0, "bamboo": 0.0},    # Pulau Redang: surf and palms
+	{"sea": 0.5, "swell": 0.6, "river": 0.8, "stream": 0.0, "lap": 0.6, "jungle": 1.2, "wind": 0.0, "palms": 0.1, "bamboo": 0.3},    # Tasik Chini
+	{"sea": 0.8, "swell": 0.8, "river": 0.9, "stream": 0.0, "lap": 0.4, "jungle": 0.9, "wind": 0.3, "palms": 0.3, "bamboo": 0.2},    # Lembah Bujang
 ]
 ## How much the music gives way to each place bed at full weight (the rest: 0.3).
 const PLACE_LEAD := {"sea": 1.0, "swell": 1.0, "river": 1.0, "stream": 1.0, "fall": 1.0, "pond": 0.8, "forest": 0.9, "jungle": 0.6, "leaves": 0.5, "kampung": 0.4}

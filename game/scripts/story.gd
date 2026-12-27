@@ -597,7 +597,7 @@ func came_back(secs: float) -> void:
 	# newcomers, if there are beds and food for them: one for each half hour away, three at most
 	var n := 0
 	for k in mini(3, int(secs / 1800.0)):
-		if g.pop < g.pop_cap and g.homeless == 0 and not g.hungry and g.food() >= maxf(15.0, g.pop * D.EAT * D.GROW_FOOD_DAYS * DaySky.DAY_LEN / 60.0) * 2.0:
+		if g.pop < g.pop_cap and g.homeless == 0 and not g.hungry and g.food() >= maxf(15.0, g.pop * D.EAT * g.rule("eat") * D.GROW_FOOD_DAYS * DaySky.DAY_LEN / 60.0) * 2.0:
 			var c := g._next_comm()
 			if c == "":
 				break

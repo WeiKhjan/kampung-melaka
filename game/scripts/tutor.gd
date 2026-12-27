@@ -24,7 +24,7 @@ func _init(u: UI, test := false) -> void:
 	ui = u
 	g = u.g
 	step = maxi(0, Prefs.tutor)
-	on = Prefs.tutor >= 0 and g.quest <= 4 and not Game.SAVE_OFF
+	on = Prefs.tutor >= 0 and g.quest <= 4 and not Game.SAVE_OFF and g.run == null
 	for a in OS.get_cmdline_user_args():   # not for the automatic player, the test towns or pictures
 		if a.begins_with("--bot") or a.begins_with("--demo") or a.begins_with("--shot") or a.begins_with("--play"):
 			on = false
