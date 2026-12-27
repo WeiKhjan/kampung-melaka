@@ -34,6 +34,7 @@ class Fire:
 	var b: Game.Bld
 	var left := 0.0
 	var watch: Game.Bld          # the fire watch that answered, or null
+	var near := false            # ...and is near enough to be there before the roof is harmed, come what may
 	var act: Festival.Act
 	var node: Node3D
 	var splash := 0.0
@@ -337,7 +338,8 @@ func can_burn(b: Game.Bld) -> bool:
 	return b.woe == "" and not (b.id in NO_FIRE) and not D.B[b.id].get("water", false) and not ModelsDecor.CATALOGUE.has(b.id) \
 		and b.node != null and not g.works.busy(b)
 
-## The fire watch that would answer a fire at `b`: staffed, and near enough.
+## The fire watch that answers a fire or a flood at `b`: the nearest one with men on duty. It turns out however far
+## off that is; within its reach (see in_reach) it is sure to be in time, beyond that its men have to run for it.
 func watch_for(b: Game.Bld) -> Game.Bld:
 	var best: Game.Bld = null
 	var bd := 1e9
@@ -345,10 +347,20 @@ func watch_for(b: Game.Bld) -> Game.Bld:
 		if w.id != "bomba" or w.workers <= 0 or w.woe != "" or g.works.busy(w):
 			continue
 		var d := Vector2(w.center().x - b.center().x, w.center().z - b.center().z).length()
-		if d <= reach_of(w.lvl) and d < bd:
+		if d < bd:
 			bd = d
 			best = w
 	return best
+
+func in_reach(w: Game.Bld, b: Game.Bld) -> bool:
+	return w != null and Vector2(w.center().x - b.center().x, w.center().z - b.center().z).length() <= reach_of(w.lvl)
+
+## Is there a fire watch standing that nobody mans? (worth telling when it is wanted)
+func watch_idle() -> bool:
+	for w in g.blds:
+		if w.id == "bomba" and w.workers <= 0 and not g.works.busy(w):
+			return true
+	return false
 
 static func reach_of(lvl: int) -> float:
 	return 8.0 + 3.0 * lvl
@@ -371,6 +383,7 @@ func strike(at: Game.Bld = null) -> bool:
 	var f := Fire.new()
 	f.b = b
 	f.watch = watch_for(b)
+	f.near = in_reach(f.watch, b)
 	f.left = BURN
 	b.woe = "fire"
 	fires.append(f)
@@ -378,7 +391,12 @@ func strike(at: Game.Bld = null) -> bool:
 	_call_out(f)
 	g.stats["fires"] = int(g.stats.get("fires", 0)) + 1
 	var name := L.t("b_" + b.id)
-	g.spot.emit(L.t("fire_at" if f.watch != null else "fire_at_alone", [name]), 1, func() -> Vector3:
+	var word := "fire_at_alone"
+	if f.watch != null:
+		word = "fire_at" if f.near else "fire_at_far"
+	elif watch_idle():
+		word = "fire_at_unmanned"
+	g.spot.emit(L.t(word, [name]), 1, func() -> Vector3:
 		return b.center() if g.blds.has(b) and b.woe == "fire" else Vector3.INF)
 	g.sound.emit("alarm", b.center())
 	return true
@@ -407,7 +425,7 @@ func _burn(f: Fire, dt: float) -> void:
 	f.age += dt
 	var rate := 1.0 + Rescue.HAND * mini(hands, 6)
 	if f.watch != null:
-		if team > 0 or f.age > 9.0:
+		if team > 0 or (f.near and f.age > 9.0):
 			rate += Rescue.TEAM * (1.0 + Rescue.hero(g))
 	elif team > 0:
 		rate += Rescue.HERO_ALONE * (1.0 + Rescue.hero(g))
@@ -438,7 +456,7 @@ func _out(f: Fire, done: bool) -> void:
 		return
 	var b := f.b
 	g.sound.emit("ember_hiss", b.center())
-	if f.watch != null or f.age <= SCORCH_AFTER:
+	if (f.watch != null and f.near) or f.age <= SCORCH_AFTER:
 		b.woe = ""
 		saved += 1
 		g.stats["fires_saved"] = int(g.stats.get("fires_saved", 0)) + 1

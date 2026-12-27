@@ -790,8 +790,10 @@ const T := {
 	# the long rain, the flood and the lightning (Hazard)
 	"b_bomba": ["救火亭", "Fire Watch", "Pondok Bomba"],
 	"d_bomba": ["雷电点着屋顶时，救火队带着竹水枪和钩竿赶到，火还没烧坏什么就扑灭了。发大水时，他们撑快船接人，还用沙袋堵住作坊的门。", "When lightning sets a roof alight, its men come running with the bamboo squirt and the thatch hook: the fire is out before it does any harm. In a flood they pole a fast sampan and bank workshop doors with sacks.", "Apabila petir membakar bumbung, pasukannya berlari datang dengan pemancut buluh dan galah cangkuk: api padam sebelum sempat merosakkan apa-apa. Ketika banjir mereka mengayuh sampan laju dan membenteng pintu bengkel dengan guni."],
-	"s_bomba": ["守护周围 %d 格", "Covers %d tiles around", "Meliputi %d petak sekeliling"],
-	"tip_bomba_range": ["这个范围（格）内的房子着火，不等烧坏就扑灭", "Fires within this many tiles are put out before they do harm", "Kebakaran dalam jarak ini (petak) dipadamkan sebelum merosakkan"],
+	"s_bomba": ["%d 格内必定及时赶到，更远也会出动", "Sure to be in time within %d tiles; turns out farther off too", "Pasti sempat dalam %d petak; lebih jauh pun tetap datang"],
+	"tip_bomba_range": ["这个范围（格）内的房子着火，不等烧坏就扑灭；更远的也会赶去，只是可能来不及", "Fires within this many tiles are out before they do harm. Farther off the watch still comes running, but may be too late for the roof", "Kebakaran dalam jarak ini (petak) dipadamkan sebelum merosakkan. Lebih jauh, pasukan tetap datang, tetapi mungkin terlambat"],
+	"fire_at_far": ["闪电击中了%s！救火亭的人正从远处赶来", "Lightning has struck the %s! The fire watch has a long way to run", "Petir menyambar %s! Penjaga api berlari dari jauh"],
+	"fire_at_unmanned": ["闪电击中了%s！救火亭没人值守，只有邻居提水来救", "Lightning has struck the %s! Nobody is on duty at the Fire Watch: only the neighbours come with water", "Petir menyambar %s! Pondok Bomba tiada penjaga: hanya jiran membawa air"],
 	"storm_comes": ["乌云压顶，一场大雨要来了", "Dark clouds are gathering: a long rain is coming", "Awan gelap berarak: hujan lebat akan turun"],
 	"flood_rise": ["水漫上岸了！低洼处的作坊先歇一歇，水退了再开工", "The water is over the banks! Workshops on low ground rest until it runs off", "Air melimpahi tebing! Bengkel di tanah rendah berehat hingga air surut"],
 	"flood_fields": ["水漫上岸了：田地被淹，却也留下了肥泥", "The water is over the banks: it covers the fields, and leaves good silt", "Air melimpahi tebing: sawah tenggelam, tetapi lumpurnya menyuburkan"],

@@ -2611,10 +2611,35 @@ static func check_hazard(m: Node) -> void:
 		print("bad: the fire watch was too slow")
 		bad += 1
 	print("HAZARD fire, with a watch: placed %s, answers %s, the roof '%s', wood spent %.0f; a roof %.0f tiles off is %s" % [watch != null, answers == watch, roof.woe, wood - float(g.res["kayu"]),
-		Vector2(far.center().x - watch.center().x, far.center().z - watch.center().z).length() if far != null and watch != null else -1.0, "covered" if far != null and hz.watch_for(far) != null else "not covered"])
-	if watch == null or answers != watch or roof.woe != "" or wood != float(g.res["kayu"]) or (far != null and hz.watch_for(far) != null) or hz.saved != 1:
+		Vector2(far.center().x - watch.center().x, far.center().z - watch.center().z).length() if far != null and watch != null else -1.0, ("answered, and in sure reach" if hz.in_reach(watch, far) else "answered, but beyond sure reach") if far != null and hz.watch_for(far) != null else "not answered"])
+	if watch == null or answers != watch or roof.woe != "" or wood != float(g.res["kayu"]) or (far != null and (hz.watch_for(far) != watch or hz.in_reach(watch, far))) or hz.saved != 1:
 		print("bad: the fire watch did not save the roof")
 		bad += 1
+	if far != null:   # a fire a long way off: the watch still turns out, and whether it is in time is a matter of the run
+		hz.strike(far)
+		var fa: Hazard.Fire = hz.fires[0] if not hz.fires.is_empty() else null
+		var fteam := (fa.act as Rescue.FireAct).team.size() if fa != null and fa.act != null else 0
+		var fnear := fa != null and fa.near
+		var ft := 0.0
+		var there := 0
+		var there_at := -1.0
+		Engine.time_scale = 4.0
+		while not hz.fires.is_empty() and ft < 90.0:
+			ft += await _frame(m)
+			var seen := 0
+			if fa.act != null:
+				for p: Festival.Part in (fa.act as Rescue.FireAct).team:
+					if p.mode == Festival.AT:
+						seen += 1
+			if seen > 0 and there_at < 0.0:
+				there_at = ft
+			there = maxi(there, seen)
+		Engine.time_scale = 1.0
+		print("HAZARD fire far off: %d of the fire watch set out, sure reach %s, %d of them at the fire after %.0f s, out in %.0f s, the roof '%s'" % [fteam, fnear, there, there_at, ft, far.woe])
+		if fteam < 2 or fnear or there < 1 or ft >= 60.0:
+			print("bad: the fire watch did not turn out for a far fire")
+			bad += 1
+		far.woe = ""
 	watch.workers = 0
 	if hz.watch_for(roof) != null:
 		print("bad: an empty fire watch answers")
