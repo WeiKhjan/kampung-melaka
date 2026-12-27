@@ -1426,7 +1426,8 @@ func _place_pop() -> void:
 	var x := clampf(ar.get_center().x - pop_panel.size.x * 0.5, 8.0, maxf(8.0, _vp.x - pop_panel.size.x - 8.0))
 	pop_panel.position = Vector2(x, _top_bottom + 6.0)
 
-## Every store at a glance: picture + amount, red when that store is full. A tap on one says what it is.
+## Every store at a glance: picture + amount out of the room there is for it, with a bar that fills as the store does;
+## red when that store is full. Gold and prosperity have no limit. A tap on one says what it is.
 func open_stores() -> void:
 	if pop_kind == "stores":
 		close_pop()
@@ -1447,7 +1448,7 @@ func open_stores() -> void:
 			last_cap[0] = g.cap
 			for c in capc.get_children():
 				c.queue_free()
-			capc.add_child(chip(row("", "≤ " + num(g.cap), "", "tip_cap"))))
+			capc.add_child(chip(row("", L.t("cap_each", [num(g.cap)]), "", "tip_cap"))))
 	var grid := GridContainer.new()
 	grid.columns = 4 if _vp.x >= 600.0 else 3
 	grid.add_theme_constant_override("h_separation", 6)
@@ -1462,9 +1463,26 @@ func open_stores() -> void:
 		var h := hbox(4)
 		cell.add_child(h)
 		h.add_child(icon(k, 32))
+		var limited := k != "emas" and k != "seri"
+		var col := vbox(1)
+		col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		col.custom_minimum_size = Vector2(58 if not limited else 92, 0)
+		h.add_child(col)
+		var nums := hbox(2)
+		col.add_child(nums)
 		var l := lbl("0", 20)
-		l.custom_minimum_size = Vector2(58, 0)
-		h.add_child(l)
+		nums.add_child(l)
+		var of := lbl("", 13, Color(INK, 0.55))   # "/1450": the room there is for this kind of goods
+		of.size_flags_vertical = Control.SIZE_SHRINK_END
+		nums.add_child(of)
+		var pb: ProgressBar = null
+		if limited:
+			pb = ProgressBar.new()
+			pb.show_percentage = false
+			pb.custom_minimum_size = Vector2(0, 4)
+			pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pb.add_theme_stylebox_override("background", sbox(Color(TEAK, 0.18), 2, Color(0, 0, 0, 0), 0, 0))
+			col.add_child(pb)
 		grid.add_child(cell)
 		tappable(cell, func() -> void:
 			var nm := L.t(k) if L.T.has(k) else k
@@ -1475,8 +1493,16 @@ func open_stores() -> void:
 			if k == "seri":
 				l.text = str(g.seri)
 				return
-			l.text = num(g.res.get(k, 0.0))
-			l.add_theme_color_override("font_color", RED if (k != "emas" and float(g.res.get(k, 0.0)) >= g.cap - 0.5) else INK))
+			var have := float(g.res.get(k, 0.0))
+			l.text = num(have)
+			if not limited:
+				return
+			var full := have >= g.cap - 0.5
+			l.add_theme_color_override("font_color", RED if full else INK)
+			of.text = "/" + num(g.cap)
+			pb.max_value = maxf(1.0, g.cap)
+			pb.value = have
+			pb.add_theme_stylebox_override("fill", sbox(RED if full else (GOLD.darkened(0.08) if have >= g.cap * 0.85 else JADE.lightened(0.1)), 2, Color(0, 0, 0, 0), 0, 0)))
 	_dirty = true
 
 # ---------- sheets ----------
