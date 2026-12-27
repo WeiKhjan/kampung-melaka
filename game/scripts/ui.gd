@@ -38,7 +38,7 @@ const F_L := 22              # titles
 const TONE_FG := {"": Color("3b2416"), "good": Color("1f6b4f"), "warn": Color("8a5a06"), "bad": Color("b02a1c")}
 const TONE_BG := {"": Color("ecd9b0"), "good": Color("d3ebd6"), "warn": Color("fbe5a8"), "bad": Color("f7cdc1")}
 const CAT_ICON := {"basic": "basic", "food": "food", "trade": "trade", "guard": "shield", "faith": "faith", "town": "town", "decor": "decor"}
-const HERO_ICON := {"timah": "padi", "jaafar": "daging", "awang": "hit", "meilan": "emas", "nakhoda": "trade", "laksamana": "heart"}
+const HERO_ICON := {"timah": "padi", "jaafar": "daging", "awang": "hit", "meilan": "emas", "nakhoda": "trade", "laksamana": "heart", "jaga": "fire"}
 
 var g: Game
 var src: Object              # who is asked for rows: the game, or sample rows (--ui=contract:...)
@@ -1247,6 +1247,8 @@ var _lack_box: StyleBoxFlat
 
 ## A speech bubble over a workshop that stands still for want of something: the goods it is waiting for, side by side
 ## (three at most), with a red mark at the corner. `p` is the tip of its tail.
+const WOE_ICON := {"flood": "rain", "fire": "fire", "scorch": "kayu"}
+
 func _lack_bubble(p: Vector2, lack: Array[String]) -> void:
 	var n := mini(lack.size(), 3)
 	var ic := 28.0
@@ -1264,7 +1266,7 @@ func _lack_bubble(p: Vector2, lack: Array[String]) -> void:
 	overlay.draw_style_box(_lack_box, r)
 	overlay.draw_colored_polygon(PackedVector2Array([b + Vector2(-5, -3), b + Vector2(5, -3), p + Vector2(0, -3.5)]), PAPER)
 	for k in n:
-		overlay.draw_texture_rect(tex_of(lack[k], 28), Rect2(r.position + Vector2(6.0 + k * (ic + 3.0), 5.0), Vector2(ic, ic)), false)
+		overlay.draw_texture_rect(Glyphs.tex(lack[k], 28, Glyphs.INK) if lack[k] in ["rain", "fire"] else tex_of(lack[k], 28), Rect2(r.position + Vector2(6.0 + k * (ic + 3.0), 5.0), Vector2(ic, ic)), false)
 	var c := r.position + Vector2(size.x - 1.0, 1.0)
 	overlay.draw_circle(c, 9.0, RED)
 	overlay.draw_rect(Rect2(c + Vector2(-1.5, -5.5), Vector2(3.0, 7.0)), PAPER)
@@ -1300,6 +1302,11 @@ func _draw_overlay() -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	# work sites that need the player's attention
 	for b in g.blds:
+		if b.woe != "":   # under water, alight or waiting for wood: a bubble says which
+			if b.woe != "mend":
+				var sign: Array[String] = [WOE_ICON[b.woe]]
+				_lack_bubble(rig.screen_of(b.center() + Vector3(0, 1.25, 0)) + Vector2(0, -3.0 * absf(sin(now * 2.2 + b.uid))), sign)
+			continue
 		if b.slots <= 0:
 			continue
 		var kind := -1
@@ -1711,6 +1718,7 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 				out.append(L.t("s_drop"))
 		"perigi": out.append(L.t("s_boost", [5 + 5 * lvl]))
 		"menara": out.append(L.t("s_menara", [4 + lvl, 5 + 4 * lvl]))
+		"bomba": out.append(L.t("s_bomba", [int(Hazard.reach_of(lvl))]))
 		"pemburu":
 			out.append(L.t("s_hunt", [b.workers if b != null else D.slots(id, lvl)]) + "  ×%.1f" % D.per_worker(id, lvl))
 			if b != null and b.del_avg >= 0.0:
@@ -1827,6 +1835,7 @@ func _fallback_rows(b: Game.Bld) -> Array:
 			out.append(row("tax", "+%.1f%s" % [g.tax_rate(), pm], "", "tip_tax"))
 			out.append(row("people", "%d/%d" % [g.pop, g.pop_cap], "bad" if g.homeless > 0 else "", "tip_pop"))
 		"perigi": out.append(row("up", "+%d%%" % (5 + 5 * lvl), "good", "tip_boost"))
+		"bomba": out.append(row("target", str(int(Hazard.reach_of(lvl))), "", "tip_bomba_range"))
 		"menara":
 			out.append(row("target", str(4 + lvl), "", "tip_range"))
 			out.append(row("hit", str(5 + 4 * lvl), "", "tip_dmg"))
@@ -2505,6 +2514,10 @@ func open_settings() -> void:
 		open_settings()))
 	grid.add_child(_tile("target", L.t("auto_cam"), L.t("on") if Prefs.auto_cam else L.t("off"), 2 if Prefs.auto_cam else 1, func() -> void:
 		Prefs.auto_cam = not Prefs.auto_cam
+		Prefs.save_all()
+		open_settings()))
+	grid.add_child(_tile("rain", L.t("hazards"), L.t("on") if Prefs.hazards else L.t("off"), 2 if Prefs.hazards else 1, func() -> void:
+		Prefs.hazards = not Prefs.hazards
 		Prefs.save_all()
 		open_settings()))
 	if main.get("cloud") != null and main.cloud.available():

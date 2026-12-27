@@ -51,6 +51,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"kedai": _kedai(b)
 		"pelabuhan": _pelabuhan(b)
 		"perigi": _perigi(b)
+		"bomba": _bomba(b)
 		"pelita": _h_lamp(b, lvl)
 		"kelapa": _h_kelapa(b, lvl, rng)
 		"taman": _taman(b, rng)
@@ -2022,6 +2023,62 @@ static func _pelabuhan(b: MB) -> void:
 	_w_chest(b, 2.2, 0.175, 4.22, 0.17, Color(0.42, 0.16, 0.12))
 	_w_ming(b, 0.78, 0.175, 4.2, 0.8)
 	_w_bale(b, 2.22, 0.175, 4.46, 0.2, 0.12, 0.15, RED, MB.SONGKET)
+
+## The fire watch: an open shed full of water jars, pails on a rail, a ladder, thatch hooks and a slit drum to call
+## the neighbours (2 x 2 tiles, door side at z = 2).
+static func _bomba(b: MB) -> void:
+	var lvl := LV
+	var post := WD if lvl < 3 else RED.darkened(0.15)
+	var jar := Color(0.5, 0.29, 0.18) if lvl < 3 else Color(0.16, 0.38, 0.52)
+	if lvl >= 2:
+		b.box(1.84, 0.04, 1.84, 1.0, 0, 1.0, STONEC, MB.STONE)
+	var fy := 0.04 if lvl >= 2 else 0.0
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			b.box(0.07, 1.0, 0.07, 1.0 + sx * 0.72, fy, 1.0 + sz * 0.72, post, MB.WOOD)
+			b.box(0.11, 0.07, 0.11, 1.0 + sx * 0.72, fy, 1.0 + sz * 0.72, STONEC, MB.STONE)
+		b.box(0.05, 0.05, 1.5, 1.0 + sx * 0.72, fy + 0.95, 1.0, post, MB.WOOD)
+	for sz: float in [-1.0, 1.0]:
+		b.box(1.5, 0.05, 0.05, 1.0, fy + 0.95, 1.0 + sz * 0.72, post, MB.WOOD)
+	# half-height back wall of planks, so that the jars stand in the shade
+	b.box(1.44, 0.42, 0.03, 1.0, fy, 0.3, WM, MB.WOOD)
+	if lvl == 1:
+		_h_roof(b, 1.9, 0.5, 1.9, 1.0, fy + 1.0, 1.0, _th(1), false, 0.06, {"vent": false, "inset": 0.08})
+	else:
+		_h_limas(b, 1.96, 0.52, 1.96, 1.0, fy + 1.0, 1.0, _th(lvl), 0.7, {"flare": 0.06})
+	# the water: big jars along the back, more of them with every level
+	var n := 3 + lvl
+	for k in n:
+		Props.tempayan(b, 0.42 + 1.16 * k / float(n - 1), fy, 0.5, jar)
+	Props.tempayan(b, 0.46, fy, 0.92, jar)
+	Props.tempayan(b, 1.54, fy, 0.92, jar)
+	# pails hung on a rail between the front posts
+	b.box(1.36, 0.03, 0.03, 1.0, fy + 0.62, 1.72, WL, MB.WOOD)
+	for k in 5:
+		var x := 0.5 + 0.25 * k
+		b.box(0.006, 0.09, 0.006, x, fy + 0.53, 1.72, W_ROPE)
+		b.cyl(0.05, 0.038, 0.09, x, fy + 0.44, 1.72, WM if k % 2 else WL, MB.WOOD, 7)
+	# the slit drum that calls everybody, hung under the eaves
+	b.box(0.008, 0.2, 0.008, 1.52, fy + 0.76, 1.5, W_ROPE)
+	b.cyl(0.07, 0.06, 0.34, 1.52, fy + 0.42, 1.5, Color(0.42, 0.3, 0.2), MB.WOOD, 8)
+	b.box(0.012, 0.24, 0.02, 1.52, fy + 0.47, 1.565, Color(0.12, 0.09, 0.07))
+	# ladder and long thatch hooks leaning on the eaves
+	_w_ladder(b, Vector3(1.93, 0, 0.75), Vector3(1.78, fy + 1.0, 0.75), Vector3(0, 0, 0.09), 7)
+	for k in 2:
+		_w_bar(b, Vector3(0.06, 0, 1.2 + 0.16 * k), Vector3(0.24, fy + 1.3, 1.1 + 0.16 * k), 0.012, Color(0.74, 0.66, 0.36), 5)
+		b.box(0.07, 0.014, 0.014, 0.27, fy + 1.3, 1.1 + 0.16 * k, Color(0.3, 0.3, 0.32))
+	if lvl >= 2:
+		# a water cask on a hand cart
+		b.box(0.5, 0.03, 0.3, 1.12, fy + 0.12, 1.3, WM, MB.WOOD)
+		for sz: float in [-1.0, 1.0]:
+			b.cyl(0.11, 0.11, 0.025, 1.12, fy + 0.02, 1.3 + sz * 0.17, WD, MB.WOOD, 10, Vector3(PI * 0.5, 0, 0))
+		b.cyl(0.13, 0.13, 0.36, 0.94, fy + 0.29, 1.3, Color(0.56, 0.4, 0.25), MB.WOOD, 10, Vector3(0, 0, -PI * 0.5))
+		_w_bar(b, Vector3(1.36, fy + 0.14, 1.3), Vector3(1.66, fy + 0.3, 1.3), 0.012, WL)
+	if lvl >= 3:
+		# a bronze bell in place of the drum's poor cousin, and a gilded finial
+		b.cyl(0.03, 0.075, 0.12, 0.48, fy + 0.66, 1.5, Color(0.72, 0.55, 0.25), MB.GOLD, 9)
+		b.box(0.008, 0.16, 0.008, 0.48, fy + 0.78, 1.5, W_ROPE)
+		_h_spire(b, 1.0, fy + 1.52, 1.0, 0.8)
 
 static func _perigi(b: MB) -> void:
 	# village well with a windlass under a little hip roof

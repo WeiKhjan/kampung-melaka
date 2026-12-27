@@ -35,6 +35,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **跟随与散步**：点一位村民可以看到他在哪里干活、住哪里、和谁同住、今天做过什么；可以跟着看，收藏起来，也可以用摇杆带着他在村里走、打招呼、坐下。
 - **坐下来慢慢看**：隐藏界面后点 ▶，镜头会自己从一位村民飘到另一位。节日、婚礼、新生儿、葬礼、老虎和海盗出现时，镜头会自己过去（设置里可关闭）；全村入睡后夜晚会快些过去。
 - **缺什么一眼看到**：作坊缺原料停工时，屋顶上会冒出一个气泡，画着缺的东西。
+- **暴雨、水灾和甘榜精神**：每隔几天来一场长雨，河边海边的低地会被水淹：那里的作坊暂时停工，田地反而得到淤泥、收成更好。舢板把被困的老人孩子接到大会堂（会堂也淹了就去王宫前），邻居端来热饭；雷电可能点着屋顶，邻居们提桶传水、用湿麻袋扑火，但只靠他们屋顶还是会烧焦，要花点木头修。建一座**救火亭**，救火队带着竹水枪和钩竿赶来，火很快扑灭、毫发无损；水灾时他们撑快船、用沙袋堵住作坊的门。救火队长**哈山**是专门的英雄，升级后各种救援更快。什么都不会永久失去，设置里可以整个关闭。
 - **装饰和摆设**：33 种篱笆、花木、街景和地标；建筑可以转向、搬动、升级，外观随等级变化。
 - **和平开局**：一开始没有老虎和海盗；建了瞭望塔或武术场之后它们才会来。设置里可以永久开启和平模式。
 - **每个村民都有自己的日子**：点一位村民，看他是哪天来的、和谁成亲、是谁的孩子、心情怎样、是什么性子，还能听他说两句——聊手头的活、天气、节日、港口来的船。镜头拉近时，打招呼和聊天的人头上会冒出话来。
@@ -56,6 +57,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **Follow and walk:** tap a villager to see where they work and live, who they live with and what they have done today; follow them, keep them as a favourite, or walk as them with a joystick, greet people and sit down.
 - **Sit back and watch:** hide the interface and tap ▶, and the camera drifts from one villager to the next. It also goes by itself to festivals, weddings, births, funerals, tigers and pirates (a setting turns this off), and the night goes by faster once everyone is asleep.
 - **See what is missing:** a workshop that stops for want of ingredients shows a bubble with the goods it is waiting for.
+- **Storms, floods and kampung spirit:** every few days a long rain comes and the low ground by the river and the sea goes under: workshops there wait for the water to run off, and fields come out of it with good silt. Sampans fetch the old and the young from flooded doors to the Great Hall (the palace yard if the hall is flooded too), where neighbours have a warm meal ready. Lightning may set a roof alight: the neighbours come running with pails, a bucket chain and wet sacks, but on their own the roof is still scorched and costs a little wood to mend. Build a **Fire Watch** and its men come with the bamboo squirt and the thatch hook: the fire is out with no harm done, and in a flood they pole a fast boat and bank workshop doors with sacks. **Tok Jaga Hassan**, captain of the fire watch, is a hero of his own who makes every rescue faster. Nothing is ever lost for good, and a setting switches it all off.
 - **Decorations:** 33 fences, plants, street pieces and landmarks; buildings can be turned, moved and upgraded, and change their look with each level.
 - **A peaceful start:** no tigers or pirates at first; they come only once a watchtower or silat arena stands. A setting keeps them away for good.
 - **Every villager has a life:** tap someone to see the day they arrived, whom they married, whose child they are, their mood and their nature, and to hear what they have to say about the work in hand, the weather, a feast or a ship in port. Zoom in and people who greet or chat speak in little bubbles.
@@ -77,6 +79,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **Ikut dan berjalan:** ketik seorang penduduk untuk melihat tempat kerja dan rumahnya, dengan siapa dia tinggal dan apa yang dibuatnya hari ini; ikut dia, simpan sebagai kegemaran, atau berjalan sebagai dia dengan kayu bedik, menyapa orang dan duduk.
 - **Duduk dan menonton:** sembunyikan antara muka dan ketik ▶, lalu kamera beralih dari seorang penduduk ke seorang yang lain. Kamera juga pergi sendiri ke perayaan, kenduri kahwin, kelahiran, pengebumian, harimau dan lanun (boleh dimatikan dalam tetapan), dan malam berlalu lebih pantas apabila semua sudah tidur.
 - **Nampak apa yang kurang:** bengkel yang terhenti kerana kehabisan bahan menunjukkan gelembung dengan barang yang ditunggunya.
+- **Ribut, banjir dan semangat kampung:** setiap beberapa hari hujan panjang turun dan tanah rendah di tepi sungai dan laut ditenggelami air: bengkel di situ menunggu air surut, manakala sawah menjadi lebih subur kerana kelodak. Sampan membawa orang tua dan kanak-kanak dari pintu yang ditenggelami ke Balai Raya (atau halaman istana jika balai turut banjir), tempat jiran menyediakan hidangan panas. Petir boleh membakar bumbung: jiran datang berlari dengan baldi, rantaian baldi dan guni basah, tetapi tanpa bantuan lain bumbung tetap hangus dan perlu sedikit kayu untuk dibaiki. Bina **Pondok Bomba** dan pasukannya datang dengan pemancut buluh dan galah cangkuk: api padam tanpa kerosakan, dan ketika banjir mereka mengayuh sampan laju serta membenteng pintu bengkel dengan guni. **Tok Jaga Hassan**, ketua pondok bomba, ialah wira khas yang mempercepat setiap kerja menyelamat. Tiada apa yang hilang selama-lamanya, dan semuanya boleh dimatikan dalam tetapan.
 - **Hiasan:** 33 pagar, tanaman, hiasan jalan dan mercu tanda; bangunan boleh dipusing, dipindah dan dinaik taraf, dan rupanya berubah mengikut tahap.
 - **Permulaan yang aman:** tiada harimau atau lanun pada mulanya; mereka hanya datang selepas menara kawal atau gelanggang silat dibina. Satu tetapan menjauhkan mereka selama-lamanya.
 - **Setiap penduduk ada kisahnya:** ketik seseorang untuk melihat hari dia tiba, dengan siapa dia berkahwin, anak siapa, perasaan dan perangainya, serta mendengar apa katanya tentang kerja, cuaca, perayaan atau kapal di pelabuhan. Apabila dizum dekat, orang yang bertegur sapa dan berbual bercakap dalam belon kecil.
@@ -118,6 +121,7 @@ game/
     main.gd  game.gd  data.gd  lang.gd          start-up, rules and save, numbers, the three languages
     agents.gd  life.gd  kin.gd  walk.gd         villagers, their routines, children and elders, follow and walk mode
     festival.gd  fest_acts.gd  events.gd        the festival year, staged celebrations, weddings, births, funerals
+    hazard.gd  rescue.gd                        the long rain, floods and lightning; who comes to help, the sampans
     story.gd  talk.gd  book_ui.gd               chronicle, book, treasures, milestones, monsoons; what villagers say; their sheets
     ui.gd  fest_ui.gd  tutor.gd  orders.gd      interface, calendar, first-minutes hints, orders
     models*.gd  props.gd  chars.gd  anims_*.gd  every building, prop, character and animation, made in code

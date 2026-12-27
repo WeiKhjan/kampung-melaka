@@ -242,6 +242,48 @@ static func open(m: Node, what: String) -> void:
 						m.rig.focus(b.center(), 8.0)
 						break
 				g.spot.emit(L.t("ev_wedding_t", [L.t("c_melayu")]), 2, func() -> Vector3: return g.find("istana").center())
+			"flood", "evac", "evac2":   # hazard: the long rain at its highest (evac: with houses by the water, so the sampans
+				# come out; evac2: and a fire watch at hand)
+				var first: Game.Bld = null
+				if what != "flood":
+					first = low_houses(g, 3)
+					if what == "evac2" and first != null:
+						put_near(g, "bomba", Vector2i(first.i, first.j), int(m.arg("lvl")) if m.arg("lvl") != "" else 1)
+				g.haz.begin(0, 1.0)
+				g.haz.rained = Hazard.RISE_AFTER + 1.0
+				g.haz.level = 0.97
+				g.haz._show()
+				g.haz._wet()
+				var wet_b: Game.Bld = first
+				for b in g.blds:
+					if wet_b != null and wet_b.woe == "flood":
+						break
+					if b.woe == "flood" or (wet_b == null and b.silt > 0.0):
+						wet_b = b
+				if first != null:
+					wet_b = first
+				m.rig.focus(wet_b.center() if wet_b != null else Vector3(Terrain.river_x(30.0), 0, 30.0), float(m.arg("zoom")) if m.arg("zoom") != "" else 9.0)
+			"fire", "fire2", "bomba":   # hazard: lightning has found a roof (fire2: with the fire watch at hand; bomba: only the watch)
+				var roofs: Array[Game.Bld] = []
+				for b in g.blds:
+					if b.id == "rumah" and g.haz.can_burn(b):
+						roofs.append(b)
+				var heart := g.find("istana").center()
+				roofs.sort_custom(func(x: Game.Bld, y: Game.Bld) -> bool: return x.center().distance_to(heart) < y.center().distance_to(heart))
+				var roof: Game.Bld = roofs[mini(int(m.arg("pick")) if m.arg("pick") != "" else 0, roofs.size() - 1)] if not roofs.is_empty() else null   # --pick=N: the Nth from the palace
+				var watch: Game.Bld = null
+				if what != "fire" and roof != null:
+					watch = put_near(g, "bomba", Vector2i(roof.i, roof.j), int(m.arg("lvl")) if m.arg("lvl") != "" else 1)
+				if what == "bomba":
+					m.rig.focus(watch.center() if watch != null else roof.center(), 5.0)
+				elif roof != null:
+					g.sky.raining = true
+					g.sky.rain_left = 600.0
+					g.haz.strike(roof)
+					if m.arg("out") != "":   # --out=1: straight to the scorched roof
+						g.haz.fires[0].left = 0.5
+						g.res["kayu"] = 0.0
+					m.rig.focus(roof.center(), float(m.arg("zoom")) if m.arg("zoom") != "" else 6.0)
 			"tour":   # moments: sitting back
 				ui.set_hidden(true)
 				m.moments.start_tour()
@@ -900,6 +942,43 @@ static func plan(g: Game) -> void:
 			for di in sz.x:
 				held[Vector2i(s.x + di, s.y + dj)] = id
 
+## Review: a building set down, finished and staffed, on the free ground nearest to a tile.
+## Houses on ground the flood will cover (review and checks). Returns the first of them.
+static func low_houses(g: Game, n: int) -> Game.Bld:
+	var lows := g.haz._lows()
+	var first: Game.Bld = null
+	var got := 0
+	for j in range(2, Terrain.N - 2, 2):
+		for i in range(2, Terrain.N - 2, 2):
+			var low: float = lows[j * Terrain.N + i]
+			if got < n and low > 0.4 and low < 1.3 and g.can_place("rumah", i, j) == "" and (first == null or Vector2(i - first.i, j - first.j).length() < 9.0):
+				var h := g.place("rumah", i, j, true)
+				if h != null:
+					got += 1
+					first = h if first == null else first
+	g.recompute()
+	return first
+
+static func put_near(g: Game, id: String, at: Vector2i, lvl := 1) -> Game.Bld:
+	var best := Vector2i(-1, -1)
+	var bd := 1e9
+	for j in Terrain.N:
+		for i in Terrain.N:
+			var d := Vector2(i - at.x, j - at.y).length()
+			if d < bd and d > 2.5 and g.can_place(id, i, j) == "":
+				bd = d
+				best = Vector2i(i, j)
+	if best.x < 0:
+		return null
+	var b := g.place(id, best.x, best.y, true)
+	if b != null:
+		if lvl > 1:
+			b.lvl = lvl
+			g._make_node(b)
+		g.recompute()
+		b.workers = mini(1, b.slots)
+	return b
+
 static func try_build(g: Game, id: String, near := Vector2(-1, -1)) -> bool:
 	if g.works.pending(id) > 0:
 		return true   # site: one is on its way
@@ -1103,7 +1182,7 @@ static func bot(m: Node, dt: float) -> void:
 	# (the big ones as soon as they can be had, while there is still a stretch of open ground for them)
 	var wish: Array[String] = ["balai", "ladang", "warung", "tabib", D.COMM_INFO[g.founder()]["faith"], "sekolah", "pasar", "hospital", "tukang", "lihing"]
 	if c2:
-		wish.append_array(["sinseh", "kubur", "chetti", "kubur_cina", "menara", "taman", "perigi", "pelita", "kelapa"])
+		wish.append_array(["sinseh", "kubur", "chetti", "kubur_cina", "menara", "bomba", "taman", "perigi", "pelita", "kelapa"])
 		if g.count("gawai") > 0 or int(g.comm.get("iban", 0)) > 0:
 			wish.append("rumah_panjang")   # (a longhouse once the Iban are welcome: its beds are how they come to a full kampung)
 		for c: String in D.COMM:

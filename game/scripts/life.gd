@@ -145,6 +145,10 @@ const WORK := {
 		["wash 12 0.92,0.92 f45", "sweep 8 f60", "idle 3"],
 		["talk 6 0.92,0.4 f45", "wipe_brow 3.6", "idle 4"],
 	],
+	"bomba": [   # the fire watch: jars to keep full, the yard to keep clear, an eye on the sky
+		["look_up 4 1.0,1.9 f0", "idle 5 f40", "water_plants 10.4 0.9,0.95 f180 prop=none", "wipe_brow 3.6 f20", "sweep 8 1.15,1.4 f60", "idle 4 f-30"],
+		["sweep 8 0.7,1.4 f-40", "look_up 4 f0", "idle 5"],
+	],
 	"menara": [   # the night watch, up on the lookout
 		["idle 7 0.42,0.56 f45", "look_up 4 f45", "point 3 f100", "idle 6 f135", "wave 3 f-45", "idle 8 f-135"],
 		["idle 8 0.6,0.42 f-45", "point 3 f-100", "idle 6 f-135", "look_up 4 f45"],

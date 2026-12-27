@@ -62,6 +62,7 @@ const B := {
 	"pelabuhan": {"w": 3, "d": 3, "cat": "trade", "cost": {"kayu": 250, "emas": 150}, "unlock": 3, "unique": true, "water": true, "sea": true},
 	"gelanggang": {"w": 3, "d": 3, "cat": "guard", "cost": {"kayu": 120, "padi": 80, "emas": 50}, "unlock": 2, "unique": true, "troops": [0, 3, 5, 8]},
 	"menara": {"w": 1, "d": 1, "cat": "guard", "cost": {"kayu": 60, "emas": 20}, "unlock": 2, "lim": [0, 1], "workers": 1, "shift": [SLEEP_AT, WAKE_AT], "watch": true},   # its guards keep the night watch
+	"bomba": {"w": 2, "d": 2, "cat": "guard", "cost": {"kayu": 60, "emas": 20}, "unlock": 2, "lim": [0, 1], "workers": 1},   # the fire watch (Hazard)
 	"pelita": {"w": 1, "d": 1, "cat": "decor", "cost": {"kayu": 5, "emas": 5}, "unlock": 1, "seri": 2, "lim": [4, 4]},
 	"kelapa": {"w": 1, "d": 1, "cat": "decor", "cost": {"emas": 8}, "unlock": 1, "seri": 2, "lim": [4, 4]},
 	"taman": {"w": 2, "d": 2, "cat": "decor", "cost": {"emas": 40}, "unlock": 2, "seri": 6, "serve": {"fun": [0, 6, 9, 12]}, "lim": [0, 1]},
@@ -145,7 +146,8 @@ const ORDER := ["rumah", "jalan", "balak", "gudang", "perigi", "sawah", "jeti", 
 	"pagar", "gate", "laluan", "bunga", "pokok", "pasu", "kebun_mini", "kolam", "kolam_teratai", "pokok_hujan", "lampu",
 	"bangku", "tiang_panji", "unggun", "wau", "congkak", "sangkar_merbok", "rumah_merpati", "papan_tanda", "gerai", "kereta_lembu", "perahu",
 	"tugu_kancil", "tugu_keris", "tugu_timah", "tugu_enggang", "singa_batu", "kolam_rangoli", "gong_besar", "pintu_gerbang", "tiang_matahari", "taman_batu", "pentas_kecil",
-	"kedai_tuak"]   # tavern
+	"kedai_tuak",   # tavern
+	"bomba"]
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]
@@ -293,8 +295,9 @@ const HEROES := {
 	"meilan": {"kind": "nyonya", "unlock": "kedai", "per": 5},
 	"nakhoda": {"kind": "nakhoda", "unlock": "pelabuhan", "per": 3},
 	"laksamana": {"kind": "laksamana", "unlock": "istana4", "per": 5},
+	"jaga": {"kind": "jaga", "unlock": "bomba", "per": 5},   # captain of the fire watch: every rescue goes faster
 }
-const HERO_ORDER := ["timah", "jaafar", "awang", "meilan", "nakhoda", "laksamana"]
+const HERO_ORDER := ["timah", "jaafar", "awang", "meilan", "nakhoda", "laksamana", "jaga"]
 const HERO_MAX := 20
 
 # id, kind of check, argument(s), reward

@@ -513,13 +513,13 @@ func sync() -> void:
 		if have == null:
 			have = _unit(D.HEROES[h]["kind"], "hero", spawn + Vector2(randf_range(-1, 1), randf_range(0, 1)))
 			have.hero = h
-			have.speed = 2.3 if h in ["awang", "laksamana", "jaafar"] else 1.2
+			have.speed = 2.3 if h in ["awang", "laksamana", "jaafar", "jaga"] else 1.2
 			heroes.append(have)
 		var lv := g.hero_lvl(h)
 		have.hp_max = 80.0 + lv * 12.0
 		have.hp = have.hp_max
 		have.atk = 9.0 + lv * 1.5
-		have.work = g.find({"timah": "sawah", "jaafar": "pemburu", "awang": "gelanggang", "meilan": "kedai", "nakhoda": "pelabuhan", "laksamana": "istana"}[h])
+		have.work = g.find({"timah": "sawah", "jaafar": "pemburu", "awang": "gelanggang", "meilan": "kedai", "nakhoda": "pelabuhan", "laksamana": "istana", "jaga": "bomba"}[h])
 		if have.work == null:
 			have.work = ist
 	_sync_places()
@@ -1198,6 +1198,8 @@ func _animate(u: Unit, dt: float) -> void:
 		if not HEADLESS and u.node.visible and u.seen:   # nobody poses out of the picture
 			if g.sky.raining and (u.anim == "walk" or u.anim == "stroll") and u.role != "clergy" and u.role != "lanun" and not (u.state in BEATING):
 				u.anim = "rain_walk"
+			if g.haz.level > 0.0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk") and g.haz.under_at(u.pos):
+				u.anim = "wade"   # through the flood water
 			if u.tipsy > 0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk"):   # tavern
 				u.anim = "tipsy_walk"
 			_dress(u)
