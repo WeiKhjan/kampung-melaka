@@ -262,42 +262,6 @@ static func _smoke_column() -> ArrayMesh:
 		_column = _puffs(at, sz, _smoke_mat(), AABB(Vector3(-0.6, -0.3, -1.2), Vector3(2.4, 2.6, 1.8)))
 	return _column
 
-## Body plus two wings; UV2.x grows along the wing so that the shader can flap it.
-static func _winged(span: float, chord: float, length: float, col: Color, tip: Color, beak: Color, mat: Material) -> ArrayMesh:
-	var v := PackedVector3Array()
-	var c := PackedColorArray()
-	var uv2 := PackedVector2Array()
-	var tri := func(p: Array, cols: Array, f: Array) -> void:
-		for k in 3:
-			v.append(p[k])
-			c.append(cols[k])
-			uv2.append(Vector2(f[k], 0))
-	for sg: float in [-1.0, 1.0]:
-		var r0 := Vector3(0, 0, chord * 0.5)
-		var r1 := Vector3(0, 0, -chord * 0.5)
-		var m0 := Vector3(sg * span * 0.5, 0, chord * 0.62)
-		var m1 := Vector3(sg * span * 0.5, 0, -chord * 0.42)
-		var t := Vector3(sg * span, 0, -chord * 0.2)
-		var hf := span * 0.35
-		tri.call([r0, m0, r1], [col, col, col], [0.0, hf, 0.0])
-		tri.call([r1, m0, m1], [col, col, col], [0.0, hf, hf])
-		tri.call([m0, t, m1], [col, tip, tip], [hf, span * 0.8, hf])
-	if length > 0.0:   # body, neck, beak and tail
-		var bw := length * 0.13
-		for sg: float in [-1.0, 1.0]:
-			tri.call([Vector3(sg * bw, 0.01, 0), Vector3(0, 0.02, length * 0.55), Vector3(0, 0.02, -length * 0.6)], [col, col, col], [0.0, 0.0, 0.0])
-		tri.call([Vector3(-bw * 0.35, 0.03, length * 0.5), Vector3(bw * 0.35, 0.03, length * 0.5), Vector3(0, 0.03, length * 0.8)], [beak, beak, beak], [0.0, 0.0, 0.0])
-		tri.call([Vector3(0, 0.01, -length * 0.3), Vector3(-bw, 0.01, -length * 0.8), Vector3(bw, 0.01, -length * 0.8)], [tip, tip, tip], [0.0, 0.0, 0.0])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_COLOR] = c
-	arr[Mesh.ARRAY_TEX_UV2] = uv2
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	m.surface_set_material(0, mat)
-	return m
-
 static func _swarm(mesh: Mesh, n: int) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -317,8 +281,7 @@ func _make_birds() -> void:
 	_wing.shader = load("res://shaders/fx_wing.gdshader")
 	for f in FLOCKS:
 		var egret := f == 0
-		var mesh := _winged(0.4, 0.17, 0.42, Color(0.96, 0.96, 0.93), Color(0.86, 0.88, 0.9), Color(0.95, 0.7, 0.25), _wing) if egret \
-			else _winged(0.46, 0.22, 0.56, Color(0.13, 0.13, 0.16), Color(0.92, 0.92, 0.88), Color(0.98, 0.62, 0.15), _wing)
+		var mesh := Flight.mesh(Flight.Species.EGRET if egret else Flight.Species.HORNBILL, 0.4 if egret else 0.46, _wing)
 		var n := 6 if egret else 2
 		var mi := _swarm(mesh, n)
 		for k in n:
@@ -328,7 +291,7 @@ func _make_birds() -> void:
 			var p := Vector3(side * rank * 0.75, _rng.randf_range(-0.12, 0.12), -rank * 0.7 + _rng.randf_range(-0.12, 0.12))
 			mi.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY, p))
 			mi.multimesh.set_instance_color(k, Color.WHITE)
-			mi.multimesh.set_instance_custom_data(k, Color(_rng.randf(), 0.42 if egret else 0.32, 0.0, 0.9))
+			mi.multimesh.set_instance_custom_data(k, Color(_rng.randf(), (0.63 if egret else 0.51) + k * 0.009, 0.0, 0.88))
 		mi.custom_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 2, 8))
 		mi.visible = false
 		add_child(mi)
@@ -355,12 +318,18 @@ func _fly(dt: float, fair: bool) -> void:
 				_to[f] = mid + dir * CROSSING
 				_go[f] = 0.0
 				_flocks[f].visible = true
-				_flocks[f].rotation.y = atan2(dir.x, dir.z)
+				_flocks[f].position = _from[f]
 		else:
 			_go[f] += dt / (CROSSING * 0.88)
 			var k := _go[f]
 			var p := _from[f].lerp(_to[f], k)
-			_flocks[f].position = p + Vector3(0, sin(k * 14.0) * 0.35, 0)
+			# Fly a shallow S, keeping the bill tangent to the path.
+			var dir := (_to[f] - _from[f]).normalized()
+			var side := Vector3(dir.z, 0, -dir.x)
+			var bend := k * TAU * 2.0
+			var tangent := dir + side * (0.14 * cos(bend))
+			_flocks[f].position = p + side * (CROSSING * 0.14 / TAU * sin(bend)) + Vector3.UP * sin(k * 14.0) * 0.35
+			_flocks[f].rotation = Vector3(-0.045 * cos(k * 14.0), atan2(tangent.x, tangent.z), 0.13 * sin(bend))
 			if k >= 1.0:
 				_go[f] = -_rng.randf_range(25.0, 70.0)
 				_flocks[f].visible = false
@@ -371,7 +340,7 @@ func _make_butterflies(terrain: Terrain) -> void:
 	_flutter.shader = load("res://shaders/fx_wing.gdshader")
 	_flutter.set_shader_parameter("size", 0.0)
 	var cols := [Color(1.0, 0.82, 0.25), Color(0.35, 0.62, 1.0), Color(1.0, 0.52, 0.2), Color(0.97, 0.95, 0.9), Color(0.95, 0.45, 0.65)]
-	var mi := _swarm(_winged(0.11, 0.12, 0.0, Color.WHITE, Color(0.55, 0.5, 0.5), Color.BLACK, _flutter), BUTTERFLIES)
+	var mi := _swarm(Flight.mesh(Flight.Species.BUTTERFLY, 0.11, _flutter), BUTTERFLIES)
 	var k := 0
 	var guard := 0
 	while k < BUTTERFLIES and guard < 1200:
