@@ -1296,6 +1296,82 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=board (with --cloud=<server>, and a window: the picture needs a drawn frame): the score adds up, the
+## township is posted with its picture, shows on the board, can be renewed under the same number, and the
+## picture comes back as it was sent.
+static func check_board(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var c: Cloud = m.cloud
+	var bad := 0
+	var parts := g.score_parts()
+	var total := Game.score_of(parts)
+	print("BOARD score %d: %s" % [total, parts])
+	if parts.size() != Game.SCORE_ROWS.size() or total <= 0:
+		bad += 1
+	for k: String in Game.SCORE_ROWS:
+		if not parts.has(k) or L.t("sc_" + k) == "sc_" + k:
+			print("bad: row " + k)
+			bad += 1
+	if not c.available():
+		print("BOARD no server given (--cloud=...): only the score was checked")
+		print("BOARD all well" if bad == 0 else "BOARD %d wrong" % bad)
+		return
+	c.board_key = ""
+	c.board_id = 0
+	RenderingServer.render_loop_enabled = true    # (checks run without drawing; the picture needs a drawn frame)
+	var jpg: PackedByteArray = await ui.board_picture()
+	RenderingServer.render_loop_enabled = false
+	var img := Image.new()
+	var read := img.load_jpg_from_buffer(jpg) if not jpg.is_empty() else ERR_FILE_CANT_READ
+	print("BOARD picture: %d bytes, %d x %d, panels back: %s" % [jpg.size(), img.get_width() if read == OK else 0, img.get_height() if read == OK else 0, ui.root.visible])
+	if read != OK or img.get_width() != 480 or img.get_height() != 270 or jpg.size() > 110 * 1024 or not ui.root.visible:
+		bad += 1
+	var name_: String = ui.book.title()
+	c.board_post(name_, parts, jpg)
+	var r: Array = await c.board_posted
+	print("BOARD posted '%s': %s %s %s" % [name_, r[0], r[1], r[2]])
+	if not r[0] or int(r[1].get("score", -1)) != total or c.board_id <= 0 or c.board_key.length() != 16:
+		bad += 1
+	var id := c.board_id
+	g.res["emas"] = float(g.res.get("emas", 0.0)) + 4000.0   # richer: post again
+	var more := g.score_parts()
+	c.board_post(name_, more, PackedByteArray())
+	r = await c.board_posted
+	print("BOARD posted again: %s, the same number: %s, score %d -> %d" % [r[0], c.board_id == id, total, int(r[1].get("score", 0))])
+	if not r[0] or c.board_id != id or int(r[1].get("score", 0)) != Game.score_of(more) or Game.score_of(more) <= total:
+		bad += 1
+	c.board_top(50)
+	var l: Array = await c.board_listed
+	var mine := {}
+	for e: Dictionary in l[1]:
+		if int(e.get("id", 0)) == id:
+			mine = e
+	print("BOARD list: %s, %d townships, mine: %s" % [l[0], int(l[2]), mine])
+	if not l[0] or mine.is_empty() or str(mine.get("name", "")) != name_ or not mine.get("shot", false) or int(mine.get("score", 0)) != Game.score_of(more):
+		bad += 1
+	c.board_shot(id)
+	var p: Array = await c.board_pic
+	var tex: Texture2D = p[1]
+	print("BOARD picture back: %s" % [str(tex.get_size()) if tex != null else "none"])
+	if tex == null or tex.get_size() != Vector2(480, 270):
+		bad += 1
+	ui.open_board()
+	await m.get_tree().create_timer(0.25).timeout
+	print("BOARD sheet: %s, rows %d" % [ui.sheet_kind, ui.board_top.size()])
+	if ui.sheet_kind != "board" or ui.board_top.is_empty():
+		bad += 1
+	if m.arg("shot") != "":
+		RenderingServer.render_loop_enabled = true
+		await RenderingServer.frame_post_draw
+		m.get_viewport().get_texture().get_image().save_png(m.arg("shot").replace(".png", "_board.png"))
+		if not mine.is_empty():
+			ui.open_board_entry(mine, 1)
+			await m.get_tree().create_timer(0.25).timeout
+			await RenderingServer.frame_post_draw
+			m.get_viewport().get_texture().get_image().save_png(m.arg("shot").replace(".png", "_entry.png"))
+	print("BOARD all well" if bad == 0 else "BOARD %d wrong" % bad)
+
 ## --check=planner: three plans for the town as it stands; each can be laid (only on free ground), links more
 ## doors to the palace than before, costs what it says, and is paid for only once it is chosen.
 static func check_planner(m: Node) -> void:

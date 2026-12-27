@@ -41,7 +41,7 @@ const FAR_TRIP := 10.0        # seconds from the trees to storage beyond which a
 const SLACK := 0.9            # share of a working day left after walking between tasks (keeps the panel's estimate honest)
 # ---- felling ----
 const CHOP_TIME := 9.0      # seconds to cut one load of logs
-const TREE_CHOPS := 6       # loads in one tile of trees before it is cleared
+const TREE_CHOPS := 3       # loads in one tile of trees before it is cleared (was 6: the land is free twice as soon; a load, and so the wood a minute, is what it was)
 const CHOP_RANGE := 9.0     # how far from their camp woodcutters go (tiles)
 const PLANT_RANGE := 11.0   # how far from their nursery the foresters go to replant a clearing (tiles)
 const PLANT_TIME := 9.0     # seconds one forester spends setting and watering the saplings of one clearing
@@ -292,7 +292,7 @@ const STUDIES := {
 	"physic": {"days": 1.5, "v": 0.25, "icon": "health"},
 	"ledger": {"days": 2.0, "v": 0.1, "icon": "tax"},
 	"charts": {"days": 2.0, "v": 0.08, "icon": "trade"},
-	"arms": {"days": 3.0, "v": 0.2, "icon": "hit"},
+	"arms": {"days": 3.0, "v": 0.2, "icon": "shield"},
 }
 const STUDY_ORDER := ["almanac", "physic", "ledger", "charts", "arms"]
 const WOUND_WARD := 1.5 * 720.0

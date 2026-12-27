@@ -14,3 +14,16 @@ CREATE TABLE IF NOT EXISTS limits (
   writes INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (who, day)
 );
+-- The scoreboard: one row per kampung that was posted. The key is the secret the posting device keeps (whoever
+-- has it may post that kampung again); the id is what everybody else sees.
+CREATE TABLE IF NOT EXISTS board (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  key TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  parts TEXT NOT NULL,
+  shot BLOB,
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS board_score ON board (score DESC, updated ASC);

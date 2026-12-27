@@ -1598,7 +1598,7 @@ func tree_stand(t: Vector2i, k: int) -> Vector2i:
 
 ## One load of logs has been cut from a tile; the trees fall when the last load is taken. True if they fell.
 func chop(t: Vector2i) -> bool:
-	var left := int(tree_hp.get(t, D.TREE_CHOPS)) - 1
+	var left := mini(int(tree_hp.get(t, D.TREE_CHOPS)), D.TREE_CHOPS) - 1   # (an older save may still count six)
 	if left > 0:
 		tree_hp[t] = left
 		return false
@@ -1883,6 +1883,46 @@ func market() -> Bld:
 func market_rate() -> float:
 	var b := market()
 	return float(D.MARKET_RATE[clampi(b.lvl, 1, 3)]) + study("charts") if b != null else 0.0
+
+# ---------- the score ----------
+
+const SCORE_ROWS := ["people", "happy", "palace", "buildings", "levels", "beauty", "treasury", "heroes", "learning"]
+const SCORE_ICON := {"people": "people", "happy": "heart", "palace": "star", "buildings": "home", "levels": "up", "beauty": "tree", "treasury": "emas", "heroes": "shield", "learning": "learn"}
+
+## What the kampung has come to, row by row: {row: [what there is, the points for it]}. The total is the sum of the points.
+func score_parts() -> Dictionary:
+	var n := 0
+	var ups := 0
+	for b in blds:
+		if Works.takes(b.id) and D.B[b.id]["cat"] != "decor" and not works.is_site(b):
+			n += 1
+			ups += maxi(0, b.lvl - 1)
+	var champs := 0
+	for h: String in heroes:
+		if int(heroes[h]) > 0:
+			champs += 1
+	var done := 0
+	for k: String in studies:
+		if float(studies[k]) >= 1.0:
+			done += 1
+	var gold := int(res.get("emas", 0.0))
+	return {
+		"people": [pop, pop * 10],
+		"happy": [int(round(happy)), int(round(happy)) * 5],
+		"palace": [istana_lvl(), istana_lvl() * 300],
+		"buildings": [n, n * 5],
+		"levels": [ups, ups * 15],
+		"beauty": [seri, maxi(0, seri) * 2],
+		"treasury": [gold, mini(gold, 20000) / 20],
+		"heroes": [champs, champs * 100],
+		"learning": [done, done * 150],
+	}
+
+static func score_of(parts: Dictionary) -> int:
+	var s := 0
+	for k: String in parts:
+		s += int((parts[k] as Array)[1])
+	return s
 
 # ---------- the town planner ----------
 

@@ -26,6 +26,19 @@ npm run db:remote
 npm run deploy
 ```
 
+## The scoreboard
+
+The same Worker and database keep a scoreboard across all players (table `board` in `schema.sql`, created by the
+next deploy). A township is posted from the game's Settings → Scoreboard: its name, its score row by row and a
+small JPEG of the view (about 40 kB, kept in the database, so no extra storage service is needed).
+
+- `POST /api/board` posts or renews an entry (the server hands out a key with the first post and works out the total itself);
+  `GET /api/board?n=50` lists the top; `GET /api/board/<id>/shot` is the picture.
+- To take an entry off the board, set a secret once (`npx wrangler secret put ADMIN_KEY`) and call
+  `DELETE /api/board/<id>` with the header `x-admin-key`. Without the secret nothing can be deleted this way.
+- Scores come from the game itself, so a determined player can post a made-up one; names come from the game's
+  word lists, but the picture is whatever the posting device sends (JPEG only, at most 120 kB, 40 posts per address per day).
+
 Limits built in: one save ≤ 400 kB, 10 new codes and 600 saves per address per day.
 The engine file is 38 MB, over Cloudflare's 25 MiB per-file limit, so `build.sh` keeps only a gzip copy (9 MB)
 and the Worker passes it through with `Content-Encoding: gzip`.

@@ -996,6 +996,7 @@ func _reflow() -> void:
 		"market": open_market()
 		"studies": open_studies()
 		"planner": open_planner()
+		"board": open_board()
 		"settings": open_settings()
 		"town": open_town()
 		"orders": open_orders()
@@ -2427,6 +2428,179 @@ var mk_to := "kayu"
 var mk_n := 50
 
 ## Pick what to give, what to get and how much; one line says what the market hands over, one button does it.
+# ---------- the scoreboard ----------
+
+var board_top: Array = []      # the board as last fetched
+var board_of := 0
+
+## A score, row by row: what there is and the points for it, with the total underneath.
+func _score_rows(parts: Dictionary) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	for k: String in Game.SCORE_ROWS:
+		if not parts.has(k):
+			continue
+		var v: Array = parts[k]
+		var rw := hbox(6)
+		rw.add_child(icon(str(Game.SCORE_ICON[k]), 24))
+		var nm := lbl(L.t("sc_" + k), 17, INK)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rw.add_child(nm)
+		rw.add_child(lbl(_short(float(v[0])), 17, Color(TEAK, 0.85)))
+		var pts := lbl("+%d" % int(v[1]), 17, JADE)
+		pts.custom_minimum_size = Vector2(70, 0)
+		pts.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		rw.add_child(pts)
+		col.add_child(rw)
+	col.add_child(HSeparator.new())
+	var tot := hbox(6)
+	var tl := lbl(L.t("board_total"), 20, MAROON)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tot.add_child(tl)
+	tot.add_child(lbl(str(Game.score_of(parts)), 22, MAROON))
+	col.add_child(tot)
+	return col
+
+## The view as it is now, without the panels: a small JPEG for the board (empty when no picture can be had).
+func board_picture() -> PackedByteArray:
+	root.visible = false
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	root.visible = true
+	if img == null or img.is_empty():
+		return PackedByteArray()
+	var w := img.get_width()
+	var h := img.get_height()
+	var cw := mini(w, int(h * 16.0 / 9.0))   # the middle of the view, 16 : 9
+	var ch := mini(h, int(cw * 9.0 / 16.0))
+	img = img.get_region(Rect2i((w - cw) / 2, (h - ch) / 2, cw, ch))
+	img.convert(Image.FORMAT_RGB8)
+	img.resize(480, 270, Image.INTERPOLATE_LANCZOS)
+	return img.save_jpg_to_buffer(0.78)
+
+func open_board() -> void:
+	var c: Cloud = main.cloud if main.get("cloud") != null else null
+	_open("board", L.t("board"), "star")
+	sheet_body.add_child(lbl(L.t("board_tip"), F_S, TEAK, true))
+	# my township
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sbox(PAPER2, R_BTN, Color(TEAK, 0.5), 1, 8))
+	sheet_body.add_child(p)
+	var col := VBoxContainer.new()
+	p.add_child(col)
+	var head := hbox(GAP)
+	col.add_child(head)
+	var nm := lbl(book.title(), 22, MAROON)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.clip_text = true
+	head.add_child(nm)
+	head.add_child(btn(L.t("board_rename"), book.pick_name, 1, 16))
+	var parts := g.score_parts()
+	col.add_child(_score_rows(parts))
+	if c == null or not c.available():
+		sheet_body.add_child(lbl(L.t("board_offline"), F_S, Color("b4532a"), true))
+		return
+	var state := lbl(L.t("board_rank", [c.board_rank, c.board_score]) if c.board_id > 0 else L.t("board_pic_tip"), F_S, JADE if c.board_id > 0 else TEAK, true)
+	col.add_child(state)
+	var post := ibtn("star", func() -> void: pass, 2, L.t("board_again") if c.board_id > 0 else L.t("board_post"))
+	post.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(post)
+	post.pressed.connect(func() -> void:
+		if post.disabled:
+			return
+		post.disabled = true
+		var name_ := book.title()
+		var mine := g.score_parts()
+		var jpg: PackedByteArray = await board_picture()
+		if is_instance_valid(state):
+			state.text = L.t("board_wait")
+		c.board_post(name_, mine, jpg)
+		var r: Array = await c.board_posted
+		if r[0]:
+			main.sfx.play("camera")
+			toast(L.t("board_ok", [int(r[1].get("rank", 0)), int(r[1].get("of", 0))]), 2)
+			if sheet_kind == "board":
+				open_board()
+		else:
+			toast(L.t("board_fail", [L.t("board_unreachable") if r[2] in ["offline", "server", "no_server"] else str(r[2])]), 1)
+			if is_instance_valid(post):
+				post.disabled = false
+				state.text = L.t("board_pic_tip"))
+	# everybody's
+	sheet_body.add_child(lbl(L.t("board_top"), 19, TEAK))
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 4)
+	sheet_body.add_child(list)
+	var fill := func() -> void:
+		for ch in list.get_children():
+			ch.queue_free()
+		if board_top.is_empty():
+			list.add_child(lbl(L.t("board_empty"), F_S, TEAK, true))
+		for k in board_top.size():
+			var e: Dictionary = board_top[k]
+			var own: bool = int(e.get("id", 0)) == c.board_id
+			var b := btn("%d.  %s" % [k + 1, str(e.get("name", ""))], func() -> void: open_board_entry(e, k + 1), 2 if own else 1, 18)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.clip_text = true
+			b.custom_minimum_size = Vector2(0, TOUCH)
+			var sc := lbl(str(int(e.get("score", 0))), 18, CREAM)
+			sc.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+			sc.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			sc.position.x -= 12.0
+			sc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(sc)
+			list.add_child(b)
+	if board_top.is_empty():
+		list.add_child(lbl(L.t("board_loading"), F_S, TEAK, true))
+	else:
+		fill.call()
+	c.board_top(50)
+	var got: Array = await c.board_listed
+	if sheet_kind != "board" or not is_instance_valid(list):
+		return
+	if got[0]:
+		board_top = got[1]
+		board_of = int(got[2])
+		fill.call()
+	elif board_top.is_empty():
+		for ch in list.get_children():
+			ch.queue_free()
+		list.add_child(lbl(L.t("board_unreachable"), F_S, Color("b4532a"), true))
+
+## One township on the board: its picture and its score row by row.
+func open_board_entry(e: Dictionary, place: int) -> void:
+	var c: Cloud = main.cloud
+	_open("board_entry", "%d.  %s" % [place, str(e.get("name", ""))], "star")
+	var pic := TextureRect.new()
+	pic.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(0, 150)
+	sheet_body.add_child(pic)
+	var wait := lbl(L.t("board_loading") if e.get("shot", false) else L.t("board_no_pic"), F_S, TEAK)
+	sheet_body.add_child(wait)
+	var parts: Dictionary = e.get("parts", {}) if typeof(e.get("parts")) == TYPE_DICTIONARY else {}
+	sheet_body.add_child(_score_rows(parts))
+	var back := ibtn("back", open_board, 1, L.t("board_back"))
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet_body.add_child(back)
+	if not e.get("shot", false):
+		return
+	var id := int(e.get("id", 0))
+	c.board_shot(id)
+	while true:
+		var r: Array = await c.board_pic
+		if not is_instance_valid(pic) or sheet_kind != "board_entry":
+			return
+		if int(r[0]) != id:
+			continue
+		if r[1] != null:
+			pic.texture = r[1]
+			wait.visible = false
+		else:
+			wait.text = L.t("board_no_pic")
+		return
+
 # ---------- the town planner ----------
 
 var plan_list: Array = []      # what the planner proposed when the sheet was opened
@@ -2776,6 +2950,7 @@ func open_settings() -> void:
 		Prefs.hazards = not Prefs.hazards
 		Prefs.save_all()
 		open_settings()))
+	grid.add_child(_tile("star", L.t("board"), "%d" % Game.score_of(g.score_parts()), 2, open_board))
 	if main.get("cloud") != null and main.cloud.available():
 		grid.add_child(_tile("save", L.t("cloud"), Cloud.pretty(main.cloud.code) if main.cloud.code != "" else L.t("cloud_none"), 2 if main.cloud.code != "" else 1, open_cloud))
 	var hold: Array = [null]   # a lambda keeps the value it sees when made, so the button goes in a box
