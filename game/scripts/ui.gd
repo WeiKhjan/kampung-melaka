@@ -2692,7 +2692,7 @@ func open_settings() -> void:
 	pv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pv.custom_minimum_size = Vector2(0, TOUCH)
-	tappable(pv, func() -> void: OS.shell_open(Cloud.HOST + "/privacy/#" + ["zh", "en", "ms"][L.lang]))
+	tappable(pv, func() -> void: OS.shell_open(Cloud.HOST + "/privacy/#" + ["zh", "en", "ms"][L.lang]), true)
 	sheet_body.add_child(pv)
 	# one small line about the device, so that a screenshot of this sheet says what the game is running on
 	var dev := lbl("%s · %s%s" % [RenderingServer.get_video_adapter_name(), L.t("low") if Prefs.low else L.t("high"),
