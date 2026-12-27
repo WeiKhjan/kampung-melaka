@@ -180,8 +180,19 @@ static func _shore_demo(g: Game, kind: String, lv: int) -> void:
 static func open(m: Node, what: String) -> void:
 	var ui: UI = m.ui
 	var g: Game = m.game
-	if what.begins_with("info:"):
-		ui.open_info(g.find(what.substr(5)))
+	if what.begins_with("info:"):   # a building's own sheet; "info:<id>:tap" then taps its first worker's face
+		ui.open_info(g.find(what.get_slice(":", 1)))
+		if what.get_slice(":", 2) == "tap":
+			for n in 3:
+				await ui.get_tree().process_frame
+			var f: Control = ui.crew_row.get_child(0).get_child(0)
+			var u: Variant = f.get_meta("u") if f.has_meta("u") else null
+			print("FACE key=%s worker=%s" % [f.get_meta("key"), "none" if u == null else "%s at %s" % [u.kind, str(u.pos)]])
+			if u != null:
+				m.walk.open(u)
+				m.walk.follow()
+				await ui.get_tree().create_timer(2.5, true, false, true).timeout
+				print("FOLLOW mode=%s view=%s worker=%s" % [m.walk.mode, str(Vector2(m.rig.target.x, m.rig.target.z)), str(u.pos)])
 	elif what.begins_with("place:"):
 		ui.start_place(what.substr(6))
 	else:

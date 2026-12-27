@@ -1,4 +1,4 @@
-name: Build - Android APK, browser and iOS project
+name: Build - Android APK, Mac app, browser and iOS project
 on:
   workflow_dispatch:
   push:
@@ -74,7 +74,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/share/godot/export_templates
-          key: godot-templates-android-web-ios-${{ env.GODOT_VERSION }}
+          key: godot-templates-android-web-ios-mac-${{ env.GODOT_VERSION }}
       - name: Get export templates
         if: steps.tcache.outputs.cache-hit != 'true'
         run: |
@@ -82,7 +82,7 @@ jobs:
           D=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
           mkdir -p $D
           unzip -q -j t.tpz "templates/version.txt" "templates/web_nothreads_release.zip" "templates/web_nothreads_debug.zip" \
-            "templates/android_release.apk" "templates/android_debug.apk" "templates/ios.zip" -d $D
+            "templates/android_release.apk" "templates/android_debug.apk" "templates/ios.zip" "templates/macos.zip" -d $D
           ls -la $D
           rm t.tpz
       # Android only installs an update over an older copy when both are signed with the same key.
@@ -167,6 +167,17 @@ jobs:
           test -d build/ios/KampungMalaysia.xcodeproj
           (cd build/ios && zip -q -r ../KampungMalaysia-iOS-Xcode.zip .)
           ls -la build/KampungMalaysia-iOS-Xcode.zip
+      # A Mac app for both kinds of Mac. It is signed "ad hoc" only (a real signature needs an Apple developer
+      # account), so macOS asks before it opens the app the first time.
+      - name: Export the Mac app
+        run: |
+          mkdir -p build/mac
+          godot --headless --path game --export-release "macOS" ../build/mac/KampungMalaysia-Mac.zip 2>&1 | grep -v savepack | tail -20
+          test "$(stat -c %s build/mac/KampungMalaysia-Mac.zip)" -gt 40000000
+          unzip -tq build/mac/KampungMalaysia-Mac.zip
+          unzip -l build/mac/KampungMalaysia-Mac.zip | grep -q "Contents/MacOS/Kampung Malaysia"
+          unzip -l build/mac/KampungMalaysia-Mac.zip | grep -q "_CodeSignature/CodeResources"
+          cp build/mac/KampungMalaysia-Mac.zip build/KampungMalaysia-Mac.zip
       - name: Package
         run: |
           cd build
@@ -180,6 +191,7 @@ jobs:
           path: |
             build/KampungMalaysia-Android.apk
             build/KampungMalaysia-Web.zip
+            build/KampungMalaysia-Mac.zip
             build/KampungMalaysia-iOS-Xcode.zip
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -204,6 +216,7 @@ jobs:
           FILES=$(ls KampungMalaysia-*)
           NOTES="甘榜马来西亚 Kampung Malaysia 试玩包（自动生成，提交 ${GITHUB_SHA::7}）。
           安卓 Android：下载 KampungMalaysia-Android.apk 安装（需允许「安装未知来源应用」）。卸载会删除存档。
+          苹果电脑 Mac：下载 KampungMalaysia-Mac.zip，解压后把 Kampung Malaysia 拖到「应用程序」。第一次打开时 macOS 会拦一下（应用没有 Apple 开发者签名）：到「系统设置 → 隐私与安全性」往下找到 Kampung Malaysia，点「仍要打开」。
           浏览器 Browser：KampungMalaysia-Web.zip 解压后放到任何静态网站空间即可游玩。
           iOS：KampungMalaysia-iOS-Xcode.zip 是 Xcode 工程，需要 Mac 和 Apple 开发者账号签名后才能装到 iPhone；也可以直接用 Safari 打开浏览器版并「添加到主屏幕」。"
           if gh release view latest > /dev/null 2>&1; then

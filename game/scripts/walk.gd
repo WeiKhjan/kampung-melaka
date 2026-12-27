@@ -141,6 +141,7 @@ func busy() -> bool:
 # ---------- every frame ----------
 
 func _process(dt_: float) -> void:
+	rig.keys = mode != "walk"
 	var dt := dt_ / Engine.time_scale if Engine.time_scale > 0.0 else 0.016
 	if dt > 0.1:
 		dt = 0.1

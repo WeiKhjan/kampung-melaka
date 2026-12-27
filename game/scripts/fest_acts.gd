@@ -943,13 +943,15 @@ static func raya_eve(f: Festival) -> Festival.Act:
 	for k in mini(2, hs.size()):
 		var v := hs[k]
 		var x := v.w * 0.5
-		var l := [m(x - 0.42, v.d + 0.6, 0.3, "ketupat_weave", {"fem": 1, "own": true}), m(x + 0.05, v.d + 0.5, 0.0, "ketupat_weave", {"fem": 1, "own": true}), m(x + 0.5, v.d + 1.2, BACK, "point", {"own": true, "next": [["idle", 5.0], ["point", 3.0], ["talk", 4.0]]}),
-			m(x - 0.6, v.d + 1.25, 0.6, "sparkler", {"who": "kid", "own": true})]
-		list.append(scene(f, v, c, l, [[ModelsStage.mesh("lemang"), x + 0.45, v.d + 0.82, 0.0]]))
-		if k == 0 and f.free_at(v.at(x - 1.3, v.d + 1.2)):   # bamboo cannon, pointed away from the house
-			var at := v.at(x - 1.3, v.d + 0.9)
-			list[0].things.append([ModelsFest.mesh("meriam_buluh"), x - 1.3, v.d + 0.9, 0.0])
-			list[0].marks.append(m(x - 0.88, v.d + 0.9, LEFT, "cannon", {"own": true, "fem": 0}))
+		# everyone a good step from the next: two weaving side by side, the lemang and its minder to one side, the
+		# child with the sparkler out in front, the cannon and its man to the other side
+		var l := [m(x - 0.6, v.d + 0.5, 0.25, "ketupat_weave", {"fem": 1, "own": true}), m(x + 0.2, v.d + 0.5, -0.2, "ketupat_weave", {"fem": 1, "own": true}), m(x + 0.95, v.d + 1.5, BACK, "point", {"own": true, "next": [["idle", 5.0], ["point", 3.0], ["talk", 4.0]]}),
+			m(x - 0.2, v.d + 1.5, 0.6, "sparkler", {"who": "kid", "own": true})]
+		list.append(scene(f, v, c, l, [[ModelsStage.mesh("lemang"), x + 0.9, v.d + 0.75, 0.0]]))
+		if k == 0 and f.free_at(v.at(x - 1.55, v.d + 1.2)):   # bamboo cannon, pointed away from the house
+			var at := v.at(x - 1.6, v.d + 1.0)
+			list[0].things.append([ModelsFest.mesh("meriam_buluh"), x - 1.6, v.d + 1.0, 0.0])
+			list[0].marks.append(m(x - 1.18, v.d + 1.0, LEFT, "cannon", {"own": true, "fem": 0}))
 			var n := {"c": 5.0}
 			list[0].tick_cb = func(_a: Festival.Act, dt: float) -> void:
 				n["c"] = float(n["c"]) - dt

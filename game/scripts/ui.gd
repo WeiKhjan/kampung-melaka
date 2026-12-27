@@ -1781,7 +1781,13 @@ func _worker_row(b: Game.Bld) -> void:
 	h.add_child(pips)
 	var faces: Array[TextureRect] = []
 	for k in b.slots:
-		var f := icon("worker", 34)
+		var f := icon("worker", 38)
+		f.set_meta("key", "worker")
+		tappable(f, func() -> void:   # a tap on a face: the view goes to that worker and stays with them
+			var u: Variant = f.get_meta("u") if f.has_meta("u") else null
+			if u != null and not (u as Agents.Unit).dead and g.agents.folk.has(u):
+				main.walk.open(u)
+				main.walk.follow(), true)
 		pips.add_child(f)
 		faces.append(f)
 	var cnt := lbl("", 19, INK)
@@ -1803,7 +1809,18 @@ func _worker_row(b: Game.Bld) -> void:
 	updaters.append(func() -> void:
 		if not is_instance_valid(cnt) or not g.blds.has(b):
 			return
+		var crew: Array = []
+		for u: Agents.Unit in g.agents.folk:
+			if u.work == b and not u.dead:
+				crew.append(u)
+		crew.sort_custom(func(x: Agents.Unit, y: Agents.Unit) -> bool: return x.slot < y.slot)
 		for k in faces.size():
+			var u: Agents.Unit = crew[k] if k < crew.size() and k < b.workers else null
+			var want := Walk.face_key(u) if u != null else "worker"
+			if faces[k].get_meta("key") != want:   # their own face once they have the job
+				faces[k].set_meta("key", want)
+				faces[k].texture = tex_of(want, 38)
+			faces[k].set_meta("u", u)
 			faces[k].modulate = Color.WHITE if k < b.workers else Color(0.3, 0.24, 0.2, 0.3)
 		cnt.text = "%d/%d" % [b.workers, b.slots]
 		minus.disabled = b.workers <= 0
