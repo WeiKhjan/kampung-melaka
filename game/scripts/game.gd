@@ -9,6 +9,7 @@ signal ship_changed
 signal alert(on: bool)
 signal celebrate
 signal sound(name: String, at: Vector3)
+signal finished(b: Bld)   # a building, or its next level, has just been completed by the villagers  # site
 
 const SAVE_PATH := "user://kampung.json"
 static var SAVE_OFF := false
@@ -67,6 +68,7 @@ var agents: Agents
 var fest: Festival   # the calendar and its stage  # fest
 var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
+var works := Works.new(self)     # what is being built (see Works)  # site
 
 var res := {}
 var cap := 250
@@ -142,12 +144,20 @@ func find(id: String) -> Bld:
 			return b
 	return null
 
+## How many there are of a kind, those still being built included (built(): only what stands).
 func count(id: String) -> int:
+	return built(id) + works.pending(id)   # site
+
+func built(id: String) -> int:
 	var n := 0
 	for b in blds:
 		if b.id == id:
 			n += 1
 	return n
+
+## Is this building still there, finished or not?  # site
+func stands(b: Bld) -> bool:
+	return blds.has(b) or works.is_site(b)
 
 func hero_lvl(h: String) -> int:
 	return int(heroes.get(h, 0))
@@ -173,6 +183,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	recompute()
 
 func new_game() -> void:
+	works.clear()   # site
 	for b in blds.duplicate():
 		_unseat(b)
 		_remove_node(b)
@@ -351,6 +362,15 @@ func place(id: String, i: int, j: int, free := false, variant := -1, turn := 0) 
 	if not free:
 		pay(D.cost(id, 0))
 	_seat(b)
+	if not free and not loading and Works.takes(id):   # site: the villagers have to build it first (then _stand)
+		works.begin(b)
+		recompute()
+		return b
+	return _stand(b, free)
+
+## A building is there: at once for what is put down free of charge, after the villagers' work for the rest.  # site
+func _stand(b: Bld, free: bool) -> Bld:
+	var id := b.id
 	blds.append(b)
 	_make_node(b)
 	if not loading:
@@ -364,7 +384,7 @@ func place(id: String, i: int, j: int, free := false, variant := -1, turn := 0) 
 			_thirst(true)   # tavern
 		if not free and id != "jalan" and not D.is_decor(id):   # (a dozen flower beds need no dozen messages)
 			toast.emit(L.t("built", [L.t("b_" + id)]), 0)
-			if (id == "menara" or id == "gelanggang") and not peace and count("menara") + count("gelanggang") == 1:
+			if (id == "menara" or id == "gelanggang") and not peace and built("menara") + built("gelanggang") == 1:
 				toast.emit(L.t("guard_on"), 1)   # from now on tigers and pirates may come
 		_unlock_heroes()
 		_greet_communities()
@@ -568,6 +588,8 @@ func part_rice(b: Bld, who: PackedVector2Array) -> void:
 func upgrade_reason(b: Bld) -> String:
 	if b.lvl >= D.max_lvl(b.id):
 		return L.t("max")
+	if works.busy(b):
+		return L.t("site_busy")   # site
 	if b.id == "istana":
 		var req: Dictionary = D.ISTANA[b.lvl + 1]
 		if pop < int(req["pop"]):
@@ -586,6 +608,15 @@ func upgrade(b: Bld) -> bool:
 	if upgrade_reason(b) != "":
 		return false
 	pay(D.cost(b.id, b.lvl))
+	if Works.takes(b.id):   # site: the villagers bring the materials and build; it works on at its old level meanwhile
+		works.begin(b, true)
+		changed.emit()
+		return true
+	_raise(b)
+	return true
+
+## A building reaches its next level.  # site
+func _raise(b: Bld) -> void:
 	var full := b.slots > 0 and b.workers >= b.slots
 	b.lvl += 1
 	if full and free_pop > 0:
@@ -599,7 +630,6 @@ func upgrade(b: Bld) -> bool:
 	if b.id == "istana" and b.lvl == 5 and not won:
 		won = true
 		celebrate.emit()
-	return true
 
 ## Raise every path of one level by a level, as far as the stores allow. Returns how many were raised.
 func upgrade_roads(lvl: int) -> int:
@@ -621,6 +651,13 @@ func upgrade_roads(lvl: int) -> int:
 func demolish(b: Bld) -> void:
 	if b.id == "istana":
 		return
+	if works.busy(b):   # site: what was paid for unfinished work comes back
+		var new := works.is_site(b)
+		works.cancel(b)
+		if new:
+			toast.emit(L.t("removed", [L.t("b_" + b.id)]), 0)
+			recompute()
+			return
 	var back := D.cost(b.id, 0)
 	for k: String in back:
 		add(k, floor(float(back[k]) * 0.5))
@@ -651,6 +688,7 @@ func move(b: Bld, i: int, j: int, turn := -1) -> bool:
 	b.pop_t = 0.0
 	b.tree = Vector2i(-1, -1)
 	recompute()
+	works.moved(b)   # site
 	_resettle_folk(b)
 	return true
 
@@ -1518,7 +1556,7 @@ func quest_progress() -> Array:
 	var q := quest_def()
 	var cur := 0
 	match q[1]:
-		"build": cur = count(q[2])
+		"build": cur = built(q[2])   # site
 		"pop": cur = pop
 		"stat": cur = int(stats.get(q[2], 0))   # (feasts are counted from the first one on)
 		"istana": cur = istana_lvl()
@@ -1596,6 +1634,7 @@ func _process(dt: float) -> void:
 	for k in n:
 		_step(h)
 		agents.tick(h)
+		works.tick(h)   # site
 
 func _step(dt: float) -> void:
 	var night := sky.is_night()
@@ -1888,6 +1927,7 @@ func save_game() -> void:
 		"peace": peace, "orders": orders.to_save(),
 		"cleared": cl, "fest": fest.save(),  # fest
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
+		"works": works.to_save(),   # site
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -1905,6 +1945,7 @@ func load_game() -> bool:
 		return false
 	if int(d.get("site", 0)) != Terrain.site_id:
 		return false   # started with --site=N: another place, another game
+	works.clear()   # site
 	loading = true
 	res = {}
 	for r: String in D.RES:
@@ -1979,6 +2020,7 @@ func load_game() -> bool:
 		if b != null:
 			b.off = b.workers == 0
 	loading = false
+	works.load_from(d.get("works", []), small)   # site
 	for b in blds:   # everything stands: fences and paths can find their neighbours
 		_refit(b)
 	if find("istana") == null:

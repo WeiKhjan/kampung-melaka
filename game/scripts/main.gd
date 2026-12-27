@@ -86,6 +86,9 @@ func _ready() -> void:
 	add_child(walk)
 	walk.setup(game, rig, ui, self)
 	rig.tapped.connect(_on_tap)
+	game.finished.connect(func(b: Game.Bld) -> void:   # site
+		puff(b)
+		sfx.play("build"))
 	apply_quality()
 	rig.enabled = false
 	rig.zoom = Terrain.N * 0.75
@@ -150,6 +153,8 @@ func _ready() -> void:
 		elif arg("ui") != "":
 			Demo.open(self, arg("ui"))
 			await get_tree().create_timer(0.3, true, false, true).timeout
+		if arg("build") != "":   # site
+			await Review.build(self, arg("build"))
 		if arg("noui") != "":
 			ui.visible = false
 			walk.visible = false
@@ -163,6 +168,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "save":
 			await Review.check_save(self)
+			get_tree().quit()
+			return
+		if arg("check") == "site":   # site
+			await Review.check_site(self)
 			get_tree().quit()
 			return
 		if arg("check") == "director":
@@ -226,7 +235,11 @@ func _follow_now() -> void:
 	var want := arg("follow")
 	if want == "":
 		return
-	if _followed == null or not is_instance_valid(_followed.node):
+	if want == "carrier":   # site: whoever is carrying or building just now (--nth=1: the second of them)
+		var c := game.works.crew()
+		if not c.is_empty():
+			_followed = c[mini(int(arg("nth", "0")), c.size() - 1)]
+	elif _followed == null or not is_instance_valid(_followed.node):
 		var skip := int(arg("nth", "0"))
 		for u: Agents.Unit in game.agents.heroes if want == "hero" else (game.agents.kin if want == "child" or want == "elder" else game.agents.folk):
 			if u.node.visible and (want == "any" or want == "hero" or (want == "child" and u.age == 0) or (want == "elder" and u.age == 2) or (u.work != null and u.work.id == want)):

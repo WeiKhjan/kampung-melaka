@@ -48,6 +48,7 @@ static func install() -> void:
 	Anim.register("weave", {"fn": _weave, "len": 3.2, "items": {"r": "shuttle", "prop": "loom", "prop2": "loom_comb"}, "seated": true, "face": "calm"})
 	Anim.register("batik", {"fn": _batik, "len": 8.0, "items": {"r": "canting", "prop": "batik_rack", "prop2": "wax_stove"}, "seated": true, "face": "focus"})
 	Anim.register("carve", {"fn": _carve, "len": 5.0, "items": {"l": "chisel", "r": "mallet", "prop": "carve_bench", "prop2": "bits_chips"}, "face": "focus"})
+	Anim.register("build_post", {"fn": _build_post, "len": 3.0, "items": {"r": "mallet", "prop": "site_post", "prop2": "bits_dust"}, "face": "focus"})   # site
 	Anim.register("pot", {"fn": _pot, "len": 12.0, "items": {"prop": "labu", "prop2": "labu_done"}, "seated": true, "face": "focus"})
 	Anim.register("grind", {"fn": _grind, "len": 1.25, "items": {"prop": "giling_slab", "prop2": "giling_roller"}, "seated": true, "face": "focus"})
 	Anim.register("stir", {"fn": _stir, "len": 2.0, "items": {"r": "paddle", "prop": "kawah", "prop2": "steam"}, "face": "calm"})
@@ -226,7 +227,7 @@ const SLOT_OF := {
 	"bits_grain": "prop2", "bits_rice": "prop2", "bits_chaff": "prop2", "bits_drops": "prop2", "bits_chips": "prop2", "bits_dust": "prop2",
 	"ore_face": "prop", "bits_stone": "prop2", "pan_ore": "both", "pan_pool": "prop", "ripple": "prop2", "piston": "r", "bellows": "prop", "flame": "prop2",
 	"tin_ladle": "r", "tin_moulds": "prop", "hot_stream": "prop2", "hammer": "r", "tongs": "l", "anvil": "prop", "sparks": "prop2", "lime": "r",
-	"shuttle": "r", "loom": "prop", "loom_comb": "prop2", "canting": "r", "batik_rack": "prop", "wax_stove": "prop2", "chisel": "l", "mallet": "r", "carve_bench": "prop",
+	"shuttle": "r", "loom": "prop", "loom_comb": "prop2", "canting": "r", "batik_rack": "prop", "wax_stove": "prop2", "chisel": "l", "mallet": "r", "carve_bench": "prop", "site_post": "prop",
 	"labu": "prop", "labu_done": "prop2", "clay_lump": "prop", "giling_slab": "prop", "giling_roller": "prop2",
 	"paddle": "r", "kawah": "prop", "steam": "prop2", "cleaver": "r", "board0": "prop", "board1": "prop", "board2": "prop", "board3": "prop", "board4": "prop", "board5": "prop", "board6": "prop",
 	"cucumber": "prop2", "serve_tray": "prop", "low_table": "prop2", "dacing_beam": "prop", "dacing_pan": "prop2", "dacing_full": "prop2", "packet": "r",
@@ -596,6 +597,12 @@ static func _item(id: String) -> ArrayMesh:
 		"mallet":
 			b.tube(PackedVector3Array([Vector3(0, -0.035, 0), Vector3(0, 0.075, 0)]), 0.0085, wood.lightened(0.15), MB.COL, 6)
 			b.lathe(PackedVector2Array([Vector2(0.024, -0.035), Vector2(0.028, -0.028), Vector2(0.028, 0.028), Vector2(0.024, 0.035)]), 0, 0.09, 0, dark.lightened(0.12), MB.WOOD, 9, Vector3(PI * 0.5, 0, 0))
+		"site_post":   # site: a cane post held upright, with a cross-piece lashed on, over a chip or two
+			b.cyl(0.021, 0.024, 0.25, 0, 0, 0, Color(0.8, 0.7, 0.38), MB.COL, 8)
+			for y: float in [0.09, 0.19]:
+				b.cyl(0.027, 0.027, 0.012, 0, y, 0, Color(0.6, 0.5, 0.25), MB.COL, 8)
+			b.tube(PackedVector3Array([Vector3(-0.17, 0.118, 0.026), Vector3(0.17, 0.118, 0.026)]), 0.014, Color(0.66, 0.68, 0.36), MB.COL, 6)
+			b.sph(0.036, 0, 0.118, 0.012, Color(0.93, 0.86, 0.68), MB.COL, Vector3(1, 0.8, 1), 7, 4)
 		"carve_bench":   # panel of kerawang on a sloping trestle; carved on the left, plain on the right
 			for x: float in [-0.14, 0.14]:
 				for s: float in [-1.0, 1.0]:
@@ -1668,6 +1675,38 @@ static func _carve(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	_fit(p, r)
 	p[J.FACE] = Vector3(0.18 + tap * 0.4, blow * 0.3, -0.3 + feel)
 	p[J.EXPR].x = 3.0 if blow > 0.3 else (1.0 if feel > 0.3 else 0.0)
+
+## Building (a site): a post stands at (0, 0, 0.2), steadied by the left hand; the mallet comes down on its head three times, the
+## lashing is pulled tight, and two light taps finish it. Three seconds.
+static func _build_post(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	var c := r.ph * 3.0
+	var up := 0.0
+	var hit := 0.0
+	for k in 3:   # full blows
+		var a := 0.02 + k * 0.52
+		up += Anim.hill(c, a, a + 0.24, a + 0.28, a + 0.42)
+		hit += Anim.bump(c, a + 0.38, a + 0.56)
+	for k in 2:   # light ones
+		var a := 2.3 + k * 0.33
+		up += 0.55 * Anim.hill(c, a, a + 0.14, a + 0.16, a + 0.26)
+		hit += 0.6 * Anim.bump(c, a + 0.23, a + 0.36)
+	var knot := Anim.hill(c, 1.62, 1.85, 2.1, 2.32)
+	var pull := Anim.bump(c, 1.85, 2.15)
+	_feet(p, r, 0.026, 0.03, 0.18)
+	p[J.HIPS] = Vector3(0, -0.014 - hit * 0.016 + up * 0.006 - knot * 0.02, hit * 0.008 - up * 0.008)
+	p[J.HIPR] = Vector3(0.06 + hit * 0.08 + knot * 0.1, -up * 0.16, 0)
+	p[J.CHEST] = Vector3(0.14 - up * 0.3 + hit * 0.16 + knot * 0.24, -up * 0.2, 0)
+	p[J.HEAD] = Vector3(0.1 + up * 0.14 - knot * 0.1, up * 0.24 - knot * 0.1, 0.05)
+	var top := Vector3(0, 0.25, 0.2)
+	var strike := top + Vector3(-0.012, 0.012, -0.09)
+	var turn := _mix(Vector3(1.5, 0, 0), Vector3(-0.25, 0, 0.5), up)
+	Anim.hand(p, R, strike.lerp(Vector3(-0.16, 0.42, 0.07), up).lerp(Vector3(-0.06 - pull * 0.05, 0.15 - pull * 0.01, 0.17), knot), ROOT, 0.45)
+	p[J.ITEM_R] = _mix(turn, Vector3(2.6, 0, 0.5), knot)
+	Anim.hand(p, L, Vector3(0.045 + pull * 0.06, 0.165 - knot * 0.03, 0.195), ROOT, 0.45)
+	p[J.PROP_P] = Vector3(0, -0.003 * hit, 0.2)
+	_burst(p, J.PROP2_P, Vector3(0, 0.02, 0.2), Vector3(0.02, 0.05, 0.26), 0.02, fposmod(c - 0.44, 0.52) / 0.5 if c > 0.44 and c < 1.98 else 0.0, 0.1)
+	_fit(p, r)
+	p[J.FACE] = Vector3(0.1 + hit * 0.5, knot * 0.25, -0.35)
 
 ## Building a gourd jar (labu sayong) of clay at (0, 0, 0.19): a lump is slapped down, turned and drawn up between the
 ## hands, the neck closed in; the finished jar goes beside its fellow at (0.20, 0, 0.08).
