@@ -153,6 +153,7 @@ static func from_small(i: int, j: int) -> Vector2i:
 var tiles := PackedByteArray()
 var bridge := {}                      # Vector2i -> true (walkable water tiles)
 var tufts := {}                       # tile index -> Array of [MultiMesh, instance index, transform]
+var water_mat: ShaderMaterial        # the river, the ponds and the sea (Glimmer gives it the lights of the night)
 var _noise := FastNoiseLite.new()
 var soft_tex: GradientTexture2D
 var _noise_tex: ImageTexture           # shared by the ground, water and waterfall shaders
@@ -741,7 +742,8 @@ func _build_water() -> void:
 			else:
 				idx.append(i0); idx.append(i0 + 2); idx.append(i0 + 1); idx.append(i0); idx.append(i0 + 3); idx.append(i0 + 2)
 	var mi := MeshInstance3D.new()
-	mi.mesh = _array_mesh(v, nn, cc, uv, uv2, idx, _shader("res://shaders/water.gdshader"))
+	water_mat = _shader("res://shaders/water.gdshader")
+	mi.mesh = _array_mesh(v, nn, cc, uv, uv2, idx, water_mat)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 

@@ -197,7 +197,10 @@ func _tour(dt: float) -> void:
 		elif n == null and walk.mode == "follow":   # nobody about (the dead of night): the view rests on the palace
 			walk.close()
 			var ist := g.find("istana")
-			if ist != null:
+			if not g.glim.spots.is_empty() and not g.sky.raining:   # the lights on the water
+				var w: Vector2 = g.glim.best()
+				rig.glide(Vector3(w.x, 0, w.y) + Vector3(1.5, 0, 1.5), 9.0)
+			elif ist != null:
 				rig.glide(ist.center(), 12.0)
 	_cap_t -= dt
 	if _cap_t <= 0.0:

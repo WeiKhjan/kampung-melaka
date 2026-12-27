@@ -1100,6 +1100,10 @@ func _rice(dt: float) -> void:
 			g.part_rice(b, who)
 
 const STEADY := ["work", "ev_at", "ill_at", "post", "chore", "chop", "yard", "sleep", "play", "tag", "school", "led", "lodge"]
+const GAZE_DARK := 0.3      # how dark it must be before anybody goes to look at the lights on the water (DaySky.night)
+const GAZE_ODDS := 0.3      # how often somebody with nothing to do then does
+const GAZE_FAR := 10.0      # how far they will walk for it, tiles
+const GAZE_STAY := [14.0, 26.0]   # seconds on the bank
 const HAILING := ["stroll", "to_work", "ev_walk", "ev_out", "home", "idle", "rest", "go", "to_tree"]
 
 ## Two people pass: they greet one another in their own way, or, with a load in the arms, just look and smile.
@@ -1498,7 +1502,7 @@ func _sheltering(u: Unit, dt: float) -> void:
 ## the great hall's square, their place of worship, the garden — and then home. By day those without work run
 ## errands for the workshops, and otherwise stroll, chat and rest.
 func _leisure(u: Unit, dt: float) -> void:
-	if not (u.state in ["idle", "stroll", "chat", "rest", "ev_walk", "ev_at", "ev_out", "chore", "shelter"]):
+	if not (u.state in ["idle", "stroll", "chat", "rest", "ev_walk", "ev_at", "ev_out", "chore", "shelter", "gaze_go", "gaze"]):
 		u.state = "idle"
 		u.timer = randf_range(0.0, 2.5)
 		u.lift = 0.0
@@ -1944,6 +1948,8 @@ func _idler(u: Unit, dt: float) -> void:
 			u.anim = "idle"
 			if u.timer <= 0.0:
 				var r := randf()
+				if g.sky.night > GAZE_DARK and not g.sky.raining and g.phase() != "work" and randf() < GAZE_ODDS and _to_water(u):
+					return
 				var m: Unit = _chat_mate(u) if r < 0.3 else null
 				if m != null:
 					u.mate = m
@@ -1987,6 +1993,20 @@ func _idler(u: Unit, dt: float) -> void:
 				u.timer = randf_range(1.0, 4.0)
 			else:
 				_face(u, m.pos - u.pos, dt)
+		"gaze_go":   # down to the bank, to look at the lights on the water
+			u.anim = "walk"
+			if g.sky.raining:
+				u.state = "idle"
+				u.timer = 0.0
+			elif step(u, dt):
+				u.state = "gaze"
+				u.timer = randf_range(GAZE_STAY[0], GAZE_STAY[1])
+		"gaze":
+			u.anim = "sit" if (u.serial + u.variant) % 3 != 0 else "idle"   # most sit down; a few stand
+			_face(u, g.glim.water_from(u.pos), dt)
+			if u.timer <= 0.0 or g.sky.raining:
+				u.state = "idle"
+				u.timer = randf_range(0.5, 2.0)
 		"rest":
 			u.anim = "sit"
 			if u.timer <= 0.0:
@@ -1995,6 +2015,23 @@ func _idler(u: Unit, dt: float) -> void:
 		_:
 			u.state = "idle"
 			u.timer = randf_range(0.0, 2.0)
+
+## Off to a place on the bank where the lamps shine on the water, if there is one near. Two may sit side by side.
+func _to_water(u: Unit) -> bool:
+	var s: Array = g.glim.spot_near(u.pos, GAZE_FAR)
+	if s.is_empty():
+		return false
+	var beside := 0
+	for m in folk:
+		if m != u and (m.state == "gaze" or m.state == "gaze_go") and (m.path[m.path.size() - 1] if m.state == "gaze_go" and not m.path.is_empty() else m.pos).distance_to(s[0]) < 0.9:
+			beside += 1
+	if beside >= 2:
+		return false
+	var side := Vector2(-(s[1] as Vector2).y, (s[1] as Vector2).x)
+	u.mate = null
+	u.state = "gaze_go"
+	go(u, (s[0] as Vector2) + side * (0.0 if beside == 0 else 0.34), true)
+	return true
 
 func _chat_mate(u: Unit) -> Unit:
 	var best: Unit = null

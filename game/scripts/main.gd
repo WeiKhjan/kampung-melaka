@@ -199,6 +199,10 @@ func _ready() -> void:
 			await Review.check_hazard(self)
 			get_tree().quit()
 			return
+		if arg("check") == "glimmer":
+			await Review.check_glimmer(self)
+			get_tree().quit()
+			return
 		if arg("check") == "tavern":
 			await Review.check_tavern(self)
 			get_tree().quit()

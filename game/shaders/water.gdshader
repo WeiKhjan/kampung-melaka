@@ -8,6 +8,9 @@ uniform vec3 middle : source_color = vec3(0.13, 0.63, 0.66);
 uniform vec3 deep : source_color = vec3(0.04, 0.36, 0.49);
 uniform float surf = 1.0;    // how much the open water swells and breaks (great rivers: hardly at all)
 uniform float rapid = 0.0;   // extra current streaks on mountain streams
+uniform sampler2D glim_tex : repeat_disable, filter_linear, hint_default_transparent;   // the lights of the kampung on the water: rgb the lamps, a the moon (Glimmer)
+uniform vec2 glim_dir = vec2(0.7071, 0.7071);   // from a light toward the viewer, on the ground
+uniform float glim_n = 48.0;                    // tiles across that picture
 global uniform float night_glow;
 global uniform float wetness;
 global uniform float fine_detail;
@@ -18,7 +21,7 @@ void vertex() {
 	if (COLOR.a > 0.5 || UV.y > 0.5) VERTEX.y += (sin(TIME * 0.9 + wp.x * 0.7) + 0.5 * sin(TIME * 1.3 + wp.z * 1.7 - wp.x * 0.4)) * amp;
 }
 void fragment() {
-	float dim = 1.0 - night_glow * 0.55;
+	float dim = 1.0 - night_glow * 0.66;
 	if (COLOR.a < 0.5) {   // looking into the sea through the cut edge
 		float k = clamp((-0.05 - wp.y) / 0.5, 0.0, 1.0);
 		ALBEDO = mix(middle * 1.15, deep * 0.8, k) + vec3(0.5) * smoothstep(0.07, 0.0, k);
@@ -35,6 +38,7 @@ void fragment() {
 		vec2 g = (a.ba - 0.5) * mix(0.3, 1.0, flow) + (b.ba - 0.5) * mix(1.0, 0.5, flow);
 		float high = smoothstep(0.03, 0.07, fwidth(p.x));   // seen from high up: ripples smaller than a pixel must not sparkle
 		g *= 1.0 - 0.72 * high;
+		g *= 1.0 - 0.9 * night_glow;   // after dark the water lies still
 		vec3 nw = normalize(vec3(-g.x * 0.9, 1.0, -g.y * 0.9));
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 		float d = s + (b.r - 0.5) * 0.35;
@@ -56,7 +60,7 @@ void fragment() {
 		c = mix(c, c * vec3(0.4, 0.42, 0.34) + vec3(0.02, 0.035, 0.012), pond * 0.9);   // dark, leafy water
 		float churn = smoothstep(1.02 - COLOR.b, 1.25 - COLOR.b, a.r * 0.55 + b.r * 0.45 + 0.12) * step(0.01, COLOR.b);
 		float foam = clamp(max(max(lace * 0.9, roll * 0.85), churn), 0.0, 1.0);
-		c = mix(c, vec3(0.86, 1.0, 0.97), clamp(web + streak, 0.0, 0.75) * (1.0 - 0.5 * night_glow));
+		c = mix(c, vec3(0.86, 1.0, 0.97), clamp(web + streak, 0.0, 0.75) * (1.0 - 0.85 * night_glow));
 		c = mix(c, vec3(0.93, 0.96, 0.93), foam);
 		// a touch of earth in the turquoise, so that the sea belongs to the same picture as the land
 		c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.74, 1.04, 1.05), 0.32);
@@ -69,14 +73,29 @@ void fragment() {
 			c += vec3(0.5) * smoothstep(0.05, 0.0, abs(rr - rt * 0.32)) * (1.0 - rt) * wetness;
 		}
 		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), wetness);
+		// after dark the water lies still and black, and the lights of the bank lie on it in long broken columns
+		vec3 lit = vec3(0.0);
+		if (night_glow > 0.02) {
+			vec2 pe = vec2(-glim_dir.y, glim_dir.x);
+			float al = dot(p, glim_dir), ac = dot(p, pe);
+			vec4 r1 = texture(noise_tex, vec2(ac * 0.07, al * 0.55 - TIME * 0.035));   // thin ripples lying across the column, drifting
+			vec4 r2 = texture(noise_tex, vec2(ac * 0.045 + 0.37, al * 0.23 + TIME * 0.021));
+			float slide = (r1.r - 0.5) * 0.34 + (r2.g - 0.5) * 0.22;                    // each one slides the light sideways
+			vec4 gt = texture(glim_tex, (p + pe * slide) / glim_n);
+			float dash = 0.6 + 1.2 * smoothstep(0.36, 0.7, r1.g * 0.6 + r2.r * 0.4);
+			float calm = (1.0 - foam) * mix(1.0, 0.35, wetness) * night_glow;
+			lit = gt.rgb * dash * 2.4 * calm;
+			lit += vec3(0.62, 0.74, 0.95) * gt.a * dash * smoothstep(0.5, 1.0, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
+		}
 		ALBEDO = c * dim;
 		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s)) + foam * 0.55 + web * 0.2, 0.0, 0.97);
 		ROUGHNESS = mix(0.09 + 0.2 * high, 0.7, foam);
-		SPECULAR = 0.6 - 0.46 * high;
+		SPECULAR = (0.6 - 0.46 * high) * (1.0 - 0.9 * night_glow);
 		// sun and lamp glints that catch the bloom
 		if (fine_detail > 0.5) {
 			float gl = texture(noise_tex, p * vec2(1.5, 2.1) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, p * vec2(1.9, 1.3) - TIME * vec2(0.017, 0.021)).r;
 			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - high * 0.6) * (1.0 - pond * 0.7);
 		}
+		EMISSION += lit;
 	}
 }

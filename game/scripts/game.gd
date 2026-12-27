@@ -74,6 +74,7 @@ var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
 var works := Works.new(self)     # what is being built (see Works)  # site
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
+var glim := Glimmer.new(self)    # the lights of the kampung on the water after dark
 
 var res := {}
 var cap := 250
@@ -266,6 +267,14 @@ func food() -> float:
 	return n
 
 # ---------- placement ----------
+
+## How far a building's lamps and windows throw their light at night (0: it has none).
+const GLOW := {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
+	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
+	"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}
+
+static func glow_of(id: String) -> float:
+	return GLOW.get(id, ModelsDecor.CATALOGUE.get(id, {}).get("glow", 0.0))
 
 func door(b: Bld) -> Vector2:
 	var w := b.w()
@@ -485,9 +494,7 @@ func _make_node(b: Bld) -> void:
 		cs.position = Vector3(plan.x * 0.5, 0.012, plan.y * 0.5)
 		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(cs)
-	var glow: float = {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
-		"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
-		"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}.get(b.id, ModelsDecor.CATALOGUE.get(b.id, {}).get("glow", 0.0))
+	var glow := glow_of(b.id)
 	if glow > 0.0:
 		var pool := MeshInstance3D.new()
 		pool.mesh = _pool_mesh()
@@ -1876,6 +1883,7 @@ func _step(dt: float) -> void:
 	story.tick(dt)
 	orders.tick(dt)
 	haz.tick(dt)
+	glim.tick(dt)
 	# quests
 	_quest_t += dt
 	if _quest_t > 0.5:

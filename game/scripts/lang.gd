@@ -716,6 +716,8 @@ const T := {
 	"copied": ["已复制", "Copied", "Disalin"],
 	# --- moments: things to watch, and the time to watch them in ---
 	"quick_night": ["夜晚快进", "Quick nights", "Malam pantas"],
+	"glim_note": ["灯都亮了，河光倒影，去水边坐一坐吧", "The lamps are lit and their light lies on the water: come and sit by the river", "Pelita sudah menyala dan cahayanya terbentang di air: mari duduk di tepi sungai"],
+	"do_gaze": ["在水边看灯影", "Watching the lights on the water", "Menikmati cahaya di air"],
 	"night_quick": ["全村入睡，夜晚会快些过去（可在设置里关闭）", "Everyone is asleep: the night goes by quickly (see Settings)", "Semua sudah tidur: malam berlalu pantas (lihat Tetapan)"],
 	"auto_cam": ["镜头跟随大事", "Camera to events", "Kamera ke acara"],
 	"tour_tip": ["点 ▶ 坐下来慢慢看", "Tap ▶ to sit back and watch", "Ketik ▶ untuk duduk menonton"],
