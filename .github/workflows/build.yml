@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", "tools/test_sound.gd", ".github/workflows/build.yml"]
+    paths: ["game/**", "tools/test_sound.gd", "tools/test_cabaran.gd", "tools/test_saves.gd", ".github/workflows/build.yml"]
 permissions:
   contents: write
 concurrency:
@@ -58,6 +58,21 @@ jobs:
           XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --bot=2400 --speed=20 2>&1 | tee play.log | tail -40
           if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' play.log; then exit 1; fi
           grep -q 'done q_ist2' play.log
+      # The short runs: their rules and saves, and that each of the five can be won in its time.
+      - name: Cabaran - a run beside the kampung, medals and trophies
+        run: |
+          XDG_DATA_HOME="$(mktemp -d)" timeout 600 godot --headless --path game --audio-driver Dummy --script ../tools/test_cabaran.gd 2>&1 | tee cabaran.log | tail -60
+          if grep -E 'SCRIPT ERROR|Parse Error' cabaran.log; then exit 1; fi
+          grep -q 'Cabaran checks finished with 0 failures' cabaran.log
+      - name: Cabaran - the auto-player wins all five challenges
+        run: |
+          for c in pelabuhan gunung pulau rimba sungai; do
+            XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --run=$c --bot=2300 --speed=20 --seed=1 > run-$c.log 2>&1 &
+          done
+          wait
+          grep -h -E '^RUN' run-*.log || true
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' run-*.log; then exit 1; fi
+          for c in pelabuhan gunung pulau rimba sungai; do grep -q "^RUN $c won" run-$c.log; done
       - name: Role play - something to do at every building, a road through every life, and its end
         run: |
           for c in deeds life fate; do
@@ -85,6 +100,8 @@ jobs:
           shot town-day 1280x720 --demo=town --t=0.3 --speed=3 --wait=12
           shot city-night-phone 720x1280 --demo=city --t=0.75 --speed=3 --wait=12
           shot build-menu-phone 720x1280 --demo=town --t=0.2 --wait=6 --ui=build
+          shot cabaran 1280x720 --wait=2 --ui=cabaran
+          shot cabaran-run-phone 720x1280 --run=rimba --speed=3 --wait=10
       - uses: actions/upload-artifact@v4
         if: always()
         with:
