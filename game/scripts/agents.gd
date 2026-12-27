@@ -2731,7 +2731,7 @@ func _spots(b: Game.Bld) -> Array:
 				l.append([1.7, 1.26, 0.0, 0.0, "stool", "eat"])
 			else:
 				for x: float in [0.4, 0.72]:
-					l.append([x, 1.32, 0.0, PI, "stool", "eat"])
+					l.append([x, 1.33, 0.0, PI, "stool", "eat"])
 				l.append([0.98, 1.93, 0.0, 0.7, "floor", "eat"])   # on the ground before the stall, bowl in hand
 			if lv < 3:
 				l.append([0.2, 2.2, 0.0, 0.8, "floor", "eat"])   # stand: before the mat, clear of the awning's post
