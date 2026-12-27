@@ -79,7 +79,7 @@ func _scenes() -> void:
 	if f == null:
 		return
 	for act: Festival.Act in f.acts:
-		if _acts.has(act) or (act.key != "main" and act.key != "show"):
+		if _acts.has(act) or (act.key != "main" and act.key != "show" and act.key != Nights.KEY):
 			continue
 		_acts[act] = true
 		if act.key == "main" or _todo.is_empty():

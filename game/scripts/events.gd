@@ -135,6 +135,9 @@ func _choose() -> void:
 				kind = k
 	if kind == "":
 		return
+	var pair: Array = f.threads.betrothed() if kind == "wedding" and c == "" and f.threads != null else []
+	if not pair.is_empty():
+		c = (pair[0] as Agents.Unit).comm
 	if c == "":
 		var l: Array[String] = []
 		for q: String in D.COMM:
@@ -147,12 +150,16 @@ func _choose() -> void:
 	if hs.is_empty():
 		return
 	now = {"kind": kind, "comm": c, "home": key(hs[randi() % hs.size()]), "day": g.day}
+	if not pair.is_empty() and (pair[1] as Agents.Unit).home != null and hs.has((pair[1] as Agents.Unit).home):
+		now["home"] = key((pair[1] as Agents.Unit).home)   # the bride's house
 	match kind:
 		"wedding":
 			next[kind] = g.day + randi_range(6, 9)
 			_happy_day = g.day
 			g.stats["weddings"] = int(g.stats.get("weddings", 0)) + 1
-			g.story.wedding(c, now["home"])
+			g.story.wedding(c, now["home"], pair)
+			if f.threads != null:
+				f.threads.wed()
 		"birth":
 			next[kind] = g.day + randi_range(5, 8)
 			var child: Array = [g.day, c]

@@ -50,6 +50,8 @@ const COSTUMES := {
 	"laksamana": {"cut": "baju", "top": ["2450b0"], "bottom": ["2450b0"], "cloth": ["a8182c"], "hat": "tanjak", "item": "keris", "armed": true, "rest": "proud", "gold": true, "scale": 1.16},
 	"nakhoda": {"cut": "robe", "top": ["1f7a68"], "bottom": ["f2ead8"], "hat": "turban", "item": "chart", "rest": "hold", "gold": true, "scale": 1.1},
 	"jaga": {"cut": "baju", "top": ["c2401e"], "bottom": ["3a2e28"], "cloth": ["f0c232"], "hat": "tanjak", "item": "", "rest": "proud", "gold": true, "moustache": true, "scale": 1.12},
+	# the travelling teller of tales, who is also the master of the shadow play (Threads)
+	"lipur": {"cut": "baju", "top": ["7a4a26"], "bottom": ["3c3430"], "cloth": ["c8962e"], "hat": "tanjak", "item": "", "rest": "clasp", "grey": true, "moustache": true, "scale": 1.04},
 	# the men of the fire watch (Rescue)
 	"bomba": {"cut": "baju", "top": ["d0552a", "d0552a", "c8482a"], "bottom": ["3f3630", "45382c", "3a3432"], "cloth": ["f0c232", "f0c232", "f4ead0"], "hat": "semutar", "item": "", "rest": "ready", "rolled": true},
 	# the communities. folk: worker (farms like the others), miner, elder. sleeve, item and rest may differ by variant.

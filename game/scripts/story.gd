@@ -27,6 +27,7 @@ const GIFT_CHANCE := 0.25       # that a ship's first deal of a visit brings a g
 const RAIN_GAP := {"ne": 0.6, "sw": 1.0, "calm": 1.5}    # time between two showers, times the usual
 const WIND := {"ne": 0.45, "sw": 0.42, "calm": 0.18}
 const SHIP_GAP := {"ne": 1.0, "sw": 1.0, "calm": 1.8}    # time between two ships, times the usual
+const RETELL := 0.35            # dawns on which an elder tells an old legend again, once every card is known
 const FRUIT_LIFT := 3.0         # happiness while the durians drop
 const FRUIT_DAYS := [14, 20]    # days of the festival year (about June to August)
 
@@ -173,6 +174,7 @@ var _season := ""
 var _fruit := false
 var _gifted := false         # the ship in port has given its gift
 var _nights := 0
+var told := ""              # the card an elder told this dawn ("" = none)
 
 func _init(game: Game) -> void:
 	g = game
@@ -504,15 +506,16 @@ func _single(c: String, fem: bool, home_key: String) -> Agents.Unit:
 	return best
 
 ## A wedding in a community: two of its people who are not yet married become husband and wife.
-func wedding(c: String, home_key: String) -> void:
-	var man := _single(c, false, home_key)
-	var woman := _single(c, true, home_key)
+## `pair`: the two who were promised to each other [man, woman, seen courting] (Threads.betrothed), if there are such.
+func wedding(c: String, home_key: String, pair: Array = []) -> void:
+	var man: Agents.Unit = pair[0] if pair.size() >= 2 else _single(c, false, home_key)
+	var woman: Agents.Unit = pair[1] if pair.size() >= 2 else _single(c, true, home_key)
 	if man == null or woman == null:
 		note("wedding_c", ["c:" + c])
 		return
 	man.wed = woman.pid
 	woman.wed = man.pid
-	note("wedding", [who(man), who(woman)])
+	note("wedding_th" if pair.size() >= 3 and pair[2] else "wedding", [who(man), who(woman)])
 
 ## A child is born: its name, and a mother if the community has one to give. Returns [girl, name number, parent's number].
 func birth(c: String, home_key: String) -> Array:
@@ -548,10 +551,15 @@ func tick(dt: float) -> void:
 
 func new_day() -> void:
 	_nights += 1
+	told = ""
 	if g.day >= 3 and g.pop >= 6:
 		var id := _tale()
-		if id != "":
-			find(id, "tale_new")
+		if id != "" and find(id, "tale_new"):
+			told = id   # (the children may make a play of it in the afternoon: Threads)
+		elif id == "" and randf() < RETELL:   # every tale is known: now and then an old favourite is told again
+			var old := Cards.ids("legend")
+			if not old.is_empty():
+				told = old[randi() % old.size()]
 
 ## A card nobody here knows yet, for an elder to tell.
 func _tale() -> String:

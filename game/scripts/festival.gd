@@ -106,6 +106,8 @@ var pool: Array[Part] = []     # extras between two scenes
 var leaving: Array[Part] = []
 var fw: Fireworks
 var events: Events
+var threads: Threads          # stories that follow from what has happened, and evenings of the arts
+var nights: Nights            # what goes on out of doors after dinner
 var today := {}                # the entry of CAL that is on, {} = none
 var tomorrow := {}
 var _day := -1
@@ -154,6 +156,16 @@ func setup(game: Game) -> void:
 	events.f = self
 	events.g = g
 	events.forced = main.arg("event")
+	Threads.install()
+	threads = Threads.new()
+	threads.f = self
+	threads.g = g
+	threads.forced = main.arg("story")
+	nights = Nights.new()
+	nights.f = self
+	nights.g = g
+	nights.th = threads
+	nights.forced = main.arg("night")
 	fw = Fireworks.make()
 	add_child(fw)
 	fw.bang.connect(_bang)
@@ -351,7 +363,7 @@ func host() -> bool:
 # ---------- save ----------
 
 func save() -> Dictionary:
-	return {"off": year_off, "held": held, "lift": _lift, "lift_day": _lift_day, "ev": events.save()}
+	return {"off": year_off, "held": held, "lift": _lift, "lift_day": _lift_day, "ev": events.save(), "th": threads.save()}
 
 ## `d` is {} for a kampung saved before there were feasts.
 func load_from(d: Dictionary) -> void:
@@ -367,6 +379,7 @@ func load_from(d: Dictionary) -> void:
 	else:
 		first_year()
 	events.load_from(d.get("ev", {}))
+	threads.load_from(d.get("th", {}) if typeof(d.get("th")) == TYPE_DICTIONARY else {})
 
 func restart() -> void:
 	stop_all(true)
@@ -377,6 +390,8 @@ func restart() -> void:
 	hosting = 0.0
 	_told = ""
 	events.clear()
+	threads.clear()
+	nights.clear()
 	g.stats["fests"] = 0
 	first_year()
 
@@ -391,6 +406,8 @@ func _process(dt: float) -> void:
 		_slow = 0.5
 		_direct()
 	events.tick(dt)
+	threads.tick(dt)
+	nights.tick(dt)
 	if hosting > 0.0:
 		hosting -= dt
 		if hosting <= 0.0:
@@ -520,6 +537,8 @@ func _new_day() -> void:
 		for p: Array in FestActs.plan(self, tomorrow["id"], true):
 			_plan.append([p[0], p[1], p[2], p[3] if p.size() > 3 else "", null, false])
 	events.new_day()
+	threads.new_day()
+	nights.new_day()
 	g.changed.emit()
 
 func hint() -> String:
@@ -867,6 +886,13 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 		return _extra("", "kin", comms, near, fem)
 	return null
 
+## A villager by name, for a part that is theirs alone, whatever they were about (the evening is theirs): null only
+## while they are ill or in another scene.
+func take(u: Agents.Unit) -> Part:
+	if u == null or u.gone or u.ill > 0.0 or u.director != null or not is_instance_valid(u.node) or u.state in ["ill_at", "ill_walk"]:
+		return null
+	return _claim(u)
+
 func _pooled(what: String) -> bool:
 	for p in pool:
 		if p.extra == what:
@@ -1011,7 +1037,8 @@ func send(p: Part, dest: Vector2, v: Venue) -> void:
 		if not free_at(gate):
 			gate = g.door(into)
 		b = Vector2i(floori(gate.x), floori(gate.y))
-	if a != b and not g.grid.is_point_solid(b) and not g.grid.is_point_solid(a):
+	var land := Rect2i(0, 0, Terrain.N, Terrain.N)   # (a harbour at the edge of the land has its door beyond it)
+	if a != b and land.has_point(a) and land.has_point(b) and not g.grid.is_point_solid(b) and not g.grid.is_point_solid(a):
 		var pts := g.grid.get_point_path(a, b)
 		for k in range(1, pts.size() - 1):
 			u.path.append(pts[k] + Vector2(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)))

@@ -1371,6 +1371,9 @@ static func _story(g: Game) -> void:
 	st.done["pop25"] = g.day
 	for id in Cards.ids("legend"):
 		st.find(id, "")
+	if g.fest != null:   # a few of the tales of the kampung, as if they had been seen
+		for e: Array in [["durian", 5, 2], ["wayang", 8, 3], ["pikat", 11, 1], ["lakon", 12, 4], ["silat", 14, 1]]:
+			g.fest.threads.seen[e[0]] = [maxi(1, g.day - 20 + int(e[1])), e[2]]
 	st.fresh = 3
 
 ## The kampung's memory in a line, and its chronicle in full, for the automated run's log.

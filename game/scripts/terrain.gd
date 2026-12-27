@@ -1939,6 +1939,19 @@ var _hidden := {}         # tile index -> true while its plants are taken away u
 var _aside := {}          # entry of a plant of a neighbouring tile that reaches into something built -> how many buildings it is in the way of
 var _timber := {}         # tile index -> where its trunk stands
 
+## Does a tree, a palm or a clump of banana or bamboo stand on a tile (and not hidden under something built)?
+func tall_plant(i: int, j: int) -> bool:
+	var key := j * N + i
+	if _hidden.has(key):
+		return false
+	for bar: Array in _bars.get(key, []):
+		var e: Array = bar[2]
+		if not _aside.has(e) and str(_names.get(e[0], "")) in SCREENS:
+			return true
+	return false
+
+const SCREENS := ["rain", "rain2", "tall", "canopy", "palm", "banana", "bamboo", "nipah", "mangrove"]   # kinds that hide what is behind them
+
 func _index_plants() -> void:
 	for key: int in tufts:
 		for e: Array in tufts[key]:

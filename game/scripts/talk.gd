@@ -42,10 +42,15 @@ const LINES := {
 		["收工了，去吃点东西。", "Work's done. Time for a bite.", "Kerja dah habis. Jom makan."],
 		["傍晚的风最舒服。", "The evening breeze is the best part of the day.", "Angin petang paling nyaman."],
 		["今晚去哪儿坐坐？", "Where shall we sit this evening?", "Malam ni nak duduk di mana?"],
+		["吃过饭，到水边走走吧。", "After we've eaten, let's walk by the water.", "Lepas makan, jom jalan di tepi air."],
+		["今晚没有云，星星一定多。", "No cloud tonight. There'll be plenty of stars.", "Malam ni tak berawan. Mesti banyak bintang."],
 	],
 	"night": [
 		["该回家睡了。", "Time I was home in bed.", "Dah masa balik tidur."],
 		["萤火虫出来了。", "The fireflies are out.", "Kelip-kelip dah keluar."],
+		["听，更夫敲梆子了，平安无事。", "Hear the watchman's clapper? All's well.", "Dengar kentung tu? Semuanya selamat."],
+		["月亮这么好，再坐一会儿。", "The moon's too good to go in yet.", "Bulan cantik sangat, duduk sekejap lagi."],
+		["火把一亮，鱼就游过来了。", "Light the torch and the fish come to you.", "Nyalakan suluh, ikan pun datang."],
 	],
 	"ill": [
 		["头有点晕，歇一歇就好。", "A bit dizzy. I'll be fine after a rest.", "Pening sikit. Rehat sekejap, baiklah."],
@@ -67,6 +72,47 @@ const LINES := {
 	"eve": [
 		["明天就是%s了。", "%s is tomorrow.", "Esok %s."],
 		["得为%s准备准备。", "Must get things ready for %s.", "Kena buat persiapan untuk %s."],
+	],
+	# the day's story or show (Threads.topic)
+	"th_durian": [
+		["昨晚那场雨，榴梿掉了一地！", "That rain last night brought the durians down!", "Hujan malam tadi, durian gugur merata!"],
+		["来，吃一瓣，别客气。", "Come, have a piece, don't be shy.", "Mari, rasa seulas, jangan segan."],
+	],
+	"th_syukur": [
+		["幸好大家来得快，火才没烧大。", "Thank goodness everyone came so fast.", "Mujur semua cepat datang, api tak sempat marak."],
+		["邻居有难，哪有不帮的。", "A neighbour in trouble, of course we came.", "Jiran susah, mestilah kita tolong."],
+	],
+	"th_nakhoda": [
+		["船长亲自来贺喜呢！", "The captain himself came to the wedding!", "Nakhoda sendiri datang meraikan pengantin!"],
+		["那箱子里装的是什么宝贝？", "What do you suppose is in that chest?", "Agaknya apa isi peti itu?"],
+	],
+	"th_pelaut": [
+		["船上的人也来看舞狮了。", "The sailors have come to see the lions too.", "Anak kapal pun datang menonton tarian singa."],
+		["离家那么远，一定很想家吧。", "So far from home; they must miss it.", "Jauh dari kampung halaman, tentu rindu."],
+	],
+	"th_lakon": [
+		["孩子们把早上的故事演出来了。", "The children are acting out this morning's tale.", "Budak-budak melakonkan cerita pagi tadi."],
+		["小时候我们也这样玩。", "We played just the same when we were small.", "Masa kecil dulu, kita pun main begini."],
+	],
+	"th_pikat": [
+		["看见了吗？河边坐着的那两个。", "Did you see those two down by the river?", "Nampak tak dua orang di tepi sungai tu?"],
+		["快办喜事了吧。", "There'll be a wedding soon, mark my words.", "Tak lama lagi makan nasi minyaklah kita."],
+	],
+	"th_wayang": [
+		["今晚有皮影戏，早点去占位子。", "Shadow play tonight; come early for a good spot.", "Malam ni ada wayang kulit, datang awal cari tempat."],
+		["师傅一个人，配得出十个人的声音。", "One dalang, and he does ten voices.", "Tok dalang seorang, sepuluh suara dibawanya."],
+	],
+	"th_lipur": [
+		["船上来了个说书人。", "A teller of tales came in on the ship.", "Ada penglipur lara turun dari kapal."],
+		["他的故事，三个晚上也讲不完。", "His story won't be done in three nights.", "Hikayatnya tiga malam pun belum habis."],
+	],
+	"th_silat": [
+		["今晚武场有表演。", "There's silat at the ground tonight.", "Malam ni ada persembahan silat."],
+		["看那步法，又稳又轻。", "Look at that footwork: so steady, so light.", "Tengok langkahnya, kemas dan ringan."],
+	],
+	"th_wau": [
+		["风这么好，正好放风筝。", "A wind like this is made for kites.", "Angin elok begini, sesuai menaikkan wau."],
+		["听，风筝在唱歌呢。", "Listen, the kite is humming.", "Dengar tu, wau berdengung."],
 	],
 	"wedding": [
 		["今天有人办喜事！", "There's a wedding today!", "Ada kenduri kahwin hari ini!"],
@@ -323,6 +369,8 @@ static func line(g: Game, u: Agents.Unit, salt: int) -> String:
 				"funeral":
 					if f.events.mourns(u):
 						pool.append_array(["mourn", "mourn", "mourn"])
+			if f.threads != null and f.threads.topic() != "" and LINES.has(f.threads.topic()):
+				pool.append_array([f.threads.topic(), f.threads.topic(), f.threads.topic()])
 		if not g.ship.is_empty() and g.ship.get("docked", false):
 			pool.append_array(["ship", "ship"])
 		pool.append("sea_" + g.story.season())
