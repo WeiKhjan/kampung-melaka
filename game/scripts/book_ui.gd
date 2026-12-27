@@ -277,8 +277,10 @@ func open_life(u: Agents.Unit) -> void:
 		_line(facts, "walk", L.t("life_since", [u.since]))
 	else:
 		_line(facts, "clock", L.t("life_old"))
-	if u.since > 0 and g.day > u.since:
-		_line(facts, "sun", L.t("life_days", [g.day - u.since]))
+	if u.pid > 0:
+		_line(facts, "sun", L.t("hy_age", [g.hayat.years(u)]))
+	if u.since > 0 and g.day > u.since and u.kid == 0:
+		_line(facts, "clock", L.t("life_days", [g.day - u.since]))
 	if u.role != "kin":
 		_line(facts, "worker", L.t("life_work", [L.t("b_" + u.work.id)]) if u.work != null else L.t("life_nowork"))
 	_line(facts, "bed", L.t("life_home", [L.t("b_" + u.home.id)]) if u.home != null else L.t("life_nohome"))
@@ -323,14 +325,7 @@ func _road(body: Container, u: Agents.Unit) -> void:
 		var l := ui.lbl(str(thread[1]), 17, UI.INK, true)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(l)
-	if not marks.is_empty():
-		var fl := ui.flow(6, 6)
-		body.add_child(fl)
-		for m: String in marks:
-			var chip := PanelContainer.new()
-			chip.add_theme_stylebox_override("panel", ui.sbox(UI.PAPER2, UI.R_BTN, Color(UI.TEAK, 0.45), 1, 5))
-			chip.add_child(ui.lbl(m, 15, UI.TEAK))
-			fl.add_child(chip)
+	_chips(body, marks)
 	if not near.is_empty():
 		var names: PackedStringArray = []
 		for m: Agents.Unit in near:
@@ -338,6 +333,74 @@ func _road(body: Container, u: Agents.Unit) -> void:
 		_line(body, "heart", L.t("hy_near", [", ".join(names)]))
 	for e: Array in road:
 		_line(body, "check" if e[0] else "warn", "%s · %s — %s" % [L.t("hy_day", [e[1]]), e[2], e[3]])
+
+func _chips(body: Container, marks: PackedStringArray) -> void:
+	if marks.is_empty():
+		return
+	var fl := ui.flow(6, 6)
+	body.add_child(fl)
+	for m: String in marks:
+		var chip := PanelContainer.new()
+		chip.add_theme_stylebox_override("panel", ui.sbox(UI.PAPER2, UI.R_BTN, Color(UI.TEAK, 0.45), 1, 5))
+		chip.add_child(ui.lbl(m, 15, UI.TEAK))
+		fl.add_child(chip)
+
+## A life that is over (Hayat.gone): who they were, how it ended, what life had made of them, the turns it took and
+## the crossroads on the way; and whoever is left to walk on as.
+func open_memorial(rec: Dictionary) -> void:
+	var hy := g.hayat
+	var name := st.word(str(rec["tok"]))
+	ui._open("memorial", name, "c_" + str(rec["comm"]))
+	life_pid = 0
+	var body := ui.sheet_body
+	var hd := ui.hbox(12)
+	body.add_child(hd)
+	hd.add_child(ui.pic(str(rec["face"]), 84, true))
+	var hv := ui.vbox(4)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hd.add_child(hv)
+	hv.add_child(ui.lbl(L.t("hm_title", [name]), 20, UI.MAROON, true))
+	hv.add_child(ui.lbl(hy.died_text(rec), 16, UI.TEAK, true))
+	var facts := ui.vbox(6)
+	body.add_child(facts)
+	for e: Array in hy.told_life(rec):
+		_line(facts, str(e[0]), str(e[1]))
+	_chips(body, hy.marks_of(rec))
+	var turns: Array = hy.turns_of(rec)
+	var road: Array = hy.road_of(rec["path"], str(rec["tok"]))
+	if not turns.is_empty() or not road.is_empty():
+		body.add_child(ui.lbl(L.t("hy_road"), 19, UI.MAROON))
+	for e: Array in turns:
+		_line(body, "star", "%s · %s" % [L.t("hy_day", [e[0]]), e[1]])
+	for e: Array in road:
+		_line(body, "check" if e[0] else "warn", "%s · %s — %s" % [L.t("hy_day", [e[1]]), e[2], e[3]])
+	var h := hy.heir_of(rec)
+	if h != null and ui.main.walk.can_walk(h):
+		var wb := ui.ibtn("walk", func() -> void:
+			ui.close_sheet()
+			ui.main.walk.close()
+			ui.main.walk.open(h)
+			ui.main.walk.walk(), 2, L.t("hm_walk_on", [g.agents.name_of(h)]), 24)
+		wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(wb)
+
+## In the kampung's page: the faces of those who have died, newest first; a tap tells their life.
+func gone_row(to: Container) -> void:
+	var l: Array = g.hayat.gone
+	if l.is_empty():
+		return
+	var fr := ui.hbox(6)
+	fr.add_child(ui.icon("book", 22))
+	for k in range(l.size() - 1, -1, -1):
+		if fr.get_child_count() > 8:
+			break
+		var rec: Dictionary = l[k]
+		var pc := ui.pic(str(rec["face"]), 40, true)
+		pc.modulate = Color(0.82, 0.82, 0.82)
+		pc.tooltip_text = st.word(str(rec["tok"]))
+		ui.tappable(pc, func() -> void: open_memorial(rec))
+		fr.add_child(pc)
+	to.add_child(fr)
 
 ## After a turn of the screen: the life page that was open, if they are still here.
 func reopen_life() -> void:

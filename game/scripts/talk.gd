@@ -30,6 +30,10 @@ const LINES := {
 	"hy_kept": [
 		["说到做到，心里踏实。", "I did what I said I would. It sits well.", "Janji ditepati, hati pun lapang."],
 	],
+	"hy_grief": [
+		["屋里静了好多。", "The house is so quiet now.", "Sunyi benar rumah sekarang."],
+		["我还是会不自觉地等那个人回来。", "I still catch myself waiting for them to come home.", "Saya masih ternanti-nanti dia pulang."],
+	],
 	"hy_broken": [
 		["有件事没做成，心里总惦记着。", "There's a thing I left undone. It nags at me.", "Ada perkara tak tertunai. Terkilan rasanya."],
 		["唉，当初要是……", "Ah, if only I had…", "Ah, kalaulah dulu saya…"],

@@ -63,6 +63,9 @@ var _cross := true           # the crossroads of whoever is walked as lies open 
 func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	g = game
 	a = game.agents
+	g.dying.connect(func(x: Agents.Unit) -> void:   # whoever is walked as, followed or looked at has died
+		if who == x:
+			close())
 	rig = cam
 	ui = u
 	main = m
@@ -270,7 +273,7 @@ func _draw_card() -> void:
 		if slim:
 			if mode != "walk" and can_walk(u):
 				h.add_child(ui.ibtn("walk", walk, 1, L.t("walk_as")))
-			if mode != "walk" and u.role == "villager":
+			if mode != "walk" and has_life(u):
 				h.add_child(ui.ibtn("star", pin, 2 if u.pin else 1))
 			if mode != "walk" and has_life(u):
 				h.add_child(ui.ibtn("book", func() -> void: ui.book.open_life(u), 1))
@@ -294,7 +297,7 @@ func _draw_card() -> void:
 			var l: Array = [ui.ibtn("eye", follow, 2, L.t("follow"))]
 			if can_walk(u):
 				l.append(ui.ibtn("walk", walk, 1, L.t("walk_as")))
-			if u.role == "villager":
+			if has_life(u):
 				l.append(ui.ibtn("star", pin, 2 if u.pin else 1, L.t("card_pin")))
 			for b: Button in l:
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -459,6 +462,8 @@ func about(u: Agents.Unit) -> Array:
 	var thread: Array = g.hayat.thread(u)   # the crossroads they stand at, or what they have taken on
 	if not thread.is_empty():
 		out.append(thread)
+	if has_life(u) and u.pid > 0:
+		out.append(["sun", L.t("hy_age", [g.hayat.years(u)])])
 	if u.role == "villager":
 		out.append(["worker", L.t("b_" + u.work.id) if u.work != null and g.blds.has(u.work) else L.t("card_no_work")])
 	if u.role == "villager" or u.role == "kin":
