@@ -2276,8 +2276,7 @@ func _landmarks_langkawi() -> void:
 	_skerries(b, rng, [[33.4, SEA_Z + 3.2, 0.45], [34.1, SEA_Z + 3.6, 0.3], [14.4, SEA_Z + 3.8, 0.4], [N - 1.2, 37.0, 0.35], [N - 0.9, 21.0, 0.3]], Props._g("a39e94"))
 	# fishing boats at anchor in the lee of the stacks
 	for p: Array in [[5.2, 13.6, 0.5], [5.6, 21.6, -0.4], [5.0, 36.0, 0.3]]:
-		b.at(p[0], WATER_Y - 0.03, p[1], p[2])
-		Props.sampan(b, MB.C("7b5636") if p[2] > 0.0 else MB.C("5f7f86"))
+		_moor(p[0], p[1], p[2])
 	_place(b, rng, "shrine_stone", 27.4, 7.0, 1.1, PI * 0.25)
 	_place(b, rng, "termite_mound", 34.4, 6.6, 1.0, 0.6)
 	_place(b, rng, "mushroom_log", 17.4, 7.2, 1.0, 0.4)
@@ -2428,8 +2427,7 @@ func _landmarks_kinabatangan() -> void:
 	for p: Array in [[16.6, 16.4, 0.5], [31.4, 21.0, -0.5], [20.6, 32.3, 1.3], [36.4, 27.0, 0.3], [11.8, 36.0, -0.2]]:
 		if water_dist(p[0], p[1]) > -0.25:
 			continue
-		b.at(p[0], WATER_Y - 0.03, p[1], p[2])
-		Props.sampan(b, MB.C("7b5636") if float(p[2]) > 0.0 else MB.C("5f7f86"))
+		_moor(p[0], p[1], p[2])
 	b.reset()
 	_skerries(b, rng, [[23.0, SEA_Z + 3.4, 0.5], [24.0, SEA_Z + 3.8, 0.3], [44.0, SEA_Z + 3.0, 0.4], [5.0, SEA_Z + 3.6, 0.42]], Props._g("80766a"))
 	_drift_log(b, 27.6, SEA_Z + 2.4)
@@ -2577,6 +2575,34 @@ func _landmarks_bujang() -> void:
 
 # ---------- birds ----------
 
+var _moorings: Array[MeshInstance3D] = []
+var _berths: Array[Transform3D] = []
+var _swell := 0.0
+var _hulls := {}
+
+func _moor(x: float, z: float, heading: float) -> void:
+	var paint := "7b5636" if heading > 0.0 else "5f7f86"
+	if not _hulls.has(paint):
+		var hull := MB.new()
+		Props.sampan(hull, MB.C(paint))
+		_hulls[paint] = hull.build()
+	var boat := MeshInstance3D.new()
+	boat.mesh = _hulls[paint]
+	boat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	boat.transform = Transform3D(Basis(Vector3.UP, heading), Vector3(x, WATER_Y - 0.03, z))
+	add_child(boat)
+	_moorings.append(boat)
+	_berths.append(boat.transform)
+
+## Gentle heave and roll, with the bow lagging the crest. One clock for the anchorage.
+static func moored_pose(t: float, berth: Transform3D) -> Transform3D:
+	var z := berth.origin.z
+	var wave := t * 1.62 + z * 0.7
+	var cross_wave := t * 2.29 - z * 0.38
+	var lift := 0.012 * sin(wave) + 0.004 * sin(cross_wave)
+	var tilt := Vector3(0.022 * cos(wave), 0.025 * sin(wave * 0.5), 0.048 * cos(cross_wave))
+	return berth * Transform3D(Basis.from_euler(tilt), Vector3(0, lift, 0))
+
 var _wheels: Array = []   # [pivot, turning speed, flight height]
 ## Birds riding the air in circles. Each is [x, z, height, radius, speed].
 func _birds(list: Array, hornbill: bool) -> void:
@@ -2617,6 +2643,10 @@ func _process(dt: float) -> void:
 		if near != _litter[0].visible:
 			for mi in _litter:
 				mi.visible = near
+	if not _moorings.is_empty():
+		_swell += dt
+		for i in _moorings.size():
+			_moorings[i].transform = moored_pose(_swell, _berths[i])
 	for w: Array in _wheels:
 		var pivot := w[0] as Node3D
 		pivot.rotation.y += float(w[1]) * dt

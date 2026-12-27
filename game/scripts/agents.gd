@@ -158,6 +158,13 @@ var _near_r := -1.0      # squared radius around the camera's target in which pe
 var _near_at := Vector2.ZERO
 var _crowd: Array[Unit] = []
 var _foot_shade: MultiMeshInstance3D
+# Reuse strips one tile wide in crowded views. A person can only meet someone
+# within sqrt(0.7) tiles. Insert into the three possible strips in crowd order
+# so ties, greetings and avoidance resolve exactly as in the small-crowd loop.
+const STRIP_THRESHOLD := 48
+var _strips: Array[Array] = []
+var _used_strips: Array[int] = []
+
 var _everyone: Array = [folk, clergy, guards, heroes, kin]
 var off_hours := false   # true in the evening and at night: nobody is at work
 var _cargo := {}
@@ -188,6 +195,8 @@ func clear_all() -> void:
 	_crowd.clear()
 	if _foot_shade != null:
 		_foot_shade.hide()
+	_used_strips.clear()
+	_strips.clear()
 	for l: Array in [folk, guards, heroes, beasts, foes, clergy, kin]:
 		for u: Unit in l:
 			u.gone = true
@@ -919,9 +928,9 @@ func _face(u: Unit, d: Vector2, dt: float) -> void:
 		return
 	var left := angle_difference(u.node.rotation.y, atan2(d.x, d.y))
 	if u.animal:
-		u.node.rotation.y += left * minf(1.0, dt * 10.0)
+		u.node.rotation.y += left * (1.0 - exp(-dt * 10.0))
 	else:
-		u.node.rotation.y += clampf(left * minf(1.0, dt * 9.0), -8.0 * dt, 8.0 * dt)
+		u.node.rotation.y += clampf(left * (1.0 - exp(-dt * 9.0)), -8.0 * dt, 8.0 * dt)
 
 func _rand_in(b: Game.Bld, m := 0.5) -> Vector2:
 	var pl := b.plan()
@@ -1082,6 +1091,22 @@ func _ground_people() -> void:
 	mm.visible_instance_count = count
 	_foot_shade.visible = count > 0
 
+func _index_crowd() -> void:
+	for i in _used_strips:
+		_strips[i].clear()
+	_used_strips.clear()
+	if _crowd.size() < STRIP_THRESHOLD:
+		return
+	if _strips.is_empty():
+		for i in Terrain.N + 3:
+			_strips.append([])
+	for u in _crowd:
+		var x := clampi(floori(u.pos.x), 0, Terrain.N)
+		for i in range(x, x + 3):
+			if _strips[i].is_empty():
+				_used_strips.append(i)
+			_strips[i].append(u)
+
 ## Who is close enough to the camera to deserve the finer things: sounds, glances, stepping aside.
 func _survey(dt: float) -> void:
 	_near_r = -1.0
@@ -1105,20 +1130,25 @@ func _survey(dt: float) -> void:
 					u.off = Vector2.ZERO
 			elif u.off != Vector2.ZERO:
 				u.off = Vector2.ZERO
+	_index_crowd()
 	# nobody walks through anybody: people on the move drift aside for whoever stands or comes in their way
 	for u in _crowd:
 		if u.director != null:
 			continue
 		var push := Vector2.ZERO
 		if u.vel > 0.05 or not (u.state in STEADY):
-			for m in _crowd:
+			var neighbours: Array = _crowd if _crowd.size() < STRIP_THRESHOLD else _strips[clampi(floori(u.pos.x), 0, Terrain.N) + 1]
+			var forward := Vector2.ZERO
+			for m: Unit in neighbours:
 				if m == u:
 					continue
 				var d := u.pos - m.pos
 				var q := d.length_squared()
 				if q > 0.7:
 					continue
-				if u.vel > 0.05 and clock > u.hail and clock > m.hail and d.x * sin(u.node.rotation.y) + d.y * cos(u.node.rotation.y) < 0.0:
+				if u.vel > 0.05 and forward == Vector2.ZERO:
+					forward = Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y))
+				if u.vel > 0.05 and clock > u.hail and clock > m.hail and d.x * forward.x + d.y * forward.y < 0.0:
 					_meet(u, m)
 				if q > 0.16:
 					continue
@@ -1128,8 +1158,7 @@ func _survey(dt: float) -> void:
 					r = 0.01
 				var share := 1.0 if m.vel < 0.05 else 0.6
 				if u.vel > 0.05:   # to the side, not backwards
-					var f := Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y))
-					var s := Vector2(-f.y, f.x)
+					var s := Vector2(-forward.y, forward.x)
 					push += s * (1.0 if s.dot(d) >= 0.0 else -1.0) * (0.4 - r) * share
 				else:
 					push += d / r * (0.36 - minf(r, 0.36)) * 0.6
