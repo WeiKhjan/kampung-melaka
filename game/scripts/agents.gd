@@ -88,6 +88,8 @@ class Unit:
 	var worn_h := ""
 	var worn_s := ""
 	var clocked := false      # keeps the shared clock (people doing one thing together)
+	var shrink := 1.0         # how small they are drawn just now (stepping through the little door of a house)
+	var door := 0             # coming in or going out by the door of the house: how far along (states "enter", "exit")
 	var perch_y := 0.0        # height of the place of the present beat
 	var song := false         # making music with others
 	var age := 1              # 0 child, 1 grown, 2 old
@@ -988,6 +990,7 @@ func _tick(dt: float) -> void:
 		_animate(u, dt)
 	g.sick = ill
 	kith.tick(dt)
+	_doors(dt)
 	for u in kin:
 		if _held(u):
 			continue
@@ -1200,6 +1203,10 @@ func _animate(u: Unit, dt: float) -> void:
 		Chars.pose_animal(u.node, moving, u.at)
 	else:
 		var up := _floor(u) if (u.director == null or u.director == g.works) and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
+		if u.shrink != 1.0 and not (u.state == "enter" or u.state == "exit"):
+			_shrink(u, 1.0)   # called away in the doorway
+		if u.state == "enter" or u.state == "exit":
+			up = u.lift   # (the steps and the verandah of a house are not on the map of floors villagers walk)
 		if u.sl != up:
 			u.sl = move_toward(u.sl, up, dt * 1.6)
 		if not HEADLESS and u.node.visible and u.seen:   # nobody poses out of the picture
@@ -1383,7 +1390,7 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		_morning(u, dt)
 		return
 	if night:
-		if u.state != "home" and u.state != "sleep" and u.state != "dusk":
+		if u.state != "home" and u.state != "sleep" and u.state != "dusk" and u.state != "enter":
 			_leave_place(u)
 			u.state = "home"
 			u.lift = 0.0
@@ -1399,14 +1406,26 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 			u.anim = "look_up"
 			_face(u, Vector2(0.4, 1.0), dt)
 			if u.timer <= 0.0:
-				u.state = "sleep"
-				u.node.visible = u.home == null   # the homeless sleep in the open by the palace
+				if has_door(u.home) and not u.led:
+					_enter(u)   # up the steps and in by the door
+				else:
+					u.state = "sleep"
+					u.node.visible = u.home == null   # the homeless sleep in the open by the palace
+		elif u.state == "enter":
+			_entering(u, dt)
 		else:
 			u.anim = "sit"
 		return
-	if u.state == "sleep" or u.state == "home" or u.state == "dusk":
+	if u.state == "exit":
+		_exiting(u, dt)
+		return
+	if u.state == "sleep" and not u.node.visible and has_door(u.home):
+		_exit(u)   # out by the door and down the steps
+		return
+	if u.state == "sleep" or u.state == "home" or u.state == "dusk" or u.state == "enter":
 		u.node.visible = true
 		u.state = "idle"
+		u.lift = 0.0
 		u.timer = randf_range(0.0, 3.0)
 	if not on:
 		_leisure(u, dt)   # the evening; the hours before a late shift; all day for those without a job
@@ -1556,6 +1575,151 @@ func _leisure(u: Unit, dt: float) -> void:
 					shelter(u)
 					return
 			_idler(u, dt)
+
+# ---------- the door of the house ----------
+
+const DOOR_PACE := 0.62     # how fast one goes on the steps and the verandah, times a walk
+const DOOR_HOLD := 0.8      # seconds at the door, opening or shutting it
+const DOOR_SMALL := 0.6     # people are drawn larger than their houses: through the door they go a little smaller
+var _ajar: Array[Game.Bld] = []   # houses whose door is open or moving
+
+## Does this house have a door that opens (a family house, whole and standing)?
+func has_door(b: Game.Bld) -> bool:
+	return b != null and g.blds.has(b) and not b.leaves.is_empty() and b.woe == ""
+
+## Somebody holds the door of a house open for a while yet.
+func hold_door(b: Game.Bld, secs: float) -> void:
+	if b.ajar_t <= 0.0 and b.ajar <= 0.0:
+		sfx.play_at("creak", b.center(), 0.35)
+	b.ajar_t = maxf(b.ajar_t, secs)
+	if not _ajar.has(b):
+		_ajar.append(b)
+
+func _shrink(u: Unit, k: float) -> void:
+	if k != u.shrink:
+		u.node.scale *= k / u.shrink
+		u.shrink = k
+
+func _doors(dt: float) -> void:
+	for k in range(_ajar.size() - 1, -1, -1):
+		var b := _ajar[k]
+		b.ajar_t -= dt
+		b.ajar = move_toward(b.ajar, 1.0 if b.ajar_t > 0.0 else 0.0, dt * 2.8)
+		if g.blds.has(b) and not b.leaves.is_empty() and is_instance_valid(b.leaves[0]):
+			g.swing(b)
+		if b.ajar <= 0.0 and b.ajar_t <= 0.0:
+			_ajar.remove_at(k)
+
+## The places of the way in, on the map: the foot of the steps, their head, before the door, and just inside it.
+func _door_way(b: Game.Bld) -> Array[Vector2]:
+	var dd := Models.rumah_door(b.lvl, b.variant)
+	var x: float = dd["x"]
+	return [_world(b, x, float(dd["pz"]) + Models.STAIR_RUN + 0.1), _world(b, x, float(dd["pz"]) - 0.05), _world(b, x, float(dd["z"]) + 0.12), _world(b, x, float(dd["z"]) - 0.06)]
+
+## How high the feet are on that way: the ground, the steps, the floor of the verandah.
+func _door_lift(b: Game.Bld, p: Vector2) -> float:
+	var dd := Models.rumah_door(b.lvl, b.variant)
+	var z := _local(b, p).y
+	return float(dd["y"]) * clampf((float(dd["pz"]) + Models.STAIR_RUN - z) / Models.STAIR_RUN, 0.0, 1.0)
+
+func _enter(u: Unit) -> void:
+	var w := _door_way(u.home)
+	u.state = "enter"
+	u.door = 0
+	u.speed = D.WALK * DOOR_PACE
+	u.path = PackedVector2Array([w[0], w[1], w[2]])
+	u.pi = 0
+
+func _entering(u: Unit, dt: float) -> void:
+	var b := u.home
+	if not has_door(b):
+		u.state = "sleep"
+		u.lift = 0.0
+		u.node.visible = false
+		return
+	var w := _door_way(b)
+	match u.door:
+		0:   # up the steps and across the verandah
+			u.anim = "walk"
+			if step(u, dt):
+				u.door = 1
+				u.timer = DOOR_HOLD if b.ajar < 0.5 else 0.15   # (somebody has just gone in before them)
+		1:   # the door
+			u.anim = "door_open" if b.ajar < 0.9 or u.timer > 0.3 else "idle"
+			_face(u, w[3] - w[2], dt)
+			if u.timer < DOOR_HOLD * 0.62:
+				hold_door(b, 1.2)
+			if u.timer <= 0.0:
+				u.door = 2
+				u.path = PackedVector2Array([w[3]])
+				u.pi = 0
+		_:   # in
+			u.anim = "walk"
+			hold_door(b, 0.3)
+			_shrink(u, lerpf(DOOR_SMALL, 1.0, clampf(u.pos.distance_to(w[3]) / w[2].distance_to(w[3]), 0.0, 1.0)))
+			if step(u, dt):
+				u.state = "sleep"
+				u.node.visible = false
+				_shrink(u, 1.0)
+				u.pos = g.door(b)
+				u.lift = 0.0
+				u.sl = 0.0
+				return
+	u.lift = _door_lift(b, u.pos)
+
+func _exit(u: Unit) -> void:
+	var b := u.home
+	var w := _door_way(b)
+	u.state = "exit"
+	u.door = 0
+	u.pos = w[3]
+	u.lift = _door_lift(b, u.pos)
+	u.sl = u.lift
+	u.node.rotation.y = yaw(w[2] - w[3])
+	u.node.visible = true
+	u.speed = D.WALK * DOOR_PACE
+	u.vel = 0.0
+	u.path = PackedVector2Array([w[2]])
+	u.pi = 0
+	u.timer = randf_range(0.0, 1.2)   # the family does not come out all at once
+	hold_door(b, u.timer + 1.2)
+
+func _exiting(u: Unit, dt: float) -> void:
+	var b := u.home
+	if not has_door(b):
+		u.state = "idle"
+		u.lift = 0.0
+		u.timer = 0.5
+		return
+	var w := _door_way(b)
+	match u.door:
+		0:   # out on the verandah
+			u.anim = "idle" if u.timer > 0.0 else "walk"
+			u.node.visible = u.timer <= 0.0
+			if u.timer > 0.0:
+				return
+			hold_door(b, 0.3)
+			_shrink(u, lerpf(DOOR_SMALL, 1.0, clampf(u.pos.distance_to(w[3]) / w[2].distance_to(w[3]), 0.0, 1.0)))
+			if step(u, dt):
+				_shrink(u, 1.0)
+				u.door = 1
+				u.timer = DOOR_HOLD
+		1:   # the door shut behind them
+			u.anim = "door_close"
+			_face(u, w[3] - w[2], dt)
+			if u.timer <= 0.0:
+				u.door = 2
+				u.path = PackedVector2Array([w[1], w[0]])
+				u.pi = 0
+		_:   # down the steps
+			u.anim = "walk"
+			if step(u, dt):
+				u.state = "idle"
+				u.lift = 0.0
+				u.speed = D.WALK
+				u.timer = randf_range(0.0, 2.0)
+				return
+	u.lift = _door_lift(b, u.pos)
 
 ## Where a villager spends the night: the door of their house, or a spot before the palace.
 func _bed(u: Unit) -> Vector2:
@@ -2002,8 +2166,17 @@ func _idler(u: Unit, dt: float) -> void:
 				u.state = "idle"
 				u.timer = 0.0
 			elif step(u, dt):
-				u.state = "gaze"
-				u.timer = randf_range(GAZE_STAY[0], GAZE_STAY[1])
+				# Turn on the bank before sitting, even when arriving from the side.
+				u.anim = "idle"
+				var way := g.glim.water_from(u.pos)
+				if way == Vector2.ZERO:
+					u.state = "idle"
+					u.timer = 0.0
+				else:
+					_face(u, way, dt)
+					if absf(angle_difference(u.node.rotation.y, atan2(way.x, way.y))) < 0.2:
+						u.state = "gaze"
+						u.timer = randf_range(GAZE_STAY[0], GAZE_STAY[1])
 		"gaze":
 			u.anim = "sit" if (u.serial + u.variant) % 3 != 0 else "idle"   # most sit down; a few stand
 			_face(u, g.glim.water_from(u.pos), dt)
@@ -2803,11 +2976,16 @@ func pick_person(sp: Vector2, rig_: CamRig) -> Unit:
 		return null
 	var px := rig_.vp_size().y / rig_.cam.size
 	var best: Unit = null
-	var bd := clampf(px * 0.3, 16.0, 90.0)
+	var radius := clampf(px * 0.16, 16.0, 52.0)
+	var bd := radius * radius
 	for l: Array[Unit] in _everyone:
 		for u: Unit in l:
-			if u.node.visible:
-				var d := rig_.screen_of(u.node.position + Vector3(0, 0.33 if u.age > 0 else 0.22, 0)).distance_to(sp)
+			if u.node.is_visible_in_tree():
+				var base := u.node.global_position
+				var feet := rig_.screen_of(base)
+				var head := rig_.screen_of(base + Vector3.UP * (0.62 if u.age > 0 else 0.40))
+				var nearest := Geometry2D.get_closest_point_to_segment(sp, feet, head)
+				var d := nearest.distance_squared_to(sp)
 				if d < bd:
 					bd = d
 					best = u

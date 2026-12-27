@@ -2,7 +2,8 @@ class_name Walk
 extends CanvasLayer
 ## Watching one villager, and walking about as one. A tap on somebody brings up a small card: who they are and what they are
 ## doing. "Follow" takes the camera to them and stays with them through their day; "Walk" hands them over to the player's thumb
-## (or WASD / arrows): no tasks, only a stroll — greet people, sit down, eat, join in, stroke the cat, and leave whenever one likes.
+## (or WASD / arrows): no tasks, only a stroll — greet people, sit down, eat, join in, stroke the cat, lend a hand where people
+## are at work, and leave whenever one likes.
 
 const CLOSE := 3.6           # how close the view goes
 const REACH := 1.15          # how near somebody must be to be greeted
@@ -50,6 +51,12 @@ var _down := {}              # buildings lying low so as not to hide the one we 
 var _down_t := 0.0
 var _seat: Array = []
 var _cat: Kin.Pet
+var _job: Game.Bld           # the workplace where a hand is being lent
+var _job_slot := 0           # the place in their own routine to go back to
+var _job_t := 0.0            # seconds worked there since the last word of thanks
+const HELP_NEAR := 1.0       # how near the door of a workplace counts as being there
+const HELP := 1.0            # how much of a worker somebody lending a hand is
+const HELP_THANKS := 12.0    # seconds of work between the little signs that it counts
 var _way := Vector2.ZERO
 
 func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
@@ -678,7 +685,8 @@ func local(b: Game.Bld, q: Vector2) -> Vector2:
 
 func _acting(u: Agents.Unit, dt: float) -> void:
 	act_t += dt
-	u.vel = 0.0
+	if act != "work":   # (at work they walk between the places of the routine)
+		u.vel = 0.0
 	if _seat.size() > 0:
 		var to: Vector2 = _seat[0]
 		u.pos = u.pos.move_toward(to, dt * 0.8)
@@ -708,6 +716,19 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 		"join":
 			u.song = true
 			u.anim = "dance_free"
+		"work":   # lending a hand: the routine of the place, as one of its workers would do it
+			var b := _job
+			if b == null or not g.blds.has(b) or b.woe != "" or g.works.is_site(b):
+				_rise()
+				return
+			a._play(u, b, dt)
+			b.active += 1
+			b.eff += a._pace(u) * HELP
+			_job_t += dt
+			if _job_t >= HELP_THANKS:
+				_job_t = 0.0
+				g.stats["helped"] = float(g.stats.get("helped", 0.0)) + HELP_THANKS
+				ui._on_floater(u.node.position + Vector3(0, 0.75, 0), "", (D.B[b.id]["out"] as Dictionary).keys()[0])
 		"pet":
 			u.anim = "cat_play"
 			if act_t > 9.2:
@@ -723,6 +744,18 @@ func _rise() -> void:
 		a._leave_place(u)
 	u.seat = ""
 	u.song = false
+	if _job != null:   # tools down
+		_job = null
+		u.slot = _job_slot
+		u.beat = null
+		u.beats = []
+		u.why = "-"
+		u.walking = false
+		u.path = PackedVector2Array()
+		u.pi = 0
+		u.hold = ""
+		u.face = Vector2.ZERO
+		y = u.lift
 	u.lift = y
 	act = ""
 	act_t = 0.0
@@ -783,6 +816,32 @@ func _near_fun() -> bool:
 			return true
 	return false
 
+## A workplace right here where an extra pair of hands is welcome: one that makes something, is whole and built, and
+## (for the brewery) whose work the villager's own people take part in. Children only play.
+func _near_work() -> Game.Bld:
+	var u := who
+	if u == null or u.age == 0 or u.tipsy > 0:
+		return null
+	var b: Game.Bld = g.occ.get(Vector2i(int(u.pos.x), int(u.pos.y)))
+	if b == null or not can_help(b, u):
+		b = a.pier_at(u.pos)
+	if b == null or not can_help(b, u):
+		b = null
+		var near := HELP_NEAR
+		for c in g.blds:
+			if can_help(c, u) and g.door(c).distance_to(u.pos) < near:
+				near = g.door(c).distance_to(u.pos)
+				b = c
+	return b
+
+func can_help(b: Game.Bld, u: Agents.Unit) -> bool:
+	var def: Dictionary = D.B[b.id]
+	if not def.has("out") or not Life.WORK.has(b.id) or b.woe != "" or g.works.is_site(b):
+		return false
+	if (def["out"] as Dictionary).has("tuak") and not D.COMM_INFO[u.comm]["tuak"]:
+		return false
+	return true
+
 func _do(what: String) -> void:
 	var u := who
 	match what:
@@ -812,8 +871,30 @@ func _do(what: String) -> void:
 				u.hold = "tuak_cup"
 				act = "tuak"
 				act_t = 0.0
-		"stand":
+		"stand", "stop":
 			_rise()
+		"work":
+			var b := _near_work()
+			if b != null:
+				_job = b
+				_job_slot = u.slot
+				_job_t = 0.0
+				_seat = []
+				u.slot = b.active   # beside whoever is there already
+				u.bout += 1
+				u.seat = ""
+				u.hold = ""
+				u.face = Vector2.ZERO
+				a._routine(u, b, "")
+				var q := u.beat
+				if q.here:
+					u.perch_y = q.y
+				u.path = a.indoors(b, u.pos, a._world(b, q.x, q.z) if not q.here else a._spot_of(b, u))
+				u.pi = 0
+				u.walking = u.path.size() > 0
+				u.speed = D.WALK
+				act = "work"
+				act_t = 0.0
 		"join":
 			act = "join"
 			act_t = 0.0
@@ -850,6 +931,10 @@ func _actions() -> void:
 			l.append(["pet", "cat"])
 		if _near_fun():
 			l.append(["join", "fun"])
+		if _near_work() != null:
+			l.append(["work", "worker"])
+	elif act == "work":
+		l.append(["stop", "up"])
 	else:
 		if act == "sit" and _seat.size() > 6 and _seat[6] and (_seat[4] as Game.Bld).active > 0 and (g.stock_of(_seat[4], "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0):
 			l.append(["eat", "food"])

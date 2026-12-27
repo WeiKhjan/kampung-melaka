@@ -9,6 +9,7 @@ uniform sampler2D path_map : repeat_disable, filter_linear, hint_default_black;
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;
 global uniform float night_glow;
 global uniform float wetness;
+global uniform vec3 sky_reflection;
 global uniform float fine_detail;
 uniform float map_size = 48.0;     // tiles along one side of the land, set by Look
 uniform vec3 strata = vec3(1.0);   // tint of the soil and rock layers at the cut edge
@@ -69,6 +70,8 @@ void fragment() {
 		c = soil(spec);
 	} else {
 		vec2 p = wp.xz;
+		float footprint = length(fwidth(p));
+		float paving_detail = 1.0 - smoothstep(0.025, 0.085, footprint);
 		float wd = UV2.x;
 		vec4 big = texture(noise_tex, p * 0.043);
 		vec4 mid = texture(noise_tex, p * 0.31 + big.ba * 0.05);
@@ -84,7 +87,7 @@ void fragment() {
 		float broad = big.r + (mid.r - 0.5) * 0.45;
 		vec3 g = c * vec3(0.93, 0.83, 0.74);
 		g *= 0.62 + 0.3 * broad + 0.34 * clump * (0.6 + 0.4 * fin.r) + (fin.r - 0.5) * 0.3;
-		g = mix(g, g * vec3(1.2, 1.06, 0.76), smoothstep(0.46, 0.78, broad) * 0.75);          // bleached by the sun
+		g = mix(g, g * vec3(1.12, 1.04, 0.84), smoothstep(0.46, 0.78, broad) * 0.65);          // bleached by the sun
 		g = mix(g, g * vec3(0.62, 0.8, 0.82), smoothstep(0.52, 0.24, broad) * 0.8);            // shade and damp
 		if (fine_detail > 0.5) {
 			float clover = smoothstep(0.5, 0.7, texture(noise_tex, p * 0.12 + 0.43).r + (tus.g - 0.2) * 0.12) * UV.x;
@@ -123,7 +126,16 @@ void fragment() {
 			float lv = path.g * 3.0 + (mid.r - 0.5) * 0.3;
 			float edge = path.r + (mid.r - 0.5) * 0.22;
 			vec3 pc; float on; vec2 pb;
-			if (lv > 2.5) {
+			float dressed = smoothstep(1.35, 1.65, lv);
+			vec3 distant = mix(vec3(0.37, 0.32, 0.25), vec3(0.46, 0.42, 0.34), dressed);
+			distant = mix(distant, vec3(0.38, 0.24, 0.17), step(2.5, lv));
+			distant *= 0.86 + mid.r * 0.28;
+			float coverage = smoothstep(0.35, 0.59, edge);
+			if (paving_detail <= 0.0) {
+				pc = distant;
+				on = coverage;
+				pb = vec2(0.0);
+			} else if (lv > 2.5) {
 				vec2 q = vec2(p.x + p.y, p.x - p.y) * 4.6;
 				vec2 i = floor(q), f = q - i;
 				float t = mod(i.x - i.y, 4.0);
@@ -144,14 +156,14 @@ void fragment() {
 				pb = mix(pb, st.yz * 1.3 * kg, kerb);
 				on = max(on, kerb);
 			} else {
-				float flag_ = smoothstep(1.35, 1.65, lv);
+				float flag_ = dressed;
 				vec4 st = stones(p * mix(4.7, 3.3, flag_), 0.78);
 				float gap = mix(smoothstep(0.08, 0.24, st.x), smoothstep(0.035, 0.12, st.x), flag_);
-				float ps = 1.0 - smoothstep(0.16, 0.42, length(fwidth(p)) * 4.0);   // from far off the stones run together instead of glittering
+				float ps = paving_detail;
 				gap = mix(0.72, gap, ps);
 				st.w = mix(0.5, st.w, 0.35 + 0.65 * ps);
-				vec3 cob = mix(vec3(0.29, 0.28, 0.255), vec3(0.55, 0.515, 0.45), st.w);
-				vec3 fl = mix(vec3(0.38, 0.36, 0.32), vec3(0.6, 0.565, 0.49), st.w);
+				vec3 cob = mix(vec3(0.30, 0.27, 0.22), vec3(0.48, 0.43, 0.35), st.w);
+				vec3 fl = mix(vec3(0.38, 0.35, 0.29), vec3(0.55, 0.51, 0.43), st.w);
 				pc = mix(cob, fl, flag_) * (0.8 + 0.4 * fin.r);
 				pc = mix(pc, pc * vec3(0.72, 0.8, 0.55), smoothstep(0.55, 0.75, tus.r) * 0.6);   // moss
 				pb = st.yz * mix(1.7, 0.9, flag_);
@@ -160,8 +172,15 @@ void fragment() {
 				keep *= mix(step(0.2, fract(st.w * 7.3)), 1.0, flag_);
 				on = gap * keep;
 				// a dark seat round every stone; grass creeps into the joints of the flags
-				c *= 1.0 - 0.3 * keep * (1.0 - gap);
+				c *= 1.0 - 0.3 * keep * (1.0 - gap) * paving_detail;
 			}
+			// Traffic polishes the middle of the lane; damp, mossy joints remain at the verge.
+			float wear = smoothstep(0.55, 0.9, path.r);
+			float patina = smoothstep(0.47, 0.73, tus.r + (mid.r - 0.5) * 0.3) * (1.0 - wear);
+			pc = mix(pc, pc * vec3(0.77, 0.83, 0.64), patina * 0.42 * paving_detail);
+			pc = mix(distant, pc, paving_detail);
+			on = mix(coverage, on, paving_detail);
+			pb *= paving_detail * mix(1.0, 0.6, wear);
 			c = mix(c, pc, on);
 			bump = mix(bump, pb, on);
 			rough = mix(rough, 0.82, on);
@@ -184,14 +203,16 @@ void fragment() {
 		rough = mix(rough, 0.42, wet);
 		spec = mix(spec, 0.4, wet);
 		// monsoon: everything soaks up the water, puddles stand in the hollows of the worn ground
+		float puddle = 0.0;
 		if (wetness > 0.01) {
-			float pud = smoothstep(0.56, 0.4, mid.r + (big.r - 0.5) * 0.3) * smoothstep(0.15, 0.6, max(worn, shoulder)) * wetness * dry * step(0.0, wd);
+			float hollow = mid.r + (big.r - 0.5) * 0.3;
+			puddle = (1.0 - smoothstep(0.29, 0.47, hollow)) * smoothstep(0.15, 0.6, max(worn, shoulder)) * wetness * dry * step(0.0, wd);
 			c *= mix(vec3(1.0), vec3(0.76, 0.78, 0.8), wetness);
-			c = mix(c, vec3(0.2, 0.25, 0.29) * (1.0 - night_glow * 0.75), pud * 0.6);
+			c *= 1.0 - 0.32 * puddle;
 			rough = mix(rough, 0.5, wetness * 0.8);
-			rough = mix(rough, 0.12, pud);
+			rough = mix(rough, 0.12, puddle);
 			spec = mix(spec, 0.5, wetness * 0.7);
-			bump *= 1.0 - pud;
+			bump *= 1.0 - puddle;
 		}
 		// caustic light on the bed
 		if (wd < -0.2) {
@@ -204,7 +225,9 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 		// lamplight lying on the ground, uneven like light through lattice
 		float lamp = land.g * land.g * (1.3 - 0.3 * land.g) * (0.75 + 0.5 * mid.r);
-		EMISSION = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.35) * lamp_col * lamp * night_glow * 1.5;
+		EMISSION = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.35) * lamp_col * lamp * night_glow * (1.5 + puddle);
+		// Shallow pools pick up the changing sky, especially at the low street-level angle.
+		EMISSION += sky_reflection * puddle * (0.07 + 0.22 * (1.0 - abs(INV_VIEW_MATRIX[2].y)));
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;

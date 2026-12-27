@@ -500,6 +500,8 @@ const T := {
 	"walk_leave": ["放手", "Leave", "Lepas"],
 	"act_greet": ["问好", "Greet", "Sapa"],
 	"act_sit": ["坐下", "Sit", "Duduk"],
+	"act_work": ["帮忙干活", "Lend a hand", "Tolong kerja"],
+	"act_stop": ["放下工具", "Stop", "Berhenti"],
 	"act_stand": ["起身", "Stand", "Bangun"],
 	"act_eat": ["用餐", "Eat", "Makan"],
 	"act_join": ["加入", "Join", "Sertai"],

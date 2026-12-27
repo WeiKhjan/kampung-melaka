@@ -11,7 +11,8 @@ const ZOOM_MIN := 2.4          # close enough to watch one villager at work
 const CLOSE := 4.0             # at this zoom and closer the camera has come down to its lowest, most side-on angle
 const FAR := 11.0              # from this zoom outward it looks down at the usual steep map angle
 const LOW_Y := 0.6             # height of the view direction when close (DIR.y when far)
-const ZOOM_MAX := Terrain.N * 1.0625   # the whole island
+const ZOOM_MAX := Terrain.N * 1.5   # enough room for the island's diagonal in portrait
+const ISLAND_CENTER := Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
 var cam: Camera3D
 var target := Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.46)
 var zoom := 15.0
@@ -62,6 +63,7 @@ func lift() -> float:
 func focus(p: Vector3, z := -1.0) -> void:
 	_goal = Vector3(p.x, 0, p.z)
 	_has_goal = true
+	_slow = false
 	_zoom_goal = -1.0
 	if z > 0.0:
 		zoom = z
@@ -120,9 +122,16 @@ func _pan(delta: Vector2) -> void:
 	_zoom_goal = -1.0
 
 func _zoom_by(f: float) -> void:
-	zoom = clampf(zoom * f, ZOOM_MIN, ZOOM_MAX)
+	var size := vp_size()
+	var limit := maxf(Terrain.N * 1.0625, ZOOM_MAX * minf(1.0, size.y / maxf(1.0, size.x)))
+	var previous := zoom
+	zoom = clampf(zoom * f, ZOOM_MIN, limit)
+	if _slow:
+		_has_goal = false   # a pinch takes control from the guided camera
 	_zoom_goal = -1.0
 	touched.emit()
+	if previous < limit and zoom == limit:
+		focus(ISLAND_CENTER)
 
 ## A keyboard: arrows or W A S D move the map, + and - zoom.
 func _keys(dt: float) -> void:

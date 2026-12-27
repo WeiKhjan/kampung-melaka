@@ -20,6 +20,7 @@ const SMOKE := {
 }
 const FLOCKS := 2
 const BUTTERFLIES := 30
+const SPLASHES := 90
 const FLY_SPOTS := 420                  # places where a firefly may light up
 
 const CROSSING := Terrain.N * 1.06      # half the length of a flock's flight
@@ -37,10 +38,13 @@ var _go: Array[float] = []             # progress of each crossing; below 0 = st
 var _wing: ShaderMaterial              # birds
 var _flutter: ShaderMaterial           # butterflies
 var _splash: ShaderMaterial
+var _rings: MultiMeshInstance3D
 static var _mist: ShaderMaterial
 static var _field: ArrayMesh            # the bank of mist that lies on a paddy
 var _leaves: CPUParticles3D
 var _banks: MeshInstance3D              # mist along this site's river and shore
+var _shafts: MeshInstance3D
+var _sunbeams: ShaderMaterial
 var _site := -1
 var _pollen: CPUParticles3D
 var _cloud_at := Vector2(3.7, 1.2)
@@ -57,6 +61,12 @@ func setup(rig_: CamRig, sky_: DaySky, game_: Game, terrain: Terrain) -> void:
 	_rng.seed = 1511
 	_make_birds()
 	_make_butterflies(terrain)
+	_sunbeams = ShaderMaterial.new()
+	_sunbeams.shader = load("res://shaders/fx_sunbeams.gdshader")
+	_sunbeams.set_shader_parameter("noise_tex", sky.cloud_noise)
+	_shafts = MeshInstance3D.new()
+	_shafts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shafts)
 	_make_mist()
 	_make_leaves()
 	_place_flies(terrain)
@@ -70,6 +80,8 @@ func set_low(v: bool) -> void:
 	set_process(not v)
 	if v:
 		_smoke_mat().set_shader_parameter("amount", 0.0)
+		if _mist != null:
+			_mist.set_shader_parameter("amount", 0.0)   # paddies are children of buildings
 		if _pollen:
 			_pollen.emitting = false
 		if _leaves:
@@ -83,7 +95,7 @@ func _process(dt: float) -> void:
 	var day := 1.0 - sky.night
 	var wet := sky.wet
 	# cloud shadows: tell the post pass which patch of ground the screen shows
-	_cloud_at -= Vector2(0.012, 0.005) * dt * (2.0 if sky.raining else 1.0)
+	_cloud_at -= Vector2(0.012, -0.005) * dt * (0.7 + sky.wind_power)
 	var o := rig.ground_at(Vector2.ZERO)
 	var s := rig.vp_size()
 	var ex := rig.ground_at(Vector2(s.x, 0)) - o
@@ -93,7 +105,7 @@ func _process(dt: float) -> void:
 	pm.set_shader_parameter("gnd_x", Vector2(ex.x, ex.z))
 	pm.set_shader_parameter("gnd_y", Vector2(ey.x, ey.z))
 	pm.set_shader_parameter("cloud_at", _cloud_at)
-	pm.set_shader_parameter("cloud", smoothstep(0.35, 0.9, day) * (1.0 - wet) * 0.8)
+	pm.set_shader_parameter("cloud", smoothstep(0.35, 0.9, day) * (1.0 - sky.overcast) * (0.72 + sky.noon * 0.24))
 	# hearths are lit for breakfast and supper, and smoulder in between
 	var t := sky.t
 	var meal := maxf(1.0 - smoothstep(0.03, 0.12, minf(absf(t - 0.04), 1.0 - t)), 1.0 - smoothstep(0.03, 0.14, absf(t - 0.52)))
@@ -102,15 +114,27 @@ func _process(dt: float) -> void:
 	var lit := sky.env.ambient_light_color.lerp(sky.sun.light_color, 0.62).lerp(Color.WHITE, 0.25)
 	lit = lit * lerpf(1.0, 0.42, sky.night)
 	_smoke_mat().set_shader_parameter("tint", Vector3(lit.r, lit.g, lit.b) * 0.95)
-	_mist.set_shader_parameter("tint", Vector3(lit.r, lit.g, lit.b))
-	# mist hangs over the river around dawn and thins out by mid-morning
-	var dawn := smoothstep(0.86, 0.98, t) if t > 0.5 else 1.0 - smoothstep(0.03, 0.13, t)
-	_mist.set_shader_parameter("amount", maxf(dawn * 0.5, 0.16 * wet))
-	_splash.set_shader_parameter("amount", 1.0 if sky.raining else 0.0)
+	# The same warm rim catches the river banks and the gaps in the canopy.
+	var mist_light := sky.env.fog_light_color.lerp(lit, 0.65).lightened(0.16 * day)
+	_mist.set_shader_parameter("tint", Vector3(mist_light.r, mist_light.g, mist_light.b))
+	var mist := maxf(sky.dawn * (0.61 - 0.33 * sky.rain_strength), wet * 0.21)
+	_mist.set_shader_parameter("amount", mist * lerpf(0.55, 1.0, smoothstep(3.0, 11.0, rig.zoom)))
+	_banks.visible = mist > 0.004
+	var light := (0.21 * sky.dawn + 0.13 * sky.gold + 0.18 * sky.noon) * (1.0 - sky.overcast)
+	light *= smoothstep(0.3, 1.0, sky.sun.light_energy) * (1.0 - smoothstep(21.0, 38.0, rig.zoom))
+	_shafts.visible = light > 0.005
+	if _shafts.visible:
+		_sunbeams.set_shader_parameter("to_sun", sky.sun.global_basis.z)
+		_sunbeams.set_shader_parameter("light", Vector3(lit.r, lit.g, lit.b) * light)
 	var c := rig.target
-	_splash.set_shader_parameter("centre", Vector2(c.x, c.z))
-	_splash.set_shader_parameter("reach", clampf(rig.zoom * 0.95, 3.5, 13.0))
-	var fair := day > 0.6 and wet < 0.3
+	# Skip the ground texture lookups when dry or too far away to see individual rings.
+	var rings := roundi(SPLASHES * sky.rain_strength * (1.0 - smoothstep(16.0, 30.0, rig.zoom)))
+	_rings.visible = rings > 0
+	if _rings.visible:
+		_rings.multimesh.visible_instance_count = rings
+		_splash.set_shader_parameter("centre", Vector2(c.x, c.z))
+		_splash.set_shader_parameter("reach", clampf(rig.zoom * 0.95, 3.5, 13.0))
+	var fair := day > 0.6 and not sky.raining and wet < 0.3
 	_flutter.set_shader_parameter("size", move_toward(float(_flutter.get_shader_parameter("size")), 1.0 if fair else 0.0, dt * 0.5))
 	_pollen.emitting = fair
 	_pollen.position = Vector3(c.x, 1.3, c.z)
@@ -126,6 +150,7 @@ func _process(dt: float) -> void:
 func _tend() -> void:
 	if _site != Terrain.site_id:   # a new kampung in another place: its own river, its own fireflies
 		_make_mist()
+		game.terrain.look.bind(_splash)
 		_place_flies(game.terrain)
 	for b in game.blds:
 		if b.node == null or not is_instance_valid(b.node):
@@ -379,7 +404,7 @@ func _make_butterflies(terrain: Terrain) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-## Banks of mist along the river, thickest at the pool under the waterfall.
+## Place mist and shafts once per site. Both use the same batched quads as kitchen smoke.
 func _make_mist() -> void:
 	_site = Terrain.site_id
 	if _banks != null:
@@ -387,12 +412,32 @@ func _make_mist() -> void:
 	if _mist == null:
 		_mist = ShaderMaterial.new()
 		_mist.shader = load("res://shaders/fx_smoke.gdshader")
-	_mist.set_shader_parameter("tint", Vector3(0.93, 0.95, 1.0))
+	_mist.set_shader_parameter("noise_tex", sky.cloud_noise)
 	_mist.set_shader_parameter("rise", 0.25)
 	_mist.set_shader_parameter("speed", 0.035)
 	_mist.set_shader_parameter("drift", 1.6)
 	var at := PackedVector3Array()
 	var sz := PackedFloat32Array()
+	var openings := PackedVector3Array()
+	var widths := PackedFloat32Array()
+	# Sample the forest's edge, including the small groves out in the town.
+	for z in range(3, int(Terrain.SEA_Z), 4):
+		for x in range(3, Terrain.N - 2, 4):
+			var edge := Terrain.forest(x, z)
+			if edge < -2.0 or edge > 0.5:
+				continue
+			var foot := Vector3(x, maxf(0.0, game.terrain.height(x, z)), z)
+			openings.append(foot)
+			widths.append(_rng.randf_range(0.75, 1.4))
+			at.append(foot + Vector3.UP * _rng.randf_range(0.48, 1.05))
+			sz.append(_rng.randf_range(1.3, 1.85))
+	var bounds := AABB(Vector3(-6, -1, -6), Vector3(Terrain.N + 12, 12, Terrain.N + 12))
+	_shafts.mesh = _puffs(openings, widths, _sunbeams, bounds)
+	for pool: Array in Terrain.site()["pools"]:
+		for k in 4:
+			var offset := Vector2.from_angle(k * TAU / 4.0) * float(pool[2]) * 0.68
+			at.append(Vector3(pool[0] + offset.x, 0.42, pool[1] + offset.y))
+			sz.append(_rng.randf_range(1.0, 1.5))
 	if Terrain.site().has("river"):
 		var z0 := maxf(float(Terrain.site()["z0"]) + 0.6, 5.0)
 		var n := int((Terrain.SEA_Z - z0) / 1.05)
@@ -405,7 +450,7 @@ func _make_mist() -> void:
 		at.append(Vector3(1.5 + k * 2.2, 0.3, Terrain.SEA_Z + _rng.randf_range(-0.4, 1.6)))
 		sz.append(_rng.randf_range(0.9, 1.6))
 	var mi := MeshInstance3D.new()
-	mi.mesh = _puffs(at, sz, _mist, AABB(Vector3(0, -1, 3), Vector3(Terrain.N, 5, Terrain.N - 3)))
+	mi.mesh = _puffs(at, sz, _mist, bounds)
 	_banks = mi
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -519,11 +564,12 @@ func _place_flies(terrain: Terrain) -> void:
 func _make_splashes() -> void:
 	_splash = ShaderMaterial.new()
 	_splash.shader = load("res://shaders/fx_splash.gdshader")
-	_splash.set_shader_parameter("map_size", float(Terrain.N))
+	game.terrain.look.bind(_splash)
 	var q := PlaneMesh.new()
 	q.size = Vector2.ONE
 	q.material = _splash
-	var mi := _swarm(q, 90)
-	mi.custom_aabb = AABB(Vector3.ZERO, Vector3(Terrain.N, 1, Terrain.N))
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	_rings = _swarm(q, SPLASHES)
+	_rings.custom_aabb = AABB(Vector3.ZERO, Vector3(Terrain.N, 1, Terrain.N))
+	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rings.visible = false
+	add_child(_rings)

@@ -119,8 +119,7 @@ func tick(dt: float) -> void:
 		_rumble -= dt
 		if _rumble <= 0.0:   # far lightning: only light and noise
 			_rumble = randf_range(14.0, 30.0)
-			g.sky.bolt(0.55)
-			g.sound.emit("thunder", Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5))
+			g.sky.distant_bolt(0.86)
 		if storm <= 0.0:
 			g.sky.heavy = false
 	var want := peak if storm > 0.0 and rained > RISE_AFTER else 0.0
