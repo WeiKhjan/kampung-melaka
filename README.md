@@ -127,6 +127,7 @@ While the repository is private, the download links work only when signed in to 
 
 ```bash
 godot --path game                                    # run
+godot --headless --path game --script ../tools/test_models.gd    # check procedural meshes, variants and character rigs
 godot --headless --path game -- --fresh --bot=2400 --speed=20     # let the built-in auto-player play 40 game minutes
 godot --path game -- --fresh --demo=city --t=0.3 --shot=/tmp/city.png --wait=8   # a picture of the test city (needs a display, e.g. xvfb-run)
 ```
