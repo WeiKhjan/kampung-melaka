@@ -242,6 +242,8 @@ static func dust(node: Node3D, at: Vector3, n: int) -> void:
 		q.rings = 3
 		q.material = m
 		_dust_mesh = q
+	if n <= 0:
+		return
 	var p := CPUParticles3D.new()
 	p.amount = n
 	p.one_shot = true
@@ -274,6 +276,31 @@ static func dust(node: Node3D, at: Vector3, n: int) -> void:
 	p.finished.connect(p.queue_free)
 
 static var _dust_mesh: SphereMesh
+
+## tavern: what comes up at the roadside (see Agents._tipsy_stop). Small, quick, and gone.
+static func sick(node: Node3D, at: Vector3, dir: Vector3) -> void:
+	if Prefs.low or Agents.HEADLESS:
+		return
+	dust(node, at, 0)   # (makes the shared mesh)
+	var p := CPUParticles3D.new()
+	p.amount = 9
+	p.one_shot = true
+	p.explosiveness = 0.75
+	p.lifetime = 0.45
+	p.direction = dir.normalized()
+	p.spread = 16.0
+	p.gravity = Vector3(0, -3.0, 0)
+	p.initial_velocity_min = 0.35
+	p.initial_velocity_max = 0.75
+	p.scale_amount_min = 0.25
+	p.scale_amount_max = 0.5
+	p.color = Color(0.86, 0.8, 0.45, 0.95)
+	p.mesh = _dust_mesh
+	p.position = at
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	node.add_child(p)
+	p.finished.connect(p.queue_free)
 
 # ---------- shared meshes ----------
 

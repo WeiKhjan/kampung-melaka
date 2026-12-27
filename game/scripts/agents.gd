@@ -42,6 +42,10 @@ class Unit:
 	var want := 0.0            # amount to pick up at `src` while walking there (state "pickup")
 	var tree := Vector2i(-1, -1)
 	var mend_t := 0.0   # wounded warrior without a bed: until the next look for one
+	var tip_t := 0.0    # tavern: seconds left of a stop on the way home (a song, a stumble, a moment at the roadside)
+	var tip_act := ""
+	var tip_next := 6.0
+	var tip_sick := false
 	# a fight (see Fight)
 	var fighter := false            # has struck or been struck: Fight.tick looks after it
 	var swing := -1.0               # seconds into a blow or a throw (-1: none)
@@ -899,6 +903,9 @@ func step(u: Unit, dt: float) -> bool:
 	var sp := u.speed * u.gait * EASE * g.speed_at(u.pos)   # people walk faster on a path
 	if u.tipsy > 0:
 		sp *= TIPSY_PACE   # tavern
+		if _tipsy_way(u, dt):
+			u.vel = 0.0
+			return false
 	if u.vel < 0.1 and dist > 0.05:
 		var left := absf(angle_difference(u.node.rotation.y, atan2(d.x, d.y)))
 		if left > 1.1:
@@ -918,6 +925,70 @@ func step(u: Unit, dt: float) -> bool:
 		u.pos += d / dist * mv
 		_face(u, d, dt)
 	return u.pi >= u.path.size()
+
+## How somebody walks just now, beyond putting one foot before the other: brisk to work in the morning with a
+## yawn here and there, wiping the brow at midday, tired or humming in the evening, a look round now and then.
+## It changes every few seconds, and not for everybody at once.
+func _gait(u: Unit) -> String:
+	var slot := int(clock / 6.0 + u.serial * 0.37)
+	var h := fposmod(sin(float(slot * 131 + u.serial * 977)) * 43758.5453, 1.0)
+	var t: float = g.sky.t
+	if u.ill > 0.0:
+		return "walk_tired"
+	if t >= D.WAKE_AT or t < 0.07:
+		if h < 0.2:
+			return "walk_yawn"
+		if h < 0.5:
+			return "walk_brisk"
+	elif t > 0.2 and t < 0.34:
+		if h < 0.16:
+			return "walk_wipe"
+	elif t >= D.WORK_END:
+		if h < 0.34:
+			return "walk_tired"
+		if h < 0.52:
+			return "walk_hum"
+	if h > 0.9:
+		return "walk_look"
+	if h > 0.84:
+		return "walk_hum"
+	return "walk"
+
+## tavern: the way home is not walked in one go. true = standing just now (see _tipsy_stop).
+func _tipsy_way(u: Unit, dt: float) -> bool:
+	if u.tip_t > 0.0:
+		return true
+	if u.role != "villager" or u.visit != null or u.pi >= u.path.size() - 1 or u.vel < 0.2:
+		return false
+	u.tip_next -= dt
+	if u.tip_next > 0.0:
+		return false
+	u.tip_next = randf_range(10.0, 20.0)
+	var h := randf()
+	if u.tipsy >= D.CUPS_MAX and not u.tip_sick and h < 0.16:
+		u.tip_sick = true   # (once is enough)
+		u.tip_act = "tipsy_retch"
+		u.tip_t = 5.6
+		u.node.rotation.y += PI * 0.5 * (1.0 if randf() < 0.5 else -1.0)   # aside, off the road
+	elif h < 0.58:
+		u.tip_act = "tipsy_sing"
+		u.tip_t = 4.0
+	else:
+		u.tip_act = "tipsy_stumble"
+		u.tip_t = 1.9
+	g.stats["tipsy_" + u.tip_act.trim_prefix("tipsy_")] = int(g.stats.get("tipsy_" + u.tip_act.trim_prefix("tipsy_"), 0)) + 1
+	return true
+
+func _tipsy_stop(u: Unit, dt: float) -> void:
+	var was := u.tip_t
+	u.tip_t = maxf(0.0, u.tip_t - dt)
+	if u.tip_act == "tipsy_retch":
+		for at: float in AnimsVariety.RETCH_AT:
+			if 5.6 - was < at and 5.6 - u.tip_t >= at:
+				var th := u.node.rotation.y
+				Fx.sick(self, Vector3(u.pos.x + sin(th) * 0.13, u.gy + u.sl + 0.2, u.pos.y + cos(th) * 0.13), Vector3(sin(th), -0.6, cos(th)))
+				if u.near:
+					g.sound.emit("cough", Vector3(u.pos.x, 0.3, u.pos.y))
 
 const EASE := 1.05
 const TIPSY_PACE := 0.68   # tavern: how fast one gets home after a cup or two
@@ -1222,6 +1293,8 @@ func _heard(u: Unit) -> void:
 const NO_SOUND := []
 
 func _animate(u: Unit, dt: float) -> void:
+	if u.tip_t > 0.0:
+		_tipsy_stop(u, dt)
 	if u.fighter:
 		if not Fight.tick(self, u, dt):
 			u.at += dt   # (held still on a blow: the pose waits too)
@@ -1253,7 +1326,9 @@ func _animate(u: Unit, dt: float) -> void:
 			if g.haz.level > 0.0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk") and g.haz.under_at(u.pos):
 				u.anim = "wade"   # through the flood water
 			if u.tipsy > 0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk"):   # tavern
-				u.anim = "tipsy_walk"
+				u.anim = u.tip_act if u.tip_t > 0.0 else "tipsy_walk"
+			if u.anim == "walk" and u.near and u.role == "villager":
+				u.anim = _gait(u)
 			_dress(u)
 			Chars.pose(u.node, u.anim, clock if u.clocked else u.at)
 			if u.near:
@@ -1382,6 +1457,8 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 	u.timer -= dt
 	if u.tipsy > 0 and not off_hours:
 		u.tipsy = 0   # slept off  # tavern
+		u.tip_sick = false
+		u.tip_t = 0.0
 	if u.gr > 0.0:
 		_greeting(u, dt)
 		return
@@ -2610,7 +2687,7 @@ func _mend(u: Unit, dt: float) -> void:
 		_set_lying(u, false)
 		_wounded(u, false)   # the bed is gone: another, or none
 	if u.pi < u.path.size():
-		u.anim = "walk"
+		u.anim = "walk_limp"
 		u.speed = D.WALK * 0.5
 		if step(u, dt) and u.visit != null:
 			var s: Array = _spots(u.visit)[u.place]
@@ -2919,9 +2996,22 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 			if u.timer <= 0.0:
 				u.state = "idle"
 		"drill":
-			u.anim = rest_anim
-			u.clocked = true   # the forms are done in time with one another
-			_face(u, Vector2(0.6, 0.8), dt)
+			# the day's training: the forms, punches from the horse stance, the forms again, kicks, and in between
+			# those who stand near enough to one another spar. All in time with one another.
+			u.clocked = true
+			var slot := int(clock / 13.0) % 6
+			var mate := _spar_mate(u) if slot % 3 == 2 else null
+			if mate != null:
+				var first := guards.find(u) < guards.find(mate)
+				u.anim = "spar_a" if first else "spar_b"
+				_face(u, mate.pos - u.pos, dt)
+				if first and u.near:   # blade on blade
+					var c := fposmod(clock, AnimsVariety.SPAR * 0.5)
+					if c >= 0.5 and c - dt < 0.5:
+						g.sound.emit("clang", Vector3(u.pos.x, 0.4, u.pos.y))
+			else:
+				u.anim = rest_anim if rest_anim != "silat" else ["silat", "drill_punch", "silat", "silat", "drill_kick", "silat"][slot]
+				_face(u, Vector2(0.6, 0.8), dt)
 			if u.work != null and u.work.mesh != null:   # stand: on the boards, once it is known where they are
 				var gr := Solid.of(u.work)
 				var l := _local(u.work, u.pos)
@@ -2943,6 +3033,26 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 				go(u, g.door(u.work))
 				u.path.append_array(indoors(u.work, u.path[u.path.size() - 1], at))
 	return true
+
+## Whom a warrior at drill spars with: the nearest other one at drill, if each is the other's nearest and they
+## stand at a sword's length.
+func _spar_mate(u: Unit) -> Unit:
+	var m := _drill_near(u)
+	if m == null or _drill_near(m) != u:
+		return null
+	var d := m.pos.distance_to(u.pos)
+	return m if d > 0.3 and d < 0.85 else null
+
+func _drill_near(u: Unit) -> Unit:
+	var best: Unit = null
+	var bd := 1e9
+	for o in guards:
+		if o != u and o.state == "drill" and o.work == u.work:
+			var d := o.pos.distance_squared_to(u.pos)
+			if d < bd:
+				bd = d
+				best = o
+	return best
 
 func _hero(u: Unit, dt: float, night: bool) -> void:
 	u.node.visible = true

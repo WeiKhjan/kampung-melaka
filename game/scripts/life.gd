@@ -198,7 +198,8 @@ const WORK := {
 	],
 	"sekolah": [
 		# the lesson only while children sit before the teacher (need=@pupil); alone, the teacher reads, looks out for them and sweeps
-		["teach 18 0.4,1.44,0.33 f90 prop=none need=@pupil", "talk 4.8 f70 need=@pupil", "clap 2.7 f80 need=@pupil", "point 6 f90 need=@pupil", "listen 6.4 f80 need=@pupil",
+		["teach 18 0.4,1.44,0.33 f90 prop=none need=@pupil", "talk 4.8 f70 need=@pupil", "teach_count 7.5 f90 need=@pupil", "clap 2.7 f80 need=@pupil", "point 6 f90 need=@pupil",
+			"teach_check 7 0.62,1.52,0.33 f80 need=@pupil", "listen 6.4 f80 need=@pupil",
 			"study 14 0.4,1.44,0.33 f90 need=!@pupil", "look_up 4 f60 need=!@pupil", "sweep 8 0.95,2.65 f60 need=!@pupil", "yawn_stretch 5 f45 need=!@pupil"],
 		["study 16 1.0,2.72 f45", "sweep 8 0.95,2.65 f60", "wave 3.2 f45"],
 		["sweep 9.6 1.36,2.56,0.02 f50", "study 16 1.3,2.7 f40", "yawn_stretch 6 f45"],

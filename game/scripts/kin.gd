@@ -473,8 +473,17 @@ func _run(s: Scene, dt: float) -> void:
 			u.anim = a.said(int(s.mid.x * 31.0 + s.mid.y * 17.0), k)
 		elif s.what == "school":
 			u.lift = 0.29
-			var turn := int(a.clock / 9.0) % 4
-			u.anim = "study" if turn < 2 else ("listen" if turn == 2 else ("study" if (u.serial + int(a.clock / 9.0)) % 3 != 0 else "wave"))
+			# the lesson goes round: reading, reciting all together, listening, a question (a hand or two go up),
+			# reciting, and reading again, when one nods off and another whispers
+			var turn := int(a.clock / 8.0) % 6
+			var me := (u.serial + int(a.clock / 48.0)) % 6
+			u.anim = ["study", "pupil_recite", "listen", "study", "pupil_recite", "study"][turn]
+			if turn == 3 and me % 3 == 0:
+				u.anim = "pupil_hand"
+			elif turn == 5 and me == 1:
+				u.anim = "pupil_doze"
+			elif (turn == 5 and me == 2) or (turn == 0 and me == 4):
+				u.anim = "pupil_whisper"
 		elif s.what == "hide" and s.secs < 8.0:
 			u.anim = "laugh"
 		if s.what == "hide" and k == 0 and s.secs < 8.0:

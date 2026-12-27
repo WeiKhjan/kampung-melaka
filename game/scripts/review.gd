@@ -1296,6 +1296,124 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=variety: people walk in more ways than one and not all alike; a lesson has more in it than reading;
+## the warriors' drill goes through a programme; the way home from the tavern has its stops, and nobody is sick twice.
+static func check_variety(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	Anim.ready()
+	var missing := []
+	for n: String in ["walk_tired", "walk_brisk", "walk_yawn", "walk_look", "walk_hum", "walk_wipe", "walk_limp", "teach_count", "teach_check", "pupil_recite", "pupil_hand",
+			"pupil_doze", "pupil_whisper", "drill_punch", "drill_kick", "spar_a", "spar_b", "tipsy_sing", "tipsy_stumble", "tipsy_retch", "guard", "flinch", "parry", "attack_heavy"]:
+		if not Anim.ANIMS.has(n):
+			missing.append(n)
+	print("VARIETY animations missing: %s" % [missing])
+	bad += missing.size()
+	# 1. how people walk at four hours of the day
+	var clock0 := a.clock
+	for e: Array in [[0.99, "morning", ["walk_yawn", "walk_brisk"]], [0.27, "midday", ["walk_wipe"]], [0.45, "afternoon", ["walk_look"]], [0.56, "evening", ["walk_tired", "walk_hum"]]]:
+		g.sky.t = e[0]
+		var seen := {}
+		var n := 0
+		for k in 40:
+			a.clock = clock0 + k * 6.0
+			for u in a.folk:
+				var w := a._gait(u)
+				seen[w] = int(seen.get(w, 0)) + 1
+				n += 1
+		var plain := float(seen.get("walk", 0)) / maxf(n, 1.0)
+		var lacks := []
+		for w: String in e[2]:
+			if not seen.has(w):
+				lacks.append(w)
+		print("VARIETY walking in the %s: %d%% plainly; %s" % [e[1], int(plain * 100.0), seen])
+		if not lacks.is_empty() or plain < 0.25 or plain > 0.9:
+			bad += 1
+	a.clock = clock0
+	# 2. a lesson and the drill, as the hours go by
+	g.sky.t = 0.2
+	Engine.time_scale = 6.0
+	var pupils := {}
+	var teacher := {}
+	var drill := {}
+	var sparring := 0
+	var w := 0.0
+	while w < 170.0:
+		w += await _frame(m)
+		for u in a.kin:
+			if u.state == "school":
+				pupils[u.anim] = true
+		for u in a.folk:
+			if u.work != null and u.work.id == "sekolah" and u.state in Agents.BEATING:
+				teacher[u.anim] = true
+		for u in a.guards:
+			if u.state == "drill":
+				drill[u.anim] = true
+				if u.anim == "spar_a":
+					sparring = maxi(sparring, 1)
+	print("VARIETY lesson: pupils %s; teacher %s" % [pupils.keys(), teacher.keys()])
+	print("VARIETY drill: %s" % [drill.keys()])
+	if not (pupils.has("pupil_recite") and pupils.has("study") and (pupils.has("pupil_hand") or pupils.has("pupil_doze") or pupils.has("pupil_whisper"))):
+		bad += 1
+	if not (teacher.has("teach_count") and teacher.has("teach_check") and teacher.has("teach")):
+		bad += 1
+	if not (drill.has("silat") and drill.has("drill_punch") and drill.has("drill_kick")):
+		bad += 1
+	# 3. home from the tavern: six who have had their two cups walk a long way
+	Engine.time_scale = 4.0
+	g.sky.t = 0.56   # (in the evening: by day it is slept off)
+	var walkers: Array = []
+	for u in a.folk:
+		if walkers.size() < 6 and u.node.visible and not u.lying and u.visit == null and u.home != null:
+			u.tipsy = D.CUPS_MAX
+			u.tip_sick = false
+			u.tip_next = 2.0
+			walkers.append(u)
+	var acts := {}
+	var sick := {}
+	var stops := 0
+	var moved := 0.0
+	var from := {}
+	var busy := {}
+	for u: Agents.Unit in walkers:
+		from[u] = u.pos
+		busy[u] = false
+		a.go(u, u.pos + Vector2(0.0, 0.0))
+	w = 0.0
+	while w < 70.0:
+		var dt: float = await _frame(m)
+		w += dt
+		for u: Agents.Unit in walkers:
+			if u.pi >= u.path.size() - 1:   # keep them walking: to and fro across the town
+				a.go(u, g.door(g.blds[(walkers.find(u) * 7 + int(w)) % g.blds.size()]))
+			g.sky.t = 0.56
+			u.tipsy = D.CUPS_MAX
+			a.step(u, dt)
+			var was: bool = busy[u]
+			busy[u] = u.tip_t > 0.0
+			if u.tip_t > 0.0 and not was:
+				stops += 1
+				acts[u.tip_act] = int(acts.get(u.tip_act, 0)) + 1
+				if u.tip_act == "tipsy_retch":
+					sick[u] = int(sick.get(u, 0)) + 1
+	for u: Agents.Unit in walkers:
+		moved += (from[u] as Vector2).distance_to(u.pos)
+		u.tipsy = 0
+		u.tip_t = 0.0
+	var twice := 0
+	for u in sick:
+		if int(sick[u]) > 1:
+			twice += 1
+	print("VARIETY tavern way home: %d walkers, %d stops in 70 s %s; sick at the roadside %d of them, twice %d; they got %.0f tiles on" % [walkers.size(), stops, acts, sick.size(), twice, moved])
+	if walkers.size() < 3 or stops < 4 or not acts.has("tipsy_sing") or not acts.has("tipsy_stumble") or twice > 0 or moved < 6.0:
+		bad += 1
+	Engine.time_scale = 1.0
+	print("VARIETY all well" if bad == 0 else "VARIETY %d wrong" % bad)
+
 ## --check=fight: a blow lands when its swing says so and not before; it stops both for a moment, rocks and knocks
 ## back whoever takes it and breaks off what he was about to do; some are heavy, some are parried; the dead fall
 ## the way the blow went; a spear leaves the hand at the release of the throw, and a hit deer gets away slower.
