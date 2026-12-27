@@ -529,6 +529,80 @@ static var _cam_h := 1.0
 static var _cam_px := 100.0      # pixels per unit
 static var _every := PackedInt32Array([1, 1, 1, 1])   # frames between poses: middling, small, out of sight, tiny
 
+# Smooth mode. People of middling size on the screen are posed about 30 times a second, small ones 22, tiny ones 15:
+# that halves the work, and is why a kampung on a screen that draws 60 pictures a second still moves like 30.
+# While the device keeps close to its screen's rate (60 at most) they are posed twice as often instead: every picture
+# for the middling, 30 and 22 for the small and the tiny. When the rate dips, back to the thrifty spacing, and the next
+# try waits longer each time, so a phone that cannot hold it settles down instead of going to and fro. Never in Saver.
+const POSE_GAP := [0.032, 0.045, 0.4, 0.066]          # seconds between poses: middling, small, out of sight, tiny
+const POSE_GAP_SMOOTH := [0.0167, 0.032, 0.4, 0.045]
+const SMOOTH_ON := 0.93        # of the wanted rate, held for SMOOTH_HOLD seconds: go smooth
+const SMOOTH_OFF := 0.86       # under this for SMOOTH_DROP seconds: back to thrifty
+const SMOOTH_HOLD := 2.0
+const SMOOTH_DROP := 1.2
+const SMOOTH_WAIT := 8.0       # seconds before the next try, doubled after each drop up to SMOOTH_WAIT_MAX
+const SMOOTH_WAIT_MAX := 120.0
+static var smooth := false
+static var fps := 0.0          # pictures a second lately (shown in Settings)
+static var force_smooth := -1  # checks: 0 never, 1 always
+static var _tick_us := 0
+static var _gap := 0.0         # seconds a picture, smoothed
+static var _well := 0.0        # seconds the rate has held
+static var _ill := 0.0         # seconds it has been short
+static var _wait := 0.0
+static var _back := SMOOTH_WAIT
+static var _want := 0.0
+
+## The rate the screen can show, 60 at most: what "smooth" has to hold.
+static func wanted_fps() -> float:
+	if _want <= 0.0:
+		var hz := DisplayServer.screen_get_refresh_rate()
+		_want = clampf(hz if hz > 1.0 else 60.0, 30.0, 60.0)
+	return _want
+
+## Once a picture: measures the rate and decides whether there is room for smooth poses.
+static func _steer() -> void:
+	var now := Time.get_ticks_usec()
+	var real := (now - _tick_us) / 1000000.0
+	var first := _tick_us == 0
+	_tick_us = now
+	if first or real > 0.5 or real <= 0.0:   # just begun, or back from another app
+		return
+	judge(real)
+
+## One picture took `real` seconds: keeps the rate and switches smooth poses on or off (see above).
+static func judge(real: float) -> void:
+	_gap = real if _gap <= 0.0 else lerpf(_gap, real, 0.06)
+	fps = 1.0 / _gap
+	if force_smooth >= 0:
+		smooth = force_smooth == 1
+		return
+	if Prefs.low:
+		smooth = false
+		_well = 0.0
+		return
+	var want := wanted_fps()
+	if smooth:
+		if fps < want * SMOOTH_OFF:
+			_ill += real
+			if _ill >= SMOOTH_DROP:
+				smooth = false
+				_wait = _back
+				_back = minf(_back * 2.0, SMOOTH_WAIT_MAX)
+				_well = 0.0
+		else:
+			_ill = maxf(0.0, _ill - real * 0.5)
+			_well += real
+			if _well > 45.0:   # it holds: forget the earlier stumbles
+				_back = SMOOTH_WAIT
+	else:
+		_wait -= real
+		_well = _well + real if fps >= want * SMOOTH_ON else 0.0
+		if _wait <= 0.0 and _well >= SMOOTH_HOLD:
+			smooth = true
+			_ill = 0.0
+			_well = 0.0
+
 static func _survey(n: Node3D) -> void:
 	_frame = Engine.get_process_frames()
 	var vp := n.get_viewport()
@@ -544,11 +618,11 @@ static func _survey(n: Node3D) -> void:
 	_cam_h = cam.size * 0.5 + 0.7   # a margin for shadows and tall loads
 	_cam_w = cam.size * 0.5 * sz.x / maxf(1.0, sz.y) + 0.7
 	_cam_px = float(vp.get_texture().get_height() if vp is SubViewport else (vp as Window).size.y) / cam.size
+	_steer()
 	var dt := maxf(0.004, n.get_process_delta_time())
-	_every[0] = maxi(1, roundi(0.032 / dt))
-	_every[1] = maxi(1, roundi(0.045 / dt))
-	_every[2] = maxi(1, roundi(0.4 / dt))
-	_every[3] = maxi(1, roundi(0.066 / dt))
+	var gap: Array = POSE_GAP_SMOOTH if smooth else POSE_GAP
+	for k in 4:
+		_every[k] = maxi(1, roundi(float(gap[k]) / dt))
 
 ## Poses a figure at time t. lod 0 = everything; 1 = no face, gaze, wrists or cloth; 2 = as 1, renewed every third call;
 ## -1 = chosen from its size on the screen: everything for people taller than 70 pixels, everything at half rate down

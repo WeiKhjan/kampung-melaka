@@ -121,6 +121,8 @@ func _ready() -> void:
 		var p := arg("at").split(",")
 		rig.target = Vector3(float(p[0]), 0, float(p[1]))
 		rig._has_goal = false
+	if arg("smooth") != "":   # checks: --smooth=1 poses at the smooth rate whatever the device does, --smooth=0 never
+		Anim.force_smooth = int(arg("smooth"))
 	if arg("fw") != "":   # review: festival fireworks over the town
 		Sheet.fireworks(self, arg("fw"), rig.target)
 	if arg("speed") != "":

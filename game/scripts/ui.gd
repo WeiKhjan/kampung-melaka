@@ -2701,6 +2701,22 @@ func open_settings() -> void:
 	dev.custom_minimum_size = Vector2(0, 26)
 	tappable(dev, open_log)   # for bug reports: what the game and the phone's graphics driver wrote down
 	sheet_body.add_child(dev)
+	# how many pictures a second the device is drawing just now, and whether the villagers move at the smooth rate
+	var rate := lbl("", F_S, TEAK, true)
+	rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sheet_body.add_child(rate)
+	sheet_body.move_child(rate, dev.get_index())
+	var shown := [""]
+	var upd := func() -> void:
+		if not is_instance_valid(rate):
+			return
+		var now := int(round(Engine.get_frames_per_second()))
+		var txt := L.t("fps_line", [now, int(round(Anim.wanted_fps())), L.t("fps_smooth" if Anim.smooth else ("fps_saver" if Prefs.low else "fps_thrifty"))])
+		if txt != shown[0]:
+			shown[0] = txt
+			rate.text = txt
+	updaters.append(upd)
+	upd.call()
 
 ## The record for bug reports (Diag): small print, and one button that copies it.
 func open_log() -> void:
