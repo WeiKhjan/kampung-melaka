@@ -1296,6 +1296,176 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=sound: a track that comes back is the same object (a browser decodes a new one all over again and
+## keeps both), and what a browser keeps decoded goes to the day's music first, the beds next, festivals last.
+static func check_sound(m: Node) -> void:
+	var sfx: Sfx = m.sfx
+	var bad := 0
+	Prefs.music = true
+	Prefs.sound = true
+	sfx.start()
+	var seen := {}     # path -> {instance id: true}
+	var times := {}
+	var order := ["day", "evening", "night", "fest_raya", "day", "evening", "night", "fest_raya", "day"]
+	for id: String in order:
+		sfx.set_music(id, 0.15)
+		var t := 0.0
+		var got := false
+		while t < 6.0 and not got:
+			t += await _frame(m)
+			for tr: Sfx.Track in sfx._tracks:
+				if tr.id == id and tr.state == 2 and tr.p != null and tr.p.playing:
+					if not seen.has(tr.path):
+						seen[tr.path] = {}
+					seen[tr.path][tr.p.stream.get_instance_id()] = true
+					times[tr.path] = int(times.get(tr.path, 0)) + 1
+					got = true
+		if not got:
+			print("bad: the track %s never played" % id)
+			bad += 1
+		t = 0.0
+		while t < 0.6:      # let the one before fade out and go
+			t += await _frame(m)
+	sfx.clear_music(0.2)
+	var most := 0
+	for path: String in seen:
+		most = maxi(most, (seen[path] as Dictionary).size())
+	print("SOUND %d tracks played %d times in all; the most different objects one track came back as: %d; tracks held at the end: %d" % [seen.size(), order.size(), most, sfx._tracks.size()])
+	if seen.size() != 4 or most != 1:
+		print("bad: a track came back as a new object")
+		bad += 1
+	# what a browser keeps: every order of arrival, three sizes of device
+	var lens := {}
+	for f: String in DirAccess.get_files_at(Sfx.DIR):
+		var file := f.trim_suffix(".import").trim_suffix(".remap")
+		if (file.begins_with("music_") or file.begins_with("fest_") or file.begins_with("amb_")) and file.ends_with(".ogg") and not lens.has(file):
+			lens[file] = (load(Sfx.DIR + file) as AudioStream).get_length()
+	var all := 0.0
+	var beds := 0.0
+	for f: String in lens:
+		all += lens[f]
+		if f.begins_with("amb_"):
+			beds += lens[f]
+	if beds > Sfx.BEDS_LEN:
+		print("bad: the beds are %.0f s, more than is kept free for them" % beds)
+		bad += 1
+	var names: Array = lens.keys()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for dev: Array in [[0.0, false, "phone, memory unknown"], [4.0, false, "phone with 4 GB"], [8.0, false, "phone with 8 GB"], [0.0, true, "computer"]]:
+		var worst_day := 0
+		var worst_bed := 0
+		var least := 999
+		var most_s := 0.0
+		for trial in 40:
+			var sx := Sfx.new()
+			sx._is_web = true
+			sx.web_sample_budget = Sfx.web_budget(dev[0], dev[1])
+			var o := names.duplicate()
+			for k in range(o.size() - 1, 0, -1):     # shuffle
+				var j := rng.randi_range(0, k)
+				var tmp: String = o[k]
+				o[k] = o[j]
+				o[j] = tmp
+			if trial == 0:    # the worst: every festival before anything else
+				o.sort_custom(func(x: String, y: String) -> bool: return int(x.begins_with("fest_")) > int(y.begins_with("fest_")))
+			var day_s := 0
+			var bed_s := 0
+			var kept := 0
+			for f: String in o:
+				var fits := sx._fits(Sfx.DIR + f, lens[f])
+				if fits:
+					sx._sampled += lens[f]
+					kept += 1
+				elif f in Sfx.DAILY:
+					day_s += 1
+				elif f.begins_with("amb_"):
+					bed_s += 1
+			worst_day = maxi(worst_day, day_s)
+			worst_bed = maxi(worst_bed, bed_s)
+			least = mini(least, kept)
+			most_s = maxf(most_s, sx._sampled)
+			sx.free()
+		print("SOUND %s: of %d tracks and beds (%.0f s) at least %d kept decoded, at most %.0f s (%.0f MB); streamed at worst: %d of the day's music, %d beds" % [dev[2], names.size(), all, least, most_s, most_s * 0.35, worst_day, worst_bed])
+		if worst_day > 0 or worst_bed > 0:
+			print("bad: the day's music or a bed was pushed into a stream")
+			bad += 1
+		if dev[1] and least != names.size():
+			print("bad: a computer should keep everything")
+			bad += 1
+	print("SOUND all well" if bad == 0 else "SOUND %d wrong" % bad)
+
+## --check=school: the teacher gives the lesson only while children sit before them.
+static func check_school(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var bad := 0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	var sch: Game.Bld = g.find("sekolah")
+	if sch == null:
+		print("bad: no school in this town")
+		print("SCHOOL 1 wrong")
+		return
+	var lesson := ["teach", "talk", "clap", "point", "listen"]
+	Engine.time_scale = 4.0
+	var res := []
+	# the morning, when children come; then the afternoon, when they do not
+	for part: Array in [[0.1, 150.0], [0.44, 150.0]]:
+		g.sky.t = part[0]
+		g.sky.speed = 0.0
+		var t := 0.0
+		var skip := 110.0 if part[0] > 0.3 else 0.0   # the last pupils of the morning may sit a while yet
+		var taught := 0.0     # the teacher at the lesson, children there
+		var empty := 0.0      # the teacher at the lesson, nobody there
+		var other := 0.0      # the teacher at something else, nobody there
+		var idle := 0.0       # children there, the teacher not at the lesson
+		var most := 0
+		var run := 0.0
+		var worst := 0.0
+		while t < part[1] + skip:
+			var dt := await _frame(m)
+			t += dt
+			if t < skip:
+				continue
+			var n := g.agents.kith.pupils(sch)
+			most = maxi(most, n)
+			var teacher: Agents.Unit = null
+			for u in a.folk:
+				if u.work == sch and u.state == "work" and u.slot == 0 and u.beat != null:
+					teacher = u
+			if teacher == null:
+				continue
+			var at_it: bool = teacher.beat.need == "@pupil" and not teacher.walking
+			if at_it and n > 0:
+				taught += dt
+			elif at_it:
+				empty += dt
+				run += dt
+				worst = maxf(worst, run)
+			elif n > 0:
+				idle += dt
+			else:
+				other += dt
+			if not (at_it and n == 0):
+				run = 0.0
+		res.append([taught, empty, other, idle, most, worst])
+		print("SCHOOL t=%.2f: up to %d children at their mats; lesson with them %.0f s, lesson to nobody %.0f s (longest %.1f s), other work alone %.0f s, children waiting for the teacher %.0f s" % [part[0], most, taught, empty, worst, other, idle])
+	if res[0][4] == 0 or res[0][0] < 20.0:
+		print("bad: no lesson was held in the morning")
+		bad += 1
+	if res[0][5] > 4.0 or res[1][5] > 4.0:
+		print("bad: the teacher taught an empty room")
+		bad += 1
+	if res[1][2] < 60.0:
+		print("bad: the teacher found nothing else to do in the afternoon")
+		bad += 1
+	if lesson.is_empty():
+		bad += 1
+	Engine.time_scale = 1.0
+	print("SCHOOL all well" if bad == 0 else "SCHOOL %d wrong" % bad)
+
 ## --check=door: going home by the door of the house at nightfall, and out by it in the morning.
 static func check_door(m: Node) -> void:
 	var g: Game = m.game
