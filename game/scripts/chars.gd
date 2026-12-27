@@ -2245,6 +2245,7 @@ class Beast extends RefCounted:
 	var kind := ""
 	var head: MeshInstance3D
 	var tail: MeshInstance3D
+	var phase := 0.0   # integrated stride angle, independent of how long the world has run
 	var mv := 0.0      # smoothed speed
 	var last := -1.0
 
@@ -2473,12 +2474,23 @@ static func make_animal(kind: String) -> Node3D:
 static func pose_animal(n: Node3D, moving: float, t: float) -> void:
 	var bs: Beast = n.get_meta("beast")
 	var sp: Dictionary = ANIMALS[bs.kind]
-	var dt := clampf(t - bs.last, 0.0, 0.2) if bs.last >= 0.0 else 1.0
+	# Integrate cadence rather than multiplying the current speed by the
+	# entire clock. The exact exponential keeps the same gait at 30/60/120 Hz.
+	var base := 13.0 if bs.kind == "ayam" else 7.0
+	if bs.last < 0.0 or t < bs.last or t - bs.last > 0.5:
+		bs.mv = moving
+		bs.phase = fposmod(t * (base + minf(moving, 3.0) * 3.0), TAU)
+	else:
+		var dt := t - bs.last
+		var decay := exp(-7.0 * dt)
+		var speed := minf(moving, 3.0)
+		var distance := speed * dt + (minf(bs.mv, 3.0) - speed) * (1.0 - decay) / 7.0
+		bs.phase = fposmod(bs.phase + base * dt + 3.0 * distance, TAU)
+		bs.mv = lerpf(moving, bs.mv, decay)
 	bs.last = t
-	bs.mv = lerpf(bs.mv, moving, minf(1.0, dt * 7.0))
 	var go := minf(1.0, bs.mv * 1.4)
 	var gallop := smoothstep(1.3, 2.2, bs.mv) if bs.kind != "ayam" else 0.0
-	var ph := t * ((7.0 if bs.kind != "ayam" else 13.0) + minf(bs.mv, 3.0) * 3.0)
+	var ph := bs.phase
 	var legs := n.get_child_count() - 3
 	var hip: float = sp["legs"]
 	var step: float = float(sp["step"]) * (1.0 + gallop * 0.45)

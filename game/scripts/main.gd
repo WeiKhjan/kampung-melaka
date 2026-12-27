@@ -22,6 +22,13 @@ var _fps_from := 0       # speed check: when the present stretch began (usec)
 var _fps_at := 0         # the frame before this one
 var _fps_n := 0
 var _slow := 0           # slow stretches in a row
+var _auto_scale := 0
+var _under := 0.0
+var _healthy := 0.0
+var _scale_wait := 0.0
+var _retry := 12.0
+var _frame_cost := 0.0
+var _measure_speed := false
 
 func arg(name_: String, def := "") -> String:
 	for a in OS.get_cmdline_user_args():
@@ -34,6 +41,7 @@ func arg(name_: String, def := "") -> String:
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	Prefs.load_all()
+	_measure_speed = DisplayServer.get_name() != "headless" and arg("shot") == "" and arg("bench") == ""
 	Diag.note("start, %s, window %s" % [RenderingServer.get_video_adapter_name(), get_window().size])
 	if arg("lang") != "":
 		L.lang = int(arg("lang"))
@@ -320,11 +328,42 @@ func _follow_now() -> void:
 		rig._has_goal = false
 
 const SLOW_FPS := 24.0
+const RENDER_SCALES := [1.0, 0.92, 0.84]
+
+## Auto graphics only. Keep shadows, materials, post-processing and native UI.
+## Step down after sustained overruns, then probe upward less often after a
+## failed recovery. This setting belongs to the current session, never the save.
+func _scale_step(seconds: float, target: float) -> bool:
+	if seconds <= 0.0 or seconds > 0.25:
+		_under = 0.0
+		_healthy = 0.0
+		_frame_cost = 0.0
+		return false
+	var cost := minf(seconds * target, 2.0)
+	_frame_cost = cost if _frame_cost == 0.0 else lerpf(_frame_cost, cost, 1.0 - exp(-seconds * 3.0))
+	_scale_wait = maxf(0.0, _scale_wait - seconds)
+	if _scale_wait > 0.0:
+		return false
+	_under = _under + seconds if _frame_cost > 1.1 else 0.0
+	_healthy = _healthy + seconds if _frame_cost < 1.035 else 0.0
+	if _under > 1.8 and _auto_scale < RENDER_SCALES.size() - 1:
+		_auto_scale += 1
+	elif _healthy > _retry and _auto_scale > 0:
+		_auto_scale -= 1
+		_retry = minf(96.0, _retry * 2.0)
+	else:
+		if _auto_scale == 0 and _healthy > 30.0:
+			_retry = 12.0
+		return false
+	_scale_wait = 3.0
+	_healthy = 0.0
+	_under = 0.0
+	return true
 
 ## All through the game, since a kampung that ran well when it was small may not once it is a town: when two stretches of
 ## six seconds in a row run slowly on fine graphics, switch to the smooth setting. Never once the player has chosen for themselves.
 func _speed_check() -> void:
-	if Prefs.low or Prefs.by_hand or not playing or _bot or arg("shot") != "":
+	if not _measure_speed or Prefs.low or Prefs.by_hand or not playing or _bot:
 		_fps_from = 0
 		return
 	var now := Time.get_ticks_usec()   # real time: the game's own runs at 1x, 2x, 3x or not at all
@@ -335,6 +374,8 @@ func _speed_check() -> void:
 		_fps_n = 0
 		_slow = 0
 		return
+	if _scale_step(gap * 0.000001, Anim.wanted_fps()):
+		get_viewport().scaling_3d_scale = RENDER_SCALES[_auto_scale]
 	_fps_n += 1
 	var secs := (now - _fps_from) / 1000000.0
 	if secs < 6.0:
@@ -438,6 +479,12 @@ func go_home() -> void:
 
 func apply_quality() -> void:
 	var low := Prefs.low
+	_auto_scale = 0
+	_scale_wait = 3.0
+	_under = 0.0
+	_healthy = 0.0
+	_frame_cost = 0.0
+	_retry = 12.0
 	sky.sun.shadow_enabled = not low
 	sky.post_layer.visible = not low
 	fx.set_low(low)
