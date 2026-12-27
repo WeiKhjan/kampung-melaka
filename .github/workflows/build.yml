@@ -40,6 +40,12 @@ jobs:
           curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8799/test/log
           XDG_DATA_HOME="$(mktemp -d)" timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_saves.gd 2>&1 | tee saves.log
           grep -q 'Save checks finished with 0 failures' saves.log
+      - name: Every place has room to build, forest, tin and open sea
+        run: |
+          set -o pipefail
+          timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_places.gd 2>&1 | tee places.log | tail -20
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' places.log; then exit 1; fi
+          grep -q 'Place checks finished with 0 failures' places.log
       - name: Far banks are reached by boat
         run: |
           set -o pipefail

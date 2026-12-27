@@ -118,6 +118,7 @@ func _process(dt: float) -> void:
 	var mist_light := sky.env.fog_light_color.lerp(lit, 0.65).lightened(0.16 * day)
 	_mist.set_shader_parameter("tint", Vector3(mist_light.r, mist_light.g, mist_light.b))
 	var mist := maxf(sky.dawn * (0.61 - 0.33 * sky.rain_strength), wet * 0.21)
+	mist = maxf(mist, float(Terrain.site().get("mist", 0.0)) * (0.7 + 0.12 * sin(sky.t * TAU * 3.0)))   # (the highlands: at every hour)
 	_mist.set_shader_parameter("amount", mist * lerpf(0.55, 1.0, smoothstep(3.0, 11.0, rig.zoom)))
 	_banks.visible = mist > 0.004
 	var light := (0.21 * sky.dawn + 0.13 * sky.gold + 0.18 * sky.noon) * (1.0 - sky.overcast)
@@ -501,6 +502,15 @@ func _make_mist() -> void:
 			var x := Terrain.river_x(z)
 			at.append(Vector3(x + _rng.randf_range(-0.8, 0.8), 0.35, z))
 			sz.append(_rng.randf_range(0.8, 1.4))
+	if Terrain.site().has("mist"):   # banks of it over the whole valley and on the hills
+		for z in range(2, int(Terrain.SEA_Z), 3):
+			for x in range(2, Terrain.N - 1, 3):
+				if _rng.randf() < 0.3:
+					continue
+				var px := x + _rng.randf_range(-1.2, 1.2)
+				var pz := z + _rng.randf_range(-1.2, 1.2)
+				at.append(Vector3(px, maxf(0.0, game.terrain.height(px, pz)) + _rng.randf_range(0.5, 1.5), pz))
+				sz.append(_rng.randf_range(1.5, 2.5))
 	for k in int(Terrain.N / 2.25):   # and along the shore
 		at.append(Vector3(1.5 + k * 2.2, 0.3, Terrain.SEA_Z + _rng.randf_range(-0.4, 1.6)))
 		sz.append(_rng.randf_range(0.9, 1.6))
