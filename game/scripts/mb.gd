@@ -34,6 +34,7 @@ class Buf:
 var solid := Buf.new()
 var leaf := Buf.new()
 var base := Transform3D.IDENTITY
+var _walls: Array = []   # large upright boxes of this mesh, see _join
 var sway := 0.0  # 0..1 wind sway baked into vertex alpha for following primitives
 
 static var mat_solid: ShaderMaterial
@@ -68,97 +69,271 @@ func reset() -> MB:
 func _buf(mat: float) -> Buf:
 	return leaf if mat >= LEAF else solid
 
+# ---------- softness ----------
+# Nothing in the diorama has a knife edge. Three means, cheapest first:
+#  - UV2.y tells the shader how large a flat face is (see edge_code), and it rolls the light over the rim: no triangles;
+#  - boxes and drums thick enough for their outline to show get a real bevel;
+#  - round things get as many sides as their size needs (many), and coarse profiles a point in between (see _curved).
+
+const BEVEL_FROM := 0.034   # boxes thinner than this keep their outline, only the light is rounded
+const BEVEL_MAX := 0.022
+const EDGE_NONE := 2047     # no rim along this axis
+
+static var _rings := {}     # sides -> unit circle, closed
+
+static func ring(seg: int) -> PackedVector2Array:
+	if not _rings.has(seg):
+		var r := PackedVector2Array()
+		for s in seg + 1:
+			var a := TAU * (s % seg) / seg
+			r.append(Vector2(cos(a), sin(a)))
+		_rings[seg] = r
+	return _rings[seg]
+
+## What the shader needs to round the rim of a flat face: kind 1 = rectangle a x b, 2 = strip with rims at v = 0 and v = b,
+## 3 = disc of radius a. Stored below zero, so that glaze keeps the positive side (blue-and-white painting) for itself.
+static func edge_code(kind: int, a: float, b: float) -> float:
+	var qa := int(sqrt(a / 8.0) * 2047.0 + 0.5) if a < 7.9 else EDGE_NONE
+	var qb := int(sqrt(b / 8.0) * 2047.0 + 0.5) if b < 7.9 else EDGE_NONE
+	return -float((kind * 2048 + qa) * 2048 + qb)
+const EDGE_FLAT := -float((1 * 2048 + EDGE_NONE) * 2048 + EDGE_NONE)   # a flat face whose rims are bevelled already
+
+## Sides of something round: at least what its radius needs to look round at the closest zoom. Three and four sides
+## are meant (stakes, spires); so are the big six- and eight-sided plinths and tiled pagoda roofs (see cyl and lathe).
+func many(r: float, seg: int) -> int:
+	if seg < 5 or Props.lean > 1:   # (the plants of the far view stay as simple as they were)
+		return seg
+	r *= base.basis.y.length()
+	if r < 0.014:
+		return seg
+	return maxi(seg, 7 if r < 0.024 else (8 if r < 0.04 else (10 if r < 0.07 else (12 if r < 0.11 else (16 if r < 0.2 else 22)))))
+
+## A coarse outline with one more point between each two, on a smooth curve through them all. Corners of more than about
+## a radian are meant and stay, and so does whatever runs straight.
+static func _curved(p: PackedVector3Array, least: float) -> PackedVector3Array:
+	var n := p.size()
+	if n < 3 or n > 9 or Props.lean > 1:
+		return p
+	var bends := PackedFloat32Array()
+	bends.resize(n)
+	var any := false
+	for k in range(1, n - 1):
+		var u := p[k] - p[k - 1]
+		var v := p[k + 1] - p[k]
+		if u.length_squared() < 1e-9 or v.length_squared() < 1e-9:
+			return p
+		bends[k] = u.angle_to(v)
+		if bends[k] > 0.16 and bends[k] < 1.05 and maxf(u.length(), v.length()) > least:
+			any = true
+	if not any:
+		return p
+	var out := PackedVector3Array()
+	for k in n - 1:
+		var a := p[k]
+		var b := p[k + 1]
+		var ln := a.distance_to(b)
+		var ta := b - a
+		var tb := b - a
+		if k > 0 and bends[k] < 1.05:
+			ta = ((b - a) / ln + (a - p[k - 1]).normalized()).normalized() * ln
+		if k < n - 2 and bends[k + 1] < 1.05:
+			tb = ((b - a) / ln + (p[k + 2] - b).normalized()).normalized() * ln
+		out.append(a)
+		out.append((a + b) * 0.5 + (ta - tb) * 0.125)
+	out.append(p[n - 1])
+	return out
+
 func _xf(pos: Vector3, rot: Vector3) -> Transform3D:
 	if rot == Vector3.ZERO:
 		return base * Transform3D(Basis.IDENTITY, pos)
 	return base * Transform3D(Basis.from_euler(rot), pos)
 
-## Box anchored at its bottom centre.
+## Box anchored at its bottom centre. Its edges are bevelled where it is thick enough, and shaded round where it is not.
 func box(w: float, h: float, d: float, x: float, y: float, z: float, col: Color, mat := COL, rot := Vector3.ZERO, shade := 0.22) -> MB:
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var hw := w * 0.5
 	var hd := d * 0.5
-	var dark := Color(col.r * (1.0 - shade), col.g * (1.0 - shade), col.b * (1.0 - shade), 1.0 - sway)
+	var k := 1.0 - shade
+	var dark := Color(col.r * k, col.g * k, col.b * k, 1.0 - sway)
 	var lite := Color(col.r, col.g, col.b, 1.0 - sway)
-	var m2 := Vector2(mat, 0)
-	# faces: +x, -x, +z, -z, +y, -y
-	var faces := [
-		[Vector3(1, 0, 0), Vector3(hw, 0, hd), Vector3(hw, 0, -hd), d],
-		[Vector3(-1, 0, 0), Vector3(-hw, 0, -hd), Vector3(-hw, 0, hd), d],
-		[Vector3(0, 0, 1), Vector3(-hw, 0, hd), Vector3(hw, 0, hd), w],
-		[Vector3(0, 0, -1), Vector3(hw, 0, -hd), Vector3(-hw, 0, -hd), w],
-	]
-	for f in faces:
-		var nn: Vector3 = (t.basis * (f[0] as Vector3)).normalized()
-		var p0: Vector3 = f[1]
-		var p1: Vector3 = f[2]
-		var ln: float = f[3]
+	var thin := minf(w, minf(h, d))
+	var c := minf(thin * 0.24, BEVEL_MAX) if thin * base.basis.y.length() >= BEVEL_FROM and mat < LEAF else 0.0
+	# Planks are 1/7 wide. On bevelled timber a whole number of them is fitted between the bevels, or a seam would run
+	# as a dark line beside the rounded edge. (v0..v1: the pattern across the top, vh: up the sides)
+	var v0 := c
+	var v1 := d - c
+	var vh := h - c
+	if c > 0.0 and mat == WOOD:
+		v0 = 0.016
+		v1 = maxf(1.0, roundf(d * 7.0)) / 7.0 - 0.016
+		vh = maxf(1.0, roundf(h * 7.0)) / 7.0 - 0.016
+	# Walls carry something flush on top (a gable, an upper floor, a roof): only their corners are rounded, or a joint would show.
+	var ct := 0.0 if h >= 0.3 and maxf(w, d) >= 0.6 else c
+	if ct == 0.0:
+		vh = h
+	var nx := (t.basis.x).normalized()
+	var ny := (t.basis.y).normalized()
+	var nz := (t.basis.z).normalized()
+	# sides, each beginning at the corner where the one before it ended: +z, +x, -z, -x
+	for f in 4:
+		var alongx := f % 2 == 0
+		var sg := 1.0 if f < 2 else -1.0
+		var ln := w if alongx else d
+		var o := Vector3(0, 0, hd * sg) if alongx else Vector3(hw * sg, 0, 0)   # out to the face
+		var e := Vector3(sg, 0, 0) if alongx else Vector3(0, 0, -sg)           # along it
+		var nn := nz * sg if alongx else nx * sg
+		var hl := ln * 0.5 - c
 		var i0 := b.v.size()
-		b.v.append(t * p0); b.v.append(t * p1)
-		b.v.append(t * (p1 + Vector3(0, h, 0))); b.v.append(t * (p0 + Vector3(0, h, 0)))
+		var p0 := o - e * hl
+		var p1 := o + e * hl
+		var up := Vector3(0, h - ct, 0)
+		var m2 := Vector2(mat, EDGE_FLAT if c > 0.0 else (edge_code(1, ln, h) if mat < LEAF else 0.0))
+		b.v.append(t * p0); b.v.append(t * p1); b.v.append(t * (p1 + up)); b.v.append(t * (p0 + up))
 		b.n.append(nn); b.n.append(nn); b.n.append(nn); b.n.append(nn)
 		b.c.append(dark); b.c.append(dark); b.c.append(lite); b.c.append(lite)
-		b.uv.append(Vector2(0, 0)); b.uv.append(Vector2(ln, 0)); b.uv.append(Vector2(ln, h)); b.uv.append(Vector2(0, h))
+		b.uv.append(Vector2(c, 0)); b.uv.append(Vector2(ln - c, 0)); b.uv.append(Vector2(ln - c, vh)); b.uv.append(Vector2(c, vh))
 		b.uv2.append(m2); b.uv2.append(m2); b.uv2.append(m2); b.uv2.append(m2)
 		b.idx.append(i0); b.idx.append(i0 + 2); b.idx.append(i0 + 1); b.idx.append(i0); b.idx.append(i0 + 3); b.idx.append(i0 + 2)
+		if c > 0.0:
+			# this side's bevels: towards the next side, towards the top, and the corner where the three meet
+			var back := o * (1.0 - c / (hd if alongx else hw))
+			var n2 := nx * sg if alongx else nz * -sg
+			var q1 := back + e * ln * 0.5
+			var hi := Vector3(0, h, 0)
+			var in_ := back if ct > 0.0 else o
+			b.v.append(t * q1); b.v.append(t * (q1 + up)); b.v.append(t * (in_ - e * hl + hi)); b.v.append(t * (in_ + e * hl + hi))
+			b.n.append(n2); b.n.append(n2); b.n.append(ny); b.n.append(ny)
+			b.c.append(dark); b.c.append(lite); b.c.append(lite); b.c.append(lite)
+			b.uv.append(Vector2(ln, 0)); b.uv.append(Vector2(ln, vh)); b.uv.append(Vector2(c, vh + 0.004)); b.uv.append(Vector2(ln - c, vh + 0.004))
+			b.uv2.append(m2); b.uv2.append(m2); b.uv2.append(m2); b.uv2.append(m2)
+			b.idx.append(i0 + 1); b.idx.append(i0 + 5); b.idx.append(i0 + 4); b.idx.append(i0 + 1); b.idx.append(i0 + 2); b.idx.append(i0 + 5)
+			if ct == 0.0:
+				continue
+			b.idx.append(i0 + 3); b.idx.append(i0 + 7); b.idx.append(i0 + 2); b.idx.append(i0 + 3); b.idx.append(i0 + 6); b.idx.append(i0 + 7)
+			b.idx.append(i0 + 2); b.idx.append(i0 + 7); b.idx.append(i0 + 5)
+	if h >= 0.25 and maxf(w, d) >= 0.25 and mat < LEAF:
+		_walls.append([b.v.size() - 32 if c > 0.0 else -1, t, Vector3(hw, h, hd), c, t.affine_inverse()])
 	# top
-	var nt := (t.basis * Vector3.UP).normalized()
+	var mt := Vector2(mat, EDGE_FLAT if c > 0.0 else (edge_code(1, w, d) if mat < LEAF else 0.0))
 	var j0 := b.v.size()
-	b.v.append(t * Vector3(-hw, h, hd)); b.v.append(t * Vector3(hw, h, hd)); b.v.append(t * Vector3(hw, h, -hd)); b.v.append(t * Vector3(-hw, h, -hd))
-	b.uv.append(Vector2(0, 0)); b.uv.append(Vector2(w, 0)); b.uv.append(Vector2(w, d)); b.uv.append(Vector2(0, d))
-	for k in 4:
-		b.n.append(nt); b.c.append(lite); b.uv2.append(m2)
+	var tw := hw - c
+	var td := hd - c
+	b.v.append(t * Vector3(-tw, h, td)); b.v.append(t * Vector3(tw, h, td)); b.v.append(t * Vector3(tw, h, -td)); b.v.append(t * Vector3(-tw, h, -td))
+	b.uv.append(Vector2(c, v0)); b.uv.append(Vector2(w - c, v0)); b.uv.append(Vector2(w - c, v1)); b.uv.append(Vector2(c, v1))
+	for q in 4:
+		b.n.append(ny); b.c.append(lite); b.uv2.append(mt)
 	b.idx.append(j0); b.idx.append(j0 + 2); b.idx.append(j0 + 1); b.idx.append(j0); b.idx.append(j0 + 3); b.idx.append(j0 + 2)
 	# bottom (only matters for things seen from below, e.g. floors on stilts)
-	var nb := -nt
 	j0 = b.v.size()
-	b.v.append(t * Vector3(-hw, 0, -hd)); b.v.append(t * Vector3(hw, 0, -hd)); b.v.append(t * Vector3(hw, 0, hd)); b.v.append(t * Vector3(-hw, 0, hd))
-	for k in 4:
-		b.n.append(nb); b.c.append(dark); b.uv2.append(m2); b.uv.append(Vector2.ZERO)
+	var mb := Vector2(mat, 0)
+	b.v.append(t * Vector3(-tw, 0, -td)); b.v.append(t * Vector3(tw, 0, -td)); b.v.append(t * Vector3(tw, 0, td)); b.v.append(t * Vector3(-tw, 0, td))
+	for q in 4:
+		b.n.append(-ny); b.c.append(dark); b.uv2.append(mb); b.uv.append(Vector2.ZERO)
 	b.idx.append(j0); b.idx.append(j0 + 2); b.idx.append(j0 + 1); b.idx.append(j0); b.idx.append(j0 + 3); b.idx.append(j0 + 2)
 	return self
 
-## Cylinder / cone anchored at its bottom centre (rt = top radius, rb = bottom radius).
+## Cylinder / cone anchored at its bottom centre (rt = top radius, rb = bottom radius). Thick ones have a rounded rim.
 func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Color, mat := COL, seg := 8, rot := Vector3.ZERO, shade := 0.22) -> MB:
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
-	var dark := Color(col.r * (1.0 - shade), col.g * (1.0 - shade), col.b * (1.0 - shade), 1.0 - sway)
+	var rm := maxf(rt, rb)
+	if mat < LEAF and not (mat == TILE and seg < 9) and not (seg == 6 and rm >= 0.16) and not (seg == 8 and rm >= 0.3):
+		seg = many(rm, seg)
+	var k := 1.0 - shade
+	var dark := Color(col.r * k, col.g * k, col.b * k, 1.0 - sway)
 	var lite := Color(col.r, col.g, col.b, 1.0 - sway)
 	var m2 := Vector2(mat, 0)
 	var i0 := b.v.size()
 	var slope := (rb - rt) / maxf(h, 0.0001)
-	var circ := TAU * maxf(rt, rb)
+	var circ := TAU * rm
+	var un := ring(seg)
+	var c := minf(minf(rt * 0.22, h * 0.3), 0.016) if rt >= 0.028 and seg > 6 and mat < LEAF else 0.0
+	var rs := rt + slope * c   # where the side ends and the rim begins
 	for s in seg + 1:
-		var a := TAU * s / seg
-		var ca := cos(a)
-		var sa := sin(a)
+		var ca := un[s].x
+		var sa := un[s].y
 		var nn := (t.basis * Vector3(ca, slope, sa)).normalized()
-		b.v.append(t * Vector3(ca * rb, 0, sa * rb)); b.v.append(t * Vector3(ca * rt, h, sa * rt))
+		b.v.append(t * Vector3(ca * rb, 0, sa * rb)); b.v.append(t * Vector3(ca * rs, h - c, sa * rs))
 		b.n.append(nn); b.n.append(nn)
 		b.c.append(dark); b.c.append(lite)
 		var u := circ * s / seg
-		b.uv.append(Vector2(u, 0)); b.uv.append(Vector2(u, h))
+		b.uv.append(Vector2(u, 0)); b.uv.append(Vector2(u, h - c))
 		b.uv2.append(m2); b.uv2.append(m2)
 	for s in seg:
 		var a0 := i0 + s * 2
 		b.idx.append(a0); b.idx.append(a0 + 3); b.idx.append(a0 + 1); b.idx.append(a0); b.idx.append(a0 + 2); b.idx.append(a0 + 3)
 	if rt > 0.004:
-		var nt := (t.basis * Vector3.UP).normalized()
-		var c0 := b.v.size()
-		b.v.append(t * Vector3(0, h, 0)); b.n.append(nt); b.c.append(lite); b.uv.append(Vector2.ZERO); b.uv2.append(m2)
-		for s in seg + 1:
-			var a := TAU * s / seg
-			b.v.append(t * Vector3(cos(a) * rt, h, sin(a) * rt)); b.n.append(nt); b.c.append(lite); b.uv.append(Vector2(cos(a) * rt, sin(a) * rt)); b.uv2.append(m2)
-		for s in seg:
-			b.idx.append(c0); b.idx.append(c0 + 1 + s); b.idx.append(c0 + 2 + s)
+		var nt := t.basis.y.normalized()
+		var rc := rt - c
+		if c > 0.0:
+			var e0 := b.v.size()
+			for s in seg + 1:
+				b.v.append(t * Vector3(un[s].x * rc, h, un[s].y * rc)); b.n.append(nt); b.c.append(lite)
+				b.uv.append(Vector2(circ * s / seg, h)); b.uv2.append(m2)
+			for s in seg:
+				var a0 := i0 + s * 2 + 1
+				b.idx.append(a0); b.idx.append(e0 + s + 1); b.idx.append(e0 + s); b.idx.append(a0); b.idx.append(a0 + 2); b.idx.append(e0 + s + 1)
+		_cap(b, t, un, rc, h, nt, lite, Vector2(mat, edge_code(3, rt, 0.0) if c == 0.0 and mat < LEAF else 0.0))
 	return self
+
+## Walls are often put together from several boxes standing flush: where one goes on in the plane of another, the bevel
+## between them is taken back, so that they read as one surface.
+func _join() -> void:
+	for wa: Array in _walls:
+		if int(wa[0]) < 0:
+			continue
+		var c: float = wa[3]
+		var t: Transform3D = wa[1]
+		var e: Vector3 = wa[2]
+		var near := c * 0.4
+		for f in 4:   # the corner between side f and the next: +z+x, +x-z, -z-x, -x+z
+			var sx := 1.0 if f < 2 else -1.0
+			var sz := 1.0 if f == 0 or f == 3 else -1.0
+			var y := e.y * 0.5
+			var a := t * Vector3(sx * (e.x + near), y, sz * (e.z - near))   # just past the corner along x, and along z
+			var b := t * Vector3(sx * (e.x - near), y, sz * (e.z + near))
+			var met := false
+			for wb: Array in _walls:
+				if is_same(wa, wb):
+					continue
+				var h: Vector3 = wb[2]
+				var inv: Transform3D = wb[4]
+				var p := inv * a
+				var q := inv * b
+				if (absf(p.x) < h.x and absf(p.z) < h.z and p.y > 0.0 and p.y < h.y) or (absf(q.x) < h.x and absf(q.z) < h.z and q.y > 0.0 and q.y < h.y):
+					met = true
+					break
+			if not met:
+				continue
+			var i := int(wa[0]) + f * 8
+			var j := int(wa[0]) + ((f + 1) % 4) * 8
+			var foot := t * Vector3(sx * e.x, 0, sz * e.z)
+			if solid.v.size() <= maxi(i, j) + 5 or absf(solid.v[i + 1].distance_to(foot) - c * t.basis.y.length()) > 0.002:
+				continue   # (the caller has moved it since)
+			var up := solid.v[i + 2] - solid.v[i + 1]
+			for k: int in [i + 1, i + 4, j]:
+				solid.v[k] = foot
+			for k: int in [i + 2, i + 5, j + 3]:
+				solid.v[k] = foot + up
+
+func _cap(b: Buf, t: Transform3D, un: PackedVector2Array, r: float, h: float, nn: Vector3, col: Color, m2: Vector2) -> void:
+	var c0 := b.v.size()
+	b.v.append(t * Vector3(0, h, 0)); b.n.append(nn); b.c.append(col); b.uv.append(Vector2.ZERO); b.uv2.append(m2)
+	for q in un:
+		b.v.append(t * Vector3(q.x * r, h, q.y * r)); b.n.append(nn); b.c.append(col); b.uv.append(q * r); b.uv2.append(m2)
+	for s in un.size() - 1:
+		b.idx.append(c0); b.idx.append(c0 + 1 + s); b.idx.append(c0 + 2 + s)
 
 ## Ellipsoid centred at (x,y,z). rough > 0 displaces vertices for rocks and foliage clumps.
 func sph(r: float, x: float, y: float, z: float, col: Color, mat := COL, sc := Vector3.ONE, seg := 10, rings := 6, rough := 0.0, seed_ := 0, shade := 0.3) -> MB:
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), Vector3.ZERO)
 	var m2 := Vector2(mat, 0)
+	if rough == 0.0 and mat < LEAF:
+		var fine := many(r * maxf(sc.x, sc.z), seg)
+		rings = maxi(rings, mini(fine * 5 / 8, rings + 4))
+		seg = fine
 	var i0 := b.v.size()
 	for ri in rings + 1:
 		var ph := PI * ri / rings
@@ -268,7 +443,11 @@ func hip(w: float, h: float, d: float, x: float, y: float, z: float, col: Color,
 func frond(length: float, wid: float, droop: float, x: float, y: float, z: float, ry: float, tilt: float, col: Color, tip := Color(-1, 0, 0), paddle := false, fold := 0.5) -> MB:
 	var b := leaf
 	var t := base * Transform3D(Basis.from_euler(Vector3(-tilt, ry, 0)), Vector3(x, y, z))
-	var seg := 4
+	# broad leaves (banana, taro) are arched across in a soft curve; narrow ones keep the plain fold
+	var broad := paddle and Props.lean < 2 and wid * base.basis.y.length() >= 0.09
+	var seg := 6 if broad else 4
+	var across: Array = [-0.5, -0.27, 0.0, 0.27, 0.5] if broad else [-0.5, 0.0, 0.5]
+	var row := across.size()
 	var m2 := Vector2(LEAF, 0)
 	var i0 := b.v.size()
 	var tipc := col if tip.r < 0.0 else tip
@@ -278,16 +457,17 @@ func frond(length: float, wid: float, droop: float, x: float, y: float, z: float
 		var yy := -droop * tt * tt * length
 		var cc := col.lerp(tipc, tt)
 		cc.a = 1.0 - (sway * tt)
-		for px: float in [-0.5, 0.0, 0.5]:
-			var p := Vector3(px * wid * taper, yy - absf(px) * wid * taper * fold, tt * length)
+		for px: float in across:
+			var arch := 2.0 * px * px if broad else absf(px)
+			var p := Vector3(px * wid * taper, yy - arch * wid * taper * fold, tt * length)
 			b.v.append(t * p)
 			b.n.append((t.basis * Vector3(px * 0.6, 1.0, -droop * tt)).normalized())
 			b.c.append(Color(cc.r * (1.0 - absf(px) * 0.25), cc.g * (1.0 - absf(px) * 0.25), cc.b * (1.0 - absf(px) * 0.25), cc.a))
 			b.uv.append(Vector2(px, tt)); b.uv2.append(m2)
 	for s in seg:
-		for k in 2:
-			var a0 := i0 + s * 3 + k
-			b.idx.append(a0); b.idx.append(a0 + 3); b.idx.append(a0 + 1); b.idx.append(a0 + 1); b.idx.append(a0 + 3); b.idx.append(a0 + 4)
+		for k in row - 1:
+			var a0 := i0 + s * row + k
+			b.idx.append(a0); b.idx.append(a0 + row); b.idx.append(a0 + 1); b.idx.append(a0 + 1); b.idx.append(a0 + row); b.idx.append(a0 + row + 1)
 	return self
 
 ## Flat quad on the ground plane (decals, paths), facing up.
@@ -326,13 +506,25 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var m2 := Vector2(mat, 0)
+	var rmax := 0.0
+	for p in profile:
+		rmax = maxf(rmax, p.x)
+	if mat < LEAF and not (mat == TILE and seg < 9):
+		seg = many(rmax, seg)
+		if rmax > 0.03:
+			var flat := PackedVector3Array()
+			for p in profile:
+				flat.append(Vector3(p.x, p.y, 0))
+			flat = _curved(flat, 0.03)
+			if flat.size() > profile.size():
+				profile = PackedVector2Array()
+				for p in flat:
+					profile.append(Vector2(maxf(p.x, 0.0), p.y))
 	var n := profile.size()
 	var i0 := b.v.size()
 	var y0 := profile[0].y
 	var y1 := profile[n - 1].y
-	var rmax := 0.0
-	for p in profile:
-		rmax = maxf(rmax, p.x)
+	var un := ring(seg)
 	var run := 0.0
 	for k in n:
 		var p := profile[k]
@@ -344,9 +536,8 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 		var f := clampf((p.y - y0) / (y1 - y0), 0.0, 1.0) if y1 != y0 else 1.0
 		var cc := _shaded(col, 1.0 - shade * (1.0 - f))
 		for s in seg + 1:
-			var a := TAU * s / seg
-			b.v.append(t * Vector3(cos(a) * p.x, p.y, sin(a) * p.x))
-			b.n.append((t.basis * Vector3(cos(a) * nr.x, nr.y, sin(a) * nr.x)).normalized())
+			b.v.append(t * Vector3(un[s].x * p.x, p.y, un[s].y * p.x))
+			b.n.append((t.basis * Vector3(un[s].x * nr.x, nr.y, un[s].y * nr.x)).normalized())
 			b.c.append(cc)
 			b.uv.append(Vector2(TAU * rmax * s / seg, run)); b.uv2.append(m2)
 	var w := seg + 1
@@ -357,15 +548,7 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 			_face(b, a0, a0 + w, a0 + w + 1)
 	var rt := profile[n - 1].x
 	if rt > 0.004:
-		var nt := (t.basis * Vector3.UP).normalized()
-		var c0 := b.v.size()
-		var lite := _shaded(col, 1.0)
-		b.v.append(t * Vector3(0, y1, 0)); b.n.append(nt); b.c.append(lite); b.uv.append(Vector2.ZERO); b.uv2.append(m2)
-		for s in seg + 1:
-			var a := TAU * s / seg
-			b.v.append(t * Vector3(cos(a) * rt, y1, sin(a) * rt)); b.n.append(nt); b.c.append(lite); b.uv.append(Vector2(cos(a) * rt, sin(a) * rt)); b.uv2.append(m2)
-		for s in seg:
-			_face(b, c0, c0 + 1 + s, c0 + 2 + s)
+		_cap(b, t, un, rt, y1, t.basis.y.normalized(), _shaded(col, 1.0), Vector2(mat, edge_code(3, rt, 0.0) if mat < LEAF else 0.0))
 	return self
 
 ## Round bar swept along a list of points: ropes, railings, branches, curved beams, tusks.
@@ -373,9 +556,14 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, r1 := -1.0, shade := 0.2, caps := true) -> MB:
 	var b := _buf(mat)
 	var m2 := Vector2(mat, 0)
+	if mat < LEAF:
+		seg = many(maxf(r0, r1), seg)
+		if seg > 3 and maxf(r0, r1) > 0.006:
+			pts = _curved(pts, 0.05)
 	var n := pts.size()
 	if n < 2:
 		return self
+	var un := ring(seg)
 	var i0 := b.v.size()
 	var run := 0.0
 	var dirs: Array[Vector3] = []
@@ -389,8 +577,7 @@ func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, 
 		if k > 0:
 			run += pts[k].distance_to(pts[k - 1])
 		for s in seg + 1:
-			var a := TAU * s / seg
-			var o := u * cos(a) + v * sin(a)
+			var o := u * un[s].x + v * un[s].y
 			b.v.append(base * (pts[k] + o * r))
 			b.n.append((base.basis * o).normalized())
 			b.c.append(_shaded(col, 1.0 - shade * (0.5 - o.y * 0.5)))
@@ -418,6 +605,9 @@ func torus(big_r: float, r: float, x: float, y: float, z: float, col: Color, mat
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var m2 := Vector2(mat, 0)
+	if mat < LEAF and seg > 5:
+		seg = maxi(seg, int(many(big_r, seg) * arc / TAU))
+		sides = many(r, sides)
 	var i0 := b.v.size()
 	for k in seg + 1:
 		var a := arc * k / seg
@@ -438,11 +628,11 @@ func torus(big_r: float, r: float, x: float, y: float, z: float, col: Color, mat
 	return self
 
 ## Convex outline of (x, y) points extruded along z by depth, centred on z: gable walls, pediments,
-## wedges, ramps, shaped boards, boat ribs. The outline may be given in either direction.
+## wedges, ramps, shaped boards, boat ribs. The outline may be given in either direction. Thick boards have a bevelled
+## outline; where the outline is a curve drawn with a few points, the light runs smoothly round it.
 func extrude(outline: PackedVector2Array, depth: float, x: float, y: float, z: float, col: Color, mat := COL, rot := Vector3.ZERO, shade := 0.22) -> MB:
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
-	var m2 := Vector2(mat, 0)
 	var n := outline.size()
 	var lo := outline[0]
 	var hi := outline[0]
@@ -451,33 +641,81 @@ func extrude(outline: PackedVector2Array, depth: float, x: float, y: float, z: f
 		lo = lo.min(p); hi = hi.max(p); mid += p / n
 	var hz := depth * 0.5
 	var span := maxf(hi.y - lo.y, 0.0001)
+	# which way each side faces
+	var out: Array[Vector2] = []
+	var least := INF
+	for k in n:
+		var e := outline[(k + 1) % n] - outline[k]
+		var o := Vector2(e.y, -e.x).normalized()
+		if o.dot((outline[k] + outline[(k + 1) % n]) * 0.5 - mid) < 0.0:
+			o = -o
+		out.append(o)
+		least = minf(least, e.length())
+	var c := minf(minf(depth * 0.24, minf(hi.x - lo.x, span) * 0.2), minf(least * 0.4, 0.018)) if depth >= 0.03 and mat < LEAF else 0.0
+	if c < 0.004:
+		c = 0.0
+	var inner := outline.duplicate()
+	if c > 0.0:
+		var wide := hi.x - lo.x >= 0.6   # a gable stands flush on its wall: no bevel along its foot
+		for k in n:
+			var oa := out[(k + n - 1) % n]
+			var ob := out[k]
+			if wide and (oa.y < -0.99) != (ob.y < -0.99) and outline[k].y < lo.y + 0.001:
+				var other := ob if oa.y < -0.99 else oa
+				inner[k] = outline[k] - Vector2(signf(other.x) * c, 0)
+				continue
+			var m := oa + ob
+			inner[k] = outline[k] - (m / maxf(m.length_squared() * 0.5, 0.35)) * c
+	var flat := Vector2(mat, EDGE_FLAT if mat < LEAF else 0.0)
 	for sgn: float in [1.0, -1.0]:
 		var nn := (t.basis * Vector3(0, 0, sgn)).normalized()
 		var c0 := b.v.size()
-		for p in outline:
+		for p in inner:
 			b.v.append(t * Vector3(p.x, p.y, hz * sgn)); b.n.append(nn)
 			b.c.append(_shaded(col, 1.0 - shade * (1.0 - (p.y - lo.y) / span)))
-			b.uv.append(p - lo); b.uv2.append(m2)
+			b.uv.append(p - lo); b.uv2.append(flat)
 		for k in range(1, n - 1):
 			_face(b, c0, c0 + k, c0 + k + 1)
 	var run := 0.0
+	var side := Vector2(mat, (EDGE_FLAT if c > 0.0 else edge_code(2, 8.0, depth)) if mat < LEAF else 0.0)
 	for k in n:
 		var p0 := outline[k]
 		var p1 := outline[(k + 1) % n]
-		var e := p1 - p0
-		var o := Vector2(e.y, -e.x).normalized()
-		if o.dot((p0 + p1) * 0.5 - mid) < 0.0:
-			o = -o
-		var nn := (t.basis * Vector3(o.x, o.y, 0)).normalized()
+		var ln := (p1 - p0).length()
+		var o := out[k]
+		var o0 := out[(k + n - 1) % n]
+		var o1 := out[(k + 1) % n]
+		o0 = (o + o0).normalized() if o.dot(o0) > 0.8 else o   # part of a curve: no crease
+		o1 = (o + o1).normalized() if o.dot(o1) > 0.8 else o
+		var n0 := (t.basis * Vector3(o0.x, o0.y, 0)).normalized()
+		var n1 := (t.basis * Vector3(o1.x, o1.y, 0)).normalized()
 		var c0 := b.v.size()
-		var ln := e.length()
-		for q: Array in [[p0, hz, run], [p1, hz, run + ln], [p1, -hz, run + ln], [p0, -hz, run]]:
-			var pp: Vector2 = q[0]
-			b.v.append(t * Vector3(pp.x, pp.y, q[1])); b.n.append(nn)
-			b.c.append(_shaded(col, 1.0 - shade * (1.0 - (pp.y - lo.y) / span)))
-			b.uv.append(Vector2(q[2], float(q[1]) + hz)); b.uv2.append(m2)
+		var s0 := _shaded(col, 1.0 - shade * (1.0 - (p0.y - lo.y) / span))
+		var s1 := _shaded(col, 1.0 - shade * (1.0 - (p1.y - lo.y) / span))
+		var zz := hz - c
+		b.v.append(t * Vector3(p0.x, p0.y, zz)); b.v.append(t * Vector3(p1.x, p1.y, zz)); b.v.append(t * Vector3(p1.x, p1.y, -zz)); b.v.append(t * Vector3(p0.x, p0.y, -zz))
+		b.n.append(n0); b.n.append(n1); b.n.append(n1); b.n.append(n0)
+		b.c.append(s0); b.c.append(s1); b.c.append(s1); b.c.append(s0)
+		b.uv.append(Vector2(run, depth - c)); b.uv.append(Vector2(run + ln, depth - c)); b.uv.append(Vector2(run + ln, c)); b.uv.append(Vector2(run, c))
+		for q in 4:
+			b.uv2.append(side)
 		_face(b, c0, c0 + 1, c0 + 2)
 		_face(b, c0, c0 + 2, c0 + 3)
+		if c > 0.0:
+			var i0 := inner[k]
+			var i1 := inner[(k + 1) % n]
+			for sgn: float in [1.0, -1.0]:
+				var nn := (t.basis * Vector3(0, 0, sgn)).normalized()
+				var f := b.v.size()   # the bevel carries on the pattern of the broad face
+				b.v.append(t * Vector3(p0.x, p0.y, zz * sgn)); b.v.append(t * Vector3(p1.x, p1.y, zz * sgn))
+				b.v.append(t * Vector3(i0.x, i0.y, hz * sgn)); b.v.append(t * Vector3(i1.x, i1.y, hz * sgn))
+				b.n.append(n0); b.n.append(n1); b.n.append(nn); b.n.append(nn)
+				b.c.append(s0); b.c.append(s1); b.c.append(s0); b.c.append(s1)
+				b.uv.append(p0 - lo); b.uv.append(p1 - lo); b.uv.append(i0 - lo); b.uv.append(i1 - lo)
+				for q in 4:
+					b.uv2.append(side)
+				_face(b, f, f + 1, f + 3)
+				_face(b, f, f + 3, f + 2)
 		run += ln
 	return self
 
@@ -568,6 +806,9 @@ func is_empty() -> bool:
 	return solid.v.is_empty() and leaf.v.is_empty()
 
 func build() -> ArrayMesh:
+	if _walls.size() > 1:
+		_join()
+	_walls = []
 	var mesh := ArrayMesh.new()
 	for pair in [[solid, mat_solid], [leaf, mat_leaf]]:
 		var b: Buf = pair[0]
