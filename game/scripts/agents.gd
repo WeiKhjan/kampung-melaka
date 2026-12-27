@@ -72,6 +72,13 @@ class Unit:
 	var bear := "carry"       # how a load is borne: carry (arms), carry_head, carry_pole, carry_log
 	var sl := 0.0             # height above the ground as drawn (follows `lift` smoothly)
 	var off := Vector2.ZERO   # sidestep, drawn only
+	var gy := 0.0             # the ground under them, for whom and until when it holds (see _place)
+	var gy_pos := Vector2.INF
+	var gy_till := -1.0
+	var fl := 0.0             # the same for the floor of a building (see _floor)
+	var fl_pos := Vector2.INF
+	var fl_lift := 0.0
+	var fl_till := -1.0
 	var near := false         # close to the camera while it is zoomed in: gets sounds, glances and sidesteps
 	var seen := true         # somewhere in the picture
 	var sph := -1.0           # phase of the animation when last seen (for its sounds)
@@ -214,10 +221,30 @@ func _reskin(u: Unit, kind: String) -> void:
 	_place(u)
 
 func _place(u: Unit) -> void:
-	u.node.position = Vector3(u.pos.x + u.off.x, ground_y(u.pos) + u.sl, u.pos.y + u.off.y)
+	if clock > u.gy_till or (u.pos != u.gy_pos and (u.near or u.animal or clock > u.gy_till - LOOK_AGAIN + STRIDE)):
+		u.gy = ground_y(u.pos)
+		u.gy_pos = u.pos
+		u.gy_till = clock + LOOK_AGAIN
+	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl, u.pos.y + u.off.y)
+	if u.node.position != p:
+		u.node.position = p
+
+# Whoever stands still stands on the same ground: it is looked at again only now and then, since it may have been built on.
+# So do walkers seen from far away for the length of a short step.
+const LOOK_AGAIN := 0.5
+const STRIDE := 0.1
 
 ## The floor under somebody on the way through a building: they go up its steps and along its deck, not through them.
 func _floor(u: Unit) -> float:   # stand
+	var stirs := u.pos != u.fl_pos or u.vel > 0.05 or u.sl != u.fl   # (on the move, or on the way up or down a step)
+	if clock > u.fl_till or u.lift != u.fl_lift or (stirs and (u.near or clock > u.fl_till - LOOK_AGAIN + STRIDE)):
+		u.fl = _floor_now(u)
+		u.fl_pos = u.pos
+		u.fl_lift = u.lift
+		u.fl_till = clock + LOOK_AGAIN
+	return u.fl
+
+func _floor_now(u: Unit) -> float:   # stand
 	var t := _tile(u.pos)
 	var b: Game.Bld = g.occ.get(t)
 	if b == null and g.terrain.tile(t.x, t.y) == Terrain.WATER:

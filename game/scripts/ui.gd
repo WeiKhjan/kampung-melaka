@@ -1165,23 +1165,36 @@ func _on_floater(pos: Vector3, text: String, kind: String) -> void:
 
 ## Round marker over a work site: 0 nobody works here, 1 stock waiting for pickup, 2 a place is free and someone is idle.
 func _badge(p: Vector2, kind: int) -> void:
+	if not Rect2(Vector2.ZERO, _vp).grow(24.0).has_point(p):
+		return   # a big town has many of them out of the picture
+	if _badges.is_empty():
+		for k in 3:
+			_badges.append(_badge_shape(k))
+	(_badges[kind] as Glyphs.Shape).draw(overlay.get_canvas_item(), p)
+
+var _badges: Array = []
+
+## Drawn once, in pixels round its own middle.
+static func _badge_shape(kind: int) -> Glyphs.Shape:
 	var col: Color = [RED, Color("c9861a"), JADE][kind]
 	var r := 15.0 if kind < 2 else 11.0
-	overlay.draw_circle(p + Vector2(0, 2), r + 2.0, Color(0.1, 0.06, 0.04, 0.45))
-	overlay.draw_circle(p, r + 2.0, col)
-	overlay.draw_circle(p, r, PAPER)
+	var p := Glyphs.Pen.new()
+	p.d(0, 2, r + 2.0, Color(0.1, 0.06, 0.04, 0.45))
+	p.d(0, 0, r + 2.0, col)
+	p.d(0, 0, r, PAPER)
 	match kind:
 		0:   # a villager, struck out
-			overlay.draw_circle(p + Vector2(0, -5), 4.0, col)
-			overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, 9), p + Vector2(-5, 1), p + Vector2(5, 1), p + Vector2(7, 9)]), col)
-			overlay.draw_line(p + Vector2(-9, 9), p + Vector2(9, -9), col.darkened(0.25), 3.0, true)
+			p.d(0, -5, 4.0, col)
+			p.f([-7, 9, -5, 1, 5, 1, 7, 9], col)
+			p.l(-9, 9, 9, -9, col.darkened(0.25), 3.0)
 		1:   # a crate
-			overlay.draw_rect(Rect2(p + Vector2(-8, -6), Vector2(16, 13)), col)
-			overlay.draw_line(p + Vector2(-8, -1), p + Vector2(8, -1), PAPER, 2.0)
-			overlay.draw_line(p + Vector2(0, -6), p + Vector2(0, 7), PAPER, 2.0)
+			p.f([-8, -6, 8, -6, 8, 7, -8, 7], col)
+			p.l(-7, -1, 7, -1, PAPER, 2.0)
+			p.l(0, -5, 0, 6, PAPER, 2.0)
 		2:   # plus
-			overlay.draw_rect(Rect2(p + Vector2(-6, -1.5), Vector2(12, 3)), col)
-			overlay.draw_rect(Rect2(p + Vector2(-1.5, -6), Vector2(3, 12)), col)
+			p.f([-6, -1.5, 6, -1.5, 6, 1.5, -6, 1.5], col)
+			p.f([-1.5, -6, 1.5, -6, 1.5, 6, -1.5, 6], col)
+	return p.out
 
 func _draw_overlay() -> void:
 	if title != null:
@@ -2343,6 +2356,7 @@ func open_settings() -> void:
 		open_settings()))
 	grid.add_child(_tile("quality", L.t("quality"), L.t("low") if Prefs.low else L.t("high"), 1, func() -> void:
 		Prefs.low = not Prefs.low
+		Prefs.by_hand = true
 		Prefs.save_all()
 		main.apply_quality()
 		open_settings()))

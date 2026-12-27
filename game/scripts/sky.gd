@@ -15,6 +15,7 @@ var post_layer: CanvasLayer
 var rain: CPUParticles3D
 var flies: CPUParticles3D
 var cam: Camera3D
+var lamps := false       # any lamplight at all: the pools of it on the ground are drawn only then
 var speed := 1.0
 var wet := 0.0           # 0..1, soaked surfaces: rises in rain, dries slowly afterwards
 
@@ -262,7 +263,12 @@ func apply(dt: float) -> void:
 	var pc := air.lerp(sun.light_color, 0.4 * (1.0 - night)).lightened(0.12 * (1.0 - night * 0.7))
 	_back_mat.set_shader_parameter("puff", Vector3(pc.r, pc.g, pc.b))
 	_back_mat.set_shader_parameter("cover", lerpf(0.5, 0.75, maxf(dawn, gloom)))
-	RenderingServer.global_shader_parameter_set("night_glow", clampf(night + (0.25 if raining else 0.0), 0.0, 1.0))
+	var glow := clampf(night + (0.25 if raining else 0.0), 0.0, 1.0)
+	RenderingServer.global_shader_parameter_set("night_glow", glow)
+	if lamps != (glow > 0.0):
+		lamps = glow > 0.0
+		if is_inside_tree():
+			get_tree().call_group("lamp_pools", "set_visible", lamps)
 	RenderingServer.global_shader_parameter_set("wind_power", 1.0 if raining else 0.3)
 	# the sun swings across the back-left so shadows fall toward the viewer's right
 	var day := t < 0.6

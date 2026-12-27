@@ -251,13 +251,9 @@ class FestTex extends Glyphs.GlyphTex:
 		FestUI.paint(ci, rect, name, col, modulate)
 
 static func paint(ci: RID, rect: Rect2, name: String, col: Color, mod: Color) -> void:
-	var p := Glyphs.Pen.new()
-	p.ci = ci
-	var side := minf(rect.size.x, rect.size.y)
-	p.o = rect.position + (rect.size - Vector2(side, side)) * 0.5
-	p.s = side / 24.0
-	p.m = mod
-	p.k = col
+	Glyphs.paint(ci, rect, name, col, mod, _sketch)
+
+static func _sketch(p: Glyphs.Pen, name: String, col: Color) -> void:
 	var k := col
 	var red := Glyphs.RED
 	var gold := Glyphs.GOLD
