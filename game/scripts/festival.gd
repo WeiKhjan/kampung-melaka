@@ -737,6 +737,10 @@ func yards(comms: Array) -> Array[Venue]:
 					s += hidden(t.x, t.y)
 					if g.occ.has(t):
 						s += 0.4   # rather beside the path than on it
+				if s < 90.0:   # stand: the children and guests before it need ground too
+					for q in 3:
+						if not free_at(Vector2(i + q + 0.5, j + 2.5)):
+							s += 2.0
 				if s < bs:
 					bs = s
 					best = Vector2i(i, j)
