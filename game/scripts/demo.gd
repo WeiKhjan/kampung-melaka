@@ -278,7 +278,7 @@ static func open(m: Node, what: String) -> void:
 					hy.drop(u)
 					hy.life(u)["tags"]["trade:land"] = 2
 					hy.mile(u, "job", ["b:sawah"])
-					hy.life(u)["born"] = g.day - 67
+					hy.life(u)["born"] = g.day - 67 * Hayat.YEAR_DAYS
 					u.pin = true
 					m.rig.focus(Vector3(u.pos.x, 0, u.pos.y), 7.0)
 					if what == "memorial":

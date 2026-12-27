@@ -1788,7 +1788,7 @@ static func check_fate(m: Node) -> void:
 	else:
 		kid.pin = true
 		hy.life(kid)["tags"]["handy"] = g.day
-		hy.life(kid)["born"] = g.day - Hayat.GROWN_AT
+		hy.life(kid)["born"] = g.day - Hayat.GROWN_AT * Hayat.YEAR_DAYS
 		var pid := kid.pid
 		var name := a.name_of(kid)
 		var before := g.pop
@@ -1808,7 +1808,7 @@ static func check_fate(m: Node) -> void:
 			old = c
 			break
 	old.pin = true
-	hy.life(old)["born"] = g.day - Hayat.OLD_AT
+	hy.life(old)["born"] = g.day - Hayat.OLD_AT * Hayat.YEAR_DAYS
 	heard.clear()
 	hy._ages()
 	t0 = 0.0
@@ -1847,7 +1847,7 @@ static func check_fate(m: Node) -> void:
 		hy._cool = {}
 		hy.did(x, "greet", mate)
 		hy.did(x, "sit")
-		hy.life(x)["born"] = g.day - 90
+		hy.life(x)["born"] = g.day - 90 * Hayat.YEAR_DAYS
 		var before := g.pop
 		heard.clear()
 		told.clear()
@@ -1909,6 +1909,15 @@ static func check_fate(m: Node) -> void:
 		heard.clear()
 		told.clear()
 		t0 = 0.0
+		while t0 < 3.0:   # somebody has died today: for now nobody else does, tiger or no tiger
+			tiger.pos = prey.pos + Vector2(0.3, 0.2)
+			tiger.cd = 0.0
+			t0 += await _frame(m)
+		if a.by_pid(pid) == null or hy.may_take() or hy.takes(prey):
+			print("bad: two die on one day")
+			bad += 1
+		hy.last_death = -99
+		t0 = 0.0
 		while t0 < 20.0 and a.by_pid(pid) != null:
 			tiger.pos = prey.pos + Vector2(0.3, 0.2)
 			tiger.cd = 0.0
@@ -1932,6 +1941,7 @@ static func check_fate(m: Node) -> void:
 	else:
 		var pid := fisher.pid
 		var cause := str(Hayat.RISK[fisher.work.id])
+		hy.last_death = -99
 		hy._due = [[pid, -9.0, cause]]
 		t0 = 0.0
 		while t0 < 8.0 and a.by_pid(pid) != null:
@@ -1942,6 +1952,7 @@ static func check_fate(m: Node) -> void:
 			bad += 1
 	var sick: Agents.Unit = a.folk[a.folk.size() / 2]
 	var sick_pid := sick.pid
+	hy.last_death = -99
 	hy.doom(sick, "ill")
 	hy.doom(sick, "ill")
 	await _frame(m)
@@ -2007,6 +2018,16 @@ static func check_fate(m: Node) -> void:
 	if s1 != s2 or hy.gone.size() != n_gone or n_gone < 5:
 		print("bad: a save does not keep the lives that are over (%d and %d letters, %d lives)" % [s1.length(), s2.length(), hy.gone.size()])
 		bad += 1
+	var older: Dictionary = JSON.parse_string(s1)
+	older.erase("year")
+	var somebody: Agents.Unit = a.folk[0]
+	var age_was := hy.years(somebody)
+	older["lives"][str(somebody.pid)]["born"] = g.day - age_was
+	hy.load_from(older)
+	if hy.years(somebody) != age_was:
+		print("bad: a save from when a day was a year makes %s %d, not %d" % [a.name_of(somebody), hy.years(somebody), age_was])
+		bad += 1
+	hy.load_from(JSON.parse_string(s1))
 	var e1 := JSON.stringify(ev.save())
 	ev.passed.append([g.day, "melayu", "3,4", "n:melayu:0:1"])
 	var keep: Dictionary = JSON.parse_string(JSON.stringify(ev.save()))
@@ -2020,22 +2041,31 @@ static func check_fate(m: Node) -> void:
 	var pop0 := g.pop
 	var deaths0 := int(g.stats.get("deaths", 0))
 	var most := 0
+	var gap := 99
+	var last := -99
 	for k in 60:
 		g.day += 1
 		var d0 := int(g.stats.get("deaths", 0))
 		hy.new_day()
 		most = maxi(most, int(g.stats.get("deaths", 0)) - d0)
+		if int(g.stats.get("deaths", 0)) > d0:
+			gap = mini(gap, g.day - last)
+			last = g.day
 		for q in 3:
 			await _frame(m)
 		while g.pop < mini(pop0, g.pop_cap) and g.homeless == 0:   # (newcomers take the empty beds, as they do in a day)
 			g._arrive()
+	t0 = 0.0
+	while t0 < 4.0:   # (those who turned sixty meanwhile come to look it)
+		t0 += await _frame(m)
 	var olds := 0
 	for c in a.folk:
 		olds += 1 if c.age == 2 else 0
 	var whole := JSON.stringify(hy.gone).length()
-	print("FATE sixty days on: pop %d -> %d, %d died (%d in the worst night), %d of the villagers are old, %d lives remembered, %d letters in a save (%d of them the lives that are over)" % [pop0, g.pop,
-		int(g.stats.get("deaths", 0)) - deaths0, most, olds, hy.gone.size(), JSON.stringify(hy.save()).length(), whole])
-	if int(g.stats.get("deaths", 0)) - deaths0 < 5 or most > Hayat.AGE_DEATHS or g.pop < pop0 - 6 or hy.gone.size() > Hayat.GONE_MAX:
+	print("FATE sixty days on: pop %d -> %d, %d died (%d in the worst night, never fewer than %d days apart), %d of the villagers are old, %d lives remembered, %d letters in a save (%d of them the lives that are over)" % [pop0, g.pop,
+		int(g.stats.get("deaths", 0)) - deaths0, most, gap, olds, hy.gone.size(), JSON.stringify(hy.save()).length(), whole])
+	var died := int(g.stats.get("deaths", 0)) - deaths0
+	if died < 4 or died > 60 / Hayat.GAP or most > 1 or gap < Hayat.GAP or g.pop < pop0 - 6 or hy.gone.size() > Hayat.GONE_MAX:
 		print("bad: sixty days do not go by as they should")
 		bad += 1
 	g.day = day
