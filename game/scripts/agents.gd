@@ -1903,8 +1903,12 @@ func _next_beat(u: Unit, b: Game.Bld) -> void:
 	_start_beat(u, b, u.beats[0])
 
 func _met(u: Unit, b: Game.Bld, need: String) -> bool:
+	if need.begins_with("!"):
+		return not _met(u, b, need.substr(1))
 	if need == "@guest":
 		return guests(b) > 0
+	if need == "@pupil":
+		return kith.pupils(b) > 0
 	for m in folk:
 		if m != u and m.work == b and m.state == "work" and not m.walking and m.beat != null and m.beat.anim == need:
 			return true

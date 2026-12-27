@@ -342,6 +342,15 @@ func _school(u: Agents.Unit) -> bool:
 			return true
 	return false
 
+## How many children sit at the lesson in a school just now (not those still on their way).
+func pupils(b: Game.Bld) -> int:
+	var n := 0
+	for k in PUPIL.size():
+		var u: Agents.Unit = _desks.get(b.uid * 10 + k)
+		if u != null and _of.has(u) and (_of[u] as Scene).what == "school" and not u.gone and u.pos.distance_to(a._world(b, PUPIL[k].x, PUPIL[k].y)) < 0.25:
+			n += 1
+	return n
+
 # ---------- scenes ----------
 
 func _begin(what: String, who: Array, c: Vector2, at: Array, lines: Array, secs: float) -> void:

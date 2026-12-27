@@ -9,7 +9,8 @@ extends RefCounted
 ## 90 = toward +x); the camera looks from between the two, so 0..90 shows a face. Without a place the beat is done where the
 ## last one was. Keys: seat (floor side stool kneel squat legs); r l both head shoulder prop prop2 = things in the hands or
 ## standing before them ("none" takes away what the animation brings along); go = how they walk there and load = what they carry
-## on the way (both arms), lh = on the head; need = only while a workmate at the building is doing that animation;
+## on the way (both arms), lh = on the head; need = only while a workmate at the building is doing that animation (@guest: while a guest is there; @pupil: while
+## a child sits at the lesson; with ! before it: only while not);
 ## at = only at that season of the field (young grow ripe); clk = keep time with the workmate; mood.
 
 class Beat:
@@ -183,7 +184,9 @@ const WORK := {
 		["sweep 9.6 1.35,3.0 f60", "wash 16 1.5,3.02 f30", "wipe_brow 3.6"],
 	],
 	"sekolah": [
-		["teach 18 0.4,1.44,0.33 f90 prop=none", "talk 4.8 f70", "clap 2.7 f80", "point 6 f90", "listen 6.4 f80"],
+		# the lesson only while children sit before the teacher (need=@pupil); alone, the teacher reads, looks out for them and sweeps
+		["teach 18 0.4,1.44,0.33 f90 prop=none need=@pupil", "talk 4.8 f70 need=@pupil", "clap 2.7 f80 need=@pupil", "point 6 f90 need=@pupil", "listen 6.4 f80 need=@pupil",
+			"study 14 0.4,1.44,0.33 f90 need=!@pupil", "look_up 4 f60 need=!@pupil", "sweep 8 0.95,2.65 f60 need=!@pupil", "yawn_stretch 5 f45 need=!@pupil"],
 		["study 16 1.0,2.72 f45", "sweep 8 0.95,2.65 f60", "wave 3.2 f45"],
 		["sweep 9.6 1.36,2.56,0.02 f50", "study 16 1.3,2.7 f40", "yawn_stretch 6 f45"],
 	],
