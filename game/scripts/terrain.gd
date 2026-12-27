@@ -1186,8 +1186,13 @@ func _build_plants() -> void:
 						for q in 7:
 							var tree := _pick(_s["layers"][1], fmod(r + q * 0.37, 1.0))
 							if tree in TIMBER:
-								kname = tree
 								s *= 0.74 if li == 0 else 1.0
+								if kname == "":   # (an extra throw of the dice: everything after it stays where it was)
+									var dice := rng.state
+									put.call(tree, x + rng.randf_range(-0.3, 0.3), z + rng.randf_range(-0.3, 0.3), s)
+									rng.state = dice
+								else:
+									kname = tree
 								break
 					if kname != "":
 						put.call(kname, x + rng.randf_range(-0.3, 0.3), z + rng.randf_range(-0.3, 0.3), s)
