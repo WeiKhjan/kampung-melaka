@@ -139,23 +139,38 @@ func save() -> Dictionary:
 
 func load_from(d: Dictionary) -> void:
 	clear()
-	for k: String in d.get("seen", {}):
-		var e: Variant = d["seen"][k]
-		if TALES.has(k) and typeof(e) == TYPE_ARRAY and (e as Array).size() >= 2:
-			seen[k] = [int(e[0]), int(e[1])]
-	for k: String in d.get("last", {}):
-		last[k] = int(d["last"][k])
-	var fa: Variant = d.get("facts", {})
+	var sn: Variant = d.get("seen")
+	if typeof(sn) == TYPE_DICTIONARY:
+		for k: Variant in sn:
+			var e: Variant = sn[k]
+			if TALES.has(k) and typeof(e) == TYPE_ARRAY and (e as Array).size() >= 2:
+				seen[k] = [_num(e[0]), _num(e[1])]
+	var la: Variant = d.get("last")
+	if typeof(la) == TYPE_DICTIONARY:
+		for k: Variant in la:
+			if GAP.has(k):
+				last[k] = _num(la[k])
+	var fa: Variant = d.get("facts")
 	if typeof(fa) == TYPE_DICTIONARY:
-		for k: String in fa:
+		for k: Variant in fa:
 			var e: Variant = fa[k]
 			if typeof(e) == TYPE_ARRAY:
 				var l: Array = []
 				for q: Variant in e:
-					l.append(str(q) if typeof(q) == TYPE_STRING else int(q))
-				facts[k] = l
+					l.append(q if typeof(q) == TYPE_STRING else _num(q))
+				facts[str(k)] = l
 			else:
-				facts[k] = int(e)
+				facts[str(k)] = _num(e)
+	var co: Variant = facts.get("court")
+	if co != null and (typeof(co) != TYPE_ARRAY or (co as Array).size() != 4):
+		facts.erase("court")   # (a save that was cut short)
+	var fi: Variant = facts.get("fire")
+	if fi != null and (typeof(fi) != TYPE_ARRAY or (fi as Array).size() != 2):
+		facts.erase("fire")
+
+## A whole number out of a save, whatever was written there.
+static func _num(v: Variant) -> int:
+	return int(v) if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT else 0
 
 static func title(id: String) -> String:
 	return TALES[id][0][L.lang]

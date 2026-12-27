@@ -926,6 +926,8 @@ static func check_threads(m: Node) -> void:
 	th.facts["fire"] = [g.day, "3,4"]
 	copy.load_from(JSON.parse_string(JSON.stringify(th.save())))
 	ok.call("saved and read back", copy.seen.size() == th.seen.size() and typeof(copy.seen["wayang"][0]) == TYPE_INT and copy.facts.get("fire", []) == [g.day, "3,4"] and copy.last == th.last)
+	copy.load_from({"seen": 5, "last": ["x"], "facts": {"court": "soon", "fire": [3], "rain": "wet", "won": 4.0}})
+	ok.call("a damaged save does no harm", copy.seen.is_empty() and copy.last.is_empty() and not copy.facts.has("court") and not copy.facts.has("fire") and copy.facts.get("won") == 4)
 	# each for its reason, and not otherwise
 	var fresh := func(day: int) -> void:
 		th.clear()
