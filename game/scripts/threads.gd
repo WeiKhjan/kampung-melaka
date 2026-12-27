@@ -202,7 +202,7 @@ func new_day() -> void:
 		return
 	if facts.has("teller") and g.day - int(facts["teller"]) > TELLER_STAYS:
 		facts.erase("teller")   # he has sailed on
-	if g.day < FIRST_DAY or g.pop < 8 or not quiet_day():
+	if g.day < FIRST_DAY or g.pop < 8 or not quiet_day() or g.run != null:   # (a short run is played against the clock: the tales are the kampung's)
 		return
 	# a story, if something has happened that one follows from and its hours are free
 	var fire: Array = facts.get("fire", [])
@@ -273,6 +273,8 @@ func _force() -> void:
 		_plan(forced, [-0.03, 0.97])
 
 func _plan(id: String, hours: Array = []) -> void:
+	if g.run != null and forced == "":   # (not in a short run)
+		return
 	if hours.is_empty():
 		hours = HOURS[id]
 	if STORIES.has(id):

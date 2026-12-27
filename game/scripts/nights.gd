@@ -69,7 +69,7 @@ func new_day() -> void:
 			if KINDS.has(k):
 				_plan(k, -0.03, 0.97)
 		return
-	if g.pop < 6 or not th.quiet_day():
+	if g.pop < 6 or not th.quiet_day() or g.run != null:   # (in a short run the night passes quickly)
 		return
 	var n := clampi(int(g.pop / PER_HEAD) + 1, 2, MOST)
 	if not th.open_hours([0.52, 0.6]):
