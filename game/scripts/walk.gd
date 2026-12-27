@@ -70,6 +70,7 @@ var err_box: PanelContainer  # what the errand in hand asks for next
 var _err_key := ""
 var _spot_b: Game.Bld
 var _place_t := 0.0
+var _cross := true           # the crossroads of whoever is walked as lies open on the card (false: put by for now)
 
 func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	g = game
@@ -147,6 +148,7 @@ func walk() -> void:
 	ui.bar.visible = false
 	a.take(u)
 	u.led = true
+	_cross = true
 	if g.bonds.my_unit() == null:
 		become(u)
 
@@ -249,6 +251,8 @@ func _process(dt_: float) -> void:
 		meet.tick(dt)
 		_actions()
 		_errand_line()
+		if act == "":   # (a child standing by people at work is watching them)
+			g.hayat.near(who, dt_)
 	else:
 		ui.quest_box.visible = true
 		acts.visible = false
@@ -267,6 +271,8 @@ func _place() -> void:
 		ui.toasts.position.y = card.position.y + card.size.y + 6.0
 	if meet.on() and s.x > s.y * 1.2:   # beside the panel, not under it
 		card.position.x = clampf(meet.box.position.x - card.size.x - 8.0, 8.0, card.position.x)
+	elif mode == "walk" and not g.hayat.now(who).is_empty():   # their crossroads or their promise is on it: to the side, not in front of whoever is walking
+		card.position = Vector2(s.x - card.size.x - 14.0, ui._top_bottom + 8.0)
 	acts.reset_size()
 	acts.position = Vector2(s.x - acts.size.x - 14.0, s.y - acts.size.y - 16.0 - ui._inset_b)
 	card.visible = not ui.hidden and not shy and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
@@ -280,6 +286,8 @@ func _draw_card() -> void:
 		_about_at = Time.get_ticks_msec() + 500
 		_about = about(u)
 	var key := "%s|%d|%d|%s|%s|%s|%s|%s" % [mode, u.serial, L.lang, u.kind, can_walk(u), u.pin, g.bonds.is_me(u), str(_about) if full else ""]
+	if mode == "walk":
+		key += "|%s|%s|%s|%s" % [g.hayat.key(u), _cross, _where(g.hayat.other(u)), meet.on()]
 	if key != _key:
 		_key = key
 		for c in card.get_children():
@@ -322,6 +330,8 @@ func _draw_card() -> void:
 				h.add_child(ui.ibtn("hero", ui.book.open_me, 1))
 			if mode == "walk":
 				h.add_child(ui.ibtn("back", leave, 1, L.t("walk_leave")))
+				if not meet.on():   # (a talk comes first: their crossroads can wait)
+					_life_rows(col, u)
 			else:
 				h.add_child(ui.ibtn("close", close, 1))
 		else:
@@ -355,6 +365,79 @@ func _draw_card() -> void:
 		if say.text != line:
 			say.text = line
 			say.visible = line != ""
+
+## On the card of whoever the player walks as: the crossroads they stand at, with the ways open to them, or the
+## promise they are keeping, with what is still to do and how long there is. See Hayat.
+func _life_rows(col: VBoxContainer, u: Agents.Unit) -> void:
+	var hy := g.hayat
+	var nw := hy.now(u)
+	if nw.is_empty():
+		return
+	var wide := minf(310.0, root.get_viewport_rect().size.x - 50.0)
+	if str(nw["opt"]) == "":
+		if not _cross:
+			col.add_child(ui.ibtn("quest", func() -> void:
+				_cross = true
+				_key = "", 2, L.t("hy_cross"), 22))
+			return
+		var t := ui.lbl(hy.title(u), 19, UI.MAROON, true)
+		t.custom_minimum_size = Vector2(wide, 0)
+		col.add_child(t)
+		col.add_child(ui.lbl(hy.about(u), 15, UI.INK, true))
+		for o: Dictionary in hy.options(u):
+			var b := ui.btn(hy.way(u, o), _choose.bind(str(o["id"])), 2, 17)
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			b.custom_minimum_size = Vector2(wide, UI.TOUCH)
+			col.add_child(b)
+			var ask := hy.asks(u, o)
+			if ask != "":
+				col.add_child(ui.lbl(ask, 13, UI.TEAK, true))
+		col.add_child(ui.btn(L.t("hy_later"), func() -> void:
+			_cross = false
+			_key = "", 1, 15))
+		return
+	var head := ui.lbl(L.t("hy_vowed", [hy.way(u)]), 16, UI.MAROON, true)
+	head.custom_minimum_size = Vector2(wide, 0)
+	col.add_child(head)
+	for e: Array in hy.tasks(u):
+		var r := ui.hbox(6)
+		col.add_child(r)
+		r.add_child(ui.icon("check" if int(e[1]) >= int(e[2]) else "clock", 18))
+		r.add_child(ui.lbl_clip("%s  %d/%d" % [e[0], e[1], e[2]], 15, UI.INK, wide - 26.0))
+	var whom := _where(hy.other(u))
+	if whom != "":   # where to find the one it is about
+		var r := ui.hbox(6)
+		col.add_child(r)
+		r.add_child(ui.icon("people", 18))
+		r.add_child(ui.lbl_clip(whom, 14, UI.TEAK, wide - 26.0))
+	var foot := ui.hbox(8)
+	col.add_child(foot)
+	var left := ui.lbl(hy.left(u), 14, UI.TEAK)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(left)
+	var x := ui.btn(L.t("hy_drop"), func() -> void:
+		hy.drop(u)
+		_key = "", 1, 14)
+	x.custom_minimum_size = Vector2(0, 34)
+	foot.add_child(x)
+
+## Where somebody is to be found just now: "Kesuma · Working · Paddy Field".
+func _where(m: Agents.Unit) -> String:
+	if m == null or m.gone or not is_instance_valid(m.node):
+		return ""
+	var b: Game.Bld = g.occ.get(Vector2i(int(m.pos.x), int(m.pos.y)))
+	if b != null and (b.id == "jalan" or D.B[b.id].get("cat", "") == "decor" or ModelsDecor.CATALOGUE.has(b.id)):   # (a path or a flower bed is no address)
+		b = null
+	if not m.node.visible and m.home != null:
+		b = m.home
+	elif b == null and m.work != null and g.blds.has(m.work) and m.pos.distance_to(g.door(m.work)) < 2.5:
+		b = m.work
+	var s := "%s · %s" % [a.name_of(m), L.t(Life.doing(m))]
+	return s + " · " + L.t("b_" + b.id) if b != null and g.blds.has(b) else s
+
+func _choose(opt: String) -> void:
+	if who != null and g.hayat.choose(who, opt):
+		_key = ""
 
 # ---------- words over heads ----------
 
@@ -428,6 +511,9 @@ var _about_at := 0
 ## it, and the last things they were seen doing (Moments keeps everybody's diary).
 func about(u: Agents.Unit) -> Array:
 	var out: Array = []
+	var thread: Array = g.hayat.thread(u)   # the crossroads they stand at, or what they have taken on
+	if not thread.is_empty():
+		out.append(thread)
 	if u.role == "villager":
 		out.append(["worker", L.t("b_" + u.work.id) if u.work != null and g.blds.has(u.work) else L.t("card_no_work")])
 	if u.role == "villager" or u.role == "kin":
@@ -779,6 +865,8 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 			b.active += 1
 			b.eff += a._pace(u) * HELP
 			_job_t += dt
+			if not u.walking and u.beat != null:   # hands on the work, not on the way to it
+				g.hayat.did(u, "work", b, dt)
 			if _job_t >= HELP_THANKS:
 				_job_t = 0.0
 				g.stats["helped"] = float(g.stats.get("helped", 0.0)) + HELP_THANKS
@@ -963,6 +1051,7 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 		_rise()
 		if c.pos.distance_to(u.pos) < Meet.FAR:
 			a.greet(u, c, 2.6)
+			g.hayat.did(u, "greet", c)
 			meet.open_talk(c)
 		return
 	if act_t <= dt * 1.5:   # it begins
@@ -991,6 +1080,7 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
 	var d := _deed
 	var errand := _errand_here
+	var sat := u.seat != ""
 	_rise()
 	if errand:
 		var ok := g.bonds.do_here(b)
@@ -1001,6 +1091,10 @@ func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
 	if r["short"]:
 		meet.open_place(b, L.t("cant_pay"))
 		return
+	if d.get("do", "") == "serve":   # it counts toward what they have promised (Hayat), as sitting down anywhere does
+		g.hayat.did(u, "eat")
+	if sat:
+		g.hayat.did(u, "sit")
 	var text := ""
 	if not (d["say"] as Array).is_empty():
 		text = (d["say"][randi() % (d["say"] as Array).size()] as Array)[L.lang]
@@ -1156,6 +1250,7 @@ func _do(what: String) -> void:
 			var m := _near_person()
 			if m != null:
 				a.greet(u, m, 2.6)
+				g.hayat.did(u, "greet", m)
 				Chars.set_mood(m.node, "happy")
 				meet.open_talk(m)
 		"place":
@@ -1171,10 +1266,12 @@ func _do(what: String) -> void:
 				act = "sit"
 				act_t = 0.0
 				u.cups = 0
+				g.hayat.did(u, "sit")
 		"eat":
 			if u.visit != null and g.serve(u.visit, u.comm, u.node.position + Vector3(0, 1, 0)) != "":
 				act = "eat"
 				act_t = 0.0
+				g.hayat.did(u, "eat")
 		"tuak":   # tavern
 			if _at_tavern() and g.serve(u.visit, u.comm, u.node.position + Vector3(0, 1, 0)) != "":
 				u.cups += 1
@@ -1209,6 +1306,7 @@ func _do(what: String) -> void:
 		"join":
 			act = "join"
 			act_t = 0.0
+			g.hayat.did(u, "join")
 			a._face(u, Vector2(0.7, 0.7), 0.3)
 		"pet":
 			_cat = a.kith.cat_near(u.pos, 0.8)
@@ -1222,6 +1320,7 @@ func _do(what: String) -> void:
 					u.node.rotation.y = a.yaw(_cat.pos - u.pos)
 				act = "pet"
 				act_t = 0.0
+				g.hayat.did(u, "pet")
 	_acts_key = "-"
 
 ## Sitting at a tavern, as somebody who drinks; and is there a cup to be had?  # tavern

@@ -418,6 +418,8 @@ func sync() -> void:
 			var best := 1e12
 			for q in idle.size():
 				var sc := idle[q].pos.distance_squared_to(c) + (1e6 if own != "" and idle[q].comm != own else 0.0) + (1e5 if idle[q].ill > 0.0 else 0.0)
+				if g.hayat.trade_fits(idle[q], b.id):   # the trade they chose for themselves
+					sc -= 5e4
 				if not b.pref.is_empty():   # whose work the player says it is; and of those, somebody who is not keeping a feast
 					sc += (1e7 if not b.pref.has(idle[q].comm) else 0.0) + (3e5 if on_holiday(idle[q]) else 0.0)
 				if sc < best:

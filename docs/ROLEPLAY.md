@@ -10,6 +10,11 @@ something to do. The list behind it is **data**, not code. So a new building can
 | `game/scripts/parley.gd` | what people say in a talk |
 | `game/scripts/meet.gd` | the panel |
 | `game/scripts/walk.gd` | walking there and playing it |
+| `game/scripts/hayat.gd` | the crossroads and promises in every villager's life |
+
+The two sides of role play know of each other: whom somebody was close to in their life so far is already a friend when the
+player takes them on, a promise kept or broken is felt by the one it was about, and talks, meals and sitting down at a
+building count toward what they have promised.
 
 ## The short answer
 

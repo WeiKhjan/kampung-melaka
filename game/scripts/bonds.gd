@@ -16,6 +16,7 @@ const GIFT := 3.0
 const GIFT_LIKED := 7.0
 const ERRAND := 12.0
 const ERRAND_GOLD := [8, 18]
+const WARMTH := 3.0                   # points for each step of warmth in their road through life (Hayat)
 const FAVOUR_DAYS := 4                # days between two little presents from a good friend
 const JOY_MAX := 4.0                  # the most happiness the player's villager can give the kampung; it fades over a day
 const ERRAND_JOY := 0.8
@@ -125,7 +126,10 @@ func _kin(u: Agents.Unit) -> float:
 		return 0.0
 	if u.wed == me or u.kid == me or m.kid == u.pid:
 		return LEVELS[4]
-	return float(LEVELS[2]) if m.home != null and u.home == m.home else 0.0
+	if g.hayat.vow_of(m) == u.pid:
+		return LEVELS[3]
+	var warm := WARMTH * g.hayat.warmth(m, u)   # one steps into a life midway: whom they were close to already
+	return maxf(warm, float(LEVELS[2]) if m.home != null and u.home == m.home else 0.0)
 
 static func level_of(p: float) -> int:
 	var l := 0
@@ -149,11 +153,17 @@ func add(u: Agents.Unit, n: float) -> bool:
 	pts[_key(u)] = clampf(points(u) + n, 0.0, 100.0)
 	if level(u) <= was:
 		return false
+	g.hayat.warm(my_unit(), u, 1)   # their road through life knows of it too
 	if level(u) >= 3 and g.story != null:
 		g.story.once("friend:" + _key(u), "friend", [Story.who(my_unit()), Story.who(u)])
 	return true
 
-## How many people are friends or more.
+## A promise kept or broken (Hayat) is felt by whoever it was about.
+func felt(who: Agents.Unit, to: Agents.Unit, n: int) -> void:
+	if is_me(who) and to != null and n != 0:
+		add(to, n * WARMTH)
+
+## How many friends the player has made for them (for the milestones; family and old friends come by themselves).
 func friends() -> int:
 	var n := 0
 	for k: String in pts:

@@ -500,7 +500,7 @@ func dealt() -> void:
 func _single(c: String, fem: bool, home_key: String) -> Agents.Unit:
 	var best: Agents.Unit = null
 	for u in g.agents.folk:
-		if u.comm != c or u.fem != fem or u.wed > 0 or u.gone:
+		if u.comm != c or u.fem != fem or u.wed > 0 or u.gone or g.hayat.vowed(u):   # (the promised wait for their own)
 			continue
 		if best == null or (u.home != null and Events.key(u.home) == home_key):
 			best = u
@@ -508,13 +508,15 @@ func _single(c: String, fem: bool, home_key: String) -> Agents.Unit:
 
 ## A wedding in a community: two of its people who are not yet married become husband and wife.
 func wedding(c: String, home_key: String) -> void:
-	var man := _single(c, false, home_key)
-	var woman := _single(c, true, home_key)
+	var pair := g.hayat.promised(c)   # two who are promised to each other, before anybody else
+	var man: Agents.Unit = pair[0] if not pair.is_empty() else _single(c, false, home_key)
+	var woman: Agents.Unit = pair[1] if not pair.is_empty() else _single(c, true, home_key)
 	if man == null or woman == null:
 		note("wedding_c", ["c:" + c])
 		return
 	man.wed = woman.pid
 	woman.wed = man.pid
+	g.hayat.wed(man, woman)
 	note("wedding", [who(man), who(woman)])
 
 ## A child is born: its name, and a mother if the community has one to give. Returns [girl, name number, parent's number].

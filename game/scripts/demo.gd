@@ -234,6 +234,29 @@ static func open(m: Node, what: String) -> void:
 						m.walk.open(u)
 						m.rig.focus(Vector3(u.pos.x, 0, u.pos.y), 7.0)
 						break
+			"cross", "vow", "road", "crosscard":   # life: walking as somebody at a crossroads, or with a promise in hand; their page in the book; their card when tapped
+				var hy := g.hayat
+				for u: Agents.Unit in g.agents.folk:
+					if u.work == null or not u.node.visible or u.wed > 0 or not hy.offer(u, "y_heart"):
+						continue
+					if what == "crosscard":
+						m.walk.open(u)
+						m.rig.focus(Vector3(u.pos.x, 0, u.pos.y), 7.0)
+					elif what == "road":
+						hy.choose(u, "court")
+						hy.drop(u)
+						hy.offer(u, "y_trade")
+						hy.choose(u, "land")
+						hy.did(u, "work", g.find("sawah"), 60.0)
+						hy.offer(u, "y_neighbour")
+						ui.book.open_life(u)
+					else:
+						m.walk.open(u)
+						m.walk.walk()
+						if what == "vow":
+							hy.choose(u, "court")
+							hy.did(u, "greet", g.agents.by_pid(int(hy.now(u)["to"])))
+					break
 			"lack":   # moments: the workshops run out of what they need, and stay so
 				m.get_tree().process_frame.connect(func() -> void:
 					for b in g.blds:

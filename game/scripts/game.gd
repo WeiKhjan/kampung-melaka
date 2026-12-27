@@ -90,6 +90,7 @@ var beauty := 0.0             # what the decorations are worth together (D.B "be
 var peace := false            # peaceful (the player's choice in the settings): never any raids or tigers
 var santai := true            # easy-going (the player's choice in the settings): nobody ever leaves for hunger or want of a bed
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
+var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var next_uid := 1
 var pop := 4
 var pop_cap := 0
@@ -190,6 +191,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	agents.g = self
 	add_child(agents)
 	story = Story.new(self)
+	hayat = Hayat.new(self)
 	fest = Festival.open(self)  # fest
 	settled = load_game()
 	if not settled:
@@ -232,6 +234,7 @@ func new_game() -> void:
 	ship = {}
 	santai = true   # a new kampung is easy-going unless the player says otherwise
 	story.begin()
+	hayat.clear()
 	loading = true
 	for id: String in ["istana", "rumah"]:
 		var at: Array = Terrain.site()[id]
@@ -1786,6 +1789,7 @@ func _step(dt: float) -> void:
 		day += 1
 		_new_day()
 		story.new_day()
+		hayat.new_day()
 		changed.emit()
 	if night and not was_night and not calm():
 		if (quest_id() == "q_tiger" or randf() < float(Terrain.site()["tiger"])):
@@ -2092,7 +2096,7 @@ func save_game() -> void:
 			off.append([blds[k].i, blds[k].j])
 	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
-		"peace": peace, "santai": santai, "story": story.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
+		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "fest": fest.save(),  # fest
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
@@ -2153,6 +2157,7 @@ func load_game() -> bool:
 	fest.load_from(d.get("fest", {}))  # fest
 	won = bool(d.get("won", false))
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
+	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
 	sky.t = float(d.get("t", 0.36))
 	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") else 0.0
 	var away := minf(gone, 4.0 * 3600.0)
