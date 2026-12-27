@@ -55,6 +55,13 @@ const CATALOGUE := {
 	"tiang_matahari": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 888},
 	"taman_batu": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 2463, "glow": 1.0},
 	"pentas_kecil": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 1863, "glow": 1.8},
+	# the trophies of the short runs (Cabaran): look 0 for a bronze medal, 1 for silver, 2 for gold (ModelsTrophyA, ModelsTrophyB)
+	"rumah_api": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4504, "glow": 2.2},
+	"taman_rafflesia": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4610, "glow": 0.8},
+	"tugu_helang": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4477, "glow": 0.6},
+	"tugu_harimau": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4384, "glow": 0.8},
+	"tempayan_naga": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4876, "glow": 1.0},
+	"astaka_juara": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4359, "glow": 1.4},
 }
 
 const WD := Models.WD
@@ -82,6 +89,8 @@ static func build(b: MB, id: String, _lvl := 1, variant := 0) -> void:
 		"pagar": pagar(b, v % 4, mask)
 		"gate": gate(b, v % 4, mask)
 		"laluan": laluan(b, v % 4, mask)
+		"rumah_api", "tugu_helang", "astaka_juara": Callable(ModelsTrophyA, id).call(b, v % 3)
+		"taman_rafflesia", "tugu_harimau", "tempayan_naga": Callable(ModelsTrophyB, id).call(b, v % 3)
 		_: Callable(ModelsDecor, id).call(b, v % int(CATALOGUE[id]["variants"]))
 	b.reset()
 

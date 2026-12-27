@@ -140,6 +140,13 @@ const B := {
 	"tiang_matahari": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 40, "emas": 60}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
 	"taman_batu": {"w": 2, "d": 2, "cat": "decor", "grp": "monument", "max": 1, "cost": {"emas": 120}, "unlock": 3, "beauty": 6.0, "lim": [-1, 1]},
 	"pentas_kecil": {"w": 2, "d": 2, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 80, "emas": 60}, "unlock": 3, "beauty": 5.0, "lim": [-1, 1]},
+	# ---- trophies: each is won in one short run (Cabaran.ALL names it), and stands in the player's own kampung ----
+	"rumah_api": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 60, "emas": 60}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"taman_rafflesia": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 20, "emas": 60}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"tugu_helang": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 20, "emas": 80}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"tugu_harimau": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 20, "emas": 80}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"tempayan_naga": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 60, "emas": 60}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"astaka_juara": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 80, "emas": 120}, "unlock": 1, "beauty": 12.0, "unique": true},
 }
 const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
 # (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
@@ -152,7 +159,8 @@ const ORDER := ["rumah", "jalan", "balak", "gudang", "perigi", "sawah", "jeti", 
 	"tugu_kancil", "tugu_keris", "tugu_timah", "tugu_enggang", "singa_batu", "kolam_rangoli", "gong_besar", "pintu_gerbang", "tiang_matahari", "taman_batu", "pentas_kecil",
 	"kedai_tuak",   # tavern
 	"bomba",
-	"pangkalan"]   # boats
+	"pangkalan",   # boats
+	"rumah_api", "taman_rafflesia", "tugu_helang", "tugu_harimau", "tempayan_naga", "astaka_juara"]   # trophies (Cabaran)
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]
