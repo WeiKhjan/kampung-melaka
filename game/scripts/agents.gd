@@ -42,6 +42,24 @@ class Unit:
 	var want := 0.0            # amount to pick up at `src` while walking there (state "pickup")
 	var tree := Vector2i(-1, -1)
 	var mend_t := 0.0   # wounded warrior without a bed: until the next look for one
+	# a fight (see Fight)
+	var fighter := false            # has struck or been struck: Fight.tick looks after it
+	var swing := -1.0               # seconds into a blow or a throw (-1: none)
+	var swing_kind := "attack"
+	var swing_foe: Unit
+	var swing_dmg := 0.0
+	var stop := 0.0                 # hit-stop left
+	var reel := 0.0                 # flinching
+	var parry := 0.0
+	var kvel := Vector2.ZERO        # knocked back at
+	var push := Vector2.ZERO        # ...so far (drawn only, like off)
+	var lunge := Vector2.ZERO       # the step into a blow (drawn only)
+	var shake := Vector2.ZERO
+	var hop := 0.0
+	var bend := Vector2.ZERO        # the body rocked by a blow: which way and how far (radians)
+	var bend_v := Vector2.ZERO
+	var blow := Vector2.ZERO        # the way the last blow went
+	var blow_heavy := false
 	var sown := 0       # forester: which sapling of the clearing is being set
 	var span := 0.0     # forester: how long this clearing takes
 	var mate: Unit            # whoever they stopped to chat with
@@ -253,6 +271,8 @@ func _place(u: Unit) -> void:
 		u.gy_pos = u.pos
 		u.gy_till = clock + LOOK_AGAIN
 	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl, u.pos.y + u.off.y)
+	if u.fighter:
+		p += Vector3(u.push.x + u.lunge.x + u.shake.x, u.hop, u.push.y + u.lunge.y + u.shake.y)
 	if u.node.position != p:
 		u.node.position = p
 
@@ -1202,7 +1222,18 @@ func _heard(u: Unit) -> void:
 const NO_SOUND := []
 
 func _animate(u: Unit, dt: float) -> void:
-	u.at += dt
+	if u.fighter:
+		if not Fight.tick(self, u, dt):
+			u.at += dt   # (held still on a blow: the pose waits too)
+		if not u.animal and not u.lying:
+			if u.parry > 0.0:
+				u.anim = "parry"
+			elif u.reel > 0.0:
+				u.anim = "flinch"
+			elif u.swing >= 0.0:
+				u.anim = u.swing_kind
+	else:
+		u.at += dt
 	if u.animal:
 		var moving := 0.0
 		if u.pi < u.path.size() and not u.dead:
@@ -2390,12 +2421,11 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 				return
 			var dist := a.pos.distance_to(u.pos)
 			if dist < 2.6:
-				u.anim = "throw" if u.cd < 0.5 else "idle"
+				u.anim = "idle"   # (the throw itself is played by Fight, and the spear leaves the hand when it says so)
 				_face(u, a.pos - u.pos, dt)
-				if u.cd <= 0.0:
-					u.cd = 1.5
+				if u.cd <= 0.0 and Fight.ready(u):
 					var dmg := (9.0 + 3.0 * lodge.lvl) * (1.5 if a.marked else 1.0) * (1.6 if u.role == "hero" else 1.0)
-					_shoot(u.pos, a, dmg, u)
+					Fight.begin(self, u, a, dmg, 1.5, "throw")
 			else:
 				u.anim = "run"
 				u.repath -= dt
@@ -2486,8 +2516,18 @@ func _shots(dt: float) -> void:
 			n.look_at(p + (p - prev), Vector3.UP)
 			n.rotate_object_local(Vector3.UP, PI)
 		if t >= 1.0:
-			n.queue_free()
 			shots.erase(s)
+			var way := Vector2(b.x - a.x, b.z - a.z).normalized()
+			if tgt.dead:
+				n.queue_free()
+				continue
+			Fight.impact(self, tgt, way, false)
+			# the spear stays in what it hit for a while
+			n.reparent(tgt.node)
+			n.position = Vector3(0, 0.2 if tgt.animal else 0.26, 0) / tgt.node.scale.y
+			var gone := n.create_tween()   # (its own: it goes with the spear if the body is taken away first)
+			gone.tween_interval(2.5)
+			gone.tween_callback(n.queue_free)
 			hurt(tgt, float(s["dmg"]), s["by"])
 
 func hurt(u: Unit, dmg: float, by: Unit) -> void:
@@ -2498,7 +2538,7 @@ func hurt(u: Unit, dmg: float, by: Unit) -> void:
 	if u.role == "beast":
 		u.state = "flee"
 		u.timer = 2.4
-		u.speed = 2.7
+		u.speed = 2.7 * (0.55 + 0.45 * clampf(u.hp / maxf(u.hp_max, 1.0), 0.0, 1.0))   # the worse hurt, the slower it gets away
 		var away := (u.pos - by.pos).normalized() if by != null else Vector2(0, -1)
 		go(u, _jungle_near(u.pos + away * 3.0, 2))
 	if u.hp <= 0.0:
@@ -2509,7 +2549,7 @@ func _die(u: Unit) -> void:
 	u.path = PackedVector2Array()
 	match u.role:
 		"beast":
-			u.node.rotation.z = PI * 0.5
+			Fight.fall(self, u, false)
 			u.timer = 45.0
 		"tiger":
 			var gold := 40 + 20 * g.istana_lvl()
@@ -2517,12 +2557,12 @@ func _die(u: Unit) -> void:
 			g.stats["tigers"] = int(g.stats["tigers"]) + 1
 			g.toast.emit(L.t("tiger_dead", [gold]), 2)
 			foes.erase(u)
-			_vanish(u)
+			Fight.fall(self, u, true)
 			_all_clear()
 		"lanun":
 			raid["killed"] = int(raid.get("killed", 0)) + 1
 			foes.erase(u)
-			_vanish(u)
+			Fight.fall(self, u, true)
 			_raid_check()
 		"pendekar", "hero":
 			# struck down, not killed: to a sick-bed for days (see _wounded)
@@ -2749,6 +2789,8 @@ func _foes(dt: float) -> void:
 				foes.append(u)
 	var defs := _defenders()
 	for u: Unit in foes.duplicate():
+		if u.dead:   # (struck down a moment ago, in this same frame)
+			continue
 		u.cd -= dt
 		u.timer -= dt
 		# fight whoever is on top of us
@@ -2760,11 +2802,10 @@ func _foes(dt: float) -> void:
 				nd = dist
 				near = d
 		if near != null and u.state != "leave":
-			u.anim = "attack"
+			u.anim = "guard"
 			_face(u, near.pos - u.pos, dt)
-			if u.cd <= 0.0:
-				u.cd = 1.0
-				hurt(near, u.atk * randf_range(0.8, 1.2), u)
+			if u.cd <= 0.0 and Fight.ready(u):
+				Fight.begin(self, u, near, u.atk * randf_range(0.8, 1.2), 1.0)
 		else:
 			match u.state:
 				"advance":
@@ -2830,11 +2871,10 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 		var f := u.foe
 		var dist := f.pos.distance_to(u.pos)
 		if dist < 0.7:
-			u.anim = "attack" if int(u.at * 0.7) % 2 == 0 else "silat"
+			u.anim = "guard"
 			_face(u, f.pos - u.pos, dt)
-			if u.cd <= 0.0:
-				u.cd = 0.8
-				hurt(f, u.atk * randf_range(0.8, 1.25) * (1.5 if rally_t > 0.0 else 1.0), u)
+			if u.cd <= 0.0 and Fight.ready(u):
+				Fight.begin(self, u, f, u.atk * randf_range(0.8, 1.25) * (1.5 if rally_t > 0.0 else 1.0), 0.8)
 		else:
 			u.anim = "run"
 			u.repath -= dt

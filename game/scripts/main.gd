@@ -199,6 +199,10 @@ func _ready() -> void:
 			await Review.check_hazard(self)
 			get_tree().quit()
 			return
+		if arg("check") == "fight":
+			await Review.check_fight(self)
+			get_tree().quit()
+			return
 		if arg("check") == "wounded":
 			await Review.check_wounded(self)
 			get_tree().quit()
@@ -317,6 +321,13 @@ func _follow_now() -> void:
 		var c := game.works.crew()
 		if not c.is_empty():
 			_followed = c[mini(int(arg("nth", "0")), c.size() - 1)]
+	elif want == "foe":   # a raider or the tiger, once it is in a fight
+		if _followed == null or not is_instance_valid(_followed.node) or _followed.dead or not _followed.fighter:
+			for u: Agents.Unit in game.agents.foes:
+				if _followed == null or not is_instance_valid(_followed.node) or _followed.dead or u.fighter:
+					_followed = u
+				if u.fighter:
+					break
 	elif _followed == null or not is_instance_valid(_followed.node):
 		var skip := int(arg("nth", "0"))
 		for u: Agents.Unit in game.agents.heroes if want == "hero" else (game.agents.kin if want == "child" or want == "elder" else game.agents.folk):

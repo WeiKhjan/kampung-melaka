@@ -195,6 +195,86 @@ static func sparkle(node: Node3D, at: Vector3, width: float) -> void:
 	node.add_child(p)
 	p.finished.connect(p.queue_free)
 
+## The sparks of a blow, thrown the way it went (heavy: more of them, and farther).
+static func hit(node: Node3D, at: Vector3, dir: Vector3, heavy: bool, col: Color) -> void:
+	if Prefs.low or Agents.HEADLESS:
+		return
+	var p := CPUParticles3D.new()
+	p.amount = 12 if heavy else 6
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.lifetime = 0.34 if heavy else 0.26
+	p.direction = dir.normalized()
+	p.spread = 38.0
+	p.gravity = Vector3(0, -3.2, 0)
+	p.initial_velocity_min = 0.7
+	p.initial_velocity_max = 2.1 if heavy else 1.5
+	p.scale_amount_min = 0.3
+	p.scale_amount_max = 0.75 if heavy else 0.55
+	var cv := Curve.new()
+	cv.add_point(Vector2(0, 1))
+	cv.add_point(Vector2(1, 0))
+	p.scale_amount_curve = cv
+	p.mesh = _star()
+	p.color = col
+	p.position = at
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	node.add_child(p)
+	p.finished.connect(p.queue_free)
+
+## A low puff of dust where something heavy comes down.
+static func dust(node: Node3D, at: Vector3, n: int) -> void:
+	if Prefs.low or Agents.HEADLESS:
+		return
+	if _dust_mesh == null:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true
+		m.vertex_color_use_as_albedo = true
+		m.albedo_color = Color(0.74, 0.66, 0.52, 0.5)
+		var q := SphereMesh.new()
+		q.radius = 0.05
+		q.height = 0.07
+		q.radial_segments = 6
+		q.rings = 3
+		q.material = m
+		_dust_mesh = q
+	var p := CPUParticles3D.new()
+	p.amount = n
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.lifetime = 0.8
+	p.direction = Vector3.UP
+	p.spread = 80.0
+	p.flatness = 0.7
+	p.gravity = Vector3(0, 0.12, 0)
+	p.initial_velocity_min = 0.25
+	p.initial_velocity_max = 0.6
+	p.damping_min = 1.2
+	p.damping_max = 1.8
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.5
+	var cv := Curve.new()
+	cv.add_point(Vector2(0, 0.5))
+	cv.add_point(Vector2(0.3, 1))
+	cv.add_point(Vector2(1, 0))
+	p.scale_amount_curve = cv
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 1))
+	gr.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = gr
+	p.mesh = _dust_mesh
+	p.position = at
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	node.add_child(p)
+	p.finished.connect(p.queue_free)
+
+static var _dust_mesh: SphereMesh
+
 # ---------- shared meshes ----------
 
 static func _star() -> ArrayMesh:

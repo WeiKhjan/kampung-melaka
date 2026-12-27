@@ -1296,6 +1296,124 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=fight: a blow lands when its swing says so and not before; it stops both for a moment, rocks and knocks
+## back whoever takes it and breaks off what he was about to do; some are heavy, some are parried; the dead fall
+## the way the blow went; a spear leaves the hand at the release of the throw, and a hit deer gets away slower.
+static func check_fight(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.35
+	Engine.time_scale = 2.0
+	# 1. a raid on a town with warriors
+	var men := a._defenders().size()
+	a.spawn_raid(5)
+	var w := 0.0
+	while a.foes.is_empty() and w < 60.0:
+		w += await _frame(m)
+	var raiders: Array = a.foes.duplicate()
+	var most := {"stop": 0.0, "push": 0.0, "bend": 0.0, "lunge": 0.0, "reel": 0.0}
+	var anims := {}
+	var early := 0          # somebody lost blood before any blow had reached its contact
+	var hp0 := 0.0
+	for u: Agents.Unit in raiders + a._defenders():
+		hp0 += u.hp
+	var back := 0.0         # how far a dead raider's body has tipped
+	var lying := 0
+	w = 0.0
+	while w < 150.0 and (not a.foes.is_empty() or w < 5.0):
+		w += await _frame(m)
+		var hp := 0.0
+		for u: Agents.Unit in raiders + a.guards + a.heroes:
+			if not is_instance_valid(u.node):
+				continue
+			hp += u.hp
+			most["stop"] = maxf(most["stop"], u.stop)
+			most["push"] = maxf(most["push"], u.push.length())
+			most["bend"] = maxf(most["bend"], u.bend.length())
+			most["lunge"] = maxf(most["lunge"], u.lunge.length())
+			most["reel"] = maxf(most["reel"], u.reel)
+			if u.fighter and not u.dead and u.state != "recover":
+				anims[u.anim] = true
+			if u.role == "lanun" and u.dead:
+				back = minf(back, u.node.rotation.x)
+		if Fight.seen["landed"] == 0 and Fight.seen["thrown"] == 0 and hp < hp0 - 0.01 and a.shots.is_empty():
+			early += 1
+	for u: Agents.Unit in raiders:
+		if u.dead:
+			lying += 1
+	var s: Dictionary = Fight.seen
+	print("FIGHT raid: %d raiders against %d; %d blows begun, %d landed (%d heavy), %d parried, %d out of reach, %d knocked out of the hand; contact at most %.3f s late" % [raiders.size(), men, s["begun"], s["landed"], s["heavy"], s["parried"], s["missed"], s["cut_short"], s["late"]])
+	print("FIGHT raid: stop up to %.2f s, knocked back up to %.2f, rocked up to %.2f rad, step in up to %.2f, flinch up to %.2f s; poses seen %s; harm before any contact %d" % [most["stop"], most["push"], most["bend"], most["lunge"], most["reel"], anims.keys(), early])
+	print("FIGHT raid: over after %.0f s; %d raiders struck down, %d fell (tipped back to %.2f rad); %d of ours wounded" % [w, lying, s["fell"], back, a.wounded()])
+	if s["landed"] < 6 or s["heavy"] < 1 or s["parried"] < 1 or s["late"] > 0.12 or early > 0:
+		bad += 1
+	if most["stop"] < 0.06 or most["push"] < 0.08 or most["bend"] < 0.1 or most["lunge"] < 0.08 or not anims.has("guard"):
+		bad += 1
+	if lying < 1 or s["fell"] < lying or back > -1.4:
+		bad += 1
+	# 2. the hunt: the spear leaves the hand at the release; a hit deer is rocked and gets away slower; a dead one falls
+	var hunter: Agents.Unit = a.folk[0]
+	for u in a.folk:
+		if u.node.visible and not u.lying and u.state != "sleep":
+			hunter = u
+			break
+	var at := a._jungle_near(hunter.pos, 6)
+	var deer := a._unit("rusa", "beast", at, 0, true)
+	deer.hp = 30.0
+	deer.hp_max = 30.0
+	a.beasts.append(deer)
+	hunter.pos = at + Vector2(1.6, 0.4)
+	hunter.path = PackedVector2Array()
+	var shots0 := a.shots.size()
+	var thrown0: int = s["thrown"]
+	Fight.begin(a, hunter, deer, 12.0, 1.5, "throw")
+	var t_shot := -1.0
+	var t_hit := -1.0
+	var rocked := 0.0
+	var fled := 0.0
+	w = 0.0
+	while w < 3.0:
+		w += await _frame(m)
+		a._animate(hunter, 0.0)   # (he is not at his lodge: nobody else looks after him here)
+		if t_shot < 0.0 and (a.shots.size() > shots0 or s["thrown"] > thrown0):
+			t_shot = w
+		if t_hit < 0.0 and deer.hp < 30.0:
+			t_hit = w
+			fled = deer.speed
+		rocked = maxf(rocked, deer.bend.length())
+	print("FIGHT hunt: the spear left the hand %.2f s into the throw (release at %.2f), struck after %.2f s; the deer was rocked %.2f rad, ran off at %.2f (unhurt 2.70), hp %.0f/30" % [t_shot, Fight.CONTACT["throw"], t_hit, rocked, fled, deer.hp])
+	if t_shot < Fight.CONTACT["throw"] - 0.02 or t_shot > Fight.CONTACT["throw"] + 0.15 or t_hit < t_shot or rocked < 0.05 or fled >= 2.7 or fled < 1.4:
+		bad += 1
+	var was := deer.pos
+	Fight.impact(a, deer, Vector2(1, 0), true)
+	a.hurt(deer, 99.0, hunter)
+	w = 0.0
+	while w < 1.0:
+		w += await _frame(m)
+	print("FIGHT hunt: the deer is dead %s, on its side %.2f rad, slid %.2f, still on the map %s" % [deer.dead, absf(deer.node.rotation.z), deer.node.position.distance_to(Vector3(was.x, deer.node.position.y, was.y)), a.beasts.has(deer)])
+	if not deer.dead or absf(absf(deer.node.rotation.z) - PI * 0.5) > 0.1 or not a.beasts.has(deer):
+		bad += 1
+	# 3. the tiger springs, and every blow of its paw is a heavy one
+	var heavy0: int = s["heavy"]
+	var landed0: int = s["landed"]
+	a.spawn_tiger()
+	var tiger: Agents.Unit = a.foes[0] if not a.foes.is_empty() else null
+	var leap := 0.0
+	w = 0.0
+	while w < 120.0 and not a.foes.is_empty():
+		w += await _frame(m)
+		if tiger != null and is_instance_valid(tiger.node) and not tiger.dead:
+			leap = maxf(leap, tiger.hop)
+	print("FIGHT tiger: gone after %.0f s, sprang %.2f high, its blows %d of them heavy %d; on its side %s" % [w, leap, s["landed"] - landed0, s["heavy"] - heavy0, "yes" if tiger != null and tiger.dead else "no (it got away)"])
+	if tiger == null or not a.foes.is_empty():
+		bad += 1
+	Engine.time_scale = 1.0
+	print("FIGHT all well" if bad == 0 else "FIGHT %d wrong" % bad)
+
 ## --check=wounded: warriors struck down go to a sick-bed for days, share the beds with the sick, sit it out far
 ## longer when there is none, and are not counted among the defenders meanwhile.
 static func check_wounded(m: Node) -> void:

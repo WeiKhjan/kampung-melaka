@@ -589,6 +589,50 @@ def swat(rng, take):
     return out
 
 
+# ---- a fight: everything of a blow sounds on the moment it lands (click, body, thump); heavier is lower and longer
+
+@fx("swing", 3, gain=-13, gap=120, spread=0.07)
+def swing(rng, take):
+    out = buf(0.2)
+    add(out, swish(rng, 0.16, 1200, 7000, 0.45, 1.6), 0, 1.0)
+    return out
+
+
+@fx("hit", 4, gain=-8, gap=70, spread=0.06)
+def hit(rng, take):
+    out = buf(0.2)
+    add(out, click(rng, 0.004, 2400, 4200), 0, 0.9)
+    add(out, nz(rng, 0.09, 500, 1100) * expd(secs(0.09), 0.02), 0.001, 1.0)
+    add(out, thud(rng, rng.uniform(150, 190), 0.12, 0.6, 0.25, 500), 0.002, 0.55)
+    return out
+
+
+@fx("hit_heavy", 3, gain=-6, gap=120, spread=0.05)
+def hit_heavy(rng, take):
+    out = buf(0.29)
+    add(out, click(rng, 0.005, 1800, 3600), 0, 0.8)
+    add(out, nz(rng, 0.12, 300, 900) * expd(secs(0.12), 0.03), 0.001, 1.0)
+    add(out, thud(rng, rng.uniform(85, 105), 0.26, 0.9, 0.3, 400), 0.002, 1.0)
+    return out
+
+
+@fx("clang", 3, gain=-8, gap=120, spread=0.05)
+def clang(rng, take):
+    out = buf(0.29)
+    f = rng.uniform(1500, 1900)
+    add(out, modes(0.28, [(f, 1.0, 0.05), (f * 1.47, 0.8, 0.04), (f * 2.3, 0.6, 0.03), (f * 3.4, 0.35, 0.02), (f * 0.52, 0.3, 0.02)], rng, 0.0006), 0, 1.0)
+    add(out, click(rng, 0.002, 3000, 10000), 0, 0.8)
+    return out
+
+
+@fx("body_fall", 2, gain=-9, gap=300, spread=0.06)
+def body_fall(rng, take):
+    out = buf(0.29)
+    add(out, thud(rng, rng.uniform(62, 78), 0.24, 0.5, 0.9, 450), 0, 1.0)
+    add(out, swish(rng, 0.18, 900, 4000, 0.15, 1.0), 0.01, 0.2)
+    return out
+
+
 @fx("fly_buzz", 2, gain=-14, gap=1500, long=True)
 def fly_buzz(rng, take):
     n = secs(rng.uniform(1.0, 1.5))
