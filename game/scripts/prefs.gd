@@ -11,6 +11,10 @@ static var low := false
 static var seen_intro := false
 static var by_hand := false     # the player has chosen the graphics: the speed check leaves them alone
 
+static var quick_night := true  # the hours in which the whole kampung sleeps go by faster (Moments)
+static var auto_cam := true     # the camera goes by itself to feasts, family days and trouble (Moments)
+static var told_night := false  # the note about the quick night has been shown
+
 static var tutor := 0           # how far the first-minutes hints have got; -1: seen or skipped
 
 static func load_all() -> void:
@@ -31,9 +35,13 @@ static func load_all() -> void:
 	seen_intro = bool(d.get("intro", false))
 	by_hand = bool(d.get("hand", false))
 	tutor = int(d.get("tutor", 0))
+	quick_night = bool(d.get("qn", true))
+	auto_cam = bool(d.get("cam", true))
+	told_night = bool(d.get("tn", false))
 
 static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor}))
+		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor,
+			"qn": quick_night, "cam": auto_cam, "tn": told_night}))
 		f.close()

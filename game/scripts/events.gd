@@ -147,13 +147,16 @@ func _choose() -> void:
 		"birth":
 			next[kind] = g.day + randi_range(5, 8)
 			births.append([g.day, c])
+			g.stats["births"] = int(g.stats.get("births", 0)) + 1
 		"funeral":
 			next[kind] = g.day + randi_range(14, 20)
 			mourn[now["home"]] = g.day
 			if forced == "" and not _hinted and ((c == "melayu" and g.find("kubur") == null) or (c == "cina" and g.find("kubur_cina") == null)):
 				_hinted = true
 				g.toast.emit(L.t("ev_need_grave"), 0)
-	g.toast.emit(L.t("ev_" + kind + "_t", [L.t("c_" + c)]), 2 if kind != "funeral" else 0)
+	var hb := house(str(now["home"]))
+	g.spot.emit(L.t("ev_" + kind + "_t", [L.t("c_" + c)]), 2 if kind != "funeral" else 0, func() -> Vector3:
+		return f.scene_at() if not f.acts.is_empty() else (hb.center() if hb != null and g.blds.has(hb) else Vector3.INF))
 
 ## One more villager of a community, if there is a bed.
 func _join(c: String) -> bool:
