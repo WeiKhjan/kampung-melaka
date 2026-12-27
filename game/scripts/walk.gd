@@ -71,6 +71,14 @@ var _err_key := ""
 var _spot_b: Game.Bld
 var _place_t := 0.0
 var _cross := true           # the crossroads of whoever is walked as lies open on the card (false: put by for now)
+var find_box: PanelContainer # the line that is out, and what has just been caught or picked up (Finds)
+var _find := {}              # the last catch or find, as Finds.take gives it
+var _find_t := 0.0           # seconds it stays up
+var _find_key := ""
+var _cue := Vector3.ZERO     # what the fishing animation is to show: a bite, the pull, the catch held up
+var _pick := -1              # the spot whose thing is being picked up
+var _pick_t := 0.0
+const FIND_SHOW := 4.5       # seconds a find stays on the screen (a new kind, with its page: twice that)
 
 func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	g = game
@@ -109,6 +117,10 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	err_box.visible = false
 	err_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(err_box)
+	find_box = PanelContainer.new()
+	find_box.visible = false
+	find_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(find_box)
 	rig.dragged.connect(func() -> void: _held = 3.5)
 	a.lead = _drive
 
@@ -152,6 +164,8 @@ func walk() -> void:
 	a.take(u)
 	u.led = true
 	_cross = true
+	_find_t = 0.0
+	g.finds.show(true)
 	if g.bonds.my_unit() == null:
 		become(u)
 
@@ -194,6 +208,7 @@ func leave() -> void:
 		u.vel = 0.0
 	_joy = -1
 	_joy_v = Vector2.ZERO
+	g.finds.show(false)
 	if mode == "walk":
 		mode = "follow"
 		ui.bar.visible = ui.placing.is_empty() and not ui.sheet.visible
@@ -230,6 +245,7 @@ func _process(dt_: float) -> void:
 		card.visible = false
 		acts.visible = false
 		err_box.visible = false
+		find_box.visible = false
 		return
 	if ui.title != null:
 		close()
@@ -254,12 +270,15 @@ func _process(dt_: float) -> void:
 		meet.tick(dt)
 		_actions()
 		_errand_line()
+		_find_line(dt)
 		if act == "":   # (a child standing by people at work is watching them)
 			g.hayat.near(who, dt_)
+			g.finds.startle(who, clampf(_joy_v.length(), 0.0, 1.0) if who.vel > 0.3 else 0.0)
 	else:
 		ui.quest_box.visible = true
 		acts.visible = false
 		err_box.visible = false
+		find_box.visible = false
 	stick.queue_redraw()
 
 func _place() -> void:
@@ -880,6 +899,16 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 			u.anim = "cat_play"
 			if act_t > 9.2:
 				_rise()
+		"fish":
+			_fish_on(u, dt)
+		"pick":
+			u.anim = "squat"
+			_pick_t += dt
+			if _pick_t > 0.8:
+				var got := g.finds.pick(u, _pick)
+				_rise()
+				if not got.is_empty():
+					_found(got)
 		"deed":
 			_deed_on(u, dt)
 
@@ -916,9 +945,16 @@ func _rise() -> void:
 		u.pi = 0
 		u.hold = ""
 	u.lift = y
+	if act == "fish":
+		g.finds.stop()
+		_cue = Vector3.ZERO
+		Chars.set_cue(u.node, _cue)
+		if _find.is_empty() or _find_t <= 0.0:
+			_find_key = ""
 	act = ""
 	act_t = 0.0
 	_seat = []
+	_pick = -1
 	if _cat != null:
 		_cat.held = false
 		_cat = null
@@ -1313,6 +1349,30 @@ func _do(what: String) -> void:
 			act_t = 0.0
 			g.hayat.did(u, "join")
 			a._face(u, Vector2(0.7, 0.7), 0.3)
+		"cast":
+			var w := g.finds.water_at(u.pos, _way)
+			if not w.is_empty():
+				g.finds.cast(w)
+				_seat = []
+				_cue = Vector3.ZERO
+				_find_t = 0.0
+				act = "fish"
+				act_t = 0.0
+				var at: Vector2 = w["at"]
+				g.sound.emit("water_plop", Vector3(at.x, 0, at.y))
+		"pull":
+			_pull(u)
+		"pick":
+			var i := g.finds.near(u.pos)
+			if i >= 0:
+				var p: Vector2 = g.finds.spots[i]["p"]
+				var d := p - u.pos
+				var back := p - d.normalized() * 0.2 if d.length() > 0.2 else u.pos
+				_seat = [back, u.lift, d, ""] if stand(back, u.lift) >= 0.0 else []
+				_pick = i
+				_pick_t = 0.0
+				act = "pick"
+				act_t = 0.0
 		"pet":
 			_cat = a.kith.cat_near(u.pos, 0.8)
 			if _cat != null:
@@ -1338,6 +1398,8 @@ func u_can_drink() -> bool:
 func _actions() -> void:
 	var l: Array = []
 	var here: Game.Bld = near_place() if act == "" else null   # asked once: the answer may change between two askings
+	var fd := -1       # the thing on the ground at hand
+	var bite := false  # something is on the line
 	if meet.on():
 		pass
 	elif act == "":
@@ -1353,8 +1415,19 @@ func _actions() -> void:
 			l.append(["join", "fun"])
 		if _near_work() != null:
 			l.append(["work", "worker"])
+		fd = g.finds.near(who.pos)
+		if fd >= 0:
+			l.push_front(["pick", "gift"])
+		if not g.finds.water_at(who.pos, _way).is_empty():
+			l.append(["cast", "ikan"])
 	elif act == "work" or act == "deed":
 		l.append(["stop", "up"])
+	elif act == "fish":
+		bite = str(g.finds.line.get("phase", "")) == "bite"
+		l.append(["pull", "ikan"])
+		l.append(["stand", "up"])
+	elif act == "pick":
+		pass
 	else:
 		if act == "sit" and _seat.size() > 6 and _seat[6] and (_seat[4] as Game.Bld).active > 0 and (g.stock_of(_seat[4], "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0):
 			l.append(["eat", "food"])
@@ -1362,7 +1435,7 @@ func _actions() -> void:
 			l.append(["tuak", "tuak"])   # (the glyph is a cup)
 		if act != "pet":
 			l.append(["stand", "up"])
-	var key := str(l) + str(L.lang) + (here.id if here != null else "")
+	var key := str(l) + str(L.lang) + (here.id if here != null else "") + (str(g.finds.spots[fd]["id"]) if fd >= 0 else "") + ("!" if bite else "")
 	acts.visible = not ui.hidden
 	if key == _acts_key:
 		return
@@ -1371,12 +1444,144 @@ func _actions() -> void:
 		acts.remove_child(c)
 		c.queue_free()
 	for e: Array in l:
-		var b := ui.ibtn(e[1], _do.bind(e[0]), 2 if e[0] != "stand" else 1, L.t("act_" + e[0]), 34, true)
-		b.custom_minimum_size = Vector2(84, 78)
+		var b := ui.ibtn(e[1], _do.bind(e[0]), (2 if e[0] != "stand" else 1) if not (bite and e[0] == "pull") else 3, L.t("act_" + e[0]), 34, true)
+		b.custom_minimum_size = Vector2(84, 78) if e[0] != "pull" else Vector2(118, 96)
+		if e[0] == "pick":   # the thing's own picture
+			b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
+		elif e[0] == "cast" or e[0] == "pull":
+			b.icon = ui.tex_of("fd_kembung", 34, true)
 		if e[0] == "place":   # the building's own picture
 			var at := here
 			b.icon = ui.tex_of("%s%d" % [at.id, at.lvl] if not D.is_decor(at.id) else "%s~%d" % [at.id, at.variant & 15], 34, true)
 		acts.add_child(b)
+
+# ---------- a line in the water, and things on the ground (Finds) ----------
+
+## The line is out: the wait, the bite, the pull.
+func _fish_on(u: Agents.Unit, dt: float) -> void:
+	var fi := g.finds
+	if not fi.fishing():
+		_rise()
+		return
+	var at: Vector2 = fi.line["at"]
+	a._face(u, at - u.pos, dt)
+	u.anim = "angle"
+	var here := Vector3(at.x, 0.0, at.y)
+	match fi.step(dt):
+		"bite":
+			g.sound.emit("water_plop", here)
+			g.floater.emit(u.node.position + Vector3(0, 0.95, 0), "!", "hit")
+			Input.vibrate_handheld(40)
+			_acts_key = "-"
+		"tug":
+			g.sound.emit("water_plop", here)
+			g.floater.emit(u.node.position + Vector3(0, 0.95, 0), "!", "hit")
+			_acts_key = "-"
+		"away":
+			_find = {"away": true}
+			_find_t = 2.2
+			_acts_key = "-"
+		"recast":
+			g.sound.emit("water_plop", here)
+	var ph := str(fi.line.get("phase", ""))
+	var want := Vector3(1.0 if ph == "bite" else 0.0, 1.0 if ph == "fight" else 0.0, 1.0 if ph == "show" else 0.0)
+	_cue = _cue.move_toward(want, dt * 5.0)
+	Chars.set_cue(u.node, _cue)
+
+func _pull(u: Agents.Unit) -> void:
+	match g.finds.pull(u):
+		"early":
+			_find = {"early": true}
+			_find_t = 1.6
+		"pulled":
+			_cue.y = 1.0
+			g.sound.emit("pick", u.node.position)
+		"caught":
+			_cue = Vector3(0, 1, 0)
+			_found(g.finds.line["res"])
+	_acts_key = "-"
+
+## Something has come to hand: the sound of it, and its card.
+func _found(res: Dictionary) -> void:
+	_find = res
+	_find_t = FIND_SHOW * (2.0 if bool(res.get("new", false)) else 1.0)
+	_find_key = ""
+	g.sound.emit("good" if bool(res.get("new", false)) or bool(res.get("record", false)) else "pick", who.node.position)
+
+## Over the head of whoever is walking: how the line is doing, or what has just been caught or found.
+func _find_line(dt: float) -> void:
+	_find_t = maxf(0.0, _find_t - dt)
+	var fi := g.finds
+	var res := _find if _find_t > 0.0 else {}
+	var ph := str(fi.line.get("phase", "")) if act == "fish" else ""
+	var text := ""
+	if res.has("id"):
+		pass
+	elif res.has("away"):
+		text = L.t("fd_away")
+	elif res.has("early"):
+		text = L.t("fd_early")
+	elif ph == "bite":
+		text = L.t("fd_pull")
+	elif ph == "fight":
+		text = L.t("fd_fight")
+	elif ph == "wait":
+		text = L.t("fd_none_here" if fi.line.has("none") else "fd_wait_" + str(fi.line["kind"]))
+	find_box.visible = (res.has("id") or text != "") and not ui.hidden and not shy and not meet.on()
+	if not find_box.visible:
+		return
+	var s := root.get_viewport_rect().size
+	var key := "%s|%s|%d|%d" % [str(res.get("id", "")) + str(res.get("n", 0)), text, L.lang, int(s.x)]
+	if key != _find_key:
+		_find_key = key
+		for c in find_box.get_children():
+			find_box.remove_child(c)
+			c.queue_free()
+		if res.has("id"):
+			find_box.add_theme_stylebox_override("panel", ui.sbox(UI.PAPER, UI.R_BTN, UI.GOLD if bool(res.get("new", false)) else Color(UI.TEAK, 0.7), 3, 10))
+			find_box.add_child(find_card(res, minf(360.0, s.x - 60.0)))
+		else:
+			var hot := ph == "bite" and not res.has("away") and not res.has("early")
+			find_box.add_theme_stylebox_override("panel", ui.sbox(Color(UI.RED if hot else UI.INK, 0.9 if hot else 0.8), UI.R_BTN, UI.GOLD, 2, 8))
+			var h := ui.hbox(6)
+			find_box.add_child(h)
+			h.add_child(ui.icon("fd_kembung", 26, true))
+			h.add_child(ui.lbl(text, 22 if hot else 17, UI.CREAM))
+	find_box.reset_size()
+	var y := s.y * 0.5 - 130.0 - find_box.size.y
+	var top := ui._top_bottom + 8.0
+	if s.x < s.y * 1.2:
+		top = maxf(top, (err_box.position.y + err_box.size.y if err_box.visible else card.position.y + card.size.y) + 6.0)
+	find_box.position = Vector2((s.x - find_box.size.x) * 0.5, maxf(top, y))
+
+## The card of a catch or a find: its picture, its name, how long it is, what the stores got; for the first of a
+## kind also what people here say of it.
+func find_card(res: Dictionary, w: float) -> Control:
+	var k := Finds.kind(str(res["id"]))
+	var first := bool(res.get("new", false))
+	var h := ui.hbox(10)
+	h.add_child(ui.pic("fd_" + str(k["id"]), 60))
+	var v := ui.vbox(2)
+	v.custom_minimum_size = Vector2(w - 90.0, 0)
+	h.add_child(v)
+	var top := ui.hbox(6)
+	v.add_child(top)
+	top.add_child(ui.lbl(Finds.tx(k["n"]), 21, UI.INK))
+	if first:
+		top.add_child(ui.chip(UI.row("star", L.t("fd_new"), "good"), UI.F_S))
+	var bits: PackedStringArray = []
+	if int(res.get("size", 0)) > 0:
+		bits.append(L.t("fd_size", [int(res["size"])]) + (" · " + L.t("fd_record") if bool(res.get("record", false)) else ""))
+	for r: String in res.get("get", {}):
+		bits.append("+%d %s" % [int(res["get"][r]), L.t(r)])
+	if not first and int(res.get("n", 0)) > 1:
+		bits.append(L.t("fd_count", [int(res["n"])]))
+	if not bits.is_empty():
+		v.add_child(ui.lbl(" · ".join(bits), 16, UI.TEAK, true))
+	if first:
+		v.add_child(ui.lbl(Finds.tx(k["d"]), 16, UI.INK, true))
+		v.add_child(ui.lbl(L.t("fd_book", [g.finds.found(), Finds.total()]), 14, UI.TEAK))
+	return h
 
 # ---------- hands ----------
 

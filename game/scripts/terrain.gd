@@ -485,6 +485,14 @@ static func pond_dist(x: float, z: float) -> float:
 		d = minf(d, Vector2(x - p[0], z - p[1]).length() - p[2])
 	return d
 
+## Whether this place has a river at all (Pulau Langkawi has only its lake and a pond).
+static func has_river() -> bool:
+	return not _riv.is_empty() or not _seg_a.is_empty()
+
+## Whether this place has any such still water.
+static func has_pond() -> bool:
+	return _pools.size() > (1 if site_id <= 1 or site_id == 5 else 0)
+
 ## Where the waterfall drops into its pool (x, z); far off the map where this place has none.
 static func fall_at() -> Vector2:
 	if site_id > 1 or _pools.is_empty():

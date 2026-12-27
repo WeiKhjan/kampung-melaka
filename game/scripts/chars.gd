@@ -2186,6 +2186,10 @@ static func set_item(n: Node3D, slot: String, id: String) -> void:
 	if r.anim != "":
 		Anim._equip(r)
 
+## What an animation that is led from outside is to show just now (each of the three 0..1; see the animation).
+static func set_cue(n: Node3D, cue: Vector3) -> void:
+	(n.get_meta(&"rig") as Anim.Rig).cue = cue
+
 ## Sits someone down whatever they are doing: "floor", "stool" (a seat 0.13 high), "kneel", "squat", "legs" or "" to stand.
 static func set_seat(n: Node3D, seat: String) -> void:
 	var r: Anim.Rig = n.get_meta(&"rig")

@@ -209,6 +209,7 @@ func set_glyph(b: Button, glyph: String, px := 26) -> void:
 ## "troops"), otherwise the glyph of that name. `dark` gives glyphs a cream outline, for dark backgrounds.
 func tex_of(key: String, px := 30, dark := false) -> Texture2D:
 	if key.begins_with("f_"): return FestUI.tex(key, px, CREAM if dark else Glyphs.INK)  # fest
+	if key.begins_with("fd_"): return FindArt.tex(key, px, CREAM if dark else Glyphs.INK)  # what is caught and found (Finds)
 	var t: Texture2D = thumbs.get_tex(key) if thumbs != null else null
 	if t == null:
 		t = Glyphs.tex(key, px, CREAM if dark else Glyphs.INK)

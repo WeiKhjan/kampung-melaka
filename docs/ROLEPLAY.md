@@ -11,6 +11,8 @@ something to do. The list behind it is **data**, not code. So a new building can
 | `game/scripts/meet.gd` | the panel |
 | `game/scripts/walk.gd` | walking there and playing it |
 | `game/scripts/hayat.gd` | the crossroads and promises in every villager's life |
+| `game/scripts/finds.gd` | what can be caught on a line and picked up off the ground (see "Catching and finding" below) |
+| `game/scripts/find_art.gd` | the picture of each of those kinds, and the thing that lies on the ground |
 
 The two sides of role play know of each other: whom somebody was close to in their life so far is already a friend when the
 player takes them on, a promise kept or broken is felt by the one it was about, and talks, meals and sitting down at a
@@ -123,6 +125,48 @@ Role play is taken care of; these are the usual steps, for completeness:
 - `models.gd`: a line in `mesh()` that builds the model
 - if it has workers: a routine in `Life.WORK` (`life.gd`), which also brings "Lend a hand"
 - nice to have: a story in `cards.gd`, lines `job_<id>` in `talk.gd` (without them its workers use general ones), guests' places in `Agents._spots`
+
+## Catching and finding
+
+Out of doors there are things to do with one's own hands: a line in any water, and things lying on the ground that are
+laid out anew every dawn. The kinds are **data** too: a line in `Finds.KINDS`.
+
+```gdscript
+{"id": "kembung", "at": ["sea"], "rare": 0, "size": [15, 25], "get": {"ikan": 1}, "art": ["fish", "6f93a8", "e9ecdf", 1.0, 0.3, 0, 1],
+	"n": ["甘望鱼", "Indian Mackerel", "Ikan Kembung"],
+	"d": ["海峡边最家常的鱼……", "The everyday fish of the Straits …", "Ikan harian di Selat …"]},
+```
+
+| Key | Meaning |
+| --- | --- |
+| `at` | where: `sea`, `river`, `pond` (on a line), `shore`, `forest`, `field`, `bank` (on the ground) |
+| `rare` | 0 common, 1 now and then, 2 seldom. On a line, the rarer the shorter the bite and the more pulls |
+| `size` | from and to, in cm: only for what is caught on a line |
+| `when` | the hours it is about: `day`, `dusk`, `night` (left out: always) |
+| `season`, `rain`, `fruit`, `site` | only in that monsoon, after rain, in the fruit season, in those places |
+| `shy` | a creature that flees from somebody who comes running: the stick must be pushed gently |
+| `bug` | a small creature: its page is in that section of the book |
+| `get` | what the kampung's stores gain |
+| `art` | how it is drawn: a shape of `FindArt._sketch`, then colours and what that shape takes |
+| `n`, `d` | its name, and one line that people here would say of it, in three languages |
+
+A place without a pond keeps its pond fish in the river, and a place without a river (Pulau Langkawi) its river fish in
+the lake, so that every kind can be come by wherever one settles (except the two that live only in some places).
+
+The pace of it is a handful of numbers at the top of `finds.gd`: how long before a bite, how long it is on, how many
+pulls, how much lies about each day.
+
+```bash
+godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=finds --shot=/tmp/x.png --wait=2
+```
+
+ends with `FINDS all well`: every kind has a name, a line, a picture and a thing to lie on the ground; something bites
+in every water at every hour; a villager picks things up, creeps up on a shy one, and fishes the sea, the river and the
+pond from the wait to the catch; the book and the save hold it. Worth a run with `--site=2` (no river) and `--site=4`
+(no pond) as well.
+
+To look at it: `--ui=fishing --pick=river` (or `sea`, `pond`), `--ui=catch`, `--ui=ground --pick=shore`,
+`--ui=book_finds`, and `--ui=book_finds --pick=sheet` for every picture at once.
 
 ## Checking it
 

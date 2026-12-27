@@ -4,10 +4,10 @@ extends RefCounted
 ## milestones), a villager's life page, the name picker, the welcome-back card, and the photograph.
 ## Made anew with every UI.rebuild(), so what must outlive a turn of the screen is static.
 
-const TABS := [["log", "quest"], ["cards", "book"], ["goods", "gift"], ["miles", "star"]]
+const TABS := [["log", "quest"], ["cards", "book"], ["finds", "ikan"], ["goods", "gift"], ["miles", "star"]]
 const GROUP_ICON := {"building": "home", "festival": "star", "legend": "book", "wildlife": "tree", "food": "food", "craft": "build", "game": "fun", "people": "people", "history": "map"}
 const MILE_ICON := {"pop": "people", "day": "sun", "kinds": "star", "weddings": "heart", "births": "smile", "meals": "food", "keris": "shield", "trades": "trade",
-	"happy": "smile", "seri": "star", "comm": "harmony", "cards": "book", "goods": "gift", "photos": "camera", "friends": "heart", "errands": "quest", "places": "home"}
+	"happy": "smile", "seri": "star", "comm": "harmony", "cards": "book", "goods": "gift", "photos": "camera", "friends": "heart", "errands": "quest", "places": "home", "found": "fd_kembung"}
 
 static var tab := "log"
 static var life_pid := 0          # whose life page is open (for a turn of the screen)
@@ -53,6 +53,8 @@ func open(which := "") -> void:
 		var id: String = t[0]
 		var b := ui.ibtn(t[1], func() -> void: open(id), 0 if id == tab else 1, L.t("book_" + id) if w >= 560.0 or id == tab else "", 24)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if id == "finds":
+			b.icon = ui.tex_of("fd_kembung", 24, true)
 		tabs.add_child(b)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -65,6 +67,7 @@ func open(which := "") -> void:
 	match tab:
 		"cards": _cards(list, w)
 		"goods": _goods(list)
+		"finds": _finds(list, w)
 		"miles": _miles(list)
 		_: _log(list, w)
 
@@ -80,6 +83,52 @@ func _panel(tone := "") -> PanelContainer:
 	p.add_theme_stylebox_override("panel", ui.sbox(UI.TONE_BG.get(tone, UI.PAPER2), UI.R_BTN, Color(UI.TEAK, 0.35), 1, 7))
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	return p
+
+## What has been caught and found (Finds): a page for each kind, the ones still missing as shadows with a word on
+## where and when to look.
+func _finds(list: VBoxContainer, w: float) -> void:
+	var fi := g.finds
+	list.add_child(ui.chip(UI.row("ikan", "%d / %d" % [fi.found(), Finds.total()], "good" if fi.found() >= Finds.total() else ""), UI.F_M))
+	list.add_child(ui.lbl(L.t("book_finds_d"), 15, UI.TEAK, true))
+	for pg: String in Finds.PAGES:
+		var kinds: Array = []
+		var have := 0
+		for k: Dictionary in Finds.KINDS:
+			if Finds.page(k) == pg:
+				kinds.append(k)
+				have += 1 if fi.has(str(k["id"])) else 0
+		list.add_child(ui.lbl("%s  %d / %d" % [L.t("fd_pg_" + pg), have, kinds.size()], 17, UI.MAROON))
+		for k: Dictionary in kinds:
+			var id := str(k["id"])
+			var ok := fi.has(id)
+			var p := _panel("good" if ok else "")
+			list.add_child(p)
+			var h := ui.hbox(10)
+			p.add_child(h)
+			var pic := ui.pic("fd_" + id, 50)
+			if not ok:
+				(pic.get_child(0) as CanvasItem).modulate = Color(0.24, 0.17, 0.1, 0.5)
+			h.add_child(pic)
+			var v := ui.vbox(2)
+			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(v)
+			var wide := maxf(120.0, w - 110.0)
+			if ok:
+				var e: Array = fi.got[id]
+				v.add_child(ui.lbl(Finds.tx(k["n"]), 18, UI.INK))
+				var d := ui.lbl(Finds.tx(k["d"]), 15, UI.INK, true)
+				d.custom_minimum_size = Vector2(wide, 0)
+				v.add_child(d)
+				var bits: PackedStringArray = [L.t("fd_times", [int(e[0])])]
+				if int(e[1]) > 0:
+					bits.append(L.t("fd_longest", [int(e[1])]))
+				bits.append(L.t("day", [int(e[2])]))
+				v.add_child(ui.lbl(" · ".join(bits), 14, UI.TEAK))
+			else:
+				v.add_child(ui.lbl(L.t("fd_unknown"), 18, UI.TEAK))
+				var d := ui.lbl(fi.hint(k), 15, UI.TEAK, true)
+				d.custom_minimum_size = Vector2(wide, 0)
+				v.add_child(d)
 
 func _log(list: VBoxContainer, w: float) -> void:
 	list.add_child(ui.chips_live(season_rows))
