@@ -11,7 +11,7 @@ const R := 58.0              # radius of the stick
 const TOP := 1.2             # walking speed with the stick right out
 
 ## More places to sit than the evening's visitors use: [building, x, z, height, facing (degrees), seat].
-const SEATS := [["jeti", 1.28, 2.05, 0.26, 90.0, "legs"], ["taman", 1.0, 1.72, 0.0, 0.0, "floor"], ["taman", 1.72, 1.0, 0.0, 90.0, "floor"]]
+const SEATS := [["jeti", 0.7, 1.65, 0.23, -90.0, "legs"], ["taman", 1.0, 1.72, 0.0, 0.0, "floor"], ["taman", 0.65, 1.45, 0.026, 142.0, "floor"]]
 
 var g: Game
 var a: Agents
@@ -489,13 +489,13 @@ func stand(q: Vector2, y: float) -> float:
 	var t := a._tile(q)
 	var b: Game.Bld = g.occ.get(t)
 	if b == null and g.terrain.tile(t.x, t.y) == Terrain.WATER:   # the far end of a pier
-		b = g.occ.get(t - Vector2i(0, 1))
-		if b == null or not (b.id in Solid.ON_WATER):
+		b = a.pier_at(q)   # stand
+		if b == null:
 			return -1.0
 	if b == null or b.id == "jalan" or b.id == "sawah":
 		if not g.terrain.walkable(t.x, t.y):
 			return -1.0
-		if g.is_tree(t.x, t.y) and a._trunk(t, q).distance_to(q) < 0.16:
+		if g.terrain.has_trunk(t.x, t.y) and a._trunk(t).distance_to(q) < 0.16:   # stand
 			return -1.0
 		return 0.0
 	var l := local(b, q)

@@ -102,6 +102,13 @@ func _ready() -> void:
 		start_play()
 	else:
 		ui.show_title()
+	for id: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
+		var at := Demo.spot(game, id)
+		var b := game.place(id, at.x, at.y)
+		if game.works.is_site(b):
+			game.works._drop(game.works.job_of(b))
+			game._stand(b, false)
+		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("zoom") != "":
 		rig.zoom = float(arg("zoom"))
 	if arg("at") != "":
@@ -121,6 +128,16 @@ func _ready() -> void:
 		# Capture mode for checks: skip drawing while the simulation runs, then draw a few frames and save.
 		RenderingServer.render_loop_enabled = false
 		await get_tree().create_timer(float(arg("wait", "1.0")), true, false, true).timeout
+		if arg("until") != "":   # stand: --until=chop: only once the one followed does that (no pictures are drawn until then)
+			RenderingServer.render_loop_enabled = false
+			for k in 40000:
+				await get_tree().process_frame
+				_follow_now()
+				if _followed != null and _followed.anim in arg("until").split(",") and (_followed.vel < 0.1 or _followed.anim.begins_with("carry")):
+					print("WHEN %s after %.0f s, day %d" % [_followed.anim, Time.get_ticks_msec() * 0.001, game.day])
+					break
+			RenderingServer.render_loop_enabled = true
+			await get_tree().create_timer(float(arg("then", "1.0")), true, false, true).timeout
 		if arg("cloudtest") != "" and not _cloud_tested:   # checks: "push", or "pull:<code>" (restarts from that save)
 			_cloud_tested = true
 			if arg("cloudtest") == "push":
@@ -166,6 +183,13 @@ func _ready() -> void:
 			return
 		if arg("check") == "tavern":
 			await Review.check_tavern(self)
+			get_tree().quit()
+			return
+		if arg("check") == "stand":   # stand
+			if arg("days") != "":
+				await Stand.town(self, float(arg("days")))
+			else:
+				Stand.houses(self)
 			get_tree().quit()
 			return
 		if arg("check") == "hands":

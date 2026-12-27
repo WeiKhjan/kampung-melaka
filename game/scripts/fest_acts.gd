@@ -512,8 +512,10 @@ static func crowd(f: Festival, b: Game.Bld, n: int, anims: Array, who := "own", 
 		for q in 7:
 			if out.size() >= n:
 				return out
-			var x := v.w * 0.5 + (((q + 1) / 2) * (1 if q % 2 == 1 else -1)) * 0.44 + (0.2 if row % 2 == 1 else 0.0)
-			var z := v.d + 0.42 + row * 0.42
+			var x := v.w * 0.5 + (((q + 1) / 2) * (1 if q % 2 == 1 else -1)) * 0.6 + (0.3 if row % 2 == 1 else 0.0)   # stand: elbow room
+			var z := v.d + 0.42 + row * 0.62
+			if row == 0 and f._decor_for == "deepavali" and absf(x - v.w * 0.5) < 0.45:
+				continue   # stand: the kolam lies here
 			if not f.free_at(v.at(x, z)):
 				continue
 			var k := out.size()
@@ -1177,7 +1179,7 @@ static func kolams(f: Festival, c: Array, what: String) -> Festival.Act:
 			l.append(m(x - 0.3, v.d + 0.5, 0.0, "kolam_draw", {"fem": 1, "own": true}))
 		if what != "kolam_draw":
 			l.append(m(x + 0.55, v.d + 0.5, 0.0, "lamp_light", {"fem": 1, "own": true}))
-		l.append(m(x + 0.1, v.d + 1.35, BACK, "watch", {"who": "kid", "own": true}))
+		l.append(m(x - 1.02, v.d + 0.72, RIGHT, "watch", {"who": "kid", "own": true}))   # stand: beside the pattern, not before it
 		if what == "both":
 			l.append(m(x + 1.0, v.d + 1.2, LEFT, "sparkler", {"who": "kid", "own": true}))
 		list.append(scene(f, v, c, l))

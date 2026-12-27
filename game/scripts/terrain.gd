@@ -157,6 +157,7 @@ var _noise := FastNoiseLite.new()
 var soft_tex: GradientTexture2D
 var _noise_tex: ImageTexture           # shared by the ground, water and waterfall shaders
 var _bridge_ends: Array[Vector2] = []
+var _decks: Array = []                 # stand: [west end, east end, z] of every bridge
 var _home := {}                        # land that can be reached from the palace without crossing a bridge
 var _edge: Array[Vector2i] = []        # forest tiles on that side with open ground beside them
 var deposits: Array[Vector2i] = []     # top-left tile of every tin deposit
@@ -298,6 +299,10 @@ func _height(x: float, z: float, wd: float, hl: float) -> float:
 
 ## Height agents stand at (bridges lift them over the water).
 func walk_y(x: float, z: float) -> float:
+	for e: Array in _decks:   # stand: up the ramp, over the arch and down again
+		if absf(z - e[2]) < 0.46 and x > e[0] and x < e[1]:
+			var o := minf(x - e[0], e[1] - x)
+			return 0.015 + 0.09 * smoothstep(0.0, 0.5, o) + 0.03 * sin((x - e[0]) / (e[1] - e[0]) * PI)
 	if bridge.has(Vector2i(int(floor(x)), int(floor(z)))):
 		return 0.13
 	return maxf(height(x, z), WATER_Y - 0.12)
@@ -448,6 +453,7 @@ func _ready() -> void:
 		_build_cliff()
 	_build_bridges()
 	_build_plants()
+	_index_plants()   # stand
 	match site_id:
 		0: _build_landmarks()
 		1: _landmarks_kinabalu()
@@ -927,6 +933,7 @@ func _build_bridges() -> void:
 		var x1 := i1 + 1.45
 		var z := j + 0.5
 		var ln := x1 - x0
+		_decks.append([x0, x1, z])
 		# deck height: a short ramp at each end, a slight arch between
 		var deck := func(x: float) -> float:
 			var e := minf(x - x0, x1 - x)
@@ -1145,6 +1152,8 @@ func _build_plants() -> void:
 		var k := rng.randf_range(0.86, 1.14)
 		var warm := rng.randf_range(-0.09, 0.12)
 		var key := int(floor(z)) * N + int(floor(x))
+		if kname in BLOCKS and y > -9.0 and _on_deck(Vector2(x, z), 1.0):
+			return   # stand: nothing in the way at the ends of a bridge
 		if _ore.has(key) or (_ore_view.has(key) and KINDS[kname].size() > 2):
 			return
 		((lists[kname] as Array)[vi] as Array).append([xf, Color(k * (1.0 + warm), k, k * (1.0 - warm)), key])
@@ -1172,6 +1181,19 @@ func _build_plants() -> void:
 					var ov := _open_view(x, z)
 					if ov > 0 and kname != "":
 						kname = "" if ov == 2 else "banana"
+					elif ov == 0 and li < 2 and not (kname in TIMBER) and _fellable.has(j * N + i):
+						# stand: what may be felled is a tree: a young one from the storey behind, among the shrubs of the edge
+						for q in 7:
+							var tree := _pick(_s["layers"][1], fmod(r + q * 0.37, 1.0))
+							if tree in TIMBER:
+								s *= 0.74 if li == 0 else 1.0
+								if kname == "":   # (an extra throw of the dice: everything after it stays where it was)
+									var dice := rng.state
+									put.call(tree, x + rng.randf_range(-0.3, 0.3), z + rng.randf_range(-0.3, 0.3), s)
+									rng.state = dice
+								else:
+									kname = tree
+								break
 					if kname != "":
 						put.call(kname, x + rng.randf_range(-0.3, 0.3), z + rng.randf_range(-0.3, 0.3), s)
 					for k in (2 if deep < 1.6 else (0 if dense else 1)):
@@ -1860,6 +1882,10 @@ func set_tufts(i: int, j: int, on: bool) -> void:
 			_paved[key] = true
 		_show_clearings()
 		return
+	if on:   # stand
+		_hidden.erase(key)
+	else:
+		_hidden[key] = true
 	if tufts.has(key):
 		_scale_plants(key, 1.0 if on else 0.0)
 
@@ -1867,7 +1893,230 @@ func _scale_plants(key: int, k: float) -> void:
 	for e: Array in tufts.get(key, []):   # (deep in the forest some tiles have nothing of their own)
 		var mm: MultiMesh = e[0]
 		var xf: Transform3D = e[2]
-		mm.set_instance_transform(e[1], xf if k == 1.0 else Transform3D(xf.basis.scaled(Vector3(k, k, k)), xf.origin))
+		var s := 0.0 if _aside.has(e) else k   # stand
+		mm.set_instance_transform(e[1], xf if s == 1.0 else Transform3D(xf.basis.scaled(Vector3(s, s, s)), xf.origin))
+
+# ---------- what stands in people's way ----------   (stand)
+
+const TIMBER := ["rain", "rain2", "tall", "canopy", "palm"]     # kinds with a trunk for the axe
+## Kinds one walks round. The rest (ferns, grass, reeds, litter) are waded through.
+const BLOCKS := ["rain", "rain2", "tall", "canopy", "palm", "banana", "bamboo", "nipah", "mangrove", "rock", "bush", "flower", "pitcher", "pandan", "driftwood"]
+var _girth := {}          # mesh -> how far it reaches from its root at the height of a body
+var _bars := {}           # tile index -> [[place, radius, entry of tufts], ...]
+var _hidden := {}         # tile index -> true while its plants are taken away under something built
+var _aside := {}          # entry of a plant of a neighbouring tile that reaches into something built -> how many buildings it is in the way of
+var _timber := {}         # tile index -> where its trunk stands
+
+func _index_plants() -> void:
+	for key: int in tufts:
+		for e: Array in tufts[key]:
+			var mm: MultiMesh = e[0]
+			var kind: String = _names[mm]
+			if not (kind in BLOCKS):
+				continue
+			if not _girth.has(mm.mesh):
+				_girth[mm.mesh] = _measure(mm.mesh, kind)
+			var g: Array = _girth[mm.mesh]
+			var xf: Transform3D = e[2]
+			var k := xf.basis.get_scale().x
+			var c := xf * Vector3(g[0].x, 0, g[0].y)
+			if not _bars.has(key):
+				_bars[key] = []
+			(_bars[key] as Array).append([Vector2(c.x, c.z), float(g[1]) * k, e])
+			if kind in TIMBER and xf.origin.y < 0.6:
+				_timber[key] = [Vector2(c.x, c.z), float(g[2]) * k, g[3], xf]
+
+## How a plant stands in the way of a body: [its middle, its reach from there, the reach at the height of the axe].
+static func _measure(m: Mesh, kind: String) -> Array:
+	var cut: Array = []
+	for h: float in [0.12, 0.22, 0.4]:
+		var pts := PackedVector2Array()
+		for q in m.get_surface_count():
+			if kind in TIMBER and m.surface_get_material(q) == MB.mat_leaf:
+				continue
+			var arr := m.surface_get_arrays(q)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var ix := PackedInt32Array()
+			if arr[Mesh.ARRAY_INDEX] != null:
+				ix = arr[Mesh.ARRAY_INDEX]
+			for n in range(0, ix.size() if not ix.is_empty() else v.size(), 3):
+				for e in 3:
+					var a := v[ix[n + e]] if not ix.is_empty() else v[n + e]
+					var b := v[ix[n + (e + 1) % 3]] if not ix.is_empty() else v[n + (e + 1) % 3]
+					if (a.y < h) != (b.y < h):
+						var p := a.lerp(b, (h - a.y) / (b.y - a.y))
+						pts.append(Vector2(p.x, p.z))
+		cut.append(pts)
+	var mid := Vector2.ZERO
+	var at: PackedVector2Array = cut[1] if not (cut[1] as PackedVector2Array).is_empty() else cut[0]
+	for p in at:
+		mid += p / at.size()
+	var round_ := PackedFloat32Array()   # its outline at the height of the axe, by direction
+	round_.resize(24)
+	for p in at:
+		var n := posmod(int(round((p - mid).angle() / TAU * 24.0)), 24)
+		round_[n] = maxf(round_[n], p.distance_to(mid))
+	for n in 24:
+		if round_[n] == 0.0:
+			round_[n] = minf(maxf(round_[(n + 23) % 24], 0.05), 0.12)
+	var out := [mid, 0.08, 0.08, round_]
+	for n in 3:
+		var far := PackedFloat32Array()
+		for p: Vector2 in cut[n]:
+			far.append(p.distance_to(mid))
+		if far.is_empty():
+			continue
+		far.sort()
+		var r := far[-1] if kind in TIMBER or kind == "rock" else far[int(far.size() * 0.8)]
+		out[1] = maxf(out[1], minf(r, 0.45))
+		if n == 1:
+			out[2] = r
+	return out
+
+## Is there a trunk to fell on this tile? (At the edge of the forest every other tile has only undergrowth.)
+func has_trunk(i: int, j: int) -> bool:
+	return _timber.has(j * N + i) and is_tree(i, j)
+
+## [where it stands, how thick it is where the axe goes in]
+func trunk(i: int, j: int) -> Array:
+	return _timber.get(j * N + i, [Vector2(i + 0.5, j + 0.5), 0.15])
+
+## How far from the middle of the trunk to stand in direction d so that an axe of that length bites into it, and the body is clear of its roots.
+func trunk_reach(i: int, j: int, d: Vector2, axe: float, body: float) -> float:
+	var e: Array = _timber[j * N + i]
+	var l := (e[3] as Transform3D).basis.inverse() * Vector3(d.x, 0, d.y)
+	var k := (e[3] as Transform3D).basis.get_scale().x
+	var n := int(round(Vector2(l.x, l.z).angle() / TAU * 24.0))
+	var r: float = e[2][posmod(n, 24)] * k + axe
+	for q in [-3, -2, -1, 1, 2, 3]:
+		r = maxf(r, e[2][posmod(n + q, 24)] * k * cos(q * TAU / 24.0) + body)
+	return r
+
+## Trunks, stones and bushes that stand within `r` of a point: [[place, radius, entry], ...].
+func bars(p: Vector2, r: float) -> Array:
+	var out: Array = []
+	for j in range(floori(p.y - r - 0.5), floori(p.y + r + 0.5) + 1):
+		for i in range(floori(p.x - r - 0.5), floori(p.x + r + 0.5) + 1):
+			var key := j * N + i
+			if i < 0 or i >= N:
+				continue
+			if _cleared.has(key) and not _paved.has(key):
+				var st := _stump(key)
+				if st.distance_to(p) < r + 0.24:
+					out.append([st, 0.24, key])
+				continue
+			if not _bars.has(key) or _hidden.has(key) or _cleared.has(key):
+				continue
+			for e: Array in _bars[key]:
+				if (e[0] as Vector2).distance_to(p) < r + float(e[1]) and not _aside.has(e[2]):
+					out.append(e)
+	return out
+
+func _stump(key: int) -> Vector2:
+	@warning_ignore("integer_division")
+	var mid := Vector2(key % N + 0.5, key / N + 0.5)
+	return mid + ((_timber[key][0] - mid) as Vector2).limit_length(0.16) if _timber.has(key) else mid
+
+## The nearest place to `p` where nobody stands in a stone, a bush, a trunk or the water.
+func clear_of(p: Vector2, body := 0.13) -> Vector2:
+	var q := p
+	for k in 5:
+		var on := bars(q, body)
+		if on.is_empty():
+			break
+		for e: Array in on:
+			var d: Vector2 = q - e[0]
+			var l := d.length()
+			var need: float = e[1] + body + 0.01
+			if l < need:
+				q += (d / l if l > 0.01 else Vector2(0.6, 0.8)) * (need - l)
+	return q if water_dist(q.x, q.y) > 0.05 or water_dist(p.x, p.y) < 0.05 else p
+
+func _on_deck(p: Vector2, out := 0.2) -> bool:
+	for e: Array in _decks:
+		if absf(p.y - e[2]) < 0.45 + out * 0.4 and p.x > e[0] - out and p.x < e[1] + out:
+			return true
+	return false
+
+## A path that goes round what stands in the way.
+func bend(from: Vector2, path: PackedVector2Array, body := 0.15) -> PackedVector2Array:
+	var was := PackedVector2Array()
+	for n in path.size():
+		var b := path[n]
+		if n < path.size() - 1 and not _on_deck(b):
+			b = clear_of(b, body)
+			if water_dist(b.x, b.y) < 0.2:   # along the shore: the dry side of the lane
+				b = b.lerp(Vector2(floorf(b.x) + 0.5, floorf(b.y) + 0.5), 0.8)
+		was.append(b)
+	for turn in 3:
+		var out := PackedVector2Array()
+		var a := from
+		for b in was:
+			var e := _in_way(a, b, body)
+			if not e.is_empty():
+				var d := (b - a).normalized()
+				var side := Vector2(-d.y, d.x)
+				var off: float = ((e[0] as Vector2) - a).dot(side)
+				var w: Vector2 = e[0] - side * (1.0 if off >= 0.0 else -1.0) * (float(e[1]) + body + 0.03)
+				if not bars(w, body - 0.02).is_empty() or not _dry(w):   # no room on this side: the other one
+					var o: Vector2 = e[0] + side * (1.0 if off >= 0.0 else -1.0) * (float(e[1]) + body + 0.03)
+					w = o if bars(o, body - 0.02).is_empty() and _dry(o) else clear_of(w, body)
+				if _dry(w):
+					out.append(w)
+			out.append(b)
+			a = b
+		if out.size() == was.size():
+			break
+		was = out
+	return was
+
+func _dry(p: Vector2) -> bool:
+	return walkable(floori(p.x), floori(p.y)) and water_dist(p.x, p.y) > 0.1
+
+## The first thing one would walk into between two points.
+func _in_way(a: Vector2, b: Vector2, body: float) -> Array:
+	var d := b - a
+	var ln := d.length()
+	if ln < 0.05 or ln > 60.0:
+		return []
+	d /= ln
+	var side := Vector2(-d.y, d.x)
+	var s := 0.0
+	while true:
+		var first: Array = []
+		var t0 := 1e9
+		for e: Array in bars(a + d * minf(s, ln), body + 0.3):
+			var o: Vector2 = e[0] - a
+			var t := o.dot(d)
+			if t > 0.03 and t < ln - 0.03 and absf(o.dot(side)) < float(e[1]) + body - 0.02 and t < t0 and not _on_deck(e[0]):
+				t0 = t
+				first = e
+		if not first.is_empty():
+			return first
+		if s >= ln:
+			return []
+		s += 0.6
+	return []
+
+## Plants of the tiles round about whose stones, leaves or stems reach into something built go away with it, and come back.
+func clear_round(r: Rect2, on: bool) -> void:
+	for j in range(floori(r.position.y) - 1, ceili(r.end.y) + 1):
+		for i in range(floori(r.position.x) - 1, ceili(r.end.x) + 1):
+			if r.has_point(Vector2(i + 0.5, j + 0.5)):
+				continue
+			for e: Array in _bars.get(j * N + i, []):
+				var at: Vector2 = e[0]
+				if at.distance_to(at.clamp(r.position, r.end)) > float(e[1]) * 0.6:
+					continue
+				var had := int(_aside.get(e[2], 0))
+				var now := had + (-1 if on else 1)
+				if now <= 0:
+					_aside.erase(e[2])
+				else:
+					_aside[e[2]] = now
+				var key := j * N + i
+				if not _hidden.has(key) and not _cleared.has(key):
+					_scale_plants(key, 1.0)
 
 # ---------- felling, regrowth and ore ----------
 
@@ -2005,6 +2254,8 @@ func _show_clearings() -> void:
 		if not _paved.has(key):   # the ground shader draws the road and its worn edges
 			_patch_mm.set_instance_transform(deposits.size() + n, Transform3D(Basis.IDENTITY.scaled(Vector3(1.75, 1, 1.75)), p + Vector3(0, 0.045, 0)))
 			n += 1
+			var st := _stump(key)   # stand: the stump where the trunk was
+			p = Vector3(st.x, _look_h(st.x, st.y), st.y)
 			_stump_mm.set_instance_transform(stumps, Transform3D(Basis(Vector3.UP, key * 1.7), p))
 			stumps += 1
 	_patch_mm.visible_instance_count = deposits.size() + n

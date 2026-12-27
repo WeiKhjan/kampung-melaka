@@ -23,6 +23,8 @@ class Bld:
 	var j := 0
 	var rot := 0.0
 	var turn := 0             # quarter turns the player has given it (0..3); waterside buildings turn by themselves instead
+	var off := false          # stand: the player sent the last worker away: nobody goes there on their own
+	var cut := Rect2()        # stand: the ground whose plants are gone (a pier's runs out over the water)
 	var variant := 0          # the look; for pieces that join up, their neighbours are packed above it (ModelsDecor.pack)
 	var prog := 0.0
 	var workers := 0          # villagers the player has put to work here
@@ -281,11 +283,23 @@ func door(b: Bld) -> Vector2:
 	cands.append(Vector2(b.i + w + 0.45, b.j + d * 0.5))
 	cands.append(Vector2(b.i - 0.45, b.j + d * 0.5))
 	cands.append(Vector2(b.i + w * 0.5, b.j - 0.45))
-	for c in cands:
-		var t := Vector2i(int(floor(c.x)), int(floor(c.y)))
-		if terrain.walkable(t.x, t.y) and not is_solid(t):
-			return c
-	return cands[0]
+	for dry: float in [0.1, -99.0]:   # stand: rather a side where the shore is not right at the step
+		for c in cands:
+			var t := Vector2i(int(floor(c.x)), int(floor(c.y)))
+			if terrain.walkable(t.x, t.y) and not is_solid(t) and (Terrain.water_dist(c.x, c.y) > dry or terrain.bridge.has(t)):
+				return c
+	# stand: shut in on every side, by neighbours or the sea: the nearest free ground, rather than out in the water
+	var mid := Vector2(b.i + w * 0.5, b.j + d * 0.5)
+	var best := cands[0]
+	var near := 99.0
+	for z in range(b.j - 3, b.j + d + 3):
+		for x in range(b.i - 3, b.i + w + 3):
+			var c := Vector2(x + 0.5, z + 0.5)
+			var far := c.distance_to(mid)
+			if far < near and terrain.walkable(x, z) and not is_solid(Vector2i(x, z)) and Terrain.water_dist(c.x, c.y) > 0.15:
+				near = far
+				best = c
+	return best
 
 func is_solid(t: Vector2i) -> bool:
 	if not occ.has(t):
@@ -389,13 +403,19 @@ func _seat(b: Bld) -> void:
 					under[t] = was
 				occ[t] = b
 			terrain.set_tufts(b.i + di, b.j + dj, false)
+	b.cut = Rect2(b.i, b.j, b.w(), b.d())   # stand
 	if D.B[b.id].get("water", false):
 		var dir := terrain.near_water(b.i, b.j, b.w(), b.d())
 		b.rot = atan2(float(dir.x), float(dir.y))
+		b.cut = b.cut.merge(Rect2(b.cut.position + Vector2(dir), b.cut.size))
+	if b.id != "jalan" and not D.flat(b.id):
+		terrain.clear_round(b.cut, false)   # stand: a stone at the edge of the next tile would reach into the house
 	if D.B[b.id].get("ore", false):
 		terrain.set_deposit_used(b.i, b.j, true)
 
 func _unseat(b: Bld) -> void:
+	if b.id != "jalan" and not D.flat(b.id):   # stand
+		terrain.clear_round(b.cut, true)
 	for dj in b.d():
 		for di in b.w():
 			var t := Vector2i(b.i + di, b.j + dj)
@@ -781,10 +801,12 @@ func assign(b: Bld, d: int) -> String:
 		if D.B[b.id].has("pour") and b.workers >= hosts():
 			return L.t("w_hosts")   # tavern
 		b.workers += 1
+		b.off = false
 	else:
 		if b.workers <= 0:
 			return ""
 		b.workers -= 1
+		b.off = b.workers == 0   # stand
 	recompute(false)
 	return ""
 
@@ -854,6 +876,11 @@ func _fit_workers() -> void:
 		if not lost.has(nm):
 			lost.append(nm)
 	free_pop = maxi(0, avail - total)
+	if free_pop > 0 and not loading:   # stand: a well built while everybody was busy gets its hands as soon as there are some
+		for b in blds:
+			if b.id == "perigi" and b.workers == 0 and not b.off and free_pop > 0:
+				b.workers = 1
+				free_pop -= 1
 	if not lost.is_empty() and not loading:
 		toast.emit(L.t("w_lost", [", ".join(lost)]), 1)
 
@@ -1334,7 +1361,7 @@ func day_rate(b: Bld) -> float:
 
 ## A tile of trees a camp can reach: the nearest one at the jungle's edge within D.CHOP_RANGE.
 func find_tree(b: Bld) -> Vector2i:
-	if b.tree.x >= 0 and is_tree(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0:
+	if b.tree.x >= 0 and terrain.has_trunk(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0:   # stand: a trunk, not just undergrowth
 		return b.tree
 	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 	var best := Vector2i(-1, -1)
@@ -1342,7 +1369,7 @@ func find_tree(b: Bld) -> Vector2i:
 	var r := int(ceil(D.CHOP_RANGE))
 	for j in range(b.j - r, b.j + r + 2):
 		for i in range(b.i - r, b.i + r + 2):
-			if not is_tree(i, j):
+			if not terrain.has_trunk(i, j):   # stand
 				continue
 			var t := Vector2i(i, j)
 			var d := Vector2(i + 0.5, j + 0.5).distance_to(c)
@@ -1364,7 +1391,7 @@ func tree_stand(t: Vector2i, k: int) -> Vector2i:
 		var n := t + d
 		if n.x < 0 or n.y < 0 or n.x >= Terrain.N or n.y >= Terrain.N:
 			continue
-		if not is_tree(n.x, n.y) and walk_ok(n.x, n.y) and not is_solid(n):
+		if not terrain.has_trunk(n.x, n.y) and walk_ok(n.x, n.y) and not is_solid(n):   # stand: undergrowth can be stood in
 			ok.append(n)
 	return ok[k % ok.size()] if not ok.is_empty() else Vector2i(-1, -1)
 
@@ -1891,7 +1918,11 @@ func save_game() -> void:
 	for t: Vector2i in cleared:
 		cl.append([t.x, t.y, int(cleared[t])])
 	# v 2 adds the communities (comm, tcomm, welcomed) and the warriors' keris (armed); the needs are worked out afresh
-	var d := {"v": 2, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
+	var off: Array = []   # stand
+	for k in blds.size():
+		if blds[k].off:
+			off.append([blds[k].i, blds[k].j])
+	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "orders": orders.to_save(),
 		"cleared": cl, "fest": fest.save(),  # fest
@@ -1984,6 +2015,10 @@ func load_game() -> bool:
 		else:
 			legacy = true   # a save from before workers were deployed by hand
 		_make_node(b)
+	for e: Array in ([] if small else d.get("off", [])):   # stand
+		var b: Bld = occ.get(Vector2i(int(e[0]), int(e[1])))
+		if b != null:
+			b.off = b.workers == 0
 	loading = false
 	works.load_from(d.get("works", []), small)   # site
 	for b in blds:   # everything stands: fences and paths can find their neighbours
