@@ -433,7 +433,7 @@ static func doing(u: Agents.Unit) -> String:
 		return "do_rest"
 	match u.state:
 		"to_work", "work_walk", "to_tree", "pickup": return "do_to_work"
-		"home": return "do_home"
+		"home": return "do_home" if u.tipsy <= 0 else "do_sway"   # tavern
 		"hunt": return "do_hunt"
 		"school": return "do_learn"
 	return DOING.get(u.anim, "do_look")

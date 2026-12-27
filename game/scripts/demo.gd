@@ -57,6 +57,7 @@ static func run(m: Node, kind: String) -> void:
 	elif kind in ["city", "raid", "tiger", "ship"]:
 		lv = 3
 	rich(g, 600.0 if kind == "start" else 9000.0)
+	g.res["air"] = 60.0   # tavern: so that the wells have work
 	if kind != "start":
 		var ist := g.find("istana")
 		ist.lvl = 2 if kind == "town" else 5

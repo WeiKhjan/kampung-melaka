@@ -620,6 +620,7 @@ static func check_tavern(m: Node) -> void:
 	var left := 2
 	var was: float = g.sky.t
 	var up := 0
+	var out_late := {}
 	g.sky.speed = 1.0   # (--t= stops the clock)
 	while left > 0:
 		await m.get_tree().process_frame
@@ -647,10 +648,13 @@ static func check_tavern(m: Node) -> void:
 				cups = maxi(cups, u.cups)
 				if t > D.SLEEP_AT and t < 0.9 and l == a.folk and u.node.visible and u.home != null and u.ill <= 0.0 and u.state != "haul":
 					late = maxf(late, t)
+					if t > 0.72:
+						out_late["%s %s" % [a.name_of(u), u.state]] = [snappedf(t, 0.001), u.tipsy, u.work.id if u.work != null else "", u.pos, u.home.id if u.home != null else ""]
 				if t > 0.2 and t < 0.3 and u.tipsy > 0:
 					up += 1
 	print("TAVERN frames seen, by community: ", seen)
 	print("TAVERN most cups ", cups, ", last one out of doors at t=%.3f" % late, ", still tipsy next day ", up)
+	print("TAVERN out after t=0.72: ", out_late)
 	# somebody who abstains, sent there by hand
 	var pub := _bld(g, "kedai_tuak")
 	var who: Agents.Unit = null
@@ -683,4 +687,24 @@ static func check_tavern(m: Node) -> void:
 				bad += 1
 			who.comm = keep
 		w.who = null
+		# the player walks somebody of a drinking community there: sit, drink, get up
+		for u in a.folk:
+			if D.COMM_INFO[u.comm]["tuak"] and u.visit == null and u.ill <= 0.0 and (u.work == null or u.work != pub):
+				w.open(u)
+				w.walk()
+				var k := a._free_spot(pub)
+				var s: Array = a._spots(pub)[maxi(k, 0)]
+				u.pos = a._world(pub, s[0], s[1])
+				pub.active = 1
+				w._do("sit")
+				var can := w.u_can_drink()
+				var had: float = g.stock_of(pub, "tuak")
+				w._do("tuak")
+				print("TAVERN walking ", u.comm, ": may drink ", can, ", does ", w.act, ", jar ", had, " -> ", g.stock_of(pub, "tuak"))
+				if not can or w.act != "tuak":
+					bad += 1
+				w._acting(u, 7.0)
+				print("TAVERN then tipsy ", u.tipsy)
+				w.leave()
+				break
 	print("TAVERN ", "all well" if bad == 0 else "%d bad" % bad)

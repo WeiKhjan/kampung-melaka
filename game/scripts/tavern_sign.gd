@@ -18,6 +18,7 @@ static func make(lvl: int, turned := 0.0) -> TavernSign:
 	s.rotation.y = PI * 0.25 - turned
 	var mi := MeshInstance3D.new()
 	mi.mesh = board(lvl)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (it would darken its own roof)
 	s.add_child(mi)
 	s._big = _label(s, 33, 0.385)
 	s._small = _label(s, 13, 0.165)
