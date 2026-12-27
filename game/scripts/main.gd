@@ -45,7 +45,14 @@ func _ready() -> void:
 	Game.SAVE_OFF = arg("fresh") != ""
 	if arg("seed") != "":   # checks: the same luck every time
 		seed(int(arg("seed")))
-	Terrain.use_site(int(arg("site")) if arg("site") != "" else Game.saved_site())
+	Piala.load_all()
+	if arg("run") != "":   # checks and the auto-player: --run=<challenge> begins that short run
+		SaveFile.slot = "run"
+		Cabaran.pending = arg("run")
+	if SaveFile.slot == "run" and Cabaran.pending == "" and not SaveFile.exists():
+		SaveFile.slot = ""   # no run to go back into: the player's own kampung
+	var run_site := Cabaran.site_of(Cabaran.pending) if Cabaran.pending != "" else -1
+	Terrain.use_site(run_site if run_site >= 0 else (int(arg("site")) if arg("site") != "" else Game.saved_site()))
 	terrain = Terrain.new()
 	add_child(terrain)
 	rig = CamRig.new()
@@ -81,7 +88,7 @@ func _ready() -> void:
 	add_child(cloud)
 	if arg("cloud") != "":   # tests: point cloud saves at a local server
 		cloud.set_server(arg("cloud"))
-	if not game.settled and not Game.SAVE_OFF:   # no kampung could be read here: a new one must not be sent over the cloud copy
+	if not game.settled and not Game.SAVE_OFF and SaveFile.slot == "":   # no kampung could be read here: a new one must not be sent over the cloud copy
 		cloud.retire()
 	ui = UI.new()
 	add_child(ui)
@@ -106,7 +113,9 @@ func _ready() -> void:
 		sky.speed = 0.0
 	if arg("demo") != "":
 		Demo.run(self, arg("demo"))
-	if arg("play") != "" or arg("demo") != "" or arg("bot") != "":
+	if game.run != null and (arg("bot") != "" or arg("shot") != ""):
+		game.run.briefed = true   # checks: nobody to read it to
+	if arg("play") != "" or arg("demo") != "" or arg("bot") != "" or game.run != null:
 		start_play()
 	else:
 		ui.show_title()
@@ -393,7 +402,33 @@ func start_play() -> void:
 	var view: Array = Terrain.site()["view"]
 	rig.zoom = view[2]
 	rig.focus(ist.center() + Vector3(view[0], 0, view[1]))
-	ui.show_offline()
+	if game.run != null:
+		ui.show_brief()
+	else:
+		ui.show_offline()
+
+## Leaves the player's kampung for a short run: a new one of the challenge `which`, or with "" the one that was left
+## unfinished. The game starts again from the run's own save (Cabaran).
+func go_run(which: String) -> void:
+	if playing:
+		game.save_game()
+	SaveFile.slot = "run"
+	if which != "":
+		SaveFile.clear()
+		Cabaran.pending = which
+	Game.SAVE_OFF = true   # nothing more is written on the way out
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
+
+## Back to the player's own kampung (a run that is not over waits where it was left).
+func go_home() -> void:
+	if playing:
+		game.save_game()
+	SaveFile.slot = ""
+	Cabaran.pending = ""
+	Game.SAVE_OFF = true
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
 
 func apply_quality() -> void:
 	var low := Prefs.low
@@ -417,6 +452,11 @@ func _process(dt: float) -> void:
 			Demo.bot(self, _bot_t)   # (the time that has really passed, or its clock runs slow)
 			_bot_t = 0.0
 			Demo.bot_us += Time.get_ticks_usec() - us
+		if game.run != null and game.run.over != "" and arg("shot") == "":   # checks: a short run ends the auto-player's game
+			print("RUN %s %s medal=%d t=%d day=%d tasks=%d/%d pop=%d" % [game.run.id, game.run.over, game.run.medal, int(game.run.t), game.day, game.quest, game.run.tasks.size(), game.pop])
+			_bot = false
+			get_tree().quit()
+			return
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("STATE ", Demo.state(self))
 			print("STORY ", Demo.tale(self))
@@ -594,7 +634,7 @@ func adopt_save(text: String) -> bool:
 
 ## With a kampung code, the cloud copy is refreshed every few minutes of play.
 func _cloud_tick(dt: float) -> void:
-	if cloud == null or cloud.code == "" or cloud.newer or not cloud.available() or not playing or Game.SAVE_OFF:
+	if cloud == null or cloud.code == "" or cloud.newer or not cloud.available() or not playing or Game.SAVE_OFF or game.run != null:
 		return
 	_cloud_t += dt / maxf(Engine.time_scale, 0.01)
 	if _cloud_t > 300.0 and not cloud.busy:

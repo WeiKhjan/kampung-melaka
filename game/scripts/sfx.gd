@@ -339,6 +339,8 @@ const BUILDING_SOUNDS := {
 	"pelita": {"loop": "amb_fire", "shots": ["ember_hiss"], "every": [12.0, 28.0], "when": "night", "gain": 0.3},
 	"lampu": {"loop": "amb_fire", "when": "night", "gain": 0.2},
 	"unggun": {"loop": "amb_fire", "shots": ["ember_hiss", "ember_hiss", "chatter"], "every": [6.0, 14.0], "when": "always", "gain": 0.6},
+	"rumah_api": {"loop": "amb_fire", "shots": ["ember_hiss", "flag_flap"], "every": [7.0, 16.0], "when": "always", "gain": 0.6},   # trophies (Cabaran): the beacon's fire basket
+	"tempayan_naga": {"shots": ["gong_big"], "every": [40.0, 90.0], "when": "evening", "gain": 0.4},
 	"kelapa": {"loop": "amb_leaves", "shots": ["leaf_gust"], "every": [10.0, 22.0], "when": "always", "gain": 0.4},
 	"pokok": {"loop": "amb_leaves", "shots": ["leaf_gust", "bird_song"], "every": [10.0, 22.0], "when": "day", "gain": 0.4},
 	"pokok_hujan": {"loop": "amb_leaves", "shots": ["leaf_gust", "bird_song", "bird_song", "cicada"], "every": [6.0, 14.0], "when": "day", "gain": 0.6, "night": {"loop": "amb_leaves", "gain": 0.35}},

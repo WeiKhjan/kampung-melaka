@@ -221,7 +221,7 @@ func asleep() -> bool:
 
 func _night(dt: float) -> void:
 	var want := 1.0
-	if on and Prefs.quick_night and ui.speed > 0 and asleep():
+	if on and (Prefs.quick_night or g.run != null) and ui.speed > 0 and asleep():
 		want = D.NIGHT_PACE
 		if not Prefs.told_night and pace > 1.0:
 			Prefs.told_night = true

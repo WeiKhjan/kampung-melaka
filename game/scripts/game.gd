@@ -10,6 +10,7 @@ signal ship_changed
 signal alert(on: bool)
 signal celebrate
 signal sound(name: String, at: Vector3)
+signal run_over              # the short run has ended, won or lost (Cabaran)
 signal finished(b: Bld)   # a building, or its next level, has just been completed by the villagers  # site
 
 const SAVE_PATH := SaveFile.PATH
@@ -89,6 +90,7 @@ var under := {}               # Vector2i -> the path that runs on beneath a gate
 var beauty := 0.0             # what the decorations are worth together (D.B "beauty")
 var peace := false            # peaceful (the player's choice in the settings): never any raids or tigers
 var santai := true            # easy-going (the player's choice in the settings): nobody ever leaves for hunger or want of a bed
+var run: Cabaran              # the short run being played (null: the player's own kampung, which has no end)
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var next_uid := 1
@@ -145,6 +147,14 @@ var offline_gain := {}
 var won := false
 var loading := false
 var settled := false   # a place has been chosen: only then is there something to save
+
+## A rule of the short run being played; in the player's own kampung the usual number.
+func rule(k: String, usual := 1.0) -> float:
+	return run.rule(k, usual) if run != null else usual
+
+## The tasks set: the kampung's long list, or the short run's own.
+func tasks() -> Array:
+	return run.tasks if run != null else D.QUESTS
 
 func istana_lvl() -> int:
 	for b in blds:
@@ -233,6 +243,12 @@ func new_game() -> void:
 	won = false
 	ship = {}
 	santai = true   # a new kampung is easy-going unless the player says otherwise
+	run = Cabaran.take()
+	if run != null:   # a short run: fuller stores, and nobody is easy-going
+		for r: String in Cabaran.kit():
+			res[r] = float(Cabaran.kit()[r])
+		santai = false
+		peace = false
 	story.begin()
 	hayat.clear()
 	loading = true
@@ -391,6 +407,11 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 func can_build(id: String) -> String:
 	var def: Dictionary = D.B[id]
 	var ist := istana_lvl()
+	if Piala.is_trophy(id):   # won in a short run, and put up at home
+		if run != null:
+			return L.t("trophy_home")
+		if Piala.looks(id) == 0:
+			return Piala.locked(id)
 	if int(def.get("unlock", 1)) > ist:
 		return L.t("need_istana", [def["unlock"]])
 	if count(id) >= D.limit(id, ist):
@@ -1012,7 +1033,7 @@ func _leave(why: String) -> bool:
 
 ## Food per minute, averaged over day and night: what is brought in minus what is eaten.
 func food_net() -> float:
-	var n := -pop * D.EAT
+	var n := -pop * D.EAT * rule("eat")
 	for b in blds:
 		var def: Dictionary = D.B[b.id]
 		if b.workers <= 0:
@@ -1416,7 +1437,7 @@ func on_shift(b: Bld) -> bool:
 
 ## How fast everyone works: half speed when hungry, and up to 10 % more or less with happiness.
 func work_mult() -> float:
-	return (0.5 if hungry else 1.0) * (1.0 + D.HAPPY_WORK * (happy - 50.0) / 50.0)
+	return (0.5 if hungry else 1.0) * (1.0 + D.HAPPY_WORK * (happy - 50.0) / 50.0) * rule("work")
 
 ## Why a work site is making nothing right now ("" = it is working). One place decides; panels, markers and
 ## the villagers' animation all read b.idle_reason.
@@ -1695,7 +1716,7 @@ func train_cost() -> Dictionary:
 # ---------- quests ----------
 
 func quest_progress() -> Array:
-	if quest >= D.QUESTS.size():
+	if quest >= tasks().size():
 		return [1, 1]
 	var q := quest_def()
 	var cur := 0
@@ -1720,7 +1741,7 @@ func quest_progress() -> Array:
 	return [mini(cur, int(q[3])), int(q[3])]
 
 func claim_quest() -> void:
-	if not quest_ok or quest >= D.QUESTS.size():
+	if not quest_ok or quest >= tasks().size():
 		return
 	var rew: Dictionary = quest_def()[4]
 	var ist := find("istana")
@@ -1792,7 +1813,7 @@ func _step(dt: float) -> void:
 		hayat.new_day()
 		changed.emit()
 	if night and not was_night and not calm():
-		if (quest_id() == "q_tiger" or randf() < float(Terrain.site()["tiger"])):
+		if (quest_id() == "q_tiger" or randf() < rule("tiger", float(Terrain.site()["tiger"]))):
 			tiger_cd = randf_range(6.0, 22.0)
 	was_night = night
 	_full_t -= dt
@@ -1840,7 +1861,7 @@ func _step(dt: float) -> void:
 			add("emas", n, find("istana").center() + Vector3(0, 2.2, 0))
 			changed.emit()
 	# food
-	_food_acc += pop * D.EAT / 60.0 * dt
+	_food_acc += pop * D.EAT * rule("eat") / 60.0 * dt
 	if _food_acc >= 1.0:
 		var need := floorf(_food_acc)
 		_food_acc -= need
@@ -1848,7 +1869,7 @@ func _step(dt: float) -> void:
 		var meals := minf(ceilf(need / D.MEAL_FEEDS), floorf(float(res["makanan"])))
 		res["makanan"] = float(res["makanan"]) - meals
 		# how much of what the kampung eats is cooked, averaged over about a day (the food need reads this)
-		meal_share = lerpf(meal_share, minf(1.0, meals * D.MEAL_FEEDS / need), clampf(need / maxf(1.0, pop * D.EAT * DaySky.DAY_LEN / 60.0), 0.0, 1.0))
+		meal_share = lerpf(meal_share, minf(1.0, meals * D.MEAL_FEEDS / need), clampf(need / maxf(1.0, pop * D.EAT * rule("eat") * DaySky.DAY_LEN / 60.0), 0.0, 1.0))
 		need = maxf(0.0, need - meals * D.MEAL_FEEDS)
 		for r: String in D.FOOD:
 			var take := minf(need, float(res[r]))
@@ -1883,10 +1904,10 @@ func _step(dt: float) -> void:
 			_homeless_t -= D.HOMELESS_NEXT
 			_leave("left_homeless")
 	# growth: a newcomer needs a free bed and food in the stores
-	_grow_t += dt * (1.0 + D.HAPPY_GROW * (happy - 50.0) / 50.0)   # a happy kampung draws people sooner
+	_grow_t += dt * rule("grow") * (1.0 + D.HAPPY_GROW * (happy - 50.0) / 50.0)   # a happy kampung draws people sooner
 	if _grow_t > 13.0:
 		_grow_t = 0.0
-		if pop < pop_cap and homeless == 0 and not hungry and food() >= maxf(15.0, pop * D.EAT * D.GROW_FOOD_DAYS * DaySky.DAY_LEN / 60.0):
+		if pop < pop_cap and homeless == 0 and not hungry and food() >= maxf(15.0, pop * D.EAT * rule("eat") * D.GROW_FOOD_DAYS * DaySky.DAY_LEN / 60.0):
 			_arrive()
 	_arrive_t -= dt
 	_need_t += dt
@@ -1941,12 +1962,21 @@ func _step(dt: float) -> void:
 	_quest_t += dt
 	if _quest_t > 0.5:
 		_quest_t = 0.0
-		if quest < D.QUESTS.size() and not quest_ok:
+		while quest < tasks().size() and not quest_ok:
 			var p := quest_progress()
-			if int(p[0]) >= int(p[1]):
-				quest_ok = true
+			if int(p[0]) < int(p[1]):
+				break
+			quest_ok = true
+			if run != null:   # no time to lose: paid at once, and on to the next, which may be met already
+				claim_quest()
+				sound.emit("coin", find("istana").center())
+				if quest < tasks().size():
+					toast.emit(L.t("cab_task_done", [quest, tasks().size()]), 2)
+			else:
 				toast.emit(L.t("quest_done"), 2)
-				changed.emit()
+			changed.emit()
+	if run != null:
+		run.tick(self, dt)
 	_save_t += dt
 	if _save_t > 20.0:
 		_save_t = 0.0
@@ -1983,6 +2013,8 @@ func _thirst(now: bool) -> void:
 ## Dawn: fold yesterday's deliveries into each site's day average (used for earnings while away).
 func _new_day() -> void:
 	haz.new_day()
+	if run != null:
+		run.new_day(self)
 	for b in blds:
 		b.sold = 0.0
 		if out_res(b) == "" and b.id != "pemburu":
@@ -1992,11 +2024,11 @@ func _new_day() -> void:
 		b.del_day = 0.0
 
 func quest_id() -> String:
-	return quest_def()[0] if quest < D.QUESTS.size() else ""
+	return quest_def()[0] if quest < tasks().size() else ""
 
 ## The present task; in a peaceful kampung the ones about tigers and pirates are exchanged for quieter ones.
 func quest_def() -> Array:
-	var q: Array = D.QUESTS[quest]
+	var q: Array = tasks()[quest]
 	return D.PEACE_QUESTS.get(q[0], q) if peace else q
 
 ## Owner's rule: a kampung begins in peace. Tigers and pirates come only once it keeps guards: a watchtower or a
@@ -2009,7 +2041,7 @@ func raid_hour() -> bool:
 	return sky.t >= D.SLEEP_AT and sky.t < D.WAKE_AT - 0.1
 
 func calm() -> bool:
-	return peace or not guarded()
+	return peace or (run == null and not guarded())   # (a short run does not wait for the guards)
 
 ## Peaceful mode on or off. Whoever is attacking just now goes home.
 func set_santai(on: bool) -> void:
@@ -2076,7 +2108,7 @@ var _save_failed := false   # said once, not every 20 seconds
 
 ## Writes the kampung to this device. Returns the text of the save, for the cloud ("" when there is nothing to save).
 func save_game() -> String:
-	if SAVE_OFF or not settled:
+	if SAVE_OFF or not settled or (run != null and run.over != ""):
 		return ""
 	var bl: Array = []
 	for b in blds:
@@ -2094,7 +2126,7 @@ func save_game() -> String:
 	for k in blds.size():
 		if blds[k].off:
 			off.append([blds[k].i, blds[k].j])
-	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": D.QUESTS[quest][0] if quest < D.QUESTS.size() else "", "stats": stats, "day": day,
+	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "fest": fest.save(),  # fest
@@ -2102,6 +2134,10 @@ func save_game() -> String:
 		"works": works.to_save(),   # site
 		"haz": haz.to_save(),
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
+	if run != null:
+		d["run"] = run.to_save()
+	else:
+		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
 	var text := JSON.stringify(d)
 	var bad := not SaveFile.write(text)
 	if bad and not _save_failed:
@@ -2114,23 +2150,25 @@ func load_game() -> bool:
 	SaveFile.trouble = ""
 	if SAVE_OFF or not SaveFile.exists():
 		return false
-	for path: String in [SaveFile.PATH, SaveFile.BACKUP]:
+	var file := SaveFile.at(SaveFile.PATH)
+	var backup := SaveFile.at(SaveFile.BACKUP)
+	for path: String in [file, backup]:
 		var d := SaveFile.read(path)
 		if d.is_empty():
 			continue
 		if int(d.get("site", 0)) != Terrain.site_id:
-			if path == SaveFile.PATH:
+			if path == file:
 				return false   # started with --site=N: another place, another game
 			continue
 		if _load_from(d):
-			if path == SaveFile.BACKUP and FileAccess.file_exists(SaveFile.PATH):   # (no file at all: stopped in the middle of a save, nothing is damaged)
+			if path == backup and FileAccess.file_exists(file):   # (no file at all: stopped in the middle of a save, nothing is damaged)
 				SaveFile.trouble = "backup"
-				SaveFile.set_aside(SaveFile.PATH)
+				SaveFile.set_aside(file)
 			return true
 		_unload()
 	SaveFile.trouble = "damaged"
-	SaveFile.set_aside(SaveFile.PATH)
-	SaveFile.set_aside(SaveFile.BACKUP)
+	SaveFile.set_aside(file)
+	SaveFile.set_aside(backup)
 	return false
 
 ## Clears away what a save that stopped half way has left standing.
@@ -2148,6 +2186,11 @@ func _unload() -> void:
 	under.clear()
 
 func _load_from(d: Dictionary) -> bool:
+	run = Cabaran.from_save(d.get("run")) if SaveFile.slot == "run" else null
+	if (run == null) != (SaveFile.slot != "run"):
+		return false   # a short run without its rules is no run
+	if run == null:
+		Piala.merge(d.get("piala"))
 	works.clear()   # site
 	loading = true
 	res = {}
@@ -2189,7 +2232,7 @@ func _load_from(d: Dictionary) -> bool:
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
 	sky.t = float(d.get("t", 0.36))
-	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") else 0.0
+	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") and run == null else 0.0   # (a run's clock stands still while the player is away)
 	var away := minf(gone, 4.0 * 3600.0)
 	_regrow_all()
 	var cl: Array = []
@@ -2278,6 +2321,8 @@ func _load_from(d: Dictionary) -> bool:
 ## The task a save was at. Saves name it since the well has a task of its own; before that they only had its number.
 func _quest_from(d: Dictionary) -> int:   # tavern
 	var n := int(d["quest"])
+	if run != null:
+		return clampi(n, 0, tasks().size())
 	if d.has("qid"):
 		for k in D.QUESTS.size():
 			if D.QUESTS[k][0] == d["qid"]:

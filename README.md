@@ -27,6 +27,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 **甘榜马来西亚**是一款以十五世纪马六甲王朝为背景的休闲养成游戏：耕田、打猎、盖房子，看着甘榜一点点热闹起来。
 
 - **五个落脚点**：马六甲河口、京那巴鲁山、浮罗交怡、国家公园、拉让江，各有地形和资源。
+- **两种玩法**：**悠闲**是你自己的甘榜，按自己的步调来，什么都不会失去；**挑战**是两三天的短局，更难也更快——五个地方各一局，各有一道难题（夜夜来袭的老虎、季风暴雨、吃不饱的高山……），任务一项接一项，和太阳赛跑。按用时拿铜、银、金牌，并赢得一座买不到的奖杯建筑，摆进自己的甘榜；奖牌越好，建筑越华丽。五局全胜还有冠军亭。挑战有自己的存档，不会动你的甘榜。（[设计说明](docs/CABARAN.md)）
 - **五个族群**：马来人、华人、印度人、卡达山杜顺人、伊班人，各有礼拜场所和自己的建筑（清真寺、庙宇、兴都庙、丰收节祭场、达雅节祭场、长屋、峇峇娘惹店屋、仄迪商行……）。
 - **工人看得见**：把村民派到建筑里，他们就在那里干活——插秧、撒网、淘锡、打克里斯剑、甩印度煎饼、拉茶；没原料时在店里拍苍蝇。天黑回家睡觉。
 - **生产链**：稻米、辣椒、鱼肉送到仓库，再送到小食摊做成饭菜；锡矿做成克里斯剑；香料做成药；货物都要靠人挑、靠路送。
@@ -54,6 +55,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 **Kampung Malaysia** is a leisure village-raising game set in the 15th-century Malacca Sultanate: farm, hunt, build, and watch the kampung come alive.
 
 - **Five places to settle:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara and Batang Rajang, each with its own land and resources.
+- **Two ways to play:** **Santai** is your own kampung at your own pace, where nothing is ever lost. **Cabaran** is a short run of two or three game days, harder and faster: five challenges, one per place, each with a twist of its own (a tiger every night, the monsoon breaking, a hungry mountain …) and a list of tasks to finish against the sun. Bronze, silver or gold by your time; a win gives a trophy building that cannot be bought, to stand in your own kampung, and a better medal gives it a finer look. Win all five for the champions' pavilion. A run has its own save and never touches your kampung. ([design](docs/CABARAN.md))
 - **Five communities:** Malay, Chinese, Indian, Kadazan-Dusun and Iban, each with a place of worship and buildings of its own (mosque, temples, Kaamatan and Gawai grounds, longhouse, Baba Nyonya shophouse, Chitty house and more).
 - **Workers you can see:** villagers you assign really work there — planting rice, casting nets, panning tin, forging keris, flipping roti, pulling tea — and swat flies when the shop has nothing to cook. At night they go home to sleep.
 - **Production chains:** rice, chilli, fish and meat go to the stores and on to the warung to become meals; tin becomes keris; spice becomes medicine. Everything is carried by people along the roads you lay.
@@ -81,6 +83,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 **Kampung Malaysia** ialah permainan santai membina kampung berlatarkan Kesultanan Melaka abad ke-15: bertani, memburu, membina, dan melihat kampung menjadi meriah.
 
 - **Lima tapak:** Kuala Melaka, Gunung Kinabalu, Pulau Langkawi, Taman Negara dan Batang Rajang, masing-masing dengan bentuk muka bumi dan sumbernya.
+- **Dua cara bermain:** **Santai** ialah kampung anda sendiri mengikut rentak sendiri; tiada apa yang hilang. **Cabaran** ialah larian singkat dua atau tiga hari permainan, lebih sukar dan lebih pantas: lima cabaran, satu bagi setiap tapak, masing-masing dengan dugaannya (harimau setiap malam, ribut monsun, gunung yang lapar …) dan senarai tugas yang mesti disiapkan melawan matahari. Gangsa, perak atau emas mengikut masa anda; kemenangan memberi bangunan piala yang tidak boleh dibeli untuk kampung anda, dan pingat yang lebih baik memberinya rupa yang lebih indah. Menangi kelima-limanya untuk Astaka Juara. Larian ada simpanannya sendiri dan tidak menyentuh kampung anda. ([reka bentuk](docs/CABARAN.md))
 - **Lima kaum:** Melayu, Cina, India, Kadazan-Dusun dan Iban, masing-masing dengan rumah ibadat dan bangunan sendiri (masjid, tokong, kuil, tapak Kaamatan dan Gawai, rumah panjang, rumah kedai Baba Nyonya, rumah Chetti dan lain-lain).
 - **Pekerja yang kelihatan:** penduduk yang ditugaskan benar-benar bekerja — menanam padi, menebar jala, mendulang timah, menempa keris, menebar roti, menarik teh — dan menepuk lalat apabila kedai kehabisan bahan. Malam, mereka pulang tidur.
 - **Rantaian pengeluaran:** padi, cili, ikan dan daging dihantar ke gudang lalu ke warung untuk dimasak; timah menjadi keris; rempah menjadi ubat. Semuanya dipikul orang melalui jalan yang anda bina.
@@ -125,6 +128,7 @@ While the repository is private, the download links work only when signed in to 
 ```bash
 godot --path game                                    # run
 godot --headless --path game -- --fresh --bot=2400 --speed=20     # let the built-in auto-player play 40 game minutes
+godot --headless --path game -- --fresh --run=rimba --bot=2300 --speed=20   # the auto-player plays one short run (Cabaran)
 godot --path game -- --fresh --demo=city --t=0.3 --shot=/tmp/city.png --wait=8   # a picture of the test city (needs a display, e.g. xvfb-run)
 ```
 
@@ -137,6 +141,7 @@ game/
   scripts/
     main.gd  game.gd  data.gd  lang.gd          start-up, rules and save, numbers, the three languages
     save_file.gd                                the save on the device: written safely, with a backup
+    cabaran.gd  piala.gd  run_ui.gd            the short runs: five challenges, medals and trophy buildings, their screens (docs/CABARAN.md)
     agents.gd  life.gd  kin.gd  walk.gd         villagers, their routines, children and elders, follow and walk mode
     deeds.gd  bonds.gd  parley.gd  meet.gd      role play: what to do at each building, friends and errands, talks, the panel (docs/ROLEPLAY.md)
     hayat.gd                                    everybody's road through life: crossroads, what each way asks, what comes of keeping it or not
@@ -152,7 +157,7 @@ game/
   assets/audio   music and sounds (made by tools/make_audio.py)
   assets/fonts   interface font (a subset of LXGW WenKai, rebuilt by tools/make_font.py)
 cloud/           Cloudflare Worker for hosting the browser version with saves
-tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, test_saves.gd, test_weather.gd
+tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, test_saves.gd, test_cabaran.gd, test_weather.gd
 ```
 
 ## Credits
