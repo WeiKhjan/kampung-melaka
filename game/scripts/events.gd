@@ -143,10 +143,20 @@ func _choose() -> void:
 		if l.is_empty():
 			return
 		c = l[randi() % l.size()]
+		if kind == "wedding":   # two who are promised to each other need not wait for the luck of the draw
+			for q: String in l:
+				if not g.hayat.promised(q).is_empty():
+					c = q
+					break
 	var hs := f.homes([c])
 	if hs.is_empty():
 		return
-	now = {"kind": kind, "comm": c, "home": key(hs[randi() % hs.size()]), "day": g.day}
+	var at: Game.Bld = hs[randi() % hs.size()]
+	if kind == "wedding":   # the bride leaves from her own door
+		var pair := g.hayat.promised(c)
+		if not pair.is_empty() and hs.has((pair[1] as Agents.Unit).home):
+			at = (pair[1] as Agents.Unit).home
+	now = {"kind": kind, "comm": c, "home": key(at), "day": g.day}
 	match kind:
 		"wedding":
 			next[kind] = g.day + randi_range(6, 9)

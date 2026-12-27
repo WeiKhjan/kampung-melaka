@@ -234,6 +234,29 @@ static func open(m: Node, what: String) -> void:
 						m.walk.open(u)
 						m.rig.focus(Vector3(u.pos.x, 0, u.pos.y), 7.0)
 						break
+			"cross", "vow", "road", "crosscard":   # life: walking as somebody at a crossroads, or with a promise in hand; their page in the book; their card when tapped
+				var hy := g.hayat
+				for u: Agents.Unit in g.agents.folk:
+					if u.work == null or not u.node.visible or u.wed > 0 or not hy.offer(u, "y_heart"):
+						continue
+					if what == "crosscard":
+						m.walk.open(u)
+						m.rig.focus(Vector3(u.pos.x, 0, u.pos.y), 7.0)
+					elif what == "road":
+						hy.choose(u, "court")
+						hy.drop(u)
+						hy.offer(u, "y_trade")
+						hy.choose(u, "land")
+						hy.did(u, "work", g.find("sawah"), 60.0)
+						hy.offer(u, "y_neighbour")
+						ui.book.open_life(u)
+					else:
+						m.walk.open(u)
+						m.walk.walk()
+						if what == "vow":
+							hy.choose(u, "court")
+							hy.did(u, "greet", g.agents.by_pid(int(hy.now(u)["to"])))
+					break
 			"lack":   # moments: the workshops run out of what they need, and stay so
 				m.get_tree().process_frame.connect(func() -> void:
 					for b in g.blds:
@@ -246,6 +269,42 @@ static func open(m: Node, what: String) -> void:
 						m.rig.focus(b.center(), 8.0)
 						break
 				g.spot.emit(L.t("ev_wedding_t", [L.t("c_melayu")]), 2, func() -> Vector3: return g.find("istana").center())
+			"talk", "place", "errand", "me":   # role play: a talk, what there is to do at a building (--pick=<id>), an errand, one's own page
+				var pu: Agents.Unit = null
+				for u in g.agents.folk:
+					if u.node.visible and m.walk.can_walk(u) and u.age == 1 and u.work != null:
+						pu = u
+						break
+				m.walk.open(pu)
+				m.walk.walk()
+				for u in g.agents.folk:   # some friends already
+					if u.pid % 4 == 0:
+						g.bonds.add(u, 10.0 + u.pid % 60)
+				if what == "place" or what == "errand":
+					var pb := g.find(m.arg("pick") if m.arg("pick") != "" else "kopitiam")
+					if pb == null:
+						pb = g.find("istana")
+					pu.pos = g.door(pb)
+					pu.lift = 0.0
+				if what == "place":
+					await ui.get_tree().create_timer(0.5, true, false, true).timeout
+					m.walk._do("place")
+				elif what == "errand":
+					for u in g.agents.folk:
+						var e := g.bonds.offer(u)
+						if not e.is_empty() and e["kind"] == "look":
+							g.bonds.accept(e)
+							break
+				elif what == "talk":
+					for u in g.agents.folk:
+						if u != pu and u.node.visible and not u.lying and u.director == null and u.home != pu.home:
+							pu.pos = u.pos + Vector2(0.45, 0.1)
+							m.walk.meet.open_talk(u)
+							m.walk.meet._tone(Parley.tone_of(u))
+							break
+				else:
+					m.walk.close()
+					ui.book.open_me()
 			"help":   # walk mode: the player's villager lends a hand at a workplace (--pick=<building id>, the paddy field if none)
 				var id: String = m.arg("pick") if m.arg("pick") != "" else "sawah"
 				var hb := g.find(id)
