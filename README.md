@@ -129,6 +129,7 @@ To watch the weather, run `godot --path game -- --fresh --demo=town --t=0.04` fo
 game/
   scripts/
     main.gd  game.gd  data.gd  lang.gd          start-up, rules and save, numbers, the three languages
+    save_file.gd                                the save on the device: written safely, with a backup
     agents.gd  life.gd  kin.gd  walk.gd         villagers, their routines, children and elders, follow and walk mode
     festival.gd  fest_acts.gd  events.gd        the festival year, staged celebrations, weddings, births, funerals
     hazard.gd  rescue.gd                        the long rain, floods and lightning; who comes to help, the sampans
@@ -143,7 +144,7 @@ game/
   assets/audio   music and sounds (made by tools/make_audio.py)
   assets/fonts   interface font (a subset of LXGW WenKai, rebuilt by tools/make_font.py)
 cloud/           Cloudflare Worker for hosting the browser version with saves
-tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh
+tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, test_saves.gd, test_weather.gd
 ```
 
 ## Credits

@@ -43,6 +43,9 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         with:
           node-version: 22
+      - name: Test the save server
+        if: steps.gate.outputs.go == 'true'
+        run: cd cloud && npm test
       - name: Get the Web build of the newest successful Build
         if: steps.gate.outputs.go == 'true'
         run: |

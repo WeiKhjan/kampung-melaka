@@ -2,6 +2,7 @@
   "name": "kampung-malaysia-cloud",
   "private": true,
   "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:local": "wrangler d1 execute kampung-saves --local --file=schema.sql",
