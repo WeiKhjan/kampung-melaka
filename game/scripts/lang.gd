@@ -758,7 +758,7 @@ const T := {
 	"durian_t": ["★ 榴莲熟了！大家都很开心", "★ The durians are dropping! Everyone is in good spirits", "★ Durian sudah gugur! Semua orang gembira"],
 	"log_founded": ["我们在%s落脚，建起了甘榜。", "We settled at %s and founded the kampung.", "Kami membuka kampung di %s."],
 	"log_begin": ["从这一天起，甘榜的事有人记下来了。", "From this day the kampung's story is written down.", "Mulai hari ini, kisah kampung dicatatkan."],
-	"log_era": ["甘榜成了%s。", "The kampung became a %s.", "Kampung ini menjadi %s."],
+	"log_era": ["甘榜进入新的阶段：%s。", "A new age for the kampung: %s.", "Zaman baru bagi kampung: %s."],
 	"log_first_b": ["第一座%s建成了。", "The first %s was built.", "%s yang pertama siap dibina."],
 	"log_comm": ["第一户%s人家搬来了。", "The first %s family arrived.", "Keluarga %s yang pertama tiba."],
 	"log_wedding": ["%s和%s成亲了。", "%s and %s were married.", "%s dan %s berkahwin."],

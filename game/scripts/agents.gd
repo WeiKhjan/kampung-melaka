@@ -619,6 +619,10 @@ func free_name(comm: String, fem: bool) -> int:
 		for m: Unit in l:
 			if m.comm == comm and m.fem == fem:
 				used[m.nm] = true
+	if g.fest != null and g.fest.events != null:   # nor the name of a child still in the cradle
+		for e: Array in g.fest.events.births:
+			if e.size() >= 5 and e[1] == comm and bool(e[2]) == fem:
+				used[int(e[3])] = true
 	var n := Life.name_count(comm, fem)
 	var at := randi() % n
 	for k in n:

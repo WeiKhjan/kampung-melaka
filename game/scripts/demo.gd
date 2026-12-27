@@ -251,6 +251,24 @@ static func open(m: Node, what: String) -> void:
 					if what == "life":
 						ui.book.open_life(who)
 			"name": ui.book.pick_name()
+			"grow":   # checks: a child born here comes of age as the person it was born as, with its name and its mother
+				var st := g.story
+				var c := g.founder()
+				st.wedding(c, "")
+				var born: Array = [g.day - Events.GROWN, c]
+				born.append_array(st.birth(c, ""))
+				var before := g.agents.folk.size()
+				g.pop_cap = maxi(g.pop_cap, g.pop + 1)
+				var ok: bool = g.fest.events._join(born)
+				var kid: Agents.Unit = null
+				for u in g.agents.folk:
+					if u.kid == int(born[4]) and u.kid != 0 and u.nm == int(born[3]) and u.fem == bool(born[2]):
+						kid = u
+				var mum := g.agents.by_pid(int(born[4]))
+				print("GROW joined=%s folk %d -> %d child=%s since=%d mother=%s  | %s | %s" % [ok, before, g.agents.folk.size(), g.agents.name_of(kid) if kid != null else "-", kid.since if kid != null else -9,
+					g.agents.name_of(mum) if mum != null else "-", st.text(st.log[-2]), st.text(st.log[-1])])
+				if kid != null:
+					ui.book.open_life(kid)
 			"tour":   # the interface away, the view strolling from one villager to the next
 				ui.set_hidden(true)
 				ui.book.toggle_tour()

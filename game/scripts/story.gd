@@ -376,8 +376,6 @@ func _scan() -> void:
 		once("raid", "raid")
 	if int(g.stats.get("kancil", 0)) > 0:
 		once("kancil", "kancil")
-	if g.won:
-		once("won", "won")
 	for n: int in POP_MARKS:
 		if g.pop >= n and once("pop%d" % n, ""):
 			if not quiet and g.pop < n + 10:   # a kampung that is already big does not recite all it has passed

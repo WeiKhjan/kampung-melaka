@@ -122,12 +122,17 @@ func _choose() -> void:
 		kind = forced.get_slice(":", 0)
 		c = forced.get_slice(":", 1) if forced.contains(":") else ""
 	else:
+		# whichever has been waiting longest for a day without a feast (so that a wedding does not always go before a cradle)
+		var due := {}
 		if g.day >= int(next["funeral"]) and g.day >= FUNERAL_FROM and g.pop >= FUNERAL_POP:
-			kind = "funeral"
-		elif g.day >= int(next["wedding"]) and g.pop >= 10:
-			kind = "wedding"
-		elif g.day >= int(next["birth"]) and g.pop >= 8:
-			kind = "birth"
+			due["funeral"] = int(next["funeral"])
+		if g.day >= int(next["wedding"]) and g.pop >= 10:
+			due["wedding"] = int(next["wedding"])
+		if g.day >= int(next["birth"]) and g.pop >= 8:
+			due["birth"] = int(next["birth"])
+		for k: String in ["funeral", "wedding", "birth"]:
+			if due.has(k) and (kind == "" or int(due[k]) < int(due[kind])):
+				kind = k
 	if kind == "":
 		return
 	if c == "":
