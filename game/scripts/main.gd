@@ -232,6 +232,10 @@ func _ready() -> void:
 			await Review.check_hands(self)
 			get_tree().quit()
 			return
+		if arg("check") == "sound":
+			await Review.check_sound(self)
+			get_tree().quit()
+			return
 		if arg("bench") != "":
 			await Review.bench(self, float(arg("bench")))
 			if arg("weigh") != "":

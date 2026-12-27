@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", ".github/workflows/build.yml"]
+    paths: ["game/**", "tools/test_sound.gd", ".github/workflows/build.yml"]
 permissions:
   contents: write
 concurrency:
@@ -27,6 +27,8 @@ jobs:
           unzip -q g.zip && sudo install -m755 Godot_v*_linux.x86_64 /usr/local/bin/godot
       - name: Import
         run: timeout 900 godot --headless --path game --import
+      - name: Sound - every place and building asks for the sounds it should
+        run: timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_sound.gd
       - name: Play 40 game-minutes with the auto-player
         run: |
           set -o pipefail
