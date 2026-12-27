@@ -619,10 +619,20 @@ static func _survey(n: Node3D) -> void:
 	_cam_w = cam.size * 0.5 * sz.x / maxf(1.0, sz.y) + 0.7
 	_cam_px = float(vp.get_texture().get_height() if vp is SubViewport else (vp as Window).size.y) / cam.size
 	_steer()
-	var dt := maxf(0.004, n.get_process_delta_time())
+	# Use measured wall time: at 3x game speed a 60 Hz picture still has
+	# only 16.7 ms of CPU time. Ignore single-frame jitter near a divisor.
+	_pose_intervals(_gap if _gap > 0.0 else 1.0 / wanted_fps())
+
+static func _pose_intervals(seconds: float) -> void:
 	var gap: Array = POSE_GAP_SMOOTH if smooth else POSE_GAP
 	for k in 4:
-		_every[k] = maxi(1, roundi(float(gap[k]) / dt))
+		var frames := float(gap[k]) / maxf(0.004, seconds)
+		if absf(frames - _every[k]) > 0.6:
+			_every[k] = maxi(1, roundi(frames))
+	# Keep midsize gestures at display cadence on 60–90 Hz screens when
+	# there is room. At 120 Hz every other frame already gives 60 poses/s.
+	if smooth and seconds > 1.0 / 110.0:
+		_every[0] = 1
 
 ## Poses a figure at time t. lod 0 = everything; 1 = no face, gaze, wrists or cloth; 2 = as 1, renewed every third call;
 ## -1 = chosen from its size on the screen: everything for people taller than 70 pixels, everything at half rate down
@@ -674,7 +684,7 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 		if dt > 0.0:
 			var v := sqrt(dx * dx + dz * dz) / dt
 			if v < 6.0:
-				r.vel = lerpf(r.vel, v, minf(1.0, dt * 10.0))
+				r.vel = lerpf(r.vel, v, 1.0 - exp(-dt * 10.0))
 			var rate := 1.0 / r.length
 			if r.vel > 0.12:
 				var sc := n.scale.y   # short legs take more steps
@@ -919,7 +929,7 @@ static func _look(r: Rig, hd: Vector3, body_yaw: float, dt: float) -> void:
 		d.y -= 0.42 * r.root.scale.y
 		want.x = clampf(wrapf(atan2(d.x, d.z) - body_yaw, -PI, PI), -1.15, 1.15) - hd.y
 		want.y = clampf(-atan2(d.y, maxf(0.05, Vector2(d.x, d.z).length())), -0.75, 0.55) - hd.x * 0.6
-	r.look = r.look.lerp(want, minf(1.0, dt * 6.0) if dt > 0.0 else 1.0)
+	r.look = r.look.lerp(want, 1.0 - exp(-dt * 6.0) if dt > 0.0 else 1.0)
 
 static func _face(r: Rig, p: PackedVector3Array, t: float, blinks: bool) -> void:
 	var sk := r.skel

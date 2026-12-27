@@ -14,6 +14,7 @@ const JUNGLE := 3
 const ROCK := 4
 const CLEARED := 5     # jungle whose trees have been felled: walkable, only roads may be laid on it
 const ORE := 6         # tin deposit: kept for the mine
+const CAVE := 7        # the floor of a cave: walked on, never built on
 const SEA_Z := N - 6.0     # open sea south of this line
 const WATER_Y := -0.07
 const LAND := SEA_Z - 6.0    # length of the open country from north to south: scales what grows along the rivers
@@ -23,6 +24,7 @@ const DEEP := 2.7          # tiles inside the forest from which the trees are th
 const RES := 3          # ground vertices per tile
 const CHUNK := 8        # tiles per ground chunk (keeps the per-mesh light count low)
 const SLAB_Y := -3.4      # underside of the cut slab
+const BOAT_Y := WATER_Y + 0.035   # the boards of a boat one stands in
 
 ## The places. Rules they all keep: open water south of SEA_Z (harbour, ships, pirates), 900+ buildable tiles in one
 ## broad meadow, jungle for game, start tiles for the palace and first house, bridges where a river would split the land.
@@ -36,6 +38,10 @@ const SLAB_Y := -3.4      # underside of the cut slab
 ## mods: output bonus per building ("trade" = harbour deals)   tiger: chance of one on an ordinary night
 ## ore: top-left tiles of the 2x2 tin deposits at the forest margin
 ## layers: what grows at the forest's edge, middle and heart, as [cumulative chance, kind]; low: undergrowth
+## streams: more rivers than one, each a line of [x, z, half width] points that is rounded into bends (see _lay_streams)
+## boats: true where the land lies in pieces between the rivers and there are no bridges: people cross from one boat
+##   landing to another, and nothing is built on a bank no boat reaches (Game.Lanes)
+## flood: how far the high water comes, as a share of Hazard.REACH (a land of rivers would otherwise go under whole)
 const SITES := [
 	{
 		"id": "melaka", "ore": [[15, 7], [28, 7], [37, 7], [44, 20], [4, 22]], "istana": [20, 13], "was": [15, 8], "rumah": [25, 14], "view": [1.4, 1.6, 11.5], "mods": {}, "tiger": 0.6,
@@ -109,6 +115,46 @@ const SITES := [
 		"crag": ["canopy", "tall", "canopy"], "palms": 0.04,
 		"shallow": Color(0.72, 0.62, 0.38), "middle": Color(0.4, 0.4, 0.22), "deep": Color(0.17, 0.25, 0.16), "surf": 0.12, "rapid": -0.3, "strata": Color(1.0, 0.9, 0.8),
 	},
+	{
+		# Gua Niah, Sarawak: a wall of limestone with the Great Cave in it; a clear river comes out from under the rock
+		"id": "niah", "ore": [[15, 8], [34, 8], [41, 9], [3, 17], [2, 29]], "istana": [24, 15], "was": [24, 15], "rumah": [29, 16], "view": [-0.6, -2.6, 15.5], "mods": {"lombong": 0.2, "kebun": 0.15, "sawah": -0.1, "jeti": -0.1}, "tiger": 0.6,
+		"mark": [0.0, 0.0, 1.0],
+		"river": [10.6, 1.6, 10.0, 0.22, 0.3, 0.9], "z0": 6.2, "half": 1.0, "mouth": 1.1, "pools": [[10.3, 8.7, 1.55], [38.5, 15.0, 1.7]],
+		"copses": [[48.5, 19.0, 5.0, 8.0], [29.5, 31.5, 2.0, 1.7], [39.0, 33.0, 2.2, 1.7], [47.5, 37.0, 2.4, 2.6], [17.5, 28.5, 1.6, 1.7]], "glades": [[25.0, 9.7, 6.2, 2.8], [3.2, 32.5, 3.6, 5.0]],
+		"knolls": [[17.0, 19.5, 1.6, 0.9], [34.0, 25.0, 1.8, 0.9], [23.0, 36.0, 1.5, 0.8]],
+		"bridges": [[18, 4, 17], [32, 4, 17]],
+		"grass": ["5f8a48", "78a054", "9da860"], "floor": ["41622f", "607a38"], "sand": ["e6d7b0", "d2c194"], "bank": "a08a62", "bed": ["cfc7a4", "7d9480"],
+		"layers": [[[0.16, "rain2"], [0.3, "banana"], [0.42, "bamboo"], [0.5, "canopy"]],
+			[[0.36, "canopy"], [0.52, "rain"], [0.64, "rain2"], [0.74, "tall"]],
+			[[0.4, "canopy"], [0.64, "tall"], [0.76, "rain"]]],
+		"low": [[0.46, "fern"], [0.6, "bush"], [0.72, "pandan"], [0.84, "rock"]],
+		"crag": ["canopy", "rain2", "canopy", "bamboo"], "palms": 0.05,
+		"shallow": Color(0.62, 0.9, 0.76), "middle": Color(0.2, 0.6, 0.52), "deep": Color(0.05, 0.32, 0.32), "surf": 0.2, "rapid": 0.2, "strata": Color(1.12, 1.1, 1.02),
+	},
+	{
+		# Sungai Kinabatangan, Sabah: the river parts into arms and creeks on its way to the sea, and the land lies in
+		# pieces between them. No bridges: boats.
+		"id": "kinabatangan", "boats": true, "flood": 0.5, "ore": [[3, 15], [4, 33], [43, 13], [44, 35]], "istana": [22, 17], "was": [22, 17], "rumah": [27, 19], "view": [0.6, 1.4, 17.0], "mods": {"jeti": 0.25, "sawah": 0.1, "balak": -0.1}, "tiger": 0.35,
+		"mark": [0.0, 0.0, 1.0],
+		"streams": [
+			[[22.0, -2.0, 2.0], [22.6, 4.0, 2.0], [23.6, 9.0, 1.9]],
+			[[23.6, 9.0, 1.6], [18.4, 12.6, 1.5], [15.2, 18.6, 1.5], [14.6, 25.6, 1.5], [15.8, 32.0, 1.6], [14.8, 38.0, 1.8], [13.6, 46.0, 2.4]],
+			[[23.6, 9.0, 1.6], [29.4, 12.0, 1.5], [32.8, 17.6, 1.5], [33.8, 24.6, 1.5], [32.4, 31.0, 1.6], [33.6, 37.6, 1.8], [35.0, 46.0, 2.4]],
+			[[15.0, 29.4, 1.1], [19.6, 31.0, 1.05], [24.6, 30.0, 1.05], [29.4, 31.4, 1.05], [32.6, 30.4, 1.1]],
+			[[14.8, 22.6, 0.95], [9.6, 20.8, 0.9], [4.6, 22.2, 0.9], [-2.0, 21.0, 0.95]],
+			[[33.6, 22.0, 0.95], [38.6, 20.2, 0.9], [43.6, 21.8, 0.9], [50.0, 20.6, 0.95]],
+		],
+		"pools": [[41.6, 28.6, 1.7]],
+		"copses": [[24.5, 35.5, 2.0, 1.6], [8.0, 29.0, 1.7, 2.0], [40.5, 14.0, 1.5, 1.6], [28.6, 25.4, 1.3, 1.2], [40.0, 36.5, 1.6, 1.5], [8.5, 14.0, 1.5, 1.4]], "glades": [],
+		"bridges": [],
+		"grass": ["52803f", "6c964c", "93a054"], "floor": ["38582b", "566e32"], "sand": ["d8c08e", "bea470"], "bank": "8a6c44", "bed": ["b39a62", "6c6a44"],
+		"layers": [[[0.18, "banana"], [0.32, "rain2"], [0.44, "bamboo"], [0.54, "canopy"]],
+			[[0.4, "canopy"], [0.54, "rain"], [0.66, "tall"], [0.74, "palm"]],
+			[[0.4, "canopy"], [0.66, "tall"], [0.76, "rain"]]],
+		"low": [[0.46, "fern"], [0.6, "bush"], [0.74, "pandan"], [0.8, "rock"]],
+		"crag": ["canopy", "tall"], "palms": 0.06,
+		"shallow": Color(0.74, 0.66, 0.42), "middle": Color(0.44, 0.42, 0.25), "deep": Color(0.19, 0.26, 0.17), "surf": 0.1, "rapid": -0.4, "strata": Color(1.0, 0.92, 0.8),
+	},
 ]
 static var site_id := 0
 static var _s: Dictionary = SITES[0]
@@ -119,6 +165,13 @@ static var _shores: Array = []
 static var _copses: Array = SITES[0]["copses"]
 static var _glades: Array = SITES[0]["glades"]
 static var _knolls: Array = []
+static var _seg_a := PackedVector2Array()   # the rivers of "streams", cut into short straight pieces: from, to,
+static var _seg_b := PackedVector2Array()
+static var _seg_w := PackedVector2Array()   # half width at either end,
+static var _seg_s := PackedFloat32Array()   # and how far down its river each piece begins
+static var _seg_near: Array = []            # the pieces that come near each STREAM_CELL x STREAM_CELL block of tiles
+static var _st_side := 0.0                  # of the last look at the streams: how far off the middle of the nearest one,
+static var _st_along := 0.0                 # and how far down it
 static var _mo := Vector2(2.0, 2.0)    # origin and scale of the landmark's own frame ("mark")
 static var _ms := 1.25
 
@@ -135,9 +188,83 @@ static func use_site(n: int) -> void:
 	var m: Array = _s.get("mark", [0.0, 0.0, 1.0])
 	_mo = Vector2(m[0], m[1])
 	_ms = m[2]
+	_lay_streams()
+
+const STREAM_CELL := 4      # tiles
+const STREAM_FAR := 6.0     # beyond this distance from every stream nobody asks how far it is
+
+## Rounds the rivers of "streams" into bends and sorts their pieces by where they lie, so that water_dist looks at a few.
+static func _lay_streams() -> void:
+	_seg_a = PackedVector2Array()
+	_seg_b = PackedVector2Array()
+	_seg_w = PackedVector2Array()
+	_seg_s = PackedFloat32Array()
+	_seg_near = []
+	var list: Array = _s.get("streams", [])
+	if list.is_empty():
+		return
+	for st: Array in list:
+		var pts: Array[Vector3] = []
+		for e: Array in st:
+			pts.append(Vector3(e[0], e[2], e[1]))   # (x, half width, z)
+		var along := 0.0
+		var last := pts[0]
+		for k in pts.size() - 1:
+			var p0 := pts[maxi(k - 1, 0)]
+			var p3 := pts[mini(k + 2, pts.size() - 1)]
+			var n := maxi(2, int(ceil(Vector2(pts[k + 1].x - pts[k].x, pts[k + 1].z - pts[k].z).length() / 0.9)))
+			for q in range(1, n + 1):
+				var t := float(q) / n
+				var p := 0.5 * ((2.0 * pts[k]) + (pts[k + 1] - p0) * t + (2.0 * p0 - 5.0 * pts[k] + 4.0 * pts[k + 1] - p3) * t * t + (3.0 * pts[k] - p0 - 3.0 * pts[k + 1] + p3) * t * t * t)
+				_seg_a.append(Vector2(last.x, last.z))
+				_seg_b.append(Vector2(p.x, p.z))
+				_seg_w.append(Vector2(last.y, p.y))
+				_seg_s.append(along)
+				along += Vector2(p.x - last.x, p.z - last.z).length()
+				last = p
+	@warning_ignore("integer_division")
+	var cells := N / STREAM_CELL
+	for cz in cells:
+		for cx in cells:
+			var near := PackedInt32Array()
+			var box := Rect2(cx * STREAM_CELL, cz * STREAM_CELL, STREAM_CELL, STREAM_CELL)
+			for k in _seg_a.size():
+				var reach := maxf(_seg_w[k].x, _seg_w[k].y) + STREAM_FAR
+				if box.grow(reach).intersects(Rect2(_seg_a[k], Vector2.ZERO).expand(_seg_b[k]).grow(0.01)):
+					near.append(k)
+			_seg_near.append(near)
+
+## Signed distance to the nearest of the "streams" (negative in the water); 99 far from all of them.
+static func stream_dist(x: float, z: float) -> float:
+	if _seg_near.is_empty():
+		return 99.0
+	@warning_ignore("integer_division")
+	var cells := N / STREAM_CELL
+	var near: PackedInt32Array = _seg_near[clampi(int(z / STREAM_CELL), 0, cells - 1) * cells + clampi(int(x / STREAM_CELL), 0, cells - 1)]
+	var best := 99.0
+	var p := Vector2(x, z)
+	for k in near:
+		var a := _seg_a[k]
+		var ab := _seg_b[k] - a
+		var ln2 := ab.length_squared()
+		var t := clampf((p - a).dot(ab) / ln2, 0.0, 1.0)
+		var w := _seg_w[k]
+		var off := p - a - ab * t
+		var d := off.length() - lerpf(w.x, w.y, t)
+		if d < best:
+			best = d
+			_st_side = off.length() * (1.0 if ab.x * off.y - ab.y * off.x < 0.0 else -1.0)
+			_st_along = _seg_s[k] + sqrt(ln2) * t
+	if best < 90.0:   # no bank runs as if drawn with a ruler
+		best += 0.2 * sin(x * 1.3 + z * 0.7) + 0.11 * sin(z * 2.9 - x * 1.7)
+	return best
 
 static func site() -> Dictionary:
 	return _s
+
+## Does the land lie in pieces between rivers without a bridge, so that people cross by boat?
+static func boats() -> bool:
+	return _s.get("boats", false)
 
 ## A map point in the landmark's own coordinates, and back.
 static func _loc(x: float, z: float) -> Vector2:
@@ -152,6 +279,7 @@ static func from_small(i: int, j: int) -> Vector2i:
 
 var tiles := PackedByteArray()
 var bridge := {}                      # Vector2i -> true (walkable water tiles)
+var ferry := {}                       # Vector2i -> 1 a water tile the boats ply (Game.Lanes), 2 one under a landing's pier
 var tufts := {}                       # tile index -> Array of [MultiMesh, instance index, transform]
 var water_mat: ShaderMaterial        # the river, the ponds and the sea (Glimmer gives it the lights of the night)
 var _noise := FastNoiseLite.new()
@@ -203,6 +331,10 @@ static func hill(x: float, z: float) -> float:
 			h = 1.5 * smoothstep(4.4, 1.4, q.y + 0.5 * sin(q.x * 1.1)) * smoothstep(5.6, 8.0, q.x) * smoothstep(32.0, 25.0, q.x)
 		4:   # steep forested bank under the pinnacles
 			h = 2.0 * smoothstep(4.6, 1.2, q.y + 0.5 * sin(q.x * 0.9)) * smoothstep(8.5, 11.5, q.x)
+		5:   # the ground under the limestone wall (the wall itself is a landmark); none where the caves go in
+			var f := cliff_z(x)
+			if z < f + 0.1:
+				h = 0.7 * cliff_top(x) * smoothstep(f + 0.1, f - 0.7, z) * smoothstep(0.1, 1.5, z) * smoothstep(0.93, 1.06, cave_at(x, z))
 	h *= _ms
 	for k: Array in _knolls:
 		h = maxf(h, k[3] * smoothstep(k[2], k[2] * 0.35, Vector2(x - k[0], z - k[1]).length()))
@@ -225,6 +357,38 @@ static func _terrace(x: float, z: float) -> float:
 			return (k + 1) * TERRACE[3] * _ms
 	return 0.0
 
+# ---- Gua Niah: the limestone wall along the north and the caves in it ----
+## The caves: middle x, half width at the ground, height of the arch, how far in it goes, z of the wall there.
+## The first is the Great Cave; the river comes out of the second.
+const MOUTHS := [[25.0, 5.0, 5.0, 4.4, 7.3], [9.9, 1.8, 1.5, 1.9, 7.5]]
+
+## Where the foot of the wall runs (z for an x).
+static func cliff_z(x: float) -> float:
+	var f := 7.4 + 0.45 * sin(x * 0.45 + 0.5) + 0.2 * sin(x * 1.3)
+	for m: Array in MOUTHS:
+		f = lerpf(f, m[4], smoothstep(m[1] + 2.2, m[1] + 0.3, absf(x - m[0])))
+	return f
+
+## How high its lip stands.
+static func cliff_top(x: float) -> float:
+	return (6.9 + 0.9 * sin(x * 0.37 - 0.4) + 0.45 * sin(x * 0.95)) * smoothstep(-1.0, 4.0, x) * smoothstep(47.0, 41.5, x)
+
+## The top of the wall behind its lip, where trees stand on it; -1 off it.
+static func cliff_roof(x: float, z: float) -> float:
+	var f := cliff_z(x)
+	if z > f - 0.9 or z < 1.5 or cliff_top(x) < 2.0:
+		return -1.0
+	return cliff_top(x) * (1.0 + 0.05 * sin(x * 1.1 + z * 1.7)) + 0.3 * smoothstep(f - 0.9, f - 2.4, z) * smoothstep(1.5, 2.6, z) + 0.35 * absf(sin(x * 1.9 + z * 0.8))
+
+## How far inside a cave a point is: 0 at the middle of its mouth, 1 at its rim and at its far end, more outside.
+static func cave_at(x: float, z: float) -> float:
+	var best := 9.0
+	for m: Array in MOUTHS:
+		var v: float = (m[4] - z) / m[3]
+		if v > -0.05:
+			best = minf(best, Vector2((x - m[0]) / m[1], maxf(v, 0.0)).length())
+	return best
+
 ## Distance inland from the coast (ignoring rivers and small ripples of the shoreline).
 static func shore(x: float, z: float) -> float:
 	if _shores.is_empty():
@@ -241,6 +405,8 @@ static func water_dist(x: float, z: float) -> float:
 		d = absf(x - river_x(z)) - _s["half"] - _s["mouth"] * smoothstep(SEA_Z - 5.0, SEA_Z + 0.5, z)
 	if not _brook.is_empty() and z < _brook[2]:
 		d = minf(d, absf(x - brook_x(z)) * 0.8 - _brook[3])
+	if not _seg_near.is_empty():
+		d = minf(d, stream_dist(x, z))
 	for p: Array in _s.get("bars", []):
 		# drawn out and bent by the current: a blunt head upstream, a long tail, a bitten edge
 		var u: float = (z - p[1]) / p[3]
@@ -275,6 +441,10 @@ static func forest(x: float, z: float, wild := false) -> float:
 		4:   # the forest closes in from three sides
 			f = maxf(river_x(z) - _s["half"] - x, 7.4 + 0.7 * sin(x * 0.7) - z)
 			f = maxf(f, x - 42.6 - 0.7 * sin(z * 0.9) - 6.0 * smoothstep(27.0, 36.0, z))
+		5:   # a belt under the wall, and the far bank of the river
+			f = maxf(cliff_z(x) + 2.3 + 0.5 * sin(x * 0.7) - z, river_x(maxf(z, 8.0)) - _s["half"] - 0.5 - x)
+		6:   # the head of the land where the river parts, and the two edges of the map
+			f = maxf(10.4 + 0.8 * sin(x * 0.6) - z, maxf(3.6 + 0.7 * sin(z * 0.6) - x, x - 44.6 - 0.7 * sin(z * 0.8)))
 	for g: Array in _glades:
 		f = minf(f, minf(g[2], g[3]) * (Vector2((x - g[0]) / g[2], (z - g[1]) / g[3]).length() - 1.0))
 	return f if wild else maxf(f, _copse(x, z))
@@ -294,9 +464,12 @@ static func grove(x: float, z: float) -> float:
 
 ## Distance to the bank of the main river (negative on the water, 99 where there is none).
 static func river_dist(x: float, z: float) -> float:
+	var d := 99.0
+	if not _seg_a.is_empty():   # (a land of many rivers: the nearest of its arms)
+		d = stream_dist(x, z)
 	if _riv.is_empty() or z <= _s["z0"]:
-		return 99.0
-	return absf(x - river_x(z)) - _s["half"] - _s["mouth"] * smoothstep(SEA_Z - 5.0, SEA_Z + 0.5, z)
+		return d
+	return minf(d, absf(x - river_x(z)) - _s["half"] - _s["mouth"] * smoothstep(SEA_Z - 5.0, SEA_Z + 0.5, z))
 
 ## The same for the tributary brook.
 static func brook_dist(x: float, z: float) -> float:
@@ -307,7 +480,7 @@ static func brook_dist(x: float, z: float) -> float:
 ## Distance to the edge of the nearest still water: the ponds of the meadow and the mangrove creek (not the pool under the falls).
 static func pond_dist(x: float, z: float) -> float:
 	var d := 99.0
-	for k in range(1 if site_id <= 1 else 0, _pools.size()):
+	for k in range(1 if site_id <= 1 or site_id == 5 else 0, _pools.size()):   # (Gua Niah: nor the pool where the river leaves its cave)
 		var p: Array = _pools[k]
 		d = minf(d, Vector2(x - p[0], z - p[1]).length() - p[2])
 	return d
@@ -331,6 +504,8 @@ static func rapids() -> Array:
 		4:
 			for r: float in [3.5, 6.5]:
 				out.append(Vector3(river_x(r), r, 0.8))
+		5:   # where the river comes out of its cave
+			out.append(Vector3(river_x(9.0), 9.0, 0.8))
 	return out
 
 func height(x: float, z: float) -> float:
@@ -352,8 +527,11 @@ func walk_y(x: float, z: float) -> float:
 		if absf(z - e[2]) < 0.46 and x > e[0] and x < e[1]:
 			var o := minf(x - e[0], e[1] - x)
 			return 0.015 + 0.09 * smoothstep(0.0, 0.5, o) + 0.03 * sin((x - e[0]) / (e[1] - e[0]) * PI)
-	if bridge.has(Vector2i(int(floor(x)), int(floor(z)))):
+	var t := Vector2i(int(floor(x)), int(floor(z)))
+	if bridge.has(t):
 		return 0.13
+	if ferry.has(t) and water_dist(x, z) < 0.0:
+		return BOAT_Y   # in a boat (or on the pier of the landing, see Agents.ground_y)
 	return maxf(height(x, z), WATER_Y - 0.12)
 
 func tile(i: int, j: int) -> int:
@@ -372,7 +550,7 @@ func buildable(i: int, j: int) -> bool:
 
 func walkable(i: int, j: int) -> bool:
 	var t := tile(i, j)
-	return t == GRASS or t == SAND or t == JUNGLE or t == CLEARED or bridge.has(Vector2i(i, j))
+	return t == GRASS or t == SAND or t == JUNGLE or t == CLEARED or t == CAVE or bridge.has(Vector2i(i, j)) or ferry.has(Vector2i(i, j))
 
 ## walkable() for the whole land at once, one byte a tile (row by row).
 func walk_map() -> PackedByteArray:
@@ -380,13 +558,15 @@ func walk_map() -> PackedByteArray:
 	out.resize(N * N)
 	for k in N * N:
 		var t := tiles[k]
-		if t == GRASS or t == SAND or t == JUNGLE:
+		if t == GRASS or t == SAND or t == JUNGLE or t == CAVE:
 			out[k] = 1
 	for k: int in _cleared:
 		out[k] = 1
 	for k: int in _ore:
 		out[k] = 0
 	for t: Vector2i in bridge:
+		out[t.y * N + t.x] = 1
+	for t: Vector2i in ferry:
 		out[t.y * N + t.x] = 1
 	return out
 
@@ -419,11 +599,13 @@ func _init() -> void:
 				t = ROCK
 			elif (z > SEA_Z - 2.4) if _shores.is_empty() else (shore(x, z) < 2.4):
 				t = SAND
+			elif site_id == 5 and z < cliff_z(x) + 0.2 and cave_at(x, z) < 0.9:
+				t = CAVE
 			elif forest(x, z) > 0.0:
 				t = JUNGLE
 			tiles[j * N + i] = t
 	# the trunks of the landmark trees
-	for g: Vector3 in ([] if site_id < 3 else (GIANTS if site_id == 3 else [BELIAN])):
+	for g: Vector3 in ([] if site_id < 3 or site_id > 4 else (GIANTS if site_id == 3 else [BELIAN])):
 		tiles[int(g.y) * N + int(g.x)] = ROCK
 	for d: Array in _s["ore"]:
 		for dj in 4:
@@ -527,6 +709,8 @@ func _ready() -> void:
 		2: _landmarks_langkawi()
 		3: _landmarks_negara()
 		4: _landmarks_rajang()
+		5: _landmarks_niah()
+		6: _landmarks_kinabatangan()
 	_build_slab_dressing()
 	_build_clearings()
 
@@ -638,6 +822,12 @@ func _ground_zone(x: float, z: float, wd: float) -> Array:
 		var bed := (_pal["bed"][0] as Color).lerp(_pal["bed"][1], smoothstep(0.0, 1.2, -wd))
 		c = c.lerp(bed, smoothstep(0.0, 0.35, -wd))
 	var hl := hill(x, z)
+	if site_id == 5 and z < cliff_z(x) + 1.2:   # the floor of the caves: dry earth and guano, darker further in
+		var inside := smoothstep(1.12, 0.9, cave_at(x, z)) * smoothstep(cliff_z(x) + 1.2, cliff_z(x) - 0.2, z)
+		if inside > 0.0:
+			c = c.lerp(Props._g("7a6a52").lerp(Props._g("4d4338"), smoothstep(cliff_z(x), cliff_z(x) - 2.6, z)).lerp(Props._g("93866c"), n2 * 0.35), inside)
+			grass *= 1.0 - inside
+			jungle *= 1.0 - inside
 	if hl > 0.05:
 		var rockc := (_pal["rock"][0] as Color).lerp(_pal["rock"][1], n2).lerp(_pal["rock"][2], smoothstep(0.4, 0.7, n) * 0.8)
 		var k := smoothstep(0.05, 0.6, hl)
@@ -766,7 +956,10 @@ func _build_water() -> void:
 					var mid := river_x(maxf(z, _s["z0"]) if not _riv.is_empty() else z)
 					if not _brook.is_empty() and z < _brook[2] and absf(x - brook_x(z)) < absf(x - mid):
 						mid = brook_x(z)
-					uv2.append(Vector2(x - mid, z))
+					if not _seg_near.is_empty() and stream_dist(x, z) < 1.2:   # each arm runs its own way
+						uv2.append(Vector2(_st_side, _st_along))
+					else:
+						uv2.append(Vector2(x - mid, z))
 			idx.append(at[quad[0]]); idx.append(at[quad[1]]); idx.append(at[quad[2]])
 			idx.append(at[quad[0]]); idx.append(at[quad[2]]); idx.append(at[quad[3]])
 	# glassy cut faces where the sea meets the block edge
@@ -812,6 +1005,8 @@ func _churn(x: float, z: float) -> float:
 			return 0.72 * smoothstep(0.0, 0.5, sin(z * 2.2) + 0.5) * smoothstep(4.4, 2.2, absf(z - 6.4)) * smoothstep(1.6, 0.7, absf(x - brook_x(z)) * 0.8)
 		4:
 			return 0.75 * smoothstep(-0.2, 0.6, sin(z * 1.9 + x * 0.5) + 0.2) * smoothstep(9.6, 6.4, z) * smoothstep(-0.2, -0.9, water_dist(x, z))
+		5:   # where the river wells up from under the rock
+			return 0.6 * smoothstep(2.6, 0.4, Vector2(x - float(_pools[0][0]), z - float(_pools[0][1]) + 0.6).length())
 	return 0.0
 
 # ---------- waterfall ----------
@@ -977,6 +1172,34 @@ func _build_cliff() -> void:
 func _lh(x: float, z: float) -> float:
 	var p := _out(x, z)
 	return height(p.x, p.y) / _ms
+
+# ---------- boat lanes ----------
+
+var _lane_marks: MeshInstance3D
+
+## The lanes between the boat landings (Game._lay_ferry), staked out with bamboo poles and pennants along one side.
+func mark_ferry() -> void:
+	if _lane_marks != null:
+		_lane_marks.queue_free()
+		_lane_marks = null
+	if ferry.is_empty():
+		return
+	var b := MB.new()
+	var cane := Props._g("c9b168")
+	for t: Vector2i in ferry:
+		if ferry[t] != 1 or (t.x * 7 + t.y * 13) % 3 != 0:
+			continue
+		for d: Vector2 in [Vector2(0.42, 0.42), Vector2(-0.42, -0.42), Vector2(0.42, -0.42), Vector2(-0.42, 0.42)]:   # off the middle of the lane
+			var p := Vector2(t.x + 0.5, t.y + 0.5) + d
+			var c := Vector2i(int(floor(p.x + d.x * 0.3)), int(floor(p.y + d.y * 0.3)))
+			if ferry.has(c) or water_dist(p.x, p.y) > -0.25:
+				continue
+			var lean := 0.03 * sin(t.x * 1.7 + t.y * 2.3)
+			b.tube(PackedVector3Array([Vector3(p.x, WATER_Y - 0.3, p.y), Vector3(p.x + lean, 0.3, p.y - lean)]), 0.014, cane, MB.COL, 5)
+			b.box(0.012, 0.07, 0.13, p.x + lean, 0.26, p.y - lean + 0.07, [Color(0.86, 0.2, 0.16), Color(0.95, 0.8, 0.25), Color(0.9, 0.9, 0.86)][(t.x + t.y) % 3], MB.COL)
+			break
+	_lane_marks = b.instance()
+	add_child(_lane_marks)
 
 # ---------- bridges ----------
 
@@ -1166,6 +1389,13 @@ static func _open_view(x: float, z: float) -> int:
 		4:
 			if Vector2(x - BELIAN.x, z - BELIAN.y).length() < 1.5:
 				return 2
+		5:   # the mouths of the caves stay in sight, and nothing tall stands before the great one
+			for m: Array in MOUTHS:
+				var off: float = absf(x - m[0]) - m[1]
+				if z < m[4] + 1.6 and off < 0.6:
+					return 2
+				if z < m[4] + 4.2 and off < 1.2 and m[1] > 3.0:
+					return 1
 	return 0
 
 ## Small details disappear sooner than tree crowns, especially at Saver resolution.
@@ -1279,6 +1509,12 @@ func _build_plants() -> void:
 					var hl := hill(x, z)
 					var q := _loc(x, z)
 					var front := absf(q.x - q.y) < 3.0 and q.x + q.y > 4.4
+					if site_id == 5 and not _on_knoll(x, z):   # forest on the back of the limestone wall, nothing on its face
+						var top := cliff_roof(x, z)
+						if top > 0.0 and rng.randf() < 0.85:
+							put.call(_s["crag"][rng.randi() % (_s["crag"] as Array).size()], x + rng.randf_range(-0.25, 0.25), z + rng.randf_range(-0.25, 0.25), rng.randf_range(0.55, 0.85), top - 0.12)
+							put.call(["fern", "bush"][rng.randi() % 2], i + rng.randf(), j + rng.randf(), rng.randf_range(0.9, 1.3), top - 0.06)
+						continue
 					if site_id == 1:
 						if _terrace(x, z) > 0.0 or (q.y < 3.4 and q.x > 2.0 and q.x < 21.0):
 							var gh := Props.granite_h(q.x, q.y)   # stunted trees up to the tree line, then bare granite
@@ -1463,7 +1699,7 @@ func _build_plants() -> void:
 
 ## Ponds of the meadow: every pool but the one under the falls and the mangrove creek.
 static func ponds() -> Array:
-	return _pools.slice(1 if site_id <= 2 else 0)
+	return _pools.slice(1 if site_id <= 2 or site_id == 5 else 0)
 
 static func _on_pond(x: float, z: float) -> bool:
 	for p: Array in ponds():
@@ -1601,9 +1837,49 @@ func _river_life(put: Callable, rng: RandomNumberGenerator, collars: Array) -> v
 					put.call("rock", e[0] + rng.randf_range(-0.5, 0.5) * e[2], e[1] + rng.randf_range(-0.6, 0.6) * e[3], rng.randf_range(0.4, 0.7))
 				put.call("tuft", e[0] + 0.2, e[1] - 0.5, 1.3)
 
+		5:   # a clear stream out of the rock: stones and ferns, a few lilies where it slows
+			for k in int(LAND * 2.0):
+				var z := rng.randf_range(9.4, SEA_Z - 1.0)
+				var x := river_x(z) + rng.randf_range(-1.5, 1.5)
+				if absf(water_dist(x, z) + 0.15) < 0.45:
+					stone.call(x, z, rng.randf_range(0.6, 1.3))
+			for k in int(LAND):
+				var z := rng.randf_range(10.0, SEA_Z - 1.5)
+				put.call("fern" if k % 2 else "reeds", river_x(z) + (1.1 if k % 3 else -1.1), z, rng.randf_range(0.7, 1.1), WATER_Y if k % 2 == 0 else NAN)
+			for k in 8:
+				var z := 14.0 + k * (SEA_Z - 18.0) / 8.0
+				var x := river_x(z) + (0.6 if k % 2 else -0.6)
+				if water_dist(x, z) < -0.2 and not _near_bridge(x, z):
+					put.call("lotus", x, z, 0.8 + 0.06 * (k % 4), WATER_Y + 0.004)
+		6:   # nipah and reeds on every bank, mangroves where the arms meet the sea, snags in the stream
+			for k in 520:
+				var x := rng.randf_range(0.8, N - 0.8)
+				var z := rng.randf_range(0.8, SEA_Z + 0.6)
+				var wd := water_dist(x, z)
+				if absf(wd + 0.02) > 0.26:
+					continue
+				if z > SEA_Z - 6.5 and k % 3 == 0:
+					put.call("mangrove", x, z, rng.randf_range(0.7, 1.05), -0.16)
+				elif k % 4 == 1:
+					put.call("nipah", x, z, rng.randf_range(0.6, 0.95), -0.08)
+				else:
+					put.call("reeds", x, z, rng.randf_range(0.75, 1.2), WATER_Y - 0.02)
+			for k in 26:   # lilies in the creeks and the oxbow
+				var x := rng.randf_range(1.0, N - 1.0)
+				var z := rng.randf_range(18.0, 32.0)
+				if water_dist(x, z) < -0.3 and water_dist(x, z) > -0.75:
+					put.call("lotus", x, z, rng.randf_range(0.75, 1.0), WATER_Y + 0.004)
+			for k in 14:
+				var x := rng.randf_range(2.0, N - 2.0)
+				var z := rng.randf_range(3.0, SEA_Z - 2.0)
+				if absf(water_dist(x, z) + 0.3) < 0.25:
+					stone.call(x, z, rng.randf_range(0.6, 1.1))
+
 	if site_id > 2:   # green river shores
 		for k in 66:
 			var x := rng.randf_range(14.0, N - 0.6)
+			if site_id > 4 and water_dist(x, SEA_Z - 0.6) < 0.2:
+				continue   # (the mouth of a river)
 			put.call(["reeds", "fern", "bush", "reeds", "pandan"][k % 5], x, SEA_Z + 0.25 * sin(x * 0.55) - rng.randf_range(0.0, 0.5), rng.randf_range(0.7, 1.1), WATER_Y if k % 5 == 0 else NAN)
 
 func _near_bridge(x: float, z: float) -> bool:
@@ -1783,8 +2059,7 @@ func _landmarks_langkawi() -> void:
 	_skerries(b, rng, [[33.4, SEA_Z + 3.2, 0.45], [34.1, SEA_Z + 3.6, 0.3], [14.4, SEA_Z + 3.8, 0.4], [N - 1.2, 37.0, 0.35], [N - 0.9, 21.0, 0.3]], Props._g("a39e94"))
 	# fishing boats at anchor in the lee of the stacks
 	for p: Array in [[5.2, 13.6, 0.5], [5.6, 21.6, -0.4], [5.0, 36.0, 0.3]]:
-		b.at(p[0], WATER_Y - 0.03, p[1], p[2])
-		Props.sampan(b, MB.C("7b5636") if p[2] > 0.0 else MB.C("5f7f86"))
+		_moor(p[0], p[1], p[2])
 	_place(b, rng, "shrine_stone", 27.4, 7.0, 1.1, PI * 0.25)
 	_place(b, rng, "termite_mound", 34.4, 6.6, 1.0, 0.6)
 	_place(b, rng, "mushroom_log", 17.4, 7.2, 1.0, 0.4)
@@ -1863,7 +2138,116 @@ func _landmarks_rajang() -> void:
 	_birds([[14.5, 12.0, 7.6, 4.0, 0.42], [21.5, 7.0, 9.0, 4.4, 0.34], [9.5, 20.0, 6.4, 3.2, -0.4], [36.0, 8.0, 8.4, 4.0, 0.3]], true)
 	_mist([[14.6, 4.4, 4.8, 5.6, 1.8], [20.6, 4.2, 4.8, 6.0, 1.9], [27.0, 4.6, 3.6, 5.6, 1.8], [2.0, 5.0, 2.0, 5.0, 1.7], [33.0, 4.4, 2.6, 5.4, 1.7]])
 
+# ---------- Gua Niah ----------
+
+func _landmarks_niah() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 207
+	var b := MB.new()
+	Props.limestone_wall(b, rng)
+	for m: Array in MOUTHS:
+		Props.cave_vault(b, rng, m)
+	add_child(b.instance())
+	b = MB.new()
+	Props.cave_camp(b, rng, MOUTHS[0])
+	# blocks fallen from the wall, half sunk at its foot, thickest beside the mouths
+	var stone := Props._g("b7b0a0")
+	for k in 46:
+		var x := rng.randf_range(4.0, 44.0)
+		var z := cliff_z(x) + rng.randf_range(0.15, 1.0)
+		if _open_view(x, z) == 2 and absf(x - float(MOUTHS[0][0])) < float(MOUTHS[0][1]) - 0.4:
+			continue
+		if water_dist(x, z) < 0.3:
+			continue
+		var s := rng.randf_range(0.22, 0.55)
+		Props._boulder(b, x, _look_h(x, z) - s * 0.5, z, Vector3(s * 1.15, s * rng.randf_range(1.0, 1.7), s), stone.darkened(rng.randf() * 0.2), rng, 0.6)
+	for side: float in [-1.0, 1.0]:   # the door posts of the Great Cave
+		for k in 3:
+			var x: float = float(MOUTHS[0][0]) + side * (float(MOUTHS[0][1]) + 0.25 + 0.5 * k)
+			var s := 0.75 - 0.18 * k
+			Props._boulder(b, x, -0.3, cliff_z(x) + 0.35 + 0.25 * k, Vector3(s, s * 1.5, s * 0.9), stone.darkened(0.1 * k), rng, 0.5, 8)
+	# the last stumps of the limestone, standing in the meadow
+	for k: Array in _knolls:
+		for e: Array in [[0.0, 0.0, 0.66, 2.3], [0.62, 0.34, 0.36, 1.2], [-0.4, 0.6, 0.28, 0.8]]:
+			b.at(k[0] + e[0], 0.1, k[1] + e[1], rng.randf() * TAU)
+			Props.karst(b, rng, e[2], e[3], false)
+	b.reset()
+	_place(b, rng, "rafflesia", 14.4, 10.4, 1.2)
+	_place(b, rng, "rafflesia", 37.6, 10.2, 1.1)
+	_place(b, rng, "shrine_stone", 31.6, 10.1, 1.1, PI * 0.25)
+	_place(b, rng, "termite_mound", 18.4, 10.6, 1.0, 0.6)
+	_place(b, rng, "mushroom_log", 43.4, 10.0, 1.0, 0.5)
+	for p: Vector2 in [Vector2(6.4, 22.4), Vector2(20.4, 9.2)]:
+		_place(b, rng, "pitcher", p.x, p.y, 1.6, rng.randf() * TAU)
+	b.reset()
+	_skerries(b, rng, [[16.4, SEA_Z + 3.0, 0.5], [17.2, SEA_Z + 3.5, 0.3], [41.6, SEA_Z + 3.3, 0.44], [5.0, SEA_Z + 3.8, 0.4]], Props._g("b0aa9c"))
+	_drift_log(b, 27.0, SEA_Z + 2.1)
+	add_child(b.instance())
+	_birds([[25.0, 12.0, 9.4, 3.6, 0.42], [37.0, 6.0, 10.2, 4.2, -0.34], [12.0, 6.5, 9.8, 3.4, 0.36]], true)
+	_mist([[14.0, 7.2, 4.6, 6.0, 1.8], [34.0, 7.6, 4.4, 6.5, 1.9], [43.0, 6.0, 4.2, 5.0, 1.6], [4.0, 6.2, 3.4, 4.6, 1.4]])
+
+# ---------- Sungai Kinabatangan ----------
+
+func _landmarks_kinabatangan() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 318
+	var b := MB.new()
+	_place(b, rng, "rafflesia", 20.4, 11.0, 1.2)
+	_place(b, rng, "shrine_stone", 26.4, 12.6, 1.1, PI * 0.25)
+	_place(b, rng, "termite_mound", 3.4, 27.4, 1.0, 0.6)
+	_place(b, rng, "mushroom_log", 44.6, 17.4, 1.0, 0.5)
+	b.reset()
+	# fishing stakes in the slack water, and boats drawn up here and there
+	var cane := Props._g("b9a26a")
+	for at: Vector2 in [Vector2(24.4, 6.0), Vector2(17.2, 34.6), Vector2(31.0, 35.8), Vector2(7.0, 21.4)]:
+		if water_dist(at.x, at.y) > -0.4:
+			continue
+		for k in 6:
+			var a := TAU * k / 6.0
+			var p := at + Vector2(cos(a), sin(a) * 0.6) * 0.42
+			b.cyl(0.012, 0.016, 0.62, p.x, WATER_Y - 0.22, p.y, cane.darkened(rng.randf() * 0.2), MB.COL, 4)
+		b.torus(0.42, 0.008, at.x, WATER_Y + 0.2, at.y, cane, MB.COL, 10, 3, Vector3.ZERO, TAU, 0.2)
+	for p: Array in [[16.6, 16.4, 0.5], [31.4, 21.0, -0.5], [20.6, 32.3, 1.3], [36.4, 27.0, 0.3], [11.8, 36.0, -0.2]]:
+		if water_dist(p[0], p[1]) > -0.25:
+			continue
+		_moor(p[0], p[1], p[2])
+	b.reset()
+	_skerries(b, rng, [[23.0, SEA_Z + 3.4, 0.5], [24.0, SEA_Z + 3.8, 0.3], [44.0, SEA_Z + 3.0, 0.4], [5.0, SEA_Z + 3.6, 0.42]], Props._g("80766a"))
+	_drift_log(b, 27.6, SEA_Z + 2.4)
+	_drift_log(b, 7.4, SEA_Z + 1.6)
+	add_child(b.instance())
+	_birds([[24.0, 20.0, 7.2, 4.4, 0.4], [9.0, 14.0, 8.0, 3.6, -0.36], [39.0, 30.0, 7.6, 3.8, 0.34], [24.0, 36.0, 6.6, 3.2, -0.42]], true)
+	_mist([[6.0, 4.4, 3.0, 6.0, 1.6], [40.0, 4.4, 3.0, 6.5, 1.6], [23.0, 3.6, 5.0, 5.0, 1.4]])
+
 # ---------- birds ----------
+
+var _moorings: Array[MeshInstance3D] = []
+var _berths: Array[Transform3D] = []
+var _swell := 0.0
+var _hulls := {}
+
+func _moor(x: float, z: float, heading: float) -> void:
+	var paint := "7b5636" if heading > 0.0 else "5f7f86"
+	if not _hulls.has(paint):
+		var hull := MB.new()
+		Props.sampan(hull, MB.C(paint))
+		_hulls[paint] = hull.build()
+	var boat := MeshInstance3D.new()
+	boat.mesh = _hulls[paint]
+	boat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	boat.transform = Transform3D(Basis(Vector3.UP, heading), Vector3(x, WATER_Y - 0.03, z))
+	add_child(boat)
+	_moorings.append(boat)
+	_berths.append(boat.transform)
+
+## Gentle heave and roll, with the bow lagging the crest. One clock for the anchorage.
+static func moored_pose(t: float, berth: Transform3D) -> Transform3D:
+	var z := berth.origin.z
+	var wave := t * 1.62 + z * 0.7
+	var cross_wave := t * 2.29 - z * 0.38
+	var lift := 0.012 * sin(wave) + 0.004 * sin(cross_wave)
+	var tilt := Vector3(0.022 * cos(wave), 0.025 * sin(wave * 0.5), 0.048 * cos(cross_wave))
+	return berth * Transform3D(Basis.from_euler(tilt), Vector3(0, lift, 0))
 
 var _wheels: Array = []   # [pivot, turning speed, flight height]
 ## Birds riding the air in circles. Each is [x, z, height, radius, speed].
@@ -1905,6 +2289,10 @@ func _process(dt: float) -> void:
 		if near != _litter[0].visible:
 			for mi in _litter:
 				mi.visible = near
+	if not _moorings.is_empty():
+		_swell += dt
+		for i in _moorings.size():
+			_moorings[i].transform = moored_pose(_swell, _berths[i])
 	for w: Array in _wheels:
 		var pivot := w[0] as Node3D
 		pivot.rotation.y += float(w[1]) * dt

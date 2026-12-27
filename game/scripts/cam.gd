@@ -79,14 +79,16 @@ func _process(dt: float) -> void:
 	# the camera keeps its own time, whatever the speed of the game (and moves while it is paused)
 	dt = minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016
 	if _has_goal:
-		target = target.lerp(_goal, minf(1.0, dt * (2.2 if _slow else 5.0)))
-		if target.distance_to(_goal) < 0.02:
+		target = target.lerp(_goal, 1.0 - exp(-dt * (2.2 if _slow else 5.0)))
+		if target.distance_to(_goal) < 0.002:
+			target = _goal
 			_has_goal = false
 	else:
 		_slow = false
 	if _zoom_goal > 0.0:
 		zoom = lerpf(zoom, _zoom_goal, 1.0 - exp(-dt * 2.0))
-		if absf(zoom - _zoom_goal) < 0.03:
+		if absf(zoom - _zoom_goal) < 0.003:
+			zoom = _zoom_goal
 			_zoom_goal = -1.0
 	if enabled and keys:
 		_keys(dt)

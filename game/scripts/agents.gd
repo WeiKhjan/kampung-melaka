@@ -82,6 +82,8 @@ class Unit:
 	var fl_till := -1.0
 	var near := false         # close to the camera while it is zoomed in: gets sounds, glances and sidesteps
 	var seen := true         # somewhere in the picture
+	var afloat := false       # boats: in a sampan on a lane between two landings (a beast: swimming there)
+	var worn_f := false
 	var sph := -1.0           # phase of the animation when last seen (for its sounds)
 	var worn := ""            # what the hands were last dressed for
 	var worn_b: Life.Beat
@@ -156,6 +158,13 @@ var _near_r := -1.0      # squared radius around the camera's target in which pe
 var _near_at := Vector2.ZERO
 var _crowd: Array[Unit] = []
 var _foot_shade: MultiMeshInstance3D
+# Reuse strips one tile wide in crowded views. A person can only meet someone
+# within sqrt(0.7) tiles. Insert into the three possible strips in crowd order
+# so ties, greetings and avoidance resolve exactly as in the small-crowd loop.
+const STRIP_THRESHOLD := 48
+var _strips: Array[Array] = []
+var _used_strips: Array[int] = []
+
 var _everyone: Array = [folk, clergy, guards, heroes, kin]
 var off_hours := false   # true in the evening and at night: nobody is at work
 var _cargo := {}
@@ -186,6 +195,8 @@ func clear_all() -> void:
 	_crowd.clear()
 	if _foot_shade != null:
 		_foot_shade.hide()
+	_used_strips.clear()
+	_strips.clear()
 	for l: Array in [folk, guards, heroes, beasts, foes, clergy, kin]:
 		for u: Unit in l:
 			u.gone = true
@@ -254,7 +265,7 @@ func _place(u: Unit) -> void:
 		u.gy = ground_y(u.pos)
 		u.gy_pos = u.pos
 		u.gy_till = clock + LOOK_AGAIN
-	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl, u.pos.y + u.off.y)
+	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y)
 	if u.node.position != p:
 		u.node.position = p
 
@@ -313,6 +324,8 @@ func indoors(b: Game.Bld, from: Vector2, to: Vector2) -> PackedVector2Array:   #
 func ground_y(p: Vector2) -> float:   # stand
 	var y := g.terrain.walk_y(p.x, p.y)
 	if y < -0.005:
+		if y == Terrain.BOAT_Y and pier_at(p) == null:
+			return y   # boats: on the water between two landings
 		var b: Game.Bld = g.occ.get(_tile(p))   # (a yard laid out over the edge of a stream)
 		if (b != null and b.id != "jalan") or pier_at(p) != null:
 			return 0.0
@@ -729,7 +742,7 @@ func clear_spot(p: Vector2, wide := 5, far := 26) -> Vector2:   # stand
 ## Room for a person at this point of open ground: no trunk, stone, post, step or eave of any building round about.
 func _room_at(p: Vector2, wide := 5) -> bool:   # stand
 	var t := _tile(p)
-	if g.grid.is_point_solid(t) or not g.terrain.bars(p, 0.15).is_empty() or (Terrain.water_dist(p.x, p.y) < 0.12 and not g.terrain.bridge.has(t)):
+	if g.grid.is_point_solid(t) or not g.terrain.bars(p, 0.15).is_empty() or (Terrain.water_dist(p.x, p.y) < 0.12 and not g.terrain.bridge.has(t) and not g.terrain.ferry.has(t)):
 		return false
 	var on: Game.Bld = g.occ.get(t)
 	if on != null and on.id != "jalan" and on.id != "sawah" and not D.flat(on.id):
@@ -915,9 +928,9 @@ func _face(u: Unit, d: Vector2, dt: float) -> void:
 		return
 	var left := angle_difference(u.node.rotation.y, atan2(d.x, d.y))
 	if u.animal:
-		u.node.rotation.y += left * minf(1.0, dt * 10.0)
+		u.node.rotation.y += left * (1.0 - exp(-dt * 10.0))
 	else:
-		u.node.rotation.y += clampf(left * minf(1.0, dt * 9.0), -8.0 * dt, 8.0 * dt)
+		u.node.rotation.y += clampf(left * (1.0 - exp(-dt * 9.0)), -8.0 * dt, 8.0 * dt)
 
 func _rand_in(b: Game.Bld, m := 0.5) -> Vector2:
 	var pl := b.plan()
@@ -1078,6 +1091,22 @@ func _ground_people() -> void:
 	mm.visible_instance_count = count
 	_foot_shade.visible = count > 0
 
+func _index_crowd() -> void:
+	for i in _used_strips:
+		_strips[i].clear()
+	_used_strips.clear()
+	if _crowd.size() < STRIP_THRESHOLD:
+		return
+	if _strips.is_empty():
+		for i in Terrain.N + 3:
+			_strips.append([])
+	for u in _crowd:
+		var x := clampi(floori(u.pos.x), 0, Terrain.N)
+		for i in range(x, x + 3):
+			if _strips[i].is_empty():
+				_used_strips.append(i)
+			_strips[i].append(u)
+
 ## Who is close enough to the camera to deserve the finer things: sounds, glances, stepping aside.
 func _survey(dt: float) -> void:
 	_near_r = -1.0
@@ -1101,20 +1130,25 @@ func _survey(dt: float) -> void:
 					u.off = Vector2.ZERO
 			elif u.off != Vector2.ZERO:
 				u.off = Vector2.ZERO
+	_index_crowd()
 	# nobody walks through anybody: people on the move drift aside for whoever stands or comes in their way
 	for u in _crowd:
 		if u.director != null:
 			continue
 		var push := Vector2.ZERO
 		if u.vel > 0.05 or not (u.state in STEADY):
-			for m in _crowd:
+			var neighbours: Array = _crowd if _crowd.size() < STRIP_THRESHOLD else _strips[clampi(floori(u.pos.x), 0, Terrain.N) + 1]
+			var forward := Vector2.ZERO
+			for m: Unit in neighbours:
 				if m == u:
 					continue
 				var d := u.pos - m.pos
 				var q := d.length_squared()
 				if q > 0.7:
 					continue
-				if u.vel > 0.05 and clock > u.hail and clock > m.hail and d.x * sin(u.node.rotation.y) + d.y * cos(u.node.rotation.y) < 0.0:
+				if u.vel > 0.05 and forward == Vector2.ZERO:
+					forward = Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y))
+				if u.vel > 0.05 and clock > u.hail and clock > m.hail and d.x * forward.x + d.y * forward.y < 0.0:
 					_meet(u, m)
 				if q > 0.16:
 					continue
@@ -1124,8 +1158,7 @@ func _survey(dt: float) -> void:
 					r = 0.01
 				var share := 1.0 if m.vel < 0.05 else 0.6
 				if u.vel > 0.05:   # to the side, not backwards
-					var f := Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y))
-					var s := Vector2(-f.y, f.x)
+					var s := Vector2(-forward.y, forward.x)
 					push += s * (1.0 if s.dot(d) >= 0.0 else -1.0) * (0.4 - r) * share
 				else:
 					push += d / r * (0.36 - minf(r, 0.36)) * 0.6
@@ -1256,6 +1289,7 @@ func _animate(u: Unit, dt: float) -> void:
 		if u.pi < u.path.size() and not u.dead:
 			moving = u.speed
 		Chars.pose_animal(u.node, moving, u.at)
+		u.afloat = not g.terrain.ferry.is_empty() and _afloat(u)   # boats: a beast swims across
 	else:
 		var up := _floor(u) if (u.director == null or u.director == g.works) and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
 		if u.shrink != 1.0 and not (u.state == "enter" or u.state == "exit"):
@@ -1271,6 +1305,9 @@ func _animate(u: Unit, dt: float) -> void:
 				u.anim = "wade"   # through the flood water
 			if u.tipsy > 0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk"):   # tavern
 				u.anim = "tipsy_walk"
+			u.afloat = not g.terrain.ferry.is_empty() and _afloat(u)   # boats
+			if u.afloat:
+				u.anim = "pole_boat" if u.vel > 0.05 or u.pi < u.path.size() else "idle"
 			_dress(u)
 			Chars.pose(u.node, u.anim, clock if u.clocked else u.at)
 			if u.near:
@@ -1283,8 +1320,9 @@ func _dress(u: Unit) -> void:
 	if u.role != "villager" and u.role != "clergy" and u.role != "kin":
 		return
 	var b := u.beat if u.state in BEATING else null
-	if u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t:
+	if u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t and u.afloat == u.worn_f:
 		return
+	u.worn_f = u.afloat   # boats
 	u.worn_t = u.tipsy   # tavern
 	u.worn = u.anim
 	u.worn_b = b
@@ -1320,9 +1358,28 @@ func _dress(u: Unit) -> void:
 	Chars.set_item(n, "both", both)
 	Chars.set_item(n, "head", head)
 	Chars.set_item(n, "shoulder", shoulder)
-	Chars.set_item(n, "prop", "")
+	Chars.set_item(n, "prop", _ferry_item() if u.afloat else "")
 	Chars.set_item(n, "prop2", "")
 	Chars.set_seat(n, u.seat if u.state in SEATED else "")
+
+## boats: is this one out on a lane between two landings (and not on a landing's pier)?
+func _afloat(u: Unit) -> bool:
+	return g.terrain.ferry.has(_tile(u.pos)) and Terrain.water_dist(u.pos.x, u.pos.y) < -0.1 and pier_at(u.pos) == null
+
+## boats: the sampan somebody is poled across in, as a thing that stands about them (they stand a little aft of the middle).
+func _ferry_item() -> String:
+	if not _cargo.has("ferry_boat"):
+		_cargo["ferry_boat"] = true
+		Anim.register_item("ferry_boat", func() -> ArrayMesh:
+			var out := ArrayMesh.new()
+			var m := Rescue.sampan()
+			for k in m.get_surface_count():
+				var st := SurfaceTool.new()
+				st.append_from(m, k, Transform3D(Basis(), Vector3(0, -0.035, 0.2)))
+				st.set_material(m.surface_get_material(k))
+				out = st.commit(out)
+			return out, "prop")
+	return "ferry_boat"
 
 const SEATED := ["ev_at", "ill_at", "led"]
 const BEATING := ["work", "yard", "lodge", "chore", "post", "chop", "play", "school", "led"]   # states in which a beat (see Life) is being played

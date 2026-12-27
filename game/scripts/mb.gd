@@ -517,14 +517,15 @@ func _shaded(col: Color, k: float) -> Color:
 
 ## Solid of revolution about the y axis. profile lists (radius, height) points from bottom to top.
 ## For jars, turned posts, finials, domes, lanterns, drums, tree trunks with a flare.
-func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color, mat := COL, seg := 10, rot := Vector3.ZERO, shade := 0.25) -> MB:
+## Set refine to false for a finished silhouette whose exact rings matter, such as the inside of a jar.
+func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color, mat := COL, seg := 10, rot := Vector3.ZERO, shade := 0.25, refine := true) -> MB:
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var m2 := Vector2(mat, 0)
 	var rmax := 0.0
 	for p in profile:
 		rmax = maxf(rmax, p.x)
-	if mat < LEAF and not (mat == TILE and seg < 9):
+	if refine and mat < LEAF and not (mat == TILE and seg < 9):
 		seg = many(rmax, seg)
 		if rmax > 0.03:
 			var flat := PackedVector3Array()
