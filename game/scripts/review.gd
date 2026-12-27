@@ -1296,6 +1296,76 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=night: after bedtime the tavern and the warung still have guests, and in the end everyone is in bed.
+static func check_night(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var bad := 0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	g.raid_cd = 99999.0
+	Prefs.quick_night = false
+	for b in g.blds:
+		if b.id == "kedai_tuak":
+			b.stock["tuak"] = 16.0
+	g.sky.t = 0.5
+	g.sky.speed = 1.0
+	Engine.time_scale = 5.0
+	var owls := 0
+	for u in a.folk:
+		if (u.serial + g.day) % D.OWLS == 0:
+			owls += 1
+	var eve := {"kedai_tuak": 0, "warung": 0}     # most guests at once before bedtime
+	var late := {"kedai_tuak": 0, "warung": 0}    # and after
+	var who := {}
+	var up_most := 0
+	var cups := 0
+	while g.sky.t >= 0.5 and g.sky.t < 0.9:
+		await _frame(m)
+		var night: bool = g.sky.t >= D.SLEEP_AT + 0.02
+		var now := {"kedai_tuak": 0, "warung": 0}
+		var up := 0
+		for u in a.folk:
+			if u.visit != null and now.has(u.visit.id) and u.state == "ev_at":
+				now[u.visit.id] += 1
+				if night:
+					who[u.serial] = u.visit.id
+					cups = maxi(cups, u.cups)
+			if night and u.node.visible and u.work != null and not g.on_shift(u.work) or (night and u.node.visible and u.work == null):
+				up += 1
+		for k: String in now:
+			if night:
+				late[k] = maxi(late[k], now[k])
+			else:
+				eve[k] = maxi(eve[k], now[k])
+		if g.sky.t > D.LATE_SHUT + 0.05:
+			up_most = maxi(up_most, up)
+	var abed := 0
+	var about := 0
+	for u in a.folk:
+		if u.state == "sleep":
+			abed += 1
+		elif u.work == null or not g.on_shift(u.work):
+			about += 1
+			print("  about: %s, state %s" % [u.kind, u.state])
+	print("NIGHT of %d villagers %d have their turn to stay up; before bedtime up to %d at the tavern and %d at the warung; after it up to %d and %d (%d different people, %d cups at most each)" % [a.folk.size(), owls, eve["kedai_tuak"], eve["warung"], late["kedai_tuak"], late["warung"], who.size(), cups])
+	print("NIGHT at t=%.2f: %d in bed, %d still about who have no night work; the most about after the tavern shut: %d" % [g.sky.t, abed, about, up_most])
+	if g.find("kedai_tuak") != null and late["kedai_tuak"] == 0:
+		print("bad: nobody at the tavern after bedtime")
+		bad += 1
+	if g.find("warung") != null and late["warung"] == 0:
+		print("bad: nobody at the warung after bedtime")
+		bad += 1
+	if who.size() > owls + 9 or cups > D.CUPS_MAX:
+		print("bad: more people up, or more cups, than there should be")
+		bad += 1
+	if about > 0:
+		print("bad: somebody did not go to bed")
+		bad += 1
+	Engine.time_scale = 1.0
+	print("NIGHT all well" if bad == 0 else "NIGHT %d wrong" % bad)
+
 ## --check=crowd: whoever is free and near a celebration comes over and stands round it (run with --event=wedding,
 ## or --event=funeral for the quiet kind).
 static func check_crowd(m: Node) -> void:

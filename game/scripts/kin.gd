@@ -352,7 +352,7 @@ func _school(u: Agents.Unit) -> bool:
 	if a.on_holiday(u):
 		return false
 	for b in a.g.blds:
-		if b.id != "sekolah" or b.active <= 0 or u.pos.distance_to(Vector2(b.i, b.j)) > 16.0:
+		if b.id != "sekolah" or not b.staffed() or u.pos.distance_to(Vector2(b.i, b.j)) > 16.0:
 			continue
 		for k in PUPIL.size():
 			var key := b.uid * 10 + k

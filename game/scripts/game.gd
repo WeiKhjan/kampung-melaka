@@ -31,6 +31,10 @@ class Bld:
 	var workers := 0          # villagers the player has put to work here
 	var slots := 0            # worker places at this level
 	var active := 0           # how many of them are at their posts right now (counted by Agents every frame)
+	var manned := 0           # the same as it stood at the end of the last frame (while `active` is being counted afresh, read this)
+	## Is anybody at their post here? Safe to ask at any moment of a frame.
+	func staffed() -> bool:
+		return active > 0 or manned > 0
 	var eff := 0.0            # the same, each counted with their own pace (1.0, more for the faithful)
 	var guests: Array = []    # evening visitors and patients, by place (Agents.Unit or null); kept by Agents
 	var from: Bld             # the store its ingredients are fetched from
@@ -2516,15 +2520,15 @@ func serve(b: Bld, c: String, at: Vector3) -> String:
 	var got := ""
 	var gold := 0.0
 	if b.id == "warung":
-		if b.active > 0 and (stock_take(b, "makanan", 1.0) >= 1.0 or _take_store("makanan")):
+		if b.staffed() and (stock_take(b, "makanan", 1.0) >= 1.0 or _take_store("makanan")):
 			got = "makanan"
 			gold = D.WARUNG_PRICE
 	elif def.has("pour"):   # tavern
-		if drinks and b.active > 0 and stock_take(b, "tuak", 1.0) >= 1.0:
+		if drinks and b.staffed() and stock_take(b, "tuak", 1.0) >= 1.0:
 			got = "tuak"
 			gold = D.CUP_PRICE
 	elif def.has("sell") and not def.get("abroad", false):
-		if b.active > 0:
+		if b.staffed():
 			var pool: Array[String] = []
 			for r: String in def["sell"]:
 				if stock_of(b, r) >= 1.0 and (r != "tuak" or drinks):

@@ -16,6 +16,12 @@ const LVL_OUT := [0.0, 1.0, 1.6, 2.4]
 const WAKE_AT := 0.97       # up at first light (the sky's night ends at about 0.973)
 const WORK_END := 0.5       # tools down
 const SLEEP_AT := 0.62      # bedtime; WORK_END..SLEEP_AT is the evening, kept free for leisure
+# The night out. Most of the kampung goes to bed at SLEEP_AT, but the tavern and the warung keep their lamps lit, and
+# every night one villager in OWLS (each in turn) stays up for a cup or a late supper before going home.
+const SUPPER_SHUT := 0.74   # the warung closes
+const LATE_SHUT := 0.82     # the tavern closes
+const LATE_LAST := 0.03     # nobody sets out when a place has less of the day than this left
+const OWLS := 3
 const DAY_FRAC := WORK_END + 1.0 - WAKE_AT   # share of a day spent working (0.53)
 const MIN_POP := 4          # the founding families never leave
 const DECOR_ROOM := 2       # how many times the listed number of each decoration may be put up (their charm is capped by the people, see BEAUTY_EACH)
@@ -87,12 +93,12 @@ const B := {
 	"sinseh": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 110, "emas": 90}, "unlock": 3, "workers": 2, "cycle": 22.0, "in": {"rempah": 4, "air": 1}, "out": {"ubat": 4}, "enough": 40, "comm": "cina", "lim": [-2, 1]},
 	"chetti": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 180, "emas": 200}, "unlock": 5, "unique": true, "workers": 1, "cycle": 16.0, "in": {}, "sell": {"keris": 1, "tuak": 5, "ubat": 4, "rempah": 6}, "abroad": true, "out": {"emas": 30}, "comm": "india"},
 	"tabib": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 40, "emas": 10}, "unlock": 1, "workers": 1, "keep": {"ubat": 6}, "serve": {"health": [0, 10, 16, 24]}, "lim": [1, 0]},
-	"warung": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "cycle": 15.0, "in": {"padi": 4, "cili": 2, "air": 2}, "any": {"ikan": 3, "daging": 3}, "out": {"makanan": 8}, "counter": 8, "shift": [0.25, 0.62], "comm": "india", "serve": {"fun": [0, 8, 8, 9]}, "lim": [0, 1]},
+	"warung": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "cycle": 15.0, "in": {"padi": 4, "cili": 2, "air": 2}, "any": {"ikan": 3, "daging": 3}, "out": {"makanan": 8}, "counter": 8, "shift": [0.25, SUPPER_SHUT], "comm": "india", "serve": {"fun": [0, 8, 8, 9]}, "lim": [0, 1]},
 	"sekolah": {"w": 2, "d": 3, "cat": "town", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 1, "serve": {"learn": [0, 25, 50, 90]}, "lim": [1, 0]},
 	"balai": {"w": 4, "d": 4, "cat": "town", "cost": {"kayu": 300, "padi": 100, "emas": 250}, "unlock": 3, "unique": true, "seri": 5, "serve": {"fun": [0, 20, 30, 40]}},
 	"pasar": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 160, "emas": 120}, "unlock": 4, "unique": true, "workers": 2, "sell": {"makanan": 1, "tuak": 1, "cili": 1, "ikan": 1, "rempah": 1}, "shift": [0.42, 0.62], "serve": {"fun": [0, 20, 30, 45]}, "door": [0.51, 3.45]},
 	#   pour    a drink it serves by the cup from its own jars, in the evening and into the night, to the communities that drink
-	"kedai_tuak": {"w": 3, "d": 2, "cat": "town", "cost": {"kayu": 80, "emas": 50}, "unlock": 2, "workers": 1, "pour": {"tuak": 10}, "shift": [0.5, 0.68], "serve": {"fun": [0, 8, 12, 18]}, "lim": [-1, 1]},   # tavern
+	"kedai_tuak": {"w": 3, "d": 2, "cat": "town", "cost": {"kayu": 80, "emas": 50}, "unlock": 2, "workers": 1, "pour": {"tuak": 10}, "shift": [0.5, LATE_SHUT], "serve": {"fun": [0, 8, 12, 18]}, "lim": [-1, 1]},   # tavern
 	"hospital": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 200, "emas": 150}, "unlock": 4, "unique": true, "workers": 2, "keep": {"ubat": 12}, "serve": {"health": [0, 25, 45, 75]}},
 	"masjid": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 140, "emas": 60}, "unlock": 2, "unique": true, "faith": "melayu", "comm": "melayu", "seri": 3},
 	"kaamatan": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 120, "padi": 80}, "unlock": 2, "unique": true, "faith": "kadazan", "comm": "kadazan", "seri": 3},

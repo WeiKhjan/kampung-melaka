@@ -56,6 +56,7 @@ class Unit:
 	var stops := 0            # stalls still to see on a stroll through the bazaar
 	var went := {}            # places already visited this evening {building uid: true}
 	var went_day := -1
+	var owl_day := -1         # the day whose night out they have had (or given up)
 	var gone := false         # has left the kampung
 	var lying := false        # in a sick-bed (drawn a little smaller so as to fit it)
 	var t0 := 0.0             # when the present chat began (for the greeting)
@@ -966,6 +967,7 @@ func _tick(dt: float) -> void:
 	off_hours = ph != "work"
 	rally_t -= dt
 	for b in g.blds:
+		b.manned = b.active   # (a villager who looks for an open place before its keeper has been counted reads this)
 		b.active = 0   # counted afresh below: who is at their post this frame
 		b.eff = 0.0
 	_zz(dt, asleep)
@@ -1569,6 +1571,10 @@ func _leisure(u: Unit, dt: float) -> void:
 				if g.phase() == "evening":
 					if _go_out(u):
 						return
+				elif g.phase() == "sleep":   # an owl with the night before them (see _up_late)
+					if _go_out(u):
+						return
+					u.owl_day = g.day    # nowhere to go after all: home
 				elif u.work == null and _errand(u):
 					return
 				elif u.work != null and _stock_up(u):   # tavern
@@ -3356,21 +3362,26 @@ func _go_out(u: Unit) -> bool:
 	if u.went_day != g.day:
 		u.went = {}
 		u.went_day = g.day
-	if u.went.size() >= 2 or g.sky.t > D.SLEEP_AT - 0.03 or randf() < 0.25:
+	var late := g.phase() == "sleep"     # the night out: only where the lamps are still lit
+	if late:
+		if not _owl(u):
+			return false
+	elif u.went.size() >= 2 or g.sky.t > D.SLEEP_AT - 0.03 or randf() < 0.25:
 		return false
 	var c: Dictionary = D.COMM_INFO[u.comm]
 	var total := 0.0
 	var cands: Array = []
 	for b in _eve:
-		if u.went.has(b):
+		if u.went.has(b) and not late:
 			continue
 		var w := 0.0
-		match b.id:
-			"warung": w = 3.0 if b.active > 0 and (g.stock_of(b, "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0) else (0.4 if b.active > 0 else 0.0)
-			"pasar": w = 3.0 if b.active > 0 else 0.0
+		match b.id if not late else "@late":
+			"@late": w = _late_wish(u, b)
+			"warung": w = 3.0 if b.manned > 0 and (g.stock_of(b, "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0) else (0.4 if b.manned > 0 else 0.0)
+			"pasar": w = 3.0 if b.manned > 0 else 0.0
 			"balai": w = 2.0
 			"lihing": w = (2.0 if float(g.res["tuak"]) + g.stock_of(b, "tuak") >= 1.0 else 0.3) if c["tuak"] else 0.0
-			"kedai_tuak": w = 4.0 if c["tuak"] and b.active > 0 and g.stock_of(b, "tuak") >= 1.0 else 0.0   # tavern
+			"kedai_tuak": w = 4.0 if c["tuak"] and b.manned > 0 and g.stock_of(b, "tuak") >= 1.0 else 0.0   # tavern
 			"taman": w = 0.8
 			_: w = 2.5 if D.B[b.id].get("faith", "") == u.comm else 0.0   # one's own place of worship
 		if w <= 0.0:
@@ -3509,6 +3520,8 @@ func _at_place(u: Unit, dt: float) -> void:
 			_walk_in(u, false)
 			return
 	# on their way: out by the way they came
+	if g.phase() == "sleep":
+		u.owl_day = g.day    # that was the night out
 	var here := _local(b, u.pos)   # stand
 	var out := g.door(b) + Vector2(randf_range(-0.4, 0.4), randf_range(0.0, 0.4))
 	_leave_place(u)
@@ -3652,7 +3665,32 @@ func _up_late(u: Unit, on: bool) -> bool:
 		return true
 	if u.state == "ev_out" and u.tipsy > 0:
 		return true
-	return u.visit != null and D.B[u.visit.id].has("pour") and (u.state == "ev_at" or u.state == "ev_walk")
+	if u.visit != null and u.visit.id in LATE and (u.state == "ev_at" or u.state == "ev_walk"):
+		return g.on_shift(u.visit) or u.state == "ev_at"   # at the table until they are told it is closing time
+	return _owl(u) and _late_place(u) != null
+
+const LATE := ["kedai_tuak", "warung"]   # where the lamps stay lit after bedtime
+
+## Is it this villager's turn to stay up tonight? One in D.OWLS each night, in turn; not twice in one night, and
+## not after a cup in the evening.
+func _owl(u: Unit) -> bool:
+	return (u.serial + g.day) % D.OWLS == 0 and u.owl_day != g.day and u.ill <= 0.0 and u.home != null and not u.led and u.director == null
+
+## How much a villager would like to go to a place that is open late, now: 0 if it is shut or about to shut, has
+## nothing to serve, or is not for them.
+func _late_wish(u: Unit, b: Game.Bld) -> float:
+	if not (b.id in LATE) or b.manned <= 0 or b.woe != "" or not g.on_shift(b) or not D.in_shift(b.id, g.sky.t + D.LATE_LAST):
+		return 0.0
+	if b.id == "kedai_tuak":   # (whoever has had their cups for the day goes for supper instead)
+		return 4.0 if D.COMM_INFO[u.comm]["tuak"] and u.tipsy < D.CUPS_MAX and g.stock_of(b, "tuak") >= 1.0 else 0.0
+	return 3.0 if g.stock_of(b, "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0 else 0.0
+
+## A place open late with a seat free that this villager has not been to today, or null.
+func _late_place(u: Unit) -> Game.Bld:
+	for b in _eve:
+		if _late_wish(u, b) > 0.0 and _free_spot(b) >= 0:
+			return b
+	return null
 
 ## In the afternoon the keeper fetches the evening's jars.
 func _stock_up(u: Unit) -> bool:
@@ -3663,7 +3701,7 @@ func _stock_up(u: Unit) -> bool:
 	return not f.is_empty() and job(u, b.from, b, f[0], f[1])
 
 func _sit_down(u: Unit) -> void:
-	u.cups = 0
+	u.cups = u.tipsy   # what they have had already today counts: never more than D.CUPS_MAX in all
 	u.sip = 0.0
 	u.timer = randf_range(8.0, 12.0)   # nobody serving: a chat, and on
 
