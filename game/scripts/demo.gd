@@ -183,6 +183,14 @@ static func open(m: Node, what: String) -> void:
 	if what == "market":
 		ui.open_market()
 		return
+	if what.begins_with("planner"):   # "planner", or "planner:grid" with that plan drawn on the land
+		ui.open_planner()
+		for pl: Dictionary in ui.plan_list:
+			if pl["id"] == what.get_slice(":", 1):
+				ui.plan_sel = pl["id"]
+				ui._plan_preview(pl["tiles"])
+				ui.open_planner(true)
+		return
 	if what == "studies":
 		g.studies["almanac"] = 1.0
 		g.studies["physic"] = 0.4

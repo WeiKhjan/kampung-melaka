@@ -1296,6 +1296,97 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=planner: three plans for the town as it stands; each can be laid (only on free ground), links more
+## doors to the palace than before, costs what it says, and is paid for only once it is chosen.
+static func check_planner(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	g.peace = true
+	var ist := g.find("istana")
+	var lvl0 := ist.lvl
+	ist.lvl = 2
+	var early := g.plan_lay([Vector2i(1, 1)])
+	ist.lvl = maxi(lvl0, Planner.UNLOCK)
+	print("PLANNER at palace level 2: '%s'; opens at level %d; one path costs %s; paths now %d of %d allowed" % [early, Planner.UNLOCK, D.cost("jalan", 0), g.count("jalan"),
+		D.limit("jalan", g.istana_lvl())])
+	if early == "":
+		bad += 1
+	var t0 := Time.get_ticks_msec()
+	var list := Planner.plans(g)
+	var took := Time.get_ticks_msec() - t0
+	var l := Planner.survey(g)
+	var before: int = Planner._linked(l, {})
+	print("PLANNER thought for %d ms; the town: %d doors, %d of them linked to the palace now, box %s" % [took, l.doors.size(), before, l.box])
+	if list.size() != 3 or took > 1500:
+		bad += 1
+	var by := {}
+	for pl: Dictionary in list:
+		var tiles: Array = pl["tiles"]
+		by[pl["id"]] = pl
+		var wrong := 0
+		var seen := {}
+		for t: Vector2i in tiles:
+			if g.can_place("jalan", t.x, t.y) != "" or seen.has(t):
+				wrong += 1
+			seen[t] = true
+		var one: Dictionary = D.cost("jalan", 0)
+		var fair := true
+		for r: String in one:
+			fair = fair and int(pl["cost"][r]) == int(one[r]) * tiles.size()
+		print("PLANNER %s: %d paths (whole plan %d%s), cost %s, links %d of %d doors (%d out of reach); not layable %d" % [pl["id"], tiles.size(), pl["all"], ", cut short" if pl["short"] else "",
+			pl["cost"], pl["linked"], pl["doors"], pl["cut"], wrong])
+		if wrong > 0 or not fair or int(pl["linked"]) < before or (not pl["short"] and int(pl["linked"]) < int(pl["doors"]) - int(pl["cut"]) - 1):
+			bad += 1
+	if int(by["lanes"]["all"]) > int(by["grid"]["all"]) or int(by["lanes"]["all"]) > int(by["ring"]["all"]):
+		print("bad: the lanes are not the cheapest plan")
+		bad += 1
+	# choosing one: too poor, then rich enough
+	var pick: Dictionary = by["lanes"] if not (by["lanes"]["tiles"] as Array).is_empty() else by["grid"]
+	var tiles: Array = pick["tiles"]
+	var wood0 := 0.0
+	g.res["kayu"] = 1.0
+	var poor := g.plan_lay(tiles)
+	g.cap = 9000
+	g.res["kayu"] = 5000.0
+	var roads0 := g.count("jalan")
+	var rich := g.plan_lay(tiles)
+	wood0 = float(g.res["kayu"])
+	var w := 0.0
+	var first_spend := -1.0
+	while w < 60.0 and not g.plan_q.is_empty():
+		w += await _frame(m)
+		if first_spend < 0.0 and float(g.res["kayu"]) < wood0:
+			first_spend = w
+	var laid := g.count("jalan") - roads0
+	var spent := wood0 - float(g.res["kayu"])
+	var l2 := Planner.survey(g)
+	var after: int = Planner._linked(l2, {})
+	print("PLANNER chosen '%s': too poor '%s', then '%s'; nothing spent on choosing (%d wood), laid %d of %d in %.1f s for %d wood; doors linked %d -> %d" % [pick["id"], poor, rich, int(wood0),
+		laid, tiles.size(), w, int(spent), before, after])
+	if poor == "" or rich != "" or wood0 != 5000.0 or laid != tiles.size() or int(spent) != int(pick["cost"]["kayu"]) or after != int(pick["linked"]):
+		bad += 1
+	var seen2 := {}
+	for b in g.blds:
+		if b.id == "jalan":
+			seen2[Vector2i(b.i, b.j)] = true
+	var lone := []
+	for b in g.blds:
+		if b.id == "istana" or not Works.takes(b.id) or D.B[b.id]["cat"] == "decor":
+			continue
+		var d := Planner._tile(g.door(b))
+		var hit := seen2.has(d)
+		for dir: Vector2i in Planner.DIRS:
+			hit = hit or seen2.has(d + dir)
+		if not hit:
+			lone.append("%s@%d,%d door %s land %d" % [b.id, b.i, b.j, d, l2.at[d.y * l2.n + d.x]])
+	print("PLANNER no path at the door of: %s" % [lone])
+	var next := Planner.plans(g)
+	print("PLANNER asked again afterwards: lanes would add %d paths" % [(next[0]["tiles"] as Array).size()])
+	if (next[0]["tiles"] as Array).size() > 2:
+		bad += 1
+	ist.lvl = lvl0
+	print("PLANNER all well" if bad == 0 else "PLANNER %d wrong" % bad)
+
 ## --check=academy (with --placed=akademi): it needs a palace of level 4, its scholars come to work, a study
 ## moves only while they are at their desks, a finished one pays what it says, and all of it is kept in a save.
 static func check_academy(m: Node) -> void:

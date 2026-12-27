@@ -995,6 +995,7 @@ func _reflow() -> void:
 		"trade": open_trade()
 		"market": open_market()
 		"studies": open_studies()
+		"planner": open_planner()
 		"settings": open_settings()
 		"town": open_town()
 		"orders": open_orders()
@@ -1494,6 +1495,8 @@ func _open(kind: String, title_text: String, glyph := "") -> void:
 		head_box.remove_child(c)
 		c.queue_free()
 	updaters.clear()
+	if kind != "planner":
+		_plan_preview([])
 	sheet_kind = kind
 	sel = null
 	food_tab = null
@@ -1509,6 +1512,7 @@ func _open(kind: String, title_text: String, glyph := "") -> void:
 	_dirty = true
 
 func close_sheet() -> void:
+	_plan_preview([])
 	bubble("", null)
 	sheet.visible = false
 	sheet_kind = ""
@@ -2120,6 +2124,10 @@ func open_info(b: Game.Bld) -> void:
 				if o.id == "jalan" and o.lvl == lv:
 					n += 1
 			all.text = L.t("all_n", [n]))
+	if b.id == "istana":
+		var pb := ibtn("road", open_planner, 2 if g.planner_ok() else 1, L.t("plan_open"), 24)
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		acts.add_child(pb)
 	if b.id == "akademi":
 		var sb := ibtn("learn", open_studies, 2, L.t("st_open"), 24)
 		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2419,6 +2427,107 @@ var mk_to := "kayu"
 var mk_n := 50
 
 ## Pick what to give, what to get and how much; one line says what the market hands over, one button does it.
+# ---------- the town planner ----------
+
+var plan_list: Array = []      # what the planner proposed when the sheet was opened
+var plan_sel := ""
+var plan_node: MultiMeshInstance3D
+
+## Draws a plan on the land (nothing: takes the drawing away).
+func _plan_preview(tiles: Array) -> void:
+	if plan_node != null:
+		plan_node.queue_free()
+		plan_node = null
+	if tiles.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(0.86, 0.86)
+	mm.mesh = pm
+	mm.instance_count = tiles.size()
+	for k in tiles.size():
+		var t: Vector2i = tiles[k]
+		mm.set_instance_transform(k, Transform3D(Basis(), Vector3(t.x + 0.5, g.terrain.height(t.x + 0.5, t.y + 0.5) + 0.07, t.y + 0.5)))
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.albedo_color = Color(1.0, 0.86, 0.3, 0.82)
+	sm.no_depth_test = true
+	plan_node = MultiMeshInstance3D.new()
+	plan_node.multimesh = mm
+	plan_node.material_override = sm
+	plan_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(plan_node)
+
+## The planner's sheet: three layouts for the township as it stands, each with its length and its price.
+func open_planner(again := false) -> void:
+	_open("planner", L.t("plan_open"), "road")
+	if not g.planner_ok():
+		sheet_body.add_child(lbl(L.t("plan_need", [Planner.UNLOCK]), 19, TEAK, true))
+		return
+	if not g.plan_q.is_empty():
+		var busy := lbl("", 19, TEAK, true)
+		sheet_body.add_child(busy)
+		var upd := func() -> void:
+			busy.text = L.t("plan_busy", [g.plan_q.size()])
+			if g.plan_q.is_empty():
+				open_planner.call_deferred()
+		upd.call()
+		updaters.append(upd)
+		return
+	if not again or plan_list.is_empty():
+		plan_list = Planner.plans(g)
+		if not again:
+			plan_sel = ""
+	sheet_body.add_child(lbl(L.t("plan_intro"), 16, Color(TEAK, 0.85), true))
+	if not plan_list.is_empty() and int(plan_list[0]["cut"]) > 0:
+		sheet_body.add_child(lbl(L.t("plan_cut", [int(plan_list[0]["cut"])]), 15, Color("b4532a"), true))
+	for pl: Dictionary in plan_list:
+		var id: String = pl["id"]
+		var tiles: Array = pl["tiles"]
+		var on: bool = id == plan_sel
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", sbox(Color("fff1c9") if on else PAPER2, R_BTN, Color(TEAK, 0.9 if on else 0.4), 2 if on else 1, 8))
+		sheet_body.add_child(p)
+		var col := VBoxContainer.new()
+		p.add_child(col)
+		col.add_child(lbl(L.t("plan_" + id), 20, TEAK))
+		col.add_child(lbl(L.t("pd_" + id), 16, Color(TEAK, 0.8), true))
+		if tiles.is_empty():
+			col.add_child(lbl(L.t("plan_nothing") if int(pl["all"]) == 0 else L.t("limit"), 16, Color("3d7a3a") if int(pl["all"]) == 0 else RED, true))
+			continue
+		col.add_child(lbl(L.t("plan_sum", [tiles.size(), int(pl["linked"]), int(pl["doors"])]), 16, INK, true))
+		if pl["short"]:
+			col.add_child(lbl(L.t("plan_short", [int(pl["all"]), tiles.size()]), 15, Color("b4532a"), true))
+		var rw := hbox(GAP)
+		col.add_child(rw)
+		var cr := cost_row(pl["cost"], true, 19)
+		cr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rw.add_child(cr)
+		var show := btn(L.t("plan_show"), func() -> void:
+			plan_sel = id
+			_plan_preview(tiles)
+			var mid := Vector3.ZERO
+			for t: Vector2i in tiles:
+				mid += Vector3(t.x + 0.5, 0, t.y + 0.5)
+			rig.focus(mid / float(tiles.size()))
+			open_planner(true), 2 if not on else 1, 17)
+		show.custom_minimum_size = Vector2(0, TOUCH)
+		rw.add_child(show)
+		if on:
+			var go := btn(L.t("plan_build"), func() -> void:
+				var why := g.plan_lay(tiles)
+				if why != "":
+					toast(why, 1)
+					return
+				plan_list = []
+				plan_sel = ""
+				close_sheet(), 2, 17)
+			go.custom_minimum_size = Vector2(0, TOUCH)
+			go.disabled = not g.afford(pl["cost"])
+			rw.add_child(go)
+
 ## The academy's studies: what each is worth, how far it has got, and which one the scholars are at.
 func open_studies() -> void:
 	_open("studies", L.t("b_akademi"), "learn")

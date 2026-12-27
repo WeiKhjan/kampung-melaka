@@ -1884,6 +1884,55 @@ func market_rate() -> float:
 	var b := market()
 	return float(D.MARKET_RATE[clampi(b.lvl, 1, 3)]) + study("charts") if b != null else 0.0
 
+# ---------- the town planner ----------
+
+var plan_q: Array[Vector2i] = []   # a chosen plan's tiles still to be laid, in order
+var plan_n := 0                    # how many of it lie already
+var _plan_t := 0.0
+
+func planner_ok() -> bool:
+	return istana_lvl() >= Planner.UNLOCK
+
+## The player has chosen a plan: "" when the laying begins, else why not. Each path is paid as it is laid.
+func plan_lay(tiles: Array) -> String:
+	if not planner_ok():
+		return L.t("need_istana", [Planner.UNLOCK])
+	var one: Dictionary = D.cost("jalan", 0)
+	var all := {}
+	for r: String in one:
+		all[r] = int(one[r]) * tiles.size()
+	if tiles.is_empty() or not afford(all):
+		return L.t("not_enough")
+	plan_q.clear()
+	for t: Vector2i in tiles:
+		plan_q.append(t)
+	plan_n = 0
+	toast.emit(L.t("plan_begun", [tiles.size()]), 0)
+	return ""
+
+func _tick_plan(dt: float) -> void:
+	if plan_q.is_empty():
+		return
+	_plan_t += dt
+	while _plan_t >= 0.05 and not plan_q.is_empty():
+		_plan_t -= 0.05
+		var t: Vector2i = plan_q.pop_front()
+		if can_place("jalan", t.x, t.y) != "":
+			continue   # something stands there by now
+		if count("jalan") >= D.limit("jalan", istana_lvl()) or not afford(D.cost("jalan", 0)):
+			plan_q.clear()
+			toast.emit(L.t("plan_stopped", [plan_n]), 1)
+			return
+		place("jalan", t.x, t.y)
+		plan_n += 1
+		if plan_n % 5 == 1:
+			sound.emit("build", Vector3(t.x + 0.5, 0.1, t.y + 0.5))
+		if plan_q.is_empty():
+			toast.emit(L.t("plan_done", [plan_n]), 2)
+			changed.emit()
+	if plan_q.is_empty():
+		_plan_t = 0.0
+
 # ---------- the academy's studies ----------
 
 var studies := {}        # study -> how far it has got (1 = done, for good)
@@ -2004,6 +2053,7 @@ func _process(dt: float) -> void:
 		_step(h)
 		agents.tick(h)
 		works.tick(h)   # site
+	_tick_plan(dt)
 
 func _step(dt: float) -> void:
 	var night := sky.is_night()
