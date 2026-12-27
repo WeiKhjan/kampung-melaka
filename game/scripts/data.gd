@@ -48,13 +48,18 @@ const PLANT_TIME := 9.0     # seconds one forester spends setting and watering t
 const SAPLING_SECS := 70.0  # a replanted clearing is forest again after this long: about a tenth of the wait when left to itself
 ## Farms whose fruit is seen to set, swell, ripen and be picked with each batch: id -> [fruit mesh, unripe, ripe].
 const FRUIT := {"ladang": ["fruit_chilli", Color(0.5, 0.75, 0.2), Color(0.86, 0.13, 0.09)], "kebun": ["fruit_pepper", Color(0.5, 0.72, 0.25), Color(0.86, 0.2, 0.12)]}
+## The barter market: any of these for any other, gold included. What is given is worth MARKET_RATE of its ship
+## price (a little more at each level of the market), so selling to the ships and filling orders still pay better.
+const MARKET := ["emas", "kayu", "padi", "ikan", "daging", "cili", "makanan", "rempah", "timah", "tuak", "ubat", "keris"]
+const MARKET_RATE := [0.0, 0.6, 0.66, 0.72]
+const MARKET_LOTS := [10, 50, 100, 500]
 const REGROW_DAYS := 0.85   # days before an unpaved clearing grows back (about ten minutes with a 12-minute day)
 const TIN_FROM := 2         # warriors after this many cost tin to equip
 const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["kedai_tuak", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["kedai_tuak", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
 
 const B := {
 	"istana": {"w": 4, "d": 4, "cat": "core", "max": 5, "unique": true, "cost": {}},
@@ -71,6 +76,7 @@ const B := {
 	"kebun": {"w": 3, "d": 2, "cat": "trade", "cost": {"kayu": 80, "emas": 40}, "unlock": 2, "workers": 2, "cycle": 20.0, "out": {"rempah": 10}, "job": "petani_f", "lim": [0, 1]},
 	"lombong": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "out": {"timah": 7}, "job": "pelombong", "ore": true, "lim": [0, 1]},
 	"kedai": {"w": 2, "d": 3, "cat": "trade", "cost": {"kayu": 150, "emas": 120}, "unlock": 3, "workers": 2, "cycle": 18.0, "in": {"rempah": 5, "padi": 5, "air": 1}, "out": {"emas": 32}, "job": "nyonya", "comm": "cina", "lim": [-1, 1]},
+	"tukar": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 60, "emas": 30}, "unlock": 2, "unique": true, "workers": 1, "market": true},
 	"pelabuhan": {"w": 3, "d": 3, "cat": "trade", "cost": {"kayu": 250, "emas": 150}, "unlock": 3, "unique": true, "water": true, "sea": true},
 	"gelanggang": {"w": 3, "d": 3, "cat": "guard", "cost": {"kayu": 120, "padi": 80, "emas": 50}, "unlock": 2, "unique": true, "troops": [0, 3, 5, 8]},
 	"menara": {"w": 1, "d": 1, "cat": "guard", "cost": {"kayu": 60, "emas": 20}, "unlock": 2, "lim": [0, 1], "workers": 1, "shift": [SLEEP_AT, WAKE_AT], "watch": true},   # its guards keep the night watch
@@ -159,7 +165,7 @@ const GRAVE_OF := {"melayu": "kubur", "cina": "kubur_cina", "india": "kubur_indi
 const GRAVES := ["kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban"]
 const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
 # (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
-const ORDER := ["rumah", "jalan", "balak", "semaian", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
+const ORDER := ["rumah", "jalan", "balak", "semaian", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "tukar", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
 	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "tabib", "sekolah", "balai", "pasar", "hospital",
 	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina",
 	"pagar", "gate", "laluan", "bunga", "pokok", "pasu", "kebun_mini", "kolam", "kolam_teratai", "pokok_hujan", "lampu",

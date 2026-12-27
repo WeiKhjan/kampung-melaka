@@ -87,6 +87,10 @@ const WORK := {
 		["saw_log 9 1.75,1.95 f60", "talk 4.8", "wipe_brow 3.6"],
 		["split_wood 7.6 1.2,1.9 f30", "idle 4", "yawn_stretch 6"],
 	],
+	"tukar": [   # the trader behind the counter (z 1.1): the scales, the count, a customer to win over
+		["sell 8 1.0,0.84 f0", "count 6 f10", "haggle_sell 9 0.7,0.84 f10", "wave 3.2 f20", "show_cloth 4 f-10"],
+		["count 6 1.45,0.62 f60", "sell 8 1.3,0.84 f0", "talk 4.8 f20", "haggle_sell 9 f0"],
+	],
 	"semaian": [   # the seed beds: what the foresters do while every clearing is planted
 		["water_plants 10.4 0.45,1.31 f20", "plant 8 0.95,1.31 f160", "wipe_brow 3.6", "plant 8 1.3,1.33 f20", "idle 3"],
 		["plant 8 0.5,0.92 f170", "water_plants 5.2 0.9,0.92 f170", "look_up 5 f45", "pick 8 1.45,1.1 f80"],

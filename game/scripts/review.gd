@@ -1296,6 +1296,97 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=market: gold buys goods, goods sell for gold, goods swap for goods; never at a profit, never past what
+## the stores hold, and not without a trader (run with --placed=tukar).
+static func check_market(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	var b := g.market()
+	if b == null:
+		print("MARKET wrong: no market stands")
+		return
+	g.sky.speed = 0.0
+	g.cap = 5000
+	for r: String in D.MARKET:
+		g.res[r] = 1000.0
+	var rate := g.market_rate()
+	var lines := []
+	# each pair, there and back: something is always lost, and what comes back is whole units
+	var worst := 0.0
+	for a: String in D.MARKET:
+		for c: String in D.MARKET:
+			if a == c:
+				continue
+			var got := g.market_get(a, c, 500.0)
+			var back := g.market_get(c, a, float(got))
+			worst = maxf(worst, back / 500.0)
+			if back >= 500:
+				print("bad: %s -> %s -> %s gives back %d of 500" % [a, c, a, back])
+				bad += 1
+	lines.append("round trips give back at most %.0f %% (rate %.0f %%)" % [worst * 100.0, rate * 100.0])
+	# and never better than a ship's plain price or an order
+	for r: String in D.PRICE:
+		if D.MARKET.has(r) and g.market_get(r, "emas", 100.0) > 100.0 * float(D.PRICE[r]):
+			print("bad: the market pays more than a ship for " + r)
+			bad += 1
+	# the three kinds of trade, done
+	for t: Array in [["emas", "kayu", 50], ["padi", "emas", 100], ["ikan", "kayu", 100]]:
+		var from: String = t[0]
+		var to: String = t[1]
+		var n: float = t[2]
+		var f0: float = g.res[from]
+		var t0: float = g.res[to]
+		var want := g.market_get(from, to, n)
+		var got := g.market_trade(from, to, n)
+		lines.append("%d %s -> %d %s" % [int(n), from, got, to])
+		if got != want or got <= 0 or absf(float(g.res[from]) - (f0 - n)) > 0.01 or absf(float(g.res[to]) - (t0 + got)) > 0.01:
+			print("bad: %s for %s went wrong (%d, wanted %d)" % [from, to, got, want])
+			bad += 1
+	print("MARKET level %d, %d trader: %s" % [b.lvl, b.workers, "; ".join(lines)])
+	# what stops a trade
+	var stops := []
+	g.res["kayu"] = 3.0
+	stops.append(["too little to give", g.market_block("kayu", "padi", 50.0), "not_enough"])
+	stops.append(["too little to get one", g.market_block("padi", "keris", 10.0), "mk_small"])
+	g.cap = 250
+	g.res["padi"] = 240.0
+	stops.append(["no room", g.market_block("emas", "padi", 500.0), "mk_full"])
+	var w := b.workers
+	b.workers = 0
+	stops.append(["no trader", g.market_block("emas", "kayu", 50.0), "mk_no_trader"])
+	b.workers = w
+	stops.append(["same for same", str(g.market_get("padi", "padi", 50.0)), "0"])
+	stops.append(["water", str(g.market_get("emas", "air", 50.0)), "0"])
+	var before: float = g.res["emas"]
+	if g.market_trade("emas", "padi", 500.0) != 0 or g.res["emas"] != before:
+		print("bad: a blocked trade took the gold")
+		bad += 1
+	for s: Array in stops:
+		if str(s[1]) != str(s[2]):
+			print("bad: %s gave %s, wanted %s" % s)
+			bad += 1
+		if str(s[2]) != "0" and not L.T.has(str(s[2])):
+			bad += 1
+	print("MARKET stops: " + ", ".join(stops.map(func(s: Array) -> String: return "%s: %s" % [s[0], s[1]])))
+	# the trader keeps the stall, and the sheet opens
+	m.ui.open_market()
+	var w2 := 0.0
+	var at_stall := 0.0
+	Engine.time_scale = 4.0
+	g.sky.t = 0.35
+	g.sky.speed = 1.0
+	while w2 < 60.0:
+		var dt: float = await _frame(m)
+		w2 += dt
+		for u in g.agents.folk:
+			if u.work == b and u.pos.distance_to(Vector2(b.i + 1.0, b.j + 0.8)) < 1.0:
+				at_stall += dt
+	Engine.time_scale = 1.0
+	print("MARKET the trader was at the stall %.0f of 60 s; sheet open: %s" % [at_stall, m.ui.sheet_kind])
+	if at_stall < 25.0 or m.ui.sheet_kind != "market":
+		bad += 1
+	print("MARKET all well" if bad == 0 else "MARKET %d wrong" % bad)
+
 ## --check=crops: a paddy field goes from bare water through planting, growing and gold to the harvest, and the
 ## fruit of the chilli farm and the spice garden sets, ripens and is picked.
 static func check_crops(m: Node) -> void:

@@ -993,6 +993,7 @@ func _reflow() -> void:
 		"build": open_build()
 		"heroes": open_heroes()
 		"trade": open_trade()
+		"market": open_market()
 		"settings": open_settings()
 		"town": open_town()
 		"orders": open_orders()
@@ -1679,6 +1680,9 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 		out.append(L.t("s_troops", [def["troops"][lvl]]))
 	if def.has("seri") and int(def["seri"]) > 0:
 		out.append(L.t("s_seri", [int(def["seri"]) * lvl]))
+	if def.get("market", false):
+		out.append(L.t("s_market", [int(round(float(D.MARKET_RATE[clampi(lvl, 1, 3)]) * 100.0))]))
+		out.append(L.t("w_slots", [D.slots(id, lvl)]))
 	if def.get("replant", false):
 		out.append(L.t("s_replant", [int(D.PLANT_RANGE)]))
 		out.append(L.t("w_slots", [D.slots(id, lvl)]))
@@ -2109,6 +2113,10 @@ func open_info(b: Game.Bld) -> void:
 				if o.id == "jalan" and o.lvl == lv:
 					n += 1
 			all.text = L.t("all_n", [n]))
+	if b.id == "tukar":
+		var mk := ibtn("trade", open_market, 2, L.t("mk_open"), 24)
+		mk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		acts.add_child(mk)
 	if b.id == "pelabuhan":
 		var tr := ibtn("trade", open_trade, 2, L.t("trade"), 24)
 		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2392,6 +2400,80 @@ func open_trade() -> void:
 			db.disabled = deal["done"]
 			db.modulate = Color(1, 1, 1, 1.0 if (deal["done"] or g.afford(deal["give"])) else 0.62)
 			db.text = L.t("sold_out") if deal["done"] else L.t("deal"))
+
+# ----- the barter market -----
+
+var mk_from := "emas"
+var mk_to := "kayu"
+var mk_n := 50
+
+## Pick what to give, what to get and how much; one line says what the market hands over, one button does it.
+func open_market() -> void:
+	_open("market", L.t("b_tukar"), "trade")
+	if g.market() == null:
+		sheet_body.add_child(lbl(L.t("mk_none"), 19, TEAK, true))
+		return
+	for side: String in ["from", "to"]:
+		sheet_body.add_child(lbl(L.t("mk_give" if side == "from" else "mk_get"), 17, TEAK))
+		var fl := flow(5, 5)
+		sheet_body.add_child(fl)
+		for r: String in D.MARKET:
+			var on: bool = r == (mk_from if side == "from" else mk_to)
+			var rb := btn("", func() -> void:
+				if side == "from":
+					if r == mk_to:
+						mk_to = mk_from
+					mk_from = r
+				else:
+					if r == mk_from:
+						mk_from = mk_to
+					mk_to = r
+				open_market(), 2 if on else 1, 16)
+			rb.icon = tex_of(r, 30)
+			rb.add_theme_constant_override("icon_max_width", 30)
+			rb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			rb.custom_minimum_size = Vector2(TOUCH + 4.0, TOUCH)
+			rb.tooltip_text = L.t(r)
+			if side == "from":   # how much of it there is to give
+				rb.text = _short(float(g.res.get(r, 0.0)))
+				rb.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+				rb.custom_minimum_size.x = TOUCH + 34.0
+			fl.add_child(rb)
+	var lots := hbox(5)
+	sheet_body.add_child(lots)
+	for n: int in D.MARKET_LOTS:
+		var lb := btn(str(n), func() -> void:
+			mk_n = n
+			open_market(), 2 if n == mk_n else 1, 18)
+		lb.custom_minimum_size = Vector2(TOUCH + 12.0, TOUCH)
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lots.add_child(lb)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sbox(PAPER2, R_BTN, Color(TEAK, 0.5), 1, 6))
+	sheet_body.add_child(p)
+	var rw := hbox(GAP)
+	p.add_child(rw)
+	var got := g.market_get(mk_from, mk_to, mk_n)
+	rw.add_child(cost_row({mk_from: mk_n}, true, 20))
+	rw.add_child(icon("right", 22))
+	rw.add_child(cost_row({mk_to: got}, false, 20))
+	rw.add_child(spacer())
+	var db := ibtn("check", func() -> void:
+		var why := g.market_block(mk_from, mk_to, mk_n)
+		if why != "":
+			toast(L.t(why), 1)
+		elif g.market_trade(mk_from, mk_to, mk_n) > 0:
+			main.sfx.play("coin")
+			open_market(), 2, L.t("deal"), 22)
+	db.custom_minimum_size = Vector2(104, TOUCH + 2.0)
+	rw.add_child(db)
+	updaters.append(func() -> void:
+		if is_instance_valid(db):
+			db.modulate = Color(1, 1, 1, 1.0 if g.market_block(mk_from, mk_to, mk_n) == "" else 0.62))
+	sheet_body.add_child(lbl(L.t("mk_rate", [int(round(g.market_rate() * 100.0))]), 15, Color(TEAK, 0.8), true))
+
+static func _short(v: float) -> String:
+	return str(int(v)) if v < 10000.0 else "%dk" % int(v / 1000.0)
 
 # ----- settings -----
 

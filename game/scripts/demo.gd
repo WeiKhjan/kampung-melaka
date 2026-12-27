@@ -180,6 +180,9 @@ static func _shore_demo(g: Game, kind: String, lv: int) -> void:
 static func open(m: Node, what: String) -> void:
 	var ui: UI = m.ui
 	var g: Game = m.game
+	if what == "market":
+		ui.open_market()
+		return
 	if what.begins_with("info:"):   # a building's own sheet; "info:<id>:tap" then taps its first worker's face
 		var ib: Game.Bld = g.find(what.get_slice(":", 1))
 		ui.open_info(ib)

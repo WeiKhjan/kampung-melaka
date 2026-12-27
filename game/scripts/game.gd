@@ -1871,6 +1871,54 @@ func make_deals(kind: String) -> Array:
 	deals.append({"give": {"emas": int(round(bq * float(RATES[br]) * 2.2))}, "get": {br: bq}, "done": false})
 	return deals
 
+# ---------- the barter market ----------
+
+## The market, once it stands; null before.
+func market() -> Bld:
+	var b := find("tukar")
+	return b if b != null and not works.is_site(b) else null
+
+func market_rate() -> float:
+	var b := market()
+	return float(D.MARKET_RATE[clampi(b.lvl, 1, 3)]) if b != null else 0.0
+
+static func market_worth(r: String) -> float:
+	return 1.0 if r == "emas" else float(D.PRICE.get(r, 0.0))
+
+## How much of `to` the market hands over for n of `from` (whole units; 0 when it is not a trade it does).
+func market_get(from: String, to: String, n: float) -> int:
+	if from == to or not D.MARKET.has(from) or not D.MARKET.has(to):
+		return 0
+	return int(floor(n * market_worth(from) * market_rate() / market_worth(to) + 0.0001))
+
+## Why this trade cannot be done right now: "" when it can, otherwise the key of the line to show.
+func market_block(from: String, to: String, n: float) -> String:
+	var b := market()
+	if b == null:
+		return "mk_none"
+	if b.workers <= 0:
+		return "mk_no_trader"
+	var got := market_get(from, to, n)
+	if got <= 0:
+		return "mk_small"
+	if float(res.get(from, 0.0)) < n:
+		return "not_enough"
+	if to != "emas" and float(res[to]) + got > cap:
+		return "mk_full"
+	return ""
+
+## Gives n of `from` and takes what the market hands over for it. Returns how much that was (0: no trade).
+func market_trade(from: String, to: String, n: float) -> int:
+	if market_block(from, to, n) != "":
+		return 0
+	var got := market_get(from, to, n)
+	var b := market()
+	pay({from: n})
+	add(to, float(got), b.center() + Vector3(0, 1.0, 0.6))
+	stats["trades"] = int(stats["trades"]) + 1
+	changed.emit()
+	return got
+
 func do_deal(k: int) -> bool:
 	if ship.is_empty() or not ship.get("docked", false):
 		return false
