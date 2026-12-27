@@ -18,6 +18,27 @@ const SANDC := Color(0.87, 0.79, 0.6)
 
 static var _cache := {}
 static var LV := 1   # level of the building currently being modelled
+## Fruit that ripens with the work (see Game._update_fruit) is left off a building's own mesh when SPOTS is an
+## array: each fruit's place is noted there instead, and the game hangs them on as a MultiMesh.
+static var SPOTS: Variant = null
+static var _bare := {}
+
+## A farm without its fruit, and where the fruit hangs: [mesh, Array of Transform3D].
+static func bare(id: String, lvl: int) -> Array:
+	var key := "%s:%d" % [id, lvl]
+	if not _bare.has(key):
+		SPOTS = []
+		var m := mesh(id + "_bare", lvl, 0)
+		_bare[key] = [m, SPOTS]
+		SPOTS = null
+	return _bare[key]
+
+## Draws one fruit, or notes its place when the fruit is kept apart. True if it was only noted.
+static func fruit_at(p: Vector3, rot := Vector3.ZERO) -> bool:
+	if SPOTS == null:
+		return false
+	(SPOTS as Array).append(Transform3D(Basis.from_euler(rot), p))
+	return true
 
 ## Roof colour by level: weathered attap, fresh golden attap, then dark ironwood shingles.
 static func _th(k: int) -> Color:
@@ -38,6 +59,10 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	match id:
 		"istana": _istana(b, lvl)
 		"ladang", "kubur_cina", "semaian": ModelsPlay.build(b, id, lvl)
+		"ladang_bare": ModelsPlay.build(b, "ladang", lvl)
+		"kebun_bare": _kebun(b, rng)
+		"fruit_chilli": b.cyl(0.013, 0.004, 0.065, 0, 0, 0, Color(1, 1, 1), MB.COL, 4)
+		"fruit_pepper": _w_bar(b, Vector3.ZERO, Vector3(0, -0.085, 0), 0.017, Color(1, 1, 1), 4, 0.006, MB.COL)
 		"kubur_india", "kubur_kadazan", "kubur_iban": ModelsRest.build(b, id, lvl)
 		"rumah": _rumah(b, lvl, variant, rng)
 		"door_leaf": _door_leaf(b, lvl, variant)
@@ -3445,6 +3470,8 @@ static func _w_vine(b: MB, x: float, z: float, h: float, k: int) -> void:
 	for i in 5:
 		var a := i * 1.9 + k * 0.7
 		var p := Vector3(x + cos(a) * 0.125, 0.2 + h * 0.62 * _w_h(k + i, 6), z + sin(a) * 0.125)
+		if fruit_at(p):
+			continue
 		_w_bar(b, p, p - Vector3(0, 0.085, 0), 0.017, [Color(0.86, 0.2, 0.12), Color(0.55, 0.72, 0.25), Color(0.86, 0.2, 0.12)][i % 3], 4, 0.006, MB.COL)
 	b.sway = 0.0
 

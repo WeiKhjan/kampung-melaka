@@ -46,6 +46,8 @@ const CHOP_RANGE := 9.0     # how far from their camp woodcutters go (tiles)
 const PLANT_RANGE := 11.0   # how far from their nursery the foresters go to replant a clearing (tiles)
 const PLANT_TIME := 9.0     # seconds one forester spends setting and watering the saplings of one clearing
 const SAPLING_SECS := 70.0  # a replanted clearing is forest again after this long: about a tenth of the wait when left to itself
+## Farms whose fruit is seen to set, swell, ripen and be picked with each batch: id -> [fruit mesh, unripe, ripe].
+const FRUIT := {"ladang": ["fruit_chilli", Color(0.5, 0.75, 0.2), Color(0.86, 0.13, 0.09)], "kebun": ["fruit_pepper", Color(0.5, 0.72, 0.25), Color(0.86, 0.2, 0.12)]}
 const REGROW_DAYS := 0.85   # days before an unpaved clearing grows back (about ten minutes with a 12-minute day)
 const TIN_FROM := 2         # warriors after this many cost tin to equip
 const TIN_TRAIN := 10

@@ -109,7 +109,10 @@ static func ladang(b: MB, lvl: int) -> void:
 				var a := c * TAU / (5.0 + lvl) + rng.randf() * 0.6
 				var rr := rng.randf_range(0.075, 0.105)
 				var col := CHILLI if rng.randf() > 0.2 else Color(0.55, 0.75, 0.2)
-				b.cyl(0.013, 0.004, 0.065, x + cos(a) * rr, 0.045 + h * rng.randf_range(0.3, 0.9), z + sin(a) * rr, col, MB.COL, 4, Vector3(0.3 * sin(a), 0, -0.3 * cos(a)))
+				var cy := 0.045 + h * rng.randf_range(0.3, 0.9)
+				if Models.fruit_at(Vector3(x + cos(a) * rr, cy, z + sin(a) * rr), Vector3(0.3 * sin(a), 0, -0.3 * cos(a))):
+					continue
+				b.cyl(0.013, 0.004, 0.065, x + cos(a) * rr, cy, z + sin(a) * rr, col, MB.COL, 4, Vector3(0.3 * sin(a), 0, -0.3 * cos(a)))
 	# chillies drying in the sun on pandan mats (on a bamboo rack from level 2)
 	var my := 0.014 if lvl == 1 else 0.2
 	for k in 1 + lvl:

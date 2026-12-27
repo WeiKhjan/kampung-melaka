@@ -54,6 +54,7 @@ class Bld:
 	var node: Node3D
 	var mesh: MeshInstance3D
 	var rice: MultiMeshInstance3D
+	var fruit: MultiMeshInstance3D   # chilli farm, spice garden: what hangs on the bushes (D.FRUIT)
 	var rice_stage := -1
 	var pop_t := 1.0
 	var cd := 0.0
@@ -492,6 +493,20 @@ func _make_node(b: Bld) -> void:
 	if D.joins(b.id):
 		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))
 	b.mesh.mesh = Models.mesh(b.id, b.lvl, b.variant)
+	b.fruit = null
+	if D.FRUIT.has(b.id):
+		var bare := Models.bare(b.id, b.lvl)
+		var spots: Array = bare[1]
+		b.mesh.mesh = bare[0]
+		var fm := MultiMesh.new()
+		fm.transform_format = MultiMesh.TRANSFORM_3D
+		fm.use_colors = true
+		fm.mesh = Models.mesh(D.FRUIT[b.id][0])
+		fm.instance_count = spots.size()
+		b.fruit = MultiMeshInstance3D.new()
+		b.fruit.multimesh = fm
+		b.fruit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.node.add_child(b.fruit)
 	b.mesh.position = Vector3(0, 0.005 if flat else 0.0, 0)
 	if flat:
 		b.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -589,27 +604,87 @@ func _remove_node(b: Bld) -> void:
 		b.node.queue_free()
 		b.node = null
 
+# The year of a paddy field, told by one batch (b.prog 0..1):
+#   bare water with last season's stubble sinking  ->  seedlings set row by row  ->  the rice grows tall and green
+#   ->  it turns gold  ->  it is cut row by row, down to the stubble.
+const RICE_BARE := 0.06      # until here: stubble going under
+const RICE_SET := 0.26       # by here every row is planted
+const RICE_TALL := 0.7       # full height
+const RICE_GOLD := 0.84      # fully ripe
+const RICE_CUT := 0.88       # the sickles start
+const RICE_STRAW := Color(0.82, 0.72, 0.42)
+
+## Where clump (a, c) of n x n comes in the planting and in the cutting: row after row from one bund to the other.
+static func rice_turn(a: int, c: int, n: int) -> float:
+	return clampf((float(a) + 0.5 + 0.45 * sin(float(c) * 2.3 + float(a) * 1.7)) / float(n), 0.02, 0.98)
+
+## [height, colour] of clump (a, c) at this point of the batch; idle = an untended field, which stands empty.
+static func rice_look(t: float, a: int, c: int, n: int, idle := false) -> Array:
+	var turn := rice_turn(a, c, n)
+	if idle and t <= 0.0:
+		return [0.0, RICE_STRAW]
+	if t < RICE_BARE:
+		return [0.1 * (1.0 - t / RICE_BARE), RICE_STRAW.darkened(0.15)]
+	if t < RICE_SET and turn > (t - RICE_BARE) / (RICE_SET - RICE_BARE):
+		return [0.0, RICE_STRAW]   # not planted yet
+	if t >= RICE_CUT and turn <= (t - RICE_CUT) / (0.985 - RICE_CUT):
+		return [0.1, RICE_STRAW]   # cut
+	var planted := RICE_BARE + turn * (RICE_SET - RICE_BARE)
+	var hgt := lerpf(0.26, 1.25, smoothstep(planted, RICE_TALL, t))
+	var col := Color(0.45, 0.76, 0.32).lerp(Color(0.36, 0.66, 0.24), smoothstep(RICE_SET, 0.6, t)).lerp(Color(0.93, 0.78, 0.3), smoothstep(RICE_TALL - 0.04, RICE_GOLD, t))
+	return [hgt, col]
+
 func _update_rice(b: Bld) -> void:
-	var stage := int(b.prog * 12.0)
-	if b.workers == 0 and b.prog == 0.0:
-		stage = 0
+	var stage := int(b.prog * 60.0)
+	var idle := b.workers == 0 and b.prog == 0.0
+	if idle:
+		stage = -2
 	if stage == b.rice_stage:
 		return
 	b.rice_stage = stage
 	var mm := b.rice.multimesh
 	var n := 7 + b.lvl
-	var t := b.prog
-	var hgt := lerpf(0.35, 1.25, smoothstep(0.0, 0.7, t))
-	var col := Color(0.42, 0.72, 0.3).lerp(Color(0.5, 0.74, 0.28), smoothstep(0.0, 0.6, t)).lerp(Color(0.93, 0.78, 0.3), smoothstep(0.68, 0.95, t))
 	var step := 2.4 / (n - 1)
 	for a in n:
 		for c in n:
 			var k := a * n + c
 			var jx := sin(float(k) * 12.9898) * 0.05
 			var jz := cos(float(k) * 78.233) * 0.05
-			var s := hgt * (0.85 + 0.3 * absf(sin(float(k) * 3.7)))
-			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0, s, 1.0)), Vector3(0.3 + a * step + jx, 0.03, 0.3 + c * step + jz)))
-			mm.set_instance_color(k, col.darkened(0.12 * absf(sin(float(k) * 5.1))))
+			var look := rice_look(b.prog, a, c, n, idle)
+			var s := maxf(0.0005, float(look[0]) * (0.85 + 0.3 * absf(sin(float(k) * 3.7))))
+			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0 if s > 0.01 else 0.0005, s, 1.0 if s > 0.01 else 0.0005)), Vector3(0.3 + a * step + jx, 0.03, 0.3 + c * step + jz)))
+			mm.set_instance_color(k, (look[1] as Color).darkened(0.12 * absf(sin(float(k) * 5.1))))
+
+## The fruit of a chilli farm or spice garden through one batch: nothing on the bushes just after the picking, then
+## it sets, swells green, ripens red, and is picked bush after bush at the end.
+func _update_fruit(b: Bld) -> void:
+	var stage := int(b.prog * 40.0)
+	var idle := b.workers == 0 and b.prog == 0.0
+	if idle:
+		stage = -2
+	if stage == b.rice_stage:
+		return
+	b.rice_stage = stage
+	var spots: Array = Models.bare(b.id, b.lvl)[1]
+	var mm := b.fruit.multimesh
+	var t := b.prog
+	var green: Color = D.FRUIT[b.id][1]
+	var red: Color = D.FRUIT[b.id][2]
+	var w := float(b.w())
+	for k in spots.size():
+		var xf: Transform3D = spots[k]
+		var look := fruit_look(t, k, xf.origin.x / w, idle)
+		mm.set_instance_transform(k, Transform3D(xf.basis.scaled(Vector3.ONE * maxf(0.0005, look.x)), xf.origin))
+		mm.set_instance_color(k, green.lerp(red, look.y))
+
+## (size 0..1, ripeness 0..1) of fruit k, which hangs at this share of the farm's width, at point t of the batch.
+static func fruit_look(t: float, k: int, across: float, idle := false) -> Vector2:
+	var turn := clampf(across + 0.04 * sin(float(k) * 2.1), 0.02, 0.98)
+	var late := 0.1 * absf(sin(float(k) * 4.3))   # not every fruit sets on the same day
+	if idle or t < 0.06 or (t >= 0.9 and turn <= (t - 0.9) / 0.085):
+		return Vector2.ZERO   # picked
+	var ripe := smoothstep(0.5 + late, 0.78 + late, t) if k % 6 != 0 else 0.0   # a few are still green at the picking
+	return Vector2(smoothstep(0.06, 0.45 + late, t) * 0.9 + 0.1, ripe)
 
 ## Close up, the rice gives way around whoever is working in it, so that they and their hands can be seen. `who` = their places
 ## on the map; with none the field closes again.
@@ -618,7 +693,7 @@ func part_rice(b: Bld, who: PackedVector2Array) -> void:
 		return
 	var mm := b.rice.multimesh
 	var n := 7 + b.lvl
-	var hgt := lerpf(0.35, 1.25, smoothstep(0.0, 0.7, b.prog))
+	var idle := b.workers == 0 and b.prog == 0.0
 	var step := 2.4 / (n - 1)
 	for a in n:
 		for c in n:
@@ -633,8 +708,8 @@ func part_rice(b: Bld, who: PackedVector2Array) -> void:
 				if r < 0.42:
 					low = minf(low, lerpf(0.3, 1.0, smoothstep(0.12, 0.42, r)))
 					push += d.normalized() * (0.42 - maxf(r, 0.0)) * 0.22
-			var s := hgt * (0.85 + 0.3 * absf(sin(float(k) * 3.7))) * low
-			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0, s, 1.0)), Vector3(at.x + push.x, 0.03, at.y + push.y)))
+			var s := maxf(0.0005, float(rice_look(b.prog, a, c, n, idle)[0]) * (0.85 + 0.3 * absf(sin(float(k) * 3.7))) * low)
+			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0 if s > 0.01 else 0.0005, s, 1.0 if s > 0.01 else 0.0005)), Vector3(at.x + push.x, 0.03, at.y + push.y)))
 
 func upgrade_reason(b: Bld) -> String:
 	if b.lvl >= D.max_lvl(b.id):
@@ -1871,6 +1946,8 @@ func _step(dt: float) -> void:
 					changed.emit()
 		if b.rice:
 			_update_rice(b)
+		elif b.fruit:
+			_update_fruit(b)
 	# tax
 	_tax_acc += tax_rate() / 60.0 * dt
 	_tax_t += dt

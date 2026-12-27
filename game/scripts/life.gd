@@ -399,7 +399,7 @@ static func chore(which: Array, n: int) -> Beat:
 
 ## Which part of the year a field is in.
 static func season(prog: float) -> String:
-	return "young" if prog < 0.3 else ("grow" if prog < 0.7 else "ripe")
+	return "young" if prog < 0.3 else ("grow" if prog < 0.8 else "ripe")
 
 ## What each community's musicians bring to the square of an evening.
 const TUNE := {"melayu": "rebana_sit", "cina": "erhu", "india": "flute", "kadazan": "gong_beat", "iban": "sape"}

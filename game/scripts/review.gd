@@ -1296,6 +1296,95 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=crops: a paddy field goes from bare water through planting, growing and gold to the harvest, and the
+## fruit of the chilli farm and the spice garden sets, ripens and is picked.
+static func check_crops(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	var n := 9
+	var told := []
+	var last := ""
+	for k in 101:
+		var t := k / 100.0
+		var up := 0
+		var tall := 0.0
+		var gold := 0.0
+		var stub := 0
+		for a in n:
+			for c in n:
+				var look: Array = Game.rice_look(t, a, c, n)
+				var h: float = look[0]
+				var col: Color = look[1]
+				if h > 0.2:
+					up += 1
+					tall += h
+					gold += 1.0 if col.r > col.g else 0.0
+				elif h > 0.05:
+					stub += 1
+		var word := "bare"
+		if up == 0 and stub > 0 and t < 0.5:
+			word = "stubble going under"
+		elif up > 0 and up < n * n and t < 0.5:
+			word = "being planted"
+		elif up == n * n and tall / up < 1.2 and gold == 0.0:
+			word = "growing"
+		elif up == n * n and gold < up:
+			word = "tall and green" if gold == 0.0 else "turning gold"
+		elif up == n * n:
+			word = "gold"
+		elif up > 0:
+			word = "being cut"
+		elif stub == n * n:
+			word = "stubble"
+		if word != last:
+			told.append("%s from %.2f" % [word, t])
+			last = word
+	print("CROPS paddy: " + ", ".join(told))
+	for want: String in ["being planted", "growing", "gold", "being cut", "stubble"]:
+		var found := false
+		for s: String in told:
+			if s.begins_with(want):
+				found = true
+		if not found:
+			print("bad: the paddy field never shows: " + want)
+			bad += 1
+	if Game.rice_look(0.0, 3, 3, n, true)[0] != 0.0:
+		print("bad: an untended field is not empty")
+		bad += 1
+	for id: String in D.FRUIT:
+		var b := g.find(id)
+		if b == null:
+			print("CROPS %s: none in this town" % id)
+			bad += 1
+			continue
+		var row := []
+		var spots: Array = Models.bare(id, b.lvl)[1]
+		var whole := Sheet.tris(Models.mesh(id, b.lvl, 0))
+		var bare := Sheet.tris(Models.bare(id, b.lvl)[0])
+		var seen := {}
+		for t: float in [0.0, 0.05, 0.3, 0.5, 0.75, 0.89, 0.95, 0.99]:
+			b.prog = t
+			b.rice_stage = -9
+			g._update_fruit(b)   # (must run without a hitch; what it draws cannot be read back without a screen)
+			var on := 0
+			var red := 0
+			var size := 0.0
+			for k in spots.size():
+				var look := Game.fruit_look(t, k, (spots[k] as Transform3D).origin.x / b.w())
+				if look.x > 0.05:
+					on += 1
+					size += look.x
+					if look.y > 0.6:
+						red += 1
+			row.append("%.2f: %d on, %d red, size %.2f" % [t, on, red, size / maxi(1, on)])
+			seen[t] = [on, red]
+		print("CROPS %s (level %d, %d fruit kept apart; its own mesh %d triangles without them, %d with): %s" % [id, b.lvl, spots.size(), bare, whole, "; ".join(row)])
+		if spots.size() < 10 or bare >= whole or int(seen[0.05][0]) > 0 or int(seen[0.5][0]) < spots.size() or int(seen[0.5][1]) > 0 or int(seen[0.89][1]) < spots.size() / 2 or int(seen[0.95][0]) >= int(seen[0.89][0]) or int(seen[0.99][0]) > 0:
+			print("bad: the fruit of %s does not go bare -> green -> red -> picked" % id)
+			bad += 1
+		b.prog = 0.0
+	print("CROPS all well" if bad == 0 else "CROPS %d wrong" % bad)
+
 ## --check=nursery: the foresters replant felled ground and it is forest again far sooner than when left alone
 ## (run with --placed=semaian).
 static func check_nursery(m: Node) -> void:
