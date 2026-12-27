@@ -206,8 +206,8 @@ func _follow_now() -> void:
 		return
 	if _followed == null or not is_instance_valid(_followed.node):
 		var skip := int(arg("nth", "0"))
-		for u: Agents.Unit in game.agents.kin if want == "child" or want == "elder" else game.agents.folk:
-			if u.node.visible and (want == "any" or (want == "child" and u.age == 0) or (want == "elder" and u.age == 2) or (u.work != null and u.work.id == want)):
+		for u: Agents.Unit in game.agents.heroes if want == "hero" else (game.agents.kin if want == "child" or want == "elder" else game.agents.folk):
+			if u.node.visible and (want == "any" or want == "hero" or (want == "child" and u.age == 0) or (want == "elder" and u.age == 2) or (u.work != null and u.work.id == want)):
 				_followed = u
 				skip -= 1
 				if skip < 0:
