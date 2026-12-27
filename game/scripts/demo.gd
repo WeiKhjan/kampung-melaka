@@ -257,6 +257,37 @@ static func open(m: Node, what: String) -> void:
 							hy.choose(u, "court")
 							hy.did(u, "greet", g.agents.by_pid(int(hy.now(u)["to"])))
 					break
+			"memorial", "passed":   # life: somebody with a road behind them dies; their life as it is told, or the word of it for a favourite
+				var hy := g.hayat
+				for u: Agents.Unit in g.agents.folk:
+					if u.work == null or u.fem:
+						continue
+					for v: Agents.Unit in g.agents.folk:   # (nobody is married yet on the first day)
+						if u.wed <= 0 and v.wed <= 0 and v.fem and v.comm == u.comm:
+							u.wed = v.pid
+							v.wed = u.pid
+					if g.agents.by_pid(u.wed) == null or not hy.offer(u, "w_home"):
+						continue
+					hy.choose(u, "together")
+					hy.did(u, "greet", g.agents.by_pid(u.wed))
+					hy._cool = {}
+					hy.did(u, "greet", g.agents.by_pid(u.wed))
+					hy.did(u, "sit")
+					hy.offer(u, "y_neighbour")
+					hy.choose(u, "help")
+					hy.drop(u)
+					hy.life(u)["tags"]["trade:land"] = 2
+					hy.mile(u, "job", ["b:sawah"])
+					hy.life(u)["born"] = g.day - 67
+					u.pin = true
+					m.rig.focus(Vector3(u.pos.x, 0, u.pos.y), 7.0)
+					if what == "memorial":
+						hy.die(u, "age")
+						ui.book.open_memorial(hy.gone[-1])
+					else:
+						g.story.quiet = false   # (a still picture: the chronicle would be catching up for ever, and nothing told)
+						hy.die(u, "tiger")
+					break
 			"lack":   # moments: the workshops run out of what they need, and stay so
 				m.get_tree().process_frame.connect(func() -> void:
 					for b in g.blds:

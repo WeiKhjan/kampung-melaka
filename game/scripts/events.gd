@@ -10,6 +10,7 @@ const GROWN := 8              # days until a child counts as a villager
 const FUNERAL_FROM := 12      # no funeral before this day, nor in a kampung smaller than FUNERAL_POP
 const FUNERAL_POP := 16
 const MAX_GRAVES := 8
+const WAIT := 4               # days somebody who has died waits for a morning without a feast
 
 var f: Festival
 var g: Game
@@ -18,6 +19,7 @@ var births: Array = []        # [day of birth, community, girl, name number, par
 var graves: Array = []        # [community, x, z, turn, day]
 var mourn := {}               # home "i,j" -> last day of mourning
 var now := {}                 # today's event: {"kind", "comm", "home", "day"}
+var passed: Array = []        # those who have died and are not yet laid to rest: [day, community, home "i,j", name] (Hayat)
 var forced := ""              # --event=<kind>[:<community>]
 var _happy_day := -9
 var _nodes: Array[Node3D] = []
@@ -35,7 +37,7 @@ func house(k: String) -> Game.Bld:
 	return b if b != null and D.B[b.id].has("pop") else null
 
 func save() -> Dictionary:
-	return {"next": next, "births": births, "graves": graves, "mourn": mourn, "now": now}
+	return {"next": next, "births": births, "graves": graves, "mourn": mourn, "now": now, "passed": passed}
 
 func load_from(d: Dictionary) -> void:
 	clear()
@@ -50,6 +52,9 @@ func load_from(d: Dictionary) -> void:
 		graves.append([str(e[0]), float(e[1]), float(e[2]), float(e[3]), int(e[4])])
 	for k: String in d.get("mourn", {}):
 		mourn[k] = int(d["mourn"][k])
+	for e in d.get("passed", []):
+		if typeof(e) == TYPE_ARRAY and (e as Array).size() >= 4:
+			passed.append([int(e[0]), str(e[1]), str(e[2]), str(e[3])])
 	var n: Dictionary = d.get("now", {})
 	if n.has("kind") and int(n.get("day", -1)) == g.day:
 		now = {"kind": str(n["kind"]), "comm": str(n["comm"]), "home": str(n["home"]), "day": g.day}
@@ -61,6 +66,7 @@ func clear() -> void:
 	graves = []
 	mourn = {}
 	now = {}
+	passed = []
 	_happy_day = -9
 	_stones()
 
@@ -100,6 +106,9 @@ func new_day() -> void:
 			mourn.erase(k)
 	if int(now.get("day", -1)) != g.day:
 		now = {}
+	for e: Array in passed.duplicate():   # (feast after feast: the burial was held quietly)
+		if g.day - int(e[0]) > WAIT:
+			passed.erase(e)
 	if now.is_empty() and (forced != "" or f.today.is_empty()):
 		_choose()
 	if now.is_empty():
@@ -124,8 +133,8 @@ func _choose() -> void:
 	else:
 		# whichever has been waiting longest for a day without a feast (so that a wedding does not always go before a cradle)
 		var due := {}
-		if g.day >= int(next["funeral"]) and g.day >= FUNERAL_FROM and g.pop >= FUNERAL_POP:
-			due["funeral"] = int(next["funeral"])
+		if not passed.is_empty():   # the dead do not wait their turn
+			due["funeral"] = -1
 		if g.day >= int(next["wedding"]) and g.pop >= 10:
 			due["wedding"] = int(next["wedding"])
 		if g.day >= int(next["birth"]) and g.pop >= 8:
@@ -135,6 +144,10 @@ func _choose() -> void:
 				kind = k
 	if kind == "":
 		return
+	var dead: Array = []   # whose funeral it is, when it is somebody's
+	if kind == "funeral" and not passed.is_empty() and (c == "" or c == str(passed[0][1])):
+		dead = passed.pop_front()
+		c = str(dead[1])
 	if c == "":
 		var l: Array[String] = []
 		for q: String in D.COMM:
@@ -152,6 +165,8 @@ func _choose() -> void:
 	if hs.is_empty():
 		return
 	var at: Game.Bld = hs[randi() % hs.size()]
+	if not dead.is_empty() and house(str(dead[2])) != null:   # from their own door
+		at = house(str(dead[2]))
 	if kind == "wedding":   # the bride leaves from her own door
 		var pair := g.hayat.promised(c)
 		if not pair.is_empty() and hs.has((pair[1] as Agents.Unit).home):
@@ -172,13 +187,22 @@ func _choose() -> void:
 		"funeral":
 			next[kind] = g.day + randi_range(14, 20)
 			mourn[now["home"]] = g.day
-			g.story.note("funeral", ["c:" + c])
+			if dead.is_empty():
+				g.story.note("funeral", ["c:" + c])
+			else:
+				g.story.note("funeral_of", [str(dead[3]), "c:" + c])
 			if forced == "" and not _hinted and ((c == "melayu" and g.find("kubur") == null) or (c == "cina" and g.find("kubur_cina") == null)):
 				_hinted = true
 				g.toast.emit(L.t("ev_need_grave"), 0)
 	var hb := house(str(now["home"]))
-	g.spot.emit(L.t("ev_" + kind + "_t", [L.t("c_" + c)]), 2 if kind != "funeral" else 0, func() -> Vector3:
+	g.spot.emit(L.t("ev_funeral_of", [g.story.word(str(dead[3]))]) if not dead.is_empty() else L.t("ev_" + kind + "_t", [L.t("c_" + c)]), 2 if kind != "funeral" else 0, func() -> Vector3:
 		return f.scene_at() if not f.acts.is_empty() else (hb.center() if hb != null and g.blds.has(hb) else Vector3.INF))
+
+## Somebody has died (Hayat): their people will lay them to rest on the first morning without a feast.
+func passed_on(u: Agents.Unit, tok: String) -> void:
+	passed.append([g.day, u.comm, key(u.home) if u.home != null else "", tok])
+	if u.home != null:
+		mourn[key(u.home)] = maxi(int(mourn.get(key(u.home), 0)), g.day + 1)
 
 ## One more villager of a community, if there is a bed: the child of `e` (an entry of `births`) has grown up, and
 ## comes into the kampung as the person it was born as, with its name and its parent.
