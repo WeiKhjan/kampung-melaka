@@ -2688,6 +2688,12 @@ func open_settings() -> void:
 	var cr := lbl("Kampung Malaysia v%s · Godot Engine · LXGW WenKai (OFL)" % ProjectSettings.get_setting("application/config/version"), 13, TEAK, true)
 	cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sheet_body.add_child(cr)
+	var pv := lbl(L.t("privacy"), 15, TEAK, true)   # the app stores ask for this link inside the game
+	pv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pv.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pv.custom_minimum_size = Vector2(0, TOUCH)
+	tappable(pv, func() -> void: OS.shell_open(Cloud.HOST + "/privacy/#" + ["zh", "en", "ms"][L.lang]))
+	sheet_body.add_child(pv)
 	# one small line about the device, so that a screenshot of this sheet says what the game is running on
 	var dev := lbl("%s · %s%s" % [RenderingServer.get_video_adapter_name(), L.t("low") if Prefs.low else L.t("high"),
 		(" · pics %d%s" % [thumbs.baked_count(), (" -%d" % thumbs.failed) if thumbs.failed > 0 else ""]) if thumbs != null else ""], 11, Color(TEAK, 0.7), true)

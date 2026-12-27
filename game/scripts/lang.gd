@@ -76,6 +76,7 @@ const T := {
 	"cloud_copied": ["已复制", "Copied", "Disalin"],
 	"cloud_paste": ["粘贴", "Paste", "Tampal"],
 	"cloud_nopaste": ["剪贴板里没有甘榜码", "No kampung code on the clipboard", "Tiada kod kampung pada papan klip"],
+	"privacy": ["隐私政策", "Privacy policy", "Dasar privasi"],
 	"cloud_wait": ["稍等…", "One moment…", "Sebentar…"],
 	"sure": ["确定？", "Sure?", "Pasti?"],
 	"all_n": ["全部 ×%d", "All ×%d", "Semua ×%d"],
