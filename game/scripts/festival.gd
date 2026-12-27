@@ -1009,6 +1009,10 @@ func _local(v: Venue, p: Vector2) -> Vector2:
 	var q := p - v.o - Vector2(v.w, v.d) * 0.5
 	return Vector2(q.x * cos(v.rot) - q.y * sin(v.rot), q.x * sin(v.rot) + q.y * cos(v.rot)) + Vector2(v.w, v.d) * 0.5
 
+## A cup is never put in the hand of someone whose community does not drink: a guest at such a feast claps along instead.
+func fit(u: Agents.Unit, anim: String) -> String:
+	return "clap" if anim.begins_with("tuak") and not D.COMM_INFO[u.comm]["tuak"] else anim
+
 func _part(p: Part, dt: float) -> void:
 	var u := p.u
 	u.at += dt
@@ -1038,7 +1042,7 @@ func _part(p: Part, dt: float) -> void:
 				Chars.set_item(u.node, s, p.items[s])
 			Chars.set_seat(u.node, p.seat)
 		if p.mode == AT:
-			u.anim = p.anim
+			u.anim = fit(u, p.anim)
 			if p.face < 90.0:
 				u.node.rotation.y = lerp_angle(u.node.rotation.y, p.face, minf(1.0, dt * 6.0))
 			if not p.next.is_empty():
@@ -1047,6 +1051,8 @@ func _part(p: Part, dt: float) -> void:
 					p.next_k = (p.next_k + 1) % p.next.size()
 					p.anim = p.next[p.next_k][0]
 					p.next_t = float(p.next[p.next_k][1]) * randf_range(0.8, 1.2)
+	if u.sl != u.lift:   # Agents eases a person up onto a floor in its own tick, which a festival's people are not in
+		u.sl = u.lift if snap_for > 0 else move_toward(u.sl, u.lift, dt * 1.6)
 	if not Agents.HEADLESS and u.node.visible:
 		Chars.pose(u.node, u.anim, u.at if p.own_time or p.mode == GO else p.act.t + p.off if p.act != null else u.at)
 	g.agents._place(u)
