@@ -116,6 +116,7 @@ static func _window(b: MB, x: float, y: float, z: float, w: float, h: float, fac
 	b.box(w + 0.1, 0.022, 0.05, 0, -0.022, 0.022, WD, MB.WOOD)
 	b.box(w + 0.07, 0.022, 0.036, 0, h, 0.018, WD, MB.WOOD)
 	for s: float in [-1.0, 1.0]:
+		_h_card(b, 0.015, h, s * (w * 0.5 - 0.006), 0, 0.013, WD, MB.WOOD)
 		var frame := _h_in(b, s * w * 0.7, 0, 0.02 + w * 0.12, -s * 0.52)
 		b.box(w * 0.46, h, 0.018, 0, 0, 0, leaf, MB.WOOD)
 		# Recessed panels and sunlit rails on the outward face of each shutter.
@@ -3648,11 +3649,14 @@ static func _w_wattle(b: MB, p0: Vector2, p1: Vector2, h := 0.24, col := BAMBOO)
 ## Small wooden river boat pointing along +z, waterline at y = 0.03.
 static func _w_boat(b: MB, col := Color(0.5, 0.34, 0.22), rail := WL, ln := 1.0, wd := 0.34) -> void:
 	var st := []
-	for k in 7:
-		var t := k / 6.0
+	for k in 13:
+		var t := k / 12.0
 		var e := absf(t * 2.0 - 1.0)
 		st.append([(t - 0.5) * 1.35 * ln, wd * 0.5 * pow(maxf(0.0, 1.0 - pow(e, 2.6)), 0.7) + 0.012, -0.05 + 0.08 * e * e, 0.11 + 0.13 * pow(e, 2.5), 0.055 + 0.1 * pow(e, 3.0)])
-	_hull(b, st, [[0.62, col.darkened(0.15)], [1.0, col]], rail, col.darkened(0.3), 0.012)
+	_hull(b, st, [[0.45, col.darkened(0.28)], [0.76, col], [0.86, rail.lightened(0.1)], [1.0, col.darkened(0.1)]], rail, col.darkened(0.3), 0.012)
+	# End posts close the stems where the two gunwales turn up.
+	for side: float in [-1.0, 1.0]:
+		_w_bar(b, Vector3(0, 0.023, side * 0.675 * ln), Vector3(0, 0.263, side * 0.675 * ln), 0.015, rail, 7, 0.019, MB.WOOD, true)
 	for z: float in [-0.26, 0.02, 0.28]:
 		b.box(wd * 0.9, 0.018, 0.07, 0, 0.085, z * ln, rail, MB.WOOD)
 
