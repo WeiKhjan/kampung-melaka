@@ -94,6 +94,8 @@ class Unit:
 	var nm := -1              # which name of their community (Life.NAMES)
 	var hh := 0               # household: people who share a house (room for families later)
 	var led := false          # the player is walking them about (see Walk)
+	var pin := false          # one of the player's favourites (kept in the save)
+	var diary: Array = []     # what they have been doing lately: [[hour of the day, Life.doing key], ...], newest last
 	var gr := 0.0             # seconds left of a greeting...
 	var gm: Unit              # ...and who is being greeted
 	var hail := 0.0           # not before this time does a passer-by get another greeting
@@ -160,6 +162,16 @@ func _ready() -> void:
 
 func has_foe() -> bool:
 	return not foes.is_empty() or not raid.is_empty()
+
+## Where the trouble is: the first attacker, or the beach a boat is making for. Vector3.INF when there is none.
+func foe_at() -> Vector3:
+	for f in foes:
+		if not f.dead and not f.gone:
+			return Vector3(f.pos.x, 0, f.pos.y)
+	if not raid.is_empty():
+		var l: Vector2 = raid["land"]
+		return Vector3(l.x, 0, l.y - 1.5)
+	return Vector3.INF
 
 func clear_all() -> void:
 	for l: Array in [folk, guards, heroes, beasts, foes, clergy, kin]:
@@ -357,6 +369,7 @@ func sync() -> void:
 				var n := g.blds.size()
 				u.work = g.blds[int(was[4])] if int(was[4]) >= 0 and int(was[4]) < n else null
 				u.home = g.blds[int(was[5])] if int(was[5]) >= 0 and int(was[5]) < n else null
+				u.pin = was.size() > 6 and bool(was[6])
 				if u.work != null:
 					u.timer = randf_range(0.0, 1.5)
 			folk.append(u)
@@ -577,7 +590,7 @@ func fresh_name(u: Unit) -> int:
 func to_save() -> Array:
 	var out: Array = []
 	for u in folk:
-		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home)])
+		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home), u.pin])
 	return out
 
 ## People from a save, to be brought back by the next sync. Older saves have none: everyone is then drawn afresh.

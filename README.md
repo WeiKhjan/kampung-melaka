@@ -28,7 +28,9 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **生产链**：稻米、辣椒、鱼肉送到仓库，再送到小食摊做成饭菜；锡矿做成克里斯剑；香料做成药；货物都要靠人挑、靠路送。
 - **一天 12 分钟**，有暂停和 1×/2×/3× 速度；有昼夜、下雨、萤火虫。
 - **节日年历**：一年 30 天、19 个节日。族群自己的节日只有该族群放假、去庙里、在大会堂表演（舞狮、卡瓦第游行、苏马绍舞、雅甲舞、开斋节开门迎客、清明扫墓……），会堂坐满了就在别处摆席；开村日等共同节日全村一起庆祝。还有婚礼、新生儿和葬礼。
-- **跟随与散步**：点一位村民可以跟着看，也可以用摇杆带着他在村里走、打招呼、坐下。
+- **跟随与散步**：点一位村民可以看到他在哪里干活、住哪里、和谁同住、今天做过什么；可以跟着看，收藏起来，也可以用摇杆带着他在村里走、打招呼、坐下。
+- **坐下来慢慢看**：隐藏界面后点 ▶，镜头会自己从一位村民飘到另一位。节日、婚礼、新生儿、葬礼、老虎和海盗出现时，镜头会自己过去（设置里可关闭）；全村入睡后夜晚会快些过去。
+- **缺什么一眼看到**：作坊缺原料停工时，屋顶上会冒出一个气泡，画着缺的东西。
 - **装饰和摆设**：33 种篱笆、花木、街景和地标；建筑可以转向、搬动、升级，外观随等级变化。
 - **和平开局**：一开始没有老虎和海盗；建了瞭望塔或武术场之后它们才会来。设置里可以永久开启和平模式。
 
@@ -42,7 +44,9 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **Production chains:** rice, chilli, fish and meat go to the stores and on to the warung to become meals; tin becomes keris; spice becomes medicine. Everything is carried by people along the roads you lay.
 - **A day lasts 12 minutes,** with pause and 1×/2×/3× speed, day and night, rain and fireflies.
 - **A festival year:** 30 days, 19 festivals. On a community's own festival only that community rests, fills its place of worship and performs at the great hall (lion dance, kavadi procession, sumazau, ngajat, Raya open house, Qingming grave-sweeping …); when the hall is full the rest feast elsewhere. Common days such as Founding Day bring everyone together. There are weddings, births and funerals too.
-- **Follow and walk:** tap a villager to follow them, or walk as them with a joystick, greet people and sit down.
+- **Follow and walk:** tap a villager to see where they work and live, who they live with and what they have done today; follow them, keep them as a favourite, or walk as them with a joystick, greet people and sit down.
+- **Sit back and watch:** hide the interface and tap ▶, and the camera drifts from one villager to the next. It also goes by itself to festivals, weddings, births, funerals, tigers and pirates (a setting turns this off), and the night goes by faster once everyone is asleep.
+- **See what is missing:** a workshop that stops for want of ingredients shows a bubble with the goods it is waiting for.
 - **Decorations:** 33 fences, plants, street pieces and landmarks; buildings can be turned, moved and upgraded, and change their look with each level.
 - **A peaceful start:** no tigers or pirates at first; they come only once a watchtower or silat arena stands. A setting keeps them away for good.
 
@@ -56,7 +60,9 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser ver
 - **Rantaian pengeluaran:** padi, cili, ikan dan daging dihantar ke gudang lalu ke warung untuk dimasak; timah menjadi keris; rempah menjadi ubat. Semuanya dipikul orang melalui jalan yang anda bina.
 - **Sehari 12 minit,** dengan jeda dan kelajuan 1×/2×/3×, siang dan malam, hujan dan kelip-kelip.
 - **Setahun perayaan:** 30 hari, 19 perayaan. Pada perayaan sesuatu kaum, hanya kaum itu bercuti, memenuhi rumah ibadatnya dan membuat persembahan di balai raya (tarian singa, perarakan kavadi, sumazau, ngajat, rumah terbuka Raya, Qingming …); jika balai penuh, yang lain berkenduri di tempat lain. Hari bersama seperti Hari Kampung diraikan semua. Ada juga perkahwinan, kelahiran dan pengebumian.
-- **Ikut dan berjalan:** ketik seorang penduduk untuk mengikutnya, atau berjalan sebagai dia dengan kayu bedik, menyapa orang dan duduk.
+- **Ikut dan berjalan:** ketik seorang penduduk untuk melihat tempat kerja dan rumahnya, dengan siapa dia tinggal dan apa yang dibuatnya hari ini; ikut dia, simpan sebagai kegemaran, atau berjalan sebagai dia dengan kayu bedik, menyapa orang dan duduk.
+- **Duduk dan menonton:** sembunyikan antara muka dan ketik ▶, lalu kamera beralih dari seorang penduduk ke seorang yang lain. Kamera juga pergi sendiri ke perayaan, kenduri kahwin, kelahiran, pengebumian, harimau dan lanun (boleh dimatikan dalam tetapan), dan malam berlalu lebih pantas apabila semua sudah tidur.
+- **Nampak apa yang kurang:** bengkel yang terhenti kerana kehabisan bahan menunjukkan gelembung dengan barang yang ditunggunya.
 - **Hiasan:** 33 pagar, tanaman, hiasan jalan dan mercu tanda; bangunan boleh dipusing, dipindah dan dinaik taraf, dan rupanya berubah mengikut tahap.
 - **Permulaan yang aman:** tiada harimau atau lanun pada mulanya; mereka hanya datang selepas menara kawal atau gelanggang silat dibina. Satu tetapan menjauhkan mereka selama-lamanya.
 

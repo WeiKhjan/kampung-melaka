@@ -154,13 +154,19 @@ const BEAUTY_FUN := 0.15
 const BEAUTY_EACH := 1.0
 const PATH_SPEED := 1.15    # walking speed on a garden path (a road of level 1 gives 1.3)
 
+# ---- the night ----
+const NIGHT_PACE := 5.0     # how many times faster the hours go by while the whole kampung is asleep (Prefs.quick_night)
+
 # ---- peaceful mode ----
 const PEACE_DEFAULT := false # the peaceful setting of a new kampung. Off: it still begins in peace, and tigers and raids start with its first watchtower or silat ground (Game.calm)
 const PEACE_THREAT := 0.5   # how much the guard still counts for people's feeling of safety (share of THREAT)
 # the tasks about tigers and pirates, in a peaceful kampung
 const PEACE_QUESTS := {
+	"q_gel": ["q_gel_p", "build", "taman", 1, {"emas": 30}],
+	"q_train": ["q_train_p", "stat", "orders", 2, {"padi": 60}],
 	"q_tiger": ["q_tiger_p", "stat", "hunts", 40, {"emas": 60}],
 	"q_raid": ["q_raid_p", "stat", "trades", 4, {"emas": 200}],
+	"q_army": ["q_army_p", "seri", "", 60, {"emas": 300}],
 }
 
 # ---- orders: now and then somebody asks for goods ----
@@ -336,6 +342,17 @@ const QUESTS := [
 	["q_happy", "happy", "", 80, {"emas": 400}],
 	["q_harmony5", "faith", "", 5, {"emas": 1500}],
 	["q_fest", "stat", "fests", 8, {"emas": 500}],  # fest
+	# ---- chapter three: a kampung to live in. Nothing to fight and little to build: the years go by. ----
+	["q_wed", "stat", "weddings", 2, {"emas": 200}],
+	["q_orders", "stat", "orders", 10, {"emas": 300}],
+	["q_seri60", "seri", "", 60, {"emas": 300}],
+	["q_pop60", "pop", "", 60, {"emas": 400}],
+	["q_births", "stat", "births", 3, {"emas": 400}],
+	["q_fest16", "stat", "fests", 16, {"emas": 600}],
+	["q_seri120", "seri", "", 120, {"emas": 800}],
+	["q_happy95", "happy", "", 95, {"emas": 800}],
+	["q_pop90", "pop", "", 90, {"emas": 1000}],
+	["q_fest30", "stat", "fests", 30, {"emas": 1500}],
 ]
 
 static func is_decor(id: String) -> bool:
