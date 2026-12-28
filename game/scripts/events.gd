@@ -21,6 +21,7 @@ var mourn := {}               # home "i,j" -> last day of mourning
 var now := {}                 # today's event: {"kind", "comm", "home", "day"}
 var passed: Array = []        # those who have died and are not yet laid to rest: [day, community, home "i,j", name] (Hayat)
 var forced := ""              # --event=<kind>[:<community>]
+var burial: Burial            # the laying to rest that is being watched now (never saved: the grave itself is in `graves`)
 var _happy_day := -9
 var _nodes: Array[Node3D] = []
 var _hinted := false
@@ -67,6 +68,7 @@ func clear() -> void:
 	mourn = {}
 	now = {}
 	passed = []
+	burial = null
 	_happy_day = -9
 	_stones()
 
@@ -88,13 +90,22 @@ func mourns(u: Agents.Unit) -> bool:
 	return int(mourn.get(key(u.home), -1)) >= g.day and not now.is_empty() and now.get("comm", "") == u.comm
 
 func tick(dt: float) -> void:
+	if burial != null and not burial.on():   # laid to rest, or the rite was ended: the finished grave, at once
+		burial = null
+		_t = 0.0
 	_t -= dt
 	if _t > 0.0:
 		return
 	_t = 5.0
-	for k in _nodes.size():   # a house built over an old grave: the stone gives way
+	_show()
+
+## Which graves are to be seen: not one that a house was built over (the stone gives way), and not yet the one that
+## is being closed before the eyes of the family (Burial).
+func _show() -> void:
+	for k in mini(_nodes.size(), graves.size()):
 		var e: Array = graves[k]
-		_nodes[k].visible = not g.is_solid(Vector2i(floori(e[1]), floori(e[2])))
+		if is_instance_valid(_nodes[k]):
+			_nodes[k].visible = not g.is_solid(Vector2i(floori(e[1]), floori(e[2]))) and not (burial != null and burial.hides(e))
 
 ## Called at dawn, after the feasts of the day are known.
 func new_day() -> void:
@@ -431,54 +442,120 @@ func rite() -> Festival.Act:
 	var things: Array = []
 	var cb := Callable()
 	var kind := ""   # what is scattered here, by whoever wears "strew"
-	match c:
-		"melayu":   # the talkin read at the head; water poured along the grave from a kendi, and petals scattered on it
-			kind = "petals"
-			l = [m.call(1.5, 0.95, 0.0, "doa", {"who": "@imam"}), m.call(1.05, 1.5, FestActs.RIGHT, "grave_tend", {"own": true}), m.call(1.95, 1.4, FestActs.LEFT, "grave_pray", {"off": 1.5}), m.call(1.3, 2.05, FestActs.BACK, "doa", {"own": true, "fem": 1}),
-				m.call(1.78, 1.86, FestActs.BACK - 0.5, "strew", {"own": true, "fem": 1})]
-		"cina":   # red candles and joss sticks lit at the foot of the grave, tea and oranges, paper money burnt and scattered
-			kind = "joss"
-			things = [[ModelsFest.mesh("offer_qingming"), 1.5, 1.98, 0.0], [ModelsRite.mesh("candles"), 1.5, 1.74, 0.0]]
-			l = [m.call(1.1, 2.2, FestActs.BACK, "incense", {}), m.call(1.6, 2.35, FestActs.BACK, "bow_low", {"own": true}), m.call(2.2, 2.1, FestActs.BACK, "paper_burn", {}), m.call(0.9, 1.5, FestActs.RIGHT, "doa", {"who": "@tokong_sami", "own": true}),
-				m.call(2.05, 1.45, FestActs.LEFT, "strew", {"own": true, "fem": 0})]
-		"india" when not _by_water(at):   # at the cremation ground: a lamp is lit in its niche, flowers and rice laid before it
-			kind = "bunga"
-			things = [[ModelsStage.mesh("leaf_lamp"), 1.3, 1.9, 0.0, 0.0], [ModelsStage.mesh("leaf_lamp"), 1.7, 1.9, 0.0, 0.0], [ModelsRite.mesh("offer_india"), 1.5, 1.68, 0.0, 0.0]]
-			l = [m.call(1.5, 0.95, 0.0, "doa", {"who": "@sami", "own": true}), m.call(1.5, 2.15, FestActs.BACK, "offer", {"own": true}), m.call(1.0, 2.25, FestActs.BACK, "mourn", {"own": true, "fem": 1}), m.call(2.0, 2.25, FestActs.BACK, "doa", {"own": true}),
-				m.call(2.0, 1.5, FestActs.LEFT, "strew", {"own": true, "fem": 1})]
-		"india":   # at the river: flowers and little lamps go out with the water
-			kind = "bunga"
-			l = [m.call(1.2, 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(1.75, 1.6, 0.0, "strew", {"own": true}), m.call(2.1, 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(0.85, 1.3, 0.0, "doa", {"own": true})]
-			var lamps: Array = []
-			for k in 5:
-				lamps.append([ModelsStage.mesh("leaf_lamp"), 1.0 + k * 0.28, 2.3, 0.0, 0.0])
-			things = lamps
-			cb = func(a: Festival.Act, _dt: float) -> void:
-				for k in mini(5, a.props.size()):
-					var p := v.at(0.7 + k * 0.38 + sin(a.t * 0.2 + k) * 0.15, 2.35 + minf(1.9, a.t * 0.03) + 0.2 * sin(k * 2.0))
-					a.props[k].position = Vector3(p.x, Terrain.WATER_Y + 0.02 + sin(a.t * 1.6 + k) * 0.006, p.y)
-		_:   # Kadazan and Iban: the chant and the slow gong; food and rice wine, or what the dead is given to take along, laid down
-			things = [[ModelsRite.mesh("offer_kadazan" if c == "kadazan" else "baya"), 1.5, 1.86, 0.0, 0.0]]
-			l = [m.call(1.5, 2.3, FestActs.BACK, "chant", {"who": CLERGY[c]}), m.call(0.9, 1.6, FestActs.RIGHT, "gong_beat", {"fem": 0}), m.call(2.1, 1.8, FestActs.LEFT, "mourn", {"own": true, "fem": 1}), m.call(1.05, 2.2, FestActs.BACK, "doa", {"own": true})]
+	var water := c == "india" and _by_water(at)
+	# Everybody stands on the side of the grave away from the camera and looks towards it, so that the grave itself
+	# is seen (CamRig.DIR: the view always comes from the same corner). Places, from the middle of the grave, in its
+	# own frame: "A" at its long side and "B" at its far end are the two men who dig, lower and fill (Burial), "kin"
+	# lets earth fall, "cl" leads the prayers, "f1" and "f2" are of the family; the others stand behind them.
+	var cam := f._local(v, at + Vector2(CamRig.DIR.x, CamRig.DIR.z)) - Vector2(1.5, 1.5)
+	var side := Vector2(1.0 if cam.x >= 0.0 else -1.0, 1.0 if cam.y >= 0.0 else -1.0)
+	var spots := {"A": Vector2(-0.45, 0.0), "B": Vector2(0.3, 0.6), "kin": Vector2(-0.38, 0.78), "cl": Vector2(-0.04, 1.1), "f1": Vector2(0.48, 1.06), "f2": Vector2(-0.52, 1.22)}
+	var roles: Array = []
+	# beyond the far end of the grave if there is room (0), else beyond its far side (1); only where forest or walls
+	# leave neither do they stand at the near end, to one side of it (2)
+	var way := 2
+	for k in [1, 0]:
+		var room := 0
+		for q0: Vector2 in spots.values():
+			room += int(f.free_at(v.at(1.5 + _burial_spot(q0, side, k).x, 1.5 + _burial_spot(q0, side, k).y)))
+		if room >= 5:
+			way = k
+	var put := func(slot: String, anim: String, more := {}) -> Dictionary:
+		var q := _burial_spot(spots[slot], side, way)
+		if way != 1 and not f.free_at(v.at(1.5 + q.x, 1.5 + q.y)):   # the wall of the graveyard: closer in
+			q.x = signf(q.x) * minf(absf(q.x), 0.45)
+		if slot in ["A", "B", "kin"]:
+			roles.append([1.5 + q.x, 1.5 + q.y, "L" if slot == "A" else "R" if slot == "B" else "kin"])
+		return m.call(1.5 + q.x, 1.5 + q.y, atan2(-q.x, -q.y), anim, more)
+	# at the water they stand along the bank to one side, so that the camera sees where the ashes are given to it
+	var wx := func(x: float, z: float) -> float:
+		var nx := 1.5 - side.x * (0.4 + (x - 0.55) * 0.6)
+		return nx if f.free_at(v.at(nx, z)) else x
+	var wet := 0.8   # how far in front of the place the water begins
+	if water:
+		kind = "bunga"
+		for k in range(3, 30):
+			var p := v.at(1.5, 1.5 + k * 0.1)
+			if g.terrain.water_dist(p.x, p.y) < -0.08:
+				wet = k * 0.1
+				break
+		var gx := 1.75   # the one who gives the ashes to the water: at its edge, wherever there is room to stand
+		var gz := 1.6
+		for q: Vector2 in [Vector2(-0.42 * side.x, 0.3), Vector2(0.42 * side.x, 0.3), Vector2(-0.42 * side.x, 0.55), Vector2(0.42 * side.x, 0.55), Vector2(0.0, 0.5), Vector2(-0.8 * side.x, 0.3)]:
+			if f.free_at(v.at(1.5 + q.x, 1.5 + wet - q.y)) and g.terrain.water_dist(v.at(1.5 + q.x, 1.5 + wet - q.y).x, v.at(1.5 + q.x, 1.5 + wet - q.y).y) > 0.05:
+				gx = 1.5 + q.x
+				gz = 1.5 + wet - q.y
+				break
+		l = [m.call(wx.call(1.2, 1.55), 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(gx, gz, atan2(1.5 - gx, 1.5 + wet - gz), "strew", {"own": true}), m.call(wx.call(2.1, 1.35), 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(wx.call(0.85, 1.3), 1.3, 0.0, "doa", {"own": true})]
+		roles = [[gx, gz, "give"]]
+		var lamps: Array = []
+		for k in 5:
+			lamps.append([ModelsStage.mesh("leaf_lamp"), 1.0 + k * 0.28, 2.3, 0.0, 0.0])
+		things = lamps
+		cb = func(a: Festival.Act, _dt: float) -> void:
+			for k in mini(5, a.props.size()):
+				var p := v.at(0.7 + k * 0.38 + sin(a.t * 0.2 + k) * 0.15, 2.35 + minf(1.9, a.t * 0.03) + 0.2 * sin(k * 2.0))
+				a.props[k].position = Vector3(p.x, Terrain.WATER_Y + 0.02 + sin(a.t * 1.6 + k) * 0.006, p.y)
+	else:
+		match c:
+			"melayu":   # the talkin read; water poured along the grave from a kendi, and petals scattered on it
+				kind = "petals"
+				l = [put.call("cl", "doa", {"who": "@imam"}), put.call("A", "grave_tend", {"own": true, "fem": 0}), put.call("B", "grave_pray", {"off": 1.5, "fem": 0}), put.call("kin", "doa", {"own": true, "fem": 0}),
+					put.call("f1", "strew", {"own": true, "fem": 1}), put.call("f2", "doa", {"own": true, "fem": 1})]
+			"cina":   # red candles and joss sticks lit at the foot of the grave, tea and oranges, paper money burnt and scattered
+				kind = "joss"
+				things = [[ModelsFest.mesh("offer_qingming"), 1.5, 1.98, 0.0], [ModelsRite.mesh("candles"), 1.5, 1.74, 0.0]]
+				l = [put.call("cl", "doa", {"who": "@tokong_sami", "own": true}), put.call("A", "mourn", {"fem": 0}), put.call("B", "strew", {"own": true, "fem": 0}), put.call("kin", "bow_low", {"own": true}),
+					put.call("f1", "incense"), put.call("f2", "paper_burn")]
+			"india":   # at the cremation ground: a lamp is lit in its niche, flowers and rice laid before it
+				kind = "bunga"
+				things = [[ModelsStage.mesh("leaf_lamp"), 1.3, 1.9, 0.0, 0.0], [ModelsStage.mesh("leaf_lamp"), 1.7, 1.9, 0.0, 0.0], [ModelsRite.mesh("offer_india"), 1.5, 1.68, 0.0, 0.0]]
+				l = [put.call("cl", "doa", {"who": "@sami", "own": true}), put.call("A", "doa", {"fem": 0}), put.call("B", "doa", {"fem": 0}), put.call("kin", "offer", {"own": true}),
+					put.call("f1", "strew", {"own": true, "fem": 1}), put.call("f2", "mourn", {"own": true, "fem": 1})]
+			_:   # Kadazan and Iban: the chant and the slow gong; food and rice wine, or what the dead is given to take along, laid down
+				things = [[ModelsRite.mesh("offer_kadazan" if c == "kadazan" else "baya"), 1.5, 1.86, 0.0, 0.0]]
+				l = [put.call("cl", "chant", {"who": CLERGY[c]}), put.call("A", "doa", {"fem": 0}), put.call("B", "doa", {"fem": 0}), put.call("kin", "doa", {"own": true}),
+					put.call("f1", "gong_beat", {"fem": 0}), put.call("f2", "mourn", {"own": true, "fem": 1})]
 	for k in 7:
 		var x := 0.55 + (k % 4) * 0.6 + (0.3 if k > 3 else 0.0)
-		var z := 2.75 + (k / 4) * 0.45
-		var water := c == "india" and _by_water(at)
+		var z := 0.75 - (k / 4) * 0.42
+		var turn_k := 0.0
 		if water:
-			z = 0.75 - (k / 4) * 0.42
+			x = wx.call(x, z)
+		else:   # two rows behind the family
+			var q := _burial_spot(Vector2(-0.66 + (k % 4) * 0.44 + (0.22 if k > 3 else 0.0), 1.62 + (k / 4) * 0.4), side, way)
+			x = 1.5 + q.x
+			z = 1.5 + q.y
+			turn_k = atan2(-q.x, -q.y)
 		if f.free_at(v.at(x, z)):
-			l.append(m.call(x, z, FestActs.BACK if not water else 0.0, "mourn" if k % 3 == 0 else "idle", {"who": ["own", "guest"][k % 2], "own": true}))
+			l.append(m.call(x, z, turn_k, "mourn" if k % 3 == 0 else "idle", {"who": ["own", "guest"][k % 2], "own": true}))
 	var a := FestActs.scene(f, v, [c], l, things)
 	a.mid = Vector3(at.x, 0, at.y)
-	a.tick_cb = cb
-	if kind != "":
-		a.tick_cb = func(x: Festival.Act, dt: float) -> void:
+	if water:   # (the view takes in the water's edge)
+		a.mid = Vector3(v.at(1.5, 1.5 + wet * 0.6).x, 0, v.at(1.5, 1.5 + wet * 0.6).y)
+	# seen once: the first time the rite of this grave begins. A game opened again in the middle finds the grave closed.
+	var bur: Burial = Burial.begin(self, a, graves[-1], water, roles, side, wet) if dug.is_empty() else null
+	if bur != null:
+		burial = bur
+		_show()
+	a.tick_cb = func(x: Festival.Act, dt: float) -> void:
+		if bur != null:
+			bur.tick(dt)
+		if kind != "" and (bur == null or bur.over()):   # nothing is scattered before the grave is closed
 			f.strew.lead(x, dt, kind, at)
-			if cb.is_valid():
-				cb.call(x, dt)
+		if cb.is_valid():
+			cb.call(x, dt)
 	if c == "cina":
 		_candle_light(a, v.at(1.5, 1.74))
 	return a
+
+## A place at a burial, given as (to the side, away from the camera), in the frame of the grave. `side`: where the
+## camera is. way 0: away along the grave, 1: away across it, 2: at the end the camera is at, to one side of it.
+static func _burial_spot(q: Vector2, side: Vector2, way: int) -> Vector2:
+	match way:
+		0: return Vector2(q.x * side.x, -q.y * side.y)
+		1: return Vector2(-q.y * side.x, q.x * side.y)
+	return Vector2((q.x - 0.75 if q.y > 0.0 else q.x) * side.x, q.y * side.y)   # (to one side, out of the line of sight)
 
 ## The small light of candles before a grave.
 func _candle_light(a: Festival.Act, at: Vector2) -> void:

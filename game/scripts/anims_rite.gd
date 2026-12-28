@@ -16,6 +16,7 @@ static func install() -> void:
 	_done = true
 	Anim.ready()
 	AnimsStage.install()
+	AnimsBurial.install()
 	for id: String in ["paper_pinch", "bunga_pinch"]:
 		Anim.register_item(id, ModelsRite.mesh.bind(id), "r")
 	Anim.register_item("bunga_basket", ModelsRite.mesh.bind("bunga_basket"), "l")
