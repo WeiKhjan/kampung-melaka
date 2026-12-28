@@ -64,16 +64,19 @@ func _see_btn(to: Container) -> void:
 		var p := ks.scene_at()
 		if is_instance_valid(ui._card_dim):
 			ui._card_dim.queue_free()
-		ui.go_see(p), 1, Kisah.ui("see"), 22)
+		ui.go_see(p, 6.5, ks.scene_at), 1, Kisah.ui("see"), 22)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	to.add_child(b)
 
 ## The page that waits: the open chapter with its question, or the last page.
 func open() -> void:
 	ways.clear()
-	if ks.ph == "end":
-		ks.read = true
+	if ks.ph == "end":   # read once the player has closed it (not when the screen turns under it)
 		ui.show_card(ks.head(Kisah.N - 1), ks.last_page(), Kisah.ui("kept", [ks.end_day]))
+		ui.card_page = ["open"]
+		ui._card_dim.set_meta("done", func() -> void:
+			ks.read = true
+			layout())
 		layout()
 		return
 	if ks.ph != "open":
@@ -81,11 +84,12 @@ func open() -> void:
 	var c := ks.ch
 	ks.read = true
 	ui.show_card(ks.head(c), ks.page(c))
+	ui.card_page = ["open"]
 	var v := ui._card_box
 	var dim := ui._card_dim
 	var f := _faces(c)
 	v.add_child(f)
-	v.move_child(f, 1)
+	v.move_child(f, 0)
 	v.add_child(ui.lbl(ks.ask(c), 19, UI.MAROON, true))
 	for w in 2:
 		var way := w
@@ -106,9 +110,10 @@ func told(c: int) -> void:
 		return
 	var st := ks.status()
 	ui.show_card(ks.head(c), ks.after(c), str(st[1]) if ks.ph != "end" else "")
+	ui.card_page = ["told", c]
 	var f := _faces(c)
 	ui._card_box.add_child(f)
-	ui._card_box.move_child(f, 1)
+	ui._card_box.move_child(f, 0)
 	_see_btn(ui._card_box)
 	layout()
 
@@ -120,6 +125,14 @@ func reread(c: int) -> void:
 	if c == Kisah.N - 1 and ks.ph == "end":
 		body = "%s\n\n%s" % [ks.fill(Kisah.tx(Kisah.CH[c]["open"]), ks.names_of(c)), ks.last_page()]
 	ui.show_card(ks.head(c), body, Kisah.ui("chose", [ks.way_label(c, int(ks.picks[c]))]))
+	ui.card_page = ["reread", c]
+
+## The page that was open when the screen turned (UI._reflow): there again.
+func again(page: Array) -> void:
+	match str(page[0]):
+		"open": open()
+		"told": told(int(page[1]))
+		"reread": reread(int(page[1]))
 
 ## At the head of the chronicle: the story now, what comes next, and the chapters told so far.
 func book_panel(list: Container) -> void:

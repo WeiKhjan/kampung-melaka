@@ -83,6 +83,7 @@ static func install() -> void:
 	Anim.register("fireworks_watch", {"fn": _fireworks_watch, "len": 3.0, "face": "surprise", "variants": 5})
 	# games
 	Anim.register("kite", {"fn": _kite, "len": 9.0, "items": {"l": "reel", "prop": "wau_fly", "prop2": "line"}, "face": "happy"})
+	Anim.register("kite_led", {"fn": _kite_led, "len": 9.0, "items": {"l": "reel"}, "face": "happy"})
 	Anim.register("gasing", {"fn": _gasing, "len": 11.0, "items": {"prop": "gasing_top", "prop2": "cord"}, "face": "focus"})
 	Anim.register("congkak", {"fn": _congkak, "len": 12.0, "seated": true, "items": {"prop": "congkak"}, "face": "happy"})
 	Anim.register("congkak_b", {"fn": _congkak_b, "len": 12.0, "seated": true, "face": "happy"})
@@ -2229,6 +2230,25 @@ static func _kite(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	_line_to(p, J.PROP2_P, h + Vector3(0, 0.004, 0.014), sky + Vector3(0, -0.02, -0.03))
 	p[J.EXPR].x = 5.0 if tug > 0.2 or out > 0.4 else 1.0
 	p[J.FACE] = Vector3(0, 0.2 + tug * 0.5, 0.3 + tug * 0.4)
+
+## The kite flown by the player's own thumb (PlayWau), which draws kite, line and tail itself: the figure holds the line and
+## looks after it. The cue: y how high the kite is (0..1), z how hard it pulls (0..1).
+static func _kite_led(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var up := r.cue.y
+	var tug := r.cue.z
+	var b := sin(t * 1.4)
+	_toes(p, 0.2, 0.12)
+	p[J.HIPS] = Vector3(b * 0.004, -0.006 - tug * 0.008, -tug * 0.014)
+	p[J.FOOT_R] = Vector3(-0.006, 0, -0.02 - tug * 0.02)
+	p[J.FOOT_L] = Vector3(0.004, 0, 0.012)
+	p[J.CHEST] = Vector3(-0.07 - up * 0.08 - tug * 0.08, b * 0.04, 0)
+	p[J.HEAD] = Vector3(-0.2 - up * 0.2 + tug * 0.04, b * 0.06, 0)
+	var h := Vector3(-0.05, 0.34 + up * 0.03, 0.18).lerp(Vector3(-0.09, 0.3, 0.1), tug)
+	Anim.hand(p, R, h, ROOT, 0.4)
+	Anim.hand(p, L, Vector3(0.05, 0.225, 0.13), ROOT, 0.45)
+	p[J.ITEM_L] = Vector3(0, 0.2, 0)
+	p[J.EXPR].x = 5.0 if tug > 0.6 else 1.0
+	p[J.FACE] = Vector3(0, 0.2 + tug * 0.4, 0.3 + tug * 0.3)
 
 ## Gasing: the cord wound tight, an overarm throw, down on the heels to watch it hum, then scooped up on a wooden paddle.
 static func _gasing(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:

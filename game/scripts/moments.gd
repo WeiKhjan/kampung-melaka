@@ -2,7 +2,8 @@ class_name Moments
 extends RefCounted
 ## Things to watch, and the time to watch them in. Four small jobs, none of which changes what the kampung makes or eats:
 ##   * the camera goes by itself to what is special: a feast's scenes, a wedding, a birth, a funeral, a tiger, pirates
-##     (Prefs.auto_cam). It waits while the player is busy with something, and gives up if they stay busy;
+##     (Prefs.auto_cam). It waits while the player is busy with something, and gives up if they stay busy. How near it
+##     comes, and how it stays with the people there, is EventCam's affair;
 ##   * sitting back: with the interface hidden, the camera drifts from one villager to the next, to whoever is doing
 ##     the most interesting thing just now (see `score`), and names them in a line at the bottom;
 ##   * the hours in which the whole kampung is asleep go by D.NIGHT_PACE times faster (Prefs.quick_night);
@@ -11,9 +12,9 @@ extends RefCounted
 
 const QUIET := 2.5          # seconds after the player's last touch of the map before the camera moves by itself
 const WAIT := 20.0          # how long a scene waits for that before it is let go
-const EVENT_ZOOM := 6.5     # how close the camera goes to a scene...
-const DRAMA_ZOOM := 7.2     # ...and to a fire or a flood, with the whole kampung in the picture
-const FOE_ZOOM := 9.0       # ...and to trouble (room to see where it is heading)
+const EVENT_ZOOM := 6.5     # how close the camera goes to a scene where nobody is yet (once they are: EventCam)...
+const DRAMA_ZOOM := 7.2     # ...and to a fire or a flood
+const FOE_ZOOM := 9.0       # ...and to trouble that is still on its way
 const TOUR_STAY := [14.0, 22.0]   # seconds with one villager when sitting back
 const TOUR_ZOOM := 5.0
 const DIARY := 6            # entries kept
@@ -27,6 +28,7 @@ var a: Agents
 var rig: CamRig
 var ui: UI
 var walk: Walk
+var eye: EventCam           # the camera beside the people of a scene
 var touring := false
 var pace := 1.0             # how fast the night is going by just now (1 = as always)
 var went := 0               # how often the camera has gone somewhere by itself (review)
@@ -47,6 +49,7 @@ func setup(m: Node) -> void:
 	rig = m.rig
 	ui = m.ui
 	walk = m.walk
+	eye = EventCam.new(m)
 	rig.dragged.connect(func() -> void:
 		_touch = 0.0
 		ui.letterbox_off())
@@ -66,6 +69,7 @@ func tick(dt: float) -> void:
 	if not main.playing or ui.title != null:
 		_set_pace(1.0)
 		_todo = []
+		eye.let_go()
 		if touring:
 			stop_tour()
 		return
@@ -76,6 +80,7 @@ func tick(dt: float) -> void:
 		_write()
 	_scenes()
 	_go(dt)
+	eye.tick(dt)
 	if touring:
 		_tour(dt)
 
@@ -118,13 +123,13 @@ func _go(dt: float) -> void:
 		return
 	if touring or busy() or float(_todo[2]) < 0.6:   # (a breath, so that the scene has taken its place)
 		return
-	var p: Vector3 = (_todo[0] as Callable).call()
+	var where: Callable = _todo[0]
 	var z := float(_todo[1])
 	_todo = []
-	if p == Vector3.INF:
+	if where.call() == Vector3.INF:
 		return
 	went += 1
-	rig.glide(p, z)
+	eye.go(where, z)
 
 # ---------- sitting back ----------
 
@@ -132,6 +137,8 @@ func start_tour() -> void:
 	if touring:
 		return
 	touring = true
+	if walk.mode == "walk":   # whoever was walked goes their own way again, a game in hand is put away
+		walk.leave()
 	_stay = 0.0
 	_tour_at = Callable()
 	walk.zoom_to = TOUR_ZOOM

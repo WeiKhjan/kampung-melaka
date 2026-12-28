@@ -391,4 +391,4 @@ func _touched(ev: InputEvent) -> void:
 		_going = 0.0
 		if cur.where.is_valid():
 			cur.to = cur.text.length()
-			ui.go_see(cur.where.call())
+			ui.go_see(cur.where.call(), 6.5, cur.where)

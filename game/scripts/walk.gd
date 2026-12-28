@@ -70,6 +70,8 @@ var _deed_b: Game.Bld        # ...and where
 var _deed_to: Array = []     # the place for it: [where, height, facing, seat]
 var _crew: Agents.Unit       # the one of the building we are going over to, for a talk
 var _errand_here := false    # it is the errand's business, not a deed of the building
+var real := 0.016            # this frame in the player's own seconds, whatever the speed of the game
+var play: Play               # the deed in hand is one played with one's own hands (the kite, the congkak board)
 const PLACE_NEAR := 0.75     # how near the edge of a building counts as being there
 const DEED_WALK := 7.0       # seconds after which whoever has not got to the place for a deed does it where they stand
 var err_box: PanelContainer  # what the errand in hand asks for next
@@ -150,6 +152,8 @@ func open(u: Agents.Unit) -> void:
 	_key = ""
 
 func follow() -> void:
+	if mode == "walk":   # (sitting back while walking one of them: they are let go of first, a game in hand is put away)
+		leave()
 	mode = "follow"
 	_glide = true
 	_tour_progress = 0.0
@@ -240,6 +244,38 @@ func close() -> void:
 func busy() -> bool:
 	return mode == "walk"
 
+## Whoever was walked is no longer there (left the kampung, taken away): what was in hand goes with them,
+## a game above all, whose board would otherwise stay on the screen.
+func _put_away() -> void:
+	if play != null:
+		play.stop()
+		play = null
+	_deed = {}
+	_crew = null
+	_deed_b = null
+	_deed_to = []
+	_errand_here = false
+	_job = null
+	_seat = []
+	act = ""
+	act_t = 0.0
+	_acts_key = "-"
+
+## One step back, as Escape and the Back button of a phone ask for: what is said is put away, a game in hand
+## ends (with its kind word), then the villager is let go of, then the card closes. False: nothing was open.
+func back() -> bool:
+	if mode == "" or ui.title != null:
+		return false
+	if meet.on():
+		meet.shut()
+	elif mode == "walk" and play != null and who != null:
+		_do("done")
+	elif mode == "walk":
+		leave()
+	else:
+		close()
+	return true
+
 # ---------- every frame ----------
 
 func _process(dt_: float) -> void:
@@ -247,7 +283,9 @@ func _process(dt_: float) -> void:
 	var dt := dt_ / Engine.time_scale if Engine.time_scale > 0.0 else 0.016
 	if dt > 0.1:
 		dt = 0.1
+	real = dt
 	if who != null and (who.gone or not is_instance_valid(who.node)):
+		_put_away()
 		who = null
 		if mode != "":
 			close()
@@ -616,40 +654,29 @@ func _duck(dt: float) -> void:
 		_see_r = 0.0
 	if on:
 		_see_p = who.node.global_position + Vector3(0, 0.3, 0)
-		RenderingServer.global_shader_parameter_set("see_dir", rig.dir())
-	if on or _see_was > 0.0:
-		RenderingServer.global_shader_parameter_set("see_at", Vector4(_see_p.x, _see_p.y, _see_p.z, _see_r))
-	_see_was = _see_r
+	sight.frame(dt, rig, on, _see_p, [[who.pos, who.sl]] if on else [], reach, _see_r)   # (from here on it may be an event's: EventCam)
 	_down_t -= dt
-	if _down_t <= 0.0 and (on or _see_r == 0.0):
-		_down_t = 0.12
+	if _down_t <= 0.0 and (sight.on or sight.r == 0.0):
+		_down_t = 0.12 if not sight.event else 0.25
 		for b: Game.Bld in _down:
 			_down[b] = false
-		if on:
+		if sight.on:
 			var d := rig.dir()
 			var flat := Vector2(d.x, d.z)
 			var rise := d.y / flat.length()
 			var dir := flat.normalized()
-			var side := Vector2(-dir.y, dir.x)
-			var p0 := who.pos
-			var y0 := who.sl
+			var mid := Vector2(sight.at.x, sight.at.z)
 			for b in g.blds:
-				if b.id in ["jalan", "sawah", "pelita"] or b.mesh == null or b.mesh.mesh == null:
+				if b.id in ["jalan", "sawah", "pelita"] or b.mesh == null or b.mesh.mesh == null or b == sight.keep:
 					continue
 				var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
-				if c.distance_squared_to(p0) > 64.0:
+				if c.distance_to(mid) > 8.0 + sight.wide:
 					continue
 				var bx := b.mesh.mesh.get_aabb()   # eaves and palm fronds reach out over the neighbours
 				var out := maxf(maxf(-bx.position.x, bx.end.x - b.w()), maxf(-bx.position.z, bx.end.z - b.d())) if absf(sin(b.rot)) < 0.1 else 0.3
 				var r := Rect2(b.i, b.j, b.w(), b.d()).grow(clampf(out, 0.0, 1.5))
-				if r.grow(reach).has_point(p0):
-					_down[b] = true
-					continue
-				var top := bx.end.y
-				for q in 5:
-					var from := p0 + side * (q - 2) * 0.5 * (reach + 0.2)
-					var s := _enter(r, from, dir)
-					if s >= 0.0 and y0 + s * rise < top + reach:
+				for e: Array in sight.eyes:
+					if _hides(r, bx.end.y, e[0], e[1], dir, rise, sight.reach):
 						_down[b] = true
 						break
 		for b: Game.Bld in _down.keys():
@@ -662,9 +689,20 @@ func _duck(dt: float) -> void:
 				_down.erase(b)
 	_part_trees(dt)
 
+## Does a building on this plot, so tall, stand before somebody at p0?
+static func _hides(r: Rect2, top: float, p0: Vector2, y0: float, dir: Vector2, rise: float, reach: float) -> bool:
+	if r.grow(reach).has_point(p0):
+		return true
+	var side := Vector2(-dir.y, dir.x)
+	for q in 5:
+		var s := _enter(r, p0 + side * (q - 2) * 0.5 * (reach + 0.2), dir)
+		if s >= 0.0 and y0 + s * rise < top + reach:
+			return true
+	return false
+
 var _see_r := 0.0
-var _see_was := 0.0
 var _see_p := Vector3.ZERO
+var sight := Sight.new()     # the window itself, shared with the camera at an event
 
 ## Puts the windowed materials on a building (or takes them off again). Asked again at every look, since an upgrade brings a new mesh.
 func _wear(b: Game.Bld, yes: bool) -> void:
@@ -693,8 +731,8 @@ func _part_trees(dt: float) -> void:
 	if _trees_t > 0.0:
 		return
 	_trees_t = 0.2
-	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0
-	if not on and (not _trees_on or _see_r > 0.0):   # (the window closes before the woods change back)
+	var on := sight.on
+	if not on and (not _trees_on or sight.r > 0.0):   # (the window closes before the woods change back)
 		return
 	_trees_on = on
 	var want := {}
@@ -704,9 +742,11 @@ func _part_trees(dt: float) -> void:
 		var rise := d.y / flat.length()
 		var dir := flat.normalized()
 		var side := Vector2(-dir.y, dir.x)
-		var c := a._tile(who.pos)
-		for j in range(maxi(c.y - 3, 0), mini(c.y + 9, Terrain.N)):
-			for i in range(maxi(c.x - 3, 0), mini(c.x + 9, Terrain.N)):
+		var mid := Vector2(sight.at.x, sight.at.z)
+		var c := a._tile(mid)
+		var more := ceili(sight.wide)
+		for j in range(maxi(c.y - 3 - more, 0), mini(c.y + 9 + more, Terrain.N)):
+			for i in range(maxi(c.x - 3 - more, 0), mini(c.x + 9 + more, Terrain.N)):
 				var key := j * Terrain.N + i
 				if not g.terrain.tufts.has(key) or not _grown(i, j):
 					continue
@@ -719,9 +759,9 @@ func _part_trees(dt: float) -> void:
 					var sc := xf.basis.get_scale()
 					var h := bx.end.y * sc.y + xf.origin.y
 					var r := maxf(bx.size.x, bx.size.z) * 0.6 * sc.x
-					var v := Vector2(xf.origin.x, xf.origin.z) - who.pos
+					var v := Vector2(xf.origin.x, xf.origin.z) - mid
 					var s := v.dot(dir)
-					if h > 0.4 and s > -r and absf(v.dot(side)) < r + 1.4 and (s - r) * rise < h + 0.6:
+					if h > 0.4 and s > -r and absf(v.dot(side)) < r + 1.4 + sight.wide and (s - r - sight.wide) * rise < h + 0.6:
 						want[mm] = true
 	g.terrain.open_woods(want)
 
@@ -797,7 +837,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	var v := _joy_v
 	var way := Vector2(v.x + v.y, v.y - v.x) * 0.70711   # right on the screen is (+x, -z), down is (+x, +z)
 	if act != "":
-		if way.length() > 0.35 and act_t > 0.5:
+		if way.length() > 0.35 and act_t > 0.5 and play == null:   # (a game in hand is not walked away from by a slip of the thumb)
 			_rise()
 		else:
 			if boat.on:
@@ -981,6 +1021,9 @@ func _rise() -> void:
 		u.hold = ""
 		u.face = Vector2.ZERO
 		y = u.lift
+	if play != null:
+		play.stop()
+		play = null
 	if not _deed.is_empty():
 		_deed = {}
 		_crew = null
@@ -1157,20 +1200,31 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 				u.tipsy = maxi(u.tipsy, u.cups)
 		if _deed.has("sound"):
 			main.sfx.play_at(_deed["sound"], u.node.position, 0.7)
+		if _deed.has("play") and play == null:   # one that is played, not watched
+			play = Play.make(_deed["play"])
+			play.begin(self, b)
+			_acts_key = "-"
 	var to := Vector2(b.center().x, b.center().z) - u.pos
 	if not _deed_to.is_empty():
 		to = _deed_to[2]
+	if play != null:   # on the player's own time: the same at any speed of the game, and while it is paused
+		var own := dt / Engine.time_scale if Engine.time_scale > 0.0 else real
+		act_t += own - dt
+		play.step(u, own)
+		if play.facing != Vector2.ZERO:
+			to = play.facing
 	if to.length() > 0.05:
 		a._face(u, to, dt)
 	u.seat = _deed.get("seat", _deed_to[3] if not _deed_to.is_empty() else "")
 	u.anim = _deed["anim"]
-	if act_t >= float(_deed.get("secs", 8.0)):
+	if act_t >= float(_deed.get("secs", 8.0)) or (play != null and play.over):
 		_deed_done(u, b)
 
 func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
 	var d := _deed
 	var errand := _errand_here
 	var sat := u.seat != ""
+	var told := play.end(u) if play != null else ""   # a game: its own last word
 	_rise()
 	if errand:
 		var ok := g.bonds.do_here(b)
@@ -1188,6 +1242,8 @@ func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
 	var text := ""
 	if not (d["say"] as Array).is_empty():
 		text = (d["say"][randi() % (d["say"] as Array).size()] as Array)[L.lang]
+	if told != "":
+		text = told
 	meet.open_place(b, text, r["get"], r["card"])
 	if float(d.get("joy", 0.0)) > 0.0:
 		ui._on_floater(u.node.position + Vector3(0, 0.75, 0), "", "smile")
@@ -1373,6 +1429,9 @@ func _do(what: String) -> void:
 				act_t = 0.0
 		"stand", "stop":
 			_rise()
+		"done":   # enough of the game: it ends well whenever it ends
+			if play != null and _deed_b != null:
+				_deed_done(u, _deed_b)
 		"boat":
 			meet.shut()
 			boat.board()
@@ -1488,6 +1547,9 @@ func _actions() -> void:
 			l.append(["cast", "ikan"])
 		if boat.can_board():
 			l.append(["boat", "boat"])
+	elif act == "deed" and play != null:
+		if play.button and not who.walking:
+			l.append(["done", "up"])
 	elif act == "work" or act == "deed":
 		l.append(["stop", "up"])
 	elif act == "fish":
@@ -1512,7 +1574,7 @@ func _actions() -> void:
 		acts.remove_child(c)
 		c.queue_free()
 	for e: Array in l:
-		var b := ui.ibtn(e[1], _do.bind(e[0]), (2 if e[0] != "stand" else 1) if not (bite and e[0] == "pull") else 3, L.t("act_" + e[0]), 34, true)
+		var b := ui.ibtn(e[1], _do.bind(e[0]), (2 if e[0] != "stand" else 1) if not (bite and e[0] == "pull") else 3, L.t(play.bye if e[0] == "done" else "act_" + e[0]), 34, true)
 		b.custom_minimum_size = Vector2(84, 78) if e[0] != "pull" else Vector2(118, 96)
 		if e[0] == "pick":   # the thing's own picture
 			b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
@@ -1691,12 +1753,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		if ev.physical_keycode == KEY_ESCAPE:
-			if meet.on():
-				meet.shut()
-			elif mode == "walk":
-				leave()
-			else:
-				close()
+			back()
 			get_viewport().set_input_as_handled()
 		elif mode == "walk" and (ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_SPACE) and acts.get_child_count() > 0:
 			(acts.get_child(0) as Button).pressed.emit()
@@ -1762,7 +1819,7 @@ func _draw_stick() -> void:
 	if mode != "walk" or ui.hidden:
 		return
 	_draw_goal()
-	if meet.on():
+	if meet.on() or (play != null and not play.stick):
 		return
 	var s := root.get_viewport_rect().size
 	var at := _joy_at if _joy != -1 else Vector2(R + 34.0, s.y - R - 40.0 - ui._inset_b)

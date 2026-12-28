@@ -6,7 +6,8 @@ extends RefCounted
 ## seems to. It only ever glides: in when a walk begins, out again when it ends, a little nearer for a talk.
 ##
 ## For others (a game played at a building, say):  walk.view.closer(point)  eases the view over to that point and nearer;
-## walk.view.back()  lets it go home to the walker. Leaving walk mode lets go of it too.
+## walk.view.back()  lets it go home to the walker. Leaving walk mode lets go of it too. A game that frames the whole
+## picture by itself (Play.own_view: the kite and its sky) has the watching view for as long as it lasts.
 
 const NEAR := 0.8            # how much nearer than the watching view, on a wide screen (an upright one: nearer still)
 const OPEN := 4.5            # zoomed out beyond this the view opens up again by degrees (the boat under sail wants room) ...
@@ -69,7 +70,7 @@ func _fit() -> float:
 
 ## Every frame, whether anybody walks or not.
 func frame(dt: float) -> void:
-	var on := w.mode == "walk" and w.who != null and is_instance_valid(w.who.node) and not off
+	var on := w.mode == "walk" and w.who != null and is_instance_valid(w.who.node) and not off and not (w.play != null and w.play.own_view)
 	if not on:
 		_to = Vector3.INF
 		if _t <= 0.0:

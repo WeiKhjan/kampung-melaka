@@ -617,15 +617,16 @@ func set_pace(p: float) -> void:
 	pace = p
 	set_speed(speed)
 
-## The camera goes to a place the player has asked to see (a note that was tapped).
-func go_see(p: Vector3, z := 6.5) -> void:
+## The camera goes to a place the player has asked to see (a note that was tapped). `where` says where that is from now on,
+## for a scene or somebody the view should stay with (EventCam).
+func go_see(p: Vector3, z := 6.5, where := Callable()) -> void:
 	if p == Vector3.INF or main.walk.mode == "walk":
 		return
 	if main.walk.mode != "":
 		main.walk.close()
 	if sheet.visible:
 		close_sheet()
-	rig.glide(p, z)
+	main.moments.eye.go(where if where.is_valid() else func() -> Vector3: return p, z)
 
 # ----- sitting back: the interface hidden, the camera drifting from one villager to the next (Moments) -----
 
@@ -1115,39 +1116,44 @@ func _scroll_to(sc: ScrollContainer, y: int) -> void:
 
 ## Where the sheet goes on above or below: it fades into the paper there, and a slim bar beside it says how far.
 func _draw_more() -> void:
-	var all := sheet_body.get_combined_minimum_size().y
-	var h := sheet_scroll.size.y
+	var at := (sheet_scroll.get_parent() as Control).position + sheet_scroll.position - sheet_more.position
+	_draw_fade(sheet_more, at, sheet_scroll.size, sheet_body.get_combined_minimum_size().y, float(sheet_scroll.scroll_vertical))
+
+## The same for anything that slides (a sheet, a card): `on` is drawn on, the list lies at `at` with `size`, is `all` high and has slid `y`.
+func _draw_fade(on: Control, at: Vector2, size: Vector2, all: float, y: float) -> void:
+	var h := size.y
 	var over := all - h
 	if over < 2.0:
 		return
-	var at := (sheet_scroll.get_parent() as Control).position + sheet_scroll.position - sheet_more.position
-	var w := sheet_scroll.size.x
-	var y := float(sheet_scroll.scroll_vertical)
+	var w := size.x
 	var none := Color(PAPER, 0.0)
 	var up := minf(y, 30.0)
 	if up > 1.0:
-		sheet_more.draw_polygon([at, at + Vector2(w, 0), at + Vector2(w, up), at + Vector2(0, up)], [PAPER, PAPER, none, none])
+		on.draw_polygon([at, at + Vector2(w, 0), at + Vector2(w, up), at + Vector2(0, up)], [PAPER, PAPER, none, none])
 	var down := minf(over - y, 30.0)
 	if down > 1.0:
 		var b := at + Vector2(0, h)
-		sheet_more.draw_polygon([b - Vector2(0, down), b + Vector2(w, -down), b + Vector2(w, 0), b], [none, none, PAPER, PAPER])
+		on.draw_polygon([b - Vector2(0, down), b + Vector2(w, -down), b + Vector2(w, 0), b], [none, none, PAPER, PAPER])
 	var x := at.x + w + 3.5
 	var bar_h := maxf(36.0, h * h / all)
-	sheet_more.draw_line(Vector2(x + 2.0, at.y + 2.0), Vector2(x + 2.0, at.y + h - 2.0), Color(TEAK, 0.14), 4.0)
-	sheet_more.draw_style_box(sbox(Color(TEAK, 0.6), 2, Color(0, 0, 0, 0), 0, 0), Rect2(x, at.y + (h - bar_h) * clampf(y / over, 0.0, 1.0), 4.0, bar_h))
+	on.draw_line(Vector2(x + 2.0, at.y + 2.0), Vector2(x + 2.0, at.y + h - 2.0), Color(TEAK, 0.14), 4.0)
+	on.draw_style_box(sbox(Color(TEAK, 0.6), 2, Color(0, 0, 0, 0), 0, 0), Rect2(x, at.y + (h - bar_h) * clampf(y / over, 0.0, 1.0), 4.0, bar_h))
 
 ## A finger comes down on the sheet: whatever it lands on lets the drag through to the list it lies in, so that a
 ## swipe may begin on a tile, a card or a text (Godot then takes the press back). Bars to drag keep it for themselves.
 func _input(ev: InputEvent) -> void:
-	if not ev is InputEventMouseButton or sheet == null or not is_instance_valid(sheet) or not sheet.is_visible_in_tree():
+	if not ev is InputEventMouseButton or sheet == null or not is_instance_valid(sheet):
+		return
+	var on_card := card_open()   # (a card slides in the same way)
+	if not on_card and not sheet.is_visible_in_tree():
 		return
 	if not ev.pressed:
 		if Engine.time_scale <= 0.0:   # paused: Godot works out the glide with a time of nought, and the list would be gone
-			for sc in sheet.find_children("*", "ScrollContainer", true, false):
+			for sc in (_card_pan if on_card else sheet).find_children("*", "ScrollContainer", true, false):
 				sc.set_process_internal(false)
 		return
 	_slid = false
-	var walk: Array[Node] = [sheet_body]
+	var walk: Array[Node] = [_card_box if on_card else sheet_body]
 	while not walk.is_empty():
 		var n: Node = walk.pop_back()
 		walk.append_array(n.get_children())
@@ -1165,6 +1171,9 @@ func _reflow() -> void:
 	var had_title := title != null
 	var was_pick := picking
 	var was_cab := cab_picking
+	var page := card_page.duplicate() if card_open() else []
+	if card_open():
+		_card_dim.remove_meta("done")   # (not closed by the player)
 	cancel_place()
 	rebuild()
 	if had_title:
@@ -1194,6 +1203,8 @@ func _reflow() -> void:
 		"info":
 			if b != null and g.stands(b):   # site
 				open_info(b)
+	if not page.is_empty():
+		kui.again(page)
 
 var _timing := false
 var _frames := 0
@@ -1231,6 +1242,8 @@ func _process(dt: float) -> void:
 		_tick = now_ms
 		_dirty = true   # dusk, dawn and people on the move change what the panels say
 	_place_bubble(dt if Engine.time_scale <= 0.0 else dt / Engine.time_scale)
+	if card_open():
+		_fit_card()
 	if not _bubble_pending.is_empty():
 		_bubble_pending[2] = int(_bubble_pending[2]) - 1
 		if int(_bubble_pending[2]) <= 0:
@@ -3715,6 +3728,10 @@ func _card(head: String, body: String, extra: String, gains: Dictionary) -> void
 	dim.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed:
 			dim.queue_free())
+	dim.tree_exiting.connect(func() -> void:   # closed (not: made anew when the screen turns): whoever asked hears of it
+		if dim.has_meta("done"):
+			(dim.get_meta("done") as Callable).call())
+	card_page = []
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3723,12 +3740,27 @@ func _card(head: String, body: String, extra: String, gains: Dictionary) -> void
 	p.add_theme_stylebox_override("panel", sbox(PAPER, R_PANEL + 2, GOLD.darkened(0.15), 4, 16))
 	p.custom_minimum_size = Vector2(minf(470.0, _vp.x - 32.0), 0)
 	cc.add_child(p)
+	var ov := vbox(10)   # the title and the cross stay; what is below them slides when it is taller than the screen
+	p.add_child(ov)
+	var hh := hbox(GAP)
+	ov.add_child(hh)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	sc.scroll_deadzone = 12
+	ov.add_child(sc)
 	var v := vbox(10)
-	p.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(v)
+	var more := Control.new()
+	more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	more.draw.connect(func() -> void:
+		_draw_fade(more, sc.position, sc.size, v.get_combined_minimum_size().y, float(sc.scroll_vertical)))
+	p.add_child(more)
 	_card_box = v
 	_card_dim = dim
-	var hh := hbox(GAP)
-	v.add_child(hh)
+	_card_pan = p
+	_card_sig = Vector3.ZERO
 	var hl := lbl(head, 26, MAROON, true)
 	hh.add_child(hl)
 	if gains.is_empty():
@@ -3759,6 +3791,29 @@ func _card(head: String, body: String, extra: String, gains: Dictionary) -> void
 
 var _card_box: VBoxContainer   # the card shown last, for a button below its text
 var _card_dim: Control
+var _card_pan: PanelContainer
+var _card_sig := Vector3.ZERO
+var card_page: Array = []      # a page that is to be there again after the screen has turned (KisahUI.again)
+
+func card_open() -> bool:
+	return is_instance_valid(_card_dim) and not _card_dim.is_queued_for_deletion()
+
+func close_card() -> void:
+	if card_open():
+		_card_dim.queue_free()
+
+## A card is never taller than the screen: its head stays, the rest slides under it (as the sheets do).
+func _fit_card() -> void:
+	var sc := _card_box.get_parent() as ScrollContainer
+	var ov := sc.get_parent() as VBoxContainer
+	var need := _card_box.get_combined_minimum_size().y
+	var ins := _insets(_vp)   # (it sits in the middle: as much kept free below as the notch takes above, and the other way)
+	var room := _vp.y - 16.0 - 2.0 * maxf(ins.x, ins.y) - _card_pan.get_theme_stylebox("panel").get_minimum_size().y - (ov.get_child(0) as Control).get_combined_minimum_size().y - ov.get_theme_constant("separation")
+	sc.custom_minimum_size.y = minf(need, maxf(80.0, floorf(room)))
+	var sig := Vector3(sc.scroll_vertical, need, sc.size.y)
+	if sig != _card_sig:
+		_card_sig = sig
+		_card_pan.get_child(1).queue_redraw()
 
 func _popup(head: String, body: String, gains: Dictionary = {}) -> void:
 	_card(head, body, "", gains)
@@ -4139,11 +4194,14 @@ func _site_card(k: int, sz: Vector2, tall: bool) -> PanelContainer:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box: BoxContainer = vbox(8) if tall else hbox(10)
 	p.add_child(box)
-	var painted := site_picture(id)
+	var path := "res://assets/sites/%s.webp" % id
 	var pic: Control
-	if painted != null:
+	if FileAccess.file_exists(path):
 		var tr := TextureRect.new()
-		tr.texture = painted
+		# Only the card at the current pin is visible. Reuse its picture on subsequent hovers.
+		tr.visibility_changed.connect(func() -> void:
+			if tr.is_visible_in_tree() and tr.texture == null:
+				tr.texture = site_picture(id))
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		tr.clip_contents = true
@@ -4179,7 +4237,7 @@ func _site_card(k: int, sz: Vector2, tall: bool) -> PanelContainer:
 	else:
 		v.add_child(head)
 	head.add_child(lbl(L.t("s_" + id), 23 + big, MAROON, true))
-	var st: Container = flow(8, 0)
+	var st: Container
 	if not tall and fp != null:   # beside the flag, the state over the kind of place
 		var fr := hbox(9)
 		head.add_child(fr)
@@ -4188,6 +4246,7 @@ func _site_card(k: int, sz: Vector2, tall: bool) -> PanelContainer:
 		st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		fr.add_child(st)
 	else:
+		st = flow(8, 0)
 		head.add_child(st)
 	if fp != null:
 		st.add_child(lbl(Negeri.label(id), 16 + big, TEAK))
