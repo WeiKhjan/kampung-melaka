@@ -318,6 +318,7 @@ func open_life(u: Agents.Unit) -> void:
 		return rows, 16))
 	var doing := ui.lbl("", 17, UI.TEAK, true)
 	hv.add_child(doing)
+	var acts := ui.hbox(GAPS)
 	# what they are saying
 	var qp := PanelContainer.new()
 	qp.add_theme_stylebox_override("panel", ui.sbox(UI.CREAM, UI.R_BTN, Color(UI.TEAK, 0.4), 1, 9))
@@ -332,7 +333,10 @@ func open_life(u: Agents.Unit) -> void:
 	say.custom_minimum_size = Vector2(0, 46)
 	qh.add_child(say)
 	ui.updaters.append(func() -> void:
-		if not is_instance_valid(say) or u.gone:
+		if not is_instance_valid(say):
+			return
+		if u.gone:   # they have left the kampung, or died, while their page was read: nobody to go to any more
+			acts.visible = false
 			return
 		doing.text = L.t(Life.doing(u))
 		var asleep := u.anim == "sleep" or not is_instance_valid(u.node) or not u.node.visible
@@ -369,7 +373,6 @@ func open_life(u: Agents.Unit) -> void:
 		if m.kid == u.pid and u.pid > 0 and not m.gone:
 			_link(facts, "life_parent", m, "smile")
 	_road(body, u)
-	var acts := ui.hbox(GAPS)
 	body.add_child(acts)
 	var fb := ui.ibtn("eye", func() -> void:
 		ui.close_sheet()
