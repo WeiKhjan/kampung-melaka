@@ -459,6 +459,10 @@ func _ready() -> void:
 			await ReviewHall.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "carry":
+			await ReviewCarry.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "waves":
 			await Review.check_waves(self)
 			get_tree().quit()
