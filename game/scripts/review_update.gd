@@ -189,7 +189,7 @@ static func check(main: Node) -> void:
 			var store: bool = "store" in str(cf.get_value(s, "custom_features", "")).split(",")
 			var asks: bool = "android.permission.REQUEST_INSTALL_PACKAGES" in cf.get_value(s + ".options", "permissions/custom_permissions", PackedStringArray())
 			var n: String = cf.get_value(s, "name")
-			_ok(store == (n == "Google Play") and asks == (n == "Android"), "preset %s: store %s, may install %s" % [n, store, asks])
+			_ok(store == (n in ["Google Play", "iOS", "Windows shops", "Mac shops", "Linux shops"]) and asks == (n == "Android"), "preset %s: store %s, may install %s" % [n, store, asks])
 	if not srv.start():
 		bad.append("no server")
 	var home := ProjectSettings.globalize_path("user://standin")

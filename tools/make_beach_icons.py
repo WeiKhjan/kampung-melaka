@@ -43,7 +43,7 @@ def save(img, size, *path):
 # 2. the square icon
 square = cut(plate, 770, 345, 760)
 save(square, 512, "game", "icon.png")
-for n in (144, 180, 512):
+for n in (144, 180, 512, 1024):   # (1024: Apple's shop, the iPhone and the Mac app; no transparent layer in any of them)
     save(square, n, "game", "icons", f"icon-{n}.png")
 save(square, 192, "game", "icons", "android-main-192.png")
 save(square, 512, "store", "google-play", "icon-512.png")
