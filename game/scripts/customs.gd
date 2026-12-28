@@ -208,9 +208,11 @@ func options(u: Agents.Unit, m: Agents.Unit, why := "jumpa") -> Array:
 		if c == "melayu" and why == "jumpa" and j.vel > 0.05 and s.vel <= 0.05:
 			out.append(["lalu", j, s])
 	if u.age >= 1 and m.age >= 1 and not fam:
-		var host: Agents.Unit = m if at_door(m, 1.8) else (u if at_door(u, 1.8) else null)
-		if host != null:
-			var guest := u if host == m else m
+		for two: Array in [[m, u], [u, m]]:   # (where two doors are close together, either may be the one at home)
+			var host: Agents.Unit = two[0]
+			var guest: Agents.Unit = two[1]
+			if not at_door(host, 1.8):
+				continue
 			out.append(["naik", guest, host])
 			out.append(["sirih", host, guest])
 			if host.comm in ["kadazan", "iban"] and may_drink(host.comm) and may_drink(guest.comm):

@@ -360,6 +360,7 @@ static func check(m: Node) -> void:
 	_rules(g)
 	_foods(g)
 	_heights(m)
+	_two_doors(g)
 	_played(g)
 	_called_away(g)
 	_saved(g)
@@ -589,6 +590,31 @@ static func _spot(g: Game) -> Vector2:
 				return q
 	return Vector2.INF
 
+## Two doors close together: whoever is asked first, either may bring the plate or call the other in.
+static func _two_doors(g: Game) -> void:
+	var c := g.customs
+	var tried := 0
+	var wrong := 0
+	for x: Agents.Unit in g.agents.folk:
+		for y: Agents.Unit in g.agents.folk:
+			if tried >= 60 or x.age != 1 or y.age != 1 or x.home == null or y.home == null or x.home == y.home or Customs.kin(x, y) or x.gone or y.gone:
+				continue
+			var p := (g.door(x.home) + g.door(y.home)) * 0.5
+			if p.distance_to(g.door(x.home)) >= 1.75:
+				continue
+			var was := [x.pos, y.pos]
+			x.pos = p
+			y.pos = p
+			tried += 1
+			for id: String in ["naik", "juadah"]:
+				if id == "juadah" and (c.food_for(x.comm, y.comm) == "" or c.food_for(y.comm, x.comm) == ""):
+					continue
+				if not c.fits(id, x, y) or not c.fits(id, y, x):
+					wrong += 1
+			x.pos = was[0]
+			y.pos = was[1]
+	_ok(tried > 0 and wrong == 0, "between two doors close together either is the one at home (%d pairs, %d wrong)" % [tried, wrong])
+
 ## Each custom in the kampung, by the two it belongs to: it begins, both play on one clock, the hands meet there too,
 ## it ends, and both are free and go on with their day.
 static func _played(g: Game) -> void:
@@ -642,6 +668,12 @@ static func _played(g: Game) -> void:
 		var done: bool = int(c.count.get(id, 0)) >= 1
 		_ok(right and both and done and near <= TOUCH * 1.5 and _free(x) and _free(y),
 			"%s: %s %d and %s %d; in step %s, hands %.3f apart, both free after %.1f s" % [id, x.comm, x.age, y.comm, y.age, both, near, guard * 0.1])
+		if not right:
+			print("   not theirs any more: %s fits %s, %s %s" % [id, c.fits(id, x, y, "jumpa"), x.state, y.state])
+		for u: Agents.Unit in [x, y]:
+			if not _free(u):
+				var rg: Anim.Rig = u.node.get_meta(&"rig")
+				print("   not free: %s rite '%s' gr %.2f gm %s cue %s %s director %s, %s" % [u.comm, u.rite, u.gr, u.gm != null, rg.cue, rg.cue2, u.director != null, u.state])
 		if not done:
 			print("   broken off: ", c.broke)
 		(_undo[0] as Agents.Unit).kid = _undo[1]
