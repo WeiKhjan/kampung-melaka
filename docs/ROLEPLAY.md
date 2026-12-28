@@ -88,6 +88,9 @@ Nothing in the numbers says "tourists", so say it with `kind`:
 
 It then has: ask what there is to see, study the map (now and then a page for the book), welcome the visitors, buy a keepsake.
 
+The game's own Visitors' Lodge (`rumah_pelawat`) is placed this way. What its guides and the visitors do is not a deed
+but the work of `tours.gd`: see the head of that file for routes, stops and the lodge's rules.
+
 ## What a deed can have
 
 `id`, `icon`, `name`, `anim` and `say` are needed. The rest is optional.

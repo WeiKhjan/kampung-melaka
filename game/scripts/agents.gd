@@ -935,7 +935,7 @@ func step(u: Unit, dt: float) -> bool:
 			u.pos += d / dist * mv
 			_face(u, d, dt)
 		return u.pi >= u.path.size()
-	var sp := u.speed * u.gait * EASE * g.speed_at(u.pos)   # people walk faster on a path
+	var sp := u.speed * u.gait * EASE * g.speed_at(u.pos) * g.walk_mul   # people walk faster on a path
 	if u.tipsy > 0:
 		sp *= TIPSY_PACE   # tavern
 		if _tipsy_way(u, dt):
@@ -2643,7 +2643,7 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 				u.speed = 2.3
 				step(u, dt)
 		"fetch":
-			u.anim = "run" if u.loot >= 0.0 and u.foe != null and u.foe.cuts == D.cuts(u.foe.kind) else "walk"   # (back for the rest at a walk)
+			u.anim = "run" if u.loot >= 0.0 and u.foe != null and u.foe.cuts == g.cuts(u.foe.kind) else "walk"   # (back for the rest at a walk)
 			u.speed = 2.3 if u.anim == "run" else 1.5
 			if step(u, dt):
 				var a := u.foe
@@ -2667,8 +2667,10 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 			_face(u, a.pos - u.pos, dt)
 			if u.timer <= 0.0:
 				# the whole kill is worth what it always was; it comes home in as many loads as the beast has
-				var n := D.cuts(a.kind)
-				u.loot = (14.0 if a.kind == "rusa" else 5.0) * D.KILL_MEAT / n * D.per_worker("pemburu", lodge.lvl) * (1.0 + g.hero_bonus("jaafar")) * g.bonus(lodge)
+				var n := g.cuts(a.kind)
+				if a.cuts == n:
+					g.stats["hunts"] = int(g.stats["hunts"]) + 1   # (counted with the first load cut, as when a kill was carried off whole)
+				u.loot = (14.0 if a.kind == "rusa" else 5.0) * (D.KILL_MEAT if g.run == null else 1.0) / n * D.per_worker("pemburu", lodge.lvl) * (1.0 + g.hero_bonus("jaafar")) * g.bonus(lodge)
 				a.cuts -= 1
 				a.timer = 150.0   # (what is left waits for the hunter)
 				if a.cuts <= 0:
@@ -2687,8 +2689,6 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 			u.anim = "carry"
 			if step(u, dt):
 				if u.loot > 0.0:
-					if u.foe == null:
-						g.stats["hunts"] = int(g.stats["hunts"]) + 1   # (counted when the last of it is home)
 					g.deliver(lodge, "daging", u.loot, Vector3(u.pos.x, 1.0, u.pos.y))
 				u.loot = 0.0
 				u.cargo = ""
@@ -2792,7 +2792,7 @@ func _die(u: Unit) -> void:
 		"beast":
 			Fight.fall(self, u, false)
 			u.timer = 45.0
-			u.cuts = D.cuts(u.kind)
+			u.cuts = g.cuts(u.kind)
 		"tiger":
 			var gold := 40 + 20 * g.istana_lvl()
 			g.add("emas", gold, Vector3(u.pos.x, 1.0, u.pos.y))
@@ -2970,8 +2970,8 @@ func spawn_tiger() -> void:
 const RAIDERS := ["lanun", "lanun", "lanun", "portugis", "belanda", "inggeris"]
 
 func spawn_raid(n: int, who := "") -> void:
-	if who == "":
-		who = RAIDERS[randi() % RAIDERS.size()]
+	if who == "":   # (a short run is measured against pirates)
+		who = "lanun" if g.run != null else RAIDERS[randi() % RAIDERS.size()]
 	var x := randf_range(Terrain.N * 0.44, Terrain.N * 0.84)
 	var land := Vector2(x, Terrain.SEA_Z - 0.7)
 	raid = {"n": n, "killed": 0, "stolen": 0, "gone": 0, "t": 0.0, "land": land, "spawned": false, "who": who, "fired": false}
