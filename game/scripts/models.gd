@@ -744,7 +744,7 @@ static func _sawah(b: MB) -> void:
 				var y: float = 0.0 if r == 0 else (hh if r < 3 else 0.0)
 				var p: Vector3 = [Vector3(u, y, 3.0 - e), Vector3(3.0 - e, y, 3.0 - u), Vector3(3.0 - u, y, e), Vector3(e, y, u)][s]
 				rows[r].append(p)
-		_w_skin(b, rows, [earth.darkened(0.1), Color(0.5, 0.52, 0.27) if LV < 3 else earth, earth.darkened(0.28)], MB.COL, under, under, false, false)
+		_w_skin(b, rows, [earth.darkened(0.1), earth.lightened(0.14), earth.darkened(0.28)], MB.COL, under, under, false, false)
 	# still brown water over the mud (UV2.y = 1: drawn as field water, not as a pond)
 	b.quad(2.72, 2.72, 1.5, Paddy.WATER_Y, 1.5, Color(0.5, 0.36, 0.2), MB.PADDY)
 	for k in 4:
@@ -851,7 +851,7 @@ static func _sawah(b: MB) -> void:
 
 ## The bunds between the four plots of a field, the grass path across it and the buffalo's wallow (see Paddy).
 static func _sawah_plots(b: MB, earth: Color) -> void:
-	var top := Color(0.5, 0.52, 0.27) if LV < 3 else Color(0.56, 0.5, 0.3)
+	var top := earth.lightened(0.2)   # trodden bare
 	var z0 := Paddy.LANE_Z - Paddy.LANE_W * 0.5
 	var z1 := Paddy.LANE_Z + Paddy.LANE_W * 0.5
 	# the path, with a gap at its far end where the water runs from the back plots to the front

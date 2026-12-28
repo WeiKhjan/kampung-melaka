@@ -355,11 +355,11 @@ void fragment() {
 		if (UV2.y > 0.5) {   // the water of a rice field: still and brown with silt, the sky lying in it
 			float mud = vnoise(uv * 2.3);
 			vec3 r1 = dnoise(uv * 2.2 + vec2(TIME * 0.05, TIME * 0.03));
-			float sky = smoothstep(0.25, 0.75, r1.x * 0.6 + 0.4 * vnoise(uv * 0.8 + 7.0));
+			float sky = smoothstep(0.5, 0.8, r1.x * 0.6 + 0.4 * vnoise(uv * 0.8 + 7.0));
 			float furrow = abs(fract(uv.y * 4.4) - 0.5);   // the plough's lines under the water
 			d = 0.86 + 0.16 * mud - 0.06 * (1.0 - smoothstep(0.0, 0.2, furrow)) * seen(4.4, px);
 			c *= mix(vec3(0.84, 0.78, 0.68), vec3(1.12, 1.04, 0.9), mud);
-			c = mix(c, vec3(0.56, 0.76, 0.94) * mix(1.0, 0.3, night_glow), 0.06 + sky * 0.5);
+			c = mix(c, vec3(0.5, 0.72, 0.95) * mix(1.0, 0.3, night_glow), 0.03 + sky * 0.58);
 			float glint = smoothstep(0.78, 0.9, dnoise(uv * 9.0 + vec2(TIME * 0.12, -TIME * 0.08)).x) * seen(9.0, px);
 			c = mix(c, vec3(0.95, 0.97, 0.98) * mix(1.0, 0.3, night_glow), glint * 0.35);
 			g = r1.yz * 0.035;

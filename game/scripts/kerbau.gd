@@ -11,7 +11,9 @@ extends Node3D
 const WALK := 0.3                # tiles a second
 const TURN := 1.5                # radians a second
 const LANE := Vector2(0.5, 2.42)   # how far along the path it goes
-const FURROWS: Array[Vector2] = [Vector2(1.75, 1.12), Vector2(1.3, 1.12), Vector2(1.3, 0.8), Vector2(2.0, 0.8), Vector2(2.0, 1.14), Vector2(1.75, Paddy.LANE_Z)]
+const ENTRY := Vector2(1.9, Paddy.LANE_Z)   # where it goes down into the back plot: no farmer works near the path here
+const FURROWS: Array[Vector2] = [Vector2(1.9, 1.0), Vector2(1.45, 1.0), Vector2(1.45, Paddy.LANE_Z)]
+const PULL := 0.38               # a steady pull at the plough, so that the plot is not kept from the planters for long
 const PEN: Array[Vector2] = [Vector2(1.5, 1.45), Vector2(1.6, 1.37), Vector2(1.55, 1.42)]
 const LANE_Y := 0.074
 
@@ -100,7 +102,7 @@ func _place() -> void:
 	var on_lane := b.id == "sawah" and absf(at.y - Paddy.LANE_Z) < Paddy.LANE_W * 0.5
 	position = Vector3(at.x, move_toward(position.y, LANE_Y if on_lane else 0.0, 0.004), at.y)
 	rotation.y = face
-	var rig: CamRig = g.agents.rig
+	var rig: CamRig = g.agents.rig if g.agents != null else null
 	var near := rig == null or rig.zoom < CamRig.FAR   # (from the map's height its legs cannot be made out)
 	beast.visible = near
 	far.visible = not near
@@ -121,6 +123,8 @@ func _someone_ahead() -> bool:
 	var inv := b.node.transform.affine_inverse()
 	var fwd := Vector2(sin(face), cos(face))
 	_blocked = false
+	if g.agents == null:
+		return false
 	for l: Array in [g.agents.folk, g.agents.kin]:
 		for u: Agents.Unit in l:
 			if absf(u.pos.x - b.i - 1.5) > 2.6 or absf(u.pos.y - b.j - 1.5) > 2.6:
@@ -141,10 +145,11 @@ func _walk(dt: float) -> void:
 			_arrived()
 		return
 	var diff := wrapf(atan2(d.x, d.y) - face, -PI, PI)
-	face += clampf(diff, -TURN * dt, TURN * dt)
+	var quick := 1.5 if doing == "plough" else 1.0
+	face += clampf(diff, -TURN * quick * dt, TURN * quick * dt)
 	going = 0.08   # shifting its feet as it turns
 	if absf(diff) < 0.25 and not _someone_ahead():
-		var s := minf(WALK * (0.8 if doing == "plough" else 1.0) * dt, d.length())
+		var s := minf((PULL if doing == "plough" else WALK) * dt, d.length())
 		at += Vector2(sin(face), cos(face)) * s   # always the way it faces
 		walked += s
 		going = WALK
@@ -163,15 +168,12 @@ func _arrived() -> void:
 		doing = "stand"
 		wait = _rng.randf_range(2.0, 5.0)   # grazing, looking about (Chars.pose_animal)
 
-## May it be in the back plot now: cut, and not yet planted?
+## Time to plough the back plot: it has just been cut, and the planters are not there yet. (A batch is short: it starts
+## at once or not at all, and Paddy plants the plot as soon as it is out.)
 func plot_free() -> bool:
 	if b.workers == 0 and b.prog == 0.0:
 		return false
-	var t := b.prog
-	return t > Game.RICE_CUT + Paddy.CUT[1].y * (0.985 - Game.RICE_CUT) + 0.012 or (t < Game.RICE_BARE + Paddy.SOW[1].x * (Game.RICE_SET - Game.RICE_BARE) - 0.005 and not _late_now())
-
-func _late_now() -> bool:
-	return b.rice != null and float(b.rice.get_meta("late", 0.0)) > 0.0 and float(b.rice.get_meta("late", 0.0)) <= b.prog
+	return b.prog > Game.RICE_CUT + Paddy.CUT[1].y * (0.985 - Game.RICE_CUT) + 0.005 or b.prog < 0.05
 
 func _think(dt: float) -> void:
 	wait -= dt
@@ -200,10 +202,16 @@ func _think(dt: float) -> void:
 	if in_wallow:
 		path.append(Vector2(Paddy.WALLOW.x, Paddy.LANE_Z))   # up on to the path first
 	if free and not _ploughed and not night:
-		path.append(Vector2(FURROWS[0].x, Paddy.LANE_Z))   # (in and out where no farmer works near the path)
+		path.append(ENTRY)
 		path.append_array(FURROWS)
 		doing = "plough"
 		Paddy.hold(b, true)
+	elif not night and b.workers > 0 and b.prog > Game.RICE_GOLD:   # the harvest is near: it waits where it will go down to plough
+		if at.distance_to(ENTRY) > 0.05:
+			path.append(ENTRY)
+			doing = "walk"
+		else:
+			wait = 0.6
 	elif night or _rng.randf() < 0.28:
 		if in_wallow:
 			path = []   # it is there already

@@ -162,7 +162,7 @@ static func check(m: Node) -> void:
 			if absf(s.x - Paddy.FRONT_X) < Paddy.BUND_W * 0.5 + 0.04 or s.y < Paddy.LANE_Z + Paddy.LANE_W * 0.5:
 				_fail("a farmer's place %s is on a bund or the path" % s)
 		print("PADDY level %d: %d clumps in %d rows of 4 plots, nearest two %.2f apart, rows straight to %.3f, %d places for farmers each %.2f clear of a clump" % [lvl, l.at.size(), rows.size(), apart, crooked, Paddy.spots().size(), room])
-		if l.at.size() < 70 or apart < 0.11 or crooked > 0.02 or room < 0.12:
+		if l.at.size() < 60 or apart < 0.11 or crooked > 0.02 or room < 0.12:
 			_fail("level %d: the clumps do not stand in separate straight rows clear of the farmers" % lvl)
 		# bunds, path and water in the model
 		var mesh := Models.mesh("sawah", lvl, 0)
@@ -223,11 +223,13 @@ static func check(m: Node) -> void:
 			await RenderingServer.frame_post_draw
 			var img := m.get_viewport().get_texture().get_image()
 			var inv := f.node.transform
+			var cam: Camera3D = m.rig.cam
+			var scale := Vector2(img.get_size()) / cam.get_viewport().get_visible_rect().size
 			var field := Vector3.ZERO
 			var n := 0
 			for j in 12:
 				for i in 12:
-					var q: Vector2 = m.rig.screen_of(inv * Vector3(0.35 + i * 0.2, 0.05, 0.35 + j * 0.2))
+					var q: Vector2 = cam.unproject_position(inv * Vector3(0.35 + i * 0.2, 0.05, 0.35 + j * 0.2)) * scale
 					if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height():
 						var c := img.get_pixelv(Vector2i(q))
 						field += Vector3(c.r, c.g, c.b)
@@ -239,11 +241,18 @@ static func check(m: Node) -> void:
 					var t := Vector2i(f.i + i, f.j + j)
 					if g.occ.has(t) or g.terrain.tile(t.x, t.y) != Terrain.GRASS:
 						continue
-					var q: Vector2 = m.rig.screen_of(Vector3(t.x + 0.5, g.terrain.height(t.x + 0.5, t.y + 0.5), t.y + 0.5))
+					var q: Vector2 = cam.unproject_position(Vector3(t.x + 0.5, g.terrain.height(t.x + 0.5, t.y + 0.5), t.y + 0.5)) * scale
 					if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height():
 						var c := img.get_pixelv(Vector2i(q))
 						grass += Vector3(c.r, c.g, c.b)
 						gn += 1
+			if m.arg("marks") != "":   # --marks=<folder>: each stage's picture, with the points measured (field red, grass blue)
+				for j in 12:
+					for i in 12:
+						var q: Vector2 = cam.unproject_position(inv * Vector3(0.35 + i * 0.2, 0.05, 0.35 + j * 0.2)) * scale
+						if q.x >= 1 and q.y >= 1 and q.x < img.get_width() - 1 and q.y < img.get_height() - 1:
+							img.set_pixelv(Vector2i(q), Color(1, 0, 0))
+				img.save_png("%s/stage-%02d.png" % [m.arg("marks"), int(float(st[0]) * 100.0)])
 			if n > 0 and gn > 0:
 				field /= n
 				grass /= gn
@@ -251,6 +260,9 @@ static func check(m: Node) -> void:
 				if field.distance_to(grass) < 0.1:
 					_fail("in the picture the field at %.2f is the colour of the grass" % st[0])
 		shown.append(st[1])
+	if m.arg("marks") != "":
+		print("PADDY pictures only" if _bad == 0 else "PADDY %d wrong" % _bad)
+		return
 	# ---- drawn in no more calls than before: the model's surfaces and one MultiMesh ----
 	var calls := f.mesh.mesh.get_surface_count() + 1
 	var more := 0
@@ -288,8 +300,8 @@ static func check(m: Node) -> void:
 	Engine.time_scale = 4.0
 	m.sky.t = 0.3
 	m.sky.speed = 0.0
-	# farmers at work, and the plough: the field held where the back plot is cut and bare
-	hold.t = 0.1
+	# farmers at work, and the plough: the field held where the back plot has just been cut
+	hold.t = 0.95
 	var farmers := 0
 	var close := 9.0
 	var ploughing := 0.0
@@ -319,9 +331,11 @@ static func check(m: Node) -> void:
 		_fail("rice stood in the plot while the buffalo ploughed it")
 	if farmers > 0 and close < 0.1:
 		_fail("a farmer stands in a clump of rice")
-	hold.t = 0.45
+	hold.t = 0.4
 	for k in 30:
 		await tree.process_frame
+		for w in herd:
+			_watch(g, w)
 	var planted := 0
 	for i in Paddy.lay(f.lvl).at.size():
 		planted += 1 if Paddy.lay(f.lvl).plot[i] == 1 and Paddy.stands(f, i) else 0
@@ -357,7 +371,7 @@ static func check(m: Node) -> void:
 			_fail("the buffalo of %s %d,%d walks a way it does not face" % [k.b.id, k.b.i, k.b.j])
 		if w.rice_gap < 0.09 or w.solid_gap < 0.06:
 			_fail("the buffalo of %s %d,%d is in standing rice or in something solid" % [k.b.id, k.b.i, k.b.j])
-		if w.folk_gap < 0.18:
+		if w.folk_gap < 0.15:   # (a farmer may stand in the water beside the path it walks on)
 			_fail("the buffalo of %s %d,%d walks into somebody" % [k.b.id, k.b.i, k.b.j])
 	# ---- turned, raised: one buffalo, with the field ----
 	var turned := g.turn(f)

@@ -74,7 +74,7 @@ static func lay(lvl: int) -> Lay:
 		# (the rows nearest the path stand back from it: the buffalo turns round there)
 		var z0 := r.position.y + (0.11 if p < 2 else 0.18)
 		var z1 := r.end.y - (0.18 if p < 2 else 0.11)
-		var rows := int((z1 - z0) / 0.215) + 1
+		var rows := int((z1 - z0) / 0.26) + 1
 		var cols := int((r.size.x - 0.2) / 0.15) + 1
 		for j in rows:
 			var z := z0 + (z1 - z0) * j / maxf(1.0, rows - 1.0)
@@ -115,10 +115,10 @@ static func look(t: float, sow: float, cut: float, idle := false, late := 0.0) -
 		return [0.0, STRAW, 0.5]   # not planted yet
 	if t >= Game.RICE_CUT and cut <= (t - Game.RICE_CUT) / (0.985 - Game.RICE_CUT):
 		return [0.12, STRAW, 0.5]   # cut
-	var grown := smoothstep(planted, Game.RICE_TALL, t)
+	var grown := smoothstep(planted, maxf(Game.RICE_TALL, planted + 0.22), t)   # (a plot planted late catches up)
 	var ripe := smoothstep(Game.RICE_TALL + 0.02 + 0.06 * cut, Game.RICE_GOLD - 0.01 + 0.04 * cut, t)   # plot after plot turns
 	var col := SEEDLING.lerp(YOUNG, smoothstep(0.0, 0.2, grown)).lerp(GREEN, smoothstep(0.25, 0.75, grown)).lerp(GOLD, ripe)
-	return [lerpf(0.3, 0.96, grown), col, lerpf(0.5, 0.86, grown) + 0.08 * ripe]
+	return [lerpf(0.32, 1.15, grown), col, lerpf(0.6, 1.3, grown) + 0.08 * ripe]
 
 static func _xf(k: int, p: Vector2, h: float, wide: float, lean := 0.0) -> Transform3D:
 	if h <= 0.01:
