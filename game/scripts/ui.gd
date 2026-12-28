@@ -2240,7 +2240,7 @@ func open_info(b: Game.Bld) -> void:
 	hv.add_child(nm)
 	if maxl > 1:
 		hv.add_child(_stars(b.lvl, maxl))
-	if culture_of(b.id) != "" or not D.is_decor(b.id):
+	if culture_of(b.id) != "" or not D.is_decor(b.id) or L.T.has("d_" + b.id):
 		var ib := ibtn("info", func() -> void: open_culture(b), 1)
 		ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		head_box.add_child(ib)

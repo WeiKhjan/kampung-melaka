@@ -190,6 +190,12 @@ const B := {
 	"tugu_harimau": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 20, "emas": 80}, "unlock": 1, "beauty": 8.0, "unique": true},
 	"tempayan_naga": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 60, "emas": 60}, "unlock": 1, "beauty": 8.0, "unique": true},
 	"astaka_juara": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 80, "emas": 120}, "unlock": 1, "beauty": 12.0, "unique": true},
+	# decorations: a shrine, a drum, an altar or a memorial of each community
+	"datuk_kong": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 20, "emas": 60}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
+	"beduk": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 50, "emas": 40}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
+	"kuil_kecil": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 20, "emas": 60}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
+	"sininggazanak": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 50, "emas": 30}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
+	"pandong": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 40, "emas": 40}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
 }
 ## Where each community lays its dead to rest.
 const GRAVE_OF := {"melayu": "kubur", "cina": "kubur_cina", "india": "kubur_india", "kadazan": "kubur_kadazan", "iban": "kubur_iban"}
@@ -207,7 +213,8 @@ const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perig
 	"bomba",
 	"kubur_india", "kubur_kadazan", "kubur_iban",
 	"pangkalan",   # boats
-	"rumah_api", "taman_rafflesia", "tugu_helang", "tugu_harimau", "tempayan_naga", "astaka_juara"]   # trophies (Cabaran)
+	"rumah_api", "taman_rafflesia", "tugu_helang", "tugu_harimau", "tempayan_naga", "astaka_juara",   # trophies (Cabaran)
+	"datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong"]   # decorations
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]

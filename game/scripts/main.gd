@@ -371,6 +371,10 @@ func _ready() -> void:
 			await Review.check_finds(self)
 			get_tree().quit()
 			return
+		if arg("check") == "yards":
+			await Review.check_yards(self)
+			get_tree().quit()
+			return
 		if arg("check") == "help":
 			await Review.check_help(self)
 			get_tree().quit()

@@ -4559,6 +4559,108 @@ static func check_finds(m: Node) -> void:
 		print("bad: ", b)
 	print("FINDS all well" if bad.is_empty() else "FINDS %d things wrong" % bad.size())
 
+## --check=yards: the pieces of the five communities. Those the player places (ModelsShrine: a shrine, a drum, an altar,
+## a memorial) are whole and stand on their own tile; the small one beside every house is that of the people who live
+## there, and follows them when they change. Best with --demo=city.
+static func check_yards(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var bad := PackedStringArray()
+	# ---- the pieces the player places ----
+	var placed := ["datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong"]
+	for id: String in placed:
+		if not D.B.has(id) or not D.is_decor(id) or not D.ORDER.has(id) or not ModelsDecor.CATALOGUE.has(id):
+			bad.append("%s is not a decoration the player can place" % id)
+			continue
+		for key: String in ["b_" + id, "d_" + id]:
+			if not L.T.has(key) or (L.T[key] as Array).size() != 3 or (L.T[key] as Array).has(""):
+				bad.append("no text %s in three languages" % key)
+		var mesh := Models.mesh(id, 1, 0)
+		var box := mesh.get_aabb()
+		var n := Sheet.tris(mesh)
+		if n < 300 or n != int(ModelsDecor.CATALOGUE[id]["tris"]):
+			bad.append("%s has %d triangles, the catalogue says %d" % [id, n, int(ModelsDecor.CATALOGUE[id]["tris"])])
+		if box.position.x < -0.08 or box.position.z < -0.08 or box.end.x > 1.08 or box.end.z > 1.08 or box.position.y < -0.02 or box.size.y < 0.4:
+			bad.append("%s does not stand on its own tile: %s" % [id, str(box)])
+	# ---- the small pieces ----
+	for c: String in D.COMM:
+		var mesh := Models.mesh("sisi_" + c)
+		var box := mesh.get_aabb()
+		if Sheet.tris(mesh) < 100 or absf(box.position.x) > 0.3 or absf(box.end.x) > 0.3 or absf(box.position.z) > 0.3 or absf(box.end.z) > 0.3 or box.end.y > 0.85 or box.position.y < -0.02:
+			bad.append("the piece of %s is not a small thing on the ground: %d triangles, %s" % [c, Sheet.tris(mesh), str(box)])
+	# ---- beside the houses ----
+	for k in 3:
+		await _frame(m)
+	g.yards()
+	var seen := {}
+	var homes: Array = []
+	for b in g.blds:
+		if b.id != "rumah" and b.id != "rumah_panjang":
+			if b.node != null and b.node.get_node_or_null("yard") != null:
+				bad.append("a piece stands beside %s, which is no house" % b.id)
+			continue
+		var here := {}
+		for u in a.folk:
+			if u.home == b:
+				here[u.comm] = int(here.get(u.comm, 0)) + 1
+		var most := 0
+		for c: String in here:
+			most = maxi(most, int(here[c]))
+		var got := g.yard_of(b)
+		if here.is_empty() != (got == ""):
+			bad.append("a house with %d people has the piece '%s'" % [here.size(), got])
+		elif got != "" and int(here.get(got, 0)) != most:
+			bad.append("the piece of %s beside a house of %s" % [got, str(here)])
+		if got != "":
+			seen[got] = true
+			homes.append(b)
+			var piece := b.node.get_node("yard") as MeshInstance3D
+			var box := piece.mesh.get_aabb()
+			box.position += piece.position
+			if box.position.x < 0.0 or box.position.z < 0.0 or box.end.x > b.plan().x + 0.04 or box.end.z > b.plan().y + 0.04:   # (a finger's breadth over the edge is nothing)
+				bad.append("the piece of a %s stands off its ground: %s" % [b.id, str(box)])
+	print("YARDS %d houses with a piece, of %s" % [homes.size(), str(seen.keys())])
+	if homes.is_empty():
+		bad.append("no house with people in it")
+	else:
+		# the household changes: the piece follows; the house is built anew: it is back; nobody left: gone
+		var b: Game.Bld = homes[0]
+		var was := g.yard_of(b)
+		var other: String = D.COMM[(D.COMM.find(was) + 1) % D.COMM.size()]
+		var folk: Array = []
+		for u in a.folk:
+			if u.home == b:
+				folk.append([u, u.comm])
+				u.comm = other
+		g.yards()
+		if g.yard_of(b) != other:
+			bad.append("the people changed to %s, the piece is still '%s'" % [other, g.yard_of(b)])
+		g._make_node(b)
+		if g.yard_of(b) != "":
+			bad.append("a piece on a house that was only just built anew")
+		for k in 3:
+			await _frame(m)
+		g.yards()
+		if g.yard_of(b) != other or b.node.find_children("yard*", "", false, false).size() != 1:
+			bad.append("built anew: the piece is '%s'" % g.yard_of(b))
+		for e: Array in folk:
+			(e[0] as Agents.Unit).home = null
+		g.yards()
+		if g.yard_of(b) != "":
+			bad.append("nobody lives there, the piece stays")
+		for e: Array in folk:
+			(e[0] as Agents.Unit).home = b
+			(e[0] as Agents.Unit).comm = e[1]
+		g.yards()
+		if g.yard_of(b) != was:
+			bad.append("back as they were: '%s', not '%s'" % [g.yard_of(b), was])
+		var text := g.save_text()
+		if text.contains("sisi_"):
+			bad.append("the pieces are in the save")
+	for x in bad:
+		print("bad: ", x)
+	print("YARDS all well" if bad.is_empty() else "YARDS %d things wrong" % bad.size())
+
 ## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
 static func check_help(m: Node) -> void:
 	var g: Game = m.game

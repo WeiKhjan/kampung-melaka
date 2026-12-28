@@ -559,6 +559,7 @@ func _unseat(b: Bld) -> void:
 func _make_node(b: Bld) -> void:
 	if b.node:
 		b.node.queue_free()
+	_yard_t = 0.0   # (a house built anew gets its piece back at the next look)
 	# the node's own frame is the building's (origin at the corner of its plan), so whatever hangs on it turns with it
 	var plan := b.plan()
 	var flat := b.id == "jalan" or D.flat(b.id)
@@ -628,6 +629,61 @@ func _make_node(b: Bld) -> void:
 	if b.id == "kedai_tuak":   # tavern: its sign, in the language of the game
 		b.node.add_child(TavernSign.make(b.lvl, b.rot))
 	add_child(b.node)
+
+# ---------- what stands beside a house ----------
+# Every house has in its yard a small piece of its household's own (ModelsShrine.yard): a water jar and a lamp, a
+# little Datuk Kong shrine, a tulasi altar, the first stalks of the harvest, a teresang. It is that of the community
+# most of the people living there belong to, and changes by itself when they do. Nothing is saved.
+
+var _yard_t := 0.0
+
+## Where the piece stands on the house's own ground (x, z from the corner of its plan).
+func _yard_at(b: Bld) -> Vector2:
+	if b.id == "rumah":
+		return ModelsShrine.YARD_AT[b.variant % 3]
+	return ModelsShrine.YARD_LONG if b.id == "rumah_panjang" else Vector2.INF
+
+## Looks at who lives where and puts the right piece beside every house.
+func yards() -> void:
+	if agents == null:
+		return
+	var of := {}   # house -> {community: how many of its people}
+	for u in agents.folk:
+		if u.home != null:
+			if not of.has(u.home):
+				of[u.home] = {}
+			of[u.home][u.comm] = int(of[u.home].get(u.comm, 0)) + 1
+	for b in blds:
+		var at := _yard_at(b)
+		if at == Vector2.INF or b.node == null:
+			continue
+		var comm := ""
+		var most := 0
+		var here: Dictionary = of.get(b, {})
+		for c: String in D.COMM:   # in the order of the communities: a tie always falls the same way
+			if int(here.get(c, 0)) > most:
+				most = int(here[c])
+				comm = c
+		var id := "sisi_" + comm if comm != "" else ""
+		var was: Node = b.node.get_node_or_null("yard")
+		if (was.get_meta("id") if was != null else "") == id:
+			continue
+		if was != null:
+			b.node.remove_child(was)
+			was.queue_free()
+		if id == "":
+			continue
+		var m := MeshInstance3D.new()
+		m.name = "yard"
+		m.set_meta("id", id)
+		m.mesh = Models.mesh(id)
+		m.position = Vector3(at.x, 0, at.y)
+		b.node.add_child(m)
+
+## The community whose piece stands beside this house ("" for none).
+func yard_of(b: Bld) -> String:
+	var n: Node = b.node.get_node_or_null("yard") if b.node != null else null
+	return str(n.get_meta("id")).trim_prefix("sisi_") if n != null else ""
 
 static var _contact: Shader
 static func _contact_shader() -> Shader:
@@ -2628,6 +2684,10 @@ func _step(dt: float) -> void:
 	story.tick(dt)
 	hayat.tick(dt)
 	finds.tick(dt)
+	_yard_t -= dt
+	if _yard_t <= 0.0:
+		_yard_t = 2.0
+		yards()
 	orders.tick(dt)
 	bonds.tick(dt)
 	haz.tick(dt)

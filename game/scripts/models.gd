@@ -92,6 +92,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"taman": _taman(b, rng)
 		"jalan": _h_jalan(b, lvl)
 		_ when ModelsDecor.CATALOGUE.has(id): ModelsDecor.build(b, id, lvl, variant)
+		"sisi_melayu", "sisi_cina", "sisi_india", "sisi_kadazan", "sisi_iban": ModelsShrine.yard(b, ModelsShrine.YARDS[id])   # what stands beside a house
 		"balai": ModelsHall.balai(b, lvl)
 		"tabib": ModelsTown.tabib(b, lvl)
 		"hospital": ModelsTown.hospital(b, lvl)

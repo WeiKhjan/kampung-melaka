@@ -379,6 +379,11 @@ const BUILDING_SOUNDS := {
 	"kereta_lembu": {"shots": ["ox_bell", "ox_bell", "creak", "buffalo"], "every": [8.0, 18.0], "when": "day", "gain": 0.6},
 	"perahu": {"shots": ["creak"], "every": [16.0, 34.0], "when": "always", "gain": 0.4},
 	"gong_besar": {"shots": ["gong_big"], "every": [40.0, 90.0], "when": "day", "gain": 0.45},
+	"datuk_kong": {"loop": "amb_fire", "shots": ["leaf_gust"], "every": [16.0, 34.0], "when": "night", "gain": 0.2},
+	"beduk": {"shots": ["beduk"], "every": [40.0, 90.0], "when": "evening", "gain": 0.45},
+	"kuil_kecil": {"shots": ["handbell"], "every": [24.0, 50.0], "when": "day", "gain": 0.4},
+	"sininggazanak": {"loop": "amb_wind", "shots": ["leaf_gust"], "every": [16.0, 36.0], "when": "day", "gain": 0.3},
+	"pandong": {"shots": ["gong_small"], "every": [34.0, 70.0], "when": "evening", "gain": 0.35},
 	"pentas_kecil": {"shots": ["hand_drum", "hand_drum", "gong_small", "clap"], "every": [6.0, 14.0], "when": "evening", "gain": 0.6},
 }
 
