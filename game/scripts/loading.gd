@@ -181,7 +181,7 @@ static func done() -> void:
 			return
 	me._leaving = true
 	if OS.has_feature("web"):   # the page's own cover has hidden all this until now (shell.html)
-		JavaScriptBridge.eval("window.kmReady && window.kmReady()", true)
+		JavaScriptBridge.eval("window.kmReady ? window.kmReady() : (window.kmWhole = true)", true)
 	var from := Time.get_ticks_msec()   # (by the clock on the wall: a paused game must not keep the screen up)
 	while is_instance_valid(me) and Time.get_ticks_msec() - from < FADE * 1000.0:
 		me._face.modulate.a = 1.0 - smoothstep(0.0, 1.0, (Time.get_ticks_msec() - from) / (FADE * 1000.0))

@@ -75,7 +75,27 @@ body {
 #status-progress {
 	bottom: 10%;
 	width: 50%;
+	height: 8px;
 	margin: 0 auto;
+	appearance: none;
+	-webkit-appearance: none;
+	border: 0;
+	border-radius: 4px;
+	overflow: hidden;
+	background: #2c373b;
+	color: #e3b650;
+}
+
+#status-progress::-webkit-progress-bar {
+	background: #2c373b;
+}
+
+#status-progress::-webkit-progress-value {
+	background: #e3b650;
+}
+
+#status-progress::-moz-progress-bar {
+	background: #e3b650;
 }
 
 /* The engine is here and starts up: the page itself stands still for a while, so what moves is moved by transform and
@@ -478,6 +498,9 @@ body {
 					overlay.remove();
 				}
 			};
+			if (window.kmWhole) {   // (it was whole before this line was reached)
+				window.kmReady();
+			}
 			setTimeout(window.kmReady, 45000);
 		}
 	}, (err) => fail(loaded ? 'engine' : 'net', err));
