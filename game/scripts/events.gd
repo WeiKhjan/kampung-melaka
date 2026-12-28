@@ -410,12 +410,19 @@ func rite() -> Festival.Act:
 	var to: Array = _ground(c)
 	var at: Vector2 = to[1]
 	var turn: float = to[2]
+	var dug: Array = []
+	for e: Array in graves:   # the game was closed during the burial and opened again: it is the same grave
+		if e[0] == c and int(e[4]) == g.day:
+			dug = e
+			at = Vector2(e[1], e[2])
+			turn = float(e[3])
 	var v := Festival.Venue.new()   # a frame of 3 x 3 whose centre is the new grave
 	v.w = 3.0
 	v.d = 3.0
 	v.o = at - Vector2(1.5, 1.5)
 	v.rot = turn
-	graves.append([c, at.x, at.y, turn, g.day])
+	if dug.is_empty():
+		graves.append([c, at.x, at.y, turn, g.day])
 	if graves.size() > MAX_GRAVES:
 		graves.pop_front()
 	_stones()

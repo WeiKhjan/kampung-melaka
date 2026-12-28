@@ -306,11 +306,16 @@ class Evac extends Urgent:
 	var seats := 0
 	var walkers: Array[Festival.Part] = []  # on their way to the hall on foot
 	var helpers := 0                        # neighbours on the dry ground where the boats come in
+	var at_hall := {}                       # who is at the hall or on the way there; the others stay where they are if it is moved
 	var _sacks: ArrayMesh
 	func start(_snap: bool) -> void:
 		mid = v.mid3()
 		todo = marks.duplicate()
 		_fill()
+	func _got(p: Festival.Part, _k: Dictionary) -> void:
+		at_hall[p] = true
+	func _of_place(p: Festival.Part) -> bool:
+		return at_hall.has(p)
 	func where() -> Vector3:
 		for bt in boats:
 			if bt.state != "rest":
@@ -353,7 +358,7 @@ class Evac extends Urgent:
 						if _sacks == null:
 							_sacks = AnimsRescue._item("sack_pile")
 						var vv := f.of(shop)
-						f.prop(self, _sacks, vv.at(vv.w * 0.5, vv.d + 0.12), vv.rot, 0.0, false)
+						f.prop(self, _sacks, vv.at(vv.w * 0.5, vv.d + 0.12), vv.rot, 0.0, false).set_meta("elsewhere", true)
 				for p: Festival.Part in e[2]:   # and its men go home
 					if parts.has(p):
 						parts.erase(p)
@@ -527,6 +532,7 @@ class Evac extends Urgent:
 		p.u.node.rotation.y = lerp_angle(p.u.node.rotation.y, yaw, weight)
 	## To the hall and a place on its ground.
 	func _to_site(p: Festival.Part) -> void:
+		at_hall[p] = true
 		p.u.lift = 0.0
 		p.lift = 0.0
 		var k := seats

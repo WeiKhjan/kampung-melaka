@@ -556,6 +556,8 @@ func _refill() -> bool:
 		passes.append([mini(ch, N - 1), r, str(cast[r][1]), tok])
 		g.story.note("kisah_pass", ["y:p%d" % (passes.size() - 1)])
 		cast[r] = _entry(u)
+		if r == "k":   # (it was the one before who had come of age)
+			grown = u.age != 0
 		any = true
 	return any
 

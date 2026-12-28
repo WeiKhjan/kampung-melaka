@@ -25,7 +25,9 @@ class Scene extends Festival.Act:
 	func start(_snap: bool) -> void:
 		mid = v.mid3() if mid == Vector3.ZERO else mid
 		for e: Array in things:
-			f.prop(self, e[0], v.at(e[1], e[2]), v.rot + float(e[3]), float(e[4]) if e.size() > 4 else 0.0)
+			var q := f.prop(self, e[0], v.at(e[1], e[2]), v.rot + float(e[3]), float(e[4]) if e.size() > 4 else 0.0)
+			if _walled(v.at(e[1], e[2])):
+				q.set_meta("walled", true)
 		todo = marks.duplicate()
 		_fill()
 	func _fill() -> void:
@@ -72,6 +74,60 @@ class Scene extends Festival.Act:
 		p.next = k.get("next", [])
 		p.next_t = randf_range(2.0, 6.0)
 		f.send(p, v.at(k["x"], k["z"]), v)
+		p.walled = _walled(p.goal)
+	## Does another building than their own stand there?
+	func _walled(at: Vector2) -> bool:
+		var t := Vector2i(floori(at.x), floori(at.y))
+		return f.g.is_solid(t) and f.g.occ.get(t) != v.b
+	## The player has built, moved or pulled something down meanwhile: a scene goes along with its building and ends
+	## when that is gone, and nobody is left standing in the walls of a house that has been put up over them.
+	func keep_up() -> void:
+		if v == null:
+			return
+		if v.b != null:
+			if not f.g.blds.has(v.b):
+				over = true
+				return
+			var n := f.of(v.b)
+			if not n.o.is_equal_approx(v.o) or not is_equal_approx(n.rot, v.rot):
+				_go_along(n)
+		for k in range(parts.size() - 1, -1, -1):
+			var p := parts[k]
+			if not p.walled and p.mode != Festival.MARCH and _of_place(p) and _walled(p.goal):
+				parts.remove_at(k)
+				f.let_go(p)
+		for q: Node3D in props:
+			if q.visible and not q.has_meta("walled") and not (q is LionDance) and _walled(Vector2(q.position.x, q.position.z)):
+				q.visible = false
+	## Does this one stand where the scene is held, and so go where it goes? (In a flood most of them do not: Rescue.Evac.)
+	func _of_place(_p: Festival.Part) -> bool:
+		return true
+	func _go_along(n: Festival.Venue) -> void:
+		var was := v
+		v = n
+		var turn := n.rot - was.rot
+		var ground := f.g.terrain
+		for p in parts:
+			if not _of_place(p):
+				continue
+			var q := f._local(was, p.goal)
+			if p.face < 90.0:
+				p.face = wrapf(p.face + turn, -PI, PI)
+			p.u.lift = 0.0   # (off the floor that is no longer there; the lift comes back as they arrive)
+			f.send(p, n.at(q.x, q.y), n)
+			p.walled = _walled(p.goal)
+		for q: Node3D in props:
+			if q is LionDance or q.has_meta("elsewhere"):
+				continue
+			var at := Vector2(q.position.x, q.position.z)
+			var l := f._local(was, at)
+			var to := n.at(l.x, l.y)
+			q.position = Vector3(to.x, q.position.y - ground.walk_y(at.x, at.y) + ground.walk_y(to.x, to.y), to.y)
+			q.rotation.y += turn
+			if _walled(to):
+				q.set_meta("walled", true)
+		var c := f._local(was, Vector2(mid.x, mid.z))
+		mid = Vector3(n.at(c.x, c.y).x, mid.y, n.at(c.x, c.y).y)
 	func tick(dt: float) -> void:
 		_wait -= dt
 		if _wait <= 0.0:
@@ -867,8 +923,7 @@ static func gate(f: Festival, id: String) -> Vector2:
 
 ## Scenes of a feast: [from, until, how to build it, key]. `eve`: those of the evening before.
 static func plan(f: Festival, id: String, eve: bool) -> Array:
-	var h := f.hall()
-	var hg := f.hall_gate()
+	# (the hall is asked for as each scene begins: the player may move it or pull it down in the course of the day)
 	var c: Array = Festival.entry(id)["comm"]
 	match id:
 		"raya":
@@ -879,9 +934,9 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.1, 0.19, func() -> Festival.Act: return graves(f, "raya"), "main"],
 				[0.11, 0.46, func() -> Festival.Act: return open_houses(f, c, "feast_raya", 3, 7, elder_pairs(c, 2)), "show"],
 				[0.24, 0.44, func() -> Festival.Act: return play(f, c), "play"],
-				[0.46, 0.64, func() -> Festival.Act: return table(f, h, ["feast_raya", "feast_raya"], c, 16), "main"],
+				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_raya", "feast_raya"], c, 16), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
-				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["rebana_sit", "flute", "rebana_sit"])), "band"],
+				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["rebana_sit", "flute", "rebana_sit"])), "band"],
 				[0.5, 0.62, func() -> Festival.Act: return children(f, c, "sparkler", 6), "kids"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "raya"), "fw"]]
 		"cny":
@@ -894,9 +949,9 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.0, 0.08, func() -> Festival.Act: return long_crackers(f, c, gate(f, "tokong")), "crack"],
 				[0.08, 0.155, func() -> Festival.Act: return open_houses(f, c, "feast_cny", 2, 4, elder_pairs(c, 2, "ang_pow")), "main"],
 				[0.16, 0.44, func() -> Festival.Act: return lion_round(f), "main"],
-				[0.46, 0.64, func() -> Festival.Act: return table(f, h, ["feast_cny", "feast_cny"], c, 16), "main"],
+				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_cny", "feast_cny"], c, 16), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
-				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["erhu", "flute"])), "band"],
+				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["erhu", "flute"])), "band"],
 				[0.5, 0.62, func() -> Festival.Act: return children(f, c, "sparkler", 6), "kids"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "cny"), "fw"],
 				[0.5, 0.63, func() -> Festival.Act: return long_crackers(f, c, f.hall_gate()), "crack"],
@@ -905,7 +960,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			return [] if eve else [[0.46, 0.63, func() -> Festival.Act: return oranges(f), "main"],
 				[0.52, 0.6, func() -> Festival.Act: return crackers(f, c), "crack"],
 				[0.5, 0.6, func() -> Festival.Act: return long_crackers(f, c, gate(f, "tokong")), "crack"],
-				[0.47, 0.62, func() -> Festival.Act: return lantern_walk(f, "cina", [_home(f, c), gate(f, "tokong"), hg], 6), "walk"]]
+				[0.47, 0.62, func() -> Festival.Act: return lantern_walk(f, "cina", [_home(f, c), gate(f, "tokong"), f.hall_gate()], 6), "walk"]]
 		"qingming":
 			return [] if eve else [[-0.02, 0.19, func() -> Festival.Act: return graves(f, "qingming"), "main"]]
 		"duanwu":
@@ -914,7 +969,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 		"ghost":
 			return [] if eve else [[0.46, 0.63, func() -> Festival.Act: return puppets(f), "main"], [0.47, 0.6, func() -> Festival.Act: return offerings(f), "home"]]
 		"autumn":
-			return [] if eve else [[0.47, 0.63, func() -> Festival.Act: return lantern_walk(f, "cina", [_home(f, c), gate(f, "tokong"), hg, gate(f, "istana"), _home(f, c, 1)], 10), "main"],
+			return [] if eve else [[0.47, 0.63, func() -> Festival.Act: return lantern_walk(f, "cina", [_home(f, c), gate(f, "tokong"), f.hall_gate(), gate(f, "istana"), _home(f, c, 1)], 10), "main"],
 				[0.46, 0.63, func() -> Festival.Act: return open_houses(f, c, "mooncake", 2, 5), "home"]]
 		"solstice":
 			return [] if eve else [[0.46, 0.62, func() -> Festival.Act: return open_houses(f, c, "tangyuan", 3, 5, kneading), "main"]]
@@ -932,8 +987,8 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 					[0.47, 0.62, func() -> Festival.Act: return kolams(f, c, "both"), "main"]]
 			return [[-0.03, 0.1, func() -> Festival.Act: return worship(f, "india"), "main"],
 				[0.11, 0.46, func() -> Festival.Act: return open_houses(f, c, "feast_deepavali", 3, 7, elder_pairs(c, 2)), "main"],
-				[0.24, 0.44, func() -> Festival.Act: return dance(f, h, "kolattam", c, 6), "show"],
-				[0.46, 0.64, func() -> Festival.Act: return dance(f, h, "kolattam", c, 8, 8), "main"],
+				[0.24, 0.44, func() -> Festival.Act: return dance(f, f.hall(), "kolattam", c, 6), "show"],
+				[0.46, 0.64, func() -> Festival.Act: return dance(f, f.hall(), "kolattam", c, 8, 8), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
 				[0.47, 0.62, func() -> Festival.Act: return children(f, c, "sparkler", 8), "kids"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "deepavali"), "fw"]]
@@ -944,9 +999,9 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			return [[-0.03, 0.08, func() -> Festival.Act: return worship(f, "kadazan"), "main"],
 				[0.09, 0.46, func() -> Festival.Act: return harvest_march(f), "main"],
 				[0.2, 0.44, func() -> Festival.Act: return buffalo(f, c), "play"],
-				[0.46, 0.64, func() -> Festival.Act: return table(f, h, ["feast_kaamatan", "feast_kaamatan"], c, 16), "main"],
+				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_kaamatan", "feast_kaamatan"], c, 16), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
-				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["gong_beat", "drum_stand", "tuak_toast"])), "band"],
+				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["gong_beat", "drum_stand", "tuak_toast"])), "band"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "kaamatan"), "fw"]]
 		"gawai":
 			if eve:
@@ -954,11 +1009,11 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 					[0.47, 0.6, func() -> Festival.Act: return worship(f, "iban", 10), "main"]]
 			return [[-0.03, 0.08, func() -> Festival.Act: return worship(f, "iban"), "main"],
 				[0.09, 0.28, func() -> Festival.Act: return gallery(f), "home"],
-				[0.1, 0.45, func() -> Festival.Act: return dance(f, h, "ngajat", c, 6, 8), "main"],
+				[0.1, 0.45, func() -> Festival.Act: return dance(f, f.hall(), "ngajat", c, 6, 8), "main"],
 				[0.22, 0.44, func() -> Festival.Act: return roosters(f, c), "play"],
-				[0.46, 0.64, func() -> Festival.Act: return table(f, h, ["feast_gawai", "feast_gawai"], c, 16), "main"],
+				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_gawai", "feast_gawai"], c, 16), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
-				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["sape", "gong_beat", "tuak_toast"])), "band"],
+				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["sape", "gong_beat", "tuak_toast"])), "band"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "gawai"), "fw"]]
 		"haji":
 			return [] if eve else [[-0.03, 0.045, func() -> Festival.Act: return worship(f, "melayu"), "main"], [0.05, 0.2, func() -> Festival.Act: return sharing(f), "main"]]
@@ -970,17 +1025,17 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			return [] if eve else [[-0.03, 0.14, func() -> Festival.Act: return royal(f), "main"]]
 		"founding":
 			if eve:
-				return [[0.5, 0.61, func() -> Festival.Act: return lantern_walk(f, f.g.founder(), [gate(f, "istana"), hg], 8), "main"]]
+				return [[0.5, 0.61, func() -> Festival.Act: return lantern_walk(f, f.g.founder(), [gate(f, "istana"), f.hall_gate()], 8), "main"]]
 			return [[-0.02, 0.16, func() -> Festival.Act: return parade(f), "main"],
-				[0.16, 0.22, func() -> Festival.Act: return dance(f, h, "silat", Festival.ALL, 4, 12), "main"],
-				[0.22, 0.28, func() -> Festival.Act: return dance(f, h, "sumazau" if _has(f, "kadazan") else "joget", ["kadazan"] if _has(f, "kadazan") else Festival.ALL, 6, 12), "main"],
-				[0.28, 0.34, func() -> Festival.Act: return dance(f, h, "kolattam", ["india"] if _has(f, "india") else Festival.ALL, 6, 12), "main"],
-				[0.34, 0.4, func() -> Festival.Act: return dance(f, h, "ngajat" if _has(f, "iban") else "joget", ["iban"] if _has(f, "iban") else Festival.ALL, 6, 12), "main"],
-				[0.4, 0.46, func() -> Festival.Act: return lions_at_hall(f, 2) if _has(f, "cina") else dance(f, h, "joget", Festival.ALL, 6, 12), "main"],
+				[0.16, 0.22, func() -> Festival.Act: return dance(f, f.hall(), "silat", Festival.ALL, 4, 12), "main"],
+				[0.22, 0.28, func() -> Festival.Act: return dance(f, f.hall(), "sumazau" if _has(f, "kadazan") else "joget", ["kadazan"] if _has(f, "kadazan") else Festival.ALL, 6, 12), "main"],
+				[0.28, 0.34, func() -> Festival.Act: return dance(f, f.hall(), "kolattam", ["india"] if _has(f, "india") else Festival.ALL, 6, 12), "main"],
+				[0.34, 0.4, func() -> Festival.Act: return dance(f, f.hall(), "ngajat" if _has(f, "iban") else "joget", ["iban"] if _has(f, "iban") else Festival.ALL, 6, 12), "main"],
+				[0.4, 0.46, func() -> Festival.Act: return lions_at_hall(f, 2) if _has(f, "cina") else dance(f, f.hall(), "joget", Festival.ALL, 6, 12), "main"],
 				[0.2, 0.45, func() -> Festival.Act: return play(f, Festival.ALL), "play"],
-				[0.46, 0.65, func() -> Festival.Act: return table(f, h, ["long_feast", "long_feast"], Festival.ALL, 28), "main"],
+				[0.46, 0.65, func() -> Festival.Act: return table(f, f.hall(), ["long_feast", "long_feast"], Festival.ALL, 28), "main"],
 				[0.505, 0.65, func() -> Festival.Act: return spill(f, Festival.ALL), "spill"],
-				[0.47, 0.65, func() -> Festival.Act: return scene(f, h, Festival.ALL, band(h, ["kompang", "flute", "gong_beat"], "any") + onlookers(h, 9, "any", 0, "fireworks_watch")), "band"],
+				[0.47, 0.65, func() -> Festival.Act: return scene(f, f.hall(), Festival.ALL, band(f.hall(), ["kompang", "flute", "gong_beat"], "any") + onlookers(f.hall(), 9, "any", 0, "fireworks_watch")), "band"],
 				[0.52, 0.64, func() -> Festival.Act: return sky_show(f, "raya"), "fw"]]
 	return []
 
