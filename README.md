@@ -65,6 +65,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **季候风**：东北季候风带来雨水和中国、琉球的船；西南季候风带来古吉拉特、科罗曼德和阿拉伯的船；换季时海面平静。年中榴莲熟了，全甘榜都开心。
 - **拍照**：隐藏界面后点相机，拍一张带甘榜名字、天数和时代的照片。
 - **悠闲模式**：新甘榜默认开启，缺粮缺房也不会有人离开。还可以给甘榜取个名字。离开一阵再回来，会告诉你这段时间发生了什么。
+- **在游戏里更新**：安卓和 Windows 版有新版本时，标题画面会出一张小纸条，点“更新”就行，甘榜会先保存；点“以后再说”，几天内不再提。Mac 版会打开下载页。设置里也可以自己检查。
 
 ## English
 
@@ -110,6 +111,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **The monsoons:** the north-east monsoon brings rain and the ships of China and Ryukyu; the south-west monsoon brings those of Gujarat, the Coromandel coast and Arabia; between them the sea falls calm. In the middle of the year the durians drop and the whole kampung is glad.
 - **Photographs:** hide the interface and tap the camera for a picture with the kampung's name, day and era on it.
 - **Easy-going:** on by default in a new kampung: nobody leaves when food or beds run short. Give the kampung a name of its own. Come back after a while away and it tells you what happened meanwhile.
+- **Updates inside the game:** when a newer version is out, the Android and Windows versions show a small note at the title. Tap Update and the kampung is saved first; tap Later and it keeps quiet for some days. On a Mac it opens the download. Settings has a button to check for yourself.
 
 ## Bahasa Melayu
 
@@ -155,6 +157,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **Musim monsun:** monsun timur laut membawa hujan serta kapal dari China dan Ryukyu; monsun barat daya membawa kapal dari Gujerat, Koromandel dan Tanah Arab; di antaranya laut tenang. Pada pertengahan tahun durian gugur dan seluruh kampung riang.
 - **Gambar:** sembunyikan antara muka dan ketik kamera untuk mengambil gambar dengan nama kampung, hari dan zaman tertera.
 - **Santai:** dihidupkan secara lalai di kampung baru: tiada sesiapa pergi walaupun makanan atau rumah tidak cukup. Namakan kampung anda sendiri. Kembali selepas beberapa lama, dan kampung memberitahu apa yang berlaku semasa ketiadaan anda.
+- **Kemas kini dalam permainan:** apabila ada versi baharu, versi Android dan Windows memaparkan nota kecil di skrin tajuk. Tekan Kemas kini dan kampung disimpan dahulu; tekan Nanti dan ia senyap beberapa hari. Di Mac, muat turun dibuka di pelayar. Tetapan juga ada butang untuk menyemak sendiri.
 
 ---
 
@@ -169,7 +172,7 @@ Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`) 
 | **Browser** | `KampungMalaysia-Web.zip` | Unzip onto any static web host. `cloud/` holds a Cloudflare Worker that serves the game and stores saves (deploy with `cloud/deploy.sh` or the *Deploy browser game to Cloudflare* workflow once `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets are added; set the `CF_CUSTOM_DOMAIN` repository variable to serve it on your own hostname). |
 | **iOS** | `KampungMalaysia-iOS-Xcode.zip` | An Xcode project; needs a Mac and an Apple developer account. Without a Mac, open the browser version in Safari and "Add to Home Screen". |
 
-While the repository is private, the download links work only when signed in to GitHub.
+Each build carries the run number of that workflow (`tools/stamp_build.py`), and `version.json` beside the downloads lists the number and the size and SHA-256 of every file. Installed copies read it to offer an update (`updater.gd`). The Android version can only be updated by one signed with the same key. A build for an app store leaves all of this out through the feature tag `store`.
 
 ## Run it yourself
 
@@ -207,16 +210,18 @@ game/
     story.gd  talk.gd  book_ui.gd               chronicle, book, treasures, milestones, monsoons; what villagers say; their sheets
     threads.gd  nights.gd  models_tale.gd       stories that follow from what has happened, evenings of the arts, what goes on after dinner; their props
     strew.gd  anims_rite.gd  models_rite.gd      what is scattered by hand at a funeral and on a grave (paper money, petals, flowers), and what is lit and laid there
+    updater.gd  update_note.gd                  a newer version of the installed game: asking, fetching, putting it in place; the note about it
     ui.gd  fest_ui.gd  tutor.gd  orders.gd      interface, calendar, first-minutes hints, orders
     models*.gd  props.gd  chars.gd  anims_*.gd  every building, prop, character and animation, made in code
     terrain.gd  look.gd  sky.gd  cam.gd  fx.gd  the five sites, ground, sky and weather, camera, effects
     sfx.gd  cloud.gd  demo.gd  review.gd        sound, cloud saves, test towns and auto-player, capture helpers
+    review_update.gd                            the check of the updater (--check=update)
   shaders/       one shared diorama material, water, sky, post-processing
   assets/audio   music and sounds (made by tools/make_audio.py)
   assets/fonts   interface font (a subset of LXGW WenKai, rebuilt by tools/make_font.py)
   assets/sites   the painted picture of each place (kept as painted: their importer is "keep", ui.gd reads the files)
 cloud/           Cloudflare Worker for hosting the browser version with saves
-tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, test_saves.gd, test_font.gd, test_cabaran.gd, test_weather.gd, test_boats.gd, test_places.gd, test_tours.gd
+tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, stamp_build.py, test_saves.gd, test_font.gd, test_cabaran.gd, test_weather.gd, test_boats.gd, test_places.gd, test_tours.gd
 ```
 
 ## Credits
