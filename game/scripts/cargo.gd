@@ -108,16 +108,16 @@ static func bear(pk: String) -> String:
 	return BEAR[way_of(pk)]
 
 ## The animation for somebody with this pack, given what they would do without (lift_up, set_down, a walk, standing).
-static func anim(a: String, pk: String) -> String:
+static func anim(a: String, pk: String, hatch := false) -> String:
 	if not _anims:
 		_install()
 	var e := _info(pk)
 	var w: int = e[2]
 	match a:
 		"lift_up":
-			return UP[w]
+			return OUT[w] if hatch else UP[w]
 		"set_down":
-			return DOWN[w]
+			return IN[w] if hatch else DOWN[w]
 		"carry", "carry_head", "carry_pole", "carry_log", "walk", "stroll", "rain_walk":
 			return BIG[w] if e[3] == 2 else BEAR[w]
 		"idle":
@@ -127,6 +127,8 @@ static func anim(a: String, pk: String) -> String:
 const UP := ["cargo_up_arms", "cargo_up_head", "cargo_up_pole", "cargo_up_shoulder"]
 const DOWN := ["cargo_down_arms", "cargo_down_head", "cargo_down_pole", "cargo_down_shoulder"]
 const BIG := ["cargo_big_arms", "cargo_big_head", "cargo_big_pole", "cargo_big_shoulder"]
+const IN := ["cargo_in_arms", "cargo_in_head", "cargo_in_pole", "cargo_in_shoulder"]       # at a store's hatch (StoreDoor)
+const OUT := ["cargo_out_arms", "cargo_out_head", "cargo_out_pole", "cargo_out_shoulder"]
 const STAND := ["cargo_stand_arms", "cargo_stand_head", "cargo_stand_pole", "cargo_stand_shoulder"]
 
 # ---------- how it is taken up, borne and put down ----------
@@ -151,6 +153,8 @@ static func _install() -> void:
 		sp["face"] = "focus"
 		Anim.register(BIG[w], sp)
 		Anim.register(STAND[w], {"fn": stands[w], "len": 4.0, "face": "calm"})
+		Anim.register(IN[w], {"fn": [_in_arms, _in_head, _in_pole, _in_shoulder][w], "len": DOWN_LEN, "loop": false, "face": "focus", "blend": 0.12})
+		Anim.register(OUT[w], {"fn": [_out_arms, _out_head, _out_pole, _out_shoulder][w], "len": UP_LEN, "loop": false, "face": "focus", "blend": 0.12})
 
 ## Knees bent and the back down by e (1: the load stands on the ground).
 static func _crouch(p: PackedVector3Array, r: Anim.Rig, e: float, back: float) -> void:
@@ -218,6 +222,58 @@ static func _up_shoulder(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: floa
 
 static func _down_shoulder(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
 	_shoulder(p, r, smoothstep(0.0, 0.8, r.ph))
+
+## Into a hatch before them (e: 1 = right in), or out of it: forward and up from the arms, forward and down from
+## the head, forward from the shoulder.
+static func _hatch(p: PackedVector3Array, r: Anim.Rig, e: float, w: int) -> void:
+	_still(p, r, 0.0)
+	p[J.CHEST] = Vector3(0.22 * e, 0, 0)
+	p[J.HEAD] = Vector3(-0.1 * e, 0, 0)
+	match w:
+		0:
+			var lp := Vector3(0, 0.1, 0.17) * e
+			Anim.hand(p, Anim.BOTH, Vector3(0.1, 0.2, 0.115) + lp, Anim.CHEST, 0.5)
+			p[J.LOAD_P] = Vector3(0, 0.032, 0.048 + 0.1 * e)
+		1:
+			var lp := Vector3(0, -0.22 * e, 0.34 * e)
+			p[J.LOAD_P] = lp
+			Anim.hand(p, Anim.BOTH, Vector3(0.12, 0.52, 0.03) + lp, Anim.HEAD, 0.45)
+		2:
+			var lp := Vector3(0.06 * e, 0.2 * e, 0.5 * e)
+			p[J.LOAD_P] = lp
+			p[J.LOAD_R] = Vector3(-0.05, 0.06, 0)
+			Anim.hand(p, Anim.R, Vector3(-0.118, 0.325, 0.11) + lp, Anim.CHEST, 0.2)
+			Anim.reach(p, Anim.L, Vector3(0.0, 0.33, 0.16) + lp, e, Anim.CHEST, 0.3)
+		_:
+			var lp := Vector3(0.06 * e, 0.06 * e, 0.5 * e)
+			p[J.LOAD_P] = lp
+			p[J.LOAD_R] = Vector3(-0.1, 0.05, 0)
+			Anim.hand(p, Anim.R, Vector3(-0.115, 0.335, 0.125) + lp, Anim.CHEST, 0.2)
+			Anim.reach(p, Anim.L, Vector3(-0.02, 0.33, 0.16) + lp, e, Anim.CHEST, 0.3)
+
+static func _in_arms(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_hatch(p, r, smoothstep(0.0, 0.8, r.ph), 0)
+
+static func _in_head(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_hatch(p, r, smoothstep(0.0, 0.8, r.ph), 1)
+
+static func _in_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_hatch(p, r, smoothstep(0.0, 0.8, r.ph), 2)
+
+static func _in_shoulder(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_hatch(p, r, smoothstep(0.0, 0.8, r.ph), 3)
+
+static func _out_arms(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_hatch(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph), 0)
+
+static func _out_head(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_hatch(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph), 1)
+
+static func _out_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_hatch(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph), 2)
+
+static func _out_shoulder(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_hatch(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph), 3)
 
 ## A big load: the same walk, the back against the weight.
 static func _big_arms(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:

@@ -105,6 +105,17 @@ class Unit:
 	var pack := ""            # carry: what the load in hand looks like (Cargo: look/way/size), from the taking up until it is set down
 	var pack_own := false     # carry: the load is the walker's own business (an errand in walk mode): Walk gives and takes it
 	var worn_p := ""
+	var dv := Vector3.ZERO    # carry: drawn only: aside and up to a store's hatch (StoreDoor), added in _place
+	var dway := PackedVector3Array()
+	var dface := 0.0
+	var dstep := false        # the picture walks while the villager stands
+	var dv_t := 0.0
+	var dw := 0.0             # how much of it, 0..1
+	var dturn := 0.0
+	var dyaw_on := false      # turned toward the hatch in the picture; dyaw_true is how they really stand
+	var dyaw_true := 0.0
+	var door_k := -1
+	var door_b: Game.Bld
 	var sl := 0.0             # height above the ground as drawn (follows `lift` smoothly)
 	var off := Vector2.ZERO   # sidestep, drawn only
 	var gy := 0.0             # the ground under them, for whom and until when it holds (see _place)
@@ -307,7 +318,7 @@ func _place(u: Unit) -> void:
 		u.gy = ground_y(u.pos)
 		u.gy_pos = u.pos
 		u.gy_till = clock + LOOK_AGAIN
-	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y)
+	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y) + u.dv
 	if u.aboard:
 		p.y = u.deck_y
 	if u.fighter:
@@ -1118,6 +1129,8 @@ func _tick(dt: float) -> void:
 		b.eff = 0.0
 	_zz(dt, asleep)
 	clock += dt
+	if not _porters.is_empty():
+		StoreDoor.before(self, dt)   # carry
 	Solid.work(1.2)   # stand: the floors and posts of the houses, a little at a time
 	_survey(dt)
 	_rice(dt)
@@ -1136,6 +1149,8 @@ func _tick(dt: float) -> void:
 			_animate(u, dt)
 			continue
 		_villager(u, dt, asleep)
+		if u.pack != "" or u.dw > 0.0 or u.state == "pickup":
+			StoreDoor.after(self, u, dt)   # carry: the hatch of the store
 		_animate(u, dt)
 	g.sick = ill
 	crowd.tick(dt)
@@ -1449,7 +1464,7 @@ func _animate(u: Unit, dt: float) -> void:
 			if u.afloat:
 				u.anim = "pole_boat" if u.vel > 0.05 or u.pi < u.path.size() else "idle"
 			_dress(u)
-			Chars.pose(u.node, u.anim if u.pack == "" else Cargo.anim(u.anim, u.pack), clock if u.clocked else u.at)
+			Chars.pose(u.node, u.anim if u.pack == "" and not u.dstep else StoreDoor.anim(u), clock if u.clocked else u.at)
 			if u.near:
 				_heard(u)
 	_place(u)
@@ -1780,6 +1795,7 @@ const DOOR_PACE := 0.62     # how fast one goes on the steps and the verandah, t
 const DOOR_HOLD := 0.8      # seconds at the door, opening or shutting it
 const DOOR_SMALL := 0.6     # people are drawn larger than their houses: through the door they go a little smaller
 var _ajar: Array[Game.Bld] = []   # houses whose door is open or moving
+var _porters: Array[Unit] = []    # carry: carriers drawn at a store's hatch (StoreDoor)
 
 ## Does this house have a door that opens (a family house, whole and standing)?
 func has_door(b: Game.Bld) -> bool:
@@ -1971,6 +1987,7 @@ func _unload(u: Unit) -> void:
 	u.timer = randf_range(0.35, 0.65)
 	if had:
 		u.pause = u.timer   # setting it down
+		u.anim = "set_down"   # carry: at once, so that the load is not gone for the one frame between
 	# back from the stores with something for the workshop, when it is running low: one walk, two loads
 	if had and shop != null and shop == u.work and store != null and g.blds.has(store) and D.is_store(store.id) and g.blds.has(shop):
 		var f := g.to_fetch(shop)
@@ -2657,6 +2674,7 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 				u.foe = null
 				u.state = "idle"
 				u.pause = 0.6
+				u.anim = "set_down"   # carry: the last of it is set down, not dropped out of the picture
 				u.timer = randf_range(2.0, 5.0)
 		"idle", "wait", "lodge":
 			if u.state == "lodge":

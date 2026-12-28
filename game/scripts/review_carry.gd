@@ -211,7 +211,14 @@ static func _day(m: Node) -> void:
 	for r: String in ["padi", "ikan", "daging", "kayu", "rempah", "timah", "cili", "air"]:   # room in the stores: everybody has something to bring
 		g.res[r] = minf(float(g.res[r]), minf(g.cap * 0.3, 60.0))
 	g.sky.speed = 1.0
-	Engine.time_scale = 4.0
+	var scene: bool = m.arg("doors") != ""   # --doors=on / off: the day at a pace at which the doors are played, or would be
+	Engine.time_scale = 2.0 if scene else 4.0
+	if scene and g.find("gudang") != null:
+		m.rig.target = g.find("gudang").center()
+		m.rig.zoom = 9.0
+		m.rig._has_goal = false
+	var stood := {}
+	var doors := 0
 	var hauls := 0
 	var by := {}        # building id -> {look: times}
 	var ways := {}
@@ -226,6 +233,11 @@ static func _day(m: Node) -> void:
 			if u.role != "villager" or not is_instance_valid(u.node):
 				continue
 			a._dress(u)
+			if u.dw > 0.9 and not stood.has(u.serial):
+				stood[u.serial] = true
+				doors += 1
+			elif u.dw <= 0.0:
+				stood.erase(u.serial)
 			var shown := _shown(u)
 			var hauling := u.state == "haul" or (u.state == "bring" and u.loot > 0.0)
 			if hauling:
@@ -253,6 +265,8 @@ static func _day(m: Node) -> void:
 					ways[u.pack.get_slice("/", 1)] = int(ways.get(u.pack.get_slice("/", 1), 0)) + 1
 				late.erase(u.serial)
 			else:
+				if was.has(u.serial) and u.state == "idle" and u.pause > 0.05 and shown == "":
+					_fail("%s sets down with nothing in hand" % a.name_of(u))
 				was.erase(u.serial)
 				if shown != "" and not (u.pack_own and u.led):
 					late[u.serial] = float(late.get(u.serial, 0.0)) + dt
@@ -267,6 +281,14 @@ static func _day(m: Node) -> void:
 	parts.sort()
 	print("carry: %d hauls in a day; " % hauls, "; ".join(parts))
 	print("carry: ways ", ways)
+	var stores: Array = []
+	for r: String in D.RES:
+		stores.append("%s %.2f" % [r, float(g.res[r])])
+	print("carry: stores at dusk (day %d): %s" % [g.day, ", ".join(stores)])
+	if scene:
+		print("carry: doors %s: %d times a carrier stood at an open door" % [m.arg("doors"), doors])
+		if (doors == 0) != StoreDoor.off:
+			_fail("doors %s, and %d carriers at an open door" % [m.arg("doors"), doors])
 	if hauls < 20:
 		_fail("only %d hauls in a day of the test city" % hauls)
 	# every working building that stands there and makes goods was seen with its own
@@ -333,9 +355,193 @@ static func _walk(m: Node) -> void:
 		_fail("goods stay in the hands of somebody the player has left")
 	w.close()
 
+# ---------- the hatch of the granary (StoreDoor) ----------
+
+## Sends n villagers with goods to a store from a few steps before its door. Returns them.
+static func carriers(m: Node, b: Game.Bld, n: int, r := "padi", each := 6.0) -> Array:
+	var g: Game = m.game
+	var a := g.agents
+	var door := g.door(b)
+	var front := (door - Vector2(b.center().x, b.center().z)).normalized()
+	var side := Vector2(-front.y, front.x)
+	var out: Array = []
+	for u: Agents.Unit in a.folk:
+		if out.size() >= n:
+			break
+		if u.role != "villager" or u.ill > 0.0 or u.director != null or u.led or u.age != 1 or u.state in ["haul", "pickup", "enter", "exit"] or (u.work != null and u.work.id == "pemburu"):
+			continue
+		a._leave_place(u)
+		u.node.visible = true
+		u.pos = door + front * (2.6 + 0.45 * (out.size() / 2)) + side * ((out.size() % 2) - 0.5) * 0.5
+		u.lift = 0.0
+		u.sl = 0.0
+		u.gr = 0.0
+		u.visit = null
+		u.path = PackedVector2Array()
+		u.pi = 0
+		a._carry(u, null, r, each, b)
+		u.pause = 0.0
+		out.append(u)
+	return out
+
+## --carry=store,<level>,<carriers>: the granary so, the camera on its hatch, carriers on their way (for pictures).
+static func pose(m: Node, how: String) -> void:
+	var g: Game = m.game
+	var q := how.split(",")
+	var id := "istana" if q[0] == "palace" else "gudang"
+	var b := g.find(id)
+	if b == null:
+		return
+	b.lvl = clampi(int(q[1]) if q.size() > 1 else 1, 1, D.max_lvl(id))
+	g._make_node(b)
+	m.rig.target = b.center() + Vector3(0, 0, 0.8 if id == "istana" else 0.0)
+	m.rig.zoom = float(m.arg("zoom", "3.4"))
+	m.rig._has_goal = false
+	m.rig.refresh()
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	await m.get_tree().create_timer(float(m.arg("after", "0.4"))).timeout   # (the kampung has to be up first)
+	var l := carriers(m, b, int(q[2]) if q.size() > 2 else 1, q[3] if q.size() > 3 else "padi")
+	print("carry: %d carriers on their way" % l.size())
+
+static func _hatch_run(m: Node, b: Game.Bld, lvl: int, n: int, speed: float, cut := "") -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var what := "%s %d, %d carrier%s, %.0fx%s" % ["granary" if b.id == "gudang" else "Palace", lvl, n, "" if n == 1 else "s", speed, (", " + cut) if cut != "" else ""]
+	b.lvl = lvl
+	b.woe = ""
+	g._make_node(b)
+	if b.leaves.size() != 2:
+		_fail(what + ": the hatch has not its two leaves")
+		return
+	m.rig.target = b.center()
+	m.rig.zoom = 5.0
+	m.rig._has_goal = false
+	g.res["padi"] = minf(float(g.res["padi"]), g.cap * 0.3)
+	Engine.time_scale = 1.0
+	StoreDoor.only = [0]   # (the kampung goes on hauling meanwhile: its own carriers take the short way for now)
+	for k in 240:
+		await Review._frame(m)
+		if k >= 3 and b.ajar <= 0.0 and b.ajar_t <= 0.0:
+			break
+	var l := carriers(m, b, n)
+	if l.size() != n:
+		_fail(what + ": only %d carriers to be had" % l.size())
+		return
+	StoreDoor.only = l
+	var here := 0
+	Engine.time_scale = speed
+	var t := 0.0
+	var opened := -1.0
+	var first := -1.0
+	var last := -1.0
+	var shut := -1.0
+	var counted := {}
+	var most := 0.0
+	var nearest := 9.0
+	var cut_at := -1.0
+	var swung := 0.0
+	while t < 40.0:
+		var dt := await Review._frame(m)
+		t += dt
+		swung = maxf(swung, absf((b.leaves[0] as Node3D).rotation.y - (0.0 if float((b.leaves[0] as Node3D).get_meta("side")) > 0.0 else PI)))
+		if b.ajar > 0.5 and opened < 0.0:
+			opened = t
+		var at_hatch: Array = []
+		for u: Agents.Unit in l:
+			a._dress(u)   # (not done by itself where nothing is drawn)
+			most = maxf(most, u.dw)
+			if u.dw > 0.9 and u.vel <= 0.05 and not u.dstep:
+				at_hatch.append(Vector2(u.pos.x + u.dv.x, u.pos.y + u.dv.z))
+			if cut != "" and cut_at < 0.0 and u.dw > 0.5:
+				cut_at = t
+				if cut == "taken away":
+					a._unload(u)   # (as when a job is dropped: the goods are counted at once, wherever they are)
+				else:
+					b.woe = "fire"
+			if u.loot <= 0.0 and not counted.has(u.serial):
+				counted[u.serial] = t
+				if first < 0.0:
+					first = t
+				last = t
+				if cut == "":
+					if speed < StoreDoor.MOST and u.dw >= 0.9:
+						here += 1
+					if speed < StoreDoor.MOST and (b.ajar < 0.85 or u.dw < 0.6):
+						_fail("%s: goods counted with the hatch %d%% open and the carrier %d%% of the way to it" % [what, int(b.ajar * 100.0), int(u.dw * 100.0)])
+					if speed < StoreDoor.MOST and u.pack == "":
+						_fail(what + ": nothing in hand at the hatch")
+		for i in at_hatch.size():
+			for j in range(i + 1, at_hatch.size()):
+				nearest = minf(nearest, (at_hatch[i] as Vector2).distance_to(at_hatch[j]))
+		if counted.size() == n and b.ajar <= 0.0 and b.ajar_t <= 0.0:
+			var clear := true
+			for u: Agents.Unit in l:
+				if u.dw > 0.0 or u.dv != Vector3.ZERO or u.dyaw_on or (u.pack != "" and u.state != "haul" and u.state != "pickup"):
+					clear = false
+			if clear:
+				shut = t
+				break
+	Engine.time_scale = 1.0
+	b.woe = ""
+	StoreDoor.only = []
+	if counted.size() != n:
+		_fail("%s: %d of %d loads counted" % [what, counted.size(), n])
+	if cut == "" and speed < StoreDoor.MOST and here < maxi(1, n - 1):
+		_fail("%s: only %d of %d were at the doorway when their goods were counted" % [what, here, n])
+	if shut < 0.0:
+		_fail("%s: the hatch is still open, or somebody still at it, %.0f s later (ajar %.2f)" % [what, t - last, b.ajar])
+	if speed > StoreDoor.MOST:
+		if most > 0.0 or opened >= 0.0 or swung > 0.01:
+			_fail(what + ": the scene is played at this speed")
+	elif cut != "":
+		if cut_at < 0.0:
+			_fail(what + ": nobody came near the hatch")
+		elif shut - cut_at > 3.5:
+			_fail("%s: %.1f s until the hatch was shut and everybody back on their way" % [what, shut - cut_at])
+	else:
+		if opened < 0.0 or opened >= first:
+			_fail("%s: the hatch opened at %.2f s, the first load went in at %.2f s" % [what, opened, first])
+		if swung < 1.5:
+			_fail("%s: the leaves turned only %.2f" % [what, swung])
+		if shut >= 0.0 and (shut - last < 0.3 or shut - last > 4.0):
+			_fail("%s: the hatch was shut %.2f s after the last load" % [what, shut - last])
+		if nearest < 0.14:
+			_fail("%s: two carriers stand in each other at the hatch (%.2f apart)" % [what, nearest])
+	print("carry: %s: opened %.2f s, loads in %.2f..%.2f s, shut %.2f s, carriers at least %.2f apart" % [what, opened, first, last, shut, nearest if nearest < 9.0 else 0.0])
+
+static func _hatch(m: Node, id: String) -> void:
+	var g: Game = m.game
+	var b := g.find(id)
+	if b == null:
+		_fail("no %s in the test city" % id)
+		return
+	if g.find("rumah") != null and g.find("rumah").leaves.size() != 2:
+		_fail("the houses have lost their doors")
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.2
+	var lvl0 := b.lvl
+	for lvl in range(1, D.max_lvl(id) + 1):
+		for n: int in [1, 5]:
+			for speed: float in [1.0, 3.0]:
+				await _hatch_run(m, b, lvl, n, speed)
+	await _hatch_run(m, b, 2, 1, 1.0, "taken away")
+	await _hatch_run(m, b, 2, 2, 1.0, "fire")
+	b.lvl = lvl0
+	g._make_node(b)
+
 static func check(m: Node) -> void:
 	_bad = 0
-	_meshes(m)
-	await _walk(m)
-	await _day(m)
+	if m.arg("doors") != "":   # --doors=on / off: only the day, to lay the stores at dusk side by side (same seed, no sound:
+		StoreDoor.off = m.arg("doors") == "off"   # every sound draws from the common random numbers, a door's creak too)
+		Prefs.sound = false
+		seed(7)
+		await _day(m)
+	else:
+		_meshes(m)
+		await _walk(m)
+		await _hatch(m, "gudang")
+		await _hatch(m, "istana")
+		await _day(m)
 	print("CARRY all well" if _bad == 0 else "CARRY failed: %d" % _bad)

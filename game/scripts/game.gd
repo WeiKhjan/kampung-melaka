@@ -359,11 +359,13 @@ func food() -> float:
 
 ## The two leaves of a family house's door, each on its own hinge so that it can swing (Agents opens and shuts them).
 func _hang_doors(b: Bld) -> void:
-	var dd := Models.rumah_door(b.lvl, b.variant)
+	var store := b.id != "rumah"   # carry: a store's doors hang and swing the same way (StoreDoor)
+	var dd := StoreDoor.door(b.id) if store else Models.rumah_door(b.lvl, b.variant)
+	var wide := float(dd["w"]) if store else Models.DOOR_W
 	for s: float in [-1.0, 1.0]:
 		var leaf := MeshInstance3D.new()
-		leaf.mesh = Models.mesh("door_leaf", b.lvl, b.variant % 3)
-		leaf.position = Vector3(float(dd["x"]) - s * Models.DOOR_W * 0.5, dd["y"], float(dd["z"]) + 0.028)
+		leaf.mesh = StoreDoor.leaf_mesh(b.id, b.lvl) if store else Models.mesh("door_leaf", b.lvl, b.variant % 3)
+		leaf.position = Vector3(float(dd["x"]) - s * wide * 0.5, dd["y"], float(dd["z"]) + 0.028)
 		leaf.set_meta("side", s)
 		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(leaf)
@@ -618,6 +620,8 @@ func _make_node(b: Bld) -> void:
 	b.leaves = []
 	if b.id == "rumah":
 		_hang_doors(b)
+	elif StoreDoor.has(b.id):
+		_hang_doors(b)   # carry: the granary's hatch, the Palace's door
 	if b.id == "sawah":
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
