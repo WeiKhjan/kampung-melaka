@@ -89,6 +89,7 @@ var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
 var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
 var works := Works.new(self)     # what is being built (see Works)  # site
+var piles := SiteStock.new(self)  # the goods lying at the work sites, and what asks for them (see SiteStock)
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
 var tours: Tours                 # the visitors who come to walk the route of the place (see Tours)
 var glim := Glimmer.new(self)    # the lights of the kampung on the water after dark
@@ -304,6 +305,7 @@ func new_game() -> void:
 	story.begin()
 	sports.load_from({})
 	hayat.clear()
+	piles.clear()
 	customs.clear()
 	kisah.clear()
 	finds.clear()
@@ -1643,8 +1645,8 @@ func stock_of(b: Bld, r := "") -> float:
 
 ## How much of a resource fits in the building: a few batches of its product, a few cycles of each ingredient.
 func stock_cap(b: Bld, r := "") -> float:
-	if r == "" or r == out_res(b):
-		return batch(b) * D.STOCK_BATCHES
+	if r == "" or r == out_res(b) or (SiteStock.has_pile(b.id) and r == piles.good(b)):
+		return piles.unit(b) * piles.room()   # (SiteStock: more room in the open, and a batch is a piece of the pile)
 	return float(wants(b).get(r, 0.0))
 
 ## Put goods into the building's stock; returns what fitted.
@@ -1782,7 +1784,7 @@ func to_fetch(b: Bld) -> Array:
 		elif any.has(r):
 			low = 2.0 * float(any[r])
 		var room := float(w[r]) - have
-		var n := minf(minf(room, available(b, r)), D.CARRY)
+		var n := minf(minf(room, piles.reach(b, r)), D.CARRY)   # (the stores, and what lies at the makers)
 		if have >= low or n < 1.0 or (agents != null and agents.on_way(b, r)):
 			continue
 		var u := 1.0 - have / low + (0.001 * float(res[r]) if any.has(r) else 0.0)   # of the alternatives, the plentiful one
@@ -1805,13 +1807,17 @@ func pickup(from: Bld, r: String, n: float) -> float:
 		if got > 0.0:
 			changed.emit()
 		return got
-	return stock_take(from, r, n)
+	var took := stock_take(from, r, n)
+	piles.took(from, r, took)   # (SiteStock: a piece leaves the pile, for a reason)
+	return took
 
 ## A carrier puts goods down. At a store they join the town's stores (and count as the source's delivery);
 ## at any other building they go into its own stock, and what does not fit goes on to the stores.
 func dropoff(from: Bld, to: Bld, r: String, n: float, at: Vector3) -> void:
 	if to != null and blds.has(to) and not D.is_store(to.id):
-		n -= stock_put(to, r, n)
+		var put := stock_put(to, r, n)
+		piles.laid(from, to, r, put, n - put)   # (SiteStock: home from the wilds onto the pile, or straight from a pile to a workshop)
+		n -= put
 		if n < 0.01:
 			changed.emit()
 			return
@@ -1820,6 +1826,7 @@ func dropoff(from: Bld, to: Bld, r: String, n: float, at: Vector3) -> void:
 ## Goods have reached the town's stores.
 func deliver(b: Bld, r: String, n: float, at: Vector3) -> void:
 	var got := add(r, n, at)
+	piles.note_brought(b, r, got, n)
 	if b != null:
 		b.del_day += got
 	changed.emit()
@@ -2570,6 +2577,7 @@ func _process(dt: float) -> void:
 		agents.tick(h)
 		customs.tick(h)
 		works.tick(h)   # site
+		piles.tick(h)
 		tours.tick(h)
 	_tick_plan(dt)
 	# every 20 seconds, by the clock on the wall: what is built while the game stands still is kept too. (Then only the
@@ -3434,6 +3442,8 @@ func _made(b: Bld) -> void:
 	var r := out_res(b)
 	var n := batch(b)
 	b.stock[r] = stock_of(b) + n
+	piles.note_made(r, n)
+	piles.show(b)   # a piece is put down
 	if r == "makanan":
 		stats["meals"] = float(stats["meals"]) + n
 	elif r == "keris":
@@ -3452,12 +3462,7 @@ func _sell_abroad(b: Bld) -> void:
 func load_of(b: Bld) -> float:
 	if D.B[b.id].get("abroad", false):
 		return stock_of(b) if stock_of(b) >= 1.0 else 0.0
-	var q := batch(b)
-	if q <= 0.0:
-		return 0.0
-	# a warung keeps some meals on the counter for its guests ("counter" in data.gd)
-	var keep := float(D.B[b.id].get("counter", 0.0)) * D.level_mult(b.lvl)
-	return q if q > 0.0 and stock_of(b) >= q + keep - 0.01 else 0.0
+	return piles.load_of(b)   # only when something asks for it, and then a proper load (SiteStock)
 
 ## An evening visitor of community `c` is served at a warung (a meal), a bazaar stall (whatever is on the tables) or
 ## where rice wine is poured (rice-wine house, harvest and Gawai grounds, the great hall). Returns the good served
@@ -3618,9 +3623,10 @@ func info_rows(b: Bld) -> Array:
 			out.append(_row(r, _per_min(float(rate(b).get(r, 0.0))), "", "tip_out"))
 		if def.has("cycle"):
 			var full := stock_of(b) >= stock_cap(b) - 0.01
-			out.append(_row("box", "%d/%d" % [int(stock_of(b)), int(round(stock_cap(b)))], "warn" if full else "", "tip_stock"))
+			out.append(_row(r, "%d/%d" % [int(stock_of(b)), int(round(stock_cap(b)))], "warn" if full else "", "tip_stock"))
 		elif def.get("fell", false):
 			out.append(_row(r, "×%d" % int(round(batch(b))), "", "tip_load"))
+			out.append_array(piles.rows(b))
 		if b.drop != null and is_far(b):   # only worth a chip when the walk is the problem
 			out.append(_row("clock", "%d s" % int(round(b.trip)), "warn", "tip_walk"))
 	# ingredients: in stock here / needed for one batch

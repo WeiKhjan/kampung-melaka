@@ -2175,15 +2175,18 @@ func _fallback_rows(b: Game.Bld) -> Array:
 		out.append(row("seri", "+%d" % (int(def["seri"]) * lvl), "", "tip_seri"))
 	out.append_array(g.replant_rows(b))
 	var r := g.out_res(b)
+	if b.id == "pemburu":
+		out.append_array(g.piles.rows(b))   # the meat on the lodge's rack
 	if r != "":
 		if def.has("cycle"):
 			out.append(row(r, "%d%s" % [int(round(float(g.rate(b).get(r, 0.0)))), pm], "", "tip_out"))
 		out.append(row("cart", "%d%s" % [int(round(g.arrives(b))), pm], "", "tip_arrive"))
 		if def.has("cycle"):
 			var full := g.stock_of(b) >= g.stock_cap(b) - 0.01
-			out.append(row("box", "%d/%d" % [int(g.stock_of(b)), int(round(g.stock_cap(b)))], "warn" if full else "", "tip_stock"))
+			out.append(row(r, "%d/%d" % [int(g.stock_of(b)), int(round(g.stock_cap(b)))], "warn" if full else "", "tip_stock"))
 		elif def.get("fell", false):
 			out.append(row(r, "×%d" % int(round(g.batch(b))), "", "tip_load"))
+			out.append_array(g.piles.rows(b))
 		if b.drop != null:
 			out.append(row("clock", "%d s" % int(round(b.trip)), "warn" if g.is_far(b) else "", "tip_walk"))
 		for k: String in def.get("in", {}):
@@ -2446,6 +2449,15 @@ func open_info(b: Game.Bld) -> void:
 	if b.slots > 0:
 		_worker_row(b)
 		_pref_row(b)
+	if SiteStock.has_pile(b.id) and g.piles.on() and not sel_work:   # "bring it in": the workers carry off what lies here
+		var bring := ibtn("cart", func() -> void:
+			if g.piles.ask(b):
+				main.sfx.play("pop"), 1, L.t("bring_in"), 24)
+		bring.set_meta("key", "bring_in")
+		sheet_body.add_child(bring)
+		updaters.append(func() -> void:
+			if is_instance_valid(bring):
+				bring.disabled = not g.piles.can_ask(b))
 	if b.id == "gelanggang":
 		var tb := _cost_btn("shield", L.t("train"), 0, func() -> void:
 			var why := g.train()

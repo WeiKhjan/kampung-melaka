@@ -189,6 +189,8 @@ func _ready() -> void:
 		for k in (int(placed.get_slice("@", 1)) - 1 if placed.contains("@") else 0):
 			game._raise(b)
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
+	if arg("stock") != "":   # review: --stock=<pieces>: that many batches lying at every maker
+		ReviewStock.pose(self, arg("stock"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
@@ -477,6 +479,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "carry":
 			await ReviewCarry.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "stock":
+			await ReviewStock.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "outline":
@@ -1002,11 +1008,13 @@ func _process(dt: float) -> void:
 			_bot_t = 0.0
 			Demo.bot_us += Time.get_ticks_usec() - us
 		if game.run != null and game.run.over != "" and arg("shot") == "":   # checks: a short run ends the auto-player's game
+			print("SITE ", game.piles.report())
 			print("RUN %s %s medal=%d t=%d day=%d tasks=%d/%d pop=%d" % [game.run.id, game.run.over, game.run.medal, int(game.run.t), game.day, game.quest, game.run.tasks.size(), game.pop])
 			_bot = false
 			get_tree().quit()
 			return
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
+			print("SITE ", game.piles.report())
 			print("STATE ", Demo.state(self))
 			print("STORY ", Demo.tale(self))
 			_bot = false
