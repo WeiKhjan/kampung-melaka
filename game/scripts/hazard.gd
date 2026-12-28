@@ -721,6 +721,12 @@ func load_from(d: Variant) -> void:
 	if level > 0.0:   # (the water of another kampung's storm)
 		level = 0.0
 		_show()
+	if g.fest != null:   # (nobody is left standing at a fire or a flood that is forgotten here)
+		for f in fires:
+			g.fest._close(f.act)
+		for e: Array in _after:
+			g.fest._close(e[0])
+		g.fest._close(evac)
 	fires.clear()
 	_after.clear()
 	banked.clear()
