@@ -747,7 +747,7 @@ static func _sawah(b: MB) -> void:
 				rows[r].append(p)
 		_w_skin(b, rows, [earth.darkened(0.1), earth.lightened(0.14), earth.darkened(0.28)], MB.COL, under, under, false, false)
 	# still brown water over the mud (UV2.y = 1: drawn as field water, not as a pond)
-	b.quad(2.72, 2.72, 1.5, Paddy.WATER_Y, 1.5, Color(0.5, 0.36, 0.2), MB.PADDY)
+	b.quad(2.72, 2.72, 1.5, Paddy.WATER_Y, 1.5, Color(0.44, 0.36, 0.2), MB.PADDY)
 	for k in 4:
 		b.solid.uv2[b.solid.uv2.size() - 1 - k] = Vector2(MB.PADDY, 1.0)
 	_sawah_plots(b, earth)
@@ -885,18 +885,18 @@ static func _rice(b: MB) -> void:
 	# one clump: arching blades and nodding seed heads (tinted green to gold per instance)
 	var buf := b.leaf
 	var m2 := Vector2(MB.LEAF + 1.0, 0)   # (+1: the leaf shader leaves its colour alone, whatever the time of year: it tells the rice's growth)
-	for i in 10:
-		var a := TAU * i / 10.0 + 0.3 * (i % 2)
+	for i in 14:
+		var a := TAU * i / 14.0 + 0.3 * (i % 2)
 		var dir := Vector3(sin(a), 0, cos(a))
 		var side := Vector3(cos(a), 0, -sin(a))
 		var ear := i % 2 == 0
 		var top := 0.34 if ear else 0.27
-		var w := 0.008
+		var w := 0.013
 		var pts := [dir * 0.015 - side * w, dir * 0.015 + side * w, dir * 0.075 + side * w * 1.2 + Vector3(0, top * 0.72, 0), dir * 0.075 - side * w * 1.2 + Vector3(0, top * 0.72, 0)]
 		var cols := [0.62, 0.62, 0.88, 0.88]
 		var tip := dir * (0.17 if ear else 0.2) + Vector3(0, top * (0.78 if ear else 0.88), 0)
 		if ear:   # the seed head hangs over in a fat drop
-			pts.append_array([dir * 0.13 + side * 0.017 + Vector3(0, top, 0), dir * 0.13 - side * 0.017 + Vector3(0, top, 0), tip])
+			pts.append_array([dir * 0.13 + side * 0.026 + Vector3(0, top, 0), dir * 0.13 - side * 0.026 + Vector3(0, top, 0), tip])
 			cols.append_array([1.0, 1.0, 0.95])
 		else:
 			pts.append(tip)

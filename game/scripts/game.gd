@@ -845,11 +845,11 @@ func _remove_node(b: Bld) -> void:
 # The year of a paddy field, told by one batch (b.prog 0..1):
 #   bare water with last season's stubble sinking  ->  seedlings set row by row  ->  the rice grows tall and green
 #   ->  it turns gold  ->  it is cut row by row, down to the stubble.
-const RICE_BARE := 0.06      # until here: stubble going under
-const RICE_SET := 0.26       # by here every row is planted
-const RICE_TALL := 0.7       # full height
-const RICE_GOLD := 0.84      # fully ripe
-const RICE_CUT := 0.88       # the sickles start
+const RICE_BARE := 0.04      # until here: stubble going under
+const RICE_SET := 0.2       # by here every row is planted
+const RICE_TALL := 0.55       # full height
+const RICE_GOLD := 0.82      # fully ripe
+const RICE_CUT := 0.9       # the sickles start
 const RICE_STRAW := Color(0.82, 0.72, 0.42)
 
 ## Where clump (a, c) of n x n comes in the planting and in the cutting: row after row from one bund to the other.

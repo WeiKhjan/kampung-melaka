@@ -12,7 +12,10 @@ const WALK := 0.3                # tiles a second
 const TURN := 1.5                # radians a second
 const LANE := Vector2(0.5, 2.42)   # how far along the path it goes
 const ENTRY := Vector2(1.9, Paddy.LANE_Z)   # where it goes down into the back plot: no farmer works near the path here
-const FURROWS: Array[Vector2] = [Vector2(1.9, 1.0), Vector2(1.45, 1.0), Vector2(1.45, Paddy.LANE_Z)]
+const FURROWS: Array[Vector2] = [Vector2(1.9, 1.1), Vector2(1.25, 1.1), Vector2(1.45, Paddy.LANE_Z)]   # down, the furrow, out
+const JOIN := Vector2(2.7, 1.1)  # where the farmer takes the handle: behind it as it stands at the head of the furrow
+const BEHIND := 0.8              # the ploughman's place behind its shoulders
+const EVERY := 3                 # it ploughs before one planting in so many (a batch is short)
 const PULL := 0.38               # a steady pull at the plough, so that the plot is not kept from the planters for long
 const PEN: Array[Vector2] = [Vector2(1.5, 1.45), Vector2(1.6, 1.37), Vector2(1.55, 1.42)]
 const LANE_Y := 0.074
@@ -32,6 +35,11 @@ var wait := 0.0
 var clock := 0.0
 var going := 0.0                 # speed now
 var walked := 0.0                # tiles, all told (checks)
+var driver: Agents.Unit = null   # the farmer at the plough's handle (Agents._play asks: see drive)
+var driver_near := false
+var since := EVERY - 1         # plantings since it last ploughed
+var _await := 0.0                # seconds it still waits at the head of the furrow for the farmer
+var _was := 0.0
 var _then_lie := false
 var _ploughed := false
 var _blocked := false
@@ -45,7 +53,58 @@ static func settle(game: Game, bld: Game.Bld) -> void:
 	var k := Kerbau.new()
 	k.g = game
 	k.b = bld
+	bld.node.set_meta("kerbau", k)
 	bld.node.add_child(k)
+
+## Is the furrow being drawn now (from the head of the furrow to its end)?
+func pulling() -> bool:
+	return doing == "plough" and path.size() == 2
+
+## Where the ploughman stands, on the map.
+func handle() -> Vector2:
+	var q := JOIN if path.size() > 2 else at - Vector2(sin(face), cos(face)) * BEHIND
+	var p := b.node.transform * Vector3(q.x, 0, q.y)
+	return Vector2(p.x, p.z)
+
+## Agents._play, for a farmer at work in the field: while the buffalo ploughs, one of them walks behind it with a hand on the
+## plough, and goes back to the routine afterwards. true = this farmer is busy with that now. (It is work like any other
+## beat: what the field yields is counted before this is asked.)
+static func drive(a: Agents, u: Agents.Unit, bld: Game.Bld, dt: float) -> bool:
+	var k: Kerbau = bld.node.get_meta("kerbau", null) if bld.node != null and bld.node.has_meta("kerbau") else null
+	if k == null or not is_instance_valid(k) or u.beat == null:
+		return false
+	var on := k.doing == "plough" and k.path.size() >= 2
+	if not on:
+		if k.driver == u:   # done: back to the first beat of the season that has a place
+			k.driver = null
+			k.driver_near = false
+			for q: Life.Beat in u.beats:
+				if not q.here and (q.at == "" or q.at == Life.season(bld.prog)):
+					a._start_beat(u, bld, q)
+					break
+		return false
+	if k.driver == null or not is_instance_valid(k.driver.node) or k.driver.work != bld or k.driver.state != "work":
+		k.driver = u
+	if k.driver != u:
+		return false
+	var want := k.handle()
+	var d := want - u.pos
+	var far := d.length()
+	var mv := D.WALK * 0.9 * dt
+	u.walking = false
+	u.lift = 0.0
+	if far > maxf(mv, 0.04):
+		u.pos += d / far * mv
+		a._face(u, d, dt)
+		u.vel = D.WALK * 0.9
+		u.anim = "walk" if far > 0.3 else "carry"
+	else:
+		u.pos = want
+		a._face(u, k.heading(), dt)
+		u.vel = k.going
+		u.anim = "carry" if k.going > 0.1 else "idle"   # (both hands forward, on the handle)
+	k.driver_near = far < 0.25
+	return true
 
 func _ready() -> void:
 	add_to_group("kerbau")
@@ -88,6 +147,9 @@ func _process(dt: float) -> void:
 	if g == null or b.node == null:
 		return
 	clock += dt
+	if b.prog < _was - 0.5:
+		since += 1
+	_was = b.prog
 	lie = move_toward(lie, 1.0 if doing == "lie" else 0.0, dt * 0.7)
 	if path.is_empty():
 		_think(dt)
@@ -129,6 +191,8 @@ func _someone_ahead() -> bool:
 		for u: Agents.Unit in l:
 			if absf(u.pos.x - b.i - 1.5) > 2.6 or absf(u.pos.y - b.j - 1.5) > 2.6:
 				continue
+			if u == driver:
+				continue
 			var q := inv * Vector3(u.pos.x, 0, u.pos.y)
 			var d := Vector2(q.x, q.z) - at
 			var ahead := d.dot(fwd)
@@ -148,6 +212,9 @@ func _walk(dt: float) -> void:
 	var quick := 1.5 if doing == "plough" else 1.0
 	face += clampf(diff, -TURN * quick * dt, TURN * quick * dt)
 	going = 0.08   # shifting its feet as it turns
+	if pulling() and driver != null and not driver_near and _await > 0.0:
+		_await -= dt   # at the head of the furrow: the farmer is coming to take the handle
+		return
 	if absf(diff) < 0.25 and not _someone_ahead():
 		var s := minf((PULL if doing == "plough" else WALK) * dt, d.length())
 		at += Vector2(sin(face), cos(face)) * s   # always the way it faces
@@ -201,12 +268,15 @@ func _think(dt: float) -> void:
 	path = []
 	if in_wallow:
 		path.append(Vector2(Paddy.WALLOW.x, Paddy.LANE_Z))   # up on to the path first
-	if free and not _ploughed and not night:
+	var due := since >= (EVERY - 2 if b.prog > 0.5 else EVERY - 1)
+	if free and due and not _ploughed and not night:
 		path.append(ENTRY)
 		path.append_array(FURROWS)
 		doing = "plough"
+		_await = 4.0
+		since = -1 if b.prog > 0.5 else 0
 		Paddy.hold(b, true)
-	elif not night and b.workers > 0 and b.prog > Game.RICE_GOLD:   # the harvest is near: it waits where it will go down to plough
+	elif not night and b.workers > 0 and b.prog > Game.RICE_GOLD and due:   # the harvest is near: it waits where it will go down to plough
 		if at.distance_to(ENTRY) > 0.05:
 			path.append(ENTRY)
 			doing = "walk"

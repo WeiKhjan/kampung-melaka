@@ -354,15 +354,13 @@ void fragment() {
 	} else if (m == 10) { // flooded paddy: muddy mirror
 		if (UV2.y > 0.5) {   // the water of a rice field: still and brown with silt, the sky lying in it
 			float mud = vnoise(uv * 2.3);
-			vec3 r1 = dnoise(uv * 2.2 + vec2(TIME * 0.05, TIME * 0.03));
-			float sky = smoothstep(0.5, 0.8, r1.x * 0.6 + 0.4 * vnoise(uv * 0.8 + 7.0));
+			vec3 r1 = dnoise(uv * 1.6 + vec2(TIME * 0.04, TIME * 0.025));
+			float sky = smoothstep(0.3, 0.85, r1.x * 0.6 + 0.4 * vnoise(uv * 0.7 + 7.0));   // soft: no edges
 			float furrow = abs(fract(uv.y * 4.4) - 0.5);   // the plough's lines under the water
-			d = 0.86 + 0.16 * mud - 0.06 * (1.0 - smoothstep(0.0, 0.2, furrow)) * seen(4.4, px);
-			c *= mix(vec3(0.84, 0.78, 0.68), vec3(1.12, 1.04, 0.9), mud);
-			c = mix(c, vec3(0.5, 0.72, 0.95) * mix(1.0, 0.3, night_glow), 0.03 + sky * 0.58);
-			float glint = smoothstep(0.78, 0.9, dnoise(uv * 9.0 + vec2(TIME * 0.12, -TIME * 0.08)).x) * seen(9.0, px);
-			c = mix(c, vec3(0.95, 0.97, 0.98) * mix(1.0, 0.3, night_glow), glint * 0.35);
-			g = r1.yz * 0.035;
+			d = 0.84 + 0.12 * mud - 0.05 * (1.0 - smoothstep(0.0, 0.2, furrow)) * seen(4.4, px);
+			c *= mix(vec3(0.88, 0.86, 0.8), vec3(1.08, 1.04, 0.96), mud);
+			c = mix(c, vec3(0.5, 0.6, 0.66) * mix(1.0, 0.3, night_glow), 0.06 + sky * 0.34);
+			g = r1.yz * 0.03;
 			rough = 0.1; spec = 0.6; metal = 0.1; shine = 0.25;
 		} else {
 			vec3 r1 = dnoise(uv * 5.0 + vec2(TIME * 0.22, TIME * 0.1));

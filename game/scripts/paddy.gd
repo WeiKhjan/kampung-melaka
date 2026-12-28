@@ -20,17 +20,17 @@ const FRONT_X := 2.1             # ... and between plots 2 and 3
 const BUND_W := 0.16
 const WATER_Y := 0.035
 const PLOTS: Array[Rect2] = [Rect2(0.21, 0.21, 0.71, 1.11), Rect2(1.08, 0.21, 1.71, 1.11), Rect2(0.21, 1.62, 1.81, 1.17), Rect2(2.18, 1.62, 0.61, 1.17)]
-const SOW := [Vector2(0.86, 1.0), Vector2(0.62, 0.86), Vector2(0.0, 0.46), Vector2(0.46, 0.62)]   # each plot's share of the planting days
+const SOW := [Vector2(0.8, 1.0), Vector2(0.55, 0.85), Vector2(0.0, 0.5), Vector2(0.35, 0.6)]   # each plot's share of the planting days
 const CUT := [Vector2(0.3, 0.4), Vector2(0.0, 0.3), Vector2(0.5, 1.0), Vector2(0.4, 0.5)]          # ... and of the cutting
 const WALLOW := Vector2(0.56, 1.08)      # where the buffalo lies in the mud
 const WALLOW_AT := Rect2(0.22, 0.8, 0.7, 0.52)
 const HUT := Rect2(2.22, 0.12, 0.62, 0.86)   # the field hut and its ladder
 const NURSERY := 16              # seedlings in the nursery bed
-const SHEAVES: Array[Vector2] = [Vector2(0.42, 2.57), Vector2(0.98, 2.6), Vector2(1.0, 1.8), Vector2(1.95, 2.1), Vector2(2.34, 1.78), Vector2(0.5, 0.45), Vector2(1.7, 0.6)]
+const SHEAVES: Array[Vector2] = [Vector2(0.42, 2.57), Vector2(0.98, 2.6), Vector2(1.0, 1.82), Vector2(1.95, 2.1), Vector2(2.34, 1.8), Vector2(0.5, 0.45), Vector2(1.7, 0.6)]
 const SEEDLING := Color(0.6, 0.86, 0.16)
 const YOUNG := Color(0.52, 0.82, 0.14)
-const GREEN := Color(0.44, 0.76, 0.14)
-const GOLD := Color(0.97, 0.77, 0.25)
+const GREEN := Color(0.5, 0.8, 0.14)
+const GOLD := Color(0.98, 0.78, 0.22)
 const STRAW := Color(0.84, 0.72, 0.42)
 
 ## The clumps of one level's field: where each stands and when its turn comes.
@@ -74,14 +74,14 @@ static func lay(lvl: int) -> Lay:
 		# (the rows nearest the path stand back from it: the buffalo turns round there)
 		var z0 := r.position.y + (0.11 if p < 2 else 0.18)
 		var z1 := r.end.y - (0.18 if p < 2 else 0.11)
-		var rows := int((z1 - z0) / 0.26) + 1
-		var cols := int((r.size.x - 0.2) / 0.15) + 1
+		var rows := int((z1 - z0) / 0.2) + 1
+		var cols := int((r.size.x - 0.16) / 0.078) + 1
 		for j in rows:
 			var z := z0 + (z1 - z0) * j / maxf(1.0, rows - 1.0)
 			for i in cols:
 				var k := l.at.size()
-				var x := r.position.x + 0.1 + (r.size.x - 0.2) * i / maxf(1.0, cols - 1.0)
-				var q := Vector2(x + 0.03 * (_h(k, 1) - 0.5), z + 0.012 * (_h(k, 2) - 0.5))   # straight rows: set along a string
+				var x := r.position.x + 0.08 + (r.size.x - 0.16) * i / maxf(1.0, cols - 1.0)
+				var q := Vector2(x + 0.02 * (_h(k, 1) - 0.5), z + 0.012 * (_h(k, 2) - 0.5))   # straight rows: set along a string
 				if HUT.has_point(q) or WALLOW_AT.has_point(q) or q.distance_to(Vector2(0.62, 2.32)) < 0.1:   # (the scarecrow's pole)
 					continue
 				if lvl == 1 and q.distance_to(Vector2(0.4, 0.75)) < 0.1:   # under the spout
@@ -90,7 +90,7 @@ static func lay(lvl: int) -> Lay:
 					continue
 				var taken := false
 				for s in keep:
-					taken = taken or s.distance_to(q) < 0.13
+					taken = taken or s.distance_to(q) < 0.1
 				if taken:
 					continue
 				var f := clampf((float(i) + 0.5 + 0.6 * sin(float(j) * 2.3 + float(i) * 1.7)) / float(cols), 0.02, 0.98)
@@ -109,16 +109,16 @@ static func look(t: float, sow: float, cut: float, idle := false, late := 0.0) -
 	if idle and t <= 0.0:
 		return [0.0, STRAW, 0.5]
 	if t < Game.RICE_BARE:
-		return [0.12 * (1.0 - t / Game.RICE_BARE), STRAW.darkened(0.15), 0.5]   # last season's stubble going under
+		return [0.18 * (1.0 - t / Game.RICE_BARE), STRAW.darkened(0.15), 0.75]   # last season's stubble going under
 	var planted := maxf(Game.RICE_BARE + sow * (Game.RICE_SET - Game.RICE_BARE), late)
 	if t < planted:
 		return [0.0, STRAW, 0.5]   # not planted yet
 	if t >= Game.RICE_CUT and cut <= (t - Game.RICE_CUT) / (0.985 - Game.RICE_CUT):
-		return [0.12, STRAW, 0.5]   # cut
+		return [0.18, STRAW, 0.75]   # cut
 	var grown := smoothstep(planted, maxf(Game.RICE_TALL, planted + 0.22), t)   # (a plot planted late catches up)
-	var ripe := smoothstep(Game.RICE_TALL + 0.02 + 0.06 * cut, Game.RICE_GOLD - 0.01 + 0.04 * cut, t)   # plot after plot turns
+	var ripe := smoothstep(Game.RICE_GOLD - 0.14 + 0.05 * cut, Game.RICE_GOLD - 0.01 + 0.04 * cut, t)   # plot after plot turns
 	var col := SEEDLING.lerp(YOUNG, smoothstep(0.0, 0.2, grown)).lerp(GREEN, smoothstep(0.25, 0.75, grown)).lerp(GOLD, ripe)
-	return [lerpf(0.32, 1.15, grown), col, lerpf(0.6, 1.3, grown) + 0.08 * ripe]
+	return [lerpf(0.4, 1.1, grown), col, lerpf(0.5, 1.0, grown) + 0.06 * ripe]
 
 static func _xf(k: int, p: Vector2, h: float, wide: float, lean := 0.0) -> Transform3D:
 	if h <= 0.01:
@@ -187,7 +187,7 @@ static func update(b: Game.Bld, who := PackedVector2Array()) -> void:
 			if r < 0.42:
 				h *= lerpf(0.3, 1.0, smoothstep(0.12, 0.42, r))
 				at += d.normalized() * (0.42 - maxf(r, 0.0)) * 0.22
-		var ripe := smoothstep(Game.RICE_TALL, Game.RICE_GOLD, t) if h > 0.2 else 0.0
+		var ripe := smoothstep(Game.RICE_GOLD - 0.12, Game.RICE_GOLD, t) if h > 0.25 else 0.0
 		mm.set_instance_transform(k, _xf(k, at, h, float(lk[2]), 0.2 * ripe))
 		mm.set_instance_color(k, (lk[1] as Color).darkened(0.1 * _h(k, 6)))
 	for k in l.bed.size():
@@ -204,7 +204,7 @@ static func bed_height(t: float, idle: bool, k: int, n: int) -> float:
 		return 0.0
 	if t > 0.93:
 		return 0.28 * smoothstep(0.93, 1.0, t)
-	if t < Game.RICE_SET and float(k) / n >= (t - Game.RICE_BARE) / (0.86 * (Game.RICE_SET - Game.RICE_BARE)):
+	if t < Game.RICE_SET and float(k) / n >= (t - Game.RICE_BARE) / (SOW[0].x * (Game.RICE_SET - Game.RICE_BARE)):
 		return 0.28 + 0.1 * clampf(t / Game.RICE_BARE, 0.0, 1.0)
 	return 0.0
 

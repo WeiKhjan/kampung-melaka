@@ -2164,6 +2164,8 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 	if q == null:
 		_routine(u, b, u.why)
 		return
+	if b.id == "sawah" and b.lvl >= 2 and Kerbau.drive(self, u, b, dt):   # behind the plough while the buffalo draws it
+		return
 	if u.walking:
 		u.anim = q.go
 		u.speed = D.WALK * 0.62

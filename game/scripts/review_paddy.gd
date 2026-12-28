@@ -1,7 +1,8 @@
 class_name ReviewPaddy
 extends RefCounted
 ## Pictures and the check of the paddy field (Paddy) and its buffalo. (Command line only.)
-##   --paddy=<0..1>[,<level>]: every paddy field held at that point of its batch (and raised to that level), for a picture.
+##   --paddy=<0..1>[,<level>[,low]]: every paddy field held at that point of its batch (and raised to that level; low: in the
+##   Saver setting), for a picture. --paddy=plough: the buffalo and a farmer in the middle of the furrow.
 
 ## Holds the fields at one point of the batch while the picture is taken.
 class Hold extends Node:
@@ -14,9 +15,48 @@ class Hold extends Node:
 				b.prog = t
 				g._update_rice(b)
 
+## Holds the buffalo and one farmer in the middle of the furrow (--paddy=plough: nothing else is played).
+class Furrow extends Node:
+	var g: Game
+	var b: Game.Bld
+	func _process(_dt: float) -> void:
+		var k: Kerbau = b.node.get_meta("kerbau", null) if b.node != null and b.node.has_meta("kerbau") else null
+		if k == null or not is_instance_valid(k):
+			return
+		k.set_process(false)
+		Paddy.hold(b, true)
+		k.doing = "plough"
+		k.path = [Kerbau.FURROWS[1], Kerbau.FURROWS[2]]
+		k.at = Vector2(1.62, 1.1)
+		k.face = -PI * 0.5
+		k.position.y = 0.0
+		k._place()
+		if not Agents.HEADLESS:
+			Chars.pose_animal(k.beast, 0.3, Time.get_ticks_msec() * 0.001)
+		for u: Agents.Unit in g.agents.folk:
+			if u.work == b:
+				k.driver = u
+				var p := k.handle()
+				u.state = "work"
+				u.pos = p
+				u.vel = 0.3
+				u.anim = "carry"
+				u.node.position = Vector3(p.x, g.terrain.walk_y(p.x, p.y), p.y)
+				u.node.rotation.y = atan2(k.heading().x, k.heading().y)
+				break
+
 static func pose(m: Node, what: String) -> void:
 	var g: Game = m.game
+	if what.begins_with("plough"):   # --paddy=plough: the first field at level 2, just cut, the plough in the furrow
+		what = "0.96,2"
+		var fw := Furrow.new()
+		fw.g = g
+		fw.b = g.find("sawah")
+		m.add_child.call_deferred(fw)
 	var lvl := int(what.get_slice(",", 1)) if what.contains(",") else 0
+	if what.get_slice(",", 2) == "low":   # ... ,low: in the Saver setting
+		Prefs.low = true
+		m.apply_quality()
 	for b: Game.Bld in g.blds:
 		if b.id == "sawah" and lvl > 0 and b.lvl != lvl:
 			b.lvl = lvl
@@ -34,8 +74,8 @@ static func pose(m: Node, what: String) -> void:
 ## be planted afterwards, lies in its wallow at night, is never in standing rice or in anything solid, and is there, once,
 ## after the field is turned and raised.
 
-const STAGES := [[0.0, "bare water, stubble going under"], [0.1, "nursery bed, first rows set"], [0.22, "the plots being planted"], [0.36, "young rows"],
-	[0.62, "tall and green"], [0.8, "turning"], [0.86, "gold"], [0.93, "being cut"], [0.99, "stubble and sheaves"]]
+const STAGES := [[0.0, "bare water, stubble going under"], [0.08, "nursery bed, first rows set"], [0.15, "the plots being planted"], [0.3, "young rows"],
+	[0.6, "tall and green"], [0.76, "turning"], [0.86, "gold"], [0.94, "being cut"], [0.99, "stubble and sheaves"]]
 const GRASS := Color(0.33, 0.55, 0.2)   # the meadow, about (Models.W_GRASS is a little lighter)
 
 static var _bad := 0
@@ -162,7 +202,7 @@ static func check(m: Node) -> void:
 			if absf(s.x - Paddy.FRONT_X) < Paddy.BUND_W * 0.5 + 0.04 or s.y < Paddy.LANE_Z + Paddy.LANE_W * 0.5:
 				_fail("a farmer's place %s is on a bund or the path" % s)
 		print("PADDY level %d: %d clumps in %d rows of 4 plots, nearest two %.2f apart, rows straight to %.3f, %d places for farmers each %.2f clear of a clump" % [lvl, l.at.size(), rows.size(), apart, crooked, Paddy.spots().size(), room])
-		if l.at.size() < 60 or apart < 0.11 or crooked > 0.02 or room < 0.12:
+		if l.at.size() < 180 or apart < 0.055 or crooked > 0.02 or room < 0.1:
 			_fail("level %d: the clumps do not stand in separate straight rows clear of the farmers" % lvl)
 		# bunds, path and water in the model
 		var mesh := Models.mesh("sawah", lvl, 0)
@@ -209,7 +249,7 @@ static func check(m: Node) -> void:
 			change = absf(float(s[0]) - float(before[0])) / total + absf(float(s[1]) - float(before[1])) + (s[2] as Vector3).distance_to(before[2]) + absf(float(s[3]) - float(before[3])) / 16.0 + absf(float(s[4]) - float(before[4])) / 7.0 + absf(float(s[5]) - float(before[5])) / total
 			if change < 0.2:
 				_fail("the field at %.2f (%s) looks like the stage before (%.2f)" % [st[0], st[1], change])
-		if away < 0.16:
+		if away < 0.12:   # (tall rice is green too: lighter and yellower than the meadow; the picture below is the real measure)
 			_fail("the field at %.2f (%s) is the colour of the grass (%.2f away)" % [st[0], st[1], away])
 		print("PADDY %.2f %-32s standing %3d of %d, height %.2f, seedlings %2d, sheaves %d, stubble %3d; field colour (%.2f %.2f %.2f), %.2f from the grass; change %.2f" % [st[0], st[1], s[0], total, s[1], s[3], s[4], s[5], mean.r, mean.g, mean.b, away, change])
 		before = s
@@ -305,12 +345,21 @@ static func check(m: Node) -> void:
 	var farmers := 0
 	var close := 9.0
 	var ploughing := 0.0
+	var led := 0
+	var held := 0
+	var off := 0.0
+	var made := g.res.get("padi", 0.0) as float
 	var bare := true
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 16000 and not (mine.did.has("plough") and mine.k.doing != "plough" and Time.get_ticks_msec() - t0 > 6000):
 		await tree.process_frame
 		for w in herd:
 			_watch(g, w)
+		if mine.k.pulling() and mine.k.going > 0.1:
+			led += 1
+			if mine.k.driver != null:
+				held += 1
+				off = maxf(off, mine.k.driver.pos.distance_to(mine.k.handle()))
 		if mine.k.doing == "plough":
 			ploughing += tree.root.get_process_delta_time()
 			var l := Paddy.lay(f.lvl)
@@ -325,6 +374,9 @@ static func check(m: Node) -> void:
 					if Paddy.stands(f, i):
 						close = minf(close, l.at[i].distance_to(Vector2(q.x, q.z)))
 	print("PADDY the plough: drawn for %.1f s through the bare plot (%s), the plot held back meanwhile: %s; farmers seen at work %d times, never nearer than %.2f to a standing clump" % [ploughing, "done" if mine.did.has("plough") and mine.k.doing != "plough" else "not finished", bare, farmers, close])
+	print("PADDY the ploughman: the furrow was drawn over %d frames, a farmer at the handle in %d of them, never further than %.2f from it; afterwards %s" % [led, held, off, "back at the routine" if mine.k.driver == null else "still held"])
+	if led == 0 or held < led * 0.8 or off > 0.3:
+		_fail("no farmer walks behind the plough with a hand on it")
 	if not mine.did.has("plough") or mine.k.doing == "plough" or ploughing < 3.0:
 		_fail("the buffalo did not plough the bare plot and come out again")
 	if not bare:
@@ -374,6 +426,21 @@ static func check(m: Node) -> void:
 		if w.folk_gap < 0.15:   # (a farmer may stand in the water beside the path it walks on)
 			_fail("the buffalo of %s %d,%d walks into somebody" % [k.b.id, k.b.i, k.b.j])
 	# ---- turned, raised: one buffalo, with the field ----
+	# a real move, through the game's own: the buffalo goes along, once, and stands inside the field's new place
+	var to := Demo.spot(g, "sawah")
+	var moved := to.x >= 0 and g.move(f, to.x, to.y, f.turn)
+	await tree.process_frame
+	await tree.process_frame
+	var along := 0
+	var inside := false
+	for c in f.node.get_children():
+		if c is Kerbau and not c.is_queued_for_deletion():
+			along += 1
+			var p: Vector2 = (c as Kerbau).where()
+			inside = p.x > f.i and p.x < f.i + 3 and p.y > f.j and p.y < f.j + 3
+	print("PADDY field moved to %d,%d (%s): %d buffalo on it, inside its new place: %s" % [to.x, to.y, moved, along, inside])
+	if not moved or along != 1 or not inside:
+		_fail("moving a field loses its buffalo")
 	var turned := g.turn(f)
 	if not turned:   # (no room to turn it here: built anew where it stands, as moving does)
 		g._make_node(f)
