@@ -2035,9 +2035,29 @@ static func check_land(m: Node) -> void:
 			trunks += 1
 		g.mark_land(t)
 	var wood0 := float(g.res["kayu"])
-	print("LAND camp at %s with %d woodcutters; %d tiles marked beside it (%d with a tree; %d could not be built on before); water and meadow refused: %s; marks shown: %d" % [at, camp.workers, want.size(), trunks, no_build, refused, tr._marks.visible_instance_count if tr._marks != null else -1])
+	print("LAND camp at %s with %d woodcutters; %d tiles marked beside it (%d with a tree; %d could not be built on before); water and meadow refused: %s; trees picked out: %d" % [at, camp.workers, want.size(), trunks, no_build, refused, tr.picked_count("mark")])
 	if camp.workers < 2 or no_build != want.size() or not refused or g.marked.size() + g.opened.size() != want.size():
 		print("bad: the marks were not taken as they should be")
+		bad += 1
+	# The tool points at trees: a marked tile shows on what grows there, and a tap on a tree's crown finds its tile
+	# although the crown hangs over the tiles behind it; a tap on the meadow finds no tree.
+	var shown := 0
+	var picked := 0
+	var tried := 0
+	var look := Vector3(-0.5, -0.71, -0.5).normalized()
+	for t: Vector2i in want:
+		if not tr.tile_plants(t.y * Terrain.N + t.x).is_empty():
+			shown += 1
+		if tr.has_trunk(t.x, t.y):
+			tried += 1
+			var crown: Array = tr._measure_crowns(t.y * Terrain.N + t.x)[0]
+			var top := Vector3((crown[0] as Vector2).x, float(crown[2]) - 0.3, (crown[0] as Vector2).y)   # in the crown, far above its own tile on the screen
+			if tr.tree_under(top - look * 30.0, look, func(q: Vector2i) -> bool: return q == t) == t and g.can_mark(tr.tree_under(top - look * 30.0, look, g.can_mark)):
+				picked += 1
+	var meadow := tr.tree_under(Vector3(ist.i + 5.5, 0.0, ist.j + 5.5) - look * 30.0, look, g.can_mark)
+	print("LAND marks shown on the trees of %d tiles of %d; a tap on the crown found the tree %d times of %d; on the meadow: %s" % [shown, want.size(), picked, tried, meadow])
+	if shown < trunks or picked != tried or tried == 0 or meadow.x >= 0:
+		print("bad: the clearing tool does not find the trees")
 		bad += 1
 	var w := 0.0
 	var first := -1.0

@@ -4182,6 +4182,7 @@ func _make_ghost(id: String, lvl: int, variant: int, turn := 0) -> void:
 	g.add_child(ghost)
 
 func _free_ghost() -> void:
+	g.terrain.show_hover(Vector2i(-1, -1))
 	if ghost:
 		ghost.queue_free()
 		ghost = null
@@ -4316,12 +4317,21 @@ func _update_ghost() -> void:
 	var hint := "paint_hint" if D.paints(id) and placing["move"] == null else "place_hint"
 	if D.tool(id):
 		hint = "unmark_hint" if g.marked.has(Vector2i(i, j)) else "mark_hint"
+		# the tool points at trees: theirs is the line that shows where it is (the square only where nothing grows)
+		var col := Color(1.0, 0.3, 0.25) if why != "" else (Color(1.0, 0.9, 0.6) if g.marked.has(Vector2i(i, j)) else Color(0.75, 1.0, 0.8))
+		ghost_tile.visible = not g.terrain.show_hover(Vector2i(i, j), col)
 	place_lbl.text = L.t("b_" + id)
 	place_hint.text = L.t(hint) if why == "" else L.t(why)
 	place_hint.add_theme_color_override("font_color", INK if why == "" else RED)
 	place_ok.modulate = Color(1, 1, 1, 0.5) if why != "" else Color.WHITE
 
 func place_tap(sp: Vector2) -> void:
+	if D.tool(placing["id"]):
+		var t := _tool_tile(sp)
+		placing["i"] = t.x
+		placing["j"] = t.y
+		_update_ghost()
+		return
 	var p := rig.ground_at(sp)
 	var sz := Game.size_of(placing["id"], placing["turn"])
 	placing["i"] = clampi(int(round(p.x - sz.x * 0.5)), 0, Terrain.N - sz.x)
@@ -4374,7 +4384,19 @@ func confirm_place() -> void:
 # While a path is being placed, pressing on the lit tile (or right beside it) and dragging lays a line of path
 # tiles; a drag that starts anywhere else still moves the camera.
 
+## The tile the clearing tool is pointed at: the one whose tree is under the finger (a tall tree is tapped on its
+## crown, which hangs over the tiles behind it), else the ground there.
+func _tool_tile(sp: Vector2) -> Vector2i:
+	var ray: Array = rig.ray_at(sp)
+	var t := g.terrain.tree_under(ray[0], ray[1], g.can_mark)
+	if t.x >= 0:
+		return t
+	var p := rig.ground_at(sp)
+	return Vector2i(clampi(int(floor(p.x)), 0, Terrain.N - 1), clampi(int(floor(p.z)), 0, Terrain.N - 1))
+
 func _tile_at(sp: Vector2) -> Vector2i:
+	if not placing.is_empty() and D.tool(placing["id"]):
+		return _tool_tile(sp)
 	var p := rig.ground_at(sp)
 	return Vector2i(clampi(int(floor(p.x)), 0, Terrain.N - 1), clampi(int(floor(p.z)), 0, Terrain.N - 1))
 
