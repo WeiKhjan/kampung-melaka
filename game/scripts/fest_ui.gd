@@ -135,7 +135,10 @@ func open_feast() -> void:
 func _look(zoom: float) -> void:
 	var st: Array = f.status()
 	if st[2] != Vector3.INF:
-		ui.rig.focus(st[2], zoom)
+		if ui.main.walk.mode == "":   # beside the people there, and it stays with them behind the panel
+			ui.main.moments.eye.go(func() -> Vector3: return f.status()[2], zoom)
+		else:
+			ui.rig.focus(st[2], zoom)
 	if st[0] == "soon":
 		g.toast.emit(L.t("fest_starts", [_clock(st[1])]), 0)
 	elif st[0] == "over":
@@ -237,7 +240,7 @@ func host_btn(b: Game.Bld, acts: Container) -> void:
 		elif f.host():
 			ui.main.sfx.play("good")
 			ui.close_sheet()
-			ui.rig.focus(b.center(), 6.0), 2, "%s %d" % [L.t("host"), int(Festival.HOST_COST)], 24)
+			ui.go_see(b.center(), 6.0, func() -> Vector3: return b.center() if f.hosting > 0.0 and g.blds.has(b) else Vector3.INF), 2, "%s %d" % [L.t("host"), int(Festival.HOST_COST)], 24)
 	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	acts.add_child(h)
 

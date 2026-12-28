@@ -119,6 +119,7 @@ jobs:
             sail
             games
             kisah
+            eventcam
           "
           one() { XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
           export -f one

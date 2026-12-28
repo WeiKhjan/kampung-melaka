@@ -6268,6 +6268,11 @@ static func _game_place(g: Game, id: String) -> Game.Bld:
 				best = Vector2i(i, j)
 	return g.place(id, best.x, best.y, true) if best.x >= 0 else null
 
+## --check=eventcam: the camera beside the people of every kind of event, and the window through what stands before them.
+## Too long for here: review_event.gd.
+static func check_eventcam(m: Node) -> void:
+	await ReviewEvent.run(m)
+
 ## A place of the picture as the window knows it (a check runs in a window of another size than the picture).
 static func _finger(m: Node, at: Vector2) -> Vector2:
 	return m.get_viewport().get_final_transform() * at
