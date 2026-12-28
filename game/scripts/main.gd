@@ -110,6 +110,12 @@ func _ready() -> void:
 	sfx.game = game   # each building has its own voice when zoomed in
 	add_child(game)
 	game.setup(terrain, sky)
+	if SaveFile.slot == "run" and game.run == null and arg("run") == "":   # the run could not be read. Not a new kampung in the run's files: home
+		SaveFile.slot = ""
+		Game.SAVE_OFF = true
+		set_process(false)
+		_reload.call_deferred()
+		return
 	game.agents.rig = rig   # who is close to the camera gets sounds and glances
 	game.agents.sfx = sfx
 	await Loading.step("paint")

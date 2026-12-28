@@ -80,7 +80,7 @@ func _run() -> void:
 		push_error("user:// is not empty: set XDG_DATA_HOME to an empty folder")
 		quit(1)
 		return
-	for part: Callable in [_files, _half_way, _no_room, _cloud, _on_the_way, _shelf]:
+	for part: Callable in [_files, _half_way, _no_room, _cloud, _on_the_way, _run_damaged, _shelf]:
 		var whole = await part.call()
 		_check(whole == true, "every check of this part was made")   # a script error would leave it early, without a word
 	print("Save checks finished with %d failures" % failures)
@@ -278,6 +278,37 @@ func _on_the_way() -> bool:
 	var here: String = main.game.kid
 	_check(not main.adopt_save(there) and SaveFile.newest()["kid"] == here and main.cloud.code == first and not Game.SAVE_OFF, "no room to keep the one that is here: it is not replaced")
 	DirAccess.open("user://").remove("kampungs")
+	_wipe()
+	return true
+
+## A short run whose save is damaged must not leave the player in between: the own kampung is there, under its code.
+func _run_damaged() -> bool:
+	print("a short run that cannot be read (script errors are expected here)")
+	Game.SAVE_OFF = false
+	await _boot()
+	_found(1111.0)
+	_check((await _push())[0], "a kampung with a code")
+	var code: String = main.cloud.code
+	var kid: String = main.game.kid
+	main.go_run("rimba")
+	await _again()
+	_check(main.game.run != null and SaveFile.slot == "run", "a short run")
+	main.game.save_game()
+	var d: Dictionary = SaveFile.newest()
+	(d["blds"] as Array).append(["rumah", 1, null, [], 0, 0])
+	main.go_home()
+	await _again()
+	_check(main.game.kid == kid and SaveFile.slot == "", "back home")
+	for p: String in ["user://run.json", "user://run.bak.json"]:
+		_put(p, JSON.stringify(d))
+	main.go_run("")
+	await _again()
+	for k in 30:
+		await process_frame
+	if current_scene != main:
+		await _again()
+	_check(SaveFile.slot == "" and main.game.settled and main.game.kid == kid and main.game.run == null, "it cannot be read: the own kampung is back")
+	_check(main.cloud.code == code and Cabaran.unfinished() == "", "...with its code, and the run is gone")
 	_wipe()
 	return true
 
