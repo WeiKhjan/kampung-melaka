@@ -3,12 +3,13 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", "tools/test_sound.gd", "tools/test_cabaran.gd", "tools/test_saves.gd", "tools/test_font.gd", "tools/test_models.gd", "tools/test_motion.gd", "tools/test_weather.gd", ".github/workflows/build.yml"]
+    paths: ["game/**", "tools/test_sound.gd", "tools/test_cabaran.gd", "tools/test_saves.gd", "tools/test_font.gd", "tools/test_models.gd", "tools/test_motion.gd", "tools/test_weather.gd", "tools/stamp_build.py", ".github/workflows/build.yml"]
 permissions:
   contents: write
 concurrency:
-  group: build
-  cancel-in-progress: true
+  # Each branch by itself: a test build must not stop main while it is putting the downloads up. On main a second push waits.
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
   GODOT_VERSION: "4.6.3"
 jobs:
@@ -107,8 +108,10 @@ jobs:
             grep -q "^RUN $c " run-$c.log
             grep -q "^RUN $c won" run-$c.log || echo "::warning::Cabaran: the auto-player lost $c ($(grep "^RUN $c " run-$c.log))"
           done
+      # (update: the game's own updater against a small server inside the check: newer, same, older, no internet, damaged
+      # downloads, and the program really replaced and started again, with a stand-in.)
       # One check a line in the list; each has to end with its own "NAME all well". Four at a time, one for each core.
-      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, and the messages at the top, one at a time
+      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, land cleared by hand, updates, and the messages at the top, one at a time
         run: |
           CHECKS="
             deeds
@@ -125,6 +128,8 @@ jobs:
             front
             games
             eventcam
+            update
+            fell
             notes
           "
           one() { XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
@@ -229,6 +234,25 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOS
           sed -i 's/^          //' ~/.config/godot/editor_settings-$V.tres
+      # Every build has a number, so that an installed copy can tell a newer one (game/scripts/updater.gd) and Android
+      # takes it for one: the run number of this workflow, which only goes up, on branches too. It is written into this
+      # checkout only. (It begins again at 1 if this file is ever renamed: add an offset then.)
+      # The key's fingerprint goes with it: a copy signed with another key cannot be updated over.
+      - name: Number this build
+        env:
+          ALIAS: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          STOREPASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ "$ANDROID_MODE" = release ]; then
+            KEYS=~/keys/release.keystore
+          else
+            KEYS=~/keys/debug.keystore ALIAS=androiddebugkey STOREPASS=android
+          fi
+          export STOREPASS
+          keytool -exportcert -keystore "$KEYS" -alias "$ALIAS" -storepass:env STOREPASS -file "$RUNNER_TEMP/key.der"
+          CERT=$(sha256sum "$RUNNER_TEMP/key.der" | cut -c1-64)
+          python3 tools/stamp_build.py stamp "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$CERT"
+          echo "KEY_CERT=$CERT" >> "$GITHUB_ENV"
       - name: Import
         run: timeout 900 godot --headless --path game --import
       # The interface's pictures of buildings, people and goods are drawn here, once, and shipped in the app:
@@ -262,6 +286,13 @@ jobs:
           unzip -tq build/android/KampungMalaysia.apk
           unzip -l build/android/KampungMalaysia.apk | grep -q "baked/thumbs.json"   # the pictures are really in the app
           unzip -l build/android/KampungMalaysia.apk | grep -q "baked/thumbs_1.res"
+          unzip -p build/android/KampungMalaysia.apk assets/baked/build.json | grep -q "\"n\": $GITHUB_RUN_NUMBER,"   # and it knows its number
+          # what the updater counts on: the number Android goes by, the right to open the Install screen, and the key
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$TOOLS/aapt2" dump badging build/android/KampungMalaysia.apk > badging.txt
+          grep -Eq "versionCode=.?$GITHUB_RUN_NUMBER([^0-9]|\$)" badging.txt
+          grep -q "android.permission.REQUEST_INSTALL_PACKAGES" badging.txt
+          "$TOOLS/apksigner" verify --print-certs build/android/KampungMalaysia.apk | tr -d ':' | tr 'A-F' 'a-f' | grep -q "$KEY_CERT"
           godot --headless --path game --export-release "Web" ../build/web/index.html 2>&1 | grep -v savepack | tail -20
           test "$(stat -c %s build/web/index.wasm)" -gt 10000000
           test -s build/web/index.pck
@@ -310,6 +341,9 @@ jobs:
           cp android/KampungMalaysia.apk KampungMalaysia-Android.apk
           (cd web && zip -q -r ../KampungMalaysia-Web.zip .)
           ls -la
+      # What installed copies ask for to learn of this build: its number, and the size and SHA-256 of each download.
+      - name: The list for the updater
+        run: python3 tools/stamp_build.py list build "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$KEY_CERT"
       - uses: actions/upload-artifact@v4
         with:
           name: kampung-malaysia-builds
@@ -320,6 +354,7 @@ jobs:
             build/KampungMalaysia-Mac.zip
             build/KampungMalaysia-Windows.zip
             build/KampungMalaysia-iOS-Xcode.zip
+            build/version.json
 
   # Keeps one "latest" pre-release with the newest downloads.
   publish:
@@ -339,15 +374,23 @@ jobs:
           cd build
           FILES=$(ls KampungMalaysia-*)
           NOTES="甘榜马来西亚 Kampung Malaysia 试玩包（自动生成，提交 ${GITHUB_SHA::7}）。
-          安卓 Android：下载 KampungMalaysia-Android.apk 安装（需允许「安装未知来源应用」）。卸载会删除存档。
+          安卓 Android：下载 KampungMalaysia-Android.apk 安装（需允许「安装未知来源应用」）。卸载会删除存档。以后有新版本，游戏里会提示。
           Windows 电脑（64 位 Windows 10/11）：下载 KampungMalaysia-Windows.zip，先全部解压，再双击 Kampung Malaysia.exe。程序没有签名，第一次会出现蓝色的「Windows 已保护你的电脑」：点「更多信息」，再点「仍要运行」。(Unzip first, then open Kampung Malaysia.exe; on the blue screen choose More info, Run anyway.)
           苹果电脑 Mac：下载 KampungMalaysia-Mac.zip，解压后把 Kampung Malaysia 拖到「应用程序」。第一次打开时 macOS 会拦一下（应用没有 Apple 开发者签名）：到「系统设置 → 隐私与安全性」往下找到 Kampung Malaysia，点「仍要打开」。
           浏览器 Browser：KampungMalaysia-Web.zip 解压后放到任何静态网站空间即可游玩。
           iOS：KampungMalaysia-iOS-Xcode.zip 是 Xcode 工程，需要 Mac 和 Apple 开发者账号签名后才能装到 iPhone；也可以直接用 Safari 打开浏览器版并「添加到主屏幕」。"
+          # Installed copies read version.json, and the files are replaced one by one. So the list goes away first and
+          # comes back last, when everything it speaks of is there. In between, or if this job is stopped half way, a
+          # game that asks finds no list and says nothing; one that was already fetching a file gets a wrong sum or
+          # nothing at all, throws it away and is told to try again in a few minutes.
           if gh release view latest > /dev/null 2>&1; then
+            if gh release view latest --json assets --jq '.assets[].name' | grep -qx version.json; then
+              gh release delete-asset latest version.json --yes
+            fi
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
             gh release edit latest --notes "$NOTES" --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版"
             gh release upload latest $FILES --clobber
           else
             gh release create latest $FILES --prerelease --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
+          gh release upload latest version.json --clobber

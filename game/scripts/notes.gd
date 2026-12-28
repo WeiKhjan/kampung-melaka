@@ -5,7 +5,8 @@ extends RefCounted
 ##   news(text, kind, where, live)   what happens in the kampung: waits its turn
 ##   answer(text, kind)              what the player's own press has to be told: comes at once, before all others
 ## kind: 0 a note, 1 a warning, 2 good news; with OWN added it is about the player's own people. Warnings, those and
-## whatever begins with a star go before the chatter and are never dropped; chatter that has waited too long is.
+## whatever begins with a star go first and are never dropped, then what one can go and see, then the chatter; what has
+## waited too long of these two is left out.
 ## The list belongs to the UI and outlives every UI.rebuild(); make() gives it a new place to be drawn in.
 ## Time is real time: the game's speed, and whether it is paused, make no difference to how long one has to read.
 
@@ -30,6 +31,8 @@ class Note:
 	var heard := false       # its sound has been played
 	var from := 0             # a long one is read page by page: what stands there now begins here in the text...
 	var to := 0               # ...and ends here
+	func rank() -> int:      # the higher goes first; among equals the older
+		return 3 if asked else 2 if big else 1 if where.is_valid() else 0
 	func more() -> bool:
 		return to < text.length()
 
@@ -81,7 +84,11 @@ func answer(text: String, kind := 0, where := Callable()) -> void:
 		return
 	if cur != null and cur.text != n.text and not cur.asked and _going < 0.0 and (cur.more() or _t < maxf(LEAST, _time() * 0.6)):
 		waiting.push_front(cur)   # it had hardly been read: that page again, afterwards
+	var same := cur != null and cur.text == n.text and _going < 0.0
 	_show(n)
+	if same:   # pressed again: it stays where it is, and longer
+		_t = IN
+		_place()
 
 ## True when something still waits, or stands there.
 func busy() -> bool:
@@ -154,10 +161,7 @@ func _behind() -> bool:
 func _next() -> Note:
 	var at := 0
 	for k in waiting.size():
-		if waiting[k].asked:
-			at = k
-			break
-		if waiting[k].big and not waiting[at].big:
+		if waiting[k].rank() > waiting[at].rank():
 			at = k
 	return waiting.pop_at(at)
 

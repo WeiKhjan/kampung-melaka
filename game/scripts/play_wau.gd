@@ -308,8 +308,8 @@ func _words() -> void:
 	var top := ui._top_bottom + 8.0
 	if s.x < s.y * 1.2 and w.card.visible:
 		top = w.card.position.y + w.card.size.y + 6.0
-	if ui.toasts.get_child_count() > 0:   # under whatever the game has to say just now, never behind it
-		top = maxf(top, ui.toasts.position.y + ui.toasts.get_combined_minimum_size().y + 8.0)
+	if ui.notes.pill != null:   # under whatever the game has to say just now, never behind it (it stands lower only in a narrow window)
+		top = maxf(top, ui.notes.pill.position.y + ui.notes.pill.size.y + 8.0)
 	box.position = Vector2((s.x - box.size.x) * 0.5, top)
 
 func _end(u: Agents.Unit) -> String:

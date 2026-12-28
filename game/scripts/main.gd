@@ -8,6 +8,7 @@ var fx: Fx
 var game: Game
 var ui: UI
 var cloud: Cloud
+var updater: Updater
 var _cloud_t := 0.0
 static var _cloud_tested := false
 var thumbs: Thumbs
@@ -105,6 +106,7 @@ func _ready() -> void:
 		cloud.retire()
 	if game.settled and not Game.SAVE_OFF and SaveFile.slot == "" and Shelf.count() > 0:
 		Shelf.tidy(game.kid, game.saved_at)   # (left from being stopped half way to this kampung)
+	updater = Updater.of(self)   # a newer version of the game, for installed copies
 	ui = UI.new()
 	add_child(ui)
 	ui.setup(game, rig, thumbs, self)
@@ -363,6 +365,10 @@ func _ready() -> void:
 			await Review.check_deeds(self)
 			get_tree().quit()
 			return
+		if arg("check") == "fell":
+			await Review.check_fell(self)
+			get_tree().quit()
+			return
 		if arg("check") == "life":
 			await Review.check_life(self)
 			get_tree().quit()
@@ -393,6 +399,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "games":
 			await Review.check_games(self)
+			get_tree().quit()
+			return
+		if arg("check") == "update":
+			await ReviewUpdate.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "feel":

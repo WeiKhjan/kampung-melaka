@@ -36,6 +36,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **一天 12 分钟**，有暂停和 1×/2×/3× 速度；有昼夜、下雨、萤火虫。
 - **节日年历**：一年 30 天、19 个节日。族群自己的节日只有该族群放假、去庙里、在大会堂表演（舞狮、卡瓦第游行、苏马绍舞、雅甲舞、开斋节开门迎客、清明扫墓……），会堂坐满了就在别处摆席；开村日等共同节日全村一起庆祝。还有婚礼、新生儿和葬礼。
 - **跟随与散步**：点一位村民可以看到他在哪里干活、住哪里、和谁同住、今天做过什么；可以跟着看，收藏起来，也可以用摇杆带着他在村里走、打招呼、坐下。 走到稻田、伐木场、码头、矿场这些干活的地方，还可以点“帮忙干活”，亲手跟大家一起插秧、锯木、撒网，多一双手，产量也真的多一些；推一下摇杆就放下工具。
+- **亲手开荒**：带着村民走到丛林边，按一下“开荒”，他就站稳脚跟、抬头看看树冠，一斧一斧砍下去：木屑飞出，树干上的白口子越砍越深，树身一颤、叶子飘落，小鸟从树冠里飞走；擦一把汗，补上最后一斧，喊一声，后退一步，大树先慢后快地倒向没有人也没有房子的一边，扬起尘土。按一次就是一轮，一轮砍倒一棵树，这块地就清出来了，木头也照伐木工砍完这块地的数目入库；不用伐木场，不花钱，中途走开树就原样留着。小孩子不拿斧头，改成在林边捡柴。伐木场的伐木工砍树也是同样的一套动作。
 - **当一个甘榜人**：第一次带着散步的村民就是“你”（随时可以换）。走到别人身边可以聊天——说句好话、讲笑话、问近况、听老人讲故事、送礼物，慢慢从陌生人变成像一家人；问一声“有什么要帮忙的吗”，还会托你送东西、去看看、拿东西。几乎每座建筑旁边都有事可做：在小食摊坐下吃饭、在作坊搭把手、听王宫的告示、在清真寺和庙宇帮忙打扫。
 - **走近了看**：带着村民散步时，镜头会缓缓降下来、靠近一些，人在竖屏手机上看得清清楚楚，迎面走来的人也能看到脸；和人聊天时再靠近一点，两张脸都在画面里；离开时又缓缓回到原来的高处。镜头从不转动，摇杆往哪边推，人就往屏幕的哪边走；双指或滚轮仍可缩放，你选的远近会记住。在房子旁做事时，村民会站到朝着我们的一侧、侧过身来，脸和手上的动作都看得见。
 - **人生的十字路口**：每个村民，从孩子到老人，隔几天就会走到一个十字路口：跟着海走还是守着田地，去找心上人说话还是先把活干好，陪孩子玩还是把本事传下去，把多年没说的话说出口还是算了。每条路都要在几天之内做到一些事。用“走走”带着谁，他的选择就由你来做，答应的事由你去做——也可以放下不管，或者留给他自己。做到和没做到，结果不一样：选了行当会换去那里干活，定了亲的两个人下一场婚礼就是他们的，说话不算数会在心里留下一个结，到老了也许还有机会解开。这些都记在他的生平页上。
@@ -71,6 +72,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **季候风**：东北季候风带来雨水和中国、琉球的船；西南季候风带来古吉拉特、科罗曼德和阿拉伯的船；换季时海面平静。年中榴莲熟了，全甘榜都开心。
 - **拍照**：隐藏界面后点相机，拍一张带甘榜名字、天数和时代的照片。
 - **悠闲模式**：新甘榜默认开启，缺粮缺房也不会有人离开。还可以给甘榜取个名字。离开一阵再回来，会告诉你这段时间发生了什么。
+- **在游戏里更新**：安卓和 Windows 版有新版本时，标题画面会出一张小纸条，点“更新”就行，甘榜会先保存；点“以后再说”，几天内不再提。Mac 版会打开下载页。设置里也可以自己检查。
 
 ## English
 
@@ -86,6 +88,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **A day lasts 12 minutes,** with pause and 1×/2×/3× speed, day and night, rain and fireflies.
 - **A festival year:** 30 days, 19 festivals. On a community's own festival only that community rests, fills its place of worship and performs at the great hall (lion dance, kavadi procession, sumazau, ngajat, Raya open house, Qingming grave-sweeping …); when the hall is full the rest feast elsewhere. Common days such as Founding Day bring everyone together. There are weddings, births and funerals too.
 - **Follow and walk:** tap a villager to see where they work and live, who they live with and what they have done today; follow them, keep them as a favourite, or walk as them with a joystick, greet people and sit down. At a paddy field, lumber camp, jetty, mine or workshop there is also "Lend a hand": your villager does that place's work alongside the others, and counts as a real extra pair of hands, until you move the stick.
+- **Clear land by hand:** walk a villager up to the jungle and press Clear Land. They set their feet, look up at the crown and swing: chips fly, a pale notch grows in the trunk, the tree shivers and drops leaves, small birds leave the crown; a wipe of the brow, the last blow, a call, a step back, and the tree tips slowly and then fast, away from them and never onto a house or people, into a puff of dust. One press is one round, one round is one tree: the tile is cleared and the wood comes in as it would from a woodcutter's tile. No Lumber Camp is needed, it costs nothing, and walking off before the tree tips leaves it standing. A small child has no axe and gathers sticks at the jungle's edge instead. The woodcutters of a Lumber Camp fell their trees with the same detail.
 - **Be somebody here:** the first villager you walk as becomes your own (you can change at any time). Walk up to people to talk: say something kind, tell a joke, ask what is new, hear an elder's story, give a present, and go from stranger to family over the days; ask if you can help and they will send you to carry, look in or fetch something. Nearly every building has things to do: sit down to a meal, try the work, hear the news at the palace, sweep the yard of the mosque or temple.
 - **Down among them:** when you walk as a villager the view glides down and in, so that the person is easy to see on a phone held upright and you can see the faces of those you meet; it comes a little nearer still for a talk, so that both faces show, and glides back up when you leave. It never turns: push the stick one way and they walk that way on the screen. Pinch or wheel still zooms, and the distance you choose is remembered. Doing something at a building, the villager stands at the side that faces us and turns three-quarters our way, so that face and hands can be seen.
 - **Crossroads in every life:** every villager, from the children to the elders, comes to a crossroads every few days: follow the sea or keep to the land, speak to the one they like or put work first, play with the child or pass on the trade, say the thing left unsaid for years or let it lie. Each way asks something of them within a few days. Walk as somebody and the choice is yours to make and the promise yours to keep, to let go, or to leave to them. Keeping it and not keeping it end differently: a trade chosen and learnt moves them to that work, two who are promised are the next to be married, and a word not kept leaves a mark that an elder may yet put right. All of it is written on their page in the book.
@@ -122,6 +125,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **The monsoons:** the north-east monsoon brings rain and the ships of China and Ryukyu; the south-west monsoon brings those of Gujarat, the Coromandel coast and Arabia; between them the sea falls calm. In the middle of the year the durians drop and the whole kampung is glad.
 - **Photographs:** hide the interface and tap the camera for a picture with the kampung's name, day and era on it.
 - **Easy-going:** on by default in a new kampung: nobody leaves when food or beds run short. Give the kampung a name of its own. Come back after a while away and it tells you what happened meanwhile.
+- **Updates inside the game:** when a newer version is out, the Android and Windows versions show a small note at the title. Tap Update and the kampung is saved first; tap Later and it keeps quiet for some days. On a Mac it opens the download. Settings has a button to check for yourself.
 
 ## Bahasa Melayu
 
@@ -137,6 +141,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **Sehari 12 minit,** dengan jeda dan kelajuan 1×/2×/3×, siang dan malam, hujan dan kelip-kelip.
 - **Setahun perayaan:** 30 hari, 19 perayaan. Pada perayaan sesuatu kaum, hanya kaum itu bercuti, memenuhi rumah ibadatnya dan membuat persembahan di balai raya (tarian singa, perarakan kavadi, sumazau, ngajat, rumah terbuka Raya, Qingming …); jika balai penuh, yang lain berkenduri di tempat lain. Hari bersama seperti Hari Kampung diraikan semua. Ada juga perkahwinan, kelahiran dan pengebumian.
 - **Ikut dan berjalan:** ketik seorang penduduk untuk melihat tempat kerja dan rumahnya, dengan siapa dia tinggal dan apa yang dibuatnya hari ini; ikut dia, simpan sebagai kegemaran, atau berjalan sebagai dia dengan kayu bedik, menyapa orang dan duduk. Di sawah, kem balak, jeti, lombong atau bengkel ada juga "Tolong kerja": penduduk anda membuat kerja tempat itu bersama yang lain, dan dikira sebagai sepasang tangan tambahan, sehingga anda menggerakkan kayu bedik.
+- **Buka tanah dengan tangan sendiri:** bawa seorang penduduk ke tepi hutan dan tekan Buka Tanah. Dia memasang kuda-kuda, mendongak ke silara dan mengayun kapak: serpihan kayu terpelanting, takuk pucat di batang makin dalam, pokok bergegar dan daun gugur, burung kecil terbang dari silara; dia mengesat dahi, menetak sekali lagi, melaung, berundur selangkah, dan pokok itu rebah perlahan lalu laju, menjauhi dirinya dan tidak sekali-kali ke atas rumah atau orang, dalam kepulan debu. Sekali tekan satu pusingan, satu pusingan satu pokok: petak itu terbuka dan kayunya masuk ke stor seperti petak yang ditebang penebang. Tidak perlu Pondok Balak, tiada bayaran, dan kalau berjalan pergi sebelum pokok condong, pokok itu kekal berdiri. Kanak-kanak kecil tidak memegang kapak: dia mengutip ranting di tepi hutan. Penebang Pondok Balak pun menebang dengan gerak yang sama.
 - **Jadi orang kampung:** penduduk pertama yang anda bawa berjalan menjadi watak anda (boleh ditukar bila-bila masa). Hampiri orang untuk berbual: kata yang baik, berjenaka, tanya khabar, dengar cerita orang tua, beri hadiah, dan daripada tidak kenal menjadi macam keluarga; tanya jika boleh menolong, dan mereka akan meminta anda menghantar, menjenguk atau mengambil sesuatu. Hampir setiap bangunan ada sesuatu untuk dibuat: duduk makan, cuba kerjanya, dengar pengumuman di istana, menyapu halaman masjid atau tokong.
 - **Turun dekat dengan mereka:** apabila anda berjalan sebagai penduduk, pandangan meluncur turun dan mendekat, supaya orangnya jelas kelihatan pada telefon yang dipegang menegak dan wajah orang yang ditemui dapat dilihat; ia mendekat sedikit lagi semasa berbual supaya kedua-dua wajah kelihatan, dan meluncur naik semula apabila anda berhenti. Pandangan tidak pernah berpusing: tolak kayu bedik ke satu arah, ke arah itulah dia berjalan di skrin. Cubit atau roda masih mengezum, dan jarak pilihan anda diingat. Semasa membuat sesuatu di sebuah bangunan, penduduk berdiri di sisi yang menghadap kita dan berpaling tiga suku ke arah kita, supaya wajah dan tangannya kelihatan.
 - **Persimpangan dalam setiap hidup:** setiap penduduk, daripada kanak-kanak hingga orang tua, tiba di satu persimpangan setiap beberapa hari: ikut laut atau setia pada tanah, menegur orang yang diminati atau kerja dahulu, bermain dengan anak atau menurunkan kepandaian, meluahkan perkara yang lama terpendam atau membiarkannya. Setiap jalan meminta sesuatu dalam beberapa hari. Berjalan sebagai seseorang, dan pilihan itu milik anda, begitu juga janjinya: tunaikan, batalkan, atau biarkan kepada dia sendiri. Menunaikan dan tidak menunaikan membawa kesudahan berbeza: kerja yang dipilih dan dipelajari memindahkannya ke tempat kerja itu, dua orang yang bertunang menjadi pengantin seterusnya, dan janji yang tidak ditepati meninggalkan kesan yang mungkin masih boleh diperbaiki pada hari tua. Semuanya tercatat pada halaman hidup mereka dalam buku kampung.
@@ -173,6 +178,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **Musim monsun:** monsun timur laut membawa hujan serta kapal dari China dan Ryukyu; monsun barat daya membawa kapal dari Gujerat, Koromandel dan Tanah Arab; di antaranya laut tenang. Pada pertengahan tahun durian gugur dan seluruh kampung riang.
 - **Gambar:** sembunyikan antara muka dan ketik kamera untuk mengambil gambar dengan nama kampung, hari dan zaman tertera.
 - **Santai:** dihidupkan secara lalai di kampung baru: tiada sesiapa pergi walaupun makanan atau rumah tidak cukup. Namakan kampung anda sendiri. Kembali selepas beberapa lama, dan kampung memberitahu apa yang berlaku semasa ketiadaan anda.
+- **Kemas kini dalam permainan:** apabila ada versi baharu, versi Android dan Windows memaparkan nota kecil di skrin tajuk. Tekan Kemas kini dan kampung disimpan dahulu; tekan Nanti dan ia senyap beberapa hari. Di Mac, muat turun dibuka di pelayar. Tetapan juga ada butang untuk menyemak sendiri.
 
 ---
 
@@ -187,7 +193,7 @@ Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`) 
 | **Browser** | `KampungMalaysia-Web.zip` | Unzip onto any static web host. `cloud/` holds a Cloudflare Worker that serves the game and stores saves (deploy with `cloud/deploy.sh` or the *Deploy browser game to Cloudflare* workflow once `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets are added; set the `CF_CUSTOM_DOMAIN` repository variable to serve it on your own hostname). |
 | **iOS** | `KampungMalaysia-iOS-Xcode.zip` | An Xcode project; needs a Mac and an Apple developer account. Without a Mac, open the browser version in Safari and "Add to Home Screen". |
 
-While the repository is private, the download links work only when signed in to GitHub.
+Each build carries the run number of that workflow (`tools/stamp_build.py`), and `version.json` beside the downloads lists the number and the size and SHA-256 of every file. Installed copies read it to offer an update (`updater.gd`). The Android version can only be updated by one signed with the same key. On Windows the old program stays in the folder as `Kampung Malaysia (old).exe` until the new one has been opened twice. **Never rename or delete this GitHub account or repository:** installed copies trust whatever is published at this address. A build for an app store leaves all of this out through the feature tag `store`.
 
 ## Run it yourself
 
@@ -216,6 +222,7 @@ game/
     agents.gd  life.gd  kin.gd  walk.gd         villagers, their routines, children and elders, follow and walk mode
     deeds.gd  bonds.gd  parley.gd  meet.gd      role play: what to do at each building, friends and errands, talks, the panel (docs/ROLEPLAY.md)
     finds.gd  find_art.gd                       fishing and things to pick up while walking as a villager: the 45 kinds, where and when each is found, their pictures (docs/ROLEPLAY.md)
+    felling.gd                                  how a tree comes down, for the woodcutters and for Clear Land by hand in walk mode: the round blow by blow, the notch, the fall
     play.gd  play_wau.gd  play_congkak.gd       deeds played with one's own hands: flying the kite, a round of congkak (docs/ROLEPLAY.md)
     boating.gd                                  the sampan one takes out on river and sea while walking as a villager (docs/ROLEPLAY.md)
     event_cam.gd  sight.gd                      the camera beside the people of an event, how near and for how long; the one see-through window it shares with Walk and Follow
@@ -229,17 +236,19 @@ game/
     threads.gd  nights.gd  models_tale.gd       stories that follow from what has happened, evenings of the arts, what goes on after dinner; their props
     kisah.gd  kisah_ui.gd                       the kampung's own story: six chapters about five of its people, each seen in the village, each with one choice; its chip, pages and place in the book
     strew.gd  anims_rite.gd  models_rite.gd      what is scattered by hand at a funeral and on a grave (paper money, petals, flowers), and what is lit and laid there
+    updater.gd  update_note.gd                  a newer version of the installed game: asking, fetching, putting it in place; the note about it
     ui.gd  fest_ui.gd  tutor.gd  orders.gd      interface, calendar, first-minutes hints, orders
     models*.gd  props.gd  chars.gd  anims_*.gd  every building, prop, character and animation, made in code
     terrain.gd  look.gd  sky.gd  cam.gd  fx.gd  the five sites, ground, sky and weather, camera, effects
     feel.gd                                     the bounce, dust and buzz when something is built or gathered
     sfx.gd  cloud.gd  demo.gd  review*.gd       sound, cloud saves, test towns and auto-player, capture helpers
+    review_update.gd                            the check of the updater (--check=update)
   shaders/       one shared diorama material, water, sky, post-processing
   assets/audio   music and sounds (made by tools/make_audio.py)
   assets/fonts   interface font (a subset of LXGW WenKai, rebuilt by tools/make_font.py)
   assets/sites   the painted picture of each place (kept as painted: their importer is "keep", ui.gd reads the files)
 cloud/           Cloudflare Worker for hosting the browser version with saves
-tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, test_saves.gd, test_font.gd, test_cabaran.gd, test_weather.gd, test_boats.gd, test_places.gd, test_tours.gd
+tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, stamp_build.py, test_saves.gd, test_font.gd, test_cabaran.gd, test_weather.gd, test_boats.gd, test_places.gd, test_tours.gd
 ```
 
 ## Credits
