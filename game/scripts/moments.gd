@@ -12,6 +12,7 @@ extends RefCounted
 const QUIET := 2.5          # seconds after the player's last touch of the map before the camera moves by itself
 const WAIT := 20.0          # how long a scene waits for that before it is let go
 const EVENT_ZOOM := 6.5     # how close the camera goes to a scene...
+const DRAMA_ZOOM := 7.2     # ...and to a fire or a flood, with the whole kampung in the picture
 const FOE_ZOOM := 9.0       # ...and to trouble (room to see where it is heading)
 const TOUR_STAY := [14.0, 22.0]   # seconds with one villager when sitting back
 const TOUR_ZOOM := 5.0
@@ -46,12 +47,19 @@ func setup(m: Node) -> void:
 	rig = m.rig
 	ui = m.ui
 	walk = m.walk
-	rig.dragged.connect(func() -> void: _touch = 0.0)
+	rig.dragged.connect(func() -> void:
+		_touch = 0.0
+		ui.letterbox_off())
 	rig.touched.connect(func() -> void: _touch = 0.0)
 	rig.tapped.connect(func(_p: Vector2) -> void: _touch = 0.0)
 	g.spot.connect(func(_text: String, kind: int, where: Callable) -> void:
 		if kind == 1:   # a warning: trouble
 			_want(where, FOE_ZOOM))
+	g.drama.connect(func(where: Callable, secs: float) -> void:
+		# everybody's moment: in close, and the picture is framed like a film for as long as it lasts
+		_want(where, DRAMA_ZOOM)
+		if on and Prefs.auto_cam and not busy():
+			ui.letterbox(secs))
 
 func tick(dt: float) -> void:
 	_touch += dt
@@ -79,7 +87,7 @@ func _scenes() -> void:
 	if f == null:
 		return
 	for act: Festival.Act in f.acts:
-		if _acts.has(act) or (act.key != "main" and act.key != "show"):
+		if _acts.has(act) or (act.key != "main" and act.key != "show" and act.key != Nights.KEY):
 			continue
 		_acts[act] = true
 		if act.key == "main" or _todo.is_empty():

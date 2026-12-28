@@ -8,6 +8,7 @@ signal spot(text: String, kind: int, where: Callable)   # the same, of something
 signal floater(pos: Vector3, text: String, kind: String)
 signal ship_changed
 signal alert(on: bool)
+signal drama(where: Callable, secs: float)   # a moment the whole kampung is part of (a fire, a flood, the relief after): the camera goes close and holds
 signal celebrate
 signal sound(name: String, at: Vector3)
 signal dying(u: Agents.Unit)   # somebody is about to be taken out of the kampung for good (Hayat.die)
@@ -35,6 +36,10 @@ class Bld:
 	var pref: Array[String] = []   # the communities the player wants at work here ([] = anybody): see Agents._dedicate
 	var slots := 0            # worker places at this level
 	var active := 0           # how many of them are at their posts right now (counted by Agents every frame)
+	var manned := 0           # the same as it stood at the end of the last frame (while `active` is being counted afresh, read this)
+	## Is anybody at their post here? Safe to ask at any moment of a frame.
+	func staffed() -> bool:
+		return active > 0 or manned > 0
 	var eff := 0.0            # the same, each counted with their own pace (1.0, more for the faithful)
 	var guests: Array = []    # evening visitors and patients, by place (Agents.Unit or null); kept by Agents
 	var from: Bld             # the store its ingredients are fetched from
@@ -54,6 +59,7 @@ class Bld:
 	var node: Node3D
 	var mesh: MeshInstance3D
 	var rice: MultiMeshInstance3D
+	var fruit: MultiMeshInstance3D   # chilli farm, spice garden: what hangs on the bushes (D.FRUIT)
 	var rice_stage := -1
 	var pop_t := 1.0
 	var cd := 0.0
@@ -102,7 +108,11 @@ var pop_cap := 0
 var free_pop := 0             # villagers with no job (idle)
 var homeless := 0             # villagers with no bed
 var cleared := {}             # Vector2i -> seconds until the felled trees grow back
+var planted := {}             # Vector2i -> true: a clearing the foresters have set with saplings (it grows back much sooner)
 var tree_hp := {}             # Vector2i -> loads of logs left in a tile of trees that is being cut
+var _old_n := Terrain.N       # size of the land the save being loaded was made on
+var marked := {}              # Vector2i -> true: jungle the player wants cleared for good
+var opened := {}              # Vector2i -> true: tiles that were jungle and are meadow now
 var troops := 0
 var troop_cap := 0
 var train_t := -1.0
@@ -131,6 +141,7 @@ var hungry := false
 var ship := {}
 var ship_cd := 50.0
 var raid_cd := 200.0
+var spirit_day := -1          # until the end of this day the kampung is glad of having stood together (Hazard)
 var kancil_cd := 90.0
 var tiger_cd := -1.0
 var was_night := false
@@ -394,6 +405,8 @@ static func size_of(id: String, turn: int) -> Vector2i:
 func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> String:
 	var sz := size_of(id, turn)
 	var def: Dictionary = D.B[id]
+	if D.tool(id):
+		return "" if marked.has(Vector2i(i, j)) or terrain.can_open(i, j) else "mark_no"
 	if def.get("ore", false):
 		if not ore_ok(i, j, ignore):
 			return "need_ore"
@@ -402,7 +415,7 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 		for di in sz.x:
 			var t := Vector2i(i + di, j + dj)
 			if not (road_ok(t.x, t.y) if (id == "jalan" or id == "laluan" or D.spans(id)) else terrain.buildable(t.x, t.y)):
-				return "cant_place"
+				return "need_clear" if terrain.can_open(t.x, t.y) else "cant_place"   # jungle: the Clear Land tool opens it
 			if D.spans(id) and occ.has(t) and occ[t].id == "jalan":
 				continue   # a gate or an archway may stand over a path
 			if occ.has(t) and occ[t] != ignore:
@@ -418,6 +431,8 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 func can_build(id: String) -> String:
 	var def: Dictionary = D.B[id]
 	var ist := istana_lvl()
+	if D.tool(id):
+		return ""
 	if Piala.is_trophy(id):   # won in a short run, and put up at home
 		if run != null:
 			return L.t("trophy_home")
@@ -533,6 +548,20 @@ func _make_node(b: Bld) -> void:
 	if D.joins(b.id):
 		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))
 	b.mesh.mesh = Models.mesh(b.id, b.lvl, b.variant)
+	b.fruit = null
+	if D.FRUIT.has(b.id):
+		var bare := Models.bare(b.id, b.lvl)
+		var spots: Array = bare[1]
+		b.mesh.mesh = bare[0]
+		var fm := MultiMesh.new()
+		fm.transform_format = MultiMesh.TRANSFORM_3D
+		fm.use_colors = true
+		fm.mesh = Models.mesh(D.FRUIT[b.id][0])
+		fm.instance_count = spots.size()
+		b.fruit = MultiMeshInstance3D.new()
+		b.fruit.multimesh = fm
+		b.fruit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.node.add_child(b.fruit)
 	b.mesh.position = Vector3(0, 0.005 if flat else 0.0, 0)
 	if flat:
 		b.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -630,27 +659,87 @@ func _remove_node(b: Bld) -> void:
 		b.node.queue_free()
 		b.node = null
 
+# The year of a paddy field, told by one batch (b.prog 0..1):
+#   bare water with last season's stubble sinking  ->  seedlings set row by row  ->  the rice grows tall and green
+#   ->  it turns gold  ->  it is cut row by row, down to the stubble.
+const RICE_BARE := 0.06      # until here: stubble going under
+const RICE_SET := 0.26       # by here every row is planted
+const RICE_TALL := 0.7       # full height
+const RICE_GOLD := 0.84      # fully ripe
+const RICE_CUT := 0.88       # the sickles start
+const RICE_STRAW := Color(0.82, 0.72, 0.42)
+
+## Where clump (a, c) of n x n comes in the planting and in the cutting: row after row from one bund to the other.
+static func rice_turn(a: int, c: int, n: int) -> float:
+	return clampf((float(a) + 0.5 + 0.45 * sin(float(c) * 2.3 + float(a) * 1.7)) / float(n), 0.02, 0.98)
+
+## [height, colour] of clump (a, c) at this point of the batch; idle = an untended field, which stands empty.
+static func rice_look(t: float, a: int, c: int, n: int, idle := false) -> Array:
+	var turn := rice_turn(a, c, n)
+	if idle and t <= 0.0:
+		return [0.0, RICE_STRAW]
+	if t < RICE_BARE:
+		return [0.1 * (1.0 - t / RICE_BARE), RICE_STRAW.darkened(0.15)]
+	if t < RICE_SET and turn > (t - RICE_BARE) / (RICE_SET - RICE_BARE):
+		return [0.0, RICE_STRAW]   # not planted yet
+	if t >= RICE_CUT and turn <= (t - RICE_CUT) / (0.985 - RICE_CUT):
+		return [0.1, RICE_STRAW]   # cut
+	var planted := RICE_BARE + turn * (RICE_SET - RICE_BARE)
+	var hgt := lerpf(0.26, 1.25, smoothstep(planted, RICE_TALL, t))
+	var col := Color(0.45, 0.76, 0.32).lerp(Color(0.36, 0.66, 0.24), smoothstep(RICE_SET, 0.6, t)).lerp(Color(0.93, 0.78, 0.3), smoothstep(RICE_TALL - 0.04, RICE_GOLD, t))
+	return [hgt, col]
+
 func _update_rice(b: Bld) -> void:
-	var stage := int(b.prog * 12.0)
-	if b.workers == 0 and b.prog == 0.0:
-		stage = 0
+	var stage := int(b.prog * 60.0)
+	var idle := b.workers == 0 and b.prog == 0.0
+	if idle:
+		stage = -2
 	if stage == b.rice_stage:
 		return
 	b.rice_stage = stage
 	var mm := b.rice.multimesh
 	var n := 7 + b.lvl
-	var t := b.prog
-	var hgt := lerpf(0.35, 1.25, smoothstep(0.0, 0.7, t))
-	var col := Color(0.42, 0.72, 0.3).lerp(Color(0.5, 0.74, 0.28), smoothstep(0.0, 0.6, t)).lerp(Color(0.93, 0.78, 0.3), smoothstep(0.68, 0.95, t))
 	var step := 2.4 / (n - 1)
 	for a in n:
 		for c in n:
 			var k := a * n + c
 			var jx := sin(float(k) * 12.9898) * 0.05
 			var jz := cos(float(k) * 78.233) * 0.05
-			var s := hgt * (0.85 + 0.3 * absf(sin(float(k) * 3.7)))
-			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0, s, 1.0)), Vector3(0.3 + a * step + jx, 0.03, 0.3 + c * step + jz)))
-			mm.set_instance_color(k, col.darkened(0.12 * absf(sin(float(k) * 5.1))))
+			var look := rice_look(b.prog, a, c, n, idle)
+			var s := maxf(0.0005, float(look[0]) * (0.85 + 0.3 * absf(sin(float(k) * 3.7))))
+			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0 if s > 0.01 else 0.0005, s, 1.0 if s > 0.01 else 0.0005)), Vector3(0.3 + a * step + jx, 0.03, 0.3 + c * step + jz)))
+			mm.set_instance_color(k, (look[1] as Color).darkened(0.12 * absf(sin(float(k) * 5.1))))
+
+## The fruit of a chilli farm or spice garden through one batch: nothing on the bushes just after the picking, then
+## it sets, swells green, ripens red, and is picked bush after bush at the end.
+func _update_fruit(b: Bld) -> void:
+	var stage := int(b.prog * 40.0)
+	var idle := b.workers == 0 and b.prog == 0.0
+	if idle:
+		stage = -2
+	if stage == b.rice_stage:
+		return
+	b.rice_stage = stage
+	var spots: Array = Models.bare(b.id, b.lvl)[1]
+	var mm := b.fruit.multimesh
+	var t := b.prog
+	var green: Color = D.FRUIT[b.id][1]
+	var red: Color = D.FRUIT[b.id][2]
+	var w := float(b.w())
+	for k in spots.size():
+		var xf: Transform3D = spots[k]
+		var look := fruit_look(t, k, xf.origin.x / w, idle)
+		mm.set_instance_transform(k, Transform3D(xf.basis.scaled(Vector3.ONE * maxf(0.0005, look.x)), xf.origin))
+		mm.set_instance_color(k, green.lerp(red, look.y))
+
+## (size 0..1, ripeness 0..1) of fruit k, which hangs at this share of the farm's width, at point t of the batch.
+static func fruit_look(t: float, k: int, across: float, idle := false) -> Vector2:
+	var turn := clampf(across + 0.04 * sin(float(k) * 2.1), 0.02, 0.98)
+	var late := 0.1 * absf(sin(float(k) * 4.3))   # not every fruit sets on the same day
+	if idle or t < 0.06 or (t >= 0.9 and turn <= (t - 0.9) / 0.085):
+		return Vector2.ZERO   # picked
+	var ripe := smoothstep(0.5 + late, 0.78 + late, t) if k % 6 != 0 else 0.0   # a few are still green at the picking
+	return Vector2(smoothstep(0.06, 0.45 + late, t) * 0.9 + 0.1, ripe)
 
 ## Close up, the rice gives way around whoever is working in it, so that they and their hands can be seen. `who` = their places
 ## on the map; with none the field closes again.
@@ -659,7 +748,7 @@ func part_rice(b: Bld, who: PackedVector2Array) -> void:
 		return
 	var mm := b.rice.multimesh
 	var n := 7 + b.lvl
-	var hgt := lerpf(0.35, 1.25, smoothstep(0.0, 0.7, b.prog))
+	var idle := b.workers == 0 and b.prog == 0.0
 	var step := 2.4 / (n - 1)
 	for a in n:
 		for c in n:
@@ -674,8 +763,8 @@ func part_rice(b: Bld, who: PackedVector2Array) -> void:
 				if r < 0.42:
 					low = minf(low, lerpf(0.3, 1.0, smoothstep(0.12, 0.42, r)))
 					push += d.normalized() * (0.42 - maxf(r, 0.0)) * 0.22
-			var s := hgt * (0.85 + 0.3 * absf(sin(float(k) * 3.7))) * low
-			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0, s, 1.0)), Vector3(at.x + push.x, 0.03, at.y + push.y)))
+			var s := maxf(0.0005, float(rice_look(b.prog, a, c, n, idle)[0]) * (0.85 + 0.3 * absf(sin(float(k) * 3.7))) * low)
+			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0 if s > 0.01 else 0.0005, s, 1.0 if s > 0.01 else 0.0005)), Vector3(at.x + push.x, 0.03, at.y + push.y)))
 
 func upgrade_reason(b: Bld) -> String:
 	if b.lvl >= D.max_lvl(b.id):
@@ -1631,6 +1720,8 @@ func idle_reason(b: Bld) -> String:
 		return "no_input"
 	if def.has("pour") and not missing(b).is_empty():
 		return "no_input"   # tavern: the jars are empty
+	if def.has("grill") and float(res["ikan"]) < 1.0:
+		return "no_fish"
 	if def.has("enough") and b.prog <= 0.0 and float(res[r]) >= float(def["enough"]):
 		var ch := find("chetti")
 		if ch == null or ch.workers <= 0 or not (D.B["chetti"]["sell"] as Dictionary).has(r):
@@ -1691,11 +1782,28 @@ func day_rate(b: Bld) -> float:
 
 ## A tile of trees a camp can reach: the nearest one at the jungle's edge within D.CHOP_RANGE.
 func find_tree(b: Bld) -> Vector2i:
-	if b.tree.x >= 0 and terrain.has_trunk(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0:   # stand: a trunk, not just undergrowth
-		return b.tree
 	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 	var best := Vector2i(-1, -1)
 	var bd := 1e9
+	# land the player has marked comes first, and from farther off
+	var keep := b.tree.x >= 0 and terrain.has_trunk(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0   # stand: a trunk, not just undergrowth
+	if keep and marked.has(b.tree):
+		return b.tree
+	for t: Vector2i in marked:
+		var d := Vector2(t.x + 0.5, t.y + 0.5).distance_to(c)
+		if d > D.MARK_RANGE or not terrain.has_trunk(t.x, t.y):
+			continue
+		if tree_hp.has(t):
+			d -= 1.5
+		if d < bd and tree_stand(t, 0).x >= 0:
+			bd = d
+			best = t
+	if best.x >= 0:
+		b.tree = best
+		b.no_tree = false
+		return best
+	if keep:
+		return b.tree
 	var r := int(ceil(D.CHOP_RANGE))
 	for j in range(b.j - r, b.j + r + 2):
 		for i in range(b.i - r, b.i + r + 2):
@@ -1727,25 +1835,170 @@ func tree_stand(t: Vector2i, k: int) -> Vector2i:
 
 ## One load of logs has been cut from a tile; the trees fall when the last load is taken. True if they fell.
 func chop(t: Vector2i) -> bool:
-	var left := int(tree_hp.get(t, D.TREE_CHOPS)) - 1
+	var full := D.MARK_CHOPS if marked.has(t) else D.TREE_CHOPS
+	var left := mini(int(tree_hp.get(t, full)), full) - 1   # (an older save may still count six)
 	if left > 0:
 		tree_hp[t] = left
 		return false
 	tree_hp.erase(t)
 	_fell(t.x, t.y)
+	if marked.has(t):
+		open_land(t)   # the stumps are grubbed out: meadow from now on
+		return true
 	cleared[t] = D.regrow_secs()
+	for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+		_brush(t + d)
 	recompute()
 	return true
+
+# ---------- clearing land for good ----------
+# The player marks jungle with the "clear land" tool. Woodcutters fell marked tiles first; what they fell there does
+# not grow back: it is meadow, to build on. Undergrowth without a tree goes as soon as there is open ground beside it.
+
+## May this tile be marked (or is it marked already)?
+func can_mark(t: Vector2i) -> bool:
+	return marked.has(t) or terrain.can_open(t.x, t.y)
+
+## Marks a tile of jungle for clearing. A tile that is felled already becomes meadow at once. False if nothing changed.
+func mark_land(t: Vector2i) -> bool:
+	if marked.has(t) or not terrain.can_open(t.x, t.y):
+		return false
+	if terrain.is_cleared(t.x, t.y):
+		open_land(t)
+		return true
+	marked[t] = true
+	_brush(t)
+	_show_marks()
+	return true
+
+func unmark_land(t: Vector2i) -> bool:
+	if not marked.has(t):
+		return false
+	marked.erase(t)
+	if tree_hp.has(t):
+		tree_hp[t] = mini(int(tree_hp[t]), D.TREE_CHOPS)
+	_show_marks()
+	return true
+
+## A marked tile with nothing but undergrowth on it is cleared as soon as open ground lies beside it.
+func _brush(t: Vector2i) -> void:
+	if not marked.has(t) or terrain.has_trunk(t.x, t.y):
+		return
+	for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+		var k := terrain.tile(t.x + d.x, t.y + d.y)
+		if k == Terrain.GRASS or k == Terrain.SAND or k == Terrain.CLEARED:
+			open_land(t)
+			return
+
+## The jungle on this tile is gone for good: meadow. Undergrowth marked beside it goes with it.
+func open_land(t: Vector2i) -> void:
+	var todo: Array[Vector2i] = [t]
+	var any := false
+	while not todo.is_empty():
+		var q: Vector2i = todo.pop_back()
+		if not terrain.open_land(q.x, q.y):
+			continue
+		any = true
+		opened[q] = true
+		marked.erase(q)
+		cleared.erase(q)
+		planted.erase(q)
+		tree_hp.erase(q)
+		stats["opened"] = int(stats.get("opened", 0)) + 1
+		for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+			var n := q + d
+			if marked.has(n) and not terrain.has_trunk(n.x, n.y):
+				todo.append(n)
+	if any:
+		_show_marks()
+		recompute()
+		changed.emit()
+
+func _show_marks() -> void:
+	terrain.show_marks(marked.keys())
+
+## Marked land that has a tree on it and a camp of woodcutters within reach / without one.
+func marks_reach() -> Array:
+	var n := [0, 0]
+	for t: Vector2i in marked:
+		var ok := false
+		for b in blds:
+			if D.B[b.id].get("fell", false) and Vector2(t.x + 0.5, t.y + 0.5).distance_to(Vector2(b.i + 1.0, b.j + 1.0)) <= D.MARK_RANGE:
+				ok = true
+				break
+		n[0 if ok else 1] += 1
+	return n
+
+## A clearing the foresters of a nursery can replant: the nearest bare one within D.PLANT_RANGE that nobody is
+## on the way to (taken) and nothing is built or paved on; (-1, -1) if there is none.
+func find_clearing(b: Bld, taken: Array = []) -> Vector2i:
+	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
+	var best := Vector2i(-1, -1)
+	var bd := 1e9
+	for t: Vector2i in cleared:
+		if planted.has(t) or occ.has(t) or taken.has(t) or float(cleared[t]) < 4.0:
+			continue
+		var d := Vector2(t.x + 0.5, t.y + 0.5).distance_to(c)
+		if d <= D.PLANT_RANGE and d < bd and walk_ok(t.x, t.y):
+			bd = d
+			best = t
+	return best
+
+## The clearings for the save: [i, j, seconds left], with a fourth entry for those set with saplings.
+func clearings_save() -> Array:
+	var cl: Array = []
+	for t: Vector2i in cleared:
+		cl.append([t.x, t.y, int(cleared[t]), 1] if planted.has(t) else [t.x, t.y, int(cleared[t])])
+	return cl
+
+## ... and back from it, less the time the player was away. Returns the tiles that are still bare.
+func clearings_load(list: Array, away: float) -> Array:
+	var cl: Array = []
+	for e: Array in list:
+		if float(e[2]) > away:   # the jungle kept growing while the player was away
+			var t := Vector2i(int(e[0]), int(e[1]))
+			cl.append([t.x, t.y])
+			cleared[t] = float(e[2]) - away
+			if e.size() > 3:
+				planted[t] = true   # the saplings show again at the next tick
+	return cl
+
+## [saplings growing, bare clearings] within a nursery's reach.
+func clearings(b: Bld) -> Array:
+	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
+	var n := [0, 0]
+	for t: Vector2i in cleared:
+		if not occ.has(t) and Vector2(t.x + 0.5, t.y + 0.5).distance_to(c) <= D.PLANT_RANGE:
+			n[0 if planted.has(t) else 1] += 1
+	return n
+
+## Saplings are set on a clearing: it is forest again after D.SAPLING_SECS. False if it could not be planted.
+func plant(t: Vector2i) -> bool:
+	if not cleared.has(t) or planted.has(t) or occ.has(t):
+		return false
+	planted[t] = true
+	cleared[t] = minf(float(cleared[t]), D.SAPLING_SECS)
+	terrain.sapling(t.x, t.y, SAPLING_FROM)
+	return true
+
+const SAPLING_FROM := 0.2   # how big saplings are when set, as a share of the grown tree
+const SAPLING_TO := 0.55    # ... and just before they close into forest again
 
 func _tick_clearings(dt: float) -> void:
 	var grown: Array[Vector2i] = []
 	for t: Vector2i in cleared.keys():
 		if occ.has(t):
 			cleared[t] = D.regrow_secs()   # paved: nothing grows; lifting the path starts the wait again
+			if planted.has(t):
+				planted.erase(t)
+				terrain.sapling(t.x, t.y, 0.0)
 			continue
 		cleared[t] = float(cleared[t]) - dt
+		if planted.has(t) and float(cleared[t]) > 0.0:
+			terrain.sapling(t.x, t.y, lerpf(SAPLING_TO, SAPLING_FROM, clampf(float(cleared[t]) / D.SAPLING_SECS, 0.0, 1.0)))
 		if float(cleared[t]) <= 0.0:
 			cleared.erase(t)
+			planted.erase(t)
 			_regrow(t.x, t.y)
 			grown.append(t)
 	if not grown.is_empty():
@@ -1757,7 +2010,12 @@ func _regrow_all() -> void:
 	for t: Vector2i in cleared.keys():
 		_regrow(t.x, t.y)
 	cleared.clear()
+	planted.clear()
 	tree_hp.clear()
+	marked.clear()
+	opened.clear()
+	terrain.set_opened([])
+	_show_marks()
 
 # ---------- terrain hooks ----------
 # Felling, clearings and ore deposits live in terrain.gd; these are the game's names for them.
@@ -1797,10 +2055,10 @@ func ore_ok(i: int, j: int, ignore: Bld = null) -> bool:
 func bonus(b: Bld) -> float:
 	var m := 1.0 + b.boost + (Hazard.SILT if b.silt > 0.0 else 0.0)
 	match b.id:
-		"sawah": m += hero_bonus("timah") + effect("padi")
-		"kedai": m += hero_bonus("meilan") + effect("trade")
-		"chetti": m += effect("trade")
-		"kebun", "ladang": m += effect("spice")
+		"sawah": m += hero_bonus("timah") + effect("padi") + study("almanac")
+		"kedai": m += hero_bonus("meilan") + effect("trade") + study("charts")
+		"chetti": m += effect("trade") + study("charts")
+		"kebun", "ladang": m += effect("spice") + study("almanac")
 		"pemburu": m += effect("hunt")
 	return m + site_mod(b.id)
 
@@ -1827,7 +2085,7 @@ func rate(b: Bld) -> Dictionary:
 	return out
 
 func tax_rate() -> float:
-	return pop * 0.55 * (0.6 + 0.4 * istana_lvl()) * (1.0 + seri * 0.01) * (1.0 + D.HAPPY_TAX * (happy - 50.0) / 50.0)
+	return pop * 0.55 * (0.6 + 0.4 * istana_lvl()) * (1.0 + seri * 0.01) * (1.0 + D.HAPPY_TAX * (happy - 50.0) / 50.0) * (1.0 + study("ledger"))
 
 func _unlock_heroes() -> void:
 	for h: String in D.HERO_ORDER:
@@ -1940,6 +2198,199 @@ func make_deals(kind: String) -> Array:
 	deals.append({"give": {"emas": int(round(bq * float(RATES[br]) * 2.2))}, "get": {br: bq}, "done": false})
 	return deals
 
+# ---------- the barter market ----------
+
+## The market, once it stands; null before.
+func market() -> Bld:
+	var b := find("tukar")
+	return b if b != null and not works.is_site(b) else null
+
+func market_rate() -> float:
+	var b := market()
+	return float(D.MARKET_RATE[clampi(b.lvl, 1, 3)]) + study("charts") if b != null else 0.0
+
+# ---------- the score ----------
+
+const SCORE_ROWS := ["people", "happy", "palace", "buildings", "levels", "beauty", "treasury", "heroes", "learning"]
+const SCORE_ICON := {"people": "people", "happy": "heart", "palace": "star", "buildings": "home", "levels": "up", "beauty": "tree", "treasury": "emas", "heroes": "shield", "learning": "learn"}
+
+## What the kampung has come to, row by row: {row: [what there is, the points for it]}. The total is the sum of the points.
+func score_parts() -> Dictionary:
+	var n := 0
+	var ups := 0
+	for b in blds:
+		if Works.takes(b.id) and D.B[b.id]["cat"] != "decor" and not works.is_site(b):
+			n += 1
+			ups += maxi(0, b.lvl - 1)
+	var champs := 0
+	for h: String in heroes:
+		if int(heroes[h]) > 0:
+			champs += 1
+	var done := 0
+	for k: String in studies:
+		if float(studies[k]) >= 1.0:
+			done += 1
+	var gold := int(res.get("emas", 0.0))
+	return {
+		"people": [pop, pop * 10],
+		"happy": [int(round(happy)), int(round(happy)) * 5],
+		"palace": [istana_lvl(), istana_lvl() * 300],
+		"buildings": [n, n * 5],
+		"levels": [ups, ups * 15],
+		"beauty": [seri, maxi(0, seri) * 2],
+		"treasury": [gold, mini(gold, 20000) / 20],
+		"heroes": [champs, champs * 100],
+		"learning": [done, done * 150],
+	}
+
+static func score_of(parts: Dictionary) -> int:
+	var s := 0
+	for k: String in parts:
+		s += int((parts[k] as Array)[1])
+	return s
+
+# ---------- the town planner ----------
+
+var plan_q: Array[Vector2i] = []   # a chosen plan's tiles still to be laid, in order
+var plan_n := 0                    # how many of it lie already
+var _plan_t := 0.0
+
+func planner_ok() -> bool:
+	return istana_lvl() >= Planner.UNLOCK
+
+## The player has chosen a plan: "" when the laying begins, else why not. Each path is paid as it is laid.
+func plan_lay(tiles: Array) -> String:
+	if not planner_ok():
+		return L.t("need_istana", [Planner.UNLOCK])
+	var one: Dictionary = D.cost("jalan", 0)
+	var all := {}
+	for r: String in one:
+		all[r] = int(one[r]) * tiles.size()
+	if tiles.is_empty() or not afford(all):
+		return L.t("not_enough")
+	plan_q.clear()
+	for t: Vector2i in tiles:
+		plan_q.append(t)
+	plan_n = 0
+	toast.emit(L.t("plan_begun", [tiles.size()]), 0)
+	return ""
+
+func _tick_plan(dt: float) -> void:
+	if plan_q.is_empty():
+		return
+	_plan_t += dt
+	while _plan_t >= 0.05 and not plan_q.is_empty():
+		_plan_t -= 0.05
+		var t: Vector2i = plan_q.pop_front()
+		if can_place("jalan", t.x, t.y) != "":
+			continue   # something stands there by now
+		if count("jalan") >= D.limit("jalan", istana_lvl()) or not afford(D.cost("jalan", 0)):
+			plan_q.clear()
+			toast.emit(L.t("plan_stopped", [plan_n]), 1)
+			return
+		place("jalan", t.x, t.y)
+		plan_n += 1
+		if plan_n % 5 == 1:
+			sound.emit("build", Vector3(t.x + 0.5, 0.1, t.y + 0.5))
+		if plan_q.is_empty():
+			toast.emit(L.t("plan_done", [plan_n]), 2)
+			changed.emit()
+	if plan_q.is_empty():
+		_plan_t = 0.0
+
+# ---------- the academy's studies ----------
+
+var studies := {}        # study -> how far it has got (1 = done, for good)
+var study_now := ""      # the one the scholars are at
+
+## What a finished study is worth (0 while it is not finished).
+func study(k: String) -> float:
+	return float(D.STUDIES[k]["v"]) if float(studies.get(k, 0.0)) >= 1.0 else 0.0
+
+func academy() -> Bld:
+	var b := find("akademi")
+	return b if b != null and not works.busy(b) else null
+
+func study_pick(k: String) -> void:
+	if D.STUDIES.has(k) and float(studies.get(k, 0.0)) < 1.0:
+		study_now = k
+		changed.emit()
+
+## The share of the present study done in a second (0: nobody at the desks, or nothing left to study).
+func study_rate() -> float:
+	var b := academy()
+	if b == null or study_now == "" or not b.staffed() or not on_shift(b):
+		return 0.0
+	var at := clampf(float(maxi(b.active, b.manned)) / maxf(1.0, float(D.B["akademi"]["workers"])), 0.0, 1.5)
+	return at * (0.5 + 0.5 * b.lvl) / (float(D.STUDIES[study_now]["days"]) * DaySky.DAY_LEN)
+
+func _tick_studies(dt: float) -> void:
+	if academy() == null:
+		return
+	if study_now == "" or float(studies.get(study_now, 0.0)) >= 1.0:
+		study_now = ""
+		for k: String in D.STUDY_ORDER:   # the next one, in the usual order, unless the player says otherwise
+			if float(studies.get(k, 0.0)) < 1.0:
+				study_now = k
+				break
+		if study_now == "":
+			return
+	var p := float(studies.get(study_now, 0.0)) + study_rate() * dt
+	studies[study_now] = minf(p, 1.0)
+	if p >= 1.0:
+		toast.emit(L.t("study_done", [L.t("study_" + study_now)]) + " — " + L.t("sd_" + study_now, [int(round(float(D.STUDIES[study_now]["v"]) * 100.0))]), 2)
+		sound.emit("unlock", academy().center())
+		study_now = ""
+		recompute()
+		changed.emit()
+
+func study_rows(b: Bld) -> Array:
+	var out: Array = []
+	if b.id != "akademi" or works.busy(b):
+		return out
+	if study_now == "":
+		out.append(_row("learn", L.t("st_all"), "good", "tip_study"))
+	else:
+		out.append(_row(str(D.STUDIES[study_now]["icon"]), "%s %d%%" % [L.t("study_" + study_now), int(float(studies.get(study_now, 0.0)) * 100.0)], "" if study_rate() > 0.0 else "warn", "tip_study"))
+	return out
+
+static func market_worth(r: String) -> float:
+	return 1.0 if r == "emas" else float(D.PRICE.get(r, 0.0))
+
+## How much of `to` the market hands over for n of `from` (whole units; 0 when it is not a trade it does).
+func market_get(from: String, to: String, n: float) -> int:
+	if from == to or not D.MARKET.has(from) or not D.MARKET.has(to):
+		return 0
+	return int(floor(n * market_worth(from) * market_rate() / market_worth(to) + 0.0001))
+
+## Why this trade cannot be done right now: "" when it can, otherwise the key of the line to show.
+func market_block(from: String, to: String, n: float) -> String:
+	var b := market()
+	if b == null:
+		return "mk_none"
+	if b.workers <= 0:
+		return "mk_no_trader"
+	var got := market_get(from, to, n)
+	if got <= 0:
+		return "mk_small"
+	if float(res.get(from, 0.0)) < n:
+		return "not_enough"
+	if to != "emas" and float(res[to]) + got > cap:
+		return "mk_full"
+	return ""
+
+## Gives n of `from` and takes what the market hands over for it. Returns how much that was (0: no trade).
+func market_trade(from: String, to: String, n: float) -> int:
+	if market_block(from, to, n) != "":
+		return 0
+	var got := market_get(from, to, n)
+	var b := market()
+	pay({from: n})
+	add(to, float(got), b.center() + Vector3(0, 1.0, 0.6))
+	stats["trades"] = int(stats["trades"]) + 1
+	changed.emit()
+	return got
+
 func do_deal(k: int) -> bool:
 	if ship.is_empty() or not ship.get("docked", false):
 		return false
@@ -1968,6 +2419,7 @@ func _process(dt: float) -> void:
 		agents.tick(h)
 		works.tick(h)   # site
 		tours.tick(h)
+	_tick_plan(dt)
 
 func _step(dt: float) -> void:
 	var night := sky.is_night()
@@ -2017,6 +2469,8 @@ func _step(dt: float) -> void:
 					changed.emit()
 		if b.rice:
 			_update_rice(b)
+		elif b.fruit:
+			_update_fruit(b)
 	# tax
 	_tax_acc += tax_rate() / 60.0 * dt
 	_tax_t += dt
@@ -2090,6 +2544,7 @@ func _step(dt: float) -> void:
 	_clear_t += dt
 	if _clear_t >= 1.0:
 		_tick_clearings(_clear_t)
+		_tick_studies(_clear_t)
 		_clear_t = 0.0
 	# training
 	if train_t >= 0.0:
@@ -2111,7 +2566,8 @@ func _step(dt: float) -> void:
 		if raid_cd <= 0.0 and raid_hour() and not agents.has_foe():
 			raid_cd = randf_range(420.0, 900.0)
 			agents.spawn_raid(1 + istana_lvl())
-			spot.emit(L.t("raid_warn"), 1, agents.foe_at)
+			var who: String = agents.raid.get("who", "lanun")
+			spot.emit(L.t("raid_warn" if who == "lanun" else "raid_warn_" + who), 1, agents.foe_at)
 			alert.emit(true)
 	kancil_cd -= dt
 	if kancil_cd <= 0.0:
@@ -2272,6 +2728,14 @@ func _ship_tick(dt: float) -> void:
 static func saved_site() -> int:
 	return 0 if SAVE_OFF else int(SaveFile.newest().get("site", 0))
 
+## Does the saved kampung stand in the jungle a new one begins in? (One from before that keeps its open country;
+## with no save there is a new kampung to found.)
+static func saved_wild() -> bool:
+	if SAVE_OFF:
+		return true
+	var d := SaveFile.newest()
+	return bool(d.get("wild", false)) if d.has("blds") else true
+
 var _save_failed := false   # said once, not every 20 seconds
 
 ## Writes the kampung to this device. Returns the text of the save, for the cloud ("" when there is nothing to save).
@@ -2286,9 +2750,7 @@ func save_game() -> String:
 		if not b.pref.is_empty():
 			e.append(b.pref)
 		bl.append(e)
-	var cl: Array = []
-	for t: Vector2i in cleared:
-		cl.append([t.x, t.y, int(cleared[t])])
+	var cl := clearings_save()
 	# v 2 adds the communities (comm, tcomm, welcomed) and the warriors' keris (armed); the needs are worked out afresh
 	var off: Array = []   # stand
 	for k in blds.size():
@@ -2297,7 +2759,8 @@ func save_game() -> String:
 	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
-		"cleared": cl, "fest": fest.save(),  # fest
+		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(),  # fest
+		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
 		"haz": haz.to_save(),
@@ -2407,13 +2870,25 @@ func _load_from(d: Dictionary) -> bool:
 	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") and run == null else 0.0   # (a run's clock stands still while the player is away)
 	var away := minf(gone, 4.0 * 3600.0)
 	_regrow_all()
-	var cl: Array = []
-	var small := int(d.get("n", 32)) != Terrain.N   # saved on the old 32-tile land: every tile has moved
-	for e: Array in ([] if small else d.get("cleared", [])):
-		if float(e[2]) > away:   # the jungle kept growing while the player was away
-			cl.append([int(e[0]), int(e[1])])
-			cleared[Vector2i(int(e[0]), int(e[1]))] = float(e[2]) - away
+	_old_n = int(d.get("n", 32))
+	var small := _old_n != Terrain.N   # saved on a smaller land (32 or 48 tiles): every tile has moved
+	studies = (d.get("studies", {}) as Dictionary).duplicate() if typeof(d.get("studies")) == TYPE_DICTIONARY else {}
+	study_now = str(d.get("study_now", ""))
+	if not D.STUDIES.has(study_now):
+		study_now = ""
+	var cl := clearings_load([] if small else d.get("cleared", []), away)
 	_set_cleared(cl)
+	if not small:
+		terrain.set_opened(d.get("opened", []) if typeof(d.get("opened")) == TYPE_ARRAY else [])
+		for key: int in terrain.opened_tiles():
+			@warning_ignore("integer_division")
+			opened[Vector2i(key % Terrain.N, key / Terrain.N)] = true
+		for key: Variant in (d.get("marked", []) if typeof(d.get("marked")) == TYPE_ARRAY else []):
+			@warning_ignore("integer_division")
+			var t := Vector2i(int(key) % Terrain.N, int(key) / Terrain.N)
+			if terrain.is_tree(t.x, t.y):
+				marked[t] = true
+		_show_marks()
 	var legacy := false
 	for e: Array in d["blds"]:
 		if not D.B.has(e[0]):
@@ -2422,6 +2897,8 @@ func _load_from(d: Dictionary) -> bool:
 		if small:
 			at = _resettle(e[0], at)
 			if at.x < 0:
+				for r: String in D.cost(e[0], 0):   # no ground for it on the new land: what it cost comes back
+					res[r] = float(res.get(r, 0.0)) + float(D.cost(e[0], 0)[r])
 				continue
 		var tn := int(e[10]) % 4 if e.size() > 10 and can_turn(e[0]) else 0
 		var b := place(e[0], at.x, at.y, true, int(e[4]), tn)
@@ -2442,8 +2919,9 @@ func _load_from(d: Dictionary) -> bool:
 		else:
 			legacy = true   # a save from before workers were deployed by hand
 		_make_node(b)
-	for e: Array in ([] if small else d.get("off", [])):   # stand
-		var b: Bld = occ.get(Vector2i(int(e[0]), int(e[1])))
+	for e: Array in d.get("off", []):   # stand
+		var at := Terrain.from_old(_old_n, int(e[0]), int(e[1]))
+		var b: Bld = occ.get(at)
 		if b != null:
 			b.off = b.workers == 0
 	loading = false
@@ -2508,7 +2986,7 @@ func _quest_from(d: Dictionary) -> int:   # tavern
 ## A building from a save of the old land: the same spot relative to the palace, or the nearest free one.
 ## Roads that would run into water or trees are dropped.
 func _resettle(id: String, at: Vector2i) -> Vector2i:
-	var p := Terrain.from_small(at.x, at.y)
+	var p := Terrain.from_old(_old_n, at.x, at.y)
 	if can_place(id, p.x, p.y) == "":
 		return p
 	var best := Vector2i(-1, -1)
@@ -2741,6 +3219,8 @@ func _refresh_needs() -> void:
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
 	happy = minf(happy + orders.joy() + bonds.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
+	if day <= spirit_day:
+		happy = minf(happy + D.SPIRIT_HAPPY, 100.0)   # they stood by one another when it mattered
 
 ## Spare keris in the stores go to warriors who have none.
 func _arm_guards() -> void:
@@ -2796,15 +3276,19 @@ func serve(b: Bld, c: String, at: Vector3) -> String:
 	var got := ""
 	var gold := 0.0
 	if b.id == "warung":
-		if b.active > 0 and (stock_take(b, "makanan", 1.0) >= 1.0 or _take_store("makanan")):
+		if b.staffed() and (stock_take(b, "makanan", 1.0) >= 1.0 or _take_store("makanan")):
 			got = "makanan"
 			gold = D.WARUNG_PRICE
 	elif def.has("pour"):   # tavern
-		if drinks and b.active > 0 and stock_take(b, "tuak", 1.0) >= 1.0:
+		if drinks and b.staffed() and stock_take(b, "tuak", 1.0) >= 1.0:
 			got = "tuak"
 			gold = D.CUP_PRICE
+	elif def.has("grill"):   # seaside grill: a fish from the stores, over the coals
+		if b.staffed() and _take_store("ikan"):
+			got = "ikan"
+			gold = D.GRILL_PRICE
 	elif def.has("sell") and not def.get("abroad", false):
-		if b.active > 0:
+		if b.staffed():
 			var pool: Array[String] = []
 			for r: String in def["sell"]:
 				if stock_of(b, r) >= 1.0 and (r != "tuak" or drinks):
@@ -2880,6 +3364,7 @@ func status_row(b: Bld) -> Dictionary:
 	match b.idle_reason:
 		"no_worker": return _row("idle", L.t("st_no_worker"), "bad", "w_zero")
 		"no_tree": return _row("tree", L.t("st_no_tree"), "bad", "no_tree")
+		"no_fish": return _row("ikan", L.t("st_no_fish"), "bad", "tip_no_fish")
 		"store_full": return _row("box", L.t("st_store_full"), "bad", "store_full_w")
 		"stock_full": return _row("box", L.t("st_stock_full"), "warn", "stock_full")
 		"asleep": return _row("sleep", L.t("st_asleep"), "", "w_asleep")
@@ -2901,6 +3386,20 @@ func status_row(b: Bld) -> Dictionary:
 		"no_road": return _row("road", L.t("st_no_road"), "", "no_road")
 	return _row("ok", L.t("st_work"), "good", "tip_working")
 
+## The nursery's chips: saplings growing and bare ground still to plant within its reach.
+func replant_rows(b: Bld) -> Array:
+	if not D.B[b.id].get("replant", false):
+		return []
+	var n := clearings(b)
+	var out: Array = []
+	if int(n[0]) > 0:
+		out.append(_row("tree", L.t("st_saplings", [n[0]]), "good", "tip_saplings"))
+	if int(n[1]) > 0:
+		out.append(_row("tree", L.t("st_bare", [n[1]]), "warn", "tip_bare"))
+	if out.is_empty():
+		out.append(_row("ok", L.t("st_all_green"), "good", "tip_saplings"))
+	return out
+
 ## Everything the building panel shows beyond the name, level, picture and worker row.
 func info_rows(b: Bld) -> Array:
 	var def: Dictionary = D.B[b.id]
@@ -2912,6 +3411,10 @@ func info_rows(b: Bld) -> Array:
 	if def.has("troops"):
 		out.append(_row("shield", "%d/%d" % [troops, troop_cap], "", "tip_troops"))
 		out.append(_row("keris", "%d/%d" % [armed, troops], "", "tip_armed"))
+		if agents != null and agents.wounded() > 0:
+			out.append(_row("health", L.t("st_wounded", [agents.wounded()]), "warn", "tip_wounded"))
+	out.append_array(replant_rows(b))
+	out.append_array(study_rows(b))
 	if int(def.get("seri", 0)) > 0:
 		out.append(_row("seri", "+%d" % (int(def["seri"]) * b.lvl), "", "tip_seri"))
 	if def.has("beauty"):
@@ -2943,7 +3446,7 @@ func info_rows(b: Bld) -> Array:
 		var abroad: bool = def.get("abroad", false)
 		for k: String in def["sell"]:
 			out.append(_row(k, "×%d" % int(stock_of(b, k)), "", "tip_sell_abroad" if abroad else "tip_sell"))
-	if int(b.sold) > 0 and (b.id == "warung" or def.has("pour") or (def.has("sell") and not def.get("abroad", false))):
+	if int(b.sold) > 0 and (b.id == "warung" or def.has("pour") or def.has("grill") or (def.has("sell") and not def.get("abroad", false))):
 		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_sold"))
 	# services: how many villagers this building looks after, and how many of the villagers are covered in all
 	for n: String in def.get("serve", {}):

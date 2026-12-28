@@ -195,7 +195,7 @@ static func run(m: Node, kind: String) -> void:
 		g.agents.fall_ill()
 	match kind:
 		"raid":
-			g.agents.spawn_raid(5)
+			g.agents.spawn_raid(6, m.arg("who"))   # --who=portugis|belanda|inggeris|lanun
 			g.alert.emit(true)
 		"tiger":
 			g.agents.spawn_tiger()
@@ -250,6 +250,49 @@ static func _shore_demo(g: Game, kind: String, lv: int) -> void:
 static func open(m: Node, what: String) -> void:
 	var ui: UI = m.ui
 	var g: Game = m.game
+	if what == "market":
+		ui.open_market()
+		return
+	if what == "build":
+		ui.open_build()
+		return
+	if what == "stores":   # the stores; --pick=padi: with the tip of that kind of goods (--taps=2: tapped twice)
+		ui.open_stores()
+		if ui.store_taps.has(m.arg("pick")):
+			for k in maxi(1, int(m.arg("taps", "1"))):
+				(ui.store_taps[m.arg("pick")] as Callable).call()
+		return
+	if what == "clear":   # the clear-land tool at the edge of the glade, with a patch of jungle marked already
+		var ist := g.find("istana")
+		var c := Vector2(ist.i + 9.0, ist.j + 6.0)
+		var cand: Array = []
+		for j in range(ist.j - 6, ist.j + 18):
+			for i in range(ist.i, ist.i + 20):
+				if g.terrain.can_open(i, j):
+					cand.append(Vector2i(i, j))
+		cand.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return Vector2(p).distance_squared_to(c) < Vector2(q).distance_squared_to(c))
+		for t: Vector2i in cand.slice(0, 26):
+			g.mark_land(t)
+		for t: Vector2i in cand.slice(0, 9):
+			g.open_land(t)
+		ui.start_place("tebang")
+		if cand.size() > 30:
+			ui.place_tap(m.rig.cam.unproject_position(Vector3(cand[30].x + 0.5, 0, cand[30].y + 0.5)))
+		return
+	if what.begins_with("planner"):   # "planner", or "planner:grid" with that plan drawn on the land
+		ui.open_planner()
+		for pl: Dictionary in ui.plan_list:
+			if pl["id"] == what.get_slice(":", 1):
+				ui.plan_sel = pl["id"]
+				ui._plan_preview(pl["tiles"])
+				ui.open_planner(true)
+		return
+	if what == "studies":
+		g.studies["almanac"] = 1.0
+		g.studies["physic"] = 0.4
+		g.study_now = "physic"
+		ui.open_studies()
+		return
 	if what.begins_with("info:"):   # a building's own sheet; "info:<id>:tap" then taps its first worker's face
 		var ib: Game.Bld = g.find(what.get_slice(":", 1))
 		ui.open_info(ib)
@@ -530,6 +573,8 @@ static func open(m: Node, what: String) -> void:
 					g.sky.raining = true
 					g.sky.rain_left = 600.0
 					g.haz.strike(roof)
+					if m.arg("bars") != "":   # --bars=1: with the film bars the camera brings along in play
+						ui.letterbox(60.0)
 					if m.arg("out") != "":   # --out=1: straight to the scorched roof
 						g.haz.fires[0].left = 0.5
 						g.res["kayu"] = 0.0
@@ -1252,6 +1297,27 @@ static func try_build(g: Game, id: String, near := Vector2(-1, -1)) -> bool:
 	g.place(id, s.x, s.y)
 	return true
 
+static var mark_t := 0.0
+## Marks the n tiles of jungle nearest the palace for clearing, as a player short of room would.
+static func more_land(g: Game, n: int) -> void:
+	var ist := g.find("istana")
+	var c := Vector2(ist.i + 2.0, ist.j + 3.0)
+	var cand: Array = []
+	var camps: Array = []
+	for b in g.blds:
+		if D.B[b.id].get("fell", false):
+			camps.append(Vector2(b.i + 1.0, b.j + 1.0))
+	for j in Terrain.N:
+		for i in Terrain.N:
+			if not g.terrain.can_open(i, j) or g.marked.has(Vector2i(i, j)):
+				continue
+			for at: Vector2 in camps:   # where the woodcutters are at hand
+				if at.distance_to(Vector2(i + 0.5, j + 0.5)) < D.CHOP_RANGE:
+					cand.append(Vector2i(i, j))
+					break
+	cand.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return Vector2(p.x + 0.5, p.y + 0.5).distance_squared_to(c) < Vector2(q.x + 0.5, q.y + 0.5).distance_squared_to(c))
+	for t: Vector2i in cand.slice(0, n):
+		g.mark_land(t)
 static var _boat_day := -1
 
 static func bot(m: Node, dt: float) -> void:
@@ -1294,6 +1360,9 @@ static func bot(m: Node, dt: float) -> void:
 			if b.slots > 0:
 				sites.append("%s a%d p%.2f s%d" % [b.id, b.active, b.prog, int(g.stock_of(b))])
 		print("%4d t=%.2f | %s | %s" % [int(bot_t), g.sky.t, " ".join(parts), ", ".join(sites)])
+	if Terrain.wild_on and bot_t - mark_t > 30.0 and g.count("balak") > 0 and g.marked.size() < 8:
+		mark_t = bot_t
+		more_land(g, 14)   # a player in the jungle keeps a little land being cleared ahead of the building
 	var q := g.quest_id()
 	var kind: String = (g.tasks()[g.quest] as Array)[1] if q != "" else ""
 	var argq = (g.tasks()[g.quest] as Array)[2] if q != "" else ""
@@ -1566,6 +1635,9 @@ static func _story(g: Game) -> void:
 	st.done["pop25"] = g.day
 	for id in Cards.ids("legend"):
 		st.find(id, "")
+	if g.fest != null:   # a few of the tales of the kampung, as if they had been seen
+		for e: Array in [["durian", 5, 2], ["wayang", 8, 3], ["pikat", 11, 1], ["lakon", 12, 4], ["silat", 14, 1]]:
+			g.fest.threads.seen[e[0]] = [maxi(1, g.day - 20 + int(e[1])), e[2]]
 	st.fresh = 3
 
 ## The kampung's memory in a line, and its chronicle in full, for the automated run's log.

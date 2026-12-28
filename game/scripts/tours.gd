@@ -5,7 +5,8 @@ extends Node3D
 ## again. They are nobody's villagers: they eat nothing, work nowhere, and are not saved. Rain, night, a raid or high
 ## water sends them back to their boat.
 ##
-## A route is data. gate: where they land; boat: where their boat lies [x, z, heading]; most: parties at a time;
+## A route is data, in the measure the places are written in (a land of 48 tiles: see Terrain.K); only "off" and
+## "leap" are steps in tiles of the land as it is. gate: where they land; boat: where their boat lies [x, z, heading]; most: parties at a time;
 ## stops, in the order one walks them. A stop has "at" (where the party stands, on land that can be walked to from the
 ## gate), "secs", and "acts": what its members do, handed out in turn. An act:
 ##   anim     what they do, or anims: [[anim, seconds], ...] in turn
@@ -30,7 +31,7 @@ const ROUTES := {
 		"gate": [40.8, 27.6], "boat": [43.7, 27.9, 1.2], "most": 6, "size": [2, 4], "takes": [4, 7],
 		"stops": [
 			{"id": "sail", "at": [8.4, 14.0], "secs": 50, "acts": [
-				{"boat": "tour_sail", "row": "sail", "lap": [[5.4, 14.2], [1.5, 11.6], [1.2, 6.0], [3.6, 2.0], [12.0, 1.0], [30.0, 0.9], [42.0, 1.3], [45.6, 3.2]], "pace": 1.0},
+				{"boat": "tour_sail", "row": "sail", "lap": [[5.4, 14.2], [1.5, 11.6], [1.2, 6.0], [3.6, 2.0], [12.0, 1.0], [30.0, 0.9], [42.0, 1.3], [45.6, 3.2]], "pace": 1.3},
 				{"anim": "goggle_dive", "lap": [[5.3, 12.4], [5.0, 15.6]], "y": -0.035, "pace": 0.1},
 				{"anims": [["wave", 3], ["point", 3], ["watch", 4]], "off": [-0.8, 0.4], "face": [1.0, 10.0]},
 				{"anim": "splash", "to": [6.0, 15.2], "y": -0.2, "face": [5.0, 15.2], "kid": true}]},
@@ -58,7 +59,7 @@ const ROUTES := {
 				{"anim": "squat", "seat": "squat", "off": [0.2, -0.3], "face": [40.5, 25.0]},
 				{"anims": [["point", 4], ["talk", 4]], "off": [-0.4, 0.0], "face": [40.5, 25.0]},
 				{"anim": "watch", "off": [0.0, 0.5], "face": [40.5, 25.0]}]},
-			{"id": "raft", "at": [40.6, 30.2], "secs": 34, "acts": [
+			{"id": "raft", "at": [40.1, 30.2], "secs": 34, "acts": [
 				{"anims": [["wave", 3], ["cheer", 2]], "to": [45.2, 30.2], "y": 0.085, "leap": [0.0, -1.1]},
 				{"anim": "swim", "lap": [[44.0, 29.0], [46.5, 29.2], [46.5, 31.6], [44.0, 31.7]], "ring": true, "y": -0.03, "pace": 0.4},
 				{"anims": [["wave", 3], ["look_up", 4]], "to": [45.5, 30.7], "y": 0.085, "leap": [0.9, 0.8]},
@@ -321,7 +322,12 @@ func _setup() -> void:
 	if "--tour" in OS.get_cmdline_user_args():   # for looking at it: the route is busy from the first moment
 		prime()
 
+## A point of a route on this land. Routes are written, like the places themselves, for a land of 48 tiles.
 static func _v(a: Array) -> Vector2:
+	return Terrain.w2(a[0], a[1])
+
+## A step from such a point: people stand as far apart on a large land as on a small one.
+static func _o(a: Array) -> Vector2:
 	return Vector2(a[0], a[1])
 
 ## Every tile that can be walked to from there.
@@ -365,16 +371,16 @@ static func usable(reach: Dictionary, s: Dictionary, dropped: Array[String]) -> 
 			water.append_array(a["lap"])
 		if a.get("climb", false):
 			for w: Array in a["lap"]:
-				ok = ok and Terrain.water_dist(w[0], w[1]) > 0.15
+				ok = ok and Terrain.water_dist(_v(w).x, _v(w).y) > 0.15
 		for w: Array in water:
 			if a.has("leap") or float(a.get("y", 0.0)) > 0.0:
 				continue   # (up on something that floats)
 			var y := float(a.get("y", 0.0))   # (standing waist deep wants little water; a boat or a swimmer more)
-			ok = ok and Terrain.water_dist(w[0], w[1]) < (-0.1 if y > -0.3 and y < -0.1 and not a.has("boat") else -0.45)
+			ok = ok and Terrain.water_dist(_v(w).x, _v(w).y) < (-0.1 if y > -0.3 and y < -0.1 and not a.has("boat") else -0.45)
 		if a.has("lap") and water.is_empty() and not a.get("climb", false):
 			for w: Array in a["lap"]:
 				ok = ok and dry(reach, _v(w))
-		if a.has("off") and not dry(reach, at + _v(a["off"])):
+		if a.has("off") and not dry(reach, at + _o(a["off"])):
 			ok = false
 		if ok:
 			acts.append(a)
@@ -393,8 +399,9 @@ func _fit_out() -> void:
 	add_child(_fittings)
 	var b := MB.new()
 	var bt: Array = route["boat"]
-	if Terrain.water_dist(bt[0], bt[1]) < -0.3:
-		b.at(bt[0], Terrain.WATER_Y - 0.03, bt[1], bt[2], 1.55)
+	var moor := _v(bt)
+	if Terrain.water_dist(moor.x, moor.y) < -0.3:
+		b.at(moor.x, Terrain.WATER_Y - 0.03, moor.y, bt[2], 1.55)
 		Props.sampan(b, MB.C("8a4f2e"))
 		# an awning of matting amidships, and a pennant
 		for sx: float in [-0.13, 0.13]:
@@ -408,7 +415,8 @@ func _fit_out() -> void:
 	if String(Terrain.site()["id"]) == "redang":
 		# the bamboo raft off the east beach: lashed culms, a mooring post
 		var cane := MB.C("c2ad6c")
-		b.at(45.35, Terrain.WATER_Y - 0.035, 30.45, 0.25)
+		var raft := _v([45.35, 30.45])
+		b.at(raft.x, Terrain.WATER_Y - 0.035, raft.y, 0.25)
 		for k in 11:
 			b.cyl(0.05, 0.055, 1.7, -0.55 + k * 0.11, 0.06, -0.85, cane.darkened(0.06 * (k % 3)), MB.COL, 6, Vector3(PI * 0.5, 0, 0))
 		for sz: float in [-0.62, 0.0, 0.62]:
@@ -419,14 +427,14 @@ func _fit_out() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 4242
 		for k in 34:   # (seen through the water: patches of colour lying just under the surface)
-			var c := Vector2(45.1, 15.6) + Vector2(rng.randf_range(-1.3, 1.6), rng.randf_range(-2.9, 2.9))
+			var c := _v([45.1 + rng.randf_range(-1.3, 1.6), 15.6 + rng.randf_range(-2.9, 2.9)])
 			if Terrain.water_dist(c.x, c.y) < -0.5:
 				for e in 3:   # (three lobes to a head of coral, so that none is a plain disc)
 					_reef_patch(c + Vector2.from_angle(k * 1.3 + e * 2.1) * 0.12 * e, (rng.randf_range(0.12, 0.24) if k % 5 < 3 else rng.randf_range(0.34, 0.6)) * (1.0 - 0.22 * e), [MB.C("d9483c"), MB.C("e8862a"), MB.C("b0409a"), MB.C("1f6f74"), MB.C("17606e")][k % 5], 0.5 if k % 5 < 3 else 0.42, k + e * 3)
 		var pts: Array[Vector2] = []
 		for k in 13:
 			var f := k / 12.0
-			pts.append(Vector2(43.5 + 3.2 * sin(f * PI), lerpf(20.0, 26.0, f)))
+			pts.append(_v([43.5 + 3.2 * sin(f * PI), lerpf(20.0, 26.0, f)]))
 		for k in pts.size():
 			var c := pts[k]
 			if Terrain.water_dist(c.x, c.y) < -0.3:
@@ -603,7 +611,7 @@ func _next(p: Party) -> void:
 		if pick >= 0:
 			taken[pick] = true
 			m.act = acts[pick]
-			m.spot = at + (_v(m.act["off"]) if m.act.has("off") else Vector2.from_angle(i * 2.4 + 0.5) * 0.55)
+			m.spot = at + (_o(m.act["off"]) if m.act.has("off") else Vector2.from_angle(i * 2.4 + 0.5) * 0.55)
 		else:   # more people than parts: the rest look on
 			m.act = {"anim": "watch", "face": s["at"]}
 			m.spot = at + Vector2.from_angle(i * 2.4 + 0.5) * 0.8
@@ -667,7 +675,7 @@ func _party(p: Party, dt: float, fair: bool) -> void:
 	var leaving := p.at >= p.plan.size()
 	var over := false
 	if not leaving:
-		over = p.t > float(stops[p.plan[p.at]]["secs"]) or not fair or p.t < -90.0
+		over = p.t > float(stops[p.plan[p.at]]["secs"]) or not fair or p.t < -120.0
 	for m: Guest in p.guests:
 		_one(m, dt, over, leaving)
 		all_ready = all_ready and (m.mode == READY)
@@ -700,7 +708,7 @@ func _one(m: Guest, dt: float, over: bool, leaving: bool) -> void:
 		WALK_TO, HOME:
 			u.speed = D.WALK * WALK * (1.5 if g.sky.raining else 1.0)
 			anim = "rain_walk" if g.sky.raining else "walk"
-			if g.agents.step(u, dt) or m.t > 90.0:
+			if g.agents.step(u, dt) or m.t > 130.0:
 				if m.mode == HOME:
 					m.mode = READY
 					u.node.visible = false
@@ -810,7 +818,7 @@ func _do(m: Guest, dt: float) -> String:
 func _leap(m: Guest, dt: float) -> String:
 	var u := m.u
 	m.leap += dt
-	var d := _v(m.act["leap"])
+	var d := _o(m.act["leap"])
 	if m.leap < 0.7:      # through the air
 		var f := m.leap / 0.7
 		u.pos = m.leap_from + d * f

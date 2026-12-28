@@ -1261,9 +1261,10 @@ static func stone_lantern(b: MB, x: float, y: float, z: float) -> void:
 ## The limestone wall of Niah: a pale fluted cliff along the north of the land, forest on its back, and holes in its
 ## face where the caves go in (Terrain.MOUTHS). In map coordinates.
 static func limestone_wall(b: MB, rng: RandomNumberGenerator) -> void:
+	const K := Terrain.K   # (the wall is as much larger as the land is)
 	var st := 0.4
-	var x0 := 2.2
-	var nx := int((46.0 - x0) / st)
+	var x0 := 2.2 * K
+	var nx := int((46.0 * K - x0) / st)
 	var wall := [0.0, 0.1, 0.24, 0.4, 0.56, 0.72, 0.87, 1.0]   # up the face, as shares of its height
 	var back := [0.1, 0.3, 0.52, 0.74, 0.9, 1.0]               # over the top, as shares of the way from the lip to the north edge
 	var rows := wall.size() + back.size()
@@ -1287,15 +1288,16 @@ static func limestone_wall(b: MB, rng: RandomNumberGenerator) -> void:
 			if foot == 0.0 and k == 0:
 				y = -0.12
 			# the face leans back a little, bulges where a bed of harder stone stands out, and is fluted by the rain
-			var z := f + 0.22 - 0.5 * pow(t, 1.4) + flute * (0.4 + 0.6 * sin(t * PI)) + 0.14 * sin(t * 9.0 + x * 0.8)
+			var z := f + (0.22 - 0.5 * pow(t, 1.4)) * K + flute * (0.4 + 0.6 * sin(t * PI)) + 0.14 * sin(t * 9.0 + x * 0.8)
 			var jit := 0.0 if foot > 0.0 and k == 0 else 0.07
 			pts.append(Vector3(x + _r(rng, -jit, jit), y + (_r(rng, -0.08, 0.08) if k > 0 else 0.0), z + _r(rng, -jit, jit)))
-		var lip := f - 0.3
+		var lip := f - 0.3 * K
 		for k in back.size():
 			var t: float = back[k]
 			var z := lerpf(lip, 0.12, t)
-			var y := top * (1.0 + 0.05 * sin(x * 1.1 + z * 1.7)) + 0.3 * smoothstep(0.0, 0.3, t) + 0.35 * absf(sin(x * 1.9 + z * 0.8))
-			y *= smoothstep(0.12, 1.6, z) if t > 0.7 else 1.0   # down to the cut edge of the land
+			# (as Terrain.cliff_roof has it, where the trees stand)
+			var y := top * (1.0 + 0.05 * sin((x * 1.1 + z * 1.7) / K)) + K * (0.3 * smoothstep(0.0, 0.3, t) + 0.35 * absf(sin((x * 1.9 + z * 0.8) / K)))
+			y *= smoothstep(0.12, 1.6 * K, z) if t > 0.7 else 1.0   # down to the cut edge of the land
 			pts.append(Vector3(x + _r(rng, -0.07, 0.07), y + _r(rng, -0.1, 0.1) * (0.0 if k == back.size() - 1 else 1.0), z + (_r(rng, -0.07, 0.07) if k < back.size() - 1 else 0.0)))
 	var pale := _g("ddd6c4")
 	var grey := _g("aaa598")
@@ -1379,17 +1381,18 @@ static func cave_camp(b: MB, rng: RandomNumberGenerator, m: Array) -> void:
 		var u: float = (x - cx) / float(m[1])
 		var v: float = maxf(0.0, (fz - z) / float(m[3]))
 		return float(m[2]) * sqrt(maxf(0.0, 1.0 - u * u - v * v))
+	const K := Terrain.K   # (what people made keeps its size, and stands as far apart as the cave is larger)
 	var stone := _g("b5ac98")
 	for e: Array in [[-3.3, 0.5, 0.75], [-2.7, 1.5, 0.5], [-3.6, 1.2, 0.4], [3.2, 0.7, 0.7], [3.5, 1.7, 0.45], [2.6, 2.3, 0.55], [-1.6, 3.0, 0.5], [0.9, 3.2, 0.4], [-0.4, 3.4, 0.3]]:
-		var x: float = cx + float(e[0])
-		var z: float = fz - float(e[1])
+		var x: float = cx + float(e[0]) * K
+		var z: float = fz - float(e[1]) * K
 		b.cyl(0.03, _r(rng, 0.13, 0.2), e[2], x, -0.03, z, stone.lerp(_g("6f695e"), smoothstep(0.5, 3.2, e[1]) * 0.7), MB.COL, 6)
 		b.cyl(0.0, 0.05, float(e[2]) * 0.35, x, float(e[2]) - 0.04, z, stone.lightened(0.08), MB.COL, 5)
 	# the climbing poles: bamboos lashed end to end, from the floor up into the dark, each with a rattan ladder beside it
 	var cane := _g("c9b06a")
 	for e: Array in [[-1.5, 1.3, 0.05], [0.4, 1.9, -0.04], [1.9, 1.1, 0.03]]:
-		var x: float = cx + float(e[0])
-		var z: float = fz - float(e[1])
+		var x: float = cx + float(e[0]) * K
+		var z: float = fz - float(e[1]) * K
 		var h: float = roof.call(x, z) - 0.05
 		var lean: float = e[2]
 		b.tube(PackedVector3Array([Vector3(x, 0, z), Vector3(x + lean * h * 0.5, h * 0.5, z), Vector3(x + lean * h, h, z - 0.05)]), 0.028, cane, MB.COL, 5, 0.02, 0.3)
@@ -1401,7 +1404,7 @@ static func cave_camp(b: MB, rng: RandomNumberGenerator, m: Array) -> void:
 		for k in int(h * 0.8 / 0.16):
 			b.box(0.12, 0.012, 0.014, lx + lean * (0.1 + k * 0.16), 0.1 + k * 0.16, z + 0.01, _g("a08458"), MB.WOOD)
 	# a platform to sleep on above the damp, a mat roof, baskets for the nests
-	b.at(cx - 2.2, 0, fz - 0.9, 0.35)
+	b.at(cx - 2.2 * K, 0, fz - 0.9 * K, 0.35)
 	for sx: float in [-0.42, 0.42]:
 		for sz: float in [-0.3, 0.3]:
 			b.cyl(0.022, 0.026, 0.72, sx, 0, sz, _g("6e4f34"), MB.COL, 5)
@@ -1413,14 +1416,14 @@ static func cave_camp(b: MB, rng: RandomNumberGenerator, m: Array) -> void:
 	b.reset()
 	# the plank walk over the wet floor
 	var wood := _g("a98256")
-	for k in 15:
-		var z := fz + 1.3 - k * 0.22
+	for k in int(15 * K):
+		var z := fz + 1.3 * K - k * 0.22
 		b.box(0.62 + _r(rng, 0.0, 0.05), 0.03, 0.19, cx + 0.5 + 0.12 * sin(k * 0.5), 0.05, z, wood.darkened(_r(rng, 0.0, 0.25)), MB.COL, Vector3(0, _r(rng, -0.05, 0.05), 0), 0.3)
-	for k in 4:
+	for k in int(4 * K):
 		for s: float in [-0.3, 0.3]:
-			b.cyl(0.02, 0.024, 0.14, cx + 0.5 + 0.12 * sin(k * 2.0) + s, -0.06, fz + 1.2 - k * 0.9, _g("6e4f34"), MB.COL, 5)
+			b.cyl(0.02, 0.024, 0.14, cx + 0.5 + 0.12 * sin(k * 2.0) + s, -0.06, fz + 1.2 * K - k * 0.9, _g("6e4f34"), MB.COL, 5)
 	for e: Array in [[-0.9, 0.5], [2.6, 0.4], [0.0, 2.6]]:   # lamps for the night's work
-		pelita(b, cx + float(e[0]), fz - float(e[1]), 0.5)
+		pelita(b, cx + float(e[0]) * K, fz - float(e[1]) * K, 0.5)
 
 ## A length of clipped tea hedge, lying along x: dark below, the pale flush of new leaf on top.
 static func tea(b: MB, rng: RandomNumberGenerator) -> void:

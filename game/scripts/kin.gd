@@ -236,6 +236,8 @@ func _child(u: Agents.Unit, t: float) -> void:
 	if t > CALL and t < 0.9:
 		_alone(u, "look_up 5 f45", 0.8)
 		return
+	if _watch(u):
+		return
 	if t > 0.06 and t < 0.42 and _school(u):
 		return
 	var base := a.g.door(u.home)
@@ -272,6 +274,8 @@ func _child(u: Agents.Unit, t: float) -> void:
 const BY_DOOR := ["doze 16 prop2=stool_low f45", "sit_bench 16 prop2=stool_low f45", "ketupat_weave 24 seat=floor f45", "drink 8.4 f50", "look_up 5 f45", "feed 9 f50", "net_mend 18 seat=floor f50", "sweep 9.6 f60", "swat_sit 20 prop2=stool_low f45"]
 
 func _elder(u: Agents.Unit, t: float) -> void:
+	if (t < 0.49 or t > 0.6) and _watch(u):
+		return
 	# towards evening: somebody sees to the lamps, the rest call the children in
 	if t > 0.49 and t < 0.6:
 		var l := _next_lamp(u)
@@ -316,6 +320,28 @@ func _alone(u: Agents.Unit, line: String, r: float) -> void:
 		c = a.g.door(u.home)
 	_begin("alone", [u], c, [Vector2.ZERO], [line], float(line.get_slice(" ", 1)))
 
+# ---------- onlookers ----------
+
+## A celebration close by: run over and watch (Crowd finds the place). Old people come too, at their own pace.
+func _watch(u: Agents.Unit) -> bool:
+	var w: Array = a.crowd.for_child(u)
+	if w.is_empty():
+		return false
+	var s := Scene.new()
+	s.what = "watch"
+	s.who = [u]
+	s.at = PackedVector2Array([w[0]])
+	var f := int(rad_to_deg(float(w[1])))
+	var sh := a.crowd.show(u.look)
+	s.beats = [Life.chore(["%s 60 f%d" % ["idle" if sh != null and sh.solemn else "watch", f]], 0)]   # (what they do as they watch: see _run)
+	s.secs = randf_range(18.0, 30.0)
+	s.mid = w[0]
+	_send(s, Vector2.INF)
+	return true
+
+func watching(u: Agents.Unit) -> bool:
+	return _of.has(u) and (_of[u] as Scene).what == "watch"
+
 # ---------- school ----------
 
 const PUPIL := [Vector2(0.89, 1.38), Vector2(1.23, 1.38), Vector2(1.57, 1.38), Vector2(0.89, 1.7), Vector2(1.23, 1.7), Vector2(1.57, 1.7)]   # stand: behind their book-rests
@@ -326,7 +352,7 @@ func _school(u: Agents.Unit) -> bool:
 	if a.on_holiday(u):
 		return false
 	for b in a.g.blds:
-		if b.id != "sekolah" or b.active <= 0 or u.pos.distance_to(Vector2(b.i, b.j)) > 16.0:
+		if b.id != "sekolah" or not b.staffed() or u.pos.distance_to(Vector2(b.i, b.j)) > 16.0:
 			continue
 		for k in PUPIL.size():
 			var key := b.uid * 10 + k
@@ -344,6 +370,15 @@ func _school(u: Agents.Unit) -> bool:
 			_send(s, a.g.door(b))
 			return true
 	return false
+
+## How many children sit at the lesson in a school just now (not those still on their way).
+func pupils(b: Game.Bld) -> int:
+	var n := 0
+	for k in PUPIL.size():
+		var u: Agents.Unit = _desks.get(b.uid * 10 + k)
+		if u != null and _of.has(u) and (_of[u] as Scene).what == "school" and not u.gone and u.pos.distance_to(a._world(b, PUPIL[k].x, PUPIL[k].y)) < 0.25:
+			n += 1
+	return n
 
 # ---------- scenes ----------
 
@@ -434,12 +469,28 @@ func _run(s: Scene, dt: float) -> void:
 			continue
 		var b: Life.Beat = s.beats[k]
 		u.anim = b.anim
-		if s.what == "chat" or s.what == "talk":
+		if s.what == "watch" and b.anim == "watch":
+			# children clap, laugh and wave by turns, each in their own time; the old look on and clap now and then
+			var turn := int((u.at + u.serial * 3.7) / 3.0) + u.serial
+			if u.age == 0:
+				u.anim = ["watch", "clap", "watch", "laugh", "watch", "wave"][turn % 6]
+			elif turn % 5 == 2:
+				u.anim = "clap"
+		elif s.what == "chat" or s.what == "talk":
 			u.anim = a.said(int(s.mid.x * 31.0 + s.mid.y * 17.0), k)
 		elif s.what == "school":
 			u.lift = 0.29
-			var turn := int(a.clock / 9.0) % 4
-			u.anim = "study" if turn < 2 else ("listen" if turn == 2 else ("study" if (u.serial + int(a.clock / 9.0)) % 3 != 0 else "wave"))
+			# the lesson goes round: reading, reciting all together, listening, a question (a hand or two go up),
+			# reciting, and reading again, when one nods off and another whispers
+			var turn := int(a.clock / 8.0) % 6
+			var me := (u.serial + int(a.clock / 48.0)) % 6
+			u.anim = ["study", "pupil_recite", "listen", "study", "pupil_recite", "study"][turn]
+			if turn == 3 and me % 3 == 0:
+				u.anim = "pupil_hand"
+			elif turn == 5 and me == 1:
+				u.anim = "pupil_doze"
+			elif (turn == 5 and me == 2) or (turn == 0 and me == 4):
+				u.anim = "pupil_whisper"
 		elif s.what == "hide" and s.secs < 8.0:
 			u.anim = "laugh"
 		if s.what == "hide" and k == 0 and s.secs < 8.0:

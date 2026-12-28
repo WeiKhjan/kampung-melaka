@@ -30,6 +30,9 @@ class Unit:
 	var target_b: Game.Bld
 	var loot := 0.0
 	var hunters := 0
+	var gun := false          # a soldier with a musket: fights from a few tiles off
+	var aimed := false
+	var cuts := 0             # a kill: the loads of meat still on it
 	var origin := Vector2.ZERO
 	var repath := 0.0
 	var variant := 0
@@ -42,7 +45,34 @@ class Unit:
 	var dst: Game.Bld          # where the goods in hand (or about to be picked up) are going
 	var want := 0.0            # amount to pick up at `src` while walking there (state "pickup")
 	var tree := Vector2i(-1, -1)
+	var mend_t := 0.0   # wounded warrior without a bed: until the next look for one
+	var tip_t := 0.0    # tavern: seconds left of a stop on the way home (a song, a stumble, a moment at the roadside)
+	var tip_act := ""
+	var tip_next := 6.0
+	var tip_sick := false
+	# a fight (see Fight)
+	var fighter := false            # has struck or been struck: Fight.tick looks after it
+	var swing := -1.0               # seconds into a blow or a throw (-1: none)
+	var swing_kind := "attack"
+	var swing_foe: Unit
+	var swing_dmg := 0.0
+	var stop := 0.0                 # hit-stop left
+	var reel := 0.0                 # flinching
+	var parry := 0.0
+	var kvel := Vector2.ZERO        # knocked back at
+	var push := Vector2.ZERO        # ...so far (drawn only, like off)
+	var lunge := Vector2.ZERO       # the step into a blow (drawn only)
+	var shake := Vector2.ZERO
+	var hop := 0.0
+	var bend := Vector2.ZERO        # the body rocked by a blow: which way and how far (radians)
+	var bend_v := Vector2.ZERO
+	var blow := Vector2.ZERO        # the way the last blow went
+	var blow_heavy := false
+	var sown := 0       # forester: which sapling of the clearing is being set
+	var span := 0.0     # forester: how long this clearing takes
 	var mate: Unit            # whoever they stopped to chat with
+	var look := 0             # the scene they are going to watch, or watching (Crowd)
+	var saw := 0              # and the last one they have watched
 	var tool := false
 	var comm := "melayu"      # the community they belong to (D.COMM)
 	var fem := false          # a woman (decides which of the community's two costumes is worn)
@@ -55,6 +85,7 @@ class Unit:
 	var stops := 0            # stalls still to see on a stroll through the bazaar
 	var went := {}            # places already visited this evening {building uid: true}
 	var went_day := -1
+	var owl_day := -1         # the day whose night out they have had (or given up)
 	var gone := false         # has left the kampung
 	var lying := false        # in a sick-bed (drawn a little smaller so as to fit it)
 	var t0 := 0.0             # when the present chat began (for the greeting)
@@ -131,6 +162,7 @@ var beasts: Array[Unit] = []     # deer, junglefowl
 var foes: Array[Unit] = []       # tiger, pirates
 var kancil: Unit
 var kith: Kin
+var crowd: Crowd
 var starred: Unit                # whom the camera is following: others glance at them now and then
 var lead := Callable()          # called every step for the villager the player is walking about
 var saved_folk := {}             # community -> [[fem, variant, name, household, job index, house index], ...] from the save
@@ -171,6 +203,7 @@ var _cargo := {}
 
 func _init() -> void:
 	kith = Kin.new(self)
+	crowd = Crowd.new(self)
 
 func _ready() -> void:
 	var b := MB.new()
@@ -266,6 +299,8 @@ func _place(u: Unit) -> void:
 		u.gy_pos = u.pos
 		u.gy_till = clock + LOOK_AGAIN
 	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y)
+	if u.fighter:
+		p += Vector3(u.push.x + u.lunge.x + u.shake.x, u.hop, u.push.y + u.lunge.y + u.shake.y)
 	if u.node.position != p:
 		u.node.position = p
 
@@ -899,6 +934,9 @@ func step(u: Unit, dt: float) -> bool:
 	var sp := u.speed * u.gait * EASE * g.speed_at(u.pos)   # people walk faster on a path
 	if u.tipsy > 0:
 		sp *= TIPSY_PACE   # tavern
+		if _tipsy_way(u, dt):
+			u.vel = 0.0
+			return false
 	if u.vel < 0.1 and dist > 0.05:
 		var left := absf(angle_difference(u.node.rotation.y, atan2(d.x, d.y)))
 		if left > 1.1:
@@ -918,6 +956,70 @@ func step(u: Unit, dt: float) -> bool:
 		u.pos += d / dist * mv
 		_face(u, d, dt)
 	return u.pi >= u.path.size()
+
+## How somebody walks just now, beyond putting one foot before the other: brisk to work in the morning with a
+## yawn here and there, wiping the brow at midday, tired or humming in the evening, a look round now and then.
+## It changes every few seconds, and not for everybody at once.
+func _gait(u: Unit) -> String:
+	var slot := int(clock / 6.0 + u.serial * 0.37)
+	var h := fposmod(sin(float(slot * 131 + u.serial * 977)) * 43758.5453, 1.0)
+	var t: float = g.sky.t
+	if u.ill > 0.0:
+		return "walk_tired"
+	if t >= D.WAKE_AT or t < 0.07:
+		if h < 0.2:
+			return "walk_yawn"
+		if h < 0.5:
+			return "walk_brisk"
+	elif t > 0.2 and t < 0.34:
+		if h < 0.16:
+			return "walk_wipe"
+	elif t >= D.WORK_END:
+		if h < 0.34:
+			return "walk_tired"
+		if h < 0.52:
+			return "walk_hum"
+	if h > 0.9:
+		return "walk_look"
+	if h > 0.84:
+		return "walk_hum"
+	return "walk"
+
+## tavern: the way home is not walked in one go. true = standing just now (see _tipsy_stop).
+func _tipsy_way(u: Unit, dt: float) -> bool:
+	if u.tip_t > 0.0:
+		return true
+	if u.role != "villager" or u.visit != null or u.pi >= u.path.size() - 1 or u.vel < 0.2:
+		return false
+	u.tip_next -= dt
+	if u.tip_next > 0.0:
+		return false
+	u.tip_next = randf_range(10.0, 20.0)
+	var h := randf()
+	if u.tipsy >= D.CUPS_MAX and not u.tip_sick and h < 0.16:
+		u.tip_sick = true   # (once is enough)
+		u.tip_act = "tipsy_retch"
+		u.tip_t = 5.6
+		u.node.rotation.y += PI * 0.5 * (1.0 if randf() < 0.5 else -1.0)   # aside, off the road
+	elif h < 0.58:
+		u.tip_act = "tipsy_sing"
+		u.tip_t = 4.0
+	else:
+		u.tip_act = "tipsy_stumble"
+		u.tip_t = 1.9
+	g.stats["tipsy_" + u.tip_act.trim_prefix("tipsy_")] = int(g.stats.get("tipsy_" + u.tip_act.trim_prefix("tipsy_"), 0)) + 1
+	return true
+
+func _tipsy_stop(u: Unit, dt: float) -> void:
+	var was := u.tip_t
+	u.tip_t = maxf(0.0, u.tip_t - dt)
+	if u.tip_act == "tipsy_retch":
+		for at: float in AnimsVariety.RETCH_AT:
+			if 5.6 - was < at and 5.6 - u.tip_t >= at:
+				var th := u.node.rotation.y
+				Fx.sick(self, Vector3(u.pos.x + sin(th) * 0.13, u.gy + u.sl + 0.2, u.pos.y + cos(th) * 0.13), Vector3(sin(th), -0.6, cos(th)))
+				if u.near:
+					g.sound.emit("cough", Vector3(u.pos.x, 0.3, u.pos.y))
 
 const EASE := 1.05
 const TIPSY_PACE := 0.68   # tavern: how fast one gets home after a cup or two
@@ -990,6 +1092,7 @@ func _tick(dt: float) -> void:
 	off_hours = ph != "work"
 	rally_t -= dt
 	for b in g.blds:
+		b.manned = b.active   # (a villager who looks for an open place before its keeper has been counted reads this)
 		b.active = 0   # counted afresh below: who is at their post this frame
 		b.eff = 0.0
 	_zz(dt, asleep)
@@ -1014,6 +1117,7 @@ func _tick(dt: float) -> void:
 		_villager(u, dt, asleep)
 		_animate(u, dt)
 	g.sick = ill
+	crowd.tick(dt)
 	kith.tick(dt)
 	_doors(dt)
 	for u in kin:
@@ -1283,7 +1387,20 @@ func _heard(u: Unit) -> void:
 const NO_SOUND := []
 
 func _animate(u: Unit, dt: float) -> void:
-	u.at += dt
+	if u.tip_t > 0.0:
+		_tipsy_stop(u, dt)
+	if u.fighter:
+		if not Fight.tick(self, u, dt):
+			u.at += dt   # (held still on a blow: the pose waits too)
+		if not u.animal and not u.lying:
+			if u.parry > 0.0:
+				u.anim = "parry"
+			elif u.reel > 0.0:
+				u.anim = "flinch"
+			elif u.swing >= 0.0:
+				u.anim = u.swing_kind
+	else:
+		u.at += dt
 	if u.animal:
 		var moving := 0.0
 		if u.pi < u.path.size() and not u.dead:
@@ -1304,7 +1421,9 @@ func _animate(u: Unit, dt: float) -> void:
 			if g.haz.level > 0.0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk") and g.haz.under_at(u.pos):
 				u.anim = "wade"   # through the flood water
 			if u.tipsy > 0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk"):   # tavern
-				u.anim = "tipsy_walk"
+				u.anim = u.tip_act if u.tip_t > 0.0 else "tipsy_walk"
+			if u.anim == "walk" and u.near and u.role == "villager":
+				u.anim = _gait(u)
 			u.afloat = not g.terrain.ferry.is_empty() and _afloat(u)   # boats
 			if u.afloat:
 				u.anim = "pole_boat" if u.vel > 0.05 or u.pi < u.path.size() else "idle"
@@ -1456,6 +1575,8 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 	u.timer -= dt
 	if u.tipsy > 0 and not off_hours:
 		u.tipsy = 0   # slept off  # tavern
+		u.tip_sick = false
+		u.tip_t = 0.0
 	if u.gr > 0.0:
 		_greeting(u, dt)
 		return
@@ -1494,7 +1615,7 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		night = false
 	elif u.tipsy > 0 and u.visit == null and not on and u.state != "ev_out":
 		night = true   # that was enough for one evening: home and to bed
-	if b != null and b.id == "pemburu" and ((not off_hours and not on_holiday(u)) or u.state == "fetch" or u.state == "bring"):
+	if b != null and b.id == "pemburu" and ((not off_hours and not on_holiday(u)) or u.state == "fetch" or u.state == "bring" or u.state == "butcher"):
 		u.node.visible = true
 		_hunter(u, dt, b)
 		return
@@ -1543,6 +1664,8 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		_leisure(u, dt)   # the evening; the hours before a late shift; all day for those without a job
 	elif D.B[b.id].get("fell", false):
 		_woodcutter(u, dt, b)
+	elif D.B[b.id].get("replant", false):
+		_forester(u, dt, b)
 	else:
 		_worker(u, dt, b)
 
@@ -1636,7 +1759,7 @@ func _sheltering(u: Unit, dt: float) -> void:
 ## the great hall's square, their place of worship, the garden — and then home. By day those without work run
 ## errands for the workshops, and otherwise stroll, chat and rest.
 func _leisure(u: Unit, dt: float) -> void:
-	if not (u.state in ["idle", "stroll", "chat", "rest", "ev_walk", "ev_at", "ev_out", "chore", "shelter", "gaze_go", "gaze"]):
+	if not (u.state in ["idle", "stroll", "chat", "rest", "ev_walk", "ev_at", "ev_out", "chore", "shelter", "gaze_go", "gaze", "look_go", "look"]):
 		u.state = "idle"
 		u.timer = randf_range(0.0, 2.5)
 		u.lift = 0.0
@@ -1679,6 +1802,10 @@ func _leisure(u: Unit, dt: float) -> void:
 				if g.phase() == "evening":
 					if _go_out(u):
 						return
+				elif g.phase() == "sleep":   # an owl with the night before them (see _up_late)
+					if _go_out(u):
+						return
+					u.owl_day = g.day    # nowhere to go after all: home
 				elif u.work == null and _errand(u):
 					return
 				elif u.work != null and _stock_up(u):   # tavern
@@ -2018,8 +2145,12 @@ func _next_beat(u: Unit, b: Game.Bld) -> void:
 	_start_beat(u, b, u.beats[0])
 
 func _met(u: Unit, b: Game.Bld, need: String) -> bool:
+	if need.begins_with("!"):
+		return not _met(u, b, need.substr(1))
 	if need == "@guest":
 		return guests(b) > 0
+	if need == "@pupil":
+		return kith.pupils(b) > 0
 	for m in folk:
 		if m != u and m.work == b and m.state == "work" and not m.walking and m.beat != null and m.beat.anim == need:
 			return true
@@ -2169,6 +2300,89 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 			u.state = "idle"
 			u.timer = 0.0
 
+## The nursery's people: a basket of saplings on the back out to the nearest bare clearing, each one set in the
+## ground and watered, and back for more; with nothing to replant, the seed beds in the yard.
+func _forester(u: Unit, dt: float, b: Game.Bld) -> void:
+	match u.state:
+		"idle":
+			u.anim = "idle"
+			if u.timer <= 0.0:
+				var taken: Array = []
+				for v in folk:
+					if v != u and v.work != null and v.tree.x >= 0 and (v.state == "to_plant" or v.state == "planting") and D.B[v.work.id].get("replant", false):
+						taken.append(v.tree)
+				var t := g.find_clearing(b, taken)
+				if t.x < 0:
+					u.tree = Vector2i(-1, -1)
+					u.state = "to_work"   # every clearing is planted: the seed beds
+					go(u, g.door(b))
+				else:
+					u.tree = t
+					u.state = "to_plant"
+					u.sown = 0
+					go(u, _plot(t, 0), true)
+		"to_plant":
+			u.anim = "carry"
+			if step(u, dt):
+				if g.cleared.has(u.tree) and not g.planted.has(u.tree) and not g.occ.has(u.tree):
+					u.state = "planting"
+					u.timer = D.PLANT_TIME / (g.work_mult() * _pace(u))
+					u.span = u.timer
+					u.beat = null
+				else:
+					u.state = "idle"   # paved or grown over meanwhile
+					u.timer = 0.2
+		"planting":
+			b.active += 1
+			b.eff += _pace(u)
+			# three saplings to a clearing: each is set, then watered; a hand across the brow at the end
+			var k := 1.0 - u.timer / maxf(0.1, u.span)
+			var n := mini(2, int(k * 3.0))
+			var part := fposmod(k * 3.0, 1.0)
+			if n != u.sown and not u.walking:
+				u.sown = n
+				u.walking = true
+				go(u, _plot(u.tree, n), true)
+			if u.walking:
+				u.anim = "carry"
+				u.timer += dt   # the steps between the saplings are not planting time
+				if step(u, dt):
+					u.walking = false
+			else:
+				u.anim = "plant" if part < 0.62 else ("water_plants" if k < 0.93 else "wipe_brow")
+				_face(u, Vector2(u.tree.x + 0.5, u.tree.y + 0.5) - u.pos, dt)
+			if u.timer <= 0.0:
+				u.walking = false
+				g.plant(u.tree)
+				u.tree = Vector2i(-1, -1)
+				u.state = "idle"
+				u.timer = 0.6
+		"to_work":
+			u.anim = "walk"
+			if step(u, dt):
+				_begin_work(u)
+		"work_walk":
+			u.anim = "walk"
+			if step(u, dt):
+				u.state = "yard"
+				u.timer = randf_range(7.0, 11.0)
+		"yard":
+			_play(u, b, dt)
+			if u.timer <= 0.0:
+				u.state = "idle"
+				u.timer = 0.0
+				if g.find_clearing(b).x < 0:
+					u.state = "yard"
+					u.timer = randf_range(7.0, 11.0)
+		_:
+			u.state = "idle"
+			u.timer = 0.0
+
+## Where the k-th sapling of a clearing goes in: three spots round the old stump, clear of it.
+func _plot(t: Vector2i, k: int) -> Vector2:
+	var a := 0.9 + k * TAU / 3.0 + (t.x * 7 + t.y * 13) % 5 * 0.3
+	return Vector2(t.x + 0.5, t.y + 0.5) + Vector2(cos(a), sin(a)) * 0.27
+
 const LIFTING := 2.4   # what bending for the log, setting it down and going round the tree take now: a day still yields as many loads as before
 
 ## The trunk to be cut on a tile of trees.
@@ -2227,6 +2441,8 @@ func _idler(u: Unit, dt: float) -> void:
 			u.anim = "idle"
 			if u.timer <= 0.0:
 				var r := randf()
+				if crowd.call_over(u):
+					return
 				if g.sky.night > GAZE_DARK and not g.sky.raining and g.phase() != "work" and randf() < GAZE_ODDS and _to_water(u):
 					return
 				var m: Unit = _chat_mate(u) if r < 0.3 else null
@@ -2247,8 +2463,12 @@ func _idler(u: Unit, dt: float) -> void:
 							places.append(b)
 					var b: Game.Bld = places[randi() % places.size()] if not places.is_empty() else g.blds[randi() % g.blds.size()]
 					go(u, apart(u, g.door(b) + Vector2(randf_range(-0.7, 0.7), randf_range(-0.3, 0.7))))
+		"look_go", "look":
+			crowd.step(u, dt)
 		"stroll":
 			u.anim = "walk"
+			if u.mate == null and u.serial % 4 == Engine.get_process_frames() % 4 and crowd.near(u) != null and crowd.call_over(u):
+				return
 			if step(u, dt):
 				var m := u.mate
 				if m != null and folk.has(m) and _at_leisure(m) and m.pos.distance_to(u.pos) < 1.3 and m.state in ["idle", "rest", "chat"]:
@@ -2297,6 +2517,8 @@ func _idler(u: Unit, dt: float) -> void:
 				u.timer = randf_range(0.5, 2.0)
 		"rest":
 			u.anim = "sit"
+			if u.serial % 8 == Engine.get_process_frames() % 8 and crowd.near(u) != null and crowd.call_over(u):
+				return
 			if u.timer <= 0.0:
 				u.state = "idle"
 				u.timer = randf_range(0.5, 2.0)
@@ -2399,16 +2621,15 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 			if a.dead:
 				u.state = "fetch"
 				a.foe = u
-				go(u, a.pos)
+				go(u, a.pos + (u.pos - a.pos).normalized() * 0.34)
 				return
 			var dist := a.pos.distance_to(u.pos)
 			if dist < 2.6:
-				u.anim = "throw" if u.cd < 0.5 else "idle"
+				u.anim = "idle"   # (the throw itself is played by Fight, and the spear leaves the hand when it says so)
 				_face(u, a.pos - u.pos, dt)
-				if u.cd <= 0.0:
-					u.cd = 1.5
+				if u.cd <= 0.0 and Fight.ready(u):
 					var dmg := (9.0 + 3.0 * lodge.lvl) * (1.5 if a.marked else 1.0) * (1.6 if u.role == "hero" else 1.0)
-					_shoot(u.pos, a, dmg, u)
+					Fight.begin(self, u, a, dmg, 1.5, "throw")
 			else:
 				u.anim = "run"
 				u.repath -= dt
@@ -2418,14 +2639,41 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 				u.speed = 2.3
 				step(u, dt)
 		"fetch":
-			u.anim = "run"
+			u.anim = "run" if u.loot >= 0.0 and u.foe != null and u.foe.cuts == D.cuts(u.foe.kind) else "walk"   # (back for the rest at a walk)
+			u.speed = 2.3 if u.anim == "run" else 1.5
 			if step(u, dt):
 				var a := u.foe
-				if a != null and beasts.has(a):
-					u.loot = (14.0 if a.kind == "rusa" else 5.0) * D.per_worker("pemburu", lodge.lvl) * (1.0 + g.hero_bonus("jaafar")) * g.bonus(lodge)
+				if a == null or not beasts.has(a):
+					u.foe = null
+					u.state = "idle"
+					u.timer = 1.0
+					return
+				u.state = "butcher"   # down beside it with the parang: one load is cut and tied at a time
+				u.timer = D.BUTCHER_SECS
+				a.foe = u             # (it is this hunter's now, and waits while it is being cut up)
+				a.timer = maxf(a.timer, 150.0)
+		"butcher":
+			var a := u.foe
+			if a == null or not beasts.has(a):
+				u.foe = null
+				u.state = "idle"
+				u.timer = 1.0
+				return
+			u.anim = "butcher"
+			_face(u, a.pos - u.pos, dt)
+			if u.timer <= 0.0:
+				# the whole kill is worth what it always was; it comes home in as many loads as the beast has
+				var n := D.cuts(a.kind)
+				u.loot = (14.0 if a.kind == "rusa" else 5.0) * D.KILL_MEAT / n * D.per_worker("pemburu", lodge.lvl) * (1.0 + g.hero_bonus("jaafar")) * g.bonus(lodge)
+				a.cuts -= 1
+				a.timer = 150.0   # (what is left waits for the hunter)
+				if a.cuts <= 0:
 					beasts.erase(a)
 					a.node.queue_free()
-				u.foe = null
+					u.foe = null
+				else:
+					var left := float(a.cuts) / n
+					a.node.scale = Vector3.ONE * (1.15 if a.kind == "rusa" else 1.0) * lerpf(0.62, 1.0, left)   # less of it each time
 				u.state = "bring"
 				u.speed = 1.3
 				u.cargo = "daging"
@@ -2435,10 +2683,16 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 			u.anim = "carry"
 			if step(u, dt):
 				if u.loot > 0.0:
-					g.stats["hunts"] = int(g.stats["hunts"]) + 1
+					if u.foe == null:
+						g.stats["hunts"] = int(g.stats["hunts"]) + 1   # (counted when the last of it is home)
 					g.deliver(lodge, "daging", u.loot, Vector3(u.pos.x, 1.0, u.pos.y))
 				u.loot = 0.0
 				u.cargo = ""
+				if u.foe != null and beasts.has(u.foe) and u.foe.dead:   # back for the next load
+					u.state = "fetch"
+					go(u, u.foe.pos + (u.pos - u.foe.pos).normalized() * 0.34)
+					return
+				u.foe = null
 				u.state = "idle"
 				u.pause = 0.6
 				u.timer = randf_range(2.0, 5.0)
@@ -2499,8 +2753,18 @@ func _shots(dt: float) -> void:
 			n.look_at(p + (p - prev), Vector3.UP)
 			n.rotate_object_local(Vector3.UP, PI)
 		if t >= 1.0:
-			n.queue_free()
 			shots.erase(s)
+			var way := Vector2(b.x - a.x, b.z - a.z).normalized()
+			if tgt.dead:
+				n.queue_free()
+				continue
+			Fight.impact(self, tgt, way, false)
+			# the spear stays in what it hit for a while
+			n.reparent(tgt.node)
+			n.position = Vector3(0, 0.2 if tgt.animal else 0.26, 0) / tgt.node.scale.y
+			var gone := n.create_tween()   # (its own: it goes with the spear if the body is taken away first)
+			gone.tween_interval(2.5)
+			gone.tween_callback(n.queue_free)
 			hurt(tgt, float(s["dmg"]), s["by"])
 
 func hurt(u: Unit, dmg: float, by: Unit) -> void:
@@ -2511,7 +2775,7 @@ func hurt(u: Unit, dmg: float, by: Unit) -> void:
 	if u.role == "beast":
 		u.state = "flee"
 		u.timer = 2.4
-		u.speed = 2.7
+		u.speed = 2.7 * (0.55 + 0.45 * clampf(u.hp / maxf(u.hp_max, 1.0), 0.0, 1.0))   # the worse hurt, the slower it gets away
 		var away := (u.pos - by.pos).normalized() if by != null else Vector2(0, -1)
 		go(u, _jungle_near(u.pos + away * 3.0, 2))
 	if u.hp <= 0.0:
@@ -2522,30 +2786,103 @@ func _die(u: Unit) -> void:
 	u.path = PackedVector2Array()
 	match u.role:
 		"beast":
-			u.node.rotation.z = PI * 0.5
+			Fight.fall(self, u, false)
 			u.timer = 45.0
+			u.cuts = D.cuts(u.kind)
 		"tiger":
 			var gold := 40 + 20 * g.istana_lvl()
 			g.add("emas", gold, Vector3(u.pos.x, 1.0, u.pos.y))
 			g.stats["tigers"] = int(g.stats["tigers"]) + 1
 			g.toast.emit(L.t("tiger_dead", [gold]), 2)
 			foes.erase(u)
-			_vanish(u)
+			Fight.fall(self, u, true)
 			_all_clear()
 		"lanun":
 			raid["killed"] = int(raid.get("killed", 0)) + 1
 			foes.erase(u)
-			_vanish(u)
+			Fight.fall(self, u, true)
 			_raid_check()
 		"pendekar", "hero":
-			# knocked out: recover at the arena
+			# struck down, not killed: to a sick-bed for days (see _wounded)
 			u.dead = false
-			u.state = "recover"
-			u.timer = 25.0
-			u.hp = u.hp_max * 0.3
+			u.hp = u.hp_max * 0.1
 			u.foe = null
-			if u.work != null:
-				go(u, g.door(u.work))
+			_wounded(u, true)
+
+## A warrior (or a fighting hero) who has been struck down: off to an infirmary bed or the healer's couch if one is
+## free, else to sit it out at the arena, which takes far longer. `first` = just now (the kampung is told).
+func _wounded(u: Unit, first: bool) -> void:
+	_leave_place(u)
+	_set_lying(u, false)
+	u.state = "recover"
+	u.speed = D.WALK * 0.5
+	u.lift = 0.0
+	var b := _care(u)
+	var t := D.WOUND_ALONE
+	if b != null:
+		t = D.WOUND_WARD if b.id == "hospital" else D.WOUND_TABIB
+		_claim(u, b, _free_spot(b))
+		go(u, g.door(b))
+	elif u.work != null:
+		go(u, g.door(u.work))
+	t *= 1.0 - g.study("physic")
+	u.timer = t if first else minf(u.timer, t)
+	if first:
+		var days := "%.1f" % (t / DaySky.DAY_LEN)
+		g.toast.emit(L.t("wounded_ward", [L.t("b_" + b.id), days]) if b != null else L.t("wounded_alone", [days]), 1)
+
+## How many warriors and heroes are laid up with wounds.
+func wounded() -> int:
+	var n := 0
+	for u in guards:
+		if u.state == "recover":
+			n += 1
+	for u in heroes:
+		if u.state == "recover":
+			n += 1
+	return n
+
+## Days of mending: the walk to the bed, the bed, and up again when the time is served.
+func _mend(u: Unit, dt: float) -> void:
+	if u.visit != null and (not g.blds.has(u.visit) or _guest(u.visit, u.place) != u):
+		_leave_place(u)
+		_set_lying(u, false)
+		_wounded(u, false)   # the bed is gone: another, or none
+	if u.pi < u.path.size():
+		u.anim = "walk_limp"
+		u.speed = D.WALK * 0.5
+		if step(u, dt) and u.visit != null:
+			var s: Array = _spots(u.visit)[u.place]
+			u.pos = _world(u.visit, s[0], s[1])
+			u.lift = s[2]
+			var d := _dir(u.visit, s[3])
+			u.node.rotation.y = atan2(d.x, d.y)
+			_set_lying(u, true)
+			if g.dose(u.visit):
+				u.timer *= D.SICK_UBAT
+				g.floater.emit(Vector3(u.pos.x, 1.2, u.pos.y), "-1", "ubat")
+	elif u.visit != null:
+		u.anim = "lie_sick"
+	else:
+		u.anim = "sit"
+		u.mend_t -= dt
+		if u.mend_t <= 0.0:   # no bed yet: is one free by now?
+			u.mend_t = 12.0
+			if _care(u) != null:
+				_wounded(u, false)
+	if u.timer <= 0.0:
+		var nursed := u.visit != null
+		var out := g.door(u.visit) if nursed else u.pos
+		_leave_place(u)
+		_set_lying(u, false)
+		u.lift = 0.0
+		u.pos = out
+		u.hp = u.hp_max
+		u.state = "idle"
+		u.speed = 1.3
+		if nursed:
+			g.stats["cured"] = int(g.stats["cured"]) + 1
+		g.toast.emit(L.t("wounded_back"), 0)
 
 func _vanish(u: Unit) -> void:
 	var n := u.node
@@ -2576,6 +2913,8 @@ func _beasts(dt: float) -> void:
 	for u: Unit in beasts.duplicate():
 		u.timer -= dt
 		if u.dead:
+			if u.foe != null and (not (folk.has(u.foe) or heroes.has(u.foe)) or u.foe.foe != u):
+				u.foe = null   # the hunter who claimed it was called away: it is anybody's now
 			if u.timer <= 0.0 and u.foe == null:
 				beasts.erase(u)
 				u.node.queue_free()
@@ -2622,12 +2961,18 @@ func spawn_tiger() -> void:
 	go(u, g.door(u.target_b))
 	foes.append(u)
 
-func spawn_raid(n: int) -> void:
+## Who comes raiding: pirates in their perahu, or now and then a landing party from a ship of Portugal, Holland
+## or Britain. The soldiers are no stronger than pirates, man for man, but two in three carry muskets (see _foes).
+const RAIDERS := ["lanun", "lanun", "lanun", "portugis", "belanda", "inggeris"]
+
+func spawn_raid(n: int, who := "") -> void:
+	if who == "":
+		who = RAIDERS[randi() % RAIDERS.size()]
 	var x := randf_range(Terrain.N * 0.44, Terrain.N * 0.84)
 	var land := Vector2(x, Terrain.SEA_Z - 0.7)
-	raid = {"n": n, "killed": 0, "stolen": 0, "gone": 0, "t": 0.0, "land": land, "spawned": false}
+	raid = {"n": n, "killed": 0, "stolen": 0, "gone": 0, "t": 0.0, "land": land, "spawned": false, "who": who, "fired": false}
 	raid_boat = MeshInstance3D.new()
-	(raid_boat as MeshInstance3D).mesh = Models.mesh("lanun")
+	(raid_boat as MeshInstance3D).mesh = Models.mesh("lanun" if who == "lanun" else "kapal_" + who)
 	raid_boat.position = Vector3(x + 5.0, -0.1, Terrain.SEA_Z + 3.5)
 	raid_boat.rotation.y = -PI * 0.5 - 0.5
 	add_child(raid_boat)
@@ -2643,9 +2988,9 @@ func _raid_check() -> void:
 		var gold := 50 * g.istana_lvl() + stolen
 		g.add("emas", gold)
 		g.stats["raids"] = int(g.stats["raids"]) + 1
-		g.toast.emit(L.t("raid_won", [gold]), 2)
+		g.toast.emit(L.t("raid_won", [L.t("foe_" + str(raid.get("who", "lanun"))), gold]), 2)
 	else:
-		g.toast.emit(L.t("raid_lost", [stolen]), 1)
+		g.toast.emit(L.t("raid_lost", [L.t("foe_" + str(raid.get("who", "lanun"))), stolen]), 1)
 	raid = {}
 	if raid_boat:
 		var rb := raid_boat
@@ -2673,6 +3018,15 @@ func _foes(dt: float) -> void:
 		var land: Vector2 = raid["land"]
 		var dst := Vector3(land.x, -0.1, Terrain.SEA_Z + 0.9)
 		raid_boat.position = raid_boat.position.lerp(dst, minf(1.0, dt * 0.6))
+		var who: String = raid.get("who", "lanun")
+		if who != "lanun" and not raid["fired"] and float(raid["t"]) > 4.6:
+			# a ship of the line announces itself: one gun over the kampung's heads, and the ball throws up the sand
+			raid["fired"] = true
+			var from := raid_boat.position + Vector3(0, 0.55, -0.5)
+			Fx.gunsmoke(self, from, Vector3(-0.2, 0.25, -1.0), 4.0)
+			g.sound.emit("bamboo_cannon", from)
+			var hit := land + Vector2(randf_range(-2.5, 2.5), randf_range(-2.6, -1.2))
+			Fx.dust(self, Vector3(hit.x, ground_y(hit) + 0.05, hit.y), 14)
 		if float(raid["t"]) > 7.0:
 			raid["spawned"] = true
 			var targets: Array[Game.Bld] = []
@@ -2680,7 +3034,8 @@ func _foes(dt: float) -> void:
 				if b.id in ["gudang", "istana", "kedai", "pelabuhan"]:
 					targets.append(b)
 			for k in int(raid["n"]):
-				var u := _unit("lanun", "lanun", land + Vector2(randf_range(-0.8, 0.8), randf_range(-0.3, 0.3)), k % 3)
+				var u := _unit(who, "lanun", land + Vector2(randf_range(-0.8, 0.8), randf_range(-0.3, 0.3)), k % 3)
+				u.gun = who != "lanun" and k % 3 != 2   # (the third of each three is the officer, with his sabre)
 				u.hp = 34.0 + 8.0 * g.istana_lvl()
 				u.hp_max = u.hp
 				u.atk = 4.0 + g.istana_lvl()
@@ -2693,22 +3048,31 @@ func _foes(dt: float) -> void:
 				foes.append(u)
 	var defs := _defenders()
 	for u: Unit in foes.duplicate():
+		if u.dead:   # (struck down a moment ago, in this same frame)
+			continue
 		u.cd -= dt
 		u.timer -= dt
 		# fight whoever is on top of us
 		var near: Unit = null
-		var nd := 0.85
+		var nd := 3.9 if u.gun else 0.85
 		for d in defs:
 			var dist := d.pos.distance_to(u.pos)
 			if dist < nd:
 				nd = dist
 				near = d
 		if near != null and u.state != "leave":
-			u.anim = "attack"
+			u.anim = "guard"
 			_face(u, near.pos - u.pos, dt)
-			if u.cd <= 0.0:
-				u.cd = 1.0
-				hurt(near, u.atk * randf_range(0.8, 1.2), u)
+			if u.gun and (nd > 0.85 or (u.cd <= 0.0 and Fight.ready(u) and randf() < 0.5)):
+				# a musket: one shot is three blows' worth, and takes three blows' time to load again; with
+				# somebody upon them it is fired point-blank as often as it is swung by the barrel
+				if not u.aimed:
+					u.aimed = true
+					u.cd = maxf(u.cd, randf_range(0.3, 0.9))   # (halt, and up with the piece)
+				if u.cd <= 0.0 and Fight.ready(u):
+					Fight.begin(self, u, near, u.atk * 3.0 * randf_range(0.8, 1.2) / (1.0 - Fight.GUN_MISS) * 0.8, 3.0, "shoot")
+			elif u.cd <= 0.0 and Fight.ready(u):
+				Fight.begin(self, u, near, u.atk * randf_range(0.8, 1.2), 1.0)
 		else:
 			if u.prey and u.state != "leave" and u.cd <= 0.0:   # nobody to stop them, and somebody in their way
 				var v := _victim(u, defs)
@@ -2781,11 +3145,7 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 		_greeting(u, dt)
 		return true
 	if u.state == "recover":
-		u.anim = "walk" if u.pi < u.path.size() else "sit"
-		step(u, dt)
-		if u.timer <= 0.0:
-			u.state = "idle"
-			u.hp = u.hp_max
+		_mend(u, dt)
 		return true
 	if not foes.is_empty():
 		if u.foe == null or not foes.has(u.foe):
@@ -2801,11 +3161,10 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 		var f := u.foe
 		var dist := f.pos.distance_to(u.pos)
 		if dist < 0.7:
-			u.anim = "attack" if int(u.at * 0.7) % 2 == 0 else "silat"
+			u.anim = "guard"
 			_face(u, f.pos - u.pos, dt)
-			if u.cd <= 0.0:
-				u.cd = 0.8
-				hurt(f, u.atk * randf_range(0.8, 1.25) * (1.5 if rally_t > 0.0 else 1.0), u)
+			if u.cd <= 0.0 and Fight.ready(u):
+				Fight.begin(self, u, f, u.atk * randf_range(0.8, 1.25) * (1.5 if rally_t > 0.0 else 1.0), 0.8)
 		else:
 			u.anim = "run"
 			u.repath -= dt
@@ -2850,9 +3209,22 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 			if u.timer <= 0.0:
 				u.state = "idle"
 		"drill":
-			u.anim = rest_anim
-			u.clocked = true   # the forms are done in time with one another
-			_face(u, Vector2(0.6, 0.8), dt)
+			# the day's training: the forms, punches from the horse stance, the forms again, kicks, and in between
+			# those who stand near enough to one another spar. All in time with one another.
+			u.clocked = true
+			var slot := int(clock / 13.0) % 6
+			var mate := _spar_mate(u) if slot % 3 == 2 else null
+			if mate != null:
+				var first := guards.find(u) < guards.find(mate)
+				u.anim = "spar_a" if first else "spar_b"
+				_face(u, mate.pos - u.pos, dt)
+				if first and u.near:   # blade on blade
+					var c := fposmod(clock, AnimsVariety.SPAR * 0.5)
+					if c >= 0.5 and c - dt < 0.5:
+						g.sound.emit("clang", Vector3(u.pos.x, 0.4, u.pos.y))
+			else:
+				u.anim = rest_anim if rest_anim != "silat" else ["silat", "drill_punch", "silat", "silat", "drill_kick", "silat"][slot]
+				_face(u, Vector2(0.6, 0.8), dt)
 			if u.work != null and u.work.mesh != null:   # stand: on the boards, once it is known where they are
 				var gr := Solid.of(u.work)
 				var l := _local(u.work, u.pos)
@@ -2874,6 +3246,26 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 				go(u, g.door(u.work))
 				u.path.append_array(indoors(u.work, u.path[u.path.size() - 1], at))
 	return true
+
+## Whom a warrior at drill spars with: the nearest other one at drill, if each is the other's nearest and they
+## stand at a sword's length.
+func _spar_mate(u: Unit) -> Unit:
+	var m := _drill_near(u)
+	if m == null or _drill_near(m) != u:
+		return null
+	var d := m.pos.distance_to(u.pos)
+	return m if d > 0.3 and d < 0.85 else null
+
+func _drill_near(u: Unit) -> Unit:
+	var best: Unit = null
+	var bd := 1e9
+	for o in guards:
+		if o != u and o.state == "drill" and o.work == u.work:
+			var d := o.pos.distance_squared_to(u.pos)
+			if d < bd:
+				bd = d
+				best = o
+	return best
 
 func _hero(u: Unit, dt: float, night: bool) -> void:
 	u.node.visible = true
@@ -2971,7 +3363,7 @@ func _towers(dt: float) -> void:
 		for f in foes:
 			if f.pos.distance_to(c) < 4.5 + b.lvl:
 				b.cd = 1.4
-				_shoot(c, f, 5.0 + 4.0 * b.lvl, null)
+				_shoot(c, f, (5.0 + 4.0 * b.lvl) * (1.0 + g.study("arms")), null)
 				(shots[shots.size() - 1] as Dictionary)["from"] = Vector3(c.x, 1.6, c.y)
 				break
 
@@ -3257,6 +3649,25 @@ func _spots(b: Game.Bld) -> Array:
 			else:
 				l.append([1.4, 1.35, 0.0, PI, "", "drink"])
 			l.append([1.55, 1.9, 0.0, PI, "", "drink"])
+		"wakaf":   # seaside pavilion: the benches under the roof, the rail, and two with a line in the water
+			var top: float = ModelsPlay.DECK
+			for z: float in [2.02, 2.42]:
+				l.append([0.5, z, top, PI * 0.5, "stool", "shore"])
+				l.append([1.5, z, top, -PI * 0.5, "stool", "shore"])
+			l.append([0.78, 2.8, top, 0.0, "", "angle"])
+			l.append([1.22, 2.8, top, 0.0, "", "angle"])
+			l.append([0.42, 1.45, top, -PI * 0.5, "", "shore"])
+			l.append([1.58, 1.45, top, PI * 0.5, "", "shore"])
+			if lv >= 2:
+				l.append([1.0, 2.22, top, 0.0, "", "shore"])
+		"ikan_bakar":   # seaside grill: mats round the low tables out on the deck
+			var top: float = ModelsPlay.DECK
+			for t: Vector2 in ModelsPlay.GRILL_TABLES:
+				for a: float in [0.0, PI * 0.5, PI, -PI * 0.5]:
+					l.append([t.x + sin(a) * 0.3, t.y + cos(a) * 0.3, top, a + PI, "floor", "eat"])
+		"wayang":   # shadow play: the mats before the screen, everybody turned towards it
+			for q: Vector2 in ModelsPlay.wayang_seats(lv):
+				l.append([q.x, q.y, 0.02, PI, "floor", "show"])
 		"kedai_tuak":   # tavern: stools round the tables
 			for t: Vector2 in ModelsTavern.tables(lv):
 				for a: float in ModelsTavern.ROUND[lv - 1]:
@@ -3267,6 +3678,8 @@ func _spots(b: Game.Bld) -> Array:
 				l.append([1.0 + sin(a) * 0.57, 1.0 + cos(a) * 0.57, 0.03, a + PI, "", "garden"])
 		"tabib":
 			l.append([0.905, 1.4, 0.47, PI * 0.5, "", "bed"])
+			for z: float in ModelsTown.TABIB_COTS[lv - 1]:   # a bed more with each level, in the sick-bay beside the house
+				l.append([ModelsTown.TABIB_COT_X - 0.055, z, ModelsTown.TABIB_COT_Y + 0.12, PI * 0.5, "", "bed"])
 		"hospital":
 			if lv == 1:
 				for x: float in [0.42, 0.78, 1.14, 1.88, 2.22, 2.56]:
@@ -3493,22 +3906,30 @@ func _go_out(u: Unit) -> bool:
 	if u.went_day != g.day:
 		u.went = {}
 		u.went_day = g.day
-	if u.went.size() >= 2 or g.sky.t > D.SLEEP_AT - 0.03 or randf() < 0.25:
+	var late := g.phase() == "sleep"     # the night out: only where the lamps are still lit
+	if late:
+		if not _owl(u):
+			return false
+	elif u.went.size() >= 2 or g.sky.t > D.SLEEP_AT - 0.03 or randf() < 0.25:
 		return false
 	var c: Dictionary = D.COMM_INFO[u.comm]
 	var total := 0.0
 	var cands: Array = []
 	for b in _eve:
-		if u.went.has(b):
+		if u.went.has(b) and not late:
 			continue
 		var w := 0.0
-		match b.id:
-			"warung": w = 3.0 if b.active > 0 and (g.stock_of(b, "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0) else (0.4 if b.active > 0 else 0.0)
-			"pasar": w = 3.0 if b.active > 0 else 0.0
+		match b.id if not late else "@late":
+			"@late": w = _late_wish(u, b)
+			"warung": w = 3.0 if b.manned > 0 and (g.stock_of(b, "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0) else (0.4 if b.manned > 0 else 0.0)
+			"pasar": w = 3.0 if b.manned > 0 else 0.0
 			"balai": w = 2.0
 			"lihing": w = (2.0 if float(g.res["tuak"]) + g.stock_of(b, "tuak") >= 1.0 else 0.3) if c["tuak"] else 0.0
-			"kedai_tuak": w = 4.0 if c["tuak"] and b.active > 0 and g.stock_of(b, "tuak") >= 1.0 else 0.0   # tavern
+			"kedai_tuak": w = 4.0 if c["tuak"] and b.manned > 0 and g.stock_of(b, "tuak") >= 1.0 else 0.0   # tavern
 			"taman": w = 0.8
+			"wakaf": w = 1.8 if g.sky.raining == false else 0.3   # the sea breeze of an evening
+			"ikan_bakar": w = 3.4 if b.manned > 0 and float(g.res["ikan"]) >= 1.0 else 0.0
+			"wayang": w = 3.8 if b.manned > 0 and not g.sky.raining else 0.0   # the show is on
 			_: w = 2.5 if D.B[b.id].get("faith", "") == u.comm else 0.0   # one's own place of worship
 		if w <= 0.0:
 			continue
@@ -3626,6 +4047,9 @@ func _at_place(u: Unit, dt: float) -> void:
 		"eat": u.anim = "eat" if u.got != "" and beat % 4 != 3 else chat
 		"shop": u.anim = ["point", "haggle", "talk", "haggle"][beat % 4]
 		"browse": u.anim = ["idle", "talk", "look_up", "laugh", "listen"][beat % 5]
+		"shore": u.anim = ["idle", "look_up", chat, "idle", "wave", chat][beat % 6]
+		"show": u.anim = ["sit_floor", "sit_floor", "laugh", "sit_floor", "clap", "sit_floor", "point", "sit_floor"][(beat + int(u.at / 30.0)) % 8] if b.manned > 0 else chat
+		"angle": u.anim = "fish" if beat % 5 != 4 else "wipe_brow"
 		"drink": u.anim = ("tuak_toast" if beat % 3 == 0 else "drink") if u.got != "" and beat % 3 != 2 else chat
 		"square" when u.song: u.anim = Life.TUNE[u.comm]
 		"square": u.anim = ["dance_free", "clap", "watch", "dance_free"][beat % 4] if u.place < 6 and music(b) else "drink" if u.got != "" and beat % 4 == 0 else (chat if beat % 7 != 6 else "clap")
@@ -3646,6 +4070,8 @@ func _at_place(u: Unit, dt: float) -> void:
 			_walk_in(u, false)
 			return
 	# on their way: out by the way they came
+	if g.phase() == "sleep":
+		u.owl_day = g.day    # that was the night out
 	var here := _local(b, u.pos)   # stand
 	var out := g.door(b) + Vector2(randf_range(-0.4, 0.4), randf_range(0.0, 0.4))
 	_leave_place(u)
@@ -3749,6 +4175,7 @@ func _ill(u: Unit, dt: float) -> void:
 				go(u, g.door(b))
 			else:
 				go(u, _bed(u))
+			t *= 1.0 - g.study("physic")
 			u.ill = t if first else minf(u.ill, t)
 			u.state = "ill_go"
 
@@ -3827,7 +4254,36 @@ func _up_late(u: Unit, on: bool) -> bool:
 		return true
 	if u.state == "ev_out" and u.tipsy > 0:
 		return true
-	return u.visit != null and D.B[u.visit.id].has("pour") and (u.state == "ev_at" or u.state == "ev_walk")
+	if u.visit != null and u.visit.id in LATE and (u.state == "ev_at" or u.state == "ev_walk"):
+		return g.on_shift(u.visit) or u.state == "ev_at"   # at the table until they are told it is closing time
+	return _owl(u) and _late_place(u) != null
+
+const LATE := ["kedai_tuak", "warung", "ikan_bakar", "wayang"]   # where the lamps stay lit after bedtime
+
+## Is it this villager's turn to stay up tonight? One in D.OWLS each night, in turn; not twice in one night, and
+## not after a cup in the evening.
+func _owl(u: Unit) -> bool:
+	return (u.serial + g.day) % D.OWLS == 0 and u.owl_day != g.day and u.ill <= 0.0 and u.home != null and not u.led and u.director == null
+
+## How much a villager would like to go to a place that is open late, now: 0 if it is shut or about to shut, has
+## nothing to serve, or is not for them.
+func _late_wish(u: Unit, b: Game.Bld) -> float:
+	if not (b.id in LATE) or b.manned <= 0 or b.woe != "" or not g.on_shift(b) or not D.in_shift(b.id, g.sky.t + D.LATE_LAST):
+		return 0.0
+	if b.id == "kedai_tuak":   # (whoever has had their cups for the day goes for supper instead)
+		return 4.0 if D.COMM_INFO[u.comm]["tuak"] and u.tipsy < D.CUPS_MAX and g.stock_of(b, "tuak") >= 1.0 else 0.0
+	if b.id == "ikan_bakar":
+		return 3.0 if float(g.res["ikan"]) >= 1.0 else 0.0
+	if b.id == "wayang":
+		return 3.2 if not g.sky.raining else 0.0
+	return 3.0 if g.stock_of(b, "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0 else 0.0
+
+## A place open late with a seat free that this villager has not been to today, or null.
+func _late_place(u: Unit) -> Game.Bld:
+	for b in _eve:
+		if _late_wish(u, b) > 0.0 and _free_spot(b) >= 0:
+			return b
+	return null
 
 ## In the afternoon the keeper fetches the evening's jars.
 func _stock_up(u: Unit) -> bool:
@@ -3838,7 +4294,7 @@ func _stock_up(u: Unit) -> bool:
 	return not f.is_empty() and job(u, b.from, b, f[0], f[1])
 
 func _sit_down(u: Unit) -> void:
-	u.cups = 0
+	u.cups = u.tipsy   # what they have had already today counts: never more than D.CUPS_MAX in all
 	u.sip = 0.0
 	u.timer = randf_range(8.0, 12.0)   # nobody serving: a chat, and on
 

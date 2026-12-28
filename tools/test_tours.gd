@@ -57,10 +57,10 @@ func _life() -> void:
 					if m.wet and m.mode == Tours.DO and m.leap < 0.0 and float(m.act.get("y", 0.0)) <= 0.0 and wd > 0.3 and astray == "":
 						astray = "somebody swims on dry land at %s at \"%s\"" % [m.u.pos, m.stop]
 	_check(astray == "", "everybody keeps to the land or the water their part asks for" if astray == "" else astray)
-	_check(t.landed >= 8, "parties land one after another (%d)" % t.landed)
+	_check(t.landed >= 5, "parties land one after another (%d)" % t.landed)
 	_check(t.left >= 3, "and leave again when they have seen it (%d)" % t.left)
 	_check(most <= int(t.route["most"]), "never more of them than the place takes (%d)" % most)
-	_check(t.longest < 80.0, "nobody is long on the way to a stop (%.0f s at most)" % t.longest)
+	_check(t.longest < 110.0, "nobody is long on the way to a stop (%.0f s at most)" % t.longest)
 	var missing: Array[String] = []
 	for s: Dictionary in t.stops:
 		for a: Dictionary in s["acts"]:
@@ -91,11 +91,12 @@ func _land() -> void:
 		Terrain.use_site(site)
 		var land := Terrain.new()
 		var route: Dictionary = Tours.ROUTES[id]
-		var gate := Vector2(route["gate"][0], route["gate"][1])
+		var gate := Tours._v(route["gate"])
+		var boat := Tours._v(route["boat"])
 		var reach := Tours.reach_from(land, gate)
 		_check(Tours.dry(reach, gate), "%s: the landing %s is not dry ground" % [id, route["gate"]])
-		_check(Terrain.water_dist(route["boat"][0], route["boat"][1]) < -0.3, "%s: the visitors' boat at %s is not afloat" % [id, route["boat"]])
-		_check(gate.distance_to(Vector2(route["boat"][0], route["boat"][1])) < 4.0, "%s: the boat lies far from the landing" % id)
+		_check(Terrain.water_dist(boat.x, boat.y) < -0.3, "%s: the visitors' boat at %s is not afloat" % [id, route["boat"]])
+		_check(gate.distance_to(boat) < 4.0 * Terrain.K, "%s: the boat lies far from the landing" % id)
 		var dropped: Array[String] = []
 		var stops := 0
 		var kinds := {}
