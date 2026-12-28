@@ -6160,3 +6160,313 @@ static func check_rites(m: Node) -> void:
 		f._close(long)
 	print("RITES all well" if bad.is_empty() else "RITES %d wrong: %s" % [bad.size(), ", ".join(bad)])
 
+
+## Every panel fits (--check=panels): each one there is a way to open, on five shapes of screen and in the three languages,
+## lies wholly inside the screen, and its last item can be brought into view. Then a finger on the settings: a drag that
+## begins on a tile, a button or a text scrolls and presses nothing, a tap presses, the page stays where it was when it is
+## made again, the bars for sound still go sideways, and the wheel scrolls. Best with --demo=city.
+static func check_panels(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var bad := PackedStringArray()
+	var keep := [L.lang, Prefs.sound, Prefs.music, Prefs.vol_sound, Prefs.vol_music, Prefs.low, m.get_window().size]
+	Input.emulate_touch_from_mouse = true   # (without a screen to touch, lists do not listen to fingers)
+	ui.set_speed(0)
+	g.run = null
+	# ---- something to show in every panel ----
+	for k in 6:
+		g.orders.ask()
+	g.studies["almanac"] = 1.0
+	g.study_now = "physic"
+	ui.board_top = []
+	for k in 50:
+		ui.board_top.append({"id": 9000 + k, "name": "Kampung %d" % k, "score": 5000 - k, "parts": g.score_parts()})
+	var who: Agents.Unit = null
+	for u in g.agents.folk:
+		if who == null and u.work != null and g.bonds.can_be_me(u):
+			who = u
+	m.walk.become(who)
+	for u in g.agents.folk:
+		if u != who:
+			g.bonds.add(u, 40.0)
+	var hy := g.hayat
+	var rec := {}
+	for u in g.agents.folk:
+		if u != who and u.work != null and u.wed <= 0 and hy.offer(u, "y_neighbour"):
+			hy.choose(u, "help")
+			hy.die(u, "age")
+			rec = hy.gone[-1]
+			break
+	var hall := g.find("istana")
+	var bare := PackedStringArray()
+	for id: String in D.ORDER:   # one of every building the town has not got (the market, the academy...)
+		if not D.is_decor(id) and not D.tool(id) and g.find(id) == null:
+			g.place(id, hall.i, hall.j, true)
+			if g.find(id) == null:
+				bare.append(id)
+	for e: Array in [["market", g.market()], ["academy", g.academy()], ["planner", g.planner_ok()], ["orders", not g.orders.open.is_empty()], ["memorial", not rec.is_empty()], ["me", g.bonds.my_unit()]]:
+		if not e[1]:
+			bare.append(e[0])
+	var port: String = Story.ORIGIN.keys()[0]
+	g.ship = {"kind": Story.ORIGIN[port]["kind"], "from": port, "t": 10.0, "docked": true, "deals": g.make_deals(Story.ORIGIN[port]["kind"])}
+	if not bare.is_empty():
+		bad.append("nothing to show for " + ", ".join(bare))
+	var kinds := {}
+	for b in g.blds:
+		if not kinds.has(b.id) or (b.slots > 0 and b.workers > kinds[b.id].workers):
+			kinds[b.id] = b
+	# ---- every way in ----
+	var ways: Array = [["settings", ui.open_settings], ["log", ui.open_log], ["cloud", ui.open_cloud],
+		["cloud with a code", func() -> void:
+			m.cloud.code = "KMPG7H2QXR4T"
+			ui.open_cloud()
+			m.cloud.code = ""],
+		["board", ui.open_board], ["a township on the board", func() -> void: ui.open_board_entry(ui.board_top[0], 1)],
+		["kampungs", func() -> void:
+			ui.open_kampungs()
+			for k in 7:
+				ui.sheet_body.add_child(ui._kampung_row({"id": "x%d" % k, "name": "Kampung Bunga Raya", "site": 1, "day": 48, "pop": 86, "time": 1.0, "bad": false, "code": ""}, func() -> void: pass))],
+		["heroes", ui.open_heroes], ["town", ui.open_town], ["orders", ui.open_orders], ["trade", ui.open_trade],
+		["market", ui.open_market], ["studies", ui.open_studies], ["planner", ui.open_planner],
+		["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()], ["name", func() -> void: ui.book.pick_name()],
+		["life", func() -> void: ui.book.open_life(who)], ["me", func() -> void: ui.book.open_me()], ["memorial", func() -> void: ui.book.open_memorial(rec)]]
+	for t: Array in BookUI.TABS:
+		ways.append(["book, " + str(t[0]), func() -> void: ui.book.open(t[0])])
+	for cat: String in D.CATS:
+		ways.append(["build, " + cat, func() -> void:
+			ui.build_cat = cat
+			ui.open_build()])
+	for id: String in kinds:
+		ways.append(["info, " + id, func() -> void: ui.open_info(kinds[id])])
+	var seen := 0
+	var slid := {}
+	for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1998, 892), Vector2i(1280, 720), Vector2i(640, 360)]:
+		m.get_window().size = size
+		for lang in 3:
+			L.lang = lang
+			ui.rebuild()
+			for k in 3:
+				await _frame(m)
+			var vp := ui.root.get_viewport_rect().size
+			if (vp.x > vp.y) != (size.x > size.y) or absf(vp.x / vp.y - float(size.x) / size.y) > 0.02:
+				bad.append("the screen is %s for %s" % [vp, size])
+			for way: Array in ways:
+				(way[1] as Callable).call()
+				for k in 5:
+					await _frame(m)
+				seen += 1
+				var at := "%s at %dx%d in %s" % [way[0], size.x, size.y, L.NAMES[lang]]
+				if not ui.sheet.visible:
+					bad.append(at + " did not open")
+					continue
+				var r := ui.sheet.get_global_rect()
+				if r.position.x < 4.0 or r.position.y < ui._top_bottom or r.end.x > vp.x - 4.0 or r.end.y > vp.y - 4.0:
+					bad.append("%s is cut off: %d..%d of %d high, %d..%d of %d wide" % [at, r.position.y, r.end.y, vp.y, r.position.x, r.end.x, vp.x])
+				var last := _last_item(ui.sheet_body)
+				var lists: Array[ScrollContainer] = []
+				var up: Node = last
+				while up != ui.sheet:
+					if up is ScrollContainer and (up as ScrollContainer).vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+						lists.append(up)
+					up = up.get_parent()
+				var moving := 0
+				for sc in lists:
+					sc.scroll_vertical = 100000
+					moving += 1 if sc.scroll_vertical > 0 else 0
+				await _frame(m)
+				if moving > 1:
+					bad.append(at + " has a list that scrolls in a list that scrolls")
+				if moving > 0:
+					slid["%s %s" % [way[0], "upright" if size.y > size.x else "sideways"]] = true
+				var e := last.get_global_rect().end.y
+				var room := r
+				for sc in lists:
+					room = room.intersection(sc.get_global_rect())
+				if e > minf(room.end.y, vp.y) + 1.0:
+					bad.append("%s: its last item ends at %d and cannot be brought above %d" % [at, e, minf(room.end.y, vp.y)])
+				ui.close_sheet()
+			# the stores that drop down from the top, and the cards with a story
+			ui.open_stores()
+			for k in 4:
+				await _frame(m)
+			var pops: Array = [["the stores", ui.pop_panel.get_global_rect()]]
+			ui.close_pop()
+			if size.y != 892 and size.y != 720:   # (as high as the others)
+				for k: String in Cards.CARDS:
+					ui.show_card(Cards.title(k, lang), Cards.body(k, lang), Cards.era(k, lang))
+					for f in 3:
+						await _frame(m)
+					pops.append(["card " + k, (ui._card_box.get_parent() as Control).get_global_rect()])
+					ui._card_dim.free()
+			for e: Array in pops:
+				if not Rect2(Vector2.ZERO, vp).grow(-4.0).encloses(e[1]):
+					bad.append("%s at %dx%d in %s is cut off: %s of %s" % [e[0], size.x, size.y, L.NAMES[lang], e[1], vp])
+	print("PANELS %d opened (%d kinds, 5 screens, 3 languages); with more than fits: %s" % [seen, ways.size(), ", ".join(slid.keys())])
+	# ---- a finger and a wheel on the settings ----
+	m.get_window().size = Vector2i(1998, 892)
+	L.lang = 0
+	ui.rebuild()
+	ui.open_settings()
+	for k in 5:
+		await _frame(m)
+	var list := _list_of(ui)
+	if list == null:
+		bad.append("the settings do not scroll")
+	else:
+		for from: String in ["Button", "chip", "sound button", "Button, the game going on"]:
+			ui.set_speed(1 if "going" in from else 0)
+			var c := _in_settings(ui, from)
+			var p := c.get_global_rect().get_center()
+			var was := [Prefs.low, L.lang, g.peace, g.santai, Prefs.sound, Prefs.music, ui.sheet_kind]
+			var y0 := list.scroll_vertical
+			await _finger(m, p, p + Vector2(4, -170))
+			for k in 40:   # it glides on a little
+				await _frame(m)
+			var y1 := list.scroll_vertical
+			print("PANELS a drag that begins on a %s (%s): scrolled %d -> %d" % [from, (c as Button).text.get_slice("\n", 0) if c is Button else "the place", y0, y1])
+			if y1 - y0 < 60 and y1 < list.get_v_scroll_bar().max_value - list.size.y - 1.0:
+				bad.append("a drag that begins on a %s does not scroll" % from)
+			if was != [Prefs.low, L.lang, g.peace, g.santai, Prefs.sound, Prefs.music, ui.sheet_kind]:
+				bad.append("a drag that begins on a %s pressed something" % from)
+			list.scroll_vertical = 0
+			await _frame(m)
+		ui.set_speed(0)
+		var top_was := list.get_global_rect().position.y
+		await _wheel(m, _in_settings(ui, "Button").get_global_rect().get_center())
+		if list.scroll_vertical <= 0:
+			bad.append("the wheel does not scroll")
+		# a tap, far down: pressed, and the page made again just where it was
+		list.scroll_vertical = 100000
+		for k in 3:
+			await _frame(m)
+		var y2 := list.scroll_vertical
+		var quick := Prefs.auto_cam
+		var tile := _tile_of(ui, L.t("auto_cam"))
+		list.ensure_control_visible(tile)
+		for k in 3:
+			await _frame(m)
+		y2 = list.scroll_vertical
+		var c0 := tile.get_global_rect().get_center()
+		await _finger(m, c0, c0)
+		var worst := 0
+		for k in 8:
+			await _frame(m)
+			worst = maxi(worst, absi(_list_of(ui).scroll_vertical - y2)) if _list_of(ui) != null else 999
+		print("PANELS a tap: pressed %s, scroll %d -> %d (off by %d at most on the way)" % [Prefs.auto_cam != quick, y2, _list_of(ui).scroll_vertical, worst])
+		if Prefs.auto_cam == quick:
+			bad.append("a tap on a tile does not press it")
+		Prefs.auto_cam = quick
+		if y2 < 20 or worst > 2:
+			bad.append("after a tile is pressed the settings jump from %d by %d" % [y2, worst])
+		# the language makes the whole interface again
+		_list_of(ui).scroll_vertical = 40
+		for k in 3:
+			await _frame(m)
+		_tile_of(ui, L.t("lang")).pressed.emit()
+		for k in 6:
+			await _frame(m)
+		if L.lang != 1 or absi(_list_of(ui).scroll_vertical - 40) > 2:
+			bad.append("after the language is changed the settings are at %d, not 40" % _list_of(ui).scroll_vertical)
+		if absf(_list_of(ui).get_global_rect().position.y - top_was) > 2.0:
+			bad.append("the title moved")
+		# the sound bar goes sideways
+		_list_of(ui).scroll_vertical = 0
+		for k in 3:
+			await _frame(m)
+		var bar: HSlider = ui.sheet_body.find_children("*", "HSlider", true, false)[0]
+		var br := bar.get_global_rect()
+		await _finger(m, br.position + br.size * Vector2(0.9, 0.5), br.position + br.size * Vector2(0.4, 0.5))
+		print("PANELS the sound bar dragged to the middle: %.2f" % Prefs.vol_sound)
+		if absf(Prefs.vol_sound - 0.4) > 0.08 or _list_of(ui).scroll_vertical != 0:
+			bad.append("the sound bar does not follow the finger: %.2f" % Prefs.vol_sound)
+		# a list inside a panel, in a paused game: it follows the finger too and does not run away
+		ui.open_heroes()
+		for k in 5:
+			await _frame(m)
+		var own: ScrollContainer = ui.sheet_body.get_child(0)
+		var mid := own.get_global_rect().get_center()
+		await _finger(m, mid, mid + Vector2(0, -60))
+		for k in 5:
+			await _frame(m)
+		print("PANELS the heroes, dragged by 60 in a paused game: %d" % own.scroll_vertical)
+		if own.scroll_vertical < 10 or own.scroll_vertical > 80:
+			bad.append("the list of heroes does not follow the finger: %d" % own.scroll_vertical)
+		ui.open_settings()
+		for k in 5:
+			await _frame(m)
+		# another page begins at its top, and so do the settings when they are opened anew
+		_list_of(ui).scroll_vertical = 100
+		await _frame(m)
+		ui.close_sheet()
+		ui.open_settings()
+		for k in 5:
+			await _frame(m)
+		if _list_of(ui).scroll_vertical != 0:
+			bad.append("the settings opened anew do not begin at the top")
+	L.lang = keep[0]; Prefs.sound = keep[1]; Prefs.music = keep[2]; Prefs.vol_sound = keep[3]; Prefs.vol_music = keep[4]; Prefs.low = keep[5]
+	m.get_window().size = keep[6]
+	Prefs.save_all()
+	for b in bad:
+		print("bad: " + b)
+	print("PANELS all well" if bad.is_empty() else "PANELS %d wrong" % bad.size())
+
+## What lies lowest in a panel: the last thing shown, inside a list of its own if it ends with one.
+static func _last_item(at: Control) -> Control:
+	var last: Control = at
+	for c in at.get_children():
+		if c is Control and (c as Control).is_visible_in_tree() and not c.is_queued_for_deletion() and (c as Control).size.y > 0.0 and not c is ScrollBar:
+			last = c
+	return _last_item(last) if last is ScrollContainer or (last is VBoxContainer and last != at) else last
+
+## The list the settings lie in, if it has further to go.
+static func _list_of(ui: UI) -> ScrollContainer:
+	var up: Node = ui.sheet_body
+	while up != ui.sheet:
+		if up is ScrollContainer:
+			return up
+		up = up.get_parent()
+	return null
+
+static func _tile_of(ui: UI, word: String) -> Button:
+	for b: Button in ui.sheet_body.find_children("*", "Button", true, false):
+		if b.text.begins_with(word + "\n"):
+			return b
+	return null
+
+static func _in_settings(ui: UI, what: String) -> Control:
+	if what.begins_with("Button"):
+		return _tile_of(ui, L.t("peace"))
+	if what == "chip":
+		return ui.sheet_body.get_child(0).get_child(0)
+	return ui.sheet_body.get_child(1).get_child(0)   # the button beside the sound bar
+
+## A finger comes down at `a`, moves to `b` in small steps and is lifted, as the phone reports it.
+static func _finger(m: Node, a: Vector2, b: Vector2) -> void:
+	var to := m.get_viewport().get_screen_transform() as Transform2D
+	var down := InputEventScreenTouch.new()
+	down.position = to * a
+	down.pressed = true
+	Input.parse_input_event(down)
+	await _frame(m)
+	if a != b:
+		for k in 10:
+			var mv := InputEventScreenDrag.new()
+			mv.position = to * a.lerp(b, (k + 1) / 10.0)
+			mv.relative = to.basis_xform((b - a) / 10.0)
+			Input.parse_input_event(mv)
+			await _frame(m)
+	var up := InputEventScreenTouch.new()
+	up.position = to * b
+	Input.parse_input_event(up)
+	await _frame(m)
+
+static func _wheel(m: Node, at: Vector2) -> void:
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		ev.pressed = down
+		ev.position = (m.get_viewport().get_screen_transform() as Transform2D) * at
+		ev.global_position = ev.position
+		Input.parse_input_event(ev)
+	for k in 3:
+		await _frame(m)
