@@ -145,6 +145,9 @@ func _ready() -> void:
 	walk = Walk.new()
 	add_child(walk)
 	walk.setup(game, rig, ui, self)
+	outline = Outline.new()
+	add_child(outline)
+	outline.setup(ui, walk)
 	moments = Moments.new()
 	moments.setup(self)
 	# the automatic player and pictures set their own speed and want the camera left alone (--moments=1: on all the same)
@@ -186,6 +189,8 @@ func _ready() -> void:
 		for k in (int(placed.get_slice("@", 1)) - 1 if placed.contains("@") else 0):
 			game._raise(b)
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
+	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
+		ReviewPaddy.pose(self, arg("paddy"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
 		ReviewCarry.pose(self, arg("carry"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
@@ -354,6 +359,10 @@ func _ready() -> void:
 			await Review.check_wounded(self)
 			get_tree().quit()
 			return
+		if arg("wayang") != "":   # review: --wayang=near / usual with --shot=: a film strip of the shadow play
+			await ReviewWayang.strip(self, arg("wayang"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("check") == "wayang":
 			await Review.check_wayang(self)
 			get_tree().quit()
@@ -458,12 +467,20 @@ func _ready() -> void:
 			await Review.check_flags(self)
 			get_tree().quit()
 			return
+		if arg("check") == "paddy":
+			await ReviewPaddy.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "hallflag":
 			await ReviewHall.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "carry":
 			await ReviewCarry.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "outline":
+			await ReviewOutline.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "waves":
@@ -486,12 +503,20 @@ func _ready() -> void:
 			await Review.check_notes(self)
 			get_tree().quit()
 			return
+		if arg("check") == "calendar":
+			await ReviewCalendar.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "year":
 			await ReviewYear.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "guide":
 			await ReviewGuide.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "buildcard":
+			await ReviewCard.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "shops":
@@ -567,6 +592,10 @@ func _ready() -> void:
 			await Review.layout(self, arg("layout"))
 			get_tree().quit()
 			return
+		if arg("outline") != "":
+			await ReviewOutline.pictures(self, arg("outline"))
+			get_tree().quit()
+			return
 		if arg("film") != "":
 			await Review.film(self, arg("film"))
 			get_tree().quit()
@@ -590,6 +619,7 @@ func _ready() -> void:
 		get_tree().quit()
 
 var walk: Walk
+var outline: Outline          # the line round what is chosen
 var moments: Moments
 var year: Year
 var _followed: Agents.Unit

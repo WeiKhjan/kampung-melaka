@@ -352,14 +352,26 @@ void fragment() {
 		c = mix(c, c * 0.55 + vec3(0.4, 0.34, 0.22), lattice * 0.24 * cs + (1.0 - smoothstep(0.04, 0.04 + w, r)) * 0.4 * cs);
 		rough = 0.88; rim = 0.16;
 	} else if (m == 10) { // flooded paddy: muddy mirror
-		vec3 r1 = dnoise(uv * 5.0 + vec2(TIME * 0.22, TIME * 0.1));
-		vec3 r2 = dnoise(uv * 11.0 - vec2(TIME * 0.18, -TIME * 0.24));
-		float mud = vnoise(uv * 1.9);
-		d = 0.84 + 0.18 * mud + 0.1 * r1.x;
-		c = mix(c, c * vec3(0.92, 0.84, 0.6), smoothstep(0.45, 0.8, mud) * 0.7);
-		c = mix(c, vec3(0.62, 0.76, 0.82) * mix(1.0, 0.35, night_glow), smoothstep(0.62, 0.86, r1.x * 0.6 + r2.x * 0.4) * 0.4);
-		g = (r1.yz * 0.07 + r2.yz * 0.05);
-		rough = 0.1; spec = 0.6; metal = 0.1; shine = 0.3;
+		if (UV2.y > 0.5) {   // the water of a rice field: still and brown with silt, the sky lying in it
+			float mud = vnoise(uv * 2.3);
+			vec3 r1 = dnoise(uv * 1.6 + vec2(TIME * 0.04, TIME * 0.025));
+			float sky = smoothstep(0.3, 0.85, r1.x * 0.6 + 0.4 * vnoise(uv * 0.7 + 7.0));   // soft: no edges
+			float furrow = abs(fract(uv.y * 4.4) - 0.5);   // the plough's lines under the water
+			d = 0.84 + 0.12 * mud - 0.05 * (1.0 - smoothstep(0.0, 0.2, furrow)) * seen(4.4, px);
+			c *= mix(vec3(0.88, 0.86, 0.8), vec3(1.08, 1.04, 0.96), mud);
+			c = mix(c, vec3(0.5, 0.6, 0.66) * mix(1.0, 0.3, night_glow), 0.06 + sky * 0.34);
+			g = r1.yz * 0.03;
+			rough = 0.1; spec = 0.6; metal = 0.1; shine = 0.25;
+		} else {
+			vec3 r1 = dnoise(uv * 5.0 + vec2(TIME * 0.22, TIME * 0.1));
+			vec3 r2 = dnoise(uv * 11.0 - vec2(TIME * 0.18, -TIME * 0.24));
+			float mud = vnoise(uv * 1.9);
+			d = 0.84 + 0.18 * mud + 0.1 * r1.x;
+			c = mix(c, c * vec3(0.92, 0.84, 0.6), smoothstep(0.45, 0.8, mud) * 0.7);
+			c = mix(c, vec3(0.62, 0.76, 0.82) * mix(1.0, 0.35, night_glow), smoothstep(0.62, 0.86, r1.x * 0.6 + r2.x * 0.4) * 0.4);
+			g = (r1.yz * 0.07 + r2.yz * 0.05);
+			rough = 0.1; spec = 0.6; metal = 0.1; shine = 0.3;
+		}
 	} else if (m == 11) { // lime plaster: trowel marks, rain streaks, grime and flaking near the ground
 		vec3 a1 = dnoise(uv * 3.2);
 		float streak = vnoise(vec2(uv.x * 15.0, uv.y * 1.4 + 3.0));

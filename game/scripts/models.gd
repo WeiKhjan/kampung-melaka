@@ -105,6 +105,12 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"lanun": _lanun_boat(b)
 		"kapal_portugis", "kapal_belanda", "kapal_inggeris": _warship(b, id.trim_prefix("kapal_"))
 		"rice": _rice(b)
+		"plough": _plough(b)
+		"kerbau_far", "kerbau_pen":   # the living buffalo seen from far off, in one piece (Kerbau)
+			_buffalo(b, 0, 0, 0)
+			if id == "kerbau_far":
+				_w_egret(b, 0.0, 0.36, -0.06, 0.5, false, 0.75)
+		"egret": _w_egret(b, 0, 0, 0, 0, false, 0.75)
 		"kaamatan": ModelsBorneo.kaamatan(b, lvl)
 		"lihing": ModelsBorneo.lihing(b, lvl)
 		"kedai_tuak": ModelsTavern.build(b, lvl)   # tavern
@@ -739,8 +745,12 @@ static func _sawah(b: MB) -> void:
 				var y: float = 0.0 if r == 0 else (hh if r < 3 else 0.0)
 				var p: Vector3 = [Vector3(u, y, 3.0 - e), Vector3(3.0 - e, y, 3.0 - u), Vector3(3.0 - u, y, e), Vector3(e, y, u)][s]
 				rows[r].append(p)
-		_w_skin(b, rows, [earth.darkened(0.1), Color(0.5, 0.52, 0.27) if LV < 3 else earth, earth.darkened(0.28)], MB.COL, under, under, false, false)
-	b.quad(2.72, 2.72, 1.5, 0.035, 1.5, Color(0.38, 0.52, 0.5), MB.PADDY)
+		_w_skin(b, rows, [earth.darkened(0.1), earth.lightened(0.14), earth.darkened(0.28)], MB.COL, under, under, false, false)
+	# still brown water over the mud (UV2.y = 1: drawn as field water, not as a pond)
+	b.quad(2.72, 2.72, 1.5, Paddy.WATER_Y, 1.5, Color(0.44, 0.36, 0.2), MB.PADDY)
+	for k in 4:
+		b.solid.uv2[b.solid.uv2.size() - 1 - k] = Vector2(MB.PADDY, 1.0)
+	_sawah_plots(b, earth)
 	# grass and wild flowers along the bunds
 	var tufts := 52 if LV < 3 else 13
 	for k in tufts:
@@ -793,14 +803,7 @@ static func _sawah(b: MB) -> void:
 	b.box(0.03, 0.28, 0.035, 1.5, 0.2, 2.935, WD, MB.WOOD)
 	b.torus(0.06, 0.012, 1.5, 0.5, 2.92, W_IRON, MB.COL, 8, 3, Vector3(PI * 0.5, 0, 0))
 	b.quad(0.36, 0.12, 1.5, 0.095, 2.95, Color(0.6, 0.8, 0.85), MB.PADDY)
-	_buffalo(b, 0.95, 0.85, 0.75)
-	# wooden plough behind the buffalo, egret riding on its back
-	b.at(0.95, 0, 0.85, 0.75)
-	b.tube(PackedVector3Array([Vector3(0, 0.3, 0.12), Vector3(0, 0.2, -0.35), Vector3(0, 0.1, -0.52), Vector3(0, 0.32, -0.7)]), 0.018, WM, MB.WOOD, 4)
-	_w_bar(b, Vector3(0, 0.14, -0.5), Vector3(0, 0.0, -0.42), 0.03, W_IRON, 4, 0.01, MB.COL)
-	_w_bar(b, Vector3(-0.17, 0.41, 0.14), Vector3(0.17, 0.41, 0.14), 0.022, WD)
-	b.reset()
-	_w_egret(b, 0.9, 0.36, 0.79, 0.9, false, 0.75)
+	# (the plough buffalo and the egret on its back are alive: see Kerbau)
 	for k in 5:   # sheaves stacked on the front bund
 		var x := 0.95 - (k % 3) * 0.14 + (0.07 if k > 2 else 0.0)
 		b.cyl(0.05, 0.035, 0.09, x, 0.08 + (0.11 if k > 2 else 0.0), 2.9, W_STRAW, MB.THATCH, 6)
@@ -847,22 +850,53 @@ static func _sawah(b: MB) -> void:
 	Props.banner(b, 0.1, 0.1, 1.05, ROYAL)
 	Props.banner(b, 2.9, 2.9, 1.05, RED)
 
+## The bunds between the four plots of a field, the grass path across it and the buffalo's wallow (see Paddy).
+static func _sawah_plots(b: MB, earth: Color) -> void:
+	var top := earth.lightened(0.2)   # trodden bare
+	var z0 := Paddy.LANE_Z - Paddy.LANE_W * 0.5
+	var z1 := Paddy.LANE_Z + Paddy.LANE_W * 0.5
+	# the path, with a gap at its far end where the water runs from the back plots to the front
+	b.box(2.36, 0.06, Paddy.LANE_W, 1.38, 0.0, Paddy.LANE_Z, earth.darkened(0.12), MB.COL)
+	b.box(2.3, 0.014, Paddy.LANE_W - 0.07, 1.38, 0.06, Paddy.LANE_Z, top, MB.COL)
+	b.box(0.12, 0.06, Paddy.LANE_W, 2.73, 0.0, Paddy.LANE_Z, earth.darkened(0.12), MB.COL)
+	b.box(0.1, 0.014, Paddy.LANE_W - 0.07, 2.73, 0.06, Paddy.LANE_Z, top, MB.COL)
+	# the bunds between the plots, each with its own gap
+	var w := Paddy.BUND_W
+	for e: Array in [[Paddy.BACK_X, Paddy.IN - 0.02, 0.52], [Paddy.BACK_X, 0.64, z0], [Paddy.FRONT_X, z1, 2.42], [Paddy.FRONT_X, 2.54, 3.0 - Paddy.IN + 0.02]]:
+		var len := float(e[2]) - float(e[1])
+		var mid := (float(e[1]) + float(e[2])) * 0.5
+		b.box(w, 0.055, len, e[0], 0.0, mid, earth.darkened(0.12), MB.COL)
+		b.box(w - 0.06, 0.02, len - 0.02, e[0], 0.055, mid, top, MB.COL)
+		for k in int(len / 0.2):
+			_w_blades(b, float(e[0]) + 0.05 * (_w_h(k, 73) - 0.5), 0.07, float(e[1]) + 0.1 + k * 0.2, 3, 0.07 + 0.04 * _w_h(k, 74), k + 300, W_GRASS if k % 2 else Color(0.62, 0.7, 0.3))
+	# the wallow: churned mud, darker and deeper than the plot
+	b.cyl(0.27, 0.3, 0.004, Paddy.WALLOW.x, Paddy.WATER_Y + 0.002, Paddy.WALLOW.y, Color(0.36, 0.27, 0.19), MB.PADDY, 11)
+	for k in 5:
+		var a := TAU * k / 5.0 + 0.4
+		b.sph(0.05, Paddy.WALLOW.x + cos(a) * 0.27, Paddy.WATER_Y - 0.01, Paddy.WALLOW.y + sin(a) * 0.2, earth.darkened(0.2), MB.COL, Vector3(1.3, 0.5, 1.0), 5, 3)
+
+## The wooden plough the field's buffalo draws (its own origin; see Kerbau).
+static func _plough(b: MB) -> void:
+	b.tube(PackedVector3Array([Vector3(0, 0.3, 0.12), Vector3(0, 0.2, -0.35), Vector3(0, 0.1, -0.52), Vector3(0, 0.32, -0.7)]), 0.018, WM, MB.WOOD, 4)
+	_w_bar(b, Vector3(0, 0.14, -0.5), Vector3(0, 0.0, -0.42), 0.03, W_IRON, 4, 0.01, MB.COL)
+	_w_bar(b, Vector3(-0.17, 0.41, 0.14), Vector3(0.17, 0.41, 0.14), 0.022, WD)
+
 static func _rice(b: MB) -> void:
 	# one clump: arching blades and nodding seed heads (tinted green to gold per instance)
 	var buf := b.leaf
 	var m2 := Vector2(MB.LEAF + 1.0, 0)   # (+1: the leaf shader leaves its colour alone, whatever the time of year: it tells the rice's growth)
-	for i in 10:
-		var a := TAU * i / 10.0 + 0.3 * (i % 2)
+	for i in 14:
+		var a := TAU * i / 14.0 + 0.3 * (i % 2)
 		var dir := Vector3(sin(a), 0, cos(a))
 		var side := Vector3(cos(a), 0, -sin(a))
 		var ear := i % 2 == 0
 		var top := 0.34 if ear else 0.27
-		var w := 0.008
+		var w := 0.013
 		var pts := [dir * 0.015 - side * w, dir * 0.015 + side * w, dir * 0.075 + side * w * 1.2 + Vector3(0, top * 0.72, 0), dir * 0.075 - side * w * 1.2 + Vector3(0, top * 0.72, 0)]
 		var cols := [0.62, 0.62, 0.88, 0.88]
 		var tip := dir * (0.17 if ear else 0.2) + Vector3(0, top * (0.78 if ear else 0.88), 0)
 		if ear:   # the seed head hangs over in a fat drop
-			pts.append_array([dir * 0.13 + side * 0.017 + Vector3(0, top, 0), dir * 0.13 - side * 0.017 + Vector3(0, top, 0), tip])
+			pts.append_array([dir * 0.13 + side * 0.026 + Vector3(0, top, 0), dir * 0.13 - side * 0.026 + Vector3(0, top, 0), tip])
 			cols.append_array([1.0, 1.0, 0.95])
 		else:
 			pts.append(tip)
@@ -1357,7 +1391,7 @@ static func _kandang(b: MB) -> void:
 	# --- level 2: muddy wallow with the buffalo, egg baskets, water jar and gate posts
 	b.cyl(0.36, 0.4, 0.03, 1.5, 0, 1.42, Color(0.44, 0.34, 0.24), MB.COL, 12)
 	b.cyl(0.3, 0.3, 0.006, 1.5, 0.03, 1.42, Color(0.46, 0.42, 0.34), MB.PADDY, 12)
-	_buffalo(b, 1.5, 1.38, 0.5)
+	# (the buffalo in the wallow is alive: see Kerbau)
 	_w_goat(b, 0.92, 0.98, -0.5, Color(0.42, 0.3, 0.22), 0.8)
 	for s: float in [0.72, 1.28]:
 		b.cyl(0.03, 0.036, 0.78, s, 0, 1.9, WD, MB.WOOD, 6)

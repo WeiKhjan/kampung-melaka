@@ -103,8 +103,11 @@ const WORK := {
 		["count 6 1.45,0.62 f60", "sell 8 1.3,0.84 f0", "talk 4.8 f20", "haggle_sell 9 f0"],
 	],
 	"wayang": [   # behind the screen: the dalang with his puppets (x 1.5), the drummer beside the gongs (x 2.3)
-		["dalang 12 1.5,0.66 f0", "dalang 12 1.36,0.66 f0", "dalang 12 1.62,0.66 f0"],
-		["rebana_sit 9.6 2.3,0.52 f-30", "rebana_sit 6.4 2.3,0.52 f-30", "clap 2.7 2.3,0.52 f-30"],
+		# (the third number is the height of the boards, ModelsPlay.WAYANG_FLOOR: without it they sat on the earth under the stage)
+		["dalang 12 1.5,0.66,0.3 f0", "dalang 12 f0", "dalang 12 f0"],
+		["rebana_sit 9.6 2.3,0.52,0.3 f-30", "rebana_sit 6.4 f-30", "clap 2.7 f-30"],
+		["flute 12.8 1.95,0.44,0.3 f-20 seat=floor", "listen 6 f-20 seat=floor", "flute 6.4 f-20 seat=floor"],   # whoever lends a hand: the serunai
+		["rebana_sit 9.6 0.78,0.66,0.3 f20", "clap 2.7 f20", "rebana_sit 6.4 f20"],                                # ... and a second drum
 	],
 	"ikan_bakar": [   # the grill at the shore end (z 0.62): the fan, the fish turned, a plate carried out
 		["fan_fire 9 1.0,0.42 f0", "serve 6 f0", "chop_food 8 0.62,0.42 f0", "wipe_brow 3.6", "fan_fire 6 1.3,0.42 f0", "wave 3.2 f10"],

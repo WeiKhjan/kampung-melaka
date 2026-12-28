@@ -675,12 +675,12 @@ func _make_node(b: Bld) -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.mesh = Models.mesh("rice")
-		var n := 7 + b.lvl
-		mm.instance_count = n * n
+		mm.instance_count = Paddy.lay(b.lvl).count()
 		b.rice = MultiMeshInstance3D.new()
 		b.rice.multimesh = mm
 		b.rice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(b.rice)
+	Kerbau.settle(self, b)   # the buffalo of a field or a pen
 	# contact shade: buildings on land sit in a soft dark patch instead of floating on the grass
 	if not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id):
 		var cs := MeshInstance3D.new()
@@ -705,6 +705,8 @@ func _make_node(b: Bld) -> void:
 		b.node.add_child(pool)
 	if b.id == "kedai_tuak":   # tavern: its sign, in the language of the game
 		b.node.add_child(TavernSign.make(b.lvl, b.rot))
+	if b.id == "wayang":   # the play on its screen
+		b.node.add_child(WayangShow.make(self, b))
 	HallFlag.hang(b)   # the flag of the state, at the Palace and the Great Hall
 	add_child(b.node)
 
@@ -845,11 +847,11 @@ func _remove_node(b: Bld) -> void:
 # The year of a paddy field, told by one batch (b.prog 0..1):
 #   bare water with last season's stubble sinking  ->  seedlings set row by row  ->  the rice grows tall and green
 #   ->  it turns gold  ->  it is cut row by row, down to the stubble.
-const RICE_BARE := 0.06      # until here: stubble going under
-const RICE_SET := 0.26       # by here every row is planted
-const RICE_TALL := 0.7       # full height
-const RICE_GOLD := 0.84      # fully ripe
-const RICE_CUT := 0.88       # the sickles start
+const RICE_BARE := 0.04      # until here: stubble going under
+const RICE_SET := 0.2       # by here every row is planted
+const RICE_TALL := 0.55       # full height
+const RICE_GOLD := 0.82      # fully ripe
+const RICE_CUT := 0.9       # the sickles start
 const RICE_STRAW := Color(0.82, 0.72, 0.42)
 
 ## Where clump (a, c) of n x n comes in the planting and in the cutting: row after row from one bund to the other.
@@ -859,18 +861,7 @@ static func rice_turn(a: int, c: int, n: int) -> float:
 ## [height, colour] of clump (a, c) at this point of the batch; idle = an untended field, which stands empty.
 static func rice_look(t: float, a: int, c: int, n: int, idle := false) -> Array:
 	var turn := rice_turn(a, c, n)
-	if idle and t <= 0.0:
-		return [0.0, RICE_STRAW]
-	if t < RICE_BARE:
-		return [0.1 * (1.0 - t / RICE_BARE), RICE_STRAW.darkened(0.15)]
-	if t < RICE_SET and turn > (t - RICE_BARE) / (RICE_SET - RICE_BARE):
-		return [0.0, RICE_STRAW]   # not planted yet
-	if t >= RICE_CUT and turn <= (t - RICE_CUT) / (0.985 - RICE_CUT):
-		return [0.1, RICE_STRAW]   # cut
-	var planted := RICE_BARE + turn * (RICE_SET - RICE_BARE)
-	var hgt := lerpf(0.26, 1.25, smoothstep(planted, RICE_TALL, t))
-	var col := Color(0.45, 0.76, 0.32).lerp(Color(0.36, 0.66, 0.24), smoothstep(RICE_SET, 0.6, t)).lerp(Color(0.93, 0.78, 0.3), smoothstep(RICE_TALL - 0.04, RICE_GOLD, t))
-	return [hgt, col]
+	return Paddy.look(t, turn, turn, idle)   # (the field itself is laid out in plots: see Paddy)
 
 func _update_rice(b: Bld) -> void:
 	var stage := int(b.prog * 60.0)
@@ -880,18 +871,7 @@ func _update_rice(b: Bld) -> void:
 	if stage == b.rice_stage:
 		return
 	b.rice_stage = stage
-	var mm := b.rice.multimesh
-	var n := 7 + b.lvl
-	var step := 2.4 / (n - 1)
-	for a in n:
-		for c in n:
-			var k := a * n + c
-			var jx := sin(float(k) * 12.9898) * 0.05
-			var jz := cos(float(k) * 78.233) * 0.05
-			var look := rice_look(b.prog, a, c, n, idle)
-			var s := maxf(0.0005, float(look[0]) * (0.85 + 0.3 * absf(sin(float(k) * 3.7))))
-			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0 if s > 0.01 else 0.0005, s, 1.0 if s > 0.01 else 0.0005)), Vector3(0.3 + a * step + jx, 0.03, 0.3 + c * step + jz)))
-			mm.set_instance_color(k, (look[1] as Color).darkened(0.12 * absf(sin(float(k) * 5.1))))
+	Paddy.update(b)
 
 ## The fruit of a chilli farm or spice garden through one batch: nothing on the bushes just after the picking, then
 ## it sets, swells green, ripens red, and is picked bush after bush at the end.
@@ -929,25 +909,7 @@ static func fruit_look(t: float, k: int, across: float, idle := false) -> Vector
 func part_rice(b: Bld, who: PackedVector2Array) -> void:
 	if b.rice == null:
 		return
-	var mm := b.rice.multimesh
-	var n := 7 + b.lvl
-	var idle := b.workers == 0 and b.prog == 0.0
-	var step := 2.4 / (n - 1)
-	for a in n:
-		for c in n:
-			var k := a * n + c
-			var at := Vector2(0.3 + a * step + sin(float(k) * 12.9898) * 0.05, 0.3 + c * step + cos(float(k) * 78.233) * 0.05)
-			var low := 1.0
-			var push := Vector2.ZERO
-			for p in who:
-				var d := at + Vector2(b.i, b.j) - p
-				# more on the camera's side of them, where the stalks would stand before the hands
-				var r := d.length() - 0.12 * maxf(0.0, (d.x + d.y) * 0.7071)
-				if r < 0.42:
-					low = minf(low, lerpf(0.3, 1.0, smoothstep(0.12, 0.42, r)))
-					push += d.normalized() * (0.42 - maxf(r, 0.0)) * 0.22
-			var s := maxf(0.0005, float(rice_look(b.prog, a, c, n, idle)[0]) * (0.85 + 0.3 * absf(sin(float(k) * 3.7))) * low)
-			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0 if s > 0.01 else 0.0005, s, 1.0 if s > 0.01 else 0.0005)), Vector3(at.x + push.x, 0.03, at.y + push.y)))
+	Paddy.update(b, who)
 
 func upgrade_reason(b: Bld) -> String:
 	if b.lvl >= D.max_lvl(b.id):

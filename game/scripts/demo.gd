@@ -327,6 +327,12 @@ static func open(m: Node, what: String) -> void:
 			ui.placing["i"] = int(at[0])
 			ui.placing["j"] = int(at[1])
 			ui._update_ghost()
+	elif what.begins_with("about:"):   # what a building is for, over the build menu; "about:<id>:<n>" with n timber in the stores
+		if what.get_slice_count(":") > 2:
+			g.res["kayu"] = float(what.get_slice(":", 2))
+		ui.build_cat = D.B[what.get_slice(":", 1)]["cat"]
+		ui.open_build()
+		ui.about.open(what.get_slice(":", 1))
 	elif what.begins_with("cabaran"):   # the short runs: "cabaran" the cards, "cabaran:won" some medals first; in a run "cabaran:brief", ":tasks", ":end", ":late"
 		var how := what.get_slice(":", 1)
 		if how == "won" or how == "trophies":
@@ -377,6 +383,9 @@ static func open(m: Node, what: String) -> void:
 				if what == "orders":
 					ui.open_orders()
 			"feast", "year": ui.fui.open(what)  # fest
+			"fest_card":   # a day of the calendar; --pick=<feast>, or <wedding|birth|funeral>:<community>
+				ui.fui.open_year()
+				FestCard.open(ui.fui, m.arg("pick", "raya").get_slice(":", 0), m.arg("pick").get_slice(":", 1) if ":" in m.arg("pick") else "")
 			"contract": ui.open_contract()
 			"glyphs": ui.open_glyphs()
 			"smoke": print("SMOKE ", ui.smoke())
