@@ -275,6 +275,8 @@ func spacer() -> Control:
 
 func num(v: float) -> String:
 	var n := int(floor(v))
+	if n >= 1000000:
+		return "%.1fM" % (floorf(n / 100000.0) / 10.0)   # (never more than there is)
 	if n >= 100000:
 		return "%.0fk" % (n / 1000.0)
 	if n >= 10000:
@@ -3290,7 +3292,7 @@ func open_market() -> void:
 	sheet_body.add_child(lbl(L.t("mk_rate", [int(round(g.market_rate() * 100.0))]), 15, Color(TEAK, 0.8), true))
 
 static func _short(v: float) -> String:
-	return str(int(v)) if v < 10000.0 else "%dk" % int(v / 1000.0)
+	return str(int(v)) if v < 10000.0 else "%dk" % int(v / 1000.0) if v < 1000000.0 else "%.1fM" % (floorf(v / 100000.0) / 10.0)
 
 # ----- settings -----
 

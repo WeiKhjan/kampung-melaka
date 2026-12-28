@@ -160,9 +160,9 @@ const LINES := {
 		["风向要转了，船都在等风。", "The winds are turning; the ships must wait.", "Musim beralih; kapal menunggu angin."],
 	],
 	"durian": [
-		["榴莲熟了！整个甘榜都闻得到。", "Durians are dropping! You can smell them all over the kampung.", "Durian dah gugur! Satu kampung berbau."],
+		["榴梿熟了！整个甘榜都闻得到。", "Durians are dropping! You can smell them all over the kampung.", "Durian dah gugur! Satu kampung berbau."],
 		["昨晚在树下等到一个大的。", "I waited under the tree last night and got a big one.", "Malam tadi saya tunggu bawah pokok, dapat sebiji besar."],
-		["榴莲配糯米饭，没得比。", "Durian with sticky rice. Nothing better.", "Durian dengan pulut. Memang sedap."],
+		["榴梿配糯米饭，没得比。", "Durian with sticky rice. Nothing better.", "Durian dengan pulut. Memang sedap."],
 	],
 	# ---- the work in hand (job_<building id>) ----
 	"job_sawah": [
