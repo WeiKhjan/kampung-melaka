@@ -316,6 +316,7 @@ const BUILDING_SOUNDS := {
 	"wakaf": {"loop": "amb_lap", "shots": ["chatter"], "every": [12.0, 28.0], "when": "day", "gain": 0.5},
 	"tukar": {"shots": ["coin", "tap", "tap"], "every": [2.5, 6.0], "when": "work"},
 	"akademi": {"shots": ["page", "abacus", "page", "drawer"], "every": [4.0, 9.0], "when": "work", "gain": 0.8},
+	"rumah_pelawat": {"shots": ["page", "drawer", "page"], "every": [6.0, 12.0], "when": "work", "gain": 0.7},
 	"semaian": {"shots": ["hoe", "plant", "plant", "rustle"], "every": [3.0, 7.0], "when": "work"},
 	"pelabuhan": {"loop": "amb_lap", "shots": ["creak", "creak", "work_call", "work_call", "wave_wash", "sack_drop", "ship_horn_conch", "gull"], "every": [3.0, 7.0], "when": "work", "idle": LAP, "night": LAP},
 	"tukang": {"loop": "amb_fire", "shots": ["hammer_anvil", "hammer_anvil", "hammer_anvil", "bellows", "quench"], "every": [1.5, 4.0], "when": "work", "idle": IDLE},

@@ -100,6 +100,9 @@ var beauty := 0.0             # what the decorations are worth together (D.B "be
 var peace := false            # peaceful (the player's choice in the settings): never any raids or tigers
 var santai := true            # easy-going (the player's choice in the settings): nobody ever leaves for hunger or want of a bed
 var run: Cabaran              # the short run being played (null: the player's own kampung, which has no end)
+var walk_mul: float:          # how much faster than usual people walk (a short run on a larger land, see Cabaran.RULES)
+	get: return _walk_mul if run != null else 1.0
+var _walk_mul: float = Cabaran.RULES["walk"]
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
@@ -168,6 +171,15 @@ var saved_at := 0.0    ## when the save this kampung was read from was written (
 ## A rule of the short run being played; in the player's own kampung the usual number.
 func rule(k: String, usual := 1.0) -> float:
 	return run.rule(k, usual) if run != null else usual
+
+## How many loads a kill comes home in. A short run is measured against kills carried off whole, in one.
+func cuts(kind: String) -> int:
+	return 1 if run != null else D.cuts(kind)
+
+## How much one load of timber is. On a short run on a land larger than the 48 tiles its tasks were timed on, the
+## woods are that much farther from the stores, and a load is that much bigger (see Cabaran.RULES, "walk").
+func load_mult(b: Bld) -> float:
+	return _walk_mul if run != null and D.B[b.id].get("fell", false) else 1.0
 
 ## The tasks set: the kampung's long list, or the short run's own.
 func tasks() -> Array:
@@ -427,6 +439,8 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 				continue   # a gate or an archway may stand over a path
 			if occ.has(t) and occ[t] != ignore:
 				return "cant_place"
+	if def.get("sight", false) and not Tours.near_sight(i, j, sz.x, sz.y):
+		return "need_sight"   # the Visitors' Lodge: by the sight of the place, nowhere else
 	if def.get("water", false):
 		var dir := terrain.near_water(i, j, sz.x, sz.y)
 		if dir == Vector2i.ZERO:
@@ -1575,7 +1589,7 @@ func batch(b: Bld) -> float:
 	if r == "":
 		return 0.0
 	var m := D.per_worker(b.id, b.lvl) if def.get("fell", false) else D.level_mult(b.lvl)
-	return float(def["out"][r]) * m * bonus(b)
+	return float(def["out"][r]) * m * bonus(b) * load_mult(b)
 
 # --- a building's own stock: any resource, with a cap per resource ---
 
@@ -3549,6 +3563,13 @@ func info_rows(b: Bld) -> Array:
 			out.append(_row(k, "×%d" % int(stock_of(b, k)), "", "tip_sell_abroad" if abroad else "tip_sell"))
 	if int(b.sold) > 0 and (b.id == "warung" or def.has("pour") or def.has("grill") or (def.has("sell") and not def.get("abroad", false))):
 		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_sold"))
+	if b.id == Tours.LODGE and tours != null:   # the guides out with visitors, what the visitors paid today, who stays the night
+		out.append(_row("people", "%d/%d" % [tours.guides_out(), b.workers], "warn" if b.workers == 0 else "", "tip_guides"))
+		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_tour_gold", [tours.guided]))
+		if tours.beds() > 0:
+			out.append(_row("bed", "%d/%d" % [tours.staying(), tours.beds()], "", "tip_tour_beds"))
+		else:
+			out.append(_row("bed", "–", "", "tip_tour_nobeds"))
 	# services: how many villagers this building looks after, and how many of the villagers are covered in all
 	for n: String in def.get("serve", {}):
 		var open := 1.0 if b.slots <= 0 else float(b.workers) / maxi(1, b.slots)

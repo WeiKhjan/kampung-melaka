@@ -100,6 +100,7 @@ var ghost: Node3D
 var ghost_pivot: Node3D
 var ghost_mesh: MeshInstance3D
 var ghost_tile: MeshInstance3D
+var sight_ring: MeshInstance3D     # where a Visitors' Lodge may stand, shown while one is being placed
 var pop_layer: Control
 var pop_panel: PanelContainer
 var pop_kind := ""
@@ -1888,6 +1889,7 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 		"menara": out.append(L.t("s_menara", [4 + lvl, 5 + 4 * lvl]))
 		"bomba": out.append(L.t("s_bomba", [int(Hazard.reach_of(lvl))]))
 		"akademi": out.append(L.t("s_akademi"))
+		"rumah_pelawat": out.append(L.t("s_rumah_pelawat"))
 		"tabib": out.append(L.t("s_beds", [1 + (ModelsTown.TABIB_COTS[lvl - 1] as Array).size()]))
 		"hospital": out.append(L.t("s_beds", [6]))
 		"pemburu":
@@ -4192,6 +4194,33 @@ func _free_ghost() -> void:
 	if ghost:
 		ghost.queue_free()
 		ghost = null
+	if sight_ring:
+		sight_ring.queue_free()
+		sight_ring = null
+
+## A gold ring on the ground round the sight of the place: a lodge may stand with its middle inside it.
+func _show_sight_ring() -> void:
+	var s := Tours.sight()
+	if sight_ring != null or s == Vector2.INF:
+		return
+	var r := Tours.NEAR * Terrain.K
+	var tm := TorusMesh.new()
+	tm.inner_radius = r - 0.07
+	tm.outer_radius = r + 0.07
+	tm.rings = 96
+	tm.ring_segments = 4
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.no_depth_test = true
+	sm.albedo_color = Color(1.0, 0.82, 0.3, 0.75)
+	sight_ring = MeshInstance3D.new()
+	sight_ring.mesh = tm
+	sight_ring.material_override = sm
+	sight_ring.scale = Vector3(1, 0.05, 1)
+	sight_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sight_ring.position = Vector3(s.x, 0.12, s.y)
+	g.add_child(sight_ring)
 
 func _nearest_ok(id: String, i0: int, j0: int, ignore: Game.Bld, turn := 0) -> Vector2i:
 	var best := Vector2i(i0, j0)
@@ -4230,6 +4259,8 @@ func _begin_place() -> void:
 	turn_btn.visible = Game.can_turn(placing["id"]) and not D.tool(placing["id"])
 	place_hint.custom_minimum_size.x = minf(250.0, _vp.x - (330.0 if turn_btn.visible else 262.0))
 	_fill_looks()
+	if D.B[placing["id"]].get("sight", false):
+		_show_sight_ring()
 	_update_ghost()
 	rig.focus(Vector3(placing["i"] + 1.0, 0, placing["j"] + 2.0))
 

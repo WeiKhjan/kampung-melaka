@@ -87,6 +87,12 @@ const WORK := {
 		["saw_log 9 1.75,1.95 f60", "talk 4.8", "wipe_brow 3.6"],
 		["split_wood 7.6 1.2,1.9 f30", "idle 4", "yawn_stretch 6"],
 	],
+	"rumah_pelawat": [   # the guides on the verandah over the map; one out by the arch looking for the boat
+		["point 5 0.62,1.62,0.35 f90", "talk 4.8 f90", "listen 5 f90", "point 4 f100", "yawn_stretch 5"],
+		["look_far 7 1.5,2.6 f180", "wave 3.2 f180", "idle 4 f170", "sweep 9 1.2,2.3 f120", "wipe_brow 3.6"],
+		["talk 4.8 1.48,1.62,0.35 f270", "listen 6 f270", "point 4 f270", "drink 4.2 f200"],
+		["sweep 9 2.2,2.2 f200", "idle 4", "look_far 7 2.6,2.7 f180", "talk 4.8 f250"],
+	],
 	"akademi": [   # two at their books on the verandah, a third over the chart in the yard
 		["study 16 0.75,1.62,0.35 f0", "count 9", "yawn_stretch 5", "study 12", "talk 4.8 f40"],
 		["point 6 2.15,2.3 f10", "look_up 5", "count 10 f350", "talk 4.8 f300", "wipe_brow 3.6"],

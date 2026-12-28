@@ -71,13 +71,17 @@ jobs:
       # The visitors' routes fit the land of each place, and a quarter of an hour of visitors walks each of them.
       - name: Visitors land, walk their route and leave
         run: |
-          for n in 5 6 7 8 9 10; do
-            XDG_DATA_HOME="$(mktemp -d)" timeout 600 godot --headless --path game --audio-driver Dummy --script ../tools/test_tours.gd -- --fresh --site=$n > tours-$n.log 2>&1 &
+          for n in 0 1 2 3 4 5; do
+            XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy --script ../tools/test_tours.gd -- --fresh --site=$n > tours-$n.log 2>&1 &
+          done
+          wait
+          for n in 6 7 8 9 10; do
+            XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy --script ../tools/test_tours.gd -- --fresh --site=$n > tours-$n.log 2>&1 &
           done
           wait
           tail -n 12 tours-*.log
           if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' tours-*.log; then exit 1; fi
-          for n in 5 6 7 8 9 10; do grep -q 'Tour checks finished with 0 failures' tours-$n.log; done
+          for n in 0 1 2 3 4 5 6 7 8 9 10; do grep -q 'Tour checks finished with 0 failures' tours-$n.log; done
       - name: Play 40 game-minutes with the auto-player
         run: |
           set -o pipefail
