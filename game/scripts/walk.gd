@@ -217,7 +217,7 @@ func leave() -> void:
 		u.timer = 0.4
 		u.pause = 0.0
 		u.vel = 0.0
-	elif boat.on:
+	elif boat.on or (u != null and mode == "walk"):   # (called away: Agents._held has let go of them already)
 		boat.quit(u)
 	_joy = -1
 	_joy_v = Vector2.ZERO

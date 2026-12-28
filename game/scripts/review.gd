@@ -4379,6 +4379,70 @@ static func check_sail(m: Node) -> void:
 	if bt.on or u.aboard or w.mode == "walk" or not bt.home_side(u.pos):
 		bad.append("the festival's call leaves them on the water: aboard %s %s, mode '%s', at %s" % [bt.on, u.aboard, w.mode, str(u.pos)])
 	w.close()
+	await _frame(m)
+	var out := func(at: Vector2) -> void:   # on foot there, in the player's hand
+		w.open(u)
+		w.walk()
+		u.pos = at
+		u.lift = 0.0
+	# ---- let go of, or called away, in the middle of a bridge: they stay where they are ----
+	var mid := []
+	for t: Vector2i in g.terrain.bridge:
+		if g.reachable(t.x, t.y) and Game.SIDES.all(func(d: Vector2i) -> bool: return g.terrain.tile(t.x + d.x, t.y + d.y) == Terrain.WATER):
+			mid.append(Vector2(t.x + 0.5, t.y + 0.5))
+	for at: Vector2 in mid:
+		out.call(at)
+		w.leave()
+		if u.pos != at:
+			bad.append("let go of on the bridge at %s, they are at %s" % [str(at), str(u.pos)])
+		w.close()
+	for at: Vector2 in [begin] + mid.slice(0, 1):
+		out.call(at)
+		u.director = g.works
+		await _frame(m)
+		await _frame(m)
+		if u.pos != at or u.director != g.works or w.mode == "walk":
+			bad.append("called away at %s on the home side, they are at %s, mode '%s'" % [str(at), str(u.pos), w.mode])
+		u.director = null
+		w.close()
+		await _frame(m)
+	# ---- a festival calls while one is ashore on a far bank: home first, then to their part ----
+	var decks := g.terrain.bridge.duplicate()
+	var far := Vector2.INF
+	for cut in 2:
+		if cut == 1:   # (no bank here is cut off: without its bridges one is)
+			g.terrain.bridge.clear()
+			g._reach_old = true
+		for k in n * n:
+			if bt.water_size(Vector2i(k % n, k / n)) >= Boating.BIG:
+				var s := bt.bank(Vector2(k % n + 0.5, k / n + 0.5))
+				if s != Vector2.INF and not bt.home_side(s):
+					far = s
+					break
+		if far != Vector2.INF or decks.is_empty():
+			break
+	if far != Vector2.INF:
+		bt.lay()
+		out.call(far)
+		var f := g.fest
+		f.run(FestActs.scene(f, f.hall(), [], [FestActs.m(1.0, 1.0, 0.0, "idle", {"u": u})]), "sail")
+		for k in 4:
+			await _frame(m)
+		var part: Festival.Part = null
+		for p: Festival.Part in f.act("sail").parts:
+			if p.u == u:
+				part = p
+		print("SAIL called away on the far bank at %s%s: at %s, on their way by %s" % [str(far), "" if g.terrain.bridge.size() == decks.size() else " (bridges away)", str(u.pos), str(u.path.slice(0, 2))])
+		if not bt.home_side(u.pos) or w.mode == "walk":
+			bad.append("the festival's call leaves them on the far bank: at %s, mode '%s'" % [str(u.pos), w.mode])
+		if u.director != f or part == null or part.mode != Festival.GO or u.path.is_empty() or u.path[0].distance_to(u.pos) > 2.5:
+			bad.append("brought home from the far bank, they have lost their part or the way to it")
+		f.end("sail")
+		w.close()
+	else:
+		print("SAIL no far bank here")
+	g.terrain.bridge.merge(decks)
+	g._reach_old = true
 	print("SAIL %s: %d of %d tiles of water, %d stones, %d rocks, berth %.0f tiles from the palace" % [Terrain.site()["id"], big, all, g.terrain.stones.size(), g.terrain.snags.size(), begin.distance_to(g.door(g.find("istana")))])
 	for t in bad:
 		print("bad: " + t)
