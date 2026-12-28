@@ -256,6 +256,22 @@ static func open(m: Node, what: String) -> void:
 	if what == "build":
 		ui.open_build()
 		return
+	if what == "kampungs":   # the player's kampungs (Shelf), with two made-up ones that wait; --pick=sure: Delete pressed once on the first; --pick=title: as the title page shows them
+		var box: Container = ui.sheet_body
+		if m.arg("pick") == "title":
+			ui.show_kampungs()
+			box = ui.title.find_children("*", "ScrollContainer", true, false)[0].get_child(0)
+		else:
+			ui.open_kampungs()
+		ui._kp_armed = "demo1" if m.arg("pick") == "sure" else ""
+		var now := Time.get_unix_time_from_system()
+		var at := box.get_child_count() - 1   # before the button for a new one
+		for e: Dictionary in [{"id": "demo2", "name": "", "site": 6, "day": 7, "pop": 14, "time": now - 9 * 86400.0, "bad": false, "code": ""},
+				{"id": "demo1", "name": "Kampung Bunga Raya", "site": 1, "day": 48, "pop": 86, "time": now - 2 * 86400.0, "bad": false, "code": ""}]:
+			var r: Control = ui._kampung_row(e, func() -> void: pass)
+			box.add_child(r)
+			box.move_child(r, at)
+		return
 	if what == "stores":   # the stores; --pick=padi: with the tip of that kind of goods (--taps=2: tapped twice)
 		ui.open_stores()
 		if ui.store_taps.has(m.arg("pick")):
@@ -414,7 +430,7 @@ static func open(m: Node, what: String) -> void:
 					hy.drop(u)
 					hy.life(u)["tags"]["trade:land"] = 2
 					hy.mile(u, "job", ["b:sawah"])
-					hy.life(u)["born"] = g.day - 67
+					hy.life(u)["born"] = g.day - 67 * Hayat.YEAR_DAYS
 					u.pin = true
 					m.rig.focus(Vector3(u.pos.x, 0, u.pos.y), 7.0)
 					if what == "memorial":
@@ -472,6 +488,77 @@ static func open(m: Node, what: String) -> void:
 				else:
 					m.walk.close()
 					ui.book.open_me()
+			"fishing", "catch", "ground", "book_finds":   # catching and finding (Finds): a bite on the line (--pick=sea, river or pond), a catch, a thing on the ground, the book
+				var fi := g.finds
+				var fu: Agents.Unit = null
+				for u in g.agents.folk:
+					if u.node.visible and m.walk.can_walk(u) and u.age == 1:
+						fu = u
+						break
+				if m.arg("pick").begins_with("sheet"):   # every picture ("sheet2": from the thirtieth on)
+					ui._open("book", "Finds", "book")
+					var fl := ui.flow(4, 4)
+					fl.custom_minimum_size = Vector2(ui._sheet_w() - 24.0, 0)
+					ui.sheet_body.add_child(fl)
+					for n in range(30 if m.arg("pick") == "sheet2" else 0, Finds.KINDS.size()):
+						fl.add_child(ui.pic("fd_" + str(Finds.KINDS[n]["id"]), 66))
+					return
+				if what == "book_finds":
+					var n := 0
+					for k: Dictionary in Finds.KINDS:
+						n += 1
+						if n % 3 != 0:
+							fi.take(fu, str(k["id"]), int(k["size"][0]) + n if k.has("size") else 0)
+					ui.book.open("finds")
+					return
+				m.walk.open(fu)
+				m.walk.walk()
+				if what == "ground":
+					fi.scatter()
+					for i in fi.spots.size():
+						if fi.there(i) and (m.arg("pick") == "" or fi.ground(fi.spots[i]["p"]) == m.arg("pick")):
+							fu.pos = (fi.spots[i]["p"] as Vector2) + Vector2(0.4, -0.4)
+							fu.lift = 0.0
+							break
+					m.rig.focus(Vector3(fu.pos.x, 0, fu.pos.y), 4.2)
+					return
+				var want: String = m.arg("pick") if m.arg("pick") != "" else "river"
+				var mid := g.find("istana").center()
+				var best := Vector2.INF
+				for j in range(2, Terrain.N - 2):
+					for i in range(2, Terrain.N - 2):
+						var q := Vector2(i + 0.5, j + 0.5)
+						if m.walk.stand(q, 0.0) < -0.5 or g.occ.has(Vector2i(i, j)) or g.terrain.tile(i, j) != Terrain.GRASS and g.terrain.tile(i, j) != Terrain.SAND:
+							continue
+						var wa := fi.water_at(q, Vector2.DOWN)
+						if not wa.is_empty() and wa["kind"] == want and (best == Vector2.INF or q.distance_to(Vector2(mid.x, mid.z)) < best.distance_to(Vector2(mid.x, mid.z))):
+							best = q
+				if best == Vector2.INF:
+					return
+				fu.pos = best
+				fu.lift = 0.0
+				m.walk._do("cast")
+				m.rig.focus(Vector3(fu.pos.x, 0, fu.pos.y), 4.2)
+				var at: Vector2 = fi.line["at"]
+				fu.node.rotation.y = g.agents.yaw(at - fu.pos)
+				fu.anim = "angle"
+				var id := ""
+				for k: Dictionary in Finds.KINDS:
+					if (k["at"] as Array).has(want) and (id == "" or int(k["rare"]) == 1):
+						id = str(k["id"])
+				if what == "catch":
+					fi.line["id"] = id
+					fi.line["size"] = int(Finds.kind(id)["size"][1]) - 3
+					fi.line["phase"] = "bite"
+					fi.line["pulls"] = 9
+					m.walk._pull(fu)
+					Chars.set_cue(fu.node, Vector3(0, 0, 1))
+				else:
+					fi.line["id"] = id
+					fi.line["phase"] = "bite"
+					fi.line["till"] = 1e9
+					m.walk._acts_key = "-"
+					Chars.set_cue(fu.node, Vector3(1, 0, 0))
 			"help":   # walk mode: the player's villager lends a hand at a workplace (--pick=<building id>, the paddy field if none)
 				var id: String = m.arg("pick") if m.arg("pick") != "" else "sawah"
 				var hb := g.find(id)

@@ -3121,7 +3121,7 @@ func _foes(dt: float) -> void:
 
 ## Whom a tiger or a raider out for blood falls upon: somebody out of doors within reach, with no warrior near.
 func _victim(f: Unit, defs: Array[Unit]) -> Unit:
-	if g.pop <= D.MIN_POP:
+	if g.pop <= D.MIN_POP or not g.hayat.may_take():
 		return null
 	for l: Array[Unit] in [folk, kin]:
 		for v: Unit in l:

@@ -3,8 +3,7 @@ extends SceneTree
 ## other. Boots the real game again and again.
 ##   XDG_DATA_HOME="$(mktemp -d)" godot --headless --path game --audio-driver Dummy --script ../tools/test_cabaran.gd
 ## It writes and deletes save files, so it stops unless user:// is empty.
-## The medal times are checked against the auto-player by the build (see .github/workflows/build.yml): it must win
-## every challenge.
+## The build also has the auto-player play every challenge to its end (see .github/workflows/build.yml).
 
 const KINDS := ["build", "pop", "stat", "istana", "troops", "seri", "have", "sig", "comm", "happy"]
 const RUN_FILE := "user://run.json"
@@ -138,12 +137,16 @@ func _beside() -> void:
 	_steps(6)
 	_check(is_equal_approx(g.run.t, 3.0), "then it runs")
 	# a task that is met is paid at once, and the next one that is met already is passed with it
-	var gold := float(g.res["emas"])
-	g.stats["hunts"] = 3
-	var at := Demo.spot(g, "pemburu")
+	# (the first two of this run: a hunter's lodge, then a lumber camp, which pays 60 timber)
+	var at := Demo.spot(g, "balak")
+	g.place("balak", at.x, at.y, true)
+	_steps(3)
+	_check(g.quest == 0, "a later task that is met does not pass before its turn")
+	var wood := float(g.res["kayu"])
+	at = Demo.spot(g, "pemburu")
 	g.place("pemburu", at.x, at.y, true)
 	_steps(3)
-	_check(g.quest == 2 and float(g.res["emas"]) == gold + 30.0, "tasks are paid without being claimed, two at once when both are met")
+	_check(g.quest == 2 and float(g.res["kayu"]) >= wood + 60.0, "tasks are paid without being claimed, two at once when both are met")
 	g.save_game()
 	_check(FileAccess.file_exists(RUN_FILE) and FileAccess.get_file_as_string(SaveFile.PATH) == home, "the run saves to its own file; the kampung's is as it was")
 	var t := g.run.t

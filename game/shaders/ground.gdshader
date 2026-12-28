@@ -70,8 +70,10 @@ void fragment() {
 		c = soil(spec);
 	} else {
 		vec2 p = wp.xz;
-		float footprint = length(fwidth(p));
-		float paving_detail = 1.0 - smoothstep(0.025, 0.085, footprint);
+		// Measure the longest pixel axis. Summing both projected axes was erasing
+		// the stones even while each was still six to eight pixels wide.
+		float footprint = max(length(dFdx(p)), length(dFdy(p)));
+		float paving_detail = 1.0 - smoothstep(0.027, mix(0.064, 0.108, fine_detail), footprint);
 		float wd = UV2.x;
 		vec4 big = texture(noise_tex, p * 0.043);
 		vec4 mid = texture(noise_tex, p * 0.31 + big.ba * 0.05);
@@ -85,13 +87,18 @@ void fragment() {
 		vec4 tus = texture(noise_tex, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 0.85 + mid.ba * 0.09);
 		float clump = smoothstep(0.0, 0.42, tus.g);
 		float broad = big.r + (mid.r - 0.5) * 0.45;
-		vec3 g = c * vec3(0.93, 0.83, 0.74);
-		g *= 0.62 + 0.3 * broad + 0.34 * clump * (0.6 + 0.4 * fin.r) + (fin.r - 0.5) * 0.3;
+		vec3 g = c * vec3(0.84, 0.86, 0.89);
+		g *= 0.67 + 0.27 * broad + 0.26 * clump * (0.6 + 0.4 * fin.r) + (fin.r - 0.5) * 0.24;
 		g = mix(g, g * vec3(1.12, 1.04, 0.84), smoothstep(0.46, 0.78, broad) * 0.65);          // bleached by the sun
 		g = mix(g, g * vec3(0.62, 0.8, 0.82), smoothstep(0.52, 0.24, broad) * 0.8);            // shade and damp
 		if (fine_detail > 0.5) {
 			float clover = smoothstep(0.5, 0.7, texture(noise_tex, p * 0.12 + 0.43).r + (tus.g - 0.2) * 0.12) * UV.x;
 			g = mix(g, vec3(0.075, 0.15, 0.05) * (0.6 + 0.9 * smoothstep(0.02, 0.2, fin.g)), clover * 0.42);
+			// Cooler sedges follow the banks. Patches on high ground dry to straw.
+			float bank = (1.0 - smoothstep(0.4, 2.8, wd + 1.5 * (mid.r - 0.5))) * UV.x;
+			g *= mix(vec3(1.0), vec3(0.68, 0.90, 1.13), bank);
+			float ripe = smoothstep(0.54, 0.80, big.r + (tus.r - 0.5) * 0.36) * (1.0 - bank);
+			g = mix(g, g * vec3(1.26, 1.03, 0.80), ripe * UV.x);
 		}
 		// jungle floor and the ground just outside the trees: leaf litter in browns and golds over moss
 		float litter = smoothstep(0.47, 0.58, fin.r) * smoothstep(0.34, 0.54, mid.r);
@@ -99,7 +106,7 @@ void fragment() {
 		g = mix(g, leafc, litter * clamp(UV2.y * 0.65 + smoothstep(0.0, 0.5, UV2.y) * 0.15, 0.0, 0.8));
 		// sand: wind ripples and coarse grains
 		float rip = sin((p.y * 1.0 + p.x * 0.35) * 26.0 + mid.r * 11.0);
-		vec3 s = c * vec3(0.96, 0.92, 0.86) * (0.8 + big.r * 0.16 + mid.r * 0.16 + rip * 0.03 + (fin.r - 0.5) * 0.14);
+		vec3 s = c * vec3(0.83, 0.82, 0.81) * (0.8 + big.r * 0.16 + mid.r * 0.16 + rip * 0.03 + (fin.r - 0.5) * 0.14);
 		s *= 1.0 - 0.42 * night_glow;   // white sand must not outshine the lamps
 		// bare earth and river bed
 		vec3 e = c * (0.66 + mid.r * 0.44 + (fin.r - 0.5) * 0.3);
@@ -107,7 +114,8 @@ void fragment() {
 		// the lawn runs out into the sand in tongues, not along a line
 		float gw = smoothstep(0.25, 0.75, UV.x + (mid.r - 0.5) * 0.7 * step(0.02, UV.y) + (clump - 0.6) * 0.2 * step(0.02, UV.y));
 		gw = mix(UV.x, gw, step(0.02, UV.y));
-		c = g * gw + s * (UV.y + max(UV.x - gw, 0.0)) + e * bare;
+		gw = min(gw, UV.x + UV.y);
+		c = g * gw + s * (UV.y + UV.x - gw) + e * bare;
 
 		// packed earth round the houses and along the villagers' tracks
 		float ragged = (mid.r - 0.5) * 0.75 + (fin.r - 0.5) * 0.3 + (tus.g - 0.25) * 0.35;
@@ -214,6 +222,8 @@ void fragment() {
 			spec = mix(spec, 0.5, wetness * 0.7);
 			bump *= 1.0 - puddle;
 		}
+		// Soft contact under trunks, including palms planted on pale sand.
+		c *= mix(vec3(1.0), vec3(0.77, 0.83, 0.86), smoothstep(0.06, 0.72, land.b) * dry);
 		// caustic light on the bed
 		if (wd < -0.2) {
 			float c1 = texture(noise_tex, p * 0.23 + TIME * vec2(0.012, 0.009)).g;

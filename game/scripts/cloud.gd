@@ -143,7 +143,29 @@ func retire() -> void:
 	_sent = []
 	_store()
 
-## Takes the code up again after retire(), when the other kampung could not be put in place.
+## The code goes away with a kampung that is put among the player's others (Shelf): its [code, rev, newer]. Unlike
+## retire() it is not listed with the old ones, for the kampung itself is still on this device.
+func leave() -> Array:
+	var was := [code, rev, newer]
+	code = ""
+	rev = 0
+	newer = false
+	_sent = []
+	_store()
+	return was
+
+## A kampung that was deleted here is still in the cloud under this code, and is listed with the old ones.
+func remember(c: String) -> void:
+	c = tidy(c)
+	if c.length() != 12 or c == code:
+		return
+	old.erase(c)
+	old.push_front(c)
+	old = old.slice(0, OLD_MAX)
+	_store()
+
+## Takes a code up again: after retire() or leave(), when the other kampung could not be put in place, or for a
+## kampung that comes back from among the others.
 func resume(was: Array) -> void:
 	code = was[0]
 	rev = was[1]

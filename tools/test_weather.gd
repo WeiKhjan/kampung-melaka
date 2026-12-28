@@ -36,6 +36,17 @@ func _run() -> void:
 	sky.t = 0.26
 	sky.apply(0.0)
 	_check(sky.noon > 0.99 and sky.dawn == 0.0 and sky.env.fog_density < haze, "Mist should lift by noon")
+	var middle := sky.env.fog_depth_end
+	rig.zoom = CamRig.ZOOM_MIN
+	rig.refresh()
+	sky.apply(0.0)
+	_check(sky.env.fog_depth_end < middle and sky.env.fog_depth_begin < 90.0 and sky.env.fog_depth_end > 90.0, "Street view haze should fall behind the subject")
+	rig.zoom = CamRig.ZOOM_MAX
+	rig.refresh()
+	sky.apply(0.0)
+	_check(sky.env.fog_depth_end > middle, "Island view should spread haze out over the landscape")
+	rig.zoom = 15.0
+	rig.refresh()
 	for rate in [1.0, 3.0]:
 		Engine.time_scale = rate
 		for peak in [DaySky.DRIZZLE, DaySky.SHOWER, DaySky.STORM]:

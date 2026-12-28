@@ -682,6 +682,14 @@ static func pond_dist(x: float, z: float) -> float:
 		d = minf(d, Vector2(x - p[0], z - p[1]).length() - p[2])
 	return d
 
+## Whether this place has a river at all (Pulau Langkawi has only its lake and a pond).
+static func has_river() -> bool:
+	return not _riv.is_empty() or not _seg_a.is_empty()
+
+## Whether this place has any such still water.
+static func has_pond() -> bool:
+	return _pools.size() > (1 if site_id <= 1 or site_id == 5 else 0)
+
 ## Where the waterfall drops into its pool (x, z); far off the map where this place has none.
 static func fall_at() -> Vector2:
 	if site_id > 1 or _pools.is_empty():
@@ -1623,7 +1631,16 @@ func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> vo
 				var a := TAU * i / 16.0 + rng.randf_range(-0.3, 0.3)
 				var d := Vector3(cos(a), 0, sin(a))
 				var o := d * rng.randf_range(0.0, 0.09)
-				Props.blade(b, o, o + d * rng.randf_range(0.05, 0.17) + Vector3.UP * rng.randf_range(0.16, 0.31), Vector3(-d.z, 0, d.x) * 0.013, Props._g("56762f"), Props._g("a9ad58").lerp(Props._g("8aa04a"), rng.randf()), b.sway)
+				var tip := o + d * rng.randf_range(0.05, 0.17) + Vector3.UP * rng.randf_range(0.16, 0.31)
+				var tint := Props._g("b6b75e").lerp(Props._g("96ad4b"), rng.randf())
+				if i % 7 == 0 and Props.lean == 1:  # silky seed heads above the blades
+					var head := tip + Vector3.UP * 0.11
+					Props.stem(b, o, head, 0.005)
+					var end := head + d * 0.065 + Vector3.UP * 0.10
+					for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+						Props._leaf(b, head - Vector3.UP * 0.025, end, axis * 0.021, Vector3.UP, tint, Props._g("fff0bd"))
+				else:
+					Props.blade(b, o, tip, Vector3(-d.z, 0, d.x) * 0.018, Props._g("617f32"), tint, b.sway)
 			b.sway = 0.0
 		"pebbles":
 			for i in 5:
@@ -2871,6 +2888,19 @@ func _scale_plants(key: int, k: float) -> void:
 		var xf: Transform3D = e[2]
 		var s := 0.0 if _aside.has(e) else k   # stand
 		mm.set_instance_transform(e[1], xf if s == 1.0 else Transform3D(xf.basis.scaled(Vector3(s, s, s)), xf.origin))
+	# Switch once during regrowth, keeping the map independent of the animation and LOD.
+	if look:
+		look.set_canopy(key, _canopy_height(key) if k >= 0.5 else 0.0)
+
+func _canopy_height(key: int) -> float:
+	var height := 0.0
+	for bar: Array in _bars.get(key, []):
+		var e: Array = bar[2]
+		if _names[e[0]] in SCREENS and not _aside.has(e):
+			var mesh: Mesh = _woods[e[0]][0]
+			var xf: Transform3D = e[2]
+			height = maxf(height, xf.origin.y + xf.basis.y.length() * mesh.get_aabb().end.y)
+	return height
 
 # ---------- what stands in people's way ----------   (stand)
 
@@ -2914,6 +2944,7 @@ func _index_plants() -> void:
 			(_bars[key] as Array).append([Vector2(c.x, c.z), float(g[1]) * k, e])
 			if kind in TIMBER and xf.origin.y < 0.6:
 				_timber[key] = [Vector2(c.x, c.z), float(g[2]) * k, g[3], xf]
+		look.set_canopy(key, _canopy_height(key))
 
 ## How a plant stands in the way of a body: [its middle, its reach from there, the reach at the height of the axe].
 static func _measure(m: Mesh, kind: String) -> Array:

@@ -8,6 +8,10 @@ uniform vec3 middle : source_color = vec3(0.13, 0.63, 0.66);
 uniform vec3 deep : source_color = vec3(0.04, 0.36, 0.49);
 uniform float surf = 1.0;    // how much the open water swells and breaks (great rivers: hardly at all)
 uniform float rapid = 0.0;   // extra current streaks on mountain streams
+uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_transparent;
+uniform float map_size = 48.0;
+global uniform vec4 sun_key;
+global uniform vec3 sky_reflection;
 uniform sampler2D glim_tex : repeat_disable, filter_linear, hint_default_transparent;   // the lights of the kampung on the water: rgb the lamps, a the moon (Glimmer)
 uniform vec2 glim_dir = vec2(0.7071, 0.7071);   // from a light toward the viewer, on the ground
 uniform float glim_n = 48.0;                    // tiles across that picture
@@ -16,6 +20,15 @@ global uniform float wetness;
 global uniform float precipitation;
 global uniform float fine_detail;
 varying vec3 wp;
+// Trace the reflected view back up through Look's tree and roof heights.
+// Soft silhouettes need only the existing tile map, even on a wide river.
+vec2 bank(vec2 p, vec2 slope, float height) {
+	vec2 q = p - slope * height;
+	vec2 edge = min(q, vec2(map_size) - q);
+	vec2 heights = texture(land_map, q / map_size).ba * 5.0;
+	return smoothstep(vec2(height * 0.52), vec2(height + 0.24), heights)
+		* smoothstep(-0.1, 0.4, min(edge.x, edge.y));
+}
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float amp = mix(0.028 * surf, 0.004, COLOR.g) * (1.0 + 0.55 * precipitation);
@@ -61,6 +74,32 @@ void fragment() {
 		c = mix(c, c * vec3(0.4, 0.42, 0.34) + vec3(0.02, 0.035, 0.012), pond * 0.9);   // dark, leafy water
 		float churn = smoothstep(1.02 - COLOR.b, 1.25 - COLOR.b, a.r * 0.55 + b.r * 0.45 + 0.12) * step(0.01, COLOR.b);
 		float foam = clamp(max(max(lace * 0.9, roll * 0.85), churn), 0.0, 1.0);
+		vec3 light = vec3(0.0);
+		float open_sky = 1.0;
+		if (fine_detail > 0.5) {
+			vec3 eye = INV_VIEW_MATRIX[2].xyz;
+			vec2 slope = eye.xz / max(eye.y, 0.24);
+			// Thin bands of wind break up the silhouettes along the view direction.
+			vec2 across = INV_VIEW_MATRIX[0].xz;
+			vec2 patch_uv = vec2(dot(across, p), dot(eye.xz, p));
+			vec4 ripple = texture(noise_tex, patch_uv * vec2(0.12, 0.96) + vec2(0.0, TIME * 0.042));
+			vec2 bend = (ripple.ba - 0.5) * (0.52 + precipitation * 0.64) + g * 0.42;
+			slope += bend * 0.46;
+			vec2 base = p + bend;
+			vec2 near_bank = max(bank(base, slope, 0.31) * vec2(0.4, 0.94), bank(base, slope, 0.87) * vec2(0.68, 1.0));
+			vec2 far_bank = max(bank(base, slope, 1.45), bank(base, slope, 2.02));
+			far_bank = max(far_bank, bank(base, slope, 2.6) * 0.86);
+			vec2 silhouette = max(near_bank, far_bank) * (1.0 - 0.35 * precipitation);
+			open_sky = 1.0 - max(silhouette.x, silhouette.y);
+			c = mix(c, vec3(0.055, 0.19, 0.16), silhouette.x * 0.51);
+			c = mix(c, vec3(0.23, 0.16, 0.12), silhouette.y * 0.55);
+			float gold = 1.0 - smoothstep(0.28, 0.82, sun_key.y);
+			float shine = max(0.0, dot(reflect(-eye, nw), sun_key.xyz));
+			vec3 tint = mix(vec3(1.0, 0.96, 0.80), vec3(1.0, 0.55, 0.22), gold);
+			light = sky_reflection * (0.035 + 0.16 * (1.0 - eye.y)) * (1.0 - night_glow);
+			light += tint * sun_key.w * (0.13 * pow(shine, 5.0) + 0.62 * pow(shine, 48.0)) * ripple.r;
+			light *= open_sky * (1.0 - foam) * (1.0 - 0.8 * pond) * (1.0 - 0.65 * precipitation);
+		}
 		c = mix(c, vec3(0.86, 1.0, 0.97), clamp(web + streak, 0.0, 0.75) * (1.0 - 0.85 * night_glow));
 		c = mix(c, vec3(0.93, 0.96, 0.93), foam);
 		// a touch of earth in the turquoise, so that the sea belongs to the same picture as the land
@@ -98,8 +137,8 @@ void fragment() {
 		// sun and lamp glints that catch the bloom
 		if (fine_detail > 0.5) {
 			float gl = texture(noise_tex, p * vec2(1.5, 2.1) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, p * vec2(1.9, 1.3) - TIME * vec2(0.017, 0.021)).r;
-			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - high * 0.6) * (1.0 - pond * 0.7);
+			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - high * 0.6) * (1.0 - pond * 0.7) * open_sky;
 		}
-		EMISSION += lit;
+		EMISSION += lit + light;
 	}
 }

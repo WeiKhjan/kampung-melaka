@@ -9,7 +9,7 @@ extends RefCounted
 ## the while: the choice is theirs to make and the promise theirs to keep, to let go, or to leave to the villager, who
 ## carries on from wherever the player left it.
 ##
-## A life has years (a day of the calendar is a year of it), and an end. A child of the house comes of age as the same
+## A life has years (YEAR_DAYS days of the calendar are a year of it), and an end. A child of the house comes of age as the same
 ## person; the grown grow old; everybody dies, of age if of nothing sooner: a fever nobody tended, their work, a tiger,
 ## a raid (die). The turns of a life are told of a favourite as they happen (mile), those left behind grieve, and the
 ## life is kept as it stood for the telling of it (gone, told_life).
@@ -30,7 +30,8 @@ const GROUPS := {"sea": ["jeti"], "land": ["sawah", "kebun", "ladang", "kandang"
 # The years of a life. Everybody has a day they were born (people who were here before their years were counted are
 # given one that suits them), and from it: a child of the house joins the villagers, the grown grow old, and
 # everybody dies, of age if of nothing sooner.
-const YEAR_DAYS := 1         # days of the calendar to a year of somebody's life
+const YEAR_DAYS := 1         # days of the calendar to a year of somebody's life (owner's choice: with a hundred villagers, one or two die of age in a day; at 4, one every third day)
+const GAP := 0               # after anybody has died, nobody else does, of anything, before this many days are over (0: no such rule)
 const GROWN_AT := 16         # a child of the house joins the villagers
 const OLD_AT := 60           # the grown are old
 const SPAN_FROM := 64        # nobody dies of age before this...
@@ -240,6 +241,7 @@ var _cool := {}              # "who:what" -> the clock time before which it does
 var _watch := 0.0
 var _told := -9              # the day a crossroads was last pointed out
 var gone: Array = []         # the lives that are over, oldest first: see _memorial()
+var last_death := -99        # the day somebody last died (see GAP)
 var _doomed: Array = []      # [person, cause]: taken in the middle of a step, laid to rest at the end of it
 var _due: Array = []         # what the day's work will cost: [person's number, hour, cause]
 var _still := {}             # house -> [day, age]: nobody takes the place of the child or elder who died there before then
@@ -253,18 +255,21 @@ func clear() -> void:
 	_cool = {}
 	_told = -9
 	gone = []
+	last_death = -99
 	_doomed = []
 	_due = []
 	_still = {}
 
 func save() -> Dictionary:
-	return {"lives": lives, "gone": gone}
+	return {"lives": lives, "gone": gone, "year": YEAR_DAYS, "last": last_death}
 
 func load_from(d: Dictionary) -> void:
 	clear()
 	var l = d.get("lives", {})
 	if typeof(l) != TYPE_DICTIONARY:
 		return
+	var was_year := maxi(1, int(d.get("year", 1)))
+	last_death = int(d.get("last", -99))
 	for k: String in l:
 		var e = l[k]
 		if typeof(e) != TYPE_DICTIONARY or not k.is_valid_int():
@@ -282,6 +287,8 @@ func load_from(d: Dictionary) -> void:
 		x["rest"] = int(e.get("rest", 0))
 		x["vow"] = int(e.get("vow", 0))
 		x["born"] = int(e.get("born", NO_BORN))
+		if int(x["born"]) != NO_BORN and was_year != YEAR_DAYS:   # (a save from when a year was longer or shorter: everybody is as old as they were)
+			x["born"] = g.day - (g.day - int(x["born"])) * YEAR_DAYS / was_year
 		x["aged"] = bool(e.get("aged", false))
 		x["kept"] = int(e.get("kept", 0))
 		x["broke"] = int(e.get("broke", 0))
@@ -1145,7 +1152,7 @@ func _ages() -> void:
 		if u.gone or u.pid <= 0:
 			continue
 		var y := years(u)
-		if y >= span(u) and taken < AGE_DEATHS and (u.role == "kin" or g.pop > D.MIN_POP):
+		if y >= span(u) and taken < AGE_DEATHS and may_take() and (u.role == "kin" or g.pop > D.MIN_POP):
 			taken += 1
 			die(u, "age")
 		elif u.led:
@@ -1208,9 +1215,13 @@ func _risks() -> void:
 			_due.append([u.pid, randf_range(0.2, 0.5), str(RISK[u.work.id])])
 			return
 
+## May anybody die just now? Not within GAP days of the last death in the kampung, whatever the cause.
+func may_take() -> bool:
+	return g.day - last_death >= GAP
+
 ## Is this fever, that nobody tended, the end of them? (Agents asks when it has run its course at home.)
 func takes(u: Agents.Unit) -> bool:
-	if not knows(u) or u.led or g.pop <= D.MIN_POP or g.day < 4:
+	if not knows(u) or u.led or g.pop <= D.MIN_POP or g.day < 4 or not may_take():
 		return false
 	return randf() < float(ILL_TAKES[1 if years(u) >= OLD_AT else 0])
 
@@ -1229,7 +1240,8 @@ func tick(dt: float) -> void:
 		var l := _doomed
 		_doomed = []
 		for e: Array in l:
-			die(e[0], str(e[1]))
+			if may_take():
+				die(e[0], str(e[1]))
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -1249,7 +1261,7 @@ func tick(dt: float) -> void:
 			continue
 		_due.erase(e)
 		var u := a.by_pid(int(e[0]))
-		if u != null and not u.led and u.ill <= 0.0 and u.work != null and str(RISK.get(u.work.id, "")) == str(e[2]) and g.pop > D.MIN_POP:
+		if u != null and not u.led and u.ill <= 0.0 and u.work != null and str(RISK.get(u.work.id, "")) == str(e[2]) and g.pop > D.MIN_POP and may_take():
 			die(u, str(e[2]))
 
 ## Who would carry on after them: wife or husband, a grown child, a parent, whoever they were closest to, somebody
@@ -1308,6 +1320,7 @@ func die(u: Agents.Unit, cause: String) -> bool:
 		if (ml["now"] as Dictionary).is_empty():
 			offer(m, "g_grief")
 	g.stats["deaths"] = int(g.stats.get("deaths", 0)) + 1
+	last_death = g.day
 	if not g.story.quiet:
 		g.story.note("died_" + cause, [tok, int(rec["years"])])
 	if g.fest != null and g.fest.events != null:

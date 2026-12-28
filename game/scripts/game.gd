@@ -88,6 +88,7 @@ var orders := Orders.new(self)   # what people ask for now and then
 var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
 var works := Works.new(self)     # what is being built (see Works)  # site
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
+var tours: Tours                 # the visitors who come to walk the route of the place (see Tours)
 var glim := Glimmer.new(self)    # the lights of the kampung on the water after dark
 
 var res := {}
@@ -104,6 +105,7 @@ var walk_mul: float:          # how much faster than usual people walk (a short 
 var _walk_mul: float = Cabaran.RULES["walk"]
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
+var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
 var next_uid := 1
 var pop := 4
 var pop_cap := 0
@@ -163,6 +165,8 @@ var offline_gain := {}
 var won := false
 var loading := false
 var settled := false   # a place has been chosen: only then is there something to save
+var kid := ""          ## which kampung this is: its own for good, so that a copy of it is known for one (Shelf)
+var saved_at := 0.0    ## when the save this kampung was read from was written (0: a new one)
 
 ## A rule of the short run being played; in the player's own kampung the usual number.
 func rule(k: String, usual := 1.0) -> float:
@@ -227,13 +231,18 @@ func setup(t: Terrain, s: DaySky) -> void:
 	add_child(agents)
 	story = Story.new(self)
 	hayat = Hayat.new(self)
+	finds = Finds.new(self)
 	fest = Festival.open(self)  # fest
+	tours = Tours.new(self)     # visitors and the route they walk
+	add_child(tours)
 	settled = load_game()
 	if not settled:
 		new_game()
 	recompute()
 
 func new_game() -> void:
+	kid = Shelf.new_id()
+	saved_at = 0.0
 	works.clear()   # site
 	for b in blds.duplicate():
 		_unseat(b)
@@ -280,6 +289,7 @@ func new_game() -> void:
 		peace = false
 	story.begin()
 	hayat.clear()
+	finds.clear()
 	loading = true
 	for id: String in ["istana", "rumah"]:
 		var at: Array = Terrain.site()[id]
@@ -608,9 +618,7 @@ func _make_node(b: Bld) -> void:
 	var glow := glow_of(b.id)
 	if glow > 0.0:
 		var pool := MeshInstance3D.new()
-		pool.mesh = _pool_mesh()
-		pool.scale = Vector3(glow * 2.0, 1.0, glow * 2.0)
-		pool.position = Vector3(plan.x * 0.5, 0.03, plan.y * 0.5)
+		pool.mesh = _pool_mesh(b.mesh.mesh, plan, glow)
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pool.visible = sky.lamps
 		pool.add_to_group("lamp_pools")
@@ -625,16 +633,46 @@ static func _contact_shader() -> Shader:
 		_contact = load("res://shaders/contact.gdshader")
 	return _contact
 
-static var _pool: PlaneMesh
-## A warm pool of lamplight on the ground; the shader fades it in at dusk.
-static func _pool_mesh() -> PlaneMesh:
-	if _pool == null:
-		_pool = PlaneMesh.new()
-		_pool.size = Vector2(1, 1)
-		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/pool.gdshader")
-		_pool.material = m
-	return _pool
+static var _pool_material: ShaderMaterial
+## Ground spill and all the halos share one draw per lit building and one mesh per model.
+static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
+	if model.has_meta(&"pool"):
+		return model.get_meta(&"pool")
+	if _pool_material == null:
+		_pool_material = ShaderMaterial.new()
+		_pool_material.shader = load("res://shaders/pool.gdshader")
+		_pool_material.render_priority = 1
+	var verts := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	var lights: Array = model.get_meta(&"lights", [])
+	for i in range(-1, lights.size()):
+		var floor_light := i == -1
+		var at: Vector3 = Vector3(plan.x * 0.5, 0.03, plan.y * 0.5) if floor_light else lights[i][0]
+		var radius := 0.0 if floor_light else clampf(0.21 + lights[i][1] * 1.45, 0.22, 0.68)
+		var tint: Color = Color.WHITE if floor_light else lights[i][2]
+		var base := verts.size()
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			verts.append(at + Vector3(q.x, 0, q.y) * glow if floor_light else at)
+			uv.append(q)
+			uv2.append(Vector2(radius, 0))
+			cols.append(tint)
+		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var pool := ArrayMesh.new()
+	pool.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	pool.surface_set_material(0, _pool_material)
+	pool.custom_aabb = pool.get_aabb().grow(0.75)
+	model.set_meta(&"pool", pool)
+	return pool
 
 # --- pieces that join their neighbours (fences, gates, garden paths) ---
 
@@ -2427,6 +2465,7 @@ func _process(dt: float) -> void:
 		_step(h)
 		agents.tick(h)
 		works.tick(h)   # site
+		tours.tick(h)
 	_tick_plan(dt)
 
 func _step(dt: float) -> void:
@@ -2586,6 +2625,7 @@ func _step(dt: float) -> void:
 	_ship_tick(dt)
 	story.tick(dt)
 	hayat.tick(dt)
+	finds.tick(dt)
 	orders.tick(dt)
 	bonds.tick(dt)
 	haz.tick(dt)
@@ -2750,6 +2790,15 @@ var _save_failed := false   # said once, not every 20 seconds
 func save_game() -> String:
 	if SAVE_OFF or not settled or (run != null and run.over != ""):
 		return ""
+	var text := save_text()
+	var bad := not SaveFile.write(text)
+	if bad and not _save_failed:
+		toast.emit(L.t("save_failed"), 1)
+	_save_failed = bad
+	return text
+
+## The kampung as it stands, as the text of a save. Nothing is written.
+func save_text() -> String:
 	var bl: Array = []
 	for b in blds:
 		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, b.stock, snappedf(b.del_avg, 0.01)]
@@ -2764,9 +2813,9 @@ func save_game() -> String:
 	for k in blds.size():
 		if blds[k].off:
 			off.append([blds[k].i, blds[k].j])
-	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
+	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
-		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
+		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(),  # fest
 		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
@@ -2777,12 +2826,7 @@ func save_game() -> String:
 		d["run"] = run.to_save()
 	else:
 		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
-	var text := JSON.stringify(d)
-	var bad := not SaveFile.write(text)
-	if bad and not _save_failed:
-		toast.emit(L.t("save_failed"), 1)
-	_save_failed = bad
-	return text
+	return JSON.stringify(d)
 
 ## Reads the kampung kept on this device, or its backup when the file is damaged (SaveFile.trouble says so).
 func load_game() -> bool:
@@ -2834,6 +2878,10 @@ func _load_from(d: Dictionary) -> bool:
 		return false   # a short run without its rules is no run
 	if run == null:
 		Piala.merge(d.get("piala"))
+	kid = str(d.get("kid", ""))
+	if kid == "":   # a save from before kampungs could be told apart
+		kid = Shelf.new_id()
+	saved_at = float(d.get("time", 0.0))
 	works.clear()   # site
 	loading = true
 	res = {}
@@ -2874,6 +2922,7 @@ func _load_from(d: Dictionary) -> bool:
 	won = bool(d.get("won", false))
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
+	finds.load_from(d.get("finds"))
 	sky.t = float(d.get("t", 0.36))
 	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") and run == null else 0.0   # (a run's clock stands still while the player is away)
 	var away := minf(gone, 4.0 * 3600.0)
