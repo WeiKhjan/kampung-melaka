@@ -7889,7 +7889,7 @@ static func check_panels(m: Node) -> void:
 				ui.sheet_body.add_child(ui._kampung_row({"id": "x%d" % k, "name": "Kampung Bunga Raya", "site": 1, "day": 48, "pop": 86, "time": 1.0, "bad": false, "code": ""}, func() -> void: pass))],
 		["heroes", ui.open_heroes], ["town", ui.open_town], ["orders", ui.open_orders], ["trade", ui.open_trade],
 		["market", ui.open_market], ["studies", ui.open_studies], ["planner", ui.open_planner],
-		["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()], ["name", func() -> void: ui.book.pick_name()],
+		["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()], ["a day of the calendar", func() -> void: FestCard.open(ui.fui, "gawai")], ["name", func() -> void: ui.book.pick_name()],
 		["life", func() -> void: ui.book.open_life(who)], ["me", func() -> void: ui.book.open_me()], ["memorial", func() -> void: ui.book.open_memorial(rec)]]
 	for t: Array in BookUI.TABS:
 		ways.append(["book, " + str(t[0]), func() -> void: ui.book.open(t[0])])
