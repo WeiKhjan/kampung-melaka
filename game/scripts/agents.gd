@@ -167,6 +167,7 @@ var kith: Kin
 var crowd: Crowd
 var starred: Unit                # whom the camera is following: others glance at them now and then
 var lead := Callable()          # called every step for the villager the player is walking about
+var seen := Callable()          # asked which way that villager turns, so that what they do can be seen (Front)
 var saved_folk := {}             # community -> [[fem, variant, name, household, job index, house index], ...] from the save
 var _houses := 0
 var kin: Array[Unit] = []        # children and old people: they live here, but do not work and are not in the count
@@ -1032,6 +1033,8 @@ const TIPSY_PACE := 0.68   # tavern: how fast one gets home after a cup or two
 func _face(u: Unit, d: Vector2, dt: float) -> void:
 	if d.length_squared() < 0.0001:
 		return
+	if u.led and seen.is_valid():
+		d = seen.call(u, d)
 	var left := angle_difference(u.node.rotation.y, atan2(d.x, d.y))
 	if u.animal:
 		u.node.rotation.y += left * (1.0 - exp(-dt * 10.0))
@@ -3420,6 +3423,7 @@ func catch_kancil() -> void:
 	var r: String = ["padi", "kayu", "emas"][randi() % 3]
 	g.add(r, (60.0 if r != "emas" else 35.0) * ist, p)
 	g.add("emas", 15.0 * ist, p + Vector3(0.4, 0.3, 0))
+	g.gathered.emit(p, {r: 3, "emas": 3}, u.node)
 	g.toast.emit(L.t("kancil_got"), 2)
 	g.stats["kancil"] = int(g.stats.get("kancil", 0)) + 1
 	g.changed.emit()

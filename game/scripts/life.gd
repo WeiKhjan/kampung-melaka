@@ -468,7 +468,7 @@ const DOING := {
 	"solat": "do_pray", "doa": "do_pray", "incense": "do_pray", "kneel_pray": "do_pray", "offer": "do_pray", "aarti": "do_pray", "chant": "do_pray", "bless": "do_pray", "miring": "do_pray",
 	"bell": "do_pray", "kolam_draw": "do_kolam", "ketupat_weave": "do_ketupat", "flute": "do_music", "erhu": "do_music", "sape": "do_music", "gong_beat": "do_music", "rebana_sit": "do_music", "kompang": "do_music",
 	"dance_free": "do_dance", "sumazau": "do_dance", "ngajat": "do_dance", "joget": "do_dance", "clap": "do_watch", "watch": "do_watch", "look_up": "do_look", "silat": "do_train", "lie_sick": "do_sick",
-	"kite": "do_play", "gasing": "do_play", "congkak": "do_play", "congkak_b": "do_play", "sepak": "do_play", "sepak_b": "do_play", "batu_seremban": "do_play", "marbles": "do_play", "tag": "do_play",
+	"kite": "do_play", "kite_led": "do_play", "gasing": "do_play", "congkak": "do_play", "congkak_b": "do_play", "sepak": "do_play", "sepak_b": "do_play", "batu_seremban": "do_play", "marbles": "do_play", "tag": "do_play",
 	"hide_count": "do_play", "skip_rope": "do_play", "cat_play": "do_cat", "sleep": "do_sleep", "carry": "do_carry", "carry_head": "do_carry", "carry_pole": "do_carry", "carry_log": "do_carry",
 	"lift_up": "do_carry", "set_down": "do_carry", "lamp_up": "do_lamp", "shelter": "do_shelter", "rain_walk": "do_walk", "call_in": "do_call", "shout": "do_call", "run": "do_hurry", "throw": "do_hunt",
 	"attack": "do_fight", "child_skip": "do_play", "walk": "do_walk", "stroll": "do_walk", "tipsy_walk": "do_sway", "merry": "do_merry",   # tavern

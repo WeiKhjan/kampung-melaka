@@ -14,9 +14,12 @@ static var by_hand := false     # the player has chosen the graphics: the speed 
 static var quick_night := true  # the hours in which the whole kampung sleeps go by faster (Moments)
 static var hazards := true      # the long rain with its flood and lightning comes now and then (Hazard)
 static var auto_cam := true     # the camera goes by itself to feasts, family days and trouble (Moments)
+static var buzz := true         # phones: a short buzz when something is built or gathered (Feel)
 static var told_glim := false   # the note about the lights on the water has been shown
 static var told_night := false  # the note about the quick night has been shown
 static var told_malam := false  # the note about what goes on after dinner has been shown
+
+static var walk_zoom := 0.0     # how near the player likes the view when walking as a villager (0: not chosen yet; WalkCam)
 
 static var tutor := 0           # how far the first-minutes hints have got; -1: seen or skipped
 
@@ -40,13 +43,15 @@ static func load_all() -> void:
 	quick_night = bool(d.get("qn", true))
 	auto_cam = bool(d.get("cam", true))
 	hazards = bool(d.get("hz", true))
+	buzz = bool(d.get("bz", true))
 	told_night = bool(d.get("tn", false))
 	told_glim = bool(d.get("tg", false))
 	told_malam = bool(d.get("tm", false))
+	walk_zoom = float(d.get("wz", 0.0))
 
 static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor,
-			"qn": quick_night, "cam": auto_cam, "hz": hazards, "tn": told_night, "tg": told_glim, "tm": told_malam}))
+			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "tn": told_night, "tg": told_glim, "tm": told_malam, "wz": walk_zoom}))
 		f.close()

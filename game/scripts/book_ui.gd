@@ -132,6 +132,7 @@ func _finds(list: VBoxContainer, w: float) -> void:
 
 func _log(list: VBoxContainer, w: float) -> void:
 	list.add_child(ui.chips_live(season_rows))
+	ui.kui.book_panel(list)
 	var day := -1
 	var box: VBoxContainer = null
 	for k in range(st.log.size() - 1, -1, -1):

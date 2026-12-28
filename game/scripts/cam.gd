@@ -28,6 +28,11 @@ var _pinch_d := 0.0
 var _down := false
 var enabled := true
 var keys := true               # off while the keyboard walks somebody
+# Walking as a villager (WalkCam sets these three; at rest, as everywhere outside walk mode, the view is what it always was).
+const WALK_Y := 0.5            # height of the view direction beside the one who is walked
+var walk := 0.0                # 0 the usual view .. 1 down beside the one who is walked
+var tight := 1.0               # the picture is this much nearer than `zoom` says
+var aim := Vector3.ZERO        # the view looks this far beside `target`
 
 func _ready() -> void:
 	cam = Camera3D.new()
@@ -43,8 +48,8 @@ func vp_size() -> Vector2:
 
 func refresh() -> void:
 	var s := vp_size()
-	cam.size = zoom * maxf(1.0, s.y / maxf(1.0, s.x))
-	var look := target + Vector3(0, lift(), 0)
+	cam.size = zoom * tight * maxf(1.0, s.y / maxf(1.0, s.x))
+	var look := target + aim + Vector3(0, lift(), 0)
 	cam.position = look + dir() * 90.0
 	cam.look_at(look, Vector3.UP)
 
@@ -54,7 +59,8 @@ func closeness() -> float:
 
 ## Direction from the scene to the camera: steep for the map, lower when close so faces and hands show under hats and eaves.
 func dir() -> Vector3:
-	return Vector3(DIR.x, lerpf(DIR.y, LOW_Y, closeness()), DIR.z).normalized()
+	var c := closeness()
+	return Vector3(DIR.x, lerpf(lerpf(DIR.y, LOW_Y, c), WALK_Y, walk * c), DIR.z).normalized()
 
 ## Close up the view aims at chest height, not at the feet.
 func lift() -> float:

@@ -4831,6 +4831,7 @@ static func check_finds(m: Node) -> void:
 		while w.act == "fish" and t0 < 3.0:
 			t0 += await _frame(m)
 		w.auto = Vector2.INF
+		w._joy_v = Vector2.ZERO   # (the stick is let go at once: Walk itself only sees to that in its next frame, a step too late when the frame was a long one)
 		if w.act != "" or fi.fishing():
 			bad.append("one cannot walk away from the line")
 	print("FINDS %d fish landed, %d kinds in the book" % [caught, fi.found()])
@@ -4949,6 +4950,8 @@ static func check_yards(m: Node) -> void:
 		for u in a.folk:
 			if u.home == b:
 				folk.append([u, u.comm])
+				g.comm[u.comm] = int(g.comm[u.comm]) - 1   # (the kampung's count of each community says the same: a recount in the frames below then leaves them be)
+				g.comm[other] = int(g.comm.get(other, 0)) + 1
 				u.comm = other
 		g.yards()
 		if g.yard_of(b) != other:
@@ -4969,6 +4972,8 @@ static func check_yards(m: Node) -> void:
 		for e: Array in folk:
 			(e[0] as Agents.Unit).home = b
 			(e[0] as Agents.Unit).comm = e[1]
+			g.comm[other] = int(g.comm[other]) - 1
+			g.comm[e[1]] = int(g.comm[e[1]]) + 1
 		g.yards()
 		if g.yard_of(b) != was:
 			bad.append("back as they were: '%s', not '%s'" % [g.yard_of(b), was])
@@ -4978,6 +4983,204 @@ static func check_yards(m: Node) -> void:
 	for x in bad:
 		print("bad: ", x)
 	print("YARDS all well" if bad.is_empty() else "YARDS %d things wrong" % bad.size())
+
+## What a hand feels (--check=feel): placing, finishing, raising and gathering each give a bounce that leaves everything as it
+## was, dust, one sound and one buzz; not off the screen, not in a storm, and no buzz once it is switched off.
+static func check_feel(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var f: Feel = m.feel
+	var bad := PackedStringArray()
+	var ok := func(what: String, yes: bool) -> void:
+		print("  %s %s" % ["ok " if yes else "BAD", what])
+		if not yes:
+			bad.append(what)
+	var rich := func() -> void:
+		for r: String in g.res:
+			g.res[r] = 3000.0
+	var calm := func() -> void:   # until all is still, and the next thing may be felt again
+		await m.get_tree().create_timer(1.1, true, false, true).timeout
+	var look := func(b: Game.Bld) -> void:
+		m.rig._has_goal = false
+		m.rig.target = b.center()
+		m.rig.zoom = 9.0
+		m.rig.refresh()
+	Prefs.low = false
+	Prefs.buzz = true
+	g.peace = true
+	g.cap = 9999
+	Engine.time_scale = 1.0
+	rich.call()
+	# ---- an ornament, put down as the player does ----
+	await calm.call()
+	var n := Feel.buzzed
+	var puffs := f.dusted
+	look.call(g.find("istana"))
+	ui.start_place("pelita")
+	var at := Vector2i(int(ui.placing["i"]), int(ui.placing["j"]))
+	ui.confirm_place()
+	ui.cancel_place()
+	var b: Game.Bld = g.occ.get(at)
+	ok.call("an ornament bounces", b != null and f.bouncing(b))
+	ok.call("a puff of dust and one light buzz", f.dusted == puffs + 1 and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ_LIGHT)
+	# ---- a path, a fence and a house bounce about the middle of their own foot, and stand as before afterwards ----
+	for id: String in ["rumah", "sawah", "jalan", "kedai"]:
+		b = g.find(id)
+		if b == null:
+			continue
+		look.call(b)
+		await calm.call()
+		var rest := b.node.transform
+		var foot := Vector3(b.plan().x * 0.5, 0, b.plan().y * 0.5)
+		var tiles := g.occ.duplicate()
+		var door := g.door(b)
+		g.stirred.emit(b)
+		var most := 0.0
+		var moved := 0.0
+		var took := 0.0   # by the clock of the bounce, which counts no frame longer than 50 ms (Feel._process): a busy machine takes longer
+		var was := Time.get_ticks_usec()
+		while f.bouncing(b) and took < 5000.0:
+			most = maxf(most, (b.node.transform.basis.get_scale() - Vector3.ONE).length())
+			moved = maxf(moved, (b.node.transform * foot).distance_to(rest * foot))
+			await _frame(m)
+			var now := Time.get_ticks_usec()
+			took += minf((now - was) * 0.001, 50.0)
+			was = now
+		ok.call("%s gives (%.2f) and settles in %d ms" % [id, most, took], most > 0.05 and most < 0.3 and took > 400.0 and took < 700.0)
+		ok.call("%s: its middle stays (%.4f), and it stands exactly as before" % [id, moved], moved < 0.001 and b.node.transform == rest)
+		ok.call("%s: tiles and door untouched" % id, g.occ == tiles and g.door(b) == door)
+	# ---- a house: put down, then finished by the villagers, then raised ----
+	await calm.call()
+	rich.call()
+	g.agents.kith.clear()
+	ui.start_place("rumah")
+	at = Vector2i(int(ui.placing["i"]), int(ui.placing["j"]))
+	n = Feel.buzzed
+	ui.confirm_place()
+	b = g.occ.get(at)
+	ok.call("a house put down buzzes once", b != null and g.works.is_site(b) and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ)
+	for step: String in ["finished", "raised"]:
+		if step == "raised":
+			g.pop = maxi(g.pop, 30)
+			rich.call()
+			ok.call("the raising begins", g.upgrade(b))
+		await calm.call()
+		look.call(b)
+		n = Feel.buzzed
+		puffs = f.dusted
+		var heard := f.done
+		var t := 0.0
+		Engine.time_scale = 3.0
+		while g.works.busy(b) and t < 120.0:
+			t += await _frame(m)
+		Engine.time_scale = 1.0
+		ok.call("a house %s after %.0f s: it bounces, with dust, a sound and a buzz" % [step, t], f.bouncing(b) and f.done == heard + 1 and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ_DONE and f.dusted == puffs + 1)
+	# ---- no storm ----
+	await calm.call()
+	n = Feel.buzzed
+	puffs = f.dusted
+	var heard := f.done
+	m.rig.zoom = 60.0
+	m.rig.target = Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
+	m.rig.refresh()
+	for o: Game.Bld in g.blds:
+		g.stirred.emit(o)
+		g.finished.emit(o)
+	ok.call("%d finished at once: %d bounce, %d puffs, %d sounds, %d buzzes" % [g.blds.size(), f._bounces.size(), f.dusted - puffs, f.done - heard, Feel.buzzed - n],
+		g.blds.size() > 40 and f._bounces.size() == Feel.MOST_BOUNCE and f.dusted - puffs == Feel.MOST_DUST and f.done == heard + 1 and Feel.buzzed == n + 1)
+	await calm.call()
+	ok.call("all is still again", f._bounces.is_empty() and not f.is_processing())
+	# ---- nor out of the picture, at great speed, or while a save is read ----
+	b = g.find("istana")
+	n = Feel.buzzed
+	heard = f.done
+	look.call(b)
+	m.rig.target = b.center() + Vector3(30.0 if b.i < Terrain.N / 2 else -30.0, 0, 0)
+	m.rig.refresh()
+	g.finished.emit(b)
+	ok.call("out of the picture: nothing", not f.bouncing(b) and f.done == heard and Feel.buzzed == n)
+	look.call(b)
+	Engine.time_scale = 10.0
+	g.finished.emit(b)
+	Engine.time_scale = 1.0
+	g.loading = true
+	g.finished.emit(b)
+	g.loading = false
+	ok.call("running fast, or reading a save: nothing", not f.bouncing(b) and f.done == heard and Feel.buzzed == n)
+	# ---- what is gathered ----
+	await calm.call()
+	rich.call()
+	n = Feel.buzzed
+	g.quest = 0
+	g.quest_ok = true
+	g.claim_quest()
+	ok.call("a reward: the palace hops, goods jump out, a light buzz", f.bouncing(b) and f._pips.size() > 0 and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ_LIGHT)
+	await calm.call()
+	ok.call("nothing is left in the air", f._pips.is_empty())
+	var u: Agents.Unit = g.agents.folk[0]
+	m.walk.open(u)
+	m.walk.walk()
+	g.sky.t = 0.2
+	var got := false
+	for i in g.finds.spots.size():
+		if g.finds.there(i) and g.finds.spots[i]["node"] != null:
+			u.pos = (g.finds.spots[i]["p"] as Vector2) + Vector2(0.3, 0.0)
+			u.lift = 0.0
+			for k in 60:   # (the camera comes along)
+				await _frame(m)
+			n = Feel.buzzed
+			m.walk._do("pick")
+			var t := 0.0
+			while m.walk.act == "pick" and t < 8.0:
+				t += await _frame(m)
+			got = f._hops.size() == 1 and Feel.buzzed == n + 1 and g.finds.spots[i]["node"] == null
+			break
+	ok.call("a thing from the ground hops into the hand", got)
+	await calm.call()
+	ok.call("and is gone", f._hops.is_empty() and f.get_children().filter(func(c: Node) -> bool: return c.has_meta(&"air")).is_empty())
+	m.walk.close()
+	# ---- its own luck ----
+	look.call(b)
+	seed(99)
+	var luck := randi()
+	seed(99)
+	f._stir(b)
+	f._puff(b, false)
+	f._spill(b.center(), {"emas": 5})
+	ok.call("the game's luck is not touched", randi() == luck)
+	# ---- Saver, and the switch in Settings ----
+	await calm.call()
+	Prefs.low = true
+	puffs = f.dusted
+	g.finished.emit(b)
+	g.gathered.emit(b.center(), {"emas": 5}, b)
+	ok.call("Saver: the bounce alone", f.bouncing(b) and f.dusted == puffs and f._pips.is_empty())
+	Prefs.low = false
+	for w: String in ["buzz"]:
+		ok.call("words in three languages", L.T.has(w) and (L.T[w] as Array).size() == 3 and not (L.T[w] as Array).has(""))
+	ui.open_settings()
+	var tile: Button = null
+	for c in ui.sheet_body.find_children("*", "Button", true, false):
+		if (c as Button).text.begins_with(L.t("buzz")):
+			tile = c
+	ok.call("a switch in Settings, on at first", tile != null and tile.text.ends_with(L.t("on")))
+	if tile != null:
+		tile.pressed.emit()
+	ok.call("switched off", not Prefs.buzz)
+	await calm.call()
+	n = Feel.buzzed
+	g.finished.emit(b)
+	ok.call("no buzz then, and all the rest", Feel.buzzed == n and f.bouncing(b))
+	Prefs.buzz = true
+	Prefs.load_all()
+	ok.call("and remembered", not Prefs.buzz)
+	Prefs.buzz = true
+	Prefs.save_all()
+	var cfg := FileAccess.get_file_as_string("res://export_presets.cfg")
+	ok.call("Android is asked for leave to buzz", cfg.contains("permissions/vibrate=true"))
+	for w in bad:
+		print("bad: ", w)
+	print("FEEL %s" % ("all well" if bad.is_empty() else "%d faults" % bad.size()))
 
 ## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
 static func check_help(m: Node) -> void:
@@ -5097,6 +5300,120 @@ static func check_help(m: Node) -> void:
 		bad += 1
 	print("HELP all well" if bad == 0 else "HELP %d wrong" % bad)
 
+## --check=flags: every place to settle is in a state of today's Malaysia, shows that state's flag on its card and on the
+## chart, and has the state's name in the three languages; and each flag is the right one, looked at point by point.
+static func check_flags(m: Node) -> void:
+	var ui: UI = m.ui
+	var bad := 0
+	# what each flag must be at some of its points, in parts of its width and height: [x, y, colour]
+	var want := {
+		"melaka": [[0.1, 0.1, "002b7f"], [0.4, 0.4, "002b7f"], [0.7, 0.25, "c30000"], [0.5, 0.75, "ffffff"], [0.05, 0.9, "ffffff"], [0.138, 0.25, "fcd116"], [0.29, 0.25, "fcd116"], [0.95, 0.45, "c30000"]],
+		"sabah": [[0.03, 0.05, "77ccff"], [0.3, 0.4, "002b7f"], [0.25, 0.6, "77ccff"], [0.75, 0.15, "0484d6"], [0.75, 0.5, "ffffff"], [0.5, 0.85, "f5362f"], [0.03, 0.85, "f5362f"], [0.49, 0.08, "77ccff"]],
+		"kedah": [[0.6, 0.5, "d7111b"], [0.03, 0.05, "d7111b"], [0.97, 0.95, "d7111b"], [0.1, 0.8, "d7111b"], [0.291, 0.176, "ffec00"], [0.2676, 0.324, "ffec00"], [0.2, 0.355, "369d27"]],
+		"pahang": [[0.5, 0.25, "ffffff"], [0.02, 0.45, "ffffff"], [0.5, 0.75, "000000"], [0.98, 0.55, "000000"]],
+		"sarawak": [[0.9, 0.1, "fcd116"], [0.1, 0.9, "fcd116"], [0.75, 0.9, "ce1126"], [0.1, 0.2, "ce1126"], [0.15, 0.05, "000000"], [0.9, 0.75, "000000"], [0.5, 0.5, "fcd116"], [0.5, 0.3, "000000"], [0.3, 0.5, "ce1126"]],
+		"terengganu": [[0.03, 0.5, "ffffff"], [0.5, 0.05, "ffffff"], [0.97, 0.95, "ffffff"], [0.15, 0.5, "000000"], [0.85, 0.25, "000000"], [0.38, 0.5, "ffffff"], [0.59, 0.5, "ffffff"], [0.5, 0.5, "000000"]],
+	}
+	for state: String in Negeri.STATES:
+		var tex := Negeri.flag(state)
+		if tex == null or tex.get_width() != tex.get_height() * 2 or tex.get_width() < 200:
+			print("bad: no flag of ", state, ", or not 2 : 1")
+			bad += 1
+			continue
+		if not want.has(state):
+			print("bad: nobody looks at the flag of ", state)
+			bad += 1
+			continue
+		var img := tex.get_image()
+		for pt: Array in want[state]:
+			var got := img.get_pixel(int(float(pt[0]) * img.get_width()), int(float(pt[1]) * img.get_height()))
+			var col := Color(str(pt[2]))
+			if absf(got.r - col.r) + absf(got.g - col.g) + absf(got.b - col.b) > 0.05 or got.a < 0.99:
+				print("bad: the flag of %s is #%s at %.2f, %.2f where it should be #%s" % [state, got.to_html(false), pt[0], pt[1], pt[2]])
+				bad += 1
+		for l in 3:
+			var nm: String = (L.T.get("negeri_" + state, ["", "", ""]) as Array)[l]
+			if nm == "" or nm.begins_with("negeri_"):
+				print("bad: %s has no name in language %d" % [state, l])
+				bad += 1
+	# the chart and the cards, as the player gets them, upright and wide alike, in each language
+	var was := L.lang
+	var seen := {}
+	for l in 3:
+		L.lang = l
+		ui.show_sites(ui.show_title)
+		await _frame(m)
+		await _frame(m)
+		if ui._cards.size() != Terrain.SITES.size():
+			print("bad: %d cards for %d places" % [ui._cards.size(), Terrain.SITES.size()])
+			bad += 1
+		for k in mini(ui._cards.size(), Terrain.SITES.size()):
+			var id := str(Terrain.SITES[k]["id"])
+			var state := Negeri.of(id)
+			if not Negeri.STATES.has(state):
+				print("bad: ", id, " is in no state")
+				bad += 1
+				continue
+			seen[state] = true
+			var on_card := ""
+			var texts := ""
+			for c: Node in ui._cards[k].find_children("*", "", true, false):
+				if c.has_meta("flag"):
+					on_card = str(c.get_meta("flag"))
+					if (c as Control).custom_minimum_size.x != (c as Control).custom_minimum_size.y * 2.0:
+						print("bad: the flag on the card of ", id, " is out of shape")
+						bad += 1
+				elif c is Label:
+					texts += (c as Label).text + "|"
+			if on_card != state:
+				print("bad: the card of %s shows the flag '%s', not that of %s" % [id, on_card, state])
+				bad += 1
+			var nm := Negeri.name_of(state)
+			if not texts.contains(nm):
+				print("bad: the card of %s does not name %s (language %d)" % [id, nm, l])
+				bad += 1
+			if texts.count("|" + nm + "|") > 0 and L.t("s_" + id).contains(nm):
+				print("bad: the card of %s says '%s' twice over (language %d)" % [id, nm, l])
+				bad += 1
+		# a pin still answers a finger, and choosing a place puts up its card with its flag
+		var sm := ui._site_map
+		for k in mini(ui._cards.size(), sm._pt.size()):
+			if sm._hit(sm._sea.position + sm._pt[k] - Vector2(0, sm._r * 1.3)) != k:
+				print("bad: pin %d does not answer under the finger" % k)
+				bad += 1
+			if not Rect2(Vector2.ZERO, sm._sea.size).encloses(sm._lab[k]):
+				print("bad: the name of place %d is off the chart" % k)
+				bad += 1
+			for j in k:
+				if sm._lab[k].intersects(sm._lab[j]):
+					print("bad: the names of places %d and %d lie on each other (language %d)" % [j, k, l])
+					bad += 1
+			for j in sm._pt.size():   # no name is written over a flag
+				if sm._lab[k].intersects(sm._cloth(j, sm._grow(j))):
+					print("bad: the name of place %d lies over the flag of place %d (language %d)" % [k, j, l])
+					bad += 1
+		var last := ui._cards.size() - 1
+		sm.picked.emit(last)
+		await _frame(m)
+		if ui._pick != last or not ui._cards[last].visible:
+			print("bad: choosing a place on the chart does not put up its card")
+			bad += 1
+		ui._pick_back.call()
+		await _frame(m)
+	L.lang = was
+	for state: String in Negeri.STATES:
+		if not seen.has(state):
+			print("bad: no place is in ", state)
+			bad += 1
+	for id: String in Negeri.OF:
+		var known := false
+		for s: Dictionary in Terrain.SITES:
+			known = known or str(s["id"]) == id
+		if not known:
+			print("bad: ", id, " has a state but is not a place")
+			bad += 1
+	print("FLAGS all well" if bad == 0 else "FLAGS %d wrong" % bad)
+
 ## --check=glimmer: the lights on the water after dark (Glimmer) and the people who come to look at them.
 static func check_glimmer(m: Node) -> void:
 	var g: Game = m.game
@@ -5210,6 +5527,415 @@ static func _gazing(a: Agents) -> int:
 static func _frame(m: Node) -> float:
 	await m.get_tree().process_frame
 	return m.get_process_delta_time()
+
+## The kampung's story (--check=kisah): all six chapters to the end, twice (the first way of every choice, then the
+## second), as a player would: the scene is seen, the chip opens the page, a button answers. On the way: a chapter
+## that is ignored waits and is not pointed out twice; the camera goes only if allowed; one of its people dies and
+## another takes the part; the child grows up; the save text is written and read back in the middle. Best with --demo=city.
+static func check_kisah(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var ks := g.kisah
+	var f := g.fest
+	var ui: UI = m.ui
+	var mo: Moments = m.moments
+	var hy := g.hayat
+	var bad := PackedStringArray()
+	var was_cam := Prefs.auto_cam
+	var was_lang := L.lang
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 99999.0
+	g.sky.t = 0.05
+	g.day = maxi(g.day, 6)
+	var t0 := 0.0
+	while t0 < 4.0:
+		t0 += await _frame(m)
+	var frames := func(n: int) -> void:
+		for k in n:
+			await m.get_tree().process_frame
+	var heard: Array = []
+	g.spot.connect(func(text: String, _k: int, _w: Callable) -> void:
+		if text.begins_with(Kisah.ui("new", [""])):
+			heard.append(text))
+	# 1. a save without it: the story has simply not begun; nothing on the bank, no chip
+	ks.load_from({})
+	ui.kui.layout()
+	if ks.ch != 0 or ks.ph != "wait" or ks.boat_key() != "" or ui.kui.chip.visible or not ks.picks.is_empty():
+		bad.append("a save without the story does not start clean: ch %d %s" % [ks.ch, ks.ph])
+	# 2. every text in every language, with names of both kinds put in: nothing left open, nothing too long
+	var who := {"t": "n:melayu:0:1", "k": "n:cina:1:2", "e": "n:india:1:0", "a": "n:kadazan:0:3", "b": "n:iban:1:4", "x": "n:melayu:1:5", "y": "n:cina:0:6", "n": "X"}
+	var longest := 0
+	for lang in 3:
+		L.lang = lang
+		var all: Array = [Kisah.tx(Kisah.LAST_END), Kisah.tx(Kisah.LAST_GONE), Kisah.tx(Kisah.GROWN), Kisah.tx(Kisah.LAST_DRY[0]), Kisah.tx(Kisah.LAST_DRY[1]), L.T["log_kisah_end_dry"][lang] % "x"]
+		for c: Dictionary in Kisah.CH:
+			all.append_array([Kisah.tx(c["t"]), Kisah.tx(c["open"]), Kisah.tx(c["ask"])])
+			longest = maxi(longest, Kisah.tx(c["open"]).length() + Kisah.tx(c["ask"]).length() + maxi(Kisah.tx(c["ways"][0][1]).length(), Kisah.tx(c["ways"][1][1]).length()))
+			for w: Array in c["ways"]:
+				all.append_array([Kisah.tx(w[0]), Kisah.tx(w[1])])
+				if Kisah.tx(w[0]).length() > (20 if lang == 0 else 42):
+					bad.append("an answer too long for a button: %s" % Kisah.tx(w[0]))
+		for e: Array in Kisah.LAST:
+			all.append_array([Kisah.tx(e[0]), Kisah.tx(e[1])])
+		for k: String in Kisah.PASS:
+			all.append(Kisah.tx(Kisah.PASS[k]))
+		for raw: String in all:
+			var s := Kisah.fill(raw, who)
+			if s == "" or s.contains("{") or s.contains("}") or s.contains("%"):
+				bad.append("a text does not fill: %s" % s)
+		for k: String in Kisah.UIT:
+			if (Kisah.UIT[k] as Array).size() != 3 or str(Kisah.UIT[k][lang]) == "":
+				bad.append("no words for %s" % k)
+	L.lang = 1
+	print("KISAH texts: %d chapters in 3 languages, the longest page %d characters" % [Kisah.CH.size(), longest])
+	if longest > 900:
+		bad.append("a chapter is more than a page")
+	# helpers: a new morning; the hour; is a scene of ours on, and who is in it
+	var dawn := func() -> void:
+		g.day += 1
+		g.sky.t = 0.05
+		f._direct()
+	var at_hour := func(h: float) -> void:
+		g.sky.t = h
+		f._direct()
+	var on_stage := func() -> Array:   # the story's people who are in a scene of it just now
+		var l: Array = []
+		for act: Festival.Act in f.acts:
+			if act.key == Kisah.KEY:
+				for p: Festival.Part in act.parts:
+					for r: String in ks.cast:
+						if p.u.pid == int(ks.cast[r][0]) and p.u.director == f:
+							l.append(r)
+		return l
+	var see := func() -> Array:   # ...in one of today's hours, or on one of the next days (a feast or a wedding has the hours and the people)
+		for k in 8:
+			for h: float in [0.12, 0.32, 0.53]:
+				if h > f.hour():
+					at_hour.call(h)
+					var l: Array = on_stage.call()
+					if not l.is_empty():
+						return l
+			dawn.call()
+		return []
+	for way in 2:
+		ks.clear()
+		heard.clear()
+		Prefs.auto_cam = way == 0
+		mo.on = true
+		mo.went = 0
+		var went0 := 0
+		var answers0 := ks.played
+		var day0 := g.day
+		var lines0 := g.story.log.size()
+		var killed := ""
+		for c in Kisah.N:
+			# the chapter opens by itself on some morning soon (not on the day of a funeral or a great feast)
+			var tries := 0
+			while ks.ph != "open" and tries < 12:
+				tries += 1
+				dawn.call()
+			if ks.ph != "open" or ks.ch != c:
+				bad.append("way %d: chapter %d does not open (ch %d %s, day %d, pop %d)" % [way, c + 1, ks.ch, ks.ph, g.day, g.pop])
+				break
+			# its scene is seen in the village, with its people in it
+			mo._todo = []
+			var seen: Array = see.call()
+			if seen.is_empty():
+				bad.append("way %d: chapter %d is not seen in the village" % [way, c + 1])
+			if c == 0:   # the camera goes there, if the player lets it
+				if (not mo._todo.is_empty()) != (way == 0):
+					bad.append("way %d: the camera %s" % [way, "does not go to the scene" if way == 0 else "goes although it is not allowed to"])
+				went0 = 1 if not mo._todo.is_empty() else 0
+			if c == 0 and way == 0:   # ignored, it waits: staged again each day, pointed out once, nothing lost
+				var again: Array = []
+				for k in 3:
+					dawn.call()
+					again = see.call()
+				await frames.call(3)
+				if ks.ph != "open" or ks.ch != 0 or ks.told != 1 or heard.size() != 1 or again.is_empty():
+					bad.append("an ignored chapter does not wait quietly: %s ch %d, pointed out %d times, heard %s" % [ks.ph, ks.ch, ks.told, heard])
+			if c == 3 and way == 1:   # the save is written and read back while a chapter waits for its answer
+				var txt := g.save_text()
+				var d: Variant = JSON.parse_string(txt)
+				var before := JSON.stringify(ks.save())
+				var page := ks.page(c)
+				ks.clear()
+				if typeof(d) != TYPE_DICTIONARY or typeof((d as Dictionary).get("kisah")) != TYPE_DICTIONARY:
+					bad.append("the story is not in the save")
+				else:
+					ks.load_from(d["kisah"])
+					ks.plan()
+					var same := JSON.stringify(ks.save()) == before and ks.page(c) == page
+					if not same or (see.call() as Array).is_empty() or ks.ch != c or ks.ph != "open":
+						bad.append("a chapter that waits does not come back from the save as it was: %s" % ("it is not staged again" if same else JSON.stringify(ks.save())))
+			if c == 4 and way == 1:   # the boatbuilder dies while the scene is on: somebody takes up the adze, and it is set again
+				var u := ks.unit("t")
+				if u != null:
+					killed = a.name_of(u)
+					hy.life(u)
+					hy.die(u, "ill")
+					ks._t = 0.0
+					ks.tick(1.0)
+					f._direct()
+					var nu := ks.unit("t")
+					if nu == null or nu == u or ks.passes.is_empty() or not ks.page(c).contains(killed) or not on_stage.call().has("t"):
+						bad.append("the boatbuilder dies and nobody takes the part, or the scene is not set again (%s)" % [on_stage.call()])
+					print("KISAH %s dies in chapter %d: %s" % [killed, c + 1, ks.pass_lines(c)])
+			# the player opens the page from the chip and answers
+			ui.kui.layout()
+			if not ui.kui.chip.visible:
+				bad.append("way %d: chapter %d waits and there is no chip" % [way, c + 1])
+			ui._press(ui.kui.chip)
+			await frames.call(2)
+			var page_text := ks.page(c)
+			if ui.kui.ways.size() != 2 or page_text.contains("{") or page_text.length() < 60:
+				bad.append("way %d: chapter %d has no page with two answers" % [way, c + 1])
+				break
+			var label := ui.kui.ways[way].text
+			var played0 := ks.played
+			ui._press(ui.kui.ways[way])
+			await frames.call(2)
+			if is_instance_valid(ui._card_dim):
+				ui._card_dim.queue_free()
+			if ks.picks.size() != c + 1 or int(ks.picks[c]) != way or (ks.ph == "open" and ks.ch == c):
+				bad.append("way %d: the answer to chapter %d is not taken" % [way, c + 1])
+				break
+			var line := g.story.text(g.story.log[-1])
+			if str(g.story.log[-1][1]) != "kisah" or not line.contains(label) or line.contains("…"):
+				bad.append("way %d: chapter %d is not in the chronicle: %s" % [way, c + 1, line])
+			# what was chosen is seen happening: now, or in the next free hours; always before the next chapter comes
+			f._direct()
+			var after: Array = on_stage.call()
+			if ks.owe >= 0:
+				at_hour.call(0.53)
+				after = on_stage.call()
+			if ks.owe >= 0:
+				after = see.call()
+			if ks.owe >= 0 or after.is_empty() or ks.played != played0 + 1 or (c < Kisah.N - 1 and (ks.ch != c + 1 or ks.ph == "open")):
+				bad.append("way %d: what was chosen in chapter %d is not seen before the next (owed %d, on stage %s, answers played %d, now chapter %d %s)" % [way, c + 1, ks.owe, after, ks.played - played0, ks.ch + 1, ks.ph])
+			print("KISAH way %d, chapter %d on day %d: %s | on stage first %s, then %s | answers played %d | boat %s" % [way, c + 1, g.day, line, seen, after, ks.played, ks.boat_key()])
+			if c == 1 and way == 0:   # the elder dies between two chapters: the next one is told with whoever follows
+				var u := ks.unit("e")
+				if u != null:
+					killed = a.name_of(u)
+					hy.life(u)
+					hy.die(u, "age")
+					ks._t = 0.0
+					ks.tick(1.0)
+					if ks.unit("e") == null or ks.passes.size() != 1 or str(g.story.log[-1][1]) != "kisah_pass" or not g.story.text(g.story.log[-1]).contains(killed):
+						bad.append("the elder dies and nobody takes the part: %s" % [ks.cast.get("e")])
+					print("KISAH %s dies after chapter %d: %s" % [killed, c + 1, g.story.text(g.story.log[-1])])
+			if c == 1 and way == 1:   # the child comes of age: the same person stays in the story
+				var u := ks.unit("k")
+				if u != null and u.age == 0 and g.pop < g.pop_cap and g.homeless <= 0:
+					var pid := u.pid
+					hy.life(u)["born"] = g.day - Hayat.GROWN_AT * Hayat.YEAR_DAYS
+					hy._ages()
+					ks._t = 0.0
+					ks.tick(1.0)
+					var v := ks.unit("k")
+					print("KISAH the child at sixteen: %s, grown %s" % [a.name_of(v) if v != null else "gone", ks.grown])
+					if v == null or v.pid != pid or v.age == 0 or not ks.grown or not ks.passes.is_empty():
+						bad.append("the child grows up and is no longer in the story")
+			if c == 2 and way == 0:   # the save is written and read back between two chapters
+				var d: Variant = JSON.parse_string(g.save_text())
+				var before := JSON.stringify(ks.save())
+				var p0 := ks.page(0)
+				ks.clear()
+				if typeof(d) != TYPE_DICTIONARY or typeof((d as Dictionary).get("kisah")) != TYPE_DICTIONARY:
+					bad.append("the story is not in the save")
+				else:
+					ks.load_from(d["kisah"])
+					ks.plan()
+					ks._boat_refresh()
+					if JSON.stringify(ks.save()) != before or ks.page(0) != p0 or ks._boat == null:
+						bad.append("the story does not come back from the save as it was: %s" % JSON.stringify(ks.save()))
+		# the end: the evening has been, the boat is in the water, the last page tells the choices, the book keeps it
+		ui.kui.layout()
+		var last := ks.last_page()
+		var endline := g.story.text(g.story.log[-1]) if not g.story.log.is_empty() else ""
+		print("KISAH way %d ends on day %d (%d days, %d lines in the chronicle, camera %d): %s" % [way, ks.end_day, g.day - day0, g.story.log.size() - lines0, went0, endline])
+		print("KISAH last page: %s" % last.replace("\n", " "))
+		if ks.ph != "end" or ks.picks.size() != Kisah.N or ks.end_day != g.day or not ks.boat_key().begins_with("afloat" if ks._afloat() else "named") or str(g.story.log[-1][1]) != ("kisah_end" if ks._afloat() else "kisah_end_dry"):
+			bad.append("way %d: the story does not end (%s, %d answers, boat %s)" % [way, ks.ph, ks.picks.size(), ks.boat_key()])
+		if last.contains("{") or not last.contains(ks.boat_name()) or not endline.contains(ks.boat_name()) or ks.boat_name() != Kisah.tx(Kisah.BOAT[way]):
+			bad.append("way %d: the last page does not tell the choices" % way)
+		if killed != "" and not last.contains(killed):
+			bad.append("way %d: the last page forgets %s" % [way, killed])
+		if not ui.kui.chip.visible:
+			bad.append("way %d: the last page is not offered" % way)
+		ui._press(ui.kui.chip)
+		await frames.call(2)
+		if ks.read or not ui.card_open():
+			bad.append("way %d: the last page counts as read before it is closed" % way)
+		ui._reflow()   # the phone is turned under it
+		await frames.call(3)
+		if not ui.card_open() or ks.read or ui.card_page != ["open"]:
+			bad.append("way %d: turning the phone closes the last page (open %s, read %s)" % [way, str(ui.card_open()), str(ks.read)])
+		m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)   # Back on a phone closes the page, and nothing else
+		await frames.call(2)
+		if ui.card_open() or not ks.read:
+			bad.append("way %d: Back does not close the last page" % way)
+		if is_instance_valid(ui._card_dim):
+			ui._card_dim.queue_free()
+		ui.kui.layout()
+		if ui.kui.chip.visible or not ks.read:
+			bad.append("way %d: the chip stays after the last page was read" % way)
+		ui.book.open("log")
+		await frames.call(2)
+		for c in Kisah.N:
+			ui.kui.reread(c)
+			if is_instance_valid(ui._card_dim):
+				ui._card_dim.queue_free()
+		ui.close_sheet()
+		# and then it is over: nothing more comes, and it is not told twice
+		var n := heard.size()
+		for k in 3:
+			dawn.call()
+			at_hour.call(0.32)
+		if ks.played - answers0 != Kisah.N:
+			bad.append("way %d: %d of the six answers were seen happening" % [way, ks.played - answers0])
+		if ks.ph != "end" or heard.size() != n or not on_stage.call().is_empty() or ks.picks.size() != Kisah.N:
+			bad.append("way %d: the story goes on after its end" % way)
+		if heard.size() != Kisah.N:
+			bad.append("way %d: %d chapters were pointed out, not %d" % [way, heard.size(), Kisah.N])
+		# the whole of it comes back from the save
+		var d: Variant = JSON.parse_string(g.save_text())
+		ks.clear()
+		ks.load_from(d["kisah"] if typeof(d) == TYPE_DICTIONARY and typeof((d as Dictionary).get("kisah")) == TYPE_DICTIONARY else {})
+		if ks.ph != "end" or ks.last_page() != last:
+			bad.append("way %d: the story told is not kept by the save" % way)
+	# 2b. the player walks as one of its people; a scene that could not begin is tried again through its hours; nobody
+	# is taken out of the player's hand; and the same child after a load
+	var ours := func(h: float) -> bool:   # one of our hours of today that holds this hour and is not yet on
+		for p: Array in f._plan:
+			if str(p[3]) == Kisah.KEY and h >= float(p[0]) and h < float(p[1]) - 0.01:
+				return true
+		return false
+	Prefs.auto_cam = false
+	ks.jump(0)
+	var bt := ks.unit("t")
+	if bt == null:
+		bad.append("no boatbuilder to walk as")
+	else:
+		bt.led = true
+		ks.pick(0)
+		var tried := false
+		for k in 8:
+			ks.owe_day = g.day   # (still within the days it waits for them)
+			at_hour.call(0.3)
+			if ours.call(0.31):
+				tried = true
+				var p0 := ks.played
+				at_hour.call(0.31)
+				if ks.played != p0 or bt.director != null or not bt.led:
+					bad.append("the story takes the boatbuilder out of the player's hand")
+				if str(ks.status()[1]) != Kisah.ui("led", [a.name_of(bt)]):
+					bad.append("nothing says that the story waits for the one the player walks as: %s" % [ks.status()])
+				bt.led = false   # the player steps out of walk mode in the middle of the scene's hours
+				ks.tick(1.1)
+				at_hour.call(0.33)
+				if ks.played != p0 + 1 or not on_stage.call().has("t"):
+					bad.append("a scene that could not begin is not tried again in its hours (played %d, on stage %s)" % [ks.played - p0, on_stage.call()])
+				break
+			dawn.call()
+		if not tried:
+			bad.append("no free hour in 8 days to try the boatbuilder's scene in")
+		# ...and if the player never lets go, the story does not stand still for ever
+		ks.jump(0)
+		bt = ks.unit("t")
+		bt.led = true
+		ks.pick(0)
+		for k in 6:
+			dawn.call()
+			for h: float in [0.12, 0.32, 0.53]:
+				at_hour.call(h)
+				ks.tick(1.1)
+				at_hour.call(h + 0.02)
+		if ks.owe >= 0 or bt.director != null or not bt.led:
+			bad.append("the story stands still while the player walks as the boatbuilder (owed %d, %s)" % [ks.owe, ks.status()])
+		bt.led = false
+	# the last evening: rain at its first hour, fine a little later: it is held that same evening; and everybody the
+	# player might be walking as is left alone by the crowd
+	ks.jump(Kisah.N - 1, 0, true)
+	var held := false
+	for k in 8:
+		at_hour.call(0.45)
+		if ours.call(0.51):
+			g.sky.raining = true
+			at_hour.call(0.51)
+			if ks.ph == "end":
+				bad.append("the evening is held in the rain")
+			g.sky.raining = false
+			var walked: Array = []
+			for u: Agents.Unit in a.folk:
+				if not ks._taken(u) and u.director == null and not u.led:
+					u.led = true
+					walked.append(u)
+			ks.tick(1.1)
+			at_hour.call(0.56)
+			held = ks.ph == "end"
+			if not held:
+				bad.append("the last evening is tried once a day only: rain at its first hour loses the whole evening")
+			var taken := 0
+			for u: Agents.Unit in walked:
+				taken += 1 if u.director != null else 0
+				u.led = false
+			if taken > 0:
+				bad.append("the evening takes %d people out of the player's hand" % taken)
+			print("KISAH the evening after rain: %s, %d people walked with and left alone" % ["held" if held else "not held", walked.size() - taken])
+			break
+		dawn.call()
+	if not held:
+		bad.append("no evening in 8 days")
+	# a child of a house of two communities is the same child after a load, and keeps the part
+	ks.jump(1)
+	var ku := ks.unit("k")
+	var pm: Agents.Unit = null
+	if ku != null and ku.role == "kin":
+		for u: Agents.Unit in a.folk:
+			if u.home == ku.home and pm == null:
+				pm = u
+	if pm == null:
+		bad.append("no child of a house in the story to load again")
+	else:
+		var kpid := ku.pid
+		var ktok := Story.who(ku)
+		var passes0 := ks.passes.size()
+		var was_comm := pm.comm
+		a.kith.saved = a.kith.to_save()
+		ku.gone = true
+		a.kin.erase(ku)
+		ku.node.queue_free()
+		for c: String in D.COMM_INFO:   # (the house lists somebody of another community first this time)
+			if c != was_comm and pm.comm == was_comm:
+				pm.comm = c
+		a.kith.sync()
+		a.kith.saved = []
+		pm.comm = was_comm
+		ks._people()
+		var nu := ks.unit("k")
+		if nu == null or nu.pid != kpid or Story.who(nu) != ktok or ks.passes.size() != passes0:
+			bad.append("after a load the story's child is not the same child (%s, was %s; %d parts handed on)" % [Story.who(nu) if nu != null else "nobody", ktok, ks.passes.size() - passes0])
+		else:
+			print("KISAH the same child after a load: %s" % a.name_of(nu))
+	ks.clear()
+	# 3. not in a short run
+	ks.clear()
+	g.run = Cabaran.new()
+	g.day += 3
+	ks.plan()
+	ks.tick(2.0)
+	ui.kui.layout()
+	if ks.ph != "wait" or ks.ch != 0 or ks.boat_key() != "" or ui.kui.chip.visible:
+		bad.append("the story begins in a short run")
+	g.run = null
+	Prefs.auto_cam = was_cam
+	L.lang = was_lang
+	for b: String in bad:
+		print("bad: ", b)
+	print("KISAH all well" if bad.is_empty() else "KISAH %d things wrong" % bad.size())
 
 ## Role play (--check=deeds): every building has something to do and it can be done; new buildings get deeds without being told; talk,
 ## presents, errands and the saving of all that. Best with --demo=city.
@@ -6157,6 +6883,8 @@ static func check_fell(m: Node) -> void:
 			wood = float(g.res["kayu"]) - fe.brought   # (the stores go up and down by themselves all the while)
 			if f.node == null or f.node.multimesh.mesh != mm.mesh or f.node.multimesh.instance_count != 1 or fe._tree(t).size() > 0:
 				bad.append("the falling tree is not one thing of its own, or stands in the forest as well")
+			if (tr._plants.plant_transform(f.e[0], f.e[1]) as Transform3D).basis.x != Vector3.ZERO:
+				bad.append("the falling tree still has its place among the forest's plants")
 	var took := t0
 	var got := fe.brought
 	var want := D.TREE_CHOPS * Felling.load_by_hand()
@@ -6216,7 +6944,7 @@ static func check_fell(m: Node) -> void:
 		while t0 < 2.0:
 			t0 += await _frame(m)
 		var e2: Array = fe._tree(t2)
-		var straight: bool = not e2.is_empty() and not fe._shake.has(t2) and fe._fall_of(t2) == null   # (the forest itself is not drawn without a screen: what Felling holds of it)
+		var straight: bool = not e2.is_empty() and not fe._shake.has(t2) and fe._fall_of(t2) == null and (tr._plants.plant_transform(e2[0], e2[1]) as Transform3D).is_equal_approx(e2[2])   # (the forest itself is not drawn without a screen: what Felling holds of it)
 		print("FELL walked off after two blows: act '%s', the tree %s, %d down and %.0f wood in all, %d things left" % [w.act, "stands" if straight else "does not stand as it stood", fe.done, fe.brought, fe.get_child_count()])
 		if w.act != "" or not straight or fe.done != 1 or fe.brought > want + 0.5 or fe.jobs.has(u.serial) or fe.get_child_count() > 0 or g.tree_hp.has(t2) or not tr.is_tree(t2.x, t2.y):
 			bad.append("walking off in the middle does not simply stop it")
@@ -6470,3 +7198,1336 @@ static func check_fell(m: Node) -> void:
 	for s in bad:
 		print("bad: ", s)
 	print("FELL all well" if bad.is_empty() else "FELL %d wrong" % bad.size())
+
+## The kite stand or the congkak board of the place; put down near the palace if there is none yet.
+static func _game_place(g: Game, id: String) -> Game.Bld:
+	var b := g.find(id)
+	if b != null:
+		return b
+	var mid := g.find("istana").center() if g.find("istana") != null else Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
+	var best := Vector2i(-1, -1)
+	for j in range(3, Terrain.N - 3):
+		for i in range(3, Terrain.N - 3):
+			if g.can_place(id, i, j) == "" and (best.x < 0 or Vector2(i, j).distance_to(Vector2(mid.x, mid.z)) < Vector2(best).distance_to(Vector2(mid.x, mid.z))):
+				best = Vector2i(i, j)
+	return g.place(id, best.x, best.y, true) if best.x >= 0 else null
+
+## A place of the picture as the window knows it (a check runs in a window of another size than the picture).
+static func _finger(m: Node, at: Vector2) -> Vector2:
+	return m.get_viewport().get_final_transform() * at
+
+## A finger put down on the screen and lifted again.
+static func _tap(m: Node, at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventScreenTouch.new()
+		ev.index = 0
+		ev.position = _finger(m, at)
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await m.get_tree().process_frame
+		await m.get_tree().process_frame
+
+## --check=games: the two deeds that are played with one's own hands (Play). The kite goes up, is led by a thumb on the
+## screen, stays in the picture, rings at a flower, floats when let go and is wound in with a kind word; rain brings it
+## down. A round of congkak is played to its end by taps on the holes, the seeds all accounted for at every step, and
+## another is left half way. Both leave the villager on their feet with nothing behind them, a line in the diary and
+## the deed's cheer; and children still fly kites and sow seeds by themselves. Best with --demo=city.
+static func check_games(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var bo := g.bonds
+	var bad := PackedStringArray()
+	Anim.ready()
+	# ---- the tables ----
+	for e: Array in [["wau", "fly", "wau"], ["congkak", "play", "congkak"]]:
+		var found := false
+		for d: Dictionary in Deeds.of(e[0]):
+			if d["id"] == e[1]:
+				found = d.get("play", "") == e[2] and Play.make(e[2]) != null
+		if not found:
+			bad.append("%s/%s is not played by hand" % [e[0], e[1]])
+		bad.append_array(Deeds.faults(e[0], Deeds.of(e[0])))
+	var texts: Array = [PlayWau.HINT, PlayCongkak.HINT] + PlayWau.WORDS.values() + PlayCongkak.WORDS.values() + PlayCongkak.SAY.values()
+	for key: String in ["act_reel", "do_wau", "do_congkak"]:
+		if not L.T.has(key):
+			bad.append("no words for " + key)
+		else:
+			texts.append(L.T[key])
+	for t: Array in texts:
+		if t.size() != 3 or t.has(""):
+			bad.append("a text of the games is not in three languages: " + str(t))
+		for s: String in t:
+			for c in s.length():
+				if s.unicode_at(c) > 32 and not m.ui.font.has_char(s.unicode_at(c)):
+					bad.append("no '%s' in the font, for: %s" % [s[c], s])
+	for an: Array in [["kite", "wau_fly"], ["congkak", "congkak"]]:   # what villagers do by themselves is as it was
+		if not Anim.ANIMS.has(an[0]) or (Anim.ANIMS[an[0]]["items"] as Dictionary).get("prop", "") != an[1]:
+			bad.append("the animation %s has lost its %s" % an)
+	# ---- a villager in hand, a dry day ----
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	var t0 := 0.0
+	while t0 < 2.0:
+		t0 += await _frame(m)
+	var kite_at := _game_place(g, "wau")
+	var board_at := _game_place(g, "congkak")
+	var u: Agents.Unit = null
+	for c in a.folk:
+		if c.node.visible and w.can_walk(c) and c.age == 1 and c.work != null:
+			u = c
+			break
+	if u == null or kite_at == null or board_at == null:
+		bad.append("nobody to take in hand, or nowhere to play (%s, %s)" % [str(kite_at), str(board_at)])
+		for b in bad:
+			print("bad: ", b)
+		print("GAMES %d things wrong" % bad.size())
+		return
+	w.open(u)
+	w.walk()
+	var size: Vector2 = w.root.get_viewport_rect().size
+	var begin := func(b: Game.Bld) -> Play:   # stand by it, choose the deed from its list as the panel would
+		u.pos = Vector2(b.center().x + 0.2, b.center().z + 0.75)
+		u.lift = 0.0
+		w._place_t = 0.0
+		var d := {}
+		for e: Array in Deeds.menu(g, b, u):
+			if (e[0] as Dictionary).has("play") and e[1] == "":
+				d = e[0]
+		if d.is_empty():
+			return null
+		w.do_deed(b, d)
+		for k in 200:
+			if w.play != null:
+				break
+			w._drive(u, 0.05)
+		return w.play
+	# ---- the kite ----
+	var zoom_was: float = m.rig.zoom
+	var joy_was: float = bo.joy()
+	var been := int(bo.places.get("wau", 0))
+	var pk := begin.call(kite_at) as PlayWau
+	if pk == null:
+		bad.append("the kite does not go up: act '%s'" % w.act)
+	else:
+		t0 = 0.0
+		while t0 < 2.5:   # nobody touches anything: up it goes by itself
+			t0 += await _frame(m)
+		var floats := pk.p
+		if floats.y < PlayWau.LOW or w.act != "deed" or u.anim != "kite_led":
+			bad.append("left alone the kite is at %s (act '%s', anim '%s')" % [str(floats), w.act, u.anim])
+		# a thumb on the screen, pushed to the right and up
+		var press := InputEventScreenTouch.new()
+		press.index = 0
+		press.position = _finger(m, Vector2(80.0, size.y - 110.0))
+		press.pressed = true
+		Input.parse_input_event(press)
+		await _frame(m)
+		var drag := InputEventScreenDrag.new()
+		drag.index = 0
+		drag.position = _finger(m, Vector2(140.0, size.y - 155.0))
+		drag.relative = drag.position - press.position
+		Input.parse_input_event(drag)
+		t0 = 0.0
+		var seen := true
+		var top := 0.0
+		while t0 < 3.0:
+			t0 += await _frame(m)
+			if not is_instance_valid(pk.kite):
+				break
+			var sp: Vector2 = m.rig.screen_of(pk.kite.global_position)
+			seen = seen and Rect2(Vector2.ZERO, size).grow(-10.0).has_point(sp)
+			top = maxf(top, pk.p.y)
+		if w.play != pk or pk.p.x < floats.x + 0.5 or top < pk.high - 0.3:
+			bad.append("a thumb to the right and up takes the kite from %s to %s (as high as %.1f of %.1f)" % [str(floats), str(pk.p), top, pk.high])
+		if not seen:
+			bad.append("the kite flies out of the picture")
+		if absf(m.rig.tight - 1.0) > 0.01 or m.rig.aim.length() > 0.01:   # (the kite reckons its sky by the watching view)
+			bad.append("the walker's nearer view cuts the kite's sky: %.2f of it, shifted by %s" % [m.rig.tight, str(m.rig.aim)])
+		if w.act != "deed" or u.pos.distance_to(Vector2(kite_at.center().x + 0.2, kite_at.center().z + 0.75)) > 0.05:
+			bad.append("steering the kite walks its flier away")
+		var lift := InputEventScreenTouch.new()
+		lift.index = 0
+		lift.position = drag.position
+		lift.pressed = false
+		Input.parse_input_event(lift)
+		await _frame(m)
+		if w.play == pk:
+			(pk._blooms[0] as Array)[1] = pk.p   # a flower drifts right into it
+			(pk._blooms[0] as Array)[4] = -1.0
+			await _frame(m)
+			await _frame(m)
+			if pk.got < 1:
+				bad.append("the kite goes through a flower and nothing comes of it")
+			t0 = 0.0
+			while t0 < 2.0:
+				t0 += await _frame(m)
+			if pk.p.y < PlayWau.LOW or pk.p.y > pk.high or absf(pk.p.x) > pk.wide or pk.over:
+				bad.append("let go, the kite does not float: %s" % str(pk.p))
+			var end_b: Button = null
+			for c in w.acts.get_children():
+				end_b = c as Button
+			if end_b == null or w.acts.get_child_count() != 1:
+				bad.append("no button to wind the kite in")
+			else:
+				await _tap(m, end_b.get_global_rect().get_center())
+			await _frame(m)
+			if w.play != null or w.act != "" or is_instance_valid(pk.node) and not pk.node.is_queued_for_deletion():
+				bad.append("the kite is not wound in: act '%s'" % w.act)
+			if w.meet.kind != "place" or w.meet.b != kite_at or not w.meet.said.contains(str(pk.got)):
+				bad.append("no kind word after the kite: '%s'" % w.meet.said)
+			if int(bo.places.get("wau", 0)) != been + 1 or bo.joy() <= joy_was or u.diary.is_empty() or (u.diary[-1] as Array)[1] != "do_wau":
+				bad.append("the kite leaves no cheer or no line in the diary")
+			if (u.node.get_meta(&"rig") as Anim.Rig).cue != Vector3.ZERO or u.hold != "" or u.walking:
+				bad.append("the kite leaves something behind")
+			w.meet.shut()
+			t0 = 0.0
+			while t0 < 2.5:
+				t0 += await _frame(m)
+			if absf(m.rig.zoom - zoom_was) > 0.4 or absf(m.rig.target.y) > 0.2:
+				bad.append("the view is not given back after the kite: zoom %.1f (was %.1f), height %.2f" % [m.rig.zoom, zoom_was, m.rig.target.y])
+		print("GAMES the kite: up to %.1f of %.1f, %d flower, in the picture: %s" % [top, pk.high, pk.got, str(seen)])
+		# rain: not to be begun, and one that is up comes down dry
+		pk = begin.call(kite_at) as PlayWau
+		g.sky.raining = true
+		if pk != null:
+			w._drive(u, 0.05)
+			w._drive(u, 0.05)
+		if pk == null or w.play != null or w.act != "" or w.meet.said != PlayWau.WORDS["rain"][L.lang]:
+			bad.append("rain does not bring the kite down kindly: '%s'" % w.meet.said)
+		w.meet.shut()
+		if begin.call(kite_at) != null:
+			bad.append("the kite goes up in the rain")
+		g.sky.raining = false
+		w.meet.shut()
+	# ---- congkak: a whole round ----
+	been = int(bo.places.get("congkak", 0))
+	var pc := begin.call(board_at) as PlayCongkak
+	if pc == null:
+		bad.append("the congkak board does not come up: act '%s'" % w.act)
+	else:
+		var warm := bo.points(pc.opp) if pc.opp != null else 0.0
+		var taps := 0
+		var again := 0
+		var lost := false
+		var mute := false
+		var guard := 0
+		await _frame(m)
+		await _frame(m)
+		if not pc.box.visible or pc.box.size.x > size.x or pc.board.size.x < 300.0 or w.acts.get_child_count() != 0:
+			bad.append("the board does not fit the screen: %s on %s" % [str(pc.box.size), str(size)])
+		var win: Vector2 = Vector2(m.get_window().size)   # a hole is wide enough for a thumb, in the pixels of the screen itself
+		var thumb := absf(pc.spot(0).x - pc.spot(1).x) * win.x / size.x
+		if thumb < 48.0 and win.x >= 380.0:
+			bad.append("a hole of the board is only %.0f px wide on a screen of %s" % [thumb, str(win)])
+		while w.play == pc and not pc.done and guard < 20000:
+			guard += 1
+			if pc.turn == 0 and pc.hand == 0:
+				var l := pc.open(0)
+				var pick: int = l[guard % l.size()]
+				for i: int in l:
+					if pc.good(i, 0):
+						pick = i
+				var will_again := pc.lands(pick, 0) == PlayCongkak.MINE
+				var before := pc.moves
+				await _tap(m, pc.spot(pick))
+				if pc.moves != before + 1:
+					bad.append("a tap on hole %d does nothing" % pick)
+					break
+				taps += 1
+				while w.play == pc and pc.hand > 0:
+					w._drive(u, 0.05)
+					lost = lost or pc.hand + Array(pc.pits).reduce(func(x: int, y: int) -> int: return x + y, 0) != PlayCongkak.HOLES * PlayCongkak.SEEDS * 2
+				if will_again and not pc.done:
+					again += 1
+					if pc.turn != 0:
+						bad.append("the last seed fell into the house and the turn was lost")
+			else:
+				w._drive(u, 0.05)
+				lost = lost or pc.hand + Array(pc.pits).reduce(func(x: int, y: int) -> int: return x + y, 0) != PlayCongkak.HOLES * PlayCongkak.SEEDS * 2
+				mute = mute or (pc.turn == 1 and pc.hand > 0 and not pc.done and pc._msg != "theirs")
+		var mine := pc.pits[PlayCongkak.MINE]
+		var theirs := pc.pits[PlayCongkak.THEIRS]
+		if not pc.done or lost or mine + theirs != PlayCongkak.HOLES * PlayCongkak.SEEDS * 2:
+			bad.append("the round does not come to its end with every seed in a house: done %s, %d + %d, after %d taps" % [str(pc.done), mine, theirs, taps])
+		if again == 0:
+			bad.append("never once another go in a whole round")
+		if mute:
+			bad.append("the other side sows and the board does not say it is their turn")
+		for k in 100:   # the board as it ended stays a moment, then the deed winds up by itself
+			if w.play == null:
+				break
+			w._drive(u, 0.05)
+		await _frame(m)
+		if w.play != null or w.act != "" or u.seat != "" or w.meet.kind != "place" or not w.meet.said.contains(str(mine)) or not w.meet.said.contains(str(theirs)):
+			bad.append("no kind word after the round: act '%s', '%s'" % [w.act, w.meet.said])
+		if int(bo.places.get("congkak", 0)) != been + 1 or (u.diary[-1] as Array)[1] != "do_congkak":
+			bad.append("the round leaves no line in the diary")
+		if pc.opp == null or bo.points(pc.opp) <= warm:
+			bad.append("a round together brings nobody closer")
+		print("GAMES congkak: %d taps, %d times another go, %d to %d with %s" % [taps, again, mine, theirs, a.name_of(pc.opp) if pc.opp != null else "nobody"])
+		w.meet.shut()
+		# ---- and one left half way ----
+		pc = begin.call(board_at) as PlayCongkak
+		if pc != null:
+			await _frame(m)
+			await _frame(m)
+			await _tap(m, pc.spot(pc.open(0)[0]))
+			for k in 30:
+				w._drive(u, 0.05)
+			var x: Button = null
+			for c in pc.box.find_children("*", "Button", true, false):
+				x = c as Button
+			await _tap(m, x.get_global_rect().get_center())
+			await _frame(m)
+		if pc == null or pc.moves != 1 or w.play != null or w.act != "" or w.meet.kind != "place" or w.meet.said == "" or pc.done or (is_instance_valid(pc.box) and not pc.box.is_queued_for_deletion()):
+			bad.append("the board cannot be left half way: act '%s', '%s'" % [w.act, w.meet.said])
+		w.meet.shut()
+		# walking away from the villager altogether takes the game with it
+		pc = begin.call(board_at) as PlayCongkak
+		w.leave()
+		await _frame(m)
+		if w.play != null or u.led or (pc != null and is_instance_valid(pc.box) and not pc.box.is_queued_for_deletion()):
+			bad.append("letting go of the villager leaves the board on the screen")
+		# ---- on the player's own time: the same at three times the speed, and it goes on while the game is paused ----
+		w.walk()
+		pc = begin.call(board_at) as PlayCongkak
+		if pc == null:
+			bad.append("no second board to try")
+		else:
+			await _frame(m)
+			await _frame(m)
+			Engine.time_scale = 3.0
+			var glow := pc._glow
+			w._drive(u, 0.15)   # (a twentieth of a second of the player's)
+			if absf(pc._glow - glow - 0.05) > 0.005:
+				bad.append("at three times the speed the board runs %.1f times as fast" % ((pc._glow - glow) / 0.05))
+			Engine.time_scale = 0.0
+			await _tap(m, pc.spot(pc.open(0)[0]))
+			for k in 400:
+				if pc.moves == 1 and pc.hand == 0:
+					break
+				await _frame(m)
+			if pc.moves != 1 or pc.hand > 0:
+				bad.append("paused, the board is stuck: %d taps, %d seeds stay in the hand" % [pc.moves, pc.hand])
+			Engine.time_scale = 1.0
+			# Back on a phone: a step a press, as Escape, and never out of the game
+			var steps := PackedStringArray()
+			for k in 4:
+				m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+				await _frame(m)
+				steps.append("%s%s%s" % [w.mode, "+game" if w.play != null else "", "+word" if w.meet.on() else ""])
+			if ",".join(steps) != "walk+word,walk,follow,":
+				bad.append("Back, four times: %s" % ",".join(steps))
+			print("GAMES Back, four times: the game ends with its word, the word goes, the villager is let go, the card closes (%s)" % ",".join(steps))
+		# ---- whoever is walked leaves the kampung in the middle of a round ----
+		w.open(u)
+		w.walk()
+		pc = begin.call(board_at) as PlayCongkak
+		if pc != null:
+			u.gone = true
+			u.led = false
+			await _frame(m)
+			await _frame(m)
+			if w.play != null or w.mode != "" or w.act != "" or not w._deed.is_empty() or (is_instance_valid(pc.box) and not pc.box.is_queued_for_deletion()):
+				bad.append("the villager in hand is gone and the board stays: mode '%s', act '%s', game %s" % [w.mode, w.act, str(w.play != null)])
+			u.gone = false
+			u.state = "idle"
+		# ---- sitting back (the eye, then play) with the kite up ----
+		for how in 2:
+			w.open(u)
+			w.walk()
+			pk = begin.call(kite_at) as PlayWau
+			if pk == null:
+				bad.append("the kite does not go up again")
+				break
+			await _frame(m)
+			if how == 0:
+				m.moments.start_tour()
+			else:
+				w.follow()
+			await _frame(m)
+			await _frame(m)
+			if w.mode == "walk" or w.play != null or u.led or w.act != "" or (is_instance_valid(pk.node) and not pk.node.is_queued_for_deletion()):
+				bad.append("sitting back (%d) with the kite up: mode '%s', led %s, game %s" % [how, w.mode, str(u.led), str(w.play != null)])
+			m.moments.stop_tour()
+			w.close()
+		# ---- the view comes down from the sky again, however the kite ended ----
+		w.open(u)
+		w.walk()
+		pk = begin.call(kite_at) as PlayWau
+		if pk != null:
+			t0 = 0.0
+			while t0 < 1.5:
+				t0 += await _frame(m)
+			var raised: float = m.rig.target.y
+			w.close()
+			t0 = 0.0
+			while t0 < 3.0:
+				t0 += await _frame(m)
+			if raised < 0.2 or absf(m.rig.target.y) > 0.05:
+				bad.append("after the kite the view stays raised: %.2f while it flew, %.2f afterwards" % [raised, m.rig.target.y])
+			print("GAMES the view: %.2f up with the kite, %.2f afterwards" % [raised, m.rig.target.y])
+	# ---- children by themselves: the kite and the board as before ----
+	w.close()
+	Engine.time_scale = 4.0
+	g.sky.t = 0.45   # school is out
+	var kids: Array = []
+	t0 = 0.0
+	while t0 < 40.0 and kids.size() < 3:
+		t0 += await _frame(m)
+		kids.clear()
+		for c in a.kin:
+			if c.age == 0 and not c.gone and c.node.visible and c.director == null and not a._held(c) and c.state != "sleep" and c.state != "home":
+				kids.append(c)
+	for c: Agents.Unit in kids.slice(0, 3):   # whatever they were at is over, as it would be in a while anyway
+		if a.kith._of.has(c):
+			a.kith._end(a.kith._of[c])
+	if kids.size() < 3:
+		print("GAMES only %d children free to play: their games are not watched" % kids.size())
+	else:
+		var c0: Vector2 = a.open_near(g.door((kids[0] as Agents.Unit).home), 4.0)
+		a.kith._begin("kite", [kids[0]], c0, [Vector2.ZERO], ["kite 36 f225"], 36.0)
+		var c1: Vector2 = a.open_near(g.door((kids[1] as Agents.Unit).home) + Vector2(1.5, 0.5), 4.0)
+		a.kith._begin("congkak", [kids[1], kids[2]], c1, [Vector2(-0.186, 0), Vector2(0.186, 0)], ["congkak 60 f90 clk=1", "congkak_b 60 f-90 clk=1"], 48.0)
+		var flew := false
+		var sowed := false
+		t0 = 0.0
+		while t0 < 60.0 and not (flew and sowed):
+			t0 += await _frame(m)
+			flew = flew or (kids[0] as Agents.Unit).anim == "kite"
+			sowed = sowed or ((kids[1] as Agents.Unit).anim == "congkak" and (kids[2] as Agents.Unit).anim == "congkak_b")
+		if not flew or not sowed:
+			bad.append("children by themselves: kite %s, congkak %s" % [str(flew), str(sowed)])
+		print("GAMES children by themselves: a kite %s, a round of congkak %s" % [str(flew), str(sowed)])
+	Engine.time_scale = 1.0
+	for b in bad:
+		print("bad: ", b)
+	print("GAMES all well" if bad.is_empty() else "GAMES %d things wrong" % bad.size())
+
+
+## Every panel fits (--check=panels): each one there is a way to open, on five shapes of screen and in the three languages,
+## lies wholly inside the screen, and its last item can be brought into view. Then a finger on the settings: a drag that
+## begins on a tile, a button or a text scrolls and presses nothing, a tap presses, the page stays where it was when it is
+## made again, the bars for sound still go sideways, and the wheel scrolls. Best with --demo=city.
+static func check_panels(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var bad := PackedStringArray()
+	var keep := [L.lang, Prefs.sound, Prefs.music, Prefs.vol_sound, Prefs.vol_music, Prefs.low, m.get_window().size]
+	Input.emulate_touch_from_mouse = true   # (without a screen to touch, lists do not listen to fingers)
+	ui.set_speed(0)
+	g.run = null
+	# ---- something to show in every panel ----
+	for k in 6:
+		g.orders.ask()
+	g.studies["almanac"] = 1.0
+	g.study_now = "physic"
+	ui.board_top = []
+	for k in 50:
+		ui.board_top.append({"id": 9000 + k, "name": "Kampung %d" % k, "score": 5000 - k, "parts": g.score_parts()})
+	var who: Agents.Unit = null
+	for u in g.agents.folk:
+		if who == null and u.work != null and g.bonds.can_be_me(u):
+			who = u
+	m.walk.become(who)
+	for u in g.agents.folk:
+		if u != who:
+			g.bonds.add(u, 40.0)
+	var hy := g.hayat
+	var rec := {}
+	for u in g.agents.folk:
+		if u != who and u.work != null and u.wed <= 0 and hy.offer(u, "y_neighbour"):
+			hy.choose(u, "help")
+			hy.die(u, "age")
+			rec = hy.gone[-1]
+			break
+	var hall := g.find("istana")
+	var bare := PackedStringArray()
+	for id: String in D.ORDER:   # one of every building the town has not got (the market, the academy...)
+		if not D.is_decor(id) and not D.tool(id) and g.find(id) == null:
+			g.place(id, hall.i, hall.j, true)
+			if g.find(id) == null:
+				bare.append(id)
+	for e: Array in [["market", g.market()], ["academy", g.academy()], ["planner", g.planner_ok()], ["orders", not g.orders.open.is_empty()], ["memorial", not rec.is_empty()], ["me", g.bonds.my_unit()]]:
+		if not e[1]:
+			bare.append(e[0])
+	var port: String = Story.ORIGIN.keys()[0]
+	g.ship = {"kind": Story.ORIGIN[port]["kind"], "from": port, "t": 10.0, "docked": true, "deals": g.make_deals(Story.ORIGIN[port]["kind"])}
+	if not bare.is_empty():
+		bad.append("nothing to show for " + ", ".join(bare))
+	var kinds := {}
+	for b in g.blds:
+		if not kinds.has(b.id) or (b.slots > 0 and b.workers > kinds[b.id].workers):
+			kinds[b.id] = b
+	# ---- every way in ----
+	var ways: Array = [["settings", ui.open_settings], ["log", ui.open_log], ["cloud", ui.open_cloud],
+		["cloud with a code", func() -> void:
+			m.cloud.code = "KMPG7H2QXR4T"
+			ui.open_cloud()
+			m.cloud.code = ""],
+		["board", ui.open_board], ["a township on the board", func() -> void: ui.open_board_entry(ui.board_top[0], 1)],
+		["kampungs", func() -> void:
+			ui.open_kampungs()
+			for k in 7:
+				ui.sheet_body.add_child(ui._kampung_row({"id": "x%d" % k, "name": "Kampung Bunga Raya", "site": 1, "day": 48, "pop": 86, "time": 1.0, "bad": false, "code": ""}, func() -> void: pass))],
+		["heroes", ui.open_heroes], ["town", ui.open_town], ["orders", ui.open_orders], ["trade", ui.open_trade],
+		["market", ui.open_market], ["studies", ui.open_studies], ["planner", ui.open_planner],
+		["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()], ["name", func() -> void: ui.book.pick_name()],
+		["life", func() -> void: ui.book.open_life(who)], ["me", func() -> void: ui.book.open_me()], ["memorial", func() -> void: ui.book.open_memorial(rec)]]
+	for t: Array in BookUI.TABS:
+		ways.append(["book, " + str(t[0]), func() -> void: ui.book.open(t[0])])
+	for cat: String in D.CATS:
+		ways.append(["build, " + cat, func() -> void:
+			ui.build_cat = cat
+			ui.open_build()])
+	for id: String in kinds:
+		ways.append(["info, " + id, func() -> void: ui.open_info(kinds[id])])
+	var seen := 0
+	var slid := {}
+	var pages_slid := {}
+	var ks := g.kisah   # the story told to its end, with two parts handed over in its third chapter
+	ks.jump(Kisah.N - 1, 0)
+	ks.pick(0)
+	ks._finish(func() -> Vector3: return Vector3.INF)
+	var cast_now := ks.toks()
+	for r: String in ["a", "e"]:
+		ks.passes.append([2, r, cast_now.get(r, "n:melayu:0:1"), cast_now.get("t", "n:melayu:1:2")])
+	for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1998, 892), Vector2i(1280, 720), Vector2i(640, 360)]:
+		m.get_window().size = size
+		for lang in 3:
+			L.lang = lang
+			ui.rebuild()
+			for k in 3:
+				await _frame(m)
+			var vp := ui.root.get_viewport_rect().size
+			if (vp.x > vp.y) != (size.x > size.y) or absf(vp.x / vp.y - float(size.x) / size.y) > 0.02:
+				bad.append("the screen is %s for %s" % [vp, size])
+			for way: Array in ways:
+				(way[1] as Callable).call()
+				for k in 5:
+					await _frame(m)
+				seen += 1
+				var at := "%s at %dx%d in %s" % [way[0], size.x, size.y, L.NAMES[lang]]
+				if not ui.sheet.visible:
+					bad.append(at + " did not open")
+					continue
+				var r := ui.sheet.get_global_rect()
+				if r.position.x < 4.0 or r.position.y < ui._top_bottom or r.end.x > vp.x - 4.0 or r.end.y > vp.y - 4.0:
+					bad.append("%s is cut off: %d..%d of %d high, %d..%d of %d wide" % [at, r.position.y, r.end.y, vp.y, r.position.x, r.end.x, vp.x])
+				var last := _last_item(ui.sheet_body)
+				var lists: Array[ScrollContainer] = []
+				var up: Node = last
+				while up != ui.sheet:
+					if up is ScrollContainer and (up as ScrollContainer).vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+						lists.append(up)
+					up = up.get_parent()
+				var moving := 0
+				for sc in lists:
+					sc.scroll_vertical = 100000
+					moving += 1 if sc.scroll_vertical > 0 else 0
+				await _frame(m)
+				if moving > 1:
+					bad.append(at + " has a list that scrolls in a list that scrolls")
+				if moving > 0:
+					slid["%s %s" % [way[0], "upright" if size.y > size.x else "sideways"]] = true
+				var e := last.get_global_rect().end.y
+				var room := r
+				for sc in lists:
+					room = room.intersection(sc.get_global_rect())
+				if e > minf(room.end.y, vp.y) + 1.0:
+					bad.append("%s: its last item ends at %d and cannot be brought above %d" % [at, e, minf(room.end.y, vp.y)])
+				ui.close_sheet()
+			# the stores that drop down from the top, and the cards with a story
+			ui.open_stores()
+			for k in 4:
+				await _frame(m)
+			var pops: Array = [["the stores", ui.pop_panel.get_global_rect()]]
+			ui.close_pop()
+			if size.y != 892 and size.y != 720:   # (as high as the others)
+				for k: String in Cards.CARDS:
+					ui.show_card(Cards.title(k, lang), Cards.body(k, lang), Cards.era(k, lang))
+					for f in 3:
+						await _frame(m)
+					pops.append(["card " + k, ui._card_pan.get_global_rect()])
+					ui._card_dim.free()
+			# the pages of the story, the longest of them: the head and the cross stay, the foot can be brought up
+			for pg: Array in [["chapter 6 read again", func() -> void: ui.kui.reread(Kisah.N - 1)], ["a chapter with two hand-overs", func() -> void: ui.kui.reread(2)], ["the last page", ui.kui.open]]:
+				(pg[1] as Callable).call()
+				for f in 3:
+					await _frame(m)
+				var at := "%s at %dx%d in %s" % [pg[0], size.x, size.y, L.NAMES[lang]]
+				if not ui.card_open():
+					bad.append(at + " does not open")
+					continue
+				var sc := ui._card_box.get_parent() as ScrollContainer
+				pops.append([pg[0], ui._card_pan.get_global_rect()])
+				var head_r := ((sc.get_parent() as Control).get_child(0) as Control).get_global_rect()
+				if not Rect2(Vector2.ZERO, vp).encloses(head_r) or head_r.size.y < 30.0:
+					bad.append("%s: its title and cross are off the screen: %s" % [at, head_r])
+				if ui._card_box.get_combined_minimum_size().y > sc.size.y + 1.0:
+					pages_slid[str(pg[0])] = true
+				sc.scroll_vertical = 100000
+				await _frame(m)
+				await _frame(m)
+				var foot := (ui._card_box.get_child(-1) as Control).get_global_rect().end.y
+				if foot > minf(sc.get_global_rect().end.y, vp.y) + 1.0:
+					bad.append("%s: its foot ends at %d and cannot be brought above %d" % [at, foot, minf(sc.get_global_rect().end.y, vp.y)])
+				ui._card_dim.free()
+			for e: Array in pops:
+				if not Rect2(Vector2.ZERO, vp).grow(-4.0).encloses(e[1]):
+					bad.append("%s at %dx%d in %s is cut off: %s of %s" % [e[0], size.x, size.y, L.NAMES[lang], e[1], vp])
+	print("PANELS %d opened (%d kinds, 5 screens, 3 languages); with more than fits: %s" % [seen, ways.size(), ", ".join(slid.keys())])
+	print("PANELS pages of the story that slide somewhere: %s" % ", ".join(pages_slid.keys()))
+	if not pages_slid.has("chapter 6 read again"):
+		bad.append("chapter 6 read again is nowhere taller than the screen: nothing was tried")
+	# ---- a finger and a wheel on the settings ----
+	m.get_window().size = Vector2i(1998, 892)
+	L.lang = 0
+	ui.rebuild()
+	ui.open_settings()
+	for k in 5:
+		await _frame(m)
+	var list := _list_of(ui)
+	if list == null:
+		bad.append("the settings do not scroll")
+	else:
+		for from: String in ["Button", "chip", "sound button", "Button, the game going on"]:
+			ui.set_speed(1 if "going" in from else 0)
+			var c := _in_settings(ui, from)
+			var p := c.get_global_rect().get_center()
+			var was := [Prefs.low, L.lang, g.peace, g.santai, Prefs.sound, Prefs.music, ui.sheet_kind]
+			var y0 := list.scroll_vertical
+			await _swipe(m, p, p + Vector2(4, -170))
+			for k in 40:   # it glides on a little
+				await _frame(m)
+			var y1 := list.scroll_vertical
+			print("PANELS a drag that begins on a %s (%s): scrolled %d -> %d" % [from, (c as Button).text.get_slice("\n", 0) if c is Button else "the place", y0, y1])
+			if y1 - y0 < 60 and y1 < list.get_v_scroll_bar().max_value - list.size.y - 1.0:
+				bad.append("a drag that begins on a %s does not scroll" % from)
+			if was != [Prefs.low, L.lang, g.peace, g.santai, Prefs.sound, Prefs.music, ui.sheet_kind]:
+				bad.append("a drag that begins on a %s pressed something" % from)
+			list.scroll_vertical = 0
+			await _frame(m)
+		ui.set_speed(0)
+		var top_was := list.get_global_rect().position.y
+		await _wheel(m, _in_settings(ui, "Button").get_global_rect().get_center())
+		if list.scroll_vertical <= 0:
+			bad.append("the wheel does not scroll")
+		# a tap, far down: pressed, and the page made again just where it was
+		list.scroll_vertical = 100000
+		for k in 3:
+			await _frame(m)
+		var y2 := list.scroll_vertical
+		var quick := Prefs.auto_cam
+		var tile := _tile_of(ui, L.t("auto_cam"))
+		list.ensure_control_visible(tile)
+		for k in 3:
+			await _frame(m)
+		y2 = list.scroll_vertical
+		var c0 := tile.get_global_rect().get_center()
+		await _swipe(m, c0, c0)
+		var worst := 0
+		for k in 8:
+			await _frame(m)
+			worst = maxi(worst, absi(_list_of(ui).scroll_vertical - y2)) if _list_of(ui) != null else 999
+		print("PANELS a tap: pressed %s, scroll %d -> %d (off by %d at most on the way)" % [Prefs.auto_cam != quick, y2, _list_of(ui).scroll_vertical, worst])
+		if Prefs.auto_cam == quick:
+			bad.append("a tap on a tile does not press it")
+		Prefs.auto_cam = quick
+		if y2 < 20 or worst > 2:
+			bad.append("after a tile is pressed the settings jump from %d by %d" % [y2, worst])
+		# the language makes the whole interface again
+		_list_of(ui).scroll_vertical = 40
+		for k in 3:
+			await _frame(m)
+		_tile_of(ui, L.t("lang")).pressed.emit()
+		for k in 6:
+			await _frame(m)
+		if L.lang != 1 or absi(_list_of(ui).scroll_vertical - 40) > 2:
+			bad.append("after the language is changed the settings are at %d, not 40" % _list_of(ui).scroll_vertical)
+		if absf(_list_of(ui).get_global_rect().position.y - top_was) > 2.0:
+			bad.append("the title moved")
+		# the sound bar goes sideways
+		_list_of(ui).scroll_vertical = 0
+		for k in 3:
+			await _frame(m)
+		var bar: HSlider = ui.sheet_body.find_children("*", "HSlider", true, false)[0]
+		var br := bar.get_global_rect()
+		await _swipe(m, br.position + br.size * Vector2(0.9, 0.5), br.position + br.size * Vector2(0.4, 0.5))
+		print("PANELS the sound bar dragged to the middle: %.2f" % Prefs.vol_sound)
+		if absf(Prefs.vol_sound - 0.4) > 0.08 or _list_of(ui).scroll_vertical != 0:
+			bad.append("the sound bar does not follow the finger: %.2f" % Prefs.vol_sound)
+		# a list inside a panel, in a paused game: it follows the finger too and does not run away
+		ui.open_heroes()
+		for k in 5:
+			await _frame(m)
+		var own: ScrollContainer = ui.sheet_body.get_child(0)
+		var mid := own.get_global_rect().get_center()
+		await _swipe(m, mid, mid + Vector2(0, -60))
+		for k in 5:
+			await _frame(m)
+		print("PANELS the heroes, dragged by 60 in a paused game: %d" % own.scroll_vertical)
+		if own.scroll_vertical < 10 or own.scroll_vertical > 80:
+			bad.append("the list of heroes does not follow the finger: %d" % own.scroll_vertical)
+		ui.open_settings()
+		for k in 5:
+			await _frame(m)
+		# another page begins at its top, and so do the settings when they are opened anew
+		_list_of(ui).scroll_vertical = 100
+		await _frame(m)
+		ui.close_sheet()
+		ui.open_settings()
+		for k in 5:
+			await _frame(m)
+		if _list_of(ui).scroll_vertical != 0:
+			bad.append("the settings opened anew do not begin at the top")
+	L.lang = keep[0]; Prefs.sound = keep[1]; Prefs.music = keep[2]; Prefs.vol_sound = keep[3]; Prefs.vol_music = keep[4]; Prefs.low = keep[5]
+	m.get_window().size = keep[6]
+	Prefs.save_all()
+	for b in bad:
+		print("bad: " + b)
+	print("PANELS all well" if bad.is_empty() else "PANELS %d wrong" % bad.size())
+
+## What lies lowest in a panel: the last thing shown, inside a list of its own if it ends with one.
+static func _last_item(at: Control) -> Control:
+	var last: Control = at
+	for c in at.get_children():
+		if c is Control and (c as Control).is_visible_in_tree() and not c.is_queued_for_deletion() and (c as Control).size.y > 0.0 and not c is ScrollBar:
+			last = c
+	return _last_item(last) if last is ScrollContainer or (last is VBoxContainer and last != at) else last
+
+## The list the settings lie in, if it has further to go.
+static func _list_of(ui: UI) -> ScrollContainer:
+	var up: Node = ui.sheet_body
+	while up != ui.sheet:
+		if up is ScrollContainer:
+			return up
+		up = up.get_parent()
+	return null
+
+static func _tile_of(ui: UI, word: String) -> Button:
+	for b: Button in ui.sheet_body.find_children("*", "Button", true, false):
+		if b.text.begins_with(word + "\n"):
+			return b
+	return null
+
+static func _in_settings(ui: UI, what: String) -> Control:
+	if what.begins_with("Button"):
+		return _tile_of(ui, L.t("peace"))
+	if what == "chip":
+		return ui.sheet_body.get_child(0).get_child(0)
+	return ui.sheet_body.get_child(1).get_child(0)   # the button beside the sound bar
+
+## A finger comes down at `a`, moves to `b` in small steps and is lifted, as the phone reports it.
+static func _swipe(m: Node, a: Vector2, b: Vector2) -> void:
+	var to := m.get_viewport().get_screen_transform() as Transform2D
+	var down := InputEventScreenTouch.new()
+	down.position = to * a
+	down.pressed = true
+	Input.parse_input_event(down)
+	await _frame(m)
+	if a != b:
+		for k in 10:
+			var mv := InputEventScreenDrag.new()
+			mv.position = to * a.lerp(b, (k + 1) / 10.0)
+			mv.relative = to.basis_xform((b - a) / 10.0)
+			Input.parse_input_event(mv)
+			await _frame(m)
+	var up := InputEventScreenTouch.new()
+	up.position = to * b
+	Input.parse_input_event(up)
+	await _frame(m)
+
+static func _wheel(m: Node, at: Vector2) -> void:
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		ev.pressed = down
+		ev.position = (m.get_viewport().get_screen_transform() as Transform2D) * at
+		ev.global_position = ev.position
+		Input.parse_input_event(ev)
+	for k in 3:
+		await _frame(m)
+
+
+## A picture in the middle of a check (which otherwise runs undrawn).
+static func _shoot(m: Node, name_: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	await _snap(m, name_, 3)
+	RenderingServer.render_loop_enabled = false
+
+## --check=view: walking as a villager — the view comes down and nearer without a jump and goes back when the walk is over,
+## nothing turns as one steers, the stick and a tap mean on the screen what they seem to, a talk brings both faces nearer,
+## the zoom is the player's and is kept, and away from a walk the camera is what it always was. Best with --demo=city.
+## With a real screen and --shot it takes pictures of a walk in town, in the fields, by the water, afloat, in the woods and
+## at night (--old=1: the same places in the watching view, to compare).
+static func check_view(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var rig: CamRig = m.rig
+	var v := w.view
+	var bad := PackedStringArray()
+	var draw: bool = DisplayServer.get_name() != "headless" and m.arg("shot") != ""
+	Anim.ready()
+	g.sky.t = 0.22
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	if not draw:
+		m.get_window().size = Vector2i(390, 844)   # a phone held upright
+	for n in 6:
+		await _frame(m)
+	var s := rig.vp_size()
+	print("VIEW a screen of ", s)
+	var tall := maxf(1.0, s.y / s.x)
+	# what the camera has always done, to be held against it
+	var old_dir := func(z: float) -> Vector3:
+		return Vector3(CamRig.DIR.x, lerpf(CamRig.DIR.y, CamRig.LOW_Y, smoothstep(CamRig.FAR, CamRig.CLOSE, z)), CamRig.DIR.z).normalized()
+	var as_ever := func(what: String) -> void:
+		var z := rig.zoom
+		var look := rig.target + Vector3(0, 0.28 * smoothstep(CamRig.FAR, CamRig.CLOSE, z), 0)
+		rig.refresh()
+		if absf(rig.cam.size - z * tall) > 0.0001 or rig.dir().distance_to(old_dir.call(z)) > 0.00001 or rig.cam.position.distance_to(look + old_dir.call(z) * 90.0) > 0.0005:
+			bad.append("%s, zoom %.1f: the view is not what it was (size %.3f for %.3f, walk %.2f, tight %.2f, aim %s)" % [what, z, rig.cam.size, z * tall, rig.walk, rig.tight, str(rig.aim)])
+	for z: float in [CamRig.ZOOM_MIN, 3.6, 6.0, 11.0, 30.0]:
+		rig.zoom = z
+		as_ever.call("watching the kampung")
+	# ---- somebody to walk as, out in the open ----
+	var u: Agents.Unit = null
+	for f in a.folk:
+		if w.can_walk(f) and f.age == 1 and f.node.visible:
+			u = f
+			break
+	if u == null:
+		print("bad: nobody to walk as")
+		return
+	var n_ := Terrain.N
+	var free := PackedByteArray()   # the tiles one can stand on
+	free.resize(n_ * n_)
+	for k in n_ * n_:
+		@warning_ignore("integer_division")
+		free[k] = 1 if k % n_ > 0 and k / n_ > 0 and w.stand(Vector2(k % n_ + 0.5, k / n_ + 0.5), 0.0) > -0.5 else 0
+	var around := func(c: Vector2i, r: int) -> Array:   # [buildings, trees, tiles one can stand on] round a tile
+		var bl := {}
+		var trees := 0
+		var ok := 0
+		for j in range(c.y - r, c.y + r + 1):
+			for i in range(c.x - r, c.x + r + 1):
+				var b: Game.Bld = g.occ.get(Vector2i(i, j))
+				if b != null and b.id != "jalan" and b.id != "sawah":
+					bl[b] = true
+				if g.terrain.tufts.has(j * n_ + i) and not g.occ.has(Vector2i(i, j)) and not g.terrain.is_cleared(i, j):
+					trees += 1
+				ok += free[j * n_ + i]
+		return [bl.size(), trees, ok]
+	var town := Vector2i(-1, -1)
+	var field := Vector2i(-1, -1)
+	var woods := Vector2i(-1, -1)
+	var best := [-1.0, -1.0, -1.0]
+	for j in range(4, n_ - 4):
+		for i in range(4, n_ - 4):
+			var c := Vector2i(i, j)
+			if free[j * n_ + i] == 0 or (g.occ.has(c) and (g.occ[c] as Game.Bld).id != "jalan"):
+				continue
+			var r: Array = around.call(c, 2)
+			if float(r[0]) > best[0]:
+				best[0] = float(r[0])
+				town = c
+			if int(r[0]) == 0 and int(r[2]) >= 20 and float(r[2]) - float(r[1]) > best[1]:
+				best[1] = float(r[2]) - float(r[1])
+				field = c
+			if int(r[0]) == 0 and int(r[2]) >= 9 and float(r[1]) > best[2]:
+				best[2] = float(r[1])
+				woods = c
+	print("VIEW town at %s (%d buildings round it), open ground at %s, woods at %s (%d tiles of trees)" % [str(town), int(best[0]), str(field), str(woods), int(best[2])])
+	if town.x < 0 or field.x < 0:
+		print("bad: no town or no open ground here")
+		return
+	var wait := func(secs: float, watch := false) -> Array:   # [the fastest the picture grew or shrank (per second), the fastest the view travelled (tiles a second), how far it turned]
+		var t := 0.0
+		var out := [0.0, 0.0, 0.0]
+		var size := rig.cam.size
+		var look := rig.target + rig.aim
+		var yaw := atan2(rig.cam.global_transform.basis.z.x, rig.cam.global_transform.basis.z.z)
+		var span := 0.0
+		if draw:   # (drawn in software a frame takes seconds: the glides are run through undrawn)
+			for k in int(secs / 0.1):
+				v.frame(0.1)
+				w._duck(0.1)
+				rig.target = Vector3(u.pos.x, 0, u.pos.y)
+			for k in 4:
+				await _frame(m)
+			return out
+		while t < secs:
+			var dt: float = await _frame(m)
+			t += dt
+			span += dt
+			if watch and span >= 0.1:   # (over a tenth of a second: single frames are not timed evenly)
+				out[0] = maxf(out[0], absf(log(rig.cam.size / size)) / span)
+				out[1] = maxf(out[1], (rig.target + rig.aim).distance_to(look) / span)
+				size = rig.cam.size
+				look = rig.target + rig.aim
+				span = 0.0
+			out[2] = maxf(out[2], absf(angle_difference(yaw, atan2(rig.cam.global_transform.basis.z.x, rig.cam.global_transform.basis.z.z))))
+		return out
+	var put := func(q: Vector2) -> void:
+		u.pos = q
+		u.lift = 0.0
+		u.vel = 0.0
+		a._place(u)
+		rig.target = Vector3(q.x, 0, q.y)
+	var here := Vector2(field.x + 0.5, field.y + 0.5)
+	if draw:   # pictures only: checking is for the build, without a screen
+		v.off = m.arg("old") != ""
+		var bt := w.boat
+		var spots: Array = [["town", Vector2(town.x + 0.5, town.y + 0.5), 0.22], ["field", here, 0.22], ["woods", Vector2(woods.x + 0.5, woods.y + 0.5), 0.3],
+			["night", Vector2(town.x + 0.5, town.y + 0.5), 0.78], ["water", bt.bank(bt.pos) if bt.pos != Vector2.INF else here, 0.22]]
+		w.open(u)
+		w.walk()
+		for e: Array in spots:
+			if (e[1] as Vector2).x < 0.0 or (m.arg("spots") != "" and not (e[0] in m.arg("spots").split(","))):
+				continue
+			g.sky.t = e[2]
+			put.call(e[1])
+			rig.zoom = Walk.CLOSE
+			await wait.call(2.4)
+			await _shoot(m, e[0])
+			if e[0] == "field":
+				for f in a.folk:
+					if f != u and f.node.visible and Walk.speaks(f) and f.director == null and f.age == 1:
+						a.take(f)
+						f.pos = here + Vector2(0.55, -0.25)
+						f.lift = 0.0
+						f.gr = 1.0
+						a._place(f)
+						w.meet.open_talk(f)
+						await wait.call(2.6)
+						await _shoot(m, "talk")
+						w.meet.shut()
+						break
+			if e[0] == "water" and bt.pos != Vector2.INF:
+				w._acts_key = "-"
+				await wait.call(0.3)
+				w._do("boat")
+				for k in 16:   # (the step aboard wants the people's own clock)
+					await _frame(m)
+				await wait.call(3.0)
+				await _shoot(m, "boat")
+				bt.toggle_sail()
+				w.auto = Vector2(0.3, 1.0)
+				for k in 12:
+					await _frame(m)
+				w.auto = Vector2.INF
+				await wait.call(3.5)
+				await _shoot(m, "sail")
+		w.close()
+		print("VIEW pictures taken")
+		return
+	w.open(u)
+	w.follow()
+	put.call(here)
+	rig.zoom = Walk.CLOSE
+	await wait.call(1.5)
+	put.call(here)
+	await wait.call(0.5)
+	as_ever.call("following somebody")
+	var size0 := rig.cam.size
+	var pitch0 := rig.cam.rotation.x
+	var tall_on := func() -> float:   # how much of the screen's height the walker takes up
+		var p := u.node.position
+		return (rig.screen_of(p).y - rig.screen_of(p + Vector3(0, 0.62, 0)).y) / s.y
+	var was := float(tall_on.call())
+	# ---- into the walk: down and in, gliding ----
+	v.off = true   # (first in hand and standing still, then the view)
+	w.walk()
+	put.call(here)
+	await wait.call(1.0)
+	as_ever.call("walking, with the walk's view held back")
+	v.off = m.arg("old") != ""
+	var first: Array = await wait.call(0.22, true)
+	var rest: Array = await wait.call(2.5, true)
+	var now := float(tall_on.call())
+	print("VIEW into the walk: the picture %.2f of what it was, the walker %.3f of the screen's height (%.3f before), view %.1f° lower; fastest %.2f /s, %.2f tiles/s, turned %.5f" % [
+		rig.cam.size / size0, now, was, rad_to_deg(rig.cam.rotation.x - pitch0), maxf(first[0], rest[0]), maxf(first[1], rest[1]), maxf(first[2], rest[2])])
+	if not v.off:
+		if v.k < 0.999 or rig.cam.size > size0 * 0.72:
+			bad.append("walking, the view is not nearer: %.2f of the watching view (k %.2f)" % [rig.cam.size / size0, v.k])
+		if now < 0.125 or now < was * 1.4:
+			bad.append("the walker takes up only %.3f of the screen's height (%.3f when watched)" % [now, was])
+		if rig.cam.rotation.x <= pitch0 + deg_to_rad(1.0):
+			bad.append("walking, the view is no lower")
+		if float(first[0]) > 0.5 or float(first[1]) > 0.6:
+			bad.append("the walk begins with a jump: %.2f /s, %.2f tiles/s in the first moment" % [first[0], first[1]])
+		if float(rest[0]) > 1.6 or float(rest[1]) > 1.6:
+			bad.append("the view hurries down: %.2f /s, %.2f tiles/s" % [rest[0], rest[1]])
+		if maxf(first[2], rest[2]) > 0.0001:
+			bad.append("the view turns on the way down")
+		var mid := rig.screen_of(u.node.position + Vector3(0, 0.3, 0))
+		if absf(mid.x - s.x * 0.5) > s.x * 0.04 or mid.y < s.y * 0.5 or mid.y > s.y * 0.66:
+			bad.append("the walker stands at %s of a screen of %s: not a little below the middle" % [str(mid), str(s)])
+		if w._see_r * 2.0 > 0.62 * rig.cam.size / tall or w._see_r < 0.4:
+			bad.append("the window through what stands in the way is %.2f tiles wide, the screen %.2f" % [w._see_r * 2.0, rig.cam.size / tall])
+	# ---- the stick: right is right, up is up, and nothing turns ----
+	var yaw0 := atan2(rig.cam.global_transform.basis.z.x, rig.cam.global_transform.basis.z.z)
+	for e: Array in [[Vector2(1, 0), "right"], [Vector2(0, -1), "up"], [Vector2(-1, 0), "left"], [Vector2(0, 1), "down"]]:
+		put.call(here)
+		await wait.call(0.3)
+		var from := u.pos
+		w.auto = e[0]
+		var moved: Array = await wait.call(1.2, true)
+		w.auto = Vector2.INF
+		var d3 := Vector3(u.pos.x - from.x, 0, u.pos.y - from.y)
+		var bs := rig.cam.global_transform.basis
+		var on_screen := Vector2(d3.dot(bs.x), -d3.dot(bs.y))
+		if d3.length() < 0.5 or on_screen.normalized().dot(e[0]) < 0.995:
+			bad.append("the stick %s moves the walker %s on the screen (%.2f tiles)" % [e[1], str(on_screen.normalized()), d3.length()])
+		if float(moved[2]) > 0.0001 or float(moved[0]) > 0.05:
+			bad.append("steering %s the view turns or pumps: %.5f, %.3f /s" % [e[1], moved[2], moved[0]])
+		var lag := rig.screen_of(u.node.position + Vector3(0, 0.3, 0))
+		if lag.x < s.x * 0.2 or lag.x > s.x * 0.8 or lag.y < s.y * 0.3 or lag.y > s.y * 0.8:
+			bad.append("walking %s the walker gets to %s of a screen of %s" % [e[1], str(lag), str(s)])
+	await wait.call(0.6)
+	if absf(angle_difference(yaw0, atan2(rig.cam.global_transform.basis.z.x, rig.cam.global_transform.basis.z.z))) > 0.0001:
+		bad.append("the view has turned")
+	# ---- a tap lands where it seems to ----
+	for f: Vector2 in [Vector2(0.5, 0.5), Vector2(0.2, 0.3), Vector2(0.85, 0.7), Vector2(0.4, 0.9)]:
+		var sp := f * s
+		var on_ground := rig.ground_at(sp)
+		var ray := rig.ray_at(sp)
+		var eng := rig.cam.unproject_position(on_ground)
+		if absf(on_ground.y) > 0.001 or rig.screen_of(on_ground).distance_to(sp) > 0.5 or eng.distance_to(sp) > 1.0 or rig.screen_of(ray[0] + ray[1] * 40.0).distance_to(sp) > 0.5:
+			bad.append("a tap at %s lands at %s (drawn at %s)" % [str(sp), str(rig.screen_of(on_ground)), str(eng)])
+	var head := rig.cam.unproject_position(u.node.position + Vector3(0, 0.5, 0))
+	if rig.screen_of(u.node.position + Vector3(0, 0.5, 0)).distance_to(head) > 1.0:
+		bad.append("the walker is drawn at %s and taken to be at %s" % [str(head), str(rig.screen_of(u.node.position + Vector3(0, 0.5, 0)))])
+	# ---- a talk: a little nearer, both faces in what the panel leaves free ----
+	put.call(here)
+	var other: Agents.Unit = null
+	for f in a.folk:
+		if f != u and f.node.visible and Walk.speaks(f) and f.director == null and f.age == 1:
+			other = f
+			break
+	if other != null:
+		a.take(other)
+		other.pos = here + Vector2(0.55, -0.25)
+		other.lift = 0.0
+		other.gr = 1.0   # they wait
+		a._place(other)
+		await wait.call(0.8)
+		var alone := rig.cam.size
+		w.meet.open_talk(other)
+		var talk: Array = await wait.call(2.4, true)
+		var top := w.card.position.y + w.card.size.y if s.x <= s.y * 1.2 else 0.0
+		var low := w.meet.box.position.y if s.x <= s.y * 1.2 else s.y
+		print("VIEW a talk: the picture %.2f of the walk's, faces at %s and %s between %.0f and %.0f" % [rig.cam.size / alone, str(rig.screen_of(u.node.position + Vector3(0, 0.5, 0))), str(rig.screen_of(other.node.position + Vector3(0, 0.5, 0))), top, low])
+		if not v.off:
+			if rig.cam.size > alone * 0.9:
+				bad.append("a talk does not bring the view nearer: %.2f" % (rig.cam.size / alone))
+			for f: Agents.Unit in [u, other]:
+				for h: float in [0.0, 0.6]:
+					var at := rig.screen_of(f.node.position + Vector3(0, h, 0))
+					if at.x < 12.0 or at.x > s.x - 12.0 or at.y < top or at.y > low:
+						bad.append("talking, %s (height %.1f) is at %s: not in the free part of the screen (%.0f..%.0f)" % ["the walker" if f == u else "the other", h, str(at), top, low])
+			if float(talk[0]) > 1.0 or float(talk[1]) > 2.0 or float(talk[2]) > 0.0001:
+				bad.append("the view hurries to a talk: %.2f /s, %.2f tiles/s, turned %.5f" % [talk[0], talk[1], talk[2]])
+		w.meet.shut()
+		await wait.call(2.4)
+		if absf(rig.cam.size - alone) > alone * 0.02 or v.look > 0.01:
+			bad.append("after the talk the view stays near: %.2f" % (rig.cam.size / alone))
+	# ---- for others: ease closer to a point, and back ----
+	var spot := Vector3(here.x + 1.2, 0, here.y - 1.2)
+	var alone2 := rig.cam.size
+	v.closer(spot)
+	var to: Array = await wait.call(2.6, true)
+	var seen := rig.screen_of(spot + Vector3(0, rig.lift(), 0))
+	if not v.off:
+		if rig.cam.size > alone2 * 0.9 or seen.distance_to(Vector2(s.x * 0.5, s.y * (0.5 + WalkCam.LOW))) > s.y * 0.03:
+			bad.append("closer(): the picture is %.2f of the walk's and the point at %s" % [rig.cam.size / alone2, str(seen)])
+		if float(to[0]) > 1.0 or float(to[1]) > 2.6 or float(to[2]) > 0.0001:
+			bad.append("closer() hurries: %.2f /s, %.2f tiles/s, turned %.5f" % [to[0], to[1], to[2]])
+	v.closer(spot, 0.0)
+	await wait.call(2.4)
+	if not v.off and (absf(rig.cam.size - alone2) > alone2 * 0.02 or rig.screen_of(spot + Vector3(0, rig.lift(), 0)).distance_to(Vector2(s.x * 0.5, s.y * (0.5 + WalkCam.LOW))) > s.y * 0.03):
+		bad.append("closer(point, 0) should only look there: %.2f, %s" % [rig.cam.size / alone2, str(rig.screen_of(spot))])
+	v.back()
+	await wait.call(2.6)
+	if absf(rig.cam.size - alone2) > alone2 * 0.02 or rig.screen_of(u.node.position).distance_to(Vector2(s.x * 0.5, s.y * 0.5)) > s.y * 0.2:
+		bad.append("back(): the view does not come home to the walker")
+	# ---- the zoom is the player's, within bounds, and kept ----
+	var pinch := func(f: float, times: int) -> void:
+		for k in times:
+			var ev := InputEventMagnifyGesture.new()
+			ev.factor = f
+			w._unhandled_input(ev)
+	pinch.call(0.6, 12)
+	await wait.call(0.3)
+	var out := rig.cam.size
+	if absf(rig.zoom - WalkCam.FAR) > 0.001 or (not v.off and absf(out - WalkCam.FAR * tall) > 0.01):
+		bad.append("pinched right out the zoom is %.2f and the picture %.2f (the watching view at %.1f: %.2f)" % [rig.zoom, out, WalkCam.FAR, WalkCam.FAR * tall])
+	var last := rig.cam.size
+	for k in 14:   # in again by degrees: nearer every time, never a step back
+		pinch.call(1.12, 1)
+		rig.refresh()
+		await _frame(m)
+		if rig.cam.size > last + 0.0001:
+			bad.append("pinching in, the picture grew wider at zoom %.2f" % rig.zoom)
+		last = rig.cam.size
+	pinch.call(1.5, 8)
+	if absf(rig.zoom - CamRig.ZOOM_MIN) > 0.001:
+		bad.append("pinched right in the zoom is %.2f" % rig.zoom)
+	pinch.call(1.0 / 1.25, 1)
+	var mine := rig.zoom
+	if absf(v.chosen - mine) > 0.001:
+		bad.append("the zoom chosen is %.2f, kept as %.2f" % [mine, v.chosen])
+	# ---- out of the walk: up and away again, gliding, to the view there always was ----
+	await wait.call(0.5)
+	w.leave()
+	u.gr = 4.0   # (stands a while)
+	var up1: Array = await wait.call(0.22, true)
+	var up2: Array = await wait.call(2.4, true)
+	print("VIEW out of the walk: fastest %.2f /s, %.2f tiles/s, turned %.5f; walk %.2f tight %.2f" % [maxf(up1[0], up2[0]), maxf(up1[1], up2[1]), maxf(up1[2], up2[2]), rig.walk, rig.tight])
+	if float(up1[0]) > 0.5 or float(up1[1]) > 0.6 or float(up2[0]) > 1.6 or float(up2[1]) > 1.6 or maxf(up1[2], up2[2]) > 0.0001:
+		bad.append("the walk ends with a jump: %.2f /s, %.2f tiles/s at first, then %.2f /s, %.2f tiles/s" % [up1[0], up1[1], up2[0], up2[1]])
+	if rig.walk != 0.0 or rig.tight != 1.0 or rig.aim != Vector3.ZERO:
+		bad.append("after the walk the view keeps something of it: walk %.3f, tight %.3f, aim %s" % [rig.walk, rig.tight, str(rig.aim)])
+	as_ever.call("after a walk")
+	if not v.off and absf(Prefs.walk_zoom - mine) > 0.001:
+		bad.append("the zoom chosen is not written down for next time: %.2f" % Prefs.walk_zoom)
+	rig.zoom = 7.0
+	w.walk()
+	a.take(u)
+	await wait.call(3.2)
+	if absf(rig.zoom - mine) > 0.08:
+		bad.append("walking again the zoom goes to %.2f, not to the %.2f chosen" % [rig.zoom, mine])
+	w.close()
+	await wait.call(2.0)
+	for z: float in [CamRig.ZOOM_MIN, 3.6, 11.0]:
+		rig.zoom = z
+		as_ever.call("with nobody in hand")
+	Prefs.walk_zoom = 0.0
+	for x in bad:
+		print("bad: ", x)
+	print("VIEW all well" if bad.is_empty() else "VIEW %d things wrong" % bad.size())
+
+## --check=front: whatever the player's own villager does can be seen. Every deed of every building that stands here (two of
+## each, turned as they are), come to from the camera's side and from the door; lending a hand; a line in the water; picking
+## something up. Measured: the angle between where they look and the way to the camera, that they stand where one can stand,
+## that they got there, and that their own building is not between them and us unless its window is open. --old=1: as it was.
+## With a real screen and --shot: pictures of a few deeds instead.
+static func check_front(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var rig: CamRig = m.rig
+	var bad := PackedStringArray()
+	var draw: bool = DisplayServer.get_name() != "headless" and m.arg("shot") != ""
+	Anim.ready()
+	Front.off = m.arg("old") != ""
+	w.view.off = Front.off
+	g.sky.t = 0.22
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	for n in 6:
+		await _frame(m)
+	var u: Agents.Unit = null
+	for f in a.folk:
+		if w.can_walk(f) and f.age == 1 and f.node.visible:
+			u = f
+			break
+	if u == null:
+		print("bad: nobody to walk as")
+		return
+	w.open(u)
+	w.walk()
+	var off_cam := func() -> float:   # degrees between where they look and the way to the camera
+		var yw := u.node.rotation.y
+		return rad_to_deg(absf(Front.CAM.angle_to(Vector2(sin(yw), cos(yw)))))
+	var put := func(q: Vector2, look: Vector2) -> void:
+		w._rise()
+		u.pos = q
+		u.lift = maxf(0.0, w.stand(q, 0.0))
+		u.vel = 0.0
+		u.gr = 0.0
+		u.node.rotation.y = a.yaw(look)
+		w._joy_v = Vector2.ZERO
+		a._place(u)
+	var run := func(secs: float) -> void:
+		for k in int(secs / 0.05):
+			w._drive(u, 0.05)
+			a._place(u)
+	# ---- the deeds ----
+	var per := {}
+	var done := 0
+	var behind := 0
+	var worst := 0.0
+	var moved := 0
+	var late := 0
+	var shots: Array = []
+	for b in g.blds:
+		if b.mesh == null or b.woe != "" or g.works.is_site(b) or int(per.get(b.id, 0)) >= 2:
+			continue
+		var l: Array = Deeds.of(b.id).filter(func(d: Dictionary) -> bool: return d.get("do", "") != "crew" and d.get("do", "") != "about" and d.get("do", "") != "serve")
+		if l.is_empty():
+			continue
+		var r := Rect2(b.i, b.j, b.w(), b.d())
+		var mid := Vector2(b.center().x, b.center().z)
+		var starts: Array = []
+		for q: Vector2 in [Vector2(r.end.x + 0.4, mid.y), Vector2(mid.x, r.end.y + 0.4), g.door(b)]:   # as one comes to it: from our side, or by the door
+			if w.stand(q, 0.0) > -0.5 and (starts.is_empty() or q == g.door(b)) and not (g.occ.get(a._tile(q)) != null and (g.occ[a._tile(q)] as Game.Bld).id != "jalan" and g.occ[a._tile(q)] != b):
+				starts.append(q)
+		if starts.is_empty():
+			continue
+		per[b.id] = int(per.get(b.id, 0)) + 1
+		for d: Dictionary in l:
+			for q: Vector2 in starts:
+				put.call(q, mid - q)
+				w._begin_deed(b, d, false)
+				var placed: bool = not w._deed_to.is_empty() and not d.has("spot")
+				var t := 0.0
+				while w.act == "deed" and (u.walking or w.act_t < 0.9) and t < 9.0:
+					run.call(0.05)
+					t += 0.05
+				if w.act != "deed":
+					continue   # (it could not be done here: no free place, nothing to serve)
+				done += 1
+				var ang := float(off_cam.call())
+				var most := 70.0
+				if d.get("anim", "") in Front.KEEP or (u.seat != "" and u.seat != "floor"):
+					most = 181.0   # these keep their way
+				elif u.seat == "floor":
+					most = 90.0
+				if most < 181.0:
+					worst = maxf(worst, ang)
+				if ang > most + 0.5:
+					behind += 1
+					if behind <= 6 or not Front.off:
+						bad.append("%s (turned %d), %s: seen at %.0f° from behind the %s" % [b.id, b.turn, d["id"], ang, "shoulder" if ang < 120.0 else "back"])
+				if u.seat == "" and not d.has("spot") and (w.stand(u.pos, u.lift) < -0.5 or Terrain.water_dist(u.pos.x, u.pos.y) < -0.05 and a.pier_at(u.pos) == null and not g.terrain.bridge.has(a._tile(u.pos)) and not g.occ.has(a._tile(u.pos))):
+					bad.append("%s, %s: done at %s, where nobody can stand" % [b.id, d["id"], str(u.pos)])
+				if placed:
+					moved += 1
+					if u.pos.distance_to(w._deed_to[0]) > 0.12:
+						late += 1
+						bad.append("%s, %s: did not get to its place at the front (%.2f short after %.1f s)" % [b.id, d["id"], u.pos.distance_to(w._deed_to[0]), t])
+					elif t > 4.0:
+						bad.append("%s, %s: %.1f s on the way to its place" % [b.id, d["id"], t])
+					if Walk._enter(r, u.pos, Front.CAM) >= 0.0:
+						bad.append("%s, %s: its own building stands between them and us" % [b.id, d["id"]])
+				if draw and shots.size() < 7 and q == starts[0] and not shots.any(func(e: Array) -> bool: return e[0] == b.id or e[1] == d["anim"]) and placed == not Front.off:
+					shots.append([b.id, d["anim"], b, d, q])
+	print("FRONT %d deeds done at %d buildings: %d seen from behind, the furthest turned away %.0f°; %d done at the front of the building (%d did not get there)" % [done, per.size(), behind, worst, moved, late])
+	if done < 60:
+		bad.append("only %d deeds could be tried" % done)
+	if draw:
+		if m.arg("old") != "":   # the same ones as in the pictures after
+			shots.clear()
+			for e: String in m.arg("which").split(",", false):
+				for b in g.blds:
+					if b.id == e.get_slice(":", 0):
+						for d: Dictionary in Deeds.of(b.id):
+							if d["id"] == e.get_slice(":", 1) and shots.all(func(x: Array) -> bool: return x[0] != b.id):
+								var mid := Vector2(b.center().x, b.center().z)
+								var q := Vector2(b.i + b.w() + 0.4, mid.y)
+								shots.append([b.id, d["anim"], b, d, q if w.stand(q, 0.0) > -0.5 else Vector2(mid.x, b.j + b.d() + 0.4)])
+		var names := PackedStringArray()
+		for e: Array in shots:
+			var b: Game.Bld = e[2]
+			names.append("%s:%s" % [b.id, e[3]["id"]])
+			put.call(e[4], Vector2(b.center().x, b.center().z) - e[4])
+			rig.target = Vector3(u.pos.x, 0, u.pos.y)
+			rig.zoom = Walk.CLOSE
+			w._begin_deed(b, e[3], false)
+			for k in 120:   # (drawn in software a frame takes seconds: gone through undrawn)
+				if w.act != "deed" or (not u.walking and w.act_t > 1.5):
+					break
+				run.call(0.05)
+			for k in 40:
+				w.view.frame(0.1)
+				w._duck(0.1)
+				rig.target = Vector3(u.pos.x, 0, u.pos.y)
+			for k in 4:
+				w.act_t = minf(w.act_t, 1.5)   # (it lasts until the picture is taken)
+				await _frame(m)
+			await _shoot(m, "deed_" + b.id)
+		print("FRONT pictures of ", ",".join(names))
+		return
+	# ---- lending a hand ----
+	var hands := 0
+	var hid := 0
+	for b in g.blds:
+		if not w.can_help(b, u) or int(per.get("w:" + b.id, 0)) >= 1:
+			continue
+		per["w:" + b.id] = 1
+		put.call(g.door(b), Vector2(b.center().x, b.center().z) - g.door(b))
+		if w._near_work() != b:
+			continue
+		w._do("work")
+		var seen := 0
+		var n := 0
+		var far := 0.0
+		for k in 400:   # twenty seconds of it
+			run.call(0.05)
+			if w.act != "work":
+				break
+			if not u.walking and u.beat != null and u.vel < 0.05 and (u.seat == "" or u.seat == "floor"):
+				n += 1
+				far = maxf(far, float(off_cam.call()))
+				seen += 1 if float(off_cam.call()) <= 95.0 else 0
+		if n > 20:
+			hands += 1
+			if seen < n * 0.8:   # (a moment to turn is allowed)
+				hid += 1
+				if hid <= 4 or not Front.off:
+					bad.append("lending a hand at the %s: seen from behind %d times in %d (up to %.0f°)" % [b.id, n - seen, n, far])
+	print("FRONT a hand lent at %d workplaces: at %d of them mostly seen from behind" % [hands, hid])
+	# ---- a line in the water, and something picked up ----
+	put.call(Vector2(1, 1), Vector2(1, 1))
+	var fished := 0
+	var bt := w.boat
+	var from := bt.bank(bt.pos) if bt.pos != Vector2.INF else Vector2.INF
+	if from != Vector2.INF:
+		for k in 8:
+			var way := Vector2.RIGHT.rotated(k * TAU / 8.0)
+			put.call(from, way)
+			w._way = way
+			w._do("cast")
+			if w.act != "fish":
+				continue
+			run.call(1.5)
+			fished += 1
+			if float(off_cam.call()) > 95.0:
+				bad.append("fishing towards %s: seen at %.0f°" % [str(way), off_cam.call()])
+	var picks := 0
+	for i in g.finds.spots.size():
+		var sp: Dictionary = g.finds.spots[i]
+		if sp.get("off", false) or g.finds.picked.has(i) or picks >= 6:
+			continue
+		var p: Vector2 = sp["p"]
+		for side: Vector2 in [Vector2(0.3, 0.3), Vector2(-0.3, 0.3)]:   # come to from our side: they would bend down with their back to us
+			if w.stand(p + side, 0.0) < -0.5:
+				continue
+			put.call(p + side, -side)
+			if g.finds.near(u.pos) != i:
+				continue
+			w._do("pick")
+			run.call(0.6)
+			if w.act != "pick":
+				continue
+			picks += 1
+			if float(off_cam.call()) > 70.5:
+				bad.append("picking up a %s: seen at %.0f°" % [sp["id"], off_cam.call()])
+			w._rise()
+			break
+	print("FRONT fished %d ways, picked up %d things" % [fished, picks])
+	if fished == 0 or picks == 0:
+		bad.append("no fishing or nothing to pick up could be tried")
+	w.close()
+	for x in bad:
+		print("bad: ", x)
+	print("FRONT all well" if bad.is_empty() else "FRONT %d things wrong" % bad.size())

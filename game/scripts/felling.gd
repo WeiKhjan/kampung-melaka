@@ -319,12 +319,12 @@ func _start_fall(tile: Vector2i, from: Vector2, job: Job, real: bool) -> void:
 	one.instance_count = 1
 	one.set_instance_transform(0, xf)
 	if mm.use_colors:
-		one.set_instance_color(0, mm.get_instance_color(e[1]))
+		one.set_instance_color(0, g.terrain._plants._batches[mm].colors[e[1]])
 	f.node = MultiMeshInstance3D.new()
 	f.node.multimesh = one
 	f.node.custom_aabb = AABB(Vector3(c.x - f.high - 1.0, xf.origin.y - 1.0, c.y - f.high - 1.0), Vector3(f.high * 2.0 + 2.0, f.high + 2.0, f.high * 2.0 + 2.0))
 	add_child(f.node)
-	mm.set_instance_transform(e[1], Transform3D(xf.basis.scaled(Vector3.ZERO), xf.origin))   # out of the forest while it falls
+	_put(e, Transform3D(xf.basis.scaled(Vector3.ZERO), xf.origin))   # out of the forest while it falls
 	if job != null:
 		var fc := _facing(job.u)
 		job.side = clampf(angle_difference(atan2(fc.x, fc.y), atan2(f.dir.x, f.dir.y)) / (PI * 0.5), -1.0, 1.0) if f.dir != Vector2.ZERO else 0.0
@@ -389,7 +389,7 @@ func _process(dt: float) -> void:
 			var lean := shiver_at(float(s[0]), float(s[2]))
 			var c: Vector2 = g.terrain.trunk(tile.x, tile.y)[0]
 			xf = _about(Vector3(c.x, xf.origin.y, c.y), Vector3(d.y, 0, -d.x), lean) * xf
-		(e[0] as MultiMesh).set_instance_transform(e[1], xf)
+		_put(e, xf)
 		if over:
 			_shake.erase(tile)
 	for f: Fall in falls.duplicate():
@@ -421,7 +421,7 @@ func _fall_on(f: Fall, dt: float) -> void:
 		_free_fall(f)
 		var key := f.tile.y * Terrain.N + f.tile.x
 		if g.terrain.is_tree(f.tile.x, f.tile.y) and not g.terrain._hidden.has(key) and not g.terrain._aside.has(f.e):
-			(f.e[0] as MultiMesh).set_instance_transform(f.e[1], xf)
+			_put(f.e, xf)
 		return
 	var mm := f.node.multimesh
 	if f.dir == Vector2.ZERO:   # no room: straight down, as it always went
@@ -480,7 +480,7 @@ func reset() -> void:
 	for tile: Vector2i in _shake:   # (a trunk caught in the middle of a shiver stands straight again)
 		var e := _tree(tile)
 		if not e.is_empty():
-			(e[0] as MultiMesh).set_instance_transform(e[1], e[2])
+			_put(e, e[2])
 	_shake.clear()
 	_off_t = -9.0
 
@@ -726,6 +726,11 @@ func begin(w: Walk, what: String) -> void:
 	w.act = what
 	w.act_t = 0.0
 
+## A plant of the forest somewhere else or of another size. The plants are one batch a kind and only those in view have
+## a place in it (plant_batches.gd): the number in `tufts` is the plant's own, so the terrain's batches move it.
+func _put(e: Array, xf: Transform3D) -> void:
+	g.terrain._plants.move(e[0], e[1], xf)
+
 ## The undergrowth of a tile at this share of its size; its tree is left alone.
 func _tread(tile: Vector2i, k: float) -> void:
 	var tree := _tree(tile)
@@ -733,7 +738,7 @@ func _tread(tile: Vector2i, k: float) -> void:
 		if is_same(e, tree) or g.terrain._aside.has(e):
 			continue
 		var xf: Transform3D = e[2]
-		(e[0] as MultiMesh).set_instance_transform(e[1], Transform3D(xf.basis.scaled(Vector3(k, k, k)), xf.origin))
+		_put(e, Transform3D(xf.basis.scaled(Vector3(k, k, k)), xf.origin))
 
 ## The round, step by step, while the villager is in the player's hand (Walk._acting). The walk to the trunk is over.
 func led(w: Walk, u: Agents.Unit, dt: float) -> void:

@@ -20,8 +20,6 @@ const CAVE := 7        # the floor of a cave: walked on, never built on
 const SEA_Z := N - 6.0 * K     # open sea south of this line
 const WATER_Y := -0.07
 const LAND := SEA_Z - 6.0 * K    # length of the open country from north to south: scales what grows along the rivers
-const REGION := 16.0       # side of the regions that heavy plants are split into, in tiles
-const SPLIT_OVER := 20000  # vertices in all copies together from which a plant counts as heavy
 const DEEP := 2.7          # tiles inside the forest from which the trees are thinned out
 const RES := 3          # ground vertices per tile
 const CHUNK := 8        # tiles per ground chunk (keeps the per-mesh light count low)
@@ -396,7 +394,9 @@ static func from_old(n: int, i: int, j: int) -> Vector2i:
 var tiles := PackedByteArray()
 var bridge := {}                      # Vector2i -> true (walkable water tiles)
 var ferry := {}                       # Vector2i -> 1 a water tile the boats ply (Game.Lanes), 2 one under a landing's pier
-var tufts := {}                       # tile index -> Array of [MultiMesh, instance index, transform]
+var tufts := {}                       # tile index -> Array of [MultiMesh, stable plant index, transform]
+var sun: DirectionalLight3D
+var _plants := preload("res://scripts/plant_batches.gd").new()
 var water_mat: ShaderMaterial        # the river, the ponds and the sea (Glimmer gives it the lights of the night)
 var _noise := FastNoiseLite.new()
 var soft_tex: GradientTexture2D
@@ -916,6 +916,7 @@ func _ready() -> void:
 		_build_cliff()
 	_build_bridges()
 	_build_plants()
+	RenderingServer.frame_pre_draw.connect(_cull_plants)
 	_index_plants()   # stand
 	match site_id:
 		0: _build_landmarks()
@@ -1735,6 +1736,11 @@ func open_woods(want: Dictionary) -> void:
 			_woods[mm][2] = want.has(mm)
 			_dress(mm)
 
+# After the camera and sun have both moved, including a jump to another villager.
+func _cull_plants() -> void:
+	if is_inside_tree():
+		_plants.update(get_viewport().get_camera_3d(), sun, SLAB_Y - 0.6)
+
 func _build_plants() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20
@@ -1981,7 +1987,6 @@ func _build_plants() -> void:
 			for e: Array in l:
 				xs.append(e[0])
 				tints.append(e[1])
-			# plants that are heavy in sum are split by region, so that a close view does not draw the whole forest
 			var mesh := b.build()
 			var far_mesh: ArrayMesh = null
 			if heavy_kind(kname):   # same placement, simpler leaves and petals
@@ -1993,31 +1998,19 @@ func _build_plants() -> void:
 				Props.lean = 1
 				rng.state = after
 				far_mesh = fb.build()
-			var split := {}   # region -> indices into the list
-			var verts := 0
-			for q in mesh.get_surface_count():
-				verts += mesh.surface_get_array_len(q)
-			var heavy := l.size() * verts > SPLIT_OVER
-			for k in l.size():
-				var o: Vector3 = (xs[k] as Transform3D).origin
-				var cell := int(o.z / REGION) * N + int(o.x / REGION) if heavy else 0
-				if not split.has(cell):
-					split[cell] = PackedInt32Array()
-				split[cell].append(k)
-			for cell: int in split:
-				var pick: PackedInt32Array = split[cell]
-				var mi := _multi(mesh, Array(pick).map(func(k: int) -> Transform3D: return xs[k]), KINDS[kname][1], Array(pick).map(func(k: int) -> Color: return tints[k]))
-				var mm := mi.multimesh
-				if kname in LITTER:
-					_litter.append(mi)
-				_woods[mm] = [mesh, far_mesh, false]
-				_names[mm] = kname
-				# every plant is remembered by the tile it stands on, so that building and felling can clear it
-				for q in pick.size():
-					var key: int = l[pick[q]][2]
-					if not tufts.has(key):
-						tufts[key] = []
-					(tufts[key] as Array).append([mm, q, xs[pick[q]]])
+			var mi := _multi(mesh, xs, KINDS[kname][1], tints)
+			var mm := mi.multimesh
+			_plants.add(mm, far_mesh, xs, tints)
+			if kname in LITTER:
+				_litter.append(mi)
+			_woods[mm] = [mesh, far_mesh, false]
+			_names[mm] = kname
+			# The tile keeps a stable index even as the visible part of the batch changes.
+			for q in l.size():
+				var key: int = l[q][2]
+				if not tufts.has(key):
+					tufts[key] = []
+				(tufts[key] as Array).append([mm, q, xs[q]])
 	if not collars.is_empty():
 		var q := PlaneMesh.new()
 		q.size = Vector2(1.05, 1.05)
@@ -2904,7 +2897,7 @@ func _scale_plants(key: int, k: float) -> void:
 		var mm: MultiMesh = e[0]
 		var xf: Transform3D = e[2]
 		var s := 0.0 if _aside.has(e) else k   # stand
-		mm.set_instance_transform(e[1], xf if s == 1.0 else Transform3D(xf.basis.scaled(Vector3(s, s, s)), xf.origin))
+		_plants.move(mm, e[1], xf if s == 1.0 else Transform3D(xf.basis.scaled(Vector3(s, s, s)), xf.origin))
 	# Switch once during regrowth, keeping the map independent of the animation and LOD.
 	if look:
 		look.set_canopy(key, _canopy_height(key) if k >= 0.5 else 0.0)
@@ -2965,25 +2958,28 @@ func _index_plants() -> void:
 
 ## How a plant stands in the way of a body: [its middle, its reach from there, the reach at the height of the axe].
 static func _measure(m: Mesh, kind: String) -> Array:
-	var cut: Array = []
-	for h: float in [0.12, 0.22, 0.4]:
-		var pts := PackedVector2Array()
-		for q in m.get_surface_count():
-			if kind in TIMBER and m.surface_get_material(q) == MB.mat_leaf:
-				continue
-			var arr := m.surface_get_arrays(q)
-			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var ix := PackedInt32Array()
-			if arr[Mesh.ARRAY_INDEX] != null:
-				ix = arr[Mesh.ARRAY_INDEX]
-			for n in range(0, ix.size() if not ix.is_empty() else v.size(), 3):
-				for e in 3:
-					var a := v[ix[n + e]] if not ix.is_empty() else v[n + e]
-					var b := v[ix[n + (e + 1) % 3]] if not ix.is_empty() else v[n + (e + 1) % 3]
+	# Read the surface and walk its edges once for all three height cuts.
+	const HEIGHTS := [0.12, 0.22, 0.4]
+	var cut := [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	for q in m.get_surface_count():
+		if kind in TIMBER and m.surface_get_material(q) == MB.mat_leaf:
+			continue
+		var arr := m.surface_get_arrays(q)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ix := PackedInt32Array()
+		if arr[Mesh.ARRAY_INDEX] != null:
+			ix = arr[Mesh.ARRAY_INDEX]
+		for n in range(0, ix.size() if not ix.is_empty() else v.size(), 3):
+			for e in 3:
+				var a := v[ix[n + e]] if not ix.is_empty() else v[n + e]
+				var b := v[ix[n + (e + 1) % 3]] if not ix.is_empty() else v[n + (e + 1) % 3]
+				if minf(a.y, b.y) >= HEIGHTS[-1] or maxf(a.y, b.y) < HEIGHTS[0]:
+					continue
+				for k in HEIGHTS.size():
+					var h: float = HEIGHTS[k]
 					if (a.y < h) != (b.y < h):
 						var p := a.lerp(b, (h - a.y) / (b.y - a.y))
-						pts.append(Vector2(p.x, p.z))
-		cut.append(pts)
+						cut[k].append(Vector2(p.x, p.z))
 	var mid := Vector2.ZERO
 	var at: PackedVector2Array = cut[1] if not (cut[1] as PackedVector2Array).is_empty() else cut[0]
 	for p in at:
@@ -3274,7 +3270,7 @@ func _pick_out(name: String, list: Array, wash: Color, line: Color, ref: int, or
 			var src: MultiMesh = e[0]
 			if not by.has(src):
 				by[src] = []
-			(by[src] as Array).append(src.get_instance_transform(e[1]))
+			(by[src] as Array).append(_plants.plant_transform(src, e[1]))
 	# Every side of the line draws the plants once more (some 600 triangles a tile): a wide stretch of marked
 	# jungle, and a weak machine, get the line from four sides instead of six.
 	var sides := 4 if Prefs.low or list.size() > 60 else RIM_SIDES

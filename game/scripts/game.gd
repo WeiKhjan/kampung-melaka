@@ -15,6 +15,8 @@ signal dying(u: Agents.Unit)   # somebody is about to be taken out of the kampun
 signal passed(rec: Dictionary, led: bool, told: bool)   # ...and has died: their life as it stood, whether the player walked as them, whether it is to be told
 signal run_over              # the short run has ended, won or lost (Cabaran)
 signal finished(b: Bld)   # a building, or its next level, has just been completed by the villagers  # site
+signal stirred(b: Bld)    # something new stands there: placed, raised, moved or mended (Feel gives it a little bounce)
+signal gathered(at: Vector3, goods: Dictionary, from: Variant)   # the player has gathered these with their own hands; from: a Bld, a Node3D or null (Feel)
 
 const SAVE_PATH := SaveFile.PATH
 static var SAVE_OFF := false
@@ -61,7 +63,6 @@ class Bld:
 	var rice: MultiMeshInstance3D
 	var fruit: MultiMeshInstance3D   # chilli farm, spice garden: what hangs on the bushes (D.FRUIT)
 	var rice_stage := -1
-	var pop_t := 1.0
 	var cd := 0.0
 	var boost := 0.0
 	var woe := ""             # what has befallen it: "" | flood | fire | scorch | mend (Hazard); nothing is made meanwhile
@@ -105,6 +106,7 @@ var walk_mul: float:          # how much faster than usual people walk (a short 
 var _walk_mul: float = Cabaran.RULES["walk"]
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
+var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
 var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
 var next_uid := 1
@@ -232,6 +234,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	add_child(agents)
 	story = Story.new(self)
 	hayat = Hayat.new(self)
+	kisah = Kisah.new(self)
 	finds = Finds.new(self)
 	felling = Felling.new(self)
 	add_child(felling)
@@ -292,6 +295,7 @@ func new_game() -> void:
 		peace = false
 	story.begin()
 	hayat.clear()
+	kisah.clear()
 	finds.clear()
 	loading = true
 	for id: String in ["istana", "rumah"]:
@@ -495,7 +499,7 @@ func _stand(b: Bld, free: bool) -> Bld:
 	_make_node(b)
 	if not loading:
 		_rejoin(b)
-		b.pop_t = 0.0
+		stirred.emit(b)
 		_fill_jar(b)   # tavern
 		# a new work site takes idle villagers straight away; the player can change it afterwards
 		b.workers = mini(D.slots(id, b.lvl), free_pop)
@@ -911,7 +915,7 @@ func _raise(b: Bld) -> void:
 	if full and free_pop > 0:
 		b.workers += 1   # a fully staffed site fills its new place if someone is idle
 	_make_node(b)
-	b.pop_t = 0.0
+	stirred.emit(b)
 	stats["upgrades"] = int(stats["upgrades"]) + 1
 	toast.emit(L.t("upgraded", [L.t("b_" + b.id), b.lvl]), 0)
 	recompute()
@@ -931,7 +935,7 @@ func upgrade_roads(lvl: int) -> int:
 		pay(D.cost(b.id, b.lvl))
 		b.lvl += 1
 		_make_node(b)
-		b.pop_t = 0.0
+		stirred.emit(b)
 		n += 1
 	if n > 0:
 		stats["upgrades"] = int(stats["upgrades"]) + 1
@@ -977,7 +981,7 @@ func move(b: Bld, i: int, j: int, turn := -1) -> bool:
 	_seat(b)
 	_make_node(b)
 	_rejoin(b)
-	b.pop_t = 0.0
+	stirred.emit(b)
 	b.tree = Vector2i(-1, -1)
 	recompute()
 	works.moved(b)   # site
@@ -2277,6 +2281,8 @@ func claim_quest() -> void:
 		return
 	var rew: Dictionary = quest_def()[4]
 	var ist := find("istana")
+	if run == null:   # (in a short run it is paid by itself)
+		gathered.emit(ist.center() + Vector3(0, 1.4, 0), rew, ist)
 	for k: String in rew:
 		res[k] = float(res[k]) + float(rew[k])
 		floater.emit(ist.center() + Vector3(randf_range(-1, 1), 1.5, randf_range(-1, 1)), "+%d" % int(rew[k]), k)
@@ -2495,6 +2501,7 @@ func market_trade(from: String, to: String, n: float) -> int:
 	var b := market()
 	pay({from: n})
 	add(to, float(got), b.center() + Vector3(0, 1.0, 0.6))
+	gathered.emit(b.center() + Vector3(0, 1.0, 0.6), {to: got}, b)
 	stats["trades"] = int(stats["trades"]) + 1
 	changed.emit()
 	return got
@@ -2509,6 +2516,7 @@ func do_deal(k: int) -> bool:
 	var pel := find("pelabuhan")
 	for r: String in deal["get"]:
 		add(r, float(deal["get"][r]), pel.center() + Vector3(0, 1.2, 1.5))
+	gathered.emit(pel.center() + Vector3(0, 1.2, 1.5), deal["get"], pel)
 	deal["done"] = true
 	stats["trades"] = int(stats["trades"]) + 1
 	story.dealt()
@@ -2548,11 +2556,6 @@ func _step(dt: float) -> void:
 	# production
 	var rainy := 1.2 if sky.raining else 1.0
 	for b in blds:
-		if b.pop_t < 1.0:
-			b.pop_t = minf(1.0, b.pop_t + dt * 2.2)
-			var e := 1.0 - b.pop_t
-			var s := 1.0 + sin(b.pop_t * PI * 2.5) * 0.12 * e - 0.25 * e * e
-			b.node.scale = Vector3(s, 1.0 + (1.0 - s) * 0.5 if b.pop_t > 0.4 else s, s)
 		var def: Dictionary = D.B[b.id]
 		# work goes on only while workers are at their posts (not at night, not while they carry goods away)
 		# and stops when the site's own stock is full
@@ -2686,6 +2689,7 @@ func _step(dt: float) -> void:
 	_ship_tick(dt)
 	story.tick(dt)
 	hayat.tick(dt)
+	kisah.tick(dt)
 	finds.tick(dt)
 	_yard_t -= dt
 	if _yard_t <= 0.0:
@@ -2880,7 +2884,7 @@ func save_text() -> String:
 			off.append([blds[k].i, blds[k].j])
 	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
-		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
+		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(),  # fest
 		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
@@ -2987,6 +2991,7 @@ func _load_from(d: Dictionary) -> bool:
 	won = bool(d.get("won", false))
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
+	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
 	sky.t = float(d.get("t", 0.36))
 	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") and run == null else 0.0   # (a run's clock stands still while the player is away)

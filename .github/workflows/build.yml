@@ -107,21 +107,35 @@ jobs:
             grep -q "^RUN $c " run-$c.log
             grep -q "^RUN $c won" run-$c.log || echo "::warning::Cabaran: the auto-player lost $c ($(grep "^RUN $c " run-$c.log))"
           done
-      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, and the boat
+      # One check a line in the list; each has to end with its own "NAME all well". Four at a time, one for each core.
+      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, a tree felled in full by hand and by the woodcutters
         run: |
-          for c in deeds life fate finds yards sail fell; do
-            XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=$c --shot=$c.png --wait=2 > $c.log 2>&1 &
+          CHECKS="
+            deeds
+            life
+            fate
+            finds
+            yards
+            sail
+            feel
+            panels
+            flags
+            kisah
+            view
+            front
+            games
+            fell
+          "
+          one() { XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
+          export -f one
+          echo $CHECKS | xargs -n 1 -P 4 bash -c 'one $0'
+          ok=1
+          for c in $CHECKS; do
+            echo "--- $c"; tail -n 40 $c.log
+            if grep -HE 'SCRIPT ERROR|Parse Error|^bad:' $c.log; then ok=0; fi
+            grep -q "^${c^^} all well" $c.log || { echo "$c did not end well"; ok=0; }
           done
-          wait
-          tail -n 40 deeds.log life.log fate.log finds.log yards.log sail.log fell.log
-          if grep -E 'SCRIPT ERROR|Parse Error|^bad:' deeds.log life.log fate.log finds.log yards.log sail.log fell.log; then exit 1; fi
-          grep -q 'DEEDS all well' deeds.log
-          grep -q 'LIFE all well' life.log
-          grep -q 'FATE all well' fate.log
-          grep -q 'FINDS all well' finds.log
-          grep -q 'YARDS all well' yards.log
-          grep -q 'SAIL all well' sail.log
-          grep -q 'FELL all well' fell.log
+          test $ok = 1
       - name: Review pictures
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
