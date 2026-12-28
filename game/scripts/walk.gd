@@ -67,6 +67,7 @@ var meet: Meet               # the panel of a talk, or of what there is to do at
 var view: WalkCam            # the nearer, lower view of a walk; view.closer(point) and view.back() are there for others
 var _deed := {}              # what is being done (Deeds) ...
 var _deed_b: Game.Bld        # ...and where
+var _begun := false          # it is under way: they are at the place for it, and what it takes has been taken
 var _deed_to: Array = []     # the place for it: [where, height, facing, seat]
 var _crew: Agents.Unit       # the one of the building we are going over to, for a talk
 var _errand_here := false    # it is the errand's business, not a deed of the building
@@ -225,9 +226,11 @@ func leave() -> void:
 		u.pause = 0.0
 		u.vel = 0.0
 	elif boat.on or (u != null and mode == "walk"):   # (called away: Agents._held has let go of them already)
+		_put_away()
 		boat.quit(u)
 	_joy = -1
 	_joy_v = Vector2.ZERO
+	_fingers.clear()   # (they are lifted when nobody is listening: the next walk would wait for them)
 	g.finds.show(false)
 	if mode == "walk":
 		mode = "follow"
@@ -257,6 +260,15 @@ func _put_away() -> void:
 	_errand_here = false
 	_job = null
 	_seat = []
+	_pick = -1
+	if act == "fish":
+		g.finds.stop()
+		_cue = Vector3.ZERO
+		if who != null and is_instance_valid(who.node):
+			Chars.set_cue(who.node, _cue)
+	if _cat != null:
+		_cat.held = false
+		_cat = null
 	act = ""
 	act_t = 0.0
 	_acts_key = "-"
@@ -1117,6 +1129,7 @@ func _begin_deed(b: Game.Bld, d: Dictionary, errand: bool) -> void:
 	meet.shut()
 	_deed = d
 	_deed_b = b
+	_begun = false
 	_errand_here = errand
 	_deed_to = _deed_place(u, b, d)
 	if _deed_to.is_empty():   # at its front, where it can be seen
@@ -1189,7 +1202,8 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 			g.hayat.did(u, "greet", c)
 			meet.open_talk(c)
 		return
-	if act_t <= dt * 1.5:   # it begins
+	if not _begun:   # it begins (once: the clock stands still while the game is paused)
+		_begun = true
 		if _deed.get("do", "") == "serve":
 			var got := g.serve(u.visit, u.comm, u.node.position + Vector3(0, 1, 0)) if u.visit != null else ""
 			if got == "":
