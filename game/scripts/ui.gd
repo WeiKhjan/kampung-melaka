@@ -2607,6 +2607,12 @@ func _order_chip() -> void:
 ## Who asks, for what (have / wanted), and what they pay.
 func open_orders() -> void:
 	_open("orders", L.t("orders"), "order")
+	var shown := g.orders.open.duplicate()   # one has run out, or another has come, while this is read: made again
+	updaters.append(func() -> void:
+		if g.orders.open != shown:
+			(func() -> void:
+				if sheet_kind == "orders":
+					open_orders()).call_deferred())
 	if g.orders.open.is_empty():
 		sheet_body.add_child(lbl(L.t("no_orders"), F_M, TEAK, true))
 	for o: Dictionary in g.orders.open:
