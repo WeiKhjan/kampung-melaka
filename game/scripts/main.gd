@@ -191,6 +191,8 @@ func _ready() -> void:
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("stock") != "":   # review: --stock=<pieces>: that many batches lying at every maker
 		ReviewStock.pose(self, arg("stock"))
+	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
+		ReviewPaddy.pose(self, arg("paddy"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
 		ReviewCarry.pose(self, arg("carry"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
@@ -359,6 +361,10 @@ func _ready() -> void:
 			await Review.check_wounded(self)
 			get_tree().quit()
 			return
+		if arg("wayang") != "":   # review: --wayang=near / usual with --shot=: a film strip of the shadow play
+			await ReviewWayang.strip(self, arg("wayang"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("check") == "wayang":
 			await Review.check_wayang(self)
 			get_tree().quit()
@@ -463,6 +469,10 @@ func _ready() -> void:
 			await Review.check_flags(self)
 			get_tree().quit()
 			return
+		if arg("check") == "paddy":
+			await ReviewPaddy.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "hallflag":
 			await ReviewHall.check(self)
 			get_tree().quit()
@@ -497,6 +507,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "notes":
 			await Review.check_notes(self)
+			get_tree().quit()
+			return
+		if arg("check") == "calendar":
+			await ReviewCalendar.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "year":

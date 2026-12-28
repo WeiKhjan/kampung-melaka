@@ -1208,6 +1208,8 @@ func step_back() -> bool:
 		rui.modal_back()
 	elif pop_kind != "":
 		close_pop()
+	elif sheet.visible and sheet_kind == "fest_card":   # a day of the calendar: back to the calendar
+		fui.open_year(true)
 	elif sheet.visible or not placing.is_empty():
 		cancel_place()
 		close_sheet()
@@ -1271,6 +1273,7 @@ func _back_up(kind: String, b: Game.Bld, had_title: bool, was_pick: bool, was_ca
 		"board_entry": open_board_entry(_entry[0], _entry[1])
 		"feast": fui.open_feast()
 		"year": fui.open_year()
+		"fest_card": FestCard.open(fui, FestCard.shown, FestCard.shown_comm)
 		"memorial": book.open_memorial(BookUI.gone_rec)
 		"build": open_build()
 		"heroes": open_heroes()

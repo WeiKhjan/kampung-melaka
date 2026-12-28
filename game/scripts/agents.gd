@@ -342,6 +342,11 @@ func _floor(u: Unit) -> float:   # stand
 		u.fl_till = clock + LOOK_AGAIN
 	return u.fl
 
+## The boards of the shadow-play stage under somebody who walks there (0 anywhere else).
+func _boards(u: Unit) -> float:
+	var b: Game.Bld = g.occ.get(_tile(u.pos))
+	return ModelsPlay.wayang_floor(_local(b, u.pos)) if b != null and b.id == "wayang" else 0.0
+
 func _floor_now(u: Unit) -> float:   # stand
 	var t := _tile(u.pos)
 	var b: Game.Bld = g.occ.get(t)
@@ -374,6 +379,13 @@ func indoors(b: Game.Bld, from: Vector2, to: Vector2) -> PackedVector2Array:   #
 		var gr := Solid.of(b)
 		if gr.ready:
 			for q in Solid.way(gr, _local(b, from), _local(b, to)):
+				out.append(_world(b, q.x, q.y))
+		elif b.id == "wayang" and (_local(b, from).y > ModelsPlay.WAYANG_SCREEN_Z) != (_local(b, to).y > ModelsPlay.WAYANG_SCREEN_Z):
+			# its floors are not mapped yet (new, raised, loaded): round by the step at the side, never through the cloth
+			var way: Array = [Vector2(2.84, 1.3), Vector2(2.8, 0.6)]
+			if _local(b, from).y < ModelsPlay.WAYANG_SCREEN_Z:
+				way.reverse()
+			for q: Vector2 in way:
 				out.append(_world(b, q.x, q.y))
 	out.append(to)
 	return out
@@ -1454,6 +1466,8 @@ func _animate(u: Unit, dt: float) -> void:
 			_shrink(u, 1.0)   # called away in the doorway
 		if u.state == "enter" or u.state == "exit":
 			up = u.lift   # (the steps and the verandah of a house are not on the map of floors villagers walk)
+		if u.perch_y > 0.0:
+			up = maxf(up, _boards(u))   # on the way to a place behind the screen of the shadow play, or away from it
 		if u.sl != up:
 			u.sl = move_toward(u.sl, up, dt * 1.6)
 		if not HEADLESS and u.node.visible and u.seen:   # nobody poses out of the picture
@@ -2177,6 +2191,8 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 	var q := u.beat
 	if q == null:
 		_routine(u, b, u.why)
+		return
+	if b.id == "sawah" and b.lvl >= 2 and Kerbau.drive(self, u, b, dt):   # behind the plough while the buffalo draws it
 		return
 	if u.walking:
 		u.anim = q.go
@@ -4079,6 +4095,9 @@ func _at_place(u: Unit, dt: float) -> void:
 		"shop": u.anim = ["point", "haggle", "talk", "haggle"][beat % 4]
 		"browse": u.anim = ["idle", "talk", "look_up", "laugh", "listen"][beat % 5]
 		"shore": u.anim = ["idle", "look_up", chat, "idle", "wave", chat][beat % 6]
+		"show" when WayangShow.live != null and WayangShow.live.b == b and WayangShow.live.state != "off":   # they follow the play
+			var md := WayangShow.live.mood()
+			u.anim = md if md != "" and (md == "clap" or (u.place + u.variant) % 4 != 0) else "sit_floor"
 		"show": u.anim = ["sit_floor", "sit_floor", "laugh", "sit_floor", "clap", "sit_floor", "point", "sit_floor"][(beat + int(u.at / 30.0)) % 8] if b.manned > 0 else chat
 		"angle": u.anim = "fish" if beat % 5 != 4 else "wipe_brow"
 		"sport": pass   # sports: the game leads them (Sports)

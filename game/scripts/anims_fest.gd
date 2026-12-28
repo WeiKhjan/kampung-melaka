@@ -1758,6 +1758,14 @@ static func _dalang(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> 
 	var u := _uni(r, t, 12.0) * 12.0
 	_sit(p, r, Anim.CROSSED)
 	_face_front(p)
+	if Engine.get_process_frames() - WayangShow.cue_frame < 30:   # at the stage: his hands are where the puppets are (WayangShow)
+		var cl := WayangShow.cue_l
+		var cr := WayangShow.cue_r
+		p[J.CHEST] += Vector3(-0.08 + 0.02 * sin(t * 2.6), 0.5 * WayangShow.cue_turn, 0.0)
+		p[J.HEAD] += Vector3(-0.14, -0.3 * WayangShow.cue_turn, 0.03 * sin(t * 2.6))
+		Anim.hand(p, L, cl if cl != Vector3.ZERO else Vector3(0.13, 0.14, 0.15), CHEST, 0.4)
+		Anim.hand(p, R, cr if cr != Vector3.ZERO else Vector3(-0.13, 0.14, 0.15), CHEST, 0.4)
+		return
 	var turn := sin(u * TAU / 6.0)                  # who is speaking: left, then right
 	var fight := Anim.hill(u, 8.6, 9.2, 10.8, 11.4)
 	var shake := sin(t * 17.0) * fight
