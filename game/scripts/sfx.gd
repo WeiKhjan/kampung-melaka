@@ -882,6 +882,15 @@ func set_scene(weights: Dictionary, fade := 1.5) -> void:
 	_scene_fade = maxf(0.05, fade)
 	_scan_t = 0.0
 
+## The surf rises and falls a little with the waves on the sand near the camera, where the place has any (the clock
+## of shaders/shore.gdshaderinc, as near as a script can tell it: the same pace and place, not the very same instant).
+func _wave_swell() -> float:
+	var w := float(Terrain.site().get("waves", 0.0))
+	if w <= 0.0 or not _has_rig:
+		return 1.0
+	var u := fposmod(Time.get_ticks_msec() / 6400.0 + 0.33 * sin(_focus.x * 0.13 + _focus.z * 0.05) + 0.27 * sin(_focus.z * 0.11 - _focus.x * 0.07 + 2.0), 1.0)
+	return 1.0 + w * (0.3 * smoothstep(0.3, 0.56, u) * smoothstep(0.95, 0.6, u) - 0.1)   # loudest as it breaks and runs up
+
 ## 1 at a thing, falling to 0 at `reach` tiles from it.
 func _near(dist: float, reach: float) -> float:
 	return smoothstep(reach, reach * 0.2, dist)
@@ -1001,7 +1010,7 @@ func _scan() -> void:
 	_targets["amb_day"] = dayw * (1.0 - 0.6 * dawn) * 0.8 * dry * (1.0 - 0.5 * maxf(maxf(sea, swell), forest))   # the forest has birds of its own
 	_targets["amb_night"] = nightw * (1.0 - 0.6 * rain) * (1.0 + 0.3 * trees)
 	_targets["amb_rain"] = rain
-	_targets["amb_sea"] = sea
+	_targets["amb_sea"] = sea * _wave_swell()
 	_targets["amb_swell"] = swell
 	_targets["amb_river"] = river
 	_targets["amb_stream"] = stream

@@ -151,13 +151,23 @@ func _scene(hour_: float, fest: String, event: String) -> void:
 	f.events.forced = ""
 
 func _tap_note() -> void:
+	# notes come one at a time (Notes): the one just sent waits its turn, here with nothing else before it but what shows
+	var nt := ui.notes
+	var want: Notes.Note = null
+	for n: Notes.Note in nt.waiting + [nt.cur]:
+		if n != null and n.where.is_valid() and (want == null or n.born >= want.born):
+			want = n
+	nt.waiting = nt.waiting.filter(func(n: Notes.Note) -> bool: return n == want)
+	var till := Time.get_ticks_msec() + 15000
+	while want != null and nt.cur != want and Time.get_ticks_msec() < till:
+		await m.get_tree().process_frame
 	await m.get_tree().process_frame
 	await m.get_tree().process_frame
 	var note: Control = null
 	for c in ui.toasts.get_children():
 		if c.has_meta("tap") and not c.is_queued_for_deletion():
 			note = c
-	if note == null:
+	if note == null or nt.cur != want:
 		bad.append("no note to tap")
 		return
 	await Review._tap(m, note.get_global_rect().get_center())

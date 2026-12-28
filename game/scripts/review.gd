@@ -1667,14 +1667,14 @@ static func check_moments(m: Node) -> void:
 	await trip.call("a scene of a feast", true, func() -> void: g.fest.acts.append(act))
 	bad += int(astray[0])
 	g.fest.acts.erase(act)
-	var notes := ui.toasts.get_child_count()
-	g.spot.emit("check", 2, func() -> Vector3: return far)
-	await real.call(0.2)
+	g.spot.emit("check 2", 2, func() -> Vector3: return far)
 	var note: Control = null
-	for c in ui.toasts.get_children():   # the newest that can be tapped: another note may arrive in the same moment
-		if c.has_meta("tap"):
-			note = c
-	print("MOMENTS note: %d -> %d, can be tapped %s" % [notes, ui.toasts.get_child_count(), note != null and note.has_meta("tap")])
+	for k in 100:   # one at a time: its turn comes when those before it have gone
+		await real.call(0.2)
+		if ui.notes.cur != null and ui.notes.cur.text == "check 2":
+			note = ui.notes.pill
+			break
+	print("MOMENTS note: there %s, can be tapped %s" % [note != null, note != null and note.has_meta("tap")])
 	if note == null or not note.has_meta("tap"):
 		bad += 1
 	m.rig.target = home
@@ -8584,3 +8584,693 @@ static func check_front(m: Node) -> void:
 	for x in bad:
 		print("bad: ", x)
 	print("FRONT all well" if bad.is_empty() else "FRONT %d things wrong" % bad.size())
+
+# ---------- the loading screen ----------
+
+## Sits just under the loading screen and counts the taps that get past it (--check=loading).
+class LdProbe extends Node:
+	var got := 0
+	func _init() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+	func _process(_dt: float) -> void:
+		if get_index() != get_parent().get_child_count() - 1:
+			get_parent().move_child(self, -1)   # asked before the game is (the loading screen, when up, goes behind it again)
+	func _input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			got += 1
+
+static var _ld_bad := 0
+static var _ld_sent := 0
+static var _ld_text := ""   # the kampung as it would be saved, the moment it stood whole
+
+static func _ld_fail(what: String) -> void:
+	print("bad: ", what)
+	_ld_bad += 1
+
+static func _ld_tap(tree: SceneTree) -> void:
+	var at := tree.root.get_visible_rect().size * 0.5
+	for down: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = (tree.root.get_screen_transform() as Transform2D) * at
+		ev.global_position = ev.position
+		Input.parse_input_event(ev)
+	Input.flush_buffered_events()   # now, while what is on the screen is still what the finger saw
+	_ld_sent += 1
+
+## What a kampung is, as far as a save holds it: its buildings where they stand, its people, its name.
+static func _ld_print(g: Game) -> String:
+	var rows := PackedStringArray()
+	for b in g.blds:
+		rows.append("%s@%d,%d:%d" % [b.id, b.i, b.j, b.lvl])
+	rows.sort()
+	return "%s site %d %s | %s" % [g.kid, Terrain.site_id, g.story.name, ",".join(rows)]
+
+## Waits until the game stands again after `go` was called on it, tapping and pressing Back all the while, and looks
+## at what the loading screen did. Returns the game's main node as it is afterwards.
+##   screen: whether a loading screen is expected at all    old: the main node that is to be replaced by another
+static func _ld_through(tree: SceneTree, what: String, screen: bool, from := 0, old: Node = null) -> Node:
+	var probe: LdProbe = tree.root.get_node("LdProbe")
+	var got0 := probe.got
+	var eaten0 := Loading.eaten
+	var sent0 := _ld_sent
+	var saved := FileAccess.get_file_as_string(SaveFile.at(SaveFile.PATH))
+	var t0 := Time.get_ticks_msec()
+	if screen and not (Loading.up() and Loading.busy):
+		_ld_fail("%s: the work was begun without the loading screen" % what)
+	var n := 0
+	var half := 0
+	_ld_text = ""
+	while n < 20000:
+		await tree.process_frame
+		n += 1
+		var m := tree.current_scene
+		if _ld_text == "" and not Loading.busy and m != null and m.get("feel") != null and m.get("ui") != null and (m.ui as UI).root != null and (old == null or not is_instance_valid(old) or m != old):
+			_ld_text = (m.game as Game).save_text()
+		if Loading.up():
+			if n % 4 == 1:
+				_ld_tap(tree)
+			if Loading.busy and m != null and m.get("game") != null:
+				# Back, and the app sent to the background, in the middle of it: nothing is written, nothing stops
+				m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+				m.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+				if (m.game as Game).save_game() != "":
+					_ld_fail("%s: a kampung half put together was saved" % what)
+				half += 1
+		elif m != null and m.get("feel") != null and m.get("ui") != null and (m.ui as UI).root != null and not Loading.busy and (old == null or not is_instance_valid(old) or m != old):
+			break
+	var main := tree.current_scene
+	for k in 3:
+		await tree.process_frame
+	if main == null or n >= 20000:
+		_ld_fail("%s: the game did not come back" % what)
+		return main
+	var marks := Loading.trail.slice(from)
+	if not screen:
+		if marks.size() > 0:
+			_ld_fail("%s: a loading screen where none was wanted (%s)" % [what, ",".join(marks)])
+		return main
+	# there before the work, a picture between every two pieces, in order, and gone at the end
+	var at := -1
+	var frame := -1
+	var steps := 0
+	var order := ["cover"] + Loading.STEPS + ["done", "gone"]
+	for e: String in marks:
+		var name_ := e.get_slice("@", 0).get_slice(":", 1) if e.contains(":") and not e.begins_with("cover") else e.get_slice("@", 0).get_slice(":", 0)
+		var f := int(e.get_slice("@", 1))
+		var k := order.find(name_)
+		if k <= at:
+			_ld_fail("%s: out of order: %s" % [what, ",".join(marks)])
+			break
+		if e.begins_with("step:") and name_ != "read" and name_ != "light" and f <= frame:   # (those two are not work: the first is said at once, the last is the picture)
+			_ld_fail("%s: no picture was drawn before \"%s\" (%s)" % [what, name_, ",".join(marks)])
+		steps += 1 if e.begins_with("step:") else 0
+		at = k
+		frame = f
+	if marks.is_empty() or not marks[0].begins_with("cover:") or not marks[marks.size() - 1].begins_with("gone@"):
+		_ld_fail("%s: the screen did not come first and go last: %s" % [what, ",".join(marks)])
+	if steps < 3:
+		_ld_fail("%s: it did not advance: %s" % [what, ",".join(marks)])
+	if Loading.up() or tree.root.find_children("*", "Loading", false, false).size() > 0:
+		_ld_fail("%s: the loading screen is still there" % what)
+	if Time.get_ticks_msec() - t0 < Loading.STAY:
+		_ld_fail("%s: it flashed: gone after %d ms" % [what, Time.get_ticks_msec() - t0])
+	# no tap got through, and nothing was written while the kampung was half there
+	if probe.got != got0 or Loading.eaten - eaten0 < _ld_sent - sent0 or _ld_sent == sent0:
+		_ld_fail("%s: of %d taps %d were swallowed and %d got past" % [what, _ld_sent - sent0, Loading.eaten - eaten0, probe.got - got0])
+	if (main.ui as UI).sheet.visible or main.walk.mode != "":
+		_ld_fail("%s: a tap during loading opened something in the kampung" % what)
+	if FileAccess.get_file_as_string(SaveFile.at(SaveFile.PATH)) != saved and what != "a broken save" and what != "a new place":   # (those two put the file away themselves)
+		_ld_fail("%s: the save was written while loading" % what)
+	print("LOADING %s: %s; %d taps swallowed, Back pressed %d times, %d ms" % [what, " ".join(marks), _ld_sent - sent0, half, Time.get_ticks_msec() - t0])
+	return main
+
+## --check=loading: every way into a kampung, as a player goes them (no start-up switch counts from here on): the
+## loading screen is up before the work begins, moves on with a picture between the pieces, lets no tap through and
+## goes; Back and the autosave do nothing meanwhile; the kampung is the same as one loaded without the screen; a
+## save that cannot be read ends at the title with its message.
+static func check_loading(m: Node) -> void:
+	var tree := m.get_tree()
+	_ld_bad = 0
+	var probe := LdProbe.new()
+	probe.name = "LdProbe"
+	tree.root.add_child(probe)
+	# from here on the game is a player's: its own save on this device, and a loading screen
+	RenderingServer.render_loop_enabled = DisplayServer.get_name() != "headless"   # (with a screen to draw on, it is drawn: the times in the log are then real)
+	Loading.args = {"moments": ""}
+	Game.SAVE_OFF = false
+	SaveFile.slot = ""
+	if (m.game as Game).save_game() == "":
+		_ld_fail("the town could not be saved")
+	var town := _ld_print(m.game)
+	# 1. the game is started: from the first scene, through the reading of the scripts, to the title
+	Loading.force = 1
+	var from := Loading.trail.size()
+	tree.change_scene_to_file("res://boot.tscn")
+	for k in 3:
+		await tree.process_frame
+	m = await _ld_through(tree, "the start", true, from)
+	if m == null or m.ui.title == null or m.playing or not m.game.settled:
+		_ld_fail("the start does not end at the title with the kampung behind it")
+	elif _ld_print(m.game) != town:
+		_ld_fail("the kampung read at the start is another one")
+	if not Loading.trail[from].begins_with("cover:boot"):
+		_ld_fail("the start was not covered from its first frame: " + Loading.trail[from])
+	# 2. Cozy, continuing: the kampung is there already, so no screen, and at once
+	from = Loading.trail.size()
+	m.ui._leave_title()
+	m.start_play()
+	if not m.playing or Loading.up() or Loading.trail.size() != from:
+		_ld_fail("going on from the title is not at once")
+	# the probe itself works: a tap now arrives
+	_ld_tap(tree)
+	for k in 3:
+		await tree.process_frame
+	if probe.got != 1:
+		_ld_fail("the check cannot tell a tap that arrives (%d)" % probe.got)
+	m.ui.close_sheet()
+	m.walk.close()
+	# 3. a new place: another land is laid out
+	from = Loading.trail.size()
+	m.found(1)
+	m = await _ld_through(tree, "a new place", true, from)
+	if m == null or Terrain.site_id != 1 or not m.playing or not m.terrain.whole or m.game.terrain != m.terrain or m.process_mode != Node.PROCESS_MODE_INHERIT:
+		_ld_fail("the new place is not played")
+	if Shelf.count() != 1:
+		_ld_fail("the town was not kept when the new place was begun")
+	var hamlet := _ld_print(m.game)
+	# 4. My kampungs: back to the town
+	from = Loading.trail.size()
+	if not m.open_kampung(Shelf.list()[0]["id"]):
+		_ld_fail("the town could not be opened again")
+	m = await _ld_through(tree, "my kampungs", true, from)
+	if m == null or not m.playing or _ld_print(m.game) != town:
+		_ld_fail("my kampungs: not the town as it was left")
+	# 5. a Cabaran run, and 6. home again from it
+	from = Loading.trail.size()
+	m.go_run(str(Cabaran.ALL.keys()[0]))
+	m = await _ld_through(tree, "a short run", true, from)
+	if m == null or m.game.run == null or not m.playing:
+		_ld_fail("the short run did not begin")
+	from = Loading.trail.size()
+	m.go_home()
+	m = await _ld_through(tree, "home again", true, from)
+	if m == null or m.game.run != null or m.ui.title == null or _ld_print(m.game) != town:
+		_ld_fail("home again: not at the title with the town")
+	# 7. the same kampung without the screen (as the checks and a very fast device get it)
+	Loading.force = 0
+	from = Loading.trail.size()
+	m.go_home()
+	m = await _ld_through(tree, "without the screen", false, from, m)
+	if m == null or _ld_print(m.game) != town:
+		_ld_fail("with and without the loading screen the kampung is not the same")
+	var plain := _ld_text
+	Loading.force = 1
+	from = Loading.trail.size()
+	m.go_home()
+	m = await _ld_through(tree, "with the screen", true, from)
+	var a: Dictionary = Shelf.parse(plain)
+	var b: Dictionary = Shelf.parse(_ld_text)
+	var differ := PackedStringArray()
+	for k: String in a:
+		if k != "time" and k != "t" and JSON.stringify(a[k]) != JSON.stringify(b.get(k)):   # (the hour it was written, and the hour of the kampung's day)
+			differ.append("%s: %s / %s" % [k, JSON.stringify(a[k]).left(160), JSON.stringify(b.get(k)).left(160)])
+	print("LOADING the save read with and without the screen: %d parts, differing: %s" % [a.size(), " ; ".join(differ) if differ.size() > 0 else "none"])
+	if a.size() < 20 or differ.size() > 0:
+		_ld_fail("read with the loading screen, the kampung would be saved differently")
+	# 8. a save that cannot be read: the title, with the message that was always there
+	for p: String in [SaveFile.PATH, SaveFile.BACKUP]:
+		var f := FileAccess.open(SaveFile.at(p), FileAccess.WRITE)
+		f.store_string("{\"site\": 0, \"blds\": [[\"istana\", 3")
+		f.close()
+	from = Loading.trail.size()
+	m._restart("play")
+	m = await _ld_through(tree, "a broken save", true, from)
+	if m == null or m.game.settled or m.playing or m.ui.title == null or SaveFile.trouble != "damaged" or m.ui._card_box == null or not is_instance_valid(m.ui._card_box) or not m.ui._card_box.is_visible_in_tree():
+		_ld_fail("a broken save does not end at the title with its message")
+	# 9. the words: every step and every tip in the three languages, and short
+	for key: String in Loading.STEPS:
+		for l in 3:
+			var w: String = Loading.WORDS[key][l]
+			if w == "" or w.length() > 34:
+				_ld_fail("the line for \"%s\" in language %d is missing or long" % [key, l])
+	for tip: Array in Loading.TIPS:
+		if tip.size() != 3 or (tip[1] as String).length() > 70 or (tip[2] as String).length() > 76 or (tip[0] as String).length() > 30:
+			_ld_fail("a tip is long or not in three languages: " + str(tip))
+	# the picture the engine shows first is there, and its edge is the colour of everything that follows
+	var pic := Image.load_from_file(ProjectSettings.globalize_path("res://splash.png")) if FileAccess.file_exists("res://splash.png") else null
+	var splash := str(ProjectSettings.get_setting("application/boot_splash/image", ""))
+	if pic == null or splash != Loading.SPLASH or not bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)):
+		_ld_fail("no boot splash picture")
+	else:
+		var edge := pic.get_pixel(1, 1)
+		var bg: Color = ProjectSettings.get_setting("application/boot_splash/bg_color")
+		var clear: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
+		for c: Color in [bg, clear, Loading.BG]:
+			if absf(edge.r - c.r) + absf(edge.g - c.g) + absf(edge.b - c.b) > 0.012:
+				_ld_fail("the splash picture's edge #%s is not the colour around it #%s" % [edge.to_html(false), c.to_html(false)])
+	Loading.force = -1
+	Loading.args = {}
+	Game.SAVE_OFF = true
+	if _ld_bad == 0:
+		print("LOADING all well")
+	else:
+		print("LOADING: %d faults" % _ld_bad)
+	tree.quit(0 if _ld_bad == 0 else 1)
+	await tree.create_timer(600.0).timeout   # (the scene this was called from is long gone: nothing to go back to)
+
+## The land as a save and a builder know it, in one number: what every tile is, whether one may build and walk on it,
+## and what Finds asks of it to say what may lie there (how far the water, the coast and the forest are, how high it is).
+static func land_sig(t: Terrain) -> int:
+	var n := Terrain.N
+	var b := PackedByteArray()
+	b.resize(n * n * 5)
+	for j in n:
+		for i in n:
+			var o := (j * n + i) * 5
+			var x := i + 0.5
+			var z := j + 0.5
+			b[o] = t.tile(i, j) * 4 + (2 if t.buildable(i, j) else 0) + (1 if t.walkable(i, j) else 0)
+			b[o + 1] = clampi(int(round(Terrain.water_dist(x, z) * 8.0)) + 128, 0, 255)
+			b[o + 2] = clampi(int(round(Terrain.shore(x, z) * 4.0)) + 64, 0, 255)
+			b[o + 3] = clampi(int(round(Terrain.forest(x, z, true) * 8.0)) + 128, 0, 255)
+			b[o + 4] = clampi(int(round(t.height(x, z) * 40.0)) + 64, 0, 255)
+	return hash(b)
+
+## Waves on the beach (shaders/shore.gdshaderinc): every place says how much surf it has, and it is the open coasts
+## that have it; the sea is told from rivers, ponds and lakes; water and sand are given the same waves; the land is
+## tile for tile the land it was before there were waves (where one may build, what may be found); and on a beach
+## with surf stand beach plants above the reach of the water, not reeds.
+static func check_waves(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	var was := Terrain.site_id
+	var wild := Terrain.wild_on
+	# as the land was before the waves came, place by place (land_sig of main at 25f4f69)
+	const SIG := [825201038, 3291241544, 573568484, 2209094685, 3806476231, 1058745832, 3986648742, 1147401030, 453672110, 2185535389, 292153122]
+	const WANT := {"melaka": [0.3, 0.6], "kinabalu": [0.4, 0.8], "langkawi": [0.9, 1.0], "negara": [0.0, 0.0], "rajang": [0.0, 0.0], "niah": [0.8, 1.0],
+		"kinabatangan": [0.0, 0.3], "cameron": [0.0, 0.0], "redang": [0.9, 1.0], "chini": [0.0, 0.0], "bujang": [0.2, 0.5]}
+	# the shaders: all three know the waves, and this place's water and sand were given the same amount
+	var tr: Terrain = g.terrain
+	var here := float(Terrain.site().get("waves", -1.0))
+	for mat: ShaderMaterial in [tr.water_mat, tr._ground_mat]:
+		var has := false
+		for u: Dictionary in mat.shader.get_shader_uniform_list():
+			has = has or u["name"] == "waves"
+		if not has or absf(float(mat.get_shader_parameter("waves")) - here) > 0.001:
+			print("bad: ", mat.shader.resource_path, " was not given the waves of this place (", here, ")")
+			bad += 1
+	if not (load("res://shaders/fall.gdshader") as Shader).code.contains("shore.gdshaderinc"):
+		print("bad: the foam round the rocks does not know the waves")
+		bad += 1
+	Terrain.wild_on = false
+	for n in Terrain.SITES.size():
+		Terrain.use_site(n)
+		var s: Dictionary = Terrain.site()
+		var id: String = s["id"]
+		var w := float(s.get("waves", -1.0))
+		var want: Array = WANT.get(id, [0.0, 1.0])
+		if not s.has("waves") or w < float(want[0]) - 0.001 or w > float(want[1]) + 0.001:
+			print("bad: ", id, " has waves ", w, ", wanted ", want)
+			bad += 1
+		var t := Terrain.new()
+		if n < SIG.size() and land_sig(t) != int(SIG[n]):
+			print("bad: the land of ", id, " is not what it was: ", land_sig(t))
+			bad += 1
+		# open sea in the south (and round an island), and none of it in a river, a pond or far inland
+		var sea := 0
+		var calm := 0
+		var wrong := 0
+		for j in Terrain.N:
+			for i in Terrain.N:
+				var x := i + 0.5
+				var z := j + 0.5
+				var wd := Terrain.water_dist(x, z)
+				var k := Terrain.sea_w(x, z, wd)
+				if k < -0.001 or k > 1.001:
+					wrong += 1
+				if absf(wd) < 0.6:
+					var inland := Terrain.shore(x, z) > 2.5
+					sea += 1 if k > 0.9 else 0
+					calm += 1 if k < 0.1 else 0
+					if inland and k > 0.05:   # a bank of a river or a pond, well away from the coast
+						wrong += 1
+					if Terrain.pond_dist(x, z) < 0.3 and Terrain.shore(x, z) > 1.0 and k > 0.05:
+						wrong += 1
+		if wrong > 0 or sea < 30 or (calm < 8 and (Terrain.has_river() or Terrain.has_pond())):
+			print("bad: ", id, ": the sea is not told from the calm water (", sea, " shore tiles of sea, ", calm, " calm, ", wrong, " wrong)")
+			bad += 1
+		t.free()
+	# the things that stand on the shore, on the two mainland beaches with surf and on one calm shore beside them
+	for n: int in [5, 10, 3]:
+		Terrain.use_site(n)
+		var t := Terrain.new()
+		m.add_child(t)
+		var id: String = Terrain.site()["id"]
+		var beach := Terrain.sea_beach()
+		var reeds := 0
+		var creepers := 0
+		var wet := 0
+		for key: int in t.tufts:
+			for e: Array in t.tufts[key]:
+				var kind := str(t._names.get(e[0], ""))
+				var p: Vector3 = (e[2] as Transform3D).origin
+				var wd := Terrain.water_dist(p.x, p.z)
+				if absf(wd) > 1.6 or Terrain.sea_w(p.x, p.z, wd) < 0.5:
+					continue
+				reeds += 1 if kind in ["reeds", "lotus", "fern", "paddy"] else 0
+				creepers += 1 if kind in ["vine", "husk"] else 0
+				wet += 1 if kind in ["vine", "husk"] and wd < 0.6 else 0
+		print("WAVES ", id, ": on its sea shore ", reeds, " reeds and the like, ", creepers, " beach creepers and husks (", wet, " within reach of the waves)")
+		if beach and (reeds > 0 or creepers < 12 or wet > 0):
+			print("bad: ", id, ": a beach with surf should have beach plants above the waves and no reeds")
+			bad += 1
+		if not beach and (creepers > 0 or reeds < 8):
+			print("bad: ", id, ": a calm shore keeps its reeds")
+			bad += 1
+		m.remove_child(t)
+		t.free()
+	Terrain.wild_on = wild
+	Terrain.use_site(was)
+	if land_sig(tr) == 0 or Terrain.site_id != was:
+		bad += 1
+	# the surf sounds a little with them, and never where there are none
+	var sw: float = (m.sfx as Sfx)._wave_swell()
+	if sw < 0.85 or sw > 1.25:
+		print("bad: the surf swells by ", sw)
+		bad += 1
+	print("WAVES all well" if bad == 0 else "WAVES %d wrong" % bad)
+
+
+## --check=notes: the messages at the top, one at a time (Notes). Ten at once, on five shapes of screen (one with a camera
+## hole) and in three languages: never two to be seen, none on top of anything else, no word cut, warnings and the
+## player's own people first and all of them shown, an answer to a press at once, and in the end nothing left hanging.
+## Then a real finger on "go and see", a push upwards, the interface made anew in the middle, how long each may be read,
+## and the longest there are. Also runs on the code before (which has no Notes) and says there what is wrong.
+static func check_notes(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var bad := PackedStringArray()
+	var keep := [L.lang, m.get_window().size]
+	Prefs.auto_cam = false
+	Input.emulate_touch_from_mouse = true
+	var nt: Variant = ui.get("notes")
+	var far := g.find("istana").center() + Vector3(9, 0, 7)
+	var home: Vector3 = g.find("istana").center()
+	for k in 3:
+		g.orders.ask()
+	for k in 10:
+		await _frame(m)
+	g.set_process(false)   # (the kampung itself has nothing to say meanwhile)
+	# what can be seen of them, wherever they are drawn: [rect, text, whole]
+	var seen := func() -> Array:
+		var out: Array = []
+		for p: Control in ui.toasts.get_children():
+			if p.is_queued_for_deletion() or not p.is_visible_in_tree():
+				continue
+			var l: Label = p.find_children("*", "Label", true, false)[0]
+			var whole := l.get_visible_line_count() >= l.get_line_count() and p.get_global_rect().grow(0.5).encloses(l.get_global_rect()) and (l.autowrap_mode != TextServer.AUTOWRAP_OFF or l.size.x >= ui.text_w(l.text, l.get_theme_font_size("font_size")) - 1.0)
+			out.append([p.get_global_rect(), l.text, whole, p.modulate.a > 0.98])
+		return out
+	var most := [0]
+	var said := {}   # each thing wrong is told once for a screen
+	var look := func(at: String) -> Array:   # everything that must be true in every frame
+		var l: Array = seen.call()
+		most[0] = maxi(most[0], l.size())
+		var wrong := func(what: String) -> void:
+			if not said.has(at + what):
+				said[at + what] = true
+				bad.append(what + ", " + at)
+		if l.size() > 1:
+			wrong.call("more than one at a time")
+		for e: Array in l:
+			var r: Rect2 = e[0]
+			if not e[2]:
+				wrong.call("cut: " + e[1])
+			var hole: Vector2 = ui.get("notch") if nt != null else Vector2.ZERO
+			if e[3] and not Rect2(0, hole.x, ui._vp.x, ui._vp.y).encloses(r):   # (where it comes to rest; it slides in from a little above)
+				wrong.call("over the edge or under the camera: %s %s" % [r, e[1]])
+			var w: Walk = m.walk
+			for o: Array in [["the name card", ui.top], ["the figures", ui.pill2], ["the buttons", ui.btn_box], ["the quest", ui.quest_box], ["the orders", ui.order_box], ["the own villager", ui.me_box],
+					["the story", ui.kui.chip], ["the feast", ui.fui.box], ["the bar", ui.bar], ["the walker's card", w.card], ["the errand", w.err_box], ["the catch", w.find_box], ["the panel", ui.sheet]]:
+				var c: Control = o[1]
+				if c != null and c.is_visible_in_tree() and c.get_global_rect().grow(-0.5).intersects(r):
+					wrong.call("on top of %s: %s, %s on %s" % [o[0], e[1], r, c.get_global_rect()])
+		return l
+	var trouble := func(lang: int) -> Array:   # ten at once, the way the game sends them; the first four matter
+		var own := "★ " + L.t("me_new", ["Dara"])
+		var t := [L.t("flood_rise"), L.t("hungry"), own, L.t("save_failed"), L.t("dawn_gone"), L.t("comm_first", [L.t("c_iban")]), L.t("quest_done"), L.t("gift_new", ["Keris"]).trim_prefix("★ "), L.t("plan_begun", [12]), L.t("sea_calm_t")]
+		g.toast.emit(t[4], 0)
+		g.spot.emit(t[5], 2, func() -> Vector3: return far)
+		g.toast.emit(t[6], 2)
+		g.toast.emit(t[7], 2)
+		g.spot.emit(t[0], 1, func() -> Vector3: return far)
+		g.toast.emit(t[8], 0)
+		g.toast.emit(t[1], 1)
+		g.toast.emit(t[9], 0)
+		g.spot.emit(t[2], 2, func() -> Vector3: return home)
+		g.toast.emit(t[3], 1)
+		t[2] = own.trim_prefix("★ ")
+		return t
+	var shapes := [[Vector2i(390, 844), Vector2.ZERO], [Vector2i(360, 780), Vector2(62, 34)], [Vector2i(844, 390), Vector2.ZERO], [Vector2i(1280, 720), Vector2.ZERO], [Vector2i(768, 1024), Vector2.ZERO]]
+	var least := 99.0
+	for si in shapes.size():
+		var size: Vector2i = shapes[si][0]
+		m.get_window().size = size
+		ui.set("notch", shapes[si][1])
+		for lang in 3:
+			L.lang = lang
+			ui.rebuild()
+			ui.set_speed(0 if lang == 0 else 3)   # to be read as long in a game that stands or runs
+			for k in 4:
+				await _frame(m)
+			var at := "%dx%d in %s" % [size.x, size.y, L.NAMES[lang]]
+			var real := si == 0 and lang == 0   # once by the clock on the wall
+			if nt != null:
+				nt.clear()
+				nt.quick = 1.0 if real else 6.0
+				nt.log.clear()
+				nt.logging = true
+				nt.rung = 0
+			var t: Array = trouble.call(lang)
+			var t0 := Time.get_ticks_msec()
+			var asked := false
+			var now_t := ""
+			var from := 0
+			while Time.get_ticks_msec() - t0 < (45000 if real else 12000):
+				await _frame(m)
+				var l: Array = look.call(at)
+				var is_t: String = l[0][1] if not l.is_empty() else ""
+				if real and is_t != now_t:
+					if now_t != "" and asked and is_t != L.t("not_enough"):   # (the one that was pushed aside comes back)
+						least = minf(least, (Time.get_ticks_msec() - from) * 0.001)
+					now_t = is_t
+					from = Time.get_ticks_msec()
+				if not asked and Time.get_ticks_msec() - t0 > (900 if real else 300):
+					asked = true   # the player presses something it cannot do
+					ui.toast(L.t("not_enough"), 1)
+					await _frame(m)
+					l = look.call(at)
+					if not l.any(func(e: Array) -> bool: return e[1] == L.t("not_enough")):
+						bad.append("the answer does not come at once, " + at)
+				if asked and l.is_empty() and (nt == null or not nt.busy()):
+					break
+			if not (seen.call() as Array).is_empty():
+				bad.append("still hanging there, " + at)
+			if nt == null:
+				continue
+			var log: PackedStringArray = nt.log
+			var order: Array = []
+			var whole := "".join(log).replace("…", "").replace(" ", "")
+			for k in 10:
+				var i := whole.find(str(t[k]).replace(" ", ""))
+				order.append(i)
+				if i < 0 and k < 4:
+					bad.append("never shown, %s: %s" % [at, t[k]])
+			if lang == 1:
+				print("NOTES %s: %d shown (%d of 10 messages), room %s, %s" % [at, log.size(), order.count(-1) * -1 + 10, nt._slot, " | ".join(log)])
+			for k in range(4, 10):
+				if order[k] >= 0 and order[k] < maxi(maxi(order[0], order[1]), maxi(order[2], order[3])):
+					bad.append("chatter before a warning, %s: %s" % [at, t[k]])
+			if nt.rung > 11 or nt.rung < 5:
+				bad.append("%d sounds, %s" % [nt.rung, at])
+	print("NOTES at most %d at a time; the shortest was there for %.1f s" % [most[0], least])
+	if nt == null:
+		for b in bad.slice(0, 12):
+			print("bad: " + b)
+		print("NOTES %d wrong" % bad.size())
+		return
+	if least < 1.8:
+		bad.append("one was gone after %.2f s" % least)
+	nt.quick = 1.0
+	# ---- the longest there are, every shape and language: all of it can be read ----
+	var paged := 0
+	var tried := 0
+	for sh: Array in shapes:
+		m.get_window().size = sh[0]
+		ui.set("notch", sh[1])
+		for lang in 3:
+			L.lang = lang
+			ui.rebuild()
+			for k in 4:
+				await _frame(m)
+			var at := "%dx%d in %s" % [sh[0].x, sh[0].y, L.NAMES[lang]]
+			var long: Array = [L.t("boats_hint"), L.t("flood_gone_boats", [12]) + "\n" + L.t("spirit_flood", [14]), L.t("fire_scorched", [L.t("b_masjid"), 24]) + "\n" + L.t("spirit_fire", [23]),
+				L.t("study_done", [L.t("study_charts")]) + " — " + L.t("sd_charts", [15]), L.t("evac_start_yard"), L.t("storm_comes"), L.t("need_drawer"), L.t("mark_camp"), L.t("tour_stay"), L.t("sea_ne_t"), L.t("tip_bomba")]
+			for c: Dictionary in Hayat.CHOICES:
+				for o: Dictionary in c["opts"]:
+					for how: String in ["keep", "fail"].filter(func(x: String) -> bool: return o.has(x) and o[x].has("say")):
+						var s: String = (o[how]["say"] as Array)[lang]
+						if s.length() > (34 if lang == 0 else 84):
+							long.append("Kumarasamy · " + s.replace("{me}", "Kumarasamy").replace("{to}", "Norhayati"))
+			for s: String in long:
+				nt.clear()
+				nt.log.clear()
+				ui.toast(s, 1, func() -> Vector3: return far)
+				tried += 1
+				var n := 0
+				while true:
+					await _frame(m)
+					look.call(at)
+					n += 1
+					if not nt.cur.more():
+						break
+					nt.cur.from = nt.cur.to
+					nt._turn()
+				paged += 1 if n > 1 else 0
+				if "".join(nt.log).replace("…", "").replace(" ", "").replace("\n", "") != s.trim_prefix("★ ").replace(" ", "").replace("\n", "") or n > 3:
+					bad.append("in %d pages, not all of it, %s: %s" % [n, at, s])
+			nt.clear()
+			# the longest name a kampung can have
+			var free: Rect2 = nt._slot
+			for s: String in ["Kampung Bunga Raya", "甘榜甘榜甘榜甘榜甘榜"]:
+				ui.place_name.text = s
+				ui.era_lbl.text = "%s · %s" % [L.t("day", [1888]), L.t("era4")]
+				ui.toast(L.t("not_enough"), 1)
+				ui._layout()
+				look.call(at + ", a long name")
+				free = nt._slot if nt._slot.size.x < free.size.x else free
+			if lang == 2:
+				print("NOTES %s: with the longest name %d of %d wide is free" % [at, free.size.x, ui._vp.x])
+			nt.clear()
+	print("NOTES %d long ones, %d of them in more than one page" % [tried, paged])
+	# ---- as a villager, with the errand's line; and a window nearly square ----
+	m.get_window().size = Vector2i(390, 844)
+	ui.set("notch", Vector2.ZERO)
+	L.lang = 2
+	ui.rebuild()
+	ui.set_speed(1)
+	var who: Agents.Unit = null
+	for u in g.agents.folk:
+		if who == null and m.walk.can_walk(u) and g.bonds.can_be_me(u) and u.node.visible:
+			who = u
+	m.walk.open(who)
+	m.walk.walk()
+	for sz: Vector2i in [Vector2i(390, 844), Vector2i(800, 720), Vector2i(844, 390)]:
+		m.get_window().size = sz
+		for k in 6:
+			await _frame(m)
+		ui.toast(L.t("boats_hint"), 0)
+		for k in 6:
+			await _frame(m)
+			look.call("walking at %dx%d" % [sz.x, sz.y])
+		if (seen.call() as Array).size() != 1:
+			bad.append("nothing to be seen, walking at %s" % sz)
+	m.walk.close()
+	m.get_window().size = Vector2i(800, 720)
+	for k in 6:
+		await _frame(m)
+	nt.clear()
+	ui.toast(L.t("flood_rise"), 1)
+	for k in 6:
+		await _frame(m)
+		look.call("at 800x720")
+	# what the close camera keeps clear of (EventCam._free): the one that shows, and nothing of those that wait
+	var pr: Rect2 = nt.pill.get_global_rect()
+	var y0: float = m.moments.eye._free().position.y
+	for k in 5:
+		g.toast.emit("waiting %d" % k, 1)
+	await _frame(m)
+	print("NOTES the camera's free room begins at %.0f, the note ends at %.0f" % [y0, pr.end.y])
+	if y0 < pr.end.y or m.moments.eye._free().position.y != y0:
+		bad.append("the camera does not keep clear of the note")
+	# ---- a finger ----
+	m.get_window().size = Vector2i(390, 844)
+	for k in 6:
+		await _frame(m)
+	nt.clear()
+	m.rig.target = home
+	g.spot.emit("go and see", 2, func() -> Vector3: return far)
+	await m.get_tree().create_timer(0.4, true, false, true).timeout
+	var r: Rect2 = nt.pill.get_global_rect()
+	if r.size.y < UI.TOUCH:
+		bad.append("too low for a thumb: %s" % r.size)
+	await _swipe(m, r.position + Vector2(12, r.size.y - 6.0), r.position + Vector2(12, r.size.y - 6.0))
+	await m.get_tree().create_timer(3.5, true, false, true).timeout
+	print("NOTES a tap on 'go and see': %.1f from it, was %.1f; gone %s" % [m.rig.target.distance_to(far), home.distance_to(far), nt.cur == null])
+	if m.rig.target.distance_to(far) > 1.0 or nt.cur != null:
+		bad.append("a tap does not go to see")
+	for how: String in ["a push upwards", "a tap"]:
+		m.rig.focus(home, 15.0)
+		m.rig.target = home
+		await _frame(m)
+		if how == "a push upwards":
+			g.spot.emit("send it away", 0, func() -> Vector3: return far)
+		else:
+			g.toast.emit("read", 0)
+		await m.get_tree().create_timer(0.4, true, false, true).timeout
+		var c := (nt.pill as Control).get_global_rect().get_center()
+		await _swipe(m, c, c + (Vector2(3, -30) if how != "a tap" else Vector2.ZERO))
+		await m.get_tree().create_timer(0.5, true, false, true).timeout
+		print("NOTES %s: gone %s, the camera moved by %.1f" % [how, nt.cur == null, m.rig.target.distance_to(home)])
+		if nt.cur != null or m.rig.target.distance_to(home) > 0.5:
+			bad.append(how + " does not send it away")
+	# ---- the same again, what is over, and the interface made anew in the middle ----
+	nt.clear()
+	nt.log.clear()
+	for k in 3:
+		g.toast.emit("the same", 0)
+	await m.get_tree().create_timer(0.3, true, false, true).timeout
+	g.toast.emit("the same", 0)
+	var there := [true]
+	g.spot.emit("soon over", 2, func() -> Vector3: return far if there[0] else Vector3.INF)
+	g.toast.emit(L.t("food_low"), 1)
+	there[0] = false
+	await m.get_tree().create_timer(1.2, true, false, true).timeout
+	var mid: String = seen.call()[0][1]
+	L.lang = 1
+	ui.rebuild()
+	await _frame(m)
+	await _frame(m)
+	if (seen.call() as Array).size() != 1 or seen.call()[0][1] != mid or nt.waiting.is_empty():
+		bad.append("what waited is lost when the interface is made anew")
+	m.get_window().size = Vector2i(844, 390)
+	ui.set_hidden(true)
+	for k in 5:
+		g.toast.emit("trouble %d" % k, 1)
+		g.toast.emit("chatter %d" % k, 0)
+	await m.get_tree().create_timer(1.0, true, false, true).timeout
+	if not (seen.call() as Array).is_empty():
+		bad.append("seen while the interface is hidden")
+	nt.quick = 8.0
+	await m.get_tree().create_timer(4.0, true, false, true).timeout
+	ui.set_hidden(false)
+	var t1 := Time.get_ticks_msec()
+	while nt.busy() and Time.get_ticks_msec() - t1 < 15000:
+		await _frame(m)
+		look.call("after hiding")
+	print("NOTES made anew and hidden in between: ", ", ".join(nt.log))
+	if nt.log.count("the same") != 1 or nt.log.has("soon over") or not nt.log.has(L.T["food_low"][2]) or not nt.log.has("trouble 0") or not nt.log.has("trouble 4") or nt.log.has("chatter 3"):
+		bad.append("what is over, said twice or old is still told, or a warning is lost")
+	if nt.busy() or ui.toasts.get_child_count() > 0:
+		bad.append("something is left hanging")
+	nt.quick = 1.0
+	nt.logging = false
+	g.set_process(true)
+	L.lang = keep[0]
+	m.get_window().size = keep[1]
+	ui.rebuild()
+	for b in bad.slice(0, 40):
+		print("bad: " + b)
+	print("NOTES all well" if bad.is_empty() else "NOTES %d wrong" % bad.size())

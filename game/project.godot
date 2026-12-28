@@ -14,12 +14,12 @@ config/name_localized={
 }
 config/description="Farm, hunt and raise a kampung of all Malaysia's peoples in the age of the Malacca Sultanate. 耕田、打猎、养成。Bertani, memburu, membina."
 config/version="0.1.0"
-run/main_scene="res://main.tscn"
+run/main_scene="res://boot.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 config/icon="res://icon.png"
 config/quit_on_go_back=false
 boot_splash/bg_color=Color(0.07, 0.1, 0.11, 1)
-boot_splash/show_image=false
+boot_splash/image="res://splash.png"
 
 [display]
 

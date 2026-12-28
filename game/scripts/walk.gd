@@ -369,7 +369,6 @@ func _place() -> void:
 	card.position = Vector2((s.x - card.size.x) * 0.5, y)
 	if mode == "walk" and s.x < s.y * 1.2:   # out of the way of the thumbs: at the top on a narrow screen
 		card.position = Vector2((s.x - card.size.x) * 0.5, ui._top_bottom + 8.0)
-		ui.toasts.position.y = card.position.y + card.size.y + 6.0
 	if meet.on() and s.x > s.y * 1.2:   # beside the panel, not under it
 		card.position.x = clampf(meet.box.position.x - card.size.x - 8.0, 8.0, card.position.x)
 	elif mode == "walk" and not g.hayat.now(who).is_empty():   # their crossroads or their promise is on it: to the side, not in front of whoever is walking
@@ -1260,7 +1259,7 @@ func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
 func _errand_line() -> void:
 	var bo := g.bonds
 	if bo.lapse():
-		ui.toast(L.t("err_lost"), 0)
+		ui.notes.news(L.t("err_lost"), 0)
 	err_box.visible = bo.is_me(who) and not bo.errand.is_empty() and not ui.hidden and not shy
 	if not err_box.visible:
 		return
@@ -1287,8 +1286,6 @@ func _errand_line() -> void:
 		h.add_child(lb)
 	err_box.reset_size()
 	err_box.position = Vector2((s.x - err_box.size.x) * 0.5, card.position.y + card.size.y + 6.0) if tall else Vector2(8.0, ui._top_bottom + 6.0)
-	if tall:
-		ui.toasts.position.y = err_box.position.y + err_box.size.y + 6.0
 
 ## An arrow over the one the errand leads to, or at the edge of the screen, pointing their way.
 func _draw_goal() -> void:

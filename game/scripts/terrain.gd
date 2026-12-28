@@ -43,10 +43,12 @@ const BOAT_Y := WATER_Y + 0.035   # the boards of a boat one stands in
 ##   landing to another, and nothing is built on a bank no boat reaches (Game.Lanes)
 ## flood: how far the high water comes, as a share of Hazard.REACH (a land of rivers would otherwise go under whole)
 ## shores: an island: where the land ends in the west and east, and (a third number) in the north as well
+## waves: how much surf breaks on its sea shore and runs up the sand (0: none, the water is a great river or a lake;
+##   1: an open coast). The rivers, ponds and lakes of a place lie calm whatever it says (shaders/shore.gdshaderinc)
 ## beach: how broad the sand is (tiles); green: on an island that is all sand, the one patch of grass [x, z, radius]   mist: how much of it hangs over the place at every hour (0..1)
 const SITES := [
 	{
-		"id": "melaka", "ore": [[15, 7], [28, 7], [37, 7], [44, 20], [4, 22]], "istana": [20, 13], "was": [15, 8], "rumah": [25, 14], "view": [1.4, 1.6, 11.5], "mods": {}, "tiger": 0.6,
+		"id": "melaka", "waves": 0.45, "ore": [[15, 7], [28, 7], [37, 7], [44, 20], [4, 22]], "istana": [20, 13], "was": [15, 8], "rumah": [25, 14], "view": [1.4, 1.6, 11.5], "mods": {}, "tiger": 0.6,
 		"mark": [2.0, 2.0, 1.25],
 		"river": [11.3, 1.9, 10.0, 0.24, 0.35, 0.9], "z0": 9.75, "half": 1.15, "mouth": 1.1, "pools": [[10.9, 10.4, 1.8], [34.0, 28.5, 1.7]],
 		"copses": [[48.0, 13.0, 5.4, 9.0], [36.0, 20.0, 1.7, 1.5], [22.5, 31.5, 1.7, 1.9], [41.0, 31.5, 2.0, 1.6], [47.5, 36.5, 2.4, 2.6]], "glades": [[4.6, 31.8, 4.8, 5.4]],
@@ -71,7 +73,7 @@ const SITES := [
 			[[0.4, "canopy"], [0.62, "tall"], [0.76, "rain2"]]],
 		"low": [[0.4, "fern"], [0.52, "bush"], [0.66, "pitcher"], [0.8, "rock"]],
 		"crag": ["canopy", "tall", "canopy", "rain2"], "palms": 0.04,
-		"shallow": Color(0.62, 0.86, 0.82), "middle": Color(0.2, 0.56, 0.6), "deep": Color(0.07, 0.3, 0.4), "surf": 0.55, "rapid": 0.7, "strata": Color(0.92, 0.98, 1.12),
+		"waves": 0.6, "shallow": Color(0.62, 0.86, 0.82), "middle": Color(0.2, 0.56, 0.6), "deep": Color(0.07, 0.3, 0.4), "surf": 0.55, "rapid": 0.7, "strata": Color(0.92, 0.98, 1.12),
 	},
 	{
 		"id": "langkawi", "ore": [[12, 6], [21, 6], [30, 6], [38, 7]], "istana": [19, 11], "was": [15, 9], "rumah": [24, 12], "view": [0.3, 0.6, 12.5], "mods": {"jeti": 0.2, "trade": 0.15, "balak": -0.15}, "tiger": 0.45,
@@ -86,7 +88,7 @@ const SITES := [
 			[[0.45, "canopy"], [0.65, "rain"], [0.78, "palm"]]],
 		"low": [[0.34, "fern"], [0.54, "bush"], [0.74, "pandan"], [0.82, "rock"]],
 		"crag": ["canopy", "rain2", "canopy", "palm"], "palms": 0.15,
-		"shallow": Color(0.62, 0.96, 0.84), "middle": Color(0.12, 0.76, 0.76), "deep": Color(0.02, 0.45, 0.62), "strata": Color(1.18, 1.14, 1.05),
+		"waves": 1.0, "shallow": Color(0.62, 0.96, 0.84), "middle": Color(0.12, 0.76, 0.76), "deep": Color(0.02, 0.45, 0.62), "strata": Color(1.18, 1.14, 1.05),
 	},
 	{
 		"id": "negara", "ore": [[32, 5], [40, 5], [42, 21], [15, 17], [3, 25]], "istana": [25, 14], "was": [18, 11], "rumah": [30, 15], "view": [-0.5, 1.0, 13.5], "mods": {"sawah": 0.15, "pemburu": 0.2, "jeti": -0.1}, "tiger": 0.9,
@@ -99,7 +101,7 @@ const SITES := [
 			[[0.36, "canopy"], [0.6, "tall"], [0.72, "rain"]]],
 		"low": [[0.5, "fern"], [0.64, "bush"], [0.76, "pandan"], [0.82, "rock"]],
 		"crag": ["canopy", "tall"], "palms": 0.03,
-		"shallow": Color(0.6, 0.7, 0.42), "middle": Color(0.28, 0.46, 0.27), "deep": Color(0.1, 0.27, 0.2), "surf": 0.12, "rapid": -0.5, "strata": Color(0.9, 0.86, 0.84),
+		"waves": 0.0, "shallow": Color(0.6, 0.7, 0.42), "middle": Color(0.28, 0.46, 0.27), "deep": Color(0.1, 0.27, 0.2), "surf": 0.12, "rapid": -0.5, "strata": Color(0.9, 0.86, 0.84),
 	},
 	{
 		"id": "rajang", "ore": [[25, 6], [34, 6], [41, 13], [42, 23], [2, 22]], "istana": [21, 12], "was": [15, 11], "rumah": [26, 13], "view": [-0.8, -0.4, 14.0], "mods": {"balak": 0.2, "jeti": 0.15, "pemburu": 0.1, "sawah": -0.15}, "tiger": 0.6,
@@ -115,7 +117,7 @@ const SITES := [
 			[[0.4, "canopy"], [0.68, "tall"], [0.76, "rain"]]],
 		"low": [[0.5, "fern"], [0.62, "bush"], [0.74, "pandan"], [0.82, "rock"]],
 		"crag": ["canopy", "tall", "canopy"], "palms": 0.04,
-		"shallow": Color(0.72, 0.62, 0.38), "middle": Color(0.4, 0.4, 0.22), "deep": Color(0.17, 0.25, 0.16), "surf": 0.12, "rapid": -0.3, "strata": Color(1.0, 0.9, 0.8),
+		"waves": 0.0, "shallow": Color(0.72, 0.62, 0.38), "middle": Color(0.4, 0.4, 0.22), "deep": Color(0.17, 0.25, 0.16), "surf": 0.12, "rapid": -0.3, "strata": Color(1.0, 0.9, 0.8),
 	},
 	{
 		# Gua Niah, Sarawak: a wall of limestone with the Great Cave in it; a clear river comes out from under the rock
@@ -131,7 +133,7 @@ const SITES := [
 			[[0.4, "canopy"], [0.64, "tall"], [0.76, "rain"]]],
 		"low": [[0.46, "fern"], [0.6, "bush"], [0.72, "pandan"], [0.84, "rock"]],
 		"crag": ["canopy", "rain2", "canopy", "bamboo"], "palms": 0.05,
-		"shallow": Color(0.62, 0.9, 0.76), "middle": Color(0.2, 0.6, 0.52), "deep": Color(0.05, 0.32, 0.32), "surf": 0.2, "rapid": 0.2, "strata": Color(1.12, 1.1, 1.02),
+		"waves": 0.9, "shallow": Color(0.62, 0.9, 0.76), "middle": Color(0.2, 0.6, 0.52), "deep": Color(0.05, 0.32, 0.32), "surf": 0.2, "rapid": 0.2, "strata": Color(1.12, 1.1, 1.02),
 	},
 	{
 		# Sungai Kinabatangan, Sabah: the river parts into arms and creeks on its way to the sea, and the land lies in
@@ -155,7 +157,7 @@ const SITES := [
 			[[0.4, "canopy"], [0.66, "tall"], [0.76, "rain"]]],
 		"low": [[0.46, "fern"], [0.6, "bush"], [0.74, "pandan"], [0.8, "rock"]],
 		"crag": ["canopy", "tall"], "palms": 0.06,
-		"shallow": Color(0.74, 0.66, 0.42), "middle": Color(0.44, 0.42, 0.25), "deep": Color(0.19, 0.26, 0.17), "surf": 0.1, "rapid": -0.4, "strata": Color(1.0, 0.92, 0.8),
+		"waves": 0.2, "shallow": Color(0.74, 0.66, 0.42), "middle": Color(0.44, 0.42, 0.25), "deep": Color(0.19, 0.26, 0.17), "surf": 0.1, "rapid": -0.4, "strata": Color(1.0, 0.92, 0.8),
 	},
 	{
 		# Cameron Highlands, Pahang: a cool valley among hills cut into steps for the tea, in mist at every hour.
@@ -172,7 +174,7 @@ const SITES := [
 			[[0.45, "canopy"], [0.7, "tall"], [0.8, "rain"]]],
 		"low": [[0.48, "fern"], [0.6, "pitcher"], [0.72, "bush"], [0.84, "flower"]],
 		"crag": ["canopy", "rain2", "canopy"], "palms": 0.0,
-		"shallow": Color(0.62, 0.74, 0.7), "middle": Color(0.34, 0.5, 0.52), "deep": Color(0.16, 0.3, 0.36), "surf": 0.1, "rapid": 0.6, "strata": Color(0.94, 0.98, 1.08),
+		"waves": 0.0, "shallow": Color(0.62, 0.74, 0.7), "middle": Color(0.34, 0.5, 0.52), "deep": Color(0.16, 0.3, 0.36), "surf": 0.1, "rapid": 0.6, "strata": Color(0.94, 0.98, 1.08),
 	},
 	{
 		# Pulau Redang, Terengganu: a small island with the sea on all four sides, white sand nearly all through (a
@@ -189,7 +191,7 @@ const SITES := [
 			[[0.72, "palm"], [0.8, "canopy"]]],
 		"low": [[0.3, "pandan"], [0.5, "fern"], [0.62, "bush"], [0.72, "shells"]],
 		"crag": ["palm", "palm", "rain2"], "palms": 0.3,
-		"shallow": Color(0.66, 0.98, 0.9), "middle": Color(0.1, 0.8, 0.84), "deep": Color(0.02, 0.42, 0.7), "strata": Color(1.2, 1.16, 1.06),
+		"waves": 1.0, "shallow": Color(0.66, 0.98, 0.9), "middle": Color(0.1, 0.8, 0.84), "deep": Color(0.02, 0.42, 0.7), "strata": Color(1.2, 1.16, 1.06),
 	},
 	{
 		# Tasik Chini, Pahang: a lake of lotus in the middle of the land, with one river out of it to the sea.
@@ -207,7 +209,7 @@ const SITES := [
 			[[0.4, "canopy"], [0.66, "tall"], [0.78, "rain"]]],
 		"low": [[0.44, "fern"], [0.6, "bush"], [0.76, "pandan"], [0.82, "rock"]],
 		"crag": ["canopy", "tall", "rain2"], "palms": 0.06,
-		"shallow": Color(0.66, 0.76, 0.5), "middle": Color(0.3, 0.52, 0.4), "deep": Color(0.1, 0.32, 0.3), "surf": 0.12, "rapid": -0.4, "strata": Color(1.02, 0.96, 0.86),
+		"waves": 0.0, "shallow": Color(0.66, 0.76, 0.5), "middle": Color(0.3, 0.52, 0.4), "deep": Color(0.1, 0.32, 0.3), "surf": 0.12, "rapid": -0.4, "strata": Color(1.02, 0.96, 0.86),
 	},
 	{
 		# Lembah Bujang, Kedah: an open rice plain under Gunung Jerai, with the brick and stone of temples a thousand
@@ -224,7 +226,7 @@ const SITES := [
 			[[0.42, "canopy"], [0.64, "tall"], [0.78, "rain"]]],
 		"low": [[0.4, "fern"], [0.58, "bush"], [0.72, "flower"], [0.82, "rock"]],
 		"crag": ["canopy", "rain2", "tall"], "palms": 0.12,
-		"shallow": Color(0.72, 0.7, 0.46), "middle": Color(0.4, 0.46, 0.3), "deep": Color(0.15, 0.28, 0.22), "surf": 0.3, "rapid": -0.4, "strata": Color(1.04, 0.94, 0.82),
+		"waves": 0.35, "shallow": Color(0.72, 0.7, 0.46), "middle": Color(0.4, 0.46, 0.3), "deep": Color(0.15, 0.28, 0.22), "surf": 0.3, "rapid": -0.4, "strata": Color(1.04, 0.94, 0.82),
 	},
 ]
 static var site_id := 0
@@ -570,6 +572,20 @@ static func shore(x: float, z: float) -> float:
 		return r - Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() - minf(maxf(q.x, q.y), 0.0) + K * (0.85 * sin(x / K * 0.24 + 0.7) * sin(z / K * 0.22 + 0.5) + 0.3 * sin((x * 0.61 - z * 0.47) / K))
 	return r - Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() - minf(maxf(q.x, q.y), 0.0)
 
+## How much the water nearest to a point is the open sea (1) and not a river, a pond or a lake (0), given water_dist
+## there: waves break on the one and not on the others, and where a river runs into the sea the one eases into the other.
+static func sea_w(x: float, z: float, wd: float) -> float:
+	var sea: float
+	if _shores.is_empty():
+		sea = SEA_Z + 0.25 * sin(x * 0.55) - z
+	else:
+		sea = shore(x, z) + 0.25 * sin(x * 0.55) + 0.3 * sin(z * 0.7) * smoothstep(SEA_Z - 1.0, SEA_Z - 4.0, z)
+	return smoothstep(0.75, 0.2, sea - wd)   # (the sea is never nearer than the nearest water)
+
+## Is the sea shore of this place a beach with surf on it (and not the green bank of a great river or a lake)?
+static func sea_beach() -> bool:
+	return float(_s.get("waves", 0.0)) >= 0.3
+
 ## Signed distance to open water; negative inside the river, pond or sea.
 static func water_dist(x: float, z: float) -> float:
 	var d := 99.0
@@ -895,6 +911,9 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 			break
 	return Vector2(t.x + 0.5, t.y + 0.5)
 
+signal built            # the land stands (at once, unless a loading screen is drawn between its pieces)
+var whole := false
+
 func _ready() -> void:
 	_noise_tex = _make_noise()
 	look = Look.new()
@@ -909,15 +928,19 @@ func _ready() -> void:
 	_mark.position = Vector3(_mo.x, 0, _mo.y)
 	_mark.scale = Vector3.ONE * _ms
 	add_child(_mark)
-	_build_ground()
+	# (with a loading screen up, a frame is drawn between the pieces: Loading.step; without one nothing waits)
+	await _build_ground()
+	await Loading.step("water")
 	_build_water()
 	if site_id <= 1:
 		_build_fall()
 		_build_cliff()
 	_build_bridges()
-	_build_plants()
+	await Loading.step("trees")
+	await _build_plants()
 	RenderingServer.frame_pre_draw.connect(_cull_plants)
 	_index_plants()   # stand
+	await Loading.step("sights")
 	match site_id:
 		0: _build_landmarks()
 		1: _landmarks_kinabalu()
@@ -932,6 +955,8 @@ func _ready() -> void:
 		10: _landmarks_bujang()
 	_build_slab_dressing()
 	_build_clearings()
+	whole = true
+	built.emit()
 
 # ---------- shared look ----------
 
@@ -975,7 +1000,7 @@ func _shader(path: String) -> ShaderMaterial:
 	m.set_shader_parameter("noise_tex", _noise_tex)
 	if look:
 		look.bind(m)
-	for k: String in ["shallow", "middle", "deep", "surf", "rapid", "strata"]:   # shaders ignore the ones they do not have
+	for k: String in ["shallow", "middle", "deep", "surf", "waves", "rapid", "strata"]:   # shaders ignore the ones they do not have
 		if _s.has(k):
 			m.set_shader_parameter(k, _s[k])
 	return m
@@ -1077,6 +1102,13 @@ func _ground_zone(x: float, z: float, wd: float) -> Array:
 	grass = clampf(minf(grass, 1.0 - bank), 0.0, 1.0) * (1.0 - beach)
 	return [c, grass, beach, jungle * (1.0 - beach)]
 
+## The colour of a point of the ground as its mesh carries it: alpha 1 is ground (0 the cut side of the slab), and
+## less than 1, down to 0.6, says how much of a sea beach it is, for the waves that run up the sand (ground.gdshader).
+static func _shore_col(c: Color, x: float, z: float, wd: float) -> Color:
+	if wd < 2.0 and wd > -1.2:
+		c.a = 1.0 - 0.4 * sea_w(x, z, wd)
+	return c
+
 func _build_ground() -> void:
 	var mat := _shader("res://shaders/ground.gdshader")
 	_ground_mat = mat
@@ -1088,6 +1120,8 @@ func _build_ground() -> void:
 	for b in gn:
 		for a in gn:
 			hs[b * gn + a] = _look_h(a * step, b * step)
+		if b % 16 == 15:
+			await Loading.step("land")   # (see below)
 	for cz in range(0, N, CHUNK):
 		for cx in range(0, N, CHUNK):
 			var v := PackedVector3Array()
@@ -1111,7 +1145,7 @@ func _build_ground() -> void:
 					nn.append(Vector3((hs[gb * gn + a0] - hs[gb * gn + a1]) / (a1 - a0), step, (hs[b0 * gn + ga] - hs[b1 * gn + ga]) / (b1 - b0)).normalized())
 					var wd := water_dist(x, z)
 					var zone := _ground_zone(x, z, wd)
-					cc.append(zone[0])
+					cc.append(_shore_col(zone[0], x, z, wd))
 					uv.append(Vector2(zone[1], zone[2]))
 					uv2.append(Vector2(wd, zone[3]))
 			for b in cnt - 1:
@@ -1147,6 +1181,7 @@ func _build_ground() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			add_child(mi)
 			_ground[Vector2i(cx, cz)] = [mi, v, nn, cc, uv, uv2, idx]
+		await Loading.step("land")   # (a row of ground is laid: with a loading screen up, a picture is drawn; otherwise nothing waits)
 
 ## Paints the ground afresh round these tiles (keys): their jungle is gone for good, or back.
 ## Many at once (a save being loaded) repaint their whole pieces of ground; one or two only what lies round them.
@@ -1186,7 +1221,7 @@ func _repaint(keys: Array) -> void:
 				var wd := water_dist(x, z)
 				var zone := _ground_zone(x, z, wd)
 				var k := b * cnt + a
-				cc[k] = zone[0]
+				cc[k] = _shore_col(zone[0], x, z, wd)
 				uv[k] = Vector2(zone[1], zone[2])
 				uv2[k] = Vector2(wd, zone[3])
 		e[3] = cc
@@ -1241,7 +1276,7 @@ func _build_water() -> void:
 					nn.append(Vector3.UP)
 					var flow := smoothstep(SEA_Z + 0.6, SEA_Z - 2.2, z if _shores.is_empty() else SEA_Z + 1.0)
 					cc.append(Color(clampf(-wd[g] / 0.8 + 0.12, 0.0, 1.0), flow, _churn(x, z), 0.75 if _on_pond(x, z) else 1.0))
-					uv.append(Vector2(wd[g], 1.0))
+					uv.append(Vector2(wd[g], 1.0 + (0.0 if _on_pond(x, z) else sea_w(x, z, wd[g]))))   # y: 1 = surface, + how much it is open sea
 					var mid := river_x(maxf(z, _s["z0"]) if not _riv.is_empty() else z)
 					if not _brook.is_empty() and z < _brook[2] and absf(x - brook_x(z)) < absf(x - mid):
 						mid = brook_x(z)
@@ -1329,6 +1364,8 @@ static func _r01(x: float) -> float:
 func _foam_disc(x: float, z: float, size: Vector2, mode: int, y := WATER_Y + 0.02) -> void:
 	var m := _shader("res://shaders/fall.gdshader")
 	m.set_shader_parameter("mode", mode)
+	if mode == 2:
+		m.set_shader_parameter("splash", sea_w(x, z, water_dist(x, z)))
 	m.render_priority = 1
 	var q := PlaneMesh.new()
 	q.size = size
@@ -1597,6 +1634,7 @@ const KINDS := {
 	"reeds": [2, false], "lotus": [2, false], "shells": [1, false], "driftwood": [1, true], "wild": [3, false], "tuft": [3, false],
 	"canopy": [3, true, 1], "pitcher": [2, false], "mangrove": [2, true], "paddy": [1, false],
 	"clump": [2, false], "pebbles": [2, false], "frond": [1, false], "tea": [2, true],
+	"vine": [2, false], "husk": [2, false],   # a sea beach (last, so that the kinds before them grow as they always did)
 }
 
 const LITTER := ["pebbles", "frond", "clump", "wild", "shells"]   # too small to see from far off: hidden beyond LITTER_FAR
@@ -1645,6 +1683,35 @@ func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> vo
 				else:
 					Props.blade(b, o, tip, Vector3(-d.z, 0, d.x) * 0.018, Props._g("617f32"), tint, b.sway)
 			b.sway = 0.0
+		"vine":   # tapak kuda, the beach morning glory: runners over the sand, round leaves in pairs, a few pink trumpets
+			b.sway = 0.12
+			for i in 4 + variant:
+				var a := TAU * i / (4.0 + variant) + rng.randf_range(-0.4, 0.4)
+				var d := Vector3(cos(a), 0, sin(a))
+				var side := Vector3(-d.z, 0, d.x)
+				var far := rng.randf_range(0.26, 0.46)
+				var bend := rng.randf_range(-0.12, 0.12)
+				var pts := PackedVector3Array()
+				for q in 4:
+					pts.append(d * (far * q / 3.0) + side * (bend * sin(q * 1.3)) + Vector3.UP * 0.012)
+				b.tube(pts, 0.006, Props._g("7a8a4a"), MB.COL, 3, 0.004, 0.2)
+				for q in 5:
+					var at := pts[1 + (q >> 1)].lerp(pts[mini(2 + (q >> 1), 3)], 0.5 * (q % 2)) + Vector3.UP * 0.02
+					for sg: float in [-1.0, 1.0]:
+						var tip := at + side * sg * 0.075 + d * 0.02 + Vector3.UP * 0.03
+						Props._leaf(b, at, tip, d * 0.036, (Vector3.UP + side * sg * 0.5).normalized(), Props._g("3f7a3a"), Props._vary(Props._g("79b04e"), rng), 0.6)
+				if i % 2 == 0:
+					var at := pts[2] + Vector3.UP * 0.05
+					Props.stem(b, pts[2], at, 0.003)
+					Props._flower(b, at, (Vector3.UP + d * 0.5).normalized(), 0.05, Props._g("e58fc6") if variant == 0 else Props._g("c98be0"))
+			b.sway = 0.0
+		"husk":   # what the tide and the palms leave: coconut husks split open, an old nut, a grey palm stalk
+			for i in 2 + variant:
+				var a := rng.randf_range(0.0, TAU)
+				var p := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.05, 0.22)
+				b.sph(0.062, p.x, 0.03, p.z, Props._g("8a6a44").lerp(Props._g("6b5136"), rng.randf()), MB.COL, Vector3(1.25, 0.62, 0.9), 6, 4, 0.3, i + 3, 0.4)
+				b.sph(0.034, p.x + 0.015, 0.05, p.z, Props._g("c9ad7c"), MB.COL, Vector3(1.2, 0.5, 0.85), 5, 3)   # the pale fibre inside
+			b.tube(PackedVector3Array([Vector3(-0.3, 0.015, 0.12), Vector3(-0.05, 0.03, 0.2), Vector3(0.24, 0.02, 0.24)]), 0.02, Props._g("9c9080"), MB.COL, 4, 0.008, 0.3)
 		"pebbles":
 			for i in 5:
 				var s := rng.randf_range(0.018, 0.05)
@@ -1888,6 +1955,7 @@ func _build_plants() -> void:
 				GRASS:
 					if wd < 1.3 and rng.randf() < 0.35:
 						put.call(["flower", "fern", "rock", "bush"][rng.randi() % 4], i + rng.randf_range(0.2, 0.8), j + rng.randf_range(0.2, 0.8), rng.randf_range(0.75, 1.15))
+	await Loading.step("trees")   # (as in _build_ground: a picture of the loading screen, when one is up)
 	# life along the river: boulders with foam collars, reeds, lotus in the slack water
 	var collars: Array = []
 	if site_id == 0:
@@ -1975,6 +2043,7 @@ func _build_plants() -> void:
 			put.call("frond", x, z, rng.randf_range(0.7, 1.0))
 	rng = own
 	for kname: String in KINDS:
+		await Loading.step("trees")
 		for vi in int(KINDS[kname][0]):
 			var l: Array = (lists[kname] as Array)[vi]
 			if l.is_empty():
@@ -2245,11 +2314,15 @@ func _river_life(put: Callable, rng: RandomNumberGenerator, collars: Array) -> v
 					stone.call(x, z, rng.randf_range(0.6, 1.1))
 
 	if site_id > 2 and _shores.is_empty():   # green river shores
+		# ...but where surf breaks on the sand no reeds stand in it: beach creepers and what the tide leaves, above its reach.
+		# (The same numbers are drawn either way, so that everything after this stands where it always stood.)
+		var beach := sea_beach()
+		var kinds := ["vine", "husk", "bush", "vine", "pandan"] if beach else ["reeds", "fern", "bush", "reeds", "pandan"]
 		for k in 66:
 			var x := rng.randf_range(14.0 * K, N - 0.6)
 			if site_id > 4 and water_dist(x, SEA_Z - 0.6) < 0.2:
 				continue   # (the mouth of a river)
-			put.call(["reeds", "fern", "bush", "reeds", "pandan"][k % 5], x, SEA_Z + 0.25 * sin(x * 0.55) - rng.randf_range(0.0, 0.5), rng.randf_range(0.7, 1.1), WATER_Y if k % 5 == 0 else NAN)
+			put.call(kinds[k % 5], x, SEA_Z + 0.25 * sin(x * 0.55) - rng.randf_range(0.0, 0.5) - (0.95 if beach else 0.0), rng.randf_range(0.7, 1.1), WATER_Y if k % 5 == 0 and not beach else NAN)
 
 func _near_bridge(x: float, z: float) -> bool:
 	for e: Vector2 in _bridge_ends:

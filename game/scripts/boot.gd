@@ -1,0 +1,30 @@
+extends Node
+## The first scene: nothing but the loading screen, put up at once, while the game itself (main.tscn and, through it,
+## every script there is) is read on a thread. Reading it takes longer than building the land; done here it took
+## place before the first picture, behind the engine's still splash.
+## Only Loading is named here: any other class of the game would have to be read before this could start.
+## Checks, pictures and the automatic player (Loading.wanted) go straight on to main.tscn, as they always did.
+
+const MAIN := "res://main.tscn"
+
+func _ready() -> void:
+	if not Loading.cover(get_tree(), "boot", ""):
+		get_tree().change_scene_to_file.call_deferred(MAIN)
+		return
+	await get_tree().process_frame   # the screen is on the glass: now the long part
+	var t0 := Time.get_ticks_msec()
+	var fps := Engine.max_fps
+	Engine.max_fps = 12              # the kite can do with that, and the reading gets the rest of the machine
+	# (a browser without threads reads it right here, in one go: the page's own moving cover is still up then, shell.html)
+	if ResourceLoader.load_threaded_request(MAIN) != OK:
+		get_tree().change_scene_to_file(MAIN)
+		return
+	while ResourceLoader.load_threaded_get_status(MAIN) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	var scene := ResourceLoader.load_threaded_get(MAIN) as PackedScene
+	Engine.max_fps = fps
+	printerr("DIAG %s boot: first picture after %d ms, scripts read in %d ms" % [Time.get_time_string_from_system(), t0, Time.get_ticks_msec() - t0])
+	if scene == null:
+		get_tree().change_scene_to_file(MAIN)
+	else:
+		get_tree().change_scene_to_packed(scene)

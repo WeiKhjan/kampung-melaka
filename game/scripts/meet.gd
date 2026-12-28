@@ -303,7 +303,7 @@ func _closer(yes: bool) -> void:
 	if not yes:
 		return
 	ui._on_floater(m.node.position + Vector3(0, 0.75, 0), "", "heart")
-	ui.toast("★ " + L.t("bond_up", [g.agents.name_of(m), L.t("bond%d" % g.bonds.level(m))]), 2)
+	ui.notes.news("★ " + L.t("bond_up", [g.agents.name_of(m), L.t("bond%d" % g.bonds.level(m))]), 2)
 
 func _tone(t: String) -> void:
 	var r := {"liked": Parley.tone_of(m) == t, "closer": false, "counts": false}
