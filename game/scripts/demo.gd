@@ -321,7 +321,12 @@ static func open(m: Node, what: String) -> void:
 				await ui.get_tree().create_timer(2.5, true, false, true).timeout
 				print("FOLLOW mode=%s view=%s worker=%s lift=%.2f state=%s anim=%s" % [m.walk.mode, str(Vector2(m.rig.target.x, m.rig.target.z)), str(u.pos), u.lift, u.state, u.anim])
 	elif what.begins_with("place:"):
-		ui.start_place(what.substr(6))
+		ui.start_place(what.get_slice(":", 1))
+		if what.get_slice_count(":") > 2:   # "place:sawah:26,8": pointed at that spot
+			var at := what.get_slice(":", 2).split(",")
+			ui.placing["i"] = int(at[0])
+			ui.placing["j"] = int(at[1])
+			ui._update_ghost()
 	elif what.begins_with("cabaran"):   # the short runs: "cabaran" the cards, "cabaran:won" some medals first; in a run "cabaran:brief", ":tasks", ":end", ":late"
 		var how := what.get_slice(":", 1)
 		if how == "won" or how == "trophies":
