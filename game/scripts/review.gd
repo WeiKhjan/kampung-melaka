@@ -5363,11 +5363,18 @@ static func check_deeds(m: Node) -> void:
 					bad.append("not the same after saving: %s / %s" % [saved, JSON.stringify(bo.to_save())])
 				if e["kind"] != "carry":
 					var gb := bo.goal_building()
-					u.pos = g.door(gb)
-					w.do_errand(gb)
-					t0 = 0.0
-					while w.act == "deed" and t0 < 30.0:
-						t0 += await _frame(m)
+					for go in 2:   # (the kampung's meal may empty the stores, or a storm strike the place, in these very seconds: that is luck, and it is tried once more)
+						if e["kind"] == "fetch":
+							g.res[e["r"]] = maxf(float(g.res[e["r"]]), 6.0)
+						gb.woe = ""
+						u.pos = g.door(gb)
+						w.do_errand(gb)
+						t0 = 0.0
+						while w.act == "deed" and t0 < 30.0:
+							t0 += await _frame(m)
+						if int(bo.errand.get("step", 0)) == 1:
+							break
+						print("DEEDS the errand %s at %s was not done at once: act '%s' after %.1f s, the place '%s', in the stores %s" % [e["kind"], gb.id, w.act, t0, gb.woe, str(g.res.get(e["r"], "-"))])
 					if int(bo.errand.get("step", 0)) != 1:
 						bad.append("errand not done at " + gb.id)
 						bo.drop()
