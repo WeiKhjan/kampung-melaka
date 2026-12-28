@@ -5141,8 +5141,12 @@ static func check_flags(m: Node) -> void:
 			if not Rect2(Vector2.ZERO, sm._sea.size).encloses(sm._lab[k]):
 				print("bad: the name of place %d is off the chart" % k)
 				bad += 1
+			for j in k:
+				if sm._lab[k].intersects(sm._lab[j]):
+					print("bad: the names of places %d and %d lie on each other (language %d)" % [j, k, l])
+					bad += 1
 			for j in sm._pt.size():   # no name is written over a flag
-				if sm._lab[k].intersects(sm._cloth(j, 1.35 if j == sm.sel else 1.0)):
+				if sm._lab[k].intersects(sm._cloth(j, sm._grow(j))):
 					print("bad: the name of place %d lies over the flag of place %d (language %d)" % [k, j, l])
 					bad += 1
 		var last := ui._cards.size() - 1

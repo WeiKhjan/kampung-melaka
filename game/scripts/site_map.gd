@@ -65,6 +65,7 @@ const SHIPS := [[110.6, 6.3, 1.0, -1.0], [105.3, 3.9, 0.8, 1.0], [111.3, 4.2, 0.
 const SERPENT := Vector2(119.1, 2.6)
 const SCALE := Vector2(105.6, 7.0)
 const HIT := 30.0           # a pin answers this far from its middle: a finger's width
+const ROOMY := 45.0         # pixels to a degree from which the chart counts as roomy (a wide screen)
 const POLE := 0.9           # the staff stands this far west of the spot, in pin radii...
 const FLAG_W := 2.8         # ...and its flag is this long (and half as high: the state flags are 2 : 1)
 
@@ -288,6 +289,13 @@ func _label_at(k: int, side: String, sz: Vector2) -> Vector2:
 		"b": return Vector2(p.x - sz.x * 0.5, p.y + 5.0)
 	return Vector2(p.x + r * (FLAG_W - POLE) + 4.0, p.y - r * 1.7 - sz.y * 0.5)
 
+## How much larger than the others a pin is drawn: the chosen one and the one pointed at stand out, where the chart has
+## the room for it. On a small chart the flags stand too close; there the gold ring and the name mark the chosen place.
+func _grow(k: int) -> float:
+	if _k < ROOMY:
+		return 1.0
+	return 1.35 if k == sel else (1.15 if k == hov else 1.0)
+
 ## The cloth of a pin's flag with room for its waving, and the foot of the pin (its ring and the staff under the cloth).
 func _cloth(k: int, grow := 1.0) -> Rect2:
 	var r := _r * grow
@@ -304,7 +312,9 @@ func _place_labels() -> void:
 	_lab.clear()
 	var n := _pt.size()
 	var room := Rect2(Vector2.ZERO, _sea.size).grow(-7.0)
-	# (a flag is larger, and so higher on its staff, while its place is the chosen one: a name keeps clear of both)
+	# (on a roomy chart a flag is larger, and so higher on its staff, while its place is the chosen one: a name keeps
+	# clear of both)
+	var big := 1.35 if _k >= ROOMY else 1.0
 	for k in n:
 		var sz := Vector2(font.get_string_size(_names[k], HORIZONTAL_ALIGNMENT_LEFT, -1, _fs).x + 14.0, font.get_height(_fs) + 4.0).ceil()
 		var want := str(SIDE.get(_ids[k], "r" if _ll[k].x < 108.5 else "l"))
@@ -330,17 +340,17 @@ func _place_labels() -> void:
 			var r := Rect2(to.round(), sz)
 			var bad := float(spot[1]) + at.distance_to(to) * 0.05
 			for j in n:
-				if _cloth(j).merge(_cloth(j, 1.35)).intersects(r):
+				if _cloth(j).merge(_cloth(j, big)).intersects(r):
 					bad += 100.0
 				elif _foot(j, 1.35).intersects(r):
 					bad += 3.0 if j == k else 12.0
 				if j < _lab.size() and _lab[j].grow(2.0).intersects(r):
-					bad += 20.0
+					bad += 60.0
 			if bad < best_bad:
 				best_bad = bad
 				best = r
-		if best_bad >= 100.0:
-			# even so it would lie on a flag: the nearest clear spot farther off, tied to its place by a fine line
+		if best_bad >= 60.0:
+			# even so it would lie on a flag or on another name: the nearest clear spot farther off, tied to its place by a fine line
 			var mid := _pt[k] - Vector2(0, _r * 1.7)
 			var near := INF
 			for gy in range(-7, 8):
@@ -351,7 +361,7 @@ func _place_labels() -> void:
 						continue
 					var clear := true
 					for j in n:
-						if _cloth(j).merge(_cloth(j, 1.35)).intersects(r) or _foot(j, 1.1).intersects(r) or (j < _lab.size() and _lab[j].grow(1.0).intersects(r)):
+						if _cloth(j).merge(_cloth(j, big)).intersects(r) or _foot(j, 1.1).intersects(r) or (j < _lab.size() and _lab[j].grow(1.0).intersects(r)):
 							clear = false
 							break
 						if j != k and _body(j, 1.1).grow(9.0).intersects(r):
@@ -742,7 +752,7 @@ func _draw_pin(k: int) -> void:
 	var c := _pins
 	var p := _pt[k]
 	var chosen := k == sel
-	var r := _r * (1.35 if chosen else (1.15 if k == hov else 1.0))
+	var r := _r * _grow(k)
 	# its shadow on the chart, and a gold ring round the chosen place
 	c.draw_set_transform(p, 0.0, Vector2(1.0, 0.5))
 	c.draw_circle(Vector2.ZERO, r * 0.8, Color(0, 0, 0, 0.25), true, -1.0, true)
