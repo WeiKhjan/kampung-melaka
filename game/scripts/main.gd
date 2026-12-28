@@ -116,6 +116,9 @@ func _ready() -> void:
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(rig, sky, game, terrain)
+	year = Year.new()   # the land turns with the kampung's year: wet green, dry gold, flowers before a feast
+	add_child(year)
+	year.setup(game, sky, terrain, arg("year"))   # review: --year=wet,dry,bloom (0..1 each) holds it there
 	cloud = Cloud.new()
 	add_child(cloud)
 	if arg("cloud") != "":   # tests: point cloud saves at a local server
@@ -462,6 +465,10 @@ func _ready() -> void:
 			await Review.check_notes(self)
 			get_tree().quit()
 			return
+		if arg("check") == "year":
+			await ReviewYear.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "help":
 			await Review.check_help(self)
 			get_tree().quit()
@@ -537,6 +544,7 @@ func _ready() -> void:
 
 var walk: Walk
 var moments: Moments
+var year: Year
 var _followed: Agents.Unit
 ## Review: keeps the camera on one villager — the first who works at the building id given by --follow (or "any").
 func _follow_now() -> void:

@@ -849,7 +849,7 @@ static func _sawah(b: MB) -> void:
 static func _rice(b: MB) -> void:
 	# one clump: arching blades and nodding seed heads (tinted green to gold per instance)
 	var buf := b.leaf
-	var m2 := Vector2(MB.LEAF, 0)
+	var m2 := Vector2(MB.LEAF + 1.0, 0)   # (+1: the leaf shader leaves its colour alone, whatever the time of year: it tells the rice's growth)
 	for i in 10:
 		var a := TAU * i / 10.0 + 0.3 * (i % 2)
 		var dir := Vector3(sin(a), 0, cos(a))
