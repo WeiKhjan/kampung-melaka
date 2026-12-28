@@ -377,6 +377,11 @@ func apply(dt: float) -> void:
 	env.fog_density = lerpf(hz - 0.055 * noon, HAZE_RAIN, gloom)
 	env.fog_height = lerpf(-0.6, 0.55, dawn)
 	env.fog_height_density = lerpf(0.16, 0.3, dawn)
+	var hung: float = float(Terrain.site().get("mist", 0.0))   # a place where the cloud never quite lifts
+	if hung > 0.0:
+		env.fog_density = maxf(env.fog_density, lerpf(env.fog_density, HAZE_DAWN + 0.06, hung))
+		env.fog_height = lerpf(env.fog_height, 1.5, hung)
+		env.fog_height_density = lerpf(env.fog_height_density, 0.42, hung)
 	var lin := air.srgb_to_linear()
 	RenderingServer.global_shader_parameter_set("sky_reflection", Vector3(air.r, air.g, air.b))
 	_back_mat.set_shader_parameter("top", Vector3(air.r, air.g, air.b) * 0.95)

@@ -155,7 +155,31 @@ func _log(list: VBoxContainer, w: float) -> void:
 	if st.log.is_empty():
 		list.add_child(ui.lbl(L.t("book_empty"), UI.F_M, UI.TEAK, true))
 
+## What has been seen happen here (Threads): no count of what is missing, these are memories and not a collection.
+func _tales(list: VBoxContainer) -> void:
+	var th: Threads = g.fest.threads if g.fest != null else null
+	if th == null or th.seen.is_empty():
+		return
+	var hd := ui.hbox(6)
+	list.add_child(hd)
+	hd.add_child(ui.icon("star", 22))
+	hd.add_child(ui.lbl(L.t("book_tales"), 18, UI.MAROON))
+	list.add_child(ui.lbl(L.t("book_tales_d"), 15, UI.TEAK, true))
+	var ids: Array = th.seen.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return int(th.seen[a][0]) < int(th.seen[b][0]) if int(th.seen[a][0]) != int(th.seen[b][0]) else a < b)
+	var fl := ui.flow(6, 6)
+	list.add_child(fl)
+	for id: String in ids:
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", ui.sbox(UI.CREAM, UI.R_CHIP, Color(UI.TEAK, 0.5), 1, 6))
+		p.mouse_filter = Control.MOUSE_FILTER_PASS
+		p.add_child(ui.lbl(Threads.title(id), 16, UI.INK))
+		fl.add_child(p)
+		var tid: String = id
+		ui.tappable(p, func() -> void: ui.show_card(Threads.title(tid), Threads.body(tid), L.t("book_tale_seen", [int(th.seen[tid][0]), int(th.seen[tid][1])])), true)
+
 func _cards(list: VBoxContainer, _w: float) -> void:
+	_tales(list)
 	list.add_child(ui.chip(UI.row("book", "%d / %d" % [st.seen.size(), st.cards_total()], "good" if st.seen.size() >= st.cards_total() else ""), UI.F_M))
 	list.add_child(ui.lbl(L.t("book_cards_d"), 15, UI.TEAK, true))
 	for grp: String in Cards.GROUPS:

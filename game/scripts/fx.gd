@@ -118,6 +118,7 @@ func _process(dt: float) -> void:
 	var mist_light := sky.env.fog_light_color.lerp(lit, 0.65).lightened(0.16 * day)
 	_mist.set_shader_parameter("tint", Vector3(mist_light.r, mist_light.g, mist_light.b))
 	var mist := maxf(sky.dawn * (0.61 - 0.33 * sky.rain_strength), wet * 0.21)
+	mist = maxf(mist, float(Terrain.site().get("mist", 0.0)) * (0.7 + 0.12 * sin(sky.t * TAU * 3.0)))   # (the highlands: at every hour)
 	_mist.set_shader_parameter("amount", mist * lerpf(0.55, 1.0, smoothstep(3.0, 11.0, rig.zoom)))
 	_banks.visible = mist > 0.004
 	var light := (0.21 * sky.dawn + 0.13 * sky.gold + 0.18 * sky.noon) * (1.0 - sky.overcast)
@@ -241,6 +242,146 @@ static func sparkle(node: Node3D, at: Vector3, width: float) -> void:
 	p.emitting = true
 	node.add_child(p)
 	p.finished.connect(p.queue_free)
+
+## The sparks of a blow, thrown the way it went (heavy: more of them, and farther).
+static func hit(node: Node3D, at: Vector3, dir: Vector3, heavy: bool, col: Color) -> void:
+	if Prefs.low or Agents.HEADLESS:
+		return
+	var p := CPUParticles3D.new()
+	p.amount = 12 if heavy else 6
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.lifetime = 0.34 if heavy else 0.26
+	p.direction = dir.normalized()
+	p.spread = 38.0
+	p.gravity = Vector3(0, -3.2, 0)
+	p.initial_velocity_min = 0.7
+	p.initial_velocity_max = 2.1 if heavy else 1.5
+	p.scale_amount_min = 0.3
+	p.scale_amount_max = 0.75 if heavy else 0.55
+	var cv := Curve.new()
+	cv.add_point(Vector2(0, 1))
+	cv.add_point(Vector2(1, 0))
+	p.scale_amount_curve = cv
+	p.mesh = _star()
+	p.color = col
+	p.position = at
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	node.add_child(p)
+	p.finished.connect(p.queue_free)
+
+## A low puff of dust where something heavy comes down.
+static func dust(node: Node3D, at: Vector3, n: int) -> void:
+	if Prefs.low or Agents.HEADLESS:
+		return
+	if _dust_mesh == null:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true
+		m.vertex_color_use_as_albedo = true
+		m.albedo_color = Color(0.74, 0.66, 0.52, 0.5)
+		var q := SphereMesh.new()
+		q.radius = 0.05
+		q.height = 0.07
+		q.radial_segments = 6
+		q.rings = 3
+		q.material = m
+		_dust_mesh = q
+	if n <= 0:
+		return
+	var p := CPUParticles3D.new()
+	p.amount = n
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.lifetime = 0.8
+	p.direction = Vector3.UP
+	p.spread = 80.0
+	p.flatness = 0.7
+	p.gravity = Vector3(0, 0.12, 0)
+	p.initial_velocity_min = 0.25
+	p.initial_velocity_max = 0.6
+	p.damping_min = 1.2
+	p.damping_max = 1.8
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.5
+	var cv := Curve.new()
+	cv.add_point(Vector2(0, 0.5))
+	cv.add_point(Vector2(0.3, 1))
+	cv.add_point(Vector2(1, 0))
+	p.scale_amount_curve = cv
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 1))
+	gr.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = gr
+	p.mesh = _dust_mesh
+	p.position = at
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	node.add_child(p)
+	p.finished.connect(p.queue_free)
+
+static var _dust_mesh: SphereMesh
+
+## tavern: what comes up at the roadside (see Agents._tipsy_stop). Small, quick, and gone.
+static func sick(node: Node3D, at: Vector3, dir: Vector3) -> void:
+	if Prefs.low or Agents.HEADLESS:
+		return
+	dust(node, at, 0)   # (makes the shared mesh)
+	var p := CPUParticles3D.new()
+	p.amount = 9
+	p.one_shot = true
+	p.explosiveness = 0.75
+	p.lifetime = 0.45
+	p.direction = dir.normalized()
+	p.spread = 16.0
+	p.gravity = Vector3(0, -3.0, 0)
+	p.initial_velocity_min = 0.35
+	p.initial_velocity_max = 0.75
+	p.scale_amount_min = 0.25
+	p.scale_amount_max = 0.5
+	p.color = Color(0.86, 0.8, 0.45, 0.95)
+	p.mesh = _dust_mesh
+	p.position = at
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	node.add_child(p)
+	p.finished.connect(p.queue_free)
+
+## Powder smoke: a white burst along `dir` that hangs and drifts (a musket: size 1; a ship's gun: 4), and the flash.
+static func gunsmoke(node: Node3D, at: Vector3, dir: Vector3, size: float) -> void:
+	if Prefs.low or Agents.HEADLESS:
+		return
+	dust(node, at, 0)   # (makes the shared mesh)
+	var p := CPUParticles3D.new()
+	p.amount = 10 if size < 2.0 else 22
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.lifetime = 1.5 if size < 2.0 else 2.6
+	p.direction = dir.normalized()
+	p.spread = 20.0
+	p.gravity = Vector3(0.12, 0.22, 0.0)
+	p.damping_min = 1.6
+	p.damping_max = 2.6
+	p.initial_velocity_min = 0.5 * sqrt(size)
+	p.initial_velocity_max = 1.7 * sqrt(size)
+	p.scale_amount_min = 0.8 * size
+	p.scale_amount_max = 1.9 * size
+	var cv := Curve.new()
+	cv.add_point(Vector2(0, 0.35))
+	cv.add_point(Vector2(0.25, 1.0))
+	cv.add_point(Vector2(1, 0.0))
+	p.scale_amount_curve = cv
+	p.color = Color(0.93, 0.92, 0.9, 0.8)
+	p.mesh = _dust_mesh
+	p.position = at
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	node.add_child(p)
+	p.finished.connect(p.queue_free)
+	hit(node, at, dir, size >= 2.0, Color(1.0, 0.82, 0.4))
 
 # ---------- shared meshes ----------
 
@@ -419,9 +560,10 @@ func _bat_flight(dt: float) -> void:
 	_bat_t += dt / BAT_FLIGHT
 	_bats.visible = true
 	var m: Array = Terrain.MOUTHS[0]
-	var from := Vector3(m[0], float(m[2]) * 0.45, float(m[4]) - 1.6)        # inside the mouth, under its arch
-	var over := Vector3(float(m[0]) - 2.0, float(m[2]) + 1.2, float(m[4]) + 9.0)   # up over the meadow
-	var away := Vector3(float(m[0]) - 20.0, 9.5, Terrain.N + 14.0)          # and out over the sea
+	const K := Terrain.K
+	var from := Vector3(m[0], float(m[2]) * 0.45, float(m[4]) - 1.6 * K)        # inside the mouth, under its arch
+	var over := Vector3(float(m[0]) - 2.0 * K, float(m[2]) + 1.2, float(m[4]) + 9.0 * K)   # up over the meadow
+	var away := Vector3(float(m[0]) - 20.0 * K, 9.5 * K, Terrain.N + 14.0)          # and out over the sea
 	for k in BATS:
 		var q := _bat_t * 1.6 - 0.6 * k / float(BATS)   # each sets off a little after the one before
 		if q <= 0.0 or q >= 1.0:
@@ -501,6 +643,15 @@ func _make_mist() -> void:
 			var x := Terrain.river_x(z)
 			at.append(Vector3(x + _rng.randf_range(-0.8, 0.8), 0.35, z))
 			sz.append(_rng.randf_range(0.8, 1.4))
+	if Terrain.site().has("mist"):   # banks of it over the whole valley and on the hills
+		for z in range(2, int(Terrain.SEA_Z), 3):
+			for x in range(2, Terrain.N - 1, 3):
+				if _rng.randf() < 0.3:
+					continue
+				var px := x + _rng.randf_range(-1.2, 1.2)
+				var pz := z + _rng.randf_range(-1.2, 1.2)
+				at.append(Vector3(px, maxf(0.0, game.terrain.height(px, pz)) + _rng.randf_range(0.5, 1.5), pz))
+				sz.append(_rng.randf_range(1.5, 2.5))
 	for k in int(Terrain.N / 2.25):   # and along the shore
 		at.append(Vector3(1.5 + k * 2.2, 0.3, Terrain.SEA_Z + _rng.randf_range(-0.4, 1.6)))
 		sz.append(_rng.randf_range(0.9, 1.6))

@@ -1034,12 +1034,12 @@ static func fence(b: MB, x0: float, z0: float, x1: float, z1: float, h := 0.26, 
 		b.box(ln, 0.028, 0.02, (x0 + x1) * 0.5, h * (0.4 + 0.42 * k), (z0 + z1) * 0.5, col.lightened(0.1 + 0.06 * k), MB.WOOD, Vector3(0, ry, 0))
 
 static func sampan(b: MB, col := Color(0.48, 0.34, 0.22)) -> void:
-	# small river boat pointing along +z
-	b.box(0.34, 0.1, 1.0, 0, 0, 0, col, MB.WOOD)
-	b.box(0.26, 0.1, 0.3, 0, 0.02, 0.6, col.darkened(0.1), MB.WOOD, Vector3(-0.35, 0, 0))
-	b.box(0.26, 0.1, 0.3, 0, 0.02, -0.6, col.darkened(0.1), MB.WOOD, Vector3(0.35, 0, 0))
-	b.box(0.36, 0.02, 0.1, 0, 0.1, 0.15, col.lightened(0.15), MB.WOOD)
-	b.box(0.36, 0.02, 0.1, 0, 0.1, -0.2, col.lightened(0.15), MB.WOOD)
+	# Use the same built-up hull as the jetty boats. Keep the load low and off the thwarts.
+	Models._w_boat(b, col, MB.C("dfab63"), 1.06)
+	Models._w_oar(b, Vector3(-0.09, 0.121, 0.41), Vector3(0.085, 0.121, -0.31))
+	for k in 3:
+		b.torus(0.058 - k * 0.011, 0.006, -0.055, 0.069 + k * 0.004, -0.135, MB.C("dab580"), MB.PANDAN, 12, 4)
+	basket(b, 0.023, 0.061, 0.153)
 
 ## Slatted crate with corner battens.
 static func crate(b: MB, x: float, y: float, z: float, s := 0.2, col := Color(0.62, 0.47, 0.3)) -> void:
@@ -1051,47 +1051,89 @@ static func crate(b: MB, x: float, y: float, z: float, s := 0.2, col := Color(0.
 
 ## Plump tied sack.
 static func sack(b: MB, x: float, y: float, z: float, col := Color(0.78, 0.7, 0.52)) -> void:
-	b.sph(0.1, x, y + 0.075, z, col, MB.PANDAN, Vector3(1, 0.8, 0.8), 7, 5)
-	b.cyl(0.04, 0.016, 0.04, x, y + 0.145, z, col.lightened(0.12), MB.COL, 5)
-	b.cyl(0.021, 0.021, 0.012, x, y + 0.14, z, MB.C("7a4a2c"), MB.COL, 5)
+	# A flat foot, slumped shoulders and the gathered fabric above the cord.
+	var i := b.solid.v.size()
+	b.lathe(PackedVector2Array([Vector2(0.068, 0), Vector2(0.092, 0.017), Vector2(0.101, 0.06), Vector2(0.091, 0.102), Vector2(0.047, 0.133), Vector2(0.019, 0.144), Vector2(0.036, 0.174)]), x, y, z, col, MB.PANDAN, 14, Vector3.ZERO, 0.25, false)
+	var origin := b.base * Vector3(x, y, z)
+	var inv := b.base.basis.inverse()
+	for k in range(i, b.solid.v.size()):
+		var v := inv * (b.solid.v[k] - origin)
+		var fold := cos(atan2(v.x, v.z) * 5.0) * smoothstep(0.07, 0.17, v.y)
+		v.x = v.x * (1.0 + 0.16 * fold) + v.y * 0.085
+		v.z *= 0.82 + 0.14 * fold
+		v.y += 0.006 * fold
+		b.solid.v[k] = origin + b.base.basis * v
+		b.solid.c[k] = b.solid.c[k].darkened(0.22 * maxf(0.0, -fold))
+	b.torus(0.021, 0.005, x + 0.012, y + 0.145, z, MB.C("784426"), MB.COL, 10, 4)
 
 ## Bellied cask with hoops.
 static func barrel(b: MB, x: float, y: float, z: float) -> void:
-	b.lathe(PackedVector2Array([Vector2(0.066, 0), Vector2(0.085, 0.07), Vector2(0.085, 0.13), Vector2(0.066, 0.2)]), x, y, z, MB.C("8f6640"), MB.WOOD, 8)
+	b.lathe(PackedVector2Array([Vector2(0.067, 0), Vector2(0.08, 0.046), Vector2(0.085, 0.1), Vector2(0.08, 0.154), Vector2(0.067, 0.2), Vector2(0.059, 0.2), Vector2(0.059, 0.191)]), x, y, z, MB.C("996b42"), MB.WOOD, 12, Vector3.ZERO, 0.25, false)
 	for k in 2:
-		b.cyl(0.082, 0.082, 0.014, x, y + 0.035 + 0.115 * k, z, MB.C("4c3a2c"), MB.COL, 8)
+		b.cyl(0.084 if k == 0 else 0.081, 0.081 if k == 0 else 0.084, 0.014, x, y + 0.036 + 0.114 * k, z, MB.C("493e36"), MB.COL, 12)
+	b.cyl(0.011, 0.011, 0.004, x + 0.028, y + 0.191, z, MB.C("5a3824"), MB.WOOD, 7)
 
 ## Woven basket with a rolled rim, optionally heaped with something.
 static func basket(b: MB, x: float, y: float, z: float, fill := Color(-1, 0, 0)) -> void:
-	b.cyl(0.085, 0.06, 0.1, x, y, z, MB.C("c8a468"), MB.WEAVE, 8)
-	b.torus(0.084, 0.011, x, y + 0.1, z, MB.C("94703e"), MB.COL, 8, 3)
-	if fill.r >= 0.0:
-		b.sph(0.076, x, y + 0.095, z, fill, MB.COL, Vector3(1, 0.5, 1), 7, 4, 0.25, 3)
+	# Turn back down inside the mouth so an empty basket has a visible hollow.
+	b.lathe(PackedVector2Array([Vector2(0.055, 0), Vector2(0.07, 0.025), Vector2(0.085, 0.098), Vector2(0.076, 0.098), Vector2(0.06, 0.028)]), x, y, z, MB.C("c8a468"), MB.WEAVE, 12, Vector3.ZERO, 0.25, false)
+	b.torus(0.082, 0.009, x, y + 0.099, z, MB.C("9c6938"), MB.COL, 12, 4)
+	if fill.r < 0.0:
+		return
+	# A lower layer in shadow and a loose crown, all in one surface.
+	b.cyl(0.076, 0.072, 0.014, x, y + 0.075, z, fill.darkened(0.33), MB.COL, 10)
+	for k in 7:
+		var a := k * TAU / 6.0
+		var r := 0.049 if k < 6 else 0.0
+		var c := fill.lerp(Color(1, 0.77, 0.32), 0.09 * (k % 3))
+		b.sph(0.026, x + cos(a) * r, y + (0.107 if k < 6 else 0.123), z + sin(a) * r, c, MB.COL, Vector3(1, 0.94, 1), 6, 4, 0.045, k)
 
 ## Small earthen water jar.
 static func jar(b: MB, x: float, y: float, z: float, col := Color(0.45, 0.3, 0.22)) -> void:
-	b.lathe(PackedVector2Array([Vector2(0.045, 0), Vector2(0.086, 0.075), Vector2(0.078, 0.13), Vector2(0.036, 0.165), Vector2(0.05, 0.195)]), x, y, z, col, MB.GLAZE, 8)
-	b.cyl(0.036, 0.036, 0.002, x, y + 0.196, z, col.darkened(0.6), MB.COL, 6)
+	# Inset mouth, rolled lip and a darker glaze at the foot.
+	var sides := 12
+	b.lathe(PackedVector2Array([Vector2(0.044, 0), Vector2(0.05, 0.012), Vector2(0.074, 0.04), Vector2(0.086, 0.08), Vector2(0.084, 0.112), Vector2(0.071, 0.139), Vector2(0.041, 0.161), Vector2(0.037, 0.179), Vector2(0.047, 0.189), Vector2(0.046, 0.197), Vector2(0.034, 0.197), Vector2(0.032, 0.17)]), x, y, z, col, MB.GLAZE, sides, Vector3.ZERO, 0.38, false)
+	# The final ring and cap are down inside the lip.
+	for k in range(b.solid.c.size() - (2 * sides + 3), b.solid.c.size()):
+		b.solid.c[k] = col.darkened(0.82)
 
 ## Swallow-tailed banner on a gilt-tipped pole.
 static func banner(b: MB, x: float, z: float, h: float, col: Color) -> void:
 	b.cyl(0.012, 0.018, h, x, 0, z, MB.C("6b4a30"), MB.WOOD, 5)
 	b.box(0.016, 0.016, 0.27, x, h * 0.965, z + 0.12, MB.C("6b4a30"), MB.WOOD)
-	b.sway = 0.6
-	b.box(0.014, h * 0.36, 0.22, x, h * 0.6, z + 0.13, col, MB.SONGKET, Vector3.ZERO, 0.1)
-	for s: float in [-1.0, 1.0]:
-		b.box(0.014, h * 0.09, 0.08, x, h * 0.515, z + 0.13 + s * 0.07, col.darkened(0.08), MB.CLOTH, Vector3.ZERO, 0.1)
-	b.sway = 0.0
+	# One two-sided folded cloth. The wind shader reads the weight from
+	# vertex alpha, so the top stays sewn to the crossbar as the tips flutter.
+	var fabric := b.solid
+	for side: float in [1.0, -1.0]:
+		for row in 5:
+			var v := row / 4.0
+			for j in 7:
+				var u := j / 6.0
+				var phase := u * TAU * 1.5 + v * 1.3
+				var drop := 0.45 - 0.107 * (1.0 - absf(u * 2.0 - 1.0))
+				var p := Vector3(x + 0.016 * sin(phase) * v, h * (0.96 - v * drop), z + 0.02 + 0.22 * u)
+				var normal := Vector3(1, 0, -0.68 * cos(phase) * v).normalized() * side
+				var tint := col.lightened(0.2) if row == 4 or j == 0 or j == 6 else col
+				var i := fabric.v.size()
+				fabric.v.append(b.base * p)
+				fabric.n.append((b.base.basis * normal).normalized())
+				fabric.c.append(Color(tint, 1.0 - 0.62 * v * v))
+				fabric.uv.append(Vector2(u * 0.22, v * h * 0.45))
+				fabric.uv2.append(Vector2(MB.SONGKET, 0))
+				if j > 0 and row > 0:
+					b._face(fabric, i - 8, i - 7, i)
+					b._face(fabric, i - 8, i, i - 1)
 	b.sph(0.027, x, h + 0.025, z, MB.C("e8c050"), MB.GOLD, Vector3(1, 1.5, 1), 5, 3)
 
 # ---------- yard and shop pieces ----------
 
 ## Big glazed water jar (tempayan) with a coconut-shell dipper on its lid.
 static func tempayan(b: MB, x: float, y: float, z: float, col := Color(0.5, 0.29, 0.18)) -> void:
-	b.lathe(PackedVector2Array([Vector2(0.065, 0), Vector2(0.118, 0.09), Vector2(0.112, 0.17), Vector2(0.07, 0.22), Vector2(0.086, 0.245)]), x, y, z, col, MB.GLAZE, 9)
-	b.cyl(0.078, 0.082, 0.014, x, y + 0.245, z, MB.C("a87f4e"), MB.WOOD, 8)
-	b.sph(0.026, x, y + 0.268, z, MB.C("5c3b22"), MB.COL, Vector3(1, 0.8, 1), 5, 3)
-	b.box(0.1, 0.009, 0.011, x + 0.06, y + 0.262, z, MB.C("a87f4e"), MB.COL)
+	b.lathe(PackedVector2Array([Vector2(0.062, 0), Vector2(0.069, 0.012), Vector2(0.1, 0.046), Vector2(0.118, 0.1), Vector2(0.119, 0.143), Vector2(0.108, 0.177), Vector2(0.074, 0.209), Vector2(0.07, 0.226), Vector2(0.085, 0.236), Vector2(0.084, 0.245)]), x, y, z, col, MB.GLAZE, 14, Vector3.ZERO, 0.4, false)
+	b.torus(0.109, 0.004, x, y + 0.172, z, col.lightened(0.24), MB.GLAZE, 16, 4)
+	b.cyl(0.079, 0.083, 0.012, x, y + 0.245, z, MB.C("b8874f"), MB.WOOD, 14)
+	b.lathe(PackedVector2Array([Vector2(0.013, 0), Vector2(0.033, 0.013), Vector2(0.036, 0.029), Vector2(0.03, 0.029), Vector2(0.019, 0.01)]), x - 0.017, y + 0.257, z, MB.C("603b25"), MB.COL, 9, Vector3.ZERO, 0.25, false)
+	b.tube(PackedVector3Array([Vector3(x + 0.013, y + 0.277, z), Vector3(x + 0.115, y + 0.262, z + 0.035)]), 0.006, MB.C("c09055"), MB.WOOD, 6, 0.009)
 
 ## Washing line between two forked poles, hung with sarongs and batik.
 static func clothesline(b: MB, x0: float, z0: float, x1: float, z1: float, pick := 0) -> void:
@@ -1167,8 +1209,19 @@ static func cart(b: MB, x: float, z: float, ry := 0.0) -> void:
 
 ## Open sack with a cone of ground spice.
 static func spice(b: MB, x: float, y: float, z: float, col: Color) -> void:
-	b.lathe(PackedVector2Array([Vector2(0.066, 0), Vector2(0.084, 0.06), Vector2(0.074, 0.11), Vector2(0.086, 0.125)]), x, y, z, MB.C("dcc592"), MB.PANDAN, 8)
-	b.cyl(0.0, 0.072, 0.075, x, y + 0.115, z, col, MB.COL, 8)
+	var sides := 14
+	b.lathe(PackedVector2Array([Vector2(0.061, 0), Vector2(0.079, 0.023), Vector2(0.084, 0.06), Vector2(0.074, 0.106), Vector2(0.086, 0.117), Vector2(0.084, 0.126), Vector2(0.076, 0.126)]), x, y, z, MB.C("d4ae72"), MB.PANDAN, sides, Vector3.ZERO, 0.25, false)
+	# Dark folded hem around the open sack.
+	for k in range(b.solid.c.size() - (3 * sides + 4), b.solid.c.size()):
+		b.solid.c[k] = MB.C("9f693d")
+	# A hand-scooped mound, sloping towards a slightly off-centre peak.
+	var i := b.solid.v.size()
+	b.lathe(PackedVector2Array([Vector2(0.078, 0), Vector2(0.057, 0.019), Vector2(0.029, 0.044), Vector2(0.011, 0.054), Vector2(0.001, 0.056)]), x, y + 0.125, z, col, MB.COL, 14, Vector3.ZERO, 0.25, false)
+	for k in range(i, b.solid.v.size()):
+		var uv := b.solid.uv[k]
+		var n := sin(uv.x * 4.0 / 0.078 + uv.y * 32.0)
+		b.solid.v[k] += b.base.basis * Vector3(uv.y * 0.15, 0.003 * n * sin(uv.y * 34.0), 0)
+		b.solid.c[k] = b.solid.c[k].darkened(0.09 * (1.0 + n))
 
 ## Trestle with rolled batik and a length of songket hanging over the front (faces +x).
 static func cloth_bolts(b: MB, x: float, y: float, z: float) -> void:
@@ -1208,9 +1261,10 @@ static func stone_lantern(b: MB, x: float, y: float, z: float) -> void:
 ## The limestone wall of Niah: a pale fluted cliff along the north of the land, forest on its back, and holes in its
 ## face where the caves go in (Terrain.MOUTHS). In map coordinates.
 static func limestone_wall(b: MB, rng: RandomNumberGenerator) -> void:
+	const K := Terrain.K   # (the wall is as much larger as the land is)
 	var st := 0.4
-	var x0 := 2.2
-	var nx := int((46.0 - x0) / st)
+	var x0 := 2.2 * K
+	var nx := int((46.0 * K - x0) / st)
 	var wall := [0.0, 0.1, 0.24, 0.4, 0.56, 0.72, 0.87, 1.0]   # up the face, as shares of its height
 	var back := [0.1, 0.3, 0.52, 0.74, 0.9, 1.0]               # over the top, as shares of the way from the lip to the north edge
 	var rows := wall.size() + back.size()
@@ -1234,15 +1288,16 @@ static func limestone_wall(b: MB, rng: RandomNumberGenerator) -> void:
 			if foot == 0.0 and k == 0:
 				y = -0.12
 			# the face leans back a little, bulges where a bed of harder stone stands out, and is fluted by the rain
-			var z := f + 0.22 - 0.5 * pow(t, 1.4) + flute * (0.4 + 0.6 * sin(t * PI)) + 0.14 * sin(t * 9.0 + x * 0.8)
+			var z := f + (0.22 - 0.5 * pow(t, 1.4)) * K + flute * (0.4 + 0.6 * sin(t * PI)) + 0.14 * sin(t * 9.0 + x * 0.8)
 			var jit := 0.0 if foot > 0.0 and k == 0 else 0.07
 			pts.append(Vector3(x + _r(rng, -jit, jit), y + (_r(rng, -0.08, 0.08) if k > 0 else 0.0), z + _r(rng, -jit, jit)))
-		var lip := f - 0.3
+		var lip := f - 0.3 * K
 		for k in back.size():
 			var t: float = back[k]
 			var z := lerpf(lip, 0.12, t)
-			var y := top * (1.0 + 0.05 * sin(x * 1.1 + z * 1.7)) + 0.3 * smoothstep(0.0, 0.3, t) + 0.35 * absf(sin(x * 1.9 + z * 0.8))
-			y *= smoothstep(0.12, 1.6, z) if t > 0.7 else 1.0   # down to the cut edge of the land
+			# (as Terrain.cliff_roof has it, where the trees stand)
+			var y := top * (1.0 + 0.05 * sin((x * 1.1 + z * 1.7) / K)) + K * (0.3 * smoothstep(0.0, 0.3, t) + 0.35 * absf(sin((x * 1.9 + z * 0.8) / K)))
+			y *= smoothstep(0.12, 1.6 * K, z) if t > 0.7 else 1.0   # down to the cut edge of the land
 			pts.append(Vector3(x + _r(rng, -0.07, 0.07), y + _r(rng, -0.1, 0.1) * (0.0 if k == back.size() - 1 else 1.0), z + (_r(rng, -0.07, 0.07) if k < back.size() - 1 else 0.0)))
 	var pale := _g("ddd6c4")
 	var grey := _g("aaa598")
@@ -1326,17 +1381,18 @@ static func cave_camp(b: MB, rng: RandomNumberGenerator, m: Array) -> void:
 		var u: float = (x - cx) / float(m[1])
 		var v: float = maxf(0.0, (fz - z) / float(m[3]))
 		return float(m[2]) * sqrt(maxf(0.0, 1.0 - u * u - v * v))
+	const K := Terrain.K   # (what people made keeps its size, and stands as far apart as the cave is larger)
 	var stone := _g("b5ac98")
 	for e: Array in [[-3.3, 0.5, 0.75], [-2.7, 1.5, 0.5], [-3.6, 1.2, 0.4], [3.2, 0.7, 0.7], [3.5, 1.7, 0.45], [2.6, 2.3, 0.55], [-1.6, 3.0, 0.5], [0.9, 3.2, 0.4], [-0.4, 3.4, 0.3]]:
-		var x: float = cx + float(e[0])
-		var z: float = fz - float(e[1])
+		var x: float = cx + float(e[0]) * K
+		var z: float = fz - float(e[1]) * K
 		b.cyl(0.03, _r(rng, 0.13, 0.2), e[2], x, -0.03, z, stone.lerp(_g("6f695e"), smoothstep(0.5, 3.2, e[1]) * 0.7), MB.COL, 6)
 		b.cyl(0.0, 0.05, float(e[2]) * 0.35, x, float(e[2]) - 0.04, z, stone.lightened(0.08), MB.COL, 5)
 	# the climbing poles: bamboos lashed end to end, from the floor up into the dark, each with a rattan ladder beside it
 	var cane := _g("c9b06a")
 	for e: Array in [[-1.5, 1.3, 0.05], [0.4, 1.9, -0.04], [1.9, 1.1, 0.03]]:
-		var x: float = cx + float(e[0])
-		var z: float = fz - float(e[1])
+		var x: float = cx + float(e[0]) * K
+		var z: float = fz - float(e[1]) * K
 		var h: float = roof.call(x, z) - 0.05
 		var lean: float = e[2]
 		b.tube(PackedVector3Array([Vector3(x, 0, z), Vector3(x + lean * h * 0.5, h * 0.5, z), Vector3(x + lean * h, h, z - 0.05)]), 0.028, cane, MB.COL, 5, 0.02, 0.3)
@@ -1348,7 +1404,7 @@ static func cave_camp(b: MB, rng: RandomNumberGenerator, m: Array) -> void:
 		for k in int(h * 0.8 / 0.16):
 			b.box(0.12, 0.012, 0.014, lx + lean * (0.1 + k * 0.16), 0.1 + k * 0.16, z + 0.01, _g("a08458"), MB.WOOD)
 	# a platform to sleep on above the damp, a mat roof, baskets for the nests
-	b.at(cx - 2.2, 0, fz - 0.9, 0.35)
+	b.at(cx - 2.2 * K, 0, fz - 0.9 * K, 0.35)
 	for sx: float in [-0.42, 0.42]:
 		for sz: float in [-0.3, 0.3]:
 			b.cyl(0.022, 0.026, 0.72, sx, 0, sz, _g("6e4f34"), MB.COL, 5)
@@ -1360,11 +1416,86 @@ static func cave_camp(b: MB, rng: RandomNumberGenerator, m: Array) -> void:
 	b.reset()
 	# the plank walk over the wet floor
 	var wood := _g("a98256")
-	for k in 15:
-		var z := fz + 1.3 - k * 0.22
+	for k in int(15 * K):
+		var z := fz + 1.3 * K - k * 0.22
 		b.box(0.62 + _r(rng, 0.0, 0.05), 0.03, 0.19, cx + 0.5 + 0.12 * sin(k * 0.5), 0.05, z, wood.darkened(_r(rng, 0.0, 0.25)), MB.COL, Vector3(0, _r(rng, -0.05, 0.05), 0), 0.3)
-	for k in 4:
+	for k in int(4 * K):
 		for s: float in [-0.3, 0.3]:
-			b.cyl(0.02, 0.024, 0.14, cx + 0.5 + 0.12 * sin(k * 2.0) + s, -0.06, fz + 1.2 - k * 0.9, _g("6e4f34"), MB.COL, 5)
+			b.cyl(0.02, 0.024, 0.14, cx + 0.5 + 0.12 * sin(k * 2.0) + s, -0.06, fz + 1.2 * K - k * 0.9, _g("6e4f34"), MB.COL, 5)
 	for e: Array in [[-0.9, 0.5], [2.6, 0.4], [0.0, 2.6]]:   # lamps for the night's work
-		pelita(b, cx + float(e[0]), fz - float(e[1]), 0.5)
+		pelita(b, cx + float(e[0]) * K, fz - float(e[1]) * K, 0.5)
+
+## A length of clipped tea hedge, lying along x: dark below, the pale flush of new leaf on top.
+static func tea(b: MB, rng: RandomNumberGenerator) -> void:
+	b.sway = 0.12
+	var pal := [_tone(_g("2c5a2a")), _tone(_g("3f7a34")), _tone(_g("7fae48"))]
+	for i in 2:
+		var cx := -0.15 + 0.3 * i + _r(rng, -0.03, 0.03)
+		_mass(b, Vector3(cx, 0.1, _r(rng, -0.02, 0.02)), Vector3(0.2, 0.105, 0.15), 15, 0.13, pal, 0.0, 0.3, rng, 5, true)
+	b.sway = 0.0
+
+## A green turtle hauled out on the sand.
+static func turtle(b: MB, rng: RandomNumberGenerator) -> void:
+	var shell := _g("5d6a44")
+	var skin := _g("7c8460")
+	_boulder(b, 0.0, 0.0, 0.0, Vector3(0.15, 0.085, 0.19), shell, rng, 0.0, 9)
+	_boulder(b, 0.0, 0.012, 0.22, Vector3(0.045, 0.05, 0.06), skin, rng, 0.0, 6)
+	for s: float in [-1.0, 1.0]:
+		b.box(0.15, 0.014, 0.06, s * 0.17, 0.004, 0.1, skin, MB.COL, Vector3(0, -s * 0.6, 0))
+		b.box(0.08, 0.012, 0.045, s * 0.13, 0.004, -0.15, skin, MB.COL, Vector3(0, s * 0.7, 0))
+	for k in 5:   # the drag marks it left coming up
+		b.box(0.22, 0.004, 0.02, _r(rng, -0.02, 0.02), 0.002, -0.3 - 0.11 * k, _g("d9caa4"), MB.COL)
+
+## What is left of a temple of old Kedah: a brick plinth, the stump of the sanctuary, the stone feet of the pillars
+## that carried a hall before it. w, d: the ground it covers; great: the chief temple, with a sanctuary to walk round.
+static func candi(b: MB, rng: RandomNumberGenerator, w: float, d: float, great := false) -> void:
+	var brick := _g("a4603c")
+	var old := _g("8c6a4e")
+	var stone := _g("8f897a")
+	var moss := _g("6f8f3f")
+	var course := func(bw: float, bd: float, y: float, h: float, cx: float, cz: float) -> void:
+		# one course of the platform, laid of blocks so that the edge is not a ruled line
+		var n := maxi(2, int(round(bw / 0.42)))
+		var m := maxi(2, int(round(bd / 0.42)))
+		for i in n:
+			for j in m:
+				if i > 0 and i < n - 1 and j > 0 and j < m - 1:
+					continue
+				var c: Color = brick.lerp(old, rng.randf()).darkened(rng.randf() * 0.12).lerp(moss, 0.35 if rng.randf() < 0.14 else 0.0)
+				b.box(bw / n * 0.98, h * _r(rng, 0.86, 1.04), bd / m * 0.98, cx - bw * 0.5 + (i + 0.5) * bw / n, y, cz - bd * 0.5 + (j + 0.5) * bd / m, c, MB.STONE)
+		b.box(bw - bw / n * 1.6, h * 0.9, bd - bd / m * 1.6, cx, y, cz, old.darkened(0.08), MB.STONE)
+	course.call(w, d, 0.0, 0.16, 0.0, 0.0)
+	course.call(w - 0.36, d - 0.36, 0.16, 0.14, 0.0, 0.0)
+	# the sanctuary at the back: walls broken off at different heights, a doorway to the front
+	var sw := minf(w - 0.9, 1.5)
+	var sz := -d * 0.5 + 0.5 + sw * 0.5
+	course.call(sw + 0.3, sw + 0.3, 0.3, 0.12, 0.0, sz)
+	var t := 0.2
+	for e: Array in [[-1, 0, 0.62], [1, 0, 0.44], [0, -1, 0.8]]:
+		var along: bool = int(e[0]) == 0
+		var hgt: float = float(e[2]) * (1.25 if great else 1.0)
+		for k in 3:
+			var o := (k - 1) * (sw - t) / 3.0
+			var c: Color = brick.lerp(old, rng.randf()).darkened(rng.randf() * 0.1)
+			b.box(((sw - t) / 3.0 if along else t) * 0.98, hgt * _r(rng, 0.6, 1.0), (t if along else (sw - t) / 3.0) * 0.98,
+				(o if along else float(e[0]) * (sw - t) * 0.5), 0.42, sz + (float(e[1]) * (sw - t) * 0.5 if along else o), c, MB.STONE)
+	for s: float in [-1.0, 1.0]:   # the door jambs
+		b.box(sw * 0.26, 0.5 * _r(rng, 0.7, 1.0), t, s * sw * 0.36, 0.42, sz + (sw - t) * 0.5, brick.lerp(old, 0.5), MB.STONE)
+	b.box(0.3, 0.1, 0.3, 0.0, 0.42, sz, stone, MB.STONE)                       # the pedestal that held the image
+	b.cyl(0.07, 0.09, 0.1, 0.0, 0.52, sz, stone.darkened(0.1), MB.STONE, 8)
+	# the hall in front: stone feet in two rows, a few of them fallen; steps down to the ground
+	var hz := sz + sw * 0.5 + 0.45
+	var rows := int((d * 0.5 - 0.3 - hz) / 0.5) + 1
+	for k in maxi(rows, 0):
+		for s: float in [-1.0, 1.0]:
+			var c: Color = stone.darkened(rng.randf() * 0.12).lerp(moss, 0.3 if rng.randf() < 0.3 else 0.0)
+			if rng.randf() < 0.2:
+				b.box(0.16, 0.14, 0.3, s * (sw * 0.42 + _r(rng, 0.1, 0.3)), 0.3, hz + k * 0.5 + 0.1, c, MB.STONE, Vector3(0, _r(rng, 0, PI), 0))
+			else:
+				b.box(0.2, 0.1, 0.2, s * sw * 0.42, 0.3, hz + k * 0.5, c, MB.STONE)
+				b.cyl(0.06, 0.075, 0.12 + 0.2 * rng.randf(), s * sw * 0.42, 0.4, hz + k * 0.5, c.darkened(0.06), MB.STONE, 8)
+	for k in 2:
+		b.box(0.7, 0.1, 0.2, 0.0, 0.1 * (1 - k), d * 0.5 - 0.06 + 0.14 * k, old.lerp(stone, 0.4), MB.STONE)
+	for k in (7 if great else 4):   # blocks that have rolled off into the grass
+		var a := _r(rng, 0, TAU)
+		b.box(_r(rng, 0.12, 0.22), _r(rng, 0.08, 0.13), _r(rng, 0.12, 0.2), cos(a) * (w * 0.5 + _r(rng, 0.0, 0.22)), -0.01, sin(a) * (d * 0.5 + _r(rng, 0.0, 0.22)), brick.lerp(old, rng.randf()).lerp(moss, 0.25), MB.STONE, Vector3(0, a, _r(rng, -0.2, 0.2)))

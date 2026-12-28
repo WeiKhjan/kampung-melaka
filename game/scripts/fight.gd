@@ -1,0 +1,220 @@
+class_name Fight
+extends RefCounted
+## How a blow lands, for warriors, raiders, the tiger, hunters and their game.
+##
+## Everything of a hit happens on ONE moment, the contact: the swing is begun and its pose is timed so that the
+## weapon arrives CONTACT seconds later, and only then is there damage, the sound, the sparks, a short stop of both
+## bodies (hit-stop: the eye reads it as weight), the victim's recoil along the blow (a damped spring, so it whips
+## back past upright once), the knock-back and the flinch that breaks off whatever he was about to do. A heavy blow
+## is slower and has more of all of it; now and then a blow is met with the blade instead. Whoever is killed goes
+## down the way the blow sent him.
+##
+## Knock-back, the step into a blow and the shudder are drawn only (Unit.push, lunge, shake): nobody is moved
+## through a wall, and the paths stay as they were.
+
+const CONTACT := {"attack": 0.27, "attack_heavy": 0.43, "throw": 0.5, "shoot": 0.74}
+const LENGTH := {"attack": 0.62, "attack_heavy": 0.86, "throw": 1.05, "shoot": 1.3}
+const GUN_REACH := 4.2         # a musket ball is spent beyond this
+const GUN_MISS := 0.2          # ...and one shot in five goes wide
+const HEAVY := 0.28            # share of blows struck with the whole weight
+const HEAVY_DMG := 1.6
+const HOLD := [0.07, 0.12]     # seconds both stand still on a light, a heavy blow
+const PUSH := [0.9, 2.1]       # tiles a second the struck one is knocked back at (it dies away quickly)
+const LEAN := [0.17, 0.3]      # how hard the body is rocked
+const REEL := [0.32, 0.55]     # seconds of flinching
+const STIFF := 170.0
+const DAMP := 13.0
+const PARRY := 0.2             # chance that somebody on guard meets a blow with the blade
+const REACH := 1.3             # a blow lands only on somebody still this near
+
+## What has happened so far (for Review.check_fight).
+static var seen := {"begun": 0, "landed": 0, "heavy": 0, "parried": 0, "cut_short": 0, "missed": 0, "thrown": 0, "shots": 0, "fell": 0, "late": 0.0}
+
+static func ready(u: Agents.Unit) -> bool:
+	return u.swing < 0.0 and u.reel <= 0.0 and u.stop <= 0.0 and u.parry <= 0.0
+
+## Begins a blow (kind "" = an ordinary or, now and then, a heavy one) or a throw ("throw"). `rest`: seconds
+## until the next.
+static func begin(a: Agents, u: Agents.Unit, foe: Agents.Unit, dmg: float, rest: float, kind := "") -> void:
+	var heavy := kind == "" and (u.role == "tiger" or randf() < (HEAVY * 1.5 if u.role == "hero" else HEAVY))
+	u.fighter = true
+	u.swing = 0.0
+	u.swing_kind = kind if kind != "" else ("attack_heavy" if heavy else "attack")
+	u.swing_foe = foe
+	u.swing_dmg = dmg * (HEAVY_DMG if heavy and u.role != "tiger" else 1.0) * (1.0 + a.g.study("arms") if u.role == "pendekar" or u.role == "hero" else 1.0)
+	u.cd = rest + (0.35 if heavy else 0.0)
+	seen["begun"] += 1
+	if kind == "" and u.near:
+		a.g.sound.emit("tiger_growl" if u.role == "tiger" else "swing", Vector3(u.pos.x, 0.4, u.pos.y))
+
+## Every frame for whoever has struck or been struck. true = held still this frame (hit-stop).
+static func tick(a: Agents, u: Agents.Unit, dt: float) -> bool:
+	if u.bend != Vector2.ZERO or u.bend_v != Vector2.ZERO:
+		var d := minf(dt, 0.05)
+		u.bend_v += (-u.bend * STIFF - u.bend_v * DAMP) * d
+		u.bend = (u.bend + u.bend_v * d).limit_length(0.4)
+		if u.bend.length_squared() < 0.00002 and u.bend_v.length_squared() < 0.002:
+			u.bend = Vector2.ZERO
+			u.bend_v = Vector2.ZERO
+		lean(u)
+	if u.kvel != Vector2.ZERO:
+		u.push = (u.push + u.kvel * dt).limit_length(0.4)   # (however many are at him)
+		u.kvel *= exp(-dt * 7.0)
+		if u.kvel.length_squared() < 0.003:
+			u.kvel = Vector2.ZERO
+	elif u.push != Vector2.ZERO:
+		u.push = u.push.move_toward(Vector2.ZERO, dt * 0.45)   # and he steps back up to it
+	u.reel = maxf(0.0, u.reel - dt)
+	u.parry = maxf(0.0, u.parry - dt)
+	if u.stop > 0.0:
+		u.stop -= dt
+		u.shake = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 0.014 if u.reel > 0.0 else Vector2.ZERO
+		return true
+	u.shake = Vector2.ZERO
+	if u.swing >= 0.0:
+		var c: float = CONTACT[u.swing_kind]
+		var was := u.swing
+		u.swing += dt
+		var f := u.swing_foe
+		var there := f != null and is_instance_valid(f.node)
+		if u.swing_kind != "throw" and there:
+			# the step in: under way while the blow gathers, the foot planted as it lands, then back
+			var k := smoothstep(0.0, c, u.swing) - smoothstep(c + 0.1, LENGTH[u.swing_kind], u.swing)
+			u.lunge = (f.pos - u.pos).normalized() * k * (0.34 if u.animal else (0.16 if u.swing_kind == "attack_heavy" else 0.1))
+			if u.animal:   # the tiger springs
+				u.hop = sin(clampf(u.swing / c, 0.0, 1.0) * PI) * 0.16
+		if was < c and u.swing >= c:
+			land(a, u)
+		if u.swing >= float(LENGTH[u.swing_kind]):
+			u.swing = -1.0
+			u.lunge = Vector2.ZERO
+			u.hop = 0.0
+	return false
+
+## The body rocked about its feet, the way the blow went.
+static func lean(u: Agents.Unit) -> void:
+	var th := u.node.rotation.y
+	u.node.rotation.x = u.bend.dot(Vector2(sin(th), cos(th)))
+	u.node.rotation.z = -u.bend.dot(Vector2(cos(th), -sin(th)))
+
+## The moment of contact.
+static func land(a: Agents, u: Agents.Unit) -> void:
+	var f := u.swing_foe
+	if f == null or not is_instance_valid(f.node) or f.dead:
+		return
+	seen["late"] = maxf(seen["late"], u.swing - float(CONTACT[u.swing_kind]))
+	if u.swing_kind == "throw":
+		seen["thrown"] += 1
+		a._shoot(u.pos, f, u.swing_dmg, u)
+		a.g.sound.emit("swing", Vector3(u.pos.x, 0.4, u.pos.y))
+		return
+	var d := f.pos - u.pos
+	if u.swing_kind == "shoot":   # a musket: flash, smoke and the report; the ball is there at once
+		seen["shots"] += 1
+		var way := d.normalized()
+		var muzzle := Vector3(u.pos.x + way.x * 0.5, a.ground_y(u.pos) + 0.42, u.pos.y + way.y * 0.5)
+		Fx.gunsmoke(a, muzzle, Vector3(way.x, 0.15, way.y), 1.0)
+		a.g.sound.emit("bamboo_cannon", muzzle)
+		u.kvel -= way * 0.5
+		if d.length() > GUN_REACH or randf() < GUN_MISS:
+			seen["missed"] += 1
+			var past := f.pos + way * randf_range(0.5, 1.3) + Vector2(-way.y, way.x) * randf_range(-0.5, 0.5)
+			Fx.dust(a, Vector3(past.x, a.ground_y(past) + 0.04, past.y), 5)   # it kicks up the dirt beyond
+			return
+		seen["landed"] += 1
+		impact(a, f, way, true, u)
+		a.hurt(f, u.swing_dmg, u)
+		return
+	if d.length() > REACH:
+		seen["missed"] += 1
+		return
+	var dir := d.normalized()
+	var heavy := u.swing_kind == "attack_heavy" or u.role == "tiger"
+	if not f.animal and not u.animal and f.role != "villager" and ready(f) and f.state != "recover" and randf() < PARRY:
+		# met with the blade: no harm done, both are thrown apart a little
+		seen["parried"] += 1
+		f.fighter = true
+		f.parry = 0.36
+		f.stop = 0.1
+		u.stop = 0.1
+		f.kvel += dir * 0.6
+		u.kvel -= dir * 0.5
+		f.cd = minf(f.cd, 0.25)   # ...and he is quick to answer
+		var mid := (u.pos + f.pos) * 0.5 + u.lunge * 0.5
+		Fx.hit(a, Vector3(mid.x, a.ground_y(mid) + 0.3, mid.y), Vector3(0, 1, 0), true, Color(1.0, 0.9, 0.55))
+		a.g.sound.emit("clang", Vector3(mid.x, 0.4, mid.y))
+		return
+	seen["landed"] += 1
+	seen["heavy"] += 1 if heavy else 0
+	impact(a, f, dir, heavy, u)
+	a.hurt(f, u.swing_dmg, u)
+
+## What a blow (or a spear, an arrow) does to the one it hits. Call it BEFORE Agents.hurt, so that whoever dies
+## of it falls the way it sent him.
+static func impact(a: Agents, v: Agents.Unit, dir: Vector2, heavy: bool, by: Agents.Unit = null) -> void:
+	var k := 1 if heavy else 0
+	var big := v.role == "tiger" or v.kind == "rusa"
+	v.fighter = true
+	v.blow = dir
+	v.blow_heavy = heavy
+	v.stop = maxf(v.stop, HOLD[k])
+	if by != null:
+		by.stop = maxf(by.stop, HOLD[k])
+	v.kvel += dir * PUSH[k] * (0.55 if big else 1.0)
+	v.bend_v += dir * LEAN[k] * 22.0 * (0.7 if big else 1.0)
+	v.reel = maxf(v.reel, REEL[k])
+	if v.swing >= 0.0 and v.swing < float(CONTACT[v.swing_kind]) and v.role != "tiger":
+		seen["cut_short"] += 1
+		v.swing = -1.0          # the blow he was about to strike is knocked out of him
+		v.lunge = Vector2.ZERO
+		v.cd = maxf(v.cd, 0.35)
+	var at := v.pos - dir * 0.09
+	Fx.hit(a, Vector3(at.x, a.ground_y(v.pos) + (0.16 if v.animal else 0.26), at.y), Vector3(dir.x, 0.45, dir.y), heavy, Color(1.0, 0.95, 0.82))
+	if heavy:
+		Fx.dust(a, Vector3(v.pos.x, a.ground_y(v.pos) + 0.02, v.pos.y), 5)
+	a.g.sound.emit("hit_heavy" if heavy else "hit", Vector3(v.pos.x, 0.4, v.pos.y))
+
+## Killed: down the way the blow went (a man on his back, an animal on its side), a slide, dust as the body
+## lands; `gone` = taken off the map after a moment (raiders, the tiger), else it lies (game, for the hunter).
+static func fall(a: Agents, u: Agents.Unit, gone: bool) -> void:
+	seen["fell"] += 1
+	var n := u.node
+	var dir := u.blow if u.blow != Vector2.ZERO else Vector2(sin(n.rotation.y), cos(n.rotation.y)) * -1.0
+	var far := 0.38 if u.blow_heavy else 0.2
+	u.bend = Vector2.ZERO
+	u.bend_v = Vector2.ZERO
+	u.kvel = Vector2.ZERO
+	u.swing = -1.0
+	u.stop = 0.0
+	var from := n.position
+	var to := from + Vector3(dir.x, 0, dir.y) * far
+	u.pos += dir * far
+	if u.animal:
+		n.rotation.x = 0.0
+	else:
+		if not Agents.HEADLESS:
+			Chars.pose(n, "flinch", u.at)
+		n.rotation.y = atan2(-dir.x, -dir.y)   # he faced where it came from
+		n.rotation.z = 0.0
+		to.y += 0.045
+	var tw := a.create_tween()
+	tw.set_parallel(true)
+	if u.animal:
+		tw.tween_property(n, "rotation:z", PI * 0.5 * (1.0 if randf() < 0.5 else -1.0), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		tw.tween_property(n, "rotation:x", -PI * 0.5, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(n, "position:x", to.x, 0.5).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(n, "position:z", to.z, 0.5).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	if u.blow_heavy:   # lifted off its feet
+		tw.tween_property(n, "position:y", to.y + 0.12, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(n, "position:y", to.y, 0.19).set_delay(0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	else:
+		tw.tween_property(n, "position:y", to.y, 0.3)
+	tw.tween_callback(func() -> void:
+		Fx.dust(a, Vector3(to.x, from.y + 0.02, to.z), 7)
+		a.g.sound.emit("body_fall", to)).set_delay(0.33)
+	if gone:
+		tw.chain().tween_interval(1.3)
+		tw.chain().tween_property(n, "position:y", to.y - 0.16, 0.7)
+		tw.parallel().tween_property(n, "scale", n.scale * 0.6, 0.7)
+		tw.chain().tween_callback(n.queue_free)

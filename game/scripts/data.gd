@@ -16,6 +16,12 @@ const LVL_OUT := [0.0, 1.0, 1.6, 2.4]
 const WAKE_AT := 0.97       # up at first light (the sky's night ends at about 0.973)
 const WORK_END := 0.5       # tools down
 const SLEEP_AT := 0.62      # bedtime; WORK_END..SLEEP_AT is the evening, kept free for leisure
+# The night out. Most of the kampung goes to bed at SLEEP_AT, but the tavern and the warung keep their lamps lit, and
+# every night one villager in OWLS (each in turn) stays up for a cup or a late supper before going home.
+const SUPPER_SHUT := 0.74   # the warung closes
+const LATE_SHUT := 0.82     # the tavern closes
+const LATE_LAST := 0.03     # nobody sets out when a place has less of the day than this left
+const OWLS := 3
 const DAY_FRAC := WORK_END + 1.0 - WAKE_AT   # share of a day spent working (0.53)
 const MIN_POP := 4          # the founding families never leave
 const DECOR_ROOM := 2       # how many times the listed number of each decoration may be put up (their charm is capped by the people, see BEAUTY_EACH)
@@ -35,15 +41,35 @@ const FAR_TRIP := 10.0        # seconds from the trees to storage beyond which a
 const SLACK := 0.9            # share of a working day left after walking between tasks (keeps the panel's estimate honest)
 # ---- felling ----
 const CHOP_TIME := 9.0      # seconds to cut one load of logs
-const TREE_CHOPS := 6       # loads in one tile of trees before it is cleared
+const TREE_CHOPS := 3       # loads in one tile of trees before it is cleared (was 6: the land is free twice as soon; a load, and so the wood a minute, is what it was)
 const CHOP_RANGE := 9.0     # how far from their camp woodcutters go (tiles)
+const SPIRIT_HAPPY := 4.0    # happier for the rest of that day and the next: the whole kampung turned out for a neighbour
+const BUTCHER_SECS := 2.6    # a hunter kneeling over the kill to cut and tie one load of meat
+const KILL_MEAT := 2.0       # a kill cut up properly gives this much more than one carried off whole used to: the trips
+                             #   back and forth take as long again, so a lodge brings in what it always did
+## How many loads a kill comes home in: a deer three, small game two.
+static func cuts(kind: String) -> int:
+	return 3 if kind == "rusa" else 2
+
+const MARK_CHOPS := 1       # loads in a tile the player has marked for clearing: it is felled and dragged off in one go (the land matters there, not the last log)
+const MARK_RANGE := 24.0    # how far from their camp woodcutters go for land marked for clearing
+const PLANT_RANGE := 11.0   # how far from their nursery the foresters go to replant a clearing (tiles)
+const PLANT_TIME := 9.0     # seconds one forester spends setting and watering the saplings of one clearing
+const SAPLING_SECS := 70.0  # a replanted clearing is forest again after this long: about a tenth of the wait when left to itself
+## Farms whose fruit is seen to set, swell, ripen and be picked with each batch: id -> [fruit mesh, unripe, ripe].
+const FRUIT := {"ladang": ["fruit_chilli", Color(0.5, 0.75, 0.2), Color(0.86, 0.13, 0.09)], "kebun": ["fruit_pepper", Color(0.5, 0.72, 0.25), Color(0.86, 0.2, 0.12)]}
+## The barter market: any of these for any other, gold included. What is given is worth MARKET_RATE of its ship
+## price (a little more at each level of the market), so selling to the ships and filling orders still pay better.
+const MARKET := ["emas", "kayu", "padi", "ikan", "daging", "cili", "makanan", "rempah", "timah", "tuak", "ubat", "keris"]
+const MARKET_RATE := [0.0, 0.6, 0.66, 0.72]
+const MARKET_LOTS := [10, 50, 100, 500]
 const REGROW_DAYS := 0.85   # days before an unpaved clearing grows back (about ten minutes with a 12-minute day)
 const TIN_FROM := 2         # warriors after this many cost tin to equip
 const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["kedai_tuak", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["akademi", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
 
 # The buildings. What the player's villager can do at each comes from deeds.gd by itself; "kind" (one of Deeds.KINDS) says which sort of
 # place it is where the other keys do not tell, for instance "kind": "guide" for a tourist centre. See docs/ROLEPLAY.md.
@@ -51,7 +77,9 @@ const B := {
 	"istana": {"w": 4, "d": 4, "cat": "core", "max": 5, "unique": true, "cost": {}},
 	"rumah": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 30}, "unlock": 1, "pop": [0, 4, 6, 9], "lim": [2, 3]},
 	"jalan": {"w": 1, "d": 1, "cat": "basic", "cost": {"kayu": 2}, "unlock": 1, "seri": 0, "lim": [120, 40]},
+	"tebang": {"w": 1, "d": 1, "cat": "basic", "cost": {}, "unlock": 1, "tool": true},   # not a building: the tool that marks jungle for clearing
 	"balak": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 15, "padi": 10}, "unlock": 1, "workers": 2, "fell": true, "out": {"kayu": 10}, "job": "petani", "lim": [1, 1]},
+	"semaian": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 10, "padi": 15}, "unlock": 1, "workers": 2, "replant": true, "job": "petani", "lim": [1, 1]},
 	"gudang": {"w": 2, "d": 2, "cat": "basic", "cost": {"kayu": 70}, "unlock": 1, "store": [0, 300, 650, 1200], "lim": [0, 1]},
 	"perigi": {"w": 1, "d": 1, "cat": "basic", "cost": {"kayu": 25, "emas": 10}, "unlock": 1, "workers": 1, "cycle": 10.0, "out": {"air": 12}, "enough": 200, "job": "petani_f", "lim": [0, 1]},   # tavern: draws water
 	"sawah": {"w": 3, "d": 3, "cat": "food", "cost": {"kayu": 20}, "unlock": 1, "workers": 2, "cycle": 16.0, "out": {"padi": 20}, "job": "petani", "lim": [1, 2]},
@@ -62,6 +90,7 @@ const B := {
 	"kebun": {"w": 3, "d": 2, "cat": "trade", "cost": {"kayu": 80, "emas": 40}, "unlock": 2, "workers": 2, "cycle": 20.0, "out": {"rempah": 10}, "job": "petani_f", "lim": [0, 1]},
 	"lombong": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "out": {"timah": 7}, "job": "pelombong", "ore": true, "lim": [0, 1]},
 	"kedai": {"w": 2, "d": 3, "cat": "trade", "cost": {"kayu": 150, "emas": 120}, "unlock": 3, "workers": 2, "cycle": 18.0, "in": {"rempah": 5, "padi": 5, "air": 1}, "out": {"emas": 32}, "job": "nyonya", "comm": "cina", "lim": [-1, 1]},
+	"tukar": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 60, "emas": 30}, "unlock": 2, "unique": true, "workers": 1, "market": true},
 	"pelabuhan": {"w": 3, "d": 3, "cat": "trade", "cost": {"kayu": 250, "emas": 150}, "unlock": 3, "unique": true, "water": true, "sea": true},
 	"gelanggang": {"w": 3, "d": 3, "cat": "guard", "cost": {"kayu": 120, "padi": 80, "emas": 50}, "unlock": 2, "unique": true, "troops": [0, 3, 5, 8]},
 	"menara": {"w": 1, "d": 1, "cat": "guard", "cost": {"kayu": 60, "emas": 20}, "unlock": 2, "lim": [0, 1], "workers": 1, "shift": [SLEEP_AT, WAKE_AT], "watch": true},   # its guards keep the night watch
@@ -90,12 +119,19 @@ const B := {
 	"sinseh": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 110, "emas": 90}, "unlock": 3, "workers": 2, "cycle": 22.0, "in": {"rempah": 4, "air": 1}, "out": {"ubat": 4}, "enough": 40, "comm": "cina", "lim": [-2, 1]},
 	"chetti": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 180, "emas": 200}, "unlock": 5, "unique": true, "workers": 1, "cycle": 16.0, "in": {}, "sell": {"keris": 1, "tuak": 5, "ubat": 4, "rempah": 6}, "abroad": true, "out": {"emas": 30}, "comm": "india"},
 	"tabib": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 40, "emas": 10}, "unlock": 1, "workers": 1, "keep": {"ubat": 6}, "serve": {"health": [0, 10, 16, 24]}, "lim": [1, 0]},
-	"warung": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "cycle": 15.0, "in": {"padi": 4, "cili": 2, "air": 2}, "any": {"ikan": 3, "daging": 3}, "out": {"makanan": 8}, "counter": 8, "shift": [0.25, 0.62], "comm": "india", "serve": {"fun": [0, 8, 8, 9]}, "lim": [0, 1]},
+	"warung": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "cycle": 15.0, "in": {"padi": 4, "cili": 2, "air": 2}, "any": {"ikan": 3, "daging": 3}, "out": {"makanan": 8}, "counter": 8, "shift": [0.25, SUPPER_SHUT], "comm": "india", "serve": {"fun": [0, 8, 8, 9]}, "lim": [0, 1]},
+	# the step after the school: scholars whose studies, once done, hold for good (see STUDIES)
+	"akademi": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 220, "emas": 180, "timah": 20}, "unlock": 4, "unique": true, "workers": 2, "serve": {"learn": [0, 60, 100, 150]}, "study": true},
 	"sekolah": {"w": 2, "d": 3, "cat": "town", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 1, "serve": {"learn": [0, 25, 50, 90]}, "lim": [1, 0]},
 	"balai": {"w": 4, "d": 4, "cat": "town", "cost": {"kayu": 300, "padi": 100, "emas": 250}, "unlock": 3, "unique": true, "seri": 5, "serve": {"fun": [0, 20, 30, 40]}},
 	"pasar": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 160, "emas": 120}, "unlock": 4, "unique": true, "workers": 2, "sell": {"makanan": 1, "tuak": 1, "cili": 1, "ikan": 1, "rempah": 1}, "shift": [0.42, 0.62], "serve": {"fun": [0, 20, 30, 45]}, "door": [0.51, 3.45]},
 	#   pour    a drink it serves by the cup from its own jars, in the evening and into the night, to the communities that drink
-	"kedai_tuak": {"w": 3, "d": 2, "cat": "town", "cost": {"kayu": 80, "emas": 50}, "unlock": 2, "workers": 1, "pour": {"tuak": 10}, "shift": [0.5, 0.68], "serve": {"fun": [0, 8, 12, 18]}, "lim": [-1, 1]},   # tavern
+	"wakaf": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "emas": 30}, "unlock": 2, "water": true, "kind": "seat", "seri": 4, "serve": {"fun": [0, 6, 9, 12]}, "lim": [0, 1]},   # seaside pavilion
+	"ikan_bakar": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 70, "emas": 40}, "unlock": 2, "workers": 1, "water": true, "kind": "stall", "grill": {"ikan": 1}, "shift": [0.45, LATE_SHUT], "serve": {"fun": [0, 8, 12, 16]}, "lim": [0, 1]},   # seaside grill
+	# shadow-play stage (wayang kulit): the dalang and his drummer play behind the lit screen from dusk; the kampung
+	# sits on the mats before it. Not in the rain: the audience sits in the open.
+	"wayang": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 90, "emas": 60}, "unlock": 2, "workers": 2, "shift": [0.5, LATE_SHUT], "seri": 3, "serve": {"fun": [0, 12, 18, 24]}, "lim": [0, 1]},
+	"kedai_tuak": {"w": 3, "d": 2, "cat": "town", "cost": {"kayu": 80, "emas": 50}, "unlock": 2, "workers": 1, "pour": {"tuak": 10}, "shift": [0.5, LATE_SHUT], "serve": {"fun": [0, 8, 12, 18]}, "lim": [-1, 1]},   # tavern
 	"hospital": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 200, "emas": 150}, "unlock": 4, "unique": true, "workers": 2, "keep": {"ubat": 12}, "serve": {"health": [0, 25, 45, 75]}},
 	"masjid": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 140, "emas": 60}, "unlock": 2, "unique": true, "faith": "melayu", "comm": "melayu", "seri": 3},
 	"kaamatan": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 120, "padi": 80}, "unlock": 2, "unique": true, "faith": "kadazan", "comm": "kadazan", "seri": 3},
@@ -104,6 +140,10 @@ const B := {
 	"kuil": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 160, "emas": 150}, "unlock": 3, "unique": true, "faith": "india", "comm": "india", "seri": 3},
 	"kubur": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 30}, "unlock": 2, "unique": true, "variant": 0, "rest": true, "seri": 2},
 	"kubur_cina": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 60}, "unlock": 3, "unique": true, "variant": 1, "rest": true, "seri": 2},
+	# the resting grounds of the other communities (ModelsRest; GRAVE_OF says whose each is)
+	"kubur_india": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 60}, "unlock": 3, "unique": true, "variant": 0, "rest": true, "seri": 2},
+	"kubur_kadazan": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "padi": 30}, "unlock": 2, "unique": true, "variant": 0, "rest": true, "seri": 2},
+	"kubur_iban": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 50, "padi": 20}, "unlock": 2, "unique": true, "variant": 0, "rest": true, "seri": 2},
 	# ---- decorations (the pieces of ModelsDecor.CATALOGUE) ----
 	#   grp     the tab they stand under (border, garden, street, monument)
 	#   beauty  what a piece adds to the fun people have in the kampung (see BEAUTY_FUN)
@@ -140,19 +180,31 @@ const B := {
 	"tiang_matahari": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 40, "emas": 60}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
 	"taman_batu": {"w": 2, "d": 2, "cat": "decor", "grp": "monument", "max": 1, "cost": {"emas": 120}, "unlock": 3, "beauty": 6.0, "lim": [-1, 1]},
 	"pentas_kecil": {"w": 2, "d": 2, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 80, "emas": 60}, "unlock": 3, "beauty": 5.0, "lim": [-1, 1]},
+	# ---- trophies: each is won in one short run (Cabaran.ALL names it), and stands in the player's own kampung ----
+	"rumah_api": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 60, "emas": 60}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"taman_rafflesia": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 20, "emas": 60}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"tugu_helang": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 20, "emas": 80}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"tugu_harimau": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 20, "emas": 80}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"tempayan_naga": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 60, "emas": 60}, "unlock": 1, "beauty": 8.0, "unique": true},
+	"astaka_juara": {"w": 2, "d": 2, "cat": "decor", "grp": "trophy", "max": 1, "cost": {"kayu": 80, "emas": 120}, "unlock": 1, "beauty": 12.0, "unique": true},
 }
+## Where each community lays its dead to rest.
+const GRAVE_OF := {"melayu": "kubur", "cina": "kubur_cina", "india": "kubur_india", "kadazan": "kubur_kadazan", "iban": "kubur_iban"}
+const GRAVES := ["kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban"]
 const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
 # (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
 const BOAT_SPEED := 1.6   # boats: a sampan between two landings, against a walk over open ground
-const ORDER := ["rumah", "jalan", "balak", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
-	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "tabib", "sekolah", "balai", "pasar", "hospital",
+const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "tukar", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
+	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "wakaf", "ikan_bakar", "wayang", "tabib", "sekolah", "akademi", "balai", "pasar", "hospital",
 	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina",
 	"pagar", "gate", "laluan", "bunga", "pokok", "pasu", "kebun_mini", "kolam", "kolam_teratai", "pokok_hujan", "lampu",
 	"bangku", "tiang_panji", "unggun", "wau", "congkak", "sangkar_merbok", "rumah_merpati", "papan_tanda", "gerai", "kereta_lembu", "perahu",
 	"tugu_kancil", "tugu_keris", "tugu_timah", "tugu_enggang", "singa_batu", "kolam_rangoli", "gong_besar", "pintu_gerbang", "tiang_matahari", "taman_batu", "pentas_kecil",
 	"kedai_tuak",   # tavern
 	"bomba",
-	"pangkalan"]   # boats
+	"kubur_india", "kubur_kadazan", "kubur_iban",
+	"pangkalan",   # boats
+	"rumah_api", "taman_rafflesia", "tugu_helang", "tugu_harimau", "tempayan_naga", "astaka_juara"]   # trophies (Cabaran)
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]
@@ -208,7 +260,7 @@ const COMM_INFO := {
 	"iban": {"m": "iban", "f": "iban_f", "faith": "gawai", "leader": "lemambang", "sig": ["gawai", "rumah_panjang"], "tuak": true},
 }
 # The founding families of each place (Terrain.SITES ids). Old saves, and anywhere not listed, are Malay.
-const FOUNDERS := {"melaka": "melayu", "kinabalu": "kadazan", "langkawi": "melayu", "negara": "melayu", "rajang": "iban", "niah": "iban", "kinabatangan": "kadazan"}
+const FOUNDERS := {"melaka": "melayu", "kinabalu": "kadazan", "langkawi": "melayu", "negara": "melayu", "rajang": "iban", "niah": "iban", "kinabatangan": "kadazan", "cameron": "melayu", "redang": "melayu", "chini": "melayu", "bujang": "melayu"}
 const ARRIVE_TOAST := 45.0  # seconds between "a newcomer has arrived" messages (the first family of a community is always announced)
 
 # ---- what the places of worship do, per level [0, 1, 2, 3] ----
@@ -254,6 +306,25 @@ const SICK_RATE := 0.007    # chance per check and per villager, times (1.3 - he
 const SICK_HOME := 110.0    # seconds resting at home with no healer...
 const SICK_TABIB := 60.0    # ...on the healer's couch...
 const SICK_WARD := 40.0     # ...in an infirmary bed
+## A warrior struck down in a fight is out of it for days: least in an infirmary bed, longer on the healer's couch,
+## longest with no bed at all (sitting it out at the arena). Medicine cuts what is left, as for the sick. The beds
+## are the same ones the sick lie in, so a hard fight needs room in the infirmary.
+## What the academy's scholars work out, one study at a time. days: how long two scholars take at level 1 (the
+## academy's level and how many are at their desks change that); v: what it is worth for good once it is done.
+##   almanac: fields, farms and gardens bear more     physic: the sick and the wounded mend sooner
+##   ledger: more tax                                 charts: better prices at the shop, the chetti and the barter market
+##   arms: warriors and watchtowers strike harder
+const STUDIES := {
+	"almanac": {"days": 1.5, "v": 0.1, "icon": "padi"},
+	"physic": {"days": 1.5, "v": 0.25, "icon": "health"},
+	"ledger": {"days": 2.0, "v": 0.1, "icon": "tax"},
+	"charts": {"days": 2.0, "v": 0.08, "icon": "trade"},
+	"arms": {"days": 3.0, "v": 0.2, "icon": "shield"},
+}
+const STUDY_ORDER := ["almanac", "physic", "ledger", "charts", "arms"]
+const WOUND_WARD := 1.5 * 720.0
+const WOUND_TABIB := 2.5 * 720.0
+const WOUND_ALONE := 4.0 * 720.0
 const SICK_UBAT := 0.5      # one dose of medicine cuts what is left of the cure to this share
 # faith: the share of villagers whose own community has its place of worship (x FAITH_SHARE), plus FAITH_REST when
 # a burial ground gives the families somewhere to remember their dead
@@ -271,6 +342,7 @@ const KERIS_ATK := 0.25     # a warrior with a keris hits this much harder
 # ---- shops and carriers ----
 const CARRY := 24.0         # the most a villager carries when fetching ingredients
 const WARUNG_PRICE := 2.0   # gold a guest pays for a meal at the warung
+const GRILL_PRICE := 3.0    # seaside grill: gold a guest pays for a grilled fish (one fish from the stores)
 const CUP_PRICE := 3.0      # tavern: gold a guest pays for a cup of rice wine (one unit of tuak)
 const CUPS_MAX := 2         # tavern: cups one guest drinks in an evening
 const WATER_JAR := 2.0      # tavern: a workshop's water jar holds this many times the usual store of an ingredient, so that few trips go for water
@@ -387,7 +459,19 @@ static func joined(id: String, other: String) -> bool:
 
 ## Laid by dragging, like a road.
 static func paints(id: String) -> bool:
-	return id == "jalan" or id == "pagar" or id == "laluan"
+	return id == "jalan" or id == "pagar" or id == "laluan" or id == "tebang"
+
+## The buildings that produce a kind of goods, in build-menu order (hunters bring meat without an "out" of their own).
+static func makers(r: String) -> Array:
+	var out: Array = []
+	for id: String in ORDER:
+		if B.has(id) and ((B[id].get("out", {}) as Dictionary).has(r) or (r == "daging" and id == "pemburu")):
+			out.append(id)
+	return out
+
+## Entries of the build menu that are tools: nothing is built, the land is told what to become.
+static func tool(id: String) -> bool:
+	return B[id].get("tool", false)
 
 static func decor_group(id: String) -> String:
 	return B[id].get("grp", OLD_DECOR.get(id, "garden"))

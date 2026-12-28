@@ -70,9 +70,13 @@ extends Node
 ## soundscape) and vol_ui are plain multipliers (0..1+) for a settings screen to drive later.
 ## WEB: the web export plays "samples": a sound is decoded whole the first time it plays and then stays in
 ## memory until the page closes (about 0.35 MB a second of sound, so about 27 MB a music track). So
-## everything loads lazily, and once web_sample_budget seconds have been decoded, music and beds that are
-## new are streamed instead (no memory, but a stream can crackle when a frame runs long on a build without
-## threads). On a threaded web build set loops_as_streams = true before start() and all music and beds stream.
+## everything loads lazily, and once web_sample_budget seconds of music and beds have been decoded, those
+## that are new are streamed instead. A stream costs no memory, but on a build without threads it is mixed
+## between frames: it crackles when a frame runs long and buzzes without end once the town is big enough for
+## every frame to be long. So the budget is as large as the device allows (web_budget), the effects (short,
+## about 340 s in all, and samples whatever is done) are not counted against it, and the three tracks of the
+## day keep their place in it whatever comes first. On a threaded web build set loops_as_streams = true
+## before start() and all music and beds stream.
 ## Phones and desktop builds stream everything already; none of this applies there.
 ##
 ## SOUND NAMES (the keys of SOUNDS below; kind 0 = interface, 1 = world). A name with takes is one name:
@@ -124,6 +128,7 @@ const SOUNDS := {
 	"bellows": [2, 1, 1, -9.0, 700, 0.04],
 	"bird_lone": [3, 1, 1, -12.0, 2500, 0.03],
 	"bird_song": [5, 1, 1, -12.0, 1500, 0.03],
+	"body_fall": [2, 0, 1, -9.0, 300, 0.06],
 	"bowstring": [2, 1, 1, -9.0, 400, 0.05],
 	"broom": [3, 1, 1, -10.0, 350, 0.05],
 	"bucket": [2, 1, 1, -11.0, 1500, 0.04],
@@ -138,6 +143,7 @@ const SOUNDS := {
 	"cheer": [2, 1, 1, -7.0, 2500, 0.04],
 	"children_laugh": [2, 1, 1, -10.0, 2000, 0.03],
 	"chop": [4, 0, 1, -7.0, 110, 0.05],
+	"clang": [3, 0, 1, -8.0, 120, 0.05],
 	"cicada": [2, 1, 1, -14.0, 4000, 0.05],
 	"clap": [2, 1, 1, -9.0, 2000, 0.04],
 	"clapper": [2, 1, 1, -9.0, 1500, 0.03],
@@ -182,6 +188,8 @@ const SOUNDS := {
 	"hand_drum": [3, 1, 1, -8.0, 250, 0.03],
 	"handbell": [2, 1, 1, -10.0, 500, 0.00],
 	"hens": [3, 1, 1, -11.0, 500, 0.03],
+	"hit": [4, 0, 1, -8.0, 70, 0.06],
+	"hit_heavy": [3, 0, 1, -6.0, 120, 0.05],
 	"hoe": [3, 0, 1, -8.0, 120, 0.06],
 	"hornbill": [2, 1, 1, -9.0, 2000, 0.03],
 	"hum_tune": [2, 1, 1, -13.0, 5000, 0.02],
@@ -230,6 +238,7 @@ const SOUNDS := {
 	"stamp": [2, 0, 1, -7.0, 200, 0.05],
 	"stir_pot": [2, 1, 1, -10.0, 500, 0.04],
 	"swat": [2, 0, 1, -8.0, 400, 0.05],
+	"swing": [3, 0, 1, -13.0, 120, 0.07],
 	"tap": [1, 0, 0, -10.0, 50, 0.05],
 	"thresh": [3, 1, 1, -8.0, 160, 0.05],
 	"thunder": [3, 1, 1, -5.0, 6000, 0.03],
@@ -301,6 +310,13 @@ const BUILDING_SOUNDS := {
 	"kebun": {"loop": "amb_bees", "shots": ["rustle", "rustle", "bird_song", "bee_pass", "leaf_gust"], "every": [3.5, 8.0], "when": "work", "gain": 0.8},
 	"lombong": {"shots": ["pick", "pick", "pick", "rock_fall", "pan_wash", "cart_rail", "ore_drop"], "every": [1.8, 4.5], "when": "work"},
 	"kedai": {"loop": "amb_murmur", "shots": ["abacus", "abacus", "coin_count", "shop_bell", "cup", "chatter"], "every": [3.5, 8.0], "when": "work", "gain": 0.8, "idle": IDLE},
+	# ---- leisure, learning and trade added since ----
+	"wayang": {"shots": ["gong_small", "hand_drum", "hand_drum", "gong_small", "clapper"], "every": [1.6, 4.0], "when": "work"},
+	"ikan_bakar": {"shots": ["sizzle", "sizzle", "tap", "coin"], "every": [2.5, 6.0], "when": "work"},
+	"wakaf": {"loop": "amb_lap", "shots": ["chatter"], "every": [12.0, 28.0], "when": "day", "gain": 0.5},
+	"tukar": {"shots": ["coin", "tap", "tap"], "every": [2.5, 6.0], "when": "work"},
+	"akademi": {"shots": ["page", "abacus", "page", "drawer"], "every": [4.0, 9.0], "when": "work", "gain": 0.8},
+	"semaian": {"shots": ["hoe", "plant", "plant", "rustle"], "every": [3.0, 7.0], "when": "work"},
 	"pelabuhan": {"loop": "amb_lap", "shots": ["creak", "creak", "work_call", "work_call", "wave_wash", "sack_drop", "ship_horn_conch", "gull"], "every": [3.0, 7.0], "when": "work", "idle": LAP, "night": LAP},
 	"tukang": {"loop": "amb_fire", "shots": ["hammer_anvil", "hammer_anvil", "hammer_anvil", "bellows", "quench"], "every": [1.5, 4.0], "when": "work", "idle": IDLE},
 	"lihing": {"loop": "amb_bubble", "shots": ["pour_water", "laugh", "cup", "hum_tune"], "every": [5.0, 11.0], "when": "work", "gain": 0.8, "idle": IDLE,
@@ -335,10 +351,15 @@ const BUILDING_SOUNDS := {
 	"gawai": {"shots": ["sape_phrase", "sape_phrase", "gong_small", "hand_drum"], "every": [6.0, 12.0], "when": "day"},
 	"kubur": GRAVES,
 	"kubur_cina": GRAVES,
+	"kubur_india": GRAVES,
+	"kubur_kadazan": GRAVES,
+	"kubur_iban": GRAVES,
 	# ---- decorations: small voices that never take a working building's place ----
 	"pelita": {"loop": "amb_fire", "shots": ["ember_hiss"], "every": [12.0, 28.0], "when": "night", "gain": 0.3},
 	"lampu": {"loop": "amb_fire", "when": "night", "gain": 0.2},
 	"unggun": {"loop": "amb_fire", "shots": ["ember_hiss", "ember_hiss", "chatter"], "every": [6.0, 14.0], "when": "always", "gain": 0.6},
+	"rumah_api": {"loop": "amb_fire", "shots": ["ember_hiss", "flag_flap"], "every": [7.0, 16.0], "when": "always", "gain": 0.6},   # trophies (Cabaran): the beacon's fire basket
+	"tempayan_naga": {"shots": ["gong_big"], "every": [40.0, 90.0], "when": "evening", "gain": 0.4},
 	"kelapa": {"loop": "amb_leaves", "shots": ["leaf_gust"], "every": [10.0, 22.0], "when": "always", "gain": 0.4},
 	"pokok": {"loop": "amb_leaves", "shots": ["leaf_gust", "bird_song"], "every": [10.0, 22.0], "when": "day", "gain": 0.4},
 	"pokok_hujan": {"loop": "amb_leaves", "shots": ["leaf_gust", "bird_song", "bird_song", "cicada"], "every": [6.0, 14.0], "when": "day", "gain": 0.6, "night": {"loop": "amb_leaves", "gain": 0.35}},
@@ -399,6 +420,10 @@ const SITE_MIX := [
 	{"sea": 0.5, "swell": 0.7, "river": 0.9, "stream": 0.0, "lap": 0.4, "jungle": 1.1, "wind": 0.0, "palms": 0.0, "bamboo": 0.3},
 	{"sea": 0.5, "swell": 0.6, "river": 0.45, "stream": 0.9, "lap": 0.0, "jungle": 1.3, "wind": 0.1, "palms": 0.0, "bamboo": 0.3},    # Gua Niah: a stream out of a cave
 	{"sea": 0.5, "swell": 0.6, "river": 0.8, "stream": 0.0, "lap": 0.7, "jungle": 1.2, "wind": 0.0, "palms": 0.1, "bamboo": 0.3},    # Sungai Kinabatangan
+	{"sea": 0.5, "swell": 0.6, "river": 0.4, "stream": 0.9, "lap": 0.0, "jungle": 0.9, "wind": 0.5, "palms": 0.0, "bamboo": 0.4},    # Cameron Highlands: a cold stream, wind on the hills
+	{"sea": 1.0, "swell": 1.0, "river": 0.0, "stream": 0.0, "lap": 0.0, "jungle": 0.5, "wind": 0.3, "palms": 1.0, "bamboo": 0.0},    # Pulau Redang: surf and palms
+	{"sea": 0.5, "swell": 0.6, "river": 0.8, "stream": 0.0, "lap": 0.6, "jungle": 1.2, "wind": 0.0, "palms": 0.1, "bamboo": 0.3},    # Tasik Chini
+	{"sea": 0.8, "swell": 0.8, "river": 0.9, "stream": 0.0, "lap": 0.4, "jungle": 0.9, "wind": 0.3, "palms": 0.3, "bamboo": 0.2},    # Lembah Bujang
 ]
 ## How much the music gives way to each place bed at full weight (the rest: 0.3).
 const PLACE_LEAD := {"sea": 1.0, "swell": 1.0, "river": 1.0, "stream": 1.0, "fall": 1.0, "pond": 0.8, "forest": 0.9, "jungle": 0.6, "leaves": 0.5, "kampung": 0.4}
@@ -430,7 +455,7 @@ var vol_music := 1.0
 var vol_world := 1.0
 var vol_ui := 1.0
 var loops_as_streams := false
-var web_sample_budget := 480.0    # seconds of sound the web build may decode into memory (see WEB above)
+var web_sample_budget := 560.0    # seconds of music and beds the web build may decode into memory (see WEB above, and web_budget)
 
 var _cache := {}                  # file -> AudioStream (null when missing)
 var _last := {}                   # name -> ticks of the last play
@@ -468,7 +493,13 @@ var _village := 0.0               # how much the camera is among houses (0..1)
 var _lead := 0.0                  # how much the place or building under the camera should lead the ear (0..1)
 var _duck := 0.0                  # the same, followed slowly: the music steps back by this
 var _is_web := OS.has_feature("web")
-var _sampled := 0.0               # seconds decoded so far (web)
+var _sampled := 0.0               # seconds of music and beds decoded so far (web)
+var _kept := {}                   # tracks of the day that have their place in the budget already
+var _beds := 0.0                  # seconds of beds that have come
+## Every track that has played, kept for good. A browser keeps the decoded sound of a track under the identity of
+## the object it was played from and never lets go of it: a track loaded anew each evening would be decoded again
+## (a long hitch) and leave another 27 MB behind every time it came back, day after day, until the page crawls.
+var _music := {}                  # path -> AudioStream
 var _as_stream := {}              # loop / music path -> streamed rather than sampled
 
 func _ready() -> void:
@@ -513,6 +544,8 @@ func _exit_tree() -> void:
 
 ## Browsers only allow sound after the first tap, so nothing plays until the player presses Play.
 func start() -> void:
+	if _is_web and not started:
+		_web_setup()
 	started = true
 	_scan_t = 0.0
 	levels()
@@ -598,8 +631,6 @@ func _stream(file: String) -> AudioStream:
 		s = load(path) as AudioStream
 	if s == null:
 		push_warning("Sfx: missing sound file %s" % path)
-	elif _is_web:
-		_sampled += s.get_length()
 	_cache[file] = s
 	return s
 
@@ -734,7 +765,7 @@ func _music_step(dt: float) -> void:
 		cur.id = want
 		cur.path = DIR + _music_file(want)
 		cur.db = float(MUSIC[want])
-		if ResourceLoader.exists(cur.path) and ResourceLoader.load_threaded_request(cur.path) == OK:
+		if _music.has(cur.path) or (ResourceLoader.exists(cur.path) and ResourceLoader.load_threaded_request(cur.path) == OK):
 			_tracks.append(cur)
 		else:
 			if not _warned.has(cur.path):
@@ -742,11 +773,12 @@ func _music_step(dt: float) -> void:
 				push_warning("Sfx: missing music file %s" % cur.path)
 			cur = null
 	if cur != null and cur.state == 1:
-		var st := ResourceLoader.load_threaded_get_status(cur.path)
+		var st := ResourceLoader.THREAD_LOAD_LOADED if _music.has(cur.path) else ResourceLoader.load_threaded_get_status(cur.path)
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
-			var s := ResourceLoader.load_threaded_get(cur.path) as AudioStream
+			var s: AudioStream = _music[cur.path] if _music.has(cur.path) else ResourceLoader.load_threaded_get(cur.path) as AudioStream
 			if s is AudioStreamOggVorbis:
 				(s as AudioStreamOggVorbis).loop = true
+			_music[cur.path] = s   # see _music: the same track must come back as the same object
 			cur.p = _loop_player(s, cur.path)
 			cur.p.volume_db = -80.0
 			cur.p.play()
@@ -778,7 +810,7 @@ func _music_step(dt: float) -> void:
 func _loop_player(s: AudioStream, path: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	if not _as_stream.has(path):
-		_as_stream[path] = loops_as_streams or (_is_web and _sampled + s.get_length() > web_sample_budget)
+		_as_stream[path] = loops_as_streams or (_is_web and not _fits(path, s.get_length()))
 		if _is_web and not _as_stream[path]:
 			_sampled += s.get_length()
 	if _as_stream[path]:
@@ -786,6 +818,46 @@ func _loop_player(s: AudioStream, path: String) -> AudioStreamPlayer:
 	p.stream = s
 	add_child(p)
 	return p
+
+const DAILY := ["music_day.ogg", "music_evening.ogg", "music_night.ogg"]
+const DAILY_LEN := 80.0           # seconds kept free for each of them until it has come
+const BEDS_LEN := 620.0           # and for all the beds together (they are 614 s)
+
+## Whether a track or a bed still fits in memory as a sample (web). The music of the day and the beds are heard
+## all the time, so what they will need is kept free: a festival that happens to come first cannot push them into
+## a stream. First the day's music, then the beds, then the music of the festivals and of the sampan.
+func _fits(path: String, secs: float) -> bool:
+	var file := path.get_file()
+	var bed := file.begins_with("amb_")
+	if file in DAILY:
+		_kept[file] = true
+	var held := 0.0
+	for d: String in DAILY:
+		if not _kept.has(d):
+			held += DAILY_LEN
+	if bed:
+		_beds += secs
+	elif not (file in DAILY):
+		held += maxf(0.0, BEDS_LEN - _beds)
+	return _sampled + secs + held <= web_sample_budget
+
+## How many seconds of music and beds a browser may keep decoded: everything there is on a computer or a
+## device that says it has memory to spare (all the music and beds are about 1530 s, 530 MB, and only a
+## whole year of festivals brings them all), less on a phone or tablet, where a tab that grows too big is closed.
+## mem: navigator.deviceMemory in GB (0 = the browser does not say).
+static func web_budget(mem: float, desktop: bool) -> float:
+	if mem >= 8.0 or (desktop and mem <= 0.0):
+		return 1.0e9
+	if mem >= 4.0 or desktop:
+		return 860.0     # the day and every bed; festival music streams
+	return 560.0         # the day and the beds that come first (about half of them); the others stream
+
+func _web_setup() -> void:
+	var mem := 0.0
+	var got: Variant = JavaScriptBridge.eval("navigator.deviceMemory || 0", true)
+	if got is float or got is int:
+		mem = float(got)
+	web_sample_budget = web_budget(mem, OS.has_feature("web_windows") or OS.has_feature("web_macos") or OS.has_feature("web_linuxbsd"))
 
 # ---------- soundscape ----------
 
@@ -833,6 +905,9 @@ func auto_scene(focus: Vector3, _terrain: Object = null) -> void:
 	var wood := Terrain.forest(x, z, true)
 	var deep := smoothstep(1.5, 5.0, wood) * land
 	var edge := _near(maxf(-wood, 0.0), reach * 0.8) * (1.0 - 0.75 * deep) * land
+	var uncut := _jungle_near(x, z)   # the jungle a new kampung begins in, as much of it as still stands here
+	deep = maxf(deep, smoothstep(0.6, 0.95, uncut) * land)
+	edge = maxf(edge, smoothstep(0.1, 0.5, uncut) * (1.0 - 0.75 * deep) * land)
 	var grove := _near(maxf(-Terrain.grove(x, z), 0.0), reach * 0.6) * land
 	var high := smoothstep(0.4, 3.0, Terrain.hill(x, z))
 	# open country is what is left when nothing else is near
@@ -859,6 +934,23 @@ func auto_scene(focus: Vector3, _terrain: Object = null) -> void:
 	p["bamboo"] = float(p["jungle"]) * float(mix["bamboo"])
 	p["wind"] = minf(1.0, float(mix["wind"]) + 0.5 * high) * lerpf(0.6, 1.0, _close) * (1.0 - 0.6 * deep)   # under the canopy the air is still
 	_place = p
+
+## How much of the ground round a spot is still jungle (0..1), by the tiles as they are now: what has been cleared
+## sounds of open country.
+func _jungle_near(x: float, z: float) -> float:
+	var t: Terrain = game.get("terrain") if game != null else null
+	if t == null:
+		return 0.0
+	var n := 0
+	var of := 0
+	for dj in range(-3, 4):
+		for di in range(-3, 4):
+			if di * di + dj * dj > 10:
+				continue
+			of += 1
+			if t.tile(int(x) + di, int(z) + dj) == Terrain.JUNGLE:
+				n += 1
+	return float(n) / of
 
 ## The weights auto_scene found for the spot under the camera (0..1 each), and "kampung" for the houses round it.
 func place() -> Dictionary:

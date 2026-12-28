@@ -8,7 +8,7 @@ export XDG_DATA_HOME="$T/data"   # fresh settings, so the pictures never depend 
 mkdir -p "$XDG_DATA_HOME"
 i=0
 # name, camera target, zoom: every picture shows the landmark and some of the village ground
-for e in "melaka 18,17 33" "kinabalu 18,12 33" "langkawi 16,15 32" "negara 21,14 33" "rajang 18,13 32" "niah 22,13 33" "kinabatangan 24,22 36"; do
+for e in "melaka 18,17 33" "kinabalu 18,12 33" "langkawi 16,15 32" "negara 21,14 33" "rajang 18,13 32" "niah 22,13 33" "kinabatangan 24,22 36" "cameron 20,15 34" "redang 24,23 40" "chini 27,20 34" "bujang 18,15 34"; do
 	set -- $e
 	xvfb-run -a -s "-screen 0 1200x860x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 1200x860 -- \
 		--fresh --site=$i --demo=start --noui --t=0.075 --at=$2 --zoom=$3 --wait=2 --shot="$T/$1.png" >/dev/null 2>&1

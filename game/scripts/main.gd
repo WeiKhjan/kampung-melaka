@@ -22,6 +22,13 @@ var _fps_from := 0       # speed check: when the present stretch began (usec)
 var _fps_at := 0         # the frame before this one
 var _fps_n := 0
 var _slow := 0           # slow stretches in a row
+var _auto_scale := 0
+var _under := 0.0
+var _healthy := 0.0
+var _scale_wait := 0.0
+var _retry := 12.0
+var _frame_cost := 0.0
+var _measure_speed := false
 
 func arg(name_: String, def := "") -> String:
 	for a in OS.get_cmdline_user_args():
@@ -34,6 +41,7 @@ func arg(name_: String, def := "") -> String:
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	Prefs.load_all()
+	_measure_speed = DisplayServer.get_name() != "headless" and arg("shot") == "" and arg("bench") == ""
 	Diag.note("start, %s, window %s" % [RenderingServer.get_video_adapter_name(), get_window().size])
 	if arg("lang") != "":
 		L.lang = int(arg("lang"))
@@ -45,7 +53,17 @@ func _ready() -> void:
 	Game.SAVE_OFF = arg("fresh") != ""
 	if arg("seed") != "":   # checks: the same luck every time
 		seed(int(arg("seed")))
-	Terrain.use_site(int(arg("site")) if arg("site") != "" else Game.saved_site())
+	Piala.load_all()
+	if arg("run") != "":   # checks and the auto-player: --run=<challenge> begins that short run
+		SaveFile.slot = "run"
+		Cabaran.pending = arg("run")
+	if SaveFile.slot == "run" and Cabaran.pending == "" and not SaveFile.exists():
+		SaveFile.slot = ""   # no run to go back into: the player's own kampung
+	# the jungle of a new kampung: not for a save from before it, nor for the ready-made towns of the checks,
+	# nor for a short run (those are timed for open country)
+	Terrain.wild_on = (arg("wild") == "1") if arg("wild") != "" else (Game.saved_wild() and arg("demo") == "" and arg("placed") == "" and SaveFile.slot != "run")
+	var run_site := Cabaran.site_of(Cabaran.pending) if Cabaran.pending != "" else -1
+	Terrain.use_site(run_site if run_site >= 0 else (int(arg("site")) if arg("site") != "" else Game.saved_site()))
 	terrain = Terrain.new()
 	add_child(terrain)
 	rig = CamRig.new()
@@ -81,7 +99,7 @@ func _ready() -> void:
 	add_child(cloud)
 	if arg("cloud") != "":   # tests: point cloud saves at a local server
 		cloud.set_server(arg("cloud"))
-	if not game.settled and not Game.SAVE_OFF:   # no kampung could be read here: a new one must not be sent over the cloud copy
+	if not game.settled and not Game.SAVE_OFF and SaveFile.slot == "":   # no kampung could be read here: a new one must not be sent over the cloud copy
 		cloud.retire()
 	ui = UI.new()
 	add_child(ui)
@@ -106,13 +124,17 @@ func _ready() -> void:
 		sky.speed = 0.0
 	if arg("demo") != "":
 		Demo.run(self, arg("demo"))
-	if arg("play") != "" or arg("demo") != "" or arg("bot") != "":
+	if game.run != null and (arg("bot") != "" or arg("shot") != ""):
+		game.run.briefed = true   # checks: nobody to read it to
+	if arg("play") != "" or arg("demo") != "" or arg("bot") != "" or game.run != null:
 		start_play()
 	else:
 		ui.show_title()
 		ui.show_trouble()
 	for id: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
 		var at := Demo.spot(game, id)
+		if arg("spot") != "" and game.can_place(id, int(arg("spot").split(",")[0]), int(arg("spot").split(",")[1])) == "":   # review: --spot=i,j: there
+			at = Vector2i(int(arg("spot").split(",")[0]), int(arg("spot").split(",")[1]))
 		var b := game.place(id, at.x, at.y)
 		if game.works.is_site(b):
 			game.works._drop(game.works.job_of(b))
@@ -120,10 +142,43 @@ func _ready() -> void:
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("zoom") != "":
 		rig.zoom = float(arg("zoom"))
-	if arg("at") != "":
+	if arg("at") == "foe" and game.agents.foe_at() != Vector3.INF:   # review: the camera on a raid's landing place
+		rig.target = game.agents.foe_at() + Vector3(float(arg("dx", "0")), 0, 0.6 + float(arg("dz", "0")))
+		rig._has_goal = false
+	elif arg("at") != "" and not arg("at").contains(","):   # review: the camera on a building, by its id
+		var b := game.find(arg("at"))
+		if b != null:
+			rig.target = b.center() + Vector3(float(arg("dx", "0")), 0, float(arg("dz", "0")))
+			rig._has_goal = false
+	elif arg("at") != "":
 		var p := arg("at").split(",")
 		rig.target = Vector3(float(p[0]), 0, float(p[1]))
 		rig._has_goal = false
+	if arg("pins") != "":   # review: --pins=x,z,label;x,z,label (or --pins=grid): numbered labels standing on the land
+		var pins: Array = []
+		if arg("pins") == "grid":
+			for j in range(4, Terrain.N, 8):
+				for i in range(4, Terrain.N, 8):
+					pins.append([float(i), float(j), "%d,%d" % [i, j]])
+		else:
+			for e: String in arg("pins").split(";", false):
+				var q := e.split(",")
+				pins.append([float(q[0]), float(q[1]), q[2] if q.size() > 2 else "?"])
+		for e: Array in pins:
+			var l := Label3D.new()
+			l.text = str(e[2])
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.no_depth_test = true
+			l.fixed_size = true
+			l.pixel_size = 0.0011 if arg("pins") == "grid" else 0.0018
+			l.font_size = 32 if arg("pins") == "grid" else 64
+			l.outline_size = 14 if arg("pins") == "grid" else 36
+			l.modulate = Color(1, 0.95, 0.5) if arg("pins") == "grid" else Color(1, 1, 1)
+			l.outline_modulate = Color(0.2, 0.08, 0.02) if arg("pins") == "grid" else Color(0.75, 0.12, 0.08)
+			l.render_priority = 100   # over the water, which is drawn late
+			l.outline_render_priority = 99
+			l.position = Vector3(e[0], maxf(terrain.height(e[0], e[1]), 0.0) + 0.6, e[1])
+			add_child(l)
 	if arg("smooth") != "":   # checks: --smooth=1 poses at the smooth rate whatever the device does, --smooth=0 never
 		Anim.force_smooth = int(arg("smooth"))
 	if arg("fw") != "":   # review: festival fireworks over the town
@@ -165,7 +220,7 @@ func _ready() -> void:
 			ui.open_cloud()
 		elif arg("ui") != "":
 			Demo.open(self, arg("ui"))
-			await get_tree().create_timer(0.3, true, false, true).timeout
+			await get_tree().create_timer(float(arg("after", "0.3")), true, false, true).timeout   # --after=20: so long after it began
 		if arg("build") != "":   # site
 			await Review.build(self, arg("build"))
 		if arg("noui") != "":
@@ -207,6 +262,90 @@ func _ready() -> void:
 			await Review.check_hazard(self)
 			get_tree().quit()
 			return
+		if arg("check") == "board":
+			await Review.check_board(self)
+			get_tree().quit()
+			return
+		if arg("check") == "spirit":
+			await Review.check_spirit(self)
+			get_tree().quit()
+			return
+		if arg("check") == "guns":
+			await Review.check_guns(self)
+			get_tree().quit()
+			return
+		if arg("check") == "hunt":
+			await Review.check_hunt(self)
+			get_tree().quit()
+			return
+		if arg("check") == "land":
+			await Review.check_land(self)
+			get_tree().quit()
+			return
+		if arg("check") == "planner":
+			await Review.check_planner(self)
+			get_tree().quit()
+			return
+		if arg("check") == "academy":
+			await Review.check_academy(self)
+			get_tree().quit()
+			return
+		if arg("check") == "variety":
+			await Review.check_variety(self)
+			get_tree().quit()
+			return
+		if arg("check") == "fight":
+			await Review.check_fight(self)
+			get_tree().quit()
+			return
+		if arg("check") == "wounded":
+			await Review.check_wounded(self)
+			get_tree().quit()
+			return
+		if arg("check") == "wayang":
+			await Review.check_wayang(self)
+			get_tree().quit()
+			return
+		if arg("check") == "shore":
+			await Review.check_shore(self)
+			get_tree().quit()
+			return
+		if arg("check") == "market":
+			await Review.check_market(self)
+			get_tree().quit()
+			return
+		if arg("check") == "crops":
+			await Review.check_crops(self)
+			get_tree().quit()
+			return
+		if arg("check") == "nursery":
+			await Review.check_nursery(self)
+			get_tree().quit()
+			return
+		if arg("check") == "when":
+			await Review.check_when(self)
+			get_tree().quit()
+			return
+		if arg("check") == "rest":
+			await Review.check_rest(self)
+			get_tree().quit()
+			return
+		if arg("check") == "night":
+			await Review.check_night(self)
+			get_tree().quit()
+			return
+		if arg("check") == "crowd":
+			await Review.check_crowd(self)
+			get_tree().quit()
+			return
+		if arg("check") == "music":
+			await Review.check_music(self)
+			get_tree().quit()
+			return
+		if arg("check") == "school":
+			await Review.check_school(self)
+			get_tree().quit()
+			return
 		if arg("check") == "door":
 			await Review.check_door(self)
 			get_tree().quit()
@@ -233,6 +372,13 @@ func _ready() -> void:
 			return
 		if arg("check") == "glimmer":
 			await Review.check_glimmer(self)
+			get_tree().quit()
+			return
+		if arg("check") == "threads":
+			if arg("days") != "":
+				await Review.watch_threads(self, int(arg("days")))
+			else:
+				await Review.check_threads(self)
 			get_tree().quit()
 			return
 		if arg("check") == "tavern":
@@ -301,6 +447,13 @@ func _follow_now() -> void:
 		var c := game.works.crew()
 		if not c.is_empty():
 			_followed = c[mini(int(arg("nth", "0")), c.size() - 1)]
+	elif want == "foe":   # a raider or the tiger, once it is in a fight
+		if _followed == null or not is_instance_valid(_followed.node) or _followed.dead or not _followed.fighter:
+			for u: Agents.Unit in game.agents.foes:
+				if _followed == null or not is_instance_valid(_followed.node) or _followed.dead or u.fighter:
+					_followed = u
+				if u.fighter:
+					break
 	elif _followed == null or not is_instance_valid(_followed.node):
 		var skip := int(arg("nth", "0"))
 		for u: Agents.Unit in game.agents.heroes if want == "hero" else (game.agents.kin if want == "child" or want == "elder" else game.agents.folk):
@@ -315,11 +468,42 @@ func _follow_now() -> void:
 		rig._has_goal = false
 
 const SLOW_FPS := 24.0
+const RENDER_SCALES := [1.0, 0.92, 0.84]
+
+## Auto graphics only. Keep shadows, materials, post-processing and native UI.
+## Step down after sustained overruns, then probe upward less often after a
+## failed recovery. This setting belongs to the current session, never the save.
+func _scale_step(seconds: float, target: float) -> bool:
+	if seconds <= 0.0 or seconds > 0.25:
+		_under = 0.0
+		_healthy = 0.0
+		_frame_cost = 0.0
+		return false
+	var cost := minf(seconds * target, 2.0)
+	_frame_cost = cost if _frame_cost == 0.0 else lerpf(_frame_cost, cost, 1.0 - exp(-seconds * 3.0))
+	_scale_wait = maxf(0.0, _scale_wait - seconds)
+	if _scale_wait > 0.0:
+		return false
+	_under = _under + seconds if _frame_cost > 1.1 else 0.0
+	_healthy = _healthy + seconds if _frame_cost < 1.035 else 0.0
+	if _under > 1.8 and _auto_scale < RENDER_SCALES.size() - 1:
+		_auto_scale += 1
+	elif _healthy > _retry and _auto_scale > 0:
+		_auto_scale -= 1
+		_retry = minf(96.0, _retry * 2.0)
+	else:
+		if _auto_scale == 0 and _healthy > 30.0:
+			_retry = 12.0
+		return false
+	_scale_wait = 3.0
+	_healthy = 0.0
+	_under = 0.0
+	return true
 
 ## All through the game, since a kampung that ran well when it was small may not once it is a town: when two stretches of
 ## six seconds in a row run slowly on fine graphics, switch to the smooth setting. Never once the player has chosen for themselves.
 func _speed_check() -> void:
-	if Prefs.low or Prefs.by_hand or not playing or _bot or arg("shot") != "":
+	if not _measure_speed or Prefs.low or Prefs.by_hand or not playing or _bot:
 		_fps_from = 0
 		return
 	var now := Time.get_ticks_usec()   # real time: the game's own runs at 1x, 2x, 3x or not at all
@@ -330,6 +514,8 @@ func _speed_check() -> void:
 		_fps_n = 0
 		_slow = 0
 		return
+	if _scale_step(gap * 0.000001, Anim.wanted_fps()):
+		get_viewport().scaling_3d_scale = RENDER_SCALES[_auto_scale]
 	_fps_n += 1
 	var secs := (now - _fps_from) / 1000000.0
 	if secs < 6.0:
@@ -374,7 +560,8 @@ func _sheet() -> void:
 
 ## Settle a new kampung at place n: swap the land if it is another one, then start from nothing.
 func found(n: int) -> void:
-	if n != Terrain.site_id:
+	if n != Terrain.site_id or not Terrain.wild_on:
+		Terrain.wild_on = arg("wild") != "0" and arg("demo") == "" and arg("placed") == ""   # a new kampung begins in the jungle
 		Terrain.use_site(n)
 		var old := terrain
 		terrain = Terrain.new()
@@ -403,10 +590,42 @@ func start_play() -> void:
 	var view: Array = Terrain.site()["view"]
 	rig.zoom = view[2]
 	rig.focus(ist.center() + Vector3(view[0], 0, view[1]))
-	ui.show_offline()
+	if game.run != null:
+		ui.show_brief()
+	else:
+		ui.show_offline()
+
+## Leaves the player's kampung for a short run: a new one of the challenge `which`, or with "" the one that was left
+## unfinished. The game starts again from the run's own save (Cabaran).
+func go_run(which: String) -> void:
+	if playing:
+		game.save_game()
+	SaveFile.slot = "run"
+	if which != "":
+		SaveFile.clear()
+		Cabaran.pending = which
+	Game.SAVE_OFF = true   # nothing more is written on the way out
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
+
+## Back to the player's own kampung (a run that is not over waits where it was left).
+func go_home() -> void:
+	if playing:
+		game.save_game()
+	SaveFile.slot = ""
+	Cabaran.pending = ""
+	Game.SAVE_OFF = true
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
 
 func apply_quality() -> void:
 	var low := Prefs.low
+	_auto_scale = 0
+	_scale_wait = 3.0
+	_under = 0.0
+	_healthy = 0.0
+	_frame_cost = 0.0
+	_retry = 12.0
 	sky.sun.shadow_enabled = not low
 	sky.post_layer.visible = not low
 	fx.set_low(low)
@@ -427,6 +646,11 @@ func _process(dt: float) -> void:
 			Demo.bot(self, _bot_t)   # (the time that has really passed, or its clock runs slow)
 			_bot_t = 0.0
 			Demo.bot_us += Time.get_ticks_usec() - us
+		if game.run != null and game.run.over != "" and arg("shot") == "":   # checks: a short run ends the auto-player's game
+			print("RUN %s %s medal=%d t=%d day=%d tasks=%d/%d pop=%d" % [game.run.id, game.run.over, game.run.medal, int(game.run.t), game.day, game.quest, game.run.tasks.size(), game.pop])
+			_bot = false
+			get_tree().quit()
+			return
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("STATE ", Demo.state(self))
 			print("STORY ", Demo.tale(self))
@@ -604,7 +828,7 @@ func adopt_save(text: String) -> bool:
 
 ## With a kampung code, the cloud copy is refreshed every few minutes of play.
 func _cloud_tick(dt: float) -> void:
-	if cloud == null or cloud.code == "" or cloud.newer or not cloud.available() or not playing or Game.SAVE_OFF:
+	if cloud == null or cloud.code == "" or cloud.newer or not cloud.available() or not playing or Game.SAVE_OFF or game.run != null:
 		return
 	_cloud_t += dt / maxf(Engine.time_scale, 0.01)
 	if _cloud_t > 300.0 and not cloud.busy:

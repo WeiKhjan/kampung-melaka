@@ -18,6 +18,27 @@ const SANDC := Color(0.87, 0.79, 0.6)
 
 static var _cache := {}
 static var LV := 1   # level of the building currently being modelled
+## Fruit that ripens with the work (see Game._update_fruit) is left off a building's own mesh when SPOTS is an
+## array: each fruit's place is noted there instead, and the game hangs them on as a MultiMesh.
+static var SPOTS: Variant = null
+static var _bare := {}
+
+## A farm without its fruit, and where the fruit hangs: [mesh, Array of Transform3D].
+static func bare(id: String, lvl: int) -> Array:
+	var key := "%s:%d" % [id, lvl]
+	if not _bare.has(key):
+		SPOTS = []
+		var m := mesh(id + "_bare", lvl, 0)
+		_bare[key] = [m, SPOTS]
+		SPOTS = null
+	return _bare[key]
+
+## Draws one fruit, or notes its place when the fruit is kept apart. True if it was only noted.
+static func fruit_at(p: Vector3, rot := Vector3.ZERO) -> bool:
+	if SPOTS == null:
+		return false
+	(SPOTS as Array).append(Transform3D(Basis.from_euler(rot), p))
+	return true
 
 ## Roof colour by level: weathered attap, fresh golden attap, then dark ironwood shingles.
 static func _th(k: int) -> Color:
@@ -43,11 +64,17 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	LV = lvl if id != "istana" else (1 if lvl < 3 else (2 if lvl < 5 else 3))
 	match id:
 		"istana": _istana(b, lvl)
-		"ladang", "kubur_cina": ModelsPlay.build(b, id, lvl)
+		"ladang", "kubur_cina", "semaian", "tukar", "wakaf", "ikan_bakar", "akademi", "wayang": ModelsPlay.build(b, id, lvl)
+		"ladang_bare": ModelsPlay.build(b, "ladang", lvl)
+		"kebun_bare": _kebun(b, rng)
+		"fruit_chilli": b.cyl(0.013, 0.004, 0.065, 0, 0, 0, Color(1, 1, 1), MB.COL, 4)
+		"fruit_pepper": _w_bar(b, Vector3.ZERO, Vector3(0, -0.085, 0), 0.017, Color(1, 1, 1), 4, 0.006, MB.COL)
+		"kubur_india", "kubur_kadazan", "kubur_iban": ModelsRest.build(b, id, lvl)
 		"rumah": _rumah(b, lvl, variant, rng)
 		"door_leaf": _door_leaf(b, lvl, variant)
 		"sawah": _sawah(b)
 		"balak": _balak(b)
+		"tebang": _tebang(b)
 		"jeti": _jeti(b)
 		"pangkalan": _pangkalan(b)
 		"pemburu": _pemburu(b)
@@ -75,6 +102,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"junk": _junk(b)
 		"dhow": _dhow(b)
 		"lanun": _lanun_boat(b)
+		"kapal_portugis", "kapal_belanda", "kapal_inggeris": _warship(b, id.trim_prefix("kapal_"))
 		"rice": _rice(b)
 		"kaamatan": ModelsBorneo.kaamatan(b, lvl)
 		"lihing": ModelsBorneo.lihing(b, lvl)
@@ -116,6 +144,7 @@ static func _window(b: MB, x: float, y: float, z: float, w: float, h: float, fac
 	b.box(w + 0.1, 0.022, 0.05, 0, -0.022, 0.022, WD, MB.WOOD)
 	b.box(w + 0.07, 0.022, 0.036, 0, h, 0.018, WD, MB.WOOD)
 	for s: float in [-1.0, 1.0]:
+		_h_card(b, 0.015, h, s * (w * 0.5 - 0.006), 0, 0.013, WD, MB.WOOD)
 		var frame := _h_in(b, s * w * 0.7, 0, 0.02 + w * 0.12, -s * 0.52)
 		b.box(w * 0.46, h, 0.018, 0, 0, 0, leaf, MB.WOOD)
 		# Recessed panels and sunlit rails on the outward face of each shutter.
@@ -2314,6 +2343,21 @@ static func _bomba_drum(b: MB, p: Vector3) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.062, 0.03), Vector2(0.066, 0.15), Vector2(0.06, 0.27), Vector2(0.024, 0.31)]), p.x, p.y - 0.36, p.z, Color(0.5, 0.33, 0.2), MB.WOOD, 9)
 	b.box(0.014, 0.19, 0.01, p.x + 0.046, p.y - 0.31, p.z + 0.046, Color(0.12, 0.09, 0.07), MB.COL, Vector3(0, PI * 0.25, 0))
 
+## The mark of land to be cleared: a stump with an axe in it and a pennant on a pole beside it.
+static func _tebang(b: MB) -> void:
+	b.cyl(0.15, 0.19, 0.2, 0.42, 0, 0.56, Color(0.52, 0.38, 0.24), MB.WOOD, 9)
+	b.cyl(0.13, 0.13, 0.012, 0.42, 0.2, 0.56, Color(0.84, 0.72, 0.5), MB.COL, 9)
+	for k in 3:   # roots
+		var a := k * TAU / 3.0 + 0.4
+		b.box(0.08, 0.07, 0.2, 0.42 + cos(a) * 0.2, 0, 0.56 + sin(a) * 0.2, Color(0.47, 0.34, 0.21), MB.WOOD, Vector3(0, -a + PI * 0.5, 0))
+	# the axe, struck into the top
+	b.box(0.03, 0.44, 0.03, 0.5, 0.2, 0.52, Color(0.66, 0.5, 0.3), MB.WOOD, Vector3(0, 0, -0.62))
+	b.box(0.13, 0.09, 0.022, 0.43, 0.2, 0.52, Color(0.62, 0.64, 0.68), MB.COL, Vector3(0, 0, -0.62))
+	# the pennant
+	b.cyl(0.014, 0.018, 0.86, 0.76, 0, 0.36, Color(0.72, 0.6, 0.38), MB.WOOD, 5)
+	b.box(0.26, 0.15, 0.012, 0.63, 0.68, 0.36, Color(0.86, 0.2, 0.16), MB.COL)
+	b.box(0.26, 0.03, 0.013, 0.63, 0.74, 0.36, Color(0.96, 0.92, 0.82), MB.COL)
+
 static func _perigi(b: MB) -> void:
 	# village well with a windlass under a little hip roof
 	var lvl := LV
@@ -3083,6 +3127,66 @@ static func _dhow(b: MB) -> void:
 	Props.jar(b, -0.24, 0.3, -0.12, Color(0.55, 0.34, 0.22))
 	_w_coil(b, 0, 0.4, 1.06, 0.06)
 
+## A ship of Portugal, Holland or Britain, as it comes for a raid: a high-sterned hull with a row of gun ports, two
+## masts of square sails, and its colours aloft. Portugal: the red cross on the main sail; Holland: orange, white
+## and blue; Britain: the red ensign.
+static func _warship(b: MB, who: String) -> void:
+	var hull: Color = {"portugis": Color(0.3, 0.2, 0.14), "belanda": Color(0.25, 0.21, 0.16), "inggeris": Color(0.2, 0.18, 0.17)}[who]
+	var band: Color = {"portugis": Color(0.62, 0.16, 0.14), "belanda": Color(0.2, 0.42, 0.34), "inggeris": Color(0.82, 0.66, 0.26)}[who]
+	var st := [[-1.5, 0.34, 0.2, 0.92, 0.5], [-1.2, 0.42, 0.02, 0.84, 0.48], [-0.75, 0.47, -0.1, 0.6, 0.38], [-0.2, 0.49, -0.13, 0.5, 0.33], [0.4, 0.47, -0.13, 0.48, 0.32], [0.9, 0.38, -0.09, 0.52, 0.35], [1.25, 0.24, -0.01, 0.6, 0.41], [1.55, 0.06, 0.16, 0.7, 0.5]]
+	_hull(b, st, [[0.3, Color(0.86, 0.82, 0.72)], [0.42, hull.darkened(0.3)], [0.7, hull], [0.84, band], [1.0, hull.lightened(0.08)]], WL, WL.darkened(0.15), 0.022)
+	for s: float in [-1.0, 1.0]:   # gun ports, lids up, a muzzle in each
+		for k in 4:
+			var z := -0.72 + k * 0.42
+			b.box(0.012, 0.085, 0.1, s * 0.475, 0.2, z, Color(0.1, 0.09, 0.09), MB.COL, Vector3(0, 0, s * -0.12), 0.0)
+			b.tube(PackedVector3Array([Vector3(s * 0.44, 0.2, z), Vector3(s * 0.56, 0.205, z)]), 0.022, W_IRON.darkened(0.2), MB.COL, 5)
+			b.box(0.02, 0.012, 0.11, s * 0.5, 0.26, z, band.darkened(0.1), MB.COL, Vector3(0, 0, s * 0.5), 0.0)
+	# stern castle with lit windows and a lantern, the beak and bowsprit forward
+	_w_planks(b, -0.4, 0.4, -1.46, -0.78, 0.72, 6, true, WL, 0.03, 0.0)
+	b.box(0.8, 0.3, 0.03, 0, 0.56, -1.5, band.darkened(0.2), MB.CARVE)
+	for k in 4:
+		b.box(0.11, 0.12, 0.014, -0.27 + k * 0.18, 0.6, -1.52, GLOWC, MB.GLOW, Vector3.ZERO, 0.0)
+	_w_bar(b, Vector3(0, 0.74, -1.5), Vector3(0, 0.98, -1.56), 0.012, WD)
+	b.sph(0.045, 0, 1.0, -1.56, GLOWC, MB.GLOW, Vector3(1, 1.3, 1), 6, 4)
+	_w_bar(b, Vector3(0, 0.3, 1.4), Vector3(0, 0.62, 2.15), 0.03, WD, 5, 0.016)
+	# masts, yards and sails
+	var cream := Color(0.93, 0.89, 0.78)
+	for m in 2:
+		var z := 0.62 - m * 1.12
+		var ht := 2.3 - m * 0.28
+		_w_bar(b, Vector3(0, 0.2, z), Vector3(0, ht, z), 0.035, WD, 6, 0.018)
+		b.base = Transform3D(Basis(Vector3.UP, 0.22), Vector3(0, 0, z)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -z))   # braced to the wind
+		b.sway = 0.2
+		for tier in 2:
+			var y0 := 0.72 + tier * 0.74 - m * 0.06
+			var y1 := y0 + (0.66 if tier == 0 else 0.5)
+			var w0 := 0.62 - tier * 0.14
+			var w1 := 0.5 - tier * 0.14
+			_w_bar(b, Vector3(-w1 - 0.05, y1, z), Vector3(w1 + 0.05, y1, z), 0.016, WD, 4)
+			var rows: Array = []
+			for i in 4:
+				var v := i / 3.0
+				var row := PackedVector3Array()
+				for j in 7:
+					var u := j / 6.0
+					var wd := lerpf(w1, w0, v)
+					row.append(Vector3(lerpf(-wd, wd, u), lerpf(y1, y0, v), z + 0.02 + 0.17 * sin(u * PI) * sin(clampf(v + 0.12, 0.0, 1.0) * PI)))
+				rows.append(row)
+			_w_skin(b, rows, [cream, cream.darkened(0.06)], MB.LEAF, Vector3(0, 0, -60), Vector3(0, 0, -60))
+			if who == "portugis" and tier == 0:   # the cross of the Order of Christ
+				var yc := lerpf(y0, y1, 0.5)
+				for q: Array in [[0.07, 0.36], [0.36, 0.07]]:
+					_w_poly(b, PackedVector3Array([Vector3(-float(q[0]), yc - float(q[1]) * 0.5, z + 0.21), Vector3(float(q[0]), yc - float(q[1]) * 0.5, z + 0.21), Vector3(float(q[0]), yc + float(q[1]) * 0.5, z + 0.21), Vector3(-float(q[0]), yc + float(q[1]) * 0.5, z + 0.21)]), Color(0.78, 0.14, 0.12), MB.LEAF, Vector3(0, 0, 1))
+		b.base = Transform3D.IDENTITY
+		# the colours at the masthead
+		var cols: Array = {"portugis": [Color(0.95, 0.93, 0.88), Color(0.78, 0.14, 0.12), Color(0.95, 0.93, 0.88)], "belanda": [Color(0.9, 0.45, 0.1), Color(0.95, 0.94, 0.9), Color(0.16, 0.26, 0.56)], "inggeris": [Color(0.78, 0.12, 0.14), Color(0.78, 0.12, 0.14), Color(0.78, 0.12, 0.14)]}[who]
+		for k in 3:
+			var fy := ht - 0.05 - k * 0.055
+			_w_poly(b, PackedVector3Array([Vector3(0, fy, z), Vector3(0, fy, z - 0.36), Vector3(0, fy - 0.055, z - 0.36), Vector3(0, fy - 0.055, z)]), cols[k], MB.LEAF, Vector3(1, 0, 0))
+		if who == "inggeris":   # the union in the corner of the ensign
+			_w_poly(b, PackedVector3Array([Vector3(0.004, ht - 0.05, z), Vector3(0.004, ht - 0.05, z - 0.15), Vector3(0.004, ht - 0.13, z - 0.15), Vector3(0.004, ht - 0.13, z)]), Color(0.14, 0.2, 0.5), MB.LEAF, Vector3(1, 0, 0))
+	b.sway = 0.0
+
 static func _lanun_boat(b: MB) -> void:
 	# pirate perahu: black lean hull, outriggers, a ragged tanja sail and a brass swivel gun
 	var hull := Color(0.2, 0.17, 0.17)
@@ -3648,11 +3752,14 @@ static func _w_wattle(b: MB, p0: Vector2, p1: Vector2, h := 0.24, col := BAMBOO)
 ## Small wooden river boat pointing along +z, waterline at y = 0.03.
 static func _w_boat(b: MB, col := Color(0.5, 0.34, 0.22), rail := WL, ln := 1.0, wd := 0.34) -> void:
 	var st := []
-	for k in 7:
-		var t := k / 6.0
+	for k in 13:
+		var t := k / 12.0
 		var e := absf(t * 2.0 - 1.0)
 		st.append([(t - 0.5) * 1.35 * ln, wd * 0.5 * pow(maxf(0.0, 1.0 - pow(e, 2.6)), 0.7) + 0.012, -0.05 + 0.08 * e * e, 0.11 + 0.13 * pow(e, 2.5), 0.055 + 0.1 * pow(e, 3.0)])
-	_hull(b, st, [[0.62, col.darkened(0.15)], [1.0, col]], rail, col.darkened(0.3), 0.012)
+	_hull(b, st, [[0.45, col.darkened(0.28)], [0.76, col], [0.86, rail.lightened(0.1)], [1.0, col.darkened(0.1)]], rail, col.darkened(0.3), 0.012)
+	# End posts close the stems where the two gunwales turn up.
+	for side: float in [-1.0, 1.0]:
+		_w_bar(b, Vector3(0, 0.023, side * 0.675 * ln), Vector3(0, 0.263, side * 0.675 * ln), 0.015, rail, 7, 0.019, MB.WOOD, true)
 	for z: float in [-0.26, 0.02, 0.28]:
 		b.box(wd * 0.9, 0.018, 0.07, 0, 0.085, z * ln, rail, MB.WOOD)
 
@@ -3723,6 +3830,8 @@ static func _w_vine(b: MB, x: float, z: float, h: float, k: int) -> void:
 	for i in 7:   # the pepper hangs in thin strings of berries: green, yellowing, then red when ripe
 		var a := i * 1.9 + k * 0.7
 		var p := Vector3(x + cos(a) * 0.125, 0.2 + h * 0.62 * _w_h(k + i, 6), z + sin(a) * 0.125)
+		if fruit_at(p):
+			continue
 		var ripe: Color = [Color(0.42, 0.62, 0.2), Color(0.8, 0.22, 0.12), Color(0.55, 0.72, 0.25), Color(0.42, 0.62, 0.2), Color(0.86, 0.5, 0.16)][i % 5]
 		_w_bar(b, p, p - Vector3(0, 0.11, 0), 0.0085, ripe, 4, 0.0045, MB.COL)
 		_w_bar(b, p + Vector3(0, 0.012, 0), p, 0.0025, g.darkened(0.2), 3, -1.0, MB.COL)
@@ -3958,6 +4067,26 @@ static func _c_meru(b: MB, x: float, y: float, z: float, w0: float, w1: float, h
 			var d := Vector3(c.x, 0, c.y) * (0.4 if thin else 0.7)
 			b.tube(PackedVector3Array([p - d * 0.03, p + d * 0.06 + Vector3(0, 0.01, 0), p + d * 0.085 + Vector3(0, 0.055, 0)]), 0.013 if thin else 0.02, cap, cmat, 4, 0.006)
 
+## What tells a mosque from afar: a small onion dome on a neck, a spire, and on it the crescent moon with its star
+## (turned to face the way the island is looked at). y = foot of the neck.
+static func _c_kubah(b: MB, x: float, y: float, z: float, s: float, col: Color, mat: float) -> void:
+	b.lathe(PackedVector2Array([Vector2(0.06, 0) * s, Vector2(0.064, 0.025) * s, Vector2(0.046, 0.04) * s, Vector2(0.092, 0.075) * s, Vector2(0.106, 0.13) * s, Vector2(0.094, 0.185) * s, Vector2(0.054, 0.235) * s, Vector2(0.02, 0.27) * s, Vector2(0.011, 0.33) * s]), x, y, z, col, mat, 14 if s > 1.2 else 10, Vector3.ZERO, 0.14)
+	b.sph(0.02 * s, x, y + 0.318 * s, z, ROYAL, MB.GOLD, Vector3.ONE, 6, 4)
+	var r := 0.075 * s
+	var cy := y + 0.33 * s + r
+	var e := 0.35 * r
+	var n := 12
+	for k in n:   # the crescent, horns up, as a ring of small wedges
+		var q := PackedVector2Array()
+		for i: int in [k, k + 1]:
+			var a := deg_to_rad(43.5 - 267.0 * i / n)
+			q.append(Vector2(cos(a), sin(a)) * r)
+		for i: int in [k + 1, k]:
+			var a := deg_to_rad(25.1 - 230.2 * i / n)
+			q.append(Vector2(cos(a) * r * 0.8, e + sin(a) * r * 0.8))
+		b.extrude(q, 0.022 * s, x, cy, z, ROYAL, MB.GOLD, Vector3(0, PI * 0.25, 0), 0.1)
+	b.sph(0.019 * s, x, cy + r * 0.42, z, ROYAL, MB.GOLD, Vector3.ONE, 6, 4)   # the star between the horns
+
 static func _c_masjid(b: MB) -> void:
 	# Old Melaka mosque: square prayer hall under a tiered pyramidal roof with a carved crown, pagoda-like minaret,
 	# ablution pool (kolah), beduk drum house, arched porch and a low wall with a gateway.
@@ -3971,6 +4100,7 @@ static func _c_masjid(b: MB) -> void:
 	var trim: Color = [WL, Color(0.95, 0.85, 0.62), Color(0.98, 0.83, 0.42)][lvl - 1]
 	var tm := MB.GOLD if lvl == 3 else MB.COL
 	var crown: Color = [WL, C_WHITE, ROYAL][lvl - 1]
+	var dome: Color = [Color(0.74, 0.6, 0.3), Color(0.93, 0.77, 0.3), ROYAL][lvl - 1]
 	var post: Color = [WD, Color(0.4, 0.24, 0.14), Color(0.42, 0.2, 0.12)][lvl - 1]
 	var shut := Color(0.13, 0.42, 0.34)
 	var cx := 1.2
@@ -4021,9 +4151,13 @@ static func _c_masjid(b: MB) -> void:
 	var tiers := 2 if lvl == 1 else 3
 	for t in tiers:
 		if t == tiers - 1:
-			var top: float = 0.54 if lvl == 1 else 0.46
-			_c_meru(b, cx, y, cz, tw, 0.05, top, roof, rm, cap, cmat, 0.05, trim)
-			_c_mahkota(b, cx, y + top - 0.03, cz, 0.8 if lvl == 1 else 1.0, crown, tm)
+			# the last tier carries the dome on a low drum
+			var top: float = 0.26 if lvl == 1 else 0.24
+			var dw := tw * 0.5
+			_c_meru(b, cx, y, cz, tw, dw, top, roof, rm, cap, cmat, 0.05, trim)
+			b.cyl(dw * 0.4, dw * 0.44, 0.1, cx, y + top - 0.02, cz, WM if lvl == 1 else C_WHITE, MB.WOOD if lvl == 1 else MB.PLASTER, 12)
+			b.cyl(dw * 0.44, dw * 0.44, 0.022, cx, y + top + 0.07, cz, trim, tm, 12)
+			_c_kubah(b, cx, y + top + 0.085, cz, dw * 0.42 / 0.106, dome, tm)
 			break
 		var th := 0.3
 		var gap := 0.19 if lvl == 1 else 0.27
@@ -4069,6 +4203,13 @@ static func _c_masjid(b: MB) -> void:
 		_c_meru(b, cx, pl + ph + 0.05, pz - 0.2, pw + 0.24, 0.04, 0.32, roof, rm, cap, cmat, 0.05, trim)
 		_c_mahkota(b, cx, pl + ph + 0.34, pz - 0.2, 0.5, crown, tm)
 	_c_lamp(b, cx, pl + ph, pz - 0.04, 1.0)
+	# sandals left at the foot of the steps
+	var sy := 0.004 if lvl == 1 else 0.028
+	for k in 4:
+		var sx := cx + (0.27 + 0.085 * (k / 2)) * (1.0 if k % 2 == 0 else -1.0)
+		var sz := pz + 0.1 + 0.05 * _w_h(k, 3)
+		for s: float in [-1.0, 1.0]:
+			b.box(0.021, 0.008, 0.05, sx + s * 0.015, sy, sz, [Color(0.36, 0.24, 0.15), Color(0.2, 0.36, 0.5), Color(0.66, 0.5, 0.3), Color(0.5, 0.2, 0.18)][k], MB.COL, Vector3(0, 0.25 * s + 0.4 * (_w_h(k, 9) - 0.5), 0))
 	# minaret
 	var mx := 2.52
 	var mz := 0.44
@@ -4102,12 +4243,37 @@ static func _c_masjid(b: MB) -> void:
 		_h_rail(b, mx - ms * 0.5 + 0.02, mz + ms * 0.5 - 0.02, mx + ms * 0.5 - 0.02, mz + ms * 0.5 - 0.02, my + 0.04, 0.11, trim, trim, 0.6)
 		_h_rail(b, mx + ms * 0.5 - 0.02, mz + ms * 0.5 - 0.02, mx + ms * 0.5 - 0.02, mz - ms * 0.5 + 0.02, my + 0.04, 0.11, trim, trim, 0.6)
 		_c_lamp(b, mx, my + 0.34, mz, 1.1)
-		_c_meru(b, mx, my + 0.32, mz, ms + 0.24, 0.03, 0.34, roof, rm, cap, cmat, 0.05, trim)
-		_c_mahkota(b, mx, my + 0.63, mz, 0.6, crown, tm)
+		_c_meru(b, mx, my + 0.32, mz, ms + 0.24, ms * 0.62, 0.15, roof, rm, cap, cmat, 0.05, trim, true)
+		b.cyl(ms * 0.27, ms * 0.3, 0.06, mx, my + 0.45, mz, C_WHITE, MB.PLASTER, 10)
+		_c_kubah(b, mx, my + 0.5, mz, ms * 0.3 / 0.106, dome, tm)
 	else:
-		# before the minaret there is only a shady banana clump
-		_c_banana(b, 2.5, 0.5, 0.8, 0.4)
-		_c_banana(b, 2.68, 0.74, 0.6, 1.1)
+		# the first minaret is of timber: four leaning posts, a ladder, a railed gallery for the call under a thatch cap
+		b.box(0.62, 0.06, 0.62, mx, 0, mz, STONEC, MB.STONE)
+		var gy := 1.02
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			b.tube(PackedVector3Array([Vector3(mx + c.x * 0.24, 0.06, mz + c.y * 0.24), Vector3(mx + c.x * 0.17, gy, mz + c.y * 0.17)]), 0.024, post, MB.WOOD, 5)
+			b.box(0.034, 0.34, 0.034, mx + c.x * 0.17, gy, mz + c.y * 0.17, post, MB.WOOD)
+		for k in 2:   # ties and braces on the two sides that are seen
+			var ty := 0.36 + k * 0.34
+			var tr := 0.24 - 0.07 * (ty - 0.06) / (gy - 0.06)
+			b.box(tr * 2.0, 0.03, 0.03, mx, ty, mz + tr, WM, MB.WOOD)
+			b.box(0.03, 0.03, tr * 2.0, mx + tr, ty, mz, WM, MB.WOOD)
+			var lo := ty - 0.3
+			var lr := 0.24 - 0.07 * (lo - 0.06) / (gy - 0.06)
+			b.tube(PackedVector3Array([Vector3(mx - lr, lo, mz + lr), Vector3(mx + tr, ty, mz + tr)]), 0.011, WM, MB.WOOD, 4)
+			b.tube(PackedVector3Array([Vector3(mx + lr, lo, mz + lr), Vector3(mx + tr, ty, mz - tr)]), 0.011, WM, MB.WOOD, 4)
+		for s: float in [-1.0, 1.0]:   # the ladder, up the front
+			b.tube(PackedVector3Array([Vector3(mx + s * 0.06 - 0.05, 0.06, mz + 0.4), Vector3(mx + s * 0.06 - 0.05, gy + 0.03, mz + 0.2)]), 0.011, WL, MB.WOOD, 4)
+		for k in 8:
+			var f := (k + 0.6) / 8.6
+			b.box(0.12, 0.012, 0.014, mx - 0.05, lerpf(0.06, gy + 0.03, f), lerpf(mz + 0.4, mz + 0.2, f), WL, MB.WOOD)
+		b.box(0.46, 0.03, 0.46, mx, gy, mz, WM, MB.WOOD)
+		_h_rail(b, mx - 0.19, mz + 0.19, mx + 0.19, mz + 0.19, gy + 0.03, 0.11, post, NOC, 0.2)
+		_h_rail(b, mx + 0.19, mz + 0.19, mx + 0.19, mz - 0.19, gy + 0.03, 0.11, post, NOC, 0.2)
+		_c_lamp(b, mx, gy + 0.36, mz, 0.9)
+		_c_meru(b, mx, gy + 0.34, mz, 0.62, 0.26, 0.17, roof, rm, cap, cmat, 0.05, trim, true)
+		_c_kubah(b, mx, gy + 0.49, mz, 1.05, dome, tm)
+		_c_banana(b, 2.76, 1.1, 0.62, 1.1)
 	# kolah: ablution pool with a rim to sit on and coconut-shell dippers
 	var kx := 2.44
 	var kz := 1.86

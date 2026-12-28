@@ -850,7 +850,7 @@ static func check_watch(m: Node) -> void:
 		bad += 1
 	# 5. a raid at night; at first light whoever is left runs
 	g.sky.t = 0.72
-	a.spawn_raid(3)
+	a.spawn_raid(3, "lanun")
 	var waited := 0.0
 	while a.foes.is_empty() and waited < 200.0:
 		await m.get_tree().process_frame
@@ -869,6 +869,308 @@ static func check_watch(m: Node) -> void:
 	print("WATCH all well" if bad == 0 else "WATCH %d wrong" % bad)
 
 ## --check=staff (with --demo=city): the player says whose work a place is; Muslims never work where rice wine is made or poured.
+## --check=threads --days=N (with --speed=): lets the kampung live for N days and lists what stories and shows came
+## of it by themselves, day by day.
+static func watch_threads(m: Node, days: int) -> void:
+	var g: Game = m.game
+	var th: Threads = g.fest.threads
+	var until := g.day + days
+	var seen_day := g.day
+	var night: Array = [0, 0, 0.0, -1]   # begun, most at once, hour the last was on, people out late
+	var started := {}
+	var at := g.story.log.size()
+	var n := {}
+	while g.day < until:
+		await m.get_tree().process_frame
+		var on := 0   # the small things of the night that are on now
+		for act: Festival.Act in g.fest.acts:
+			if act.key == Nights.KEY:
+				on += 1
+				night[2] = g.sky.t
+				if not started.has(act):
+					started[act] = true
+					night[0] += 1
+		night[1] = maxi(night[1], on)
+		if g.sky.t > 0.86 and g.sky.t < 0.88 and night.size() < 5:
+			var late: Array = []
+			for u in g.agents.folk:
+				if u.node.visible and u.state != "sleep" and (u.work == null or not g.on_shift(u.work)):
+					late.append("%s %s%s" % [g.agents.name_of(u), u.state, " (in a scene)" if u.director != null else ""])
+			night.append(late)
+		if g.sky.t > 0.76 and g.sky.t < 0.78 and night[3] < 0:
+			night[3] = 0
+			for u in g.agents.folk:
+				if u.node.visible and u.state != "sleep" and (u.work == null or not g.on_shift(u.work)):
+					night[3] += 1
+		if g.day != seen_day:
+			print("  night of day %d: %s planned, %d begun, %d at once at most, the last ended at %.3f, %d still out of doors at 0.77, at 0.87: %s" % [seen_day, str(g.fest.nights.tonight), night[0], night[1], night[2], night[3], str(night[4]) if night.size() > 4 else "?"])
+			night = [0, 0, 0.0, -1]
+			started.clear()
+			seen_day = g.day
+			await m.get_tree().create_timer(3.0).timeout
+			print("  day %d: feast %s, event %s, story %s, show %s, padi %d of %d, teller %s, plans %s" % [g.day, str(g.fest.today.get("id", "-")), str(g.fest.events.now.get("kind", "-")), th.now, th.show, int(g.res.get("padi", 0)), int(g.cap), str(th.facts.get("teller", "-")), str(g.fest._plan.map(func(p: Array) -> String: return "%.2f-%.2f" % [p[0], p[1]]))])
+		while at < g.story.log.size():
+			var e: Array = g.story.log[at]
+			at += 1
+			var k := str(e[1])
+			if k.begins_with("th_") or k.begins_with("wedding") or k == "fest" or k == "funeral":
+				n[k] = int(n.get(k, 0)) + 1
+				if k.begins_with("th_") or k == "wedding_th":
+					print("  day %d  %s  (%s)" % [int(e[0]), k, g.story.text(e)])
+	print("THREADS in %d days: %s; tales kept: %d" % [days, str(n), th.seen.size()])
+
+## --check=threads (with --demo=city): the stories that follow from what has happened, and the evenings of the arts.
+## Every one has its words in three languages, can be staged, is written into the chronicle and kept as a tale;
+## each comes for its reason and not otherwise; the two by the river are the two who marry; all of it survives a save.
+static func check_threads(m: Node) -> void:
+	var g: Game = m.game
+	var f: Festival = g.fest
+	var th: Threads = f.threads
+	var bad: Array = []
+	var ok := func(what: String, yes: bool) -> void:
+		print("  %s %s" % ["ok " if yes else "BAD", what])
+		if not yes:
+			bad.append(what)
+	var all: Array = Threads.STORIES + Threads.SHOWS
+	var was := L.lang
+	for id: String in all:
+		var good: bool = Threads.TALES.has(id) and L.T.has("log_th_" + id) and L.T.has("th_" + id + "_t") and Talk.LINES.has("th_" + id)
+		for k in 3:
+			L.lang = k
+			good = good and Threads.title(id) != "" and Threads.body(id).length() > 40 and L.t("th_" + id + "_t") != ""
+		ok.call("words for " + id, good)
+	L.lang = was
+	# every one can be put on
+	g.ship = {"kind": "junk", "from": "ming", "t": 20.0, "docked": true, "deals": []}
+	g.story.told = "istana"
+	g.sky.t = 0.55
+	for id: String in all:
+		th.forced = id
+		if id == "pikat":
+			th.facts.erase("court")
+			th._court()
+		var lines := g.story.log.size()
+		var a: Festival.Act = th._begin(id)
+		var marks := (a as FestActs.Scene).marks.size() if a is FestActs.Scene else 0
+		if a != null:
+			f.snap_for = 3
+			f.run(a, "t_" + id)
+			for k in 4:
+				await m.get_tree().process_frame
+		var here := a.parts.size() if a != null else 0
+		var line := g.story.text(g.story.log[-1]) if g.story.log.size() > lines else ""
+		ok.call("%s: %d of %d parts filled; \"%s\"" % [id, here, marks, line], a != null and marks >= 3 and here * 2 >= marks and line != "" and not line.contains("…") and not line.begins_with("th_") and th.seen.has(id))
+		if a != null:
+			f._close(a)
+	ok.call("ten tales kept, of ten", th.seen.size() == all.size())
+	# and survive a save
+	var copy := Threads.new()
+	copy.g = g
+	copy.f = f
+	th.facts["fire"] = [g.day, "3,4"]
+	copy.load_from(JSON.parse_string(JSON.stringify(th.save())))
+	ok.call("saved and read back", copy.seen.size() == th.seen.size() and typeof(copy.seen["wayang"][0]) == TYPE_INT and copy.facts.get("fire", []) == [g.day, "3,4"] and copy.last == th.last)
+	copy.load_from({"seen": 5, "last": ["x"], "facts": {"court": "soon", "fire": [3], "rain": "wet", "won": 4.0}})
+	ok.call("a damaged save does no harm", copy.seen.is_empty() and copy.last.is_empty() and not copy.facts.has("court") and not copy.facts.has("fire") and copy.facts.get("won") == 4)
+	# each for its reason, and not otherwise
+	var fresh := func(day: int) -> void:
+		th.clear()
+		th.forced = ""
+		f.today = {}
+		f.tomorrow = {}
+		f.events.now = {}
+		f.events.next = {"wedding": day + 30, "birth": day + 30, "funeral": day + 30}
+		f._plan.clear()
+		g.day = day
+		g.story.told = ""
+		g.res["padi"] = 0.0
+	var fruit_day := -1
+	var plain_day := -1
+	for d in range(8, 70):
+		if g.story.fruit(d) and fruit_day < 0:
+			fruit_day = d
+		if not g.story.fruit(d) and g.story.season(d) == "calm" and plain_day < 0:
+			plain_day = d
+	var had: bool = g.find("gelanggang") != null
+	fresh.call(plain_day)
+	th.new_day()
+	ok.call("an ordinary day: no story%s" % ("" if had else " and no show"), th.now == "" and (had or th.show == ""))
+	fresh.call(fruit_day)
+	th.facts["rain"] = fruit_day - 1
+	th.new_day()
+	ok.call("rain in the night of durian season: the gathering at dawn", th.now == "durian" and f._plan.size() >= 1)
+	fresh.call(fruit_day)
+	th.new_day()
+	ok.call("durian season without rain: none", th.now == "")
+	fresh.call(plain_day)
+	var hs := f.homes(Festival.ALL)
+	th.facts["fire"] = [plain_day - 1, Events.key(hs[0])]
+	th.new_day()
+	ok.call("a fire yesterday: the meal of thanks", th.now == "syukur")
+	fresh.call(plain_day)
+	g.story.told = "istana"
+	th.new_day()
+	ok.call("a tale at dawn: the children's play", th.now == "lakon")
+	f.events.now = {"kind": "funeral", "day": plain_day}
+	f._plan.clear()
+	th.new_day()
+	ok.call("a funeral today: nothing", th.now == "" and th.show == "" and f._plan.is_empty())
+	fresh.call(plain_day)
+	g.story.told = "istana"
+	th.facts["won"] = plain_day - 1
+	f.today = Festival.entry("raya")
+	th.new_day()
+	ok.call("a great feast today: nothing", th.now == "" and th.show == "" and f._plan.is_empty())
+	fresh.call(plain_day)
+	g.story.told = "istana"
+	th.facts["won"] = plain_day - 1
+	f.today = Festival.entry("duanwu")
+	f._plan.append([0.3, 0.63, Callable(), "main", null, false])   # (as a wedding would take the afternoon and the evening)
+	th.new_day()
+	ok.call("a small feast, the afternoon and evening taken: nothing either", th.now == "" and th.show == "" and f._plan.size() == 1)
+	fresh.call(plain_day)
+	g.story.told = "istana"
+	th.facts["won"] = plain_day - 1
+	f.today = Festival.entry("duanwu")
+	f._plan.append([0.08, 0.3, Callable(), "main", null, false])
+	th.new_day()
+	ok.call("a small feast in the morning only: the play in the afternoon, silat at night", th.now == "lakon" and th.show == "silat")
+	fresh.call(plain_day)
+	th.facts["teller"] = plain_day - 1
+	th.facts["show"] = plain_day - 1
+	th.new_day()
+	var waits: bool = th.show == "" and th.facts.has("teller")
+	g.day = plain_day + 1
+	f._plan.clear()
+	th.new_day()
+	ok.call("a teller waits for a free evening, then tells", waits and th.show == "lipur")
+	fresh.call(plain_day)
+	th.facts["teller"] = plain_day - 6
+	th.new_day()
+	ok.call("but not for ever: he sails on", th.show != "lipur" and not th.facts.has("teller"))
+	fresh.call(plain_day)
+	th.facts["won"] = plain_day - 1
+	th.new_day()
+	ok.call("pirates driven off yesterday: silat tonight", th.show == "silat")
+	fresh.call(plain_day)
+	th.facts["won"] = plain_day - 1
+	th.facts["show"] = plain_day - 1
+	th.new_day()
+	ok.call("but not the evening after another show", th.show == "")
+	fresh.call(plain_day)
+	g.res["padi"] = float(g.cap)
+	th.facts["teller"] = plain_day
+	th.last["wayang"] = plain_day - 3
+	th.last["silat"] = plain_day - 2
+	th.new_day()
+	ok.call("a teller ashore, shadow play and silat just been: the teller", th.show == "lipur")
+	# the two by the river are the two who marry
+	fresh.call(plain_day)
+	f.events.next["wedding"] = plain_day + 1
+	th.new_day()
+	var c: Array = th.facts.get("court", [])
+	ok.call("a wedding tomorrow: two are promised, the evening is theirs", c.size() == 4 and th.now == "pikat")
+	if c.size() == 4:
+		c[3] = 1
+		g.day = plain_day + 1
+		f.events.forced = ""
+		f.events._choose()
+		var e: Array = g.story.log[-1]
+		var man := th._unit(int(c[1]))
+		var woman := th._unit(int(c[2]))
+		ok.call("next day they are married: \"%s\"" % g.story.text(e), str(e[1]) == "wedding_th" and man != null and woman != null and man.wed == woman.pid and woman.wed == man.pid and str(f.events.now.get("comm", "")) == man.comm and not th.facts.has("court"))
+	# two who gave each other a promise in their own lives (Hayat) marry first; the two by the river are the next
+	fresh.call(plain_day + 2)
+	th.last.erase("pikat")
+	f.events.next["wedding"] = plain_day + 3
+	th.new_day()
+	var c2: Array = th.facts.get("court", [])
+	var vow_m: Agents.Unit = null
+	var vow_w: Agents.Unit = null
+	for u in g.agents.folk:
+		if th._free(u) and c2.size() == 4 and u.pid != int(c2[1]) and u.pid != int(c2[2]) and int(g.comm.get(u.comm, 0)) >= 4:
+			if not u.fem and vow_m == null and (vow_w == null or vow_w.comm == u.comm):
+				vow_m = u
+			elif u.fem and vow_w == null and (vow_m == null or vow_m.comm == u.comm):
+				vow_w = u
+	if c2.size() == 4 and vow_m != null and vow_w != null:
+		c2[3] = 1
+		g.hayat.life(vow_m)["vow"] = vow_w.pid
+		g.hayat.life(vow_w)["vow"] = vow_m.pid
+		g.day = plain_day + 3
+		f.events.forced = ""
+		f.events._choose()
+		ok.call("a promise given in a life goes first", vow_m.wed == vow_w.pid and str(g.story.log[-1][1]) == "wedding" and th.betrothed().size() == 3)
+		f.events.next["wedding"] = g.day
+		f.events._choose()
+		var m2 := th._unit(int(c2[1]))
+		var w2 := th._unit(int(c2[2]))
+		ok.call("and the two by the river are the next", m2 != null and w2 != null and m2.wed == w2.pid and str(g.story.log[-1][1]) == "wedding_th" and not th.facts.has("court"))
+	else:
+		ok.call("(nobody left to give a promise: not tried)", true)
+	# ---- after dinner (nights.gd) ----
+	var ni: Nights = f.nights
+	ok.call("the night's note in three languages", L.T.has("malam_note") and (L.T["malam_note"] as Array).size() == 3)
+	var planned := func() -> Array:   # [how many, are their hours as they should be]
+		var n := 0
+		var good := true
+		for p: Array in f._plan:
+			if str(p[3]) == Nights.KEY:
+				n += 1
+				good = good and float(p[0]) >= Nights.FIRST and float(p[0]) <= Nights.LAST + 0.001 and float(p[1]) <= Nights.END + 0.001 and float(p[1]) - float(p[0]) > 0.05
+		return [n, good]
+	fresh.call(plain_day)
+	ni.clear()
+	ni.forced = ""
+	ni.new_day()
+	var pl: Array = planned.call()
+	ok.call("an ordinary night: %d small things planned %s" % [pl[0], str(ni.tonight)], int(pl[0]) >= 2 and int(pl[0]) <= Nights.MOST + 1 and pl[1])
+	ok.call("and the evening is still free for a show", th.open_hours(Threads.HOURS["wayang"]))
+	var first: Array = ni.tonight.duplicate()
+	for kind: String in first:
+		ni._last[kind] = plain_day
+	fresh.call(plain_day + 1)
+	ni.new_day()
+	var again := 0
+	for kind: String in ni.tonight:
+		again += int(first.has(kind))
+	ok.call("the next night mostly others %s" % str(ni.tonight), again * 2 <= ni.tonight.size() + 1)
+	fresh.call(plain_day)
+	f.events.now = {"kind": "funeral", "day": plain_day}
+	ni.new_day()
+	ok.call("the night of a funeral: none", int((planned.call() as Array)[0]) == 0)
+	fresh.call(plain_day)
+	f.today = Festival.entry("raya")
+	ni.new_day()
+	ok.call("the night of a great feast: none", int((planned.call() as Array)[0]) == 0)
+	fresh.call(plain_day)
+	var wet: bool = g.sky.raining
+	g.sky.raining = false
+	g.sky.t = 0.57
+	var one: Festival.Act = null
+	for kind: String in Nights.KINDS:
+		ni.forced = kind
+		th._shores.clear()
+		f._venue.clear()
+		var a: Festival.Act = ni._begin(kind)
+		if a != null:
+			f.snap_for = 3
+			f.run(a, Nights.KEY)
+			for k in 4:
+				await m.get_tree().process_frame
+		ok.call("%s: %d of them there" % [kind, a.parts.size() if a != null else 0], a != null and a.parts.size() >= 2)
+		if a != null and kind != "unggun":
+			f._close(a)
+		elif a != null:
+			one = a
+	ni.forced = ""
+	g.sky.raining = true
+	ni._t = 2.0
+	ni.tick(0.1)
+	ok.call("rain sends them home", one != null and not f.acts.has(one))
+	g.sky.raining = wet
+	print("THREADS all well" if bad.is_empty() else "THREADS BAD: %s" % str(bad))
+
 static func check_staff(m: Node) -> void:
 	var g: Game = m.game
 	var a := g.agents
@@ -1401,6 +1703,1802 @@ static func check_moments(m: Node) -> void:
 
 ## `--check=hazard`: the long rain puts only the low ground under and takes nothing; a roof struck by lightning is
 ## put out, scorched without a fire watch and unharmed with one; all of it survives a save and can be switched off.
+## --check=board (with --cloud=<server>, and a window: the picture needs a drawn frame): the score adds up, the
+## township is posted with its picture, shows on the board, can be renewed under the same number, and the
+## picture comes back as it was sent.
+static func check_board(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var c: Cloud = m.cloud
+	var bad := 0
+	var parts := g.score_parts()
+	var total := Game.score_of(parts)
+	print("BOARD score %d: %s" % [total, parts])
+	if parts.size() != Game.SCORE_ROWS.size() or total <= 0:
+		bad += 1
+	for k: String in Game.SCORE_ROWS:
+		if not parts.has(k) or L.t("sc_" + k) == "sc_" + k:
+			print("bad: row " + k)
+			bad += 1
+	if not c.available():
+		print("BOARD no server given (--cloud=...): only the score was checked")
+		print("BOARD all well" if bad == 0 else "BOARD %d wrong" % bad)
+		return
+	c.board_key = ""
+	c.board_id = 0
+	RenderingServer.render_loop_enabled = true    # (checks run without drawing; the picture needs a drawn frame)
+	var jpg: PackedByteArray = await ui.board_picture()
+	RenderingServer.render_loop_enabled = false
+	var img := Image.new()
+	var read := img.load_jpg_from_buffer(jpg) if not jpg.is_empty() else ERR_FILE_CANT_READ
+	print("BOARD picture: %d bytes, %d x %d, panels back: %s" % [jpg.size(), img.get_width() if read == OK else 0, img.get_height() if read == OK else 0, ui.root.visible])
+	if read != OK or img.get_width() != 480 or img.get_height() != 270 or jpg.size() > 110 * 1024 or not ui.root.visible:
+		bad += 1
+	var name_: String = ui.book.title()
+	c.board_post(name_, parts, jpg)
+	var r: Array = await c.board_posted
+	print("BOARD posted '%s': %s %s %s" % [name_, r[0], r[1], r[2]])
+	if not r[0] or int(r[1].get("score", -1)) != total or c.board_id <= 0 or c.board_key.length() != 16:
+		bad += 1
+	var id := c.board_id
+	g.res["emas"] = float(g.res.get("emas", 0.0)) + 4000.0   # richer: post again
+	var more := g.score_parts()
+	c.board_post(name_, more, PackedByteArray())
+	r = await c.board_posted
+	print("BOARD posted again: %s, the same number: %s, score %d -> %d" % [r[0], c.board_id == id, total, int(r[1].get("score", 0))])
+	if not r[0] or c.board_id != id or int(r[1].get("score", 0)) != Game.score_of(more) or Game.score_of(more) <= total:
+		bad += 1
+	c.board_top(50)
+	var l: Array = await c.board_listed
+	var mine := {}
+	for e: Dictionary in l[1]:
+		if int(e.get("id", 0)) == id:
+			mine = e
+	print("BOARD list: %s, %d townships, mine: %s" % [l[0], int(l[2]), mine])
+	if not l[0] or mine.is_empty() or str(mine.get("name", "")) != name_ or not mine.get("shot", false) or int(mine.get("score", 0)) != Game.score_of(more):
+		bad += 1
+	c.board_shot(id)
+	var p: Array = await c.board_pic
+	var tex: Texture2D = p[1]
+	print("BOARD picture back: %s" % [str(tex.get_size()) if tex != null else "none"])
+	if tex == null or tex.get_size() != Vector2(480, 270):
+		bad += 1
+	ui.open_board()
+	await m.get_tree().create_timer(0.25).timeout
+	print("BOARD sheet: %s, rows %d" % [ui.sheet_kind, ui.board_top.size()])
+	if ui.sheet_kind != "board" or ui.board_top.is_empty():
+		bad += 1
+	if m.arg("shot") != "":
+		RenderingServer.render_loop_enabled = true
+		await RenderingServer.frame_post_draw
+		m.get_viewport().get_texture().get_image().save_png(m.arg("shot").replace(".png", "_board.png"))
+		if not mine.is_empty():
+			ui.open_board_entry(mine, 1)
+			await m.get_tree().create_timer(0.25).timeout
+			await RenderingServer.frame_post_draw
+			m.get_viewport().get_texture().get_image().save_png(m.arg("shot").replace(".png", "_entry.png"))
+	print("BOARD all well" if bad == 0 else "BOARD %d wrong" % bad)
+
+## --check=spirit: a roof takes fire and the whole kampung turns out: an alarm, a line of pails from the water, a
+## crowd of helpers; the fire goes out no faster for it; a cheer and the household's thanks when it is out, the
+## kampung is the happier for it, and everybody goes back to their day.
+static func check_spirit(m: Node) -> void:
+	var g: Game = m.game
+	var hz: Hazard = g.haz
+	var bad := 0
+	g.peace = true
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	var roof: Game.Bld = null
+	for b in g.blds:
+		if b.id == "rumah" and hz.can_burn(b) and (roof == null or b.center().distance_to(g.find("istana").center()) < roof.center().distance_to(g.find("istana").center())):
+			roof = b
+	var dramas := [0]
+	g.drama.connect(func(_w: Callable, _s: float) -> void: dramas[0] += 1)
+	var day0 := g.spirit_day
+	hz.strike(roof)
+	var f: Hazard.Fire = hz.fires[0]
+	var act := f.act as Rescue.FireAct
+	var marks := act.marks.size()
+	var line := 0
+	var drum := 0
+	for k: Dictionary in act.marks:
+		if k.get("all", false) and k["anim"] == "pail_pass":
+			line += 1
+		if k["anim"] == "drum_alarm":
+			drum += 1
+	var w := 0.0
+	var most := 0
+	var there := 0
+	var rate_hands := 0
+	Engine.time_scale = 5.0
+	var astray := 0   # somebody who thinks they are at their place and is not
+	while w < 120.0 and hz.fires.has(f):
+		w += await _frame(m)
+		most = maxi(most, act.turnout())
+		var at := 0
+		for p in act.parts:
+			if p.mode == Festival.AT and not act.team.has(p):
+				at += 1
+			if p.mode == Festival.AT and not act.team.has(p) and p.u.pos.distance_to(p.goal) > 0.4 and p != act.runner:
+				astray = maxi(astray, 1)
+		there = maxi(there, at)
+	var burnt := f.age
+	var cheering := 0
+	var thanks := 0
+	for p in act.parts:
+		if p.anim in ["cheer", "clap", "wipe_brow"]:
+			cheering += 1
+		if p.anim == "bow_low":
+			thanks += 1
+	var held := g.fest.acts.has(act)
+	var w2 := 0.0
+	while w2 < Rescue.RELIEF + 3.0 and g.fest.acts.has(act):
+		w2 += await _frame(m)
+	await _frame(m)
+	Engine.time_scale = 1.0
+	g.recompute()
+	print("SPIRIT pop %d: %d marks at the fire (%d in the line of pails, %d at the alarm); %d of the kampung came, %d were at their places at once; the camera was called %d times" % [g.pop, marks, line, drum, most, there, dramas[0]])
+	print("SPIRIT the fire burnt %.0f s (fire watch: %s, in reach %s); then %d cheered and %d gave thanks, the scene held %s for %.1f s and is closed %s; glad until day %d (today %d, was %d); happiness %d" % [burnt, f.watch != null, f.near, cheering, thanks, held, w2, not g.fest.acts.has(act), g.spirit_day, g.day, day0, int(g.happy)])
+	if astray > 0:
+		print("bad: somebody stands away from their place")
+		bad += 1
+	if most < 12 or line < 3 or drum != 1 or there < 8 or dramas[0] < 2 or cheering < 8 or not held or w2 < Rescue.RELIEF - 1.0 or g.fest.acts.has(act) or g.spirit_day != g.day + 1 or roof.woe == "fire":
+		bad += 1
+	print("SPIRIT all well" if bad == 0 else "SPIRIT %d wrong" % bad)
+
+## --check=guns: a landing party from a ship (--who=portugis|belanda|inggeris): the ship fires its gun, two in three of
+## the soldiers shoot from a few tiles off, the officer fights with his sabre; the raid ends as any other does.
+static func check_guns(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var bad := 0
+	var who: String = m.arg("who", "inggeris")
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.speed = 0.0
+	g.tiger_cd = 99999.0
+	g.raid_cd = 99999.0
+	var s: Dictionary = Fight.seen
+	for k: String in s:
+		s[k] = 0.0 if k == "late" else 0
+	a.spawn_raid(6, who)
+	var w := 0.0
+	var guns := 0
+	var officers := 0
+	var far := 0.0   # the furthest a musket was fired from
+	var kinds := {}
+	var counted := false
+	var shot0 := 0
+	var hp_lost := 0.0
+	var hp_was := {}
+	var landings := 1
+	Engine.time_scale = 4.0
+	while w < 800.0 and not a.raid.is_empty():
+		w += await _frame(m)
+		if a.raid.is_empty() and int(s["shots"]) < 3 and landings < 2:
+			# the defenders were on them before the muskets spoke three times: a second landing, to see more of them
+			landings += 1
+			a.spawn_raid(6, who)
+		if a.raid.get("spawned", false) and not counted:
+			counted = true
+			for u in a.foes:
+				kinds[u.kind] = true
+				if u.gun:
+					guns += 1
+				else:
+					officers += 1
+		for u in a.foes:
+			if u.swing >= 0.0 and u.swing < 0.3 and u.swing_kind == "shoot" and u.swing_foe != null:   # (as the piece comes up: the one aimed at may be carried off before the shot)
+				far = maxf(far, u.pos.distance_to(u.swing_foe.pos))
+		for d in a._defenders():
+			if hp_was.has(d) and d.hp < float(hp_was[d]):
+				hp_lost += float(hp_was[d]) - d.hp
+			hp_was[d] = d.hp
+		if int(s["shots"]) > shot0:
+			shot0 = int(s["shots"])
+	Engine.time_scale = 1.0
+	print("GUNS %s: %d with muskets, %d with the sabre, dressed as %s; the ship fired: %s" % [who, guns, officers, kinds.keys(), a.raid.is_empty() or a.raid.get("fired", false)])
+	print("GUNS shots %d in %d landing(s) (from up to %.1f tiles), blows landed %d, missed %d, parried %d; the defenders lost %.0f hp; over after %.0f s: %s" % [s["shots"], landings, far, s["landed"], s["missed"], s["parried"], hp_lost, w, a.raid.is_empty()])
+	if guns != 4 or officers != 2 or kinds.keys() != [who] or int(s["shots"]) < 3 or far < 1.2 or far > Fight.GUN_REACH + 0.5 or not a.raid.is_empty() or hp_lost <= 0.0:
+		bad += 1
+	print("GUNS all well" if bad == 0 else "GUNS %d wrong" % bad)
+
+## --check=hunt: a kill stays where it fell; the hunter cuts it up and carries it home a load at a time, and the meat
+## of the whole kill is D.KILL_MEAT times what one carried off whole used to give (the trips take that much longer).
+static func check_hunt(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	var lodge := g.find("pemburu")
+	if lodge == null:
+		print("HUNT no hunters' lodge in this town")
+		return
+	var kills := {}   # the beast -> {kind, loads, meat, butchered secs, hunter}
+	var load_of := {}   # hunter -> the load in hand, counted once
+	var last := {}      # hunter -> the kill they last cut from
+	var done := 0
+	var w := 0.0
+	var seen_anim := false
+	var shrank := false
+	Engine.time_scale = 5.0
+	while w < 500.0 and done < 3:
+		var dt: float = await _frame(m)
+		w += dt
+		for u: Agents.Unit in a.folk + a.heroes:
+			if u.work == null or u.work.id != "pemburu":
+				continue
+			if u.state == "butcher" and u.foe != null and a.beasts.has(u.foe):
+				last[u] = u.foe
+				if not kills.has(u.foe):
+					kills[u.foe] = {"kind": u.foe.kind, "loads": 0, "meat": 0.0, "secs": 0.0, "by": u, "left": false}
+				kills[u.foe]["secs"] += dt
+				if u.anim == "butcher":
+					seen_anim = true
+				if u.foe.cuts < D.cuts(u.foe.kind) and u.foe.node.scale.x < (1.15 if u.foe.kind == "rusa" else 1.0) - 0.05:
+					shrank = true
+			if u.state == "bring" and u.loot > 0.0 and not load_of.has(u):
+				load_of[u] = u.loot
+				var k: Agents.Unit = last.get(u, null)
+				if k != null and kills.has(k):   # (two hunters may tie up the last two loads in the same moment)
+					kills[k]["loads"] += 1
+					kills[k]["meat"] += u.loot
+					if not a.beasts.has(k) and not kills[k]["left"]:
+						kills[k]["left"] = true
+						done += 1
+			elif u.state != "bring":
+				load_of.erase(u)
+	Engine.time_scale = 1.0
+	var n := 0
+	for k: Agents.Unit in kills:
+		var e: Dictionary = kills[k]
+		if not e["left"]:
+			continue
+		n += 1
+		var whole: float = (14.0 if e["kind"] == "rusa" else 5.0) * D.KILL_MEAT * D.per_worker("pemburu", lodge.lvl) * (1.0 + g.hero_bonus("jaafar")) * g.bonus(lodge)
+		print("HUNT a %s: %d loads (should be %d), %.1f meat in all (a whole kill is %.1f), %.1f s of cutting" % [e["kind"], e["loads"], D.cuts(e["kind"]), e["meat"], whole, e["secs"]])
+		if e["loads"] != D.cuts(e["kind"]) or absf(e["meat"] - whole) > 0.05 or e["secs"] < D.BUTCHER_SECS * D.cuts(e["kind"]) - 0.5:
+			bad += 1
+	print("HUNT kills followed to the last load: %d in %.0f s; the cutting is played: %s; the carcass gets smaller: %s" % [n, w, seen_anim, shrank])
+	if n < 2 or not seen_anim or not shrank:
+		bad += 1
+	print("HUNT all well" if bad == 0 else "HUNT %d wrong" % bad)
+
+## --check=land: a new kampung stands in the jungle with a glade round its palace; land marked with the clear-land
+## tool is felled before anything else and is meadow to build on from then on; marks and cleared land are saved.
+## (run on a new game: --fresh --play=1)
+static func check_land(m: Node) -> void:
+	var g: Game = m.game
+	var tr: Terrain = g.terrain
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	var ist := g.find("istana")
+	var kinds := {}
+	var glade := 0
+	for j in Terrain.N:
+		for i in Terrain.N:
+			var k := tr.tile(i, j)
+			kinds[k] = int(kinds.get(k, 0)) + 1
+			if tr.buildable(i, j) and Vector2(i - ist.i - 2, j - ist.j - 2).length() < 13.0:
+				glade += 1
+	print("LAND %d tiles a side, jungle start %s: meadow %d (round the palace %d), sand %d, jungle %d, water %d, rock %d" % [Terrain.N, Terrain.wild_on, kinds.get(Terrain.GRASS, 0), glade, kinds.get(Terrain.SAND, 0), kinds.get(Terrain.JUNGLE, 0), kinds.get(Terrain.WATER, 0), kinds.get(Terrain.ROCK, 0)])
+	if not Terrain.wild_on or glade < 170 or glade > 420 or int(kinds.get(Terrain.JUNGLE, 0)) < 1500:
+		print("bad: not the jungle a new kampung should begin in")
+		bad += 1
+	# a camp at the edge of the glade, with its woodcutters
+	g.pop = 8
+	g.recompute()
+	var at := Vector2i(-1, -1)
+	var far := -1.0
+	for j in range(ist.j - 12, ist.j + 14):
+		for i in range(ist.i - 12, ist.i + 14):
+			var d := Vector2(i - ist.i - 1, j - ist.j - 1).length()
+			if i > ist.i + 4 and d > far and d < 11.0 and g.can_place("balak", i, j) == "":
+				far = d
+				at = Vector2i(i, j)
+	var camp := g.place("balak", at.x, at.y, true)
+	g._make_node(camp)
+	g.recompute()
+	for k in 2:
+		g.assign(camp, 1)
+	var c := Vector2(camp.i + 1.0, camp.j + 1.0)
+	var cand: Array = []
+	for j in range(camp.j - 8, camp.j + 10):
+		for i in range(camp.i - 8, camp.i + 10):
+			if tr.can_open(i, j):
+				cand.append(Vector2i(i, j))
+	cand.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return Vector2(p.x + 0.5, p.y + 0.5).distance_to(c) < Vector2(q.x + 0.5, q.y + 0.5).distance_to(c))
+	var want: Array = cand.slice(0, 16)
+	var other: Vector2i = cand[20]   # stays unmarked
+	var no_build := 0
+	for t: Vector2i in want:
+		if g.can_place("jalan", t.x, t.y) != "" and not tr.buildable(t.x, t.y):
+			no_build += 1
+	var water := Vector2i(-1, -1)
+	for j in Terrain.N:
+		for i in Terrain.N:
+			if water.x < 0 and tr.tile(i, j) == Terrain.WATER:
+				water = Vector2i(i, j)
+	var refused := not g.mark_land(water) and not g.mark_land(Vector2i(ist.i + 5, ist.j + 5)) and g.can_place("tebang", ist.i + 5, ist.j + 5) == "mark_no"
+	var trunks := 0
+	for t: Vector2i in want:
+		if tr.has_trunk(t.x, t.y):
+			trunks += 1
+		g.mark_land(t)
+	var wood0 := float(g.res["kayu"])
+	print("LAND camp at %s with %d woodcutters; %d tiles marked beside it (%d with a tree; %d could not be built on before); water and meadow refused: %s; marks shown: %d" % [at, camp.workers, want.size(), trunks, no_build, refused, tr._marks.visible_instance_count if tr._marks != null else -1])
+	if camp.workers < 2 or no_build != want.size() or not refused or g.marked.size() + g.opened.size() != want.size():
+		print("bad: the marks were not taken as they should be")
+		bad += 1
+	var w := 0.0
+	var first := -1.0
+	var astray := 0
+	Engine.time_scale = 6.0
+	while w < 900.0 and g.opened.size() < want.size():
+		w += await _frame(m)
+		if first < 0.0 and g.opened.size() > 0:
+			first = w
+		if not g.marked.is_empty() and camp.tree.x >= 0 and not g.marked.has(camp.tree) and tr.has_trunk(camp.tree.x, camp.tree.y):
+			astray += 1
+	Engine.time_scale = 1.0
+	var built := 0
+	for t: Vector2i in want:
+		if tr.buildable(t.x, t.y) and tr.tile(t.x, t.y) == Terrain.GRASS and not g.cleared.has(t):
+			built += 1
+	var house := ""
+	for t: Vector2i in want:
+		if house != "ok" and g.can_place("rumah", t.x, t.y) == "":
+			house = "ok"
+	print("LAND first tile cleared after %.0f s, all %d after %.0f s (%.1f tiles a minute with two woodcutters); %d are meadow now; a house fits: %s; wood gained %d; frames spent on unmarked trees %d; the unmarked tile still jungle: %s" % [first, want.size(), w, want.size() * 60.0 / maxf(w, 1.0), built, house, int(float(g.res["kayu"]) - wood0), astray, tr.is_tree(other.x, other.y)])
+	if built != want.size() or house != "ok" or astray > 0 or float(g.res["kayu"]) <= wood0 or not tr.is_tree(other.x, other.y):
+		print("bad: the marked land was not cleared as it should be")
+		bad += 1
+	# marks can be taken off again; a felled tile that is marked becomes meadow at once
+	var extra: Array = []
+	for t: Vector2i in cand.slice(16):
+		if extra.size() < 3 and tr.has_trunk(t.x, t.y):
+			extra.append(t)
+			g.mark_land(t)
+	var off := g.unmark_land(extra[2]) and not g.marked.has(extra[2])
+	g._fell(other.x, other.y)
+	g.cleared[other] = D.regrow_secs()
+	var at_once := g.mark_land(other) and tr.buildable(other.x, other.y) and not g.cleared.has(other)
+	print("LAND a mark taken off: %s; a felled tile marked is meadow at once: %s" % [off, at_once])
+	if not off or not at_once:
+		bad += 1
+	# saved and loaded
+	var n_open := g.opened.size()
+	var n_mark := g.marked.size()
+	g.SAVE_OFF = false
+	g.settled = true
+	g.save_game()
+	g.marked.clear()
+	var empty := func() -> void:   # (a save is loaded into an empty land)
+		for b in g.blds:
+			if b.node:
+				b.node.queue_free()
+		g.blds.clear()
+		g.occ.clear()
+		g.agents.clear_all()
+		g.agents.folk.clear()
+	empty.call()
+	var ok: bool = g.load_game()
+	var same := 0
+	for t: Vector2i in want:
+		if tr.buildable(t.x, t.y):
+			same += 1
+	print("LAND saved and loaded: %s; cleared %d -> %d, marked %d -> %d, still meadow %d of %d, palace at %s" % [ok, n_open, g.opened.size(), n_mark, g.marked.size(), same, want.size(), Vector2i(g.find("istana").i, g.find("istana").j)])
+	if not ok or g.opened.size() != n_open or g.marked.size() != n_mark or same != want.size():
+		print("bad: the cleared land did not come back from the save")
+		bad += 1
+	# a kampung saved on the land of 48 tiles: it moves as one piece with its palace
+	var txt := FileAccess.get_file_as_string(Game.SAVE_PATH)
+	var d: Dictionary = JSON.parse_string(txt)
+	var was: Array = Terrain.site()["was48"]
+	d["n"] = 48
+	d.erase("opened")
+	d.erase("marked")
+	d.erase("wild")
+	d["cleared"] = []
+	var old_blds: Array = []
+	for e: Array in d["blds"]:
+		if e[0] == "istana":
+			e[2] = was[0]
+			e[3] = was[1]
+			old_blds.append(e)
+	old_blds.append(["rumah", 1, was[0] + 5, was[1] + 1, 0, 0.0, 0, 2, {}, -1.0])
+	old_blds.append(["jalan", 1, was[0] + 4, was[1] + 4, 0, 0.0, 0, 0, {}, -1.0])
+	old_blds.append(["jeti", 1, was[0], 39, 0, 0.0, 0, 0, {}, -1.0])
+	d["blds"] = old_blds
+	var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	empty.call()
+	ok = g.load_game()
+	var ni := g.find("istana")
+	var nh := g.find("rumah")
+	var nj := g.find("jeti")
+	print("LAND a save from the smaller land loads: %s; palace %s (was %s), house %s, path laid: %s, jetty %s; wild flag of that save: %s" % [ok, Vector2i(ni.i, ni.j) if ni else null, was, Vector2i(nh.i - ni.i, nh.j - ni.j) if nh and ni else null, g.occ.has(Vector2i(ni.i + 4, ni.j + 4)) if ni else false, Vector2i(nj.i, nj.j) if nj else null, Game.saved_wild()])
+	if not ok or ni == null or Vector2i(ni.i, ni.j) != Vector2i(int(Terrain.site()["istana"][0]), int(Terrain.site()["istana"][1])) or nh == null or Vector2i(nh.i - ni.i, nh.j - ni.j) != Vector2i(5, 1) or nj == null or Game.saved_wild():
+		print("bad: the older save did not come over as it should")
+		bad += 1
+	DirAccess.open("user://").remove("kampung.json")
+	g.SAVE_OFF = true
+	print("LAND all well" if bad == 0 else "LAND %d wrong" % bad)
+
+## --check=planner: three plans for the town as it stands; each can be laid (only on free ground), links more
+## doors to the palace than before, costs what it says, and is paid for only once it is chosen.
+static func check_planner(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	g.peace = true
+	var ist := g.find("istana")
+	var lvl0 := ist.lvl
+	ist.lvl = 2
+	var early := g.plan_lay([Vector2i(1, 1)])
+	ist.lvl = maxi(lvl0, Planner.UNLOCK)
+	print("PLANNER at palace level 2: '%s'; opens at level %d; one path costs %s; paths now %d of %d allowed" % [early, Planner.UNLOCK, D.cost("jalan", 0), g.count("jalan"),
+		D.limit("jalan", g.istana_lvl())])
+	if early == "":
+		bad += 1
+	var t0 := Time.get_ticks_msec()
+	var list := Planner.plans(g)
+	var took := Time.get_ticks_msec() - t0
+	var l := Planner.survey(g)
+	var before: int = Planner._linked(l, {})
+	print("PLANNER thought for %d ms; the town: %d doors, %d of them linked to the palace now, box %s" % [took, l.doors.size(), before, l.box])
+	if list.size() != 3 or took > 1500:
+		bad += 1
+	var by := {}
+	for pl: Dictionary in list:
+		var tiles: Array = pl["tiles"]
+		by[pl["id"]] = pl
+		var wrong := 0
+		var seen := {}
+		for t: Vector2i in tiles:
+			if g.can_place("jalan", t.x, t.y) != "" or seen.has(t):
+				wrong += 1
+			seen[t] = true
+		var one: Dictionary = D.cost("jalan", 0)
+		var fair := true
+		for r: String in one:
+			fair = fair and int(pl["cost"][r]) == int(one[r]) * tiles.size()
+		print("PLANNER %s: %d paths (whole plan %d%s), cost %s, links %d of %d doors (%d out of reach); not layable %d" % [pl["id"], tiles.size(), pl["all"], ", cut short" if pl["short"] else "",
+			pl["cost"], pl["linked"], pl["doors"], pl["cut"], wrong])
+		if wrong > 0 or not fair or int(pl["linked"]) < before or (not pl["short"] and int(pl["linked"]) < int(pl["doors"]) - int(pl["cut"]) - 1):
+			bad += 1
+	if int(by["lanes"]["all"]) > int(by["grid"]["all"]) or int(by["lanes"]["all"]) > int(by["ring"]["all"]):
+		print("bad: the lanes are not the cheapest plan")
+		bad += 1
+	# choosing one: too poor, then rich enough
+	var pick: Dictionary = by["lanes"] if not (by["lanes"]["tiles"] as Array).is_empty() else by["grid"]
+	var tiles: Array = pick["tiles"]
+	var wood0 := 0.0
+	g.res["kayu"] = 1.0
+	var poor := g.plan_lay(tiles)
+	g.cap = 9000
+	g.res["kayu"] = 5000.0
+	var roads0 := g.count("jalan")
+	var rich := g.plan_lay(tiles)
+	wood0 = float(g.res["kayu"])
+	var w := 0.0
+	var first_spend := -1.0
+	while w < 60.0 and not g.plan_q.is_empty():
+		w += await _frame(m)
+		if first_spend < 0.0 and float(g.res["kayu"]) < wood0:
+			first_spend = w
+	var laid := g.count("jalan") - roads0
+	var spent := wood0 - float(g.res["kayu"])
+	var l2 := Planner.survey(g)
+	var after: int = Planner._linked(l2, {})
+	print("PLANNER chosen '%s': too poor '%s', then '%s'; nothing spent on choosing (%d wood), laid %d of %d in %.1f s for %d wood; doors linked %d -> %d" % [pick["id"], poor, rich, int(wood0),
+		laid, tiles.size(), w, int(spent), before, after])
+	if poor == "" or rich != "" or wood0 != 5000.0 or laid != tiles.size() or int(spent) != int(pick["cost"]["kayu"]) or after != int(pick["linked"]):
+		bad += 1
+	var seen2 := {}
+	for b in g.blds:
+		if b.id == "jalan":
+			seen2[Vector2i(b.i, b.j)] = true
+	var lone := []
+	for b in g.blds:
+		if b.id == "istana" or not Works.takes(b.id) or D.B[b.id]["cat"] == "decor":
+			continue
+		var d := Planner._tile(g.door(b))
+		var hit := seen2.has(d)
+		for dir: Vector2i in Planner.DIRS:
+			hit = hit or seen2.has(d + dir)
+		if not hit:
+			lone.append("%s@%d,%d door %s land %d" % [b.id, b.i, b.j, d, l2.at[d.y * l2.n + d.x]])
+	print("PLANNER no path at the door of: %s" % [lone])
+	var next := Planner.plans(g)
+	print("PLANNER asked again afterwards: lanes would add %d paths" % [(next[0]["tiles"] as Array).size()])
+	if (next[0]["tiles"] as Array).size() > 2:
+		bad += 1
+	ist.lvl = lvl0
+	print("PLANNER all well" if bad == 0 else "PLANNER %d wrong" % bad)
+
+## --check=academy (with --placed=akademi): it needs a palace of level 4, its scholars come to work, a study
+## moves only while they are at their desks, a finished one pays what it says, and all of it is kept in a save.
+static func check_academy(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var bad := 0
+	g.peace = true
+	var b := g.find("akademi")
+	print("ACADEMY needs palace level %d (the palace goes to %d); cost %s; stands: %s" % [int(D.B["akademi"]["unlock"]), int(D.B["istana"]["max"]), D.B["akademi"]["cost"], b != null])
+	if b == null or int(D.B["akademi"]["unlock"]) != 4:
+		print("ACADEMY wrong: no academy stands (run with --placed=akademi)")
+		return
+	g.sky.t = 0.05
+	g.sky.speed = 0.0   # the morning stays
+	Engine.time_scale = 6.0
+	var w := 0.0
+	while w < 60.0 and b.active < 1:
+		w += await _frame(m)
+	print("ACADEMY scholars at their desks after %.0f s: %d of %d; studying %s at %.3f %% a second (%.2f days to go)" % [w, b.active, b.workers, g.study_now, g.study_rate() * 100.0,
+		(1.0 / maxf(g.study_rate(), 1e-9)) / DaySky.DAY_LEN])
+	if b.active < 1 or g.study_now != "almanac" or g.study_rate() <= 0.0:
+		bad += 1
+	var seen := {}
+	w = 0.0
+	while w < 30.0:
+		w += await _frame(m)
+		for u in a.folk:
+			if u.work == b and u.state in Agents.BEATING:
+				seen[u.anim] = true
+	print("ACADEMY what they do: %s" % [seen.keys()])
+	var p0 := float(g.studies.get("almanac", 0.0))
+	if p0 <= 0.0 or p0 >= 1.0 or seen.size() < 2:
+		print("bad: after 30 s the almanac stands at %.3f" % p0)
+		bad += 1
+	# what a finished study is worth
+	var sawah := g.find("sawah")
+	var before := {"sawah": g.bonus(sawah) if sawah != null else 0.0, "tax": g.tax_rate(), "rate": g.market_rate(), "ill": 0.0}
+	g.study_pick("ledger")
+	var picked := g.study_now
+	for k: String in D.STUDY_ORDER:
+		g.studies[k] = 0.999
+	g.study_now = "almanac"
+	var toasts: Array = []
+	var on_toast := func(t: String, _k: int) -> void:
+		if t.contains(" — "):
+			toasts.append(t)
+	g.toast.connect(on_toast)
+	w = 0.0
+	while w < 40.0 and float(g.studies.get("arms", 0.0)) < 1.0:
+		w += await _frame(m)
+	g.toast.disconnect(on_toast)
+	var after := {"sawah": g.bonus(sawah) if sawah != null else 0.0, "tax": g.tax_rate(), "rate": g.market_rate()}
+	print("ACADEMY picked by hand: %s; all five done after %.0f s, told %d times; now studying '%s'" % [picked, w, toasts.size(), g.study_now])
+	print("ACADEMY paddy x%.2f -> x%.2f; tax %.2f -> %.2f; market %.0f %% -> %.0f %%; mending -%d %%; arms +%d %%" % [before["sawah"], after["sawah"], before["tax"], after["tax"],
+		float(before["rate"]) * 100.0, float(after["rate"]) * 100.0, int(g.study("physic") * 100.0), int(g.study("arms") * 100.0)])
+	if picked != "ledger" or toasts.size() != 5 or g.study_now != "":
+		bad += 1
+	if sawah != null and not is_equal_approx(float(after["sawah"]) - float(before["sawah"]), 0.1):
+		bad += 1
+	if not is_equal_approx(float(after["tax"]) / maxf(float(before["tax"]), 0.001), 1.1) or (g.market() != null and not is_equal_approx(float(after["rate"]) - float(before["rate"]), 0.08)):
+		bad += 1
+	if g.market() != null:   # the market must still lose on a round trip, and never beat a ship
+		g.res["kayu"] = 1000.0
+		var got := g.market_get("kayu", "padi", 500.0)
+		var back := g.market_get("padi", "kayu", float(got))
+		if back >= 500 or g.market_rate() >= 1.0:
+			print("bad: with the charts the market gives back %d of 500" % back)
+			bad += 1
+	# kept in a save
+	g.SAVE_OFF = false
+	g.save_game()
+	var kept := g.studies.size()
+	g.studies = {}
+	for o in g.blds.duplicate():   # as when the game starts
+		if o.node != null:
+			o.node.queue_free()
+	g.blds.clear()
+	g.occ.clear()
+	a.clear_all()
+	a.folk.clear()
+	var loaded: bool = g.load_game()
+	g.SAVE_OFF = true
+	await m.get_tree().create_timer(1.0).timeout
+	print("ACADEMY saved %d studies; loaded %s; after loading %d are done" % [kept, loaded, g.studies.values().filter(func(v: float) -> bool: return v >= 1.0).size()])
+	if g.study("arms") <= 0.0 or g.study("almanac") <= 0.0:
+		bad += 1
+	Engine.time_scale = 1.0
+	print("ACADEMY all well" if bad == 0 else "ACADEMY %d wrong" % bad)
+
+## --check=variety: people walk in more ways than one and not all alike; a lesson has more in it than reading;
+## the warriors' drill goes through a programme; the way home from the tavern has its stops, and nobody is sick twice.
+static func check_variety(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	Anim.ready()
+	var missing := []
+	for n: String in ["walk_tired", "walk_brisk", "walk_yawn", "walk_look", "walk_hum", "walk_wipe", "walk_limp", "teach_count", "teach_check", "pupil_recite", "pupil_hand",
+			"pupil_doze", "pupil_whisper", "drill_punch", "drill_kick", "spar_a", "spar_b", "tipsy_sing", "tipsy_stumble", "tipsy_retch", "guard", "flinch", "parry", "attack_heavy"]:
+		if not Anim.ANIMS.has(n):
+			missing.append(n)
+	print("VARIETY animations missing: %s" % [missing])
+	bad += missing.size()
+	# 1. how people walk at four hours of the day
+	var clock0 := a.clock
+	for e: Array in [[0.99, "morning", ["walk_yawn", "walk_brisk"]], [0.27, "midday", ["walk_wipe"]], [0.45, "afternoon", ["walk_look"]], [0.56, "evening", ["walk_tired", "walk_hum"]]]:
+		g.sky.t = e[0]
+		var seen := {}
+		var n := 0
+		for k in 40:
+			a.clock = clock0 + k * 6.0
+			for u in a.folk:
+				var w := a._gait(u)
+				seen[w] = int(seen.get(w, 0)) + 1
+				n += 1
+		var plain := float(seen.get("walk", 0)) / maxf(n, 1.0)
+		var lacks := []
+		for w: String in e[2]:
+			if not seen.has(w):
+				lacks.append(w)
+		print("VARIETY walking in the %s: %d%% plainly; %s" % [e[1], int(plain * 100.0), seen])
+		if not lacks.is_empty() or plain < 0.25 or plain > 0.9:
+			bad += 1
+	a.clock = clock0
+	# 2. a lesson and the drill, as the hours go by
+	g.sky.t = 0.2
+	Engine.time_scale = 6.0
+	var pupils := {}
+	var teacher := {}
+	var drill := {}
+	var sparring := 0
+	var w := 0.0
+	while w < 170.0:
+		w += await _frame(m)
+		for u in a.kin:
+			if u.state == "school":
+				pupils[u.anim] = true
+		for u in a.folk:
+			if u.work != null and u.work.id == "sekolah" and u.state in Agents.BEATING:
+				teacher[u.anim] = true
+		for u in a.guards:
+			if u.state == "drill":
+				drill[u.anim] = true
+				if u.anim == "spar_a":
+					sparring = maxi(sparring, 1)
+	print("VARIETY lesson: pupils %s; teacher %s" % [pupils.keys(), teacher.keys()])
+	print("VARIETY drill: %s" % [drill.keys()])
+	if not (pupils.has("pupil_recite") and pupils.has("study") and (pupils.has("pupil_hand") or pupils.has("pupil_doze") or pupils.has("pupil_whisper"))):
+		bad += 1
+	if not (teacher.has("teach_count") and teacher.has("teach_check") and teacher.has("teach")):
+		bad += 1
+	if not (drill.has("silat") and drill.has("drill_punch") and drill.has("drill_kick")):
+		bad += 1
+	# 3. home from the tavern: six who have had their two cups walk a long way
+	Engine.time_scale = 4.0
+	g.sky.t = 0.56   # (in the evening: by day it is slept off)
+	var walkers: Array = []
+	for u in a.folk:
+		if walkers.size() < 6 and u.node.visible and not u.lying and u.visit == null and u.home != null:
+			u.tipsy = D.CUPS_MAX
+			u.tip_sick = false
+			u.tip_next = 2.0
+			walkers.append(u)
+	var acts := {}
+	var sick := {}
+	var stops := 0
+	var moved := 0.0
+	var from := {}
+	var busy := {}
+	for u: Agents.Unit in walkers:
+		from[u] = u.pos
+		busy[u] = false
+		a.go(u, u.pos + Vector2(0.0, 0.0))
+	w = 0.0
+	while w < 70.0:
+		var dt: float = await _frame(m)
+		w += dt
+		for u: Agents.Unit in walkers:
+			if u.pi >= u.path.size() - 1:   # keep them walking: to and fro across the town
+				a.go(u, g.door(g.blds[(walkers.find(u) * 7 + int(w)) % g.blds.size()]))
+			g.sky.t = 0.56
+			u.tipsy = D.CUPS_MAX
+			a.step(u, dt)
+			var was: bool = busy[u]
+			busy[u] = u.tip_t > 0.0
+			if u.tip_t > 0.0 and not was:
+				stops += 1
+				acts[u.tip_act] = int(acts.get(u.tip_act, 0)) + 1
+				if u.tip_act == "tipsy_retch":
+					sick[u] = int(sick.get(u, 0)) + 1
+	for u: Agents.Unit in walkers:
+		moved += (from[u] as Vector2).distance_to(u.pos)
+		u.tipsy = 0
+		u.tip_t = 0.0
+	var twice := 0
+	for u in sick:
+		if int(sick[u]) > 1:
+			twice += 1
+	print("VARIETY tavern way home: %d walkers, %d stops in 70 s %s; sick at the roadside %d of them, twice %d; they got %.0f tiles on" % [walkers.size(), stops, acts, sick.size(), twice, moved])
+	if walkers.size() < 3 or stops < 4 or not acts.has("tipsy_sing") or not acts.has("tipsy_stumble") or twice > 0 or moved < 6.0:
+		bad += 1
+	Engine.time_scale = 1.0
+	print("VARIETY all well" if bad == 0 else "VARIETY %d wrong" % bad)
+
+## --check=fight: a blow lands when its swing says so and not before; it stops both for a moment, rocks and knocks
+## back whoever takes it and breaks off what he was about to do; some are heavy, some are parried; the dead fall
+## the way the blow went; a spear leaves the hand at the release of the throw, and a hit deer gets away slower.
+static func check_fight(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.35
+	Engine.time_scale = 2.0
+	# 1. a raid on a town with warriors
+	var men := a._defenders().size()
+	a.spawn_raid(5, "lanun")
+	var w := 0.0
+	while a.foes.is_empty() and w < 60.0:
+		w += await _frame(m)
+	var raiders: Array = a.foes.duplicate()
+	var most := {"stop": 0.0, "push": 0.0, "bend": 0.0, "lunge": 0.0, "reel": 0.0}
+	var anims := {}
+	var early := 0          # somebody lost blood before any blow had reached its contact
+	var hp0 := 0.0
+	for u: Agents.Unit in raiders + a._defenders():
+		hp0 += u.hp
+	var back := 0.0         # how far a dead raider's body has tipped
+	var lying := 0
+	w = 0.0
+	while w < 150.0 and (not a.foes.is_empty() or w < 5.0):
+		w += await _frame(m)
+		var hp := 0.0
+		for u: Agents.Unit in raiders + a.guards + a.heroes:
+			if not is_instance_valid(u.node):
+				continue
+			hp += u.hp
+			most["stop"] = maxf(most["stop"], u.stop)
+			most["push"] = maxf(most["push"], u.push.length())
+			most["bend"] = maxf(most["bend"], u.bend.length())
+			most["lunge"] = maxf(most["lunge"], u.lunge.length())
+			most["reel"] = maxf(most["reel"], u.reel)
+			if u.fighter and not u.dead and u.state != "recover":
+				anims[u.anim] = true
+			if u.role == "lanun" and u.dead:
+				back = minf(back, u.node.rotation.x)
+		if Fight.seen["landed"] == 0 and Fight.seen["thrown"] == 0 and hp < hp0 - 0.01 and a.shots.is_empty():
+			early += 1
+	for u: Agents.Unit in raiders:
+		if u.dead:
+			lying += 1
+	var s: Dictionary = Fight.seen
+	print("FIGHT raid: %d raiders against %d; %d blows begun, %d landed (%d heavy), %d parried, %d out of reach, %d knocked out of the hand; contact at most %.3f s late" % [raiders.size(), men, s["begun"], s["landed"], s["heavy"], s["parried"], s["missed"], s["cut_short"], s["late"]])
+	print("FIGHT raid: stop up to %.2f s, knocked back up to %.2f, rocked up to %.2f rad, step in up to %.2f, flinch up to %.2f s; poses seen %s; harm before any contact %d" % [most["stop"], most["push"], most["bend"], most["lunge"], most["reel"], anims.keys(), early])
+	print("FIGHT raid: over after %.0f s; %d raiders struck down, %d fell (tipped back to %.2f rad); %d of ours wounded" % [w, lying, s["fell"], back, a.wounded()])
+	if s["landed"] < 6 or s["heavy"] < 1 or s["late"] > 0.12 or early > 0:   # (a parry needs a defender who is free at that instant: some fights have none)
+		bad += 1
+	if most["stop"] < 0.06 or most["push"] < 0.08 or most["bend"] < 0.1 or most["lunge"] < 0.08 or not anims.has("guard"):
+		bad += 1
+	if lying < 1 or s["fell"] < lying or back > -1.4:
+		bad += 1
+	# 2. the hunt: the spear leaves the hand at the release; a hit deer is rocked and gets away slower; a dead one falls
+	var hunter: Agents.Unit = a.folk[0]
+	for u in a.folk:
+		if u.node.visible and not u.lying and u.state != "sleep":
+			hunter = u
+			break
+	var at := a._jungle_near(hunter.pos, 6)
+	var deer := a._unit("rusa", "beast", at, 0, true)
+	deer.hp = 30.0
+	deer.hp_max = 30.0
+	a.beasts.append(deer)
+	hunter.pos = at + Vector2(1.6, 0.4)
+	hunter.path = PackedVector2Array()
+	var shots0 := a.shots.size()
+	var thrown0: int = s["thrown"]
+	Fight.begin(a, hunter, deer, 12.0, 1.5, "throw")
+	var t_shot := -1.0
+	var t_hit := -1.0
+	var rocked := 0.0
+	var fled := 0.0
+	w = 0.0
+	while w < 3.0:
+		w += await _frame(m)
+		a._animate(hunter, 0.0)   # (he is not at his lodge: nobody else looks after him here)
+		if t_shot < 0.0 and (a.shots.size() > shots0 or s["thrown"] > thrown0):
+			t_shot = w
+		if t_hit < 0.0 and deer.hp < 30.0:
+			t_hit = w
+			fled = deer.speed
+		rocked = maxf(rocked, deer.bend.length())
+	print("FIGHT hunt: the spear left the hand %.2f s into the throw (release at %.2f), struck after %.2f s; the deer was rocked %.2f rad, ran off at %.2f (unhurt 2.70), hp %.0f/30" % [t_shot, Fight.CONTACT["throw"], t_hit, rocked, fled, deer.hp])
+	if t_shot < Fight.CONTACT["throw"] - 0.02 or t_shot > Fight.CONTACT["throw"] + 0.15 or t_hit < t_shot or rocked < 0.05 or fled >= 2.7 or fled < 1.4:
+		bad += 1
+	var was := deer.pos
+	Fight.impact(a, deer, Vector2(1, 0), true)
+	a.hurt(deer, 99.0, hunter)
+	w = 0.0
+	while w < 1.0:
+		w += await _frame(m)
+	print("FIGHT hunt: the deer is dead %s, on its side %.2f rad, slid %.2f, still on the map %s" % [deer.dead, absf(deer.node.rotation.z), deer.node.position.distance_to(Vector3(was.x, deer.node.position.y, was.y)), a.beasts.has(deer)])
+	if not deer.dead or absf(absf(deer.node.rotation.z) - PI * 0.5) > 0.1 or not a.beasts.has(deer):
+		bad += 1
+	# 3. the tiger springs, and every blow of its paw is a heavy one
+	var heavy0: int = s["heavy"]
+	var landed0: int = s["landed"]
+	a.spawn_tiger()
+	var tiger: Agents.Unit = a.foes[0] if not a.foes.is_empty() else null
+	var leap := 0.0
+	w = 0.0
+	while w < 120.0 and not a.foes.is_empty():
+		w += await _frame(m)
+		if tiger != null and is_instance_valid(tiger.node) and not tiger.dead:
+			leap = maxf(leap, tiger.hop)
+	print("FIGHT tiger: gone after %.0f s, sprang %.2f high, its blows %d of them heavy %d; on its side %s" % [w, leap, s["landed"] - landed0, s["heavy"] - heavy0, "yes" if tiger != null and tiger.dead else "no (it got away)"])
+	if tiger == null or not a.foes.is_empty():
+		bad += 1
+	Engine.time_scale = 1.0
+	print("FIGHT all well" if bad == 0 else "FIGHT %d wrong" % bad)
+
+## --check=wounded: warriors struck down go to a sick-bed for days, share the beds with the sick, sit it out far
+## longer when there is none, and are not counted among the defenders meanwhile.
+static func check_wounded(m: Node) -> void:
+	var g: Game = m.game
+	var ag: Agents = g.agents
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.3
+	var beds := 0
+	var wards: Array = []
+	for b in g.blds:
+		if D.B[b.id].has("keep") and b.workers > 0:
+			beds += ag._spots(b).size() - ag.guests(b)
+			wards.append("%s (%d beds, %d taken)" % [b.id, ag._spots(b).size(), ag.guests(b)])
+	var hut := Game.Bld.new()
+	hut.id = "tabib"
+	var cots := []
+	for lv in [1, 2, 3]:
+		hut.lvl = lv
+		cots.append(ag._spots(hut).size())
+	print("WOUNDED the healer's hut has %s beds at its three levels" % [cots])
+	if cots != [1, 2, 3]:
+		bad += 1
+	var n0 := ag._defenders().size()
+	print("WOUNDED %d warriors and fighting heroes; sick-beds: %s" % [n0, ", ".join(wards) if not wards.is_empty() else "none"])
+	if ag.guards.size() < 2:
+		print("WOUNDED wrong: this town has no warriors to test with")
+		return
+	var down: Array = []
+	for u in ag.guards:
+		if down.size() < beds + 1:
+			ag._die(u)
+			down.append(u)
+	var in_bed := 0
+	var no_bed := 0
+	for u: Agents.Unit in down:
+		if u.visit != null:
+			in_bed += 1
+		else:
+			no_bed += 1
+	var days := []
+	for u: Agents.Unit in down:
+		days.append("%.1f" % (u.timer / DaySky.DAY_LEN))
+	print("WOUNDED %d struck down: %d given a bed, %d without; days to mend %s; defenders left %d; wounded counted %d" % [down.size(), in_bed, no_bed, days, ag._defenders().size(), ag.wounded()])
+	if in_bed != mini(beds, down.size()) or ag._defenders().size() != n0 - down.size() or ag.wounded() != down.size():
+		bad += 1
+	if no_bed > 0 and (down[down.size() - 1] as Agents.Unit).timer < D.WOUND_ALONE - 1.0:
+		bad += 1
+	# they reach their beds and lie there
+	Engine.time_scale = 4.0
+	var w := 0.0
+	while w < 90.0:
+		w += await _frame(m)
+	var lying := 0
+	var sitting := 0
+	for u: Agents.Unit in down:
+		if u.lying and u.anim == "lie_sick":
+			lying += 1
+		elif u.anim == "sit":
+			sitting += 1
+	print("WOUNDED after 90 s: %d lying in a bed, %d sitting it out; still wounded %d" % [lying, sitting, ag.wounded()])
+	if lying != in_bed or ag.wounded() != down.size():
+		bad += 1
+	# a villager who falls ill now finds the beds taken
+	var care_now := ag._care(ag.folk[0])
+	if in_bed == beds and beds > 0 and care_now != null:
+		print("bad: a bed is still offered though the wounded fill them all")
+		bad += 1
+	# the days pass (here: at once): up they get, whole
+	var first: Agents.Unit = down[0]
+	first.timer = 0.5
+	w = 0.0
+	while w < 6.0:
+		w += await _frame(m)
+	print("WOUNDED the first is up again: state %s, lying %s, hp %.0f/%.0f, bed given up %s; defenders %d" % [first.state, first.lying, first.hp, first.hp_max, first.visit == null, ag._defenders().size()])
+	if first.state == "recover" or first.lying or first.hp < first.hp_max or first.visit != null:
+		bad += 1
+	# and whoever had no bed takes the one that came free
+	if no_bed > 0 and in_bed > 0:
+		w = 0.0
+		while w < 30.0:
+			w += await _frame(m)
+		var last: Agents.Unit = down[down.size() - 1]
+		print("WOUNDED the one without a bed: now %s, %.1f days left" % ["has one" if last.visit != null else "still without", last.timer / DaySky.DAY_LEN])
+		if last.visit == null:
+			bad += 1
+	Engine.time_scale = 1.0
+	print("WOUNDED all well" if bad == 0 else "WOUNDED %d wrong" % bad)
+
+## --check=shore: the seaside pavilion fills of an evening (benches, the rail, a line in the water) and the seaside
+## grill feeds its guests from the stores of fish, into the night (run with --placed=wakaf,ikan_bakar).
+## --check=wayang: the shadow play. From dusk the dalang and his drummer sit behind the lit screen, villagers come
+## and sit on the mats facing it, some stay on after bedtime; in the rain nobody comes (run with --placed=wayang).
+static func check_wayang(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	var wy := g.find("wayang")
+	if wy == null:
+		print("WAYANG wrong: the stage was not placed")
+		return
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	var seats := g.agents._spots(wy).size()
+	g.sky.t = 0.52
+	g.sky.speed = 1.0
+	Engine.time_scale = 4.0
+	var most := 0
+	var late := 0
+	var anims := {}
+	var who := {}
+	var dalang := 0.0
+	var drum := 0.0
+	var off := 0.0   # the worst angle by which a seated guest looks away from the screen
+	var w := 0.0
+	var to: Vector2 = (g.agents._world(wy, 1.5, ModelsPlay.WAYANG_SCREEN_Z) - g.agents._world(wy, 1.5, 2.4)).normalized()   # from the mats to the screen
+	while w < 300.0 and (g.sky.t > 0.5 and g.sky.t < 0.86):
+		var dt: float = await _frame(m)
+		w += dt
+		var n := 0
+		for u in g.agents.folk:
+			if u.state == "ev_at" and u.visit == wy:
+				n += 1
+				who[u] = true
+				anims[u.anim] = true
+				var fw := Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y))
+				if u.at > 2.0:
+					off = maxf(off, rad_to_deg(acos(clampf(fw.dot(to), -1.0, 1.0))))
+			if u.work == wy and u.anim == "dalang":
+				dalang += dt
+			if u.work == wy and u.anim == "rebana_sit":
+				drum += dt
+		most = maxi(most, n)
+		if g.phase() == "sleep":
+			late = maxi(late, n)
+	Engine.time_scale = 1.0
+	var names: Array = anims.keys()
+	names.sort()
+	print("WAYANG %d mats; evening to t=%.2f: up to %d watching (%d still there after bedtime), %d different guests; dalang at the screen %.0f s, drummer %.0f s; a seated guest looks at most %.0f degrees away from it" % [seats, g.sky.t, most, late, who.size(), dalang, drum, off])
+	print("WAYANG seen: " + ", ".join(names))
+	if seats < 12 or most < 4 or late < 1 or dalang < 30.0 or drum < 20.0 or off > 40.0 or not anims.has("sit_floor"):
+		bad += 1
+	# in the rain the mats stay empty
+	g.sky.t = 0.56
+	g.sky.raining = true
+	var wish := 0.0
+	for u in g.agents.folk:
+		wish = maxf(wish, g.agents._late_wish(u, wy))
+	print("WAYANG in the rain the wish to go is %.1f" % wish)
+	if wish > 0.0:
+		bad += 1
+	g.sky.raining = false
+	print("WAYANG all well" if bad == 0 else "WAYANG wrong: %d" % bad)
+
+static func check_shore(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	var wk := g.find("wakaf")
+	var gr := g.find("ikan_bakar")
+	if wk == null or gr == null:
+		print("SHORE wrong: the two seaside places were not placed")
+		return
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	for b: Game.Bld in [wk, gr]:
+		var dir := g.terrain.near_water(b.i, b.j, b.w(), b.d())
+		var wet := 0
+		for s: Array in g.agents._spots(b):
+			var p: Vector2 = g.agents._world(b, s[0], s[1])
+			if g.terrain.tile(floori(p.x), floori(p.y)) == Terrain.WATER:
+				wet += 1
+		print("SHORE %s at %d,%d, water toward %s, %d places for guests, %d of them out over the water, cook %d" % [b.id, b.i, b.j, dir, g.agents._spots(b).size(), wet, b.workers])
+		if dir == Vector2i.ZERO or wet == 0:
+			bad += 1
+	g.res["ikan"] = 60.0
+	var fish0: float = g.res["ikan"]
+	var gold0: float = g.res["emas"]
+	g.sky.t = 0.56
+	g.sky.speed = 1.0
+	Engine.time_scale = 4.0
+	var most := {"wakaf": 0, "ikan_bakar": 0}
+	var late := 0
+	var anims := {}
+	var cook := 0.0
+	var who := {}
+	var w := 0.0
+	while w < 300.0 and (g.sky.t > 0.5 and g.sky.t < 0.86):
+		var dt: float = await _frame(m)
+		w += dt
+		var n := {"wakaf": 0, "ikan_bakar": 0}
+		for u in g.agents.folk:
+			if u.state == "ev_at" and u.visit != null and n.has(u.visit.id):
+				n[u.visit.id] += 1
+				who[u] = true
+				anims[u.visit.id + ":" + u.anim] = true
+			if u.work == gr and u.pos.distance_to(g.agents._world(gr, 1.0, 0.42)) < 0.8:
+				cook += dt
+		for k: String in n:
+			most[k] = maxi(most[k], n[k])
+		if g.phase() == "sleep":
+			late = maxi(late, n["ikan_bakar"])
+	Engine.time_scale = 1.0
+	var eaten: float = fish0 - float(g.res["ikan"])
+	var names: Array = anims.keys()
+	names.sort()
+	print("SHORE evening to t=%.2f: up to %d at the pavilion, up to %d at the grill (%d still there after bedtime), %d different guests; cook at the grill %.0f s; grill took %.0f gold today" % [g.sky.t, most["wakaf"], most["ikan_bakar"], late, who.size(), cook, gr.sold])
+	print("SHORE seen: " + ", ".join(names))
+	if most["wakaf"] < 2 or most["ikan_bakar"] < 2 or late < 1 or gr.sold < D.GRILL_PRICE * 2.0 or cook < 20.0:
+		bad += 1
+	if not anims.has("wakaf:fish") or not anims.has("ikan_bakar:eat"):
+		print("bad: nobody fished from the pavilion, or nobody ate at the grill")
+		bad += 1
+	# with no fish in the stores the grill says so and nobody is charged
+	g.res["ikan"] = 0.0
+	var sold: float = gr.sold
+	var got := g.serve(gr, "melayu", gr.center())
+	if got != "" or gr.sold != sold:
+		print("bad: a fish was served from empty stores")
+		bad += 1
+	print("SHORE all well" if bad == 0 else "SHORE %d wrong" % bad)
+
+## --check=market: gold buys goods, goods sell for gold, goods swap for goods; never at a profit, never past what
+## the stores hold, and not without a trader (run with --placed=tukar).
+static func check_market(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	var b := g.market()
+	if b == null:
+		print("MARKET wrong: no market stands")
+		return
+	g.sky.speed = 0.0
+	g.cap = 5000
+	for r: String in D.MARKET:
+		g.res[r] = 1000.0
+	var rate := g.market_rate()
+	var lines := []
+	# each pair, there and back: something is always lost, and what comes back is whole units
+	var worst := 0.0
+	for a: String in D.MARKET:
+		for c: String in D.MARKET:
+			if a == c:
+				continue
+			var got := g.market_get(a, c, 500.0)
+			var back := g.market_get(c, a, float(got))
+			worst = maxf(worst, back / 500.0)
+			if back >= 500:
+				print("bad: %s -> %s -> %s gives back %d of 500" % [a, c, a, back])
+				bad += 1
+	lines.append("round trips give back at most %.0f %% (rate %.0f %%)" % [worst * 100.0, rate * 100.0])
+	# and never better than a ship's plain price or an order
+	for r: String in D.PRICE:
+		if D.MARKET.has(r) and g.market_get(r, "emas", 100.0) > 100.0 * float(D.PRICE[r]):
+			print("bad: the market pays more than a ship for " + r)
+			bad += 1
+	# the three kinds of trade, done
+	for t: Array in [["emas", "kayu", 50], ["padi", "emas", 100], ["ikan", "kayu", 100]]:
+		var from: String = t[0]
+		var to: String = t[1]
+		var n: float = t[2]
+		var f0: float = g.res[from]
+		var t0: float = g.res[to]
+		var want := g.market_get(from, to, n)
+		var got := g.market_trade(from, to, n)
+		lines.append("%d %s -> %d %s" % [int(n), from, got, to])
+		if got != want or got <= 0 or absf(float(g.res[from]) - (f0 - n)) > 0.01 or absf(float(g.res[to]) - (t0 + got)) > 0.01:
+			print("bad: %s for %s went wrong (%d, wanted %d)" % [from, to, got, want])
+			bad += 1
+	print("MARKET level %d, %d trader: %s" % [b.lvl, b.workers, "; ".join(lines)])
+	# what stops a trade
+	var stops := []
+	g.res["kayu"] = 3.0
+	stops.append(["too little to give", g.market_block("kayu", "padi", 50.0), "not_enough"])
+	stops.append(["too little to get one", g.market_block("padi", "keris", 10.0), "mk_small"])
+	g.cap = 250
+	g.res["padi"] = 240.0
+	stops.append(["no room", g.market_block("emas", "padi", 500.0), "mk_full"])
+	var w := b.workers
+	b.workers = 0
+	stops.append(["no trader", g.market_block("emas", "kayu", 50.0), "mk_no_trader"])
+	b.workers = w
+	stops.append(["same for same", str(g.market_get("padi", "padi", 50.0)), "0"])
+	stops.append(["water", str(g.market_get("emas", "air", 50.0)), "0"])
+	var before: float = g.res["emas"]
+	if g.market_trade("emas", "padi", 500.0) != 0 or g.res["emas"] != before:
+		print("bad: a blocked trade took the gold")
+		bad += 1
+	for s: Array in stops:
+		if str(s[1]) != str(s[2]):
+			print("bad: %s gave %s, wanted %s" % s)
+			bad += 1
+		if str(s[2]) != "0" and not L.T.has(str(s[2])):
+			bad += 1
+	print("MARKET stops: " + ", ".join(stops.map(func(s: Array) -> String: return "%s: %s" % [s[0], s[1]])))
+	# the trader keeps the stall, and the sheet opens
+	m.ui.open_market()
+	var w2 := 0.0
+	var at_stall := 0.0
+	Engine.time_scale = 4.0
+	g.sky.t = 0.35
+	g.sky.speed = 1.0
+	while w2 < 60.0:
+		var dt: float = await _frame(m)
+		w2 += dt
+		for u in g.agents.folk:
+			if u.work == b and u.pos.distance_to(Vector2(b.i + 1.0, b.j + 0.8)) < 1.0:
+				at_stall += dt
+	Engine.time_scale = 1.0
+	print("MARKET the trader was at the stall %.0f of 60 s; sheet open: %s" % [at_stall, m.ui.sheet_kind])
+	if at_stall < 25.0 or m.ui.sheet_kind != "market":
+		bad += 1
+	print("MARKET all well" if bad == 0 else "MARKET %d wrong" % bad)
+
+## --check=crops: a paddy field goes from bare water through planting, growing and gold to the harvest, and the
+## fruit of the chilli farm and the spice garden sets, ripens and is picked.
+static func check_crops(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	var n := 9
+	var told := []
+	var last := ""
+	for k in 101:
+		var t := k / 100.0
+		var up := 0
+		var tall := 0.0
+		var gold := 0.0
+		var stub := 0
+		for a in n:
+			for c in n:
+				var look: Array = Game.rice_look(t, a, c, n)
+				var h: float = look[0]
+				var col: Color = look[1]
+				if h > 0.2:
+					up += 1
+					tall += h
+					gold += 1.0 if col.r > col.g else 0.0
+				elif h > 0.05:
+					stub += 1
+		var word := "bare"
+		if up == 0 and stub > 0 and t < 0.5:
+			word = "stubble going under"
+		elif up > 0 and up < n * n and t < 0.5:
+			word = "being planted"
+		elif up == n * n and tall / up < 1.2 and gold == 0.0:
+			word = "growing"
+		elif up == n * n and gold < up:
+			word = "tall and green" if gold == 0.0 else "turning gold"
+		elif up == n * n:
+			word = "gold"
+		elif up > 0:
+			word = "being cut"
+		elif stub == n * n:
+			word = "stubble"
+		if word != last:
+			told.append("%s from %.2f" % [word, t])
+			last = word
+	print("CROPS paddy: " + ", ".join(told))
+	for want: String in ["being planted", "growing", "gold", "being cut", "stubble"]:
+		var found := false
+		for s: String in told:
+			if s.begins_with(want):
+				found = true
+		if not found:
+			print("bad: the paddy field never shows: " + want)
+			bad += 1
+	if Game.rice_look(0.0, 3, 3, n, true)[0] != 0.0:
+		print("bad: an untended field is not empty")
+		bad += 1
+	for id: String in D.FRUIT:
+		var b := g.find(id)
+		if b == null:
+			print("CROPS %s: none in this town" % id)
+			bad += 1
+			continue
+		var row := []
+		var spots: Array = Models.bare(id, b.lvl)[1]
+		var whole := Sheet.tris(Models.mesh(id, b.lvl, 0))
+		var bare := Sheet.tris(Models.bare(id, b.lvl)[0])
+		var seen := {}
+		for t: float in [0.0, 0.05, 0.3, 0.5, 0.75, 0.89, 0.95, 0.99]:
+			b.prog = t
+			b.rice_stage = -9
+			g._update_fruit(b)   # (must run without a hitch; what it draws cannot be read back without a screen)
+			var on := 0
+			var red := 0
+			var size := 0.0
+			for k in spots.size():
+				var look := Game.fruit_look(t, k, (spots[k] as Transform3D).origin.x / b.w())
+				if look.x > 0.05:
+					on += 1
+					size += look.x
+					if look.y > 0.6:
+						red += 1
+			row.append("%.2f: %d on, %d red, size %.2f" % [t, on, red, size / maxi(1, on)])
+			seen[t] = [on, red]
+		print("CROPS %s (level %d, %d fruit kept apart; its own mesh %d triangles without them, %d with): %s" % [id, b.lvl, spots.size(), bare, whole, "; ".join(row)])
+		if spots.size() < 10 or bare >= whole or int(seen[0.05][0]) > 0 or int(seen[0.5][0]) < spots.size() or int(seen[0.5][1]) > 0 or int(seen[0.89][1]) < spots.size() / 2 or int(seen[0.95][0]) >= int(seen[0.89][0]) or int(seen[0.99][0]) > 0:
+			print("bad: the fruit of %s does not go bare -> green -> red -> picked" % id)
+			bad += 1
+		b.prog = 0.0
+	print("CROPS all well" if bad == 0 else "CROPS %d wrong" % bad)
+
+## --check=nursery: the foresters replant felled ground and it is forest again far sooner than when left alone
+## (run with --placed=semaian).
+static func check_nursery(m: Node) -> void:
+	var g: Game = m.game
+	var b := g.find("semaian")
+	var bad := 0
+	if b == null:
+		print("NURSERY wrong: no nursery was placed")
+		return
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.t = 0.12
+	g.sky.speed = 0.0
+	# fell the standing trees nearest to it, as a camp would have
+	var c := Vector2(b.i + 1.0, b.j + 1.0)
+	var trees: Array = []
+	for j in range(b.j - 10, b.j + 12):
+		for i in range(b.i - 10, b.i + 12):
+			if g.terrain.has_trunk(i, j) and Vector2(i + 0.5, j + 0.5).distance_to(c) < D.PLANT_RANGE - 1.0:
+				trees.append(Vector2i(i, j))
+	trees.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return Vector2(p).distance_to(c) < Vector2(q).distance_to(c))
+	var felled: Array = []
+	for t: Vector2i in trees:
+		if felled.size() >= 6:
+			break
+		if g.tree_stand(t, 0).x >= 0 or felled.size() > 0:
+			g._fell(t.x, t.y)
+			g.cleared[t] = D.regrow_secs()
+			felled.append(t)
+	g.recompute()
+	var far := Vector2i(-1, -1)   # and one out of reach, left to itself
+	for j in Terrain.N:
+		for i in Terrain.N:
+			if far.x < 0 and g.terrain.has_trunk(i, j) and Vector2(i + 0.5, j + 0.5).distance_to(c) > D.PLANT_RANGE + 6.0 and g.tree_stand(Vector2i(i, j), 0).x >= 0:
+				far = Vector2i(i, j)
+	if far.x >= 0:
+		g._fell(far.x, far.y)
+		g.cleared[far] = D.regrow_secs()
+	print("NURSERY at %d,%d with %d foresters; %d tiles felled within reach, one far away at %s; chips %s" % [b.i, b.j, b.workers, felled.size(), far, g.replant_rows(b).map(func(r: Dictionary) -> String: return r["text"])])
+	if felled.size() < 3 or b.workers < 1:
+		bad += 1
+	var w := 0.0
+	var first_plant := -1.0
+	var all_planted := -1.0
+	var all_grown := -1.0
+	var seen := {}
+	var most_planting := 0
+	Engine.time_scale = 4.0
+	while w < 420.0 and all_grown < 0.0:
+		w += await _frame(m)
+		var planting := 0
+		for u in g.agents.folk:
+			if u.work == b:
+				seen[u.state] = true
+				if u.state == "planting":
+					planting += 1
+					seen["anim:" + u.anim] = true
+					if not g.cleared.has(u.tree) or Vector2(u.tree.x + 0.5, u.tree.y + 0.5).distance_to(u.pos) > 0.6:   # (the town's own camp has felled ground of its own)
+						seen["astray"] = true
+		most_planting = maxi(most_planting, planting)
+		var np := 0
+		var ng := 0
+		for t: Vector2i in felled:
+			if g.planted.has(t):
+				np += 1
+			if g.is_tree(t.x, t.y):
+				ng += 1
+		if first_plant < 0.0 and np + ng > 0:
+			first_plant = w
+		if all_planted < 0.0 and np + ng == felled.size():
+			all_planted = w
+		if ng == felled.size():
+			all_grown = w
+	Engine.time_scale = 1.0
+	var anims: Array = []
+	for k: String in seen:
+		if k.begins_with("anim:"):
+			anims.append(k.substr(5))
+	anims.sort()
+	print("NURSERY first clearing planted after %.0f s, all %d after %.0f s, all forest again after %.0f s (left alone: %.0f s); up to %d planting at once; seen while planting: %s" % [first_plant, felled.size(), all_planted, all_grown, D.regrow_secs(), most_planting, anims])
+	if all_grown < 0.0 or all_grown > D.regrow_secs() * 0.6:
+		print("bad: the replanted ground was not forest again in good time")
+		bad += 1
+	if seen.has("astray"):
+		print("bad: a forester planted away from the clearing")
+		bad += 1
+	for a: String in ["plant", "water_plants", "carry"]:
+		if not anims.has(a):
+			print("bad: never seen while planting: " + a)
+			bad += 1
+	if far.x >= 0 and (g.is_tree(far.x, far.y) or g.planted.has(far)):
+		print("bad: the clearing out of reach was planted too")
+		bad += 1
+	# with nothing left to plant they tend the seed beds, inside their own fence
+	w = 0.0
+	var yard := 0.0
+	var out := 0.0
+	Engine.time_scale = 4.0
+	while w < 60.0:
+		var dt: float = await _frame(m)
+		w += dt
+		for u in g.agents.folk:
+			if u.work == b and u.state == "yard":
+				yard += dt
+				if u.pos.x < b.i - 0.2 or u.pos.x > b.i + 2.2 or u.pos.y < b.j - 0.2 or u.pos.y > b.j + 2.6:
+					out += dt
+	Engine.time_scale = 1.0
+	print("NURSERY afterwards: %.0f forester-seconds at the seed beds, %.0f of them outside the fence; chips %s" % [yard, out, g.replant_rows(b).map(func(r: Dictionary) -> String: return r["text"])])
+	if yard < 30.0 or out > 3.0:
+		bad += 1
+	# a save keeps the saplings
+	g.cleared[felled[0]] = 40.0
+	g.planted[felled[0]] = true
+	g.terrain.fell(felled[0].x, felled[0].y)
+	var list: Array = JSON.parse_string(JSON.stringify(g.clearings_save()))
+	g.cleared.clear()
+	g.planted.clear()
+	g._set_cleared(g.clearings_load(list, 10.0))
+	var kept: bool = g.planted.has(felled[0]) and absf(float(g.cleared.get(felled[0], 0.0)) - 30.0) < 1.5 and g.is_cleared(felled[0].x, felled[0].y)
+	print("NURSERY a save keeps the saplings: %s" % kept)
+	if not kept:
+		bad += 1
+	print("NURSERY all well" if bad == 0 else "NURSERY %d wrong" % bad)
+
+## --check=when: asking after today's event says when it begins, counts down, and shows the scene only when there
+## is one (run with --event=birth).
+static func check_when(m: Node) -> void:
+	var g: Game = m.game
+	var f := g.fest
+	var bad := 0
+	g.peace = true
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.sky.speed = 0.0
+	var mid := Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
+	var seen := {}
+	g.sky.t = 0.05
+	f._day = -1      # the day is planned afresh from this early hour (the game was started later in the day)
+	for t: float in [0.05, 0.12, 0.3, 0.6, 0.8]:   # (the evenings have their own small scenes: the day is over after them)
+		g.sky.t = t
+		g.sky.speed = 1.0
+		Engine.time_scale = 4.0
+		var w := 0.0
+		while w < (16.0 if t > 0.2 and t < 0.5 else (6.0 if t > 0.7 else 2.0)):
+			w += await _frame(m)
+		Engine.time_scale = 1.0
+		var st: Array = f.status()
+		var where: Vector3 = st[2]
+		var on: Game.Bld = g.occ.get(Vector2i(floori(where.x), floori(where.z))) if where != Vector3.INF else null
+		var people := 0
+		if where != Vector3.INF:
+			for u in g.agents.folk:
+				if u.node.visible and Vector2(where.x, where.z).distance_to(u.pos) < 3.5:
+					people += 1
+		seen[st[0]] = true
+		print("WHEN t=%.2f: %s, in %s; the camera %s; %d people within 3.5 tiles of it" % [g.sky.t, st[0], FestUI._clock(st[1]), ("stays" if where == Vector3.INF else "goes to %.1f, %.1f (%s)" % [where.x, where.z, on.id if on != null else "open ground"]), people])
+		if st[0] == "soon" and (float(st[1]) <= 0.0 or float(st[1]) > 400.0):
+			bad += 1
+		if st[0] == "on" and people < 2:
+			print("bad: the scene the camera goes to is empty")
+			bad += 1
+		if st[0] != "on" and where != Vector3.INF and on == null:
+			print("bad: before or after the scene the camera goes to open ground")
+			bad += 1
+		m.ui.fui._look(6.5)
+		var rows: Array = m.ui.fui._when()
+		if rows.size() != 1:
+			bad += 1
+	if seen.size() != 3:
+		print("bad: wanted soon, on and over; got %s" % str(seen.keys()))
+		bad += 1
+	print("WHEN all well" if bad == 0 else "WHEN %d wrong" % bad)
+
+## --check=rest: every community has its own resting ground, and its last journey ends there (run with
+## --placed=kubur,kubur_cina,kubur_india,kubur_kadazan,kubur_iban).
+static func check_rest(m: Node) -> void:
+	var g: Game = m.game
+	var ev: Events = g.fest.events
+	var bad := 0
+	for c: String in D.COMM_INFO:
+		var id: String = D.GRAVE_OF.get(c, "")
+		var ok: bool = id != "" and D.B.has(id) and D.GRAVES.has(id) and L.T.has("b_" + id) and L.T.has("d_" + id) and D.ORDER.has(id) and D.B[id].get("rest", false)
+		var tris := []
+		for lvl in [1, 2, 3]:
+			var mesh := Models.mesh(id, lvl, int(D.B[id].get("variant", 0))) if ok else null
+			tris.append(Sheet.tris(mesh))
+			ok = ok and mesh != null and int(tris[lvl - 1]) > 200
+		var b := g.find(id)
+		var where := "not built"
+		if b != null:
+			var to: Array = ev._ground(c)
+			var v: Festival.Venue = to[0]
+			var spot: Vector2 = to[1]
+			var near: float = spot.distance_to(Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5))
+			where = "the new grave %.1f tiles from its middle, free ground %s" % [near, g.fest.free_at(spot)]
+			ok = ok and v != null and v.b == b and near < 4.0
+			ev.now = {"kind": "funeral", "comm": c, "home": "", "day": g.day}
+			var n0 := ev.graves.size()
+			var act := ev.rite()
+			ok = ok and act != null and ev.graves.size() == n0 + 1 and not (c == "india" and ev._by_water(spot))
+			var vis := ev.visitors(c)
+			ok = ok and vis != null
+		print("REST %s: %s, triangles at the three levels %s; %s%s" % [c, id, tris, where, "" if ok else "  <- wrong"])
+		if not ok or b == null:
+			bad += 1
+	ev.now = {}
+	print("REST all well" if bad == 0 else "REST %d wrong" % bad)
+
+## --check=night: after bedtime the tavern and the warung still have guests, and in the end everyone is in bed.
+static func check_night(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var bad := 0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	g.raid_cd = 99999.0
+	Prefs.quick_night = false
+	for b in g.blds:
+		if b.id == "kedai_tuak":
+			b.stock["tuak"] = 16.0
+	g.sky.t = 0.5
+	g.sky.speed = 1.0
+	Engine.time_scale = 5.0
+	var owls := 0
+	for u in a.folk:
+		if (u.serial + g.day) % D.OWLS == 0:
+			owls += 1
+	var eve := {"kedai_tuak": 0, "warung": 0}     # most guests at once before bedtime
+	var late := {"kedai_tuak": 0, "warung": 0}    # and after
+	var who := {}
+	var up_most := 0
+	var cups := 0
+	while g.sky.t >= 0.5 and g.sky.t < 0.9:
+		await _frame(m)
+		var night: bool = g.sky.t >= D.SLEEP_AT + 0.02
+		var now := {"kedai_tuak": 0, "warung": 0}
+		var up := 0
+		for u in a.folk:
+			if u.visit != null and now.has(u.visit.id) and u.state == "ev_at":
+				now[u.visit.id] += 1
+				if night:
+					who[u.serial] = u.visit.id
+					cups = maxi(cups, u.cups)
+			if night and u.node.visible and u.work != null and not g.on_shift(u.work) or (night and u.node.visible and u.work == null):
+				up += 1
+		for k: String in now:
+			if night:
+				late[k] = maxi(late[k], now[k])
+			else:
+				eve[k] = maxi(eve[k], now[k])
+		if g.sky.t > D.LATE_SHUT + 0.05:
+			up_most = maxi(up_most, up)
+	var at_door := 0.0   # (whoever is on their own steps just now is let in first: that takes a few seconds)
+	while at_door < 12.0 and a.folk.any(func(u: Agents.Unit) -> bool: return u.state == "enter"):
+		at_door += await _frame(m)
+	var abed := 0
+	var about := 0
+	for u in a.folk:
+		if u.state == "sleep":
+			abed += 1
+		elif u.work == null or not g.on_shift(u.work):
+			about += 1
+			print("  about: %s, state %s" % [u.kind, u.state])
+	print("NIGHT of %d villagers %d have their turn to stay up; before bedtime up to %d at the tavern and %d at the warung; after it up to %d and %d (%d different people, %d cups at most each)" % [a.folk.size(), owls, eve["kedai_tuak"], eve["warung"], late["kedai_tuak"], late["warung"], who.size(), cups])
+	print("NIGHT at t=%.2f: %d in bed, %d still about who have no night work; the most about after the tavern shut: %d" % [g.sky.t, abed, about, up_most])
+	if g.find("kedai_tuak") != null and late["kedai_tuak"] == 0:
+		print("bad: nobody at the tavern after bedtime")
+		bad += 1
+	if g.find("warung") != null and late["warung"] == 0:
+		print("bad: nobody at the warung after bedtime")
+		bad += 1
+	if who.size() > owls + 9 or cups > D.CUPS_MAX:
+		print("bad: more people up, or more cups, than there should be")
+		bad += 1
+	if about > 0:
+		print("bad: somebody did not go to bed")
+		bad += 1
+	Engine.time_scale = 1.0
+	print("NIGHT all well" if bad == 0 else "NIGHT %d wrong" % bad)
+
+## --check=crowd: whoever is free and near a celebration comes over and stands round it (run with --event=wedding,
+## or --event=funeral for the quiet kind).
+static func check_crowd(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var cr := a.crowd
+	var bad := 0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	var quiet: bool = str(g.fest.events.forced).begins_with("funeral")
+	g.sky.t = 0.17 if quiet else 0.47
+	g.sky.speed = 0.0
+	Engine.time_scale = 3.0
+	var t := 0.0
+	var most := 0
+	var kids := 0
+	var front := 0
+	var close := 0
+	var away := 0
+	var turned := 0
+	var far := 0
+	var merry := 0
+	var frames := 0
+	var seen_show := false
+	while t < 100.0:
+		t += await _frame(m)
+		if cr.shows.is_empty():
+			continue
+		seen_show = true
+		var lookers: Array[Agents.Unit] = []
+		var kid_n := 0
+		for u in a.folk:
+			if u.state == "look" and not u.walking:
+				lookers.append(u)
+		for u in a.kin:
+			if a.kith.watching(u) and u.state != "go":
+				lookers.append(u)
+				kid_n += 1
+		most = maxi(most, lookers.size())
+		kids = maxi(kids, kid_n)
+		frames += 1
+		for u in lookers:
+			var s := cr.show(u.look)
+			if s == null or s.moving:
+				continue
+			var d := u.pos - s.c
+			if (d.x + d.y) * 0.70710678 / maxf(0.01, d.length()) > 0.45:
+				front += 1
+			if d.length() > s.r + 1.6:
+				far += 1
+			for q in s.marks:
+				if q.distance_to(u.pos) < 0.3:
+					close += 1
+			var want := atan2(-d.x, -d.y)
+			if absf(angle_difference(u.node.rotation.y, want)) > 0.9 and a.folk.has(u) and u.at - u.t0 > 2.0:
+				turned += 1
+			if u.anim in ["clap", "laugh", "wave"]:
+				merry += 1
+			for o in lookers:
+				if o != u and o.pos.distance_to(u.pos) < 0.22:
+					away += 1
+	print("CROWD %s: a scene to watch: %s; up to %d onlookers at once (%d of them children or old people), %d came in all; frames with one before the scene %d, among the performers %d, on top of another %d, facing away %d, too far off %d; clapping, laughing or waving %d" % ["funeral" if quiet else "celebration", seen_show, most, kids, cr.came, front, close, away, turned, far, merry])
+	if not seen_show or most < 2 or front > 0 or close > 0 or away > 0 or turned > frames / 20 or far > 0:
+		print("bad: the onlookers")
+		bad += 1
+	if quiet and merry > 0:
+		print("bad: merry-making at a funeral")
+		bad += 1
+	if not quiet and merry == 0:
+		print("bad: nobody clapped")
+		bad += 1
+	# when it is over they go their way
+	g.sky.t = 0.3 if quiet else 0.66
+	g.sky.speed = 1.0
+	t = 0.0
+	while t < 30.0:
+		t += await _frame(m)
+	var left := 0
+	for u in a.folk:
+		if u.state == "look" or u.state == "look_go":
+			left += 1
+	print("CROWD afterwards: %d scenes, %d still standing there" % [cr.shows.size(), left])
+	if left > 0:
+		print("bad: onlookers left behind")
+		bad += 1
+	Engine.time_scale = 1.0
+	print("CROWD all well" if bad == 0 else "CROWD %d wrong" % bad)
+
+## --check=music: a track that comes back is the same object (a browser decodes a new one all over again and
+## keeps both), and what a browser keeps decoded goes to the day's music first, the beds next, festivals last.
+static func check_music(m: Node) -> void:
+	var sfx: Sfx = m.sfx
+	var bad := 0
+	Prefs.music = true
+	Prefs.sound = true
+	sfx.start()
+	var seen := {}     # path -> {instance id: true}
+	var times := {}
+	var order := ["day", "evening", "night", "fest_raya", "day", "evening", "night", "fest_raya", "day"]
+	for id: String in order:
+		sfx.set_music(id, 0.15)
+		var t := 0.0
+		var got := false
+		while t < 6.0 and not got:
+			t += await _frame(m)
+			for tr: Sfx.Track in sfx._tracks:
+				if tr.id == id and tr.state == 2 and tr.p != null and tr.p.playing:
+					if not seen.has(tr.path):
+						seen[tr.path] = {}
+					seen[tr.path][tr.p.stream.get_instance_id()] = true
+					times[tr.path] = int(times.get(tr.path, 0)) + 1
+					got = true
+		if not got:
+			print("bad: the track %s never played" % id)
+			bad += 1
+		t = 0.0
+		while t < 0.6:      # let the one before fade out and go
+			t += await _frame(m)
+	sfx.clear_music(0.2)
+	var most := 0
+	for path: String in seen:
+		most = maxi(most, (seen[path] as Dictionary).size())
+	print("SOUND %d tracks played %d times in all; the most different objects one track came back as: %d; tracks held at the end: %d" % [seen.size(), order.size(), most, sfx._tracks.size()])
+	if seen.size() != 4 or most != 1:
+		print("bad: a track came back as a new object")
+		bad += 1
+	# what a browser keeps: every order of arrival, three sizes of device
+	var lens := {}
+	for f: String in DirAccess.get_files_at(Sfx.DIR):
+		var file := f.trim_suffix(".import").trim_suffix(".remap")
+		if (file.begins_with("music_") or file.begins_with("fest_") or file.begins_with("amb_")) and file.ends_with(".ogg") and not lens.has(file):
+			lens[file] = (load(Sfx.DIR + file) as AudioStream).get_length()
+	var all := 0.0
+	var beds := 0.0
+	for f: String in lens:
+		all += lens[f]
+		if f.begins_with("amb_"):
+			beds += lens[f]
+	if beds > Sfx.BEDS_LEN:
+		print("bad: the beds are %.0f s, more than is kept free for them" % beds)
+		bad += 1
+	var names: Array = lens.keys()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for dev: Array in [[0.0, false, "phone, memory unknown"], [4.0, false, "phone with 4 GB"], [8.0, false, "phone with 8 GB"], [0.0, true, "computer"]]:
+		var worst_day := 0
+		var worst_bed := 0
+		var least := 999
+		var most_s := 0.0
+		for trial in 40:
+			var sx := Sfx.new()
+			sx._is_web = true
+			sx.web_sample_budget = Sfx.web_budget(dev[0], dev[1])
+			var o := names.duplicate()
+			for k in range(o.size() - 1, 0, -1):     # shuffle
+				var j := rng.randi_range(0, k)
+				var tmp: String = o[k]
+				o[k] = o[j]
+				o[j] = tmp
+			if trial == 0:    # the worst: every festival before anything else
+				o.sort_custom(func(x: String, y: String) -> bool: return int(x.begins_with("fest_")) > int(y.begins_with("fest_")))
+			var day_s := 0
+			var bed_s := 0
+			var kept := 0
+			for f: String in o:
+				var fits := sx._fits(Sfx.DIR + f, lens[f])
+				if fits:
+					sx._sampled += lens[f]
+					kept += 1
+				elif f in Sfx.DAILY:
+					day_s += 1
+				elif f.begins_with("amb_"):
+					bed_s += 1
+			worst_day = maxi(worst_day, day_s)
+			worst_bed = maxi(worst_bed, bed_s)
+			least = mini(least, kept)
+			most_s = maxf(most_s, sx._sampled)
+			sx.free()
+		print("SOUND %s: of %d tracks and beds (%.0f s) at least %d kept decoded, at most %.0f s (%.0f MB); streamed at worst: %d of the day's music, %d beds" % [dev[2], names.size(), all, least, most_s, most_s * 0.35, worst_day, worst_bed])
+		# every bed is kept wherever the device has room for the day's music and all of them; a phone that does
+		# not say how much memory it has keeps the ones that come first
+		var room: bool = Sfx.web_budget(dev[0], dev[1]) >= Sfx.DAILY.size() * Sfx.DAILY_LEN + Sfx.BEDS_LEN
+		if worst_day > 0 or (room and worst_bed > 0):
+			print("bad: the day's music or a bed was pushed into a stream")
+			bad += 1
+		if dev[1] and least != names.size():
+			print("bad: a computer should keep everything")
+			bad += 1
+	print("SOUND all well" if bad == 0 else "SOUND %d wrong" % bad)
+
+## --check=school: the teacher gives the lesson only while children sit before them.
+static func check_school(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var bad := 0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	var sch: Game.Bld = g.find("sekolah")
+	if sch == null:
+		print("bad: no school in this town")
+		print("SCHOOL 1 wrong")
+		return
+	var lesson := ["teach", "talk", "clap", "point", "listen"]
+	Engine.time_scale = 4.0
+	var res := []
+	# the morning, when children come; then the afternoon, when they do not
+	for part: Array in [[0.1, 150.0], [0.44, 150.0]]:
+		g.sky.t = part[0]
+		g.sky.speed = 0.0
+		var t := 0.0
+		var skip := 110.0 if part[0] > 0.3 else 0.0   # the last pupils of the morning may sit a while yet
+		var taught := 0.0     # the teacher at the lesson, children there
+		var empty := 0.0      # the teacher at the lesson, nobody there
+		var other := 0.0      # the teacher at something else, nobody there
+		var idle := 0.0       # children there, the teacher not at the lesson
+		var most := 0
+		var run := 0.0
+		var worst := 0.0
+		while t < part[1] + skip:
+			var dt := await _frame(m)
+			t += dt
+			if t < skip:
+				continue
+			var n := g.agents.kith.pupils(sch)
+			most = maxi(most, n)
+			var teacher: Agents.Unit = null
+			for u in a.folk:
+				if u.work == sch and u.state == "work" and u.slot == 0 and u.beat != null:
+					teacher = u
+			if teacher == null:
+				continue
+			var at_it: bool = teacher.beat.need == "@pupil" and not teacher.walking
+			if at_it and n > 0:
+				taught += dt
+			elif at_it:
+				empty += dt
+				run += dt
+				worst = maxf(worst, run)
+			elif n > 0:
+				idle += dt
+			else:
+				other += dt
+			if not (at_it and n == 0):
+				run = 0.0
+		res.append([taught, empty, other, idle, most, worst])
+		print("SCHOOL t=%.2f: up to %d children at their mats; lesson with them %.0f s, lesson to nobody %.0f s (longest %.1f s), other work alone %.0f s, children waiting for the teacher %.0f s" % [part[0], most, taught, empty, worst, other, idle])
+	if res[0][4] == 0 or res[0][0] < 20.0:
+		print("bad: no lesson was held in the morning")
+		bad += 1
+	if res[0][5] > 4.0 or res[1][5] > 4.0:
+		print("bad: the teacher taught an empty room")
+		bad += 1
+	if res[1][2] < 60.0:
+		print("bad: the teacher found nothing else to do in the afternoon")
+		bad += 1
+	if lesson.is_empty():
+		bad += 1
+	Engine.time_scale = 1.0
+	print("SCHOOL all well" if bad == 0 else "SCHOOL %d wrong" % bad)
+
 ## --check=door: going home by the door of the house at nightfall, and out by it in the morning.
 static func check_door(m: Node) -> void:
 	var g: Game = m.game
@@ -3108,10 +5206,35 @@ static func check_hazard(m: Node) -> void:
 		print("bad: the fire watch was too slow")
 		bad += 1
 	print("HAZARD fire, with a watch: placed %s, answers %s, the roof '%s', wood spent %.0f; a roof %.0f tiles off is %s" % [watch != null, answers == watch, roof.woe, wood - float(g.res["kayu"]),
-		Vector2(far.center().x - watch.center().x, far.center().z - watch.center().z).length() if far != null and watch != null else -1.0, "covered" if far != null and hz.watch_for(far) != null else "not covered"])
-	if watch == null or answers != watch or roof.woe != "" or wood != float(g.res["kayu"]) or (far != null and hz.watch_for(far) != null) or hz.saved != 1:
+		Vector2(far.center().x - watch.center().x, far.center().z - watch.center().z).length() if far != null and watch != null else -1.0, ("answered, and in sure reach" if hz.in_reach(watch, far) else "answered, but beyond sure reach") if far != null and hz.watch_for(far) != null else "not answered"])
+	if watch == null or answers != watch or roof.woe != "" or wood != float(g.res["kayu"]) or (far != null and (hz.watch_for(far) != watch or hz.in_reach(watch, far))) or hz.saved != 1:
 		print("bad: the fire watch did not save the roof")
 		bad += 1
+	if far != null:   # a fire a long way off: the watch still turns out, and whether it is in time is a matter of the run
+		hz.strike(far)
+		var fa: Hazard.Fire = hz.fires[0] if not hz.fires.is_empty() else null
+		var fteam := (fa.act as Rescue.FireAct).team.size() if fa != null and fa.act != null else 0
+		var fnear := fa != null and fa.near
+		var ft := 0.0
+		var there := 0
+		var there_at := -1.0
+		Engine.time_scale = 4.0
+		while not hz.fires.is_empty() and ft < 90.0:
+			ft += await _frame(m)
+			var seen := 0
+			if fa.act != null:
+				for p: Festival.Part in (fa.act as Rescue.FireAct).team:
+					if p.mode == Festival.AT:
+						seen += 1
+			if seen > 0 and there_at < 0.0:
+				there_at = ft
+			there = maxi(there, seen)
+		Engine.time_scale = 1.0
+		print("HAZARD fire far off: %d of the fire watch set out, sure reach %s, %d of them at the fire after %.0f s, out in %.0f s, the roof '%s'" % [fteam, fnear, there, there_at, ft, far.woe])
+		if fteam < 2 or fnear or there < 1 or ft >= 60.0:
+			print("bad: the fire watch did not turn out for a far fire")
+			bad += 1
+		far.woe = ""
 	watch.workers = 0
 	if hz.watch_for(roof) != null:
 		print("bad: an empty fire watch answers")
@@ -3219,6 +5342,7 @@ static func check_hazard(m: Node) -> void:
 	g.heroes["jaga"] = 10
 	g.agents.sync()
 	var led: Array = burn.call(other)
+	live.call(Rescue.RELIEF + 1.5)   # (the cheer and the thanks afterwards keep the scene a few seconds more)
 	var held := 0
 	for u in g.agents.folk:
 		if u.director != null:

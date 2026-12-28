@@ -1393,7 +1393,7 @@ func _at_tavern() -> bool:
 	return who != null and who.visit != null and D.B[who.visit.id].has("pour") and D.COMM_INFO[who.comm]["tuak"]
 
 func u_can_drink() -> bool:
-	return _at_tavern() and who.age > 0 and who.tipsy < D.CUPS_MAX and who.visit.active > 0 and g.stock_of(who.visit, "tuak") >= 1.0
+	return _at_tavern() and who.age > 0 and who.tipsy < D.CUPS_MAX and who.visit.staffed() and g.stock_of(who.visit, "tuak") >= 1.0
 
 func _actions() -> void:
 	var l: Array = []
@@ -1429,7 +1429,7 @@ func _actions() -> void:
 	elif act == "pick":
 		pass
 	else:
-		if act == "sit" and _seat.size() > 6 and _seat[6] and (_seat[4] as Game.Bld).active > 0 and (g.stock_of(_seat[4], "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0):
+		if act == "sit" and _seat.size() > 6 and _seat[6] and (_seat[4] as Game.Bld).staffed() and (g.stock_of(_seat[4], "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0):
 			l.append(["eat", "food"])
 		if act == "sit" and u_can_drink():   # tavern
 			l.append(["tuak", "tuak"])   # (the glyph is a cup)

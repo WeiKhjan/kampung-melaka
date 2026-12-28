@@ -106,6 +106,8 @@ var pool: Array[Part] = []     # extras between two scenes
 var leaving: Array[Part] = []
 var fw: Fireworks
 var events: Events
+var threads: Threads          # stories that follow from what has happened, and evenings of the arts
+var nights: Nights            # what goes on out of doors after dinner
 var today := {}                # the entry of CAL that is on, {} = none
 var tomorrow := {}
 var _day := -1
@@ -154,6 +156,16 @@ func setup(game: Game) -> void:
 	events.f = self
 	events.g = g
 	events.forced = main.arg("event")
+	Threads.install()
+	threads = Threads.new()
+	threads.f = self
+	threads.g = g
+	threads.forced = main.arg("story")
+	nights = Nights.new()
+	nights.f = self
+	nights.g = g
+	nights.th = threads
+	nights.forced = main.arg("night")
 	fw = Fireworks.make()
 	add_child(fw)
 	fw.bang.connect(_bang)
@@ -351,7 +363,7 @@ func host() -> bool:
 # ---------- save ----------
 
 func save() -> Dictionary:
-	return {"off": year_off, "held": held, "lift": _lift, "lift_day": _lift_day, "ev": events.save()}
+	return {"off": year_off, "held": held, "lift": _lift, "lift_day": _lift_day, "ev": events.save(), "th": threads.save()}
 
 ## `d` is {} for a kampung saved before there were feasts.
 func load_from(d: Dictionary) -> void:
@@ -367,6 +379,7 @@ func load_from(d: Dictionary) -> void:
 	else:
 		first_year()
 	events.load_from(d.get("ev", {}))
+	threads.load_from(d.get("th", {}) if typeof(d.get("th")) == TYPE_DICTIONARY else {})
 
 func restart() -> void:
 	stop_all(true)
@@ -377,6 +390,8 @@ func restart() -> void:
 	hosting = 0.0
 	_told = ""
 	events.clear()
+	threads.clear()
+	nights.clear()
 	g.stats["fests"] = 0
 	first_year()
 
@@ -391,6 +406,8 @@ func _process(dt: float) -> void:
 		_slow = 0.5
 		_direct()
 	events.tick(dt)
+	threads.tick(dt)
+	nights.tick(dt)
 	if hosting > 0.0:
 		hosting -= dt
 		if hosting <= 0.0:
@@ -520,6 +537,8 @@ func _new_day() -> void:
 		for p: Array in FestActs.plan(self, tomorrow["id"], true):
 			_plan.append([p[0], p[1], p[2], p[3] if p.size() > 3 else "", null, false])
 	events.new_day()
+	threads.new_day()
+	nights.new_day()
 	g.changed.emit()
 
 func hint() -> String:
@@ -579,13 +598,40 @@ func stop_all(now := false) -> void:
 func scene_at() -> Vector3:
 	for want: String in ["main", "show", ""]:
 		for k in range(acts.size() - 1, -1, -1):
-			if acts[k].key == want or (want == "" and acts[k].mid != Vector3.ZERO):
+			if (acts[k].key == want or want == "") and acts[k].where() != Vector3.ZERO:
 				return acts[k].where()
 	if not today.is_empty() and (today["comm"] as Array).size() == 1:
 		var b := g.find(FAITH[today["comm"][0]])
 		if b != null:
 			return b.center()
 	return hall().mid3()
+
+## What to tell and show a player who asks after today's feast or family event: [state, seconds, where].
+##   "on"    a scene is under way at `where`
+##   "soon"  the next one begins in `seconds` of the player's own time, at `where` if that is known already
+##   "over"  it is all done for today
+## where is Vector3.INF when there is nothing to look at yet: the camera should then stay where it is.
+func status() -> Array:
+	for a: Act in acts:
+		if not a.over and a.where() != Vector3.ZERO:
+			return ["on", 0.0, scene_at()]
+	var h := hour()
+	var first := 9.0
+	for p: Array in _plan:
+		if p[4] == null and not p[5] and float(p[0]) > h:
+			first = minf(first, float(p[0]))
+	var where := Vector3.INF
+	var hb := events.house(str(events.now.get("home", ""))) if not events.now.is_empty() else null
+	if hb != null and g.blds.has(hb):
+		where = hb.center()
+	elif not today.is_empty():
+		var fb := g.find(FAITH[today["comm"][0]]) if (today["comm"] as Array).size() == 1 else g.find("balai")
+		if fb != null:
+			where = fb.center()
+	if first > 8.0:
+		return ["over", 0.0, where]
+	var pace := maxf(0.05, g.sky.speed) * maxf(0.05, Engine.time_scale)
+	return ["soon", (first - h) * DaySky.DAY_LEN / pace, where]
 
 # ---------- places ----------
 
@@ -631,7 +677,7 @@ func free_at(p: Vector2) -> bool:
 ## How much a tile is hidden from the camera, which looks from +x +z: buildings and trees stand in the line of sight.
 func hidden(i: int, j: int, solemn := false) -> float:
 	var h := 0.0
-	for id: String in (["kubur", "kubur_cina"] if not solemn else []):   # no merry-making at the gate of a burial ground
+	for id: String in (D.GRAVES if not solemn else []):   # no merry-making at the gate of a burial ground
 		var b := g.find(id)
 		if b != null and Rect2(b.i - 2, b.j - 2, b.w() + 4, b.d() + 4).has_point(Vector2(i + 0.5, j + 0.5)):
 			h += 3.0
@@ -641,7 +687,7 @@ func hidden(i: int, j: int, solemn := false) -> float:
 	for k in range(1, 5):
 		for q: Vector2i in [Vector2i(k, k), Vector2i(k + 1, k), Vector2i(k, k + 1)]:
 			var t := Vector2i(i, j) + q
-			if (g.occ.has(t) and g.is_solid(t) and not (g.occ[t].id in ["taman", "perigi", "pelita", "kubur", "kebun", "ladang"])) or g.terrain.tile(t.x, t.y) == Terrain.JUNGLE:
+			if (g.occ.has(t) and g.is_solid(t) and not (g.occ[t].id in ["taman", "perigi", "pelita", "kubur", "kebun", "ladang", "kubur_india", "kubur_kadazan", "kubur_iban"])) or g.terrain.tile(t.x, t.y) == Terrain.JUNGLE:
 				h += [0.0, 1.0, 0.8, 0.5, 0.2][k] * (1.0 if q.x == q.y else 0.4)
 			elif g.terrain.tile(t.x, t.y) == Terrain.ROCK:
 				h += [0.0, 1.2, 1.0, 0.7, 0.3][k]
@@ -867,6 +913,13 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 		return _extra("", "kin", comms, near, fem)
 	return null
 
+## A villager by name, for a part that is theirs alone, whatever they were about (the evening is theirs): null only
+## while they are ill or in another scene.
+func take(u: Agents.Unit) -> Part:
+	if u == null or u.gone or u.ill > 0.0 or u.director != null or not is_instance_valid(u.node) or u.state in ["ill_at", "ill_walk"]:
+		return null
+	return _claim(u)
+
 func _pooled(what: String) -> bool:
 	for p in pool:
 		if p.extra == what:
@@ -1011,7 +1064,8 @@ func send(p: Part, dest: Vector2, v: Venue) -> void:
 		if not free_at(gate):
 			gate = g.door(into)
 		b = Vector2i(floori(gate.x), floori(gate.y))
-	if a != b and not g.grid.is_point_solid(b) and not g.grid.is_point_solid(a):
+	var land := Rect2i(0, 0, Terrain.N, Terrain.N)   # (a harbour at the edge of the land has its door beyond it)
+	if a != b and land.has_point(a) and land.has_point(b) and not g.grid.is_point_solid(b) and not g.grid.is_point_solid(a):
 		var pts := g.grid.get_point_path(a, b)
 		for k in range(1, pts.size() - 1):
 			u.path.append(pts[k] + Vector2(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)))
@@ -1033,6 +1087,10 @@ func _part(p: Part, dt: float) -> void:
 		return
 	u.at += dt
 	if p.mode == GO:
+		if u.pi >= u.path.size() and snap_for <= 0 and u.pos.distance_to(p.goal) > 0.35:
+			# their way was taken from them (Agents.take, the first time somebody is called away from their day in
+			# the same step as the scene began): they set out again
+			send(p, p.goal, (p.act as FestActs.Scene).v if p.act is FestActs.Scene else null)
 		var far := u.pi < u.path.size() and u.path.size() - u.pi > 14
 		u.speed = p.speed * (1.55 if far else 1.0)
 		if snap_for > 0:

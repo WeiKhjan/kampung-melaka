@@ -116,24 +116,30 @@ func _run() -> void:
 			print("== %s (zoom 6; s surf, ~ open sea, r river, b brook, F falls, o pond, j forest edge, f deep forest, l grove, . meadow)" % name_)
 			for r: String in rows:
 				print("   ", r)
+		var deepest := 0.0   # how far into the great forest one can get here
+		for j in Terrain.N:
+			for i in Terrain.N:
+				deepest = maxf(deepest, Terrain.forest(i + 0.5, j + 0.5, true))
 		for n: String in ["amb_sea", "amb_swell", "amb_jungle", "amb_forest", "amb_meadow"]:
+			if n == "amb_forest" and deepest < 4.0:
+				continue   # (an island of sand and palms has no deep forest to hear)
 			_check(seen.has(n), "%s: nowhere is %s the thing heard" % [name_, n])
 		# on the sand, close: the surf leads, and it is strong
-		var mid := 24.0 if site != 2 else 26.0
+		var mid := (24.0 if site != 2 else 26.0) * Terrain.K   # (the spots are given for the land of 48 tiles)
 		var beach := _at(mid, Terrain.SEA_Z - 0.8, 5.0)
 		_check(_top(beach, PLACES) == "amb_sea" and float(beach["amb_sea"]) > 0.45, "%s: the beach should sound of surf (%s)" % [name_, beach])
 		_check(sfx._lead > 0.45, "%s: the music should step back on the beach (lead %.2f)" % [name_, sfx._lead])
 		# the same spot from the whole-island view: a faint blend
-		var far := _at(mid, Terrain.SEA_Z - 0.8, 50.0)
+		var far := _at(mid, Terrain.SEA_Z - 0.8, 50.0 * Terrain.K)
 		_check(float(far["amb_sea"]) < 0.4 * float(beach["amb_sea"]) + 0.05, "%s: from far off the surf should be faint (%.2f against %.2f)" % [name_, far["amb_sea"], beach["amb_sea"]])
 		# out on the water
 		var out := _at(mid, Terrain.N - 2.0, 6.0)
 		_check(_top(out, PLACES) == "amb_swell", "%s: out at sea the swell should lead (%s)" % [name_, _top(out, PLACES)])
 		if not Terrain._riv.is_empty():
-			var z := 20.0
+			var z := maxf(20.0 * Terrain.K, float(Terrain.site()["z0"]) + 8.0 * Terrain.K)   # (a river out of a lake begins further south)
 			var bank := _at(Terrain.river_x(z) + float(Terrain.site()["half"]) + 0.5, z, 5.0)
 			_check(_top(bank, PLACES) in ["amb_river", "amb_stream"] and maxf(float(bank["amb_river"]), float(bank["amb_stream"])) > 0.6, "%s: the river bank should sound of the river (%s)" % [name_, _top(bank, PLACES)])
-			var inland := _at(Terrain.river_x(z) + 16.0, z, 5.0)
+			var inland := _at(Terrain.river_x(z) + (16.0 if Terrain.river_x(z) < Terrain.N * 0.5 else -16.0) * Terrain.K, z, 5.0)
 			_check(float(inland["amb_river"]) + float(inland["amb_stream"]) < 0.05, "%s: sixteen tiles from the river, close up, it should not be heard" % name_)
 		if Terrain.fall_at().x > 0.0:
 			var f := Terrain.fall_at()
@@ -146,7 +152,7 @@ func _run() -> void:
 	Terrain.use_site(0)
 	sky.t = 0.75
 	sky.apply(0.0)
-	var nb := _at(24.0, Terrain.SEA_Z - 0.8, 5.0)
+	var nb := _at(24.0 * Terrain.K, Terrain.SEA_Z - 0.8, 5.0)
 	_check(float(nb["amb_sea"]) > 0.45 and float(nb["amb_meadow"]) < 0.01 and float(nb["amb_night"]) > 0.5, "night on the beach: surf and crickets (%s)" % nb)
 	sky.t = 0.25
 	sky.apply(0.0)
@@ -157,7 +163,7 @@ func _run() -> void:
 	_check(float(school.get("amb_class", 0.0)) > 0.7, "zoomed in on the school a lesson should be heard (%.2f)" % float(school.get("amb_class", 0.0)))
 	_check("chalk" in _voice("sekolah").get("shots", []), "the school should have its chalk")
 	_check(sfx._lead > 0.6, "the music should step back at the school (lead %.2f)" % sfx._lead)
-	_check(float(_at(21.0, 21.5, 60.0).get("amb_class", 0.0)) < 0.02, "from the whole-island view no lesson should be heard")
+	_check(float(_at(21.0, 21.5, 60.0 * Terrain.K).get("amb_class", 0.0)) < 0.02, "from the whole-island view no lesson should be heard")
 	var eat := _at(31.0, 21.0, 4.0)
 	_check(float(eat.get("amb_chat", 0.0)) > 0.7 and float(eat.get("amb_class", 0.0)) < 0.05, "zoomed in on the eating house people should be heard talking (%s)" % eat)
 	(town.blds[1] as Game.Bld).guests = [Node.new(), null]

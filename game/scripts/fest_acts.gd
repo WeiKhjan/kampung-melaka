@@ -35,8 +35,13 @@ class Scene extends Festival.Act:
 		for k: Dictionary in todo:
 			var grp: String = k.get("grp", "")
 			var p: Festival.Part = null
-			if not bad.has(grp) or grp == "":
+			if k.has("u"):   # this villager and nobody else
+				p = f.take(k["u"])
+			elif not bad.has(grp) or grp == "":
 				p = f.cast(k.get("who", "own"), k.get("comm", comms), v.at(k["x"], k["z"]), int(k.get("fem", -1)))
+				if p != null and k.has("from") and p.extra != "" and p.again <= 0.0:   # come ashore, not out of a house
+					p.u.pos = (k["from"] as Vector2).clamp(Vector2(1.5, 1.5), Vector2(Terrain.N - 1.5, Terrain.N - 1.5))
+					f.g.agents._place(p.u)
 			if p == null:
 				later.append(k)
 				if grp != "":
@@ -184,7 +189,7 @@ class March extends Festival.Act:
 			h[0] = nearest(h[0]) if h[0] is Vector2 else float(h[0])
 		for r: Dictionary in rows:
 			var to := slot(r["back"], r["side"])
-			var p := f.cast(r.get("who", "own"), r.get("comm", comms), to, int(r.get("fem", -1)))
+			var p: Festival.Part = f.take(r["u"]) if r.has("u") else f.cast(r.get("who", "own"), r.get("comm", comms), to, int(r.get("fem", -1)))
 			if p == null:
 				continue
 			p.act = self

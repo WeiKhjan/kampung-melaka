@@ -9,7 +9,8 @@ extends RefCounted
 ## 90 = toward +x); the camera looks from between the two, so 0..90 shows a face. Without a place the beat is done where the
 ## last one was. Keys: seat (floor side stool kneel squat legs); r l both head shoulder prop prop2 = things in the hands or
 ## standing before them ("none" takes away what the animation brings along); go = how they walk there and load = what they carry
-## on the way (both arms), lh = on the head; need = only while a workmate at the building is doing that animation;
+## on the way (both arms), lh = on the head; need = only while a workmate at the building is doing that animation (@guest: while a guest is there; @pupil: while
+## a child sits at the lesson; with ! before it: only while not);
 ## at = only at that season of the field (young grow ripe); clk = keep time with the workmate; mood.
 
 class Beat:
@@ -85,6 +86,28 @@ const WORK := {
 		["split_wood 11.4 1.55,1.8 f50", "wipe_brow 3.6", "saw_log 9 0.8,1.75 f70", "idle 4"],
 		["saw_log 9 1.75,1.95 f60", "talk 4.8", "wipe_brow 3.6"],
 		["split_wood 7.6 1.2,1.9 f30", "idle 4", "yawn_stretch 6"],
+	],
+	"akademi": [   # two at their books on the verandah, a third over the chart in the yard
+		["study 16 0.75,1.62,0.35 f0", "count 9", "yawn_stretch 5", "study 12", "talk 4.8 f40"],
+		["point 6 2.15,2.3 f10", "look_up 5", "count 10 f350", "talk 4.8 f300", "wipe_brow 3.6"],
+		["study 14 1.45,1.62,0.35 f0", "listen 6 f320", "talk 4.8 f320"],
+	],
+	"tukar": [   # the trader behind the counter (z 1.1): the scales, the count, a customer to win over
+		["sell 8 1.0,0.84 f0", "count 6 f10", "haggle_sell 9 0.7,0.84 f10", "wave 3.2 f20", "show_cloth 4 f-10"],
+		["count 6 1.45,0.62 f60", "sell 8 1.3,0.84 f0", "talk 4.8 f20", "haggle_sell 9 f0"],
+	],
+	"wayang": [   # behind the screen: the dalang with his puppets (x 1.5), the drummer beside the gongs (x 2.3)
+		["dalang 12 1.5,0.66 f0", "dalang 12 1.36,0.66 f0", "dalang 12 1.62,0.66 f0"],
+		["rebana_sit 9.6 2.3,0.52 f-30", "rebana_sit 6.4 2.3,0.52 f-30", "clap 2.7 2.3,0.52 f-30"],
+	],
+	"ikan_bakar": [   # the grill at the shore end (z 0.62): the fan, the fish turned, a plate carried out
+		["fan_fire 9 1.0,0.42 f0", "serve 6 f0", "chop_food 8 0.62,0.42 f0", "wipe_brow 3.6", "fan_fire 6 1.3,0.42 f0", "wave 3.2 f10"],
+	],
+	"semaian": [   # the seed beds: what the foresters do while every clearing is planted
+		["water_plants 10.4 0.45,1.31 f20", "plant 8 0.95,1.31 f160", "wipe_brow 3.6", "plant 8 1.3,1.33 f20", "idle 3"],
+		["plant 8 0.5,0.92 f170", "water_plants 5.2 0.9,0.92 f170", "look_up 5 f45", "pick 8 1.45,1.1 f80"],
+		["pick 8 1.45,1.3 f80", "talk 3.6 f50", "water_plants 10.4 1.1,1.76 f170", "wipe_brow 3.6"],
+		["sweep 9 1.0,1.78 f60", "plant 8 0.6,1.76 f170", "drink 4.2 f40"],
 	],
 	"jeti": [
 		["net_cast 19.2 1.0,2.66,0.26 f0", "idle 3", "net_cast 9.6", "squat 5 1.05,2.35,0.26 f60", "wipe_brow 3.6"],
@@ -183,7 +206,10 @@ const WORK := {
 		["sweep 9.6 1.35,3.0 f60", "wash 16 1.5,3.02 f30", "wipe_brow 3.6"],
 	],
 	"sekolah": [
-		["teach 18 0.4,1.44,0.33 f90 prop=none", "talk 4.8 f70", "clap 2.7 f80", "point 6 f90", "listen 6.4 f80"],
+		# the lesson only while children sit before the teacher (need=@pupil); alone, the teacher reads, looks out for them and sweeps
+		["teach 18 0.4,1.44,0.33 f90 prop=none need=@pupil", "talk 4.8 f70 need=@pupil", "teach_count 7.5 f90 need=@pupil", "clap 2.7 f80 need=@pupil", "point 6 f90 need=@pupil",
+			"teach_check 7 0.62,1.52,0.33 f80 need=@pupil", "listen 6.4 f80 need=@pupil",
+			"study 14 0.4,1.44,0.33 f90 need=!@pupil", "look_up 4 f60 need=!@pupil", "sweep 8 0.95,2.65 f60 need=!@pupil", "yawn_stretch 5 f45 need=!@pupil"],
 		["study 16 1.0,2.72 f45", "sweep 8 0.95,2.65 f60", "wave 3.2 f45"],
 		["sweep 9.6 1.36,2.56,0.02 f50", "study 16 1.3,2.7 f40", "yawn_stretch 6 f45"],
 	],
@@ -390,7 +416,7 @@ static func chore(which: Array, n: int) -> Beat:
 
 ## Which part of the year a field is in.
 static func season(prog: float) -> String:
-	return "young" if prog < 0.3 else ("grow" if prog < 0.7 else "ripe")
+	return "young" if prog < 0.3 else ("grow" if prog < 0.8 else "ripe")
 
 ## What each community's musicians bring to the square of an evening.
 const TUNE := {"melayu": "rebana_sit", "cina": "erhu", "india": "flute", "kadazan": "gong_beat", "iban": "sape"}

@@ -195,7 +195,7 @@ static func run(m: Node, kind: String) -> void:
 		g.agents.fall_ill()
 	match kind:
 		"raid":
-			g.agents.spawn_raid(5)
+			g.agents.spawn_raid(6, m.arg("who"))   # --who=portugis|belanda|inggeris|lanun
 			g.alert.emit(true)
 		"tiger":
 			g.agents.spawn_tiger()
@@ -250,6 +250,49 @@ static func _shore_demo(g: Game, kind: String, lv: int) -> void:
 static func open(m: Node, what: String) -> void:
 	var ui: UI = m.ui
 	var g: Game = m.game
+	if what == "market":
+		ui.open_market()
+		return
+	if what == "build":
+		ui.open_build()
+		return
+	if what == "stores":   # the stores; --pick=padi: with the tip of that kind of goods (--taps=2: tapped twice)
+		ui.open_stores()
+		if ui.store_taps.has(m.arg("pick")):
+			for k in maxi(1, int(m.arg("taps", "1"))):
+				(ui.store_taps[m.arg("pick")] as Callable).call()
+		return
+	if what == "clear":   # the clear-land tool at the edge of the glade, with a patch of jungle marked already
+		var ist := g.find("istana")
+		var c := Vector2(ist.i + 9.0, ist.j + 6.0)
+		var cand: Array = []
+		for j in range(ist.j - 6, ist.j + 18):
+			for i in range(ist.i, ist.i + 20):
+				if g.terrain.can_open(i, j):
+					cand.append(Vector2i(i, j))
+		cand.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return Vector2(p).distance_squared_to(c) < Vector2(q).distance_squared_to(c))
+		for t: Vector2i in cand.slice(0, 26):
+			g.mark_land(t)
+		for t: Vector2i in cand.slice(0, 9):
+			g.open_land(t)
+		ui.start_place("tebang")
+		if cand.size() > 30:
+			ui.place_tap(m.rig.cam.unproject_position(Vector3(cand[30].x + 0.5, 0, cand[30].y + 0.5)))
+		return
+	if what.begins_with("planner"):   # "planner", or "planner:grid" with that plan drawn on the land
+		ui.open_planner()
+		for pl: Dictionary in ui.plan_list:
+			if pl["id"] == what.get_slice(":", 1):
+				ui.plan_sel = pl["id"]
+				ui._plan_preview(pl["tiles"])
+				ui.open_planner(true)
+		return
+	if what == "studies":
+		g.studies["almanac"] = 1.0
+		g.studies["physic"] = 0.4
+		g.study_now = "physic"
+		ui.open_studies()
+		return
 	if what.begins_with("info:"):   # a building's own sheet; "info:<id>:tap" then taps its first worker's face
 		var ib: Game.Bld = g.find(what.get_slice(":", 1))
 		ui.open_info(ib)
@@ -266,6 +309,29 @@ static func open(m: Node, what: String) -> void:
 				print("FOLLOW mode=%s view=%s worker=%s lift=%.2f state=%s anim=%s" % [m.walk.mode, str(Vector2(m.rig.target.x, m.rig.target.z)), str(u.pos), u.lift, u.state, u.anim])
 	elif what.begins_with("place:"):
 		ui.start_place(what.substr(6))
+	elif what.begins_with("cabaran"):   # the short runs: "cabaran" the cards, "cabaran:won" some medals first; in a run "cabaran:brief", ":tasks", ":end", ":late"
+		var how := what.get_slice(":", 1)
+		if how == "won" or how == "trophies":
+			Piala.medals = {"pelabuhan": 3, "gunung": 1, "pulau": 2}
+			Piala.best = {"pelabuhan": 1012.0, "gunung": 1840.0, "pulau": 1490.0}
+		if how == "trophies":
+			ui.build_cat = "decor"
+			ui.build_grp = "trophy"
+			ui.open_build()
+		elif g.run == null:
+			ui.rui.show_picker(ui.show_title)
+		elif how == "brief":
+			g.run.briefed = false
+			ui.show_brief()
+		elif how == "tasks":
+			ui.quest_open = true
+			ui._dirty = true
+		elif how == "end" or how == "late":
+			if how == "end":
+				g.quest = g.run.tasks.size()
+			else:
+				g.run.t = float(Cabaran.times(g.run.id)[2])
+			g._step(0.1)
 	else:
 		match what:
 			"build": ui.open_build()
@@ -578,6 +644,8 @@ static func open(m: Node, what: String) -> void:
 					g.sky.raining = true
 					g.sky.rain_left = 600.0
 					g.haz.strike(roof)
+					if m.arg("bars") != "":   # --bars=1: with the film bars the camera brings along in play
+						ui.letterbox(60.0)
 					if m.arg("out") != "":   # --out=1: straight to the scorched roof
 						g.haz.fires[0].left = 0.5
 						g.res["kayu"] = 0.0
@@ -1070,7 +1138,7 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	var avail := maxi(0, g.pop - g.troops)
 	var give := {}
 	var est := {"sawah": 15.0, "pemburu": 11.0, "jeti": 11.0, "kandang": 10.0}   # food a day-and-night per worker
-	var need := g.pop * D.EAT * 1.35 + 3.0
+	var need := g.pop * D.EAT * g.rule("eat") * 1.35 + 3.0
 	if g.food() > g.cap * 2.2:
 		need *= 0.5   # the stores are nearly full
 	var got := 0.0
@@ -1300,6 +1368,27 @@ static func try_build(g: Game, id: String, near := Vector2(-1, -1)) -> bool:
 	g.place(id, s.x, s.y)
 	return true
 
+static var mark_t := 0.0
+## Marks the n tiles of jungle nearest the palace for clearing, as a player short of room would.
+static func more_land(g: Game, n: int) -> void:
+	var ist := g.find("istana")
+	var c := Vector2(ist.i + 2.0, ist.j + 3.0)
+	var cand: Array = []
+	var camps: Array = []
+	for b in g.blds:
+		if D.B[b.id].get("fell", false):
+			camps.append(Vector2(b.i + 1.0, b.j + 1.0))
+	for j in Terrain.N:
+		for i in Terrain.N:
+			if not g.terrain.can_open(i, j) or g.marked.has(Vector2i(i, j)):
+				continue
+			for at: Vector2 in camps:   # where the woodcutters are at hand
+				if at.distance_to(Vector2(i + 0.5, j + 0.5)) < D.CHOP_RANGE:
+					cand.append(Vector2i(i, j))
+					break
+	cand.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return Vector2(p.x + 0.5, p.y + 0.5).distance_squared_to(c) < Vector2(q.x + 0.5, q.y + 0.5).distance_squared_to(c))
+	for t: Vector2i in cand.slice(0, n):
+		g.mark_land(t)
 static var _boat_day := -1
 
 static func bot(m: Node, dt: float) -> void:
@@ -1342,14 +1431,19 @@ static func bot(m: Node, dt: float) -> void:
 			if b.slots > 0:
 				sites.append("%s a%d p%.2f s%d" % [b.id, b.active, b.prog, int(g.stock_of(b))])
 		print("%4d t=%.2f | %s | %s" % [int(bot_t), g.sky.t, " ".join(parts), ", ".join(sites)])
+	if Terrain.wild_on and bot_t - mark_t > 30.0 and g.count("balak") > 0 and g.marked.size() < 8:
+		mark_t = bot_t
+		more_land(g, 14)   # a player in the jungle keeps a little land being cleared ahead of the building
 	var q := g.quest_id()
-	var kind: String = (D.QUESTS[g.quest] as Array)[1] if q != "" else ""
-	var argq = (D.QUESTS[g.quest] as Array)[2] if q != "" else ""
+	var kind: String = (g.tasks()[g.quest] as Array)[1] if q != "" else ""
+	var argq = (g.tasks()[g.quest] as Array)[2] if q != "" else ""
 	bot_goal = argq if kind == "build" else ""
 	if bot_t - plan_t > 20.0:
 		plan_t = bot_t
 		plan(g)
 	if g.quest != bot_q:
+		if g.run != null and g.quest > 0:   # a short run pays its tasks by itself: note when each was passed
+			print("%5ds  day %d  task %d/%d %s  pop %d  emas %d" % [int(g.run.t), g.day, g.quest, g.tasks().size(), str((g.tasks()[g.quest - 1] as Array).slice(1, 4)), g.pop, int(g.res["emas"])])
 		bot_q = g.quest
 		bot_since = bot_t
 	elif bot_t - bot_since > 300.0 and int(bot_t) % 300 < 2 and q != "":
@@ -1422,7 +1516,7 @@ static func bot(m: Node, dt: float) -> void:
 				return false
 		return true
 	# deploy the villagers
-	var hungry_soon := g.food_net() < g.pop * D.EAT * 0.25 + 2.0   # less than a quarter to spare
+	var hungry_soon := g.food_net() < g.pop * D.EAT * g.rule("eat") * 0.25 + 2.0   # less than a quarter to spare
 	plan_jobs(g, goal)
 	# boats: in a land of many rivers, a pair of landings to the next piece of land whenever there are logs to spare
 	if Terrain.boats() and g.day != _boat_day and float(g.res["kayu"]) > 140.0 and g.works.pending("pangkalan") == 0:
@@ -1510,7 +1604,11 @@ static func bot(m: Node, dt: float) -> void:
 			for id: String in ["warung", "lihing", "tukang", "kedai", "sinseh"]:
 				if D.B[id]["comm"] != g.founder() and try_build(g, id):
 					break
-		"comm":   # newcomers need somewhere to live
+		"comm":   # a community comes once something of its own stands; and newcomers need somewhere to live
+			if g.welcome().size() < int(g.quest_def()[3]):
+				for id: String in ["warung", "lihing", "tukang", "rumah_panjang", "kedai", "sinseh"]:
+					if not (str(D.B[id].get("comm", "")) in g.welcome()) and try_build(g, id):
+						break
 			if g.pop >= g.pop_cap - 1 and not try_build(g, "rumah") and not try_build(g, "rumah_panjang"):
 				for b in g.blds:
 					if D.B[b.id].has("pop") and g.upgrade_reason(b) == "":
@@ -1608,6 +1706,9 @@ static func _story(g: Game) -> void:
 	st.done["pop25"] = g.day
 	for id in Cards.ids("legend"):
 		st.find(id, "")
+	if g.fest != null:   # a few of the tales of the kampung, as if they had been seen
+		for e: Array in [["durian", 5, 2], ["wayang", 8, 3], ["pikat", 11, 1], ["lakon", 12, 4], ["silat", 14, 1]]:
+			g.fest.threads.seen[e[0]] = [maxi(1, g.day - 20 + int(e[1])), e[2]]
 	st.fresh = 3
 
 ## The kampung's memory in a line, and its chronicle in full, for the automated run's log.
