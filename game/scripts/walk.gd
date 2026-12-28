@@ -954,6 +954,8 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 					_found(got)
 		"deed":
 			_deed_on(u, dt)
+		"fell", "twigs":   # Clear Land by hand: one round, one tree (Felling)
+			g.felling.led(self, u, dt)
 
 ## Up again, on one's own feet.
 func _rise() -> void:
@@ -1441,6 +1443,8 @@ func _do(what: String) -> void:
 				act = "pet"
 				act_t = 0.0
 				g.hayat.did(u, "pet")
+		"fell", "twigs":
+			g.felling.begin(self, what)
 	_acts_key = "-"
 
 ## Sitting at a tavern, as somebody who drinks; and is there a cup to be had?  # tavern
@@ -1484,13 +1488,16 @@ func _actions() -> void:
 			l.append(["cast", "ikan"])
 		if boat.can_board():
 			l.append(["boat", "boat"])
-	elif act == "work" or act == "deed":
+		var cut := g.felling.offer(self)   # jungle at hand: Clear Land (a child gathers sticks)
+		if cut != "":
+			l.append([cut, "kayu"])
+	elif act == "work" or act == "deed" or act == "fell":
 		l.append(["stop", "up"])
 	elif act == "fish":
 		bite = str(g.finds.line.get("phase", "")) == "bite"
 		l.append(["pull", "ikan"])
 		l.append(["stand", "up"])
-	elif act == "pick":
+	elif act == "pick" or act == "twigs":
 		pass
 	else:
 		if act == "sit" and _seat.size() > 6 and _seat[6] and (_seat[4] as Game.Bld).staffed() and (g.stock_of(_seat[4], "makanan") >= 1.0 or float(g.res["makanan"]) >= 1.0):
@@ -1514,6 +1521,8 @@ func _actions() -> void:
 			b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
 		elif e[0] == "cast" or e[0] == "pull":
 			b.icon = ui.tex_of("fd_kembung", 34, true)
+		elif e[0] == "fell":
+			b.icon = ui.tex_of("tebang1", 34, true)
 		elif e[0] == "boat" or e[0] == "sail" or e[0] == "pole":
 			b.icon = ui.tex_of("perahu~0", 34, true)
 		if e[0] == "place":   # the building's own picture

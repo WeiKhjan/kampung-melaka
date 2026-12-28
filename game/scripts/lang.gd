@@ -719,6 +719,8 @@ const T := {
 	"act_cast": ["钓鱼", "Fish", "Memancing"],
 	"act_pull": ["拉！", "Pull!", "Tarik!"],
 	"act_pick": ["捡起", "Pick up", "Kutip"],
+	"act_fell": ["开荒", "Clear Land", "Buka Tanah"],
+	"act_twigs": ["捡柴", "Gather sticks", "Kutip ranting"],
 	"fd_wait_sea": ["海面上浮标轻轻晃着……等它沉下去", "The float rides the swell… wait for it to dip", "Pelampung terapung di laut… tunggu ia tenggelam"],
 	"fd_wait_river": ["浮标顺着河水漂……等它沉下去", "The float drifts on the river… wait for it to dip", "Pelampung hanyut di sungai… tunggu ia tenggelam"],
 	"fd_wait_pond": ["池水很静……等浮标沉下去", "The pond is still… wait for the float to dip", "Kolam tenang… tunggu pelampung tenggelam"],

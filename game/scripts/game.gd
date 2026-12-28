@@ -106,6 +106,7 @@ var _walk_mul: float = Cabaran.RULES["walk"]
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
+var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
 var next_uid := 1
 var pop := 4
 var pop_cap := 0
@@ -232,6 +233,8 @@ func setup(t: Terrain, s: DaySky) -> void:
 	story = Story.new(self)
 	hayat = Hayat.new(self)
 	finds = Finds.new(self)
+	felling = Felling.new(self)
+	add_child(felling)
 	fest = Festival.open(self)  # fest
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
@@ -2995,6 +2998,7 @@ func _load_from(d: Dictionary) -> bool:
 	study_now = str(d.get("study_now", ""))
 	if not D.STUDIES.has(study_now):
 		study_now = ""
+	felling.reset()   # (a tree on its way down belongs to the land as it was)
 	var cl := clearings_load([] if small else d.get("cleared", []), away)
 	_set_cleared(cl)
 	if not small:

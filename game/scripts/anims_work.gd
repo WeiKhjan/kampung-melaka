@@ -34,6 +34,7 @@ static func install() -> void:
 	Anim.register("feed", {"fn": _feed, "len": 3.0, "items": {"l": "feed_bowl", "prop": "hen", "prop2": "bits_grain"}, "face": "happy"})
 	Anim.register("butcher", {"fn": _butcher, "len": 2.6, "items": {"r": "parang"}, "face": "focus"})
 	Anim.register("chop", {"fn": _chop, "len": 1.9, "items": {"r": "axe", "prop2": "bits_chips"}, "face": "focus"})
+	Anim.register("fell", {"fn": _chop, "len": 1.9, "items": {"r": "axe", "prop2": "bits_chips"}, "face": "focus"})   # the same, led blow by blow by Felling (which also times the sounds)
 	Anim.register("split_wood", {"fn": _split, "len": 3.8, "items": {"r": "axe", "prop": "log_stump", "prop2": "half_l"}, "face": "focus"})
 	Anim.register("saw_log", {"fn": _saw, "len": 1.5, "items": {"r": "saw", "prop": "saw_trestle", "prop2": "bits_dust"}, "face": "focus"})
 	Anim.register("net_cast", {"fn": _net_cast, "len": 9.6, "items": {"both": "net_bundle", "prop2": "rope"}, "face": "focus"})
@@ -1276,34 +1277,95 @@ static func _feed(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	_smile(p, 1.0)
 	_fit(p, r)
 
-## Felling a tree that stands at (0, 0, 0.33) (the game's own tree; none is drawn): a wind-up from the hips, a bite low
-## in the trunk, a jerk or two to free the blade. Every fifth stroke is left out to wipe the brow.
+## Felling a tree whose trunk stands the length of the axe ahead: the blade bites at (0.01, 0.2, 0.32). Left to itself it is
+## blow after blow, with a hand across the brow now and then. Led by Felling (the rig's cue: x = which part + how far through
+## it, y = how hard this blow is, z = to which side the tree comes down) it is the whole of a felling: 1 the feet are set,
+## 2 a look up at the crown, 3 a blow (wind-up, swing, the axe bites and sticks, is worked free), 4 the brow is wiped,
+## 6 the trunk creaks: the axe comes away, 7 a step back and a call, 8 the fall is watched, 9 well done, and forward again.
 static func _chop(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var part := 3
 	var q := r.ph
-	var n := int(t / 1.9)
-	var rest := (n + r.seed) % 6 == 5
-	var w := Anim.hill(q, 0.12, 0.28, 0.66, 0.84) if rest else 0.0
-	# Short clearing blows between full swings. Only the backswing varies.
-	var effort := 0.72 + 0.28 * r.rnd(n + 181)
-	var up := 0.0 if rest else Anim.hill(q, 0.02, 0.27 + 0.09 * effort, 0.44, 0.55) * effort
-	var hit := 1.0 if rest else 1.0 - Anim.seg(q, 0.0, 0.14) + Anim.seg(q, 0.45, 0.55)
-	var bite := 0.0 if rest else Anim.bump(q, 0.55, 0.66)
-	var wrench := 0.0 if rest else Anim.bump(q, 0.72, 0.84) + Anim.bump(q, 0.84, 0.98) * 0.7
-	_feet(p, r, 0.026, 0.024, 0.25)
-	p[J.HIPS] = Vector3(0.012 * hit - 0.018 * up, -0.022 - hit * 0.012, 0.004 + hit * 0.012 - wrench * 0.012)
-	p[J.HIPR] = Vector3(0.05 + hit * 0.06, -up * 0.45 + hit * 0.14, 0)
-	p[J.CHEST] = Vector3(0.12 + hit * 0.14 - wrench * 0.1, -up * 0.62 + hit * 0.24, up * 0.1 + bite * 0.05)
-	p[J.HEAD] = Vector3(-0.02 - hit * 0.1, up * 0.85 - hit * 0.22, 0)
+	var effort := 1.0
+	var side := 0.0
+	if r.cue.x >= 1.0:
+		part = int(r.cue.x)
+		q = r.cue.x - part
+		effort = r.cue.y
+		side = r.cue.z
+	else:
+		var n := int(t / 1.9)
+		if (n + r.seed) % 6 == 5:
+			part = 4
+		effort = 0.72 + 0.28 * r.rnd(n + 181)   # short clearing blows between full swings
+	var set_ := Anim.seg(q, 0.1, 0.8) if part == 1 else 1.0          # how far the stance is taken
+	var up := 0.0
+	var hit := 0.0
+	var bite := 0.0
+	var wrench := 0.0
+	var gaze := 0.0     # the head goes back to look up
+	var w := 0.0        # the brow
+	var away := 0.0     # a step back from the trunk
+	var call := 0.0
+	var glad := 0.0
+	match part:
+		2:
+			gaze = Anim.hill(q, 0.05, 0.3, 0.72, 0.96)
+		3:
+			up = Anim.hill(q, 0.03, 0.36, 0.44, 0.54) * minf(effort, 1.0)
+			hit = Anim.seg(q, 0.44, 0.54) - Anim.seg(q, 0.84, 1.0)
+			bite = Anim.bump(q, 0.54, 0.66)
+			wrench = Anim.bump(q, 0.7, 0.8) * 0.7 + Anim.bump(q, 0.78, 0.9)
+		4:
+			w = Anim.hill(q, 0.1, 0.32, 0.66, 0.9)
+		6:
+			gaze = Anim.seg(q, 0.15, 0.7) * 0.8
+		7:
+			away = Anim.seg(q, 0.0, 0.55)
+			gaze = 0.8 - 0.3 * Anim.seg(q, 0.3, 0.8)
+			call = Anim.hill(q, 0.3, 0.5, 0.86, 1.0)
+		8:
+			away = 1.0
+			gaze = 0.5 * (1.0 - Anim.seg(q, 0.1, 0.75))
+			glad = Anim.seg(q, 0.86, 0.98)
+		9:
+			away = 1.0 - Anim.seg(q, 0.45, 0.95)
+			glad = 1.0 - Anim.seg(q, 0.7, 1.0)
+	var rest := maxf(w, maxf(away, Anim.seg(q, 0.2, 0.8) if part == 6 else 0.0))   # the axe hangs from the right hand, its head low
+	var back := away * 0.085
+	var lift := Anim.bump(away, 0.05, 0.5) if part == 7 or part == 9 else 0.0   # the feet of the step, one after the other
+	var lift2 := Anim.bump(away, 0.45, 0.95) if part == 7 or part == 9 else 0.0
+	_feet(p, r, lerpf(0.012, 0.026, set_), lerpf(0.004, 0.024, set_), lerpf(0.1, 0.25, set_))
+	p[J.FOOT_L] += Vector3(0, lift2 * 0.012, -back - (0.012 if part == 8 else 0.0) * away)
+	p[J.FOOT_R] += Vector3(0, lift * 0.012, -back)
+	p[J.HIPS] = Vector3(0.012 * hit - 0.018 * up, (-0.022 - hit * 0.012) * set_ - Anim.bump(q, 0.1, 0.5) * 0.008 * float(part == 1) + (lift + lift2) * 0.004, (0.004 + hit * 0.012 - wrench * 0.012) * set_ - back - gaze * 0.008)
+	p[J.HIPR] = Vector3((0.05 + hit * 0.06) * set_ - gaze * 0.05, -up * 0.45 + hit * 0.14 + side * 0.35 * float(part == 8), 0)
+	p[J.CHEST] = Vector3((0.12 + hit * 0.14 - wrench * 0.1) * set_ * (1.0 - rest * 0.7) - gaze * 0.16, -up * 0.62 + hit * 0.24 + side * 0.3 * float(part == 8), up * 0.1 + bite * 0.05)
+	p[J.HEAD] = Vector3(-0.02 - hit * 0.1 - gaze * 0.5 + glad * 0.06, up * 0.85 - hit * 0.22 + side * 0.5 * float(part == 8), 0)
 	p[J.LEG_R].x = hit * 0.4
 	p[J.LEG_L].x = up * 0.3
-	var at := Vector3(-0.1, 0.245, 0.12).lerp(Vector3(-0.19, 0.345, 0.0), up).lerp(Vector3(-0.055, 0.205, 0.15), hit)
-	at += Vector3(-0.012, 0.012, -0.02) * wrench
+	var ready := Vector3(-0.1, 0.245, 0.12)
+	var at := ready.lerp(Vector3(-0.19, 0.345, 0.0), up).lerp(Vector3(-0.055, 0.205, 0.15), hit)
+	at += Vector3(-0.012, 0.012, -0.02) * wrench + Vector3(0, 0, 0.004) * sin(q * 150.0) * bite   # it quivers in the wood
+	at = Vector3(-0.07, 0.2, 0.09).lerp(at, set_)
 	var turn := _mix(_mix(Vector3(0.6, 0.6, 0.4), Vector3(-0.5, 0.5, 0.75), up), Vector3(-0.08 - wrench * 0.1, 1.5 + bite * 0.06, 1.62), hit)
+	turn = _mix(Vector3(0.9, 0.5, 0.2), turn, set_)
+	if rest > 0.0:   # down at the side, the blade by the foot
+		at = at.lerp(Vector3(-0.13, 0.19, 0.04 - back), rest)
+		turn = _mix(turn, Vector3(2.85, 0.3, 0.1), rest)
 	_two(p, r, at, turn, -0.075, 0.4)
-	_burst(p, J.PROP2_P, Vector3(-0.05, 0.2, 0.3), Vector3(-0.17, 0.02, 0.3), 0.09, 0.0 if rest else (q - 0.55) / 0.36, 0.12)
-	p[J.FACE] = Vector3(0.1 + bite * 0.9, hit * 0.4, -0.4)
+	if rest > 0.0:   # the left hand lets go of the haft
+		var free := _at(p, r, Vector3(0.12, 0.165, 0.03), CHEST)
+		p[J.TGT_L] = p[J.TGT_L].lerp(free, rest)
+	_burst(p, J.PROP2_P, Vector3(0.0, 0.2, 0.3), Vector3(-0.15, 0.03, 0.24), 0.11, (q - 0.54) / 0.4 if part == 3 else 0.0, 0.1 + 0.04 * effort)
+	p[J.FACE] = Vector3(0.1 + bite * 0.9, hit * 0.4, -0.4 + gaze * 0.8)
 	p[J.EXPR].x = 4.0 if bite > 0.1 or wrench > 0.3 else 0.0
 	_brow(p, r, L, t, w)
+	if call > 0.0:   # a hand beside the mouth: it is coming down!
+		_go(p, r, L, Vector3(0.05, 0.375, 0.165), HEAD, call, 0.55)
+		if call > 0.4:
+			p[J.EXPR].x = 5.0
+			p[J.FACE] = Vector3(0.1, 0.8, 0.6)
+	_smile(p, glad)
 	_fit(p, r)
 
 ## Splitting firewood on a stump at (0, 0, 0.27): lift, drop, the billet springs apart; a fresh one is set on the block.

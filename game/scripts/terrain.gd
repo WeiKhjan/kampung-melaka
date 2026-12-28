@@ -2960,7 +2960,7 @@ func _index_plants() -> void:
 				_bars[key] = []
 			(_bars[key] as Array).append([Vector2(c.x, c.z), float(g[1]) * k, e])
 			if kind in TIMBER and xf.origin.y < 0.6:
-				_timber[key] = [Vector2(c.x, c.z), float(g[2]) * k, g[3], xf]
+				_timber[key] = [Vector2(c.x, c.z), float(g[2]) * k, g[3], xf, e]   # (e: the tree itself, for Felling)
 		look.set_canopy(key, _canopy_height(key))
 
 ## How a plant stands in the way of a body: [its middle, its reach from there, the reach at the height of the axe].
