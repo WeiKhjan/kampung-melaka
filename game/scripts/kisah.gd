@@ -27,7 +27,7 @@ const POP := [4, 6, 8, 10, 12, 14]   # villagers the kampung should have for eac
 const PATIENCE := 6                  # ...or so many days since the last one: it comes all the same
 const FIRST_DAY := 2
 const GAP := 2                       # days from one chapter to the next
-const OWE_DAYS := 2                  # a scene that found no free hour is let go after this (never the last evening)
+const OWE_DAYS := 1                  # an answer that found no free hour for so many days takes its hours first, as the last evening does
 const WINDOWS := [[0.1, 0.2], [0.3, 0.42], [0.505, 0.6]]   # the hours a chapter that waits is staged in, each day
 const EVENING := [0.5, 0.62]
 const KEY := "kisah"
@@ -77,10 +77,10 @@ const CH := [
 			"{a} dan {b} berjiran selang sepagar, dan sudah tidak bertegur sapa sejak musim kemarau. Pokok nangka itu tumbuh di sebelah {a}; buahnya yang paling elok tergantung di sebelah {b}. Seorang tak mahu memetik, seorang lagi tak mahu membiarkan. Hari ini buah itu gugur sendiri, betul-betul di atas sempadan, dan kini dua orang sedang menyapu halaman bersungguh-sungguh tanpa menoleh ke arahnya."],
 		"ask": ["这个菠萝蜜怎么办？", "What is to be done with the jackfruit?", "Hendak diapakan nangka itu?"],
 		"ways": [
-			[["煮成一锅，两家一起吃", "Cook it in one pot, for both houses", "Masak sebelanga, untuk dua rumah"],
-				["菠萝蜜下了锅，用椰浆煮。到了傍晚，两家飘着同一种饭香。{a}隔着院子递过去一碗。{b}把碗洗干净送回来，里面装着糕点。两个人还是一句话没说，不过碗已经替他们说了。",
-				"The fruit goes into one pot, with coconut milk. By evening both houses smell of the same supper. {a} sends a bowl over the fence. {b} sends it back, washed, with sweets in it. They still have not said a word, but the bowls have.",
-				"Nangka itu masuk ke dalam satu belanga, dimasak lemak. Menjelang petang, dua rumah berbau lauk yang sama. {a} menghulurkan semangkuk melepasi pagar. {b} memulangkan mangkuk itu, sudah dibasuh, berisi kuih. Sepatah kata pun belum terucap, tetapi mangkuk itu sudah berkata-kata."]],
+			[["铺一张席，两家一起剥", "Open it on one mat, for both houses", "Belah di atas satu tikar, untuk dua rumah"],
+				["一张草席铺在篱笆边上，菠萝蜜在席子中间剖开。{a}坐一头，{b}坐另一头，各剥各的，金黄的果肉在叶子上堆成两座小山。两个人还是一句话没说。可是满手都粘糊糊的，谁还板得起脸呢。",
+				"A mat is spread right on the line and the fruit is opened in the middle of it. {a} sits at one end, {b} at the other, each pulling out the golden pieces and piling them on a leaf. They still have not said a word. But it is hard to stay cross with sticky fingers.",
+				"Sehelai tikar dibentang betul-betul di atas sempadan, dan nangka itu dibelah di tengah-tengahnya. {a} duduk di satu hujung, {b} di hujung yang lain, masing-masing mengopek ulas yang kuning keemasan dan melonggokkannya di atas daun. Sepatah kata pun belum terucap. Tetapi dengan jari yang melekit-lekit, payah juga hendak terus bermasam muka."]],
 			[["请{e}来说句话", "Let {e} have a word with them", "Minta {e} menegur mereka"],
 				["{e}看看菠萝蜜，又看看这两个人。「我小时候，」{e:ta}说，「家里也这样吵过一回。谁赢了我忘了，只记得那天大家都饿着。」{a}先笑了出来。{b}说自己那是咳嗽。",
 				"{e} looks at the fruit, then at the two of them. “When I was small,” {e:he} says, “we had a quarrel just like this. I forget who won. I remember we were all hungry.” {a} laughs first. {b} says it was a cough.",
@@ -127,9 +127,9 @@ const CH := [
 				"One lamp is lit, then another, until the whole bank glows and the water doubles it.",
 				"Sebuah pelita dinyalakan, kemudian sebuah lagi, hingga seluruh tebing bercahaya dan air menggandakannya."]],
 			[["先一起吃饭，再下水", "Supper together first, then the launch", "Makan bersama dahulu"],
-				["草席一张接一张铺开，家家端来一道菜：谁也不会饿着肚子去河边。",
-				"The mats are laid end to end and every house brings a dish: nobody goes down to the water hungry.",
-				"Tikar dibentang sambung-menyambung dan setiap rumah membawa sejenis lauk: tiada siapa turun ke air dengan perut kosong."]]]},
+				["草席一张接一张铺开，各家带着自己的饭菜来，坐在一起吃：谁也不会饿着肚子去河边。",
+				"The mats are laid end to end and every house brings its own supper to eat side by side: nobody goes down to the water hungry.",
+				"Tikar dibentang sambung-menyambung dan setiap rumah membawa bekal sendiri untuk dimakan bersebelahan: tiada siapa turun ke air dengan perut kosong."]]]},
 ]
 
 ## The last page: one line for each of the first four choices, as it was seen that evening. {n} is the boat.
@@ -138,11 +138,15 @@ const LAST := [
 		["{n}又宽又稳地滑进水里，想上船的孩子都坐得下。孩子们全都想上船。", "Into the water went {n}, broad and steady, with room for every child who asked. They all asked.", "{n} meluncur ke air, lebar dan tenang, muat untuk semua budak yang mahu naik. Semuanya mahu naik."]],
 	[["{k}站在船头数灯，就像数帆一样。", "{k} stood in the bow and counted the lamps as if they were sails.", "{k} berdiri di haluan mengira pelita, seperti mengira layar."],
 		["{k}坐在{e}身边，给更小的孩子讲船头画着眼睛的船。", "{k} sat by {e} and told the smaller ones about ships with eyes.", "{k} duduk di sisi {e}, bercerita kepada budak yang lebih kecil tentang kapal yang bermata."]],
-	[["{a}和{b}同坐一张席，同吃一个碗，吃到最后，总算说上了几句话。", "{a} and {b} shared one mat and one bowl and, by the end of it, a few words.", "{a} dan {b} duduk setikar dan makan semangkuk, dan pada penghujungnya, bertukar sepatah dua kata."],
+	[["{a}和{b}同坐一张席，中间又是一个菠萝蜜，剥到最后，总算说上了几句话。", "{a} and {b} shared one mat with a jackfruit between them again and, by the end of it, a few words.", "{a} dan {b} duduk setikar, sebiji nangka sekali lagi di tengah-tengah, dan pada penghujungnya, bertukar sepatah dua kata."],
 		["{a}和{b}肩并肩拉着绳子，什么事都意见不合，松手的时候却分秒不差。", "{a} and {b} stood shoulder to shoulder on the rope, disagreeing about everything, and let go at the same moment.", "{a} dan {b} menarik tali bahu-membahu, berselisih tentang segala-galanya, tetapi melepaskan tali serentak."]],
 	[["{e}把歌唱到了底，连老水手的那一段也唱了，全甘榜当场就学会了。", "{e} sang the song to its end, the old sailor's verse and all, and the kampung learnt it on the spot.", "{e} menyanyikan lagu itu sampai habis, termasuk rangkap kelasi tua itu, dan seluruh kampung menghafalnya di situ juga."],
 		["{e}和{b}把歌唱到了底，各唱各的词，听起来却是同一首歌。", "{e} and {b} sang the song to its end, each in their own words, and it came out one song.", "{e} dan {b} menyanyikan lagu itu sampai habis, masing-masing dengan seni kata sendiri, namun yang terdengar hanya satu lagu."]],
 ]
+## (where there is no water by her: the first line of the evening)
+const LAST_DRY := [
+	["{n}瘦得像一条针鱼，稳稳地架在滚木上，灯火里看着已经像在水上了。母鸡也没来。", "There stood {n} on her rollers, lean as a needlefish, looking afloat already in the lamplight. No hen came near.", "{n} tegak di atas galangnya, selangsing ikan todak, dan dalam cahaya pelita kelihatan seperti sudah terapung. Ayam pun tidak datang."],
+	["{n}又宽又稳地架在滚木上，想上船的孩子都坐得下。孩子们全都想上船。", "There stood {n} on her rollers, broad and steady, with room for every child who asked. They all asked.", "{n} tegak di atas galangnya, lebar dan tenang, muat untuk semua budak yang mahu naik. Semuanya mahu naik."]]
 const LAST_END := ["后来灯油烧尽了，大家各自回家。第二天早上，船还在那里。甘榜也在。", "Then the lamps burned low and everybody went home. In the morning the boat was still there. So was the kampung.", "Kemudian pelita pun malap dan semua orang pulang. Pagi esoknya perahu itu masih di situ. Kampung pun begitu."]
 const LAST_GONE := ["有一盏灯是为{x}留着的。", "One lamp was left burning for {x}.", "Sebuah pelita dibiarkan menyala untuk {x}."]
 
@@ -188,6 +192,7 @@ var shown := false          # the open chapter has been staged once (and pointed
 var read := true            # the page that waits has been opened
 var end_day := -1
 var forced := ""            # --kisah=<chapter 1-6>[+]: that chapter is open from the first moment (+: its second scene)
+var played := 0             # how many answers have been seen happening (review)
 var told := 0               # how often a chapter has been pointed out (review)
 var _boat: MeshInstance3D
 var _boat_key := ""
@@ -385,7 +390,7 @@ func last_page() -> String:
 	var parts := PackedStringArray([after(N - 1)])
 	var mid := PackedStringArray()
 	for k in 4:
-		var s := fill(tx(LAST[k][int(picks[k])]), who)
+		var s := fill(tx(LAST[k][int(picks[k])] if k > 0 or _afloat() else LAST_DRY[int(picks[0])]), who)
 		mid.append(s.substr(0, 1).to_upper() + s.substr(1))
 	parts.append(" ".join(mid) if L.lang != 0 else "".join(mid))
 	var gone := {}
@@ -562,7 +567,7 @@ func _can_open() -> bool:
 ## takes its hours first. Everything else of ours waits until the others have theirs (plan_day).
 func plan_evening() -> void:
 	_early = false
-	if owe == N - 1 and forced == "":
+	if owe >= 0 and (owe == N - 1 or g.day - owe_day >= OWE_DAYS) and forced == "":
 		plan()
 		for p: Array in _fest()._plan:
 			if str(p[3]) == KEY:
@@ -585,8 +590,6 @@ func plan() -> void:
 		return
 	if ph == "end":
 		return
-	if owe >= 0 and owe < N - 1 and g.day - owe_day >= OWE_DAYS:
-		owe = -1
 	if _can_open():
 		ph = "open"
 		day = g.day
@@ -601,9 +604,9 @@ func plan() -> void:
 	if owe >= 0:
 		var c := owe
 		for w: Array in _after_hours(c, h):   # (the first of them in which its people are free)
-			# (the last evening does not wait for an empty one: a small thing elsewhere may go on beside it, but not a
-			# wedding, nor the eve of a great feast)
-			if th.open_hours(w) or (c == N - 1 and not f.tomorrow.get("major", false) and str(f.events.now.get("kind", "")) != "wedding"):
+			# (what was chosen is always seen: the last evening, and an answer that has waited a day, do not wait for
+			# an empty hour: a small thing elsewhere may go on beside them, but not a wedding, nor the eve of a great feast)
+			if th.open_hours(w) or ((c == N - 1 or g.day - owe_day >= OWE_DAYS) and not f.tomorrow.get("major", false) and str(f.events.now.get("kind", "")) != "wedding"):
 				f._plan.append([w[0], w[1], func() -> Festival.Act: return _begin(c, true), KEY, null, false])
 	elif ph == "open":
 		var c := ch
@@ -653,6 +656,7 @@ func _begin(c: int, second: bool) -> Festival.Act:
 	var where := func() -> Vector3: return a.where() if f.acts.has(a) and a.where() != Vector3.ZERO else Vector3.INF
 	if second:
 		owe = -1
+		played += 1
 		if c == N - 1:
 			_finish(where)
 	elif not shown:
@@ -694,7 +698,7 @@ func _finish(where: Callable) -> void:
 	read = false
 	_slide = 0.0
 	_go_t = -1.0
-	g.story.note("kisah_end", ["y:n"])
+	g.story.note("kisah_end" if _afloat() else "kisah_end_dry", ["y:n"])
 	g.spot.emit(ui("evening"), 2, where)
 	_camera(where)
 	g.changed.emit()
@@ -760,6 +764,8 @@ func _force() -> void:
 		forced = ""
 		jump(c, 1 if keep.contains("b") else 0, second)
 		forced = keep
+		if keep.contains("n"):
+			dock = []
 		_unplan()
 	_boat_refresh()
 	_fest()._plan.append([-0.03, 0.97, func() -> Festival.Act: return _begin(c, second), "main", null, false])   # ("main": --look=1 follows it)
@@ -801,6 +807,13 @@ static func mesh(id: String) -> ArrayMesh:
 			"nangka":
 				b.sph(0.075, 0, 0.07, 0, MB.C("9aa24a"), MB.COL, Vector3(1.0, 0.95, 1.65), 9, 6, 0.012, 3)
 				b.cyl(0.008, 0.01, 0.05, 0, 0.08, 0.13, MB.C("5a4a2a"), MB.WOOD, 5, Vector3(1.2, 0, 0))
+			"open":   # the jackfruit opened, its golden pieces heaped on two leaves
+				b.sph(0.075, 0, 0.045, 0, MB.C("9aa24a"), MB.COL, Vector3(1.0, 0.6, 1.65), 9, 6, 0.012, 3)
+				b.cyl(0.05, 0.06, 0.012, 0, 0.078, 0, MB.C("e8b93a"), MB.COL, 9, Vector3.ZERO, 0.1)
+				for s: float in [-1.0, 1.0]:
+					b.cyl(0.085, 0.085, 0.006, s * 0.24, 0.0, 0.02, MB.C("4f8a3a"), MB.COL, 8)
+					for k in 5:
+						b.sph(0.022, s * 0.24 + 0.035 * cos(k * 1.3), 0.02 + 0.012 * (k % 2), 0.02 + 0.035 * sin(k * 1.3), MB.C("f0c040"), MB.COL, Vector3(1.0, 0.8, 1.3), 6, 4)
 			"pot":
 				b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.1, 0.04), Vector2(0.105, 0.09), Vector2(0.08, 0.12), Vector2(0.09, 0.135)]), 0, 0, 0, MB.C("8a4f32"), MB.GLAZE, 10)
 				b.cyl(0.078, 0.078, 0.004, 0, 0.118, 0, MB.C("e8d38a"), MB.COL, 10)
@@ -839,11 +852,15 @@ func _dock_ok() -> bool:
 		if (f.free_at(p) and not g.occ.has(Vector2i(p.floor()))) or _dock_day == g.day:
 			return true
 	_dock_day = g.day   # (looked for once a day at most)
-	var sh := _bank_place()
-	if sh.is_empty():
+	var sh: Array = [] if forced.contains("n") else _bank_place()   # (--kisah=<n>n: as on a map with no bank for her)
+	if sh.is_empty() and not forced.contains("n"):
 		sh = f.bank(f._heart())
 	if sh.is_empty():
-		return false
+		# no bank to stand her on: she is built on open ground in the kampung, and waits there on her rollers for the
+		# day she is carried down to the water (the story is told all the same)
+		var v := f.threads._field(3, 3, f._heart(), "kisah_dock", 9.0)
+		dock = [v.o.x + 1.5, v.o.y + 1.2, 0.0, -1.0]
+		return true
 	var d := (sh[1] as Vector2).normalized()
 	dock = [(sh[0] as Vector2).x, (sh[0] as Vector2).y, d.x, d.y]
 	return true
@@ -1061,13 +1078,13 @@ func _s2(second: bool) -> Festival.Act:
 		_put(l, "b", 0.8, 0.1, [3.0, 0.6], "sweep", {"next": [["sweep", 7.0], ["sweep", 6.0], ["wipe_brow", 3.0]]})
 		_put(l, "kid", 0.15, -0.75, [0.0, 0.0], "point", {"next": [["point", 3.0], ["watch", 5.0], ["laugh", 2.5], ["watch", 4.0]]})
 		_thing(things, mesh("nangka"), 0.0, 0.0, 0.5)
-	elif int(picks[2]) == 0:   # one pot, one mat
+	elif int(picks[2]) == 0:   # the fruit opened on one mat
 		_put(l, "a", -0.55, 0.0, [0.0, 0.0], "eat", {"seat": "floor", "next": [["eat", 6.0], ["serve", 3.0], ["eat", 5.0], ["listen", 4.0]]})
 		_put(l, "b", 0.55, 0.0, [0.0, 0.0], "eat", {"seat": "side", "next": [["eat", 5.0], ["eat", 6.0], ["laugh", 2.5], ["eat", 4.0]]})
 		_put(l, "kid", 0.05, -0.62, [0.0, 0.0], "eat", {"seat": "floor", "next": [["eat", 6.0], ["laugh", 3.0], ["clap", 2.0]]})
 		_put(l, "e", -0.9, -0.95, [0.0, 0.0], "watch", {"next": [["watch", 7.0], ["laugh", 3.0], ["clap", 3.0]]})
 		_thing(things, ModelsTale.mesh("tikar:1.5:1.1"), 0.0, 0.0)
-		_thing(things, mesh("pot"), 0.0, 0.0, 0.0, 0.012)
+		_thing(things, mesh("open"), 0.0, 0.0, RIGHT, 0.012)
 	else:   # the elder has a word
 		_put(l, "e", 0.0, -0.6, [0.0, 0.4], "talk", {"seat": "stool", "next": [["talk", 6.0], ["point", 3.0], ["laugh", 3.0], ["talk", 5.0]]})
 		_put(l, "a", -0.65, 0.3, [0.0, -0.6], "listen", {"next": [["listen", 5.0], ["laugh", 3.5], ["talk", 4.0], ["listen", 4.0]]})
@@ -1151,7 +1168,7 @@ func _s5(second: bool) -> Festival.Act:
 		_put(l, "a", -1.5, 1.25, [-1.15, 1.3], "eat", {"seat": "floor", "next": [["eat", 6.0], ["talk", 4.0], ["laugh", 3.0], ["clap", 3.0]]})
 		_put(l, "b", -0.8, 1.35, [-1.15, 1.3], "eat", {"seat": "side", "next": bsing + [["eat", 5.0], ["laugh", 3.0], ["talk", 4.0], ["eat", 5.0]]})
 		_thing(things, ModelsTale.mesh("tikar:1.3:0.9"), -1.15, 1.3)
-		_thing(things, mesh("pot"), -1.15, 1.3, 0.0, 0.012)
+		_thing(things, mesh("open"), -1.15, 1.3, RIGHT, 0.012)
 	else:
 		_put(l, "a", -1.3, 0.62, 0.15, "hook_pull", {"next": [["hook_pull", 5.0], ["talk", 3.0], ["laugh", 3.0], ["cheer", 3.0]]})
 		_put(l, "b", -1.7, 0.64, 0.15, "hook_pull", {"next": bsing + [["hook_pull", 5.0], ["point", 3.0], ["talk", 3.0], ["cheer", 3.0]]})

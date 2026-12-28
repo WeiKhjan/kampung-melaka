@@ -1186,6 +1186,7 @@ const T := {
 	"log_founded": ["我们在%s落脚，建起了甘榜。", "We settled at %s and founded the kampung.", "Kami membuka kampung di %s."],
 	"log_kisah": ["故事 · %s", "The story · %s", "Kisah · %s"],
 	"log_kisah_pass": ["故事 · %s", "The story · %s", "Kisah · %s"],
+	"log_kisah_end_dry": ["故事讲完了：一个傍晚，%s造好了，全甘榜的人都在。", "The story is told: one evening %s stood finished, with the whole kampung there.", "Kisah pun tamat: pada suatu petang %s siap sepenuhnya, disaksikan seluruh kampung."],
 	"log_kisah_end": ["故事讲完了：一个傍晚，%s下了水，全甘榜的人都在。", "The story is told: one evening %s went into the water, with the whole kampung there.", "Kisah pun tamat: pada suatu petang %s turun ke air, disaksikan seluruh kampung."],
 	"log_begin": ["从这一天起，甘榜的事有人记下来了。", "From this day the kampung's story is written down.", "Mulai hari ini, kisah kampung dicatatkan."],
 	"log_era": ["甘榜进入新的阶段：%s。", "A new age for the kampung: %s.", "Zaman baru bagi kampung: %s."],

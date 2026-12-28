@@ -5211,7 +5211,7 @@ static func check_kisah(m: Node) -> void:
 	var longest := 0
 	for lang in 3:
 		L.lang = lang
-		var all: Array = [Kisah.tx(Kisah.LAST_END), Kisah.tx(Kisah.LAST_GONE), Kisah.tx(Kisah.GROWN)]
+		var all: Array = [Kisah.tx(Kisah.LAST_END), Kisah.tx(Kisah.LAST_GONE), Kisah.tx(Kisah.GROWN), Kisah.tx(Kisah.LAST_DRY[0]), Kisah.tx(Kisah.LAST_DRY[1]), L.T["log_kisah_end_dry"][lang] % "x"]
 		for c: Dictionary in Kisah.CH:
 			all.append_array([Kisah.tx(c["t"]), Kisah.tx(c["open"]), Kisah.tx(c["ask"])])
 			longest = maxi(longest, Kisah.tx(c["open"]).length() + Kisah.tx(c["ask"]).length() + maxi(Kisah.tx(c["ways"][0][1]).length(), Kisah.tx(c["ways"][1][1]).length()))
@@ -5251,13 +5251,6 @@ static func check_kisah(m: Node) -> void:
 						if p.u.pid == int(ks.cast[r][0]) and p.u.director == f:
 							l.append(r)
 		return l
-	var why := func() -> void:
-		print("  day %d hour %.2f plan %s" % [g.day, f.hour(), f._plan.map(func(p: Array) -> String: return "%s %.2f-%.2f%s" % [p[3], p[0], p[1], " on" if p[4] != null else ""])])
-		for act: Festival.Act in f.acts:
-			print("  act %s parts %d todo %d" % [act.key, act.parts.size(), (act as FestActs.Scene).todo.size() if act is FestActs.Scene else -1])
-		for r: String in ks.cast:
-			var cu := ks.unit(r)
-			print("  %s: %s" % [r, "gone" if cu == null else "%s state %s ill %.1f director %s led %s" % [a.name_of(cu), cu.state, cu.ill, cu.director, cu.led]])
 	var see := func() -> Array:   # ...in one of today's hours, or on one of the next days (a feast or a wedding has the hours and the people)
 		for k in 8:
 			for h: float in [0.12, 0.32, 0.53]:
@@ -5275,6 +5268,7 @@ static func check_kisah(m: Node) -> void:
 		mo.on = true
 		mo.went = 0
 		var went0 := 0
+		var answers0 := ks.played
 		var day0 := g.day
 		var lines0 := g.story.log.size()
 		var killed := ""
@@ -5292,7 +5286,6 @@ static func check_kisah(m: Node) -> void:
 			var seen: Array = see.call()
 			if seen.is_empty():
 				bad.append("way %d: chapter %d is not seen in the village" % [way, c + 1])
-				why.call()
 			if c == 0:   # the camera goes there, if the player lets it
 				if (not mo._todo.is_empty()) != (way == 0):
 					bad.append("way %d: the camera %s" % [way, "does not go to the scene" if way == 0 else "goes although it is not allowed to"])
@@ -5305,7 +5298,6 @@ static func check_kisah(m: Node) -> void:
 				await frames.call(3)
 				if ks.ph != "open" or ks.ch != 0 or ks.told != 1 or heard.size() != 1 or again.is_empty():
 					bad.append("an ignored chapter does not wait quietly: %s ch %d, pointed out %d times, heard %s" % [ks.ph, ks.ch, ks.told, heard])
-					why.call()
 			if c == 3 and way == 1:   # the save is written and read back while a chapter waits for its answer
 				var txt := g.save_text()
 				var d: Variant = JSON.parse_string(txt)
@@ -5344,6 +5336,7 @@ static func check_kisah(m: Node) -> void:
 				bad.append("way %d: chapter %d has no page with two answers" % [way, c + 1])
 				break
 			var label := ui.kui.ways[way].text
+			var played0 := ks.played
 			ui._press(ui.kui.ways[way])
 			await frames.call(2)
 			if is_instance_valid(ui._card_dim):
@@ -5354,7 +5347,7 @@ static func check_kisah(m: Node) -> void:
 			var line := g.story.text(g.story.log[-1])
 			if str(g.story.log[-1][1]) != "kisah" or not line.contains(label) or line.contains("…"):
 				bad.append("way %d: chapter %d is not in the chronicle: %s" % [way, c + 1, line])
-			# what was chosen is seen happening: now, or in the next free hours
+			# what was chosen is seen happening: now, or in the next free hours; always before the next chapter comes
 			f._direct()
 			var after: Array = on_stage.call()
 			if ks.owe >= 0:
@@ -5362,9 +5355,9 @@ static func check_kisah(m: Node) -> void:
 				after = on_stage.call()
 			if ks.owe >= 0:
 				after = see.call()
-			if ks.owe >= 0 or after.is_empty():
-				bad.append("way %d: what was chosen in chapter %d is not seen (owed %d, on stage %s)" % [way, c + 1, ks.owe, after])
-			print("KISAH way %d, chapter %d on day %d: %s | on stage first %s, then %s | boat %s" % [way, c + 1, g.day, line, seen, after, ks.boat_key()])
+			if ks.owe >= 0 or after.is_empty() or ks.played != played0 + 1 or (c < Kisah.N - 1 and (ks.ch != c + 1 or ks.ph == "open")):
+				bad.append("way %d: what was chosen in chapter %d is not seen before the next (owed %d, on stage %s, answers played %d, now chapter %d %s)" % [way, c + 1, ks.owe, after, ks.played - played0, ks.ch + 1, ks.ph])
+			print("KISAH way %d, chapter %d on day %d: %s | on stage first %s, then %s | answers played %d | boat %s" % [way, c + 1, g.day, line, seen, after, ks.played, ks.boat_key()])
 			if c == 1 and way == 0:   # the elder dies between two chapters: the next one is told with whoever follows
 				var u := ks.unit("e")
 				if u != null:
@@ -5407,7 +5400,7 @@ static func check_kisah(m: Node) -> void:
 		var endline := g.story.text(g.story.log[-1]) if not g.story.log.is_empty() else ""
 		print("KISAH way %d ends on day %d (%d days, %d lines in the chronicle, camera %d): %s" % [way, ks.end_day, g.day - day0, g.story.log.size() - lines0, went0, endline])
 		print("KISAH last page: %s" % last.replace("\n", " "))
-		if ks.ph != "end" or ks.picks.size() != Kisah.N or ks.end_day != g.day or not ks.boat_key().begins_with("afloat" if ks._afloat() else "named") or str(g.story.log[-1][1]) != "kisah_end":
+		if ks.ph != "end" or ks.picks.size() != Kisah.N or ks.end_day != g.day or not ks.boat_key().begins_with("afloat" if ks._afloat() else "named") or str(g.story.log[-1][1]) != ("kisah_end" if ks._afloat() else "kisah_end_dry"):
 			bad.append("way %d: the story does not end (%s, %d answers, boat %s)" % [way, ks.ph, ks.picks.size(), ks.boat_key()])
 		if last.contains("{") or not last.contains(ks.boat_name()) or not endline.contains(ks.boat_name()) or ks.boat_name() != Kisah.tx(Kisah.BOAT[way]):
 			bad.append("way %d: the last page does not tell the choices" % way)
@@ -5434,6 +5427,8 @@ static func check_kisah(m: Node) -> void:
 		for k in 3:
 			dawn.call()
 			at_hour.call(0.32)
+		if ks.played - answers0 != Kisah.N:
+			bad.append("way %d: %d of the six answers were seen happening" % [way, ks.played - answers0])
 		if ks.ph != "end" or heard.size() != n or not on_stage.call().is_empty() or ks.picks.size() != Kisah.N:
 			bad.append("way %d: the story goes on after its end" % way)
 		if heard.size() != Kisah.N:
