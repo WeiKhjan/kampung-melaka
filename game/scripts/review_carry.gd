@@ -384,6 +384,43 @@ static func carriers(m: Node, b: Game.Bld, n: int, r := "padi", each := 6.0) -> 
 		out.append(u)
 	return out
 
+## --carry=home: a hunter, a fisherman, a farmer, a woodcutter and a gardener in a row across the open ground by the
+## granary, each with what they bring home (for a picture: they walk toward the camera, so away from the store).
+static func homeward(m: Node, b: Game.Bld) -> Array:
+	var g: Game = m.game
+	var a := g.agents
+	var door := g.door(b)
+	var front := (door - Vector2(b.center().x, b.center().z)).normalized()
+	var side := Vector2(-front.y, front.x)
+	var out: Array = []
+	var what := {"pemburu": "daging", "jeti": "ikan", "sawah": "padi", "balak": "kayu", "kebun": "rempah"}
+	for id: String in what:
+		for u: Agents.Unit in a.folk:
+			if u.work == null or u.work.id != id or u.role != "villager" or u.ill > 0.0 or u.director != null or u.led or out.has(u):
+				continue
+			a._leave_place(u)
+			u.node.visible = true
+			u.pos = door - side * (3.4 - 0.66 * out.size()) + front * 0.45   # one behind the other across the open ground, faces to the camera   # one behind the other along the front, in the open
+			u.lift = 0.0
+			u.sl = 0.0
+			u.gr = 0.0
+			u.visit = null
+			u.foe = null
+			u.path = PackedVector2Array()
+			u.pi = 0
+			var r: String = what[id]
+			a._carry(u, u.work, r, float(Cargo.USUAL.get(r, 6.0)), b)
+			if id == "pemburu":   # (the hunter's own way of bringing it)
+				u.state = "bring"
+				u.loot = 3.0
+				u.pack = Cargo.pack("venison", Cargo.way("venison", u.fem, u.serial, true), 2)
+				u.bear = Cargo.bear(u.pack)
+			u.pause = 0.0
+			a.go(u, door - side * 8.0 + front * 0.45)
+			out.append(u)
+			break
+	return out
+
 ## --carry=store,<level>,<carriers>: the granary so, the camera on its hatch, carriers on their way (for pictures).
 static func pose(m: Node, how: String) -> void:
 	var g: Game = m.game
@@ -401,8 +438,32 @@ static func pose(m: Node, how: String) -> void:
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
 	await m.get_tree().create_timer(float(m.arg("after", "0.4"))).timeout   # (the kampung has to be up first)
-	var l := carriers(m, b, int(q[2]) if q.size() > 2 else 1, q[3] if q.size() > 3 else "padi")
+	var l: Array = []
+	if q[0] == "home":
+		l = homeward(m, b)
+		var d := g.door(b)
+		var f := (d - Vector2(b.center().x, b.center().z)).normalized()
+		m.rig.target = Vector3(d.x + f.y * 3.1 + f.x * 0.4, 0.0, d.y - f.x * 3.1 + f.y * 0.4)
+		m.rig.refresh()
+	else:
+		l = carriers(m, b, int(q[2]) if q.size() > 2 else 1, q[3] if q.size() > 3 else "padi")
 	print("carry: %d carriers on their way" % l.size())
+	# --strip=N --from=S --every=S: N pictures of it, by the game's own clock (<shot>_1.png ...)
+	var n := int(m.arg("strip", "0"))
+	if n > 0:
+		var pace := Engine.time_scale
+		await m.get_tree().create_timer(float(m.arg("from", "3.4"))).timeout
+		for k in n:
+			Engine.time_scale = 0.02   # (drawing takes its time on a slow machine: the kampung waits)
+			RenderingServer.render_loop_enabled = true
+			for f in 3:
+				await RenderingServer.frame_post_draw
+			m.get_viewport().get_texture().get_image().save_png(str(m.arg("shot")).replace(".png", "_%d.png" % (k + 1)))
+			RenderingServer.render_loop_enabled = false
+			Engine.time_scale = pace
+			await m.get_tree().create_timer(float(m.arg("every", "0.7"))).timeout
+		print("carry: strip done")
+		m.get_tree().quit()
 
 static func _hatch_run(m: Node, b: Game.Bld, lvl: int, n: int, speed: float, cut := "") -> void:
 	var g: Game = m.game
@@ -440,6 +501,7 @@ static func _hatch_run(m: Node, b: Game.Bld, lvl: int, n: int, speed: float, cut
 	var most := 0.0
 	var nearest := 9.0
 	var cut_at := -1.0
+	var back := -1.0     # after the cut: the doors shut and nobody drawn off their real way any more
 	var swung := 0.0
 	while t < 40.0:
 		var dt := await Review._frame(m)
@@ -471,6 +533,11 @@ static func _hatch_run(m: Node, b: Game.Bld, lvl: int, n: int, speed: float, cut
 						_fail("%s: goods counted with the hatch %d%% open and the carrier %d%% of the way to it" % [what, int(b.ajar * 100.0), int(u.dw * 100.0)])
 					if speed < StoreDoor.MOST and u.pack == "":
 						_fail(what + ": nothing in hand at the hatch")
+		if cut_at >= 0.0 and back < 0.0 and t > cut_at and b.ajar <= 0.0 and b.ajar_t <= 0.0:
+			back = t
+			for u: Agents.Unit in l:
+				if u.dw > 0.0 or u.dv != Vector3.ZERO:
+					back = -1.0
 		for i in at_hatch.size():
 			for j in range(i + 1, at_hatch.size()):
 				nearest = minf(nearest, (at_hatch[i] as Vector2).distance_to(at_hatch[j]))
@@ -497,8 +564,8 @@ static func _hatch_run(m: Node, b: Game.Bld, lvl: int, n: int, speed: float, cut
 	elif cut != "":
 		if cut_at < 0.0:
 			_fail(what + ": nobody came near the hatch")
-		elif shut - cut_at > 3.5:
-			_fail("%s: %.1f s until the hatch was shut and everybody back on their way" % [what, shut - cut_at])
+		elif back < 0.0 or back - cut_at > 3.5:
+			_fail("%s: %.1f s until the doors were shut and everybody back on their way" % [what, back - cut_at])
 	else:
 		if opened < 0.0 or opened >= first:
 			_fail("%s: the hatch opened at %.2f s, the first load went in at %.2f s" % [what, opened, first])
