@@ -55,6 +55,12 @@ const CATALOGUE := {
 	"tiang_matahari": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 888},
 	"taman_batu": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 2463, "glow": 1.0},
 	"pentas_kecil": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 1863, "glow": 1.8},
+	# a shrine, a drum, an altar or a memorial of each community (ModelsShrine)
+	"datuk_kong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 3405, "glow": 1.0},
+	"beduk": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2110},
+	"kuil_kecil": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2459, "glow": 1.0},
+	"sininggazanak": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2073},
+	"pandong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2769},
 	# the trophies of the short runs (Cabaran): look 0 for a bronze medal, 1 for silver, 2 for gold (ModelsTrophyA, ModelsTrophyB)
 	"rumah_api": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4504, "glow": 2.2},
 	"taman_rafflesia": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4610, "glow": 0.8},
@@ -91,6 +97,7 @@ static func build(b: MB, id: String, _lvl := 1, variant := 0) -> void:
 		"laluan": laluan(b, v % 4, mask)
 		"rumah_api", "tugu_helang", "astaka_juara": Callable(ModelsTrophyA, id).call(b, v % 3)
 		"taman_rafflesia", "tugu_harimau", "tempayan_naga": Callable(ModelsTrophyB, id).call(b, v % 3)
+		"datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong": ModelsShrine.build(b, id)
 		_: Callable(ModelsDecor, id).call(b, v % int(CATALOGUE[id]["variants"]))
 	b.reset()
 

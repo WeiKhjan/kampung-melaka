@@ -110,6 +110,11 @@ static func _decor_scene(name: String) -> Array:
 			tiles[Vector2i(1, 4)] = ["gate", v]
 			tiles[Vector2i(4, 1)] = ["gate", v]
 			tiles.erase(Vector2i(2, 1))
+	elif name == "shrines":   # the shrine, drum, altars and memorial of the five communities among houses
+		size = Vector2i(10, 4)
+		tiles = {Vector2i(0, 1): ["datuk_kong", 0], Vector2i(2, 1): ["beduk", 0], Vector2i(4, 1): ["kuil_kecil", 0], Vector2i(6, 1): ["sininggazanak", 0], Vector2i(8, 1): ["pandong", 0]}
+	elif name.begins_with("yard"):   # yard:<level>: the small piece of each community beside a house of every shape
+		size = Vector2i(12, 3)
 	else:
 		var plan := {
 			Vector2i(3, 2): ["rumah", 0], Vector2i(0, 0): ["pokok", 5], Vector2i(1, 1): ["pokok", 1], Vector2i(2, 1): ["pokok", 3], Vector2i(6, 1): ["pokok_hujan", 0],
@@ -141,6 +146,16 @@ static func _decor_scene(name: String) -> Array:
 		mi.mesh = Models.mesh(id, 1, v)
 		mi.position = Vector3(at.x, 0, at.y)
 		root.add_child(mi)
+	if name.begins_with("yard"):
+		for k in 5:
+			var house := MeshInstance3D.new()
+			house.mesh = Models.mesh("rumah", maxi(1, int(name.get_slice(":", 1))), k % 3)
+			house.position = Vector3(k * 2.5, 0, 0)
+			root.add_child(house)
+			var piece := MeshInstance3D.new()
+			piece.mesh = Models.mesh(ModelsShrine.YARDS.keys()[k])
+			piece.position = house.position + Vector3(ModelsShrine.YARD_AT[k % 3].x, 0, ModelsShrine.YARD_AT[k % 3].y)
+			root.add_child(piece)
 	var shift := ((size.x + size.y) * 0.7071 * 0.8 + 2.6) * 0.5 - 2.4   # the sheet frames a single row a little below its middle
 	for n: Node3D in root.get_children():
 		n.position += Vector3(1, 0, 1).normalized() * shift
