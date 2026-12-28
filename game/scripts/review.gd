@@ -4979,6 +4979,14 @@ static func check_yards(m: Node) -> void:
 		var box := mesh.get_aabb()
 		if Sheet.tris(mesh) < 100 or absf(box.position.x) > 0.3 or absf(box.end.x) > 0.3 or absf(box.position.z) > 0.3 or absf(box.end.z) > 0.3 or box.end.y > 0.85 or box.position.y < -0.02:
 			bad.append("the piece of %s is not a small thing on the ground: %d triangles, %s" % [c, Sheet.tris(mesh), str(box)])
+	# every piece beside every shape of house, whoever happens to live in this town (a finger's breadth over the edge is nothing)
+	for e: Array in [["rumah", ModelsShrine.YARD_AT[0]], ["rumah", ModelsShrine.YARD_AT[1]], ["rumah", ModelsShrine.YARD_AT[2]], ["rumah_panjang", ModelsShrine.YARD_LONG]]:
+		var ground := Rect2(Vector2.ZERO, Vector2(D.size(e[0]))).grow_individual(0.0, 0.0, 0.04, 0.04)
+		for c: String in D.COMM:
+			var box := Models.mesh("sisi_" + c).get_aabb()
+			var foot := Rect2(Vector2(box.position.x, box.position.z) + e[1], Vector2(box.size.x, box.size.z))
+			if not ground.encloses(foot):
+				bad.append("the piece of %s would stand off the ground of a %s: %s" % [c, e[0], str(foot)])
 	# ---- beside the houses ----
 	for k in 3:
 		await _frame(m)
