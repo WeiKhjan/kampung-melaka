@@ -91,6 +91,7 @@ var turn_btn: Button
 var food_tab: Control                  # for the first-minutes hints: the tab of the paddy field, a panel's worker row
 var crew_row: Control
 var tutor: Tutor
+var news: UpdateNote                    # a newer version of the game
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
@@ -843,6 +844,7 @@ func rebuild() -> void:
 	_me_key = ""
 	kui = KisahUI.new(self)
 	tutor = Tutor.new(self, tutor != null and tutor.on)
+	news = UpdateNote.new(self)
 
 	_vp = Vector2.ZERO
 	_dirty = true
@@ -1271,6 +1273,7 @@ func _process(dt: float) -> void:
 	if _alert:
 		alert_frame.modulate.a = 0.45 + 0.4 * sin(Time.get_ticks_msec() * 0.006)
 	overlay.queue_redraw()
+	news.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	tutor.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	if not placing.is_empty() and ghost:
 		ghost.position.y = 0.06 + 0.04 * sin(Time.get_ticks_msec() * 0.005)
@@ -3416,7 +3419,8 @@ func open_settings() -> void:
 			open_kampungs()))
 	else:
 		grid.add_child(_tile("home", L.t("cab_leave"), L.t("cab_leave_text"), 1, func() -> void: main.go_home()))
-	var cr := lbl("Kampung Malaysia v%s · Godot Engine · LXGW WenKai (OFL)" % ProjectSettings.get_setting("application/config/version"), 13, TEAK, true)
+	news.settings(sheet_body)
+	var cr := lbl("Kampung Malaysia v%s · Godot Engine · LXGW WenKai (OFL)" % Updater.version(), 13, TEAK, true)
 	cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sheet_body.add_child(cr)
 	var pv := lbl(L.t("privacy"), 15, TEAK, true)   # the app stores ask for this link inside the game
@@ -4075,6 +4079,7 @@ func show_title() -> void:
 		lg.custom_minimum_size = Vector2(150 if k < 2 else 190, TOUCH + 4.0)
 		langs.add_child(lg)
 	v.add_child(langs)
+	news.at_title(v)
 
 # ---------- choosing a place ----------
 
