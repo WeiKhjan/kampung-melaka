@@ -238,6 +238,8 @@ func close() -> void:
 	leave()
 	who = null
 	mode = ""
+	stick.queue_redraw()   # (straight from a walk, when the one walked has died: _process stops here, so the stick would stay
+	ui.quest_box.visible = true   # on the screen and the task would not come back)
 	a.starred = null
 	_key = ""
 
