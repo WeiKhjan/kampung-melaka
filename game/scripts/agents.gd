@@ -140,6 +140,7 @@ class Unit:
 	var diary: Array = []     # what they have been doing lately: [[hour of the day, Life.doing key], ...], newest last
 	var gr := 0.0             # seconds left of a greeting...
 	var gm: Unit              # ...and who is being greeted
+	var rite := ""            # the custom they are in the middle of with somebody (Customs): what they do instead of the plain greeting
 	var chat := ""            # what they do instead of waving while the player's villager talks with them (Meet)
 	var hail := 0.0           # not before this time does a passer-by get another greeting
 	var glance := 0.0         # when to look at something else
@@ -1255,7 +1256,7 @@ func _survey(dt: float) -> void:
 	_index_crowd()
 	# nobody walks through anybody: people on the move drift aside for whoever stands or comes in their way
 	for u in _crowd:
-		if u.director != null:
+		if u.director != null or u.rite != "":   # (hand in hand: nobody is nudged aside)
 			continue
 		var push := Vector2.ZERO
 		if u.vel > 0.05 or not (u.state in STEADY):
@@ -1339,6 +1340,8 @@ func _meet(u: Unit, m: Unit) -> void:
 
 ## Both stop for a moment and greet, each as is the custom of their community.
 func greet(u: Unit, m: Unit, secs := 2.5) -> void:
+	if g.customs.meet(u, m):   # the two have a custom of their own for this
+		return
 	for e: Array in [[u, m], [m, u]]:
 		var x: Unit = e[0]
 		x.gr = secs
@@ -1350,7 +1353,7 @@ func greet(u: Unit, m: Unit, secs := 2.5) -> void:
 func _greeting(u: Unit, dt: float) -> void:
 	u.gr -= dt
 	u.vel = 0.0
-	u.anim = u.chat if u.chat != "" else "greet"
+	u.anim = u.rite if u.rite != "" else (u.chat if u.chat != "" else "greet")
 	if u.gm != null and not u.gm.gone:
 		_face(u, u.gm.pos - u.pos, dt)
 	if u.gr <= 0.0:
