@@ -30,6 +30,8 @@ Every run:
 - **Newcomers arrive twice as fast**, and **everybody works a quarter faster** and **eats a quarter more**.
 - **Nobody is easy-going.** A kampung without food or beds loses people, and population tasks can slip back.
 - **Tigers and pirates do not wait** for a watchtower or a silat ground.
+- **The land is a third larger than the one the tasks were timed on**, so in a run people walk a third faster and a load of timber is a third bigger (`Cabaran.RULES`, `"walk"`; `Game.load_mult`). The cozy kampung keeps its own pace.
+- **A kill comes home whole**, in one load, and the raiders are always pirates: the carcass that is cut up over several trips and the landing parties with muskets belong to the cozy kampung.
 - **Nights pass quickly** whatever the setting says. The clock is game time, so the speed buttons and the quick night change how long a run takes to play, not its result.
 
 Each challenge adds one rule of its own:
@@ -45,7 +47,7 @@ Each challenge adds one rule of its own:
 ## Medals and trophies
 
 - **Gold, silver, bronze** by the game time at the last task, the same for every challenge (`Cabaran.MEDAL`): gold within 18:45, before the kampung goes to bed on the second day; silver within 29:15, by the end of work on the third; bronze within 36:00, three days to the minute. So gold means finishing before the second night's trouble, and no festival falls inside a run (the first one is on day 4).
-- The task lists were cut to those times with the auto-player. It wins all five, four of them usually with gold; Tiger Nights turns on having two warriors before the first night, and when it misses that it only makes bronze. The build replays all five and fails on any script error; a run the auto-player loses there is reported as a warning, because its pace depends on the machine.
+- The task lists were cut to those times with the auto-player. The land is larger now than the one they were first timed on, so a run has rules of its own for it (see above) and the auto-player was taught to fill a bare larder first and to save up for a tin mine and for the chest of gold: over four seeds each it wins all five. The build replays all five and fails on any script error; a run the auto-player loses there is reported as a warning, because its pace depends on the machine.
 - Each challenge has **one trophy building**. Bronze unlocks it in the cozy kampung's build menu (Decorations → Trophies); silver and gold each open a finer look of it. One of each may stand.
 - **Astaka Juara**, the champions' pavilion, belongs to all five: bronze in every challenge unlocks it, silver in all its second look, gold in all its third.
 - The medals are kept apart from every kampung, so starting over does not lose them, and they travel inside the kampung's save to another device.

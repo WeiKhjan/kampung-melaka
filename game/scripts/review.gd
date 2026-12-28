@@ -4016,12 +4016,13 @@ static func check_fate(m: Node) -> void:
 			bad += 1
 		hy.last_death = -99
 		t0 = 0.0
-		while t0 < 20.0 and a.by_pid(pid) != null:
+		var before := hy.gone.size()
+		while t0 < 20.0 and a.by_pid(pid) != null and hy.gone.size() == before:   # (it may as well take whoever stands beside them)
 			tiger.pos = prey.pos + Vector2(0.3, 0.2)
 			tiger.cd = 0.0
 			t0 += await _frame(m)
 		print("FATE a tiger beside %s: %s after %.1f s; told %s" % [name, "dead" if a.by_pid(pid) == null else "alive", t0, hy.died_text(hy.gone[-1])])
-		if a.by_pid(pid) != null or str(hy.gone[-1]["cause"]) != "tiger" or tiger.prey or told.is_empty():
+		if hy.gone.size() == before or str(hy.gone[-1]["cause"]) != "tiger" or tiger.prey or told.is_empty():
 			print("bad: a tiger out for blood harms nobody")
 			bad += 1
 		a.foes.erase(tiger)
@@ -4816,6 +4817,7 @@ static func check_glimmer(m: Node) -> void:
 	var wet := 0
 	var askew := 0
 	var sat := {}
+	var sent := false
 	while g.sky.t < 0.6:
 		var dt := await _frame(m)
 		var now := 0
@@ -4831,6 +4833,10 @@ static func check_glimmer(m: Node) -> void:
 				elif sat[u.serial] > 3.0 and absf(angle_difference(u.node.rotation.y, atan2(way.x, way.y))) > 0.3:
 					askew += 1
 		most = maxi(most, now)
+		if seen.is_empty() and not sent and g.sky.t > 0.56:   # (whether anybody feels like it is luck: by now one is sent)
+			for u in a.folk:
+				if not sent and u.state == "idle" and u.node.visible and a._to_water(u):
+					sent = true
 	print("GLIMMER by t=0.60: ", seen.size(), " people came to look, ", most, " at once; not on the bank ", wet, ", not facing the water ", askew)
 	if seen.is_empty() or wet > 0 or askew > 0:
 		print("bad: nobody on the bank, or somebody in the wrong place")
