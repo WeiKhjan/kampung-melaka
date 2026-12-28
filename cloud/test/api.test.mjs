@@ -52,3 +52,31 @@ test("codes that do not exist, and bodies that are no save", async () => {
   assert.equal((await call("GET", "/nope")).status, 400);
   assert.equal((await call("POST", "", { hello: 1 })).status, 400);
 });
+
+test("the game's data is sent whole from its parts", async () => {
+  const parts = [new Uint8Array(70000).fill(1), new Uint8Array(70000).fill(2), new Uint8Array(123).fill(3)];
+  const files = { "/index.pck.parts": JSON.stringify({ sizes: parts.map((p) => p.length) }) };
+  parts.forEach((p, k) => { files["/index.pck." + k] = p; });
+  const env = makeEnv();
+  env.ASSETS = { fetch: async (q) => {
+    const f = files[new URL(q.url).pathname];
+    return f === undefined ? new Response("", { status: 404 }) : new Response(f, { headers: { etag: '"abc"' } });
+  } };
+  const r = await worker.fetch(new Request("http://x/index.pck"), env);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-length"), "140123");
+  const got = new Uint8Array(await r.arrayBuffer());
+  assert.equal(got.length, 140123);
+  assert.deepEqual([got[0], got[69999], got[70000], got[139999], got[140000], got[140122]], [1, 1, 2, 2, 3, 3]);
+  const head = await worker.fetch(new Request("http://x/index.pck", { method: "HEAD" }), env);
+  assert.equal(head.headers.get("content-length"), "140123");
+  const again = await worker.fetch(new Request("http://x/index.pck", { headers: { "if-none-match": r.headers.get("etag") } }), env);
+  assert.equal(again.status, 304);
+});
+
+test("a small game data file is served as it is", async () => {
+  const env = makeEnv();
+  env.ASSETS = { fetch: async (q) => new URL(q.url).pathname === "/index.pck" ? new Response("whole") : new Response("", { status: 404 }) };
+  const r = await worker.fetch(new Request("http://x/index.pck"), env);
+  assert.equal(await r.text(), "whole");
+});
