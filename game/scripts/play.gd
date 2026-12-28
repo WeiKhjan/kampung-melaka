@@ -17,6 +17,7 @@ var over := false            # it has come to its own end: Walk winds the deed u
 var facing := Vector2.ZERO   # which way whoever plays is to look (ZERO: as the deed says)
 var stick := false           # the thumb steers it (otherwise the stick is put away for the while)
 var button := true           # Walk shows a button to end it (false: the game has its own)
+var own_view := false        # it frames the picture itself: the walker's nearer view (WalkCam) steps back for the while
 var bye := "act_stop"        # what that button says (a key of lang.gd)
 
 static func make(kind: String) -> Play:

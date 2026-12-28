@@ -6838,6 +6838,8 @@ static func check_games(m: Node) -> void:
 			bad.append("a thumb to the right and up takes the kite from %s to %s (as high as %.1f of %.1f)" % [str(floats), str(pk.p), top, pk.high])
 		if not seen:
 			bad.append("the kite flies out of the picture")
+		if absf(m.rig.tight - 1.0) > 0.01 or m.rig.aim.length() > 0.01:   # (the kite reckons its sky by the watching view)
+			bad.append("the walker's nearer view cuts the kite's sky: %.2f of it, shifted by %s" % [m.rig.tight, str(m.rig.aim)])
 		if w.act != "deed" or u.pos.distance_to(Vector2(kite_at.center().x + 0.2, kite_at.center().z + 0.75)) > 0.05:
 			bad.append("steering the kite walks its flier away")
 		var lift := InputEventScreenTouch.new()

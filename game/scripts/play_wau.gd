@@ -108,6 +108,7 @@ func _begin(u: Agents.Unit) -> void:
 	box.visible = false
 	w.root.add_child(box)
 	_zoom = w.rig.zoom
+	own_view = true
 	_hum = 1.2
 	_place(u, 0.0)
 
