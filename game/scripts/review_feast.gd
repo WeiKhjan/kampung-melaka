@@ -53,6 +53,7 @@ static func check(m: Node) -> void:
 	await _frames(m, 10)
 	await _decor(m, g, f)
 	await _scenes(m, g, f)
+	await _flood(m, g, f)
 	await _grave(m, g, f)
 	await _banquet(m, g, f)
 	_family(g)
@@ -142,6 +143,41 @@ static func _scenes(m: Node, g: Game, f: Festival) -> void:
 	var back := Demo.spot(g, "balai")   # (the banquet needs one again)
 	if back.x >= 0:
 		g.place("balai", back.x, back.y, true)
+
+## The hall the flooded are taken to is moved meanwhile: whoever is at the hall goes along, and nobody else.
+static func _flood(m: Node, g: Game, f: Festival) -> void:
+	await _to(m, "", 0.3)
+	var hz := g.haz
+	Demo.low_houses(g, 3)
+	hz.begin(0, 1.0)
+	hz.rained = Hazard.RISE_AFTER + 1.0
+	hz.level = hz.peak * Hazard.EVAC_AT
+	hz.tick(0.1)
+	var ev := hz.evac
+	_ok(ev != null, "the flooded are fetched")
+	if ev == null:
+		return
+	await _frames(m, 4)
+	var was := {}
+	for p in ev.parts:
+		if not ev.at_hall.has(p):
+			was[p] = p.goal
+	var at := _elsewhere(g, ev.site)
+	_ok(not was.is_empty() and at.x >= 0 and g.move(ev.site, at.x, at.y), "%s is moved during the flood" % ev.site.id)
+	ev.keep_up()
+	var off := 0
+	for p: Festival.Part in was:
+		off += int(p.goal != was[p])
+	var with := 0
+	for p: Festival.Part in ev.at_hall:
+		with += int(ev.parts.has(p) and p.goal.distance_to(Vector2(ev.site.i + ev.site.w() * 0.5, ev.site.j + ev.site.d() * 0.5)) < 6.0)
+	_ok(off == 0 and with > 0, "of %d at their own doors %d were sent off, %d are at the hall's new place" % [was.size(), off, with])
+	hz._evac_end()
+	hz.storm = 0.0
+	hz.level = 0.0
+	g.sky.raining = false
+	g.sky.heavy = false
+	f.stop_all(true)
 
 ## The game is closed during a burial and opened again: one grave for one death.
 static func _grave(m: Node, g: Game, f: Festival) -> void:

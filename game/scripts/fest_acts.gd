@@ -93,18 +93,23 @@ class Scene extends Festival.Act:
 				_go_along(n)
 		for k in range(parts.size() - 1, -1, -1):
 			var p := parts[k]
-			if not p.walled and p.mode != Festival.MARCH and _walled(p.goal):
+			if not p.walled and p.mode != Festival.MARCH and _of_place(p) and _walled(p.goal):
 				parts.remove_at(k)
 				f.let_go(p)
 		for q: Node3D in props:
 			if q.visible and not q.has_meta("walled") and not (q is LionDance) and _walled(Vector2(q.position.x, q.position.z)):
 				q.visible = false
+	## Does this one stand where the scene is held, and so go where it goes? (In a flood most of them do not: Rescue.Evac.)
+	func _of_place(_p: Festival.Part) -> bool:
+		return true
 	func _go_along(n: Festival.Venue) -> void:
 		var was := v
 		v = n
 		var turn := n.rot - was.rot
 		var ground := f.g.terrain
 		for p in parts:
+			if not _of_place(p):
+				continue
 			var q := f._local(was, p.goal)
 			if p.face < 90.0:
 				p.face = wrapf(p.face + turn, -PI, PI)
@@ -112,7 +117,7 @@ class Scene extends Festival.Act:
 			f.send(p, n.at(q.x, q.y), n)
 			p.walled = _walled(p.goal)
 		for q: Node3D in props:
-			if q is LionDance:
+			if q is LionDance or q.has_meta("elsewhere"):
 				continue
 			var at := Vector2(q.position.x, q.position.z)
 			var l := f._local(was, at)
