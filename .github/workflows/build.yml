@@ -121,6 +121,12 @@ jobs:
           grep -q 'FINDS all well' finds.log
           grep -q 'YARDS all well' yards.log
           grep -q 'SAIL all well' sail.log
+      - name: Every panel fits the screen, upright and sideways, and scrolls under a finger
+        run: |
+          XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=panels --shot=panels.png --wait=2 > panels.log 2>&1 || true
+          tail -n 40 panels.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^bad:' panels.log; then exit 1; fi
+          grep -q 'PANELS all well' panels.log
       - name: Review pictures
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

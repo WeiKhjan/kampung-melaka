@@ -226,6 +226,8 @@ func _ready() -> void:
 		elif arg("ui") != "":
 			Demo.open(self, arg("ui"))
 			await get_tree().create_timer(float(arg("after", "0.3")), true, false, true).timeout   # --after=20: so long after it began
+			if arg("scroll") != "":   # --scroll=9999: the panel scrolled so far
+				ui.sheet_scroll.scroll_vertical = int(arg("scroll"))
 		if arg("build") != "":   # site
 			await Review.build(self, arg("build"))
 		if arg("noui") != "":
@@ -377,6 +379,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "yards":
 			await Review.check_yards(self)
+			get_tree().quit()
+			return
+		if arg("check") == "panels":
+			await Review.check_panels(self)
 			get_tree().quit()
 			return
 		if arg("check") == "help":
