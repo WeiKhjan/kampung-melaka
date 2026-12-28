@@ -24,6 +24,7 @@ extends RefCounted
 ##   get     goods it brings   \
 ##   joy     cheers the kampung | these count once a day for each building
 ##   card    "tale": a page for the kampung's book, if there is one left to tell
+##   play    "wau", "congkak": it is played with one's own hands (Play) instead of watched; secs is then only the longest it may last
 ##   do      "serve": a meal or a cup from the place's own shelves; "trade": opens the ship's bargains; "about": the culture card;
 ##           "crew": a talk with whoever works there
 
@@ -394,11 +395,11 @@ const AT := {
 			["火光照着大家的脸，故事越说越长。", "Firelight on every face, and the story grows with the telling.", "Cahaya api di wajah semua, cerita makin panjang."]]},
 	],
 	"wau": [
-		{"id": "fly", "icon": "fun", "name": ["放风筝", "Fly the kite", "Main wau"], "anim": "kite", "secs": 11, "when": ["dry"], "joy": 0.2, "say": [
+		{"id": "fly", "icon": "fun", "name": ["放风筝", "Fly the kite", "Main wau"], "anim": "kite_led", "secs": 480, "when": ["dry"], "joy": 0.2, "play": "wau", "say": [
 			["飞上去了！弓弦在天上嗡嗡地响。", "Up it goes! The bow hums high overhead.", "Naik! Busurnya berdengung di langit."]]},
 	],
 	"congkak": [
-		{"id": "play", "icon": "fun", "name": ["下一盘播棋", "Play a round of congkak", "Main congkak"], "anim": "congkak", "secs": 12, "seat": "floor", "joy": 0.2, "say": [
+		{"id": "play", "icon": "fun", "name": ["下一盘播棋", "Play a round of congkak", "Main congkak"], "anim": "congkak", "secs": 600, "seat": "floor", "joy": 0.2, "play": "congkak", "say": [
 			["算来算去，还是差了一颗。", "You counted and counted, and were still one seed short.", "Kira punya kira, kurang sebiji juga."],
 			["最后一颗落在家里，你赢了！", "The last seed drops into your store. You win!", "Biji terakhir jatuh ke rumah. Kau menang!"]]},
 	],
@@ -608,7 +609,7 @@ static func faults(id: String, l: Array) -> PackedStringArray:
 			if not d.has(k):
 				bad.append(at + "no " + k)
 		for k: String in d:
-			if not (k in ["id", "icon", "name", "anim", "secs", "say", "when", "spot", "at", "seat", "sound", "pay", "get", "joy", "card", "do"]):
+			if not (k in ["id", "icon", "name", "anim", "secs", "say", "when", "spot", "at", "seat", "sound", "pay", "get", "joy", "card", "do", "play"]):
 				bad.append(at + "unknown key " + k)
 		if not Anim.ANIMS.has(d.get("anim", "")):
 			bad.append(at + "no animation " + str(d.get("anim")))
@@ -618,6 +619,8 @@ static func faults(id: String, l: Array) -> PackedStringArray:
 			bad.append(at + "no sound " + str(d["sound"]))
 		if d.has("do") and not (d["do"] in ["serve", "trade", "about", "crew"]):
 			bad.append(at + "cannot do " + str(d["do"]))
+		if d.has("play") and not (d["play"] in Play.KINDS):
+			bad.append(at + "no such game " + str(d["play"]))
 		for w: String in d.get("when", []):
 			if not WHEN.has(w):
 				bad.append(at + "no condition " + w)
