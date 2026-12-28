@@ -240,6 +240,12 @@ static func open(m: Node, what: String) -> void:
 			g.kisah._finish(func() -> Vector3: return Vector3.INF)
 		ui.kui.open()
 		return
+	if what == "kisah_read":   # a chapter of the story read again once all is told; --pick=<chapter 1-6>
+		g.kisah.jump(Kisah.N - 1, 0)
+		g.kisah.pick(0)
+		g.kisah._finish(func() -> Vector3: return Vector3.INF)
+		ui.kui.reread(int(m.arg("pick", "6")) - 1)
+		return
 	if what == "kisah_book":
 		g.kisah.jump(3, 0)
 		ui.book.open("log")
@@ -627,6 +633,21 @@ static func open(m: Node, what: String) -> void:
 						if pc.turn == 0 and pc.hand == 0:
 							break
 						m.walk._drive(pu, 0.05)
+					if str(m.arg("pick")).ends_with("t"):   # --pick=<taps>t: on until seeds have been taken, then the other side in the middle of sowing
+						var took := false
+						for n in 40:
+							if took or pc.done:
+								break
+							for i: int in pc.open(0):
+								if pc.good(i, 0) or i == pc.open(0)[-1]:
+									pc.tap(i)
+									break
+							for k in 400:
+								took = took or pc._msg == "take"
+								if (pc.turn == 0 and pc.hand == 0) or (took and pc.turn == 1 and pc.hand > 1):
+									break
+								m.walk._drive(pu, 0.05)
+						pc._t = 999.0   # (held there for the picture)
 			"help":   # walk mode: the player's villager lends a hand at a workplace (--pick=<building id>, the paddy field if none)
 				var id: String = m.arg("pick") if m.arg("pick") != "" else "sawah"
 				var hb := g.find(id)

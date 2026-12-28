@@ -165,7 +165,7 @@ func _drop() -> void:
 				_msg = "take"
 				ping("4", 0.7)
 		turn = 1 - turn
-		_t = THINK
+		_t = THINK * 2.0 if _msg == "take" else THINK   # (time to read what has just happened; then it is theirs)
 		if turn == 1 and _msg == "":
 			_msg = "theirs"
 	if open(turn).is_empty():   # nothing left to sow: each keeps their own side
@@ -207,6 +207,9 @@ func _step(_u: Agents.Unit, dt: float) -> void:
 	elif turn == 1:
 		_t -= dt
 		if _t <= 0.0:
+			if _msg != "theirs":
+				_msg = "theirs"
+				_key = ""
 			_their_move()
 	elif _msg == "theirs":
 		_msg = ""

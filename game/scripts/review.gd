@@ -5610,6 +5610,16 @@ static func check_kisah(m: Node) -> void:
 			bad.append("way %d: the last page is not offered" % way)
 		ui._press(ui.kui.chip)
 		await frames.call(2)
+		if ks.read or not ui.card_open():
+			bad.append("way %d: the last page counts as read before it is closed" % way)
+		ui._reflow()   # the phone is turned under it
+		await frames.call(3)
+		if not ui.card_open() or ks.read or ui.card_page != ["open"]:
+			bad.append("way %d: turning the phone closes the last page (open %s, read %s)" % [way, str(ui.card_open()), str(ks.read)])
+		m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)   # Back on a phone closes the page, and nothing else
+		await frames.call(2)
+		if ui.card_open() or not ks.read:
+			bad.append("way %d: Back does not close the last page" % way)
 		if is_instance_valid(ui._card_dim):
 			ui._card_dim.queue_free()
 		ui.kui.layout()
@@ -6662,6 +6672,7 @@ static func check_games(m: Node) -> void:
 		var taps := 0
 		var again := 0
 		var lost := false
+		var mute := false
 		var guard := 0
 		await _frame(m)
 		await _frame(m)
@@ -6696,12 +6707,15 @@ static func check_games(m: Node) -> void:
 			else:
 				w._drive(u, 0.05)
 				lost = lost or pc.hand + Array(pc.pits).reduce(func(x: int, y: int) -> int: return x + y, 0) != PlayCongkak.HOLES * PlayCongkak.SEEDS * 2
+				mute = mute or (pc.turn == 1 and pc.hand > 0 and not pc.done and pc._msg != "theirs")
 		var mine := pc.pits[PlayCongkak.MINE]
 		var theirs := pc.pits[PlayCongkak.THEIRS]
 		if not pc.done or lost or mine + theirs != PlayCongkak.HOLES * PlayCongkak.SEEDS * 2:
 			bad.append("the round does not come to its end with every seed in a house: done %s, %d + %d, after %d taps" % [str(pc.done), mine, theirs, taps])
 		if again == 0:
 			bad.append("never once another go in a whole round")
+		if mute:
+			bad.append("the other side sows and the board does not say it is their turn")
 		for k in 100:   # the board as it ended stays a moment, then the deed winds up by itself
 			if w.play == null:
 				break
@@ -6737,6 +6751,85 @@ static func check_games(m: Node) -> void:
 		await _frame(m)
 		if w.play != null or u.led or (pc != null and is_instance_valid(pc.box) and not pc.box.is_queued_for_deletion()):
 			bad.append("letting go of the villager leaves the board on the screen")
+		# ---- on the player's own time: the same at three times the speed, and it goes on while the game is paused ----
+		w.walk()
+		pc = begin.call(board_at) as PlayCongkak
+		if pc == null:
+			bad.append("no second board to try")
+		else:
+			await _frame(m)
+			await _frame(m)
+			Engine.time_scale = 3.0
+			var glow := pc._glow
+			w._drive(u, 0.15)   # (a twentieth of a second of the player's)
+			if absf(pc._glow - glow - 0.05) > 0.005:
+				bad.append("at three times the speed the board runs %.1f times as fast" % ((pc._glow - glow) / 0.05))
+			Engine.time_scale = 0.0
+			await _tap(m, pc.spot(pc.open(0)[0]))
+			for k in 400:
+				if pc.moves == 1 and pc.hand == 0:
+					break
+				await _frame(m)
+			if pc.moves != 1 or pc.hand > 0:
+				bad.append("paused, the board is stuck: %d taps, %d seeds stay in the hand" % [pc.moves, pc.hand])
+			Engine.time_scale = 1.0
+			# Back on a phone: a step a press, as Escape, and never out of the game
+			var steps := PackedStringArray()
+			for k in 4:
+				m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+				await _frame(m)
+				steps.append("%s%s%s" % [w.mode, "+game" if w.play != null else "", "+word" if w.meet.on() else ""])
+			if ",".join(steps) != "walk+word,walk,follow,":
+				bad.append("Back, four times: %s" % ",".join(steps))
+			print("GAMES Back, four times: the game ends with its word, the word goes, the villager is let go, the card closes (%s)" % ",".join(steps))
+		# ---- whoever is walked leaves the kampung in the middle of a round ----
+		w.open(u)
+		w.walk()
+		pc = begin.call(board_at) as PlayCongkak
+		if pc != null:
+			u.gone = true
+			u.led = false
+			await _frame(m)
+			await _frame(m)
+			if w.play != null or w.mode != "" or w.act != "" or not w._deed.is_empty() or (is_instance_valid(pc.box) and not pc.box.is_queued_for_deletion()):
+				bad.append("the villager in hand is gone and the board stays: mode '%s', act '%s', game %s" % [w.mode, w.act, str(w.play != null)])
+			u.gone = false
+			u.state = "idle"
+		# ---- sitting back (the eye, then play) with the kite up ----
+		for how in 2:
+			w.open(u)
+			w.walk()
+			pk = begin.call(kite_at) as PlayWau
+			if pk == null:
+				bad.append("the kite does not go up again")
+				break
+			await _frame(m)
+			if how == 0:
+				m.moments.start_tour()
+			else:
+				w.follow()
+			await _frame(m)
+			await _frame(m)
+			if w.mode == "walk" or w.play != null or u.led or w.act != "" or (is_instance_valid(pk.node) and not pk.node.is_queued_for_deletion()):
+				bad.append("sitting back (%d) with the kite up: mode '%s', led %s, game %s" % [how, w.mode, str(u.led), str(w.play != null)])
+			m.moments.stop_tour()
+			w.close()
+		# ---- the view comes down from the sky again, however the kite ended ----
+		w.open(u)
+		w.walk()
+		pk = begin.call(kite_at) as PlayWau
+		if pk != null:
+			t0 = 0.0
+			while t0 < 1.5:
+				t0 += await _frame(m)
+			var raised: float = m.rig.target.y
+			w.close()
+			t0 = 0.0
+			while t0 < 3.0:
+				t0 += await _frame(m)
+			if raised < 0.2 or absf(m.rig.target.y) > 0.05:
+				bad.append("after the kite the view stays raised: %.2f while it flew, %.2f afterwards" % [raised, m.rig.target.y])
+			print("GAMES the view: %.2f up with the kite, %.2f afterwards" % [raised, m.rig.target.y])
 	# ---- children by themselves: the kite and the board as before ----
 	w.close()
 	Engine.time_scale = 4.0
@@ -6854,6 +6947,14 @@ static func check_panels(m: Node) -> void:
 		ways.append(["info, " + id, func() -> void: ui.open_info(kinds[id])])
 	var seen := 0
 	var slid := {}
+	var pages_slid := {}
+	var ks := g.kisah   # the story told to its end, with two parts handed over in its third chapter
+	ks.jump(Kisah.N - 1, 0)
+	ks.pick(0)
+	ks._finish(func() -> Vector3: return Vector3.INF)
+	var cast_now := ks.toks()
+	for r: String in ["a", "e"]:
+		ks.passes.append([2, r, cast_now.get(r, "n:melayu:0:1"), cast_now.get("t", "n:melayu:1:2")])
 	for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1998, 892), Vector2i(1280, 720), Vector2i(640, 360)]:
 		m.get_window().size = size
 		for lang in 3:
@@ -6910,12 +7011,38 @@ static func check_panels(m: Node) -> void:
 					ui.show_card(Cards.title(k, lang), Cards.body(k, lang), Cards.era(k, lang))
 					for f in 3:
 						await _frame(m)
-					pops.append(["card " + k, (ui._card_box.get_parent() as Control).get_global_rect()])
+					pops.append(["card " + k, ui._card_pan.get_global_rect()])
 					ui._card_dim.free()
+			# the pages of the story, the longest of them: the head and the cross stay, the foot can be brought up
+			for pg: Array in [["chapter 6 read again", func() -> void: ui.kui.reread(Kisah.N - 1)], ["a chapter with two hand-overs", func() -> void: ui.kui.reread(2)], ["the last page", ui.kui.open]]:
+				(pg[1] as Callable).call()
+				for f in 3:
+					await _frame(m)
+				var at := "%s at %dx%d in %s" % [pg[0], size.x, size.y, L.NAMES[lang]]
+				if not ui.card_open():
+					bad.append(at + " does not open")
+					continue
+				var sc := ui._card_box.get_parent() as ScrollContainer
+				pops.append([pg[0], ui._card_pan.get_global_rect()])
+				var head_r := ((sc.get_parent() as Control).get_child(0) as Control).get_global_rect()
+				if not Rect2(Vector2.ZERO, vp).encloses(head_r) or head_r.size.y < 30.0:
+					bad.append("%s: its title and cross are off the screen: %s" % [at, head_r])
+				if ui._card_box.get_combined_minimum_size().y > sc.size.y + 1.0:
+					pages_slid[str(pg[0])] = true
+				sc.scroll_vertical = 100000
+				await _frame(m)
+				await _frame(m)
+				var foot := (ui._card_box.get_child(-1) as Control).get_global_rect().end.y
+				if foot > minf(sc.get_global_rect().end.y, vp.y) + 1.0:
+					bad.append("%s: its foot ends at %d and cannot be brought above %d" % [at, foot, minf(sc.get_global_rect().end.y, vp.y)])
+				ui._card_dim.free()
 			for e: Array in pops:
 				if not Rect2(Vector2.ZERO, vp).grow(-4.0).encloses(e[1]):
 					bad.append("%s at %dx%d in %s is cut off: %s of %s" % [e[0], size.x, size.y, L.NAMES[lang], e[1], vp])
 	print("PANELS %d opened (%d kinds, 5 screens, 3 languages); with more than fits: %s" % [seen, ways.size(), ", ".join(slid.keys())])
+	print("PANELS pages of the story that slide somewhere: %s" % ", ".join(pages_slid.keys()))
+	if not pages_slid.has("chapter 6 read again"):
+		bad.append("chapter 6 read again is nowhere taller than the screen: nothing was tried")
 	# ---- a finger and a wheel on the settings ----
 	m.get_window().size = Vector2i(1998, 892)
 	L.lang = 0

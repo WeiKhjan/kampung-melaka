@@ -324,7 +324,8 @@ func _stop() -> void:
 		node.queue_free()
 	if is_instance_valid(box):
 		box.queue_free()
-	if _zoom > 0.0:   # the view goes back to where it was; Walk follows them again by itself
-		w.rig._zoom_goal = clampf(_zoom, CamRig.ZOOM_MIN, CamRig.ZOOM_MAX)
+	if _zoom > 0.0:   # the view goes back to where it was, down from the sky too; Walk follows them again by itself
+		var t := w.rig.target
+		w.rig.glide(Vector3(t.x, 0, t.z), _zoom)
 		w._held = 0.0
 	hush()

@@ -69,6 +69,7 @@ var _deed_b: Game.Bld        # ...and where
 var _deed_to: Array = []     # the place for it: [where, height, facing, seat]
 var _crew: Agents.Unit       # the one of the building we are going over to, for a talk
 var _errand_here := false    # it is the errand's business, not a deed of the building
+var real := 0.016            # this frame in the player's own seconds, whatever the speed of the game
 var play: Play               # the deed in hand is one played with one's own hands (the kite, the congkak board)
 const PLACE_NEAR := 0.75     # how near the edge of a building counts as being there
 const DEED_WALK := 7.0       # seconds after which whoever has not got to the place for a deed does it where they stand
@@ -148,6 +149,8 @@ func open(u: Agents.Unit) -> void:
 	_key = ""
 
 func follow() -> void:
+	if mode == "walk":   # (sitting back while walking one of them: they are let go of first, a game in hand is put away)
+		leave()
 	mode = "follow"
 	_glide = true
 	_tour_progress = 0.0
@@ -238,6 +241,38 @@ func close() -> void:
 func busy() -> bool:
 	return mode == "walk"
 
+## Whoever was walked is no longer there (left the kampung, taken away): what was in hand goes with them,
+## a game above all, whose board would otherwise stay on the screen.
+func _put_away() -> void:
+	if play != null:
+		play.stop()
+		play = null
+	_deed = {}
+	_crew = null
+	_deed_b = null
+	_deed_to = []
+	_errand_here = false
+	_job = null
+	_seat = []
+	act = ""
+	act_t = 0.0
+	_acts_key = "-"
+
+## One step back, as Escape and the Back button of a phone ask for: what is said is put away, a game in hand
+## ends (with its kind word), then the villager is let go of, then the card closes. False: nothing was open.
+func back() -> bool:
+	if mode == "" or ui.title != null:
+		return false
+	if meet.on():
+		meet.shut()
+	elif mode == "walk" and play != null and who != null:
+		_do("done")
+	elif mode == "walk":
+		leave()
+	else:
+		close()
+	return true
+
 # ---------- every frame ----------
 
 func _process(dt_: float) -> void:
@@ -245,7 +280,9 @@ func _process(dt_: float) -> void:
 	var dt := dt_ / Engine.time_scale if Engine.time_scale > 0.0 else 0.016
 	if dt > 0.1:
 		dt = 0.1
+	real = dt
 	if who != null and (who.gone or not is_instance_valid(who.node)):
+		_put_away()
 		who = null
 		if mode != "":
 			close()
@@ -1162,8 +1199,10 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 	var to := Vector2(b.center().x, b.center().z) - u.pos
 	if not _deed_to.is_empty():
 		to = _deed_to[2]
-	if play != null:
-		play.step(u, dt)
+	if play != null:   # on the player's own time: the same at any speed of the game, and while it is paused
+		var own := dt / Engine.time_scale if Engine.time_scale > 0.0 else real
+		act_t += own - dt
+		play.step(u, own)
 		if play.facing != Vector2.ZERO:
 			to = play.facing
 	if to.length() > 0.05:
@@ -1708,12 +1747,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		if ev.physical_keycode == KEY_ESCAPE:
-			if meet.on():
-				meet.shut()
-			elif mode == "walk":
-				leave()
-			else:
-				close()
+			back()
 			get_viewport().set_input_as_handled()
 		elif mode == "walk" and (ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_SPACE) and acts.get_child_count() > 0:
 			(acts.get_child(0) as Button).pressed.emit()

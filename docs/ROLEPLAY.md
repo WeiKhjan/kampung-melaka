@@ -180,6 +180,9 @@ Two deeds are little games: flying the kite at the wau stand and a round at the 
 `"play": "<kind>"`; `Walk` then hands every frame of it to a `Play` (`play.gd`), which ends when the player has had
 enough, when the game is over, or after the deed's `secs`. Nothing can be lost in either, and both end with a kind line,
 the deed's cheer and a line in the villager's diary; congkak also brings its two players a little closer, once a day.
+They run on the player's own seconds (`Walk.real`), the same at any speed of the game and while it is paused. One step
+back (`Walk.back()`: Escape, or Back on a phone) ends the game with its word; a villager who leaves the kampung or a
+player who sits back to watch takes the game off the screen (`Walk._put_away`, `Walk.follow`).
 
 - **The kite** (`play_wau.gd`): the stick leans it into the wind; let go and it floats. Flowers drift by, and gliding
   through one rings the next note of a scale. The view steps back and looks up for the while and is given back after.
