@@ -2013,6 +2013,20 @@ func _take_load(u: Unit, b: Game.Bld) -> bool:
 		return false
 	return job(u, b, drop, r, q, true)
 
+## A woodcutter or a hunter between two trips: goods lie at their own building and something asks for them
+## (SiteStock): they take a proper load to the stores. False if nothing is to be taken.
+func _from_pile(u: Unit, b: Game.Bld) -> bool:
+	var q := g.load_of(b)
+	if q <= 0.0 or _fetching(b):
+		return false
+	var r := g.piles.good(b)
+	if float(g.res[r]) >= g.cap - 0.5:
+		return false
+	var drop := b.drop if b.drop != null and g.blds.has(b.drop) else g.drop_for(u.pos, r)
+	if drop == null:
+		return false
+	return job(u, b, drop, r, q, u.pos.distance_to(g.door(b)) < 0.9)
+
 ## A carrying job, the same for every kind of trip: take `n` of resource `r` at building `from` and bring it to
 ## building `to`. `from` and `to` may be any building: a store (palace, granary) stands for the town's stores, any
 ## other building for its own stock. With `at_hand` the villager is already standing at `from` and loads at once;
@@ -2225,6 +2239,8 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 			u.anim = "idle" if u.pause <= 0.0 else "set_down"
 			u.pause -= dt
 			if u.timer <= 0.0:
+				if _from_pile(u, b):
+					return
 				var t := g.find_tree(b)
 				var st := g.tree_stand(t, u.slot) if t.x >= 0 else Vector2i(-1, -1)
 				if st.x < 0:
@@ -2260,7 +2276,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				var n := g.batch(b)
 				if g.chop(u.tree):
 					g.felling.down(u.tree, u)
-				_carry(u, b, r, n, g.drop_for(u.pos, r))
+				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.drop_for(u.pos, r))   # (home onto the camp's pile when the stores have plenty)
 		"to_work":
 			u.anim = "walk"
 			if step(u, dt):
@@ -2664,13 +2680,17 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 				u.pack = Cargo.pack("venison" if a.kind == "rusa" else "fowl", Cargo.way("venison", u.fem, u.serial), clampi(n - 1 - a.cuts, 0, 2) if a.kind == "rusa" else 1)   # carry: the kill on the spear, the best cuts last
 				u.bear = Cargo.bear(u.pack)
 				u.src = lodge
-				go(u, apart(u, g.door(g.drop_for(u.pos, "daging"))))   # the meat goes to the palace or the nearest granary
+				u.dst = lodge if g.piles.goes_home(lodge, "daging", u.loot) else null   # (home onto the lodge's rack when the stores have plenty)
+				go(u, apart(u, g.door(u.dst if u.dst != null else g.drop_for(u.pos, "daging"))))   # the meat goes to the palace or the nearest granary
 		"bring":
 			u.anim = u.bear
 			if step(u, dt):
-				if u.loot > 0.0:
+				if u.loot > 0.0 and u.dst == lodge and g.blds.has(lodge):
+					g.dropoff(lodge, lodge, "daging", u.loot, Vector3(u.pos.x, 1.0, u.pos.y))
+				elif u.loot > 0.0:
 					g.deliver(lodge, "daging", u.loot, Vector3(u.pos.x, 1.0, u.pos.y))
 				u.loot = 0.0
+				u.dst = null
 				u.cargo = ""
 				if u.foe != null and beasts.has(u.foe) and u.foe.dead:   # back for the next load
 					u.state = "fetch"
@@ -2688,6 +2708,8 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 				u.anim = "idle" if u.pause <= 0.0 else "set_down"
 				u.pause -= dt
 			if u.timer <= 0.0:
+				if u.role == "villager" and _from_pile(u, lodge):   # (the hunters' hero hunts, and leaves the carrying in to the others)
+					return
 				var a := _pick_prey(u)
 				u.timer = 2.5
 				if a != null:

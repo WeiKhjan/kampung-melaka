@@ -1683,8 +1683,8 @@ func stock_of(b: Bld, r := "") -> float:
 
 ## How much of a resource fits in the building: a few batches of its product, a few cycles of each ingredient.
 func stock_cap(b: Bld, r := "") -> float:
-	if r == "" or r == out_res(b):
-		return batch(b) * piles.room()   # (SiteStock: more room in the open, and a batch is a piece of the pile)
+	if r == "" or r == out_res(b) or (SiteStock.has_pile(b.id) and r == piles.good(b)):
+		return piles.unit(b) * piles.room()   # (SiteStock: more room in the open, and a batch is a piece of the pile)
 	return float(wants(b).get(r, 0.0))
 
 ## Put goods into the building's stock; returns what fitted.
@@ -1854,7 +1854,7 @@ func pickup(from: Bld, r: String, n: float) -> float:
 func dropoff(from: Bld, to: Bld, r: String, n: float, at: Vector3) -> void:
 	if to != null and blds.has(to) and not D.is_store(to.id):
 		var put := stock_put(to, r, n)
-		piles.note_direct(from, r, put)   # (SiteStock: straight from a pile to a workshop)
+		piles.laid(from, to, r, put, n - put)   # (SiteStock: home from the wilds onto the pile, or straight from a pile to a workshop)
 		n -= put
 		if n < 0.01:
 			changed.emit()
@@ -1864,7 +1864,7 @@ func dropoff(from: Bld, to: Bld, r: String, n: float, at: Vector3) -> void:
 ## Goods have reached the town's stores.
 func deliver(b: Bld, r: String, n: float, at: Vector3) -> void:
 	var got := add(r, n, at)
-	piles.note_brought(b, r, got)
+	piles.note_brought(b, r, got, n)
 	if b != null:
 		b.del_day += got
 	changed.emit()
@@ -3664,6 +3664,7 @@ func info_rows(b: Bld) -> Array:
 			out.append(_row(r, "%d/%d" % [int(stock_of(b)), int(round(stock_cap(b)))], "warn" if full else "", "tip_stock"))
 		elif def.get("fell", false):
 			out.append(_row(r, "×%d" % int(round(batch(b))), "", "tip_load"))
+			out.append_array(piles.rows(b))
 		if b.drop != null and is_far(b):   # only worth a chip when the walk is the problem
 			out.append(_row("clock", "%d s" % int(round(b.trip)), "warn", "tip_walk"))
 	# ingredients: in stock here / needed for one batch

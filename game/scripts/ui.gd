@@ -2172,6 +2172,8 @@ func _fallback_rows(b: Game.Bld) -> Array:
 		out.append(row("seri", "+%d" % (int(def["seri"]) * lvl), "", "tip_seri"))
 	out.append_array(g.replant_rows(b))
 	var r := g.out_res(b)
+	if b.id == "pemburu":
+		out.append_array(g.piles.rows(b))   # the meat on the lodge's rack
 	if r != "":
 		if def.has("cycle"):
 			out.append(row(r, "%d%s" % [int(round(float(g.rate(b).get(r, 0.0)))), pm], "", "tip_out"))
@@ -2181,6 +2183,7 @@ func _fallback_rows(b: Game.Bld) -> Array:
 			out.append(row(r, "%d/%d" % [int(g.stock_of(b)), int(round(g.stock_cap(b)))], "warn" if full else "", "tip_stock"))
 		elif def.get("fell", false):
 			out.append(row(r, "×%d" % int(round(g.batch(b))), "", "tip_load"))
+			out.append_array(g.piles.rows(b))
 		if b.drop != null:
 			out.append(row("clock", "%d s" % int(round(b.trip)), "warn" if g.is_far(b) else "", "tip_walk"))
 		for k: String in def.get("in", {}):

@@ -16,12 +16,17 @@ extends RefCounted
 ## that is how before and after are measured with one program.)
 ##
 ## The pile is ONE mesh on the building's own node (as HallFlag hangs its staff), so it goes with the building when it
-## is raised, moved, turned or pulled down; it is swapped for another only when the number of pieces changes, with a
-## small bounce. The pieces are Cargo's own goods, so what lies there is what is carried away. Where it lies is in
+## is raised, moved, turned or pulled down; it is swapped for another only when the number of pieces changes. The pieces are Cargo's own goods, so what lies there is what is carried away. Where it lies is in
 ## SPOT, in tiles from the corner of the building's plan as its model is built.
 ##
-## Woodcutters and hunters bring their loads from the wilds straight to the stores, as they always did: nothing is
-## made at their building, so nothing waits there.
+## Woodcutters and hunters come out of the wilds with a load in hand (`goes_home`): while the stores ask for it, it
+## goes straight to the stores, as it always did; once there is plenty they bring it home, the logs onto the camp's
+## stack, the meat onto the rack before the lodge (fish hangs on such a rack at the jetty), and from there it is
+## carried for the same reasons as everything else. Land cleared by hand (Felling) is as it was.
+##
+## One piece more or less is seen: for a moment it is its own small mesh that drops in and settles, or lifts out, and
+## then the pile's mesh is whole again. One such node in the whole kampung at a time, only in the picture and not
+## from far off, none on Saver.
 ##
 ## Look at it:  --check=stock   --stock=<pieces> (review: every maker's pile set to that many pieces)
 
@@ -35,6 +40,8 @@ const FOOD_DAYS := 2.0      # food is carried at once while the stores would fee
 const DETOUR := 1.5         # a workshop goes to a pile rather than the store when the pile is no more than this much farther
 const SCALE := 2.0          # a piece on the ground beside one in somebody's arms: it must read from the usual height
 const STEP := 0.33          # between two pieces of a row
+const HUNT_LOAD := 9.0      # a piece of the hunters' pile at a first lodge (a deer comes home in three loads of about this)
+const NEAR_VIEW := 30.0     # a piece is seen going down or up only in the picture, and not from farther off than this (the view's size)
 const NAME := "SitePile"
 
 ## Where the pile lies: [x, z, turn in degrees, height]. Tiles from the corner of the plan, as the model is built (the
@@ -42,7 +49,9 @@ const NAME := "SitePile"
 ## z = depth) and of where the workers stand. One line a building: easy to change when a model changes.
 const SPOT := {
 	"sawah": [2.4, 2.84, 0.0, 0.03],      # on the bund at the front edge (the field's own model is left alone)
-	"jeti": [0.42, 0.78, 0.0, 0.0],
+	"jeti": [0.8, 0.08, 0.0, 0.0],         # the drying rack on the shore, beside the hut
+	"balak": [0.58, 1.7, 0.0, 0.0],       # the stack of logs
+	"pemburu": [0.8, 1.9, 0.0, 0.0],      # the meat rack before the lodge
 	"kandang": [1.58, 1.88, 0.0, 0.0],
 	"kebun": [2.4, 1.88, 0.0, 0.0],
 	"ladang": [1.58, 1.88, 0.0, 0.0],
@@ -67,6 +76,8 @@ var taken := {}             # good -> units taken up from the piles
 var brought := {}           # good -> units that have reached the stores (measuring)
 var home := {}              # good -> units that have reached the stores from the piles
 var direct := {}            # good -> units put straight from a pile into a workshop
+var spilt := {}             # good -> units for which the stores had no room
+var past := {}              # good -> units that went from the wilds straight to the stores, past the pile
 var made := {}              # good -> units made
 var clock := 0.0            # seconds played
 var at600 := {}             # `brought` after ten minutes
@@ -88,6 +99,8 @@ func clear() -> void:
 	brought.clear()
 	home.clear()
 	direct.clear()
+	past.clear()
+	spilt.clear()
 	made.clear()
 	clock = 0.0
 	at600 = {}
@@ -99,7 +112,26 @@ func on() -> bool:
 ## True for a building whose goods lie at it.
 static func has_pile(id: String) -> bool:
 	var def: Dictionary = D.B.get(id, {})
-	return def.has("cycle") and def.has("out")
+	return (def.has("out") and (def.has("cycle") or def.get("fell", false))) or id == "pemburu"
+
+## The good that lies at a site: what it makes; at the hunters' lodge, the meat they bring home.
+func good(b: Game.Bld) -> String:
+	return "daging" if b.id == "pemburu" else g.out_res(b)
+
+## What one piece of the pile stands for: a finished batch, a woodcutter's load, a good load of meat.
+func unit(b: Game.Bld) -> float:
+	if b.id == "pemburu":
+		return HUNT_LOAD * D.per_worker("pemburu", b.lvl)
+	return g.batch(b)
+
+## Woodcutters and hunters come out of the wilds with a load: does it go home to their own building, onto its pile?
+## Not while the stores ask for it (then straight to the stores, as it always was), and not when there is no room.
+func goes_home(b: Game.Bld, r: String, n: float) -> bool:
+	var yes := on() and b != null and has_pile(b.id) and r == good(b) and not wanted(r) and not _asked.has(b.uid) \
+		and g.stock_of(b, r) + n <= unit(b) * PILE + 0.01
+	if not yes:
+		past[r] = float(past.get(r, 0.0)) + n
+	return yes
 
 ## How many finished batches fit at a site.
 func room() -> int:
@@ -125,15 +157,15 @@ func wanted(r: String) -> bool:
 
 ## What goes from this site in one walk now (0: nothing asks, or there is no whole batch).
 func load_of(b: Game.Bld) -> float:
-	var q := g.batch(b)
+	var q := unit(b)
 	if q <= 0.0:
 		return 0.0
 	# a warung keeps some meals on the counter for its guests ("counter" in data.gd)
-	var have := g.stock_of(b) - float(D.B[b.id].get("counter", 0.0)) * D.level_mult(b.lvl)
+	var have := g.stock_of(b, good(b)) - float(D.B[b.id].get("counter", 0.0)) * D.level_mult(b.lvl)
 	if not on():
 		_why[b.uid] = ["push", clock]
 		return q if have >= q - 0.01 else 0.0
-	var r := g.out_res(b)
+	var r := good(b)
 	var why := ""
 	if _asked.has(b.uid):
 		why = "asked"
@@ -162,13 +194,13 @@ func ask(b: Game.Bld) -> bool:
 	return true
 
 func can_ask(b: Game.Bld) -> bool:
-	return on() and has_pile(b.id) and b.workers > 0 and not _asked.has(b.uid) and g.stock_of(b) - float(D.B[b.id].get("counter", 0.0)) * D.level_mult(b.lvl) >= 1.0
+	return on() and has_pile(b.id) and b.workers > 0 and not _asked.has(b.uid) and g.stock_of(b, good(b)) - float(D.B[b.id].get("counter", 0.0)) * D.level_mult(b.lvl) >= 1.0
 
 ## Goods of `r` lying at the sites, for a workshop that uses them.
 func lying(r: String) -> float:
 	var n := 0.0
 	for m in g.blds:
-		if has_pile(m.id) and g.out_res(m) == r:
+		if has_pile(m.id) and good(m) == r:
 			n += g.stock_of(m, r)
 	return n
 
@@ -193,10 +225,10 @@ func source(b: Game.Bld, r: String, n: float) -> Game.Bld:
 	var best: Game.Bld = null
 	var bd := 1e9
 	for m in g.blds:
-		if m == b or not has_pile(m.id) or g.out_res(m) != r:
+		if m == b or not has_pile(m.id) or good(m) != r:
 			continue
 		var have := g.stock_of(m, r) - float(D.B[m.id].get("counter", 0.0)) * D.level_mult(m.lvl)
-		if have < minf(n, g.batch(m)) - 0.01:
+		if have < minf(n, unit(m)) - 0.01:
 			continue
 		var d := here.distance_to(Vector2(m.i + m.w() * 0.5, m.j + m.d() * 0.5))
 		if d < bd:
@@ -212,7 +244,7 @@ func source(b: Game.Bld, r: String, n: float) -> Game.Bld:
 
 ## Goods have been taken up at a site (Game.pickup): the reason is counted and done with.
 func took(b: Game.Bld, r: String, n: float) -> void:
-	if n <= 0.0 or r != g.out_res(b) or not has_pile(b.id):
+	if n <= 0.0 or r != good(b) or not has_pile(b.id):
 		return
 	# why: what load_of said a moment ago (the site's own worker loads at once); or somebody has walked here for it:
 	# for a workshop that is short of it, or for the stores because the pile was full (Agents._errand)
@@ -224,7 +256,7 @@ func took(b: Game.Bld, r: String, n: float) -> void:
 	elif g.agents != null:
 		for u in g.agents.folk:
 			if u.state == "pickup" and u.src == b and u.cargo == r and u.dst != null:
-				why = "full" if D.is_store(u.dst.id) else "short"
+				why = "short" if not D.is_store(u.dst.id) else (str(said[0]) if not said.is_empty() else "full")
 				if u.pos.distance_to(g.door(b)) < 0.8:
 					break
 	_asked.erase(b.uid)
@@ -232,7 +264,7 @@ func took(b: Game.Bld, r: String, n: float) -> void:
 		why = "store"   # the Chitty merchant's takings: the treasury always asks
 	carried[why] = int(carried.get(why, 0)) + 1
 	taken[r] = float(taken.get(r, 0.0)) + n
-	log.append([b.uid, r, why, n / maxf(g.batch(b), 0.01), n])
+	log.append([b.uid, r, why, n / maxf(unit(b), 0.01), n])
 	if log.size() > 400:
 		log = log.slice(200)
 	show(b)
@@ -240,14 +272,30 @@ func took(b: Game.Bld, r: String, n: float) -> void:
 func note_made(r: String, n: float) -> void:
 	made[r] = float(made.get(r, 0.0)) + n
 
-func note_brought(b: Game.Bld, r: String, n: float) -> void:
+func note_brought(b: Game.Bld, r: String, n: float, of := -1.0) -> void:
 	brought[r] = float(brought.get(r, 0.0)) + n
-	if b != null and has_pile(b.id) and g.out_res(b) == r:
+	if b != null and has_pile(b.id) and good(b) == r:
 		home[r] = float(home.get(r, 0.0)) + n
+		if of > n:
+			spilt[r] = float(spilt.get(r, 0.0)) + of - n   # (the stores were full: turned away at the door, as it always was)
 
-func note_direct(b: Game.Bld, r: String, n: float) -> void:
-	if b != null and has_pile(b.id) and g.out_res(b) == r:
+## Goods put into a building's own stock by a carrier (Game.dropoff): at their own maker they have come home from the
+## wilds and a piece is laid on the pile; at a workshop they came straight from a pile.
+func laid(from: Game.Bld, to: Game.Bld, r: String, n: float, over := 0.0) -> void:
+	if from == null or not has_pile(from.id) or good(from) != r:
+		return
+	if from == to:
+		note_made(r, n)
+		past[r] = float(past.get(r, 0.0)) + over   # (what found no room after all goes on to the stores)
+		show(to)
+	else:
 		direct[r] = float(direct.get(r, 0.0)) + n
+
+## The stock row of a woodcutters' camp or a hunters' lodge, for its panel (nothing while the pulling is off).
+func rows(b: Game.Bld) -> Array:
+	if not on() or not has_pile(b.id):
+		return []
+	return [{"icon": good(b), "text": "%d/%d" % [int(g.stock_of(b, good(b))), int(round(unit(b) * PILE))], "tone": "", "tip": "tip_stock"}]
 
 ## One line for the measuring runs.
 func report() -> String:
@@ -266,16 +314,19 @@ func report() -> String:
 		var n := lying(r)
 		if n >= 1.0:
 			lie.append("%s:%d" % [r, int(n)])
-	return "pull=%s t=%d | 10min %s | all %s | loads %s | lying %s" % ["on" if on() else "off", int(clock), " ".join(a), " ".join(c), " ".join(w), " ".join(lie)]
+	var dr: PackedStringArray = []
+	for r: String in direct:
+		dr.append("%s:%d" % [r, int(direct[r])])
+	return "pull=%s t=%d | 10min %s | all %s | loads %s | lying %s | direct %s" % ["on" if on() else "off", int(clock), " ".join(a), " ".join(c), " ".join(w), " ".join(lie), " ".join(dr)]
 
 # ---------- what is seen ----------
 
 ## Pieces lying at a site now.
 func pieces(b: Game.Bld) -> int:
-	var q := g.batch(b)
+	var q := unit(b)
 	if q <= 0.0:
 		return 0
-	return clampi(int(ceilf(g.stock_of(b) / q - 0.02)), 0, PILE)
+	return clampi(int(ceilf(g.stock_of(b, good(b)) / q - 0.02)), 0, PILE)
 
 func tick(dt: float) -> void:
 	clock += dt
@@ -293,8 +344,9 @@ func tick(dt: float) -> void:
 static func of(b: Game.Bld) -> MeshInstance3D:
 	return b.node.get_node_or_null(NAME) as MeshInstance3D if b != null and b.node != null and is_instance_valid(b.node) else null
 
-## Bring the pile into line with the stock; only when the number of pieces has changed is anything touched.
-func show(b: Game.Bld) -> void:
+## Bring the pile into line with the stock; only when the number of pieces has changed is anything touched. One
+## piece more or less is seen going down or coming up (`now`: at once, without).
+func show(b: Game.Bld, now := false) -> void:
 	if b.node == null or not is_instance_valid(b.node):
 		return
 	var n := pieces(b)
@@ -308,18 +360,64 @@ func show(b: Game.Bld) -> void:
 		mi.position = Vector3(p[0], p[3], p[1])
 		mi.rotation.y = deg_to_rad(p[2])
 		mi.set_meta("n", -1)
+		mi.set_meta("id", b.id)
+		mi.set_meta("lk", Cargo.look(good(b), b.id))
 		b.node.add_child(mi)
 	var was: int = mi.get_meta("n")
 	if was == n:
 		return
 	mi.set_meta("n", n)
+	if now or was < 0 or Prefs.low or is_instance_valid(_piece) or not _near(mi):
+		_settle(mi)
+		return
+	# the one piece, for a moment its own small mesh: it drops in and settles, or lifts out; then the pile is whole again
+	var up := n > was
+	var k := (n if up else was) - 1
+	_piece = MeshInstance3D.new()
+	_piece.name = "SitePiece"
+	_piece.mesh = mesh(b.id, str(mi.get_meta("lk")), 1, k)
+	_piece.transform = mi.transform
+	_piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.node.add_child(_piece)
+	var pc := _piece
+	var rest := mi.position
+	var tw := pc.create_tween()
+	if up:
+		_draw(mi, n - 1)   # (the rest of a bigger step is there at once)
+		pc.position = rest + Vector3(0, RISE, 0)
+		tw.tween_property(pc, "position", rest, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(pc, "scale", Vector3(1.08, 0.86, 1.08), 0.07)
+		tw.tween_property(pc, "scale", Vector3.ONE, 0.12)
+	else:
+		_draw(mi, n)
+		tw.tween_property(pc, "position", rest + Vector3(0, RISE, 0), 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(pc, "scale", Vector3.ONE * 0.7, 0.3)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(mi):
+			_settle(mi)
+		if is_instance_valid(pc):
+			pc.queue_free())
+
+const RISE := 0.42          # how far a piece comes down or goes up
+
+var _piece: MeshInstance3D  # the one piece on its way (one in the whole kampung at a time)
+
+## The pile as its number says.
+static func _settle(mi: MeshInstance3D) -> void:
+	_draw(mi, int(mi.get_meta("n")))
+
+static func _draw(mi: MeshInstance3D, n: int) -> void:
 	var drawn := n if not Prefs.low else (n + 1) / 2   # Saver: half the pieces, the same steps up and down
-	mi.mesh = mesh(Cargo.look(g.out_res(b), b.id), drawn, row(b.id)) if n > 0 else null
-	if was >= 0 and n > 0 and mi.is_inside_tree():   # a piece put down or taken up: one small movement
-		var up := n > was
-		mi.scale = Vector3(1.06, 0.84, 1.06) if up else Vector3(0.95, 1.1, 0.95)
-		var tw := mi.create_tween()
-		tw.tween_property(mi, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	mi.mesh = mesh(str(mi.get_meta("id")), str(mi.get_meta("lk")), drawn) if n > 0 else null
+
+func _near(mi: MeshInstance3D) -> bool:
+	if not mi.is_inside_tree():
+		return false
+	var cam := mi.get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var at := mi.global_position
+	return cam.is_position_in_frustum(at) and (cam.size if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else cam.global_position.distance_to(at)) < NEAR_VIEW
 
 static func spot(id: String) -> Array:
 	if SPOT.has(id):
@@ -329,23 +427,66 @@ static func spot(id: String) -> Array:
 static func row(id: String) -> int:
 	return int(ROW.get(id, 2))
 
+## How the goods are laid: on the ground in rows, logs stacked, or hung on a pole frame.
+static func style(id: String) -> String:
+	return STYLE.get(id, "rows")
+
+const STYLE := {"balak": "stack", "pemburu": "rack", "jeti": "rack"}
+const RACK_H := 0.66        # the rail of a rack above the ground
+const RACK_STEP := 0.2      # between two things hung on it
+
 ## Where piece k stands in the pile's own frame: the front row from the middle outward, then the row behind.
 static func piece_at(k: int, row: int) -> Vector3:
 	var c := k % row
 	var x := 0.0 if row == 1 else (c - (row - 1) * 0.5) * STEP
 	return Vector3(x + (0.04 if (k / row) % 2 == 1 else 0.0), 0.0, -float(k / row) * STEP * 0.92)
 
-## `n` pieces of a good, as one mesh (made once for each number, shared by every building that makes that good).
-static func mesh(lk: String, n: int, row := 3) -> ArrayMesh:
-	var key := "%s/%d/%d" % [lk, n, row]
+## Piece k of a pile.
+static func _one(b: MB, id: String, lk: String, k: int) -> void:
+	match style(id):
+		"stack":   # logs in their bark, three, two and one
+			var lvl := 0 if k < 3 else (1 if k < 5 else 2)
+			var c := float(k) - 1.0 if lvl == 0 else (float(k) - 3.5 if lvl == 1 else 0.0)
+			var rr := 0.085 - 0.006 * (k % 2)
+			var y := rr + lvl * 0.148
+			var z := c * 0.178
+			var ln := 0.4 - 0.03 * ((k * 2) % 3)
+			b.base = Transform3D.IDENTITY
+			b.tube(PackedVector3Array([Vector3(-ln, y, z), Vector3(ln, y, z)]), rr, Cargo.BARK.lightened(0.04 * (k % 3)), MB.COL, 7)
+			for sx: float in [-1.0, 1.0]:
+				b.sph(rr * 0.9, sx * ln, y, z, Color(0.88, 0.7, 0.46), MB.COL, Vector3(0.12, 1, 1), 7, 4)
+		"rack":   # hung from the rail, side by side
+			var what := lk
+			if lk == "daging" or lk == "venison" or lk == "fowl":
+				what = "venison" if k % 2 == 0 else "fowl"
+			var x := (float(k) - 2.5) * RACK_STEP
+			Cargo._hang(b, Transform3D(Basis(Vector3.UP, 0.5 * k).scaled(Vector3.ONE * (SCALE * 0.9)), Vector3(x, RACK_H - 0.02, 0.0)), what, 1)
+		_:
+			var o := Transform3D(Basis(Vector3.UP, 0.7 * k + 0.3).scaled(Vector3.ONE * SCALE), piece_at(k, row(id)))
+			Cargo._core(b, o, lk, 1 if k % 3 != 2 else 2)
+	b.base = Transform3D.IDENTITY
+
+## `n` pieces of a good at a building of the sort `id`, as one mesh (made once for each number, shared by every
+## building of that sort); with `only` >= 0 that one piece by itself, for the moment it is put down or taken up.
+static func mesh(id: String, lk: String, n: int, only := -1) -> ArrayMesh:
+	var key := "%s/%s/%d/%d" % [style(id) if style(id) != "rows" else str(row(id)), lk, n, only]
 	if _meshes.has(key):
 		return _meshes[key]
 	var b := MB.new()
 	var lean := Props.lean
 	Props.lean = 2
-	for k in n:
-		var o := Transform3D(Basis(Vector3.UP, 0.7 * k + 0.3).scaled(Vector3.ONE * SCALE), piece_at(k, row))
-		Cargo._core(b, o, lk, 1 if k % 3 != 2 else 2)
+	if only >= 0:
+		_one(b, id, lk, only)
+	else:
+		if style(id) == "rack":   # a simple frame of poles: two forked posts and a rail
+			b.base = Transform3D.IDENTITY
+			var half := 3.0 * RACK_STEP + 0.02
+			for sx: float in [-1.0, 1.0]:
+				b.cyl(0.02, 0.026, RACK_H + 0.07, sx * half, (RACK_H + 0.07) * 0.5, 0, Cargo.WOOD, MB.COL, 6)
+				b.tube(PackedVector3Array([Vector3(sx * half, 0.0, 0.2), Vector3(sx * half, RACK_H * 0.8, 0.0), Vector3(sx * half, 0.0, -0.2)]), 0.014, Cargo.WOOD.darkened(0.1), MB.COL, 4)
+			b.tube(PackedVector3Array([Vector3(-half - 0.06, RACK_H, 0), Vector3(half + 0.06, RACK_H, 0)]), 0.018, Cargo.CANE.darkened(0.15), MB.COL, 6)
+		for k in n:
+			_one(b, id, lk, k)
 	b.reset()
 	Props.lean = lean
 	# one surface, one draw call: the few leaves among the goods go in with the rest
