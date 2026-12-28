@@ -486,6 +486,10 @@ func _ready() -> void:
 			await Review.check_notes(self)
 			get_tree().quit()
 			return
+		if arg("check") == "calendar":
+			await ReviewCalendar.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "year":
 			await ReviewYear.check(self)
 			get_tree().quit()
