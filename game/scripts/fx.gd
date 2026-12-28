@@ -41,6 +41,7 @@ var _rings: MultiMeshInstance3D
 static var _mist: ShaderMaterial
 static var _field: ArrayMesh            # the bank of mist that lies on a paddy
 var _leaves: CPUParticles3D
+var _dry_leaves: CPUParticles3D
 var _banks: MeshInstance3D              # mist along this site's river and shore
 var _shafts: MeshInstance3D
 var _sunbeams: ShaderMaterial
@@ -85,6 +86,7 @@ func set_low(v: bool) -> void:
 			_pollen.emitting = false
 		if _leaves:
 			_leaves.emitting = false
+			_dry_leaves.emitting = false
 		if sky:
 			sky.post_mat.set_shader_parameter("cloud", 0.0)
 
@@ -118,6 +120,7 @@ func _process(dt: float) -> void:
 	_mist.set_shader_parameter("tint", Vector3(mist_light.r, mist_light.g, mist_light.b))
 	var mist := maxf(sky.dawn * (0.61 - 0.33 * sky.rain_strength), wet * 0.21)
 	mist = maxf(mist, float(Terrain.site().get("mist", 0.0)) * (0.7 + 0.12 * sin(sky.t * TAU * 3.0)))   # (the highlands: at every hour)
+	mist = maxf(mist, 0.17 * sky.months.x * (1.0 - 0.45 * sky.noon))   # the wet months (Year): a little of it hangs about all day
 	_mist.set_shader_parameter("amount", mist * lerpf(0.30, 0.82, smoothstep(3.0, 17.0, rig.zoom)))
 	_banks.visible = mist > 0.004
 	var light := (0.21 * sky.dawn + 0.13 * sky.gold + 0.18 * sky.noon) * (1.0 - sky.overcast)
@@ -139,6 +142,8 @@ func _process(dt: float) -> void:
 	_pollen.emitting = fair
 	_pollen.position = Vector3(c.x, 1.3, c.z)
 	_leaves.emitting = day > 0.3
+	_dry_leaves.emitting = day > 0.3 and sky.months.y > 0.4   # the dry months shed more (Year); those in the air drift down and are not followed
+	_dry_leaves.position = _leaves.position
 	_leaves.position = Vector3(c.x - 1.5, 2.6, c.z)
 	_fly(dt, fair)
 	_bat_flight(dt)
@@ -744,6 +749,11 @@ func _make_leaves() -> void:
 	_leaves.color_initial_ramp = g
 	_leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_leaves)
+	# as many again, and half as many more, for the dry months
+	_dry_leaves = _leaves.duplicate() as CPUParticles3D
+	_dry_leaves.amount = 24
+	_dry_leaves.preprocess = 0.0
+	add_child(_dry_leaves)
 
 ## Fireflies keep to the water's edge and the skirts of the forest.
 func _place_flies(terrain: Terrain) -> void:

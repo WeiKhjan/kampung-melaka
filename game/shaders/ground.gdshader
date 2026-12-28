@@ -16,6 +16,7 @@ uniform vec3 strata = vec3(1.0);   // tint of the soil and rock layers at the cu
 uniform vec3 lamp_col = vec3(1.0, 0.7, 0.4);
 uniform vec3 shallow : source_color = vec3(0.5, 0.86, 0.76);   // the colour of the water where it is thin
 global uniform float precipitation;
+global uniform vec4 season;   // the year (scripts/year.gd): x wet months, y dry months
 varying vec3 wp;
 #include "shore.gdshaderinc"
 varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
@@ -98,6 +99,11 @@ void fragment() {
 		g *= 0.67 + 0.27 * broad + 0.26 * clump * (0.6 + 0.4 * fin.r) + (fin.r - 0.5) * 0.24;
 		g = mix(g, g * vec3(1.12, 1.04, 0.84), smoothstep(0.46, 0.78, broad) * 0.65);          // bleached by the sun
 		g = mix(g, g * vec3(0.62, 0.8, 0.82), smoothstep(0.52, 0.24, broad) * 0.8);            // shade and damp
+		// the year: the lawn drinks and deepens in the wet months; in the dry ones it pales to gold, the open crowns first
+		g *= mix(vec3(1.0), vec3(0.81, 0.95, 0.87), season.x);
+		vec3 straw = g * vec3(1.34, 1.14, 0.76);
+		straw = mix(straw, vec3(dot(straw, vec3(0.3, 0.6, 0.1))) * vec3(1.12, 1.0, 0.8), 0.3);   // pale, not yellow
+		g = mix(g, straw, season.y * (0.5 + 0.5 * smoothstep(0.3, 0.75, broad + (clump - 0.5) * 0.25)));
 		if (fine_detail > 0.5) {
 			float clover = smoothstep(0.5, 0.7, texture(noise_tex, p * 0.12 + 0.43).r + (tus.g - 0.2) * 0.12) * UV.x;
 			g = mix(g, vec3(0.075, 0.15, 0.05) * (0.6 + 0.9 * smoothstep(0.02, 0.2, fin.g)), clover * 0.42);
@@ -131,6 +137,7 @@ void fragment() {
 		float worn = smoothstep(0.24, 0.62, max(land.r, shoulder * 0.72) + ragged);
 		float thin = smoothstep(0.02, 0.4, max(land.r, shoulder * 0.6) + ragged * 0.8) * 0.45;   // tired grass before the earth shows
 		vec3 dirt = mix(vec3(0.245, 0.185, 0.12), vec3(0.45, 0.365, 0.25), clamp(mid.r * 0.75 + fin.r * 0.4 - 0.05, 0.0, 1.0));
+		dirt *= mix(vec3(1.0), vec3(1.2, 1.15, 1.06), season.y) * (1.0 - 0.14 * season.x);   // dusty in the dry months, dark and damp in the wet
 		dirt = mix(dirt, vec3(0.5, 0.42, 0.3), smoothstep(0.2, 0.34, fin.g) * smoothstep(0.5, 0.62, mid.r) * 0.6);   // grit
 		c = mix(c, c * vec3(1.18, 0.96, 0.72), thin * dry * UV.x);
 		c = mix(c, dirt, worn * dry * 0.92);
@@ -247,6 +254,8 @@ void fragment() {
 				c = mix(c, mix(c * 0.7, shallow * (1.0 - 0.6 * night_glow), 0.3 + 0.3 * depth), sheet * (0.5 + 0.4 * depth) * sea);
 			}
 		}
+		// the wet months: the banks of the streams stay dark, the water stands a little higher against them
+		wet = max(wet, smoothstep(0.62, 0.2, wd + (mid.r - 0.5) * 0.3) * season.x * (1.0 - sea) * (1.0 - UV.y) * 0.7);
 		c *= mix(vec3(1.0), mix(vec3(0.62, 0.57, 0.53), vec3(0.7, 0.67, 0.64), sea), wet);   // (pale beach sand darkens less)
 		rough = mix(rough, 0.42, wet);
 		spec = mix(spec, 0.4, wet);
@@ -262,10 +271,12 @@ void fragment() {
 		rough = mix(rough, 0.7, surf_w);
 		bump *= 1.0 - 0.8 * max(sheet, surf_w);
 		// monsoon: everything soaks up the water, puddles stand in the hollows of the worn ground
+		// (in the wet months some of them never quite dry between the showers)
 		float puddle = 0.0;
-		if (wetness > 0.01) {
+		float pooled = max(wetness, 0.45 * season.x);
+		if (pooled > 0.01) {
 			float hollow = mid.r + (big.r - 0.5) * 0.3;
-			puddle = (1.0 - smoothstep(0.29, 0.47, hollow)) * smoothstep(0.15, 0.6, max(worn, shoulder)) * wetness * dry * step(0.0, wd);
+			puddle = (1.0 - smoothstep(0.29, 0.47, hollow)) * smoothstep(0.15, 0.6, max(worn, shoulder)) * pooled * dry * step(0.0, wd);
 			c *= mix(vec3(1.0), vec3(0.76, 0.78, 0.8), wetness);
 			c *= 1.0 - 0.32 * puddle;
 			rough = mix(rough, 0.5, wetness * 0.8);

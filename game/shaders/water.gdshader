@@ -19,6 +19,7 @@ global uniform float night_glow;
 global uniform float wetness;
 global uniform float precipitation;
 global uniform float fine_detail;
+global uniform vec4 season;   // the year (scripts/year.gd): x wet months, y dry months
 varying vec3 wp;
 #include "shore.gdshaderinc"
 varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
@@ -58,7 +59,9 @@ void fragment() {
 		g *= 1.0 - 0.9 * night_glow + 0.54 * precipitation;   // calm after dark unless rain disturbs the surface
 		vec3 nw = normalize(vec3(-g.x * 0.9, 1.0, -g.y * 0.9));
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
-		float d = s + (b.r - 0.5) * 0.35;
+		// the year: rivers and ponds run full and a little clouded in the wet months, low and clear in the dry ones
+		float full = (0.3 * season.x - 0.22 * season.y) * max(flow, pond);
+		float d = s + (b.r - 0.5) * 0.35 + full;
 		vec3 c = mix(shallow, middle, smoothstep(0.0, 0.75, d));
 		c = mix(c, deep, smoothstep(0.6, mix(3.6, 1.7, flow), d));
 		c *= 0.86 + 0.28 * mix(b.r, a.r, flow * 0.7);
@@ -108,6 +111,7 @@ void fragment() {
 			lace *= 1.0 - sea;
 			roll *= 1.0 - sea;
 		}
+		c = mix(c, c * vec3(1.0, 0.93, 0.76) + vec3(0.03, 0.02, 0.0), 0.3 * season.x * flow);   // silt carried down by the rains
 		c = mix(c, c * vec3(0.4, 0.42, 0.34) + vec3(0.02, 0.035, 0.012), pond * 0.9);   // dark, leafy water
 		float churn = smoothstep(1.02 - COLOR.b, 1.25 - COLOR.b, a.r * 0.55 + b.r * 0.45 + 0.12) * step(0.01, COLOR.b);
 		float foam = clamp(max(max(max(lace * 0.9, roll * 0.85), churn), surf_w), 0.0, 1.0);
@@ -168,7 +172,7 @@ void fragment() {
 			lit += vec3(0.62, 0.74, 0.95) * gt.a * dash * smoothstep(0.35, 0.85, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
 		}
 		ALBEDO = c * dim;
-		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s)) * thin + foam * 0.55 * mix(1.0, thin, 0.5) + web * 0.2 * thin, 0.0, 0.97);
+		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s + full)) * thin + foam * 0.55 * mix(1.0, thin, 0.5) + web * 0.2 * thin, 0.0, 0.97);
 		ROUGHNESS = mix(0.09 + 0.2 * high, 0.7, foam);
 		SPECULAR = (0.6 - 0.46 * high) * (1.0 - 0.9 * night_glow);
 		// sun and lamp glints that catch the bloom

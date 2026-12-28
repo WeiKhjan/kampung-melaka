@@ -11,6 +11,7 @@ uniform float fire_on = 1.0;   // 0 in MB.mat_cold, which Fx puts on the fire su
 global uniform float wind_power;
 global uniform float wetness;
 global uniform float fine_detail;   // 0 in the Saver setting: skips the weathering that costs extra noise
+global uniform vec4 season;        // the year (scripts/year.gd): x wet months, y dry months, z flowers out for a feast
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;   // G = lamplight (scripts/look.gd)
 uniform float map_size = 48.0;   // tiles along one side of the land, set by Look
 varying flat float v_mat;
@@ -42,6 +43,10 @@ vec3 dnoise(vec2 p) {
 float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px); }
 
 void vertex() {
+#ifdef BLOOM
+	// flowers set out for a feast (Year): each plant comes up in its own time as the day nears, and goes after it
+	VERTEX *= smoothstep(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.x + 0.4, season.z);
+#endif
 	v_mat = UV2.x;
 	if (UV2.x > 17.5 && UV2.x < 18.5) {   // a free-standing flame: drawn as fire, and gone altogether when the fire is out
 		v_mat = 7.0;
@@ -128,6 +133,11 @@ void fragment() {
 		float rib = abs(fract(uv.y * 10.0 - across * 4.0) - 0.5);
 		d *= 1.0 + seen(10.0, px) * (0.32 * midrib + 0.1 * (1.0 - smoothstep(0.0, 0.18, rib)));
 	}
+	// the year: what is green deepens in the wet months and pales toward gold in the dry ones, the grass more than
+	// the crowns. Flowers and fruit keep their colours, and so does the rice (v_mat 22: its colour tells its growth).
+	float leafy = clamp((c.g - max(c.r, c.b)) * 7.0, 0.0, 1.0) * step(v_mat, 21.5);
+	c *= mix(vec3(1.0), vec3(0.8, 0.95, 0.9), season.x * leafy);
+	c = mix(c, c * vec3(1.24, 1.05, 0.7), season.y * leafy * mix(1.0, 0.42, smoothstep(0.2, 1.1, v_wp.y)));
 	float patchy = vnoise(v_wp.xz * 0.55 + v_wp.y * 0.3);
 	c *= mix(vec3(0.64, 0.83, 1.07), vec3(1.11, 1.04, 0.78), patchy * 0.65 + dab * 0.35);
 	c *= mix(0.9, 1.06, smoothstep(0.0, 1.7, v_wp.y));    // the crowns take the sun, the undergrowth stays in shade

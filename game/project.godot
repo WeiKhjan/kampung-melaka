@@ -78,6 +78,10 @@ fine_detail={
 "type": "float",
 "value": 1.0
 }
+season={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 see_at={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

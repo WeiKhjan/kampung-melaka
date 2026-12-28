@@ -28,6 +28,7 @@ var rain_left := 0.0
 var next_rain := 150.0
 var rain_gap := 1.0   # the season: how long the dry spells are, times the usual (Story.RAIN_GAP: the north-east monsoon is wet)
 var wind := 0.3       # the season: how hard the wind blows on a dry day (Story.WIND)
+var months := Vector2.ZERO   # the year's look (Year): x 0..1 the wet months, y 0..1 the dry ones; (0, 0) = as it always was
 var sun: DirectionalLight3D
 var env: Environment
 var post_mat: ShaderMaterial
@@ -374,6 +375,11 @@ func apply(dt: float) -> void:
 	air = air.lerp(Color(0.46, 0.55, 0.61) * lerpf(1.0, 0.32, night), gloom)
 	air = air.lerp(Color(0.24, 0.32, 0.41) * lerpf(1.0, 0.4, night), squall)
 	air = air.lerp(Color(0.74, 0.82, 1.0), _flash * 0.46)
+	# the year (Year): a hazy golden light in the dry months, soft cool air in the wet ones. By day and under an open sky.
+	var open_day := (1.0 - night) * (1.0 - gloom)
+	sun.light_color = sun.light_color.lerp(Color(1.0, 0.76, 0.46), 0.2 * months.y * open_day).lerp(Color(0.84, 0.93, 1.0), 0.14 * months.x * open_day)
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.8, 0.74, 0.6), 0.16 * months.y * open_day)
+	air = air.lerp(Color(0.95, 0.84, 0.62), 0.2 * months.y * open_day).lerp(Color(0.6, 0.72, 0.76), 0.16 * months.x * open_day)
 	env.background_color = air
 	env.fog_light_color = air
 	env.fog_light_energy = 1.0
@@ -383,6 +389,8 @@ func apply(dt: float) -> void:
 	env.fog_density = lerpf(hz - 0.04 * noon, HAZE_RAIN, gloom)
 	env.fog_height = lerpf(-0.6, 0.26, dawn)
 	env.fog_height_density = lerpf(0.16, 0.3, dawn)
+	env.fog_density += 0.05 * months.x + 0.035 * months.y   # damp air, dusty air
+	env.fog_height = lerpf(env.fog_height, 0.3, 0.3 * months.x)
 	var hung: float = float(Terrain.site().get("mist", 0.0))   # a place where the cloud never quite lifts
 	if hung > 0.0:
 		env.fog_density = maxf(env.fog_density, lerpf(env.fog_density, HAZE_DAWN + 0.06, hung))
@@ -422,6 +430,7 @@ func apply(dt: float) -> void:
 	env.glow_intensity = lerpf(lerpf(0.38, 0.64, low_sun), 1.12, night)
 	# grade (post.gdshader). The Saver setting has no post pass: the environment carries a plain version of it.
 	var fresh := smoothstep(0.0, 0.5, wet) * (1.0 - gloom)   # washed and glowing after a shower
+	fresh = maxf(fresh, 0.5 * months.x * (1.0 - gloom))       # the wet months keep some of that all day
 	env.adjustment_saturation = lerpf(0.9, 1.04, fresh) if Prefs.low else 1.0
 	env.adjustment_contrast = 1.05 if Prefs.low else 1.0
 	env.adjustment_brightness = 1.04 if Prefs.low else 1.0
