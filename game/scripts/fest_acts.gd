@@ -25,7 +25,9 @@ class Scene extends Festival.Act:
 	func start(_snap: bool) -> void:
 		mid = v.mid3() if mid == Vector3.ZERO else mid
 		for e: Array in things:
-			f.prop(self, e[0], v.at(e[1], e[2]), v.rot + float(e[3]), float(e[4]) if e.size() > 4 else 0.0)
+			var q := f.prop(self, e[0], v.at(e[1], e[2]), v.rot + float(e[3]), float(e[4]) if e.size() > 4 else 0.0)
+			if _walled(v.at(e[1], e[2])):
+				q.set_meta("walled", true)
 		todo = marks.duplicate()
 		_fill()
 	func _fill() -> void:
@@ -72,6 +74,55 @@ class Scene extends Festival.Act:
 		p.next = k.get("next", [])
 		p.next_t = randf_range(2.0, 6.0)
 		f.send(p, v.at(k["x"], k["z"]), v)
+		p.walled = _walled(p.goal)
+	## Does another building than their own stand there?
+	func _walled(at: Vector2) -> bool:
+		var t := Vector2i(floori(at.x), floori(at.y))
+		return f.g.is_solid(t) and f.g.occ.get(t) != v.b
+	## The player has built, moved or pulled something down meanwhile: a scene goes along with its building and ends
+	## when that is gone, and nobody is left standing in the walls of a house that has been put up over them.
+	func keep_up() -> void:
+		if v == null:
+			return
+		if v.b != null:
+			if not f.g.blds.has(v.b):
+				over = true
+				return
+			var n := f.of(v.b)
+			if not n.o.is_equal_approx(v.o) or not is_equal_approx(n.rot, v.rot):
+				_go_along(n)
+		for k in range(parts.size() - 1, -1, -1):
+			var p := parts[k]
+			if not p.walled and p.mode != Festival.MARCH and _walled(p.goal):
+				parts.remove_at(k)
+				f.let_go(p)
+		for q: Node3D in props:
+			if q.visible and not q.has_meta("walled") and not (q is LionDance) and _walled(Vector2(q.position.x, q.position.z)):
+				q.visible = false
+	func _go_along(n: Festival.Venue) -> void:
+		var was := v
+		v = n
+		var turn := n.rot - was.rot
+		var ground := f.g.terrain
+		for p in parts:
+			var q := f._local(was, p.goal)
+			if p.face < 90.0:
+				p.face = wrapf(p.face + turn, -PI, PI)
+			p.u.lift = 0.0   # (off the floor that is no longer there; the lift comes back as they arrive)
+			f.send(p, n.at(q.x, q.y), n)
+			p.walled = _walled(p.goal)
+		for q: Node3D in props:
+			if q is LionDance:
+				continue
+			var at := Vector2(q.position.x, q.position.z)
+			var l := f._local(was, at)
+			var to := n.at(l.x, l.y)
+			q.position = Vector3(to.x, q.position.y - ground.walk_y(at.x, at.y) + ground.walk_y(to.x, to.y), to.y)
+			q.rotation.y += turn
+			if _walled(to):
+				q.set_meta("walled", true)
+		var c := f._local(was, Vector2(mid.x, mid.z))
+		mid = Vector3(n.at(c.x, c.y).x, mid.y, n.at(c.x, c.y).y)
 	func tick(dt: float) -> void:
 		_wait -= dt
 		if _wait <= 0.0:
