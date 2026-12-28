@@ -52,7 +52,9 @@ var _msg := "hint"
 var _glow := 0.0
 var _end_t := 0.0
 var _key := ""
-var _rects: Array = []       # where each pit is on the board: [centre, radius], by its number
+var _rects: Array = []       # where each pit is on the board: [centre, half its width, half its height], by its number
+var _tall := false           # an upright screen: the board takes its whole width, with long holes for a thumb
+var _name: Label
 var _rng := RandomNumberGenerator.new()
 
 func _begin(u: Agents.Unit) -> void:
@@ -87,7 +89,7 @@ func _partner(u: Agents.Unit) -> Agents.Unit:
 				best = m
 	return best
 
-func _name() -> String:
+func _who() -> String:
 	return g.agents.name_of(opp) if opp != null and not opp.gone else SAY["friend"][L.lang]
 
 # ---------- the rules ----------
@@ -221,12 +223,14 @@ func _build() -> void:
 	var head := ui.hbox(8)
 	col.add_child(head)
 	if opp != null:
-		head.add_child(ui.pic(Walk.face_key(opp), 40, true))
-	var nm := ui.lbl(_name(), 19, UI.MAROON)
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nm.clip_text = true
-	head.add_child(nm)
+		head.add_child(ui.pic(Walk.face_key(opp), 56 if w.root.get_viewport_rect().size.x < w.root.get_viewport_rect().size.y else 40, true))
+	_name = ui.lbl(_who(), 19, UI.MAROON)
+	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name.clip_text = true
+	head.add_child(_name)
 	var x := ui.ibtn("close", func() -> void: w._do("done"), 1)
+	if w.root.get_viewport_rect().size.x < w.root.get_viewport_rect().size.y:
+		x.custom_minimum_size = Vector2(76, 64)
 	head.add_child(x)
 	board = Control.new()
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -235,7 +239,7 @@ func _build() -> void:
 	col.add_child(board)
 	var foot := ui.hbox(8)
 	col.add_child(foot)
-	foot.add_child(ui.pic(Walk.face_key(w.who), 40, true))
+	foot.add_child(ui.pic(Walk.face_key(w.who), 56 if w.root.get_viewport_rect().size.x < w.root.get_viewport_rect().size.y else 40, true))
 	note = ui.lbl("", 16, UI.INK, true)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(note)
@@ -243,15 +247,18 @@ func _build() -> void:
 func _lay() -> void:
 	var s := w.root.get_viewport_rect().size
 	box.visible = not ui.hidden and not w.shy
-	var bw := minf(560.0, s.x - 30.0)
-	var key := "%d|%s|%d|%d" % [int(bw), _msg, L.lang, turn]
+	_tall = s.x < s.y
+	var bw := s.x - 28.0 if _tall else minf(560.0, s.x - 30.0)
+	var key := "%d|%s|%d|%d|%s" % [int(bw), _msg, L.lang, turn, str(_tall)]
 	if key != _key:
 		_key = key
-		board.custom_minimum_size = Vector2(bw, maxf(168.0, bw * 0.44))
-		note.custom_minimum_size = Vector2(bw - 60.0, 44.0)
+		board.custom_minimum_size = Vector2(bw, bw * 0.64 if _tall else maxf(168.0, bw * 0.44))
+		note.custom_minimum_size = Vector2(bw - 76.0 if _tall else bw - 60.0, 66.0 if _tall else 44.0)
+		note.add_theme_font_size_override("font_size", 24 if _tall else 16)
+		_name.add_theme_font_size_override("font_size", 27 if _tall else 19)
 		var text: String = HINT[L.lang]
 		if _msg != "hint" and _msg != "":
-			text = (SAY[_msg][L.lang] as String).format({"who": _name()})
+			text = (SAY[_msg][L.lang] as String).format({"who": _who()})
 		elif _msg == "" and moves > 2:
 			text = ""
 		note.text = text
@@ -261,15 +268,16 @@ func _lay() -> void:
 ## Where the pits are, for the size the board has now.
 func _measure() -> void:
 	var s := board.size
-	var house := s.x * 0.13
+	var house := s.x * (0.12 if _tall else 0.13)
 	var step := (s.x - house * 2.0) / HOLES
 	var r := minf(step * 0.45, s.y * 0.21)
+	var ry := minf(r * 1.45, s.y * 0.16) if _tall else r
 	_rects.resize(12)
 	for i in HOLES:
-		_rects[i] = [Vector2(house + step * (HOLES - 1 - i + 0.5), s.y * 0.72), r]
-		_rects[MINE + 1 + i] = [Vector2(house + step * (i + 0.5), s.y * 0.28), r]
-	_rects[MINE] = [Vector2(house * 0.52, s.y * 0.5), house * 0.4]
-	_rects[THEIRS] = [Vector2(s.x - house * 0.52, s.y * 0.5), house * 0.4]
+		_rects[i] = [Vector2(house + step * (HOLES - 1 - i + 0.5), s.y * 0.73), r, ry]
+		_rects[MINE + 1 + i] = [Vector2(house + step * (i + 0.5), s.y * 0.27), r, ry]
+	_rects[MINE] = [Vector2(house * 0.52, s.y * 0.5), house * 0.4, s.y * 0.36]
+	_rects[THEIRS] = [Vector2(s.x - house * 0.52, s.y * 0.5), house * 0.4, s.y * 0.36]
 
 func _touch(ev: InputEvent) -> void:
 	var down: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed)
@@ -277,7 +285,7 @@ func _touch(ev: InputEvent) -> void:
 		return
 	_measure()
 	var q: Vector2 = ev.position
-	var step := (board.size.x - board.size.x * 0.26) / HOLES
+	var step := (board.size.x - board.size.x * (0.24 if _tall else 0.26)) / HOLES
 	for i in HOLES:   # the whole lower half of its column counts: a thumb is bigger than a hole
 		var c: Vector2 = _rects[i][0]
 		if absf(q.x - c.x) <= step * 0.5 and q.y > board.size.y * 0.5:
@@ -299,41 +307,52 @@ func _draw() -> void:
 	for i in 12:
 		var c: Vector2 = _rects[i][0]
 		var r: float = _rects[i][1]
+		var ry: float = _rects[i][2]
 		var is_house := i == MINE or i == THEIRS
 		var mine := i <= MINE
 		if is_house:   # a long hollow
-			board.draw_style_box(ui.sbox(WOOD.darkened(0.45), int(r), UI.GOLD if mine else WOOD.darkened(0.6), 3, 0), Rect2(c - Vector2(r, s.y * 0.36), Vector2(r * 2.0, s.y * 0.72)))
+			_hollow(c, r, ry, WOOD.darkened(0.45), UI.GOLD if mine else WOOD.darkened(0.6))
 		else:
 			if mine and turn == 0 and hand == 0 and not done and pits[i] > 0:   # the player's to tap: a ring, a warmer one where it is good
 				var fine := good(i, 0)
-				board.draw_circle(c, r + 5.0, Color(UI.GOLD, (0.5 + 0.5 * pulse) if fine else 0.28))
-			board.draw_circle(c, r, WOOD.darkened(0.45))
+				_hollow(c, r + 5.0, ry + 5.0, Color(UI.GOLD, (0.5 + 0.5 * pulse) if fine else 0.28))
+			_hollow(c, r, ry, WOOD.darkened(0.45))
 		if i == at and _flash > 0.0:
-			board.draw_circle(c, r + 3.0, Color(1.0, 0.95, 0.75, _flash * 0.6))
-		_seeds(c, r if not is_house else r * 0.92, pits[i], i, is_house)
+			_hollow(c, r + 3.0, ry + 3.0, Color(1.0, 0.95, 0.75, _flash * 0.6))
+		_seeds(c, r if not is_house else r * 0.92, ry if not is_house else r * 0.92 * 2.2, pits[i], i, is_house)
 		var n := str(pits[i])
-		var fs := 22 if is_house else 16
+		var fs := (38 if _tall else 22) if is_house else (30 if _tall else 16)
 		var w_ := font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var ty := c.y + r + fs + 1.0 if (mine and not is_house) else c.y - r - 5.0
+		var ty := c.y + ry + fs + 1.0 if (mine and not is_house) else c.y - ry - 5.0
 		if is_house:
 			ty = c.y - s.y * 0.36 - 5.0 if not mine else c.y + s.y * 0.36 + fs
 			ty = clampf(ty, fs, s.y - 3.0)
+			if _tall:   # no room beside the house on a narrow board: its count stands in it, at its own end
+				ty = c.y + ry - 10.0 if mine else c.y - ry + fs + 2.0
 		board.draw_string(font, Vector2(c.x - w_ * 0.5, ty), n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.CREAM)
 	if hand > 0 and at >= 0:   # the hand with what is left in it, over the hole it has come to
 		var c: Vector2 = _rects[at][0]
-		var up := Vector2(0, -(_rects[at][1] as float) * 0.9)
-		board.draw_circle(c + up, 13.0, Color(UI.INK, 0.82))
+		var up := Vector2(0, -(_rects[at][2] as float) * 0.9)
+		var fs := 26 if _tall else 16
+		board.draw_circle(c + up, fs * 0.8, Color(UI.INK, 0.82))
 		var n := str(hand)
-		var w_ := font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		board.draw_string(font, c + up + Vector2(-w_ * 0.5, 6.0), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UI.CREAM)
+		var w_ := font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		board.draw_string(font, c + up + Vector2(-w_ * 0.5, fs * 0.36), n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.CREAM)
+
+## A hole in the wood: round, or long where the screen is upright.
+func _hollow(c: Vector2, r: float, ry: float, col: Color, rim := Color(0, 0, 0, 0)) -> void:
+	if absf(ry - r) < 0.5 and rim.a == 0.0:
+		board.draw_circle(c, r, col)
+	else:
+		board.draw_style_box(ui.sbox(col, int(r), rim, 3 if rim.a > 0.0 else 0, 0), Rect2(c - Vector2(r, ry), Vector2(r, ry) * 2.0))
 
 ## The seeds of a pit, laid out as they would lie: a ring, then a ring round that.
-func _seeds(c: Vector2, r: float, n: int, pit: int, tall: bool) -> void:
-	var sr := clampf(r * 0.2, 3.5, 7.0)
-	for k in mini(n, 24 if tall else 12):
+func _seeds(c: Vector2, r: float, ry: float, n: int, pit: int, house: bool) -> void:
+	var sr := clampf(r * 0.2, 3.5, 12.0 if _tall else 7.0)
+	for k in mini(n, 24 if house else 12):
 		var a := k * 2.39996 + pit
-		var d := sqrt((k + 0.5) / (24.0 if tall else 12.0)) * (r - sr - 1.0)
-		var q := c + Vector2(cos(a) * d, sin(a) * d * (2.2 if tall else 1.0))
+		var d := sqrt((k + 0.5) / (24.0 if house else 12.0)) * (r - sr - 1.0)
+		var q := c + Vector2(cos(a) * d, sin(a) * d * ry / r)
 		board.draw_circle(q + Vector2(0.7, 1.0), sr, Color(0, 0, 0, 0.3))
 		board.draw_circle(q, sr, HUES[(k + pit * 3) % HUES.size()])
 		board.draw_circle(q - Vector2(sr, sr) * 0.3, sr * 0.3, Color(1, 1, 1, 0.55))
@@ -347,7 +366,7 @@ func _end(u: Agents.Unit) -> String:
 		if not g.bonds._today.has(key):
 			g.bonds._today[key] = true
 			g.bonds.add(opp, Bonds.TALK_LIKED if done else Bonds.TALK)
-	var who := _name()
+	var who := _who()
 	if done:
 		return (WORDS["done"][L.lang] as String).format({"a": pits[MINE], "b": pits[THEIRS], "who": who})
 	return (WORDS["left"][L.lang] as String).format({"who": who})

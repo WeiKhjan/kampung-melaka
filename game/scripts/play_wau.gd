@@ -279,13 +279,14 @@ func _band(a: Vector3, b_: Vector3, eye: Vector3, ha: float, hb: float, c: Color
 	for q: Vector3 in [a - side * ha, a + side * ha, b_ + side * hb, a - side * ha, b_ + side * hb, b_ - side * hb]:
 		_im.surface_add_vertex(q)
 
-## One short line at the top: what to do, and then only how many flowers.
+## One short line at the top: what to do, and after a while only how many flowers.
 func _words() -> void:
 	var s := w.root.get_viewport_rect().size
 	box.visible = not ui.hidden and not w.shy and (got > 0 or t < 14.0)
 	if not box.visible:
 		return
-	var key := "%d|%d|%d" % [got, L.lang, int(s.x)]
+	var early := t < 14.0   # the line of what to do stays that long, whatever has been touched meanwhile
+	var key := "%d|%d|%d|%s" % [got, L.lang, int(s.x), str(early)]
 	if key != _box_key:
 		_box_key = key
 		for c in box.get_children():
@@ -296,15 +297,18 @@ func _words() -> void:
 		box.add_child(h)
 		h.add_child(ui.icon("fun", 24, false))
 		if got > 0:
-			h.add_child(ui.lbl("× %d" % got, 20, UI.CREAM))
-		else:
-			var l := ui.lbl(HINT[L.lang], 17, UI.CREAM, true)
-			l.custom_minimum_size = Vector2(minf(330.0, s.x - 90.0), 0)
+			h.add_child(ui.lbl("× %d" % got, 26 if s.x < s.y else 20, UI.CREAM))
+		if early:
+			var up := s.x < s.y   # an upright phone shows everything smaller: larger letters there
+			var l := ui.lbl(HINT[L.lang], 23 if up else 17, UI.CREAM, true)
+			l.custom_minimum_size = Vector2(minf(520.0 if up else 330.0, s.x - 90.0), 0)
 			h.add_child(l)
 		box.reset_size()
 	var top := ui._top_bottom + 8.0
 	if s.x < s.y * 1.2 and w.card.visible:
-		top = w.card.position.y + w.card.size.y + 46.0   # (under where the toasts come up)
+		top = w.card.position.y + w.card.size.y + 6.0
+	if ui.toasts.get_child_count() > 0:   # under whatever the game has to say just now, never behind it
+		top = maxf(top, ui.toasts.position.y + ui.toasts.get_combined_minimum_size().y + 8.0)
 	box.position = Vector2((s.x - box.size.x) * 0.5, top)
 
 func _end(u: Agents.Unit) -> String:

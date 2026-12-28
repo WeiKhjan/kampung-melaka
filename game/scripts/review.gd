@@ -4791,6 +4791,7 @@ static func check_finds(m: Node) -> void:
 		while w.act == "fish" and t0 < 3.0:
 			t0 += await _frame(m)
 		w.auto = Vector2.INF
+		w._joy_v = Vector2.ZERO   # (the stick is let go at once: Walk itself only sees to that in its next frame, a step too late when the frame was a long one)
 		if w.act != "" or fi.fishing():
 			bad.append("one cannot walk away from the line")
 	print("FINDS %d fish landed, %d kinds in the book" % [caught, fi.found()])
@@ -4909,6 +4910,8 @@ static func check_yards(m: Node) -> void:
 		for u in a.folk:
 			if u.home == b:
 				folk.append([u, u.comm])
+				g.comm[u.comm] = int(g.comm[u.comm]) - 1   # (the kampung's count of each community says the same: a recount in the frames below then leaves them be)
+				g.comm[other] = int(g.comm.get(other, 0)) + 1
 				u.comm = other
 		g.yards()
 		if g.yard_of(b) != other:
@@ -4929,6 +4932,8 @@ static func check_yards(m: Node) -> void:
 		for e: Array in folk:
 			(e[0] as Agents.Unit).home = b
 			(e[0] as Agents.Unit).comm = e[1]
+			g.comm[other] = int(g.comm[other]) - 1
+			g.comm[e[1]] = int(g.comm[e[1]]) + 1
 		g.yards()
 		if g.yard_of(b) != was:
 			bad.append("back as they were: '%s', not '%s'" % [g.yard_of(b), was])
@@ -6183,6 +6188,10 @@ static func check_games(m: Node) -> void:
 		await _frame(m)
 		if not pc.box.visible or pc.box.size.x > size.x or pc.board.size.x < 300.0 or w.acts.get_child_count() != 0:
 			bad.append("the board does not fit the screen: %s on %s" % [str(pc.box.size), str(size)])
+		var win: Vector2 = Vector2(m.get_window().size)   # a hole is wide enough for a thumb, in the pixels of the screen itself
+		var thumb := absf(pc.spot(0).x - pc.spot(1).x) * win.x / size.x
+		if thumb < 48.0 and win.x >= 380.0:
+			bad.append("a hole of the board is only %.0f px wide on a screen of %s" % [thumb, str(win)])
 		while w.play == pc and not pc.done and guard < 20000:
 			guard += 1
 			if pc.turn == 0 and pc.hand == 0:
