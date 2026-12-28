@@ -108,6 +108,19 @@ func _close_modal() -> void:
 		_modal.queue_free()
 	_modal = null
 
+## Back on a phone, Escape on a computer: as the card's own button that leaves the run.
+func modal_back() -> void:
+	if g.run != null and g.run.over != "":
+		RunUI.after = "play"
+	ui.main.go_home()
+
+## The screen has turned: the card that was up is made again.
+func modal_again() -> void:
+	if g.run != null and g.run.over != "":
+		show_result(true)
+	else:
+		show_brief()
+
 func modal_open() -> bool:
 	return _modal != null and is_instance_valid(_modal)
 
@@ -414,14 +427,15 @@ func tick() -> void:
 
 # ---------- when it is over ----------
 
-func show_result() -> void:
+func show_result(turned := false) -> void:
 	var r := g.run
 	if r == null or r.over == "":
 		return
 	ui.set_speed(0)
 	ui.close_sheet()
 	ui.cancel_place()
-	ui.main.sfx.play("win" if r.over == "won" else "alarm")
+	if not turned:
+		ui.main.sfx.play("win" if r.over == "won" else "alarm")
 	var v := _open_modal(470.0)
 	var won := r.over == "won"
 	v.add_child(_centre(ui.lbl(L.t("cab_won") if won else L.t("cab_lost"), 30, UI.MAROON, true)))

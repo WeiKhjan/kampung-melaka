@@ -1759,10 +1759,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if mode == "" or ui.title != null:
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
-		if ev.physical_keycode == KEY_ESCAPE:
-			back()
-			get_viewport().set_input_as_handled()
-		elif mode == "walk" and (ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_SPACE) and acts.get_child_count() > 0:
+		if mode == "walk" and not ui.covered() and (ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_SPACE) and acts.get_child_count() > 0:
 			(acts.get_child(0) as Button).pressed.emit()
 			get_viewport().set_input_as_handled()
 		return

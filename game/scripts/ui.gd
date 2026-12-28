@@ -659,6 +659,7 @@ func rebuild() -> void:
 	title = null
 	picking = false
 	cab_picking = false
+	listing = false
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1165,6 +1166,29 @@ func _input(ev: InputEvent) -> void:
 				(n as ScrollContainer).scroll_started.connect(func() -> void: _slid = true)
 		elif n is Control and not n is Slider and not n is ScrollBar and not n is LineEdit and (n as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
 			(n as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+
+## A sheet, a card or the stores lie over the land and its buttons.
+func covered() -> bool:
+	return sheet.visible or card_open() or rui.modal_open() or pop_kind != ""
+
+## One step back (Main._step_back): what lies on top is put away, one thing a press. False: there was nothing.
+func step_back() -> bool:
+	if card_open():
+		close_card()
+	elif picking or cab_picking or listing:
+		_pick_back.call()
+	elif rui.modal_open():
+		rui.modal_back()
+	elif pop_kind != "":
+		close_pop()
+	elif sheet.visible or not placing.is_empty():
+		cancel_place()
+		close_sheet()
+	elif hidden and title == null:
+		set_hidden(false)
+	else:
+		return false
+	return true
 
 ## The screen turned: lay everything out again and bring back what was open.
 func _reflow() -> void:
@@ -3565,6 +3589,10 @@ func open_kampungs() -> void:
 ## The same on the title page, for when no kampung is loaded but some wait.
 func show_kampungs() -> void:
 	_new_title()
+	listing = true
+	_pick_back = func() -> void:
+		_kp_armed = ""
+		show_title()
 	var shade := ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(0.05, 0.035, 0.03, 0.6)
@@ -3591,9 +3619,7 @@ func show_kampungs() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(body)
 	_kampungs_into(body, true)
-	var bb := ibtn("back", func() -> void:
-		_kp_armed = ""
-		show_title(), 1, L.t("back"), 24)
+	var bb := ibtn("back", _pick_back, 1, L.t("back"), 24)
 	bb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	v.add_child(bb)
 
@@ -3939,6 +3965,7 @@ func _new_title() -> void:
 		title.queue_free()
 	picking = false
 	cab_picking = false
+	listing = false
 	bubble("", null)
 	title = Control.new()
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3953,6 +3980,7 @@ func _leave_title() -> void:
 		title = null
 	picking = false
 	cab_picking = false
+	listing = false
 	hud.visible = not hidden
 	watch_box.visible = hidden
 
@@ -4051,6 +4079,7 @@ func show_title() -> void:
 const MOD_ICON := {"balak": "kayu", "pemburu": "daging", "sawah": "padi", "jeti": "ikan", "trade": "emas", "lombong": "timah", "kebun": "rempah"}
 var picking := false
 var cab_picking := false   ## the cards of the short runs are up (RunUI.show_picker)
+var listing := false       ## the list of kampungs is up on the title page (show_kampungs)
 var _pick_wide := true
 var _pick := 0
 var _pick_back: Callable
