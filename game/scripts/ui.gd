@@ -1634,6 +1634,7 @@ func set_hidden(on: bool) -> void:
 		return
 	if not on:
 		main.moments.stop_tour()
+		tour_cap.visible = false   # (the word about sitting back lies where the bar is)
 	elif title == null:   # a word about the second button, for a few seconds
 		tour_cap.text = L.t("tour_tip")
 		tour_cap.visible = true
