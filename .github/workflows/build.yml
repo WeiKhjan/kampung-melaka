@@ -7,8 +7,9 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: build
-  cancel-in-progress: true
+  # Each branch by itself: a test build must not stop main while it is putting the downloads up. On main a second push waits.
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
   GODOT_VERSION: "4.6.3"
 jobs:
@@ -107,28 +108,33 @@ jobs:
             grep -q "^RUN $c " run-$c.log
             grep -q "^RUN $c won" run-$c.log || echo "::warning::Cabaran: the auto-player lost $c ($(grep "^RUN $c " run-$c.log))"
           done
-      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, and the boat
+      # (update: the game's own updater against a small server inside the check: newer, same, older, no internet, damaged
+      # downloads, and the program really replaced and started again, with a stand-in.)
+      # One check a line in the list; each has to end with its own "NAME all well". Four at a time, one for each core.
+      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, updates
         run: |
-          for c in deeds life fate finds yards sail; do
-            XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=$c --shot=$c.png --wait=2 > $c.log 2>&1 &
+          CHECKS="
+            deeds
+            life
+            fate
+            finds
+            yards
+            sail
+            feel
+            panels
+            flags
+            update
+          "
+          one() { XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
+          export -f one
+          echo $CHECKS | xargs -n 1 -P 4 bash -c 'one $0'
+          ok=1
+          for c in $CHECKS; do
+            echo "--- $c"; tail -n 40 $c.log
+            if grep -HE 'SCRIPT ERROR|Parse Error|^bad:' $c.log; then ok=0; fi
+            grep -q "^${c^^} all well" $c.log || { echo "$c did not end well"; ok=0; }
           done
-          wait
-          tail -n 40 deeds.log life.log fate.log finds.log yards.log sail.log
-          if grep -E 'SCRIPT ERROR|Parse Error|^bad:' deeds.log life.log fate.log finds.log yards.log sail.log; then exit 1; fi
-          grep -q 'DEEDS all well' deeds.log
-          grep -q 'LIFE all well' life.log
-          grep -q 'FATE all well' fate.log
-          grep -q 'FINDS all well' finds.log
-          grep -q 'YARDS all well' yards.log
-          grep -q 'SAIL all well' sail.log
-      # The game's own updater against a small server inside the check: newer, same, older, no internet, damaged and
-      # wrong downloads, stopping half way, and the program really replaced and started again (with a stand-in).
-      - name: Updates - told quietly, fetched safely, put back when it goes wrong
-        run: |
-          XDG_DATA_HOME="$(mktemp -d)" timeout 600 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=update --shot=update.png --wait=2 > update.log 2>&1
-          tail -n 40 update.log
-          if grep -E 'SCRIPT ERROR|Parse Error|^bad:' update.log; then exit 1; fi
-          grep -q 'UPDATE all well' update.log
+          test $ok = 1
       - name: Review pictures
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
