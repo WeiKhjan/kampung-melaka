@@ -92,6 +92,7 @@ var tutor: Tutor
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
+var kui: KisahUI                       # the kampung's story: its chip below those, and its pages
 var _me_key := ""
 var build_grp := "border"
 var last_look := {}                    # decoration -> the look chosen last, kept while the game runs
@@ -825,6 +826,7 @@ func rebuild() -> void:
 		else:
 			main.walk.as_me())
 	_me_key = ""
+	kui = KisahUI.new(self)
 	tutor = Tutor.new(self, tutor != null and tutor.on)
 
 	_vp = Vector2.ZERO
@@ -999,6 +1001,7 @@ func _layout() -> void:
 	if fui != null: fui.layout()  # fest
 	_order_chip()
 	_me_chip()
+	kui.layout()
 	bar.reset_size()
 	bar.position = Vector2((s.x - bar.size.x) * 0.5, s.y - bar.size.y - m - ins.y)
 	_place_sheet()

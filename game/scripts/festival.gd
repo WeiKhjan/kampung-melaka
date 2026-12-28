@@ -163,6 +163,7 @@ func setup(game: Game) -> void:
 	threads.f = self
 	threads.g = g
 	threads.forced = main.arg("story")
+	g.kisah.forced = main.arg("kisah")
 	nights = Nights.new()
 	nights.f = self
 	nights.g = g
@@ -543,8 +544,10 @@ func _new_day() -> void:
 		for p: Array in FestActs.plan(self, tomorrow["id"], true):
 			_plan.append([p[0], p[1], p[2], p[3] if p.size() > 3 else "", null, false])
 	events.new_day()
+	g.kisah.plan_evening()   # the last evening of the kampung's own story has the evening before any show
 	threads.new_day()
 	nights.new_day()
+	g.kisah.plan_day()   # ...and the scene of the chapter that is open takes what hours are left
 	g.changed.emit()
 
 func hint() -> String:
