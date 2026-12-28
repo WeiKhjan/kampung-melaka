@@ -47,6 +47,7 @@ class Fire extends RefCounted:
 	var at := Vector3.ZERO
 	var ground := 0.0        # crackers: the height of the earth under them, for the paper they leave
 	var swept := false       # crackers: the paper is down
+	var size := 1.0          # crackers: the long string of a temple is bigger
 	# rockets only: what they carry
 	var top := Vector3.ZERO
 	var pal: Array = []
@@ -132,7 +133,7 @@ func _paper(at: Vector3) -> void:
 	mi.rotation.y = randf() * TAU
 	add_child(mi)
 	_litter.append(mi)
-	if _litter.size() > 14:
+	if _litter.size() > 22:
 		_litter.pop_front().queue_free()
 
 ## Sweeps the red paper away (the morning after).
@@ -188,8 +189,9 @@ func rocket(from: Vector3, height: float, palette: Array, kind: int = -1) -> voi
 func show_at(centre: Vector3, radius: float, seconds: float, palette: Array) -> void:
 	_shows.append({"c": centre, "r": radius, "t": 0.0, "len": maxf(seconds, 1.0), "pal": palette, "next": 0.0})
 
-## A string of firecrackers on a bamboo pole at a ground position, burning from the bottom up.
-func crackers(at: Vector3, seconds: float, ground := -999.0) -> void:
+## A string of firecrackers on a bamboo pole at a ground position, burning from the bottom up. `size` above 1 is the
+## long string on a tall pole that a temple or the hall hangs out at the New Year.
+func crackers(at: Vector3, seconds: float, ground := -999.0, size := 1.0) -> void:
 	if not _street_room():
 		return
 	var f := Fire.new()
@@ -206,6 +208,8 @@ func crackers(at: Vector3, seconds: float, ground := -999.0) -> void:
 	_solid("pole", f.node)
 	f.extra.position = Vector3(0, 0.86, 0)
 	f.ground = ground if ground > -900.0 else at.y - 0.34
+	f.size = size
+	f.node.scale = Vector3.ONE * size
 	_street.append(f)
 
 ## The bamboo cannon goes off: `at` is its mouth, `dir` the way it points.
@@ -277,10 +281,13 @@ func step(dt: float) -> void:
 			if f.pop <= 0.0 and f.age < f.secs:
 				f.pop = randf_range(0.07, 0.2)
 				bang.emit(f.at + Vector3(0, 0.5, 0), false)
-				glow(f.at + Vector3(0.1, 0.86 * (1.0 - f.age / f.secs) + 0.1, 0.25), Color(1.0, 0.62, 0.3), randf_range(1.6, 2.6), 3.2, 0.16, true)
+				glow(f.at + Vector3(0.1, (0.86 * (1.0 - f.age / f.secs) + 0.1) * f.size, 0.25), Color(1.0, 0.62, 0.3), randf_range(1.6, 2.6) * f.size, 3.2 * f.size, 0.16, true)
 			if not f.swept and f.age >= f.secs * 0.45:   # the paper comes down as it burns
 				f.swept = true
 				_paper(Vector3(f.at.x, f.ground, f.at.z))
+				if f.size > 1.2:   # a long string leaves the ground red all round
+					for k in 3:
+						_paper(Vector3(f.at.x + cos(k * 2.1) * 0.42, f.ground + 0.001 * (k + 1), f.at.z + sin(k * 2.1) * 0.36))
 		if f.age >= f.life:
 			_drop(f)
 			_street.erase(f)

@@ -371,6 +371,7 @@ func edge(near: Vector2) -> Vector2:
 			best = p
 	return best
 
+const SCATTER := {"cina": "joss", "india": "bunga"}   # what the one who walks ahead scatters on the road (Strew.KINDS)
 const LITTER := {"melayu": "bier", "cina": "litter_0", "india": "litter_1", "kadazan": "litter_2", "iban": "litter_2"}
 const CLERGY := {"melayu": "@imam", "cina": "@tokong_sami", "india": "@sami", "kadazan": "@bobohizan", "iban": "@lemambang"}
 
@@ -381,8 +382,18 @@ func last_walk() -> Festival.Act:
 	var to: Array = _ground(c)
 	var r := FestActs.r
 	var lead: String = "gong_w" if c in ["cina", "kadazan", "iban"] else "stroll"
-	var rows: Array = [r.call(0.0, 0.0, "stroll", "doa", {"who": CLERGY[c]}), r.call(0.95, -0.288, "bier_lead", "", {"fem": 0, "it": {"prop": LITTER[c]}}), r.call(0.95, 0.288, "bier_carry_l", "", {"fem": 0}), r.call(2.07, -0.288, "bier_carry", "", {"fem": 0}), r.call(2.07, 0.288, "bier_carry_l", "", {"fem": 0}),
-		r.call(2.6, 0.0, "mourn_w", "mourn", {"fem": 1}), r.call(2.8, 0.28, "mourn_w", "mourn"), r.call(2.85, -0.28, "mourn_w", "mourn")]
+	# who walks ahead of the bier: paper money is scattered to buy the road for a Chinese dead, flowers are strewn
+	# before a Hindu one, a parasol shades the head of a Malay one; the gong goes before the others
+	var rows: Array = []
+	var first := 0.0
+	if SCATTER.has(c):
+		rows.append(r.call(0.0, 0.0, "strew_w", "strew", {"fem": 0, "own": true}))
+		first = 0.5
+	rows.append(r.call(first, -0.2 if first > 0.0 else 0.0, "stroll", "doa", {"who": CLERGY[c]}))
+	if c == "melayu":
+		rows.append(r.call(0.52, 0.0, "procession", "idle", {"fem": 0, "it": {"r": "payung_putih"}}))
+	rows.append_array([r.call(0.95, -0.288, "bier_lead", "", {"fem": 0, "it": {"prop": LITTER[c]}}), r.call(0.95, 0.288, "bier_carry_l", "", {"fem": 0}), r.call(2.07, -0.288, "bier_carry", "", {"fem": 0}), r.call(2.07, 0.288, "bier_carry_l", "", {"fem": 0}),
+		r.call(2.6, 0.0, "mourn_w", "mourn", {"fem": 1}), r.call(2.8, 0.28, "mourn_w", "mourn"), r.call(2.85, -0.28, "mourn_w", "mourn")])
 	if lead == "gong_w":
 		rows.append(r.call(0.42, 0.25, "gong_w", "gong_beat"))
 	for k in 6:
@@ -390,6 +401,8 @@ func last_walk() -> Festival.Act:
 	var a := FestActs.march(f, [from, to[3]], [c], rows, 0.26)
 	a.stay = 5.0
 	a.until = 0.15
+	if SCATTER.has(c):
+		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, SCATTER[c])
 	return a
 
 func rite() -> Festival.Act:
@@ -410,17 +423,25 @@ func rite() -> Festival.Act:
 	var l: Array = []
 	var things: Array = []
 	var cb := Callable()
+	var kind := ""   # what is scattered here, by whoever wears "strew"
 	match c:
-		"melayu":
-			l = [m.call(1.5, 0.95, 0.0, "doa", {"who": "@imam"}), m.call(1.05, 1.5, FestActs.RIGHT, "grave_pray", {}), m.call(1.95, 1.4, FestActs.LEFT, "grave_pray", {"off": 1.5}), m.call(1.3, 2.05, FestActs.BACK, "doa", {"own": true, "fem": 1})]
-		"cina":
-			things = [[ModelsFest.mesh("offer_qingming"), 1.5, 1.95, 0.0]]
-			l = [m.call(1.1, 2.2, FestActs.BACK, "incense", {}), m.call(1.6, 2.35, FestActs.BACK, "bow_low", {"own": true}), m.call(2.2, 2.1, FestActs.BACK, "paper_burn", {}), m.call(0.9, 1.5, FestActs.RIGHT, "doa", {"who": "@tokong_sami", "own": true})]
-		"india" when not _by_water(at):   # at the cremation ground: a lamp is lit in its niche, and flowers laid before it
-			things = [[ModelsStage.mesh("leaf_lamp"), 1.3, 1.9, 0.0, 0.0], [ModelsStage.mesh("leaf_lamp"), 1.7, 1.9, 0.0, 0.0]]
-			l = [m.call(1.5, 0.95, 0.0, "doa", {"who": "@sami", "own": true}), m.call(1.5, 2.15, FestActs.BACK, "offer", {"own": true}), m.call(1.0, 2.25, FestActs.BACK, "mourn", {"own": true, "fem": 1}), m.call(2.0, 2.25, FestActs.BACK, "doa", {"own": true})]
+		"melayu":   # the talkin read at the head; water poured along the grave from a kendi, and petals scattered on it
+			kind = "petals"
+			l = [m.call(1.5, 0.95, 0.0, "doa", {"who": "@imam"}), m.call(1.05, 1.5, FestActs.RIGHT, "grave_tend", {"own": true}), m.call(1.95, 1.4, FestActs.LEFT, "grave_pray", {"off": 1.5}), m.call(1.3, 2.05, FestActs.BACK, "doa", {"own": true, "fem": 1}),
+				m.call(1.78, 1.86, FestActs.BACK - 0.5, "strew", {"own": true, "fem": 1})]
+		"cina":   # red candles and joss sticks lit at the foot of the grave, tea and oranges, paper money burnt and scattered
+			kind = "joss"
+			things = [[ModelsFest.mesh("offer_qingming"), 1.5, 1.98, 0.0], [ModelsRite.mesh("candles"), 1.5, 1.74, 0.0]]
+			l = [m.call(1.1, 2.2, FestActs.BACK, "incense", {}), m.call(1.6, 2.35, FestActs.BACK, "bow_low", {"own": true}), m.call(2.2, 2.1, FestActs.BACK, "paper_burn", {}), m.call(0.9, 1.5, FestActs.RIGHT, "doa", {"who": "@tokong_sami", "own": true}),
+				m.call(2.05, 1.45, FestActs.LEFT, "strew", {"own": true, "fem": 0})]
+		"india" when not _by_water(at):   # at the cremation ground: a lamp is lit in its niche, flowers and rice laid before it
+			kind = "bunga"
+			things = [[ModelsStage.mesh("leaf_lamp"), 1.3, 1.9, 0.0, 0.0], [ModelsStage.mesh("leaf_lamp"), 1.7, 1.9, 0.0, 0.0], [ModelsRite.mesh("offer_india"), 1.5, 1.68, 0.0, 0.0]]
+			l = [m.call(1.5, 0.95, 0.0, "doa", {"who": "@sami", "own": true}), m.call(1.5, 2.15, FestActs.BACK, "offer", {"own": true}), m.call(1.0, 2.25, FestActs.BACK, "mourn", {"own": true, "fem": 1}), m.call(2.0, 2.25, FestActs.BACK, "doa", {"own": true}),
+				m.call(2.0, 1.5, FestActs.LEFT, "strew", {"own": true, "fem": 1})]
 		"india":   # at the river: flowers and little lamps go out with the water
-			l = [m.call(1.2, 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(1.75, 1.6, 0.0, "offer", {"own": true}), m.call(2.1, 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(0.85, 1.3, 0.0, "doa", {"own": true})]
+			kind = "bunga"
+			l = [m.call(1.2, 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(1.75, 1.6, 0.0, "strew", {"own": true}), m.call(2.1, 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(0.85, 1.3, 0.0, "doa", {"own": true})]
 			var lamps: Array = []
 			for k in 5:
 				lamps.append([ModelsStage.mesh("leaf_lamp"), 1.0 + k * 0.28, 2.3, 0.0, 0.0])
@@ -429,8 +450,9 @@ func rite() -> Festival.Act:
 				for k in mini(5, a.props.size()):
 					var p := v.at(0.7 + k * 0.38 + sin(a.t * 0.2 + k) * 0.15, 2.35 + minf(1.9, a.t * 0.03) + 0.2 * sin(k * 2.0))
 					a.props[k].position = Vector3(p.x, Terrain.WATER_Y + 0.02 + sin(a.t * 1.6 + k) * 0.006, p.y)
-		_:
-			l = [m.call(1.5, 2.25, FestActs.BACK, "chant", {"who": CLERGY[c]}), m.call(0.9, 1.6, FestActs.RIGHT, "gong_beat", {"fem": 0}), m.call(2.1, 1.8, FestActs.LEFT, "mourn", {"own": true, "fem": 1}), m.call(1.1, 2.2, FestActs.BACK, "doa", {"own": true})]
+		_:   # Kadazan and Iban: the chant and the slow gong; food and rice wine, or what the dead is given to take along, laid down
+			things = [[ModelsRite.mesh("offer_kadazan" if c == "kadazan" else "baya"), 1.5, 1.86, 0.0, 0.0]]
+			l = [m.call(1.5, 2.3, FestActs.BACK, "chant", {"who": CLERGY[c]}), m.call(0.9, 1.6, FestActs.RIGHT, "gong_beat", {"fem": 0}), m.call(2.1, 1.8, FestActs.LEFT, "mourn", {"own": true, "fem": 1}), m.call(1.05, 2.2, FestActs.BACK, "doa", {"own": true})]
 	for k in 7:
 		var x := 0.55 + (k % 4) * 0.6 + (0.3 if k > 3 else 0.0)
 		var z := 2.75 + (k / 4) * 0.45
@@ -442,7 +464,28 @@ func rite() -> Festival.Act:
 	var a := FestActs.scene(f, v, [c], l, things)
 	a.mid = Vector3(at.x, 0, at.y)
 	a.tick_cb = cb
+	if kind != "":
+		a.tick_cb = func(x: Festival.Act, dt: float) -> void:
+			f.strew.lead(x, dt, kind, at)
+			if cb.is_valid():
+				cb.call(x, dt)
+	if c == "cina":
+		_candle_light(a, v.at(1.5, 1.74))
 	return a
+
+## The small light of candles before a grave.
+func _candle_light(a: Festival.Act, at: Vector2) -> void:
+	if Prefs.low:
+		return
+	var lamp := OmniLight3D.new()
+	lamp.shadow_enabled = false
+	lamp.omni_attenuation = 0.8
+	lamp.light_color = Color(1.0, 0.72, 0.4)
+	lamp.light_energy = 0.9
+	lamp.omni_range = 1.5
+	lamp.position = Vector3(at.x, g.terrain.walk_y(at.x, at.y) + 0.22, at.y)
+	f.add_child(lamp)
+	a.props.append(lamp)
 
 func _stones() -> void:
 	for n in _nodes:
@@ -455,7 +498,8 @@ func _stones() -> void:
 		var k := ["melayu", "cina", "india", "kadazan", "iban"].find(e[0])
 		_nodes.append(f.prop(null, ModelsStage.mesh("grave:%d" % k), Vector2(e[1], e[2]), e[3]))
 
-## Family at the newer graves of a community (at Raya, at Qingming, and on the anniversaries). null if there are none.
+## Family at the newer graves of a community (at Raya, at Qingming, on the eve of the other feasts and on the
+## anniversaries), each in the way of its people. null if there are none.
 func visitors(c: String) -> Festival.Act:
 	for k in range(graves.size() - 1, -1, -1):
 		var e: Array = graves[k]
@@ -464,15 +508,42 @@ func visitors(c: String) -> Festival.Act:
 		var v := Festival.Venue.new()
 		v.w = 3.0
 		v.d = 3.0
-		v.o = Vector2(e[1], e[2]) - Vector2(1.5, 1.5)
+		var at := Vector2(e[1], e[2])
+		v.o = at - Vector2(1.5, 1.5)
 		v.rot = e[3]
 		var back := FestActs.BACK
-		var water := c == "india" and _by_water(Vector2(e[1], e[2]))
+		var water := c == "india" and _by_water(at)
 		var z := 2.05 if not water else 0.95
 		if water:
 			back = 0.0
-		var a := FestActs.scene(f, v, [c], [FestActs.m(1.45, z, back, "grave_tend", {"own": true}), FestActs.m(1.95, z, back, "grave_pray" if c in ["melayu", "cina"] else "doa", {"own": true}), FestActs.m(1.0, z + 0.1, back, "doa", {"who": "kid", "own": true})])
+		var m := FestActs.m
+		var l: Array = []
+		var things: Array = []
+		var kind := ""
+		match c:
+			"melayu":   # the grave tidied, water poured along it, petals scattered, a prayer
+				kind = "petals"
+				l = [m.call(1.45, z, back, "grave_tend", {"own": true}), m.call(1.95, z, back, "grave_pray", {"own": true}), m.call(1.0, z + 0.1, back, "doa", {"who": "kid", "own": true}), m.call(1.92, 1.5, FestActs.LEFT, "strew", {"own": true, "fem": 1})]
+			"cina":   # candles and joss sticks lit, paper money burnt, coloured paper laid on the mound
+				kind = "tomb"
+				things = [[ModelsRite.mesh("candles"), 1.5, 1.76, 0.0]]
+				l = [m.call(1.45, z + 0.05, back, "grave_pray", {"own": true}), m.call(2.15, z + 0.2, back, "paper_burn", {"own": true}), m.call(0.95, z + 0.15, back, "bow_low", {"who": "kid", "own": true}), m.call(1.92, 1.45, FestActs.LEFT, "strew", {"own": true, "fem": 1})]
+			"india":   # a lamp lit, rice and flowers on a leaf, flowers scattered
+				kind = "bunga"
+				if not water:
+					things = [[ModelsRite.mesh("offer_india"), 1.5, 1.74, 0.0, 0.0]]
+				l = [m.call(1.45, z, back, "doa", {"own": true}), m.call(1.98, z - 0.05, back, "strew", {"own": true, "fem": 1}), m.call(1.0, z + 0.1, back, "doa", {"who": "kid", "own": true})]
+			"kadazan":   # rice and a little jar of rice wine set down for the one who is gone
+				things = [[ModelsRite.mesh("offer_kadazan"), 1.5, 1.8, 0.0, 0.0]]
+				l = [m.call(1.3, z + 0.15, back, "grave_tend", {"own": true}), m.call(1.95, z + 0.1, back, "doa", {"own": true}), m.call(0.85, z + 0.2, back, "doa", {"who": "kid", "own": true})]
+			_:   # Iban: the plates of an offering laid out before the grave
+				l = [m.call(1.5, z + 0.2, back, "miring", {"own": true}), m.call(2.05, z + 0.1, back, "doa", {"own": true}), m.call(0.95, z + 0.15, back, "doa", {"who": "kid", "own": true})]
+		var a := FestActs.scene(f, v, [c], l, things)
 		a.mid = Vector3(e[1], 0, e[2])
+		if kind != "":
+			a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, kind, at)
+		if c == "cina":
+			_candle_light(a, v.at(1.5, 1.76))
 		return a
 	return null
 

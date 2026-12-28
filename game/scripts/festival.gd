@@ -105,6 +105,7 @@ var acts: Array[Act] = []
 var pool: Array[Part] = []     # extras between two scenes
 var leaving: Array[Part] = []
 var fw: Fireworks
+var strew: Strew             # what is scattered by hand and lies where it fell (paper money, petals, rice)
 var events: Events
 var threads: Threads          # stories that follow from what has happened, and evenings of the arts
 var nights: Nights            # what goes on out of doors after dinner
@@ -152,6 +153,7 @@ func setup(game: Game) -> void:
 	_look = main.arg("look") != ""
 	g.stats["fests"] = int(g.stats.get("fests", 0))
 	AnimsStage.install()
+	AnimsRite.install()
 	events = Events.new()
 	events.f = self
 	events.g = g
@@ -169,6 +171,9 @@ func setup(game: Game) -> void:
 	fw = Fireworks.make()
 	add_child(fw)
 	fw.bang.connect(_bang)
+	strew = Strew.new()
+	strew.g = g
+	add_child(strew)
 	if held.is_empty() and year_off == 0:
 		first_year()
 
@@ -518,6 +523,7 @@ func _new_day() -> void:
 	_plan.clear()
 	_venue.clear()
 	fw.sweep()   # the red paper of last night's crackers
+	strew.sweep()   # and what was scattered at a funeral or on a grave
 	today = on_day(g.day)
 	tomorrow = on_day(g.day + 1)
 	if forced != "":
