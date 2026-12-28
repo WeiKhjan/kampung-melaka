@@ -998,23 +998,23 @@ func _on_tap(sp: Vector2) -> void:
 	elif ui.sheet.visible:
 		ui.close_sheet()
 
+## Back on a phone and Escape on a computer: one step a press. What lies on top first, then a game in hand, the villager
+## walked or watched. False: nothing was open (Back then leaves the game, Escape does nothing).
+func _step_back() -> bool:
+	return (ui != null and ui.step_back()) or (walk != null and walk.back())
+
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_ESCAPE and game != null and not Loading.busy:
+		if _step_back():
+			get_viewport().set_input_as_handled()
+
 func _notification(what: int) -> void:
 	if game == null or Loading.busy:   # a kampung half put together: Back does nothing, closing saves nothing
 		if what == NOTIFICATION_WM_CLOSE_REQUEST and Loading.busy:
 			get_tree().quit()
 		return
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and ui.picking:
-		ui._pick_back.call()
-		return
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and ui.card_open():   # Back: one step a press, as Escape; a page first
-		ui.close_card()
-		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and (ui.sheet.visible or not ui.placing.is_empty()):
-			ui.cancel_place()
-			ui.close_sheet()
-			return
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and walk != null and walk.back():   # then a game in hand, the villager walked or watched
+		if what == NOTIFICATION_WM_GO_BACK_REQUEST and _step_back():
 			return
 		game.save_game()
 		get_tree().quit()

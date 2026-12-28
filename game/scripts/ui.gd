@@ -659,6 +659,7 @@ func rebuild() -> void:
 	title = null
 	picking = false
 	cab_picking = false
+	listing = false
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1166,6 +1167,29 @@ func _input(ev: InputEvent) -> void:
 		elif n is Control and not n is Slider and not n is ScrollBar and not n is LineEdit and (n as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
 			(n as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 
+## A sheet, a card or the stores lie over the land and its buttons.
+func covered() -> bool:
+	return sheet.visible or card_open() or rui.modal_open() or pop_kind != ""
+
+## One step back (Main._step_back): what lies on top is put away, one thing a press. False: there was nothing.
+func step_back() -> bool:
+	if card_open():
+		close_card()
+	elif picking or cab_picking or listing:
+		_pick_back.call()
+	elif rui.modal_open():
+		rui.modal_back()
+	elif pop_kind != "":
+		close_pop()
+	elif sheet.visible or not placing.is_empty():
+		cancel_place()
+		close_sheet()
+	elif hidden and title == null:
+		set_hidden(false)
+	else:
+		return false
+	return true
+
 ## The screen turned: lay everything out again and bring back what was open.
 func _reflow() -> void:
 	var kind := sheet_kind
@@ -1173,20 +1197,53 @@ func _reflow() -> void:
 	var had_title := title != null
 	var was_pick := picking
 	var was_cab := cab_picking
+	var was_list := listing
+	var was_pop := pop_kind
+	var had_modal := rui.modal_open()
+	var typed := _cloud_typed
 	var page := card_page.duplicate() if card_open() else []
+	var card: Control = null   # any other card goes over as it is, with the buttons that were put on it
 	if card_open():
-		_card_dim.remove_meta("done")   # (not closed by the player)
+		if page.is_empty():
+			card = _card_dim
+			root.remove_child(card)
+		else:
+			_card_dim.remove_meta("done")   # (not closed by the player)
 	cancel_place()
 	rebuild()
+	_back_up(kind, b, had_title, was_pick, was_cab, was_list, was_pop, had_modal, typed)
+	if card != null:
+		root.add_child(card)
+		root.move_child(card, bubble_layer.get_index())
+	if not page.is_empty():
+		kui.again(page)
+
+func _back_up(kind: String, b: Game.Bld, had_title: bool, was_pick: bool, was_cab: bool, was_list: bool, was_pop: String, had_modal: bool, typed: String) -> void:
 	if had_title:
 		if was_cab:
 			rui.show_picker(_pick_back)
 		elif was_pick:
 			_draw_sites()
+		elif was_list:
+			show_kampungs()
 		else:
 			show_title()
 		return
+	if hidden:   # the few buttons that are left, or nothing would bring the rest back
+		watch_box.visible = true
+		tour_changed()
+	if had_modal:
+		rui.modal_again()
+	if was_pop == "stores":
+		open_stores()
 	match kind:
+		"kampungs": open_kampungs()
+		"cloud": open_cloud(typed)
+		"log": open_log()
+		"board_entry": open_board_entry(_entry[0], _entry[1])
+		"feast": fui.open_feast()
+		"year": fui.open_year()
+		"memorial": book.open_memorial(BookUI.gone_rec)
 		"build": open_build()
 		"heroes": open_heroes()
 		"trade": open_trade()
@@ -1205,8 +1262,6 @@ func _reflow() -> void:
 		"info":
 			if b != null and g.stands(b):   # site
 				open_info(b)
-	if not page.is_empty():
-		kui.again(page)
 
 var _timing := false
 var _frames := 0
@@ -1579,6 +1634,7 @@ func set_hidden(on: bool) -> void:
 		return
 	if not on:
 		main.moments.stop_tour()
+		tour_cap.visible = false   # (the word about sitting back lies where the bar is)
 	elif title == null:   # a word about the second button, for a few seconds
 		tour_cap.text = L.t("tour_tip")
 		tour_cap.visible = true
@@ -2552,6 +2608,12 @@ func _order_chip() -> void:
 ## Who asks, for what (have / wanted), and what they pay.
 func open_orders() -> void:
 	_open("orders", L.t("orders"), "order")
+	var shown := g.orders.open.duplicate()   # one has run out, or another has come, while this is read: made again
+	updaters.append(func() -> void:
+		if g.orders.open != shown:
+			(func() -> void:
+				if sheet_kind == "orders":
+					open_orders()).call_deferred())
 	if g.orders.open.is_empty():
 		sheet_body.add_child(lbl(L.t("no_orders"), F_M, TEAK, true))
 	for o: Dictionary in g.orders.open:
@@ -2976,8 +3038,11 @@ func open_board() -> void:
 			ch.queue_free()
 		list.add_child(lbl(L.t("board_unreachable"), F_S, Color("b4532a"), true))
 
+var _entry: Array = []   # the one being looked at: it is there again after the screen has turned
+
 ## One township on the board: its picture and its score row by row.
 func open_board_entry(e: Dictionary, place: int) -> void:
+	_entry = [e, place]
 	var c: Cloud = main.cloud
 	_open("board_entry", "%d.  %s" % [place, str(e.get("name", ""))], "star")
 	var pic := TextureRect.new()
@@ -3434,7 +3499,7 @@ func open_log() -> void:
 var _cloud_typed := ""
 
 ## The kampung code, a Save button, and a letter pad to load another kampung by its code (no keyboard needed).
-func open_cloud() -> void:
+func open_cloud(typed_ := "") -> void:
 	var c: Cloud = main.cloud
 	_open("cloud", L.t("cloud"), "save")
 	var note := lbl(L.t("cloud_newer_tip" if c.newer else ("cloud_tip" if c.code != "" else "cloud_first")), F_S, MAROON if c.newer else TEAK, true)
@@ -3479,13 +3544,14 @@ func open_cloud() -> void:
 		else:
 			state.text = L.t("cloud_slow" if r[2] == "slow_down" else "cloud_fail"))
 	# load by code
-	_cloud_typed = ""
+	_cloud_typed = typed_
 	var typed := lbl("____-____-____", 26, INK)
 	typed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sheet_body.add_child(typed)
 	var show := func() -> void:
 		var t := _cloud_typed + "_".repeat(12 - _cloud_typed.length())
 		typed.text = "%s-%s-%s" % [t.substr(0, 4), t.substr(4, 4), t.substr(8, 4)]
+	show.call()
 	var pad := GridContainer.new()
 	pad.columns = 8
 	pad.add_theme_constant_override("h_separation", 4)
@@ -3565,6 +3631,10 @@ func open_kampungs() -> void:
 ## The same on the title page, for when no kampung is loaded but some wait.
 func show_kampungs() -> void:
 	_new_title()
+	listing = true
+	_pick_back = func() -> void:
+		_kp_armed = ""
+		show_title()
 	var shade := ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(0.05, 0.035, 0.03, 0.6)
@@ -3591,9 +3661,7 @@ func show_kampungs() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(body)
 	_kampungs_into(body, true)
-	var bb := ibtn("back", func() -> void:
-		_kp_armed = ""
-		show_title(), 1, L.t("back"), 24)
+	var bb := ibtn("back", _pick_back, 1, L.t("back"), 24)
 	bb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	v.add_child(bb)
 
@@ -3939,6 +4007,7 @@ func _new_title() -> void:
 		title.queue_free()
 	picking = false
 	cab_picking = false
+	listing = false
 	bubble("", null)
 	title = Control.new()
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3953,6 +4022,7 @@ func _leave_title() -> void:
 		title = null
 	picking = false
 	cab_picking = false
+	listing = false
 	hud.visible = not hidden
 	watch_box.visible = hidden
 
@@ -4051,6 +4121,7 @@ func show_title() -> void:
 const MOD_ICON := {"balak": "kayu", "pemburu": "daging", "sawah": "padi", "jeti": "ikan", "trade": "emas", "lombong": "timah", "kebun": "rempah"}
 var picking := false
 var cab_picking := false   ## the cards of the short runs are up (RunUI.show_picker)
+var listing := false       ## the list of kampungs is up on the title page (show_kampungs)
 var _pick_wide := true
 var _pick := 0
 var _pick_back: Callable
@@ -4102,6 +4173,8 @@ func _draw_sites() -> void:
 		pad.add_theme_constant_override("margin_" + side, 16)
 	var above := int(top.position.y) + 8   # below a notch
 	pad.add_theme_constant_override("margin_top", above)
+	var below := 16 + int(_insets(vs).y)   # above the phone's own bar
+	pad.add_theme_constant_override("margin_bottom", below)
 	title.add_child(pad)
 	var v := vbox(12)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -4145,7 +4218,7 @@ func _draw_sites() -> void:
 	else:
 		# the chart across the top, as tall as leaves the card under it room for its picture
 		var w := vs.x - 32.0
-		var rest := vs.y - above - 16.0 - 56.0 - 60.0 - 36.0
+		var rest := vs.y - above - below - 56.0 - 60.0 - 36.0
 		var map_h := roundf(clampf(rest - 560.0, w / SiteMap.ASPECT_MAX, w / SiteMap.ASPECT_MIN))
 		_site_map.custom_minimum_size = Vector2(0, map_h)
 		var slot := MarginContainer.new()
