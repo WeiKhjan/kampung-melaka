@@ -32,7 +32,7 @@ extends RefCounted
 
 const PILE := 6             # batches that fit on a site (D.STOCK_BATCHES on a short run)
 const NEAR := 4             # from this many the workers carry without being asked
-const LOAD := 3             # batches in one proper load
+const LOAD := 2             # batches in one proper load (3 brought rice and fish into the stores 15 % faster than before the piles: 8 seeds)
 const LOW_SHARE := 0.3      # the stores are "low" on a good under this share of their room ...
 const LOW_COSTS := 1.5      # ... or under this many times the dearest thing that is paid with it
 const LOW_MOST := 0.8       # (never more than this share of the room: a good may always wait once the stores are nearly full)
@@ -48,7 +48,7 @@ const NAME := "SitePile"
 ## node turns it with the building). At the plot's edge, clear of the door (most doors are in the middle of the front,
 ## z = depth) and of where the workers stand. One line a building: easy to change when a model changes.
 const SPOT := {
-	"sawah": [2.4, 2.84, 0.0, 0.03],      # on the bund at the front edge (the field's own model is left alone)
+	"sawah": [2.28, 2.84, 0.0, 0.03],     # on the front bund, between the sluice gate and the corner stone (the model is left alone)
 	"jeti": [0.8, 0.08, 0.0, 0.0],         # the drying rack on the shore, beside the hut
 	"balak": [0.58, 1.7, 0.0, 0.0],       # the stack of logs
 	"pemburu": [0.8, 1.9, 0.0, 0.0],      # the meat rack before the lodge
@@ -62,6 +62,9 @@ const SPOT := {
 ## How many pieces stand in the front row (the rest behind): two by two on a narrow plot, clear of the door.
 const ROW := {"perigi": 3, "sawah": 3, "kebun": 3}
 
+static var load_max := LOAD
+static var near := NEAR
+static var room_max := PILE
 static var off := false     # --pull=0: the old way everywhere (measuring)
 static var _meshes := {}    # "look/pieces/row" -> the pile
 static var _costs := {}     # good -> the dearest cost paid with it
@@ -85,6 +88,13 @@ var at600 := {}             # `brought` after ten minutes
 func _init(game: Game) -> void:
 	g = game
 	off = "--pull=0" in OS.get_cmdline_user_args()
+	for arg: String in OS.get_cmdline_user_args():   # measuring: --pull-load=N batches in one load, --pull-near=N
+		if arg.begins_with("--pull-load="):
+			load_max = int(arg.get_slice("=", 1))
+		elif arg.begins_with("--pull-near="):
+			near = int(arg.get_slice("=", 1))
+		elif arg.begins_with("--pull-room="):
+			room_max = int(arg.get_slice("=", 1))
 	if _costs.is_empty():
 		for id: String in D.B:
 			for r: String in D.B[id].get("cost", {}):
@@ -128,14 +138,14 @@ func unit(b: Game.Bld) -> float:
 ## Not while the stores ask for it (then straight to the stores, as it always was), and not when there is no room.
 func goes_home(b: Game.Bld, r: String, n: float) -> bool:
 	var yes := on() and b != null and has_pile(b.id) and r == good(b) and not wanted(r) and not _asked.has(b.uid) \
-		and g.stock_of(b, r) + n <= unit(b) * PILE + 0.01
+		and g.stock_of(b, r) + n <= unit(b) * room() + 0.01
 	if not yes:
 		past[r] = float(past.get(r, 0.0)) + n
 	return yes
 
 ## How many finished batches fit at a site.
 func room() -> int:
-	return PILE if on() else D.STOCK_BATCHES
+	return room_max if on() else D.STOCK_BATCHES
 
 # ---------- what asks ----------
 
@@ -171,7 +181,7 @@ func load_of(b: Game.Bld) -> float:
 		why = "asked"
 	elif wanted(r):
 		why = "store"
-	elif have >= NEAR * q - 0.01:
+	elif have >= near * q - 0.01:
 		why = "full"
 	if why == "asked" and have >= 1.0 and have < q - 0.01:
 		_why[b.uid] = [why, clock]
@@ -181,7 +191,7 @@ func load_of(b: Game.Bld) -> float:
 			_asked.erase(b.uid)   # nothing to bring
 		return 0.0
 	_why[b.uid] = [why, clock]
-	var n := minf(floorf(have / q + 0.01), LOAD)
+	var n := minf(floorf(have / q + 0.01), load_max)
 	if r != "emas":   # no more than the stores have room for (but always the one batch, as before)
 		n = clampf(floorf((g.cap - float(g.res[r])) / q), 1.0, n)
 	return n * q

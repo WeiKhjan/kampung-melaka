@@ -320,6 +320,7 @@ static func _piece(m: Node) -> void:
 	Engine.time_scale = 1.0
 	for step: Array in [[2, false], [3, false], [2, false], [3, true]]:
 		Prefs.low = step[1]
+		b.prog = 0.0   # (no batch of the garden's own may fall into the middle of this: it is held at its start)
 		b.stock[r] = g.piles.unit(b) * (2 if int(step[0]) == 3 else 3)
 		g.piles.show(b, true)
 		b.stock[r] = g.piles.unit(b) * int(step[0])
@@ -334,6 +335,7 @@ static func _piece(m: Node) -> void:
 		var y0 := pc.position.y if pc != null else 0.0
 		for k in 50:
 			await Review._frame(m)
+			b.prog = 0.0
 			if is_instance_valid(pc):
 				moved = maxf(moved, absf(pc.position.y - y0))
 		var mi := SiteStock.of(b)
