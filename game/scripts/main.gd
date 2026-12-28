@@ -357,6 +357,10 @@ func _ready() -> void:
 			await Review.check_wounded(self)
 			get_tree().quit()
 			return
+		if arg("wayang") != "":   # review: --wayang=near / usual with --shot=: a film strip of the shadow play
+			await ReviewWayang.strip(self, arg("wayang"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("check") == "wayang":
 			await Review.check_wayang(self)
 			get_tree().quit()

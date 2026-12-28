@@ -306,6 +306,16 @@ static func wakaf(b: MB, lvl: int) -> void:
 const WAYANG_FLOOR := 0.3      # the stage the dalang sits on
 const WAYANG_SCREEN_Z := 1.02   # the screen, facing the mats
 
+## The floor under somebody at the shadow-play stage, at a place of its plan: the boards behind the screen, the step
+## up to them at the side, the earth everywhere else. (Whoever walks to a place behind the screen or away from it
+## treads on these, Agents._boards: nobody wades through the stage.)
+static func wayang_floor(q: Vector2) -> float:
+	if q.x > 0.35 and q.x < 2.65 and q.y > 0.11 and q.y < 1.05:
+		return WAYANG_FLOOR
+	if q.x >= 2.65 and q.x < 2.95 and q.y > 0.36 and q.y < 0.84:
+		return WAYANG_FLOOR * 0.5
+	return 0.0
+
 ## Where the audience of the shadow play sits: rows of six mats, one row more with each level. [x, z]
 static func wayang_seats(lvl: int) -> Array:
 	var l: Array = []
@@ -322,8 +332,8 @@ static func _grown(pts: Array, k: float) -> PackedVector2Array:
 
 ## Shadow-play stage (wayang kulit). A thatched hut on short posts at the back of the plot, open to the front,
 ## where the white screen (kelir) is stretched in its frame: the lamp hangs behind it, so by night the screen glows
-## and the puppets stand dark against it. The dalang sits behind the screen at x 1.5, z 0.62, the drummer at x 2.3,
-## z 0.5. The mats of the audience lie before it (wayang_seats).
+## and the puppets play on it (WayangShow: the model has only the plain cloth). The dalang sits behind the screen at
+## x 1.5, z 0.66, the drummer at x 2.3, z 0.52, both up on the boards (WAYANG_FLOOR); a step leads up at the side. The mats of the audience lie before it (wayang_seats).
 static func wayang(b: MB, lvl: int) -> void:
 	var wood := Color(0.42, 0.29, 0.18)
 	var fl := WAYANG_FLOOR
@@ -344,7 +354,7 @@ static func wayang(b: MB, lvl: int) -> void:
 	var w := 1.7 + 0.1 * lvl
 	var y0 := fl + 0.12
 	var y1 := y0 + 0.92
-	b.box(w, y1 - y0, 0.012, 1.5, y0, z, Color(0.86, 0.7, 0.44), MB.GLOW, Vector3.ZERO, 0.0)
+	b.box(w, y1 - y0, 0.012, 1.5, y0, z, Color(0.8, 0.74, 0.62), MB.COL, Vector3.ZERO, 0.0)   # the cloth: dark until the play lights it (WayangShow)
 	b.box(w + 0.1, 0.045, 0.05, 1.5, y1, z, wood.darkened(0.15), MB.CARVE if lvl >= 3 else MB.WOOD)
 	b.box(w + 0.1, 0.045, 0.05, 1.5, y0 - 0.045, z, wood.darkened(0.15), MB.WOOD)
 	for s: float in [-1.0, 1.0]:
@@ -352,19 +362,12 @@ static func wayang(b: MB, lvl: int) -> void:
 	b.cyl(0.05, 0.05, w, 1.5 - w * 0.5, y0 - 0.11, z - 0.06, Color(0.62, 0.7, 0.36), MB.COL, 7, Vector3(0, 0, -PI * 0.5))   # the banana trunk the puppets are stuck in
 	b.sph(0.05, 1.5, y0 + 0.62, z - 0.34, Color(1.0, 0.8, 0.4), MB.GLOW, Vector3(1, 1.2, 1), 6, 4)
 	Models._w_bar(b, Vector3(1.5, 1.6, z - 0.34), Vector3(1.5, y0 + 0.68, z - 0.34), 0.004, Color(0.2, 0.2, 0.2), 3, -1.0, MB.COL)
-	# the shadows on the screen: the tree of life in the middle, a prince and a demon king facing one another
-	var dark := Color(0.13, 0.08, 0.06)
-	var zf := z + 0.008
-	b.extrude(PackedVector2Array([Vector2(0, 0), Vector2(0.11, 0.16), Vector2(0.13, 0.36), Vector2(0.07, 0.56), Vector2(0, 0.7), Vector2(-0.07, 0.56), Vector2(-0.13, 0.36), Vector2(-0.11, 0.16)]), 0.006, 1.5, y0 + 0.08, zf, dark, MB.COL)
-	for s: float in [-1.0, 1.0]:
-		var x := 1.5 + s * 0.5
-		var big := 1.0 if s < 0.0 else 1.16
-		# body and skirt, head with its crown, the long arm held out towards the other
-		b.extrude(_grown([Vector2(-0.07, 0), Vector2(0.07, 0), Vector2(0.05, 0.2), Vector2(0.075, 0.36), Vector2(0.02, 0.4), Vector2(-0.02, 0.4), Vector2(-0.075, 0.36), Vector2(-0.05, 0.2)], big), 0.006, x, y0 + 0.06, zf, dark, MB.COL)
-		b.extrude(_grown([Vector2(-0.045, 0), Vector2(0.045, 0), Vector2(0.06, 0.06), Vector2(0.03, 0.12), Vector2(0.0, 0.2 if s < 0.0 else 0.15), Vector2(-0.03, 0.12), Vector2(-0.06, 0.06)], big), 0.006, x - s * 0.01, y0 + 0.06 + 0.4 * big, zf, dark, MB.COL)
-		Models._w_bar(b, Vector3(x - s * 0.06, y0 + 0.4 * big, zf + 0.003), Vector3(x - s * 0.2, y0 + 0.3 * big, zf + 0.003), 0.008, dark, 4, -1.0, MB.COL)
-		Models._w_bar(b, Vector3(x - s * 0.2, y0 + 0.3 * big, zf + 0.003), Vector3(x - s * 0.3, y0 + 0.42 * big, zf + 0.003), 0.008, dark, 4, -1.0, MB.COL)
-		Models._w_bar(b, Vector3(x, y0 - 0.1, zf - 0.02), Vector3(x, y0 + 0.1, zf - 0.004), 0.005, Color(0.5, 0.4, 0.26), 3, -1.0, MB.COL)   # its stick
+	# the puppets that are not in the play, stuck in the banana trunk at either end; the play itself is WayangShow
+	for k in 5:
+		var s := -1.0 if k % 2 == 0 else 1.0
+		ModelsTale._puppet(b, [2, 0, 1, 0, 1][k], z - 0.075 - 0.012 * (k / 2), [0.72, 0.9, 0.9, 0.8, 0.8][k], 1.5 + s * (w * 0.5 - 0.1 - 0.13 * (k / 2)), y0 - 0.04, -s)
+	# a step up to the boards at the side, for the dalang and his drummer
+	b.box(0.28, WAYANG_FLOOR * 0.5, 0.44, 2.8, 0.0, 0.6, wood, MB.WOOD)
 	# the gamelan beside the dalang: a hanging gong, a row of small pot gongs, a drum
 	Models._w_bar(b, Vector3(0.62, fl, 0.36), Vector3(0.62, fl + 0.62, 0.36), 0.014, wood.darkened(0.2))
 	Models._w_bar(b, Vector3(0.98, fl, 0.36), Vector3(0.98, fl + 0.62, 0.36), 0.014, wood.darkened(0.2))

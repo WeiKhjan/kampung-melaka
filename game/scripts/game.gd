@@ -705,6 +705,8 @@ func _make_node(b: Bld) -> void:
 		b.node.add_child(pool)
 	if b.id == "kedai_tuak":   # tavern: its sign, in the language of the game
 		b.node.add_child(TavernSign.make(b.lvl, b.rot))
+	if b.id == "wayang":   # the play on its screen
+		b.node.add_child(WayangShow.make(self, b))
 	HallFlag.hang(b)   # the flag of the state, at the Palace and the Great Hall
 	add_child(b.node)
 
