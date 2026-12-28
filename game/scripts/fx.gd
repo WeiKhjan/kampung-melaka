@@ -36,6 +36,8 @@ var _to: Array[Vector3] = []
 var _go: Array[float] = []             # progress of each crossing; below 0 = still away
 var _wing: ShaderMaterial              # birds
 var _flutter: ShaderMaterial           # butterflies
+var _butterflies: MultiMeshInstance3D
+var _flutter_at := PackedVector3Array()   # where each of them loops
 var _splash: ShaderMaterial
 var _rings: MultiMeshInstance3D
 static var _mist: ShaderMaterial
@@ -158,6 +160,7 @@ func _tend() -> void:
 		_make_mist()
 		game.terrain.look.bind(_splash)
 		_place_flies(game.terrain)
+		_place_butterflies(game.terrain)
 	for b in game.blds:
 		if b.node == null or not is_instance_valid(b.node):
 			continue
@@ -582,8 +585,17 @@ func _make_butterflies(terrain: Terrain) -> void:
 	_flutter = ShaderMaterial.new()
 	_flutter.shader = load("res://shaders/fx_wing.gdshader")
 	_flutter.set_shader_parameter("size", 0.0)
+	_butterflies = _swarm(Flight.mesh(Flight.Species.BUTTERFLY, 0.11, _flutter), BUTTERFLIES)
+	_butterflies.custom_aabb = AABB(Vector3.ZERO, Vector3(Terrain.N, 6, Terrain.N))
+	_butterflies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_butterflies)
+	_place_butterflies(terrain)
+
+## Again when the kampung is founded in another place: the grass is somewhere else there, and at another height.
+func _place_butterflies(terrain: Terrain) -> void:
 	var cols := [Color(1.0, 0.82, 0.25), Color(0.35, 0.62, 1.0), Color(1.0, 0.52, 0.2), Color(0.97, 0.95, 0.9), Color(0.95, 0.45, 0.65)]
-	var mi := _swarm(Flight.mesh(Flight.Species.BUTTERFLY, 0.11, _flutter), BUTTERFLIES)
+	var mi := _butterflies
+	_flutter_at.clear()
 	var k := 0
 	var guard := 0
 	while k < BUTTERFLIES and guard < 1200:
@@ -594,12 +606,10 @@ func _make_butterflies(terrain: Terrain) -> void:
 			continue
 		var y := terrain.height(x, z) + _rng.randf_range(0.55, 1.0)
 		mi.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * _rng.randf_range(0.85, 1.25)), Vector3(x, y, z)))
+		_flutter_at.append(Vector3(x, y, z))
 		mi.multimesh.set_instance_color(k, cols[k % cols.size()])
 		mi.multimesh.set_instance_custom_data(k, Color(_rng.randf(), _rng.randf_range(0.7, 1.0), _rng.randf_range(0.1, 0.22), 0.4))
 		k += 1
-	mi.custom_aabb = AABB(Vector3.ZERO, Vector3(Terrain.N, 6, Terrain.N))
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
 
 ## Place mist and shafts once per site. Both use the same batched quads as kitchen smoke.
 func _make_mist() -> void:

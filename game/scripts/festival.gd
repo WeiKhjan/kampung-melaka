@@ -66,6 +66,7 @@ class Part extends RefCounted:
 	var next_t := 0.0
 	var next_k := 0
 	var again := 0.0
+	var walled := false        # their mark is in the walls of some building, and was from the start
 
 ## Something going on: a scene, a procession. Subclasses are in fest_acts.gd.
 class Act extends RefCounted:
@@ -116,6 +117,7 @@ var _off_was := false   # were the feast's hours on at the last look
 var _plan: Array = []          # [t0, t1, Callable, key, act or null, done]
 var _decor: Array[Node3D] = []
 var _decor_for := ""
+var _decor_of: Array = []      # what each is put up at: [building, i, j, turn]
 var _music := ""
 var _slow := 0.0
 var _look := false
@@ -347,9 +349,15 @@ const HOST_COST := 12.0
 func host_reason() -> String:
 	if hosting > 0.0 or not today.is_empty():
 		return "host_busy"
+	for a: Act in acts:   # a wedding or a show has the hall just now
+		if _in_hall(a):
+			return "host_busy"
 	if g.food() < HOST_COST + g.pop * 2.0:
 		return "host_food"
 	return ""
+
+func _in_hall(a: Act) -> bool:
+	return a is FestActs.Scene and (a as FestActs.Scene).v != null and (a as FestActs.Scene).v.mid3().distance_to(hall().mid3()) < 1.0
 
 func host() -> bool:
 	if host_reason() != "":
@@ -474,8 +482,11 @@ func _direct() -> void:
 		want = today["id"]
 	if want == "" and _decor_for != "" and h < 0.06:
 		want = _decor_for
-	if want != _decor_for:
+	if want != _decor_for or _decor_stale():
 		_decorate(want)
+	for a: Act in acts:
+		if a is FestActs.Scene:
+			(a as FestActs.Scene).keep_up()
 	if not e.is_empty() and _told != "%d" % g.day and h > 0.34:
 		_told = "%d" % g.day
 		g.toast.emit(L.t("fest_eve", [L.t("fest_" + str(e["id"]))]), 2)
@@ -510,6 +521,10 @@ func _direct() -> void:
 				snap_for = 3
 			var a: Act = (p[2] as Callable).call()
 			if a != null:
+				if hosting > 0.0 and _in_hall(a):   # the hall is wanted: the player's feast makes room
+					hosting = 0.0
+					end("host")
+					end("host2")
 				p[4] = a
 				run(a, p[3])
 		elif p[4] != null and (h >= float(p[1]) or h < float(p[0]) - 0.02):
@@ -645,8 +660,10 @@ func status() -> Array:
 # ---------- places ----------
 
 func hall() -> Venue:
-	if not _venue.has("hall") or (_venue["hall"].b != null and not g.blds.has(_venue["hall"].b)):
+	var had: Venue = _venue.get("hall")
+	if had == null or (had.b != null and (not g.blds.has(had.b) or not of(had.b).o.is_equal_approx(had.o) or had.rot != had.b.rot)):
 		var b := g.find("balai")
+		_venue.erase("hall")   # (open_ground would hand back the one that is gone)
 		_venue["hall"] = of(b) if b != null else open_ground(4, 4, _heart(), "hall")
 	return _venue["hall"]
 
@@ -1159,6 +1176,7 @@ func _decorate(id: String) -> void:
 	for n in _decor:
 		n.queue_free()
 	_decor.clear()
+	_decor_of.clear()
 	_decor_for = id
 	if id == "":
 		return
@@ -1190,6 +1208,15 @@ func _decorate(id: String) -> void:
 		piv.add_child(m)
 		add_child(piv)
 		_decor.append(piv)
+		_decor_of.append([b, b.i, b.j, b.turn])
+
+## Has a decorated building been pulled down, moved or turned? Its lamps must not stay behind on the empty ground.
+func _decor_stale() -> bool:
+	for e: Array in _decor_of:
+		var b: Game.Bld = e[0]
+		if g.occ.get(Vector2i(b.i, b.j)) != b or b.i != int(e[1]) or b.j != int(e[2]) or b.turn != int(e[3]):
+			return true
+	return false
 
 ## Does another building stand on the strip before a house where its lamps, arch and kolam go?
 func _built_up(b: Game.Bld) -> bool:   # stand

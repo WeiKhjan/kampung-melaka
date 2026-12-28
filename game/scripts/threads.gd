@@ -383,7 +383,7 @@ func betrothed() -> Array:
 		return []
 	var man := _unit(int(c[1]))
 	var woman := _unit(int(c[2]))
-	if not _free(man) or not _free(woman) or g.day - int(c[0]) > 12:
+	if not _free(man) or not _free(woman) or Agents.family(man, woman) or g.day - int(c[0]) > 12:
 		facts.erase("court")
 		return []
 	return [man, woman, int(c[3]) == 1]
@@ -414,7 +414,10 @@ func _court() -> void:
 			return
 		var c: String = pairs[randi() % pairs.size()]
 		var man: Agents.Unit = by[c + "0"][randi() % (by[c + "0"] as Array).size()]
-		var woman: Agents.Unit = by[c + "1"][randi() % (by[c + "1"] as Array).size()]
+		var brides: Array = (by[c + "1"] as Array).filter(func(u: Agents.Unit) -> bool: return not Agents.family(u, man))
+		if brides.is_empty():
+			return
+		var woman: Agents.Unit = brides[randi() % brides.size()]
 		facts["court"] = [g.day, man.pid, woman.pid, 0]
 	if int(facts["court"][3]) == 0:
 		_plan("pikat", HOURS["pikat"] if forced == "" else [-0.03, 0.97])

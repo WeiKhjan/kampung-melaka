@@ -1,0 +1,263 @@
+class_name ReviewFeast
+extends RefCounted
+## --check=feast (on --demo=city): what happens to a feast, a funeral, a wedding and the player's own banquet when the
+## player builds, moves or pulls something down meanwhile, or closes the game in the middle of it.
+
+static var bad: PackedStringArray = []
+
+static func _ok(yes: bool, what: String) -> void:
+	print("FEAST %s %s" % ["ok  " if yes else "BAD ", what])
+	if not yes:
+		bad.append(what)
+
+static func _frames(m: Node, n: int) -> void:
+	for k in n:
+		await m.get_tree().process_frame
+
+## The next day on which this feast falls ("" = a day without any), at this hour.
+static func _to(m: Node, id: String, hour: float) -> void:
+	var g: Game = m.game
+	g.fest.stop_all(true)
+	g.fest.forced = ""
+	for k in 90:
+		g.day += 1
+		if str(g.fest.on_day(g.day).get("id", "")) == id:
+			break
+	g.sky.t = hour
+	g.fest._day = -1
+	g.fest._slow = 0.0
+	await _frames(m, 2)
+	g.fest.snap_for = 3
+	await _frames(m, 6)
+
+## Runs what the festival looks at twice a second, now.
+static func _look(m: Node) -> void:
+	m.game.fest._slow = 0.0
+	await _frames(m, 2)
+
+## Free ground for a building, well away from where it stands.
+static func _elsewhere(g: Game, b: Game.Bld) -> Vector2i:
+	for j in range(4, Terrain.N - 6):
+		for i in range(4, Terrain.N - 6):
+			if Vector2(i, j).distance_to(Vector2(b.i, b.j)) > 6.0 and g.can_place(b.id, i, j, b, b.turn) == "":
+				return Vector2i(i, j)
+	return Vector2i(-1, -1)
+
+static func check(m: Node) -> void:
+	bad.clear()
+	var g: Game = m.game
+	var f: Festival = g.fest
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	await _frames(m, 10)
+	await _decor(m, g, f)
+	await _scenes(m, g, f)
+	await _flood(m, g, f)
+	await _grave(m, g, f)
+	await _banquet(m, g, f)
+	_family(g)
+	_child(g)
+	print("FEAST all well" if bad.is_empty() else "FEAST %d wrong: %s" % [bad.size(), ", ".join(bad)])
+
+## The lamps before a house go with it.
+static func _decor(m: Node, g: Game, f: Festival) -> void:
+	await _to(m, "raya", 0.3)
+	var hung := f._decor.size()
+	var one: Game.Bld = null
+	var two: Game.Bld = null
+	for e: Array in f._decor_of:
+		if (e[0] as Game.Bld).res > 0 and (e[0] as Game.Bld).id != "istana":
+			two = one
+			one = e[0]
+	_ok(hung >= 3 and one != null and two != null, "the houses are decorated for the feast: %d" % hung)
+	if one == null or two == null:
+		return
+	var at := _elsewhere(g, two)
+	g.demolish(one)
+	_ok(at.x >= 0 and g.move(two, at.x, at.y), "a decorated house is moved, another pulled down")
+	await _look(m)
+	var loose := 0
+	for n in f._decor:
+		var b: Game.Bld = g.occ.get(Vector2i(floori(n.position.x), floori(n.position.z)))
+		if b == null or not Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).is_equal_approx(Vector2(n.position.x, n.position.z)):
+			loose += 1
+	_ok(loose == 0 and not f._decor.is_empty(), "no lamps left hanging on empty ground: %d of %d" % [loose, f._decor.size()])
+
+static func _scene_at(f: Festival, b: Game.Bld) -> FestActs.Scene:
+	for x: Festival.Act in f.acts:
+		if x is FestActs.Scene and (x as FestActs.Scene).v.b == b and not x.parts.is_empty():
+			return x
+	return null
+
+## A feast at the hall goes along when the hall is moved, and is over when it is pulled down; a house built over a scene
+## on open ground does not wall anybody in.
+static func _scenes(m: Node, g: Game, f: Festival) -> void:
+	await _to(m, "gawai", 0.4)
+	var hall := g.find("balai")
+	var a := _scene_at(f, hall)
+	_ok(a != null, "a scene at the hall on the feast day")
+	if a == null:
+		return
+	var n := a.parts.size()
+	var at := _elsewhere(g, hall)
+	_ok(at.x >= 0 and g.move(hall, at.x, at.y), "the hall is moved in the middle of it")
+	await _look(m)
+	f.snap_for = 3
+	await _frames(m, 6)
+	var near := 0
+	for p in a.parts:
+		near += int(p.u.pos.distance_to(Vector2(hall.i + hall.w() * 0.5, hall.j + hall.d() * 0.5)) < 5.0)
+	_ok(near == a.parts.size() and near >= n - 3 and Vector2(a.mid.x, a.mid.z).distance_to(Vector2(at)) < 4.0, "its people have gone along: %d of %d" % [near, n])
+	var open: FestActs.Scene = null
+	for x: Festival.Act in f.acts:
+		if x is FestActs.Scene and (x as FestActs.Scene).v.b == null and not x.parts.is_empty():
+			open = x
+	if open == null:   # (there is one on most feasts; this one is made for the check)
+		open = FestActs.scene(f, f.open_ground(3, 3, f._heart()), ["melayu"], [FestActs.m(1.5, 1.5, 0.0, "idle", {"own": true})])
+		f.run(open, "check")
+		f.snap_for = 3
+		await _frames(m, 6)
+	var built: Game.Bld = null
+	for p in open.parts:
+		var t := Vector2i(floori(p.goal.x), floori(p.goal.y))
+		for q in 4:
+			if built == null and g.can_place("rumah", t.x - q % 2, t.y - q / 2) == "":
+				built = g.place("rumah", t.x - q % 2, t.y - q / 2, true)
+	await _look(m)
+	var inside := 0
+	for p in open.parts:
+		inside += int(built != null and g.occ.get(Vector2i(floori(p.goal.x), floori(p.goal.y))) == built)
+	_ok(built != null and inside == 0, "nobody of the feast stands in the walls of the house built there")
+	g.demolish(hall)
+	await _look(m)
+	_ok(not f.acts.has(a), "the hall is pulled down: its scene is over")
+	g.sky.t = 0.47
+	f.snap_for = 3
+	await _look(m)
+	var meal := f.act("main") as FestActs.Scene
+	var air := 0
+	for p in (meal.parts if meal != null else []):
+		air += int(p.lift > 0.19)   # (as high as the seats round the mats in the hall)
+	_ok(meal != null and meal.v.b == null and meal.parts.size() >= 5 and air == 0, "the feast of the evening is then held on open ground, %d there, %d of them in the air" % [meal.parts.size() if meal != null else 0, air])
+	var back := Demo.spot(g, "balai")   # (the banquet needs one again)
+	if back.x >= 0:
+		g.place("balai", back.x, back.y, true)
+
+## The hall the flooded are taken to is moved meanwhile: whoever is at the hall goes along, and nobody else.
+static func _flood(m: Node, g: Game, f: Festival) -> void:
+	await _to(m, "", 0.3)
+	var hz := g.haz
+	Demo.low_houses(g, 3)
+	hz.begin(0, 1.0)
+	hz.rained = Hazard.RISE_AFTER + 1.0
+	hz.level = hz.peak * Hazard.EVAC_AT
+	hz.tick(0.1)
+	var ev := hz.evac
+	_ok(ev != null, "the flooded are fetched")
+	if ev == null:
+		return
+	await _frames(m, 4)
+	var was := {}
+	for p in ev.parts:
+		if not ev.at_hall.has(p):
+			was[p] = p.goal
+	var at := _elsewhere(g, ev.site)
+	_ok(not was.is_empty() and at.x >= 0 and g.move(ev.site, at.x, at.y), "%s is moved during the flood" % ev.site.id)
+	ev.keep_up()
+	var off := 0
+	for p: Festival.Part in was:
+		off += int(p.goal != was[p])
+	var with := 0
+	for p: Festival.Part in ev.at_hall:
+		with += int(ev.parts.has(p) and p.goal.distance_to(Vector2(ev.site.i + ev.site.w() * 0.5, ev.site.j + ev.site.d() * 0.5)) < 6.0)
+	_ok(off == 0 and with > 0, "of %d at their own doors %d were sent off, %d are at the hall's new place" % [was.size(), off, with])
+	hz._evac_end()
+	hz.storm = 0.0
+	hz.level = 0.0
+	g.sky.raining = false
+	g.sky.heavy = false
+	f.stop_all(true)
+
+## The game is closed during a burial and opened again: one grave for one death.
+static func _grave(m: Node, g: Game, f: Festival) -> void:
+	var ev := f.events
+	ev.forced = "funeral:melayu"
+	await _to(m, "", 0.16)
+	var n := ev.graves.size()
+	var keep: Variant = JSON.parse_string(JSON.stringify(ev.save()))
+	_ok(n > 0 and int(ev.graves[-1][4]) == g.day, "a grave is dug on the day of the funeral")
+	ev.forced = ""
+	for k in 2:
+		f.stop_all(true)
+		ev.load_from(keep)
+		f._day = -1
+		f._slow = 0.0
+		await _frames(m, 6)
+		keep = JSON.parse_string(JSON.stringify(ev.save()))
+	_ok(ev.graves.size() == n and f.act("main") != null, "still one grave after the game was opened twice more: %d, %d before" % [ev.graves.size(), n])
+
+## The player's banquet and a wedding do not use the hall at the same time.
+static func _banquet(m: Node, g: Game, f: Festival) -> void:
+	for r: String in D.FOOD:
+		g.res[r] = 500.0
+	f.events.now = {}
+	f.events.forced = "wedding:melayu"
+	await _to(m, "", 0.42)
+	_ok(f.host(), "a banquet before the wedding")
+	g.sky.t = 0.455
+	await _look(m)
+	_ok(f.act("host") == null and f.act("host2") == null and f.act("main") != null, "it makes room when the wedding comes to the hall")
+	_ok(f.host_reason() == "host_busy" and not f.host(), "and no banquet is given in the middle of the wedding")
+	f.events.forced = ""
+	f.events.now = {}
+	f.stop_all(true)
+
+## Brothers and sisters, parents and children do not court or marry.
+static func _family(g: Game) -> void:
+	var c := g.founder()
+	var man: Agents.Unit = null
+	var sis: Agents.Unit = null
+	var other: Agents.Unit = null
+	for u in g.agents.folk:
+		if u.comm != c or u.gone:
+			continue
+		u.wed = 99999   # everybody else is married
+		if not u.fem and man == null and u.home != null:
+			man = u
+		elif u.fem and sis == null:
+			sis = u
+		elif u.fem and other == null:
+			other = u
+	if man == null or sis == null or other == null:
+		_ok(false, "three people of %s" % c)
+		return
+	for u: Agents.Unit in [man, sis, other]:
+		u.wed = 0
+		u.kid = 0
+	man.kid = 88888
+	sis.kid = 88888
+	sis.home = man.home
+	_ok(g.hayat._target(man, "sweet") == other, "nobody loses their heart to a sister")
+	other.wed = 99999
+	g.story.wedding(c, "")
+	_ok(man.wed == 0 and sis.wed == 0, "brother and sister are not married to each other")
+	other.wed = 0
+	g.story.wedding(c, "")
+	_ok(man.wed == other.pid and sis.wed == 0, "the wedding is with somebody else")
+
+## The story's child has come of age and dies: the part goes to a child, who has not grown up.
+static func _child(g: Game) -> void:
+	var ks := g.kisah
+	var kid: Agents.Unit = null
+	for u in g.agents.kin:
+		if u.age == 0 and not u.gone and u.pid > 0:
+			kid = u
+	if kid == null:
+		_ok(false, "a child in the kampung")
+		return
+	ks.cast["k"] = [987654, "n:melayu:0:1", -1, 1]
+	ks.grown = true
+	ks._refill()
+	var u := ks.unit("k")
+	_ok(u != null and ks.grown == (u.age != 0), "the new child of the story is not said to have grown up")

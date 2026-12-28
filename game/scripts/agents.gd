@@ -676,6 +676,10 @@ func _fresh_look(comm: String, fem: bool) -> int:
 			pick = i
 	return pick
 
+## Parent and child, or children of one parent: they do not court or marry each other.
+static func family(u: Unit, m: Unit) -> bool:
+	return (u.kid > 0 and (u.kid == m.kid or u.kid == m.pid)) or (m.kid > 0 and m.kid == u.pid)
+
 ## A name nobody of that community has yet, as long as there are any.
 func fresh_name(u: Unit) -> int:
 	var used := {}

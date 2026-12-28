@@ -6195,10 +6195,11 @@ static func check_deeds(m: Node) -> void:
 				if w.meet.said == "":
 					bad.append("no answer")
 			var r: String = Bonds.likes(o)
+			g.res[r] = maxf(float(g.res[r]), 5.0)   # (whoever likes a cooked meal best: by now the town may have eaten the last one)
 			var stock := float(g.res[r])
 			w.meet._give(r)
 			if float(g.res[r]) > stock - 0.9 or bo.points(o) < p1 + Bonds.GIFT_LIKED - 0.1 or bo.can_give(o):
-				bad.append("a present goes wrong")
+				bad.append("a present goes wrong (%s: %.1f in store, then %.1f; %.1f points, then %.1f; %s)" % [r, stock, float(g.res[r]), p1, bo.points(o), "one more may be given today" if bo.can_give(o) else "given"])
 			w.meet.shut()
 			if u.gr != 0.0 or o.chat != "":
 				bad.append("a talk leaves something behind")
@@ -8865,6 +8866,12 @@ static func check_loading(m: Node) -> void:
 		_ld_fail("the new place is not played")
 	if Shelf.count() != 1:
 		_ld_fail("the town was not kept when the new place was begun")
+	m.fx._tend()   # (twice a second it looks whether the land is another one)
+	var lost := 0
+	for p: Vector3 in m.fx._flutter_at:
+		lost += int(m.terrain.tile(int(p.x), int(p.z)) != Terrain.GRASS)
+	if lost > 0 or m.fx._flutter_at.is_empty():
+		_ld_fail("butterflies of the old place in the trees and the water of the new one: %d of %d" % [lost, m.fx._flutter_at.size()])
 	var hamlet := _ld_print(m.game)
 	# 4. My kampungs: back to the town
 	from = Loading.trail.size()

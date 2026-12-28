@@ -502,9 +502,11 @@ func dealt() -> void:
 
 # ---------- the people ----------
 
-func _single(c: String, fem: bool, home_key: String) -> Agents.Unit:
+func _single(c: String, fem: bool, home_key: String, to: Agents.Unit = null) -> Agents.Unit:
 	var best: Agents.Unit = null
 	for u in g.agents.folk:
+		if to != null and Agents.family(u, to):
+			continue
 		if u.comm != c or u.fem != fem or u.wed > 0 or u.gone or g.hayat.vowed(u):   # (the promised wait for their own)
 			continue
 		if best == null or (u.home != null and Events.key(u.home) == home_key):
@@ -519,7 +521,10 @@ func wedding(c: String, home_key: String, pair: Array = []) -> void:
 	if not vow.is_empty():
 		pair = vow
 	var man: Agents.Unit = pair[0] if pair.size() >= 2 else _single(c, false, home_key)
-	var woman: Agents.Unit = pair[1] if pair.size() >= 2 else _single(c, true, home_key)
+	var woman: Agents.Unit = pair[1] if pair.size() >= 2 else _single(c, true, home_key, man)
+	if man != null and woman == null:   # nobody but his own mother and sisters: then she chooses
+		woman = _single(c, true, home_key)
+		man = _single(c, false, home_key, woman) if woman != null else null
 	if man == null or woman == null:
 		note("wedding_c", ["c:" + c])
 		return
