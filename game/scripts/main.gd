@@ -55,13 +55,13 @@ func _ready() -> void:
 	# the loading screen (Loading): up already when the game starts or starts again; nothing of the game moves under
 	# it until the kampung is whole, and a frame is drawn between the pieces of the work
 	Loading.lang = L.lang
-	var paced := arg("sheet") == "" and arg("icon") == "" and arg("bake") == "" and Loading.cover(get_tree(), "boot", "")
+	var paced := arg("sheet") == "" and arg("customs") == "" and arg("icon") == "" and arg("bake") == "" and Loading.cover(get_tree(), "boot", "")
 	if paced:
 		process_mode = Node.PROCESS_MODE_DISABLED
 		get_viewport().disable_3d = true   # under the cover only the cover is drawn: the pictures in between cost next to nothing
 		await Loading.step("land")
 	MB.init_materials()
-	if arg("sheet") != "":
+	if arg("sheet") != "" or arg("customs") != "":   # (--customs=<id>: a custom between two people as a film strip)
 		await _sheet()
 		return
 	# the land comes first: the place in the save (or --site=N), so the saved buildings find their ground
@@ -145,6 +145,9 @@ func _ready() -> void:
 	walk = Walk.new()
 	add_child(walk)
 	walk.setup(game, rig, ui, self)
+	outline = Outline.new()
+	add_child(outline)
+	outline.setup(ui, walk)
 	moments = Moments.new()
 	moments.setup(self)
 	# the automatic player and pictures set their own speed and want the camera left alone (--moments=1: on all the same)
@@ -186,6 +189,10 @@ func _ready() -> void:
 		for k in (int(placed.get_slice("@", 1)) - 1 if placed.contains("@") else 0):
 			game._raise(b)
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
+	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
+		ReviewPaddy.pose(self, arg("paddy"))
+	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
+		ReviewCarry.pose(self, arg("carry"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
 		ReviewHall.pose(self, arg("hall"))
 	if arg("zoom") != "":
@@ -352,6 +359,10 @@ func _ready() -> void:
 			await Review.check_wounded(self)
 			get_tree().quit()
 			return
+		if arg("wayang") != "":   # review: --wayang=near / usual with --shot=: a film strip of the shadow play
+			await ReviewWayang.strip(self, arg("wayang"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("check") == "wayang":
 			await Review.check_wayang(self)
 			get_tree().quit()
@@ -456,8 +467,20 @@ func _ready() -> void:
 			await Review.check_flags(self)
 			get_tree().quit()
 			return
+		if arg("check") == "paddy":
+			await ReviewPaddy.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "hallflag":
 			await ReviewHall.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "carry":
+			await ReviewCarry.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "outline":
+			await ReviewOutline.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "waves":
@@ -480,12 +503,20 @@ func _ready() -> void:
 			await Review.check_notes(self)
 			get_tree().quit()
 			return
+		if arg("check") == "calendar":
+			await ReviewCalendar.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "year":
 			await ReviewYear.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "guide":
 			await ReviewGuide.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "buildcard":
+			await ReviewCard.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "shops":
@@ -500,8 +531,22 @@ func _ready() -> void:
 			await Review.check_glimmer(self)
 			get_tree().quit()
 			return
+		if arg("check") == "customs":
+			await ReviewCustoms.check(self)
+			get_tree().quit()
+			return
+		if arg("stage") != "":   # review: a custom played under the camera, for a picture
+			ReviewCustoms.stage(self, arg("stage"))
 		if arg("check") == "feast":
 			await ReviewFeast.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "burial":
+			await ReviewBurial.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "sport":
+			await ReviewSport.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "rites":
@@ -547,6 +592,10 @@ func _ready() -> void:
 			await Review.layout(self, arg("layout"))
 			get_tree().quit()
 			return
+		if arg("outline") != "":
+			await ReviewOutline.pictures(self, arg("outline"))
+			get_tree().quit()
+			return
 		if arg("film") != "":
 			await Review.film(self, arg("film"))
 			get_tree().quit()
@@ -570,6 +619,7 @@ func _ready() -> void:
 		get_tree().quit()
 
 var walk: Walk
+var outline: Outline          # the line round what is chosen
 var moments: Moments
 var year: Year
 var _followed: Agents.Unit
@@ -676,7 +726,7 @@ func _sheet() -> void:
 	sky.t = float(arg("t", "0.3"))
 	sky.speed = 0.0
 	var vs := get_viewport().get_visible_rect().size
-	var fit := Sheet.build(self, arg("sheet"), vs.x / vs.y)
+	var fit := ReviewCustoms.strip(self, arg("customs"), vs.x / vs.y) if arg("customs") != "" else Sheet.build(self, arg("sheet"), vs.x / vs.y)
 	rig.set_process(false)
 	rig.target = fit[0]
 	rig.zoom = float(arg("zoom")) if arg("zoom") != "" else float(fit[1])

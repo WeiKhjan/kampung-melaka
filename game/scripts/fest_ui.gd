@@ -3,8 +3,6 @@ extends RefCounted
 ## The little that the interface shows of the calendar: a chip under the quest while a feast is on or near, its sheet,
 ## the year as a page of days, and the button that gives a feast from the great hall. Made anew with every UI.rebuild().
 
-const OWN_CARD := ["raya", "cny", "qingming", "thaipusam", "theemithi", "deepavali", "kaamatan", "gawai"]
-
 var ui: UI
 var g: Game
 var f: Festival
@@ -82,6 +80,7 @@ func open_feast() -> void:
 	var ev := _event()
 	if f.today.is_empty() and ev != "":
 		ui._open("feast", L.t("ev_" + ev), "f_" + ev)
+		_info(ev, str(f.events.now.get("comm", "melayu")))
 		ui.sheet_body.add_child(ui.chips_live(func() -> Array:
 			var c := str(f.events.now.get("comm", "melayu"))
 			var rows: Array = [ui.row("c_" + c, L.t("c_" + c))]
@@ -99,10 +98,7 @@ func open_feast() -> void:
 	var e: Dictionary = n[0]
 	var id: String = e["id"]
 	ui._open("feast", L.t("fest_" + id), "f_" + id)
-	var ib := ui.ibtn("info", func() -> void: ui.show_card(_title(e), _body(e)), 1)
-	ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	ui.head_box.add_child(ui.spacer())
-	ui.head_box.add_child(ib)
+	_info(id)
 	ui.sheet_body.add_child(ui.chips_live(func() -> Array:
 		var rows: Array = []
 		if int(n[1]) > 0:
@@ -163,11 +159,12 @@ func _foot(_year: bool) -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(b)
 
-func _title(e: Dictionary) -> String:
-	return Cards.title(e["card"], L.lang) if OWN_CARD.has(e["id"]) else L.t("fest_" + str(e["id"]))
-
-func _body(e: Dictionary) -> String:
-	return Cards.body(e["card"], L.lang) if OWN_CARD.has(e["id"]) else L.t("fd_" + str(e["id"]))
+## The button in the head of a feast's sheet that tells what it is about (the same words as its page in the calendar).
+func _info(id: String, comm := "") -> void:
+	var ib := ui.ibtn("info", func() -> void: ui.show_card(FestCard.title(id), FestCard.about(id, comm), FestCard.here(id)), 1)
+	ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	ui.head_box.add_child(ui.spacer())
+	ui.head_box.add_child(ib)
 
 func _place(e: Dictionary) -> String:
 	var id: String = e["id"]
@@ -179,21 +176,34 @@ func _place(e: Dictionary) -> String:
 		return Festival.FAITH[e["comm"][0]]
 	return ""
 
-## The year as a page of days: today ringed, feasts by their picture, those that nobody here keeps greyed.
-func open_year() -> void:
+## The year as a page of days: today ringed, feasts by their picture, those that nobody here keeps greyed. A tap on a
+## feast opens its page (FestCard); `back`: from there, to the same place in the year.
+func open_year(back := false) -> void:
 	ui._open("year", L.t("fest_year"), "f_year")
+	if back:
+		ui._keep_at = Vector2i(FestCard.year_at, 0)
+	# what happens in a house today, and the next feast, each a line that opens its page; made again when the day changes
+	var sig := _year_sig()
+	ui.updaters.append(func() -> void:
+		if ui.sheet_kind == "year" and _year_sig() != sig:
+			(func() -> void:
+				if ui.sheet_kind == "year":
+					open_year()).call_deferred())
+	var ev := _event()
+	if not f.today.is_empty():
+		ui.sheet_body.add_child(FestCard.line(self, str(f.today["id"]), "", FestCard.say("today")))
+	elif ev != "":
+		ui.sheet_body.add_child(FestCard.line(self, ev, str(f.events.now.get("comm", "melayu")), FestCard.say("today")))
 	var n := f.next_after(g.day)
 	if not n.is_empty():
-		ui.sheet_body.add_child(ui.chips_live(func() -> Array:
-			var m := f.next_after(g.day)
-			if m.is_empty():
-				return []
-			var id := str(m[0]["id"])
-			return [ui.row("f_" + id, L.t("fest_" + id), "good"), ui.row("clock", L.t("fest_in", [m[1]]) if int(m[1]) > 1 else L.t("fest_tomorrow"))]))
+		ui.sheet_body.add_child(FestCard.line(self, str(n[0]["id"]), "", L.t("fest_in", [n[1]]) if int(n[1]) > 1 else L.t("fest_tomorrow")))
+	ui.sheet_body.add_child(ui.lbl(FestCard.say("tap"), FestCard.pt(ui, UI.F_S), UI.TEAK, true))
 	var w := ui._sheet_w() - 24.0
-	var cols := 10 if w >= 520.0 else 6
+	# as many to a row as a fingertip leaves room for: six on most screens, fewer on a small phone held sideways
+	var tip := FestCard.finger(ui)
+	var cols := clampi(int((w + 5.0) / (tip + 7.0)), 4, 6 if w < 520.0 or tip > 60.0 else 10)
 	var cell := floorf((w - 5.0 * (cols - 1)) / cols)
-	cell = clampf(cell, 40.0, 90.0)
+	var high := clampf(cell * 0.92, tip, maxf(tip, 66.0))
 	var grid := GridContainer.new()
 	grid.columns = cols
 	grid.add_theme_constant_override("h_separation", 5)
@@ -208,19 +218,27 @@ func open_year() -> void:
 		var p := PanelContainer.new()
 		var kept := not e.is_empty() and f._kept(e)
 		p.add_theme_stylebox_override("panel", ui.sbox(Color("d3ebd6") if kept else UI.PAPER2, 9, UI.MAROON if y == now else Color(UI.INK, 0.15), 3 if y == now else 1, 2))
-		p.custom_minimum_size = Vector2(cell, clampf(cell * 0.92, 44.0, 66.0))
+		p.custom_minimum_size = Vector2(cell, high)
 		var c := CenterContainer.new()
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(c)
 		if e.is_empty():
-			c.add_child(ui.lbl(str(y), 14, Color(UI.INK, 0.45)))
+			c.add_child(ui.lbl(str(y), FestCard.pt(ui, 14), Color(UI.INK, 0.45)))
 		else:
-			var ic := ui.icon("f_" + str(e["id"]), int(minf(cell - 12.0, 36.0)))
+			var id := str(e["id"])
+			var ic := ui.icon("f_" + id, int(minf(minf(cell, high) - 12.0, FestCard.pt(ui, 36))))
 			ic.modulate.a = 1.0 if kept else 0.35
 			c.add_child(ic)
-			var tone := e
-			ui.tappable(p, func() -> void: ui.bubble(L.t("fest_" + str(tone["id"])), p), true)
+			ui.tappable(p, func() -> void: FestCard.open(self, id), true)
+			p.set_meta("fest", id)
 		grid.add_child(p)
+
+## What the top of the calendar and its greying hang on.
+func _year_sig() -> String:
+	var s := "%d|%s|%s" % [g.day, f.today.get("id", ""), _event()]
+	for e: Dictionary in Festival.CAL:
+		s += "1" if f._kept(e) else "0"
+	return s
 
 func town_btn(to: Container) -> void:
 	var b := ui.ibtn("clock", open_year, 1, L.t("fest_year"), 24)
@@ -389,6 +407,11 @@ static func _sketch(p: Glyphs.Pen, name: String, col: Color) -> void:
 			for q in 4:
 				p.f([3.5 + q * 4.25, 5, 7.75 + q * 4.25, 5, 7.75 + q * 4.25, 11, 3.5 + q * 4.25, 11], red if q % 2 == 0 else white)
 			p.pl([3.5, 5, 20.5, 5, 20.5, 11, 3.5, 11], k, -1.0, true)
+		"sukan":    # three pennants: red, yellow, blue
+			for q in 3:
+				var x := 5.0 + q * 6.5
+				p.l(x, 4, x, 21, k, 1.8)
+				p.fb([x, 4, x + 6.0, 6.8, x, 9.6], [red, gold, Glyphs.SKY][q])
 		"sultan":   # royal parasol
 			p.f(p._arc_pts(12, 11.5, 9, 7.5, 180.0, 360.0), gold)
 			p.pl(p._arc_pts(12, 11.5, 9, 7.5, 180.0, 360.0), k, -1.0, true)

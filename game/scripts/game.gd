@@ -84,6 +84,7 @@ var terrain: Terrain
 var sky: DaySky
 var agents: Agents
 var fest: Festival   # the calendar and its stage  # fest
+var sports: Sports   # the sports places and Sports Day's book
 var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
 var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
@@ -105,6 +106,7 @@ var walk_mul: float:          # how much faster than usual people walk (a short 
 	get: return _walk_mul if run != null else 1.0
 var _walk_mul: float = Cabaran.RULES["walk"]
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
+var customs: Customs          # everyday manners between two people: who greets whom how (not in the save, but for what has been seen)
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
@@ -237,11 +239,13 @@ func setup(t: Terrain, s: DaySky) -> void:
 	add_child(agents)
 	story = Story.new(self)
 	hayat = Hayat.new(self)
+	customs = Customs.new(self)
 	kisah = Kisah.new(self)
 	finds = Finds.new(self)
 	felling = Felling.new(self)
 	add_child(felling)
 	fest = Festival.open(self)  # fest
+	sports = Sports.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
 	settled = load_game()
@@ -298,7 +302,9 @@ func new_game() -> void:
 		santai = false
 		peace = false
 	story.begin()
+	sports.load_from({})
 	hayat.clear()
+	customs.clear()
 	kisah.clear()
 	finds.clear()
 	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
@@ -361,11 +367,13 @@ func food() -> float:
 
 ## The two leaves of a family house's door, each on its own hinge so that it can swing (Agents opens and shuts them).
 func _hang_doors(b: Bld) -> void:
-	var dd := Models.rumah_door(b.lvl, b.variant)
+	var store := b.id != "rumah"   # carry: a store's doors hang and swing the same way (StoreDoor)
+	var dd := StoreDoor.door(b.id) if store else Models.rumah_door(b.lvl, b.variant)
+	var wide := float(dd["w"]) if store else Models.DOOR_W
 	for s: float in [-1.0, 1.0]:
 		var leaf := MeshInstance3D.new()
-		leaf.mesh = Models.mesh("door_leaf", b.lvl, b.variant % 3)
-		leaf.position = Vector3(float(dd["x"]) - s * Models.DOOR_W * 0.5, dd["y"], float(dd["z"]) + 0.028)
+		leaf.mesh = StoreDoor.leaf_mesh(b.id, b.lvl) if store else Models.mesh("door_leaf", b.lvl, b.variant % 3)
+		leaf.position = Vector3(float(dd["x"]) - s * wide * 0.5, dd["y"], float(dd["z"]) + 0.028)
 		leaf.set_meta("side", s)
 		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(leaf)
@@ -660,17 +668,19 @@ func _make_node(b: Bld) -> void:
 	b.leaves = []
 	if b.id == "rumah":
 		_hang_doors(b)
+	elif StoreDoor.has(b.id):
+		_hang_doors(b)   # carry: the granary's hatch, the Palace's door
 	if b.id == "sawah":
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.mesh = Models.mesh("rice")
-		var n := 7 + b.lvl
-		mm.instance_count = n * n
+		mm.instance_count = Paddy.lay(b.lvl).count()
 		b.rice = MultiMeshInstance3D.new()
 		b.rice.multimesh = mm
 		b.rice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(b.rice)
+	Kerbau.settle(self, b)   # the buffalo of a field or a pen
 	# contact shade: buildings on land sit in a soft dark patch instead of floating on the grass
 	if not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id):
 		var cs := MeshInstance3D.new()
@@ -695,6 +705,8 @@ func _make_node(b: Bld) -> void:
 		b.node.add_child(pool)
 	if b.id == "kedai_tuak":   # tavern: its sign, in the language of the game
 		b.node.add_child(TavernSign.make(b.lvl, b.rot))
+	if b.id == "wayang":   # the play on its screen
+		b.node.add_child(WayangShow.make(self, b))
 	HallFlag.hang(b)   # the flag of the state, at the Palace and the Great Hall
 	add_child(b.node)
 
@@ -835,11 +847,11 @@ func _remove_node(b: Bld) -> void:
 # The year of a paddy field, told by one batch (b.prog 0..1):
 #   bare water with last season's stubble sinking  ->  seedlings set row by row  ->  the rice grows tall and green
 #   ->  it turns gold  ->  it is cut row by row, down to the stubble.
-const RICE_BARE := 0.06      # until here: stubble going under
-const RICE_SET := 0.26       # by here every row is planted
-const RICE_TALL := 0.7       # full height
-const RICE_GOLD := 0.84      # fully ripe
-const RICE_CUT := 0.88       # the sickles start
+const RICE_BARE := 0.04      # until here: stubble going under
+const RICE_SET := 0.2       # by here every row is planted
+const RICE_TALL := 0.55       # full height
+const RICE_GOLD := 0.82      # fully ripe
+const RICE_CUT := 0.9       # the sickles start
 const RICE_STRAW := Color(0.82, 0.72, 0.42)
 
 ## Where clump (a, c) of n x n comes in the planting and in the cutting: row after row from one bund to the other.
@@ -849,18 +861,7 @@ static func rice_turn(a: int, c: int, n: int) -> float:
 ## [height, colour] of clump (a, c) at this point of the batch; idle = an untended field, which stands empty.
 static func rice_look(t: float, a: int, c: int, n: int, idle := false) -> Array:
 	var turn := rice_turn(a, c, n)
-	if idle and t <= 0.0:
-		return [0.0, RICE_STRAW]
-	if t < RICE_BARE:
-		return [0.1 * (1.0 - t / RICE_BARE), RICE_STRAW.darkened(0.15)]
-	if t < RICE_SET and turn > (t - RICE_BARE) / (RICE_SET - RICE_BARE):
-		return [0.0, RICE_STRAW]   # not planted yet
-	if t >= RICE_CUT and turn <= (t - RICE_CUT) / (0.985 - RICE_CUT):
-		return [0.1, RICE_STRAW]   # cut
-	var planted := RICE_BARE + turn * (RICE_SET - RICE_BARE)
-	var hgt := lerpf(0.26, 1.25, smoothstep(planted, RICE_TALL, t))
-	var col := Color(0.45, 0.76, 0.32).lerp(Color(0.36, 0.66, 0.24), smoothstep(RICE_SET, 0.6, t)).lerp(Color(0.93, 0.78, 0.3), smoothstep(RICE_TALL - 0.04, RICE_GOLD, t))
-	return [hgt, col]
+	return Paddy.look(t, turn, turn, idle)   # (the field itself is laid out in plots: see Paddy)
 
 func _update_rice(b: Bld) -> void:
 	var stage := int(b.prog * 60.0)
@@ -870,18 +871,7 @@ func _update_rice(b: Bld) -> void:
 	if stage == b.rice_stage:
 		return
 	b.rice_stage = stage
-	var mm := b.rice.multimesh
-	var n := 7 + b.lvl
-	var step := 2.4 / (n - 1)
-	for a in n:
-		for c in n:
-			var k := a * n + c
-			var jx := sin(float(k) * 12.9898) * 0.05
-			var jz := cos(float(k) * 78.233) * 0.05
-			var look := rice_look(b.prog, a, c, n, idle)
-			var s := maxf(0.0005, float(look[0]) * (0.85 + 0.3 * absf(sin(float(k) * 3.7))))
-			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0 if s > 0.01 else 0.0005, s, 1.0 if s > 0.01 else 0.0005)), Vector3(0.3 + a * step + jx, 0.03, 0.3 + c * step + jz)))
-			mm.set_instance_color(k, (look[1] as Color).darkened(0.12 * absf(sin(float(k) * 5.1))))
+	Paddy.update(b)
 
 ## The fruit of a chilli farm or spice garden through one batch: nothing on the bushes just after the picking, then
 ## it sets, swells green, ripens red, and is picked bush after bush at the end.
@@ -919,25 +909,7 @@ static func fruit_look(t: float, k: int, across: float, idle := false) -> Vector
 func part_rice(b: Bld, who: PackedVector2Array) -> void:
 	if b.rice == null:
 		return
-	var mm := b.rice.multimesh
-	var n := 7 + b.lvl
-	var idle := b.workers == 0 and b.prog == 0.0
-	var step := 2.4 / (n - 1)
-	for a in n:
-		for c in n:
-			var k := a * n + c
-			var at := Vector2(0.3 + a * step + sin(float(k) * 12.9898) * 0.05, 0.3 + c * step + cos(float(k) * 78.233) * 0.05)
-			var low := 1.0
-			var push := Vector2.ZERO
-			for p in who:
-				var d := at + Vector2(b.i, b.j) - p
-				# more on the camera's side of them, where the stalks would stand before the hands
-				var r := d.length() - 0.12 * maxf(0.0, (d.x + d.y) * 0.7071)
-				if r < 0.42:
-					low = minf(low, lerpf(0.3, 1.0, smoothstep(0.12, 0.42, r)))
-					push += d.normalized() * (0.42 - maxf(r, 0.0)) * 0.22
-			var s := maxf(0.0005, float(rice_look(b.prog, a, c, n, idle)[0]) * (0.85 + 0.3 * absf(sin(float(k) * 3.7))) * low)
-			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, float(k) * 1.3).scaled(Vector3(1.0 if s > 0.01 else 0.0005, s, 1.0 if s > 0.01 else 0.0005)), Vector3(at.x + push.x, 0.03, at.y + push.y)))
+	Paddy.update(b, who)
 
 func upgrade_reason(b: Bld) -> String:
 	if b.lvl >= D.max_lvl(b.id):
@@ -2596,6 +2568,7 @@ func _process(dt: float) -> void:
 	for k in n:
 		_step(h)
 		agents.tick(h)
+		customs.tick(h)
 		works.tick(h)   # site
 		tours.tick(h)
 	_tick_plan(dt)
@@ -2964,8 +2937,8 @@ func save_text() -> String:
 			off.append([blds[k].i, blds[k].j])
 	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
-		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
-		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(),  # fest
+		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "customs": customs.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
+		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(), "sport": sports.save(),  # fest
 		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
@@ -3071,9 +3044,11 @@ func _load_from(d: Dictionary) -> bool:
 		stats[s] = int(d["stats"][s])
 	day = int(d.get("day", 1))
 	fest.load_from(d.get("fest", {}))  # fest
+	sports.load_from(d.get("sport", {}) if typeof(d.get("sport")) == TYPE_DICTIONARY else {})
 	won = bool(d.get("won", false))
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
+	customs.load_from(d.get("customs"))
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
 	sky.t = float(d.get("t", 0.36))

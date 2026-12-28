@@ -111,7 +111,7 @@ jobs:
       # (update: the game's own updater against a small server inside the check: newer, same, older, no internet, damaged
       # downloads, and the program really replaced and started again, with a stand-in.)
       # One check a line in the list; each has to end with its own "NAME all well". Four at a time, one for each core.
-      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the flag at the Palace and the Great Hall, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, land cleared by hand, updates, the loading screen, the waves on the beach, the messages one by one, the land turning with the year, what the app shops ask for, and feasts that the player builds, moves and closes the game in the middle of
+      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the flag at the Palace and the Great Hall, the line round what is chosen, what a building is for before it is built, the goods people carry, each seen for what it is from the taking up to the setting down, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, land cleared by hand, updates, the loading screen, the waves on the beach, the messages one by one, the land turning with the year, what the app shops ask for, and feasts that the player builds, moves and closes the game in the middle of
         run: |
           CHECKS="
             deeds
@@ -124,6 +124,8 @@ jobs:
             panels
             flags
             hallflag
+            carry
+            outline
             kisah
             view
             front
@@ -135,16 +137,25 @@ jobs:
             waves
             notes
             year
+            calendar
             feast
+            burial
+            customs
+            paddy
+            sport
             hazard
             land
             guide
+            buildcard
             shops
+            wayang
           "
           # (fell: at a steady pace, sixty pictures to the second of the game's time, however busy the machine is. In one long
           # frame two woodcutters at one trunk take their loads together, and the check then watches the wrong one of them.)
+          # (carry: the same steady pace, for its many small runs at the doors of the Granary and the Palace.)
           # (land: in a new kampung, not in the big town)
-          one() { local pace="" town="--demo=city"; [ "$1" = fell ] && pace="--fixed-fps 60"; [ "$1" = land ] && town=""; XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless $pace --path game --audio-driver Dummy -- --fresh $town --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
+          # (wayang: the big town has no shadow-play stage: one is placed)
+          one() { local pace="" town="--demo=city"; { [ "$1" = fell ] || [ "$1" = carry ]; } && pace="--fixed-fps 60"; [ "$1" = land ] && town=""; [ "$1" = wayang ] && town="--demo=city --placed=wayang"; XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless $pace --path game --audio-driver Dummy -- --fresh $town --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
           export -f one
           echo $CHECKS | xargs -n 1 -P 4 bash -c 'one $0'
           ok=1

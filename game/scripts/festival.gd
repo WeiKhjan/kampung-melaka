@@ -25,6 +25,7 @@ const CAL := [
 	{"id": "duanwu", "yd": 18, "comm": ["cina"], "off": [0.1, 0.3], "decor": "", "pal": "cny", "music": "fest_cny", "card": "cny"},
 	{"id": "sultan", "yd": 19, "comm": ALL, "off": [-0.05, 0.1], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "silat"},
 	{"id": "ghost", "yd": 21, "comm": ["cina"], "off": [0.0, 0.0], "decor": "", "pal": "cny", "music": "fest_cny", "card": "wayang_kulit"},
+	{"id": "sukan", "yd": 20, "comm": ALL, "off": [0.05, 0.53], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "sepak_raga"},   # Sports Day (sport_day.gd)
 	{"id": "founding", "yd": 22, "comm": ALL, "off": [-0.05, 0.5], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "national", "big": true, "major": true},
 	{"id": "maulid", "yd": 24, "comm": ["melayu"], "off": [0.0, 0.0], "decor": "raya", "pal": "raya", "music": "fest_raya", "card": "kompang"},
 	{"id": "autumn", "yd": 25, "comm": ["cina"], "off": [0.0, 0.0], "decor": "lantern", "pal": "cny", "music": "fest_cny", "card": "cny"},
@@ -205,16 +206,27 @@ func on_day(day: int) -> Dictionary:
 	return {}
 
 func _kept(e: Dictionary) -> bool:
+	return lacks(e) == ""
+
+## What the kampung is without, so that nobody here keeps this feast yet ("" = it is kept): "run" (a short run), a
+## number of people, "comm" (three of its community), or the id of a building.
+func lacks(e: Dictionary) -> String:
 	var comms: Array = e["comm"]
+	if str(e["id"]) == "sukan":   # (not in a short run, whose days are counted)
+		return "run" if g.run != null else ("4" if g.pop < 4 else "")
 	if comms.size() > 1:
-		return g.pop >= 8
-	var n := int(g.comm.get(comms[0], 0))
-	if n < 3:
-		return false
-	match str(e["id"]):
-		"qingming": return g.find("kubur_cina") != null
-		"theemithi", "thaipusam": return g.find("kuil") != null
-	return true
+		return "8" if g.pop < 8 else ""
+	if int(g.comm.get(comms[0], 0)) < 3:
+		return "comm"
+	var place := needs_place(e["id"])
+	return place if place != "" and g.find(place) == null else ""
+
+## The building without which a feast cannot be kept at all ("" = none).
+static func needs_place(id: String) -> String:
+	match id:
+		"qingming": return "kubur_cina"
+		"theemithi", "thaipusam": return "kuil"
+	return ""
 
 ## The next feast after a day: [entry, how many days ahead].
 func next_after(day: int) -> Array:
@@ -591,6 +603,8 @@ func _close(a: Act) -> void:
 	if not acts.has(a):
 		return
 	acts.erase(a)
+	if a.has_method("closing"):   # (sports: a game puts its things away)
+		a.call("closing")
 	if a is FestActs.Many:
 		a.stop_kids()
 	for p in a.parts:

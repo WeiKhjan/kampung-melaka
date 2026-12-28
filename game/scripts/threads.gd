@@ -35,7 +35,7 @@ const TELLER_STAYS := 5      # days a teller of tales waits for a free evening b
 const TELLER_EARLY := [0.39, 0.49]   # the hours he takes when the evening is spoken for: the late afternoon
 const FIRST_DAY := 3
 const TELLER_ODDS := 0.5     # ships that bring a teller of tales, when one is due
-const FLAT := ["taman", "perigi", "pelita", "kubur", "kubur_cina", "kebun", "ladang", "sawah"]   # built, but nothing that stands in the way of the eye
+const FLAT := ["taman", "perigi", "pelita", "kubur", "kubur_cina", "kebun", "ladang", "sawah", "padang", "sepak_raga", "sasar"]   # built, but nothing that stands in the way of the eye
 
 ## What is heard of each while it goes on: [sound, gain], one of them every few seconds ([least, most]).
 const VOICE := {

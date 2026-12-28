@@ -2786,9 +2786,11 @@ static func check_wayang(m: Node) -> void:
 	var off := 0.0   # the worst angle by which a seated guest looks away from the screen
 	var w := 0.0
 	var to: Vector2 = (g.agents._world(wy, 1.5, ModelsPlay.WAYANG_SCREEN_Z) - g.agents._world(wy, 1.5, 2.4)).normalized()   # from the mats to the screen
+	var rw := ReviewWayang.new()
 	while w < 300.0 and (g.sky.t > 0.5 and g.sky.t < 0.86):
 		var dt: float = await _frame(m)
 		w += dt
+		rw.watch(g, wy, dt)
 		var n := 0
 		for u in g.agents.folk:
 			if u.state == "ev_at" and u.visit == wy:
@@ -2822,6 +2824,8 @@ static func check_wayang(m: Node) -> void:
 	if wish > 0.0:
 		bad += 1
 	g.sky.raining = false
+	bad += rw.evening(wy)                # the play itself, as it was seen this evening
+	bad += await rw.more(m, wy)          # nobody sinks through the boards, however they come to sit there
 	print("WAYANG all well" if bad == 0 else "WAYANG wrong: %d" % bad)
 
 static func check_shore(m: Node) -> void:
@@ -6747,6 +6751,14 @@ static func check_rites(m: Node) -> void:
 			f.run(a, "rite_" + c)
 			for k in 12:
 				await m.get_tree().process_frame
+			var laid := ev.burial
+			for k in 400:   # the laying to rest comes first (Burial): nothing is scattered before the grave is closed
+				if ev.burial == null or ev.burial.over():
+					break
+				a.tick_cb.call(a, 0.2)
+			ok.call("%s: laid to rest first, %s: %s" % [c, "the ashes given to the water" if laid != null and laid.water else "in the earth", str(laid.seen) if laid != null else "not at all"], laid != null and laid.over() and f.strew.count() == 0 and laid.seen == (["ground", "lower", "set", "done"] if laid.water else Burial.STEPS))
+			for k in 4:
+				await m.get_tree().process_frame
 			for k in 30:
 				if a.tick_cb.is_valid():
 					a.tick_cb.call(a, 0.2)
@@ -7148,7 +7160,7 @@ static func check_fell(m: Node) -> void:
 	while camp != null and cutter == null and t0 < 240.0:
 		t0 += await _frame(m)
 		for c in a.folk:
-			if c.work != null and D.B[c.work.id].get("fell", false) and c.state == "chop" and c.timer > 5.5 and tr.is_tree(c.tree.x, c.tree.y):
+			if c.work != null and D.B[c.work.id].get("fell", false) and c.state == "chop" and c.timer > 5.5 and tr.is_tree(c.tree.x, c.tree.y) and fe._fall_of(c.tree) == null:
 				cutter = c
 				break
 	if cutter == null:
@@ -7161,6 +7173,7 @@ static func check_fell(m: Node) -> void:
 			if c != cutter and c.tree == ct and c.state == "chop":
 				mates += 1
 				c.timer = minf(c.timer, cutter.timer - 0.5)
+				fe.jobs.erase(c.serial)   # (planned for the loads the tile had before: one who thought theirs the last would bring it down now)
 		g.tree_hp[ct] = 1 + mates
 		fe.jobs.erase(cutter.serial)
 		print("FELL a woodcutter with %d workmates at the same trunk" % mates)
@@ -7877,7 +7890,7 @@ static func check_panels(m: Node) -> void:
 				ui.sheet_body.add_child(ui._kampung_row({"id": "x%d" % k, "name": "Kampung Bunga Raya", "site": 1, "day": 48, "pop": 86, "time": 1.0, "bad": false, "code": ""}, func() -> void: pass))],
 		["heroes", ui.open_heroes], ["town", ui.open_town], ["orders", ui.open_orders], ["trade", ui.open_trade],
 		["market", ui.open_market], ["studies", ui.open_studies], ["planner", ui.open_planner],
-		["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()], ["name", func() -> void: ui.book.pick_name()],
+		["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()], ["a day of the calendar", func() -> void: FestCard.open(ui.fui, "gawai")], ["name", func() -> void: ui.book.pick_name()],
 		["life", func() -> void: ui.book.open_life(who)], ["me", func() -> void: ui.book.open_me()], ["memorial", func() -> void: ui.book.open_memorial(rec)]]
 	for t: Array in BookUI.TABS:
 		ways.append(["book, " + str(t[0]), func() -> void: ui.book.open(t[0])])
