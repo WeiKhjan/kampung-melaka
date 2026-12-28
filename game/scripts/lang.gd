@@ -255,7 +255,7 @@ const T := {
 	"made_none": ["你还没有这种建筑", "You have none of these yet", "Anda belum ada bangunan ini"],
 	"made_next": ["镜头已移到第 %d 座（共 %d 座），再点看下一座", "Showing %d of %d: tap again for the next", "Menunjukkan %d daripada %d: ketik lagi untuk seterusnya"],
 	"mark_no": ["只有丛林可以开荒", "Only jungle can be cleared", "Hanya hutan boleh dibuka"],
-	"mark_hint": ["点打勾的按钮或从亮格拖动，标出要开垦的丛林", "Tap the tick button or drag from the lit tile to mark jungle for clearing", "Ketik butang tanda betul atau seret dari petak bercahaya untuk menanda hutan"],
+	"mark_hint": ["点一棵树，再点打勾的按钮；或从亮起的树拖动，标出要开垦的丛林", "Tap a tree, then the tick button, or drag from the lit tree to mark jungle for clearing", "Ketik pokok, kemudian butang tanda betul, atau seret dari pokok bercahaya untuk menanda hutan"],
 	"unmark_hint": ["已标记。点打勾的按钮取消标记", "Marked. Tap the tick button to take the mark off", "Sudah ditanda. Ketik butang tanda betul untuk batalkan"],
 	"mark_camp": ["先建一座伐木场，伐木工才会来开荒", "Build a Lumber Camp: woodcutters do the clearing", "Bina Pondok Balak: penebang yang membuka tanah"],
 	"mark_far": ["有些标记离伐木场太远，伐木工去不了", "Some marked land is too far from any Lumber Camp", "Ada tanah bertanda terlalu jauh dari Pondok Balak"],
