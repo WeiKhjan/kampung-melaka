@@ -24,6 +24,9 @@ func _run() -> void:
 	_land()
 	Terrain.use_site(first)
 	await _life()
+	current_scene.queue_free()
+	await process_frame
+	await process_frame
 	print("Tour checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -47,18 +50,24 @@ func _life() -> void:
 	seed(20261)
 	var astray := ""
 	var most := 0
+	var extended_outfit := false
 	for k in 9000:   # a quarter of an hour, a tenth of a second at a time
 		t.tick(0.1)
 		most = maxi(most, t.parties.size())
 		if k % 7 == 0:
 			for p: Tours.Party in t.parties:
 				for m: Tours.Guest in p.guests:
+					if not m.guide and m.u.variant >= 3:
+						extended_outfit = true
+						_check(not m.kid and t._leisure.is_empty(), "Wide hats and packs need an adult on a dry route")
 					var wd := Terrain.water_dist(m.u.pos.x, m.u.pos.y)
 					if not m.wet and wd < -0.3 and not g.terrain.walkable(int(m.u.pos.x), int(m.u.pos.y)) and astray == "":   # (a ford is walked like any ground)
 						astray = "somebody walks in the water at %s on the way to \"%s\"" % [m.u.pos, m.stop]
 					if m.wet and m.mode == Tours.DO and m.leap < 0.0 and float(m.act.get("y", 0.0)) <= 0.0 and wd > 0.3 and astray == "" and not m.act.get("sky", false) and not m.act.get("bar", false):   # (up on a rope bridge, out on a sandbank)
 						astray = "somebody swims on dry land at %s at \"%s\"" % [m.u.pos, m.stop]
 	_check(astray == "", "everybody keeps to the land or the water their part asks for" if astray == "" else astray)
+	if t._leisure.is_empty():
+		_check(extended_outfit, "No visitors wore the new outfits on a dry route")
 	_check(t.landed >= 5, "parties land one after another (%d)" % t.landed)
 	_check(t.left >= 3, "and leave again when they have seen it (%d)" % t.left)
 	_check(most <= int(t.route["most"]), "never more of them than the place takes (%d)" % most)
@@ -312,3 +321,4 @@ func _land() -> void:
 			_check(plots >= 12, "%s: %d plots for a lodge near its sight" % [id, plots])
 		_check(stops >= int(route["takes"][1]), "%s: %d stops, a party may want %d" % [id, stops, route["takes"][1]])
 		print("%-13s %d stops, %d different things to do" % [id, stops, kinds.size()])
+		land.free()

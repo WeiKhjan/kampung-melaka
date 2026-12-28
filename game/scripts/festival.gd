@@ -969,7 +969,8 @@ func _extra(kind: String, what: String, comms: Array, near: Vector2, fem: int) -
 	u.role = "extra"
 	u.comm = c
 	u.fem = f
-	u.variant = _serial % 3
+	var age := 0 if what == "kid" else (2 if what == "kin" and _serial % 3 == 0 else 1)
+	u.variant = _serial % VillageDress.count(kind, age)
 	u.at = randf() * 10.0
 	u.director = self
 	u.pos = near
@@ -982,7 +983,7 @@ func _extra(kind: String, what: String, comms: Array, near: Vector2, fem: int) -
 				bd = d
 				u.pos = g.door(b)
 	u.pos += Vector2(randf_range(-0.2, 0.2), randf_range(-0.1, 0.2))
-	u.node = Chars.make(kind, u.variant, 0 if what == "kid" else (2 if what == "kin" and _serial % 3 == 0 else 1))
+	u.node = Chars.make(kind, u.variant, age)
 	add_child(u.node)
 	g.agents._place(u)
 	var p := Part.new()

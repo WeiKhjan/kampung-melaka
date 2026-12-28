@@ -173,6 +173,8 @@ var _houses := 0
 var kin: Array[Unit] = []        # children and old people: they live here, but do not work and are not in the count
 var shots: Array = []            # projectiles
 var ship_node: Node3D
+var _crew: DockCrew
+var _pier: Transform3D
 var ship_state := ""
 var ship_t := 0.0
 var ship_from := Vector3.ZERO
@@ -246,6 +248,7 @@ func clear_all() -> void:
 	if kancil:
 		kancil.node.queue_free()
 		kancil = null
+	_clear_crew()
 	if ship_node:
 		ship_node.queue_free()
 		ship_node = null
@@ -421,12 +424,14 @@ func sync() -> void:
 		while int(count.get(c, 0)) < int(want[c]):
 			_serial += 1
 			var fem := _serial % 2 == 0
-			var look_ := (_serial / 2) % 3
+			var look_ := 0
 			var was: Array = []
 			if saved_folk.has(c) and not (saved_folk[c] as Array).is_empty():   # somebody the save remembers
 				was = (saved_folk[c] as Array).pop_front()
 				fem = bool(was[0])
 				look_ = int(was[1])
+			else:
+				look_ = _fresh_look(c, fem)
 			var u := _unit(D.COMM_INFO[c]["f" if fem else "m"], "villager", spawn + Vector2(randf_range(-1, 1), randf_range(0, 1)), look_)
 			u.comm = c
 			u.fem = fem
@@ -655,6 +660,20 @@ func take(u: Unit) -> void:
 
 ## Things going on that a passer-by may join: {at: Vector2, r: how near, ...}. For the festival stage to fill.
 var happenings: Array[Dictionary] = []
+
+## Rotate through the least-used looks, even when a village grows in small groups.
+## This runs only for new adults. Saved looks and the simulation's RNG stay untouched.
+func _fresh_look(comm: String, fem: bool) -> int:
+	var counts := PackedInt32Array()
+	counts.resize(VillageDress.count(D.COMM_INFO[comm]["f" if fem else "m"]))
+	for other in folk:
+		if other.comm == comm and other.fem == fem:
+			counts[posmod(other.variant, counts.size())] += 1
+	var pick := posmod(_serial + D.COMM.find(comm), counts.size())
+	for i in counts.size():
+		if counts[i] < counts[pick]:
+			pick = i
+	return pick
 
 ## A name nobody of that community has yet, as long as there are any.
 func fresh_name(u: Unit) -> int:
@@ -3433,10 +3452,13 @@ func catch_kancil() -> void:
 # ---------- trading ships ----------
 
 func ship_arrive(kind: String, pel: Game.Bld) -> void:
+	_clear_crew()
 	if ship_node:
 		ship_node.queue_free()
 	ship_node = MeshInstance3D.new()
 	(ship_node as MeshInstance3D).mesh = Models.mesh(kind)
+	var corner := _world(pel, 0, 0)
+	_pier = Transform3D(Basis(Vector3.UP, pel.rot), Vector3(corner.x, 0, corner.y))
 	ship_to = Vector3(pel.i + 1.5, -0.12, pel.j + 5.6)
 	ship_from = Vector3(minf(ship_to.x + 9.0, Terrain.N - 2.0), -0.12, Terrain.SEA_Z + 3.6)
 	ship_node.position = ship_from
@@ -3446,7 +3468,13 @@ func ship_arrive(kind: String, pel: Game.Bld) -> void:
 	ship_state = "in"
 	ship_t = 0.0
 
+func _clear_crew() -> void:
+	if _crew:
+		_crew.queue_free()
+		_crew = null
+
 func ship_leave() -> void:
+	_clear_crew()
 	if ship_node:
 		ship_state = "out"
 		ship_t = 0.0
@@ -3463,7 +3491,15 @@ func _ship(dt: float) -> void:
 			ship_node.scale = Vector3.ONE * lerpf(0.3, 1.0, minf(1.0, ship_t / 2.5))
 			if ship_t >= 9.0:
 				ship_state = "docked"
+				if not HEADLESS:
+					_crew = DockCrew.new()
+					add_child(_crew)
+					_crew.transform = _pier
+					_crew.setup()
 		"docked":
+			if _crew and _crew.in_view.is_on_screen():
+				var zoom := rig.zoom if rig != null else 0.0
+				_crew.advance(ship_t - 9.0, 2 if zoom > 24.0 else (1 if zoom > 13.0 else 0))
 			ship_node.position.y = ship_to.y + bob
 			ship_node.rotation.z = sin(ship_t * 0.9) * 0.02
 		"out":

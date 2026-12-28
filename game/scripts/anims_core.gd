@@ -39,7 +39,7 @@ static func install() -> void:
 	Anim.register("laugh", {"fn": _laugh, "len": 2.4, "face": "laugh", "variants": 2})
 	Anim.register("wave", {"fn": _wave, "len": 1.6, "face": "cheer"})
 	Anim.register("greet", {"fn": _greet, "len": 2.8, "face": "happy", "variants": 4})
-	Anim.register("eat", {"fn": _eat, "len": 3.4, "seated": true, "items": {"prop": "leaf_rice"}, "face": "happy"})
+	Anim.register("eat", {"fn": _eat, "len": 3.4, "seated": true, "items": {"prop": "@plate", "l": "@bowl", "r": "@sticks"}, "face": "happy"})
 	Anim.register("drink", {"fn": _drink, "len": 4.2, "items": {"r": "cup"}})
 	Anim.register("cheer", {"fn": _cheer, "len": 0.72, "face": "cheer", "items": {"r": "@own"}})
 	Anim.register("clap", {"fn": _clap, "len": 0.9, "face": "happy"})
@@ -62,9 +62,9 @@ static func install() -> void:
 # ---------- things these animations use ----------
 
 static func _items() -> void:
-	for id: String in ["cane", "cup", "jug", "palm_fan"]:
+	for id: String in ["cane", "cup", "jug", "palm_fan", "rice_sticks"]:
 		Anim.register_item(id, _item.bind(id), "r")
-	for id: String in ["jug_l", "padi_cut"]:
+	for id: String in ["jug_l", "padi_cut", "rice_bowl"]:
 		Anim.register_item(id, _item.bind(id), "l")
 	for id: String in ["water_pot", "head_basket"]:
 		Anim.register_item(id, _item.bind(id), "head")
@@ -155,6 +155,18 @@ static func _item(id: String) -> ArrayMesh:
 					var j := i0 + iz * 9 + ix
 					Chars.Loft._tri(b, j, j + 10, j + 1)
 					Chars.Loft._tri(b, j, j + 9, j + 10)
+		"rice_bowl":
+			var white := MB.C("fff4db")
+			var blue := MB.C("325694")
+			b.lathe(PackedVector2Array([Vector2(0.018, 0), Vector2(0.018, 0.008), Vector2(0.037, 0.02), Vector2(0.047, 0.042), Vector2(0.044, 0.043), Vector2(0.039, 0.032)]), 0, 0, 0, white, MB.GLAZE, 12)
+			b.torus(0.046, 0.003, 0, 0.041, 0, blue, MB.GLAZE, 12, 4)
+			b.torus(0.032, 0.003, 0, 0.017, 0, blue, MB.GLAZE, 12, 4)
+			b.sph(0.043, 0, 0.038, 0, white, MB.COL, Vector3(1, 0.48, 1), 9, 4)
+			b.sph(0.011, 0.015, 0.056, 0, MB.C("628545"), MB.COL, Vector3(1.5, 0.6, 1), 6, 3)
+		"rice_sticks":
+			for side: float in [-1, 1]:
+				b.tube(PackedVector3Array([Vector3(-0.061, side * 0.009, side * 0.005), Vector3(0.08, side * 0.002, side * 0.001)]), 0.0045, wood, MB.WOOD, 5, 0.003)
+			b.sph(0.009, 0.08, 0, 0, MB.C("fff3d6"), MB.COL, Vector3.ONE, 6, 3)
 		"leaf_rice":   # banana leaf with rice, curry and greens
 			b.box(0.17, 0.005, 0.12, 0, 0.0, 0, Color(0.3, 0.6, 0.28))
 			b.box(0.17, 0.0065, 0.008, 0, 0.0, 0, Color(0.5, 0.74, 0.36))
@@ -919,7 +931,7 @@ static func _greet(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 		p[J.ARM_L].x = 0.05
 
 static func _eat(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
-	# on the floor before a banana leaf, always with the right hand
+	# On the floor or a stool, with a banana leaf or a bowl in hand.
 	var stool := r.sit == Anim.STOOL
 	Anim.seat(p, r.sit if r.sit >= 0 and not (r.sit == Anim.CROSSED and r.skirt and r.female) else (Anim.SIDE if r.skirt and r.female else Anim.CROSSED))
 	var c := r.ph
@@ -930,11 +942,24 @@ static func _eat(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 	p[J.PROP_P] = plate
 	p[J.CHEST] += Vector3(0.3 - up * 0.16, 0, 0.03)
 	p[J.HEAD] = Vector3(0.12 - up * 0.12, -yaw, 0)
-	Anim.hand(p, L, Vector3(0.092, 0.128, 0.09), HIPS, 0.4)
-	# from the leaf to the mouth: the target rides up on the figure's own head
-	var mouth := Vector3(-0.012, 0.335 + p[J.HIPS].y + 0.02, 0.2)
-	Anim.hand(p, R, (plate + Vector3(-0.022 + mix, 0.05, -0.01 - absf(mix))).lerp(mouth, up) + Vector3(0, 0, up * (1.0 - up) * 0.09), ROOT, 0.25)
-	p[J.HND_R] = Vector3(0.5 - up * 0.6, 0, 0)
+	if r.bowl:
+		# The dish stays level in the left palm. Solve the right hand from the
+		# tips of the chopsticks so each bite reaches the lips on either seat.
+		p[J.CHEST].x = 0.14
+		p[J.HEAD].x = 0.09 * (1.0 - up)
+		var bowl := Vector3(0.044, 0.244 + p[J.HIPS].y + up * 0.018, 0.144)
+		var lip := Vector3(-0.009, 0.36 + p[J.HIPS].y, 0.154)
+		var bite := (bowl + Vector3(-0.012 + mix, 0.055, 0.0)).lerp(lip, up)
+		var roll := lerpf(-0.62, 0.49, up)
+		Anim.hand(p, L, bowl, ROOT, 0.38)
+		Anim.hand(p, R, bite - Vector3(cos(roll), sin(roll), 0.0) * 0.08, ROOT, 0.33)
+		p[J.ITEM_R].z = roll
+	else:
+		Anim.hand(p, L, Vector3(0.092, 0.128, 0.09), HIPS, 0.4)
+		# from the leaf to the mouth: the target rides up on the figure's own head
+		var mouth := Vector3(-0.012, 0.335 + p[J.HIPS].y + 0.02, 0.2)
+		Anim.hand(p, R, (plate + Vector3(-0.022 + mix, 0.05, -0.01 - absf(mix))).lerp(mouth, up) + Vector3(0, 0, up * (1.0 - up) * 0.09), ROOT, 0.25)
+		p[J.HND_R] = Vector3(0.5 - up * 0.6, 0, 0)
 	# opens wide, then chews with full cheeks
 	if up > 0.35 and c < 0.5:
 		p[J.EXPR].x = 2.0
