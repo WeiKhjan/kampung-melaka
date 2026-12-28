@@ -5128,6 +5128,8 @@ static func check_deeds(m: Node) -> void:
 			var kinds := {}
 			for day in 60:
 				g.day += 1
+				while not g.fest.on_day(g.day).is_empty():   # a feast calls everybody away, whatever they are about
+					g.day += 1
 				var e := bo.offer(o)
 				if e.is_empty():
 					bad.append("no errand on day %d" % g.day)
