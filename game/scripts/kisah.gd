@@ -27,6 +27,7 @@ const POP := [4, 6, 8, 10, 12, 14]   # villagers the kampung should have for eac
 const PATIENCE := 6                  # ...or so many days since the last one: it comes all the same
 const FIRST_DAY := 2
 const GAP := 2                       # days from one chapter to the next
+const LED_DAYS := 2                  # so long an answer waits for one of its people whom the player is walking as
 const OWE_DAYS := 1                  # an answer that found no free hour for so many days takes its hours first, as the last evening does
 const WINDOWS := [[0.1, 0.2], [0.3, 0.42], [0.505, 0.6]]   # the hours a chapter that waits is staged in, each day
 const EVENING := [0.5, 0.62]
@@ -171,6 +172,7 @@ const UIT := {
 	"waits": ["有一章在等你，不着急。", "A chapter is waiting for you. No hurry.", "Satu bab sedang menunggu. Tidak perlu tergesa-gesa."],
 	"tonight": ["下一个天晴的傍晚，到水边去。", "On the next fine evening, down by the water.", "Pada petang cerah yang berikut, di tepi air."],
 	"evening": ["那个傍晚到了：到水边去看看。", "The evening has come: down by the water.", "Petang itu sudah tiba: mari ke tepi air."],
+	"led": ["等%s回来再接着讲：你正带着这个人散步呢。", "It goes on when %s is back: you are out walking as them.", "Kisah bersambung apabila %s pulang: anda sedang berjalan sebagainya."],
 	"soon": ["这里的故事还没开始，快了。", "The story here has not begun yet. Soon.", "Kisah di sini belum bermula. Tidak lama lagi."],
 	"end": ["讲完了", "The end", "Tamat"],
 	"kept": ["故事讲完了，是第%d天的事。这本书会一直留着它。", "The story is told; it ended on day %d. The book keeps it.", "Kisah ini sudah tamat pada hari ke-%d. Buku ini menyimpannya."],
@@ -199,6 +201,7 @@ var _boat_key := ""
 var _dock_day := -1
 var _rider: Agents.Unit    # whoever stands in the boat just now
 var _go_t := -1.0           # the launch: the scene's time at which she begins to move (-1: not yet)
+var _retry := false         # a scene could not begin just now: its hours are tried again (tick)
 var _early := false        # the evening was planned before the day's shows
 var _slide := 1.0           # the launch: 0 on the rollers, 1 afloat
 var _on: Array = []         # our scenes that are on: [act, the act's time at which it is next heard]
@@ -251,8 +254,10 @@ func load_from(d: Dictionary) -> void:
 	if typeof(ca) == TYPE_DICTIONARY:
 		for r: Variant in ca:
 			var e: Variant = ca[r]
-			if ROLES.has(r) and typeof(e) == TYPE_ARRAY and (e as Array).size() == 2 and _name(str(e[1])) != "":
+			if ROLES.has(r) and typeof(e) == TYPE_ARRAY and (e as Array).size() >= 2 and _name(str(e[1])) != "":
 				cast[r] = [_num(e[0]), str(e[1])]
+				if (e as Array).size() >= 4:
+					(cast[r] as Array).append_array([_num(e[2]), _num(e[3])])
 	var nm: Variant = d.get("names")
 	if typeof(nm) == TYPE_ARRAY:
 		for e: Variant in nm:
@@ -419,6 +424,8 @@ func status() -> Array:
 		return [ui("story"), ui("kept", [end_day])]
 	if ph == "open":
 		return [head(ch), ui("waits")]
+	if owe >= 0 and led_one(owe) != null:
+		return [head(owe), ui("led", [_name(str(cast[_role_of(led_one(owe))][1]))])]
 	if owe == N - 1:
 		return [head(N - 1), ui("tonight")]
 	if ch == 0:
@@ -433,6 +440,17 @@ func waiting() -> bool:
 
 func unit(r: String) -> Agents.Unit:
 	return g.agents.by_pid(int(cast[r][0])) if cast.has(r) else null
+
+## A part's holder as the save keeps them: [number, name, house, years (0 child, 1 grown, 2 old)]. The house and the
+## years find a child or an elder again whose number a load did not keep.
+func _entry(u: Agents.Unit) -> Array:
+	return [u.pid, Story.who(u), g.blds.find(u.home) if u.home != null else -1, u.age]
+
+func _role_of(u: Agents.Unit) -> String:
+	for r: String in cast:
+		if int(cast[r][0]) == u.pid:
+			return r
+	return ""
 
 func _taken(u: Agents.Unit) -> bool:
 	for r: String in cast:
@@ -502,8 +520,24 @@ func _casting(c: int) -> bool:
 			continue
 		var u := _find(r, c == 0)
 		if u != null:
-			cast[r] = [u.pid, Story.who(u)]
+			cast[r] = _entry(u)
 	return _cast_ok(c)
+
+## The person of a part who cannot be found by their number, though nobody of that number has died: the child or
+## elder of the same house and the same years (a load may give them a new number).
+func _same(r: String) -> Agents.Unit:
+	var e: Array = cast[r]
+	for rec: Dictionary in g.hayat.gone:
+		if int(rec.get("pid", 0)) == int(e[0]):
+			return null
+	if e.size() < 4 or int(e[2]) < 0:
+		return null
+	var best: Agents.Unit = null
+	for u: Agents.Unit in g.agents.kin:
+		if not u.gone and not _taken(u) and g.blds.find(u.home) == int(e[2]) and u.age == int(e[3]):
+			if best == null or Story.who(u) == str(e[1]):
+				best = u
+	return best
 
 ## Somebody new for each part whose holder has died or left: true if anything changed.
 func _refill() -> bool:
@@ -511,13 +545,17 @@ func _refill() -> bool:
 	for r: String in ROLES:
 		if not cast.has(r) or unit(r) != null:
 			continue
+		var same := _same(r)
+		if same != null:   # (still here, under another number: no part is handed on while its person lives here)
+			cast[r] = _entry(same)
+			continue
 		var u := _find(r)
 		if u == null:
 			continue
 		var tok := Story.who(u)
 		passes.append([mini(ch, N - 1), r, str(cast[r][1]), tok])
 		g.story.note("kisah_pass", ["y:p%d" % (passes.size() - 1)])
-		cast[r] = [u.pid, tok]
+		cast[r] = _entry(u)
 		any = true
 	return any
 
@@ -527,14 +565,25 @@ func _cast_ok(c: int) -> bool:
 			return false
 	return true
 
-## Are enough of a chapter's people free to be seen in its scene (at least half of them)?
-func _cast_free(c: int) -> bool:
+## Are enough of a chapter's people free to be seen in its scene (at least half of them)? Somebody the player is
+## walking as is waited for, for LED_DAYS; after that the scene is played by the others (nobody is taken out of the
+## player's hand).
+func _cast_free(c: int, second := false) -> bool:
 	var n := 0
+	var patient := not second or g.day - owe_day < LED_DAYS
 	for r: String in NEED[c]:
 		var u := unit(r)
-		if u != null and u.director == null and u.ill <= 0.0 and not u.led:
+		if u != null and u.director == null and u.ill <= 0.0 and not (u.led and patient):
 			n += 1
 	return n * 2 >= (NEED[c] as Array).size()
+
+## The one of a chapter's people whom the player is walking as just now (null: none of them).
+func led_one(c: int) -> Agents.Unit:
+	for r: String in NEED[clampi(c, 0, N - 1)]:
+		var u := unit(r)
+		if u != null and u.led:
+			return u
+	return null
 
 ## Once a second: has one of them gone, or the child grown up?
 func _people() -> void:
@@ -641,16 +690,24 @@ func _unplan() -> void:
 ## The scene of a chapter, when its hour has come.
 func _begin(c: int, second: bool) -> Festival.Act:
 	var f := _fest()
-	if (g.sky.raining and forced == "" and c == N - 1 and second) or c >= N:
-		return null   # (the evening waits for a fine one)
+	if c >= N:
+		return null
+	if g.sky.raining and forced == "" and c == N - 1 and second:
+		_retry = true
+		return null   # (the evening waits for a fine hour)
 	if not second and (ph != "open" or c != ch):
 		return null
 	if second and c != owe and forced == "":
 		return null
-	if not _cast_free(c) and forced == "":
-		return null   # (they are at a feast or a wedding just now: in a later hour, or tomorrow)
+	if not _cast_free(c, second) and forced == "":
+		_retry = true
+		return null   # (they are at a feast or a wedding, or out walking with the player: a little later, or tomorrow)
 	var a: Festival.Act = call("_s%d" % c, second)
 	if a == null:
+		if second and c < N - 1 and led_one(c) != null and g.day - owe_day >= LED_DAYS:
+			owe = -1   # (the player is the only one in it, and has not let go for days: the story does not stand still for that)
+		else:
+			_retry = true
 		return null
 	_on.append([a, 3.0])
 	var where := func() -> Vector3: return a.where() if f.acts.has(a) and a.where() != Vector3.ZERO else Vector3.INF
@@ -715,6 +772,11 @@ func tick(dt: float) -> void:
 	var f := _fest()
 	if f == null:
 		return
+	if _retry:   # (Festival._direct tries each of the day's hours once: ours are tried until they are over)
+		_retry = false
+		for p: Array in f._plan:
+			if str(p[3]) == KEY and p[4] == null and p[5] and f.hour() < float(p[1]) - 0.005:
+				p[5] = false
 	for k in range(_on.size() - 1, -1, -1):
 		var e: Array = _on[k]
 		var a: Festival.Act = e[0]

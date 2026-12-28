@@ -5439,6 +5439,121 @@ static func check_kisah(m: Node) -> void:
 		ks.load_from(d["kisah"] if typeof(d) == TYPE_DICTIONARY and typeof((d as Dictionary).get("kisah")) == TYPE_DICTIONARY else {})
 		if ks.ph != "end" or ks.last_page() != last:
 			bad.append("way %d: the story told is not kept by the save" % way)
+	# 2b. the player walks as one of its people; a scene that could not begin is tried again through its hours; nobody
+	# is taken out of the player's hand; and the same child after a load
+	var ours := func(h: float) -> bool:   # one of our hours of today that holds this hour and is not yet on
+		for p: Array in f._plan:
+			if str(p[3]) == Kisah.KEY and h >= float(p[0]) and h < float(p[1]) - 0.01:
+				return true
+		return false
+	Prefs.auto_cam = false
+	ks.jump(0)
+	var bt := ks.unit("t")
+	if bt == null:
+		bad.append("no boatbuilder to walk as")
+	else:
+		bt.led = true
+		ks.pick(0)
+		var tried := false
+		for k in 8:
+			ks.owe_day = g.day   # (still within the days it waits for them)
+			at_hour.call(0.3)
+			if ours.call(0.31):
+				tried = true
+				var p0 := ks.played
+				at_hour.call(0.31)
+				if ks.played != p0 or bt.director != null or not bt.led:
+					bad.append("the story takes the boatbuilder out of the player's hand")
+				if str(ks.status()[1]) != Kisah.ui("led", [a.name_of(bt)]):
+					bad.append("nothing says that the story waits for the one the player walks as: %s" % [ks.status()])
+				bt.led = false   # the player steps out of walk mode in the middle of the scene's hours
+				ks.tick(1.1)
+				at_hour.call(0.33)
+				if ks.played != p0 + 1 or not on_stage.call().has("t"):
+					bad.append("a scene that could not begin is not tried again in its hours (played %d, on stage %s)" % [ks.played - p0, on_stage.call()])
+				break
+			dawn.call()
+		if not tried:
+			bad.append("no free hour in 8 days to try the boatbuilder's scene in")
+		# ...and if the player never lets go, the story does not stand still for ever
+		ks.jump(0)
+		bt = ks.unit("t")
+		bt.led = true
+		ks.pick(0)
+		for k in 6:
+			dawn.call()
+			for h: float in [0.12, 0.32, 0.53]:
+				at_hour.call(h)
+				ks.tick(1.1)
+				at_hour.call(h + 0.02)
+		if ks.owe >= 0 or bt.director != null or not bt.led:
+			bad.append("the story stands still while the player walks as the boatbuilder (owed %d, %s)" % [ks.owe, ks.status()])
+		bt.led = false
+	# the last evening: rain at its first hour, fine a little later: it is held that same evening; and everybody the
+	# player might be walking as is left alone by the crowd
+	ks.jump(Kisah.N - 1, 0, true)
+	var held := false
+	for k in 8:
+		at_hour.call(0.45)
+		if ours.call(0.51):
+			g.sky.raining = true
+			at_hour.call(0.51)
+			if ks.ph == "end":
+				bad.append("the evening is held in the rain")
+			g.sky.raining = false
+			var walked: Array = []
+			for u: Agents.Unit in a.folk:
+				if not ks._taken(u) and u.director == null and not u.led:
+					u.led = true
+					walked.append(u)
+			ks.tick(1.1)
+			at_hour.call(0.56)
+			held = ks.ph == "end"
+			if not held:
+				bad.append("the last evening is tried once a day only: rain at its first hour loses the whole evening")
+			var taken := 0
+			for u: Agents.Unit in walked:
+				taken += 1 if u.director != null else 0
+				u.led = false
+			if taken > 0:
+				bad.append("the evening takes %d people out of the player's hand" % taken)
+			print("KISAH the evening after rain: %s, %d people walked with and left alone" % ["held" if held else "not held", walked.size() - taken])
+			break
+		dawn.call()
+	if not held:
+		bad.append("no evening in 8 days")
+	# a child of a house of two communities is the same child after a load, and keeps the part
+	ks.jump(1)
+	var ku := ks.unit("k")
+	var pm: Agents.Unit = null
+	if ku != null and ku.role == "kin":
+		for u: Agents.Unit in a.folk:
+			if u.home == ku.home and pm == null:
+				pm = u
+	if pm == null:
+		bad.append("no child of a house in the story to load again")
+	else:
+		var kpid := ku.pid
+		var ktok := Story.who(ku)
+		var passes0 := ks.passes.size()
+		var was_comm := pm.comm
+		a.kith.saved = a.kith.to_save()
+		ku.gone = true
+		a.kin.erase(ku)
+		ku.node.queue_free()
+		for c: String in D.COMM_INFO:   # (the house lists somebody of another community first this time)
+			if c != was_comm and pm.comm == was_comm:
+				pm.comm = c
+		a.kith.sync()
+		a.kith.saved = []
+		pm.comm = was_comm
+		ks._people()
+		var nu := ks.unit("k")
+		if nu == null or nu.pid != kpid or Story.who(nu) != ktok or ks.passes.size() != passes0:
+			bad.append("after a load the story's child is not the same child (%s, was %s; %d parts handed on)" % [Story.who(nu) if nu != null else "nobody", ktok, ks.passes.size() - passes0])
+		else:
+			print("KISAH the same child after a load: %s" % a.name_of(nu))
+	ks.clear()
 	# 3. not in a short run
 	ks.clear()
 	g.run = Cabaran.new()

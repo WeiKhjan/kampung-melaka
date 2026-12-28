@@ -891,7 +891,7 @@ func _count(what: String) -> int:
 	return n
 
 func at_leisure(u: Agents.Unit) -> bool:
-	if u.director != null or u.ill > 0.0 or u.gone or u.state in ["sleep", "home", "haul", "pickup", "ill_at", "ill_walk"]:
+	if u.director != null or u.led or u.ill > 0.0 or u.gone or u.state in ["sleep", "home", "haul", "pickup", "ill_at", "ill_walk"]:
 		return false
 	return off_work(u) or u.work == null or not g.on_shift(u.work)
 
