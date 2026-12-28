@@ -91,3 +91,31 @@ test("a missing piece breaks the download instead of passing for the whole file"
   const r = await get("/index.pck");
   await assert.rejects(r.arrayBuffer());
 });
+
+// A visitor who has the files already asks whether they are still the newest.
+test("what the browser has and is still the newest is not sent again; a new build of the same size is", async () => {
+  const part = bytes(100, 1);
+  const visit = async (sum, path, tag) => {
+    const env = makeEnv();
+    const files = { "/index.pck.json": JSON.stringify({ size: 100, parts: 1, sum }), "/index.pck.part0": part, "/index.wasm.gz": part };
+    env.ASSETS = { fetch: async (q) => {
+      const p = new URL(q.url).pathname;
+      return p in files ? new Response(files[p], { headers: { etag: '"engine-1"' } }) : new Response("", { status: 404 });
+    } };
+    const r = await worker.fetch(new Request("http://x" + path, { headers: tag ? { "if-none-match": tag } : {} }), env);
+    return { status: r.status, tag: r.headers.get("etag"), length: (await r.arrayBuffer()).byteLength };
+  };
+  for (const path of ["/index.pck", "/index.wasm"]) {
+    const first = await visit("aaa", path);
+    assert.equal(first.status, 200);
+    assert.equal(first.length, 100);
+    for (const tag of [first.tag, "W/" + first.tag, '"x", ' + first.tag]) {
+      const again = await visit("aaa", path, tag);
+      assert.equal(again.status, 304, path + " " + tag);
+      assert.equal(again.length, 0);
+    }
+    assert.equal((await visit("aaa", path, '"other"')).status, 200);
+  }
+  const old = await visit("aaa", "/index.pck");
+  assert.equal((await visit("bbb", "/index.pck", old.tag)).status, 200);
+});

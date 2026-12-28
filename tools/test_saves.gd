@@ -6,7 +6,7 @@ extends SceneTree
 ##   XDG_DATA_HOME="$(mktemp -d)" godot --headless --path game --script ../tools/test_saves.gd
 ## It writes and deletes the save file, so it stops unless user:// is empty.
 
-const SERVER := "http://127.0.0.1:8799"
+var SERVER := "http://127.0.0.1:" + (OS.get_environment("SAVES_PORT") if OS.get_environment("SAVES_PORT") != "" else "8799")   # (another port: when something else has that one)
 const CODE_FILE := "user://cloud.cfg"
 var failures := 0
 var main: Node
@@ -41,7 +41,7 @@ func _text(path: String) -> String:
 	return FileAccess.get_file_as_string(path)
 
 func _wipe() -> void:
-	for p: String in [SaveFile.PATH, SaveFile.BACKUP, SaveFile.FRESH, SaveFile.ASIDE, SaveFile.ASIDE_BACKUP, CODE_FILE]:
+	for p: String in [SaveFile.PATH, SaveFile.BACKUP, SaveFile.FRESH, SaveFile.ASIDE, SaveFile.ASIDE_BACKUP, CODE_FILE, "user://run.json", "user://run.bak.json", "user://run.damaged.json", "user://run.damaged.bak.json"]:
 		if FileAccess.file_exists(p):
 			DirAccess.open("user://").remove(p)
 	for id: String in Shelf.ids():
@@ -80,7 +80,7 @@ func _run() -> void:
 		push_error("user:// is not empty: set XDG_DATA_HOME to an empty folder")
 		quit(1)
 		return
-	for part: Callable in [_files, _half_way, _no_room, _cloud, _shelf]:
+	for part: Callable in [_files, _half_way, _no_room, _cloud, _on_the_way, _run_damaged, _paused, _shelf]:
 		var whole = await part.call()
 		_check(whole == true, "every check of this part was made")   # a script error would leave it early, without a word
 	print("Save checks finished with %d failures" % failures)
@@ -235,6 +235,121 @@ func _cloud() -> bool:
 	_wipe()
 	return true
 
+## The answer to a save comes after the player has left that kampung for a new one; and the game stopped half way there.
+func _on_the_way() -> bool:
+	print("a kampung left while it is on its way to the cloud")
+	await _boot()
+	_found(1111.0)
+	_check((await _push())[0], "the first has a code")
+	var first: String = main.cloud.code
+	main.cloud.push(main.game.save_game())
+	_found(5.0)   # (no answer yet)
+	while main.cloud.busy:
+		await process_frame
+	_check(main.cloud.code == "", "the new kampung does not take the code of the old one")
+	_check((await _push())[0] and main.cloud.code != first and int((await _there(first))["res"]["emas"]) >= 1111, "...nor its place in the cloud")
+	_check(main.open_kampung(Shelf.list()[0]["id"]), "back to the first")
+	await _again()
+	_check(main.cloud.code == first and (await _push())[0] and not main.cloud.newer, "whose own save is not taken for another device's")
+	# the very first save of a kampung, and the same
+	_wipe()
+	await _boot()
+	_found(1111.0)
+	main.cloud.push(main.game.save_game())
+	_found(5.0)
+	while main.cloud.busy:
+		await process_frame
+	_check(main.cloud.code == "", "a code that comes too late is not given to the new kampung")
+	# stopped on the way to a new kampung: the old one is among the others with its code, and still in its file
+	_wipe()
+	await _boot()
+	_found(1111.0)
+	_check((await _push())[0], "a kampung with a code")
+	first = main.cloud.code
+	_check(main.put_away() != "" and main.cloud.code == "", "put among the others")
+	await _boot()
+	_check(main.game.settled and _gold() >= 1111 and Shelf.count() == 0, "stopped there: it is loaded, once")
+	_check(main.cloud.code == first and main.cloud.rev == 1, "...and has its code still")
+	# one from the cloud, and the one that is here cannot be kept: nothing may be lost
+	var there := JSON.stringify(await _there(first)).replace(main.game.kid, "another")
+	_put(Shelf.DIR + "x", "")
+	DirAccess.open("user://").remove("kampungs")
+	DirAccess.open("user://").rename("kampungsx", "kampungs")   # a file in the way of the folder
+	var here: String = main.game.kid
+	_check(not main.adopt_save(there) and SaveFile.newest()["kid"] == here and main.cloud.code == first and not Game.SAVE_OFF, "no room to keep the one that is here: it is not replaced")
+	DirAccess.open("user://").remove("kampungs")
+	_wipe()
+	return true
+
+## A short run whose save is damaged must not leave the player in between: the own kampung is there, under its code.
+func _run_damaged() -> bool:
+	print("a short run that cannot be read (script errors are expected here)")
+	Game.SAVE_OFF = false
+	await _boot()
+	_found(1111.0)
+	_check((await _push())[0], "a kampung with a code")
+	var code: String = main.cloud.code
+	var kid: String = main.game.kid
+	main.go_run("rimba")
+	await _again()
+	_check(main.game.run != null and SaveFile.slot == "run", "a short run")
+	main.game.save_game()
+	var d: Dictionary = SaveFile.newest()
+	(d["blds"] as Array).append(["rumah", 1, null, [], 0, 0])
+	main.go_home()
+	await _again()
+	_check(main.game.kid == kid and SaveFile.slot == "", "back home")
+	for p: String in ["user://run.json", "user://run.bak.json"]:
+		_put(p, JSON.stringify(d))
+	main.go_run("")
+	await _again()
+	for k in 30:
+		await process_frame
+	if current_scene != main:
+		await _again()
+	_check(SaveFile.slot == "" and main.game.settled and main.game.kid == kid and main.game.run == null, "it cannot be read: the own kampung is back")
+	_check(main.cloud.code == code and Cabaran.unfinished() == "", "...with its code, and the run is gone")
+	_wipe()
+	return true
+
+## Twenty seconds go by (all but the last one skipped).
+func _twenty() -> void:
+	main.game._save_t = 19.5
+	var from := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < 1500:
+		await process_frame
+
+## The player stops the clock and goes on building: that is kept too.
+func _paused() -> bool:
+	print("building with the clock stopped")
+	await _boot()
+	_found(1111.0)
+	main.game.save_game()
+	main.ui.set_speed(0)
+	main.game.res["emas"] = 3333.0
+	await _twenty()
+	_check(int(SaveFile.newest()["res"]["emas"]) == 3333, "saved after 20 seconds, though the kampung stands still")
+	var was := _text(SaveFile.PATH)
+	await _twenty()
+	_check(_text(SaveFile.PATH) == was, "nothing touched since: nothing is written again")
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.position = Vector2(-50, -50)
+	tap.pressed = true
+	root.push_input(tap)
+	main.game.res["emas"] = 4444.0
+	await _twenty()
+	_check(int(SaveFile.newest()["res"]["emas"]) == 4444, "saved again after a tap")
+	was = _text(SaveFile.PATH)
+	main.ui.set_speed(1)
+	Loading.busy = true
+	await _twenty()
+	_check(_text(SaveFile.PATH) == was, "never while a kampung is being put together")
+	Loading.busy = false
+	main.ui.set_speed(1)
+	_wipe()
+	return true
+
 ## After the game has started itself again (it does on the way to another kampung): the new scene, ready.
 func _again() -> void:
 	var was := main
@@ -329,6 +444,17 @@ func _shelf() -> bool:
 	_check(r[0] and main.adopt_save(JSON.stringify(r[1])), "fetched once more")
 	await _again()
 	_check(Shelf.count() == 2 and main.game.kid == b_kid and main.cloud.code == b_code, "the same kampung is not kept beside itself")
+	# an older copy of the kampung being played: the panel says that the one here is kept, so it is
+	main.game.day += 3
+	main.game.res["emas"] = 8888.0
+	main.cloud.pull(b_code)
+	r = await main.cloud.loaded
+	_check(r[0] and main.adopt_save(JSON.stringify(r[1])), "an older copy of it is fetched")
+	await _again()
+	l = Shelf.list()
+	_check(main.game.kid == b_kid and _gold() < 8888 and main.cloud.code == b_code and l.size() == 3, "it is played, and the newer one is kept")
+	_check(int(JSON.parse_string(Shelf.entry(l[0]["id"])["save"])["res"]["emas"]) == 8888 and l[0]["code"] == "" and l[0]["kid"] != b_kid, "...as a kampung of its own, so that it is not cleared away as a copy")
+	Shelf.remove(l[0]["id"])
 	# deleting the one being played
 	main.drop_current()
 	await _again()

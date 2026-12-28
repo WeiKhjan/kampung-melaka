@@ -287,8 +287,14 @@ async function api(request, env, url, ctx) {
   return json({ error: "method" }, 405);
 }
 
+// Does the visitor's browser have this very file already? (The etag may come back marked as weak, or among others.)
+function has(request, etag) {
+  const plain = (t) => t.trim().replace(/^W\//, "");
+  return !!etag && (request.headers.get("if-none-match") || "").split(",").some((t) => plain(t) === plain(etag));
+}
+
 // The game's data (index.pck) grows with the game and can pass the 25 MiB limit as well. build.sh then cuts it into pieces
-// and lists them in /index.pck.json {"size": bytes, "parts": n}; here they go out one after another, as the one file the
+// and lists them in /index.pck.json {"size": bytes, "parts": n, "sum": SHA-256 of the whole}; here they go out one after another, as the one file the
 // game asks for. While the data is small enough there is no list, and the file is served as it is.
 async function pack(request, env, url, ctx) {
   const list = await env.ASSETS.fetch(new Request(new URL("/index.pck.json", url), { method: "GET" }));
@@ -299,8 +305,10 @@ async function pack(request, env, url, ctx) {
     "content-type": "application/octet-stream",
     "content-length": String(m.size),
     "cache-control": "public, max-age=3600",
-    "etag": list.headers.get("etag") || "",
+    // (the sum, for the list alone is the same for two builds of the same size)
+    "etag": m.sum ? `"${m.sum}"` : "",
   };
+  if (has(request, headers.etag)) return new Response(null, { status: 304, headers: { "cache-control": headers["cache-control"], "etag": headers.etag } });
   if (request.method === "HEAD") return new Response(null, { headers });
   // (on Cloudflare a stream of known length, so that the game can show how far the download is)
   const pipe = typeof FixedLengthStream === "function" ? new FixedLengthStream(m.size) : new TransformStream();
@@ -331,13 +339,15 @@ export default {
       const how = packed && packed.ok ? "br" : "gzip";
       if (how === "gzip") packed = await stored("gz");   // (also when a build has no Brotli copy)
       if (!packed.ok) return packed;
+      const etag = packed.headers.get("etag") || "";
+      if (has(request, etag)) return new Response(null, { status: 304, headers: { "cache-control": "public, max-age=3600", "etag": etag, "vary": "accept-encoding" } });
       return new Response(request.method === "HEAD" ? null : packed.body, {
         encodeBody: "manual",   // the bytes are already compressed: pass them through untouched
         headers: {
           "content-type": "application/wasm",
           "content-encoding": how,
           "cache-control": "public, max-age=3600",
-          "etag": packed.headers.get("etag") || "",
+          "etag": etag,
           "vary": "accept-encoding",
         },
       });

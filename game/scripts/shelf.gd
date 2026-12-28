@@ -48,7 +48,7 @@ static func about(d: Dictionary) -> Dictionary:
 	return {"kid": str(d.get("kid", "")), "name": str((st as Dictionary).get("name", "")) if typeof(st) == TYPE_DICTIONARY else "",
 		"site": int(d.get("site", 0)), "day": int(d.get("day", 1)), "pop": int(d["pop"]), "time": float(d.get("time", 0.0))}
 
-## Puts a kampung here. `cloud` is its [code, rev, newer]. Its name here, or "" when the text is no kampung or could
+## Puts a kampung here. `cloud` is what Cloud.mine() says of it. Its name here, or "" when the text is no kampung or could
 ## not be written whole: nothing is left behind then.
 static func put(text: String, cloud: Array = ["", 0, false]) -> String:
 	var d := parse(text)
@@ -59,6 +59,7 @@ static func put(text: String, cloud: Array = ["", 0, false]) -> String:
 	e["code"] = str(cloud[0])
 	e["rev"] = int(cloud[1])
 	e["newer"] = bool(cloud[2])
+	e["sent"] = cloud[3] if cloud.size() > 3 else []
 	e["save"] = text
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var id := new_id()
@@ -95,6 +96,7 @@ static func entry(id: String) -> Dictionary:
 		e[k] = str(e.get(k, ""))
 	e["time"] = float(e.get("time", 0.0))
 	e["newer"] = bool(e.get("newer", false))
+	e["sent"] = (e["sent"] as Array).filter(func(t: Variant) -> bool: return t is float) if typeof(e.get("sent")) == TYPE_ARRAY else []
 	if e["site"] < 0 or e["site"] >= Terrain.SITES.size():
 		return {}
 	return e
@@ -121,12 +123,21 @@ static func remove(id: String) -> bool:
 
 ## Throws away copies of the kampung that is being played: one is left here when the game is stopped in the middle
 ## of going over to it. A copy that is newer than what is played is another matter, and stays.
-static func tidy(kid: String, time: float) -> void:
+## Returns the place in the cloud (as Cloud.mine) that a copy thrown away knew of, [] when none did.
+static func tidy(kid: String, time: float) -> Array:
+	var cloud: Array = []
 	if kid == "":
-		return
+		return cloud
 	for e: Dictionary in list():
 		if not e["bad"] and e["kid"] == kid and e["time"] <= time:
+			if e["code"] != "" and (cloud.is_empty() or e["rev"] > cloud[1]):
+				cloud = in_cloud(e)
 			remove(e["id"])
+	return cloud
+
+## The place in the cloud of a kampung here, for Cloud.resume.
+static func in_cloud(e: Dictionary) -> Array:
+	return [e["code"], e["rev"], e["newer"], e["sent"]]
 
 ## What the kampung is called in the list: the name the player gave it, or else its place.
 static func title(e: Dictionary) -> String:

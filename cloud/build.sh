@@ -23,7 +23,7 @@ if [ "$size" -gt $((24 * 1024 * 1024)) ]; then
   n=0
   for f in site/index.pck.cut*; do mv "$f" "site/index.pck.part$n"; n=$((n + 1)); done
   cat $(for k in $(seq 0 $((n - 1))); do echo "site/index.pck.part$k"; done) | cmp -s - site/index.pck || { echo "the pieces do not add up to index.pck" >&2; exit 1; }
-  echo "{\"size\": $size, \"parts\": $n}" > site/index.pck.json
+  echo "{\"size\": $size, \"parts\": $n, \"sum\": \"$(sha256sum site/index.pck | cut -c1-64)\"}" > site/index.pck.json
   rm site/index.pck
   echo "index.pck ($size bytes) is stored in $n pieces"
 fi

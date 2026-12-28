@@ -157,6 +157,8 @@ var _tax_acc := 0.0
 var _tax_t := 0.0
 var _food_acc := 0.0
 var _save_t := 0.0
+var _save_at := Time.get_ticks_msec()
+var _save_due := true    # something may have changed since the last of those saves
 var _quest_t := 0.0
 var _full_t := 0.0
 var _hungry_t := 0.0
@@ -297,6 +299,22 @@ func new_game() -> void:
 	hayat.clear()
 	kisah.clear()
 	finds.clear()
+	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
+	felling.reset()
+	plan_q.clear()
+	plan_n = 0
+	haz.load_from(null)
+	studies = {}
+	study_now = ""
+	spirit_day = -1
+	meal_share = 0.0
+	_tax_acc = 0.0
+	_food_acc = 0.0
+	ship_cd = 50.0
+	raid_cd = 200.0
+	kancil_cd = 90.0
+	tiger_cd = -1.0
+	was_night = false
 	loading = true
 	for id: String in ["istana", "rumah"]:
 		var at: Array = Terrain.site()[id]
@@ -2536,6 +2554,21 @@ func _process(dt: float) -> void:
 		works.tick(h)   # site
 		tours.tick(h)
 	_tick_plan(dt)
+	# every 20 seconds, by the clock on the wall: what is built while the game stands still is kept too. (Then only the
+	# player changes anything: without a tap or a key since the last time there is nothing to write.)
+	var now := Time.get_ticks_msec()
+	_save_t += minf((now - _save_at) / 1000.0, 1.0)
+	_save_at = now
+	if dt > 0.0:
+		_save_due = true
+	if _save_t > 20.0 and _save_due and not Loading.busy:
+		_save_t = 0.0
+		_save_due = false
+		save_game()
+
+func _input(ev: InputEvent) -> void:
+	if ev.is_pressed():
+		_save_due = true
 
 func _step(dt: float) -> void:
 	var night := sky.is_night()
@@ -2718,10 +2751,6 @@ func _step(dt: float) -> void:
 			changed.emit()
 	if run != null:
 		run.tick(self, dt)
-	_save_t += dt
-	if _save_t > 20.0:
-		_save_t = 0.0
-		save_game()
 
 ## The builders leave the water jar of a workshop full.  # tavern
 func _fill_jar(b: Bld) -> void:
@@ -2814,6 +2843,12 @@ func set_peace(on: bool) -> void:
 func _ship_tick(dt: float) -> void:
 	var pel := find("pelabuhan")
 	if pel == null:
+		if not ship.is_empty():   # the harbour has been pulled down under her: she sails, rather than lie there for good
+			ship = {}
+			ship_cd = 50.0
+			agents.ship_leave()
+			toast.emit(L.t("ship_gone"), 0)
+			ship_changed.emit()
 		return
 	if ship.is_empty():
 		ship_cd -= dt

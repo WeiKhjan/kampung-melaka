@@ -110,6 +110,12 @@ func _ready() -> void:
 	sfx.game = game   # each building has its own voice when zoomed in
 	add_child(game)
 	game.setup(terrain, sky)
+	if SaveFile.slot == "run" and game.run == null and arg("run") == "":   # the run could not be read. Not a new kampung in the run's files: home
+		SaveFile.slot = ""
+		Game.SAVE_OFF = true
+		set_process(false)
+		_reload.call_deferred()
+		return
 	game.agents.rig = rig   # who is close to the camera gets sounds and glances
 	game.agents.sfx = sfx
 	await Loading.step("paint")
@@ -126,7 +132,9 @@ func _ready() -> void:
 	if not game.settled and not Game.SAVE_OFF and SaveFile.slot == "":   # no kampung could be read here: a new one must not be sent over the cloud copy
 		cloud.retire()
 	if game.settled and not Game.SAVE_OFF and SaveFile.slot == "" and Shelf.count() > 0:
-		Shelf.tidy(game.kid, game.saved_at)   # (left from being stopped half way to this kampung)
+		var there := Shelf.tidy(game.kid, game.saved_at)   # (left from being stopped half way to this kampung)
+		if cloud.code == "" and not there.is_empty():
+			cloud.resume(there)
 	updater = Updater.of(self)   # a newer version of the game, for installed copies
 	await Loading.step("paint")
 	ui = UI.new()
@@ -691,6 +699,7 @@ func found(n: int) -> bool:
 		if not terrain.whole:
 			await terrain.built
 		game.terrain = terrain   # game, agents and ui all look the land up here
+		year.terrain = terrain   # ...and the flowers before a feast are set out on it
 		old.queue_free()
 		await Loading.step("village")
 	else:
@@ -727,7 +736,7 @@ func put_away() -> String:
 		return "none"
 	if Shelf.full():
 		return ""
-	var id := Shelf.put(game.save_game(), [cloud.code, cloud.rev, cloud.newer])
+	var id := Shelf.put(game.save_game(), cloud.mine())
 	if id != "":
 		cloud.leave()
 	return id
@@ -813,20 +822,20 @@ func open_kampung(id: String) -> bool:
 	var e := Shelf.entry(id)
 	if e.is_empty() or Shelf.parse(e["save"]).is_empty() or SaveFile.slot != "" or Game.SAVE_OFF:
 		return false
-	var mine := [cloud.code, cloud.rev, cloud.newer]
+	var mine := cloud.mine()
 	var kept := "none"
 	if _own():   # (one goes and one comes: no room is needed)
 		kept = Shelf.put(game.save_game(), mine)
 		if kept == "":
 			return false
-	cloud.leave()
+	mine = cloud.leave()
 	if not SaveFile.replace(e["save"]):
 		if kept != "none":
 			Shelf.remove(kept)
 		cloud.resume(mine)
 		return false
+	cloud.resume(Shelf.in_cloud(e))   # (first the code: stopped in between, the copy left on the shelf is cleared away)
 	Shelf.remove(id)
-	cloud.resume([e["code"], e["rev"], e["newer"]])
 	_restart("play", Shelf.title(e))
 	return true
 
@@ -850,8 +859,8 @@ func drop_current() -> void:
 		var e := Shelf.entry(l["id"])
 		if e.is_empty() or Shelf.parse(e["save"]).is_empty() or not SaveFile.replace(e["save"]):
 			continue
+		cloud.resume(Shelf.in_cloud(e))
 		Shelf.remove(e["id"])
-		cloud.resume([e["code"], e["rev"], e["newer"]])
 		_restart("play", Shelf.title(e))
 		return
 	SaveFile.clear()
@@ -990,23 +999,23 @@ func _on_tap(sp: Vector2) -> void:
 	elif ui.sheet.visible:
 		ui.close_sheet()
 
+## Back on a phone and Escape on a computer: one step a press. What lies on top first, then a game in hand, the villager
+## walked or watched. False: nothing was open (Back then leaves the game, Escape does nothing).
+func _step_back() -> bool:
+	return (ui != null and ui.step_back()) or (walk != null and walk.back())
+
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_ESCAPE and game != null and not Loading.busy:
+		if _step_back():
+			get_viewport().set_input_as_handled()
+
 func _notification(what: int) -> void:
 	if game == null or Loading.busy:   # a kampung half put together: Back does nothing, closing saves nothing
 		if what == NOTIFICATION_WM_CLOSE_REQUEST and Loading.busy:
 			get_tree().quit()
 		return
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and ui.picking:
-		ui._pick_back.call()
-		return
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and ui.card_open():   # Back: one step a press, as Escape; a page first
-		ui.close_card()
-		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and (ui.sheet.visible or not ui.placing.is_empty()):
-			ui.cancel_place()
-			ui.close_sheet()
-			return
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and walk != null and walk.back():   # then a game in hand, the villager walked or watched
+		if what == NOTIFICATION_WM_GO_BACK_REQUEST and _step_back():
 			return
 		game.save_game()
 		get_tree().quit()
@@ -1060,15 +1069,24 @@ func _wake() -> void:
 	_waking = false
 
 ## A kampung fetched from the cloud takes the place of the one on this device; the game then starts again from it.
-## The one on this device is kept among the player's others, unless it is the same kampung (an older copy of it) or
-## there is no room. False when the fetched one could not be written: the old kampung then plays on, under its own code.
+## The one on this device is kept among the player's others, unless it is the same kampung and no further on, or
+## there is no room among them (the player is told so beforehand). False when either of the two could not be written: the
+## old kampung then plays on, under its own code.
 func adopt_save(text: String) -> bool:
-	var mine := [cloud.code, cloud.rev, cloud.newer]
+	var mine := cloud.mine()
 	var d := Shelf.parse(text)
 	var same: bool = d.is_empty() or str(d.get("kid", "")) == game.kid or (cloud.code != "" and str(cloud._pulled.get("code", "")) == cloud.code)
 	var kept := "" if same else put_away()
+	if kept == "" and not same and not Shelf.full():
+		return false
 	if kept == "" or kept == "none":
 		kept = ""
+		if same and not cloud.newer and _own() and not d.is_empty() and not Shelf.full() and (game.day > int(d.get("day", 1)) or game.blds.size() > (d["blds"] as Array).size()):
+			var here := Shelf.parse(game.save_game())   # an older copy of this kampung: the one here is kept as another, without a code
+			here["kid"] = Shelf.new_id()
+			kept = Shelf.put(JSON.stringify(here))
+			if kept == "":
+				return false
 		cloud.retire()   # before the file changes: stopped in between, a kampung without a code harms nothing in the cloud
 	if not SaveFile.replace(text):
 		if kept != "":
