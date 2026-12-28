@@ -6933,7 +6933,7 @@ static func check_panels(m: Node) -> void:
 			var p := c.get_global_rect().get_center()
 			var was := [Prefs.low, L.lang, g.peace, g.santai, Prefs.sound, Prefs.music, ui.sheet_kind]
 			var y0 := list.scroll_vertical
-			await _finger(m, p, p + Vector2(4, -170))
+			await _swipe(m, p, p + Vector2(4, -170))
 			for k in 40:   # it glides on a little
 				await _frame(m)
 			var y1 := list.scroll_vertical
@@ -6961,7 +6961,7 @@ static func check_panels(m: Node) -> void:
 			await _frame(m)
 		y2 = list.scroll_vertical
 		var c0 := tile.get_global_rect().get_center()
-		await _finger(m, c0, c0)
+		await _swipe(m, c0, c0)
 		var worst := 0
 		for k in 8:
 			await _frame(m)
@@ -6989,7 +6989,7 @@ static func check_panels(m: Node) -> void:
 			await _frame(m)
 		var bar: HSlider = ui.sheet_body.find_children("*", "HSlider", true, false)[0]
 		var br := bar.get_global_rect()
-		await _finger(m, br.position + br.size * Vector2(0.9, 0.5), br.position + br.size * Vector2(0.4, 0.5))
+		await _swipe(m, br.position + br.size * Vector2(0.9, 0.5), br.position + br.size * Vector2(0.4, 0.5))
 		print("PANELS the sound bar dragged to the middle: %.2f" % Prefs.vol_sound)
 		if absf(Prefs.vol_sound - 0.4) > 0.08 or _list_of(ui).scroll_vertical != 0:
 			bad.append("the sound bar does not follow the finger: %.2f" % Prefs.vol_sound)
@@ -6999,7 +6999,7 @@ static func check_panels(m: Node) -> void:
 			await _frame(m)
 		var own: ScrollContainer = ui.sheet_body.get_child(0)
 		var mid := own.get_global_rect().get_center()
-		await _finger(m, mid, mid + Vector2(0, -60))
+		await _swipe(m, mid, mid + Vector2(0, -60))
 		for k in 5:
 			await _frame(m)
 		print("PANELS the heroes, dragged by 60 in a paused game: %d" % own.scroll_vertical)
@@ -7055,7 +7055,7 @@ static func _in_settings(ui: UI, what: String) -> Control:
 	return ui.sheet_body.get_child(1).get_child(0)   # the button beside the sound bar
 
 ## A finger comes down at `a`, moves to `b` in small steps and is lifted, as the phone reports it.
-static func _finger(m: Node, a: Vector2, b: Vector2) -> void:
+static func _swipe(m: Node, a: Vector2, b: Vector2) -> void:
 	var to := m.get_viewport().get_screen_transform() as Transform2D
 	var down := InputEventScreenTouch.new()
 	down.position = to * a
