@@ -6739,6 +6739,12 @@ static func check_rites(m: Node) -> void:
 			f.run(a, "rite_" + c)
 			for k in 12:
 				await m.get_tree().process_frame
+			for k in 400:   # the laying to rest comes first (Burial): nothing is scattered before the grave is closed
+				if ev.burial == null or ev.burial.over():
+					break
+				a.tick_cb.call(a, 0.2)
+			for k in 4:
+				await m.get_tree().process_frame
 			for k in 30:
 				if a.tick_cb.is_valid():
 					a.tick_cb.call(a, 0.2)
