@@ -21,6 +21,7 @@ global uniform float precipitation;
 global uniform float fine_detail;
 varying vec3 wp;
 #include "shore.gdshaderinc"
+varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
 // Trace the reflected view back up through Look's tree and roof heights.
 // Soft silhouettes need only the existing tile map, even on a wide river.
 vec2 bank(vec2 p, vec2 slope, float height) {
@@ -32,6 +33,7 @@ vec2 bank(vec2 p, vec2 slope, float height) {
 }
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wave_ph = wave_clock(wp.xz, TIME, fine_detail);
 	float amp = mix(0.028 * surf, 0.004, COLOR.g) * (1.0 + 0.55 * precipitation);
 	if (COLOR.a > 0.5 || UV.y > 0.5) VERTEX.y += (sin(TIME * 0.9 + wp.x * 0.7) + 0.5 * sin(TIME * 1.3 + wp.z * 1.7 - wp.x * 0.4)) * amp;
 }
@@ -76,9 +78,9 @@ void fragment() {
 		float sea = clamp(UV.y - 1.0, 0.0, 1.0) * (1.0 - pond) * step(0.01, waves);
 		float thin = 1.0;      // the water thins out over the sand instead of ending at a line
 		float surf_w = 0.0;    // white water of the waves
-		if (sea > 0.01) {
+		if (sea > 0.01 && s < WAVE_OUT + 1.2) {   // (further out there is nothing of them to draw)
 			float rough = 1.0 + 0.6 * precipitation;
-			float ph = wave_clock(p, TIME, fine_detail);
+			float ph = wave_ph;
 			float wn = floor(ph);
 			float strength = wave_strength(p, wn);
 			vec3 w = wave_front(ph - wn, wave_reach(strength, rough));
@@ -91,7 +93,7 @@ void fragment() {
 			if (fine_detail > 0.5) cells = min(cells, texture(noise_tex, p * 0.83 + vec2(0.0, w.x * 0.05)).g * 1.6 + 0.02);
 			float lacy = mix(smoothstep(0.3, 0.06, cells), 0.5, high);   // from high up the lace is smaller than a pixel: even foam, no crawling dots
 			// the swell: a long light back with a dark hollow before it, far out no more than that
-			float back = smoothstep(-0.06, 0.12, behind) * smoothstep(1.0, 0.15, behind) * (1.0 - w.z);
+			float back = smoothstep(-0.06, 0.12, behind) * smoothstep(1.0, 0.15, behind) * (1.0 - w.z) * smoothstep(WAVE_OUT + 1.1, WAVE_OUT + 0.5, s);
 			float hollow = smoothstep(-0.42, -0.08, behind) * smoothstep(0.03, -0.08, behind) * step(w.z, 0.0);
 			c = mix(c, mix(c, shallow, 0.7) * 1.15, back * (0.3 + 0.35 * near) * strength * sea);
 			c *= 1.0 - 0.26 * hollow * (0.4 + 0.6 * near) * strength * sea;

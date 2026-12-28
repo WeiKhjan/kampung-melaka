@@ -18,7 +18,11 @@ uniform vec3 shallow : source_color = vec3(0.5, 0.86, 0.76);   // the colour of 
 global uniform float precipitation;
 varying vec3 wp;
 #include "shore.gdshaderinc"
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wave_ph = waves > 0.0 ? wave_clock(wp.xz, TIME, fine_detail) : 0.0;
+}
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 
@@ -217,7 +221,7 @@ void fragment() {
 		if (sea > 0.01 && wd < 1.7) {
 			float up = wd + 0.2;                                   // up the sand from the still waterline
 			float rough_sea = 1.0 + 0.6 * precipitation;
-			float ph = wave_clock(p, TIME, fine_detail);
+			float ph = wave_ph;
 			float wn = floor(ph);
 			float u = ph - wn;
 			float strength = wave_strength(p, wn);
