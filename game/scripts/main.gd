@@ -101,6 +101,8 @@ func _ready() -> void:
 		cloud.set_server(arg("cloud"))
 	if not game.settled and not Game.SAVE_OFF and SaveFile.slot == "":   # no kampung could be read here: a new one must not be sent over the cloud copy
 		cloud.retire()
+	if game.settled and not Game.SAVE_OFF and SaveFile.slot == "" and Shelf.count() > 0:
+		Shelf.tidy(game.kid, game.saved_at)   # (left from being stopped half way to this kampung)
 	ui = UI.new()
 	add_child(ui)
 	ui.setup(game, rig, thumbs, self)
@@ -558,8 +560,14 @@ func _sheet() -> void:
 		get_viewport().get_texture().get_image().save_png(arg("shot"))
 	get_tree().quit()
 
-## Settle a new kampung at place n: swap the land if it is another one, then start from nothing.
-func found(n: int) -> void:
+## Settle a new kampung at place n: swap the land if it is another one, then start from nothing. The kampung that was
+## played until now is kept among the player's others (Shelf). False when it could not be kept: it then plays on.
+func found(n: int) -> bool:
+	var was := Shelf.title({"name": game.story.name, "site": Terrain.site_id}) if game.settled else ""
+	var kept := put_away()
+	if kept == "":
+		ui.toast(L.t("kp_full", [Shelf.ROOM]) if Shelf.full() else L.t("save_failed"), 1)
+		return false
 	if n != Terrain.site_id or not Terrain.wild_on:
 		Terrain.wild_on = arg("wild") != "0" and arg("demo") == "" and arg("placed") == ""   # a new kampung begins in the jungle
 		Terrain.use_site(n)
@@ -578,8 +586,86 @@ func found(n: int) -> void:
 	start_play()
 	if left != "":
 		ui.toast(L.t("cloud_left", [Cloud.pretty(left)]), 0)
+	if kept != "none":
+		ui.toast(L.t("kp_kept", [was]), 0)
 	if Terrain.boats():   # boats: how one gets about in a land of many rivers
 		ui.toast(L.t("boats_hint"), 1)
+	return true
+
+# ---------- the player's kampungs (Shelf) ----------
+
+## True when the player's own kampung is the one loaded and it is being saved (not a short run, not a check).
+func _own() -> bool:
+	return game.settled and not Game.SAVE_OFF and SaveFile.slot == ""
+
+## The kampung being played goes among the others, and its cloud code with it. Its name there, "none" when there is
+## no kampung to keep, "" when it could not be kept (no room on the shelf or on the device): nothing has changed then.
+func put_away() -> String:
+	if not _own():
+		return "none"
+	if Shelf.full():
+		return ""
+	var id := Shelf.put(game.save_game(), [cloud.code, cloud.rev, cloud.newer])
+	if id != "":
+		cloud.leave()
+	return id
+
+## The game starts again from the save on this device; `then` "play": straight into the kampung, past the title.
+func _restart(then := "") -> void:
+	RunUI.after = then
+	Game.SAVE_OFF = true          # nothing may write the kampung that was played over the file while we restart
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
+
+## Goes over to another of the player's kampungs: the present one is put among the others, the chosen one takes its
+## place, and the game starts again from it. False when that could not be done: everything is then as it was.
+func open_kampung(id: String) -> bool:
+	var e := Shelf.entry(id)
+	if e.is_empty() or Shelf.parse(e["save"]).is_empty() or SaveFile.slot != "" or Game.SAVE_OFF:
+		return false
+	var mine := [cloud.code, cloud.rev, cloud.newer]
+	var kept := "none"
+	if _own():   # (one goes and one comes: no room is needed)
+		kept = Shelf.put(game.save_game(), mine)
+		if kept == "":
+			return false
+	cloud.leave()
+	if not SaveFile.replace(e["save"]):
+		if kept != "none":
+			Shelf.remove(kept)
+		cloud.resume(mine)
+		return false
+	Shelf.remove(id)
+	cloud.resume([e["code"], e["rev"], e["newer"]])
+	_restart("play")
+	return true
+
+## Deletes one of the kampungs that wait. What it had in the cloud stays there, under its code.
+func drop_kampung(id: String) -> bool:
+	var e := Shelf.entry(id)
+	if not Shelf.remove(id):
+		return false
+	if not e.is_empty():
+		cloud.remember(e["code"])
+	return true
+
+## Deletes the kampung being played. The one played last among the others takes its place; when there is none, the
+## game starts again at the choice of places.
+func drop_current() -> void:
+	if SaveFile.slot != "" or Game.SAVE_OFF:
+		return
+	cloud.retire()
+	Game.SAVE_OFF = true   # from here on nothing writes it back
+	for l: Dictionary in Shelf.list():
+		var e := Shelf.entry(l["id"])
+		if e.is_empty() or Shelf.parse(e["save"]).is_empty() or not SaveFile.replace(e["save"]):
+			continue
+		Shelf.remove(e["id"])
+		cloud.resume([e["code"], e["rev"], e["newer"]])
+		_restart("play")
+		return
+	SaveFile.clear()
+	_restart()
 
 func start_play() -> void:
 	playing = true
@@ -812,12 +898,20 @@ func _wake() -> void:
 	sky.post_layer.visible = not Prefs.low
 	_waking = false
 
-## A kampung fetched from the cloud replaces the local save; the game then starts again from it.
-## False when it could not be written: the old kampung then plays on, under its own code.
+## A kampung fetched from the cloud takes the place of the one on this device; the game then starts again from it.
+## The one on this device is kept among the player's others, unless it is the same kampung (an older copy of it) or
+## there is no room. False when the fetched one could not be written: the old kampung then plays on, under its own code.
 func adopt_save(text: String) -> bool:
 	var mine := [cloud.code, cloud.rev, cloud.newer]
-	cloud.retire()   # before the file changes: stopped in between, a kampung without a code harms nothing in the cloud
+	var d := Shelf.parse(text)
+	var same: bool = d.is_empty() or str(d.get("kid", "")) == game.kid or (cloud.code != "" and str(cloud._pulled.get("code", "")) == cloud.code)
+	var kept := "" if same else put_away()
+	if kept == "" or kept == "none":
+		kept = ""
+		cloud.retire()   # before the file changes: stopped in between, a kampung without a code harms nothing in the cloud
 	if not SaveFile.replace(text):
+		if kept != "":
+			Shelf.remove(kept)
 		cloud.resume(mine)
 		return false
 	cloud.keep()

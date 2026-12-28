@@ -115,7 +115,7 @@ var book_btn: Button
 var hidden := false
 var _dirty := true
 var _floaters: Array = []
-var _reset_armed := false
+var _kp_armed := ""   # the kampung whose Delete was pressed once ("now": the one being played)
 var font: Font
 var _alert := false
 var fui: FestUI   # the calendar's chip, sheets and marks  # fest
@@ -1662,7 +1662,7 @@ func close_sheet() -> void:
 	sel = null
 	updaters.clear()
 	bar.visible = placing.is_empty()
-	_reset_armed = false
+	_kp_armed = ""
 
 func _tabs() -> ScrollContainer:
 	var ts := ScrollContainer.new()
@@ -3270,19 +3270,10 @@ func open_settings() -> void:
 			close_sheet()
 			g.save_game()
 			rui.show_picker(_leave_title)))
-		var hold: Array = [null]   # a lambda keeps the value it sees when made, so the button goes in a box
-		var rb := _tile("rotate", L.t("reset"), "", 3, func() -> void:
-			if not _reset_armed:
-				_reset_armed = true
-				hold[0].text = L.t("reset_confirm")
-				return
-			_reset_armed = false
-			close_sheet()
-			show_sites(_leave_title))   # the old save goes only once a new place is settled
-		hold[0] = rb
-		rb.set_meta("danger", true)
-		rb.custom_minimum_size = Vector2(0, TOUCH + 8.0)
-		sheet_body.add_child(rb)
+		# the player's kampungs: a new one is begun from there, and the present one is kept
+		grid.add_child(_tile("home", L.t("kp_title"), L.t("kp_n", [Shelf.count() + 1]), 2, func() -> void:
+			_kp_armed = ""
+			open_kampungs()))
 	else:
 		grid.add_child(_tile("home", L.t("cab_leave"), L.t("cab_leave_text"), 1, func() -> void: main.go_home()))
 	var cr := lbl("Kampung Malaysia v%s · Godot Engine · LXGW WenKai (OFL)" % ProjectSettings.get_setting("application/config/version"), 13, TEAK, true)
@@ -3423,7 +3414,7 @@ func open_cloud() -> void:
 			bubble(L.t("cloud_nopaste"), pb[0]), 1, L.t("cloud_paste"))
 	pb[0] = paste
 	acts.add_child(paste)
-	var warn := lbl(L.t("cloud_replace"), F_S, TEAK, true)
+	var warn := lbl(L.t("cloud_replace" if Shelf.full() else "cloud_keep"), F_S, TEAK, true)
 	warn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	acts.add_child(warn)
 	var lb := ibtn("down", func() -> void: pass, 3, L.t("cloud_load"))
@@ -3453,6 +3444,144 @@ func _cloud_fetch(code: String, state: Label) -> void:
 		return
 	if is_instance_valid(state):
 		state.text = L.t("save_failed" if r[0] else ("cloud_bad" if r[2] in ["no_such_code", "bad_code"] else "cloud_fail"))
+
+# ---------- the player's kampungs ----------
+
+## The player's kampungs: the one being played and those that wait (Shelf). From here one goes over to another,
+## deletes one, or begins a new one, which keeps the present one.
+func open_kampungs() -> void:
+	_open("kampungs", L.t("kp_title"), "home")
+	_kampungs_into(sheet_body, false)
+
+## The same on the title page, for when no kampung is loaded but some wait.
+func show_kampungs() -> void:
+	_new_title()
+	var shade := ColorRect.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.05, 0.035, 0.03, 0.6)
+	title.add_child(shade)
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title.add_child(cc)
+	var vs := root.get_viewport_rect().size
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sbox(PAPER, R_PANEL + 2, GOLD.darkened(0.15), 4, 16))
+	p.custom_minimum_size = Vector2(minf(560.0, vs.x - 32.0), 0)
+	cc.add_child(p)
+	var v := vbox(10)
+	p.add_child(v)
+	var head := hbox(GAP)
+	v.add_child(head)
+	head.add_child(icon("home", 30))
+	head.add_child(lbl(L.t("kp_title"), 26, MAROON))
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.custom_minimum_size = Vector2(0, clampf(92.0 * Shelf.count() + 150.0, 200.0, vs.y - 190.0))
+	v.add_child(sc)
+	var body := vbox(GAP)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(body)
+	_kampungs_into(body, true)
+	var bb := ibtn("back", func() -> void:
+		_kp_armed = ""
+		show_title(), 1, L.t("back"), 24)
+	bb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(bb)
+
+func _kampungs_into(box: Container, on_title: bool) -> void:
+	var redo := show_kampungs if on_title else open_kampungs
+	box.add_child(lbl(L.t("kp_tip"), F_S, TEAK, true))
+	if g.settled and SaveFile.slot == "":
+		box.add_child(_kampung_row({"id": "now", "name": g.story.name, "site": Terrain.site_id, "day": g.day, "pop": g.pop, "time": 0.0, "bad": false}, redo))
+	for e: Dictionary in Shelf.list():
+		box.add_child(_kampung_row(e, redo))
+	var full: bool = main._own() and Shelf.full()   # the present one could not be kept
+	var nb := ibtn("plus", func() -> void:
+		_kp_armed = ""
+		if not on_title:
+			close_sheet()
+		show_sites(show_kampungs if on_title else _leave_title), 0, L.t("kp_new"), 26)
+	nb.set_meta("kp", "new")
+	nb.set_meta("danger", true)   # (not for the check that presses everything)
+	nb.custom_minimum_size = Vector2(0, TOUCH + 8.0)
+	nb.disabled = full
+	box.add_child(nb)
+	if full:
+		box.add_child(lbl(L.t("kp_full", [Shelf.ROOM]), F_S, MAROON, true))
+
+## One kampung in the list: what it is, and the buttons to go there and to delete it (asked twice).
+func _kampung_row(e: Dictionary, redo: Callable) -> Control:
+	var id := str(e["id"])
+	var now := id == "now"
+	var bad: bool = e["bad"]
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sbox(Color(JADE, 0.13) if now else Color(TEAK, 0.07), 12, JADE if now else Color(TEAK, 0.35), 2, 8))
+	p.set_meta("kp", "row:" + id)
+	var col := vbox(6)
+	p.add_child(col)
+	var h := hbox(GAP)
+	col.add_child(h)
+	var pic := icon("warn" if bad else "home", 32)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(pic)
+	var v := vbox(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var what := L.t("kp_bad")
+	if bad:
+		v.add_child(lbl(what, F_M, MAROON, true))
+	else:
+		what = Shelf.title(e)
+		var facts := L.t("kp_line", [e["day"], e["pop"]])
+		var tl := lbl(what, F_M + 2, INK)
+		tl.clip_text = true
+		v.add_child(tl)
+		v.add_child(lbl(facts if str(e["name"]) == "" else "%s · %s" % [Shelf.place(e), facts], F_S, TEAK, true))
+		v.add_child(lbl(L.t("kp_now") if now else L.t("kp_last", [Shelf.date(e["time"])]), F_S, JADE if now else Color(TEAK, 0.8)))
+	var armed := _kp_armed == id
+	if not now and not bad and not armed:
+		var ob := ibtn("play", func() -> void:
+			_kp_armed = ""
+			if not main.open_kampung(id):
+				toast(L.t("kp_fail"), 1)
+				redo.call(), 2, L.t("kp_open"), 24)
+		ob.set_meta("kp", "open:" + id)
+		ob.set_meta("danger", true)
+		ob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ob)
+	var db := ibtn("demolish", func() -> void:
+		if _kp_armed != id:   # asked first
+			_kp_armed = id
+			redo.call()
+			return
+		_kp_armed = ""
+		if now:
+			main.drop_current()
+			return
+		if main.drop_kampung(id):
+			toast(L.t("kp_gone", [what]), 0)
+			if not bad and str(e["code"]) != "":
+				toast(L.t("cloud_left", [Cloud.pretty(e["code"])]), 0)
+		redo.call(), 3 if armed else 1, L.t("kp_del_sure") if armed else "", 24)
+	db.set_meta("kp", "del:" + id)
+	db.set_meta("danger", true)
+	db.tooltip_text = L.t("kp_del")
+	db.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if armed:   # the question gets a line of its own, with a way out beside it
+		var ask := hbox(GAP)
+		col.add_child(ask)
+		db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		db.clip_text = true   # (never wider than the sheet)
+		ask.add_child(db)
+		var no := ibtn("back", func() -> void:
+			_kp_armed = ""
+			redo.call(), 1, "", 24)
+		no.tooltip_text = L.t("back")
+		no.set_meta("kp", "keep:" + id)
+		ask.add_child(no)
+	else:
+		h.add_child(db)
+	return p
 
 ## On the title page: says when the kampung on this device could not be read, and offers the one in the cloud.
 func show_trouble() -> void:
@@ -3708,7 +3837,10 @@ func show_title() -> void:
 		Prefs.seen_intro = true
 		Prefs.save_all()
 		if not g.settled:
-			show_sites(show_title)
+			if Shelf.count() > 0 and not Game.SAVE_OFF and SaveFile.slot == "":
+				show_kampungs()   # none is loaded, but some wait
+			else:
+				show_sites(show_title)
 			return
 		_leave_title()
 		main.start_play()
@@ -4447,10 +4579,9 @@ func smoke() -> String:
 	main.apply_quality()
 	main.sfx.apply()
 	g.set_peace(calm)
-	open_settings()
-	for k in 2:
-		for c in sheet_body.get_children():
-			if c.has_meta("danger"):   # start over: asks first, then goes to the choice of places
-				_press(c)
-				break
+	open_kampungs()   # a new kampung: on to the choice of places
+	for c in sheet_body.get_children():
+		if c.has_meta("kp") and c.get_meta("kp") == "new":
+			_press(c)
+			break
 	return "pressed %d controls, picking a place: %s, road gone: %s" % [n, str(picking), str(road != null and not g.blds.has(road))]

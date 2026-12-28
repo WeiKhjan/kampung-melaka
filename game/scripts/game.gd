@@ -162,6 +162,8 @@ var offline_gain := {}
 var won := false
 var loading := false
 var settled := false   # a place has been chosen: only then is there something to save
+var kid := ""          ## which kampung this is: its own for good, so that a copy of it is known for one (Shelf)
+var saved_at := 0.0    ## when the save this kampung was read from was written (0: a new one)
 
 ## A rule of the short run being played; in the player's own kampung the usual number.
 func rule(k: String, usual := 1.0) -> float:
@@ -227,6 +229,8 @@ func setup(t: Terrain, s: DaySky) -> void:
 	recompute()
 
 func new_game() -> void:
+	kid = Shelf.new_id()
+	saved_at = 0.0
 	works.clear()   # site
 	for b in blds.duplicate():
 		_unseat(b)
@@ -2774,6 +2778,15 @@ var _save_failed := false   # said once, not every 20 seconds
 func save_game() -> String:
 	if SAVE_OFF or not settled or (run != null and run.over != ""):
 		return ""
+	var text := save_text()
+	var bad := not SaveFile.write(text)
+	if bad and not _save_failed:
+		toast.emit(L.t("save_failed"), 1)
+	_save_failed = bad
+	return text
+
+## The kampung as it stands, as the text of a save. Nothing is written.
+func save_text() -> String:
 	var bl: Array = []
 	for b in blds:
 		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, b.stock, snappedf(b.del_avg, 0.01)]
@@ -2788,7 +2801,7 @@ func save_game() -> String:
 	for k in blds.size():
 		if blds[k].off:
 			off.append([blds[k].i, blds[k].j])
-	var d := {"v": 2, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
+	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(),  # fest
@@ -2801,12 +2814,7 @@ func save_game() -> String:
 		d["run"] = run.to_save()
 	else:
 		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
-	var text := JSON.stringify(d)
-	var bad := not SaveFile.write(text)
-	if bad and not _save_failed:
-		toast.emit(L.t("save_failed"), 1)
-	_save_failed = bad
-	return text
+	return JSON.stringify(d)
 
 ## Reads the kampung kept on this device, or its backup when the file is damaged (SaveFile.trouble says so).
 func load_game() -> bool:
@@ -2858,6 +2866,10 @@ func _load_from(d: Dictionary) -> bool:
 		return false   # a short run without its rules is no run
 	if run == null:
 		Piala.merge(d.get("piala"))
+	kid = str(d.get("kid", ""))
+	if kid == "":   # a save from before kampungs could be told apart
+		kid = Shelf.new_id()
+	saved_at = float(d.get("time", 0.0))
 	works.clear()   # site
 	loading = true
 	res = {}
