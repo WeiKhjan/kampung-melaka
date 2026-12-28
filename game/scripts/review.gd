@@ -4939,6 +4939,204 @@ static func check_yards(m: Node) -> void:
 		print("bad: ", x)
 	print("YARDS all well" if bad.is_empty() else "YARDS %d things wrong" % bad.size())
 
+## What a hand feels (--check=feel): placing, finishing, raising and gathering each give a bounce that leaves everything as it
+## was, dust, one sound and one buzz; not off the screen, not in a storm, and no buzz once it is switched off.
+static func check_feel(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var f: Feel = m.feel
+	var bad := PackedStringArray()
+	var ok := func(what: String, yes: bool) -> void:
+		print("  %s %s" % ["ok " if yes else "BAD", what])
+		if not yes:
+			bad.append(what)
+	var rich := func() -> void:
+		for r: String in g.res:
+			g.res[r] = 3000.0
+	var calm := func() -> void:   # until all is still, and the next thing may be felt again
+		await m.get_tree().create_timer(1.1, true, false, true).timeout
+	var look := func(b: Game.Bld) -> void:
+		m.rig._has_goal = false
+		m.rig.target = b.center()
+		m.rig.zoom = 9.0
+		m.rig.refresh()
+	Prefs.low = false
+	Prefs.buzz = true
+	g.peace = true
+	g.cap = 9999
+	Engine.time_scale = 1.0
+	rich.call()
+	# ---- an ornament, put down as the player does ----
+	await calm.call()
+	var n := Feel.buzzed
+	var puffs := f.dusted
+	look.call(g.find("istana"))
+	ui.start_place("pelita")
+	var at := Vector2i(int(ui.placing["i"]), int(ui.placing["j"]))
+	ui.confirm_place()
+	ui.cancel_place()
+	var b: Game.Bld = g.occ.get(at)
+	ok.call("an ornament bounces", b != null and f.bouncing(b))
+	ok.call("a puff of dust and one light buzz", f.dusted == puffs + 1 and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ_LIGHT)
+	# ---- a path, a fence and a house bounce about the middle of their own foot, and stand as before afterwards ----
+	for id: String in ["rumah", "sawah", "jalan", "kedai"]:
+		b = g.find(id)
+		if b == null:
+			continue
+		look.call(b)
+		await calm.call()
+		var rest := b.node.transform
+		var foot := Vector3(b.plan().x * 0.5, 0, b.plan().y * 0.5)
+		var tiles := g.occ.duplicate()
+		var door := g.door(b)
+		g.stirred.emit(b)
+		var most := 0.0
+		var moved := 0.0
+		var took := 0.0   # by the clock of the bounce, which counts no frame longer than 50 ms (Feel._process): a busy machine takes longer
+		var was := Time.get_ticks_usec()
+		while f.bouncing(b) and took < 5000.0:
+			most = maxf(most, (b.node.transform.basis.get_scale() - Vector3.ONE).length())
+			moved = maxf(moved, (b.node.transform * foot).distance_to(rest * foot))
+			await _frame(m)
+			var now := Time.get_ticks_usec()
+			took += minf((now - was) * 0.001, 50.0)
+			was = now
+		ok.call("%s gives (%.2f) and settles in %d ms" % [id, most, took], most > 0.05 and most < 0.3 and took > 400.0 and took < 700.0)
+		ok.call("%s: its middle stays (%.4f), and it stands exactly as before" % [id, moved], moved < 0.001 and b.node.transform == rest)
+		ok.call("%s: tiles and door untouched" % id, g.occ == tiles and g.door(b) == door)
+	# ---- a house: put down, then finished by the villagers, then raised ----
+	await calm.call()
+	rich.call()
+	g.agents.kith.clear()
+	ui.start_place("rumah")
+	at = Vector2i(int(ui.placing["i"]), int(ui.placing["j"]))
+	n = Feel.buzzed
+	ui.confirm_place()
+	b = g.occ.get(at)
+	ok.call("a house put down buzzes once", b != null and g.works.is_site(b) and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ)
+	for step: String in ["finished", "raised"]:
+		if step == "raised":
+			g.pop = maxi(g.pop, 30)
+			rich.call()
+			ok.call("the raising begins", g.upgrade(b))
+		await calm.call()
+		look.call(b)
+		n = Feel.buzzed
+		puffs = f.dusted
+		var heard := f.done
+		var t := 0.0
+		Engine.time_scale = 3.0
+		while g.works.busy(b) and t < 120.0:
+			t += await _frame(m)
+		Engine.time_scale = 1.0
+		ok.call("a house %s after %.0f s: it bounces, with dust, a sound and a buzz" % [step, t], f.bouncing(b) and f.done == heard + 1 and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ_DONE and f.dusted == puffs + 1)
+	# ---- no storm ----
+	await calm.call()
+	n = Feel.buzzed
+	puffs = f.dusted
+	var heard := f.done
+	m.rig.zoom = 60.0
+	m.rig.target = Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
+	m.rig.refresh()
+	for o: Game.Bld in g.blds:
+		g.stirred.emit(o)
+		g.finished.emit(o)
+	ok.call("%d finished at once: %d bounce, %d puffs, %d sounds, %d buzzes" % [g.blds.size(), f._bounces.size(), f.dusted - puffs, f.done - heard, Feel.buzzed - n],
+		g.blds.size() > 40 and f._bounces.size() == Feel.MOST_BOUNCE and f.dusted - puffs == Feel.MOST_DUST and f.done == heard + 1 and Feel.buzzed == n + 1)
+	await calm.call()
+	ok.call("all is still again", f._bounces.is_empty() and not f.is_processing())
+	# ---- nor out of the picture, at great speed, or while a save is read ----
+	b = g.find("istana")
+	n = Feel.buzzed
+	heard = f.done
+	look.call(b)
+	m.rig.target = b.center() + Vector3(30.0 if b.i < Terrain.N / 2 else -30.0, 0, 0)
+	m.rig.refresh()
+	g.finished.emit(b)
+	ok.call("out of the picture: nothing", not f.bouncing(b) and f.done == heard and Feel.buzzed == n)
+	look.call(b)
+	Engine.time_scale = 10.0
+	g.finished.emit(b)
+	Engine.time_scale = 1.0
+	g.loading = true
+	g.finished.emit(b)
+	g.loading = false
+	ok.call("running fast, or reading a save: nothing", not f.bouncing(b) and f.done == heard and Feel.buzzed == n)
+	# ---- what is gathered ----
+	await calm.call()
+	rich.call()
+	n = Feel.buzzed
+	g.quest = 0
+	g.quest_ok = true
+	g.claim_quest()
+	ok.call("a reward: the palace hops, goods jump out, a light buzz", f.bouncing(b) and f._pips.size() > 0 and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ_LIGHT)
+	await calm.call()
+	ok.call("nothing is left in the air", f._pips.is_empty())
+	var u: Agents.Unit = g.agents.folk[0]
+	m.walk.open(u)
+	m.walk.walk()
+	g.sky.t = 0.2
+	var got := false
+	for i in g.finds.spots.size():
+		if g.finds.there(i) and g.finds.spots[i]["node"] != null:
+			u.pos = (g.finds.spots[i]["p"] as Vector2) + Vector2(0.3, 0.0)
+			u.lift = 0.0
+			for k in 60:   # (the camera comes along)
+				await _frame(m)
+			n = Feel.buzzed
+			m.walk._do("pick")
+			var t := 0.0
+			while m.walk.act == "pick" and t < 8.0:
+				t += await _frame(m)
+			got = f._hops.size() == 1 and Feel.buzzed == n + 1 and g.finds.spots[i]["node"] == null
+			break
+	ok.call("a thing from the ground hops into the hand", got)
+	await calm.call()
+	ok.call("and is gone", f._hops.is_empty() and f.get_children().filter(func(c: Node) -> bool: return c.has_meta(&"air")).is_empty())
+	m.walk.close()
+	# ---- its own luck ----
+	look.call(b)
+	seed(99)
+	var luck := randi()
+	seed(99)
+	f._stir(b)
+	f._puff(b, false)
+	f._spill(b.center(), {"emas": 5})
+	ok.call("the game's luck is not touched", randi() == luck)
+	# ---- Saver, and the switch in Settings ----
+	await calm.call()
+	Prefs.low = true
+	puffs = f.dusted
+	g.finished.emit(b)
+	g.gathered.emit(b.center(), {"emas": 5}, b)
+	ok.call("Saver: the bounce alone", f.bouncing(b) and f.dusted == puffs and f._pips.is_empty())
+	Prefs.low = false
+	for w: String in ["buzz"]:
+		ok.call("words in three languages", L.T.has(w) and (L.T[w] as Array).size() == 3 and not (L.T[w] as Array).has(""))
+	ui.open_settings()
+	var tile: Button = null
+	for c in ui.sheet_body.find_children("*", "Button", true, false):
+		if (c as Button).text.begins_with(L.t("buzz")):
+			tile = c
+	ok.call("a switch in Settings, on at first", tile != null and tile.text.ends_with(L.t("on")))
+	if tile != null:
+		tile.pressed.emit()
+	ok.call("switched off", not Prefs.buzz)
+	await calm.call()
+	n = Feel.buzzed
+	g.finished.emit(b)
+	ok.call("no buzz then, and all the rest", Feel.buzzed == n and f.bouncing(b))
+	Prefs.buzz = true
+	Prefs.load_all()
+	ok.call("and remembered", not Prefs.buzz)
+	Prefs.buzz = true
+	Prefs.save_all()
+	var cfg := FileAccess.get_file_as_string("res://export_presets.cfg")
+	ok.call("Android is asked for leave to buzz", cfg.contains("permissions/vibrate=true"))
+	for w in bad:
+		print("bad: ", w)
+	print("FEEL %s" % ("all well" if bad.is_empty() else "%d faults" % bad.size()))
+
 ## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
 static func check_help(m: Node) -> void:
 	var g: Game = m.game
@@ -5056,6 +5254,120 @@ static func check_help(m: Node) -> void:
 		print("bad: a text is missing")
 		bad += 1
 	print("HELP all well" if bad == 0 else "HELP %d wrong" % bad)
+
+## --check=flags: every place to settle is in a state of today's Malaysia, shows that state's flag on its card and on the
+## chart, and has the state's name in the three languages; and each flag is the right one, looked at point by point.
+static func check_flags(m: Node) -> void:
+	var ui: UI = m.ui
+	var bad := 0
+	# what each flag must be at some of its points, in parts of its width and height: [x, y, colour]
+	var want := {
+		"melaka": [[0.1, 0.1, "002b7f"], [0.4, 0.4, "002b7f"], [0.7, 0.25, "c30000"], [0.5, 0.75, "ffffff"], [0.05, 0.9, "ffffff"], [0.138, 0.25, "fcd116"], [0.29, 0.25, "fcd116"], [0.95, 0.45, "c30000"]],
+		"sabah": [[0.03, 0.05, "77ccff"], [0.3, 0.4, "002b7f"], [0.25, 0.6, "77ccff"], [0.75, 0.15, "0484d6"], [0.75, 0.5, "ffffff"], [0.5, 0.85, "f5362f"], [0.03, 0.85, "f5362f"], [0.49, 0.08, "77ccff"]],
+		"kedah": [[0.6, 0.5, "d7111b"], [0.03, 0.05, "d7111b"], [0.97, 0.95, "d7111b"], [0.1, 0.8, "d7111b"], [0.291, 0.176, "ffec00"], [0.2676, 0.324, "ffec00"], [0.2, 0.355, "369d27"]],
+		"pahang": [[0.5, 0.25, "ffffff"], [0.02, 0.45, "ffffff"], [0.5, 0.75, "000000"], [0.98, 0.55, "000000"]],
+		"sarawak": [[0.9, 0.1, "fcd116"], [0.1, 0.9, "fcd116"], [0.75, 0.9, "ce1126"], [0.1, 0.2, "ce1126"], [0.15, 0.05, "000000"], [0.9, 0.75, "000000"], [0.5, 0.5, "fcd116"], [0.5, 0.3, "000000"], [0.3, 0.5, "ce1126"]],
+		"terengganu": [[0.03, 0.5, "ffffff"], [0.5, 0.05, "ffffff"], [0.97, 0.95, "ffffff"], [0.15, 0.5, "000000"], [0.85, 0.25, "000000"], [0.38, 0.5, "ffffff"], [0.59, 0.5, "ffffff"], [0.5, 0.5, "000000"]],
+	}
+	for state: String in Negeri.STATES:
+		var tex := Negeri.flag(state)
+		if tex == null or tex.get_width() != tex.get_height() * 2 or tex.get_width() < 200:
+			print("bad: no flag of ", state, ", or not 2 : 1")
+			bad += 1
+			continue
+		if not want.has(state):
+			print("bad: nobody looks at the flag of ", state)
+			bad += 1
+			continue
+		var img := tex.get_image()
+		for pt: Array in want[state]:
+			var got := img.get_pixel(int(float(pt[0]) * img.get_width()), int(float(pt[1]) * img.get_height()))
+			var col := Color(str(pt[2]))
+			if absf(got.r - col.r) + absf(got.g - col.g) + absf(got.b - col.b) > 0.05 or got.a < 0.99:
+				print("bad: the flag of %s is #%s at %.2f, %.2f where it should be #%s" % [state, got.to_html(false), pt[0], pt[1], pt[2]])
+				bad += 1
+		for l in 3:
+			var nm: String = (L.T.get("negeri_" + state, ["", "", ""]) as Array)[l]
+			if nm == "" or nm.begins_with("negeri_"):
+				print("bad: %s has no name in language %d" % [state, l])
+				bad += 1
+	# the chart and the cards, as the player gets them, upright and wide alike, in each language
+	var was := L.lang
+	var seen := {}
+	for l in 3:
+		L.lang = l
+		ui.show_sites(ui.show_title)
+		await _frame(m)
+		await _frame(m)
+		if ui._cards.size() != Terrain.SITES.size():
+			print("bad: %d cards for %d places" % [ui._cards.size(), Terrain.SITES.size()])
+			bad += 1
+		for k in mini(ui._cards.size(), Terrain.SITES.size()):
+			var id := str(Terrain.SITES[k]["id"])
+			var state := Negeri.of(id)
+			if not Negeri.STATES.has(state):
+				print("bad: ", id, " is in no state")
+				bad += 1
+				continue
+			seen[state] = true
+			var on_card := ""
+			var texts := ""
+			for c: Node in ui._cards[k].find_children("*", "", true, false):
+				if c.has_meta("flag"):
+					on_card = str(c.get_meta("flag"))
+					if (c as Control).custom_minimum_size.x != (c as Control).custom_minimum_size.y * 2.0:
+						print("bad: the flag on the card of ", id, " is out of shape")
+						bad += 1
+				elif c is Label:
+					texts += (c as Label).text + "|"
+			if on_card != state:
+				print("bad: the card of %s shows the flag '%s', not that of %s" % [id, on_card, state])
+				bad += 1
+			var nm := Negeri.name_of(state)
+			if not texts.contains(nm):
+				print("bad: the card of %s does not name %s (language %d)" % [id, nm, l])
+				bad += 1
+			if texts.count("|" + nm + "|") > 0 and L.t("s_" + id).contains(nm):
+				print("bad: the card of %s says '%s' twice over (language %d)" % [id, nm, l])
+				bad += 1
+		# a pin still answers a finger, and choosing a place puts up its card with its flag
+		var sm := ui._site_map
+		for k in mini(ui._cards.size(), sm._pt.size()):
+			if sm._hit(sm._sea.position + sm._pt[k] - Vector2(0, sm._r * 1.3)) != k:
+				print("bad: pin %d does not answer under the finger" % k)
+				bad += 1
+			if not Rect2(Vector2.ZERO, sm._sea.size).encloses(sm._lab[k]):
+				print("bad: the name of place %d is off the chart" % k)
+				bad += 1
+			for j in k:
+				if sm._lab[k].intersects(sm._lab[j]):
+					print("bad: the names of places %d and %d lie on each other (language %d)" % [j, k, l])
+					bad += 1
+			for j in sm._pt.size():   # no name is written over a flag
+				if sm._lab[k].intersects(sm._cloth(j, sm._grow(j))):
+					print("bad: the name of place %d lies over the flag of place %d (language %d)" % [k, j, l])
+					bad += 1
+		var last := ui._cards.size() - 1
+		sm.picked.emit(last)
+		await _frame(m)
+		if ui._pick != last or not ui._cards[last].visible:
+			print("bad: choosing a place on the chart does not put up its card")
+			bad += 1
+		ui._pick_back.call()
+		await _frame(m)
+	L.lang = was
+	for state: String in Negeri.STATES:
+		if not seen.has(state):
+			print("bad: no place is in ", state)
+			bad += 1
+	for id: String in Negeri.OF:
+		var known := false
+		for s: Dictionary in Terrain.SITES:
+			known = known or str(s["id"]) == id
+		if not known:
+			print("bad: ", id, " has a state but is not a place")
+			bad += 1
+	print("FLAGS all well" if bad == 0 else "FLAGS %d wrong" % bad)
 
 ## --check=glimmer: the lights on the water after dark (Glimmer) and the people who come to look at them.
 static func check_glimmer(m: Node) -> void:
@@ -5965,3 +6277,313 @@ static func check_rites(m: Node) -> void:
 		f._close(long)
 	print("RITES all well" if bad.is_empty() else "RITES %d wrong: %s" % [bad.size(), ", ".join(bad)])
 
+
+## Every panel fits (--check=panels): each one there is a way to open, on five shapes of screen and in the three languages,
+## lies wholly inside the screen, and its last item can be brought into view. Then a finger on the settings: a drag that
+## begins on a tile, a button or a text scrolls and presses nothing, a tap presses, the page stays where it was when it is
+## made again, the bars for sound still go sideways, and the wheel scrolls. Best with --demo=city.
+static func check_panels(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var bad := PackedStringArray()
+	var keep := [L.lang, Prefs.sound, Prefs.music, Prefs.vol_sound, Prefs.vol_music, Prefs.low, m.get_window().size]
+	Input.emulate_touch_from_mouse = true   # (without a screen to touch, lists do not listen to fingers)
+	ui.set_speed(0)
+	g.run = null
+	# ---- something to show in every panel ----
+	for k in 6:
+		g.orders.ask()
+	g.studies["almanac"] = 1.0
+	g.study_now = "physic"
+	ui.board_top = []
+	for k in 50:
+		ui.board_top.append({"id": 9000 + k, "name": "Kampung %d" % k, "score": 5000 - k, "parts": g.score_parts()})
+	var who: Agents.Unit = null
+	for u in g.agents.folk:
+		if who == null and u.work != null and g.bonds.can_be_me(u):
+			who = u
+	m.walk.become(who)
+	for u in g.agents.folk:
+		if u != who:
+			g.bonds.add(u, 40.0)
+	var hy := g.hayat
+	var rec := {}
+	for u in g.agents.folk:
+		if u != who and u.work != null and u.wed <= 0 and hy.offer(u, "y_neighbour"):
+			hy.choose(u, "help")
+			hy.die(u, "age")
+			rec = hy.gone[-1]
+			break
+	var hall := g.find("istana")
+	var bare := PackedStringArray()
+	for id: String in D.ORDER:   # one of every building the town has not got (the market, the academy...)
+		if not D.is_decor(id) and not D.tool(id) and g.find(id) == null:
+			g.place(id, hall.i, hall.j, true)
+			if g.find(id) == null:
+				bare.append(id)
+	for e: Array in [["market", g.market()], ["academy", g.academy()], ["planner", g.planner_ok()], ["orders", not g.orders.open.is_empty()], ["memorial", not rec.is_empty()], ["me", g.bonds.my_unit()]]:
+		if not e[1]:
+			bare.append(e[0])
+	var port: String = Story.ORIGIN.keys()[0]
+	g.ship = {"kind": Story.ORIGIN[port]["kind"], "from": port, "t": 10.0, "docked": true, "deals": g.make_deals(Story.ORIGIN[port]["kind"])}
+	if not bare.is_empty():
+		bad.append("nothing to show for " + ", ".join(bare))
+	var kinds := {}
+	for b in g.blds:
+		if not kinds.has(b.id) or (b.slots > 0 and b.workers > kinds[b.id].workers):
+			kinds[b.id] = b
+	# ---- every way in ----
+	var ways: Array = [["settings", ui.open_settings], ["log", ui.open_log], ["cloud", ui.open_cloud],
+		["cloud with a code", func() -> void:
+			m.cloud.code = "KMPG7H2QXR4T"
+			ui.open_cloud()
+			m.cloud.code = ""],
+		["board", ui.open_board], ["a township on the board", func() -> void: ui.open_board_entry(ui.board_top[0], 1)],
+		["kampungs", func() -> void:
+			ui.open_kampungs()
+			for k in 7:
+				ui.sheet_body.add_child(ui._kampung_row({"id": "x%d" % k, "name": "Kampung Bunga Raya", "site": 1, "day": 48, "pop": 86, "time": 1.0, "bad": false, "code": ""}, func() -> void: pass))],
+		["heroes", ui.open_heroes], ["town", ui.open_town], ["orders", ui.open_orders], ["trade", ui.open_trade],
+		["market", ui.open_market], ["studies", ui.open_studies], ["planner", ui.open_planner],
+		["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()], ["name", func() -> void: ui.book.pick_name()],
+		["life", func() -> void: ui.book.open_life(who)], ["me", func() -> void: ui.book.open_me()], ["memorial", func() -> void: ui.book.open_memorial(rec)]]
+	for t: Array in BookUI.TABS:
+		ways.append(["book, " + str(t[0]), func() -> void: ui.book.open(t[0])])
+	for cat: String in D.CATS:
+		ways.append(["build, " + cat, func() -> void:
+			ui.build_cat = cat
+			ui.open_build()])
+	for id: String in kinds:
+		ways.append(["info, " + id, func() -> void: ui.open_info(kinds[id])])
+	var seen := 0
+	var slid := {}
+	for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1998, 892), Vector2i(1280, 720), Vector2i(640, 360)]:
+		m.get_window().size = size
+		for lang in 3:
+			L.lang = lang
+			ui.rebuild()
+			for k in 3:
+				await _frame(m)
+			var vp := ui.root.get_viewport_rect().size
+			if (vp.x > vp.y) != (size.x > size.y) or absf(vp.x / vp.y - float(size.x) / size.y) > 0.02:
+				bad.append("the screen is %s for %s" % [vp, size])
+			for way: Array in ways:
+				(way[1] as Callable).call()
+				for k in 5:
+					await _frame(m)
+				seen += 1
+				var at := "%s at %dx%d in %s" % [way[0], size.x, size.y, L.NAMES[lang]]
+				if not ui.sheet.visible:
+					bad.append(at + " did not open")
+					continue
+				var r := ui.sheet.get_global_rect()
+				if r.position.x < 4.0 or r.position.y < ui._top_bottom or r.end.x > vp.x - 4.0 or r.end.y > vp.y - 4.0:
+					bad.append("%s is cut off: %d..%d of %d high, %d..%d of %d wide" % [at, r.position.y, r.end.y, vp.y, r.position.x, r.end.x, vp.x])
+				var last := _last_item(ui.sheet_body)
+				var lists: Array[ScrollContainer] = []
+				var up: Node = last
+				while up != ui.sheet:
+					if up is ScrollContainer and (up as ScrollContainer).vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+						lists.append(up)
+					up = up.get_parent()
+				var moving := 0
+				for sc in lists:
+					sc.scroll_vertical = 100000
+					moving += 1 if sc.scroll_vertical > 0 else 0
+				await _frame(m)
+				if moving > 1:
+					bad.append(at + " has a list that scrolls in a list that scrolls")
+				if moving > 0:
+					slid["%s %s" % [way[0], "upright" if size.y > size.x else "sideways"]] = true
+				var e := last.get_global_rect().end.y
+				var room := r
+				for sc in lists:
+					room = room.intersection(sc.get_global_rect())
+				if e > minf(room.end.y, vp.y) + 1.0:
+					bad.append("%s: its last item ends at %d and cannot be brought above %d" % [at, e, minf(room.end.y, vp.y)])
+				ui.close_sheet()
+			# the stores that drop down from the top, and the cards with a story
+			ui.open_stores()
+			for k in 4:
+				await _frame(m)
+			var pops: Array = [["the stores", ui.pop_panel.get_global_rect()]]
+			ui.close_pop()
+			if size.y != 892 and size.y != 720:   # (as high as the others)
+				for k: String in Cards.CARDS:
+					ui.show_card(Cards.title(k, lang), Cards.body(k, lang), Cards.era(k, lang))
+					for f in 3:
+						await _frame(m)
+					pops.append(["card " + k, (ui._card_box.get_parent() as Control).get_global_rect()])
+					ui._card_dim.free()
+			for e: Array in pops:
+				if not Rect2(Vector2.ZERO, vp).grow(-4.0).encloses(e[1]):
+					bad.append("%s at %dx%d in %s is cut off: %s of %s" % [e[0], size.x, size.y, L.NAMES[lang], e[1], vp])
+	print("PANELS %d opened (%d kinds, 5 screens, 3 languages); with more than fits: %s" % [seen, ways.size(), ", ".join(slid.keys())])
+	# ---- a finger and a wheel on the settings ----
+	m.get_window().size = Vector2i(1998, 892)
+	L.lang = 0
+	ui.rebuild()
+	ui.open_settings()
+	for k in 5:
+		await _frame(m)
+	var list := _list_of(ui)
+	if list == null:
+		bad.append("the settings do not scroll")
+	else:
+		for from: String in ["Button", "chip", "sound button", "Button, the game going on"]:
+			ui.set_speed(1 if "going" in from else 0)
+			var c := _in_settings(ui, from)
+			var p := c.get_global_rect().get_center()
+			var was := [Prefs.low, L.lang, g.peace, g.santai, Prefs.sound, Prefs.music, ui.sheet_kind]
+			var y0 := list.scroll_vertical
+			await _finger(m, p, p + Vector2(4, -170))
+			for k in 40:   # it glides on a little
+				await _frame(m)
+			var y1 := list.scroll_vertical
+			print("PANELS a drag that begins on a %s (%s): scrolled %d -> %d" % [from, (c as Button).text.get_slice("\n", 0) if c is Button else "the place", y0, y1])
+			if y1 - y0 < 60 and y1 < list.get_v_scroll_bar().max_value - list.size.y - 1.0:
+				bad.append("a drag that begins on a %s does not scroll" % from)
+			if was != [Prefs.low, L.lang, g.peace, g.santai, Prefs.sound, Prefs.music, ui.sheet_kind]:
+				bad.append("a drag that begins on a %s pressed something" % from)
+			list.scroll_vertical = 0
+			await _frame(m)
+		ui.set_speed(0)
+		var top_was := list.get_global_rect().position.y
+		await _wheel(m, _in_settings(ui, "Button").get_global_rect().get_center())
+		if list.scroll_vertical <= 0:
+			bad.append("the wheel does not scroll")
+		# a tap, far down: pressed, and the page made again just where it was
+		list.scroll_vertical = 100000
+		for k in 3:
+			await _frame(m)
+		var y2 := list.scroll_vertical
+		var quick := Prefs.auto_cam
+		var tile := _tile_of(ui, L.t("auto_cam"))
+		list.ensure_control_visible(tile)
+		for k in 3:
+			await _frame(m)
+		y2 = list.scroll_vertical
+		var c0 := tile.get_global_rect().get_center()
+		await _finger(m, c0, c0)
+		var worst := 0
+		for k in 8:
+			await _frame(m)
+			worst = maxi(worst, absi(_list_of(ui).scroll_vertical - y2)) if _list_of(ui) != null else 999
+		print("PANELS a tap: pressed %s, scroll %d -> %d (off by %d at most on the way)" % [Prefs.auto_cam != quick, y2, _list_of(ui).scroll_vertical, worst])
+		if Prefs.auto_cam == quick:
+			bad.append("a tap on a tile does not press it")
+		Prefs.auto_cam = quick
+		if y2 < 20 or worst > 2:
+			bad.append("after a tile is pressed the settings jump from %d by %d" % [y2, worst])
+		# the language makes the whole interface again
+		_list_of(ui).scroll_vertical = 40
+		for k in 3:
+			await _frame(m)
+		_tile_of(ui, L.t("lang")).pressed.emit()
+		for k in 6:
+			await _frame(m)
+		if L.lang != 1 or absi(_list_of(ui).scroll_vertical - 40) > 2:
+			bad.append("after the language is changed the settings are at %d, not 40" % _list_of(ui).scroll_vertical)
+		if absf(_list_of(ui).get_global_rect().position.y - top_was) > 2.0:
+			bad.append("the title moved")
+		# the sound bar goes sideways
+		_list_of(ui).scroll_vertical = 0
+		for k in 3:
+			await _frame(m)
+		var bar: HSlider = ui.sheet_body.find_children("*", "HSlider", true, false)[0]
+		var br := bar.get_global_rect()
+		await _finger(m, br.position + br.size * Vector2(0.9, 0.5), br.position + br.size * Vector2(0.4, 0.5))
+		print("PANELS the sound bar dragged to the middle: %.2f" % Prefs.vol_sound)
+		if absf(Prefs.vol_sound - 0.4) > 0.08 or _list_of(ui).scroll_vertical != 0:
+			bad.append("the sound bar does not follow the finger: %.2f" % Prefs.vol_sound)
+		# a list inside a panel, in a paused game: it follows the finger too and does not run away
+		ui.open_heroes()
+		for k in 5:
+			await _frame(m)
+		var own: ScrollContainer = ui.sheet_body.get_child(0)
+		var mid := own.get_global_rect().get_center()
+		await _finger(m, mid, mid + Vector2(0, -60))
+		for k in 5:
+			await _frame(m)
+		print("PANELS the heroes, dragged by 60 in a paused game: %d" % own.scroll_vertical)
+		if own.scroll_vertical < 10 or own.scroll_vertical > 80:
+			bad.append("the list of heroes does not follow the finger: %d" % own.scroll_vertical)
+		ui.open_settings()
+		for k in 5:
+			await _frame(m)
+		# another page begins at its top, and so do the settings when they are opened anew
+		_list_of(ui).scroll_vertical = 100
+		await _frame(m)
+		ui.close_sheet()
+		ui.open_settings()
+		for k in 5:
+			await _frame(m)
+		if _list_of(ui).scroll_vertical != 0:
+			bad.append("the settings opened anew do not begin at the top")
+	L.lang = keep[0]; Prefs.sound = keep[1]; Prefs.music = keep[2]; Prefs.vol_sound = keep[3]; Prefs.vol_music = keep[4]; Prefs.low = keep[5]
+	m.get_window().size = keep[6]
+	Prefs.save_all()
+	for b in bad:
+		print("bad: " + b)
+	print("PANELS all well" if bad.is_empty() else "PANELS %d wrong" % bad.size())
+
+## What lies lowest in a panel: the last thing shown, inside a list of its own if it ends with one.
+static func _last_item(at: Control) -> Control:
+	var last: Control = at
+	for c in at.get_children():
+		if c is Control and (c as Control).is_visible_in_tree() and not c.is_queued_for_deletion() and (c as Control).size.y > 0.0 and not c is ScrollBar:
+			last = c
+	return _last_item(last) if last is ScrollContainer or (last is VBoxContainer and last != at) else last
+
+## The list the settings lie in, if it has further to go.
+static func _list_of(ui: UI) -> ScrollContainer:
+	var up: Node = ui.sheet_body
+	while up != ui.sheet:
+		if up is ScrollContainer:
+			return up
+		up = up.get_parent()
+	return null
+
+static func _tile_of(ui: UI, word: String) -> Button:
+	for b: Button in ui.sheet_body.find_children("*", "Button", true, false):
+		if b.text.begins_with(word + "\n"):
+			return b
+	return null
+
+static func _in_settings(ui: UI, what: String) -> Control:
+	if what.begins_with("Button"):
+		return _tile_of(ui, L.t("peace"))
+	if what == "chip":
+		return ui.sheet_body.get_child(0).get_child(0)
+	return ui.sheet_body.get_child(1).get_child(0)   # the button beside the sound bar
+
+## A finger comes down at `a`, moves to `b` in small steps and is lifted, as the phone reports it.
+static func _finger(m: Node, a: Vector2, b: Vector2) -> void:
+	var to := m.get_viewport().get_screen_transform() as Transform2D
+	var down := InputEventScreenTouch.new()
+	down.position = to * a
+	down.pressed = true
+	Input.parse_input_event(down)
+	await _frame(m)
+	if a != b:
+		for k in 10:
+			var mv := InputEventScreenDrag.new()
+			mv.position = to * a.lerp(b, (k + 1) / 10.0)
+			mv.relative = to.basis_xform((b - a) / 10.0)
+			Input.parse_input_event(mv)
+			await _frame(m)
+	var up := InputEventScreenTouch.new()
+	up.position = to * b
+	Input.parse_input_event(up)
+	await _frame(m)
+
+static func _wheel(m: Node, at: Vector2) -> void:
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		ev.pressed = down
+		ev.position = (m.get_viewport().get_screen_transform() as Transform2D) * at
+		ev.global_position = ev.position
+		Input.parse_input_event(ev)
+	for k in 3:
+		await _frame(m)

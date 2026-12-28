@@ -34,7 +34,7 @@ const NAMES := [
 	# the interface's own
 	"pause", "play", "speed1", "speed2", "speed3", "menu", "build", "hero", "trade", "settings", "close", "info", "move",
 	"demolish", "upgrade", "plus", "minus", "quest", "camera", "sound", "music", "lang", "save", "back", "check", "map", "eye",
-	"eye_off", "gift", "target", "rotate", "reset", "quality", "rain", "fire", "down", "right", "bad", "dot", "bed", "tax", "harmony",
+	"eye_off", "buzz", "gift", "target", "rotate", "reset", "quality", "rain", "fire", "down", "right", "bad", "dot", "bed", "tax", "harmony",
 	"basic", "decor", "town", "none",
 	"walk", "chat", "sit", "cat",
 	"book", "order", "tuak",
@@ -593,6 +593,12 @@ static func _sketch(p: Pen, name: String, col: Color) -> void:
 			p.fb([3.5, 9.5, 7.5, 9.5, 12.5, 5, 12.5, 19, 7.5, 14.5, 3.5, 14.5], STONE)
 			p.a(13, 12, 4.0, -45.0, 45.0, k, 1.8)
 			p.a(13, 12, 7.6, -45.0, 45.0, k, 1.8)
+		"buzz":   # a phone that shakes
+			p.rb(8, 4, 8, 16, 1.8, SKY)
+			p.l(11, 17.6, 13, 17.6, k, 1.4)
+			for s: float in [-1.0, 1.0]:
+				p.l(12 + s * 6.6, 9, 12 + s * 6.6, 15, k, 1.7)
+				p.l(12 + s * 9.4, 10.6, 12 + s * 9.4, 13.4, k, 1.7)
 		"music":
 			p.l(9.5, 17, 9.5, 5.5, k, 2.0)
 			p.l(18.5, 15, 18.5, 3.8, k, 2.0)
