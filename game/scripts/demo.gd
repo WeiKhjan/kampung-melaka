@@ -232,6 +232,18 @@ static func open(m: Node, what: String) -> void:
 	if what == "build":
 		ui.open_build()
 		return
+	if what == "kisah":   # the page of the story that waits; --pick=<chapter 1-6>, --pick=<n>b: answered the second way so far, --pick=end
+		var pk: String = m.arg("pick", "1")
+		g.kisah.jump(Kisah.N - 1 if pk == "end" else int(pk) - 1, 1 if pk.ends_with("b") else 0)
+		if pk == "end":
+			g.kisah.pick(0)
+			g.kisah._finish(func() -> Vector3: return Vector3.INF)
+		ui.kui.open()
+		return
+	if what == "kisah_book":
+		g.kisah.jump(3, 0)
+		ui.book.open("log")
+		return
 	if what == "kampungs":   # the player's kampungs (Shelf), with two made-up ones that wait; --pick=sure: Delete pressed once on the first; --pick=title: as the title page shows them
 		var box: Container = ui.sheet_body
 		if m.arg("pick") == "title":

@@ -5176,6 +5176,290 @@ static func _frame(m: Node) -> float:
 	await m.get_tree().process_frame
 	return m.get_process_delta_time()
 
+## The kampung's story (--check=kisah): all six chapters to the end, twice (the first way of every choice, then the
+## second), as a player would: the scene is seen, the chip opens the page, a button answers. On the way: a chapter
+## that is ignored waits and is not pointed out twice; the camera goes only if allowed; one of its people dies and
+## another takes the part; the child grows up; the save text is written and read back in the middle. Best with --demo=city.
+static func check_kisah(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var ks := g.kisah
+	var f := g.fest
+	var ui: UI = m.ui
+	var mo: Moments = m.moments
+	var hy := g.hayat
+	var bad := PackedStringArray()
+	var was_cam := Prefs.auto_cam
+	var was_lang := L.lang
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 99999.0
+	g.sky.t = 0.05
+	g.day = maxi(g.day, 6)
+	var t0 := 0.0
+	while t0 < 4.0:
+		t0 += await _frame(m)
+	var frames := func(n: int) -> void:
+		for k in n:
+			await m.get_tree().process_frame
+	var heard: Array = []
+	g.spot.connect(func(text: String, _k: int, _w: Callable) -> void:
+		if text.begins_with(Kisah.ui("new", [""])):
+			heard.append(text))
+	# 1. a save without it: the story has simply not begun; nothing on the bank, no chip
+	ks.load_from({})
+	ui.kui.layout()
+	if ks.ch != 0 or ks.ph != "wait" or ks.boat_key() != "" or ui.kui.chip.visible or not ks.picks.is_empty():
+		bad.append("a save without the story does not start clean: ch %d %s" % [ks.ch, ks.ph])
+	# 2. every text in every language, with names of both kinds put in: nothing left open, nothing too long
+	var who := {"t": "n:melayu:0:1", "k": "n:cina:1:2", "e": "n:india:1:0", "a": "n:kadazan:0:3", "b": "n:iban:1:4", "x": "n:melayu:1:5", "y": "n:cina:0:6", "n": "X"}
+	var longest := 0
+	for lang in 3:
+		L.lang = lang
+		var all: Array = [Kisah.tx(Kisah.LAST_END), Kisah.tx(Kisah.LAST_GONE), Kisah.tx(Kisah.GROWN), Kisah.tx(Kisah.LAST_DRY[0]), Kisah.tx(Kisah.LAST_DRY[1]), L.T["log_kisah_end_dry"][lang] % "x"]
+		for c: Dictionary in Kisah.CH:
+			all.append_array([Kisah.tx(c["t"]), Kisah.tx(c["open"]), Kisah.tx(c["ask"])])
+			longest = maxi(longest, Kisah.tx(c["open"]).length() + Kisah.tx(c["ask"]).length() + maxi(Kisah.tx(c["ways"][0][1]).length(), Kisah.tx(c["ways"][1][1]).length()))
+			for w: Array in c["ways"]:
+				all.append_array([Kisah.tx(w[0]), Kisah.tx(w[1])])
+				if Kisah.tx(w[0]).length() > (20 if lang == 0 else 42):
+					bad.append("an answer too long for a button: %s" % Kisah.tx(w[0]))
+		for e: Array in Kisah.LAST:
+			all.append_array([Kisah.tx(e[0]), Kisah.tx(e[1])])
+		for k: String in Kisah.PASS:
+			all.append(Kisah.tx(Kisah.PASS[k]))
+		for raw: String in all:
+			var s := Kisah.fill(raw, who)
+			if s == "" or s.contains("{") or s.contains("}") or s.contains("%"):
+				bad.append("a text does not fill: %s" % s)
+		for k: String in Kisah.UIT:
+			if (Kisah.UIT[k] as Array).size() != 3 or str(Kisah.UIT[k][lang]) == "":
+				bad.append("no words for %s" % k)
+	L.lang = 1
+	print("KISAH texts: %d chapters in 3 languages, the longest page %d characters" % [Kisah.CH.size(), longest])
+	if longest > 900:
+		bad.append("a chapter is more than a page")
+	# helpers: a new morning; the hour; is a scene of ours on, and who is in it
+	var dawn := func() -> void:
+		g.day += 1
+		g.sky.t = 0.05
+		f._direct()
+	var at_hour := func(h: float) -> void:
+		g.sky.t = h
+		f._direct()
+	var on_stage := func() -> Array:   # the story's people who are in a scene of it just now
+		var l: Array = []
+		for act: Festival.Act in f.acts:
+			if act.key == Kisah.KEY:
+				for p: Festival.Part in act.parts:
+					for r: String in ks.cast:
+						if p.u.pid == int(ks.cast[r][0]) and p.u.director == f:
+							l.append(r)
+		return l
+	var see := func() -> Array:   # ...in one of today's hours, or on one of the next days (a feast or a wedding has the hours and the people)
+		for k in 8:
+			for h: float in [0.12, 0.32, 0.53]:
+				if h > f.hour():
+					at_hour.call(h)
+					var l: Array = on_stage.call()
+					if not l.is_empty():
+						return l
+			dawn.call()
+		return []
+	for way in 2:
+		ks.clear()
+		heard.clear()
+		Prefs.auto_cam = way == 0
+		mo.on = true
+		mo.went = 0
+		var went0 := 0
+		var answers0 := ks.played
+		var day0 := g.day
+		var lines0 := g.story.log.size()
+		var killed := ""
+		for c in Kisah.N:
+			# the chapter opens by itself on some morning soon (not on the day of a funeral or a great feast)
+			var tries := 0
+			while ks.ph != "open" and tries < 12:
+				tries += 1
+				dawn.call()
+			if ks.ph != "open" or ks.ch != c:
+				bad.append("way %d: chapter %d does not open (ch %d %s, day %d, pop %d)" % [way, c + 1, ks.ch, ks.ph, g.day, g.pop])
+				break
+			# its scene is seen in the village, with its people in it
+			mo._todo = []
+			var seen: Array = see.call()
+			if seen.is_empty():
+				bad.append("way %d: chapter %d is not seen in the village" % [way, c + 1])
+			if c == 0:   # the camera goes there, if the player lets it
+				if (not mo._todo.is_empty()) != (way == 0):
+					bad.append("way %d: the camera %s" % [way, "does not go to the scene" if way == 0 else "goes although it is not allowed to"])
+				went0 = 1 if not mo._todo.is_empty() else 0
+			if c == 0 and way == 0:   # ignored, it waits: staged again each day, pointed out once, nothing lost
+				var again: Array = []
+				for k in 3:
+					dawn.call()
+					again = see.call()
+				await frames.call(3)
+				if ks.ph != "open" or ks.ch != 0 or ks.told != 1 or heard.size() != 1 or again.is_empty():
+					bad.append("an ignored chapter does not wait quietly: %s ch %d, pointed out %d times, heard %s" % [ks.ph, ks.ch, ks.told, heard])
+			if c == 3 and way == 1:   # the save is written and read back while a chapter waits for its answer
+				var txt := g.save_text()
+				var d: Variant = JSON.parse_string(txt)
+				var before := JSON.stringify(ks.save())
+				var page := ks.page(c)
+				ks.clear()
+				if typeof(d) != TYPE_DICTIONARY or typeof((d as Dictionary).get("kisah")) != TYPE_DICTIONARY:
+					bad.append("the story is not in the save")
+				else:
+					ks.load_from(d["kisah"])
+					ks.plan()
+					var same := JSON.stringify(ks.save()) == before and ks.page(c) == page
+					if not same or (see.call() as Array).is_empty() or ks.ch != c or ks.ph != "open":
+						bad.append("a chapter that waits does not come back from the save as it was: %s" % ("it is not staged again" if same else JSON.stringify(ks.save())))
+			if c == 4 and way == 1:   # the boatbuilder dies while the scene is on: somebody takes up the adze, and it is set again
+				var u := ks.unit("t")
+				if u != null:
+					killed = a.name_of(u)
+					hy.life(u)
+					hy.die(u, "ill")
+					ks._t = 0.0
+					ks.tick(1.0)
+					f._direct()
+					var nu := ks.unit("t")
+					if nu == null or nu == u or ks.passes.is_empty() or not ks.page(c).contains(killed) or not on_stage.call().has("t"):
+						bad.append("the boatbuilder dies and nobody takes the part, or the scene is not set again (%s)" % [on_stage.call()])
+					print("KISAH %s dies in chapter %d: %s" % [killed, c + 1, ks.pass_lines(c)])
+			# the player opens the page from the chip and answers
+			ui.kui.layout()
+			if not ui.kui.chip.visible:
+				bad.append("way %d: chapter %d waits and there is no chip" % [way, c + 1])
+			ui._press(ui.kui.chip)
+			await frames.call(2)
+			var page_text := ks.page(c)
+			if ui.kui.ways.size() != 2 or page_text.contains("{") or page_text.length() < 60:
+				bad.append("way %d: chapter %d has no page with two answers" % [way, c + 1])
+				break
+			var label := ui.kui.ways[way].text
+			var played0 := ks.played
+			ui._press(ui.kui.ways[way])
+			await frames.call(2)
+			if is_instance_valid(ui._card_dim):
+				ui._card_dim.queue_free()
+			if ks.picks.size() != c + 1 or int(ks.picks[c]) != way or (ks.ph == "open" and ks.ch == c):
+				bad.append("way %d: the answer to chapter %d is not taken" % [way, c + 1])
+				break
+			var line := g.story.text(g.story.log[-1])
+			if str(g.story.log[-1][1]) != "kisah" or not line.contains(label) or line.contains("…"):
+				bad.append("way %d: chapter %d is not in the chronicle: %s" % [way, c + 1, line])
+			# what was chosen is seen happening: now, or in the next free hours; always before the next chapter comes
+			f._direct()
+			var after: Array = on_stage.call()
+			if ks.owe >= 0:
+				at_hour.call(0.53)
+				after = on_stage.call()
+			if ks.owe >= 0:
+				after = see.call()
+			if ks.owe >= 0 or after.is_empty() or ks.played != played0 + 1 or (c < Kisah.N - 1 and (ks.ch != c + 1 or ks.ph == "open")):
+				bad.append("way %d: what was chosen in chapter %d is not seen before the next (owed %d, on stage %s, answers played %d, now chapter %d %s)" % [way, c + 1, ks.owe, after, ks.played - played0, ks.ch + 1, ks.ph])
+			print("KISAH way %d, chapter %d on day %d: %s | on stage first %s, then %s | answers played %d | boat %s" % [way, c + 1, g.day, line, seen, after, ks.played, ks.boat_key()])
+			if c == 1 and way == 0:   # the elder dies between two chapters: the next one is told with whoever follows
+				var u := ks.unit("e")
+				if u != null:
+					killed = a.name_of(u)
+					hy.life(u)
+					hy.die(u, "age")
+					ks._t = 0.0
+					ks.tick(1.0)
+					if ks.unit("e") == null or ks.passes.size() != 1 or str(g.story.log[-1][1]) != "kisah_pass" or not g.story.text(g.story.log[-1]).contains(killed):
+						bad.append("the elder dies and nobody takes the part: %s" % [ks.cast.get("e")])
+					print("KISAH %s dies after chapter %d: %s" % [killed, c + 1, g.story.text(g.story.log[-1])])
+			if c == 1 and way == 1:   # the child comes of age: the same person stays in the story
+				var u := ks.unit("k")
+				if u != null and u.age == 0 and g.pop < g.pop_cap and g.homeless <= 0:
+					var pid := u.pid
+					hy.life(u)["born"] = g.day - Hayat.GROWN_AT * Hayat.YEAR_DAYS
+					hy._ages()
+					ks._t = 0.0
+					ks.tick(1.0)
+					var v := ks.unit("k")
+					print("KISAH the child at sixteen: %s, grown %s" % [a.name_of(v) if v != null else "gone", ks.grown])
+					if v == null or v.pid != pid or v.age == 0 or not ks.grown or not ks.passes.is_empty():
+						bad.append("the child grows up and is no longer in the story")
+			if c == 2 and way == 0:   # the save is written and read back between two chapters
+				var d: Variant = JSON.parse_string(g.save_text())
+				var before := JSON.stringify(ks.save())
+				var p0 := ks.page(0)
+				ks.clear()
+				if typeof(d) != TYPE_DICTIONARY or typeof((d as Dictionary).get("kisah")) != TYPE_DICTIONARY:
+					bad.append("the story is not in the save")
+				else:
+					ks.load_from(d["kisah"])
+					ks.plan()
+					ks._boat_refresh()
+					if JSON.stringify(ks.save()) != before or ks.page(0) != p0 or ks._boat == null:
+						bad.append("the story does not come back from the save as it was: %s" % JSON.stringify(ks.save()))
+		# the end: the evening has been, the boat is in the water, the last page tells the choices, the book keeps it
+		ui.kui.layout()
+		var last := ks.last_page()
+		var endline := g.story.text(g.story.log[-1]) if not g.story.log.is_empty() else ""
+		print("KISAH way %d ends on day %d (%d days, %d lines in the chronicle, camera %d): %s" % [way, ks.end_day, g.day - day0, g.story.log.size() - lines0, went0, endline])
+		print("KISAH last page: %s" % last.replace("\n", " "))
+		if ks.ph != "end" or ks.picks.size() != Kisah.N or ks.end_day != g.day or not ks.boat_key().begins_with("afloat" if ks._afloat() else "named") or str(g.story.log[-1][1]) != ("kisah_end" if ks._afloat() else "kisah_end_dry"):
+			bad.append("way %d: the story does not end (%s, %d answers, boat %s)" % [way, ks.ph, ks.picks.size(), ks.boat_key()])
+		if last.contains("{") or not last.contains(ks.boat_name()) or not endline.contains(ks.boat_name()) or ks.boat_name() != Kisah.tx(Kisah.BOAT[way]):
+			bad.append("way %d: the last page does not tell the choices" % way)
+		if killed != "" and not last.contains(killed):
+			bad.append("way %d: the last page forgets %s" % [way, killed])
+		if not ui.kui.chip.visible:
+			bad.append("way %d: the last page is not offered" % way)
+		ui._press(ui.kui.chip)
+		await frames.call(2)
+		if is_instance_valid(ui._card_dim):
+			ui._card_dim.queue_free()
+		ui.kui.layout()
+		if ui.kui.chip.visible or not ks.read:
+			bad.append("way %d: the chip stays after the last page was read" % way)
+		ui.book.open("log")
+		await frames.call(2)
+		for c in Kisah.N:
+			ui.kui.reread(c)
+			if is_instance_valid(ui._card_dim):
+				ui._card_dim.queue_free()
+		ui.close_sheet()
+		# and then it is over: nothing more comes, and it is not told twice
+		var n := heard.size()
+		for k in 3:
+			dawn.call()
+			at_hour.call(0.32)
+		if ks.played - answers0 != Kisah.N:
+			bad.append("way %d: %d of the six answers were seen happening" % [way, ks.played - answers0])
+		if ks.ph != "end" or heard.size() != n or not on_stage.call().is_empty() or ks.picks.size() != Kisah.N:
+			bad.append("way %d: the story goes on after its end" % way)
+		if heard.size() != Kisah.N:
+			bad.append("way %d: %d chapters were pointed out, not %d" % [way, heard.size(), Kisah.N])
+		# the whole of it comes back from the save
+		var d: Variant = JSON.parse_string(g.save_text())
+		ks.clear()
+		ks.load_from(d["kisah"] if typeof(d) == TYPE_DICTIONARY and typeof((d as Dictionary).get("kisah")) == TYPE_DICTIONARY else {})
+		if ks.ph != "end" or ks.last_page() != last:
+			bad.append("way %d: the story told is not kept by the save" % way)
+	# 3. not in a short run
+	ks.clear()
+	g.run = Cabaran.new()
+	g.day += 3
+	ks.plan()
+	ks.tick(2.0)
+	ui.kui.layout()
+	if ks.ph != "wait" or ks.ch != 0 or ks.boat_key() != "" or ui.kui.chip.visible:
+		bad.append("the story begins in a short run")
+	g.run = null
+	Prefs.auto_cam = was_cam
+	L.lang = was_lang
+	for b: String in bad:
+		print("bad: ", b)
+	print("KISAH all well" if bad.is_empty() else "KISAH %d things wrong" % bad.size())
+
 ## Role play (--check=deeds): every building has something to do and it can be done; new buildings get deeds without being told; talk,
 ## presents, errands and the saving of all that. Best with --demo=city.
 static func check_deeds(m: Node) -> void:
