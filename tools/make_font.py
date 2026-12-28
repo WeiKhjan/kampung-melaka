@@ -23,6 +23,7 @@ names = {(n.nameID, n.platformID, n.platEncID, n.langID): n.toUnicode() for n in
 used = set()
 for p in glob.glob(os.path.join(root, "game/scripts/*.gd")):
     used.update(ord(c) for c in open(p, encoding="utf8").read() if ord(c) > 31)
+used.update(ord(c) for c in open(os.path.join(root, "game/assets/fonts/OFL.txt"), encoding="utf8").read() if ord(c) > 31)   # (its licence can be read in the game)
 src = TTFont(sys.argv[1])
 have = set(src.getBestCmap().keys())
 lost = sorted(c for c in used if c not in have)

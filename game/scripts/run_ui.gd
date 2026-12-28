@@ -155,7 +155,7 @@ func show_picker(back: Callable) -> void:
 	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
-		pad.add_theme_constant_override("margin_" + side, 16)
+		pad.add_theme_constant_override("margin_" + side, 16 + int({"left": ui._side.x, "right": ui._side.y}.get(side, 0.0)))
 	var ins := ui._insets(vs)
 	var room := vs.y - ins.x - ins.y   # what a camera hole and the phone's own bar below leave: the buttons stay above it
 	pad.add_theme_constant_override("margin_top", int(ins.x) + 16)

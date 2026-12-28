@@ -662,7 +662,7 @@ func note(text: String) -> void:
 	p.add_child(l)
 	ui.root.add_child(p)
 	p.reset_size()
-	p.position = Vector2(ui._vp.x - p.size.x - 8.0, ui.watch_box.position.y + ui.watch_box.size.y + 6.0)
+	p.position = Vector2(ui._vp.x - p.size.x - 8.0 - ui._side.y, ui.watch_box.position.y + ui.watch_box.size.y + 6.0)
 	_note = p
 	var tw := p.create_tween()
 	tw.tween_interval(3.5)
@@ -689,7 +689,7 @@ func photo() -> void:
 	cv.add_child(ui.lbl("%s · %s" % [L.t("day", [g.day]), L.t("era%d" % g.istana_lvl())], 14, UI.TEAK))
 	ui.root.add_child(cap)
 	cap.reset_size()
-	cap.position = Vector2(12.0, ui._vp.y - cap.size.y - 12.0 - ui._inset_b)
+	cap.position = Vector2(12.0 + ui._side.x, ui._vp.y - cap.size.y - 12.0 - ui._inset_b)
 	var tree := ui.get_tree()
 	await tree.process_frame
 	await RenderingServer.frame_post_draw

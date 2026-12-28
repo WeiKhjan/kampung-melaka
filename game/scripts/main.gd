@@ -47,6 +47,7 @@ func arg(name_: String, def := "") -> String:
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	Prefs.load_all()
+	Desk.start()
 	_measure_speed = DisplayServer.get_name() != "headless" and arg("shot") == "" and arg("bench") == ""
 	Diag.note("start, %s, window %s" % [RenderingServer.get_video_adapter_name(), get_window().size])
 	if arg("lang") != "":
@@ -485,6 +486,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "guide":
 			await ReviewGuide.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "shops":
+			await ReviewShops.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "help":
@@ -1020,6 +1025,9 @@ func _step_back() -> bool:
 	return (ui != null and ui.step_back()) or (walk != null and walk.back())
 
 func _unhandled_key_input(ev: InputEvent) -> void:
+	if Desk.key(ev):
+		get_viewport().set_input_as_handled()
+		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode == KEY_ESCAPE and game != null and not Loading.busy:
 		if _step_back():
 			get_viewport().set_input_as_handled()
