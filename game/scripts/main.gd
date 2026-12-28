@@ -370,6 +370,10 @@ func _ready() -> void:
 			await Review.check_fate(self)
 			get_tree().quit()
 			return
+		if arg("check") == "kisah":
+			await Review.check_kisah(self)
+			get_tree().quit()
+			return
 		if arg("check") == "sail":
 			await Review.check_sail(self)
 			get_tree().quit()
