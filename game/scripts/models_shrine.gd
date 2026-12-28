@@ -27,9 +27,9 @@ const FRONT := Vector3(0, 0, 1)
 const YARDS := {"sisi_melayu": "melayu", "sisi_cina": "cina", "sisi_india": "india", "sisi_kadazan": "kadazan", "sisi_iban": "iban"}
 
 ## Room for such a piece on the two by two tiles of a house, for each of its three shapes (Models.mesh("rumah", level, shape)).
-const YARD_AT: Array[Vector2] = [Vector2(0.67, 1.75), Vector2(1.0, 1.78), Vector2(0.67, 1.75)]
+const YARD_AT: Array[Vector2] = [Vector2(0.67, 1.75), Vector2(1.0, 1.75), Vector2(0.67, 1.75)]
 ## ... and on the four by two of a longhouse.
-const YARD_LONG := Vector2(0.8, 1.78)
+const YARD_LONG := Vector2(0.8, 1.75)
 
 static func build(b: MB, id: String) -> void:
 	b.at(0.5, 0, 0.5)

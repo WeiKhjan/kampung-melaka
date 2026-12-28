@@ -3246,6 +3246,16 @@ func can_open(i: int, j: int) -> bool:
 	var key := j * N + i
 	return tiles[key] == JUNGLE and _fellable.has(key) and not _ore.has(key)
 
+## Does something tall stand on this tile of jungle, as the player sees it? Not where the woodcutters have been, nor
+## where only undergrowth is (at the forest's edge), nor where the tree has made way for a house beside it.
+func standing(i: int, j: int) -> bool:
+	if not is_tree(i, j):
+		return false
+	for e: Array in tile_plants(j * N + i):
+		if str(_names.get(e[0], "")) in SCREENS:
+			return true
+	return false
+
 ## Turns a tile of jungle (standing or felled) into open meadow for good. False if it cannot be.
 func open_land(i: int, j: int, show := true) -> bool:
 	if not can_open(i, j):
@@ -3447,6 +3457,10 @@ func show_marks(list: Array) -> void:
 func show_hover(t: Vector2i, col := Color.WHITE) -> bool:
 	var list: Array = [t] if t.x >= 0 else []
 	return _pick_out("hover", list, Color(col, 0.24), Color(col, 1.0), 2, 6).is_empty() and t.x >= 0
+
+## The trees that stand in the way of what is being placed, picked out in `col` (an empty list: none).
+func show_in_way(list: Array, col := Color.WHITE) -> void:
+	_pick_out("hover", list, Color(col, 0.24), Color(col, 1.0), 2, 6)
 
 ## The tile whose tree is under a ray from the camera (o: a point of it, d: its direction, downwards), among the
 ## tiles for which `ok` is true; Vector2i(-1, -1) if the ray reaches the ground without meeting one.

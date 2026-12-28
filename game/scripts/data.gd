@@ -389,9 +389,10 @@ const HERO_MAX := 20
 
 # id, kind of check, argument(s), reward
 const QUESTS := [
+	["q_balak", "build", "balak", 1, {"padi": 30, "emas": 10}],   # wood first, then room: the first guide (Tutor) leads through these in this order
+	["q_buka", "stat", "opened", 1, {"kayu": 20}],
 	["q_sawah", "build", "sawah", 1, {"kayu": 30}],
 	["q_rumah", "build", "rumah", 2, {"padi": 30}],
-	["q_balak", "build", "balak", 1, {"padi": 30, "emas": 10}],
 	["q_pop", "pop", "", 8, {"kayu": 40, "emas": 10}],
 	["q_perigi", "build", "perigi", 1, {"kayu": 30, "emas": 10}],   # tavern
 	["q_pemburu", "build", "pemburu", 1, {"emas": 15}],

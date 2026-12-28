@@ -849,7 +849,10 @@ func rebuild() -> void:
 			main.walk.as_me())
 	_me_key = ""
 	kui = KisahUI.new(self)
+	var guide_was := tutor
 	tutor = Tutor.new(self, tutor != null and tutor.on)
+	if guide_was != null:
+		tutor._offer_t = guide_was._offer_t   # (an offer still up is up again after a turn of the screen)
 	news = UpdateNote.new(self)
 
 	_vp = Vector2.ZERO
@@ -1147,6 +1150,8 @@ func _draw_fade(on: Control, at: Vector2, size: Vector2, all: float, y: float) -
 ## A finger comes down on the sheet: whatever it lands on lets the drag through to the list it lies in, so that a
 ## swipe may begin on a tile, a card or a text (Godot then takes the press back). Bars to drag keep it for themselves.
 func _input(ev: InputEvent) -> void:
+	if tutor != null:
+		tutor.saw(ev)
 	if not ev is InputEventMouseButton or sheet == null or not is_instance_valid(sheet):
 		return
 	var on_card := card_open()   # (a card slides in the same way)
@@ -1844,6 +1849,7 @@ func _tabs() -> ScrollContainer:
 			build_cat = cat
 			open_build(), 0 if cat == build_cat else 1, L.t("cat_" + cat) if L.T.has("cat_" + cat) else cat.capitalize(), 24)
 		b.mouse_filter = Control.MOUSE_FILTER_PASS   # so the row can be dragged when there are many
+		b.set_meta("cat", cat)   # (the first guide points at one of them)
 		if cat == "food":
 			food_tab = b
 		tabs.add_child(b)
@@ -2398,6 +2404,12 @@ func open_info(b: Game.Bld) -> void:
 	hv.add_child(nm)
 	if maxl > 1:
 		hv.add_child(_stars(b.lvl, maxl))
+	var fp := Negeri.patch(str(Terrain.site().get("id", "")), 14.0) if HallFlag.of(b) != null else null
+	if fp != null:   # the hall that flies the state's flag says which state it is
+		var fr := hbox(6)
+		fr.add_child(fp)
+		fr.add_child(lbl(Negeri.label(str(Terrain.site()["id"])), 14, TEAK))
+		hv.add_child(fr)
 	if culture_of(b.id) != "" or not D.is_decor(b.id) or L.T.has("d_" + b.id):
 		var ib := ibtn("info", func() -> void: open_culture(b), 1)
 		ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -3436,6 +3448,9 @@ func open_settings() -> void:
 			Prefs.save_all()
 			open_settings()))
 		grid.add_child(_tile("star", L.t("board"), "%d" % Game.score_of(g.score_parts()), 2, open_board))
+		grid.add_child(_tile("quest", L.t("tut_offer"), "", 1, func() -> void:   # the first guide, once more
+			close_sheet()
+			tutor.again()))
 		if main.get("cloud") != null and main.cloud.available():
 			grid.add_child(_tile("save", L.t("cloud"), Cloud.pretty(main.cloud.code) if main.cloud.code != "" else L.t("cloud_none"), 2 if main.cloud.code != "" else 1, open_cloud))
 		var won := 0
@@ -4594,6 +4609,8 @@ func _update_ghost() -> void:
 		# the tool points at trees: theirs is the line that shows where it is (the square only where nothing grows)
 		var col := Color(1.0, 0.3, 0.25) if why != "" else (Color(1.0, 0.9, 0.6) if g.marked.has(Vector2i(i, j)) else Color(0.75, 1.0, 0.8))
 		ghost_tile.visible = not g.terrain.show_hover(Vector2i(i, j), col)
+	else:   # the trees that must go first are picked out, so that it is seen what is in the way
+		g.terrain.show_in_way(g.in_way(id, i, j, placing["turn"]) if why == "need_clear" else [], Color(1.0, 0.3, 0.25))
 	place_lbl.text = L.t("b_" + id)
 	place_hint.text = L.t(hint) if why == "" else L.t(why)
 	place_hint.add_theme_color_override("font_color", INK if why == "" else RED)

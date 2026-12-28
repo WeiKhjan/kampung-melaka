@@ -185,6 +185,8 @@ func _ready() -> void:
 		for k in (int(placed.get_slice("@", 1)) - 1 if placed.contains("@") else 0):
 			game._raise(b)
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
+	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
+		ReviewHall.pose(self, arg("hall"))
 	if arg("zoom") != "":
 		rig.zoom = float(arg("zoom"))
 	if arg("at") == "foe" and game.agents.foe_at() != Vector3.INF:   # review: the camera on a raid's landing place
@@ -453,6 +455,10 @@ func _ready() -> void:
 			await Review.check_flags(self)
 			get_tree().quit()
 			return
+		if arg("check") == "hallflag":
+			await ReviewHall.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "waves":
 			await Review.check_waves(self)
 			get_tree().quit()
@@ -475,6 +481,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "year":
 			await ReviewYear.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "guide":
+			await ReviewGuide.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "help":
@@ -715,6 +725,7 @@ func found(n: int) -> bool:
 	game.reset_game()
 	ui.notes.clear()   # (what the last kampung still had to say)
 	start_play()
+	ui.tutor.begin()   # the first guide, or the offer of it
 	if paced:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		get_viewport().disable_3d = false
