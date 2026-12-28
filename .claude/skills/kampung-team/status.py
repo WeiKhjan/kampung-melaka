@@ -67,6 +67,10 @@ if dg:
                 if b: r["mins"]=round((T(b["updated_at"])-T(b["run_started_at"])).total_seconds()/60)
                 if d and pos.get(real[-1]["head_sha"],0)<i: r["liveAt"]=d["updated_at"]
             r["live"]=git("merge-base","--is-ancestor",sha,dg["head_sha"]).returncode==0
+    for r in rows:   # merged inside another pull request, so without a build of its own: it shares main's
+        if r["state"]=="merged" and r["build"]=="none" and not r["live"] and runs:
+            sha=next(p["merge_commit_sha"] for p in prs if p["number"]==r["n"])
+            if git("diff","--name-only",dg["head_sha"],sha,"--","game",".github/workflows/build.yml").stdout: r["build"]=res(runs[0]); r["buildUrl"]=runs[0]["html_url"]
 good=next((r for r in runs if r["conclusion"]=="success"),None)
 if good:
     d=git("diff","--name-only",good["head_sha"],"origin/main","--","game","tools/test_sound.gd","tools/test_cabaran.gd","tools/test_saves.gd",".github/workflows/build.yml")
