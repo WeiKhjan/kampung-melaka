@@ -785,7 +785,8 @@ func _guest(at: Vector2, kid: bool, of := "") -> Guest:
 	u.role = "visitor"
 	u.comm = comm
 	u.fem = fem or comm == "melayu"
-	u.variant = _serial % 3
+	# On bathing routes leave the wide hats and loaded baskets at home.
+	u.variant = _serial % (3 if kid or not _leisure.is_empty() else VillageDress.count(kind))
 	u.at = randf() * 10.0
 	u.director = self
 	u.pos = at

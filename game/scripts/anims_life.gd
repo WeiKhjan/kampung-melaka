@@ -24,6 +24,7 @@ static func install() -> void:
 	Anim.register("lift_up", {"fn": _lift, "len": 1.0, "loop": false, "items": {"both": "@load"}, "face": "focus"})
 	Anim.register("set_down", {"fn": _set_down, "len": 1.0, "loop": false, "items": {"both": "@load"}, "face": "focus"})
 	Anim.register("carry_log", {"fn": _carry_log, "len": 0.68, "stride": 0.22, "rate_max": 3.0, "pace": 0.5, "items": {"shoulder": "log_shoulder"}})
+	Anim.register("carry_pair", {"fn": _carry_pair, "len": 0.68, "stride": 0.22, "rate_max": 3.0, "pace": 0.5, "face": "focus"})
 	Anim.register("rain_walk", {"fn": _rain_walk, "len": 0.6, "stride": 0.24, "rate_max": 3.1, "pace": 0.7, "items": {"r": "leaf_shade"}, "face": "focus"})
 	Anim.register("shelter", {"fn": _shelter, "len": 8.0, "face": "calm"})
 	Anim.register("lamp_up", {"fn": _lamp_up, "len": 3.2, "items": {"r": "hand_lamp"}, "face": "calm"})
@@ -178,6 +179,18 @@ static func _carry_log(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float)
 	Anim.arm(p, L, -cos(a) * 0.6, 0.26, 0.1, 0.4)
 	p[J.CHEST].z += 0.07
 	p[J.HEAD] += Vector3(0.03, 0.06, -0.14)
+
+## The pair turn towards the shared pole and pass it between shoulders.
+## Both hands take the weight halfway through the turn.
+static func _carry_pair(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
+	_carry_log(p, r, t, k)
+	var side := r.cue.x   # -1 on the left shoulder, +1 on the right
+	p[J.CHEST].z -= 0.07 * (1.0 - side)
+	p[J.HEAD].z += 0.14 * (1.0 - side)
+	Anim.arm(p, R, cos(r.ph * TAU) * 0.6, 0.26, 0.1, 0.4)
+	p[J.IK_R] = Vector3.ZERO
+	Anim.reach(p, R, Vector3(-0.115, 0.335, 0.125), smoothstep(-0.78, 0.0, side), CHEST, 0.2)
+	Anim.reach(p, L, Vector3(0.115, 0.335, 0.125), 1.0 - smoothstep(0.0, 0.78, side), CHEST, 0.2)
 
 ## Hurrying through the rain with a leaf or an umbrella held over the head.
 static func _rain_walk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:

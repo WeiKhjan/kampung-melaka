@@ -654,7 +654,8 @@ func about(u: Agents.Unit) -> Array:
 	return out
 
 static func face_key(u: Agents.Unit) -> String:
-	return "who:%s:%d:%d" % [u.kind, u.variant, u.age]
+	# Age and work clothes can have fewer variations than the saved adult look.
+	return "who:%s:%d:%d" % [u.kind, posmod(u.variant, VillageDress.count(u.kind, u.age)), u.age]
 
 # ---------- nothing in the way ----------
 

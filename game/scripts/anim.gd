@@ -218,6 +218,7 @@ class Rig extends RefCounted:
 	var way := 0           # greeting: 0 nod, 1 salam, 2 fist in palm, 3 palms together
 	var sit := -1          # seat given by Chars.set_seat (CROSSED .. LEGS_OUT), -1 = on its feet
 	var cue := Vector3.ZERO   # for animations led from outside (Chars.set_cue): "angle" reads a bite, the pull, the catch held up
+	var bowl := false      # holds a rice bowl and chopsticks at mealtimes
 	var armed := false     # own item stays sheathed except for fighting
 	var seed := 0          # 0 = no personal variation (review sheets)
 	var tempo := 1.0

@@ -986,7 +986,8 @@ static func _arm(a: MB, s: float, cs: Dictionary, kind: String, top: Color, skin
 	var hand := Vector3(s * HAND.x, HAND.y, HAND.z)
 	if cs["cut"] == "vest":   # bare arm with an armlet
 		_limb(a, [Vector3(0, 0.024, 0), Vector3(0, 0.008, 0), Vector3(s * 0.012, -0.032, 0), Vector3(s * 0.018, -0.053, 0), elbow, Vector3(s * 0.0235, -0.084, 0.0075), wrist, hand], [0.0006, 0.031, 0.033, 0.0295, 0.0275, 0.0262, 0.024, 0.02], skin, MB.COL, 6)
-		a.torus(0.031, 0.006, s * 0.013, -0.036, 0, GOLD, MB.GOLD, 8, 4, Vector3(0, 0, s * 0.28))
+		if kind != "cina":
+			a.torus(0.031, 0.006, s * 0.013, -0.036, 0, GOLD, MB.GOLD, 8, 4, Vector3(0, 0, s * 0.28))
 	else:
 		var wide := 0.0
 		var end := wrist
@@ -1044,7 +1045,7 @@ static func _leg(l: MB, cs: Dictionary, kind: String, bot: Color, skin: Color) -
 			_ball(l, 0.0135, 0, -0.108, 0.043, GOLD, MB.GOLD, Vector3(1, 0.7, 1), 5, 3)
 		"nakhoda":
 			_limb(l, [Vector3(0, -0.12, 0.05), Vector3(0, -0.113, 0.068), Vector3(0, -0.094, 0.07)], [0.014, 0.009, 0.002], foot, MB.COL, 4)
-		"pendekar", "awang", "lanun", "petani", "petani_f":
+		"pendekar", "awang", "lanun", "petani", "petani_f", "cina":
 			pass   # barefoot
 		"portugis", "belanda", "inggeris":   # black leather shoes
 			_ball(l, 0.036, 0, -0.118, 0.018, Color(0.15, 0.13, 0.13), MB.COL, Vector3(0.86, 0.5, 1.32), 8, 4)
@@ -1147,7 +1148,7 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 	var cs: Dictionary = COSTUMES[kind]
 	var tops: Array = cs["top"]
 	var bots: Array = cs["bottom"]
-	variant = posmod(variant, 3 if tops.size() > 1 else 1)
+	variant = posmod(variant, VillageDress.count(kind, age))
 	var key := "%s:%d:%d" % [kind, variant, age]
 	if _cache.has(key):
 		return _cache[key]
@@ -1160,11 +1161,26 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 		skin = TONES[kind][variant % (TONES[kind] as Array).size()]
 	elif kind in ["nyonya", "ming", "baba"]:
 		skin = SKIN[2].lerp(SKIN[0], 0.15 * variant)
+	var style := ""
+	if variant >= 3:
+		var row: Array = VillageDress.LOOKS[kind][variant - 3]
+		top = MB.C(row[0])
+		bot = MB.C(row[1])
+		cloth = MB.C(row[2])
+		style = row[3]
+		if VillageDress.porter(style):
+			cs = cs.duplicate()
+			cs["cut"] = "vest"
+			cs["sleeve"] = "bare"
+			cs["rolled"] = true
+		elif kind == "india":
+			cs = cs.duplicate()
+			cs["sleeve"] = "long" if style == "dyer" else "short"
 	var folk: bool = cs.has("folk")
 	var cut: String = cs["cut"]
 	var girl: bool = cs.get("lips", false)
 	var bk := kind      # whose accessories the body and limbs wear
-	var bv := variant
+	var bv := 1 if kind == "iban" and not style.is_empty() else variant
 	_hc = HAIR
 	if kind in ["belanda", "inggeris"]:
 		_hc = [Color(0.62, 0.44, 0.22), Color(0.4, 0.26, 0.16), Color(0.72, 0.56, 0.3)][variant % 3]
@@ -1194,6 +1210,8 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 		_folk_body(b, cs, kind, bv, top, bot, cloth, skin)
 	else:
 		_body(b, cs, bk, variant, top, bot, cloth, skin)
+	if not style.is_empty():
+		VillageDress.gear(b, style, top, cloth)
 	w.add(b, ON_BODY)
 	var h := MB.new()
 	var hl := _head_loft()
@@ -1203,6 +1221,8 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 		_folk_face(h, hl, cs, kind if age > 0 or kind == "india_f" else "", variant)
 	if age == 0:
 		_child_hair(h, hl, kind, variant, girl, cloth, skin)
+	elif not style.is_empty():
+		VillageDress.head(h, hl, style, top, cloth, skin, girl)
 	elif folk:
 		_folk_hat(h, hl, cs, kind, variant, top, cloth, skin)
 	else:
@@ -1223,7 +1243,9 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 			_arm(a, s, cs, kind if bk != "kid" else ("petani" if not girl else ""), top, skin)
 		w.add(a, ON_ARM, Vector3(s * Anim.P_SHOULDER.x, Anim.P_SHOULDER.y, 0), side)
 		var l := MB.new()
-		if folk:
+		if VillageDress.porter(style):
+			_leg(l, cs, kind, bot, skin)
+		elif folk:
 			_folk_leg(l, cs, kind, bot, skin)
 		else:
 			_leg(l, cs, kind if bk != "kid" else "petani", bot, skin)
@@ -1448,6 +1470,13 @@ static func _folk_body(b: MB, cs: Dictionary, kind: String, variant: int, top: C
 			for s: float in [-1.0, 1.0]:   # ash lines on the chest
 				t.line(b, t.uy(0.262, FRONT), FRONT + s * 0.95, [Vector2(-0.014, 0), Vector2(0, 0), Vector2(0.014, 0)], 0.005, JASMINE, 0.004, 0.8)
 		"cina":
+			if cs.cut == "vest":
+				# The quay crew wear a gathered trouser waist and a knotted cotton sash.
+				_belt(b, t, 0.135, 0.169, cloth, 0.013, MB.CLOTH)
+				_belt(b, t, 0.16, 0.166, cloth.lightened(0.38), 0.015)
+				_ball(b, 0.018, 0.056, 0.154, 0.078, cloth)
+				_tail(b, Anim.B.SOFT_F, [Vector3(0.056, 0.155, 0.081), Vector3(0.065, 0.127, 0.089), Vector3(0.058, 0.087, 0.092)], [0.009, 0.016, 0.01], cloth, MB.CLOTH, 5)
+				return
 			# cross-collared jacket over trousers, cloth sash
 			t.shell(b, 0.0, TAU, 0.0, t.uy(0.175), 0.016, 12, 1, top, MB.COL, 0.008)
 			_belt(b, t, 0.134, 0.146, top.darkened(0.3), 0.0255)
@@ -1863,7 +1892,7 @@ static func _folk_arm(a: MB, s: float, cs: Dictionary, kind: String, variant: in
 	var hand := Vector3(s * HAND.x, HAND.y, HAND.z)
 	match _per(cs, "sleeve", variant, "long"):
 		"bare":
-			_arm(a, s, {"cut": "vest"}, "", top, skin)
+			_arm(a, s, {"cut": "vest"}, kind, top, skin)
 		"short":
 			_arm(a, s, {"cut": "baju"}, "petani", top, skin)
 		"wide":
@@ -2130,6 +2159,11 @@ static func make(kind: String, variant := 0, age := 1) -> Node3D:
 		rg.rest = _per(cs, "rest", v3, "")
 		rg.armed = cs.get("armed", false)
 		rg.own = _per(cs, "item", v3, "")
+		if age == 1 and posmod(variant, VillageDress.count(kind)) >= 3:
+			# The new outfits keep hands free for their work and meal animations.
+			rg.own = ""
+			rg.rest = "idle"
+			rg.bowl = kind in ["cina", "cina_f"]
 		if age == 2 and not rg.female and (rg.folk == "worker" or rg.own == "hoe") and rg.own != "sumpit":
 			rg.own = "cane"   # old men lean on a stick
 			rg.rest = "cane"
@@ -2186,6 +2220,12 @@ static func make(kind: String, variant := 0, age := 1) -> Node3D:
 ## What "@own", "@weapon", "@tool" and "@load" mean for a person.
 static func item_for(r: Anim.Rig, what: String) -> String:
 	match what:
+		"@plate":
+			return "" if r.bowl else "leaf_rice"
+		"@bowl":
+			return "rice_bowl" if r.bowl else ""
+		"@sticks":
+			return "rice_sticks" if r.bowl else ""
 		"@own":
 			return "" if r.armed else r.own
 		"@weapon":   # the Iban draws the parang from his hip
