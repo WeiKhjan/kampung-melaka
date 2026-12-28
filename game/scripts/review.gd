@@ -5018,7 +5018,8 @@ static func check_deeds(m: Node) -> void:
 					t0 += await _frame(m)
 					if w.act == "deed" and not u.walking:
 						anim = u.anim
-						w.act_t = maxf(w.act_t, float(d.get("secs", 8.0)) - 0.4)
+						if anim == d["anim"]:   # it has begun: no need to watch all of it
+							w.act_t = maxf(w.act_t, float(d.get("secs", 8.0)) - 0.4)
 				tried += 1
 				done += 1
 				var short: bool = d.get("do", "") == "serve" and int(bo.places.get(b.id, 0)) == was
