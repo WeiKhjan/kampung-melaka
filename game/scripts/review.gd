@@ -6295,12 +6295,15 @@ static func check_fell(m: Node) -> void:
 		bad.append("no woodcutter came to a tree in %d s" % int(t0))
 	else:
 		var ct := cutter.tree
-		for c in a.folk:   # nobody else at this tree: this one's last load brings it down
-			if c != cutter and c.tree == ct and (c.state == "chop" or c.state == "to_tree"):
-				c.state = "idle"
-				c.timer = 30.0
-		g.tree_hp[ct] = 1
+		# (a tile holds D.TREE_CHOPS loads; workmates at the same trunk take theirs first: whoever takes the last one fells it)
+		var mates := 0
+		for c in a.folk:
+			if c != cutter and c.tree == ct and c.state == "chop":
+				mates += 1
+				c.timer = minf(c.timer, cutter.timer - 0.5)
+		g.tree_hp[ct] = 1 + mates
 		fe.jobs.erase(cutter.serial)
+		print("FELL a woodcutter with %d workmates at the same trunk" % mates)
 		# far from the picture, or with Saver on, the tree goes as it always did; before the camera it comes down in full
 		m.rig.target = Vector3(cutter.pos.x + 60.0, 0, cutter.pos.y)
 		var capped := not fe._fancy(cutter.pos, false, true)
@@ -6334,6 +6337,20 @@ static func check_fell(m: Node) -> void:
 		for need: int in [3, 6, 7, 8]:
 			if not parts.has(need):
 				bad.append("a woodcutter's felling leaves out part %d (%s)" % [need, str(parts)])
+		# the one who works alone at a trunk, from the first blow of the last load: the brow, the last blow, the creak, the call
+		var alone := fe._job(cutter, ct, 6.6, true, false)
+		alone.fall_at = 6.6 - Felling.LEAD
+		fe._plan(alone)
+		fe.jobs.erase(cutter.serial)
+		var whole := PackedInt32Array()
+		for e2: Array in alone.plan:
+			whole.append(int(e2[0]))
+		var blows := 0
+		for ev: Array in alone.events:
+			blows += 1 if str(ev[1]) == "bite" else 0
+		print("FELL a woodcutter alone on the last load of %.1f s: parts %s, %d blows" % [alone.span, str(whole), blows])
+		if blows < 3 or not whole.has(6) or not whole.has(7) or whole[-1] != 8:
+			bad.append("a woodcutter's last load has no time for the blows, the creak and the call")
 		if not pre or not real or hits < 2:
 			bad.append("a woodcutter's tree does not come down with the detail (tips first %s, felled %s, %d blows)" % [pre, real, hits])
 		if cutter.state != "haul" or cutter.cargo != "kayu" or absf(cutter.loot - load) > 0.01 or not tr.is_cleared(ct.x, ct.y):
@@ -6373,23 +6390,43 @@ static func check_fell(m: Node) -> void:
 	# a house in the way: it falls past it; houses all round: it does not fall at all
 	var hemmed := Vector2.ONE
 	var past := Vector2.ZERO
-	if t2.x >= 0:
+	t2 = Vector2i(-1, -1)   # a tree with nothing and nobody near it
+	for j in range(4, Terrain.N - 4):
+		for i in range(4, Terrain.N - 4):
+			if t2.x >= 0 or not tr.has_trunk(i, j):
+				continue
+			var lone := true
+			for dj in range(-3, 4):
+				for di in range(-3, 4):
+					lone = lone and not g.occ.has(Vector2i(i + di, j + dj))
+			for c in a.folk:
+				lone = lone and c.pos.distance_to(Vector2(i + 0.5, j + 0.5)) > 4.0
+			if lone:
+				t2 = Vector2i(i, j)
+	if t2.x < 0:
+		bad.append("no tree stands alone, to try a house in its way")
+	else:
 		var c2: Vector2 = tr.trunk(t2.x, t2.y)[0]
-		var put: Array[Vector2i] = [Vector2i(floori(c2.x), floori(c2.y + 1.2))]
-		g.occ[put[0]] = palace
+		var held := {}   # what stands there now, put back afterwards
+		var ahead := t2 + Vector2i(0, 2)   # two tiles on, straight where it would fall
+		held[ahead] = g.occ.get(ahead)
+		g.occ[ahead] = palace
 		past = fe.fall_dir(c2, c2 - Vector2(0, 0.42), 2.2, null)
 		for dj in range(-3, 4):
 			for di in range(-3, 4):
 				var q := t2 + Vector2i(di, dj)
-				if q != t2 and not g.occ.has(q):
+				if q != t2 and q != ahead:
+					held[q] = g.occ.get(q)
 					g.occ[q] = palace
-					put.append(q)
 		hemmed = fe.fall_dir(c2, c2 - Vector2(0, 0.42), 2.2, null)
-		for q in put:
-			g.occ.erase(q)
+		for q: Vector2i in held:
+			if held[q] == null:
+				g.occ.erase(q)
+			else:
+				g.occ[q] = held[q]
 		if past == Vector2.ZERO or past.dot(Vector2(0, 1)) > 0.97 or hemmed != Vector2.ZERO:
 			bad.append("a house in the way does not turn the tree aside (%s), or houses all round do not keep it from falling (%s)" % [str(past), str(hemmed)])
-	print("FELL which way: %d fellings tried (%d trees beside buildings), %d with no room to fall (they sink where they stand)" % [tried, by_house, sunk])
+	print("FELL which way: %d fellings tried (%d trees beside buildings), %d with no room to fall; a house straight ahead: it falls to %s; houses all round: %s" % [tried, by_house, sunk, str(past.snappedf(0.01)), "it sinks where it stands" if hemmed == Vector2.ZERO else str(hemmed)])
 	if tried < 40:
 		bad.append("too few trees to try the fall on")
 	# ---- saved in the middle of a felling, and loaded ----

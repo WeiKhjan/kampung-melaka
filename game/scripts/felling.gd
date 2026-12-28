@@ -46,6 +46,7 @@ class Job extends RefCounted:   # somebody at a trunk, for one round
 	var left := 0.0          # woodcutters: their own timer when last seen
 	var last := false        # this round brings the tree down
 	var first := false       # nobody has cut here yet
+	var asked := false       # woodcutters: whether this load is the last has been looked into
 	var plan: Array = []     # [part of the pose, from, to, how hard]
 	var events: Array = []   # [when, what, how hard]
 	var ei := 0
@@ -105,8 +106,39 @@ func pose(u: Agents.Unit, tile: Vector2i, left: float) -> String:
 		_plan(job)
 	job.left = left
 	job.at = job.span - left
+	if not job.asked and left <= LEAD + 1.5:
+		job.asked = true
+		if job.fall_at < 0.0 and left > LEAD + 0.2 and _is_last(job):
+			_call_it(job)
 	_advance(job)
 	return "fell"
+
+## Will this load be the tile's last? (Workmates at the same trunk whose loads are counted before ours take theirs first.)
+func _is_last(job: Job) -> bool:
+	var full := D.MARK_CHOPS if g.marked.has(job.tile) else D.TREE_CHOPS
+	var hp := mini(int(g.tree_hp.get(job.tile, full)), full)
+	for v: Agents.Unit in g.agents.folk:
+		if v != job.u and v.state == "chop" and v.tree == job.tile and v.timer < job.u.timer:
+			hp -= 1
+	return hp <= 1
+
+## It turns out, late in the round, that this load brings the tree down: the rest of the round is the creak, the step back
+## and the call, and the tree tips LEAD before the load is counted.
+func _call_it(job: Job) -> void:
+	job.last = true
+	job.fall_at = job.span - LEAD
+	var now := job.at
+	var back := minf(now + 0.5, job.fall_at - 0.5)
+	job.plan = job.plan.filter(func(e: Array) -> bool: return float(e[1]) < now)
+	if not job.plan.is_empty():
+		job.plan[-1] = [job.plan[-1][0], job.plan[-1][1], now, job.plan[-1][3]]
+	job.plan.append([6, now, back, 1.0])
+	job.plan.append([7, back, job.fall_at, 1.0])
+	job.plan.append([8, job.fall_at, job.fall_at + FALL, 1.0])
+	job.events = job.events.slice(0, job.ei)
+	job.events.append([now + 0.05, "creak", 1.0])
+	job.events.append([back + 0.3, "call", 1.0])
+	job.events.append([job.fall_at, "fall", 1.0])
 
 ## The game has felled the tile (Game.chop said so): if the tree is not on its way down already, it comes down now.
 func down(tile: Vector2i, u: Agents.Unit) -> void:
@@ -310,13 +342,16 @@ func fall_dir(c: Vector2, from: Vector2, high: float, by: Agents.Unit) -> Vector
 		var d := base.rotated(turn)
 		var cost := absf(turn) * 0.6 - absf(d.x - d.y) * 0.3 + (0.5 if d.x + d.y < -0.6 else 0.0)
 		var s := 0.25
-		while s < high + 0.3:
-			var p := c + d * s
-			var b: Game.Bld = g.occ.get(Vector2i(floori(p.x), floori(p.y)))
-			if b != null and b.id != "jalan" and b.id != "sawah":
-				cost += 100.0
-				break
-			if Terrain.water_dist(p.x, p.y) < 0.0:
+		var across := Vector2(-d.y, d.x)
+		while s < high + 0.3 and cost < 100.0:
+			for off: float in [0.0, -0.35, 0.35]:   # (the crown is wide)
+				var p := c + d * s + across * off * minf(1.0, s)
+				var b: Game.Bld = g.occ.get(Vector2i(floori(p.x), floori(p.y)))
+				if b != null and b.id != "jalan" and b.id != "sawah":
+					cost += 100.0
+					break
+			var mid := c + d * s
+			if Terrain.water_dist(mid.x, mid.y) < 0.0:
 				cost += 0.4
 			s += 0.25
 		for v: Agents.Unit in g.agents.folk:
