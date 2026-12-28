@@ -402,6 +402,8 @@ var _noise := FastNoiseLite.new()
 var soft_tex: GradientTexture2D
 var _noise_tex: ImageTexture           # shared by the ground, water and waterfall shaders
 var _bridge_ends: Array[Vector2] = []
+var snags: Array[Vector3] = []   # what a boat cannot pass in the water: rocks, limestone stacks, moored boats [x, z, radius]
+var stones: Array[Vector3] = []  # ...and the stones in a stream, which only slow it
 var _decks: Array = []                 # stand: [west end, east end, z] of every bridge
 var _home := {}                        # land that can be reached from the palace without crossing a bridge
 var _edge: Array[Vector2i] = []        # forest tiles on that side with open ground beside them
@@ -2086,6 +2088,8 @@ func _river_life(put: Callable, rng: RandomNumberGenerator, collars: Array) -> v
 		if _near_bridge(x, z):
 			return
 		put.call("rock", x, z, s, WATER_Y - 0.05 if wd < -0.15 else NAN)
+		if wd < -0.15:
+			stones.append(Vector3(x, z, 0.14 * s))
 		if wd < -0.22:
 			collars.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, 1, s)), Vector3(x, WATER_Y + 0.014, z)))
 	match site_id:
@@ -2408,6 +2412,7 @@ func _landmarks_langkawi() -> void:
 		b.at(p[0], (WATER_Y - 0.03) / _ms, p[1], rng.randf() * TAU)
 		Props.karst(b, rng, p[2], p[3])
 		var w := _out(p[0], p[1])
+		snags.append(Vector3(w.x, w.y, float(p[2]) * _ms))
 		_foam_disc(w.x, w.y, Vector2(p[2], p[2]) * 3.3 * _ms, 2, WATER_Y + 0.045)
 	# the limestone range behind the bay
 	for p: Array in [[7.4, 1.8, 1.4, 5.6], [9.7, 1.5, 1.5, 6.8], [12.1, 1.7, 1.25, 5.2], [14.4, 1.4, 1.45, 6.1], [16.8, 1.7, 1.2, 4.4], [19.2, 1.4, 1.35, 5.4], [21.6, 1.6, 1.15, 4.3], [24.0, 1.4, 1.3, 5.0], [26.4, 1.7, 1.05, 3.6], [28.6, 1.4, 1.1, 3.9], [30.8, 1.7, 0.8, 2.5], [13.2, 3.3, 0.7, 2.6], [8.8, 3.5, 0.8, 3.1], [18.0, 3.2, 0.7, 2.3], [25.2, 3.3, 0.65, 2.1]]:
@@ -2448,6 +2453,7 @@ func _skerries(b: MB, rng: RandomNumberGenerator, list: Array, col: Color) -> vo
 		var x: float = p[0] * K   # (given for the land of 48 tiles, like the depth beyond the shore line)
 		var z: float = SEA_Z + (float(p[1]) - 42.0) * K if float(p[1]) > 41.0 else float(p[1]) * K
 		Props._boulder(b, x, -0.5, z, Vector3(s, 0.5 + s * 0.75, s), col, rng, 0.45, 8)
+		snags.append(Vector3(x, z, s * 0.95))
 		_foam_disc(x, z, Vector2(s, s) * 3.5, 2, WATER_Y + 0.045)
 
 func _drift_log(b: MB, x: float, z: float) -> void:
@@ -2759,6 +2765,7 @@ func _moor(x: float, z: float, heading: float) -> void:
 	boat.transform = Transform3D(Basis(Vector3.UP, heading), Vector3(x, WATER_Y - 0.03, z))
 	add_child(boat)
 	_moorings.append(boat)
+	snags.append(Vector3(x, z, 0.4))
 	_berths.append(boat.transform)
 
 ## Gentle heave and roll, with the bow lagging the crest. One clock for the anchorage.

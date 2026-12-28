@@ -474,6 +474,8 @@ static func doing(u: Agents.Unit) -> String:
 		return "do_sleep" if u.ill <= 0.0 else "do_sick"
 	if u.ill > 0.0:
 		return "do_sick"
+	if u.aboard and u.anim != "angle":
+		return "do_boat"
 	if u.walking:
 		return "do_work"
 	if u.led and u.seat != "" and u.anim != "eat":

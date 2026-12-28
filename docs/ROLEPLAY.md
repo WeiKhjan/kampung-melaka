@@ -11,6 +11,7 @@ something to do. The list behind it is **data**, not code. So a new building can
 | `game/scripts/meet.gd` | the panel |
 | `game/scripts/walk.gd` | walking there and playing it |
 | `game/scripts/hayat.gd` | the crossroads and promises in every villager's life |
+| `game/scripts/boating.gd` | the boat: getting in, poling and sailing, stepping ashore (see "Out on the water" below) |
 | `game/scripts/finds.gd` | what can be caught on a line and picked up off the ground (see "Catching and finding" below) |
 | `game/scripts/find_art.gd` | the picture of each of those kinds, and the thing that lies on the ground |
 
@@ -167,6 +168,16 @@ pond from the wait to the catch; the book and the save hold it. Worth a run with
 
 To look at it: `--ui=fishing --pick=river` (or `sea`, `pond`), `--ui=catch`, `--ui=ground --pick=shore`,
 `--ui=book_finds`, and `--ui=book_finds --pick=sheet` for every picture at once.
+
+## Out on the water
+
+A sampan lies at the bank nearest the palace. One gets in there, or at any building in `Solid.ON_WATER` (jetty, landing,
+harbour). Where it can go is asked of `Terrain.water_dist`, so a new place needs no list of its waters. What stands in the
+water must be told to it: rocks and moored boats go into `Terrain.snags` (`_skerries` and `_moor` do so), stones that only
+slow it into `Terrain.stones`. A new building on the water goes into `Solid.ON_WATER`, and the boat keeps clear of it.
+Speeds, turning and the size of water that is worth a boat are numbers at the top of `boating.gd`.
+
+`--check=sail` (with `--site=0` to `--site=10`) steers it to the far end of the water, about at random, ashore and home.
 
 ## Checking it
 

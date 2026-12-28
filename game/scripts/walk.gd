@@ -63,6 +63,7 @@ const HELP_NEAR := 1.0       # how near the door of a workplace counts as being 
 const HELP := 1.0            # how much of a worker somebody lending a hand is
 const HELP_THANKS := 12.0    # seconds of work between the little signs that it counts
 var _way := Vector2.ZERO
+var boat: Boating            # the sampan, and being out on the water in it
 var meet: Meet               # the panel of a talk, or of what there is to do at a building
 var _deed := {}              # what is being done (Deeds) ...
 var _deed_b: Game.Bld        # ...and where
@@ -118,6 +119,7 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	root.add_child(acts)
 	card.visible = false
 	meet = Meet.new(self)
+	boat = Boating.new(self)
 	err_box = PanelContainer.new()
 	err_box.visible = false
 	err_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -176,6 +178,7 @@ func walk() -> void:
 	g.finds.show(true)
 	if g.bonds.my_unit() == null:
 		become(u)
+	boat.greet()
 
 ## The first villager one walks as is the player's own from then on, until another is chosen.
 func become(u: Agents.Unit) -> void:
@@ -209,11 +212,14 @@ func leave() -> void:
 	meet.shut()
 	if u != null and u.led:
 		_rise()
+		boat.quit(u)
 		u.led = false
 		u.state = "idle"
 		u.timer = 0.4
 		u.pause = 0.0
 		u.vel = 0.0
+	elif boat.on:
+		boat.quit(u)
 	_joy = -1
 	_joy_v = Vector2.ZERO
 	g.finds.show(false)
@@ -247,6 +253,7 @@ func _process(dt_: float) -> void:
 		leave()
 	_duck(dt)
 	_chatter(dt)
+	boat.frame(dt)
 	if OPEN_ROOF:
 		_open_up(dt)
 	if mode == "":
@@ -790,8 +797,13 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 		if way.length() > 0.35 and act_t > 0.5:
 			_rise()
 		else:
+			if boat.on:
+				boat.step(u, Vector2.ZERO, dt)
 			_acting(u, dt)
 			return
+	if boat.on:
+		boat.step(u, way, dt)
+		return
 	var want := clampf(way.length(), 0.0, 1.0)
 	var goal := (0.45 + 0.55 * want) * TOP * want if want > 0.12 else 0.0
 	if u.age != 1:
@@ -848,6 +860,8 @@ func stand(q: Vector2, y: float) -> float:
 		return -1.0
 	var t := a._tile(q)
 	var b: Game.Bld = g.occ.get(t)
+	if b == null and g.terrain.bridge.has(t):   # between the rails (the height of the planks is the ground's: Terrain.walk_y)
+		return 0.0 if absf(q.y - t.y - 0.5) < 0.36 or Terrain.water_dist(q.x, q.y) > 0.1 else -1.0
 	if b == null and g.terrain.tile(t.x, t.y) == Terrain.WATER:   # the far end of a pier
 		b = a.pier_at(q)   # stand
 		if b == null:
@@ -1215,13 +1229,18 @@ func _errand_line() -> void:
 ## An arrow over the one the errand leads to, or at the edge of the screen, pointing their way.
 func _draw_goal() -> void:
 	var bo := g.bonds
+	var ours := boat.hint()   # where the boat lies
+	if ours != Vector2.INF:
+		_arrow(ours, 0.7, Color(0.45, 0.8, 0.95))
 	if who == null or not bo.is_me(who) or bo.errand.is_empty():
 		return
 	var at := bo.goal_at()
 	if at == Vector2.INF:
 		return
+	_arrow(at, 0.95 if bo.goal_person() != null else 1.7, UI.GOLD)
+
+func _arrow(at: Vector2, high: float, tint: Color) -> void:
 	var s := root.get_viewport_rect().size
-	var high := 0.95 if bo.goal_person() != null else 1.7
 	var p := rig.screen_of(Vector3(at.x, g.terrain.walk_y(at.x, at.y) + high, at.y))
 	var safe := Rect2(Vector2(34, ui._top_bottom + 60.0), s - Vector2(68, ui._top_bottom + 60.0 + 130.0))
 	var dir := Vector2.DOWN
@@ -1234,7 +1253,7 @@ func _draw_goal() -> void:
 		p = mid + dir * k
 	var side := Vector2(-dir.y, dir.x)
 	var tri := PackedVector2Array([p + dir * 14.0, p - dir * 10.0 + side * 13.0, p - dir * 10.0 - side * 13.0])
-	stick.draw_colored_polygon(tri, UI.GOLD)
+	stick.draw_colored_polygon(tri, tint)
 	tri.append(tri[0])
 	stick.draw_polyline(tri, Color(0.3, 0.18, 0.08), 2.5, true)
 
@@ -1351,6 +1370,13 @@ func _do(what: String) -> void:
 				act_t = 0.0
 		"stand", "stop":
 			_rise()
+		"boat":
+			meet.shut()
+			boat.board()
+		"land":
+			boat.land()
+		"sail", "pole":
+			boat.toggle_sail()
 		"work":
 			var b := _near_work()
 			if b != null:
@@ -1427,11 +1453,18 @@ func u_can_drink() -> bool:
 
 func _actions() -> void:
 	var l: Array = []
-	var here: Game.Bld = near_place() if act == "" else null   # asked once: the answer may change between two askings
+	var here: Game.Bld = near_place() if act == "" and not boat.on else null   # asked once: the answer may change between two askings
 	var fd := -1       # the thing on the ground at hand
 	var bite := false  # something is on the line
 	if meet.on():
 		pass
+	elif act == "" and boat.on:
+		if boat._hop <= 0.0:
+			if not g.finds.water_at(who.pos, _way).is_empty() and who.vel < 0.6:
+				l.append(["cast", "ikan"])
+			l.append(["pole" if boat.sail else "sail", "boat"])
+			if boat.can_land():
+				l.append(["land", "walk"])
 	elif act == "":
 		if _near_person() != null:
 			l.append(["greet", "chat"])
@@ -1450,6 +1483,8 @@ func _actions() -> void:
 			l.push_front(["pick", "gift"])
 		if not g.finds.water_at(who.pos, _way).is_empty():
 			l.append(["cast", "ikan"])
+		if boat.can_board():
+			l.append(["boat", "boat"])
 	elif act == "work" or act == "deed":
 		l.append(["stop", "up"])
 	elif act == "fish":
@@ -1480,6 +1515,8 @@ func _actions() -> void:
 			b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
 		elif e[0] == "cast" or e[0] == "pull":
 			b.icon = ui.tex_of("fd_kembung", 34, true)
+		elif e[0] == "boat" or e[0] == "sail" or e[0] == "pole":
+			b.icon = ui.tex_of("perahu~0", 34, true)
 		if e[0] == "place":   # the building's own picture
 			var at := here
 			b.icon = ui.tex_of("%s%d" % [at.id, at.lvl] if not D.is_decor(at.id) else "%s~%d" % [at.id, at.variant & 15], 34, true)

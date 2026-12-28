@@ -488,6 +488,40 @@ static func open(m: Node, what: String) -> void:
 				else:
 					m.walk.close()
 					ui.book.open_me()
+			"boat", "sailing", "bridge":   # on the water (Boating): at the berth, under sail on the sea, poling under a bridge
+				var su: Agents.Unit = null
+				for u in g.agents.folk:
+					if u.node.visible and m.walk.can_walk(u) and u.age == 1:
+						su = u
+						break
+				var bt: Boating = m.walk.boat
+				bt.lay()
+				m.walk.open(su)
+				m.walk.walk()
+				su.pos = bt.bank(bt.pos)
+				su.lift = 0.0
+				if what != "boat":
+					bt.board()
+					bt._hop = 0.0
+					var to := Vector2(Terrain.N * 0.5, Terrain.SEA_Z + 3.0)
+					if what == "bridge" and not g.terrain._decks.is_empty():
+						var e: Array = g.terrain._decks[0]
+						to = Vector2(Terrain.river_x(float(e[2])), float(e[2]) + float(m.arg("off") if m.arg("off") != "" else "1.6"))
+					for r in 40:   # the nearest water to it with room for the boat
+						var q := bt._fit(to + Vector2.from_angle(r * 2.4) * r * 0.12, 0.4)
+						if q != Vector2.INF:
+							bt.pos = q
+							break
+					bt.yaw = 0.2 if what == "bridge" else 1.1
+					bt.sail = what == "sailing"
+					bt.up = 1.0 if bt.sail else 0.0
+					m.rig.focus(Vector3(bt.pos.x, 0, bt.pos.y), 6.4 if bt.sail else 4.6)
+					if m.arg("off") == "":   # under way
+						m.walk._joy = -2
+						m.walk._joy_v = Vector2(0.75, 0.3) if bt.sail else Vector2(-0.5, 0.8)
+						for k in 60:   # (some way already, with a wake behind it)
+							m.walk._drive(su, 0.05)
+							bt.frame(0.05)
 			"fishing", "catch", "ground", "book_finds":   # catching and finding (Finds): a bite on the line (--pick=sea, river or pond), a catch, a thing on the ground, the book
 				var fi := g.finds
 				var fu: Agents.Unit = null
