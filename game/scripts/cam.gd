@@ -98,6 +98,13 @@ func _process(dt: float) -> void:
 	if _web_tell:
 		JavaScriptBridge.eval("window.kmCam=[%f,%f,%f]" % [target.x, target.z, zoom])
 
+## The ray of sight through a screen position: [a point of it above the land, its direction].
+func ray_at(sp: Vector2) -> Array:
+	var s := vp_size()
+	var ndc := Vector2(sp.x / s.x - 0.5, sp.y / s.y - 0.5)
+	var o := cam.global_position + cam.global_transform.basis.x * ndc.x * cam.size * s.x / s.y - cam.global_transform.basis.y * ndc.y * cam.size
+	return [o, -cam.global_transform.basis.z]
+
 ## World point on the ground plane under a screen position.
 func ground_at(sp: Vector2) -> Vector3:
 	var s := vp_size()

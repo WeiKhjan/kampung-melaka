@@ -2793,6 +2793,13 @@ func _birds(list: Array, hornbill: bool) -> void:
 		_wheels.append([pivot, e[4], e[2]])
 
 func _process(dt: float) -> void:
+	if _pick_stale:
+		_pick_stale = false
+		for nm: String in _pick_args.keys():
+			if nm == "mark":
+				show_marks(_pick_args[nm][1])
+			else:
+				_pick_out.callv(_pick_args[nm])
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and not _litter.is_empty():
 		var vs := get_viewport().get_visible_rect().size
@@ -2806,6 +2813,7 @@ func _process(dt: float) -> void:
 			get_viewport().mesh_lod_threshold = 3.0 if far else 1.0   # people wear their simplest meshes from here
 			for mm: MultiMesh in _woods:
 				_dress(mm)
+			_redress_picked()
 		var near := zoom < LITTER_FAR
 		if near != _litter[0].visible:
 			for mi in _litter:
@@ -2881,6 +2889,8 @@ func set_tufts(i: int, j: int, on: bool) -> void:
 		_scale_plants(key, 1.0 if on else 0.0)
 
 func _scale_plants(key: int, k: float) -> void:
+	if _pick_keys.has(key):
+		_pick_stale = true   # (its line is drawn again in _process)
 	if _opened.has(key):
 		k = 0.0   # cleared for good
 	for e: Array in tufts.get(key, []):   # (deep in the forest some tiles have nothing of their own)
@@ -3189,17 +3199,152 @@ func set_opened(list: Array) -> void:
 	_show_clearings()
 	_repaint(was + _opened.keys())
 
-## Shows these tiles (Vector2i) as marked for clearing: a warm wash over each, seen through the trees.
+# ---------- picking out trees ----------
+# A tile marked for clearing shows on its trees, not on the ground: each gets a warm line round its shape, seen
+# through whatever stands in front (shaders/mark_fill.gdshader, mark_rim.gdshader). The tool's own cursor is the
+# same in another colour. Only a tile with nothing growing on it of its own still gets a wash on the ground.
+
+const MARK_TINT := Color(1.0, 0.62, 0.16)
+var _picked := {}            # "mark" / "hover" -> {MultiMesh of the wood -> [its MultiMesh here, the nodes that draw it]}
+var _pick_mats := {}         # "mark" / "hover" -> [the material of the wash, those of the line (one to each side)]
+var _crowns := {}            # tile index -> [[middle on the ground, reach, top, foot], ...] of its tall plants
+var _pick_args := {}         # "mark" / "hover" -> what _pick_out was last asked, to ask it again when plants come and go
+var _pick_keys := {}         # tile index -> true: picked out at the moment
+var _pick_stale := false     # a plant of such a tile has come or gone (something built beside it, say)
+const RIM_SIDES := 6
+
+## The plants that stand for a tile when it is picked out: its tall ones, or else whatever grows there but litter.
+func tile_plants(key: int) -> Array:
+	var tall: Array = []
+	var low: Array = []
+	if _hidden.has(key) or _cleared.has(key) or _opened.has(key):
+		return tall
+	for e: Array in tufts.get(key, []):
+		if _aside.has(e):
+			continue
+		var kind := str(_names.get(e[0], ""))
+		if kind in SCREENS:
+			tall.append(e)
+		elif not (kind in LITTER):
+			low.append(e)
+	return tall if not tall.is_empty() else low
+
+## The materials that pick plants out under `name`: stencil number `ref`, drawn at `order` among the see-through.
+func _pick_materials(name: String, ref: int, order: int) -> Array:
+	if not _pick_mats.has(name):
+		var mats: Array = []
+		for k in RIM_SIDES + 1:
+			var base: Shader = load("res://shaders/mark_fill.gdshader" if k == 0 else "res://shaders/mark_rim.gdshader")
+			var sh := base
+			if ref != 1:
+				sh = Shader.new()
+				sh.code = base.code.replace("compare_not_equal, 1;", "compare_not_equal, %d;" % ref)
+			var m := ShaderMaterial.new()
+			m.shader = sh
+			m.render_priority = order + (0 if k == 0 else 1)   # the line after the wash it is drawn round
+			mats.append(m)
+		_pick_mats[name] = mats
+	return _pick_mats[name]
+
+## Draws the plants of these tiles (Vector2i) picked out under `name`; returns the tiles that have none to show.
+func _pick_out(name: String, list: Array, wash: Color, line: Color, ref: int, order: int) -> Array:
+	var mats := _pick_materials(name, ref, order)
+	_pick_args[name] = [name, list.duplicate(), wash, line, ref, order]
+	_pick_keys.clear()
+	for nm: String in _pick_args:
+		for t: Vector2i in _pick_args[nm][1]:
+			_pick_keys[t.y * N + t.x] = true
+	if not _picked.has(name):
+		_picked[name] = {}
+	var sets: Dictionary = _picked[name]
+	var by := {}             # MultiMesh of the wood -> transforms
+	var bare: Array = []
+	for t: Vector2i in list:
+		var es := tile_plants(t.y * N + t.x)
+		if es.is_empty():
+			bare.append(t)
+		for e: Array in es:
+			var src: MultiMesh = e[0]
+			if not by.has(src):
+				by[src] = []
+			(by[src] as Array).append(src.get_instance_transform(e[1]))
+	# Every side of the line draws the plants once more (some 600 triangles a tile): a wide stretch of marked
+	# jungle, and a weak machine, get the line from four sides instead of six.
+	var sides := 4 if Prefs.low or list.size() > 60 else RIM_SIDES
+	for k in mats.size():
+		var m: ShaderMaterial = mats[k]
+		m.set_shader_parameter("tint", wash if k == 0 else line)
+		if k > 0:
+			var a := (k - 1) * TAU / sides + (PI * 0.25 if sides == 4 else 0.26)
+			m.set_shader_parameter("aside", Vector2(cos(a), sin(a)))
+	for src: MultiMesh in by:
+		if not sets.has(src):
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			var nodes: Array = []
+			for m: ShaderMaterial in mats:
+				var mi := MultiMeshInstance3D.new()
+				mi.multimesh = mm
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.custom_aabb = AABB(Vector3(0, -2, 0), Vector3(N, 14, N))
+				mi.material_override = m
+				add_child(mi)
+				nodes.append(mi)
+			sets[src] = [mm, nodes]
+	for src: MultiMesh in sets:
+		var mm: MultiMesh = sets[src][0]
+		var xs: Array = by.get(src, [])
+		if mm.mesh != src.mesh:
+			mm.mesh = src.mesh
+		if mm.instance_count < xs.size():
+			mm.instance_count = xs.size() + 16
+		for k in xs.size():
+			mm.set_instance_transform(k, xs[k])
+		mm.visible_instance_count = xs.size()
+		for k in (sets[src][1] as Array).size():
+			(sets[src][1][k] as Node3D).visible = not xs.is_empty() and k <= sides
+	return bare
+
+## How many plants are picked out under `name` ("mark", "hover") at the moment.
+func picked_count(name: String) -> int:
+	var n := 0
+	for src: MultiMesh in _picked.get(name, {}):
+		n += (_picked[name][src][0] as MultiMesh).visible_instance_count
+	return n
+
+## The woods have changed between their near and far meshes: what is picked out follows.
+func _redress_picked() -> void:
+	for name: String in _picked:
+		for src: MultiMesh in _picked[name]:
+			var mm: MultiMesh = _picked[name][src][0]
+			if mm.mesh != src.mesh:
+				mm.mesh = src.mesh
+
+## Shows these tiles (Vector2i) as marked for clearing: a warm line round the trees of each, seen through the
+## others. A marked tile with nothing of its own growing on it gets a warm wash on the ground.
 func show_marks(list: Array) -> void:
+	_pick_stale = false
+	var bare := _pick_out("mark", list, Color(MARK_TINT, 0.16), Color(MARK_TINT, 1.0), 1, 4)
 	if _marks == null:
 		var pm := PlaneMesh.new()
-		pm.size = Vector2(0.94, 0.94)
+		pm.size = Vector2(1.3, 1.3)
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		sm.no_depth_test = true
-		sm.albedo_color = Color(1.0, 0.62, 0.16, 0.5)
-		sm.render_priority = 5
+		sm.albedo_color = Color(MARK_TINT, 0.55)
+		var glow := GradientTexture2D.new()   # a soft round patch: the undergrowth between the trees, not a square of land
+		glow.width = 48
+		glow.height = 48
+		glow.fill = GradientTexture2D.FILL_RADIAL
+		glow.fill_from = Vector2(0.5, 0.5)
+		glow.fill_to = Vector2(1.0, 0.5)
+		var ramp := Gradient.new()
+		ramp.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+		ramp.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.0)])
+		glow.gradient = ramp
+		sm.albedo_texture = glow
+		sm.render_priority = 3
 		pm.material = sm
 		_marks = MultiMesh.new()
 		_marks.transform_format = MultiMesh.TRANSFORM_3D
@@ -3209,12 +3354,58 @@ func show_marks(list: Array) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.custom_aabb = AABB(Vector3.ZERO, Vector3(N, 2, N))
 		add_child(mi)
-	if _marks.instance_count < list.size():
-		_marks.instance_count = list.size() + 64
-	for k in list.size():
-		var t: Vector2i = list[k]
+	if _marks.instance_count < bare.size():
+		_marks.instance_count = bare.size() + 64
+	for k in bare.size():
+		var t: Vector2i = bare[k]
 		_marks.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(t.x + 0.5, _look_h(t.x + 0.5, t.y + 0.5) + 0.07, t.y + 0.5)))
-	_marks.visible_instance_count = list.size()
+	_marks.visible_instance_count = bare.size()
+
+## The clearing tool's cursor: the trees of this tile picked out in `col` (Vector2i(-1, -1): none). False if the
+## tile has nothing growing on it to show.
+func show_hover(t: Vector2i, col := Color.WHITE) -> bool:
+	var list: Array = [t] if t.x >= 0 else []
+	return _pick_out("hover", list, Color(col, 0.24), Color(col, 1.0), 2, 6).is_empty() and t.x >= 0
+
+## The tile whose tree is under a ray from the camera (o: a point of it, d: its direction, downwards), among the
+## tiles for which `ok` is true; Vector2i(-1, -1) if the ray reaches the ground without meeting one.
+func tree_under(o: Vector3, d: Vector3, ok: Callable) -> Vector2i:
+	if d.y > -0.05:
+		return Vector2i(-1, -1)
+	var p := o + d * ((o.y - 9.0) / -d.y) if o.y > 9.0 else o   # no tree is taller
+	var step := d * 0.07
+	while p.y > -0.5:
+		var ci := int(floor(p.x))
+		var cj := int(floor(p.z))
+		for dj in [0, -1, 1]:
+			for di in [0, -1, 1]:
+				var i: int = ci + di
+				var j: int = cj + dj
+				if i < 0 or j < 0 or i >= N or j >= N:
+					continue
+				var key := j * N + i
+				if not _crowns.has(key):
+					_crowns[key] = _measure_crowns(key)
+				for c: Array in _crowns[key]:
+					if p.y <= float(c[2]) and Vector2(p.x, p.z).distance_to(c[0]) <= float(c[1]) and p.y >= float(c[3]) - 0.2:
+						if not _cleared.has(key) and not _opened.has(key) and not _hidden.has(key) and ok.call(Vector2i(i, j)):
+							return Vector2i(i, j)
+		p += step
+	return Vector2i(-1, -1)
+
+## The tall plants of a tile as upright rounds: [middle, reach, top, foot].
+func _measure_crowns(key: int) -> Array:
+	var out: Array = []
+	for e: Array in tufts.get(key, []):
+		if not (str(_names.get(e[0], "")) in SCREENS) or _aside.has(e):
+			continue
+		var box: AABB = (_woods[e[0]][0] as Mesh).get_aabb()
+		var xf: Transform3D = e[2]
+		var k := xf.basis.get_scale().x
+		var mid := xf * Vector3(box.get_center().x, 0, box.get_center().z)
+		# (a crown is fullest in the middle of its box: three quarters of the half-width keeps taps on thin air out)
+		out.append([Vector2(mid.x, mid.z), maxf(0.3, maxf(box.size.x, box.size.z) * 0.5 * k * 0.75), xf.origin.y + box.end.y * k, xf.origin.y])
+	return out
 
 ## Roads go on ordinary building land and on clearings.
 func road_ok(i: int, j: int) -> bool:
