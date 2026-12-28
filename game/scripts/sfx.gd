@@ -314,6 +314,10 @@ const BUILDING_SOUNDS := {
 	"wayang": {"shots": ["gong_small", "hand_drum", "hand_drum", "gong_small", "clapper"], "every": [1.6, 4.0], "when": "work"},
 	"ikan_bakar": {"shots": ["sizzle", "sizzle", "tap", "coin"], "every": [2.5, 6.0], "when": "work"},
 	"wakaf": {"loop": "amb_lap", "shots": ["chatter"], "every": [12.0, 28.0], "when": "day", "gain": 0.5},
+	"padang": {"loop": "amb_chat", "shots": ["cheer", "clap", "laugh", "top_spin"], "every": [9.0, 20.0], "when": "day", "gain": 0.5},   # sports
+	"sepak_raga": {"shots": ["laugh", "clap", "chatter"], "every": [10.0, 22.0], "when": "day", "gain": 0.5},
+	"sasar": {"shots": ["bowstring", "fletch", "chatter"], "every": [9.0, 18.0], "when": "day", "gain": 0.5},
+	"tepian": {"loop": "amb_lap", "shots": ["net_splash", "children_laugh", "water_plop"], "every": [8.0, 18.0], "when": "day", "gain": 0.55},
 	"tukar": {"shots": ["coin", "tap", "tap"], "every": [2.5, 6.0], "when": "work"},
 	"akademi": {"shots": ["page", "abacus", "page", "drawer"], "every": [4.0, 9.0], "when": "work", "gain": 0.8},
 	"rumah_pelawat": {"shots": ["page", "drawer", "page"], "every": [6.0, 12.0], "when": "work", "gain": 0.7},

@@ -130,6 +130,11 @@ const B := {
 	"pasar": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 160, "emas": 120}, "unlock": 4, "unique": true, "workers": 2, "sell": {"makanan": 1, "tuak": 1, "cili": 1, "ikan": 1, "rempah": 1}, "shift": [0.42, 0.62], "serve": {"fun": [0, 20, 30, 45]}, "door": [0.51, 3.45]},
 	#   pour    a drink it serves by the cup from its own jars, in the evening and into the night, to the communities that drink
 	"wakaf": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "emas": 30}, "unlock": 2, "water": true, "kind": "seat", "seri": 4, "serve": {"fun": [0, 6, 9, 12]}, "lim": [0, 1]},   # seaside pavilion
+	# places for play (sports.gd): visited in free time, and where Sports Day (Hari Sukan) holds its contests
+	"padang": {"w": 4, "d": 3, "cat": "town", "cost": {"kayu": 120, "emas": 80}, "unlock": 2, "unique": true, "seri": 4, "serve": {"fun": [0, 14, 20, 28]}},   # sports ground
+	"sepak_raga": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 30, "emas": 15}, "unlock": 1, "seri": 2, "serve": {"fun": [0, 6, 9, 12]}, "lim": [1, 0]},   # sepak raga court
+	"sasar": {"w": 3, "d": 2, "cat": "town", "cost": {"kayu": 60, "emas": 30}, "unlock": 2, "seri": 2, "serve": {"fun": [0, 6, 9, 12]}, "lim": [1, 0]},   # target ground
+	"tepian": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 60, "emas": 30}, "unlock": 2, "water": true, "seri": 3, "serve": {"fun": [0, 8, 12, 16]}, "lim": [1, 0]},   # bathing landing
 	"ikan_bakar": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 70, "emas": 40}, "unlock": 2, "workers": 1, "water": true, "kind": "stall", "grill": {"ikan": 1}, "shift": [0.45, LATE_SHUT], "serve": {"fun": [0, 8, 12, 16]}, "lim": [0, 1]},   # seaside grill
 	# shadow-play stage (wayang kulit): the dalang and his drummer play behind the lit screen from dusk; the kampung
 	# sits on the mats before it. Not in the rain: the audience sits in the open.
@@ -214,7 +219,8 @@ const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perig
 	"kubur_india", "kubur_kadazan", "kubur_iban",
 	"pangkalan",   # boats
 	"rumah_api", "taman_rafflesia", "tugu_helang", "tugu_harimau", "tempayan_naga", "astaka_juara",   # trophies (Cabaran)
-	"datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong"]   # decorations
+	"datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong",   # decorations
+	"padang", "sepak_raga", "sasar", "tepian"]   # sports
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]

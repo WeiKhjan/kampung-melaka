@@ -28,7 +28,7 @@ const SILT_DAYS := 2
 const FIRE_ODDS := 0.65         # storms in which lightning finds a roof
 const FIELDS := ["sawah", "ladang", "kebun"]
 const DRY := ["bomba", "perigi", "menara", "jalan", "istana"]   # never stopped by the water
-const NO_FIRE := ["jalan", "sawah", "ladang", "kebun", "kandang", "perigi", "pelita", "kelapa", "taman", "kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban", "istana", "bomba", "lombong", "jeti", "pelabuhan", "pangkalan"]
+const NO_FIRE := ["jalan", "sawah", "ladang", "kebun", "kandang", "perigi", "pelita", "kelapa", "taman", "kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban", "istana", "bomba", "lombong", "jeti", "pelabuhan", "pangkalan", "padang", "sepak_raga", "sasar", "tepian"]
 
 class Fire:
 	var b: Game.Bld

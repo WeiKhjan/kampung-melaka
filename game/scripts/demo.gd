@@ -1767,6 +1767,8 @@ static func bot(m: Node, dt: float) -> void:
 		try_build(g, "perigi")
 	if c2 and g.count("lihing") > 0 and g.hosts() >= 4:
 		wish.append("kedai_tuak")
+	if c2 and g.run == null:   # somewhere to play, last of all (not in a short run, whose goods are counted)
+		wish.append_array(["sepak_raga", "padang"])
 	if g.pop >= 12 and not hungry_soon and not bare:
 		for id: String in wish:
 			# (in the second chapter a new shop need not wait for idle hands: plan_jobs gives every shop its first pair)
