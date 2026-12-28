@@ -1667,14 +1667,14 @@ static func check_moments(m: Node) -> void:
 	await trip.call("a scene of a feast", true, func() -> void: g.fest.acts.append(act))
 	bad += int(astray[0])
 	g.fest.acts.erase(act)
-	var notes := ui.toasts.get_child_count()
-	g.spot.emit("check", 2, func() -> Vector3: return far)
-	await real.call(0.2)
+	g.spot.emit("check 2", 2, func() -> Vector3: return far)
 	var note: Control = null
-	for c in ui.toasts.get_children():   # the newest that can be tapped: another note may arrive in the same moment
-		if c.has_meta("tap"):
-			note = c
-	print("MOMENTS note: %d -> %d, can be tapped %s" % [notes, ui.toasts.get_child_count(), note != null and note.has_meta("tap")])
+	for k in 100:   # one at a time: its turn comes when those before it have gone
+		await real.call(0.2)
+		if ui.notes.cur != null and ui.notes.cur.text == "check 2":
+			note = ui.notes.pill
+			break
+	print("MOMENTS note: there %s, can be tapped %s" % [note != null, note != null and note.has_meta("tap")])
 	if note == null or not note.has_meta("tap"):
 		bad += 1
 	m.rig.target = home
@@ -8961,3 +8961,316 @@ static func check_waves(m: Node) -> void:
 		print("bad: the surf swells by ", sw)
 		bad += 1
 	print("WAVES all well" if bad == 0 else "WAVES %d wrong" % bad)
+
+
+## --check=notes: the messages at the top, one at a time (Notes). Ten at once, on five shapes of screen (one with a camera
+## hole) and in three languages: never two to be seen, none on top of anything else, no word cut, warnings and the
+## player's own people first and all of them shown, an answer to a press at once, and in the end nothing left hanging.
+## Then a real finger on "go and see", a push upwards, the interface made anew in the middle, how long each may be read,
+## and the longest there are. Also runs on the code before (which has no Notes) and says there what is wrong.
+static func check_notes(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var bad := PackedStringArray()
+	var keep := [L.lang, m.get_window().size]
+	Prefs.auto_cam = false
+	Input.emulate_touch_from_mouse = true
+	var nt: Variant = ui.get("notes")
+	var far := g.find("istana").center() + Vector3(9, 0, 7)
+	var home: Vector3 = g.find("istana").center()
+	for k in 3:
+		g.orders.ask()
+	for k in 10:
+		await _frame(m)
+	g.set_process(false)   # (the kampung itself has nothing to say meanwhile)
+	# what can be seen of them, wherever they are drawn: [rect, text, whole]
+	var seen := func() -> Array:
+		var out: Array = []
+		for p: Control in ui.toasts.get_children():
+			if p.is_queued_for_deletion() or not p.is_visible_in_tree():
+				continue
+			var l: Label = p.find_children("*", "Label", true, false)[0]
+			var whole := l.get_visible_line_count() >= l.get_line_count() and p.get_global_rect().grow(0.5).encloses(l.get_global_rect()) and (l.autowrap_mode != TextServer.AUTOWRAP_OFF or l.size.x >= ui.text_w(l.text, l.get_theme_font_size("font_size")) - 1.0)
+			out.append([p.get_global_rect(), l.text, whole, p.modulate.a > 0.98])
+		return out
+	var most := [0]
+	var said := {}   # each thing wrong is told once for a screen
+	var look := func(at: String) -> Array:   # everything that must be true in every frame
+		var l: Array = seen.call()
+		most[0] = maxi(most[0], l.size())
+		var wrong := func(what: String) -> void:
+			if not said.has(at + what):
+				said[at + what] = true
+				bad.append(what + ", " + at)
+		if l.size() > 1:
+			wrong.call("more than one at a time")
+		for e: Array in l:
+			var r: Rect2 = e[0]
+			if not e[2]:
+				wrong.call("cut: " + e[1])
+			var hole: Vector2 = ui.get("notch") if nt != null else Vector2.ZERO
+			if e[3] and not Rect2(0, hole.x, ui._vp.x, ui._vp.y).encloses(r):   # (where it comes to rest; it slides in from a little above)
+				wrong.call("over the edge or under the camera: %s %s" % [r, e[1]])
+			var w: Walk = m.walk
+			for o: Array in [["the name card", ui.top], ["the figures", ui.pill2], ["the buttons", ui.btn_box], ["the quest", ui.quest_box], ["the orders", ui.order_box], ["the own villager", ui.me_box],
+					["the story", ui.kui.chip], ["the feast", ui.fui.box], ["the bar", ui.bar], ["the walker's card", w.card], ["the errand", w.err_box], ["the catch", w.find_box], ["the panel", ui.sheet]]:
+				var c: Control = o[1]
+				if c != null and c.is_visible_in_tree() and c.get_global_rect().grow(-0.5).intersects(r):
+					wrong.call("on top of %s: %s, %s on %s" % [o[0], e[1], r, c.get_global_rect()])
+		return l
+	var trouble := func(lang: int) -> Array:   # ten at once, the way the game sends them; the first four matter
+		var own := "★ " + L.t("me_new", ["Dara"])
+		var t := [L.t("flood_rise"), L.t("hungry"), own, L.t("save_failed"), L.t("dawn_gone"), L.t("comm_first", [L.t("c_iban")]), L.t("quest_done"), L.t("gift_new", ["Keris"]).trim_prefix("★ "), L.t("plan_begun", [12]), L.t("sea_calm_t")]
+		g.toast.emit(t[4], 0)
+		g.spot.emit(t[5], 2, func() -> Vector3: return far)
+		g.toast.emit(t[6], 2)
+		g.toast.emit(t[7], 2)
+		g.spot.emit(t[0], 1, func() -> Vector3: return far)
+		g.toast.emit(t[8], 0)
+		g.toast.emit(t[1], 1)
+		g.toast.emit(t[9], 0)
+		g.spot.emit(t[2], 2, func() -> Vector3: return home)
+		g.toast.emit(t[3], 1)
+		t[2] = own.trim_prefix("★ ")
+		return t
+	var shapes := [[Vector2i(390, 844), Vector2.ZERO], [Vector2i(360, 780), Vector2(62, 34)], [Vector2i(844, 390), Vector2.ZERO], [Vector2i(1280, 720), Vector2.ZERO], [Vector2i(768, 1024), Vector2.ZERO]]
+	var least := 99.0
+	for si in shapes.size():
+		var size: Vector2i = shapes[si][0]
+		m.get_window().size = size
+		ui.set("notch", shapes[si][1])
+		for lang in 3:
+			L.lang = lang
+			ui.rebuild()
+			ui.set_speed(0 if lang == 0 else 3)   # to be read as long in a game that stands or runs
+			for k in 4:
+				await _frame(m)
+			var at := "%dx%d in %s" % [size.x, size.y, L.NAMES[lang]]
+			var real := si == 0 and lang == 0   # once by the clock on the wall
+			if nt != null:
+				nt.clear()
+				nt.quick = 1.0 if real else 6.0
+				nt.log.clear()
+				nt.logging = true
+				nt.rung = 0
+			var t: Array = trouble.call(lang)
+			var t0 := Time.get_ticks_msec()
+			var asked := false
+			var now_t := ""
+			var from := 0
+			while Time.get_ticks_msec() - t0 < (45000 if real else 12000):
+				await _frame(m)
+				var l: Array = look.call(at)
+				var is_t: String = l[0][1] if not l.is_empty() else ""
+				if real and is_t != now_t:
+					if now_t != "" and asked and is_t != L.t("not_enough"):   # (the one that was pushed aside comes back)
+						least = minf(least, (Time.get_ticks_msec() - from) * 0.001)
+					now_t = is_t
+					from = Time.get_ticks_msec()
+				if not asked and Time.get_ticks_msec() - t0 > (900 if real else 300):
+					asked = true   # the player presses something it cannot do
+					ui.toast(L.t("not_enough"), 1)
+					await _frame(m)
+					l = look.call(at)
+					if not l.any(func(e: Array) -> bool: return e[1] == L.t("not_enough")):
+						bad.append("the answer does not come at once, " + at)
+				if asked and l.is_empty() and (nt == null or not nt.busy()):
+					break
+			if not (seen.call() as Array).is_empty():
+				bad.append("still hanging there, " + at)
+			if nt == null:
+				continue
+			var log: PackedStringArray = nt.log
+			var order: Array = []
+			var whole := "".join(log).replace("…", "").replace(" ", "")
+			for k in 10:
+				var i := whole.find(str(t[k]).replace(" ", ""))
+				order.append(i)
+				if i < 0 and k < 4:
+					bad.append("never shown, %s: %s" % [at, t[k]])
+			if lang == 1:
+				print("NOTES %s: %d shown (%d of 10 messages), room %s, %s" % [at, log.size(), order.count(-1) * -1 + 10, nt._slot, " | ".join(log)])
+			for k in range(4, 10):
+				if order[k] >= 0 and order[k] < maxi(maxi(order[0], order[1]), maxi(order[2], order[3])):
+					bad.append("chatter before a warning, %s: %s" % [at, t[k]])
+			if nt.rung > 11 or nt.rung < 5:
+				bad.append("%d sounds, %s" % [nt.rung, at])
+	print("NOTES at most %d at a time; the shortest was there for %.1f s" % [most[0], least])
+	if nt == null:
+		for b in bad.slice(0, 12):
+			print("bad: " + b)
+		print("NOTES %d wrong" % bad.size())
+		return
+	if least < 1.8:
+		bad.append("one was gone after %.2f s" % least)
+	nt.quick = 1.0
+	# ---- the longest there are, every shape and language: all of it can be read ----
+	var paged := 0
+	var tried := 0
+	for sh: Array in shapes:
+		m.get_window().size = sh[0]
+		ui.set("notch", sh[1])
+		for lang in 3:
+			L.lang = lang
+			ui.rebuild()
+			for k in 4:
+				await _frame(m)
+			var at := "%dx%d in %s" % [sh[0].x, sh[0].y, L.NAMES[lang]]
+			var long: Array = [L.t("boats_hint"), L.t("flood_gone_boats", [12]) + "\n" + L.t("spirit_flood", [14]), L.t("fire_scorched", [L.t("b_masjid"), 24]) + "\n" + L.t("spirit_fire", [23]),
+				L.t("study_done", [L.t("study_charts")]) + " — " + L.t("sd_charts", [15]), L.t("evac_start_yard"), L.t("storm_comes"), L.t("need_drawer"), L.t("mark_camp"), L.t("tour_stay"), L.t("sea_ne_t"), L.t("tip_bomba")]
+			for c: Dictionary in Hayat.CHOICES:
+				for o: Dictionary in c["opts"]:
+					for how: String in ["keep", "fail"].filter(func(x: String) -> bool: return o.has(x) and o[x].has("say")):
+						var s: String = (o[how]["say"] as Array)[lang]
+						if s.length() > (34 if lang == 0 else 84):
+							long.append("Kumarasamy · " + s.replace("{me}", "Kumarasamy").replace("{to}", "Norhayati"))
+			for s: String in long:
+				nt.clear()
+				nt.log.clear()
+				ui.toast(s, 1, func() -> Vector3: return far)
+				tried += 1
+				var n := 0
+				while true:
+					await _frame(m)
+					look.call(at)
+					n += 1
+					if not nt.cur.more():
+						break
+					nt.cur.from = nt.cur.to
+					nt._turn()
+				paged += 1 if n > 1 else 0
+				if "".join(nt.log).replace("…", "").replace(" ", "").replace("\n", "") != s.trim_prefix("★ ").replace(" ", "").replace("\n", "") or n > 3:
+					bad.append("in %d pages, not all of it, %s: %s" % [n, at, s])
+			nt.clear()
+			# the longest name a kampung can have
+			var free: Rect2 = nt._slot
+			for s: String in ["Kampung Bunga Raya", "甘榜甘榜甘榜甘榜甘榜"]:
+				ui.place_name.text = s
+				ui.era_lbl.text = "%s · %s" % [L.t("day", [1888]), L.t("era4")]
+				ui.toast(L.t("not_enough"), 1)
+				ui._layout()
+				look.call(at + ", a long name")
+				free = nt._slot if nt._slot.size.x < free.size.x else free
+			if lang == 2:
+				print("NOTES %s: with the longest name %d of %d wide is free" % [at, free.size.x, ui._vp.x])
+			nt.clear()
+	print("NOTES %d long ones, %d of them in more than one page" % [tried, paged])
+	# ---- as a villager, with the errand's line; and a window nearly square ----
+	m.get_window().size = Vector2i(390, 844)
+	ui.set("notch", Vector2.ZERO)
+	L.lang = 2
+	ui.rebuild()
+	ui.set_speed(1)
+	var who: Agents.Unit = null
+	for u in g.agents.folk:
+		if who == null and m.walk.can_walk(u) and g.bonds.can_be_me(u) and u.node.visible:
+			who = u
+	m.walk.open(who)
+	m.walk.walk()
+	for sz: Vector2i in [Vector2i(390, 844), Vector2i(800, 720), Vector2i(844, 390)]:
+		m.get_window().size = sz
+		for k in 6:
+			await _frame(m)
+		ui.toast(L.t("boats_hint"), 0)
+		for k in 6:
+			await _frame(m)
+			look.call("walking at %dx%d" % [sz.x, sz.y])
+		if (seen.call() as Array).size() != 1:
+			bad.append("nothing to be seen, walking at %s" % sz)
+	m.walk.close()
+	m.get_window().size = Vector2i(800, 720)
+	for k in 6:
+		await _frame(m)
+	nt.clear()
+	ui.toast(L.t("flood_rise"), 1)
+	for k in 6:
+		await _frame(m)
+		look.call("at 800x720")
+	# what the close camera keeps clear of (EventCam._free): the one that shows, and nothing of those that wait
+	var pr: Rect2 = nt.pill.get_global_rect()
+	var y0: float = m.moments.eye._free().position.y
+	for k in 5:
+		g.toast.emit("waiting %d" % k, 1)
+	await _frame(m)
+	print("NOTES the camera's free room begins at %.0f, the note ends at %.0f" % [y0, pr.end.y])
+	if y0 < pr.end.y or m.moments.eye._free().position.y != y0:
+		bad.append("the camera does not keep clear of the note")
+	# ---- a finger ----
+	m.get_window().size = Vector2i(390, 844)
+	for k in 6:
+		await _frame(m)
+	nt.clear()
+	m.rig.target = home
+	g.spot.emit("go and see", 2, func() -> Vector3: return far)
+	await m.get_tree().create_timer(0.4, true, false, true).timeout
+	var r: Rect2 = nt.pill.get_global_rect()
+	if r.size.y < UI.TOUCH:
+		bad.append("too low for a thumb: %s" % r.size)
+	await _swipe(m, r.position + Vector2(12, r.size.y - 6.0), r.position + Vector2(12, r.size.y - 6.0))
+	await m.get_tree().create_timer(3.5, true, false, true).timeout
+	print("NOTES a tap on 'go and see': %.1f from it, was %.1f; gone %s" % [m.rig.target.distance_to(far), home.distance_to(far), nt.cur == null])
+	if m.rig.target.distance_to(far) > 1.0 or nt.cur != null:
+		bad.append("a tap does not go to see")
+	for how: String in ["a push upwards", "a tap"]:
+		m.rig.focus(home, 15.0)
+		m.rig.target = home
+		await _frame(m)
+		if how == "a push upwards":
+			g.spot.emit("send it away", 0, func() -> Vector3: return far)
+		else:
+			g.toast.emit("read", 0)
+		await m.get_tree().create_timer(0.4, true, false, true).timeout
+		var c := (nt.pill as Control).get_global_rect().get_center()
+		await _swipe(m, c, c + (Vector2(3, -30) if how != "a tap" else Vector2.ZERO))
+		await m.get_tree().create_timer(0.5, true, false, true).timeout
+		print("NOTES %s: gone %s, the camera moved by %.1f" % [how, nt.cur == null, m.rig.target.distance_to(home)])
+		if nt.cur != null or m.rig.target.distance_to(home) > 0.5:
+			bad.append(how + " does not send it away")
+	# ---- the same again, what is over, and the interface made anew in the middle ----
+	nt.clear()
+	nt.log.clear()
+	for k in 3:
+		g.toast.emit("the same", 0)
+	await m.get_tree().create_timer(0.3, true, false, true).timeout
+	g.toast.emit("the same", 0)
+	var there := [true]
+	g.spot.emit("soon over", 2, func() -> Vector3: return far if there[0] else Vector3.INF)
+	g.toast.emit(L.t("food_low"), 1)
+	there[0] = false
+	await m.get_tree().create_timer(1.2, true, false, true).timeout
+	var mid: String = seen.call()[0][1]
+	L.lang = 1
+	ui.rebuild()
+	await _frame(m)
+	await _frame(m)
+	if (seen.call() as Array).size() != 1 or seen.call()[0][1] != mid or nt.waiting.is_empty():
+		bad.append("what waited is lost when the interface is made anew")
+	m.get_window().size = Vector2i(844, 390)
+	ui.set_hidden(true)
+	for k in 5:
+		g.toast.emit("trouble %d" % k, 1)
+		g.toast.emit("chatter %d" % k, 0)
+	await m.get_tree().create_timer(1.0, true, false, true).timeout
+	if not (seen.call() as Array).is_empty():
+		bad.append("seen while the interface is hidden")
+	nt.quick = 8.0
+	await m.get_tree().create_timer(4.0, true, false, true).timeout
+	ui.set_hidden(false)
+	var t1 := Time.get_ticks_msec()
+	while nt.busy() and Time.get_ticks_msec() - t1 < 15000:
+		await _frame(m)
+		look.call("after hiding")
+	print("NOTES made anew and hidden in between: ", ", ".join(nt.log))
+	if nt.log.count("the same") != 1 or nt.log.has("soon over") or not nt.log.has(L.T["food_low"][2]) or not nt.log.has("trouble 0") or not nt.log.has("trouble 4") or nt.log.has("chatter 3"):
+		bad.append("what is over, said twice or old is still told, or a warning is lost")
+	if nt.busy() or ui.toasts.get_child_count() > 0:
+		bad.append("something is left hanging")
+	nt.quick = 1.0
+	nt.logging = false
+	g.set_process(true)
+	L.lang = keep[0]
+	m.get_window().size = keep[1]
+	ui.rebuild()
+	for b in bad.slice(0, 40):
+		print("bad: " + b)
+	print("NOTES all well" if bad.is_empty() else "NOTES %d wrong" % bad.size())

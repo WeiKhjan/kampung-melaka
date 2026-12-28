@@ -975,6 +975,25 @@ static func open(m: Node, what: String) -> void:
 	if what.begins_with("card:"):   # the description card of a building
 		ui.open_info(g.find(what.substr(5)))
 		ui._info_card(g.find(what.substr(5)))
+	if what.begins_with("toasts:"):   # "three": as many as may come at once in a town; "long": the longest hint there is; with "walk" as a villager, with "feast" on a feast day
+		ui.notes.clear()
+		if "slow" in what:   # for a film strip
+			ui.notes.quick = 0.25
+		if "feast" in what:
+			g.day += maxi(0, int(g.fest.next_after(g.day)[1]))
+		if "walk" in what:
+			for u in g.agents.folk:
+				if m.walk.can_walk(u) and u.age == 1 and u.node.visible:
+					m.walk.open(u)
+					m.walk.walk()
+					break
+		var hall := func() -> Vector3: return g.find("istana").center()
+		if "long" in what:
+			g.toast.emit(L.t("boats_hint"), 1)
+		else:
+			g.toast.emit(L.t("tale_new", [Cards.title("zheng_he", L.lang)]), 0)
+			g.spot.emit("★ " + L.t("hm_chose", ["Munan", (Hayat.CHOICES[0]["opts"][0]["t"] as Array)[L.lang]]), 2, hall)
+			g.spot.emit(L.t("hy_spot", ["Dara", (Hayat.CHOICES[0]["t"] as Array)[L.lang]]), 2, hall)
 	if what.begins_with("tip:"):    # a building's panel with the tip of its first chip showing
 		ui.open_info(g.find(what.substr(4)))
 		ui.demo_tip()

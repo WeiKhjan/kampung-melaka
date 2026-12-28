@@ -456,6 +456,11 @@ func _ready() -> void:
 			return
 		if arg("check") == "loading":
 			await Review.check_loading(self)
+			get_tree().quit()
+			return
+		if arg("check") == "notes":
+			await Review.check_notes(self)
+			get_tree().quit()
 			return
 		if arg("check") == "help":
 			await Review.check_help(self)
@@ -622,7 +627,7 @@ func _speed_check() -> void:
 		return
 	Prefs.low = true
 	apply_quality()
-	ui.toast(L.t("auto_low"), 0)
+	ui.notes.news(L.t("auto_low"), 0)
 	Prefs.save_all()
 
 ## Art review mode: models in rows under the real light, no world and no interface.
@@ -687,17 +692,18 @@ func found(n: int) -> bool:
 	var left := cloud.code
 	cloud.retire()   # the new kampung gets a code of its own; the cloud keeps the old one
 	game.reset_game()
+	ui.notes.clear()   # (what the last kampung still had to say)
 	start_play()
 	if paced:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		get_viewport().disable_3d = false
 		Loading.done()
 	if left != "":
-		ui.toast(L.t("cloud_left", [Cloud.pretty(left)]), 0)
+		ui.notes.news(L.t("cloud_left", [Cloud.pretty(left)]), 0)
 	if kept != "none":
-		ui.toast(L.t("kp_kept", [was]), 0)
+		ui.notes.news(L.t("kp_kept", [was]), 0)
 	if Terrain.boats():   # boats: how one gets about in a land of many rivers
-		ui.toast(L.t("boats_hint"), 1)
+		ui.notes.news(L.t("boats_hint"), 1)
 	return true
 
 # ---------- the player's kampungs (Shelf) ----------
@@ -1077,4 +1083,4 @@ func _cloud_tick(dt: float) -> void:
 		cloud.push(game.save_game())
 		var r: Array = await cloud.saved
 		if r[2] == "newer":
-			ui.toast(L.t("cloud_newer"), 1)
+			ui.notes.news(L.t("cloud_newer"), 1)

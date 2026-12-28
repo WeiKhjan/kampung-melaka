@@ -8,7 +8,7 @@ extends CanvasLayer
 ##   chip(row)                     one {"icon", "text", "tone", "tip"} row as a chip (see below); chips(rows) for a row of them
 ##   show_card(title, body, extra) a small popup card (descriptions, later the culture cards)
 ##   bubble(text, at)              a one-sentence tip beside a control that goes away by itself
-##   toast(text, kind)             a short message at the top (0 note, 1 warning, 2 good news)
+##   toast(text, kind)             a short message at the top, at once (0 note, 1 warning, 2 good news); see also Notes
 ##   place_extra                   an empty box in the placement bar, between cancel and confirm (for a rotate button)
 ##
 ## Rows. The game may provide `info_rows(b)`, `status_row(b)` and `town_rows()`; each row is a Dictionary
@@ -75,7 +75,9 @@ var sel: Game.Bld
 var sel_lvl := 0
 var sel_work := false        # it was being built or raised when the panel was opened  # site
 var build_cat := "basic"
-var toasts: VBoxContainer
+var toasts: Control              # the message at the top is drawn in here...
+var notes := Notes.new(self)     # ...one at a time
+var notch := Vector2.ZERO        # (the review: a phone with a camera hole, room kept above and below)
 var floats: Control
 var overlay: Control
 var alert_frame: Panel
@@ -524,8 +526,8 @@ func setup(game: Game, cam: CamRig, th: Thumbs, m: Node) -> void:
 	if ResourceLoader.exists("res://assets/fonts/ui.ttf"):
 		font = load("res://assets/fonts/ui.ttf")
 	g.changed.connect(func() -> void: _dirty = true)
-	g.toast.connect(toast)
-	g.spot.connect(func(text: String, kind: int, where: Callable) -> void: toast(text, kind, where))
+	g.toast.connect(notes.news)
+	g.spot.connect(notes.news.bind(true))
 	g.passed.connect(_on_passed)
 	g.floater.connect(_on_floater)
 	g.ship_changed.connect(func() -> void:
@@ -701,9 +703,10 @@ func rebuild() -> void:
 		_dirty = true)
 
 	# toasts
-	toasts = vbox(6)
-	toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
+	toasts = Control.new()
+	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(toasts)
+	notes.make()
 
 	# bottom bar: the three things the player does
 	bar = hbox(10)
@@ -977,6 +980,8 @@ func _draw_dial() -> void:
 
 func _insets(s: Vector2) -> Vector2:
 	# keep clear of notches and rounded corners
+	if notch != Vector2.ZERO:
+		return notch
 	var it := 0.0
 	var ib := 0.0
 	if OS.has_feature("mobile"):
@@ -1010,15 +1015,11 @@ func _layout() -> void:
 	quest_box.reset_size()
 	quest_box.size.x = quest_box.custom_minimum_size.x
 	quest_box.position = Vector2(m, ty + 6.0)
-	var tw := minf(470.0, s.x - m * 2.0)
-	toasts.size = Vector2(tw, 0)
-	var tx := (s.x - tw) * 0.5
-	var beside := _wide and tx > quest_box.position.x + quest_box.size.x + 8.0
-	toasts.position = Vector2(tx, ty + 6.0 if beside else quest_box.position.y + quest_box.size.y + 6.0)
 	if fui != null: fui.layout()  # fest
 	_order_chip()
 	_me_chip()
 	kui.layout()
+	notes.layout()
 	bar.reset_size()
 	bar.position = Vector2((s.x - bar.size.x) * 0.5, s.y - bar.size.y - m - ins.y)
 	_place_sheet()
@@ -1389,46 +1390,10 @@ func _quest_draw() -> void:
 
 # ---------- toasts, floaters, overlay ----------
 
-## A short line under the top bar. With `where` it is of something to go and see: a tap takes the camera there.
+## A short line at the top: the answer to what the player has just pressed, so it comes at once. What happens by itself
+## goes through notes.news() and waits its turn (Notes).
 func toast(text: String, kind := 0, where := Callable()) -> void:
-	if toasts.get_child_count() >= 3:
-		toasts.get_child(0).queue_free()
-	var glyph: String = ["info", "warn", "ok"][clampi(kind, 0, 2)]
-	if text.begins_with("★ "):
-		glyph = "star"
-		text = text.substr(2)
-	var p := PanelContainer.new()
-	var col: Color = [Color(INK, 0.88), Color(Color("7d1f14"), 0.94), Color(JADE.darkened(0.3), 0.94)][clampi(kind, 0, 2)]
-	var sb := sbox(col, R_BTN, Color(1, 1, 1, 0.25), 1, 6)
-	sb.content_margin_left = 9.0
-	sb.content_margin_right = 12.0
-	p.add_theme_stylebox_override("panel", sb)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var h := hbox(GAP)
-	p.add_child(h)
-	h.add_child(icon(glyph, 26, true))
-	var room := toasts.size.x - 60.0
-	var long := text_w(text, 18) > room
-	var l := lbl(text, 18, CREAM, long)
-	if long:
-		l.custom_minimum_size = Vector2(room, 0)
-	h.add_child(l)
-	if where.is_valid():
-		h.add_child(icon("target", 24, true))
-		tappable(p, func() -> void:
-			go_see(where.call(), 6.5, where)
-			p.queue_free())
-	toasts.add_child(p)
-	if kind == 1:
-		main.sfx.play("warn")
-	elif kind == 2:
-		main.sfx.play("good")
-	var tw := p.create_tween()
-	tw.set_ignore_time_scale(true)   # (as long to read at any speed of the game)
-	tw.tween_interval(8.0 if where.is_valid() else 3.6)
-	tw.tween_property(p, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(p.queue_free)
+	notes.answer(text, kind, where)
 
 ## Somebody has died (Hayat). Whoever the player was walking as: their life is told there and then. A favourite, or
 ## anybody taken suddenly: a word of it, and a tap tells the life.
@@ -1437,7 +1402,7 @@ func _on_passed(rec: Dictionary, led: bool, told: bool) -> void:
 	if led:
 		book.open_memorial(rec)
 	elif told or sudden:
-		toast(("★ " if told else "") + g.hayat.died_text(rec), 1 if sudden else 0, func() -> Vector3:
+		notes.news(("★ " if told else "") + g.hayat.died_text(rec), 1 if sudden else 0, func() -> Vector3:
 			book.open_memorial(rec)
 			return Vector3.INF)
 
