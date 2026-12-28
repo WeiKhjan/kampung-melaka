@@ -126,7 +126,9 @@ func _ready() -> void:
 	if not game.settled and not Game.SAVE_OFF and SaveFile.slot == "":   # no kampung could be read here: a new one must not be sent over the cloud copy
 		cloud.retire()
 	if game.settled and not Game.SAVE_OFF and SaveFile.slot == "" and Shelf.count() > 0:
-		Shelf.tidy(game.kid, game.saved_at)   # (left from being stopped half way to this kampung)
+		var there := Shelf.tidy(game.kid, game.saved_at)   # (left from being stopped half way to this kampung)
+		if cloud.code == "" and not there.is_empty():
+			cloud.resume(there)
 	updater = Updater.of(self)   # a newer version of the game, for installed copies
 	await Loading.step("paint")
 	ui = UI.new()
@@ -727,7 +729,7 @@ func put_away() -> String:
 		return "none"
 	if Shelf.full():
 		return ""
-	var id := Shelf.put(game.save_game(), [cloud.code, cloud.rev, cloud.newer])
+	var id := Shelf.put(game.save_game(), cloud.mine())
 	if id != "":
 		cloud.leave()
 	return id
@@ -813,20 +815,20 @@ func open_kampung(id: String) -> bool:
 	var e := Shelf.entry(id)
 	if e.is_empty() or Shelf.parse(e["save"]).is_empty() or SaveFile.slot != "" or Game.SAVE_OFF:
 		return false
-	var mine := [cloud.code, cloud.rev, cloud.newer]
+	var mine := cloud.mine()
 	var kept := "none"
 	if _own():   # (one goes and one comes: no room is needed)
 		kept = Shelf.put(game.save_game(), mine)
 		if kept == "":
 			return false
-	cloud.leave()
+	mine = cloud.leave()
 	if not SaveFile.replace(e["save"]):
 		if kept != "none":
 			Shelf.remove(kept)
 		cloud.resume(mine)
 		return false
+	cloud.resume(Shelf.in_cloud(e))   # (first the code: stopped in between, the copy left on the shelf is cleared away)
 	Shelf.remove(id)
-	cloud.resume([e["code"], e["rev"], e["newer"]])
 	_restart("play", Shelf.title(e))
 	return true
 
@@ -850,8 +852,8 @@ func drop_current() -> void:
 		var e := Shelf.entry(l["id"])
 		if e.is_empty() or Shelf.parse(e["save"]).is_empty() or not SaveFile.replace(e["save"]):
 			continue
+		cloud.resume(Shelf.in_cloud(e))
 		Shelf.remove(e["id"])
-		cloud.resume([e["code"], e["rev"], e["newer"]])
 		_restart("play", Shelf.title(e))
 		return
 	SaveFile.clear()
@@ -1061,12 +1063,15 @@ func _wake() -> void:
 
 ## A kampung fetched from the cloud takes the place of the one on this device; the game then starts again from it.
 ## The one on this device is kept among the player's others, unless it is the same kampung (an older copy of it) or
-## there is no room. False when the fetched one could not be written: the old kampung then plays on, under its own code.
+## there is no room among them (the player is told so beforehand). False when either of the two could not be written: the
+## old kampung then plays on, under its own code.
 func adopt_save(text: String) -> bool:
-	var mine := [cloud.code, cloud.rev, cloud.newer]
+	var mine := cloud.mine()
 	var d := Shelf.parse(text)
 	var same: bool = d.is_empty() or str(d.get("kid", "")) == game.kid or (cloud.code != "" and str(cloud._pulled.get("code", "")) == cloud.code)
 	var kept := "" if same else put_away()
+	if kept == "" and not same and not Shelf.full():
+		return false
 	if kept == "" or kept == "none":
 		kept = ""
 		cloud.retire()   # before the file changes: stopped in between, a kampung without a code harms nothing in the cloud

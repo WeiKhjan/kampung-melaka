@@ -129,6 +129,7 @@ func pull(from: String) -> void:
 
 ## This device leaves the kampung its code belongs to: nothing more is sent there. The code is remembered in old.
 func retire() -> void:
+	_let_go()
 	if code == "":
 		return
 	old.erase(code)
@@ -140,10 +141,25 @@ func retire() -> void:
 	_sent = []
 	_store()
 
-## The code goes away with a kampung that is put among the player's others (Shelf): its [code, rev, newer]. Unlike
+## A save on its way belongs to the kampung that is being left: its answer (a code, a number) must not be taken for the
+## next one's. Whether it arrived is found out when that kampung is saved again (_sent goes along with it).
+func _let_go() -> void:
+	if not busy or _what != "push":
+		return
+	_http.cancel_request()
+	busy = false
+	saved.emit(false, code, "left")   # (whoever waits for the answer has it now, before anything else is sent)
+
+## What this device knows of its kampung's place in the cloud: [code, rev, newer, saves sent without an answer]. It goes
+## wherever the kampung goes (Shelf).
+func mine() -> Array:
+	return [code, rev, newer, _sent.duplicate()]
+
+## The code goes away with a kampung that is put among the player's others (Shelf): what mine() says of it. Unlike
 ## retire() it is not listed with the old ones, for the kampung itself is still on this device.
 func leave() -> Array:
-	var was := [code, rev, newer]
+	_let_go()
+	var was := mine()
 	code = ""
 	rev = 0
 	newer = false
@@ -167,6 +183,7 @@ func resume(was: Array) -> void:
 	code = was[0]
 	rev = was[1]
 	newer = was[2]
+	_sent = (was[3] as Array).duplicate() if was.size() > 3 else []
 	old.erase(code)
 	_store()
 

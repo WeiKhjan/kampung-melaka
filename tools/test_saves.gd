@@ -6,7 +6,7 @@ extends SceneTree
 ##   XDG_DATA_HOME="$(mktemp -d)" godot --headless --path game --script ../tools/test_saves.gd
 ## It writes and deletes the save file, so it stops unless user:// is empty.
 
-const SERVER := "http://127.0.0.1:8799"
+var SERVER := "http://127.0.0.1:" + (OS.get_environment("SAVES_PORT") if OS.get_environment("SAVES_PORT") != "" else "8799")   # (another port: when something else has that one)
 const CODE_FILE := "user://cloud.cfg"
 var failures := 0
 var main: Node
@@ -41,7 +41,7 @@ func _text(path: String) -> String:
 	return FileAccess.get_file_as_string(path)
 
 func _wipe() -> void:
-	for p: String in [SaveFile.PATH, SaveFile.BACKUP, SaveFile.FRESH, SaveFile.ASIDE, SaveFile.ASIDE_BACKUP, CODE_FILE]:
+	for p: String in [SaveFile.PATH, SaveFile.BACKUP, SaveFile.FRESH, SaveFile.ASIDE, SaveFile.ASIDE_BACKUP, CODE_FILE, "user://run.json", "user://run.bak.json", "user://run.damaged.json", "user://run.damaged.bak.json"]:
 		if FileAccess.file_exists(p):
 			DirAccess.open("user://").remove(p)
 	for id: String in Shelf.ids():
@@ -80,7 +80,7 @@ func _run() -> void:
 		push_error("user:// is not empty: set XDG_DATA_HOME to an empty folder")
 		quit(1)
 		return
-	for part: Callable in [_files, _half_way, _no_room, _cloud, _shelf]:
+	for part: Callable in [_files, _half_way, _no_room, _cloud, _on_the_way, _shelf]:
 		var whole = await part.call()
 		_check(whole == true, "every check of this part was made")   # a script error would leave it early, without a word
 	print("Save checks finished with %d failures" % failures)
@@ -232,6 +232,52 @@ func _cloud() -> bool:
 	_check(main.cloud.code == "" and main.cloud.old == [second], "a new kampung has no code yet")
 	_check(waits.size() == 1 and waits[0]["code"] == first and waits[0]["rev"] == main_rev, "the one before waits with its code")
 	_check(not SaveFile.exists(), "...and no backup of it in the new one's place to come back by mistake")
+	_wipe()
+	return true
+
+## The answer to a save comes after the player has left that kampung for a new one; and the game stopped half way there.
+func _on_the_way() -> bool:
+	print("a kampung left while it is on its way to the cloud")
+	await _boot()
+	_found(1111.0)
+	_check((await _push())[0], "the first has a code")
+	var first: String = main.cloud.code
+	main.cloud.push(main.game.save_game())
+	_found(5.0)   # (no answer yet)
+	while main.cloud.busy:
+		await process_frame
+	_check(main.cloud.code == "", "the new kampung does not take the code of the old one")
+	_check((await _push())[0] and main.cloud.code != first and int((await _there(first))["res"]["emas"]) >= 1111, "...nor its place in the cloud")
+	_check(main.open_kampung(Shelf.list()[0]["id"]), "back to the first")
+	await _again()
+	_check(main.cloud.code == first and (await _push())[0] and not main.cloud.newer, "whose own save is not taken for another device's")
+	# the very first save of a kampung, and the same
+	_wipe()
+	await _boot()
+	_found(1111.0)
+	main.cloud.push(main.game.save_game())
+	_found(5.0)
+	while main.cloud.busy:
+		await process_frame
+	_check(main.cloud.code == "", "a code that comes too late is not given to the new kampung")
+	# stopped on the way to a new kampung: the old one is among the others with its code, and still in its file
+	_wipe()
+	await _boot()
+	_found(1111.0)
+	_check((await _push())[0], "a kampung with a code")
+	first = main.cloud.code
+	_check(main.put_away() != "" and main.cloud.code == "", "put among the others")
+	await _boot()
+	_check(main.game.settled and _gold() >= 1111 and Shelf.count() == 0, "stopped there: it is loaded, once")
+	_check(main.cloud.code == first and main.cloud.rev == 1, "...and has its code still")
+	# one from the cloud, and the one that is here cannot be kept: nothing may be lost
+	var there := JSON.stringify(await _there(first)).replace(main.game.kid, "another")
+	_put(Shelf.DIR + "x", "")
+	DirAccess.open("user://").remove("kampungs")
+	DirAccess.open("user://").rename("kampungsx", "kampungs")   # a file in the way of the folder
+	var here: String = main.game.kid
+	_check(not main.adopt_save(there) and SaveFile.newest()["kid"] == here and main.cloud.code == first and not Game.SAVE_OFF, "no room to keep the one that is here: it is not replaced")
+	DirAccess.open("user://").remove("kampungs")
 	_wipe()
 	return true
 
