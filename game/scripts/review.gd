@@ -4992,13 +4992,16 @@ static func check_feel(m: Node) -> void:
 		g.stirred.emit(b)
 		var most := 0.0
 		var moved := 0.0
-		var from := Time.get_ticks_msec()
-		while f.bouncing(b) and Time.get_ticks_msec() - from < 5000:
+		var took := 0.0   # by the clock of the bounce, which counts no frame longer than 50 ms (Feel._process): a busy machine takes longer
+		var was := Time.get_ticks_usec()
+		while f.bouncing(b) and took < 5000.0:
 			most = maxf(most, (b.node.transform.basis.get_scale() - Vector3.ONE).length())
 			moved = maxf(moved, (b.node.transform * foot).distance_to(rest * foot))
 			await _frame(m)
-		var took := Time.get_ticks_msec() - from
-		ok.call("%s gives (%.2f) and settles in %d ms" % [id, most, took], most > 0.05 and most < 0.3 and took < 1000)
+			var now := Time.get_ticks_usec()
+			took += minf((now - was) * 0.001, 50.0)
+			was = now
+		ok.call("%s gives (%.2f) and settles in %d ms" % [id, most, took], most > 0.05 and most < 0.3 and took > 400.0 and took < 700.0)
 		ok.call("%s: its middle stays (%.4f), and it stands exactly as before" % [id, moved], moved < 0.001 and b.node.transform == rest)
 		ok.call("%s: tiles and door untouched" % id, g.occ == tiles and g.door(b) == door)
 	# ---- a house: put down, then finished by the villagers, then raised ----
