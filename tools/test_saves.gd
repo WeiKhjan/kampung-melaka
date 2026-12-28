@@ -1,5 +1,6 @@
 extends SceneTree
-## A kampung must not get lost: damaged files, full disks, starting over, two devices on one code.
+## A kampung must not get lost: damaged files, full disks, starting over, two devices on one code, and going from
+## one of the player's kampungs to another (Shelf).
 ## Boots the real game again and again, against the Worker in cloud/ running on this computer.
 ##   node cloud/test/server.mjs 8799 &
 ##   XDG_DATA_HOME="$(mktemp -d)" godot --headless --path game --script ../tools/test_saves.gd
@@ -43,6 +44,12 @@ func _wipe() -> void:
 	for p: String in [SaveFile.PATH, SaveFile.BACKUP, SaveFile.FRESH, SaveFile.ASIDE, SaveFile.ASIDE_BACKUP, CODE_FILE]:
 		if FileAccess.file_exists(p):
 			DirAccess.open("user://").remove(p)
+	for id: String in Shelf.ids():
+		Shelf.remove(id)
+	var kept := DirAccess.open(Shelf.DIR)
+	if kept != null:
+		for f: String in kept.get_files():
+			kept.remove(f)
 
 func _push(over := false) -> Array:
 	main.cloud.push(main.game.save_game(), over)
@@ -69,11 +76,11 @@ func _gold() -> int:
 	return int(main.game.res["emas"])
 
 func _run() -> void:
-	if SaveFile.exists() or FileAccess.file_exists(CODE_FILE):
+	if SaveFile.exists() or FileAccess.file_exists(CODE_FILE) or Shelf.count() > 0:
 		push_error("user:// is not empty: set XDG_DATA_HOME to an empty folder")
 		quit(1)
 		return
-	for part: Callable in [_files, _half_way, _no_room, _cloud]:
+	for part: Callable in [_files, _half_way, _no_room, _cloud, _shelf]:
 		var whole = await part.call()
 		_check(whole == true, "every check of this part was made")   # a script error would leave it early, without a word
 	print("Save checks finished with %d failures" % failures)
@@ -218,9 +225,160 @@ func _cloud() -> bool:
 	_check(JSON.parse_string(await _ask("/test/log")).size() == asked and not main.cloud.busy, "nothing is sent by itself")
 	r = await _push(true)
 	_check(r[0] and not main.cloud.newer and int((await _there(first))["res"]["emas"]) < 7777, "the player keeps this one")
-	# starting over
+	var main_rev: int = main.cloud.rev
+	# a new kampung
 	_found(9.0)
-	_check(main.cloud.code == "" and main.cloud.old == [first, second], "starting over leaves the old kampung in the cloud")
-	_check(not SaveFile.exists(), "...and no backup of it here to come back by mistake")
+	var waits: Array = Shelf.list()
+	_check(main.cloud.code == "" and main.cloud.old == [second], "a new kampung has no code yet")
+	_check(waits.size() == 1 and waits[0]["code"] == first and waits[0]["rev"] == main_rev, "the one before waits with its code")
+	_check(not SaveFile.exists(), "...and no backup of it in the new one's place to come back by mistake")
+	_wipe()
+	return true
+
+## After the game has started itself again (it does on the way to another kampung): the new scene, ready.
+func _again() -> void:
+	var was := main
+	while current_scene == null or not is_instance_valid(current_scene) or current_scene == was:
+		await process_frame
+	main = current_scene
+	while main.ui == null or main.moments == null or main.rig.target.x == 0.0:
+		await process_frame
+	main.cloud.set_server(SERVER)
+	await process_frame
+	await process_frame   # (the title goes on into the kampung)
+
+## The button of the list of kampungs that does `what` ("new", "open:<id>", "del:<id>"), below `at`.
+func _kp(at: Node, what: String) -> Button:
+	var walk: Array = [at]
+	while not walk.is_empty():
+		var c: Node = walk.pop_back()
+		walk.append_array(c.get_children())
+		if c is Button and c.has_meta("kp") and c.get_meta("kp") == what and not c.is_queued_for_deletion():
+			return c
+	return null
+
+## The player's kampungs: a new one keeps the old, each can be gone back to, each can be deleted.
+func _shelf() -> bool:
+	print("the player's kampungs")
+	await _boot()
+	_wipe()   # (the game that was just closed wrote its settings once more on the way out)
+	await _boot()
+	_check(Shelf.count() == 0 and not main.game.settled, "none to begin with")
+	_found(1111.0)
+	main.game.story.name = "Seri A"
+	var a_kid: String = main.game.kid
+	_check((await _push())[0], "the first has a code")
+	var a_code: String = main.cloud.code
+	# a new one
+	_check(main.found(1), "a new kampung is begun in another place")
+	main.game.res["emas"] = 2222.0
+	var b_kid: String = main.game.kid
+	var l: Array = Shelf.list()
+	_check(l.size() == 1 and l[0]["name"] == "Seri A" and l[0]["site"] == 0 and l[0]["kid"] == a_kid and l[0]["pop"] > 0, "the one before waits, with its name and place")
+	_check(l[0]["code"] == a_code and main.cloud.code == "" and not main.cloud.old.has(a_code), "its code went with it")
+	_check(Terrain.site_id == 1 and b_kid != a_kid and b_kid != "" and main.game.settled, "the new one is another kampung")
+	_check((await _push())[0] and main.cloud.code != a_code, "it gets a code of its own")
+	var b_code: String = main.cloud.code
+	# and back
+	_check(main.open_kampung(l[0]["id"]), "going over to the first")
+	await _again()
+	_check(main.game.settled and _gold() >= 1111 and _gold() < 2222 and Terrain.site_id == 0 and main.game.kid == a_kid and main.game.story.name == "Seri A", "it is as it was left")
+	_check(main.cloud.code == a_code and main.cloud.rev == 1 and main.playing, "under its own code, and being played")
+	l = Shelf.list()
+	_check(l.size() == 1 and l[0]["kid"] == b_kid and l[0]["site"] == 1 and l[0]["code"] == b_code, "the second waits in its place")
+	var b_id: String = l[0]["id"]
+	# stopped half way: the kampung being played is also still among the others
+	main.game.save_game()
+	var copy := Shelf.put(_text(SaveFile.PATH))
+	var later: Dictionary = JSON.parse_string(_text(SaveFile.PATH))
+	later["time"] = float(later["time"]) + 600.0
+	var newer := Shelf.put(JSON.stringify(later))
+	_check(copy != "" and newer != "" and Shelf.count() == 3, "(two copies of it put there)")
+	await _boot()
+	_check(Shelf.entry(copy).is_empty() and Shelf.count() == 2, "a copy of the kampung being played is cleared away")
+	_check(not Shelf.entry(newer).is_empty(), "...but not one that is newer")
+	_check(main.drop_kampung(newer) and Shelf.count() == 1 and main.cloud.old.is_empty(), "deleting one without a code")
+	# it cannot be written
+	DirAccess.open("user://").make_dir("kampung.new.json")
+	_check(not main.open_kampung(b_id) and Shelf.count() == 1 and main.cloud.code == a_code and not Game.SAVE_OFF and main.game.kid == a_kid, "no room on the device: everything stays as it was")
+	DirAccess.open("user://").remove("kampung.new.json")
+	# files that cannot be read
+	_put(Shelf.DIR + "/broken.json", "{")
+	var cut: Dictionary = JSON.parse_string(_text(Shelf.DIR + "/" + b_id + ".json"))
+	cut["save"] = (cut["save"] as String).left(200)
+	_put(Shelf.DIR + "/cut.json", JSON.stringify(cut))
+	l = Shelf.list()
+	_check(l.size() == 3 and l.filter(func(e: Dictionary) -> bool: return e["bad"]).size() == 1, "a damaged file is listed as one")
+	_check(not main.open_kampung("broken") and not main.open_kampung("cut") and not main.open_kampung("nothing") and main.game.kid == a_kid and Shelf.count() == 3, "what cannot be read is not gone over to")
+	_check(main.drop_kampung("broken") and main.drop_kampung("cut") and Shelf.count() == 1, "...and can be deleted")
+	# deleting one that waits
+	_check(main.drop_kampung(b_id) and Shelf.count() == 0 and main.cloud.old == [b_code] and main.cloud.code == a_code, "deleted: gone here, its code among the old ones")
+	_check(not main.drop_kampung(b_id), "...once")
+	# one from the cloud keeps the one that is here
+	_check(main.found(2), "a third")
+	var c_kid: String = main.game.kid
+	main.cloud.pull(b_code)
+	var r: Array = await main.cloud.loaded
+	_check(r[0] and main.adopt_save(JSON.stringify(r[1])), "the second is fetched from the cloud")
+	await _again()
+	l = Shelf.list()
+	_check(main.game.kid == b_kid and main.cloud.code == b_code and Terrain.site_id == 1, "it is the one being played")
+	_check(l.size() == 2 and l[0]["kid"] == c_kid and l[1]["kid"] == a_kid, "the third was kept, the last played first")
+	main.cloud.pull(b_code)
+	r = await main.cloud.loaded
+	_check(r[0] and main.adopt_save(JSON.stringify(r[1])), "fetched once more")
+	await _again()
+	_check(Shelf.count() == 2 and main.game.kid == b_kid and main.cloud.code == b_code, "the same kampung is not kept beside itself")
+	# deleting the one being played
+	main.drop_current()
+	await _again()
+	_check(main.game.settled and main.game.kid == c_kid and Shelf.count() == 1 and main.cloud.code == "" and main.cloud.old[0] == b_code, "deleted: the one played last takes its place")
+	main.drop_current()
+	await _again()
+	_check(main.game.kid == a_kid and Shelf.count() == 0 and main.cloud.code == a_code and _gold() >= 1111, "and then the first")
+	main.drop_current()
+	await _again()
+	_check(not main.game.settled and not SaveFile.exists() and Shelf.count() == 0 and main.cloud.code == "" and main.cloud.old[0] == a_code, "the last one deleted: nothing left, a new player again")
+	# room
+	_found(5.0)
+	var mine: String = main.game.kid
+	var one: Dictionary = JSON.parse_string(main.game.save_game())
+	for k in Shelf.ROOM:
+		one["kid"] = "k%d" % k
+		one["time"] = 1000.0 + k
+		Shelf.put(JSON.stringify(one))
+	_check(Shelf.full() and not main.found(1) and main.game.kid == mine and Terrain.site_id == 0 and SaveFile.exists(), "no room for another: the present one plays on")
+	main.ui.open_kampungs()
+	_check(_kp(main.ui.sheet_body, "new") != null and _kp(main.ui.sheet_body, "new").disabled, "the list says so")
+	var last: String = Shelf.list()[-1]["id"]
+	_kp(main.ui.sheet_body, "del:" + last).pressed.emit()
+	_check(Shelf.count() == Shelf.ROOM and _kp(main.ui.sheet_body, "open:" + last) == null, "Delete asks first")
+	_kp(main.ui.sheet_body, "del:" + last).pressed.emit()
+	_check(Shelf.count() == Shelf.ROOM - 1 and Shelf.entry(last).is_empty() and not _kp(main.ui.sheet_body, "new").disabled, "pressed again: deleted, and there is room")
+	_kp(main.ui.sheet_body, "del:now").pressed.emit()
+	_check(SaveFile.exists() and main.game.kid == mine, "the one being played: asked first too")
+	main.ui.close_sheet()
+	main.ui.open_kampungs()
+	var first: String = Shelf.list()[0]["id"]
+	_kp(main.ui.sheet_body, "open:" + first).pressed.emit()
+	await _again()
+	_check(main.game.kid == "k%d" % (Shelf.ROOM - 1) and Shelf.count() == Shelf.ROOM - 1 and Shelf.list()[0]["kid"] == mine, "Play goes over to it")
+	main.ui.open_kampungs()
+	_kp(main.ui.sheet_body, "new").pressed.emit()
+	_check(main.ui.picking and main.game.kid == "k%d" % (Shelf.ROOM - 1) and Shelf.count() == Shelf.ROOM - 1, "a new one: first the choice of places, nothing is moved yet")
+	# none loaded, but some wait: the title offers them
+	for p: String in [SaveFile.PATH, SaveFile.BACKUP]:
+		DirAccess.open("user://").remove(p.get_file())
+	await _boot()
+	main.ui.show_title()
+	var cozy: Button = null
+	for b: Node in main.ui.title.find_children("*", "Button", true, false):
+		if b.has_meta("mode") and b.get_meta("mode") == "mode_cozy":
+			cozy = b
+	cozy.pressed.emit()
+	_check(not main.game.settled and not main.ui.picking and _kp(main.ui.title, "open:" + Shelf.list()[0]["id"]) != null and _kp(main.ui.title, "new") != null, "the title lists them")
+	_kp(main.ui.title, "open:" + Shelf.list()[0]["id"]).pressed.emit()
+	await _again()
+	_check(main.game.settled and main.game.kid == mine and Shelf.count() == Shelf.ROOM - 2, "and one is gone back to")
 	_wipe()
 	return true

@@ -256,6 +256,22 @@ static func open(m: Node, what: String) -> void:
 	if what == "build":
 		ui.open_build()
 		return
+	if what == "kampungs":   # the player's kampungs (Shelf), with two made-up ones that wait; --pick=sure: Delete pressed once on the first; --pick=title: as the title page shows them
+		var box: Container = ui.sheet_body
+		if m.arg("pick") == "title":
+			ui.show_kampungs()
+			box = ui.title.find_children("*", "ScrollContainer", true, false)[0].get_child(0)
+		else:
+			ui.open_kampungs()
+		ui._kp_armed = "demo1" if m.arg("pick") == "sure" else ""
+		var now := Time.get_unix_time_from_system()
+		var at := box.get_child_count() - 1   # before the button for a new one
+		for e: Dictionary in [{"id": "demo2", "name": "", "site": 6, "day": 7, "pop": 14, "time": now - 9 * 86400.0, "bad": false, "code": ""},
+				{"id": "demo1", "name": "Kampung Bunga Raya", "site": 1, "day": 48, "pop": 86, "time": now - 2 * 86400.0, "bad": false, "code": ""}]:
+			var r: Control = ui._kampung_row(e, func() -> void: pass)
+			box.add_child(r)
+			box.move_child(r, at)
+		return
 	if what == "stores":   # the stores; --pick=padi: with the tip of that kind of goods (--taps=2: tapped twice)
 		ui.open_stores()
 		if ui.store_taps.has(m.arg("pick")):
