@@ -54,6 +54,7 @@ func _r() -> float:
 func _all() -> void:
 	Anim.ready()
 	mo.on = true
+	g.peace = true   # (no tiger of its own accord: those here are sent for)
 	Prefs.auto_cam = true
 	Prefs.quick_night = false
 	Prefs.told_night = true
@@ -606,15 +607,16 @@ func _worn() -> Array:
 
 # ---------- pictures ----------
 
-## --pick=<kind>[,tree][,house]
+## --pick=<kind>[,tree][,house][,night][,rain]
 func _picture(pick: String) -> void:
 	var l := pick.split(",")
 	await _clear()
-	if l.has("night"):
-		g.sky.t = 0.68
 	await _stage(l[0])
 	if l.has("night"):
-		g.sky.t = 0.68
+		g.sky.t = 0.62
+	if l.has("rain"):
+		g.sky.raining = true
+		g.sky.rain_left = 999.0
 	await _gather()
 	await _arrive()
 	if l.size() > 1 and (l.has("tree") or l.has("house")):

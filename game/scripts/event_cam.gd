@@ -7,13 +7,16 @@ extends RefCounted
 ##     the one person a note is about; else whoever is about the place. Those who straggle far off are left out.
 ##   * HOW NEAR: so that they fill the free part of the screen, between the bars, notes and panels: one person as near as
 ##     Follow, a crowd as far off as it takes. Where nobody is (yet), as far as whoever sent the camera says.
+##     A note about a place, not about people, shows the place, and whoever stands about it.
 ##   * HOW LONG: it stays with them as they move, until it is over; then the window shuts and the view rests where it is.
-##     A drag, a pinch, a tap on the map, a panel or another card, or following somebody, and it lets go at once.
+##     A drag, a pinch, a tap on the map, a panel or another card, following somebody, or the camera being sent
+##     elsewhere, and it lets go at once.
 ## It never starts by itself: when the camera goes anywhere, and whether it may (Prefs.auto_cam), is up to Moments.
 
 const NEAREST := 3.6         # one person, as Follow...
 const NEAREST_TALL := 3.0    # ...and on an upright phone, where the picture is narrow and tall
 const PLACE := 4.8           # a place, and whoever happens to be about it
+const BUILDING := 6.5        # a building, with what lies at it (the harbour and the ship)
 const FARTHEST := 8.0        # a crowd (the window works nearer than 9)
 const TALL := 0.62           # a body with something on its head
 const ABOUT := 4.6           # tiles from the middle of a scene: whoever is further off is on their way, or a straggler
@@ -108,6 +111,9 @@ func tick(dt: float) -> void:
 	var open := _panel()
 	if (open != "" and open != _had) or main.walk.mode != "" or not ui.placing.is_empty():
 		let_go()
+		return
+	if _aim != Vector3.INF and rig._goal != _aim:   # somebody has sent the camera elsewhere
+		_over()
 		return
 	_had = open
 	_t += dt
@@ -232,8 +238,7 @@ func _frame(dt: float) -> void:
 	if b != null and b.woe == "fire":
 		fire = b
 	var least := NEAREST if s.x > s.y else NEAREST_TALL
-	if _act == null and not _one and not _foe(_p):
-		least = minf(PLACE, _ask) if b == null else _ask   # (a building is to be seen as well: the harbour and the ship at it)
+	var only := _act == null and not _one and not _foe(_p)   # a place, not people: that is what the camera looks at
 	var z := _ask
 	var box := Rect2()
 	var d := rig.dir()
@@ -253,9 +258,7 @@ func _frame(dt: float) -> void:
 			d = _dir(z)
 			up = d.cross(right)
 			while true:
-				box = Rect2(pts[0].dot(right), pts[0].dot(up), 0, 0)
-				for q in pts:
-					box = box.expand(Vector2(q.dot(right), q.dot(up))).expand(Vector2(q.dot(right), q.dot(up) + TALL * up.y))
+				box = _box(pts, right, up)
 				var per := maxf((box.size.x + 0.7) / (free.size.x * 0.9), (box.size.y + 0.3) / (free.size.y * 0.9))   # tiles to a pixel
 				z = per * minf(s.x, s.y)
 				if z <= FARTHEST or pts.size() < 3:
@@ -267,6 +270,12 @@ func _frame(dt: float) -> void:
 						far = k
 				pts.remove_at(far)
 			z = clampf(z, least, FARTHEST)
+	if only:
+		z = minf(_ask, PLACE if b == null else BUILDING)
+		d = _dir(z)
+		up = d.cross(right)
+		if not pts.is_empty():
+			box = _box(pts, right, up)
 	# the middle of them, on the ground they stand on
 	@warning_ignore("integer_division")
 	var ground: float = minf(lows[-1], lows[lows.size() / 2] + 0.5) if not lows.is_empty() else 0.0
@@ -277,7 +286,7 @@ func _frame(dt: float) -> void:
 	var off := free.get_center() - s * 0.5
 	var lift := 0.28 * smoothstep(CamRig.FAR, CamRig.CLOSE, z)
 	var look := _on_plane(c + Vector2(-off.x, off.y) * per_px, right, up, d, lift)
-	var aim := Vector3(look.x, 0, look.z)
+	var aim := Vector3(look.x, 0, look.z) if not only and not pts.is_empty() else _p
 	if _aim == Vector3.INF or pts.size() < 3 or aim.distance_to(_aim) > 0.07 * z:   # (a crowd that mills about does not rock the view)
 		_aim = Vector3(clampf(aim.x, 2.0, Terrain.N - 2.0), 0, clampf(aim.z, 2.0, Terrain.N - 2.0))
 	if _zoom <= 0.0 or not _seen or absf(z - _zoom) > 0.08 * _zoom:
@@ -299,6 +308,13 @@ func _frame(dt: float) -> void:
 	size = lerpf(size, rad, ease_) if _seen else rad
 	_seen = true
 	main.walk.sight.show(centre, size, eyes, fire)
+
+## The room people take on the screen, from their feet to the top of their hats.
+static func _box(pts: Array[Vector3], right: Vector3, up: Vector3) -> Rect2:
+	var box := Rect2(pts[0].dot(right), pts[0].dot(up), 0, 0)
+	for q in pts:
+		box = box.expand(Vector2(q.dot(right), q.dot(up))).expand(Vector2(q.dot(right), q.dot(up) + TALL * up.y))
+	return box
 
 ## The point at this height which is seen at `c` (along the screen's right and up).
 static func _on_plane(c: Vector2, right: Vector3, up: Vector3, d: Vector3, y: float) -> Vector3:
