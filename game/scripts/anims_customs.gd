@@ -227,7 +227,7 @@ static func _restu(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	_feet(p)
 	var give := Anim.hill(c, 0.5, 1.15, 4.5, 5.05)
 	var pat := Anim.hill(c, 2.2, 2.9, 3.5, 3.95)   # (lifted again before the head comes up)
-	var low := clampf((0.52 - r.cue2.y) * 1.3, 0.05, 0.22) if r.cue2 != Vector3.ZERO else 0.15
+	var low := clampf((0.52 - r.cue2.y) * 1.3, 0.05, 0.13) if r.cue2 != Vector3.ZERO else 0.1
 	# the hand is laid on the near side of the head (her own left): it need not reach across, and it is seen
 	var on := r.cue2 + Vector3(0.045, -0.012, 0).rotated(UP, tw)
 	var grown := m.y > 0.24   # a grown son or daughter: their head is out of reach; both hands close over theirs instead

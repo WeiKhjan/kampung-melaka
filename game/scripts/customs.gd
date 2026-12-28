@@ -68,7 +68,7 @@ const HAND_FWD := 0.13      # how far before them the elder holds out the hand (
 const HAND_CHILD := 0.2     # ...and how high: for a child, for a grown son or daughter
 const HAND_GROWN := 0.285
 const FEET_FWD := 0.08      # the toes of somebody, before the middle of them
-const FEET_NEAR := 0.23     # how near the younger one comes to them
+const FEET_NEAR := 0.255     # how near the younger one comes to them
 const STEP := 0.12          # the step the younger one takes up to the feet, and back again
 const TO_CAM := 0.04       # how far towards the camera the hands meet (model units)
 const COME := 5.0           # seconds to get into place before it is given up
@@ -429,7 +429,8 @@ func _place(r: Rite) -> bool:
 	var now := goes.pos - still.pos
 	if now.length() < 0.01:
 		now = side
-	var first := side if side.dot(now) >= 0.0 else -side
+	# the one who comes stands to the left as we see them, where faces and hands show best, unless that is clear round the other
+	var first := side if side.dot(now) > 0.5 * now.length() else -side
 	var tries: Array[Vector2] = [first, first.rotated(0.6), first.rotated(-0.6), now.normalized(), -first]
 	for d: Vector2 in tries:
 		var to := still.pos + d * gap
@@ -683,6 +684,13 @@ func _end(r: Rite, _done: bool) -> void:
 			if u.gm == other:
 				u.gr = 0.0
 				u.gm = null
+
+## Asked by Agents.take: this one is wanted for something else, so the custom they are in is left and both are free.
+func let_go(u: Agents.Unit) -> void:
+	if u.rite != "":
+		var r := in_rite(u)
+		if r != null:
+			_end(r, false)
 
 ## Everybody is let go at once (a storm breaks, raiders land, another kampung is loaded).
 func stop_all() -> void:

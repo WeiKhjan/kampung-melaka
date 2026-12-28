@@ -644,6 +644,8 @@ func _held(u: Unit) -> bool:
 func take(u: Unit) -> void:
 	if u.role == "kin":
 		kith._leave_scene(u)
+	if g.customs != null:   # (in the middle of a custom with somebody: that is left, both are free)
+		g.customs.let_go(u)
 	_drop_load(u)
 	_leave_place(u)
 	if not u.node.visible or u.state == "sleep":

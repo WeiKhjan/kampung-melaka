@@ -193,7 +193,8 @@ static func _one(g: Game, near: Vector2, who: Array, but: Agents.Unit = null, ap
 	var age := int(who[2])
 	for u: Agents.Unit in (g.agents.folk if age == 1 else g.agents.kin):
 		if u == but or (apart and but != null and u.home == but.home) or u.age != age or u.comm != who[0] or u.home == null or u.gone or u.dead \
-				or not u.node.visible or u.director != null or u.led or u.ill > 0.0 or u.state in ["sleep", "home"]:
+				or not u.node.visible or u.director != null or u.led or u.ill > 0.0 or u.state in ["sleep", "home"] \
+				or not (u.role == "villager" or u.role == "kin") or u.fighter or u.lying:   # (a guard at arms keeps the plain greeting)
 			continue
 		var q := u.pos.distance_squared_to(near) + (0.0 if u.fem == who[1] else 1e6)
 		if q < bd:
@@ -233,11 +234,11 @@ static func _calm(g: Game) -> void:
 	g.sky.next_rain = 9999.0
 	g.haz.storm = 0.0
 	g.haz.storm_at = -1.0
-	if g.sky.t > D.WORK_END + 0.1 and g.sky.t < D.WAKE_AT:
+	if g.sky.t >= D.SLEEP_AT and g.sky.t < D.WAKE_AT:   # (asleep: nobody about)
 		g.sky.t = 0.3
 
 ## Brings two villagers to an open spot as the pair of a custom, begins it and plays it until `at` seconds into it.
-static func stage_pair(g: Game, id: String, where: Vector2, at: float) -> Customs.Rite:
+static func stage_pair(g: Game, id: String, where: Vector2, at: float, here := false) -> Customs.Rite:
 	var a := g.agents
 	var c := g.customs
 	var cs: Array = CAST[id]
@@ -292,7 +293,7 @@ static func stage_pair(g: Game, id: String, where: Vector2, at: float) -> Custom
 		guest.pos = host.pos + Vector2(0.45, -0.45)
 	else:   # of one family, before their door
 		x.kid = y.pid
-		var door := _clear(g, g.door(x.home), 3.5)
+		var door := where if here and not id in ["teh", "minum"] else _clear(g, g.door(x.home), 3.5)   # (pictures: where the camera is)
 		if door == Vector2.INF:
 			print("   no open ground before the house of ", a.name_of(x))
 			return null
@@ -331,14 +332,15 @@ static func stage(m: Node, spec: String) -> void:
 	_calm(g)
 	g.customs.off = true
 	var where := Vector2(m.rig.target.x, m.rig.target.z)
-	var spot := g.agents.open_near(where, 2.5)
-	var r := stage_pair(g, id, spot if spot != Vector2.INF else where, at)
+	var spot := _clear(g, where, 3.0)
+	var r := stage_pair(g, id, spot if spot != Vector2.INF else where, at, true)
 	if r == null:
 		print("bad: no room for ", id)
 		return
 	m.rig.target = (r.a.node.position + r.b.node.position) * 0.5
+	m.rig._has_goal = false
 	m.rig.refresh()
-	print("STAGE %s %s with %s, %.1f s in" % [id, g.agents.name_of(r.a), g.agents.name_of(r.b), r.t])
+	print("STAGE %s %s with %s, %.1f s in, at %s" % [id, g.agents.name_of(r.a), g.agents.name_of(r.b), r.t, m.rig.target])
 
 # ---------- the check ----------
 
@@ -565,7 +567,8 @@ static func _clear(g: Game, p: Vector2, within: float) -> Vector2:
 	for ix in range(-6, 7):
 		for iy in range(-6, 7):
 			var q := p + Vector2(ix, iy) * (within / 6.0)
-			if q.distance_to(p) > within or q.distance_to(p) >= best.distance_to(p) or not a._room_at(q):
+			var front := p + Front.CAM * minf(1.2, within * 0.7)   # (on the camera's side of the house: there they are seen)
+			if q.distance_to(p) > within or q.distance_to(front) >= best.distance_to(front) or not a._room_at(q):
 				continue
 			var good := true
 			for k in 16:
@@ -804,7 +807,7 @@ static func _walked(m: Node, g: Game) -> void:
 			okay = okay and u.gr > 0.0 and u.anim != ""
 		if not okay:
 			for x: Agents.Unit in [u, e]:
-				print("   %s; %s: state %s led %s gr %.1f rite '%s' cargo '%s' seat '%s' lift %.2f sl %.2f held %s tipsy %s afloat %s aboard %s visit %s tip %.1f ill %.1f vis %s dir %s" % [c.broke, a.name_of(x), x.state, x.led, x.gr, x.rite,
+				print("   %s; %s: role %s fighter %s lying %s state %s led %s gr %.1f rite '%s' cargo '%s' seat '%s' lift %.2f sl %.2f held %s tipsy %s afloat %s aboard %s visit %s tip %.1f ill %.1f vis %s dir %s" % [c.broke, a.name_of(x), x.role, x.fighter, x.lying, x.state, x.led, x.gr, x.rite,
 					x.cargo, x.seat, x.lift, x.sl, x.held, x.tipsy, x.afloat, x.aboard, x.visit != null, x.tip_t, x.ill, x.node.visible, x.director != null])
 		_ok(okay, what)
 		u.kid = was
