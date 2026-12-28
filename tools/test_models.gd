@@ -36,7 +36,7 @@ func _initialize() -> void:
 					if variant and door == Models.mesh("door_leaf", level):
 						push_error("Lost door variant %d#%d" % [level, variant])
 						failures += 1
-	for id: String in ["dhow", "junk", "lanun", "rice"]:
+	for id: String in ["dhow", "junk", "lanun", "rice", "sisi_melayu", "sisi_cina", "sisi_india", "sisi_kadazan", "sisi_iban"]:
 		_check("model", id, Models.mesh(id))
 	for id: String in Chars.COSTUMES:
 		for v in (3 if Chars.COSTUMES[id].top.size() > 1 else 1):

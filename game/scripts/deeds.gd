@@ -430,6 +430,26 @@ const AT := {
 		{"id": "strike", "icon": "sound", "name": ["敲一下铜锣", "Strike the great gong", "Pukul gong"], "anim": "gong_beat", "secs": 6, "sound": "gong_big", "say": [
 			["嗡——声音传遍了整个甘榜。", "It booms right across the kampung.", "Bergema bunyinya ke seluruh kampung."]]},
 	],
+	"datuk_kong": [
+		{"id": "tidy", "icon": "faith", "name": ["打扫神龛", "Sweep before the shrine", "Sapu di hadapan tokong"], "anim": "sweep", "secs": 8, "joy": 0.2, "say": [
+			["落叶扫干净了，换上一杯热茶。", "The leaves are swept away and the tea is fresh.", "Daun kering sudah disapu, tehnya pun baru."]]},
+	],
+	"beduk": [
+		{"id": "beat", "icon": "sound", "name": ["敲大鼓", "Beat the beduk", "Palu beduk"], "anim": "gong_beat", "secs": 6, "sound": "beduk", "say": [
+			["咚，咚——田里的人也听见了。", "Dum, dum: they can hear it out in the fields.", "Dum, dum, sampai ke sawah kedengarannya."]]},
+	],
+	"kuil_kecil": [
+		{"id": "garland", "icon": "decor", "name": ["挂上花环", "Hang a fresh garland", "Gantung kalungan bunga"], "anim": "hang", "secs": 8, "joy": 0.2, "say": [
+			["万寿菊和茉莉，香了一条路。", "Marigold and jasmine; the whole path smells of it.", "Bunga tahi ayam dan melur, harum sepanjang jalan."]]},
+	],
+	"sininggazanak": [
+		{"id": "remember", "icon": "heart", "name": ["静静站一会儿", "Stand a while in silence", "Berdiri diam sebentar"], "anim": "listen", "secs": 8, "joy": 0.2, "say": [
+			["没有后人，却有人记得。", "No heir, and still remembered.", "Tiada waris, namun masih dikenang."]]},
+	],
+	"pandong": [
+		{"id": "look_pua", "icon": "eye", "name": ["细看 pua kumbu 的花纹", "Look closely at the pua kumbu", "Amati corak pua kumbu"], "anim": "study", "secs": 7, "joy": 0.2, "say": [
+			["每个花纹都有名字，织布的人都记得。", "Every pattern has a name, and the weaver knows them all.", "Setiap corak ada namanya, dan penenunnya ingat semuanya."]]},
+	],
 	"kolam_rangoli": [
 		{"id": "draw", "icon": "decor", "name": ["学画彩米画", "Learn to draw a kolam", "Belajar melukis kolam"], "anim": "kolam_draw", "secs": 10, "joy": 0.2, "say": [
 			["一点一点连起来，成了一朵花。", "Dot joined to dot, and it is a flower.", "Titik demi titik disambung, jadilah sekuntum bunga."]]},
