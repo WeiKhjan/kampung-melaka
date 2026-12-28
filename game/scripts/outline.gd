@@ -96,11 +96,13 @@ func _node_of(c: Object) -> Node3D:
 			n = g.works.job_of(b).prop
 	return n if n != null and is_instance_valid(n) and not n.is_queued_for_deletion() else null
 
-## How much is drawn for the line: Saver, a phone (the app or its browser), a computer.
-static func look() -> String:
+## How much is drawn for the line: Saver, a building on a phone (the app or its browser), all else. A villager is small
+## and soon behind something, so theirs is drawn in full there too.
+static func look(c: Object) -> String:
 	if Prefs.low:
 		return "plain"
-	return "light" if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") else "full"
+	var phone := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	return "light" if phone and c is Game.Bld else "full"
 
 ## Lays the line over all that belongs to the thing, and takes it off what no longer does.
 func _wear() -> void:
@@ -109,7 +111,7 @@ func _wear() -> void:
 	var cloth: Array[GeometryInstance3D] = []
 	if _root != null:
 		_gather(_root, cloth)
-	var style := look()
+	var style := look(_for)
 	if style != _style:
 		_style = style
 		_shine(maxf(0.0, 1.0 - _age / GLOW))
