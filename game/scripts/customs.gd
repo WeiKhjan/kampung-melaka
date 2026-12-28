@@ -281,8 +281,9 @@ func ready(u: Agents.Unit, led_ok := false) -> bool:
 		return false
 	if u.led:
 		return led_ok
-	if u.role == "kin":
-		return u.state in ["idle", "go", "there"]
+	if u.role == "kin":   # (on the way to a game with others, or waiting there for them: called away, the game would be over for all)
+		var s: Kin.Scene = g.agents.kith._of.get(u)
+		return u.state in ["idle", "go", "there"] and (s == null or s.who.size() == 1)
 	return u.state in FREE
 
 ## Asked by Agents.greet: have these two a custom of their own? True: they are at it, and the plain greeting is not needed.

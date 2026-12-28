@@ -397,6 +397,7 @@ static func check(m: Node) -> void:
 	_two_doors(g)
 	_played(g)
 	_called_away(g)
+	_at_a_game(g)
 	_saved(g)
 	_walked(m, g)
 	_by_themselves(g)
@@ -789,6 +790,72 @@ static func _called_away(g: Game) -> void:
 			y.gone = false
 	run(g, 0.5)
 	_ok(c.rites.is_empty(), "nothing is left over")
+
+## Children who are on their way to a game together, or waiting at the place for one another, are left to it: a custom
+## that took one of them would end the game for all. Somebody alone at a thing of their own may be called.
+static func _at_a_game(g: Game) -> void:
+	var c := g.customs
+	var kith := g.agents.kith
+	c.stop_all()
+	_calm(g)
+	g.sky.t = 0.3
+	var where := _spot(g)
+	var tried := 0
+	for comm: String in COMMS:
+		var kids: Array = []
+		for u: Agents.Unit in g.agents.kin:
+			if u.age == 0 and u.comm == comm and kids.size() < 2 and _usable(u):
+				kids.append(u)
+		if kids.size() < 2:
+			continue
+		for u: Agents.Unit in kids:
+			kith._leave_scene(u)
+			g.agents.take(u)
+			u.state = "idle"
+			u.timer = 90.0
+			u.gr = 0.0
+			u.hail = 0.0
+		var home: Game.Bld = (kids[0] as Agents.Unit).home
+		var grown := _one(g, where, [comm, true, 1], null)
+		if grown == null:
+			continue
+		var was := grown.home
+		grown.home = home   # (of one house: there is always something between a parent and a child)
+		grown.pos = where
+		(kids[0] as Agents.Unit).pos = where + Vector2(0.5, 0)
+		(kids[1] as Agents.Unit).pos = where + Vector2(0.5, 0.5)
+		if c.options(kids[0], grown, "rumah").is_empty() or not c.ready(kids[0]):
+			grown.home = was
+			continue
+		tried += 1
+		for state: String in ["go", "there"]:
+			kith._begin("congkak", kids, where + Vector2(2, 0), [Vector2(-0.186, 0), Vector2(0.186, 0)], ["congkak 60 f90 clk=1", "congkak_b 60 f-90 clk=1"], 48.0)
+			var s: Kin.Scene = kith._of.get(kids[0])
+			for u: Agents.Unit in kids:
+				u.state = state
+			c.off = false
+			c._next = 0.0
+			for k in g.agents.kin.size() * 3:   # (everybody at home is looked at at least once)
+				c._next = 0.0
+				c._seek()
+				for r: Customs.Rite in c.rites.duplicate():
+					if not (r.a in kids or r.b in kids):
+						c._end(r, false)
+			c._next = 0.0
+			var met := c.meet(grown, kids[0])
+			c.off = true
+			_ok(not met and c.in_rite(kids[0]) == null and s in kith.scenes, "%s: two children %s are left to their game" % [comm, "on their way to a game" if state == "go" else "waiting for one another"])
+			c.stop_all()
+			kith._leave_scene(kids[0])
+			for u: Agents.Unit in kids:
+				u.gr = 0.0
+				u.hail = 0.0
+		# ... and alone with a kite: may be called
+		kith._begin("kite", [kids[0]], where + Vector2(2, 0), [Vector2.ZERO], ["kite 36 f225"], 36.0)
+		_ok(c.ready(kids[0]), "%s: a child alone on the way to a kite may be called" % comm)
+		kith._leave_scene(kids[0])
+		grown.home = was
+	_ok(tried > 0, "%d pairs of children were tried on their way to a game" % tried)
 
 ## Saved in the middle: nothing of a rite is in the save, it plays on to its end; a save from before loads.
 static func _saved(g: Game) -> void:
