@@ -10,6 +10,9 @@ extends Node
 
 signal saved(ok: bool, code: String, err: String)       ## after push(): the code the save now lives under
 signal loaded(ok: bool, data: Dictionary, err: String)  ## after pull(): the save, as game.gd wrote it
+signal board_posted(ok: bool, d: Dictionary, err: String)   ## after board_post(): {id, key, score, rank, of}
+signal board_listed(ok: bool, top: Array, of: int, err: String)   ## after board_top(): [{id, name, score, parts, updated, shot}]
+signal board_pic(id: int, tex: Texture2D)                   ## after board_shot(): the kampung's picture (null: none)
 
 ## The server's address for the phone and desktop apps and for web builds hosted elsewhere (the Worker in /cloud).
 ## Empty: a browser build uses the address it was loaded from; the apps have no cloud saves.
@@ -25,6 +28,10 @@ var rev := 0            ## the newest cloud save this device has seen (0: not kn
 var newer := false      ## another device has saved this kampung since: nothing is sent until the player has chosen
 var old: Array = []     ## codes of kampungs this device had before, newest first
 var busy := false
+var board_key := ""     ## the scoreboard: this kampung's entry is ours to renew with this key
+var board_id := 0       ## ... and this is its number on the board (0: never posted)
+var board_rank := 0
+var board_score := 0
 var _base := ""
 var _http: HTTPRequest
 var _what := ""
@@ -42,6 +49,10 @@ func _ready() -> void:
 	if cf.load(FILE) == OK:
 		code = tidy(str(cf.get_value("cloud", "code", "")))
 		last_sync = int(cf.get_value("cloud", "time", 0))
+		board_key = tidy(str(cf.get_value("board", "key", "")))
+		board_id = int(cf.get_value("board", "id", 0))
+		board_rank = int(cf.get_value("board", "rank", 0))
+		board_score = int(cf.get_value("board", "score", 0))
 		rev = int(cf.get_value("cloud", "rev", 0))
 		newer = bool(cf.get_value("cloud", "newer", false))
 		old = cf.get_value("cloud", "old", [])
@@ -213,8 +224,76 @@ func _store() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("cloud", "code", code)
 	cf.set_value("cloud", "time", last_sync)
+	cf.set_value("board", "key", board_key)
+	cf.set_value("board", "id", board_id)
+	cf.set_value("board", "rank", board_rank)
+	cf.set_value("board", "score", board_score)
 	cf.set_value("cloud", "rev", rev)
 	cf.set_value("cloud", "newer", newer)
 	cf.set_value("cloud", "old", old)
 	cf.set_value("cloud", "sent", _sent)
 	cf.save(FILE)
+
+# ---------- the scoreboard ----------
+# Every kampung that was posted, across all players: its name, its score with the breakdown, and a picture.
+# No account: the server hands this device a key with the first post, and with it the entry can be renewed.
+
+## One request of its own (the board does not wait for a save in progress). done(ok, status, body).
+func _ask(url: String, method: int, body: String, done: Callable) -> void:
+	var h := HTTPRequest.new()
+	h.timeout = 25.0
+	add_child(h)
+	h.request_completed.connect(func(result: int, status: int, _hd: PackedStringArray, bytes: PackedByteArray) -> void:
+		h.queue_free()
+		done.call(result == HTTPRequest.RESULT_SUCCESS and status >= 200 and status < 300, status, bytes))
+	if h.request(url, ["content-type: application/json"], method, body) != OK:
+		h.queue_free()
+		done.call_deferred(false, 0, PackedByteArray())
+
+static func _err(bytes: PackedByteArray, status: int) -> String:
+	var d = JSON.parse_string(bytes.get_string_from_utf8()) if not bytes.is_empty() else null
+	return str(d.get("error", "server")) if typeof(d) == TYPE_DICTIONARY else ("offline" if status == 0 else "server")
+
+## Posts this kampung (or renews its entry): the name, the score breakdown {row: [value, points]} and a small JPEG.
+func board_post(name: String, parts: Dictionary, jpg: PackedByteArray) -> void:
+	if not available():
+		board_posted.emit.call_deferred(false, {}, "no_server")
+		return
+	var body := {"name": name, "parts": parts}
+	if board_key != "":
+		body["key"] = board_key
+	if not jpg.is_empty():
+		body["shot"] = Marshalls.raw_to_base64(jpg)
+	_ask(_base + "/api/board", HTTPClient.METHOD_POST, JSON.stringify(body), func(ok: bool, status: int, bytes: PackedByteArray) -> void:
+		var d = JSON.parse_string(bytes.get_string_from_utf8()) if ok else null
+		if typeof(d) != TYPE_DICTIONARY:
+			board_posted.emit(false, {}, _err(bytes, status))
+			return
+		board_key = str(d.get("key", board_key))
+		board_id = int(d.get("id", 0))
+		board_rank = int(d.get("rank", 0))
+		board_score = int(d.get("score", 0))
+		_store()
+		board_posted.emit(true, d, ""))
+
+func board_top(n := 50) -> void:
+	if not available():
+		board_listed.emit.call_deferred(false, [], 0, "no_server")
+		return
+	_ask(_base + "/api/board?n=%d" % n, HTTPClient.METHOD_GET, "", func(ok: bool, status: int, bytes: PackedByteArray) -> void:
+		var d = JSON.parse_string(bytes.get_string_from_utf8()) if ok else null
+		if typeof(d) != TYPE_DICTIONARY or typeof(d.get("top")) != TYPE_ARRAY:
+			board_listed.emit(false, [], 0, _err(bytes, status))
+			return
+		board_listed.emit(true, d["top"], int(d.get("of", 0)), ""))
+
+func board_shot(id: int) -> void:
+	if not available():
+		board_pic.emit.call_deferred(id, null)
+		return
+	_ask(_base + "/api/board/%d/shot" % id, HTTPClient.METHOD_GET, "", func(ok: bool, _status: int, bytes: PackedByteArray) -> void:
+		var img := Image.new()
+		if not ok or img.load_jpg_from_buffer(bytes) != OK:
+			board_pic.emit(id, null)
+			return
+		board_pic.emit(id, ImageTexture.create_from_image(img)))
