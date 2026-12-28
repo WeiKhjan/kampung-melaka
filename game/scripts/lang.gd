@@ -1074,6 +1074,7 @@ const T := {
 	"do_gaze": ["在水边看灯影", "Watching the lights on the water", "Menikmati cahaya di air"],
 	"malam_note": ["晚饭后，村里人出来了：有人沿着水边散步，有人点着火把钓鱼……", "After dinner the kampung comes out of doors: a walk along the water, fishing by torchlight…", "Selepas makan malam, orang kampung keluar: bersiar-siar di tepi air, memancing bersuluh…"],
 	"night_quick": ["全村入睡，夜晚会快些过去（可在设置里关闭）", "Everyone is asleep: the night goes by quickly (see Settings)", "Semua sudah tidur: malam berlalu pantas (lihat Tetapan)"],
+	"buzz": ["手机震动", "Vibration", "Getaran"],
 	"auto_cam": ["镜头跟随大事", "Camera to events", "Kamera ke acara"],
 	"tour_tip": ["点 ▶ 坐下来慢慢看", "Tap ▶ to sit back and watch", "Ketik ▶ untuk duduk menonton"],
 	"card_pin": ["收藏", "Favourite", "Kegemaran"],

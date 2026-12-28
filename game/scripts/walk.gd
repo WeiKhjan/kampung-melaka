@@ -1537,7 +1537,7 @@ func _fish_on(u: Agents.Unit, dt: float) -> void:
 		"bite":
 			g.sound.emit("water_plop", here)
 			g.floater.emit(u.node.position + Vector3(0, 0.95, 0), "!", "hit")
-			Input.vibrate_handheld(40)
+			Feel.buzz(40)
 			_acts_key = "-"
 		"tug":
 			g.sound.emit("water_plop", here)

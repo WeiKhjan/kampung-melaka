@@ -3419,6 +3419,7 @@ func catch_kancil() -> void:
 	var r: String = ["padi", "kayu", "emas"][randi() % 3]
 	g.add(r, (60.0 if r != "emas" else 35.0) * ist, p)
 	g.add("emas", 15.0 * ist, p + Vector3(0.4, 0.3, 0))
+	g.gathered.emit(p, {r: 3, "emas": 3}, u.node)
 	g.toast.emit(L.t("kancil_got"), 2)
 	g.stats["kancil"] = int(g.stats.get("kancil", 0)) + 1
 	g.changed.emit()

@@ -30,7 +30,6 @@ var sky: DaySky
 var game: Game
 var low := false
 var _scan := 0.0
-var _lvls := {}                        # building uid -> level last seen, to notice upgrades
 var _flocks: Array[Node3D] = []
 var _from: Array[Vector3] = []
 var _to: Array[Vector3] = []
@@ -148,7 +147,7 @@ func _process(dt: float) -> void:
 		_scan = 0.5
 		_tend()
 
-## Looks after the buildings: gives new ones their smoke and celebrates upgrades.
+## Looks after the buildings: gives new ones their smoke, and puts out the fires of those that stand idle.
 func _tend() -> void:
 	if _site != Terrain.site_id:   # a new kampung in another place: its own river, its own fireflies
 		_make_mist()
@@ -161,10 +160,6 @@ func _tend() -> void:
 			b.node.set_meta("fx", true)
 			attach(b.id, b.lvl, b.node)
 		_fire(b)
-		var was: int = _lvls.get(b.uid, b.lvl)
-		if b.lvl > was:
-			sparkle(b.node, Vector3(b.w() * 0.5, 0.0, b.d() * 0.5), float(b.w()))
-		_lvls[b.uid] = b.lvl
 
 # why the fires of a workplace are out: nobody to tend them, nothing to cook or forge, nowhere to put more, shut, under water
 const COLD := ["no_worker", "no_input", "store_full", "enough", "closed", "flood", "mend", "scorch"]
@@ -208,7 +203,7 @@ static func attach(building_id: String, level: int, node: Node3D) -> void:
 	node.add_child(mi)
 	node.set_meta("smoke", mi)
 
-## A ring of little gold stars drifting up, for upgrades. `at` is relative to `node`.
+## A ring of little gold stars drifting up, for upgrades (Feel). `at` is relative to `node`.
 static func sparkle(node: Node3D, at: Vector3, width: float) -> void:
 	if Prefs.low:
 		return
