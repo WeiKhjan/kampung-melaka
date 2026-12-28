@@ -488,7 +488,7 @@ func _target(u: Agents.Unit, kind: String) -> Agents.Unit:
 			continue
 		match kind:
 			"sweet":
-				if m.comm != u.comm or m.fem == u.fem or m.wed > 0 or (lives.has(str(m.pid)) and int(lives[str(m.pid)]["vow"]) != 0):
+				if m.comm != u.comm or m.fem == u.fem or m.wed > 0 or Agents.family(u, m) or (lives.has(str(m.pid)) and int(lives[str(m.pid)]["vow"]) != 0):
 					continue
 			"young":
 				if m.comm != u.comm or m.wed > 0:

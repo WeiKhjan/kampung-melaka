@@ -657,6 +657,10 @@ func take(u: Unit) -> void:
 ## Things going on that a passer-by may join: {at: Vector2, r: how near, ...}. For the festival stage to fill.
 var happenings: Array[Dictionary] = []
 
+## Parent and child, or children of one parent: they do not court or marry each other.
+static func family(u: Unit, m: Unit) -> bool:
+	return (u.kid > 0 and (u.kid == m.kid or u.kid == m.pid)) or (m.kid > 0 and m.kid == u.pid)
+
 ## A name nobody of that community has yet, as long as there are any.
 func fresh_name(u: Unit) -> int:
 	var used := {}
