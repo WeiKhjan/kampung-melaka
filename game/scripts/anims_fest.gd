@@ -66,6 +66,7 @@ static func install() -> void:
 	Anim.register("kompang", {"fn": _kompang, "len": 1.6, "items": {"l": "kompang"}, "face": "happy"})
 	Anim.register("kompang_walk", {"fn": _kompang_walk, "len": 1.6, "stride": 0.2, "rate_max": 1.2, "pace": 0.15, "items": {"l": "kompang"}, "face": "happy"})
 	Anim.register("rebana_sit", {"fn": _rebana_sit, "len": 3.2, "seated": true, "items": {"prop": "rebana"}, "face": "happy"})
+	Anim.register("dalang", {"fn": _dalang, "len": 12.0, "seated": true, "face": "talk"})
 	Anim.register("flute", {"fn": _flute, "len": 6.4, "items": {"r": "flute"}, "face": "calm"})
 	Anim.register("erhu", {"fn": _erhu, "len": 6.4, "seated": true, "items": {"r": "erhu_bow", "l": "erhu"}, "face": "calm"})
 	Anim.register("sape", {"fn": _sape, "len": 6.4, "seated": true, "items": {"prop": "sape"}, "face": "calm"})
@@ -1757,6 +1758,22 @@ static func _sing_along(p: PackedVector3Array, t: float) -> void:
 	p[J.FACE].y = o * 0.7
 
 ## Seated behind the big rebana, both hands: two deep strokes, a run of light ones, a flourish.
+## The dalang, cross-legged behind the screen: a puppet held up in each hand, one swept forward to speak and
+## then the other, the whole body rocking to the drum; now and then both are shaken as they fight.
+static func _dalang(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var u := _uni(r, t, 12.0) * 12.0
+	_sit(p, r, Anim.CROSSED)
+	_face_front(p)
+	var turn := sin(u * TAU / 6.0)                  # who is speaking: left, then right
+	var fight := Anim.hill(u, 8.6, 9.2, 10.8, 11.4)
+	var shake := sin(t * 17.0) * fight
+	p[J.CHEST] += Vector3(-0.08 + 0.03 * sin(t * 2.6), 0.16 * turn, 0.03 * shake)
+	p[J.HEAD] += Vector3(-0.16 + 0.05 * sin(t * 5.2), -0.1 * turn, 0.05 * sin(t * 2.6))
+	var yl := 0.4 + 0.03 * maxf(turn, 0.0) + 0.02 * shake
+	var yr := 0.4 + 0.03 * maxf(-turn, 0.0) - 0.02 * shake
+	Anim.hand(p, L, Vector3(0.1 - 0.05 * fight, yl, 0.2 + 0.05 * maxf(turn, 0.0) + 0.02 * sin(t * 5.2)), CHEST, 0.4)
+	Anim.hand(p, R, Vector3(-0.1 + 0.05 * fight, yr, 0.2 + 0.05 * maxf(-turn, 0.0) - 0.02 * sin(t * 5.2)), CHEST, 0.4)
+
 static func _rebana_sit(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	var u := _uni(r, t, 3.2) * 8.0
 	_sit(p, r, Anim.CROSSED)

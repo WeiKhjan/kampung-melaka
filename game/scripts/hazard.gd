@@ -28,12 +28,13 @@ const SILT_DAYS := 2
 const FIRE_ODDS := 0.65         # storms in which lightning finds a roof
 const FIELDS := ["sawah", "ladang", "kebun"]
 const DRY := ["bomba", "perigi", "menara", "jalan", "istana"]   # never stopped by the water
-const NO_FIRE := ["jalan", "sawah", "ladang", "kebun", "kandang", "perigi", "pelita", "kelapa", "taman", "kubur", "kubur_cina", "istana", "bomba", "lombong", "jeti", "pelabuhan", "pangkalan"]
+const NO_FIRE := ["jalan", "sawah", "ladang", "kebun", "kandang", "perigi", "pelita", "kelapa", "taman", "kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban", "istana", "bomba", "lombong", "jeti", "pelabuhan", "pangkalan"]
 
 class Fire:
 	var b: Game.Bld
 	var left := 0.0
 	var watch: Game.Bld          # the fire watch that answered, or null
+	var near := false            # ...and is near enough to be there before the roof is harmed, come what may
 	var act: Festival.Act
 	var node: Node3D
 	var splash := 0.0
@@ -70,6 +71,7 @@ var _evac_tried := false
 var banked := {}               # workshops whose door the fire watch has banked with sacks: they work on in the water
 var bail := {}                 # workshops whose own people bail: the water leaves them a little sooner
 var fetched := 0               # people brought out by boat in this flood
+var _after: Array = []         # [scene, seconds left]: fires that are out, while the cheering lasts
 
 func _init(game: Game) -> void:
 	g = game
@@ -144,10 +146,18 @@ func tick(dt: float) -> void:
 			var a := evac
 			g.spot.emit(L.t("evac_start" if a.site.id == "balai" else "evac_start_yard"), 1, func() -> Vector3:
 				return a.where() if evac == a else Vector3.INF)
+			g.sound.emit("drum_call", a.where())
+			g.drama.emit(func() -> Vector3: return a.where() if evac == a else Vector3.INF, 10.0)
 	if evac != null and (level <= 0.0 or evac.over):
 		_evac_end()
 	for k in range(fires.size() - 1, -1, -1):
 		_burn(fires[k], dt)
+	for k in range(_after.size() - 1, -1, -1):
+		_after[k][1] = float(_after[k][1]) - dt
+		if float(_after[k][1]) <= 0.0:
+			if g.fest != null:
+				g.fest._close(_after[k][0])
+			_after.remove_at(k)
 	_mend(dt)
 
 # ---------- the water ----------
@@ -248,9 +258,11 @@ func _wet() -> void:
 		g.spot.emit(L.t("flood_rise" if first != null else "flood_fields"), 1, func() -> Vector3:
 			return at.center() if at != null and g.blds.has(at) and level > 0.0 else Vector3.INF)
 	if _was_wet and not any and level <= 0.0:
-		g.toast.emit(L.t("flood_gone_boats", [fetched]) if fetched > 0 else L.t("flood_gone"), 0)
+		var helped := evac.helpers if evac != null else 0
+		g.toast.emit((L.t("flood_gone_boats", [fetched]) if fetched > 0 else L.t("flood_gone")) + ("\n" + L.t("spirit_flood", [helped]) if helped >= 4 else ""), 0)
 		if fetched > 0:
 			g.stats["fetched"] = int(g.stats.get("fetched", 0)) + fetched
+			g.spirit_day = g.day + 1
 		banked.clear()
 		bail.clear()
 		_evac_end()
@@ -350,7 +362,8 @@ func can_burn(b: Game.Bld) -> bool:
 	return b.woe == "" and not (b.id in NO_FIRE) and not D.B[b.id].get("water", false) and not ModelsDecor.CATALOGUE.has(b.id) \
 		and b.node != null and not g.works.busy(b)
 
-## The fire watch that would answer a fire at `b`: staffed, and near enough.
+## The fire watch that answers a fire or a flood at `b`: the nearest one with men on duty. It turns out however far
+## off that is; within its reach (see in_reach) it is sure to be in time, beyond that its men have to run for it.
 func watch_for(b: Game.Bld) -> Game.Bld:
 	var best: Game.Bld = null
 	var bd := 1e9
@@ -358,10 +371,20 @@ func watch_for(b: Game.Bld) -> Game.Bld:
 		if w.id != "bomba" or w.workers <= 0 or w.woe != "" or g.works.busy(w):
 			continue
 		var d := Vector2(w.center().x - b.center().x, w.center().z - b.center().z).length()
-		if d <= reach_of(w.lvl) and d < bd:
+		if d < bd:
 			bd = d
 			best = w
 	return best
+
+func in_reach(w: Game.Bld, b: Game.Bld) -> bool:
+	return w != null and Vector2(w.center().x - b.center().x, w.center().z - b.center().z).length() <= reach_of(w.lvl)
+
+## Is there a fire watch standing that nobody mans? (worth telling when it is wanted)
+func watch_idle() -> bool:
+	for w in g.blds:
+		if w.id == "bomba" and w.workers <= 0 and not g.works.busy(w):
+			return true
+	return false
 
 static func reach_of(lvl: int) -> float:
 	return 8.0 + 3.0 * lvl
@@ -384,6 +407,7 @@ func strike(at: Game.Bld = null) -> bool:
 	var f := Fire.new()
 	f.b = b
 	f.watch = watch_for(b)
+	f.near = in_reach(f.watch, b)
 	f.left = BURN
 	b.woe = "fire"
 	fires.append(f)
@@ -391,9 +415,16 @@ func strike(at: Game.Bld = null) -> bool:
 	_call_out(f)
 	g.stats["fires"] = int(g.stats.get("fires", 0)) + 1
 	var name := L.t("b_" + b.id)
-	g.spot.emit(L.t("fire_at" if f.watch != null else "fire_at_alone", [name]), 1, func() -> Vector3:
+	var word := "fire_at_alone"
+	if f.watch != null:
+		word = "fire_at" if f.near else "fire_at_far"
+	elif watch_idle():
+		word = "fire_at_unmanned"
+	g.spot.emit(L.t(word, [name]), 1, func() -> Vector3:
 		return b.center() if g.blds.has(b) and b.woe == "fire" else Vector3.INF)
 	g.sound.emit("alarm", b.center())
+	g.sound.emit("drum_call", b.center())
+	g.drama.emit(func() -> Vector3: return b.center() if g.blds.has(b) and b.woe == "fire" else Vector3.INF, 9.0)
 	return true
 
 func _top(b: Game.Bld) -> float:
@@ -420,7 +451,7 @@ func _burn(f: Fire, dt: float) -> void:
 	f.age += dt
 	var rate := 1.0 + Rescue.HAND * mini(hands, 6)
 	if f.watch != null:
-		if team > 0 or f.age > 9.0:
+		if team > 0 or (f.near and f.age > 9.0):
 			rate += Rescue.TEAM * (1.0 + Rescue.hero(g))
 	elif team > 0:
 		rate += Rescue.HERO_ALONE * (1.0 + Rescue.hero(g))
@@ -437,8 +468,14 @@ func _burn(f: Fire, dt: float) -> void:
 
 func _out(f: Fire, done: bool) -> void:
 	fires.erase(f)
-	if f.act != null and g.fest != null:
-		g.fest._close(f.act)
+	var act := f.act as Rescue.FireAct
+	var came := act.turnout() if act != null else 0
+	if act != null and g.fest != null:
+		if done and g.fest.acts.has(act):
+			act.relief()   # a cheer, and the household's thanks, before everybody goes back to their day
+			_after.append([act, Rescue.RELIEF])
+		else:
+			g.fest._close(act)
 	if f.node != null and is_instance_valid(f.node):
 		for c in f.node.get_children():
 			if c is CPUParticles3D:
@@ -451,16 +488,21 @@ func _out(f: Fire, done: bool) -> void:
 		return
 	var b := f.b
 	g.sound.emit("ember_hiss", b.center())
-	if f.watch != null or f.age <= SCORCH_AFTER:
+	if came >= 8:
+		g.spirit_day = g.day + 1
+		g.stats["turnout"] = maxi(int(g.stats.get("turnout", 0)), came)
+		g.sound.emit("cheer", b.center())
+		g.drama.emit(func() -> Vector3: return b.center() if g.blds.has(b) else Vector3.INF, Rescue.RELIEF)
+	if (f.watch != null and f.near) or f.age <= SCORCH_AFTER:
 		b.woe = ""
 		saved += 1
 		g.stats["fires_saved"] = int(g.stats.get("fires_saved", 0)) + 1
-		g.toast.emit(L.t("fire_saved", [L.t("b_" + b.id)]), 0)
+		g.toast.emit(L.t("fire_saved", [L.t("b_" + b.id)]) + ("\n" + L.t("spirit_fire", [came]) if came >= 8 else ""), 0)
 	else:
 		b.woe = "scorch"
 		b.woe_t = 0.0
 		burnt += 1
-		g.toast.emit(L.t("fire_scorched", [L.t("b_" + b.id), mend_cost(b)]), 1)
+		g.toast.emit(L.t("fire_scorched", [L.t("b_" + b.id), mend_cost(b)]) + ("\n" + L.t("spirit_fire", [came]) if came >= 8 else ""), 1)
 		if not _tipped and g.find("bomba") == null:
 			_tipped = true
 			g.toast.emit(L.t("tip_bomba"), 0)
