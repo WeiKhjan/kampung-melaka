@@ -4190,6 +4190,200 @@ static func check_fate(m: Node) -> void:
 	g.day = day
 	print("FATE all well" if bad == 0 else "FATE %d things wrong" % bad)
 
+## Out on the water (Boating): a berth one can walk to, the boat keeps to the water wherever it is steered, gets to every
+## reach of it, under the bridges too; fishing from it, stepping ashore, and nobody left behind on a far bank.
+static func check_sail(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var bt := w.boat
+	var bad := PackedStringArray()
+	Anim.ready()
+	for n in 4:
+		await _frame(m)
+	var u: Agents.Unit = null
+	for f in a.folk:
+		if w.can_walk(f) and f.age == 1 and f.node.visible:
+			u = f
+			break
+	if bt.pos == Vector2.INF:
+		print("bad: no berth for the boat at %s" % Terrain.site()["id"])
+		return
+	if not bt.home_side(bt.bank(bt.pos)):
+		bad.append("one cannot walk to the berth")
+	var took := Time.get_ticks_usec()
+	bt.lay()
+	print("SAIL (%.0f ms to find a berth)" % ((Time.get_ticks_usec() - took) / 1000.0))
+	for t: Vector2i in g.terrain.bridge:   # (on foot, over the bridges)
+		if w.stand(Vector2(t.x + 0.5, t.y + 0.5), 0.0) < 0.0:
+			bad.append("nobody can walk over the bridge at %s" % str(t))
+			break
+	w.open(u)
+	w.walk()
+	u.pos = bt.bank(bt.pos)
+	u.lift = 0.0
+	var begin := u.pos
+	w._acts_key = "-"
+	for n in 3:
+		await _frame(m)
+	var words := func() -> Array:
+		return w.acts.get_children().map(func(b: Button) -> String: return b.text)
+	if not words.call().has(L.t("act_boat")):
+		bad.append("no boat is offered at its berth: " + str(words.call()))
+	w._do("boat")
+	var go := func(way: Vector2, secs: float) -> void:   # steered so, without waiting for the clock
+		w._joy_v = Vector2(way.x - way.y, way.x + way.y) * 0.70711
+		var n := int(secs / 0.05)
+		for k in n:
+			w._drive(u, 0.05)
+			bt.frame(0.05)
+			a._place(u)
+			if bt._hop > 0.0 or not bt.on:
+				continue
+			for e: float in [0.0, Boating.TIP, -Boating.TIP]:
+				var p := bt.pos + Boating._dir(bt.yaw) * e
+				if Terrain.water_dist(p.x, p.y) > (-0.2 if e == 0.0 else 0.02) or not bt._open(p):
+					if bad.size() < 12:
+						bad.append("the boat is aground at %s (%.2f)" % [str(p), Terrain.water_dist(p.x, p.y)])
+	go.call(Vector2.ZERO, 1.0)
+	if not bt.on or u.pos.distance_to(bt.pos) > 0.4 or absf(u.node.position.y - Terrain.WATER_Y) > 0.15:
+		bad.append("not aboard: %s, boat %s, height %.2f" % [str(u.pos), str(bt.pos), u.node.position.y])
+	# ---- every reach of the water, by the shortest way over it ----
+	var n := Terrain.N
+	var clear := func(q: Vector2i) -> bool:
+		var c := Vector2(q.x + 0.5, q.y + 0.5)
+		return bt.floats(c) and g.terrain.snags.all(func(s: Vector3) -> bool: return c.distance_to(Vector2(s.x, s.y)) > s.z + 0.6)
+	var from := {}
+	var start := a._tile(bt.pos)
+	from[start] = start
+	var line: Array[Vector2i] = [start]
+	var i := 0
+	while i < line.size():
+		var c := line[i]
+		i += 1
+		for d: Vector2i in Game.SIDES:
+			var q := c + d
+			if not from.has(q) and clear.call(q):
+				from[q] = c
+				line.append(q)
+	var big := line.size()
+	var all := 0
+	for k in n * n:
+		all += 1 if clear.call(Vector2i(k % n, k / n)) else 0
+	var clock := Time.get_ticks_msec()
+	var goals: Array[Vector2i] = [line[-1], line[line.size() / 2]]
+	var there := 0
+	for goal in goals:
+		var path: Array[Vector2i] = []
+		var at := goal
+		# (from where the boat is now: back to the berth and out again would do, but the short way is searched anew)
+		from.clear()
+		start = a._tile(bt.pos)
+		from[start] = start
+		line = [start]
+		i = 0
+		while i < line.size() and not from.has(goal):
+			var c := line[i]
+			i += 1
+			for d: Vector2i in Game.SIDES:
+				var q := c + d
+				if not from.has(q) and clear.call(q):
+					from[q] = c
+					line.append(q)
+		if not from.has(goal):
+			bad.append("no way over the water from %s to %s" % [str(start), str(goal)])
+			continue
+		while at != start:
+			path.push_front(at)
+			at = from[at]
+		if there == 0 and not bt.sail:
+			w._do("sail")
+		var secs := 0.0
+		for k in path.size():
+			var to := Vector2(path[k].x + 0.5, path[k].y + 0.5)
+			var t0 := 0.0
+			while bt.pos.distance_to(to) > 0.75 and t0 < 8.0:
+				go.call((to - bt.pos).normalized() * (1.0 if k < path.size() - 1 else 0.5), 0.1)
+				t0 += 0.1
+			secs += t0
+			if t0 >= 8.0:
+				bad.append("stuck at %s on the way to %s (heading %.1f, under a bridge %.1f)" % [str(bt.pos), str(to), bt.yaw, bt._bridge(bt.pos)])
+				break
+		if bt.pos.distance_to(Vector2(goal.x + 0.5, goal.y + 0.5)) < 1.2:
+			there += 1
+		print("SAIL %s: %d tiles in %.0f s, %.1f a second" % [Terrain.site()["id"], path.size(), secs, path.size() / maxf(secs, 0.1)])
+	if there < goals.size():
+		bad.append("only %d of %d far waters reached" % [there, goals.size()])
+	print("SAIL (%d ms for the way)" % (Time.get_ticks_msec() - clock))
+	clock = Time.get_ticks_msec()
+	# ---- steered anyhow: it never leaves the water ----
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for k in 120:
+		go.call(Vector2.from_angle(rng.randf() * TAU), rng.randf_range(0.4, 2.0))
+	print("SAIL (%d ms steered anyhow)" % (Time.get_ticks_msec() - clock))
+	# ---- fishing from it ----
+	go.call(Vector2.ZERO, 5.0)
+	if bt.vel > 0.01:
+		bad.append("the boat never comes to rest")
+	w._acts_key = "-"
+	await _frame(m)
+	await _frame(m)
+	if not words.call().has(L.t("act_cast")):
+		bad.append("no fishing from the boat: " + str(words.call()))
+	else:
+		w._do("cast")
+		go.call(Vector2.ZERO, 0.6)
+		if w.act != "fish" or not bt.on or u.anim != "angle" or u.aboard != true:
+			bad.append("fishing from the boat: act '%s', '%s'" % [w.act, u.anim])
+		go.call(Vector2.RIGHT, 0.6)
+		if w.act != "" or not bt.on:
+			bad.append("the stick does not bring the line in")
+	# ---- ashore, at the first bank ----
+	var landed := false
+	for k in 400:
+		if bt.can_land():
+			w._do("land")
+			go.call(Vector2.ZERO, 1.0)
+			landed = not bt.on and not u.aboard and w.stand(u.pos, u.lift) >= 0.0
+			break
+		var c := bt.pos
+		go.call(Vector2.from_angle(rng.randf() * TAU) if k % 6 == 5 else -bt._off(c), 0.5)
+	if not landed:
+		bad.append("no way ashore from %s" % str(bt.pos))
+	else:
+		u.pos = bt.bank(bt.pos)
+		if not bt.can_board():
+			bad.append("the boat did not stay where one got out")
+		# ---- let go of on the water: home again ----
+		w._do("boat")
+		go.call(Vector2.ZERO, 0.8)
+		go.call(bt._off(bt.pos), 3.0)
+	w.leave()
+	await _frame(m)
+	if bt.on or u.aboard or u.led or not bt.home_side(u.pos) or bt.pos == Vector2.INF:
+		bad.append("left on the water: %s, boat %s" % [str(u.pos), str(bt.pos)])
+	# ---- a festival calls while one is out; and somebody who is gone ----
+	w.open(u)
+	w.walk()
+	u.pos = bt.bank(bt.pos)
+	w._do("boat")
+	go.call(Vector2.ZERO, 0.8)
+	go.call(bt._off(bt.pos), 2.0)
+	if not bt.on:
+		bad.append("no second trip")
+	u.director = g.works
+	await _frame(m)
+	await _frame(m)
+	u.director = null
+	if bt.on or u.aboard or w.mode == "walk" or not bt.home_side(u.pos):
+		bad.append("the festival's call leaves them on the water: aboard %s %s, mode '%s', at %s" % [bt.on, u.aboard, w.mode, str(u.pos)])
+	w.close()
+	print("SAIL %s: %d of %d tiles of water, %d stones, %d rocks, berth %.0f tiles from the palace" % [Terrain.site()["id"], big, all, g.terrain.stones.size(), g.terrain.snags.size(), begin.distance_to(g.door(g.find("istana")))])
+	for t in bad:
+		print("bad: " + t)
+	print("SAIL all well" if bad.is_empty() else "SAIL %d things wrong" % bad.size())
+
 ## Catching and finding (--check=finds): the table of kinds, their pictures and their words; what lies about each day;
 ## picking up, creeping up on the shy ones, a line in the water from the wait to the catch; the book and the save.
 ## Best with --demo=city, and worth a run with --site=2 (no river) and --site=4 (no pond).
@@ -5038,7 +5232,8 @@ static func check_deeds(m: Node) -> void:
 					t0 += await _frame(m)
 					if w.act == "deed" and not u.walking:
 						anim = u.anim
-						w.act_t = maxf(w.act_t, float(d.get("secs", 8.0)) - 0.4)
+						if anim == d["anim"]:   # it has begun: no need to watch all of it
+							w.act_t = maxf(w.act_t, float(d.get("secs", 8.0)) - 0.4)
 				tried += 1
 				done += 1
 				var short: bool = d.get("do", "") == "serve" and int(bo.places.get(b.id, 0)) == was
@@ -5148,6 +5343,8 @@ static func check_deeds(m: Node) -> void:
 			var kinds := {}
 			for day in 60:
 				g.day += 1
+				while not g.fest.on_day(g.day).is_empty():   # a feast calls everybody away, whatever they are about
+					g.day += 1
 				var e := bo.offer(o)
 				if e.is_empty():
 					bad.append("no errand on day %d" % g.day)

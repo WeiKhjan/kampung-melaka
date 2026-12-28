@@ -22,7 +22,6 @@ const CANE := Color(0.82, 0.68, 0.4)
 
 const FRONT := -PI * 0.5   # angle of the wearer's front on an upright loft
 const HIP := 0.135         # pelvis height
-const NECK := 0.312        # head pivot
 const HAND := Vector3(0.027, -0.128, 0.03)   # grip, relative to the shoulder
 
 static var _cache := {}

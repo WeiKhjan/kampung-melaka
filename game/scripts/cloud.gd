@@ -92,9 +92,6 @@ static func tidy(s: String) -> String:
 			out += ch
 	return out
 
-static func valid(s: String) -> bool:
-	return tidy(s).length() == 12
-
 ## The code as shown to the player: ABCD-EFGH-JKLM.
 static func pretty(s: String) -> String:
 	var c := tidy(s)

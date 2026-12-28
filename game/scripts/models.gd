@@ -14,7 +14,6 @@ const TEAL := Color(0.18, 0.56, 0.52)
 const LIME := Color(0.91, 0.87, 0.78)
 const GLOWC := Color(1.0, 0.72, 0.34)
 const EARTH := Color(0.5, 0.39, 0.27)
-const SANDC := Color(0.87, 0.79, 0.6)
 
 static var _cache := {}
 static var LV := 1   # level of the building currently being modelled

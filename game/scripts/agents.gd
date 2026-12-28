@@ -115,6 +115,8 @@ class Unit:
 	var seen := true         # somewhere in the picture
 	var afloat := false       # boats: in a sampan on a lane between two landings (a beast: swimming there)
 	var worn_f := false
+	var aboard := false       # in the boat the player steers (Boating): they stand at deck_y, whatever is below
+	var deck_y := 0.0
 	var sph := -1.0           # phase of the animation when last seen (for its sounds)
 	var worn := ""            # what the hands were last dressed for
 	var worn_b: Life.Beat
@@ -299,6 +301,8 @@ func _place(u: Unit) -> void:
 		u.gy_pos = u.pos
 		u.gy_till = clock + LOOK_AGAIN
 	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y)
+	if u.aboard:
+		p.y = u.deck_y
 	if u.fighter:
 		p += Vector3(u.push.x + u.lunge.x + u.shake.x, u.hop, u.push.y + u.lunge.y + u.shake.y)
 	if u.node.position != p:
@@ -1059,19 +1063,6 @@ func _jungle_near(p: Vector2, r: int) -> Vector2:
 			return g.terrain.clear_of(Vector2(t.x + 0.5, t.y + 0.5))   # stand
 	return p
 
-func _nearest_jungle(p: Vector2) -> Vector2:
-	var best := Vector2(p.x, 4.5)
-	var bd := 999.0
-	for jj in Terrain.N:
-		for ii in Terrain.N:
-			if g.terrain.tile(ii, jj) == Terrain.JUNGLE and g.terrain.walkable(ii, jj):
-				var q := Vector2(ii + 0.5, jj + 0.5)
-				var d := q.distance_to(p) + randf() * 2.5
-				if d < bd and g.terrain.wood_ok(ii, jj):
-					bd = d
-					best = q
-	return best
-
 # ---------- per-frame ----------
 
 ## One step of everyone who moves; called by Game right after its own step, so both always see the same time.
@@ -1408,7 +1399,7 @@ func _animate(u: Unit, dt: float) -> void:
 		Chars.pose_animal(u.node, moving, u.at)
 		u.afloat = not g.terrain.ferry.is_empty() and _afloat(u)   # boats: a beast swims across
 	else:
-		var up := _floor(u) if (u.director == null or u.director == g.works) and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
+		var up := 0.0 if u.aboard else _floor(u) if (u.director == null or u.director == g.works) and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
 		if u.shrink != 1.0 and not (u.state == "enter" or u.state == "exit"):
 			_shrink(u, 1.0)   # called away in the doorway
 		if u.state == "enter" or u.state == "exit":
@@ -1424,7 +1415,7 @@ func _animate(u: Unit, dt: float) -> void:
 				u.anim = u.tip_act if u.tip_t > 0.0 else "tipsy_walk"
 			if u.anim == "walk" and u.near and u.role == "villager":
 				u.anim = _gait(u)
-			u.afloat = not g.terrain.ferry.is_empty() and _afloat(u)   # boats
+			u.afloat = not u.aboard and not g.terrain.ferry.is_empty() and _afloat(u)   # boats
 			if u.afloat:
 				u.anim = "pole_boat" if u.vel > 0.05 or u.pi < u.path.size() else "idle"
 			_dress(u)

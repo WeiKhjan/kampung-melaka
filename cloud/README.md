@@ -2,7 +2,7 @@
 
 One Worker serves the browser game and keeps cloud saves (no accounts: each kampung gets a 12-letter code).
 
-- `src/worker.js` — static files, the gzip-packed engine at `/index.wasm`, the game's data at `/index.pck` (in one piece or several), and the save API (`/api/save`).
+- `src/worker.js` — static files, the compressed engine at `/index.wasm`, the game's data at `/index.pck` (in one piece or several), and the save API (`/api/save`).
 - Players: the game page tells `/api/play` that somebody is playing (the game and a random number, new every day; Qingchuan and Tiga Negara report here too, see `GAMES` in `src/worker.js`); `/api/players` gives the totals shown on weikhjan.aitomate.it.com/play/. Browser only: the Android and Mac apps are not counted.
 - `schema.sql` — the D1 database (saves + daily limits).
 - `build.sh` — turns the Web build into `./site`.
@@ -52,8 +52,8 @@ Versions of the game from before this send no `rev` and still overwrite.
 `test/server.mjs`; how to run it is written at its top.
 
 Limits built in: one save ≤ 400 kB, 10 new codes and 600 saves per address per day.
-The engine file is 38 MB, over Cloudflare's 25 MiB per-file limit, so `build.sh` keeps only a gzip copy (9 MB)
-and the Worker passes it through with `Content-Encoding: gzip`.
+The engine file is 38 MB, over Cloudflare's 25 MiB per-file limit, so `build.sh` keeps only compressed copies: Brotli (7 MB)
+for the browsers that take it and gzip (9 MB) for the rest. The Worker passes the right one through with its `Content-Encoding`.
 The game's data (`index.pck`) grows with the game and hardly compresses (sound, pictures): once it is over 24 MiB
 `build.sh` cuts it into pieces of 20 MiB (`index.pck.part0`, `index.pck.part1`, ... listed in `index.pck.json`) and the
 Worker sends them one after another as `/index.pck`, with its full length. Nothing has to be changed as it grows further.

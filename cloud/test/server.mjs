@@ -6,7 +6,8 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import worker from "../src/worker.js";
 
-export function makeEnv() {
+// files: what the Web build holds, path -> bytes
+export function makeEnv(files = {}) {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
   const prepare = (sql) => ({
@@ -15,7 +16,10 @@ export function makeEnv() {
     async first() { return db.prepare(sql).get(...this.args) ?? null; },
     async run() { return { meta: { changes: Number(db.prepare(sql).run(...this.args).changes) } }; },
   });
-  return { DB: { prepare }, ASSETS: { fetch: async () => new Response("", { status: 404 }) } };
+  return { DB: { prepare }, ASSETS: { fetch: async (q) => {
+    const body = files[new URL(q.url).pathname];
+    return body ? new Response(body, { headers: { etag: `"${body.length}"` } }) : new Response("", { status: 404 });
+  } } };
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
