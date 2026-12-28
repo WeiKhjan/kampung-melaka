@@ -1601,6 +1601,7 @@ static func check_moments(m: Node) -> void:
 	var ist := g.find("istana")
 	var far := Vector3(clampf(ist.center().x + 14.0, 4.0, Terrain.N - 4.0), 0, clampf(ist.center().z + 12.0, 4.0, Terrain.N - 4.0))
 	var home := ist.center()
+	var astray := [0]   # (a lambda counts in a copy of a plain number)
 	var trip := func(how: String, want: bool, send: Callable) -> void:
 		m.rig.focus(home, 15.0)
 		m.rig.target = home
@@ -1610,7 +1611,7 @@ static func check_moments(m: Node) -> void:
 		var there: bool = m.rig.target.distance_to(far) < 1.0
 		print("MOMENTS camera, %s: %s (want %s), zoom %.1f" % [how, "went" if there else "stayed", "went" if want else "stayed", m.rig.zoom])
 		if there != want:
-			bad += 1
+			astray[0] += 1
 	var alarm := func() -> void: g.spot.emit("check", 1, func() -> Vector3: return far)
 	await trip.call("trouble", true, alarm)
 	Prefs.auto_cam = false
@@ -1624,6 +1625,7 @@ static func check_moments(m: Node) -> void:
 	act.key = "main"
 	act.mid = far
 	await trip.call("a scene of a feast", true, func() -> void: g.fest.acts.append(act))
+	bad += int(astray[0])
 	g.fest.acts.erase(act)
 	var notes := ui.toasts.get_child_count()
 	g.spot.emit("check", 2, func() -> Vector3: return far)
@@ -6707,6 +6709,11 @@ static func _game_place(g: Game, id: String) -> Game.Bld:
 			if g.can_place(id, i, j) == "" and (best.x < 0 or Vector2(i, j).distance_to(Vector2(mid.x, mid.z)) < Vector2(best).distance_to(Vector2(mid.x, mid.z))):
 				best = Vector2i(i, j)
 	return g.place(id, best.x, best.y, true) if best.x >= 0 else null
+
+## --check=eventcam: the camera beside the people of every kind of event, and the window through what stands before them.
+## Too long for here: review_event.gd.
+static func check_eventcam(m: Node) -> void:
+	await ReviewEvent.run(m)
 
 ## A place of the picture as the window knows it (a check runs in a window of another size than the picture).
 static func _finger(m: Node, at: Vector2) -> Vector2:

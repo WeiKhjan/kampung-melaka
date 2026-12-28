@@ -615,15 +615,16 @@ func set_pace(p: float) -> void:
 	pace = p
 	set_speed(speed)
 
-## The camera goes to a place the player has asked to see (a note that was tapped).
-func go_see(p: Vector3, z := 6.5) -> void:
+## The camera goes to a place the player has asked to see (a note that was tapped). `where` says where that is from now on,
+## for a scene or somebody the view should stay with (EventCam).
+func go_see(p: Vector3, z := 6.5, where := Callable()) -> void:
 	if p == Vector3.INF or main.walk.mode == "walk":
 		return
 	if main.walk.mode != "":
 		main.walk.close()
 	if sheet.visible:
 		close_sheet()
-	rig.glide(p, z)
+	main.moments.eye.go(where if where.is_valid() else func() -> Vector3: return p, z)
 
 # ----- sitting back: the interface hidden, the camera drifting from one villager to the next (Moments) -----
 
@@ -1413,7 +1414,7 @@ func toast(text: String, kind := 0, where := Callable()) -> void:
 	if where.is_valid():
 		h.add_child(icon("target", 24, true))
 		tappable(p, func() -> void:
-			go_see(where.call())
+			go_see(where.call(), 6.5, where)
 			p.queue_free())
 	toasts.add_child(p)
 	if kind == 1:

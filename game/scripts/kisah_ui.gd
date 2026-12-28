@@ -64,7 +64,7 @@ func _see_btn(to: Container) -> void:
 		var p := ks.scene_at()
 		if is_instance_valid(ui._card_dim):
 			ui._card_dim.queue_free()
-		ui.go_see(p), 1, Kisah.ui("see"), 22)
+		ui.go_see(p, 6.5, ks.scene_at), 1, Kisah.ui("see"), 22)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	to.add_child(b)
 

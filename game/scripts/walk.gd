@@ -655,40 +655,29 @@ func _duck(dt: float) -> void:
 		_see_r = 0.0
 	if on:
 		_see_p = who.node.global_position + Vector3(0, 0.3, 0)
-		RenderingServer.global_shader_parameter_set("see_dir", rig.dir())
-	if on or _see_was > 0.0:
-		RenderingServer.global_shader_parameter_set("see_at", Vector4(_see_p.x, _see_p.y, _see_p.z, _see_r))
-	_see_was = _see_r
+	sight.frame(dt, rig, on, _see_p, [[who.pos, who.sl]] if on else [], reach, _see_r)   # (from here on it may be an event's: EventCam)
 	_down_t -= dt
-	if _down_t <= 0.0 and (on or _see_r == 0.0):
-		_down_t = 0.12
+	if _down_t <= 0.0 and (sight.on or sight.r == 0.0):
+		_down_t = 0.12 if not sight.event else 0.25
 		for b: Game.Bld in _down:
 			_down[b] = false
-		if on:
+		if sight.on:
 			var d := rig.dir()
 			var flat := Vector2(d.x, d.z)
 			var rise := d.y / flat.length()
 			var dir := flat.normalized()
-			var side := Vector2(-dir.y, dir.x)
-			var p0 := who.pos
-			var y0 := who.sl
+			var mid := Vector2(sight.at.x, sight.at.z)
 			for b in g.blds:
-				if b.id in ["jalan", "sawah", "pelita"] or b.mesh == null or b.mesh.mesh == null:
+				if b.id in ["jalan", "sawah", "pelita"] or b.mesh == null or b.mesh.mesh == null or b == sight.keep:
 					continue
 				var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
-				if c.distance_squared_to(p0) > 64.0:
+				if c.distance_to(mid) > 8.0 + sight.wide:
 					continue
 				var bx := b.mesh.mesh.get_aabb()   # eaves and palm fronds reach out over the neighbours
 				var out := maxf(maxf(-bx.position.x, bx.end.x - b.w()), maxf(-bx.position.z, bx.end.z - b.d())) if absf(sin(b.rot)) < 0.1 else 0.3
 				var r := Rect2(b.i, b.j, b.w(), b.d()).grow(clampf(out, 0.0, 1.5))
-				if r.grow(reach).has_point(p0):
-					_down[b] = true
-					continue
-				var top := bx.end.y
-				for q in 5:
-					var from := p0 + side * (q - 2) * 0.5 * (reach + 0.2)
-					var s := _enter(r, from, dir)
-					if s >= 0.0 and y0 + s * rise < top + reach:
+				for e: Array in sight.eyes:
+					if _hides(r, bx.end.y, e[0], e[1], dir, rise, sight.reach):
 						_down[b] = true
 						break
 		for b: Game.Bld in _down.keys():
@@ -701,9 +690,20 @@ func _duck(dt: float) -> void:
 				_down.erase(b)
 	_part_trees(dt)
 
+## Does a building on this plot, so tall, stand before somebody at p0?
+static func _hides(r: Rect2, top: float, p0: Vector2, y0: float, dir: Vector2, rise: float, reach: float) -> bool:
+	if r.grow(reach).has_point(p0):
+		return true
+	var side := Vector2(-dir.y, dir.x)
+	for q in 5:
+		var s := _enter(r, p0 + side * (q - 2) * 0.5 * (reach + 0.2), dir)
+		if s >= 0.0 and y0 + s * rise < top + reach:
+			return true
+	return false
+
 var _see_r := 0.0
-var _see_was := 0.0
 var _see_p := Vector3.ZERO
+var sight := Sight.new()     # the window itself, shared with the camera at an event
 
 ## Puts the windowed materials on a building (or takes them off again). Asked again at every look, since an upgrade brings a new mesh.
 func _wear(b: Game.Bld, yes: bool) -> void:
@@ -732,8 +732,8 @@ func _part_trees(dt: float) -> void:
 	if _trees_t > 0.0:
 		return
 	_trees_t = 0.2
-	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0
-	if not on and (not _trees_on or _see_r > 0.0):   # (the window closes before the woods change back)
+	var on := sight.on
+	if not on and (not _trees_on or sight.r > 0.0):   # (the window closes before the woods change back)
 		return
 	_trees_on = on
 	var want := {}
@@ -743,9 +743,11 @@ func _part_trees(dt: float) -> void:
 		var rise := d.y / flat.length()
 		var dir := flat.normalized()
 		var side := Vector2(-dir.y, dir.x)
-		var c := a._tile(who.pos)
-		for j in range(maxi(c.y - 3, 0), mini(c.y + 9, Terrain.N)):
-			for i in range(maxi(c.x - 3, 0), mini(c.x + 9, Terrain.N)):
+		var mid := Vector2(sight.at.x, sight.at.z)
+		var c := a._tile(mid)
+		var more := ceili(sight.wide)
+		for j in range(maxi(c.y - 3 - more, 0), mini(c.y + 9 + more, Terrain.N)):
+			for i in range(maxi(c.x - 3 - more, 0), mini(c.x + 9 + more, Terrain.N)):
 				var key := j * Terrain.N + i
 				if not g.terrain.tufts.has(key) or not _grown(i, j):
 					continue
@@ -758,9 +760,9 @@ func _part_trees(dt: float) -> void:
 					var sc := xf.basis.get_scale()
 					var h := bx.end.y * sc.y + xf.origin.y
 					var r := maxf(bx.size.x, bx.size.z) * 0.6 * sc.x
-					var v := Vector2(xf.origin.x, xf.origin.z) - who.pos
+					var v := Vector2(xf.origin.x, xf.origin.z) - mid
 					var s := v.dot(dir)
-					if h > 0.4 and s > -r and absf(v.dot(side)) < r + 1.4 and (s - r) * rise < h + 0.6:
+					if h > 0.4 and s > -r and absf(v.dot(side)) < r + 1.4 + sight.wide and (s - r - sight.wide) * rise < h + 0.6:
 						want[mm] = true
 	g.terrain.open_woods(want)
 
