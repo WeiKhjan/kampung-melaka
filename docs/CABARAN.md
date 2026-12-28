@@ -45,7 +45,7 @@ Each challenge adds one rule of its own:
 ## Medals and trophies
 
 - **Gold, silver, bronze** by the game time at the last task, the same for every challenge (`Cabaran.MEDAL`): gold within 18:45, before the kampung goes to bed on the second day; silver within 29:15, by the end of work on the third; bronze within 36:00, three days to the minute. So gold means finishing before the second night's trouble, and no festival falls inside a run (the first one is on day 4).
-- The task lists were cut to those times with the auto-player: over three seeds each it finished in 15:15 to 18:00, with two of the fifteen runs slipping to silver (about 24:10). The build replays all five and fails on any script error; a run the auto-player loses there is reported as a warning, because its pace depends on the machine (on the build server it has finished the river challenge late).
+- The task lists were cut to those times with the auto-player. It wins all five, four of them usually with gold; Tiger Nights turns on having two warriors before the first night, and when it misses that it only makes bronze. The build replays all five and fails on any script error; a run the auto-player loses there is reported as a warning, because its pace depends on the machine.
 - Each challenge has **one trophy building**. Bronze unlocks it in the cozy kampung's build menu (Decorations → Trophies); silver and gold each open a finer look of it. One of each may stand.
 - **Astaka Juara**, the champions' pavilion, belongs to all five: bronze in every challenge unlocks it, silver in all its second look, gold in all its third.
 - The medals are kept apart from every kampung, so starting over does not lose them, and they travel inside the kampung's save to another device.

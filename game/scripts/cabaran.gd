@@ -56,9 +56,9 @@ const ALL := {
 			["happy", "", 64, {}], ["pop", "", 28, {}]]},
 	# Taman Negara: the tiger comes every night, and two of them must be driven off
 	"rimba": {"site": 3, "trophy": "tugu_harimau", "icon": "shield", "rules": {"tiger": 1.0},
-		"tasks": [["build", "pemburu", 1, {"padi": 30}], ["stat", "hunts", 3, {"emas": 30}], ["pop", "", 10, {"padi": 40}], ["istana", "", 2, {"kayu": 80, "emas": 40}], ["build", "menara", 1, {"kayu": 40}],
-			["build", "gelanggang", 1, {"padi": 60, "emas": 30}], ["troops", "", 2, {"emas": 40}], ["stat", "tigers", 1, {"emas": 60}], ["pop", "", 20, {"emas": 40}], ["troops", "", 3, {"emas": 40}],
-			["stat", "tigers", 2, {}], ["pop", "", 26, {}]]},
+		"tasks": [["build", "pemburu", 1, {"padi": 30}], ["build", "balak", 1, {"kayu": 60}], ["pop", "", 10, {"padi": 40}], ["istana", "", 2, {"kayu": 120, "emas": 40}],
+			["build", "menara", 1, {"kayu": 80, "padi": 40, "emas": 30}], ["build", "gelanggang", 1, {"padi": 60, "emas": 30}], ["troops", "", 2, {"emas": 40}], ["stat", "hunts", 3, {"emas": 30}], ["stat", "tigers", 1, {"emas": 60}], ["pop", "", 20, {"emas": 40}],
+			["stat", "tigers", 2, {}], ["pop", "", 26, {}]]},   # (no third warrior: that one asks for tin, and so for a mine)
 	# Rajang: three peoples under one roof, and the river in flood
 	"sungai": {"site": 4, "trophy": "tempayan_naga", "icon": "harmony", "rules": {"storm": 2, "tiger": 0.35},
 		"tasks": [["build", "balak", 1, {"kayu": 30}], ["build", "jeti", 1, {"kayu": 30}], ["pop", "", 10, {"padi": 40}], ["istana", "", 2, {"kayu": 80, "emas": 40}], ["build", "rumah_panjang", 1, {"padi": 40}],
