@@ -181,6 +181,8 @@ func home_side(p: Vector2) -> bool:
 	if a.pier_at(p) != null:
 		return true
 	var t := a._tile(p)
+	if g.terrain.bridge.has(t) and g.reachable(t.x, t.y):   # (out on a bridge there is only water beside one)
+		return true
 	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		if g.reachable(t.x + d.x, t.y + d.y) and g.terrain.tile(t.x + d.x, t.y + d.y) != Terrain.WATER:
 			return true
@@ -425,6 +427,8 @@ func quit(u: Agents.Unit) -> void:
 		if u.pos.distance_to(_safe) > 4.0:
 			w.ui.toast(L.t("boat_home", [a.name_of(u)]), 0)
 		_step_out(u, _safe)
+		u.path = PackedVector2Array()   # whoever has called them sends them on from here (Festival._part)
+		u.pi = 0
 		_size.clear()
 		var l := berth(_safe, 2.4)
 		if l.is_empty():
