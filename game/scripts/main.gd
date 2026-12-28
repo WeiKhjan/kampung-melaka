@@ -365,6 +365,10 @@ func _ready() -> void:
 			await Review.check_deeds(self)
 			get_tree().quit()
 			return
+		if arg("check") == "fell":
+			await Review.check_fell(self)
+			get_tree().quit()
+			return
 		if arg("check") == "life":
 			await Review.check_life(self)
 			get_tree().quit()

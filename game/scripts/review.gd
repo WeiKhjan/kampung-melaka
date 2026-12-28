@@ -234,6 +234,44 @@ static func _find(g: Game, who: String, anim: String) -> Agents.Unit:
 			return u
 	return null
 
+## Sets somebody down beside the tree nearest to them that the player's villager could fell (Felling); its tile, or (-1, -1).
+static func _by_jungle(m: Node, u: Agents.Unit, skip: Array = [], quiet := false) -> Vector2i:
+	var g: Game = m.game
+	var w: Walk = m.walk
+	var best := Vector2i(-1, -1)
+	var at := Vector2.ZERO
+	var bd := 1e9
+	var was := w.who
+	w.who = u
+	var from := u.pos
+	for j in Terrain.N:
+		for i in Terrain.N:
+			var t := Vector2i(i, j)
+			var d := Vector2(i + 0.5, j + 0.5).distance_to(from)
+			if d >= bd or skip.has(t) or g.occ.has(t) or g.felling._tree(t).is_empty() or g.tree_stand(t, 0).x < 0:
+				continue
+			if quiet:   # out of reach of every Lumber Camp: no woodcutter comes by in the meantime
+				var busy := g.marked.has(t) or g.tree_hp.has(t)
+				for b in g.blds:
+					busy = busy or (D.B[b.id].get("fell", false) and Vector2(b.i + 1.0, b.j + 1.0).distance_to(Vector2(i + 0.5, j + 0.5)) < maxf(D.CHOP_RANGE, D.MARK_RANGE) + 2.0)
+				if busy:
+					continue
+			u.pos = g.terrain.trunk(i, j)[0]
+			var spot := g.felling._stand(w, t)
+			if spot == Vector2.INF:
+				continue
+			var c: Vector2 = g.terrain.trunk(i, j)[0]
+			var p := spot + (spot - c).normalized() * 0.25
+			if w.stand(p, 0.0) < -0.5:
+				p = spot
+			bd = d
+			best = t
+			at = p
+	w.who = was
+	u.pos = at if best.x >= 0 else from
+	u.lift = 0.0
+	return best
+
 ## --film=<who>[/n]   a film strip (one picture) of somebody going about their life: a building id, child, elder, clergy, guard,
 ## guest:<id>, any, or a state such as haul. --when=<anim>[+<anim>] waits until somebody is doing that. --n=8 pictures, --every= seconds
 ## apart, --cell= pixels, --cols=, --crop=, --zoom=. --card shows the follow card. --steps="<x>,<y>:<secs>;greet;sit;..." walks
@@ -292,6 +330,8 @@ static func film(m: Node, who: String) -> void:
 							if p.cat:
 								u.pos = p.pos + Vector2(0.3, 0.2)
 								break
+					elif at == "jungle":   # beside a tree that may be felled by hand
+						_by_jungle(m, u)
 					else:
 						for b in g.blds:
 							if b.id == at:
@@ -6696,6 +6736,512 @@ static func check_rites(m: Node) -> void:
 		f._close(long)
 	print("RITES all well" if bad.is_empty() else "RITES %d wrong: %s" % [bad.size(), ", ".join(bad)])
 
+
+## Clear Land by hand, and how a tree comes down (--check=fell): the player's villager walks up to the jungle, the button is pressed
+## with a real tap, one round ends with one tree down, the tile and the wood are as a woodcutter's felling leaves them, the save holds
+## it, walking off leaves the tree, refused places are refused, a child gathers sticks instead, and a woodcutter of the Lumber Camp
+## fells with the same detail; the tree never comes down towards whoever fells it or onto a building. Best with --demo=city.
+static func check_fell(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var fe := g.felling
+	var tr := g.terrain
+	var bad := PackedStringArray()
+	Anim.ready()
+	g.sky.speed = 0.0
+	g.sky.t = 0.3
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	for key: String in ["act_fell", "act_twigs"]:
+		if not L.T.has(key) or (L.T[key] as Array).size() != 3:
+			bad.append("no words for " + key)
+	if not Anim.ANIMS.has("fell"):
+		bad.append("no pose for felling")
+	Engine.time_scale = 4.0
+	var t0 := 0.0
+	while t0 < 4.0:
+		t0 += await _frame(m)
+	var acts_of := func() -> PackedStringArray:
+		var out := PackedStringArray()
+		for b: Button in w.acts.get_children():
+			out.append(b.text)
+		return out
+	var tap := func(word: String) -> bool:   # a finger on the button with that word (the other thumb is on the stick)
+		for b: Button in w.acts.get_children():
+			if b.text == word and b.is_visible_in_tree():
+				for down: bool in [true, false]:
+					var ev := InputEventScreenTouch.new()
+					ev.index = 1
+					ev.pressed = down
+					ev.position = b.get_global_rect().get_center()
+					m.get_viewport().push_input(ev, true)
+				return true
+		return false
+	var part_of := func(u: Agents.Unit) -> int:
+		return int((u.node.get_meta(&"rig") as Anim.Rig).cue.x)
+	var cleared_n := func() -> int:
+		var n := 0
+		for t: Vector2i in g.cleared:
+			n += 1 if tr.is_cleared(t.x, t.y) else 0
+		return n + g.opened.size()
+	# on its way down: away from whoever felled it, over no building, and it does not rise again before it lands
+	var fall_ok := func(f: Felling.Fall, from: Vector2, what: String) -> void:
+		if f.dir == Vector2.ZERO:
+			return
+		var c: Vector2 = tr.trunk(f.tile.x, f.tile.y)[0]
+		if f.dir.dot((from - c).normalized()) > 0.0:
+			bad.append("%s: the tree comes down towards whoever fells it (%s, they stand at %s of it)" % [what, str(f.dir), str(from - c)])
+		var s := 0.25
+		while s < f.high + 0.3:
+			var p := c + f.dir * s
+			var b: Game.Bld = g.occ.get(Vector2i(floori(p.x), floori(p.y)))
+			if b != null and b.id != "jalan" and b.id != "sawah":
+				bad.append("%s: the tree comes down onto a %s" % [what, b.id])
+				break
+			s += 0.25
+	var was := 0.0
+	for k in 25:
+		var now := Felling.lean_at(Felling.FALL * Felling.THUD * k / 24.0)
+		if now < was:
+			bad.append("the tree rises again on its way down")
+		was = now
+	if Felling.lean_at(0.3) > 0.1 or Felling.lean_at(Felling.FALL * Felling.THUD) < 1.4:
+		bad.append("the tree does not tip slowly at first and lie flat at the end: %.2f, %.2f" % [Felling.lean_at(0.3), Felling.lean_at(Felling.FALL * Felling.THUD)])
+	# ---- by hand ----
+	var u: Agents.Unit = null
+	for c in a.folk:
+		if c.node.visible and w.can_walk(c) and c.age == 1 and c.state != "chop" and c.state != "to_tree":
+			u = c
+			break
+	if u == null:
+		print("bad: nobody to take in hand")
+		return
+	w.open(u)
+	w.walk()
+	await _frame(m)
+	# out in the open nothing offers to fell
+	var palace := g.find("istana")
+	u.pos = g.door(palace) + Vector2(0.0, 0.6)
+	u.lift = 0.0
+	for n in 3:
+		await _frame(m)
+	if acts_of.call().has(L.t("act_fell")) or fe.offer(w) != "":
+		bad.append("Clear Land is offered in the middle of the kampung")
+	fe.begin(w, "fell")
+	if w.act != "":
+		bad.append("felling begins where there is nothing to fell")
+	var t := _by_jungle(m, u, [], true)
+	if t.x < 0:
+		print("bad: no tree that can be felled by hand")
+		return
+	for n in 3:
+		await _frame(m)
+	if not acts_of.call().has(L.t("act_fell")):
+		bad.append("beside the jungle no Clear Land is offered: %s" % str(acts_of.call()))
+	g.res["kayu"] = minf(float(g.res["kayu"]), float(g.cap) - 100.0)
+	var wood := float(g.res["kayu"])
+	var n0: int = cleared_n.call()
+	var e: Array = fe._tree(t)
+	var mm: MultiMesh = e[0]
+	var pressed: bool = tap.call(L.t("act_fell"))
+	for n in 3:
+		await _frame(m)
+	if not pressed or w.act != "fell":
+		bad.append("a tap on Clear Land does not begin it (act '%s')" % w.act)
+		fe.begin(w, "fell")
+	var parts := PackedInt32Array()
+	var notch := 0.0
+	var notch_first := 0.0
+	var shiver := 0.0
+	var seen_fall := false
+	var stump_hid := 0
+	var stump_out := 0
+	var fell_at := -1.0
+	var mid_save := ""
+	var late_save := ""
+	t0 = 0.0
+	while w.act == "fell" and t0 < 40.0:
+		t0 += await _frame(m)
+		var pt: int = part_of.call(u)
+		if u.anim == "fell" and pt > 0 and (parts.is_empty() or parts[-1] != pt):
+			parts.append(pt)
+		if fe._notch.has(t):
+			var wd := (fe._notch[t][0] as Node3D).transform.basis.x.length()
+			if notch_first == 0.0:
+				notch_first = wd
+			notch = maxf(notch, wd)
+		if fe._shake.has(t):
+			shiver = maxf(shiver, absf(Felling.shiver_at(float(fe._shake[t][0]), float(fe._shake[t][2]))))
+		var job: Felling.Job = fe.jobs.get(u.serial)
+		if job != null and job.hits == 2 and mid_save == "":
+			mid_save = g.save_text()
+		var f := fe._fall_of(t)
+		if f != null and f.dir != Vector2.ZERO:   # the stump is not seen before the trunk has left it
+			var on_stump: bool = Felling.lean_at(f.t) <= Felling.OFF
+			var hid: bool = tr._falling.has(t.y * Terrain.N + t.x)
+			var drawn := 0
+			for key: int in tr._cleared:
+				drawn += 0 if tr._paved.has(key) or tr._falling.has(key) else 1
+			if on_stump:
+				stump_hid += 1
+			else:
+				stump_out += 1
+			if on_stump != hid or tr._stump_mm.visible_instance_count != drawn:
+				bad.append("the stump is shown under the standing trunk, or not when the trunk has left it (lean %.2f, hidden %s, %d of %d stumps)" % [Felling.lean_at(f.t), hid, tr._stump_mm.visible_instance_count, drawn])
+		if f != null and not seen_fall:
+			seen_fall = true
+			fell_at = t0
+			late_save = g.save_text()
+			fall_ok.call(f, u.pos, "by hand")
+			if f.dir == Vector2.ZERO:
+				bad.append("by hand at the jungle's edge the tree has no way to fall")
+			if not tr.is_cleared(t.x, t.y):
+				bad.append("the tree tips and the tile is not yet felled")
+			wood = float(g.res["kayu"]) - fe.brought   # (the stores go up and down by themselves all the while)
+			if f.node == null or f.node.multimesh.mesh != mm.mesh or f.node.multimesh.instance_count != 1 or fe._tree(t).size() > 0:
+				bad.append("the falling tree is not one thing of its own, or stands in the forest as well")
+			if (tr._plants.plant_transform(f.e[0], f.e[1]) as Transform3D).basis.x != Vector3.ZERO:
+				bad.append("the falling tree still has its place among the forest's plants")
+	var took := t0
+	var st: Vector2 = tr._stump(t.y * Terrain.N + t.x)
+	print("FELL the stump: hidden for %d frames of the tip, shown for %d once the trunk leans past %.2f; it stands %.2f from where the trunk stood" % [stump_hid, stump_out, Felling.OFF, st.distance_to(tr.trunk(t.x, t.y)[0])])
+	if stump_hid < 3 or stump_out < 3 or not tr._falling.is_empty() or st.distance_to(tr.trunk(t.x, t.y)[0]) > 0.01:
+		bad.append("the tree does not come off its own stump")
+	var got := fe.brought
+	var want := D.TREE_CHOPS * Felling.load_by_hand()
+	print("FELL by hand: one press, %.1f s, parts %s, %d trees down, tile %s, +%.0f wood (a woodcutter's tile: %.0f), notch %.3f -> %.3f, shiver %.4f, tipped at %.1f s" % [took, str(parts), fe.done, "cleared" if tr.is_cleared(t.x, t.y) else "not cleared", got, want, notch_first, notch, shiver, fell_at])
+	if fe.done != 1 or cleared_n.call() < n0 + 1 or not tr.is_cleared(t.x, t.y) or not g.cleared.has(t) or g.tree_hp.has(t):
+		bad.append("one round did not bring down exactly one tree and clear its tile (%d down)" % fe.done)
+	if absf(got - want) > 0.6 or seen_fall and absf(float(g.res["kayu"]) - wood - want) > 40.0:
+		bad.append("the wood of a tree felled by hand is %.1f, a woodcutter's tile gives %.1f" % [got, want])
+	if took < 8.0 or took > 20.0 or w.act != "":
+		bad.append("the round took %.1f s and ends in '%s'" % [took, w.act])
+	for need: int in [1, 2, 3, 4, 6, 7, 8, 9]:
+		if not parts.has(need):
+			bad.append("the felling leaves out part %d (%s)" % [need, str(parts)])
+	for k in parts.size() - 1:
+		if parts[k + 1] < parts[k] and not (parts[k] == 4 and parts[k + 1] == 3):
+			bad.append("the parts of the felling come in the wrong order: %s" % str(parts))
+			break
+	if notch_first <= 0.0 or notch < notch_first * 1.3:
+		bad.append("no notch that grows with the blows (%.3f -> %.3f)" % [notch_first, notch])
+	if fe.shivers < 4 or absf(Felling.shiver_at(0.05, 1.0)) < 0.004 or absf(Felling.shiver_at(0.5, 1.0)) > 0.002:
+		bad.append("the trunk does not shiver under the axe (%d blows shook it)" % fe.shivers)
+	if not seen_fall:
+		bad.append("the tree was never seen coming down")
+	# the save: before the tree tips it stands, from then on its tile is a clearing; nothing of the felling itself is kept
+	var has := func(txt: String) -> bool:
+		if txt == "":
+			return false
+		for c: Array in (JSON.parse_string(txt) as Dictionary).get("cleared", []):
+			if int(c[0]) == t.x and int(c[1]) == t.y:
+				return true
+		return false
+	if mid_save == "" or has.call(mid_save) or not has.call(late_save) or not has.call(g.save_text()):
+		bad.append("the save does not hold the tree standing before it tips and its tile cleared after")
+	# ---- walking off in the middle leaves the tree standing ----
+	t0 = 0.0
+	while t0 < 5.0:   # (the first one is gone)
+		t0 += await _frame(m)
+	if not fe.falls.is_empty() or fe.get_child_count() > 0:
+		bad.append("%d trees and %d things are left over after the felling" % [fe.falls.size(), fe.get_child_count()])
+	var t2 := _by_jungle(m, u, [t], true)
+	for n in 3:
+		await _frame(m)
+	if t2.x < 0 or not tap.call(L.t("act_fell")):
+		bad.append("no second tree to fell")
+	else:
+		t0 = 0.0
+		while t0 < 30.0 and (fe.jobs.get(u.serial) == null or (fe.jobs[u.serial] as Felling.Job).hits < 2):
+			t0 += await _frame(m)
+		if w.act != "fell" or fe.jobs.get(u.serial) == null:
+			bad.append("the second felling did not begin")
+		w.auto = Vector2(0.0, 1.0)
+		t0 = 0.0
+		while t0 < 1.5:
+			t0 += await _frame(m)
+		w.auto = Vector2.INF
+		t0 = 0.0
+		while t0 < 2.0:
+			t0 += await _frame(m)
+		var e2: Array = fe._tree(t2)
+		var straight: bool = not e2.is_empty() and not fe._shake.has(t2) and fe._fall_of(t2) == null and (tr._plants.plant_transform(e2[0], e2[1]) as Transform3D).is_equal_approx(e2[2])   # (the forest itself is not drawn without a screen: what Felling holds of it)
+		print("FELL walked off after two blows: act '%s', the tree %s, %d down and %.0f wood in all, %d things left" % [w.act, "stands" if straight else "does not stand as it stood", fe.done, fe.brought, fe.get_child_count()])
+		if w.act != "" or not straight or fe.done != 1 or fe.brought > want + 0.5 or fe.jobs.has(u.serial) or fe.get_child_count() > 0 or g.tree_hp.has(t2) or not tr.is_tree(t2.x, t2.y):
+			bad.append("walking off in the middle does not simply stop it")
+	# ---- refused: a short run, a protected tile, under a building ----
+	t2 = _by_jungle(m, u, [t], true)
+	for n in 3:
+		await _frame(m)
+	var open_now := fe.offer(w)
+	g.run = Cabaran.from_save({"id": "rimba"})
+	fe._off_t = -9.0
+	var in_run := fe.offer(w) if g.run != null else "?"
+	g.run = null
+	fe._off_t = -9.0
+	var key := t2.y * Terrain.N + t2.x
+	tr._fellable.erase(key)   # as a landmark's tile is
+	var guarded := fe.offer(w)
+	tr._fellable[key] = true
+	fe._off_t = -9.0
+	g.occ[t2] = palace
+	var built := fe.offer(w)
+	g.occ.erase(t2)
+	fe._off_t = -9.0
+	print("FELL refused: free '%s', in a Cabaran run '%s', a protected tile '%s', a built tile '%s'" % [open_now, in_run, guarded, built])
+	if open_now != "fell" or in_run != "" or guarded == "fell" and fe._off_tile == t2 or built == "fell" and fe._off_tile == t2:
+		bad.append("Clear Land is not refused where it must be")
+	# ---- a child: no axe, a few sticks ----
+	w.leave()
+	w.close()
+	var kid: Agents.Unit = null
+	for c in a.kin:
+		if c.age == 0 and c.node.visible and w.can_walk(c):
+			kid = c
+			break
+	if kid == null:
+		print("FELL no child about to try")
+	else:
+		w.open(kid)
+		w.walk()
+		await _frame(m)
+		var kt := _by_jungle(m, kid, [t], true)
+		for n in 3:
+			await _frame(m)
+		var offered: PackedStringArray = acts_of.call()
+		g.res["kayu"] = minf(float(g.res["kayu"]), float(g.cap) - 100.0)
+		wood = float(g.res["kayu"])
+		var ok: bool = tap.call(L.t("act_twigs"))
+		var axe := false
+		var squat := false
+		t0 = 0.0
+		for n in 3:
+			await _frame(m)
+		var gain := 0.0
+		while w.act == "twigs" and t0 < 12.0:
+			var had := float(g.res["kayu"])
+			t0 += await _frame(m)
+			if w.act != "twigs":
+				gain = float(g.res["kayu"]) - had   # (in the one frame in which the sticks come in)
+			axe = axe or kid.anim == "fell" or kid.anim == "chop"
+			squat = squat or kid.anim == "squat"
+		print("FELL a child: offered %s, %.1f s, wood %+.0f, the tree %s" % [str(offered), t0, gain, "stands" if tr.is_tree(kt.x, kt.y) else "is down"])
+		if offered.has(L.t("act_fell")) or not ok or axe or not squat or fe.done != 1 or not tr.is_tree(kt.x, kt.y) or gain < Felling.TWIGS - 0.6 or gain > Felling.TWIGS + 40.0 or w.act != "":
+			bad.append("a child does not gather sticks in place of felling")
+		w.leave()
+		w.close()
+	# ---- a woodcutter of the camp: the same felling, and the game counts as it did ----
+	var camp := _bld(g, "balak")
+	var cutter: Agents.Unit = null
+	t0 = 0.0
+	while camp != null and cutter == null and t0 < 240.0:
+		t0 += await _frame(m)
+		for c in a.folk:
+			if c.work != null and D.B[c.work.id].get("fell", false) and c.state == "chop" and c.timer > 5.5 and tr.is_tree(c.tree.x, c.tree.y):
+				cutter = c
+				break
+	if cutter == null:
+		bad.append("no woodcutter came to a tree in %d s" % int(t0))
+	else:
+		var ct := cutter.tree
+		# (a tile holds D.TREE_CHOPS loads; workmates at the same trunk take theirs first: whoever takes the last one fells it)
+		var mates := 0
+		for c in a.folk:
+			if c != cutter and c.tree == ct and c.state == "chop":
+				mates += 1
+				c.timer = minf(c.timer, cutter.timer - 0.5)
+		g.tree_hp[ct] = 1 + mates
+		fe.jobs.erase(cutter.serial)
+		print("FELL a woodcutter with %d workmates at the same trunk" % mates)
+		# far from the picture, or with Saver on, the tree goes as it always did; before the camera it comes down in full
+		m.rig.target = Vector3(cutter.pos.x + 60.0, 0, cutter.pos.y)
+		var capped := not fe._fancy(cutter.pos, false, true)
+		m.rig.target = Vector3(cutter.pos.x, 0, cutter.pos.y)
+		m.rig.zoom = 8.0
+		Prefs.low = true
+		capped = capped and not fe._fancy(cutter.pos, false, true) and fe._fancy(cutter.pos, true, true)
+		Prefs.low = false
+		if not capped or not fe._fancy(cutter.pos, false, true):
+			bad.append("the falling trees are not kept to those near the camera, and off with Saver")
+		parts = PackedInt32Array()
+		var pre := false       # it tips before the load is counted
+		var paused := false
+		var real := false
+		var hits := 0
+		var load := g.batch(cutter.work)
+		t0 = 0.0
+		while cutter.state == "chop" and t0 < 30.0:
+			t0 += await _frame(m)
+			var pt: int = part_of.call(cutter)
+			if cutter.state == "chop" and pt > 0 and (parts.is_empty() or parts[-1] != pt):
+				parts.append(pt)
+			var job: Felling.Job = fe.jobs.get(cutter.serial)
+			hits = maxi(hits, job.hits if job != null else 0)
+			var f := fe._fall_of(ct)
+			if f != null and not pre and tr.is_tree(ct.x, ct.y):
+				pre = true
+				fall_ok.call(f, cutter.pos, "a woodcutter")
+			if f != null and not paused and f.t > 0.5 and tr.is_tree(ct.x, ct.y):
+				# the game paused in the middle of the tip: everything stands still, and goes on from there
+				paused = true
+				Engine.time_scale = 0.0
+				await m.get_tree().process_frame   # (the frame under way is still at the old speed)
+				await m.get_tree().process_frame
+				var tip_t := f.t
+				var timer := cutter.timer
+				var clock := fe.clock
+				var until := Time.get_ticks_msec() + 1700
+				while Time.get_ticks_msec() < until:
+					await m.get_tree().process_frame
+				var still: bool = fe._fall_of(ct) == f and is_equal_approx(f.t, tip_t) and fe.jobs.get(cutter.serial) == job and is_equal_approx(fe.clock, clock) and is_equal_approx(cutter.timer, timer) and tr.is_tree(ct.x, ct.y)
+				Engine.time_scale = 1.0
+				for n in 3:
+					await _frame(m)
+				var on: bool = fe._fall_of(ct) == f and f.t > tip_t and f.t < tip_t + 0.4 and fe.jobs.get(cutter.serial) == job
+				print("FELL paused 1.7 s in the middle of a woodcutter's tip (%.2f s over): it %s, then %s (%.2f s)" % [tip_t, "stands still" if still else "does not stand still", "goes on from there" if on else "does not go on from there", f.t])
+				if not still or not on:
+					bad.append("pausing in the middle of a tip: the tree stands up again or jumps")
+		var f2 := fe._fall_of(ct)
+		real = f2 != null and f2.real
+		print("FELL a woodcutter: %.1f s, parts %s, %d blows, tips before the load is counted: %s, then '%s' with %.0f %s (a load: %.0f), tile %s" % [t0, str(parts), hits, pre, cutter.state, cutter.loot, cutter.cargo, load, "cleared" if tr.is_cleared(ct.x, ct.y) else "not cleared"])
+		for need: int in [3, 6, 7, 8]:
+			if not parts.has(need):
+				bad.append("a woodcutter's felling leaves out part %d (%s)" % [need, str(parts)])
+		# the one who works alone at a trunk, from the first blow of the last load: the brow, the last blow, the creak, the call
+		var alone := fe._job(cutter, ct, 6.6, true, false)
+		alone.fall_at = 6.6 - Felling.LEAD
+		fe._plan(alone)
+		fe.jobs.erase(cutter.serial)
+		var whole := PackedInt32Array()
+		for e2: Array in alone.plan:
+			whole.append(int(e2[0]))
+		var blows := 0
+		for ev: Array in alone.events:
+			blows += 1 if str(ev[1]) == "bite" else 0
+		print("FELL a woodcutter alone on the last load of %.1f s: parts %s, %d blows" % [alone.span, str(whole), blows])
+		if blows < 3 or not whole.has(6) or not whole.has(7) or whole[-1] != 8:
+			bad.append("a woodcutter's last load has no time for the blows, the creak and the call")
+		if not pre or not real or hits < 2 or not paused:
+			bad.append("a woodcutter's tree does not come down with the detail (tips first %s, felled %s, %d blows)" % [pre, real, hits])
+		if cutter.state != "haul" or cutter.cargo != "kayu" or absf(cutter.loot - load) > 0.01 or not tr.is_cleared(ct.x, ct.y):
+			bad.append("the game does not count a woodcutter's felling as it did")
+	# ---- wherever a tree stands and whoever fells it from wherever: never towards them, never onto a building ----
+	var tried := 0
+	var sunk := 0
+	var by_house := 0
+	for j in Terrain.N:
+		for i in Terrain.N:
+			if not tr.has_trunk(i, j) or (i * 7 + j * 3) % 5 != 0:
+				continue
+			var c: Vector2 = tr.trunk(i, j)[0]
+			var near_house := false
+			for dj in range(-2, 3):
+				for di in range(-2, 3):
+					var b: Game.Bld = g.occ.get(Vector2i(i + di, j + dj))
+					near_house = near_house or (b != null and b.id != "jalan" and b.id != "sawah")
+			by_house += 1 if near_house else 0
+			for k in 8:
+				var from := c + Vector2(sin(k * TAU / 8.0), cos(k * TAU / 8.0)) * 0.42
+				var d := fe.fall_dir(c, from, 2.2, null)
+				tried += 1
+				if d == Vector2.ZERO:
+					sunk += 1
+					continue
+				if d.dot((from - c).normalized()) > 0.0:
+					bad.append("a tree at %s felled from %s comes down towards them" % [str(c), str(from)])
+				var s := 0.25
+				while s < 2.5:
+					var p := c + d * s
+					var b: Game.Bld = g.occ.get(Vector2i(floori(p.x), floori(p.y)))
+					if b != null and b.id != "jalan" and b.id != "sawah":
+						bad.append("a tree at %s comes down onto a %s" % [str(c), b.id])
+						break
+					s += 0.25
+	# a house in the way: it falls past it; houses all round: it does not fall at all
+	var hemmed := Vector2.ONE
+	var past := Vector2.ZERO
+	t2 = Vector2i(-1, -1)   # a tree with nothing and nobody near it
+	for j in range(4, Terrain.N - 4):
+		for i in range(4, Terrain.N - 4):
+			if t2.x >= 0 or not tr.has_trunk(i, j):
+				continue
+			var lone := true
+			for dj in range(-3, 4):
+				for di in range(-3, 4):
+					lone = lone and not g.occ.has(Vector2i(i + di, j + dj))
+			for c in a.folk:
+				lone = lone and c.pos.distance_to(Vector2(i + 0.5, j + 0.5)) > 4.0
+			if lone:
+				t2 = Vector2i(i, j)
+	if t2.x < 0:
+		bad.append("no tree stands alone, to try a house in its way")
+	else:
+		var c2: Vector2 = tr.trunk(t2.x, t2.y)[0]
+		var held := {}   # what stands there now, put back afterwards
+		var ahead := t2 + Vector2i(0, 2)   # two tiles on, straight where it would fall
+		held[ahead] = g.occ.get(ahead)
+		g.occ[ahead] = palace
+		past = fe.fall_dir(c2, c2 - Vector2(0, 0.42), 2.2, null)
+		for dj in range(-3, 4):
+			for di in range(-3, 4):
+				var q := t2 + Vector2i(di, dj)
+				if q != t2 and q != ahead:
+					held[q] = g.occ.get(q)
+					g.occ[q] = palace
+		hemmed = fe.fall_dir(c2, c2 - Vector2(0, 0.42), 2.2, null)
+		for q: Vector2i in held:
+			if held[q] == null:
+				g.occ.erase(q)
+			else:
+				g.occ[q] = held[q]
+		if past == Vector2.ZERO or past.dot(Vector2(0, 1)) > 0.97 or hemmed != Vector2.ZERO:
+			bad.append("a house in the way does not turn the tree aside (%s), or houses all round do not keep it from falling (%s)" % [str(past), str(hemmed)])
+	print("FELL which way: %d fellings tried (%d trees beside buildings), %d with no room to fall; a house straight ahead: it falls to %s; houses all round: %s" % [tried, by_house, sunk, str(past.snappedf(0.01)), "it sinks where it stands" if hemmed == Vector2.ZERO else str(hemmed)])
+	if tried < 40:
+		bad.append("too few trees to try the fall on")
+	# ---- saved in the middle of a felling, and loaded ----
+	u = null
+	for c in a.folk:
+		if c.node.visible and w.can_walk(c) and c.age == 1 and c.state != "chop" and c.state != "to_tree":
+			u = c
+			break
+	w.open(u)
+	w.walk()
+	await _frame(m)
+	var t3 := _by_jungle(m, u, [t], true)
+	for n in 3:
+		await _frame(m)
+	tap.call(L.t("act_fell"))
+	t0 = 0.0
+	while t0 < 30.0 and (fe.jobs.get(u.serial) == null or (fe.jobs[u.serial] as Felling.Job).hits < 3):
+		t0 += await _frame(m)
+	var e3: Array = fe._tree(t3)
+	g.SAVE_OFF = false
+	g.settled = true
+	g.save_game()
+	w.leave()
+	w.close()
+	for b in g.blds:
+		if b.node:
+			b.node.queue_free()
+	g.blds.clear()
+	g.occ.clear()
+	a.clear_all()
+	a.folk.clear()
+	var loaded := g.load_game()
+	t0 = 0.0
+	while t0 < 2.0:
+		t0 += await _frame(m)
+	var stands: bool = not e3.is_empty() and tr.is_tree(t3.x, t3.y) and not fe._tree(t3).is_empty() and fe._shake.is_empty()
+	print("FELL saved after three blows and loaded: %s; the tree %s, the first tile %s, %d jobs, %d falling, %d things" % [loaded, "stands" if stands else "is not as it was", "cleared" if tr.is_cleared(t.x, t.y) else "not cleared", fe.jobs.size(), fe.falls.size(), fe.get_child_count()])
+	if not loaded or not stands or not tr.is_cleared(t.x, t.y) or not fe.jobs.is_empty() or not fe.falls.is_empty() or fe.get_child_count() > 0:
+		bad.append("a game saved in the middle of a felling does not load cleanly")
+	Engine.time_scale = 1.0
+	for s in bad:
+		print("bad: ", s)
+	print("FELL all well" if bad.is_empty() else "FELL %d wrong" % bad.size())
 
 ## The kite stand or the congkak board of the place; put down near the palace if there is none yet.
 static func _game_place(g: Game, id: String) -> Game.Bld:

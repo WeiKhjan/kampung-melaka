@@ -2953,7 +2953,7 @@ func _index_plants() -> void:
 				_bars[key] = []
 			(_bars[key] as Array).append([Vector2(c.x, c.z), float(g[1]) * k, e])
 			if kind in TIMBER and xf.origin.y < 0.6:
-				_timber[key] = [Vector2(c.x, c.z), float(g[2]) * k, g[3], xf]
+				_timber[key] = [Vector2(c.x, c.z), float(g[2]) * k, g[3], xf, e]   # (e: the tree itself, for Felling)
 		look.set_canopy(key, _canopy_height(key))
 
 ## How a plant stands in the way of a body: [its middle, its reach from there, the reach at the height of the axe].
@@ -3048,7 +3048,12 @@ func bars(p: Vector2, r: float) -> Array:
 func _stump(key: int) -> Vector2:
 	@warning_ignore("integer_division")
 	var mid := Vector2(key % N + 0.5, key / N + 0.5)
-	return mid + ((_timber[key][0] - mid) as Vector2).limit_length(0.16) if _timber.has(key) else mid
+	return _timber[key][0] if _timber.has(key) else mid   # where the trunk stood: the tree comes off its own stump
+
+## Tiles whose tree is still on its stump though the game has felled it (Felling: the trunk has not yet left the notch).
+## Their stump and bare earth are shown when it has.
+var _falling := {}
+const STUMP := Vector3(-0.12, 0, -0.14)   # the big stump within the stumps' mesh (Props.stumps)
 
 ## The nearest place to `p` where nobody stands in a stone, a bush, a trunk or the water.
 func clear_of(p: Vector2, body := 0.13) -> Vector2:
@@ -3532,12 +3537,15 @@ func _show_clearings() -> void:
 		@warning_ignore("integer_division")
 		var p := Vector3(key % N + 0.5, 0, key / N + 0.5)
 		p.y = _look_h(p.x, p.z)
+		if _falling.has(key):
+			continue
 		if not _paved.has(key):   # the ground shader draws the road and its worn edges
 			_patch_mm.set_instance_transform(deposits.size() + n, Transform3D(Basis.IDENTITY.scaled(Vector3(1.75, 1, 1.75)), p + Vector3(0, 0.045, 0)))
 			n += 1
 			var st := _stump(key)   # stand: the stump where the trunk was
-			p = Vector3(st.x, _look_h(st.x, st.y), st.y)
-			_stump_mm.set_instance_transform(stumps, Transform3D(Basis(Vector3.UP, key * 1.7), p))
+			var turn := Basis(Vector3.UP, key * 1.7)
+			p = Vector3(st.x, _look_h(st.x, st.y), st.y) - turn * STUMP
+			_stump_mm.set_instance_transform(stumps, Transform3D(turn, p))
 			stumps += 1
 	_patch_mm.visible_instance_count = deposits.size() + n
 	_stump_mm.visible_instance_count = stumps
