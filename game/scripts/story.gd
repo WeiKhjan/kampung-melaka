@@ -277,6 +277,7 @@ func word(a) -> String:
 		"t:": return good_title(k)
 		"s:": return L.t("land_" + k)
 		"k:": return Cards.title(k, L.lang)
+		"y:": return g.kisah.word(k)
 		"m:": return L.t("ms_" + k.get_slice(":", 0), [int(k.get_slice(":", 1))])
 		"n:":
 			var p := k.split(":")
