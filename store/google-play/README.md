@@ -46,6 +46,7 @@ A file called `TEST-ONLY-do-not-upload.aab` means that the secrets of step 2 are
 - **Content rating**: answer for what is in the game: mild cartoon fighting (tigers, pirates), hunting, and a tavern
   that serves traditional rice wine (alcohol). No gambling, no chat, nothing shared between players.
 - **Target age**: 13 and over is the simplest. Choosing younger ages brings in Google's Families rules.
+- **Updates**: Google Play does them. The preset `Google Play` carries the feature tag `store`, which leaves the game's own updater (`updater.gd`) out, and it does not ask for the right to install packages. Keep both that way.
 - **Data safety**: the game sends data only if the player turns on cloud save. Read the form's own definitions, then declare
   the saved game progress (optional, for app functionality, encrypted on the way, can be deleted on request). The server also
   keeps a hashed IP address for a few days to stop abuse.

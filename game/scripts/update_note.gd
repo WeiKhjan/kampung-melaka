@@ -140,10 +140,11 @@ func _draw(into: Container) -> void:
 	var v := ui.vbox(6)
 	into.add_child(v)
 	if not up.state in ["", "checking", "same"]:
-		_fill(v)
+		_fill(v, into == _title)
 
-## One state as a heading, a line or two, and its buttons.
-func _fill(v: Container) -> void:
+## One state as a heading, a line or two, and its buttons. flat: on a wide screen the buttons stand beside the heading,
+## because there is little room below the title.
+func _fill(v: Container, flat := false) -> void:
 	var s := up.state
 	var other := up.other_key()
 	var head := t({"new": "other" if other else "new"}.get(s, s))
@@ -190,9 +191,11 @@ func _fill(v: Container) -> void:
 		_progress()
 	if body != "":
 		v.add_child(ui.lbl(body, 16 + more, UI.INK, true))
-	var f := ui.flow(UI.GAP, 6)
-	f.alignment = FlowContainer.ALIGNMENT_END
-	v.add_child(f)
+	var f: Container = h
+	if not flat or more > 0:
+		f = ui.flow(UI.GAP, 6)
+		(f as FlowContainer).alignment = FlowContainer.ALIGNMENT_END
+		v.add_child(f)
 	for e: Array in acts:
 		var b: Button = ui.ibtn(e[0], e[3], e[2], t(e[1]), 24) if e[0] != "" else ui.btn(t(e[1]), e[3], e[2], 19)
 		b.add_theme_font_size_override("font_size", 19 + more)
@@ -226,13 +229,14 @@ func tick(real: float) -> void:
 	if is_instance_valid(_title):
 		_title.visible = on and ui.title != null
 		if _title.visible and is_instance_valid(_column):
-			_title.custom_minimum_size = Vector2(minf(700.0, ui._vp.x - 24.0), 0)
+			var long := up.state in ["asked", "failed"] or up.other_key()
+			_title.custom_minimum_size = Vector2(minf(1100.0 if long else 700.0, ui._vp.x - 24.0), 0)
 			_title.reset_size()
 			var low := _column.global_position.y + _column.size.y + 14.0
 			_title.position = Vector2((ui._vp.x - _title.size.x) * 0.5, minf(low, ui._vp.y - ui._inset_b - _title.size.y - 8.0))
 	_box.visible = on and ui.title == null
 	if _box.visible:
-		var w := minf(460.0, ui._vp.x - 16.0)
+		var w := minf(600.0 if ui._vp.y > ui._vp.x else 460.0, ui._vp.x - 16.0)
 		_box.custom_minimum_size = Vector2(w, 0)
 		_box.reset_size()
 		_box.position = Vector2((ui._vp.x - w) * 0.5, ui.bar.position.y - _box.size.y - 10.0)
