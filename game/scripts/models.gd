@@ -64,6 +64,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	match id:
 		"istana": _istana(b, lvl)
 		"ladang", "kubur_cina", "semaian", "tukar", "wakaf", "ikan_bakar", "akademi", "wayang", "rumah_pelawat": ModelsPlay.build(b, id, lvl)
+		"padang", "sepak_raga", "sasar", "tepian": ModelsSport.build(b, id, lvl)
 		"ladang_bare": ModelsPlay.build(b, "ladang", lvl)
 		"kebun_bare": _kebun(b, rng)
 		"fruit_chilli": b.cyl(0.013, 0.004, 0.065, 0, 0, 0, Color(1, 1, 1), MB.COL, 4)
