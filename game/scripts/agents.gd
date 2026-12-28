@@ -2261,17 +2261,18 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 		"chop":
 			b.active += 1
 			b.eff += _pace(u)
-			# the axe, a hand across the brow, and a shout to the others when it is about to come down
-			u.anim = "chop" if u.timer > 2.7 else ("shout" if int(g.tree_hp.get(u.tree, D.TREE_CHOPS)) <= 1 else "wipe_brow")
 			_face(u, u.face, dt)
 			if not g.is_tree(u.tree.x, u.tree.y):
 				u.state = "idle"
 				u.timer = 0.2
-			elif u.timer <= 0.0:
+				return
+			# the stance, the blows, a hand across the brow, and on the last load the call and the tree coming down (Felling)
+			u.anim = g.felling.pose(u, u.tree, u.timer)
+			if u.timer <= 0.0:
 				var r := g.out_res(b)
 				var n := g.batch(b)
 				if g.chop(u.tree):
-					g.sound.emit("tree_fall", Vector3(u.tree.x + 0.5, 0.5, u.tree.y + 0.5))
+					g.felling.down(u.tree, u)
 				_carry(u, b, r, n, g.drop_for(u.pos, r))
 		"to_work":
 			u.anim = "walk"
