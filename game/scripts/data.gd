@@ -69,7 +69,7 @@ const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["akademi", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["akademi", "rumah_pelawat", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
 
 # The buildings. What the player's villager can do at each comes from deeds.gd by itself; "kind" (one of Deeds.KINDS) says which sort of
 # place it is where the other keys do not tell, for instance "kind": "guide" for a tourist centre. See docs/ROLEPLAY.md.
@@ -122,6 +122,9 @@ const B := {
 	"warung": {"w": 2, "d": 2, "cat": "town", "cost": {"kayu": 50, "padi": 20}, "unlock": 1, "workers": 2, "cycle": 15.0, "in": {"padi": 4, "cili": 2, "air": 2}, "any": {"ikan": 3, "daging": 3}, "out": {"makanan": 8}, "counter": 8, "shift": [0.25, SUPPER_SHUT], "comm": "india", "serve": {"fun": [0, 8, 8, 9]}, "lim": [0, 1]},
 	# the step after the school: scholars whose studies, once done, hold for good (see STUDIES)
 	"akademi": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 220, "emas": 180, "timah": 20}, "unlock": 4, "unique": true, "workers": 2, "serve": {"learn": [0, 60, 100, 150]}, "study": true},
+	# The Visitors' Lodge: stands near the sight of the place only ("sight", see Tours.near_sight). Its workers are the
+	# guides: each takes one party of visitors round, who then pay (Tours.PAY); from level 2 they may stay the night.
+	"rumah_pelawat": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 240, "emas": 160}, "unlock": 4, "unique": true, "workers": 2, "sight": true, "kind": "guide", "seri": 3},
 	"sekolah": {"w": 2, "d": 3, "cat": "town", "cost": {"kayu": 90, "emas": 40}, "unlock": 2, "workers": 1, "serve": {"learn": [0, 25, 50, 90]}, "lim": [1, 0]},
 	"balai": {"w": 4, "d": 4, "cat": "town", "cost": {"kayu": 300, "padi": 100, "emas": 250}, "unlock": 3, "unique": true, "seri": 5, "serve": {"fun": [0, 20, 30, 40]}},
 	"pasar": {"w": 3, "d": 3, "cat": "town", "cost": {"kayu": 160, "emas": 120}, "unlock": 4, "unique": true, "workers": 2, "sell": {"makanan": 1, "tuak": 1, "cili": 1, "ikan": 1, "rempah": 1}, "shift": [0.42, 0.62], "serve": {"fun": [0, 20, 30, 45]}, "door": [0.51, 3.45]},
@@ -195,7 +198,7 @@ const CATS := ["basic", "food", "trade", "town", "faith", "guard", "decor"]
 # (new buildings are appended, so that the old ones keep their places in the thumbnail atlas)
 const BOAT_SPEED := 1.6   # boats: a sampan between two landings, against a walk over open ground
 const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perigi", "sawah", "jeti", "pemburu", "kandang", "kebun", "lombong", "tukar", "kedai", "pelabuhan", "gelanggang", "menara", "pelita", "kelapa", "taman",
-	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "wakaf", "ikan_bakar", "wayang", "tabib", "sekolah", "akademi", "balai", "pasar", "hospital",
+	"rumah_panjang", "ladang", "tukang", "lihing", "sinseh", "chetti", "warung", "wakaf", "ikan_bakar", "wayang", "tabib", "sekolah", "akademi", "rumah_pelawat", "balai", "pasar", "hospital",
 	"masjid", "kaamatan", "gawai", "tokong", "kuil", "kubur", "kubur_cina",
 	"pagar", "gate", "laluan", "bunga", "pokok", "pasu", "kebun_mini", "kolam", "kolam_teratai", "pokok_hujan", "lampu",
 	"bangku", "tiang_panji", "unggun", "wau", "congkak", "sangkar_merbok", "rumah_merpati", "papan_tanda", "gerai", "kereta_lembu", "perahu",

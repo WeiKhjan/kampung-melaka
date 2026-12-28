@@ -133,7 +133,8 @@ func _ready() -> void:
 	else:
 		ui.show_title()
 		ui.show_trouble()
-	for id: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
+	for placed: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
+		var id := placed.get_slice("@", 0)   # (review: --placed=rumah_pelawat@2: at that level)
 		var at := Demo.spot(game, id)
 		if arg("spot") != "" and game.can_place(id, int(arg("spot").split(",")[0]), int(arg("spot").split(",")[1])) == "":   # review: --spot=i,j: there
 			at = Vector2i(int(arg("spot").split(",")[0]), int(arg("spot").split(",")[1]))
@@ -141,6 +142,8 @@ func _ready() -> void:
 		if game.works.is_site(b):
 			game.works._drop(game.works.job_of(b))
 			game._stand(b, false)
+		for k in (int(placed.get_slice("@", 1)) - 1 if placed.contains("@") else 0):
+			game._raise(b)
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("zoom") != "":
 		rig.zoom = float(arg("zoom"))

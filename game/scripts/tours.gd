@@ -5,6 +5,15 @@ extends Node3D
 ## again. They are nobody's villagers: they eat nothing, work nowhere, and are not saved. Rain, night, a raid or high
 ## water sends them back to their boat.
 ##
+## A kampung with a Visitors' Lodge (LODGE: it may only stand near the sight of the place, the route's "mark") makes
+## something of them: each of its guides meets a party at the landing and takes it round with a flag, such a party is
+## larger and leaves gold (PAY) at the landing, after every stop and when it goes; and from its second level the lodge
+## keeps a party overnight (BEDS): an evening round a fire in its yard, what the place has to show after dark (the
+## route's "night" stop), a night under its roof, what there is at first light ("dawn"), and away with the morning.
+## Nobody comes during a short run (Cabaran).
+## The kampung's own people use the same water: of an afternoon a family walks out from the palace yard to one or two
+## of the stops that lie at the water (see _outing), bathes or takes a boat there, and walks home.
+##
 ## A route is data, in the measure the places are written in (a land of 48 tiles: see Terrain.K); only "off" and
 ## "leap" are steps in tiles of the land as it is. gate: where they land; boat: where their boat lies [x, z, heading]; most: parties at a time;
 ## stops, in the order one walks them. A stop has "at" (where the party stands, on land that can be walked to from the
@@ -17,18 +26,32 @@ extends Node3D
 ##            -0.03 swimming)
 ##   boat     true: in a sampan, poling (or "tour_sail": under sail);  row: the animation while it moves, if not
 ##            poling;  pace: speed while moving;  seat, items: as Chars.set_seat / set_item
-##   climb    true: the lap is on ground nobody else walks (the tea terraces), gone up to in a straight line
+##   climb    true: the lap (or "to") is on ground nobody else walks (the tea terraces, the foot of a great tree),
+##            gone up to in a straight line
+##   go       the animation while moving along a lap, if not "anim";  halt: seconds to stand at each end of a lap
+##            (doing "anim", turned to "face")
+##   sky      true: the lap is up in the air, its points [x, z, height]: a ladder, a platform, a rope bridge
+##            (sag: how far each stretch hangs down in the middle). Only its first point has to be reached on foot.
+##   bar      true: "to" is a bank of sand in the river, waded or swum out to and stood on
+##   wait     seconds before a lap is begun (one at a time up a ladder)
 ##   leap     [dx, dz]: now and then a jump from where they stand (a raft) into the water, and back up
 ##   kid      true: for a child, when the party has one
+## A stop may have "see": the point its sight lies at (for the guide, who stands beside the party and tells of it).
+## A route may have "mark" (see above), and "night" and "dawn": one stop each, for those who stay at the lodge.
 ## Stops that cannot be used on the land as it is (see _usable) are left out, and tools/test_tours.gd says which.
 
 const WALK := 0.9            # of D.WALK: they stroll
 const GAP := [16.0, 34.0]    # seconds between two parties
 const BOAT_Y := Terrain.BOAT_Y - Terrain.WATER_Y
+const LODGE := "rumah_pelawat"
+const WATERS := ["swim", "splash", "float_back", "sunbathe", "sandcastle", "shell_pick", "net_cast", "wade", "snorkel"]   # what is done at the water
+const NEAR := 6.0            # tiles of the 48-tile measure: so near the sight of the place a lodge has to stand
+const PAY := {"land": 3, "stop": 1, "leave": 3, "night": 6}   # gold a grown visitor of a guided party leaves
+const BEDS := [0, 0, 1, 2]   # parties a lodge keeps overnight, by its level
 
 const ROUTES := {
 	"redang": {
-		"gate": [40.8, 27.6], "boat": [43.7, 27.9, 1.2], "most": 6, "size": [2, 4], "takes": [4, 7],
+		"gate": [40.8, 27.6], "boat": [43.7, 27.9, 1.2], "most": 6, "size": [2, 4], "takes": [4, 7], "mark": [40.4, 15.2],
 		"stops": [
 			{"id": "sail", "at": [8.4, 14.0], "secs": 50, "acts": [
 				{"boat": "tour_sail", "row": "sail", "lap": [[5.4, 14.2], [1.5, 11.6], [1.2, 6.0], [3.6, 2.0], [12.0, 1.0], [30.0, 0.9], [42.0, 1.3], [45.6, 3.2]], "pace": 1.3},
@@ -91,7 +114,7 @@ const ROUTES := {
 		],
 	},
 	"cameron": {
-		"gate": [14.0, 40.9], "boat": [14.6, 42.9, 0.3], "most": 3, "size": [2, 4], "takes": [3, 5],
+		"gate": [14.0, 40.9], "boat": [14.6, 42.9, 0.3], "most": 3, "size": [2, 4], "takes": [3, 5], "mark": [10.2, 19.0],
 		"stops": [
 			{"id": "tea_west", "at": [10.2, 19.0], "secs": 26, "acts": [
 				{"anim": "tea_pick", "climb": true, "lap": [[7.6, 17.6], [7.4, 18.6]], "pace": 0.05},
@@ -120,7 +143,7 @@ const ROUTES := {
 		],
 	},
 	"chini": {
-		"gate": [8.0, 40.8], "boat": [8.6, 42.9, 0.3], "most": 3, "size": [2, 4], "takes": [3, 5],
+		"gate": [8.0, 40.8], "boat": [8.6, 42.9, 0.3], "most": 3, "size": [2, 4], "takes": [3, 5], "mark": [23.4, 18.4],
 		"stops": [
 			{"id": "picnic", "at": [12.0, 34.8], "secs": 22, "acts": [
 				{"anim": "eat", "seat": "floor", "off": [-0.4, 0.0], "face": [12.4, 34.8]},
@@ -148,7 +171,7 @@ const ROUTES := {
 		],
 	},
 	"bujang": {
-		"gate": [18.0, 40.9], "boat": [18.6, 42.9, 0.3], "most": 3, "size": [2, 4], "takes": [3, 5],
+		"gate": [18.0, 40.9], "boat": [18.6, 42.9, 0.3], "most": 3, "size": [2, 4], "takes": [3, 5], "mark": [16.0, 18.2],
 		"stops": [
 			{"id": "candi_south", "at": [9.5, 33.2], "secs": 18, "acts": [
 				{"anim": "watch", "off": [-0.5, 0.0], "face": [9.5, 30.5]},
@@ -175,7 +198,7 @@ const ROUTES := {
 		],
 	},
 	"niah": {
-		"gate": [20.0, 40.9], "boat": [20.6, 42.9, 0.3], "most": 3, "size": [2, 4], "takes": [3, 5],
+		"gate": [20.0, 40.9], "boat": [20.6, 42.9, 0.3], "most": 3, "size": [2, 4], "takes": [3, 5], "mark": [25.0, 9.9],
 		"stops": [
 			{"id": "angle", "at": [12.0, 26.0], "secs": 22, "acts": [
 				{"anim": "fish", "items": {"r": "rod_cast"}, "off": [-0.4, -0.7], "face": [6.0, 25.0]},
@@ -198,7 +221,7 @@ const ROUTES := {
 		],
 	},
 	"kinabatangan": {
-		"gate": [17.8, 21.0], "boat": [15.5, 21.6, 1.5], "most": 3, "size": [2, 3], "takes": [3, 4],
+		"gate": [17.8, 21.0], "boat": [15.5, 21.6, 1.5], "most": 3, "size": [2, 3], "takes": [3, 4], "mark": [17.6, 23.6],
 		"stops": [
 			{"id": "cruise", "at": [17.6, 23.6], "secs": 46, "acts": [
 				{"boat": true, "lap": [[15.0, 23.4], [14.7, 26.4], [15.5, 30.0], [15.5, 33.4], [15.0, 36.6]], "pace": 0.7},
@@ -219,6 +242,219 @@ const ROUTES := {
 				{"anims": [["point", 4], ["listen", 4]], "off": [0.4, 0.2], "face": [23.0, 5.0]}]},
 		],
 	},
+	# ---- the five older places: each has a sight of its own, and the river or the sea besides ----
+	# Kuala Melaka: the falls, the old stone, the great flower across the bridge, down the river by sampan, the beach
+	"melaka": {
+		"gate": [16.2, 40.4], "boat": [16.6, 42.7, 0.3], "most": 4, "size": [2, 4], "takes": [3, 5], "mark": [13.0, 10.6],
+		"stops": [
+			{"id": "falls", "at": [14.3, 10.7], "secs": 30, "see": [10.9, 10.0], "acts": [
+				{"anim": "mist_wipe", "off": [-0.9, -0.2], "face": [10.9, 10.0]},
+				{"anim": "sketch", "off": [0.5, 0.9], "face": [10.9, 9.8]},
+				{"anims": [["look_up", 5], ["point", 3]], "off": [-0.5, 0.8], "face": [10.6, 9.4]},
+				{"anim": "splash", "to": [12.35, 10.65], "y": -0.2, "face": [11.0, 10.4], "kid": true}]},
+			{"id": "keramat", "at": [22.7, 8.55], "secs": 24, "see": [22.5, 7.7], "acts": [
+				{"anim": "lay_flowers", "off": [-0.2, -0.62], "face": [22.5, 7.7]},
+				{"anims": [["listen", 6], ["bow_low", 6]], "off": [0.55, -0.2], "face": [22.5, 7.7]},
+				{"anims": [["listen", 5], ["talk", 3]], "off": [-0.9, 0.1], "face": [22.5, 7.7]}]},
+			{"id": "rafflesia", "at": [9.5, 17.1], "secs": 22, "see": [9.4, 16.4], "acts": [
+				{"anim": "sniff_recoil", "off": [-0.1, -0.48], "face": [9.4, 16.4]},
+				{"anims": [["laugh", 4], ["point", 3]], "off": [-0.65, -0.5], "face": [9.4, 16.4]},
+				{"anim": "squat", "seat": "squat", "off": [0.45, -0.75], "face": [9.4, 16.4]},
+				{"anim": "sketch", "off": [0.7, 0.35], "face": [9.4, 16.4]}]},
+			{"id": "river", "at": [14.6, 19.4], "secs": 46, "acts": [
+				{"boat": true, "lap": [[12.9, 18.4], [12.3, 20.0], [12.1, 22.0], [11.0, 24.0], [9.7, 26.0], [9.6, 29.0], [9.5, 32.0], [10.1, 34.0], [11.5, 36.0], [12.2, 38.0], [12.5, 40.0], [13.2, 42.6]], "pace": 0.9},
+				{"anims": [["wave", 4], ["watch", 5]], "off": [-0.6, 0.4], "face": [12.3, 20.4]},
+				{"anim": "fish", "items": {"r": "rod_cast"}, "off": [-1.0, -0.5], "face": [12.6, 18.8]},
+				{"boat": true, "lap": [[12.5, 19.4], [13.4, 16.2], [12.9, 14.0], [11.9, 12.2]], "pace": 0.6}]},
+			{"id": "beach", "at": [22.0, 40.7], "secs": 30, "acts": [
+				{"anim": "coconut_sip", "off": [0.4, -0.5], "face": [22.0, 47.0]},
+				{"anim": "sunbathe", "off": [-1.2, 0.1]},
+				{"anim": "sandcastle", "off": [1.3, 0.3], "kid": true},
+				{"anim": "shell_pick", "lap": [[24.0, 41.3], [27.5, 41.4]], "pace": 0.12},
+				{"anim": "splash", "to": [22.4, 42.25], "y": -0.2, "face": [22.4, 47.0]},
+				{"anim": "look_far", "off": [-0.3, 0.7], "face": [20.0, 47.0]}]}],
+		"night": {"id": "lights", "at": [15.8, 16.0], "secs": 40, "see": [12.9, 17.2], "acts": [   # the lamps of the kampung lying on the river
+			{"anims": [["watch", 6], ["point", 3]], "off": [-0.6, 0.2], "face": [12.9, 17.2]},
+			{"anim": "firefly_catch", "off": [0.3, -0.6]},
+			{"anims": [["look_up", 5], ["talk", 3]], "off": [0.5, 0.5], "face": [12.9, 12.0]},
+			{"anim": "lantern_walk", "lap": [[15.4, 14.6], [15.5, 17.8]], "pace": 0.25}]},
+		"dawn": {"id": "daybreak", "at": [18.5, 40.7], "secs": 26, "see": [30.0, 47.0], "acts": [
+			{"anim": "yawn_stretch", "off": [-0.5, 0.0], "face": [30.0, 47.0]},
+			{"anim": "look_far", "off": [0.4, 0.3], "face": [30.0, 47.0]},
+			{"anim": "shell_pick", "lap": [[19.5, 41.3], [21.5, 41.4]], "pace": 0.12}]}},
+	# Gunung Kinabalu: the foot of the great fall, the mountain seen from the meadow, up the rice terraces, a bamboo raft
+	# down the stream, the beach
+	"kinabalu": {
+		"gate": [15.2, 40.4], "boat": [15.6, 42.7, 0.3], "most": 4, "size": [2, 4], "takes": [3, 5], "mark": [16.0, 9.8],
+		"stops": [
+			{"id": "fall", "at": [16.3, 10.3], "secs": 28, "see": [13.9, 8.6], "acts": [
+				{"anim": "mist_wipe", "off": [-0.7, -0.3], "face": [13.9, 8.4]},
+				{"anims": [["look_up", 5], ["point", 3]], "off": [0.3, 0.7], "face": [13.6, 7.0]},
+				{"anim": "sketch", "off": [0.9, -0.2], "face": [13.9, 8.0]},
+				{"anim": "splash", "to": [15.2, 9.8], "y": -0.2, "face": [14.0, 9.6], "kid": true}]},
+			{"id": "peaks", "at": [22.6, 9.2], "secs": 26, "see": [18.0, 0.0], "acts": [
+				{"anim": "look_far", "off": [-0.6, -0.4], "face": [17.0, 0.0]},
+				{"anim": "sketch", "off": [0.7, 0.2], "face": [18.0, 0.0]},
+				{"anim": "squat", "seat": "squat", "off": [0.75, -0.95], "face": [23.4, 8.0]},   # at the pitcher plants
+				{"anims": [["point", 3], ["talk", 4], ["look_up", 4]], "off": [-0.2, 0.6], "face": [16.0, 0.0]}]},
+			{"id": "terraces", "at": [37.0, 6.8], "secs": 44, "see": [37.0, 2.0], "acts": [
+				{"anim": "look_far", "go": "walk", "climb": true, "lap": [[37.0, 6.2], [37.0, 5.0], [37.0, 1.9]], "pace": 0.55, "halt": 7, "face": [37.0, 12.0]},
+				{"anim": "plant", "climb": true, "lap": [[35.4, 5.3], [36.0, 5.45]], "pace": 0.03},
+				{"anim": "plant", "climb": true, "lap": [[38.7, 5.2], [38.2, 5.4]], "pace": 0.03},
+				{"anim": "sketch", "off": [-0.9, 0.3], "face": [37.0, 2.0]},
+				{"anims": [["point", 3], ["wave", 3], ["watch", 4]], "off": [0.6, 0.4], "face": [37.0, 2.0]}]},
+			{"id": "raft", "at": [13.7, 19.5], "secs": 44, "acts": [
+				{"boat": "tour_raft", "lap": [[11.7, 18.4], [11.4, 20.0], [10.4, 22.0], [9.7, 24.0], [9.4, 26.0], [8.5, 28.0], [8.9, 30.0], [8.5, 32.0], [9.0, 34.0], [9.5, 36.0], [9.8, 38.0], [11.1, 40.0], [11.3, 42.4]], "pace": 0.8},
+				{"anims": [["wave", 4], ["laugh", 3], ["watch", 4]], "off": [-0.3, 0.5], "face": [11.5, 20.0]},
+				{"anim": "splash", "to": [12.3, 19.3], "y": -0.2, "face": [11.5, 19.3], "kid": true},
+				{"anim": "fish", "items": {"r": "rod_cast"}, "off": [-0.4, -0.6], "face": [11.6, 18.4]}]},
+			{"id": "beach", "at": [24.0, 40.7], "secs": 28, "acts": [
+				{"anim": "sunbathe", "off": [-1.1, 0.1]},
+				{"anim": "coconut_sip", "off": [0.4, -0.5], "face": [24.0, 47.0]},
+				{"anim": "sandcastle", "off": [1.2, 0.3], "kid": true},
+				{"anim": "swim", "lap": [[23.0, 43.4], [27.0, 43.6]], "y": -0.03, "pace": 0.4},
+				{"anim": "look_far", "off": [-0.2, 0.7], "face": [26.0, 47.0]}]}],
+		"night": {"id": "stars", "at": [23.4, 10.6], "secs": 40, "see": [18.0, 0.0], "acts": [   # the mountain black against the stars
+			{"anims": [["look_up", 6], ["point", 3]], "off": [-0.5, -0.3], "face": [18.0, 0.0]},
+			{"anim": "sunbathe", "off": [0.6, 0.2]},
+			{"anim": "firefly_catch", "off": [-0.2, 0.7]},
+			{"anims": [["listen", 5], ["look_up", 5]], "off": [0.3, -0.7], "face": [18.0, 0.0]}]},
+		"dawn": {"id": "sunrise", "at": [22.6, 9.2], "secs": 28, "see": [18.0, 0.0], "acts": [   # the first light on the summit
+			{"anims": [["look_far", 7], ["cheer", 4], ["clap", 3]], "off": [-0.6, -0.4], "face": [18.0, 0.0]},
+			{"anims": [["yawn_stretch", 6], ["look_up", 5], ["cheer", 3]], "off": [0.3, -0.5], "face": [18.0, 0.0]},
+			{"anim": "sketch", "off": [0.8, 0.3], "face": [18.0, 0.0]},
+			{"anims": [["point", 3], ["cheer", 3], ["look_up", 5]], "off": [-0.2, 0.6], "face": [16.0, 0.0]}]}},
+	# Pulau Langkawi: bathing off the west beach, a boat in among the sea stacks, the eagles, the limestone range and its
+	# legend, the old grave, the lagoon in the east
+	"langkawi": {
+		"gate": [9.3, 24.6], "boat": [6.3, 24.9, 1.5], "most": 4, "size": [2, 4], "takes": [3, 5], "mark": [9.0, 14.0],
+		"stops": [
+			{"id": "bathing", "at": [9.0, 8.6], "secs": 30, "acts": [
+				{"anim": "swim", "lap": [[5.8, 7.6], [5.6, 10.2]], "y": -0.03, "pace": 0.4},
+				{"anim": "float_back", "to": [5.2, 8.9], "y": -0.06},
+				{"anim": "sunbathe", "off": [0.3, -0.9]},
+				{"anim": "sandcastle", "off": [-0.4, 0.8], "kid": true},
+				{"anim": "splash", "to": [7.0, 8.9], "y": -0.2, "face": [5.0, 8.9]}]},
+			{"id": "stacks", "at": [9.0, 13.4], "secs": 60, "see": [3.0, 14.0], "acts": [
+				{"anim": "sketch", "off": [0.5, 0.6], "face": [2.5, 16.0]},
+				{"boat": true, "ring": true, "lap": [[5.6, 13.4], [5.3, 8.8], [2.8, 9.3], [2.9, 12.6], [5.2, 15.0], [5.4, 20.0], [2.6, 20.8], [5.3, 22.6], [5.8, 17.5]], "pace": 1.0},
+				{"anims": [["look_far", 7], ["wave", 3], ["point", 3]], "off": [-0.6, 0.0], "face": [3.0, 14.0]},
+				{"boat": "tour_sail", "row": "sail", "ring": true, "lap": [[6.0, 12.0], [5.3, 29.5], [4.6, 37.0], [6.3, 30.0]], "pace": 1.2}]},
+			{"id": "eagles", "at": [9.1, 18.4], "secs": 24, "see": [4.2, 18.1], "acts": [
+				{"anim": "toss_up", "off": [-0.7, 0.0], "face": [4.2, 18.1]},
+				{"anims": [["look_up", 5], ["clap", 3]], "off": [0.2, 0.7], "face": [4.2, 18.1]},
+				{"anims": [["point", 3], ["look_up", 5]], "off": [0.3, -0.7], "face": [4.2, 18.1]},
+				{"anim": "splash", "to": [7.0, 18.7], "y": -0.2, "face": [5.0, 18.7], "kid": true}]},
+			{"id": "range", "at": [20.6, 7.7], "secs": 24, "see": [19.2, 1.5], "acts": [
+				{"anim": "sketch", "off": [0.7, 0.4], "face": [19.2, 1.5]},
+				{"anims": [["listen", 5], ["look_up", 4]], "off": [-0.6, 0.3], "face": [19.2, 1.5]},
+				{"anim": "look_far", "off": [0.0, -0.7], "face": [24.0, 1.4]},
+				{"anims": [["point", 3], ["talk", 4]], "off": [-0.9, -0.4], "face": [14.4, 1.4]}]},
+			{"id": "makam", "at": [27.6, 7.9], "secs": 22, "see": [27.4, 7.0], "acts": [
+				{"anim": "lay_flowers", "off": [-0.2, -0.62], "face": [27.4, 7.0]},
+				{"anims": [["listen", 6], ["bow_low", 6]], "off": [0.55, -0.2], "face": [27.4, 7.0]},
+				{"anims": [["listen", 5], ["talk", 3]], "off": [-0.9, 0.1], "face": [27.4, 7.0]}]},
+			{"id": "lagoon", "at": [41.4, 10.4], "secs": 30, "acts": [
+				{"anim": "net_cast", "to": [43.3, 10.2], "y": -0.15, "face": [48.0, 10.0]},
+				{"anim": "look_far", "off": [-0.3, -0.7], "face": [48.0, 9.0]},
+				{"anim": "shell_pick", "lap": [[42.6, 13.0], [42.7, 16.0]], "pace": 0.12},
+				{"anim": "float_back", "to": [45.2, 9.6], "y": -0.06},
+				{"anim": "sandcastle", "off": [0.2, 0.8], "kid": true}]}],
+		"night": {"id": "stars", "at": [9.2, 16.0], "secs": 40, "see": [3.0, 16.0], "acts": [   # the stacks black on a bright sea
+			{"anims": [["watch", 6], ["point", 3]], "off": [-0.5, -0.3], "face": [3.0, 14.0]},
+			{"anim": "sunbathe", "off": [0.5, 0.4]},
+			{"anim": "firefly_catch", "off": [0.3, -0.7]},
+			{"anim": "lantern_walk", "lap": [[8.9, 14.6], [9.0, 17.6]], "pace": 0.25}]},
+		"dawn": {"id": "sunrise", "at": [42.6, 13.0], "secs": 26, "see": [48.0, 13.0], "acts": [   # the sun comes up out of the sea
+			{"anims": [["look_far", 7], ["cheer", 3]], "off": [0.0, -0.6], "face": [48.0, 13.0]},
+			{"anim": "yawn_stretch", "off": [-0.5, 0.2], "face": [48.0, 13.0]},
+			{"anim": "shell_pick", "lap": [[42.7, 14.2], [42.6, 16.6]], "pace": 0.12}]}},
+	# Taman Negara: the rapids, the tallest tualang, up into the canopy and over the rope bridges, a boat on the river,
+	# the beach; after dark the fireflies on the bank
+	"negara": {
+		"gate": [16.2, 40.4], "boat": [16.6, 42.7, 0.3], "most": 4, "size": [2, 4], "takes": [3, 5], "mark": [18.0, 12.4],
+		"stops": [
+			{"id": "rapids", "at": [27.5, 6.7], "secs": 22, "see": [25.0, 6.4], "acts": [
+				{"anims": [["watch", 5], ["point", 3]], "off": [-0.3, -0.6], "face": [25.0, 5.0]},
+				{"anim": "sketch", "off": [0.6, 0.4], "face": [25.0, 6.4]},
+				{"anim": "splash", "to": [26.2, 6.5], "y": -0.2, "face": [25.0, 6.4], "kid": true},
+				{"anim": "look_far", "off": [-0.4, 0.7], "face": [24.0, 9.0]}]},
+			{"id": "tualang", "at": [22.4, 6.6], "secs": 26, "see": [21.4, 5.4], "acts": [
+				{"anim": "hug_trunk", "climb": true, "to": [21.4, 5.82], "face": [21.4, 5.4]},
+				{"anim": "hug_trunk", "climb": true, "to": [21.82, 5.4], "face": [21.4, 5.4]},
+				{"anims": [["look_up", 6], ["point", 3]], "off": [0.2, 0.5], "face": [21.4, 5.4]},
+				{"anims": [["listen", 5], ["look_up", 5]], "off": [0.8, 0.0], "face": [21.4, 5.4]}]},
+			{"id": "canopy", "at": [17.5, 12.5], "secs": 64, "see": [16.4, 11.4], "acts": [
+				{"anims": [["wave", 4], ["look_far", 7]], "sky": true, "lap": [[16.865, 11.865, 0.05], [16.7, 11.7, 4.8], [16.746, 10.985, 4.8], [21.054, 5.815, 5.3], [21.3, 5.62, 5.3]], "sag": [0, 0, 0.7, 0], "pace": 0.5, "halt": 7, "face": [26.0, 12.0], "off": [-0.75, -0.75]},
+				{"anims": [["wave", 4], ["look_far", 7]], "sky": true, "lap": [[16.865, 11.865, 0.05], [16.7, 11.7, 4.8], [16.42, 11.9, 4.8], [15.911, 11.628, 4.8], [4.889, 16.772, 4.5], [4.62, 16.86, 4.5]], "sag": [0, 0, 0, 1.2, 0], "pace": 0.55, "halt": 6, "wait": 12, "face": [10.0, 14.0], "off": [-0.75, -0.75]},
+				{"anims": [["look_up", 5], ["wave", 3], ["point", 3]], "off": [0.3, 0.5], "face": [16.4, 11.4]},
+				{"anims": [["look_up", 5], ["clap", 2], ["watch", 4]], "off": [0.9, -0.2], "face": [18.0, 9.0]}]},
+			{"id": "river", "at": [12.7, 27.5], "secs": 46, "acts": [
+				{"boat": true, "lap": [[10.4, 26.0], [10.8, 23.0], [11.3, 20.0], [11.6, 17.6], [10.4, 14.4], [9.9, 12.0], [9.1, 8.0]], "pace": 0.9},
+				{"boat": true, "lap": [[9.6, 28.0], [8.7, 30.5], [8.9, 34.0], [8.7, 37.0], [10.0, 40.0], [10.7, 42.6]], "pace": 0.8},
+				{"anims": [["wave", 4], ["watch", 5]], "off": [0.1, 0.6], "face": [10.0, 27.0]},
+				{"anim": "fish", "items": {"r": "rod_cast"}, "off": [-0.3, -0.6], "face": [10.0, 26.0]}]},
+			{"id": "beach", "at": [22.0, 40.7], "secs": 26, "acts": [
+				{"anim": "coconut_sip", "off": [0.4, -0.5], "face": [22.0, 47.0]},
+				{"anim": "sunbathe", "off": [-1.2, 0.1]},
+				{"anim": "sandcastle", "off": [1.3, 0.3], "kid": true},
+				{"anim": "shell_pick", "lap": [[24.0, 41.3], [27.5, 41.4]], "pace": 0.12},
+				{"anim": "look_far", "off": [-0.3, 0.7], "face": [20.0, 47.0]}]}],
+		"night": {"id": "fireflies", "at": [14.6, 23.2], "secs": 44, "see": [12.0, 23.0], "acts": [
+			{"anim": "firefly_catch", "off": [-0.3, -0.5], "face": [12.0, 22.0]},
+			{"anim": "firefly_catch", "off": [0.5, 0.4], "face": [12.0, 23.0]},
+			{"anim": "lantern_walk", "lap": [[14.3, 22.4], [14.5, 24.6]], "pace": 0.22},
+			{"anims": [["watch", 6], ["point", 3]], "off": [-0.4, 0.5], "face": [11.0, 23.0]}]},
+		"dawn": {"id": "mist", "at": [17.5, 12.5], "secs": 26, "see": [16.4, 11.4], "acts": [   # the gibbons calling out of the mist
+			{"anims": [["yawn_stretch", 6], ["look_up", 5]], "off": [0.3, 0.5], "face": [16.4, 11.4]},
+			{"anims": [["listen", 5], ["point", 3]], "off": [0.9, -0.2], "face": [18.0, 9.0]},
+			{"anim": "hush", "off": [-0.3, 0.7], "face": [16.4, 11.4]}]}},
+	# Batang Rajang: the stone pinnacles, the great ironwood and its hornbills, a boat poled up the rapids, a meal on the
+	# sandbank in mid-stream, down the river, the beach
+	"rajang": {
+		"gate": [16.2, 40.4], "boat": [16.6, 42.7, 0.3], "most": 4, "size": [2, 4], "takes": [3, 5], "mark": [20.0, 7.6],
+		"stops": [
+			{"id": "pinnacles", "at": [24.0, 6.9], "secs": 26, "see": [25.0, 2.6], "acts": [
+				{"anim": "sketch", "off": [0.7, 0.3], "face": [25.0, 2.6]},
+				{"anim": "look_far", "off": [-0.5, -0.4], "face": [22.0, 2.6]},
+				{"anims": [["look_up", 5], ["point", 3]], "off": [0.1, -0.7], "face": [28.0, 2.6]},
+				{"anims": [["listen", 5], ["talk", 3]], "off": [-0.9, 0.4], "face": [25.0, 2.6]}]},
+			{"id": "ironwood", "at": [17.9, 9.7], "secs": 26, "see": [16.5, 8.5], "acts": [
+				{"anim": "hush", "off": [-0.5, -0.5], "face": [16.5, 8.5]},
+				{"anims": [["look_up", 6], ["point", 3]], "off": [0.3, -0.6], "face": [16.5, 8.5]},
+				{"anim": "hug_trunk", "climb": true, "to": [16.82, 8.76], "face": [16.5, 8.5]},
+				{"anims": [["listen", 5], ["look_up", 5]], "off": [0.2, 0.5], "face": [16.5, 8.5]}]},
+			{"id": "rapids", "at": [10.9, 8.7], "secs": 34, "see": [6.0, 6.0], "acts": [
+				{"boat": true, "lap": [[6.4, 9.6], [5.2, 7.6], [5.0, 6.0], [5.8, 4.4]], "pace": 0.35},
+				{"anims": [["watch", 4], ["cheer", 3], ["point", 3]], "off": [-0.3, -0.4], "face": [5.5, 6.5]},
+				{"anim": "look_far", "off": [-0.2, 0.6], "face": [5.0, 5.0]},
+				{"anim": "sketch", "off": [0.6, 0.2], "face": [5.5, 6.0]}]},
+			{"id": "sandbank", "at": [13.6, 14.7], "secs": 40, "see": [8.5, 13.4], "acts": [
+				{"anim": "picnic", "bar": true, "to": [8.6, 12.6], "face": [8.6, 14.0]},
+				{"anim": "sunbathe", "bar": true, "to": [8.3, 14.4]},
+				{"anim": "splash", "to": [9.75, 13.6], "y": -0.2, "face": [8.6, 13.6], "kid": true},
+				{"boat": true, "anim": "fish", "items": {"r": "rod_cast"}, "to": [10.9, 15.4], "face": [10.9, 20.0]},
+				{"anims": [["wave", 4], ["watch", 5]], "off": [0.0, 0.5], "face": [9.0, 13.5]}]},
+			{"id": "river", "at": [15.6, 19.5], "secs": 46, "acts": [
+				{"boat": true, "lap": [[11.4, 18.5], [12.5, 20.5], [12.2, 23.0], [11.8, 25.5], [11.3, 27.6], [9.0, 29.6], [7.2, 32.5], [6.2, 35.0], [6.8, 38.5], [7.3, 42.0]], "pace": 1.0},
+				{"boat": true, "lap": [[11.0, 16.6], [11.1, 13.0], [10.0, 10.6], [7.6, 8.6], [6.4, 6.0]], "pace": 0.7},
+				{"anims": [["wave", 4], ["watch", 5]], "off": [0.0, 0.6], "face": [11.5, 20.0]},
+				{"anim": "fish", "items": {"r": "rod_cast"}, "off": [-0.3, -0.6], "face": [11.5, 18.5]}]},
+			{"id": "beach", "at": [22.0, 40.7], "secs": 26, "acts": [
+				{"anim": "coconut_sip", "off": [0.4, -0.5], "face": [22.0, 47.0]},
+				{"anim": "sunbathe", "off": [-1.2, 0.1]},
+				{"anim": "sandcastle", "off": [1.3, 0.3], "kid": true},
+				{"anim": "shell_pick", "lap": [[24.0, 41.3], [27.5, 41.4]], "pace": 0.12},
+				{"anim": "look_far", "off": [-0.3, 0.7], "face": [20.0, 47.0]}]}],
+		"night": {"id": "stars", "at": [19.0, 40.7], "secs": 40, "see": [19.0, 47.0], "acts": [   # the river mouth under the stars
+			{"anims": [["look_up", 6], ["point", 3]], "off": [-0.5, -0.3], "face": [19.0, 47.0]},
+			{"anim": "sunbathe", "off": [0.6, 0.2]},
+			{"anim": "firefly_catch", "off": [-0.2, 0.6]},
+			{"anim": "lantern_walk", "lap": [[20.4, 41.3], [23.4, 41.4]], "pace": 0.25}]},
+		"dawn": {"id": "hornbills", "at": [17.9, 9.7], "secs": 26, "see": [16.5, 8.5], "acts": [   # the hornbills leave the ironwood at first light
+			{"anim": "hush", "off": [-0.5, -0.5], "face": [16.5, 8.5]},
+			{"anims": [["look_up", 6], ["point", 3]], "off": [0.3, -0.6], "face": [16.5, 8.5]},
+			{"anims": [["yawn_stretch", 6], ["look_up", 5]], "off": [0.2, 0.5], "face": [16.5, 8.5]}]}},
 }
 
 enum { WALK_TO, IN, DO, OUT, READY, HOME }
@@ -242,6 +478,8 @@ class Guest:
 	var dressed := false
 	var stop := ""                # the stop they are at, and what they were last seen doing there (for the check)
 	var note := ""
+	var hold := 0.0               # seconds still to stand at the end of a lap
+	var guide := false            # the lodge's guide, who leads the party
 
 class Party:
 	var guests: Array[Guest] = []
@@ -249,6 +487,13 @@ class Party:
 	var at := -1                  # index into plan (-1 on the way in; plan.size() on the way out)
 	var t := 0.0                  # seconds at this stop since the first of them began
 	var going := true
+	var guide: Guest = null       # the guide of the lodge who takes them round (one of `guests`)
+	var paying := false           # a guided party: it leaves gold
+	var did := false              # somebody did what the stop is for
+	var own: Array = []           # the evening, the night and the morning of a party that stays: stops of its own
+	var stay := false
+	var local := false            # a family of the kampung out at the water: from the palace yard, and back to it
+	var home := Vector2.ZERO
 
 var g: Game
 var route: Dictionary = {}
@@ -258,6 +503,9 @@ var parties: Array[Party] = []
 var _site := -1
 var _land: Terrain = null
 var _wait := 8.0
+var _local_wait := 30.0           # seconds to the next outing of a kampung family
+var _leisure: Array[int] = []     # the stops at the water: where the kampung's own families go bathing and boating
+var outings := 0                  # such outings so far (for the check)
 var _serial := 0
 var _told := -1                   # the day the player was last told of visitors
 # for the check (tools/test_tours.gd)
@@ -269,6 +517,13 @@ var longest := 0.0                # the longest anybody was on the way to a stop
 var _marks: Array = []            # [MeshInstance3D, tile]: the waymark of each stop
 var _fittings: Node3D = null
 var _reach := {}                  # tiles that can be walked to from the gate
+var night_stop: Dictionary = {}   # what the place has to show after dark, and at first light (usable ones only)
+var dawn_stop: Dictionary = {}
+var guided := 0                   # for the lodge's panel: guided visitors since dawn, and parties that stayed the night
+var stayed := 0
+var _day := -1
+var _told_stay := -1
+var _done := {}                    # "stop/part" -> how often it was given out: the parts go round
 
 func _init(game: Game) -> void:
 	g = game
@@ -282,8 +537,11 @@ func open() -> bool:
 func tick(dt: float) -> void:
 	if _site != Terrain.site_id or _land != g.terrain:
 		_setup()
-	if route.is_empty() or not g.settled:
+	if route.is_empty() or not g.settled or g.run != null:
 		return
+	if _day != g.day:
+		_day = g.day
+		guided = 0
 	var fair := open()
 	_wait -= dt
 	var most := int(route["most"])
@@ -292,8 +550,17 @@ func tick(dt: float) -> void:
 	if fair and _wait <= 0.0 and parties.size() < most and not stops.is_empty():
 		_wait = randf_range(GAP[0], GAP[1])
 		_arrive()
+	# the kampung's own people too: of an afternoon a family goes down to the river or the sea
+	_local_wait -= dt
+	if fair and force == 0 and _local_wait <= 0.0 and g.pop >= 10 and g.sky.t > 0.27 and g.sky.t < 0.43 and not _leisure.is_empty():
+		_local_wait = randf_range(50.0, 110.0)
+		var out := 0
+		for p: Party in parties:
+			out += 1 if p.local else 0
+		if out < (1 if Prefs.low else 2):
+			_outing()
 	for p: Party in parties.duplicate():
-		_party(p, dt, fair)
+		_party(p, dt, _calm() if p.stay else fair)
 	for m: Array in _marks:
 		(m[0] as Node3D).visible = not g.occ.has(m[1])
 
@@ -307,6 +574,8 @@ func _setup() -> void:
 	stops = []
 	dropped = []
 	_reach = {}
+	night_stop = {}
+	dawn_stop = {}
 	if _fittings != null:
 		_fittings.queue_free()
 		_fittings = null
@@ -318,6 +587,15 @@ func _setup() -> void:
 		var use := usable(_reach, s, dropped)
 		if not use.is_empty():
 			stops.append(use)
+	_leisure = []
+	for k in stops.size():
+		for a: Dictionary in stops[k]["acts"]:
+			if (a.has("boat") or a.has("y") or String(a.get("anim", "")) in WATERS) and not _leisure.has(k):
+				_leisure.append(k)
+	if route.has("night"):
+		night_stop = usable(_reach, route["night"], dropped)
+	if route.has("dawn"):
+		dawn_stop = usable(_reach, route["dawn"], dropped)
 	_fit_out()
 	if "--tour" in OS.get_cmdline_user_args():   # for looking at it: the route is busy from the first moment
 		prime()
@@ -365,12 +643,23 @@ static func usable(reach: Dictionary, s: Dictionary, dropped: Array[String]) -> 
 	for a: Dictionary in s["acts"]:
 		var ok := true
 		var water: Array = []
-		if a.has("to"):
+		if a.get("sky", false):   # up a ladder: its foot is all that has to be reached
+			if dry(reach, _v(a["lap"][0])):
+				acts.append(a)
+			else:
+				dropped.append("%s/act %d" % [s["id"], k])
+			k += 1
+			continue
+		if a.get("bar", false):   # a bank in the river: sand to stand on, and water round it
+			ok = Terrain.water_dist(_v(a["to"]).x, _v(a["to"]).y) > 0.2
+		elif a.has("to") and a.get("climb", false):
+			ok = Terrain.water_dist(_v(a["to"]).x, _v(a["to"]).y) > 0.15
+		elif a.has("to"):
 			water.append(a["to"])
 		if a.has("lap") and (a.has("y") or a.has("boat")):
 			water.append_array(a["lap"])
 		if a.get("climb", false):
-			for w: Array in a["lap"]:
+			for w: Array in a.get("lap", []):
 				ok = ok and Terrain.water_dist(_v(w).x, _v(w).y) > 0.15
 		for w: Array in water:
 			if a.has("leap") or float(a.get("y", 0.0)) > 0.0:
@@ -486,9 +775,9 @@ func clear() -> void:
 
 # ---------- people ----------
 
-func _guest(at: Vector2, kid: bool) -> Guest:
+func _guest(at: Vector2, kid: bool, of := "") -> Guest:
 	_serial += 1
-	var comm: String = ["cina", "india", "melayu", "cina", "kadazan", "india", "iban"][_serial % 7]
+	var comm: String = ["cina", "india", "melayu", "cina", "kadazan", "india", "iban"][_serial % 7] if of == "" else of
 	var fem := _serial % 2 == 0
 	var kind: String = D.COMM_INFO[comm]["f" if fem or comm == "melayu" else "m"]   # (the farmer's broad hat is no hat to swim in)
 	var u := Agents.Unit.new()
@@ -514,6 +803,8 @@ func _guest(at: Vector2, kid: bool) -> Guest:
 func _plan() -> Array[int]:
 	var busy := {}
 	for p: Party in parties:
+		if p.stay:
+			continue
 		for k in range(maxi(p.at, 0), p.plan.size()):
 			busy[p.plan[k]] = int(busy.get(p.plan[k], 0)) + (3 if k == p.at else 1)
 	var order: Array = []
@@ -534,20 +825,226 @@ func _plan() -> Array[int]:
 	return plan
 
 func _arrive() -> Party:
+	var lg := lodge()
+	var led := lg != null and guides_out() < lg.workers
 	if _told != g.day:
 		_told = g.day
-		g.toast.emit(L.t("tour_land"), 0)
+		g.toast.emit(L.t("tour_guide" if led else "tour_land"), 0)
 	var p := Party.new()
 	var size: Array = route["size"]
 	var n := randi_range(size[0], size[1])
 	var gate := g.agents.clear_spot(_v(route["gate"]))   # (beside whatever has been built on the landing)
 	for k in n:
 		p.guests.append(_guest(gate + Vector2(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35)), k == n - 1 and n > 2 and randf() < 0.75))
+	if led:   # one of the lodge's guides is there to meet them, and more of them come
+		if n < int(size[1]) + 1:
+			p.guests.append(_guest(gate + Vector2(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35)), false))
+		p.guide = _guest(gate + Vector2(0.5, -0.4), false, g.founder())
+		p.guide.guide = true
+		Chars.set_item(p.guide.u.node, "l", "guide_flag")
+		p.guests.append(p.guide)
+		p.paying = true
+		guided += p.guests.size() - 1
+		_pay(p, "land", gate)
 	p.plan = _plan()
 	parties.append(p)
 	landed += 1
 	_next(p)
 	return p
+
+## A family of the kampung goes out to the nearest water: one or two of the stops there, and home again.
+func _outing() -> void:
+	var ist := g.find("istana")
+	if ist == null:
+		return
+	var home := g.agents.clear_spot(g.door(ist))
+	if not _open(home):
+		return
+	var busy := {}
+	for p: Party in parties:
+		if not p.stay and p.at >= 0 and p.at < p.plan.size():
+			busy[p.plan[p.at]] = true
+	var order: Array = []
+	for k: int in _leisure:
+		var at := _v(stops[k]["at"])
+		if not busy.has(k) and not g.occ.has(Vector2i(int(at.x), int(at.y))):
+			order.append(k)
+	if order.is_empty():
+		return
+	order.sort_custom(func(a: int, b: int) -> bool: return _v(stops[a]["at"]).distance_to(home) < _v(stops[b]["at"]).distance_to(home))
+	var p := Party.new()
+	p.local = true
+	p.home = home
+	var comms := g.communities()
+	if comms.is_empty():
+		comms = [g.founder()]
+	var comm: String = comms[randi() % comms.size()]
+	var n := randi_range(2, 4)
+	for k in n:
+		p.guests.append(_guest(home + Vector2(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35)), k == n - 1 and n > 2, comm))
+	var first: int = order[randi() % mini(order.size(), 2)]
+	p.plan = [first]
+	if order.size() > 1 and randf() < 0.4:   # and on to the next water along
+		order.erase(first)
+		p.plan.append(order[0])
+	parties.append(p)
+	outings += 1
+	_next(p)
+
+# ---------- the Visitors' Lodge ----------
+
+## The point a lodge has to stand near: the sight of this place (Vector2.INF where there is none).
+static func sight() -> Vector2:
+	var r: Dictionary = ROUTES.get(String(Terrain.site()["id"]), {})
+	return _v(r["mark"]) if r.has("mark") else Vector2.INF
+
+## May a lodge of w x d tiles stand at tile i, j?
+static func near_sight(i: int, j: int, w: int, d: int) -> bool:
+	var s := sight()
+	return s != Vector2.INF and Vector2(i + w * 0.5, j + d * 0.5).distance_to(s) <= NEAR * Terrain.K
+
+## The lodge, when somebody works there.
+func lodge() -> Game.Bld:
+	var b := g.find(LODGE)
+	return b if b != null and b.workers > 0 else null
+
+func guides_out() -> int:
+	var n := 0
+	for p: Party in parties:
+		if p.guide != null:
+			n += 1
+	return n
+
+func staying() -> int:
+	var n := 0
+	for p: Party in parties:
+		if p.stay:
+			n += 1
+	return n
+
+## Beds for parties at the lodge as it stands.
+func beds() -> int:
+	var b := g.find(LODGE)
+	return 0 if b == null else int(BEDS[clampi(b.lvl, 0, BEDS.size() - 1)])
+
+func _grown(p: Party) -> int:
+	var n := 0
+	for m: Guest in p.guests:
+		if not m.kid and not m.guide:
+			n += 1
+	return n
+
+## Gold from a guided party: so much for each grown visitor, into the stores and onto the lodge's tally of the day.
+func _pay(p: Party, what: String, at: Vector2) -> void:
+	if not p.paying:
+		return
+	var n := float(int(PAY[what]) * _grown(p))
+	if n <= 0.0:
+		return
+	g.add("emas", n, Vector3(at.x, 0.9, at.y))
+	var b := g.find(LODGE)
+	if b != null:
+		b.sold += n
+
+## Nothing that drives people indoors: no raid, no fire or flood.
+func _calm() -> bool:
+	if force != 0:
+		return force > 0
+	return g.agents.raid.is_empty() and g.agents.foes.is_empty() and g.haz.level <= 0.0
+
+## The evening has come and the party has a guide: may it stay the night?
+func _may_stay(p: Party) -> bool:
+	return p.guide != null and not p.stay and force == 0 and _calm() and not g.sky.raining and g.sky.night >= 0.25 and g.sky.t > 0.25 and lodge() != null and staying() < beds()
+
+## The evening, the night and the morning of a party that stays at the lodge, as stops of its own.
+func _stay(p: Party) -> void:
+	var lg := g.find(LODGE)
+	var door := _way_in(lg)
+	var c := lg.center()
+	var out := (door - Vector2(c.x, c.z)).normalized()
+	var yard := door + out * 1.3
+	if not _open(yard):
+		yard = door + out * 0.5
+	if not _open(yard):
+		yard = door
+	var y48: Array = [yard.x / Terrain.K, yard.y / Terrain.K]
+	var d48: Array = [door.x / Terrain.K, door.y / Terrain.K]
+	p.stay = true
+	p.own = [{"id": "lodge", "at": y48, "secs": 80, "until": "dark", "see": y48, "acts": [
+		{"anim": "fire_story", "off": [0.3, 0.0], "face": y48},
+		{"anims": [["listen", 5], ["laugh", 3], ["clap", 2]], "seat": "floor", "off": [-0.3, 0.1], "face": y48},
+		{"anims": [["drink", 4], ["listen", 4]], "seat": "floor", "off": [0.0, -0.34], "face": y48},
+		{"anims": [["eat", 4], ["talk", 3]], "seat": "floor", "off": [0.03, 0.36], "face": y48},
+		{"anims": [["listen", 4], ["cheer", 2]], "seat": "floor", "off": [-0.26, -0.26], "face": y48, "kid": true}]}]
+	if not night_stop.is_empty():
+		p.own.append(night_stop)
+	p.own.append({"id": "bed", "at": d48, "secs": 9999, "until": "morning", "all": true, "acts": [{"anim": "idle", "in": true}]})
+	if not dawn_stop.is_empty():
+		p.own.append(dawn_stop)
+	p.at = -1
+	stayed += 1
+	if _told_stay != g.day:
+		_told_stay = g.day
+		g.toast.emit(L.t("tour_stay"), 0)
+	_next(p)
+
+## Ground a visitor can walk to and stand on: dry, within reach of the landing, nothing built or grown on it.
+func _open(p: Vector2) -> bool:
+	var t := Vector2i(int(p.x), int(p.y))
+	return _dry(p) and not g.grid.is_point_solid(t) and not g.occ.has(t)
+
+## Where the visitors go into the lodge: its door, or, when the jungle or a neighbour stands before that, the nearest
+## open ground beside its walls.
+func _way_in(lg: Game.Bld) -> Vector2:
+	var door := g.door(lg)
+	if _open(door):
+		return door
+	var best := door
+	var bd := 1e9
+	for j in range(lg.j - 1, lg.j + lg.d() + 1):
+		for i in range(lg.i - 1, lg.i + lg.w() + 1):
+			var edge := i < lg.i or j < lg.j or i >= lg.i + lg.w() or j >= lg.j + lg.d()
+			var q := Vector2(i + 0.5, j + 0.5)
+			if edge and _open(q) and q.distance_to(door) < bd:
+				bd = q.distance_to(door)
+				best = q
+	return best
+
+## Is it time for what a stop of the lodge waits for?
+func _until(what: String) -> bool:
+	if what == "dark":
+		return g.sky.night > 0.85 or g.sky.raining
+	return g.sky.night < 0.55 and g.sky.t < 0.25   # morning: the first light
+
+func _cur(p: Party) -> Dictionary:
+	return p.own[p.at] if p.stay else stops[p.plan[p.at]]
+
+func _count(p: Party) -> int:
+	return p.own.size() if p.stay else p.plan.size()
+
+## The guide's part at a stop: beside the party, telling of what there is to see.
+func _guide_act(s: Dictionary) -> Dictionary:
+	var see: Array = s.get("see", [])
+	if see.is_empty():
+		for a: Dictionary in s["acts"]:
+			if see.is_empty() and a.has("face"):
+				see = a["face"]
+		for a: Dictionary in s["acts"]:
+			if see.is_empty() and (a.has("to") or a.has("lap")):
+				see = a["to"] if a.has("to") else a["lap"][0]
+	if see.is_empty():
+		see = [float(s["at"][0]), float(s["at"][1]) - 1.0]
+	var at := _v(s["at"])
+	var dir := (_v(see) - at).normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2(0, -1)
+	var off := Vector2.ZERO   # a step to one side of the party, half turned to them, where there is ground to stand on
+	for turn: float in [1.25, -1.25, 2.2, -2.2, 3.14]:
+		for far: float in [1.0, 0.6]:
+			var o := dir.rotated(turn) * far
+			if off == Vector2.ZERO and _dry(at + o) and not g.occ.has(Vector2i(int(at.x + o.x), int(at.y + o.y))):
+				off = o
+	return {"anims": [["guide_tell", 9.0], ["point", 3.0], ["talk", 3.0]], "off": [off.x, off.y], "face": see}
 
 ## A party at every stop, already at it (for pictures and for the check).
 func prime() -> void:
@@ -579,20 +1076,34 @@ func prime() -> void:
 				m.mode = DO
 				m.k = 1 % maxi(1, (m.act.get("lap", []) as Array).size())
 				_dress(m)
+	if lodge() != null:   # with a lodge: a led party besides; in the evening it sits at the lodge's fire
+		var p := _arrive()
+		if g.sky.night >= 0.25 and beds() > 0:
+			_stay(p)
+		for m: Guest in p.guests:
+			m.u.pos = m.spot
+			m.u.path = PackedVector2Array()
+			m.u.pi = 0
 
 ## On to the next stop of the plan, or home.
 func _next(p: Party) -> void:
 	p.at += 1
 	p.t = 0.0
 	p.going = true
-	if p.at >= p.plan.size():
+	p.did = false
+	if p.stay and p.at < p.own.size() and String(p.own[p.at]["id"]) == "bed" and p.guide != null:
+		# the guide's day is done: good night at the door
+		p.guests.erase(p.guide)
+		p.guide.u.node.queue_free()
+		p.guide = null
+	if p.at >= _count(p):
 		for m: Guest in p.guests:
 			m.mode = HOME
 			m.act = {}
 			m.t = 0.0
-			g.agents.go(m.u, _v(route["gate"]) + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3)))
+			g.agents.go(m.u, (p.home if p.local else _v(route["gate"])) + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3)))
 		return
-	var s: Dictionary = stops[p.plan[p.at]]
+	var s: Dictionary = _cur(p)
 	var acts: Array = s["acts"]
 	var at := _v(s["at"])
 	var taken := {}
@@ -600,15 +1111,26 @@ func _next(p: Party) -> void:
 	for i in p.guests.size():
 		var m := p.guests[i]
 		var pick := -1
-		for j in acts.size():   # the child's part to the child, if there is one; then whatever is free
-			var c := (j + rot + i) % acts.size()
-			if not taken.has(c) and bool((acts[c] as Dictionary).get("kid", false)) == m.kid and pick < 0:
-				pick = c
-		for j in acts.size():
-			var c := (j + rot + i) % acts.size()
-			if not taken.has(c) and pick < 0 and (m.kid or not (acts[c] as Dictionary).get("kid", false) or acts.size() <= p.guests.size()):
-				pick = c
-		if pick >= 0:
+		var fixed: bool = m.guide or s.get("all", false)   # the guide has a part of his own; into the lodge they all go alike
+		if fixed:
+			m.act = _guide_act(s) if m.guide and not s.get("all", false) else acts[0]
+			m.spot = at + (_o(m.act["off"]) if m.act.has("off") else Vector2.from_angle(i * 2.4 + 0.5) * 0.12)
+		if not fixed:   # the child's part to the child, if there is one; then whatever is free: of those, what was done least so far
+			for strict: bool in [true, false]:
+				var least := 1 << 30
+				for j in (acts.size() if pick < 0 else 0):
+					var c := (j + rot + i) % acts.size()
+					var kid_part := bool((acts[c] as Dictionary).get("kid", false))
+					var fits: bool = (kid_part == m.kid) if strict else (m.kid or not kid_part or acts.size() <= p.guests.size())
+					var n := int(_done.get("%s/%d" % [s["id"], c], 0))
+					if not taken.has(c) and fits and n < least:
+						least = n
+						pick = c
+			if pick >= 0:
+				_done["%s/%d" % [s["id"], pick]] = int(_done.get("%s/%d" % [s["id"], pick], 0)) + 1
+		if fixed:
+			pass
+		elif pick >= 0:
 			taken[pick] = true
 			m.act = acts[pick]
 			m.spot = at + (_o(m.act["off"]) if m.act.has("off") else Vector2.from_angle(i * 2.4 + 0.5) * 0.55)
@@ -617,6 +1139,9 @@ func _next(p: Party) -> void:
 			m.spot = at + Vector2.from_angle(i * 2.4 + 0.5) * 0.8
 		if not _dry(m.spot):
 			m.spot = at
+		if g.grid.is_point_solid(Vector2i(int(m.spot.x), int(m.spot.y))):   # something has been built where they would stand
+			var beside := g.agents.clear_spot(m.spot)
+			m.spot = beside if _dry(beside) and not g.grid.is_point_solid(Vector2i(int(beside.x), int(beside.y))) and beside.distance_to(m.spot) < 1.6 else at
 		m.mode = WALK_TO
 		m.stop = s["id"]
 		m.note = ""
@@ -626,7 +1151,14 @@ func _next(p: Party) -> void:
 		m.seq = 0
 		m.seq_t = 0.0
 		m.leap = -1.0
+		m.hold = 0.0
 		g.agents.go(m.u, m.spot, true)
+		var from := Vector2i(int(m.u.pos.x), int(m.u.pos.y))
+		var to := Vector2i(int(m.spot.x), int(m.spot.y))
+		if from != to and not g.grid.is_point_solid(from) and (g.grid.is_point_solid(to) or g.grid.get_point_path(from, to).is_empty()):   # no way there (built in): they wait this one out
+			m.u.path = PackedVector2Array()
+			m.u.pi = 0
+			m.mode = READY
 
 ## The first point of what they do out there (their own spot when it is done where they stand).
 func _first(m: Guest) -> Vector2:
@@ -637,7 +1169,7 @@ func _first(m: Guest) -> Vector2:
 	return m.spot
 
 func _afloat(m: Guest) -> bool:
-	return m.act.has("boat") or m.act.has("y")
+	return m.act.has("boat") or m.act.has("y") or m.act.get("sky", false) or m.act.get("bar", false)
 
 func _dress(m: Guest) -> void:
 	if m.dressed:
@@ -653,7 +1185,8 @@ func _strip(m: Guest) -> void:
 		return
 	m.dressed = false
 	for s: String in ["r", "l", "prop", "prop2", "head", "back"]:
-		Chars.set_item(m.u.node, s, "")
+		if not (m.guide and s == "l"):   # (the guide keeps the flag)
+			Chars.set_item(m.u.node, s, "")
 	Chars.set_seat(m.u.node, "")
 
 ## A straight line over sand or water. True when there.
@@ -672,10 +1205,20 @@ func _glide(m: Guest, to: Vector2, speed: float, dt: float) -> bool:
 func _party(p: Party, dt: float, fair: bool) -> void:
 	var all_ready := true
 	var any_doing := false
-	var leaving := p.at >= p.plan.size()
+	var leaving := p.at >= _count(p)
 	var over := false
-	if not leaving:
-		over = p.t > float(stops[p.plan[p.at]]["secs"]) or not fair or p.t < -120.0
+	if p.stay and not leaving and g.find(LODGE) == null:   # (the lodge was taken down under them)
+		p.at = _count(p) - 1
+		over = true
+	elif not leaving:
+		var s := _cur(p)
+		over = p.t > float(s["secs"]) or not fair or p.t < -120.0
+		if s.has("until"):
+			over = over or _until(s["until"])
+			if String(s["until"]) == "morning":   # (indoors nothing drives them out but the day)
+				over = _until("morning") and fair
+		elif p.stay and g.sky.raining:
+			over = true
 	for m: Guest in p.guests:
 		_one(m, dt, over, leaving)
 		all_ready = all_ready and (m.mode == READY)
@@ -685,17 +1228,34 @@ func _party(p: Party, dt: float, fair: bool) -> void:
 		for m: Guest in p.guests:
 			gone = gone and m.mode == READY
 		if gone:
+			if p.stay:
+				_pay(p, "night", _v(route["gate"]))
+			_pay(p, "leave", _v(route["gate"]))
 			for m: Guest in p.guests:
 				m.u.node.queue_free()
 			parties.erase(p)
-			left += 1
+			left += 0 if p.local else 1
 		return
+	p.did = p.did or any_doing
 	if any_doing or p.t > 0.0:
 		p.t += dt   # the time of the stop runs from when the first of them begins
 	else:
 		p.t -= dt   # (and nobody waits for ever for one who cannot get there)
 	if all_ready:
-		if not fair:
+		if p.did and not p.stay:
+			_pay(p, "stop", _v(_cur(p)["at"]))
+		if p.stay:
+			if not fair:   # under the roof, whatever the hour
+				for k in p.own.size():
+					if String(p.own[k]["id"]) == "bed" and p.at < k:
+						p.at = k - 1
+			elif g.sky.raining:   # nothing out of doors in the rain
+				while p.at + 1 < p.own.size() and not p.own[p.at + 1].has("until"):
+					p.at += 1
+		elif not fair:
+			if _may_stay(p):
+				_stay(p)
+				return
 			p.at = p.plan.size() - 1   # home
 		_next(p)
 
@@ -707,7 +1267,7 @@ func _one(m: Guest, dt: float, over: bool, leaving: bool) -> void:
 	match m.mode:
 		WALK_TO, HOME:
 			u.speed = D.WALK * WALK * (1.5 if g.sky.raining else 1.0)
-			anim = "rain_walk" if g.sky.raining else "walk"
+			anim = "rain_walk" if g.sky.raining else ("guide_walk" if m.guide else "walk")
 			if g.agents.step(u, dt) or m.t > 130.0:
 				if m.mode == HOME:
 					m.mode = READY
@@ -731,9 +1291,12 @@ func _one(m: Guest, dt: float, over: bool, leaving: bool) -> void:
 				if _glide(m, first, D.WALK * (0.75 if m.wet else WALK), dt) or m.t > 40.0:
 					m.mode = DO
 					m.k = 1 if m.act.has("lap") else 0
+					m.hold = float(m.act.get("wait", 0.0))   # (one at a time up a ladder)
 			m.seq_t = 0.0
 		DO:
 			anim = _do(m, dt)
+			if m.act.get("in", false):
+				u.node.visible = false   # under the lodge's roof
 			if m.t < dt * 1.5 or m.note != anim:
 				m.note = anim
 				var key := "%s/%s" % [m.stop, anim]
@@ -742,6 +1305,8 @@ func _one(m: Guest, dt: float, over: bool, leaving: bool) -> void:
 				m.mode = OUT
 				m.t = 0.0
 				m.back = -1
+				m.hold = 0.0
+				u.node.visible = true
 				if m.act.has("lap") and m.wet:   # back the way they came, not across the land
 					var lap: Array = m.act["lap"]
 					m.back = posmod(m.k - 1, lap.size()) if m.act.get("ring", false) else clampi(m.k - m.dir, 0, lap.size() - 1)
@@ -750,7 +1315,10 @@ func _one(m: Guest, dt: float, over: bool, leaving: bool) -> void:
 			if m.t > 150.0:
 				u.pos = m.spot
 			if m.back >= 0:
-				if _glide(m, _v(m.act["lap"][m.back]), maxf(float(m.act.get("pace", 0.4)) * 1.5, 0.5), dt):
+				var quick := maxf(float(m.act.get("pace", 0.4)) * 1.5, 0.5)
+				if m.act.get("sky", false) and int(_sky(m)[1]) == 1:
+					quick *= 0.08   # (down a ladder rung by rung)
+				if _glide(m, _v(m.act["lap"][m.back]), quick, dt):
 					m.back -= 1
 					if m.back < 0:
 						m.t = 0.0   # (the last stretch, from the head of the lap to the shore, has its own time)
@@ -776,6 +1344,8 @@ func _launched(m: Guest) -> bool:
 
 ## What moving out to the act, or back from it, looks like.
 func _way(m: Guest) -> String:
+	if m.act.get("sky", false):
+		return ["walk", "ladder_climb", "rope_walk"][int(_sky(m)[1])] if m.wet else "walk"
 	if m.act.has("boat"):
 		return String(m.act.get("row", "pole_boat")) if _launched(m) else "walk"
 	if not m.wet:
@@ -801,13 +1371,30 @@ func _do(m: Guest, dt: float) -> String:
 		anim = m.act.get("row", "pole_boat")
 	if m.act.has("lap"):
 		var lap: Array = m.act["lap"]
-		if _glide(m, _v(lap[m.k]), float(m.act.get("pace", 0.4)), dt):
+		if m.hold > 0.0:   # at the end of the lap: a while of what they came for
+			m.hold -= dt
+			u.vel = 0.0
+			if m.act.has("face"):
+				g.agents._face(u, _v(m.act["face"]) - u.pos, dt)
+			return anim
+		var pace := float(m.act.get("pace", 0.4))
+		if m.act.get("sky", false):   # (a ladder is as long as it is high)
+			var a: Array = lap[clampi(m.k - m.dir, 0, lap.size() - 1)]
+			var b: Array = lap[m.k]
+			var flat := _v(a).distance_to(_v(b))
+			pace *= flat / maxf(Vector2(flat, float(b[2]) - float(a[2])).length(), 0.01)
+		if _glide(m, _v(lap[m.k]), maxf(pace, 0.02), dt):
 			if m.act.get("ring", false):
 				m.k = (m.k + 1) % lap.size()
 			else:
 				if m.k + m.dir < 0 or m.k + m.dir >= lap.size():
 					m.dir = -m.dir
+					m.hold = float(m.act.get("halt", 0.0))
 				m.k += m.dir
+		elif m.act.get("sky", false):
+			anim = _way(m)
+		elif m.act.has("go"):
+			anim = m.act["go"]
 	else:
 		u.vel = 0.0
 		if m.act.has("face"):
@@ -834,9 +1421,34 @@ func _leap(m: Guest, dt: float) -> String:
 	m.leap = -1.0
 	return "idle"
 
+## Up in the air: [how high the planks are where they stand, what they are on (0 a platform, 1 a ladder, 2 a rope bridge)].
+func _sky(m: Guest) -> Array:
+	var lap: Array = m.act["lap"]
+	var sag: Array = m.act.get("sag", [])
+	var best := 1e9
+	var y := 0.0
+	var kind := 0
+	for i in lap.size() - 1:
+		var a := _v(lap[i])
+		var ab := _v(lap[i + 1]) - a
+		var f := clampf((m.u.pos - a).dot(ab) / maxf(ab.length_squared(), 0.000001), 0.0, 1.0)
+		var d := m.u.pos.distance_to(a + ab * f)
+		if d < best:
+			best = d
+			var hang := float(sag[i]) if i < sag.size() else 0.0
+			var rise := float(lap[i + 1][2]) - float(lap[i][2])
+			y = float(lap[i][2]) + rise * f - hang * 4.0 * f * (1.0 - f)
+			kind = 1 if absf(rise) > ab.length() else (2 if hang > 0.0 else 0)
+	return [y, kind]
+
 ## Where the figure is drawn: on the ground like anybody, or carried by the water.
 func _put(m: Guest, dt: float) -> void:
 	var u := m.u
+	if m.wet and m.act.get("sky", false):
+		u.lift = 0.0
+		u.sl = 0.0
+		u.node.position = Vector3(u.pos.x, maxf(float(_sky(m)[0]), g.agents.ground_y(u.pos)), u.pos.y)
+		return
 	if not m.wet:
 		u.lift = 0.0
 		u.sl = 0.0

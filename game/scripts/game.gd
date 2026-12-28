@@ -439,6 +439,8 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 				continue   # a gate or an archway may stand over a path
 			if occ.has(t) and occ[t] != ignore:
 				return "cant_place"
+	if def.get("sight", false) and not Tours.near_sight(i, j, sz.x, sz.y):
+		return "need_sight"   # the Visitors' Lodge: by the sight of the place, nowhere else
 	if def.get("water", false):
 		var dir := terrain.near_water(i, j, sz.x, sz.y)
 		if dir == Vector2i.ZERO:
@@ -3505,6 +3507,13 @@ func info_rows(b: Bld) -> Array:
 			out.append(_row(k, "×%d" % int(stock_of(b, k)), "", "tip_sell_abroad" if abroad else "tip_sell"))
 	if int(b.sold) > 0 and (b.id == "warung" or def.has("pour") or def.has("grill") or (def.has("sell") and not def.get("abroad", false))):
 		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_sold"))
+	if b.id == Tours.LODGE and tours != null:   # the guides out with visitors, what the visitors paid today, who stays the night
+		out.append(_row("people", "%d/%d" % [tours.guides_out(), b.workers], "warn" if b.workers == 0 else "", "tip_guides"))
+		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_tour_gold", [tours.guided]))
+		if tours.beds() > 0:
+			out.append(_row("bed", "%d/%d" % [tours.staying(), tours.beds()], "", "tip_tour_beds"))
+		else:
+			out.append(_row("bed", "–", "", "tip_tour_nobeds"))
 	# services: how many villagers this building looks after, and how many of the villagers are covered in all
 	for n: String in def.get("serve", {}):
 		var open := 1.0 if b.slots <= 0 else float(b.workers) / maxi(1, b.slots)
