@@ -12,19 +12,19 @@ job() { echo "$*" >> "$T/jobs"; }   # where to, size, what
 what=${*:-phone tablet wide hero}
 P=store/pictures
 CITY="--demo=city --t=0.12 --speed=3 --wait=40"
-TALK="--demo=town --t=0.3 --wait=20 --ui=talk"
+LIFE="--demo=city --t=0.4 --speed=2 --wait=30 --ui=life"
 KITE="--demo=town --t=0.3 --wait=20 --ui=flying"
 BUILD="--demo=town --t=0.25 --speed=2 --wait=30 --ui=build"
-DUSK="--demo=city --wait=20 --ui=gaze --after=4"
+DUSK="--demo=city --wait=6 --ui=gaze --after=2 --zoom=4.8"   # (only wide: upright the edge of the land would show)
 SEA="--site=2 --demo=town --t=0.4 --wait=10 --ui=sailing"
-FEAST="--demo=city --fest=cny --t=0.44 --wait=40 --ui=feast --after=6"
+FEAST="--demo=city --fest=kaamatan --t=0.2 --wait=50 --ui=feast --after=6"
 case " $what " in *" phone "*)
   for l in "0 zh-Hans" "1 en" "2 ms"; do
     set -- $l
-    k=1; for s in "$CITY" "$TALK" "$KITE" "$DUSK" "$BUILD"; do job "$P/phone/$2/$k.jpg" 1206x2622 --lang=$1 $s; k=$((k + 1)); done
+    k=1; for s in "$CITY" "$FEAST" "$LIFE" "$KITE" "$BUILD"; do job "$P/phone/$2/$k.jpg" 1206x2622 --lang=$1 $s; k=$((k + 1)); done
   done;; esac
 case " $what " in *" tablet "*)
-  k=1; for s in "$CITY" "$SEA" "$DUSK" "$BUILD"; do job "$P/tablet/$k.jpg" 2064x2752 --lang=1 $s; k=$((k + 1)); done;; esac
+  k=1; for s in "$CITY" "$FEAST" "$SEA" "$BUILD"; do job "$P/tablet/$k.jpg" 2064x2752 --lang=1 $s; k=$((k + 1)); done;; esac
 case " $what " in *" wide "*)
   k=1; for s in "$CITY" "$SEA" "$FEAST" "$DUSK" "$KITE" "--ui=sites --wait=3" "$BUILD"; do job "$P/wide/$k.jpg" 1920x1080 --lang=1 $s; k=$((k + 1)); done;; esac
 case " $what " in *" hero "*) job /tmp/hero.png 3840x1240 --lang=1 $CITY --zoom=9 --noui=1;; esac
