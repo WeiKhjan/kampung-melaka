@@ -279,6 +279,9 @@ static func open(m: Node, what: String) -> void:
 				ui._plan_preview(pl["tiles"])
 				ui.open_planner(true)
 		return
+	if what.begins_with("update:"):   # the note about a new version: --ui=update:new:exe (state and system; --pick=settings: the row there)
+		ReviewUpdate.pose(m, what.get_slice(":", 1), what.get_slice(":", 2), m.arg("pick"))
+		return
 	if what == "studies":
 		g.studies["almanac"] = 1.0
 		g.studies["physic"] = 0.4
