@@ -1734,6 +1734,23 @@ static func check_moments(m: Node) -> void:
 	print("MOMENTS sitting back: with %s, mode '%s', caption '%s'" % [with_, m.walk.mode, ui.tour_cap.text])
 	if m.walk.mode != "follow" or m.walk.who == null or ui.tour_cap.text == "":
 		bad += 1
+	if a.guards.is_empty():
+		print("MOMENTS bad: no warrior to sit back with")
+		bad += 1
+	else:   # the camera is with a warrior when there is no room for them any more: it goes on to somebody else
+		var left: Agents.Unit = a.guards[-1]
+		m.walk.open(left)
+		m.walk.follow()
+		mo._stay = 20.0
+		var many := g.troops
+		g.troops -= 1
+		a.sync()
+		await real.call(0.3)
+		if not left.gone or m.walk.who == left or m.walk.who == null:
+			print("MOMENTS bad: the camera stays with a warrior who is gone")
+			bad += 1
+		g.troops = many
+		a.sync()
 	ui.set_hidden(false)
 	await real.call(0.3)
 	print("MOMENTS and back: touring %s, mode '%s'" % [mo.touring, m.walk.mode])
