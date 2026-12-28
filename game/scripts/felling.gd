@@ -34,6 +34,10 @@ const HAND_FALL := 9.4      # ...and when in it the tree tips
 const NEAR := 0.95          # by hand: how near the trunk must be
 const TWIG_SECS := 2.6      # a child gathering sticks
 const TWIGS := 2.0          # ...and how much wood that is
+const STUMP_R := 0.12    # the stump the game leaves (Props.stumps): how wide, how high
+const STUMP_H := 0.2
+const OFF := 0.4         # leaning this far (rad) the trunk has left its stump
+const SLIDE := 0.3       # how far it slides off the stump as it goes over
 const MAX_FALLS := 4        # trees shown coming down at the same time
 
 class Job extends RefCounted:   # somebody at a trunk, for one round
@@ -69,6 +73,7 @@ class Fall extends RefCounted:   # a tree coming down
 	var real := false        # the game has felled the tile
 	var job: Job
 	var landed := false
+	var bare := false        # the stump under it is shown: the trunk has left it
 
 var g: Game
 var jobs := {}               # serial -> Job
@@ -311,7 +316,11 @@ func _start_fall(tile: Vector2i, from: Vector2, job: Job, real: bool) -> void:
 	var c: Vector2 = g.terrain.trunk(tile.x, tile.y)[0]
 	var girth: float = g.terrain.trunk(tile.x, tile.y)[1]
 	f.dir = fall_dir(c, from, f.high, job.u if job != null else null)
-	f.pivot = Vector3(c.x + f.dir.x * girth * 0.6, xf.origin.y + girth * 0.8, c.y + f.dir.y * girth * 0.6)
+	# it hinges at the edge of its stump, at the stump's height, and slides off it as it goes over
+	f.pivot = Vector3(c.x + f.dir.x * STUMP_R, xf.origin.y + STUMP_H, c.y + f.dir.y * STUMP_R)
+	g.terrain._falling[key] = true   # the stump is seen when the trunk has left it
+	if g.terrain.is_cleared(tile.x, tile.y):
+		g.terrain._show_clearings()
 	var one := MultiMesh.new()
 	one.transform_format = MultiMesh.TRANSFORM_3D
 	one.use_colors = mm.use_colors
@@ -426,13 +435,19 @@ func _fall_on(f: Fall, dt: float) -> void:
 	var mm := f.node.multimesh
 	if f.dir == Vector2.ZERO:   # no room: straight down, as it always went
 		var k := 1.0 - smoothstep(0.0, 0.9, f.t)
+		if f.t > 0.45:
+			_bare(f)
 		mm.set_instance_transform(0, Transform3D(xf.basis.scaled(Vector3(k, k, k)), xf.origin))
 		if f.t >= 0.9:
 			_land(f)
 			_free_fall(f)
 		return
 	var axis := Vector3(f.dir.y, 0, -f.dir.x)
-	var pose := _about(f.pivot, axis, lean_at(f.t)) * xf
+	var lean := lean_at(f.t)
+	if lean > OFF:
+		_bare(f)
+	var slide := Vector3(f.dir.x, 0, f.dir.y) * (SLIDE * smoothstep(OFF, 1.25, lean))   # its butt comes to lie before the stump
+	var pose := Transform3D(Basis.IDENTITY, slide) * _about(f.pivot, axis, lean) * xf
 	if f.t >= FALL * THUD and not f.landed:
 		_land(f)
 	if f.t > FALL + LIE:   # gone: into the logs the game makes of it
@@ -455,7 +470,16 @@ func _land(f: Fall) -> void:
 		g.floater.emit(f.pivot + Vector3(0, 0.5, 0), "+%d" % roundi(f.job.wood), "kayu")
 		f.job.wood = 0.0
 
+## The trunk has left the notch (or is gone): the tile's stump and bare earth are there to be seen.
+func _bare(f: Fall) -> void:
+	if f.bare:
+		return
+	f.bare = true
+	g.terrain._falling.erase(f.tile.y * Terrain.N + f.tile.x)
+	g.terrain._show_clearings()
+
 func _free_fall(f: Fall) -> void:
+	_bare(f)
 	falls.erase(f)
 	if is_instance_valid(f.node):
 		f.node.queue_free()
@@ -475,6 +499,7 @@ func reset() -> void:
 	jobs.clear()
 	for f: Fall in falls.duplicate():
 		_free_fall(f)
+	g.terrain._falling.clear()
 	for tile: Vector2i in _notch.keys():
 		_drop_notch(tile)
 	for tile: Vector2i in _shake:   # (a trunk caught in the middle of a shiver stands straight again)

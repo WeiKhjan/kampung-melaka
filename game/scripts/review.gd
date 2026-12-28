@@ -6851,6 +6851,8 @@ static func check_fell(m: Node) -> void:
 	var notch_first := 0.0
 	var shiver := 0.0
 	var seen_fall := false
+	var stump_hid := 0
+	var stump_out := 0
 	var fell_at := -1.0
 	var mid_save := ""
 	var late_save := ""
@@ -6871,6 +6873,18 @@ static func check_fell(m: Node) -> void:
 		if job != null and job.hits == 2 and mid_save == "":
 			mid_save = g.save_text()
 		var f := fe._fall_of(t)
+		if f != null and f.dir != Vector2.ZERO:   # the stump is not seen before the trunk has left it
+			var on_stump: bool = Felling.lean_at(f.t) <= Felling.OFF
+			var hid: bool = tr._falling.has(t.y * Terrain.N + t.x)
+			var drawn := 0
+			for key: int in tr._cleared:
+				drawn += 0 if tr._paved.has(key) or tr._falling.has(key) else 1
+			if on_stump:
+				stump_hid += 1
+			else:
+				stump_out += 1
+			if on_stump != hid or tr._stump_mm.visible_instance_count != drawn:
+				bad.append("the stump is shown under the standing trunk, or not when the trunk has left it (lean %.2f, hidden %s, %d of %d stumps)" % [Felling.lean_at(f.t), hid, tr._stump_mm.visible_instance_count, drawn])
 		if f != null and not seen_fall:
 			seen_fall = true
 			fell_at = t0
@@ -6886,6 +6900,10 @@ static func check_fell(m: Node) -> void:
 			if (tr._plants.plant_transform(f.e[0], f.e[1]) as Transform3D).basis.x != Vector3.ZERO:
 				bad.append("the falling tree still has its place among the forest's plants")
 	var took := t0
+	var st: Vector2 = tr._stump(t.y * Terrain.N + t.x)
+	print("FELL the stump: hidden for %d frames of the tip, shown for %d once the trunk leans past %.2f; it stands %.2f from where the trunk stood" % [stump_hid, stump_out, Felling.OFF, st.distance_to(tr.trunk(t.x, t.y)[0])])
+	if stump_hid < 3 or stump_out < 3 or not tr._falling.is_empty() or st.distance_to(tr.trunk(t.x, t.y)[0]) > 0.01:
+		bad.append("the tree does not come off its own stump")
 	var got := fe.brought
 	var want := D.TREE_CHOPS * Felling.load_by_hand()
 	print("FELL by hand: one press, %.1f s, parts %s, %d trees down, tile %s, +%.0f wood (a woodcutter's tile: %.0f), notch %.3f -> %.3f, shiver %.4f, tipped at %.1f s" % [took, str(parts), fe.done, "cleared" if tr.is_cleared(t.x, t.y) else "not cleared", got, want, notch_first, notch, shiver, fell_at])
@@ -7044,6 +7062,7 @@ static func check_fell(m: Node) -> void:
 			bad.append("the falling trees are not kept to those near the camera, and off with Saver")
 		parts = PackedInt32Array()
 		var pre := false       # it tips before the load is counted
+		var paused := false
 		var real := false
 		var hits := 0
 		var load := g.batch(cutter.work)
@@ -7059,6 +7078,26 @@ static func check_fell(m: Node) -> void:
 			if f != null and not pre and tr.is_tree(ct.x, ct.y):
 				pre = true
 				fall_ok.call(f, cutter.pos, "a woodcutter")
+			if f != null and not paused and f.t > 0.5 and tr.is_tree(ct.x, ct.y):
+				# the game paused in the middle of the tip: everything stands still, and goes on from there
+				paused = true
+				Engine.time_scale = 0.0
+				await m.get_tree().process_frame   # (the frame under way is still at the old speed)
+				await m.get_tree().process_frame
+				var tip_t := f.t
+				var timer := cutter.timer
+				var clock := fe.clock
+				var until := Time.get_ticks_msec() + 1700
+				while Time.get_ticks_msec() < until:
+					await m.get_tree().process_frame
+				var still: bool = fe._fall_of(ct) == f and is_equal_approx(f.t, tip_t) and fe.jobs.get(cutter.serial) == job and is_equal_approx(fe.clock, clock) and is_equal_approx(cutter.timer, timer) and tr.is_tree(ct.x, ct.y)
+				Engine.time_scale = 1.0
+				for n in 3:
+					await _frame(m)
+				var on: bool = fe._fall_of(ct) == f and f.t > tip_t and f.t < tip_t + 0.4 and fe.jobs.get(cutter.serial) == job
+				print("FELL paused 1.7 s in the middle of a woodcutter's tip (%.2f s over): it %s, then %s (%.2f s)" % [tip_t, "stands still" if still else "does not stand still", "goes on from there" if on else "does not go on from there", f.t])
+				if not still or not on:
+					bad.append("pausing in the middle of a tip: the tree stands up again or jumps")
 		var f2 := fe._fall_of(ct)
 		real = f2 != null and f2.real
 		print("FELL a woodcutter: %.1f s, parts %s, %d blows, tips before the load is counted: %s, then '%s' with %.0f %s (a load: %.0f), tile %s" % [t0, str(parts), hits, pre, cutter.state, cutter.loot, cutter.cargo, load, "cleared" if tr.is_cleared(ct.x, ct.y) else "not cleared"])
@@ -7079,7 +7118,7 @@ static func check_fell(m: Node) -> void:
 		print("FELL a woodcutter alone on the last load of %.1f s: parts %s, %d blows" % [alone.span, str(whole), blows])
 		if blows < 3 or not whole.has(6) or not whole.has(7) or whole[-1] != 8:
 			bad.append("a woodcutter's last load has no time for the blows, the creak and the call")
-		if not pre or not real or hits < 2:
+		if not pre or not real or hits < 2 or not paused:
 			bad.append("a woodcutter's tree does not come down with the detail (tips first %s, felled %s, %d blows)" % [pre, real, hits])
 		if cutter.state != "haul" or cutter.cargo != "kayu" or absf(cutter.loot - load) > 0.01 or not tr.is_cleared(ct.x, ct.y):
 			bad.append("the game does not count a woodcutter's felling as it did")
