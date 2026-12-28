@@ -390,6 +390,10 @@ func _ready() -> void:
 			await Review.check_panels(self)
 			get_tree().quit()
 			return
+		if arg("check") == "flags":
+			await Review.check_flags(self)
+			get_tree().quit()
+			return
 		if arg("check") == "help":
 			await Review.check_help(self)
 			get_tree().quit()

@@ -3660,7 +3660,12 @@ func _kampung_row(e: Dictionary, redo: Callable) -> Control:
 		var tl := lbl(what, F_M + 2, INK)
 		tl.clip_text = true
 		v.add_child(tl)
-		v.add_child(lbl(facts if str(e["name"]) == "" else "%s · %s" % [Shelf.place(e), facts], F_S, TEAK, true))
+		var where := hbox(6)
+		v.add_child(where)
+		var fp := Negeri.patch(str(Terrain.SITES[clampi(int(e["site"]), 0, Terrain.SITES.size() - 1)]["id"]), 13.0)
+		if fp != null:   # the flag of the state it is in
+			where.add_child(fp)
+		where.add_child(lbl(facts if str(e["name"]) == "" else "%s · %s" % [Shelf.place(e), facts], F_S, TEAK, true))
 		v.add_child(lbl(L.t("kp_now") if now else L.t("kp_last", [Shelf.date(e["time"])]), F_S, JADE if now else Color(TEAK, 0.8)))
 	var armed := _kp_armed == id
 	if not now and not bad and not armed:
@@ -4193,8 +4198,32 @@ func _site_card(k: int, sz: Vector2, tall: bool) -> PanelContainer:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(v)
 	var big := 3 if tall else -1   # the card beside a pin is a small one: it must not hide the next pin
-	v.add_child(lbl(L.t("s_" + id), 23 + big, MAROON, true))
-	v.add_child(lbl(L.t("s_%s_kind" % id), 16 + big, JADE))
+	# under its name the state it lies in today, then what kind of place it is; that state's flag goes with them: large
+	# at the right of both on the card under the chart, before them on the one beside a pin
+	var head := vbox(3)
+	var fp := Negeri.patch(id, 54.0 if tall else 42.0)
+	if tall and fp != null:
+		var hr := hbox(12)
+		v.add_child(hr)
+		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hr.add_child(head)
+		hr.add_child(fp)
+	else:
+		v.add_child(head)
+	head.add_child(lbl(L.t("s_" + id), 23 + big, MAROON, true))
+	var st: Container = flow(8, 0)
+	if not tall and fp != null:   # beside the flag, the state over the kind of place
+		var fr := hbox(9)
+		head.add_child(fr)
+		fr.add_child(fp)
+		st = vbox(0)
+		st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		fr.add_child(st)
+	else:
+		head.add_child(st)
+	if fp != null:
+		st.add_child(lbl(Negeri.label(id), 16 + big, TEAK))
+	st.add_child(lbl(L.t("s_%s_kind" % id), 16 + big, JADE))
 	v.add_child(lbl(L.t("s_%s_text" % id), 17 + big, INK, true))
 	var fl := HFlowContainer.new()
 	fl.mouse_filter = Control.MOUSE_FILTER_IGNORE

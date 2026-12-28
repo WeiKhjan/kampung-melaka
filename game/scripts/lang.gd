@@ -61,6 +61,14 @@ const T := {
 	"mod_jeti": ["捕鱼", "Fishing", "Ikan"],
 	"mod_trade": ["海上贸易", "Sea trade", "Dagang laut"],
 	"mod_tiger": ["老虎更多", "More tigers", "Lebih banyak harimau"],
+	# the states of today's Malaysia, written beside their flags (negeri.gd)
+	"negeri_melaka": ["马六甲", "Melaka", "Melaka"],
+	"negeri_sabah": ["沙巴", "Sabah", "Sabah"],
+	"negeri_kedah": ["吉打", "Kedah", "Kedah"],
+	"negeri_pahang": ["彭亨", "Pahang", "Pahang"],
+	"negeri_sarawak": ["砂拉越", "Sarawak", "Sarawak"],
+	"negeri_terengganu": ["登嘉楼", "Terengganu", "Terengganu"],
+	"negeri_full": ["%s州", "State of %s", "Negeri %s"],
 	# the names on the chart of Malaysia where a place is chosen (site_map.gd)
 	"map_pen": ["马来半岛", "Peninsula", "Semenanjung"],
 	"map_swk": ["砂拉越", "Sarawak", "Sarawak"],
