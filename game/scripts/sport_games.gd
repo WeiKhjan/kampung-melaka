@@ -153,7 +153,7 @@ class Race extends Bout:
 		super.leave(k)
 		_renumber(came, k)
 	static func out_of(k: int, n: int) -> float:
-		return (k - (n - 1) * 0.5) * 0.11
+		return (k - (n - 1) * 0.5) * 0.17
 	## Where the k-th of n stands at the start: [place, facing] in the ground's own frame.
 	static func mark(k: int, n: int) -> Array:
 		return [ModelsSport.lane_at(S0, out_of(k, n)), PI * 0.5]
@@ -164,7 +164,7 @@ class Race extends Bout:
 			c.append(rng.randf_range(1.0, 5.0) if not fest else 0.0)
 			form.append(rng.randf())
 			var k := o.size()
-			o.append(out_of(k, who.size()) if fest else clampf(local((who[k] as Agents.Unit).pos).y - ModelsSport.LANE.end.y, -0.17, 0.17))
+			o.append(out_of(k, who.size()) if fest else clampf(local((who[k] as Agents.Unit).pos).y - ModelsSport.LANE.end.y, -0.2, 0.2))
 	func _spot(k: int, d: float) -> Array:
 		var p := ModelsSport.lane_at(d, float(o[k]))
 		var q := ModelsSport.lane_at(d + 0.06, float(o[k]))
@@ -304,7 +304,7 @@ class Tug extends Bout:
 		return state == 1
 	func tick(dt: float) -> void:
 		if rope == null:
-			rope = thing(ModelsSport.rope_mesh(1.12))
+			rope = thing(ModelsSport.rope_mesh(1.3))
 			_begin()
 		var was := side.duplicate()
 		_sides()
@@ -372,7 +372,7 @@ class Tug extends Bout:
 				i += int(side[j] == sd)
 			var alt := 1.0 if i % 2 == 0 else -1.0
 			var d := dir(-PI * 0.5 * sd)   # towards the middle
-			var x := ModelsSport.TUG.x + shift + sd * (0.3 + 0.2 * i)
+			var x := ModelsSport.TUG.x + shift + sd * (0.34 + 0.28 * i)
 			var p := loc(Vector2(x, ModelsSport.TUG.y)) + Vector2(d.y, -d.x) * alt * 0.045
 			if state == 1 or (state == 0 and u.pos.distance_to(p) < 0.04 and up > 0.0):
 				put(u, p, d, "tug", absf(vel))

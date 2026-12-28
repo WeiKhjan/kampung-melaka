@@ -15,7 +15,7 @@ const PAD_W := 4.0
 const PAD_D := 3.0
 const LANE := Rect2(0.62, 1.02, 2.76, 1.5)   # the middle line of the running track (its corners rounded by LANE_R)
 const LANE_R := 0.5
-const LANE_W := 0.4
+const LANE_W := 0.56
 const TUG := Vector2(2.0, 1.78)              # the middle of the rope, which lies along x
 const STAND_Z := 0.34                        # where the onlookers sit, faces to the field
 
@@ -124,17 +124,17 @@ static func padang(b: MB, lvl: int) -> void:
 	b.quad(3.94, 2.94, 2.0, 0.006, 1.5, GRASS.darkened(0.08))
 	var o := LANE.grow(LANE_W * 0.5)
 	_round_rect(b, o, LANE_R + LANE_W * 0.5, 0.012, TRACK if lvl < 3 else TRACK.lightened(0.1))
-	_round_rect(b, LANE.grow(-LANE_W * 0.5), LANE_R - LANE_W * 0.5, 0.017, GRASS)
+	_round_rect(b, LANE.grow(-LANE_W * 0.5), LANE_R - LANE_W * 0.5, 0.028, GRASS)
 	if lvl >= 2:   # the lanes are marked with lime
-		_round_rect(b, LANE.grow(-LANE_W * 0.5 + 0.012), LANE_R - LANE_W * 0.5 + 0.012, 0.0155, Models.LIME)
+		_round_rect(b, LANE.grow(-LANE_W * 0.5 + 0.012), LANE_R - LANE_W * 0.5 + 0.012, 0.02, Models.LIME)
 	# mown stripes, and the worn patch where the rope is pulled
 	for k in 4:
-		b.quad(0.42, LANE.size.y - LANE_W - 0.06, 0.95 + k * 0.7, 0.019, LANE.get_center().y, GRASS.lightened(0.07))
-	b.quad(1.5, 0.2, TUG.x, 0.021, TUG.y, GRASS.darkened(0.1).lerp(TRACK, 0.35))
-	b.quad(0.035, 0.42, TUG.x, 0.023, TUG.y, Models.LIME)
+		b.quad(0.42, LANE.size.y - LANE_W - 0.06, 0.95 + k * 0.7, 0.034, LANE.get_center().y, GRASS.lightened(0.07))
+	b.quad(2.0, 0.2, TUG.x, 0.039, TUG.y, GRASS.darkened(0.1).lerp(TRACK, 0.35))
+	b.quad(0.035, 0.42, TUG.x, 0.044, TUG.y, Models.LIME)
 	# start and finish: two posts at the front straight, a line of lime across the track
 	var sx := LANE.position.x + LANE_R + 0.1
-	b.quad(0.035, LANE_W, sx, 0.02, LANE.end.y, Models.LIME)
+	b.quad(0.035, LANE_W, sx, 0.021, LANE.end.y, Models.LIME)
 	for z: float in [LANE.end.y - LANE_W * 0.5 - 0.03, LANE.end.y + LANE_W * 0.5 + 0.03]:
 		b.cyl(0.013, 0.017, 0.5, sx, 0, z, Models.RED.darkened(0.1), MB.WOOD, 5)
 		b.sph(0.022, sx, 0.51, z, Models.ROYAL, MB.GOLD, Vector3.ONE, 5, 3)
@@ -432,7 +432,7 @@ static func sash(k: int, won := false) -> ArrayMesh:
 	for q in 17:
 		var a := TAU * q / 16.0
 		pts.append(o + Vector3(-cos(a) * 0.083, 0.243 + cos(a) * 0.056, sin(a) * 0.074 + 0.004))
-	b.tube(pts, 0.0125, col, MB.CLOTH, 5, -1.0, 0.2, false)
+	b.tube(pts, 0.021, col, MB.CLOTH, 5, -1.0, 0.2, false)
 	# the knot at the hip and its two ends
 	b.sph(0.02, o.x + 0.085, o.y + 0.187, o.z + 0.02, col.lightened(0.12), MB.CLOTH, Vector3(1, 1, 1), 5, 4)
 	for s: float in [0.0, 1.0]:

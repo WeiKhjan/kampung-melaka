@@ -69,7 +69,7 @@ static func mark_of(kind: String, team: int, i: int, n: int) -> Array:
 			if team == 2:
 				return [ModelsSport.TUG.x - 0.3 + 0.3 * i, ModelsSport.TUG.y - 0.48, 0.0, 0.0]
 			var sd := -1.0 if team == 0 else 1.0
-			return [ModelsSport.TUG.x + sd * (0.3 + 0.2 * i), ModelsSport.TUG.y, -PI * 0.5 * sd, 0.0]
+			return [ModelsSport.TUG.x + sd * (0.34 + 0.28 * i), ModelsSport.TUG.y, -PI * 0.5 * sd, 0.0]
 		"raga":
 			var a := PI + (team * n + i - (3 * n - 1) * 0.5) * 0.42
 			return [ModelsSport.RAGA.x + sin(a) * 0.86, ModelsSport.RAGA.y + cos(a) * 0.86, a + PI, 0.0]
@@ -99,7 +99,7 @@ static func watchers(v: Festival.Venue, kind: String) -> Array:
 	var drum: Array = {"lari": [3.74, 0.74, -0.7], "tali": [3.74, 0.74, -0.7], "raga": [1.84, 0.62, -0.5], "panah": [1.05, 1.86, 2.2], "renang": [1.72, 0.56, 0.0]}[kind]
 	out.append(FestActs.m(drum[0], drum[1], drum[2], "drum_stand", {"who": "any", "fem": 0}))
 	if not Prefs.low:
-		var kids: Array = {"lari": [[0.26, 0.74], [0.48, 0.66]], "tali": [[0.26, 0.74], [0.48, 0.66]], "raga": [[0.16, 0.5], [0.16, 0.9]], "panah": [[2.3, 0.14], [2.6, 0.16]], "renang": [[0.7, 0.3], [1.0, 0.36]]}[kind]
+		var kids: Array = {"lari": [[0.26, 0.74], [0.48, 0.66]], "tali": [[0.26, 0.74], [0.48, 0.66]], "raga": [[0.16, 0.5], [0.16, 0.9]], "panah": [[1.95, 0.14], [0.2, 1.36]], "renang": [[0.7, 0.3], [1.0, 0.36]]}[kind]
 		for q: Array in kids:
 			out.append(FestActs.m(q[0], q[1], 0.3, "clap", {"who": "kid", "own": true, "next": [["clap", 3.0], ["cheer", 2.0], ["watch", 4.0]]}))
 	return out

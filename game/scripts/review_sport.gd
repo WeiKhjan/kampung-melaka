@@ -616,3 +616,83 @@ static func _dry_day(m: Node) -> Node:
 	print("SPORT      (%s: the bathing landing %s)" % [str(Terrain.site()["id"]), "stands at the sea, %.2f to swim" % SportGames.Swim.reach_of(g, g.fest.of(tp)) if tp != null else "finds no water to stand at"])
 	m = await _day(m, "no river, rain", {"rain": true, "move": "none"})
 	return m
+
+# ---------- pictures ----------
+
+static var _pic := false
+
+## Review pictures of a game in full swing: --sportpic=<what>[:<seconds into it>[:<pictures>[:<seconds apart>]]] with --shot=out.png
+## --wait=99999. What: lari, tali, raga, panah, renang (Sports Day's contests; with --fest=sukan --look=1 and --t= a little
+## before), prizes, opening, or a sports place's id for an evening game at it (with --at=<id>). Nothing is drawn until then.
+static func picture(m: Node) -> void:
+	if _pic:
+		return
+	_pic = true
+	var a: PackedStringArray = m.arg("sportpic").split(":")
+	var secs := float(a[1]) if a.size() > 1 else 4.0
+	var n := int(a[2]) if a.size() > 2 else 1
+	var gap := float(a[3]) if a.size() > 3 else 0.7
+	var g: Game = m.game
+	var at := Vector3.INF
+	var join: String = m.arg("sportjoin")   # "ask": the question to the walked villager; "play": they said yes
+	if join != "":
+		for u in g.agents.folk:
+			if m.walk.mode != "walk" and u.role == "villager" and u.director == null and m.walk.can_walk(u) and u.node.visible:
+				m.walk.open(u)
+				m.walk.walk()
+	for k in 400000:
+		await m.get_tree().process_frame
+		RenderingServer.render_loop_enabled = false
+		var ask: Control = g.sports.ui.ask
+		if join == "ask" and ask != null and is_instance_valid(ask):
+			at = Vector3.ZERO
+			break
+		if join == "play" and ask != null and is_instance_valid(ask):
+			_press(ask, 0)
+		at = _in_swing(g, a[0], secs)
+		if at != Vector3.INF and (join != "play" or (g.sports.ui.play != null and is_instance_valid(g.sports.ui.play))):
+			break
+	print("SPORTPIC %s at %s, hour %.3f" % [a[0], str(at), g.fest.hour()])
+	var path: String = m.arg("shot")
+	for k in n:
+		RenderingServer.render_loop_enabled = true
+		if m.arg("at") == "" and at != Vector3.ZERO:
+			m.rig.target = at
+			m.rig._has_goal = false
+		for q in 5:
+			await RenderingServer.frame_post_draw
+		m.get_viewport().get_texture().get_image().save_png(path if n == 1 else path.replace(".png", "_%d.png" % k))
+		RenderingServer.render_loop_enabled = false
+		var t0: float = g.agents.clock
+		while g.agents.clock - t0 < gap:
+			await m.get_tree().process_frame
+	m.get_tree().quit()
+
+## Where the game asked for is being played just now (ZERO: wherever the camera is), INF while it is not.
+static func _in_swing(g: Game, what: String, secs: float) -> Vector3:
+	for act in g.fest.acts:
+		if act is SportDay.Contest and (act as SportDay.Contest).kind == what:
+			var c := act as SportDay.Contest
+			if c.phase >= 1 and c.bout != null and c.bout.t >= secs:
+				return c.mid
+		elif act is SportDay.Prizes and what == "prizes" and (act as SportDay.Prizes).at >= int(secs):
+			return Vector3.ZERO
+		elif act is FestActs.March and what == "opening" and act.key == "main" and (act as FestActs.March).s >= secs:
+			return Vector3.ZERO
+	if what == "prizes" and g.fest.hour() < float(SportDay.PRIZES[0]):   # (the clock is held for pictures: on to the next contest)
+		var live := g.fest.act("main") as SportDay.Contest
+		if g.fest.act("main") == null or (live != null and live.phase == 2 and live.c > 6.0):
+			var nxt := float(SportDay.PRIZES[0])
+			for k: String in Sports.KINDS:
+				var s0 := float(SportDay.SLOT[k][0])
+				if s0 > g.fest.hour() + 0.004 and s0 < nxt:
+					nxt = s0
+			g.sky.t = nxt + 0.003
+			g.fest._slow = 0.0
+	var b := g.find(what)
+	if b != null:
+		for r: String in g.sports.fields.get(b, {}):
+			var bout: SportGames.Bout = g.sports.fields[b][r]
+			if bout.who.size() >= 2 and bout.t >= secs and (not (bout is SportGames.Tug) or (bout as SportGames.Tug).state == 1):
+				return Vector3.ZERO
+	return Vector3.INF

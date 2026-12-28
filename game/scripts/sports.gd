@@ -49,7 +49,7 @@ static func spots(id: String, lv: int) -> Array:
 				l.append([(m[0] as Vector2).x, (m[0] as Vector2).y, 0.0, m[1], "", "sport", "run"])
 			for k in (4 if lv < 2 else 6):
 				var sd := -1.0 if k % 2 == 0 else 1.0
-				l.append([ModelsSport.TUG.x + sd * (0.3 + 0.2 * (k / 2)), ModelsSport.TUG.y, 0.0, -PI * 0.5 * sd, "", "sport", "tug"])
+				l.append([ModelsSport.TUG.x + sd * (0.34 + 0.28 * (k / 2)), ModelsSport.TUG.y, 0.0, -PI * 0.5 * sd, "", "sport", "tug"])
 			if lv < 2:
 				for x: float in [1.6, 2.0, 2.4]:
 					l.append([x, 0.2, 0.0, 0.0, "stool", "cheer", ""])
@@ -71,7 +71,7 @@ static func spots(id: String, lv: int) -> Array:
 		"sasar":
 			for k in 3:
 				l.append([ModelsSport.LINE_X, ModelsSport.LANES[k], 0.0, PI * 0.5, "", "sport", "bow"])
-			for x: float in [1.25, 1.62, 2.0]:
+			for x: float in [0.95, 1.3, 1.65]:   # (well back from the butts)
 				l.append([x, 0.2, 0.0, 0.3, "", "cheer", ""])
 			if lv >= 2:
 				l.append([0.18, 1.86, 0.0, 1.2, "", "cheer", ""])
@@ -112,6 +112,8 @@ func _process(dt: float) -> void:
 		main = g.get_parent()
 	if g == null or g.loading or main == null or not main.playing:
 		return
+	if main.arg("sportpic") != "":   # review pictures (see ReviewSport.picture)
+		ReviewSport.picture(main)
 	dt = minf(dt, 0.25)
 	_slow -= dt
 	if _slow <= 0.0:
