@@ -22,12 +22,67 @@ func _run() -> void:
 		await process_frame
 	if main.arg("compare") != "" and DisplayServer.get_name() != "headless":
 		await _check_views(main)
+	await _check_pentas(main)
 	_check_cards(main.ui)
+	# Closing a village mid-conversation must release both partners even
+	# when the game clock is paused and their animation cannot finish.
+	var people: Agents = main.game.agents
+	var pair := people.folk.slice(0, 2)
+	if pair.size() == 2:
+		pair[0].mate = pair[1]
+		pair[1].mate = pair[0]
 	main.queue_free()
 	await process_frame
 	await process_frame
+	for u in pair:
+		_check(u.mate == null, "Conversation survived village teardown")
 	print("Rendering checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+func _check_pentas(main: Node) -> void:
+	var g: Game = main.game
+	var ui: UI = main.ui
+	var b := Game.Bld.new()
+	b.id = "pentas_kecil"
+	b.node = Node3D.new()
+	g.add_child(b.node)
+	b.node.rotation.y = PI
+	g.blds.push_front(b)
+	var last := g.fest.today
+	var hour := g.sky.t
+	g.sky.t = 0.32
+	for id: String in Pentas.CAST:
+		g.fest.today = Festival.entry(id)
+		g.fest._stage_call()
+		var act := g.fest.pentas
+		_check(is_instance_valid(act) and act.programme == id, "Wrong programme for " + id)
+		g.fest._stage_call()
+		_check(g.fest.pentas == act, "Festival restarted a duet mid-step")
+	g.sky.t = 0.73
+	g.fest._stage_call()
+	_check(g.fest.pentas == null, "Players stayed past the final show")
+	g.fest.today = last
+	g.sky.t = hour
+	var speed := ui.speed
+	var enabled := ui.rig.enabled
+	var visible := g.agents.visible
+	ui._playbill(b)
+	_check(ui._card_box.get_child_count() == Pentas.CAST.size() + 1, "Missing stage choices")
+	(ui._card_box.get_child(1) as Button).pressed.emit()
+	var show := ui.rig.front_row
+	_check(is_instance_valid(show) and show.watching and not ui.rig.enabled, "Stage view did not open")
+	if is_instance_valid(show):
+		_check(not g.agents.visible and show.is_visible_in_tree(), "Passers-by must stay clear of the close-up")
+		ui.rig.refresh()
+		_check(ui.rig.cam.global_basis.z.z < -0.9, "Camera missed a turned stage")
+		g.fest._stage_call()
+		_check(g.fest.pentas == show, "Calendar interrupted a requested performance")
+	ui.close_card()
+	g.blds.erase(b)
+	b.node.queue_free()
+	await process_frame
+	_check(ui.rig.front_row == null and ui.speed == speed and ui.rig.enabled == enabled, "Stage view did not release camera or clock")
+	_check(g.agents.visible == visible, "Villagers stayed hidden after leaving the close-up")
 
 ## Compare the same instant with and without culling. No simulation tick,
 ## camera change, or shader time passes between the two draws.

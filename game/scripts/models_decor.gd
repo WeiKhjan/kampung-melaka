@@ -2372,6 +2372,7 @@ static func pentas_kecil(b: MB, _variant := 0) -> void:
 		Models._h_lantern(b, 1.0 + s * 0.55, 1.13, 0.9, 1.2, Color(1.0, 0.5, 0.14))
 	Models._h_lantern(b, 1.0, 1.13, 0.9, 1.2, Color(1.0, 0.36, 0.12))
 	# mat and instruments: rebana on a stand, gendang, kompang, gambus on a cushion
+	var deck := _in(b, 0, 0, -0.22)   # leave the front boards free for the players
 	ModelsBorneo._mat(b, 1.0, st + 0.004, 0.9, 1.2, 0.62, Color(0.86, 0.75, 0.5), Color(0.62, 0.08, 0.13))
 	Models._w_drum(b, 0.62, st + 0.02, 0.72, 0.12, 0.2, Color(0.66, 0.2, 0.12))
 	b.cyl(0.05, 0.05, 0.05, 0.84, st + 0.045, 0.66, wood, MB.WOOD, 6)
@@ -2390,8 +2391,9 @@ static func pentas_kecil(b: MB, _variant := 0) -> void:
 	b.base = o2
 	b.cyl(0.095, 0.085, 0.045, 1.1, st + 0.02, 1.1, Color(0.6, 0.32, 0.18), MB.WOOD, 11)
 	b.cyl(0.088, 0.088, 0.003, 1.1, st + 0.066, 1.1, Color(0.93, 0.85, 0.68), MB.COL, 11)
-	# footlights and the bowl for coins
-	for x: float in [0.2, 0.62, 1.38, 1.8]:
+	b.base = deck
+	# Footlights between the two marks and at the wings, clear of a heel tap.
+	for x: float in [0.2, 0.9, 1.1, 1.8]:
 		b.lathe(_pts([0.025, 0, 0.04, 0.025, 0.034, 0.03]), x, st, 1.34, Color(0.66, 0.34, 0.2), MB.COL, 6)
 		b.cyl(0.0, 0.016, 0.055, x, st + 0.025, 1.34, Color(1.0, 0.6, 0.15), MB.FIRE, 4)
 	b.lathe(_pts([0.04, 0, 0.07, 0.04, 0.062, 0.042]), 1.42, 0, 1.68, Color(0.4, 0.24, 0.14), MB.COL, 8)

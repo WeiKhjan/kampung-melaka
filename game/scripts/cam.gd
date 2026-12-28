@@ -33,6 +33,7 @@ const WALK_Y := 0.5            # height of the view direction beside the one who
 var walk := 0.0                # 0 the usual view .. 1 down beside the one who is walked
 var tight := 1.0               # the picture is this much nearer than `zoom` says
 var aim := Vector3.ZERO        # the view looks this far beside `target`
+var front_row: Pentas           # an optional, temporary view from the audience
 
 func _ready() -> void:
 	cam = Camera3D.new()
@@ -48,6 +49,9 @@ func vp_size() -> Vector2:
 
 func refresh() -> void:
 	var s := vp_size()
+	if is_instance_valid(front_row) and front_row.is_inside_tree():
+		front_row.frame(cam, s.x / maxf(1.0, s.y))
+		return
 	cam.size = zoom * tight * maxf(1.0, s.y / maxf(1.0, s.x))
 	var look := target + aim + Vector3(0, lift(), 0)
 	cam.position = look + dir() * 90.0
