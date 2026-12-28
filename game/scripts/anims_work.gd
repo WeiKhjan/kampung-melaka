@@ -1356,7 +1356,7 @@ static func _chop(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	if rest > 0.0:   # the left hand lets go of the haft
 		var free := _at(p, r, Vector3(0.12, 0.165, 0.03), CHEST)
 		p[J.TGT_L] = p[J.TGT_L].lerp(free, rest)
-	_burst(p, J.PROP2_P, Vector3(0.0, 0.2, 0.3), Vector3(-0.15, 0.03, 0.24), 0.11, (q - 0.54) / 0.4 if part == 3 else 0.0, 0.1 + 0.04 * effort)
+	_burst(p, J.PROP2_P, Vector3(0.0, 0.2, 0.3), Vector3(-0.15, 0.03, 0.24), 0.11, (q - 0.54) / 0.4 if part == 3 else 0.0, 0.07 + 0.03 * effort)
 	p[J.FACE] = Vector3(0.1 + bite * 0.9, hit * 0.4, -0.4 + gaze * 0.8)
 	p[J.EXPR].x = 4.0 if bite > 0.1 or wrench > 0.3 else 0.0
 	_brow(p, r, L, t, w)

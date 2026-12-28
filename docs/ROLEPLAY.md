@@ -13,6 +13,7 @@ something to do. The list behind it is **data**, not code. So a new building can
 | `game/scripts/hayat.gd` | the crossroads and promises in every villager's life |
 | `game/scripts/boating.gd` | the boat: getting in, poling and sailing, stepping ashore (see "Out on the water" below) |
 | `game/scripts/finds.gd` | what can be caught on a line and picked up off the ground (see "Catching and finding" below) |
+| `game/scripts/felling.gd` | Clear Land by hand: beside jungle that may be felled the walked villager gets the button; one press is one round and one tree, through `Game.chop` as a woodcutter's last load (a child gathers sticks; not in Cabaran runs). It also leads every woodcutter's felling. `--check=fell` |
 | `game/scripts/find_art.gd` | the picture of each of those kinds, and the thing that lies on the ground |
 
 The two sides of role play know of each other: whom somebody was close to in their life so far is already a friend when the

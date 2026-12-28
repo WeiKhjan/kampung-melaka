@@ -55,6 +55,7 @@ class Job extends RefCounted:   # somebody at a trunk, for one round
 	var wood := 0.0          # by hand: what was brought in, shown when the tree lands
 	var side := 0.0          # to which side of the person it falls
 	var w: Walk              # by hand: in whose hand
+	var brush := 1.0         # by hand: how much of the undergrowth round the trunk still stands
 
 class Fall extends RefCounted:   # a tree coming down
 	var tile := Vector2i(-1, -1)
@@ -67,7 +68,6 @@ class Fall extends RefCounted:   # a tree coming down
 	var real := false        # the game has felled the tile
 	var job: Job
 	var landed := false
-	var tint := Color.WHITE
 
 var g: Game
 var jobs := {}               # serial -> Job
@@ -215,7 +215,7 @@ func _bite(job: Job, hard: float) -> void:
 	if e.is_empty():
 		return
 	var crown := _crown(e)
-	_leaves(crown[0], crown[1], 5 if hard < 1.1 else 9, _tint(e))
+	_leaves(crown[0], crown[1], 5 if hard < 1.1 else 9)
 	if job.hits == 1 and job.first:
 		_birds(crown[0] + Vector3(0, crown[1] * 0.5, 0))
 
@@ -231,9 +231,9 @@ func _grow_notch(job: Job) -> void:
 	var share := clampf((0.0 if job.by_hand else float(full - hp) / full) + part * job.hits / maxf(1.0, blows), 0.08, 1.0)
 	var f := _facing(job.u)
 	var girth: float = g.terrain.trunk(job.tile.x, job.tile.y)[1]
-	var wide := minf(0.028 + 0.05 * share, maxf(0.03, girth * 0.95))
-	var p := job.u.pos + f * (Agents.AXE - 0.03)
-	n.transform = Transform3D(Basis(Vector3(f.y, 0, -f.x) * wide, Vector3(0, wide * (0.42 + 0.2 * share), 0), Vector3(f.x, 0, f.y) * (0.02 + 0.03 * share)), Vector3(p.x, job.u.node.position.y + 0.2, p.y))
+	var wide := minf(0.026 + 0.05 * share, maxf(0.03, girth * 0.9))
+	var p := job.u.pos + f * (Agents.AXE + 0.012)   # where the blade goes in: its middle lies in the wood, only the open mouth of the cut shows
+	n.transform = Transform3D(Basis(Vector3(f.y, 0, -f.x) * wide, Vector3(0, wide * (0.4 + 0.25 * share), 0), Vector3(f.x, 0, f.y) * (0.034 + 0.02 * share)), Vector3(p.x, job.u.node.position.y + 0.2, p.y))
 
 ## The tree goes. By hand this is where the game fells the tile and the wood comes in.
 func _topple(job: Job) -> void:
@@ -280,7 +280,6 @@ func _start_fall(tile: Vector2i, from: Vector2, job: Job, real: bool) -> void:
 	var girth: float = g.terrain.trunk(tile.x, tile.y)[1]
 	f.dir = fall_dir(c, from, f.high, job.u if job != null else null)
 	f.pivot = Vector3(c.x + f.dir.x * girth * 0.6, xf.origin.y + girth * 0.8, c.y + f.dir.y * girth * 0.6)
-	f.tint = _tint(e)
 	var one := MultiMesh.new()
 	one.transform_format = MultiMesh.TRANSFORM_3D
 	one.use_colors = mm.use_colors
@@ -416,7 +415,7 @@ func _land(f: Fall) -> void:
 	var main := get_parent()
 	for k in 3:
 		Fx.dust(main, f.pivot + d * f.high * (0.25 + 0.3 * k) + Vector3(0, -0.02, 0), 6 + 3 * k)
-	_leaves(f.pivot + d * f.high * 0.75 + Vector3(0, 0.12, 0), f.high * 0.22, 14, f.tint, 0.9)
+	_leaves(f.pivot + d * f.high * 0.75 + Vector3(0, 0.12, 0), f.high * 0.22, 14, 0.9)
 	if f.job != null and f.job.wood >= 1.0:
 		g.floater.emit(f.pivot + Vector3(0, 0.5, 0), "+%d" % roundi(f.job.wood), "kayu")
 		f.job.wood = 0.0
@@ -429,6 +428,8 @@ func _free_fall(f: Fall) -> void:
 func _end(job: Job) -> void:
 	if jobs.get(job.u.serial) == job:
 		jobs.erase(job.u.serial)
+	if job.brush < 1.0 and g.terrain.is_tree(job.tile.x, job.tile.y) and _fall_of(job.tile) == null and not g.occ.has(job.tile):
+		g.terrain._scale_plants(job.tile.y * Terrain.N + job.tile.x, 1.0)   # walked off: the tile is as it was
 	if job.u.node != null and is_instance_valid(job.u.node) and job.u.node.has_meta(&"rig"):
 		Chars.set_cue(job.u.node, Vector3.ZERO)
 
@@ -474,11 +475,6 @@ static func _crown(e: Array) -> Array:
 	var k := xf.basis.get_scale().x
 	return [xf.origin + Vector3(0, box.end.y * k * 0.72, 0), maxf(box.size.x, box.size.z) * k * 0.3]
 
-static func _tint(e: Array) -> Color:
-	var mm: MultiMesh = e[0]
-	var c := mm.get_instance_color(e[1]) if mm.use_colors else Color.WHITE
-	return Color(0.3 * c.r, 0.52 * c.g, 0.2 * c.b)
-
 static func _facing(u: Agents.Unit) -> Vector2:
 	return Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y))
 
@@ -501,7 +497,7 @@ func _fancy(p: Vector2, mine: bool, tree := false) -> bool:
 static func _notch_shape() -> SphereMesh:
 	if _notch_mesh == null:
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.95, 0.82, 0.56)
+		m.albedo_color = Color(0.86, 0.69, 0.43)
 		m.roughness = 1.0
 		_notch_mesh = SphereMesh.new()
 		_notch_mesh.radius = 1.0
@@ -512,16 +508,16 @@ static func _notch_shape() -> SphereMesh:
 	return _notch_mesh
 
 ## Leaves let go of the crown.
-func _leaves(at: Vector3, r: float, n: int, col: Color, burst := 0.3) -> void:
+func _leaves(at: Vector3, r: float, n: int, burst := 0.3) -> void:
 	if Prefs.low or Agents.HEADLESS:
 		return
 	if _leaf_mesh == null:
 		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.vertex_color_use_as_albedo = true
+		m.albedo_color = Color(0.33, 0.58, 0.2)   # (one green for all: the colour is the material's, not each leaf's)
+		m.roughness = 1.0
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_leaf_mesh = QuadMesh.new()
-		_leaf_mesh.size = Vector2(0.035, 0.022)
+		_leaf_mesh.size = Vector2(0.026, 0.015)
 		_leaf_mesh.material = m
 	var p := CPUParticles3D.new()
 	p.amount = n
@@ -540,18 +536,13 @@ func _leaves(at: Vector3, r: float, n: int, col: Color, burst := 0.3) -> void:
 	p.angular_velocity_min = -260.0
 	p.angular_velocity_max = 260.0
 	p.angle_max = 360.0
-	p.scale_amount_min = 0.7
-	p.scale_amount_max = 1.5
-	var gr := Gradient.new()
-	gr.set_color(0, Color(1, 1, 1, 1))
-	gr.set_color(1, Color(0.9, 0.85, 0.5, 1))
-	p.color_ramp = gr
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.2
 	var cv := Curve.new()
 	cv.add_point(Vector2(0, 1))
 	cv.add_point(Vector2(0.8, 1))
 	cv.add_point(Vector2(1, 0))
 	p.scale_amount_curve = cv
-	p.color = col.lightened(0.25)
 	p.mesh = _leaf_mesh
 	p.position = at
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -566,14 +557,14 @@ func _birds(at: Vector3) -> void:
 	if _bird_mesh == null:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(0.16, 0.13, 0.11)
+		m.albedo_color = Color(0.93, 0.9, 0.8)   # pale, to be seen against the dark of the forest
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for s: float in [-1.0, 1.0]:   # two wings, a little raised; the beak towards +y
-			st.add_vertex(Vector3(0, 0.02, 0))
-			st.add_vertex(Vector3(0, -0.012, 0))
-			st.add_vertex(Vector3(s * 0.034, -0.004, 0.014))
+			st.add_vertex(Vector3(0, 0.026, 0))
+			st.add_vertex(Vector3(0, -0.016, 0))
+			st.add_vertex(Vector3(s * 0.046, -0.006, 0.018))
 		st.set_material(m)
 		_bird_mesh = st.commit()
 	var p := CPUParticles3D.new()
@@ -668,7 +659,8 @@ func _stand(w: Walk, t: Vector2i) -> Vector2:
 		for e: Array in g.terrain.bars(p - d * Agents.AXE, 0.04):
 			if (e[0] as Vector2).distance_to(c) > 0.02:
 				bad += 0.5
-		var cost := bad * 3.0 + absf(absf((-d).angle_to(cam)) - 0.75) * 0.8 + p.distance_to(u.pos) * 0.3
+		# (more side-on than three-quarters: the notch is then on the edge of the trunk and not behind it; and out on open ground)
+		var cost := bad * 3.0 + absf(absf((-d).angle_to(cam)) - 1.2) * 0.8 + p.distance_to(u.pos) * 0.3 + (0.5 if g.terrain.is_tree(floori(p.x), floori(p.y)) else 0.0)
 		if cost < bc:
 			bc = cost
 			best = p
@@ -699,6 +691,15 @@ func begin(w: Walk, what: String) -> void:
 	w.act = what
 	w.act_t = 0.0
 
+## The undergrowth of a tile at this share of its size; its tree is left alone.
+func _tread(tile: Vector2i, k: float) -> void:
+	var tree := _tree(tile)
+	for e: Array in g.terrain.tufts.get(tile.y * Terrain.N + tile.x, []):
+		if is_same(e, tree) or g.terrain._aside.has(e):
+			continue
+		var xf: Transform3D = e[2]
+		(e[0] as MultiMesh).set_instance_transform(e[1], Transform3D(xf.basis.scaled(Vector3(k, k, k)), xf.origin))
+
 ## The round, step by step, while the villager is in the player's hand (Walk._acting). The walk to the trunk is over.
 func led(w: Walk, u: Agents.Unit, dt: float) -> void:
 	var job: Job = jobs.get(u.serial)
@@ -722,6 +723,9 @@ func led(w: Walk, u: Agents.Unit, dt: float) -> void:
 		w._rise()
 		return
 	u.anim = "fell"
+	if job.brush > 0.0 and job.at < job.fall_at:   # the ferns and shrubs round the trunk are trodden down first: room for the axe, and it can be seen
+		job.brush = 1.0 - smoothstep(0.0, 0.7, job.at)
+		_tread(t, job.brush)
 	_advance(job)
 	if job.at >= job.span:
 		_end(job)

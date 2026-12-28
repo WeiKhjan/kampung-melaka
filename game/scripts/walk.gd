@@ -1521,8 +1521,6 @@ func _actions() -> void:
 			b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
 		elif e[0] == "cast" or e[0] == "pull":
 			b.icon = ui.tex_of("fd_kembung", 34, true)
-		elif e[0] == "fell":
-			b.icon = ui.tex_of("tebang1", 34, true)
 		elif e[0] == "boat" or e[0] == "sail" or e[0] == "pole":
 			b.icon = ui.tex_of("perahu~0", 34, true)
 		if e[0] == "place":   # the building's own picture

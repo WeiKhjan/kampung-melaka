@@ -6205,6 +6205,8 @@ static func check_fell(m: Node) -> void:
 		t0 = 0.0
 		while t0 < 30.0 and (fe.jobs.get(u.serial) == null or (fe.jobs[u.serial] as Felling.Job).hits < 2):
 			t0 += await _frame(m)
+		if w.act != "fell" or fe.jobs.get(u.serial) == null:
+			bad.append("the second felling did not begin")
 		w.auto = Vector2(0.0, 1.0)
 		t0 = 0.0
 		while t0 < 1.5:
@@ -6368,6 +6370,25 @@ static func check_fell(m: Node) -> void:
 						bad.append("a tree at %s comes down onto a %s" % [str(c), b.id])
 						break
 					s += 0.25
+	# a house in the way: it falls past it; houses all round: it does not fall at all
+	var hemmed := Vector2.ONE
+	var past := Vector2.ZERO
+	if t2.x >= 0:
+		var c2: Vector2 = tr.trunk(t2.x, t2.y)[0]
+		var put: Array[Vector2i] = [Vector2i(floori(c2.x), floori(c2.y + 1.2))]
+		g.occ[put[0]] = palace
+		past = fe.fall_dir(c2, c2 - Vector2(0, 0.42), 2.2, null)
+		for dj in range(-3, 4):
+			for di in range(-3, 4):
+				var q := t2 + Vector2i(di, dj)
+				if q != t2 and not g.occ.has(q):
+					g.occ[q] = palace
+					put.append(q)
+		hemmed = fe.fall_dir(c2, c2 - Vector2(0, 0.42), 2.2, null)
+		for q in put:
+			g.occ.erase(q)
+		if past == Vector2.ZERO or past.dot(Vector2(0, 1)) > 0.97 or hemmed != Vector2.ZERO:
+			bad.append("a house in the way does not turn the tree aside (%s), or houses all round do not keep it from falling (%s)" % [str(past), str(hemmed)])
 	print("FELL which way: %d fellings tried (%d trees beside buildings), %d with no room to fall (they sink where they stand)" % [tried, by_house, sunk])
 	if tried < 40:
 		bad.append("too few trees to try the fall on")
