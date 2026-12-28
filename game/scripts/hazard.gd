@@ -215,7 +215,7 @@ func bank(b: Game.Bld) -> void:
 	banked[b] = true
 	if b.woe == "flood":
 		b.woe = ""
-		b.pop_t = 0.0
+		g.stirred.emit(b)
 	g.stats["banked"] = int(g.stats.get("banked", 0)) + 1
 	g.toast.emit(L.t("flood_banked", [L.t("b_" + b.id)]), 0)
 	g.changed.emit()
@@ -525,7 +525,7 @@ func _mend(dt: float) -> void:
 			b.woe_t -= dt * (1.0 + Rescue.hero(g))
 			if b.woe_t <= 0.0:
 				b.woe = ""
-				b.pop_t = 0.0   # the little bounce of something new
+				g.stirred.emit(b)   # the little bounce of something new
 				g.sound.emit("hammer_anvil", b.center())
 				g.changed.emit()
 

@@ -15,6 +15,8 @@ signal dying(u: Agents.Unit)   # somebody is about to be taken out of the kampun
 signal passed(rec: Dictionary, led: bool, told: bool)   # ...and has died: their life as it stood, whether the player walked as them, whether it is to be told
 signal run_over              # the short run has ended, won or lost (Cabaran)
 signal finished(b: Bld)   # a building, or its next level, has just been completed by the villagers  # site
+signal stirred(b: Bld)    # something new stands there: placed, raised, moved or mended (Feel gives it a little bounce)
+signal gathered(at: Vector3, goods: Dictionary, from: Variant)   # the player has gathered these with their own hands; from: a Bld, a Node3D or null (Feel)
 
 const SAVE_PATH := SaveFile.PATH
 static var SAVE_OFF := false
@@ -61,7 +63,6 @@ class Bld:
 	var rice: MultiMeshInstance3D
 	var fruit: MultiMeshInstance3D   # chilli farm, spice garden: what hangs on the bushes (D.FRUIT)
 	var rice_stage := -1
-	var pop_t := 1.0
 	var cd := 0.0
 	var boost := 0.0
 	var woe := ""             # what has befallen it: "" | flood | fire | scorch | mend (Hazard); nothing is made meanwhile
@@ -495,7 +496,7 @@ func _stand(b: Bld, free: bool) -> Bld:
 	_make_node(b)
 	if not loading:
 		_rejoin(b)
-		b.pop_t = 0.0
+		stirred.emit(b)
 		_fill_jar(b)   # tavern
 		# a new work site takes idle villagers straight away; the player can change it afterwards
 		b.workers = mini(D.slots(id, b.lvl), free_pop)
@@ -911,7 +912,7 @@ func _raise(b: Bld) -> void:
 	if full and free_pop > 0:
 		b.workers += 1   # a fully staffed site fills its new place if someone is idle
 	_make_node(b)
-	b.pop_t = 0.0
+	stirred.emit(b)
 	stats["upgrades"] = int(stats["upgrades"]) + 1
 	toast.emit(L.t("upgraded", [L.t("b_" + b.id), b.lvl]), 0)
 	recompute()
@@ -931,7 +932,7 @@ func upgrade_roads(lvl: int) -> int:
 		pay(D.cost(b.id, b.lvl))
 		b.lvl += 1
 		_make_node(b)
-		b.pop_t = 0.0
+		stirred.emit(b)
 		n += 1
 	if n > 0:
 		stats["upgrades"] = int(stats["upgrades"]) + 1
@@ -977,7 +978,7 @@ func move(b: Bld, i: int, j: int, turn := -1) -> bool:
 	_seat(b)
 	_make_node(b)
 	_rejoin(b)
-	b.pop_t = 0.0
+	stirred.emit(b)
 	b.tree = Vector2i(-1, -1)
 	recompute()
 	works.moved(b)   # site
@@ -2277,6 +2278,8 @@ func claim_quest() -> void:
 		return
 	var rew: Dictionary = quest_def()[4]
 	var ist := find("istana")
+	if run == null:   # (in a short run it is paid by itself)
+		gathered.emit(ist.center() + Vector3(0, 1.4, 0), rew, ist)
 	for k: String in rew:
 		res[k] = float(res[k]) + float(rew[k])
 		floater.emit(ist.center() + Vector3(randf_range(-1, 1), 1.5, randf_range(-1, 1)), "+%d" % int(rew[k]), k)
@@ -2495,6 +2498,7 @@ func market_trade(from: String, to: String, n: float) -> int:
 	var b := market()
 	pay({from: n})
 	add(to, float(got), b.center() + Vector3(0, 1.0, 0.6))
+	gathered.emit(b.center() + Vector3(0, 1.0, 0.6), {to: got}, b)
 	stats["trades"] = int(stats["trades"]) + 1
 	changed.emit()
 	return got
@@ -2509,6 +2513,7 @@ func do_deal(k: int) -> bool:
 	var pel := find("pelabuhan")
 	for r: String in deal["get"]:
 		add(r, float(deal["get"][r]), pel.center() + Vector3(0, 1.2, 1.5))
+	gathered.emit(pel.center() + Vector3(0, 1.2, 1.5), deal["get"], pel)
 	deal["done"] = true
 	stats["trades"] = int(stats["trades"]) + 1
 	story.dealt()
@@ -2548,11 +2553,6 @@ func _step(dt: float) -> void:
 	# production
 	var rainy := 1.2 if sky.raining else 1.0
 	for b in blds:
-		if b.pop_t < 1.0:
-			b.pop_t = minf(1.0, b.pop_t + dt * 2.2)
-			var e := 1.0 - b.pop_t
-			var s := 1.0 + sin(b.pop_t * PI * 2.5) * 0.12 * e - 0.25 * e * e
-			b.node.scale = Vector3(s, 1.0 + (1.0 - s) * 0.5 if b.pop_t > 0.4 else s, s)
 		var def: Dictionary = D.B[b.id]
 		# work goes on only while workers are at their posts (not at night, not while they carry goods away)
 		# and stops when the site's own stock is full

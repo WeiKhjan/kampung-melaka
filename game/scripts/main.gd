@@ -12,6 +12,7 @@ var _cloud_t := 0.0
 static var _cloud_tested := false
 var thumbs: Thumbs
 var sfx: Sfx
+var feel: Feel
 var playing := false
 var _spin := 0.0
 var _bot := false
@@ -114,9 +115,9 @@ func _ready() -> void:
 	# the automatic player and pictures set their own speed and want the camera left alone (--moments=1: on all the same)
 	moments.on = arg("moments") != "" or (arg("bot") == "" and arg("shot") == "" and arg("speed") == "" and arg("check") == "")
 	rig.tapped.connect(_on_tap)
-	game.finished.connect(func(b: Game.Bld) -> void:   # site
-		puff(b)
-		sfx.play("build"))
+	feel = Feel.new()   # what is built or gathered gives a little: a bounce, dust, a sound, a buzz
+	add_child(feel)
+	feel.setup(self)
 	apply_quality()
 	rig.enabled = false
 	rig.zoom = Terrain.N * 0.75
@@ -385,6 +386,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "games":
 			await Review.check_games(self)
+			get_tree().quit()
+			return
+		if arg("check") == "feel":
+			await Review.check_feel(self)
 			get_tree().quit()
 			return
 		if arg("check") == "help":
@@ -822,42 +827,6 @@ func _on_tap(sp: Vector2) -> void:
 		ui.open_info(b)
 	elif ui.sheet.visible:
 		ui.close_sheet()
-
-## A little burst of dust and leaves when something is built or upgraded.
-func puff(b: Game.Bld) -> void:
-	var p := CPUParticles3D.new()
-	p.amount = 26
-	p.one_shot = true
-	p.explosiveness = 0.95
-	p.lifetime = 0.8
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(b.w() * 0.5, 0.1, b.d() * 0.5)
-	p.direction = Vector3.UP
-	p.spread = 60.0
-	p.initial_velocity_min = 1.0
-	p.initial_velocity_max = 2.6
-	p.gravity = Vector3(0, -3.0, 0)
-	p.scale_amount_min = 0.5
-	p.scale_amount_max = 1.2
-	var q := QuadMesh.new()
-	q.size = Vector2(0.28, 0.28)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.albedo_texture = terrain.soft_tex
-	m.albedo_color = Color(1.0, 0.93, 0.7, 0.85)
-	m.vertex_color_use_as_albedo = true
-	q.material = m
-	p.mesh = q
-	var gr := Gradient.new()
-	gr.set_color(0, Color(1, 1, 1, 1))
-	gr.set_color(1, Color(1, 1, 1, 0))
-	p.color_ramp = gr
-	p.position = b.center() + Vector3(0, 0.3, 0)
-	p.emitting = true
-	add_child(p)
-	get_tree().create_timer(1.6).timeout.connect(p.queue_free)
 
 func _notification(what: int) -> void:
 	if game == null:

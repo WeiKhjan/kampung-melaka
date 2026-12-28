@@ -1137,6 +1137,9 @@ func _process(dt: float) -> void:
 			continue
 		var p := rig.screen_of(f["pos"])
 		n.position = p + Vector2(-n.size.x * 0.5, -30.0 - t * 46.0)
+		n.pivot_offset = n.size * 0.5
+		var q := minf(t / 0.24, 1.0)
+		n.scale = Vector2.ONE * (0.4 + 0.6 * q + 0.32 * sin(q * PI))   # it springs up
 		n.modulate.a = clampf((1.5 - t) * 2.5, 0.0, 1.0)
 	alert_frame.visible = _alert
 	if _alert:
@@ -1315,7 +1318,7 @@ func _on_floater(pos: Vector3, text: String, kind: String) -> void:
 	var h := hbox(2)
 	if kind != "hit" and kind != "zz":
 		h.add_child(icon(kind, 30, true))
-	var l := lbl(text, 24 if kind != "hit" else 20, Color("fff3c4") if kind != "hit" else Color("ff8a70"))
+	var l := lbl(text, 28 if kind != "hit" else 20, Color("fff3c4") if kind != "hit" else Color("ff8a70"))
 	if kind == "zz":
 		l.add_theme_font_size_override("font_size", 19)
 		l.add_theme_color_override("font_color", Color("cfe0ff"))
@@ -2282,8 +2285,7 @@ func open_info(b: Game.Bld) -> void:
 				if g.works.busy(b):
 					main.sfx.play("pop")   # site
 					return
-				main.sfx.play("build")
-				main.puff(b))
+				main.feel.raised(b))
 		sheet_body.add_child(ub["btn"])
 		var last := [""]
 		updaters.append(func() -> void:
@@ -2311,7 +2313,7 @@ func open_info(b: Game.Bld) -> void:
 		var lv := b.lvl
 		var all := ibtn("upgrade", func() -> void:
 			if g.upgrade_roads(lv) > 0:
-				main.sfx.play("build")
+				main.feel.raised(b)
 			else:
 				toast(g.upgrade_reason(b), 1), 2, L.t("all_n", [0]), 24)
 		all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2348,7 +2350,7 @@ func open_info(b: Game.Bld) -> void:
 		if Game.can_turn(b.id):
 			acts.add_child(ibtn("rotate", func() -> void:
 				if g.turn(b):
-					main.sfx.play("build")
+					main.feel.placed(b)
 				else:
 					toast(L.t("cant_turn"), 1), 1, "", 26))
 		var armed: Array = [false, null]   # [asked once, the button]
@@ -3248,6 +3250,12 @@ func open_settings() -> void:
 		grid.add_child(_tile("moon", L.t("quick_night"), L.t("on") if Prefs.quick_night else L.t("off"), 2 if Prefs.quick_night else 1, func() -> void:
 			Prefs.quick_night = not Prefs.quick_night
 			Prefs.save_all()
+			open_settings()))
+	if Feel.can_buzz():
+		grid.add_child(_tile("buzz", L.t("buzz"), L.t("on") if Prefs.buzz else L.t("off"), 2 if Prefs.buzz else 1, func() -> void:
+			Prefs.buzz = not Prefs.buzz
+			Prefs.save_all()
+			Feel.buzz(Feel.BUZZ_DONE)   # what it is like (nothing when it has just been switched off)
 			open_settings()))
 	grid.add_child(_tile("target", L.t("auto_cam"), L.t("on") if Prefs.auto_cam else L.t("off"), 2 if Prefs.auto_cam else 1, func() -> void:
 		Prefs.auto_cam = not Prefs.auto_cam
@@ -4357,8 +4365,7 @@ func confirm_place() -> void:
 	var mv: Game.Bld = placing["move"]
 	if mv != null:
 		if g.move(mv, placing["i"], placing["j"], placing["turn"]):
-			main.sfx.play("build")
-			main.puff(mv)
+			main.feel.placed(mv)
 			cancel_place()
 		return
 	if g.can_place(id, placing["i"], placing["j"], null, placing["turn"]) != "":
@@ -4378,11 +4385,7 @@ func confirm_place() -> void:
 		cancel_place()
 		return
 	var b := g.place(id, placing["i"], placing["j"], false, placing["look"], placing["turn"])
-	if g.works.is_site(b):   # site: the dust and the music come when it stands (Main)
-		main.sfx.play("pop")
-	else:
-		main.sfx.play("build")
-		main.puff(b)
+	main.feel.placed(b)   # (when the villagers have finished it: Feel.finished)
 	# paths and decorations can be laid one after another
 	if (D.B[id]["cat"] == "decor" or id == "jalan") and g.can_build(id) == "":
 		var t := _nearest_ok(id, b.i + b.w(), b.j, null, placing["turn"])
@@ -4472,8 +4475,7 @@ func _paint_tile(t: Vector2i) -> void:
 		var why := g.can_build(id)
 		if why == "":
 			var b := g.place(id, t.x, t.y, false, placing["look"])
-			main.sfx.play("build")
-			main.puff(b)
+			main.feel.placed(b)
 		elif not _paint_warned:
 			_paint_warned = true
 			toast(why, 1)

@@ -4944,6 +4944,201 @@ static func check_yards(m: Node) -> void:
 		print("bad: ", x)
 	print("YARDS all well" if bad.is_empty() else "YARDS %d things wrong" % bad.size())
 
+## What a hand feels (--check=feel): placing, finishing, raising and gathering each give a bounce that leaves everything as it
+## was, dust, one sound and one buzz; not off the screen, not in a storm, and no buzz once it is switched off.
+static func check_feel(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var f: Feel = m.feel
+	var bad := PackedStringArray()
+	var ok := func(what: String, yes: bool) -> void:
+		print("  %s %s" % ["ok " if yes else "BAD", what])
+		if not yes:
+			bad.append(what)
+	var rich := func() -> void:
+		for r: String in g.res:
+			g.res[r] = 3000.0
+	var calm := func() -> void:   # until all is still, and the next thing may be felt again
+		await m.get_tree().create_timer(1.1, true, false, true).timeout
+	var look := func(b: Game.Bld) -> void:
+		m.rig._has_goal = false
+		m.rig.target = b.center()
+		m.rig.zoom = 9.0
+		m.rig.refresh()
+	Prefs.low = false
+	Prefs.buzz = true
+	g.peace = true
+	g.cap = 9999
+	Engine.time_scale = 1.0
+	rich.call()
+	# ---- an ornament, put down as the player does ----
+	await calm.call()
+	var n := Feel.buzzed
+	var puffs := f.dusted
+	look.call(g.find("istana"))
+	ui.start_place("pelita")
+	var at := Vector2i(int(ui.placing["i"]), int(ui.placing["j"]))
+	ui.confirm_place()
+	ui.cancel_place()
+	var b: Game.Bld = g.occ.get(at)
+	ok.call("an ornament bounces", b != null and f.bouncing(b))
+	ok.call("a puff of dust and one light buzz", f.dusted == puffs + 1 and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ_LIGHT)
+	# ---- a path, a fence and a house bounce about the middle of their own foot, and stand as before afterwards ----
+	for id: String in ["rumah", "sawah", "jalan", "kedai"]:
+		b = g.find(id)
+		if b == null:
+			continue
+		look.call(b)
+		await calm.call()
+		var rest := b.node.transform
+		var foot := Vector3(b.plan().x * 0.5, 0, b.plan().y * 0.5)
+		var tiles := g.occ.duplicate()
+		var door := g.door(b)
+		g.stirred.emit(b)
+		var most := 0.0
+		var moved := 0.0
+		var from := Time.get_ticks_msec()
+		while f.bouncing(b) and Time.get_ticks_msec() - from < 5000:
+			most = maxf(most, (b.node.transform.basis.get_scale() - Vector3.ONE).length())
+			moved = maxf(moved, (b.node.transform * foot).distance_to(rest * foot))
+			await _frame(m)
+		var took := Time.get_ticks_msec() - from
+		ok.call("%s gives (%.2f) and settles in %d ms" % [id, most, took], most > 0.05 and most < 0.3 and took < 1000)
+		ok.call("%s: its middle stays (%.4f), and it stands exactly as before" % [id, moved], moved < 0.001 and b.node.transform == rest)
+		ok.call("%s: tiles and door untouched" % id, g.occ == tiles and g.door(b) == door)
+	# ---- a house: put down, then finished by the villagers, then raised ----
+	await calm.call()
+	rich.call()
+	g.agents.kith.clear()
+	ui.start_place("rumah")
+	at = Vector2i(int(ui.placing["i"]), int(ui.placing["j"]))
+	n = Feel.buzzed
+	ui.confirm_place()
+	b = g.occ.get(at)
+	ok.call("a house put down buzzes once", b != null and g.works.is_site(b) and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ)
+	for step: String in ["finished", "raised"]:
+		if step == "raised":
+			g.pop = maxi(g.pop, 30)
+			rich.call()
+			ok.call("the raising begins", g.upgrade(b))
+		await calm.call()
+		look.call(b)
+		n = Feel.buzzed
+		puffs = f.dusted
+		var heard := f.done
+		var t := 0.0
+		Engine.time_scale = 3.0
+		while g.works.busy(b) and t < 120.0:
+			t += await _frame(m)
+		Engine.time_scale = 1.0
+		ok.call("a house %s after %.0f s: it bounces, with dust, a sound and a buzz" % [step, t], f.bouncing(b) and f.done == heard + 1 and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ_DONE and f.dusted == puffs + 1)
+	# ---- no storm ----
+	await calm.call()
+	n = Feel.buzzed
+	puffs = f.dusted
+	var heard := f.done
+	m.rig.zoom = 60.0
+	m.rig.target = Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
+	m.rig.refresh()
+	for o: Game.Bld in g.blds:
+		g.stirred.emit(o)
+		g.finished.emit(o)
+	ok.call("%d finished at once: %d bounce, %d puffs, %d sounds, %d buzzes" % [g.blds.size(), f._bounces.size(), f.dusted - puffs, f.done - heard, Feel.buzzed - n],
+		g.blds.size() > 40 and f._bounces.size() == Feel.MOST_BOUNCE and f.dusted - puffs == Feel.MOST_DUST and f.done == heard + 1 and Feel.buzzed == n + 1)
+	await calm.call()
+	ok.call("all is still again", f._bounces.is_empty() and not f.is_processing())
+	# ---- nor out of the picture, at great speed, or while a save is read ----
+	b = g.find("istana")
+	n = Feel.buzzed
+	heard = f.done
+	look.call(b)
+	m.rig.target = b.center() + Vector3(30.0 if b.i < Terrain.N / 2 else -30.0, 0, 0)
+	m.rig.refresh()
+	g.finished.emit(b)
+	ok.call("out of the picture: nothing", not f.bouncing(b) and f.done == heard and Feel.buzzed == n)
+	look.call(b)
+	Engine.time_scale = 10.0
+	g.finished.emit(b)
+	Engine.time_scale = 1.0
+	g.loading = true
+	g.finished.emit(b)
+	g.loading = false
+	ok.call("running fast, or reading a save: nothing", not f.bouncing(b) and f.done == heard and Feel.buzzed == n)
+	# ---- what is gathered ----
+	await calm.call()
+	rich.call()
+	n = Feel.buzzed
+	g.quest = 0
+	g.quest_ok = true
+	g.claim_quest()
+	ok.call("a reward: the palace hops, goods jump out, a light buzz", f.bouncing(b) and f._pips.size() > 0 and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ_LIGHT)
+	await calm.call()
+	ok.call("nothing is left in the air", f._pips.is_empty())
+	var u: Agents.Unit = g.agents.folk[0]
+	m.walk.open(u)
+	m.walk.walk()
+	g.sky.t = 0.2
+	var got := false
+	for i in g.finds.spots.size():
+		if g.finds.there(i) and g.finds.spots[i]["node"] != null:
+			u.pos = (g.finds.spots[i]["p"] as Vector2) + Vector2(0.3, 0.0)
+			u.lift = 0.0
+			for k in 60:   # (the camera comes along)
+				await _frame(m)
+			n = Feel.buzzed
+			m.walk._do("pick")
+			var t := 0.0
+			while m.walk.act == "pick" and t < 8.0:
+				t += await _frame(m)
+			got = f._hops.size() == 1 and Feel.buzzed == n + 1 and g.finds.spots[i]["node"] == null
+			break
+	ok.call("a thing from the ground hops into the hand", got)
+	await calm.call()
+	ok.call("and is gone", f._hops.is_empty() and f.get_children().filter(func(c: Node) -> bool: return c.has_meta(&"air")).is_empty())
+	m.walk.close()
+	# ---- its own luck ----
+	look.call(b)
+	seed(99)
+	var luck := randi()
+	seed(99)
+	f._stir(b)
+	f._puff(b, false)
+	f._spill(b.center(), {"emas": 5})
+	ok.call("the game's luck is not touched", randi() == luck)
+	# ---- Saver, and the switch in Settings ----
+	await calm.call()
+	Prefs.low = true
+	puffs = f.dusted
+	g.finished.emit(b)
+	g.gathered.emit(b.center(), {"emas": 5}, b)
+	ok.call("Saver: the bounce alone", f.bouncing(b) and f.dusted == puffs and f._pips.is_empty())
+	Prefs.low = false
+	for w: String in ["buzz"]:
+		ok.call("words in three languages", L.T.has(w) and (L.T[w] as Array).size() == 3 and not (L.T[w] as Array).has(""))
+	ui.open_settings()
+	var tile: Button = null
+	for c in ui.sheet_body.find_children("*", "Button", true, false):
+		if (c as Button).text.begins_with(L.t("buzz")):
+			tile = c
+	ok.call("a switch in Settings, on at first", tile != null and tile.text.ends_with(L.t("on")))
+	if tile != null:
+		tile.pressed.emit()
+	ok.call("switched off", not Prefs.buzz)
+	await calm.call()
+	n = Feel.buzzed
+	g.finished.emit(b)
+	ok.call("no buzz then, and all the rest", Feel.buzzed == n and f.bouncing(b))
+	Prefs.buzz = true
+	Prefs.load_all()
+	ok.call("and remembered", not Prefs.buzz)
+	Prefs.buzz = true
+	Prefs.save_all()
+	var cfg := FileAccess.get_file_as_string("res://export_presets.cfg")
+	ok.call("Android is asked for leave to buzz", cfg.contains("permissions/vibrate=true"))
+	for w in bad:
+		print("bad: ", w)
+	print("FEEL %s" % ("all well" if bad.is_empty() else "%d faults" % bad.size()))
+
 ## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
 static func check_help(m: Node) -> void:
 	var g: Game = m.game

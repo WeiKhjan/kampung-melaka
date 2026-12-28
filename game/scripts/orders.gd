@@ -77,6 +77,8 @@ func fill(o: Dictionary) -> bool:
 	g.res[o["r"]] = float(g.res[o["r"]]) - float(o["n"])
 	var ist := g.find("istana")
 	g.add("emas", float(o["gold"]), ist.center() + Vector3(0, 2.0, 0) if ist != null else null)
+	if ist != null:
+		g.gathered.emit(ist.center() + Vector3(0, 2.0, 0), {"emas": o["gold"]}, ist)
 	_joy = minf(D.ORDER_JOY_MAX, _joy + D.ORDER_JOY)
 	g.stats["orders"] = int(g.stats.get("orders", 0)) + 1
 	g.changed.emit()
