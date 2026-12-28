@@ -1744,13 +1744,13 @@ func _stick_to(p: Vector2) -> void:
 
 ## A second finger on a button while the first one steers: buttons themselves only answer the first finger.
 func _input(ev: InputEvent) -> void:
-	if mode != "walk":
+	if mode != "walk" or ui.covered():   # (a page lies over them)
 		return
 	if ev is InputEventScreenTouch and ev.pressed and ev.index > 0:
 		for box: Control in [acts, card, meet.box]:
 			var l: Array[Node] = box.find_children("*", "Button", true, false)
 			for b: Button in l:
-				if b.is_visible_in_tree() and b.get_global_rect().grow(6.0).has_point(ev.position):
+				if b.is_visible_in_tree() and not b.disabled and b.get_global_rect().grow(6.0).has_point(ev.position):
 					b.pressed.emit()
 					get_viewport().set_input_as_handled()
 					return
