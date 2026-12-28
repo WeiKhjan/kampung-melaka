@@ -3896,17 +3896,21 @@ var _hov := -1                         # the place the mouse is on, -1 none
 var _shown := -1                       # the place whose card is up
 var _card_tw: Tween
 
-static var _site_pics := {}
+static var _site_pics := {}   # id -> WeakRef of its picture, while something shows it
 
 ## The painted picture of a place, or null when it has none yet. The files go into the game as they were painted
-## (their importer is "keep"): an imported copy holds the same pixels at four times the size. Read once, then kept.
+## (their importer is "keep"): an imported copy holds the same pixels at four times the size. A picture stays in
+## memory only while it is shown somewhere, as a loaded one did.
 static func site_picture(id: String) -> Texture2D:
-	if not _site_pics.has(id):
+	var held: WeakRef = _site_pics.get(id)
+	var pic: Texture2D = held.get_ref() if held != null else null
+	if pic == null:
 		var path := "res://assets/sites/%s.webp" % id
 		var img := Image.new()
-		var ok := FileAccess.file_exists(path) and img.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) == OK
-		_site_pics[id] = ImageTexture.create_from_image(img) if ok else null
-	return _site_pics[id]
+		if FileAccess.file_exists(path) and img.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) == OK:
+			pic = ImageTexture.create_from_image(img)
+			_site_pics[id] = weakref(pic)
+	return pic
 
 static func site_name() -> String:
 	return L.t("s_" + str(Terrain.site()["id"]))
