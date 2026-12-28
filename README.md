@@ -18,7 +18,7 @@ A relaxing village-building game in the dress of the 15th-century Malacca Sultan
 
 <img src="docs/life-page.jpg" width="270" alt="A villager's life page"> <img src="docs/book.jpg" width="270" alt="The kampung's book: culture cards found so far">
 
-Made with **Godot 4.6**. One code base gives an **Android APK**, a **browser version** and an **iOS Xcode project**. Languages: 中文 / English / Bahasa Melayu, switchable in the game. A new player starts in Bahasa Melayu.
+Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows program**, a **browser version** and an **iOS Xcode project**. Languages: 中文 / English / Bahasa Melayu, switchable in the game. A new player starts in Bahasa Melayu.
 
 ---
 
@@ -165,6 +165,7 @@ Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`) 
 | Platform | File | Notes |
 |---|---|---|
 | **Android** | `KampungMalaysia-Android.apk` | Download and install (allow "install unknown apps"). Signed with a test key unless the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_USER` and `ANDROID_KEYSTORE_PASSWORD` are set. |
+| **Windows** | [`KampungMalaysia-Windows.zip`](https://github.com/WeiKhjan/kampung-melaka/releases/download/latest/KampungMalaysia-Windows.zip) | 64 位 Windows 10 / 11：先全部解压，再双击 `Kampung Malaysia.exe`，不用安装。程序没有签名，若出现蓝色的“Windows 已保护你的电脑”，点“更多信息”，再点“仍要运行”。<br>64-bit Windows 10 / 11: unzip it all first, then double-click `Kampung Malaysia.exe`; nothing to install. The program is not signed, so if a blue "Windows protected your PC" screen appears, choose "More info", then "Run anyway".<br>Windows 10 / 11 64-bit: nyahzip semuanya dahulu, kemudian dwiklik `Kampung Malaysia.exe`; tidak perlu dipasang. Program ini tidak bertandatangan, jadi jika skrin biru "Windows protected your PC" muncul, pilih "More info", kemudian "Run anyway". |
 | **Browser** | `KampungMalaysia-Web.zip` | Unzip onto any static web host. `cloud/` holds a Cloudflare Worker that serves the game and stores saves (deploy with `cloud/deploy.sh` or the *Deploy browser game to Cloudflare* workflow once `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets are added; set the `CF_CUSTOM_DOMAIN` repository variable to serve it on your own hostname). |
 | **iOS** | `KampungMalaysia-iOS-Xcode.zip` | An Xcode project; needs a Mac and an Apple developer account. Without a Mac, open the browser version in Safari and "Add to Home Screen". |
 
