@@ -444,6 +444,17 @@ func _shelf() -> bool:
 	_check(r[0] and main.adopt_save(JSON.stringify(r[1])), "fetched once more")
 	await _again()
 	_check(Shelf.count() == 2 and main.game.kid == b_kid and main.cloud.code == b_code, "the same kampung is not kept beside itself")
+	# an older copy of the kampung being played: the panel says that the one here is kept, so it is
+	main.game.day += 3
+	main.game.res["emas"] = 8888.0
+	main.cloud.pull(b_code)
+	r = await main.cloud.loaded
+	_check(r[0] and main.adopt_save(JSON.stringify(r[1])), "an older copy of it is fetched")
+	await _again()
+	l = Shelf.list()
+	_check(main.game.kid == b_kid and _gold() < 8888 and main.cloud.code == b_code and l.size() == 3, "it is played, and the newer one is kept")
+	_check(int(JSON.parse_string(Shelf.entry(l[0]["id"])["save"])["res"]["emas"]) == 8888 and l[0]["code"] == "" and l[0]["kid"] != b_kid, "...as a kampung of its own, so that it is not cleared away as a copy")
+	Shelf.remove(l[0]["id"])
 	# deleting the one being played
 	main.drop_current()
 	await _again()

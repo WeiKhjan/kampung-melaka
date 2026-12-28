@@ -1068,7 +1068,7 @@ func _wake() -> void:
 	_waking = false
 
 ## A kampung fetched from the cloud takes the place of the one on this device; the game then starts again from it.
-## The one on this device is kept among the player's others, unless it is the same kampung (an older copy of it) or
+## The one on this device is kept among the player's others, unless it is the same kampung and no further on, or
 ## there is no room among them (the player is told so beforehand). False when either of the two could not be written: the
 ## old kampung then plays on, under its own code.
 func adopt_save(text: String) -> bool:
@@ -1080,6 +1080,12 @@ func adopt_save(text: String) -> bool:
 		return false
 	if kept == "" or kept == "none":
 		kept = ""
+		if same and not cloud.newer and _own() and not d.is_empty() and not Shelf.full() and (game.day > int(d.get("day", 1)) or game.blds.size() > (d["blds"] as Array).size()):
+			var here := Shelf.parse(game.save_game())   # an older copy of this kampung: the one here is kept as another, without a code
+			here["kid"] = Shelf.new_id()
+			kept = Shelf.put(JSON.stringify(here))
+			if kept == "":
+				return false
 		cloud.retire()   # before the file changes: stopped in between, a kampung without a code harms nothing in the cloud
 	if not SaveFile.replace(text):
 		if kept != "":
