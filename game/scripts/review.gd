@@ -1734,6 +1734,23 @@ static func check_moments(m: Node) -> void:
 	print("MOMENTS sitting back: with %s, mode '%s', caption '%s'" % [with_, m.walk.mode, ui.tour_cap.text])
 	if m.walk.mode != "follow" or m.walk.who == null or ui.tour_cap.text == "":
 		bad += 1
+	if a.guards.is_empty():
+		print("MOMENTS bad: no warrior to sit back with")
+		bad += 1
+	else:   # the camera is with a warrior when there is no room for them any more: it goes on to somebody else
+		var left: Agents.Unit = a.guards[-1]
+		m.walk.open(left)
+		m.walk.follow()
+		mo._stay = 20.0
+		var many := g.troops
+		g.troops -= 1
+		a.sync()
+		await real.call(0.3)
+		if not left.gone or m.walk.who == left or m.walk.who == null:
+			print("MOMENTS bad: the camera stays with a warrior who is gone")
+			bad += 1
+		g.troops = many
+		a.sync()
 	ui.set_hidden(false)
 	await real.call(0.3)
 	print("MOMENTS and back: touring %s, mode '%s'" % [mo.touring, m.walk.mode])
@@ -4486,6 +4503,21 @@ static func check_sail(m: Node) -> void:
 	g.terrain.bridge.merge(decks)
 	g._reach_old = true
 	print("SAIL %s: %d of %d tiles of water, %d stones, %d rocks, berth %.0f tiles from the palace" % [Terrain.site()["id"], big, all, g.terrain.stones.size(), g.terrain.snags.size(), begin.distance_to(g.door(g.find("istana")))])
+	# ---- a harbour pulled down with a trading ship lying at it ----
+	var quay := g.find("pelabuhan")
+	if quay == null:
+		print("SAIL no harbour here")
+	else:
+		g.ship = {"kind": "junk", "from": "ming", "t": 20.0, "docked": true, "deals": []}
+		a.ship_arrive("junk", quay)
+		a.ship_state = "docked"
+		while g.find("pelabuhan") != null:
+			g.demolish(g.find("pelabuhan"))
+		for k in 60:
+			g._ship_tick(0.2)
+			a._ship(0.2)
+		if not g.ship.is_empty() or a.ship_node != null:
+			bad.append("the harbour is gone and the ship lies there still")
 	for t in bad:
 		print("bad: " + t)
 	print("SAIL all well" if bad.is_empty() else "SAIL %d things wrong" % bad.size())
@@ -6084,6 +6116,32 @@ static func check_deeds(m: Node) -> void:
 					m.ui._card_dim.queue_free()
 				w.meet.shut()
 		print("DEEDS %d done at %d sorts of building, %d talks with who works there" % [tried, places, crews])
+		# ---- a meal begun while the game is paused, by somebody who still sits at the table: served once ----
+		var inn := g.find("warung")
+		if inn == null:
+			bad.append("nowhere to sit down to a meal")
+		else:
+			g.res["makanan"] = 40.0
+			inn.woe = ""
+			for o: Agents.Unit in inn.guests:
+				if o != null:
+					a._leave_place(o)
+			u.pos = g.door(inn)
+			u.lift = 0.0
+			w._begin_deed(inn, Deeds.of("warung").filter(func(d: Dictionary) -> bool: return d.get("do", "") == "serve")[0], false)
+			if not w._deed_to.is_empty():
+				u.pos = w._deed_to[0]
+			u.walking = false
+			u.path = PackedVector2Array()
+			var had := int(g.stats["served"])
+			for k in 12:   # (frames of no length, as when the game is paused)
+				inn.active = 1
+				w._drive(u, 0.0)
+			had = int(g.stats["served"]) - had
+			if had != 1 or w.act != "deed":
+				bad.append("paused, a meal is served %d times over (act '%s')" % [had, w.act])
+			print("DEEDS a meal begun while paused: served %d times" % had)
+			w._rise()
 		if crews == 0:
 			bad.append("nobody at work to talk with anywhere")
 		# ---- a hand at the places that make nothing ----
@@ -7589,6 +7647,48 @@ static func check_games(m: Node) -> void:
 				bad.append("the villager in hand is gone and the board stays: mode '%s', act '%s', game %s" % [w.mode, w.act, str(w.play != null)])
 			u.gone = false
 			u.state = "idle"
+		# ---- or is called away in the middle of one (a fire, a flood, a feast), with two fingers on the screen ----
+		w.open(u)
+		w.walk()
+		pc = begin.call(board_at) as PlayCongkak
+		if pc != null:
+			for k in 2:
+				var on_ := InputEventScreenTouch.new()
+				on_.index = k
+				on_.position = _finger(m, Vector2(60.0 + 90.0 * k, size.y - 70.0))
+				on_.pressed = true
+				w._unhandled_input(on_)
+			u.director = g.works
+			a._held(u)   # (Agents has let go of them before Walk hears of it)
+			await _frame(m)
+			await _frame(m)
+			if w.play != null or w.mode != "follow" or w.act != "" or not w._deed.is_empty() or (is_instance_valid(pc.box) and not pc.box.is_queued_for_deletion()):
+				bad.append("the villager in hand is called away and the board stays: mode '%s', act '%s', game %s" % [w.mode, w.act, str(w.play != null)])
+			if not w._fingers.is_empty():
+				bad.append("the fingers of a walk that is over are waited for in the next")
+			u.director = null
+			a._held(u)
+		w.close()
+		# ---- or with a cat on their lap, or a line in the water ----
+		var puss := Kin.Pet.new()
+		for what: String in ["pet", "fish"]:
+			w.open(u)
+			w.walk()
+			w.act = what
+			if what == "pet":
+				puss.held = true
+				w._cat = puss
+			else:
+				g.finds.cast({"kind": "river", "at": u.pos + Vector2(1, 0)})
+			u.director = g.works
+			a._held(u)
+			await _frame(m)
+			await _frame(m)
+			if w.act != "" or puss.held or g.finds.fishing():
+				bad.append("called away with '%s' in hand: act '%s', the cat is %s, a line is out: %s" % [what, w.act, "held" if puss.held else "free", str(g.finds.fishing())])
+			u.director = null
+			a._held(u)
+			w.close()
 		# ---- sitting back (the eye, then play) with the kite up ----
 		for how in 2:
 			w.open(u)

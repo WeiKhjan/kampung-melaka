@@ -563,6 +563,7 @@ func sync() -> void:
 		guards.append(u)
 	while guards.size() > g.troops:
 		var u: Unit = guards.pop_back()
+		u.gone = true   # (so that whoever looks at them lets go)
 		u.node.queue_free()
 	for k in guards.size():
 		Chars.set_item(guards[k].node, "r", "" if k < g.armed else "staff")   # a keris once there is one for them
@@ -3448,8 +3449,8 @@ func ship_arrive(kind: String, pel: Game.Bld) -> void:
 
 func ship_leave() -> void:
 	if ship_node:
+		ship_t = clampf(9.0 - ship_t, 0.0, 9.0) if ship_state == "in" else 0.0   # (on her way in still: she turns round where she is)
 		ship_state = "out"
-		ship_t = 0.0
 
 func _ship(dt: float) -> void:
 	if ship_node == null:
@@ -3799,6 +3800,7 @@ func _sync_places() -> void:
 			_eve.append(b)
 	for k in range(clergy.size() - 1, -1, -1):
 		if not faith.has(clergy[k].work):
+			clergy[k].gone = true
 			clergy[k].node.queue_free()
 			clergy.remove_at(k)
 	for b in faith:

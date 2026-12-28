@@ -62,6 +62,8 @@ func _run() -> void:
 	await _beside()
 	print("winning, losing and what it opens")
 	await _medals()
+	print("a new kampung after another")
+	await _anew()
 	print("Cabaran checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -219,3 +221,35 @@ func _medals() -> void:
 		Piala.record(c, 3, 900.0)
 	_check(Piala.looks(Cabaran.GRAND) == 3, "gold in all five gives it its third look")
 	Engine.time_scale = 1.0
+
+# ---------- a new kampung in a game that is running ----------
+
+## Nothing of the kampung before it comes along: not its flood, its scholars, its tigers, its night or its flowers.
+func _anew() -> void:
+	await _go_home()
+	if not main.playing:
+		main.start_play()
+	var g: Game = main.game
+	var study: String = D.STUDIES.keys()[0]
+	g.day = 60
+	g.studies = {study: 1.0}
+	g.study_now = D.STUDIES.keys()[1]
+	g.haz.begin(0, 1.0)
+	g.haz.level = 0.9
+	g.haz.next_in = 1
+	g.tiger_cd = 5.0
+	g.raid_cd = 3.0
+	g.spirit_day = 61
+	g.meal_share = 0.9
+	g._tax_acc = 90.0
+	g.was_night = true
+	g.plan_q = [Vector2i(30, 30)] as Array[Vector2i]
+	main.found(1 if Terrain.site_id != 1 else 0)
+	_check(g.day == 1 and g.study(study) == 0.0 and g.study_now == "", "the scholars begin again")
+	_check(g.haz.storm <= 0.0 and g.haz.level <= 0.0 and g.haz.next_in < 0 and not g.sky.heavy, "no storm and no flood is left over")
+	_check(g.tiger_cd < 0.0 and g.raid_cd > 100.0, "no tiger or pirate is still on the way")
+	_check(g.spirit_day < 1 and g.meal_share == 0.0 and g._tax_acc == 0.0, "neither good spirits nor taxes are handed on")
+	_check(g.plan_q.is_empty(), "no road of the other's is laid here")
+	_check(main.year.terrain == g.terrain, "flowers are set out on the new land")
+	_steps(2)
+	_check(g.day == 1, "its first day is day 1, also when it was night in the other")
