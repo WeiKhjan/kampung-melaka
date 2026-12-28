@@ -297,6 +297,22 @@ func new_game() -> void:
 	hayat.clear()
 	kisah.clear()
 	finds.clear()
+	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
+	felling.reset()
+	plan_q.clear()
+	plan_n = 0
+	haz.load_from(null)
+	studies = {}
+	study_now = ""
+	spirit_day = -1
+	meal_share = 0.0
+	_tax_acc = 0.0
+	_food_acc = 0.0
+	ship_cd = 50.0
+	raid_cd = 200.0
+	kancil_cd = 90.0
+	tiger_cd = -1.0
+	was_night = false
 	loading = true
 	for id: String in ["istana", "rumah"]:
 		var at: Array = Terrain.site()[id]

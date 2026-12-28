@@ -713,9 +713,16 @@ func to_save() -> Dictionary:
 func load_from(d: Variant) -> void:
 	next_in = -1
 	storm_at = -1.0
+	if storm > 0.0:
+		g.sky.heavy = false
 	storm = 0.0
-	level = 0.0
+	rained = 0.0
+	strike_at = -1.0
+	if level > 0.0:   # (the water of another kampung's storm)
+		level = 0.0
+		_show()
 	fires.clear()
+	_after.clear()
 	banked.clear()
 	bail.clear()
 	evac = null

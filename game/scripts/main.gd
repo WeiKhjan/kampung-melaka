@@ -691,6 +691,7 @@ func found(n: int) -> bool:
 		if not terrain.whole:
 			await terrain.built
 		game.terrain = terrain   # game, agents and ui all look the land up here
+		year.terrain = terrain   # ...and the flowers before a feast are set out on it
 		old.queue_free()
 		await Loading.step("village")
 	else:
