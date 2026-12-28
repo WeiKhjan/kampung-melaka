@@ -3686,6 +3686,8 @@ func _spots(b: Game.Bld) -> Array:
 			else:
 				l.append([1.4, 1.35, 0.0, PI, "", "drink"])
 			l.append([1.55, 1.9, 0.0, PI, "", "drink"])
+		"padang", "sepak_raga", "sasar", "tepian":   # sports: where one plays and where one looks on
+			l = Sports.spots(b.id, lv)
 		"wakaf":   # seaside pavilion: the benches under the roof, the rail, and two with a line in the water
 			var top: float = ModelsPlay.DECK
 			for z: float in [2.02, 2.42]:
@@ -3966,6 +3968,7 @@ func _go_out(u: Unit) -> bool:
 			"kedai_tuak": w = 4.0 if c["tuak"] and b.manned > 0 and g.stock_of(b, "tuak") >= 1.0 else 0.0   # tavern
 			"taman": w = 0.8
 			"wakaf": w = 1.8 if g.sky.raining == false else 0.3   # the sea breeze of an evening
+			"padang", "sepak_raga", "sasar", "tepian": w = g.sports.wish(b)   # sports
 			"ikan_bakar": w = 3.4 if b.manned > 0 and float(g.res["ikan"]) >= 1.0 else 0.0
 			"wayang": w = 3.8 if b.manned > 0 and not g.sky.raining else 0.0   # the show is on
 			_: w = 2.5 if D.B[b.id].get("faith", "") == u.comm else 0.0   # one's own place of worship
@@ -4062,6 +4065,8 @@ func _arrive_place(u: Unit) -> void:
 			u.timer = randf_range(12.0, 18.0)
 		"browse":
 			u.timer = randf_range(5.0, 9.0)
+		"sport", "gasing":   # sports: a game takes its time
+			u.timer = randf_range(34.0, 50.0)
 		_:
 			u.timer = randf_range(12.0, 20.0)
 
@@ -4088,6 +4093,9 @@ func _at_place(u: Unit, dt: float) -> void:
 		"shore": u.anim = ["idle", "look_up", chat, "idle", "wave", chat][beat % 6]
 		"show": u.anim = ["sit_floor", "sit_floor", "laugh", "sit_floor", "clap", "sit_floor", "point", "sit_floor"][(beat + int(u.at / 30.0)) % 8] if b.manned > 0 else chat
 		"angle": u.anim = "fish" if beat % 5 != 4 else "wipe_brow"
+		"sport": pass   # sports: the game leads them (Sports)
+		"cheer": u.anim = ["watch", "clap", "watch", "cheer", chat, "watch", "point", "watch"][beat % 8]
+		"gasing": u.anim = "gasing"
 		"drink": u.anim = ("tuak_toast" if beat % 3 == 0 else "drink") if u.got != "" and beat % 3 != 2 else chat
 		"square" when u.song: u.anim = Life.TUNE[u.comm]
 		"square": u.anim = ["dance_free", "clap", "watch", "dance_free"][beat % 4] if u.place < 6 and music(b) else "drink" if u.got != "" and beat % 4 == 0 else (chat if beat % 7 != 6 else "clap")

@@ -25,6 +25,7 @@ const CAL := [
 	{"id": "duanwu", "yd": 18, "comm": ["cina"], "off": [0.1, 0.3], "decor": "", "pal": "cny", "music": "fest_cny", "card": "cny"},
 	{"id": "sultan", "yd": 19, "comm": ALL, "off": [-0.05, 0.1], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "silat"},
 	{"id": "ghost", "yd": 21, "comm": ["cina"], "off": [0.0, 0.0], "decor": "", "pal": "cny", "music": "fest_cny", "card": "wayang_kulit"},
+	{"id": "sukan", "yd": 20, "comm": ALL, "off": [0.05, 0.53], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "sepak_raga"},   # Sports Day (sport_day.gd)
 	{"id": "founding", "yd": 22, "comm": ALL, "off": [-0.05, 0.5], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "national", "big": true, "major": true},
 	{"id": "maulid", "yd": 24, "comm": ["melayu"], "off": [0.0, 0.0], "decor": "raya", "pal": "raya", "music": "fest_raya", "card": "kompang"},
 	{"id": "autumn", "yd": 25, "comm": ["cina"], "off": [0.0, 0.0], "decor": "lantern", "pal": "cny", "music": "fest_cny", "card": "cny"},
@@ -206,6 +207,8 @@ func on_day(day: int) -> Dictionary:
 
 func _kept(e: Dictionary) -> bool:
 	var comms: Array = e["comm"]
+	if str(e["id"]) == "sukan":   # (not in a short run, whose days are counted)
+		return g.run == null and g.pop >= 4
 	if comms.size() > 1:
 		return g.pop >= 8
 	var n := int(g.comm.get(comms[0], 0))
@@ -591,6 +594,8 @@ func _close(a: Act) -> void:
 	if not acts.has(a):
 		return
 	acts.erase(a)
+	if a.has_method("closing"):   # (sports: a game puts its things away)
+		a.call("closing")
 	if a is FestActs.Many:
 		a.stop_kids()
 	for p in a.parts:

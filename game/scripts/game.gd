@@ -84,6 +84,7 @@ var terrain: Terrain
 var sky: DaySky
 var agents: Agents
 var fest: Festival   # the calendar and its stage  # fest
+var sports: Sports   # the sports places and Sports Day's book
 var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
 var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
@@ -241,6 +242,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	felling = Felling.new(self)
 	add_child(felling)
 	fest = Festival.open(self)  # fest
+	sports = Sports.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
 	settled = load_game()
@@ -296,6 +298,7 @@ func new_game() -> void:
 		santai = false
 		peace = false
 	story.begin()
+	sports.load_from({})
 	hayat.clear()
 	kisah.clear()
 	finds.clear()
@@ -2922,7 +2925,7 @@ func save_text() -> String:
 	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
-		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(),  # fest
+		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(), "sport": sports.save(),  # fest
 		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
@@ -3025,6 +3028,7 @@ func _load_from(d: Dictionary) -> bool:
 		stats[s] = int(d["stats"][s])
 	day = int(d.get("day", 1))
 	fest.load_from(d.get("fest", {}))  # fest
+	sports.load_from(d.get("sport", {}) if typeof(d.get("sport")) == TYPE_DICTIONARY else {})
 	won = bool(d.get("won", false))
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})

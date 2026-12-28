@@ -371,6 +371,30 @@ const AT := {
 			["浮标动了一下，又不动了。", "The float dips once, and then lies still again.", "Pelampung bergerak sekali, kemudian diam semula."],
 			["钓上一条小的，又放回水里。", "A small one comes up, and goes back into the water.", "Dapat seekor yang kecil, lalu dilepaskan semula."]]},
 	],
+	# ---- sports ----
+	"padang": [
+		{"id": "top", "icon": "fun", "name": ["打一会儿陀螺", "Spin a top", "Bermain gasing"], "anim": "gasing", "secs": 11, "at": [2.86, 2.08, 30], "joy": 0.2, "sound": "top_spin", "say": [
+			["陀螺嗡嗡地转，好久都不倒。", "The top hums and stands, and stands, and stands.", "Gasing berdengung, lama benar tegaknya."],
+			["绳子一抽，陀螺稳稳落在场子中间。", "One pull of the cord and it lands spinning in the middle of the ground.", "Sekali rentap tali, gasing jatuh berpusing di tengah gelanggang."]]},
+		{"id": "cheer", "icon": "smile", "name": ["给场上的人加油", "Cheer the players on", "Bersorak untuk pemain"], "anim": "cheer", "secs": 6, "at": [2.0, 0.66, 0], "joy": 0.1, "say": [
+			["你喊得比谁都响。", "Nobody shouts louder than you.", "Sorakan andalah yang paling kuat."],
+			["拉绳的人听见了，又多使了一把劲。", "The ones on the rope hear you, and dig their heels in once more.", "Yang menarik tali terdengar, lalu menguatkan lagi pijakan."]]},
+	],
+	"sepak_raga": [
+		{"id": "juggle", "icon": "fun", "name": ["颠一会儿藤球", "Keep the rattan ball up", "Menimang bola rotan"], "anim": "sepak_solo", "secs": 10, "spot": "sport", "joy": 0.2, "say": [
+			["脚、脚、膝、膝、头，一下也没掉。", "Foot, foot, knee, knee, head, and not once to the ground.", "Kaki, kaki, lutut, lutut, kepala, sekali pun tak jatuh."],
+			["球掉在沙上，大家都笑了，你也笑了。", "It drops in the sand. Everybody laughs, and so do you.", "Bola jatuh ke pasir. Semua ketawa, anda pun sama."]]},
+	],
+	"sasar": [
+		{"id": "shoot", "icon": "eye", "name": ["向草靶射两箭", "Loose two arrows at the straw", "Memanah sasaran jerami"], "anim": "bow_shoot", "secs": 8.4, "spot": "sport", "joy": 0.2, "sound": "bowstring", "say": [
+			["一箭在边上，一箭正中红心。", "One at the edge, and one in the red.", "Satu di tepi, satu lagi tepat di tengah merah."],
+			["老猎人点点头：“手很稳。”", "The old hunter nods. “A steady hand.”", "Pemburu tua mengangguk. “Tangan yang tetap.”"]]},
+	],
+	"tepian": [
+		{"id": "look", "icon": "air", "name": ["在木台上看人游泳", "Watch the swimmers from the landing", "Melihat orang berenang dari pelantar"], "anim": "watch", "secs": 8, "at": [0.64, 1.5, 20], "joy": 0.1, "say": [
+			["有人扑通一声跳下去，水花溅到你脚边。", "Somebody jumps in with a great splash, and the drops reach your feet.", "Ada yang terjun berdebur, percikannya sampai ke kaki anda."],
+			["孩子们比谁先游到木桩，你也跟着喊。", "The children race to the post, and you shout along with the rest.", "Kanak-kanak berlumba ke tiang, anda pun turut bersorak."]]},
+	],
 	"bomba": [
 		{"id": "pump", "icon": "fire", "name": ["试试竹水枪", "Try the bamboo squirt", "Cuba pemancut buluh"], "anim": "squirt", "secs": 7, "joy": 0.2, "say": [
 			["水柱喷得老高，还下了一阵小雨！", "The jet goes up high and comes down as rain!", "Air memancut tinggi, turun macam hujan!"]]},

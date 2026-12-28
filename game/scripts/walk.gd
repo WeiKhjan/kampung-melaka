@@ -630,6 +630,8 @@ func about(u: Agents.Unit) -> Array:
 		out.append(thread)
 	if has_life(u) and u.pid > 0:
 		out.append(["sun", L.t("hy_age", [g.hayat.years(u)])])
+	if g.sports.medal(u) != "":   # a garland won on Sports Day
+		out.append(["star", g.sports.medal(u)])
 	if u.role == "villager":
 		out.append(["worker", L.t("b_" + u.work.id) if u.work != null and g.blds.has(u.work) else L.t("card_no_work")])
 	if u.role == "villager" or u.role == "kin":
