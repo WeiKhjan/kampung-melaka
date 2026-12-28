@@ -186,6 +186,8 @@ func _ready() -> void:
 		for k in (int(placed.get_slice("@", 1)) - 1 if placed.contains("@") else 0):
 			game._raise(b)
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
+	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
+		ReviewPaddy.pose(self, arg("paddy"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
 		ReviewHall.pose(self, arg("hall"))
 	if arg("zoom") != "":
@@ -454,6 +456,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "flags":
 			await Review.check_flags(self)
+			get_tree().quit()
+			return
+		if arg("check") == "paddy":
+			await ReviewPaddy.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "hallflag":
