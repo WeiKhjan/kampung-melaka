@@ -21,6 +21,8 @@ func _initialize() -> void:
 			continue
 		for level in range(1, D.max_lvl(id) + 1):
 			var base := Models.mesh(id, level)
+			if Game.glow_of(id) > 0.0:
+				_check_lights(id, base)
 			for variant in 3:
 				var model := Models.mesh(id, level, variant)
 				_check("building", "%s@%d#%d" % [id, level, variant], model)
@@ -93,6 +95,22 @@ func _initialize() -> void:
 		print(group, " meshes ", counts[group], ", triangles ", triangles[group])
 	print("Checked ", checked, ". Unique meshes ", unique.size(), ", triangles ", unique_triangles, ", failures ", failures)
 	quit(1 if failures else 0)
+
+func _check_lights(id: String, model: ArrayMesh) -> void:
+	var lights: Array = model.get_meta(&"lights", [])
+	if id in ["rumah", "pelita"] and lights.is_empty():
+		push_error("Missing lamps on " + id)
+		failures += 1
+	for light: Array in lights:
+		if not model.get_aabb().grow(0.001).has_point(light[0]) or light[1] <= 0.0:
+			push_error("Invalid lamp bounds on " + id)
+			failures += 1
+	var plan := Vector2(D.B[id].w, D.B[id].d)
+	var pool := Game._pool_mesh(model, plan, Game.glow_of(id))
+	_check("lamplight", id, pool)
+	if pool.surface_get_array_index_len(0) != (1 + lights.size()) * 6 or pool != Game._pool_mesh(model, plan, Game.glow_of(id)):
+		push_error("Expected one shared ground and halo mesh on " + id)
+		failures += 1
 
 func _check_parts(group: String, id: String, root_node: Node3D) -> void:
 	var parts := root_node.find_children("*", "MeshInstance3D", true, false)

@@ -41,6 +41,11 @@ var _key := ""
 var _acts_key := ""
 var _held := 0.0             # the player has moved the view: wait a little before going back
 var _glide := false
+var _tour_progress := 0.0
+var _tour_from := Vector3.ZERO
+var _tour_focus := Vector3.ZERO
+var _tour_zoom := 0.0
+var _tour_distance := 0.0
 var _pic: TextureRect
 var _joy := -1               # finger on the stick (-2 = mouse)
 var _joy_at := Vector2.ZERO
@@ -121,7 +126,9 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	find_box.visible = false
 	find_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(find_box)
-	rig.dragged.connect(func() -> void: _held = 3.5)
+	rig.dragged.connect(func() -> void:
+		_held = 3.5
+		_tour_progress = 0.0)
 	a.lead = _drive
 
 # ---------- whom ----------
@@ -141,6 +148,7 @@ func open(u: Agents.Unit) -> void:
 func follow() -> void:
 	mode = "follow"
 	_glide = true
+	_tour_progress = 0.0
 	_held = 0.0
 	_key = ""
 	if ui.sheet.visible:
@@ -256,11 +264,14 @@ func _process(dt_: float) -> void:
 		var at := who.node.position
 		rig._has_goal = false
 		var goal := Vector3(at.x, 0, at.z)
-		rig.target = rig.target.lerp(goal, 1.0 - exp(-dt * ((3.0 if zoom_to == CLOSE else 1.3) if _glide else 5.0)))
-		if _glide:
-			rig.zoom = lerpf(rig.zoom, zoom_to, 1.0 - exp(-dt * (2.4 if zoom_to == CLOSE else 1.2)))
-			if absf(rig.zoom - zoom_to) < 0.05 and (zoom_to == CLOSE or rig.target.distance_to(goal) < 0.3):
-				_glide = false
+		if _glide and zoom_to != CLOSE:
+			_tour_move(goal, dt)
+		else:
+			rig.target = rig.target.lerp(goal, 1.0 - exp(-dt * (3.0 if _glide else 5.0)))
+			if _glide:
+				rig.zoom = lerpf(rig.zoom, zoom_to, 1.0 - exp(-dt * 2.4))
+				if absf(rig.zoom - zoom_to) < 0.05:
+					_glide = false
 	_draw_card()
 	_place()
 	if mode == "walk":
@@ -280,6 +291,25 @@ func _process(dt_: float) -> void:
 		err_box.visible = false
 		find_box.visible = false
 	stick.queue_redraw()
+
+## Sitting back: ease away from the last villager, rise above intervening roofs on
+## a long trip, then settle into the same soft tracking as ordinary follow.
+func _tour_move(goal: Vector3, dt: float) -> void:
+	if _tour_progress == 0.0:
+		_tour_from = rig.target
+		_tour_zoom = rig.zoom
+		_tour_distance = _tour_from.distance_to(goal)
+		_tour_focus = goal
+	var span := maxf(_tour_distance, absf(_tour_zoom - zoom_to))
+	var duration := clampf(1.65 + 0.095 * span, 1.65, 4.8)
+	_tour_progress = minf(1.0, _tour_progress + dt / duration)
+	var t := smoothstep(0.0, 1.0, _tour_progress)
+	var rise := clampf((_tour_distance - 3.0) * 0.4 - maxf(0.0, _tour_zoom - zoom_to) * 0.5, 0.0, 9.0)
+	_tour_focus = _tour_focus.lerp(goal, 1.0 - exp(-dt * 5.0))
+	rig.target = _tour_from.lerp(_tour_focus, t)
+	rig.zoom = lerpf(_tour_zoom, zoom_to, t) + rise * 4.0 * t * (1.0 - t)
+	if _tour_progress >= 1.0:
+		_glide = false
 
 func _place() -> void:
 	var s := root.get_viewport_rect().size

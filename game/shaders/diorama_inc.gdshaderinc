@@ -6,6 +6,7 @@
 //                            c / rough / spec / metal / em as needed.
 // Fine detail is faded with seen(): 0 once a repeat gets smaller than about two pixels, so nothing shimmers.
 global uniform float night_glow;
+global uniform vec4 sun_key;   // xyz towards the sun in world space, w unobscured daylight
 uniform float fire_on = 1.0;   // 0 in MB.mat_cold, which Fx puts on the fire surface of a workplace whose fires are out
 global uniform float wind_power;
 global uniform float wetness;
@@ -64,8 +65,10 @@ void vertex() {
 		float ph = v_wp.x * 0.7 + v_wp.z * 0.9;
 		float gust = 0.7 + 0.5 * sin(v_wp.x * 0.32 + v_wp.z * 0.21 - TIME * 0.9);
 		float k = sway * (0.6 + wind_power) * gust;
-		VERTEX.x += (sin(TIME * 1.3 + ph) * 0.07 + sin(TIME * 4.7 + ph * 5.0) * 0.012) * k;
-		VERTEX.z += (cos(TIME * 1.1 + ph * 1.3) * 0.05 + cos(TIME * 5.3 + ph * 6.0) * 0.01) * k;
+		// Rotate the gust into the plant's frame. Randomly turned instances lean together.
+		vec3 gust_dir = vec3(sin(TIME * 1.3 + ph) * 0.07 + sin(TIME * 4.7 + ph * 5.0) * 0.012,
+			0.0, cos(TIME * 1.1 + ph * 1.3) * 0.05 + cos(TIME * 5.3 + ph * 6.0) * 0.01);
+		VERTEX += (gust_dir * mat3(MODEL_MATRIX)) * k / max(0.001, length(MODEL_MATRIX[0].xyz));
 	}
 }
 
@@ -94,7 +97,7 @@ void fragment() {
 	float up = dot(n0, up_v);
 	vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX);
 	vec2 dux = dFdx(uv), duy = dFdy(uv);
-	float px = max(length(dux), length(duy));   // pixel size in world units
+	float px = max(0.00001, max(length(dux), length(duy)));
 	float bend = length(fwidth(NORMAL));         // > 0 on round things (posts, trunks, jars)
 	float day = 1.0 - night_glow * 0.8;
 
@@ -126,11 +129,14 @@ void fragment() {
 		d *= 1.0 + seen(10.0, px) * (0.32 * midrib + 0.1 * (1.0 - smoothstep(0.0, 0.18, rib)));
 	}
 	float patchy = vnoise(v_wp.xz * 0.55 + v_wp.y * 0.3);
-	c *= mix(vec3(0.78, 0.87, 0.9), vec3(1.12, 0.99, 0.72), patchy * 0.65 + dab * 0.35);
+	c *= mix(vec3(0.64, 0.83, 1.07), vec3(1.11, 1.04, 0.78), patchy * 0.65 + dab * 0.35);
 	c *= mix(0.9, 1.06, smoothstep(0.0, 1.7, v_wp.y));    // the crowns take the sun, the undergrowth stays in shade
 	rough = 0.62;
 	rim = 0.16;
-	BACKLIGHT = c * vec3(0.16, 0.17, 0.05) * (0.6 + 0.4 * dab);
+	BACKLIGHT = c * vec3(0.38, 0.34, 0.13) * (0.64 + 0.36 * dab);
+	// Thin grass and reeds transmit much more light than the dense crowns above.
+	float blade = 1.0 - smoothstep(0.18, 0.48, v_wp.y);
+	em += c * vec3(0.38, 0.38, 0.19) * blade * day;
 #else
 	int m = int(v_mat + 0.5);
 	if (m == 0) { // plain paint: a hint of brushwork
@@ -139,6 +145,26 @@ void fragment() {
 	} else if (m == 19) { // soft light returning through cheeks and ears beneath the brim
 		em = c * vec3(0.16, 0.095, 0.06) * (0.45 + 0.55 * day) * (1.0 - smoothstep(-0.45, 0.7, up));
 		rough = 0.78; spec = 0.16; rim = 0.14;
+	} else if (m == 20) { // granite, limestone, stream bed and exposed rock
+		// Continuous coordinates across the facets, even where a rock turns a corner.
+		vec2 strata = vec2(v_wp.x - v_wp.z * 0.71, v_wp.y + dot(v_wp.xz, vec2(0.14, 0.21)));
+		float grit_px = max(length(dpx), length(dpy));
+		float band = vnoise(strata * vec2(1.3, 3.6));
+		float runoff = vnoise(v_wp.xz * 3.2 + v_wp.y * vec2(0.24, -0.17));
+		d = 0.78 + 0.24 * band + 0.15 * runoff;
+		if (fine_detail > 0.5) {
+			vec3 grain = dnoise((v_wp.xz + v_wp.y * vec2(0.57, -0.83)) * 12.0);
+			float micro = seen(12.0, grit_px);
+			float grit = (grain.x - 0.5) * micro;
+			float seam = abs(fract(strata.y * 1.85 + band * 0.46 + grit * 0.16) - 0.5);
+			d *= 1.0 + grit * 0.36 - 0.26 * (1.0 - smoothstep(0.0, 0.07, seam)) * seen(6.0, grit_px);
+			float moss = smoothstep(0.43, 0.76, runoff + grit * 0.37 + band * 0.2) * smoothstep(-0.08, 0.86, up);
+			c *= mix(vec3(1.0), vec3(0.53, 0.74, 0.35), moss * UV2.y);
+			g = -grain.yz * 0.19 * micro;
+		}
+		float tidemark = 1.0 - smoothstep(-0.06, 0.12, v_wp.y + 0.07 * (runoff - 0.5));
+		c *= mix(vec3(1.0), vec3(0.52, 0.58, 0.61), tidemark);
+		rough = mix(0.88, 0.38, tidemark);
 	} else if (m == 1) { // thatch: courses of straw bundles with ragged tips
 		float bu = uv.x * 14.0;
 		float bs = seen(14.0, px);
@@ -503,6 +529,18 @@ void fragment() {
 	}
 	float edge = 1.0 - facing;
 	em += (c * 0.8 + 0.05) * edge * edge * edge * rim * (0.4 + 0.6 * up) * (0.35 + 0.65 * day) * step(0.0002, bend);
+	// A narrow warm edge on the sunward side of a silhouette. Leave flat walls alone.
+	if (fine_detail > 0.5) {
+		vec3 key = mat3(VIEW_MATRIX) * sun_key.xyz;
+		float rim_light = smoothstep(0.12, 0.88, dot(n, key)) * edge * edge * sun_key.w;
+		rim_light *= mix(1.0, 0.24, smoothstep(0.38, 0.88, sun_key.y));
+#ifdef DIORAMA_LEAF
+		rim_light *= 0.42 + 0.5 * dab;
+#else
+		rim_light *= 0.40 * smoothstep(0.0002, 0.009, bend);
+#endif
+		em += (c + 0.18) * vec3(1.0, 0.73, 0.36) * rim_light;
+	}
 
 #ifdef SEE_HOLE
 	c *= brim;

@@ -12,6 +12,8 @@ func _check(ok: bool, message: String) -> void:
 func _initialize() -> void:
 	MB.init_materials()
 	_pacing()
+	for hz in [30, 60, 120]:
+		_tour(hz)
 	for kind: String in Chars.ANIMALS:
 		var reference := _gait(kind, 60)
 		for hz in [30, 90, 120]:
@@ -42,6 +44,27 @@ func _pacing() -> void:
 		main._scale_step(1.0 / 60.0, 60.0)
 	_check(main._auto_scale == 0, "Stable delivery should restore native scale")
 	main.free()
+
+func _tour(hz: int) -> void:
+	var walk := Walk.new()
+	walk.rig = CamRig.new()
+	walk.rig.target = Vector3(6, 0, 8)
+	walk.zoom_to = Moments.TOUR_ZOOM
+	walk.rig.zoom = walk.zoom_to
+	walk._glide = true
+	var dest := Vector3(26, 0, 8)
+	var widest := walk.rig.zoom
+	for i in 5 * hz:
+		var last := walk.rig.target.x
+		walk._tour_move(dest, 1.0 / hz)
+		widest = maxf(widest, walk.rig.zoom)
+		_check(walk.rig.target.x >= last and walk.rig.target.x <= dest.x, "Tour overshot a villager")
+		if not walk._glide:
+			_check(absf(float(i + 1) / hz - 3.55) <= 1.01 / hz, "Tour timing depends on refresh rate")
+			break
+	_check(widest > 10.0 and walk.rig.target.is_equal_approx(dest) and walk.rig.zoom == walk.zoom_to and not walk._glide, "Tour should pull out then settle")
+	walk.rig.free()
+	walk.free()
 
 func _gait(kind: String, hz: int) -> float:
 	var n := Chars.make_animal(kind)

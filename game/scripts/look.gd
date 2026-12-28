@@ -2,7 +2,7 @@ class_name Look
 extends Node
 ## What the ground knows about the village: two small maps, painted from the building list and read by the shaders.
 ##   path_map  R how much a point belongs to a road, G level of that road / 3, B 1 on built tiles
-##   land_map  R wear: packed earth round buildings and where villagers really walk, G lamplight at night
+##   land_map  R wear, G lamplight at night, BA heights of the trees and roofs seen in the water
 ## Roads are drawn by the ground shader from path_map as one continuous ribbon, so the square road tiles that
 ## Models builds (still used by the build menu and the placing ghost) are hidden once the road lies on the ground.
 ## Reads game.blds / game.agents only; owned by Terrain. Nothing here needs a call from the game.
@@ -28,15 +28,24 @@ var _t := 0.0
 var _walk_t := 0.0
 var _wear := PackedFloat32Array()
 var _lamp := PackedFloat32Array()
+var _canopy := PackedFloat32Array()
+const HEIGHT_RANGE := 5.0  # tiles, also in water.gdshader
 
 func _init() -> void:
 	_heat.resize(N * N)
 	_wear.resize(N * N)
 	_lamp.resize(N * N)
+	_canopy.resize(N * N)
 	var im := Image.create(N * PX, N * PX, false, Image.FORMAT_RGBA8)
 	im.fill(Color(0, 0, 0, 1))
 	path_tex = ImageTexture.create_from_image(im)
+	im.fill(Color(0, 0, 0, 0))
 	land_tex = ImageTexture.create_from_image(im)
+
+func set_canopy(key: int, height: float) -> void:
+	if key >= 0 and key < N * N and not is_equal_approx(_canopy[key], height):
+		_canopy[key] = height
+		_dirty = true
 
 ## Hands the maps to a material.
 func bind(m: ShaderMaterial) -> void:
@@ -91,11 +100,19 @@ func _paint(g: Game) -> void:
 	path.fill(Color(0, 0, 0, 1))
 	var lv := PackedByteArray()
 	lv.resize(N * N)
+	var roof := PackedFloat32Array()
+	roof.resize(N * N)
+	if g.terrain:
+		for tile: Vector2i in g.terrain.bridge:
+			roof[tile.y * N + tile.x] = 0.47
 	for b in g.blds:
 		if b.id == "jalan":
 			lv[b.j * N + b.i] = clampi(b.lvl, 1, 3)
 			continue
 		var decor := ModelsDecor.CATALOGUE.has(b.id)
+		var height := 0.0
+		if is_instance_valid(b.mesh) and b.mesh.mesh:
+			height = b.mesh.mesh.get_aabb().end.y
 		var wear: float = WEAR.get(b.id, 0.35 if decor else 0.85)
 		var lamp: float = LAMP.get(b.id, minf(1.0, float(ModelsDecor.CATALOGUE[b.id].get("glow", 0.0)) * 0.6) if decor else 0.5)
 		for j in range(maxi(b.j - 2, 0), mini(b.j + b.d() + 2, N)):
@@ -106,6 +123,7 @@ func _paint(g: Game) -> void:
 				var r := maxi(dx, dy)
 				if r == 0:
 					_wear[k] = maxf(_wear[k], wear)
+					roof[k] = maxf(roof[k], height)
 				elif r == 1 and wear > 0.6:
 					_wear[k] = maxf(_wear[k], 0.36 if dx == 0 or dy == 0 else 0.16)
 				_lamp[k] += lamp * ([1.0, 0.42, 0.1][r] as float) * (0.7 if dx > 0 and dy > 0 else 1.0)
@@ -122,7 +140,7 @@ func _paint(g: Game) -> void:
 	for j in N:
 		for i in N:
 			var k := j * N + i
-			land.set_pixel(i, j, Color(_wear[k], minf(_lamp[k], 1.0), 0, 1))
+			land.set_pixel(i, j, Color(_wear[k], minf(_lamp[k], 1.0), _canopy[k] / HEIGHT_RANGE, roof[k] / HEIGHT_RANGE))
 			# the level spreads one tile out, so that it is steady right across the ragged edge
 			var l := lv[k]
 			if l == 0:
