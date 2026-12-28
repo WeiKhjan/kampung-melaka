@@ -6739,10 +6739,12 @@ static func check_rites(m: Node) -> void:
 			f.run(a, "rite_" + c)
 			for k in 12:
 				await m.get_tree().process_frame
+			var laid := ev.burial
 			for k in 400:   # the laying to rest comes first (Burial): nothing is scattered before the grave is closed
 				if ev.burial == null or ev.burial.over():
 					break
 				a.tick_cb.call(a, 0.2)
+			ok.call("%s: laid to rest first, %s: %s" % [c, "the ashes given to the water" if laid != null and laid.water else "in the earth", str(laid.seen) if laid != null else "not at all"], laid != null and laid.over() and f.strew.count() == 0 and laid.seen == (["ground", "lower", "set", "done"] if laid.water else Burial.STEPS))
 			for k in 4:
 				await m.get_tree().process_frame
 			for k in 30:
