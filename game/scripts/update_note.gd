@@ -15,7 +15,7 @@ const T := {
 	"testing": ["正在检查下载的文件……", "Checking the download…", "Memeriksa muat turun…"],
 	"starting": ["正在打开新版本……", "Opening the new version…", "Membuka versi baharu…"],
 	"ready": ["新版本下载好了", "Ready to install", "Sedia untuk dipasang"],
-	"ready_exe": ["游戏会先保存，再重新打开。", "The game saves, closes and opens again.", "Permainan disimpan, ditutup, lalu dibuka semula."],
+	"ready_exe": ["游戏会先保存，再重新打开。旧的程序会在旁边留一阵子，名字里有「(old)」。", "The game saves, closes and opens again. The old program stays beside it for a while, with “(old)” in its name.", "Permainan disimpan, ditutup, lalu dibuka semula. Program lama kekal di sebelahnya buat sementara, dengan “(old)” pada namanya."],
 	"ready_apk": ["安卓会打开安装画面，点「安装」就行。第一次会先问是否允许本游戏安装应用。", "Android's Install screen opens: tap Install. The first time, Android asks you to allow installs from this game.", "Skrin pemasangan Android akan dibuka: tekan Pasang. Kali pertama, Android minta kebenaran untuk permainan ini."],
 	"restart": ["现在重开", "Restart now", "Buka semula"],
 	"install": ["安装", "Install", "Pasang"],
@@ -42,6 +42,10 @@ const T := {
 	"f_start": ["新版本打不开，已经换回原来的。", "The new version would not start, so the old one was put back.", "Versi baharu tidak dapat dibuka, jadi versi lama dikembalikan."],
 	"f_save": ["甘榜没能保存，所以没有更新。", "The kampung could not be saved, so nothing was replaced.", "Kampung tidak dapat disimpan, jadi tiada apa yang diganti."],
 	"f_install": ["安装画面打不开。", "The Install screen could not be opened.", "Skrin pemasangan tidak dapat dibuka."],
+	"f_window": ["游戏还开着另一个窗口。先把那个关掉，再试一次。", "The game is open in another window too. Close that one first, then try again.", "Permainan ini turut dibuka di tetingkap lain. Tutup yang itu dahulu, kemudian cuba lagi."],
+	"f_stuck": ["新版本打不开，旧的也没能换回原来的名字。旧的现在叫「%s」，在同一个文件夹里：请关掉游戏，以后打开那一个。你的甘榜没事。",
+		"The new version would not start, and the old one could not get its name back. It is now called “%s”, in the same folder: close the game and open that one from now on. Your kampung is safe.",
+		"Versi baharu tidak dapat dibuka, dan versi lama tidak dapat kembali kepada nama asalnya. Kini namanya “%s”, dalam folder yang sama: tutup permainan dan buka yang itu selepas ini. Kampung anda selamat."],
 	"safe": ["这个版本和你的甘榜都没变。", "This version and your kampung are unchanged.", "Versi ini dan kampung anda tidak berubah."],
 	"again": ["再试", "Try again", "Cuba lagi"],
 	"version": ["版本", "Version", "Versi"],
@@ -139,7 +143,7 @@ func _draw(into: Container) -> void:
 		return
 	var v := ui.vbox(6)
 	into.add_child(v)
-	if not up.state in ["", "checking", "same"]:
+	if up.state != "":
 		_fill(v, into == _title)
 
 ## One state as a heading, a line or two, and its buttons. flat: on a wide screen the buttons stand beside the heading,
@@ -151,6 +155,10 @@ func _fill(v: Container, flat := false) -> void:
 	var body := ""
 	var acts: Array = []   # [picture, word, colour, what it does]
 	match s:
+		"checking":
+			acts = [["", "cancel", 1, up.cancel]]
+		"same":
+			acts = [["check", "ok", 2, up.put_by]]
 		"new":
 			body = t("other_text") if other else t("new_text", [up.number, mb(up.size)])
 			acts = [["down", "browser" if other or Updater.way() == "page" else "update", 2, up.update], ["", "later", 1, up.later]]
@@ -170,6 +178,9 @@ func _fill(v: Container, flat := false) -> void:
 		"failed":
 			body = t("f_" + up.why) + ("\n" + t("safe") if up.number > Updater.mine() else "")
 			acts = [["reset", "again", 2, up.retry], ["down", "browser", 1, up.browse], ["", "later", 1, up.later]]
+			if up.why == "stuck":
+				body = t("f_stuck", [Updater.stuck])
+				acts = [["check", "ok", 2, up.put_by]]
 	var seen := ui.root.get_viewport_rect().size
 	var more := 3 if seen.y > seen.x else 0   # (upright the same letters come out smaller on a phone)
 	var h := ui.hbox(UI.GAP)
@@ -209,6 +220,10 @@ func _progress() -> void:
 			e[0].value = up.got
 			e[1].text = t("mb", [mb(up.got), mb(up.size)])
 
+## The plain title is up: not the list of kampungs, the choice of a place or of a challenge, and no card over it.
+func at_the_title() -> bool:
+	return ui.title != null and is_instance_valid(_title) and _title.get_parent() == ui.title and calm()
+
 ## Nothing is going on that the note could be in the way of.
 func calm() -> bool:
 	var m := ui.main
@@ -225,7 +240,7 @@ func _card_up() -> bool:
 func tick(real: float) -> void:
 	if _box == null:
 		return
-	var on := up.show_note and not up.state in ["", "checking", "same"] and calm()
+	var on := up.show_note and up.state != "" and calm()
 	if is_instance_valid(_title):
 		_title.visible = on and ui.title != null
 		if _title.visible and is_instance_valid(_column):
@@ -241,6 +256,6 @@ func tick(real: float) -> void:
 		_box.reset_size()
 		_box.position = Vector2((ui._vp.x - w) * 0.5, ui.bar.position.y - _box.size.y - 10.0)
 		_shown += real
-		if _shown > PATIENCE and up.state == "new":   # not now, then: the settings still have it
+		if _shown > PATIENCE and up.state in ["new", "same"]:   # not now, then: the settings still have it
 			up.show_note = false
 	_progress()

@@ -18,8 +18,8 @@ extends Node
 ##    hosts. Nothing in version.json is ever used as a name, an address or a path: it only gives sizes and sums.
 ##  - A download is used only when its size and its SHA-256 are right; anything else is deleted.
 ##  - The kampung is saved first, in the game's own way. If that fails nothing is replaced. Saves stay in user://.
-##  - The old program is put back when any step fails, and is deleted only by a new one that runs. No script is
-##    run and no administrator rights are asked for: where that would be needed, the browser is opened instead.
+##  - The old program is put back when any step fails. It stays beside the new one, under a name that opens, until the
+##    new one has been opened twice. No script is run and no administrator rights are asked for: where that would be needed, the browser is opened instead.
 ##  - Whatever goes wrong by itself is silent; only what the player asked for gets an answer.
 
 signal changed   ## the state is another one (progress has no signal: see got and size)
@@ -27,6 +27,8 @@ signal changed   ## the state is another one (progress has no signal: see got an
 ## Left out of a build for an app store, which brings its own updates: the feature tag "store" (the "Google Play"
 ## preset has it). false here leaves it out everywhere.
 const ON := true
+## Never rename or delete this account or repository: installed copies trust whatever lies at this address, and somebody
+## else could take the name over.
 const BASE := "https://github.com/WeiKhjan/kampung-melaka/releases/download/latest/"
 const LIST := "version.json"
 const FILES := {"exe": "KampungMalaysia-Windows.zip", "apk": "KampungMalaysia-Android.apk", "page": "KampungMalaysia-Mac.zip"}
@@ -45,7 +47,7 @@ const MOST := 600000000         # no build is anywhere near as large as this
 var state := ""
 ## What failed: "offline", "changing" (the downloads are just being replaced), "bad" (the download was damaged),
 ## "room" (disk full), "folder" (the program's folder cannot be written to), "start" (the new one did not start),
-## "save", "install".
+## "save", "install", "window" (the game is open in a second window), "stuck" (see `stuck`).
 var why := ""
 var by_hand := false      ## the player asked: answers are shown, also "nothing new"
 var show_note := false    ## the note may come up by itself (UpdateNote still waits for a calm moment)
@@ -68,7 +70,7 @@ var _looked := 0          # when we last asked, msec
 var _thread: Thread
 var _stop := false        # tells the thread to leave off
 var _tidy := 8000         # msec until what an update left behind is cleared away
-var _write_failed := false
+var _onward := false      # "Try again" was pressed: what is found is fetched at once
 
 static var it: Updater
 
@@ -151,10 +153,12 @@ func _look() -> void:
 	if state == "":
 		check(false)
 
-func check(asked := true) -> void:
-	if way() == "" or state in ["checking", "getting", "testing"]:
+func check(asked := true, onward := false) -> void:
+	if way() == "" or stuck != "" or state in ["checking", "getting", "testing", "starting"]:
 		return
 	by_hand = asked
+	_onward = onward
+	show_note = onward   # (who asked in the settings is told there; who asked in the note, in the note)
 	_looked = Time.get_ticks_msec()
 	_turn("checking")
 	_ask(base() + LIST, "", 65536, func(result: int, status: int, body: PackedByteArray) -> void:
@@ -171,8 +175,11 @@ func check(asked := true) -> void:
 		if number <= mine():
 			_turn("same")
 			return
-		show_note = not by_hand and not quiet()   # (who asked in the settings is told there)
-		_turn("new"))
+		if not by_hand and not quiet() and not (is_old() and number <= int(_recall("old", "to", 0))):   # (the one the player has just gone back from)
+			show_note = true
+		_turn("new")
+		if _onward and not other_key():   # (another key: the note says so first)
+			update())
 
 ## What the list says of the file for a system: {number, size, sha256, ...}; empty unless all of it makes sense.
 static func read_list(text: String, how: String) -> Dictionary:
@@ -220,10 +227,7 @@ func later() -> void:
 	if number <= mine():   # (nothing newer was found: there is nothing to be quiet about)
 		put_by()
 		return
-	var cf := ConfigFile.new()
-	cf.set_value("later", "number", number)
-	cf.set_value("later", "until", Time.get_unix_time_from_system() + QUIET_DAYS * 86400.0)
-	cf.save(MEMORY)
+	_remember("later", {"number": number, "until": Time.get_unix_time_from_system() + QUIET_DAYS * 86400.0})
 	put_by()
 
 ## The note goes away; a finished download stays and is used the next time.
@@ -237,9 +241,9 @@ func put_by() -> void:
 func _file() -> String:
 	return "%s/%d-%s" % [DIR, number, FILES[way()]]
 
-## After something went wrong: ask afresh, the list may be another one by now.
+## After something went wrong: ask afresh, the list may be another one by now, and go straight on with what it says.
 func retry() -> void:
-	check(true)
+	check(true, true)
 
 ## The player wants it.
 func update() -> void:
@@ -249,7 +253,10 @@ func update() -> void:
 	if way() == "page" or other_key():
 		browse()
 		return
-	if way() == "exe" and not can_replace(program(), _info["exe_size"]):
+	if way() == "exe" and other_window():
+		_fail("window")
+		return
+	if way() == "exe" and not can_replace(target(), _info["exe_size"]):
 		browse()
 		return
 	DirAccess.make_dir_recursive_absolute(DIR)
@@ -285,7 +292,9 @@ func update() -> void:
 			_fail("offline"))
 
 func cancel() -> void:
-	if state == "getting":
+	if state == "checking":
+		_drop()
+	elif state == "getting":
 		_drop()
 		DirAccess.remove_absolute(_file() + ".part")
 	elif state == "testing":
@@ -383,7 +392,14 @@ func _process(_dt: float) -> void:
 		var r: String = _thread.wait_to_finish()
 		_thread = null
 		_tested(r)
-	if _tidy > 0:
+	if way() == "exe":
+		_beat -= step
+		if _beat <= 0:
+			_beat = BEAT
+			_sign()
+		if not _counted:
+			_count()
+	if _tidy > 0 and (_counted or way() != "exe"):
 		_tidy -= step
 		if _tidy <= 0:
 			tidy()
@@ -392,6 +408,7 @@ func _process(_dt: float) -> void:
 		_look()
 
 func _exit_tree() -> void:
+	DirAccess.remove_absolute("%s/%d" % [OPEN, OS.get_process_id()])
 	_stop = true
 	if _thread != null:
 		_thread.wait_to_finish()
@@ -411,7 +428,7 @@ func _test() -> void:
 	_thread = Thread.new()
 	var file := _file()
 	var info := _info.duplicate()
-	var to := program() + ".new" if way() == "exe" else ""
+	var to := target() + ".new" if way() == "exe" else ""
 	_thread.start(func() -> String:
 		if not _right(file, info["size"], info["sha256"]):
 			return "bad"
@@ -434,7 +451,7 @@ func _tested(r: String) -> void:
 		_fail(r)
 		return
 	_turn("ready")
-	if main.get("playing") != true:   # at the title nothing is interrupted: straight on
+	if main.get("playing") != true and main.ui.news.at_the_title():   # nothing is interrupted there: straight on
 		install()
 
 func _right(path: String, bytes: int, sum: String) -> bool:
@@ -557,12 +574,10 @@ static func program() -> String:
 ## Can the program be replaced where it is? It must be a file of its own in a folder that can be written to, with room
 ## for a second one; not one that was opened from inside a zip (Windows runs that from the folder for temporary files).
 static func can_replace(exe: String, bytes: int) -> bool:
-	if exe == "" or not FileAccess.file_exists(exe) or FileAccess.get_read_only_attribute(exe):
+	if exe == "" or not FileAccess.file_exists(program()) or (FileAccess.file_exists(exe) and FileAccess.get_read_only_attribute(exe)):
 		return false
 	var low := exe.replace("\\", "/").to_lower()
 	if test_arg("update-program") == "" and (low.contains("/appdata/local/temp/") or low.begins_with(OS.get_temp_dir().replace("\\", "/").trim_suffix("/").to_lower() + "/")):
-		return false
-	if FileAccess.file_exists(exe + ".old") and DirAccess.remove_absolute(exe + ".old") != OK:   # (a second window with the old program is still open)
 		return false
 	var f := FileAccess.open(exe + ".new", FileAccess.WRITE)
 	if f == null:
@@ -576,6 +591,9 @@ static func can_replace(exe: String, bytes: int) -> bool:
 ## Ready and wanted: Windows changes the programs over and starts again, Android gets its Install screen.
 func install() -> void:
 	if not state in ["ready", "asked"]:
+		return
+	if way() == "exe" and other_window():
+		_fail("window")
 		return
 	if not _saved():
 		_fail("save")
@@ -592,9 +610,10 @@ func install() -> void:
 	_turn("starting")
 	for k in 3:   # (so that the note says so: the window then stands still for a second or two)
 		await get_tree().process_frame
-	var r := change_over(program())
+	var r := change_over(number)
 	if r != "":
-		DirAccess.remove_absolute(program() + ".new")
+		DirAccess.remove_absolute(target() + ".new")
+		DirAccess.remove_absolute(target() + ".next")
 		_fail(r)
 		return
 	closing = true
@@ -638,17 +657,32 @@ func _saved() -> bool:
 
 ## Windows lets a running program be renamed, though not written over. So: the old one steps aside, the new one takes
 ## its name and is started. All in one go, because from the first step on the game's own files are no longer where the
-## engine looks for them. "" when the new one runs; otherwise everything is as it was.
-static func change_over(exe: String) -> String:
+## engine looks for them. "" when the new one runs; otherwise everything is as it was, but for "stuck": then `stuck`
+## says which file is the old program now.
+static func change_over(build := 0) -> String:
+	var exe := target()
+	var next := exe + ".next"
 	if not FileAccess.file_exists(exe + ".new"):
 		return "folder"
+	DirAccess.remove_absolute(next)
+	if not _rename(exe + ".new", next):   # nobody holds the new one (a virus guard may): tried before the old one is touched
+		return "folder"
 	if OS.get_name() != "Windows":   # (the checks run on Linux, where a program must be marked as one)
-		FileAccess.set_unix_permissions(exe + ".new", 0x1ed)
-	if not _rename(exe, exe + ".old"):
+		FileAccess.set_unix_permissions(next, 0x1ed)
+	var had := FileAccess.file_exists(exe)
+	var aside := exe + ".was"
+	if is_old():
+		_remember("old", {"to": build})
+	else:
+		aside = exe.get_base_dir().path_join(_old_name())
+		if not _remember("old", {"name": aside.get_file(), "of": exe.get_file(), "to": build}):
+			return "folder"
+	if FileAccess.file_exists(aside) and DirAccess.remove_absolute(aside) != OK:   # (one old copy is enough; this one is still open)
+		return "window"
+	if had and not _rename(exe, aside):
 		return "folder"
-	if not _rename(exe + ".new", exe):
-		_rename(exe + ".old", exe)
-		return "folder"
+	if not _rename(next, exe):
+		return _back(aside, exe, had, "folder")
 	var args := PackedStringArray()
 	if test_arg("update-pass") != "":
 		args = PackedStringArray(test_arg("update-pass").split(" "))
@@ -659,11 +693,25 @@ static func change_over(exe: String) -> String:
 			break
 		OS.delay_msec(100)
 		runs = OS.is_process_running(pid)
-	if runs:
-		return ""
-	_rename(exe, exe + ".new")
-	_rename(exe + ".old", exe)
-	return "start"
+	if not runs:
+		return _back(aside, exe, had, "start")
+	if is_old():
+		DirAccess.remove_absolute(aside)
+	return ""
+
+## Puts the program that stepped aside back under its name, and says what went wrong: `what`, or "stuck" when even that
+## could not be done in a quarter of a minute (a virus guard may look at a file for a while).
+static func _back(aside: String, exe: String, had: bool, what: String) -> String:
+	for k in 150:
+		if FileAccess.file_exists(exe) and DirAccess.remove_absolute(exe) != OK:
+			DirAccess.rename_absolute(exe, exe + ".next")
+		if not had and not FileAccess.file_exists(exe):
+			return what
+		if had and not FileAccess.file_exists(exe) and DirAccess.rename_absolute(aside, exe) == OK:
+			return what
+		OS.delay_msec(100)
+	stuck = program().get_file() if is_old() else aside.get_file()
+	return "stuck"
 
 ## (Something may just be reading the file, a virus guard for one, or the game itself: try for two seconds.)
 static func _rename(from: String, to: String) -> bool:
@@ -673,18 +721,110 @@ static func _rename(from: String, to: String) -> bool:
 		OS.delay_msec(100)
 	return false
 
-## What an update leaves behind: the old program, and downloads of builds that are not newer than this one. Done some
-## seconds after the start, by a game that evidently runs.
+## What an update leaves behind: downloads of builds that are not newer than this one, and the old program once this
+## one has been opened twice. Never while another window of the game may be using them: then it is tried again later.
 func tidy() -> void:
-	if way() == "":
+	if way() == "" or stuck != "":
 		return
-	if way() == "exe" and state != "testing" and state != "ready":
-		for end: String in [".old", ".new"]:
-			if FileAccess.file_exists(program() + end):
-				DirAccess.remove_absolute(program() + end)
+	if way() == "exe" and other_window():
+		_tidy = 30000
+		return
+	if way() == "exe" and not state in ["testing", "ready", "starting"]:
+		var exe := target()
+		if FileAccess.file_exists(exe + ".was") and not FileAccess.file_exists(exe):   # (stopped half way)
+			DirAccess.rename_absolute(exe + ".was", exe)
+		for end: String in [".was", ".new", ".next"]:
+			if FileAccess.file_exists(exe + end):
+				DirAccess.remove_absolute(exe + end)
+		var old := exe.get_base_dir().path_join(str(_recall("old", "name", "")))
+		if not is_old() and str(_recall("old", "of", "")) == exe.get_file() and _starts() >= 2 and FileAccess.file_exists(old):
+			DirAccess.remove_absolute(old)
 	var dir := DirAccess.open(DIR)
 	if dir == null or state in ["getting", "testing"]:
 		return
 	for f in dir.get_files():
 		if f.ends_with(".part") or int(f.get_slice("-", 0)) <= mine():
 			dir.remove(f)
+
+# ---------- the old program ----------
+
+## The old program stays in the folder under a name that opens with a double click, "Kampung Malaysia (old).exe", until
+## the new one has been opened a second time and has shown its title: a new one that dies after some seconds, or is
+## taken away by a virus guard, or was not yet on the disk when the power went, must not leave the player without a
+## game. update.cfg remembers which file that is ([old] name, of, to), so that a file of the player's own is never
+## taken for it; and how often this build has been opened ([started] number, times).
+
+static var stuck := ""      ## the old program could not get its name back: the file it is now
+
+static func _recall(section: String, key: String, def: Variant) -> Variant:
+	var cf := ConfigFile.new()
+	return cf.get_value(section, key, def) if cf.load(MEMORY) == OK else def
+
+static func _remember(section: String, what: Dictionary) -> bool:
+	var cf := ConfigFile.new()
+	cf.load(MEMORY)
+	for k: String in what:
+		cf.set_value(section, k, what[k])
+	return cf.save(MEMORY) == OK
+
+## Is this the old program, opened again by the player?
+static func is_old() -> bool:
+	var n := str(_recall("old", "name", ""))
+	return n != "" and n.to_lower() == program().get_file().to_lower() and _recall("old", "of", n) != n
+
+## The program that is replaced: this one, or, when this is the old one, the one that came after it.
+static func target() -> String:
+	return program().get_base_dir().path_join(str(_recall("old", "of", ""))) if is_old() else program()
+
+## "Kampung Malaysia (old).exe". A file of that name that is not ours stays: then "(old 2)" and so on.
+static func _old_name() -> String:
+	var me := program().get_file()
+	var ours := str(_recall("old", "name", "")) if str(_recall("old", "of", "")) == me else ""
+	var end := "" if me.get_extension() == "" else "." + me.get_extension()
+	for k in range(1, 100):
+		var n := "%s (old%s)%s" % [me.trim_suffix(end), "" if k == 1 else " %d" % k, end]
+		if n == ours or not FileAccess.file_exists(program().get_base_dir().path_join(n)):
+			return n
+	return me + ".old"
+
+## How often this build has been opened and has come as far as the title.
+static func _starts() -> int:
+	return int(_recall("started", "times", 0)) if int(_recall("started", "number", 0)) == mine() else 0
+
+var _counted := false
+func _count() -> void:
+	var ui = main.get("ui") if is_instance_valid(main) else null
+	if ui == null or not is_instance_valid(ui) or (ui.title == null and main.get("playing") != true):
+		return
+	_counted = true
+	_remember("started", {"number": mine(), "times": _starts() + 1})
+
+# ---------- a second window ----------
+
+## Every open window of the Windows game leaves a sign of life here, a file with its process number, the folder of its
+## program and the time. The engine goes on reading from the program's file for as long as the game runs, so a program
+## that another window uses must not be exchanged or deleted.
+const OPEN := "user://open"
+const BEAT := 4000           # msec between two signs
+const SILENT := 20.0         # seconds after which a window is taken for closed (or crashed)
+
+var _beat := 0
+
+func _sign() -> void:
+	DirAccess.make_dir_recursive_absolute(OPEN)
+	var f := FileAccess.open("%s/%d" % [OPEN, OS.get_process_id()], FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"folder": program().get_base_dir().to_lower(), "time": Time.get_unix_time_from_system()}))
+
+static func other_window() -> bool:
+	for f in DirAccess.get_files_at(OPEN):
+		if f == str(OS.get_process_id()):
+			continue
+		var j := JSON.new()
+		var good := j.parse(FileAccess.get_file_as_string(OPEN + "/" + f)) == OK and j.data is Dictionary
+		if good and absf(Time.get_unix_time_from_system() - float(j.data.get("time", 0.0))) < SILENT:
+			if str(j.data.get("folder", "")) == program().get_base_dir().to_lower():
+				return true
+		elif Time.get_unix_time_from_system() - FileAccess.get_modified_time(OPEN + "/" + f) > SILENT:
+			DirAccess.remove_absolute(OPEN + "/" + f)
+	return false

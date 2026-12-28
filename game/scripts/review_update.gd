@@ -147,6 +147,7 @@ static func pose(main: Node, state: String, how: String, where: String) -> void:
 	var ok := state in ["", "checking", "same", "new", "getting", "testing", "ready", "starting", "asked", "web"]
 	main.updater.why = "" if ok else state
 	main.updater.state = "new" if state == "other" else (state if ok else "failed")
+	Updater.stuck = "Kampung Malaysia (old).exe" if state == "stuck" else ""
 	main.updater.set_process(false)
 	Prefs.seen_intro = true
 	main.ui.rebuild()
@@ -160,7 +161,8 @@ static func check(main: Node) -> void:
 	m = main
 	bad.clear()
 	up = m.updater
-	up._tidy = 0   # (what it does some seconds after the start is tried by itself below)
+	up._tidy = 0
+	up._counted = true   # (what it does some seconds after the start is tried by itself below)
 	srv = Server.new()
 	# ---- a copy without a number, as every local run is ----
 	_ok(Updater.mine() == 0 or not OS.has_feature("editor"), "this run has a number: %d" % Updater.mine())
@@ -201,7 +203,10 @@ static func check(main: Node) -> void:
 	await _asking()
 	await _note()
 	await _fetching(exe)
+	await _windows(exe)
+	await _titles(exe)
 	await _replacing(exe)
+	await _old_one(exe)
 	await _android()
 	await _mac()
 	Updater.test = {}
@@ -348,7 +353,8 @@ static func _fetching(exe: String) -> void:
 	pad.resize(2000000)   # large enough for several pieces: a part that packs well and a part that does not pack at all
 	pad += Crypto.new().generate_random_bytes(1000000)
 	fresh += pad
-	FileAccess.open(exe, FileAccess.WRITE).store_buffer(old)
+	_write(exe, old)
+	FileAccess.set_unix_permissions(exe, 0x1ed)
 	var body := _zip(Updater.PROGRAM, fresh)
 	var more := {"exe_size": fresh.size(), "exe_sha256": _sha(fresh)}
 	var list := _list(103, zip, body, more)
@@ -379,14 +385,28 @@ static func _fetching(exe: String) -> void:
 		_ok(_left().is_empty() and not FileAccess.file_exists(exe + ".new"), "left lying after %s: %s" % [k, _left()])
 		_ok(FileAccess.get_file_as_bytes(exe) == old, "the program was touched: " + k)
 	print("UPDATE %d bad downloads refused and deleted" % cases.size())
-	# trying again after that, and stopping half way
-	srv.files = {"version.json": list, zip: {"body": body, "slow": 20000}}
+	# "Try again" is answered in the note: no internet, nothing newer (any more), and else it goes straight on
+	Updater.test["update-url"] = "http://127.0.0.1:9/"
 	_press("again")
+	_ok(await _until(["failed", "", "new", "same"]) and up.why == "offline" and _note_up() and UpdateNote.t("f_offline") in _text(m.ui.news._box), "again, without internet")
+	Updater.test["update-url"] = srv.url()
+	srv.files = {"version.json": _list(100, zip, body, more)}
+	_press("again")
+	_ok(await _until(["failed", "", "new", "same"]) and up.state == "same" and _note_up() and UpdateNote.t("same") in _text(m.ui.news._box), "again, and there is nothing newer")
+	_press("ok")
+	_ok(up.state == "" and not _note_up(), "OK under that")
+	srv.files = {"version.json": list, zip: {"status": 404}}
+	up.check(false)
 	await _until(["new"])
-	up.show_note = true
 	_note_up()
 	_press("update")
-	await _until(["getting"])
+	await _until(["failed"])
+	srv.files = {"version.json": list, zip: {"body": body, "slow": 20000}}
+	_note_up()
+	_press("again")
+	_ok(await _until(["getting"], 5.0) and _note_up(), "Try again goes straight on, and is seen to")
+	print("UPDATE Try again: answered in the note, and straight on")
+	# stopping half way
 	for k in 20000:
 		if up.got > 100000:
 			break
@@ -451,10 +471,10 @@ static func _replacing(exe: String) -> void:
 	# the new program does not start: the old one is put back
 	up.state = "ready"
 	up.changed.emit()
-	FileAccess.open(exe + ".new", FileAccess.WRITE).store_buffer("not a program".to_utf8_buffer())
+	_write(exe + ".new", "not a program".to_utf8_buffer())
 	_note_up()
 	_press("restart")
-	_ok(await _until(["failed"]) and up.why == "start" and FileAccess.get_file_as_bytes(exe) == old and not FileAccess.file_exists(exe + ".new") and not FileAccess.file_exists(exe + ".old"), "a program that does not start")
+	_ok(await _until(["failed"]) and up.why == "start" and FileAccess.get_file_as_bytes(exe) == old and not FileAccess.file_exists(exe + ".new") and not FileAccess.file_exists(_old_of(exe)), "a program that does not start")
 	_ok(not up.closing and not Game.SAVE_OFF, "the game goes on after that")
 	# the new one has gone missing (a virus guard)
 	up.state = "ready"
@@ -465,7 +485,7 @@ static func _replacing(exe: String) -> void:
 	# and as it should be
 	up.state = "ready"
 	up.changed.emit()
-	FileAccess.open(exe + ".new", FileAccess.WRITE).store_buffer(fresh)
+	_write(exe + ".new", fresh)
 	SaveFile.clear()
 	_note_up()
 	_press("restart")
@@ -473,19 +493,222 @@ static func _replacing(exe: String) -> void:
 		if up.closing or up.state == "failed":
 			break
 		await _frame()
-	_ok(up.closing and FileAccess.get_file_as_bytes(exe) == fresh and FileAccess.get_file_as_bytes(exe + ".old") == old, "the programs changed over")
+	_ok(up.closing and FileAccess.get_file_as_bytes(exe) == fresh and FileAccess.get_file_as_bytes(_old_of(exe)) == old, "the programs changed over")
 	_ok(not SaveFile.newest().is_empty() and Game.SAVE_OFF, "the kampung was saved first, and is left alone after")
-	OS.execute("pkill", ["-f", exe])
-	# the new one starts: it clears up behind the old one
+	_stop(exe)
+	# the new one is opened: it clears up, but the old one stays until it has been opened a second time
 	up.closing = false
 	_fresh()
 	Updater.test["update-mine"] = "103"
+	up._counted = false
+	await _frame()
+	await _frame()
 	up.tidy()
-	_ok(not FileAccess.file_exists(exe + ".old") and FileAccess.file_exists(exe) and _left().is_empty(), "what is left after the update: %s" % [_left()])
+	_ok(up._counted and Updater._starts() == 1 and FileAccess.get_file_as_bytes(_old_of(exe)) == old and FileAccess.file_exists(exe) and _left().is_empty(), "after the first start the old program stays: %s" % [_left()])
+	_ok(_opens(_old_of(exe)), "the old program does not open")
+	up._counted = false
+	await _frame()
+	await _frame()
+	up.tidy()
+	_ok(not FileAccess.file_exists(_old_of(exe)) and FileAccess.file_exists(exe), "the old program after the second start")
 	Updater.test["update-mine"] = "100"
 	SaveFile.clear()
 	Game.SAVE_OFF = off
-	print("UPDATE the program replaced and started; put back when the new one fails")
+	print("UPDATE the program replaced and started; put back when the new one fails; the old one kept until the second start")
+
+static func _old_of(exe: String) -> String:
+	return exe.get_basename() + " (old).exe"
+
+## Written and closed (an open file without a name of its own is closed some time later, with its last bytes).
+static func _write(path: String, what: PackedByteArray) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_buffer(what)
+	f.close()
+
+static func _stop(exe: String) -> void:
+	OS.execute("pkill", ["-f", exe.replace("(", "[(]").replace(")", "[)]")])
+
+static func _opens(exe: String) -> bool:
+	var pid := OS.create_process(exe, PackedStringArray(PASS.split(" ")))
+	OS.delay_msec(300)
+	var runs := pid > 0 and OS.is_process_running(pid)
+	_stop(exe)
+	return runs
+
+## A second window of the same game: nothing is exchanged or cleared away under its feet.
+static func _windows(exe: String) -> void:
+	var theirs := Updater.OPEN + "/1"
+	DirAccess.make_dir_recursive_absolute(Updater.OPEN)
+	var say := func(folder: String, ago: float) -> void:
+		_write(theirs, JSON.stringify({"folder": folder, "time": Time.get_unix_time_from_system() - ago}).to_utf8_buffer())
+	var here := exe.get_base_dir().to_lower()
+	var old := FileAccess.get_file_as_bytes(exe)
+	say.call(here, 3.0)
+	_note_up()
+	_press("restart")
+	for k in 200:
+		if up.closing or up.state == "failed":
+			break
+		await _frame()
+	_ok(up.state == "failed" and up.why == "window" and not up.closing and FileAccess.get_file_as_bytes(exe) == old and _note_up() and UpdateNote.t("f_window") in _text(m.ui.news._box), "changed over while a second window is open")
+	_write(exe + ".next", PackedByteArray([1]))
+	up.tidy()
+	_ok(FileAccess.file_exists(exe + ".next") and up._tidy > 0, "cleared away while a second window is open")
+	up._tidy = 0
+	say.call("/another/folder", 3.0)
+	_ok(not Updater.other_window(), "a window of a game in another folder")
+	say.call(here, 60.0)
+	_ok(not Updater.other_window(), "a window that crashed a minute ago")
+	_ok(FileAccess.file_exists("%s/%d" % [Updater.OPEN, OS.get_process_id()]), "this window gives no sign of life")
+	DirAccess.remove_absolute(theirs)
+	up.tidy()
+	_ok(not FileAccess.file_exists(exe + ".next"), "left lying: .next")
+	# in the middle of the change-over nothing is cleared away
+	_write(exe + ".new", PackedByteArray([1]))
+	up.state = "starting"
+	up.tidy()
+	_ok(FileAccess.file_exists(exe + ".new"), "the new program is cleared away while it is being put in place")
+	DirAccess.remove_absolute(exe + ".new")
+	print("UPDATE a second window: asked to close it, nothing touched")
+
+## At the title a finished download is put in place at once, but not while a place, a kampung or a challenge is chosen.
+static func _titles(exe: String) -> void:
+	var ui: UI = m.ui
+	var intro := Prefs.seen_intro
+	Prefs.seen_intro = true
+	m.playing = false
+	var on: Array = [["the choice of a place", func() -> void: ui.show_sites(ui.show_title)], ["the list of kampungs", ui.show_kampungs], ["the choice of a challenge", func() -> void: ui.rui.show_picker(ui.show_title)]]
+	for e: Array in on:
+		ui.show_title()
+		_forget()
+		_fresh()
+		up.check(false)
+		await _until(["new"])
+		ui.news.tick(0.01)
+		_press("update", ui.news._title)
+		(e[1] as Callable).call()
+		await _until(["ready", "starting", "failed"])
+		for k in 10:
+			await _frame()
+		_ok(up.state == "ready" and not up.closing, "the game closes itself over " + e[0])
+	ui.show_title()
+	ui.news.tick(0.01)
+	_ok(up.state == "ready" and not up.closing and ui.news._title.is_visible_in_tree(), "asked afterwards at the title")
+	_press("later", ui.news._title)
+	_forget()
+	up.check(false)
+	await _until(["new"])
+	ui.news.tick(0.01)
+	var fresh := FileAccess.get_file_as_bytes(exe + ".new")
+	var off := Game.SAVE_OFF
+	var old := FileAccess.get_file_as_bytes(exe)
+	_press("update", ui.news._title)
+	for k in 3000:
+		if up.closing or up.state == "failed":
+			break
+		await _frame()
+	_ok(up.closing, "at the plain title it does not go straight on")
+	_stop(exe)
+	# as it was, for what comes next
+	Game.SAVE_OFF = off
+	up.closing = false
+	DirAccess.remove_absolute(_old_of(exe))
+	DirAccess.remove_absolute(exe)   # (a program that still runs cannot be written to)
+	_write(exe, old)
+	FileAccess.set_unix_permissions(exe, 0x1ed)
+	_write(exe + ".new", fresh)
+	_forget()
+	Prefs.seen_intro = intro
+	ui._leave_title()
+	m.playing = true
+	up.state = "ready"
+	up.show_note = true
+	up.changed.emit()
+	print("UPDATE the title: straight on there, never over a choice")
+
+## What can still go wrong with the programs, with real files that will not move.
+static func _old_one(exe: String) -> void:
+	if OS.get_name() != "Linux":
+		return
+	var shell := FileAccess.get_file_as_bytes("/bin/sh")
+	var old := shell + "old".to_utf8_buffer()
+	var fresh := shell + "new".to_utf8_buffer()
+	var set_up := func() -> void:
+		OS.execute("rm", ["-rf", exe, exe + ".new", exe + ".next", exe + ".old", _old_of(exe)])
+		_write(exe, old)
+		FileAccess.set_unix_permissions(exe, 0x1ed)
+		_write(exe + ".new", fresh)
+	# something holds the new program: the old one is not even touched
+	set_up.call()
+	DirAccess.make_dir_recursive_absolute(exe + ".next/held")
+	var before := FileAccess.get_file_as_bytes(exe)
+	_ok(Updater.change_over(103) == "folder" and FileAccess.get_file_as_bytes(exe) == before and not FileAccess.file_exists(_old_of(exe)), "a new program that is held")
+	# the new one dies and its name is not free again for four seconds: the old one still comes back
+	set_up.call()
+	Updater.test["update-pass"] = "-c rm${IFS}\"$0\";mkdir${IFS}-p${IFS}\"$0/x\"${IFS}\"$0.next/x\"${IFS}\"$0.new/x\";(sleep${IFS}4;rm${IFS}-r${IFS}\"$0\")&"
+	_ok(Updater.change_over(103) == "start" and FileAccess.get_file_as_bytes(exe) == old and _opens(exe), "putting back after four seconds")
+	# ... and never free again: that is said, with the name of the file that opens
+	set_up.call()
+	Updater.test["update-pass"] = "-c rm${IFS}\"$0\";mkdir${IFS}-p${IFS}\"$0/x\"${IFS}\"$0.next/x\"${IFS}\"$0.new/x\""
+	_fresh()
+	up.number = 103
+	up.state = "ready"
+	up.show_note = true
+	up.changed.emit()
+	var off := Game.SAVE_OFF
+	Game.SAVE_OFF = true
+	_note_up()
+	_press("restart")
+	await _until(["failed"], 40.0)
+	var name_now := _old_of(exe).get_file()
+	_note_up()
+	_ok(up.why == "stuck" and name_now in _text(m.ui.news._box) and not UpdateNote.t("safe") in _text(m.ui.news._box) and _opens(_old_of(exe)), "what is said when the old program cannot be put back: " + _text(m.ui.news._box))
+	up.tidy()
+	_ok(FileAccess.file_exists(_old_of(exe)), "the only program that opens is cleared away")
+	_press("ok")
+	Game.SAVE_OFF = off
+	Updater.stuck = ""
+	# a new one that dies after three seconds, which looks like a good start: the old one is there and opens
+	set_up.call()
+	Updater.test["update-pass"] = "-c sleep${IFS}3"
+	_forget()
+	_ok(Updater.change_over(103) == "", "a program that dies later")
+	OS.delay_msec(2500)
+	_ok(_opens(_old_of(exe)), "the old program beside one that dies after three seconds")
+	# the player opens the old one: no note about the build that failed, but one about the next; that takes the place of the failed one
+	Updater.test["update-program"] = _old_of(exe)
+	Updater.test["update-pass"] = PASS
+	_ok(Updater.is_old() and Updater.target() == exe, "the old program does not know what it is")
+	for k in 2:
+		up._counted = false
+		await _frame()
+		await _frame()
+	up.tidy()
+	_ok(FileAccess.file_exists(_old_of(exe)) and FileAccess.file_exists(exe), "the old program clears itself away")
+	var zip := "KampungMalaysia-Windows.zip"
+	for n: int in [103, 104]:
+		srv.files = {"version.json": _list(n, zip, fresh, {"exe_size": 9000, "exe_sha256": _sha(fresh)})}
+		_fresh()
+		up.check(false)
+		_ok(await _until(["new"]) and up.show_note == (n == 104), "the old program and build %d" % n)
+	var better := shell + "better".to_utf8_buffer()
+	_write(exe + ".new", better)
+	_ok(Updater.change_over(104) == "" and FileAccess.get_file_as_bytes(exe) == better and FileAccess.get_file_as_bytes(_old_of(exe)) == old and int(Updater._recall("old", "to", 0)) == 104, "an update from the old program")
+	_stop(exe)
+	var there := DirAccess.get_files_at(exe.get_base_dir())
+	_ok(there.size() == 2, "more than one old copy: %s" % [there])
+	# a file of the player's own with that name stays
+	Updater.test["update-program"] = exe
+	set_up.call()
+	_forget()
+	_write(_old_of(exe), PackedByteArray([7]))
+	var r := Updater.change_over(103)
+	var there_now := DirAccess.get_files_at(exe.get_base_dir())
+	_ok(r == "" and FileAccess.get_file_as_bytes(_old_of(exe)).size() == 1, "a file of the player's own: '%s', %s" % [r, there_now])
+	_stop(exe)
+	set_up.call()
+	_forget()
+	print("UPDATE the old program: always one that opens, put back or named")
 
 # ---------- Android and Mac: the parts that can be tried without them ----------
 
