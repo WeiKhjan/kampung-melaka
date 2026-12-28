@@ -4600,6 +4600,8 @@ func _update_ghost() -> void:
 		# the tool points at trees: theirs is the line that shows where it is (the square only where nothing grows)
 		var col := Color(1.0, 0.3, 0.25) if why != "" else (Color(1.0, 0.9, 0.6) if g.marked.has(Vector2i(i, j)) else Color(0.75, 1.0, 0.8))
 		ghost_tile.visible = not g.terrain.show_hover(Vector2i(i, j), col)
+	else:   # the trees that must go first are picked out, so that it is seen what is in the way
+		g.terrain.show_in_way(g.in_way(id, i, j, placing["turn"]) if why == "need_clear" else [], Color(1.0, 0.3, 0.25))
 	place_lbl.text = L.t("b_" + id)
 	place_hint.text = L.t(hint) if why == "" else L.t(why)
 	place_hint.add_theme_color_override("font_color", INK if why == "" else RED)

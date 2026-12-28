@@ -2080,7 +2080,7 @@ static func check_land(m: Node) -> void:
 	var other: Vector2i = cand[20]   # stays unmarked
 	var no_build := 0
 	for t: Vector2i in want:
-		if g.can_place("jalan", t.x, t.y) != "" and not tr.buildable(t.x, t.y):
+		if (g.can_place("jalan", t.x, t.y) != "") == tr.standing(t.x, t.y) and not tr.buildable(t.x, t.y):   # only what a tree stands on is refused
 			no_build += 1
 	var water := Vector2i(-1, -1)
 	for j in Terrain.N:
@@ -2094,7 +2094,7 @@ static func check_land(m: Node) -> void:
 			trunks += 1
 		g.mark_land(t)
 	var wood0 := float(g.res["kayu"])
-	print("LAND camp at %s with %d woodcutters; %d tiles marked beside it (%d with a tree; %d could not be built on before); water and meadow refused: %s; trees picked out: %d" % [at, camp.workers, want.size(), trunks, no_build, refused, tr.picked_count("mark")])
+	print("LAND camp at %s with %d woodcutters; %d tiles marked beside it (%d with a tree; %d refused or not as their trees say); water and meadow refused: %s; trees picked out: %d" % [at, camp.workers, want.size(), trunks, no_build, refused, tr.picked_count("mark")])
 	if camp.workers < 2 or no_build != want.size() or not refused or g.marked.size() + g.opened.size() != want.size():
 		print("bad: the marks were not taken as they should be")
 		bad += 1
@@ -2153,6 +2153,44 @@ static func check_land(m: Node) -> void:
 	var at_once := g.mark_land(other) and tr.buildable(other.x, other.y) and not g.cleared.has(other)
 	print("LAND a mark taken off: %s; a felled tile marked is meadow at once: %s" % [off, at_once])
 	if not off or not at_once:
+		bad += 1
+	# what looks open can be built on: a plot is refused only for trees that stand on it, and those are the ones shown
+	var lied := 0
+	var gaps := 0
+	for j in range(1, Terrain.N - 1):
+		for i in range(1, Terrain.N - 1):
+			var t := Vector2i(i, j)
+			if g.occ.has(t) or not tr.can_open(i, j) or not g._by_open(i, j, Vector2i.ONE) or not g._in_reach("pokok", i, j, Vector2i.ONE, null):
+				continue
+			var why := g.can_place("pokok", i, j)
+			if tr.standing(i, j):
+				lied += int(why != "need_clear" or g.in_way("pokok", i, j) != [t])
+			else:
+				gaps += 1
+				lied += int(why != "")
+	var plot := Vector2i(-1, -1)
+	for j in range(1, Terrain.N - 4):
+		for i in range(1, Terrain.N - 4):
+			var wood := 0
+			for q in 9:
+				wood += int(tr.can_open(i + q % 3, j + q / 3))
+			if plot.x < 0 and wood == 9 and g._by_open(i, j, Vector2i(3, 3)) and g.in_way("sawah", i, j).size() >= 3 and g._in_reach("sawah", i, j, Vector2i(3, 3), null) and g.can_place("sawah", i, j) == "need_clear":
+				plot = Vector2i(i, j)
+	var felled := g.in_way("sawah", plot.x, plot.y)
+	for t: Vector2i in felled:   # as the woodcutters leave it: stumps, and in time the trees come back
+		g._fell(t.x, t.y)
+		g.cleared[t] = D.regrow_secs()
+	var fits := g.can_place("sawah", plot.x, plot.y) == ""
+	var paddy := g.place("sawah", plot.x, plot.y, true)
+	var stays := true
+	for q in 9:
+		var t := plot + Vector2i(q % 3, q / 3)
+		stays = stays and tr.buildable(t.x, t.y) and g.opened.has(t) and not g.cleared.has(t)
+	g.demolish(paddy)
+	stays = stays and g.can_place("sawah", plot.x, plot.y) == ""
+	print("LAND by the open: %d tiles without a tree, %d tiles that say something else than they show; a field where %d trees were felled at %s: fits %s, meadow for good %s" % [gaps, lied, felled.size(), plot, fits, stays])
+	if lied > 0 or gaps == 0 or plot.x < 0 or not fits or not stays:
+		print("bad: ground that looks open cannot be built on")
 		bad += 1
 	# saved and loaded
 	var n_open := g.opened.size()

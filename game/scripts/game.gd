@@ -455,15 +455,22 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 		if not ore_ok(i, j, ignore):
 			return "need_ore"
 		return "" if _in_reach(id, i, j, sz, ignore) else "need_boat"
+	var wild := false   # ground that counts as jungle although no tree stands on it
 	for dj in sz.y:
 		for di in sz.x:
 			var t := Vector2i(i + di, j + dj)
-			if not (road_ok(t.x, t.y) if (id == "jalan" or id == "laluan" or D.spans(id)) else terrain.buildable(t.x, t.y)):
-				return "need_clear" if terrain.can_open(t.x, t.y) else "cant_place"   # jungle: the Clear Land tool opens it
+			if not terrain.buildable(t.x, t.y):
+				if not terrain.can_open(t.x, t.y):
+					return "cant_place"
+				if terrain.standing(t.x, t.y):
+					return "need_clear"   # a tree: the Clear Land tool takes it away
+				wild = wild or not terrain.is_cleared(t.x, t.y)
 			if D.spans(id) and occ.has(t) and occ[t].id == "jalan":
 				continue   # a gate or an archway may stand over a path
 			if occ.has(t) and occ[t] != ignore:
 				return "cant_place"
+	if wild and not _by_open(i, j, sz):
+		return "need_clear"   # a gap in the middle of the forest
 	if def.get("sight", false) and not Tours.near_sight(i, j, sz.x, sz.y):
 		return "need_sight"   # the Visitors' Lodge: by the sight of the place, nowhere else
 	if def.get("water", false):
@@ -473,6 +480,38 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 		if def.get("sea", false) and (dir != Vector2i(0, 1) or j + sz.y < int(Terrain.SEA_Z) - 1):
 			return "need_sea"
 	return "" if _in_reach(id, i, j, sz, ignore) else "need_boat"
+
+## Is there open ground in this plot or right beside it?
+func _by_open(i: int, j: int, sz: Vector2i) -> bool:
+	for dj in range(-1, sz.y + 1):
+		for di in range(-1, sz.x + 1):
+			if (di < 0 or di == sz.x) and (dj < 0 or dj == sz.y):
+				continue   # only corner to corner
+			if terrain.road_ok(i + di, j + dj):
+				return true
+	return false
+
+## The tiles of a plot on which a tree is in the way.
+func in_way(id: String, i: int, j: int, turn := 0) -> Array:
+	var sz := size_of(id, turn)
+	var out: Array = []
+	for dj in sz.y:
+		for di in sz.x:
+			if terrain.standing(i + di, j + dj):
+				out.append(Vector2i(i + di, j + dj))
+	return out
+
+## What is built where the forest has been felled, or where only undergrowth was, makes that ground meadow for good.
+## (A path leaves a clearing a clearing: lifted, the trees come back.)
+func _break_ground(id: String, i: int, j: int, turn: int) -> void:
+	if loading or D.tool(id) or D.B[id].get("ore", false):
+		return
+	var sz := size_of(id, turn)
+	for dj in sz.y:
+		for di in sz.x:
+			var t := Vector2i(i + di, j + dj)
+			if terrain.can_open(t.x, t.y) and not terrain.standing(t.x, t.y) and not (id == "jalan" and terrain.is_cleared(t.x, t.y)):
+				open_land(t)
 
 func can_build(id: String) -> String:
 	var def: Dictionary = D.B[id]
@@ -503,6 +542,7 @@ func place(id: String, i: int, j: int, free := false, variant := -1, turn := 0) 
 	b.variant = variant if variant >= 0 else (0 if D.is_decor(id) else int(D.B[id].get("variant", b.uid % 3)))
 	if not free:
 		pay(D.cost(id, 0))
+	_break_ground(id, i, j, turn)
 	_seat(b)
 	if not free and not loading and Works.takes(id):   # site: the villagers have to build it first (then _stand)
 		works.begin(b)
@@ -998,6 +1038,7 @@ func move(b: Bld, i: int, j: int, turn := -1) -> bool:
 	b.i = i
 	b.j = j
 	b.turn = turn
+	_break_ground(b.id, i, j, turn)
 	_seat(b)
 	_make_node(b)
 	_rejoin(b)

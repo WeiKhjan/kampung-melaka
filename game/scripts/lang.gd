@@ -267,7 +267,7 @@ const T := {
 	"unmark_hint": ["已标记。点打勾的按钮取消标记", "Marked. Tap the tick button to take the mark off", "Sudah ditanda. Ketik butang tanda betul untuk batalkan"],
 	"mark_camp": ["先建一座伐木场，伐木工才会来开荒", "Build a Lumber Camp: woodcutters do the clearing", "Bina Pondok Balak: penebang yang membuka tanah"],
 	"mark_far": ["有些标记离伐木场太远，伐木工去不了", "Some marked land is too far from any Lumber Camp", "Ada tanah bertanda terlalu jauh dari Pondok Balak"],
-	"need_clear": ["这里是丛林：先用「开荒」把它清出来", "Jungle here: clear it first with Clear Land", "Hutan di sini: buka dahulu dengan Buka Tanah"],
+	"need_clear": ["这里还有树：先用「开荒」清出来", "Trees stand here: clear them first with Clear Land", "Masih ada pokok di sini: buka dahulu dengan Buka Tanah"],
 	"need_boat": ["还没有路通到这里：先用渡口把这片地连起来", "No way there yet: join this bank with a Boat Landing first", "Belum ada jalan ke sini: hubungkan tebing ini dengan Pangkalan Perahu dahulu"],
 	"boats_hint": ["这里的河上没有桥。在水边建一个渡口，再到对岸建一个，大家就能坐舢板过河。", "No bridges cross these rivers. Build a Boat Landing by the water and another on the far bank, and people will cross by sampan.", "Tiada jambatan merentas sungai di sini. Bina Pangkalan Perahu di tepi air dan satu lagi di tebing seberang, dan orang akan menyeberang dengan sampan."],
 	"cant_place": ["这里不能建造", "Can't build here", "Tidak boleh bina di sini"],
