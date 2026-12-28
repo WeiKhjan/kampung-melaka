@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The team's job list, shown in the village. The page is public: write titles and notes for anybody to read.
-job.py add ID "Title" --kind build|fix|improve|check --who "Fable builder" [--note ..]
+job.py add ID "Title" --kind build|fix|improve|check --who "Builder" [--note ..]
 job.py set ID [--stage queued|working|checking|ready|stuck|done] [--note ..] [--pr N] [--who ..] [--title ..]
 job.py list"""
 import json,sys,os,datetime,argparse
