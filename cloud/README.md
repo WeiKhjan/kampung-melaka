@@ -3,7 +3,7 @@
 One Worker serves the browser game and keeps cloud saves (no accounts: each kampung gets a 12-letter code).
 
 - `src/worker.js` — static files, the compressed engine at `/index.wasm`, the game's data at `/index.pck` (in one piece or several), and the save API (`/api/save`).
-- Players: the game page tells `/api/play` that somebody is playing (the game and a random number, new every day; Qingchuan and Tiga Negara report here too, see `GAMES` in `src/worker.js`); `/api/players` gives the totals shown on weikhjan.aitomate.it.com/play/. Browser only: the Android and Mac apps are not counted.
+- Players: the game page tells `/api/play` that somebody is playing (the game and a random number, new every day; Qingchuan and Tiga Negara report here too, see `GAMES` in `src/worker.js`); `/api/players` gives the totals shown on weikhjan.aitomate.it.com/play/. Browser only: the Android, Windows and Mac apps are not counted.
 - `schema.sql` — the D1 database (saves + daily limits).
 - `build.sh` — turns the Web build into `./site`.
 
