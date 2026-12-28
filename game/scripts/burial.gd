@@ -68,6 +68,7 @@ var act: FestActs.Scene
 var comm := ""
 var grave: Array = []          # the entry of Events.graves that this is
 var water := false             # the ashes are given to the water: no grave is opened
+var edge := 0.8                # at the water: how far in front of the place the water begins
 var side := Vector2.ONE        # on which side of the grave the camera is (x and z, each 1 or -1): the people stand on the other
 var t := 0.0
 var step := "ground"
@@ -84,7 +85,7 @@ var _ran := false
 var _beat := 0.0
 
 ## Begins with the rite `a` at the grave `e` of Events.graves. `roles`: [x, z, role] in the frame of the rite's venue.
-static func begin(events: Events, a: FestActs.Scene, e: Array, by_water: bool, roles: Array, cam_side := Vector2.ONE) -> Burial:
+static func begin(events: Events, a: FestActs.Scene, e: Array, by_water: bool, roles: Array, cam_side := Vector2.ONE, water_at := 0.8) -> Burial:
 	var b := Burial.new()
 	b.ev = events
 	b.f = events.f
@@ -93,6 +94,7 @@ static func begin(events: Events, a: FestActs.Scene, e: Array, by_water: bool, r
 	b.grave = e
 	b.water = by_water
 	b.side = cam_side
+	b.edge = water_at
 	b._born = Engine.get_process_frames()
 	for r: Array in roles:
 		b.marks.append([a.v.at(r[0], r[1]), str(r[2])])
@@ -202,12 +204,12 @@ func _things() -> void:
 		var wy := Terrain.WATER_Y - root.position.y
 		var out := _u(t, float(WATER_AT["lower"]) + 3.0, WATER_END - 4.0)
 		var under := _u(t, float(WATER_AT["lower"]) + 5.0, WATER_END - 8.0)
-		cas.position = Vector3(sin(t * 0.35) * 0.03 * out, wy - 0.025 - under * 0.17 + sin(t * 1.5) * 0.004, 0.8 + out * 0.75)
+		cas.position = Vector3(sin(t * 0.35) * 0.03 * out, wy - 0.025 - under * 0.17 + sin(t * 1.5) * 0.004, edge + 0.06 + out * 0.75)
 		cas.rotation.z = sin(t * 1.1) * 0.05 * (1.0 - under)
 		cas.visible = started and t < WATER_END - 7.0
 		var gar: Node3D = _n["garland"]
 		gar.visible = t >= float(WATER_AT["lower"]) + 2.0 and t < WATER_END
-		gar.position = Vector3(0.1 + sin(t * 0.3) * 0.05, wy + 0.004, 0.86 + out * 1.3)
+		gar.position = Vector3(0.1 + sin(t * 0.3) * 0.05, wy + 0.004, edge + 0.14 + out * 1.3)
 		gar.rotation.y = t * 0.12
 		gar.scale = Vector3.ONE * (1.0 - _u(t, WATER_END - 3.0, WATER_END) * 0.9)
 		return

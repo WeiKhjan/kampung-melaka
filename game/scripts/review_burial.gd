@@ -131,7 +131,7 @@ static func check(m: Node) -> void:
 			_ok("india, at the water: nothing is dug; the pot is given to the water by one who bends down to it (%s), flowers with it" % (giver.anim if giver != null else "nobody"), not bur._n.has("pit") and giver != null and giver.anim == "grave_lay" and _vis(bur, "garland") and not stone.visible and f.strew.count("bunga") == 0)
 			_to(a, bur, Burial.WATER_END - 7.5)
 			var pot: Node3D = bur._n["casket"]
-			_ok("india, at the water: the pot has drifted out %.2f and gone under (%.2f below the water)" % [pot.position.z - 0.8, Terrain.WATER_Y - (bur.root.position.y + pot.position.y)], pot.position.z > 1.2 and bur.root.position.y + pot.position.y < Terrain.WATER_Y - 0.1 and stone.visible)
+			_ok("india, at the water: the pot has drifted out %.2f and gone under (%.2f below the water)" % [pot.position.z - bur.edge, Terrain.WATER_Y - (bur.root.position.y + pot.position.y)], pot.position.z > bur.edge + 0.4 and g.terrain.water_dist(bur.root.to_global(pot.position).x, bur.root.to_global(pot.position).z) < 0.0 and bur.root.position.y + pot.position.y < Terrain.WATER_Y - 0.1 and stone.visible)
 		else:
 			_to(a, bur, 7.0)
 			var l := _role(bur, "L")

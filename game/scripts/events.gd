@@ -467,11 +467,27 @@ func rite() -> Festival.Act:
 		if slot in ["A", "B", "kin"]:
 			roles.append([1.5 + q.x, 1.5 + q.y, "L" if slot == "A" else "R" if slot == "B" else "kin"])
 		return m.call(1.5 + q.x, 1.5 + q.y, atan2(-q.x, -q.y), anim, more)
+	# at the water they stand along the bank to one side, so that the camera sees where the ashes are given to it
+	var wx := func(x: float, z: float) -> float:
+		var nx := 1.5 - side.x * (0.4 + (x - 0.55) * 0.6)
+		return nx if f.free_at(v.at(nx, z)) else x
+	var wet := 0.8   # how far in front of the place the water begins
 	if water:
 		kind = "bunga"
-		var gz := 1.98 if f.free_at(v.at(1.5, 1.98)) else 1.6   # the one who gives the ashes to the water, at its edge
-		l = [m.call(1.2, 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(1.5 if gz > 1.7 else 1.75, gz, 0.0, "strew", {"own": true}), m.call(2.1, 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(0.85, 1.3, 0.0, "doa", {"own": true})]
-		roles = [[1.5 if gz > 1.7 else 1.75, gz, "give"]]
+		for k in range(3, 30):
+			var p := v.at(1.5, 1.5 + k * 0.1)
+			if g.terrain.water_dist(p.x, p.y) < -0.08:
+				wet = k * 0.1
+				break
+		var gx := 1.75   # the one who gives the ashes to the water: at its edge, wherever there is room to stand
+		var gz := 1.6
+		for q: Vector2 in [Vector2(-0.42 * side.x, 0.3), Vector2(0.42 * side.x, 0.3), Vector2(-0.42 * side.x, 0.55), Vector2(0.42 * side.x, 0.55), Vector2(0.0, 0.5), Vector2(-0.8 * side.x, 0.3)]:
+			if f.free_at(v.at(1.5 + q.x, 1.5 + wet - q.y)) and g.terrain.water_dist(v.at(1.5 + q.x, 1.5 + wet - q.y).x, v.at(1.5 + q.x, 1.5 + wet - q.y).y) > 0.05:
+				gx = 1.5 + q.x
+				gz = 1.5 + wet - q.y
+				break
+		l = [m.call(wx.call(1.2, 1.55), 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(gx, gz, atan2(1.5 - gx, 1.5 + wet - gz), "strew", {"own": true}), m.call(wx.call(2.1, 1.35), 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(wx.call(0.85, 1.3), 1.3, 0.0, "doa", {"own": true})]
+		roles = [[gx, gz, "give"]]
 		var lamps: Array = []
 		for k in 5:
 			lamps.append([ModelsStage.mesh("leaf_lamp"), 1.0 + k * 0.28, 2.3, 0.0, 0.0])
@@ -504,7 +520,9 @@ func rite() -> Festival.Act:
 		var x := 0.55 + (k % 4) * 0.6 + (0.3 if k > 3 else 0.0)
 		var z := 0.75 - (k / 4) * 0.42
 		var turn_k := 0.0
-		if not water:   # two rows behind the family
+		if water:
+			x = wx.call(x, z)
+		else:   # two rows behind the family
 			var q := _burial_spot(Vector2(-0.66 + (k % 4) * 0.44 + (0.22 if k > 3 else 0.0), 1.62 + (k / 4) * 0.4), side, way)
 			x = 1.5 + q.x
 			z = 1.5 + q.y
@@ -513,8 +531,10 @@ func rite() -> Festival.Act:
 			l.append(m.call(x, z, turn_k, "mourn" if k % 3 == 0 else "idle", {"who": ["own", "guest"][k % 2], "own": true}))
 	var a := FestActs.scene(f, v, [c], l, things)
 	a.mid = Vector3(at.x, 0, at.y)
+	if water:   # (the view takes in the water's edge)
+		a.mid = Vector3(v.at(1.5, 1.5 + wet * 0.6).x, 0, v.at(1.5, 1.5 + wet * 0.6).y)
 	# seen once: the first time the rite of this grave begins. A game opened again in the middle finds the grave closed.
-	var bur: Burial = Burial.begin(self, a, graves[-1], water, roles, side) if dug.is_empty() else null
+	var bur: Burial = Burial.begin(self, a, graves[-1], water, roles, side, wet) if dug.is_empty() else null
 	if bur != null:
 		burial = bur
 		_show()
