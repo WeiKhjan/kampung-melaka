@@ -168,6 +168,9 @@ static func done() -> void:
 	await tree.process_frame   # that one picture
 	if not is_instance_valid(me):
 		return
+	if Time.get_ticks_msec() - me._last_frame > me._still:
+		me._still = Time.get_ticks_msec() - me._last_frame
+		me._still_in = "light"
 	me._advance("")
 	last_ms = Time.get_ticks_msec() - me._t0
 	printerr("DIAG %s loading %s %d ms: %s; stood still %d ms at most (%s); whole %d ms after the start" % [Time.get_time_string_from_system(), me.kind, last_ms, ", ".join(me._times), me._still, me._still_in, Time.get_ticks_msec()])
@@ -193,11 +196,11 @@ static func done() -> void:
 	_note("gone")
 	if "--loadonce" in OS.get_cmdline_user_args():   # timing: that is all
 		tree.quit()
-	elif film != "" and force < 0:   # review: two pictures of what it left behind, and that is all
+	elif film != "" and force < 0 and "--loadfilm-stay" not in OS.get_cmdline_user_args():   # review: two pictures of what it left behind, and that is all
 		for k in 2:
 			await tree.create_timer(0.5).timeout
 			await RenderingServer.frame_post_draw
-			tree.root.get_texture().get_image().save_png("%s/%03d_after%d.png" % [film, n + 1 + k, k])
+			tree.root.get_texture().get_image().save_png("%s/%02d_%03d_after%d.png" % [film, uses, n + 1 + k, k])
 		tree.quit()
 
 ## True while the screen is up, fading included: no tap reaches the game.
@@ -328,9 +331,9 @@ func _advance(key: String) -> bool:
 
 func _process(_dt: float) -> void:
 	var now := Time.get_ticks_msec()
-	if not _leaving and now - _last_frame > _still and _at >= 0:
+	if not _leaving and now - _last_frame > _still:
 		_still = now - _last_frame   # (the work between two pictures is that of the piece that has just been left)
-		_still_in = _was if _turned and _was != "" else (_keys[_at] if _at < _keys.size() else "end")
+		_still_in = _was if _turned and _was != "" else ("the old kampung going" if _at < 0 else (_keys[_at] if _at < _keys.size() else "end"))
 	_turned = false
 	_last_frame = now
 	if kind == "boot" and _kite.modulate.a < 1.0:
@@ -351,7 +354,7 @@ func _shoot() -> void:
 	var img := get_viewport().get_texture().get_image()
 	if img != null:
 		_film_n += 1
-		img.save_png("%s/%03d_%05d.png" % [_film, _film_n, Time.get_ticks_msec() - _t0])
+		img.save_png("%s/%02d_%03d_%05d.png" % [_film, uses, _film_n, Time.get_ticks_msec() - _t0])
 
 ## Nothing gets past: not a tap, not a key, not Android's Back button as a key.
 func _input(ev: InputEvent) -> void:

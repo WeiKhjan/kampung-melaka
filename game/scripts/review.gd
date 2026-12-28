@@ -6720,6 +6720,7 @@ static func check_loading(m: Node) -> void:
 	probe.name = "LdProbe"
 	tree.root.add_child(probe)
 	# from here on the game is a player's: its own save on this device, and a loading screen
+	RenderingServer.render_loop_enabled = DisplayServer.get_name() != "headless"   # (with a screen to draw on, it is drawn: the times in the log are then real)
 	Loading.args = {"moments": ""}
 	Game.SAVE_OFF = false
 	SaveFile.slot = ""
