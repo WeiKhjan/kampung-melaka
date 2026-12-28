@@ -178,7 +178,7 @@ Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`) 
 | **Browser** | `KampungMalaysia-Web.zip` | Unzip onto any static web host. `cloud/` holds a Cloudflare Worker that serves the game and stores saves (deploy with `cloud/deploy.sh` or the *Deploy browser game to Cloudflare* workflow once `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets are added; set the `CF_CUSTOM_DOMAIN` repository variable to serve it on your own hostname). |
 | **iOS** | `KampungMalaysia-iOS-Xcode.zip` | An Xcode project; needs a Mac and an Apple developer account. Without a Mac, open the browser version in Safari and "Add to Home Screen". |
 
-Each build carries the run number of that workflow (`tools/stamp_build.py`), and `version.json` beside the downloads lists the number and the size and SHA-256 of every file. Installed copies read it to offer an update (`updater.gd`). The Android version can only be updated by one signed with the same key. A build for an app store leaves all of this out through the feature tag `store`.
+Each build carries the run number of that workflow (`tools/stamp_build.py`), and `version.json` beside the downloads lists the number and the size and SHA-256 of every file. Installed copies read it to offer an update (`updater.gd`). The Android version can only be updated by one signed with the same key. On Windows the old program stays in the folder as `Kampung Malaysia (old).exe` until the new one has been opened twice. **Never rename or delete this GitHub account or repository:** installed copies trust whatever is published at this address. A build for an app store leaves all of this out through the feature tag `store`.
 
 ## Run it yourself
 
