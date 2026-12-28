@@ -4070,9 +4070,9 @@ func _site_card(k: int, sz: Vector2, tall: bool) -> PanelContainer:
 	box.add_child(v)
 	var big := 3 if tall else -1   # the card beside a pin is a small one: it must not hide the next pin
 	# under its name the state it lies in today, then what kind of place it is; that state's flag goes with them: large
-	# at the right of both on the card under the chart, small before the state's name on the one beside a pin
+	# at the right of both on the card under the chart, before them on the one beside a pin
 	var head := vbox(3)
-	var fp := Negeri.patch(id, 54.0 if tall else 28.0)
+	var fp := Negeri.patch(id, 54.0 if tall else 42.0)
 	if tall and fp != null:
 		var hr := hbox(12)
 		v.add_child(hr)
@@ -4082,11 +4082,17 @@ func _site_card(k: int, sz: Vector2, tall: bool) -> PanelContainer:
 	else:
 		v.add_child(head)
 	head.add_child(lbl(L.t("s_" + id), 23 + big, MAROON, true))
-	var st := flow(8, 0)
-	head.add_child(st)
+	var st: Container = flow(8, 0)
+	if not tall and fp != null:   # beside the flag, the state over the kind of place
+		var fr := hbox(9)
+		head.add_child(fr)
+		fr.add_child(fp)
+		st = vbox(0)
+		st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		fr.add_child(st)
+	else:
+		head.add_child(st)
 	if fp != null:
-		if not tall:
-			st.add_child(fp)
 		st.add_child(lbl(Negeri.label(id), 16 + big, TEAK))
 	st.add_child(lbl(L.t("s_%s_kind" % id), 16 + big, JADE))
 	v.add_child(lbl(L.t("s_%s_text" % id), 17 + big, INK, true))

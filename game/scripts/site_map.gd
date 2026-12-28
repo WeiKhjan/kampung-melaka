@@ -99,6 +99,7 @@ var _near_px: Array[PackedVector2Array] = []
 var _texts: Array = []                # [text, middle, size, colour, turn] for each name on the chart
 var _wide: FontVariation
 var _boxes: Array[StyleBoxFlat] = []
+var _fl := 1.0                        # how much larger than FLAG_W the flags are on this chart (see _fit)
 var _t := 0.0                         # moves the cloth of the flags
 var _due := 0.0
 
@@ -254,6 +255,8 @@ func _fit() -> void:
 	_north = MID + c.y / _k * 0.5
 	_r = clampf(_k * 0.17, 8.0, 10.5)
 	_fs = 14 if _k < 45.0 else 16
+	# the flags as large as the chart has room for: half as large again on a wide one, so that a crest reads as a crest
+	_fl = 1.5 if _k >= ROOMY else 1.12
 	_land_px = _to_px(_land)
 	_near_px = _to_px(_near)
 	_pt.clear()
@@ -278,16 +281,17 @@ func _to_px(rings: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
 ## A pin's whole shape: its point is on the place, its head above. `grow` is 1 for a plain pin.
 func _body(k: int, grow := 1.0) -> Rect2:
 	var r := _r * grow
-	return Rect2(_pt[k].x - r, _pt[k].y - r * 2.9, r * (1.0 + FLAG_W - POLE), r * 2.9 + 2.0)
+	var up := 1.5 + 1.4 * _fl
+	return Rect2(_pt[k].x - r, _pt[k].y - r * up, r * (1.0 + FLAG_W * _fl - POLE), r * up + 2.0)
 
 func _label_at(k: int, side: String, sz: Vector2) -> Vector2:
 	var r := _r * 1.35
 	var p := _pt[k]
 	match side:
 		"l": return Vector2(p.x - r - 4.0 - sz.x, p.y - r * 1.7 - sz.y * 0.5)
-		"t": return Vector2(p.x - sz.x * 0.5, p.y - r * 2.9 - 4.0 - sz.y)
+		"t": return Vector2(p.x - sz.x * 0.5, p.y - r * (1.5 + 1.4 * _fl) - 4.0 - sz.y)
 		"b": return Vector2(p.x - sz.x * 0.5, p.y + 5.0)
-	return Vector2(p.x + r * (FLAG_W - POLE) + 4.0, p.y - r * 1.7 - sz.y * 0.5)
+	return Vector2(p.x + r * (FLAG_W * _fl - POLE) + 4.0, p.y - r * 1.7 - sz.y * 0.5)
 
 ## How much larger than the others a pin is drawn: the chosen one and the one pointed at stand out, where the chart has
 ## the room for it. On a small chart the flags stand too close; there the gold ring and the name mark the chosen place.
@@ -299,7 +303,7 @@ func _grow(k: int) -> float:
 ## The cloth of a pin's flag with room for its waving, and the foot of the pin (its ring and the staff under the cloth).
 func _cloth(k: int, grow := 1.0) -> Rect2:
 	var r := _r * grow
-	return Rect2(_pt[k].x - r * POLE - 1.0, _pt[k].y - r * 2.75, r * FLAG_W + 2.0, r * (FLAG_W * 0.5 + 0.3))
+	return Rect2(_pt[k].x - r * POLE - 1.0, _pt[k].y - r * (1.35 + 1.4 * _fl), r * FLAG_W * _fl + 2.0, r * (FLAG_W * _fl * 0.5 + 0.3))
 
 func _foot(k: int, grow := 1.0) -> Rect2:
 	var r := _r * grow
@@ -764,10 +768,10 @@ func _draw_pin(k: int) -> void:
 	c.draw_arc(p, r * 0.36, 0.0, TAU, 16, C_MAROON, maxf(1.5, r * 0.16), true)
 	c.draw_circle(p, r * 0.12, C_MAROON, true, -1.0, true)
 	var x := p.x - r * POLE
-	var top := p.y - r * 2.75
+	var top := p.y - r * (1.35 + 1.4 * _fl)   # (the foot of the cloth stays where it is: a larger flag has a taller staff)
 	var tex := Negeri.flag(Negeri.of(_ids[k]))
 	if tex != null:   # the cloth first: the staff stands before its hoist
-		Negeri.cloth(c, tex, Vector2(x, top + r * 0.16), r * FLAG_W, r * FLAG_W * 0.5, _t, k * 1.7)
+		Negeri.cloth(c, tex, Vector2(x, top + r * 0.16), r * FLAG_W * _fl, r * FLAG_W * _fl * 0.5, _t, k * 1.7)
 	else:   # a place without a state keeps the old red banner
 		var w := r * 1.75
 		var h := r * 1.2
