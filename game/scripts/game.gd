@@ -84,6 +84,7 @@ var terrain: Terrain
 var sky: DaySky
 var agents: Agents
 var fest: Festival   # the calendar and its stage  # fest
+var sports: Sports   # the sports places and Sports Day's book
 var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
 var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
@@ -244,6 +245,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	felling = Felling.new(self)
 	add_child(felling)
 	fest = Festival.open(self)  # fest
+	sports = Sports.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
 	settled = load_game()
@@ -300,6 +302,7 @@ func new_game() -> void:
 		santai = false
 		peace = false
 	story.begin()
+	sports.load_from({})
 	hayat.clear()
 	customs.clear()
 	kisah.clear()
@@ -364,11 +367,13 @@ func food() -> float:
 
 ## The two leaves of a family house's door, each on its own hinge so that it can swing (Agents opens and shuts them).
 func _hang_doors(b: Bld) -> void:
-	var dd := Models.rumah_door(b.lvl, b.variant)
+	var store := b.id != "rumah"   # carry: a store's doors hang and swing the same way (StoreDoor)
+	var dd := StoreDoor.door(b.id) if store else Models.rumah_door(b.lvl, b.variant)
+	var wide := float(dd["w"]) if store else Models.DOOR_W
 	for s: float in [-1.0, 1.0]:
 		var leaf := MeshInstance3D.new()
-		leaf.mesh = Models.mesh("door_leaf", b.lvl, b.variant % 3)
-		leaf.position = Vector3(float(dd["x"]) - s * Models.DOOR_W * 0.5, dd["y"], float(dd["z"]) + 0.028)
+		leaf.mesh = StoreDoor.leaf_mesh(b.id, b.lvl) if store else Models.mesh("door_leaf", b.lvl, b.variant % 3)
+		leaf.position = Vector3(float(dd["x"]) - s * wide * 0.5, dd["y"], float(dd["z"]) + 0.028)
 		leaf.set_meta("side", s)
 		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(leaf)
@@ -663,6 +668,8 @@ func _make_node(b: Bld) -> void:
 	b.leaves = []
 	if b.id == "rumah":
 		_hang_doors(b)
+	elif StoreDoor.has(b.id):
+		_hang_doors(b)   # carry: the granary's hatch, the Palace's door
 	if b.id == "sawah":
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -2929,7 +2936,7 @@ func save_text() -> String:
 	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "customs": customs.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
-		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(),  # fest
+		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(), "sport": sports.save(),  # fest
 		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
@@ -3035,6 +3042,7 @@ func _load_from(d: Dictionary) -> bool:
 		stats[s] = int(d["stats"][s])
 	day = int(d.get("day", 1))
 	fest.load_from(d.get("fest", {}))  # fest
+	sports.load_from(d.get("sport", {}) if typeof(d.get("sport")) == TYPE_DICTIONARY else {})
 	won = bool(d.get("won", false))
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})

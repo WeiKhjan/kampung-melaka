@@ -145,6 +145,9 @@ func _ready() -> void:
 	walk = Walk.new()
 	add_child(walk)
 	walk.setup(game, rig, ui, self)
+	outline = Outline.new()
+	add_child(outline)
+	outline.setup(ui, walk)
 	moments = Moments.new()
 	moments.setup(self)
 	# the automatic player and pictures set their own speed and want the camera left alone (--moments=1: on all the same)
@@ -188,6 +191,8 @@ func _ready() -> void:
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
+	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
+		ReviewCarry.pose(self, arg("carry"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
 		ReviewHall.pose(self, arg("hall"))
 	if arg("zoom") != "":
@@ -466,6 +471,14 @@ func _ready() -> void:
 			await ReviewHall.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "carry":
+			await ReviewCarry.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "outline":
+			await ReviewOutline.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "waves":
 			await Review.check_waves(self)
 			get_tree().quit()
@@ -494,6 +507,10 @@ func _ready() -> void:
 			await ReviewGuide.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "buildcard":
+			await ReviewCard.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "shops":
 			await ReviewShops.check(self)
 			get_tree().quit()
@@ -518,6 +535,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "burial":
 			await ReviewBurial.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "sport":
+			await ReviewSport.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "rites":
@@ -563,6 +584,10 @@ func _ready() -> void:
 			await Review.layout(self, arg("layout"))
 			get_tree().quit()
 			return
+		if arg("outline") != "":
+			await ReviewOutline.pictures(self, arg("outline"))
+			get_tree().quit()
+			return
 		if arg("film") != "":
 			await Review.film(self, arg("film"))
 			get_tree().quit()
@@ -586,6 +611,7 @@ func _ready() -> void:
 		get_tree().quit()
 
 var walk: Walk
+var outline: Outline          # the line round what is chosen
 var moments: Moments
 var year: Year
 var _followed: Agents.Unit

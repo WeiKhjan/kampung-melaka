@@ -64,6 +64,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	match id:
 		"istana": _istana(b, lvl)
 		"ladang", "kubur_cina", "semaian", "tukar", "wakaf", "ikan_bakar", "akademi", "wayang", "rumah_pelawat": ModelsPlay.build(b, id, lvl)
+		"padang", "sepak_raga", "sasar", "tepian": ModelsSport.build(b, id, lvl)
 		"ladang_bare": ModelsPlay.build(b, "ladang", lvl)
 		"kebun_bare": _kebun(b, rng)
 		"fruit_chilli": b.cyl(0.013, 0.004, 0.065, 0, 0, 0, Color(1, 1, 1), MB.COL, 4)
@@ -482,7 +483,7 @@ static func _h_col(b: MB, x: float, y: float, z: float, h: float, col: Color, r 
 
 ## Wall front in the current frame (facing +z, centred): n bays with posts, plank dado, windows, carved frieze.
 ## door = index of the bay that holds the door (-1 for none).
-static func _h_facade(b: MB, ln: float, h: float, n: int, door: int, post: Color, panel: Color, carve: Color, paint: Color, gold := false) -> void:
+static func _h_facade(b: MB, ln: float, h: float, n: int, door: int, post: Color, panel: Color, carve: Color, paint: Color, gold := false, hung := false) -> void:
 	var bw := ln / n
 	var fh := 0.1
 	_h_card(b, ln, h * 0.24, 0, 0, 0.005, panel, MB.WOOD)
@@ -495,7 +496,7 @@ static func _h_facade(b: MB, ln: float, h: float, n: int, door: int, post: Color
 	for i in n:
 		var x := -ln * 0.5 + (i + 0.5) * bw
 		if i == door:
-			_door(b, x, 0, 0.004, minf(0.3, bw * 0.6), h - fh - 0.15, true, paint)
+			_door(b, x, 0, 0.004, minf(0.3, bw * 0.6), h - fh - 0.15, true, paint, not hung)   # (hung: the leaves swing, see StoreDoor)
 		else:
 			_window(b, x, h * 0.24 + 0.044, 0.004, minf(0.2, bw * 0.4), wh, false, paint)
 
@@ -1840,7 +1841,7 @@ static func _h_rengkiang(b: MB, cx: float, cz: float, w: float, d: float, st: fl
 	# grain hatch with a sill board, high on the front
 	b.box(0.36, 0.05, 0.16, cx, y - 0.01, cz + d * 0.5 + 0.06, WL, MB.WOOD)
 	var oldd := _h_in(b, 0, 0, 0.055)
-	_door(b, cx, y + 0.03, cz + d * 0.5 + 0.03, 0.26, 0.36, false, Color(0.55, 0.38, 0.22) if lvl == 1 else (Color(0.2, 0.46, 0.42) if lvl == 2 else Color(0.62, 0.16, 0.12)))
+	StoreDoor.frame(b, cx, y + 0.03, cz + d * 0.5 + 0.03, 0.26, 0.36, StoreDoor.paint("gudang", lvl))   # (the two leaves are hung separately and open for carriers)
 	b.base = oldd
 	var ry := y + wh
 	b.box(w + fl + 0.05, 0.04, d + fl + 0.05, cx, ry, cz, post, MB.WOOD)
@@ -2647,7 +2648,7 @@ static func _istana(b: MB, lvl: int) -> void:
 	# ---- hall ----
 	b.box(w, wh, d, cx, fy, cz, wall, MB.WOOD, Vector3.ZERO, 0.14)
 	var old := _h_in(b, cx, fy, cz + d * 0.5)
-	_h_facade(b, w, wh, 5, 2, post, wall.darkened(0.18), carve, paint, gold)
+	_h_facade(b, w, wh, 5, 2, post, wall.darkened(0.18), carve, paint, gold, true)
 	b.base = old
 	old = _h_in(b, cx + w * 0.5, fy, cz, PI * 0.5)
 	_h_facade(b, d, wh, 3, -1, post, wall.darkened(0.18), carve, paint, gold)

@@ -187,14 +187,31 @@ static func strip(root: Node3D, spec: String, aspect: float) -> Array:
 
 ## Somebody of that community and age (and, where there is one, a man or a woman as asked) near `near` who can be
 ## spared for a scene. Nobody's community is changed for it: the kampung counts its people by community.
+## Somebody the check may ask: at home in the kampung, up and about, in nobody's hand and not at arms (a guard keeps
+## the plain greeting).
+static func _usable(u: Agents.Unit) -> bool:
+	return u.home != null and not u.gone and not u.dead and u.node.visible and u.director == null and not u.led and u.ill <= 0.0 \
+		and not u.state in ["sleep", "home"] and (u.role == "villager" or u.role == "kin") and not u.fighter and not u.lying and not u.held
+
+## Was the custom theirs at the moment it began? (Afterwards one of them has walked up to the other, and what depends
+## on where they stood, a door near enough, may read differently.)
+static func _fit(c: Customs, r: Customs.Rite, why: String) -> bool:
+	var was := [r.a.pos, r.b.pos]
+	r.a.pos = r.sa
+	r.b.pos = r.sb
+	var yes := c.fits(r.id, r.a, r.b, why)
+	r.a.pos = was[0]
+	r.b.pos = was[1]
+	return yes
+
+static var _skip: Array = []   # people who cannot be staged where they live (no open ground at their door)
+
 static func _one(g: Game, near: Vector2, who: Array, but: Agents.Unit = null, apart := false) -> Agents.Unit:
 	var best: Agents.Unit = null
 	var bd := 1e9
 	var age := int(who[2])
 	for u: Agents.Unit in (g.agents.folk if age == 1 else g.agents.kin):
-		if u == but or (apart and but != null and u.home == but.home) or u.age != age or u.comm != who[0] or u.home == null or u.gone or u.dead \
-				or not u.node.visible or u.director != null or u.led or u.ill > 0.0 or u.state in ["sleep", "home"] \
-				or not (u.role == "villager" or u.role == "kin") or u.fighter or u.lying:   # (a guard at arms keeps the plain greeting)
+		if u == but or (apart and but != null and u.home == but.home) or u.age != age or u.comm != who[0] or not _usable(u) or _skip.has(u):
 			continue
 		var q := u.pos.distance_squared_to(near) + (0.0 if u.fem == who[1] else 1e6)
 		if q < bd:
@@ -257,13 +274,13 @@ static func stage_pair(g: Game, id: String, where: Vector2, at: float, here := f
 		var guest: Agents.Unit = null
 		var door := Vector2.INF
 		for h: Agents.Unit in a.folk:   # (nobody moves house for this: a host with open ground at the door and a neighbour of the right people)
-			if h.comm != wh[0] or h.age != 1 or h.home == null or h.gone or h.led or h.director != null or h.ill > 0.0:
+			if h.comm != wh[0] or h.age != 1 or not _usable(h):
 				continue
 			var d := _clear(g, g.door(h.home), 1.6)
 			if d == Vector2.INF:
 				continue
 			for u: Agents.Unit in a.folk:
-				if u.home != null and u.home != h.home and u.age == 1 and u.comm == wg[0] and u.director == null and not u.led and not u.gone and u.ill <= 0.0 \
+				if u != h and u.home != h.home and u.age == 1 and u.comm == wg[0] and _usable(u) and not Customs.kin(u, h) \
 						and g.door(u.home).distance_to(g.door(h.home)) < 6.5:
 					host = h
 					guest = u
@@ -292,21 +309,38 @@ static func stage_pair(g: Game, id: String, where: Vector2, at: float, here := f
 		host.pos = door
 		guest.pos = host.pos + Vector2(0.45, -0.45)
 	else:   # of one family, before their door
+		var door := where
+		if id in ["teh", "minum"]:   # (these are for home: the door of one who has open ground before it)
+			door = Vector2.INF
+			_skip = []
+			for k in 8:
+				door = _clear(g, g.door(x.home), 3.2)
+				if door != Vector2.INF:
+					break
+				_skip.append(x)
+				var other := _one(g, where, cs[0], y)
+				if other == null:
+					break
+				x = other
+			_skip = []
+			if door == Vector2.INF:
+				print("   no open ground before the house of any ", cs[0])
+				return null
+			_undo = [x, x.kid]
 		x.kid = y.pid
-		var door := where if here and not id in ["teh", "minum"] else _clear(g, g.door(x.home), 3.5)   # (pictures: where the camera is)
-		if door == Vector2.INF:
-			print("   no open ground before the house of ", a.name_of(x))
-			return null
 		x.pos = door + Vector2(-0.3, 0.3)
 		y.pos = door + Vector2(0.3, -0.3)
-	if id == "lalu":   # he comes walking by, a good step before her
-		var side := Vector2(Front.CAM.y, -Front.CAM.x)
-		x.pos = y.pos - side * 0.5 + Front.CAM * 0.35
-		x.node.rotation.y = atan2(side.x, side.y)
-		x.vel = 0.8
+		if id == "lalu":   # he comes walking by, a good step before her: all of his way inside the open ground
+			var side := Vector2(Front.CAM.y, -Front.CAM.x)
+			y.pos = door + side * 0.05 - Front.CAM * 0.175
+			x.pos = door - side * 0.45 + Front.CAM * 0.175
+			x.node.rotation.y = atan2(side.x, side.y)
+			x.vel = 0.8
 	a._place(x)
 	a._place(y)
+	c.broke = ""
 	if not c.start(id, x, y, "jumpa"):
+		print("   %s does not begin: %s; %s at %s, %s at %s" % [id, c.broke, a.name_of(x), x.pos, a.name_of(y), y.pos])
 		return null
 	var r := c.last
 	run(g, 0.05)
@@ -360,6 +394,7 @@ static func check(m: Node) -> void:
 	_rules(g)
 	_foods(g)
 	_heights(m)
+	_two_doors(g)
 	_played(g)
 	_called_away(g)
 	_saved(g)
@@ -580,6 +615,28 @@ static func _clear(g: Game, p: Vector2, within: float) -> Vector2:
 				best = q
 	return best
 
+## Open ground in the kampung that is before nobody's door (further than a call to come in reaches).
+static func _lane(g: Game) -> Vector2:
+	var doors: Array[Vector2] = []
+	var seen := {}
+	for l: Array[Agents.Unit] in [g.agents.folk, g.agents.kin]:
+		for u: Agents.Unit in l:
+			if u.home != null and not seen.has(u.home):
+				seen[u.home] = true
+				doors.append(g.door(u.home))
+	var from := _spot(g)
+	for ring in range(1, 16):
+		for k in ring * 6:
+			var q := from + Vector2.from_angle(k * TAU / (ring * 6.0)) * (ring * 1.0)
+			var far := true
+			for d: Vector2 in doors:
+				if d.distance_to(q) < 3.2:
+					far = false
+					break
+			if far and _clear(g, q, 0.05) != Vector2.INF:
+				return _clear(g, q, 0.05)
+	return Vector2.INF
+
 ## Open ground right at the door of a house.
 static func _spot(g: Game) -> Vector2:
 	for b in g.blds:
@@ -588,6 +645,31 @@ static func _spot(g: Game) -> Vector2:
 			if q != Vector2.INF:
 				return q
 	return Vector2.INF
+
+## Two doors close together: whoever is asked first, either may bring the plate or call the other in.
+static func _two_doors(g: Game) -> void:
+	var c := g.customs
+	var tried := 0
+	var wrong := 0
+	for x: Agents.Unit in g.agents.folk:
+		for y: Agents.Unit in g.agents.folk:
+			if tried >= 60 or x.age != 1 or y.age != 1 or x.home == null or y.home == null or x.home == y.home or Customs.kin(x, y) or x.gone or y.gone:
+				continue
+			var p := (g.door(x.home) + g.door(y.home)) * 0.5
+			if p.distance_to(g.door(x.home)) >= 1.75:
+				continue
+			var was := [x.pos, y.pos]
+			x.pos = p
+			y.pos = p
+			tried += 1
+			for id: String in ["naik", "juadah"]:
+				if id == "juadah" and (c.food_for(x.comm, y.comm) == "" or c.food_for(y.comm, x.comm) == ""):
+					continue
+				if not c.fits(id, x, y) or not c.fits(id, y, x):
+					wrong += 1
+			x.pos = was[0]
+			y.pos = was[1]
+	_ok(tried > 0 and wrong == 0, "between two doors close together either is the one at home (%d pairs, %d wrong)" % [tried, wrong])
 
 ## Each custom in the kampung, by the two it belongs to: it begins, both play on one clock, the hands meet there too,
 ## it ends, and both are free and go on with their day.
@@ -606,7 +688,7 @@ static func _played(g: Game) -> void:
 			continue
 		var x := r.a
 		var y := r.b
-		var right: bool = (id == "lalu" or c.fits(id, x, y, "jumpa")) and x.rite == Customs.ANIMS[id][0] and y.rite == Customs.ANIMS[id][1] and x.gm == y and y.gm == x
+		var right: bool = (id == "lalu" or _fit(c, r, "jumpa")) and x.rite == Customs.ANIMS[id][0] and y.rite == Customs.ANIMS[id][1] and x.gm == y and y.gm == x
 		var near := 9.0
 		var both := true
 		var guard := 0
@@ -642,6 +724,12 @@ static func _played(g: Game) -> void:
 		var done: bool = int(c.count.get(id, 0)) >= 1
 		_ok(right and both and done and near <= TOUCH * 1.5 and _free(x) and _free(y),
 			"%s: %s %d and %s %d; in step %s, hands %.3f apart, both free after %.1f s" % [id, x.comm, x.age, y.comm, y.age, both, near, guard * 0.1])
+		if not right:
+			print("   not theirs: %s fits %s, rites '%s' '%s', %s %s" % [id, _fit(c, r, "jumpa"), x.rite, y.rite, x.state, y.state])
+		for u: Agents.Unit in [x, y]:
+			if not _free(u):
+				var rg: Anim.Rig = u.node.get_meta(&"rig")
+				print("   not free: %s rite '%s' gr %.2f gm %s cue %s %s director %s, %s" % [u.comm, u.rite, u.gr, u.gm != null, rg.cue, rg.cue2, u.director != null, u.state])
 		if not done:
 			print("   broken off: ", c.broke)
 		(_undo[0] as Agents.Unit).kid = _undo[1]
@@ -741,7 +829,10 @@ static func _walked(m: Node, g: Game) -> void:
 	var a := g.agents
 	var c := g.customs
 	var w: Walk = m.walk
-	var where := _spot(g)
+	var where := _lane(g)   # (at nobody's door: there a greeting between grown people is the greeting, not a call to come in)
+	_ok(where != Vector2.INF, "open ground away from every door")
+	if where == Vector2.INF:
+		return
 	var cases := [
 		["cium", ["melayu", false, 0], ["melayu", true, 2], true], ["kaki", ["india", true, 0], ["india", false, 2], true],
 		["yi", ["cina", false, 0], ["cina", true, 2], true], ["salam", ["melayu", true, 1], ["melayu", true, 1], false],
@@ -773,7 +864,7 @@ static func _walked(m: Node, g: Game) -> void:
 		w._do("greet")
 		var r := c.in_rite(u)
 		var id: String = r.id if r != null else ""
-		var okay: bool = id == cs[0] or (id == "naik" and cs[0] in ["", "hormat"])   # (met at a door, grown people are asked in)
+		var okay: bool = id == cs[0]
 		var what := "the walked %s %d greets %s %d: %s" % [u.comm, u.age, e.comm, e.age, id if id != "" else "the plain greeting"]
 		if r != null:
 			okay = okay and r.why == "saya" and u.led
@@ -854,7 +945,7 @@ static func _by_themselves(g: Game) -> void:
 				kinds[r.id] = int(kinds.get(r.id, 0)) + 1
 				if first < 0.0:
 					first = t
-				if r.b != null and r.id != "lalu" and not c.fits(r.id, r.a, r.b, r.why if r.why != "pagi" and r.why != "pulang" and r.why != "belayar" else "rumah") and not c.fits(r.id, r.a, r.b, "jumpa"):
+				if r.b != null and r.id != "lalu" and not _fit(c, r, r.why if r.why != "pagi" and r.why != "pulang" and r.why != "belayar" else "rumah") and not _fit(c, r, "jumpa"):
 					wrong += 1
 					print("   not theirs: %s %s %d with %s %d" % [r.id, r.a.comm, r.a.age, r.b.comm, r.b.age])
 	_ok(began >= 1 and first <= 120.0, "left alone (%d children, %d old people): the first custom after %.0f s, %d in four minutes %s" % [kids, old, first, began, kinds])
