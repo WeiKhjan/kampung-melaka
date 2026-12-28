@@ -895,6 +895,9 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 			break
 	return Vector2(t.x + 0.5, t.y + 0.5)
 
+signal built            # the land stands (at once, unless a loading screen is drawn between its pieces)
+var whole := false
+
 func _ready() -> void:
 	_noise_tex = _make_noise()
 	look = Look.new()
@@ -909,15 +912,19 @@ func _ready() -> void:
 	_mark.position = Vector3(_mo.x, 0, _mo.y)
 	_mark.scale = Vector3.ONE * _ms
 	add_child(_mark)
-	_build_ground()
+	# (with a loading screen up, a frame is drawn between the pieces: Loading.step; without one nothing waits)
+	await _build_ground()
+	await Loading.step("water")
 	_build_water()
 	if site_id <= 1:
 		_build_fall()
 		_build_cliff()
 	_build_bridges()
-	_build_plants()
+	await Loading.step("trees")
+	await _build_plants()
 	RenderingServer.frame_pre_draw.connect(_cull_plants)
 	_index_plants()   # stand
+	await Loading.step("sights")
 	match site_id:
 		0: _build_landmarks()
 		1: _landmarks_kinabalu()
@@ -932,6 +939,8 @@ func _ready() -> void:
 		10: _landmarks_bujang()
 	_build_slab_dressing()
 	_build_clearings()
+	whole = true
+	built.emit()
 
 # ---------- shared look ----------
 
@@ -1088,6 +1097,8 @@ func _build_ground() -> void:
 	for b in gn:
 		for a in gn:
 			hs[b * gn + a] = _look_h(a * step, b * step)
+		if b % 16 == 15:
+			await Loading.step("land")   # (see below)
 	for cz in range(0, N, CHUNK):
 		for cx in range(0, N, CHUNK):
 			var v := PackedVector3Array()
@@ -1147,6 +1158,7 @@ func _build_ground() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			add_child(mi)
 			_ground[Vector2i(cx, cz)] = [mi, v, nn, cc, uv, uv2, idx]
+		await Loading.step("land")   # (a row of ground is laid: with a loading screen up, a picture is drawn; otherwise nothing waits)
 
 ## Paints the ground afresh round these tiles (keys): their jungle is gone for good, or back.
 ## Many at once (a save being loaded) repaint their whole pieces of ground; one or two only what lies round them.
@@ -1888,6 +1900,7 @@ func _build_plants() -> void:
 				GRASS:
 					if wd < 1.3 and rng.randf() < 0.35:
 						put.call(["flower", "fern", "rock", "bush"][rng.randi() % 4], i + rng.randf_range(0.2, 0.8), j + rng.randf_range(0.2, 0.8), rng.randf_range(0.75, 1.15))
+	await Loading.step("trees")   # (as in _build_ground: a picture of the loading screen, when one is up)
 	# life along the river: boulders with foam collars, reeds, lotus in the slack water
 	var collars: Array = []
 	if site_id == 0:
@@ -1975,6 +1988,7 @@ func _build_plants() -> void:
 			put.call("frond", x, z, rng.randf_range(0.7, 1.0))
 	rng = own
 	for kname: String in KINDS:
+		await Loading.step("trees")
 		for vi in int(KINDS[kname][0]):
 			var l: Array = (lists[kname] as Array)[vi]
 			if l.is_empty():

@@ -467,7 +467,18 @@ body {
 	}).then(() => {
 		if (!over) {
 			over = true;
-			overlay.remove();
+			// The game has started, but its first screen is not whole yet, and while it works on that it draws
+			// nothing. This cover, whose bar goes on moving meanwhile, stays until the game says so (Loading.done in
+			// loading.gd calls kmReady). Under it lies the game's own loading screen, with the same picture in the
+			// same place: should the call never come, the cover goes after a while and that one is seen.
+			let gone = false;
+			window.kmReady = () => {
+				if (!gone) {
+					gone = true;
+					overlay.remove();
+				}
+			};
+			setTimeout(window.kmReady, 45000);
 		}
 	}, (err) => fail(loaded ? 'engine' : 'net', err));
 }());

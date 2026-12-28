@@ -33,6 +33,10 @@ var _frame_cost := 0.0
 var _measure_speed := false
 
 func arg(name_: String, def := "") -> String:
+	if Loading.args.has(name_):   # (a check playing the part of a player's own start)
+		return Loading.args[name_]
+	if not Loading.args.is_empty():
+		return def
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--" + name_ + "="):
 			return a.substr(name_.length() + 3)
@@ -47,6 +51,14 @@ func _ready() -> void:
 	Diag.note("start, %s, window %s" % [RenderingServer.get_video_adapter_name(), get_window().size])
 	if arg("lang") != "":
 		L.lang = int(arg("lang"))
+	# the loading screen (Loading): up already when the game starts or starts again; nothing of the game moves under
+	# it until the kampung is whole, and a frame is drawn between the pieces of the work
+	Loading.lang = L.lang
+	var paced := arg("sheet") == "" and arg("icon") == "" and arg("bake") == "" and Loading.cover(get_tree(), "boot", "")
+	if paced:
+		process_mode = Node.PROCESS_MODE_DISABLED
+		get_viewport().disable_3d = true   # under the cover only the cover is drawn: the pictures in between cost next to nothing
+		await Loading.step("land")
 	MB.init_materials()
 	if arg("sheet") != "":
 		await _sheet()
@@ -68,6 +80,9 @@ func _ready() -> void:
 	Terrain.use_site(run_site if run_site >= 0 else (int(arg("site")) if arg("site") != "" else Game.saved_site()))
 	terrain = Terrain.new()
 	add_child(terrain)
+	if not terrain.whole:
+		await terrain.built
+	await Loading.step("village")
 	rig = CamRig.new()
 	add_child(rig)
 	sky = DaySky.new()
@@ -89,12 +104,15 @@ func _ready() -> void:
 		get_tree().quit(0 if good else 1)
 		return
 	await thumbs.build()
+	if paced:
+		await _warm()
 	game = Game.new()
 	sfx.game = game   # each building has its own voice when zoomed in
 	add_child(game)
 	game.setup(terrain, sky)
 	game.agents.rig = rig   # who is close to the camera gets sounds and glances
 	game.agents.sfx = sfx
+	await Loading.step("paint")
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(rig, sky, game, terrain)
@@ -107,9 +125,11 @@ func _ready() -> void:
 	if game.settled and not Game.SAVE_OFF and SaveFile.slot == "" and Shelf.count() > 0:
 		Shelf.tidy(game.kid, game.saved_at)   # (left from being stopped half way to this kampung)
 	updater = Updater.of(self)   # a newer version of the game, for installed copies
+	await Loading.step("paint")
 	ui = UI.new()
 	add_child(ui)
 	ui.setup(game, rig, thumbs, self)
+	await Loading.step("paint")
 	walk = Walk.new()
 	add_child(walk)
 	walk.setup(game, rig, ui, self)
@@ -132,11 +152,16 @@ func _ready() -> void:
 		Demo.run(self, arg("demo"))
 	if game.run != null and (arg("bot") != "" or arg("shot") != ""):
 		game.run.briefed = true   # checks: nobody to read it to
+	if paced:
+		process_mode = Node.PROCESS_MODE_INHERIT   # the kampung is whole
 	if arg("play") != "" or arg("demo") != "" or arg("bot") != "" or game.run != null:
 		start_play()
 	else:
 		ui.show_title()
 		ui.show_trouble()
+	if paced:
+		get_viewport().disable_3d = false   # the land is drawn for the first time, once, still under the cover: the one long piece that cannot be cut
+		Loading.done()
 	for placed: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
 		var id := placed.get_slice("@", 0)   # (review: --placed=rumah_pelawat@2: at that level)
 		var at := Demo.spot(game, id)
@@ -425,6 +450,9 @@ func _ready() -> void:
 			await Review.check_front(self)
 			get_tree().quit()
 			return
+		if arg("check") == "loading":
+			await Review.check_loading(self)
+			return
 		if arg("check") == "help":
 			await Review.check_help(self)
 			get_tree().quit()
@@ -629,15 +657,25 @@ func found(n: int) -> bool:
 	if kept == "":
 		ui.toast(L.t("kp_full", [Shelf.ROOM]) if Shelf.full() else L.t("save_failed"), 1)
 		return false
+	var paced := false
 	if n != Terrain.site_id or not Terrain.wild_on:
+		paced = Loading.cover(get_tree(), "enter", L.t("s_" + str(Terrain.SITES[n]["id"])))
+		if paced:   # the new land is laid out behind the loading screen, with a frame between its pieces
+			process_mode = Node.PROCESS_MODE_DISABLED
+			get_viewport().disable_3d = true   # (under the cover only the cover is drawn)
+			await Loading.step("land")
 		Terrain.wild_on = arg("wild") != "0" and arg("demo") == "" and arg("placed") == ""   # a new kampung begins in the jungle
 		Terrain.use_site(n)
 		var old := terrain
+		old.visible = not paced
 		terrain = Terrain.new()
 		terrain.sun = sky.sun
 		add_child(terrain)
+		if not terrain.whole:
+			await terrain.built
 		game.terrain = terrain   # game, agents and ui all look the land up here
 		old.queue_free()
+		await Loading.step("village")
 	else:
 		terrain.set_cleared([])
 		for d in terrain.deposits:
@@ -646,6 +684,10 @@ func found(n: int) -> bool:
 	cloud.retire()   # the new kampung gets a code of its own; the cloud keeps the old one
 	game.reset_game()
 	start_play()
+	if paced:
+		process_mode = Node.PROCESS_MODE_INHERIT
+		get_viewport().disable_3d = false
+		Loading.done()
 	if left != "":
 		ui.toast(L.t("cloud_left", [Cloud.pretty(left)]), 0)
 	if kept != "none":
@@ -673,10 +715,78 @@ func put_away() -> String:
 	return id
 
 ## The game starts again from the save on this device; `then` "play": straight into the kampung, past the title.
-func _restart(then := "") -> void:
+func _restart(then := "", name_ := "") -> void:
 	RunUI.after = then
 	Game.SAVE_OFF = true          # nothing may write the kampung that was played over the file while we restart
 	Engine.time_scale = 1.0
+	_reload(name_)
+
+## Loading: the shapes of the people and buildings in the save that is about to be read are made ahead, a few at a
+## time with a picture drawn in between. Reading the save then finds them made (Chars and Models keep every shape
+## they have built) and is short. Nothing of the kampung itself is touched here, and a save that cannot be read is left to Game.
+func _warm() -> void:
+	if Game.SAVE_OFF or not SaveFile.exists():
+		return
+	var d := SaveFile.newest()
+	var seen := {}
+	var t := Time.get_ticks_msec()
+	var ids: Array[String] = []   # the buildings in the order the game will have them (Game._load_from)
+	for e: Variant in (d.get("blds") if typeof(d.get("blds")) == TYPE_ARRAY else []):
+		if typeof(e) == TYPE_ARRAY and (e as Array).size() > 0 and typeof(e[0]) == TYPE_STRING and D.B.has(e[0]):
+			ids.append(e[0])
+	# the people, as the save remembers them: [community, woman, which of three looks, name, household, where they
+	# work, ...] (Agents.remember), in their own dress and in that of their work (Agents._kind)
+	for e: Variant in (d.get("folk") if typeof(d.get("folk")) == TYPE_ARRAY else []):
+		if typeof(e) != TYPE_ARRAY or (e as Array).size() < 3 or typeof(e[0]) != TYPE_STRING or not D.COMM_INFO.has(e[0]) or not _num(e[1]) or not _num(e[2]):
+			continue
+		var kind: String = D.COMM_INFO[e[0]]["f" if bool(e[1]) else "m"]
+		var at := int(e[5]) if (e as Array).size() > 5 and _num(e[5]) else -1
+		match ids[at] if at >= 0 and at < ids.size() else "":
+			"jeti": kind = "nelayan"
+			"pemburu": kind = "pemburu"
+			"lombong": kind = "pelombong"
+			"kedai":
+				if e[0] == "cina":
+					kind = "nyonya" if bool(e[1]) else "baba"
+		var key := "%s:%d" % [kind, int(e[2])]
+		if seen.has(key) or not Chars.COSTUMES.has(kind):
+			continue
+		seen[key] = true
+		Chars._meshes(kind, int(e[2]))
+		if Time.get_ticks_msec() - t > 50:
+			await Loading.step("village")
+			t = Time.get_ticks_msec()
+	var list: Variant = d.get("blds")
+	if typeof(list) != TYPE_ARRAY:
+		return
+	for e: Variant in list:
+		if typeof(e) != TYPE_ARRAY or (e as Array).size() < 5 or typeof(e[0]) != TYPE_STRING or not D.B.has(e[0]) or not _num(e[1]) or not _num(e[4]):
+			continue
+		if int(e[1]) < 1 or int(e[1]) > D.max_lvl(e[0]):
+			continue
+		var key := "%s:%d:%d" % [e[0], int(e[1]), int(e[4])]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		Models.mesh(e[0], 1, int(e[4]))            # (every building is first put down as it is when new...
+		Models.mesh(e[0], int(e[1]), int(e[4]))    # ...and then raised to what it has become)
+		if D.FRUIT.has(e[0]):
+			Models.bare(e[0], 1)
+			Models.bare(e[0], int(e[1]))
+		if Time.get_ticks_msec() - t > 50:
+			await Loading.step("village")
+			t = Time.get_ticks_msec()
+
+static func _num(v: Variant) -> bool:
+	return typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_BOOL
+
+## Everything is built again from what is on this device, behind the loading screen (Loading) where there is one:
+## it is on the glass before the long work begins, and it lives through the change of scene. `name_`: what it says
+## is being opened (nothing: the game's own name).
+func _reload(name_ := "") -> void:
+	if Loading.cover(get_tree(), "enter", name_ if name_ != "" else L.t("title")):
+		process_mode = Node.PROCESS_MODE_DISABLED   # the kampung that is left stands still
+		await get_tree().process_frame
 	get_tree().reload_current_scene()
 
 ## Goes over to another of the player's kampungs: the present one is put among the others, the chosen one takes its
@@ -699,7 +809,7 @@ func open_kampung(id: String) -> bool:
 		return false
 	Shelf.remove(id)
 	cloud.resume([e["code"], e["rev"], e["newer"]])
-	_restart("play")
+	_restart("play", Shelf.title(e))
 	return true
 
 ## Deletes one of the kampungs that wait. What it had in the cloud stays there, under its code.
@@ -724,7 +834,7 @@ func drop_current() -> void:
 			continue
 		Shelf.remove(e["id"])
 		cloud.resume([e["code"], e["rev"], e["newer"]])
-		_restart("play")
+		_restart("play", Shelf.title(e))
 		return
 	SaveFile.clear()
 	_restart()
@@ -754,7 +864,7 @@ func go_run(which: String) -> void:
 		Cabaran.pending = which
 	Game.SAVE_OFF = true   # nothing more is written on the way out
 	Engine.time_scale = 1.0
-	get_tree().reload_current_scene()
+	_reload(Cabaran.title(which if which != "" else Cabaran.unfinished()))
 
 ## Back to the player's own kampung (a run that is not over waits where it was left).
 func go_home() -> void:
@@ -764,7 +874,7 @@ func go_home() -> void:
 	Cabaran.pending = ""
 	Game.SAVE_OFF = true
 	Engine.time_scale = 1.0
-	get_tree().reload_current_scene()
+	_reload()
 
 func apply_quality() -> void:
 	var low := Prefs.low
@@ -863,7 +973,9 @@ func _on_tap(sp: Vector2) -> void:
 		ui.close_sheet()
 
 func _notification(what: int) -> void:
-	if game == null:
+	if game == null or Loading.busy:   # a kampung half put together: Back does nothing, closing saves nothing
+		if what == NOTIFICATION_WM_CLOSE_REQUEST and Loading.busy:
+			get_tree().quit()
 		return
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and ui.picking:
 		ui._pick_back.call()
@@ -948,7 +1060,7 @@ func adopt_save(text: String) -> bool:
 	cloud.keep()
 	Game.SAVE_OFF = true          # nothing may write the old kampung over the new file while we restart
 	Engine.time_scale = 1.0
-	get_tree().reload_current_scene()
+	_reload(Shelf.place(d) if d.has("site") else "")
 	return true
 
 ## With a kampung code, the cloud copy is refreshed every few minutes of play.
