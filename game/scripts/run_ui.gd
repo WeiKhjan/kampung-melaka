@@ -95,10 +95,11 @@ func _open_modal(width := 500.0) -> VBoxContainer:
 	var v := ui.vbox(8)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(v)
-	# as tall as what is in it, up to the screen
+	# as tall as what is in it, up to the screen (it sits in the middle: as much free below as a camera hole takes above)
+	var ins := ui._insets(vs)
 	var fit := func() -> void:
 		if is_instance_valid(sc) and is_instance_valid(v):
-			sc.custom_minimum_size.y = minf(v.get_combined_minimum_size().y, vs.y - 60.0)
+			sc.custom_minimum_size.y = minf(v.get_combined_minimum_size().y, vs.y - 60.0 - 2.0 * maxf(ins.x, ins.y))
 	v.minimum_size_changed.connect(fit)
 	fit.call_deferred()
 	return v
@@ -155,7 +156,10 @@ func show_picker(back: Callable) -> void:
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
 		pad.add_theme_constant_override("margin_" + side, 16)
-	pad.add_theme_constant_override("margin_top", int(ui.top.position.y) + 8)
+	var ins := ui._insets(vs)
+	var room := vs.y - ins.x - ins.y   # what a camera hole and the phone's own bar below leave: the buttons stay above it
+	pad.add_theme_constant_override("margin_top", int(ins.x) + 16)
+	pad.add_theme_constant_override("margin_bottom", int(ins.y) + 16)
 	ui.title.add_child(pad)
 	var v := ui.vbox(8)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -175,16 +179,16 @@ func show_picker(back: Callable) -> void:
 	var cards: BoxContainer
 	var card := Vector2.ZERO
 	if wide:
-		card = Vector2(clampf((vs.x - 32.0 - gap * (n - 1)) / n, 228.0, 300.0), minf(480.0, vs.y - 236.0))
+		card = Vector2(clampf((vs.x - 32.0 - gap * (n - 1)) / n, 228.0, 300.0), minf(480.0, room - 256.0))
 		cards = ui.hbox(gap)
 		cards.alignment = BoxContainer.ALIGNMENT_CENTER
 		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.custom_minimum_size = Vector2(0, card.y)
 	else:
-		card = Vector2(vs.x - 32.0, clampf((vs.y - 290.0 - gap * (n - 1)) / n, 164.0, 196.0))   # all five without scrolling where they fit
+		card = Vector2(vs.x - 32.0, clampf((room - 290.0 - gap * (n - 1)) / n, 164.0, 196.0))   # all five without scrolling where they fit
 		cards = ui.vbox(gap)
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.custom_minimum_size = Vector2(0, minf(card.y * n + gap * (n - 1), vs.y - 290.0))
+		scroll.custom_minimum_size = Vector2(0, minf(card.y * n + gap * (n - 1), room - 290.0))
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(scroll)
 	scroll.add_child(cards)

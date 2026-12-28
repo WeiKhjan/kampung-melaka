@@ -4172,6 +4172,8 @@ func _draw_sites() -> void:
 		pad.add_theme_constant_override("margin_" + side, 16)
 	var above := int(top.position.y) + 8   # below a notch
 	pad.add_theme_constant_override("margin_top", above)
+	var below := 16 + int(_insets(vs).y)   # above the phone's own bar
+	pad.add_theme_constant_override("margin_bottom", below)
 	title.add_child(pad)
 	var v := vbox(12)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -4215,7 +4217,7 @@ func _draw_sites() -> void:
 	else:
 		# the chart across the top, as tall as leaves the card under it room for its picture
 		var w := vs.x - 32.0
-		var rest := vs.y - above - 16.0 - 56.0 - 60.0 - 36.0
+		var rest := vs.y - above - below - 56.0 - 60.0 - 36.0
 		var map_h := roundf(clampf(rest - 560.0, w / SiteMap.ASPECT_MAX, w / SiteMap.ASPECT_MIN))
 		_site_map.custom_minimum_size = Vector2(0, map_h)
 		var slot := MarginContainer.new()
