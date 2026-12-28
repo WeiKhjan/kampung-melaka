@@ -663,6 +663,7 @@ func hall() -> Venue:
 	var had: Venue = _venue.get("hall")
 	if had == null or (had.b != null and (not g.blds.has(had.b) or not of(had.b).o.is_equal_approx(had.o) or had.rot != had.b.rot)):
 		var b := g.find("balai")
+		_venue.erase("hall")   # (open_ground would hand back the one that is gone)
 		_venue["hall"] = of(b) if b != null else open_ground(4, 4, _heart(), "hall")
 	return _venue["hall"]
 

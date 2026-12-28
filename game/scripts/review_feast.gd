@@ -131,6 +131,14 @@ static func _scenes(m: Node, g: Game, f: Festival) -> void:
 	g.demolish(hall)
 	await _look(m)
 	_ok(not f.acts.has(a), "the hall is pulled down: its scene is over")
+	g.sky.t = 0.47
+	f.snap_for = 3
+	await _look(m)
+	var meal := f.act("main") as FestActs.Scene
+	var air := 0
+	for p in (meal.parts if meal != null else []):
+		air += int(p.lift > 0.19)   # (as high as the seats round the mats in the hall)
+	_ok(meal != null and meal.v.b == null and meal.parts.size() >= 5 and air == 0, "the feast of the evening is then held on open ground, %d there, %d of them in the air" % [meal.parts.size() if meal != null else 0, air])
 	var back := Demo.spot(g, "balai")   # (the banquet needs one again)
 	if back.x >= 0:
 		g.place("balai", back.x, back.y, true)
