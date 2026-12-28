@@ -425,7 +425,7 @@ func quit(u: Agents.Unit) -> void:
 	vel = 0.0
 	if u != null and (was or (_safe != Vector2.INF and not home_side(u.pos))):
 		if u.pos.distance_to(_safe) > 4.0:
-			w.ui.toast(L.t("boat_home", [a.name_of(u)]), 0)
+			w.ui.notes.news(L.t("boat_home", [a.name_of(u)]), 0)
 		_step_out(u, _safe)
 		u.path = PackedVector2Array()   # whoever has called them sends them on from here (Festival._part)
 		u.pi = 0

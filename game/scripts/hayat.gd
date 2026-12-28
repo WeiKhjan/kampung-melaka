@@ -758,7 +758,7 @@ func _settle(u: Agents.Unit, kept: bool) -> void:
 		var line := fill(tx(out["say"]), Story.who(u), str(nw["tok"]))
 		if not tx(out["say"]).contains("{me}"):
 			line = "%s · %s" % [g.agents.name_of(u), line]
-		g.toast.emit(line, 2 if kept else 0)
+		g.toast.emit(line, (2 if kept else 0) + Notes.OWN)
 		if is_instance_valid(u.node):
 			g.floater.emit(u.node.position + Vector3(0, 0.8, 0), "", "heart" if kept else "sad")
 			g.sound.emit("good" if kept else "error", u.node.position)
@@ -917,7 +917,7 @@ func _tell(fresh: Array) -> void:
 			return
 		pick = fresh[randi() % fresh.size()]
 	_told = g.day
-	g.spot.emit(L.t("hy_spot", [g.agents.name_of(pick), title(pick)]), 2, func() -> Vector3:
+	g.spot.emit(L.t("hy_spot", [g.agents.name_of(pick), title(pick)]), 2 + (Notes.OWN if pick.pin or bool(life(pick)["me"]) else 0), func() -> Vector3:
 		return pick.node.position if not pick.gone and is_instance_valid(pick.node) and at_cross(pick) else Vector3.INF)
 
 # ---------- in words ----------

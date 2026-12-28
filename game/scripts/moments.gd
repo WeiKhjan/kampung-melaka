@@ -53,7 +53,7 @@ func setup(m: Node) -> void:
 	rig.touched.connect(func() -> void: _touch = 0.0)
 	rig.tapped.connect(func(_p: Vector2) -> void: _touch = 0.0)
 	g.spot.connect(func(_text: String, kind: int, where: Callable) -> void:
-		if kind == 1:   # a warning: trouble
+		if kind % Notes.OWN == 1:   # a warning: trouble
 			_want(where, FOE_ZOOM))
 	g.drama.connect(func(where: Callable, secs: float) -> void:
 		# everybody's moment: in close, and the picture is framed like a film for as long as it lasts
@@ -234,7 +234,7 @@ func _night(dt: float) -> void:
 		if not Prefs.told_night and pace > 1.0:
 			Prefs.told_night = true
 			Prefs.save_all()
-			ui.toast(L.t("night_quick"), 0)
+			ui.notes.news(L.t("night_quick"), 0)
 	_set_pace(move_toward(pace, want, dt * 4.0))
 
 func _set_pace(p: float) -> void:

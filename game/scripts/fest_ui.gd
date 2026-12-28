@@ -70,8 +70,6 @@ func layout() -> void:
 	box.reset_size()
 	var q := ui.quest_box
 	box.position = Vector2(q.position.x, q.position.y + q.size.y + 6.0)
-	if ui.toasts.position.x < box.position.x + box.size.x + 8.0:
-		ui.toasts.position.y = maxf(ui.toasts.position.y, box.position.y + box.size.y + 6.0)
 
 func open(what: String) -> void:
 	if what == "feast":
