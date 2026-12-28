@@ -434,7 +434,7 @@ func pull(u: Agents.Unit) -> String:
 
 ## Something is caught or picked up: counted, measured, and into the stores. Returns {"id", "new" (the first of its
 ## kind), "n" (how many by now), "size", "record" (the longest yet), "get": {good: amount}}.
-func take(u: Agents.Unit, id: String, size := 0) -> Dictionary:
+func take(u: Agents.Unit, id: String, size := 0, from: Node3D = null) -> Dictionary:
 	var k := kind(id)
 	if k.is_empty():
 		return {}
@@ -452,6 +452,8 @@ func take(u: Agents.Unit, id: String, size := 0) -> Dictionary:
 			var took := g.add(r, n, at)
 			if took > 0.0:
 				out["get"][r] = int(took)
+	if u != null:
+		g.gathered.emit(at, out["get"], from)
 	g.stats["finds"] = int(g.stats.get("finds", 0)) + 1
 	g.bonds.cheer(0.5 if first else 0.1)
 	if u != null:
@@ -563,8 +565,9 @@ func pick(u: Agents.Unit, i: int) -> Dictionary:
 	if not there(i):
 		return {}
 	picked[i] = true
+	var res := take(u, str(spots[i]["id"]), 0, spots[i]["node"])
 	_node(i)
-	return take(u, str(spots[i]["id"]))
+	return res
 
 ## Every step: the rain is remembered, and the things on the ground come and go with the hour.
 func tick(dt: float) -> void:
