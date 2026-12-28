@@ -17,13 +17,13 @@ grandmother.
 
 | Custom (id) | Who with whom | How it is done in the game | Mark | Sources |
 |---|---|---|---|---|
-| **Salam cium tangan** (`cium`) | A Malay child with a parent, grandparent or any Malay elder. A grown son or daughter with their own elders; outside the family only man to man and woman to woman. | The younger one begins: both hands go out, the body leans in. The elder gives the **right** hand, held low for a child. It is taken in both hands, the head is bowed until the brow and nose rest on it, eyes shut, a breath long. The elder's free hand rests on the bowed head; a word of blessing. Then the younger one's own right hand goes to the heart. Never a full bend to the ground: it must not look like prostration. | living; hand-kissing of elders and teachers is old across the Malay world | [1] [2] [3] [4] |
+| **Salam cium tangan** (`cium`) | A Malay child with a parent, grandparent or any Malay elder. A grown son or daughter with their own elders; outside the family only man to man and woman to woman. | The younger one begins: both hands go out, the body leans in. The elder gives the **right** hand, held low for a child. It is taken in both hands, the head is bowed until the nose rests on it, eyes shut, a breath long. The elder's free hand rests on a child's bowed head; with a grown son or daughter it closes over their hands instead. A word of blessing. Then the younger one's own right hand goes to the heart. Never a full bend to the ground: it must not look like prostration. | living; hand-kissing of elders and teachers is old across the Malay world | [1] [2] [3] [4] |
 | **Salam** (`salam`) | Two grown Malays of the same sex, or of one family. | Both hands out, a light clasp without a grip, then the right hand is brought to the heart with a small nod. | living | [4] [5] |
 | **Hand on the heart** (part of `hormat`) | A Malay man and a Malay woman who are not of one family; a Malay with anybody of another community. | No hand is taken. The right hand on the heart, a nod, a smile. | living | [4] [5] [6] |
 | **Each in their own way** (`hormat`) | People of two communities; the younger greets first, the other answers a moment later in their own way. | Malay: hand on the heart. Chinese: fist in palm and a nod. Tamil: palms together (*vanakkam*). Kadazan and Iban: a raised hand and a nod (see "left out"). | living | [4] [7] [8] |
 | **Zuoyi, and calling the elder first** (`yi`) | A Chinese child (or a younger one of the family) before an elder. | The child speaks first (calls the elder by their title), then the joined hands, fist in palm, rise to the brow and come down with a bow from the waist. The elder answers with a nod and fist in palm. | old (the bow with joined hands is the ordinary greeting of Ming times; the handshake came much later) | [7] [9] |
 | **Tea with both hands** (`teh`) | A younger Chinese person to an elder of the house, near home. | The cup on its saucer is held out with both hands and a lowered head; the elder takes it with both hands and sips. | old | [7] [10] |
-| **Touching the feet, and the blessing** (`kaki`) | A Tamil child, or grown child, with an elder of their own family. | Palms together first; then down, knees giving, both hands to the elder's feet for a breath; up, palms together, head bowed. The elder's right hand is raised over the bowed head while the blessing is said, then palms together in answer. Seldom: it is for a morning, a leave-taking, a homecoming, not for every meeting. | old | [11] [12] |
+| **Touching the feet, and the blessing** (`kaki`) | A Tamil child, or grown child, with an elder of their own family. | Palms together first; then a step nearer and down, knees giving, the right hand to the elder's feet for a breath and from there to one's own brow; up, palms together, head bowed. The elder's right hand is raised and comes over the bowed head while the blessing is said. Seldom: it is for a morning, a leave-taking, a homecoming, not for every meeting. | old | [11] [12] |
 | **Vanakkam** (in `hormat`, and the plain greeting) | Tamil villagers with everybody. | Palms together at the chest, the head bowed. | old | [11] |
 | **Kolam at the door** (`kolam`) | A Tamil woman at her own door, at first light, once a day. | Drawn on the ground in rice flour (the game's existing drawing, now also on ordinary days). | old | [13] |
 | **The betel box** (`sirih`) | The one at home and a grown caller at the door, of any community. | The box (*tepak sirih*) is held out with both hands and a lowered head; the guest takes a quid with the **right** hand and chews; the box stays with the host. | old: "everyday hospitality consisted in the sharing of betel, not food" (Reid); offered in Malay, Tamil, Peranakan and Iban houses alike | [14] [15] [16] [17] |
@@ -51,6 +51,10 @@ The game already knew one rule: Muslims do not work where rice wine is made or p
 - **Brow, nose or lips?** The hand is "kissed" with the nose and brow, not the lips or the cheek; some religious
   writers ask that it never look like a prostration [2] [3]. The game shows a bow of the head onto the hand held in
   both hands, never a kneel in everyday life (the kneeling form already in the game stays with the Raya morning).
+  The game's figures have large heads and short arms: a hand held where the brow could reach it cannot be held at
+  all, so the face is lowered until the nose is on the hand and the brow just over it.
+- **One hand or two at the feet?** Both are described [11] [12]; the right hand alone, then brought to one's own
+  brow, is the everyday form and the one the figures can do without the head going into the elder. Chosen.
 - **Children and unrelated adults.** Rules on touch between the sexes apply to grown people; a child greets every
   elder. Grown people outside the family: only man to man and woman to woman; otherwise the hand on the heart.
 - **Touching feet.** In most Tamil families it is for occasions and for one's own elders, and elders sometimes stop
@@ -82,6 +86,8 @@ Two people play on one clock and are told every step where the other's hand, hea
 every pair of heights (a child of 0.62 before an elder, a tall son before a small grandmother). `--check=customs`
 poses every custom at every pair of ages and sexes and measures the gap between the hands; it also plays each in the
 kampung, calls one of the two away in the middle, saves, and walks as a villager who greets.
+`--customs=<id>` draws one as a film strip (`--who=melayu,f,0;melayu,m,2` chooses the two), `--stage=<id>:<seconds>`
+plays it in the kampung under the camera for a picture.
 
 ## Sources
 
