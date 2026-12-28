@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", "tools/test_sound.gd", "tools/test_cabaran.gd", "tools/test_saves.gd", ".github/workflows/build.yml"]
+    paths: ["game/**", "tools/test_sound.gd", "tools/test_cabaran.gd", "tools/test_saves.gd", "tools/test_font.gd", "tools/test_models.gd", "tools/test_motion.gd", "tools/test_weather.gd", ".github/workflows/build.yml"]
 permissions:
   contents: write
 concurrency:
@@ -29,6 +29,22 @@ jobs:
         run: timeout 900 godot --headless --path game --import
       - name: Sound - every place and building asks for the sounds it should
         run: timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_sound.gd
+      # The font holds only the characters the game uses: a new one must be added to it (tools/make_font.py).
+      - name: Every character the game writes is in its font, and every place has its picture
+        run: |
+          timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_font.gd 2>&1 | tee font.log
+          grep -q 'Font checks finished with 0 failures' font.log
+      - name: Models, motion and weather - every mesh, every animation and every sky is sound
+        run: |
+          for t in models motion weather; do
+            timeout 600 godot --headless --path game --audio-driver Dummy --script ../tools/test_$t.gd > $t.log 2>&1 &
+          done
+          wait
+          tail -n 3 models.log motion.log weather.log
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' models.log motion.log weather.log; then exit 1; fi
+          grep -q 'failures 0$' models.log
+          grep -q 'Motion and asset checks finished with 0 failures' motion.log
+          grep -q 'Weather checks finished with 0 failures' weather.log
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -261,9 +277,6 @@ jobs:
             build/KampungMalaysia-Web.zip
             build/KampungMalaysia-Mac.zip
             build/KampungMalaysia-iOS-Xcode.zip
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/web
 
   # Keeps one "latest" pre-release with the newest downloads.
   publish:
@@ -290,32 +303,7 @@ jobs:
           if gh release view latest > /dev/null 2>&1; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
             gh release edit latest --notes "$NOTES" --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版"
-            for OLD in KampungMelaka-Android.apk KampungMelaka-Web.zip KampungMelaka-iOS-Xcode.zip; do
-              gh release delete-asset latest "$OLD" -y > /dev/null 2>&1 || true
-            done
             gh release upload latest $FILES --clobber
           else
             gh release create latest $FILES --prerelease --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
-
-  # The browser version on GitHub Pages. On the free plan Pages needs a public repository,
-  # so this job waits until the repository is made public.
-  # Pages must also be switched on once (Settings > Pages > Source: GitHub Actions). Until it is, this job fails;
-  # that does not fail the build, so that the Cloudflare deploy, which waits for a successful build, still runs.
-  pages:
-    needs: export
-    if: github.ref_name == 'main' && github.event.repository.private == false
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - id: deploy
-        uses: actions/deploy-pages@v4

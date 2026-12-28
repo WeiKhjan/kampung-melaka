@@ -46,7 +46,6 @@ var _tour_from := Vector3.ZERO
 var _tour_focus := Vector3.ZERO
 var _tour_zoom := 0.0
 var _tour_distance := 0.0
-var _pic: TextureRect
 var _joy := -1               # finger on the stick (-2 = mouse)
 var _joy_at := Vector2.ZERO
 var _joy_v := Vector2.ZERO

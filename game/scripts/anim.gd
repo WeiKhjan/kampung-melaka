@@ -112,7 +112,6 @@ const P_SHOULDER := Vector3(0.093, 0.29, 0)               # left; the right one 
 const ELBOW := Vector3(0.022, -0.068, 0.002)              # from the shoulder
 const WRIST := Vector3(0.004, -0.04, 0.016)               # from the elbow
 const GRIP := Vector3(0.001, -0.02, 0.012)                # from the wrist: what the palm closes on
-const FORE := Vector3(0.005, -0.06, 0.028)                # elbow to grip
 const P_THIGH := Vector3(0.045, 0.135, 0)
 const THIGH := 0.063
 const SHIN := 0.045
@@ -310,10 +309,6 @@ class Rig extends RefCounted:
 				active.append(q)
 
 # ---------- helpers for pose functions ----------
-
-## 0..1 through a repeating span of seconds.
-static func cyc(t: float, length: float) -> float:
-	return fposmod(t, length) / length
 
 ## Eased 0 -> 1 while c goes from a to b.
 static func seg(c: float, a: float, b: float) -> float:

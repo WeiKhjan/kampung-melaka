@@ -1059,19 +1059,6 @@ func _jungle_near(p: Vector2, r: int) -> Vector2:
 			return g.terrain.clear_of(Vector2(t.x + 0.5, t.y + 0.5))   # stand
 	return p
 
-func _nearest_jungle(p: Vector2) -> Vector2:
-	var best := Vector2(p.x, 4.5)
-	var bd := 999.0
-	for jj in Terrain.N:
-		for ii in Terrain.N:
-			if g.terrain.tile(ii, jj) == Terrain.JUNGLE and g.terrain.walkable(ii, jj):
-				var q := Vector2(ii + 0.5, jj + 0.5)
-				var d := q.distance_to(p) + randf() * 2.5
-				if d < bd and g.terrain.wood_ok(ii, jj):
-					bd = d
-					best = q
-	return best
-
 # ---------- per-frame ----------
 
 ## One step of everyone who moves; called by Game right after its own step, so both always see the same time.

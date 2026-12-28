@@ -226,7 +226,7 @@ func _card(which: String, sz: Vector2, wide: bool, left: String) -> PanelContain
 	var box: BoxContainer = ui.vbox(5) if wide else ui.hbox(10)
 	p.add_child(box)
 	var pic := TextureRect.new()
-	pic.texture = load("res://assets/sites/%s.webp" % site_id(which))
+	pic.texture = UI.site_picture(site_id(which))
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE

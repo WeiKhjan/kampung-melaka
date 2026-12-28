@@ -1900,13 +1900,6 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 		"jalan": out.append(L.t("s_road", ["%.1f" % float(D.ROAD_SPEED[lvl])]))
 	return "\n".join(out)
 
-## Why a work site is (or is not) producing, in one line: [text, colour]. (Kept for other code; the panel uses
-## status_for.)
-func work_status(b: Game.Bld) -> Array:
-	var r := _fallback_status(b)
-	var tip := tip_text(r)
-	return [tip if tip != "" else str(r.get("text", "")), TONE_FG.get(str(r.get("tone", "")), INK)]
-
 # ----- rows: from the game when it provides them, otherwise made here from the same figures -----
 
 func rows_for(b: Game.Bld) -> Array:
@@ -3903,6 +3896,18 @@ var _hov := -1                         # the place the mouse is on, -1 none
 var _shown := -1                       # the place whose card is up
 var _card_tw: Tween
 
+static var _site_pics := {}
+
+## The painted picture of a place, or null when it has none yet. The files go into the game as they were painted
+## (their importer is "keep"): an imported copy holds the same pixels at four times the size. Read once, then kept.
+static func site_picture(id: String) -> Texture2D:
+	if not _site_pics.has(id):
+		var path := "res://assets/sites/%s.webp" % id
+		var img := Image.new()
+		var ok := FileAccess.file_exists(path) and img.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) == OK
+		_site_pics[id] = ImageTexture.create_from_image(img) if ok else null
+	return _site_pics[id]
+
 static func site_name() -> String:
 	return L.t("s_" + str(Terrain.site()["id"]))
 
@@ -4026,11 +4031,11 @@ func _site_card(k: int, sz: Vector2, tall: bool) -> PanelContainer:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box: BoxContainer = vbox(8) if tall else hbox(10)
 	p.add_child(box)
-	var path := "res://assets/sites/%s.webp" % id
+	var painted := site_picture(id)
 	var pic: Control
-	if ResourceLoader.exists(path):
+	if painted != null:
 		var tr := TextureRect.new()
-		tr.texture = load(path)
+		tr.texture = painted
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		tr.clip_contents = true
