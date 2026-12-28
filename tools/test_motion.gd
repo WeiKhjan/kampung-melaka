@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_props()
 	_outfits()
 	_porters()
+	_duets()
 	print("Motion and asset checks finished with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -184,3 +185,31 @@ func _porters() -> void:
 	_check(people._crew == null, "Crew still on the pier after departure")
 	Agents.HEADLESS = old
 	people.free()
+
+func _duets() -> void:
+	for id: String in Pentas.CAST:
+		var pair := Pentas.new()
+		pair.setup(id)
+		var length: float = Anim.ANIMS[pair.dance]["len"]
+		var worst := 0.0
+		var lift := 0.0
+		for k in 240:
+			pair.advance(length * k / 240.0)
+			for i in 2:
+				var rig: Anim.Rig = pair.players[i].get_meta(&"rig")
+				var p := rig.p
+				_check(is_equal_approx(rig.ph, k / 240.0), id + " lost the beat")
+				lift = maxf(lift, p[Anim.J.FOOT_L].y)
+				if id == "cny":
+					# The two grips face each other. The tassels must clear the stage.
+					worst = maxf(worst, rig.grip[i].distance_to(p[Anim.J.PROP_P]))
+					_check(p[Anim.J.PROP2_P].y > 0.05, "Lantern tassel went through the deck")
+				if id == "deepavali":
+					for hand in 2:
+						var rim := p[Anim.J.PROP_P] + Vector3(0.047 if hand == 0 else -0.047, 0, 0)
+						worst = maxf(worst, rig.grip[hand].distance_to(rim))
+				if id == "raya":
+					_check(rig.ids[1 - i] == "joget_silk", "Handkerchief on the wrong wrist")
+		_check(lift > 0.003, id + " has no footwork")
+		_check(worst < 0.01, "%s prop slipped out of the hands by %.3f" % [id, worst])
+		pair.free()

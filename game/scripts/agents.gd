@@ -244,7 +244,19 @@ func foe_at() -> Vector3:
 		return Vector3(l.x, 0, l.y - 1.5)
 	return Vector3.INF
 
+# A paused close-up can leave two villagers mid-conversation when the
+# village closes. Break the reciprocal references held by the two Units.
+func _release_pairs() -> void:
+	for group: Array in _everyone:
+		for u: Unit in group:
+			u.mate = null
+			u.gm = null
+
+func _exit_tree() -> void:
+	_release_pairs()
+
 func clear_all() -> void:
+	_release_pairs()
 	_crowd.clear()
 	if _foot_shade != null:
 		_foot_shade.hide()

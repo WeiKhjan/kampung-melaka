@@ -1172,6 +1172,10 @@ func _draw_fade(on: Control, at: Vector2, size: Vector2, all: float, y: float) -
 func _input(ev: InputEvent) -> void:
 	if tutor != null:
 		tutor.saw(ev)
+	if ev.is_action_pressed("ui_cancel") and is_instance_valid(rig) and is_instance_valid(rig.front_row):
+		close_card()
+		get_viewport().set_input_as_handled()
+		return
 	if not ev is InputEventMouseButton or sheet == null or not is_instance_valid(sheet):
 		return
 	var on_card := card_open()   # (a card slides in the same way)
@@ -2405,6 +2409,101 @@ func open_culture(b: Game.Bld) -> void:
 	fb.size_flags_horizontal = Control.SIZE_SHRINK_END
 	v.add_child(fb)
 
+func _playbill(b: Game.Bld) -> void:
+	show_card(L.t("pentas_bill"), L.t("pentas_invite"))
+	for id: String in Pentas.CAST:
+		_card_box.add_child(ibtn("play", _watch_duet.bind(b, id), 1, L.t("pentas_" + id), 20))
+
+# The stage fills the width on a phone. Frame the boards between two
+# bands so the orthographic cut through the ground stays out of sight.
+func _stage_frame(dim: ColorRect, act: Pentas) -> void:
+	var h := maxf(0.0, (_vp.y - _vp.x * 0.66) * 0.5)
+	var safe := _insets(_vp)
+	var tall := h > 150.0 + maxf(safe.x, safe.y)
+	if h > 0.0:
+		for bottom in 2:
+			var band := ColorRect.new()
+			band.color = Color("341b1b")
+			band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			band.size = Vector2(_vp.x, h)
+			band.position.y = _vp.y - h if bottom else 0.0
+			dim.add_child(band)
+			var rail := ColorRect.new()
+			rail.color = GOLD
+			rail.size = Vector2(_vp.x, 3.0)
+			rail.position.y = 0.0 if bottom else h - 3.0
+			band.add_child(rail)
+			if tall:
+				var box := vbox(12)
+				band.add_child(box)
+				box.alignment = BoxContainer.ALIGNMENT_CENTER
+				box.position = Vector2(32, 0 if bottom else safe.x)
+				box.size = Vector2(_vp.x - 64, h - (safe.y if bottom else safe.x))
+				if not bottom and box.size.y >= 218:
+					box.add_child(icon("pentas_kecil~0", 100))
+				var line := lbl(L.t(act.dance + "_note") if bottom else L.t(act.dance), 21 if bottom else 28, CREAM if bottom else GOLD, true)
+				line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				box.add_child(line)
+				if bottom:
+					var leave := ibtn("close", dim.queue_free, 1, L.t("close"), 20)
+					leave.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+					box.add_child(leave)
+	if not tall:
+		var strip := CenterContainer.new()
+		dim.add_child(strip)
+		strip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		strip.offset_top = safe.x + 10
+		strip.add_child(ibtn("close", dim.queue_free, 1, L.t(act.dance), 20))
+
+func _watch_duet(b: Game.Bld, id: String) -> void:
+	if not g.blds.has(b) or not card_open() or is_instance_valid(rig.front_row):
+		return
+	var act := g.fest.perform(b, id)
+	if act == null:
+		close_card()
+		return
+	# Keep the card's tap-to-dismiss and Android Back behaviour. The same
+	# 3D view now looks onto the stage, with no second viewport to render.
+	var dim := _card_dim as ColorRect
+	_card_pan.hide()
+	dim.color = Color.TRANSPARENT
+	_stage_frame(dim, act)
+	hud.hide()
+	# A passer-by frozen on the path in front of the stage could be
+	# bisected by the near plane. The two players belong to the building.
+	var crowd: Array[Node3D] = []
+	for group: Node3D in [g.agents, g.fest]:
+		if group.visible:
+			crowd.append(group)
+			group.hide()
+	var before := speed
+	var enabled := rig.enabled
+	rig.enabled = false
+	rig.front_row = act
+	act.begin_closeup()
+	set_speed(0)
+	# Let the duet play at its intended tempo even if village time is
+	# paused or fast-forwarding. A second round catches the small details.
+	var duration := float(Anim.ANIMS[act.dance]["len"]) * 2.0
+	var tw := dim.create_tween().set_ignore_time_scale(true)
+	tw.tween_method(act.advance, 0.0, duration, duration)
+	tw.tween_callback(dim.queue_free)
+	act.tree_exiting.connect(dim.queue_free)
+	dim.tree_exiting.connect(func() -> void:
+		for group in crowd:
+			if is_instance_valid(group):
+				group.show()
+		if is_instance_valid(act):
+			act.watching = false
+			if is_instance_valid(g.fest) and g.fest.pentas == act:
+				g.fest.clear_stage()
+		if is_instance_valid(rig):
+			rig.front_row = null
+			rig.enabled = enabled
+		if is_inside_tree() and is_instance_valid(hud):
+			hud.visible = not hidden and title == null
+			set_speed(before))
+
 func open_info(b: Game.Bld) -> void:
 	if b == null or hidden:
 		return
@@ -2458,6 +2557,8 @@ func open_info(b: Game.Bld) -> void:
 		updaters.append(func() -> void:
 			if is_instance_valid(bring):
 				bring.disabled = not g.piles.can_ask(b))
+	if b.id == "pentas_kecil" and b.woe == "":
+		sheet_body.add_child(ibtn("music", _playbill.bind(b), 2, L.t("pentas_bill"), 22))
 	if b.id == "gelanggang":
 		var tb := _cost_btn("shield", L.t("train"), 0, func() -> void:
 			var why := g.train()

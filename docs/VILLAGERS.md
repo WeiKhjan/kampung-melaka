@@ -28,11 +28,30 @@ New adults use the least represented outfits for their community and gender. The
 
 Each outfit uses a single cached skinned mesh with the game’s usual distance detail levels. The dock scene adds two visiting characters, one pole and one crate. It runs while a trading ship is moored and the pier is on screen. It has no effect on stocks, jobs or population.
 
+## Small Stage performances
+
+At palace level 3, build the **Small Stage** under **Decor → Landmarks** for 80 wood and 60 gold. Tap a completed stage and choose **Stage programme**. The village clock pauses for two rounds. Tap the picture to return early. Existing stages in saved villages work too.
+
+These short scenes are original interpretations for the miniature stage. The village calendar brings a visiting pair to one available stage from morning to evening on the corresponding festival days. Other stages can host the pair on request.
+
+| Festival | What to watch for |
+| --- | --- |
+| Hari Raya | The partners trade heel taps and flick gold-edged handkerchiefs in a joget. |
+| Chinese New Year, Chap Goh Mei and Mid-Autumn Festival | The red lanterns rise in turn. The tassels follow a beat behind. |
+| Deepavali | The dancers bow with both hands supporting little clay oil lamps. |
+| Kaamatan | The Sumazau pair opens their arms in a wave from shoulders to wrists. |
+| Gawai | A spring from bent knees and a reply with rolling wrists draw on Ngajat. |
+
+The pair shares a clock and skips posing off screen. Only the requested close-up uses an extra shadowless light, and low graphics mode leaves it off.
+
+## Checks
+
 Run these commands from the repository root with Godot 4.6. The last command needs a display.
 
 ```sh
 godot --headless --path game --import
 godot --headless --path game --script ../tools/test_models.gd
 godot --headless --path game --script ../tools/test_motion.gd
+godot --headless --path game --script ../tools/test_rendering.gd -- --fresh --seed=835 --site=8
 godot --path game -- --fresh --sheet="c:cina:3,cina:4,cina:5,cina_f:3,cina_f:4;c:petani:3,petani:4,petani_f:3,petani_f:4;c:india:3,india:4,india_f:3,india_f:4;c:kadazan:3,kadazan:4,kadazan_f:3,kadazan_f:4;c:iban:3,iban:4,iban_f:3,iban_f:4" --shot=people.png
 ```

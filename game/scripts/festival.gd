@@ -111,6 +111,7 @@ var strew: Strew             # what is scattered by hand and lies where it fell 
 var events: Events
 var threads: Threads          # stories that follow from what has happened, and evenings of the arts
 var nights: Nights            # what goes on out of doors after dinner
+var pentas: Pentas             # one visiting pair, even when the player has built several stages
 var today := {}                # the entry of CAL that is on, {} = none
 var tomorrow := {}
 var _day := -1
@@ -431,6 +432,9 @@ func _process(dt: float) -> void:
 	if _slow <= 0.0:
 		_slow = 0.5
 		_direct()
+		_stage_call()
+	if is_instance_valid(pentas):
+		pentas.tick(dt, main.rig.zoom)
 	events.tick(dt)
 	threads.tick(dt)
 	nights.tick(dt)
@@ -618,7 +622,36 @@ func _close(a: Act) -> void:
 		if p[4] == a:
 			p[4] = null
 
+func _stage_call() -> void:
+	if is_instance_valid(pentas) and pentas.watching:
+		return
+	var id := Pentas.scheduled(today.get("id", ""), hour())
+	if id != "":
+		for b in g.blds:
+			if b.id == "pentas_kecil" and b.woe == "" and not g.works.is_site(b):
+				perform(b, id)
+				return
+	clear_stage()
+
+func perform(b: Game.Bld, id: String) -> Pentas:
+	if not Pentas.CAST.has(id) or b == null or b.id != "pentas_kecil" or b.woe != "" or not is_instance_valid(b.node) or g.works.is_site(b):
+		return null
+	if is_instance_valid(pentas) and pentas.programme == id and pentas.get_parent() == b.node:
+		return pentas
+	clear_stage()
+	pentas = Pentas.new()
+	b.node.add_child(pentas)
+	pentas.setup(id)
+	return pentas
+
+func clear_stage() -> void:
+	if is_instance_valid(pentas):
+		pentas.hide()
+		pentas.queue_free()
+	pentas = null
+
 func stop_all(now := false) -> void:
+	clear_stage()
 	for a: Act in acts.duplicate():
 		_close(a)
 	_plan.clear()
