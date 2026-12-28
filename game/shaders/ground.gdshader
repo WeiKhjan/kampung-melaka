@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley;
-// COLOR.rgb zone colour, COLOR.a 1 = ground surface / 0 = cut side of the diorama slab
+// COLOR.rgb zone colour, COLOR.a 1 = ground surface (down to 0.6: so much a sea beach) / 0 = cut side of the diorama slab
 // UV = (grass, sand) weights   UV2 = (signed distance to water, jungle weight)
 // noise_tex: R soft noise, G distance to the edge of a pebble-like cell, BA slope of R
 // path_map / land_map: roads, wear and lamplight, painted by Look (scripts/look.gd)
@@ -14,8 +14,15 @@ global uniform float fine_detail;
 uniform float map_size = 48.0;     // tiles along one side of the land, set by Look
 uniform vec3 strata = vec3(1.0);   // tint of the soil and rock layers at the cut edge
 uniform vec3 lamp_col = vec3(1.0, 0.7, 0.4);
+uniform vec3 shallow : source_color = vec3(0.5, 0.86, 0.76);   // the colour of the water where it is thin
+global uniform float precipitation;
 varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+#include "shore.gdshaderinc"
+varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wave_ph = waves > 0.0 ? wave_clock(wp.xz, TIME, fine_detail) : 0.0;
+}
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 
@@ -205,11 +212,55 @@ void fragment() {
 		}
 		// damp bank, then the wet margin: darker and shinier where the water has just been
 		c *= mix(vec3(1.0), vec3(0.74, 0.76, 0.7), smoothstep(1.3, 0.3, wd + (mid.r - 0.5) * 0.9) * (1.0 - UV.y));
-		float lap = 0.09 * sin(TIME * 0.9 + p.x * 0.7) * UV.y;
-		float wet = smoothstep(0.34, 0.06, wd + lap + (mid.r - 0.5) * 0.16);
-		c *= mix(vec3(1.0), vec3(0.62, 0.57, 0.53), wet);
+		float sea = clamp((1.0 - COLOR.a) * 2.5, 0.0, 1.0) * step(0.01, waves);
+		float lap = 0.09 * sin(TIME * 0.9 + p.x * 0.7) * UV.y * (1.0 - sea);
+		float wet = smoothstep(0.34, 0.06, wd + lap + (mid.r - 0.5) * 0.16 + 0.2 * sea);
+		// ---- the sea beach: each wave runs up the sand as a thin sheet with a lacy front, stops, slides back and leaves
+		// the sand dark and a few scraps of foam (shore.gdshaderinc; the water does the other half) ----
+		float sheet = 0.0, surf_w = 0.0;
+		if (sea > 0.01 && wd < 1.7) {
+			float up = wd + 0.2;                                   // up the sand from the still waterline
+			float rough_sea = 1.0 + 0.6 * precipitation;
+			float ph = wave_ph;
+			float wn = floor(ph);
+			float u = ph - wn;
+			float strength = wave_strength(p, wn);
+			float reach = wave_reach(strength, rough_sea) * sea;
+			vec3 w = wave_front(u, reach);
+			float rag = (mid.r - 0.5) * 0.2 + (fin.r - 0.5) * 0.07;
+			float at = up + rag;
+			float since = u - WAVE_IN - 0.26 * (1.0 - WAVE_IN);    // wave-times since this one stood at its highest
+			// wet sand: under this wave and where it has been, and (drying) where the one before it came
+			float damp = smoothstep(0.03, -0.03, at - w.x) * wave_damp(max(since, 0.0));
+			if (fine_detail > 0.5) damp = max(damp, smoothstep(0.03, -0.03, at - wave_reach(wave_strength(p, wn - 1.0), rough_sea) * sea) * wave_damp(since + 1.0));
+			wet = max(wet, damp * 0.95);
+			if (w.z > 0.0) {
+				// the sheet of water: glassy, with a little of the sea's colour where it is deepest
+				sheet = smoothstep(0.03, -0.05, at - w.y);
+				float depth = clamp((w.y - at) * 2.5, 0.0, 1.0);
+				// its front: a white rim while it climbs, lace behind the rim; then it stays where it stopped and melts
+				float behind = w.x - at;
+				float lace = mix(0.5, smoothstep(0.3, 0.05, min(fin.g, mid.g * 1.3 + 0.03)), paving_detail);   // (seen from far: even foam, no crawling dots)
+				float rim = smoothstep(-0.015, 0.015, behind) * smoothstep(0.13, 0.04, behind) * (1.0 - smoothstep(0.3, 0.7, w.z));
+				float trail = smoothstep(0.0, 0.05, behind) * smoothstep(0.5, 0.08, behind) * lace * (1.0 - smoothstep(0.34, 0.97, w.z));
+				surf_w = max(rim, trail * 0.85) * (0.5 + 0.5 * strength) * smoothstep(0.0, 0.08, w.z) * sea;
+				c = mix(c, mix(c * 0.7, shallow * (1.0 - 0.6 * night_glow), 0.3 + 0.3 * depth), sheet * (0.5 + 0.4 * depth) * sea);
+			}
+		}
+		c *= mix(vec3(1.0), mix(vec3(0.62, 0.57, 0.53), vec3(0.7, 0.67, 0.64), sea), wet);   // (pale beach sand darkens less)
 		rough = mix(rough, 0.42, wet);
 		spec = mix(spec, 0.4, wet);
+		rough = mix(rough, 0.1, sheet);
+		spec = mix(spec, 0.6, sheet);
+		// the slope where the sand goes down into the sea: its gloss and grain caught the low moon as a strip of
+		// hatching along the whole waterline. It is matt and smooth now; only the sheet of a wave shines on it.
+		float under = sea * smoothstep(0.06, -0.04, wd);
+		rough = mix(rough, 0.95, under * (1.0 - sheet));
+		spec = mix(spec, 0.04, under * (1.0 - sheet));
+		bump *= 1.0 - under;
+		c = mix(c, vec3(0.93, 0.96, 0.93) * (1.0 - 0.5 * night_glow), surf_w);
+		rough = mix(rough, 0.7, surf_w);
+		bump *= 1.0 - 0.8 * max(sheet, surf_w);
 		// monsoon: everything soaks up the water, puddles stand in the hollows of the worn ground
 		float puddle = 0.0;
 		if (wetness > 0.01) {
@@ -238,6 +289,7 @@ void fragment() {
 		EMISSION = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.35) * lamp_col * lamp * night_glow * (1.5 + puddle);
 		// Shallow pools pick up the changing sky, especially at the low street-level angle.
 		EMISSION += sky_reflection * puddle * (0.07 + 0.22 * (1.0 - abs(INV_VIEW_MATRIX[2].y)));
+		EMISSION += sky_reflection * sheet * 0.05 + vec3(0.3, 0.38, 0.5) * surf_w * night_glow;   // the sheet takes the sky, the foam the moon
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;

@@ -111,7 +111,7 @@ jobs:
       # (update: the game's own updater against a small server inside the check: newer, same, older, no internet, damaged
       # downloads, and the program really replaced and started again, with a stand-in.)
       # One check a line in the list; each has to end with its own "NAME all well". Four at a time, one for each core.
-      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, land cleared by hand, updates, and the loading screen
+      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, land cleared by hand, updates, the loading screen, and the waves on the beach
         run: |
           CHECKS="
             deeds
@@ -131,6 +131,7 @@ jobs:
             update
             fell
             loading
+            waves
           "
           one() { XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
           export -f one

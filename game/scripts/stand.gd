@@ -381,7 +381,7 @@ static func houses(m: Node) -> void:
 
 # ---------- a running town ----------
 
-const SOFT := ["fern", "reeds", "tuft", "clump", "wild", "frond", "pebbles", "shells", "lotus", "paddy"]   # one wades through these
+const SOFT := ["fern", "reeds", "tuft", "clump", "wild", "frond", "pebbles", "shells", "lotus", "paddy", "vine", "husk"]   # one wades through these
 
 static func _land(m: Node) -> Tris:
 	var t := Tris.new()

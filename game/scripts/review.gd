@@ -8839,3 +8839,125 @@ static func check_loading(m: Node) -> void:
 		print("LOADING: %d faults" % _ld_bad)
 	tree.quit(0 if _ld_bad == 0 else 1)
 	await tree.create_timer(600.0).timeout   # (the scene this was called from is long gone: nothing to go back to)
+
+## The land as a save and a builder know it, in one number: what every tile is, whether one may build and walk on it,
+## and what Finds asks of it to say what may lie there (how far the water, the coast and the forest are, how high it is).
+static func land_sig(t: Terrain) -> int:
+	var n := Terrain.N
+	var b := PackedByteArray()
+	b.resize(n * n * 5)
+	for j in n:
+		for i in n:
+			var o := (j * n + i) * 5
+			var x := i + 0.5
+			var z := j + 0.5
+			b[o] = t.tile(i, j) * 4 + (2 if t.buildable(i, j) else 0) + (1 if t.walkable(i, j) else 0)
+			b[o + 1] = clampi(int(round(Terrain.water_dist(x, z) * 8.0)) + 128, 0, 255)
+			b[o + 2] = clampi(int(round(Terrain.shore(x, z) * 4.0)) + 64, 0, 255)
+			b[o + 3] = clampi(int(round(Terrain.forest(x, z, true) * 8.0)) + 128, 0, 255)
+			b[o + 4] = clampi(int(round(t.height(x, z) * 40.0)) + 64, 0, 255)
+	return hash(b)
+
+## Waves on the beach (shaders/shore.gdshaderinc): every place says how much surf it has, and it is the open coasts
+## that have it; the sea is told from rivers, ponds and lakes; water and sand are given the same waves; the land is
+## tile for tile the land it was before there were waves (where one may build, what may be found); and on a beach
+## with surf stand beach plants above the reach of the water, not reeds.
+static func check_waves(m: Node) -> void:
+	var g: Game = m.game
+	var bad := 0
+	var was := Terrain.site_id
+	var wild := Terrain.wild_on
+	# as the land was before the waves came, place by place (land_sig of main at 25f4f69)
+	const SIG := [825201038, 3291241544, 573568484, 2209094685, 3806476231, 1058745832, 3986648742, 1147401030, 453672110, 2185535389, 292153122]
+	const WANT := {"melaka": [0.3, 0.6], "kinabalu": [0.4, 0.8], "langkawi": [0.9, 1.0], "negara": [0.0, 0.0], "rajang": [0.0, 0.0], "niah": [0.8, 1.0],
+		"kinabatangan": [0.0, 0.3], "cameron": [0.0, 0.0], "redang": [0.9, 1.0], "chini": [0.0, 0.0], "bujang": [0.2, 0.5]}
+	# the shaders: all three know the waves, and this place's water and sand were given the same amount
+	var tr: Terrain = g.terrain
+	var here := float(Terrain.site().get("waves", -1.0))
+	for mat: ShaderMaterial in [tr.water_mat, tr._ground_mat]:
+		var has := false
+		for u: Dictionary in mat.shader.get_shader_uniform_list():
+			has = has or u["name"] == "waves"
+		if not has or absf(float(mat.get_shader_parameter("waves")) - here) > 0.001:
+			print("bad: ", mat.shader.resource_path, " was not given the waves of this place (", here, ")")
+			bad += 1
+	if not (load("res://shaders/fall.gdshader") as Shader).code.contains("shore.gdshaderinc"):
+		print("bad: the foam round the rocks does not know the waves")
+		bad += 1
+	Terrain.wild_on = false
+	for n in Terrain.SITES.size():
+		Terrain.use_site(n)
+		var s: Dictionary = Terrain.site()
+		var id: String = s["id"]
+		var w := float(s.get("waves", -1.0))
+		var want: Array = WANT.get(id, [0.0, 1.0])
+		if not s.has("waves") or w < float(want[0]) - 0.001 or w > float(want[1]) + 0.001:
+			print("bad: ", id, " has waves ", w, ", wanted ", want)
+			bad += 1
+		var t := Terrain.new()
+		if n < SIG.size() and land_sig(t) != int(SIG[n]):
+			print("bad: the land of ", id, " is not what it was: ", land_sig(t))
+			bad += 1
+		# open sea in the south (and round an island), and none of it in a river, a pond or far inland
+		var sea := 0
+		var calm := 0
+		var wrong := 0
+		for j in Terrain.N:
+			for i in Terrain.N:
+				var x := i + 0.5
+				var z := j + 0.5
+				var wd := Terrain.water_dist(x, z)
+				var k := Terrain.sea_w(x, z, wd)
+				if k < -0.001 or k > 1.001:
+					wrong += 1
+				if absf(wd) < 0.6:
+					var inland := Terrain.shore(x, z) > 2.5
+					sea += 1 if k > 0.9 else 0
+					calm += 1 if k < 0.1 else 0
+					if inland and k > 0.05:   # a bank of a river or a pond, well away from the coast
+						wrong += 1
+					if Terrain.pond_dist(x, z) < 0.3 and Terrain.shore(x, z) > 1.0 and k > 0.05:
+						wrong += 1
+		if wrong > 0 or sea < 30 or (calm < 8 and (Terrain.has_river() or Terrain.has_pond())):
+			print("bad: ", id, ": the sea is not told from the calm water (", sea, " shore tiles of sea, ", calm, " calm, ", wrong, " wrong)")
+			bad += 1
+		t.free()
+	# the things that stand on the shore, on the two mainland beaches with surf and on one calm shore beside them
+	for n: int in [5, 10, 3]:
+		Terrain.use_site(n)
+		var t := Terrain.new()
+		m.add_child(t)
+		var id: String = Terrain.site()["id"]
+		var beach := Terrain.sea_beach()
+		var reeds := 0
+		var creepers := 0
+		var wet := 0
+		for key: int in t.tufts:
+			for e: Array in t.tufts[key]:
+				var kind := str(t._names.get(e[0], ""))
+				var p: Vector3 = (e[2] as Transform3D).origin
+				var wd := Terrain.water_dist(p.x, p.z)
+				if absf(wd) > 1.6 or Terrain.sea_w(p.x, p.z, wd) < 0.5:
+					continue
+				reeds += 1 if kind in ["reeds", "lotus", "fern", "paddy"] else 0
+				creepers += 1 if kind in ["vine", "husk"] else 0
+				wet += 1 if kind in ["vine", "husk"] and wd < 0.6 else 0
+		print("WAVES ", id, ": on its sea shore ", reeds, " reeds and the like, ", creepers, " beach creepers and husks (", wet, " within reach of the waves)")
+		if beach and (reeds > 0 or creepers < 12 or wet > 0):
+			print("bad: ", id, ": a beach with surf should have beach plants above the waves and no reeds")
+			bad += 1
+		if not beach and (creepers > 0 or reeds < 8):
+			print("bad: ", id, ": a calm shore keeps its reeds")
+			bad += 1
+		m.remove_child(t)
+		t.free()
+	Terrain.wild_on = wild
+	Terrain.use_site(was)
+	if land_sig(tr) == 0 or Terrain.site_id != was:
+		bad += 1
+	# the surf sounds a little with them, and never where there are none
+	var sw: float = (m.sfx as Sfx)._wave_swell()
+	if sw < 0.85 or sw > 1.25:
+		print("bad: the surf swells by ", sw)
+		bad += 1
+	print("WAVES all well" if bad == 0 else "WAVES %d wrong" % bad)

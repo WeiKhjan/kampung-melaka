@@ -3,6 +3,8 @@ render_mode blend_mix, cull_disabled, unshaded, depth_draw_never;
 // White water. mode 0: falling sheet (UV.x across, UV.y metres down)  1: churning plunge pool  2: foam collar round a boulder  3: bank of cloud
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform int mode = 0;
+uniform float splash = 0.0;   // mode 2: so much a rock in the open sea, where a passing wave throws its collar up
+#include "shore.gdshaderinc"
 global uniform float night_glow;
 varying vec2 seed;
 void vertex() { seed = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz; }
@@ -34,8 +36,10 @@ void fragment() {
 			float w = fract(r * 1.6 - TIME * 0.3 + n * 0.8);
 			al = smoothstep(1.0, 0.3, r + (n - 0.5) * 0.5) * mix(1.0, smoothstep(0.0, 0.25, w) * smoothstep(1.0, 0.6, w), smoothstep(0.25, 0.6, r));
 		} else {
-			float o = 0.62 + 0.05 * sin(TIME * 1.1 + seed.x * 3.0) + (n - 0.5) * 0.7 + q.y * 0.08;
-			al = smoothstep(o + 0.12, o - 0.02, r) * (0.55 + 0.3 * smoothstep(0.35, 0.55, n));
+			float u = fract(wave_clock(seed, TIME, 1.0));   // (the rocks stand a tile or two out: the wave is there at about a third of its time)
+			float hit = splash * waves * smoothstep(0.14, 0.3, u) * smoothstep(0.66, 0.34, u);
+			float o = 0.62 + 0.05 * sin(TIME * 1.1 + seed.x * 3.0) + (n - 0.5) * 0.7 + q.y * 0.08 + 0.13 * hit;
+			al = smoothstep(o + 0.12, o - 0.02, r) * (0.55 + 0.3 * smoothstep(0.35, 0.55, n) + 0.3 * hit);
 		}
 		ALBEDO = vec3(0.95, 1.0, 1.0) * dim;
 		ALPHA = clamp(al, 0.0, 0.95);
