@@ -226,6 +226,7 @@ jobs:
           godot --headless --path game --export-release "Web" ../build/web/index.html 2>&1 | grep -v savepack | tail -20
           test "$(stat -c %s build/web/index.wasm)" -gt 10000000
           test -s build/web/index.pck
+          grep -q "status-opening" build/web/index.html   # the game's own loading page (game/web/shell.html), not Godot's
           ls -la build/android build/web
       # The Xcode project can be made on Linux; turning it into an app needs a Mac and an Apple developer account.
       - name: Export the iOS Xcode project
