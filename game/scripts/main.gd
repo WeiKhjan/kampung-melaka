@@ -72,6 +72,7 @@ func _ready() -> void:
 	sky = DaySky.new()
 	add_child(sky)
 	sky.setup(rig.cam)
+	terrain.sun = sky.sun
 	sfx = Sfx.new()
 	sfx.sky = sky
 	sfx.rig = rig   # sounds follow what the camera looks at and how close it is
@@ -619,6 +620,7 @@ func found(n: int) -> bool:
 		Terrain.use_site(n)
 		var old := terrain
 		terrain = Terrain.new()
+		terrain.sun = sky.sun
 		add_child(terrain)
 		game.terrain = terrain   # game, agents and ui all look the land up here
 		old.queue_free()
