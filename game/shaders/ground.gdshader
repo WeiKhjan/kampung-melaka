@@ -236,14 +236,14 @@ void fragment() {
 				float depth = clamp((w.y - at) * 2.5, 0.0, 1.0);
 				// its front: a white rim while it climbs, lace behind the rim; then it stays where it stopped and melts
 				float behind = w.x - at;
-				float lace = smoothstep(0.3, 0.05, min(fin.g, mid.g * 1.3 + 0.03));
+				float lace = mix(0.5, smoothstep(0.3, 0.05, min(fin.g, mid.g * 1.3 + 0.03)), paving_detail);   // (seen from far: even foam, no crawling dots)
 				float rim = smoothstep(-0.015, 0.015, behind) * smoothstep(0.13, 0.04, behind) * (1.0 - smoothstep(0.3, 0.7, w.z));
 				float trail = smoothstep(0.0, 0.05, behind) * smoothstep(0.5, 0.08, behind) * lace * (1.0 - smoothstep(0.34, 0.97, w.z));
 				surf_w = max(rim, trail * 0.85) * (0.5 + 0.5 * strength) * smoothstep(0.0, 0.08, w.z) * sea;
 				c = mix(c, mix(c * 0.7, shallow * (1.0 - 0.6 * night_glow), 0.3 + 0.3 * depth), sheet * (0.5 + 0.4 * depth) * sea);
 			}
 		}
-		c *= mix(vec3(1.0), vec3(0.62, 0.57, 0.53), wet);
+		c *= mix(vec3(1.0), mix(vec3(0.62, 0.57, 0.53), vec3(0.7, 0.67, 0.64), sea), wet);   // (pale beach sand darkens less)
 		rough = mix(rough, 0.42, wet);
 		spec = mix(spec, 0.4, wet);
 		rough = mix(rough, 0.1, sheet);
