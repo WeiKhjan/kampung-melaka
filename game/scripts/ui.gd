@@ -67,6 +67,8 @@ var trade_btn: Button
 var sheet: PanelContainer
 var head_box: HBoxContainer
 var sheet_body: VBoxContainer
+var sheet_scroll: ScrollContainer      # holds sheet_body: what is taller than the screen slides, title and cross stay
+var sheet_more: Control                # drawn over it: a fade and a slim bar where there is more to see
 var sheet_kind := ""
 var updaters: Array[Callable] = []
 var sel: Game.Bld
@@ -283,11 +285,12 @@ func tappable(c: Control, cb: Callable, scrolls := false) -> void:
 	c.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
+				_slid = false
 				c.set_meta("at", ev.global_position)
 				c.self_modulate = Color(0.85, 0.85, 0.85)
 			else:
 				c.self_modulate = Color.WHITE
-				if c.has_meta("at") and (ev.global_position as Vector2).distance_to(c.get_meta("at")) < 16.0:
+				if not _slid and c.has_meta("at") and (ev.global_position as Vector2).distance_to(c.get_meta("at")) < 16.0:
 					c.remove_meta("at")
 					main.sfx.play("tap")
 					cb.call())
@@ -728,8 +731,19 @@ func rebuild() -> void:
 	var x := ibtn("close", close_sheet, 1)
 	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	head.add_child(x)
+	sheet_scroll = ScrollContainer.new()
+	sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sheet_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER   # (sheet_more shows it, without taking room)
+	sheet_scroll.scroll_deadzone = 12
+	sheet_scroll.scroll_started.connect(func() -> void: _slid = true)
+	sv.add_child(sheet_scroll)
 	sheet_body = vbox(GAP)
-	sv.add_child(sheet_body)
+	sheet_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet_scroll.add_child(sheet_body)
+	sheet_more = Control.new()
+	sheet_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet_more.draw.connect(_draw_more)
+	sheet.add_child(sheet_more)
 
 	# placement bar: picture, name and hint, then cancel / (room for rotate) / confirm
 	place_bar = PanelContainer.new()
@@ -1035,11 +1049,110 @@ func _place_sheet() -> void:
 		return
 	var w := _sheet_w()
 	sheet.custom_minimum_size = Vector2(w, 0)
+	_fit_sheet()
 	sheet.reset_size()
 	sheet.size.x = w
+	w = sheet.size.x   # (a wide row can make it a little wider: then it grows inwards, not over the edge)
 	var side := _wide and sheet_kind != "build" and sheet_kind != "contract"
 	var x := _vp.x - w - 8.0 if side else (_vp.x - w) * 0.5
 	sheet.position = Vector2(x, maxf(_top_bottom + 6.0, _vp.y - sheet.size.y - 8.0 - _inset_b))
+
+var _slid := false            # the finger that is down has moved a list: letting go is not a tap
+var _open_key := ""           # what the sheet shows, and how far it and a list of its own were scrolled:
+var _open_at := Vector2i.ZERO   # a sheet that is made again after a press stays where it was
+var _keep_at := Vector2i.ZERO
+var _keep_n := 0
+var _keep_sel: Game.Bld
+var _more_sig := Vector4.ZERO
+
+## The list a sheet scrolls by itself (heroes, the book...), if it has one.
+func _own_list() -> ScrollContainer:
+	for c in sheet_body.get_children():
+		if c is ScrollContainer and (c as ScrollContainer).vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED and not c.is_queued_for_deletion():
+			return c
+	return null
+
+## Never taller than the room there is. A sheet with a list of its own gets a shorter list; any other scrolls whole.
+func _fit_sheet() -> void:
+	var room := _sheet_max_h() - sheet.get_theme_stylebox("panel").get_minimum_size().y - (head_box.get_parent() as Control).get_combined_minimum_size().y - GAP
+	var need := sheet_body.get_combined_minimum_size().y
+	var own := _own_list()
+	if own != null:
+		var h := own.custom_minimum_size.y
+		if not own.has_meta("cut") or h != float(own.get_meta("cut")):
+			own.set_meta("ask", h)   # the height the sheet itself has just given it
+		var ask: float = own.get_meta("ask")
+		var cut := clampf(floorf(room - (need - h)), minf(ask, 120.0), ask)
+		own.set_meta("cut", cut)
+		if cut != h:
+			own.custom_minimum_size.y = cut
+			need += cut - h
+	sheet_scroll.custom_minimum_size.y = minf(need, floorf(room))
+	if _keep_n > 0:   # made again: back to where it was, as soon as there is something to scroll
+		_keep_n -= 1
+		if sel == _keep_sel:
+			_scroll_to(sheet_scroll, _keep_at.x)
+			if own != null:
+				_scroll_to(own, _keep_at.y)
+		elif _keep_n > 0:
+			_keep_n = 0
+			sheet_scroll.scroll_vertical = 0
+	else:
+		_open_at = Vector2i(sheet_scroll.scroll_vertical, own.scroll_vertical if own != null else 0)
+	var sig := Vector4(sheet_scroll.scroll_vertical, need, sheet_scroll.size.y, sheet_scroll.position.y)
+	if sig != _more_sig:
+		_more_sig = sig
+		sheet_more.queue_redraw()
+
+func _scroll_to(sc: ScrollContainer, y: int) -> void:
+	var sb := sc.get_v_scroll_bar()
+	sb.max_value = maxf(sb.max_value, y + sb.page)   # (not measured yet in the frame it is made; the container sets it right)
+	sc.scroll_vertical = y
+
+## Where the sheet goes on above or below: it fades into the paper there, and a slim bar beside it says how far.
+func _draw_more() -> void:
+	var all := sheet_body.get_combined_minimum_size().y
+	var h := sheet_scroll.size.y
+	var over := all - h
+	if over < 2.0:
+		return
+	var at := (sheet_scroll.get_parent() as Control).position + sheet_scroll.position - sheet_more.position
+	var w := sheet_scroll.size.x
+	var y := float(sheet_scroll.scroll_vertical)
+	var none := Color(PAPER, 0.0)
+	var up := minf(y, 30.0)
+	if up > 1.0:
+		sheet_more.draw_polygon([at, at + Vector2(w, 0), at + Vector2(w, up), at + Vector2(0, up)], [PAPER, PAPER, none, none])
+	var down := minf(over - y, 30.0)
+	if down > 1.0:
+		var b := at + Vector2(0, h)
+		sheet_more.draw_polygon([b - Vector2(0, down), b + Vector2(w, -down), b + Vector2(w, 0), b], [none, none, PAPER, PAPER])
+	var x := at.x + w + 3.5
+	var bar_h := maxf(36.0, h * h / all)
+	sheet_more.draw_line(Vector2(x + 2.0, at.y + 2.0), Vector2(x + 2.0, at.y + h - 2.0), Color(TEAK, 0.14), 4.0)
+	sheet_more.draw_style_box(sbox(Color(TEAK, 0.6), 2, Color(0, 0, 0, 0), 0, 0), Rect2(x, at.y + (h - bar_h) * clampf(y / over, 0.0, 1.0), 4.0, bar_h))
+
+## A finger comes down on the sheet: whatever it lands on lets the drag through to the list it lies in, so that a
+## swipe may begin on a tile, a card or a text (Godot then takes the press back). Bars to drag keep it for themselves.
+func _input(ev: InputEvent) -> void:
+	if not ev is InputEventMouseButton or sheet == null or not is_instance_valid(sheet) or not sheet.is_visible_in_tree():
+		return
+	if not ev.pressed:
+		if Engine.time_scale <= 0.0:   # paused: Godot works out the glide with a time of nought, and the list would be gone
+			for sc in sheet.find_children("*", "ScrollContainer", true, false):
+				sc.set_process_internal(false)
+		return
+	_slid = false
+	var walk: Array[Node] = [sheet_body]
+	while not walk.is_empty():
+		var n: Node = walk.pop_back()
+		walk.append_array(n.get_children())
+		if n is ScrollContainer:
+			if not n.has_meta("slides"):
+				n.set_meta("slides", true)
+				(n as ScrollContainer).scroll_started.connect(func() -> void: _slid = true)
+		elif n is Control and not n is Slider and not n is ScrollBar and not n is LineEdit and (n as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
+			(n as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 
 ## The screen turned: lay everything out again and bring back what was open.
 func _reflow() -> void:
@@ -1632,6 +1745,12 @@ func _open(kind: String, title_text: String, glyph := "") -> void:
 	cancel_place()
 	close_pop()
 	bubble("", null)
+	# the same page again (something on it was pressed) stays where it was scrolled to; another one begins at the top
+	var key := kind + (":" + book.tab if kind == "book" else (build_cat + build_grp if kind == "build" else (title_text if kind in ["life", "memorial"] else "")))
+	_keep_at = _open_at if key == _open_key else Vector2i.ZERO
+	_keep_n = 3
+	_keep_sel = sel if kind == "info" else null
+	_open_key = key
 	for c in sheet_body.get_children():
 		sheet_body.remove_child(c)
 		c.queue_free()
@@ -1660,6 +1779,7 @@ func close_sheet() -> void:
 	bubble("", null)
 	sheet.visible = false
 	sheet_kind = ""
+	_open_key = ""
 	sel = null
 	updaters.clear()
 	bar.visible = placing.is_empty()
@@ -3160,6 +3280,7 @@ func _vol_row(glyph: String, word: String, is_sound: bool) -> Control:
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.custom_minimum_size = Vector2(120, TOUCH + 8.0)
 	s.focus_mode = Control.FOCUS_NONE
+	s.scrollable = false   # (the wheel scrolls the sheet, it does not change the volume in passing)
 	s.add_theme_stylebox_override("slider", _bar_box(Color(TEAK, 0.22)))
 	s.add_theme_stylebox_override("grabber_area", _bar_box(GOLD if is_sound else JADE))
 	s.add_theme_stylebox_override("grabber_area_highlight", _bar_box(GOLD if is_sound else JADE))
