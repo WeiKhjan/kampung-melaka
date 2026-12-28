@@ -5057,6 +5057,116 @@ static func check_help(m: Node) -> void:
 		bad += 1
 	print("HELP all well" if bad == 0 else "HELP %d wrong" % bad)
 
+## --check=flags: every place to settle is in a state of today's Malaysia, shows that state's flag on its card and on the
+## chart, and has the state's name in the three languages; and each flag is the right one, looked at point by point.
+static func check_flags(m: Node) -> void:
+	var ui: UI = m.ui
+	var bad := 0
+	# what each flag must be at some of its points, in parts of its width and height: [x, y, colour]
+	var want := {
+		"melaka": [[0.1, 0.1, "002b7f"], [0.4, 0.4, "002b7f"], [0.7, 0.25, "c30000"], [0.5, 0.75, "ffffff"], [0.05, 0.9, "ffffff"], [0.138, 0.25, "fcd116"], [0.29, 0.25, "fcd116"], [0.95, 0.45, "c30000"]],
+		"sabah": [[0.03, 0.05, "77ccff"], [0.3, 0.4, "002b7f"], [0.25, 0.6, "77ccff"], [0.75, 0.15, "0484d6"], [0.75, 0.5, "ffffff"], [0.5, 0.85, "f5362f"], [0.03, 0.85, "f5362f"], [0.49, 0.08, "77ccff"]],
+		"kedah": [[0.6, 0.5, "d7111b"], [0.03, 0.05, "d7111b"], [0.97, 0.95, "d7111b"], [0.1, 0.8, "d7111b"], [0.291, 0.176, "ffec00"], [0.2676, 0.324, "ffec00"], [0.2, 0.355, "369d27"]],
+		"pahang": [[0.5, 0.25, "ffffff"], [0.02, 0.45, "ffffff"], [0.5, 0.75, "000000"], [0.98, 0.55, "000000"]],
+		"sarawak": [[0.9, 0.1, "fcd116"], [0.1, 0.9, "fcd116"], [0.75, 0.9, "ce1126"], [0.1, 0.2, "ce1126"], [0.15, 0.05, "000000"], [0.9, 0.75, "000000"], [0.5, 0.5, "fcd116"], [0.5, 0.3, "000000"], [0.3, 0.5, "ce1126"]],
+		"terengganu": [[0.03, 0.5, "ffffff"], [0.5, 0.05, "ffffff"], [0.97, 0.95, "ffffff"], [0.15, 0.5, "000000"], [0.85, 0.25, "000000"], [0.38, 0.5, "ffffff"], [0.59, 0.5, "ffffff"], [0.5, 0.5, "000000"]],
+	}
+	for state: String in Negeri.STATES:
+		var tex := Negeri.flag(state)
+		if tex == null or tex.get_width() != tex.get_height() * 2 or tex.get_width() < 200:
+			print("bad: no flag of ", state, ", or not 2 : 1")
+			bad += 1
+			continue
+		if not want.has(state):
+			print("bad: nobody looks at the flag of ", state)
+			bad += 1
+			continue
+		var img := tex.get_image()
+		for pt: Array in want[state]:
+			var got := img.get_pixel(int(float(pt[0]) * img.get_width()), int(float(pt[1]) * img.get_height()))
+			var col := Color(str(pt[2]))
+			if absf(got.r - col.r) + absf(got.g - col.g) + absf(got.b - col.b) > 0.05 or got.a < 0.99:
+				print("bad: the flag of %s is #%s at %.2f, %.2f where it should be #%s" % [state, got.to_html(false), pt[0], pt[1], pt[2]])
+				bad += 1
+		for l in 3:
+			var nm: String = (L.T.get("negeri_" + state, ["", "", ""]) as Array)[l]
+			if nm == "" or nm.begins_with("negeri_"):
+				print("bad: %s has no name in language %d" % [state, l])
+				bad += 1
+	# the chart and the cards, as the player gets them, upright and wide alike, in each language
+	var was := L.lang
+	var seen := {}
+	for l in 3:
+		L.lang = l
+		ui.show_sites(ui.show_title)
+		await _frame(m)
+		await _frame(m)
+		if ui._cards.size() != Terrain.SITES.size():
+			print("bad: %d cards for %d places" % [ui._cards.size(), Terrain.SITES.size()])
+			bad += 1
+		for k in mini(ui._cards.size(), Terrain.SITES.size()):
+			var id := str(Terrain.SITES[k]["id"])
+			var state := Negeri.of(id)
+			if not Negeri.STATES.has(state):
+				print("bad: ", id, " is in no state")
+				bad += 1
+				continue
+			seen[state] = true
+			var on_card := ""
+			var texts := ""
+			for c: Node in ui._cards[k].find_children("*", "", true, false):
+				if c.has_meta("flag"):
+					on_card = str(c.get_meta("flag"))
+					if (c as Control).custom_minimum_size.x != (c as Control).custom_minimum_size.y * 2.0:
+						print("bad: the flag on the card of ", id, " is out of shape")
+						bad += 1
+				elif c is Label:
+					texts += (c as Label).text + "|"
+			if on_card != state:
+				print("bad: the card of %s shows the flag '%s', not that of %s" % [id, on_card, state])
+				bad += 1
+			var nm := Negeri.name_of(state)
+			if not texts.contains(nm):
+				print("bad: the card of %s does not name %s (language %d)" % [id, nm, l])
+				bad += 1
+			if texts.count("|" + nm + "|") > 0 and L.t("s_" + id).contains(nm):
+				print("bad: the card of %s says '%s' twice over (language %d)" % [id, nm, l])
+				bad += 1
+		# a pin still answers a finger, and choosing a place puts up its card with its flag
+		var sm := ui._site_map
+		for k in mini(ui._cards.size(), sm._pt.size()):
+			if sm._hit(sm._sea.position + sm._pt[k] - Vector2(0, sm._r * 1.3)) != k:
+				print("bad: pin %d does not answer under the finger" % k)
+				bad += 1
+			if not Rect2(Vector2.ZERO, sm._sea.size).encloses(sm._lab[k]):
+				print("bad: the name of place %d is off the chart" % k)
+				bad += 1
+			for j in sm._pt.size():   # no name is written over a flag
+				if sm._lab[k].intersects(sm._cloth(j, 1.35 if j == sm.sel else 1.0)):
+					print("bad: the name of place %d lies over the flag of place %d (language %d)" % [k, j, l])
+					bad += 1
+		var last := ui._cards.size() - 1
+		sm.picked.emit(last)
+		await _frame(m)
+		if ui._pick != last or not ui._cards[last].visible:
+			print("bad: choosing a place on the chart does not put up its card")
+			bad += 1
+		ui._pick_back.call()
+		await _frame(m)
+	L.lang = was
+	for state: String in Negeri.STATES:
+		if not seen.has(state):
+			print("bad: no place is in ", state)
+			bad += 1
+	for id: String in Negeri.OF:
+		var known := false
+		for s: Dictionary in Terrain.SITES:
+			known = known or str(s["id"]) == id
+		if not known:
+			print("bad: ", id, " has a state but is not a place")
+			bad += 1
+	print("FLAGS all well" if bad == 0 else "FLAGS %d wrong" % bad)
+
 ## --check=glimmer: the lights on the water after dark (Glimmer) and the people who come to look at them.
 static func check_glimmer(m: Node) -> void:
 	var g: Game = m.game

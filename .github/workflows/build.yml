@@ -109,18 +109,19 @@ jobs:
           done
       - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, and the boat
         run: |
-          for c in deeds life fate finds yards sail; do
+          for c in deeds life fate finds yards sail flags; do
             XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=$c --shot=$c.png --wait=2 > $c.log 2>&1 &
           done
           wait
-          tail -n 40 deeds.log life.log fate.log finds.log yards.log sail.log
-          if grep -E 'SCRIPT ERROR|Parse Error|^bad:' deeds.log life.log fate.log finds.log yards.log sail.log; then exit 1; fi
+          tail -n 40 deeds.log life.log fate.log finds.log yards.log sail.log flags.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^bad:' deeds.log life.log fate.log finds.log yards.log sail.log flags.log; then exit 1; fi
           grep -q 'DEEDS all well' deeds.log
           grep -q 'LIFE all well' life.log
           grep -q 'FATE all well' fate.log
           grep -q 'FINDS all well' finds.log
           grep -q 'YARDS all well' yards.log
           grep -q 'SAIL all well' sail.log
+          grep -q 'FLAGS all well' flags.log
       - name: Review pictures
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

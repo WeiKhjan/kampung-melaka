@@ -65,6 +65,8 @@ const SHIPS := [[110.6, 6.3, 1.0, -1.0], [105.3, 3.9, 0.8, 1.0], [111.3, 4.2, 0.
 const SERPENT := Vector2(119.1, 2.6)
 const SCALE := Vector2(105.6, 7.0)
 const HIT := 30.0           # a pin answers this far from its middle: a finger's width
+const POLE := 0.9           # the staff stands this far west of the spot, in pin radii...
+const FLAG_W := 2.8         # ...and its flag is this long (and half as high: the state flags are 2 : 1)
 
 var font: Font
 var sel := 0:
@@ -96,6 +98,8 @@ var _near_px: Array[PackedVector2Array] = []
 var _texts: Array = []                # [text, middle, size, colour, turn] for each name on the chart
 var _wide: FontVariation
 var _boxes: Array[StyleBoxFlat] = []
+var _t := 0.0                         # moves the cloth of the flags
+var _due := 0.0
 
 static var _land: Array[PackedVector2Array] = []
 static var _near: Array[PackedVector2Array] = []
@@ -112,6 +116,7 @@ func _init() -> void:
 	_pins = Control.new()
 	_pins.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pins.draw.connect(_draw_pins)
+	_pins.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # the flags are drawn far smaller than they are kept
 	add_child(_pins)
 	for k in 3:   # the plate under a name: plain, pointed at, chosen
 		var sb := StyleBoxFlat.new()
@@ -175,6 +180,17 @@ func pin_at(k: int) -> Vector2:
 ## True when the open sea lies east of place `k` (the peninsula), false when it lies west (Borneo).
 func sea_east(k: int) -> bool:
 	return k >= 0 and k < _ll.size() and _ll[k].x < 108.5
+
+## The flags wave a little, a dozen times a second: only the layer of the pins is drawn again. With the Saver setting
+## they hang still.
+func _process(dt: float) -> void:
+	if Prefs.low or _pins == null:
+		return
+	_due += dt
+	if _due >= 0.08:
+		_t += _due
+		_due = 0.0
+		_pins.queue_redraw()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
@@ -261,25 +277,34 @@ func _to_px(rings: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
 ## A pin's whole shape: its point is on the place, its head above. `grow` is 1 for a plain pin.
 func _body(k: int, grow := 1.0) -> Rect2:
 	var r := _r * grow
-	return Rect2(_pt[k].x - r, _pt[k].y - r * 2.7, r * 2.0, r * 2.7 + 2.0)
+	return Rect2(_pt[k].x - r, _pt[k].y - r * 2.9, r * (1.0 + FLAG_W - POLE), r * 2.9 + 2.0)
 
 func _label_at(k: int, side: String, sz: Vector2) -> Vector2:
 	var r := _r * 1.35
 	var p := _pt[k]
 	match side:
 		"l": return Vector2(p.x - r - 4.0 - sz.x, p.y - r * 1.7 - sz.y * 0.5)
-		"t": return Vector2(p.x - sz.x * 0.5, p.y - r * 2.7 - 4.0 - sz.y)
+		"t": return Vector2(p.x - sz.x * 0.5, p.y - r * 2.9 - 4.0 - sz.y)
 		"b": return Vector2(p.x - sz.x * 0.5, p.y + 5.0)
-	return Vector2(p.x + r + 4.0, p.y - r * 1.7 - sz.y * 0.5)
+	return Vector2(p.x + r * (FLAG_W - POLE) + 4.0, p.y - r * 1.7 - sz.y * 0.5)
 
-## Each name goes on the side its place asks for, unless that would cover a pin or a name already written.
+## The cloth of a pin's flag with room for its waving, and the foot of the pin (its ring and the staff under the cloth).
+func _cloth(k: int, grow := 1.0) -> Rect2:
+	var r := _r * grow
+	return Rect2(_pt[k].x - r * POLE - 1.0, _pt[k].y - r * 2.75, r * FLAG_W + 2.0, r * (FLAG_W * 0.5 + 0.3))
+
+func _foot(k: int, grow := 1.0) -> Rect2:
+	var r := _r * grow
+	return Rect2(_pt[k].x - r, _pt[k].y - r * 2.4, r * 1.6, r * 2.4 + 2.0)
+
+## Each name goes on the side its place asks for, unless that would cover a pin or a name already written. Where the
+## pins stand too close for that (the peninsula on a small chart), a name may be set on the foot of its own staff, like a
+## plate under the flag; the cloth of a flag is the last thing a name is written over.
 func _place_labels() -> void:
 	_lab.clear()
 	var n := _pt.size()
-	var bodies: Array[Rect2] = []
-	for k in n:
-		bodies.append(_body(k, 1.35))
 	var room := Rect2(Vector2.ZERO, _sea.size).grow(-7.0)
+	# (a flag is larger, and so higher on its staff, while its place is the chosen one: a name keeps clear of both)
 	for k in n:
 		var sz := Vector2(font.get_string_size(_names[k], HORIZONTAL_ALIGNMENT_LEFT, -1, _fs).x + 14.0, font.get_height(_fs) + 4.0).ceil()
 		var want := str(SIDE.get(_ids[k], "r" if _ll[k].x < 108.5 else "l"))
@@ -287,21 +312,53 @@ func _place_labels() -> void:
 		for s: String in ["r", "l", "b", "t"]:
 			if s != want:
 				sides.append(s)
-		var best := Rect2()
-		var best_bad := INF
+		# each side, and beside it the same side moved a little along the pin; then the foot of the staff
+		var spots: Array = []
 		for i in sides.size():
 			var at := _label_at(k, sides[i], sz)
+			var along := Vector2(0, sz.y * 0.8) if sides[i] == "r" or sides[i] == "l" else Vector2(sz.x * 0.35, 0)
+			spots.append([at, float(i)])
+			spots.append([at + along, i + 0.4])
+			spots.append([at - along, i + 0.5])
+		for i in 15:   # (three rows of five, from under the cloth downwards)
+			spots.append([Vector2(_pt[k].x - sz.x * (0.1 + 0.2 * (i % 5)), _pt[k].y - _r * 1.05 + (i / 5) * sz.y * 0.5), 4.0 + 0.1 * i])
+		var best := Rect2()
+		var best_bad := INF
+		for spot: Array in spots:
+			var at: Vector2 = spot[0]
 			var to := at.clamp(room.position, (room.end - sz).max(room.position))
 			var r := Rect2(to.round(), sz)
-			var bad := float(i) + at.distance_to(to) * 0.05
+			var bad := float(spot[1]) + at.distance_to(to) * 0.05
 			for j in n:
-				if bodies[j].intersects(r):
-					bad += 100.0 if j == k else 10.0
+				if _cloth(j).merge(_cloth(j, 1.35)).intersects(r):
+					bad += 100.0
+				elif _foot(j, 1.35).intersects(r):
+					bad += 3.0 if j == k else 12.0
 				if j < _lab.size() and _lab[j].grow(2.0).intersects(r):
-					bad += 10.0
+					bad += 20.0
 			if bad < best_bad:
 				best_bad = bad
 				best = r
+		if best_bad >= 100.0:
+			# even so it would lie on a flag: the nearest clear spot farther off, tied to its place by a fine line
+			var mid := _pt[k] - Vector2(0, _r * 1.7)
+			var near := INF
+			for gy in range(-7, 8):
+				for gx in range(-9, 10):
+					var r := Rect2((mid - sz * 0.5 + Vector2(gx * sz.x * 0.4, gy * (sz.y + 3.0))).round(), sz)
+					var d := r.get_center().distance_to(mid)
+					if d >= near or not room.encloses(r):
+						continue
+					var clear := true
+					for j in n:
+						if _cloth(j).merge(_cloth(j, 1.35)).intersects(r) or _foot(j, 1.1).intersects(r) or (j < _lab.size() and _lab[j].grow(1.0).intersects(r)):
+							clear = false
+							break
+						if j != k and _body(j, 1.1).grow(9.0).intersects(r):
+							d += 70.0   # right beside another place it would be read as that one's name
+					if clear and d < near:
+						near = d
+						best = r
 		_lab.append(best)
 
 ## The names of the lands and seas: each at the first of its places that no pin or pin's name covers.
@@ -661,6 +718,13 @@ func _draw_pins() -> void:
 		var ra := 2 if a == sel else (1 if a == hov else 0)
 		var rb := 2 if b == sel else (1 if b == hov else 0)
 		return _pt[a].y < _pt[b].y if ra == rb else ra < rb)
+	for k in _pt.size():   # a name that had to be written away from its place is tied to it
+		var r := _lab[k]
+		if not r.grow(7.0).intersects(_body(k)):
+			var to := _pt[k] - Vector2(0, _r * 0.2)
+			var from := to.clamp(r.position, r.end)
+			c.draw_line(from, to, Color(C_PAPER, 0.7), 3.5, true)
+			c.draw_line(from, to, Color(C_INK, 0.85), 1.3, true)
 	for k: int in order:
 		_draw_pin(k)
 	for k: int in order:
@@ -671,8 +735,9 @@ func _draw_pins() -> void:
 		c.draw_string(font, Vector2(r.position.x + 7.0, r.position.y + (r.size.y - font.get_height(_fs)) * 0.5 + asc), _names[k], HORIZONTAL_ALIGNMENT_LEFT, -1, _fs,
 			C_INK if on == 0 else C_MAROON)
 
-## A place is marked the way the charts mark a port: a red ring on the spot, and its banner flying from a staff above it
-## (a swallow-tailed one, gold-edged for the place that is chosen).
+## A place is marked the way the charts mark a port: a red ring on the spot, and a flag flying from a teak staff above
+## it. The flag is that of the state the place is in today (Negeri), as a small piece of cloth; the chosen place's is
+## larger and stands in a gold ring.
 func _draw_pin(k: int) -> void:
 	var c := _pins
 	var p := _pt[k]
@@ -688,17 +753,21 @@ func _draw_pin(k: int) -> void:
 	c.draw_circle(p, r * 0.36, C_PAPER, true, -1.0, true)
 	c.draw_arc(p, r * 0.36, 0.0, TAU, 16, C_MAROON, maxf(1.5, r * 0.16), true)
 	c.draw_circle(p, r * 0.12, C_MAROON, true, -1.0, true)
-	var x := p.x - r * 0.72
-	var top := p.y - r * 2.62
-	c.draw_line(Vector2(x, p.y - r * 0.1), Vector2(x, top), C_COAST, maxf(2.0, r * 0.2), true)
-	c.draw_circle(Vector2(x, top), maxf(1.5, r * 0.17), C_GOLD, true, -1.0, true)
-	var w := r * 1.75
-	var h := r * 1.2
-	var flag := PackedVector2Array([Vector2(x, top + r * 0.14), Vector2(x + w, top + r * 0.2), Vector2(x + w * 0.72, top + r * 0.14 + h * 0.5), Vector2(x + w, top + h + r * 0.06), Vector2(x, top + h + r * 0.14)])
-	c.draw_colored_polygon(flag, C_MAROON if k != hov or chosen else Color("b8382b"))
-	c.draw_line(Vector2(x + w * 0.1, top + r * 0.14 + h * 0.5), Vector2(x + w * 0.6, top + r * 0.14 + h * 0.5), C_GOLD if chosen else C_PAPER, maxf(1.5, r * 0.2), true)
-	flag.append(flag[0])
-	c.draw_polyline(flag, C_GOLD if chosen else (Color.WHITE if k == hov else C_PAPER), 2.4 if chosen else 1.6, true)
+	var x := p.x - r * POLE
+	var top := p.y - r * 2.75
+	var tex := Negeri.flag(Negeri.of(_ids[k]))
+	if tex != null:   # the cloth first: the staff stands before its hoist
+		Negeri.cloth(c, tex, Vector2(x, top + r * 0.16), r * FLAG_W, r * FLAG_W * 0.5, _t, k * 1.7)
+	else:   # a place without a state keeps the old red banner
+		var w := r * 1.75
+		var h := r * 1.2
+		var flag := PackedVector2Array([Vector2(x, top + r * 0.14), Vector2(x + w, top + r * 0.2), Vector2(x + w * 0.72, top + r * 0.14 + h * 0.5), Vector2(x + w, top + h + r * 0.06), Vector2(x, top + h + r * 0.14)])
+		c.draw_colored_polygon(flag, C_MAROON)
+		flag.append(flag[0])
+		c.draw_polyline(flag, C_PAPER, 1.6, true)
+	c.draw_line(Vector2(x, p.y - r * 0.1), Vector2(x, top), C_TEAK.darkened(0.25), maxf(2.0, r * 0.22), true)
+	c.draw_circle(Vector2(x, top), maxf(1.8, r * 0.2), C_GOLD if chosen else C_GOLD.darkened(0.15), true, -1.0, true)
+	c.draw_arc(Vector2(x, top), maxf(1.8, r * 0.2), 0.0, TAU, 10, Color(C_COAST, 0.8), 1.0, true)
 
 # ---------- the outlines ----------
 
