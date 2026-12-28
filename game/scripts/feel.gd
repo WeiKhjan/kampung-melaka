@@ -145,7 +145,10 @@ func finished(b: Game.Bld) -> void:
 ## The player has gathered `goods` ({good: how much}) at a spot. `from` is what they came out of: a building, a thing that
 ## lay on the ground or an animal (its node), or null. The sound is that of whoever calls this.
 func gathered(at: Vector3, goods: Dictionary, from: Variant) -> void:
-	if not _awake() or not _seen(at):
+	if not _awake():
+		return
+	buzz(BUZZ_LIGHT)   # (the hand did it, wherever the camera is)
+	if not _seen(at):
 		return
 	if from is Game.Bld:
 		_bounce_bld(from, "hop")
@@ -153,9 +156,8 @@ func gathered(at: Vector3, goods: Dictionary, from: Variant) -> void:
 		_hop(from)
 	if not Prefs.low:
 		_spill(at, goods)
-	buzz(BUZZ_LIGHT)
 
-## Something new stands there (Game.bounce), whoever brought it about.
+## Something new stands there (Game.stirred), whoever brought it about.
 func _on_stirred(b: Game.Bld) -> void:
 	if _awake() and not main._bot and Engine.time_scale <= FAST and _seen(b.center()):
 		_stir(b)
