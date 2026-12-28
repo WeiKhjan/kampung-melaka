@@ -389,6 +389,11 @@ static func _sketch(p: Glyphs.Pen, name: String, col: Color) -> void:
 			for q in 4:
 				p.f([3.5 + q * 4.25, 5, 7.75 + q * 4.25, 5, 7.75 + q * 4.25, 11, 3.5 + q * 4.25, 11], red if q % 2 == 0 else white)
 			p.pl([3.5, 5, 20.5, 5, 20.5, 11, 3.5, 11], k, -1.0, true)
+		"sukan":    # three pennants: red, yellow, blue
+			for q in 3:
+				var x := 5.0 + q * 6.5
+				p.l(x, 4, x, 21, k, 1.8)
+				p.fb([x, 4, x + 6.0, 6.8, x, 9.6], [red, gold, Glyphs.SKY][q])
 		"sultan":   # royal parasol
 			p.f(p._arc_pts(12, 11.5, 9, 7.5, 180.0, 360.0), gold)
 			p.pl(p._arc_pts(12, 11.5, 9, 7.5, 180.0, 360.0), k, -1.0, true)

@@ -1023,6 +1023,8 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			return [] if eve else [[0.41, 0.62, func() -> Festival.Act: return fair(f), "main"], [0.42, 0.61, func() -> Festival.Act: return play(f, Festival.ALL), "play"]]
 		"sultan":
 			return [] if eve else [[-0.03, 0.14, func() -> Festival.Act: return royal(f), "main"]]
+		"sukan":
+			return SportDay.plan(f, eve)
 		"founding":
 			if eve:
 				return [[0.5, 0.61, func() -> Festival.Act: return lantern_walk(f, f.g.founder(), [gate(f, "istana"), f.hall_gate()], 8), "main"]]

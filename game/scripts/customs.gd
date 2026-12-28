@@ -96,6 +96,8 @@ class Rite extends Pair:
 	var mover: Agents.Unit
 	var dir := Vector2.ZERO     # lalu: the way a goes
 	var food := ""
+	var sa := Vector2.ZERO      # where the two stood when it began (review: the rule is asked for that moment)
+	var sb := Vector2.ZERO
 
 var g: Game
 var rites: Array[Rite] = []
@@ -376,6 +378,8 @@ func start(id: String, x: Agents.Unit, y: Agents.Unit, why := "jumpa") -> bool:
 			return false
 	if id == "tuak" and not (may_drink(x.comm) and may_drink(y.comm)):
 		return false
+	r.sa = x.pos
+	r.sb = y.pos if y != null else x.pos
 	if not _place(r):
 		broke = "no room for " + id
 		return false

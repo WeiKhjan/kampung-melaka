@@ -90,6 +90,7 @@ var place_ok: Button
 var place_extra: HBoxContainer
 var place_opts: ScrollContainer        # the row of looks to choose from, above the placement bar's own row
 var turn_btn: Button
+var about: BuildCard                    # what a building is for, before it is built
 var food_tab: Control                  # for the first-minutes hints: the tab of the paddy field, a panel's worker row
 var crew_row: Control
 var tutor: Tutor
@@ -791,6 +792,8 @@ func rebuild() -> void:
 	place_ok = ibtn("check", confirm_place, 2, "", 30)
 	place_ok.custom_minimum_size = Vector2(76, 56)
 	ph.add_child(place_ok)
+	about = BuildCard.new(self)
+	about.hang(pb, ph)
 
 	# popovers (the stores), closed by a tap anywhere else
 	pop_layer = Control.new()
@@ -1358,6 +1361,7 @@ func _process(dt: float) -> void:
 	tutor.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	if not placing.is_empty() and ghost:
 		ghost.position.y = 0.06 + 0.04 * sin(Time.get_ticks_msec() * 0.005)
+		about.tick()
 
 ## The happiness row, when the game has one: the town row whose picture is a face.
 func _happy_row() -> Dictionary:
@@ -1631,13 +1635,6 @@ func _draw_overlay() -> void:
 		overlay.draw_colored_polygon(pts, Color(1.0, 0.85, 0.25))
 		pts.append(pts[0])
 		overlay.draw_polyline(pts, Color(0.45, 0.25, 0.02), 2.0, true)
-	if sel != null and sheet_kind == "info" and g.stands(sel):   # site
-		var c := [Vector3(sel.i, 0.02, sel.j), Vector3(sel.i + sel.w(), 0.02, sel.j), Vector3(sel.i + sel.w(), 0.02, sel.j + sel.d()), Vector3(sel.i, 0.02, sel.j + sel.d())]
-		var pts := PackedVector2Array()
-		for v: Vector3 in c:
-			pts.append(rig.screen_of(v))
-		pts.append(pts[0])
-		overlay.draw_polyline(pts, Color(1.0, 0.9, 0.4, 0.7 + 0.3 * sin(now * 5.0)), 3.0, true)
 
 func _bar(p: Vector2, f: float, col: Color) -> void:
 	overlay.draw_rect(Rect2(p + Vector2(-22, -4), Vector2(44, 8)), Color(0.1, 0.06, 0.04, 0.85))
@@ -2008,11 +2005,12 @@ func _build_card(id: String, cw: float) -> PanelContainer:
 		nm.modulate = Color(1, 1, 1, 0.6) if locked else Color.WHITE
 		card.modulate = Color(1, 1, 1, 1.0 if (locked or g.can_build(id) == "") else 0.62))
 	tappable(card, func() -> void:
-		var why := g.can_build(id)
-		if why != "":
-			toast(why, 1)
+		if g.can_build(id) != "":
+			about.open(id)   # what it is for all the same, and what is missing
 			return
 		start_place(id), true)
+	if def["cat"] != "decor":
+		top_row.add_child(about.corner(id))
 	return card
 
 ## Facts about a building at a level, as sentences (the info card). With `b` they are its live figures;
@@ -4518,6 +4516,7 @@ func _make_ghost(id: String, lvl: int, variant: int, turn := 0) -> void:
 	ghost_tile.material_override = sm
 	ghost_tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ghost.add_child(ghost_tile)
+	BuildCard.ring(ghost, id, lvl, ghost_pivot.position)
 	g.add_child(ghost)
 
 func _free_ghost() -> void:
@@ -4665,6 +4664,7 @@ func _update_ghost() -> void:
 	place_hint.text = L.t(hint) if why == "" else L.t(why)
 	place_hint.add_theme_color_override("font_color", INK if why == "" else RED)
 	place_ok.modulate = Color(1, 1, 1, 0.5) if why != "" else Color.WHITE
+	about.follow()
 
 func place_tap(sp: Vector2) -> void:
 	if D.tool(placing["id"]):
