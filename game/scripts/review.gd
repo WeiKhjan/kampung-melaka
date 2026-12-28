@@ -5661,8 +5661,11 @@ static func check_kisah(m: Node) -> void:
 			if ks.picks.size() != c + 1 or int(ks.picks[c]) != way or (ks.ph == "open" and ks.ch == c):
 				bad.append("way %d: the answer to chapter %d is not taken" % [way, c + 1])
 				break
-			var line := g.story.text(g.story.log[-1])
-			if str(g.story.log[-1][1]) != "kisah" or not line.contains(label) or line.contains("…"):
+			var told_at := g.story.log.size() - 1
+			if str(g.story.log[told_at][1]).begins_with("kisah_end"):   # (answered at dusk: the last evening has begun in the same moment, and has its own line after this one)
+				told_at -= 1
+			var line := g.story.text(g.story.log[told_at])
+			if str(g.story.log[told_at][1]) != "kisah" or not line.contains(label) or line.contains("…"):
 				bad.append("way %d: chapter %d is not in the chronicle: %s" % [way, c + 1, line])
 			# what was chosen is seen happening: now, or in the next free hours; always before the next chapter comes
 			f._direct()
