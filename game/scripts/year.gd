@@ -193,6 +193,16 @@ func _clear() -> void:
 	flowers = 0
 	_sig = -1
 
+## Triangles drawn for them when all are out (review).
+func weight() -> int:
+	var n := 0
+	for bed in _beds:
+		var mesh := bed.multimesh.mesh
+		for s in mesh.get_surface_count():
+			@warning_ignore("integer_division")
+			n += mesh.surface_get_array_index_len(s) / 3 * bed.multimesh.instance_count
+	return n
+
 static func _h(i: int, j: int, k: int) -> float:
 	return float(hash(Vector3i(i, j, k)) & 0xffff) / 65535.0
 
@@ -306,6 +316,8 @@ func _make_meshes() -> void:
 	if not _meshes.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
+	var lean := Props.lean
+	Props.lean = 2   # the lighter cut that the woods wear from far off: these are small, and there may be many
 	for k in 3:
 		rng.seed = 4177 + k
 		var b := MB.new()
@@ -315,7 +327,7 @@ func _make_meshes() -> void:
 			1:   # bunga kertas: arching sprays, more colour than leaf
 				_kertas(b, rng)
 			2:   # kemboja: a young frangipani, white stars with yellow hearts, a few fallen round its foot
-				ModelsDecor._frangipani(b, Vector3.ZERO, 0.62, rng, Color(0.98, 0.95, 0.88), 5)
+				ModelsDecor._frangipani(b, Vector3.ZERO, 0.8, rng, Color(0.98, 0.95, 0.88), 6)
 				for q in 5:
 					var a := rng.randf() * TAU
 					var rr := rng.randf_range(0.12, 0.3)
@@ -324,6 +336,7 @@ func _make_meshes() -> void:
 		for s in mesh.get_surface_count():
 			mesh.surface_set_material(s, _mat_leaf if mesh.surface_get_material(s) == MB.mat_leaf else _mat_solid)
 		_meshes.append(mesh)
+	Props.lean = lean
 
 ## Bougainvillea: a few long canes arching out of a low green heart, hung with papery magenta bracts.
 static func _kertas(b: MB, rng: RandomNumberGenerator) -> void:
@@ -334,15 +347,15 @@ static func _kertas(b: MB, rng: RandomNumberGenerator) -> void:
 	for i in 5:
 		var a := turn + TAU * i / 5.0 + rng.randf_range(-0.3, 0.3)
 		var dir := Vector3(cos(a), 0, sin(a))
-		var reach := rng.randf_range(0.2, 0.3)
+		var reach := rng.randf_range(0.24, 0.34)
 		var top := rng.randf_range(0.24, 0.36)
 		var hue := Color(0.86, 0.13, 0.5) if i % 3 != 2 else Color(0.93, 0.33, 0.58)
-		for q in 4:
-			var u := (q + 1.0) / 4.0
+		for q in 5:
+			var u := (q + 1.0) / 5.0
 			# along the cane: up, over and down a little at the tip
 			var p := dir * reach * u + Vector3(0, 0.08 + top * sin(u * 2.2) , 0)
 			var n := (dir * 0.5 + Vector3(rng.randf_range(-0.3, 0.3), 1.0, rng.randf_range(-0.3, 0.3))).normalized()
-			Props.bloom(b, p, n, rng.randf_range(0.05, 0.065), hue.darkened(0.25), hue.lightened(0.12 * rng.randf()), 3, 0.62, 0.3)
+			Props.bloom(b, p, n, rng.randf_range(0.07, 0.09), hue.darkened(0.2), hue.lightened(0.14 * rng.randf()), 3, 0.66, 0.3)
 			if q % 2 == 0:
 				var side := Vector3(-dir.z, 0, dir.x) * 0.035
 				Props._leaf(b, p - Vector3(0, 0.02, 0), p + dir * 0.09 - Vector3(0, 0.03, 0), side, Vector3.UP, pal[1], pal[2], 0.45)

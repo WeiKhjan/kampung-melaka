@@ -217,7 +217,7 @@ static func check(m: Node) -> void:
 		for bed in y._beds:
 			plain_nodes = plain_nodes and bed.get_child_count() == 0 and bed.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and bed.visible
 		var sent: Vector4 = y._sent   # (what Year told the shaders: a headless run has no renderer to ask)
-		print("YEAR on day ", eve, " ", y.flowers, " flowering plants stand in the kampung: ", kinds[0], " bunga raya, ", kinds[1], " bunga kertas, ", kinds[2], " kemboja; in the way: ", wrong)
+		print("YEAR on day ", eve, " ", y.flowers, " flowering plants stand in the kampung: ", kinds[0], " bunga raya, ", kinds[1], " bunga kertas, ", kinds[2], " kemboja (", y.weight(), " triangles in ", y._beds.size(), " batches); in the way: ", wrong)
 		if y.flowers < 12 or y.flowers > Year.MAX_FLOWERS or kinds.min() < 1 or wrong > 0 or not plain_nodes or sent.z < 0.99 or y._beds.size() > 3:
 			print("bad: the flowers of the feast are not as they should be")
 			bad += 1
