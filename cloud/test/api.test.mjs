@@ -53,30 +53,41 @@ test("codes that do not exist, and bodies that are no save", async () => {
   assert.equal((await call("POST", "", { hello: 1 })).status, 400);
 });
 
-test("the game's data is sent whole from its parts", async () => {
-  const parts = [new Uint8Array(70000).fill(1), new Uint8Array(70000).fill(2), new Uint8Array(123).fill(3)];
-  const files = { "/index.pck.parts": JSON.stringify({ sizes: parts.map((p) => p.length) }) };
-  parts.forEach((p, k) => { files["/index.pck." + k] = p; });
+// The game's data in pieces (index.pck over Cloudflare's per-file limit).
+function site(files) {
   const env = makeEnv();
   env.ASSETS = { fetch: async (q) => {
-    const f = files[new URL(q.url).pathname];
-    return f === undefined ? new Response("", { status: 404 }) : new Response(f, { headers: { etag: '"abc"' } });
+    const p = new URL(q.url).pathname;
+    return p in files ? new Response(q.method === "HEAD" ? null : files[p], { headers: { etag: '"e1"' } }) : new Response("", { status: 404 });
   } };
-  const r = await worker.fetch(new Request("http://x/index.pck"), env);
+  return (path, method = "GET") => worker.fetch(new Request("http://x" + path, { method }), env);
+}
+const bytes = (n, from) => Uint8Array.from({ length: n }, (_, k) => (from + k * 7) % 251);
+
+test("the game's data stored in pieces arrives as one file, in order", async () => {
+  const a = bytes(70000, 1), b = bytes(70000, 2), c = bytes(123, 3);
+  const get = site({ "/index.pck.json": JSON.stringify({ size: 140123, parts: 3 }), "/index.pck.part0": a, "/index.pck.part1": b, "/index.pck.part2": c });
+  const r = await get("/index.pck");
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("content-length"), "140123");
   const got = new Uint8Array(await r.arrayBuffer());
-  assert.equal(got.length, 140123);
-  assert.deepEqual([got[0], got[69999], got[70000], got[139999], got[140000], got[140122]], [1, 1, 2, 2, 3, 3]);
-  const head = await worker.fetch(new Request("http://x/index.pck", { method: "HEAD" }), env);
-  assert.equal(head.headers.get("content-length"), "140123");
-  const again = await worker.fetch(new Request("http://x/index.pck", { headers: { "if-none-match": r.headers.get("etag") } }), env);
-  assert.equal(again.status, 304);
+  assert.deepEqual(got, Uint8Array.from([...a, ...b, ...c]));
+  const h = await get("/index.pck", "HEAD");
+  assert.equal(h.status, 200);
+  assert.equal(h.headers.get("content-length"), "140123");
+  assert.equal((await h.arrayBuffer()).byteLength, 0);
 });
 
-test("a small game data file is served as it is", async () => {
-  const env = makeEnv();
-  env.ASSETS = { fetch: async (q) => new URL(q.url).pathname === "/index.pck" ? new Response("whole") : new Response("", { status: 404 }) };
-  const r = await worker.fetch(new Request("http://x/index.pck"), env);
-  assert.equal(await r.text(), "whole");
+test("the game's data in one piece is served as it is", async () => {
+  const whole = bytes(5000, 9);
+  const r = await site({ "/index.pck": whole })("/index.pck");
+  assert.equal(r.status, 200);
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()), whole);
+  assert.equal((await site({})("/index.pck")).status, 404);
+});
+
+test("a missing piece breaks the download instead of passing for the whole file", async () => {
+  const get = site({ "/index.pck.json": JSON.stringify({ size: 200, parts: 2 }), "/index.pck.part0": bytes(100, 1) });
+  const r = await get("/index.pck");
+  await assert.rejects(r.arrayBuffer());
 });

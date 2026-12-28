@@ -1,7 +1,7 @@
 // Kampung Malaysia — hosting and cloud saves.
 //
 //   GET  /index.wasm        the engine, stored gzip-compressed (the plain file is over the 25 MiB asset limit)
-//   GET  /index.pck         the game's data, sent from its parts when it is over that limit too
+//   GET  /index.pck         the game's data: when it is over that limit too it is stored in pieces, sent here as one file
 //   POST /api/save          body: the save (JSON)            -> {code, rev}     a new kampung code
 //   PUT  /api/save/<code>?rev=N  body: the save (JSON)       -> {code, rev}     overwrite, if save N is still the newest;
 //                                                            otherwise 409 {error: "newer", rev, time} and nothing changes.
@@ -286,6 +286,35 @@ async function api(request, env, url, ctx) {
   return json({ error: "method" }, 405);
 }
 
+// The game's data (index.pck) grows with the game and can pass the 25 MiB limit as well. build.sh then cuts it into pieces
+// and lists them in /index.pck.json {"size": bytes, "parts": n}; here they go out one after another, as the one file the
+// game asks for. While the data is small enough there is no list, and the file is served as it is.
+async function pack(request, env, url, ctx) {
+  const list = await env.ASSETS.fetch(new Request(new URL("/index.pck.json", url), { method: "GET" }));
+  let m = null;
+  if (list.ok) { try { m = await list.json(); } catch (e) { m = null; } }
+  if (!m || !(m.parts > 0) || !(m.size > 0)) return env.ASSETS.fetch(request);
+  const headers = {
+    "content-type": "application/octet-stream",
+    "content-length": String(m.size),
+    "cache-control": "public, max-age=3600",
+    "etag": list.headers.get("etag") || "",
+  };
+  if (request.method === "HEAD") return new Response(null, { headers });
+  // (on Cloudflare a stream of known length, so that the game can show how far the download is)
+  const pipe = typeof FixedLengthStream === "function" ? new FixedLengthStream(m.size) : new TransformStream();
+  const send = (async () => {
+    for (let k = 0; k < m.parts; k++) {
+      const part = await env.ASSETS.fetch(new Request(new URL(`/index.pck.part${k}`, url), { method: "GET" }));
+      if (!part.ok || !part.body) throw new Error(`piece ${k} of the game's data is missing`);
+      await part.body.pipeTo(pipe.writable, { preventClose: true });
+    }
+    await pipe.writable.close();
+  })().catch((e) => pipe.writable.abort(e).catch(() => {}));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(send);
+  return new Response(pipe.readable, { headers });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -307,46 +336,7 @@ export default {
         },
       });
     }
-    if (url.pathname === "/index.pck") {
-      const whole = await pck(request, env, url, ctx);
-      if (whole) return whole;
-    }
+    if (url.pathname === "/index.pck") return pack(request, env, url, ctx);
     return env.ASSETS.fetch(request);
   },
 };
-
-// The game's data. Once it is over the 25 MiB asset limit, build.sh cuts it into parts and lists them in
-// /index.pck.parts; they are sent one after another as the single file the game asks for.
-async function pck(request, env, url, ctx) {
-  const list = await env.ASSETS.fetch(new Request(new URL("/index.pck.parts", url), { method: "GET" }));
-  if (!list.ok) return null;   // small enough to be an asset of its own
-  let sizes;
-  try { sizes = (await list.json()).sizes; } catch (e) { return null; }
-  if (!Array.isArray(sizes) || !sizes.length) return null;
-  const total = sizes.reduce((a, b) => a + b, 0);
-  const etag = `"pck-${total}-${(list.headers.get("etag") || "").replace(/[^0-9a-zA-Z]/g, "")}"`;
-  const headers = {
-    "content-type": "application/octet-stream",
-    "cache-control": "public, max-age=3600",
-    "etag": etag,
-  };
-  if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
-  if (request.method === "HEAD") return new Response(null, { headers: { ...headers, "content-length": String(total) } });
-  // (on Cloudflare a FixedLengthStream tells the browser the size, so that the loading bar can fill)
-  const fixed = typeof FixedLengthStream !== "undefined";
-  const { readable, writable } = fixed ? new FixedLengthStream(total) : new TransformStream();
-  const send = (async () => {
-    try {
-      for (let k = 0; k < sizes.length; k++) {
-        const part = await env.ASSETS.fetch(new Request(new URL(`/index.pck.${k}`, url), { method: "GET" }));
-        if (!part.ok || !part.body) throw new Error("part " + k);
-        await part.body.pipeTo(writable, { preventClose: true });
-      }
-      await writable.close();
-    } catch (e) {
-      try { await writable.abort(e); } catch (_) {}
-    }
-  })();
-  if (ctx && ctx.waitUntil) ctx.waitUntil(send);
-  return new Response(readable, { headers: fixed ? headers : { ...headers, "content-length": String(total) } });
-}
