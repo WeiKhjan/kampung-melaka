@@ -132,6 +132,8 @@ func start_tour() -> void:
 	if touring:
 		return
 	touring = true
+	if walk.mode == "walk":   # whoever was walked goes their own way again, a game in hand is put away
+		walk.leave()
 	_stay = 0.0
 	_tour_at = Callable()
 	walk.zoom_to = TOUR_ZOOM

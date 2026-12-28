@@ -14,6 +14,7 @@ something to do. The list behind it is **data**, not code. So a new building can
 | `game/scripts/boating.gd` | the boat: getting in, poling and sailing, stepping ashore (see "Out on the water" below) |
 | `game/scripts/finds.gd` | what can be caught on a line and picked up off the ground (see "Catching and finding" below) |
 | `game/scripts/find_art.gd` | the picture of each of those kinds, and the thing that lies on the ground |
+| `game/scripts/play.gd`, `play_wau.gd`, `play_congkak.gd` | the deeds that are played with one's own hands: the kite and the congkak board (see "Played, not watched" below) |
 
 The two sides of role play know of each other: whom somebody was close to in their life so far is already a friend when the
 player takes them on, a promise kept or broken is felt by the one it was about, and talks, meals and sitting down at a
@@ -111,6 +112,7 @@ but the work of `tours.gd`: see the head of that file for routes, stops and the 
 | `pay` | what it costs from the stores: `{"emas": 3}` |
 | `get`, `joy` | goods and cheer it brings; once a day for each building, so tapping again earns nothing |
 | `card` | `"tale"`: a page for the book, once a day |
+| `play` | `"wau"` or `"congkak"`: it is played with one's own hands (a script that extends `Play`) instead of watched; `secs` is then only the longest it may last |
 | `do` | `"serve"` a meal from the place's shelves, `"trade"` the ship's bargains, `"about"` the building's story, `"crew"` a talk with whoever works there |
 
 At places of worship and graves, keep to respectful things: sweeping, preparing a feast, a moment of quiet. Do not make
@@ -171,6 +173,36 @@ pond from the wait to the catch; the book and the save hold it. Worth a run with
 
 To look at it: `--ui=fishing --pick=river` (or `sea`, `pond`), `--ui=catch`, `--ui=ground --pick=shore`,
 `--ui=book_finds`, and `--ui=book_finds --pick=sheet` for every picture at once.
+
+## Played, not watched
+
+Two deeds are little games: flying the kite at the wau stand and a round at the congkak board. A deed becomes one with
+`"play": "<kind>"`; `Walk` then hands every frame of it to a `Play` (`play.gd`), which ends when the player has had
+enough, when the game is over, or after the deed's `secs`. Nothing can be lost in either, and both end with a kind line,
+the deed's cheer and a line in the villager's diary; congkak also brings its two players a little closer, once a day.
+They run on the player's own seconds (`Walk.real`), the same at any speed of the game and while it is paused. One step
+back (`Walk.back()`: Escape, or Back on a phone) ends the game with its word; a villager who leaves the kampung or a
+player who sits back to watch takes the game off the screen (`Walk._put_away`, `Walk.follow`).
+
+- **The kite** (`play_wau.gd`): the stick leans it into the wind; let go and it floats. Flowers drift by, and gliding
+  through one rings the next note of a scale. The view steps back and looks up for the while and is given back after.
+  Speed, the reach of a flower, the length of the tail and the hum of the bow are numbers at the top of the file.
+- **Congkak** (`play_congkak.gd`): five holes a side with four seeds, a house at either end, against one's wife or
+  husband, else the closest friend, else whoever is nearest. Tap a hole and its seeds are sown one by one; the last seed
+  in one's own house gives another go; in an empty hole of one's own it brings home what lies across. Holes worth
+  tapping glow. The other plays quickly and not too cleverly (`_their_move`).
+
+A new one: a script that extends `Play`, a line in `Play.make()`, its name in `Play.KINDS`, and `"play"` in the deed.
+
+```bash
+godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=games --shot=/tmp/x.png --wait=2
+```
+
+ends with `GAMES all well`: the kite goes up, follows a thumb on the screen without leaving the picture, rings at a
+flower, floats when let go, is wound in with a kind word and comes down dry when it rains; a round of congkak is played
+to its end by taps on the holes with every seed accounted for, another is left half way; and children still fly kites
+and sow seeds by themselves. To look at them: `--ui=flying` (`--pick=0.5,-0.6` leads the kite) and `--ui=sowing`
+(`--pick=4`: after four moves).
 
 ## Out on the water
 

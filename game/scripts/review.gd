@@ -4791,6 +4791,7 @@ static func check_finds(m: Node) -> void:
 		while w.act == "fish" and t0 < 3.0:
 			t0 += await _frame(m)
 		w.auto = Vector2.INF
+		w._joy_v = Vector2.ZERO   # (the stick is let go at once: Walk itself only sees to that in its next frame, a step too late when the frame was a long one)
 		if w.act != "" or fi.fishing():
 			bad.append("one cannot walk away from the line")
 	print("FINDS %d fish landed, %d kinds in the book" % [caught, fi.found()])
@@ -4909,6 +4910,8 @@ static func check_yards(m: Node) -> void:
 		for u in a.folk:
 			if u.home == b:
 				folk.append([u, u.comm])
+				g.comm[u.comm] = int(g.comm[u.comm]) - 1   # (the kampung's count of each community says the same: a recount in the frames below then leaves them be)
+				g.comm[other] = int(g.comm.get(other, 0)) + 1
 				u.comm = other
 		g.yards()
 		if g.yard_of(b) != other:
@@ -4929,6 +4932,8 @@ static func check_yards(m: Node) -> void:
 		for e: Array in folk:
 			(e[0] as Agents.Unit).home = b
 			(e[0] as Agents.Unit).comm = e[1]
+			g.comm[other] = int(g.comm[other]) - 1
+			g.comm[e[1]] = int(g.comm[e[1]]) + 1
 		g.yards()
 		if g.yard_of(b) != was:
 			bad.append("back as they were: '%s', not '%s'" % [g.yard_of(b), was])
@@ -5722,6 +5727,16 @@ static func check_kisah(m: Node) -> void:
 			bad.append("way %d: the last page is not offered" % way)
 		ui._press(ui.kui.chip)
 		await frames.call(2)
+		if ks.read or not ui.card_open():
+			bad.append("way %d: the last page counts as read before it is closed" % way)
+		ui._reflow()   # the phone is turned under it
+		await frames.call(3)
+		if not ui.card_open() or ks.read or ui.card_page != ["open"]:
+			bad.append("way %d: turning the phone closes the last page (open %s, read %s)" % [way, str(ui.card_open()), str(ks.read)])
+		m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)   # Back on a phone closes the page, and nothing else
+		await frames.call(2)
+		if ui.card_open() or not ks.read:
+			bad.append("way %d: Back does not close the last page" % way)
 		if is_instance_valid(ui._card_dim):
 			ui._card_dim.queue_free()
 		ui.kui.layout()
@@ -6677,6 +6692,414 @@ static func check_rites(m: Node) -> void:
 	print("RITES all well" if bad.is_empty() else "RITES %d wrong: %s" % [bad.size(), ", ".join(bad)])
 
 
+## The kite stand or the congkak board of the place; put down near the palace if there is none yet.
+static func _game_place(g: Game, id: String) -> Game.Bld:
+	var b := g.find(id)
+	if b != null:
+		return b
+	var mid := g.find("istana").center() if g.find("istana") != null else Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
+	var best := Vector2i(-1, -1)
+	for j in range(3, Terrain.N - 3):
+		for i in range(3, Terrain.N - 3):
+			if g.can_place(id, i, j) == "" and (best.x < 0 or Vector2(i, j).distance_to(Vector2(mid.x, mid.z)) < Vector2(best).distance_to(Vector2(mid.x, mid.z))):
+				best = Vector2i(i, j)
+	return g.place(id, best.x, best.y, true) if best.x >= 0 else null
+
+## A place of the picture as the window knows it (a check runs in a window of another size than the picture).
+static func _finger(m: Node, at: Vector2) -> Vector2:
+	return m.get_viewport().get_final_transform() * at
+
+## A finger put down on the screen and lifted again.
+static func _tap(m: Node, at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventScreenTouch.new()
+		ev.index = 0
+		ev.position = _finger(m, at)
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await m.get_tree().process_frame
+		await m.get_tree().process_frame
+
+## --check=games: the two deeds that are played with one's own hands (Play). The kite goes up, is led by a thumb on the
+## screen, stays in the picture, rings at a flower, floats when let go and is wound in with a kind word; rain brings it
+## down. A round of congkak is played to its end by taps on the holes, the seeds all accounted for at every step, and
+## another is left half way. Both leave the villager on their feet with nothing behind them, a line in the diary and
+## the deed's cheer; and children still fly kites and sow seeds by themselves. Best with --demo=city.
+static func check_games(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var bo := g.bonds
+	var bad := PackedStringArray()
+	Anim.ready()
+	# ---- the tables ----
+	for e: Array in [["wau", "fly", "wau"], ["congkak", "play", "congkak"]]:
+		var found := false
+		for d: Dictionary in Deeds.of(e[0]):
+			if d["id"] == e[1]:
+				found = d.get("play", "") == e[2] and Play.make(e[2]) != null
+		if not found:
+			bad.append("%s/%s is not played by hand" % [e[0], e[1]])
+		bad.append_array(Deeds.faults(e[0], Deeds.of(e[0])))
+	var texts: Array = [PlayWau.HINT, PlayCongkak.HINT] + PlayWau.WORDS.values() + PlayCongkak.WORDS.values() + PlayCongkak.SAY.values()
+	for key: String in ["act_reel", "do_wau", "do_congkak"]:
+		if not L.T.has(key):
+			bad.append("no words for " + key)
+		else:
+			texts.append(L.T[key])
+	for t: Array in texts:
+		if t.size() != 3 or t.has(""):
+			bad.append("a text of the games is not in three languages: " + str(t))
+		for s: String in t:
+			for c in s.length():
+				if s.unicode_at(c) > 32 and not m.ui.font.has_char(s.unicode_at(c)):
+					bad.append("no '%s' in the font, for: %s" % [s[c], s])
+	for an: Array in [["kite", "wau_fly"], ["congkak", "congkak"]]:   # what villagers do by themselves is as it was
+		if not Anim.ANIMS.has(an[0]) or (Anim.ANIMS[an[0]]["items"] as Dictionary).get("prop", "") != an[1]:
+			bad.append("the animation %s has lost its %s" % an)
+	# ---- a villager in hand, a dry day ----
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	var t0 := 0.0
+	while t0 < 2.0:
+		t0 += await _frame(m)
+	var kite_at := _game_place(g, "wau")
+	var board_at := _game_place(g, "congkak")
+	var u: Agents.Unit = null
+	for c in a.folk:
+		if c.node.visible and w.can_walk(c) and c.age == 1 and c.work != null:
+			u = c
+			break
+	if u == null or kite_at == null or board_at == null:
+		bad.append("nobody to take in hand, or nowhere to play (%s, %s)" % [str(kite_at), str(board_at)])
+		for b in bad:
+			print("bad: ", b)
+		print("GAMES %d things wrong" % bad.size())
+		return
+	w.open(u)
+	w.walk()
+	var size: Vector2 = w.root.get_viewport_rect().size
+	var begin := func(b: Game.Bld) -> Play:   # stand by it, choose the deed from its list as the panel would
+		u.pos = Vector2(b.center().x + 0.2, b.center().z + 0.75)
+		u.lift = 0.0
+		w._place_t = 0.0
+		var d := {}
+		for e: Array in Deeds.menu(g, b, u):
+			if (e[0] as Dictionary).has("play") and e[1] == "":
+				d = e[0]
+		if d.is_empty():
+			return null
+		w.do_deed(b, d)
+		for k in 200:
+			if w.play != null:
+				break
+			w._drive(u, 0.05)
+		return w.play
+	# ---- the kite ----
+	var zoom_was: float = m.rig.zoom
+	var joy_was: float = bo.joy()
+	var been := int(bo.places.get("wau", 0))
+	var pk := begin.call(kite_at) as PlayWau
+	if pk == null:
+		bad.append("the kite does not go up: act '%s'" % w.act)
+	else:
+		t0 = 0.0
+		while t0 < 2.5:   # nobody touches anything: up it goes by itself
+			t0 += await _frame(m)
+		var floats := pk.p
+		if floats.y < PlayWau.LOW or w.act != "deed" or u.anim != "kite_led":
+			bad.append("left alone the kite is at %s (act '%s', anim '%s')" % [str(floats), w.act, u.anim])
+		# a thumb on the screen, pushed to the right and up
+		var press := InputEventScreenTouch.new()
+		press.index = 0
+		press.position = _finger(m, Vector2(80.0, size.y - 110.0))
+		press.pressed = true
+		Input.parse_input_event(press)
+		await _frame(m)
+		var drag := InputEventScreenDrag.new()
+		drag.index = 0
+		drag.position = _finger(m, Vector2(140.0, size.y - 155.0))
+		drag.relative = drag.position - press.position
+		Input.parse_input_event(drag)
+		t0 = 0.0
+		var seen := true
+		var top := 0.0
+		while t0 < 3.0:
+			t0 += await _frame(m)
+			if not is_instance_valid(pk.kite):
+				break
+			var sp: Vector2 = m.rig.screen_of(pk.kite.global_position)
+			seen = seen and Rect2(Vector2.ZERO, size).grow(-10.0).has_point(sp)
+			top = maxf(top, pk.p.y)
+		if w.play != pk or pk.p.x < floats.x + 0.5 or top < pk.high - 0.3:
+			bad.append("a thumb to the right and up takes the kite from %s to %s (as high as %.1f of %.1f)" % [str(floats), str(pk.p), top, pk.high])
+		if not seen:
+			bad.append("the kite flies out of the picture")
+		if w.act != "deed" or u.pos.distance_to(Vector2(kite_at.center().x + 0.2, kite_at.center().z + 0.75)) > 0.05:
+			bad.append("steering the kite walks its flier away")
+		var lift := InputEventScreenTouch.new()
+		lift.index = 0
+		lift.position = drag.position
+		lift.pressed = false
+		Input.parse_input_event(lift)
+		await _frame(m)
+		if w.play == pk:
+			(pk._blooms[0] as Array)[1] = pk.p   # a flower drifts right into it
+			(pk._blooms[0] as Array)[4] = -1.0
+			await _frame(m)
+			await _frame(m)
+			if pk.got < 1:
+				bad.append("the kite goes through a flower and nothing comes of it")
+			t0 = 0.0
+			while t0 < 2.0:
+				t0 += await _frame(m)
+			if pk.p.y < PlayWau.LOW or pk.p.y > pk.high or absf(pk.p.x) > pk.wide or pk.over:
+				bad.append("let go, the kite does not float: %s" % str(pk.p))
+			var end_b: Button = null
+			for c in w.acts.get_children():
+				end_b = c as Button
+			if end_b == null or w.acts.get_child_count() != 1:
+				bad.append("no button to wind the kite in")
+			else:
+				await _tap(m, end_b.get_global_rect().get_center())
+			await _frame(m)
+			if w.play != null or w.act != "" or is_instance_valid(pk.node) and not pk.node.is_queued_for_deletion():
+				bad.append("the kite is not wound in: act '%s'" % w.act)
+			if w.meet.kind != "place" or w.meet.b != kite_at or not w.meet.said.contains(str(pk.got)):
+				bad.append("no kind word after the kite: '%s'" % w.meet.said)
+			if int(bo.places.get("wau", 0)) != been + 1 or bo.joy() <= joy_was or u.diary.is_empty() or (u.diary[-1] as Array)[1] != "do_wau":
+				bad.append("the kite leaves no cheer or no line in the diary")
+			if (u.node.get_meta(&"rig") as Anim.Rig).cue != Vector3.ZERO or u.hold != "" or u.walking:
+				bad.append("the kite leaves something behind")
+			w.meet.shut()
+			t0 = 0.0
+			while t0 < 2.5:
+				t0 += await _frame(m)
+			if absf(m.rig.zoom - zoom_was) > 0.4 or absf(m.rig.target.y) > 0.2:
+				bad.append("the view is not given back after the kite: zoom %.1f (was %.1f), height %.2f" % [m.rig.zoom, zoom_was, m.rig.target.y])
+		print("GAMES the kite: up to %.1f of %.1f, %d flower, in the picture: %s" % [top, pk.high, pk.got, str(seen)])
+		# rain: not to be begun, and one that is up comes down dry
+		pk = begin.call(kite_at) as PlayWau
+		g.sky.raining = true
+		if pk != null:
+			w._drive(u, 0.05)
+			w._drive(u, 0.05)
+		if pk == null or w.play != null or w.act != "" or w.meet.said != PlayWau.WORDS["rain"][L.lang]:
+			bad.append("rain does not bring the kite down kindly: '%s'" % w.meet.said)
+		w.meet.shut()
+		if begin.call(kite_at) != null:
+			bad.append("the kite goes up in the rain")
+		g.sky.raining = false
+		w.meet.shut()
+	# ---- congkak: a whole round ----
+	been = int(bo.places.get("congkak", 0))
+	var pc := begin.call(board_at) as PlayCongkak
+	if pc == null:
+		bad.append("the congkak board does not come up: act '%s'" % w.act)
+	else:
+		var warm := bo.points(pc.opp) if pc.opp != null else 0.0
+		var taps := 0
+		var again := 0
+		var lost := false
+		var mute := false
+		var guard := 0
+		await _frame(m)
+		await _frame(m)
+		if not pc.box.visible or pc.box.size.x > size.x or pc.board.size.x < 300.0 or w.acts.get_child_count() != 0:
+			bad.append("the board does not fit the screen: %s on %s" % [str(pc.box.size), str(size)])
+		var win: Vector2 = Vector2(m.get_window().size)   # a hole is wide enough for a thumb, in the pixels of the screen itself
+		var thumb := absf(pc.spot(0).x - pc.spot(1).x) * win.x / size.x
+		if thumb < 48.0 and win.x >= 380.0:
+			bad.append("a hole of the board is only %.0f px wide on a screen of %s" % [thumb, str(win)])
+		while w.play == pc and not pc.done and guard < 20000:
+			guard += 1
+			if pc.turn == 0 and pc.hand == 0:
+				var l := pc.open(0)
+				var pick: int = l[guard % l.size()]
+				for i: int in l:
+					if pc.good(i, 0):
+						pick = i
+				var will_again := pc.lands(pick, 0) == PlayCongkak.MINE
+				var before := pc.moves
+				await _tap(m, pc.spot(pick))
+				if pc.moves != before + 1:
+					bad.append("a tap on hole %d does nothing" % pick)
+					break
+				taps += 1
+				while w.play == pc and pc.hand > 0:
+					w._drive(u, 0.05)
+					lost = lost or pc.hand + Array(pc.pits).reduce(func(x: int, y: int) -> int: return x + y, 0) != PlayCongkak.HOLES * PlayCongkak.SEEDS * 2
+				if will_again and not pc.done:
+					again += 1
+					if pc.turn != 0:
+						bad.append("the last seed fell into the house and the turn was lost")
+			else:
+				w._drive(u, 0.05)
+				lost = lost or pc.hand + Array(pc.pits).reduce(func(x: int, y: int) -> int: return x + y, 0) != PlayCongkak.HOLES * PlayCongkak.SEEDS * 2
+				mute = mute or (pc.turn == 1 and pc.hand > 0 and not pc.done and pc._msg != "theirs")
+		var mine := pc.pits[PlayCongkak.MINE]
+		var theirs := pc.pits[PlayCongkak.THEIRS]
+		if not pc.done or lost or mine + theirs != PlayCongkak.HOLES * PlayCongkak.SEEDS * 2:
+			bad.append("the round does not come to its end with every seed in a house: done %s, %d + %d, after %d taps" % [str(pc.done), mine, theirs, taps])
+		if again == 0:
+			bad.append("never once another go in a whole round")
+		if mute:
+			bad.append("the other side sows and the board does not say it is their turn")
+		for k in 100:   # the board as it ended stays a moment, then the deed winds up by itself
+			if w.play == null:
+				break
+			w._drive(u, 0.05)
+		await _frame(m)
+		if w.play != null or w.act != "" or u.seat != "" or w.meet.kind != "place" or not w.meet.said.contains(str(mine)) or not w.meet.said.contains(str(theirs)):
+			bad.append("no kind word after the round: act '%s', '%s'" % [w.act, w.meet.said])
+		if int(bo.places.get("congkak", 0)) != been + 1 or (u.diary[-1] as Array)[1] != "do_congkak":
+			bad.append("the round leaves no line in the diary")
+		if pc.opp == null or bo.points(pc.opp) <= warm:
+			bad.append("a round together brings nobody closer")
+		print("GAMES congkak: %d taps, %d times another go, %d to %d with %s" % [taps, again, mine, theirs, a.name_of(pc.opp) if pc.opp != null else "nobody"])
+		w.meet.shut()
+		# ---- and one left half way ----
+		pc = begin.call(board_at) as PlayCongkak
+		if pc != null:
+			await _frame(m)
+			await _frame(m)
+			await _tap(m, pc.spot(pc.open(0)[0]))
+			for k in 30:
+				w._drive(u, 0.05)
+			var x: Button = null
+			for c in pc.box.find_children("*", "Button", true, false):
+				x = c as Button
+			await _tap(m, x.get_global_rect().get_center())
+			await _frame(m)
+		if pc == null or pc.moves != 1 or w.play != null or w.act != "" or w.meet.kind != "place" or w.meet.said == "" or pc.done or (is_instance_valid(pc.box) and not pc.box.is_queued_for_deletion()):
+			bad.append("the board cannot be left half way: act '%s', '%s'" % [w.act, w.meet.said])
+		w.meet.shut()
+		# walking away from the villager altogether takes the game with it
+		pc = begin.call(board_at) as PlayCongkak
+		w.leave()
+		await _frame(m)
+		if w.play != null or u.led or (pc != null and is_instance_valid(pc.box) and not pc.box.is_queued_for_deletion()):
+			bad.append("letting go of the villager leaves the board on the screen")
+		# ---- on the player's own time: the same at three times the speed, and it goes on while the game is paused ----
+		w.walk()
+		pc = begin.call(board_at) as PlayCongkak
+		if pc == null:
+			bad.append("no second board to try")
+		else:
+			await _frame(m)
+			await _frame(m)
+			Engine.time_scale = 3.0
+			var glow := pc._glow
+			w._drive(u, 0.15)   # (a twentieth of a second of the player's)
+			if absf(pc._glow - glow - 0.05) > 0.005:
+				bad.append("at three times the speed the board runs %.1f times as fast" % ((pc._glow - glow) / 0.05))
+			Engine.time_scale = 0.0
+			await _tap(m, pc.spot(pc.open(0)[0]))
+			for k in 400:
+				if pc.moves == 1 and pc.hand == 0:
+					break
+				await _frame(m)
+			if pc.moves != 1 or pc.hand > 0:
+				bad.append("paused, the board is stuck: %d taps, %d seeds stay in the hand" % [pc.moves, pc.hand])
+			Engine.time_scale = 1.0
+			# Back on a phone: a step a press, as Escape, and never out of the game
+			var steps := PackedStringArray()
+			for k in 4:
+				m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+				await _frame(m)
+				steps.append("%s%s%s" % [w.mode, "+game" if w.play != null else "", "+word" if w.meet.on() else ""])
+			if ",".join(steps) != "walk+word,walk,follow,":
+				bad.append("Back, four times: %s" % ",".join(steps))
+			print("GAMES Back, four times: the game ends with its word, the word goes, the villager is let go, the card closes (%s)" % ",".join(steps))
+		# ---- whoever is walked leaves the kampung in the middle of a round ----
+		w.open(u)
+		w.walk()
+		pc = begin.call(board_at) as PlayCongkak
+		if pc != null:
+			u.gone = true
+			u.led = false
+			await _frame(m)
+			await _frame(m)
+			if w.play != null or w.mode != "" or w.act != "" or not w._deed.is_empty() or (is_instance_valid(pc.box) and not pc.box.is_queued_for_deletion()):
+				bad.append("the villager in hand is gone and the board stays: mode '%s', act '%s', game %s" % [w.mode, w.act, str(w.play != null)])
+			u.gone = false
+			u.state = "idle"
+		# ---- sitting back (the eye, then play) with the kite up ----
+		for how in 2:
+			w.open(u)
+			w.walk()
+			pk = begin.call(kite_at) as PlayWau
+			if pk == null:
+				bad.append("the kite does not go up again")
+				break
+			await _frame(m)
+			if how == 0:
+				m.moments.start_tour()
+			else:
+				w.follow()
+			await _frame(m)
+			await _frame(m)
+			if w.mode == "walk" or w.play != null or u.led or w.act != "" or (is_instance_valid(pk.node) and not pk.node.is_queued_for_deletion()):
+				bad.append("sitting back (%d) with the kite up: mode '%s', led %s, game %s" % [how, w.mode, str(u.led), str(w.play != null)])
+			m.moments.stop_tour()
+			w.close()
+		# ---- the view comes down from the sky again, however the kite ended ----
+		w.open(u)
+		w.walk()
+		pk = begin.call(kite_at) as PlayWau
+		if pk != null:
+			t0 = 0.0
+			while t0 < 1.5:
+				t0 += await _frame(m)
+			var raised: float = m.rig.target.y
+			w.close()
+			t0 = 0.0
+			while t0 < 3.0:
+				t0 += await _frame(m)
+			if raised < 0.2 or absf(m.rig.target.y) > 0.05:
+				bad.append("after the kite the view stays raised: %.2f while it flew, %.2f afterwards" % [raised, m.rig.target.y])
+			print("GAMES the view: %.2f up with the kite, %.2f afterwards" % [raised, m.rig.target.y])
+	# ---- children by themselves: the kite and the board as before ----
+	w.close()
+	Engine.time_scale = 4.0
+	g.sky.t = 0.45   # school is out
+	var kids: Array = []
+	t0 = 0.0
+	while t0 < 40.0 and kids.size() < 3:
+		t0 += await _frame(m)
+		kids.clear()
+		for c in a.kin:
+			if c.age == 0 and not c.gone and c.node.visible and c.director == null and not a._held(c) and c.state != "sleep" and c.state != "home":
+				kids.append(c)
+	for c: Agents.Unit in kids.slice(0, 3):   # whatever they were at is over, as it would be in a while anyway
+		if a.kith._of.has(c):
+			a.kith._end(a.kith._of[c])
+	if kids.size() < 3:
+		print("GAMES only %d children free to play: their games are not watched" % kids.size())
+	else:
+		var c0: Vector2 = a.open_near(g.door((kids[0] as Agents.Unit).home), 4.0)
+		a.kith._begin("kite", [kids[0]], c0, [Vector2.ZERO], ["kite 36 f225"], 36.0)
+		var c1: Vector2 = a.open_near(g.door((kids[1] as Agents.Unit).home) + Vector2(1.5, 0.5), 4.0)
+		a.kith._begin("congkak", [kids[1], kids[2]], c1, [Vector2(-0.186, 0), Vector2(0.186, 0)], ["congkak 60 f90 clk=1", "congkak_b 60 f-90 clk=1"], 48.0)
+		var flew := false
+		var sowed := false
+		t0 = 0.0
+		while t0 < 60.0 and not (flew and sowed):
+			t0 += await _frame(m)
+			flew = flew or (kids[0] as Agents.Unit).anim == "kite"
+			sowed = sowed or ((kids[1] as Agents.Unit).anim == "congkak" and (kids[2] as Agents.Unit).anim == "congkak_b")
+		if not flew or not sowed:
+			bad.append("children by themselves: kite %s, congkak %s" % [str(flew), str(sowed)])
+		print("GAMES children by themselves: a kite %s, a round of congkak %s" % [str(flew), str(sowed)])
+	Engine.time_scale = 1.0
+	for b in bad:
+		print("bad: ", b)
+	print("GAMES all well" if bad.is_empty() else "GAMES %d things wrong" % bad.size())
+
+
 ## Every panel fits (--check=panels): each one there is a way to open, on five shapes of screen and in the three languages,
 ## lies wholly inside the screen, and its last item can be brought into view. Then a finger on the settings: a drag that
 ## begins on a tile, a button or a text scrolls and presses nothing, a tap presses, the page stays where it was when it is
@@ -6756,6 +7179,14 @@ static func check_panels(m: Node) -> void:
 		ways.append(["info, " + id, func() -> void: ui.open_info(kinds[id])])
 	var seen := 0
 	var slid := {}
+	var pages_slid := {}
+	var ks := g.kisah   # the story told to its end, with two parts handed over in its third chapter
+	ks.jump(Kisah.N - 1, 0)
+	ks.pick(0)
+	ks._finish(func() -> Vector3: return Vector3.INF)
+	var cast_now := ks.toks()
+	for r: String in ["a", "e"]:
+		ks.passes.append([2, r, cast_now.get(r, "n:melayu:0:1"), cast_now.get("t", "n:melayu:1:2")])
 	for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1998, 892), Vector2i(1280, 720), Vector2i(640, 360)]:
 		m.get_window().size = size
 		for lang in 3:
@@ -6812,12 +7243,38 @@ static func check_panels(m: Node) -> void:
 					ui.show_card(Cards.title(k, lang), Cards.body(k, lang), Cards.era(k, lang))
 					for f in 3:
 						await _frame(m)
-					pops.append(["card " + k, (ui._card_box.get_parent() as Control).get_global_rect()])
+					pops.append(["card " + k, ui._card_pan.get_global_rect()])
 					ui._card_dim.free()
+			# the pages of the story, the longest of them: the head and the cross stay, the foot can be brought up
+			for pg: Array in [["chapter 6 read again", func() -> void: ui.kui.reread(Kisah.N - 1)], ["a chapter with two hand-overs", func() -> void: ui.kui.reread(2)], ["the last page", ui.kui.open]]:
+				(pg[1] as Callable).call()
+				for f in 3:
+					await _frame(m)
+				var at := "%s at %dx%d in %s" % [pg[0], size.x, size.y, L.NAMES[lang]]
+				if not ui.card_open():
+					bad.append(at + " does not open")
+					continue
+				var sc := ui._card_box.get_parent() as ScrollContainer
+				pops.append([pg[0], ui._card_pan.get_global_rect()])
+				var head_r := ((sc.get_parent() as Control).get_child(0) as Control).get_global_rect()
+				if not Rect2(Vector2.ZERO, vp).encloses(head_r) or head_r.size.y < 30.0:
+					bad.append("%s: its title and cross are off the screen: %s" % [at, head_r])
+				if ui._card_box.get_combined_minimum_size().y > sc.size.y + 1.0:
+					pages_slid[str(pg[0])] = true
+				sc.scroll_vertical = 100000
+				await _frame(m)
+				await _frame(m)
+				var foot := (ui._card_box.get_child(-1) as Control).get_global_rect().end.y
+				if foot > minf(sc.get_global_rect().end.y, vp.y) + 1.0:
+					bad.append("%s: its foot ends at %d and cannot be brought above %d" % [at, foot, minf(sc.get_global_rect().end.y, vp.y)])
+				ui._card_dim.free()
 			for e: Array in pops:
 				if not Rect2(Vector2.ZERO, vp).grow(-4.0).encloses(e[1]):
 					bad.append("%s at %dx%d in %s is cut off: %s of %s" % [e[0], size.x, size.y, L.NAMES[lang], e[1], vp])
 	print("PANELS %d opened (%d kinds, 5 screens, 3 languages); with more than fits: %s" % [seen, ways.size(), ", ".join(slid.keys())])
+	print("PANELS pages of the story that slide somewhere: %s" % ", ".join(pages_slid.keys()))
+	if not pages_slid.has("chapter 6 read again"):
+		bad.append("chapter 6 read again is nowhere taller than the screen: nothing was tried")
 	# ---- a finger and a wheel on the settings ----
 	m.get_window().size = Vector2i(1998, 892)
 	L.lang = 0
@@ -6835,7 +7292,7 @@ static func check_panels(m: Node) -> void:
 			var p := c.get_global_rect().get_center()
 			var was := [Prefs.low, L.lang, g.peace, g.santai, Prefs.sound, Prefs.music, ui.sheet_kind]
 			var y0 := list.scroll_vertical
-			await _finger(m, p, p + Vector2(4, -170))
+			await _swipe(m, p, p + Vector2(4, -170))
 			for k in 40:   # it glides on a little
 				await _frame(m)
 			var y1 := list.scroll_vertical
@@ -6863,7 +7320,7 @@ static func check_panels(m: Node) -> void:
 			await _frame(m)
 		y2 = list.scroll_vertical
 		var c0 := tile.get_global_rect().get_center()
-		await _finger(m, c0, c0)
+		await _swipe(m, c0, c0)
 		var worst := 0
 		for k in 8:
 			await _frame(m)
@@ -6891,7 +7348,7 @@ static func check_panels(m: Node) -> void:
 			await _frame(m)
 		var bar: HSlider = ui.sheet_body.find_children("*", "HSlider", true, false)[0]
 		var br := bar.get_global_rect()
-		await _finger(m, br.position + br.size * Vector2(0.9, 0.5), br.position + br.size * Vector2(0.4, 0.5))
+		await _swipe(m, br.position + br.size * Vector2(0.9, 0.5), br.position + br.size * Vector2(0.4, 0.5))
 		print("PANELS the sound bar dragged to the middle: %.2f" % Prefs.vol_sound)
 		if absf(Prefs.vol_sound - 0.4) > 0.08 or _list_of(ui).scroll_vertical != 0:
 			bad.append("the sound bar does not follow the finger: %.2f" % Prefs.vol_sound)
@@ -6901,7 +7358,7 @@ static func check_panels(m: Node) -> void:
 			await _frame(m)
 		var own: ScrollContainer = ui.sheet_body.get_child(0)
 		var mid := own.get_global_rect().get_center()
-		await _finger(m, mid, mid + Vector2(0, -60))
+		await _swipe(m, mid, mid + Vector2(0, -60))
 		for k in 5:
 			await _frame(m)
 		print("PANELS the heroes, dragged by 60 in a paused game: %d" % own.scroll_vertical)
@@ -6957,7 +7414,7 @@ static func _in_settings(ui: UI, what: String) -> Control:
 	return ui.sheet_body.get_child(1).get_child(0)   # the button beside the sound bar
 
 ## A finger comes down at `a`, moves to `b` in small steps and is lifted, as the phone reports it.
-static func _finger(m: Node, a: Vector2, b: Vector2) -> void:
+static func _swipe(m: Node, a: Vector2, b: Vector2) -> void:
 	var to := m.get_viewport().get_screen_transform() as Transform2D
 	var down := InputEventScreenTouch.new()
 	down.position = to * a
