@@ -50,6 +50,7 @@ static func install() -> void:
 	Anim.register("work", {"fn": _work, "len": 1.5, "items": {"r": "@tool"}, "face": "focus"})
 	Anim.register("harvest", {"fn": _harvest, "len": 2.4, "items": {"r": "@sickle", "l": "padi_cut"}, "face": "focus"})
 	Anim.register("fish", {"fn": _fish, "len": 7.0, "items": {"r": "@rod"}, "face": "calm"})
+	Anim.register("angle", {"fn": _angle, "len": 7.0, "items": {"r": "rod_cast"}, "face": "calm"})
 	Anim.register("shoot", {"fn": _shoot, "len": 1.3, "items": {"r": "@weapon"}, "face": "focus"})
 	Anim.register("throw", {"fn": _throw, "len": 1.1, "items": {"r": "@weapon"}, "face": "focus"})
 	Anim.register("silat", {"keys": SILAT, "fn": _silat, "items": {"r": "@weapon"}, "face": "focus"})
@@ -1120,6 +1121,25 @@ static func _harvest(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -
 	if rise > 0.5:
 		p[J.EXPR].x = 1.0
 		p[J.FACE] = Vector3(0, 0, 0.5)
+
+## Fishing with the player's hand on the line (Walk): the rig's cue says how much of a bite (x), of the pull (y) and
+## of holding the catch up (z) there is; with none of them it is the patient wait.
+static func _angle(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var nib := r.cue.x
+	var strike := r.cue.y
+	var up := r.cue.z
+	var b := sin(t * 1.6)
+	p[J.FOOT_L] = Vector3(0.004, 0, 0.026)
+	p[J.FOOT_R] = Vector3(-0.008, 0, -0.022)
+	p[J.LEG_R] = Vector3(0, 0.4, 0.1)
+	p[J.HIPS] = Vector3(b * 0.004, -0.006 - nib * 0.01, nib * 0.008 - strike * 0.024)
+	p[J.CHEST] = Vector3(0.06 + nib * 0.14 - strike * 0.42 - up * 0.12, -strike * 0.1, 0)
+	p[J.HEAD] = Vector3(0.1 - nib * 0.05 + strike * 0.25 - up * 0.22, b * 0.05 * (1.0 - nib), 0)
+	var tw := sin(t * 34.0) * 0.035 * nib
+	var pitch := 0.95 + b * 0.03 + tw - strike * 0.75 - up * 0.6
+	Anim.tool(p, Vector3(-0.045, 0.215 + strike * 0.07 + up * 0.05, 0.125), Vector3(pitch, 0, 0), -0.075, CHEST, 0.35)
+	if up > 0.5:
+		p[J.FACE] = Vector3(0.6, 0.2, 0.0)
 
 static func _fish(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	# drowsy patience, a nibble, the strike, and nothing on the hook

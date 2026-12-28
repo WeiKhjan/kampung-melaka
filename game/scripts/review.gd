@@ -3886,7 +3886,7 @@ static func check_fate(m: Node) -> void:
 	else:
 		kid.pin = true
 		hy.life(kid)["tags"]["handy"] = g.day
-		hy.life(kid)["born"] = g.day - Hayat.GROWN_AT
+		hy.life(kid)["born"] = g.day - Hayat.GROWN_AT * Hayat.YEAR_DAYS
 		var pid := kid.pid
 		var name := a.name_of(kid)
 		var before := g.pop
@@ -3906,7 +3906,7 @@ static func check_fate(m: Node) -> void:
 			old = c
 			break
 	old.pin = true
-	hy.life(old)["born"] = g.day - Hayat.OLD_AT
+	hy.life(old)["born"] = g.day - Hayat.OLD_AT * Hayat.YEAR_DAYS
 	heard.clear()
 	hy._ages()
 	t0 = 0.0
@@ -3945,7 +3945,7 @@ static func check_fate(m: Node) -> void:
 		hy._cool = {}
 		hy.did(x, "greet", mate)
 		hy.did(x, "sit")
-		hy.life(x)["born"] = g.day - 90
+		hy.life(x)["born"] = g.day - 90 * Hayat.YEAR_DAYS
 		var before := g.pop
 		heard.clear()
 		told.clear()
@@ -4007,6 +4007,15 @@ static func check_fate(m: Node) -> void:
 		heard.clear()
 		told.clear()
 		t0 = 0.0
+		while Hayat.GAP > 0 and t0 < 3.0:   # somebody has died today: where there is a gap between deaths, nobody else does for now, tiger or no tiger
+			tiger.pos = prey.pos + Vector2(0.3, 0.2)
+			tiger.cd = 0.0
+			t0 += await _frame(m)
+		if Hayat.GAP > 0 and (a.by_pid(pid) == null or hy.may_take() or hy.takes(prey)):
+			print("bad: two die within the gap")
+			bad += 1
+		hy.last_death = -99
+		t0 = 0.0
 		while t0 < 20.0 and a.by_pid(pid) != null:
 			tiger.pos = prey.pos + Vector2(0.3, 0.2)
 			tiger.cd = 0.0
@@ -4030,6 +4039,7 @@ static func check_fate(m: Node) -> void:
 	else:
 		var pid := fisher.pid
 		var cause := str(Hayat.RISK[fisher.work.id])
+		hy.last_death = -99
 		hy._due = [[pid, -9.0, cause]]
 		t0 = 0.0
 		while t0 < 8.0 and a.by_pid(pid) != null:
@@ -4040,6 +4050,7 @@ static func check_fate(m: Node) -> void:
 			bad += 1
 	var sick: Agents.Unit = a.folk[a.folk.size() / 2]
 	var sick_pid := sick.pid
+	hy.last_death = -99
 	hy.doom(sick, "ill")
 	hy.doom(sick, "ill")
 	await _frame(m)
@@ -4105,6 +4116,16 @@ static func check_fate(m: Node) -> void:
 	if s1 != s2 or hy.gone.size() != n_gone or n_gone < 5:
 		print("bad: a save does not keep the lives that are over (%d and %d letters, %d lives)" % [s1.length(), s2.length(), hy.gone.size()])
 		bad += 1
+	var older: Dictionary = JSON.parse_string(s1)
+	older["year"] = Hayat.YEAR_DAYS * 3   # (a save from when a year was three times as long)
+	var somebody: Agents.Unit = a.folk[0]
+	var age_was := hy.years(somebody)
+	older["lives"][str(somebody.pid)]["born"] = g.day - age_was * Hayat.YEAR_DAYS * 3
+	hy.load_from(older)
+	if hy.years(somebody) != age_was:
+		print("bad: a save from when a year was longer makes %s %d, not %d" % [a.name_of(somebody), hy.years(somebody), age_was])
+		bad += 1
+	hy.load_from(JSON.parse_string(s1))
 	var e1 := JSON.stringify(ev.save())
 	ev.passed.append([g.day, "melayu", "3,4", "n:melayu:0:1"])
 	var keep: Dictionary = JSON.parse_string(JSON.stringify(ev.save()))
@@ -4118,26 +4139,424 @@ static func check_fate(m: Node) -> void:
 	var pop0 := g.pop
 	var deaths0 := int(g.stats.get("deaths", 0))
 	var most := 0
+	var gap := 99
+	var last := -99
 	for k in 60:
 		g.day += 1
 		var d0 := int(g.stats.get("deaths", 0))
 		hy.new_day()
 		most = maxi(most, int(g.stats.get("deaths", 0)) - d0)
+		if int(g.stats.get("deaths", 0)) > d0:
+			gap = mini(gap, g.day - last)
+			last = g.day
 		for q in 3:
 			await _frame(m)
 		while g.pop < mini(pop0, g.pop_cap) and g.homeless == 0:   # (newcomers take the empty beds, as they do in a day)
 			g._arrive()
+	t0 = 0.0
+	while t0 < 4.0:   # (those who turned sixty meanwhile come to look it)
+		t0 += await _frame(m)
 	var olds := 0
 	for c in a.folk:
 		olds += 1 if c.age == 2 else 0
 	var whole := JSON.stringify(hy.gone).length()
-	print("FATE sixty days on: pop %d -> %d, %d died (%d in the worst night), %d of the villagers are old, %d lives remembered, %d letters in a save (%d of them the lives that are over)" % [pop0, g.pop,
-		int(g.stats.get("deaths", 0)) - deaths0, most, olds, hy.gone.size(), JSON.stringify(hy.save()).length(), whole])
-	if int(g.stats.get("deaths", 0)) - deaths0 < 5 or most > Hayat.AGE_DEATHS or g.pop < pop0 - 6 or hy.gone.size() > Hayat.GONE_MAX:
+	print("FATE sixty days on: pop %d -> %d, %d died (%d in the worst night, never fewer than %d days apart), %d of the villagers are old, %d lives remembered, %d letters in a save (%d of them the lives that are over)" % [pop0, g.pop,
+		int(g.stats.get("deaths", 0)) - deaths0, most, gap, olds, hy.gone.size(), JSON.stringify(hy.save()).length(), whole])
+	var died := int(g.stats.get("deaths", 0)) - deaths0
+	if died < 4 or most > Hayat.AGE_DEATHS or gap < Hayat.GAP or g.pop < pop0 - 6 or hy.gone.size() > Hayat.GONE_MAX:
 		print("bad: sixty days do not go by as they should")
 		bad += 1
 	g.day = day
 	print("FATE all well" if bad == 0 else "FATE %d things wrong" % bad)
+
+## Catching and finding (--check=finds): the table of kinds, their pictures and their words; what lies about each day;
+## picking up, creeping up on the shy ones, a line in the water from the wait to the catch; the book and the save.
+## Best with --demo=city, and worth a run with --site=2 (no river) and --site=4 (no pond).
+static func check_finds(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var fi := g.finds
+	var bad := PackedStringArray()
+	Anim.ready()
+	# ---- the table ----
+	var ids := {}
+	var per := {}
+	for k: Dictionary in Finds.KINDS:
+		var id := str(k["id"])
+		if ids.has(id):
+			bad.append("two kinds are called " + id)
+		ids[id] = true
+		for f: String in ["n", "d"]:
+			var t: Array = k[f]
+			if t.size() != 3 or str(t[0]) == "" or str(t[1]) == "" or str(t[2]) == "":
+				bad.append("%s: its %s is not in three languages" % [id, f])
+			for s: String in t:
+				for c in s.length():
+					if s.unicode_at(c) > 32 and not m.ui.font.has_char(s.unicode_at(c)):
+						bad.append("no '%s' in the font, for %s" % [s[c], id])
+		for at: String in k["at"]:
+			if not (at in ["sea", "river", "pond", "shore", "forest", "field", "bank"]):
+				bad.append("%s is found at '%s'" % [id, at])
+			per[at] = int(per.get(at, 0)) + 1
+		var on_line: bool = (k["at"] as Array)[0] in ["sea", "river", "pond"]
+		if on_line != k.has("size"):
+			bad.append("%s: only what is caught on a line has a length" % id)
+		for r: String in k.get("get", {}):
+			if not (r in D.RES):
+				bad.append("%s gives '%s', which is no good of the stores" % [id, r])
+		for h: String in k.get("when", []):
+			if not (h in ["day", "dusk", "night"]):
+				bad.append("%s is about at '%s'" % [id, h])
+		if not (Finds.page(k) in Finds.PAGES) or not L.T.has("fd_pg_" + Finds.page(k)):
+			bad.append("%s has no section in the book" % id)
+		var pen := Glyphs.Pen.new()
+		FindArt._sketch(pen, "fd_" + id, Glyphs.INK)
+		if pen.out.ix.size() < 30:
+			bad.append("%s has no picture" % id)
+		var mk := FindArt.marker(k)
+		if (mk.get_node("body") as MeshInstance3D).mesh.get_surface_count() == 0:
+			bad.append("%s has nothing to lie on the ground" % id)
+		FindArt.sway(mk, 1.0)
+		mk.free()
+		if on_line == false and bool(k.get("shy", false)) and not bool(k.get("bug", false)):
+			bad.append("%s is shy and is no creature" % id)
+	for key: String in ["act_cast", "act_pull", "act_pick", "fd_pull", "fd_fight", "fd_away", "fd_early", "fd_new", "fd_size", "fd_record", "fd_count", "fd_book", "fd_shy_tip",
+			"fd_rain", "fd_fruit", "fd_site", "fd_season_ne", "fd_season_sw", "fd_unknown", "fd_longest", "fd_times", "fd_none_here", "book_finds", "book_finds_d", "ms_found",
+			"fd_wait_sea", "fd_wait_river", "fd_wait_pond", "fd_when_day", "fd_when_dusk", "fd_when_night",
+			"fd_at_sea", "fd_at_river", "fd_at_pond", "fd_at_shore", "fd_at_forest", "fd_at_field", "fd_at_bank"]:
+		if not L.T.has(key) or (L.T[key] as Array).size() != 3:
+			bad.append("no words for " + key)
+	print("FINDS %d kinds: %s" % [Finds.total(), str(per)])
+	# ---- something bites in every water at every hour, and the rare are rare ----
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	g.peace = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for hr: Array in [["day", 0.2], ["dusk", 0.55], ["night", 0.8]]:
+		g.sky.t = hr[1]
+		if fi.hour() != hr[0]:
+			bad.append("at %.2f of the day it is '%s', not %s" % [hr[1], fi.hour(), hr[0]])
+		for water: String in ["sea", "river", "pond"]:
+			var seen := {}
+			for n in 3000:
+				var k := fi._roll(water, rng, true)
+				if not k.is_empty():
+					seen[k["id"]] = int(seen.get(k["id"], 0)) + 1
+			if seen.is_empty():
+				bad.append("nothing bites in the %s by %s" % [water, hr[0]])
+			var common := 0
+			var seldom := 0
+			for id: String in seen:
+				if int(Finds.kind(id)["rare"]) == 0:
+					common = maxi(common, int(seen[id]))
+				elif int(Finds.kind(id)["rare"]) == 2:
+					seldom = maxi(seldom, int(seen[id]))
+			if seldom > 0 and common > 0 and seldom * 3 > common:
+				bad.append("in the %s by %s the rare fish come as often as the common: %s" % [water, hr[0], str(seen)])
+	# whatever the place, every kind that is said to live here can be come by
+	var can := {}
+	for hr: float in [0.2, 0.55, 0.8]:
+		g.sky.t = hr
+		for k: Dictionary in Finds.KINDS:
+			var kk := k.duplicate()
+			kk.erase("season")
+			kk.erase("fruit")
+			kk.erase("rain")
+			if not fi.about(kk):
+				continue
+			for at: String in k["at"]:
+				if at in ["sea", "river", "pond"]:
+					var also: String = at if at == "sea" else ("pond" if Terrain.has_pond() else "river") if at == "pond" else ("river" if Terrain.has_river() else "pond")
+					can[k["id"]] = also
+				else:
+					can[k["id"]] = at
+	var never := PackedStringArray()
+	for k: Dictionary in Finds.KINDS:
+		if not can.has(k["id"]) and not k.has("site"):
+			never.append(str(k["id"]))
+	if not never.is_empty():
+		bad.append("never to be had in this place: " + ", ".join(never))
+	# ---- what lies about ----
+	g.sky.t = 0.2
+	fi.scatter()
+	var lay := {}
+	for s: Dictionary in fi.spots:
+		var gr := fi.ground(s["p"])
+		lay[gr] = int(lay.get(gr, 0)) + 1
+		if gr == "" or not (Finds.kind(str(s["id"]))["at"] as Array).has(gr):
+			bad.append("%s lies on '%s'" % [s["id"], gr])
+	for s: Dictionary in fi.spots:
+		for s2: Dictionary in fi.spots:
+			if s != s2 and (s["p"] as Vector2).distance_to(s2["p"]) < Finds.APART:
+				bad.append("two finds lie %.1f apart" % (s["p"] as Vector2).distance_to(s2["p"]))
+	var first := str(fi.spots.map(func(s: Dictionary) -> String: return "%s@%s" % [s["id"], str(s["p"])]))
+	fi.scatter()
+	if first != str(fi.spots.map(func(s: Dictionary) -> String: return "%s@%s" % [s["id"], str(s["p"])])):
+		bad.append("the same day lays out other things the second time")
+	print("FINDS today: %d things lying about, %s" % [fi.spots.size(), str(lay)])
+	if fi.spots.size() < 8:
+		bad.append("only %d things lie about" % fi.spots.size())
+	# ---- somebody to do it ----
+	Engine.time_scale = 4.0
+	var t0 := 0.0
+	while t0 < 4.0:
+		t0 += await _frame(m)
+	var u: Agents.Unit = null
+	for c in a.folk:
+		if c.node.visible and w.can_walk(c) and c.age == 1:
+			u = c
+			break
+	if u == null:
+		print("bad: nobody to take in hand")
+		return
+	w.open(u)
+	w.walk()
+	await _frame(m)
+	var shown := 0
+	for s: Dictionary in fi.spots:
+		shown += 1 if s["node"] != null else 0
+	if shown == 0:
+		bad.append("nothing to be seen on the ground while walking")
+	# picking up: something that keeps still
+	var still := -1
+	var shy := -1
+	for i in fi.spots.size():
+		var k := Finds.kind(str(fi.spots[i]["id"]))
+		if fi.there(i) and not bool(k.get("shy", false)) and still < 0:
+			still = i
+		elif not bool(k.get("shy", false)) or shy >= 0:
+			continue
+		elif fi.lives(k):
+			shy = i
+	var acts_of := func() -> PackedStringArray:
+		var out := PackedStringArray()
+		for b: Button in w.acts.get_children():
+			out.append(b.text)
+		return out
+	if still < 0:
+		bad.append("nothing that keeps still lies about today")
+	else:
+		var sp: Dictionary = fi.spots[still]
+		var kd := Finds.kind(str(sp["id"]))
+		u.pos = (sp["p"] as Vector2) + Vector2(0.4, 0.0)
+		u.lift = 0.0
+		for n in 3:
+			await _frame(m)
+		if not acts_of.call().has(L.t("act_pick")):
+			bad.append("beside a %s nothing offers to pick it up: %s" % [sp["id"], str(acts_of.call())])
+		var had := {}
+		for r: String in kd.get("get", {}):
+			had[r] = float(g.res[r])
+			g.res[r] = minf(float(g.res[r]), float(g.cap) - 5.0)
+			had[r] = float(g.res[r])
+		w._do("pick")
+		t0 = 0.0
+		while w.act == "pick" and t0 < 8.0:
+			t0 += await _frame(m)
+		if not fi.has(str(sp["id"])) or fi.there(still) or sp["node"] != null:
+			bad.append("a %s picked up is not in the book, or lies there still (%.1f s, act '%s')" % [sp["id"], t0, w.act])
+		for r: String in had:   # (what the stores hold is being eaten all the while: what the find itself says counts)
+			if int((w._find.get("get", {}) as Dictionary).get(r, 0)) < 1:
+				bad.append("a %s brings the stores no %s" % [sp["id"], r])
+		for n in 2:
+			await _frame(m)
+		if not w.find_box.visible or w._find.get("id", "") != sp["id"] or not bool(w._find.get("new", false)):
+			bad.append("no card for the first %s" % sp["id"])
+		if fi.near(u.pos) == still:
+			bad.append("what was picked up can be picked up again")
+	# the shy ones
+	if shy < 0:
+		bad.append("nothing shy lives here today")
+	else:
+		var sp: Dictionary = fi.spots[shy]
+		var kd := Finds.kind(str(sp["id"]))
+		g.sky.t = {"day": 0.2, "dusk": 0.55, "night": 0.8}[(kd.get("when", ["day"]) as Array)[0]]
+		fi._t = 0.0
+		u.pos = (sp["p"] as Vector2) + Vector2(1.2, 0.0)
+		u.lift = 0.0
+		u.vel = 1.0
+		for n in 2:
+			await _frame(m)
+		if not fi.there(shy):
+			bad.append("a %s is not about at its own hour" % sp["id"])
+		var fled := fi.startle(u, 1.0)
+		if fled < 1 or fi.there(shy):
+			bad.append("a %s keeps still for somebody who comes running" % sp["id"])
+		sp["off"] = false
+		if fi.startle(u, 0.4) != 0 or not fi.there(shy):
+			bad.append("a %s flees from somebody creeping up" % sp["id"])
+		u.vel = 0.0
+		u.pos = (sp["p"] as Vector2) + Vector2(0.3, 0.0)
+		w._do("pick")
+		t0 = 0.0
+		while w.act == "pick" and t0 < 8.0:
+			t0 += await _frame(m)
+		if not fi.has(str(sp["id"])):
+			bad.append("a %s crept up on is not caught" % sp["id"])
+	g.sky.t = 0.2
+	# by night the things of the day are not there
+	var hidden := 0
+	for i in fi.spots.size():
+		var k := Finds.kind(str(fi.spots[i]["id"]))
+		if k.has("when") and not (k["when"] as Array).has("day") and not fi.picked.has(i):
+			hidden += 1
+			if fi.there(i):
+				bad.append("a %s is about by day" % k["id"])
+	# ---- a line in the water ----
+	var waters := {}
+	for j in range(2, Terrain.N - 2):
+		for i in range(2, Terrain.N - 2):
+			var p := Vector2(i + 0.5, j + 0.5)
+			if w.stand(p, 0.0) < -0.5 or g.occ.has(Vector2i(i, j)) or g.terrain.tile(i, j) == Terrain.WATER:
+				continue
+			var wa := fi.water_at(p, Vector2.DOWN)
+			if wa.is_empty() or waters.has(wa["kind"]) or Terrain.water_dist(p.x, p.y) > Finds.REACH - 0.25:
+				continue
+			var sure := true   # (not where a river meets the sea, and a step aside is another water)
+			for dq: Vector2 in [Vector2(0.05, 0), Vector2(-0.05, 0), Vector2(0, 0.05), Vector2(0, -0.05)]:
+				for face: Vector2 in [Vector2.DOWN, Vector2.UP, Vector2.LEFT, Vector2.RIGHT]:
+					sure = sure and fi.water_at(p + dq, face).get("kind", "") == wa["kind"]
+			if sure:
+				waters[wa["kind"]] = p
+	print("FINDS water to fish in: %s" % str(waters))
+	if not waters.has("sea") or waters.size() < 2:
+		bad.append("no sea, or no fresh water, to fish in: " + str(waters))
+	var caught := 0
+	for wk: String in waters:
+		if w.mode != "walk" or w.who != u:   # (a festival may have called them away)
+			u.director = null
+			w.open(u)
+			w.walk()
+		u.pos = waters[wk]
+		u.lift = 0.0
+		u.vel = 0.0
+		w._rise()
+		w._way = Vector2.DOWN
+		w._acts_key = "-"
+		for n in 3:
+			await _frame(m)
+		if not acts_of.call().has(L.t("act_cast")):
+			bad.append("by the %s nothing offers to fish: %s (mode '%s', act '%s', talking %s, water %s, put at %s and now at %s, state %s, %.2f from the water)" % [wk, str(acts_of.call()), w.mode, w.act, str(w.meet.on()), str(fi.water_at(u.pos, w._way)), str(waters[wk]), str(u.pos), u.state, Terrain.water_dist(u.pos.x, u.pos.y)])
+			continue
+		w._do("cast")
+		await _frame(m)
+		if w.act != "fish" or not fi.fishing() or fi.line["kind"] != wk:
+			bad.append("the line does not go out into the %s: act '%s', line %s, at %s" % [wk, w.act, str(fi.line), str(u.pos)])
+			continue
+		if not acts_of.call().has(L.t("act_pull")):
+			await _frame(m)
+		# too soon
+		var till := float(fi.line["till"])
+		w._do("pull")
+		if float(fi.line["till"]) <= till or fi.line["phase"] != "wait":
+			bad.append("a pull on an empty line costs nothing")
+		# the bite, and letting it go
+		fi.line["till"] = float(fi.line["t"])
+		t0 = 0.0
+		while fi.line["phase"] != "bite" and t0 < 3.0:
+			t0 += await _frame(m)
+		if fi.line["phase"] != "bite":
+			bad.append("nothing ever bites in the %s" % wk)
+			continue
+		await _frame(m)
+		if u.anim != "angle":
+			bad.append("fishing looks like '%s'" % u.anim)
+		t0 = 0.0
+		while fi.line["phase"] == "bite" and t0 < 4.0:
+			t0 += await _frame(m)
+		if fi.line["phase"] != "wait" or not w._find.has("away"):
+			bad.append("a bite nobody answers does not get away")
+		# and landing three of them
+		for n in 3:
+			var before := int(g.stats.get("finds", 0))
+			var fish := float(g.res["ikan"])
+			g.res["ikan"] = minf(fish, float(g.cap) - 5.0)
+			fish = float(g.res["ikan"])
+			var pulls := 0
+			t0 = 0.0
+			fi.line["till"] = float(fi.line["t"])
+			while int(g.stats.get("finds", 0)) == before and t0 < 20.0:
+				t0 += await _frame(m)
+				if fi.line.is_empty():
+					break
+				if fi.line["phase"] == "bite":
+					w._do("pull")
+					pulls += 1
+				elif fi.line["phase"] == "fight":
+					fi.line["till"] = float(fi.line["t"])
+			if int(g.stats.get("finds", 0)) == before:
+				bad.append("no fish landed in the %s after %d pulls" % [wk, pulls])
+				break
+			var res: Dictionary = fi.line["res"]
+			var kd := Finds.kind(str(res["id"]))
+			caught += 1
+			if pulls != int(Finds.PULLS[int(kd["rare"])]):
+				bad.append("a %s took %d pulls" % [res["id"], pulls])
+			if int(res["size"]) < int(kd["size"][0]) or int(res["size"]) > int(kd["size"][1]):
+				bad.append("a %s of %d cm" % [res["id"], int(res["size"])])
+			if int((res.get("get", {}) as Dictionary).get("ikan", 0)) < 1:
+				bad.append("a %s brings the stores no fish" % res["id"])
+			if not ((kd["at"] as Array).has(wk) or not Terrain.has_pond() or not Terrain.has_river()):
+				bad.append("a %s out of the %s" % [res["id"], wk])
+			await _frame(m)
+			if not w.find_box.visible:
+				bad.append("no card for a %s" % res["id"])
+			fi.line["till"] = float(fi.line["t"])   # (the catch has been looked at)
+			await _frame(m)
+		# up and away
+		w.auto = Vector2(1, 0)
+		t0 = 0.0
+		while w.act == "fish" and t0 < 3.0:
+			t0 += await _frame(m)
+		w.auto = Vector2.INF
+		if w.act != "" or fi.fishing():
+			bad.append("one cannot walk away from the line")
+	print("FINDS %d fish landed, %d kinds in the book" % [caught, fi.found()])
+	# ---- the book, the milestones, the save ----
+	if g.story.value("found") != fi.found() or fi.found() < 2:
+		bad.append("the book counts %d kinds, the milestones %d" % [fi.found(), g.story.value("found")])
+	w.leave()
+	for s: Dictionary in fi.spots:
+		if s["node"] != null:
+			bad.append("things lie about for nobody to pick up")
+			break
+	for lang in 3:
+		L.lang = lang
+		m.ui.book.open("finds")
+		await _frame(m)
+		var rows: int = m.ui.sheet_body.find_children("*", "PanelContainer", true, false).size()
+		if rows < Finds.total():
+			bad.append("the book shows %d of %d kinds" % [rows, Finds.total()])
+		for k: Dictionary in Finds.KINDS:
+			if fi.hint(k) == "":
+				bad.append("no word on where to look for " + str(k["id"]))
+	m.ui.close_sheet()
+	L.lang = 1
+	fi.picked[0] = true   # (if a day has gone by meanwhile, what was picked up has been forgotten, as it should be)
+	var saved := JSON.stringify(fi.save())
+	var was_got: Dictionary = fi.got.duplicate(true)
+	var was_picked := fi.picked.size()
+	fi.load_from(JSON.parse_string(saved))
+	var same := fi.got.size() == was_got.size()
+	for id: String in was_got:
+		same = same and fi.got.has(id) and str(fi.got[id]) == str(was_got[id])
+	if not same or fi.picked.size() != was_picked or was_picked < 1:
+		bad.append("the collection does not come back from a save: %d kinds and %d picked up before, %d and %d after" % [was_got.size(), was_picked, fi.got.size(), fi.picked.size()])
+	fi.scatter()
+	for i in fi.spots.size():
+		if fi.picked.has(i) and fi.there(i):
+			bad.append("what was picked up today lies there again after loading")
+	fi.load_from({"got": {"nonesuch": [1, 0, 1], "kembung": "x"}})
+	if fi.found() != 0:
+		bad.append("a save with nonsense in it is believed")
+	fi.load_from(null)
+	Engine.time_scale = 1.0
+	for b in bad:
+		print("bad: ", b)
+	print("FINDS all well" if bad.is_empty() else "FINDS %d things wrong" % bad.size())
 
 ## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
 static func check_help(m: Node) -> void:
