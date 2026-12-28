@@ -126,6 +126,7 @@ var train_t := -1.0
 var heroes := {}
 var quest := 0
 var quest_ok := false
+var guide := ""               # the step of the first guide this kampung is at (Tutor); "": none
 var stats := {"hunts": 0, "tigers": 0, "trades": 0, "raids": 0, "upgrades": 0, "meals": 0, "keris": 0, "served": 0, "cured": 0}
 var comm := {}                # villagers by community: {community id: count}; the counts add up to pop
 var tcomm := {}               # how many of each community are warriors
@@ -279,6 +280,7 @@ func new_game() -> void:
 	heroes = {"timah": 1}
 	quest = 0
 	quest_ok = false
+	guide = ""
 	stats = {"hunts": 0, "tigers": 0, "trades": 0, "raids": 0, "upgrades": 0, "meals": 0, "keris": 0, "served": 0, "cured": 0}
 	comm = {founder(): pop}
 	tcomm = {}
@@ -2926,6 +2928,8 @@ func save_text() -> String:
 		"works": works.to_save(),   # site
 		"haz": haz.to_save(),
 		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
+	if guide != "":
+		d["guide"] = guide
 	if run != null:
 		d["run"] = run.to_save()
 	else:
@@ -3019,6 +3023,7 @@ func _load_from(d: Dictionary) -> bool:
 		if D.HEROES.has(h):
 			heroes[h] = int(d["heroes"][h])
 	quest = _quest_from(d)
+	guide = str(d.get("guide", ""))
 	for s: String in d["stats"]:
 		stats[s] = int(d["stats"][s])
 	day = int(d.get("day", 1))

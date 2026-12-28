@@ -477,6 +477,10 @@ func _ready() -> void:
 			await ReviewYear.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "guide":
+			await ReviewGuide.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "help":
 			await Review.check_help(self)
 			get_tree().quit()
@@ -711,6 +715,7 @@ func found(n: int) -> bool:
 	game.reset_game()
 	ui.notes.clear()   # (what the last kampung still had to say)
 	start_play()
+	ui.tutor.begin()   # the first guide, or the offer of it
 	if paced:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		get_viewport().disable_3d = false

@@ -849,7 +849,10 @@ func rebuild() -> void:
 			main.walk.as_me())
 	_me_key = ""
 	kui = KisahUI.new(self)
+	var guide_was := tutor
 	tutor = Tutor.new(self, tutor != null and tutor.on)
+	if guide_was != null:
+		tutor._offer_t = guide_was._offer_t   # (an offer still up is up again after a turn of the screen)
 	news = UpdateNote.new(self)
 
 	_vp = Vector2.ZERO
@@ -1147,6 +1150,8 @@ func _draw_fade(on: Control, at: Vector2, size: Vector2, all: float, y: float) -
 ## A finger comes down on the sheet: whatever it lands on lets the drag through to the list it lies in, so that a
 ## swipe may begin on a tile, a card or a text (Godot then takes the press back). Bars to drag keep it for themselves.
 func _input(ev: InputEvent) -> void:
+	if tutor != null:
+		tutor.saw(ev)
 	if not ev is InputEventMouseButton or sheet == null or not is_instance_valid(sheet):
 		return
 	var on_card := card_open()   # (a card slides in the same way)
@@ -1844,6 +1849,7 @@ func _tabs() -> ScrollContainer:
 			build_cat = cat
 			open_build(), 0 if cat == build_cat else 1, L.t("cat_" + cat) if L.T.has("cat_" + cat) else cat.capitalize(), 24)
 		b.mouse_filter = Control.MOUSE_FILTER_PASS   # so the row can be dragged when there are many
+		b.set_meta("cat", cat)   # (the first guide points at one of them)
 		if cat == "food":
 			food_tab = b
 		tabs.add_child(b)
@@ -3436,6 +3442,9 @@ func open_settings() -> void:
 			Prefs.save_all()
 			open_settings()))
 		grid.add_child(_tile("star", L.t("board"), "%d" % Game.score_of(g.score_parts()), 2, open_board))
+		grid.add_child(_tile("quest", L.t("tut_offer"), "", 1, func() -> void:   # the first guide, once more
+			close_sheet()
+			tutor.again()))
 		if main.get("cloud") != null and main.cloud.available():
 			grid.add_child(_tile("save", L.t("cloud"), Cloud.pretty(main.cloud.code) if main.cloud.code != "" else L.t("cloud_none"), 2 if main.cloud.code != "" else 1, open_cloud))
 		var won := 0
