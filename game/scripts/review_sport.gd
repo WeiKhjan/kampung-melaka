@@ -311,11 +311,17 @@ static func _evening(m: Node) -> void:
 	await _frames(m, 4)
 	# the landing: in with a splash, out to the pole, back and up the ladder
 	var swim := _bout(g, "tepian", "swim") as SportGames.Swim
+	# (only those seen on the landing first: an evening visitor may be half way round already when the watching begins)
 	var wet := {"low": 9.0, "out": 0.0, "back": false, "splash": 0}
+	var from_dry := {}
 	ok = swim != null and await _until(m, 90.0, func() -> bool:
 		wet["splash"] = maxi(int(wet["splash"]), swim.rings.size())
 		for q in swim.who.size():
 			var u: Agents.Unit = swim.who[q]
+			if q < swim.st.size() and int(swim.st[q]) <= 1:
+				from_dry[u] = true
+			if not from_dry.has(u):
+				continue
 			if q < swim.st.size() and int(swim.st[q]) >= 2 and int(swim.st[q]) <= 4:
 				wet["low"] = minf(float(wet["low"]), u.node.position.y)
 				wet["out"] = maxf(float(wet["out"]), g.fest._local(swim.v, u.pos).y - ModelsSport.DECK_END)

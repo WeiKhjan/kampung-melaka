@@ -137,6 +137,7 @@ jobs:
             waves
             notes
             year
+            calendar
             feast
             burial
             customs
@@ -147,12 +148,14 @@ jobs:
             guide
             buildcard
             shops
+            wayang
           "
           # (fell: at a steady pace, sixty pictures to the second of the game's time, however busy the machine is. In one long
           # frame two woodcutters at one trunk take their loads together, and the check then watches the wrong one of them.)
           # (carry: the same steady pace, for its many small runs at the doors of the Granary and the Palace.)
           # (land: in a new kampung, not in the big town)
-          one() { local pace="" town="--demo=city"; { [ "$1" = fell ] || [ "$1" = carry ]; } && pace="--fixed-fps 60"; [ "$1" = land ] && town=""; XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless $pace --path game --audio-driver Dummy -- --fresh $town --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
+          # (wayang: the big town has no shadow-play stage: one is placed)
+          one() { local pace="" town="--demo=city"; { [ "$1" = fell ] || [ "$1" = carry ]; } && pace="--fixed-fps 60"; [ "$1" = land ] && town=""; [ "$1" = wayang ] && town="--demo=city --placed=wayang"; XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless $pace --path game --audio-driver Dummy -- --fresh $town --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
           export -f one
           echo $CHECKS | xargs -n 1 -P 4 bash -c 'one $0'
           ok=1

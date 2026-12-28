@@ -2786,9 +2786,11 @@ static func check_wayang(m: Node) -> void:
 	var off := 0.0   # the worst angle by which a seated guest looks away from the screen
 	var w := 0.0
 	var to: Vector2 = (g.agents._world(wy, 1.5, ModelsPlay.WAYANG_SCREEN_Z) - g.agents._world(wy, 1.5, 2.4)).normalized()   # from the mats to the screen
+	var rw := ReviewWayang.new()
 	while w < 300.0 and (g.sky.t > 0.5 and g.sky.t < 0.86):
 		var dt: float = await _frame(m)
 		w += dt
+		rw.watch(g, wy, dt)
 		var n := 0
 		for u in g.agents.folk:
 			if u.state == "ev_at" and u.visit == wy:
@@ -2822,6 +2824,8 @@ static func check_wayang(m: Node) -> void:
 	if wish > 0.0:
 		bad += 1
 	g.sky.raining = false
+	bad += rw.evening(wy)                # the play itself, as it was seen this evening
+	bad += await rw.more(m, wy)          # nobody sinks through the boards, however they come to sit there
 	print("WAYANG all well" if bad == 0 else "WAYANG wrong: %d" % bad)
 
 static func check_shore(m: Node) -> void:
@@ -7885,7 +7889,7 @@ static func check_panels(m: Node) -> void:
 				ui.sheet_body.add_child(ui._kampung_row({"id": "x%d" % k, "name": "Kampung Bunga Raya", "site": 1, "day": 48, "pop": 86, "time": 1.0, "bad": false, "code": ""}, func() -> void: pass))],
 		["heroes", ui.open_heroes], ["town", ui.open_town], ["orders", ui.open_orders], ["trade", ui.open_trade],
 		["market", ui.open_market], ["studies", ui.open_studies], ["planner", ui.open_planner],
-		["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()], ["name", func() -> void: ui.book.pick_name()],
+		["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()], ["a day of the calendar", func() -> void: FestCard.open(ui.fui, "gawai")], ["name", func() -> void: ui.book.pick_name()],
 		["life", func() -> void: ui.book.open_life(who)], ["me", func() -> void: ui.book.open_me()], ["memorial", func() -> void: ui.book.open_memorial(rec)]]
 	for t: Array in BookUI.TABS:
 		ways.append(["book, " + str(t[0]), func() -> void: ui.book.open(t[0])])
