@@ -23,6 +23,10 @@ const TRIP := 6.0           # seconds to the stores taken for a building that ha
 const FOR := {
 	"rumah": ["有床的家：有空床，新村民才会搬来。", "A home with beds. New people come only when a bed is free.", "Rumah dengan katil. Orang baharu datang jika ada katil kosong."],
 	"rumah_panjang": ["许多家庭同住的大屋，床位比高脚屋多。", "One long roof for many families: more beds than a stilt house.", "Satu bumbung untuk banyak keluarga: lebih banyak katil."],
+	"padang": ["傍晚来跑步、拔河，运动会也在这里比赛。", "Races and tug of war of an evening, and the contests of Sports Day.", "Lumba lari dan tarik tali waktu petang, juga acara Hari Sukan."],
+	"sepak_raga": ["大家围成一圈踢藤球，不让球落地。", "A ring of players keeps the rattan ball in the air.", "Pemain sebulatan menimang bola rotan."],
+	"sasar": ["在这里练习射箭，靶子是稻草做的。", "Bow and arrow at targets of straw.", "Memanah sasaran jerami."],
+	"tepian": ["下河游泳的地方，要建在水边。", "A landing to swim from. It has to stand by the water.", "Tempat mandi dan berenang. Mesti di tepi air."],
 	"jalan": ["铺成路，大家走得更快，货物早点到家。", "People walk faster on it, so goods come home sooner.", "Orang berjalan lebih pantas, jadi barang cepat sampai."],
 	"tebang": ["砍掉树林，变成能盖房子的草地。", "Turns jungle into meadow you can build on.", "Menjadikan hutan padang yang boleh dibina."],
 	"balak": ["砍树取木材。盖什么都要用木材。", "Fells trees for timber. Almost everything is built of it.", "Menebang pokok untuk kayu. Hampir semua binaan perlu kayu."],

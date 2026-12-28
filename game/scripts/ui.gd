@@ -1635,13 +1635,6 @@ func _draw_overlay() -> void:
 		overlay.draw_colored_polygon(pts, Color(1.0, 0.85, 0.25))
 		pts.append(pts[0])
 		overlay.draw_polyline(pts, Color(0.45, 0.25, 0.02), 2.0, true)
-	if sel != null and sheet_kind == "info" and g.stands(sel):   # site
-		var c := [Vector3(sel.i, 0.02, sel.j), Vector3(sel.i + sel.w(), 0.02, sel.j), Vector3(sel.i + sel.w(), 0.02, sel.j + sel.d()), Vector3(sel.i, 0.02, sel.j + sel.d())]
-		var pts := PackedVector2Array()
-		for v: Vector3 in c:
-			pts.append(rig.screen_of(v))
-		pts.append(pts[0])
-		overlay.draw_polyline(pts, Color(1.0, 0.9, 0.4, 0.7 + 0.3 * sin(now * 5.0)), 3.0, true)
 
 func _bar(p: Vector2, f: float, col: Color) -> void:
 	overlay.draw_rect(Rect2(p + Vector2(-22, -4), Vector2(44, 8)), Color(0.1, 0.06, 0.04, 0.85))
