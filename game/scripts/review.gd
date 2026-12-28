@@ -6195,10 +6195,11 @@ static func check_deeds(m: Node) -> void:
 				if w.meet.said == "":
 					bad.append("no answer")
 			var r: String = Bonds.likes(o)
+			g.res[r] = maxf(float(g.res[r]), 5.0)   # (whoever likes a cooked meal best: by now the town may have eaten the last one)
 			var stock := float(g.res[r])
 			w.meet._give(r)
 			if float(g.res[r]) > stock - 0.9 or bo.points(o) < p1 + Bonds.GIFT_LIKED - 0.1 or bo.can_give(o):
-				bad.append("a present goes wrong")
+				bad.append("a present goes wrong (%s: %.1f in store, then %.1f; %.1f points, then %.1f; %s)" % [r, stock, float(g.res[r]), p1, bo.points(o), "one more may be given today" if bo.can_give(o) else "given"])
 			w.meet.shut()
 			if u.gr != 0.0 or o.chat != "":
 				bad.append("a talk leaves something behind")
