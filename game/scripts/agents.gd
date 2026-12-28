@@ -1359,6 +1359,8 @@ const HAILING := ["stroll", "to_work", "ev_walk", "ev_out", "home", "idle", "res
 func _meet(u: Unit, m: Unit) -> void:
 	if u.role == "lanun" or m.role == "lanun" or u.led or m.led or u.director != null or m.director != null or u.gr > 0.0 or m.gr > 0.0:
 		return
+	if u.pack != "" or m.pack != "":   # carry: whoever is setting a load down finishes that first
+		return
 	var free_u := u.state in HAILING and (u.role == "villager" or u.role == "kin")
 	var free_m := (m.state in HAILING and (m.role == "villager" or m.role == "kin")) or m.state == "post"
 	u.hail = clock + 30.0 + 25.0 * frac(u, 3)
@@ -2452,7 +2454,7 @@ func _stand_by(t: Vector2i, st: Vector2i, u: Unit) -> Vector2:   # stand
 func _idler(u: Unit, dt: float) -> void:
 	match u.state:
 		"idle":
-			u.anim = "idle"
+			u.anim = "set_down" if u.pack != "" and u.pause > 0.0 and u.timer > 0.0 else "idle"   # carry: the load is put down first
 			if u.timer <= 0.0:
 				var r := randf()
 				if crowd.call_over(u):

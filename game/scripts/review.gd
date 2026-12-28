@@ -7160,7 +7160,7 @@ static func check_fell(m: Node) -> void:
 	while camp != null and cutter == null and t0 < 240.0:
 		t0 += await _frame(m)
 		for c in a.folk:
-			if c.work != null and D.B[c.work.id].get("fell", false) and c.state == "chop" and c.timer > 5.5 and tr.is_tree(c.tree.x, c.tree.y):
+			if c.work != null and D.B[c.work.id].get("fell", false) and c.state == "chop" and c.timer > 5.5 and tr.is_tree(c.tree.x, c.tree.y) and fe._fall_of(c.tree) == null:
 				cutter = c
 				break
 	if cutter == null:
@@ -7173,6 +7173,7 @@ static func check_fell(m: Node) -> void:
 			if c != cutter and c.tree == ct and c.state == "chop":
 				mates += 1
 				c.timer = minf(c.timer, cutter.timer - 0.5)
+				fe.jobs.erase(c.serial)   # (planned for the loads the tile had before: one who thought theirs the last would bring it down now)
 		g.tree_hp[ct] = 1 + mates
 		fe.jobs.erase(cutter.serial)
 		print("FELL a woodcutter with %d workmates at the same trunk" % mates)

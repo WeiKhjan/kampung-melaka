@@ -277,12 +277,13 @@ func ready(u: Agents.Unit, led_ok := false) -> bool:
 		return false
 	if u.ill > 0.0 or u.lying or u.director != null or u.held or u.fighter or u.tipsy > 0 or u.afloat or u.aboard or u.gr > 0.0 or u.rite != "":
 		return false
-	if u.cargo != "" or u.seat != "" or u.visit != null or u.tip_t > 0.0 or absf(u.lift) > 0.005 or absf(u.sl) > 0.005:   # (on a veranda, a boat, a bench)
+	if u.cargo != "" or u.pack != "" or u.seat != "" or u.visit != null or u.tip_t > 0.0 or absf(u.lift) > 0.005 or absf(u.sl) > 0.005:   # (on a veranda, a boat, a bench)
 		return false
 	if u.led:
 		return led_ok
-	if u.role == "kin":
-		return u.state in ["idle", "go", "there"]
+	if u.role == "kin":   # (on the way to a game with others, or waiting there for them: called away, the game would be over for all)
+		var s: Kin.Scene = g.agents.kith._of.get(u)
+		return u.state in ["idle", "go", "there"] and (s == null or s.who.size() == 1)
 	return u.state in FREE
 
 ## Asked by Agents.greet: have these two a custom of their own? True: they are at it, and the plain greeting is not needed.
