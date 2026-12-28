@@ -14,7 +14,7 @@ func _ready() -> void:
 	await get_tree().process_frame   # the screen is on the glass: now the long part
 	var t0 := Time.get_ticks_msec()
 	var fps := Engine.max_fps
-	Engine.max_fps = 30              # the kite needs no more, and the reading gets the rest of the machine
+	Engine.max_fps = 20              # the kite needs no more, and the reading gets the rest of the machine
 	# (a browser without threads reads it right here, in one go: the page's own moving cover is still up then, shell.html)
 	if ResourceLoader.load_threaded_request(MAIN) != OK:
 		get_tree().change_scene_to_file(MAIN)

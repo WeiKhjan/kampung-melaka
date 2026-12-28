@@ -56,7 +56,7 @@ func _ready() -> void:
 	var paced := arg("sheet") == "" and arg("icon") == "" and arg("bake") == "" and Loading.cover(get_tree(), "boot", "")
 	if paced:
 		process_mode = Node.PROCESS_MODE_DISABLED
-		get_viewport().scaling_3d_scale = 0.25   # what is drawn under the cover only warms the graphics up (apply_quality sets it right)
+		get_viewport().disable_3d = true   # under the cover only the cover is drawn: the pictures in between cost next to nothing
 		await Loading.step("land")
 	MB.init_materials()
 	if arg("sheet") != "":
@@ -122,9 +122,11 @@ func _ready() -> void:
 		cloud.retire()
 	if game.settled and not Game.SAVE_OFF and SaveFile.slot == "" and Shelf.count() > 0:
 		Shelf.tidy(game.kid, game.saved_at)   # (left from being stopped half way to this kampung)
+	await Loading.step("paint")
 	ui = UI.new()
 	add_child(ui)
 	ui.setup(game, rig, thumbs, self)
+	await Loading.step("paint")
 	walk = Walk.new()
 	add_child(walk)
 	walk.setup(game, rig, ui, self)
@@ -155,6 +157,7 @@ func _ready() -> void:
 		ui.show_title()
 		ui.show_trouble()
 	if paced:
+		get_viewport().disable_3d = false   # the land is drawn for the first time, once, still under the cover: the one long piece that cannot be cut
 		Loading.done()
 	for placed: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
 		var id := placed.get_slice("@", 0)   # (review: --placed=rumah_pelawat@2: at that level)
@@ -628,7 +631,7 @@ func found(n: int) -> bool:
 		paced = Loading.cover(get_tree(), "enter", L.t("s_" + str(Terrain.SITES[n]["id"])))
 		if paced:   # the new land is laid out behind the loading screen, with a frame between its pieces
 			process_mode = Node.PROCESS_MODE_DISABLED
-			get_viewport().scaling_3d_scale *= 0.25   # (what is drawn under the cover only warms the graphics up)
+			get_viewport().disable_3d = true   # (under the cover only the cover is drawn)
 			await Loading.step("land")
 		Terrain.wild_on = arg("wild") != "0" and arg("demo") == "" and arg("placed") == ""   # a new kampung begins in the jungle
 		Terrain.use_site(n)
@@ -651,7 +654,7 @@ func found(n: int) -> bool:
 	start_play()
 	if paced:
 		process_mode = Node.PROCESS_MODE_INHERIT
-		get_viewport().scaling_3d_scale *= 4.0
+		get_viewport().disable_3d = false
 		Loading.done()
 	if left != "":
 		ui.toast(L.t("cloud_left", [Cloud.pretty(left)]), 0)
@@ -686,30 +689,64 @@ func _restart(then := "", name_ := "") -> void:
 	Engine.time_scale = 1.0
 	_reload(name_)
 
-## Loading: the shapes of the buildings in the save that is about to be read are made ahead, a few at a time with a
-## picture drawn in between. Reading the save then finds them made (Models keeps every shape it has built) and is
-## short. Nothing of the kampung itself is touched here, and a save that cannot be read is left to Game.
+## Loading: the shapes of the people and buildings in the save that is about to be read are made ahead, a few at a
+## time with a picture drawn in between. Reading the save then finds them made (Chars and Models keep every shape
+## they have built) and is short. Nothing of the kampung itself is touched here, and a save that cannot be read is left to Game.
 func _warm() -> void:
 	if Game.SAVE_OFF or not SaveFile.exists():
 		return
-	var list: Variant = SaveFile.newest().get("blds")
-	if typeof(list) != TYPE_ARRAY:
-		return
+	var d := SaveFile.newest()
 	var seen := {}
 	var t := Time.get_ticks_msec()
+	var ids: Array[String] = []   # the buildings in the order the game will have them (Game._load_from)
+	for e: Variant in (d.get("blds") if typeof(d.get("blds")) == TYPE_ARRAY else []):
+		if typeof(e) == TYPE_ARRAY and (e as Array).size() > 0 and typeof(e[0]) == TYPE_STRING and D.B.has(e[0]):
+			ids.append(e[0])
+	# the people, as the save remembers them: [community, woman, which of three looks, name, household, where they
+	# work, ...] (Agents.remember), in their own dress and in that of their work (Agents._kind)
+	for e: Variant in (d.get("folk") if typeof(d.get("folk")) == TYPE_ARRAY else []):
+		if typeof(e) != TYPE_ARRAY or (e as Array).size() < 3 or typeof(e[0]) != TYPE_STRING or not D.COMM_INFO.has(e[0]) or not _num(e[1]) or not _num(e[2]):
+			continue
+		var kind: String = D.COMM_INFO[e[0]]["f" if bool(e[1]) else "m"]
+		var at := int(e[5]) if (e as Array).size() > 5 and _num(e[5]) else -1
+		match ids[at] if at >= 0 and at < ids.size() else "":
+			"jeti": kind = "nelayan"
+			"pemburu": kind = "pemburu"
+			"lombong": kind = "pelombong"
+			"kedai":
+				if e[0] == "cina":
+					kind = "nyonya" if bool(e[1]) else "baba"
+		var key := "%s:%d" % [kind, int(e[2])]
+		if seen.has(key) or not Chars.COSTUMES.has(kind):
+			continue
+		seen[key] = true
+		Chars._meshes(kind, int(e[2]))
+		if Time.get_ticks_msec() - t > 50:
+			await Loading.step("village")
+			t = Time.get_ticks_msec()
+	var list: Variant = d.get("blds")
+	if typeof(list) != TYPE_ARRAY:
+		return
 	for e: Variant in list:
-		if typeof(e) != TYPE_ARRAY or (e as Array).size() < 5 or typeof(e[0]) != TYPE_STRING or not D.B.has(e[0]):
+		if typeof(e) != TYPE_ARRAY or (e as Array).size() < 5 or typeof(e[0]) != TYPE_STRING or not D.B.has(e[0]) or not _num(e[1]) or not _num(e[4]):
+			continue
+		if int(e[1]) < 1 or int(e[1]) > D.max_lvl(e[0]):
 			continue
 		var key := "%s:%d:%d" % [e[0], int(e[1]), int(e[4])]
 		if seen.has(key):
 			continue
 		seen[key] = true
-		Models.mesh(e[0], int(e[1]), int(e[4]))
+		Models.mesh(e[0], 1, int(e[4]))            # (every building is first put down as it is when new...
+		Models.mesh(e[0], int(e[1]), int(e[4]))    # ...and then raised to what it has become)
 		if D.FRUIT.has(e[0]):
+			Models.bare(e[0], 1)
 			Models.bare(e[0], int(e[1]))
 		if Time.get_ticks_msec() - t > 50:
 			await Loading.step("village")
 			t = Time.get_ticks_msec()
+
+static func _num(v: Variant) -> bool:
+	return typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_BOOL
 
 ## Everything is built again from what is on this device, behind the loading screen (Loading) where there is one:
 ## it is on the glass before the long work begins, and it lives through the change of scene. `name_`: what it says

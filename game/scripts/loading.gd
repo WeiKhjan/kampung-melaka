@@ -37,6 +37,7 @@ const SPLASH := "res://splash.png"
 const GRACE := 300      # a build shorter than this (msec) is not worth a screen: it would only flash
 const STAY := 600       # once shown, it stays at least this long (msec)
 const FADE := 0.35      # and goes softly (s)
+const PACE := 110       # between two pictures drawn in the middle of the work (msec): about nine a second
 
 ## What is being done, in order. "read" (the game's scripts) is only there at the very start.
 const STEPS := ["read", "land", "water", "trees", "sights", "village", "paint", "light"]
@@ -81,6 +82,7 @@ var _still := 0           # the longest the picture has stood still (msec)...
 var _still_in := ""       # ...and during which step
 var _times: PackedStringArray = []
 var _leaving := false
+var _hidden := false      # at the start in a browser: the page's cover lies over the game until it is whole (shell.html)
 var _was := ""            # the step before the present one...
 var _turned := false      # ...left since the last picture
 var _face: Control
@@ -89,7 +91,8 @@ var _name: Label
 var _line: Label
 var _tip: Label
 var _dots: Control
-var _film := ""           # --loadfilm=DIR: every picture drawn goes there (review)
+var _film := ""           # --loadfilm=DIR or DIR,MSEC: the pictures drawn go there, one every so often (review)
+var _film_every := 100
 var _film_n := 0
 var _film_t := 0
 
@@ -125,6 +128,7 @@ static func cover(tree: SceneTree, kind_: String, name_: String) -> bool:
 		it.queue_free()
 	it = Loading.new()
 	it.kind = kind_
+	it._hidden = kind_ == "boot" and OS.has_feature("web")
 	it._keys = STEPS.duplicate() if kind_ == "boot" else STEPS.slice(1)
 	_note("cover:" + kind_)
 	it._build()
@@ -133,12 +137,20 @@ static func cover(tree: SceneTree, kind_: String, name_: String) -> bool:
 	busy = true
 	return true
 
-## Between two pieces of work: the piece named `key` begins. One frame is drawn, so the kite moves on.
-## Without a screen this returns at once and nothing waits.
+## Between two pieces of work: the piece named `key` begins. A picture is drawn, so the kite moves on; but not more
+## often than every PACE msec, because every picture costs a little (on a phone, the wait for the screen's next turn),
+## and all of them together must not make the wait noticeably longer. Called more often than that, and whenever
+## there is no screen, this returns at once and nothing waits.
 static func step(key: String) -> void:
 	if not busy or it == null or not is_instance_valid(it) or it._leaving:
 		return
 	var next := it._advance(key)
+	if not next and Time.get_ticks_msec() - it._last_frame < PACE:
+		return
+	if it._hidden:   # (the browser's own cover is over all this, and moves by itself: no picture is needed)
+		if next:
+			_note("step:" + key)
+		return
 	await Engine.get_main_loop().process_frame
 	if next:
 		_note("step:" + key)   # (now, with that picture drawn, the piece is begun)
@@ -158,7 +170,7 @@ static func done() -> void:
 		return
 	me._advance("")
 	last_ms = Time.get_ticks_msec() - me._t0
-	printerr("DIAG %s loading %s %d ms: %s; stood still %d ms at most (%s)" % [Time.get_time_string_from_system(), me.kind, last_ms, ", ".join(me._times), me._still, me._still_in])
+	printerr("DIAG %s loading %s %d ms: %s; stood still %d ms at most (%s); whole %d ms after the start" % [Time.get_time_string_from_system(), me.kind, last_ms, ", ".join(me._times), me._still, me._still_in, Time.get_ticks_msec()])
 	_note("done")
 	while Time.get_ticks_msec() - me._t0 < STAY:
 		await tree.process_frame
@@ -181,7 +193,7 @@ static func done() -> void:
 	_note("gone")
 	if "--loadonce" in OS.get_cmdline_user_args():   # timing: that is all
 		tree.quit()
-	elif film != "":   # review: two pictures of what it left behind, and that is all
+	elif film != "" and force < 0:   # review: two pictures of what it left behind, and that is all
 		for k in 2:
 			await tree.create_timer(0.5).timeout
 			await RenderingServer.frame_post_draw
@@ -241,8 +253,8 @@ func _build() -> void:
 	_face.add_child(_kite)
 	var f: Font = load(FONT) if ResourceLoader.exists(FONT) else null
 	_name = _label(f, 46, TITLE)
-	_line = _label(f, 24, CREAM)
-	_tip = _label(f, 20, Color(CREAM, 0.72))
+	_line = _label(f, 26, CREAM)
+	_tip = _label(f, 22, Color(CREAM, 0.78))
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tip.text = TIPS[(uses - 1) % TIPS.size()][tongue()]
 	_dots = Dots.new()
@@ -255,7 +267,8 @@ func _build() -> void:
 	_face.resized.connect(_place)
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--loadfilm="):
-			_film = a.substr(11)
+			_film = a.substr(11).get_slice(",", 0)
+			_film_every = maxi(int(a.substr(11).get_slice(",", 1)), 50) if a.contains(",") else 100
 			DirAccess.make_dir_recursive_absolute(_film)
 	if kind == "boot":
 		_advance(_keys[0])
@@ -327,7 +340,7 @@ func _process(_dt: float) -> void:
 		get_parent().move_child(self, -1)   # last in the tree: first to be asked about every tap and key
 	_kite.queue_redraw()
 	_dots.queue_redraw()
-	if _film != "" and now - _film_t >= 100:
+	if _film != "" and now - _film_t >= _film_every:
 		_film_t = now
 		_shoot.call_deferred()
 
