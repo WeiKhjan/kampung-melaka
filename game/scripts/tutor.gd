@@ -115,7 +115,7 @@ func _spot(p: Vector2, r: float) -> Rect2:
 	return Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0)
 
 func tick(dt: float) -> void:
-	if not on or ui.title != null or ui.hidden or not ui.main.playing:
+	if not on or ui.title != null or ui.hidden or not ui.main.playing or ui.card_open() or ui.rui.modal_open() or ui.pop_kind != "":   # (what it points at lies under a page: it waits)
 		if _box != null:
 			_clear()
 		return
