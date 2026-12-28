@@ -80,7 +80,7 @@ func _run() -> void:
 		push_error("user:// is not empty: set XDG_DATA_HOME to an empty folder")
 		quit(1)
 		return
-	for part: Callable in [_files, _half_way, _no_room, _cloud, _on_the_way, _run_damaged, _shelf]:
+	for part: Callable in [_files, _half_way, _no_room, _cloud, _on_the_way, _run_damaged, _paused, _shelf]:
 		var whole = await part.call()
 		_check(whole == true, "every check of this part was made")   # a script error would leave it early, without a word
 	print("Save checks finished with %d failures" % failures)
@@ -309,6 +309,44 @@ func _run_damaged() -> bool:
 		await _again()
 	_check(SaveFile.slot == "" and main.game.settled and main.game.kid == kid and main.game.run == null, "it cannot be read: the own kampung is back")
 	_check(main.cloud.code == code and Cabaran.unfinished() == "", "...with its code, and the run is gone")
+	_wipe()
+	return true
+
+## Twenty seconds go by (all but the last one skipped).
+func _twenty() -> void:
+	main.game._save_t = 19.5
+	var from := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < 1500:
+		await process_frame
+
+## The player stops the clock and goes on building: that is kept too.
+func _paused() -> bool:
+	print("building with the clock stopped")
+	await _boot()
+	_found(1111.0)
+	main.game.save_game()
+	main.ui.set_speed(0)
+	main.game.res["emas"] = 3333.0
+	await _twenty()
+	_check(int(SaveFile.newest()["res"]["emas"]) == 3333, "saved after 20 seconds, though the kampung stands still")
+	var was := _text(SaveFile.PATH)
+	await _twenty()
+	_check(_text(SaveFile.PATH) == was, "nothing touched since: nothing is written again")
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.position = Vector2(-50, -50)
+	tap.pressed = true
+	root.push_input(tap)
+	main.game.res["emas"] = 4444.0
+	await _twenty()
+	_check(int(SaveFile.newest()["res"]["emas"]) == 4444, "saved again after a tap")
+	was = _text(SaveFile.PATH)
+	main.ui.set_speed(1)
+	Loading.busy = true
+	await _twenty()
+	_check(_text(SaveFile.PATH) == was, "never while a kampung is being put together")
+	Loading.busy = false
+	main.ui.set_speed(1)
 	_wipe()
 	return true
 

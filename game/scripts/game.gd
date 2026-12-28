@@ -157,6 +157,8 @@ var _tax_acc := 0.0
 var _tax_t := 0.0
 var _food_acc := 0.0
 var _save_t := 0.0
+var _save_at := Time.get_ticks_msec()
+var _save_due := true    # something may have changed since the last of those saves
 var _quest_t := 0.0
 var _full_t := 0.0
 var _hungry_t := 0.0
@@ -2536,6 +2538,21 @@ func _process(dt: float) -> void:
 		works.tick(h)   # site
 		tours.tick(h)
 	_tick_plan(dt)
+	# every 20 seconds, by the clock on the wall: what is built while the game stands still is kept too. (Then only the
+	# player changes anything: without a tap or a key since the last time there is nothing to write.)
+	var now := Time.get_ticks_msec()
+	_save_t += minf((now - _save_at) / 1000.0, 1.0)
+	_save_at = now
+	if dt > 0.0:
+		_save_due = true
+	if _save_t > 20.0 and _save_due and not Loading.busy:
+		_save_t = 0.0
+		_save_due = false
+		save_game()
+
+func _input(ev: InputEvent) -> void:
+	if ev.is_pressed():
+		_save_due = true
 
 func _step(dt: float) -> void:
 	var night := sky.is_night()
@@ -2718,10 +2735,6 @@ func _step(dt: float) -> void:
 			changed.emit()
 	if run != null:
 		run.tick(self, dt)
-	_save_t += dt
-	if _save_t > 20.0:
-		_save_t = 0.0
-		save_game()
 
 ## The builders leave the water jar of a workshop full.  # tavern
 func _fill_jar(b: Bld) -> void:
