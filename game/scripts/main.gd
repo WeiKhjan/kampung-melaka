@@ -395,6 +395,10 @@ func _ready() -> void:
 			await Review.check_flags(self)
 			get_tree().quit()
 			return
+		if arg("check") == "waves":
+			await Review.check_waves(self)
+			get_tree().quit()
+			return
 		if arg("check") == "help":
 			await Review.check_help(self)
 			get_tree().quit()

@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_never, diffuse_burley, specular_schlick_ggx;
 // COLOR.r depth 0..1, .g 1 = river / 0 = sea, .b churn below the waterfall, .a 0 = glassy cut face at the slab edge, 0.75 = a still pond
-// UV.x signed distance to the bank   UV2 = (offset from the river's centre line, distance downstream)
+// UV.x signed distance to the bank, UV.y - 1 how much the water is open sea   UV2 = (offset from the river's centre line, distance downstream)
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 shallow : source_color = vec3(0.5, 0.86, 0.76);
 uniform vec3 middle : source_color = vec3(0.13, 0.63, 0.66);
@@ -20,6 +20,7 @@ global uniform float wetness;
 global uniform float precipitation;
 global uniform float fine_detail;
 varying vec3 wp;
+#include "shore.gdshaderinc"
 // Trace the reflected view back up through Look's tree and roof heights.
 // Soft silhouettes need only the existing tile map, even on a wide river.
 vec2 bank(vec2 p, vec2 slope, float height) {
@@ -71,9 +72,43 @@ void fragment() {
 		roll *= smoothstep(0.28, 0.52, a.r) * smoothstep(0.02, 0.16, b.g + 0.05);
 		lace *= 1.0 - pond * 0.75;
 		roll *= 1.0 - pond;
+		// ---- the sea beach: waves come in, whiten, break and run up the sand (shore.gdshaderinc; the sand does its half) ----
+		float sea = clamp(UV.y - 1.0, 0.0, 1.0) * (1.0 - pond) * step(0.01, waves);
+		float thin = 1.0;      // the water thins out over the sand instead of ending at a line
+		float surf_w = 0.0;    // white water of the waves
+		if (sea > 0.01) {
+			float rough = 1.0 + 0.6 * precipitation;
+			float ph = wave_clock(p, TIME, fine_detail);
+			float wn = floor(ph);
+			float strength = wave_strength(p, wn);
+			vec3 w = wave_front(ph - wn, wave_reach(strength, rough));
+			float rag = (b.r - 0.5) * 0.34 + (a.r - 0.5) * 0.12;
+			float behind = s + w.x + rag;                           // tiles behind the front of the wave (it is at s = -w.x)
+			float near = smoothstep(WAVE_OUT, 0.35, -w.x);          // 0 far out, 1 as it reaches the sand
+			float alive = 1.0 - smoothstep(0.05, 0.75, w.z);        // after it broke the white water thins away
+			// foam is lace, not paint: the cells of the noise, finer close to the sand
+			float cells = b.g + a.g * 0.35;
+			if (fine_detail > 0.5) cells = min(cells, texture(noise_tex, p * 0.83 + vec2(0.0, w.x * 0.05)).g * 1.6 + 0.02);
+			float lacy = smoothstep(0.3, 0.06, cells);
+			// the swell: a long light back with a dark hollow before it, far out no more than that
+			float back = smoothstep(-0.06, 0.12, behind) * smoothstep(1.0, 0.15, behind) * (1.0 - w.z);
+			float hollow = smoothstep(-0.42, -0.08, behind) * smoothstep(0.03, -0.08, behind) * step(w.z, 0.0);
+			c = mix(c, mix(c, shallow, 0.7) * 1.15, back * (0.3 + 0.35 * near) * strength * sea);
+			c *= 1.0 - 0.26 * hollow * (0.4 + 0.6 * near) * strength * sea;
+			// its crest whitens as it nears: first a broken line, then a ragged white edge with torn water behind it
+			float crest = smoothstep(-0.03, 0.03, behind) * smoothstep(0.1 + 0.34 * near, 0.05, behind);
+			float torn = smoothstep(0.02, 0.14, behind) * smoothstep(0.25 + 1.1 * near, 0.12, behind) * lacy;
+			surf_w = max(crest * mix(lacy * 0.8, 1.0, near) * (0.25 + 0.75 * near), torn * sqrt(near)) * alive;
+			// what is left of the one before lies at the edge as scraps
+			surf_w = max(surf_w, smoothstep(0.5, 0.05, s + rag) * lacy * 0.55 * (1.0 - smoothstep(0.0, 0.5, ph - wn)) * step(w.z, 0.0));
+			surf_w *= (0.45 + 0.55 * strength) * sea * min(1.0, 0.55 + 0.6 * waves + 0.3 * precipitation);
+			thin = mix(1.0, smoothstep(0.03, 0.5, s + rag * 0.4), sea);
+			lace *= 1.0 - sea;
+			roll *= 1.0 - sea;
+		}
 		c = mix(c, c * vec3(0.4, 0.42, 0.34) + vec3(0.02, 0.035, 0.012), pond * 0.9);   // dark, leafy water
 		float churn = smoothstep(1.02 - COLOR.b, 1.25 - COLOR.b, a.r * 0.55 + b.r * 0.45 + 0.12) * step(0.01, COLOR.b);
-		float foam = clamp(max(max(lace * 0.9, roll * 0.85), churn), 0.0, 1.0);
+		float foam = clamp(max(max(max(lace * 0.9, roll * 0.85), churn), surf_w), 0.0, 1.0);
 		vec3 light = vec3(0.0);
 		float open_sky = 1.0;
 		if (fine_detail > 0.5) {
@@ -131,7 +166,7 @@ void fragment() {
 			lit += vec3(0.62, 0.74, 0.95) * gt.a * dash * smoothstep(0.35, 0.85, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
 		}
 		ALBEDO = c * dim;
-		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s)) + foam * 0.55 + web * 0.2, 0.0, 0.97);
+		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s)) * thin + foam * 0.55 * mix(1.0, thin, 0.5) + web * 0.2 * thin, 0.0, 0.97);
 		ROUGHNESS = mix(0.09 + 0.2 * high, 0.7, foam);
 		SPECULAR = (0.6 - 0.46 * high) * (1.0 - 0.9 * night_glow);
 		// sun and lamp glints that catch the bloom
@@ -140,5 +175,6 @@ void fragment() {
 			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - high * 0.6) * (1.0 - pond * 0.7) * open_sky;
 		}
 		EMISSION += lit + light;
+		EMISSION += vec3(0.3, 0.38, 0.5) * surf_w * night_glow;   // the foam catches the moon
 	}
 }

@@ -1,0 +1,43 @@
+// Waves on a sea beach. The water (water.gdshader), the sand (ground.gdshader) and the foam round the rocks
+// (fall.gdshader) share this, because they have to agree on where every wave is. Nothing here reads a texture.
+// Lengths are tiles; `up` is how far up the sand from the still waterline a point lies (negative: out at sea).
+uniform float waves = 0.0;          // how much surf this place has (Terrain.SITES "waves"; 0: none, the water lies calm)
+const float WAVE_EVERY = 6.4;       // seconds from one wave to the next at one spot, on average
+const float WAVE_OUT = 2.7;         // how far out a swell line first shows
+const float WAVE_IN = 0.52;         // share of that time it takes to come in; the rest is the run up the sand and back
+
+// The clock of the waves at p: its whole part numbers the wave, its fraction says how far that wave has got.
+// Places along the shore are not struck together, and (fine > 0.5) the gaps between waves are never quite the same.
+float wave_clock(vec2 p, float t, float fine) {
+	float ph = t / WAVE_EVERY + 0.33 * sin(p.x * 0.13 + p.y * 0.05) + 0.27 * sin(p.y * 0.11 - p.x * 0.07 + 2.0);
+	return ph + fine * (0.085 * sin(t * 0.37) + 0.055 * sin(t * 0.23 + 1.0));
+}
+
+// How strong wave number n is at p (0.2..1): each one is high on some stretches of the shore and low on others.
+float wave_strength(vec2 p, float n) {
+	float a = 0.5 + 0.5 * sin(n * 2.399 + p.x * 0.29 + p.y * 0.23);
+	float b = 0.5 + 0.5 * sin(n * 4.1 + p.x * 0.11 - p.y * 0.17 + 1.3);
+	return (0.5 + 0.5 * a) * mix(0.4, 1.0, smoothstep(0.12, 0.55, b));
+}
+
+// How far up the sand a wave of that strength runs. rough: 1 in fair weather, more in rain.
+float wave_reach(float strength, float rough) {
+	return (0.16 + 0.6 * waves * rough) * strength;
+}
+
+// Where a wave is at u (the fraction of the clock): x = `up` of its foam front, y = `up` of the edge of the sheet of
+// water behind it (the same until the sheet slides back), z = 0 while it comes in, then 0..1 through run-up and return.
+vec3 wave_front(float u, float reach) {
+	if (u < WAVE_IN) {
+		float x = -WAVE_OUT * (1.0 - u / WAVE_IN);
+		return vec3(x, x, 0.0);
+	}
+	float v = (u - WAVE_IN) / (1.0 - WAVE_IN);
+	float top = reach * sin(min(v / 0.26, 1.0) * 1.5708);   // it slows as it climbs, and the foam stays where it stopped
+	return vec3(top, mix(top, -0.12, smoothstep(0.3, 0.92, v)), v);
+}
+
+// How wet the sand still is, `since` wave-times after the water left it: dark at first, then drying slowly.
+float wave_damp(float since) {
+	return 1.0 - smoothstep(0.0, 1.3, since);
+}
