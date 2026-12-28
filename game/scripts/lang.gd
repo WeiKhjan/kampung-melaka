@@ -155,7 +155,8 @@ const T := {
 	# one-sentence tips, shown when a chip is tapped
 	"tip_out": ["工人都在岗时每分钟的产量", "Made per minute while the whole crew is at work", "Hasil seminit semasa semua pekerja bekerja"],
 	"tip_arrive": ["每分钟运进仓库的数量（算上搬运）", "Reaches the stores per minute, carrying included", "Sampai ke stor seminit, termasuk mengangkut"],
-	"tip_stock": ["做好的货物，等工人运走", "Finished goods waiting here for pickup", "Barang siap yang menunggu diangkut"],
+	"tip_stock": ["做好的货物放在这里；仓库或作坊需要时，或快堆满时才运走", "Finished goods lie here; carried off when the stores or a workshop need them, or the pile is nearly full", "Barang siap diletak di sini; diangkut apabila stor atau bengkel memerlukannya, atau longgokan hampir penuh"],
+	"bring_in": ["运进仓", "Bring it in", "Bawa masuk"],
 	"tip_walk": ["走到仓库的单程时间", "One-way walk to the stores", "Masa berjalan sehala ke stor"],
 	"tip_in": ["每批要用的原料：现有 / 需要", "Needed for each batch: have / need", "Bahan setiap kelompok: ada / perlu"],
 	"tip_load": ["每趟扛回的木材", "Timber carried back per load", "Kayu yang dipikul setiap muatan"],

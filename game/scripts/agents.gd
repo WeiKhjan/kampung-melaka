@@ -1996,7 +1996,7 @@ func _unload(u: Unit) -> void:
 	# back from the stores with something for the workshop, when it is running low: one walk, two loads
 	if had and shop != null and shop == u.work and store != null and g.blds.has(store) and D.is_store(store.id) and g.blds.has(shop):
 		var f := g.to_fetch(shop)
-		if not f.is_empty():
+		if not f.is_empty() and g.piles.source(shop, f[0], f[1]) == store:
 			job(u, store, shop, f[0], f[1], true)
 
 ## Pick up a finished batch from the site's stock and set off for the drop-off. False if there is nothing to take
@@ -2082,7 +2082,7 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 			if b.fetch_t <= 0.0 and b.from != null:
 				b.fetch_t = 1.5
 				var f := g.to_fetch(b)
-				if not f.is_empty() and job(u, b.from, b, f[0], f[1]):
+				if not f.is_empty() and job(u, g.piles.source(b, f[0], f[1]), b, f[0], f[1]):   # (from the maker's pile when it is near)
 					return
 			var why := "" if b.id == "perigi" else b.idle_reason if b.idle_reason in ["no_input", "stock_full", "store_full", "enough"] else ""
 			if why != u.why:
@@ -3886,7 +3886,7 @@ func _errand(u: Unit) -> bool:
 		if b.from == null or not g.blds.has(b.from):
 			continue
 		var f := g.to_fetch(b)
-		if not f.is_empty() and job(u, b.from, b, f[0], f[1]):
+		if not f.is_empty() and job(u, g.piles.source(b, f[0], f[1]), b, f[0], f[1]):
 			return true
 	for b in g.blds:
 		if b.idle_reason == "stock_full":
