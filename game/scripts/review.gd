@@ -6583,3 +6583,581 @@ static func check_games(m: Node) -> void:
 	for b in bad:
 		print("bad: ", b)
 	print("GAMES all well" if bad.is_empty() else "GAMES %d things wrong" % bad.size())
+
+## A picture in the middle of a check (which otherwise runs undrawn).
+static func _shoot(m: Node, name_: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	await _snap(m, name_, 3)
+	RenderingServer.render_loop_enabled = false
+
+## --check=view: walking as a villager — the view comes down and nearer without a jump and goes back when the walk is over,
+## nothing turns as one steers, the stick and a tap mean on the screen what they seem to, a talk brings both faces nearer,
+## the zoom is the player's and is kept, and away from a walk the camera is what it always was. Best with --demo=city.
+## With a real screen and --shot it takes pictures of a walk in town, in the fields, by the water, afloat, in the woods and
+## at night (--old=1: the same places in the watching view, to compare).
+static func check_view(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var rig: CamRig = m.rig
+	var v := w.view
+	var bad := PackedStringArray()
+	var draw: bool = DisplayServer.get_name() != "headless" and m.arg("shot") != ""
+	Anim.ready()
+	g.sky.t = 0.22
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	if not draw:
+		m.get_window().size = Vector2i(390, 844)   # a phone held upright
+	for n in 6:
+		await _frame(m)
+	var s := rig.vp_size()
+	print("VIEW a screen of ", s)
+	var tall := maxf(1.0, s.y / s.x)
+	# what the camera has always done, to be held against it
+	var old_dir := func(z: float) -> Vector3:
+		return Vector3(CamRig.DIR.x, lerpf(CamRig.DIR.y, CamRig.LOW_Y, smoothstep(CamRig.FAR, CamRig.CLOSE, z)), CamRig.DIR.z).normalized()
+	var as_ever := func(what: String) -> void:
+		var z := rig.zoom
+		var look := rig.target + Vector3(0, 0.28 * smoothstep(CamRig.FAR, CamRig.CLOSE, z), 0)
+		rig.refresh()
+		if absf(rig.cam.size - z * tall) > 0.0001 or rig.dir().distance_to(old_dir.call(z)) > 0.00001 or rig.cam.position.distance_to(look + old_dir.call(z) * 90.0) > 0.0005:
+			bad.append("%s, zoom %.1f: the view is not what it was (size %.3f for %.3f, walk %.2f, tight %.2f, aim %s)" % [what, z, rig.cam.size, z * tall, rig.walk, rig.tight, str(rig.aim)])
+	for z: float in [CamRig.ZOOM_MIN, 3.6, 6.0, 11.0, 30.0]:
+		rig.zoom = z
+		as_ever.call("watching the kampung")
+	# ---- somebody to walk as, out in the open ----
+	var u: Agents.Unit = null
+	for f in a.folk:
+		if w.can_walk(f) and f.age == 1 and f.node.visible:
+			u = f
+			break
+	if u == null:
+		print("bad: nobody to walk as")
+		return
+	var n_ := Terrain.N
+	var free := PackedByteArray()   # the tiles one can stand on
+	free.resize(n_ * n_)
+	for k in n_ * n_:
+		@warning_ignore("integer_division")
+		free[k] = 1 if k % n_ > 0 and k / n_ > 0 and w.stand(Vector2(k % n_ + 0.5, k / n_ + 0.5), 0.0) > -0.5 else 0
+	var around := func(c: Vector2i, r: int) -> Array:   # [buildings, trees, tiles one can stand on] round a tile
+		var bl := {}
+		var trees := 0
+		var ok := 0
+		for j in range(c.y - r, c.y + r + 1):
+			for i in range(c.x - r, c.x + r + 1):
+				var b: Game.Bld = g.occ.get(Vector2i(i, j))
+				if b != null and b.id != "jalan" and b.id != "sawah":
+					bl[b] = true
+				if g.terrain.tufts.has(j * n_ + i) and not g.occ.has(Vector2i(i, j)) and not g.terrain.is_cleared(i, j):
+					trees += 1
+				ok += free[j * n_ + i]
+		return [bl.size(), trees, ok]
+	var town := Vector2i(-1, -1)
+	var field := Vector2i(-1, -1)
+	var woods := Vector2i(-1, -1)
+	var best := [-1.0, -1.0, -1.0]
+	for j in range(4, n_ - 4):
+		for i in range(4, n_ - 4):
+			var c := Vector2i(i, j)
+			if free[j * n_ + i] == 0 or (g.occ.has(c) and (g.occ[c] as Game.Bld).id != "jalan"):
+				continue
+			var r: Array = around.call(c, 2)
+			if float(r[0]) > best[0]:
+				best[0] = float(r[0])
+				town = c
+			if int(r[0]) == 0 and int(r[2]) >= 20 and float(r[2]) - float(r[1]) > best[1]:
+				best[1] = float(r[2]) - float(r[1])
+				field = c
+			if int(r[0]) == 0 and int(r[2]) >= 9 and float(r[1]) > best[2]:
+				best[2] = float(r[1])
+				woods = c
+	print("VIEW town at %s (%d buildings round it), open ground at %s, woods at %s (%d tiles of trees)" % [str(town), int(best[0]), str(field), str(woods), int(best[2])])
+	if town.x < 0 or field.x < 0:
+		print("bad: no town or no open ground here")
+		return
+	var wait := func(secs: float, watch := false) -> Array:   # [the fastest the picture grew or shrank (per second), the fastest the view travelled (tiles a second), how far it turned]
+		var t := 0.0
+		var out := [0.0, 0.0, 0.0]
+		var size := rig.cam.size
+		var look := rig.target + rig.aim
+		var yaw := atan2(rig.cam.global_transform.basis.z.x, rig.cam.global_transform.basis.z.z)
+		var span := 0.0
+		if draw:   # (drawn in software a frame takes seconds: the glides are run through undrawn)
+			for k in int(secs / 0.1):
+				v.frame(0.1)
+				w._duck(0.1)
+				rig.target = Vector3(u.pos.x, 0, u.pos.y)
+			for k in 4:
+				await _frame(m)
+			return out
+		while t < secs:
+			var dt: float = await _frame(m)
+			t += dt
+			span += dt
+			if watch and span >= 0.1:   # (over a tenth of a second: single frames are not timed evenly)
+				out[0] = maxf(out[0], absf(log(rig.cam.size / size)) / span)
+				out[1] = maxf(out[1], (rig.target + rig.aim).distance_to(look) / span)
+				size = rig.cam.size
+				look = rig.target + rig.aim
+				span = 0.0
+			out[2] = maxf(out[2], absf(angle_difference(yaw, atan2(rig.cam.global_transform.basis.z.x, rig.cam.global_transform.basis.z.z))))
+		return out
+	var put := func(q: Vector2) -> void:
+		u.pos = q
+		u.lift = 0.0
+		u.vel = 0.0
+		a._place(u)
+		rig.target = Vector3(q.x, 0, q.y)
+	var here := Vector2(field.x + 0.5, field.y + 0.5)
+	if draw:   # pictures only: checking is for the build, without a screen
+		v.off = m.arg("old") != ""
+		var bt := w.boat
+		var spots: Array = [["town", Vector2(town.x + 0.5, town.y + 0.5), 0.22], ["field", here, 0.22], ["woods", Vector2(woods.x + 0.5, woods.y + 0.5), 0.3],
+			["night", Vector2(town.x + 0.5, town.y + 0.5), 0.78], ["water", bt.bank(bt.pos) if bt.pos != Vector2.INF else here, 0.22]]
+		w.open(u)
+		w.walk()
+		for e: Array in spots:
+			if (e[1] as Vector2).x < 0.0 or (m.arg("spots") != "" and not (e[0] in m.arg("spots").split(","))):
+				continue
+			g.sky.t = e[2]
+			put.call(e[1])
+			rig.zoom = Walk.CLOSE
+			await wait.call(2.4)
+			await _shoot(m, e[0])
+			if e[0] == "field":
+				for f in a.folk:
+					if f != u and f.node.visible and Walk.speaks(f) and f.director == null and f.age == 1:
+						a.take(f)
+						f.pos = here + Vector2(0.55, -0.25)
+						f.lift = 0.0
+						f.gr = 1.0
+						a._place(f)
+						w.meet.open_talk(f)
+						await wait.call(2.6)
+						await _shoot(m, "talk")
+						w.meet.shut()
+						break
+			if e[0] == "water" and bt.pos != Vector2.INF:
+				w._acts_key = "-"
+				await wait.call(0.3)
+				w._do("boat")
+				for k in 16:   # (the step aboard wants the people's own clock)
+					await _frame(m)
+				await wait.call(3.0)
+				await _shoot(m, "boat")
+				bt.toggle_sail()
+				w.auto = Vector2(0.3, 1.0)
+				for k in 12:
+					await _frame(m)
+				w.auto = Vector2.INF
+				await wait.call(3.5)
+				await _shoot(m, "sail")
+		w.close()
+		print("VIEW pictures taken")
+		return
+	w.open(u)
+	w.follow()
+	put.call(here)
+	rig.zoom = Walk.CLOSE
+	await wait.call(1.5)
+	put.call(here)
+	await wait.call(0.5)
+	as_ever.call("following somebody")
+	var size0 := rig.cam.size
+	var pitch0 := rig.cam.rotation.x
+	var tall_on := func() -> float:   # how much of the screen's height the walker takes up
+		var p := u.node.position
+		return (rig.screen_of(p).y - rig.screen_of(p + Vector3(0, 0.62, 0)).y) / s.y
+	var was := float(tall_on.call())
+	# ---- into the walk: down and in, gliding ----
+	v.off = true   # (first in hand and standing still, then the view)
+	w.walk()
+	put.call(here)
+	await wait.call(1.0)
+	as_ever.call("walking, with the walk's view held back")
+	v.off = m.arg("old") != ""
+	var first: Array = await wait.call(0.22, true)
+	var rest: Array = await wait.call(2.5, true)
+	var now := float(tall_on.call())
+	print("VIEW into the walk: the picture %.2f of what it was, the walker %.3f of the screen's height (%.3f before), view %.1f° lower; fastest %.2f /s, %.2f tiles/s, turned %.5f" % [
+		rig.cam.size / size0, now, was, rad_to_deg(rig.cam.rotation.x - pitch0), maxf(first[0], rest[0]), maxf(first[1], rest[1]), maxf(first[2], rest[2])])
+	if not v.off:
+		if v.k < 0.999 or rig.cam.size > size0 * 0.72:
+			bad.append("walking, the view is not nearer: %.2f of the watching view (k %.2f)" % [rig.cam.size / size0, v.k])
+		if now < 0.125 or now < was * 1.4:
+			bad.append("the walker takes up only %.3f of the screen's height (%.3f when watched)" % [now, was])
+		if rig.cam.rotation.x <= pitch0 + deg_to_rad(1.0):
+			bad.append("walking, the view is no lower")
+		if float(first[0]) > 0.5 or float(first[1]) > 0.6:
+			bad.append("the walk begins with a jump: %.2f /s, %.2f tiles/s in the first moment" % [first[0], first[1]])
+		if float(rest[0]) > 1.6 or float(rest[1]) > 1.6:
+			bad.append("the view hurries down: %.2f /s, %.2f tiles/s" % [rest[0], rest[1]])
+		if maxf(first[2], rest[2]) > 0.0001:
+			bad.append("the view turns on the way down")
+		var mid := rig.screen_of(u.node.position + Vector3(0, 0.3, 0))
+		if absf(mid.x - s.x * 0.5) > s.x * 0.04 or mid.y < s.y * 0.5 or mid.y > s.y * 0.66:
+			bad.append("the walker stands at %s of a screen of %s: not a little below the middle" % [str(mid), str(s)])
+		if w._see_r * 2.0 > 0.62 * rig.cam.size / tall or w._see_r < 0.4:
+			bad.append("the window through what stands in the way is %.2f tiles wide, the screen %.2f" % [w._see_r * 2.0, rig.cam.size / tall])
+	# ---- the stick: right is right, up is up, and nothing turns ----
+	var yaw0 := atan2(rig.cam.global_transform.basis.z.x, rig.cam.global_transform.basis.z.z)
+	for e: Array in [[Vector2(1, 0), "right"], [Vector2(0, -1), "up"], [Vector2(-1, 0), "left"], [Vector2(0, 1), "down"]]:
+		put.call(here)
+		await wait.call(0.3)
+		var from := u.pos
+		w.auto = e[0]
+		var moved: Array = await wait.call(1.2, true)
+		w.auto = Vector2.INF
+		var d3 := Vector3(u.pos.x - from.x, 0, u.pos.y - from.y)
+		var bs := rig.cam.global_transform.basis
+		var on_screen := Vector2(d3.dot(bs.x), -d3.dot(bs.y))
+		if d3.length() < 0.5 or on_screen.normalized().dot(e[0]) < 0.995:
+			bad.append("the stick %s moves the walker %s on the screen (%.2f tiles)" % [e[1], str(on_screen.normalized()), d3.length()])
+		if float(moved[2]) > 0.0001 or float(moved[0]) > 0.05:
+			bad.append("steering %s the view turns or pumps: %.5f, %.3f /s" % [e[1], moved[2], moved[0]])
+		var lag := rig.screen_of(u.node.position + Vector3(0, 0.3, 0))
+		if lag.x < s.x * 0.2 or lag.x > s.x * 0.8 or lag.y < s.y * 0.3 or lag.y > s.y * 0.8:
+			bad.append("walking %s the walker gets to %s of a screen of %s" % [e[1], str(lag), str(s)])
+	await wait.call(0.6)
+	if absf(angle_difference(yaw0, atan2(rig.cam.global_transform.basis.z.x, rig.cam.global_transform.basis.z.z))) > 0.0001:
+		bad.append("the view has turned")
+	# ---- a tap lands where it seems to ----
+	for f: Vector2 in [Vector2(0.5, 0.5), Vector2(0.2, 0.3), Vector2(0.85, 0.7), Vector2(0.4, 0.9)]:
+		var sp := f * s
+		var on_ground := rig.ground_at(sp)
+		var ray := rig.ray_at(sp)
+		var eng := rig.cam.unproject_position(on_ground)
+		if absf(on_ground.y) > 0.001 or rig.screen_of(on_ground).distance_to(sp) > 0.5 or eng.distance_to(sp) > 1.0 or rig.screen_of(ray[0] + ray[1] * 40.0).distance_to(sp) > 0.5:
+			bad.append("a tap at %s lands at %s (drawn at %s)" % [str(sp), str(rig.screen_of(on_ground)), str(eng)])
+	var head := rig.cam.unproject_position(u.node.position + Vector3(0, 0.5, 0))
+	if rig.screen_of(u.node.position + Vector3(0, 0.5, 0)).distance_to(head) > 1.0:
+		bad.append("the walker is drawn at %s and taken to be at %s" % [str(head), str(rig.screen_of(u.node.position + Vector3(0, 0.5, 0)))])
+	# ---- a talk: a little nearer, both faces in what the panel leaves free ----
+	put.call(here)
+	var other: Agents.Unit = null
+	for f in a.folk:
+		if f != u and f.node.visible and Walk.speaks(f) and f.director == null and f.age == 1:
+			other = f
+			break
+	if other != null:
+		a.take(other)
+		other.pos = here + Vector2(0.55, -0.25)
+		other.lift = 0.0
+		other.gr = 1.0   # they wait
+		a._place(other)
+		await wait.call(0.8)
+		var alone := rig.cam.size
+		w.meet.open_talk(other)
+		var talk: Array = await wait.call(2.4, true)
+		var top := w.card.position.y + w.card.size.y if s.x <= s.y * 1.2 else 0.0
+		var low := w.meet.box.position.y if s.x <= s.y * 1.2 else s.y
+		print("VIEW a talk: the picture %.2f of the walk's, faces at %s and %s between %.0f and %.0f" % [rig.cam.size / alone, str(rig.screen_of(u.node.position + Vector3(0, 0.5, 0))), str(rig.screen_of(other.node.position + Vector3(0, 0.5, 0))), top, low])
+		if not v.off:
+			if rig.cam.size > alone * 0.9:
+				bad.append("a talk does not bring the view nearer: %.2f" % (rig.cam.size / alone))
+			for f: Agents.Unit in [u, other]:
+				for h: float in [0.0, 0.6]:
+					var at := rig.screen_of(f.node.position + Vector3(0, h, 0))
+					if at.x < 12.0 or at.x > s.x - 12.0 or at.y < top or at.y > low:
+						bad.append("talking, %s (height %.1f) is at %s: not in the free part of the screen (%.0f..%.0f)" % ["the walker" if f == u else "the other", h, str(at), top, low])
+			if float(talk[0]) > 1.0 or float(talk[1]) > 2.0 or float(talk[2]) > 0.0001:
+				bad.append("the view hurries to a talk: %.2f /s, %.2f tiles/s, turned %.5f" % [talk[0], talk[1], talk[2]])
+		w.meet.shut()
+		await wait.call(2.4)
+		if absf(rig.cam.size - alone) > alone * 0.02 or v.look > 0.01:
+			bad.append("after the talk the view stays near: %.2f" % (rig.cam.size / alone))
+	# ---- for others: ease closer to a point, and back ----
+	var spot := Vector3(here.x + 1.2, 0, here.y - 1.2)
+	var alone2 := rig.cam.size
+	v.closer(spot)
+	var to: Array = await wait.call(2.6, true)
+	var seen := rig.screen_of(spot + Vector3(0, rig.lift(), 0))
+	if not v.off:
+		if rig.cam.size > alone2 * 0.9 or seen.distance_to(Vector2(s.x * 0.5, s.y * (0.5 + WalkCam.LOW))) > s.y * 0.03:
+			bad.append("closer(): the picture is %.2f of the walk's and the point at %s" % [rig.cam.size / alone2, str(seen)])
+		if float(to[0]) > 1.0 or float(to[1]) > 2.6 or float(to[2]) > 0.0001:
+			bad.append("closer() hurries: %.2f /s, %.2f tiles/s, turned %.5f" % [to[0], to[1], to[2]])
+	v.closer(spot, 0.0)
+	await wait.call(2.4)
+	if not v.off and (absf(rig.cam.size - alone2) > alone2 * 0.02 or rig.screen_of(spot + Vector3(0, rig.lift(), 0)).distance_to(Vector2(s.x * 0.5, s.y * (0.5 + WalkCam.LOW))) > s.y * 0.03):
+		bad.append("closer(point, 0) should only look there: %.2f, %s" % [rig.cam.size / alone2, str(rig.screen_of(spot))])
+	v.back()
+	await wait.call(2.6)
+	if absf(rig.cam.size - alone2) > alone2 * 0.02 or rig.screen_of(u.node.position).distance_to(Vector2(s.x * 0.5, s.y * 0.5)) > s.y * 0.2:
+		bad.append("back(): the view does not come home to the walker")
+	# ---- the zoom is the player's, within bounds, and kept ----
+	var pinch := func(f: float, times: int) -> void:
+		for k in times:
+			var ev := InputEventMagnifyGesture.new()
+			ev.factor = f
+			w._unhandled_input(ev)
+	pinch.call(0.6, 12)
+	await wait.call(0.3)
+	var out := rig.cam.size
+	if absf(rig.zoom - WalkCam.FAR) > 0.001 or (not v.off and absf(out - WalkCam.FAR * tall) > 0.01):
+		bad.append("pinched right out the zoom is %.2f and the picture %.2f (the watching view at %.1f: %.2f)" % [rig.zoom, out, WalkCam.FAR, WalkCam.FAR * tall])
+	var last := rig.cam.size
+	for k in 14:   # in again by degrees: nearer every time, never a step back
+		pinch.call(1.12, 1)
+		rig.refresh()
+		await _frame(m)
+		if rig.cam.size > last + 0.0001:
+			bad.append("pinching in, the picture grew wider at zoom %.2f" % rig.zoom)
+		last = rig.cam.size
+	pinch.call(1.5, 8)
+	if absf(rig.zoom - CamRig.ZOOM_MIN) > 0.001:
+		bad.append("pinched right in the zoom is %.2f" % rig.zoom)
+	pinch.call(1.0 / 1.25, 1)
+	var mine := rig.zoom
+	if absf(v.chosen - mine) > 0.001:
+		bad.append("the zoom chosen is %.2f, kept as %.2f" % [mine, v.chosen])
+	# ---- out of the walk: up and away again, gliding, to the view there always was ----
+	await wait.call(0.5)
+	w.leave()
+	u.gr = 4.0   # (stands a while)
+	var up1: Array = await wait.call(0.22, true)
+	var up2: Array = await wait.call(2.4, true)
+	print("VIEW out of the walk: fastest %.2f /s, %.2f tiles/s, turned %.5f; walk %.2f tight %.2f" % [maxf(up1[0], up2[0]), maxf(up1[1], up2[1]), maxf(up1[2], up2[2]), rig.walk, rig.tight])
+	if float(up1[0]) > 0.5 or float(up1[1]) > 0.6 or float(up2[0]) > 1.6 or float(up2[1]) > 1.6 or maxf(up1[2], up2[2]) > 0.0001:
+		bad.append("the walk ends with a jump: %.2f /s, %.2f tiles/s at first, then %.2f /s, %.2f tiles/s" % [up1[0], up1[1], up2[0], up2[1]])
+	if rig.walk != 0.0 or rig.tight != 1.0 or rig.aim != Vector3.ZERO:
+		bad.append("after the walk the view keeps something of it: walk %.3f, tight %.3f, aim %s" % [rig.walk, rig.tight, str(rig.aim)])
+	as_ever.call("after a walk")
+	if not v.off and absf(Prefs.walk_zoom - mine) > 0.001:
+		bad.append("the zoom chosen is not written down for next time: %.2f" % Prefs.walk_zoom)
+	rig.zoom = 7.0
+	w.walk()
+	a.take(u)
+	await wait.call(3.2)
+	if absf(rig.zoom - mine) > 0.08:
+		bad.append("walking again the zoom goes to %.2f, not to the %.2f chosen" % [rig.zoom, mine])
+	w.close()
+	await wait.call(2.0)
+	for z: float in [CamRig.ZOOM_MIN, 3.6, 11.0]:
+		rig.zoom = z
+		as_ever.call("with nobody in hand")
+	Prefs.walk_zoom = 0.0
+	for x in bad:
+		print("bad: ", x)
+	print("VIEW all well" if bad.is_empty() else "VIEW %d things wrong" % bad.size())
+
+## --check=front: whatever the player's own villager does can be seen. Every deed of every building that stands here (two of
+## each, turned as they are), come to from the camera's side and from the door; lending a hand; a line in the water; picking
+## something up. Measured: the angle between where they look and the way to the camera, that they stand where one can stand,
+## that they got there, and that their own building is not between them and us unless its window is open. --old=1: as it was.
+## With a real screen and --shot: pictures of a few deeds instead.
+static func check_front(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w: Walk = m.walk
+	var rig: CamRig = m.rig
+	var bad := PackedStringArray()
+	var draw: bool = DisplayServer.get_name() != "headless" and m.arg("shot") != ""
+	Anim.ready()
+	Front.off = m.arg("old") != ""
+	w.view.off = Front.off
+	g.sky.t = 0.22
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 9999.0
+	for n in 6:
+		await _frame(m)
+	var u: Agents.Unit = null
+	for f in a.folk:
+		if w.can_walk(f) and f.age == 1 and f.node.visible:
+			u = f
+			break
+	if u == null:
+		print("bad: nobody to walk as")
+		return
+	w.open(u)
+	w.walk()
+	var off_cam := func() -> float:   # degrees between where they look and the way to the camera
+		var yw := u.node.rotation.y
+		return rad_to_deg(absf(Front.CAM.angle_to(Vector2(sin(yw), cos(yw)))))
+	var put := func(q: Vector2, look: Vector2) -> void:
+		w._rise()
+		u.pos = q
+		u.lift = maxf(0.0, w.stand(q, 0.0))
+		u.vel = 0.0
+		u.gr = 0.0
+		u.node.rotation.y = a.yaw(look)
+		w._joy_v = Vector2.ZERO
+		a._place(u)
+	var run := func(secs: float) -> void:
+		for k in int(secs / 0.05):
+			w._drive(u, 0.05)
+			a._place(u)
+	# ---- the deeds ----
+	var per := {}
+	var done := 0
+	var behind := 0
+	var worst := 0.0
+	var moved := 0
+	var late := 0
+	var shots: Array = []
+	for b in g.blds:
+		if b.mesh == null or b.woe != "" or g.works.is_site(b) or int(per.get(b.id, 0)) >= 2:
+			continue
+		var l: Array = Deeds.of(b.id).filter(func(d: Dictionary) -> bool: return d.get("do", "") != "crew" and d.get("do", "") != "about" and d.get("do", "") != "serve")
+		if l.is_empty():
+			continue
+		var r := Rect2(b.i, b.j, b.w(), b.d())
+		var mid := Vector2(b.center().x, b.center().z)
+		var starts: Array = []
+		for q: Vector2 in [Vector2(r.end.x + 0.4, mid.y), Vector2(mid.x, r.end.y + 0.4), g.door(b)]:   # as one comes to it: from our side, or by the door
+			if w.stand(q, 0.0) > -0.5 and (starts.is_empty() or q == g.door(b)) and not (g.occ.get(a._tile(q)) != null and (g.occ[a._tile(q)] as Game.Bld).id != "jalan" and g.occ[a._tile(q)] != b):
+				starts.append(q)
+		if starts.is_empty():
+			continue
+		per[b.id] = int(per.get(b.id, 0)) + 1
+		for d: Dictionary in l:
+			for q: Vector2 in starts:
+				put.call(q, mid - q)
+				w._begin_deed(b, d, false)
+				var placed: bool = not w._deed_to.is_empty() and not d.has("spot")
+				var t := 0.0
+				while w.act == "deed" and (u.walking or w.act_t < 0.9) and t < 9.0:
+					run.call(0.05)
+					t += 0.05
+				if w.act != "deed":
+					continue   # (it could not be done here: no free place, nothing to serve)
+				done += 1
+				var ang := float(off_cam.call())
+				var most := 70.0
+				if d.get("anim", "") in Front.KEEP or (u.seat != "" and u.seat != "floor"):
+					most = 181.0   # these keep their way
+				elif u.seat == "floor":
+					most = 90.0
+				if most < 181.0:
+					worst = maxf(worst, ang)
+				if ang > most + 0.5:
+					behind += 1
+					if behind <= 6 or not Front.off:
+						bad.append("%s (turned %d), %s: seen at %.0f° from behind the %s" % [b.id, b.turn, d["id"], ang, "shoulder" if ang < 120.0 else "back"])
+				if u.seat == "" and not d.has("spot") and (w.stand(u.pos, u.lift) < -0.5 or Terrain.water_dist(u.pos.x, u.pos.y) < -0.05 and a.pier_at(u.pos) == null and not g.terrain.bridge.has(a._tile(u.pos)) and not g.occ.has(a._tile(u.pos))):
+					bad.append("%s, %s: done at %s, where nobody can stand" % [b.id, d["id"], str(u.pos)])
+				if placed:
+					moved += 1
+					if u.pos.distance_to(w._deed_to[0]) > 0.12:
+						late += 1
+						bad.append("%s, %s: did not get to its place at the front (%.2f short after %.1f s)" % [b.id, d["id"], u.pos.distance_to(w._deed_to[0]), t])
+					elif t > 4.0:
+						bad.append("%s, %s: %.1f s on the way to its place" % [b.id, d["id"], t])
+					if Walk._enter(r, u.pos, Front.CAM) >= 0.0:
+						bad.append("%s, %s: its own building stands between them and us" % [b.id, d["id"]])
+				if draw and shots.size() < 7 and q == starts[0] and not shots.any(func(e: Array) -> bool: return e[0] == b.id or e[1] == d["anim"]) and placed == not Front.off:
+					shots.append([b.id, d["anim"], b, d, q])
+	print("FRONT %d deeds done at %d buildings: %d seen from behind, the furthest turned away %.0f°; %d done at the front of the building (%d did not get there)" % [done, per.size(), behind, worst, moved, late])
+	if done < 60:
+		bad.append("only %d deeds could be tried" % done)
+	if draw:
+		if m.arg("old") != "":   # the same ones as in the pictures after
+			shots.clear()
+			for e: String in m.arg("which").split(",", false):
+				for b in g.blds:
+					if b.id == e.get_slice(":", 0):
+						for d: Dictionary in Deeds.of(b.id):
+							if d["id"] == e.get_slice(":", 1) and shots.all(func(x: Array) -> bool: return x[0] != b.id):
+								var mid := Vector2(b.center().x, b.center().z)
+								var q := Vector2(b.i + b.w() + 0.4, mid.y)
+								shots.append([b.id, d["anim"], b, d, q if w.stand(q, 0.0) > -0.5 else Vector2(mid.x, b.j + b.d() + 0.4)])
+		var names := PackedStringArray()
+		for e: Array in shots:
+			var b: Game.Bld = e[2]
+			names.append("%s:%s" % [b.id, e[3]["id"]])
+			put.call(e[4], Vector2(b.center().x, b.center().z) - e[4])
+			rig.target = Vector3(u.pos.x, 0, u.pos.y)
+			rig.zoom = Walk.CLOSE
+			w._begin_deed(b, e[3], false)
+			for k in 120:   # (drawn in software a frame takes seconds: gone through undrawn)
+				if w.act != "deed" or (not u.walking and w.act_t > 1.5):
+					break
+				run.call(0.05)
+			for k in 40:
+				w.view.frame(0.1)
+				w._duck(0.1)
+				rig.target = Vector3(u.pos.x, 0, u.pos.y)
+			for k in 4:
+				w.act_t = minf(w.act_t, 1.5)   # (it lasts until the picture is taken)
+				await _frame(m)
+			await _shoot(m, "deed_" + b.id)
+		print("FRONT pictures of ", ",".join(names))
+		return
+	# ---- lending a hand ----
+	var hands := 0
+	var hid := 0
+	for b in g.blds:
+		if not w.can_help(b, u) or int(per.get("w:" + b.id, 0)) >= 1:
+			continue
+		per["w:" + b.id] = 1
+		put.call(g.door(b), Vector2(b.center().x, b.center().z) - g.door(b))
+		if w._near_work() != b:
+			continue
+		w._do("work")
+		var seen := 0
+		var n := 0
+		var far := 0.0
+		for k in 400:   # twenty seconds of it
+			run.call(0.05)
+			if w.act != "work":
+				break
+			if not u.walking and u.beat != null and u.vel < 0.05 and (u.seat == "" or u.seat == "floor"):
+				n += 1
+				far = maxf(far, float(off_cam.call()))
+				seen += 1 if float(off_cam.call()) <= 95.0 else 0
+		if n > 20:
+			hands += 1
+			if seen < n * 0.8:   # (a moment to turn is allowed)
+				hid += 1
+				if hid <= 4 or not Front.off:
+					bad.append("lending a hand at the %s: seen from behind %d times in %d (up to %.0f°)" % [b.id, n - seen, n, far])
+	print("FRONT a hand lent at %d workplaces: at %d of them mostly seen from behind" % [hands, hid])
+	# ---- a line in the water, and something picked up ----
+	put.call(Vector2(1, 1), Vector2(1, 1))
+	var fished := 0
+	var bt := w.boat
+	var from := bt.bank(bt.pos) if bt.pos != Vector2.INF else Vector2.INF
+	if from != Vector2.INF:
+		for k in 8:
+			var way := Vector2.RIGHT.rotated(k * TAU / 8.0)
+			put.call(from, way)
+			w._way = way
+			w._do("cast")
+			if w.act != "fish":
+				continue
+			run.call(1.5)
+			fished += 1
+			if float(off_cam.call()) > 95.0:
+				bad.append("fishing towards %s: seen at %.0f°" % [str(way), off_cam.call()])
+	var picks := 0
+	for i in g.finds.spots.size():
+		var sp: Dictionary = g.finds.spots[i]
+		if sp.get("off", false) or g.finds.picked.has(i) or picks >= 6:
+			continue
+		var p: Vector2 = sp["p"]
+		for side: Vector2 in [Vector2(0.3, 0.3), Vector2(-0.3, 0.3)]:   # come to from our side: they would bend down with their back to us
+			if w.stand(p + side, 0.0) < -0.5:
+				continue
+			put.call(p + side, -side)
+			if g.finds.near(u.pos) != i:
+				continue
+			w._do("pick")
+			run.call(0.6)
+			if w.act != "pick":
+				continue
+			picks += 1
+			if float(off_cam.call()) > 70.5:
+				bad.append("picking up a %s: seen at %.0f°" % [sp["id"], off_cam.call()])
+			w._rise()
+			break
+	print("FRONT fished %d ways, picked up %d things" % [fished, picks])
+	if fished == 0 or picks == 0:
+		bad.append("no fishing or nothing to pick up could be tried")
+	w.close()
+	for x in bad:
+		print("bad: ", x)
+	print("FRONT all well" if bad.is_empty() else "FRONT %d things wrong" % bad.size())

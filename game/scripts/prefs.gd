@@ -18,6 +18,8 @@ static var told_glim := false   # the note about the lights on the water has bee
 static var told_night := false  # the note about the quick night has been shown
 static var told_malam := false  # the note about what goes on after dinner has been shown
 
+static var walk_zoom := 0.0     # how near the player likes the view when walking as a villager (0: not chosen yet; WalkCam)
+
 static var tutor := 0           # how far the first-minutes hints have got; -1: seen or skipped
 
 static func load_all() -> void:
@@ -43,10 +45,11 @@ static func load_all() -> void:
 	told_night = bool(d.get("tn", false))
 	told_glim = bool(d.get("tg", false))
 	told_malam = bool(d.get("tm", false))
+	walk_zoom = float(d.get("wz", 0.0))
 
 static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor,
-			"qn": quick_night, "cam": auto_cam, "hz": hazards, "tn": told_night, "tg": told_glim, "tm": told_malam}))
+			"qn": quick_night, "cam": auto_cam, "hz": hazards, "tn": told_night, "tg": told_glim, "tm": told_malam, "wz": walk_zoom}))
 		f.close()
