@@ -4171,11 +4171,14 @@ func _site_card(k: int, sz: Vector2, tall: bool) -> PanelContainer:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box: BoxContainer = vbox(8) if tall else hbox(10)
 	p.add_child(box)
-	var painted := site_picture(id)
+	var path := "res://assets/sites/%s.webp" % id
 	var pic: Control
-	if painted != null:
+	if FileAccess.file_exists(path):
 		var tr := TextureRect.new()
-		tr.texture = painted
+		# Only the card at the current pin is visible. Reuse its picture on subsequent hovers.
+		tr.visibility_changed.connect(func() -> void:
+			if tr.is_visible_in_tree() and tr.texture == null:
+				tr.texture = site_picture(id))
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		tr.clip_contents = true

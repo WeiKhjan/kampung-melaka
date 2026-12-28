@@ -10,6 +10,7 @@ extends Node
 const N := Terrain.N
 const PX := 4                 # map pixels per tile
 const POLL := 0.25            # seconds between looks at the building list
+const LAMP_FALLOFF := [1.0, 0.42, 0.1]
 const WALK_EVERY := 8.0       # seconds between repaints of the walked-in tracks
 
 # how strongly the ground round a building is trodden (default 0.85, decorations 0.4)
@@ -23,6 +24,10 @@ var path_tex: ImageTexture
 var land_tex: ImageTexture
 var _heat := PackedFloat32Array()     # footsteps per tile
 var _dirty := true
+var _land_dirty := true
+var _levels := PackedByteArray()
+var _roof := PackedFloat32Array()
+var _last_land := PackedByteArray()
 var _sig := 0
 var _t := 0.0
 var _walk_t := 0.0
@@ -33,6 +38,7 @@ const HEIGHT_RANGE := 5.0  # tiles, also in water.gdshader
 
 func _init() -> void:
 	_heat.resize(N * N)
+	_roof.resize(N * N)
 	_wear.resize(N * N)
 	_lamp.resize(N * N)
 	_canopy.resize(N * N)
@@ -45,7 +51,7 @@ func _init() -> void:
 func set_canopy(key: int, height: float) -> void:
 	if key >= 0 and key < N * N and not is_equal_approx(_canopy[key], height):
 		_canopy[key] = height
-		_dirty = true
+		_land_dirty = true
 
 ## Hands the maps to a material.
 func bind(m: ShaderMaterial) -> void:
@@ -65,7 +71,7 @@ func _game() -> Game:
 
 func _process(dt: float) -> void:
 	_t -= dt
-	if _t > 0.0 and not _dirty:
+	if _t > 0.0 and not _dirty and not _land_dirty:
 		return
 	_t = POLL
 	var g := _game()
@@ -73,7 +79,7 @@ func _process(dt: float) -> void:
 		return
 	var sig := g.blds.size()
 	for b in g.blds:
-		sig = (sig * 31 + b.lvl * 7 + b.i * 41 + b.j * 1291 + b.uid) & 0xffffffff
+		sig = (sig * 31 + b.lvl * 7 + b.i * 41 + b.j * 1291 + b.uid + b.turn * 13 + b.variant * 17) & 0xffffffff
 		if b.id == "jalan" and b.mesh != null and is_instance_valid(b.mesh) and b.mesh.visible:
 			b.mesh.visible = false
 	if g.agents != null:
@@ -87,24 +93,26 @@ func _process(dt: float) -> void:
 		_walk_t = 0.0
 		for k in N * N:
 			_heat[k] *= 0.985
-		_dirty = true
+		_land_dirty = true
 	if sig != _sig or _dirty:
 		_sig = sig
 		_dirty = false
-		_paint(g)
+		_paint_buildings(g)
+		_land_dirty = true
+	if _land_dirty:
+		_land_dirty = false
+		_paint_land()
 
-func _paint(g: Game) -> void:
+## Keep the building contributions between updates of footprints and tree cover.
+func _paint_buildings(g: Game) -> void:
 	_wear.fill(0.0)
 	_lamp.fill(0.0)
-	var path := Image.create(N, N, false, Image.FORMAT_RGBA8)
-	path.fill(Color(0, 0, 0, 1))
 	var lv := PackedByteArray()
 	lv.resize(N * N)
-	var roof := PackedFloat32Array()
-	roof.resize(N * N)
+	_roof.fill(0.0)
 	if g.terrain:
 		for tile: Vector2i in g.terrain.bridge:
-			roof[tile.y * N + tile.x] = 0.47
+			_roof[tile.y * N + tile.x] = 0.47
 	for b in g.blds:
 		if b.id == "jalan":
 			lv[b.j * N + b.i] = clampi(b.lvl, 1, 3)
@@ -115,42 +123,66 @@ func _paint(g: Game) -> void:
 			height = b.mesh.mesh.get_aabb().end.y
 		var wear: float = WEAR.get(b.id, 0.35 if decor else 0.85)
 		var lamp: float = LAMP.get(b.id, minf(1.0, float(ModelsDecor.CATALOGUE[b.id].get("glow", 0.0)) * 0.6) if decor else 0.5)
-		for j in range(maxi(b.j - 2, 0), mini(b.j + b.d() + 2, N)):
-			for i in range(maxi(b.i - 2, 0), mini(b.i + b.w() + 2, N)):
-				var dx := maxi(maxi(b.i - i, i - b.i - b.w() + 1), 0)
-				var dy := maxi(maxi(b.j - j, j - b.j - b.d() + 1), 0)
+		var w := b.w()
+		var d := b.d()
+		for j in range(maxi(b.j - 2, 0), mini(b.j + d + 2, N)):
+			for i in range(maxi(b.i - 2, 0), mini(b.i + w + 2, N)):
+				var dx := maxi(maxi(b.i - i, i - b.i - w + 1), 0)
+				var dy := maxi(maxi(b.j - j, j - b.j - d + 1), 0)
 				var k := j * N + i
 				var r := maxi(dx, dy)
 				if r == 0:
 					_wear[k] = maxf(_wear[k], wear)
-					roof[k] = maxf(roof[k], height)
+					_roof[k] = maxf(_roof[k], height)
 				elif r == 1 and wear > 0.6:
 					_wear[k] = maxf(_wear[k], 0.36 if dx == 0 or dy == 0 else 0.16)
-				_lamp[k] += lamp * ([1.0, 0.42, 0.1][r] as float) * (0.7 if dx > 0 and dy > 0 else 1.0)
+				_lamp[k] += lamp * (LAMP_FALLOFF[r] as float) * (0.7 if dx > 0 and dy > 0 else 1.0)
+	if lv != _levels:
+		_levels = lv
+		_paint_roads()
+
+func _paint_roads() -> void:
+	var path := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	path.fill(Color(0, 0, 0, 1))
+	# Spread each road level one tile to cover the ragged edge. A road tile
+	# always keeps its own level, even beside a higher-level road.
+	for k in _levels.size():
+		var level := _levels[k]
+		if level == 0:
+			continue
+		var x := k % N
+		@warning_ignore("integer_division")
+		var y := k / N
+		var green := level / 3.0
+		path.set_pixel(x, y, Color(1, green, 0, 1))
+		for j in range(maxi(y - 1, 0), mini(y + 2, N)):
+			for i in range(maxi(x - 1, 0), mini(x + 2, N)):
+				if _levels[j * N + i] == 0 and path.get_pixel(i, j).g < green:
+					path.set_pixel(i, j, Color(0, green, 0, 1))
+	path.resize(N * 2, N * 2, Image.INTERPOLATE_NEAREST)
+	path.resize(N * PX, N * PX, Image.INTERPOLATE_CUBIC)
+	path_tex.update(path)
+
+func _paint_land() -> void:
+	var wear := _wear.duplicate()
 	# footpaths: the gap between a building and a road, and wherever people have been walking
 	for j in N:
 		for i in N:
 			var k := j * N + i
-			if lv[k] == 0 and _wear[k] < 0.4:
-				var near_road := (i > 0 and lv[k - 1] > 0) or (i < N - 1 and lv[k + 1] > 0) or (j > 0 and lv[k - N] > 0) or (j < N - 1 and lv[k + N] > 0)
-				var near_home := (i > 0 and _wear[k - 1] >= 0.7) or (i < N - 1 and _wear[k + 1] >= 0.7) or (j > 0 and _wear[k - N] >= 0.7) or (j < N - 1 and _wear[k + N] >= 0.7)
+			if _levels[k] == 0 and wear[k] < 0.4:
+				var near_road := (i > 0 and _levels[k - 1] > 0) or (i < N - 1 and _levels[k + 1] > 0) or (j > 0 and _levels[k - N] > 0) or (j < N - 1 and _levels[k + N] > 0)
+				var near_home := near_road and ((i > 0 and wear[k - 1] >= 0.7) or (i < N - 1 and wear[k + 1] >= 0.7) or (j > 0 and wear[k - N] >= 0.7) or (j < N - 1 and wear[k + N] >= 0.7))
 				var h := smoothstep(0.12, 0.7, _heat[k]) * 0.75
-				_wear[k] = maxf(_wear[k], maxf(h, 0.45 if near_road and near_home else 0.0))
+				wear[k] = maxf(wear[k], maxf(h, 0.45 if near_home else 0.0))
 	var land := Image.create(N, N, false, Image.FORMAT_RGBA8)
 	for j in N:
 		for i in N:
 			var k := j * N + i
-			land.set_pixel(i, j, Color(_wear[k], minf(_lamp[k], 1.0), _canopy[k] / HEIGHT_RANGE, roof[k] / HEIGHT_RANGE))
-			# the level spreads one tile out, so that it is steady right across the ragged edge
-			var l := lv[k]
-			if l == 0:
-				for q: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
-					if i + q.x >= 0 and j + q.y >= 0 and i + q.x < N and j + q.y < N:
-						l = maxi(l, lv[(j + q.y) * N + i + q.x])
-			path.set_pixel(i, j, Color(1.0 if lv[k] > 0 else 0.0, l / 3.0, 0, 1))
-	# B-spline enlargement rounds the corners: tightly for roads, widely for wear and light
-	path.resize(N * 2, N * 2, Image.INTERPOLATE_NEAREST)
-	path.resize(N * PX, N * PX, Image.INTERPOLATE_CUBIC)
+			land.set_pixel(i, j, Color(wear[k], minf(_lamp[k], 1.0), _canopy[k] / HEIGHT_RANGE, _roof[k] / HEIGHT_RANGE))
+	# A small change in heat may have left every 8-bit pixel unchanged.
+	var pixels := land.get_data()
+	if pixels == _last_land:
+		return
+	_last_land = pixels
 	land.resize(N * PX, N * PX, Image.INTERPOLATE_CUBIC)
-	path_tex.update(path)
 	land_tex.update(land)
