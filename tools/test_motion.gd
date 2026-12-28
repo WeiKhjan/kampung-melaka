@@ -20,6 +20,8 @@ func _initialize() -> void:
 			var angle := _gait(kind, hz)
 			_check(absf(angle_difference(angle, reference)) < 0.001, "%s stride depends on refresh rate at %d Hz" % [kind, hz])
 	_props()
+	_outfits()
+	_porters()
 	print("Motion and asset checks finished with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -103,3 +105,82 @@ func _props() -> void:
 	for i in 600:
 		var pose := Terrain.moored_pose(i / 60.0, berth)
 		_check(pose.origin.distance_to(berth.origin) < 0.017 and pose.basis.is_conformal(), "Drifting or deformed boat")
+
+func _outfits() -> void:
+	var people := Agents.new()
+	people.g = Game.new()
+	var thumbs := Thumbs.new()
+	var keys := thumbs.all_keys()
+	for comm: String in D.COMM:
+		for sex: String in ["m", "f"]:
+			var kind: String = D.COMM_INFO[comm][sex]
+			var count := VillageDress.count(kind)
+			_check(count >= 5 and VillageDress.count(kind, 0) == 3 and VillageDress.count(kind, 2) == 3, "Unexpected age range for " + kind)
+			var seen := {}
+			for i in count:
+				var u := Agents.Unit.new()
+				u.kind = kind
+				u.comm = comm
+				u.fem = sex == "f"
+				people._serial += 1
+				u.variant = people._fresh_look(comm, u.fem)
+				people.folk.append(u)
+				_check(Walk.face_key(u) in keys, "Missing portrait " + Walk.face_key(u))
+				var mesh: Mesh = Chars._meshes(kind, u.variant).mesh
+				_check(not seen.has(mesh) and mesh.get_surface_count() == 1, "Repeated or split outfit for " + kind)
+				seen[mesh] = true
+				var n := Chars.make(kind, u.variant)
+				Chars.set_seed(n, 0)
+				Chars.set_seat(n, "floor")
+				Chars.pose_lod(n, "eat", 0.1, 0)
+				var rig: Anim.Rig = n.get_meta(&"rig")
+				if u.variant >= 3 and comm == "cina":
+					_check(rig.ids[0] == "rice_sticks" and rig.ids[1] == "rice_bowl" and rig.ids[7] == "", "Bowl and chopsticks missing")
+					_check(rig.nodes[1].position.y > 0.13, "Bowl below the tabletop")
+				else:
+					_check(rig.ids[7] == "leaf_rice", "Lost banana-leaf meal for " + kind)
+				Chars.set_seat(n, "")
+				Chars.pose_lod(n, "walk", 1.1, 0)
+				_check("rice_sticks" not in rig.ids and "rice_bowl" not in rig.ids, "Meal carried into next pose")
+				n.free()
+	people.remember({"folk": people.to_save()})
+	for u in people.folk:
+		var saved: Array = people.saved_folk[u.comm].pop_front()
+		_check(saved[0] == u.fem and saved[1] == u.variant, "Outfit changed in save for " + u.kind)
+	people.g.free()
+	people.free()
+	thumbs.free()
+
+func _porters() -> void:
+	var people := Agents.new()
+	var old := Agents.HEADLESS
+	Agents.HEADLESS = false
+	var wharf := Game.Bld.new()
+	wharf.id = "pelabuhan"
+	wharf.i = 8
+	wharf.j = 12
+	wharf.rot = PI * 0.5
+	people.ship_arrive("junk", wharf)
+	people._ship(9.1)
+	var pair := people._crew
+	_check(pair != null and pair.porters.size() == 2, "Missing harbour workers")
+	if pair:
+		var point := people._world(wharf, DockCrew.PIER.x, DockCrew.SEA)
+		var base := pair.transform * pair.pole.position
+		_check(absf(base.x - point.x) < 0.001, "Crew missed the rotated pier")
+		for frame in 330:
+			pair.advance(frame / 30.0, (frame / 37) % 3)
+			var lowest := (pair.crate.transform * pair.crate.mesh.get_aabb()).position.y
+			_check(pair.pole.position.y + lowest > DockCrew.PIER.y, "Crate hit the pier")
+			_check(pair.pole.position.x < DockCrew.PIER.x - 0.09, "Pole crossed through the crew")
+			for n in pair.porters:
+				var rig: Anim.Rig = n.get_meta(&"rig")
+				var right := cos(n.rotation.y) >= 0
+				var hand := rig.skel.get_bone_global_pose(Anim.B.HAND_R if right else Anim.B.HAND_L)
+				var palm := n.transform * (hand * Vector3(-Anim.GRIP.x if right else Anim.GRIP.x, Anim.GRIP.y, Anim.GRIP.z))
+				var grip := palm - pair.pole.position
+				_check(Vector2(grip.x, grip.y).length() < 0.005 and absf(grip.z) < 0.54, "Hand left the pole")
+	people.ship_leave()
+	_check(people._crew == null, "Crew still on the pier after departure")
+	Agents.HEADLESS = old
+	people.free()

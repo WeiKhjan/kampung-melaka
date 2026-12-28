@@ -177,9 +177,11 @@ func all_keys() -> Array:
 		out.append("hero_" + id)
 	for c: String in D.COMM_INFO:
 		for sex: String in ["m", "f"]:
-			for variant in 3:
+			var kind: String = D.COMM_INFO[c][sex]
+			for variant in VillageDress.count(kind):
 				for age in 3:
-					out.append("who:%s:%d:%d" % [D.COMM_INFO[c][sex], variant, age])
+					if variant < VillageDress.count(kind, age):
+						out.append("who:%s:%d:%d" % [kind, variant, age])
 	return out
 
 ## `-- --bake=thumbs` (needs a screen: run under xvfb): draws every picture once and writes them into game/baked/ as

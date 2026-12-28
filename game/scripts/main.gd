@@ -752,7 +752,7 @@ func _warm() -> void:
 	for e: Variant in (d.get("blds") if typeof(d.get("blds")) == TYPE_ARRAY else []):
 		if typeof(e) == TYPE_ARRAY and (e as Array).size() > 0 and typeof(e[0]) == TYPE_STRING and D.B.has(e[0]):
 			ids.append(e[0])
-	# the people, as the save remembers them: [community, woman, which of three looks, name, household, where they
+	# the people, as the save remembers them: [community, woman, outfit index, name, household, where they
 	# work, ...] (Agents.remember), in their own dress and in that of their work (Agents._kind)
 	for e: Variant in (d.get("folk") if typeof(d.get("folk")) == TYPE_ARRAY else []):
 		if typeof(e) != TYPE_ARRAY or (e as Array).size() < 3 or typeof(e[0]) != TYPE_STRING or not D.COMM_INFO.has(e[0]) or not _num(e[1]) or not _num(e[2]):
