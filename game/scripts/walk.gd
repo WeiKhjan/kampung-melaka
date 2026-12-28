@@ -64,6 +64,7 @@ const HELP_THANKS := 12.0    # seconds of work between the little signs that it 
 var _way := Vector2.ZERO
 var boat: Boating            # the sampan, and being out on the water in it
 var meet: Meet               # the panel of a talk, or of what there is to do at a building
+var view: WalkCam            # the nearer, lower view of a walk; view.closer(point) and view.back() are there for others
 var _deed := {}              # what is being done (Deeds) ...
 var _deed_b: Game.Bld        # ...and where
 var _deed_to: Array = []     # the place for it: [where, height, facing, seat]
@@ -119,6 +120,7 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	card.visible = false
 	meet = Meet.new(self)
 	boat = Boating.new(self)
+	view = WalkCam.new(self)
 	err_box = PanelContainer.new()
 	err_box.visible = false
 	err_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -131,6 +133,7 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 		_held = 3.5
 		_tour_progress = 0.0)
 	a.lead = _drive
+	a.seen = func(u: Agents.Unit, d: Vector2) -> Vector2: return Front.face(self, u, d)
 
 # ---------- whom ----------
 
@@ -253,6 +256,7 @@ func _process(dt_: float) -> void:
 	_duck(dt)
 	_chatter(dt)
 	boat.frame(dt)
+	view.frame(dt)
 	if OPEN_ROOF:
 		_open_up(dt)
 	if mode == "":
@@ -275,8 +279,9 @@ func _process(dt_: float) -> void:
 		else:
 			rig.target = rig.target.lerp(goal, 1.0 - exp(-dt * (3.0 if _glide else 5.0)))
 			if _glide:
-				rig.zoom = lerpf(rig.zoom, zoom_to, 1.0 - exp(-dt * 2.4))
-				if absf(rig.zoom - zoom_to) < 0.05:
+				var z := view.zoom() if mode == "walk" else zoom_to
+				rig.zoom = lerpf(rig.zoom, z, 1.0 - exp(-dt * 2.4))
+				if absf(rig.zoom - z) < 0.05:
 					_glide = false
 	_draw_card()
 	_place()
@@ -606,7 +611,7 @@ static func face_key(u: Agents.Unit) -> String:
 ## Only those buildings wear the windowed material, and they put it on before the window reaches them.
 func _duck(dt: float) -> void:
 	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0
-	var reach := clampf(rig.zoom * 0.34, 0.9, 1.8)
+	var reach := clampf(rig.zoom * 0.34, 0.9, 1.8) * lerpf(1.0, rig.tight * 0.85, rig.walk)   # (walking, the picture is nearer: a smaller window does)
 	_see_r = lerpf(_see_r, reach if on else 0.0, 1.0 - exp(-dt * 8.0))
 	if not on and _see_r < 0.03:
 		_see_r = 0.0
@@ -1070,6 +1075,8 @@ func _begin_deed(b: Game.Bld, d: Dictionary, errand: bool) -> void:
 	_deed_b = b
 	_errand_here = errand
 	_deed_to = _deed_place(u, b, d)
+	if _deed_to.is_empty():   # at its front, where it can be seen
+		_deed_to = Front.place(self, b, u, d)
 	_seat = []
 	act = "deed"
 	act_t = 0.0
@@ -1733,9 +1740,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if d > 1.0 and _pinch > 1.0:
 				rig._zoom_by(_pinch / d)
 				_glide = false
+				view.pinched()
 			_pinch = d
 	elif rig.gesture(ev, false):   # wheel or pinch: the zoom is the player's again
 		_glide = false
+		view.pinched()
 	elif ev is InputEventMouseButton:
 		if ev.button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
 			if ev.pressed and ev.position.x < w * ZONE:

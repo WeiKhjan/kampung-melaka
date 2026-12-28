@@ -388,7 +388,7 @@ func land() -> void:
 	vel = 0.0
 	spin = 0.0
 	sail = false
-	_view(Walk.CLOSE)
+	_view(w.view.zoom())   # back to how near the player likes to walk
 
 func toggle_sail() -> void:
 	sail = not sail

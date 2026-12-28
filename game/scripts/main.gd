@@ -379,6 +379,14 @@ func _ready() -> void:
 			await Review.check_yards(self)
 			get_tree().quit()
 			return
+		if arg("check") == "view":
+			await Review.check_view(self)
+			get_tree().quit()
+			return
+		if arg("check") == "front":
+			await Review.check_front(self)
+			get_tree().quit()
+			return
 		if arg("check") == "help":
 			await Review.check_help(self)
 			get_tree().quit()
