@@ -7819,7 +7819,7 @@ static func check_panels(m: Node) -> void:
 		if not kinds.has(b.id) or (b.slots > 0 and b.workers > kinds[b.id].workers):
 			kinds[b.id] = b
 	# ---- every way in ----
-	var ways: Array = [["settings", ui.open_settings], ["log", ui.open_log], ["cloud", ui.open_cloud],
+	var ways: Array = [["settings", ui.open_settings], ["log", ui.open_log], ["licences", func() -> void: About.open(ui)], ["the engine's parts", func() -> void: About.open(ui, "parts")], ["cloud", ui.open_cloud],
 		["cloud with a code", func() -> void:
 			m.cloud.code = "KMPG7H2QXR4T"
 			ui.open_cloud()

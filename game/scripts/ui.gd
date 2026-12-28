@@ -131,6 +131,7 @@ var _vp := Vector2.ZERO
 var _wide := true
 var _top_bottom := 60.0
 var _inset_b := 0.0
+var _side := Vector2.ZERO       # what a camera hole takes at the left and at the right when the phone is held sideways
 var _tick := 0.0
 var _reveal_n := 0
 var _paint := 0                        # painting a road: 0 no, 1 pressed on the lit tile, 2 dragging
@@ -996,6 +997,19 @@ func _insets(s: Vector2) -> Vector2:
 			ib = maxf(0.0, (win.y - safe.end.y) * k)
 	return Vector2(it, ib)
 
+## The same at the left and at the right: a phone held sideways has its camera hole (and as much again) there.
+var notch_side := Vector2.ZERO   # checks: as if there were one
+func _sides(s: Vector2) -> Vector2:
+	if notch_side != Vector2.ZERO:
+		return notch_side
+	if OS.has_feature("mobile"):
+		var safe := DisplayServer.get_display_safe_area()
+		var win := DisplayServer.window_get_size()
+		if win.x > win.y and safe.size.x > 0:
+			var k := s.x / float(win.x)
+			return Vector2(maxf(0.0, safe.position.x * k), maxf(0.0, (win.x - safe.end.x) * k))
+	return Vector2.ZERO
+
 func _layout() -> void:
 	var s := root.get_viewport_rect().size
 	if _vp != Vector2.ZERO and (s.x > s.y) != _wide:
@@ -1004,20 +1018,23 @@ func _layout() -> void:
 	_vp = s
 	var ins := _insets(s)
 	_inset_b = ins.y
+	_side = _sides(s)
 	var m := 8.0
+	var left := m + _side.x
+	var right := s.x - m - _side.y
 	top.reset_size()
-	top.position = Vector2(m, m + ins.x)
+	top.position = Vector2(left, m + ins.x)
 	btn_box.reset_size()
-	btn_box.position = Vector2(s.x - m - btn_box.size.x, m + ins.x + maxf(0.0, (top.size.y - btn_box.size.y) * 0.5))
+	btn_box.position = Vector2(right - btn_box.size.x, m + ins.x + maxf(0.0, (top.size.y - btn_box.size.y) * 0.5))
 	var ty := top.position.y + top.size.y
 	if pill2 != null:
 		pill2.reset_size()
-		pill2.position = Vector2(m, ty + 4.0)
+		pill2.position = Vector2(left, ty + 4.0)
 		ty = pill2.position.y + pill2.size.y
 	_top_bottom = ty
 	quest_box.reset_size()
 	quest_box.size.x = quest_box.custom_minimum_size.x
-	quest_box.position = Vector2(m, ty + 6.0)
+	quest_box.position = Vector2(left, ty + 6.0)
 	if fui != null: fui.layout()  # fest
 	_order_chip()
 	_me_chip()
@@ -1031,7 +1048,7 @@ func _layout() -> void:
 		place_bar.position = Vector2((s.x - place_bar.size.x) * 0.5, s.y - place_bar.size.y - m - ins.y)
 	_place_pop()
 	watch_box.reset_size()
-	watch_box.position = Vector2(s.x - m - watch_box.size.x, m + ins.x)
+	watch_box.position = Vector2(right - watch_box.size.x, m + ins.x)
 	tour_cap.size = Vector2(s.x, 30)
 	tour_cap.position = Vector2(0, s.y - 52.0 - ins.y)
 	if title:
@@ -1044,7 +1061,7 @@ func _layout() -> void:
 ## A building's panel, the village and the menus sit at the side in landscape and at the bottom in portrait;
 ## the build menu is a strip along the bottom.
 func _sheet_w() -> float:
-	var full := _vp.x - 16.0
+	var full := _vp.x - 16.0 - 2.0 * maxf(_side.x, _side.y)
 	if sheet_kind == "contract":
 		return full
 	if sheet_kind == "build":
@@ -1064,7 +1081,7 @@ func _place_sheet() -> void:
 	sheet.size.x = w
 	w = sheet.size.x   # (a wide row can make it a little wider: then it grows inwards, not over the edge)
 	var side := _wide and sheet_kind != "build" and sheet_kind != "contract"
-	var x := _vp.x - w - 8.0 if side else (_vp.x - w) * 0.5
+	var x := _vp.x - w - 8.0 - _side.y if side else (_vp.x - w) * 0.5
 	sheet.position = Vector2(x, maxf(_top_bottom + 6.0, _vp.y - sheet.size.y - 8.0 - _inset_b))
 
 var _slid := false            # the finger that is down has moved a list: letting go is not a tap
@@ -1242,6 +1259,7 @@ func _back_up(kind: String, b: Game.Bld, had_title: bool, was_pick: bool, was_ca
 		"kampungs": open_kampungs()
 		"cloud": open_cloud(typed)
 		"log": open_log()
+		"licences": About.open(self, About.page)
 		"board_entry": open_board_entry(_entry[0], _entry[1])
 		"feast": fui.open_feast()
 		"year": fui.open_year()
@@ -2587,7 +2605,7 @@ func _me_chip() -> void:
 			h.add_child(icon(Walk.face_key(u), 34))
 		h.add_child(icon("walk" if g.bonds.errand.is_empty() else "quest", 26, true))
 	me_box.reset_size()
-	me_box.position = Vector2(_vp.x - 8.0 - me_box.size.x, _top_bottom + 6.0 + (order_box.size.y + 6.0 if order_box.visible else 0.0))
+	me_box.position = Vector2(_vp.x - 8.0 - _side.y - me_box.size.x, _top_bottom + 6.0 + (order_box.size.y + 6.0 if order_box.visible else 0.0))
 
 func playing_now() -> bool:
 	return main.playing and title == null
@@ -2611,7 +2629,7 @@ func _order_chip() -> void:
 		h.add_child(icon("order", 28, true))
 		h.add_child(lbl(str(n), 19, CREAM))
 	order_box.reset_size()
-	order_box.position = Vector2(_vp.x - 8.0 - order_box.size.x, _top_bottom + 6.0)
+	order_box.position = Vector2(_vp.x - 8.0 - _side.y - order_box.size.x, _top_bottom + 6.0)
 
 ## Who asks, for what (have / wanted), and what they pay.
 func open_orders() -> void:
@@ -3017,8 +3035,10 @@ func open_board() -> void:
 			list.add_child(lbl(L.t("board_empty"), F_S, TEAK, true))
 		for k in board_top.size():
 			var e: Dictionary = board_top[k]
+			if c.hidden.has(int(e.get("id", 0))):   # (put away by this player: open_board_entry)
+				continue
 			var own: bool = int(e.get("id", 0)) == c.board_id
-			var b := btn("%d.  %s" % [k + 1, str(e.get("name", ""))], func() -> void: open_board_entry(e, k + 1), 2 if own else 1, 18)
+			var b := btn("%d.  %s" % [k + 1, Story.board_name(e)], func() -> void: open_board_entry(e, k + 1), 2 if own else 1, 18)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.clip_text = true
 			b.custom_minimum_size = Vector2(0, TOUCH)
@@ -3052,7 +3072,7 @@ var _entry: Array = []   # the one being looked at: it is there again after the 
 func open_board_entry(e: Dictionary, place: int) -> void:
 	_entry = [e, place]
 	var c: Cloud = main.cloud
-	_open("board_entry", "%d.  %s" % [place, str(e.get("name", ""))], "star")
+	_open("board_entry", "%d.  %s" % [place, Story.board_name(e)], "star")
 	var pic := TextureRect.new()
 	pic.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -3065,9 +3085,23 @@ func open_board_entry(e: Dictionary, place: int) -> void:
 	var back := ibtn("back", open_board, 1, L.t("board_back"))
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sheet_body.add_child(back)
+	var id := int(e.get("id", 0))
+	if id != c.board_id:   # somebody else's: the app stores ask for a way to report what others have put up, and to be rid of it
+		var acts := hbox(GAP)
+		sheet_body.add_child(acts)
+		for a: Array in [["eye_off", "board_hide", func() -> void:
+					c.hide_entry(id)
+					toast(L.t("board_hidden"), 0)
+					open_board()],
+				["warn", "board_report", func() -> void:
+					DisplayServer.clipboard_set("Kampung Malaysia #%d" % id)   # (which one it is about)
+					toast(L.t("board_reported", [id]), 0)
+					OS.shell_open(Cloud.CONTACT)]]:
+			var ab := ibtn(a[0], a[2], 1, L.t(a[1]), 22)
+			ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			acts.add_child(ab)
 	if not e.get("shot", false):
 		return
-	var id := int(e.get("id", 0))
 	c.board_shot(id)
 	while true:
 		var r: Array = await c.board_pic
@@ -3457,6 +3491,7 @@ func open_settings() -> void:
 			open_kampungs()))
 	else:
 		grid.add_child(_tile("home", L.t("cab_leave"), L.t("cab_leave_text"), 1, func() -> void: main.go_home()))
+	Desk.tiles(self, grid)
 	news.settings(sheet_body)
 	var cr := lbl("Kampung Malaysia v%s · Godot Engine · LXGW WenKai (OFL)" % Updater.version(), 13, TEAK, true)
 	cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3467,6 +3502,12 @@ func open_settings() -> void:
 	pv.custom_minimum_size = Vector2(0, TOUCH)
 	tappable(pv, func() -> void: OS.shell_open(Cloud.HOST + "/privacy/#" + ["zh", "en", "ms"][L.lang]), true)
 	sheet_body.add_child(pv)
+	var lic := lbl(About.t("title"), 15, TEAK, true)   # (their text has to go with every copy of the game)
+	lic.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lic.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lic.custom_minimum_size = Vector2(0, TOUCH)
+	tappable(lic, func() -> void: About.open(self), true)
+	sheet_body.add_child(lic)
 	# one small line about the device, so that a screenshot of this sheet says what the game is running on
 	var dev := lbl("%s · %s%s" % [RenderingServer.get_video_adapter_name(), L.t("low") if Prefs.low else L.t("high"),
 		(" · pics %d%s" % [thumbs.baked_count(), (" -%d" % thumbs.failed) if thumbs.failed > 0 else ""]) if thumbs != null else ""], 11, Color(TEAK, 0.7), true)
@@ -4178,7 +4219,7 @@ func _draw_sites() -> void:
 	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
-		pad.add_theme_constant_override("margin_" + side, 16)
+		pad.add_theme_constant_override("margin_" + side, 16 + int({"left": _side.x, "right": _side.y}.get(side, 0.0)))
 	var above := int(top.position.y) + 8   # below a notch
 	pad.add_theme_constant_override("margin_top", above)
 	var below := 16 + int(_insets(vs).y)   # above the phone's own bar
@@ -4396,7 +4437,7 @@ func _place_card() -> void:
 	var sz := c.size
 	var org := (c.get_parent() as Control).global_position
 	var vs := root.get_viewport_rect().size
-	var room := Rect2(8.0, _site_map.global_position.y, vs.x - 16.0, _site_map.size.y)   # between the title and the buttons
+	var room := Rect2(8.0 + _side.x, _site_map.global_position.y, vs.x - 16.0 - _side.x - _side.y, _site_map.size.y)   # between the title and the buttons
 	var me := _site_map.pin_rect(_shown)
 	var gap := 10.0
 	var lap := 8.0   # however far it slides, this much of it stays level with the pin

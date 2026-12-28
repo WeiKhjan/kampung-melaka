@@ -111,7 +111,7 @@ jobs:
       # (update: the game's own updater against a small server inside the check: newer, same, older, no internet, damaged
       # downloads, and the program really replaced and started again, with a stand-in.)
       # One check a line in the list; each has to end with its own "NAME all well". Four at a time, one for each core.
-      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the flag at the Palace and the Great Hall, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, land cleared by hand, updates, the loading screen, the waves on the beach, the messages one by one, the land turning with the year, and feasts that the player builds, moves and closes the game in the middle of
+      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the flag at the Palace and the Great Hall, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, land cleared by hand, updates, the loading screen, the waves on the beach, the messages one by one, the land turning with the year, what the app shops ask for, and feasts that the player builds, moves and closes the game in the middle of
         run: |
           CHECKS="
             deeds
@@ -137,6 +137,7 @@ jobs:
             year
             feast
             hazard
+            shops
           "
           # (fell: at a steady pace, sixty pictures to the second of the game's time, however busy the machine is. In one long
           # frame two woodcutters at one trunk take their loads together, and the check then watches the wrong one of them.)

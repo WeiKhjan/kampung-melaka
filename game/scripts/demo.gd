@@ -351,6 +351,7 @@ static func open(m: Node, what: String) -> void:
 			"heroes": ui.open_heroes()
 			"trade": ui.open_trade()
 			"settings": ui.open_settings()
+			"licences": About.open(ui)
 			"cloud": ui.open_cloud()   # (with --cloud=<server>)
 			"cloud_code":   # as it looks once the server has handed out a code
 				m.cloud.code = "KMPG7H2QXR4T"

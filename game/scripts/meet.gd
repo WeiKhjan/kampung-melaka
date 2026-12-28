@@ -118,7 +118,7 @@ func _lay() -> void:
 	var s := w.root.get_viewport_rect().size
 	box.visible = not ui.hidden and not w.shy
 	box.reset_size()
-	var x := s.x - box.size.x - 10.0 if s.x > s.y * 1.2 else (s.x - box.size.x) * 0.5
+	var x := s.x - box.size.x - 10.0 - ui._side.y if s.x > s.y * 1.2 else (s.x - box.size.x) * 0.5
 	box.position = Vector2(x, s.y - box.size.y - 10.0 - ui._inset_b)
 
 func _wide() -> float:
