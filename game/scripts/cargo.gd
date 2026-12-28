@@ -1,0 +1,662 @@
+class_name Cargo
+extends RefCounted
+## Goods on the way: what each good looks like in somebody's arms, on the head, on a carrying pole or on the shoulder,
+## small, middling and big, and how people take it up, walk under it and put it down. Agents says who carries what
+## (a "pack": look/way/size, kept on the Unit from the taking up to the setting down); the meshes are made here, once
+## each, the first time somebody carries that good that way, and shared by everybody after.
+##
+##   look   a good of D.RES, or what a trade brings home of it: padi_sheaf (from the field), kayu_split (firewood out of
+##          the stores), venison and fowl (the hunters' kill), ayam (hens and eggs from the pen)
+##   way    arms | head | pole | shoulder          size   0 small, 1 a usual load, 2 a big one
+##
+## Look at them:  --carry=chart (every good, every way)   --carry=home (hunter, fisherman, farmer)   --check=carry
+
+const WAYS := ["arms", "head", "pole", "shoulder"]
+const SLOT := ["both", "head", "shoulder", "shoulder"]
+const BEAR := ["carry", "carry_head", "carry_pole", "carry_log"]
+const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air"]
+const LOOKS := {"padi_sheaf": "padi", "kayu_split": "kayu", "venison": "daging", "fowl": "daging", "ayam": "daging"}
+## A usual load of each good (one batch of a first-level producer): under three quarters of it is small, from one and a half big.
+const USUAL := {"padi": 20.0, "ikan": 14.0, "daging": 11.0, "kayu": 10.0, "rempah": 10.0, "timah": 7.0, "emas": 32.0, "cili": 4.0,
+	"makanan": 8.0, "tuak": 5.0, "keris": 1.0, "ubat": 4.0, "air": 12.0}
+
+const CANE := Color(0.82, 0.66, 0.4)
+const WOOD := Color(0.5, 0.33, 0.19)
+const BARK := Color(0.4, 0.27, 0.17)
+const LEAFC := Color(0.3, 0.56, 0.22)
+const SILVER := Color(0.8, 0.86, 0.93)
+const GRAIN := Color(0.97, 0.8, 0.3)
+const SACK := Color(0.84, 0.74, 0.54)
+const CLAY := Color(0.76, 0.44, 0.28)
+const MEAT := Color(0.78, 0.2, 0.18)
+const RED := Color(0.88, 0.13, 0.1)
+
+static var _packs := {}      # pack -> [item id, slot, way index, size]
+static var _meshes := {}
+static var _anims := false
+
+# ---------- what Agents asks ----------
+
+## What a load of `r` taken at a building of the sort `src` looks like.
+static func look(r: String, src := "") -> String:
+	match r:
+		"padi":
+			return "padi_sheaf" if src == "sawah" else "padi"
+		"kayu":
+			return "kayu_split" if D.is_store(src) else "kayu"
+		"daging":
+			return "ayam" if src == "kandang" else "daging"
+	return r if USUAL.has(r) else "padi"
+
+static func good(lk: String) -> String:
+	return LOOKS.get(lk, lk)
+
+static func size_of(lk: String, n: float) -> int:
+	var t: float = USUAL[good(lk)]
+	return 0 if n < t * 0.75 else (1 if n < t * 1.5 else 2)
+
+## How somebody bears it, as one is used to: timber on the shoulder, the fisherman's catch on his rod and the hunter's kill on his spear, water
+## on the head, market goods on the head (women) or a pole (men), heavy and precious things in both arms.
+static func way(lk: String, fem: bool, serial: int, own := false) -> int:
+	match lk:
+		"kayu":
+			return 3
+		"venison", "fowl":   # the kill hung on the spear, across the shoulder
+			return 2
+		"air":
+			return 1
+		"ikan":
+			if own:   # home from the jetty: the catch strung on the rod, or in a basket on her head
+				return 1 if fem else 2
+			return 0 if serial % 3 == 0 or not fem else 1
+		"padi", "padi_sheaf", "rempah", "cili", "kayu_split", "ayam":
+			if serial % 3 == 0:
+				return 0
+			return 1 if fem else 2
+		"makanan":
+			return 1 if fem and serial % 3 != 0 else 0
+	return 0
+
+static func pack(lk: String, w: int, size: int) -> String:
+	return "%s/%s/%d" % [lk, WAYS[w], size]
+
+## The pack for `n` of good `r` taken at `src` by this person.
+static func take(r: String, src: String, n: float, fem: bool, serial: int, own := false) -> String:
+	var lk := look(r, src)
+	return pack(lk, way(lk, fem, serial, own), size_of(lk, n))
+
+static func _info(pk: String) -> Array:
+	if not _packs.has(pk):
+		var parts := pk.split("/")
+		var w := maxi(0, WAYS.find(parts[1]))
+		var id := "cg:" + pk
+		Anim.register_item(id, mesh.bind(parts[0], w, int(parts[2])), SLOT[w])
+		_packs[pk] = [id, SLOT[w], w, int(parts[2])]
+	return _packs[pk]
+
+## The name the animation system knows this pack by, and the slot it goes in.
+static func item(pk: String) -> String:
+	return _info(pk)[0]
+
+static func slot(pk: String) -> String:
+	return _info(pk)[1]
+
+static func way_of(pk: String) -> int:
+	return _info(pk)[2]
+
+static func bear(pk: String) -> String:
+	return BEAR[way_of(pk)]
+
+## The animation for somebody with this pack, given what they would do without (lift_up, set_down, a walk, standing).
+static func anim(a: String, pk: String) -> String:
+	if not _anims:
+		_install()
+	var e := _info(pk)
+	var w: int = e[2]
+	match a:
+		"lift_up":
+			return UP[w]
+		"set_down":
+			return DOWN[w]
+		"carry", "carry_head", "carry_pole", "carry_log", "walk", "stroll", "rain_walk":
+			return BIG[w] if e[3] == 2 else BEAR[w]
+		"idle":
+			return STAND[w]
+	return a
+
+const UP := ["cargo_up_arms", "cargo_up_head", "cargo_up_pole", "cargo_up_shoulder"]
+const DOWN := ["cargo_down_arms", "cargo_down_head", "cargo_down_pole", "cargo_down_shoulder"]
+const BIG := ["cargo_big_arms", "cargo_big_head", "cargo_big_pole", "cargo_big_shoulder"]
+const STAND := ["cargo_stand_arms", "cargo_stand_head", "cargo_stand_pole", "cargo_stand_shoulder"]
+
+# ---------- how it is taken up, borne and put down ----------
+
+const J := Anim.J
+const UP_LEN := 0.45
+const DOWN_LEN := 0.4
+
+static func _install() -> void:
+	_anims = true
+	Anim.ready()
+	var ups := [_up_arms, _up_head, _up_pole, _up_shoulder]
+	var downs := [_down_arms, _down_head, _down_pole, _down_shoulder]
+	var bigs := [_big_arms, _big_head, _big_pole, _big_shoulder]
+	var stands := [_stand_arms, _stand_head, _stand_pole, _stand_shoulder]
+	for w in 4:
+		Anim.register(UP[w], {"fn": ups[w], "len": UP_LEN, "loop": false, "face": "focus", "blend": 0.12})
+		Anim.register(DOWN[w], {"fn": downs[w], "len": DOWN_LEN, "loop": false, "face": "focus", "blend": 0.12})
+		var sp: Dictionary = (Anim.ANIMS[BEAR[w]] as Dictionary).duplicate()
+		sp["fn"] = bigs[w]
+		sp["items"] = {}
+		sp["face"] = "focus"
+		Anim.register(BIG[w], sp)
+		Anim.register(STAND[w], {"fn": stands[w], "len": 4.0, "face": "calm"})
+
+## Knees bent and the back down by e (1: the load stands on the ground).
+static func _crouch(p: PackedVector3Array, r: Anim.Rig, e: float, back: float) -> void:
+	var s := 0.8 if r.skirt else 1.0
+	p[J.FOOT_L] = Vector3(0.016, 0, 0.022 * s)
+	p[J.FOOT_R] = Vector3(-0.016, 0, -0.018 * s)
+	p[J.LEG_L] = Vector3(0, 0.25, 0.25 * e)
+	p[J.LEG_R] = Vector3(0, 0.25, 0.25 * e)
+	p[J.HIPS] = Vector3(0, -0.06 * e, -0.03 * e * back)
+	p[J.HIPR] = Vector3(0.38 * e * back, 0, 0)
+	p[J.CHEST] = Vector3(0.52 * e * back, 0, 0)
+	p[J.HEAD] = Vector3(-0.34 * e * back, 0, 0)
+
+static func _arms(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
+	_crouch(p, r, e, 1.0)
+	Anim.hand(p, Anim.BOTH, Vector3(0.1, 0.2, 0.115).lerp(Vector3(0.095, 0.06, 0.21), e), Anim.ROOT, 0.5)
+	p[J.LOAD_P] = Vector3(0, 0.032 * (1.0 - e), 0.048 * (1.0 - e))
+
+static func _up_arms(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_arms(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph))
+
+static func _down_arms(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_arms(p, r, smoothstep(0.0, 0.8, r.ph))
+
+## On the head: down on the heels with a straight back, the load brought up before the face and set on the crown.
+static func _head(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
+	_crouch(p, r, e, 0.35)
+	var mid := Anim.bump(e, 0.0, 1.0)
+	var lp := Vector3(0, -0.4 * e + 0.02 * mid, 0.2 * smoothstep(0.0, 0.45, e))
+	p[J.LOAD_P] = lp
+	Anim.hand(p, Anim.BOTH, Vector3(0.12, 0.52, 0.03) + lp, Anim.HEAD, 0.45)
+
+static func _up_head(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_head(p, r, 1.0 - smoothstep(0.05, 0.95, r.ph))
+
+static func _down_head(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_head(p, r, smoothstep(0.0, 0.85, r.ph))
+
+## The pole: knees bent until the two loads stand, the shoulder under the pole, and up.
+static func _pole(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
+	_crouch(p, r, e * 1.25, 0.12)
+	p[J.LOAD_P] = Vector3(0, -0.012 * e, 0)
+	p[J.LOAD_R] = Vector3(-0.05, 0.06, 0)
+	Anim.hand(p, Anim.R, Vector3(-0.118, 0.325 - 0.012 * e, 0.11), Anim.CHEST, 0.2)
+	Anim.reach(p, Anim.L, Vector3(0.05, 0.3, 0.12), e, Anim.CHEST, 0.3)
+
+static func _up_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_pole(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph))
+
+static func _down_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_pole(p, r, smoothstep(0.0, 0.8, r.ph))
+
+## On the shoulder: one end is lifted first, the shoulder goes under, the other end follows.
+static func _shoulder(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
+	_crouch(p, r, e, 0.55)
+	var lp := Vector3(0.0, -0.2 * e, 0.07 * e)
+	p[J.LOAD_P] = lp
+	p[J.LOAD_R] = Vector3(-0.1 - 0.5 * Anim.bump(e, 0.0, 1.0), 0.05, 0)
+	Anim.hand(p, Anim.R, Vector3(-0.115, 0.335, 0.125) + lp, Anim.CHEST, 0.2)
+	Anim.reach(p, Anim.L, Vector3(-0.02, 0.33, 0.13) + lp, e, Anim.CHEST, 0.3)
+	p[J.CHEST].z += 0.07 * (1.0 - e)
+
+static func _up_shoulder(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_shoulder(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph))
+
+static func _down_shoulder(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_shoulder(p, r, smoothstep(0.0, 0.8, r.ph))
+
+## A big load: the same walk, the back against the weight.
+static func _big_arms(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
+	AnimsCore._carry(p, r, t, k)
+	p[J.CHEST].x -= 0.09
+	p[J.HIPS].y -= 0.008
+	p[J.HEAD].x += 0.06
+
+static func _big_head(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
+	AnimsCore._carry_head(p, r, t, k)
+	p[J.HIPS].y -= 0.008
+	# both hands to it
+	var side := Anim.L if r.seed % 2 == 0 else Anim.R
+	Anim.hand(p, side, Vector3(0.163 if side == Anim.L else -0.163, 0.5, 0.035), Anim.HEAD, 0.35)
+	Anim.palm(p, side, Vector3(-0.3, 0, 0))
+
+static func _big_pole(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
+	AnimsCore._carry_pole(p, r, t, k)
+	var a := r.ph * TAU
+	p[J.LOAD_P] = Vector3(0, -cos(a * 2.0 - 1.9) * 0.014 - 0.004, 0)
+	p[J.LOAD_R] = Vector3(sin(a * 2.0 - 1.0) * 0.07 - 0.05, 0.06, 0)
+	p[J.CHEST].x += 0.08
+	p[J.HIPS].y -= 0.008
+	Anim.hand(p, Anim.R, Vector3(-0.118, 0.325 + p[J.LOAD_P].y, 0.11), Anim.CHEST, 0.2)
+
+static func _big_shoulder(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
+	AnimsLife._carry_log(p, r, t, k)
+	p[J.CHEST].x += 0.08
+	p[J.CHEST].z += 0.04
+	p[J.HIPS].y -= 0.008
+
+static func _still(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
+	var s := 0.8 if r.skirt else 1.0
+	p[J.FOOT_L] = Vector3(0.012, 0, 0.01 * s)
+	p[J.FOOT_R] = Vector3(-0.012, 0, -0.008 * s)
+	p[J.HIPS] = Vector3(sin(t * 0.8) * 0.003, 0, 0)
+	p[J.HEAD] = Vector3(0.02, sin(t * 0.5) * 0.25, 0)
+
+static func _stand_arms(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	_still(p, r, t)
+	Anim.hand(p, Anim.BOTH, Vector3(0.1, 0.2 + sin(t * 1.6) * 0.003, 0.115), Anim.CHEST, 0.5)
+	p[J.LOAD_P] = Vector3(0, 0.032, 0.048)
+
+static func _stand_head(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	_still(p, r, t)
+	p[J.HEAD] = Vector3.ZERO
+	Anim.hand(p, Anim.R, Vector3(-0.163, 0.5, 0.035), Anim.HEAD, 0.35)
+	Anim.palm(p, Anim.R, Vector3(-0.3, 0, 0))
+	Anim.arm(p, Anim.L, 0.05, 0.2, 0.1, 0.3)
+
+static func _stand_pole(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	_still(p, r, t)
+	p[J.LOAD_P] = Vector3(0, sin(t * 2.0) * 0.003, 0)
+	p[J.LOAD_R] = Vector3(-0.05, 0.06, 0)
+	Anim.hand(p, Anim.R, Vector3(-0.118, 0.325, 0.11), Anim.CHEST, 0.2)
+	Anim.arm(p, Anim.L, 0.05, 0.2, 0.1, 0.3)
+
+static func _stand_shoulder(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	_still(p, r, t)
+	p[J.LOAD_R] = Vector3(-0.1, 0.05, 0)
+	Anim.hand(p, Anim.R, Vector3(-0.115, 0.335, 0.125), Anim.CHEST, 0.2)
+	Anim.arm(p, Anim.L, 0.05, 0.2, 0.1, 0.3)
+	p[J.CHEST].z += 0.07
+	p[J.HEAD] += Vector3(0.03, 0.06, -0.14)
+
+# ---------- the meshes ----------
+
+## The mesh of a look borne one way, in the frame of its slot (see Anim: both between the hands, head on the crown,
+## shoulder on the right shoulder with z forward).
+static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
+	var key := "%s/%d/%d" % [lk, w, size]
+	if _meshes.has(key):
+		return _meshes[key]
+	var b := MB.new()
+	var lean := Props.lean
+	Props.lean = 2   # (small things in the hand: round enough with the sides they are given)
+	match w:
+		0:
+			_core(b, Transform3D(Basis(), Vector3(0, -0.045, 0.014)), lk, size)
+		1:   # on a ring of cloth
+			b.torus(0.045, 0.014, 0, 0.004, 0, _ring_col(lk), MB.CLOTH, 9, 4)
+			_core(b, Transform3D(Basis(), Vector3(0, 0.016, 0)), lk, size)
+		2:
+			if lk == "venison" or lk == "fowl":   # the kill on the hunter's own spear
+				b.tube(PackedVector3Array([Vector3(0, -0.012, -0.32), Vector3(0, 0.0, 0.0), Vector3(0, -0.012, 0.32)]), 0.0095, WOOD, MB.COL, 5)
+				b.cyl(0.0, 0.015, 0.075, 0, -0.012, 0.32, Color(0.74, 0.76, 0.8), MB.GOLD, 4, Vector3(PI * 0.5, 0, 0))
+				b.torus(0.011, 0.005, 0, -0.012, 0.31, Color(0.8, 0.2, 0.16), MB.COL, 5, 3, Vector3(PI * 0.5, 0, 0))
+			elif lk == "ikan":   # the catch on the fisherman's rod, the cast net folded over it
+				b.tube(PackedVector3Array([Vector3(0, -0.02, -0.31), Vector3(0, 0.0, -0.14), Vector3(0, 0.0, 0.14), Vector3(0, -0.016, 0.3), Vector3(0, 0.0, 0.44)]), 0.009, Color(0.78, 0.66, 0.32), MB.COL, 5, 0.004)
+				b.sph(0.044, 0, -0.012, -0.14, Color(0.92, 0.9, 0.8), MB.WEAVE, Vector3(0.7, 1.0, 1.25), 7, 4)
+				for k in 5:
+					b.sph(0.01, 0.032 * sin(k * 2.0), -0.05, -0.19 + k * 0.025, Color(0.36, 0.34, 0.32), MB.COL, Vector3.ONE, 4, 3)
+			else:
+				b.tube(PackedVector3Array([Vector3(0, -0.028, -0.3), Vector3(0, 0.0, -0.14), Vector3(0, 0.0, 0.14), Vector3(0, -0.028, 0.3)]), 0.0105, CANE.darkened(0.1), MB.COL, 5)
+			for s: float in [-1.0, 1.0]:
+				var z := s * 0.285
+				if HANGS.has(lk):
+					_hang(b, Transform3D(Basis().scaled(Vector3.ONE * 0.86), Vector3(0, -0.03, z)), lk, size)
+				else:
+					for q in 3:
+						var a := TAU * q / 3.0 + 0.5
+						b.tube(PackedVector3Array([Vector3(0, -0.024, z), Vector3(cos(a) * 0.07, -0.2, z + sin(a) * 0.07)]), 0.003, WOOD, MB.COL, 3)
+					_core(b, Transform3D(Basis(Vector3.UP, 0.4 * s).scaled(Vector3.ONE * 0.74), Vector3(0, -0.245, z)), lk, size)
+		_:
+			_on_shoulder(b, lk, size)
+	b.reset()
+	Props.lean = lean
+	var m := b.build()
+	_meshes[key] = m
+	return m
+
+const HANGS := ["ikan", "venison", "fowl", "padi_sheaf"]
+
+static func _ring_col(lk: String) -> Color:
+	return [Color(0.78, 0.26, 0.2), Color(0.2, 0.45, 0.6), Color(0.86, 0.66, 0.2)][good(lk).length() % 3]
+
+static func _on_shoulder(b: MB, lk: String, size: int) -> void:
+	match lk:
+		"kayu":   # logs along z over the right shoulder
+			var l: Array = [[[0.0, 0.0, 0.3, 0.03]], [[0.0, 0.0, 0.36, 0.034], [0.034, 0.03, 0.3, 0.03]], [[0.0, 0.0, 0.38, 0.04], [0.04, 0.034, 0.34, 0.034], [-0.036, 0.04, 0.3, 0.028]]][size]
+			for q: Array in l:
+				var x: float = q[0]
+				var y := 0.012 + float(q[1])
+				var ln: float = q[2]
+				var rr: float = q[3]
+				b.tube(PackedVector3Array([Vector3(x, y, -ln), Vector3(x, y, ln - 0.06)]), rr, BARK, MB.COL, 7)
+				for s: float in [-1.0, 1.0]:
+					b.sph(rr * 0.88, x, y, -ln if s < 0.0 else ln - 0.06, Color(0.88, 0.7, 0.46), MB.COL, Vector3(1, 1, 0.12), 7, 4)
+		"kayu_split":   # a long faggot of split wood
+			var n := 3 + size * 2
+			for k in n:
+				var a := TAU * k / n
+				var rr := 0.026 + size * 0.006
+				b.tube(PackedVector3Array([Vector3(cos(a) * rr, 0.03 + sin(a) * rr, -0.27 - 0.02 * (k % 3)), Vector3(cos(a) * rr, 0.03 + sin(a) * rr, 0.2 + 0.015 * (k % 2))]), 0.016, Color(0.86, 0.68, 0.44).darkened(0.08 * (k % 3)), MB.COL, 4)
+			for z: float in [-0.16, 0.1]:
+				b.torus(0.045 + size * 0.006, 0.006, 0, 0.03, z, CANE, MB.COL, 8, 3, Vector3(PI * 0.5, 0, 0))
+		_:
+			# a stick over the shoulder (the fisherman's rod, the hunter's spear), the load hanging behind
+			var tip := 0.2
+			var col := WOOD
+			if lk == "ikan":
+				tip = 0.34
+				col = Color(0.74, 0.6, 0.3)
+			b.tube(PackedVector3Array([Vector3(0, 0.014, -0.36), Vector3(0, 0.014, tip)]), 0.009, col, MB.COL, 5, 0.006 if lk == "ikan" else -1.0)
+			if lk == "venison" or lk == "fowl":   # the spear's head
+				b.cyl(0.0, 0.014, 0.07, 0, 0.014, tip, Color(0.72, 0.74, 0.78), MB.GOLD, 4, Vector3(PI * 0.5, 0, 0))
+			if lk == "ikan":   # the line wound round the rod, and the cast net folded over it
+				b.sph(0.05, 0, 0.0, -0.13, Color(0.9, 0.88, 0.78), MB.WEAVE, Vector3(0.75, 0.9, 1.3), 7, 4)
+				for k in 4:
+					b.sph(0.011, 0.03 * sin(k * 2.0), -0.04, -0.17 + k * 0.03, Color(0.42, 0.4, 0.36), MB.COL, Vector3.ONE, 4, 3)
+			if HANGS.has(lk):
+				_hang(b, Transform3D(Basis(), Vector3(0, 0.0, -0.3)), lk, size)
+			else:
+				for q in 3:
+					var a := TAU * q / 3.0 + 0.5
+					b.tube(PackedVector3Array([Vector3(0, 0.01, -0.3), Vector3(cos(a) * 0.076, -0.165, -0.3 + sin(a) * 0.076)]), 0.003, WOOD, MB.COL, 3)
+				_core(b, Transform3D(Basis().scaled(Vector3.ONE * 0.8), Vector3(0, -0.215, -0.3)), lk, size)
+
+static func _at(b: MB, o: Transform3D, pos: Vector3, rot := Vector3.ZERO, sc := Vector3.ONE) -> void:
+	b.base = o * Transform3D(Basis.from_euler(rot).scaled_local(sc), pos)
+
+## One fish, nose toward +z of its frame, about 0.13 long.
+static func _fish(b: MB, o: Transform3D, pos: Vector3, rot: Vector3, k := 1.0, tint := 0) -> void:
+	_at(b, o, pos, rot, Vector3(k, k, k))
+	var c: Color = [SILVER, Color(0.9, 0.78, 0.62), Color(0.72, 0.84, 0.86)][tint % 3]
+	b.sph(0.03, 0, 0, 0, c, MB.GOLD, Vector3(0.5, 0.9, 2.1), 7, 5)
+	b.sph(0.026, 0, 0.012, -0.002, Color(0.3, 0.42, 0.56), MB.COL, Vector3(0.42, 0.5, 2.0), 6, 3)
+	_at(b, o, pos, rot, Vector3(k * 0.25, k, k))
+	b.cyl(0.036, 0.006, 0.05, 0, 0, -0.052, Color(0.42, 0.54, 0.66), MB.COL, 5, Vector3(-PI * 0.5, 0, 0))
+	b.sph(0.006, 0.05, 0.008, 0.04, Color(0.08, 0.08, 0.1), MB.COL, Vector3(1, 1, 1), 4, 3)
+	b.sph(0.006, -0.05, 0.008, 0.04, Color(0.08, 0.08, 0.1), MB.COL, Vector3(1, 1, 1), 4, 3)
+
+## A round basket standing on y = 0.
+static func _basket(b: MB, r0: float, r1: float, h: float, col: Color) -> void:
+	b.lathe(PackedVector2Array([Vector2(r0, 0.0), Vector2(r1 * 0.9, h * 0.45), Vector2(r1, h), Vector2(r1 - 0.01, h)]), 0, 0, 0, col, MB.WEAVE, 10)
+	b.torus(r1 - 0.003, 0.007, 0, h, 0, col.darkened(0.28), MB.COL, 10, 3)
+
+static func _tray(b: MB, r: float, col: Color, mat := MB.WEAVE) -> void:
+	b.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 0.85, 0.0), Vector2(r, 0.016), Vector2(r - 0.008, 0.02), Vector2(r * 0.8, 0.008), Vector2(0.0, 0.008)]), 0, 0, 0, col, mat, 11)
+
+static func _sack(b: MB, r: float, h: float, col: Color, fill: Color, fmat := MB.COL) -> void:
+	b.lathe(PackedVector2Array([Vector2(r * 0.7, 0.0), Vector2(r, h * 0.3), Vector2(r * 0.96, h * 0.7), Vector2(r * 0.8, h), Vector2(r * 0.88, h + 0.012), Vector2(r * 0.74, h + 0.004)]), 0, 0, 0, col, MB.CLOTH, 9)
+	b.sph(r * 0.8, 0, h - 0.004, 0, fill, fmat, Vector3(1, 0.42, 1), 8, 4)
+
+## The good itself, standing on y = 0 of the frame `o`, within a hand's breadth (0.1) of its middle.
+static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
+	b.base = o
+	match lk:
+		"padi":
+			if s == 0:   # a winnowing tray of grain
+				_tray(b, 0.1, CANE)
+				b.sph(0.078, 0, 0.012, 0, GRAIN, MB.THATCH, Vector3(1, 0.4, 1), 9, 4)
+			else:   # a sack rolled open, heaped
+				_sack(b, 0.082 + 0.012 * s, 0.085 + 0.022 * s, SACK, GRAIN, MB.THATCH)
+				b.torus(0.07 + 0.012 * s, 0.009, 0, 0.082 + 0.022 * s, 0, SACK.lightened(0.12), MB.CLOTH, 9, 4)
+				if s == 2:
+					_at(b, o, Vector3(0.0, 0.0, 0.085), Vector3(0.5, 0, 0))
+					_sack(b, 0.05, 0.07, SACK.darkened(0.08), GRAIN, MB.THATCH)
+		"padi_sheaf":
+			_tray(b, 0.1, CANE.darkened(0.15))
+			for k in s + 1:
+				_sheaf(b, o, Vector3(-0.02, 0.05 + 0.012 * (k % 2), (k - s * 0.5) * 0.056), Vector3(0, 0.0, 0.12 * (k - 1)), 0.3)
+		"ikan":
+			_basket(b, 0.06, 0.1, 0.05, CANE)
+			b.sph(0.085, 0, 0.045, 0, SILVER.darkened(0.12), MB.GOLD, Vector3(1, 0.3, 1), 8, 3)
+			var n := 4 + s
+			for k in n:
+				var a := TAU * k / n + 0.3
+				_fish(b, o, Vector3(cos(a) * 0.045, 0.066 + 0.008 * (k % 2), sin(a) * 0.045), Vector3(0.28 if k % 2 == 0 else -0.5, PI * 0.5 - a + (PI if k % 2 == 1 else 0.0), 0), 0.82 + 0.06 * s, k)
+		"daging":   # cut meat on a banana leaf
+			b.sph(0.1, 0, 0.004, 0, LEAFC, MB.COL, Vector3(1.0, 0.07, 0.86), 8, 3)
+			b.box(0.2, 0.004, 0.012, 0, 0.011, 0, LEAFC.lightened(0.25), MB.COL)
+			var n := 2 + s * 2
+			for k in n:
+				var a := TAU * k / n + 0.4
+				var q := 0.046 if n > 2 else 0.036
+				_at(b, o, Vector3(cos(a) * q, 0.012 + 0.03 * (k / 4), sin(a) * q), Vector3(0, a, 0.2))
+				b.sph(0.034, 0, 0.02, 0, MEAT.darkened(0.1 * (k % 2)), MB.COL, Vector3(1.15, 0.72, 0.85), 6, 4)
+				b.box(0.07, 0.006, 0.014, 0, 0.038, 0.0, Color(0.97, 0.9, 0.84), MB.COL)
+			_at(b, o, Vector3(0, 0.03 + 0.012 * s, 0), Vector3(0, 0.6, 0))   # a joint on the bone
+			b.sph(0.036, 0.0, 0.03, 0, MEAT.lightened(0.06), MB.COL, Vector3(1.3, 0.8, 0.9), 6, 4)
+			b.tube(PackedVector3Array([Vector3(0.03, 0.035, 0), Vector3(0.085, 0.05, 0)]), 0.009, Color(0.98, 0.95, 0.88), MB.COL, 5)
+			b.sph(0.014, 0.088, 0.051, 0, Color(0.98, 0.95, 0.88), MB.COL, Vector3.ONE, 5, 3)
+		"venison":
+			b.sph(0.1, 0, 0.004, 0, LEAFC, MB.COL, Vector3(1.0, 0.07, 0.86), 8, 3)
+			for k in s + 1:
+				_haunch(b, o * Transform3D(Basis.from_euler(Vector3(0, 0.5 * (k - s * 0.5), PI * 0.5)), Vector3(-0.07, 0.04 + 0.03 * (k % 2), (k - s * 0.5) * 0.05)))
+		"fowl":
+			_basket(b, 0.07, 0.1, 0.03, CANE)
+			for k in s + 1:
+				_cock(b, o * Transform3D(Basis.from_euler(Vector3(0, PI + (k - 1) * 0.5, PI * 0.5)), Vector3(-0.06 + 0.03 * k, 0.05 + 0.025 * k, 0.02 + (k - s * 0.5) * 0.04)))
+		"ayam":   # hens sitting in a basket, their eggs before them
+			_basket(b, 0.07, 0.1, 0.045, CANE.darkened(0.1))
+			b.sph(0.088, 0, 0.04, 0, Color(0.9, 0.78, 0.42), MB.THATCH, Vector3(1, 0.25, 1), 8, 3)
+			var n := 1 + s
+			for k in n:
+				var a := TAU * k / maxf(n, 2.0) + 2.0
+				var q := 0.0 if n == 1 else 0.046
+				_hen(b, o * Transform3D(Basis(Vector3.UP, -a + PI * 0.5), Vector3(cos(a) * q, 0.05, sin(a) * q - 0.012)), k)
+			b.base = o
+			for k in 3 + s:
+				b.sph(0.014, -0.036 + k * 0.024, 0.06, 0.07 - absf(k - 1.5) * 0.008, Color(0.98, 0.94, 0.84), MB.COL, Vector3(1, 1.25, 1), 5, 4)
+		"kayu":   # short logs in their bark
+			for k in s + 1:
+				var y := 0.034 + (0.058 if k == 2 else 0.0)
+				var z := 0.0 if s == 0 or k == 2 else (k - 0.5) * 0.07
+				var rr := 0.036 - 0.004 * k
+				b.tube(PackedVector3Array([Vector3(-0.11, y, z), Vector3(0.11, y, z)]), rr, BARK.lightened(0.05 * k), MB.COL, 7)
+				for sx: float in [-1.0, 1.0]:
+					b.sph(rr * 0.88, sx * 0.11, y, z, Color(0.88, 0.7, 0.46), MB.COL, Vector3(0.12, 1, 1), 7, 4)
+		"kayu_split":   # split firewood lashed with rattan
+			var n := 4 + s * 2
+			var rr := 0.03 + s * 0.008
+			for k in n:
+				var a := TAU * k / n
+				var ln := 0.112 + 0.008 * (k % 3)
+				b.tube(PackedVector3Array([Vector3(-ln, 0.05 + cos(a) * rr, sin(a) * rr), Vector3(ln, 0.05 + cos(a) * rr, sin(a) * rr)]), 0.019, Color(0.9, 0.72, 0.46).darkened(0.1 * (k % 3)), MB.COL, 4)
+			b.tube(PackedVector3Array([Vector3(-0.11, 0.05, 0), Vector3(0.11, 0.05, 0)]), 0.018, Color(0.8, 0.6, 0.36), MB.COL, 4)
+			for sx: float in [-1.0, 1.0]:
+				b.torus(rr + 0.021, 0.006, sx * 0.06, 0.05, 0, CANE, MB.COL, 8, 3, Vector3(0, 0, PI * 0.5))
+		"rempah":   # nutmeg, cloves and mace in a dark basket, cinnamon quills, a string of pepper
+			_basket(b, 0.065, 0.1, 0.04, Color(0.46, 0.3, 0.2))
+			var heaps: Array = [Color(0.56, 0.36, 0.2), Color(0.2, 0.12, 0.1), Color(0.86, 0.3, 0.12)]
+			for k in 3:
+				var a := TAU * k / 3.0 + 0.5
+				b.sph(0.046 + 0.006 * s, cos(a) * 0.044, 0.036, sin(a) * 0.044, heaps[k], MB.COL, Vector3(1, 0.62 + 0.14 * s, 1), 7, 4)
+			for k in 3 + s:   # nutmegs
+				var a := 0.5 + TAU / 3.0 * 0.0 + k * 1.3
+				b.sph(0.013, cos(0.5) * 0.044 + cos(a) * 0.022, 0.066 + 0.008 * s, sin(0.5) * 0.044 + sin(a) * 0.022, Color(0.66, 0.44, 0.24), MB.COL, Vector3.ONE, 5, 3)
+			for k in 2 + s:   # cinnamon
+				_at(b, o, Vector3(-0.02 + k * 0.02, 0.05, -0.02 + 0.012 * k), Vector3(0.35, k * 0.9, 0.3 - 0.25 * k))
+				b.cyl(0.008, 0.008, 0.1, 0, 0, 0, Color(0.7, 0.42, 0.22), MB.COL, 5)
+			b.base = o
+			for k in 6:   # green pepper on its string, over the rim
+				var a := -0.8 + k * 0.3
+				b.sph(0.0095, cos(a) * 0.104, 0.042 - 0.012 * absf(k - 2.5) * 0.6, sin(a) * 0.104 + 0.004, Color(0.36, 0.6, 0.2) if k % 3 != 0 else Color(0.76, 0.2, 0.12), MB.COL, Vector3.ONE, 4, 3)
+		"cili":   # a heap of red chillies, green stalks
+			_tray(b, 0.1, CANE.lightened(0.08), MB.PANDAN)
+			b.sph(0.07, 0, 0.012, 0, RED.darkened(0.12), MB.COL, Vector3(1, 0.4 + 0.12 * s, 1), 7, 4)
+			var n := 9 + s * 4
+			for k in n:
+				var a := k * 2.4
+				var q := 0.018 + 0.05 * float(k % 4) / 3.0
+				var y := 0.03 + 0.026 * (1.0 - float(k % 4) / 3.0) * (1.0 + 0.4 * s)
+				_at(b, o, Vector3(cos(a) * q, y, sin(a) * q), Vector3(PI * 0.5 - 0.25, -a + PI * 0.5 + 0.5 * sin(k * 1.7), 0))
+				b.cyl(0.004, 0.012, 0.062, 0, -0.01, 0, RED.lightened(0.06 * (k % 3)), MB.GLAZE, 5)
+				b.cyl(0.012, 0.007, 0.01, 0, -0.019, 0, Color(0.26, 0.6, 0.2), MB.COL, 5)
+				b.cyl(0.003, 0.003, 0.02, 0, -0.038, 0, Color(0.26, 0.6, 0.2), MB.COL, 3)
+		"timah":   # ingots on a board
+			b.box(0.2, 0.014, 0.15, 0, 0, 0, WOOD, MB.WOOD)
+			var rows: Array = [[2], [3, 2], [3, 3, 2]][s]
+			for q in rows.size():
+				var n: int = rows[q]
+				for k in n:
+					_at(b, o, Vector3((k - (n - 1) * 0.5) * 0.062, 0.014 + q * 0.03, 0.0), Vector3(0, PI * 0.5 * (q % 2), 0))
+					b.extrude(PackedVector2Array([Vector2(-0.028, 0), Vector2(0.028, 0), Vector2(0.021, 0.028), Vector2(-0.021, 0.028)]), 0.11 if q % 2 == 0 else 0.1, 0, 0, 0, Color(0.78, 0.81, 0.86), MB.GOLD)
+		"emas":   # a small open chest, coins to the brim
+			var k := 0.86 + 0.12 * s
+			_at(b, o, Vector3.ZERO, Vector3.ZERO, Vector3(k, k, k))
+			b.box(0.18, 0.085, 0.13, 0, 0, 0, Color(0.42, 0.24, 0.14), MB.WOOD)
+			for sx: float in [-1.0, 0.0, 1.0]:
+				b.box(0.022, 0.09, 0.136, sx * 0.075, 0, 0, Color(0.95, 0.76, 0.26), MB.GOLD)
+			b.sph(0.08, 0, 0.082, 0, Color(1.0, 0.82, 0.24), MB.GOLD, Vector3(1.0, 0.36, 0.7), 8, 4)
+			for q in 5 + s * 2:
+				var a := q * 2.3
+				b.cyl(0.016, 0.016, 0.005, cos(a) * 0.05, 0.1 + 0.004 * (q % 3), sin(a) * 0.03, Color(1.0, 0.86, 0.3), MB.GOLD, 6, Vector3(0.5 * sin(a), 0, 0.5 * cos(a)))
+			for sz: float in [-1.0, 1.0]:   # the rim, iron-bound
+				b.box(0.186, 0.012, 0.012, 0, 0.082, sz * 0.064, Color(0.95, 0.76, 0.26), MB.GOLD)
+		"makanan":   # a tray under a woven food cover, leaf packets beside it, steaming
+			_tray(b, 0.1, Color(0.62, 0.42, 0.24), MB.WOOD)
+			var cols: Array = [Color(0.86, 0.2, 0.16), Color(0.96, 0.8, 0.3), Color(0.2, 0.56, 0.3), Color(0.96, 0.8, 0.3), Color(0.86, 0.2, 0.16)]
+			var rr := 0.066 + 0.008 * s
+			for k in 5:
+				var t0 := k / 5.0
+				var t1 := (k + 1) / 5.0
+				b.lathe(PackedVector2Array([Vector2(rr * cos(t0 * 1.45), 0.016 + rr * 1.05 * sin(t0 * 1.45)), Vector2(rr * cos(t1 * 1.45), 0.016 + rr * 1.05 * sin(t1 * 1.45))]), 0, 0, -0.012, cols[k], MB.WEAVE, 9)
+			b.sph(0.012, 0, 0.022 + rr * 1.05, -0.012, Color(0.86, 0.2, 0.16), MB.COL, Vector3.ONE, 5, 3)
+			for k in 2 + s:   # nasi bungkus
+				var a := 0.9 + k * 0.62
+				b.cyl(0.002, 0.03, 0.045, cos(a) * 0.074, 0.014, sin(a) * 0.074 + 0.004, LEAFC.lightened(0.1 * (k % 2)), MB.COL, 4, Vector3(0, a, 0))
+			for k in 2 + mini(s, 1):   # steam
+				var x := -0.03 + k * 0.035
+				var y := 0.03 + rr * 1.05
+				b.tube(PackedVector3Array([Vector3(x, y, -0.02), Vector3(x + 0.012, y + 0.022, -0.02), Vector3(x - 0.01, y + 0.045, -0.015), Vector3(x + 0.008, y + 0.07, -0.02)]), 0.0045, Color(0.97, 0.97, 0.95), MB.COL, 3, 0.002)
+		"tuak":   # a stoneware jar of rice wine, stoppered with cloth
+			b.torus(0.088, 0.013, 0, 0.013, 0, CANE.darkened(0.15), MB.WEAVE, 9, 4)   # on its ring of rattan
+			_jar(b, o, Vector3.ZERO, 0.86 + 0.12 * s, Color(0.42, 0.26, 0.16), true)
+			if s == 2:
+				_jar(b, o, Vector3(0.062, 0, 0.07), 0.5, Color(0.5, 0.32, 0.2), true)
+		"air":   # a clay pot, brim full
+			var k := 0.84 + 0.12 * s
+			b.torus(0.088, 0.013, 0, 0.013, 0, CANE.darkened(0.15), MB.WEAVE, 9, 4)
+			_at(b, o, Vector3.ZERO, Vector3.ZERO, Vector3(k, k, k))
+			b.lathe(PackedVector2Array([Vector2(0.05, 0.0), Vector2(0.1, 0.05), Vector2(0.106, 0.1), Vector2(0.07, 0.15), Vector2(0.084, 0.176), Vector2(0.076, 0.176)]), 0, 0, 0, CLAY, MB.COL, 10)
+			b.cyl(0.076, 0.076, 0.006, 0, 0.166, 0, Color(0.36, 0.7, 0.86), MB.GLAZE, 9)
+			b.sph(0.02, 0.03, 0.172, 0.01, Color(0.86, 0.95, 1.0), MB.GLAZE, Vector3(1, 0.3, 1), 5, 3)
+			b.torus(0.105, 0.006, 0, 0.09, 0, CLAY.lightened(0.25), MB.COL, 10, 3)
+		"keris":   # blades on songket
+			b.box(0.21, 0.014, 0.15, 0, 0, 0, WOOD, MB.WOOD)
+			b.box(0.19, 0.022, 0.13, 0, 0.012, 0, Color(0.7, 0.14, 0.2), MB.SONGKET)
+			for k in s + 1:
+				var z := (k - s * 0.5) * 0.042
+				for q in 5:   # the waves of the blade
+					b.box(0.03, 0.008, 0.014, -0.05 + q * 0.027, 0.036, z + (0.007 if q % 2 == 0 else -0.007), Color(0.78, 0.8, 0.84), MB.GOLD, Vector3(0, 0.5 if q % 2 == 0 else -0.5, 0))
+				b.box(0.016, 0.014, 0.04, -0.068, 0.034, z, Color(0.95, 0.76, 0.26), MB.GOLD)
+				b.box(0.036, 0.02, 0.022, -0.09, 0.034, z + 0.006, Color(0.36, 0.2, 0.1), MB.WOOD, Vector3(0, 0.5, 0))
+		"ubat":   # roots and leaves in a cloth, a little jar
+			var k := 0.94 + 0.07 * s
+			_at(b, o, Vector3.ZERO, Vector3.ZERO, Vector3(k, k, k))
+			b.lathe(PackedVector2Array([Vector2(0.05, 0.0), Vector2(0.1, 0.02), Vector2(0.1, 0.06), Vector2(0.088, 0.066)]), 0, 0, 0, Color(0.95, 0.93, 0.86), MB.CLOTH, 8)
+			for q in 4:   # the corners of the cloth
+				var a := TAU * q / 4.0 + 0.78
+				b.cyl(0.0, 0.02, 0.04, cos(a) * 0.092, 0.05, sin(a) * 0.092, Color(0.95, 0.93, 0.86), MB.CLOTH, 4, Vector3(0.5 * sin(a), 0, -0.5 * cos(a)))
+			for q in 3 + s:   # ginseng and ginger
+				var a := q * 1.7 + 0.3
+				b.tube(PackedVector3Array([Vector3(cos(a) * 0.05, 0.05, sin(a) * 0.05), Vector3(cos(a) * 0.02, 0.078, sin(a) * 0.02), Vector3(-cos(a) * 0.03, 0.07, -sin(a) * 0.03)]), 0.013, Color(0.84, 0.66, 0.4), MB.COL, 5, 0.005)
+			for q in 4 + s:
+				var a := q * 1.37
+				b.frond(0.09, 0.04, 0.3, cos(a) * 0.03, 0.06, sin(a) * 0.03 - 0.02, a, 0.9, Color(0.24, 0.56, 0.24), Color(0.5, 0.74, 0.3), true)
+			b.lathe(PackedVector2Array([Vector2(0.018, 0.0), Vector2(0.03, 0.02), Vector2(0.026, 0.05), Vector2(0.014, 0.06), Vector2(0.018, 0.068)]), 0.05, 0.05, 0.05, Color(0.3, 0.5, 0.8), MB.GLAZE, 7)
+			b.sph(0.014, 0.05, 0.12, 0.05, Color(0.8, 0.2, 0.16), MB.CLOTH, Vector3(1, 0.7, 1), 5, 3)
+		_:
+			_basket(b, 0.06, 0.1, 0.05, CANE)
+			b.sph(0.085, 0, 0.045, 0, Color(0.9, 0.8, 0.5), MB.COL, Vector3(1, 0.5, 1), 8, 4)
+	b.base = Transform3D.IDENTITY
+
+static func _jar(b: MB, o: Transform3D, pos: Vector3, k: float, col: Color, stopper: bool) -> void:
+	_at(b, o, pos, Vector3.ZERO, Vector3(k, k, k))
+	b.lathe(PackedVector2Array([Vector2(0.05, 0.0), Vector2(0.092, 0.05), Vector2(0.098, 0.1), Vector2(0.06, 0.158), Vector2(0.042, 0.178), Vector2(0.052, 0.19)]), 0, 0, 0, col, MB.GLAZE, 9)
+	b.lathe(PackedVector2Array([Vector2(0.094, 0.07), Vector2(0.1, 0.085), Vector2(0.095, 0.1)]), 0, 0, 0, Color(0.86, 0.72, 0.42), MB.GLAZE, 9)
+	if stopper:
+		b.sph(0.05, 0, 0.195, 0, Color(0.95, 0.9, 0.76), MB.CLOTH, Vector3(1, 0.62, 1), 7, 4)
+		b.torus(0.046, 0.006, 0, 0.18, 0, Color(0.8, 0.2, 0.16), MB.COL, 8, 3)
+
+## A tied sheaf of padi lying along x: cut straw at -x, the heavy ears fanning out and drooping at +x.
+static func _sheaf(b: MB, o: Transform3D, pos: Vector3, rot: Vector3, droop := 1.0) -> void:
+	_at(b, o, pos, rot)
+	var straw := Color(0.9, 0.8, 0.5)
+	b.tube(PackedVector3Array([Vector3(-0.11, 0, 0), Vector3(0.0, 0, 0), Vector3(0.04, 0, 0)]), 0.017, straw, MB.COL, 5, 0.026)
+	b.torus(0.021, 0.006, -0.02, 0, 0, Color(0.5, 0.3, 0.16), MB.COL, 6, 3, Vector3(0, 0, PI * 0.5))
+	for k in 7:
+		var a := TAU * k / 7.0
+		var y := cos(a) * 0.034
+		var z := sin(a) * 0.04
+		b.tube(PackedVector3Array([Vector3(0.03, y * 0.5, z * 0.5), Vector3(0.08, y, z), Vector3(0.125, y - 0.022 * droop, z * 1.25), Vector3(0.15, y - 0.05 * droop, z * 1.35)]), 0.0085, GRAIN if k % 2 == 0 else Color(0.9, 0.66, 0.16), MB.COL, 3, 0.006)
+	b.tube(PackedVector3Array([Vector3(0.03, 0, 0), Vector3(0.09, 0.0, 0), Vector3(0.14, -0.03 * droop, 0)]), 0.012, GRAIN, MB.COL, 4, 0.006)
+
+## A deer's hind leg: the hoof at the origin, the thigh along -y, the cut red.
+static func _haunch(b: MB, o: Transform3D) -> void:
+	b.base = o
+	var fur := Color(0.64, 0.42, 0.22)
+	b.cyl(0.011, 0.014, 0.022, 0, -0.02, 0, Color(0.14, 0.1, 0.08), MB.COL, 5)
+	b.tube(PackedVector3Array([Vector3(0, -0.02, 0), Vector3(0.004, -0.085, 0), Vector3(-0.004, -0.12, 0)]), 0.01, fur.lightened(0.1), MB.COL, 5, 0.016)
+	b.sph(0.042, -0.006, -0.16, 0, fur, MB.COL, Vector3(0.9, 1.3, 0.72), 7, 5)
+	b.sph(0.034, -0.008, -0.2, 0, MEAT, MB.COL, Vector3(1.0, 0.5, 0.8), 6, 3)
+	b.sph(0.012, -0.008, -0.214, 0, Color(0.98, 0.95, 0.88), MB.COL, Vector3(1, 0.5, 1), 5, 3)
+	b.sph(0.016, 0.0, -0.13, -0.026, Color(0.96, 0.94, 0.9), MB.COL, Vector3(1, 1.4, 0.5), 5, 3)   # the white of the rump
+
+## A jungle cock hung by the feet: feet at the origin, the head down.
+static func _cock(b: MB, o: Transform3D) -> void:
+	b.base = o
+	b.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, -0.04, 0)]), 0.005, Color(0.86, 0.7, 0.3), MB.COL, 4)
+	b.sph(0.034, 0, -0.075, 0, Color(0.72, 0.3, 0.1), MB.COL, Vector3(0.85, 1.3, 1.0), 6, 4)
+	b.sph(0.02, 0, -0.118, 0.012, Color(0.95, 0.66, 0.16), MB.COL, Vector3(0.9, 1.3, 0.9), 5, 3)
+	b.sph(0.014, 0, -0.146, 0.018, Color(0.86, 0.3, 0.1), MB.COL, Vector3.ONE, 5, 3)
+	b.sph(0.009, 0, -0.158, 0.03, RED, MB.COL, Vector3(0.5, 1.2, 1.3), 4, 3)
+	for k in 3:   # tail feathers, falling outward
+		b.tube(PackedVector3Array([Vector3(0, -0.05, -0.024), Vector3((k - 1) * 0.016, -0.03, -0.06), Vector3((k - 1) * 0.03, -0.07, -0.085)]), 0.008, Color(0.1, 0.3, 0.26) if k != 1 else Color(0.12, 0.16, 0.3), MB.GOLD, 4, 0.003)
+
+## A hen sitting, looking toward +z.
+static func _hen(b: MB, o: Transform3D, k: int) -> void:
+	b.base = o
+	var c: Color = [Color(0.96, 0.94, 0.88), Color(0.72, 0.42, 0.2), Color(0.3, 0.26, 0.24)][k % 3]
+	b.sph(0.04, 0, 0.012, 0, c, MB.COL, Vector3(0.85, 0.8, 1.15), 6, 4)
+	b.sph(0.022, 0, 0.046, 0.034, c, MB.COL, Vector3.ONE, 5, 4)
+	b.cyl(0.0, 0.007, 0.016, 0, 0.044, 0.054, Color(0.96, 0.74, 0.2), MB.COL, 4, Vector3(PI * 0.5, 0, 0))
+	b.sph(0.009, 0, 0.068, 0.034, RED, MB.COL, Vector3(0.5, 1.0, 1.4), 4, 3)
+	b.cyl(0.004, 0.024, 0.04, 0, 0.022, -0.046, c.darkened(0.15), MB.COL, 4, Vector3(-0.9, 0, 0))
+
+## What hangs from the end of a pole or stick, its top at the origin: a string of fish, haunches, cocks, sheaves.
+static func _hang(b: MB, o: Transform3D, lk: String, s: int) -> void:
+	b.base = o
+	match lk:
+		"ikan":   # a rattan loop through the gills
+			b.torus(0.03, 0.004, 0, -0.03, 0, CANE.darkened(0.2), MB.COL, 8, 3, Vector3(0, PI * 0.5, 0))
+			var n := 2 + s
+			for k in n:
+				var a := (k - (n - 1) * 0.5) * 0.3
+				_fish(b, o, Vector3(sin(a) * 0.05 * 1.0, -0.12 - 0.012 * (k % 2), (k - (n - 1) * 0.5) * 0.02), Vector3(-PI * 0.5, 0, a * 0.8), 1.15 + 0.08 * s, k)
+		"venison":
+			for k in s + 1:
+				var a := (k - s * 0.5) * 0.9
+				_haunch(b, o * Transform3D(Basis.from_euler(Vector3(0, a + 0.4, 0.14 * (k - s * 0.5))), Vector3(sin(a) * 0.026, -0.004, cos(a) * 0.016 - 0.01)))
+		"fowl":
+			for k in s + 1:
+				var a := (k - s * 0.5) * 1.2
+				_cock(b, o * Transform3D(Basis.from_euler(Vector3(0, a, 0.2 * (k - s * 0.5))), Vector3(sin(a) * 0.03, -0.006, 0)))
+		"padi_sheaf":
+			for k in s + 1:
+				var a := (k - s * 0.5) * 0.5
+				_sheaf(b, o, Vector3(0.03 * (k - s * 0.5), -0.12, 0.0), Vector3(a * 0.6, 0, -PI * 0.5 + a * 0.4))
+	b.base = Transform3D.IDENTITY

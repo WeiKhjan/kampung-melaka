@@ -102,6 +102,9 @@ class Unit:
 	var turning := false      # turning on the spot before setting off
 	var pause := 0.0          # lifting or setting down a load
 	var bear := "carry"       # how a load is borne: carry (arms), carry_head, carry_pole, carry_log
+	var pack := ""            # carry: what the load in hand looks like (Cargo: look/way/size), from the taking up until it is set down
+	var pack_own := false     # carry: the load is the walker's own business (an errand in walk mode): Walk gives and takes it
+	var worn_p := ""
 	var sl := 0.0             # height above the ground as drawn (follows `lift` smoothly)
 	var off := Vector2.ZERO   # sidestep, drawn only
 	var gy := 0.0             # the ground under them, for whom and until when it holds (see _place)
@@ -1446,7 +1449,7 @@ func _animate(u: Unit, dt: float) -> void:
 			if u.afloat:
 				u.anim = "pole_boat" if u.vel > 0.05 or u.pi < u.path.size() else "idle"
 			_dress(u)
-			Chars.pose(u.node, u.anim, clock if u.clocked else u.at)
+			Chars.pose(u.node, u.anim if u.pack == "" else Cargo.anim(u.anim, u.pack), clock if u.clocked else u.at)
 			if u.near:
 				_heard(u)
 	_place(u)
@@ -1457,9 +1460,12 @@ func _dress(u: Unit) -> void:
 	if u.role != "villager" and u.role != "clergy" and u.role != "kin":
 		return
 	var b := u.beat if u.state in BEATING else null
-	if u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t and u.afloat == u.worn_f:
+	if u.pack != "" and not (u.pack_own and u.led) and u.state != "haul" and u.state != "bring" and u.anim != "set_down" and u.anim != "lift_up":
+		u.pack = ""   # carry: set down
+	if u.pack == u.worn_p and u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t and u.afloat == u.worn_f:
 		return
 	u.worn_f = u.afloat   # boats
+	u.worn_p = u.pack
 	u.worn_t = u.tipsy   # tavern
 	u.worn = u.anim
 	u.worn_b = b
@@ -1471,10 +1477,11 @@ func _dress(u: Unit) -> void:
 	var both := ""
 	var head := ""
 	var shoulder := ""
-	if u.state == "haul":
-		match u.bear:
-			"carry": both = _cargo_item(u.cargo)
-			"carry_head": head = _cargo_item(u.cargo, "head")
+	if u.pack != "":   # carry: the goods themselves, where they are borne
+		match Cargo.slot(u.pack):
+			"both": both = Cargo.item(u.pack)
+			"head": head = Cargo.item(u.pack)
+			_: shoulder = Cargo.item(u.pack)
 	if u.tipsy > 0:   # tavern
 		head = "tipsy_cheeks"
 	if b != null and not u.walking:
@@ -1488,7 +1495,7 @@ func _dress(u: Unit) -> void:
 		Chars.set_seat(n, b.seat)
 		return
 	if b != null:
-		both = _cargo_item(b.load.trim_prefix("cargo_")) if b.load.begins_with("cargo_") else b.load
+		both = Cargo.item(Cargo.pack(b.load.trim_prefix("cargo_"), 0, 1)) if b.load.begins_with("cargo_") else b.load
 		head = b.lh
 	Chars.set_item(n, "r", u.hold if u.state in SEATED else "")
 	Chars.set_item(n, "l", "")
@@ -1520,72 +1527,6 @@ func _ferry_item() -> String:
 
 const SEATED := ["ev_at", "ill_at", "led"]
 const BEATING := ["work", "yard", "lodge", "chore", "post", "chop", "play", "school", "led"]   # states in which a beat (see Life) is being played
-
-## The name the animation system knows a load of goods by (registered the first time it is carried).
-func _cargo_item(r: String, slot := "both") -> String:
-	if slot == "both":
-		match r:
-			"kayu": return "load_wood"
-			"daging": return "load_meat"
-			"padi": return "load_padi"
-	if r == "air" and slot != "both":
-		return "water_pot"   # tavern: a jar of water on the head
-	var id := ("cargo_" if slot == "both" else "hcargo_") + r
-	if not _cargo.has(id):
-		_cargo[id] = true
-		Anim.register_item(id, _cargo_mesh.bind(r) if slot == "both" else _on_head.bind(r), slot)
-	return id
-
-## The same goods on a cloth ring on the head (the meshes for the arms hang a little below their origin).
-func _on_head(r: String) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	var m := _cargo_mesh(r)
-	for k in m.get_surface_count():
-		var st := SurfaceTool.new()
-		st.append_from(m, k, Transform3D(Basis(), Vector3(0, 0.045, 0)))
-		st.set_material(m.surface_get_material(k))
-		out = st.commit(out)
-	return out
-
-func _cargo_mesh(r: String) -> ArrayMesh:
-	if _cargo.has(r):
-		return _cargo[r]
-	var m: ArrayMesh
-	match r:
-		"kayu": m = Chars.item_mesh("load_wood")
-		"daging": m = Chars.item_mesh("load_meat")
-		"padi": m = Chars.item_mesh("load_padi")
-		_:
-			var b := MB.new()
-			if r == "tuak":   # a stoneware jar of rice wine, stoppered with cloth
-				b.lathe(PackedVector2Array([Vector2(0.05, -0.05), Vector2(0.095, 0.0), Vector2(0.1, 0.06), Vector2(0.06, 0.12), Vector2(0.045, 0.14), Vector2(0.055, 0.15)]), 0, 0, 0, Color(0.5, 0.32, 0.2), MB.GLAZE, 10)
-				b.sph(0.05, 0, 0.155, 0, Color(0.92, 0.88, 0.76), MB.CLOTH, Vector3(1, 0.6, 1), 7, 4)
-			elif r == "air":   # tavern: a clay jar, brim full
-				b.lathe(PackedVector2Array([Vector2(0.05, -0.05), Vector2(0.1, 0.0), Vector2(0.105, 0.05), Vector2(0.066, 0.1), Vector2(0.08, 0.125)]), 0, 0, 0, Color(0.74, 0.43, 0.28), MB.COL, 11)
-				b.cyl(0.07, 0.07, 0.006, 0, 0.115, 0, Color(0.4, 0.66, 0.74), MB.GLAZE, 10)
-			elif r == "keris":   # blades wrapped in cloth on a tray
-				b.box(0.24, 0.014, 0.14, 0, -0.02, 0, Color(0.5, 0.36, 0.24), MB.WOOD)
-				b.box(0.2, 0.03, 0.09, 0, 0.0, 0, Color(0.82, 0.68, 0.2), MB.SONGKET)
-				for k in 2:
-					b.box(0.19, 0.012, 0.016, 0.01, 0.035, -0.02 + k * 0.04, Color(0.7, 0.72, 0.76), MB.GOLD)
-					b.box(0.045, 0.02, 0.03, -0.1, 0.035, -0.02 + k * 0.04, Color(0.42, 0.26, 0.14), MB.WOOD)
-			elif r == "timah":   # a tray of tin ingots
-				b.box(0.2, 0.014, 0.14, 0, -0.02, 0, Color(0.5, 0.36, 0.24), MB.WOOD)
-				for k in 5:
-					b.box(0.052, 0.03, 0.105, -0.062 + (k % 3) * 0.062 + (0.03 if k >= 3 else 0.0), 0.0 + (0.032 if k >= 3 else 0.0), 0, Color(0.74, 0.77, 0.82), MB.GOLD)
-			else:   # a basket: fish, spices or coin
-				var cane := Color(0.78, 0.62, 0.38)
-				b.lathe(PackedVector2Array([Vector2(0.06, -0.04), Vector2(0.092, -0.015), Vector2(0.105, 0.012), Vector2(0.096, 0.012)]), 0, 0, 0, cane, MB.WEAVE, 12)
-				b.torus(0.102, 0.007, 0, 0.012, 0, cane.darkened(0.25), MB.COL, 11, 3)
-				var fill: Color = {"ikan": Color(0.66, 0.76, 0.86), "rempah": Color(0.72, 0.2, 0.12), "emas": Color(0.98, 0.8, 0.25), "cili": Color(0.86, 0.14, 0.1),
-					"makanan": Color(0.95, 0.9, 0.78), "ubat": Color(0.42, 0.56, 0.3)}.get(r, Color(0.9, 0.8, 0.5))
-				b.sph(0.09, 0, 0.012, 0, fill, MB.GOLD if r == "emas" else MB.COL, Vector3(1, 0.5, 1), 9, 4)
-				if r == "ikan":
-					for k in 3:
-						b.sph(0.045, -0.04 + k * 0.04, 0.05, 0.02 - k * 0.02, Color(0.8, 0.86, 0.92), MB.COL, Vector3(1.6, 0.5, 0.6), 7, 4)
-			m = b.build()
-	_cargo[r] = m
-	return m
 
 # ---------- villagers: work by day, home at night ----------
 
@@ -2013,6 +1954,8 @@ func _drop_load(u: Unit) -> void:
 	u.loot = 0.0
 	u.want = 0.0
 	u.cargo = ""
+	u.pack = ""
+	u.pack_own = false
 	u.src = null
 	u.dst = null
 
@@ -2020,7 +1963,10 @@ func _unload(u: Unit) -> void:
 	var shop := u.src
 	var store := u.dst
 	var had := u.loot > 0.0
+	var pk := u.pack
 	_drop_load(u)
+	if had:
+		u.pack = pk   # carry: in the hands until it stands on the ground
 	u.state = "idle"
 	u.timer = randf_range(0.35, 0.65)
 	if had:
@@ -2081,15 +2027,10 @@ func _carry(u: Unit, from: Game.Bld, r: String, n: float, drop: Game.Bld) -> voi
 	u.pause = 0.45
 	u.beat = null
 	u.walking = false
-	# timber on the shoulder; heavy or precious things in both arms; market goods on the head or a pole, as one is used to
-	if r == "kayu":
-		u.bear = "carry_log"
-	elif r == "air":
-		u.bear = "carry_head"   # tavern
-	elif r in ["padi", "rempah", "cili", "ikan", "makanan"] and u.serial % 3 != 0:
-		u.bear = "carry_head" if u.fem else ("carry_pole" if r != "makanan" and r != "ikan" else "carry")
-	else:
-		u.bear = "carry"
+	# what it looks like and how it is borne, as one is used to (Cargo)
+	u.pack = Cargo.take(r, from.id if from != null else "", n, u.fem, u.serial, from != null and from == u.work)
+	u.pack_own = false
+	u.bear = Cargo.bear(u.pack)
 	go(u, apart(u, g.door(drop) + Vector2(randf_range(-0.25, 0.25), randf_range(-0.1, 0.2))))
 
 func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
@@ -2698,10 +2639,12 @@ func _hunter(u: Unit, dt: float, lodge: Game.Bld) -> void:
 				u.state = "bring"
 				u.speed = 1.3
 				u.cargo = "daging"
+				u.pack = Cargo.pack("venison" if a.kind == "rusa" else "fowl", Cargo.way("venison", u.fem, u.serial), clampi(n - 1 - a.cuts, 0, 2) if a.kind == "rusa" else 1)   # carry: the kill on the spear, the best cuts last
+				u.bear = Cargo.bear(u.pack)
 				u.src = lodge
 				go(u, apart(u, g.door(g.drop_for(u.pos, "daging"))))   # the meat goes to the palace or the nearest granary
 		"bring":
-			u.anim = "carry"
+			u.anim = u.bear
 			if step(u, dt):
 				if u.loot > 0.0:
 					g.deliver(lodge, "daging", u.loot, Vector3(u.pos.x, 1.0, u.pos.y))
