@@ -8865,6 +8865,12 @@ static func check_loading(m: Node) -> void:
 		_ld_fail("the new place is not played")
 	if Shelf.count() != 1:
 		_ld_fail("the town was not kept when the new place was begun")
+	m.fx._tend()   # (twice a second it looks whether the land is another one)
+	var lost := 0
+	for p: Vector3 in m.fx._flutter_at:
+		lost += int(m.terrain.tile(int(p.x), int(p.z)) != Terrain.GRASS)
+	if lost > 0 or m.fx._flutter_at.is_empty():
+		_ld_fail("butterflies of the old place in the trees and the water of the new one: %d of %d" % [lost, m.fx._flutter_at.size()])
 	var hamlet := _ld_print(m.game)
 	# 4. My kampungs: back to the town
 	from = Loading.trail.size()
