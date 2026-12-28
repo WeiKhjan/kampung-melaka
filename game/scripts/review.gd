@@ -6587,3 +6587,257 @@ static func _wheel(m: Node, at: Vector2) -> void:
 		Input.parse_input_event(ev)
 	for k in 3:
 		await _frame(m)
+
+# ---------- the loading screen ----------
+
+## Sits just under the loading screen and counts the taps that get past it (--check=loading).
+class LdProbe extends Node:
+	var got := 0
+	func _init() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+	func _process(_dt: float) -> void:
+		if get_index() != get_parent().get_child_count() - 1:
+			get_parent().move_child(self, -1)   # asked before the game is (the loading screen, when up, goes behind it again)
+	func _input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			got += 1
+
+static var _ld_bad := 0
+static var _ld_sent := 0
+static var _ld_text := ""   # the kampung as it would be saved, the moment it stood whole
+
+static func _ld_fail(what: String) -> void:
+	print("bad: ", what)
+	_ld_bad += 1
+
+static func _ld_tap(tree: SceneTree) -> void:
+	var at := tree.root.get_visible_rect().size * 0.5
+	for down: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = (tree.root.get_screen_transform() as Transform2D) * at
+		ev.global_position = ev.position
+		Input.parse_input_event(ev)
+	Input.flush_buffered_events()   # now, while what is on the screen is still what the finger saw
+	_ld_sent += 1
+
+## What a kampung is, as far as a save holds it: its buildings where they stand, its people, its name.
+static func _ld_print(g: Game) -> String:
+	var rows := PackedStringArray()
+	for b in g.blds:
+		rows.append("%s@%d,%d:%d" % [b.id, b.i, b.j, b.lvl])
+	rows.sort()
+	return "%s site %d %s | %s" % [g.kid, Terrain.site_id, g.story.name, ",".join(rows)]
+
+## Waits until the game stands again after `go` was called on it, tapping and pressing Back all the while, and looks
+## at what the loading screen did. Returns the game's main node as it is afterwards.
+##   screen: whether a loading screen is expected at all    old: the main node that is to be replaced by another
+static func _ld_through(tree: SceneTree, what: String, screen: bool, from := 0, old: Node = null) -> Node:
+	var probe: LdProbe = tree.root.get_node("LdProbe")
+	var got0 := probe.got
+	var eaten0 := Loading.eaten
+	var sent0 := _ld_sent
+	var saved := FileAccess.get_file_as_string(SaveFile.at(SaveFile.PATH))
+	var t0 := Time.get_ticks_msec()
+	if screen and not (Loading.up() and Loading.busy):
+		_ld_fail("%s: the work was begun without the loading screen" % what)
+	var n := 0
+	var half := 0
+	_ld_text = ""
+	while n < 20000:
+		await tree.process_frame
+		n += 1
+		var m := tree.current_scene
+		if _ld_text == "" and not Loading.busy and m != null and m.get("feel") != null and m.get("ui") != null and (m.ui as UI).root != null and (old == null or not is_instance_valid(old) or m != old):
+			_ld_text = (m.game as Game).save_text()
+		if Loading.up():
+			if n % 4 == 1:
+				_ld_tap(tree)
+			if Loading.busy and m != null and m.get("game") != null:
+				# Back, and the app sent to the background, in the middle of it: nothing is written, nothing stops
+				m.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+				m.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+				if (m.game as Game).save_game() != "":
+					_ld_fail("%s: a kampung half put together was saved" % what)
+				half += 1
+		elif m != null and m.get("feel") != null and m.get("ui") != null and (m.ui as UI).root != null and not Loading.busy and (old == null or not is_instance_valid(old) or m != old):
+			break
+	var main := tree.current_scene
+	for k in 3:
+		await tree.process_frame
+	if main == null or n >= 20000:
+		_ld_fail("%s: the game did not come back" % what)
+		return main
+	var marks := Loading.trail.slice(from)
+	if not screen:
+		if marks.size() > 0:
+			_ld_fail("%s: a loading screen where none was wanted (%s)" % [what, ",".join(marks)])
+		return main
+	# there before the work, a picture between every two pieces, in order, and gone at the end
+	var at := -1
+	var frame := -1
+	var steps := 0
+	var order := ["cover"] + Loading.STEPS + ["done", "gone"]
+	for e: String in marks:
+		var name_ := e.get_slice("@", 0).get_slice(":", 1) if e.contains(":") and not e.begins_with("cover") else e.get_slice("@", 0).get_slice(":", 0)
+		var f := int(e.get_slice("@", 1))
+		var k := order.find(name_)
+		if k <= at:
+			_ld_fail("%s: out of order: %s" % [what, ",".join(marks)])
+			break
+		if e.begins_with("step:") and name_ != "read" and name_ != "light" and f <= frame:   # (those two are not work: the first is said at once, the last is the picture)
+			_ld_fail("%s: no picture was drawn before \"%s\" (%s)" % [what, name_, ",".join(marks)])
+		steps += 1 if e.begins_with("step:") else 0
+		at = k
+		frame = f
+	if marks.is_empty() or not marks[0].begins_with("cover:") or not marks[marks.size() - 1].begins_with("gone@"):
+		_ld_fail("%s: the screen did not come first and go last: %s" % [what, ",".join(marks)])
+	if steps < 3:
+		_ld_fail("%s: it did not advance: %s" % [what, ",".join(marks)])
+	if Loading.up() or tree.root.find_children("*", "Loading", false, false).size() > 0:
+		_ld_fail("%s: the loading screen is still there" % what)
+	if Time.get_ticks_msec() - t0 < Loading.STAY:
+		_ld_fail("%s: it flashed: gone after %d ms" % [what, Time.get_ticks_msec() - t0])
+	# no tap got through, and nothing was written while the kampung was half there
+	if probe.got != got0 or Loading.eaten - eaten0 < _ld_sent - sent0 or _ld_sent == sent0:
+		_ld_fail("%s: of %d taps %d were swallowed and %d got past" % [what, _ld_sent - sent0, Loading.eaten - eaten0, probe.got - got0])
+	if (main.ui as UI).sheet.visible or main.walk.mode != "":
+		_ld_fail("%s: a tap during loading opened something in the kampung" % what)
+	if FileAccess.get_file_as_string(SaveFile.at(SaveFile.PATH)) != saved and what != "a broken save" and what != "a new place":   # (those two put the file away themselves)
+		_ld_fail("%s: the save was written while loading" % what)
+	print("LOADING %s: %s; %d taps swallowed, Back pressed %d times, %d ms" % [what, " ".join(marks), _ld_sent - sent0, half, Time.get_ticks_msec() - t0])
+	return main
+
+## --check=loading: every way into a kampung, as a player goes them (no start-up switch counts from here on): the
+## loading screen is up before the work begins, moves on with a picture between the pieces, lets no tap through and
+## goes; Back and the autosave do nothing meanwhile; the kampung is the same as one loaded without the screen; a
+## save that cannot be read ends at the title with its message.
+static func check_loading(m: Node) -> void:
+	var tree := m.get_tree()
+	_ld_bad = 0
+	var probe := LdProbe.new()
+	probe.name = "LdProbe"
+	tree.root.add_child(probe)
+	# from here on the game is a player's: its own save on this device, and a loading screen
+	Loading.args = {"moments": ""}
+	Game.SAVE_OFF = false
+	SaveFile.slot = ""
+	if (m.game as Game).save_game() == "":
+		_ld_fail("the town could not be saved")
+	var town := _ld_print(m.game)
+	# 1. the game is started: from the first scene, through the reading of the scripts, to the title
+	Loading.force = 1
+	var from := Loading.trail.size()
+	tree.change_scene_to_file("res://boot.tscn")
+	for k in 3:
+		await tree.process_frame
+	m = await _ld_through(tree, "the start", true, from)
+	if m == null or m.ui.title == null or m.playing or not m.game.settled:
+		_ld_fail("the start does not end at the title with the kampung behind it")
+	elif _ld_print(m.game) != town:
+		_ld_fail("the kampung read at the start is another one")
+	if not Loading.trail[from].begins_with("cover:boot"):
+		_ld_fail("the start was not covered from its first frame: " + Loading.trail[from])
+	# 2. Cozy, continuing: the kampung is there already, so no screen, and at once
+	from = Loading.trail.size()
+	m.ui._leave_title()
+	m.start_play()
+	if not m.playing or Loading.up() or Loading.trail.size() != from:
+		_ld_fail("going on from the title is not at once")
+	# the probe itself works: a tap now arrives
+	_ld_tap(tree)
+	for k in 3:
+		await tree.process_frame
+	if probe.got != 1:
+		_ld_fail("the check cannot tell a tap that arrives (%d)" % probe.got)
+	m.ui.close_sheet()
+	m.walk.close()
+	# 3. a new place: another land is laid out
+	from = Loading.trail.size()
+	m.found(1)
+	m = await _ld_through(tree, "a new place", true, from)
+	if m == null or Terrain.site_id != 1 or not m.playing or not m.terrain.whole or m.game.terrain != m.terrain or m.process_mode != Node.PROCESS_MODE_INHERIT:
+		_ld_fail("the new place is not played")
+	if Shelf.count() != 1:
+		_ld_fail("the town was not kept when the new place was begun")
+	var hamlet := _ld_print(m.game)
+	# 4. My kampungs: back to the town
+	from = Loading.trail.size()
+	if not m.open_kampung(Shelf.list()[0]["id"]):
+		_ld_fail("the town could not be opened again")
+	m = await _ld_through(tree, "my kampungs", true, from)
+	if m == null or not m.playing or _ld_print(m.game) != town:
+		_ld_fail("my kampungs: not the town as it was left")
+	# 5. a Cabaran run, and 6. home again from it
+	from = Loading.trail.size()
+	m.go_run(str(Cabaran.ALL.keys()[0]))
+	m = await _ld_through(tree, "a short run", true, from)
+	if m == null or m.game.run == null or not m.playing:
+		_ld_fail("the short run did not begin")
+	from = Loading.trail.size()
+	m.go_home()
+	m = await _ld_through(tree, "home again", true, from)
+	if m == null or m.game.run != null or m.ui.title == null or _ld_print(m.game) != town:
+		_ld_fail("home again: not at the title with the town")
+	# 7. the same kampung without the screen (as the checks and a very fast device get it)
+	Loading.force = 0
+	from = Loading.trail.size()
+	m.go_home()
+	m = await _ld_through(tree, "without the screen", false, from, m)
+	if m == null or _ld_print(m.game) != town:
+		_ld_fail("with and without the loading screen the kampung is not the same")
+	var plain := _ld_text
+	Loading.force = 1
+	from = Loading.trail.size()
+	m.go_home()
+	m = await _ld_through(tree, "with the screen", true, from)
+	var a: Dictionary = Shelf.parse(plain)
+	var b: Dictionary = Shelf.parse(_ld_text)
+	var differ := PackedStringArray()
+	for k: String in a:
+		if k != "time" and k != "t" and JSON.stringify(a[k]) != JSON.stringify(b.get(k)):   # (the hour it was written, and the hour of the kampung's day)
+			differ.append("%s: %s / %s" % [k, JSON.stringify(a[k]).left(160), JSON.stringify(b.get(k)).left(160)])
+	print("LOADING the save read with and without the screen: %d parts, differing: %s" % [a.size(), " ; ".join(differ) if differ.size() > 0 else "none"])
+	if a.size() < 20 or differ.size() > 0:
+		_ld_fail("read with the loading screen, the kampung would be saved differently")
+	# 8. a save that cannot be read: the title, with the message that was always there
+	for p: String in [SaveFile.PATH, SaveFile.BACKUP]:
+		var f := FileAccess.open(SaveFile.at(p), FileAccess.WRITE)
+		f.store_string("{\"site\": 0, \"blds\": [[\"istana\", 3")
+		f.close()
+	from = Loading.trail.size()
+	m._restart("play")
+	m = await _ld_through(tree, "a broken save", true, from)
+	if m == null or m.game.settled or m.playing or m.ui.title == null or SaveFile.trouble != "damaged" or m.ui._card_box == null or not is_instance_valid(m.ui._card_box) or not m.ui._card_box.is_visible_in_tree():
+		_ld_fail("a broken save does not end at the title with its message")
+	# 9. the words: every step and every tip in the three languages, and short
+	for key: String in Loading.STEPS:
+		for l in 3:
+			var w: String = Loading.WORDS[key][l]
+			if w == "" or w.length() > 34:
+				_ld_fail("the line for \"%s\" in language %d is missing or long" % [key, l])
+	for tip: Array in Loading.TIPS:
+		if tip.size() != 3 or (tip[1] as String).length() > 70 or (tip[2] as String).length() > 76 or (tip[0] as String).length() > 30:
+			_ld_fail("a tip is long or not in three languages: " + str(tip))
+	# the picture the engine shows first is there, and its edge is the colour of everything that follows
+	var pic := Image.load_from_file(ProjectSettings.globalize_path("res://splash.png")) if FileAccess.file_exists("res://splash.png") else null
+	var splash := str(ProjectSettings.get_setting("application/boot_splash/image", ""))
+	if pic == null or splash != Loading.SPLASH or not bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)):
+		_ld_fail("no boot splash picture")
+	else:
+		var edge := pic.get_pixel(1, 1)
+		var bg: Color = ProjectSettings.get_setting("application/boot_splash/bg_color")
+		var clear: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
+		for c: Color in [bg, clear, Loading.BG]:
+			if absf(edge.r - c.r) + absf(edge.g - c.g) + absf(edge.b - c.b) > 0.012:
+				_ld_fail("the splash picture's edge #%s is not the colour around it #%s" % [edge.to_html(false), c.to_html(false)])
+	Loading.force = -1
+	Loading.args = {}
+	Game.SAVE_OFF = true
+	if _ld_bad == 0:
+		print("LOADING all well")
+	else:
+		print("LOADING: %d faults" % _ld_bad)
+	tree.quit(0 if _ld_bad == 0 else 1)
+	await tree.create_timer(600.0).timeout   # (the scene this was called from is long gone: nothing to go back to)

@@ -2850,7 +2850,7 @@ var _save_failed := false   # said once, not every 20 seconds
 
 ## Writes the kampung to this device. Returns the text of the save, for the cloud ("" when there is nothing to save).
 func save_game() -> String:
-	if SAVE_OFF or not settled or (run != null and run.over != ""):
+	if SAVE_OFF or Loading.busy or not settled or (run != null and run.over != ""):   # (Loading: never a kampung half put together)
 		return ""
 	var text := save_text()
 	var bad := not SaveFile.write(text)

@@ -895,6 +895,9 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 			break
 	return Vector2(t.x + 0.5, t.y + 0.5)
 
+signal built            # the land stands (at once, unless a loading screen is drawn between its pieces)
+var whole := false
+
 func _ready() -> void:
 	_noise_tex = _make_noise()
 	look = Look.new()
@@ -909,14 +912,18 @@ func _ready() -> void:
 	_mark.position = Vector3(_mo.x, 0, _mo.y)
 	_mark.scale = Vector3.ONE * _ms
 	add_child(_mark)
+	# (with a loading screen up, a frame is drawn between the pieces: Loading.step; without one nothing waits)
 	_build_ground()
+	await Loading.step("water")
 	_build_water()
 	if site_id <= 1:
 		_build_fall()
 		_build_cliff()
 	_build_bridges()
+	await Loading.step("trees")
 	_build_plants()
 	_index_plants()   # stand
+	await Loading.step("sights")
 	match site_id:
 		0: _build_landmarks()
 		1: _landmarks_kinabalu()
@@ -931,6 +938,8 @@ func _ready() -> void:
 		10: _landmarks_bujang()
 	_build_slab_dressing()
 	_build_clearings()
+	whole = true
+	built.emit()
 
 # ---------- shared look ----------
 
