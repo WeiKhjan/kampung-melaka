@@ -54,13 +54,13 @@ func _ready() -> void:
 	# the loading screen (Loading): up already when the game starts or starts again; nothing of the game moves under
 	# it until the kampung is whole, and a frame is drawn between the pieces of the work
 	Loading.lang = L.lang
-	var paced := arg("sheet") == "" and arg("icon") == "" and arg("bake") == "" and Loading.cover(get_tree(), "boot", "")
+	var paced := arg("sheet") == "" and arg("customs") == "" and arg("icon") == "" and arg("bake") == "" and Loading.cover(get_tree(), "boot", "")
 	if paced:
 		process_mode = Node.PROCESS_MODE_DISABLED
 		get_viewport().disable_3d = true   # under the cover only the cover is drawn: the pictures in between cost next to nothing
 		await Loading.step("land")
 	MB.init_materials()
-	if arg("sheet") != "":
+	if arg("sheet") != "" or arg("customs") != "":   # (--customs=<id>: a custom between two people as a film strip)
 		await _sheet()
 		return
 	# the land comes first: the place in the save (or --site=N), so the saved buildings find their ground
@@ -491,6 +491,12 @@ func _ready() -> void:
 			await Review.check_glimmer(self)
 			get_tree().quit()
 			return
+		if arg("check") == "customs":
+			await ReviewCustoms.check(self)
+			get_tree().quit()
+			return
+		if arg("stage") != "":   # review: a custom played under the camera, for a picture
+			ReviewCustoms.stage(self, arg("stage"))
 		if arg("check") == "feast":
 			await ReviewFeast.check(self)
 			get_tree().quit()
@@ -667,7 +673,7 @@ func _sheet() -> void:
 	sky.t = float(arg("t", "0.3"))
 	sky.speed = 0.0
 	var vs := get_viewport().get_visible_rect().size
-	var fit := Sheet.build(self, arg("sheet"), vs.x / vs.y)
+	var fit := ReviewCustoms.strip(self, arg("customs"), vs.x / vs.y) if arg("customs") != "" else Sheet.build(self, arg("sheet"), vs.x / vs.y)
 	rig.set_process(false)
 	rig.target = fit[0]
 	rig.zoom = float(arg("zoom")) if arg("zoom") != "" else float(fit[1])
