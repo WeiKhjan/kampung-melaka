@@ -205,7 +205,7 @@ game/
     sfx.gd  cloud.gd  demo.gd  review.gd        sound, cloud saves, test towns and auto-player, capture helpers
   shaders/       one shared diorama material, water, sky, post-processing
   assets/audio   music and sounds (made by tools/make_audio.py)
-  assets/fonts   interface font (a subset of LXGW WenKai with just the characters the game uses, rebuilt by tools/make_font.py)
+  assets/fonts   interface font (a subset of LXGW WenKai, rebuilt by tools/make_font.py)
   assets/sites   the painted picture of each place (kept as painted: their importer is "keep", ui.gd reads the files)
 cloud/           Cloudflare Worker for hosting the browser version with saves
 tools/           make_audio.py, make_icons.py, make_font.py, make_site_pictures.sh, test_saves.gd, test_font.gd, test_cabaran.gd, test_weather.gd, test_boats.gd, test_places.gd, test_tours.gd

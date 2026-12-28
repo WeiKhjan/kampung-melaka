@@ -29,7 +29,7 @@ jobs:
         run: timeout 900 godot --headless --path game --import
       - name: Sound - every place and building asks for the sounds it should
         run: timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_sound.gd
-      # The font holds only the characters the game uses: a new one must be added to it (tools/make_font.py).
+      # In the browser a character that is not in the font shows as an empty box: it must be added (tools/make_font.py).
       - name: Every character the game writes is in its font, and every place has its picture
         run: |
           timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_font.gd 2>&1 | tee font.log
