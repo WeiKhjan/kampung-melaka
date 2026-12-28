@@ -32,6 +32,7 @@ static func install() -> void:
 	Anim.register("water_plants", {"fn": _water, "len": 5.2, "items": {"r": "dipper", "prop": "water_jar", "prop2": "bits_drops"}, "face": "calm"})
 	Anim.register("pick", {"fn": _pick, "len": 8.0, "items": {"l": "herb_basket", "r": "chilli", "prop": "chilli_bush"}, "face": "focus"})
 	Anim.register("feed", {"fn": _feed, "len": 3.0, "items": {"l": "feed_bowl", "prop": "hen", "prop2": "bits_grain"}, "face": "happy"})
+	Anim.register("butcher", {"fn": _butcher, "len": 2.6, "items": {"r": "parang"}, "face": "focus"})
 	Anim.register("chop", {"fn": _chop, "len": 1.9, "items": {"r": "axe", "prop2": "bits_chips"}, "face": "focus"})
 	Anim.register("split_wood", {"fn": _split, "len": 3.8, "items": {"r": "axe", "prop": "log_stump", "prop2": "half_l"}, "face": "focus"})
 	Anim.register("saw_log", {"fn": _saw, "len": 1.5, "items": {"r": "saw", "prop": "saw_trestle", "prop2": "bits_dust"}, "face": "focus"})
@@ -1854,6 +1855,22 @@ static func _washing(b: MB, x: float, col: Color, band: Color, ln: float, y := 0
 ## The turn that points a tool's +y axis along a direction.
 static func _aim(dir: Vector3) -> Vector3:
 	return Quaternion(Vector3.UP, dir.normalized()).get_euler()
+
+## A hunter down on his haunches over the kill, which lies at his feet (0.2 ahead): the left hand holds the hide
+## taut, the parang draws through in long strokes, then the cut is lifted clear and weighed in both hands.
+static func _butcher(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	var q := r.ph
+	var cut := 1.0 - Anim.hill(q, 0.66, 0.74, 0.96, 1.0)
+	var lift := Anim.hill(q, 0.68, 0.8, 0.93, 1.0)
+	var s := sin(q * TAU * 4.0) * cut
+	_haunch(p, r, 1.0)
+	p[J.CHEST] = Vector3(0.46 - lift * 0.3 + s * 0.05, -0.1 * cut + s * 0.07, 0)
+	p[J.HEAD] = Vector3(0.16 - lift * 0.2, -0.06 * cut, 0)
+	var hold := Vector3(0.05, 0.075, 0.2).lerp(Vector3(0.045, 0.2, 0.15), lift)
+	var blade := Vector3(-0.05 - s * 0.012, 0.1 + 0.012 * absf(s), 0.2 + s * 0.05).lerp(Vector3(-0.07, 0.17, 0.1), lift)
+	Anim.hand(p, L, hold, ROOT, 0.5)
+	Anim.hand(p, R, blade, ROOT, 0.5)
+	p[J.ITEM_R] = Vector3(1.25 - lift * 0.7, 0.0, 0.5 * cut)
 
 ## Short tasks use elapsed time, so even a late arrival sees the action from the beginning.
 static func _check_padi(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:

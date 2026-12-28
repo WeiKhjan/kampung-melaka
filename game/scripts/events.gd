@@ -201,7 +201,7 @@ func _choose() -> void:
 				g.story.note("funeral", ["c:" + c])
 			else:
 				g.story.note("funeral_of", [str(dead[3]), "c:" + c])
-			if forced == "" and not _hinted and ((c == "melayu" and g.find("kubur") == null) or (c == "cina" and g.find("kubur_cina") == null)):
+			if forced == "" and not _hinted and g.find(D.GRAVE_OF[c]) == null:
 				_hinted = true
 				g.toast.emit(L.t("ev_need_grave"), 0)
 	var hb := house(str(now["home"]))
@@ -316,8 +316,7 @@ func cradle() -> Festival.Act:
 
 ## Where a community lays its dead: [venue, spot of the new grave, its turn, door to walk to].
 func _ground(c: String) -> Array:
-	var id: String = {"melayu": "kubur", "cina": "kubur_cina"}.get(c, "")
-	var b := g.find(id) if id != "" else null
+	var b := g.find(D.GRAVE_OF[c])
 	if b != null:
 		var v := f.of(b)
 		var best := Vector2.INF
@@ -339,6 +338,14 @@ func _ground(c: String) -> Array:
 		return [null, bk[0], atan2((bk[1] as Vector2).x, (bk[1] as Vector2).y), bk[0]]
 	var e := edge(f.gate_of(Festival.FAITH[c]))
 	return [null, e, 0.0, e]
+
+## A place of remembrance on the bank of the river or the sea (the Indian rite when there is no cremation ground).
+func _by_water(p: Vector2) -> bool:
+	for dj in range(-2, 3):
+		for di in range(-2, 3):
+			if g.terrain.tile(floori(p.x) + di, floori(p.y) + dj) == Terrain.WATER:
+				return true
+	return false
 
 func _taken(p: Vector2) -> bool:
 	for e: Array in graves:
@@ -409,6 +416,9 @@ func rite() -> Festival.Act:
 		"cina":
 			things = [[ModelsFest.mesh("offer_qingming"), 1.5, 1.95, 0.0]]
 			l = [m.call(1.1, 2.2, FestActs.BACK, "incense", {}), m.call(1.6, 2.35, FestActs.BACK, "bow_low", {"own": true}), m.call(2.2, 2.1, FestActs.BACK, "paper_burn", {}), m.call(0.9, 1.5, FestActs.RIGHT, "doa", {"who": "@tokong_sami", "own": true})]
+		"india" when not _by_water(at):   # at the cremation ground: a lamp is lit in its niche, and flowers laid before it
+			things = [[ModelsStage.mesh("leaf_lamp"), 1.3, 1.9, 0.0, 0.0], [ModelsStage.mesh("leaf_lamp"), 1.7, 1.9, 0.0, 0.0]]
+			l = [m.call(1.5, 0.95, 0.0, "doa", {"who": "@sami", "own": true}), m.call(1.5, 2.15, FestActs.BACK, "offer", {"own": true}), m.call(1.0, 2.25, FestActs.BACK, "mourn", {"own": true, "fem": 1}), m.call(2.0, 2.25, FestActs.BACK, "doa", {"own": true})]
 		"india":   # at the river: flowers and little lamps go out with the water
 			l = [m.call(1.2, 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(1.75, 1.6, 0.0, "offer", {"own": true}), m.call(2.1, 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(0.85, 1.3, 0.0, "doa", {"own": true})]
 			var lamps: Array = []
@@ -424,10 +434,11 @@ func rite() -> Festival.Act:
 	for k in 7:
 		var x := 0.55 + (k % 4) * 0.6 + (0.3 if k > 3 else 0.0)
 		var z := 2.75 + (k / 4) * 0.45
-		if c == "india":
+		var water := c == "india" and _by_water(at)
+		if water:
 			z = 0.75 - (k / 4) * 0.42
 		if f.free_at(v.at(x, z)):
-			l.append(m.call(x, z, FestActs.BACK if c != "india" else 0.0, "mourn" if k % 3 == 0 else "idle", {"who": ["own", "guest"][k % 2], "own": true}))
+			l.append(m.call(x, z, FestActs.BACK if not water else 0.0, "mourn" if k % 3 == 0 else "idle", {"who": ["own", "guest"][k % 2], "own": true}))
 	var a := FestActs.scene(f, v, [c], l, things)
 	a.mid = Vector3(at.x, 0, at.y)
 	a.tick_cb = cb
@@ -456,8 +467,9 @@ func visitors(c: String) -> Festival.Act:
 		v.o = Vector2(e[1], e[2]) - Vector2(1.5, 1.5)
 		v.rot = e[3]
 		var back := FestActs.BACK
-		var z := 2.05 if c != "india" else 0.95
-		if c == "india":
+		var water := c == "india" and _by_water(Vector2(e[1], e[2]))
+		var z := 2.05 if not water else 0.95
+		if water:
 			back = 0.0
 		var a := FestActs.scene(f, v, [c], [FestActs.m(1.45, z, back, "grave_tend", {"own": true}), FestActs.m(1.95, z, back, "grave_pray" if c in ["melayu", "cina"] else "doa", {"own": true}), FestActs.m(1.0, z + 0.1, back, "doa", {"who": "kid", "own": true})])
 		a.mid = Vector3(e[1], 0, e[2])

@@ -89,9 +89,10 @@ func open_feast() -> void:
 			var rows: Array = [ui.row("c_" + c, L.t("c_" + c))]
 			if ev == "wedding":
 				rows.append(ui.row("smile", "+3", "good", "tip_fest_happy"))
+			rows.append_array(_when())
 			return rows))
 		_foot(false)
-		ui.rig.focus(f.scene_at(), 6.5)
+		_look(6.5)
 		return
 	var n := near()
 	if n.is_empty():
@@ -122,15 +123,40 @@ func open_feast() -> void:
 			rows.append(ui.row("sleep", L.t("st_holiday"), "", "tip_holiday"))
 		if w[1] != "":
 			rows.append(ui.row("up", (L.t("b_" + w[1]) if D.B.has(w[1]) else L.t(w[1])), "warn", "tip_fest_more"))
+		if int(n[1]) == 0:
+			rows.append_array(_when())
 		return rows))
 	_foot(true)
 	if int(n[1]) == 0 or not f.acts.is_empty():
-		ui.rig.focus(f.scene_at(), 6.5)
+		_look(6.5)
+
+## The camera goes to the scene only when there is one: before it begins (or after) it goes to the house or the
+## place of worship concerned if that is known, and otherwise stays where it is. Never to an empty spot.
+func _look(zoom: float) -> void:
+	var st: Array = f.status()
+	if st[2] != Vector3.INF:
+		ui.rig.focus(st[2], zoom)
+	if st[0] == "soon":
+		g.toast.emit(L.t("fest_starts", [_clock(st[1])]), 0)
+	elif st[0] == "over":
+		g.toast.emit(L.t("fest_done"), 0)
+
+## One chip that says where today's feast stands: under way, how long until it begins (counting down), or over.
+func _when() -> Array:
+	var st: Array = f.status()
+	match st[0]:
+		"on": return [ui.row("target", L.t("fest_now"), "good", "")]
+		"soon": return [ui.row("clock", L.t("fest_starts", [_clock(st[1])]), "warn", "")]
+	return [ui.row("clock", L.t("fest_done"), "", "")]
+
+static func _clock(secs: float) -> String:
+	var s := int(ceil(maxf(0.0, secs)))
+	return "%d:%02d" % [s / 60, s % 60]
 
 func _foot(_year: bool) -> void:
 	var h := ui.hbox(UI.GAP)
 	ui.sheet_body.add_child(h)
-	for e: Array in [["target", func() -> void: ui.rig.focus(f.scene_at(), 4.5), "fest_watch"], ["f_year", open_year, "fest_year"]]:
+	for e: Array in [["target", func() -> void: _look(4.5), "fest_watch"], ["f_year", open_year, "fest_year"]]:
 		var b := ui.ibtn("target", e[1], 2 if e[0] == "target" else 1, L.t(e[2]), 24)
 		b.icon = ui.tex_of(e[0], 24, true)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

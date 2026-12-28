@@ -220,8 +220,8 @@ func new_day() -> void:
 	var can: Array = []
 	if int(facts.get("won", -9)) >= g.day - 1 or (g.find("gelanggang") != null and g.pop >= 14):
 		can.append("silat")
-	if g.pop >= 12 and float(g.res.get("padi", 0.0)) >= FULL * g.cap:
-		can.append("wayang")
+	if g.pop >= 12 and float(g.res.get("padi", 0.0)) >= FULL * g.cap and g.find("wayang") == null:
+		can.append("wayang")   # (a kampung with a shadow play stage of its own has its plays there)
 	if g.story.season() != "calm" and g.pop >= 10:
 		can.append("wau")
 	can.shuffle()

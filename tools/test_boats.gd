@@ -67,6 +67,11 @@ func _run() -> void:
 				gained += 1
 	_check(gained < count - 20, "and the land behind it (%d tiles still out of reach)" % gained)
 	if other.x >= 0:
+		if g.occ.has(other):   # (the far landing was put on that very spot: any other spot out of reach will do)
+			for j in Terrain.N:
+				for i in Terrain.N:
+					if g.occ.has(other) and not g.reachable(i, j) and g.can_place("pangkalan", i, j) == "":
+						other = Vector2i(i, j)
 		_check(g.can_place("pangkalan", other.x, other.y) == "", "a further landing may stand on any bank")
 	# somebody crosses: by the lane, in a boat, and faster than on foot
 	g.recompute()

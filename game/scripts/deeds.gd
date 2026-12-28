@@ -362,6 +362,14 @@ const AT := {
 		{"id": "lookout", "icon": "eye", "name": ["帮忙放哨", "Keep a lookout", "Tolong berkawal"], "anim": "look_up", "secs": 8, "joy": 0.1, "say": [
 			["林子和海面，都静静的。", "All is still, on the sea and in the trees.", "Hutan dan laut, semuanya tenang."]]},
 	],
+	"wakaf": [   # seaside pavilion
+		{"id": "rest", "icon": "sit", "name": ["坐下吹吹海风", "Sit in the sea breeze", "Duduk menikmati angin laut"], "anim": "idle", "secs": 10, "seat": "stool", "joy": 0.2, "say": [
+			["海风吹过来，心也跟着静了。", "The breeze comes in off the water and the mind goes quiet.", "Angin laut bertiup, hati pun tenang."],
+			["看着船慢慢走远，坐了好一会儿。", "You sit a good while, watching a boat grow small.", "Lama duduk, melihat perahu semakin jauh."]]},
+		{"id": "angle", "icon": "ikan", "name": ["在栏杆边钓鱼", "Cast a line from the rail", "Memancing dari tepi"], "anim": "fish", "secs": 12, "say": [
+			["浮标动了一下，又不动了。", "The float dips once, and then lies still again.", "Pelampung bergerak sekali, kemudian diam semula."],
+			["钓上一条小的，又放回水里。", "A small one comes up, and goes back into the water.", "Dapat seekor yang kecil, lalu dilepaskan semula."]]},
+	],
 	"bomba": [
 		{"id": "pump", "icon": "fire", "name": ["试试竹水枪", "Try the bamboo squirt", "Cuba pemancut buluh"], "anim": "squirt", "secs": 7, "joy": 0.2, "say": [
 			["水柱喷得老高，还下了一阵小雨！", "The jet goes up high and comes down as rain!", "Air memancut tinggi, turun macam hujan!"]]},

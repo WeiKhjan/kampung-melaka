@@ -15,6 +15,25 @@ func _check(ok: bool, what: String) -> void:
 
 func _initialize() -> void:
 	var n := Terrain.N
+	# a new kampung begins in the jungle: round its palace there is a glade to build the first things in
+	Terrain.wild_on = true
+	for site in Terrain.SITES.size():
+		Terrain.use_site(site)
+		var s0: Dictionary = Terrain.site()
+		var t0 := Terrain.new()
+		for e: Array in [["istana", s0["istana"]], ["rumah", s0["rumah"]]]:
+			var def0: Dictionary = D.B[e[0]]
+			for dj in int(def0["d"]):
+				for di in int(def0["w"]):
+					_check(t0.buildable(int(e[1][0]) + di, int(e[1][1]) + dj), "%s, in the jungle: the %s cannot stand at %s" % [s0["id"], e[0], e[1]])
+		var glade := 0
+		for dj in range(-12, 16):
+			for di in range(-12, 16):
+				glade += 1 if t0.buildable(int(s0["istana"][0]) + di, int(s0["istana"][1]) + dj) else 0
+		_check(glade >= 120, "%s, in the jungle: only %d buildable tiles in the glade round the palace" % [s0["id"], glade])
+		t0.free()
+	# the rules of the places themselves are for the land once it is open country
+	Terrain.wild_on = false
 	for site in Terrain.SITES.size():
 		Terrain.use_site(site)
 		var s: Dictionary = Terrain.site()
