@@ -166,6 +166,7 @@ const UIT := {
 	"next_grow": ["下一章，等甘榜再热闹一点就来。", "The next chapter comes when the kampung has grown a little.", "Bab seterusnya tiba apabila kampung bertambah ramai sedikit."],
 	"waits": ["有一章在等你，不着急。", "A chapter is waiting for you. No hurry.", "Satu bab sedang menunggu. Tidak perlu tergesa-gesa."],
 	"tonight": ["下一个天晴的傍晚，到水边去。", "On the next fine evening, down by the water.", "Pada petang cerah yang berikut, di tepi air."],
+	"evening": ["那个傍晚到了：到水边去看看。", "The evening has come: down by the water.", "Petang itu sudah tiba: mari ke tepi air."],
 	"soon": ["这里的故事还没开始，快了。", "The story here has not begun yet. Soon.", "Kisah di sini belum bermula. Tidak lama lagi."],
 	"end": ["讲完了", "The end", "Tamat"],
 	"kept": ["故事讲完了，是第%d天的事。这本书会一直留着它。", "The story is told; it ended on day %d. The book keeps it.", "Kisah ini sudah tamat pada hari ke-%d. Buku ini menyimpannya."],
@@ -191,6 +192,8 @@ var told := 0               # how often a chapter has been pointed out (review)
 var _boat: MeshInstance3D
 var _boat_key := ""
 var _dock_day := -1
+var _rider: Agents.Unit    # whoever stands in the boat just now
+var _go_t := -1.0           # the launch: the scene's time at which she begins to move (-1: not yet)
 var _early := false        # the evening was planned before the day's shows
 var _slide := 1.0           # the launch: 0 on the rollers, 1 afloat
 var _on: Array = []         # our scenes that are on: [act, the act's time at which it is next heard]
@@ -221,6 +224,8 @@ func clear() -> void:
 	read = true
 	end_day = -1
 	_slide = 1.0
+	_go_t = -1.0
+	_early = false
 	_on = []
 	_unplan()
 	_boat_refresh()
@@ -623,6 +628,7 @@ func _unplan() -> void:
 	if f == null:
 		return
 	f.end(KEY)
+	_ashore()
 	for k in range(f._plan.size() - 1, -1, -1):
 		if str(f._plan[k][3]) == KEY:
 			f._plan.remove_at(k)
@@ -687,8 +693,10 @@ func _finish(where: Callable) -> void:
 	end_day = g.day
 	read = false
 	_slide = 0.0
+	_go_t = -1.0
 	g.story.note("kisah_end", ["y:n"])
-	g.drama.emit(where, 16.0)
+	g.spot.emit(ui("evening"), 2, where)
+	_camera(where)
 	g.changed.emit()
 
 func tick(dt: float) -> void:
@@ -712,6 +720,8 @@ func tick(dt: float) -> void:
 			var s: Array = VOICE[randi() % VOICE.size()]
 			f.sound(s[0], a.where() + Vector3(0, 0.3, 0), s[1])
 			e[1] = a.t + randf_range(6.0, 11.0)
+	if _rider != null and (_rider.director != f or _on.is_empty()):
+		_ashore()
 	if ph == "end" and _slide < 1.0 and _on.is_empty():
 		_slide = 1.0   # (the evening was cut short: she is in the water all the same)
 		_boat_refresh()
@@ -752,7 +762,7 @@ func _force() -> void:
 		forced = keep
 		_unplan()
 	_boat_refresh()
-	_fest()._plan.append([-0.03, 0.97, func() -> Festival.Act: return _begin(c, second), KEY, null, false])
+	_fest()._plan.append([-0.03, 0.97, func() -> Festival.Act: return _begin(c, second), "main", null, false])   # ("main": --look=1 follows it)
 
 # ---------- the boat on the bank ----------
 
@@ -762,18 +772,18 @@ static func mesh(id: String) -> ArrayMesh:
 		var p := id.split(":")
 		var wood := MB.C("b08a58")
 		match p[0]:
-			"ribs":   # the keel on its blocks and the ribs standing up from it
+			"ribs":   # the keel on its blocks, stem and stern post, and the ribs standing up from it; planks waiting beside
 				_blocks(b)
-				b.box(0.05, 0.05, 1.5, 0, 0.1, 0, wood.darkened(0.2), MB.WOOD)
-				for k in 7:
-					var z := -0.6 + k * 0.2
-					var w := 0.2 * (1.0 - pow(absf(z) / 0.78, 2.0))
+				b.box(0.06, 0.06, 1.7, 0, 0.09, 0, wood.darkened(0.25), MB.WOOD)
+				for k in 8:
+					var z := -0.7 + k * 0.2
+					var w := 0.2 * (1.0 - pow(absf(z) / 0.95, 2.0))
 					for s: float in [-1.0, 1.0]:
-						b.box(0.03, 0.26, 0.03, s * (w * 0.6 + 0.02), 0.12, z, wood, MB.WOOD, Vector3(0, 0, -s * 0.45))
+						b.box(0.035, 0.3, 0.035, s * (w * 0.55 + 0.03), 0.13, z, wood, MB.WOOD, Vector3(0, 0, -s * 0.5))
 				for s: float in [-1.0, 1.0]:
-					b.box(0.035, 0.36, 0.035, 0, 0.1, s * 0.74, wood.darkened(0.1), MB.WOOD, Vector3(s * 0.35, 0, 0))
-				b.box(0.3, 0.02, 0.05, 0.32, 0.01, 0.2, wood.lightened(0.1), MB.WOOD, Vector3(0, 0.4, 0))
-				b.box(0.34, 0.02, 0.05, 0.36, 0.03, 0.26, wood.lightened(0.15), MB.WOOD, Vector3(0, 0.25, 0))
+					b.box(0.045, 0.42, 0.045, 0, 0.1, s * 0.84, wood.darkened(0.15), MB.WOOD, Vector3(s * 0.4, 0, 0))
+				for k in 3:
+					b.box(0.07, 0.016, 1.1, -0.42 - k * 0.03, 0.004 + k * 0.017, 0.1 - k * 0.06, wood.lightened(0.08 + 0.05 * k), MB.WOOD, Vector3(0, 0.06 * k, 0))
 			"hull", "named", "afloat":
 				var wide := p.size() > 1 and p[1] == "1"
 				var done := p[0] != "hull"
@@ -781,7 +791,7 @@ static func mesh(id: String) -> ArrayMesh:
 				var rail := (MB.C("2f6f9a") if p.size() > 2 and p[2] == "0" else MB.C("d0a52a")) if done else wood.lightened(0.15)
 				if p[0] != "afloat":
 					_blocks(b)
-				b.at(0, 0.0 if p[0] == "afloat" else 0.13, 0, 0, 1.12)
+				b.at(0, 0.0 if p[0] == "afloat" else 0.13, 0, 0, 1.3)
 				Models._w_boat(b, col, rail, 1.0, 0.46 if wide else 0.3)
 				if done:   # her name on the bow, and a pennant
 					for s: float in [-1.0, 1.0]:
@@ -800,8 +810,8 @@ static func mesh(id: String) -> ArrayMesh:
 	return _meshes[id]
 
 static func _blocks(b: MB) -> void:
-	for z: float in [-0.42, 0.42]:
-		b.cyl(0.045, 0.045, 0.5, -0.25, 0.045, z, MB.C("6b4a2c"), MB.WOOD, 7, Vector3(0, 0, PI * 0.5))
+	for z: float in [-0.48, 0.48]:
+		b.cyl(0.045, 0.045, 0.56, 0.28, 0.045, z, MB.C("6b4a2c"), MB.WOOD, 7, Vector3(0, 0, PI * 0.5))
 
 ## What the boat looks like at this point of the story ("" = there is none yet).
 func boat_key() -> String:
@@ -829,7 +839,7 @@ func _dock_ok() -> bool:
 		if (f.free_at(p) and not g.occ.has(Vector2i(p.floor()))) or _dock_day == g.day:
 			return true
 	_dock_day = g.day   # (looked for once a day at most)
-	var sh: Array = f.threads.shore(f._heart(), 3.0)
+	var sh := _bank_place()
 	if sh.is_empty():
 		sh = f.bank(f._heart())
 	if sh.is_empty():
@@ -837,6 +847,44 @@ func _dock_ok() -> bool:
 	var d := (sh[1] as Vector2).normalized()
 	dock = [(sh[0] as Vector2).x, (sh[0] as Vector2).y, d.x, d.y]
 	return true
+
+## A stretch of open bank for a boat on its blocks and a few people about it, [where, which way the water is]: in
+## view, clear of buildings, bridges and landings, with room along the water and behind; the nearer the heart of
+## the kampung the better. [] if there is none.
+func _bank_place() -> Array:
+	var f := _fest()
+	var th := f.threads
+	var heart := f._heart()
+	var best: Array = []
+	var most := -1e9
+	for j in range(3, Terrain.N - 3):
+		for i in range(3, Terrain.N - 3):
+			var c := Vector2(i + 0.5, j + 0.5)
+			if not f.free_at(c) or g.occ.has(Vector2i(i, j)) or th._solemn(i, j) or not th._open(i, j):
+				continue
+			for q: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+				if g.terrain.tile(i + q.x, j + q.y) != Terrain.WATER or g.terrain.tile(i + q.x * 2, j + q.y * 2) != Terrain.WATER:
+					continue
+				var s := Vector2i(-q.y, q.x)
+				var ok := true
+				var built := 0
+				for al in range(-2, 3):
+					for bk in range(-1, 3):   # (from the water's edge to two tiles inland)
+						var t := Vector2i(i, j) + s * al - q * bk
+						if g.terrain.bridge.has(t) or g.terrain.ferry.has(t):
+							ok = false
+						elif bk >= 0 and absi(al) <= 1 and bk <= 1 and (not f.free_at(Vector2(t) + Vector2(0.5, 0.5)) or g.occ.has(t)):
+							ok = false
+						elif g.occ.has(t) or th._tall(t.x, t.y) > 0:
+							built += 1
+				if not ok:
+					continue
+				var score := -c.distance_to(heart) * 0.6 - built * 4.0 + (100.0 if not th._screened(c) and not th._screened(c - Vector2(q)) else 0.0)
+				if score > most:
+					most = score
+					best = [c + Vector2(q) * 0.2, Vector2(q)]
+				break
+	return best
 
 func _boat_refresh() -> void:
 	var f := _fest()
@@ -864,6 +912,32 @@ func _boat_refresh() -> void:
 	_boat.position = land.lerp(sea, k)
 	_boat.position.y += 0.13 * (1.0 - k) * (1.0 if key.begins_with("afloat") else 0.0)   # (off the rollers by and by)
 	_boat.rotation.y = atan2(-d.y, d.x)   # along the bank
+
+## The child who chose the bow stands in it, and goes out with her (as somebody in the player's boat does: Agents).
+func _ride(a: Festival.Act) -> void:
+	if picks.size() < 2 or int(picks[1]) != 0 or _boat == null or not is_instance_valid(_boat):
+		return
+	var u := unit("k")
+	if u == null:
+		return
+	for q: Festival.Part in a.parts:
+		if q.u == u and q.mode == Festival.AT:
+			_rider = u
+			u.aboard = true
+			u.deck_y = _boat.position.y + (0.11 if _boat_key.begins_with("afloat") else 0.24)
+			u.pos = Vector2(_boat.position.x, _boat.position.z) + Vector2(-float(dock[3]), float(dock[2])) * 0.5
+
+## ...and is set ashore again when the evening is over.
+func _ashore() -> void:
+	var u := _rider
+	_rider = null
+	if u == null:
+		return
+	u.aboard = false
+	if not u.gone and dock.size() == 4:
+		u.pos = Vector2(dock[0], dock[1]) - Vector2(dock[2], dock[3]) * 0.7
+		if is_instance_valid(u.node):
+			g.agents._place(u)
 
 # ---------- helpers for the scenes ----------
 
@@ -946,13 +1020,13 @@ func _s0(second: bool) -> Festival.Act:
 		return null
 	var l: Array = []
 	if not second:
-		_put(l, "t", -0.1, 0.62, 0.0, "watch", {"next": [["watch", 6.0], ["wipe_brow", 3.0], ["carve", 4.0], ["watch", 5.0], ["yawn_stretch", 3.0]]})
-		_put(l, "k", 0.75, 0.8, [0.0, 0.0], "watch", {"seat": "squat", "next": [["watch", 7.0], ["point", 3.0], ["watch", 5.0]]})
+		_put(l, "t", -0.5, 0.7, [0.0, 0.0], "watch", {"next": [["watch", 6.0], ["wipe_brow", 3.0], ["carve", 4.0], ["watch", 5.0], ["yawn_stretch", 3.0]]})
+		_put(l, "k", 0.85, 0.85, [0.0, 0.0], "watch", {"seat": "squat", "next": [["watch", 7.0], ["point", 3.0], ["watch", 5.0]]})
 	else:
 		var hard := [["carve", 7.0], ["wipe_brow", 2.5], ["polish", 6.0], ["carve", 6.0]] if int(picks[0]) == 0 else [["saw_log", 7.0], ["wipe_brow", 2.5], ["build_post", 6.0], ["saw_log", 6.0]]
-		_put(l, "t", -0.1, 0.6, 0.0, hard[0][0], {"next": hard})
-		_put(l, "k", 0.75, 0.8, [0.0, 0.0], "cheer", {"next": [["cheer", 3.0], ["watch", 6.0], ["clap", 3.0], ["point", 3.0]]})
-		_put(l, "kid", 1.15, 1.0, [0.0, 0.0], "watch", {"seat": "floor", "next": _kids(1)})
+		_put(l, "t", -0.3, 0.7, 0.0, hard[0][0], {"next": hard})
+		_put(l, "k", 0.75, 0.9, [0.0, 0.0], "cheer", {"next": [["cheer", 3.0], ["watch", 6.0], ["clap", 3.0], ["point", 3.0]]})
+		_put(l, "kid", 1.15, 1.1, [0.0, 0.0], "watch", {"seat": "floor", "next": _kids(1)})
 		_put(l, "kin", -1.0, 1.1, [0.0, 0.0], "watch", {"next": [["watch", 7.0], ["talk", 4.0], ["laugh", 3.0]]})
 	return _scene(l)
 
@@ -962,19 +1036,19 @@ func _s1(second: bool) -> Festival.Act:
 		return null
 	var l: Array = []
 	if not second:
-		_put(l, "t", -0.1, 0.6, 0.0, "carve", {"next": [["carve", 6.0], ["wipe_brow", 3.0], ["listen", 4.0], ["carve", 5.0], ["yawn_stretch", 3.0]]})
-		_put(l, "k", 0.45, 0.75, [-0.1, 0.6], "talk", {"next": [["talk", 4.0], ["point", 3.0], ["talk", 4.0], ["look_far", 4.0], ["wave", 2.5]]})
+		_put(l, "t", -0.3, 0.7, 0.0, "carve", {"next": [["carve", 6.0], ["wipe_brow", 3.0], ["listen", 4.0], ["carve", 5.0], ["yawn_stretch", 3.0]]})
+		_put(l, "k", 0.3, 0.85, [-0.3, 0.7], "talk", {"next": [["talk", 4.0], ["point", 3.0], ["talk", 4.0], ["look_far", 4.0], ["wave", 2.5]]})
 		_put(l, "e", -1.0, 1.05, [0.0, 0.5], "watch", {"seat": "floor", "next": [["watch", 7.0], ["laugh", 3.0], ["listen", 5.0]]})
 	elif int(picks[1]) == 0:   # two at the water's edge, looking out
-		_put(l, "t", 1.05, 0.2, 0.0, "look_far", {"next": [["look_far", 6.0], ["point", 3.0], ["talk", 4.0], ["wipe_brow", 3.0]]})
-		_put(l, "k", 1.4, 0.22, 0.0, "point", {"next": [["point", 3.0], ["cheer", 3.0], ["look_far", 5.0], ["clap", 3.0], ["wave", 3.0]]})
+		_put(l, "t", 1.2, 0.2, 0.0, "look_far", {"next": [["look_far", 6.0], ["point", 3.0], ["talk", 4.0], ["wipe_brow", 3.0]]})
+		_put(l, "k", 1.55, 0.22, 0.0, "point", {"next": [["point", 3.0], ["cheer", 3.0], ["look_far", 5.0], ["clap", 3.0], ["wave", 3.0]]})
 		_put(l, "e", -1.0, 1.05, [1.2, 0.2], "watch", {"seat": "floor", "next": [["watch", 7.0], ["laugh", 3.0]]})
 	else:   # the elder tells of the ships; the child, and soon others, at her feet
 		_put(l, "e", 1.1, 0.75, [1.1, 0.2], "talk", {"seat": "floor", "next": [["talk", 6.0], ["point", 3.0], ["look_far", 4.0], ["talk", 5.0], ["laugh", 3.0]]})
 		_put(l, "k", 1.45, 0.4, [1.1, 0.75], "listen", {"seat": "floor", "next": [["listen", 8.0], ["clap", 2.5], ["listen", 6.0]]})
 		_put(l, "kid", 0.75, 0.38, [1.1, 0.75], "listen", {"seat": "floor", "next": _kids(2)})
 		_put(l, "kid", 1.6, 0.85, [1.1, 0.75], "listen", {"seat": "squat", "next": _kids(4)})
-		_put(l, "t", -0.1, 0.6, 0.0, "carve", {"next": [["carve", 7.0], ["listen", 4.0], ["polish", 5.0]]})
+		_put(l, "t", -0.3, 0.7, 0.0, "carve", {"next": [["carve", 7.0], ["listen", 4.0], ["polish", 5.0]]})
 	return _scene(l)
 
 ## Two houses and one jackfruit.
@@ -1028,18 +1102,18 @@ func _s4(second: bool) -> Festival.Act:
 	var l: Array = []
 	var things: Array = []
 	if not second:
-		_put(l, "t", -0.1, 0.55, 0.0, "lift_up", {"next": [["lift_up", 2.0], ["set_down", 2.0], ["wipe_brow", 3.0], ["lift_up", 2.0], ["set_down", 2.0], ["talk", 3.0]]})
-		_put(l, "a", -0.95, 0.5, 0.2, "lift_up", {"walk": "carry_log", "next": [["set_down", 2.0], ["lift_up", 2.0], ["watch", 4.0], ["wipe_brow", 3.0]]})
-		_put(l, "b", 0.85, 0.5, -0.2, "hook_pull", {"next": [["hook_pull", 5.0], ["watch", 3.0], ["wipe_brow", 3.0], ["hook_pull", 4.0]]})
-		_put(l, "k", 0.45, 1.05, [0.0, 0.0], "talk", {"next": [["talk", 4.0], ["point", 3.0], ["cheer", 3.0], ["watch", 4.0]]})
-		_put(l, "e", -0.6, 1.25, [0.0, 0.0], "watch", {"seat": "floor", "next": [["watch", 7.0], ["laugh", 3.0], ["talk", 4.0]]})
+		_put(l, "t", -0.1, 0.68, 0.0, "lift_up", {"next": [["lift_up", 2.0], ["set_down", 2.0], ["wipe_brow", 3.0], ["lift_up", 2.0], ["set_down", 2.0], ["talk", 3.0]]})
+		_put(l, "a", -0.8, 0.68, 0.2, "lift_up", {"walk": "carry_log", "next": [["set_down", 2.0], ["lift_up", 2.0], ["watch", 4.0], ["wipe_brow", 3.0]]})
+		_put(l, "b", 0.7, 0.68, -0.2, "hook_pull", {"next": [["hook_pull", 5.0], ["watch", 3.0], ["wipe_brow", 3.0], ["hook_pull", 4.0]]})
+		_put(l, "k", 0.4, 1.2, [0.0, 0.0], "talk", {"next": [["talk", 4.0], ["point", 3.0], ["cheer", 3.0], ["watch", 4.0]]})
+		_put(l, "e", -0.6, 1.4, [0.0, 0.0], "watch", {"seat": "floor", "next": [["watch", 7.0], ["laugh", 3.0], ["talk", 4.0]]})
 	else:   # the child paints the name; the rest hold her steady and have opinions
-		_put(l, "k", 0.62, 0.42, 0.0, "sketch", {"next": [["sketch", 8.0], ["watch", 3.0], ["sketch", 7.0], ["cheer", 2.5]]})
-		_put(l, "e", 1.0, 0.75, [0.62, 0.3], "point" if int(picks[4]) == 1 else "watch", {"next": [["point", 3.0], ["talk", 5.0], ["watch", 4.0]] if int(picks[4]) == 1 else [["watch", 6.0], ["laugh", 3.0], ["clap", 3.0]]})
-		_put(l, "a", -0.75, 0.5, 0.2, "talk", {"next": [["talk", 4.0], ["point", 3.0], ["laugh", 3.0], ["watch", 4.0]]})
-		_put(l, "b", -0.25, 0.55, 0.0, "watch", {"next": [["watch", 4.0], ["talk", 4.0], ["laugh", 3.0], ["point", 3.0]]})
-		_put(l, "t", 0.1, 1.05, [0.3, 0.0], "clap", {"next": [["clap", 3.0], ["watch", 6.0], ["laugh", 3.0], ["wipe_brow", 3.0]]})
-		_put(l, "kid", 1.3, 1.1, [0.62, 0.3], "watch", {"seat": "squat", "next": _kids(1)})
+		_put(l, "k", 0.66, 0.62, 0.0, "sketch", {"next": [["sketch", 8.0], ["watch", 3.0], ["sketch", 7.0], ["cheer", 2.5]]})
+		_put(l, "e", 1.1, 0.9, [0.62, 0.3], "point" if int(picks[4]) == 1 else "watch", {"next": [["point", 3.0], ["talk", 5.0], ["watch", 4.0]] if int(picks[4]) == 1 else [["watch", 6.0], ["laugh", 3.0], ["clap", 3.0]]})
+		_put(l, "a", -0.8, 0.68, 0.2, "talk", {"next": [["talk", 4.0], ["point", 3.0], ["laugh", 3.0], ["watch", 4.0]]})
+		_put(l, "b", -0.25, 0.7, 0.0, "watch", {"next": [["watch", 4.0], ["talk", 4.0], ["laugh", 3.0], ["point", 3.0]]})
+		_put(l, "t", 0.15, 1.2, [0.3, 0.0], "clap", {"next": [["clap", 3.0], ["watch", 6.0], ["laugh", 3.0], ["wipe_brow", 3.0]]})
+		_put(l, "kid", 1.4, 1.25, [0.62, 0.3], "watch", {"seat": "squat", "next": _kids(1)})
 	return _scene(l, things)
 
 ## The evening: getting ready in the afternoon; then the whole kampung by the water.
@@ -1049,8 +1123,8 @@ func _s5(second: bool) -> Festival.Act:
 	var l: Array = []
 	var things: Array = []
 	if not second:
-		_put(l, "t", -0.1, 0.55, 0.0, "polish", {"next": [["polish", 6.0], ["watch", 3.0], ["polish", 5.0], ["wipe_brow", 3.0]]})
-		_put(l, "k", 0.7, 0.8, [0.0, 0.0], "cheer", {"next": [["cheer", 2.5], ["point", 3.0], ["wave", 3.0], ["clap", 2.5]]})
+		_put(l, "t", -0.1, 0.68, 0.0, "polish", {"next": [["polish", 6.0], ["watch", 3.0], ["polish", 5.0], ["wipe_brow", 3.0]]})
+		_put(l, "k", 0.7, 0.9, [0.0, 0.0], "cheer", {"next": [["cheer", 2.5], ["point", 3.0], ["wave", 3.0], ["clap", 2.5]]})
 		_put(l, "a", -1.0, 1.1, BACK, "sweep", {"next": [["sweep", 7.0], ["talk", 3.0], ["sweep", 5.0]]})
 		_put(l, "b", -0.5, 1.45, BACK - 0.4, "set_down", {"walk": "carry", "next": [["set_down", 2.0], ["talk", 4.0], ["lift_up", 2.0], ["laugh", 3.0]]})
 		_put(l, "e", 1.0, 1.2, [0.0, 0.0], "talk", {"seat": "floor", "next": [["talk", 5.0], ["sing", 5.0], ["watch", 5.0]]})
@@ -1060,9 +1134,9 @@ func _s5(second: bool) -> Festival.Act:
 	var lamps := int(picks[5]) == 0
 	var p := picks
 	# the boatbuilder at her stern; the child in the bow, or by the elder
-	_put(l, "t", -0.75, 0.42, 0.0, "cheer", {"next": [["watch", 6.0], ["wipe_brow", 3.0], ["cheer", 4.0], ["wave", 3.0], ["clap", 4.0]]})
+	_put(l, "t", -0.6, 0.68, 0.0, "cheer", {"next": [["watch", 6.0], ["wipe_brow", 3.0], ["cheer", 4.0], ["wave", 3.0], ["clap", 4.0]]})
 	if int(p[1]) == 0:
-		_put(l, "k", 0.55, 0.3, 0.0, "look_far", {"next": [["point", 3.0], ["look_far", 5.0], ["cheer", 3.0], ["wave", 3.0]]})
+		_put(l, "k", 0.5, 0.0, 0.0, "look_far", {"next": [["point", 3.0], ["look_far", 5.0], ["cheer", 3.0], ["wave", 3.0]]})
 	else:
 		_put(l, "k", 1.45, 0.82, [0.9, 1.3], "talk", {"seat": "floor", "next": [["talk", 5.0], ["point", 3.0], ["sing", 4.0], ["clap", 3.0]]})
 		_put(l, "kid", 1.75, 1.2, [1.45, 0.82], "listen", {"seat": "floor", "next": _kids(2)})
@@ -1079,8 +1153,8 @@ func _s5(second: bool) -> Festival.Act:
 		_thing(things, ModelsTale.mesh("tikar:1.3:0.9"), -1.15, 1.3)
 		_thing(things, mesh("pot"), -1.15, 1.3, 0.0, 0.012)
 	else:
-		_put(l, "a", -1.25, 0.5, 0.15, "hook_pull", {"next": [["hook_pull", 5.0], ["talk", 3.0], ["laugh", 3.0], ["cheer", 3.0]]})
-		_put(l, "b", -1.6, 0.52, 0.15, "hook_pull", {"next": bsing + [["hook_pull", 5.0], ["point", 3.0], ["talk", 3.0], ["cheer", 3.0]]})
+		_put(l, "a", -1.3, 0.62, 0.15, "hook_pull", {"next": [["hook_pull", 5.0], ["talk", 3.0], ["laugh", 3.0], ["cheer", 3.0]]})
+		_put(l, "b", -1.7, 0.64, 0.15, "hook_pull", {"next": bsing + [["hook_pull", 5.0], ["point", 3.0], ["talk", 3.0], ["cheer", 3.0]]})
 	# how the evening began: lamps along the bank, or supper on the mats
 	if lamps:
 		for q in 7:
@@ -1110,10 +1184,19 @@ func _s5(second: bool) -> Festival.Act:
 	if not lamps:
 		_lamp(s, 0.0, 1.75, 1.1, 2.6)
 	s.tick_cb = func(a: Festival.Act, _dt: float) -> void:
+		_ride(a)
 		if ph != "end" or _slide >= 1.0:
 			return
+		if _go_t < 0.0:   # she goes in once people have come down to the water: everybody's moment
+			var there := 0
+			for q: Festival.Part in a.parts:
+				there += 1 if q.mode == Festival.AT else 0
+			if (there * 10 >= a.parts.size() * 7 and a.t > 4.0) or a.t > 45.0 or forced != "":
+				_go_t = a.t + (5.0 if forced == "" else 0.0)
+				g.drama.emit(func() -> Vector3: return a.where() if _fest().acts.has(a) else Vector3.INF, 16.0)
+			return
 		var was := _slide
-		_slide = smoothstep(9.0, 21.0, a.t)
+		_slide = smoothstep(_go_t, _go_t + 12.0, a.t)
 		_boat_refresh()
 		if was < 0.5 and _slide >= 0.5:
 			_fest().sound("cheer", a.where(), 0.6)
