@@ -539,10 +539,6 @@ static func _cat(b: MB) -> void:
 static func _uni(r: Anim.Rig, t: float, ln: float, lag := 0.0) -> float:
 	return fposmod(t / r.tempo - lag, ln) / ln
 
-## Which repetition of the shared cycle this is.
-static func _nth(r: Anim.Rig, t: float, ln: float) -> int:
-	return floori(t / r.tempo / ln)
-
 ## A small personal delay, so that people in step are not machines.
 static func _late(r: Anim.Rig, most: float) -> float:
 	return r.rnd(5) * most
@@ -1096,7 +1092,6 @@ static func _kolam_draw(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 		p[J.EXPR].x = 1.0
 		p[J.FACE] = Vector3(w * 0.8, 0, 0.6)
 
-const SALAM_D := 0.46     # younger and elder, both adults
 
 ## Raya: on the knees before an elder, taking the offered hand in both of one's own, the forehead lowered to it.
 static func _salam_elder(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
@@ -1147,7 +1142,6 @@ static func _salam_receive(p: PackedVector3Array, r: Anim.Rig, t: float, _k: flo
 		Anim.talk(p, t)
 		p[J.HEAD].x += sin(c * 6.0) * 0.04
 
-const ANGPOW_D := 0.38    # adult and child
 
 ## Chinese New Year: a red packet from the sleeve, given with both hands; then fist in palm for luck, and a wave.
 static func _ang_pow(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
@@ -1639,7 +1633,6 @@ static func _tuak_toast(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	else:
 		p[J.EXPR].x = 1.0
 
-const JOGET_D := 0.5
 
 ## Joget: step, heel tap and swing to one side, back to the other, then a quick turn. A man and a woman facing each
 ## other move the same way round, since the women dance it mirrored.

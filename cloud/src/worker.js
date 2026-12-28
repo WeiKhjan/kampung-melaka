@@ -1,6 +1,7 @@
 // Kampung Malaysia — hosting and cloud saves.
 //
-//   GET  /index.wasm        the engine, stored gzip-compressed (the plain file is over the 25 MiB asset limit)
+//   GET  /index.wasm        the engine, stored compressed (the plain file is over the 25 MiB asset limit): Brotli for
+//                           the browsers that take it, gzip for the rest
 //   GET  /index.pck         the game's data: when it is over that limit too it is stored in pieces, sent here as one file
 //   POST /api/save          body: the save (JSON)            -> {code, rev}     a new kampung code
 //   PUT  /api/save/<code>?rev=N  body: the save (JSON)       -> {code, rev}     overwrite, if save N is still the newest;
@@ -323,13 +324,18 @@ export default {
       catch (e) { return json({ error: "server", detail: String(e && e.message || e) }, 500); }
     }
     if (url.pathname === "/index.wasm") {
-      const packed = await env.ASSETS.fetch(new Request(new URL("/index.wasm.gz", url), { method: "GET" }));
+      // what the visitor's browser takes: Cloudflare may have rewritten the header by the time it gets here
+      const takes = String((request.cf && request.cf.clientAcceptEncoding) || request.headers.get("accept-encoding") || "");
+      const stored = (ext) => env.ASSETS.fetch(new Request(new URL("/index.wasm." + ext, url), { method: "GET" }));
+      let packed = /(^|[\s,])br\s*(;\s*q=(?!0(\.0*)?\s*(,|$))[^,]*)?\s*(,|$)/i.test(takes) ? await stored("br") : null;
+      const how = packed && packed.ok ? "br" : "gzip";
+      if (how === "gzip") packed = await stored("gz");   // (also when a build has no Brotli copy)
       if (!packed.ok) return packed;
       return new Response(request.method === "HEAD" ? null : packed.body, {
-        encodeBody: "manual",   // the bytes are already gzip: pass them through untouched
+        encodeBody: "manual",   // the bytes are already compressed: pass them through untouched
         headers: {
           "content-type": "application/wasm",
-          "content-encoding": "gzip",
+          "content-encoding": how,
           "cache-control": "public, max-age=3600",
           "etag": packed.headers.get("etag") || "",
           "vary": "accept-encoding",
