@@ -4503,6 +4503,21 @@ static func check_sail(m: Node) -> void:
 	g.terrain.bridge.merge(decks)
 	g._reach_old = true
 	print("SAIL %s: %d of %d tiles of water, %d stones, %d rocks, berth %.0f tiles from the palace" % [Terrain.site()["id"], big, all, g.terrain.stones.size(), g.terrain.snags.size(), begin.distance_to(g.door(g.find("istana")))])
+	# ---- a harbour pulled down with a trading ship lying at it ----
+	var quay := g.find("pelabuhan")
+	if quay == null:
+		print("SAIL no harbour here")
+	else:
+		g.ship = {"kind": "junk", "from": "ming", "t": 20.0, "docked": true, "deals": []}
+		a.ship_arrive("junk", quay)
+		a.ship_state = "docked"
+		while g.find("pelabuhan") != null:
+			g.demolish(g.find("pelabuhan"))
+		for k in 60:
+			g._ship_tick(0.2)
+			a._ship(0.2)
+		if not g.ship.is_empty() or a.ship_node != null:
+			bad.append("the harbour is gone and the ship lies there still")
 	for t in bad:
 		print("bad: " + t)
 	print("SAIL all well" if bad.is_empty() else "SAIL %d things wrong" % bad.size())

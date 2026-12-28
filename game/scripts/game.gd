@@ -2830,6 +2830,12 @@ func set_peace(on: bool) -> void:
 func _ship_tick(dt: float) -> void:
 	var pel := find("pelabuhan")
 	if pel == null:
+		if not ship.is_empty():   # the harbour has been pulled down under her: she sails, rather than lie there for good
+			ship = {}
+			ship_cd = 50.0
+			agents.ship_leave()
+			toast.emit(L.t("ship_gone"), 0)
+			ship_changed.emit()
 		return
 	if ship.is_empty():
 		ship_cd -= dt

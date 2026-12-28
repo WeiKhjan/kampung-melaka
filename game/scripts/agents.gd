@@ -3449,8 +3449,8 @@ func ship_arrive(kind: String, pel: Game.Bld) -> void:
 
 func ship_leave() -> void:
 	if ship_node:
+		ship_t = clampf(9.0 - ship_t, 0.0, 9.0) if ship_state == "in" else 0.0   # (on her way in still: she turns round where she is)
 		ship_state = "out"
-		ship_t = 0.0
 
 func _ship(dt: float) -> void:
 	if ship_node == null:
