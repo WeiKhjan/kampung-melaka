@@ -5539,3 +5539,148 @@ static func check_hazard(m: Node) -> void:
 			bad += 1
 	g.spot.disconnect(hear)
 	print("HAZARD all well" if bad == 0 else "HAZARD %d wrong" % bad)
+
+## --check=rites: a funeral and a visit to the graves in the way of each community, what is scattered there, and the
+## crackers of the New Year (run on --demo=city --placed=kubur_india,kubur_kadazan,kubur_iban).
+static func check_rites(m: Node) -> void:
+	var g: Game = m.game
+	var f: Festival = g.fest
+	var ev: Events = f.events
+	var bad: Array = []
+	var ok := func(what: String, yes: bool) -> void:
+		print("  %s %s" % ["ok " if yes else "BAD", what])
+		if not yes:
+			bad.append(what)
+	g.sky.t = 0.05
+	# what is scattered flutters down and lies there until it is swept
+	for kind: String in Strew.KINDS:
+		ok.call("pieces of " + kind, Strew.pieces(kind).size() >= 3 and AnimsRite.HOLD.size() == Strew.KINDS.size() and Anim.ITEMS.has(AnimsRite.HOLD[Strew.KINDS.find(kind)]) and Anim.ITEMS.has(AnimsRite.PINCH[Strew.KINDS.find(kind)]))
+	f.strew.sweep()
+	var gy := g.terrain.walk_y(30.5, 30.5)
+	f.strew.toss(Vector3(30.5, gy + 0.35, 30.5), Vector3(0.3, 0.4, 0.2), "joss", 6)
+	var flying := f.strew._air.size()
+	for k in 120:
+		f.strew.step(0.05)
+	ok.call("six sheets thrown, all down and lying there", flying == 6 and f.strew._air.is_empty() and f.strew.count("joss") == 6)
+	f.strew.sweep()
+	ok.call("swept in the morning", f.strew.count() == 0)
+	# the last walk and the rite at the grave
+	var ahead := {"melayu": "payung_putih", "cina": "strew_w", "india": "strew_w", "kadazan": "gong_w", "iban": "gong_w"}
+	for c: String in ahead:
+		ev.forced = "funeral:" + c
+		ev.now = {}
+		ev._choose()
+		var w := ev.last_walk() as FestActs.March
+		var found := false
+		for row: Dictionary in (w.rows if w != null else []):
+			found = found or str(row.get("walk", "")) == ahead[c] or str((row.get("it", {}) as Dictionary).get("r", "")) == ahead[c]
+		ok.call("%s: the one who walks ahead (%s), scattering %s" % [c, ahead[c], Events.SCATTER.get(c, "nothing")], w != null and found and w.tick_cb.is_valid() == Events.SCATTER.has(c))
+		g.sky.t = 0.16
+		f.strew.sweep()
+		var a := ev.rite() as FestActs.Scene
+		var strews := 0
+		for mk: Dictionary in (a.marks if a != null else []):
+			strews += int(str(mk.get("anim", "")) == "strew")
+		if a != null:
+			f.snap_for = 3
+			f.run(a, "rite_" + c)
+			for k in 12:
+				await m.get_tree().process_frame
+			for k in 30:
+				if a.tick_cb.is_valid():
+					a.tick_cb.call(a, 0.2)
+				f.strew.step(0.2)
+		var kind: String = {"melayu": "petals", "cina": "joss", "india": "bunga"}.get(c, "")
+		ok.call("%s: the rite, %d of %d there, %d things set down, %d pieces of %s on the grave" % [c, a.parts.size() if a != null else 0, a.marks.size() if a != null else 0, a.things.size() if a != null else 0, f.strew.count(kind) if kind != "" else 0, kind if kind != "" else "nothing"],
+			a != null and a.parts.size() * 2 >= a.marks.size() and (strews == 1) == (kind != "") and (kind == "" or f.strew.count(kind) >= 4) and (c == "melayu" or not a.things.is_empty()))
+		if a != null:
+			f._close(a)
+		# the family comes back to it
+		f.strew.sweep()
+		var vis := ev.visitors(c) as FestActs.Scene
+		if vis != null:
+			f.snap_for = 3
+			f.run(vis, "visit_" + c)
+			for k in 4:
+				await m.get_tree().process_frame
+			for k in 30:
+				if vis.tick_cb.is_valid():
+					vis.tick_cb.call(vis, 0.2)
+				f.strew.step(0.2)
+		var vk: String = {"melayu": "petals", "cina": "tomb", "india": "bunga"}.get(c, "")
+		ok.call("%s: a visit to the grave, %d there, %d pieces of %s" % [c, vis.parts.size() if vis != null else 0, f.strew.count(vk) if vk != "" else 0, vk if vk != "" else "nothing"], vis != null and vis.parts.size() >= 2 and (vk == "" or f.strew.count(vk) >= 4))
+		if vis != null:
+			f._close(vis)
+	ev.forced = ""
+	ev.now = {}
+	# the feasts: Qingming and Raya at the old grounds, the eve of the three other feasts at theirs
+	g.sky.t = 0.12
+	for e: Array in [["qingming", "cina", "tomb"], ["raya", "melayu", "petals"]]:
+		f.strew.sweep()
+		var a: Festival.Act = FestActs.graves(f, e[0])
+		if a != null:
+			f.snap_for = 3
+			f.run(a, "graves_" + str(e[0]))
+			for k in 40:   # (until whoever scatters has come to the grave)
+				await m.get_tree().process_frame
+				var there := false
+				for q: Festival.Act in f.acts:
+					for part: Festival.Part in q.parts:
+						there = there or (part.u != null and part.u.anim == "strew")
+				if there and k >= 3:
+					break
+			for k in 30:
+				for q: Festival.Act in f.acts:
+					if q.tick_cb.is_valid():
+						q.tick_cb.call(q, 0.2)
+				f.strew.step(0.2)
+		var who := ""
+		for q: Festival.Act in f.acts:
+			for part: Festival.Part in q.parts:
+				if part.anim == "strew":
+					who = "mode %d, wearing %s" % [part.mode, part.u.anim if part.u != null else "nobody"]
+		ok.call("%s at the %s ground: %d pieces of %s scattered (by %s)" % [e[0], e[1], f.strew.count(e[2]), e[2], who], a != null and f.strew.count(e[2]) >= 4)
+		if a != null:
+			f._close(a)
+	for c: String in ["india", "kadazan", "iban"]:
+		var eve: Array = FestActs.plan(f, {"india": "deepavali", "kadazan": "kaamatan", "iban": "gawai"}[c], true)
+		var a: Festival.Act = FestActs.remember(f, c)
+		var n := 0
+		if a != null:
+			f.snap_for = 3
+			f.run(a, "remember_" + c)
+			for k in 4:
+				await m.get_tree().process_frame
+			for q: Festival.Act in f.acts:
+				n += q.parts.size()
+		ok.call("%s: the morning before the feast at %s, %d there" % [c, D.GRAVE_OF[c] if g.find(D.GRAVE_OF[c]) != null else "the graves", n], eve.size() >= 2 and float(eve[0][0]) < 0.2 and (a == null) == (g.find(D.GRAVE_OF[c]) == null and ev.visitors(c) == null) and (a == null or n >= 3))
+		if a != null:
+			f._close(a)
+	# the red crackers of the New Year: at dawn when the doors are opened, the long string at the temple and the hall
+	var day: Array = FestActs.plan(f, "cny", false)
+	var eve2: Array = FestActs.plan(f, "cny", true)
+	var cracks := 0
+	var early := false
+	for p: Array in day:
+		if str(p[3]) == "crack":
+			cracks += 1
+			early = early or float(p[0]) < 0.05
+	ok.call("New Year's Day: crackers %d times, the first at dawn; the eve %d times" % [cracks, eve2.size() - 1], cracks >= 4 and early and eve2.size() >= 3)
+	g.sky.t = 0.57
+	var before := f.fw._street.size()
+	var long: Festival.Act = FestActs.long_crackers(f, ["cina"], FestActs.gate(f, "tokong"))
+	if long != null:
+		f.snap_for = 3
+		f.run(long, "crack_long")
+		for k in 4:
+			await m.get_tree().process_frame
+		for k in 40:
+			long.tick_cb.call(long, 0.2)
+	var big := false
+	for fire: Fireworks.Fire in f.fw._street:
+		big = big or fire.size > 1.5
+	ok.call("the long string at the temple: %d there, lit, at %s; at the hall at %s" % [long.parts.size() if long != null else 0, str((long as FestActs.Scene).v.at(1.5, 0.8)) if long != null else "-", str(f.open_ground(3, 2, f.hall_gate()).at(1.5, 0.8))], long != null and long.parts.size() >= 3 and f.fw._street.size() > before and big)
+	if long != null:
+		f._close(long)
+	print("RITES all well" if bad.is_empty() else "RITES %d wrong: %s" % [bad.size(), ", ".join(bad)])
+

@@ -771,14 +771,54 @@ static func graves(f: Festival, what: String) -> Festival.Act:
 	if b == null:
 		return null
 	var v := f.of(b)
-	if what != "qingming":
+	if what != "qingming":   # water poured along the graves, petals scattered on them, the Yasin read
 		var l := [m(1.0, 1.72, BACK, "grave_pray"), m(1.36, 1.78, BACK, "grave_pray", {"fem": 1, "off": 1.0}), m(2.0, 1.75, BACK, "grave_tend", {"own": true}), m(0.66, 1.85, 0.0, "grave_tend", {"own": true, "off": 3.0}),
-			m(2.45, 1.82, 0.0, "doa", {"own": true}), m(1.62, 2.3, BACK, "doa", {"who": "kid", "own": true}), m(1.5, 2.7, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}})]
-		return many([scene(f, v, ["melayu"], l, [[ModelsFest.mesh("offer_ziarah"), 1.18, 1.52, 0.0]]), f.events.visitors("melayu")])
+			m(2.45, 1.82, 0.0, "doa", {"own": true}), m(1.62, 2.3, BACK, "doa", {"who": "kid", "own": true}), m(1.5, 2.7, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}}),
+			m(2.62, 1.72, BACK, "strew", {"own": true, "fem": 1})]
+		var a := scene(f, v, ["melayu"], l, [[ModelsFest.mesh("offer_ziarah"), 1.18, 1.52, 0.0]])
+		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, "petals", v.at(2.62, 1.25), 0.03)
+		return many([a, f.events.visitors("melayu")])
+	# Qingming: the tombs swept, red candles and joss sticks lit before them, tea and oranges set out, paper money
+	# burnt for the forebears and strips of coloured paper laid on the mounds
 	var l := [m(0.64, 1.98, BACK, "bow_low", {"y": 0.19, "own": true}), m(0.95, 2.1, BACK - 0.3, "sweep", {"y": 0.17, "own": true}), m(0.36, 2.05, BACK, "grave_pray", {"y": 0.19}),
 		m(2.36, 1.08, BACK, "incense", {"y": 0.39}), m(2.02, 1.12, BACK, "bow_low", {"y": 0.39, "own": true}), m(2.36, 2.62, LEFT, "paper_burn", {"y": 0.02}),
-		m(1.3, 2.75, BACK, "carry", {"it": {"both": "offer_tray"}, "own": true}), m(1.7, 2.4, BACK, "watch", {"who": "kid", "own": true, "y": 0.06}), m(1.5, 1.5, BACK, "sweep", {"own": true, "y": 0.28, "off": 2.0})]
-	return many([scene(f, v, ["cina"], l, [[ModelsFest.mesh("offer_qingming"), 0.64, 1.7, 0.0, 0.19]]), f.events.visitors("cina")])
+		m(1.3, 2.75, BACK, "carry", {"it": {"both": "offer_tray"}, "own": true}), m(1.7, 2.4, BACK, "watch", {"who": "kid", "own": true, "y": 0.06}), m(1.5, 1.5, BACK, "sweep", {"own": true, "y": 0.28, "off": 2.0}),
+		m(1.0, 1.62, LEFT, "strew", {"y": 0.19, "own": true, "fem": 1})]
+	var things: Array = [[ModelsFest.mesh("offer_qingming"), 0.64, 1.7, 0.0, 0.19], [ModelsRite.mesh("candles"), 0.4, 1.84, 0.0, 0.19], [ModelsRite.mesh("candles"), 2.13, 0.93, 0.0, 0.39]]
+	var a := scene(f, v, ["cina"], l, things)
+	a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, "tomb", v.at(0.64, 1.47), 0.35)
+	return many([a, f.events.visitors("cina")])
+
+## Before their feast the Indian, Kadazan and Iban families go to their own resting ground: what they bring is set
+## down for those who are no longer at the table, a lamp is lit, a prayer said. Without such a ground they go to
+## the newer graves at the river or the edge of the forest, if there are any.
+static func remember(f: Festival, c: String) -> Festival.Act:
+	var b := f.g.find(D.GRAVE_OF[c])
+	if b == null:
+		return f.events.visitors(c)
+	var v := f.of(b)
+	var l: Array = []
+	var things: Array = []
+	var kind := ""
+	var aim := Vector2.ZERO
+	match c:
+		"india":   # rice, flowers and a coconut on a leaf before the platform, a lamp lit, flowers scattered on its step
+			kind = "bunga"
+			aim = v.at(1.5, 1.42)
+			things = [[ModelsRite.mesh("offer_india"), 1.5, 1.62, 0.0, 0.0], [ModelsStage.mesh("leaf_lamp"), 1.22, 1.42, 0.0, 0.06], [ModelsStage.mesh("leaf_lamp"), 1.78, 1.42, 0.0, 0.06]]
+			l = [m(1.5, 1.98, BACK, "doa", {"own": true}), m(1.02, 1.66, BACK + 0.5, "strew", {"own": true, "fem": 1}), m(1.95, 1.72, BACK - 0.4, "doa", {"own": true, "fem": 1}),
+				m(1.32, 2.36, BACK, "doa", {"who": "kid", "own": true}), m(1.7, 2.62, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}}), m(2.3, 1.62, LEFT, "doa", {"who": "@sami", "own": true})]
+		"kadazan":   # cooked rice and a little jar of rice wine at the standing stones
+			things = [[ModelsRite.mesh("offer_kadazan"), 1.5, 1.12, 0.0, 0.0]]
+			l = [m(1.5, 1.5, BACK, "grave_tend", {"own": true}), m(1.22, 1.9, BACK, "doa", {"own": true, "fem": 1}), m(1.78, 1.95, BACK, "doa", {"own": true}),
+				m(1.5, 2.35, BACK, "doa", {"who": "kid", "own": true}), m(1.95, 1.2, LEFT, "chant", {"who": "@bobohizan", "own": true}), m(1.4, 2.72, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}})]
+		_:   # Iban: the plates of an offering laid out on the path between the huts
+			l = [m(1.5, 1.62, BACK, "miring", {"own": true}), m(1.2, 2.08, BACK, "doa", {"own": true, "fem": 1}), m(1.8, 2.12, BACK, "doa", {"own": true}),
+				m(1.5, 2.5, BACK, "doa", {"who": "kid", "own": true}), m(0.98, 1.5, RIGHT, "grave_tend", {"own": true}), m(2.02, 1.72, LEFT, "chant", {"who": "@lemambang", "own": true})]
+	var a := scene(f, v, [c], l, things)
+	if kind != "":
+		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, kind, aim, 0.07)
+	return many([a, f.events.visitors(c)])
 
 ## Children with sparklers and lanterns before their homes.
 static func children(f: Festival, comms: Array, anim: String, n: int) -> Festival.Act:
@@ -847,8 +887,11 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 		"cny":
 			if eve:
 				return [[0.47, 0.6, func() -> Festival.Act: return open_houses(f, c, "feast_cny", 2, 8), "main"],
-					[0.55, 0.62, func() -> Festival.Act: return crackers(f, c), "crack"]]
+					[0.52, 0.63, func() -> Festival.Act: return crackers(f, c), "crack"],
+					[0.585, 0.635, func() -> Festival.Act: return long_crackers(f, c, gate(f, "tokong")), "crack"]]   # the old year is seen out
 			return [[-0.03, 0.08, func() -> Festival.Act: return worship(f, "cina", 16), "main"],
+				[-0.025, 0.05, func() -> Festival.Act: return crackers(f, c), "crack"],   # the doors are opened to the new year with a string at each
+				[0.0, 0.08, func() -> Festival.Act: return long_crackers(f, c, gate(f, "tokong")), "crack"],
 				[0.08, 0.155, func() -> Festival.Act: return open_houses(f, c, "feast_cny", 2, 4, elder_pairs(c, 2, "ang_pow")), "main"],
 				[0.16, 0.44, func() -> Festival.Act: return lion_round(f), "main"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, h, ["feast_cny", "feast_cny"], c, 16), "main"],
@@ -856,10 +899,12 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.47, 0.64, func() -> Festival.Act: return scene(f, h, c, band(h, ["erhu", "flute"])), "band"],
 				[0.5, 0.62, func() -> Festival.Act: return children(f, c, "sparkler", 6), "kids"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "cny"), "fw"],
+				[0.5, 0.63, func() -> Festival.Act: return long_crackers(f, c, f.hall_gate()), "crack"],
 				[0.555, 0.635, func() -> Festival.Act: return crackers(f, c), "crack"]]   # red crackers in the yards again at nightfall
 		"chapgoh":
 			return [] if eve else [[0.46, 0.63, func() -> Festival.Act: return oranges(f), "main"],
 				[0.52, 0.6, func() -> Festival.Act: return crackers(f, c), "crack"],
+				[0.5, 0.6, func() -> Festival.Act: return long_crackers(f, c, gate(f, "tokong")), "crack"],
 				[0.47, 0.62, func() -> Festival.Act: return lantern_walk(f, "cina", [_home(f, c), gate(f, "tokong"), hg], 6), "walk"]]
 		"qingming":
 			return [] if eve else [[-0.02, 0.19, func() -> Festival.Act: return graves(f, "qingming"), "main"]]
@@ -883,7 +928,8 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			return [] if eve else [[0.33, 0.56, func() -> Festival.Act: return firewalk(f), "main"]]
 		"deepavali":
 			if eve:
-				return [[0.47, 0.62, func() -> Festival.Act: return kolams(f, c, "both"), "main"]]
+				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "india"), "main"],
+					[0.47, 0.62, func() -> Festival.Act: return kolams(f, c, "both"), "main"]]
 			return [[-0.03, 0.1, func() -> Festival.Act: return worship(f, "india"), "main"],
 				[0.11, 0.46, func() -> Festival.Act: return open_houses(f, c, "feast_deepavali", 3, 7, elder_pairs(c, 2)), "main"],
 				[0.24, 0.44, func() -> Festival.Act: return dance(f, h, "kolattam", c, 6), "show"],
@@ -893,7 +939,8 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "deepavali"), "fw"]]
 		"kaamatan":
 			if eve:
-				return [[0.47, 0.6, func() -> Festival.Act: return magavau(f), "main"]]
+				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "kadazan"), "main"],
+					[0.47, 0.6, func() -> Festival.Act: return magavau(f), "main"]]
 			return [[-0.03, 0.08, func() -> Festival.Act: return worship(f, "kadazan"), "main"],
 				[0.09, 0.46, func() -> Festival.Act: return harvest_march(f), "main"],
 				[0.2, 0.44, func() -> Festival.Act: return buffalo(f, c), "play"],
@@ -903,7 +950,8 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "kaamatan"), "fw"]]
 		"gawai":
 			if eve:
-				return [[0.47, 0.6, func() -> Festival.Act: return worship(f, "iban", 10), "main"]]
+				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "iban"), "main"],
+					[0.47, 0.6, func() -> Festival.Act: return worship(f, "iban", 10), "main"]]
 			return [[-0.03, 0.08, func() -> Festival.Act: return worship(f, "iban"), "main"],
 				[0.09, 0.28, func() -> Festival.Act: return gallery(f), "home"],
 				[0.1, 0.45, func() -> Festival.Act: return dance(f, h, "ngajat", c, 6, 8), "main"],
@@ -995,6 +1043,23 @@ static func crackers(f: Festival, c: Array) -> Festival.Act:
 				f.fw.crackers(Vector3(w.x, f.g.terrain.walk_y(w.x, w.y) + 0.35, w.y), 5.0)
 		list.append(a)
 	return many(list)
+
+## The long string of red crackers on its tall pole, before a temple or the hall: one man lights it and runs, the
+## others stand back with their hands over their ears, and the ground is red with paper when it is over.
+static func long_crackers(f: Festival, c: Array, near: Vector2) -> Festival.Act:
+	var v := f.open_ground(3, 2, near, "crack%d,%d" % [int(near.x), int(near.y)])
+	if v == null:
+		return null
+	var a := scene(f, v, c, [m(1.95, 1.15, LEFT, "cracker", {"fem": 0, "it": {"prop": "none", "prop2": "none"}}), m(0.5, 1.5, RIGHT + 0.3, "fireworks_watch", {"own": true}), m(0.85, 1.85, RIGHT + 0.6, "cheer", {"who": "kid", "own": true}),
+		m(2.6, 1.6, LEFT - 0.4, "fireworks_watch", {"who": "kid", "own": true}), m(2.35, 1.9, LEFT - 0.7, "clap", {"own": true, "fem": 1}), m(1.2, 1.95, BACK, "cheer", {"own": true})])
+	var n := {"c": 5.0}
+	a.tick_cb = func(_a: Festival.Act, dt: float) -> void:
+		n["c"] = float(n["c"]) - dt
+		if float(n["c"]) <= 0.0:
+			n["c"] = 19.0
+			var w := v.at(1.5, 0.8)
+			f.fw.crackers(Vector3(w.x, f.g.terrain.walk_y(w.x, w.y) + 0.35, w.y), 12.0, -999.0, 1.8)
+	return a
 
 ## The lion holds two grown men: it has to be bigger than one.
 static func big_lion(k: int) -> LionDance:
