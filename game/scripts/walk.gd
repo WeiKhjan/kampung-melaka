@@ -69,6 +69,7 @@ var _deed_b: Game.Bld        # ...and where
 var _deed_to: Array = []     # the place for it: [where, height, facing, seat]
 var _crew: Agents.Unit       # the one of the building we are going over to, for a talk
 var _errand_here := false    # it is the errand's business, not a deed of the building
+var play: Play               # the deed in hand is one played with one's own hands (the kite, the congkak board)
 const PLACE_NEAR := 0.75     # how near the edge of a building counts as being there
 const DEED_WALK := 7.0       # seconds after which whoever has not got to the place for a deed does it where they stand
 var err_box: PanelContainer  # what the errand in hand asks for next
@@ -793,7 +794,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	var v := _joy_v
 	var way := Vector2(v.x + v.y, v.y - v.x) * 0.70711   # right on the screen is (+x, -z), down is (+x, +z)
 	if act != "":
-		if way.length() > 0.35 and act_t > 0.5:
+		if way.length() > 0.35 and act_t > 0.5 and play == null:   # (a game in hand is not walked away from by a slip of the thumb)
 			_rise()
 		else:
 			if boat.on:
@@ -977,6 +978,9 @@ func _rise() -> void:
 		u.hold = ""
 		u.face = Vector2.ZERO
 		y = u.lift
+	if play != null:
+		play.stop()
+		play = null
 	if not _deed.is_empty():
 		_deed = {}
 		_crew = null
@@ -1151,20 +1155,29 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 				u.tipsy = maxi(u.tipsy, u.cups)
 		if _deed.has("sound"):
 			main.sfx.play_at(_deed["sound"], u.node.position, 0.7)
+		if _deed.has("play") and play == null:   # one that is played, not watched
+			play = Play.make(_deed["play"])
+			play.begin(self, b)
+			_acts_key = "-"
 	var to := Vector2(b.center().x, b.center().z) - u.pos
 	if not _deed_to.is_empty():
 		to = _deed_to[2]
+	if play != null:
+		play.step(u, dt)
+		if play.facing != Vector2.ZERO:
+			to = play.facing
 	if to.length() > 0.05:
 		a._face(u, to, dt)
 	u.seat = _deed.get("seat", _deed_to[3] if not _deed_to.is_empty() else "")
 	u.anim = _deed["anim"]
-	if act_t >= float(_deed.get("secs", 8.0)):
+	if act_t >= float(_deed.get("secs", 8.0)) or (play != null and play.over):
 		_deed_done(u, b)
 
 func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
 	var d := _deed
 	var errand := _errand_here
 	var sat := u.seat != ""
+	var told := play.end(u) if play != null else ""   # a game: its own last word
 	_rise()
 	if errand:
 		var ok := g.bonds.do_here(b)
@@ -1182,6 +1195,8 @@ func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
 	var text := ""
 	if not (d["say"] as Array).is_empty():
 		text = (d["say"][randi() % (d["say"] as Array).size()] as Array)[L.lang]
+	if told != "":
+		text = told
 	meet.open_place(b, text, r["get"], r["card"])
 	if float(d.get("joy", 0.0)) > 0.0:
 		ui._on_floater(u.node.position + Vector3(0, 0.75, 0), "", "smile")
@@ -1369,6 +1384,9 @@ func _do(what: String) -> void:
 				act_t = 0.0
 		"stand", "stop":
 			_rise()
+		"done":   # enough of the game: it ends well whenever it ends
+			if play != null and _deed_b != null:
+				_deed_done(u, _deed_b)
 		"boat":
 			meet.shut()
 			boat.board()
@@ -1484,6 +1502,9 @@ func _actions() -> void:
 			l.append(["cast", "ikan"])
 		if boat.can_board():
 			l.append(["boat", "boat"])
+	elif act == "deed" and play != null:
+		if play.button and not who.walking:
+			l.append(["done", "up"])
 	elif act == "work" or act == "deed":
 		l.append(["stop", "up"])
 	elif act == "fish":
@@ -1508,7 +1529,7 @@ func _actions() -> void:
 		acts.remove_child(c)
 		c.queue_free()
 	for e: Array in l:
-		var b := ui.ibtn(e[1], _do.bind(e[0]), (2 if e[0] != "stand" else 1) if not (bite and e[0] == "pull") else 3, L.t("act_" + e[0]), 34, true)
+		var b := ui.ibtn(e[1], _do.bind(e[0]), (2 if e[0] != "stand" else 1) if not (bite and e[0] == "pull") else 3, L.t(play.bye if e[0] == "done" else "act_" + e[0]), 34, true)
 		b.custom_minimum_size = Vector2(84, 78) if e[0] != "pull" else Vector2(118, 96)
 		if e[0] == "pick":   # the thing's own picture
 			b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
@@ -1756,7 +1777,7 @@ func _draw_stick() -> void:
 	if mode != "walk" or ui.hidden:
 		return
 	_draw_goal()
-	if meet.on():
+	if meet.on() or (play != null and not play.stick):
 		return
 	var s := root.get_viewport_rect().size
 	var at := _joy_at if _joy != -1 else Vector2(R + 34.0, s.y - R - 40.0 - ui._inset_b)
