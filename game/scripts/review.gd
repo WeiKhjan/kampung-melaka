@@ -7662,10 +7662,11 @@ static func check_games(m: Node) -> void:
 	print("GAMES all well" if bad.is_empty() else "GAMES %d things wrong" % bad.size())
 
 
-## Every panel fits (--check=panels): each one there is a way to open, on five shapes of screen and in the three languages,
-## lies wholly inside the screen, and its last item can be brought into view. Then a finger on the settings: a drag that
+## Every panel fits (--check=panels): each one there is a way to open, on six shapes of screen and in the three languages,
+## lies wholly inside the screen with nothing cut or too small to press, and its last item can be brought into view. Then a finger on the settings: a drag that
 ## begins on a tile, a button or a text scrolls and presses nothing, a tap presses, the page stays where it was when it is
-## made again, the bars for sound still go sideways, and the wheel scrolls. Best with --demo=city.
+## made again, the bars for sound still go sideways, and the wheel scrolls. Last the ways out (Back, Escape), turns of
+## the screen and pages over a walk (ReviewMenus.steps). Best with --demo=city.
 static func check_panels(m: Node) -> void:
 	var g: Game = m.game
 	var ui: UI = m.ui
@@ -7749,7 +7750,7 @@ static func check_panels(m: Node) -> void:
 	var cast_now := ks.toks()
 	for r: String in ["a", "e"]:
 		ks.passes.append([2, r, cast_now.get(r, "n:melayu:0:1"), cast_now.get("t", "n:melayu:1:2")])
-	for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1998, 892), Vector2i(1280, 720), Vector2i(640, 360)]:
+	for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1998, 892), Vector2i(1280, 720), Vector2i(640, 360), Vector2i(768, 1024)]:
 		m.get_window().size = size
 		for lang in 3:
 			L.lang = lang
@@ -7771,6 +7772,8 @@ static func check_panels(m: Node) -> void:
 				var r := ui.sheet.get_global_rect()
 				if r.position.x < 4.0 or r.position.y < ui._top_bottom or r.end.x > vp.x - 4.0 or r.end.y > vp.y - 4.0:
 					bad.append("%s is cut off: %d..%d of %d high, %d..%d of %d wide" % [at, r.position.y, r.end.y, vp.y, r.position.x, r.end.x, vp.x])
+				for t in ReviewMenus.inside(ui.sheet, Rect2(Vector2.ZERO, vp)):
+					bad.append(at + ": " + t)
 				var last := _last_item(ui.sheet_body)
 				var lists: Array[ScrollContainer] = []
 				var up: Node = last
@@ -7833,7 +7836,7 @@ static func check_panels(m: Node) -> void:
 			for e: Array in pops:
 				if not Rect2(Vector2.ZERO, vp).grow(-4.0).encloses(e[1]):
 					bad.append("%s at %dx%d in %s is cut off: %s of %s" % [e[0], size.x, size.y, L.NAMES[lang], e[1], vp])
-	print("PANELS %d opened (%d kinds, 5 screens, 3 languages); with more than fits: %s" % [seen, ways.size(), ", ".join(slid.keys())])
+	print("PANELS %d opened (%d kinds, 6 screens, 3 languages); with more than fits: %s" % [seen, ways.size(), ", ".join(slid.keys())])
 	print("PANELS pages of the story that slide somewhere: %s" % ", ".join(pages_slid.keys()))
 	if not pages_slid.has("chapter 6 read again"):
 		bad.append("chapter 6 read again is nowhere taller than the screen: nothing was tried")
@@ -7938,6 +7941,9 @@ static func check_panels(m: Node) -> void:
 			await _frame(m)
 		if _list_of(ui).scroll_vertical != 0:
 			bad.append("the settings opened anew do not begin at the top")
+	ui.close_sheet()
+	Prefs.sound = keep[1]; Prefs.music = keep[2]; Prefs.vol_sound = keep[3]; Prefs.vol_music = keep[4]; Prefs.low = keep[5]
+	bad.append_array(await ReviewMenus.steps(m, who, rec))   # (last: the two it looks at die in it)
 	L.lang = keep[0]; Prefs.sound = keep[1]; Prefs.music = keep[2]; Prefs.vol_sound = keep[3]; Prefs.vol_music = keep[4]; Prefs.low = keep[5]
 	m.get_window().size = keep[6]
 	Prefs.save_all()
