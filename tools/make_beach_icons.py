@@ -11,21 +11,11 @@ Needs Pillow, numpy and opencv-python-headless.
 """
 import os, sys
 import cv2, numpy as np
+import beach_plate
 
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.join(here, "..")
-src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "art", "beach-dusk.jpg")
-im = cv2.imread(src)
-assert im is not None and im.shape[:2] == (1125, 2000), "expects the 2000 x 1125 picture"
-
-# 1. the lettering out: whatever is lighter than its surroundings inside the three lines of text
-g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.int16)
-gb = cv2.cvtColor(cv2.medianBlur(im, 41), cv2.COLOR_BGR2GRAY).astype(np.int16)
-mask = np.zeros(g.shape, np.uint8)
-for (x0, y0, x1, y1, t) in [(430, 425, 1570, 535, 10), (610, 535, 1400, 615, 8), (840, 648, 1160, 700, 14)]:
-    mask[y0:y1, x0:x1] = ((g[y0:y1, x0:x1] - gb[y0:y1, x0:x1]) > t).astype(np.uint8) * 255
-mask = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
-plate = cv2.inpaint(im, mask, 6, cv2.INPAINT_TELEA)
+plate = beach_plate.plate(*sys.argv[1:2])   # 1. the lettering out
 
 def cut(img, x0, y0, s):
     """A square of side s from (x0, y0); what lies below the picture is the grass mirrored."""

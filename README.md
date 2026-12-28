@@ -76,6 +76,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **拍照**：隐藏界面后点相机，拍一张带甘榜名字、天数和时代的照片。
 - **悠闲模式**：新甘榜默认开启，缺粮缺房也不会有人离开。还可以给甘榜取个名字。离开一阵再回来，会告诉你这段时间发生了什么。
 - **在游戏里更新**：安卓和 Windows 版有新版本时，标题画面会出一张小纸条，点“更新”就行，甘榜会先保存；点“以后再说”，几天内不再提。Mac 版会打开下载页。设置里也可以自己检查。
+- **电脑上更方便**：Windows 有安装程序，不需要管理员权限；电脑版可以全屏（设置里，或按 F11）。手机横着拿时，按钮不会躲在镜头孔底下。榜上别人的村镇可以“举报”或“不再显示”。游戏用到的免费作品和许可证写在设置最下面。
 
 ## English
 
@@ -132,6 +133,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **Photographs:** hide the interface and tap the camera for a picture with the kampung's name, day and era on it.
 - **Easy-going:** on by default in a new kampung: nobody leaves when food or beds run short. Give the kampung a name of its own. Come back after a while away and it tells you what happened meanwhile.
 - **Updates inside the game:** when a newer version is out, the Android and Windows versions show a small note at the title. Tap Update and the kampung is saved first; tap Later and it keeps quiet for some days. On a Mac it opens the download. Settings has a button to check for yourself.
+- **At home on a computer:** Windows has an installer that needs no administrator, and on a computer the game can fill the whole screen (in Settings, or F11). On a phone held sideways nothing hides under the camera hole. Other people's townships on the scoreboard can be reported or hidden. The free works the game is made with, and their licences, stand at the bottom of Settings.
 
 ## Bahasa Melayu
 
@@ -188,6 +190,7 @@ Made with **Godot 4.6**. One code base gives an **Android APK**, a **Windows pro
 - **Gambar:** sembunyikan antara muka dan ketik kamera untuk mengambil gambar dengan nama kampung, hari dan zaman tertera.
 - **Santai:** dihidupkan secara lalai di kampung baru: tiada sesiapa pergi walaupun makanan atau rumah tidak cukup. Namakan kampung anda sendiri. Kembali selepas beberapa lama, dan kampung memberitahu apa yang berlaku semasa ketiadaan anda.
 - **Kemas kini dalam permainan:** apabila ada versi baharu, versi Android dan Windows memaparkan nota kecil di skrin tajuk. Tekan Kemas kini dan kampung disimpan dahulu; tekan Nanti dan ia senyap beberapa hari. Di Mac, muat turun dibuka di pelayar. Tetapan juga ada butang untuk menyemak sendiri.
+- **Selesa di komputer:** Windows ada program pemasang yang tidak memerlukan pentadbir, dan di komputer permainan boleh memenuhi skrin (dalam Tetapan, atau F11). Pada telefon yang dipegang melintang, tiada butang terlindung di bawah lubang kamera. Pekan orang lain di papan markah boleh dilaporkan atau disembunyikan. Karya percuma yang digunakan serta lesennya ada di bahagian bawah Tetapan.
 
 ---
 
@@ -198,9 +201,12 @@ Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`) 
 | Platform | File | Notes |
 |---|---|---|
 | **Android** | `KampungMalaysia-Android.apk` | Download and install (allow "install unknown apps"). Signed with a test key unless the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_USER` and `ANDROID_KEYSTORE_PASSWORD` are set. |
+| **Windows**, installer | [`KampungMalaysia-Setup.exe`](https://github.com/WeiKhjan/kampung-melaka/releases/download/latest/KampungMalaysia-Setup.exe) | 双击安装，不需要管理员权限；卸载不会删除甘榜。若出现蓝色提示，点“更多信息”，再点“仍要运行”。<br>Open it to install; no administrator needed, and removing the game keeps your kampungs. On a blue screen choose *More info*, then *Run anyway*.<br>Buka untuk memasang; pentadbir tidak diperlukan, dan kampung anda kekal selepas dinyahpasang. Pada skrin biru pilih *More info*, kemudian *Run anyway*. |
 | **Windows** | [`KampungMalaysia-Windows.zip`](https://github.com/WeiKhjan/kampung-melaka/releases/download/latest/KampungMalaysia-Windows.zip) | 64 位 Windows 10 / 11：先全部解压，再双击 `Kampung Malaysia.exe`，不用安装。程序没有签名，若出现蓝色的“Windows 已保护你的电脑”，点“更多信息”，再点“仍要运行”。<br>64-bit Windows 10 / 11: unzip it all first, then double-click `Kampung Malaysia.exe`; nothing to install. The program is not signed, so if a blue "Windows protected your PC" screen appears, choose "More info", then "Run anyway".<br>Windows 10 / 11 64-bit: nyahzip semuanya dahulu, kemudian dwiklik `Kampung Malaysia.exe`; tidak perlu dipasang. Program ini tidak bertandatangan, jadi jika skrin biru "Windows protected your PC" muncul, pilih "More info", kemudian "Run anyway". |
 | **Browser** | `KampungMalaysia-Web.zip` | Unzip onto any static web host. `cloud/` holds a Cloudflare Worker that serves the game and stores saves (deploy with `cloud/deploy.sh` or the *Deploy browser game to Cloudflare* workflow once `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets are added; set the `CF_CUSTOM_DOMAIN` repository variable to serve it on your own hostname). |
-| **iOS** | `KampungMalaysia-iOS-Xcode.zip` | An Xcode project; needs a Mac and an Apple developer account. Without a Mac, open the browser version in Safari and "Add to Home Screen". |
+| **iOS** | `KampungMalaysia-iOS-Xcode.zip` | An Xcode project. The *iPhone and iPad app* workflow builds it on GitHub's own Macs and sends it to TestFlight once an Apple developer account is set up. Without a Mac, open the browser version in Safari and "Add to Home Screen". |
+
+**The app shops** (App Store, Google Play, Steam, Microsoft Store, Mac): what is ready, what is missing and how to do it stands in [`store/README.md`](store/README.md). 上架各商店的步骤也写在那里。Langkah untuk semua kedai aplikasi ada di situ.
 
 Each build carries the run number of that workflow (`tools/stamp_build.py`), and `version.json` beside the downloads lists the number and the size and SHA-256 of every file. Installed copies read it to offer an update (`updater.gd`). The Android version can only be updated by one signed with the same key. On Windows the old program stays in the folder as `Kampung Malaysia (old).exe` until the new one has been opened twice. **Never rename or delete this GitHub account or repository:** installed copies trust whatever is published at this address. A build for an app store leaves all of this out through the feature tag `store`.
 
