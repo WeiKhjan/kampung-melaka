@@ -277,7 +277,7 @@ func ready(u: Agents.Unit, led_ok := false) -> bool:
 		return false
 	if u.ill > 0.0 or u.lying or u.director != null or u.held or u.fighter or u.tipsy > 0 or u.afloat or u.aboard or u.gr > 0.0 or u.rite != "":
 		return false
-	if u.cargo != "" or u.seat != "" or u.visit != null or u.tip_t > 0.0 or absf(u.lift) > 0.005 or absf(u.sl) > 0.005:   # (on a veranda, a boat, a bench)
+	if u.cargo != "" or u.pack != "" or u.seat != "" or u.visit != null or u.tip_t > 0.0 or absf(u.lift) > 0.005 or absf(u.sl) > 0.005:   # (on a veranda, a boat, a bench)
 		return false
 	if u.led:
 		return led_ok

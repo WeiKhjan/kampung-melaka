@@ -365,11 +365,19 @@ static func carriers(m: Node, b: Game.Bld, n: int, r := "padi", each := 6.0) -> 
 	var front := (door - Vector2(b.center().x, b.center().z)).normalized()
 	var side := Vector2(-front.y, front.x)
 	var out: Array = []
-	for u: Agents.Unit in a.folk:
+	# People without a workplace first, and whoever has one leaves it as the kampung would have them leave it: when the
+	# work is shared out afresh (Agents.sync), somebody who loses their place has their load counted where they stand
+	# (Agents._quit). That is the case "taken away", not this one. (Whoever is hired while hauling goes on hauling.)
+	var all: Array = a.folk.filter(func(u: Agents.Unit) -> bool: return u.work == null) + a.folk.filter(func(u: Agents.Unit) -> bool: return u.work != null)
+	for u: Agents.Unit in all:
 		if out.size() >= n:
 			break
 		if u.role != "villager" or u.ill > 0.0 or u.director != null or u.led or u.age != 1 or u.state in ["haul", "pickup", "enter", "exit"] or (u.work != null and u.work.id == "pemburu"):
 			continue
+		if u.held or u.gone or u.dead or u.lying or u.fighter or u.aboard or u.afloat or u.tipsy > 0 or u.rite != "" or u.gr > 0.0 or g.customs.in_rite(u) != null:
+			continue   # (in somebody else's hand or in the middle of something with another: they would be driven from two sides)
+		if u.work != null:
+			a._quit(u)
 		a._leave_place(u)
 		u.node.visible = true
 		u.pos = door + front * (2.6 + 0.45 * (out.size() / 2)) + side * ((out.size() % 2) - 0.5) * 0.5
@@ -500,6 +508,7 @@ static func _hatch_run(m: Node, b: Game.Bld, lvl: int, n: int, speed: float, cut
 	var counted := {}
 	var most := 0.0
 	var nearest := 9.0
+	var trail := {}
 	var cut_at := -1.0
 	var back := -1.0     # after the cut: the doors shut and nobody drawn off their real way any more
 	var swung := 0.0
@@ -511,6 +520,8 @@ static func _hatch_run(m: Node, b: Game.Bld, lvl: int, n: int, speed: float, cut
 			opened = t
 		var at_hatch: Array = []
 		for u: Agents.Unit in l:
+			var before := "%s, %s, '%s'" % [u.state, u.anim, u.pack] if not trail.has(u.serial) else str(trail[u.serial])
+			trail[u.serial] = "%s, %s, '%s', work %s" % [u.state, u.anim, u.pack, u.work.id if u.work != null else "none"]
 			a._dress(u)   # (not done by itself where nothing is drawn)
 			most = maxf(most, u.dw)
 			if u.dw > 0.9 and u.vel <= 0.05 and not u.dstep:
@@ -532,7 +543,7 @@ static func _hatch_run(m: Node, b: Game.Bld, lvl: int, n: int, speed: float, cut
 					if speed < StoreDoor.MOST and (b.ajar < 0.85 or u.dw < 0.6):
 						_fail("%s: goods counted with the hatch %d%% open and the carrier %d%% of the way to it" % [what, int(b.ajar * 100.0), int(u.dw * 100.0)])
 					if speed < StoreDoor.MOST and u.pack == "":
-						_fail(what + ": nothing in hand at the hatch")
+						_fail("%s: %s has nothing in hand at the hatch (%s, %s, rite '%s', greeting %.1f, pause %.2f, %s)" % [what, a.name_of(u), u.state, u.anim, u.rite, u.gr, u.pause, "held" if a._held(u) else "free"] + "; the frame before: " + before + "; now: " + str(trail[u.serial]) + "; director %s, gone %s, led %s, ill %.1f" % [u.director != null, u.gone, u.led, u.ill])
 		if cut_at >= 0.0 and back < 0.0 and t > cut_at and b.ajar <= 0.0 and b.ajar_t <= 0.0:
 			back = t
 			for u: Agents.Unit in l:
