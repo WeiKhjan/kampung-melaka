@@ -220,6 +220,8 @@ static func _drive(m: Node, till := "", events := true) -> Dictionary:
 		if not t.on:
 			break
 		var s := t.name_now()
+		if _strip != "":   # (pictures: nothing is drawn while there is only waiting, so the waiting is short)
+			RenderingServer.render_loop_enabled = not t.hint.is_empty() or t._rest > 0.0
 		Engine.time_scale = 10.0 if s in ["fell", "clear"] or t.hint.is_empty() else 2.0   # (the builders' and woodcutters' work goes by faster; the guide keeps the clock on the wall)
 		if not seen["steps"].has(s) or Time.get_ticks_msec() > told + 5000:
 			told = Time.get_ticks_msec()

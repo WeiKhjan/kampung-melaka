@@ -966,7 +966,7 @@ static func open(m: Node, what: String) -> void:
 			(e[1] as Callable).call()
 			await m.get_tree().create_timer(4.5, true, false, true).timeout
 			said.call(e[0])
-	if what.begins_with("tut:"):   # tools: one of the first-minutes hints, 0..6
+	if what.begins_with("tut:"):   # tools: one of the first guide's steps, by its number in Tutor.STEPS
 		ui.tutor = Tutor.new(ui, true)
 		ui.tutor.step = int(what.get_slice(":", 1))
 		ui.tutor._rest = 0.0
