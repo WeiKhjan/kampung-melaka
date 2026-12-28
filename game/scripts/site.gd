@@ -491,12 +491,10 @@ func _loaded(h: Hand) -> void:
 	var u := h.u
 	u.state = "haul"
 	u.cargo = h.r
-	if h.r == "kayu":
-		u.bear = "carry_log"
-	elif h.r in ["padi", "rempah"] and u.serial % 3 != 0:
-		u.bear = "carry_head" if u.fem else "carry_pole"
-	else:
-		u.bear = "carry"
+	if u.pack == "":
+		u.pack = Cargo.pack(Cargo.look(h.r), Cargo.way(Cargo.look(h.r), u.fem, u.serial), 1)
+		u.pack_own = false
+	u.bear = Cargo.bear(u.pack)
 
 func _work(j: Job, dt: float) -> void:
 	j.built += dt

@@ -842,10 +842,22 @@ func _shut() -> void:
 # ---------- on foot ----------
 
 ## Called by Agents once per step for the villager in hand.
+## carry: what the walker has in hand is seen as on anybody: the goods fetched for somebody (Bonds: a "fetch" errand
+## on its way back), in the arms, on the head or on the shoulder, while they are on their feet.
+func _tote(u: Agents.Unit) -> void:
+	var e := g.bonds.errand
+	var pk := ""
+	if act == "" and not boat.on and not e.is_empty() and e["kind"] == "fetch" and int(e["step"]) == 1 and g.bonds.is_me(u) and Cargo.USUAL.has(e["r"]):
+		pk = Cargo.take(e["r"], "gudang", float(e["n"]), u.fem, u.serial)
+	if pk != u.pack:
+		u.pack = pk
+		u.pack_own = pk != ""
+
 func _drive(u: Agents.Unit, dt: float) -> void:
 	u.state = "led"
 	u.node.visible = true
 	u.foe = null
+	_tote(u)
 	if u.gr > 0.0:
 		a._greeting(u, dt)
 		return
