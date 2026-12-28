@@ -6117,13 +6117,17 @@ static func check_deeds(m: Node) -> void:
 		if w.meet.kind != "talk":
 			bad.append("no talk with somebody near")
 		else:
+			if not bo.can_know(w.meet.m):   # (a passer-by without a life of their own stood nearer: with them one only talks)
+				print("DEEDS a passer-by was nearer: ", w.meet.m.role)
+				w.meet.shut()
+				w.meet.open_talk(o)
 			o = w.meet.m
 			var p0 := bo.points(o)
 			for t: String in Parley.TONES:
 				w.meet._tone(t)
 			await _frame(m)
 			if bo.points(o) <= p0:
-				bad.append("a talk brings nobody closer")
+				bad.append("a talk brings nobody closer (%s, %s, %.1f points)" % [o.role, "can be known" if bo.can_know(o) else "cannot be known", p0])
 			var p1 := bo.points(o)
 			w.meet._tone("kind")
 			if bo.points(o) != p1:
