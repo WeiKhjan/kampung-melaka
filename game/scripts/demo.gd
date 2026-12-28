@@ -215,30 +215,6 @@ static func put(g: Game, id: String, lvl := 1) -> Game.Bld:
 	g._make_node(b)
 	return b
 
-static func _shore_demo_0(g: Game, kind: String, lv: int) -> void:
-	var o: Array = Terrain.site()["istana"]
-	var dx := int(o[0]) - 15   # (the numbers below were written for a palace at (15, 8) and the sea at 27)
-	var dy := int(o[1]) - 8
-	var shore := int(Terrain.SEA_Z)
-	var jx := -1
-	for i in range(9 + dx, Terrain.N - 2):
-		if g.can_place("jeti", i, 18 + dy) == "":
-			jx = i
-			break
-	for j in range(8 + dy, shore - 1):
-		for i in range(2, Terrain.N - 2):
-			if jx < 0 and g.can_place("jeti", i, j) == "":
-				build(g, "jeti", i, j, lv, true)
-				jx = i
-	if kind != "town":
-		for i in range(15 + dx, Terrain.N - 4):
-			if g.can_place("pelabuhan", i, shore - 3) == "":
-				build(g, "pelabuhan", i, shore - 3, lv, true)
-				break
-		for e: Array in [["rumah", 26, 19], ["rumah", 23, 19], ["rumah", 20, 19], ["kedai", 16, 20], ["menara", 13, 21], ["taman", 23, 22]]:
-			if g.can_place(e[0], e[1] + dx, e[2] + dy) == "":
-				build(g, e[0], e[1], e[2], lv)
-
 ## Jetty, harbour and the later houses on the other sites.
 static func _shore_demo(g: Game, kind: String, lv: int) -> void:
 	build(g, "jeti", 4, 16, lv)

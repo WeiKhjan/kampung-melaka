@@ -1960,10 +1960,6 @@ func chop(t: Vector2i) -> bool:
 # The player marks jungle with the "clear land" tool. Woodcutters fell marked tiles first; what they fell there does
 # not grow back: it is meadow, to build on. Undergrowth without a tree goes as soon as there is open ground beside it.
 
-## May this tile be marked (or is it marked already)?
-func can_mark(t: Vector2i) -> bool:
-	return marked.has(t) or terrain.can_open(t.x, t.y)
-
 ## Marks a tile of jungle for clearing. A tile that is felled already becomes meadow at once. False if nothing changed.
 func mark_land(t: Vector2i) -> bool:
 	if marked.has(t) or not terrain.can_open(t.x, t.y):

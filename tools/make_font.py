@@ -5,6 +5,11 @@ usage: python3 tools/make_font.py <LXGWWenKai-Regular.ttf>     (from https://git
 
 Keeps everything the present ui.ttf already has, adds what the scripts use and the source has, and keeps the
 subset's own name ("Kampung UI"), as the licence asks of a modified version.
+
+The font carries about 2,000 common Chinese characters the game does not use yet, on purpose: new text then mostly
+needs no rebuild (tools/test_font.gd fails the build when it does). Trimming them would save 0.65 MB of download, but
+every new character would then need this tool, and losing the characters FreeType measures to align Han text
+(such as 田) makes small text come out a fraction of a pixel different.
 """
 import glob, os, sys
 from fontTools import subset

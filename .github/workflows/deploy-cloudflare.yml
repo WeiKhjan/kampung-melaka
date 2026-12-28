@@ -60,3 +60,15 @@ jobs:
       - name: Deploy
         if: steps.gate.outputs.go == 'true'
         run: cloud/deploy.sh "$PWD/dl/KampungMalaysia-Web.zip"
+      # Asks for the engine as a browser does. It is stored as Brotli and as gzip (cloud/build.sh); what arrives must not
+      # be bigger than the gzip copy, which is what every browser got before there was a Brotli one.
+      - name: The engine arrives as small as it is stored
+        if: steps.gate.outputs.go == 'true' && env.CF_CUSTOM_DOMAIN != ''
+        run: |
+          br=$(stat -c %s cloud/site/index.wasm.br); gz=$(stat -c %s cloud/site/index.wasm.gz)
+          sleep 30
+          got=$(curl -fsS --retry 3 -o engine.bin -D head.txt -H "Accept-Encoding: gzip, deflate, br, zstd" -w '%{size_download}' "https://$CF_CUSTOM_DOMAIN/index.wasm")
+          how=$(tr -d '\r' < head.txt | awk 'tolower($1) == "content-encoding:" {print $2}' | tail -1)
+          echo "A browser gets $got bytes as '$how' (stored: Brotli $br bytes, gzip $gz bytes)"
+          if [ "$got" -gt "$gz" ]; then echo "::error::The engine arrives bigger ($got bytes) than its gzip copy ($gz bytes)."; exit 1; fi
+          if [ "$how" != br ]; then echo "::warning::The engine did not arrive as Brotli but as '$how' ($got bytes)."; fi

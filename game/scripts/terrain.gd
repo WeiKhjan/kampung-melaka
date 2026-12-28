@@ -3456,14 +3456,6 @@ func _stop_regrowth(key: int) -> void:
 		(_regrowing[key] as Tween).kill()
 		_regrowing.erase(key)
 
-## The clearings as [i, j] pairs, for the save.
-func cleared_tiles() -> Array:
-	var out: Array = []
-	for key: int in _cleared:
-		@warning_ignore("integer_division")
-		out.append([key % N, key / N])
-	return out
-
 ## Makes exactly these tiles ([i, j] pairs) the clearings, at once.
 func set_cleared(list: Array) -> void:
 	for key: int in _cleared.keys() + _regrowing.keys():
