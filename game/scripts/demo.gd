@@ -1588,6 +1588,9 @@ static func bot(m: Node, dt: float) -> void:
 		mark_t = bot_t
 		more_land(g, 14)   # a player in the jungle keeps a little land being cleared ahead of the building
 	var q := g.quest_id()
+	if q == "q_buka" and g.count("balak") > 0 and g.marked.is_empty() and bot_t - mark_t > 5.0:   # the task of clearing a first piece of land
+		mark_t = bot_t
+		more_land(g, 3)
 	var kind: String = (g.tasks()[g.quest] as Array)[1] if q != "" else ""
 	var argq = (g.tasks()[g.quest] as Array)[2] if q != "" else ""
 	bot_goal = argq if kind == "build" else ""
