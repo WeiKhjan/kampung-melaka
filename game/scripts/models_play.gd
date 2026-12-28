@@ -18,6 +18,7 @@ static func build(b: MB, id: String, lvl: int) -> void:
 		"ikan_bakar": ikan_bakar(b, lvl)
 		"wayang": wayang(b, lvl)
 		"akademi": akademi(b, lvl)
+		"rumah_pelawat": rumah_pelawat(b, lvl)
 
 ## One young tree in its bag of earth (or straight in a bed when bag is false), h tall.
 static func _sapling(b: MB, x: float, y: float, z: float, h: float, seed_: int, bag := true) -> void:
@@ -531,3 +532,111 @@ static func akademi(b: MB, lvl: int) -> void:
 	ModelsTown._plant(b, "pandan", 2.78, 0.02, 2.2, 0.4, 5)
 	if lvl >= 2:
 		ModelsTown._pot(b, 1.42, 0.015, 2.2, 1.4, Color(0.3, 0.44, 0.52))
+
+const LODGE_FLOOR := 0.35     # the verandah the guides sit on
+## The Visitors' Lodge, 3 x 3: a rest house on posts with the guests' room behind and a wide verandah in front, where
+## the guides have their table with the map of the place; a welcome arch with the lodge's pennants over the way in,
+## a board with the sights painted on it, the walking staffs in their rack, and a table of young coconuts in the yard
+## (the evening fire is lit before the lodge, where there is room for all). Level 2 adds the sleeping loft (guests stay the night) and lanterns; level 3 a look-out on the roof.
+# people: the guides at the table on the verandah (x 0.6 / 1.5, z 1.62); the way in under the arch at x 1.5.
+static func rumah_pelawat(b: MB, lvl: int) -> void:
+	var post := ModelsTown._post(lvl)
+	var trim: Color = [Color(0.72, 0.56, 0.32), Color(0.95, 0.86, 0.6), Color(0.94, 0.76, 0.34)][lvl - 1]
+	var paint: Color = [Color(0.2, 0.46, 0.44), Color(0.14, 0.44, 0.44), Color(0.1, 0.4, 0.42)][lvl - 1]
+	var wall: Color = [Color(0.84, 0.72, 0.48), Color(0.9, 0.84, 0.68), Color(0.94, 0.9, 0.8)][lvl - 1]
+	var wmat := MB.WEAVE if lvl < 3 else MB.PLASTER
+	var roof := Models._th(1)
+	var st := 0.3
+	var fy := st + 0.05
+	var wh := 0.56 + 0.05 * lvl
+	var gold := Color(0.82, 0.65, 0.16)
+	var red := Color(0.72, 0.25, 0.17)
+	# the swept yard
+	ModelsTown._pad(b, 0.08, 2.0, 2.92, 2.94, 0.015, Color(0.74, 0.62, 0.44) if lvl < 3 else Color(0.8, 0.75, 0.64), MB.COL if lvl < 3 else MB.STONE)
+	# the guests' room
+	Models._house(b, 1.5, 0.74, 2.5, 0.94, st, wh, 0.62 + 0.07 * lvl, wall, roof, false, 0.13, wmat, ModelsTown._ro(trim, lvl, {"ox": 0.3, "oz": 0.34, "dado": paint.darkened(0.1)}))
+	Models._door(b, 1.5, fy, 1.21, 0.26, 0.4, true, paint)
+	for x: float in [0.62, 2.38]:
+		Models._window(b, x, fy + 0.2, 1.21, 0.22, 0.22, false, paint)
+	if lvl >= 2:   # the sleeping loft: a dormer in the roof with its shutters open
+		var ly := fy + wh + 0.2
+		b.box(0.5, 0.26, 0.3, 1.5, ly, 1.02, wall, wmat, Vector3.ZERO, 0.1)
+		b.roof(0.66, 0.2, 0.46, 1.5, ly + 0.26, 1.02, roof.darkened(0.05), true, 0.3, 0.05, 0.03, 0.04)
+		b.box(0.2, 0.15, 0.012, 1.5, ly + 0.05, 1.175, Color(0.16, 0.14, 0.12), MB.COL)
+		for sx: float in [-1.0, 1.0]:
+			b.box(0.09, 0.15, 0.012, 1.5 + sx * 0.15, ly + 0.05, 1.19, paint, MB.WOOD, Vector3(0, sx * 0.5, 0))
+	# the verandah, under a lean roof
+	Models._h_deck(b, 1.5, 1.62, 2.6, 0.8, st, post)
+	for k in 5:
+		Models._h_col(b, 0.24 + 0.63 * k, fy, 1.96, 0.52, post, 0.022, trim)
+	Models._h_lean(b, 1.5, 1.19, 2.72, 0.86, fy + 0.72, 0.16, roof.darkened(0.06), trim)
+	Models._h_rail(b, 0.2, 2.0, 1.28, 2.0, fy, 0.13, post, trim if lvl >= 2 else Models.NOC, 0.36)
+	Models._h_rail(b, 1.72, 2.0, 2.8, 2.0, fy, 0.13, post, trim if lvl >= 2 else Models.NOC, 0.36)
+	Models._stairs(b, 1.5, 2.03, 0.36, st, 3, lvl >= 2)
+	# the guides' table with the map spread on it, and their mats
+	b.box(0.5, 0.02, 0.3, 1.05, fy + 0.11, 1.62, Models.WM, MB.WOOD)
+	for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		b.box(0.025, 0.11, 0.025, 1.05 + c.x * 0.22, fy, 1.62 + c.y * 0.12, post, MB.WOOD)
+	b.box(0.4, 0.004, 0.24, 1.05, fy + 0.131, 1.62, Color(0.93, 0.87, 0.7), MB.COL, Vector3(0, 0.06, 0))
+	b.box(0.16, 0.003, 0.1, 1.0, fy + 0.134, 1.6, Color(0.42, 0.62, 0.38), MB.COL, Vector3(0, 0.3, 0))    # the land
+	b.box(0.1, 0.003, 0.03, 1.14, fy + 0.134, 1.66, Color(0.4, 0.62, 0.78), MB.COL, Vector3(0, -0.5, 0))   # the river
+	for x: float in [0.62, 1.48]:
+		ModelsTown._mat(b, x, fy, 1.62, 0.26, 0.3, paint if x < 1.0 else red)
+	# the guests' end of the verandah: mats, a water jar and cups, a hammock at the higher levels
+	for x: float in [2.05, 2.5]:
+		ModelsTown._mat(b, x, fy, 1.62, 0.3, 0.44, Color(0.8, 0.7, 0.42))
+	ModelsTown._pot(b, 2.72, fy, 1.34, 1.3, Color(0.36, 0.3, 0.24))
+	ModelsTown._oil(b, 1.5, fy + 0.58, 1.9, 0.95)
+	# the staffs and flags in their rack by the stair
+	b.box(0.2, 0.02, 0.05, 0.42, fy + 0.2, 1.3, post, MB.WOOD)
+	for k in 4:
+		b.cyl(0.006, 0.007, 0.36, 0.34 + 0.05 * k, fy, 1.3, Models.WM.lightened(0.1 * (k % 2)), MB.WOOD, 4, Vector3(0.06 * (k - 1.5), 0, 0))
+	b.box(0.09, 0.05, 0.004, 0.39, fy + 0.31, 1.3, gold, MB.COL)
+	b.box(0.09, 0.05, 0.004, 0.49, fy + 0.3, 1.3, red, MB.COL)
+	# the welcome arch over the way in: two posts, a carved beam, the pennants, a lantern each side from level 2
+	for sx: float in [-1.0, 1.0]:
+		b.cyl(0.028, 0.034, 0.74, 1.5 + sx * 0.42, 0.0, 2.84, post, MB.WOOD, 6)
+		b.box(0.07, 0.04, 0.07, 1.5 + sx * 0.42, 0.0, 2.84, Models.STONEC, MB.STONE)
+		if lvl >= 2:
+			_lantern(b, 1.5 + sx * 0.3, 0.7, 2.84, Color(0.95, 0.72, 0.3))
+	b.box(1.04, 0.06, 0.05, 1.5, 0.72, 2.84, post, MB.WOOD)
+	b.roof(1.16, 0.12, 0.2, 1.5, 0.78, 2.84, roof.darkened(0.08), false, 0.3, 0.04, 0.03, 0.03)
+	b.box(0.5, 0.11, 0.014, 1.5, 0.585, 2.845, paint, MB.WOOD)
+	b.box(0.44, 0.02, 0.016, 1.5, 0.66, 2.848, gold, MB.COL)
+	for k in 5:   # the name of the place, as five brush strokes
+		b.box(0.05, 0.035, 0.018, 1.34 + 0.08 * k, 0.61, 2.85, Color(0.95, 0.9, 0.78), MB.COL, Vector3(0, 0, 0.3 * (k % 2) - 0.15))
+	for k in 7:
+		b.box(0.05, 0.07, 0.004, 1.11 + 0.13 * k, 0.635 - 0.015 * absf(k - 3.0), 2.875, gold if k % 2 == 0 else red, MB.COL, Vector3(0, 0, 0.12 * (k - 3)))
+	# the board with the sights of the place painted on it
+	for sx: float in [-1.0, 1.0]:
+		b.cyl(0.016, 0.02, 0.5, 0.52 + sx * 0.24, 0.0, 2.52, post, MB.WOOD, 5)
+	b.box(0.56, 0.34, 0.02, 0.52, 0.2, 2.52, Color(0.93, 0.88, 0.72), MB.COL)
+	b.box(0.62, 0.03, 0.06, 0.52, 0.54, 2.52, post, MB.WOOD)
+	b.box(0.3, 0.14, 0.004, 0.5, 0.24, 2.532, Color(0.44, 0.64, 0.4), MB.COL)
+	b.box(0.34, 0.03, 0.004, 0.52, 0.3, 2.534, Color(0.42, 0.64, 0.8), MB.COL, Vector3(0, 0, 0.5))
+	for e: Array in [[0.36, 0.44], [0.5, 0.3], [0.64, 0.42], [0.7, 0.28], [0.34, 0.27]]:   # the stops, each a red dot
+		b.sph(0.014, e[0], e[1], 2.535, red, MB.COL, Vector3(1, 1, 0.3), 6, 3)
+	# the welcome table in the yard: young coconuts for whoever comes in off the boat, and logs to sit on
+	b.box(0.44, 0.03, 0.3, 2.3, 0.17, 2.5, Models.WM, MB.WOOD)
+	for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		b.box(0.03, 0.17, 0.03, 2.3 + c.x * 0.19, 0, 2.5 + c.y * 0.12, post, MB.WOOD)
+	for e: Array in [[2.18, 2.46, 0], [2.3, 2.55, 1], [2.42, 2.47, 2]]:
+		b.sph(0.05, e[0], 0.2, e[1], Color(0.36, 0.6, 0.24).lightened(0.06 * e[2]), MB.COL, Vector3(1, 1.1, 1), 7, 5)
+		b.cyl(0.004, 0.004, 0.06, e[0] + 0.01, 0.28, e[1], Color(0.9, 0.84, 0.6), MB.COL, 3, Vector3(0.3, 0, 0.2))
+	for e: Array in [[2.72, 2.44, 0.3], [1.96, 2.72, -0.5]]:
+		b.cyl(0.05, 0.05, 0.34, e[0], 0.05, e[1], Models.WM.darkened(0.15), MB.WOOD, 7, Vector3(PI * 0.5, e[2], 0))
+	if lvl >= 2:   # a hammock slung between two verandah posts
+		b.tube(PackedVector3Array([Vector3(2.13, fy + 0.34, 1.96), Vector3(2.3, fy + 0.2, 1.93), Vector3(2.5, fy + 0.17, 1.93), Vector3(2.76, fy + 0.34, 1.96)]), 0.03, Color(0.86, 0.8, 0.62), MB.WEAVE, 5, 0.03, 0.3)
+	if lvl >= 3:   # the look-out on the ridge, with the lodge's long banner over it
+		var ty := fy + wh + 0.62 + 0.21
+		b.box(0.5, 0.03, 0.44, 2.3, ty - 0.2, 0.74, post, MB.WOOD)
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			b.cyl(0.014, 0.016, 0.3, 2.3 + c.x * 0.22, ty - 0.18, 0.74 + c.y * 0.19, post, MB.WOOD, 5)
+		b.roof(0.66, 0.2, 0.6, 2.3, ty + 0.12, 0.74, roof.darkened(0.04), false, 0.3, 0.05, 0.03, 0.04)
+		b.cyl(0.01, 0.014, 0.62, 2.3, ty + 0.2, 0.74, post, MB.WOOD, 5)
+		b.box(0.26, 0.09, 0.006, 2.44, ty + 0.7, 0.74, gold, MB.COL)
+		b.box(0.26, 0.03, 0.007, 2.44, ty + 0.76, 0.74, red, MB.COL)
+	else:
+		b.cyl(0.01, 0.014, 0.9, 2.86, 0.0, 2.08, post, MB.WOOD, 5)
+		b.box(0.2, 0.08, 0.006, 2.75, 0.8, 2.08, gold, MB.COL)
+		b.box(0.2, 0.026, 0.007, 2.75, 0.855, 2.08, red, MB.COL)

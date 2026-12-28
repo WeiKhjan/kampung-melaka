@@ -1013,7 +1013,7 @@ func near_place() -> Game.Bld:
 		var q := Vector2(clampf(p.x, b.i, b.i + b.w()), clampf(p.y, b.j, b.j + b.d()))
 		var d := q.distance_to(p)
 		if not D.is_decor(b.id) and g.door(b).distance_to(p) < 0.6:
-			d = minf(d, 0.05)
+			d = minf(d, -0.01)   # at its door a building comes before the field or the neighbour's plot one stands on
 		if D.B[b.id]["cat"] == "decor" and d > 0.0:
 			d += 0.2   # a lamp by the door is not what one came for
 		if b == was:
