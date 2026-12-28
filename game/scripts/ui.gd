@@ -2398,6 +2398,12 @@ func open_info(b: Game.Bld) -> void:
 	hv.add_child(nm)
 	if maxl > 1:
 		hv.add_child(_stars(b.lvl, maxl))
+	var fp := Negeri.patch(str(Terrain.site().get("id", "")), 14.0) if HallFlag.of(b) != null else null
+	if fp != null:   # the hall that flies the state's flag says which state it is
+		var fr := hbox(6)
+		fr.add_child(fp)
+		fr.add_child(lbl(Negeri.label(str(Terrain.site()["id"])), 14, TEAK))
+		hv.add_child(fr)
 	if culture_of(b.id) != "" or not D.is_decor(b.id) or L.T.has("d_" + b.id):
 		var ib := ibtn("info", func() -> void: open_culture(b), 1)
 		ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

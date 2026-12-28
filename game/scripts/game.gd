@@ -653,6 +653,7 @@ func _make_node(b: Bld) -> void:
 		b.node.add_child(pool)
 	if b.id == "kedai_tuak":   # tavern: its sign, in the language of the game
 		b.node.add_child(TavernSign.make(b.lvl, b.rot))
+	HallFlag.hang(b)   # the flag of the state, at the Palace and the Great Hall
 	add_child(b.node)
 
 # ---------- what stands beside a house ----------
@@ -939,6 +940,7 @@ func _raise(b: Bld) -> void:
 	recompute()
 	_unlock_heroes()
 	if b.id == "istana":
+		HallFlag.hoist(b)   # the flag goes up its new staff
 		story.note("era", ["e:%d" % b.lvl])
 	if b.id == "istana" and b.lvl == 5 and not won:
 		won = true
