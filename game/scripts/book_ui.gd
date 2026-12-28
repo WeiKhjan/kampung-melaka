@@ -11,6 +11,7 @@ const MILE_ICON := {"pop": "people", "day": "sun", "kinds": "star", "weddings": 
 
 static var tab := "log"
 static var life_pid := 0          # whose life page is open (for a turn of the screen)
+static var gone_rec := {}         # ...and which of those who have died
 static var pick_a := 0
 static var pick_b := 0
 
@@ -510,6 +511,7 @@ func open_memorial(rec: Dictionary) -> void:
 	var name := st.word(str(rec["tok"]))
 	ui._open("memorial", name, "c_" + str(rec["comm"]))
 	life_pid = 0
+	gone_rec = rec
 	var body := ui.sheet_body
 	var hd := ui.hbox(12)
 	body.add_child(hd)

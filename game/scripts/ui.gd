@@ -1197,20 +1197,53 @@ func _reflow() -> void:
 	var had_title := title != null
 	var was_pick := picking
 	var was_cab := cab_picking
+	var was_list := listing
+	var was_pop := pop_kind
+	var had_modal := rui.modal_open()
+	var typed := _cloud_typed
 	var page := card_page.duplicate() if card_open() else []
+	var card: Control = null   # any other card goes over as it is, with the buttons that were put on it
 	if card_open():
-		_card_dim.remove_meta("done")   # (not closed by the player)
+		if page.is_empty():
+			card = _card_dim
+			root.remove_child(card)
+		else:
+			_card_dim.remove_meta("done")   # (not closed by the player)
 	cancel_place()
 	rebuild()
+	_back_up(kind, b, had_title, was_pick, was_cab, was_list, was_pop, had_modal, typed)
+	if card != null:
+		root.add_child(card)
+		root.move_child(card, bubble_layer.get_index())
+	if not page.is_empty():
+		kui.again(page)
+
+func _back_up(kind: String, b: Game.Bld, had_title: bool, was_pick: bool, was_cab: bool, was_list: bool, was_pop: String, had_modal: bool, typed: String) -> void:
 	if had_title:
 		if was_cab:
 			rui.show_picker(_pick_back)
 		elif was_pick:
 			_draw_sites()
+		elif was_list:
+			show_kampungs()
 		else:
 			show_title()
 		return
+	if hidden:   # the few buttons that are left, or nothing would bring the rest back
+		watch_box.visible = true
+		tour_changed()
+	if had_modal:
+		rui.modal_again()
+	if was_pop == "stores":
+		open_stores()
 	match kind:
+		"kampungs": open_kampungs()
+		"cloud": open_cloud(typed)
+		"log": open_log()
+		"board_entry": open_board_entry(_entry[0], _entry[1])
+		"feast": fui.open_feast()
+		"year": fui.open_year()
+		"memorial": book.open_memorial(BookUI.gone_rec)
 		"build": open_build()
 		"heroes": open_heroes()
 		"trade": open_trade()
@@ -1229,8 +1262,6 @@ func _reflow() -> void:
 		"info":
 			if b != null and g.stands(b):   # site
 				open_info(b)
-	if not page.is_empty():
-		kui.again(page)
 
 var _timing := false
 var _frames := 0
@@ -3000,8 +3031,11 @@ func open_board() -> void:
 			ch.queue_free()
 		list.add_child(lbl(L.t("board_unreachable"), F_S, Color("b4532a"), true))
 
+var _entry: Array = []   # the one being looked at: it is there again after the screen has turned
+
 ## One township on the board: its picture and its score row by row.
 func open_board_entry(e: Dictionary, place: int) -> void:
+	_entry = [e, place]
 	var c: Cloud = main.cloud
 	_open("board_entry", "%d.  %s" % [place, str(e.get("name", ""))], "star")
 	var pic := TextureRect.new()
@@ -3458,7 +3492,7 @@ func open_log() -> void:
 var _cloud_typed := ""
 
 ## The kampung code, a Save button, and a letter pad to load another kampung by its code (no keyboard needed).
-func open_cloud() -> void:
+func open_cloud(typed_ := "") -> void:
 	var c: Cloud = main.cloud
 	_open("cloud", L.t("cloud"), "save")
 	var note := lbl(L.t("cloud_newer_tip" if c.newer else ("cloud_tip" if c.code != "" else "cloud_first")), F_S, MAROON if c.newer else TEAK, true)
@@ -3503,13 +3537,14 @@ func open_cloud() -> void:
 		else:
 			state.text = L.t("cloud_slow" if r[2] == "slow_down" else "cloud_fail"))
 	# load by code
-	_cloud_typed = ""
+	_cloud_typed = typed_
 	var typed := lbl("____-____-____", 26, INK)
 	typed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sheet_body.add_child(typed)
 	var show := func() -> void:
 		var t := _cloud_typed + "_".repeat(12 - _cloud_typed.length())
 		typed.text = "%s-%s-%s" % [t.substr(0, 4), t.substr(4, 4), t.substr(8, 4)]
+	show.call()
 	var pad := GridContainer.new()
 	pad.columns = 8
 	pad.add_theme_constant_override("h_separation", 4)
