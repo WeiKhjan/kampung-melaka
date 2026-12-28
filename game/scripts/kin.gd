@@ -109,17 +109,24 @@ func _make(home: Game.Bld, age: int, parent: Agents.Unit) -> void:
 	var pid := 0
 	var pin := false
 	var idx := a.g.blds.find(home)
-	for e: Array in saved:
-		if int(e[6]) == idx and int(e[4]) == age and e[0] == parent.comm:
-			fem = bool(e[1])
-			variant = int(e[2])
-			nm = int(e[3])
-			pid = int(e[7]) if e.size() > 7 else 0
-			pin = e.size() > 8 and bool(e[8])
-			saved.erase(e)
+	var comm: String = parent.comm
+	# (the one the save kept for this house: of the community of whoever is listed first in it; in a house of two
+	# communities that may be another than last time, and they are the same person all the same)
+	for strict: bool in [true, false]:
+		for e: Array in saved:
+			if int(e[6]) == idx and int(e[4]) == age and (e[0] == parent.comm or (not strict and D.COMM_INFO.has(e[0]))):
+				comm = e[0]
+				fem = bool(e[1])
+				variant = int(e[2])
+				nm = int(e[3])
+				pid = int(e[7]) if e.size() > 7 else 0
+				pin = e.size() > 8 and bool(e[8])
+				saved.erase(e)
+				break
+		if pid > 0 or nm >= 0:
 			break
-	var u := a._unit(D.COMM_INFO[parent.comm]["f" if fem else "m"], "kin", a.g.door(home), variant, false, age)
-	u.comm = parent.comm
+	var u := a._unit(D.COMM_INFO[comm]["f" if fem else "m"], "kin", a.g.door(home), variant, false, age)
+	u.comm = comm
 	u.fem = fem
 	u.age = age
 	u.home = home

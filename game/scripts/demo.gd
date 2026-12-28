@@ -232,6 +232,24 @@ static func open(m: Node, what: String) -> void:
 	if what == "build":
 		ui.open_build()
 		return
+	if what == "kisah":   # the page of the story that waits; --pick=<chapter 1-6>, --pick=<n>b: answered the second way so far, --pick=end
+		var pk: String = m.arg("pick", "1")
+		g.kisah.jump(Kisah.N - 1 if pk == "end" else int(pk) - 1, 1 if pk.ends_with("b") else 0)
+		if pk == "end":
+			g.kisah.pick(0)
+			g.kisah._finish(func() -> Vector3: return Vector3.INF)
+		ui.kui.open()
+		return
+	if what == "kisah_read":   # a chapter of the story read again once all is told; --pick=<chapter 1-6>
+		g.kisah.jump(Kisah.N - 1, 0)
+		g.kisah.pick(0)
+		g.kisah._finish(func() -> Vector3: return Vector3.INF)
+		ui.kui.reread(int(m.arg("pick", "6")) - 1)
+		return
+	if what == "kisah_book":
+		g.kisah.jump(3, 0)
+		ui.book.open("log")
+		return
 	if what == "kampungs":   # the player's kampungs (Shelf), with two made-up ones that wait; --pick=sure: Delete pressed once on the first; --pick=title: as the title page shows them
 		var box: Container = ui.sheet_body
 		if m.arg("pick") == "title":
@@ -569,6 +587,67 @@ static func open(m: Node, what: String) -> void:
 					fi.line["till"] = 1e9
 					m.walk._acts_key = "-"
 					Chars.set_cue(fu.node, Vector3(1, 0, 0))
+			"flying", "sowing":   # the deeds played by hand (Play): the kite up among the flowers (--pick=<stick x>,<stick y> leads it), a round of congkak under way (--pick=<taps>)
+				var id := "wau" if what == "flying" else "congkak"
+				var pb := Review._game_place(g, id)
+				var pu: Agents.Unit = null
+				for u in g.agents.folk:
+					if u.node.visible and m.walk.can_walk(u) and u.age == 1:
+						pu = u
+						break
+				if pb == null or pu == null:
+					return
+				g.sky.raining = false
+				g.sky.next_rain = 9999.0
+				m.walk.open(pu)
+				m.walk.walk()
+				pu.pos = Vector2(pb.center().x + 0.2, pb.center().z + 0.75)
+				pu.lift = 0.0
+				pu.gy_till = -1.0
+				g.agents._place(pu)
+				m.walk.do_deed(pb, Deeds.of(id)[0])
+				for k in 200:
+					if m.walk.play != null:
+						break
+					m.walk._drive(pu, 0.05)
+				if m.walk.play is PlayWau:
+					var lead: String = m.arg("pick")
+					if lead != "":
+						m.walk.auto = Vector2(float(lead.get_slice(",", 0)), float(lead.get_slice(",", 1)))
+						m.walk._joy_v = m.walk.auto
+					for k in 120:
+						m.rig.refresh()
+						m.walk._drive(pu, 0.05)
+				elif m.walk.play is PlayCongkak:
+					var pc := m.walk.play as PlayCongkak
+					for n in int(m.arg("pick", "2")):
+						for k in 400:
+							if pc.turn == 0 and pc.hand == 0:
+								break
+							m.walk._drive(pu, 0.05)
+						for i: int in pc.open(0):
+							if pc.good(i, 0) or i == pc.open(0)[-1]:
+								pc.tap(i)
+								break
+					for k in 400:
+						if pc.turn == 0 and pc.hand == 0:
+							break
+						m.walk._drive(pu, 0.05)
+					if str(m.arg("pick")).ends_with("t"):   # --pick=<taps>t: on until seeds have been taken, then the other side in the middle of sowing
+						var took := false
+						for n in 40:
+							if took or pc.done:
+								break
+							for i: int in pc.open(0):
+								if pc.good(i, 0) or i == pc.open(0)[-1]:
+									pc.tap(i)
+									break
+							for k in 400:
+								took = took or pc._msg == "take"
+								if (pc.turn == 0 and pc.hand == 0) or (took and pc.turn == 1 and pc.hand > 1):
+									break
+								m.walk._drive(pu, 0.05)
+						pc._t = 999.0   # (held there for the picture)
 			"help":   # walk mode: the player's villager lends a hand at a workplace (--pick=<building id>, the paddy field if none)
 				var id: String = m.arg("pick") if m.arg("pick") != "" else "sawah"
 				var hb := g.find(id)

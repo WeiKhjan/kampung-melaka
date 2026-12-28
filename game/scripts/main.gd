@@ -371,6 +371,10 @@ func _ready() -> void:
 			await Review.check_fate(self)
 			get_tree().quit()
 			return
+		if arg("check") == "kisah":
+			await Review.check_kisah(self)
+			get_tree().quit()
+			return
 		if arg("check") == "sail":
 			await Review.check_sail(self)
 			get_tree().quit()
@@ -383,6 +387,10 @@ func _ready() -> void:
 			await Review.check_yards(self)
 			get_tree().quit()
 			return
+		if arg("check") == "games":
+			await Review.check_games(self)
+			get_tree().quit()
+			return
 		if arg("check") == "feel":
 			await Review.check_feel(self)
 			get_tree().quit()
@@ -393,6 +401,14 @@ func _ready() -> void:
 			return
 		if arg("check") == "flags":
 			await Review.check_flags(self)
+			get_tree().quit()
+			return
+		if arg("check") == "view":
+			await Review.check_view(self)
+			get_tree().quit()
+			return
+		if arg("check") == "front":
+			await Review.check_front(self)
 			get_tree().quit()
 			return
 		if arg("check") == "help":
@@ -838,10 +854,15 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and ui.picking:
 		ui._pick_back.call()
 		return
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and ui.card_open():   # Back: one step a press, as Escape; a page first
+		ui.close_card()
+		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null and (ui.sheet.visible or not ui.placing.is_empty()):
 			ui.cancel_place()
 			ui.close_sheet()
+			return
+		if what == NOTIFICATION_WM_GO_BACK_REQUEST and walk != null and walk.back():   # then a game in hand, the villager walked or watched
 			return
 		game.save_game()
 		get_tree().quit()
