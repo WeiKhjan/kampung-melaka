@@ -113,7 +113,7 @@ static func steps(m: Node, who: Agents.Unit, rec: Dictionary) -> PackedStringArr
 		await _wait(m, 5)
 	ui._leave_title()
 	# ---- a turn of the screen ----
-	for e: Array in [["kampungs", ui.open_kampungs], ["log", ui.open_log], ["cloud", func() -> void: ui.open_cloud()], ["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()],
+	for e: Array in [["kampungs", ui.open_kampungs], ["log", ui.open_log], ["licences", func() -> void: About.open(ui, "parts")], ["cloud", func() -> void: ui.open_cloud()], ["feast", func() -> void: ui.fui.open_feast()], ["year", func() -> void: ui.fui.open_year()],
 			["memorial", func() -> void: ui.book.open_memorial(rec)], ["board_entry", func() -> void: ui.open_board_entry(ui.board_top[0], 1)], ["life", func() -> void: ui.book.open_life(who)]]:
 		(e[1] as Callable).call()
 		await _wait(m, 3)

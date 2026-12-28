@@ -1,0 +1,53 @@
+name: Prepare the game
+description: Gets Godot and its export templates, writes the version, and draws the interface's pictures. For the shops' workflows (ubuntu).
+inputs:
+  templates:
+    description: "Which files of the export templates are needed, e.g. ios.zip macos.zip"
+    required: true
+  version:
+    description: "Version shown to players"
+    default: "1.0.0"
+runs:
+  using: composite
+  steps:
+    - name: Get Godot and the templates
+      shell: bash
+      env:
+        WANTED: ${{ inputs.templates }}
+      run: |
+        B="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable"
+        cd "$RUNNER_TEMP"
+        curl -fsSL --retry 3 -o g.zip "${B}_linux.x86_64.zip"
+        curl -fsSL --retry 3 -o t.tpz "${B}_export_templates.tpz"
+        unzip -q g.zip && sudo install -m755 Godot_v*_linux.x86_64 /usr/local/bin/godot
+        D=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+        mkdir -p "$D"
+        for f in version.txt $WANTED; do unzip -q -j t.tpz "templates/$f" -d "$D"; done
+        rm t.tpz g.zip
+        ls -la "$D"
+    - name: Version
+      shell: bash
+      env:
+        NAME: ${{ inputs.version }}
+      run: |
+        echo "$NAME" | grep -qE '^[0-9]+(\.[0-9]+){1,2}$'
+        sed -i "s/^config\/version=.*/config\/version=\"$NAME\"/; s/^application\/short_version=.*/application\/short_version=\"$NAME\"/" game/project.godot game/export_presets.cfg
+        # The shops want a higher number every time. Each workflow counts its own runs.
+        echo "NUMBER=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
+        python3 tools/stamp_build.py stamp "$((GITHUB_RUN_NUMBER + 100))" "${GITHUB_SHA::7}"
+    - name: Import
+      shell: bash
+      run: timeout 900 godot --headless --path game --import
+    # As in build.yml: drawing these on the device left some of them empty.
+    - name: Draw the interface's pictures
+      shell: bash
+      env:
+        LIBGL_ALWAYS_SOFTWARE: "1"
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri libgl1 > /dev/null
+        XDG_DATA_HOME="$(mktemp -d)" timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --rendering-driver opengl3 \
+          --audio-driver Dummy --resolution 1280x720 -- --fresh --bake=thumbs 2>&1 | tee bake.log | grep -E "BAKE|ERROR" | tail -20
+        if grep -E 'SCRIPT ERROR|SHADER ERROR|came out empty' bake.log; then exit 1; fi
+        grep -q 'ok=true' bake.log
+        test -s game/baked/thumbs.json

@@ -20,6 +20,8 @@ signal board_pic(id: int, tex: Texture2D)                   ## after board_shot(
 ## Runs from the editor and runs with test switches never use it, so that checks cannot write to the players' server.
 const HOST := "https://kampung-malaysia.aitomate.it.com"
 const FILE := "user://cloud.cfg"
+## Where the maker can be reached: about an entry on the scoreboard, or to have something deleted.
+const CONTACT := "https://weikhjan.aitomate.it.com/#contact"
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 var code := ""          ## this kampung's code ("" until the first cloud save)
@@ -32,6 +34,7 @@ var board_key := ""     ## the scoreboard: this kampung's entry is ours to renew
 var board_id := 0       ## ... and this is its number on the board (0: never posted)
 var board_rank := 0
 var board_score := 0
+var hidden: Array = []  ## entries of the board this player does not want to see again
 var _base := ""
 var _http: HTTPRequest
 var _what := ""
@@ -53,6 +56,7 @@ func _ready() -> void:
 		board_id = int(cf.get_value("board", "id", 0))
 		board_rank = int(cf.get_value("board", "rank", 0))
 		board_score = int(cf.get_value("board", "score", 0))
+		hidden = cf.get_value("board", "hidden", [])
 		rev = int(cf.get_value("cloud", "rev", 0))
 		newer = bool(cf.get_value("cloud", "newer", false))
 		old = cf.get_value("cloud", "old", [])
@@ -264,6 +268,7 @@ func _store() -> void:
 	cf.set_value("board", "id", board_id)
 	cf.set_value("board", "rank", board_rank)
 	cf.set_value("board", "score", board_score)
+	cf.set_value("board", "hidden", hidden)
 	cf.set_value("cloud", "rev", rev)
 	cf.set_value("cloud", "newer", newer)
 	cf.set_value("cloud", "old", old)
@@ -311,6 +316,13 @@ func board_post(name: String, parts: Dictionary, jpg: PackedByteArray) -> void:
 		board_score = int(d.get("score", 0))
 		_store()
 		board_posted.emit(true, d, ""))
+
+## The player does not want to see this one again (on this device).
+func hide_entry(id: int) -> void:
+	if id > 0 and not hidden.has(id):
+		hidden.append(id)
+		hidden = hidden.slice(-200)
+		_store()
 
 func board_top(n := 50) -> void:
 	if not available():

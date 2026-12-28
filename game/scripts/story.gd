@@ -159,6 +159,18 @@ const POP_MARKS := [10, 20, 30, 40, 50, 60, 80, 100]
 const NAME_A := ["Kampung", "Kuala", "Bukit", "Sungai", "Tanjung", "Teluk", "Pantai", "Padang", "Pulau", "Ayer", "Seri", "Pengkalan"]
 const NAME_B := ["Melati", "Cempaka", "Kenanga", "Mawar", "Emas", "Damai", "Indah", "Baru", "Merbok", "Kancil", "Nibong", "Rambai", "Pinang", "Keris", "Bahagia", "Tenang", "Jaya", "Tualang"]
 
+## The name of a township on the scoreboard. The game itself only makes names from the words above or takes the place's
+## own; anything else was sent by other means and is not shown: the entry goes by its number then.
+static func board_name(e: Dictionary) -> String:
+	var n := str(e.get("name", ""))
+	var parts := n.split(" ")
+	if parts.size() == 2 and NAME_A.has(parts[0]) and NAME_B.has(parts[1]):
+		return n
+	for s: Dictionary in Terrain.SITES:
+		if (L.T["s_" + str(s["id"])] as Array).has(n):
+			return n
+	return "Kampung #%d" % int(e.get("id", 0))
+
 var g: Game
 var name := ""
 var log: Array = []          # [day, kind, argument...]

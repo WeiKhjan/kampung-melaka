@@ -47,7 +47,7 @@ func layout() -> void:
 	for o: Control in [ui.order_box, ui.me_box]:
 		if o != null and o.visible:
 			y += o.size.y + 6.0
-	chip.position = Vector2(ui._vp.x - 8.0 - chip.size.x, y)
+	chip.position = Vector2(ui._vp.x - 8.0 - ui._side.y - chip.size.x, y)
 
 func _faces(c: int) -> Control:
 	var h := ui.hbox(6)

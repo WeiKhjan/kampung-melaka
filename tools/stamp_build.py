@@ -47,9 +47,9 @@ def stamp(number, commit, cert):
     for field, value, times in [
         ("version/code", str(number), 2),                       # Android and Google Play
         ("version/name", f'"{name} ({number})"', 2),
-        ("application/version", f'"{number}"', 2),              # iOS and macOS
-        ("application/file_version", f'"{name}.{number}"', 1),  # Windows
-        ("application/product_version", f'"{name}.{number}"', 1),
+        ("application/version", f'"{number}"', 3),              # iOS, macOS and the Mac app for the shops
+        ("application/file_version", f'"{name}.{number}"', 2),  # Windows, and for the shops
+        ("application/product_version", f'"{name}.{number}"', 2),
     ]:
         text, n = re.subn(rf"^{field}=.*$", f"{field}={value}", text, flags=re.M)
         if n != times:

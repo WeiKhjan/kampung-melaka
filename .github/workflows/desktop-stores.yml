@@ -1,0 +1,143 @@
+name: Steam and Microsoft Store
+# Makes the game for Steam (Windows, Mac, Linux and Steam Deck) and the package for the Microsoft Store. Run it by hand:
+# Actions > Steam and Microsoft Store > Run workflow; the files are under "Artifacts" at the bottom of the finished run.
+# These builds carry the tag "store": the shop brings updates, so the game's own updater is out of them.
+#
+# Steam (store/steam/README.md). With these the builds go straight to Steam, where they wait on a branch of their own:
+#   variable STEAM_APP_ID            the number Steam gives the game
+#   secret   STEAM_USERNAME          an account made for uploading only
+#   secret   STEAM_CONFIG_VDF        its config.vdf after one login by hand, as base64 text
+# Microsoft Store (store/windows/README.md): the three texts under Partner Center > Product identity.
+#   variables MSSTORE_NAME, MSSTORE_PUBLISHER, MSSTORE_PUBLISHER_NAME
+# Without them the builds are made all the same, with stand-in names, and nothing is sent anywhere.
+#
+# GitHub shows a new workflow's button only once it is on main. To try it before that, push to a branch named try/stores...:
+#   git push origin HEAD:try/stores
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version shown to players"
+        default: "1.0.0"
+      steam_branch:
+        description: "Steam branch that gets the build at once (never 'default': that one is set by hand on Steam)"
+        default: "beta"
+  push:
+    branches: ["try/stores**"]
+permissions:
+  contents: read
+concurrency:
+  group: desktop-stores-${{ github.ref }}
+env:
+  GODOT_VERSION: "4.6.3"
+jobs:
+  builds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare-game
+        with:
+          templates: windows_release_x86_64.exe linux_release.x86_64 macos.zip
+          version: ${{ inputs.version || '1.0.0' }}
+      - name: Windows, Linux and Mac
+        env:
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          WINDOWS_CERT_P12_BASE64: ${{ secrets.WINDOWS_CERT_P12_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          S=build/shops; mkdir -p $S/windows $S/linux $S/mac
+          godot --headless --path game --export-release "Windows shops" "../$S/windows/Kampung Malaysia.exe" 2>&1 | grep -v savepack | tail -20
+          godot --headless --path game --export-release "Linux shops" ../$S/linux/KampungMalaysia.x86_64 2>&1 | grep -v savepack | tail -20
+          godot --headless --path game --export-release "Mac shops" ../build/mac.zip 2>&1 | grep -v savepack | tail -20
+          test "$(stat -c %s "$S/windows/Kampung Malaysia.exe")" -gt 110000000
+          file "$S/linux/KampungMalaysia.x86_64" | grep -q "ELF 64-bit.*x86-64"
+          test "$(stat -c %s $S/linux/KampungMalaysia.x86_64)" -gt 80000000
+          for f in "$S/windows/Kampung Malaysia.exe" $S/linux/KampungMalaysia.x86_64; do grep -aq "baked/thumbs.json" "$f"; done
+          tools/windows/sign.sh "$S/windows/Kampung Malaysia.exe"
+          if [ -n "$MAC_CERT_P12_BASE64" ] && [ -n "$APPLE_API_KEY_P8" ]; then
+            tools/mac/get_rcodesign.sh
+            tools/mac/sign.sh build/mac.zip build/mac.zip
+          else
+            echo "::notice::No Mac certificate: the Mac app is not signed. Players who start it through Steam do not see a warning, but Steam asks for a signed one."
+          fi
+          unzip -q build/mac.zip -d $S/mac
+          test -x "$S/mac/Kampung Malaysia.app/Contents/MacOS/Kampung Malaysia"
+          # The Linux program really starts, as it will on a Steam Deck (1280 x 800), and draws the title.
+          LIBGL_ALWAYS_SOFTWARE=1 XDG_DATA_HOME="$(mktemp -d)" timeout 300 xvfb-run -a -s "-screen 0 1280x800x24" $S/linux/KampungMalaysia.x86_64 \
+            --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x800 -- --fresh --shot="$PWD/build/linux-title.png" --wait=2 2>&1 | tail -5
+          test -s build/linux-title.png
+          (cd $S && tar czf ../shops.tgz .)   # (keeps the mark that says which files are programs)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-builds
+          path: |
+            build/shops.tgz
+            build/linux-title.png
+
+  steam:
+    needs: builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-builds
+          path: build
+      - name: Send it to Steam
+        env:
+          APP: ${{ vars.STEAM_APP_ID }}
+          USER_NAME: ${{ secrets.STEAM_USERNAME }}
+          CONFIG: ${{ secrets.STEAM_CONFIG_VDF }}
+          BRANCH: ${{ inputs.steam_branch || 'beta' }}
+          NOTE: "${{ inputs.version || '1.0.0' }}, run ${{ github.run_number }}, ${{ github.sha }}"
+        run: |
+          mkdir -p content && tar xzf build/shops.tgz -C content
+          python3 tools/steam/make_build.py "${APP:-1000000}" content steam_out "$NOTE" "$BRANCH"
+          if [ -z "$APP" ] || [ -z "$USER_NAME" ] || [ -z "$CONFIG" ]; then
+            echo "::warning::The Steam settings are not all there, so nothing was sent to Steam. The builds are under Artifacts."
+            exit 0
+          fi
+          sudo dpkg --add-architecture i386 && sudo apt-get update -qq && sudo apt-get install -y -qq lib32gcc-s1 > /dev/null
+          mkdir -p ~/steamcmd && curl -fsSL --retry 3 https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar xz -C ~/steamcmd
+          ~/steamcmd/steamcmd.sh +quit || true   # brings itself up to date
+          umask 077
+          for d in ~/Steam/config ~/.local/share/Steam/config ~/steamcmd/config; do mkdir -p $d; echo "$CONFIG" | base64 -d > $d/config.vdf; done
+          ~/steamcmd/steamcmd.sh +login "$USER_NAME" +run_app_build "$PWD/steam_out/app_build.vdf" +quit | tee steam.log
+          grep -q "Successfully finished AppID" steam.log
+
+  microsoft-store:
+    needs: builds
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-builds
+          path: build
+      # The Store puts its own signature on the package, so none is needed here, and Windows shows no blue warning.
+      - name: Make the package
+        shell: pwsh
+        env:
+          NAME: ${{ vars.MSSTORE_NAME }}
+          PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
+          PUBLISHER_NAME: ${{ vars.MSSTORE_PUBLISHER_NAME }}
+          VERSION: ${{ inputs.version || '1.0.0' }}
+        run: |
+          $ErrorActionPreference = "Stop"; $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory -Force content, msix | Out-Null
+          tar -xzf build/shops.tgz -C content
+          Copy-Item "content/windows/Kampung Malaysia.exe" "msix/KampungMalaysia.exe"
+          python tools/windows/make_msix.py msix $env:VERSION "$env:NAME" "$env:PUBLISHER" "$env:PUBLISHER_NAME"
+          $kit = Get-ChildItem "C:/Program Files (x86)/Windows Kits/10/bin/*/x64/makeappx.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          $out = if ($env:NAME -and $env:PUBLISHER) { "KampungMalaysia-MicrosoftStore.msix" } else { "TEST-ONLY-do-not-upload.msix" }
+          & $kit.FullName pack /o /d msix /p $out
+          Get-Item $out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: microsoft-store-package
+          path: "*.msix"
+          if-no-files-found: error

@@ -386,9 +386,9 @@ func _place() -> void:
 	if meet.on() and s.x > s.y * 1.2:   # beside the panel, not under it
 		card.position.x = clampf(meet.box.position.x - card.size.x - 8.0, 8.0, card.position.x)
 	elif mode == "walk" and not g.hayat.now(who).is_empty():   # their crossroads or their promise is on it: to the side, not in front of whoever is walking
-		card.position = Vector2(s.x - card.size.x - 14.0, ui._top_bottom + 8.0)
+		card.position = Vector2(s.x - card.size.x - 14.0 - ui._side.y, ui._top_bottom + 8.0)
 	acts.reset_size()
-	acts.position = Vector2(s.x - acts.size.x - 14.0, s.y - acts.size.y - 16.0 - ui._inset_b)
+	acts.position = Vector2(s.x - acts.size.x - 14.0 - ui._side.y, s.y - acts.size.y - 16.0 - ui._inset_b)
 	card.visible = not ui.hidden and not shy and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
 
 ## Portrait, name, community and what they are doing; on the card also where they work and live, with whom, and what
@@ -1302,7 +1302,7 @@ func _errand_line() -> void:
 		lb.custom_minimum_size = Vector2(wd, 0)
 		h.add_child(lb)
 	err_box.reset_size()
-	err_box.position = Vector2((s.x - err_box.size.x) * 0.5, card.position.y + card.size.y + 6.0) if tall else Vector2(8.0, ui._top_bottom + 6.0)
+	err_box.position = Vector2((s.x - err_box.size.x) * 0.5, card.position.y + card.size.y + 6.0) if tall else Vector2(8.0 + ui._side.x, ui._top_bottom + 6.0)
 
 ## An arrow over the one the errand leads to, or at the edge of the screen, pointing their way.
 func _draw_goal() -> void:
@@ -1843,7 +1843,7 @@ func _draw_stick() -> void:
 	if meet.on() or (play != null and not play.stick):
 		return
 	var s := root.get_viewport_rect().size
-	var at := _joy_at if _joy != -1 else Vector2(R + 34.0, s.y - R - 40.0 - ui._inset_b)
+	var at := _joy_at if _joy != -1 else Vector2(R + 34.0 + ui._side.x, s.y - R - 40.0 - ui._inset_b)
 	var k := 1.0 if _joy != -1 else 0.55
 	stick.draw_circle(at, R, Color(0.2, 0.12, 0.06, 0.28 * k))
 	stick.draw_arc(at, R, 0.0, TAU, 48, Color(1.0, 0.95, 0.84, 0.7 * k), 3.0, true)

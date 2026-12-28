@@ -1,0 +1,141 @@
+name: iPhone and iPad app
+# Makes the app for Apple's App Store. No Mac is needed: GitHub has them. Run it by hand: Actions > iPhone and iPad app >
+# Run workflow. With these secrets (Settings > Secrets and variables > Actions, see store/apple/README.md) the finished app
+# goes to TestFlight, Apple's own place for trying an app:
+#   APPLE_TEAM_ID          ten letters and digits, from developer.apple.com > Membership details
+#   APPLE_API_KEY_P8       the text of the App Store Connect key's file (AuthKey_....p8), role Admin
+#   APPLE_API_KEY_ID       that key's id
+#   APPLE_API_ISSUER_ID    the issuer id shown above the list of keys
+# Without them the app is only compiled, not signed, and started once in a simulated iPhone: that proves it can be built.
+#
+# GitHub shows a new workflow's button only once it is on main. To try it before that, push to a branch named try/ios...:
+#   git push origin HEAD:try/ios
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version shown to players"
+        default: "1.0.0"
+  push:
+    branches: ["try/ios**"]
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+env:
+  GODOT_VERSION: "4.6.3"
+jobs:
+  project:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare-game
+        with:
+          templates: ios.zip
+          version: ${{ inputs.version || '1.0.0' }}
+      - name: Make the Xcode project
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          mkdir -p build/ios
+          godot --headless --path game --export-release "iOS" ../build/ios/KampungMalaysia.xcodeproj 2>&1 | grep -v -E "savepack|ADDING|READ|Creating" | tail -20
+          python3 tools/ios/finish_project.py build/ios "$TEAM"
+          tar czf ios.tgz -C build/ios .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xcode-project
+          path: ios.tgz
+          retention-days: 3
+
+  app:
+    needs: project
+    # Apple only takes apps made with Xcode 26 or newer (since April 2026); it is the usual one on this machine.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: xcode-project
+      - name: Unpack
+        run: |
+          mkdir ios && tar xzf ios.tgz -C ios
+          xcodebuild -version
+          test "$(xcodebuild -version | awk 'NR==1 {print int($2)}')" -ge 26
+          plutil -lint ios/PrivacyInfo.xcprivacy ios/KampungMalaysia/KampungMalaysia-Info.plist
+      # Not signed here: the export below signs. Signing at this point would ask for a registered iPhone.
+      - name: Compile
+        run: |
+          set -o pipefail
+          xcodebuild archive -project ios/KampungMalaysia.xcodeproj -scheme KampungMalaysia -configuration Release \
+            -destination "generic/platform=iOS" -archivePath KampungMalaysia.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee xcode.log | grep -E "error|warning: .*(icon|plist)|ARCHIVE" | tail -40
+          APP=$(ls -d KampungMalaysia.xcarchive/Products/Applications/*.app)
+          test -s "$APP/PrivacyInfo.xcprivacy"
+          test -s "$APP/Assets.car"
+          ls "$APP"
+          plutil -p "$APP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion|MinimumOSVersion|DTXcode\"|DTSDKName|UIDeviceFamily|Encryption"
+          file "$APP/$(plutil -extract CFBundleExecutable raw "$APP/Info.plist")" | grep arm64
+          du -sh "$APP"
+      - name: Sign it and send it to TestFlight
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY: ${{ secrets.APPLE_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          if [ -z "$TEAM" ] || [ -z "$KEY" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ]; then
+            echo "::warning::The Apple secrets are not all set, so the app was only compiled. Nothing was sent to Apple."
+            exit 0
+          fi
+          (umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8")
+          trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
+          options() {   # export: the finished .ipa into a folder; upload: straight to App Store Connect
+            cat > "$1.plist" <<EOS
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>$1</string>
+          <key>teamID</key><string>$TEAM</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOS
+            xcodebuild -exportArchive -archivePath KampungMalaysia.xcarchive -exportPath "$1" -exportOptionsPlist "$1.plist" \
+              -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          }
+          options export
+          ls -la export
+          mkdir ipa && unzip -q export/*.ipa -d ipa
+          codesign -dv --verbose=2 ipa/Payload/*.app 2>&1 | grep -E "Identifier|Authority|TeamIdentifier"
+          options upload
+          echo "Sent. It shows in App Store Connect > TestFlight after Apple has looked it over, usually within the hour."
+      # A look at it on a simulated iPhone and iPad: whether it starts at all, and pictures of the title. Never in the way.
+      - name: Start it in the simulator
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          mkdir -p shots
+          xcodebuild build -project ios/KampungMalaysia.xcodeproj -scheme KampungMalaysia -configuration Release -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath sim ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO > sim.log 2>&1 || { grep error: sim.log | head; exit 1; }
+          APP=$(ls -d sim/Build/Products/Release-iphonesimulator/*.app)
+          for kind in "iPhone 17 Pro" "iPad Pro 13-inch"; do
+            id=$(xcrun simctl list devices available | grep -m1 "$kind" | grep -oE '[0-9A-F-]{36}') || continue
+            xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
+            xcrun simctl install "$id" "$APP"
+            xcrun simctl launch "$id" my.kampung.malaysia
+            sleep 90
+            xcrun simctl io "$id" screenshot "shots/${kind// /-}.png"
+            xcrun simctl spawn "$id" launchctl list | grep my.kampung.malaysia   # still running
+            xcrun simctl shutdown "$id"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-app
+          if-no-files-found: ignore
+          path: |
+            export/*.ipa
+            shots
+            xcode.log
+            sim.log
