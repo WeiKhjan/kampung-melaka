@@ -232,7 +232,7 @@ static func steps(m: Node, who: Agents.Unit, rec: Dictionary) -> PackedStringArr
 	var tutor_was := ui.tutor
 	var seen_was := Prefs.tutor
 	ui.tutor = Tutor.new(ui, true)
-	ui.tutor.step = 5
+	ui.tutor.step = Tutor.STEPS.find("speed")
 	ui.tutor._rest = 0.0
 	ui.set_speed(1)
 	await _wait(m, 5)
