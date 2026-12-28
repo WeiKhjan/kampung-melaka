@@ -119,7 +119,7 @@ func _process(dt: float) -> void:
 	_mist.set_shader_parameter("tint", Vector3(mist_light.r, mist_light.g, mist_light.b))
 	var mist := maxf(sky.dawn * (0.61 - 0.33 * sky.rain_strength), wet * 0.21)
 	mist = maxf(mist, float(Terrain.site().get("mist", 0.0)) * (0.7 + 0.12 * sin(sky.t * TAU * 3.0)))   # (the highlands: at every hour)
-	_mist.set_shader_parameter("amount", mist * lerpf(0.55, 1.0, smoothstep(3.0, 11.0, rig.zoom)))
+	_mist.set_shader_parameter("amount", mist * lerpf(0.30, 0.82, smoothstep(3.0, 17.0, rig.zoom)))
 	_banks.visible = mist > 0.004
 	var light := (0.21 * sky.dawn + 0.13 * sky.gold + 0.18 * sky.noon) * (1.0 - sky.overcast)
 	light *= smoothstep(0.3, 1.0, sky.sun.light_energy) * (1.0 - smoothstep(21.0, 38.0, rig.zoom))

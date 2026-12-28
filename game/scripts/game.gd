@@ -602,9 +602,7 @@ func _make_node(b: Bld) -> void:
 	var glow := glow_of(b.id)
 	if glow > 0.0:
 		var pool := MeshInstance3D.new()
-		pool.mesh = _pool_mesh()
-		pool.scale = Vector3(glow * 2.0, 1.0, glow * 2.0)
-		pool.position = Vector3(plan.x * 0.5, 0.03, plan.y * 0.5)
+		pool.mesh = _pool_mesh(b.mesh.mesh, plan, glow)
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pool.visible = sky.lamps
 		pool.add_to_group("lamp_pools")
@@ -619,16 +617,46 @@ static func _contact_shader() -> Shader:
 		_contact = load("res://shaders/contact.gdshader")
 	return _contact
 
-static var _pool: PlaneMesh
-## A warm pool of lamplight on the ground; the shader fades it in at dusk.
-static func _pool_mesh() -> PlaneMesh:
-	if _pool == null:
-		_pool = PlaneMesh.new()
-		_pool.size = Vector2(1, 1)
-		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/pool.gdshader")
-		_pool.material = m
-	return _pool
+static var _pool_material: ShaderMaterial
+## Ground spill and all the halos share one draw per lit building and one mesh per model.
+static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
+	if model.has_meta(&"pool"):
+		return model.get_meta(&"pool")
+	if _pool_material == null:
+		_pool_material = ShaderMaterial.new()
+		_pool_material.shader = load("res://shaders/pool.gdshader")
+		_pool_material.render_priority = 1
+	var verts := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	var lights: Array = model.get_meta(&"lights", [])
+	for i in range(-1, lights.size()):
+		var floor_light := i == -1
+		var at: Vector3 = Vector3(plan.x * 0.5, 0.03, plan.y * 0.5) if floor_light else lights[i][0]
+		var radius := 0.0 if floor_light else clampf(0.21 + lights[i][1] * 1.45, 0.22, 0.68)
+		var tint: Color = Color.WHITE if floor_light else lights[i][2]
+		var base := verts.size()
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			verts.append(at + Vector3(q.x, 0, q.y) * glow if floor_light else at)
+			uv.append(q)
+			uv2.append(Vector2(radius, 0))
+			cols.append(tint)
+		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var pool := ArrayMesh.new()
+	pool.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	pool.surface_set_material(0, _pool_material)
+	pool.custom_aabb = pool.get_aabb().grow(0.75)
+	model.set_meta(&"pool", pool)
+	return pool
 
 # --- pieces that join their neighbours (fences, gates, garden paths) ---
 

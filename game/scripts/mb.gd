@@ -23,7 +23,8 @@ const PANDAN := 16.0    # fine two-tone woven mat
 const GLAZE := 17.0     # glossy glazed ceramic
 const FLAME := 18.0     # a free-standing flame: drawn like FIRE, and not drawn at all while the building's fire is out
 const SKIN := 19.0      # soft reflected light on faces, no painted grain
-const LEAF := 20.0  # routed to the double-sided surface
+const CRAG := 20.0     # weathered bedrock and boulders
+const LEAF := 21.0     # routed to the double-sided surface, keep last
 
 class Buf:
 	var v := PackedVector3Array()
@@ -36,6 +37,7 @@ class Buf:
 var solid := Buf.new()
 var fire := Buf.new()     # FIRE and FLAME, when split_fire: a surface of its own, so that one building's fires can go out
 var split_fire := false
+var _lamps := PackedInt32Array()   # start of each glowing primitive in the solid buffer
 var leaf := Buf.new()
 var base := Transform3D.IDENTITY
 var _walls: Array = []   # large upright boxes of this mesh, see _join
@@ -78,6 +80,8 @@ func reset() -> MB:
 	return self
 
 func _buf(mat: float) -> Buf:
+	if mat == GLOW:
+		_lamps.append(solid.v.size())
 	if split_fire and (mat == FIRE or mat == FLAME):
 		return fire
 	return leaf if mat >= LEAF else solid
@@ -826,6 +830,23 @@ func build() -> ArrayMesh:
 		_join()
 	_walls = []
 	var mesh := ArrayMesh.new()
+	# Keep just the centre, size and colour of each lamp for the night air.
+	# Read these before upload so no mesh data has to come back from the GPU.
+	if not _lamps.is_empty():
+		var lights := []
+		for i in _lamps.size():
+			var start := _lamps[i]
+			var end := _lamps[i + 1] if i + 1 < _lamps.size() else solid.v.size()
+			if start >= end or solid.uv2[start].x != GLOW:
+				continue
+			var bounds := AABB(solid.v[start], Vector3.ZERO)
+			for j in range(start + 1, end):
+				if solid.uv2[j].x != GLOW:
+					break
+				bounds = bounds.expand(solid.v[j])
+			lights.append([bounds.get_center(), bounds.get_longest_axis_size(), solid.c[start]])
+		mesh.set_meta(&"lights", lights)
+		_lamps.clear()
 	for pair in [[solid, mat_solid], [leaf, mat_leaf], [fire, mat_fire]]:
 		var b: Buf = pair[0]
 		if b.v.is_empty():

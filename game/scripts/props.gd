@@ -144,7 +144,7 @@ static func _feather(b: MB, o: Vector3, ry: float, length: float, rise: float, d
 		_leaf(b, a0 + Vector3(0, 0.006, 0), a1 + Vector3(0, 0.006, 0), side * length * 0.016, n0, c1, c1, 0.5)
 		a0 = a1
 
-## Faceted boulder: rings of jittered points, flat shaded, moss on faces that look up.
+## Keep the broken planes of the rock but roll some light across the edges.
 static func _boulder(b: MB, x: float, y: float, z: float, rad: Vector3, col: Color, rng: RandomNumberGenerator, moss := 0.5, seg := 7) -> void:
 	var f := b.solid
 	var prof := [Vector2(0.92, 0.0), Vector2(1.04, 0.38), Vector2(0.74, 0.82)]
@@ -167,8 +167,10 @@ static func _boulder(b: MB, x: float, y: float, z: float, rad: Vector3, col: Col
 		var i0 := f.v.size()
 		for p: Vector3 in [p0, p1, p2]:
 			var g := 0.62 + 0.38 * smoothstep(0.0, 0.6, (p.y - y) / rad.y)
-			f.v.append(b.base * p); f.n.append((b.base.basis * n).normalized())
-			f.c.append(Color(face.r * g, face.g * g, face.b * g, 1.0)); f.uv.append(Vector2(p.x + p.z, p.y)); f.uv2.append(Vector2.ZERO)
+			var rounded := n.lerp(((p - mid) / rad).normalized(), 0.38)
+			f.v.append(b.base * p); f.n.append((b.base.basis * rounded).normalized())
+			f.c.append(Color(face.r * g, face.g * g, face.b * g, 1.0))
+			f.uv.append(Vector2(p.x + p.z, p.y)); f.uv2.append(Vector2(MB.CRAG, moss))
 		b._face(f, i0, i0 + 1, i0 + 2)
 	for ri in 2:
 		for s in seg:
@@ -483,13 +485,15 @@ static func grass_tuft(b: MB, rng: RandomNumberGenerator) -> void:
 	for i in 7:
 		var a := TAU * i / 7.0 + _r(rng, -0.4, 0.4)
 		var d := Vector3(cos(a), 0, sin(a))
-		var o := d * _r(rng, 0.0, 0.05)
-		var tip := o + d * _r(rng, 0.05, 0.13) + Vector3.UP * _r(rng, 0.11, 0.2)
+		var o := d * _r(rng, 0.02, 0.09)
+		var tip := o + d * _r(rng, 0.07, 0.17) + Vector3.UP * _r(rng, 0.11, 0.23)
 		var side := Vector3(-d.z, 0, d.x)
 		var col := _vary(_g("b9d468"), rng, 0.12)
-		blade(b, o, tip, side * (0.010 if lean == 1 else 0.016), _g("50772f"), col, b.sway)
+		blade(b, o, tip, side * (0.016 if lean == 1 else 0.021), _g("688639"), col, b.sway)
 		if lean == 1 and i % 2 == 0:
-			blade(b, o * 0.4, tip * 0.58 + side * 0.04 + Vector3.UP * 0.068, (side - d) * 0.006, _g("426935"), col.darkened(0.11), b.sway)
+			# Outlying blades break up the hard edge of each tuft at town scale.
+			var root := o + d * 0.091
+			blade(b, root, root + (tip - o) * 0.68 + side * 0.07, (side - d) * 0.010, _g("61813b"), col, b.sway)
 	b.sway = 0.0
 
 ## Meadow flowers standing in a little grass.
@@ -498,12 +502,12 @@ static func wildflower(b: MB, rng: RandomNumberGenerator, col := Color(-1, 0, 0)
 	b.sway = 0.32
 	for i in 3:
 		var a := TAU * i / 3.0 + _r(rng, -0.6, 0.6)
-		var p := Vector3(cos(a) * _r(rng, 0.03, 0.1), _r(rng, 0.09, 0.16), sin(a) * _r(rng, 0.03, 0.1))
+		var p := Vector3(cos(a) * _r(rng, 0.07, 0.19), _r(rng, 0.13, 0.23), sin(a) * _r(rng, 0.07, 0.19))
 		var root := Vector3(p.x * 0.6, 0, p.z * 0.6)
 		var d := Vector3(cos(a), 0, sin(a))
 		stem(b, root, p, 0.003)
 		blade(b, root, root + d * 0.065 + Vector3.UP * 0.072, d.cross(Vector3.UP) * 0.014, _g("49782e"), _g("96ba49"), 0.6)
-		_flower(b, p, (Vector3.UP + d * 0.43).normalized(), 0.042 + 0.004 * sin(a), c)
+		_flower(b, p, (Vector3.UP + d * 0.43).normalized(), 0.059 + 0.009 * sin(a), c)
 
 ## Reeds and cattails for the river bank.
 static func reeds(b: MB, rng: RandomNumberGenerator) -> void:
@@ -678,7 +682,8 @@ static func _facet(b: MB, p0: Vector3, p1: Vector3, p2: Vector3, col: Color, ins
 	var i0 := f.v.size()
 	for p: Vector3 in [p0, p1, p2]:
 		f.v.append(b.base * p); f.n.append((b.base.basis * n).normalized())
-		f.c.append(Color(col.r, col.g, col.b, 1.0)); f.uv.append(Vector2(p.x + p.z, p.y)); f.uv2.append(Vector2.ZERO)
+		f.c.append(Color(col.r, col.g, col.b, 1.0))
+		f.uv.append(Vector2(p.x + p.z, p.y)); f.uv2.append(Vector2(MB.CRAG, 0.7))
 	b._face(f, i0, i0 + 1, i0 + 2)
 
 ## Light forest tree for thick jungle: a trunk under four leaf masses (about 340 triangles).

@@ -60,11 +60,11 @@ const KEYS := [
 	[1.00, Color(1.0, 0.72, 0.5), 1.05, Color(0.7, 0.68, 0.92), 1.0, Color(0.68, 0.55, 0.55), 0.4],
 ]
 
-const SUN_LOW := 20.0        # height of the sun at sunrise and sunset, degrees
+const SUN_LOW := 16.0        # height of the sun at sunrise and sunset, degrees
 const SUN_HIGH := 63.0       # short shadows under the midday sun
-const HAZE_DAY := 0.2        # aerial haze on the far side of the view at noon
+const HAZE_DAY := 0.24       # aerial haze on the far side of the view at noon
 const HAZE_DAWN := 0.42       # ... around sunrise
-const HAZE_DUSK := 0.34      # ... around sunset
+const HAZE_DUSK := 0.40      # ... around sunset
 const HAZE_NIGHT := 0.3
 const HAZE_RAIN := 0.5
 const RAIN_DROPS := 1000     # a third of that in the Saver setting
@@ -115,7 +115,7 @@ func setup(camera: Camera3D) -> void:
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 88.0       # the point the camera looks at is 90 away
 	env.fog_depth_end = 112.0
-	env.fog_depth_curve = 1.0
+	env.fog_depth_curve = 1.32
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -352,7 +352,7 @@ func apply(dt: float) -> void:
 	var gloom := overcast
 	var squall := smoothstep(0.62, 1.0, rain_strength)
 	noon = (1.0 - smoothstep(0.025, 0.15, absf(t - 0.27))) * (1.0 - gloom)
-	var dim := lerpf(1.0, 0.18, gloom) + 0.10 * noon
+	var dim := lerpf(1.0, 0.18, gloom) + 0.04 * noon
 	sun.light_color = (a[1] as Color).lerp(b[1], f).lerp(Color(0.79, 0.86, 1.0), gloom * 0.75)
 	# fade the light out while sun and moon swap sides, so shadows never jump
 	var swap := smoothstep(0.0, 0.03, minf(absf(t - 0.6), minf(t, 1.0 - t)))
@@ -364,7 +364,13 @@ func apply(dt: float) -> void:
 	# the hour's air: one colour shared by the haze, the backdrop and the mist
 	dawn = 1.0 - smoothstep(0.03, 0.13, minf(absf(t - 0.03), absf(t - 1.03)))
 	gold = maxf(1.0 - smoothstep(0.03, 0.12, absf(t - 0.06)), 1.0 - smoothstep(0.04, 0.12, absf(t - 0.46)))
+	# Amber sunlight, skylight in the shade. Cloud cover cools both and closes the contrast.
+	var low_sun := gold * swap * (1.0 - gloom)
+	sun.light_color = sun.light_color.lerp(Color(1.0, 0.70, 0.41), low_sun * 0.52)
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.52, 0.72, 0.84), 0.52 * (1.0 - night) * (1.0 - gloom))
 	var air := (a[5] as Color).lerp(b[5], f)
+	air = air.lerp(Color(0.57, 0.75, 0.84), 0.46 * (1.0 - night) * (1.0 - gold))
+	air = air.lerp(Color(1.0, 0.63, 0.47), low_sun * 0.35)
 	air = air.lerp(Color(0.46, 0.55, 0.61) * lerpf(1.0, 0.32, night), gloom)
 	air = air.lerp(Color(0.24, 0.32, 0.41) * lerpf(1.0, 0.4, night), squall)
 	air = air.lerp(Color(0.74, 0.82, 1.0), _flash * 0.46)
@@ -374,8 +380,8 @@ func apply(dt: float) -> void:
 	var hz := lerpf(HAZE_DAY, HAZE_DUSK, 1.0 - smoothstep(0.04, 0.16, absf(t - 0.5)))
 	hz = lerpf(hz, HAZE_DAWN, dawn)
 	hz = lerpf(hz, HAZE_NIGHT, night * (1.0 - dawn))
-	env.fog_density = lerpf(hz - 0.055 * noon, HAZE_RAIN, gloom)
-	env.fog_height = lerpf(-0.6, 0.55, dawn)
+	env.fog_density = lerpf(hz - 0.04 * noon, HAZE_RAIN, gloom)
+	env.fog_height = lerpf(-0.6, 0.26, dawn)
 	env.fog_height_density = lerpf(0.16, 0.3, dawn)
 	var hung: float = float(Terrain.site().get("mist", 0.0))   # a place where the cloud never quite lifts
 	if hung > 0.0:
@@ -389,6 +395,8 @@ func apply(dt: float) -> void:
 	var pc := air.lerp(sun.light_color, 0.4 * (1.0 - night) * (1.0 - gloom)).lightened(0.12 * (1.0 - night * 0.7))
 	_back_mat.set_shader_parameter("puff", Vector3(pc.r, pc.g, pc.b))
 	_back_mat.set_shader_parameter("cover", lerpf(0.5, 0.75, maxf(dawn, gloom)))
+	_back_mat.set_shader_parameter("gold", low_sun)
+	_back_mat.set_shader_parameter("starlight", smoothstep(0.6, 1.0, night) * (1.0 - gloom))
 	_back_mat.set_shader_parameter("storm", squall)
 	_back_mat.set_shader_parameter("lightning", Vector2(_pan, _flash))
 	var glow := clampf(night + 0.32 * rain_strength, 0.0, 1.0)
@@ -402,11 +410,16 @@ func apply(dt: float) -> void:
 	# the sun swings across the back-left so shadows fall toward the viewer's right
 	var day := t < 0.6
 	var ang := (t / 0.6) if day else ((t - 0.6) / 0.4)
-	var elev := deg_to_rad(lerpf(SUN_LOW, SUN_HIGH, pow(sin(ang * PI), 0.8)) if day else lerpf(30.0, 56.0, sin(ang * PI)))
-	var az := deg_to_rad(lerpf(-115.0, -20.0, ang) if day else lerpf(-150.0, -60.0, ang))
+	var elev := deg_to_rad(lerpf(SUN_LOW, SUN_HIGH, sin(ang * PI)) - 7.0 * low_sun if day else lerpf(30.0, 56.0, sin(ang * PI)))
+	var az := deg_to_rad(lerpf(-118.0, -46.0, ang) if day else lerpf(-150.0, -60.0, ang))
 	sun.rotation = Vector3(-elev, az, 0)
+	# The water, leaves and rim light share the actual direction and visibility of the sun.
+	var key := sun.global_basis.z
+	var strength := (1.0 - gloom) * swap * (1.0 - night) if day else 0.0
+	RenderingServer.global_shader_parameter_set("sun_key", Vector4(key.x, key.y, key.z, strength))
 	env.glow_enabled = not Prefs.low or night > 0.2   # Saver: bloom only when there are lamps to bloom
-	env.glow_intensity = lerpf(lerpf(0.4, 0.55, gold), 1.0, night)
+	env.glow_hdr_threshold = lerpf(0.96 - 0.09 * low_sun, 0.75, night)
+	env.glow_intensity = lerpf(lerpf(0.38, 0.64, low_sun), 1.12, night)
 	# grade (post.gdshader). The Saver setting has no post pass: the environment carries a plain version of it.
 	var fresh := smoothstep(0.0, 0.5, wet) * (1.0 - gloom)   # washed and glowing after a shower
 	env.adjustment_saturation = lerpf(0.9, 1.04, fresh) if Prefs.low else 1.0
@@ -415,7 +428,7 @@ func apply(dt: float) -> void:
 	post_mat.set_shader_parameter("night", night)
 	post_mat.set_shader_parameter("gloom", gloom)
 	post_mat.set_shader_parameter("fresh", fresh)
-	post_mat.set_shader_parameter("gold", gold * (1.0 - gloom))
+	post_mat.set_shader_parameter("gold", low_sun)
 	post_mat.set_shader_parameter("haze_col", sun.light_color.lerp(air, 0.4))
 	RenderingServer.global_shader_parameter_set("wetness", wet)
 	flies.emitting = night > 0.75 and not raining
@@ -425,6 +438,8 @@ func apply(dt: float) -> void:
 		@warning_ignore("integer_division")
 		flies.amount = FIREFLIES / 3 if Prefs.low else FIREFLIES
 	if cam:
+		var projected := cam.global_basis.inverse() * key
+		post_mat.set_shader_parameter("to_sun", Vector2(projected.x, -projected.y).normalized())
 		_fit_shadows()
 		var vs := cam.get_viewport().get_visible_rect().size
 		var zoom := cam.size / maxf(1.0, vs.y / maxf(1.0, vs.x))
@@ -437,7 +452,11 @@ func apply(dt: float) -> void:
 		# (the two lens settings below only act in the trailer's post_film.gdshader; the game's pass has no blurred bands)
 		post_mat.set_shader_parameter("blur", lerpf(BLUR_CLOSE, BLUR_MAP, smoothstep(5.0, 13.0, zoom)) * (1.0 - smoothstep(16.0, Terrain.N * 0.8, zoom)))
 		post_mat.set_shader_parameter("band", lerpf(0.2, 0.27, smoothstep(5.0, 13.0, zoom)))
-		env.fog_depth_end = lerpf(112.0, 90.0 + Terrain.N * 0.72, smoothstep(16.0, CamRig.ZOOM_MAX, zoom))   # the far corner is further away than it used to be
+		# Fit the depth haze to the visible ground behind the subject. At street level the
+		# old fixed range put even the furthest visible house inside the clear foreground.
+		var run := cam.size * 0.5 / maxf(0.001, tan(-cam.rotation.x))
+		env.fog_depth_begin = 90.0 - minf(1.5, run * 0.05)
+		env.fog_depth_end = 90.0 + clampf(run * 1.16, 4.0, Terrain.N * 0.72)
 		env.fog_height_density *= lerpf(0.4, 1.0, smoothstep(3.0, 9.0, zoom))   # keep faces clear when watching one villager
 		env.fog_height_density *= lerpf(1.0, 0.22, smoothstep(22.0, 44.0, zoom))   # the whole island: the slab and its stand are solid, not half lost in fog
 		_draw_rain(dt, zoom)
