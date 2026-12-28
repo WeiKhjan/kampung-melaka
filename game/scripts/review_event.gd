@@ -8,7 +8,7 @@ extends RefCounted
 ## With a window and --shot=<file> --pick=<kind>: a picture of that one instead (--size as given by --resolution).
 ## (Everything new is asked for by name, so that the same script can be run against the game as it was.) Best with --demo=city.
 
-const AUTO := ["feast", "bridal", "wedding", "birth", "funeral", "rite", "fire", "flood", "tiger", "raid", "story", "launch"]   # the camera goes by itself
+const AUTO := ["feast", "bridal", "wedding", "birth", "funeral", "rite", "story", "launch", "fire", "flood", "tiger", "raid"]   # the camera goes by itself
 const NOTES := ["person", "kancil", "ship", "first"]       # by a tap on the note
 const ASKED := ["panel", "host"]                           # from the feast's own panel; a feast given from the hall
 
@@ -116,6 +116,7 @@ func _clear() -> void:
 		c.queue_free()
 	g.sky.raining = false
 	g.sky.heavy = false
+	g.sky.t = 0.25   # (nobody sleeps into the next one)
 	mo._todo = []
 	if mo.get("eye") != null:
 		mo.eye.let_go()
@@ -388,9 +389,10 @@ func _one(kind: String, tall: bool, way: int) -> void:
 		box = box.expand(foot).expand(head)
 		inside += 1 if open.has_point(foot) and open.has_point(head) else 0
 	if act != null:   # (those still on their way are in the picture too, and the house that burns)
-		for q: Festival.Part in act.parts:
-			if is_instance_valid(q.u.node) and q.u.node.visible and not q.inside and q.u.pos.distance_to(Vector2(w.x, w.z)) < 4.5:
-				box = box.expand(rig.screen_of(q.u.node.global_position))
+		for x: Festival.Act in f.acts:
+			for q: Festival.Part in x.parts:
+				if is_instance_valid(q.u.node) and q.u.node.visible and not q.inside and q.u.pos.distance_to(Vector2(w.x, w.z)) < 4.5:
+					box = box.expand(rig.screen_of(q.u.node.global_position))
 		if kind == "fire":
 			box = box.expand(rig.screen_of(w))
 	var fill := maxf(box.size.x / open.size.x, box.size.y / open.size.y)

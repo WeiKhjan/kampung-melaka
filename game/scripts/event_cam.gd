@@ -233,7 +233,7 @@ func _frame(dt: float) -> void:
 		fire = b
 	var least := NEAREST if s.x > s.y else NEAREST_TALL
 	if _act == null and not _one and not _foe(_p):
-		least = minf(PLACE, _ask)
+		least = minf(PLACE, _ask) if b == null else _ask   # (a building is to be seen as well: the harbour and the ship at it)
 	var z := _ask
 	var box := Rect2()
 	var d := rig.dir()
