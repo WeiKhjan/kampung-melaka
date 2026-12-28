@@ -145,6 +145,9 @@ func _ready() -> void:
 	walk = Walk.new()
 	add_child(walk)
 	walk.setup(game, rig, ui, self)
+	outline = Outline.new()
+	add_child(outline)
+	outline.setup(ui, walk)
 	moments = Moments.new()
 	moments.setup(self)
 	# the automatic player and pictures set their own speed and want the camera left alone (--moments=1: on all the same)
@@ -460,6 +463,10 @@ func _ready() -> void:
 			await ReviewHall.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "outline":
+			await ReviewOutline.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "waves":
 			await Review.check_waves(self)
 			get_tree().quit()
@@ -547,6 +554,10 @@ func _ready() -> void:
 			await Review.layout(self, arg("layout"))
 			get_tree().quit()
 			return
+		if arg("outline") != "":
+			await ReviewOutline.pictures(self, arg("outline"))
+			get_tree().quit()
+			return
 		if arg("film") != "":
 			await Review.film(self, arg("film"))
 			get_tree().quit()
@@ -570,6 +581,7 @@ func _ready() -> void:
 		get_tree().quit()
 
 var walk: Walk
+var outline: Outline          # the line round what is chosen
 var moments: Moments
 var year: Year
 var _followed: Agents.Unit
