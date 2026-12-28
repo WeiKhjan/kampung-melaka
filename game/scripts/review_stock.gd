@@ -239,8 +239,8 @@ static func _asks(m: Node) -> void:
 ## A whole day: what is made lies there or is taken up, what is taken up arrives; nobody stands idle for want of room.
 static func _day(m: Node) -> void:
 	var g: Game = m.game
-	_calm(g, 0.35)
 	g.cap = maxi(g.cap, 20000)   # (nothing may be turned away at the stores' door: every unit is followed)
+	_calm(g, 0.35)
 	for u: Agents.Unit in g.agents.folk:
 		if u.loot > 0.0:
 			g.agents._drop_load(u)
