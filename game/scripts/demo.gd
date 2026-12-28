@@ -1035,12 +1035,26 @@ static func nearest_wood(g: Game, home: Vector2) -> Vector2:
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var best := home
 	var bt := 99999.0
-	for e: Array in all.slice(0, 30):   # (the straight line picks thirty; the walk decides between them)
+	# The straight line picks thirty, each from another stand of trees (the nearest thirty may all be on the far
+	# bank of a river); the walk decides between them.
+	var picked: Array[Vector2] = []
+	for e: Array in all:
+		var c: Vector2 = e[1]
+		var fresh := true
+		for q in picked:
+			if q.distance_squared_to(c) < 16.0:
+				fresh = false
+				break
+		if not fresh:
+			continue
+		picked.append(c)
 		for q in doors:
-			var t := g.path_time(e[1], q)
+			var t := g.path_time(c, q)
 			if t < bt:
 				bt = t
-				best = e[1]
+				best = c
+		if picked.size() >= 30:
+			break
 	return best
 
 ## Pave the way villagers would walk from a to b (at most `budget` new tiles). Returns how many were laid.
@@ -1061,6 +1075,11 @@ static func lay_road(g: Game, a: Vector2, b: Vector2, budget: int, free := false
 			n += 1
 	return n
 
+## True while the larder is too bare for newcomers to move into the beds that stand empty (Game: a newcomer needs
+## half a day of food in the stores). Until it fills, more hands grow food and nothing that eats rice is opened.
+static func lean(g: Game) -> bool:
+	return g.pop < g.pop_cap and g.food() < 1.25 * maxf(15.0, g.pop * D.EAT * g.rule("eat") * D.GROW_FOOD_DAYS * DaySky.DAY_LEN / 60.0)
+
 ## Deploy the villagers the way a careful player would: enough hands on food to feed everyone with a margin,
 ## then woodcutters, miners when tin is wanted, the spice garden and the shop, and whoever is left back on food.
 static func plan_jobs(g: Game, goal: Dictionary) -> void:
@@ -1070,6 +1089,8 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	var need := g.pop * D.EAT * g.rule("eat") * 1.35 + 3.0
 	if g.food() > g.cap * 2.2:
 		need *= 0.5   # the stores are nearly full
+	elif lean(g):
+		need *= 1.6   # the larder is bare, and beds stand empty for it
 	var got := 0.0
 	for b in g.blds:
 		if b.id == "pemburu" and avail > 0:   # a hunter at every lodge, whatever else happens
@@ -1090,6 +1111,10 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	if goal.has("padi") and float(g.res["padi"]) < float(goal["padi"]) + 40.0:
 		rest.erase("sawah")
 		rest.push_front("sawah")   # rice for the goal: the paddies come first (the warung and the brewer use rice too)
+	if lean(g):   # a bare larder keeps newcomers away: whoever is left over grows food before anything else
+		for id: String in ["kandang", "jeti", "sawah"]:
+			rest.erase(id)
+			rest.push_front(id)
 	var saving := goal.has("rempah") and float(g.res["rempah"]) < float(goal["rempah"])   # spice for the goal: the shop that uses it up waits
 	if saving:
 		rest.erase("kedai")
@@ -1130,7 +1155,8 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 			g.assign(b, -1)
 	for b in g.blds:
 		while b.workers < int(give.get(b, 0)) and g.free_pop > 0:
-			g.assign(b, 1)
+			if g.assign(b, 1) != "":
+				break   # (a brewery where nobody drinks takes no hands: they stay free for the next)
 
 static var log_next := 0.0
 static var bot_us := 0   # microseconds the bot itself has taken
@@ -1375,7 +1401,7 @@ static func bot(m: Node, dt: float) -> void:
 			print("%5ds  day %d  task %d/%d %s  pop %d  emas %d" % [int(g.run.t), g.day, g.quest, g.tasks().size(), str((g.tasks()[g.quest - 1] as Array).slice(1, 4)), g.pop, int(g.res["emas"])])
 		bot_q = g.quest
 		bot_since = bot_t
-	elif bot_t - bot_since > 300.0 and int(bot_t) % 300 < 2 and q != "":
+	elif bot_t - bot_since > (150.0 if g.run != null else 300.0) and int(bot_t) % (150 if g.run != null else 300) < 2 and q != "":
 		var why := ""
 		if kind == "faith":
 			for c: String in D.COMM:
@@ -1393,6 +1419,11 @@ static func bot(m: Node, dt: float) -> void:
 				if b.id == "sawah":
 					sw += b.workers
 			why += " cost %s padi %d kayu %d emas %d sawah %d (%d hands) food_net %.1f" % [str(D.cost("istana", g.istana_lvl())), int(g.res["padi"]), int(g.res["kayu"]), int(g.res["emas"]), g.count("sawah"), sw, g.food_net()]
+		var hands := {}
+		for b in g.blds:
+			if b.workers > 0:
+				hands[b.id] = int(hands.get(b.id, 0)) + b.workers
+		why += " | food %d (net %.1f a day%s) kayu %d emas %d hands %s" % [int(g.food()), g.food_net(), ", lean" if lean(g) else "", int(g.res["kayu"]), int(g.res["emas"]), str(hands)]
 		print("  bot: %ds on %s %s  pop %d/%d free %d happy %d%s" % [int(bot_t - bot_since), q, str(g.quest_progress()), g.pop, g.pop_cap, g.free_pop, int(g.happy), why])
 	# what the current goal costs: nothing else may dip into it
 	var ist := g.find("istana")
@@ -1410,6 +1441,8 @@ static func bot(m: Node, dt: float) -> void:
 			var f: String = D.COMM_INFO[c]["faith"]
 			if g.count(f) == 0 and (goal.is_empty() or c == g.founder()):
 				goal = D.cost(f, 0)
+	elif kind == "have":   # so much in the stores: it is saved, not spent
+		goal = {argq: float((g.tasks()[g.quest] as Array)[3])}
 	elif kind == "stat" and argq == "upgrades":   # the cheapest thing that can be made better
 		for b in g.blds:
 			if b.id != "istana" and b.lvl < mini(ist.lvl, D.max_lvl(b.id)) and (goal.is_empty() or float(D.cost(b.id, b.lvl).get("kayu", 0)) < float(goal.get("kayu", 0))):
@@ -1421,7 +1454,8 @@ static func bot(m: Node, dt: float) -> void:
 			short = true
 	# tin for the goal has to be dug: make sure a mine is working on it
 	if goal.has("timah") and float(g.res["timah"]) < float(goal["timah"]):
-		try_build(g, "lombong")
+		if not try_build(g, "lombong") and g.count("lombong") == 0 and g.can_build("lombong") == L.t("not_enough"):
+			goal = D.cost("lombong", 0)   # (and nothing else may spend what the mine will cost)
 	if short:
 		goal = D.cost("gudang", 0) if g.count("gudang") < D.limit("gudang", ist.lvl) else {}   # (and save up for it)
 		if not try_build(g, "gudang"):
@@ -1452,6 +1486,13 @@ static func bot(m: Node, dt: float) -> void:
 		_boat_day = g.day
 		landings(g, D.limit("pangkalan", ist.lvl), false)
 	# keep everyone fed and housed
+	var bare := lean(g)
+	if bare and not hungry_soon:   # every field and boat has its full crew, and still the larder does not fill: one more field
+		hungry_soon = true
+		for b in g.blds:
+			if b.id in ["sawah", "jeti", "kandang"] and b.workers < b.slots:
+				hungry_soon = false
+				break
 	if hungry_soon:
 		if not try_build(g, "sawah"):
 			if not try_build(g, "jeti"):
@@ -1519,7 +1560,7 @@ static func bot(m: Node, dt: float) -> void:
 		try_build(g, "perigi")
 	if c2 and g.count("lihing") > 0 and g.hosts() >= 4:
 		wish.append("kedai_tuak")
-	if g.pop >= 12 and not hungry_soon:
+	if g.pop >= 12 and not hungry_soon and not bare:
 		for id: String in wish:
 			# (in the second chapter a new shop need not wait for idle hands: plan_jobs gives every shop its first pair)
 			if id == "perigi" and g.find("sawah") != null:   # a well waters the fields beside it
@@ -1597,7 +1638,7 @@ static func bot(m: Node, dt: float) -> void:
 		if spare.call({o["r"]: o["n"]}) and spare_later(g, ist, {o["r"]: o["n"]}):
 			g.orders.fill(o)
 	# upgrades: the palace first, then whatever leaves the goal affordable (lumber camps before the rest)
-	if g.upgrade_reason(ist) == "":
+	if g.upgrade_reason(ist) == "" and (kind != "have" or spare.call(D.cost("istana", ist.lvl))):
 		g.upgrade(ist)
 	var order: Array = g.blds.duplicate()
 	order.sort_custom(func(a: Game.Bld, b: Game.Bld) -> bool: return (a.id == "balak") and (b.id != "balak"))

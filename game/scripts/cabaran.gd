@@ -29,7 +29,9 @@ extends RefCounted
 
 const ORDER := ["pelabuhan", "gunung", "pulau", "rimba", "sungai"]
 const GRAND := "astaka_juara"          ## the trophy for whoever has won all five (its look: the least of the five medals)
-const RULES := {"grow": 2.0, "work": 1.25, "eat": 1.25}
+## ("walk": the tasks and the medal times were set on a land of 48 tiles; on a larger one everything is as much
+## farther from the palace, and people step out as much faster, so that a run takes what it took)
+const RULES := {"grow": 2.0, "work": 1.25, "eat": 1.25, "walk": Terrain.N / 48.0}
 const KIT := {"padi": 160.0, "ikan": 40.0, "kayu": 280.0, "emas": 140.0, "air": 40.0}
 const RAIDERS := 3
 const STORM_AT := 0.12                 ## the hour a run's storm breaks

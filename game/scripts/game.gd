@@ -99,6 +99,9 @@ var beauty := 0.0             # what the decorations are worth together (D.B "be
 var peace := false            # peaceful (the player's choice in the settings): never any raids or tigers
 var santai := true            # easy-going (the player's choice in the settings): nobody ever leaves for hunger or want of a bed
 var run: Cabaran              # the short run being played (null: the player's own kampung, which has no end)
+var walk_mul: float:          # how much faster than usual people walk (a short run on a larger land, see Cabaran.RULES)
+	get: return _walk_mul if run != null else 1.0
+var _walk_mul: float = Cabaran.RULES["walk"]
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var next_uid := 1
@@ -164,6 +167,15 @@ var settled := false   # a place has been chosen: only then is there something t
 ## A rule of the short run being played; in the player's own kampung the usual number.
 func rule(k: String, usual := 1.0) -> float:
 	return run.rule(k, usual) if run != null else usual
+
+## How many loads a kill comes home in. A short run is measured against kills carried off whole, in one.
+func cuts(kind: String) -> int:
+	return 1 if run != null else D.cuts(kind)
+
+## How much one load of timber is. On a short run on a land larger than the 48 tiles its tasks were timed on, the
+## woods are that much farther from the stores, and a load is that much bigger (see Cabaran.RULES, "walk").
+func load_mult(b: Bld) -> float:
+	return _walk_mul if run != null and D.B[b.id].get("fell", false) else 1.0
 
 ## The tasks set: the kampung's long list, or the short run's own.
 func tasks() -> Array:
@@ -1481,7 +1493,7 @@ func batch(b: Bld) -> float:
 	if r == "":
 		return 0.0
 	var m := D.per_worker(b.id, b.lvl) if def.get("fell", false) else D.level_mult(b.lvl)
-	return float(def["out"][r]) * m * bonus(b)
+	return float(def["out"][r]) * m * bonus(b) * load_mult(b)
 
 # --- a building's own stock: any resource, with a cap per resource ---
 
