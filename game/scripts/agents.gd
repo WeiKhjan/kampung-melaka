@@ -1219,24 +1219,29 @@ func _tick(dt: float) -> void:
 	elif _foot_shade != null:
 		_foot_shade.hide()
 
-## Saver turns the sun's shadows off. Reuse the building contact shader in one
-## batch for nearby feet, after people have moved and stepped onto their floors.
+## A single draw for the crowd, or for the dancers' steps in the close-up.
+static func foot_shadows(count: int) -> MultiMeshInstance3D:
+	var mat := ShaderMaterial.new()
+	mat.shader = Game._contact_shader()
+	mat.set_shader_parameter("half_size", Vector2(0.25, 0.25))
+	mat.render_priority = -1
+	var patch := PlaneMesh.new()
+	patch.size = Vector2(0.6, 0.5)
+	patch.material = mat
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = patch
+	batch.instance_count = count
+	var shade := MultiMeshInstance3D.new()
+	shade.multimesh = batch
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return shade
+
+## Saver turns the sun's shadows off. Place these after people have moved
+## and stepped onto their floors.
 func _ground_people() -> void:
 	if _foot_shade == null:
-		var mat := ShaderMaterial.new()
-		mat.shader = Game._contact_shader()
-		mat.set_shader_parameter("half_size", Vector2(0.25, 0.25))
-		mat.render_priority = -1
-		var patch := PlaneMesh.new()
-		patch.size = Vector2(0.6, 0.5)
-		patch.material = mat
-		var batch := MultiMesh.new()
-		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = patch
-		batch.instance_count = MAX_FOLK
-		_foot_shade = MultiMeshInstance3D.new()
-		_foot_shade.multimesh = batch
-		_foot_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_foot_shade = foot_shadows(MAX_FOLK)
 		add_child(_foot_shade)
 	var mm := _foot_shade.multimesh
 	var fade := 1.0 - smoothstep(8.0, CamRig.FAR, rig.zoom)
