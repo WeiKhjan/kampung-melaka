@@ -20,22 +20,20 @@ uniform vec4 dye = vec4(0.72, 0.03, 0.1, 0.0);
 uniform vec3 thread = vec3(1.0, 0.96, 0.88);
 varying float v_thin;   // how much sun comes through here (fragment to light)
 varying float v_flat;   // how squarely the cloth still faces its own front: 1 flat, less on the flank of a fold
+varying float v_side;   // which flank of a fold: towards the fly (+) or back towards the staff (-)
 #include "flag_wave.gdshaderinc"
 
 void vertex() {
 	v_flat = 1.0;
+	v_side = 0.0;
 	if (UV.x >= 0.0 && UV2.x < 0.5) {
 		float ph = flag_phase(NODE_POSITION_WORLD);
 		vec3 p = flag_at(UV, ph, TIME, wind_power, precipitation);
 		vec3 pu = flag_at(UV + vec2(0.02, 0.0), ph, TIME, wind_power, precipitation);
 		vec3 pv = flag_at(UV + vec2(0.0, 0.04), ph, TIME, wind_power, precipitation);
 		VERTEX = p;
-		// (the slopes told a little steeper than they are, as the walls' reliefs are: seen from a rooftop away,
-		// a fold must still read as a fold)
-		vec3 du = pu - p, dv = pv - p;
-		du.z *= 1.6;
-		dv.z *= 1.6;
-		NORMAL = normalize(cross(dv, du));
+		NORMAL = normalize(cross(pv - p, pu - p));
+		v_side = NORMAL.x;
 		v_flat = NORMAL.z;
 	}
 	// its shadow is thrown from a little way behind it, along the sun's own ray,, so that thin cloth does not stand in its own shade
@@ -64,17 +62,21 @@ void fragment() {
 		c = (c * dye.x + dye.y) * thread;
 		// the hem: cloth turned over and sewn down round the three free edges
 		float edge = min(1.0 - uv.x, 0.5 * min(uv.y, 1.0 - uv.y));
-		float hem = 1.0 - smoothstep(0.02, 0.026, edge);
-		c *= 1.0 - 0.1 * hem;
-		thin = 1.0 - 0.45 * hem;
+		float hem = 1.0 - smoothstep(0.026, 0.032, edge);
+		// (double cloth: paler in the light and less sun through it, a dark line where it is sewn down)
+		c *= 1.0 + 0.14 * hem - 0.22 * smoothstep(0.012, 0.0, abs(edge - 0.034));
+		thin = 1.0 - 0.5 * hem;
 		if (fine_detail > 0.5) {   // the weave, close by
 			float weave = sin(uv.x * 420.0) * sin(uv.y * 210.0);
 			c *= 1.0 + 0.04 * weave * (1.0 - smoothstep(0.0012, 0.003, px));
 		}
 		c *= 1.0 - 0.22 * precipitation;   // wet cloth is darker
 	}
-	// the flank of a fold stands aslant to every light there is, the sky's too: it is the darker part of the cloth
-	c *= mix(0.6, 1.0, smoothstep(0.72, 0.99, abs(v_flat)));
+	// a fold has a light side and a dark side, whatever the hour: the flank turned to the fly is in the day's warm
+	// light, the one turned back to the staff in shade, and shade here is cool blue-violet as under the eaves,
+	// never grey; the turn at the crest is crisp
+	float side = smoothstep(-0.34, 0.0, v_side);   // (what lies flat is in the light)
+	c *= mix(vec3(0.66, 0.66, 0.84), vec3(1.16, 1.11, 1.0), side);
 	c *= 1.0 - 0.25 * night_glow;   // by night it is cloth in the dark, the palest thing there, and no lamp
 	ALBEDO = c;
 	ROUGHNESS = 0.9;
@@ -86,8 +88,8 @@ void light() {
 	float thin = v_thin;
 	float nl = dot(NORMAL, LIGHT);
 	// a soft cloth takes light a little round the bend; what faces away lets some of it through
-	float lit = clamp((nl + 0.18) / 1.18, 0.0, 1.0);
-	float through = clamp(0.04 - nl * 1.5, 0.0, 0.85) * thin * (0.2 + 0.8 * sun_key.w);   // (the moon does not shine through)
+	float lit = clamp((nl + 0.18) / 1.18, 0.0, 1.0) * 0.8;
+	float through = clamp(0.25 - nl * 0.8, 0.0, 0.75) * thin * (0.2 + 0.8 * sun_key.w);   // (the moon does not shine through)
 	DIFFUSE_LIGHT += (lit + through) * ATTENUATION * LIGHT_COLOR / PI;
 	vec3 h = normalize(LIGHT + VIEW);
 	SPECULAR_LIGHT += pow(clamp(dot(NORMAL, h), 0.0, 1.0), 14.0) * 0.05 * ATTENUATION * LIGHT_COLOR;

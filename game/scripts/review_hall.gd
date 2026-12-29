@@ -5,7 +5,8 @@ extends RefCounted
 ##   roof, wall or ornament, where nobody stands or walks, not hidden from the camera, 2 : 1, one mesh drawn once;
 ##   the cloth is dyed cotton in the village's light: every state's picture still its own (hues, light and dark in
 ##   their order, neighbours apart), no screen white; and, with a screen to draw on (xvfb, --shot): its folds shaded
-##   differently, warmer in the late sun, darker by night;
+##   differently, warmer in the late sun, darker by night; and from the usual distance a light and a dark band beside
+##   each other at three places along its length, and an upper edge that is no straight line;
 ##   in all the places: the flag of the right state at the Palace at each level and at the Great Hall, none elsewhere,
 ##   none in the models the menus use; then as a player: founding in another state, a save read again, a short run
 ##   and home, raising, moving, turning and pulling down.
@@ -104,8 +105,8 @@ static func _judge(m: Node, id: String, lvl: int, at: Vector2, h: float, w: floa
 			var v := j / 4.0
 			# at rest, flying, and hanging heavy with rain (the fly sinks by up to 0.38 of the width)
 			for sag: float in [0.0, 0.38]:
-				for off: float in [-0.19, 0.0, 0.19]:   # (its deepest fold, at the fly: flag_wave.gdshaderinc)
-					var q2 := at + dir * (HallFlag.AXIS * w + u * w * (1.0 - 0.13 * sag / 0.38 * u)) + nrm * off * u
+				for off: float in [-0.2, 0.0, 0.2]:   # (its deepest fold, at the fly: flag_wave.gdshaderinc)
+					var q2 := at + dir * (HallFlag.AXIS * w + u * w * (1.0 - 0.1 * u * u) * (1.0 - 0.13 * sag / 0.38 * u))   # (its folds take a tenth of its length, in any wind) + nrm * off * u
 					var p := Vector3(q2.x, h - HallFlag.DROP - v * w * 0.5 - sag * w * u * u, q2.y)
 					if q2.x < 0.02 or q2.y < 0.02 or q2.x > size.x - 0.02 or q2.y > size.y - 0.02:
 						return ["the cloth leaves the building's ground, over a neighbour", near, 0.0, 0.0]
@@ -286,6 +287,62 @@ static func _dye() -> void:
 					_fail("%s: two colours of the flag that stood %.1f apart stand %.2f apart on the cloth" % [st, was, now])
 	print("HALLFLAG the dye keeps %d pairs of colours apart, white (%.2f, %.2f, %.2f)" % [pairs, white.r, white.g, white.b])
 
+## The form of Melaka's cloth in a picture taken at the usual distance (blue and red above, white below): light and
+## dark bands beside each other at three places along its length, the first in the hoist half; and an upper edge that
+## is no straight line.
+static func _form(cam: Camera3D, shot: Image, cloth: MeshInstance3D) -> void:
+	if HallFlag.state() != "melaka":
+		print("HALLFLAG the form is judged on Melaka's cloth only")
+		return
+	var gt := cloth.global_transform
+	var a := cam.unproject_position(gt * Vector3(0, 0, 0))
+	var b := cam.unproject_position(gt * Vector3(0.87, 0, 0))   # (its folds take a part of its length)
+	var down := cam.unproject_position(gt * Vector3(0, -0.5, 0)) - a
+	var wide := a.distance_to(b)
+	if wide < 60.0:
+		_fail("at the usual distance the cloth is only %d pixels wide" % int(wide))
+		return
+	# along the middle of the white half
+	var row: Array = []
+	for k in int(wide):
+		var f := (k + 0.5) / wide
+		var px := Vector2i(a.lerp(b, f) + down * (0.74 + 0.16 * f * f))
+		var c := shot.get_pixelv(px.clamp(Vector2i.ZERO, shot.get_size() - Vector2i.ONE))
+		row.append(_lum(c.srgb_to_linear()) if c.s < 0.45 else -1.0)
+	var said := ""
+	for part: Vector2 in [Vector2(0.1, 0.47), Vector2(0.38, 0.72), Vector2(0.62, 0.97)]:
+		var lo := 9.0
+		var hi := 0.0
+		for k in range(int(part.x * row.size()), int(part.y * row.size())):
+			if float(row[k]) >= 0.0:
+				lo = minf(lo, row[k])
+				hi = maxf(hi, row[k])
+		var apart := (hi - lo) / hi if hi > 0.0 else 0.0
+		said += " %.0f%%" % (apart * 100.0)
+		if apart < 0.15:
+			_fail("from %.0f%% to %.0f%% of its length the cloth has no light and dark band beside each other (%.0f%% apart)" % [part.x * 100.0, part.y * 100.0, apart * 100.0])
+	# the upper edge: the first blue or red a look down each column meets
+	var edge: Array = []
+	for k in range(2, int(wide) - 2):
+		var top := a.lerp(b, (k + 0.5) / wide)
+		for y in range(int(-0.24 * wide), int(0.2 * wide)):
+			var px := Vector2i(top) + Vector2i(0, y)
+			var c := shot.get_pixelv(px.clamp(Vector2i.ZERO, shot.get_size() - Vector2i.ONE))
+			if c.s > 0.5 and c.v > 0.2 and ((c.h > 0.56 and c.h < 0.72) or c.h > 0.94 or c.h < 0.035):
+				edge.append(Vector2(k, y))
+				break
+	if edge.size() < int(wide * 0.7):
+		_fail("the upper edge of the cloth is not to be found in the picture (%d of %d columns)" % [edge.size(), int(wide)])
+		return
+	var e0: Vector2 = edge[0]
+	var e1: Vector2 = edge[edge.size() - 1]
+	var bent := 0.0
+	for e: Vector2 in edge:
+		bent = maxf(bent, absf(e.y - lerpf(e0.y, e1.y, (e.x - e0.x) / (e1.x - e0.x))))
+	print("HALLFLAG at the usual distance, %d pixels wide: bands%s apart along its length, the upper edge leaves a straight line by %.0f%% of its width" % [int(wide), said, bent / wide * 100.0])
+	if bent / wide < 0.08:
+		_fail("the upper edge of the cloth is a straight line (%.0f%% of its width)" % (bent / wide * 100.0))
+
 ## With a screen to draw on: the palace's cloth as the camera sees it at noon, in the late sun and by night.
 ## Returns nothing; says what is wrong.
 static func _light(m: Node) -> void:
@@ -320,6 +377,13 @@ static func _light(m: Node) -> void:
 	m.rig.target = n.global_position + Vector3(0.6, 0, -0.6)
 	m.rig._has_goal = false
 	RenderingServer.render_loop_enabled = true
+	# ---- its form, from where people play (the usual distance), at noon ----
+	m.sky.t = 0.3
+	m.rig.zoom = 9.0
+	for k in 8:
+		await RenderingServer.frame_post_draw
+	_form(m.get_viewport().get_camera_3d(), m.get_viewport().get_texture().get_image(), cloth)
+	m.rig.zoom = 5.0
 	var seen := {}
 	for hour: Array in [["noon", 0.3], ["late", 0.5], ["night", 0.8]]:
 		m.sky.t = hour[1]
@@ -403,6 +467,44 @@ static func _through(tree: SceneTree, old: Node) -> Node:
 	for k in 3:
 		await tree.process_frame
 	return tree.current_scene
+
+## --hallstrip=<seconds apart>[,balai][,low] with --shot: three moments of one flag (the palace's, or the Great
+## Hall's; "low": in the Saver setting) as the camera sees it at --zoom (9: the usual), side by side at twice the size.
+static func strip(m: Node, how: String) -> void:
+	var q := how.split(",")
+	var g: Game = m.game
+	var b := g.find("balai" if q.has("balai") else "istana")
+	if q.has("low"):
+		Prefs.low = true
+		m.apply_quality()
+		g._make_node(b)
+	var n := HallFlag.of(b)
+	if n == null:
+		print("HALLSTRIP no flag")
+		return
+	var cloth := n.get_node("Cloth") as MeshInstance3D
+	m.rig.zoom = float(m.arg("zoom", "9"))
+	m.rig.target = n.global_position + Vector3(1.2, 0, 0.4)
+	m.rig._has_goal = false
+	RenderingServer.render_loop_enabled = true
+	var out: Image = null
+	var t0 := Time.get_ticks_msec()
+	for k in 3:
+		if k > 0:
+			await m.get_tree().create_timer(float(q[0]), true, false, true).timeout
+		for f in (6 if k == 0 else 1):
+			await RenderingServer.frame_post_draw
+		var cam := m.get_viewport().get_camera_3d()
+		var shot := m.get_viewport().get_texture().get_image()
+		var mid := Vector2i(cam.unproject_position(cloth.global_transform * Vector3(0.45, -0.3, 0)))
+		var cell := Vector2i(mini(240, shot.get_width()), 170)
+		var piece := shot.get_region(Rect2i((mid - cell / 2).clamp(Vector2i.ZERO, shot.get_size() - cell), cell))
+		piece.resize(cell.x * 2, cell.y * 2, Image.INTERPOLATE_CUBIC)
+		if out == null:
+			out = Image.create(cell.x * 6 + 8, cell.y * 2, false, piece.get_format())
+		out.blit_rect(piece, Rect2i(Vector2i.ZERO, piece.get_size()), Vector2i(k * (cell.x * 2 + 4), 0))
+		print("HALLSTRIP moment %d at %.2f s" % [k, (Time.get_ticks_msec() - t0) * 0.001])
+	out.save_png(m.arg("shot"))
 
 ## --hall=<palace level>[,<turns>]: the palace at that level and the Great Hall turned so often, for the pictures.
 static func pose(m: Node, how: String) -> void:
@@ -587,7 +689,7 @@ static func check(m: Node) -> void:
 			var gp := Vector3(at.x, 0, at.y)
 			if gp.x < hall.i + 0.1 or gp.z < hall.j + 0.1 or gp.x > hall.i + hall.w() - 0.1 or gp.z > hall.j + hall.d() - 0.1:
 				_fail("turned %d the staff stands off the hall's tiles" % hall.turn)
-			var end := gp + Vector3(HallFlag.WIND.x, 0, HallFlag.WIND.y) * (float(HallFlag.place("balai", hall.lvl, hall.rot)["w"]) * (1.0 + HallFlag.AXIS))
+			var end := gp + Vector3(HallFlag.WIND.x, 0, HallFlag.WIND.y) * (float(HallFlag.place("balai", hall.lvl, hall.rot)["w"]) * (0.9 + HallFlag.AXIS))
 			if end.x < hall.i or end.z < hall.j or end.x > hall.i + hall.w() or end.z > hall.j + hall.d():
 				_fail("turned %d the cloth hangs over a neighbour's tile" % hall.turn)
 	if turns.size() != 4:

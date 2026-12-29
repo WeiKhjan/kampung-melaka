@@ -22,7 +22,7 @@ extends RefCounted
 const IDS: PackedStringArray = ["istana", "balai"]
 ## The way the cloth flies, on the land (x, z): across the picture from left to right, facing the camera.
 const WIND := Vector2(0.70710678, -0.70710678)
-const COLS := 24           # (Saver: 14 by 5)
+const COLS := 24           # (Saver: 18 by 5: two folds need their corners)
 const ROWS := 8
 const BAND := 0.035        # the heading band, of the cloth's width
 const AXIS := 0.07         # from the staff's middle to the picture's hoist, of the cloth's width
@@ -48,11 +48,11 @@ static func place(id: String, lvl: int, rot := 0.0) -> Dictionary:
 	var d3 := Basis(Vector3.UP, -rot) * Vector3(WIND.x, 0, WIND.y)
 	var dir := Vector2(d3.x, d3.z)
 	if id == "istana":   # (the palace is never turned) by the left of its court, clear of banners, gong and trees
-		return {"at": Vector2(0.2, 3.25), "h": [2.3, 2.4, 2.6, 2.75, 2.9][clampi(lvl, 1, 5) - 1], "w": 1.2, "dir": dir}
+		return {"at": Vector2(0.2, 3.25), "h": [2.3, 2.4, 2.6, 2.75, 2.9][clampi(lvl, 1, 5) - 1], "w": 1.38, "dir": dir}
 	# the Great Hall: on the rim of its square, where nobody dances or stands, the cloth over its own ground: by the
 	# end of the stage while the cloth flies away from it, by the right-hand rim when it flies the other way
 	var at := Vector2(0.9, 3.0) if dir.x > 0.0 else Vector2(3.8, 2.6)
-	return {"at": at, "h": [2.6, 2.75, 2.9][clampi(lvl, 1, 3) - 1], "w": 1.1, "dir": dir}
+	return {"at": at, "h": [2.6, 2.75, 2.9][clampi(lvl, 1, 3) - 1], "w": 1.27, "dir": dir}
 
 ## Puts the staff and the flag on a building that stands (Game._make_node). Null for every other building, and in a
 ## place without a state.
@@ -128,7 +128,7 @@ static func _cloth_mesh() -> ArrayMesh:
 	var low := Prefs.low
 	if _cloths.has(low):
 		return _cloths[low]
-	var cols := 14 if low else COLS
+	var cols := 18 if low else COLS
 	var rows := 5 if low else ROWS
 	var v := PackedVector3Array()
 	var nm := PackedVector3Array()
@@ -169,7 +169,7 @@ static func _cloth_mesh() -> ArrayMesh:
 	arr[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	m.custom_aabb = AABB(Vector3(-0.12, -1.0, -0.3), Vector3(1.22, 1.1, 0.6))   # with its folds, and hanging in the rain
+	m.custom_aabb = AABB(Vector3(-0.12, -1.05, -0.3), Vector3(1.22, 1.2, 0.6))   # with its folds, and hanging in the rain
 	_cloths[low] = m
 	return m
 
