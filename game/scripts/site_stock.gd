@@ -60,7 +60,7 @@ const SPOT := {
 	"kedai": [0.42, 2.88, 0.0, 0.0],
 	"bangsal": [1.5, 0.62, 0.0, 0.05],    # on the two skids under the roof (ModelsWood.SHED_PILE)
 	"busut": [1.84, 1.92, 0.0, 0.0],      # a row of baskets along the right-hand edge, clear of the mouth (ModelsWood.MOUND_PILE)
-	"relau": [1.72, 1.48, 0.0, 0.0],      # the bundles of ten, beside the board where they are tied (ModelsMetal.PILE)
+	"relau": [1.84, 1.3, 0.0, 0.0],       # the bundles of ten, beside the board where they are tied (ModelsMetal.PILE)
 }
 ## How many pieces stand in the front row (the rest behind): two by two on a narrow plot, clear of the door.
 const ROW := {"perigi": 3, "sawah": 3, "kebun": 3, "busut": 1, "relau": 1}

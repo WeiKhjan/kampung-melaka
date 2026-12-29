@@ -40,31 +40,33 @@ const CYL_R := 0.058
 const CYL_H := 0.4
 const FIRE_Z := 0.42          # the fire they blow: its middle, before the seat ...
 const FIRE_Y := 0.26          # ... and the height of its mouth
-const ROD := 0.16             # the plunger's rod below the hand
-const HAND_UP := 0.385         # a hand on its plunger, drawn up (above the blower's own feet) ...
-const STROKE := 0.13          # ... and how far it is pushed down
+const ROD := 0.115            # the plunger's rod below the hand
+const HAND_UP := 0.41          # a hand on its plunger, drawn up (above the blower's own feet) ...
+const STROKE := 0.12          # ... and how far it is pushed down
 
 # ---- the Smelting House: places in its plan (x toward the right, z toward the front; the roof stands over the back)
-const SEAT := Vector3(0.62, 0.0, 1.2)     # the blower's high seat
-const SEAT_F := 65.0                      # ... looking this way (degrees, as Life.WORK writes it): at the furnace
-const FURN := Vector3(1.0, 0.0, 1.378)    # the furnace: SEAT and FIRE_Z along SEAT_F
+## (The camera looks down along x + z, so what is side by side on the screen differs in x - z: the blower sits at the
+## left, the two trunks before the knees, the furnace at the right, none of them behind another.)
+const SEAT := Vector3(0.725, 0.0, 1.484)  # the blower's high seat
+const SEAT_F := 110.0                     # ... looking this way (degrees, as Life.WORK writes it): at the furnace
+const FURN := Vector3(1.12, 0.0, 1.34)    # the furnace: SEAT and FIRE_Z along SEAT_F
 const FURN_R := 0.16
-const BASIN := Vector3(1.0, 0.0, 1.61)    # the clay basin before the tap hole, where the tin gathers and the ladle is filled
-const POUR_AT := Vector3(0.98, 0.0, 1.82) # the pourer, looking toward +x (f90): the basin at the left hand, the moulds before the feet
-const MOULD_X := [1.24, 1.34]             # the moulds in their bed of sand: two rows ...
-const MOULD_Z := [1.72, 1.82, 1.92]       # ... of three
+const BASIN := Vector3(1.12, 0.0, 1.57)   # the clay basin before the tap hole, where the tin gathers and the ladle is filled
+const POUR_AT := Vector3(1.1, 0.0, 1.79)  # the pourer, looking toward +x (f90): the basin at the left hand, the moulds before the feet
+const MOULD_X := [1.36, 1.46]             # the moulds in their bed of sand: two rows ...
+const MOULD_Z := [1.69, 1.79, 1.89]       # ... of three
 const MOULDS := 6
-const KNOCK_AT := Vector3(1.29, 0.0, 1.54)   # whoever knocks the cold blocks out, looking toward the front (f0)
-const BOARD := Vector3(1.5, 0.0, 1.6)     # the board at their left hand, where ten blocks are tied into a bundle
-const PILE := Vector3(1.72, 0.0, 1.48)    # the bundles that wait to be carried (SiteStock.SPOT)
-const WASH_AT := Vector3(0.42, 0.0, 1.6)  # the washer, looking toward the front: the trough before the feet
-const WASH_AT2 := Vector3(0.7, 0.0, 1.6)
-const TROUGH := Vector3(0.54, 0.0, 1.81)
-const TROUGH_LEN := 0.66
+const KNOCK_AT := Vector3(1.41, 0.0, 1.51)   # whoever knocks the cold blocks out, looking toward the front (f0)
+const BOARD := Vector3(1.62, 0.0, 1.57)   # the board at their left hand, where ten blocks are tied into a bundle
+const PILE := Vector3(1.84, 0.0, 1.3)     # the bundles that wait to be carried (SiteStock.SPOT)
+const WASH_AT := Vector3(0.41, 0.0, 1.35) # the washer, looking toward the left (f270): the trough before the feet
+const WASH_AT2 := Vector3(0.41, 0.0, 1.7)
+const TROUGH := Vector3(0.2, 0.0, 1.52)   # ... lying along the plot's left edge
+const TROUGH_LEN := 0.7
 
 # ---- the Keris Smithy with charcoal: where its twin bellows stand (every level), and the basket of charcoal
 const SMITH_SEAT := Vector3(0.94, 0.0, 1.68)
-const SMITH_F := 60.0
+const SMITH_F := 110.0
 const SMITH_COAL := Vector3(0.74, 0.0, 1.9)
 
 static func build(b: MB, id: String, lvl: int) -> void:
@@ -284,21 +286,23 @@ static func _relau(b: MB, lvl: int) -> void:
 	b.base = old
 	furnace(b, FURN.x, FURN.z, FURN_R, PI * 0.5)
 	if lvl == 3:   # a second mouth: a smaller furnace built against the first, fed by the same blast
-		furnace(b, FURN.x + 0.27, FURN.z - 0.12, FURN_R * 0.7, 0.9, 9)
-		b.tube(PackedVector3Array([Vector3(FURN.x + 0.1, 0.06, FURN.z - 0.06), Vector3(FURN.x + 0.2, 0.06, FURN.z - 0.1)]), 0.02, CLAY.darkened(0.06), MB.COL, 6)
+		furnace(b, FURN.x + 0.3, FURN.z - 0.1, FURN_R * 0.72, 0.9, 9)
+		b.tube(PackedVector3Array([Vector3(FURN.x + 0.1, 0.06, FURN.z - 0.04), Vector3(FURN.x + 0.22, 0.06, FURN.z - 0.08)]), 0.02, CLAY.darkened(0.06), MB.COL, 6)
 	casting_floor(b)
 	if lvl >= 2:   # more moulds: a second bed, filled when the first is full
-		b.box(0.25, 0.012, 0.14, 1.56, 0.0, 1.9, SAND, MB.COL, Vector3.ZERO, 0.1)
+		b.box(0.14, 0.012, 0.36, 1.62, 0.0, 1.84, SAND, MB.COL, Vector3.ZERO, 0.1)
 		for k in 2 + (lvl - 2):
-			mould(b, 1.48 + 0.09 * k, 1.9)
-	trough(b, TROUGH.x, TROUGH.z, TROUGH_LEN)
-	# a heap of ore beside the trough, waiting to be washed, and the washing tray leaning on it
-	b.sph(0.13, 0.2, 0.0, 1.52, ORE.lightened(0.04), MB.STONE, Vector3(1, 0.45, 0.9), 8, 4, 0.4, 2)
+			mould(b, 1.62, 1.74 + 0.1 * k)
+	old = Models._h_in(b, TROUGH.x, 0, TROUGH.z, -PI * 0.5)   # (along z, its spout at the back)
+	trough(b, 0, 0, TROUGH_LEN)
+	b.base = old
+	# a heap of ore at the trough's end, waiting to be washed, and the washing tray leaning on it
+	b.sph(0.14, 0.24, 0.0, 1.97, ORE.lightened(0.04), MB.STONE, Vector3(1, 0.45, 0.9), 8, 4, 0.4, 2)
 	for k in 5:
-		b.sph(0.03, 0.14 + 0.05 * k, 0.03, 1.5 + 0.04 * (k % 2), ORE.lightened(0.05 * (k % 3)), MB.STONE, Vector3(1.1, 0.7, 1), 5, 3, 0.4, k)
-	b.lathe(PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.06, 0.008), Vector2(0.11, 0.034), Vector2(0.1, 0.034), Vector2(0.05, 0.014)]), 0.2, 0.03, 1.34, WL, MB.WOOD, 12, Vector3(1.0, 0, 0))
+		b.sph(0.03, 0.16 + 0.05 * k, 0.03, 1.95 + 0.04 * (k % 2), ORE.lightened(0.05 * (k % 3)), MB.STONE, Vector3(1.1, 0.7, 1), 5, 3, 0.4, k)
+	b.lathe(PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.06, 0.008), Vector2(0.11, 0.034), Vector2(0.1, 0.034), Vector2(0.05, 0.014)]), 0.42, 0.03, 1.97, WL, MB.WOOD, 12, Vector3(0, 0, -1.0))
 	# slag knocked out of the furnace, behind it
 	for k in 4:
-		b.sph(0.03 + 0.008 * (k % 2), FURN.x - 0.2 + 0.07 * k, 0.0, FURN.z - 0.24 - 0.02 * (k % 2), Color(0.3, 0.27, 0.27).lightened(0.06 * k), MB.STONE, Vector3(1.2, 0.5, 1), 5, 3, 0.5, k)
+		b.sph(0.03 + 0.008 * (k % 2), FURN.x - 0.1 + 0.07 * k, 0.0, FURN.z - 0.25 - 0.02 * (k % 2), Color(0.3, 0.27, 0.27).lightened(0.06 * k), MB.STONE, Vector3(1.2, 0.5, 1), 5, 3, 0.5, k)
 	for k in 3:
 		Models._w_blades(b, [0.08, 1.93, 1.9][k], 0, [1.1, 1.2, 0.2][k], 4, 0.12, k + 410)

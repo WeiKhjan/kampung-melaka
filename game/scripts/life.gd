@@ -190,10 +190,10 @@ const WORK := {
 	# them, then washes ore at the trough. The places are ModelsMetal's (SEAT, POUR_AT, KNOCK_AT, WASH_AT); bellows,
 	# furnace, moulds and trough are the building's own (prop=none), the fire that breathes is the blower's (prop2).
 	"relau": [
-		["blow_bellows 12 0.62,1.2,0.12 f65 prop=none at=blow", "pour_tin 10.8 0.98,1.82 f90 prop=none at=pour"],
-		["stack_tin 12 1.29,1.54 f0 prop=none at=blow", "pan 8 0.42,1.6 f0 prop=none at=pour"],
-		["pan 8 0.7,1.6 f0 prop=none at=blow", "wipe_brow 2.4 f40 at=blow", "idle 2 1.3,1.2 f200 go=carry load=cargo_arang at=pour", "wipe_brow 2.4 0.8,1.05 f60 at=pour"],
-		["idle 2 0.3,1.3 f150 go=carry load=cargo_bijih at=blow", "sweep 6.4 1.55,1.25 f70 at=blow", "count 6 1.62,1.72 f300 prop=none at=pour"],
+		["blow_bellows 12 0.725,1.484,0.12 f110 prop=none at=blow", "pour_tin 10.8 1.1,1.79 f90 prop=none at=pour"],
+		["stack_tin 12 1.41,1.51 f0 prop=none at=blow", "pan 8 0.41,1.35 f270 prop=none at=pour"],
+		["pan 8 0.41,1.7 f270 prop=none at=blow", "wipe_brow 2.4 f40 at=blow", "idle 2 1.3,1.12 f200 go=carry load=cargo_arang at=pour", "wipe_brow 2.4 0.8,1.1 f60 at=pour"],
+		["idle 2 0.5,1.95 f200 go=carry load=cargo_bijih at=blow", "sweep 6.4 1.6,1.15 f70 at=blow", "count 6 1.8,1.72 f300 prop=none at=pour"],
 	],
 	"lihing": [
 		["pound 15.6 0.95,1.72 f90 clk=1", "winnow 8.1 f50", "stir 12 0.85,1.7 f60", "brew 16 0.75,1.8 f50", "idle 3"],
@@ -314,13 +314,13 @@ const NOON := ["eat 12 seat=floor f45", "drink 8.4 f50", "sit_floor 12 f45", "do
 const BETTER := {
 	"tukang": [
 		["forge 19.2 0.72,0.86,0.07 f90 prop=none", "wipe_brow 3.6 f60", "forge 12.8 f90 prop=none", "polish 14 0.36,1.86 f45", "idle 2.5"],
-		["blow_bellows 12 0.94,1.68,0.12 f60 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "carve 10 0.5,1.7 f50"],
+		["blow_bellows 12 0.94,1.68,0.12 f110 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "carve 10 0.5,1.7 f50"],
 		["polish 14 1.5,1.5 f30", "carve 10 1.6,1.7 f45", "drink 4.2"],
 		["split_wood 11.4 1.75,1.7 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.8,1.8 f40"],
 	],
 	"tukang@3": [
 		["forge 19.2 0.5,1.78 f75", "wipe_brow 3.6 f50", "forge 12.8 f75", "polish 14 0.3,1.9 f45", "idle 2.5"],
-		["blow_bellows 12 0.94,1.68,0.12 f60 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "polish 7 1.95,1.45 f45"],
+		["blow_bellows 12 0.94,1.68,0.12 f110 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "polish 7 1.95,1.45 f45"],
 		["polish 14 0.25,1.6 f50", "carve 10 0.3,1.7 f45", "drink 4.2"],
 		["split_wood 11.4 1.95,1.85 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.9,1.95 f40"],
 	],

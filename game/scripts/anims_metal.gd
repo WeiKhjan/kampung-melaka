@@ -60,8 +60,8 @@ static func _item(id: String) -> ArrayMesh:
 		"long_ladle":   # an iron bowl on a long wooden shaft; held level, the bowl opens upward
 			b.tube(PackedVector3Array([Vector3(0, -0.1, 0), Vector3(0, 0.08, 0), Vector3(0, 0.2, 0)]), 0.0085, Color(0.55, 0.39, 0.23), MB.COL, 6)
 			b.tube(PackedVector3Array([Vector3(0, 0.19, 0), Vector3(0, LADLE - 0.024, 0)]), 0.006, ModelsMetal.IRON, MB.COL, 5)
-			b.lathe(PackedVector2Array([Vector2(0.004, -0.022), Vector2(0.024, -0.016), Vector2(0.034, 0.008), Vector2(0.034, 0.015), Vector2(0.029, 0.014)]), 0, LADLE, 0.002, ModelsMetal.IRON, MB.GOLD, 9, Vector3(-PI * 0.5, 0, 0))
-			b.cyl(0.029, 0.029, 0.002, 0, LADLE, -0.006, ModelsMetal.HOT, MB.FIRE, 9, Vector3(PI * 0.5, 0, 0))
+			b.lathe(PackedVector2Array([Vector2(0.004, -0.028), Vector2(0.03, -0.02), Vector2(0.042, 0.008), Vector2(0.042, 0.016), Vector2(0.036, 0.015)]), 0, LADLE, 0.002, ModelsMetal.IRON, MB.GOLD, 9, Vector3(-PI * 0.5, 0, 0))
+			b.cyl(0.036, 0.036, 0.002, 0, LADLE, -0.008, ModelsMetal.HOT, MB.FIRE, 9, Vector3(PI * 0.5, 0, 0))
 		"tin_block":   # between the two hands
 			ModelsMetal.block(b, 0, -0.007, 0)
 		"puputan_rig":   # the bellows on their seat and a fire to blow, for a look at the movement by itself
