@@ -312,25 +312,23 @@ static func _saved(m: Node) -> void:
 	await _until(m, 0.3, s)
 	_ok(int(s.most.get("tukar", 0)) > 0 and s.wrong.is_empty(), "and customers come again")
 
-## The same day three times over from the same stores: with customers, without, and with them again (so that a kampung
-## that is still getting into its stride does not count for the one or the other).
+## The same day from the same stores, without customers and with them. A day before them does not count: in it the full
+## benches of the days before are carried off, which is more than a day's work.
 static func _made(m: Node) -> void:
 	var g: Game = m.game
-	var got: Array = []
-	for k in (4 if m.arg("market") == "made" else 3):   # (by itself: the first day only fills the benches)
+	var got: Array[float] = []
+	for k in 3:
 		g.selling.clear()
-		g.selling.off = k == (2 if m.arg("market") == "made" else 1)
+		g.selling.off = k == 1
 		for r: String in g.res:
 			g.res[r] = 1000.0   # (room for whatever is made)
 		_day(g, 0.985)
 		var from := _brought(g)
 		await _until(m, 0.5, Seen.new(), 12.0)
 		got.append(_brought(g) - from)
-		print("MARKET a day %s customers: %.0f into the stores" % ["without" if g.selling.off else "with", got[-1]])
+		print("MARKET a day %s customers: %.0f into the stores%s" % ["without" if k == 1 else "with", got[k], " (not counted)" if k == 0 else ""])
 	g.selling.off = false
-	var a := float(got[-2])
-	var b := (float(got[-1]) + float(got[-3])) * 0.5
-	_ok(absf(a - b) <= a * 0.06, "what the kampung makes is the same: %.0f without, %.0f with (%+.1f%%)" % [a, b, (b - a) / maxf(1.0, a) * 100.0])
+	_ok(absf(got[1] - got[2]) <= got[1] * 0.06, "what the kampung makes is the same: %.0f without, %.0f with (%+.1f%%)" % [got[1], got[2], (got[2] - got[1]) / maxf(1.0, got[1]) * 100.0])
 
 ## What has been carried into the stores, in gold's worth (eating, building and ships do not blur it).
 static func _brought(g: Game) -> float:
