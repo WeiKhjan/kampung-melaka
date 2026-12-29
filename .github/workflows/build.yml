@@ -3,11 +3,20 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", "tools/test_sound.gd", "tools/test_cabaran.gd", "tools/test_saves.gd", "tools/test_font.gd", "tools/test_models.gd", "tools/test_motion.gd", "tools/test_rendering.gd", "tools/test_weather.gd", "tools/stamp_build.py", "tools/windows/**", "tools/mac/**", ".github/workflows/build.yml"]
+    paths: ["game/**", "tools/test_*.gd", "tools/check.sh", "tools/stamp_build.py", "tools/windows/**", "tools/mac/**", ".github/workflows/build.yml"]
+  # Nothing goes into main before its full test: every pull request gets it by itself, on the code as it would be merged.
+  # (Not while it is a draft; a manual run can be had at any time.) From a pull request nothing is ever published, and
+  # it is given no secret: its downloads are test copies with a key of their own.
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ["game/**", "tools/test_*.gd", "tools/check.sh", "tools/stamp_build.py", "tools/windows/**", "tools/mac/**", ".github/workflows/build.yml"]
 permissions:
-  contents: write
+  contents: read
 concurrency:
-  # Each branch by itself: a test build must not stop main while it is putting the downloads up. On main a second push waits.
+  # Each branch by itself: a test build must not stop main while it is putting the downloads up. On main a second push
+  # waits. A pull request has a name of its own here (refs/pull/N/merge): a new push to it stops its older run, and it and
+  # a manual run on the same branch leave each other alone.
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
@@ -15,11 +24,15 @@ env:
 jobs:
   # Plays the game with the built-in auto-player and takes review pictures. Any script error fails the build.
   check:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    env:
+      SEED: "1"   # the luck of every build. Other luck is tried every night (nightly.yml)
+      LOGS: check-logs
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Godot and a virtual screen
         run: |
           sudo apt-get update -qq
@@ -28,151 +41,34 @@ jobs:
           unzip -q g.zip && sudo install -m755 Godot_v*_linux.x86_64 /usr/local/bin/godot
       - name: Import
         run: timeout 900 godot --headless --path game --import
-      - name: Sound - every place and building asks for the sounds it should
-        run: timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_sound.gd
+      # Which checks there are, how each is started and what counts as passed: tools/check.sh. Everywhere the same luck and
+      # the same pace, so that the same code gives the same result; a failure says how to play it again at home.
       # In the browser a character that is not in the font shows as an empty box: it must be added (tools/make_font.py).
-      - name: Every character the game writes is in its font, and every place has its picture
-        run: |
-          timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_font.gd 2>&1 | tee font.log
-          grep -q 'Font checks finished with 0 failures' font.log
-      - name: Models, motion and weather - every mesh, every animation and every sky is sound
-        run: |
-          for t in models motion weather; do
-            timeout 600 godot --headless --path game --audio-driver Dummy --script ../tools/test_$t.gd > $t.log 2>&1 &
-          done
-          wait
-          tail -n 3 models.log motion.log weather.log
-          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' models.log motion.log weather.log; then exit 1; fi
-          grep -q 'failures 0$' models.log
-          grep -q 'Motion and asset checks finished with 0 failures' motion.log
-          grep -q 'Weather checks finished with 0 failures' weather.log
-      - name: Plants, maps, cards and the front row of the Small Stage
-        run: |
-          set -o pipefail
-          XDG_DATA_HOME="$(mktemp -d)" timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_rendering.gd -- --fresh --seed=835 2>&1 | tee rendering.log | tail -20
-          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' rendering.log; then exit 1; fi
-          grep -q 'Rendering checks finished with 0 failures' rendering.log
+      - name: Sound, font, models, motion and weather - every place and building asks for its sounds, every character is in the font, every mesh, animation and sky is sound
+        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" sound font models motion weather
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Damaged files, a full disk, starting over, two devices on one code: against the real server code, run here.
-      - name: A kampung must not get lost
-        run: |
-          node cloud/test/server.mjs 8799 & SERVER=$!
-          trap 'kill $SERVER' EXIT
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8799/test/log
-          XDG_DATA_HOME="$(mktemp -d)" timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_saves.gd 2>&1 | tee saves.log
-          grep -q 'Save checks finished with 0 failures' saves.log
-      - name: Every place has room to build, forest, tin and open sea
-        run: |
-          set -o pipefail
-          timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_places.gd 2>&1 | tee places.log | tail -20
-          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' places.log; then exit 1; fi
-          grep -q 'Place checks finished with 0 failures' places.log
-      - name: Far banks are reached by boat
-        run: |
-          set -o pipefail
-          XDG_DATA_HOME="$(mktemp -d)" timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_boats.gd -- --fresh --site=6 2>&1 | tee boats.log | tail -30
-          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' boats.log; then exit 1; fi
-          grep -q 'boats: 0 failed' boats.log
+      # (saves: damaged files, a full disk, starting over, two devices on one code, against the real server code. cabaran:
+      # the short runs beside the kampung, medals and trophies.)
+      - name: Plants, maps and cards; a kampung must not get lost; every place has room; far banks are reached by boat; the rules of Cabaran
+        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" rendering saves places boats cabaran
       # The visitors' routes fit the land of each place, and a quarter of an hour of visitors walks each of them.
       - name: Visitors land, walk their route and leave
-        run: |
-          for n in 0 1 2 3 4 5; do
-            XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy --script ../tools/test_tours.gd -- --fresh --site=$n > tours-$n.log 2>&1 &
-          done
-          wait
-          for n in 6 7 8 9 10; do
-            XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy --script ../tools/test_tours.gd -- --fresh --site=$n > tours-$n.log 2>&1 &
-          done
-          wait
-          tail -n 12 tours-*.log
-          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' tours-*.log; then exit 1; fi
-          for n in 0 1 2 3 4 5 6 7 8 9 10; do grep -q 'Tour checks finished with 0 failures' tours-$n.log; done
-      - name: Play 40 game-minutes with the auto-player
-        run: |
-          set -o pipefail
-          XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --bot=2400 --speed=20 2>&1 | tee play.log | tail -40
-          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' play.log; then exit 1; fi
-          grep -q 'done q_ist2' play.log
-      # The short runs: their rules and saves, and that each of the five plays through to its end.
-      - name: Cabaran - a run beside the kampung, medals and trophies
-        run: |
-          XDG_DATA_HOME="$(mktemp -d)" timeout 600 godot --headless --path game --audio-driver Dummy --script ../tools/test_cabaran.gd 2>&1 | tee cabaran.log | tail -60
-          if grep -E 'SCRIPT ERROR|Parse Error' cabaran.log; then exit 1; fi
-          grep -q 'Cabaran checks finished with 0 failures' cabaran.log
-      # (The auto-player's pace depends on the machine, so a run it loses is a warning to look at, not a failed build.)
-      - name: Cabaran - the auto-player plays all five challenges
-        run: |
-          for c in pelabuhan gunung pulau rimba sungai; do
-            XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless --path game --audio-driver Dummy -- --fresh --run=$c --bot=2300 --speed=20 --seed=1 > run-$c.log 2>&1 &
-          done
-          wait
-          grep -h -E '^RUN' run-*.log || true
-          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' run-*.log; then exit 1; fi
-          for c in pelabuhan gunung pulau rimba sungai; do
-            grep -q "^RUN $c " run-$c.log
-            grep -q "^RUN $c won" run-$c.log || echo "::warning::Cabaran: the auto-player lost $c ($(grep "^RUN $c " run-$c.log))"
-          done
-      # (update: the game's own updater against a small server inside the check: newer, same, older, no internet, damaged
-      # downloads, and the program really replaced and started again, with a stand-in.)
-      # One check a line in the list; each has to end with its own "NAME all well". Four at a time, one for each core.
+        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" tours
+      # (A run of Cabaran that the auto-player loses is a warning to look at, not a failed build.)
+      - name: The auto-player - 40 game-minutes of a new kampung, and all five challenges of Cabaran
+        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" play cabaran-runs
       - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the flag at the Palace and the Great Hall, the line round what is chosen, what a building is for before it is built, the goods people carry, each seen for what it is from the taking up to the setting down, the goods lying at the work sites and what asks for them, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, land cleared by hand, updates, the loading screen, the waves on the beach, the messages one by one, the land turning with the year, what the app shops ask for, and feasts that the player builds, moves and closes the game in the middle of
-        run: |
-          CHECKS="
-            deeds
-            life
-            fate
-            finds
-            yards
-            sail
-            feel
-            panels
-            flags
-            hallflag
-            carry
-            stock
-            outline
-            kisah
-            view
-            front
-            games
-            eventcam
-            update
-            fell
-            loading
-            waves
-            notes
-            year
-            calendar
-            feast
-            burial
-            customs
-            paddy
-            sport
-            hazard
-            land
-            guide
-            buildcard
-            shops
-            wayang
-          "
-          # (fell: at a steady pace, sixty pictures to the second of the game's time, however busy the machine is. In one long
-          # frame two woodcutters at one trunk take their loads together, and the check then watches the wrong one of them.)
-          # (carry: the same steady pace, for its many small runs at the doors of the Granary and the Palace.)
-          # (stock: the same steady pace, for a whole day of the big town played fast.)
-          # (land: in a new kampung, not in the big town)
-          # (wayang: the big town has no shadow-play stage: one is placed)
-          one() { local pace="" town="--demo=city"; { [ "$1" = fell ] || [ "$1" = carry ] || [ "$1" = stock ] || [ "$1" = paddy ]; } && pace="--fixed-fps 60"; [ "$1" = land ] && town=""; [ "$1" = wayang ] && town="--demo=city --placed=wayang"; XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless $pace --path game --audio-driver Dummy -- --fresh $town --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
-          export -f one
-          echo $CHECKS | xargs -n 1 -P 4 bash -c 'one $0'
-          ok=1
-          for c in $CHECKS; do
-            echo "--- $c"; tail -n 40 $c.log
-            if grep -HE 'SCRIPT ERROR|Parse Error|^bad:' $c.log; then ok=0; fi
-            grep -q "^${c^^} all well" $c.log || { echo "$c did not end well"; ok=0; }
-          done
-          test $ok = 1
+        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" roleplay
+      - uses: actions/upload-artifact@v4
+        if: always()   # (there is something in it only if a check failed)
+        with:
+          name: failed-check-logs
+          path: check-logs/failed
+          overwrite: true
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Review pictures
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -232,14 +128,16 @@ jobs:
       # With the ANDROID_KEYSTORE_BASE64 secret set, builds are release builds signed with that key.
       # Without it, one debug key is generated once and kept in the Actions cache so test builds keep
       # the same signature from build to build (GitHub drops a cache that is unused for 7 days).
+      # (Not for a pull request: that makes a key of its own and throws it away.)
       - name: Restore the test signing key
+        if: github.event_name != 'pull_request'
         uses: actions/cache@v4
         with:
           path: ~/keys/debug.keystore
           key: kampung-test-debug-keystore-v1
       - name: Android signing and SDK paths
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
         run: |
           mkdir -p ~/keys ~/.config/godot
           if [ ! -s ~/keys/debug.keystore ]; then
@@ -251,7 +149,7 @@ jobs:
             echo "ANDROID_MODE=release" >> $GITHUB_ENV
           else
             echo "ANDROID_MODE=debug" >> $GITHUB_ENV
-            echo "::notice::No ANDROID_KEYSTORE_BASE64 secret: building a debug APK signed with the cached test key."
+            echo "::notice::No ANDROID_KEYSTORE_BASE64 secret here: building a debug APK signed with a test key."
           fi
           V=$(echo $GODOT_VERSION | cut -d. -f1,2)
           cat > ~/.config/godot/editor_settings-$V.tres <<EOS
@@ -271,8 +169,8 @@ jobs:
       # The key's fingerprint goes with it: a copy signed with another key cannot be updated over.
       - name: Number this build
         env:
-          ALIAS: ${{ secrets.ANDROID_KEYSTORE_USER }}
-          STOREPASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_USER || '' }}
+          STOREPASS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           if [ "$ANDROID_MODE" = release ]; then
             KEYS=~/keys/release.keystore
@@ -307,8 +205,8 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
           GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /home/runner/keys/release.keystore
-          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
-          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_USER || '' }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           mkdir -p build/android build/web build/ios
           # Godot can print an error and still exit 0, so each build must also leave a real file behind.
@@ -342,11 +240,11 @@ jobs:
       # the first time.
       - name: Export the Mac app
         env:
-          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
-          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          MAC_CERT_P12_BASE64: ${{ github.event_name != 'pull_request' && secrets.MAC_CERT_P12_BASE64 || '' }}
+          MAC_CERT_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.MAC_CERT_PASSWORD || '' }}
+          APPLE_API_KEY_P8: ${{ github.event_name != 'pull_request' && secrets.APPLE_API_KEY_P8 || '' }}
+          APPLE_API_KEY_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_API_ISSUER_ID || '' }}
         run: |
           mkdir -p build/mac
           godot --headless --path game --export-release "macOS" ../build/mac/KampungMalaysia-Mac.zip 2>&1 | grep -v savepack | tail -20
@@ -365,8 +263,8 @@ jobs:
       # Godot writes the icon and the version into it by itself.
       - name: Export the Windows program
         env:
-          WINDOWS_CERT_P12_BASE64: ${{ secrets.WINDOWS_CERT_P12_BASE64 }}
-          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_CERT_P12_BASE64: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERT_P12_BASE64 || '' }}
+          WINDOWS_CERT_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERT_PASSWORD || '' }}
         run: |
           mkdir -p build/windows
           EXE="build/windows/Kampung Malaysia.exe"
@@ -386,8 +284,8 @@ jobs:
       # The same program with an installer around it: Start menu, desktop, and a way to remove it again.
       - name: Make the Windows installer
         env:
-          WINDOWS_CERT_P12_BASE64: ${{ secrets.WINDOWS_CERT_P12_BASE64 }}
-          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_CERT_P12_BASE64: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERT_P12_BASE64 || '' }}
+          WINDOWS_CERT_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERT_PASSWORD || '' }}
         run: |
           sudo apt-get install -y -qq nsis > /dev/null
           VERSION=$(grep -m1 '^application/file_version=' game/export_presets.cfg | cut -d'"' -f2)
@@ -405,8 +303,10 @@ jobs:
         run: python3 tools/stamp_build.py list build "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$KEY_CERT"
       - uses: actions/upload-artifact@v4
         with:
-          name: kampung-malaysia-builds
+          # (Another name from a pull request: nothing that publishes ever asks for that one.)
+          name: ${{ github.event_name == 'pull_request' && 'pull-request-test-builds' || 'kampung-malaysia-builds' }}
           if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 5 || 90 }}
           path: |
             build/KampungMalaysia-Android.apk
             build/KampungMalaysia-Web.zip
@@ -419,8 +319,10 @@ jobs:
   # Keeps one "latest" pre-release with the newest downloads.
   publish:
     needs: export
-    if: github.ref_name == 'main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
