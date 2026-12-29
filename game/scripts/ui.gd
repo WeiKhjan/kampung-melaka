@@ -1329,7 +1329,7 @@ func _process(dt: float) -> void:
 	if _dirty:
 		_dirty = false
 		_refresh()
-	var now_ms := Time.get_ticks_msec()
+	var now_ms := Luck.ms()
 	if now_ms - _tick > 400.0:
 		_tick = now_ms
 		_dirty = true   # dusk, dawn and people on the move change what the panels say
@@ -1362,12 +1362,12 @@ func _process(dt: float) -> void:
 		n.modulate.a = clampf((1.5 - t) * 2.5, 0.0, 1.0)
 	alert_frame.visible = _alert
 	if _alert:
-		alert_frame.modulate.a = 0.45 + 0.4 * sin(Time.get_ticks_msec() * 0.006)
+		alert_frame.modulate.a = 0.45 + 0.4 * sin(Luck.ms() * 0.006)
 	overlay.queue_redraw()
 	news.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	tutor.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	if not placing.is_empty() and ghost:
-		ghost.position.y = 0.06 + 0.04 * sin(Time.get_ticks_msec() * 0.005)
+		ghost.position.y = 0.06 + 0.04 * sin(Luck.ms() * 0.005)
 		about.tick()
 
 ## The happiness row, when the game has one: the town row whose picture is a face.
@@ -1581,7 +1581,7 @@ func _draw_overlay() -> void:
 		return
 	fui.draw()  # fest
 	var ag := g.agents
-	var now := Time.get_ticks_msec() * 0.001
+	var now := Luck.ms() * 0.001
 	# work sites that need the player's attention
 	for b in g.blds:
 		if b.woe != "":   # under water, alight or waiting for wood: a bubble says which

@@ -287,9 +287,9 @@ static func film(m: Node, who: String) -> void:
 		await _all(m)
 		return
 	var u: Agents.Unit = _find(g, who, want)
-	var t0 := Time.get_ticks_msec()
+	var t0 := Luck.ms()
 	m.rig.zoom = 6.0
-	while u == null and Time.get_ticks_msec() - t0 < int(m.arg("find", "90")) * 1000:
+	while u == null and Luck.ms() - t0 < int(m.arg("find", "90")) * 1000:
 		await m.get_tree().process_frame
 		u = _find(g, who, want)
 	if u == null:
@@ -697,8 +697,8 @@ static func _all(m: Node) -> void:
 		if id == "balak" and m.arg("only") == "" and ims.size() < 5:
 			continue
 		var u: Agents.Unit = null
-		var t0 := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - t0 < (6000 if m.arg("only") == "" else 40000):
+		var t0 := Luck.ms()
+		while Luck.ms() - t0 < (6000 if m.arg("only") == "" else 40000):
 			await m.get_tree().process_frame
 			for v: Agents.Unit in (g.agents.folk if not ("/" in id or id == "guard") else []):
 				if v.work != null and v.work.id == id and v.state in ["work", "chop", "yard"] and not v.walking and not (v.anim in ["idle", "talk", "wipe_brow", "walk"]):
@@ -1578,8 +1578,8 @@ static func check_moments(m: Node) -> void:
 	var ui: UI = m.ui
 	var bad := 0
 	var real := func(secs: float) -> void:
-		var till := Time.get_ticks_msec() + int(secs * 1000.0)
-		while Time.get_ticks_msec() < till:
+		var till := Luck.ms() + int(secs * 1000.0)
+		while Luck.ms() < till:
 			await m.get_tree().process_frame
 	# 1. every task has its words, a check the game knows and a reward it can pay; a peaceful kampung has none about arms
 	var was_q := g.quest
@@ -5122,12 +5122,12 @@ static func check_feel(m: Node) -> void:
 		var most := 0.0
 		var moved := 0.0
 		var took := 0.0   # by the clock of the bounce, which counts no frame longer than 50 ms (Feel._process): a busy machine takes longer
-		var was := Time.get_ticks_usec()
+		var was := Luck.usec()
 		while f.bouncing(b) and took < 5000.0:
 			most = maxf(most, (b.node.transform.basis.get_scale() - Vector3.ONE).length())
 			moved = maxf(moved, (b.node.transform * foot).distance_to(rest * foot))
 			await _frame(m)
-			var now := Time.get_ticks_usec()
+			var now := Luck.usec()
 			took += minf((now - was) * 0.001, 50.0)
 			was = now
 		ok.call("%s gives (%.2f) and settles in %d ms" % [id, most, took], most > 0.05 and most < 0.3 and took > 400.0 and took < 700.0)
@@ -7217,8 +7217,8 @@ static func check_fell(m: Node) -> void:
 				var tip_t := f.t
 				var timer := cutter.timer
 				var clock := fe.clock
-				var until := Time.get_ticks_msec() + 1700
-				while Time.get_ticks_msec() < until:
+				var until := Luck.ms() + 1700
+				while Luck.ms() < until:
 					await m.get_tree().process_frame
 				var still: bool = fe._fall_of(ct) == f and is_equal_approx(f.t, tip_t) and fe.jobs.get(cutter.serial) == job and is_equal_approx(fe.clock, clock) and is_equal_approx(cutter.timer, timer) and tr.is_tree(ct.x, ct.y)
 				Engine.time_scale = 1.0
@@ -9157,7 +9157,9 @@ static func check_notes(m: Node) -> void:
 		g.orders.ask()
 	for k in 10:
 		await _frame(m)
-	g.set_process(false)   # (the kampung itself has nothing to say meanwhile)
+	g.set_process(false)   # (the kampung itself has nothing to say meanwhile...
+	var pace := g.sky.speed
+	g.sky.speed = 0.0      # ...nor the evening that would come: "after dinner people go out" stood in the way of the notes tried here)
 	# what can be seen of them, wherever they are drawn: [rect, text, whole]
 	var seen := func() -> Array:
 		var out: Array = []
@@ -9229,20 +9231,20 @@ static func check_notes(m: Node) -> void:
 				nt.logging = true
 				nt.rung = 0
 			var t: Array = trouble.call(lang)
-			var t0 := Time.get_ticks_msec()
+			var t0 := Luck.ms()
 			var asked := false
 			var now_t := ""
 			var from := 0
-			while Time.get_ticks_msec() - t0 < (45000 if real else 12000):
+			while Luck.ms() - t0 < (45000 if real else 12000):
 				await _frame(m)
 				var l: Array = look.call(at)
 				var is_t: String = l[0][1] if not l.is_empty() else ""
 				if real and is_t != now_t:
 					if now_t != "" and asked and is_t != L.t("not_enough"):   # (the one that was pushed aside comes back)
-						least = minf(least, (Time.get_ticks_msec() - from) * 0.001)
+						least = minf(least, (Luck.ms() - from) * 0.001)
 					now_t = is_t
-					from = Time.get_ticks_msec()
-				if not asked and Time.get_ticks_msec() - t0 > (900 if real else 300):
+					from = Luck.ms()
+				if not asked and Luck.ms() - t0 > (900 if real else 300):
 					asked = true   # the player presses something it cannot do
 					ui.toast(L.t("not_enough"), 1)
 					await _frame(m)
@@ -9383,7 +9385,7 @@ static func check_notes(m: Node) -> void:
 		bad.append("too low for a thumb: %s" % r.size)
 	await _swipe(m, r.position + Vector2(12, r.size.y - 6.0), r.position + Vector2(12, r.size.y - 6.0))
 	await m.get_tree().create_timer(3.5, true, false, true).timeout
-	print("NOTES a tap on 'go and see': %.1f from it, was %.1f; gone %s" % [m.rig.target.distance_to(far), home.distance_to(far), nt.cur == null])
+	print("NOTES a tap on 'go and see': %.1f from it, was %.1f; gone %s%s" % [m.rig.target.distance_to(far), home.distance_to(far), nt.cur == null, "" if nt.cur == null else " (%s)" % nt.cur.text])
 	if m.rig.target.distance_to(far) > 1.0 or nt.cur != null:
 		bad.append("a tap does not go to see")
 	for how: String in ["a push upwards", "a tap"]:
@@ -9398,7 +9400,7 @@ static func check_notes(m: Node) -> void:
 		var c := (nt.pill as Control).get_global_rect().get_center()
 		await _swipe(m, c, c + (Vector2(3, -30) if how != "a tap" else Vector2.ZERO))
 		await m.get_tree().create_timer(0.5, true, false, true).timeout
-		print("NOTES %s: gone %s, the camera moved by %.1f" % [how, nt.cur == null, m.rig.target.distance_to(home)])
+		print("NOTES %s: gone %s%s, the camera moved by %.1f" % [how, nt.cur == null, "" if nt.cur == null else " (%s)" % nt.cur.text, m.rig.target.distance_to(home)])
 		if nt.cur != null or m.rig.target.distance_to(home) > 0.5:
 			bad.append(how + " does not send it away")
 	# ---- the same again, what is over, and the interface made anew in the middle ----
@@ -9431,8 +9433,8 @@ static func check_notes(m: Node) -> void:
 	nt.quick = 8.0
 	await m.get_tree().create_timer(4.0, true, false, true).timeout
 	ui.set_hidden(false)
-	var t1 := Time.get_ticks_msec()
-	while nt.busy() and Time.get_ticks_msec() - t1 < 15000:
+	var t1 := Luck.ms()
+	while nt.busy() and Luck.ms() - t1 < 15000:
 		await _frame(m)
 		look.call("after hiding")
 	print("NOTES made anew and hidden in between: ", ", ".join(nt.log))
@@ -9442,6 +9444,7 @@ static func check_notes(m: Node) -> void:
 		bad.append("something is left hanging")
 	nt.quick = 1.0
 	nt.logging = false
+	g.sky.speed = pace
 	g.set_process(true)
 	L.lang = keep[0]
 	m.get_window().size = keep[1]

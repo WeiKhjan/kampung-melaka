@@ -567,7 +567,7 @@ static func wanted_fps() -> float:
 
 ## Once a picture: measures the rate and decides whether there is room for smooth poses.
 static func _steer() -> void:
-	var now := Time.get_ticks_usec()
+	var now := Luck.usec()
 	var real := (now - _tick_us) / 1000000.0
 	var first := _tick_us == 0
 	_tick_us = now

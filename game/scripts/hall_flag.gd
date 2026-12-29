@@ -12,21 +12,30 @@ extends RefCounted
 ## is raised, moved, turned or pulled down. A place without a state gets nothing. A work site has no node of this
 ## kind, so nothing flies there before the building stands.
 ##
-## The cloth is one small mesh with the state's picture (never redrawn, cut or tinted; 2 : 1), drawn once, and all
-## its movement is in shaders/flag_cloth.gdshader. It always flies the same way across the picture (WIND), hoist on
-## the left, whichever way a hall has been turned: `place()` knows a clear spot for every turn.
+## The cloth is one small mesh with the state's picture (whole, undistorted, the right way round; 2 : 1), drawn once,
+## with a canvas heading at the hoist and three cords round the staff; all its movement and its light are in
+## shaders/flag_cloth.gdshader: dyed cotton in the village's own sun, shade, mist and night, not a picture stuck on.
+## It throws its shadow with the staff (not in the Saver setting, which has no shadows). It always flies the same way
+## across the picture (WIND), hoist on the left, whichever way a hall has been turned: `place()` knows a clear spot
+## for every turn.
 
 const IDS: PackedStringArray = ["istana", "balai"]
 ## The way the cloth flies, on the land (x, z): across the picture from left to right, facing the camera.
 const WIND := Vector2(0.70710678, -0.70710678)
-const COLS := 14
-const ROWS := 5
-const GAP := 0.03          # between the staff and the cloth's hoist
+const COLS := 24           # (Saver: 18 by 5: two folds need their corners)
+const ROWS := 8
+const BAND := 0.035        # the heading band, of the cloth's width
+const AXIS := 0.07         # from the staff's middle to the picture's hoist, of the cloth's width
+const LOOP := 0.034        # the cords' loop round the staff
+## The dye: the picture's colours as dyed cotton has them (shaders/flag_cloth.gdshader): how much is kept, how far
+## black is lifted, how much it is greyed; and the warmth of the thread. No screen white, no pitch black.
+const DYE := Vector3(0.72, 0.03, 0.1)
+const THREAD := Vector3(1.0, 0.96, 0.88)
 const DROP := 0.07         # from the staff's truck down to the cloth's upper edge
 const RAISE := 3.5         # seconds a flag takes up the staff after the Palace has been raised
 
 static var _staffs := {}   # "id:lvl" -> the staff
-static var _cloth: ArrayMesh
+static var _cloths := {}  # Saver or not -> the cloth
 static var _mats := {}     # state -> the cloth's material (six at the most: they stay)
 
 ## The state whose flag flies in the place being played, "" where there is none.
@@ -39,11 +48,11 @@ static func place(id: String, lvl: int, rot := 0.0) -> Dictionary:
 	var d3 := Basis(Vector3.UP, -rot) * Vector3(WIND.x, 0, WIND.y)
 	var dir := Vector2(d3.x, d3.z)
 	if id == "istana":   # (the palace is never turned) by the left of its court, clear of banners, gong and trees
-		return {"at": Vector2(0.2, 3.25), "h": [2.3, 2.4, 2.6, 2.75, 2.9][clampi(lvl, 1, 5) - 1], "w": 1.2, "dir": dir}
+		return {"at": Vector2(0.2, 3.25), "h": [2.3, 2.4, 2.6, 2.75, 2.9][clampi(lvl, 1, 5) - 1], "w": 1.38, "dir": dir}
 	# the Great Hall: on the rim of its square, where nobody dances or stands, the cloth over its own ground: by the
 	# end of the stage while the cloth flies away from it, by the right-hand rim when it flies the other way
 	var at := Vector2(0.9, 3.0) if dir.x > 0.0 else Vector2(3.8, 2.6)
-	return {"at": at, "h": [2.6, 2.75, 2.9][clampi(lvl, 1, 3) - 1], "w": 1.1, "dir": dir}
+	return {"at": at, "h": [2.6, 2.75, 2.9][clampi(lvl, 1, 3) - 1], "w": 1.27, "dir": dir}
 
 ## Puts the staff and the flag on a building that stands (Game._make_node). Null for every other building, and in a
 ## place without a state.
@@ -68,10 +77,12 @@ static func hang(b: Game.Bld) -> Node3D:
 	cloth.name = "Cloth"
 	cloth.mesh = _cloth_mesh()
 	cloth.material_override = _mat(st, tex)
-	cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# its shadow lies on the ground with the staff's; Saver has no shadows, and need not ask
+	cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Prefs.low else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	cloth.scale = Vector3.ONE * float(p["w"])
 	cloth.rotation.y = atan2(-WIND.y, WIND.x)
-	cloth.position = Vector3(WIND.x * GAP, float(p["h"]) - DROP, WIND.y * GAP)
+	var gap := AXIS * float(p["w"])
+	cloth.position = Vector3(WIND.x * gap, float(p["h"]) - DROP, WIND.y * gap)
 	n.add_child(cloth)
 	b.node.add_child(n)
 	return n
@@ -95,39 +106,72 @@ static func hoist(b: Game.Bld) -> void:
 	cloth.position.y = low
 	n.create_tween().tween_property(cloth, "position:y", top, RAISE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
+## A colour of the picture (linear) as the cloth has it, before any light falls on it.
+static func dyed(c: Color) -> Color:
+	var l := c.r * 0.3 + c.g * 0.59 + c.b * 0.11
+	var o := Color(lerpf(c.r, l, DYE.z), lerpf(c.g, l, DYE.z), lerpf(c.b, l, DYE.z))
+	return Color((o.r * DYE.x + DYE.y) * THREAD.x, (o.g * DYE.x + DYE.y) * THREAD.y, (o.b * DYE.x + DYE.y) * THREAD.z)
+
 static func _mat(st: String, tex: Texture2D) -> ShaderMaterial:
 	if not _mats.has(st):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/flag_cloth.gdshader")
 		m.set_shader_parameter("flag", tex)
+		m.set_shader_parameter("dye", Vector4(DYE.x, DYE.y, DYE.z, 0.0))
+		m.set_shader_parameter("thread", THREAD)
 		_mats[st] = m
 	return _mats[st]
 
-## The cloth at rest: 1 wide and 0.5 high from its upper corner at the hoist, the picture whole on it.
+## The cloth at rest: the picture 1 wide and 0.5 high from its upper corner at the hoist, whole on it (UV = the place
+## in the picture); left of it the heading band (UV2.x 1) and the three cords looped round the staff (UV2.x 2).
 static func _cloth_mesh() -> ArrayMesh:
-	if _cloth != null:
-		return _cloth
+	var low := Prefs.low
+	if _cloths.has(low):
+		return _cloths[low]
+	var cols := 18 if low else COLS
+	var rows := 5 if low else ROWS
 	var v := PackedVector3Array()
+	var nm := PackedVector3Array()
 	var uv := PackedVector2Array()
+	var part := PackedVector2Array()
 	var ix := PackedInt32Array()
-	for j in ROWS + 1:
-		for i in COLS + 1:
-			var q := Vector2(float(i) / COLS, float(j) / ROWS)
+	for j in rows + 1:
+		for i in range(-1, cols + 1):
+			var q := Vector2(float(i) / cols if i >= 0 else -BAND, float(j) / rows)
 			v.append(Vector3(q.x, -0.5 * q.y, 0))
+			nm.append(Vector3(0, 0, 1))
 			uv.append(q)
-	for j in ROWS:
-		for i in COLS:
-			var a := j * (COLS + 1) + i
-			ix.append_array([a, a + 1, a + COLS + 2, a, a + COLS + 2, a + COLS + 1])
+			part.append(Vector2(1.0 if i < 0 else 0.0, 0))
+	for j in rows:
+		for i in cols + 1:
+			var a := j * (cols + 2) + i
+			ix.append_array([a, a + 1, a + cols + 3, a, a + cols + 3, a + cols + 2])
+	for y: float in [-0.035, -0.25, -0.465]:   # a cord: a loop round the staff that ends on the band
+		var k0 := v.size()
+		for s in 7:
+			var ang := TAU * s / 6.0
+			var out := Vector3(cos(ang), 0, sin(ang))
+			for e: float in [0.013, -0.013]:
+				var q3 := Vector3(-AXIS, y + e, 0) + out * LOOP
+				v.append(q3)
+				nm.append(out)
+				uv.append(Vector2(q3.x, -2.0 * q3.y))
+				part.append(Vector2(2.0, 0))
+		for s in 6:
+			var a := k0 + s * 2
+			ix.append_array([a, a + 3, a + 2, a, a + 1, a + 3])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nm
 	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TEX_UV2] = part
 	arr[Mesh.ARRAY_INDEX] = ix
-	_cloth = ArrayMesh.new()
-	_cloth.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	_cloth.custom_aabb = AABB(Vector3(-0.1, -1.0, -0.3), Vector3(1.2, 1.1, 0.6))   # with its folds, and hanging in the rain
-	return _cloth
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.custom_aabb = AABB(Vector3(-0.12, -1.05, -0.3), Vector3(1.22, 1.2, 0.6))   # with its folds, and hanging in the rain
+	_cloths[low] = m
+	return m
 
 ## The staff of a building at a level: a foot of its own kind, a tapering pole with turned rings, a carved finial.
 static func _staff(id: String, lvl: int, h: float) -> ArrayMesh:
@@ -167,8 +211,8 @@ static func _staff(id: String, lvl: int, h: float) -> ArrayMesh:
 			b.box(0.21, 0.028, 0.21, 0, 0.23, 0, Models.ROYAL, MB.GOLD)
 			b.cyl(0.046, 0.06, 0.08, 0, 0.258, 0, Models.ROYAL, MB.GOLD, 6)
 			foot = 0.258
-	var r0 := 0.03 if rich < 4 else 0.033
-	b.cyl(r0 * 0.6, r0, h - foot, 0, foot, 0, wood, MB.WOOD, 6)
+	var r0 := 0.035 if rich < 4 else 0.039   # (a pole that carries a cloth this size, not a wand)
+	b.cyl(r0 * 0.66, r0, h - foot, 0, foot, 0, wood, MB.WOOD, 6)
 	# turned rings: under the cloth, and where a hand would take the cord
 	for y: float in [h - DROP - float(place(id, lvl)["w"]) * 0.5 - 0.06, 0.62]:
 		b.cyl(r0 * 0.98, r0 * 0.98, 0.03, 0, y, 0, Models.ROYAL if rich >= 3 else Models.WL, MB.GOLD if rich >= 3 else MB.WOOD, 6)

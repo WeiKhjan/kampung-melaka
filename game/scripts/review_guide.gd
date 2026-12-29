@@ -22,8 +22,8 @@ static func _wait(m: Node, n: int) -> void:
 		await m.get_tree().process_frame
 
 static func _secs(m: Node, s: float) -> void:
-	var till := Time.get_ticks_msec() + int(s * 1000.0)
-	while Time.get_ticks_msec() < till:
+	var till := Luck.ms() + int(s * 1000.0)
+	while Luck.ms() < till:
 		await m.get_tree().process_frame
 
 static func _picture(m: Node, name_: String) -> void:
@@ -120,7 +120,7 @@ static func _look(m: Node) -> void:
 	var settled := t._box.position.distance_to(t._goal) < 1.0 and t._box.modulate.a > 0.98
 	if settled and not Rect2(Vector2.ZERO, ui._vp).grow(1.0).encloses(box):
 		_fail("at '%s' (%s) the words leave the screen: %s of %s" % [s, t._key, str(box), str(ui._vp)])
-	var now := Time.get_ticks_msec()
+	var now := Luck.ms()
 	var on := {}
 	if meant != null and h["kind"] == "tap" and not meant.get_global_rect().has_point(t.hand.at):
 		on["the finger is beside what it means"] = true
@@ -206,13 +206,13 @@ static func _act(m: Node) -> void:
 ## Plays along until the guide is over (or stands at `till`). What was seen: {"steps": {}, "keys": {}}.
 static func _drive(m: Node, till := "", events := true) -> Dictionary:
 	var seen := {"steps": {}, "keys": {}, "saved": false, "turned": false}
-	var t0 := Time.get_ticks_msec()
+	var t0 := Luck.ms()
 	var last := ""
 	var since := 0
 	var quiet := 0
 	var told := 0
 	_over.clear()
-	while Time.get_ticks_msec() - t0 < (1500000 if _strip != "" else 420000):
+	while Luck.ms() - t0 < (1500000 if _strip != "" else 420000):
 		await _wait(m, 2)
 		var ui: UI = m.ui
 		var t: Tutor = ui.tutor
@@ -223,8 +223,8 @@ static func _drive(m: Node, till := "", events := true) -> Dictionary:
 		if _strip != "":   # (pictures: nothing is drawn while there is only waiting, so the waiting is short)
 			RenderingServer.render_loop_enabled = not t.hint.is_empty() or t._rest > 0.0
 		Engine.time_scale = 10.0 if s in ["fell", "clear"] or t.hint.is_empty() else 2.0   # (the builders' and woodcutters' work goes by faster; the guide keeps the clock on the wall)
-		if not seen["steps"].has(s) or Time.get_ticks_msec() > told + 5000:
-			told = Time.get_ticks_msec()
+		if not seen["steps"].has(s) or Luck.ms() > told + 5000:
+			told = Luck.ms()
 			if m.arg("tell") != "" or OS.get_cmdline_user_args().has("--tell"):
 				print("  %4.1f s  %s  key '%s' t %.1f idle %.1f rest %.1f away %s chip %s%s wants '%s' kayu %d sheet %s placing %s houses %d camps %d pop %d" % [(told - t0) / 1000.0, s, t._key, t._t, t._idle, t._rest, t.away(), g.quest_id(), "!" if g.quest_ok else "", t.chip_wants(), int(g.res["kayu"]), ui.sheet.visible, str(ui.placing.get("id", "")), g.count("rumah"), g.count("balak"), g.pop])
 		seen["steps"][s] = true
@@ -242,15 +242,15 @@ static func _drive(m: Node, till := "", events := true) -> Dictionary:
 		var key := t._key
 		if key != last:
 			last = key
-			since = Time.get_ticks_msec()
+			since = Luck.ms()
 			quiet = 0
 			continue
-		if events and s == "sawah" and not seen["turned"] and Time.get_ticks_msec() - since > 300:
+		if events and s == "sawah" and not seen["turned"] and Luck.ms() - since > 300:
 			seen["turned"] = true
 			await _turn(m)
 			last = ""
 			continue
-		if Time.get_ticks_msec() - since < 700 + quiet:   # the player looks first
+		if Luck.ms() - since < 700 + quiet:   # the player looks first
 			continue
 		if not seen["keys"].has(key):
 			seen["keys"][key] = true
@@ -266,7 +266,7 @@ static func _drive(m: Node, till := "", events := true) -> Dictionary:
 					await _picture(m, key.replace(" ", "_") if L.T.has(key) else "tab")
 		await _act(m)
 		quiet += 500
-		since = Time.get_ticks_msec()
+		since = Luck.ms()
 	return seen
 
 ## The kampung is saved in the middle and read again: the guide goes on where it was.
@@ -360,12 +360,12 @@ static func check(m: Node) -> void:
 	var t: Tutor = m.ui.tutor
 	if not t.on or t.name_now() != "look" or g.guide != "look":
 		_fail("a new kampung does not begin with the guide (on %s, at '%s')" % [t.on, t.name_now()])
-	var t0 := Time.get_ticks_msec()
+	var t0 := Luck.ms()
 	var seen: Dictionary = await _drive(m)
 	_whole(m, seen, "upright, 中文", true)
 	if not seen["saved"] or not seen["turned"]:
 		_fail("save and load (%s) or the turn of the screen (%s) were not tried" % [seen["saved"], seen["turned"]])
-	print("GUIDE the whole way in %d s: %s" % [(Time.get_ticks_msec() - t0) / 1000, " ".join(seen["keys"].keys())])
+	print("GUIDE the whole way in %d s: %s" % [(Luck.ms() - t0) / 1000, " ".join(seen["keys"].keys())])
 	if Prefs.tutor != -1 or g.guide != "" or m.ui.tutor.on:
 		_fail("at its end the guide is not over (%d, '%s')" % [Prefs.tutor, g.guide])
 

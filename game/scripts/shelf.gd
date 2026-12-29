@@ -16,7 +16,7 @@ static func _path(id: String) -> String:
 
 ## A name for a kampung or a file that no other has.
 static func new_id() -> String:
-	return "%x%08x" % [int(Time.get_unix_time_from_system()), randi()]
+	return "%x%08x" % [int(Luck.date()), randi()]
 
 ## The names of the files here, readable or not.
 static func ids() -> PackedStringArray:

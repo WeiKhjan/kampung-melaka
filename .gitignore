@@ -17,3 +17,6 @@ Thumbs.db
 .vscode/
 .idea/
 __pycache__/
+# logs of tools/check.sh in the builds
+check-logs/
+/logs/

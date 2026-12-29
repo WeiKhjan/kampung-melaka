@@ -396,8 +396,8 @@ func _place() -> void:
 func _draw_card() -> void:
 	var u := who
 	var full := mode == "card"
-	if full and Time.get_ticks_msec() > _about_at:
-		_about_at = Time.get_ticks_msec() + 500
+	if full and Luck.ms() > _about_at:
+		_about_at = Luck.ms() + 500
 		_about = about(u)
 	var key := "%s|%d|%d|%s|%s|%s|%s|%s" % [mode, u.serial, L.lang, u.kind, can_walk(u), u.pin, g.bonds.is_me(u), str(_about) if full else ""]
 	if mode == "walk":
@@ -475,7 +475,7 @@ func _draw_card() -> void:
 		word.text = now
 	if say != null and is_instance_valid(say):
 		var asleep := u.anim == "sleep" or not u.node.visible
-		var line := "" if asleep else "“%s”" % Talk.line(g, u, int(Time.get_ticks_msec() / 9000.0))
+		var line := "" if asleep else "“%s”" % Talk.line(g, u, int(Luck.ms() / 9000.0))
 		if say.text != line:
 			say.text = line
 			say.visible = line != ""
@@ -578,7 +578,7 @@ func _chatter(dt: float) -> void:
 	talk_layer.visible = ui.title == null and main.playing and ui.placing.is_empty() and not ui.sheet.visible
 	if not talk_layer.visible or rig.zoom > SAY_ZOOM or _says.size() >= SAY_MAX:
 		return
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := Luck.ms() / 1000.0
 	for l: Array[Agents.Unit] in [a.folk, a.kin]:
 		for u: Agents.Unit in l:
 			if _says.size() >= SAY_MAX:
@@ -1090,7 +1090,7 @@ func stick_moved() -> bool:
 func near_place() -> Game.Bld:
 	if who == null:
 		return null
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := Luck.ms() / 1000.0
 	if now < _place_t and (_spot_b == null or g.blds.has(_spot_b)):
 		return _spot_b
 	_place_t = now + 0.15
@@ -1337,7 +1337,7 @@ func _arrow(at: Vector2, high: float, tint: Color) -> void:
 	var safe := Rect2(Vector2(34, ui._top_bottom + 60.0), s - Vector2(68, ui._top_bottom + 60.0 + 130.0))
 	var dir := Vector2.DOWN
 	if safe.has_point(p):
-		p.y += sin(Time.get_ticks_msec() * 0.005) * 5.0
+		p.y += sin(Luck.ms() * 0.005) * 5.0
 	else:
 		var mid := safe.get_center()
 		dir = (p - mid).normalized()

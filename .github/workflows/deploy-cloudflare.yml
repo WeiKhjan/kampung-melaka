@@ -20,7 +20,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    # Only what was built from main itself. (The filter above goes by the branch's name alone, and a pull request from
+    # somebody's copy of the repository may come from a branch called main as well.)
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -51,7 +58,7 @@ jobs:
         run: |
           run_id="${{ github.event.workflow_run.id }}"
           if [ -z "$run_id" ]; then
-            run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch main --status success --limit 50 --json databaseId,event --jq '[.[] | select(.event != "pull_request")][0].databaseId // empty')
           fi
           [ -n "$run_id" ] || { echo "no successful Build of main found" >&2; exit 1; }
           echo "Using build run $run_id"

@@ -577,7 +577,7 @@ func tick(dt: float) -> void:
 		scatter()
 	if not _shown:
 		return
-	var now := Time.get_ticks_msec() * 0.001
+	var now := Luck.ms() * 0.001
 	for i in spots.size():
 		var n: Node3D = spots[i]["node"]
 		if n != null and is_instance_valid(n):
