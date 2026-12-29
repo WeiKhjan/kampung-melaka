@@ -361,6 +361,8 @@ static func _shoot(m: Node, name_: String) -> void:
 ##   card                     the card of a villager who has a set on (--who, --sex=m, --n=<grade>, --then=work for one who is at work; --lang as usual)
 ##   door                     the end of work with the camera close: home, in by the door, out in the set (<file>_1..5.png)
 ##   evening                  six neighbours in their sets before the Palace
+##   street                   an evening before the Palace: all five communities in their sets, in threes (--t=<hour>, --dx/--dz where, as the camera
+##                            sees it: to the right and away, --cols=<threes in a row>, --zoom, --alone=1 for nobody else in it)
 static func _film(m: Node, what: String) -> void:
 	var g: Game = m.game
 	var a := g.agents
@@ -510,6 +512,73 @@ static func _film(m: Node, what: String) -> void:
 		await _frames(m, 3)
 		_camera(m, mid / maxf(k, 1.0), zoom)
 		print("GARB evening: %d in their sets" % k)
+		await _shoot(m, "")
+	elif what == "street":
+		# an evening in the street before the Palace: neighbours of all five communities in their sets, three grades of the
+		# men and of the women of each where so many live here, standing together in threes, talking, or strolling by
+		var ist := g.find("istana")
+		var taken: Array = []
+		var per := {}
+		for grade in 3:
+			for fem: bool in [false, true]:
+				for c: String in D.COMM:
+					var u: Agents.Unit = null
+					for o in a.folk:
+						if o.comm == c and o.fem == fem and o.age == (2 if grade == 2 and m.arg("old") != "" else 1) and o.garb == "" and o.director == null and o.ill <= 0.0 and not o.led and not taken.has(o):
+							u = o
+							break
+					if u == null:
+						continue
+					taken.append(u)
+					per[c] = int(per.get(c, 0)) + 1
+					if u.work != null:
+						a._quit(u)
+					a.give_garb(u, Outfits.id(c, fem, grade), true)
+		# threes of different people: whoever comes next in a round of the communities
+		var order: Array = []
+		for k in taken.size():
+			order.append(taken[(k * 7) % taken.size()] if taken.size() % 7 != 0 else taken[k])
+		# laid out as the camera sees it: rows across the picture, the second row behind the first and half a step aside
+		_camera(m, g.door(ist), zoom)
+		await _frames(m, 2)
+		var cam: Camera3D = m.get_viewport().get_camera_3d()
+		var rt := Vector2(cam.global_transform.basis.x.x, cam.global_transform.basis.x.z).normalized()
+		var fw := Vector2(-cam.global_transform.basis.z.x, -cam.global_transform.basis.z.z).normalized()
+		var o0: Vector2 = g.door(ist) + rt * float(m.arg("dx", "-4.5")) + fw * float(m.arg("dz", "-6.0"))
+		var cols := int(m.arg("cols", "5"))
+		var rows := ceili(ceilf(order.size() / 3.0) / cols)
+		var centres: Array = []
+		for gi in ceili(order.size() / 3.0):
+			var c0 := o0 + rt * (2.0 * ((gi % cols) - (cols - 1) * 0.5) + (0.9 if (gi / cols) % 2 == 1 else 0.0)) + fw * (1.8 * ((gi / cols) - (rows - 1) * 0.5))
+			var free := a.open_near(c0, 1.4)
+			centres.append(free if free != Vector2.INF else c0)
+		for k in order.size():
+			var u: Agents.Unit = order[k]
+			var ang := TAU * (k % 3) / 3.0 + 0.5 + 0.7 * (k / 3)
+			u.pos = (centres[k / 3] as Vector2) + Vector2(cos(ang), sin(ang)) * 0.42
+			u.path = PackedVector2Array()
+			u.state = "idle"
+			u.timer = 600.0
+			u.node.visible = true
+		g.sky.t = float(m.arg("t", "0.53"))
+		_run(g, 0.1)
+		if m.arg("alone") != "":   # only they: whoever else is about steps out of the picture
+			for l: Array[Agents.Unit] in [a.folk, a.kin]:
+				for o: Agents.Unit in l:
+					if not taken.has(o) and is_instance_valid(o.node):
+						o.node.visible = false
+		for k in order.size():
+			var u: Agents.Unit = order[k]
+			var to := (centres[k / 3] as Vector2) - u.pos
+			u.node.rotation.y = atan2(to.x, to.y)
+			u.anim = ["talk", "listen", "laugh", "listen", "talk", "idle", "wave", "listen", "talk"][(k * 2 + k / 3) % 9]
+			Chars.set_seed(u.node, 0)
+			Chars.pose(u.node, u.anim, 0.4 + 0.37 * k)
+		var mid := o0
+		_camera(m, mid, zoom)
+		await _frames(m, 3)
+		_camera(m, mid, zoom)
+		print("GARB street: %d in their sets (%s)" % [order.size(), per])
 		await _shoot(m, "")
 
 static func check(m: Node) -> void:

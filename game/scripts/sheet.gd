@@ -12,7 +12,7 @@ extends RefCounted
 ##   k:<anim>[:time[:x:z]]   the mamak cook at work in the stall, standing at x, z of its footprint
 ##   d:<decor id>[#variant[/mask]]   d:all:<group>   d:scene:garden   d:scene:joins:<v>   d:scene:paths:<v>   (decoration catalogue, see ModelsDecor)
 ##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)
-## --parts also prints the triangles of every child node (body, limbs, head...). --pack=0.5 stands people closer together.
+## --parts also prints the triangles of every child node (body, limbs, head...). --pack=0.5 stands people closer together; --rows=3.6 sets how far apart the rows are, whatever --pack says.
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
 
 ## Footprints of buildings that are not in the data table yet.
@@ -172,9 +172,12 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 	var max_w := 0.0
 	var rows := spec.split(";", false)
 	var room := 1.2   # the ground a person is given; --pack=0.5 stands them close, for many poses on one sheet
+	var deep := -1.0  # --rows=3.6 sets the rows that far apart whatever --pack says (an upright phone: close columns, clear rows)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pack="):
 			room = float(a.substr(7))
+		elif a.begins_with("--rows="):
+			deep = float(a.substr(7))
 	for r in rows:
 		var items: Array = []   # [node, footprint w, footprint d, label]
 		var kind := "b"
@@ -331,7 +334,7 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 			x += span + 0.6
 			depth = maxf(depth, span if mode != "line" else 2.0)
 		max_w = maxf(max_w, x)
-		row_off += depth * 0.8 + 2.6
+		row_off += deep if deep > 0.0 else depth * 0.8 + 2.6
 	var g := MB.new()
 	g.quad(120, 120, 0, -0.01, 0, Color(0.36, 0.55, 0.27))
 	var gi := g.instance(false)
