@@ -323,7 +323,7 @@ static func prizes(f: Festival) -> Festival.Act:
 			for o in f.g.agents.folk:
 				if Story.who(o) == str(e[2]) and not taken.has(o) and not o.gone:
 					u = o
-		else:
+		if u == null or u.ill > 0.0 or u.director != null:   # (a whole team won it, or the winner is ill or away: one of their team stands there)
 			var us := pick(f, int(e[1]), 1, v.at(2.0, PZ), taken)
 			u = us[0] if not us.is_empty() else null
 		if u != null:
@@ -341,6 +341,7 @@ class Prizes extends FestActs.Scene:
 	var win: Array = []
 	var giver: Festival.Part
 	var at := -1
+	var given := false
 	var c := 0.0
 	func _seat(p: Festival.Part, k: Dictionary) -> void:
 		super._seat(p, k)
@@ -351,6 +352,12 @@ class Prizes extends FestActs.Scene:
 			win.sort_custom(func(a: Festival.Part, b: Festival.Part) -> bool: return int(a.get_meta("win")) < int(b.get_meta("win")))
 		if k.has("giver"):
 			giver = p
+	## The first who has no garland yet (somebody may have come late to the step, or been taken ill on it).
+	func _next() -> int:
+		for k in win.size():
+			if not (win[k] as Festival.Part).has_meta("got"):
+				return k
+		return win.size()
 	func tick(dt: float) -> void:
 		super.tick(dt)
 		for k in range(win.size() - 1, -1, -1):
@@ -361,12 +368,13 @@ class Prizes extends FestActs.Scene:
 		if t < 6.0 and f.snap_for <= 0:
 			return
 		c += dt
-		if at >= win.size():
+		if given:
 			return
-		if at < 0 or c > 3.4:
-			at += 1
+		if at < 0 or c > 3.4 or at >= win.size():   # (the last of them may have been taken ill just now)
+			at = _next()
 			c = 0.0
 			if at >= win.size():   # all have theirs
+				given = true
 				f.g.sports.close_day()
 				f.sound("cheer", mid, 0.8)
 				for p: Festival.Part in win:

@@ -25,7 +25,7 @@ const CAL := [
 	{"id": "duanwu", "yd": 18, "comm": ["cina"], "off": [0.1, 0.3], "decor": "", "pal": "cny", "music": "fest_cny", "card": "cny"},
 	{"id": "sultan", "yd": 19, "comm": ALL, "off": [-0.05, 0.1], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "silat"},
 	{"id": "ghost", "yd": 21, "comm": ["cina"], "off": [0.0, 0.0], "decor": "", "pal": "cny", "music": "fest_cny", "card": "wayang_kulit"},
-	{"id": "sukan", "yd": 20, "comm": ALL, "off": [0.05, 0.53], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "sepak_raga"},   # Sports Day (sport_day.gd)
+	{"id": "sukan", "yd": 20, "comm": ALL, "off": [-0.05, 0.53], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "sepak_raga"},   # Sports Day (sport_day.gd)
 	{"id": "founding", "yd": 22, "comm": ALL, "off": [-0.05, 0.5], "decor": "founding", "pal": "raya", "music": "fest_national", "card": "national", "big": true, "major": true},
 	{"id": "maulid", "yd": 24, "comm": ["melayu"], "off": [0.0, 0.0], "decor": "raya", "pal": "raya", "music": "fest_raya", "card": "kompang"},
 	{"id": "autumn", "yd": 25, "comm": ["cina"], "off": [0.0, 0.0], "decor": "lantern", "pal": "cny", "music": "fest_cny", "card": "cny"},
