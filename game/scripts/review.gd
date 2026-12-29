@@ -2759,7 +2759,7 @@ static func check_wounded(m: Node) -> void:
 	Engine.time_scale = 1.0
 	print("WOUNDED all well" if bad == 0 else "WOUNDED %d wrong" % bad)
 
-## --check=shore: the seaside pavilion fills of an evening (benches, the rail, a line in the water) and the seaside
+## --check=shore: the cook at the seaside grill is in plain view at the charcoal pit (ReviewGrill); the seaside pavilion fills of an evening (benches, the rail, a line in the water) and the seaside
 ## grill feeds its guests from the stores of fish, into the night (run with --placed=wakaf,ikan_bakar).
 ## --check=wayang: the shadow play. From dusk the dalang and his drummer sit behind the lit screen, villagers come
 ## and sit on the mats facing it, some stay on after bedtime; in the rain nobody comes (run with --placed=wayang).
@@ -2859,6 +2859,8 @@ static func check_shore(m: Node) -> void:
 	var late := 0
 	var anims := {}
 	var cook := 0.0
+	var sunk := 0.0     # how far off the deck they stand for longer than a moment, also out over the water
+	var adrift := 0.0
 	var who := {}
 	var w := 0.0
 	while w < 300.0 and (g.sky.t > 0.5 and g.sky.t < 0.86):
@@ -2870,8 +2872,11 @@ static func check_shore(m: Node) -> void:
 				n[u.visit.id] += 1
 				who[u] = true
 				anims[u.visit.id + ":" + u.anim] = true
-			if u.work == gr and u.pos.distance_to(g.agents._world(gr, 1.0, 0.42)) < 0.8:
+			if u.work == gr and u.pos.distance_to(g.agents._world(gr, 0.34, 2.3)) < 0.5:   # behind the pit
 				cook += dt
+				var off: float = absf(u.node.position.y - ModelsPlay.DECK) if u.state == "work" and not u.walking and u.anim.begins_with("grill_") else 0.0
+				adrift = adrift + dt if off > 0.03 else 0.0   # (they step up onto it within a moment)
+				sunk = maxf(sunk, off) if adrift > 1.0 else sunk
 		for k: String in n:
 			most[k] = maxi(most[k], n[k])
 		if g.phase() == "sleep":
@@ -2881,7 +2886,10 @@ static func check_shore(m: Node) -> void:
 	var names: Array = anims.keys()
 	names.sort()
 	print("SHORE evening to t=%.2f: up to %d at the pavilion, up to %d at the grill (%d still there after bedtime), %d different guests; cook at the grill %.0f s; grill took %.0f gold today" % [g.sky.t, most["wakaf"], most["ikan_bakar"], late, who.size(), cook, gr.sold])
-	print("SHORE seen: " + ", ".join(names))
+	print("SHORE seen: " + ", ".join(names) + "; the cook stands at most %.3f off the deck" % sunk)
+	if sunk > 0.03:
+		bad += 1
+	bad += ReviewGrill.check(m)
 	if most["wakaf"] < 2 or most["ikan_bakar"] < 2 or late < 1 or gr.sold < D.GRILL_PRICE * 2.0 or cook < 20.0:
 		bad += 1
 	if not anims.has("wakaf:fish") or not anims.has("ikan_bakar:eat"):
