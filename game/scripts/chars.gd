@@ -1235,7 +1235,7 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	w.skirt = {"robe": 0.82, "sarong": 0.86, "veshti": 0.84}.get(cs["cut"], 0.5)
 	var b := MB.new()
 	if not look.is_empty():
-		Outfits.body(b, look, grade, girl, top, bot, cloth, skin)
+		Outfits.body(b, look, grade, girl, top, bot, cloth, skin, variant)
 	elif folk:
 		_folk_body(b, cs, kind, bv, top, bot, cloth, skin)
 	else:
@@ -1270,7 +1270,7 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 		var s := 1.0 - 2.0 * side
 		var a := MB.new()
 		if not look.is_empty():
-			Outfits.arm(a, s, look, grade, top, skin)
+			Outfits.arm(a, s, look, grade, top, skin, cloth, girl)
 		elif folk:
 			_folk_arm(a, s, cs, kind, variant, top, skin)
 		else:
@@ -1278,7 +1278,7 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 		w.add(a, ON_ARM, Vector3(s * Anim.P_SHOULDER.x, Anim.P_SHOULDER.y, 0), side)
 		var l := MB.new()
 		if not look.is_empty():
-			Outfits.leg(l, look, grade, bot, skin)
+			Outfits.leg(l, look, grade, bot, skin, top, girl)
 		elif VillageDress.porter(style):
 			_leg(l, cs, kind, bot, skin)
 		elif folk:

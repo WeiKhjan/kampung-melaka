@@ -2,7 +2,8 @@ class_name ReviewGarb
 extends RefCounted
 ## --check=garb (on --demo=city): what people have on. A woman who fishes, hunts or washes tin is a woman in working
 ## dress, of every community, grown and old, with the tools of the trade in the same hands as the men. The outfit
-## sets (Outfits): the table, the figures that are built, and what a villager who owns one wears when: the set by
+## sets (Outfits): the table, the figures of all thirty (none falls back, none is yellow, the grades of one
+## community are told apart, no pose breaks the one-mesh rule), and what a villager who owns one wears when: the set by
 ## day and night, working dress during the day's work at the trades that have one, the set again in the evening and
 ## all day at a feast. Clothes change on the same figure (what is held, mood, seat and place stay), never where the
 ## player can see it happen, and never in the player's hand, in an act of a feast, in the sick-bed or with a load.
@@ -37,6 +38,69 @@ static func _coloured(mesh: ArrayMesh, c: Color, within := 0.02) -> int:
 ## Has the old one grey hair where the grown one has dark (whatever cloth is over it)?
 static func _greyer(old: ArrayMesh, grown: ArrayMesh) -> bool:
 	return _coloured(old, Chars.ELDER_HAIR, 0.12) > _coloured(grown, Chars.ELDER_HAIR, 0.12) + 10
+
+## How far two figures are apart in their colours: the share of one (0..1) that is coloured otherwise than the other.
+## Each vertex goes into a coarse box of colour; skin, hair and the face are the same on both and count for nothing.
+const APART := 0.2
+const GILT := 0.08
+const POSES := ["idle", "walk", "stroll", "run", "carry", "carry_head", "carry_pole", "carry_log", "sit_bench", "sit_floor", "squat", "sleep",
+	"solat", "doa", "incense", "kneel_pray", "aarti", "offer", "miring", "bless", "joget", "kolattam", "sumazau", "magavau", "ngajat", "dance_free",
+	"lantern_walk", "paddle_l", "paddle_r", "talk", "eat", "tuak_toast"]
+
+static func _boxes(mesh: ArrayMesh) -> Dictionary:
+	var out := {}
+	var cols: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	for col: Color in cols:
+		var k := int(col.r * 5.99) * 36 + int(col.g * 5.99) * 6 + int(col.b * 5.99)
+		out[k] = float(out.get(k, 0.0)) + 1.0 / cols.size()
+	return out
+
+static func _apart(a: ArrayMesh, b: ArrayMesh) -> float:
+	var x := _boxes(a)
+	var y := _boxes(b)
+	var d := 0.0
+	for k: int in x:
+		d += absf(float(x[k]) - float(y.get(k, 0.0)))
+	for k: int in y:
+		if not x.has(k):
+			d += float(y[k])
+	return d * 0.5
+
+static func _yellow(col: Color) -> bool:
+	return col.h > 0.11 and col.h < 0.2 and col.s > 0.55 and col.v > 0.7
+
+## The share of a figure's cloth (all of its surface that is not skin) that is yellow: gold thread, brass, a yellow cloth.
+## By area, as the eye has it: a string of small beads is many corners and little cloth.
+static func _yellow_share(mesh: ArrayMesh, skin: Color) -> float:
+	var arr := mesh.surface_get_arrays(0)
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var n := 0.0
+	var of := 0.0
+	for t in range(0, idx.size(), 3):
+		var area := (vs[idx[t + 1]] - vs[idx[t]]).cross(vs[idx[t + 2]] - vs[idx[t]]).length() / 6.0
+		for k in 3:
+			var col := cols[idx[t + k]]
+			if absf(col.r - skin.r) + absf(col.g - skin.g) + absf(col.b - skin.b) < 0.02:
+				continue
+			of += area
+			if _yellow(col):
+				n += area
+	return n / maxf(0.000001, of)
+
+## The meshes that are the person: all that is drawn and skinned to the bones (one: clothes, hair and headgear are in it).
+static func _own(n: Node) -> int:
+	return _skinned(n)
+
+## How many skinned meshes a person is made of (one).
+static func _skinned(n: Node) -> int:
+	var k := 0
+	for c in n.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).skin != null and (c as MeshInstance3D).visible:
+			k += 1
+		k += _skinned(c)
+	return k
 
 ## What is drawn for one person: the meshes that show.
 static func _draws(n: Node) -> int:
@@ -135,18 +199,22 @@ static func _figures() -> void:
 	_ok("thirty sets: three grades for the men and the women of each of the five communities, each with a name in three languages, a garment and its headgear (%d sets, %d groups)" % [Outfits.SETS.size(), per.size()], Outfits.SETS.size() == 30 and per.size() == 10 and per.values().min() == 3 and names_ok)
 	wrong = []
 	seen = {}
-	for c: String in ["melayu", "cina"]:
+	var close: PackedStringArray = []
+	var nearest := 1.0
+	var figures := 0
+	for c: String in D.COMM:
 		for fem: bool in [false, true]:
 			var kind: String = D.COMM_INFO[c]["f" if fem else "m"]
-			for grade in 3:
-				var id := Outfits.id(c, fem, grade)
-				for age in [1, 2]:
-					for v in 3:
+			for age in [1, 2]:
+				for v in 3:
+					var own := Chars._meshes(kind, v, age)
+					var of_grade: Array = []
+					for grade in 3:
+						var id := Outfits.id(c, fem, grade)
 						var w := Chars._meshes(kind, v, age, id)
-						var own := Chars._meshes(kind, v, age)
 						var why := ""
 						if not Outfits.built(id) or Outfits.figure(id, kind) != id:
-							why = "not built"
+							why = "not built (it falls back)"
 						elif w["mesh"] == own["mesh"] or seen.has((w["mesh"] as ArrayMesh).get_instance_id()):
 							why = "not a figure of its own"
 						elif (w["mesh"] as ArrayMesh).get_surface_count() != 1:
@@ -156,26 +224,71 @@ static func _figures() -> void:
 						elif age == 2 and not _greyer(w["mesh"], Chars._meshes(kind, v, 1, id)["mesh"]):
 							why = "an elder without grey hair"
 						seen[(w["mesh"] as ArrayMesh).get_instance_id()] = true
+						figures += 1
+						of_grade.append(w["mesh"])
 						if why != "":
 							wrong.append("%s age %d look %d: %s" % [id, age, v, why])
-	_ok("the twelve Malay and Chinese sets are figures of their own, grown and old, in three looks, with the wearer's skin (%s)" % [", ".join(wrong) if not wrong.is_empty() else "none wrong"], wrong.is_empty() and built == 12)
+					# the three grades of one person: told apart by cloth and by headgear, not by a trim alone
+					for pair: Array in [[0, 1], [1, 2], [0, 2]]:
+						var d := _apart(of_grade[pair[0]], of_grade[pair[1]])
+						nearest = minf(nearest, d)
+						if d < APART:
+							close.append("%s %s age %d look %d, grades %d and %d: %.2f" % [c, "women" if fem else "men", age, v, pair[0], pair[1], d])
+	_ok("all thirty sets are figures of their own, none falls back on another: grown and old, in three looks, %d figures of one surface with the wearer's skin, the old ones grey (%s)" % [figures, ", ".join(wrong) if not wrong.is_empty() else "none wrong"], wrong.is_empty() and built == 30 and figures == 180)
+	_ok("the three grades of each community's men and of its women are told apart by their cloth: at least %.2f of a figure is coloured otherwise (the nearest two: %.2f; %s)" % [APART, nearest, ", ".join(close) if not close.is_empty() else "none too near"], close.is_empty())
 	var yellow: PackedStringArray = []
+	var listed := 0
 	for id: String in Outfits.SETS:
 		for part: String in ["top", "bottom", "cloth"]:
 			for hex: String in (Outfits.SETS[id] as Dictionary).get(part, []):
 				var col := MB.C(hex)
-				if col.h > 0.11 and col.h < 0.2 and col.s > 0.55 and col.v > 0.7:
+				listed += 1
+				if _yellow(col):
 					yellow.append("%s %s %s" % [id, part, hex])
-	_ok("no cloth of a set is yellow, the ruler's colour (%s)" % [", ".join(yellow) if not yellow.is_empty() else "none"], yellow.is_empty())
-	# a set that has no figure yet shows the everyday dress; a set of other people is not put on at all
-	var fall: PackedStringArray = []
+	# and on the figures themselves: how much of one is yellow cloth (gold thread and brass are narrow trim)
+	var gilt: PackedStringArray = []
+	var most := 0.0
 	for id: String in Outfits.SETS:
-		if not Outfits.built(id):
-			var s: Dictionary = Outfits.SETS[id]
-			var kind: String = D.COMM_INFO[s["comm"]]["f" if s["fem"] else "m"]
-			if Outfits.figure(id, kind) != "" or Chars._meshes(kind, 0, 1, id) != Chars._meshes(kind, 0):
-				fall.append(id)
-	_ok("the eighteen sets without a figure yet show the wearer's everyday dress (%s)" % [", ".join(fall) if not fall.is_empty() else "all"], fall.is_empty() and Outfits.SETS.size() - built == 18)
+		var s: Dictionary = Outfits.SETS[id]
+		var kind: String = D.COMM_INFO[s["comm"]]["f" if s["fem"] else "m"]
+		for v in 3:
+			var share := _yellow_share(Chars._meshes(kind, v, 1, id)["mesh"], Chars._meshes(kind, v, 1, id)["skin"])
+			most = maxf(most, share)
+			if share > GILT:
+				gilt.append("%s look %d: %.2f" % [id, v, share])
+	_ok("no cloth of a set is yellow, the ruler's colour: none of the %d colours of the table (%s), and on no figure is more than %.2f of the cloth yellow or gold (the most: %.3f; %s)" % [listed, ", ".join(yellow) if not yellow.is_empty() else "none", GILT, most, ", ".join(gilt) if not gilt.is_empty() else "none over"], yellow.is_empty() and gilt.is_empty() and listed == 270)
+	# every pose in every set: still the one figure of one surface, and nothing more is drawn than for the same person in everyday dress
+	var broke: PackedStringArray = []
+	var posed := 0
+	var most_drawn := 0
+	for id: String in Outfits.SETS:
+		var s: Dictionary = Outfits.SETS[id]
+		var kind: String = D.COMM_INFO[s["comm"]]["f" if s["fem"] else "m"]
+		var worn := Chars.make(kind, 1, 1, id)
+		var plain_ := Chars.make(kind, 1, 1)
+		var rw: Anim.Rig = worn.get_meta(&"rig")
+		var mesh: Mesh = rw.body.mesh
+		Chars.pose(worn, "idle", 0.0)
+		var base := _draws(worn)   # the figure and its shadow, the hands empty
+		for thing: String in rw.ids:
+			base -= int(thing != "" and thing != "none")
+		for anim: String in POSES:
+			if Chars.anim_info(anim).is_empty():
+				broke.append("no such pose: " + anim)
+				continue
+			for t: float in [0.15, 0.6]:
+				Chars.pose(worn, anim, t * float(Chars.anim_info(anim).get("len", 1.0)))
+				Chars.pose(plain_, anim, t * float(Chars.anim_info(anim).get("len", 1.0)))
+				posed += 1
+				var held := 0   # what the pose puts in the hands, on the head or beside them
+				for thing: String in rw.ids:
+					held += int(thing != "" and thing != "none")
+				if rw.body.mesh != mesh or (rw.body.mesh as ArrayMesh).get_surface_count() != 1 or _skinned(worn) != 1 or _draws(worn) > base + held:
+					broke.append("%s %s: %d drawn (%d with empty hands, %d things held), %d in everyday dress, %d skinned" % [id, anim, _draws(worn), base, held, _draws(plain_), _skinned(worn)])
+				most_drawn = maxi(most_drawn, _own(worn))
+		worn.free()
+		plain_.free()
+	_ok("walking, running, carrying, sitting, sleeping, praying, dancing and paddling in every set: %d poses, each still the one figure of one surface (%d skinned mesh), and nothing drawn besides but what the pose puts in the hands (%s)" % [posed, most_drawn, ", ".join(broke) if not broke.is_empty() else "none broke"], broke.is_empty() and most_drawn == 1 and posed == 30 * POSES.size() * 2)
 	_ok("a set is only for its own people, and children keep their own dress", Outfits.figure("cina_f_good", "petani_f") == "" and Chars._meshes("petani_f", 0, 1, "cina_f_good") == Chars._meshes("petani_f", 0) and Chars._meshes("petani_f", 0, 0, "melayu_f_good") == Chars._meshes("petani_f", 0, 0))
 
 # ---------- in the kampung ----------
@@ -523,7 +636,7 @@ static func check(m: Node) -> void:
 			baked_w += int(p[4] == "" and Outfits.WORK.has(p[1]))
 			baked_s += int(p[4] != "")
 	_ok("his portrait is of him in the set (%s), hers of her at work (%s); the portraits of the women at work (%d) and of the sets (%d) are among those made when the game is built" % [Walk.face_key(y), Walk.face_key(x), baked_w, baked_s],
-		Walk.face_key(y) == "who:%s:%d:%d:%s:" % [y.kind, posmod(y.variant, VillageDress.count(y.kind, y.age)) % 3, y.age, ys] and keys.has(Walk.face_key(y)) and keys.has(Walk.face_key(x)) and m.thumbs._known(Walk.face_key(y)) and baked_w == 90 and baked_s == 72)
+		Walk.face_key(y) == "who:%s:%d:%d:%s:" % [y.kind, posmod(y.variant, VillageDress.count(y.kind, y.age)) % 3, y.age, ys] and keys.has(Walk.face_key(y)) and keys.has(Walk.face_key(x)) and m.thumbs._known(Walk.face_key(y)) and baked_w == 90 and baked_s == 180)
 
 	# by day and in the evening, out of sight
 	_run(g, 1.0)
