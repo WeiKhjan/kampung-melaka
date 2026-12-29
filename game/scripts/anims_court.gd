@@ -211,16 +211,16 @@ static func _sembah(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float, kne
 		p[J.FOOT_R] = Vector3(0.01 * kn, -0.004 * kn, -0.052 * kn)
 		p[J.LEG_L] = Vector3(1.3 * kn, 0.15, 0.2 * kn)
 		p[J.LEG_R] = Vector3(1.3 * kn, 0.15, 0.2 * kn)
-		p[J.HIPR] = Vector3(0.12 * d, 0, 0)
-		p[J.CHEST] = Vector3(0.24 * d * v.y, 0, 0)
-		p[J.HEAD] = Vector3(0.3 * d * v.y, 0, 0)
+		p[J.HIPR] = Vector3(0.06 * d, 0, 0)
+		p[J.CHEST] = Vector3(0.13 * d * v.y, 0, 0)
+		p[J.HEAD] = Vector3(0.17 * d * v.y, 0, 0)
 	else:
 		if r.sit < 0:
 			p[J.HIPS] += Vector3(0, -0.026 * d * v.y, -0.014 * d)
-		p[J.HIPR] = Vector3(0.14 * d * v.y, 0, 0)
-		p[J.CHEST] += Vector3(0.3 * d * v.y, 0, 0)
-		p[J.HEAD] += Vector3(0.3 * d * v.y, 0, 0)
-	Anim.reach(p, BOTH, Vector3(0.0155, 0.418, 0.168), up, HEAD, 0.95)
+		p[J.HIPR] = Vector3(0.07 * d * v.y, 0, 0)
+		p[J.CHEST] += Vector3(0.15 * d * v.y, 0, 0)
+		p[J.HEAD] += Vector3(0.17 * d * v.y, 0, 0)
+	Anim.reach(p, BOTH, Vector3(0.0155, 0.43, 0.172), up, HEAD, 0.95)
 	Anim.palm(p, BOTH, Vector3(-0.55, 0, 0) * up)
 
 ## Chinese: the hands clasped, fist in palm, before the breast, and a deep bow from the waist.
@@ -228,13 +228,13 @@ static func _gong(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var v := _base(p, r, t)
 	var d := v.x
 	var e := smoothstep(0.0, 0.45, d)
-	Anim.reach(p, R, Vector3(-0.012, 0.268 - 0.02 * d, 0.146 + 0.02 * d), e, CHEST, 0.6)
-	Anim.reach(p, L, Vector3(0.016, 0.266 - 0.02 * d, 0.156 + 0.02 * d), e, CHEST, 0.6)
+	Anim.reach(p, R, Vector3(-0.012, 0.272, 0.15 + 0.05 * d), e, CHEST, 0.6)
+	Anim.reach(p, L, Vector3(0.016, 0.27, 0.16 + 0.05 * d), e, CHEST, 0.6)
 	if r.sit < 0:
-		p[J.HIPS] += Vector3(0, 0, -0.024 * d)
-	p[J.HIPR] = Vector3(0.26 * d * v.y, 0, 0)
-	p[J.CHEST] += Vector3(0.5 * d * v.y, 0, 0)
-	p[J.HEAD] += Vector3(0.14 * d, 0, 0)
+		p[J.HIPS] += Vector3(0, 0, -0.022 * d)
+	p[J.HIPR] = Vector3(0.2 * d * v.y, 0, 0)
+	p[J.CHEST] += Vector3(0.32 * d * v.y, 0, 0)
+	p[J.HEAD] += Vector3(0.04 * d, 0, 0)
 
 ## Tamil: the palms together at the breast, and the head bowed over them.
 static func _vanakkam(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
@@ -245,9 +245,9 @@ static func _vanakkam(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -
 	Anim.palm(p, BOTH, Vector3(-0.5, 0, 0) * e)
 	if r.sit < 0:
 		p[J.HIPS] += Vector3(0, -0.006 * d, -0.012 * d)
-	p[J.HIPR] = Vector3(0.1 * d * v.y, 0, 0)
-	p[J.CHEST] += Vector3(0.26 * d * v.y, 0, 0)
-	p[J.HEAD] += Vector3(0.32 * d * v.y, 0, 0)
+	p[J.HIPR] = Vector3(0.05 * d * v.y, 0, 0)
+	p[J.CHEST] += Vector3(0.12 * d * v.y, 0, 0)
+	p[J.HEAD] += Vector3(0.2 * d * v.y, 0, 0)
 
 ## Kadazan-Dusun and Iban: the right hand laid on the breast, and a bow.
 static func _dada(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
@@ -258,9 +258,9 @@ static func _dada(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	Anim.arm(p, L, 0.04, 0.06, 0.0, 0.12)
 	if r.sit < 0:
 		p[J.HIPS] += Vector3(0, -0.006 * d, -0.016 * d)
-	p[J.HIPR] = Vector3(0.14 * d * v.y, 0, 0)
-	p[J.CHEST] += Vector3(0.34 * d * v.y, 0, 0)
-	p[J.HEAD] += Vector3(0.24 * d * v.y, 0, 0)
+	p[J.HIPR] = Vector3(0.09 * d * v.y, 0, 0)
+	p[J.CHEST] += Vector3(0.2 * d * v.y, 0, 0)
+	p[J.HEAD] += Vector3(0.13 * d * v.y, 0, 0)
 
 ## Warriors, guards and hunters: the feet together, the weapon grounded (a spear or blowpipe set upright on the
 ## earth, a keris held point down before the body), the head bowed.
@@ -268,8 +268,8 @@ static func _guard(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	var v := _base(p, r, t)
 	var d := v.x
 	var e := smoothstep(0.0, 0.4, d)
-	p[J.CHEST] += Vector3(-0.05 * e + 0.1 * d, 0, 0)
-	p[J.HEAD] += Vector3(0.42 * d * v.y, 0, 0)
+	p[J.CHEST] += Vector3(-0.05 * e + 0.08 * d, 0, 0)
+	p[J.HEAD] += Vector3(0.3 * d * v.y, 0, 0)
 	if r.own == "spear" or r.own == "staff" or r.own == "sumpit":
 		Anim.reach(p, R, Vector3(-0.118, 0.236, 0.075), e, CHEST, 0.3)
 		p[J.ITEM_R] = Vector3(0.02, 0, -0.02)

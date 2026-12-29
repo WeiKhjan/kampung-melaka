@@ -612,6 +612,13 @@ static func stage(m: Node, spec: String) -> void:
 				if u != null:
 					u.node.rotation.y = a.yaw(Vector2(0, -1) if u.pos.y > where.y else Vector2(0, 1))
 			_put(g, where + (Vector2(3.5, 0) if what == "bows" else (Vector2(2.2, 0) if what == "alms" else Vector2.ZERO)))
+			if what == "bows":   # round him on the far side, so that the camera sees their faces
+				for n in crowd.size():
+					var u: Agents.Unit = crowd[n]
+					if u != null:
+						u.pos = s.pos + Vector2(-1, -1).normalized().rotated((n - (crowd.size() - 1) * 0.5) * 0.36) * (1.1 + 0.28 * (n % 2))
+						u.node.rotation.y = a.yaw(s.pos - u.pos)
+						a._place(u)
 			w.open(s)
 			w.walk()
 			walked = true
