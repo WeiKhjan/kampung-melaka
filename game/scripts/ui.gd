@@ -710,13 +710,14 @@ func tour_caption(text: String) -> void:
 ## The size of letters at which a line takes one row of a screen so wide (0: at none that could still be read).
 func tour_fit(text: String, wide: float) -> float:
 	var f := tour_cap.get_theme_font("font")
-	for px: int in [18, 17, 16, 15, 14, 13]:
+	for px: int in range(21 if wide >= 800.0 else 18, 12, -1):   # (a little larger where the screen is a wide one, seen from further off)
 		if f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= wide - 28.0:
 			return px
 	return 0.0
 
 ## The soft dip through the dark between two pictures that lie far apart (Programme): 0 clear .. 1 dark.
 var tour_shade: ColorRect
+var tour_band: TextureRect
 func tour_dip(dark: float) -> void:
 	if tour_shade == null or not is_instance_valid(tour_shade):
 		return
@@ -912,6 +913,21 @@ func rebuild() -> void:
 	tour_cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tour_cap.visible = false
 	root.add_child(tour_cap)
+	var gr := Gradient.new()   # a soft dusk under the line of words, so that it reads on bright grass as on dark water
+	gr.set_color(0, Color(0.1, 0.05, 0.03, 0.0))
+	gr.set_color(1, Color(0.1, 0.05, 0.03, 0.5))
+	var gt := GradientTexture2D.new()
+	gt.gradient = gr
+	gt.width = 4
+	gt.height = 64
+	gt.fill_to = Vector2(0, 1)
+	tour_band = TextureRect.new()
+	tour_band.texture = gt
+	tour_band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tour_band.stretch_mode = TextureRect.STRETCH_SCALE
+	tour_band.show_behind_parent = true
+	tour_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tour_cap.add_child(tour_band)
 	hud.visible = not hidden
 	fui = FestUI.new(self)  # fest
 	rui = RunUI.new(self)
@@ -1140,6 +1156,8 @@ func _layout() -> void:
 	watch_box.position = Vector2(right - watch_box.size.x, m + ins.x)
 	tour_cap.size = Vector2(s.x, 30)
 	tour_cap.position = Vector2(0, s.y - 52.0 - ins.y)
+	tour_band.position = Vector2(0, -56.0)
+	tour_band.size = Vector2(s.x, 108.0 + ins.y)
 	if title:
 		title.size = s
 		if picking and (s.x > s.y) != _pick_wide:

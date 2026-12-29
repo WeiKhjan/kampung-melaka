@@ -117,6 +117,8 @@ func _scenes() -> void:
 		if _acts.has(act) or (act.key != "main" and act.key != "show" and act.key != Nights.KEY):
 			continue
 		_acts[act] = true
+		if touring and act.key != "main":   # an evening's small scenes: the director finds those as it finds any group (Shots)
+			continue
 		if act.key == "main" or _todo.is_empty():
 			_want(func() -> Vector3: return act.where() if f.acts.has(act) and act.where() != Vector3.ZERO else Vector3.INF, EVENT_ZOOM)
 	if _acts.size() > 40:
@@ -190,8 +192,8 @@ func _tour(dt: float) -> void:
 	if not ui.hidden:
 		stop_tour()
 		return
-	if walk.mode != "":   # somebody has been chosen all the same: that is what the player wants to see
-		give_back(false)
+	if walk.mode != "" or a.has_foe():   # somebody has been chosen all the same; or trouble has come, which wants the player:
+		give_back(false)                   # the interface is theirs again, and the camera goes where it is wanted
 		return
 	show.tick(dt)
 
@@ -229,6 +231,8 @@ func heard(ev: InputEvent) -> void:
 	if finger and not ev.is_pressed():
 		if _back and not _moved:
 			go_home()
+		elif _back:
+			_tap_ms = -99999   # (it became a drag: the next tap is a tap)
 		_back = false
 		return
 	if not (press or moves):

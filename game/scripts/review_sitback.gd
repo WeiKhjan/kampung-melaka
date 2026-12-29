@@ -10,7 +10,9 @@ extends RefCounted
 ##   night and rain give pictures of their own; and the kampung's dice are not touched by any of it.
 ## The lines that begin "SITBACK shot" are the programme: twice the same for the same luck (tools/check.sh --twice).
 ## --sitback=strip with --shot=<file> and a window: one frame of every picture of a programme, side by side
-## (--secs=600 how long, --t=0.1 the hour it begins, --rain=1, --every=5 how far into each picture).
+## (--secs=600 how long, --t=0.1 the hour it begins, --rain=1, --shower=400 a shower after so many seconds, --low=1 Saver
+## mode, --every=5 how far into each picture, --frames=<folder> each frame whole as well).
+## --sitback=bench with a window: what a frame costs while playing and while sitting back.
 
 var m: Node
 var g: Game
@@ -195,7 +197,7 @@ func _all() -> void:
 				if w.unicode_at(c) > 32 and not ui.font.has_char(w.unicode_at(c)):
 					bad.append("no '%s' in the font, for: %s" % [w[c], w])
 	m.get_window().size = Vector2i(1280, 720)
-	await _wait(8.0)   # (the town goes to its work)
+	await _wait(3.0)   # (the town goes to its work)
 	# ---- the way in: found by pressing what the main screen offers ----
 	var ist := g.find("istana")
 	var home := ist.center() + Vector3(3.0, 0, 2.0)
@@ -228,12 +230,13 @@ func _all() -> void:
 		bad.append("the programme does not begin")
 	# ---- ten minutes of it: half on a wide screen, half on a phone held upright; towards the end a shower comes ----
 	var secs := float(m.arg("secs", "600"))
-	var l: Array = await _run(secs * 0.5)
+	await _run(secs * 0.5)
 	m.get_window().size = Vector2i(390, 844)
-	l.append_array(await _run(secs * 0.3))
+	await _run(secs * 0.3)
 	print("SITBACK after %.0f s: day %d, hour %.2f, the sky's night %.2f" % [secs * 0.8, g.day, g.sky.t, g.sky.night])
 	g.sky.next_rain = 0.5
-	l.append_array(await _run(secs * 0.2))
+	await _run(secs * 0.2)
+	var l: Array = show.log.duplicate()   # (from the first picture on)
 	_print(l)
 	_rules(l, "ten minutes")
 	var kinds := {}
@@ -261,6 +264,48 @@ func _all() -> void:
 	print("SITBACK stay here: held %s for %.0f s past its time, and on again %s" % [kept, 4.0, show.log.size() > n0 and not show.held])
 	if not kept or show.held or show.log.size() == n0:
 		bad.append("'stay here' does not hold the picture, or does not let it go")
+	# ---- an event still takes the picture (the same sitting) ----
+	var told := []
+	var hear := func(what: String, _line: String, _at: Vector3) -> void: told.append(what)
+	mo.special.connect(hear)
+	var far := Vector3(clampf(ist.center().x + 14.0, 4.0, Terrain.N - 4.0), 0, clampf(ist.center().z + 12.0, 4.0, Terrain.N - 4.0))
+	if rig.target.distance_to(far) < 10.0:
+		far = Vector3(clampf(ist.center().x - 14.0, 4.0, Terrain.N - 4.0), 0, clampf(ist.center().z - 12.0, 4.0, Terrain.N - 4.0))
+	show._event_at = -999.0   # (as if nothing special had been on for a while)
+	var act := Festival.Act.new()
+	act.key = "main"
+	act.mid = far
+	g.fest.acts.append(act)
+	var took := false   # (something else special may come as well, at this hour: it is asked while this one is up)
+	var near := 99.0
+	for k in 24:
+		await _wait(0.25)
+		var e: Dictionary = show.log[-1]
+		if e["kind"] == "event" and (e["at"] as Vector3).distance_to(far) < 0.1 and show.log.size() > 1 and (show.log[-2] as Dictionary)["cut"]:
+			took = true
+			near = minf(near, rig.target.distance_to(far))
+	print("SITBACK an event: it takes the picture %s, the camera comes to %.1f tiles from it, told of %s" % [took, near, str(told)])
+	if not took or near > 2.5 or not told.has("event"):
+		bad.append("an event does not take the picture while sitting back")
+	g.fest.acts.erase(act)
+	mo.special.disconnect(hear)
+	var n1 := show.log.size()
+	await _wait(Programme.LEAST)
+	print("SITBACK the event over: the programme goes on %s" % (show.log.size() > n1))
+	if show.log.size() == n1:
+		bad.append("the programme does not go on when the event is over")
+	# ---- the kampung's dice are not touched by choosing ----
+	seed(4711)
+	var want := randi()
+	seed(4711)
+	var c := show.shots.find()
+	var pick := show._choose(c)
+	for s: Shots.Shot in c:
+		s.words.call()
+	var got := randi()
+	print("SITBACK choosing among %d things to see ('%s' it would be) leaves the dice alone: %s" % [c.size(), pick.key if pick != null else "", want == got])
+	if want != got or c.size() < 8:
+		bad.append("choosing a picture throws the kampung's dice, or finds hardly anything (%d)" % c.size())
 	# ---- a touch gives everything back ----
 	var size := rig.vp_size()
 	var speed_was := ui.speed
@@ -277,13 +322,13 @@ func _all() -> void:
 	await _wait(0.3)
 	size = rig.vp_size()
 	ui._press(ui.sit_btn)
-	await _wait(6.0)
+	await _wait(4.0)
 	var far_off := 0.0
-	for k in 20:   # (until the programme is somewhere else than the player was)
+	for k in 30:   # (until the programme is somewhere else than the player was)
 		far_off = rig.target.distance_to(home)
 		if far_off > 4.0 and show._phase == "":
 			break
-		await _wait(3.0)
+		await _wait(1.0)
 	var before := rig.target
 	var at := size * 0.5
 	_mouse(at, true)
@@ -301,13 +346,13 @@ func _all() -> void:
 	# ---- by itself after the wait: not with a panel open, not in walk mode, not when switched off, not in a short run ----
 	# (the clock of it is watched for a while, and then put forward to just short of the wait: the check must not take all day)
 	mo.idle = 0.0
-	await _wait(5.0)
+	await _wait(3.0)
 	var counted := mo.idle
 	ui.open_town()
-	mo.idle = Moments.SIT_AFTER - 3.0
-	await _wait(8.0)
-	print("SITBACK the wait: %.1f s counted in 5 s; %.0f s without a touch, a panel open: touring %s" % [counted, mo.idle, mo.touring])
-	if mo.touring or ui.sitting_down() or mo.idle < Moments.SIT_AFTER or absf(counted - 5.0) > 0.3:
+	mo.idle = Moments.SIT_AFTER - 2.0
+	await _wait(5.0)
+	print("SITBACK the wait: %.1f s counted in 3 s; %.0f s without a touch, a panel open: touring %s" % [counted, mo.idle, mo.touring])
+	if mo.touring or ui.sitting_down() or mo.idle < Moments.SIT_AFTER or absf(counted - 3.0) > 0.3:
 		bad.append("sitting back begins with a panel open, or the wait is not counted")
 	var may := []   # (asked within one frame, so that it does not begin meanwhile)
 	ui.sheet.visible = false
@@ -338,51 +383,20 @@ func _all() -> void:
 	print("SITBACK the panel shut: the interface fades %s, then touring %s, by itself %s" % [fading, mo.touring, mo.by_itself])
 	if not fading or not mo.touring or not mo.by_itself or not ui.hidden:
 		bad.append("sitting back does not begin by itself after the wait")
-	await _wait(6.0)
+	await _wait(2.0)
 	await Review._tap(m, size * 0.5)
 	await _wait(0.4)
 	print("SITBACK and a tap: touring %s, interface back %s, told how %s" % [mo.touring, not ui.hidden, Prefs.told_sit])
 	if mo.touring or ui.hidden or not Prefs.told_sit or not is_equal_approx(ui.hud.modulate.a, 1.0):
 		bad.append("a tap does not give the screen back after it began by itself")
-	# ---- an event still takes the picture ----
+	# ---- the third of the few buttons leads back to playing ----
 	ui._press(ui.sit_btn)
-	await _wait(6.0)
-	var told := []
-	var hear := func(what: String, _line: String, _at: Vector3) -> void: told.append(what)
-	mo.special.connect(hear)
-	var far := Vector3(clampf(ist.center().x + 14.0, 4.0, Terrain.N - 4.0), 0, clampf(ist.center().z + 12.0, 4.0, Terrain.N - 4.0))
-	if rig.target.distance_to(far) < 6.0:
-		far = Vector3(clampf(ist.center().x - 14.0, 4.0, Terrain.N - 4.0), 0, clampf(ist.center().z - 12.0, 4.0, Terrain.N - 4.0))
-	var act := Festival.Act.new()
-	act.key = "main"
-	act.mid = far
-	g.fest.acts.append(act)
-	await _wait(5.0)
-	var last: Dictionary = show.log[-1]
-	print("SITBACK an event: the picture is of kind '%s', %.1f tiles from it, the one before cut %s, told of %s" % [last["kind"], rig.target.distance_to(far), (show.log[-2] as Dictionary)["cut"], str(told)])
-	if last["kind"] != "event" or rig.target.distance_to(far) > 2.5 or not (show.log[-2] as Dictionary)["cut"] or not told.has("event"):
-		bad.append("an event does not take the picture while sitting back")
-	g.fest.acts.erase(act)
-	mo.special.disconnect(hear)
-	var n1 := show.log.size()
-	await _wait(Programme.LEAST + 4.0)
-	if show.log.size() == n1 or (show.log[-1] as Dictionary)["kind"] == "event":
-		bad.append("the programme does not go on when the event is over")
-	# ---- the kampung's dice are not touched by choosing ----
-	seed(4711)
-	var want := randi()
-	seed(4711)
-	var c := show.shots.find()
-	var pick := show._choose(c)
-	for s: Shots.Shot in c:
-		s.words.call()
-	var got := randi()
-	print("SITBACK choosing among %d things to see ('%s' it would be) leaves the dice alone: %s" % [c.size(), pick.key if pick != null else "", want == got])
-	if want != got or c.size() < 8:
-		bad.append("choosing a picture throws the kampung's dice, or finds hardly anything (%d)" % c.size())
-	ui._press(ui.eye_btn)   # the third of the few buttons: back to playing
+	await _wait(1.0)
+	var sat := mo.touring
+	ui._press(ui.eye_btn)
 	await _wait(0.3)
-	if mo.touring or ui.hidden:
+	print("SITBACK back to playing by its button: sat back %s, and back %s" % [sat, not mo.touring and not ui.hidden])
+	if not sat or mo.touring or ui.hidden:
 		bad.append("the button for it does not lead back to playing")
 	for b: String in bad:
 		print("bad: ", b)
@@ -410,7 +424,56 @@ func _move(at: Vector2, by: Vector2) -> void:
 static func strip(main: Node, path: String) -> void:
 	var r := ReviewSitback.new()
 	r._begin(main)
-	await r._strip(path)
+	if main.arg("sitback") == "bench":
+		await r._bench()
+	else:
+		await r._strip(path)
+
+## --sitback=bench with a window: what a frame costs in the big town while playing, and while sitting back (--secs=60 each).
+func _bench() -> void:
+	_calm()
+	g.sky.t = float(m.arg("t", "0.2"))
+	g.sky.next_rain = 99999.0
+	if m.arg("low") != "":
+		Prefs.low = true
+	var ist := g.find("istana")
+	rig.focus(ist.center() + Vector3(3.0, 0, 2.0), 9.5)
+	rig.target = ist.center() + Vector3(3.0, 0, 2.0)
+	RenderingServer.render_loop_enabled = true
+	await _wait(float(m.arg("settle", "10")))
+	var secs := float(m.arg("secs", "60"))
+	var playing: Array = await _cost(secs)
+	ui.set_hidden(true)
+	mo.start_tour()
+	var sitting: Array = await _cost(secs)
+	var kinds := {}
+	for e: Dictionary in show.log:
+		kinds[e["kind"]] = int(kinds.get(e["kind"], 0)) + 1
+	var t0 := Time.get_ticks_usec()
+	for k in 10:
+		show._choose(show.shots.find())
+	var find := (Time.get_ticks_usec() - t0) / 10000.0
+	t0 = Time.get_ticks_usec()
+	for k in 200:
+		show._keep(0.0)
+	var keep := (Time.get_ticks_usec() - t0) / 200000.0
+	print("SITBACK cost%s, %d folk: playing (the palace, from 9.5) a frame %.1f ms, scripts %.2f ms, %d draw calls; sitting back (%s) a frame %.1f ms, scripts %.2f ms, %d draw calls" % [
+		" in Saver mode" if Prefs.low else "", a.folk.size(), playing[0], playing[1], playing[2], str(kinds), sitting[0], sitting[1], sitting[2]])
+	print("SITBACK cost of the director itself: choosing the next picture %.2f ms (once a picture), keeping the one that is up %.3f ms a frame" % [find, keep])
+
+func _cost(secs: float) -> Array:
+	var n := 0
+	var cpu := 0.0
+	var draws := 0.0
+	var t := 0.0
+	var t0 := Time.get_ticks_usec()
+	while t < secs:
+		await m.get_tree().process_frame
+		t += minf(m.get_process_delta_time() / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016
+		n += 1
+		cpu += Performance.get_monitor(Performance.TIME_PROCESS)
+		draws += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	return [(Time.get_ticks_usec() - t0) / 1000.0 / n, cpu / n * 1000.0, int(draws / n)]
 
 func _strip(path: String) -> void:
 	RenderingServer.render_loop_enabled = false
@@ -456,9 +519,9 @@ func _strip(path: String) -> void:
 		print("SITBACK strip: nothing was shown")
 		return
 	var size := frames[0].get_size()
-	var w := 320 if size.x > size.y else 195
+	var w := 480 if size.x > size.y else 260
 	var h := int(round(w * float(size.y) / float(size.x)))
-	var cols := mini(frames.size(), 5 if size.x > size.y else 8)
+	var cols := mini(frames.size(), 4 if size.x > size.y else 7)
 	@warning_ignore("integer_division")
 	var rows := (frames.size() + cols - 1) / cols
 	var out := Image.create_empty(cols * (w + 4) + 4, rows * (h + 4) + 4, false, Image.FORMAT_RGB8)

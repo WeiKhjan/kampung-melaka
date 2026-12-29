@@ -51,7 +51,7 @@ names() {
 # How one is started and how it ends: sets ENGINE (before --path), ARGS (after --), WELL (the line it must end with) and
 # WRONG (what must not be in its log).
 how() {
-	ENGINE=() ARGS=(--fresh) WELL="" LIMIT=900 WRONG='SCRIPT ERROR|SHADER ERROR|Parse Error|^bad:'
+	ENGINE=() ARGS=(--fresh) WELL="" LIMIT=900 WRONG='SCRIPT ERROR|SHADER ERROR|Parse Error|^bad:' STEP=$PACE
 	local up; up=$(echo "$1" | tr '[:lower:]' '[:upper:]')
 	case $1 in
 		font) ENGINE=(--script ../tools/test_font.gd); WELL='Font checks finished with 0 failures$' ;;
@@ -71,6 +71,8 @@ how() {
 		land) ARGS+=(--check=land); WELL="^LAND all well" ;;   # in a new kampung, not in the big town
 		wayang) ARGS+=(--demo=city --placed=wayang --check=wayang); WELL="^WAYANG all well" ;;   # the big town has no shadow-play stage: one is placed
 		shore) ARGS+=(--demo=city --placed=wakaf,ikan_bakar --check=shore); WELL="^SHORE all well" ;;   # the two places on the shore as well
+		sitback) ARGS+=(--demo=city --check=sitback); WELL="^SITBACK all well"   # ten minutes of watching and more: at 20 pictures to the second, a third of the work
+			[ "$PACE" = real ] || [ "$PACE" -le 20 ] || STEP=20 ;;
 		*) ARGS+=(--demo=city --check="$1"); WELL="^$up all well" ;;
 	esac
 	case "${ARGS[*]}" in *--check=*) ARGS+=(--shot="$LOGS/$1.png" --wait=2) ;; esac
@@ -87,7 +89,7 @@ play() {   # name, log
 		curl -fs --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$SAVES_PORT/test/log" > /dev/null
 	fi
 	if [ "$PACE" != real ]; then
-		ENGINE=(--fixed-fps "$PACE" ${ENGINE[@]+"${ENGINE[@]}"}); ARGS+=(--steady="$PACE")
+		ENGINE=(--fixed-fps "$STEP" ${ENGINE[@]+"${ENGINE[@]}"}); ARGS+=(--steady="$STEP")
 	fi
 	XDG_DATA_HOME="$home" timeout "$LIMIT" "$GODOT" --headless --path game --audio-driver Dummy ${ENGINE[@]+"${ENGINE[@]}"} -- \
 		${ARGS[@]+"${ARGS[@]}"} --seed="$SEED" > "$2" 2>&1

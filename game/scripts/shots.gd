@@ -109,6 +109,18 @@ static func is_doing(name_: String, key: String) -> String:
 		return name_ + said
 	return L.t("tv_is", [name_, said])
 
+## "Day 13, dusk".
+func day_line() -> String:
+	return L.t("tv_day", [L.t("day", [g.day]), _small(L.t(part()))])
+
+## Are most of these doing nothing one would name (walking by, looking about)?
+func dull_line(who: Array) -> bool:
+	var n := 0
+	for u: Agents.Unit in who:
+		if DULL.has(Life.doing(u)):
+			n += 1
+	return n * 2 > who.size()
+
 func _at(b: Game.Bld) -> String:
 	return L.t("tv_at", [L.t(part()), L.t("b_" + b.id)])
 
@@ -167,7 +179,7 @@ func _wide(out: Array[Shot], night: bool, rain: bool) -> void:
 	var mid := (lo + hi) * 0.5
 	var span := maxf(hi.x - lo.x, hi.y - lo.y)
 	var s := _new("wide", FAR, Vector3(mid.x, 0, mid.y), clampf(span * 0.8 + 4.0, 13.0, 21.0), "wide kampung", 3.2 + (2.0 if low else 0.0), "the kampung")
-	s.words = func() -> String: return L.t("tv_day", [L.t("day", [g.day]), _small(L.t(part()))])
+	s.words = day_line
 	s.tag = "night" if night else ""
 	out.append(s)
 	for id: String in ["pelabuhan", "jeti", "pangkalan"]:
@@ -315,25 +327,17 @@ func _groups(out: Array[Shot], folk: Array, rain: bool) -> void:
 		var who: Array = knots[k]
 		if who.size() < 3:
 			continue
-		var c := Vector2.ZERO
-		for u: Agents.Unit in who:
-			c += u.pos
-		c /= float(who.size())
-		var wide := 0.0
 		var act: Festival.Act = null
 		var rite := false
 		var tune := false
 		var does := {}
 		for u: Agents.Unit in who:
-			wide = maxf(wide, u.pos.distance_to(c))
 			if u.director is Festival.Act:
 				act = u.director
 			rite = rite or u.rite != ""
 			tune = tune or u.song or u.clocked
 			var d := Life.doing(u)
 			does[d] = int(does.get(d, 0)) + 1
-		if wide > SPREAD:
-			continue
 		var doing := ""
 		var most := 0
 		for d: String in does:
@@ -341,6 +345,27 @@ func _groups(out: Array[Shot], folk: Array, rain: bool) -> void:
 			if n > most or (n == most and d < doing):
 				most = n
 				doing = d
+		# In a busy square a knot runs on from one stranger to the next: the group is those who do the one thing together.
+		if act != null or not DULL.has(doing):
+			var same: Array = []
+			for u: Agents.Unit in who:
+				if Life.doing(u) == doing or (act != null and u.director == act):
+					same.append(u)
+			if same.size() >= 3:
+				who = same
+			elif who.size() > 5:
+				continue
+		elif who.size() > 6:
+			continue
+		var c := Vector2.ZERO
+		for u: Agents.Unit in who:
+			c += u.pos
+		c /= float(who.size())
+		var wide := 0.0
+		for u: Agents.Unit in who:
+			wide = maxf(wide, u.pos.distance_to(c))
+		if wide > SPREAD:
+			continue
 		var sc := 4.5 + 0.4 * minf(who.size(), 8.0)
 		var why := "three or more together"
 		if act != null:
@@ -353,7 +378,7 @@ func _groups(out: Array[Shot], folk: Array, rain: bool) -> void:
 			sc += 2.0
 			why = "doing one thing together"
 		elif DULL.has(doing):
-			sc -= 2.0
+			sc -= 3.5   # (standing about: only where there is nothing else)
 		if rain and doing == "do_shelter":
 			sc += 3.0
 			why = "sheltering from the rain"
@@ -467,11 +492,11 @@ func _journeys(out: Array[Shot], folk: Array) -> void:
 			continue
 		var s: Shot = null
 		if u.afloat and not u.aboard:   # in a sampan between two landings
-			s = _new("journey", MIDDLE, flat(u), JOURNEY_ZOOM, "u%d" % u.serial, 5.2, "a sampan on the water")
+			s = _new("journey", MIDDLE, flat(u), JOURNEY_ZOOM, "u%d" % u.serial, 6.2, "a sampan on the water")
 			s.words = func() -> String: return L.t("tv_cross", [a.name_of(u)])
 			s.rare = "boat"
 		elif u.pack != "" and u.vel > 0.25 and u.cargo != "":
-			s = _new("journey", MIDDLE, flat(u), JOURNEY_ZOOM, "u%d" % u.serial, 3.8 + (0.6 if u.bear != "carry" else 0.0), "a porter with a load")
+			s = _new("journey", MIDDLE, flat(u), JOURNEY_ZOOM, "u%d" % u.serial, 4.8 + (0.6 if u.bear != "carry" else 0.0), "a porter with a load")
 			var load_: String = u.cargo
 			s.words = func() -> String:
 				return L.t("tv_carry", [a.name_of(u), _small(L.t(load_))]) if L.T.has(load_) and u.pack != "" else is_doing(a.name_of(u), Life.doing(u))
@@ -484,7 +509,7 @@ func _journeys(out: Array[Shot], folk: Array) -> void:
 		var k := b.node.get_meta("kerbau") as Kerbau
 		if k == null or not is_instance_valid(k) or not k.is_visible_in_tree() or not (k.doing in ["walk", "plough"]):
 			continue
-		var s := _new("journey", MIDDLE, k.global_position, JOURNEY_ZOOM, "k%d" % b.uid, 4.4 + (1.6 if k.doing == "plough" else 0.0), "the buffalo")
+		var s := _new("journey", MIDDLE, k.global_position, JOURNEY_ZOOM, "k%d" % b.uid, 5.0 + (1.4 if k.doing == "plough" else 0.0), "the buffalo")
 		s.thing = k
 		s.b = b
 		s.words = func() -> String: return L.t("tv_plough") if is_instance_valid(k) and k.doing == "plough" else L.t("tv_buffalo", [L.t("b_" + b.id)])

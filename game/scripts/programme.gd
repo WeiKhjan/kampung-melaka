@@ -27,6 +27,8 @@ const CALM := 1.1            # the pace of the camera on its way to a new pictur
 const SETTLE := 4.0          # ...for so many seconds; after that it keeps up with whoever walks
 const PUSH := 0.05           # how much nearer or further a picture grows while it is up
 const DRIFT := 0.13          # tiles a second the view from afar drifts along
+const NEARBY := 2.0          # how much more a picture counts that can be glided to
+const EVENT_REST := 45.0     # seconds after an event has taken the picture in which the next one waits its turn
 
 var m: Node
 var g: Game
@@ -58,6 +60,8 @@ var _drift := Vector3.ZERO
 var _push := 1.0
 var _again := 0.0
 var _where := Callable()     # an event: where it is
+var _event_at := -999.0      # when an event last took the picture
+var _later: Array = []       # [where, zoom]: an event that came soon after another: its turn is after the next picture
 
 func _init(main: Node, cam: EventCam) -> void:
 	m = main
@@ -81,6 +85,7 @@ func begin() -> void:
 	_phase = ""
 	_dim = 0.0
 	_next = null
+	_later = []
 	ui.tour_dip(0.0)
 
 func end() -> void:
@@ -239,6 +244,8 @@ func _choose(c: Array[Shots.Shot]) -> Shots.Shot:
 		var seen := _lately(s)
 		if seen >= 0.0:
 			v -= 100.0 + seen   # ...and not where it has just been, while there is anything else
+		elif now != null and _near(s):
+			v += NEARBY   # a glide is the calmer change: what is near counts for a little more
 		if now == null:   # the first: near where the player was looking, so that it begins with a glide
 			v -= rig.target.distance_to(s.at) * (0.5 if s.kind != "wide" else 0.0)
 		if v > top:
@@ -247,16 +254,24 @@ func _choose(c: Array[Shots.Shot]) -> Shots.Shot:
 	return best
 
 func _change() -> void:
+	if not _later.is_empty() and (now == null or now.kind != "event"):   # the event that waited: now, if it is still on
+		var w := _later
+		_later = []
+		if (w[0] as Callable).call() != Vector3.INF:
+			_take(w[0], float(w[1]))
+			return
 	var best := _choose(shots.find())
 	if best == null:
 		stay = t + 4.0
 		return
 	_go_to(best)
 
+## Near enough, and from much the same height, to glide there?
+func _near(s: Shots.Shot) -> bool:
+	return rig.target.distance_to(s.at) <= (GLIDE_LOW if Prefs.low else GLIDE) and maxf(rig.zoom / s.zoom, s.zoom / rig.zoom) < 2.8
+
 func _go_to(s: Shots.Shot) -> void:
-	var far := rig.target.distance_to(s.at)
-	var ratio := maxf(rig.zoom / s.zoom, s.zoom / rig.zoom)
-	if far <= (GLIDE_LOW if Prefs.low else GLIDE) and ratio < 2.8:
+	if _near(s):
 		_start(s, "glide" if now != null else "first")
 	else:
 		_next = s
@@ -331,14 +346,19 @@ func _start(s: Shots.Shot, how: String) -> void:
 
 # ---------- an event ----------
 
-## Something special has begun (Moments): the picture goes there at once.
+## Something special has begun (Moments): the picture goes there at once. Where one scene follows hard on another, as
+## in the evening, the next waits for one other picture, so that it is not one cut after another; trouble never waits.
 func event(where: Callable, zoom: float) -> void:
-	if not on:
+	if not on or where.call() == Vector3.INF:
 		return
+	if zoom <= Moments.EVENT_ZOOM and clock - _event_at < EVENT_REST:
+		_later = [where, zoom]
+		return
+	_take(where, zoom)
+
+func _take(where: Callable, zoom: float) -> void:
 	var p: Vector3 = where.call()
-	if p == Vector3.INF:
-		return
-	if now != null and not log.is_empty():
+	if now != null and not log.is_empty() and (t < stay or held):
 		(log[-1] as Dictionary)["cut"] = true
 	var s := Shots.Shot.new()
 	s.kind = "event"
@@ -350,18 +370,20 @@ func event(where: Callable, zoom: float) -> void:
 	s.rare = "event"
 	s.words = _event_line
 	_where = where
+	_event_at = clock
 	held = false
 	_go_to(s)
 
-## The words for an event: whoever the camera has found there, or the place.
+## The words for an event: what those whom the camera has found there are doing, or the place and the hour.
 func _event_line() -> String:
 	var who: Array = []
 	for u in eye.who:
 		if Shots.seen(u):
 			who.append(u)
-	if who.size() == 1:
-		return Shots.is_doing(g.agents.name_of(who[0]), Life.doing(who[0]))
-	if who.size() > 1:
-		return shots._group_line(who, "do_watch")
+	var said := shots._group_line(who, "do_watch") if not who.is_empty() else ""
+	if said != "" and not shots.dull_line(who):
+		return said
 	var b: Game.Bld = g.occ.get(Vector2i(int(_p.x), int(_p.z)))
-	return shots._at(b) if b != null and L.T.has("b_" + b.id) else ""
+	if b != null and L.T.has("b_" + b.id) and not Shots.NOT_A_PLACE.has(b.id):
+		return shots._at(b)
+	return said if said != "" else shots.day_line()
