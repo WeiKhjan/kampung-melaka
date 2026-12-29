@@ -546,6 +546,8 @@ var _duck := 0.0                  # the same, followed slowly: the music steps b
 var _sit := 0.0                   # 0..1: how far the watcher has sat back, followed slowly
 var _runs: Array = []             # short runs of one sound still to come: [name, left / right, gain, seconds to the next, how many more, seconds between]
 var _start_peak := 0.0            # the loudest level a bed or a track has begun at (checks: nothing may begin with a step)
+var tracing := false              # checks: every one-shot that sounds is written down in `heard`
+var heard: Array = []             # [name, file, left / right, level, pitch, milliseconds]
 var _is_web := OS.has_feature("web")
 var _sampled := 0.0               # seconds of music and beds decoded so far (web)
 var _kept := {}                   # tracks of the day that have their place in the budget already
@@ -761,6 +763,8 @@ func _emit(n: String, pan: float, gain: float) -> void:
 		if slot < 0:
 			slot = oldest      # interface sounds are never dropped: the one nearest its end gives way
 		_last[n] = now
+		if tracing:
+			heard.append([n, file, 0.0, snappedf(lin, 0.0001), snappedf(pitch, 0.0001), now])
 		var p := _ui[slot]
 		p.stream = s
 		p.pitch_scale = pitch
@@ -781,6 +785,8 @@ func _emit(n: String, pan: float, gain: float) -> void:
 			return             # all busy with louder things
 		slot = weakest
 	_last[n] = now
+	if tracing:
+		heard.append([n, file, snappedf(pan, 0.001), snappedf(lin, 0.0001), snappedf(pitch, 0.0001), now])
 	var w := _world[slot]
 	var vp := get_viewport()
 	var vs := vp.get_visible_rect().size
@@ -1071,7 +1077,7 @@ func _scan() -> void:
 		dawn = smoothstep(0.93, 1.0, t) if t > 0.5 else 1.0 - smoothstep(0.1, 0.22, t)
 	var dayw := clampf(1.0 - night * 1.5, 0.0, 1.0)
 	var nightw := smoothstep(0.35, 0.8, night)
-	var heat := smoothstep(0.26, 0.31, t) * (1.0 - smoothstep(0.4, 0.46, t)) * dayw * dry   # the hot hours after noon
+	var heat := smoothstep(0.26, 0.31, t) * (1.0 - smoothstep(0.4, 0.46, t)) * dayw * (1.0 - smoothstep(0.05, 0.3, rain))   # the hot hours after noon (in rain no cicada sings)
 	var dusk := smoothstep(0.42, 0.48, t) * (1.0 - smoothstep(0.54, 0.62, t)) * dry         # the sun going down
 	_scan_buildings()                    # first: the houses round the camera are part of the place
 	_lead = 0.0
