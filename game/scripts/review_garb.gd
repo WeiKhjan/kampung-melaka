@@ -291,6 +291,157 @@ static func _figures() -> void:
 	_ok("walking, running, carrying, sitting, sleeping, praying, dancing and paddling in every set: %d poses, each still the one figure of one surface (%d skinned mesh), and nothing drawn besides but what the pose puts in the hands (%s)" % [posed, most_drawn, ", ".join(broke) if not broke.is_empty() else "none broke"], broke.is_empty() and most_drawn == 1 and posed == 30 * POSES.size() * 2)
 	_ok("a set is only for its own people, and children keep their own dress", Outfits.figure("cina_f_good", "petani_f") == "" and Chars._meshes("petani_f", 0, 1, "cina_f_good") == Chars._meshes("petani_f", 0) and Chars._meshes("petani_f", 0, 0, "melayu_f_good") == Chars._meshes("petani_f", 0, 0))
 
+# ---------- the walking sticks of the old ----------
+
+const STICK_KEEP := ["idle", "walk", "stroll", "run", "talk", "listen", "laugh", "sit_bench", "sit_floor", "cs_nod", "cheer"]   # the poses that keep it in the hand
+
+## The stick in a figure's hand: [where its tip is, where the hand is meant to hold it] in the figure's own space, or [].
+static func _stick_at(n: Node3D) -> Array:
+	var r: Anim.Rig = n.get_meta(&"rig")
+	for k in 2:
+		if r.stick != "" and r.ids[k] == r.stick and r.nodes[k] != null:
+			var xf := r.nodes[k].transform
+			return [xf * Vector3(0, -AnimsCore.STICK, 0), xf.origin, r.grip[1 - k]]
+	return []
+
+static func _sticks() -> void:
+	print("the walking sticks of the old")
+	# who has one: about three in four of the old, women and men of every community, always the same people
+	var share := {}
+	var kinds_ := {}
+	var low := 1.0
+	var high := 0.0
+	var all := 0
+	var with := 0
+	var wrong: PackedStringArray = []
+	for c: String in D.COMM:
+		for fem: bool in [false, true]:
+			var kind: String = D.COMM_INFO[c]["f" if fem else "m"]
+			var got := 0
+			for k in 80:   # (eighty people of each, no two with the same number)
+				var pid := 1 + k + 80 * share.size()
+				var n := Chars.make(kind, pid % 3, 2)
+				Chars.set_person(n, pid)
+				var r: Anim.Rig = n.get_meta(&"rig")
+				var st := r.stick
+				got += int(st != "")
+				if st != "":
+					kinds_[st] = int(kinds_.get(st, 0)) + 1
+					Chars.pose(n, "idle", 0.3)
+					if r.ids[0] != st or not Chars.STICKS.has(st) or Anim.item(st) == null:
+						wrong.append("%s %d: %s not in the hand" % [kind, pid, st])
+				# whatever they have on, it is the same person: work dress and every set of theirs
+				for garb: String in Outfits.of(c, fem):
+					Chars.redress(n, kind, pid % 3, garb)
+					if (r.stick != "") != (st != "") or (r.stick != "" and Outfits.grade(garb) == 2 and r.stick != "cane_fine"):
+						wrong.append("%s %d in %s: %s, was %s" % [kind, pid, garb, r.stick, st])
+				n.free()
+			share["%s %s" % [c, "f" if fem else "m"]] = got
+			low = minf(low, got / 80.0)
+			high = maxf(high, got / 80.0)
+			all += 80
+			with += got
+	_ok("about three in four of the old walk with a stick, women and men of all five communities, the same people in everyday dress and in every set, the carved one with a fine set: %d of %d (%.2f; by community and sex %.2f to %.2f: %s); the sticks: %s (%s)" % [
+		with, all, with / float(all), low, high, share, kinds_, ", ".join(wrong) if not wrong.is_empty() else "none wrong"],
+		wrong.is_empty() and absf(with / float(all) - Chars.STICK_SHARE) < 0.06 and low > 0.6 and high < 0.9 and kinds_.size() == 3)
+	# the walk: planted with every second step, the tip standing where it was set, the hand on the handle
+	wrong.clear()
+	var worst_slide := 0.0
+	var worst_who := ""
+	var worst_float := 0.0
+	var worst_hand := 0.0
+	var plants := 0
+	var walked := 0
+	for e: Array in [["petani", 0.55], ["petani_f", 0.55], ["cina", 0.8], ["india_f", 1.1], ["kadazan", 0.4], ["iban_f", 0.7]]:
+		var n := Chars.make(str(e[0]), 0, 2)
+		var pid := 1
+		while (n.get_meta(&"rig") as Anim.Rig).stick == "" and pid < 40:
+			pid += 1
+			Chars.set_person(n, pid)
+		var r: Anim.Rig = n.get_meta(&"rig")
+		var v := float(e[1]) * n.scale.y
+		var t := 0.0
+		var was := Vector3.INF
+		var stood := false
+		var mine := 0
+		for k in 240:
+			t += 1.0 / 30.0
+			n.position.z += v / 30.0
+			Chars.pose(n, "walk", t)
+			var st := _stick_at(n)
+			if st.is_empty():
+				wrong.append("%s: no stick in the walk" % e[0])
+				break
+			if k < 60:   # (getting into step)
+				continue
+			walked += 1
+			var tip: Vector3 = n.transform * (st[0] as Vector3)
+			worst_hand = maxf(worst_hand, (st[1] as Vector3).distance_to(st[2]))
+			var down := r.tip_on >= 0 and r.tip.y <= 0.0
+			if down:
+				worst_float = maxf(worst_float, absf(tip.y))
+				if stood:
+					var slid := Vector2(tip.x - was.x, tip.z - was.z).length()
+					if slid > worst_slide:
+						worst_slide = slid
+						worst_who = "%s at %.2f" % [e[0], e[1]]
+				else:
+					mine += 1
+			stood = down
+			was = tip
+		plants += mine
+		if mine < 3:
+			wrong.append("%s: planted %d times in six seconds" % [e[0], mine])
+		# standing: planted before them; listening, both hands on it
+		Chars.pose(n, "listen", 9.0)
+		Chars.pose(n, "listen", 9.5)
+		var st2 := _stick_at(n)
+		if st2.is_empty() or absf((st2[0] as Vector3).y) > 0.004 or (st2[1] as Vector3).distance_to(st2[2]) > 0.02 or r.grip[0].distance_to(r.grip[1]) > 0.05:
+			wrong.append("%s listening: %s, hands %.3f apart" % [e[0], st2, r.grip[0].distance_to(r.grip[1])])
+		n.free()
+	_ok("walking, it is set down with every second step and stands where it was set while the walker passes, the hand on its handle: %d steps with it in %d frames, the tip at most %.4f off the ground and %.4f moved from one picture to the next while it stands (%s), the hand at most %.3f from the handle; listening, both hands rest on it (%s)" % [
+		plants, walked, worst_float, worst_slide, worst_who, worst_hand, ", ".join(wrong) if not wrong.is_empty() else "none wrong"],
+		wrong.is_empty() and plants >= 18 and worst_float < 0.004 and worst_slide < 0.006 and worst_hand < 0.02)
+	# out of the way whenever the hands are needed; nobody else has one
+	wrong.clear()
+	var posed := 0
+	var kept := {}
+	for c: String in D.COMM:
+		for fem: bool in [false, true]:
+			var kind: String = D.COMM_INFO[c]["f" if fem else "m"]
+			var n := Chars.make(kind, 0, 2)
+			var pid := 1
+			while (n.get_meta(&"rig") as Anim.Rig).stick == "" and pid < 40:
+				pid += 1
+				Chars.set_person(n, pid)
+			var r: Anim.Rig = n.get_meta(&"rig")
+			var poses: Array = POSES.duplicate()
+			poses.append_array(["eat", "work", "talk", "listen", "laugh", "greet", "wave", "cs_nod", "cs_salam", "ill", "cheer"])
+			for anim: String in poses:
+				if Chars.anim_info(anim).is_empty():
+					continue
+				Chars.pose(n, anim, 0.4 * float(Chars.anim_info(anim).get("len", 1.0)))
+				posed += 1
+				var has := r.ids[0] == r.stick or r.ids[1] == r.stick
+				if has:
+					kept[anim] = true
+				if has != STICK_KEEP.has(anim) or (r.body.mesh as ArrayMesh).get_surface_count() != 1 or _skinned(n) != 1:
+					wrong.append("%s %s: stick %s" % [kind, anim, has])
+			n.free()
+			for age in 2:   # grown people and children: none, and what they carry is what it was
+				for v in 3:
+					var o := Chars.make(kind, v, age)
+					Chars.set_person(o, 7 + v)
+					var ro: Anim.Rig = o.get_meta(&"rig")
+					Chars.pose(o, "walk", 0.2)
+					if ro.stick != "" or Chars.STICKS.has(ro.own) or Chars.STICKS.has(ro.ids[0]) or ro.tip_on >= 0:
+						wrong.append("%s aged %d has a stick" % [kind, age])
+					if ro.own != str(Chars._per(Chars.COSTUMES[kind], "item", v, "")) and age == 1:
+						wrong.append("%s aged %d carries %s" % [kind, age, ro.own])
+					o.free()
+	_ok("the stick is in the hand walking, standing, talking and sitting (%s) and put by whenever the hands are needed, at meals, at work, with a load, at prayer, in a dance, asleep, paddling: %d poses of the old; grown people and children have none and carry what they always did (%s)" % [
+		", ".join(kept.keys()), posed, ", ".join(wrong) if not wrong.is_empty() else "none wrong"], wrong.is_empty() and kept.size() == STICK_KEEP.size())
+
 # ---------- in the kampung ----------
 
 ## Somebody for the part: of this community, a woman or a man, grown, free, with a house that has a door.
@@ -362,7 +513,10 @@ static func _shoot(m: Node, name_: String) -> void:
 ##   door                     the end of work with the camera close: home, in by the door, out in the set (<file>_1..5.png)
 ##   evening                  six neighbours in their sets before the Palace
 ##   street                   an evening before the Palace: all five communities in their sets, in threes (--t=<hour>, --dx/--dz where, as the camera
-##                            sees it: to the right and away, --cols=<threes in a row>, --zoom, --alone=1 for nobody else in it)
+##                            sees it: to the right and away, --cols=<threes in a row>, --zoom, --alone=1 for nobody else in it,
+##                            --old=1 for elders in the fine sets, --old=2 for every second of them old, with their walking sticks)
+##   sticks                   the old with their walking sticks in the street: a woman and a man of each community, walking towards us,
+##                            two stopped to talk (--t, --dx/--dz, --cols, --gap=<between them>, --zoom, --alone=1)
 static func _film(m: Node, what: String) -> void:
 	var g: Game = m.game
 	var a := g.agents
@@ -515,7 +669,7 @@ static func _film(m: Node, what: String) -> void:
 		await _shoot(m, "")
 	elif what == "street":
 		# an evening in the street before the Palace: neighbours of all five communities in their sets, three grades of the
-		# men and of the women of each where so many live here, standing together in threes, talking, or strolling by
+		# men and of the women of each where so many live here, standing together in threes, talking and listening
 		var ist := g.find("istana")
 		var taken: Array = []
 		var per := {}
@@ -524,7 +678,7 @@ static func _film(m: Node, what: String) -> void:
 				for c: String in D.COMM:
 					var u: Agents.Unit = null
 					for o in a.folk:
-						if o.comm == c and o.fem == fem and o.age == (2 if grade == 2 and m.arg("old") != "" else 1) and o.garb == "" and o.director == null and o.ill <= 0.0 and not o.led and not taken.has(o):
+						if o.comm == c and o.fem == fem and o.age == (2 if grade == 2 and m.arg("old") == "1" else 1) and o.garb == "" and o.director == null and o.ill <= 0.0 and not o.led and not taken.has(o):
 							u = o
 							break
 					if u == null:
@@ -533,6 +687,9 @@ static func _film(m: Node, what: String) -> void:
 					per[c] = int(per.get(c, 0)) + 1
 					if u.work != null:
 						a._quit(u)
+					if m.arg("old") == "2" and taken.size() % 2 == 0:   # (--old=2: every second of them is old for the picture)
+						u.age = 2
+						a.relook(u)
 					a.give_garb(u, Outfits.id(c, fem, grade), true)
 		# threes of different people: whoever comes next in a round of the communities
 		var order: Array = []
@@ -574,11 +731,78 @@ static func _film(m: Node, what: String) -> void:
 			u.anim = ["talk", "listen", "laugh", "listen", "talk", "idle", "wave", "listen", "talk"][(k * 2 + k / 3) % 9]
 			Chars.set_seed(u.node, 0)
 			Chars.pose(u.node, u.anim, 0.4 + 0.37 * k)
-		var mid := o0
-		_camera(m, mid, zoom)
+		_camera(m, o0, zoom)
 		await _frames(m, 3)
-		_camera(m, mid, zoom)
+		_camera(m, o0, zoom)
 		print("GARB street: %d in their sets (%s)" % [order.size(), per])
+		await _shoot(m, "")
+	elif what == "sticks":
+		# the old with their walking sticks, in the street before the Palace: a woman and a man of each community grown
+		# old for the picture, coming towards us in a loose line, every third in a set (the fine one brings out the
+		# carved stick); two of them have stopped to talk, the hands on the stick; grown neighbours go with them
+		var ist := g.find("istana")
+		var old_: Array = []
+		var young: Array = []
+		for fem: bool in [false, true]:
+			for c: String in D.COMM:
+				var got := 0
+				for o in a.folk:
+					if o.comm == c and o.fem == fem and o.age == 1 and o.garb == "" and o.director == null and o.ill <= 0.0 and not o.led and not old_.has(o) and not young.has(o):
+						if o.work != null:
+							a._quit(o)
+						if got == 0:
+							o.age = 2
+							a.relook(o)
+							if old_.size() % 3 == 2:
+								a.give_garb(o, Outfits.id(c, fem, 2 if old_.size() % 2 == 0 else 1), true)
+							old_.append(o)
+						elif young.size() < 4 and (D.COMM.find(c) + int(fem)) % 3 == 0:
+							young.append(o)
+						got += 1
+						if got == 2:
+							break
+		_camera(m, g.door(ist), zoom)
+		await _frames(m, 2)
+		var cam: Camera3D = m.get_viewport().get_camera_3d()
+		var rt := Vector2(cam.global_transform.basis.x.x, cam.global_transform.basis.x.z).normalized()
+		var fw := Vector2(-cam.global_transform.basis.z.x, -cam.global_transform.basis.z.z).normalized()
+		var o0: Vector2 = g.door(ist) + rt * float(m.arg("dx", "2.0")) + fw * float(m.arg("dz", "1.0"))
+		var cols := int(m.arg("cols", "5"))
+		var gap := float(m.arg("gap", "1.25"))
+		var all: Array = old_ + young
+		var with := 0
+		for k in all.size():
+			var u: Agents.Unit = all[k]
+			var row := k / cols
+			u.pos = o0 + rt * (gap * ((k % cols) - (cols - 1) * 0.5) + (0.5 * gap if row % 2 == 1 else 0.0)) + fw * (1.25 * (row - 1))
+			u.path = PackedVector2Array()
+			u.state = "idle"
+			u.timer = 600.0
+			u.node.visible = true
+			with += int(_rig(u).stick != "")
+		g.sky.t = float(m.arg("t", "0.45"))
+		_run(g, 0.1)
+		if m.arg("alone") != "":
+			for l: Array[Agents.Unit] in [a.folk, a.kin]:
+				for o: Agents.Unit in l:
+					if not all.has(o) and is_instance_valid(o.node):
+						o.node.visible = false
+		var chat := [cols / 2, cols / 2 + 1]   # (two in the middle of the first row have stopped to talk)
+		for k in all.size():
+			var u: Agents.Unit = all[k]
+			var to := -fw + rt * 0.55   # towards us, a little across the picture
+			u.anim = "walk"
+			if chat.has(k):
+				to = (all[chat[1 - chat.find(k)]] as Agents.Unit).pos - u.pos
+				u.anim = "talk" if k == chat[0] else "listen"
+			u.node.rotation.y = atan2(to.x, to.y)
+			Chars.set_seed(u.node, 0)
+			for q in range(8, -1, -1):
+				Chars.pose(u.node, u.anim, 0.37 * k + 0.5 - q / 30.0)
+		_camera(m, o0, zoom)
+		await _frames(m, 3)
+		_camera(m, o0, zoom)
+		print("GARB sticks: %d old people, %d of them with a walking stick, and %d grown neighbours" % [old_.size(), with, young.size()])
 		await _shoot(m, "")
 
 static func check(m: Node) -> void:
@@ -589,6 +813,7 @@ static func check(m: Node) -> void:
 		await _film(m, m.arg("pick"))
 		return
 	_figures()
+	_sticks()
 
 	print("in the kampung")
 	_calm(g)
@@ -766,6 +991,7 @@ static func check(m: Node) -> void:
 	_camera(m, Vector2(2, 2), 40.0)
 	await _frames(m, 2)
 	g.sky.t = 0.3
+	x.garb_t = Agents.WARDROBE_EVERY   # (the next look at her wardrobe, a few times a second, must not fall into this third of a second: what is asked is whether the reasons below keep her as she is)
 	_run(g, 0.3)   # (she is in the set, and should be in working dress: only the reasons below keep her from it)
 	var kept: PackedStringArray = []
 	var st := x.state

@@ -1048,6 +1048,7 @@ func _extra(kind: String, what: String, comms: Array, near: Vector2, fem: int) -
 				u.pos = g.door(b)
 	u.pos += Vector2(randf_range(-0.2, 0.2), randf_range(-0.1, 0.2))
 	u.node = Chars.make(kind, u.variant, age)
+	Chars.set_person(u.node, 200000 + _serial)   # (who of the old kin comes with a walking stick)
 	add_child(u.node)
 	g.agents._place(u)
 	var p := Part.new()

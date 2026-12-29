@@ -1062,7 +1062,7 @@ static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: in
 			Chars._fine(h, v0, 2.0)
 			h.lathe(PackedVector2Array([Vector2(0.163, 0.172), Vector2(0.1675, 0.185), Vector2(0.163, 0.198)]), 0, 0, -0.006, cloth, MB.COL, 14)
 			h.torus(0.156, 0.006, 0, 0.24, -0.006, ROTAN_INK, MB.COL, 11, 3)
-			Chars._feather(h, Vector3(-0.094, 0.208, -0.088), Vector3(-0.3, 0.5, 0.28), 0.235, Color(0.88, 0.76, 0.54), Color(0.36, 0.24, 0.16))   # (a pheasant's: buff, with a dark bar)
+			Chars._feather(h, Vector3(-0.094, 0.208, -0.088), Vector3(-0.42, 0.5, 0.34), 0.205, Color(0.88, 0.76, 0.54), Color(0.36, 0.24, 0.16))   # (a pheasant's: buff, with a dark bar)
 		"beadband":   # Iban: a band sewn with beads, the hair knotted high with a comb of shell and a flower
 			_knot(h, hl, skin, 0.226, 0.07)
 			hl.shell(h, 0.0, TAU, hl.uy(0.172), hl.uy(0.205), 0.0245, 24, 1, cloth, MB.COL)

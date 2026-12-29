@@ -1288,7 +1288,7 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 		w.add(l, ON_LEG, Vector3(s * Anim.P_THIGH.x, Anim.P_THIGH.y, 0), side)
 	_hc = HAIR
 	var d := {"mesh": w.build(), "scale": cs.get("scale", 1.0), "crown": Anim.P_NECK.y + crown - 0.012, "skirt": cs["cut"] in ["robe", "sarong", "veshti"], "female": girl, "rest": cs.get("rest", ""),
-		"set": garb != "", "me": me, "look": variant, "skin": skin}
+		"set": garb != "", "me": me, "look": variant, "skin": skin, "grade": Outfits.grade(garb)}
 	_cache[key] = d
 	return d
 
@@ -2210,15 +2210,17 @@ static func _wear(rg: Anim.Rig, m: Dictionary, kind: String, variant: int, age: 
 		rg.rest = _per(cs, "rest", v3, "")
 		rg.armed = cs.get("armed", false)
 		rg.own = _per(cs, "item", v3, "")
-		var old_man := age == 2 and not rg.female and (rg.folk == "worker" or rg.own == "hoe") and rg.own != "sumpit"
 		if (age == 1 and plain and posmod(variant, VillageDress.count(kind)) >= 3) or bool(m["set"]):
 			# The new outfits keep hands free for their work and meal animations.
 			rg.own = ""
 			rg.rest = "idle"
 			rg.bowl = kind in ["cina", "cina_f"]
-		if old_man:
-			rg.own = "cane"   # old men lean on a stick
-			rg.rest = "cane"
+	# the old walk with a stick: women and men of every community, in whatever they have on; about three in four of
+	# them, always the same ones (a few stay sprightly without)
+	rg.stick = _stick(rg, int(m.get("grade", -1)), variant) if age == 2 else ""
+	if rg.stick != "":
+		rg.own = rg.stick
+		rg.rest = "cane"
 	# how they greet goes with who they are, not with what they have on
 	if me in ["cina", "cina_f", "baba", "nyonya", "ming", "tokong_sami"]:
 		rg.way = 2
@@ -2226,6 +2228,40 @@ static func _wear(rg: Anim.Rig, m: Dictionary, kind: String, variant: int, age: 
 		rg.way = 3
 	elif not (COSTUMES[me] as Dictionary).has("folk") or me == "imam":
 		rg.way = 1
+
+const STICKS := ["cane", "cane_branch", "cane_bamboo", "cane_fine"]   # crooked handle, a branch as it grew, bamboo, carved with a brass cap
+const STICK_SHARE := 0.75
+
+## The walking stick of somebody old ("" = none: one in four goes without, and so does whoever has a spear
+## or a staff to lean on, or goes armed; the old Iban leaves his blowpipe at home for it). Which of them have one, and which kind, hangs on the person (Chars.set_person)
+## and never on the hour or the dress, so that it does not come and go; only a fine set brings out the good stick.
+## Nobody has told who this is (a figure on a review sheet, a visitor): then by the look of the figure.
+static func _stick(rg: Anim.Rig, grade: int, variant: int) -> String:
+	if rg.pid < 0 or rg.armed or rg.own in ["spear", "staff"]:   # (the hunter at work has the spear to lean on, the bard the staff)
+		return ""
+	if rg.pid == 0:
+		return "cane_fine" if grade == 2 else STICKS[posmod(variant, 3)]
+	if fposmod(rg.pid * 0.6180339887 + 0.21, 1.0) >= STICK_SHARE:
+		return ""
+	if grade == 2:
+		return "cane_fine"
+	return STICKS[int(fposmod(rg.pid * 0.3819660113 + 0.05, 1.0) * 3.0) % 3]
+
+## Says who this figure is: the person's own number (Agents tells the one they keep for good), by which the old do or
+## do not walk with a stick whatever they have on. Without it a figure goes by its look; under 0: nobody in
+## particular, and no stick (a portrait).
+static func set_person(n: Node3D, pid: int) -> void:
+	var rg: Anim.Rig = n.get_meta(&"rig")
+	if rg.pid == pid:
+		return
+	rg.pid = pid
+	if rg.age != 2:
+		return
+	var had := rg.stick
+	var m := _meshes(rg.kind, rg.dress_v, rg.age, rg.dress_g, rg.dress_w)
+	_wear(rg, m, rg.kind, rg.dress_v, rg.age)
+	if rg.anim != "" and rg.stick != had:
+		Anim._equip(rg)
 
 ## Puts another dress on a figure that stands in the world: the same person and the same node, with whatever they
 ## hold, their mood, their seat and what they look at. Only the welded mesh changes, and what the dress means for
@@ -2236,6 +2272,9 @@ static func redress(n: Node3D, kind: String, variant := 0, garb := "", who := ""
 	if rg.body.mesh == m["mesh"] and rg.kind == kind:
 		return
 	rg.body.mesh = m["mesh"]
+	rg.dress_v = variant
+	rg.dress_g = garb
+	rg.dress_w = who
 	_wear(rg, m, kind, variant, rg.age)
 	Anim._serial += 1   # (counted like a figure made, as a change of clothes always was: whoever is made later keeps the number, and so the gait, they would have had)
 	var s: float = float(m["scale"]) * (0.97 if rg.age == 2 else 1.0)
@@ -2255,6 +2294,9 @@ static func make(kind: String, variant := 0, age := 1, garb := "", who := "") ->
 	var rg := Anim.Rig.new()
 	rg.root = root
 	rg.age = age
+	rg.dress_v = variant
+	rg.dress_g = garb
+	rg.dress_w = who
 	_wear(rg, m, kind, variant, age)
 	Anim._serial += 1
 	rg.seed = Anim._serial
@@ -2310,6 +2352,8 @@ static func item_for(r: Anim.Rig, what: String) -> String:
 			return "rice_sticks" if r.bowl else ""
 		"@own":
 			return "" if r.armed else r.own
+		"@stick":   # an elder's walking stick, in the poses that keep it in the hand ("" for everybody else)
+			return r.stick
 		"@weapon":   # the Iban draws the parang from his hip
 			return "parang" if r.own == "" and r.kind == "iban" else r.own
 		"@tool":
