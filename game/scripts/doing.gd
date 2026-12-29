@@ -26,7 +26,8 @@ const CAP_TALL := 4          # at once on an upright screen
 const CAP_WIDE := 8          # ...and on a wide one
 const REST := 8.0            # seconds before the same person is announced again
 const AGAIN := 60.0          # ...and before the same errand of theirs is
-const PX := 22               # the size of a picture
+const PX := 22               # the size of a picture on a wide screen
+const PX_TALL := 28          # ...and on an upright one, where the whole picture is drawn smaller
 const NEAR := 8.5            # the player has come this close: people already at something tell it again now and then
 const REMIND := 16.0         # ...each of them so many seconds apart
 const PACE := 1.2            # ...and the kampung as a whole one at a time, so far apart: two of these at once at the most
@@ -130,13 +131,13 @@ static func task(g: Game, u: Agents.Unit) -> Array:
 		"to_plant", "planting":
 			return ["plant", ["plus", "tree"], ""]
 		"work":
-			if b == null or not g.blds.has(b) or b.woe != "":
-				return []
+			if b == null or not g.blds.has(b) or b.woe != "" or b.idle_reason in ["no_input", "stock_full", "store_full", "no_tree"]:
+				return []   # (standing idle: the workshop's own bubble says what it waits for)
 			return ["work:" + b.id, [made(b.id)], ""]
 		"to_work", "work_walk":
 			if b != null:
 				return ["go:" + b.id, ["walk", _pic(b)], ""]
-		"home", "dusk":
+		"home":
 			return ["home", ["walk", "home"], ""]
 		"ev_walk":
 			if u.visit != null:
@@ -221,8 +222,13 @@ func _make() -> Pill:
 	pool.append(p)
 	return p
 
+func _px() -> int:
+	var s := w.root.get_viewport_rect().size
+	return PX_TALL if s.x < s.y else PX
+
 func _dress(p: Pill, t: Array) -> void:
 	var pics: Array = t[1]
+	var base := _px()
 	for k in p.pics.size():
 		var r := p.pics[k]
 		var key := str(pics[k]) if k < pics.size() else ""
@@ -231,9 +237,10 @@ func _dress(p: Pill, t: Array) -> void:
 			continue
 		if not pic_ok(key):   # (a good that has no picture yet: a load is a load)
 			key = "box"
-		var px := PX - 8 if key == "right" or key == "plus" else (PX - 4 if key == "walk" else (PX + 4 if D.B.has(key) else PX))
-		r.texture = w.ui.tex_of(key, PX + 4)
+		var px := base - 8 if key == "right" or key == "plus" else (base - 4 if key == "walk" else (base + 4 if D.B.has(key) else base))
+		r.texture = w.ui.tex_of(key, base + 4)
 		r.custom_minimum_size = Vector2(px, px)
+	p.word.add_theme_font_size_override("font_size", 13 if base == PX else 16)
 	p.word.text = L.t(str(t[2])) if str(t[2]) != "" else ""
 	p.word.visible = p.word.text != ""
 	p.id = t[0]
@@ -378,7 +385,8 @@ func may(u: Agents.Unit, s: Vector2) -> bool:
 	var at := w.rig.screen_of(u.node.position + Vector3(0, 0.74, 0))
 	if at.x < 20.0 or at.x > s.x - 20.0 or at.y < w.ui._top_bottom + 30.0 or at.y > s.y - 110.0:
 		return false
-	if _taken(Rect2(at.x - APART.x * 0.5, at.y - APART.y, APART.x, APART.y), u):   # (one beside another says no more than one)
+	var room := APART * (float(_px()) / PX)
+	if _taken(Rect2(at.x - room.x * 0.5, at.y - room.y, room.x, room.y), u):   # (one beside another says no more than one)
 		return false
 	return Says.hush(g, u) == "" and not _at_scene(u)
 

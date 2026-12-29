@@ -542,7 +542,7 @@ static func _moments(m: Node) -> void:
 	_put(one, {"pos": at, "state": "idle"})
 	if not a.heroes.is_empty():
 		a.heroes[0].pos = at + Vector2(1.5, 0)
-		_moment(g, "a hero close by", one, "news", ["to_hero"])
+		_moment(g, "a hero close by", one, "pair", ["to_hero"])
 		a.heroes[0].pos = Vector2(-99, -99)
 	for id: String in Threads.STORIES + Threads.SHOWS:
 		f.threads.now = id
@@ -965,7 +965,8 @@ static func _family(m: Node) -> Array:
 					c.kid = p.pid
 	if child == null:
 		return []
-	var spot := ReviewCustoms._clear(g, g.door(parent.home), 3.0)
+	var open := g.find("istana") if g.find("istana") != null else parent.home   # (the open ground before the palace: nothing in the way)
+	var spot := ReviewCustoms._clear(g, g.door(open) + Vector2(0, 1.2), 3.0)
 	if spot == Vector2.INF:
 		spot = g.door(parent.home)
 	for u: Agents.Unit in [child, parent]:
@@ -991,15 +992,26 @@ static func pose(m: Node, spec: String) -> void:
 	var n := maxi(int(spec.get_slice(",", 0)), 1)
 	var whom := spec.get_slice(",", 1) if spec.contains(",") else ""
 	var first: Array = []
+	var hold := func() -> void: pass   # (keeps the people of a staged picture where they were put)
 	if whom == "family":
 		first = _family(m)
-		await _frames(m, 30)
-		if first.size() == 2:   # (turned to one another, a good step apart)
-			for k in 2:
-				var me: Agents.Unit = first[k]
-				var d: Vector2 = (first[1 - k] as Agents.Unit).pos - me.pos
-				me.node.rotation.y = atan2(d.x, d.y)
-		await _frames(m, 2)
+		if first.size() == 2:   # (standing where they were put, turned to one another, a good step apart)
+			var at: Array = [(first[0] as Agents.Unit).pos, (first[1] as Agents.Unit).pos]
+			hold = func() -> void:
+				for k in 2:
+					var me: Agents.Unit = first[k]
+					me.pos = at[k]
+					me.path.clear()
+					me.pi = 0
+					me.state = "idle"
+					me.anim = "idle"
+					me.timer = 90.0
+					var d: Vector2 = (at[1 - k] as Vector2) - (at[k] as Vector2)
+					me.node.rotation.y = atan2(d.x, d.y)
+			for f in 40:
+				hold.call()
+				await m.get_tree().process_frame
+			hold.call()
 	elif whom == "visitor" and g.tours != null:
 		var come := false
 		for p: Tours.Party in g.tours.parties:
@@ -1039,8 +1051,8 @@ static func pose(m: Node, spec: String) -> void:
 			return seen >= 2)
 	if spec.ends_with(",rain"):   # (a shower, and a moment for people to run for the eaves)
 		g.sky.raining = true
-		g.sky.next_rain = 9999.0
-		await _frames(m, 300)
+		g.sky.rain_left = 600.0
+		await _until(m, 14.0, func() -> bool: return false)   # (the cloud draws over, the first drops, people look for a roof)
 		for u: Agents.Unit in _everyone(g):
 			if u.state == "shelter":
 				first.append(u)
@@ -1086,7 +1098,7 @@ static func pose(m: Node, spec: String) -> void:
 		var salt := slot
 		for k in 80:   # (a line they would say now, by preference one of those asked for, and not what another says)
 			var sd := Says.choose(g, u, slot + k, [], mate)
-			var fits := about.is_empty()
+			var fits := about.is_empty() and (not Says.TIERS.has(whom) or sd.tier == whom) and (whom != "family" or sd.tier == "pair")
 			for pre in about:
 				fits = fits or sd.key.begins_with(pre)
 			if fits and not used.has("%s/%s" % [sd.key, sd.text]):
@@ -1120,6 +1132,7 @@ static func pose(m: Node, spec: String) -> void:
 		print("TALK pose %s | %s" % [L.NAMES[lang], " | ".join(told)])
 		RenderingServer.render_loop_enabled = true
 		for k in 6:
+			hold.call()
 			await RenderingServer.frame_post_draw
 		m.get_viewport().get_texture().get_image().save_png(shot.replace(".png", "_%s.png" % ["zh", "en", "ms"][lang]))
 		RenderingServer.render_loop_enabled = false

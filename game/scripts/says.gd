@@ -11,12 +11,14 @@ extends RefCounted
 ##           small things of the night, the day's story
 ##   feast   the feast of the day, the day before or the morning after, for its own people and, differently, for
 ##           their neighbours of the other communities
-##   news    what has happened in the kampung today: a wedding, a baby, a ship in port, a building finished, a hero
+##   news    what has happened in the kampung today: a wedding, a baby, a ship in port, a building finished
 ##   pair    who the two people are to one another: parent and child, old and young, husband and wife, friends,
 ##           neighbours, people of two communities, seller and buyer, a worker and whoever lends a hand, a visitor
+##           or a hero a few steps away
 ##   doing   what the speaker is doing: their trade, what the workshop lacks or is full of, the load on the
 ##           shoulder, the way to work or home, a game, an evening out
 ##   self    how things stand with them: hungry, without a house, new here, just grown up, merry
+##           (the mood of the whole kampung is small talk, with the general lines)
 ##   place   where they are and when: the well, the jetty, the field, the market, rain, morning, evening, night
 ##   general small talk for no moment in particular (Talk: gen, the person's trait, the season of the winds)
 ## The nearest tier that has anything weighs most, the next two a little, so that people do not all say one thing;
@@ -78,14 +80,14 @@ static func tier_of(k: String) -> String:
 		return "scene"
 	if k.begins_with("f_"):
 		return "feast"
-	if k in ["wed_news", "birth_news", "ship", "built", "built_home", "to_hero", "durian"]:
+	if k in ["wed_news", "birth_news", "ship", "built", "built_home", "durian"]:
 		return "news"
-	if k.begins_with("kid_to_") or k.begins_with("rite_") or k.begins_with("sell") or k.begins_with("buy") or k in ["parent_to_kid", "elder_to_kid", "young_to_elder", "elder_to_young", "spouse", "friend", "neighbour", "cross", "elder_to_elder", "help_thanks", "to_visitor", "to_guard"]:
+	if k.begins_with("kid_to_") or k.begins_with("rite_") or k.begins_with("sell") or k.begins_with("buy") or k in ["parent_to_kid", "elder_to_kid", "young_to_elder", "elder_to_young", "spouse", "friend", "neighbour", "cross", "elder_to_elder", "help_thanks", "to_visitor", "to_guard", "to_hero"]:
 		return "pair"
 	if k.begins_with("job_") or k.begins_with("carry") or k.begins_with("play") or k.begins_with("hero") or k.begins_with("woe_") or (k.begins_with("at_") and not PLACES.values().has(k)) \
 			or k in ["work", "lack", "plenty", "no_tree", "idle", "to_work", "go_home", "shelter", "gaze", "school", "guard", "visitor", "guide", "outing"]:
 		return "doing"
-	if k.begins_with("hy_") or k in ["hungry", "homeless", "new", "grown", "wed", "glad", "glum", "tipsy", "child", "elder"]:
+	if k.begins_with("hy_") or k in ["hungry", "homeless", "new", "grown", "wed", "tipsy", "child", "elder"]:
 		return "self"
 	if k.begins_with("at_") or k in ["rain", "storm", "morning", "evening", "night", "harvest"]:
 		return "place"
@@ -287,10 +289,6 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 		"birth":
 			_add(nw, ["birth_family" if _household(g, u) else "birth_news"])
 	if u.role == "villager" or u.role == "kin":
-		for h: Agents.Unit in g.agents.heroes:   # (whoever has their hands free, with a hero a few steps away)
-			if free and not h.gone and h.node.visible and h.pos.distance_to(u.pos) < 2.5:
-				_add(nw, ["to_hero"])
-				break
 		if not _built.is_empty() and int(_built["day"]) == g.day and (_built["at"] as Vector2).distance_to(u.pos) < 7.0:
 			_add(nw, ["built_home" if bool(_built["home"]) else "built"])
 		if not g.ship.is_empty() and g.ship.get("docked", false) and free:
@@ -312,6 +310,11 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 		_add(pr, [_first(["buy_" + u.visit.id, "buy"])])
 	elif u.state == "work" and u.work != null and u.anim in ["sell", "haggle_sell", "serve", "call_in"]:
 		_add(pr, [_first(["sell_" + u.work.id, "sell"])])
+	if m == null and (u.role == "villager" or u.role == "kin") and free:   # (nobody in particular before them, a hero a few steps away)
+		for h: Agents.Unit in g.agents.heroes:
+			if not h.gone and h.node.visible and h.pos.distance_to(u.pos) < 2.5:
+				_add(pr, ["to_hero"])
+				break
 	if m == null and (u.role == "villager" or u.role == "kin") and free and g.tours != null:
 		for p: Tours.Party in g.tours.parties:
 			if not p.local and not p.guests.is_empty() and p.guests[0].u != null and p.guests[0].u.pos.distance_to(u.pos) < 3.0:
@@ -341,10 +344,6 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 			_add(sf, ["new"])
 		if u.wed > 0 and u.state == "home":
 			_add(sf, ["wed"])
-		if g.happy >= 80.0:
-			_add(sf, ["glad"])
-		elif g.happy < 35.0:
-			_add(sf, ["glum"])
 	elif u.role == "kin":
 		_add(sf, ["child" if u.age == 0 else "elder"])
 	if not sf.is_empty():
@@ -374,6 +373,8 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 	var gn: Array = []
 	if u.role == "villager" or u.role == "kin":
 		_add(gn, ["gen", "tr_" + Talk.trait_of(u), "sea_" + g.story.season() if g.story != null else ""])
+		if u.role == "villager":   # (the mood of the kampung is small talk: it is not the first thing on everybody's lips)
+			_add(gn, ["glad" if g.happy >= 80.0 else ("glum" if g.happy < 35.0 else "")])
 	else:
 		_add(gn, ["gen"])
 	out.append(["general", gn])

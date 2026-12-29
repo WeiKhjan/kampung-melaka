@@ -76,11 +76,17 @@ static func _tasks(m: Node) -> void:
 			continue
 		done[b.id] = true
 		var woe := b.woe
+		var idle := b.idle_reason
 		b.woe = ""
+		b.idle_reason = ""
 		u.work = b
 		u.state = "work"
 		var t := Doing.task(g, u)
+		b.idle_reason = "no_input"
+		if not Doing.task(g, u).is_empty():
+			wrong.append("%s: shown though the place stands idle" % b.id)
 		b.woe = woe
+		b.idle_reason = idle
 		var out: Dictionary = def.get("out", {})
 		var want: String = str(Doing.SIGN[b.id]) if Doing.SIGN.has(b.id) else (str(out.keys()[0]) if not out.is_empty() else b.id)
 		if not _is(t, [want]):
@@ -89,7 +95,7 @@ static func _tasks(m: Node) -> void:
 	var three := 0
 	for e: Array in [["sawah", "padi"], ["jeti", "ikan"], ["tukang", "keris"], ["perigi", "air"]]:
 		three += int(trades.has("%s %s" % [e[0], e[1]]))
-	_ok(three >= 3 and wrong.is_empty(), "work begun shows what the place makes, at %d trades (%s)%s" % [trades.size(), ", ".join(trades), "" if wrong.is_empty() else "; WRONG " + "; ".join(wrong)])
+	_ok(three >= 3 and wrong.is_empty(), "work begun shows what the place makes or its sign, at %d trades (%s), and nothing where the place stands idle%s" % [trades.size(), ", ".join(trades), "" if wrong.is_empty() else "; WRONG " + "; ".join(wrong)])
 	var store := g.find("gudang") if g.find("gudang") != null else g.find("istana")
 	var field := g.find("sawah")
 	# a load, and where it is going
