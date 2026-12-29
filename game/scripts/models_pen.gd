@@ -70,8 +70,8 @@ static func build(b: MB, lv: int) -> void:
 	Models._w_lantern(b, 1.19, 0.6 + top, 0.9, 0.045, Color(1.0, 0.7, 0.3))   # (at the post: it does not walk under it)
 	# its bed: straw trodden flat, deeper at the back, a little of it dragged out in front
 	var bed := Color(1.0, 0.88, 0.52)
-	b.sph(0.3, BED.x, -0.004, BED.y - 0.04, bed.darkened(0.08), MB.THATCH, Vector3(1.38, 0.09, 0.92), 10, 4, 0.12, 4)
-	b.sph(0.21, BED.x + 0.02, -0.004, BED.y + 0.31, bed, MB.THATCH, Vector3(1.5, 0.075, 0.62), 9, 3, 0.15, 7)
+	b.sph(0.3, BED.x, -0.004, BED.y - 0.04, bed.darkened(0.08), MB.TURF, Vector3(1.38, 0.09, 0.92), 10, 4, 0.12, 4)
+	b.sph(0.21, BED.x + 0.02, -0.004, BED.y + 0.31, bed, MB.TURF, Vector3(1.5, 0.075, 0.62), 9, 3, 0.15, 7)
 	for k in 9:   # loose stalks on it
 		var a := k * 2.1
 		var o := Vector3(BED.x + cos(a) * (0.1 + 0.03 * (k % 4)), 0.018, BED.y + 0.2 + sin(a) * 0.16)

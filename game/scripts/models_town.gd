@@ -1189,10 +1189,10 @@ static func _ribbon(b: MB, rows: Array, col: Color) -> void:
 			var n := ((p[2] as Vector3) - (p[0] as Vector3)).cross((p[3] as Vector3) - (p[1] as Vector3)).normalized()
 			if n.dot((p[0] + p[2]) * 0.5 - mid) < 0.0:
 				n = -n
-			Models._w_poly(b, PackedVector3Array([p[0], p[1], p[2], p[3]]), col.darkened(0.0 if j in [2, 3, 4] else 0.06), MB.TURF, n)
+			Models._w_poly(b, PackedVector3Array([p[0], p[1], p[2], p[3]]), col.darkened(0.0 if j in [2, 3, 4] else 0.06), MB.LIMEWASH, n)
 	for e in 2:
 		var r: PackedVector3Array = rows[0 if e == 0 else rows.size() - 1]
-		Models._w_poly(b, PackedVector3Array([r[0], r[1], r[5], r[6]]), col, MB.TURF, Vector3(-1 if e == 0 else 1, 0, 1).normalized())
+		Models._w_poly(b, PackedVector3Array([r[0], r[1], r[5], r[6]]), col, MB.LIMEWASH, Vector3(-1 if e == 0 else 1, 0, 1).normalized())
 
 ## Pine with flat cloud-like pads of needles.
 static func _pine(b: MB, x: float, y: float, z: float, h: float, seed_: int, lean := 0.08) -> void:

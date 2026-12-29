@@ -396,27 +396,30 @@ void fragment() {
 			d = 0.95 + (dry - 0.5) * 0.16 + (patch_ - 0.5) * 0.14;
 			if (cs > 0.0) {
 				vec4 k = cells(uv * 25.0 + (patch_ - 0.5) * 2.0);
-				float stone = step(0.87, k.w);                                   // every eighth crumb is a little stone
+				float stone = step(0.92, k.w);                                   // every twelfth crumb is a little stone
 				float lump = 1.0 - smoothstep(0.02, 0.2 + 0.1 * stone, k.z);
-				d *= 1.0 + (lump * mix(0.16, 0.34, stone) - 0.08 + (k.w - 0.5) * 0.1) * cs;
+				d *= 1.0 + (lump * mix(0.14, 0.28, stone) - 0.07 + (k.w - 0.5) * 0.09) * cs;
 				c = mix(c, vec3(dot(c, vec3(0.34, 0.45, 0.21))) * vec3(1.12, 1.08, 1.0), stone * lump * 0.65 * cs);
-				g = k.xy * lump * mix(0.5, 1.3, stone) * cs;
+				g = k.xy * lump * mix(0.32, 1.1, stone) * cs;
 			}
 			if (rich && px < 0.012) d *= 1.0 + (vnoise(uv * 71.0) - 0.5) * 0.26 * seen(71.0, px);
 			c *= mix(vec3(0.94, 0.96, 0.98), vec3(1.06, 1.01, 0.93), dry);
 			rough = 0.95; spec = 0.12;
-		} else if (m == 41) { // short grass, grazed or trodden: blades in tufts, yellower where feet go
+		} else if (m == 41) { // short grass, grazed or trodden: blades leaning this way and that, yellower where feet go
 			float worn = vnoise(uv * 1.9 + 2.0);
-			float tuft = vnoise(uv * 8.0);
-			float hs = seen(50.0, px);
-			vec3 s = vec3(0.5, 0.0, 0.0);
-			if (hs > 0.0) s = mix(s, dnoise(vec2(uv.x * 58.0 + (tuft - 0.5) * 11.0, uv.y * 21.0 + tuft * 6.0)), hs);
-			float fine = 0.5;
-			if (rich && px < 0.009) fine = mix(0.5, vnoise(vec2(uv.x * 97.0 - uv.y * 34.0, uv.y * 39.0 + 7.0)), seen(90.0, px));
-			float blade_ = s.x * 0.62 + fine * 0.38;
-			d = 0.72 + 0.38 * blade_ + 0.16 * tuft;
-			c *= mix(vec3(0.88, 1.0, 0.92), vec3(1.14, 1.03, 0.86), worn * 0.6 + blade_ * 0.4);
-			g = vec2(s.y * 0.2, s.z * 0.16) + (tuft - 0.5) * 0.14;
+			float tuft = vnoise(uv * 9.0 + 5.0);
+			float hs = seen(36.0, px);
+			d = 0.98 + (worn - 0.5) * 0.1 + (tuft - 0.5) * 0.16;
+			vec3 tone = mix(vec3(0.94, 1.0, 0.98), vec3(1.06, 1.0, 0.95), worn);
+			if (hs > 0.0) {
+				float b1 = vnoise(vec2(uv.x * 46.0 + uv.y * 15.0, uv.y * 14.0 - uv.x * 5.0));
+				float b2 = vnoise(vec2(uv.x * 41.0 - uv.y * 17.0 + 30.0, uv.y * 13.0 + uv.x * 5.0));
+				float tip = max(b1, b2) - 0.62;                                  // the one in front hides the other
+				d *= 1.0 + tip * 0.62 * hs;
+				tone *= mix(vec3(1.0), vec3(1.16, 1.05, 0.84), clamp(tip * 1.6, 0.0, 1.0) * hs);
+				g = vec2(b1 - b2, tip) * 0.12 * hs;
+			}
+			c *= tone;
 			rough = 0.9; spec = 0.14;
 		} else if (m == 42) { // dressed stone: strokes of the chisel, grain, weather in the hollows. STONE is the cobbles
 			float old_ = vnoise(uv * 3.1 + 6.0);
