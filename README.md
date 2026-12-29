@@ -250,6 +250,21 @@ godot --headless --path game -- --fresh --run=rimba --bot=2300 --speed=20   # th
 godot --path game -- --fresh --demo=city --t=0.3 --shot=/tmp/city.png --wait=8   # a picture of the test city (needs a display, e.g. xvfb-run)
 ```
 
+### The checks
+
+`tools/check.sh` starts every check of the game, in the builds and on your own machine alike (its first lines tell all; it needs Godot as `godot` or in `$GODOT`):
+
+```bash
+tools/check.sh                      # role play: all of it, with the luck and the pace of every build (seed 1, 60 pictures to the second)
+tools/check.sh --seed=205 kisah     # one of them, with other luck; --seed=random: any
+tools/check.sh --list all           # which there are
+```
+
+- **Every build plays with the same luck**, and by the pictures it has counted, not by the clock on the wall: the same code gives the same result. What the game does with luck or after a while of real time goes through `luck.gd`; a new check waits with `Luck.ms()` or a timer, never with `Time.get_ticks_msec()`.
+- **Every pull request to `main`** gets the whole build by itself, on the code as it would be merged. Nothing from it is published, and it sees no secret. (A draft has to be marked ready first.)
+- **Every night at 03:17 in Malaysia** all checks run three times with new luck (`.github/workflows/nightly.yml`). The run's page has a table of what failed, with the line that plays it again. It can be started by hand with other rounds, checks or seeds.
+- The whole log of a check that failed is kept with its run on GitHub for some days, and ends with the line that plays it again.
+
 To watch the weather, run `godot --path game -- --fresh --demo=town --t=0.04` for morning mist. Use `--t=0.26` for midday sun. Add `--drizzle`, `--rain` or `--storm` to keep that weather active while you pan and zoom. Omit the time and weather flags to watch the natural cycle.
 
 ## Layout
@@ -284,6 +299,7 @@ game/
     kisah.gd  kisah_ui.gd                       the kampung's own story: six chapters about five of its people, each seen in the village, each with one choice; its chip, pages and place in the book
     strew.gd  anims_rite.gd  models_rite.gd      what is scattered by hand at a funeral and on a grave (paper money, petals, flowers), and what is lit and laid there
     burial.gd  anims_burial.gd  models_burial.gd  the laying to rest at a funeral, community by community, with the sources for each
+    luck.gd                                     luck and the clock; for the checks the same ones every time
     updater.gd  update_note.gd                  a newer version of the installed game: asking, fetching, putting it in place; the note about it
     ui.gd  fest_ui.gd  tutor.gd  orders.gd      interface, calendar, the first guide (hand.gd draws its hand), orders
     models*.gd  props.gd  chars.gd  anims_*.gd  every building, prop, character and animation, made in code

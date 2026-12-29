@@ -164,7 +164,7 @@ The pace of it is a handful of numbers at the top of `finds.gd`: how long before
 pulls, how much lies about each day.
 
 ```bash
-godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=finds --shot=/tmp/x.png --wait=2
+tools/check.sh finds
 ```
 
 ends with `FINDS all well`: every kind has a name, a line, a picture and a thing to lie on the ground; something bites
@@ -196,7 +196,7 @@ player who sits back to watch takes the game off the screen (`Walk._put_away`, `
 A new one: a script that extends `Play`, a line in `Play.make()`, its name in `Play.KINDS`, and `"play"` in the deed.
 
 ```bash
-godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=games --shot=/tmp/x.png --wait=2
+tools/check.sh games
 ```
 
 ends with `GAMES all well`: the kite goes up, follows a thumb on the screen without leaving the picture, rings at a
@@ -218,7 +218,7 @@ Speeds, turning and the size of water that is worth a boat are numbers at the to
 ## Checking it
 
 ```bash
-godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=deeds --shot=/tmp/x.png --wait=2
+tools/check.sh deeds
 ```
 
 It takes under a minute and ends with `DEEDS all well`, or with a line starting `bad:` for each slip: a building with
