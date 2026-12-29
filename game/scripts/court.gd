@@ -28,12 +28,12 @@ const ROOM := 1.3                # how much longer the procession is for him and
 const PACE := 0.5                # tiles a second on his own way: unhurried
 const STATELY := 0.5             # of a villager's pace when the player walks him (top: 0.6 tiles a second)
 const OVER := 0.45               # the bearer walks this far behind: the canopy is then right over him
-const AHEAD := 0.62              # the heralds walk this far before him ...
-const ASIDE := 0.24              # ... and this far to either side
+const AHEAD := 0.85              # the heralds walk this far before him ...
+const ASIDE := 0.36              # ... and this far to either side
 const TURN := 2.6                # how fast the retinue comes round when he turns (radians a second)
 
-const NOTICE := 3.0              # people this near turn to him
-const BOW := 1.55                # and bow when he is this near
+const NOTICE := 3.4              # people this near turn to him
+const BOW := 2.0                 # and bow when he is this near
 const HOLD_MIN := 1.2            # a bow is held at least this long,
 const HOLD_MAX := 5.0            # at most this long, and until he has passed
 const LOOK := 1.3                # seconds they look after him

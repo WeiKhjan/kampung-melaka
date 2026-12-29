@@ -217,9 +217,9 @@ static func _sembah(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float, kne
 	else:
 		if r.sit < 0:
 			p[J.HIPS] += Vector3(0, -0.026 * d * v.y, -0.014 * d)
-		p[J.HIPR] = Vector3(0.07 * d * v.y, 0, 0)
-		p[J.CHEST] += Vector3(0.15 * d * v.y, 0, 0)
-		p[J.HEAD] += Vector3(0.17 * d * v.y, 0, 0)
+		p[J.HIPR] = Vector3(0.1 * d * v.y, 0, 0)
+		p[J.CHEST] += Vector3(0.21 * d * v.y, 0, 0)
+		p[J.HEAD] += Vector3(0.2 * d * v.y, 0, 0)
 	Anim.reach(p, BOTH, Vector3(0.0155, 0.43, 0.172), up, HEAD, 0.95)
 	Anim.palm(p, BOTH, Vector3(-0.55, 0, 0) * up)
 
@@ -232,8 +232,8 @@ static func _gong(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	Anim.reach(p, L, Vector3(0.016, 0.27, 0.16 + 0.05 * d), e, CHEST, 0.6)
 	if r.sit < 0:
 		p[J.HIPS] += Vector3(0, 0, -0.022 * d)
-	p[J.HIPR] = Vector3(0.2 * d * v.y, 0, 0)
-	p[J.CHEST] += Vector3(0.32 * d * v.y, 0, 0)
+	p[J.HIPR] = Vector3(0.23 * d * v.y, 0, 0)
+	p[J.CHEST] += Vector3(0.4 * d * v.y, 0, 0)
 	p[J.HEAD] += Vector3(0.04 * d, 0, 0)
 
 ## Tamil: the palms together at the breast, and the head bowed over them.
@@ -245,9 +245,9 @@ static func _vanakkam(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -
 	Anim.palm(p, BOTH, Vector3(-0.5, 0, 0) * e)
 	if r.sit < 0:
 		p[J.HIPS] += Vector3(0, -0.006 * d, -0.012 * d)
-	p[J.HIPR] = Vector3(0.05 * d * v.y, 0, 0)
-	p[J.CHEST] += Vector3(0.12 * d * v.y, 0, 0)
-	p[J.HEAD] += Vector3(0.2 * d * v.y, 0, 0)
+	p[J.HIPR] = Vector3(0.09 * d * v.y, 0, 0)
+	p[J.CHEST] += Vector3(0.2 * d * v.y, 0, 0)
+	p[J.HEAD] += Vector3(0.22 * d * v.y, 0, 0)
 
 ## Kadazan-Dusun and Iban: the right hand laid on the breast, and a bow.
 static func _dada(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
@@ -258,9 +258,9 @@ static func _dada(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	Anim.arm(p, L, 0.04, 0.06, 0.0, 0.12)
 	if r.sit < 0:
 		p[J.HIPS] += Vector3(0, -0.006 * d, -0.016 * d)
-	p[J.HIPR] = Vector3(0.09 * d * v.y, 0, 0)
-	p[J.CHEST] += Vector3(0.2 * d * v.y, 0, 0)
-	p[J.HEAD] += Vector3(0.13 * d * v.y, 0, 0)
+	p[J.HIPR] = Vector3(0.12 * d * v.y, 0, 0)
+	p[J.CHEST] += Vector3(0.28 * d * v.y, 0, 0)
+	p[J.HEAD] += Vector3(0.16 * d * v.y, 0, 0)
 
 ## Warriors, guards and hunters: the feet together, the weapon grounded (a spear or blowpipe set upright on the
 ## earth, a keris held point down before the body), the head bowed.

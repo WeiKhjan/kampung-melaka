@@ -51,7 +51,7 @@ static func _buttons(root: Node, out: Array) -> void:
 
 ## A straight piece of open ground `len` tiles long towards +x, with room beside it for people to stand, as near
 ## the Palace as there is one. INF: none.
-static func _strip(m: Node, len_: float) -> Vector2:
+static func _strip(m: Node, len_: float, clear := 0.0) -> Vector2:
 	var g: Game = m.game
 	var a := g.agents
 	var from := g.door(g.find("istana"))
@@ -71,6 +71,14 @@ static func _strip(m: Node, len_: float) -> Vector2:
 						break
 				if not good:
 					break
+			var w := 1.5
+			while good and w <= clear:   # for a picture: no roof beside the strip either
+				for k in int(len_) + 1:
+					for side: float in [w, -w]:
+						var t := Vector2i(floori(p.x + k), floori(p.y + side))
+						if g.occ.has(t) and g.occ[t].id != "jalan" and not D.is_decor(g.occ[t].id):
+							good = false
+				w += 1.0
 			if good:
 				best = p
 	return best
@@ -534,6 +542,17 @@ static func check(m: Node) -> void:
 	hit = a.pick_person(m.rig.screen_of(Vector3(c._fore().x, 0.3, c._fore().y)), m.rig)
 	_ok(c.list.is_empty() and not c.can_take() and (hit == null or (hit.role != "sultan" and hit.role != "istana")) and c.joy() == 0.0, "the next day: a tap where he stood finds no Sultan, and nothing of it is offered")
 	g.day -= 1
+	# ---- the calendar's card says so, in one line ----
+	FestCard.open(m.ui.fui, Court.DAY)
+	var told := 0
+	for lb: Label in m.ui.sheet_body.find_children("*", "Label", true, false):
+		told += int(lb.text == Court.t("cal"))
+	FestCard.open(m.ui.fui, "kaamatan")
+	var other := 0
+	for lb: Label in m.ui.sheet_body.find_children("*", "Label", true, false):
+		other += int(lb.text == Court.t("cal"))
+	m.ui.close_sheet()
+	_ok(told == 1 and other == 0, "the calendar's card for the Sultan's Birthday has one line about the treat, no other card has it")
 	if bad.is_empty():
 		print("SULTAN all well")
 	else:
@@ -593,7 +612,9 @@ static func stage(m: Node, spec: String) -> void:
 				_run(m, STEP)
 			zoom = zoom if zoom > 0.0 else 5.0
 		"wave", "bows", "alms":
-			var where := _strip(m, 9.0)
+			var where := _strip(m, 9.0, 4.5)
+			if where == Vector2.INF:
+				where = _strip(m, 9.0)
 			if where == Vector2.INF:
 				print("bad: no open ground")
 				return
@@ -601,13 +622,13 @@ static func stage(m: Node, spec: String) -> void:
 			var k := 0
 			var crowd: Array = []
 			for comm: String in D.COMM:
-				crowd.append(_bring(g, comm, 1, where + Vector2(2.3 + k * 0.62, 0.8 if k % 2 == 0 else -0.8), taken))
+				crowd.append(_bring(g, comm, 1, where + Vector2(2.4 + k * 0.8, 1.05 if k % 2 == 0 else -1.05), taken))
 				k += 1
-			crowd.append(_bring(g, "melayu", 0, where + Vector2(2.5, 1.15), taken))
-			crowd.append(_bring(g, "cina", 2, where + Vector2(5.4, 0.8), taken))
-			crowd.append(_bring(g, "india", 0, where + Vector2(3.8, -1.15), taken))
-			crowd.append(_bring(g, "melayu", 1, where + Vector2(4.4, 1.25), taken))
-			crowd.append(_bring(g, "iban", 2, where + Vector2(3.0, -1.2), taken))
+			crowd.append(_bring(g, "melayu", 0, where + Vector2(2.8, 1.2), taken))
+			crowd.append(_bring(g, "cina", 2, where + Vector2(6.4, 1.05), taken))
+			crowd.append(_bring(g, "india", 0, where + Vector2(4.4, -1.2), taken))
+			crowd.append(_bring(g, "melayu", 1, where + Vector2(4.8, 1.1), taken))
+			crowd.append(_bring(g, "iban", 2, where + Vector2(7.0, -1.05), taken))
 			for u: Agents.Unit in crowd:
 				if u != null:
 					u.node.rotation.y = a.yaw(Vector2(0, -1) if u.pos.y > where.y else Vector2(0, 1))
