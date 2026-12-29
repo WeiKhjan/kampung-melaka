@@ -375,6 +375,14 @@ static func check(m: Node) -> void:
 		_ok(ld != null and ld.get_aabb().size.length() > 0.1 and Cargo.GOODS.has(r), "  and it is carried as itself (%s)" % Cargo.WAYS[Cargo.way(r, false, 0)])
 
 	print("CLOTH 8. sold, never at a profit from the market")
+	if g.market() == null:   # (this town has none: one is placed)
+		g.res["kayu"] = 500.0
+		g.res["emas"] = 500.0
+		var at := Demo.spot(g, "tukar")
+		var mk := g.place("tukar", at.x, at.y, true)
+		if mk != null and g.works.is_site(mk):
+			g.works._drop(g.works.job_of(mk))
+			g._stand(mk, false)
 	g.cap = maxi(g.cap, 3000)
 	var worst := 0.0
 	for x: String in D.MARKET:
@@ -385,10 +393,9 @@ static func check(m: Node) -> void:
 			g.res[y] = 1000.0
 			worst = maxf(worst, g.market_get(y, x, float(g.market_get(x, y, 500.0))) / 500.0)
 			worst = maxf(worst, g.market_get(x, y, float(g.market_get(y, x, 500.0))) / 500.0)
-	if g.market() != null:
-		_ok(worst > 0.0 and worst < 1.0, "every swap there and back with the three goods loses something: at most %.0f %% comes back" % (worst * 100.0))
-	else:
-		print("  (no barter market in this town: the check \"market\" goes through the pairs)")
+	_ok(g.market() != null and worst > 0.0 and worst < 1.0, "every swap there and back with the three goods loses something: at most %.0f %% comes back" % (worst * 100.0))
+	_ok(g.market_get("kain", "emas", 100.0) > 0 and g.market_get("kain", "emas", 100.0) <= 100.0 * float(D.PRICE["kain"]), "and the market never pays more for cloth than a ship")
+
 	print("CLOTH 9. while the player is away")
 	for id: String in ALL:
 		staff(g, bs[id])
