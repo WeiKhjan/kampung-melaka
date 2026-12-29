@@ -24,6 +24,8 @@ func _initialize() -> void:
 	_blinks()
 	_porters()
 	_duets()
+	_kitchen()
+	_rake()
 	print("Motion and asset checks finished with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -152,6 +154,45 @@ func _outfits() -> void:
 	people.g.free()
 	people.free()
 	thumbs.free()
+
+## Start late in the village clock. Plating and serving must each run once from their own start.
+func _kitchen() -> void:
+	var cook := Chars.make("petani_f", 1)
+	var rig: Anim.Rig = cook.get_meta(&"rig")
+	for lod in 2:
+		var start := 19.8 + lod * 28.0
+		Chars.pose_lod(cook, "grill_plate", start, lod)
+		_check(rig.ids[0] == "grill_clamp" and rig.ids[1] == "leaf_bare", "The cook must start with the fish on the bamboo")
+		Chars.pose_lod(cook, "grill_plate", start + 2.29, lod)
+		var before := rig.nodes[0].transform * (Vector3.UP * AnimsGrill.FISH_AT)
+		Chars.pose_lod(cook, "grill_plate", start + 2.31, lod)
+		var after := rig.nodes[1].transform * (AnimsGrill.LEAF_OFFSET + Vector3.UP * 0.014)
+		_check(before.distance_to(after) < 0.004, "Fish jumped at release by %.4f" % before.distance_to(after))
+		_check(rig.ids[0] == "grill_clamp0" and rig.ids[1] == "leaf_plated", "The fish must change hands at release")
+		Chars.pose_lod(cook, "grill_plate", start + 5.03, lod)
+		_check(rig.ids[1] == "leaf_plated", "Fish returned to the fire before the cook could leave")
+		Chars.pose_lod(cook, "grill_serve", start + 9.0, lod)
+		Chars.pose_lod(cook, "grill_serve", start + 15.1, lod)
+		_check(rig.ids[7] == "leaf_fish" and rig.nodes[7].position.is_equal_approx(Vector3(0, 0.152, 0.275)), "Dish left the table after serving")
+	cook.free()
+
+## A rake comes upright as a hand leaves the shaft. Check the tip even when a frame skips the halfway pose.
+func _rake() -> void:
+	var worker := Chars.make("petani", 1)
+	Chars.set_seed(worker, 0)
+	var rig: Anim.Rig = worker.get_meta(&"rig")
+	var tip := Vector3.ZERO
+	var step := 0.0
+	for i in 385:
+		var t := i / 60.0
+		Chars.pose_lod(worker, "draw_charcoal", t, 0)
+		var at := rig.nodes[0].transform * Vector3(0, 0.3, 0)
+		if i > 0:
+			step = maxf(step, tip.distance_to(at))
+		tip = at
+	_check(step < 0.075, "Rake tip jumped %.3f in one frame" % step)
+	worker.free()
+
 
 func _blinks() -> void:
 	for age in 3:

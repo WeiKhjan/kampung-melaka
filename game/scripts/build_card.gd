@@ -37,7 +37,7 @@ const FOR := {
 	"jeti": ["捕鱼，给餐桌添一样菜。", "Brings in fish to eat.", "Menangkap ikan untuk dimakan."],
 	"pangkalan": ["坐舢板过河。对岸也要有一座渡口。", "Boats across the water. It needs a second one on the far bank.", "Perahu ke seberang. Perlu satu lagi di tebing sana."],
 	"pemburu": ["猎人进林子带回肉。", "Hunters bring meat from the jungle.", "Pemburu membawa daging dari hutan."],
-	"kandang": ["养鸡养羊，稳稳地有肉吃。", "Raises animals for a steady supply of meat.", "Menternak haiwan untuk bekalan daging yang tetap."],
+	"kandang": ["养着村里的水牛，牧人稳稳地带回肉食。", "Keeps the village's buffalo; its herders bring in a steady supply of meat.", "Memelihara kerbau kampung; gembalanya membawa bekalan daging yang tetap."],
 	"ladang": ["种辣椒：饭菜更有味，小食摊也要用。", "Grows chillies: tastier food, and the warung needs them.", "Menanam cili: makanan lebih sedap, dan warung memerlukannya."],
 	"kebun": ["种香料，商船肯出好价钱。", "Grows spices. Ships pay well for them.", "Menanam rempah. Kapal membeli dengan harga baik."],
 	"lombong": ["挖锡。高级升级和武士都要用。", "Digs tin for the best upgrades and for warriors.", "Menggali timah untuk naik taraf tertinggi dan pendekar."],
@@ -505,6 +505,8 @@ static func reach(id: String, lvl := 1) -> float:
 # ---------- on the screen ----------
 
 var ui: UI
+var _column: VBoxContainer
+var _beside: HBoxContainer
 var strip: PanelContainer   # in the placing bar (made anew with the interface)
 var _for: Label
 var _chips: HFlowContainer
@@ -516,7 +518,8 @@ var _t := 0
 func _init(ui_: UI) -> void:
 	ui = ui_
 
-## Puts the strip into the placing bar: above its buttons on an upright screen, between the name and the buttons on a wide one.
+## Puts the strip into the placing bar: above its buttons. Only the few facts of a decoration stand beside them on a wide
+## screen, for its looks have the row above.
 func hang(column: VBoxContainer, line: HBoxContainer) -> void:
 	strip = PanelContainer.new()
 	strip.add_theme_stylebox_override("panel", ui.sbox(UI.PAPER2, UI.R_CHIP, Color(UI.TEAK, 0.25), 1, 7))
@@ -535,21 +538,26 @@ func hang(column: VBoxContainer, line: HBoxContainer) -> void:
 	ui.tappable(strip, func() -> void:
 		if not ui.placing.is_empty():
 			open(ui.placing["id"]))
-	if ui._wide:
-		line.add_child(strip)
-		line.move_child(strip, 2)
-		strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	else:
-		column.add_child(strip)
-		column.move_child(strip, line.get_index())
+	_column = column
+	_beside = line
+	column.add_child(strip)
+	column.move_child(strip, line.get_index())
+
+func _seat(beside: bool) -> void:
+	if (strip.get_parent() == _beside) == beside:
+		return
+	strip.get_parent().remove_child(strip)
+	(_beside if beside else _column).add_child(strip)
+	(_beside if beside else _column).move_child(strip, 2 if beside else _beside.get_index())
+	strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER if beside else Control.SIZE_FILL
 
 ## The placing has begun, or the marker has moved: the facts for that spot.
 func follow() -> void:
 	if strip == null or not is_instance_valid(strip) or ui.placing.is_empty():
 		return
 	var id: String = ui.placing["id"]
-	strip.visible = ui.placing["move"] == null
-	if not strip.visible:
+	strip.visible = ui.placing["move"] == null and not ui.lay.on   # (marking and laying have few words)
+	if ui.placing["move"] != null:
 		return
 	var here := Vector3i(ui.placing["i"], ui.placing["j"], ui.placing["turn"])
 	var now := Luck.ms()
@@ -566,7 +574,8 @@ func follow() -> void:
 	_for.visible = not short
 	_for.text = purpose(id)
 	_info.visible = not short or L.T.has("d_" + id)
-	var wd := clampf(ui._vp.x - 620.0, 380.0, 760.0) if ui._wide else minf(ui._vp.x - 40.0, 680.0)
+	_seat(short and ui._wide)
+	var wd := clampf(ui._vp.x - 60.0, 380.0, 940.0) if ui._wide else minf(ui._vp.x - 40.0, 680.0)
 	strip.custom_minimum_size.x = minf(wd, 380.0) if short and ui._wide else wd
 	for c in _chips.get_children():
 		_chips.remove_child(c)
@@ -690,7 +699,7 @@ func open(id: String) -> void:
 		if not is_instance_valid(go) or go.is_queued_for_deletion():
 			return
 		var no := g.can_build(id)
-		var cost := g.bill(D.cost(id, 0))   # (what will really be taken: beams first, Ways.bill)
+		var cost := g.price(id)   # (what will really be taken: beams first, Ways.bill)
 		var slow: String = Chain.plain(g, D.cost(id, 0)).get("say", "")
 		var sig := no + slow
 		for k: String in cost:

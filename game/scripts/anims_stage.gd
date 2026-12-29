@@ -48,7 +48,7 @@ static func install() -> void:
 ## The hands of a standing animation on walking legs.
 static func _walking(name: String, base: String) -> void:
 	var s: Dictionary = Anim.ANIMS[base]
-	Anim.register(name, {"fn": _over_walk.bind(s["fn"]), "len": 1.2, "stride": 0.2, "rate_max": 1.5, "pace": 0.2, "items": s.get("items", {}), "face": "happy"})
+	Anim.register(name, {"fn": _over_walk.bind(s["fn"]), "len": 1.2, "stride": 0.2, "rate_max": 1.5, "pace": 0.2, "items": s.get("items", {}), "face": "sad" if base == "mourn" else "happy"})   # (nobody follows a bier with a smile)
 
 static func _tread(p: PackedVector3Array, r: Anim.Rig) -> void:
 	var a := r.ph * TAU

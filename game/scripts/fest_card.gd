@@ -269,6 +269,8 @@ static func open(fui: FestUI, id: String, comm := "") -> void:
 	p.add_child(v)
 	v.add_child(ui.lbl(say("here"), pt(ui, UI.F_S), UI.MAROON))
 	v.add_child(ui.lbl(here(id), pt(ui, UI.F_M - 1), UI.INK, true))
+	if id == Court.DAY and fui.f.g.run == null:   # the treat of that day (not in a Cabaran run)
+		v.add_child(ui.lbl(Court.t("cal"), pt(ui, UI.F_M - 1), UI.MAROON, true))
 	if not HOUSE.has(id):
 		var why := ui.lbl("", pt(ui, UI.F_S + 1), UI.TEAK, true)
 		v.add_child(why)

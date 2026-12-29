@@ -56,6 +56,10 @@ const COSTUMES := {
 	"jaga": {"cut": "baju", "top": ["c2401e"], "bottom": ["3a2e28"], "cloth": ["f0c232"], "hat": "tanjak", "item": "", "rest": "proud", "gold": true, "moustache": true, "scale": 1.12},
 	# the travelling teller of tales, who is also the master of the shadow play (Threads)
 	"lipur": {"cut": "baju", "top": ["7a4a26"], "bottom": ["3c3430"], "cloth": ["c8962e"], "hat": "tanjak", "item": "", "rest": "clasp", "grey": true, "moustache": true, "scale": 1.04},
+	# the Sultan and his retinue, who are in the kampung on his birthday (Court; the figures are built in CourtFigs).
+	# Yellow is his alone. bentara: 0 the herald with the spear, 1 the herald with the betel box, 2 the umbrella bearer
+	"sultan": {"court": "sultan", "cut": "sarong", "top": ["f5c31c"], "bottom": ["8a1c2c"], "cloth": ["a8182c"], "hat": "court", "item": "", "rest": "proud", "gold": true, "scale": 1.14},
+	"bentara": {"court": "bentara", "cut": "sarong", "top": ["7a1f2a", "1f5c50", "efe6cf"], "bottom": ["2c3a5c", "5a2c30", "34405e"], "cloth": ["1c6650", "8a2a2a", "b8a078"], "hat": "court", "item": "", "rest": "proud", "scale": 1.05},
 	# the men of the fire watch (Rescue)
 	"bomba": {"cut": "baju", "top": ["d0552a", "d0552a", "c8482a"], "bottom": ["3f3630", "45382c", "3a3432"], "cloth": ["f0c232", "f0c232", "f4ead0"], "hat": "semutar", "item": "", "rest": "ready", "rolled": true},
 	# the communities. folk: worker (farms like the others), miner, elder. sleeve, item and rest may differ by variant.
@@ -1236,6 +1240,8 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	var b := MB.new()
 	if not look.is_empty():
 		Outfits.body(b, look, grade, girl, top, bot, cloth, skin, variant)
+	elif cs.has("court") and age > 0:
+		CourtFigs.body(b, cs, variant, top, bot, cloth, skin)
 	elif folk:
 		_folk_body(b, cs, kind, bv, top, bot, cloth, skin)
 	else:
@@ -1255,6 +1261,8 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 		Outfits.head(h, hl, look, grade, variant, top, cloth, skin)
 	elif not style.is_empty():
 		VillageDress.head(h, hl, style, top, cloth, skin, girl)
+	elif cs.has("court"):
+		CourtFigs.head(h, hl, cs, variant, top, cloth, skin)
 	elif folk:
 		_folk_hat(h, hl, cs, kind, variant, top, cloth, skin)
 	else:
@@ -2513,8 +2521,9 @@ static func _ear(h: MB, p: Vector3, rot: Vector3, w: float, ln: float, col: Colo
 	l.line(h, 0.45, FRONT, [Vector2(0, -ln * 0.3), Vector2(0, 0), Vector2(0, ln * 0.35)], w * 1.25, inner, 0.0035, 0.3)
 	h.reset()
 
-static func _animal_meshes(kind: String) -> Dictionary:
-	var key := "animal:" + kind
+## (bare: the buffalo's head without its ears, which PenBeast hangs on as parts of their own so that they can flick.)
+static func _animal_meshes(kind: String, bare := false) -> Dictionary:
+	var key := "animal:" + kind + (":bare" if bare else "")
 	if _cache.has(key):
 		return _cache[key]
 	var b := MB.new()   # body
@@ -2645,7 +2654,8 @@ static func _animal_meshes(kind: String) -> Dictionary:
 			hl.shell(h, 0.0, TAU, 0.74, 1.0, 0.003, 12, 3, MB.C("c8b4b4"))   # soft muzzle
 			for s: float in [-1.0, 1.0]:
 				hl.dot(h, 0.88, PI * 0.5 + s * 0.6, 0.0105, 0.008, INK, 0.007, 6)
-				_ear(h, Vector3(s * 0.082, 0.035, 0.0), Vector3(-0.2, 0, -s * 1.85), 0.03, 0.088, hide.darkened(0.1), MB.C("d8a8a0"))
+				if not bare:
+					_ear(h, Vector3(s * 0.082, 0.035, 0.0), Vector3(-0.2, 0, -s * 1.85), 0.03, 0.088, hide.darkened(0.1), MB.C("d8a8a0"))
 				var hc := MB.C("4a4038")
 				_limb(h, [Vector3(s * 0.05, 0.072, 0.012), Vector3(s * 0.115, 0.092, -0.005), Vector3(s * 0.178, 0.12, -0.04), Vector3(s * 0.2, 0.17, -0.09), Vector3(s * 0.168, 0.212, -0.128)], [0.03, 0.028, 0.0235, 0.016, 0.002], [hc.lightened(0.25), hc.lightened(0.1), hc, hc.darkened(0.1), hc.darkened(0.2)], MB.COL, 7)
 			_eyes(h, hl, 0.47, 0.92, 0.0195, Color(0.13, 0.08, 0.06), Color(0.83, 0.77, 0.74))
@@ -2685,10 +2695,20 @@ static func _animal_meshes(kind: String) -> Dictionary:
 	_cache[key] = d
 	return d
 
+## One ear of the buffalo by itself (side -1 or 1), growing from the origin: hung on the bare head at KERBAU_EAR.
+const KERBAU_EAR := Vector3(0.082, 0.035, 0.0)
+static func kerbau_ear(side: float) -> ArrayMesh:
+	var key := "animal:kerbau:ear%d" % int(side)
+	if not _cache.has(key):
+		var e := MB.new()
+		_ear(e, Vector3.ZERO, Vector3(-0.2, 0, -side * 1.85), 0.03, 0.088, MB.C("625b60").darkened(0.1), MB.C("d8a8a0"))
+		_cache[key] = {"ear": e.build()}
+	return _cache[key]["ear"]
+
 ## Build an animal: children are the body, then the legs (front pair, hind pair; birds only one pair), head, tail.
-static func make_animal(kind: String) -> Node3D:
+static func make_animal(kind: String, bare := false) -> Node3D:
 	var sp: Dictionary = ANIMALS[kind]
-	var m := _animal_meshes(kind)
+	var m := _animal_meshes(kind, bare)
 	var root := Node3D.new()
 	var bs := Beast.new()
 	bs.kind = kind
