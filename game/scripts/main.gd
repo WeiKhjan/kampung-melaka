@@ -193,6 +193,8 @@ func _ready() -> void:
 		ReviewStock.pose(self, arg("stock"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
+	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
+		ReviewGrill.pose(self, arg("grill"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
 		ReviewCarry.pose(self, arg("carry"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags

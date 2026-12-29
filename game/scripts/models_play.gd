@@ -236,23 +236,25 @@ static func tukar(b: MB, lvl: int) -> void:
 		b.box(0.22, 0.02, 0.13, 0.42, 0.21, 0.86, Color(0.95, 0.78, 0.25), MB.COL)
 
 const DECK := 0.265                                          # where feet stand on a deck over the water
-const GRILL_TABLES := [Vector2(0.62, 1.72), Vector2(1.38, 2.42)]   # seaside grill: its low tables
+const GRILL_TABLES := [Vector2(1.45, 1.42), Vector2(1.45, 2.32)]   # seaside grill: its low tables
+const GRILL_PIT := [Rect2(0.5, 1.8, 0.24, 1.08), Rect2(0.5, 1.8, 0.24, 1.08), Rect2(0.5, 1.72, 0.24, 1.18)]   # ... and its charcoal pit by level, at the sea end of the deck, in the open
 
 ## The deck both seaside places stand on: planks on kelong piles from the shore (z = z0) out over the water (+z),
-## with a rail along both sides.
-static func _deck(b: MB, x0: float, x1: float, z0: float, z1: float, rail := true) -> void:
+## with a rail along both sides. From `low` outward the rail on the -x side is only knee-high.
+static func _deck(b: MB, x0: float, x1: float, z0: float, z1: float, rail := true, low := 99.0) -> void:
 	Models._w_planks(b, x0, x1, z0, z1, 0.23, int((z1 - z0) / 0.125), true, Color(0.6, 0.46, 0.31), 0.035, 0.05)
 	for s: float in [x0 + 0.07, x1 - 0.07]:
 		b.box(0.045, 0.05, z1 - z0, s, 0.145, (z0 + z1) * 0.5, Models.WD, MB.WOOD)
 	var n := int((z1 - z0) / 0.45) + 1
 	for k in n:
 		var z := z0 + 0.12 + k * (z1 - z0 - 0.2) / maxf(1.0, n - 1.0)
-		Models._w_pile(b, x0 + 0.02, z, -0.6, 0.23 + (0.42 if rail else 0.06), 0.032, k % 2 == 0)
+		Models._w_pile(b, x0 + 0.02, z, -0.6, 0.23 + ((0.42 if z < low else 0.22) if rail else 0.06), 0.032, k % 2 == 0)
 		Models._w_pile(b, x1 - 0.02, z, -0.6, 0.23 + (0.42 if rail else 0.06), 0.032, k % 2 == 1)
 	if rail:
 		for x: float in [x0 + 0.02, x1 - 0.02]:
 			for h: float in [0.42, 0.58]:
-				Models._w_bar(b, Vector3(x, h, z0 + 0.12), Vector3(x, h, z1 - 0.08), 0.013, Models.WD)
+				var end := minf(z1 - 0.08, low) if x < 1.0 and h > 0.5 else z1 - 0.08
+				Models._w_bar(b, Vector3(x, h, z0 + 0.12), Vector3(x, h, end), 0.013, Models.WD)
 
 ## A paper lantern on a string between two points.
 static func _lantern(b: MB, x: float, y: float, z: float, col := Color(0.92, 0.3, 0.16)) -> void:
@@ -300,9 +302,12 @@ static func wakaf(b: MB, lvl: int) -> void:
 				_lantern(b, x + (0.015 if x < 1.0 else -0.015) * (k + 1), 0.95 + 0.012 * k, 1.14 + k * 0.22, [Color(0.92, 0.3, 0.16), Color(0.95, 0.75, 0.25)][k % 2])
 		ModelsTown._bench(b, 1.56, 0.0, 0.4, 0.5, 0.18, 0.16)
 
-## Seaside grill, 2 x 2 on the shore with its deck out over the water (+z). The charcoal grill and its smoke-black
-## roof stand on the sand; the guests sit on mats round low tables out on the deck, under strings of lanterns.
-# people: the cook behind the grill at z 0.42 faces +z; the tables are GRILL_TABLES, four mats round each.
+## Seaside grill, 2 x 2 on the shore with its deck out over the water (+z). The charcoal pit stands in the open at the sea
+## end of the deck, along its -x side; the guests sit on mats round low tables along the other, under strings of lanterns.
+## The roof on the sand shelters the jar, the baskets, the serving table and a bench.
+# people: the cooks behind the pit at x 0.34 (z 1.8..2.76) face +x, so that nothing stands between them and the camera, which
+# always looks from the +x side: where the water lies the other way the whole grill is built mirrored (Game.Bld.flip).
+# The tables are GRILL_TABLES, four mats round each; the way to them is round the shore end of the pit to (1.14, 1.72..2.02), between the two.
 const WAYANG_FLOOR := 0.3      # the stage the dalang sits on
 const WAYANG_SCREEN_Z := 1.02   # the screen, facing the mats
 
@@ -397,26 +402,22 @@ static func wayang(b: MB, lvl: int) -> void:
 static func ikan_bakar(b: MB, lvl: int) -> void:
 	var wood := Color(0.46, 0.32, 0.2)
 	b.quad(1.92, 0.95, 1.0, 0.01, 0.5, Color(0.86, 0.78, 0.56))
-	_deck(b, 0.12, 1.88, 0.92, 2.95)
-	# the stall: four posts and a lean-to roof over the grill
+	_deck(b, 0.12, 1.88, 0.92, 2.95, true, 1.72 if lvl < 3 else 1.62)
+	b.box(0.56, 0.1, 0.16, 0.78, 0.0, 0.76, Color(0.56, 0.42, 0.28), MB.WOOD)   # steps up from the sand
+	b.box(0.56, 0.18, 0.12, 0.78, 0.0, 0.88, Color(0.56, 0.42, 0.28), MB.WOOD)
+	# the stall: four posts and a lean-to roof over the stores
 	for x: float in [0.3, 1.7]:
-		b.cyl(0.026, 0.03, 0.98, x, 0.0, 0.14, wood.darkened(0.2), MB.WOOD, 6)
-		b.cyl(0.026, 0.03, 0.82, x, 0.0, 0.84, wood.darkened(0.2), MB.WOOD, 6)
-	b.box(1.66, 0.03, 0.9, 1.0, 0.86, 0.5, Models._th(1), MB.THATCH, Vector3(0.22, 0, 0))
-	# the grill: a long trough of coals on legs, fish in split-bamboo clamps over it
-	b.box(1.0, 0.07, 0.24, 1.0, 0.36, 0.64, Color(0.2, 0.19, 0.19), MB.COL)
-	b.box(0.92, 0.012, 0.18, 1.0, 0.425, 0.64, Color(0.95, 0.42, 0.12), MB.GLOW)
-	for x: float in [0.55, 1.45]:
-		for z: float in [0.55, 0.73]:
-			b.cyl(0.014, 0.014, 0.36, x, 0.0, z, Color(0.22, 0.2, 0.2), MB.COL, 4)
-	for k in 5:
-		Models._w_fish(b, 0.64 + k * 0.18, 0.455, 0.64, 0.15, [Color(0.78, 0.6, 0.38), Color(0.62, 0.44, 0.26), Color(0.84, 0.7, 0.48)][k % 3], true)
-	# the working table beside it: a board, limes and chillies, a bowl of sambal, a stack of banana leaves
+		b.cyl(0.026, 0.03, 1.1, x, 0.0, 0.12, wood.darkened(0.2), MB.WOOD, 6)
+		b.cyl(0.026, 0.03, 0.96, x, 0.0, 0.72, wood.darkened(0.2), MB.WOOD, 6)
+	b.box(1.66, 0.03, 0.8, 1.0, 1.0, 0.42, Models._th(1), MB.THATCH, Vector3(0.22, 0, 0))
+	_grill_pit(b, lvl)
+	# under the roof: the serving table (a board, limes and chillies, a bowl of sambal, banana leaves), baskets, a jar, a bench
 	b.box(0.5, 0.3, 0.3, 0.52, 0.0, 0.3, wood, MB.WOOD)
 	b.box(0.3, 0.012, 0.2, 0.46, 0.3, 0.3, Color(0.3, 0.55, 0.22), MB.COL)
 	b.cyl(0.045, 0.03, 0.03, 0.66, 0.3, 0.26, Color(0.7, 0.16, 0.1), MB.COL, 7)
-	Props.basket(b, 1.5, 0.0, 0.26, Color(0.72, 0.79, 0.85))
-	Props.tempayan(b, 1.76, 0.0, 0.5)
+	ModelsTown._bench(b, 1.16, 0.0, 0.24, 0.5, 0.18, 0.16)
+	Props.basket(b, 1.54, 0.0, 0.26, Color(0.72, 0.79, 0.85))
+	Props.tempayan(b, 1.66, 0.0, 0.5)
 	# low tables on the deck, a mat on each of four sides, a plate of fish and cups
 	for t: Vector2 in GRILL_TABLES:
 		b.cyl(0.2, 0.2, 0.02, t.x, 0.365, t.y, wood.lightened(0.12), MB.WOOD, 10)
@@ -428,15 +429,44 @@ static func ikan_bakar(b: MB, lvl: int) -> void:
 	# lanterns on a line down both sides of the deck: more of them at each level
 	for x: float in [0.14, 1.86]:
 		Models._w_bar(b, Vector3(x, 0.65, 1.04), Vector3(x, 0.98, 1.04), 0.012, wood.darkened(0.2))
-		Models._w_bar(b, Vector3(x, 0.65, 2.86), Vector3(x, 0.98, 2.86), 0.012, wood.darkened(0.2))
+		Models._w_bar(b, Vector3(x, 0.45, 2.86), Vector3(x, 0.98, 2.86), 0.012, wood.darkened(0.2))
 		Models._w_bar(b, Vector3(x, 0.97, 1.04), Vector3(x, 0.97, 2.86), 0.003, Color(0.2, 0.2, 0.2), 3, -1.0, MB.COL)
 		for k in 2 + lvl * 2:
 			_lantern(b, x, 0.97, 1.2 + k * 1.5 / (1.0 + lvl * 2.0), [Color(0.92, 0.3, 0.16), Color(0.95, 0.75, 0.25), Color(0.3, 0.6, 0.55)][k % 3])
 	if lvl >= 2:   # a signboard of a fish, and a line across the front
-		Models._w_fish(b, 1.0, 1.02, 0.96, 0.3, Color(0.9, 0.72, 0.3))
+		Models._w_fish(b, 1.0, 1.12, 0.84, 0.3, Color(0.9, 0.72, 0.3))
 	if lvl >= 3:
 		for k in 5:
-			_lantern(b, 0.4 + k * 0.3, 0.84, 0.96, [Color(0.95, 0.75, 0.25), Color(0.92, 0.3, 0.16)][k % 2])
+			_lantern(b, 0.4 + k * 0.3, 0.92, 0.82, [Color(0.95, 0.75, 0.25), Color(0.92, 0.3, 0.16)][k % 2])
+
+## The charcoal pit: a long trough on short legs, of clay at first and of dressed stone later, standing on a tray of sand so
+## that the deck does not burn. Sticks lie across it, and on them the fish in their split-bamboo clamps, handles to the cook.
+static func _grill_pit(b: MB, lvl: int) -> void:
+	var r: Rect2 = GRILL_PIT[lvl - 1]
+	var y := DECK - 0.005
+	var c := r.get_center()
+	var clay: Color = [Color(0.66, 0.4, 0.27), Color(0.6, 0.56, 0.5), Color(0.66, 0.62, 0.56)][lvl - 1]
+	var mat := MB.PLASTER if lvl == 1 else MB.STONE
+	b.box(r.size.x + 0.1, 0.018, r.size.y + 0.1, c.x, y, c.y, Color(0.8, 0.72, 0.54), MB.COL)
+	for z: float in [r.position.y + 0.1, c.y, r.end.y - 0.1]:
+		b.box(r.size.x - 0.04, 0.06, 0.08, c.x, y + 0.012, z, clay.darkened(0.2), mat)
+	b.box(r.size.x, 0.03, r.size.y, c.x, y + 0.068, c.y, clay.darkened(0.08), mat)
+	for s: float in [-1.0, 1.0]:
+		b.box(0.032, 0.07, r.size.y, c.x + s * (r.size.x * 0.5 - 0.016), y + 0.096, c.y, clay, mat)
+		b.box(r.size.x - 0.06, 0.07, 0.032, c.x, y + 0.096, c.y + s * (r.size.y * 0.5 - 0.016), clay, mat)
+	b.box(r.size.x - 0.06, 0.02, r.size.y - 0.06, c.x, y + 0.098, c.y, Color(0.85, 0.2, 0.06), MB.FIRE)
+	var n := int(r.size.y * 37.0)
+	for k in n:   # the coals: they glow while somebody cooks, and lie dark when the grill is shut
+		var q := Vector2(fposmod(k * 0.618, 1.0), (k + 0.5) / n)
+		b.sph(0.02 + 0.006 * (k % 3), r.position.x + 0.055 + q.x * (r.size.x - 0.11), y + 0.122, r.position.y + 0.05 + q.y * (r.size.y - 0.1), Color(1.0, 0.44, 0.12), MB.FIRE, Vector3(1.2, 0.7, 1.2), 5, 3, 0.3, k)
+	for x: float in [c.x - 0.075, c.x + 0.075]:
+		Models._w_bar(b, Vector3(x, y + 0.17, r.position.y), Vector3(x, y + 0.17, r.end.y), 0.006, Color(0.3, 0.27, 0.24), 4, -1.0, MB.COL)
+	# the fish; where the cooks stand there is room for the one each of them has in hand (AnimsGrill)
+	for z: float in ([1.94, 2.06, 2.47, 2.58] if lvl == 1 else ([2.12, 2.24, 2.47, 2.58] if lvl == 2 else [1.91, 2.01, 2.23, 2.33, 2.55, 2.65])):
+		var was := b.base
+		b.base = was * Transform3D(Basis(Vector3(0, 0, 1), -PI * 0.5) * Basis(Vector3.UP, PI * 0.5), Vector3(c.x - 0.13, y + 0.186, z))
+		AnimsGrill.clamp_(b)
+		b.base = was
 
 
 # ---------- the academy: a hall of books, a reading verandah, and a tower to watch the stars from ----------
