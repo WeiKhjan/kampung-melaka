@@ -28,7 +28,8 @@ const HOURS := ["dawn", "day", "dusk", "night"]
 
 ## id -> what it is. n: its name; d: one plain fact; hours: how much it likes to be out at dawn, by day, at dusk, at
 ## night (0: never); wet: the same in the rain; count: how many; poses: its meshes (SmallArt); fly: the poses that
-## beat their wings; shade: whether it throws a shadow; sound: what the ear may make of it. New ones at the end.
+## beat their wings; shade: whether it throws a shadow; sound: what the ear may make of it; sites: only on these
+## places; rare: only on so many of the nights (or days); beat: [pace, glide] of its wings. New ones at the end.
 const KINDS := {
 	"tekukur": {"n": ["斑鸠", "Spotted Dove", "Tekukur"],
 		"d": ["珠颈斑鸠爱停在屋脊上咕咕叫，一有动静就一齐飞起。", "Spotted doves sit cooing on the roof ridge, and all fly up together at a fright.", "Tekukur suka bertenggek di bumbung sambil berkukur, lalu terbang serentak bila terkejut."],
@@ -45,6 +46,54 @@ const KINDS := {
 	"kelip": {"n": ["萤火虫", "Fireflies", "Kelip-kelip"],
 		"d": ["河边的萤火虫聚在一棵树上，一齐亮、一齐暗，像一盏灯。", "Kelip-kelip: fireflies that gather in a riverside tree and flash together like one lamp.", "Kelip-kelip berkumpul di pokok tepi sungai dan berkelip serentak seperti sebuah pelita."],
 		"hours": [0.0, 0.0, 0.3, 1.0], "wet": 0.0, "count": 3, "poses": [], "fly": [], "shade": false, "sound": ""},
+	"ibu_ayam": {"n": ["母鸡带小鸡", "Hen with Chicks", "Ibu Ayam dan Anak"],
+		"d": ["母鸡领着一串小鸡在院子里找食，有时排着队穿过小路。", "A hen leads her chicks about the yard, and now and then across the path in a file.", "Ibu ayam membawa anak-anaknya mencari makan di laman, kadang-kadang beratur melintas jalan."],
+		"hours": [0.9, 1.0, 0.5, 0.0], "wet": 0.0, "count": 5, "poses": ["hen", "chick"], "fly": [], "shade": true, "sound": "cluck"},
+	"itik": {"n": ["鸭子", "Ducks", "Itik"],
+		"d": ["鸭子一只跟一只在水塘里游，头朝下找吃的，也上岸理毛。", "Ducks paddle about the pond one behind the other, tip up to feed and come out on the bank to preen.", "Itik berenang beriring di kolam, menjunamkan kepala mencari makan dan naik ke tebing membersih bulu."],
+		"hours": [0.8, 1.0, 0.7, 0.0], "wet": 1.0, "count": 4, "poses": ["duck_swim", "duck_stand"], "fly": [], "shade": true, "sound": "quack"},
+	"pipit": {"n": ["文鸟", "Munias", "Pipit"],
+		"d": ["稻子一黄，成群的文鸟就来啄谷，有人走近便一齐飞起。", "Munias come in flocks when the rice turns gold, and rise in a cloud when anybody walks by.", "Pipit datang berkawan bila padi menguning, dan terbang serentak bila orang lalu."],
+		"hours": [0.8, 1.0, 0.6, 0.0], "wet": 0.2, "count": 8, "poses": ["munia", "munia_fly"], "fly": [1], "shade": false, "sound": "chirp", "beat": [1.9, 0.1]},
+	"pepatung": {"n": ["蜻蜓", "Dragonflies", "Pepatung"],
+		"d": ["蜻蜓在稻田的水面上停在半空，忽然一闪又换个地方。", "Dragonflies hang in the air over the paddy water, dart a little way and hang again.", "Pepatung terapung di udara di atas air sawah, memecut sedikit lalu terapung semula."],
+		"hours": [0.4, 1.0, 0.5, 0.0], "wet": 0.0, "count": 5, "poses": ["dragonfly_red", "dragonfly_blue"], "fly": [], "shade": false, "sound": ""},
+	"kera": {"n": ["长尾猴", "Macaques", "Kera"],
+		"d": ["长尾猴从林边下来找果子吃，孩子一走近就逃回树上。", "Long-tailed macaques come down from the forest's edge for fruit, and are off into the trees when a child comes near.", "Kera turun dari pinggir hutan mencari buah, dan lari ke pokok bila budak-budak datang."],
+		"hours": [0.7, 1.0, 0.6, 0.0], "wet": 0.2, "count": 3, "poses": ["macaque_sit", "macaque_walk"], "fly": [], "shade": true, "sound": "chatter"},
+	"tupai": {"n": ["松鼠", "Squirrel", "Tupai"],
+		"d": ["松鼠在树干上上下下，见人就绕到树的另一边。", "A squirrel runs up and down the trunk, and slips round to the far side when people come.", "Tupai naik turun batang pokok, dan berpusing ke sebelah sana bila orang datang."],
+		"hours": [0.9, 1.0, 0.5, 0.0], "wet": 0.2, "count": 2, "poses": ["squirrel"], "fly": [], "shade": false, "sound": ""},
+	"pelanduk": {"n": ["鼠鹿", "Mousedeer", "Pelanduk"],
+		"d": ["鼠鹿只有猫那么大，黄昏才从林边探出头来，一有动静就跑回去。", "The mousedeer is no bigger than a cat; it peeps out of the forest at dusk and darts back at the least sound.", "Pelanduk hanya sebesar kucing; ia menjenguk dari pinggir hutan waktu senja dan melompat masuk semula bila terdengar bunyi."],
+		"hours": [0.7, 0.0, 1.0, 0.35], "wet": 0.3, "count": 1, "poses": ["mousedeer"], "fly": [], "shade": true, "sound": ""},
+	"memerang": {"n": ["水獭", "Otters", "Memerang"],
+		"d": ["水獭一家顺着河游，钻到水下捉鱼，也爱上岸打滚。", "An otter family swims along the river, dives for fish and likes to roll on the bank.", "Sekeluarga memerang berenang di sungai, menyelam menangkap ikan dan suka berguling di tebing."],
+		"hours": [1.0, 0.6, 0.9, 0.3], "wet": 0.8, "count": 4, "poses": ["otter_swim", "otter_land"], "fly": [], "shade": false, "sound": "squeak"},
+	"biawak": {"n": ["巨蜥", "Monitor Lizard", "Biawak"],
+		"d": ["巨蜥趴在河岸上晒太阳，人一走近就滑进水里。", "A water monitor suns itself on the bank and slides into the water when people come near.", "Biawak berjemur di tebing dan meluncur ke dalam air bila orang menghampiri."],
+		"hours": [0.3, 1.0, 0.4, 0.0], "wet": 0.3, "count": 1, "poses": ["monitor"], "fly": [], "shade": true, "sound": ""},
+	"ketam": {"n": ["沙蟹", "Ghost Crabs", "Ketam Angin"],
+		"d": ["沙蟹在沙滩上横着跑，稍有动静就钻回洞里。", "Ghost crabs run sideways over the sand and are down their holes at the least stir.", "Ketam angin berlari mengiring di pasir dan masuk ke lubang bila ada gerak-geri."],
+		"hours": [0.8, 0.6, 1.0, 0.7], "wet": 0.5, "count": 6, "poses": ["crab"], "fly": [], "shade": false, "sound": ""},
+	"belacak": {"n": ["弹涂鱼", "Mudskippers", "Ikan Belacak"],
+		"d": ["弹涂鱼是会上岸的鱼，用鳍撑着身子在泥滩上跳，还会竖起背上的鳍。", "Mudskippers are fish that come out on the mud, prop themselves on their fins and put up the sail on their backs.", "Ikan belacak ialah ikan yang naik ke lumpur, bertongkat pada siripnya dan menegakkan sirip belakang."],
+		"hours": [0.6, 1.0, 0.7, 0.0], "wet": 1.0, "count": 4, "poses": ["mudskipper", "mudskipper_fin"], "fly": [], "shade": false, "sound": ""},
+	"penyu": {"n": ["海龟", "Sea Turtle", "Penyu"],
+		"d": ["有的夜里，海龟会爬上热浪岛的沙滩，在沙里下蛋，再回到海里。", "On some nights a green turtle comes up the beach of Redang, lays her eggs in the sand and goes back to the sea.", "Pada malam-malam tertentu, penyu naik ke pantai Redang, bertelur di dalam pasir lalu kembali ke laut."],
+		"hours": [0.0, 0.0, 0.0, 1.2], "wet": 0.6, "count": 1, "poses": ["turtle"], "fly": [], "shade": false, "sound": "", "sites": [8], "rare": 0.4},
+	"pucung": {"n": ["苍鹭", "Heron", "Pucung"],
+		"d": ["黄昏时苍鹭站在浅水里一动不动，等鱼游近了才猛地一啄。", "At dusk a heron stands quite still in the shallows until a fish comes close, and then strikes.", "Waktu senja pucung berdiri kaku di air cetek menunggu ikan hampir, lalu mematuk pantas."],
+		"hours": [0.8, 0.15, 1.0, 0.3], "wet": 0.7, "count": 1, "poses": ["heron", "heron_strike", "heron_fly"], "fly": [2], "shade": true, "sound": "", "beat": [0.55, 0.2]},
+	"kelawar": {"n": ["蝙蝠", "Bats", "Kelawar"],
+		"d": ["天一黑，小蝙蝠就出来，在屋顶上空追着蚊虫飞。", "At nightfall small bats come out to chase insects over the roofs.", "Bila hari gelap, kelawar kecil keluar memburu serangga di atas bumbung."],
+		"hours": [0.0, 0.0, 0.9, 0.7], "wet": 0.0, "count": 10, "poses": ["bat"], "fly": [0], "shade": false, "sound": "", "beat": [2.3, 0.0]},
+	"layang": {"n": ["燕子", "Swallows", "Layang-layang"],
+		"d": ["燕子清晨成群飞出去，白天贴着水面捉虫，黄昏回到屋脊上过夜。", "Swallows leave in a flock at dawn, skim the water for insects by day and come back to roost on the ridge at dusk.", "Layang-layang keluar berkawan waktu subuh, menyambar serangga di permukaan air pada siang hari dan pulang bertenggek di bumbung waktu senja."],
+		"hours": [1.0, 0.35, 1.0, 0.45], "wet": 0.2, "count": 8, "poses": ["swallow", "swallow_fly"], "fly": [1], "shade": false, "sound": "twitter", "beat": [1.5, 0.5]},
+	"enggang": {"n": ["犀鸟", "Hornbills", "Enggang"],
+		"d": ["犀鸟成双成对，高高飞过婆罗洲的森林，翅膀呼呼作响。", "Hornbills go in pairs, crossing high over the forests of Borneo with a rush of wings.", "Enggang terbang berpasangan tinggi di atas hutan Borneo, sayapnya berdesing."],
+		"hours": [0.9, 0.6, 0.9, 0.0], "wet": 0.3, "count": 2, "poses": ["hornbill_fly"], "fly": [0], "shade": false, "sound": "wings", "sites": [1, 4, 5, 6], "beat": [0.51, 0.88]},
 }
 ## The ones that others keep, for the name under the finger.
 const OTHERS := {
@@ -68,6 +117,10 @@ class Critter:
 	var ph := 0.0          # its own phase, 0..1: so that no two move alike
 	var n := 0
 	var aux := Vector3.ZERO
+	var gx := -99.0        # where its footing was last looked up, and what it was
+	var gz := -99.0
+	var gy := 0.0
+	var gwet := false
 
 class Band:
 	var id := ""
@@ -86,6 +139,11 @@ class Band:
 	var stir := 0.0        # seconds left in which it is worth looking at
 	var what := ""         # ...and what it is doing then
 	var did := {}          # what it has been seen to do, and how often (checks)
+	var lag := 0.0         # time not yet lived through (out of the picture it moves in longer steps)
+	var seen := true       # in the picture?
+	var ok := true         # is its place still good? (asked every little while)
+	var ok_at := -9.0
+	var ok_k := -1
 	func out() -> bool:
 		return state != "away"
 
@@ -102,6 +160,8 @@ var clock := 0.0
 var low := false
 var cost_us := 0                # time spent here, all told, and in how many frames (checks)
 var frames := 0
+var prof := {}                  # kind -> time spent on it (checks: only while `profile` is on)
+var profile := false
 var cast_at := ""               # the hour and weather the cast was last chosen for
 var hold := PackedStringArray() # review: only these are out, whatever the hour (empty: the usual choice)
 var keep_out: Array = []        # [middle, radius] of the feasts' scenes: nobody small goes there
@@ -118,6 +178,14 @@ var _ring_t := PackedFloat32Array()   # each ring: when it began (-1: not on)
 var _ring_at := PackedVector3Array()
 var _ring_size := PackedFloat32Array()
 var _roofs := {}                # mesh -> where birds can sit on it, in its own frame
+var _edges: Array = []          # the forest's edge: [at the edge, hidden among the trees]
+var _hovers: Array = []         # where dragonflies hang over the water's edge
+var _air_mid := Vector3.ZERO    # the middle of what flies round over the kampung
+var _seen_t := 0.0
+var _kerbau: Array = []         # the buffaloes, looked up every second
+var _kerbau_t := 0.0
+var _rare := {}                 # kind -> whether this is one of its nights
+var _hour_was := ""
 var _tag: Control
 var _tag_t := 0.0
 var _tag_for := Vector3.ZERO
@@ -175,11 +243,15 @@ func _begin() -> void:
 		var fly: Array = band.def["fly"]
 		var poses: Array = band.def["poses"]
 		for p in poses.size():
-			band.mms.append(_swarm(SmallArt.mesh(poses[p]), n, p in fly, bool(band.def["shade"]) and not (p in fly)))
+			band.mms.append(_swarm(SmallArt.mesh(poses[p]), n, p in fly, bool(band.def["shade"]) and not (p in fly), band.def.get("beat", [1.0, 0.25])))
 	_blds = -1
 	_survey_t = 0.0
 	_cast_t = 0.0
 	cast_at = ""
+	_hour_was = ""
+	_rare.clear()
+	_edges.clear()
+	_hovers.clear()
 
 ## How many of a kind there are: half as many in the Saver setting.
 func count_of(id: String) -> int:
@@ -191,7 +263,7 @@ func set_low(v: bool) -> void:
 		low = v
 		_begin()
 
-func _swarm(mesh: Mesh, n: int, flies: bool, shade: bool) -> MultiMeshInstance3D:
+func _swarm(mesh: Mesh, n: int, flies: bool, shade: bool, beat: Array = [1.0, 0.25]) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = flies
@@ -202,7 +274,7 @@ func _swarm(mesh: Mesh, n: int, flies: bool, shade: bool) -> MultiMeshInstance3D
 		mm.set_instance_transform(k, GONE)
 		if flies:
 			mm.set_instance_color(k, Color.WHITE)
-			mm.set_instance_custom_data(k, Color(_rng.randf(), 1.0, 0.0, 0.25))
+			mm.set_instance_custom_data(k, Color(_rng.randf(), float(beat[0]) * (1.0 + 0.02 * k), 0.0, float(beat[1])))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.custom_aabb = AABB(Vector3(0, -1, 0), Vector3(Terrain.N, 12, Terrain.N))
@@ -231,29 +303,86 @@ func _process(dt: float) -> void:
 		_survey_t = 6.0
 		_survey()
 	_cast_t -= dt
+	if hour() != _hour_was:   # a new hour: is this one of the nights of those that come rarely?
+		_hour_was = hour()
+		for id: String in bands:
+			if KINDS[id].has("rare"):
+				_rare[id] = _rng.randf() < float(KINDS[id]["rare"])
 	var now := hour() + ("/rain" if sky.raining else "")
 	if _cast_t <= 0.0 or now != cast_at:
 		_cast_t = RECAST
 		cast_at = now
 		_cast()
 	var near := rig == null or rig.zoom < FAR
+	_seen_t -= dt
+	var look := _seen_t <= 0.0
+	if look:
+		_seen_t = 0.5
 	for id: String in bands:
 		var band: Band = bands[id]
 		band.stir = maxf(0.0, band.stir - dt)
 		if not band.want and not band.out():
 			continue
+		if band.spots.is_empty():   # its last place has gone
+			if band.out():
+				_hide(band)
+			continue
+		if look:
+			band.seen = near and _in_view(band)
+		band.lag += dt
+		if not band.seen and band.lag < COARSE:
+			continue   # out of the picture: in longer steps
+		var step := band.lag
+		band.lag = 0.0
+		var t0 := Time.get_ticks_usec() if profile else 0
 		match id:
-			"tekukur": _doves(band, dt)
-			"bangau": _egrets(band, dt)
-			"ikan": _fish(band, dt)
-			"raja_udang": _kingfisher(band, dt)
-			"kelip": _kelip(band, dt)
+			"tekukur": _doves(band, step)
+			"bangau": _egrets(band, step)
+			"ikan": _fish(band, step)
+			"raja_udang": _kingfisher(band, step)
+			"kelip": _kelip(band, step)
+			"ibu_ayam": _hen(band, step)
+			"itik": _ducks(band, step)
+			"pipit": _munias(band, step)
+			"pepatung": _dragonflies(band, step)
+			"kera": _macaques(band, step)
+			"tupai": _squirrels(band, step)
+			"pelanduk": _mousedeer(band, step)
+			"memerang": _otters(band, step)
+			"biawak": _monitor(band, step)
+			"ketam": _crabs(band, step)
+			"belacak": _mudskippers(band, step)
+			"penyu": _turtle(band, step)
+			"pucung": _heron(band, step)
+			"kelawar": _bats(band, step)
+			"layang": _swallows(band, step)
+			"enggang": _hornbills(band, step)
+		if profile:
+			prof[id] = int(prof.get(id, 0)) + Time.get_ticks_usec() - t0
 		for mi in band.mms:
 			mi.visible = near
 	_run_rings(dt)
 	_run_tag(dt)
 	cost_us += Time.get_ticks_usec() - us
 	frames += 1
+
+const COARSE := 0.2   # seconds between two steps of a kind that nobody can see
+
+## Is any of a band in the picture (or a little outside it)?
+func _in_view(band: Band) -> bool:
+	if rig == null:
+		return true
+	var vp := rig.vp_size()
+	var box := Rect2(-vp * 0.15, vp * 1.3)
+	for c in band.all:
+		if c.pose >= 0 and box.has_point(rig.screen_of(c.pos)):
+			return true
+	for n in band.props:
+		if box.has_point(rig.screen_of(n.position)):
+			return true
+	if band.at >= 0 and band.at < band.spots.size():
+		return box.has_point(rig.screen_of(_spot_mid(band, band.at)))
+	return false
 
 ## The hour as the animals know it.
 func hour() -> String:
@@ -271,6 +400,12 @@ func liking(id: String) -> float:
 	var band: Band = bands[id]
 	if band.spots.is_empty():
 		return 0.0
+	if band.def.has("sites") and not (_site in (band.def["sites"] as Array)):
+		return 0.0
+	if band.def.has("rare") and not bool(_rare.get(id, false)):
+		return 0.0
+	if id == "pipit" and _ripe_fields(band).is_empty():
+		return 0.0   # (they come for the ripe rice only)
 	var w := float(band.def["hours"][HOURS.find(hour())])
 	if sky.raining:
 		w *= float(band.def["wet"])
@@ -510,6 +645,7 @@ func _survey() -> void:
 	var first := (bands["ikan"] as Band).spots.is_empty() and _blds < 0
 	if first:
 		_survey_water()
+		_survey_land()
 	var n := game.blds.size() if game != null else 0
 	var sig := n
 	if game != null:
@@ -575,10 +711,14 @@ func _spread(pts: Array, apart: float, most: int) -> Array:
 				break
 	return out
 
-## Roofs for the doves and bunds for the egrets.
+## What has been built: roofs for the doves and the swallows, bunds for the egrets, ripe rice for the munias, paddy
+## water for the dragonflies, yards for the hen and her chicks.
 func _survey_built() -> void:
 	var roofs: Array = []
 	var fields: Array = []
+	var rice: Array = []
+	var yards: Array = []
+	var hovers: Array = _hovers.duplicate()
 	if game != null:
 		for b in game.blds:
 			if b.node == null or not is_instance_valid(b.node):
@@ -588,11 +728,29 @@ func _survey_built() -> void:
 				if pts.size() >= (bands["tekukur"] as Band).all.size():
 					roofs.append([b, pts])
 			elif b.id == "sawah" and fields.size() < 8:
+				var xf := b.node.transform
 				var pts := PackedVector3Array()
 				for q: Vector3 in BUND:
-					pts.append(b.node.transform * q)
+					pts.append(xf * q)
 				fields.append([b, pts])
-	for e: Array in [["tekukur", roofs], ["bangau", fields]]:
+				var in_it := PackedVector3Array()   # the middles of the four plots, the scarecrow's two shoulders, the middle
+				for r: Rect2 in Paddy.PLOTS:
+					in_it.append(xf * Vector3(r.get_center().x, 0.27, r.get_center().y))
+				in_it.append(xf * Vector3(0.43, 0.597, 2.355))
+				in_it.append(xf * Vector3(0.81, 0.597, 2.285))
+				in_it.append(xf * Vector3(1.5, 0.3, 1.5))
+				rice.append([b, in_it])
+				hovers.append([xf * Vector3(1.93, 0.38, 0.77), 0.5, true])
+				hovers.append([xf * Vector3(1.11, 0.38, 2.2), 0.5, true])
+			if b.id == "rumah" and yards.size() < 24:
+				var door := game.door(b)
+				for k in 5:
+					var q := door + Vector2.from_angle(k * 1.3 + b.i * 0.7) * (0.9 + 0.35 * k)
+					if free_at(q) and not game.occ.has(Vector2i(floori(q.x), floori(q.y))) and _clear(door, q):
+						yards.append([Vector3(q.x, ground_y(q), q.y), Vector3(door.x, ground_y(door), door.y)])
+	(bands["ibu_ayam"] as Band).spots = yards
+	(bands["pepatung"] as Band).spots = hovers
+	for e: Array in [["tekukur", roofs], ["bangau", fields], ["layang", roofs], ["pipit", rice]]:
 		var band: Band = bands[e[0]]
 		var on: Game.Bld = band.spots[band.at][0] if band.at >= 0 and band.at < band.spots.size() else null
 		var to: Game.Bld = band.spots[band.next][0] if band.next >= 0 and band.next < band.spots.size() else null
@@ -606,7 +764,7 @@ func _survey_built() -> void:
 				next = k
 		if band.state == "up":
 			band.next = next   # (the roof they were making for has gone: away, and back another time)
-		elif band.out():
+		elif band.state == "sit":
 			band.at = at
 			if at < 0:   # the roof or the field they were on has gone: up and off to another
 				_flush(band, "moved")
@@ -721,11 +879,13 @@ static func _ridge(m: Mesh) -> PackedVector3Array:
 
 # ---------- birds that sit together and fly up together ----------
 
-## Sends a band up: to another of its spots, or away for good (next = -1) when it is no longer wanted.
-func _flush(band: Band, why: String) -> void:
+## Sends a band up: to another of its spots (to: that one), or away for good (next = -1) when it is no longer wanted.
+func _flush(band: Band, why: String, to := -2) -> void:
 	var n := band.spots.size()
 	band.next = -1
-	if band.want and n > 0:
+	if to > -2:
+		band.next = to   # (the caller knows where)
+	elif band.want and n > 0:
 		band.next = _rng.randi() % n
 		if band.next == band.at and n > 1:
 			band.next = (band.next + 1 + _rng.randi() % (n - 1)) % n
@@ -778,9 +938,9 @@ func _in_air(band: Band, dt: float, fly_pose: int, perch: Callable, speed: float
 	return down
 
 ## Comes in from afar to one of its spots.
-func _arrive(band: Band) -> void:
+func _arrive(band: Band, to := -1) -> void:
 	band.at = -1
-	band.next = _rng.randi() % band.spots.size()
+	band.next = to if to >= 0 else _rng.randi() % band.spots.size()
 	band.state = "up"
 	band.t = 0.0
 	var from := _afar(_spot_mid(band, band.next))
@@ -881,8 +1041,11 @@ func _egrets(band: Band, dt: float) -> void:
 	band.t += dt
 	var plough: Kerbau = null
 	if is_inside_tree():
-		for kb: Node in get_tree().get_nodes_in_group("kerbau"):
-			if (kb as Kerbau).b == b and (kb as Kerbau).pulling():
+		if clock - _kerbau_t > 1.0 or clock < _kerbau_t:
+			_kerbau_t = clock
+			_kerbau = get_tree().get_nodes_in_group("kerbau")
+		for kb: Variant in _kerbau:
+			if is_instance_valid(kb) and (kb as Kerbau).b == b and (kb as Kerbau).pulling():
 				plough = kb
 	var scare := false
 	if plough == null and band.t > 10.0:
@@ -1138,8 +1301,8 @@ func _top(band: Band, k: int) -> Vector3:
 	var n := band.props[mini(k, band.props.size() - 1)]
 	return n.transform * SmallArt.STAKE_TOP
 
-## Kelip-kelip: at night the fireflies of a riverside tree flash together, all the trees in one time. They go dark
-## for a while when people come close, and light up again when it is quiet.
+## Kelip-kelip: at night the fireflies of a riverside tree flash together, all the trees in one time; now and then
+## the trees answer one another for a while. They go dark when people come close, and light up again when it is quiet.
 func _kelip(band: Band, dt: float) -> void:
 	const EACH := 34
 	if band.props.is_empty():
@@ -1180,6 +1343,13 @@ func _kelip(band: Band, dt: float) -> void:
 	var night := smoothstep(0.55, 0.9, sky.night)
 	var beat := pow(maxf(0.0, sin(clock * TAU / 0.95)), 3.0)   # short flashes, all in one time
 	var any := false
+	band.wait -= dt
+	if band.wait <= 0.0:   # for a while the trees answer one another, each flashing in the other's dark
+		band.wait = _rng.randf_range(22.0, 40.0)
+		band.t = 7.0
+		_note(band, "answer", 7.0)
+	band.t = maxf(0.0, band.t - dt)
+	var off := pow(maxf(0.0, sin(clock * TAU / 0.95 + PI)), 3.0)
 	for mi: MultiMeshInstance3D in band.props:
 		var quiet := person_near(Vector2(mi.position.x, mi.position.z), 1.5, true) == null
 		var lit: float = move_toward(float(mi.get_meta(&"lit")), night if band.want and quiet else 0.0, dt * (0.25 if quiet else 1.5))
@@ -1189,12 +1359,1601 @@ func _kelip(band: Band, dt: float) -> void:
 		mi.visible = lit > 0.01
 		if mi.visible:
 			any = true
-			(mi.material_override as StandardMaterial3D).albedo_color = Color(1.9, 2.1, 0.7, lit * (0.12 + 0.88 * beat))
+			var mine := off if band.t > 0.0 and band.props.find(mi) % 2 == 1 else beat
+			(mi.material_override as StandardMaterial3D).albedo_color = Color(1.9, 2.1, 0.7, lit * (0.12 + 0.88 * mine))
 			mi.position.y = float(band.spots[band.props.find(mi)].y) + 0.03 * sin(clock * 0.6 + mi.position.x)
 	if any and beat > 0.9:
 		_note(band, "flash", 2.0)
 	if not any and not band.want:
 		band.state = "away"
+
+# ---------- the land, looked over once ----------
+
+## The direction from a point on land to the nearest water (zero: none within reach).
+func _water_dir(p: Vector2) -> Vector2:
+	var best := Vector2.ZERO
+	var bd := 99.0
+	for k in 8:
+		var d := Vector2.from_angle(k * TAU / 8.0)
+		var wd := Terrain.water_dist(p.x + d.x * 0.35, p.y + d.y * 0.35)
+		if wd < bd:
+			bd = wd
+			best = d
+	return best
+
+## What the land itself gives besides water: the forest's edge, trunks, banks, shallows, mud, sand. Looked at once
+## for each place; whether a spot is still free (something may have been built there) is asked again when it is used.
+func _survey_land() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1543 + _site
+	var s: Dictionary = Terrain.site()
+	var heart := Vector2(float(s["istana"][0]) + 2.0, float(s["istana"][1]) + 3.0)
+	var edges: Array = []     # [at the edge, hidden among the trees]
+	var trunks: Array = []    # [foot, radius, how high the bare trunk goes, tile]
+	var banks: Array = []     # [on the bank, in the water, along the bank]
+	var wades: Array = []     # [in the shallows, facing the water]
+	var sands: Array = []     # on the beach
+	var muds: Array = []      # [at the water's edge, in the water]
+	var lanes: Array = []     # [in the sea, up the beach]
+	var swims: Array = []     # [on still water, on its bank]
+	var runs: Array = []      # [in the river, on its bank]
+	var hovers: Array = []    # [over the water's edge, radius, false]
+	var seen := {}
+	for k in 5200:
+		var p := Vector2(rng.randf_range(1.5, Terrain.N - 1.5), rng.randf_range(1.5, Terrain.N - 1.5))
+		var wd := Terrain.water_dist(p.x, p.y)
+		var sea := Terrain.sea_w(p.x, p.y, wd)
+		var t := Vector2i(floori(p.x), floori(p.y))
+		if wd < 0.0:
+			if sea > 0.5:
+				if _site == 8 and Terrain.sea_beach() and wd < -0.2 and wd > -0.45 and lanes.size() < 10:
+					var d := _bank_dir(p)
+					var nest := p + d * (-wd + 1.0)
+					if d != Vector2.ZERO and terrain.tile(floori(nest.x), floori(nest.y)) == Terrain.SAND and free_at(nest):
+						lanes.append([Vector3(p.x, Terrain.WATER_Y - 0.03, p.y), Vector3(nest.x, ground_y(nest), nest.y)])
+				continue
+			if not calm_water(p, 0.04):
+				continue
+			var d := _bank_dir(p)
+			if wd > -0.16 and wd < -0.05 and wades.size() < 24 and d != Vector2.ZERO:
+				wades.append([Vector3(p.x, Terrain.WATER_Y - 0.04, p.y), atan2(-d.x, -d.y)])
+				if hovers.size() < 10:
+					hovers.append([Vector3(p.x - d.x * 0.3, Terrain.WATER_Y + 0.13, p.y - d.y * 0.3), 0.4, false])
+			elif wd < -0.35 and wd > -1.0 and swims.size() < 30:
+				var bank := Vector3.INF
+				var q := p + d * (-wd + 0.35)
+				if d != Vector2.ZERO and free_at(q):
+					bank = Vector3(q.x, ground_y(q), q.y)
+				var e := [Vector3(p.x, Terrain.WATER_Y, p.y), bank]
+				if Terrain.pond_dist(p.x, p.y) < 0.0:
+					swims.push_front(e)   # a pond before a river
+				else:
+					swims.append(e)
+			if Terrain.has_river() and Terrain.river_dist(p.x, p.y) < -0.3 and runs.size() < 46:
+				var bank := Vector3.INF
+				var q := p + d * (-wd + 0.4)
+				if d != Vector2.ZERO and wd > -0.9 and free_at(q):
+					bank = Vector3(q.x, ground_y(q), q.y)
+				runs.append([Vector3(p.x, Terrain.WATER_Y, p.y), bank, PackedInt32Array()])
+			continue
+		var kind := terrain.tile(t.x, t.y)
+		if wd > 0.03 and wd < 0.115:
+			if muds.size() < 30 and kind != Terrain.ROCK and terrain.bars(p, 0.1).is_empty() and (sea < 0.5 or not Terrain.sea_beach()) \
+					and (p.y > Terrain.SEA_Z - 9.0 or Terrain.pond_dist(p.x, p.y) < 0.3 or sea > 0.5):
+				var d := _water_dir(p)
+				var w := p + d * (wd + 0.3)
+				if d != Vector2.ZERO and Terrain.water_dist(w.x, w.y) < -0.1:
+					muds.append([Vector3(p.x, maxf(ground_y(p), Terrain.WATER_Y + 0.004), p.y), Vector3(w.x, Terrain.WATER_Y, w.y)])
+			continue
+		if wd > 0.15 and wd < 0.5 and sea < 0.3 and banks.size() < 24 and free_at(p):
+			var d := _water_dir(p)
+			var w := p + d * (wd + 0.4)
+			if d != Vector2.ZERO and calm_water(w, 0.2):
+				banks.append([Vector3(p.x, ground_y(p), p.y), Vector3(w.x, Terrain.WATER_Y, w.y), atan2(d.x, d.y) + PI * 0.5])
+				continue
+		if sea > 0.6 and Terrain.sea_beach() and wd > 0.3 and wd < 1.3 and kind == Terrain.SAND and sands.size() < 40 and free_at(p):
+			sands.append(Vector3(p.x, ground_y(p), p.y))
+			continue
+		var f := Terrain.forest(p.x, p.y)
+		if f > -1.1 and f < -0.3 and edges.size() < 40 and kind in [Terrain.GRASS, Terrain.SAND, Terrain.CLEARED] and free_at(p):
+			var g := Vector2(Terrain.forest(p.x + 0.4, p.y) - Terrain.forest(p.x - 0.4, p.y), Terrain.forest(p.x, p.y + 0.4) - Terrain.forest(p.x, p.y - 0.4))
+			if g.length() < 0.05:
+				continue
+			g = g.normalized()
+			var h := p + g * (-f + 0.9)
+			if h.x > 1.0 and h.y > 1.0 and h.x < Terrain.N - 1.0 and h.y < Terrain.N - 1.0 and terrain.tile(floori(h.x), floori(h.y)) == Terrain.JUNGLE and Terrain.water_dist(h.x, h.y) > 0.3:
+				edges.append([Vector3(p.x, ground_y(p), p.y), Vector3(h.x, ground_y(h), h.y)])
+		elif f > 0.0 and f < 1.3 and trunks.size() < 30 and not seen.has(t) and terrain.has_trunk(t.x, t.y):
+			seen[t] = true
+			var crowns := terrain._measure_crowns(t.y * Terrain.N + t.x)
+			if crowns.is_empty():
+				continue
+			var tr: Array = terrain.trunk(t.x, t.y)
+			var foot := float(crowns[0][3])
+			var top := float(crowns[0][2])
+			var at: Vector2 = tr[0]
+			trunks.append([Vector3(at.x, foot, at.y), clampf(float(tr[1]), 0.04, 0.2), clampf((top - foot) * 0.4, 0.5, 1.2), t])
+	# the otters' way along the river: from each place in it, the others that can be swum to in a straight line
+	for i in runs.size():
+		var a: Vector3 = runs[i][0]
+		var near := PackedInt32Array()
+		for j in runs.size():
+			var b: Vector3 = runs[j][0]
+			var d := a.distance_to(b)
+			if i == j or d > 3.2 or d < 0.8:
+				continue
+			var ok := true
+			for q in 7:
+				var m := a.lerp(b, (q + 1) / 8.0)
+				if Terrain.water_dist(m.x, m.z) > -0.15:
+					ok = false
+					break
+			if ok:
+				near.append(j)
+		runs[i][2] = near
+	var crabs: Array = []     # [middle, the holes]
+	for mid: Vector3 in _spread(sands, 3.0, 8):
+		var holes := PackedVector3Array([mid])
+		for k in 16:
+			var q := Vector2(mid.x, mid.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.3, 1.1)
+			var wd := Terrain.water_dist(q.x, q.y)
+			if wd > 0.25 and wd < 1.4 and terrain.tile(floori(q.x), floori(q.y)) == Terrain.SAND and free_at(q):
+				var ok := true
+				for h in holes:
+					if Vector2(h.x - q.x, h.z - q.y).length() < 0.3:
+						ok = false
+				if ok:
+					holes.append(Vector3(q.x, ground_y(q), q.y))
+					if holes.size() >= 6:
+						break
+		if holes.size() >= 3:
+			crabs.append([mid, holes])
+	_edges = edges
+	_hovers = hovers
+	(bands["kera"] as Band).spots = edges
+	(bands["pelanduk"] as Band).spots = edges
+	(bands["tupai"] as Band).spots = trunks
+	(bands["biawak"] as Band).spots = banks
+	(bands["pucung"] as Band).spots = wades
+	(bands["ketam"] as Band).spots = crabs
+	(bands["belacak"] as Band).spots = muds
+	(bands["penyu"] as Band).spots = lanes
+	var landing: Array = swims.filter(func(e: Array) -> bool: return e[1] != Vector3.INF)
+	(bands["itik"] as Band).spots = landing if not landing.is_empty() else swims   # (where they can come out to preen, if anywhere)
+	(bands["memerang"] as Band).spots = runs
+	(bands["kelawar"] as Band).spots = [Vector3(heart.x, 0, heart.y)]
+	(bands["enggang"] as Band).spots = [Vector3(heart.x, 0, heart.y)]
+
+## Is a spot of a band still good to be at? (Something may have been built on it since the land was looked over.)
+func _spot_ok(band: Band, k: int) -> bool:
+	if k < 0 or k >= band.spots.size():
+		return false
+	var mid := _spot_mid(band, k)
+	var p := Vector2(mid.x, mid.z)
+	match band.id:
+		"kera", "pelanduk", "biawak", "ibu_ayam", "ketam":
+			return free_at(p) and not in_scene(p)
+		"penyu":
+			var nest: Vector3 = band.spots[k][1]
+			return free_at(Vector2(nest.x, nest.z))
+		"itik", "memerang", "pucung":
+			return calm_water(p, 0.02)
+		"belacak":
+			return game == null or not game.occ.has(Vector2i(floori(p.x), floori(p.y)))
+		"tupai":
+			var t: Vector2i = band.spots[k][3]
+			return terrain.has_trunk(t.x, t.y)
+	return true
+
+## The same, asked no more than every two seconds (for what is asked in every frame).
+func _home_ok(band: Band, k: int) -> bool:
+	if k != band.ok_k or clock - band.ok_at > 2.0 or clock < band.ok_at:
+		band.ok_k = k
+		band.ok_at = clock
+		band.ok = _spot_ok(band, k)
+	return band.ok
+
+## One of a band's spots to go to: one that the picture shows if there is any, else any (-1: none is good).
+func _near_spot(band: Band, avoid := -1) -> int:
+	var n := band.spots.size()
+	if n == 0:
+		return -1
+	var start := _rng.randi() % n
+	var any := -1
+	var reach := rig.zoom * 0.8 + 2.0 if rig != null and rig.zoom < FAR else -1.0
+	for i in n:
+		var k := (start + i) % n
+		if k == avoid or not _spot_ok(band, k):
+			continue
+		if any < 0:
+			any = k
+		var p := _spot_mid(band, k)
+		if reach > 0.0 and absf(p.x - rig.target.x) < reach and absf(p.z - rig.target.z) < reach:
+			return k
+	return any
+
+## Everybody of a band gone at once (its place has been built on, or the land has changed).
+func _hide(band: Band) -> void:
+	for c in band.all:
+		_show(band, c, -1)
+		c.state = "away"
+	band.state = "away"
+	band.at = -1
+
+# ---------- on the ground ----------
+
+## A step towards a goal, at `pace` tiles a second. True when there.
+func _step(c: Critter, goal: Vector3, pace: float, dt: float, turn := 8.0) -> bool:
+	var flat := Vector2(goal.x - c.pos.x, goal.z - c.pos.z)
+	var d := flat.length()
+	if d < 0.012:
+		return true
+	var s := minf(d, pace * dt)
+	c.pos.x += flat.x / d * s
+	c.pos.z += flat.y / d * s
+	c.yaw = lerp_angle(c.yaw, atan2(flat.x, flat.y), minf(1.0, dt * turn))
+	return d - s < 0.012
+
+## On the ground where it stands; on the water where that is higher.
+func _settle(c: Critter, swims := false) -> bool:
+	if absf(c.pos.x - c.gx) > 0.004 or absf(c.pos.z - c.gz) > 0.004:   # (looked up only when it has moved)
+		c.gx = c.pos.x
+		c.gz = c.pos.z
+		c.gwet = Terrain.water_dist(c.pos.x, c.pos.z) < 0.0
+		c.gy = maxf(ground_y(Vector2(c.pos.x, c.pos.z)), Terrain.WATER_Y - 0.03)
+	c.pos.y = Terrain.WATER_Y if c.gwet and swims else c.gy
+	return c.gwet
+
+## Is the straight way between two points free ground all along?
+func _clear(a: Vector2, b: Vector2) -> bool:
+	var n := int(a.distance_to(b) / 0.2) + 1
+	for k in range(1, n + 1):
+		if not free_at(a.lerp(b, float(k) / n)):
+			return false
+	return true
+
+## Free ground within r of a home that can be walked to in a straight line from where one is (else: stay).
+func _roam(from: Vector3, home: Vector3, r: float) -> Vector3:
+	for k in 6:
+		var q := Vector2(home.x, home.z) + Vector2.from_angle(_rng.randf() * TAU) * r * sqrt(_rng.randf())
+		if free_at(q) and _clear(Vector2(from.x, from.z), q):
+			return Vector3(q.x, ground_y(q), q.y)
+	return from
+
+## Which way to give way at a point: away from the nearest of the people within r, or out of a feast's scene
+## (zero: there is no need).
+func _shy(p: Vector2, r: float, moving := false) -> Vector2:
+	var who := person_near(p, r, moving)
+	if who != null:
+		var d := p - who.pos
+		return d.normalized() if d.length_squared() > 0.0001 else Vector2.RIGHT
+	for e: Array in keep_out:
+		var d: Vector2 = p - (e[0] as Vector2)
+		if d.length() < float(e[1]):
+			return d.normalized() if d.length_squared() > 0.0001 else Vector2.RIGHT
+	return Vector2.ZERO
+
+func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
+
+## A hen with her chicks in a yard: she scratches and pecks, the chicks about her; now and then she leads them in a
+## file to another part of the yard, across the path if it lies between; they run aside when somebody comes along.
+func _hen(band: Band, dt: float) -> void:
+	var hen: Critter = band.all[0]
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band)
+		if band.at < 0:
+			return
+		var e: Array = band.spots[band.at]
+		for c in band.all:   # out from under the house, the hen first
+			c.pos = (e[1] as Vector3) + Vector3(0.03 * c.k, 0, 0.02 * c.k)
+			c.yaw = hen.ph * TAU
+			c.state = "walk"
+			c.t = 0.0
+			c.wait = 1.0 + c.ph * 3.0
+			c.aux = c.pos
+		hen.to = e[0]
+		band.state = "on"
+		band.t = 0.0
+		_note(band, "out", 4.0)
+	if band.at >= band.spots.size():
+		_hide(band)
+		return
+	band.t += dt
+	var home: Array = band.spots[band.at]
+	var p2 := _flat(hen.pos)
+	var grow := clampf(band.t / 0.7, 0.0, 1.0)
+	if band.state == "leave":   # home under the house
+		grow = clampf(hen.pos.distance_to(hen.to) / 0.4, 0.0, 1.0)
+		if _step(hen, hen.to, 0.4, dt):
+			_hide(band)
+			return
+	else:
+		var away := _shy(p2, 0.75)
+		if away != Vector2.ZERO and hen.state != "run":
+			for turn: float in [0.5, -0.5, 1.2, -1.2, 0.0, 2.0, -2.0]:   # aside, whichever way is free
+				var q := p2 + away.rotated(turn) * (0.9 if absf(turn) < 1.5 else 0.5)
+				if free_at(q) and _clear(p2, q) and person_near(q, 0.5) == null:
+					hen.to = Vector3(q.x, 0, q.y)
+					hen.state = "run"
+					_note(band, "aside", 3.0)
+					break
+		match hen.state:
+			"run":
+				if _step(hen, hen.to, 1.1, dt, 14.0):
+					hen.state = "sit"
+					hen.wait = 3.0
+					hen.t = 0.0
+			"walk":
+				if _step(hen, hen.to, 0.3, dt):
+					hen.state = "sit"
+					hen.wait = _rng.randf_range(6.0, 14.0)
+					hen.t = 0.0
+			_:
+				hen.t += dt
+				hen.wait -= dt
+				if not band.want:
+					band.state = "leave"
+					hen.to = home[1]
+					hen.state = "walk"
+				elif hen.wait <= 0.0:   # to another part of the yard
+					hen.wait = 4.0
+					var start := _rng.randi() % band.spots.size()
+					for i in mini(band.spots.size(), 8):
+						var k := (start + i) % band.spots.size()
+						var q: Vector3 = band.spots[k][0]
+						var d := _flat(q).distance_to(p2)
+						if k == band.at or d > 4.5 or d < 0.5 or not _clear(p2, _flat(q)) or person_near(_flat(q), 0.8) != null:
+							continue
+						var crosses := false
+						for m in int(d / 0.25) + 1:
+							var w := p2.lerp(_flat(q), m / (d / 0.25 + 1.0))
+							var on: Game.Bld = game.occ.get(Vector2i(floori(w.x), floori(w.y))) if game != null else null
+							if on != null and on.id == "jalan":
+								crosses = true
+						band.at = k
+						hen.to = q
+						hen.state = "walk"
+						_note(band, "cross" if crosses else "stroll", 6.0)
+						break
+	_settle(hen)
+	var moving := hen.state == "walk" or hen.state == "run"
+	var peck := 0.55 if not moving and fmod(hen.t, 2.6) < 0.5 else 0.0
+	if peck > 0.0 and fmod(hen.t, 2.6) < dt:
+		_note(band, "peck", 0.0)
+	_show(band, hen, 0, _xf_at(hen, grow, peck, absf(sin(clock * 11.0)) * 0.01 if moving else 0.0))
+	for k in range(1, band.all.size()):
+		var c: Critter = band.all[k]
+		var lead: Critter = band.all[k - 1]
+		var went := false
+		if moving:   # in a file behind her
+			var back := lead.pos - Vector3(sin(lead.yaw), 0, cos(lead.yaw)) * 0.1
+			if _flat(back).distance_to(_flat(c.pos)) > 0.025:
+				_step(c, back, 1.4 if hen.state == "run" else 0.55, dt, 14.0)
+				went = true
+		else:        # round her, each pecking where it likes
+			c.wait -= dt
+			if c.wait <= 0.0:
+				c.wait = _rng.randf_range(1.5, 4.0)
+				var a := _rng.randf() * TAU
+				var q := hen.pos + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(0.09, 0.2)
+				if free_at(_flat(q), 2):
+					c.aux = q
+			went = not _step(c, c.aux, 0.3, dt, 14.0) if c.aux.distance_to(c.pos) < 0.6 else false
+		_settle(c)
+		var nod := 0.6 if not went and fmod(clock + c.ph * 7.0, 1.9) < 0.35 else 0.0
+		_show(band, c, 1, _xf_at(c, grow * 1.15, nod, absf(sin(clock * 16.0 + c.ph * 6.0)) * 0.008 if went else 0.0))
+
+## A critter's frame where it stands: grown by s, nodding by `pitch`, lifted by `up`.
+func _xf_at(c: Critter, s := 1.0, pitch := 0.0, up := 0.0, roll := 0.0) -> Transform3D:
+	var b := Basis(Vector3.UP, c.yaw)
+	if pitch != 0.0:
+		b = b * Basis(Vector3.RIGHT, pitch)
+	if roll != 0.0:
+		b = b * Basis(Vector3.BACK, roll)
+	return Transform3D(b.scaled(Vector3(s, s, s)) if s != 1.0 else b, c.pos + Vector3(0, up, 0))
+
+## Ducks on a pond: they paddle about one behind the other, tip up to feed, and come out on the bank to preen; when
+## somebody comes to the water's edge they paddle off to the far side, and from the bank they are back in at once.
+func _ducks(band: Band, dt: float) -> void:
+	var lead: Critter = band.all[0]
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band)
+		if band.at < 0:
+			return
+		var w: Vector3 = band.spots[band.at][0]
+		for c in band.all:
+			c.pos = w + Vector3(0.1 * c.k, 0, 0.07 * (c.k % 2))
+			c.yaw = lead.ph * TAU
+			c.aux = c.pos
+			c.wait = 1.0
+			c.n = 0
+		band.state = "swim"
+		band.t = 0.0
+		band.wait = _rng.randf_range(25.0, 50.0)
+		band.stir = 0.0
+		lead.t = 0.0
+	if not _home_ok(band, band.at):
+		_hide(band)
+		return
+	band.t += dt
+	band.wait -= dt
+	var water: Vector3 = band.spots[band.at][0]
+	var bank: Vector3 = band.spots[band.at][1]
+	var grow := clampf(band.t / 0.8, 0.0, 1.0)
+	var scare := _shy(_flat(lead.pos), 1.1)
+	match band.state:
+		"swim":
+			lead.wait -= dt
+			if scare != Vector2.ZERO and lead.n != 2:   # off to the far side
+				for far: float in [0.7, 0.45, 0.25]:
+					var q := _flat(water) + scare * far
+					if calm_water(q, 0.12):
+						lead.aux = Vector3(q.x, Terrain.WATER_Y, q.y)
+						lead.n = 2
+						lead.wait = 4.0
+						_note(band, "paddle", 4.0)
+						break
+			elif lead.wait <= 0.0:
+				lead.wait = _rng.randf_range(3.0, 8.0)
+				lead.n = 1
+				for tries in 5:
+					var q := _flat(water) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.2, 0.9)
+					if calm_water(q, 0.15) and person_near(q, 1.0) == null:
+						lead.aux = Vector3(q.x, Terrain.WATER_Y, q.y)
+						break
+			if not band.want:
+				band.state = "leave"
+				band.t = 0.0
+			elif band.wait <= 0.0 and bank != Vector3.INF and scare == Vector2.ZERO and _shy(_flat(bank), 1.6) == Vector2.ZERO and free_at(_flat(bank)):
+				band.state = "bank"
+				band.wait = _rng.randf_range(16.0, 30.0)
+				_note(band, "ashore", 6.0)
+		"bank":
+			if band.wait <= 0.0 or not band.want or _shy(_flat(bank), 1.0) != Vector2.ZERO:
+				if band.wait > 0.0 and band.want:
+					_note(band, "splash", 4.0)
+				band.state = "swim"
+				band.wait = _rng.randf_range(30.0, 60.0)
+				lead.aux = water
+				lead.wait = 5.0
+				lead.n = 2
+		"leave":
+			grow = clampf(1.0 - band.t / 0.8, 0.0, 1.0)
+			if grow <= 0.0:
+				_hide(band)
+				return
+	for c in band.all:
+		var goal := c.aux
+		var pace := 0.2 if lead.n != 2 else 0.6
+		if band.state == "bank":
+			goal = bank + Vector3(cos(c.k * 2.1), 0, sin(c.k * 2.1)) * (0.15 if c.k > 0 else 0.0)
+			pace = 0.3
+		elif c.k > 0:
+			var before: Critter = band.all[c.k - 1]
+			goal = before.pos - Vector3(sin(before.yaw), 0, cos(before.yaw)) * 0.17
+		var there := _step(c, goal, pace, dt, 5.0) if _flat(goal).distance_to(_flat(c.pos)) > (0.02 if c.k == 0 or band.state == "bank" else 0.05) else true
+		var wet := _settle(c, true)
+		if wet:
+			var dab := fmod(clock * 0.5 + c.ph * 11.0, 7.0)
+			var tip := sin(dab / 0.8 * PI) * 1.2 if there and dab < 0.8 and band.state == "swim" else 0.0   # tail up, head down
+			if tip > 0.0 and dab < dt * 0.5:
+				ring(c.pos, 0.3)
+				_note(band, "dabble", 0.0)
+			_show(band, c, 0, _xf_at(c, grow, tip, 0.004 * sin(clock * 2.0 + c.ph * 6.0)))
+		else:
+			var preen := 0.5 * sin(clock * 6.0) if there and fmod(clock + c.ph * 9.0, 6.0) < 1.6 else 0.0
+			if preen != 0.0:
+				_note(band, "preen", 0.0)
+			_show(band, c, 1, _xf_at(c, grow, 0.0, absf(sin(clock * 9.0 + c.ph * 6.0)) * 0.008 if not there else 0.0, preen))
+
+# ---------- in the ripe rice ----------
+
+## Is the rice of a field gold and still standing?
+func _ripe(b: Game.Bld) -> bool:
+	return b != null and b.node != null and is_instance_valid(b.node) and b.prog > Game.RICE_GOLD - 0.12 and b.prog < 0.95
+
+## Which of the fields stand ripe now.
+func _ripe_fields(band: Band) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for k in band.spots.size():
+		if _ripe(band.spots[k][0]):
+			out.append(k)
+	return out
+
+## Somewhere in the standing rice of a field (in the map).
+func _in_rice(b: Game.Bld) -> Vector3:
+	var r: Rect2 = Paddy.PLOTS[_rng.randi() % Paddy.PLOTS.size()]
+	return b.node.transform * Vector3(r.position.x + r.size.x * _rng.randf_range(0.15, 0.85), 0.27, r.position.y + r.size.y * _rng.randf_range(0.15, 0.85))
+
+## Munias in the ripe rice: most of them are down among the ears, two sit on the scarecrow's arm; one or two flit up
+## and drop in again; when somebody walks by, and now and then of themselves, they all rise in a cloud, wheel and
+## come down in the rice again, here or in another field.
+func _munias(band: Band, dt: float) -> void:
+	var ripe := _ripe_fields(band)
+	if band.state == "away":
+		if band.want and not ripe.is_empty():
+			_arrive(band, ripe[_rng.randi() % ripe.size()])
+		return
+	if band.state == "up":
+		if band.next >= band.spots.size() or (band.next >= 0 and not _ripe(band.spots[band.next][0])):
+			band.next = ripe[0] if not ripe.is_empty() and band.want else -1
+		var perch := func(c: Critter) -> Vector3:
+			var e: Array = band.spots[band.next]
+			var pts: PackedVector3Array = e[1]
+			return pts[4 + c.k] if c.k < 2 else _in_rice(e[0])
+		if _in_air(band, dt, 1, perch, 3.0, 0.9, 0.55):
+			band.at = band.next
+			band.state = "sit" if band.at >= 0 else "away"
+			band.wait = _rng.randf_range(14.0, 34.0)
+			band.t = 0.0
+			for c in band.all:
+				c.state = "sit" if c.k < 2 else "in"
+				if c.k >= 2:
+					_show(band, c, -1)
+		return
+	if band.at >= band.spots.size():
+		_hide(band)
+		return
+	var e: Array = band.spots[band.at]
+	var b: Game.Bld = e[0]
+	var mid: Vector3 = (e[1] as PackedVector3Array)[6]
+	band.t += dt
+	band.wait -= dt
+	var gone := not _ripe(b)
+	var who := person_near(_flat(mid), 1.9, true) if band.t > 14.0 else null
+	if gone or not band.want or band.wait <= 0.0 or who != null:
+		for c in band.all:   # up out of the rice, wherever each was
+			if c.state == "in":
+				c.pos = _in_rice(b) if not gone else c.pos
+		var to := -1
+		if band.want and not ripe.is_empty():
+			to = ripe[_rng.randi() % ripe.size()]
+		_flush(band, "rise" if who != null else ("leave" if to < 0 else "wheel"), to)
+		return
+	for c in band.all:
+		c.t += dt
+		c.wait -= dt
+		match c.state:
+			"sit":   # on the scarecrow's arm
+				if c.wait <= 0.0:
+					c.wait = _rng.randf_range(1.5, 5.0)
+					c.aux.y = c.yaw + _rng.randf_range(-1.8, 1.8)
+					c.t = 0.0
+				c.yaw = lerp_angle(c.yaw, c.aux.y, minf(1.0, dt * 6.0))
+				_show(band, c, 0, _xf_at(c, 1.0, 0.4 * maxf(0.0, sin(c.t * 10.0)) if c.t < 0.9 else 0.0))
+			"in":
+				if c.wait <= 0.0:
+					c.wait = _rng.randf_range(5.0, 16.0)
+					c.from = _in_rice(b)
+					c.to = c.from + Vector3(_rng.randf_range(-0.5, 0.5), 0, _rng.randf_range(-0.5, 0.5))
+					c.state = "flit"
+					c.t = 0.0
+					_note(band, "flit", 0.0)
+			"flit":
+				var u := c.t / 0.8
+				if u >= 1.0:
+					c.state = "in"
+					_show(band, c, -1)
+				else:
+					var p := arc(c.from, c.to, u, 0.28, 0.0, 0.0)
+					c.pos = p
+					_show(band, c, 1, _flying(p, arc(c.from, c.to, minf(u + 0.04, 1.0), 0.28, 0.0, 0.0) - p))
+
+## Dragonflies over the paddy water and the shallows: each hangs in the air, darts a little way and hangs again;
+## now and then one chases another; they dart up and away from anybody who wades through.
+func _dragonflies(band: Band, dt: float) -> void:
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band)
+		if band.at < 0:
+			return
+		for c in band.all:
+			var e: Array = band.spots[(band.at + c.k) % band.spots.size()]
+			c.home = e[0]
+			c.aux = Vector3(float(e[1]), 0, 0)
+			c.from = c.home + Vector3(0, 2.5, 0)
+			c.pos = c.from
+			c.to = _hover(c)
+			c.state = "dart"
+			c.t = -c.ph * 2.0
+			c.wait = 1.1
+		band.state = "on"
+	var left := 0
+	for c in band.all:
+		if c.state == "away":
+			continue
+		left += 1
+		c.t += dt
+		if c.t < 0.0:
+			continue
+		match c.state:
+			"dart", "off":
+				var u := c.t / c.wait
+				if u >= 1.0:
+					c.pos = c.to
+					if c.state == "off":
+						c.state = "away"
+						_show(band, c, -1)
+						continue
+					c.state = "hover"
+					c.wait = _rng.randf_range(0.6, 2.8)
+					c.t = 0.0
+				else:
+					var e := u * u * (3.0 - 2.0 * u)
+					c.pos = c.from.lerp(c.to, e)
+					var d := c.to - c.from
+					if Vector2(d.x, d.z).length_squared() > 0.0004:
+						c.yaw = lerp_angle(c.yaw, atan2(d.x, d.z), minf(1.0, dt * 20.0))
+			"hover":
+				c.wait -= dt
+				var away := _shy(_flat(c.pos), 0.6)
+				var next := Vector3.INF
+				var secs := 0.25
+				if not band.want:
+					next = c.pos + Vector3(0, 2.5, 0)
+					secs = 1.2
+					c.state = "off"
+				elif away != Vector2.ZERO:
+					next = c.pos + Vector3(away.x * 0.7, 0.35, away.y * 0.7)
+					_note(band, "dart", 2.0)
+				elif c.wait <= 0.0:
+					if _rng.randf() < 0.22 and band.all.size() > 1:   # after another
+						var other: Critter = band.all[(c.k + 1) % band.all.size()]
+						if other.state == "hover" and other.pos.distance_to(c.pos) < 2.5:
+							next = other.pos + Vector3(0.06, 0.03, 0.05)
+							secs = 0.5
+							_note(band, "chase", 3.0)
+					if next == Vector3.INF:
+						next = _hover(c)
+						_note(band, "hover", 0.0)
+				if next != Vector3.INF:
+					c.from = c.pos
+					c.to = next
+					if c.state != "off":
+						c.state = "dart"
+					c.t = 0.0
+					c.wait = maxf(secs, c.from.distance_to(c.to) * 0.4)
+		var jig := Vector3(sin(clock * 31.0 + c.ph * 9.0), sin(clock * 23.0 + c.ph * 5.0), cos(clock * 27.0 + c.ph * 3.0)) * 0.005
+		_show(band, c, c.k % 2, Transform3D(Basis(Vector3.UP, c.yaw), c.pos + jig))
+	if left == 0:
+		band.state = "away"
+
+## A place in the air round a dragonfly's home.
+func _hover(c: Critter) -> Vector3:
+	var a := _rng.randf() * TAU
+	var r := c.aux.x * sqrt(_rng.randf())
+	return c.home + Vector3(cos(a) * r, _rng.randf_range(0.0, 0.2), sin(a) * r)
+
+# ---------- at the forest's edge ----------
+
+## Macaques at the forest's edge: they come down out of the trees one after another, sit and eat what they have
+## found, move a few steps and sit again. A child need only come near and they are off into the trees (grown people
+## must come closer); nothing is taken from anybody. After a while they come out again, here or further along.
+func _macaques(band: Band, dt: float) -> void:
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band, (bands["pelanduk"] as Band).at)
+		if band.at < 0:
+			return
+		band.state = "hide"
+		band.wait = _rng.randf_range(1.0, 4.0)
+		return
+	if band.at >= band.spots.size():
+		_hide(band)
+		return
+	var edge: Vector3 = band.spots[band.at][0]
+	var hide: Vector3 = band.spots[band.at][1]
+	var e2 := _flat(edge)
+	band.wait -= dt
+	match band.state:
+		"hide":
+			if not band.want:
+				band.state = "away"
+				band.at = -1
+			elif band.wait <= 0.0:
+				if _spot_ok(band, band.at) and _shy(e2, 2.8) == Vector2.ZERO:
+					band.state = "out"
+					band.t = 0.0
+					band.wait = _rng.randf_range(40.0, 80.0)
+					for c in band.all:
+						c.pos = hide + Vector3(0.12 * c.k, 0, 0.05 * c.k)
+						c.to = _roam(edge, edge, 0.55) if c.k > 0 else edge
+						c.state = "walk"
+						c.t = -1.2 * c.k
+					_note(band, "come", 6.0)
+				else:   # somebody is there: further along, later
+					band.wait = 6.0
+					band.at = maxi(_near_spot(band, band.at), 0)
+		"out":
+			band.t += dt
+			var who := person_near(e2, 2.5)
+			var close := who != null and (who.age == 0 or who.pos.distance_to(e2) < 1.6)
+			if close or in_scene(e2) or band.wait <= 0.0 or not band.want or not _home_ok(band, band.at):
+				band.state = "flee"
+				for c in band.all:
+					c.state = "run"
+					c.to = hide
+				_note(band, ("shooed" if who.age == 0 else "flee") if close else "back", 5.0)
+			else:
+				for c in band.all:
+					c.t += dt
+					if c.t < 0.0:
+						continue
+					if c.state == "walk":
+						if _step(c, c.to, 0.45, dt):
+							c.state = "sit"
+							c.wait = _rng.randf_range(4.0, 11.0)
+							c.t = 0.0
+							_note(band, "eat", 0.0)
+						_settle(c)
+						_show(band, c, 1, _xf_at(c, 1.0, 0.0, absf(sin(clock * 10.0 + c.ph * 6.0)) * 0.012))
+					else:
+						c.wait -= dt
+						if c.wait <= 0.0:
+							if _rng.randf() < 0.5:   # a few steps to something else
+								c.to = _roam(c.pos, edge, 0.75)
+								c.state = "walk"
+								_note(band, "forage", 3.0)
+							else:
+								c.wait = _rng.randf_range(3.0, 8.0)
+								c.aux.y = c.yaw + _rng.randf_range(-1.5, 1.5)
+								_note(band, "look", 0.0)
+						if c.aux.y != 0.0:
+							c.yaw = lerp_angle(c.yaw, c.aux.y, minf(1.0, dt * 4.0))
+						var chew := 0.1 * sin(clock * 7.0 + c.ph * 6.0) if fmod(clock + c.ph * 9.0, 5.0) < 3.0 else 0.0
+						_show(band, c, 0, _xf_at(c, 1.0, chew))
+		"flee":
+			var left := 0
+			for c in band.all:
+				if c.pose < 0:
+					continue
+				left += 1
+				if _step(c, c.to, 1.8, dt, 14.0):
+					_show(band, c, -1)
+					continue
+				_settle(c)
+				_show(band, c, 1, _xf_at(c, 1.0, 0.0, absf(sin(clock * 18.0 + c.ph * 6.0)) * 0.03))
+			if left == 0:
+				band.state = "hide"
+				band.wait = _rng.randf_range(15.0, 35.0)
+				if _rng.randf() < 0.5:
+					band.at = maxi(_near_spot(band, band.at), 0)
+
+## A squirrel on a trunk: it runs up and down in spurts, sits flat against the bark and flicks its tail; when people
+## come it slips round to the far side and higher.
+func _squirrels(band: Band, dt: float) -> void:
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band)
+		if band.at < 0:
+			return
+		band.state = "on"
+		for c in band.all:
+			c.n = (band.at + c.k * 3) % band.spots.size()
+			if not _spot_ok(band, c.n):
+				c.n = band.at
+			c.aux = Vector3(_rng.randf() * TAU, float(band.spots[c.n][2]), -1.0)   # round the trunk, up it, heading
+			c.to = c.aux
+			c.state = "sit"
+			c.wait = 0.2 + c.ph
+	var cam := Vector3(1, 0, 1) if rig == null else rig.dir()
+	var front := atan2(-cam.z, -cam.x)   # the side of a trunk that the picture shows
+	var left := 0
+	for c in band.all:
+		if c.state == "away":
+			continue
+		if not _spot_ok(band, c.n):   # the tree has been felled
+			c.state = "away"
+			_show(band, c, -1)
+			continue
+		left += 1
+		var e: Array = band.spots[c.n]
+		var foot: Vector3 = e[0]
+		var top := float(e[2])
+		var who := person_near(_flat(foot), 1.3)
+		if c.state == "sit":
+			c.wait -= dt
+			if not band.want:
+				c.to = Vector3(c.aux.x, top + 0.25, 0)
+				c.state = "off"
+			elif who != null and c.aux.z < 2.0:   # round to the far side, and up
+				var d := _flat(foot) - who.pos
+				c.to = Vector3(atan2(d.y, d.x), minf(top, c.aux.y + 0.35), 0)
+				c.state = "run"
+				c.aux.z = 3.0   # (hidden from them: until they have gone)
+				_note(band, "hide", 5.0)
+			elif c.wait <= 0.0 and who == null:
+				c.to = Vector3(front + _rng.randf_range(-1.0, 1.0), _rng.randf_range(0.16, top), 0)
+				c.state = "run"
+				_note(band, "climb", 2.0)
+		else:
+			var da := wrapf(c.to.x - c.aux.x, -PI, PI)
+			var dy := c.to.y - c.aux.y
+			c.aux.x += signf(da) * minf(absf(da), dt * 5.0)
+			c.aux.y += signf(dy) * minf(absf(dy), dt * 1.1)
+			if who == null or c.state == "off":
+				c.aux.z = 1.0 if dy >= 0.0 else -1.0
+			elif absf(dy) > 0.01:
+				c.aux.z = 3.0
+			if absf(da) < 0.02 and absf(dy) < 0.01:
+				if c.state == "off":
+					c.state = "away"
+					_show(band, c, -1)
+					continue
+				c.state = "sit"
+				c.wait = _rng.randf_range(1.0, 3.5)
+				_note(band, "flick", 0.0)
+		var n := Vector3(cos(c.aux.x), 0, sin(c.aux.x))
+		var up := Vector3.DOWN if c.aux.z < 0.0 else Vector3.UP
+		var flick := 0.25 * sin(clock * 16.0) if c.state == "sit" and fmod(clock + c.ph * 7.0, 3.0) < 0.5 else 0.0
+		var bs := Basis(n.cross(up), n, up) * Basis(Vector3.UP, flick)
+		c.pos = foot + n * (float(e[1]) + 0.014) + Vector3(0, c.aux.y, 0)
+		_show(band, c, 0, Transform3D(bs.scaled(Vector3(1.3, 1.3, 1.3)), c.pos))
+	if left == 0:
+		band.state = "away"
+
+## The mousedeer at dusk: it peeps out between the trees, stands a long while, steps out to nibble at the grass,
+## and darts back in at the first sound of anybody.
+func _mousedeer(band: Band, dt: float) -> void:
+	var c: Critter = band.all[0]
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band, (bands["kera"] as Band).at)
+		if band.at < 0:
+			return
+		band.state = "hide"
+		band.wait = _rng.randf_range(2.0, 6.0)
+		return
+	if band.at >= band.spots.size():
+		_hide(band)
+		return
+	var edge: Vector3 = band.spots[band.at][0]
+	var hide: Vector3 = band.spots[band.at][1]
+	band.wait -= dt
+	c.t += dt
+	var scare := _shy(_flat(edge), 2.6) != Vector2.ZERO or not _home_ok(band, band.at)
+	match band.state:
+		"hide":
+			if not band.want:
+				band.state = "away"
+				band.at = -1
+			elif band.wait <= 0.0:
+				if not scare and _shy(_flat(edge), 3.2) == Vector2.ZERO:
+					c.pos = hide.lerp(edge, 0.3)
+					c.to = hide.lerp(edge, 0.62)
+					c.yaw = atan2(edge.x - hide.x, edge.z - hide.z)
+					band.state = "peep"
+					band.wait = _rng.randf_range(5.0, 9.0)
+					_note(band, "peep", 7.0)
+				else:
+					band.wait = 6.0
+					band.at = maxi(_near_spot(band, band.at), 0)
+			return
+		"peep":
+			_step(c, c.to, 0.22, dt)
+			if scare or not band.want:
+				band.state = "dart"
+				_note(band, "dart", 4.0)
+			elif band.wait <= 0.0:
+				band.state = "out"
+				band.wait = _rng.randf_range(16.0, 30.0)
+				c.to = edge
+				c.wait = 0.0
+				_note(band, "out", 6.0)
+		"out":
+			var there := _step(c, c.to, 0.3, dt)
+			if scare or band.wait <= 0.0 or not band.want:
+				band.state = "dart"
+				_note(band, "dart", 4.0)
+			elif there:
+				c.wait -= dt
+				if c.wait <= 0.0:
+					c.wait = _rng.randf_range(3.0, 7.0)
+					c.t = 0.0
+					if _rng.randf() < 0.6:
+						c.to = _roam(c.pos, edge, 0.5)
+					_note(band, "nibble", 0.0)
+		"dart":
+			if _step(c, hide, 2.4, dt, 16.0):
+				_show(band, c, -1)
+				band.state = "hide"
+				band.wait = _rng.randf_range(20.0, 45.0)
+				return
+	_settle(c)
+	var walking := c.pos.distance_to(c.to) > 0.02 and band.state != "dart"
+	var nib := 0.3 if band.state == "out" and not walking and c.t > 0.6 and fmod(c.t, 3.0) < 1.8 else 0.0
+	var up := absf(sin(clock * 20.0)) * 0.07 if band.state == "dart" else (absf(sin(clock * 11.0)) * 0.012 if walking else 0.0)
+	_show(band, c, 0, _xf_at(c, 1.0, nib, up))
+
+# ---------- on and by the water ----------
+
+## An otter family in the river: they swim along it one behind the other, one or another dives and comes up again,
+## and where the bank is quiet they come out to roll and to sit; they dive when somebody comes to the bank, and
+## come up further along.
+func _otters(band: Band, dt: float) -> void:
+	var lead: Critter = band.all[0]
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band)
+		if band.at < 0:
+			return
+		var w: Vector3 = band.spots[band.at][0]
+		for c in band.all:
+			c.pos = w + Vector3(0.05 * c.k, 0, -0.05 * c.k)
+			c.state = "under"
+			c.t = -0.4 - 0.5 * c.k
+			c.yaw = lead.ph * TAU
+			c.wait = _rng.randf_range(5.0, 12.0)
+		band.next = band.at
+		lead.n = -1
+		band.state = "swim"
+		band.wait = _rng.randf_range(20.0, 40.0)
+		_note(band, "surface", 5.0)
+	if band.at >= band.spots.size() or band.next >= band.spots.size() or band.next < 0:
+		_hide(band)
+		return
+	band.wait -= dt
+	var bank: Vector3 = band.spots[band.at][1]
+	var scare := _shy(_flat(lead.pos), 1.4)
+	match band.state:
+		"swim":
+			var goal: Vector3 = band.spots[band.next][0]
+			if not band.want:   # down, and not up again
+				for c in band.all:
+					if c.pose >= 0:
+						ring(c.pos, 0.45)
+						_show(band, c, -1)
+					c.state = "away"
+				band.state = "away"
+				band.at = -1
+				return
+			if scare != Vector2.ZERO and lead.state == "swim":   # all under, and up again at the next place
+				for c in band.all:
+					if c.state == "swim":
+						ring(c.pos, 0.45)
+						_show(band, c, -1)
+					c.state = "under"
+					c.t = -1.6 - 0.4 * c.k
+					c.pos = goal + Vector3(0.05 * c.k, 0, -0.05 * c.k)
+				_note(band, "dive", 5.0)
+			elif lead.state == "swim" and _flat(lead.pos).distance_to(_flat(goal)) < 0.08:
+				band.at = band.next
+				var near: PackedInt32Array = band.spots[band.at][2]
+				var nxt := -1
+				for tries in 4:
+					if near.is_empty():
+						break
+					var k := near[_rng.randi() % near.size()]
+					if k != lead.n or near.size() == 1:
+						nxt = k
+						break
+				lead.n = band.at
+				if nxt >= 0 and calm_water(_flat(band.spots[nxt][0]), 0.1):
+					band.next = nxt
+				bank = band.spots[band.at][1]
+				if band.wait <= 0.0 and bank != Vector3.INF and free_at(_flat(bank)) and _shy(_flat(bank), 2.0) == Vector2.ZERO:
+					band.state = "bank"
+					band.wait = _rng.randf_range(14.0, 24.0)
+					_note(band, "ashore", 6.0)
+		"bank":
+			if band.wait <= 0.0 or not band.want or _shy(_flat(bank), 1.6) != Vector2.ZERO:
+				if band.wait > 0.0 and band.want:
+					_note(band, "slide", 4.0)
+				band.state = "swim"
+				band.wait = _rng.randf_range(35.0, 70.0)
+	for c in band.all:
+		c.t += dt
+		if c.state == "under":
+			if c.t >= 0.0:
+				c.state = "swim"
+				c.wait = _rng.randf_range(6.0, 14.0)
+				ring(c.pos, 0.45)
+			else:
+				continue
+		var s := 1.15 if c.k < 2 else 0.75
+		var goal := Vector3.ZERO
+		var pace := 0.42
+		if band.state == "bank":
+			goal = bank + Vector3(cos(c.k * 1.9), 0, sin(c.k * 1.9)) * (0.2 if c.k > 0 else 0.0)
+		elif c.k == 0:
+			var w: Vector3 = band.spots[band.next][0]
+			var side := Vector3(w.z - c.pos.z, 0, c.pos.x - w.x).normalized() * 0.1 * sin(clock * 1.3)
+			goal = w + (side if c.pos.distance_to(w) > 0.3 else Vector3.ZERO)
+		else:
+			var before: Critter = band.all[c.k - 1]
+			goal = before.pos - Vector3(sin(before.yaw), 0, cos(before.yaw)) * 0.24
+			pace = 0.7 if c.pos.distance_to(goal) > 0.15 else 0.4
+		var there := true
+		if _flat(goal).distance_to(_flat(c.pos)) > 0.04:
+			there = _step(c, goal, pace, dt, 4.0)
+		var wet := _settle(c, true)
+		if wet:
+			c.wait -= dt
+			if c.wait <= 0.0 and band.state == "swim" and c.k > 0:   # down for a fish, and up again where the others are
+				ring(c.pos, 0.4)
+				_show(band, c, -1)
+				c.state = "under"
+				c.t = -1.5
+				var ahead: Critter = band.all[c.k - 1]
+				c.pos = ahead.pos - Vector3(sin(ahead.yaw), 0, cos(ahead.yaw)) * 0.24
+				_note(band, "dive", 3.0)
+				continue
+			_show(band, c, 0, _xf_at(c, s, 0.06 * sin(clock * 3.0 + c.ph * 6.0)))
+		else:
+			var roll := 0.0
+			if there and fmod(clock * 0.5 + c.ph * 3.0, 4.0) < 1.0:   # on its back in the sand, and over again
+				roll = sin(fmod(clock * 0.5 + c.ph * 3.0, 4.0) * PI) * 2.6
+				_note(band, "roll", 0.0)
+			_show(band, c, 1, _xf_at(c, s, 0.0, 0.03 * absf(sin(roll)) + (absf(sin(clock * 12.0 + c.ph)) * 0.01 if not there else 0.0), roll))
+
+## The water monitor on its bank: it lies in the sun, lifts its head, ambles a little way along; when people come
+## near it turns and slides into the water, and comes out again somewhere quiet.
+func _monitor(band: Band, dt: float) -> void:
+	var c: Critter = band.all[0]
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band)
+		if band.at < 0:
+			return
+		band.state = "under"
+		band.wait = _rng.randf_range(1.0, 4.0)
+		return
+	if band.at >= band.spots.size():
+		_hide(band)
+		return
+	var e: Array = band.spots[band.at]
+	var bank: Vector3 = e[0]
+	var water: Vector3 = e[1]
+	band.wait -= dt
+	c.t += dt
+	var scare := _shy(_flat(c.pos if c.pose >= 0 else bank), 1.7) != Vector2.ZERO or not _home_ok(band, band.at)
+	match band.state:
+		"under":
+			if not band.want:
+				band.state = "away"
+				band.at = -1
+			elif band.wait <= 0.0:
+				if not scare and _shy(_flat(bank), 2.4) == Vector2.ZERO:
+					c.pos = water
+					c.yaw = atan2(bank.x - water.x, bank.z - water.z)
+					c.to = bank
+					band.state = "emerge"
+					ring(water, 0.6)
+					_note(band, "emerge", 6.0)
+				else:
+					band.wait = 7.0
+					band.at = maxi(_near_spot(band, band.at), 0)
+			return
+		"emerge":
+			if scare or not band.want:
+				band.state = "slide"
+				_note(band, "slide" if scare else "back", 5.0)
+			elif _step(c, c.to, 0.22, dt, 3.0):
+				band.state = "sun"
+				band.wait = _rng.randf_range(50.0, 110.0)
+				c.wait = _rng.randf_range(10.0, 20.0)
+				c.aux.y = float(e[2]) + (PI if _rng.randf() < 0.5 else 0.0)
+				_note(band, "sun", 4.0)
+		"sun":
+			c.yaw = lerp_angle(c.yaw, c.aux.y, minf(1.0, dt * 1.2))
+			c.wait -= dt
+			if scare or band.wait <= 0.0 or not band.want:
+				band.state = "slide"
+				_note(band, "slide" if scare else "back", 5.0)
+			elif c.wait <= 0.0:   # a little way along the bank
+				c.wait = _rng.randf_range(12.0, 26.0)
+				var q := c.pos + Vector3(sin(c.aux.y), 0, cos(c.aux.y)) * _rng.randf_range(0.25, 0.5)
+				if free_at(_flat(q)) and _clear(_flat(c.pos), _flat(q)):
+					c.to = q
+					band.state = "amble"
+					_note(band, "amble", 4.0)
+		"amble":
+			if scare or not band.want:
+				band.state = "slide"
+				_note(band, "slide", 5.0)
+			elif _step(c, c.to, 0.13, dt, 3.0):
+				band.state = "sun"
+		"slide":
+			if _step(c, water, 0.95, dt, 9.0):
+				ring(water, 0.7)
+				_show(band, c, -1)
+				band.state = "under"
+				band.wait = _rng.randf_range(20.0, 40.0)
+				if _rng.randf() < 0.6:
+					band.at = maxi(_near_spot(band, band.at), 0)
+				return
+	var wet := _settle(c)
+	var wag := 0.12 * sin(clock * 5.0) if band.state in ["emerge", "amble", "slide"] else 0.03 * sin(clock * 0.7)
+	_show(band, c, 0, Transform3D(Basis(Vector3.UP, c.yaw + wag), c.pos - Vector3(0, 0.03 if wet else 0.0, 0)))
+
+## Ghost crabs on the beach: each has its hole; it comes up, stands, waves a claw, runs sideways a little way and
+## back; at the least stir it is down its hole, and up again when all is quiet.
+func _crabs(band: Band, dt: float) -> void:
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band)
+		if band.at < 0:
+			return
+		var holes: PackedVector3Array = band.spots[band.at][1]
+		for c in band.all:
+			c.home = holes[c.k % holes.size()] + (Vector3(0.12, 0, 0.1) if c.k >= holes.size() else Vector3.ZERO)
+			c.state = "down"
+			c.wait = _rng.randf_range(0.5, 5.0)
+		band.state = "on"
+	var down := 0
+	for c in band.all:
+		c.t += dt
+		c.wait -= dt
+		var s := 1.0
+		var roll := 0.0
+		var stir := c.state != "down" and c.state != "dash" and c.state != "sink" and (_shy(_flat(c.pos), 1.1) != Vector2.ZERO or not band.want)
+		if stir:
+			c.state = "dash"
+			_note(band, "hole", 3.0)
+		match c.state:
+			"down":
+				down += 1
+				if c.wait <= 0.0 and band.want:
+					if _shy(_flat(c.home), 1.5) == Vector2.ZERO and free_at(_flat(c.home)):
+						c.state = "up"
+						c.t = 0.0
+						c.pos = c.home
+						c.yaw = _rng.randf() * TAU
+					else:
+						c.wait = 3.0
+				continue
+			"up":
+				s = clampf(c.t / 0.35, 0.05, 1.0)
+				if c.t >= 0.35:
+					c.state = "stand"
+					c.wait = _rng.randf_range(1.0, 4.0)
+			"stand":
+				if fmod(clock + c.ph * 5.0, 5.0) < 1.5:
+					roll = 0.28 * sin(clock * 6.0 + c.ph * 9.0)
+					_note(band, "wave", 0.0)
+				if c.wait <= 0.0:
+					var q := c.home + Vector3(_rng.randf_range(-0.4, 0.4), 0, _rng.randf_range(-0.4, 0.4))
+					c.wait = 2.0
+					if free_at(_flat(q)) and Terrain.water_dist(q.x, q.z) > 0.2:
+						c.to = q
+						c.state = "scuttle"
+						_note(band, "scuttle", 0.0)
+			"scuttle", "dash":
+				var yaw := c.yaw
+				var there := _step(c, c.to if c.state == "scuttle" else c.home, 0.5 if c.state == "scuttle" else 1.6, dt, 30.0)
+				var d := (c.to if c.state == "scuttle" else c.home) - c.pos
+				c.yaw = lerp_angle(yaw, atan2(d.x, d.z) + PI * 0.5, minf(1.0, dt * 10.0)) if Vector2(d.x, d.z).length() > 0.02 else yaw   # sideways
+				if there:
+					c.t = 0.0
+					c.wait = _rng.randf_range(1.5, 5.0)
+					c.state = "stand" if c.state == "scuttle" else "sink"
+			"sink":
+				s = clampf(1.0 - c.t / 0.25, 0.0, 1.0)
+				if s <= 0.0:
+					c.state = "down"
+					c.wait = _rng.randf_range(4.0, 9.0)
+					_show(band, c, -1)
+					continue
+		_settle(c)
+		_show(band, c, 0, _xf_at(c, s, 0.0, 0.0, roll))
+	if down == band.all.size() and not band.want:
+		band.state = "away"
+		band.at = -1
+
+## Mudskippers at the water's edge: each sits propped on its fins, puts up the sail on its back, skips a little way
+## over the mud; when somebody comes it is in the water with a plop, and out again later.
+func _mudskippers(band: Band, dt: float) -> void:
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band)
+		if band.at < 0:
+			return
+		# the places nearest to that one, one to each
+		var order: Array = []
+		var mid := _spot_mid(band, band.at)
+		for k in band.spots.size():
+			order.append([_spot_mid(band, k).distance_to(mid), k])
+		order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for c in band.all:
+			c.n = order[c.k % order.size()][1]
+			c.state = "under"
+			c.wait = _rng.randf_range(0.5, 5.0)
+			c.home = band.spots[c.n][0] + (Vector3(0.07, 0, 0.05) if c.k >= order.size() else Vector3.ZERO)
+		band.state = "on"
+	var under := 0
+	for c in band.all:
+		c.t += dt
+		c.wait -= dt
+		var water: Vector3 = band.spots[c.n][1]
+		var up := 0.0
+		var stir := c.state in ["sit", "skip"] and (_shy(_flat(c.pos), 1.0) != Vector2.ZERO or not band.want or not _spot_ok(band, c.n))
+		if stir:
+			c.state = "plop"
+			c.from = c.pos
+			c.to = water
+			c.t = 0.0
+			_note(band, "plop", 3.0)
+		match c.state:
+			"under":
+				under += 1
+				if c.wait <= 0.0 and band.want:
+					if _shy(_flat(c.home), 1.4) == Vector2.ZERO and _spot_ok(band, c.n):
+						c.state = "out"
+						c.t = 0.0
+						c.from = water
+						c.to = c.home
+						ring(water, 0.3)
+					else:
+						c.wait = 3.0
+				continue
+			"out", "plop", "skip":
+				var u := c.t / (0.45 if c.state != "skip" else 0.3)
+				c.pos = c.from.lerp(c.to, minf(u, 1.0))
+				up = (0.07 if c.state != "skip" else 0.035) * sin(minf(u, 1.0) * PI)
+				var d := c.to - c.from
+				c.yaw = atan2(d.x, d.z)
+				if u >= 1.0:
+					if c.state == "plop":
+						ring(water, 0.35)
+						_show(band, c, -1)
+						c.state = "under"
+						c.wait = _rng.randf_range(6.0, 12.0)
+						continue
+					if c.state == "out":
+						c.yaw += PI   # looking back at the water
+					c.state = "sit"
+					c.wait = _rng.randf_range(2.5, 7.0)
+					c.t = 0.0
+			"sit":
+				if c.wait <= 0.0:
+					c.wait = _rng.randf_range(3.0, 8.0)
+					c.t = 0.0
+					if _rng.randf() < 0.4:   # a skip along the mud
+						var q := c.home + Vector3(_rng.randf_range(-0.15, 0.15), 0, _rng.randf_range(-0.15, 0.15))
+						var wd := Terrain.water_dist(q.x, q.z)
+						if wd > 0.02 and wd < 0.14 and terrain.bars(_flat(q), 0.08).is_empty():
+							c.from = c.pos
+							c.to = Vector3(q.x, c.pos.y, q.z)
+							c.state = "skip"
+							_note(band, "skip", 0.0)
+					else:
+						c.aux.x = 1.7   # the sail up for a while
+						_note(band, "fin", 2.0)
+				c.aux.x -= dt
+		if c.state != "plop":
+			c.pos.y = maxf(ground_y(_flat(c.pos)), Terrain.WATER_Y + 0.004)
+		_show(band, c, 1 if c.state == "sit" and c.aux.x > 0.0 else 0, _xf_at(c, 1.25, -0.25 if up > 0.0 else 0.0, up))
+	if under == band.all.size() and not band.want:
+		band.state = "away"
+		band.at = -1
+
+## A green turtle on the beach of Redang, on a few nights only: she heaves herself up out of the sea, lies a long
+## while where the sand is dry, and goes back the way she came. While people are near she lies quite still.
+func _turtle(band: Band, dt: float) -> void:
+	var c: Critter = band.all[0]
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band)
+		if band.at < 0:
+			return
+		var e: Array = band.spots[band.at]
+		c.pos = e[0]
+		c.yaw = atan2(e[1].x - e[0].x, e[1].z - e[0].z)
+		band.state = "up"
+		ring(c.pos, 0.9)
+		_note(band, "landing", 10.0)
+	if band.state == "gone":
+		if not band.want:
+			band.state = "away"
+			band.at = -1
+		return
+	if band.at >= band.spots.size():
+		_hide(band)
+		return
+	var sea: Vector3 = band.spots[band.at][0]
+	var nest: Vector3 = band.spots[band.at][1]
+	var still := person_near(_flat(c.pos), 1.5) != null
+	var heave := maxf(0.0, sin(clock * 2.3))   # a pull of the flippers, and a rest
+	if still:
+		_note(band, "still", 0.0)
+	match band.state:
+		"up":
+			if not band.want:
+				band.state = "down"
+			elif not still and _step(c, nest, 0.14 * heave, dt, 2.0):
+				band.state = "nest"
+				band.wait = _rng.randf_range(28.0, 42.0)
+				_note(band, "nest", 8.0)
+		"nest":
+			band.wait -= dt
+			if band.wait <= 0.0 or not band.want:
+				band.state = "down"
+				_note(band, "return", 8.0)
+		"down":
+			if not still and _step(c, sea, 0.16 * heave, dt, 1.5):
+				ring(sea, 0.9)
+				_show(band, c, -1)
+				band.state = "gone"
+				return
+	var wet := _settle(c)
+	var rock := 0.05 * sin(clock * 2.3) if not still and band.state != "nest" else (0.03 * sin(clock * 1.1) if band.state == "nest" and not still else 0.0)
+	_show(band, c, 0, _xf_at(c, 1.0, -0.06 * heave if band.state != "nest" and not still else 0.0, -0.02 if wet else 0.0, rock))
+
+## A heron in the shallows at dusk: it stands quite still, takes a slow step, and strikes; it flaps off on slow
+## wings to another stretch of bank when somebody comes along.
+func _heron(band: Band, dt: float) -> void:
+	var c: Critter = band.all[0]
+	if band.state == "away":
+		if not band.want:
+			return
+		band.at = _near_spot(band)
+		if band.at < 0:
+			return
+		c.to = band.spots[band.at][0]
+		c.from = _afar(c.to)
+		c.pos = c.from
+		c.state = "fly"
+		c.t = 0.0
+		band.state = "on"
+	c.t += dt
+	match c.state:
+		"fly":
+			var secs := maxf(1.6, c.from.distance_to(c.to) / 2.0)
+			var u := c.t / secs
+			if u >= 1.0:
+				if band.at < 0:
+					_show(band, c, -1)
+					c.state = "away"
+					band.state = "away"
+					return
+				c.pos = c.to
+				c.state = "stand"
+				c.t = 0.0
+				c.wait = _rng.randf_range(7.0, 16.0)
+				c.yaw = float(band.spots[band.at][1])
+				c.aux.y = c.yaw
+				return
+			var p := arc(c.from, c.to, u, 0.7, 0.0, 0.0)
+			c.pos = p
+			_show(band, c, 2, _flying(p, arc(c.from, c.to, minf(u + 0.02, 1.0), 0.7, 0.0, 0.0) - p))
+		"stand", "strike", "stalk":
+			c.wait -= dt
+			var who := person_near(_flat(c.pos), 1.7, true)
+			if not band.want or (who != null and c.t > 3.0) or not _home_ok(band, band.at):
+				c.from = c.pos
+				c.state = "fly"
+				c.t = 0.0
+				var to := _near_spot(band, band.at) if band.want else -1
+				band.at = to
+				c.to = band.spots[to][0] if to >= 0 else _afar(c.pos)
+				_note(band, "flap", 5.0)
+				return
+			if c.state == "strike" and c.t > 0.55:
+				c.state = "stand"
+			elif c.state == "stalk":
+				if _step(c, c.to, 0.06, dt, 2.0):
+					c.state = "stand"
+			elif c.wait <= 0.0:
+				c.wait = _rng.randf_range(8.0, 18.0)
+				if _rng.randf() < 0.5:
+					c.state = "strike"
+					c.t = 0.0
+					ring(c.pos + Vector3(sin(c.yaw), 0, cos(c.yaw)) * 0.13, 0.35)
+					_note(band, "strike", 4.0)
+				else:   # a slow step along the shallows
+					var q := c.pos + Vector3(cos(c.yaw), 0, -sin(c.yaw)) * (0.2 if _rng.randf() < 0.5 else -0.2)
+					var wd := Terrain.water_dist(q.x, q.z)
+					if wd < -0.04 and wd > -0.2 and calm_water(_flat(q), 0.02):
+						c.to = q
+						c.state = "stalk"
+						_note(band, "stalk", 3.0)
+			_show(band, c, 1 if c.state == "strike" else 0, _xf_at(c, 1.0, 0.0, absf(sin(clock * 3.0)) * 0.01 if c.state == "stalk" else 0.0))
+
+# ---------- in the air ----------
+
+## Where a flier is at a moment on its own endless winding way round a middle: wide loops that never repeat.
+func _loop(c: Critter, t: float, mid: Vector3, r: float, h: float, w: float, flutter: float) -> Vector3:
+	var a := w * (1.0 + 0.31 * c.ph) * t + c.ph * 40.0
+	var b := w * 1.37 * (1.0 + 0.2 * fmod(c.ph * 7.0, 1.0)) * t + c.ph * 91.0
+	return mid + Vector3(r * sin(a), h + 0.3 * h * sin(w * 0.9 * t + c.ph * 17.0) + flutter * sin(w * 7.1 * t + c.ph * 5.0), r * 0.8 * sin(b))
+
+## Small bats at nightfall: they come out and hunt over the roofs, each on its own crooked way, over whatever part
+## of the kampung is being looked at.
+func _bats(band: Band, dt: float) -> void:
+	if band.state == "away":
+		if not band.want:
+			return
+		band.state = "on"
+		band.t = 0.0
+		_air_mid = band.spots[0]
+	band.t = move_toward(band.t, 1.0 if band.want else 0.0, dt * 0.4)
+	if band.t <= 0.0:
+		_hide(band)
+		return
+	if rig != null:
+		var to := Vector3(clampf(rig.target.x, 6.0, Terrain.N - 6.0), 0, clampf(rig.target.z, 6.0, Terrain.SEA_Z - 4.0))
+		_air_mid = _air_mid.move_toward(to, dt * 0.8)
+	for c in band.all:
+		var p := _loop(c, clock, _air_mid, 3.0 + c.ph * 2.5, 2.9 + c.ph * 0.8, 0.8, 0.1)
+		var q := _loop(c, clock + 0.05, _air_mid, 3.0 + c.ph * 2.5, 2.9 + c.ph * 0.8, 0.8, 0.1)
+		p.y += (1.0 - band.t) * 5.0   # down out of the dark, and up into it again
+		var dip := pow(maxf(0.0, sin(clock * 0.45 + c.ph * 30.0)), 10.0)   # now and then a swoop after something
+		p.y -= 0.55 * dip
+		if dip > 0.8 and c.k == 0:
+			_note(band, "swoop", 2.0)
+		c.pos = p
+		_show(band, c, 0, _flying(p, q - p, 1.0, clampf((q - p).x * 9.0, -0.6, 0.6)))
+	if fmod(clock, 5.0) < dt:
+		_note(band, "hunt", 3.0)
+
+## Swallows: by day they skim low over the water after insects, each on its own winding way; at dusk they come in
+## together, wheel over the roofs and settle in a row on a ridge for the night; at dawn they are off again. On the
+## ridge they fly up and round when somebody passes under the eaves, and settle again.
+func _swallows(band: Band, dt: float) -> void:
+	var roost := hour() == "dusk" or hour() == "night"
+	var water: Array = (bands["ikan"] as Band).spots
+	if band.state == "away":
+		if not band.want:
+			return
+		if roost or water.is_empty():
+			_arrive(band)
+		else:
+			_skim(band, true)
+		return
+	match band.state:
+		"up":
+			var perch := func(c: Critter) -> Vector3:
+				var pts: PackedVector3Array = band.spots[band.next][1]
+				return pts[c.k % pts.size()] + Vector3(0.07 * (c.k / pts.size()), 0, 0.03 * (c.k / pts.size()))
+			if band.next >= band.spots.size():
+				band.next = -1
+			if _in_air(band, dt, 1, perch, 3.4, 1.5, 1.5):
+				band.at = band.next
+				band.state = "sit" if band.at >= 0 else "away"
+				band.t = 0.0
+				if band.at >= 0:
+					_note(band, "roost", 6.0)
+		"sit":
+			band.t += dt
+			if band.at >= band.spots.size():
+				_flush(band, "moved")
+				return
+			var mid := _spot_mid(band, band.at)
+			if not band.want:
+				_flush(band, "leave")
+			elif not roost and not water.is_empty():
+				_skim(band, false)
+				_note(band, "dawn", 8.0)
+			elif band.t > 12.0 and person_near(_flat(mid), 0.9, true) != null:
+				_flush(band, "flush", band.at)
+			else:
+				var asleep := hour() == "night"
+				for c in band.all:
+					c.wait -= dt
+					if c.wait <= 0.0 and not asleep:
+						c.wait = _rng.randf_range(2.0, 7.0)
+						c.aux.y = c.yaw + _rng.randf_range(-1.2, 1.2)
+						c.t = 0.0
+						_note(band, "preen", 0.0)
+					c.t += dt
+					c.yaw = lerp_angle(c.yaw, c.aux.y, minf(1.0, dt * 5.0)) if c.aux.y != 0.0 else c.yaw
+					_show(band, c, 0, _xf_at(c, 1.0, 0.0, 0.0, 0.45 * sin(c.t * 8.0) if c.t < 1.2 and not asleep else 0.0))
+		"skim":
+			var mid: Vector3 = band.all[0].home
+			var r := band.all[0].aux.x
+			if not band.want or roost:
+				band.at = -1
+				_flush(band, "leave" if not band.want else "home", -2 if not band.want else _rng.randi() % band.spots.size())
+				return
+			band.t += dt
+			if band.t > 40.0:   # on to another stretch of water
+				band.t = 0.0
+				var p := _water_in_view(water)
+				for c in band.all:
+					c.home = p
+			for c in band.all:
+				c.t += dt
+				c.to = c.to.move_toward(c.home, dt * 1.2)   # (the middle of its loops, drifting to where they hunt now)
+				var p := _loop(c, clock, c.to, r, 0.42, 1.5, 0.0)
+				var q := _loop(c, clock + 0.04, c.to, r, 0.42, 1.5, 0.0)
+				if c.t < c.wait:   # still on its way in
+					var u := maxf(c.t, 0.0) / c.wait
+					p = c.from.lerp(p, u * u * (3.0 - 2.0 * u))
+					q = c.from.lerp(q, minf(1.0, u + 0.02))
+				c.pos = p
+				_show(band, c, 1, _flying(p, q - p, 1.0, clampf((q - p).x * 12.0, -0.8, 0.8)))
+			if fmod(clock, 6.0) < dt:
+				_note(band, "skim", 3.0)
+
+## The swallows go hunting over a stretch of open water (fresh: they come in from afar).
+func _skim(band: Band, fresh: bool) -> void:
+	var water: Array = (bands["ikan"] as Band).spots
+	var mid := _water_in_view(water)
+	var r := clampf(-Terrain.water_dist(mid.x, mid.z) + 0.15, 0.35, 1.0)
+	band.state = "skim"
+	band.t = 0.0
+	band.at = -1
+	for c in band.all:
+		c.home = mid
+		c.to = mid
+		c.aux = Vector3(r, 0, 0)
+		c.from = _afar(mid) + Vector3(_rng.randf_range(-1.0, 1.0), 0, _rng.randf_range(-1.0, 1.0)) if fresh else c.pos
+		c.pos = c.from
+		c.state = "skim"
+		c.t = -_rng.randf() * 1.2
+		c.wait = 3.5 if fresh else 2.0
+
+const CROSSING := 17.0
+
+## A pair of hornbills over the forests of Borneo: every little while they cross high over the land, one a little
+## behind the other, on slow loud wings; every other time they wheel once round on the way.
+func _hornbills(band: Band, dt: float) -> void:
+	if band.state == "away":
+		if not band.want:
+			return
+		band.state = "wait"
+		band.wait = _rng.randf_range(4.0, 12.0)
+	if band.state == "wait":
+		band.wait -= dt
+		if not band.want:
+			band.state = "away"
+		elif band.wait <= 0.0:
+			var a := _rng.randf() * TAU
+			var dir := Vector3(cos(a), 0, sin(a))
+			var h := 5.6
+			var lift := h / CamRig.DIR.y   # (towards the camera, so that they cross the middle of the picture)
+			var near: Vector3 = rig.target if rig != null else band.spots[0]
+			var mid := near + Vector3(lift + _rng.randf_range(-2.5, 2.5), h, lift + _rng.randf_range(-2.5, 2.5))
+			band.all[0].from = mid - dir * CROSSING
+			band.all[0].to = mid + dir * CROSSING
+			band.state = "cross"
+			band.t = 0.0
+			band.next = 1 - maxi(band.next, 0)   # every other time they wheel once on the way
+			_note(band, "cross", 14.0)
+		return
+	var wheels := band.next == 1
+	band.t += dt / (CROSSING * (1.25 if wheels else 0.9))
+	var from := band.all[0].from
+	var dir := (band.all[0].to - from).normalized()
+	var side := Vector3(dir.z, 0, -dir.x)
+	for c in band.all:
+		var u := band.t - 0.012 * c.k   # the second a little behind the first
+		var p := from.lerp(band.all[0].to, u)
+		var ahead := dir
+		if wheels:
+			if u < 0.38:
+				p = from.lerp(band.all[0].to, u / 0.76)
+			elif u < 0.62:   # once round, over the middle of the way
+				var a := (u - 0.38) / 0.24 * TAU
+				var mid := from.lerp(band.all[0].to, 0.5)
+				p = mid + side * 2.4 * (1.0 - cos(a)) + dir * 2.4 * sin(a)
+				ahead = dir * cos(a) + side * sin(a)
+				if c.k == 0 and absf(a - PI) < 0.1:
+					_note(band, "wheel", 6.0)
+			else:
+				p = from.lerp(band.all[0].to, 0.5 + (u - 0.62) / 0.76)
+		p += side * 0.5 * c.k + Vector3.UP * sin(band.t * 14.0 + c.k) * 0.3
+		c.pos = p
+		_show(band, c, 0, _flying(p, ahead + Vector3.UP * 0.05 * cos(band.t * 14.0 + c.k), 1.0, 0.35 if wheels and u > 0.38 and u < 0.62 else 0.0))
+	if band.t >= 1.0:
+		for c in band.all:
+			_show(band, c, -1)
+		band.state = "wait"
+		band.wait = _rng.randf_range(35.0, 70.0)
 
 # ---------- under the finger ----------
 
@@ -1328,7 +3087,8 @@ static func sights() -> Array:
 	return out
 
 ## Who lives where on this land: [{"kind", "sound", "at": Vector3, "out": bool}], one entry for each place a kind
-## has here (its roofs, its fields, its stretch of bank), whether it is out at this hour or not. For the ear.
+## has here (its roofs, its fields, its stretch of bank), whether it is out at this hour or not; and the cicadas of
+## the forest's edge ("riang_riang"), which are only heard. For the ear.
 static func who_is_where() -> Array:
 	var out: Array = []
 	if live == null or not is_instance_valid(live):
@@ -1337,4 +3097,8 @@ static func who_is_where() -> Array:
 		var band: Band = live.bands[id]
 		for k in mini(band.spots.size(), 6):
 			out.append({"kind": id, "sound": str(band.def.get("sound", "")), "at": live._spot_mid(band, k), "out": band.out() and (band.at == k or band.at < 0)})
+	# the cicadas are heard and never seen: where the forest's edge is, for whoever makes their sound
+	var loud := live.sky != null and not live.sky.raining and (live.hour() == "dusk" or live.hour() == "day")
+	for k in mini(live._edges.size(), 8):
+		out.append({"kind": "riang_riang", "sound": "cicada", "at": live._edges[k][0], "out": loud})
 	return out

@@ -48,7 +48,10 @@ static func mesh(id: String) -> Mesh:
 		"heron": _wader(b, false, Color(0.63, 0.67, 0.74), Color(0.42, 0.47, 0.56), Color(0.93, 0.74, 0.25), Color(0.55, 0.5, 0.36), 0.95, Color(0.93, 0.93, 0.92))
 		"heron_strike": _wader(b, true, Color(0.63, 0.67, 0.74), Color(0.42, 0.47, 0.56), Color(0.93, 0.74, 0.25), Color(0.55, 0.5, 0.36), 0.95, Color(0.93, 0.93, 0.92))
 		"heron_fly": m = Flight.mesh(Flight.Species.EGRET, 0.24, wing())
-		"bat": m = Flight.mesh(Flight.Species.KITE, 0.085, wing())
+		"bat": m = Flight.mesh(Flight.Species.BAT, 0.1, wing())
+		"swallow": _percher(b, 1.15, Color(0.12, 0.17, 0.42), Color(0.95, 0.93, 0.88), Color(0.1, 0.13, 0.34), Color(0.12, 0.1, 0.1), 0.008, 0.075, Color(0.09, 0.12, 0.3))
+		"swallow_fly": m = Flight.mesh(Flight.Species.SWALLOW, 0.085, wing())
+		"hornbill_fly": m = Flight.mesh(Flight.Species.HORNBILL, 0.46, wing())
 		"ring": m = _ring_mesh()
 		"glow": m = _glow_mesh()
 	if m == null:
@@ -172,7 +175,7 @@ static func _dragonfly(b: MB, c: Color) -> void:
 	for sx: float in [-1.0, 1.0]:
 		b.sph(0.0075, sx * 0.007, 0.004, 0.038, Color(0.2, 0.34, 0.3), MB.COL, Vector3.ONE, 5, 3)
 		for k in 2:
-			b.box(0.075, 0.0012, 0.02, sx * 0.045, 0.006, 0.012 - k * 0.026, Color(0.86, 0.93, 0.97), MB.GLAZE, Vector3(0, sx * (0.12 - 0.3 * k), sx * 0.06))
+			b.box(0.075, 0.0012, 0.02, sx * 0.045, 0.006, 0.012 - k * 0.026, Color(0.86, 0.93, 0.97), MB.COL, Vector3(0, sx * (0.12 - 0.3 * k), sx * 0.06))
 
 # ---------- the forest's edge ----------
 
