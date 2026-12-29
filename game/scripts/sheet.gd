@@ -7,7 +7,7 @@ extends RefCounted
 ##   l:<variant>[:anim[:time[:heading]]]   (lion dance, shown at the same 3x scale as people)
 ##   h:<ModelsFest prop>:<kind>:<hand|shoulder|crown|neck>[:anim[:time]]   (prop carried by a villager)
 ##   f:<ModelsFest prop>[:scale]   f:decor:<festival>[:building behind it]
-##   s:<kind>:<variant>:<anim>:<frames>[:age[:heading[:from[:to[:seat[:outfit set[:whose face]]]]]]]   film strip: one cycle (or part of it, 0..1) as a row of figures
+##   s:<kind>:<variant>:<anim>:<frames>[:age[:heading[:from[:to[:seat[:outfit set[:whose face[:room]]]]]]]]   film strip: one cycle (or part of it, 0..1) as a row of figures
 ##   g:<kind>:<look>:<way>:<size>[:anim[:time[:heading[:outfit set[:variant[:age]]]]]]   somebody with goods (Cargo): every good, in the arms, on the head, on a pole, on the shoulder
 ##   k:<anim>[:time[:x:z]]   the mamak cook at work in the stall, standing at x, z of its footprint
 ##   d:<decor id>[#variant[/mask]]   d:all:<group>   d:scene:garden   d:scene:joins:<v>   d:scene:paths:<v>   (decoration catalogue, see ModelsDecor)
@@ -219,7 +219,7 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 						var tt := ln * lerpf(a0, a1, float(k) / cnt)
 						var n := _acted(p[0], int(p[1]) if p.size() > 1 else 0, an, tt, int(p[4]) if p.size() > 4 else 1, "", p[8] if p.size() > 8 else "", p[9] if p.size() > 9 else "", p[10] if p.size() > 10 else "")
 						n.rotation.y = PI * (float(p[5]) if p.size() > 5 else 0.25)
-						items.append([n, 0.45, 0.45, "s:%s:%.2fs" % [it, tt], "centre"])
+						items.append([n, float(p[11]) if p.size() > 11 else 0.45, 0.45, "s:%s:%.2fs" % [it, tt], "centre"])   # ([11]: room for a frame whose work piece is large)
 				"g":   # g:<kind>:<look>:<way>:<size>[:anim[:time[:heading]]]   goods carried (Cargo)
 					var p := it.split(":")
 					var pk := Cargo.pack(p[1], maxi(0, Cargo.WAYS.find(p[2])), int(p[3]) if p.size() > 3 else 1)

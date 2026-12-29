@@ -2222,7 +2222,7 @@ func _next_beat(u: Unit, b: Game.Bld) -> void:
 	for k in n:
 		u.bk = (u.bk + 1) % n
 		var q: Life.Beat = u.beats[u.bk]
-		if q.at != "" and q.at != Life.season(b.prog):
+		if q.at != "" and q.at != Life.stage(b.id, b.prog):
 			continue
 		if q.need != "" and not _met(u, b, q.need):
 			continue
@@ -2289,6 +2289,8 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 		_next_beat(u, b)
 	elif q.need != "" and u.bt < q.secs - 1.5 and not _met(u, b, q.need):
 		_next_beat(u, b)   # the workmate has gone off with a load
+	elif q.at != "" and Life.STAGES.has(b.id) and u.why == "" and q.at != Life.stage(b.id, b.prog):
+		_next_beat(u, b)   # the batch has gone on to its next step: so do they
 
 ## How fast this villager works compared with the rest: the faithful of the mosque work a little faster.
 func _pace(u: Unit) -> float:
