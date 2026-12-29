@@ -748,13 +748,12 @@ static func stage(m: Node, what: String) -> void:
 		for h in _homes(g):
 			if g.door(h).distance_to(g.door(well)) < g.door(home).distance_to(g.door(well)):
 				home = h
-	if m.arg("home").is_valid_int():   # --home=<n>: at the n-th home instead
-		home = _homes(g)[int(m.arg("home")) % _homes(g).size()]
-	elif m.arg("home") != "":   # --home=rumah_panjang, --home=rumah@2: at the first of that kind, at that level
-		var kindred := _homes(g).filter(func(h: Game.Bld) -> bool: return h.id == m.arg("home").get_slice("@", 0))
-		if not kindred.is_empty():
-			home = kindred[0]
-			_level(g, home, int(m.arg("home").get_slice("@", 1)) if m.arg("home").contains("@") else home.lvl)
+	if m.arg("home") != "":   # --home=3, --home=rumah_panjang, --home=3@1: the n-th home, or the first of a kind; at that level
+		var which: String = m.arg("home").get_slice("@", 0)
+		var kindred := _homes(g).filter(func(h: Game.Bld) -> bool: return which.is_valid_int() or h.id == which)
+		home = kindred[int(which) % kindred.size()]
+		if m.arg("home").contains("@"):
+			_level(g, home, int(m.arg("home").get_slice("@", 1)))
 	well.stock["air"] = g.piles.unit(well) * float(m.arg("pile", "3"))
 	home.stock["air"] = w.use(home) * 0.6
 	# who: of this house first, then of any; a woman for the pot on the head, a man for the pole
