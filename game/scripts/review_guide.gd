@@ -172,7 +172,7 @@ static func _act(m: Node) -> void:
 					m.walk.follow()
 					await _wait(m, 8)
 					m.walk.close()
-		"drag":
+		"drag", "slide":
 			var to := t.hand.to
 			if not Tutor.touch:
 				await _pull(m, at, to)
@@ -230,7 +230,7 @@ static func _drive(m: Node, till := "", events := true) -> Dictionary:
 		seen["steps"][s] = true
 		if s == till:
 			break
-		if events and s == "clear" and not seen["saved"] and t._key == "tut_pick":
+		if events and s == "clear" and not seen["saved"] and t._key == "tut_clear":
 			seen["saved"] = true
 			ui.close_sheet()
 			await _save_load(m)
@@ -255,7 +255,7 @@ static func _drive(m: Node, till := "", events := true) -> Dictionary:
 		if not seen["keys"].has(key):
 			seen["keys"][key] = true
 			if _strip != "":
-				if t.hint["kind"] in ["drag", "pinch", "wheel"] or s == "tap":
+				if t.hint["kind"] in ["drag", "slide", "pinch", "wheel"] or s == "tap":
 					t.hand.fresh()
 					for k in 6:
 						await _secs(m, 0.3)
@@ -334,6 +334,7 @@ static func check(m: Node) -> void:
 		RenderingServer.render_loop_enabled = true
 	var lang0 := L.lang
 	var size0: Vector2i = m.get_window().size
+	var part: String = m.arg("part")
 	if m.ui.tutor.allowed():
 		_fail("the guide would come in a check's own town")
 	# from here on the game is a player's own: saved on this device, begun from the title
@@ -347,6 +348,14 @@ static func check(m: Node) -> void:
 	var ui: UI = m.ui
 	var g: Game = m.game
 	g.sky.speed = 0.0   # (it stays morning: at night the woodcutters sleep, and how long a run takes depends on the machine)
+	if part == "mark":   # marking and laying by a finger alone (ReviewMark)
+		await _found(m, maxi(only, 0), size0 if _strip != "" else Vector2i(390, 844), want_lang)
+		if _strip != "":
+			await ReviewMark.pictures(m, _strip)
+		else:
+			bad += await ReviewMark.check(m)
+		print("GUIDE all well" if bad == 0 else "GUIDE %d wrong" % bad)
+		return
 	if _strip != "":   # pictures: one whole way at the size and in the language given
 		await _found(m, maxi(only, 0), size0, want_lang)
 		Tutor.touch = size0.x < 1000
@@ -483,7 +492,12 @@ static func check(m: Node) -> void:
 			print("GUIDE %s: the camp stands at %d,%d beside the trees" % [Terrain.SITES[site]["id"], camp.i, camp.j])
 		m.ui.tutor.stop()
 
-	# ---- 7. never in a short run, for the automatic player, the test towns or pictures ----
+	# ---- 7. marking trees and laying roads, by everything a finger may do ----
+	Prefs.tutor = 0
+	await _found(m, 0, Vector2i(390, 844), 1)
+	bad += await ReviewMark.check(m)
+
+	# ---- 8. never in a short run, for the automatic player, the test towns or pictures ----
 	Prefs.tutor = 0
 	t = m.ui.tutor
 	m.game.run = Cabaran.make(str(Cabaran.ALL.keys()[0]))
@@ -514,7 +528,7 @@ static func _whole(m: Node, seen: Dictionary, what: String, strict: bool) -> voi
 	for s: String in Tutor.STEPS:
 		if not seen["steps"].has(s):
 			_fail("%s: the step '%s' was never reached" % [what, s])
-	var keys: Array = ["tut_look", "tut_tap", "tut_build", "tut_pick", "tut_spot", "tut_tick", "tut_claim", "tut_clear", "tut_tree", "tut_paddy", "tut_ok", "tut_house", "tut_road", "tut_speed", "tut_walk", "tut_end"]
+	var keys: Array = ["tut_look", "tut_tap", "tut_build", "tut_pick", "tut_spot", "tut_tick", "tut_claim", "tut_clear", "tut_slide", "tut_done", "tut_paddy", "tut_ok", "tut_house", "tut_road", "tut_lay", "tut_close", "tut_speed", "tut_walk", "tut_end"]
 	for k: String in keys:
 		if not seen["keys"].has(k):
 			_fail("%s: the guide never said '%s'" % [what, k])

@@ -784,7 +784,7 @@ func _open_up(dt: float) -> void:
 		var l := local(b, u.pos)
 		var d := rig.dir()
 		var f := local(b, u.pos + Vector2(d.x, d.z)) - l
-		if Solid.hides(Solid.of(b), l.x, l.y, u.sl, Vector3(f.x, d.y, f.y)):
+		if Solid.hides(Solid.seen(b), l.x, l.y, u.sl, Vector3(f.x, d.y, f.y)):
 			_open_t = 0.8
 			var y := snappedf(u.lift + 0.3, 0.1)
 			if b != _open_b or absf(y - _open_y) > 0.05:
@@ -831,7 +831,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	var v := _joy_v
 	var way := Vector2(v.x + v.y, v.y - v.x) * 0.70711   # right on the screen is (+x, -z), down is (+x, +z)
 	if act != "":
-		if way.length() > 0.35 and act_t > 0.5 and play == null:   # (a game in hand is not walked away from by a slip of the thumb)
+		if way.length() > 0.35 and act_t > 0.5 and play == null and (act != "water" or g.water.let_go(self)):   # (a game in hand is not walked away from by a slip of the thumb; out of the water one wades)
 			_rise()
 		else:
 			if boat.on:
@@ -916,7 +916,7 @@ func stand(q: Vector2, y: float) -> float:
 		up = 0.3
 	elif b.id.begins_with("kubur"):
 		up = 0.05   # nobody steps on a grave
-	return Solid.floor_at(Solid.of(b), l.x, l.y, y, up, wet)
+	return Solid.floor_at(Solid.seen(b), l.x, l.y, y, up, wet)
 
 ## A point of the map in a building's own frame.
 func local(b: Game.Bld, q: Vector2) -> Vector2:
@@ -995,6 +995,8 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 			_deed_on(u, dt)
 		"fell", "twigs":   # Clear Land by hand: one round, one tree (Felling)
 			g.felling.led(self, u, dt)
+		"water":   # play in the water (WaterPlay)
+			g.water.led(self, u, dt)
 
 ## Up again, on one's own feet.
 func _rise() -> void:
@@ -1032,6 +1034,8 @@ func _rise() -> void:
 		u.pi = 0
 		u.hold = ""
 	u.lift = y
+	if act == "water":
+		g.water.rose(self)
 	if act == "fish":
 		g.finds.stop()
 		_cue = Vector3.ZERO
@@ -1096,7 +1100,7 @@ func do_deed(b: Game.Bld, d: Dictionary) -> void:
 		var off := (who.pos - _crew.pos).normalized() * 0.42
 		var to := _crew.pos + (off if off.length() > 0.1 else Vector2(0.42, 0.0))
 		_deed_to = [to, _crew.lift, _crew.pos - to, ""]
-		who.path = a.indoors(b, who.pos, to)
+		who.path = a.indoors(b, who.pos, to, true)
 		who.pi = 0
 		who.speed = D.WALK * 0.8
 		who.walking = true
@@ -1125,9 +1129,11 @@ func _begin_deed(b: Game.Bld, d: Dictionary, errand: bool) -> void:
 	u.pi = 0
 	u.walking = false
 	if not _deed_to.is_empty() and u.pos.distance_to(_deed_to[0]) > 0.06:
-		u.path = a.indoors(b, u.pos, _deed_to[0])
+		u.path = a.indoors(b, u.pos, _deed_to[0], true)
 		u.speed = D.WALK * 0.8
 		u.walking = true
+	if b.id == "kandang" and not errand:
+		PenBeast.invite(b, u, d.get("anim", ""))   # the pen's buffalo comes to whoever lends a hand with it
 	_acts_key = "-"
 
 ## Where a deed is done: at a free guest's place of its sort, at a point of the plan, or ([]) just here.
@@ -1215,7 +1221,7 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 	if to.length() > 0.05:
 		a._face(u, to, dt)
 	u.seat = _deed.get("seat", _deed_to[3] if not _deed_to.is_empty() else "")
-	u.anim = _deed["anim"]
+	u.anim = _deed["anim"] if b.id != "kandang" else PenBeast.shown(u, b, _deed["anim"])   # with its buffalo, if it is there
 	if act_t >= float(_deed.get("secs", 8.0)) or (play != null and play.over):
 		_deed_done(u, b)
 
@@ -1455,7 +1461,7 @@ func _do(what: String) -> void:
 				var q := u.beat
 				if q.here:
 					u.perch_y = q.y
-				u.path = a.indoors(b, u.pos, a._world(b, q.x, q.z) if not q.here else a._spot_of(b, u))
+				u.path = a.indoors(b, u.pos, a._world(b, q.x, q.z) if not q.here else a._spot_of(b, u), true)
 				u.pi = 0
 				u.walking = u.path.size() > 0
 				u.speed = D.WALK
@@ -1505,6 +1511,8 @@ func _do(what: String) -> void:
 				g.hayat.did(u, "pet")
 		"fell", "twigs":
 			g.felling.begin(self, what)
+		"water":
+			g.water.begin(self)
 	_acts_key = "-"
 
 ## Sitting at a tavern, as somebody who drinks; and is there a cup to be had?  # tavern
@@ -1554,10 +1562,12 @@ func _actions() -> void:
 		var cut := g.felling.offer(self)   # jungle at hand: Clear Land (a child gathers sticks)
 		if cut != "":
 			l.append([cut, "kayu"])
+		if g.water.offer(self) != "":   # at the pool, on the beach: Play in the water
+			l.append(["water", "fun"])
 	elif act == "deed" and play != null:
 		if play.button and not who.walking:
 			l.append(["done", "up"])
-	elif act == "work" or act == "deed" or act == "fell":
+	elif act == "work" or act == "deed" or act == "fell" or act == "water":
 		l.append(["stop", "up"])
 	elif act == "fish":
 		bite = str(g.finds.line.get("phase", "")) == "bite"

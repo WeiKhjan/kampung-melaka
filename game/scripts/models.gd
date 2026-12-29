@@ -80,7 +80,8 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"jeti": _jeti(b)
 		"pangkalan": _pangkalan(b)
 		"pemburu": _pemburu(b)
-		"kandang": _kandang(b)
+		"kandang": ModelsPen.build(b, LV)
+		"kandang_ways": _kandang_ways(b)   # (see there)
 		"kebun": _kebun(b, rng)
 		"gelanggang": _gelanggang(b)
 		"menara": _menara(b)
@@ -1340,7 +1341,10 @@ static func _chick(b: MB, x: float, z: float, ry: float) -> void:
 	b.reset()
 
 
-static func _kandang(b: MB) -> void:
+## The pen as it was laid out before it kept one buffalo only (hens, a coop, goats). It is not drawn any more: it is the
+## map of where people walk in the yard (Solid.of), kept as it was so that the workers go the ways they always went and
+## a seeded run plays the same game. What is seen is ModelsPen.
+static func _kandang_ways(b: MB) -> void:
 	b.quad(1.76, 1.76, 1.0, 0.01, 1.0, Color(0.6, 0.49, 0.34))
 	b.cyl(0.42, 0.46, 0.014, 0.95, 0, 1.38, Color(0.68, 0.56, 0.39), MB.COL, 11)
 	# woven bamboo fence with a gate gap at the front
@@ -3966,7 +3970,7 @@ static func _upgrade(b: MB, id: String, lvl: int, rng: RandomNumberGenerator) ->
 		"pemburu":
 			pass   # levels are built in place, see _pemburu
 		"kandang":
-			pass   # levels are built in place, see _kandang
+			pass   # levels are built in place, see ModelsPen
 		"kebun":
 			pass   # levels are built in place, see _kebun
 		"gelanggang":

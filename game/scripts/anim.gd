@@ -145,6 +145,7 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsCore.install(),
 	func() -> void: AnimsHurt.install(),
 	func() -> void: AnimsWork.install(),
+	func() -> void: AnimsPen.install(),
 	func() -> void: AnimsRescue.install(),
 	func() -> void: AnimsHome.install(),
 	func() -> void: AnimsFest.install(),
@@ -153,6 +154,7 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsSport.install(),
 	func() -> void: AnimsTour.install(),
 	func() -> void: AnimsSights.install(),
+	func() -> void: AnimsWater.install(),
 	func() -> void: AnimsTavern.install(),   # tavern
 	func() -> void: AnimsFight.install(),
 	func() -> void: AnimsVariety.install(),
