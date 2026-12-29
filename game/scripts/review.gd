@@ -3271,12 +3271,15 @@ static func check_rest(m: Node) -> void:
 			var v: Festival.Venue = to[0]
 			var spot: Vector2 = to[1]
 			var near: float = spot.distance_to(Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5))
-			where = "the new grave %.1f tiles from its middle, free ground %s" % [near, g.fest.free_at(spot)]
 			ok = ok and v != null and v.b == b and near < 4.0
 			ev.now = {"kind": "funeral", "comm": c, "home": "", "day": g.day}
 			var n0 := ev.graves.size()
 			var act := ev.rite()
-			ok = ok and act != null and ev.graves.size() == n0 + 1 and not (c == "india" and ev._by_water(spot))
+			# (the grave lies inside the ground, at one of its places: there the Hindu rite is the one in the earth, also
+			# where the ground stands by the water)
+			var at_place := ev.place_of(ev.graves[-1], v) if v != null and ev.graves.size() > n0 else -1
+			where = "the new grave %.1f tiles from its middle, inside the ground at its place %d" % [near, at_place + 1]
+			ok = ok and act != null and ev.graves.size() == n0 + 1 and at_place >= 0 and not (c == "india" and (ev.burial == null or ev.burial.water))
 			var vis := ev.visitors(c)
 			ok = ok and vis != null
 		print("REST %s: %s, triangles at the three levels %s; %s%s" % [c, id, tris, where, "" if ok else "  <- wrong"])
