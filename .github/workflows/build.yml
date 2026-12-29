@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", "tools/test_sound.gd", "tools/test_cabaran.gd", "tools/test_saves.gd", "tools/test_font.gd", "tools/test_models.gd", "tools/test_motion.gd", "tools/test_weather.gd", "tools/stamp_build.py", "tools/windows/**", "tools/mac/**", ".github/workflows/build.yml"]
+    paths: ["game/**", "tools/test_sound.gd", "tools/test_cabaran.gd", "tools/test_saves.gd", "tools/test_font.gd", "tools/test_models.gd", "tools/test_motion.gd", "tools/test_rendering.gd", "tools/test_weather.gd", "tools/stamp_build.py", "tools/windows/**", "tools/mac/**", ".github/workflows/build.yml"]
 permissions:
   contents: write
 concurrency:
@@ -46,6 +46,12 @@ jobs:
           grep -q 'failures 0$' models.log
           grep -q 'Motion and asset checks finished with 0 failures' motion.log
           grep -q 'Weather checks finished with 0 failures' weather.log
+      - name: Plants, maps, cards and the front row of the Small Stage
+        run: |
+          set -o pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_rendering.gd -- --fresh --seed=835 2>&1 | tee rendering.log | tail -20
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' rendering.log; then exit 1; fi
+          grep -q 'Rendering checks finished with 0 failures' rendering.log
       - uses: actions/setup-node@v4
         with:
           node-version: 22

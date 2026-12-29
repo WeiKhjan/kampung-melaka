@@ -68,6 +68,13 @@ func _check_pentas(main: Node) -> void:
 	var visible := g.agents.visible
 	ui._playbill(b)
 	_check(ui._card_box.get_child_count() == Pentas.CAST.size() + 1, "Missing stage choices")
+	var kind := ui.sheet_kind
+	var sel: Game.Bld = ui.sel
+	var title := ui.title
+	ui.title = null
+	ui.sheet_kind = "info"
+	ui.sel = b
+	_check(main.outline.chosen() == b, "The chosen stage has no line round it")
 	(ui._card_box.get_child(1) as Button).pressed.emit()
 	var show := ui.rig.front_row
 	_check(is_instance_valid(show) and show.watching and not ui.rig.enabled, "Stage view did not open")
@@ -77,6 +84,10 @@ func _check_pentas(main: Node) -> void:
 		_check(ui.rig.cam.global_basis.z.z < -0.9, "Camera missed a turned stage")
 		g.fest._stage_call()
 		_check(g.fest.pentas == show, "Calendar interrupted a requested performance")
+		_check(main.outline.chosen() == null, "The line of the chosen stage runs through the close-up")
+	ui.title = title
+	ui.sheet_kind = kind
+	ui.sel = sel
 	ui.close_card()
 	g.blds.erase(b)
 	b.node.queue_free()

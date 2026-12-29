@@ -44,6 +44,8 @@ func setup(u: UI, w: Walk) -> void:
 func chosen() -> Object:
 	if ui.title != null or ui.hidden or walk.shy or not ui.placing.is_empty():
 		return null   # (sitting back, a photograph: nothing is laid over the picture)
+	if is_instance_valid(ui.rig.front_row):
+		return null   # (in the front row of the Small Stage: the stage fills the picture)
 	if ui.sheet_kind == "info" and ui.sel != null:
 		return ui.sel if g.stands(ui.sel) else null
 	# whoever is walked is the player just then, and needs no pointing out
