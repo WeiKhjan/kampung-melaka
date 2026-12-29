@@ -267,7 +267,7 @@ static func _staged(m: Node, g: Game, pen: Game.Bld, w: Watch) -> void:
 	for what: String in ["eat", "drink", "graze", "graze2", "chew", "wallow"]:
 		var t := 0.0
 		var at_it := 0.0
-		while t < 90.0 and at_it < 5.0:
+		while t < 240.0 and at_it < 5.0:
 			k.own_until = 1e12   # (left to itself)
 			if k.doing == what:
 				k.wait = 5.0
@@ -301,7 +301,7 @@ static func _staged(m: Node, g: Game, pen: Game.Bld, w: Watch) -> void:
 		var led := int(k.done.get("led", 0))
 		var t := 0.0
 		var well := false
-		while t < 90.0 and not well:
+		while t < 240.0 and not well:
 			g.res["daging"] = 0.0
 			if k.scene == "pen_wait":   # (they met too late, or there was no room for a ring there: from the start again)
 				k._part()
