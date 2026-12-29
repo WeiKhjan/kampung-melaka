@@ -991,8 +991,9 @@ static func check(m: Node) -> void:
 	_camera(m, Vector2(2, 2), 40.0)
 	await _frames(m, 2)
 	g.sky.t = 0.3
-	x.garb_t = Agents.WARDROBE_EVERY   # (the next look at her wardrobe, a few times a second, must not fall into this third of a second: what is asked is whether the reasons below keep her as she is)
+	x.garb_t = 10.0   # (her wardrobe is not looked at of itself in the next moment: it is asked below, reason by reason)
 	_run(g, 0.3)   # (she is in the set, and should be in working dress: only the reasons below keep her from it)
+	_ok("by day, far from the camera and still in the set (%s): what follows asks her to change, and it is the reasons that hold her" % x.togs, x.togs == xs)
 	var kept: PackedStringArray = []
 	var st := x.state
 	for why: String in ["led", "director", "lying", "pack", "rite", "greeting", "haul"]:
