@@ -93,9 +93,14 @@ func new_day() -> void:
 	elif next_in > 0:
 		next_in -= 1
 	storm_at = -1.0
-	if next_in == 0 and storm <= 0.0 and g.day >= FIRST_DAY and (g.fest == null or g.fest.today.is_empty()):
+	if next_in == 0 and storm <= 0.0 and g.day >= FIRST_DAY and _no_feast():
 		storm_at = randf_range(0.1, 0.3)   # in the morning, when there is somebody to see it
 		next_in = randi_range(GAP[0], GAP[1])
+
+## Is there no feast today? (It is only just dawn: Festival.today is still yesterday's. A short run, whose luck is
+## fixed, goes by that as it always has.)
+func _no_feast() -> bool:
+	return g.fest == null or (g.fest.today if g.run != null else g.fest.on_day(g.day)).is_empty()
 
 ## Break a storm now (also for the review: `fire` 1 lightning finds a roof, 0 it does not, -1 as luck has it).
 func begin(fire := -1, high := -1.0) -> void:
