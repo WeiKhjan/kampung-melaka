@@ -1131,6 +1131,8 @@ func send(p: Part, dest: Vector2, v: Venue) -> void:
 	var gate := dest
 	var b := Vector2i(floori(dest.x), floori(dest.y))
 	if g.is_solid(b) and into != null:
+		if D.GRAVES.has(into.id) and events != null and Pusara.send(self, p, v, from, events.in_ground(v)):
+			return   # (a burial ground: in by the gate, and along the grass between the graves)
 		if g.occ.get(a) == into:
 			u.path.append(dest)
 			return

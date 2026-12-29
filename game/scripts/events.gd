@@ -5,11 +5,17 @@ extends RefCounted
 ## remembered by the tile of the house ("i,j"), which survives saving. The elders who die belong to the households
 ## but were never counted among the villagers (Game.pop), so nobody at work is lost; a child joins the count only when
 ## it has grown up and there is a bed for it.
+##
+## WHERE THE GRAVES ARE. A community that has its burial ground lays its dead INSIDE it, at the ground's own places
+## (Pusara): they are taken one after the other, and when all are taken the oldest grave gives up its place. Such a
+## grave belongs to the ground: it goes along when the ground is moved or turned. Graves that an older save has
+## beside the fence are moved inside when it is loaded (settle). Where no ground is built the grave is dug at the edge
+## of the forest, or the ashes are given to the water, and at most MAX_GRAVES of those are kept.
 
 const GROWN := 8              # days until a child counts as a villager
 const FUNERAL_FROM := 12      # no funeral before this day, nor in a kampung smaller than FUNERAL_POP
 const FUNERAL_POP := 16
-const MAX_GRAVES := 8
+const MAX_GRAVES := 8           # graves kept outside a burial ground (inside it: as many as it has places)
 const WAIT := 4               # days somebody who has died waits for a morning without a feast
 
 var f: Festival
@@ -26,6 +32,7 @@ var _happy_day := -9
 var _nodes: Array[Node3D] = []
 var _hinted := false
 var _t := 0.0
+var _was := {}                # community -> [corner, angle] of its burial ground as it stood at the last look
 
 static func key(b: Game.Bld) -> String:
 	return "%d,%d" % [b.i, b.j]
@@ -59,6 +66,8 @@ func load_from(d: Dictionary) -> void:
 	var n: Dictionary = d.get("now", {})
 	if n.has("kind") and int(n.get("day", -1)) == g.day:
 		now = {"kind": str(n["kind"]), "comm": str(n["comm"]), "home": str(n["home"]), "day": g.day}
+	_was = {}
+	settle()
 	_stones()
 
 func clear() -> void:
@@ -97,6 +106,8 @@ func tick(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 5.0
+	if settle():   # (the ground was moved, turned or newly built)
+		_stones()
 	_show()
 
 ## Which graves are to be seen: not one that a house was built over (the stone gives way), and not yet the one that
@@ -105,7 +116,8 @@ func _show() -> void:
 	for k in mini(_nodes.size(), graves.size()):
 		var e: Array = graves[k]
 		if is_instance_valid(_nodes[k]):
-			_nodes[k].visible = not g.is_solid(Vector2i(floori(e[1]), floori(e[2]))) and not (burial != null and burial.hides(e))
+			var t := Vector2i(floori(e[1]), floori(e[2]))   # (a burial ground is no house: the graves lie in it)
+			_nodes[k].visible = (not g.is_solid(t) or D.GRAVES.has(g.occ[t].id)) and not (burial != null and burial.hides(e))
 
 ## Called at dawn, after the feasts of the day are known.
 func new_day() -> void:
@@ -327,28 +339,119 @@ func cradle() -> Festival.Act:
 
 ## Where a community lays its dead: [venue, spot of the new grave, its turn, door to walk to].
 func _ground(c: String) -> Array:
-	var b := g.find(D.GRAVE_OF[c])
-	if b != null:
-		var v := f.of(b)
-		var best := Vector2.INF
-		var bh := 1e9
-		for q: Vector2 in [Vector2(v.w + 0.5, 0.0), Vector2(-0.5, 0.0)]:
-			for k in 6:
-				var p := v.at(q.x, 0.4 + k * 0.55)
-				var front := v.at(q.x, 1.3 + k * 0.55)
-				if f.free_at(p) and f.free_at(front) and not _taken(p):
-					var h := f.hidden(floori(p.x), floori(p.y), true) + f.hidden(floori(front.x), floori(front.y), true) + k * 0.05
-					if h < bh:
-						bh = h
-						best = p
-		if best != Vector2.INF:
-			return [v, best, v.rot, g.door(b)]
-		return [v, v.at(v.w * 0.5 + 0.5, v.d + 0.45), v.rot, g.door(b)]
+	var v := ground(c)
+	if v != null:   # inside its burial ground, at the next of the ground's places
+		var p: Array = Pusara.PLACES[v.b.id][_next_place(c, v)]
+		return [v, v.at(p[0], p[1]), v.rot, g.door(v.b)]
 	if c == "india":
 		var bk := f.bank(f.gate_of("kuil"))
 		return [null, bk[0], atan2((bk[1] as Vector2).x, (bk[1] as Vector2).y), bk[0]]
 	var e := edge(f.gate_of(Festival.FAITH[c]))
 	return [null, e, 0.0, e]
+
+## The burial ground of a community as a place (null: it has none).
+func ground(c: String) -> Festival.Venue:
+	var b := g.find(D.GRAVE_OF[c])
+	return f.of(b) if b != null else null
+
+## At which of the places of the ground `v` this grave lies (-1: at none).
+func place_of(e: Array, v: Festival.Venue) -> int:
+	var pl: Array = Pusara.PLACES[v.b.id]
+	for k in pl.size():
+		if v.at(pl[k][0], pl[k][1]).distance_to(Vector2(e[1], e[2])) < 0.15:
+			return k
+	return -1
+
+## The next place in the ground: the first that is free; when all are taken, that of the oldest grave there.
+func _next_place(c: String, v: Festival.Venue) -> int:
+	var used := {}
+	var oldest := -1
+	for e: Array in graves:
+		var k := place_of(e, v) if e[0] == c else -1
+		if k >= 0:
+			used[k] = true
+			if oldest < 0:
+				oldest = k
+	for k in Pusara.order(v.b.id, Pusara.turn_of(v.rot), _read(v.b)):
+		if not used.has(k):
+			return k
+	return maxi(oldest, 0)
+
+## The ground that the graves lying in the plot of `v` take, in its own frame (all but the grave `but`).
+func in_ground(v: Festival.Venue, but: Array = []) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for e: Array in graves:
+		if not but.is_empty() and is_same(e, but):
+			continue
+		var l := f._local(v, Vector2(e[1], e[2]))
+		if Rect2(0, 0, 3, 3).has_point(l):
+			out.append(Pusara.grave_rect(v.b.id, l).grow(0.03))
+	return out
+
+## The graves of a community belong inside its burial ground: those that lie in it go along when it is moved or
+## turned, and those that lie beside it (an older save: the row along the fence) or anywhere on its plot are moved
+## to the ground's places, the oldest first; if there are more than places, the oldest are let go. Graves far off
+## (the edge of the forest, the water, from before the ground was built) stay where they are. True if any moved.
+func settle() -> bool:
+	if f == null or g == null:
+		return false
+	var changed := false
+	for c: String in D.GRAVE_OF:
+		var v := ground(c)
+		if v == null:
+			continue
+		var old: Festival.Venue = null
+		var was: Array = _was.get(c, [])
+		if not was.is_empty() and (not (was[0] as Vector2).is_equal_approx(v.o) or not is_equal_approx(float(was[1]), v.rot)):
+			old = Festival.Venue.new()
+			old.o = was[0]
+			old.rot = was[1]
+			old.w = v.w
+			old.d = v.d
+		_was[c] = [v.o, v.rot]
+		var used := {}
+		var loose: Array = []
+		for e: Array in graves:
+			if e[0] != c:
+				continue
+			if old != null:
+				var lo := f._local(old, Vector2(e[1], e[2]))
+				if Rect2(0, 0, 3, 3).has_point(lo):
+					var to := v.at(lo.x, lo.y)
+					e[1] = to.x
+					e[2] = to.y
+					e[3] = v.rot
+					changed = true
+			var k := place_of(e, v)
+			if k >= 0 and not used.has(k):
+				used[k] = true
+			elif Rect2(-1.3, -1.3, 5.6, 5.6).has_point(f._local(v, Vector2(e[1], e[2]))):
+				loose.append(e)
+		var pl: Array = Pusara.PLACES[v.b.id]
+		while loose.size() > pl.size() - used.size():
+			graves.erase(loose.pop_front())
+			changed = true
+		for e: Array in loose:
+			for k in pl.size():
+				if not used.has(k):
+					used[k] = true
+					var to := v.at(pl[k][0], pl[k][1])
+					e[1] = to.x
+					e[2] = to.y
+					e[3] = v.rot
+					changed = true
+					break
+	return changed
+
+## Of the graves outside the burial grounds only the newest are kept.
+func _cap() -> void:
+	var loose: Array = []
+	for e: Array in graves:
+		var v := ground(str(e[0]))
+		if v == null or place_of(e, v) < 0:
+			loose.append(e)
+	while loose.size() > MAX_GRAVES:
+		graves.erase(loose.pop_front())
 
 ## A place of remembrance on the bank of the river or the sea (the Indian rite when there is no cremation ground).
 func _by_water(p: Vector2) -> bool:
@@ -409,15 +512,37 @@ func last_walk() -> Festival.Act:
 		rows.append(r.call(0.42, 0.25, "gong_w", "gong_beat"))
 	for k in 6:
 		rows.append(r.call(3.2 + (k / 2) * 0.42, -0.2 + (k % 2) * 0.4, "stroll", "idle", {"who": ["own", "guest"][k % 2]}))
+	# to the gate of the burial ground and in through it, up its path (where the gate is free to come in by)
+	var gv: Festival.Venue = to[0]
+	if gv != null and not f._walk_grid().is_point_solid(Vector2i(floori(gv.at(1.5, 1.5).x), floori(gv.at(1.5, 1.5).y))):
+		f._venue.erase("grid")   # (the ground was built today: the way there goes round it, not across)
 	var a := FestActs.march(f, [from, to[3]], [c], rows, 0.26)
+	if gv != null and (to[3] as Vector2).distance_to(gv.at(1.5, 3.45)) < 0.2:
+		var line := a.line.duplicate()
+		line.append_array([gv.at(1.5, 3.0), gv.at(1.5, 2.6), gv.at(1.5, float(Pusara.HEAD[gv.b.id]))])
+		a.setup_line(line)
 	a.stay = 5.0
 	a.until = 0.15
-	if SCATTER.has(c):
-		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, SCATTER[c])
+	a.tick_cb = func(x: Festival.Act, dt: float) -> void:
+		if SCATTER.has(c):
+			f.strew.lead(x, dt, SCATTER[c])
+		if gv != null:
+			_climb(x, gv)
 	return a
+
+## Whoever walks in a burial ground that lies on a slope walks on the slope.
+func _climb(a: Festival.Act, v: Festival.Venue) -> void:
+	if v.b == null or v.b.id != "kubur_cina":
+		return
+	for p in a.parts:
+		if p.mode == Festival.MARCH:
+			p.lift = Pusara.lift(v.b.id, f._local(v, p.u.pos))
+		elif p.mode == Festival.GO:
+			p.u.lift = Pusara.lift(v.b.id, f._local(v, p.u.pos))
 
 func rite() -> Festival.Act:
 	var c: String = now["comm"]
+	settle()
 	var to: Array = _ground(c)
 	var at: Vector2 = to[1]
 	var turn: float = to[2]
@@ -427,16 +552,24 @@ func rite() -> Festival.Act:
 			dug = e
 			at = Vector2(e[1], e[2])
 			turn = float(e[3])
+	var gv: Festival.Venue = to[0]   # the burial ground, if the grave lies in it
+	if gv != null and not dug.is_empty() and place_of(dug, gv) < 0:
+		gv = null
+	if dug.is_empty():
+		if gv != null:   # every place is taken: the oldest grave gives up its own
+			for e: Array in graves.duplicate():
+				if Vector2(e[1], e[2]).distance_to(at) < 0.15:
+					graves.erase(e)
+		graves.append([c, at.x, at.y, turn, g.day])
+	_cap()
+	_stones()
+	if gv != null:
+		return _rite_in(c, gv, dug if not dug.is_empty() else graves[-1], dug.is_empty())
 	var v := Festival.Venue.new()   # a frame of 3 x 3 whose centre is the new grave
 	v.w = 3.0
 	v.d = 3.0
 	v.o = at - Vector2(1.5, 1.5)
 	v.rot = turn
-	if dug.is_empty():
-		graves.append([c, at.x, at.y, turn, g.day])
-	if graves.size() > MAX_GRAVES:
-		graves.pop_front()
-	_stones()
 	var m := FestActs.m
 	var l: Array = []
 	var things: Array = []
@@ -549,6 +682,90 @@ func rite() -> Festival.Act:
 		_candle_light(a, v.at(1.5, 1.74))
 	return a
 
+## The model of a burial ground as people can stand in it (Solid). It is read a little at a time; here a little more
+## at once, since everybody is about to be given a place. If it is still not read, the places are found without it.
+func _read(b: Game.Bld) -> Solid.Grid:
+	var grid := Solid.of(b)
+	for k in 40:
+		if grid.ready:
+			break
+		Solid.work(2.0)
+	return grid
+
+## The rite at a grave inside the burial ground: the same people and the same things as on open ground, standing
+## among the graves where there is room (Pusara.plan), on the side of the grave away from the camera. They come in
+## by the gate (Pusara.send); whoever finds no room inside stands at the gate and along the fence, looking in.
+func _rite_in(c: String, v: Festival.Venue, e: Array, fresh: bool) -> Festival.Act:
+	var id := v.b.id
+	var at := Vector2(e[1], e[2])
+	var o := f._local(v, at)   # the grave in the ground's own frame
+	var up := Pusara.lift(id, o)
+	var kind := ""             # what is scattered here, by whoever wears "strew"
+	var cast := {}             # place -> [what they do, who]
+	var set_down: Array = []   # [mesh, to the side, to the front] from the middle of the grave
+	match c:
+		"melayu":   # the talkin read; water poured along the grave from a kendi, and petals scattered on it
+			kind = "petals"
+			cast = {"cl": ["doa", {"who": "@imam"}], "A": ["grave_tend", {"own": true, "fem": 0}], "B": ["grave_pray", {"off": 1.5, "fem": 0}], "kin": ["doa", {"own": true, "fem": 0}],
+				"f1": ["strew", {"own": true, "fem": 1}], "f2": ["doa", {"own": true, "fem": 1}]}
+		"cina":   # red candles and joss sticks lit at the foot of the grave, tea and oranges, paper money burnt and scattered
+			kind = "joss"
+			set_down = [[ModelsFest.mesh("offer_qingming"), 0.0, 0.48], [ModelsRite.mesh("candles"), 0.0, 0.26]]
+			cast = {"cl": ["doa", {"who": "@tokong_sami", "own": true}], "A": ["mourn", {"fem": 0}], "B": ["strew", {"own": true, "fem": 0}], "kin": ["bow_low", {"own": true}],
+				"f1": ["incense", {}], "f2": ["paper_burn", {}]}
+		"india":   # at the cremation ground: a lamp is lit in its niche, flowers and rice laid before it
+			kind = "bunga"
+			set_down = [[ModelsStage.mesh("leaf_lamp"), -0.2, 0.3], [ModelsStage.mesh("leaf_lamp"), 0.2, 0.3], [ModelsRite.mesh("offer_india"), 0.0, 0.2]]
+			cast = {"cl": ["doa", {"who": "@sami", "own": true}], "A": ["doa", {"fem": 0}], "B": ["doa", {"fem": 0}], "kin": ["offer", {"own": true}],
+				"f1": ["strew", {"own": true, "fem": 1}], "f2": ["mourn", {"own": true, "fem": 1}]}
+		_:   # Kadazan and Iban: the chant and the slow gong; food and rice wine, or what the dead is given to take along, laid down
+			set_down = [[ModelsRite.mesh("offer_kadazan" if c == "kadazan" else "baya"), 0.0, 0.42]]
+			cast = {"cl": ["chant", {"who": CLERGY[c]}], "A": ["doa", {"fem": 0}], "B": ["doa", {"fem": 0}], "kin": ["doa", {"own": true}],
+				"f1": ["gong_beat", {"fem": 0}], "f2": ["mourn", {"own": true, "fem": 1}]}
+	var things: Array = []
+	var laid: Array = []
+	for t: Array in set_down:
+		var q := o + Vector2(t[1], t[2])
+		laid.append(q)
+		things.append([t[0], q.x, q.y, 0.0, Pusara.lift(id, q)])
+	var pl := Pusara.plan(id, v.b.lvl, Pusara.turn_of(v.rot), o, in_ground(v, e), laid, 7, func(q: Vector2) -> bool: return f.free_at(v.at(q.x, q.y)), Burial.PIT.get(c, Vector2.ONE), _read(v.b))
+	var m := FestActs.m
+	var l: Array = []
+	var roles: Array = []
+	for slot: String in ["cl", "A", "B", "kin", "f1", "f2"]:
+		var p: Vector2 = pl[slot]
+		var more: Dictionary = (cast[slot][1] as Dictionary).duplicate()
+		more["y"] = Pusara.lift(id, p)
+		l.append(m.call(p.x, p.y, atan2(o.x - p.x, o.y - p.y), cast[slot][0], more))
+		if slot in Pusara.CLOSE:
+			roles.append([p.x, p.y, "L" if slot == "A" else "R" if slot == "B" else "kin"])
+	var back: Array = pl["rows"]
+	for k in back.size():
+		var p: Vector2 = back[k]
+		l.append(m.call(p.x, p.y, atan2(o.x - p.x, o.y - p.y), "mourn" if k % 3 == 0 else "idle", {"who": ["own", "guest"][k % 2], "own": true, "y": Pusara.lift(id, p)}))
+	var a := FestActs.scene(f, v, [c], l, things)
+	a.mid = Vector3(at.x, 0, at.y)
+	# seen once: the first time the rite of this grave begins. A game opened again in the middle finds the grave closed.
+	var bur: Burial = Burial.begin(self, a, e, false, roles, pl["side"], 0.8) if fresh else null
+	if bur != null:
+		bur.rest = pl["rest"]
+		bur.across = pl["across"]
+		bur.rest_up = pl["rest_up"]
+		bur.heap_k = pl["heap_k"]
+		bur.heap = pl["heap"]
+		bur.lift = up
+		burial = bur
+		_show()
+	a.tick_cb = func(x: Festival.Act, dt: float) -> void:
+		if bur != null:
+			bur.tick(dt)
+		if kind != "" and (bur == null or bur.over()):   # nothing is scattered before the grave is closed
+			f.strew.lead(x, dt, kind, Vector2(e[1], e[2]), up + 0.03 if up > 0.0 else 0.0)
+		_climb(x, v)
+	if c == "cina":
+		_candle_light(a, v.at(o.x, o.y + 0.26), up)
+	return a
+
 ## A place at a burial, given as (to the side, away from the camera), in the frame of the grave. `side`: where the
 ## camera is. way 0: away along the grave, 1: away across it, 2: at the end the camera is at, to one side of it.
 static func _burial_spot(q: Vector2, side: Vector2, way: int) -> Vector2:
@@ -558,7 +775,7 @@ static func _burial_spot(q: Vector2, side: Vector2, way: int) -> Vector2:
 	return Vector2((q.x - 0.75 if q.y > 0.0 else q.x) * side.x, q.y * side.y)   # (to one side, out of the line of sight)
 
 ## The small light of candles before a grave.
-func _candle_light(a: Festival.Act, at: Vector2) -> void:
+func _candle_light(a: Festival.Act, at: Vector2, up := 0.0) -> void:
 	if Prefs.low:
 		return
 	var lamp := OmniLight3D.new()
@@ -567,7 +784,7 @@ func _candle_light(a: Festival.Act, at: Vector2) -> void:
 	lamp.light_color = Color(1.0, 0.72, 0.4)
 	lamp.light_energy = 0.9
 	lamp.omni_range = 1.5
-	lamp.position = Vector3(at.x, g.terrain.walk_y(at.x, at.y) + 0.22, at.y)
+	lamp.position = Vector3(at.x, g.terrain.walk_y(at.x, at.y) + 0.22 + up, at.y)
 	f.add_child(lamp)
 	a.props.append(lamp)
 
@@ -580,15 +797,24 @@ func _stones() -> void:
 		return
 	for e: Array in graves:
 		var k := ["melayu", "cina", "india", "kadazan", "iban"].find(e[0])
-		_nodes.append(f.prop(null, ModelsStage.mesh("grave:%d" % k), Vector2(e[1], e[2]), e[3]))
+		_nodes.append(f.prop(null, ModelsStage.mesh("grave:%d" % k), Vector2(e[1], e[2]), e[3], _up(e)))
+
+## How high a grave lies above the land: on the slope of its burial ground.
+func _up(e: Array) -> float:
+	var v := ground(str(e[0]))
+	return Pusara.lift(v.b.id, f._local(v, Vector2(e[1], e[2]))) if v != null else 0.0
 
 ## Family at the newer graves of a community (at Raya, at Qingming, on the eve of the other feasts and on the
 ## anniversaries), each in the way of its people. null if there are none.
-func visitors(c: String) -> Festival.Act:
+func visitors(c: String, held: Array = []) -> Festival.Act:
+	settle()
 	for k in range(graves.size() - 1, -1, -1):
 		var e: Array = graves[k]
 		if e[0] != c:
 			continue
+		var gv := ground(c)
+		if gv != null and place_of(e, gv) >= 0:
+			return _visit_in(c, gv, e, held)
 		var v := Festival.Venue.new()
 		v.w = 3.0
 		v.d = 3.0
@@ -630,6 +856,56 @@ func visitors(c: String) -> Festival.Act:
 			_candle_light(a, v.at(1.5, 1.76))
 		return a
 	return null
+
+## A visit to a grave inside the burial ground: the family comes in by the gate and stands by the grave, on the side
+## away from the camera. `held`: places in the ground where somebody of another scene stands already.
+func _visit_in(c: String, v: Festival.Venue, e: Array, held: Array) -> Festival.Act:
+	var id := v.b.id
+	var at := Vector2(e[1], e[2])
+	var o := f._local(v, at)
+	var up := Pusara.lift(id, o)
+	var kind := ""
+	var cast: Array = []       # [what they do, who], the nearest to the grave first
+	var set_down: Array = []
+	match c:
+		"melayu":   # the grave tidied, water poured along it, petals scattered, a prayer
+			kind = "petals"
+			cast = [["grave_tend", {"own": true}], ["grave_pray", {"own": true}], ["doa", {"who": "kid", "own": true}], ["strew", {"own": true, "fem": 1}]]
+		"cina":   # candles and joss sticks lit, paper money burnt, coloured paper laid on the mound
+			kind = "tomb"
+			set_down = [[ModelsRite.mesh("candles"), 0.0, 0.26]]
+			cast = [["grave_pray", {"own": true}], ["paper_burn", {"own": true}], ["bow_low", {"who": "kid", "own": true}], ["strew", {"own": true, "fem": 1}]]
+		"india":   # a lamp lit, rice and flowers on a leaf, flowers scattered
+			kind = "bunga"
+			set_down = [[ModelsRite.mesh("offer_india"), 0.0, 0.24]]
+			cast = [["doa", {"own": true}], ["strew", {"own": true, "fem": 1}], ["doa", {"who": "kid", "own": true}]]
+		"kadazan":   # rice and a little jar of rice wine set down for the one who is gone
+			set_down = [[ModelsRite.mesh("offer_kadazan"), 0.0, 0.42]]
+			cast = [["grave_tend", {"own": true}], ["doa", {"own": true}], ["doa", {"who": "kid", "own": true}]]
+		_:   # Iban: the plates of an offering laid out before the grave
+			cast = [["miring", {"own": true}], ["doa", {"own": true}], ["doa", {"who": "kid", "own": true}]]
+	var things: Array = []
+	var laid: Array = []
+	for t: Array in set_down:
+		var q := o + Vector2(t[1], t[2])
+		laid.append(q)
+		things.append([t[0], q.x, q.y, 0.0, Pusara.lift(id, q)])
+	var at_: Array = Pusara.visit(id, v.b.lvl, Pusara.turn_of(v.rot), o, in_ground(v, e), laid, cast.size(), held, _read(v.b))
+	var l: Array = []
+	for k in mini(cast.size(), at_.size()):
+		var p: Vector2 = at_[k]
+		var more: Dictionary = (cast[k][1] as Dictionary).duplicate()
+		more["y"] = Pusara.lift(id, p)
+		l.append(FestActs.m(p.x, p.y, atan2(o.x - p.x, o.y - p.y), cast[k][0], more))
+	var a := FestActs.scene(f, v, [c], l, things)
+	a.mid = Vector3(at.x, 0, at.y)
+	a.tick_cb = func(x: Festival.Act, dt: float) -> void:
+		if kind != "":
+			f.strew.lead(x, dt, kind, Vector2(e[1], e[2]), up + 0.03 if up > 0.0 else 0.0)
+		_climb(x, v)
+	if c == "cina":
+		_candle_light(a, v.at(o.x, o.y + 0.26), up)
+	return a
 
 ## Six days after, and every twelfth day from then on, somebody goes to tidy the grave towards evening.
 func _anniversary() -> void:
