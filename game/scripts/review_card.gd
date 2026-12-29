@@ -398,6 +398,7 @@ static func check(m: Node) -> void:
 	# ---- too dear, and locked ----
 	ui.build_cat = "basic"
 	g.res["kayu"] = 5.0
+	g.res["tarah"] = 0.0   # (and no beams: one of them would pay for two of timber, see Ways)
 	ui.open_build()
 	await _wait(m, 4)
 	ui._press(_card_of(ui, "rumah"))

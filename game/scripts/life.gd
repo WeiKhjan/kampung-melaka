@@ -109,8 +109,26 @@ const WORK := {
 		["flute 12.8 1.95,0.44,0.3 f-20 seat=floor", "listen 6 f-20 seat=floor", "flute 6.4 f-20 seat=floor"],   # whoever lends a hand: the serunai
 		["rebana_sit 9.6 0.78,0.66,0.3 f20", "clap 2.7 f20", "rebana_sit 6.4 f20"],                                # ... and a second drum
 	],
-	"ikan_bakar": [   # the grill at the shore end (z 0.62): the fan, the fish turned, a plate carried out
-		["fan_fire 9 1.0,0.42 f0", "serve 6 f0", "chop_food 8 0.62,0.42 f0", "wipe_brow 3.6", "fan_fire 6 1.3,0.42 f0", "wave 3.2 f10"],
+	# the grill: the pit stands at the sea end of the deck (ModelsPlay.GRILL_PIT); whoever cooks stands behind it (x 0.34) and looks over
+	# it to the guests and the camera. The leaf of fish goes round the shore end of the pit to the corner of a table, never over a
+	# mat. The list after the last cook is for whoever lends a hand.
+	"ikan_bakar": [
+		["grill_turn 12 0.34,2.3,0.265 f90", "grill_baste 10", "grill_fan 12", "grill_turn 6", "grill_plate 5", "grill_serve 6 1.14,2.02,0.265 f45 go=carry load=leaf_fish",
+			"grill_fan 6 0.34,2.3,0.265 f90", "grill_baste 10", "grill_plate 5", "grill_serve 6 1.14,1.72,0.265 f135 go=carry load=leaf_fish"],
+		["grill_fan 12 0.34,2.7,0.265 f90", "grill_turn 12", "grill_baste 10"],
+	],
+	"ikan_bakar@2": [
+		["grill_turn 12 0.34,2.7,0.265 f90", "grill_baste 10", "grill_fan 12", "grill_turn 6"],
+		["grill_fan 12 0.34,2.3,0.265 f90", "grill_turn 12", "grill_plate 5", "grill_serve 6 1.14,2.02,0.265 f45 go=carry load=leaf_fish",
+			"grill_baste 10 0.34,2.3,0.265 f90", "grill_turn 6", "grill_plate 5", "grill_serve 6 1.14,1.72,0.265 f135 go=carry load=leaf_fish"],
+		["grill_baste 10 0.34,1.98,0.265 f90", "grill_turn 12", "grill_fan 12"],
+	],
+	"ikan_bakar@3": [
+		["grill_turn 12 0.34,2.76,0.265 f90", "grill_baste 10", "grill_fan 12", "grill_turn 6"],
+		["grill_fan 12 0.34,2.44,0.265 f90", "grill_turn 12", "grill_baste 10"],
+		["grill_turn 6 0.34,2.12,0.265 f90", "grill_plate 5", "grill_serve 6 1.14,2.02,0.265 f45 go=carry load=leaf_fish",
+			"grill_baste 5 0.34,2.12,0.265 f90", "grill_plate 5", "grill_serve 6 1.14,1.72,0.265 f135 go=carry load=leaf_fish"],
+		["grill_baste 10 0.34,1.8,0.265 f90", "grill_turn 12", "grill_fan 12"],
 	],
 	"semaian": [   # the seed beds: what the foresters do while every clearing is planted
 		["water_plants 10.4 0.45,1.31 f20", "plant 8 0.95,1.31 f160", "wipe_brow 3.6", "plant 8 1.3,1.33 f20", "idle 3"],
@@ -147,6 +165,25 @@ const WORK := {
 		["carve 15 1.95,1.45 f45", "polish 7", "wipe_brow 3.6 f40"],
 		["polish 14 0.25,1.6 f50", "carve 10 0.3,1.7 f45", "drink 4.2"],
 		["split_wood 11.4 1.95,1.85 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.9,1.95 f40"],
+	],
+	# The Carpenters' Shed. No saw: the log is split with wedges (the first half of a batch), the halves are dressed with
+	# the adze (the second), and what was dressed is pegged into a frame. The places are ModelsWood's (AT_SPLIT ...);
+	# the log, the timbers and the frame are the building's own, so the routines bring no work piece (prop=none).
+	"bangsal": [
+		["split_log 8.8 0.66,1.35 f0 prop=none at=split", "adze_dress 7.2 0.28,1.49 f90 prop=none at=dress", "wipe_brow 2.4 f60 at=dress", "adze_dress 4.8 f90 prop=none at=dress"],
+		["adze_dress 7.2 1.12,1.78 f90 prop=none at=split", "peg_joint 6 1.32,1.16 f0 prop=none at=dress", "wipe_brow 2.4 f40 at=dress"],
+		["peg_joint 6 1.66,1.16 f0 prop=none at=split", "sweep 6.4 0.98,1.34 f70 at=dress", "wipe_brow 2.4 f50 at=dress"],
+		["idle 2.5 1.06,1.42 f300 go=carry load=cargo_kayu at=split", "talk 4 f300 at=split", "adze_dress 7.2 0.28,1.75 f90 prop=none at=dress"],
+	],
+	# The Charcoal Mound: billets are stood round the mound (the first quarter of a batch), it is covered and tended while
+	# it burns (the half in the middle), then opened and the charcoal drawn (the last quarter). They work at the mound's
+	# left-hand side and before it, on both sides of its mouth, where they do not stand in each other's way
+	# (ModelsWood.beside, STACK_A, STACK_B, HOLE_A, HOLE_B, HOLE_C).
+	"busut": [
+		["stack_billets 6.9 0.32,1.34 f121 prop=none at=stack", "tend_mound 8 0.32,1.25 f115 prop=none at=tend", "draw_charcoal 6.4 0.7,1.64 f90 prop=none at=draw"],
+		["stack_billets 6.9 1.65,1.45 f230 prop=none at=stack", "tend_mound 8 1.58,1.44 f227 prop=none at=tend", "wipe_brow 2.4 f140 at=tend", "water_plants 5.2 1.45,1.35 f304 at=draw", "wipe_brow 2.4 f120 at=draw"],
+		["idle 2 0.5,1.74 f150 go=carry load=cargo_kayu at=stack", "tend_mound 8 1.33,1.62 f204 prop=none at=tend", "drink 4.2 1.52,0.76 f40 at=draw", "idle 3 f60 at=draw"],
+		["idle 2 0.44,1.02 f100 go=carry load=cargo_kayu at=stack", "sit_floor 8 1.2,0.8 f30 at=tend", "idle 2 1.6,1.7 f100 go=carry load=cargo_arang at=draw", "wipe_brow 2.4 f60 at=draw"],
 	],
 	"lihing": [
 		["pound 15.6 0.95,1.72 f90 clk=1", "winnow 8.1 f50", "stir 12 0.85,1.7 f60", "brew 16 0.75,1.8 f50", "idle 3"],
@@ -306,10 +343,22 @@ const SOUND := {
 	"roti": [[0.038, "roti_slap", 0.9], [0.093, "roti_slap", 0.9], [0.149, "roti_slap", 0.9], [0.31, "cloth", 0.4], [0.577, "cloth", 0.4], [0.9, "sizzle", 0.8]],
 	"tarik": [[0.1, "pour_tea", 0.8], [0.6, "pour_tea", 0.8]],
 	"sweep": [[0.15, "broom", 0.6]],
+	# the wood chain: the maul on the wedges, the adze's bite, the peg driven and the rattan drawn tight; a billet set down,
+	# earth beaten firm and the hiss that answers the pole; charcoal raked and tipped
+	"split_log": [[0.216, "mallet", 0.9], [0.5, "mallet", 0.9], [0.755, "mallet", 1.0]],
+	"adze_dress": [[0.41, "chop", 0.45], [0.79, "chop", 0.35]],
+	"peg_joint": [[0.152, "tap", 0.6], [0.235, "tap", 0.6], [0.318, "tap", 0.7], [0.88, "creak", 0.35]],
+	"stack_billets": [[0.21, "mallet", 0.3]],
+	"tend_mound": [[0.088, "sack_drop", 0.4], [0.188, "sack_drop", 0.4], [0.288, "sack_drop", 0.4], [0.388, "sack_drop", 0.4], [0.7, "rustle", 0.4], [0.77, "ember_hiss", 0.7]],
+	"draw_charcoal": [[0.115, "rustle", 0.45], [0.268, "rustle", 0.45], [0.42, "rustle", 0.45], [0.69, "ore_drop", 0.3], [0.86, "ore_drop", 0.3]],
 	"wash": [[0.08, "water_draw", 0.4], [0.42, "pour_water", 0.5], [0.84, "cloth", 0.6]],
 	"hang": [[0.27, "cloth", 0.7]],
 	"draw_water": [[0.16, "water_draw", 0.7], [0.74, "pour_water", 0.7]],
 	"fan_fire": [[0.1, "ember_hiss", 0.3]],
+	"grill_turn": [[0.12, "ember_hiss", 0.2], [0.56, "sizzle", 0.7]],
+	"grill_baste": [[0.32, "sizzle", 0.5]],
+	"grill_fan": [[0.1, "ember_hiss", 0.3]],
+	"grill_serve": [[0.24, "cup", 0.4]],
 	"study": [[0.6, "page", 0.5]],
 	"laugh": [[0.15, "laugh", 0.5]],
 	"clap": [[0.4, "clap", 0.25]],
@@ -428,6 +477,23 @@ static func chore(which: Array, n: int) -> Beat:
 static func season(prog: float) -> String:
 	return "young" if prog < 0.3 else ("grow" if prog < 0.8 else "ripe")
 
+## Workshops whose work changes as a batch goes on: [up to this share of the batch, the step]. Their routines name the
+## step with at=, as a field's name the season, and a beat ends when its step is over (WoodScene moves what lies
+## there by the same shares).
+const STAGES := {
+	"bangsal": [[0.5, "split"], [1.0, "dress"]],
+	"busut": [[0.25, "stack"], [0.75, "tend"], [1.0, "draw"]],
+}
+
+## The step a building's batch is at: for a field, its season.
+static func stage(id: String, prog: float) -> String:
+	if not STAGES.has(id):
+		return season(prog)
+	for s: Array in STAGES[id]:
+		if prog < float(s[0]):
+			return s[1]
+	return STAGES[id][-1][1]
+
 ## What each community's musicians bring to the square of an evening.
 const TUNE := {"melayu": "rebana_sit", "cina": "erhu", "india": "flute", "kadazan": "gong_beat", "iban": "sape"}
 
@@ -462,10 +528,12 @@ static func name_of(comm: String, fem: bool, n: int) -> String:
 const DOING := {
 	"check_padi": "do_check_padi", "check_ore": "do_check_ore", "taste": "do_taste", "show_cloth": "do_show_cloth",
 	"work": "do_hoe", "plant": "do_plant", "harvest": "do_harvest", "thresh": "do_thresh", "winnow": "do_winnow", "pound": "do_pound", "pound2": "do_pound", "sow": "do_sow",
-	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
+	"split_log": "do_split_log", "adze_dress": "do_adze", "peg_joint": "do_peg", "stack_billets": "do_stack_billets", "tend_mound": "do_tend_mound", "draw_charcoal": "do_draw_charcoal",
+	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "fell": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
 	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "forge": "do_forge", "polish": "do_polish",
 	"weave": "do_weave", "batik": "do_weave", "carve": "do_carve", "pot": "do_pot", "grind": "do_grind", "pestle": "do_grind", "stir": "do_cook", "chop_food": "do_cook", "serve": "do_serve",
 	"sell": "do_sell", "haggle_sell": "do_sell", "count": "do_count", "brew": "do_brew", "sweep": "do_sweep", "wash": "do_wash", "hang": "do_hang", "draw_water": "do_water",
+	"grill_turn": "do_cook", "grill_baste": "do_cook", "grill_plate": "do_cook", "grill_fan": "do_fire", "grill_serve": "do_serve",
 	"fan_fire": "do_fire", "teach": "do_teach", "study": "do_read", "heal": "do_heal", "haggle": "do_shop", "point": "do_shop", "roti": "do_roti", "tarik": "do_tarik",
 	"eat": "do_eat", "drink": "do_drink", "tuak_toast": "do_drink", "doze": "do_doze", "yawn_stretch": "do_stretch", "swat": "do_wait", "swat_sit": "do_wait", "sit_bench": "do_rest",
 	"sit": "do_rest", "sit_floor": "do_rest", "squat": "do_rest", "wipe_brow": "do_rest", "talk": "do_chat", "listen": "do_chat", "laugh": "do_chat", "greet": "do_greet",
@@ -491,7 +559,7 @@ static func doing(u: Agents.Unit) -> String:
 	if u.led and u.seat != "" and u.anim != "eat":
 		return "do_rest"
 	match u.state:
-		"to_work", "work_walk", "to_tree", "pickup": return "do_to_work"
+		"to_work", "work_walk", "to_tree", "to_log", "pickup": return "do_to_work"
 		"home": return "do_home" if u.tipsy <= 0 else "do_sway"   # tavern
 		"hunt": return "do_hunt"
 		"gaze": return "do_gaze"

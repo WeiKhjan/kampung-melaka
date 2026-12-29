@@ -277,6 +277,20 @@ const AT := {
 		{"id": "pan", "icon": "timah", "name": ["试试淘锡", "Try your hand at panning", "Cuba mendulang"], "anim": "pan", "secs": 10, "joy": 0.2, "say": [
 			["盘底闪了一下，是锡米！", "A glint at the bottom of the pan: tin!", "Ada kilauan di dasar dulang: bijih timah!"]]},
 	],
+	"bangsal": [
+		{"id": "adze", "icon": "tarah", "name": ["试试用手斧削木", "Try the adze", "Cuba menarah"], "anim": "adze_dress", "secs": 7.2, "when": ["work", "adult"], "joy": 0.2, "say": [
+			["木片飞起来，木面越削越平。", "Chips fly, and the face comes up flat and pale.", "Tatal berterbangan, permukaannya makin rata."],
+			["“手腕放松，让斧头自己落。”", "“Loose wrists. Let the blade fall by itself.”", "“Lembutkan pergelangan. Biar mata beliung jatuh sendiri.”"]]},
+		{"id": "frame", "icon": "build", "name": ["看看榫卯怎么接", "See how a joint is made", "Lihat cara tanggam dipasang"], "anim": "watch", "secs": 7, "say": [
+			["一颗钉子也没有，摇都摇不动。", "Not one nail in it, and it does not move a hair.", "Sebatang paku pun tiada, tetapi tak bergoyang langsung."]]},
+	],
+	"busut": [
+		{"id": "warm", "icon": "fire", "name": ["看看冒烟的炭堆", "Watch the mound smoke", "Tengok busut berasap"], "anim": "watch", "secs": 7, "say": [
+			["土堆摸上去暖暖的，烟从顶上细细地冒。", "The earth is warm to the hand, and a thin smoke rises from the crown.", "Tanahnya suam, dan asap nipis naik dari puncak."],
+			["“烟发蓝，就快烧好了。”", "“When the smoke turns blue, it is nearly done.”", "“Bila asap jadi biru, hampir masaklah arangnya.”"]]},
+		{"id": "pat", "icon": "arang", "name": ["帮忙拍实泥土", "Help beat the earth down", "Tolong tepuk tanah"], "anim": "tend_mound", "secs": 8, "when": ["work", "adult"], "joy": 0.2, "say": [
+			["拍一下，补一把土，一丝火都不让它透出来。", "A slap, a handful of earth: not a tongue of flame gets out.", "Tepuk, tambah tanah: api tak dapat menjilat keluar."]]},
+	],
 	"tukang": [
 		{"id": "keris", "icon": "keris", "name": ["看看新打的克里斯剑", "Admire a new keris", "Lihat keris baru"], "anim": "watch", "secs": 7, "say": [
 			["刀身的花纹像流水一样。", "The pattern on the blade runs like water.", "Pamor pada bilahnya mengalir macam air."]]},

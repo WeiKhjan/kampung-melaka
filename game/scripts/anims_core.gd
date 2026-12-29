@@ -26,17 +26,17 @@ static func install() -> void:
 	Anim.register("idle", {"fn": _idle, "len": 4.6, "items": {"r": "@own"}, "variants": 12})
 	Anim.register("wait", {"fn": _wait, "len": 6.0, "variants": 2})
 	Anim.register("sit", {"fn": _sit, "len": 4.0, "seated": true, "face": "calm"})
-	Anim.register("sit_floor", {"fn": _sit_floor, "len": 5.0, "seated": true, "face": "calm", "variants": 2})
-	Anim.register("sit_bench", {"fn": _sit_bench, "len": 5.0, "seated": true, "face": "calm", "variants": 2})
+	Anim.register("sit_floor", {"fn": _sit_floor, "len": 5.0, "seated": true, "face": "calm", "variants": 2, "items": {"r": "@stick"}})
+	Anim.register("sit_bench", {"fn": _sit_bench, "len": 5.0, "seated": true, "face": "calm", "variants": 2, "items": {"r": "@stick"}})
 	Anim.register("squat", {"fn": _squat, "len": 5.0, "seated": true})
 	Anim.register("sleep", {"fn": _sleep, "len": 4.0, "lying": true, "face": "sleep", "items": {"prop": "mat"}, "blend": 0.5})
 	Anim.register("lie_sick", {"fn": _lie_sick, "len": 6.0, "lying": true, "face": "sad", "items": {"prop": "mat", "prop2": "blanket"}, "blend": 0.5})
 	Anim.register("swat", {"fn": _swat, "len": 10.0, "items": {"r": "palm_fan", "prop": "fly"}, "variants": 3})
 	Anim.register("swat_sit", {"fn": _swat_sit, "len": 10.0, "items": {"r": "palm_fan", "prop": "fly"}, "seated": true, "variants": 3})
 	# company
-	Anim.register("talk", {"fn": _talk, "len": 2.4, "face": "happy", "variants": 6})
-	Anim.register("listen", {"fn": _listen, "len": 3.2, "variants": 4})
-	Anim.register("laugh", {"fn": _laugh, "len": 2.4, "face": "laugh", "variants": 2})
+	Anim.register("talk", {"fn": _talk, "len": 2.4, "face": "happy", "variants": 6, "items": {"r": "@stick"}})
+	Anim.register("listen", {"fn": _listen, "len": 3.2, "variants": 4, "items": {"r": "@stick"}})
+	Anim.register("laugh", {"fn": _laugh, "len": 2.4, "face": "laugh", "variants": 2, "items": {"r": "@stick"}})
 	Anim.register("wave", {"fn": _wave, "len": 1.6, "face": "cheer"})
 	Anim.register("greet", {"fn": _greet, "len": 2.8, "face": "happy", "variants": 4})
 	Anim.register("eat", {"fn": _eat, "len": 3.4, "seated": true, "items": {"prop": "@plate", "l": "@bowl", "r": "@sticks"}, "face": "happy"})
@@ -62,7 +62,7 @@ static func install() -> void:
 # ---------- things these animations use ----------
 
 static func _items() -> void:
-	for id: String in ["cane", "cup", "jug", "palm_fan", "rice_sticks"]:
+	for id: String in ["cane", "cane_branch", "cane_bamboo", "cane_fine", "cup", "jug", "palm_fan", "rice_sticks"]:
 		Anim.register_item(id, _item.bind(id), "r")
 	for id: String in ["jug_l", "padi_cut", "rice_bowl"]:
 		Anim.register_item(id, _item.bind(id), "l")
@@ -79,8 +79,27 @@ static func _item(id: String) -> ArrayMesh:
 	var brass := Color(0.9, 0.66, 0.26)
 	var dough := Color(0.99, 0.93, 0.78)
 	match id:
-		"cane":   # walking stick with a crook
-			b.tube(PackedVector3Array([Vector3(0, -0.162, 0), Vector3(0.003, -0.08, 0.002), Vector3(0, 0.0, 0), Vector3(0, 0.022, 0.006), Vector3(0, 0.026, 0.026)]), 0.0085, wood, MB.COL, 5)
+		# walking sticks: the hand at the origin, the tip STICK below it
+		"cane":   # ...with a crook
+			b.tube(PackedVector3Array([Vector3(0, -STICK, 0), Vector3(0.003, -0.08, 0.002), Vector3(0, 0.0, 0), Vector3(0, 0.022, 0.006), Vector3(0, 0.026, 0.026)]), 0.0092, wood, MB.COL, 5)
+		"cane_branch":   # ...a branch as it grew: crooked, with the stub of a twig and a knot for the palm
+			var bark := Color(0.44, 0.34, 0.25)
+			b.tube(PackedVector3Array([Vector3(0, -STICK, 0), Vector3(0.006, -0.112, 0.003), Vector3(-0.004, -0.058, -0.003), Vector3(0.003, -0.012, 0.001), Vector3(0, 0.022, 0.004)]), 0.0074, bark, MB.COL, 5, 0.0102)
+			b.tube(PackedVector3Array([Vector3(-0.003, -0.05, -0.002), Vector3(-0.02, -0.03, -0.008)]), 0.0048, bark.darkened(0.1), MB.COL, 4, 0.003)
+			b.sph(0.0125, 0, 0.03, 0.005, bark.lightened(0.08), MB.COL, Vector3(1.0, 0.85, 1.1), 7, 4)
+		"cane_bamboo":   # ...a staff of bamboo, a hand's breadth taller than the grip
+			var bam := Color(0.74, 0.69, 0.43)
+			b.cyl(0.0086, 0.0098, STICK + 0.066, 0, -STICK, 0, bam, MB.COL, 6)
+			for y: float in [-0.118, -0.066, -0.014, 0.038]:
+				b.torus(0.0092, 0.0026, 0, y, 0, bam.darkened(0.3), MB.COL, 7, 3)
+		"cane_fine":   # ...of dark carved wood, capped and shod with brass: the stick that goes with a fine set
+			var dark := Color(0.3, 0.17, 0.11)
+			b.cyl(0.0086, 0.0072, STICK + 0.004, 0, -STICK + 0.01, 0, dark, MB.COL, 6)
+			for y: float in [-0.108, -0.084, -0.06]:   # (the carving: three raised bands)
+				b.torus(0.0084, 0.0022, 0, y, 0, dark.lightened(0.16), MB.COL, 7, 3)
+			b.cyl(0.008, 0.006, 0.022, 0, -STICK, 0, brass, MB.GOLD, 6)
+			b.torus(0.0092, 0.0024, 0, -0.016, 0, brass, MB.GOLD, 7, 3)
+			b.sph(0.0138, 0, 0.022, 0, brass, MB.GOLD, Vector3(1.0, 0.82, 1.0), 8, 5)
 		"cup":    # clay cup with something hot
 			b.lathe(PackedVector2Array([Vector2(0.002, -0.014), Vector2(0.017, -0.014), Vector2(0.025, 0.012), Vector2(0.026, 0.03), Vector2(0.022, 0.03), Vector2(0.02, 0.022), Vector2(0.002, 0.022)]), 0.012, 0, 0.018, Color(0.82, 0.5, 0.34), MB.COL, 8)
 		"jug", "jug_l":   # brass pulling mug
@@ -243,7 +262,7 @@ static func _swing(p: PackedVector3Array, r: Anim.Rig, c: float, amp: float, fle
 		"spear", "staff", "sumpit":      # planted with every other step
 			Anim.hand(p, R, Vector3(-0.145, 0.19 + fr * 0.03, 0.075 + c * 0.05), CHEST, 0.2)
 			p[J.ITEM_R] = Vector3(0.1 - c * 0.22, 0, 0)
-		"cane":
+		"cane", "cane_branch", "cane_bamboo", "cane_fine":   # (planted by stick() below)
 			Anim.hand(p, R, Vector3(-0.13, 0.172 + fr * 0.022, 0.085 + c * 0.05), CHEST, 0.1)
 			p[J.ITEM_R] = Vector3(-c * 0.3, 0, 0)
 		"dulang", "tray":                # level in both hands
@@ -282,6 +301,10 @@ static func _walk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var q := _haste(r)
 	var s := lerpf(0.06, 0.09, q) * (lerpf(0.78, 0.86, q) if r.skirt else 1.0)
 	var duty := lerpf(0.54, 0.38, q)
+	if r.stick != "" and r.ids[0] == r.stick:   # with a walking stick: fewer steps and longer on each foot, never a scurry
+		s = lerpf(0.074 * (0.9 if r.skirt else 1.0), 0.098, q)   # (on the best road the step is as long in a skirt: else the feet could not keep up and would slip)
+		duty = lerpf(0.48, 0.44, q)
+		q = minf(q, 0.5)
 	r.stride = 2.0 * s / duty
 	var a := r.ph * TAU
 	# Vary the upper body without changing distance-driven footfall timing.
@@ -396,6 +419,69 @@ static func _skip(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	p[J.ELB_L] = Vector3(0.4, 0, 0)
 	p[J.ELB_R] = Vector3(0.4, 0, 0)
 	Anim.talk(p, t)
+
+# ---------- the walking stick of the old ----------
+
+const STICK := 0.162   # from the hand on a walking stick down to its tip (a hanging hand is as high above the ground)
+
+## What an elder does with the walking stick in hand (Anim.pose calls this last, whatever the animation is). The stick
+## is led by its tip (Rig.tip): walking, it is set down with the step of the other foot and stands where it was set,
+## the ground passing under the walker, until that foot leaves the ground; then it swings forward. The hand rides on it
+## as high as the stick is long, so it carries weight. Standing, it is planted before the right foot; listening,
+## laughing, and now and then when nothing happens, both hands rest on it and the body leans in. Sitting, it lies
+## across the knees. Running, it is carried. (Everything else has the hands full and the stick put by: the
+## animations that keep it ask for "@own" or "@stick".)
+static func stick(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
+	if r.lying or r.anim == "cheer":
+		return
+	var side := R if r.ids[0] == r.stick else L
+	var sx := -1.0 if side == R else 1.0
+	if r.sit >= 0 or bool(r.spec["seated"]):   # across the knees, the hand in the lap
+		Anim.hand(p, side, Vector3(sx * 0.062, 0.158, 0.1), CHEST, 0.3)
+		p[J.HND_L + side * 5] = Vector3.ZERO
+		p[J.ITEM_L + side] = Vector3(0.12, 0.0, -sx * 1.42)
+		return
+	if r.stride > 0.0:
+		if r.anim == "run" or r.stride > 0.5:   # in a hurry: carried, the tip before them and clear of the ground
+			p[J.ITEM_L + side] = Vector3(-1.15, 0, 0)
+			return
+		var st := r.stride
+		var dp := minf(0.5, 0.15 / maxf(st, 0.05))          # the part of a cycle it stands
+		var f := r.ph if side == R else fposmod(r.ph + 0.5, 1.0)   # (the left foot lands at 0: a stick in the right hand lands with it)
+		var z0 := st * dp * 0.5 + 0.035
+		var g := Vector3(sx * 0.14, 0.0, z0 - st * f)
+		var w := 0.0
+		if f < dp:
+			w = Anim.hill(f / dp, 0.0, 0.18, 0.75, 1.0)
+		else:
+			var u := (f - dp) / (1.0 - dp)
+			g.y = sin(PI * u) * 0.024
+			g.z = lerpf(z0 - st * dp, z0, u * u * (3.0 - 2.0 * u))
+		var h := Vector3(sx * 0.128, 0.0, 0.05 + (g.z - 0.035) * 0.38)
+		h.y = g.y + sqrt(maxf(0.0004, STICK * STICK - (h.x - g.x) * (h.x - g.x) - (h.z - g.z) * (h.z - g.z)))
+		Anim.hand(p, side, h, ROOT, 0.12)
+		p[J.HND_L + side * 5] = Vector3.ZERO
+		p[J.CHEST] += Vector3(0.05 * w, 0, -sx * 0.035 * w)   # a little weight on it
+		r.tip = g
+		r.tip_on = side
+		return
+	var lean := 0.0
+	if r.anim == "idle":   # a pause to lean on it, now and then
+		var c := t / 7.5 + r.rnd(71) * 7.0
+		if r.rnd(int(c) + 300) < 0.5:
+			lean = Anim.hill(fposmod(c, 1.0), 0.08, 0.2, 0.72, 0.86)
+	elif r.anim != "talk":   # listening, laughing, bowing over it
+		lean = 1.0
+	var g := Vector3(sx * lerpf(0.105, 0.03, lean), 0.0, lerpf(0.105, 0.128, lean))
+	var h := Vector3(g.x, sqrt(STICK * STICK - 0.0002), g.z - 0.014)
+	Anim.hand(p, side, h, ROOT, 0.25)
+	p[J.HND_L + side * 5] = Vector3.ZERO
+	if lean > 0.0:
+		Anim.reach(p, 1 - side, h + Vector3(-sx * 0.013, 0.009, 0.003), lean, ROOT, 0.25)
+		p[J.CHEST].x += 0.09 * lean
+		p[J.HEAD].x -= 0.05 * lean
+	r.tip = g
+	r.tip_on = side
 
 # ---------- resting ----------
 
