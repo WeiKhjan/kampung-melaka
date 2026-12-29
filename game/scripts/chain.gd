@@ -11,7 +11,7 @@ extends RefCounted
 ## A line is an array of steps, a step an array of items. An item is a good of D.RES, a building ("b:tukang"), or a word
 ## of WORDS; "/ikan" is a good that may stand in for the one before it. --check=buildcard goes over every one of them.
 
-const MOST_USERS := 4   # so many are named; the rest is "+2", and a tap on it names them too
+const MOST_USERS := 6   # so many are named; the rest is "+2", and a tap on it names them too
 
 ## [glyph, Chinese, English, Malay]
 const WORDS := {
@@ -21,7 +21,7 @@ const WORDS := {
 	"arms": ["shield", "武士佩剑", "Arms a warrior", "Senjata pendekar"],
 	"eat": ["food", "大家吃", "Everyone's food", "Santapan harian"],
 	"room": ["build", "可以盖房", "Room to build", "Ruang membina"],
-	"fields": ["padi", "附近田园", "Fields close by", "Sawah dekat"],
+	"fields": ["padi", "田园", "Fields", "Sawah"],
 	"ships": ["trade", "商船", "Ships", "Kapal dagang"],
 	"cheaper": ["build", "盖房更省", "Cheaper building", "Binaan lebih murah"],
 	"beds": ["bed", "床位", "Beds", "Katil"],

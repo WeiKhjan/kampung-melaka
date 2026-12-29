@@ -1828,9 +1828,7 @@ func _shop_part(v: VBoxContainer) -> void:
 				h.add_child(icon(r, 26))
 			if known.size() > 5:
 				h.add_child(lbl("+%d" % (known.size() - 5), 16, TEAK))
-		var turn := icon("down", 20)
-		turn.flip_v = shop_open
-		h.add_child(turn)
+		h.add_child(icon("down" if shop_open else "right", 20))
 		tappable(hd, func() -> void:
 			shop_open = not shop_open
 			bubble("", null)
