@@ -223,6 +223,8 @@ func _live(u: Agents.Unit, dt: float, t: float) -> void:
 				u.timer = 0.5
 		"shelter":
 			a._sheltering(u, dt)
+		"mk_go", "mk_at", "mk_home":   # at market, there or back
+			a.g.selling.step(u, dt)
 		"play", "tag", "school":
 			if not _of.has(u):
 				u.state = "idle"

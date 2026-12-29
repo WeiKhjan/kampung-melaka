@@ -113,6 +113,7 @@ var _walk_mul: float = Cabaran.RULES["walk"]
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
 var court: Court              # the Sultan in the kampung on his birthday, and walking as him (never in a Cabaran run)
 var customs: Customs          # everyday manners between two people: who greets whom how (not in the save, but for what has been seen)
+var selling: Market           # who goes shopping, and who keeps the shops on a feast day (not in the save)
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
@@ -247,6 +248,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	story = Story.new(self)
 	hayat = Hayat.new(self)
 	customs = Customs.new(self)
+	selling = Market.new(self)
 	court = Court.new()
 	court.setup(self)
 	add_child(court)
@@ -319,6 +321,7 @@ func new_game() -> void:
 	hayat.clear()
 	piles.clear()
 	customs.clear()
+	selling.clear()
 	court.clear()
 	kisah.clear()
 	finds.clear()
@@ -1266,7 +1269,7 @@ func _fit_workers() -> void:
 	free_pop = maxi(0, avail - total)
 	if free_pop > 0 and not loading:   # stand: a well built while everybody was busy gets its hands as soon as there are some
 		for b in blds:
-			if b.id == "perigi" and b.workers == 0 and not b.off and free_pop > 0:
+			if (b.id == "perigi" or (b.id == "tukar" and run == null and not works.is_site(b))) and b.workers == 0 and not b.off and free_pop > 0:   # (and a market its trader)
 				b.workers = 1
 				free_pop -= 1
 	if not lost.is_empty() and not loading:
@@ -1900,6 +1903,8 @@ func phase() -> String:
 ## True while a building's workers should be at their posts (most: dawn to D.WORK_END; a warung or the night
 ## bazaar: the afternoon and the evening — see "shift" in data.gd).
 func on_shift(b: Bld) -> bool:
+	if b.id == "tukar" and run == null and sky.t >= D.WORK_END and sky.t < Market.TILL:
+		return true   # the market keeps open for those who come after work
 	return D.in_shift(b.id, sky.t)
 
 ## How fast everyone works: half speed when hungry, and up to 10 % more or less with happiness.
@@ -2635,6 +2640,7 @@ func _process(dt: float) -> void:
 		_step(h)
 		agents.tick(h)
 		customs.tick(h)
+		selling.tick(h)
 		court.tick(h)
 		works.tick(h)   # site
 		piles.tick(h)
@@ -3131,6 +3137,7 @@ func _load_from(d: Dictionary) -> bool:
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
 	customs.load_from(d.get("customs"))
+	selling.clear()
 	court.load_from(d.get("court"))
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))

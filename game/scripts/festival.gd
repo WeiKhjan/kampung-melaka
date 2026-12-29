@@ -286,7 +286,7 @@ func _refresh_shut() -> void:
 	var open_ := {}
 	for u in g.agents.folk:
 		if u.work != null:
-			if off_work(u):   # (with OFF_SHARE most of a young village goes on working: its workplaces are not shut)
+			if off_work(u) and not g.selling.minds(u):   # (with OFF_SHARE most of a young village goes on working: its workplaces are not shut)
 				_shut[u.work] = true
 			else:
 				open_[u.work] = true
@@ -964,7 +964,7 @@ func _count(what: String) -> int:
 func at_leisure(u: Agents.Unit) -> bool:
 	if u.director != null or u.led or u.ill > 0.0 or u.gone or u.state in ["sleep", "home", "haul", "pickup", "ill_at", "ill_walk"]:
 		return false
-	return off_work(u) or u.work == null or not g.on_shift(u.work)
+	return (off_work(u) and not g.selling.minds(u)) or u.work == null or not g.on_shift(u.work)
 
 ## Someone for a part. who: "own" (of `comms`), "guest" (of the others), "any", "kid", "kin", or "@kind" for a
 ## special player. fem: -1 either, 0 a man, 1 a woman. null if nobody can come.
@@ -975,6 +975,7 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 		return _extra("", "kid", comms, near, fem) if _count("kid") < kids_max() or _pooled("kid") else null
 	var best: Agents.Unit = null
 	var bd := 1e9
+	var keeper: Agents.Unit = null   # of a market or a shop: only if there is nobody else for the part
 	if who != "kin":
 		for u in g.agents.folk:
 			if ((who == "own" or who == "rest") and not comms.has(u.comm)) or (who == "guest" and comms.size() < 5 and comms.has(u.comm)):
@@ -982,11 +983,15 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 			if fem >= 0 and u.fem != (fem == 1):
 				continue
 			if not at_leisure(u):
+				if keeper == null and g.selling.minds(u) and u.director == null and not u.led and u.ill <= 0.0 and not u.gone and not (u.state in ["sleep", "home", "haul", "pickup"]):
+					keeper = u
 				continue
 			var d := u.pos.distance_to(near) + (0.0 if u.node.visible else 3.0)
 			if d < bd:
 				bd = d
 				best = u
+	if best == null:
+		best = keeper
 	if best != null:
 		return _claim(best)
 	if (who == "own" or who == "kin") and (_count("kin") < kin_max() or _pooled("kin")):
