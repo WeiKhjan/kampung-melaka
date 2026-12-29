@@ -41,6 +41,8 @@ const SIZE := {
 	"kubur_kadazan": [0.25, 0.34, 0.34],
 	"kubur_iban": [0.25, 0.34, 0.34],
 }
+## How much higher than the grass the graves of a ground lie: the beds of stone of the Indian one (ModelsRest.india).
+const BED := {"kubur_india": 0.013}
 ## How far in the procession walks, on the path (z).
 const HEAD := {"kubur": 1.12, "kubur_cina": 1.5, "kubur_india": 1.6, "kubur_kadazan": 1.02, "kubur_iban": 1.02}
 

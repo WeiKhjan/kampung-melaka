@@ -272,6 +272,17 @@ static func _steps(m: Node, c: String) -> void:
 		var l := _role(bur, "L")
 		_ok("%s: the ground is opened with the hoe (%s), the earth heaped" % [c, l.anim if l != null else "nobody"], bur.step == "dig" and _vis(bur, "pit") and _vis(bur, "heap") and l != null and l.anim == "grave_dig" and not stone.visible)
 		both += int(_vis(bur, "pit") and stone.visible)
+		if a.v.b != null:   # the opening is drawn on the ground: the ground of the model, or its paving, must not lie over it
+			var tri := a.v.b.mesh.mesh.generate_triangle_mesh()
+			var pit: Node3D = bur._n["pit"]
+			var over := -9.0
+			for q: Vector2 in [Vector2.ZERO, Vector2(-0.6, -0.6), Vector2(0.6, -0.6), Vector2(-0.6, 0.6), Vector2(0.6, 0.6)]:
+				var w := pit.global_transform * Vector3(q.x * ModelsBurial.PIT_W * 0.5, 0.011, q.y * ModelsBurial.PIT_D * 0.5)
+				var inv := a.v.b.mesh.global_transform.affine_inverse()
+				var hit := tri.intersect_ray(inv * (w + Vector3(0, 0.25, 0)), Vector3.DOWN)
+				if not hit.is_empty():
+					over = maxf(over, (hit["position"] as Vector3).y - (inv * w).y)
+			_ok("%s: the open grave is seen: nothing of the ground lies over it (the highest of the ground under it is %.3f below it)" % [c, -over], over < -0.0015 and over > -0.05)
 		_to(a, bur, 18.4)
 		var cas: Node3D = bur._n["casket"]
 		var how := "grave_lower" if c in Burial.ROPES else "grave_lay"
@@ -333,6 +344,11 @@ static func _manners(m: Node, c: String, a: FestActs.Scene) -> void:
 		guests += int(set_ == "res_near")
 		if not set_ in ["res_family", "res_near"]:
 			other.append(set_)
+	var armed := 0
+	for p in a.parts:
+		var r: Anim.Rig = p.u.node.get_meta(&"rig")
+		armed += int(p.anim == "idle" and p.dressed and r.stick == "" and r.own != "" and r.fixed[0] != "none")
+	_ok("%s: nobody stands at the grave with a spear or a tool in the hand (%d)" % [c, armed], armed == 0)
 	# somebody at their work who comes by on the other side of the fence
 	var by: Agents.Unit = null
 	for u in g.agents.folk:

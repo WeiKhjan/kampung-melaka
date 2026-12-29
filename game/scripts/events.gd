@@ -677,6 +677,7 @@ func rite() -> Festival.Act:
 		burial = bur
 		_show()
 	a.tick_cb = func(x: Festival.Act, dt: float) -> void:
+		_lay_by(x)
 		if bur != null:
 			bur.tick(dt)
 		if kind != "" and (bur == null or bur.over()):   # nothing is scattered before the grave is closed
@@ -686,6 +687,14 @@ func rite() -> Festival.Act:
 	if c == "cina":
 		_candle_light(a, v.at(1.5, 1.74))
 	return a
+
+## Nobody stands at a grave with a spear or a tool from work in the hand (the old keep their walking stick).
+func _lay_by(a: Festival.Act) -> void:
+	for p in a.parts:
+		if p.anim == "idle" and p.items.is_empty() and not p.dressed and is_instance_valid(p.u.node):
+			var r: Anim.Rig = p.u.node.get_meta(&"rig")
+			if r.own != "" and r.stick == "":
+				p.items = {"r": "none"}
 
 ## The model of a burial ground as people can stand in it (Solid). It is read a little at a time; here a little more
 ## at once, since everybody is about to be given a place. If it is still not read, the places are found without it.
@@ -759,9 +768,11 @@ func _rite_in(c: String, v: Festival.Venue, e: Array, fresh: bool) -> Festival.A
 		bur.heap_k = pl["heap_k"]
 		bur.heap = pl["heap"]
 		bur.lift = up
+		bur.bed = Pusara.BED.get(id, 0.0)
 		burial = bur
 		_show()
 	a.tick_cb = func(x: Festival.Act, dt: float) -> void:
+		_lay_by(x)
 		if bur != null:
 			bur.tick(dt)
 		if kind != "" and (bur == null or bur.over()):   # nothing is scattered before the grave is closed

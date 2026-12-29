@@ -76,6 +76,7 @@ var heap_k := 1.0              # a smaller heap where there is little room
 var rest_up := 0.0             # how much higher the ground is where it waits (the edge of a paved path)
 var heap := HEAP               # where the earth is heaped, likewise
 var lift := 0.0                # how high the ground of the grave lies (a burial ground on a slope)
+var bed := 0.0                 # how much higher than the grass it lies (on a bed of stone): the opening is drawn on top of that
 var t := 0.0
 var step := "ground"
 var seen: Array[String] = ["ground"]
@@ -197,6 +198,8 @@ func _build() -> void:
 		_n["casket" if id == CASKET[comm] else id] = m
 	if _n.has("heap"):
 		(_n["heap"] as Node3D).position = Vector3(heap.x, 0, heap.y)
+		(_n["pit"] as Node3D).position.y = bed
+		(_n["mound"] as Node3D).position.y = bed
 	_things()
 	ev._show()
 
