@@ -152,19 +152,40 @@ static func umbrella() -> ArrayMesh:
 		b.torus(0.0105, 0.004, 0, y, 0, gold, MB.GOLD, 7, 3)
 	var r := UMBRELLA_R
 	var y0 := UMBRELLA_UP
-	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.93, 0.034), Vector2(r * 0.6, 0.094), Vector2(r * 0.2, 0.13), Vector2(0.004, 0.14)]), 0, y0, 0, YELLOW, MB.SONGKET, 18)
-	b.lathe(PackedVector2Array([Vector2(0.004, 0.126), Vector2(r * 0.2, 0.116), Vector2(r * 0.6, 0.08), Vector2(r * 0.93, 0.022), Vector2(r, 0.0)]), 0, y0, 0, YELLOW_DEEP.darkened(0.12), MB.COL, 18)
-	# the hanging border, and a band of gold where it is sewn on
-	b.lathe(PackedVector2Array([Vector2(r + 0.002, -0.05), Vector2(r + 0.003, 0.004)]), 0, y0, 0, YELLOW_DEEP, MB.SONGKET, 18)
-	b.lathe(PackedVector2Array([Vector2(r - 0.001, 0.004), Vector2(r - 0.002, -0.05)]), 0, y0, 0, YELLOW_DEEP.darkened(0.2), MB.COL, 18)
-	b.torus(r + 0.002, 0.006, 0, y0 + 0.002, 0, gold, MB.GOLD, 18, 4)
-	b.sway = 0.5
-	for k in 18:
-		var a := TAU * k / 18.0
-		b.tube(_pts([Vector3(cos(a) * (r + 0.003), y0 - 0.048, sin(a) * (r + 0.003)), Vector3(cos(a) * (r + 0.004), y0 - 0.086, sin(a) * (r + 0.004))]), 0.0058, gold if k % 2 == 0 else Color(0.72, 0.12, 0.12), MB.COL, 4, 0.002)
-	b.sway = 0.0
-	for k in 8:   # the ribs, seen from below
-		var a := TAU * k / 8.0
+	# Shallow flutes between the sewn panels. Keep the rim on the same spokes as the scallops below.
+	var panels := 12
+	var start := b.solid.v.size()
+	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.93, 0.034), Vector2(r * 0.6, 0.094), Vector2(r * 0.2, 0.13), Vector2(0.004, 0.14)]), 0, y0, 0, YELLOW, MB.SONGKET, panels * 2, Vector3.ZERO, 0.25, false)
+	for i in range(start, b.solid.v.size()):
+		if (i - start) % (panels * 2 + 1) % 2 == 1:
+			var h := b.solid.v[i].y - y0
+			b.solid.v[i].y += 0.012 * sin(PI * h / 0.14)
+		else:
+			b.solid.c[i] = b.solid.c[i].darkened(0.12)
+	b.lathe(PackedVector2Array([Vector2(0.004, 0.126), Vector2(r * 0.2, 0.116), Vector2(r * 0.6, 0.08), Vector2(r * 0.93, 0.022), Vector2(r, 0.0)]), 0, y0, 0, YELLOW_DEEP.darkened(0.12), MB.COL, panels * 2, Vector3.ZERO, 0.25, false)
+	b.torus(r + 0.002, 0.006, 0, y0 + 0.002, 0, gold, MB.GOLD, panels * 2, 4)
+	# Two-sided hanging cloth with a gold hem. A tassel hangs from the low point of each scallop.
+	for k in panels:
+		var a := TAU * (k + 0.5) / panels
+		var radial := Vector3(cos(a), 0, sin(a))
+		var tip := radial * (r + 0.003) + Vector3.UP * (y0 - 0.064)
+		for j in range(-2, 2):
+			var u := a + j * PI / (panels * 2)
+			var v := a + (j + 1) * PI / (panels * 2)
+			var l := Vector3(cos(u) * (r + 0.003), y0, sin(u) * (r + 0.003))
+			var h := Vector3(cos(v) * (r + 0.003), y0, sin(v) * (r + 0.003))
+			var lo := l - Vector3.UP * (0.057 - 0.006 * j * j)
+			var hi := h - Vector3.UP * (0.057 - 0.006 * (j + 1) * (j + 1))
+			Models._w_poly(b, _pts([l, h, hi, lo]), YELLOW_DEEP, MB.SONGKET, radial)
+			Models._w_poly(b, _pts([l, h, hi, lo]), YELLOW_DEEP.darkened(0.23), MB.COL, -radial)
+			Models._w_poly(b, _pts([lo, hi, hi - Vector3.UP * 0.008, lo - Vector3.UP * 0.008]), gold, MB.GOLD, radial)
+		b.sph(0.009, tip.x, tip.y, tip.z, gold, MB.GOLD, Vector3.ONE, 5, 3)
+		start = b.solid.v.size()
+		b.lathe(PackedVector2Array([Vector2(0.001, -0.048), Vector2(0.011, -0.046), Vector2(0.006, -0.018), Vector2(0.003, 0)]), tip.x, tip.y, tip.z, RUBY if k % 2 else gold, MB.COL, 5)
+		for i in range(start, b.solid.v.size()):
+			b.solid.c[i].a = 1.0 - 0.22 * smoothstep(0.007, 0.048, tip.y - b.solid.v[i].y)
+	for k in panels:   # the ribs, seen from below
+		var a := TAU * k / panels
 		b.tube(_pts([Vector3(0, y0 + 0.118, 0), Vector3(cos(a) * r * 0.6, y0 + 0.08, sin(a) * r * 0.6), Vector3(cos(a) * r * 0.97, y0 + 0.004, sin(a) * r * 0.97)]), 0.0035, Color(0.52, 0.36, 0.21), MB.COL, 3)
 	b.lathe(PackedVector2Array([Vector2(0.022, 0.136), Vector2(0.026, 0.15), Vector2(0.012, 0.166), Vector2(0.018, 0.186), Vector2(0.003, 0.226)]), 0, y0, 0, gold, MB.GOLD, 8)
 	return b.build()
@@ -210,6 +231,11 @@ static func seat() -> ArrayMesh:
 		b.cyl(0.042, 0.042, 0.3, s * 0.236, 0.186, 0.13, velvet.lightened(0.08), MB.CLOTH, 10, Vector3(-PI * 0.5, 0, 0))   # the bolsters
 		for z: float in [0.132, -0.158]:
 			b.cyl(0.044, 0.044, 0.014, s * 0.236, 0.186, z, gold, MB.GOLD, 10, Vector3(-PI * 0.5, 0, 0))
+		# Bound ends and a gathered rosette facing the audience.
+		for z: float in [0.096, -0.134]:
+			b.torus(0.042, 0.003, s * 0.236, 0.186, z, gold, MB.GOLD, 10, 3, Vector3(PI * 0.5, 0, 0))
+		b.sph(0.033, s * 0.236, 0.186, 0.133, velvet, MB.CLOTH, Vector3(1, 1, 0.32), 10, 5)
+		b.sph(0.011, s * 0.236, 0.186, 0.143, gold, MB.GOLD, Vector3.ONE, 6, 4)
 	# the back: a carved board that rises to a point, gold round a red field
 	var back := PackedVector2Array([Vector2(-0.23, 0), Vector2(0.23, 0), Vector2(0.27, 0.16), Vector2(0.17, 0.235), Vector2(0, 0.3), Vector2(-0.17, 0.235), Vector2(-0.27, 0.16)])
 	var field := PackedVector2Array()
@@ -225,10 +251,14 @@ static func pennant() -> ArrayMesh:
 	var b := MB.new()
 	b.cyl(0.011, 0.014, 0.92, 0, 0, 0, Color(0.5, 0.3, 0.16), MB.WOOD, 6)
 	b.sph(0.02, 0, 0.94, 0, Chars.GOLD, MB.GOLD, Vector3(0.8, 1.5, 0.8), 6, 5)
-	b.sway = 0.55
+	var first := b.solid.v.size()
 	for s: float in [-1.0, 1.0]:
 		b.extrude(PackedVector2Array([Vector2(0.008, 0.9), Vector2(0.2, 0.87), Vector2(0.36, 0.8), Vector2(0.21, 0.775), Vector2(0.008, 0.72)]), 0.003, 0, 0, s * 0.002, YELLOW, MB.CLOTH)
-	b.sway = 0.25
+	# Pin the hoist and the knot to the staff. Only the loose ends catch the wind.
+	for i in range(first, b.solid.v.size()):
+		b.solid.c[i].a = 1.0 - 0.68 * smoothstep(0.01, 0.36, b.solid.v[i].x)
+	first = b.solid.v.size()
 	b.tube(_pts([Vector3(0.006, 0.71, 0), Vector3(0.03, 0.66, 0.004), Vector3(0.022, 0.6, 0)]), 0.008, Color(0.76, 0.14, 0.14), MB.CLOTH, 4, 0.004)
-	b.sway = 0.0
+	for i in range(first, b.solid.v.size()):
+		b.solid.c[i].a = 1.0 - 0.27 * smoothstep(0.0, 0.11, 0.71 - b.solid.v[i].y)
 	return b.build()

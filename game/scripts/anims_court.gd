@@ -63,8 +63,11 @@ static func _walk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	p[J.HIPR] = Vector3(0, -cos(a) * 0.05 * q, s * 0.025 * q)
 	p[J.CHEST] = Vector3(-0.07, cos(a) * 0.045 * q, -s * 0.03 * q)
 	# he looks kindly to one side and the other as he goes
-	var look := sin(t * 0.55) * 0.32
-	p[J.HEAD] = Vector3(-0.03 + 0.05 * absf(look), look, 0)
+	var c := fposmod(t, 11.0)
+	var look := Anim.hill(c, 0.5, 1.45, 3.1, 4.4) - Anim.hill(c, 5.2, 6.3, 8.9, 10.4)
+	var nod := Anim.bump(c, 1.6, 2.7) + Anim.bump(c, 7.6, 8.45)
+	p[J.HEAD] = Vector3(-0.03 + nod * 0.12, 0.35 * look, -0.045 * look)
+	p[J.FACE].z += nod * 0.3
 	_hilt(p)
 	Anim.arm(p, R, -cos(a) * 0.16 * q + 0.02, 0.1, 0.0, 0.22)
 	p[J.EXPR].x = 1.0
@@ -87,17 +90,21 @@ static func _stand(p: PackedVector3Array, _r: Anim.Rig, t: float, _k: float) -> 
 	Anim.arm(p, R, 0.03, 0.1, 0.0, 0.2)
 	p[J.EXPR].x = 1.0
 
-## Seated in state, cross-legged and upright, the hands on the knees. cue.x: a nod to whoever is before him.
+## Seated in state. As the visitor bows, the right hand leaves the knee in acknowledgement.
 static func _seat(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	Anim.seat(p, Anim.CROSSED)   # (always: an animation that is "seated" itself is not put on a seat by Anim)
 	var br := sin(t * 1.2)
 	var nod := clampf(r.cue.x, 0.0, 1.0)
-	p[J.CHEST] = Vector3(-0.03 + br * 0.008 + nod * 0.08, 0, 0)
+	var lift := smoothstep(0.1, 0.92, nod)
+	p[J.CHEST] = Vector3(-0.03 + br * 0.008 + nod * 0.08, 0.065 * lift, 0)
 	p[J.HEAD] = Vector3(nod * 0.2, sin(t * 0.4) * 0.14 * (1.0 - nod), 0)
 	Anim.hand(p, L, Vector3(0.088, 0.168, 0.1), CHEST, 0.6)
-	Anim.hand(p, R, Vector3(-0.088, 0.168, 0.1), CHEST, 0.6)
+	var hand := Vector3(-0.088, 0.168, 0.1).lerp(HEART, lift)
+	hand.z += 0.042 * 4.0 * lift * (1.0 - lift)
+	Anim.hand(p, R, hand, CHEST, 0.6)
+	p[J.HND_R] = Vector3(-0.4, 0.18, 0.65) * lift
 	p[J.EXPR].x = 1.0
-	p[J.FACE].x = nod * 0.4
+	p[J.FACE] = Vector3(nod * 0.32, 0, 0.18 + lift * 0.32)
 
 ## Alms: the right hand held out with the coins, palm up, and a small inclination towards the one who receives.
 static func _give(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
@@ -129,7 +136,7 @@ static func _bless(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 # ---------- his people ----------
 
 ## The bearer of the state umbrella: both hands on the staff, which leans forward over the one who walks before him.
-static func _payung(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> void:
+static func _payung(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
 	AnimsFest._same_foot(r, k)
 	var a := AnimsFest._tread(p, r, 0.058, 0.02, 0.62)
 	var s := sin(a)
@@ -137,13 +144,15 @@ static func _payung(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> 
 	p[J.HIPS] = Vector3(s * 0.006 * q, -0.004 - 0.003 * cos(a * 2.0) * q, 0)
 	p[J.HIPR] = Vector3(0, -cos(a) * 0.04 * q, s * 0.02 * q)
 	p[J.CHEST] = Vector3(-0.02, 0, 0)
-	p[J.HEAD] = Vector3(0.06, 0, 0)
+	# Check the canopy with the eyes and head, keeping the staff steady.
+	var glance := Anim.hill(fposmod(t + r.seed % 5, 8.0), 3.2, 3.95, 4.38, 5.1)
+	p[J.HEAD] = Vector3(0.06 - glance * 0.25, 0.09 * glance, -s * q * 0.035)
 	Anim.hand(p, R, GRIP, CHEST, 0.35)
 	Anim.hand(p, L, GRIP + Vector3(0.012, 0.075, 0.03), CHEST, 0.35)
 	p[J.ITEM_R] = Vector3(TILT + sin(a * 2.0 - 0.8) * 0.008 * q, 0, 0)
 
 ## A herald: the spear of state upright in the right hand, set down with every other step; the left on the hip.
-static func _herald(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> void:
+static func _herald(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
 	AnimsFest._same_foot(r, k)
 	var a := AnimsFest._tread(p, r, 0.058, 0.02, 0.62)
 	var s := sin(a)
@@ -151,13 +160,15 @@ static func _herald(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> 
 	p[J.HIPS] = Vector3(s * 0.007 * q, -0.003 - 0.003 * cos(a * 2.0) * q, 0)
 	p[J.HIPR] = Vector3(0, -cos(a) * 0.05 * q, s * 0.02 * q)
 	p[J.CHEST] = Vector3(-0.06, cos(a) * 0.03 * q, 0)
-	p[J.HEAD] = Vector3(-0.02, 0, 0)
+	var c := fposmod(t + r.seed % 7, 9.0)
+	var watch := Anim.hill(c, 0.6, 1.55, 2.85, 3.62) - Anim.hill(c, 5.1, 5.8, 7.6, 8.38)
+	p[J.HEAD] = Vector3(-0.02 + 0.04 * absf(watch), watch * 0.36, 0)
 	Anim.hand(p, R, Vector3(-0.118, 0.232 + absf(s) * 0.012 * q, 0.07), CHEST, 0.3)
 	p[J.ITEM_R] = Vector3(0.03, 0, -0.02)
 	Anim.hand(p, L, Vector3(0.112, 0.182, 0.042), CHEST, 1.05)
 
 ## A herald with the betel box: carried before him in both hands, level.
-static func _tepak(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> void:
+static func _tepak(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
 	AnimsFest._same_foot(r, k)
 	var a := AnimsFest._tread(p, r, 0.058, 0.02, 0.62)
 	var s := sin(a)
@@ -165,7 +176,10 @@ static func _tepak(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> v
 	p[J.HIPS] = Vector3(s * 0.006 * q, -0.003 - 0.003 * cos(a * 2.0) * q, 0)
 	p[J.HIPR] = Vector3(0, -cos(a) * 0.04 * q, s * 0.02 * q)
 	p[J.CHEST] = Vector3(-0.04, 0, 0)
-	Anim.hand(p, BOTH, Vector3(0.056, 0.222, 0.138), CHEST, 0.5)
+	# At rest, check the betel box and bring it a little higher in both hands.
+	var check := Anim.hill(fposmod(t + r.seed % 4, 6.8), 1.25, 1.9, 2.48, 3.32) * (1.0 - q)
+	p[J.HEAD] = Vector3(0.045 + check * 0.21, -0.12 * sin(1.04 * t) * (1.0 - check), check * 0.035)
+	Anim.hand(p, BOTH, Vector3(0.056, 0.222 + check * 0.026, 0.138 + check * 0.008), CHEST, 0.5)
 
 # ---------- the kampung ----------
 
