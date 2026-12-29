@@ -113,6 +113,7 @@ var kisah: Kisah              # the kampung's own story in six chapters, with a 
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
 var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
 var logs: LyingLogs           # the logs of felled trees, until the woodcutters have carried them off
+var repave: Repave            # rearranging the town: the paths taken up and kept, until they are laid again
 var next_uid := 1
 var pop := 4
 var pop_cap := 0
@@ -248,6 +249,8 @@ func setup(t: Terrain, s: DaySky) -> void:
 	add_child(felling)
 	logs = LyingLogs.new(self)
 	add_child(logs)
+	repave = Repave.new(self)
+	add_child(repave)
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
@@ -317,6 +320,7 @@ func new_game() -> void:
 	logs.clear()
 	plan_q.clear()
 	plan_n = 0
+	repave.clear()
 	haz.load_from(null)
 	studies = {}
 	study_now = ""
@@ -543,7 +547,7 @@ func can_build(id: String) -> String:
 		return L.t("need_istana", [def["unlock"]])
 	if count(id) >= D.limit(id, ist):
 		return L.t("limit")
-	if not afford(D.cost(id, 0)):
+	if not afford(repave.road_cost() if id == "jalan" else D.cost(id, 0)):
 		return L.t("not_enough")
 	return ""
 
@@ -556,7 +560,9 @@ func place(id: String, i: int, j: int, free := false, variant := -1, turn := 0) 
 	b.j = j
 	b.turn = turn
 	b.variant = variant if variant >= 0 else (0 if D.is_decor(id) else int(D.B[id].get("variant", b.uid % 3)))
-	if not free:
+	if not free and id == "jalan" and repave.from_stock(Vector2i(i, j)):
+		b.lvl = repave.lay(Vector2i(i, j))   # paving that was taken up and kept: laid again at its level, for nothing
+	elif not free:
 		pay(D.cost(id, 0))
 	_break_ground(id, i, j, turn)
 	_seat(b)
@@ -1099,6 +1105,7 @@ func recompute(layout := true) -> void:
 			seri += (b.lvl - 1) * 3
 		if b.id == "jalan":
 			paved += b.lvl - 1
+	paved += repave.paved()   # (paving kept by the Palace while the town is rearranged is the kampung's still)
 	pop_cap = mini(pop_cap, maxi(pop, Agents.MAX_FOLK + troops))   # beds beyond what the island can hold draw nobody (everyone walks about in person)
 	seri += paved / 4
 	seri += fest.seri_bonus() if fest != null else 0  # fest
@@ -1899,7 +1906,7 @@ func work_hint(b: Bld) -> String:
 		return "hungry"
 	if is_far(b):
 		return "far"
-	if out_res(b) != "" and not b.road:
+	if out_res(b) != "" and not b.road and not repave.up():   # (while the roads are up nobody needs telling)
 		return "no_road"
 	return ""
 
@@ -2100,7 +2107,7 @@ func find_clearing(b: Bld, taken: Array = []) -> Vector2i:
 	var best := Vector2i(-1, -1)
 	var bd := 1e9
 	for t: Vector2i in cleared:
-		if planted.has(t) or occ.has(t) or taken.has(t) or logs.lying.has(t) or float(cleared[t]) < 4.0:
+		if planted.has(t) or occ.has(t) or repave.beds.has(t) or taken.has(t) or logs.lying.has(t) or float(cleared[t]) < 4.0:
 			continue
 		var d := Vector2(t.x + 0.5, t.y + 0.5).distance_to(c)
 		if d <= D.PLANT_RANGE and d < bd and walk_ok(t.x, t.y):
@@ -2138,7 +2145,7 @@ func clearings(b: Bld) -> Array:
 
 ## Saplings are set on a clearing: it is forest again after D.SAPLING_SECS. False if it could not be planted.
 func plant(t: Vector2i) -> bool:
-	if not cleared.has(t) or planted.has(t) or occ.has(t):
+	if not cleared.has(t) or planted.has(t) or occ.has(t) or repave.beds.has(t):
 		return false
 	planted[t] = true
 	cleared[t] = minf(float(cleared[t]), D.SAPLING_SECS)
@@ -2151,7 +2158,7 @@ const SAPLING_TO := 0.55    # ... and just before they close into forest again
 func _tick_clearings(dt: float) -> void:
 	var grown: Array[Vector2i] = []
 	for t: Vector2i in cleared.keys():
-		if occ.has(t):
+		if occ.has(t) or repave.beds.has(t):   # (a lane taken up to be laid again is a lane still)
 			cleared[t] = D.regrow_secs()   # paved: nothing grows; lifting the path starts the wait again
 			if planted.has(t):
 				planted.erase(t)
@@ -2428,13 +2435,10 @@ func planner_ok() -> bool:
 func plan_lay(tiles: Array) -> String:
 	if not planner_ok():
 		return L.t("need_istana", [Planner.UNLOCK])
-	var one: Dictionary = D.cost("jalan", 0)
-	var all := {}
-	for r: String in one:
-		all[r] = int(one[r]) * tiles.size()
-	if tiles.is_empty() or not afford(all):
+	if tiles.is_empty() or not afford(repave.cost_for(tiles.size())):   # (paving that is kept is laid first, for nothing)
 		return L.t("not_enough")
 	plan_q.clear()
+	repave.want.clear()
 	for t: Vector2i in tiles:
 		plan_q.append(t)
 	plan_n = 0
@@ -2450,7 +2454,7 @@ func _tick_plan(dt: float) -> void:
 		var t: Vector2i = plan_q.pop_front()
 		if can_place("jalan", t.x, t.y) != "":
 			continue   # something stands there by now
-		if count("jalan") >= D.limit("jalan", istana_lvl()) or not afford(D.cost("jalan", 0)):
+		if count("jalan") >= D.limit("jalan", istana_lvl()) or not afford(repave.road_cost(t)):
 			plan_q.clear()
 			toast.emit(L.t("plan_stopped", [plan_n]), 1)
 			return
@@ -2590,6 +2594,7 @@ func _process(dt: float) -> void:
 		piles.tick(h)
 		tours.tick(h)
 	_tick_plan(dt)
+	repave.tick(dt)
 	# every 20 seconds, by the clock on the wall: what is built while the game stands still is kept too. (Then only the
 	# player changes anything: without a tap or a key since the last time there is nothing to write.)
 	var now := Luck.ms()
@@ -2966,6 +2971,8 @@ func save_text() -> String:
 		d["guide"] = guide
 	if not logs.lying.is_empty():
 		d["logs"] = logs.to_save()
+	if repave.up():
+		d["repave"] = repave.save()
 	if run != null:
 		d["run"] = run.to_save()
 	else:
@@ -3015,6 +3022,7 @@ func _unload() -> void:
 	_reach_old = true
 	cleared.clear()
 	under.clear()
+	repave.clear()
 
 func _load_from(d: Dictionary) -> bool:
 	run = Cabaran.from_save(d.get("run")) if SaveFile.slot == "run" else null
@@ -3096,6 +3104,7 @@ func _load_from(d: Dictionary) -> bool:
 				marked[t] = true
 		_show_marks()
 	logs.load_from([] if small else d.get("logs", []))
+	repave.load_from(d.get("repave"), small)
 	var legacy := false
 	for e: Array in d["blds"]:
 		if not D.B.has(e[0]):
@@ -3568,7 +3577,7 @@ func status_row(b: Bld) -> Dictionary:
 		if def.has("faith"):
 			var n := int(comm.get(def["faith"], 0))
 			return _row("c_" + str(def["faith"]), str(n), "good" if n > 0 else "", "tip_faithful")
-		if b.id == "gudang" and not b.road:
+		if b.id == "gudang" and not b.road and not repave.up():
 			return _row("road", L.t("st_no_road"), "warn", "no_road")
 		return {}
 	match b.idle_reason:
