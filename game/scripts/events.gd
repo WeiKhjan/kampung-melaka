@@ -509,7 +509,7 @@ func last_walk() -> Festival.Act:
 	rows.append_array([r.call(0.95, -0.288, "bier_lead", "", {"fem": 0, "it": {"prop": LITTER[c]}}), r.call(0.95, 0.288, "bier_carry_l", "", {"fem": 0}), r.call(2.07, -0.288, "bier_carry", "", {"fem": 0}), r.call(2.07, 0.288, "bier_carry_l", "", {"fem": 0}),
 		r.call(2.6, 0.0, "mourn_w", "mourn", {"fem": 1}), r.call(2.8, 0.28, "mourn_w", "mourn"), r.call(2.85, -0.28, "mourn_w", "mourn")])
 	if lead == "gong_w":
-		rows.append(r.call(0.42, 0.25, "gong_w", "gong_beat"))
+		rows.append(r.call(0.42, 0.25, "gong_mourn_w", "gong_mourn"))
 	for k in 6:
 		rows.append(r.call(3.2 + (k / 2) * 0.42, -0.2 + (k % 2) * 0.4, "stroll", "idle", {"who": ["own", "guest"][k % 2]}))
 	# to the gate of the burial ground and in through it, up its path (where the gate is free to come in by)
@@ -529,6 +529,11 @@ func last_walk() -> Festival.Act:
 			if gv != null:
 				_climb(x, gv)
 	return a
+
+## How high the ground is at this place of the map, where it is a burial ground on a slope (else 0).
+func slope(p: Vector2) -> float:
+	var b: Game.Bld = g.occ.get(Vector2i(floori(p.x), floori(p.y)))
+	return Pusara.lift(b.id, f._local(f.of(b), p)) if b != null and b.id == "kubur_cina" else 0.0
 
 ## Whoever walks in a burial ground that lies on a slope walks on the slope.
 func _climb(a: Festival.Act, v: Festival.Venue) -> void:
@@ -648,7 +653,7 @@ func rite() -> Festival.Act:
 			_:   # Kadazan and Iban: the chant and the slow gong; food and rice wine, or what the dead is given to take along, laid down
 				things = [[ModelsRite.mesh("offer_kadazan" if c == "kadazan" else "baya"), 1.5, 1.86, 0.0, 0.0]]
 				l = [put.call("cl", "chant", {"who": CLERGY[c]}), put.call("A", "doa", {"fem": 0}), put.call("B", "doa", {"fem": 0}), put.call("kin", "doa", {"own": true}),
-					put.call("f1", "gong_beat", {"fem": 0}), put.call("f2", "mourn", {"own": true, "fem": 1})]
+					put.call("f1", "gong_mourn", {"fem": 0}), put.call("f2", "mourn", {"own": true, "fem": 1})]
 	for k in 7:
 		var x := 0.55 + (k % 4) * 0.6 + (0.3 if k > 3 else 0.0)
 		var z := 0.75 - (k / 4) * 0.42
@@ -721,7 +726,7 @@ func _rite_in(c: String, v: Festival.Venue, e: Array, fresh: bool) -> Festival.A
 		_:   # Kadazan and Iban: the chant and the slow gong; food and rice wine, or what the dead is given to take along, laid down
 			set_down = [[ModelsRite.mesh("offer_kadazan" if c == "kadazan" else "baya"), 0.0, 0.42]]
 			cast = {"cl": ["chant", {"who": CLERGY[c]}], "A": ["doa", {"fem": 0}], "B": ["doa", {"fem": 0}], "kin": ["doa", {"own": true}],
-				"f1": ["gong_beat", {"fem": 0}], "f2": ["mourn", {"own": true, "fem": 1}]}
+				"f1": ["gong_mourn", {"fem": 0}], "f2": ["mourn", {"own": true, "fem": 1}]}
 	var things: Array = []
 	var laid: Array = []
 	for t: Array in set_down:

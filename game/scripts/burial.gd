@@ -60,7 +60,7 @@ const PIT := {"india": Vector2(0.62, 0.36), "kadazan": Vector2(1.12, 0.52)}   # 
 const DEPTH := {"melayu": 0.14, "cina": 0.24, "india": 0.17, "kadazan": -0.02, "iban": 0.2}   # how far down (the jar stands in a hollow)
 const REST := Vector2(0.3, 0.0)                     # where it waits, in the frame of the grave (x right, z front), times `side`
 const HEAP := Vector2(0.0, 0.56)                    # where the earth is heaped, likewise: both on the side the camera is on, and low
-const QUIET := ["mourn", "idle", "gong_beat"]       # what goes on as it is while the others work
+const QUIET := ["mourn", "idle", "gong_mourn"]       # what goes on as it is while the others work
 
 var ev: Events
 var f: Festival

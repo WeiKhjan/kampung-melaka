@@ -6744,7 +6744,7 @@ static func check_rites(m: Node) -> void:
 	f.strew.sweep()
 	ok.call("swept in the morning", f.strew.count() == 0)
 	# the last walk and the rite at the grave
-	var ahead := {"melayu": "payung_putih", "cina": "strew_w", "india": "strew_w", "kadazan": "gong_w", "iban": "gong_w"}
+	var ahead := {"melayu": "payung_putih", "cina": "strew_w", "india": "strew_w", "kadazan": "gong_mourn_w", "iban": "gong_mourn_w"}
 	for c: String in ahead:
 		ev.forced = "funeral:" + c
 		ev.now = {}

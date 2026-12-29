@@ -11,6 +11,10 @@ extends RefCounted
 ## and everybody after it come in by the gate; the family's later visits are inside too; an older save's graves
 ## beside the fence are found inside after loading; when every place is taken the oldest gives up its own; however
 ## the ground is turned, the same holds. Where no burial ground is built, the old rule: the edge of the forest, the water.
+##
+## And how they bear themselves: they go home by the gate too, not over the graves; the old have put their sticks by
+## whenever their hands are needed; nobody smiles; only those present speak, from the respectful sets (Says), and
+## whoever merely passes near says nothing.
 
 static var _bad: Array = []
 
@@ -294,10 +298,97 @@ static func _steps(m: Node, c: String) -> void:
 		f.strew.step(0.2)
 	ev.tick(0.1)
 	_ok("%s: afterwards %d pieces of %s on the grave; the burial is over (%s)" % [c, f.strew.count(kinds[c]) if kinds.has(c) else 0, kinds.get(c, "nothing"), "over" if ev.burial == null else "still on"], ev.burial == null and stone.visible and (not kinds.has(c) or f.strew.count(kinds[c]) >= 4))
+	_manners(m, c, a)
 	var root := bur.root
 	f._close(a)
 	await _frames(m, 2)
+	if a.v.b != null and a.v.b.id == "kubur_cina":   # (those who are about to go home stand on the slope, not in it)
+		var sunk := 0
+		var there := 0
+		for p: Festival.Part in f.pool:
+			if Rect2(0, 0, 3, 3).has_point(f._local(a.v, p.u.pos)):
+				there += 1
+				sunk += int(absf(p.u.lift - Pusara.lift("kubur_cina", f._local(a.v, p.u.pos))) > 0.02)
+		_ok("%s: when the rite is over nobody sinks into the slope (%d of %d)" % [c, sunk, there], there >= 1 and sunk == 0)
 	_ok("%s: when the rite ends nothing of it is left" % c, not is_instance_valid(root) and ev.graves.size() == n0 + 1)
+
+# ---------- how they bear themselves ----------
+
+const HANDS := ["bier_lead", "bier_carry", "bier_carry_l", "strew_w", "gong_mourn_w", "mourn_w", "grave_dig", "grave_lower", "grave_lay", "earth_cast", "grave_tip",
+	"mourn", "doa", "chant", "strew", "gong_mourn", "grave_tend", "grave_pray", "bow_low", "incense", "paper_burn", "offer", "miring"]
+const GRAVE_FACE := ["bier_lead", "bier_carry", "bier_carry_l", "mourn_w", "mourn", "gong_mourn_w", "gong_mourn", "grave_dig", "grave_lower", "grave_lay", "earth_cast", "grave_tip"]
+
+## At the rite `a` of the community `c`: what is said, and by whom.
+static func _manners(m: Node, c: String, a: FestActs.Scene) -> void:
+	var g: Game = m.game
+	var f: Festival = g.fest
+	var family := 0
+	var guests := 0
+	var other: Array = []
+	for p in a.parts:
+		var set_ := Says.hush(g, p.u, Says.act_of(g, p.u))
+		if p.extra != "":   # (kin from elsewhere: nobody asks which act they are in, they are always spoken for)
+			set_ = Says.hush(g, p.u, a)
+		family += int(set_ == "res_family")
+		guests += int(set_ == "res_near")
+		if not set_ in ["res_family", "res_near"]:
+			other.append(set_)
+	# somebody at their work who comes by on the other side of the fence
+	var by: Agents.Unit = null
+	for u in g.agents.folk:
+		if u.director == null and not u.gone and not u.dead and u.ill <= 0.0 and u.comm != c and not f.events.mourns(u):
+			by = u
+			break
+	var hears := "nobody"
+	if by != null:
+		var was := by.pos
+		by.pos = Vector2(a.mid.x, a.mid.z) + Vector2(3.0, 0.5)
+		hears = Says.hush(g, by, Says.act_of(g, by)) + "/" + Says.choose(g, by, 1).text
+		by.pos = was
+	_ok("%s: at the rite the family (%d) and the others there (%d) speak only from the respectful sets (%s); whoever comes by says nothing (%s)" % [c, family, guests, "nothing else" if other.is_empty() else str(other), hears],
+		other.is_empty() and family + guests == a.parts.size() and family + guests > 0 and hears == Says.STILL + "/")
+
+## The day's plan of a funeral says what it is about; the hands of the old are free; nobody smiles at the grave.
+static func _bearing(m: Node) -> void:
+	var g: Game = m.game
+	var f: Festival = g.fest
+	var ev: Events = f.events
+	var plan := f._plan.duplicate()
+	f._plan.clear()
+	ev.forced = "funeral:melayu"
+	ev.now = {}
+	ev.new_day()
+	var topics: Array = []
+	for e: Array in f._plan:
+		var x: Festival.Act = (e[2] as Callable).call()
+		topics.append(x.topic if x != null else "none")
+	_ok("the day of a funeral: the last walk and the rite are both held as a funeral (%s)" % ", ".join(topics), topics == ["funeral", "funeral"])
+	f._plan.assign(plan)
+	f.stop_all(true)
+	ev.clear()
+	var held: Array = []
+	var smiles: Array = []
+	var posed := 0
+	for c: String in Festival.ALL:
+		for fem: bool in [false, true]:
+			var n := Chars.make(D.COMM_INFO[c]["f" if fem else "m"], 0, 2)
+			var r: Anim.Rig = n.get_meta(&"rig")
+			for pid in range(1, 40):
+				if r.stick != "":
+					break
+				Chars.set_person(n, pid)
+			for anim: String in HANDS:
+				for at: float in [0.1, 0.35, 0.6, 0.85]:
+					Chars.pose(n, anim, at * float(Chars.anim_info(anim).get("len", 1.0)))
+					posed += 1
+					if r.stick == "" or r.ids.has(r.stick):
+						held.append("%s %s" % [c, anim])
+					var mouth := roundi(r.p[Anim.J.EXPR].x)
+					if anim in GRAVE_FACE and mouth in [1, 5]:   # (the mouths of happy and of cheer)
+						smiles.append("%s %s" % [c, anim])
+			n.free()
+	_ok("the old put their walking stick by at the bier, with the hoe, at prayer and when they scatter (%d poses; in the hand: %s)" % [posed, str(held) if not held.is_empty() else "never"], held.is_empty() and posed == HANDS.size() * 40)
+	_ok("nobody carries, digs, lowers, mourns or beats the gong of a funeral with a smile (%s)" % (str(smiles) if not smiles.is_empty() else "none"), smiles.is_empty())
 
 # ---------- where it is held ----------
 
@@ -384,9 +475,11 @@ static func _wrong(f: Festival, grid: Solid.Grid, v: Festival.Venue, marks: Arra
 			out[4] += int(p.distance_to(Vector2(marks[j]["x"], marks[j]["z"])) < 0.24)
 	return out
 
-## Everybody of a scene is sent to their place from outside the ground: how many of their ways cross the fence
-## anywhere but at the gate, and how many cross a grave or what stands in the ground. Then they are put back.
-static func _ways(f: Festival, a: FestActs.Scene, from: Vector2, graves: Array[Rect2]) -> Array:
+## Everybody of a scene is sent to their place from outside the ground (or, `home`, from their place to a point
+## outside: the villagers as they go about their day, the others as the festival sends them): how many of their ways
+## cross the fence anywhere but at the gate, and how many cross a grave or what stands in the ground. Then they are
+## put back.
+static func _ways(f: Festival, a: FestActs.Scene, from: Vector2, graves: Array[Rect2], home := false) -> Array:
 	var v := a.v
 	var bl := Pusara.blocks(v.b.id, v.b.lvl, Pusara.turn_of(v.rot))
 	bl.append_array(graves)
@@ -395,27 +488,34 @@ static func _ways(f: Festival, a: FestActs.Scene, from: Vector2, graves: Array[R
 		if not Rect2(0, 0, 3, 3).has_point(f._local(v, p.goal)):
 			continue
 		var was := p.u.pos
-		p.u.pos = from
-		f.send(p, p.goal, v)
+		var spot := p.goal
+		p.u.pos = spot if home else from
+		if not home:
+			f.send(p, p.goal, v)
+		elif p.extra != "":
+			f.send(p, from, null)
+		else:
+			f.g.agents.go(p.u, from)
 		var fence := false
 		var grave := false
-		var last := from
+		var last := p.u.pos
 		for q in p.u.path:
 			var n := maxi(1, int(last.distance_to(q) / 0.04))
 			for k in range(1, n + 1):
 				var l := f._local(v, last.lerp(q, float(k) / n))
-				if not Rect2(0, 0, 3, 3).has_point(l):
+				if not (Rect2(0.05, 0.05, 2.9, 2.9) if home else Rect2(0, 0, 3, 3)).has_point(l):   # (on the lane somebody may cut the corner of the plot by a hand's breadth, outside the wall)
 					continue
 				if minf(minf(l.x, l.y), minf(3.0 - l.x, 3.0 - l.y)) < 0.2 and not (l.y > 2.5 and absf(l.x - 1.5) < 0.34):
 					fence = true
 				for r in bl:
-					if r.has_point(l) and l.distance_to(f._local(v, p.goal)) > 0.12:
+					if r.has_point(l) and l.distance_to(f._local(v, spot)) > 0.12:
 						grave = true
 			last = q
 		out[0] += 1
 		out[1] += int(fence)
 		out[2] += int(grave)
 		p.u.pos = was
+		p.goal = spot
 		p.u.path = PackedVector2Array()
 		p.u.pi = 0
 		p.mode = Festival.AT
@@ -485,6 +585,8 @@ static func _within(m: Node, c: String, a: FestActs.Scene, bur: Burial) -> void:
 	# everybody of the rite, sent from the house of the dead: in by the gate, and round the graves
 	var ways: Array = _ways(f, a, walk.line[0], ev.in_ground(v, e))
 	_ok("%s: %d people of the rite sent from the house: %d ways through the fence, %d across a grave or what stands in the ground" % [c, ways[0], ways[1], ways[2]], ways[0] >= 6 and ways[1] == 0 and ways[2] == 0)
+	var back: Array = _ways(f, a, walk.line[0], ev.in_ground(v), true)
+	_ok("%s: afterwards they go home by the gate too: %d people, %d ways through the fence, %d across a grave (the new one among them) or what stands in the ground" % [c, back[0], back[1], back[2]], back[0] >= 6 and back[1] == 0 and back[2] == 0)
 
 ## The later visit of the family to the newest grave of `c`, the graves of an older save, a full ground, and the
 ## ground turned the four ways.
@@ -641,6 +743,7 @@ static func check(m: Node) -> void:
 		return
 	f.stop_all(true)
 	ev.clear()
+	_bearing(m)
 	for c: String in Festival.ALL:   # as the town stands: the Malay and the Chinese have their grounds, the others not
 		await _steps(m, c)
 	var pace := g.sky.speed   # the clock stands still for what follows: it takes many frames, and a new day would begin a funeral of its own

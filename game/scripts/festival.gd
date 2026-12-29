@@ -1106,6 +1106,7 @@ func _extras(dt: float) -> void:
 	for k in range(pool.size() - 1, -1, -1):
 		var p := pool[k]
 		p.again -= dt
+		p.u.lift = events.slope(p.u.pos)
 		_part(p, dt)
 		if p.again <= 0.0:
 			pool.remove_at(k)
@@ -1114,6 +1115,7 @@ func _extras(dt: float) -> void:
 			leaving.append(p)
 	for k in range(leaving.size() - 1, -1, -1):
 		var p := leaving[k]
+		p.u.lift = events.slope(p.u.pos)   # (from the graves of a burial ground on a slope they walk down it)
 		_part(p, dt)
 		if p.mode == AT:
 			leaving.remove_at(k)
@@ -1130,7 +1132,12 @@ func send(p: Part, dest: Vector2, v: Venue) -> void:
 	var from := u.pos
 	var a := Vector2i(floori(from.x), floori(from.y))
 	var into: Game.Bld = v.b if v != null else null
-	if g.is_solid(a) and g.occ.get(a) != into:
+	var out := Pusara.leave(g, from, dest)
+	if not out.is_empty():   # from among the graves: out by the gate
+		u.path = out
+		from = out[out.size() - 1]
+		a = Vector2i(floori(from.x), floori(from.y))
+	elif g.is_solid(a) and g.occ.get(a) != into:
 		var o := g.door(g.occ[a])
 		if from.distance_to(o) < 5.0:
 			u.path.append(o)

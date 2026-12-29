@@ -372,6 +372,7 @@ const SOUND := {
 	"rebana_sit": [[0.1, "hand_drum", 0.5], [0.6, "hand_drum", 0.5]],
 	"sape": [[0.05, "sape_phrase", 0.8]],
 	"gong_beat": [[0.3, "gong_small", 0.5]],
+	"gong_mourn": [[0.3, "gong_small", 0.5]],
 	"skip_rope": [[0.9, "footsteps", 0.6]],
 }
 

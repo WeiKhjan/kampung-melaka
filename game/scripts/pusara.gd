@@ -597,3 +597,24 @@ static func send(f: Festival, p: Festival.Part, v: Festival.Venue, from: Vector2
 		u.path.append(v.at(q.x, q.y))
 	u.path.append(p.goal)
 	return true
+
+## The way out for somebody who is inside a burial ground: along the strips of grass to the path and out by the gate,
+## never across a grave or over the wall. Empty: they are not in one, there is no going out by the gate (something
+## stands before it), or `dest` is in the same ground. The last point is the place outside the gate.
+static func leave(g: Game, from: Vector2, dest: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var b: Game.Bld = g.occ.get(Vector2i(floori(from.x), floori(from.y)))
+	if b == null or not D.GRAVES.has(b.id) or g.fest == null or g.occ.get(Vector2i(floori(dest.x), floori(dest.y))) == b:
+		return out
+	var v := g.fest.of(b)
+	var gate := v.at(1.5, 3.42)
+	if not g.fest.free_at(gate):
+		return out
+	var here := g.fest._local(v, from)
+	var bl := blocks(b.id, b.lvl, turn_of(v.rot))
+	bl.append_array(g.fest.events.in_ground(v))
+	for q in way(b.id, here, Vector2(1.5, 2.7), bl):
+		out.append(v.at(q.x, q.y))
+	out.append(v.at(1.5, 2.7))
+	out.append(gate)
+	return out
