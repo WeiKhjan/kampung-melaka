@@ -612,11 +612,13 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 				for k in n:
 					_at(b, o, Vector3((k - (n - 1) * 0.5) * 0.062, 0.014 + q * 0.03, 0.0), Vector3(0, PI * 0.5 * (q % 2), 0))
 					b.extrude(PackedVector2Array([Vector2(-0.028, 0), Vector2(0.028, 0), Vector2(0.021, 0.028), Vector2(-0.021, 0.028)]), 0.11 if q % 2 == 0 else 0.1, 0, 0, 0, Color(0.78, 0.81, 0.86), MB.GOLD)
-		"timah_ikat":   # blocks from the Smelting House: plain tapered squares, ten to a bundle, bound with rattan
+		"timah_ikat":   # blocks from the Smelting House: plain tapered squares, ten to a bundle, bound with rattan, on a woven tray
+			b.box(0.2, 0.014, 0.15, 0, 0, 0, CANE.darkened(0.06), MB.WEAVE)
+			b.box(0.21, 0.008, 0.16, 0, 0, 0, CANE.darkened(0.3), MB.COL)
 			var n := [1, 2, 3][s] as int
 			for q in n:
 				var bx := (q - (n - 1) * 0.5) * 0.086 if q < 2 else 0.0
-				var by := 0.0 if q < 2 else 0.062
+				var by := 0.014 if q < 2 else 0.076
 				for k in 10:   # two columns of five
 					var col := k % 2
 					var row := k / 2
@@ -627,8 +629,8 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 					b.box(0.062, 0.064, 0.006, 0, -0.002, z, CANE, MB.COL)
 				b.box(0.008, 0.066, 0.118, 0, -0.003, 0, CANE.darkened(0.12), MB.COL)
 			b.base = o
-		"bijih":   # a carrying basket of pale rattan heaped with dark ore
-			_basket(b, 0.065, 0.1, 0.056 + 0.006 * s, Color(0.84, 0.66, 0.4))
+		"bijih":   # a carrying basket of mengkuang leaf heaped with dark ore
+			_basket(b, 0.065, 0.1, 0.056 + 0.006 * s, Color(0.66, 0.62, 0.36))
 			b.sph(0.088, 0, 0.049 + 0.006 * s, 0, ORE, MB.STONE, Vector3(1, 0.42 + 0.1 * s, 1), 8, 4)
 			var n := 7 + s * 3
 			for k in n:
