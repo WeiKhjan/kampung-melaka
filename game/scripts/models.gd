@@ -55,6 +55,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	elif variant != 0 and id != "rumah" and id != "door_leaf" and not ModelsDecor.CATALOGUE.has(id):
 		variant = 0
 	var key := "%s:%d:%d" % [id, lvl, variant]
+	var luck := hash(key)   # (the yard is planted alike with and without the jar)
 	if id == "rumah" and not yard_jar:
 		key += ":nojar"
 	if _cache.has(key):
@@ -62,7 +63,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	var b := MB.new()
 	b.split_fire = true
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(key) if id == "rumah" or ModelsDecor.CATALOGUE.has(id) or variant == 0 else hash("%s:%d:0" % [id, lvl])   # stand: the bushes of a garden where its guests expect them
+	rng.seed = luck if id == "rumah" or ModelsDecor.CATALOGUE.has(id) or variant == 0 else hash("%s:%d:0" % [id, lvl])   # stand: the bushes of a garden where its guests expect them
 	LV = lvl if id != "istana" else (1 if lvl < 3 else (2 if lvl < 5 else 3))
 	match id:
 		"istana": _istana(b, lvl)

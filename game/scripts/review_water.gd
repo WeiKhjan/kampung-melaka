@@ -533,6 +533,15 @@ static func _save(m: Node) -> void:
 			free = u
 	_ok(not w.on() and w.jar(homes[0]) == jar0 and w.dip() == 0.0 and w.row(homes[0]).is_empty() and not w.short(homes[0]) and (free == null or not w.send(free)) and w.short_line() == "" and w.note() == "",
 		"on a short run households use no water: the jar stays at %.0f, no row, no dip (happiness %.1f), nobody sets out" % [w.jar(homes[0]), h1])
+	g._make_node(homes[0])
+	w.tick(2.0)
+	var plain := HomeWater.of(homes[0]) == null and homes[0].mesh.mesh == Models.mesh(homes[0].id, homes[0].lvl, homes[0].variant)
+	g.run = run
+	g._make_node(homes[0])
+	w._show(homes[0])
+	var ours := HomeWater.of(homes[0]) != null and homes[0].mesh.mesh != Models.mesh(homes[0].id, homes[0].lvl, homes[0].variant)
+	g.run = Cabaran.make(Cabaran.ALL.keys()[0])
+	_ok(plain and (ours or homes[0].id != "rumah"), "on a short run the house stands as it always did, its jar part of it; in the kampung the jar is one that shows what is in it")
 	var was := [float(g.res["air"]), wells[0].prog, wells[0].workers]
 	g.res["air"] = float(D.B["perigi"]["enough"]) + 1.0
 	wells[0].prog = 0.0

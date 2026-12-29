@@ -169,13 +169,7 @@ func built(b: Game.Bld) -> void:
 		b.stock["air"] = room(b)
 
 func tick(dt: float) -> void:
-	if not on():   # (a short run: only the jars are seen to, as part of the houses)
-		_t -= dt
-		if _t <= 0.0:
-			_t = 1.0
-			for b in g.blds:
-				if is_home(b) and of(b) == null:
-					_show(b)
+	if not on():
 		return
 	pass_time(dt)
 	_t -= dt
@@ -786,8 +780,8 @@ func level(b: Game.Bld) -> int:
 
 ## Brings the jar by the steps into line with what is in it, and with which vessels are out.
 func _show(b: Game.Bld) -> void:
-	if b.node == null or not is_instance_valid(b.node) or not is_home(b):
-		return
+	if not on() or b.node == null or not is_instance_valid(b.node) or not is_home(b):
+		return   # (on a short run the jar is part of the house's model, full, as it always was: Game._make_node)
 	var mi := of(b)
 	if mi == null:
 		mi = MeshInstance3D.new()
@@ -801,10 +795,6 @@ func _show(b: Game.Bld) -> void:
 	var pots := 1 if bamboo else 2
 	var pole := not bamboo
 	var lvl := level(b)
-	if not on():   # a short run: the jar as the house's model always had it, full, and nothing beside it
-		pots = 0
-		pole = false
-		lvl = 4
 	var glaze := 1 if b.id == "rumah" and b.lvl >= 3 else 0
 	var from := 0
 	for tr: Trip in trips.values():

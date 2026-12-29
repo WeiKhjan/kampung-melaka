@@ -678,7 +678,7 @@ func _make_node(b: Bld) -> void:
 	b.mesh = MeshInstance3D.new()
 	if D.joins(b.id):
 		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))
-	Models.yard_jar = b.id != "rumah"   # (a house's water jar is HomeWater's: it shows what is in it)
+	Models.yard_jar = b.id != "rumah" or not water.on()   # (a house's water jar is HomeWater's: it shows what is in it. Not on a short run, which plays out to the last step as it always did)
 	b.mesh.mesh = Models.mesh(b.id, b.lvl, b.variant)
 	Models.yard_jar = true
 	b.fruit = null
