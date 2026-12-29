@@ -252,6 +252,7 @@ static func _evening(m: Node) -> void:
 	_ok(came, "people come to every sports place of an evening: %s" % str(seen.keys()))
 	# and each game is played through, with people put at their places
 	g.sky.t = 0.53
+	await _until(m, 60.0, func() -> bool: return _free_folk(g, 16).size() >= 16)   # (at any one moment many are carrying something)
 	var folk := _free_folk(g, 16)
 	_ok(folk.size() >= 14, "%d villagers free for the games" % folk.size())
 	if folk.size() < 14:
