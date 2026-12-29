@@ -197,10 +197,14 @@ func _ready() -> void:
 		ReviewStock.pose(self, arg("stock"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
+	if arg("pen") != "":   # review: --pen=<level>[,<what the buffalo does>]: the pens so, for a picture
+		ReviewPen.pose(self, arg("pen"))
 	if arg("wood") != "":   # review: --wood=<step>[,<pieces>]: the Carpenters' Shed and the Charcoal Mound staffed and kept at that step of a batch
 		ReviewWood.pose(self, arg("wood"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
 		ReviewGrill.pose(self, arg("grill"))
+	if arg("water") != "":   # review: --water=<place>:<parts>[:<ages>]: a party at play in the water, for a picture (ReviewWater)
+		ReviewWater.pose(self, arg("water"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
 		ReviewCarry.pose(self, arg("carry"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
@@ -366,7 +370,7 @@ func _ready() -> void:
 			get_tree().quit()
 			return
 		if arg("check") == "wounded":
-			await Review.check_wounded(self)
+			await ReviewWounded.check(self)
 			get_tree().quit()
 			return
 		if arg("wayang") != "":   # review: --wayang=near / usual with --shot=: a film strip of the shadow play
@@ -481,6 +485,10 @@ func _ready() -> void:
 			await ReviewPaddy.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "pen":
+			await ReviewPen.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "hallflag":
 			await ReviewHall.check(self)
 			get_tree().quit()
@@ -565,6 +573,12 @@ func _ready() -> void:
 			await ReviewCustoms.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "sultan":
+			await ReviewSultan.check(self)
+			get_tree().quit()
+			return
+		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture
+			ReviewSultan.stage(self, arg("sultan"))
 		if arg("stage") != "":   # review: a custom played under the camera, for a picture
 			ReviewCustoms.stage(self, arg("stage"))
 		if arg("check") == "feast":
@@ -577,6 +591,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "garb":
 			await ReviewGarb.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "waterplay":
+			await ReviewWater.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "sport":
@@ -634,8 +652,16 @@ func _ready() -> void:
 			await Review.layout(self, arg("layout"))
 			get_tree().quit()
 			return
+		if arg("wstrip") != "":   # review: frames of the play in the water side by side (ReviewWater.strip)
+			await ReviewWater.strip(self, arg("wstrip"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("hallstrip") != "":   # review: three moments of a hall's flag side by side (ReviewHall.strip)
 			await ReviewHall.strip(self, arg("hallstrip"))
+			get_tree().quit()
+			return
+		if arg("sultan") == "strip":   # review: the wave of bows as he walks by, nine moments in one picture
+			await ReviewSultan.strip(self, arg("shot"))
 			get_tree().quit()
 			return
 		if arg("outline") != "":

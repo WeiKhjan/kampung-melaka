@@ -111,10 +111,12 @@ var walk_mul: float:          # how much faster than usual people walk (a short 
 	get: return _walk_mul if run != null else 1.0
 var _walk_mul: float = Cabaran.RULES["walk"]
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
+var court: Court              # the Sultan in the kampung on his birthday, and walking as him (never in a Cabaran run)
 var customs: Customs          # everyday manners between two people: who greets whom how (not in the save, but for what has been seen)
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
+var water: WaterPlay          # play in the water of a free afternoon: at the pool, on the beach, in a shallow of the river
 var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
 var logs: LyingLogs           # the logs of felled trees, until the woodcutters have carried them off
 var repave: Repave            # rearranging the town: the paths taken up and kept, until they are laid again
@@ -247,6 +249,9 @@ func setup(t: Terrain, s: DaySky) -> void:
 	story = Story.new(self)
 	hayat = Hayat.new(self)
 	customs = Customs.new(self)
+	court = Court.new()
+	court.setup(self)
+	add_child(court)
 	kisah = Kisah.new(self)
 	finds = Finds.new(self)
 	felling = Felling.new(self)
@@ -257,6 +262,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	add_child(repave)
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
+	water = WaterPlay.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
 	settled = load_game()
@@ -318,10 +324,12 @@ func new_game() -> void:
 	hayat.clear()
 	piles.clear()
 	customs.clear()
+	court.clear()
 	kisah.clear()
 	finds.clear()
 	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
 	felling.reset()
+	water.clear()
 	logs.clear()
 	plan_q.clear()
 	plan_n = 0
@@ -686,6 +694,8 @@ func _make_node(b: Bld) -> void:
 	b.mesh = MeshInstance3D.new()
 	if D.joins(b.id):
 		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))
+	if D.GRAVES.has(b.id):   # a burial ground is drawn for the way it is turned: nothing tall before its graves (Pusara)
+		b.variant = Pusara.variant(b.id, b.turn)
 	b.mesh.mesh = Models.mesh(b.id, b.lvl, b.variant)
 	b.fruit = null
 	if D.FRUIT.has(b.id):
@@ -2640,6 +2650,7 @@ func _process(dt: float) -> void:
 		_step(h)
 		agents.tick(h)
 		customs.tick(h)
+		court.tick(h)
 		works.tick(h)   # site
 		piles.tick(h)
 		tours.tick(h)
@@ -3012,7 +3023,7 @@ func save_text() -> String:
 			off.append([blds[k].i, blds[k].j])
 	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
-		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "customs": customs.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
+		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "customs": customs.save(), "court": court.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(), "sport": sports.save(),  # fest
 		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
@@ -3036,6 +3047,8 @@ func save_text() -> String:
 	if run != null:
 		d["run"] = run.to_save()
 	else:
+		if agents != null and agents.wounded() > 0:
+			d["hurt"] = Wounded.to_save(agents)   # (never in a short run: its fights stay as they were)
 		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
 	return JSON.stringify(d)
 
@@ -3137,6 +3150,7 @@ func _load_from(d: Dictionary) -> bool:
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
 	customs.load_from(d.get("customs"))
+	court.load_from(d.get("court"))
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
 	firsts.load_from(d.get("firsts"))
@@ -3151,6 +3165,7 @@ func _load_from(d: Dictionary) -> bool:
 	if not D.STUDIES.has(study_now):
 		study_now = ""
 	felling.reset()   # (a tree on its way down belongs to the land as it was)
+	water.clear()
 	var cl := clearings_load([] if small else d.get("cleared", []), away)
 	_set_cleared(cl)
 	if not small:
@@ -3219,6 +3234,7 @@ func _load_from(d: Dictionary) -> bool:
 		welcomed[c] = true   # nobody is announced again after loading
 	if agents:
 		agents.remember(d)
+		Wounded.remember(agents, d.get("hurt") if run == null else null, away)   # (a save from before, or a short run: nobody)
 	recompute()
 	if legacy:
 		auto_staff()
@@ -3508,7 +3524,7 @@ func _refresh_needs() -> void:
 	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
-	happy = minf(happy + orders.joy() + bonds.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
+	happy = minf(happy + orders.joy() + bonds.joy() + water.joy() + story.lift() + court.joy(), 100.0)   # (the durian season cheers everybody)
 	if day <= spirit_day:
 		happy = minf(happy + D.SPIRIT_HAPPY, 100.0)   # they stood by one another when it mattered
 
@@ -3699,7 +3715,8 @@ func info_rows(b: Bld) -> Array:
 	if def.has("troops"):
 		out.append(_row("shield", "%d/%d" % [troops, troop_cap], "", "tip_troops"))
 		out.append(_row("keris", "%d/%d" % [armed, troops], "", "tip_armed"))
-		if agents != null and agents.wounded() > 0:
+		if agents != null and agents.wounded() > 0:   # how many are fit and how many are not; who waits for a bed is said below (Chain.lack)
+			out.append(_row("ok", L.t("st_fit", [agents.guards.size() - agents.wounded_guards()]), "good", "tip_fit"))
 			out.append(_row("health", L.t("st_wounded", [agents.wounded()]), "warn", "tip_wounded"))
 	out.append_array(replant_rows(b))
 	out.append_array(study_rows(b))

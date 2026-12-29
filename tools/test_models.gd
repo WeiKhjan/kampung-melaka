@@ -30,6 +30,15 @@ func _initialize() -> void:
 				if (model != base) != distinct:
 					push_error("Unexpected mesh sharing for %s@%d#%d" % [id, level, variant])
 					failures += 1
+				if D.GRAVES.has(id) and variant == 0:   # a burial ground is drawn once more for each way it can be turned
+					var turned := [base]
+					for turn in [1, 2, 3]:
+						var t := Models.mesh(id, level, Pusara.variant(id, turn))
+						_check("building", "%s@%d turned %d" % [id, level, turn], t)
+						if turned.has(t):
+							push_error("A burial ground turned %d is not drawn for itself: %s@%d" % [turn, id, level])
+							failures += 1
+						turned.append(t)
 				if id == "rumah":
 					var door := Models.mesh("door_leaf", level, variant)
 					_check("door", "%d#%d" % [level, variant], door)

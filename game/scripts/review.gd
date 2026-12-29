@@ -2670,7 +2670,7 @@ static func check_fight(m: Node) -> void:
 
 ## --check=wounded: warriors struck down go to a sick-bed for days, share the beds with the sick, sit it out far
 ## longer when there is none, and are not counted among the defenders meanwhile.
-static func check_wounded(m: Node) -> void:
+static func check_wounded(m: Node) -> int:
 	var g: Game = m.game
 	var ag: Agents = g.agents
 	var bad := 0
@@ -2697,7 +2697,7 @@ static func check_wounded(m: Node) -> void:
 	print("WOUNDED %d warriors and fighting heroes; sick-beds: %s" % [n0, ", ".join(wards) if not wards.is_empty() else "none"])
 	if ag.guards.size() < 2:
 		print("WOUNDED wrong: this town has no warriors to test with")
-		return
+		return 1
 	var down: Array = []
 	for u in ag.guards:
 		if down.size() < beds + 1:
@@ -2728,7 +2728,7 @@ static func check_wounded(m: Node) -> void:
 	for u: Agents.Unit in down:
 		if u.lying and u.anim == "lie_sick":
 			lying += 1
-		elif u.anim == "sit":
+		elif u.visit == null and not u.lying:   # (seen waiting at the arena now: Wounded)
 			sitting += 1
 	print("WOUNDED after 90 s: %d lying in a bed, %d sitting it out; still wounded %d" % [lying, sitting, ag.wounded()])
 	if lying != in_bed or ag.wounded() != down.size():
@@ -2757,7 +2757,8 @@ static func check_wounded(m: Node) -> void:
 		if last.visit == null:
 			bad += 1
 	Engine.time_scale = 1.0
-	print("WOUNDED all well" if bad == 0 else "WOUNDED %d wrong" % bad)
+	print("WOUNDED the rules: all well" if bad == 0 else "WOUNDED the rules: %d wrong" % bad)
+	return bad   # (ReviewWounded goes on from here and says at the end whether all is well)
 
 ## --check=shore: the cook at the seaside grill is in plain view at the charcoal pit (ReviewGrill); the seaside pavilion fills of an evening (benches, the rail, a line in the water) and the seaside
 ## grill feeds its guests from the stores of fish, into the night (run with --placed=wakaf,ikan_bakar).
@@ -3279,12 +3280,15 @@ static func check_rest(m: Node) -> void:
 			var v: Festival.Venue = to[0]
 			var spot: Vector2 = to[1]
 			var near: float = spot.distance_to(Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5))
-			where = "the new grave %.1f tiles from its middle, free ground %s" % [near, g.fest.free_at(spot)]
 			ok = ok and v != null and v.b == b and near < 4.0
 			ev.now = {"kind": "funeral", "comm": c, "home": "", "day": g.day}
 			var n0 := ev.graves.size()
 			var act := ev.rite()
-			ok = ok and act != null and ev.graves.size() == n0 + 1 and not (c == "india" and ev._by_water(spot))
+			# (the grave lies inside the ground, at one of its places: there the Hindu rite is the one in the earth, also
+			# where the ground stands by the water)
+			var at_place := ev.place_of(ev.graves[-1], v) if v != null and ev.graves.size() > n0 else -1
+			where = "the new grave %.1f tiles from its middle, inside the ground at its place %d" % [near, at_place + 1]
+			ok = ok and act != null and ev.graves.size() == n0 + 1 and at_place >= 0 and not (c == "india" and (ev.burial == null or ev.burial.water))
 			var vis := ev.visitors(c)
 			ok = ok and vis != null
 		print("REST %s: %s, triangles at the three levels %s; %s%s" % [c, id, tris, where, "" if ok else "  <- wrong"])
@@ -6741,7 +6745,7 @@ static func check_rites(m: Node) -> void:
 	f.strew.sweep()
 	ok.call("swept in the morning", f.strew.count() == 0)
 	# the last walk and the rite at the grave
-	var ahead := {"melayu": "payung_putih", "cina": "strew_w", "india": "strew_w", "kadazan": "gong_w", "iban": "gong_w"}
+	var ahead := {"melayu": "payung_putih", "cina": "strew_w", "india": "strew_w", "kadazan": "gong_mourn_w", "iban": "gong_mourn_w"}
 	for c: String in ahead:
 		ev.forced = "funeral:" + c
 		ev.now = {}
