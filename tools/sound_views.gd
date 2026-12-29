@@ -37,6 +37,12 @@ func _hold(rig: CamRig, where: Vector3, zoom: float) -> void:
 	rig.aim = Vector3.ZERO
 	rig.tight = 1.0
 
+## With --watch=1: every second, at once and unbuffered, how much the engine holds (to find what grows).
+func _watch(k: int) -> void:
+	if _arg("watch") != "" and k % FPS == 0:
+		printerr("WATCH %3d s: %.0f MB, %d objects, %d nodes, %d orphans" % [k / FPS, OS.get_static_memory_usage() / 1048576.0,
+				Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)])
+
 func _run() -> void:
 	var view := _arg("view", "beach_day")
 	var main: Node = load("res://main.tscn").instantiate()
@@ -112,12 +118,14 @@ func _run() -> void:
 	for k in int(SETTLE * FPS):
 		await process_frame
 		_hold(rig, where, zoom)      # (the game's own opening look at the kampung is not wanted)
+		_watch(k - int(SETTLE * FPS))
 	var most := 0
 	sfx.heard.clear()
 	sfx.tracing = true
 	for k in int(MINUTE * FPS):
 		await process_frame
 		_hold(rig, where, zoom)      # (nobody moves it)
+		_watch(k)
 		var m := sfx.mix()
 		most = maxi(most, int(m["voices"]))
 		if k % (10 * FPS) == 0:

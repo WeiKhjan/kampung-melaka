@@ -31,12 +31,13 @@ def _cicada(rng, f, d, slow=9.0, fast=42.0):
 
 
 def amb_cicada(rng):
-    """The heat of the afternoon: cicadas in the trees take the song up one from another, twice, and in the long
-    rests between the air only shimmers, far off."""
-    n = secs(24)
+    """The heat of the afternoon: cicadas in the trees take the song up one from another: three of them, then after a
+    rest one alone, then two; no two rests are of one length, and in them the air only shimmers, far off."""
+    n = secs(30)
     near = np.zeros((n, 2))
     for at, d, f, side, a in ((1.2, 5.6, 4300, 0.3, 1.0), (3.0, 4.6, 4900, 0.72, 0.7), (4.8, 3.6, 3900, 0.5, 0.5),
-                              (14.0, 5.0, 4600, 0.65, 0.9), (15.4, 4.4, 4150, 0.2, 0.7)):
+                              (11.6, 3.4, 4450, 0.8, 0.5),
+                              (22.0, 5.0, 4600, 0.65, 0.85), (23.6, 4.2, 4150, 0.2, 0.65)):
         L._place(near, _cicada(rng, f * rng.uniform(0.97, 1.03), d, rng.uniform(8.0, 11.0), rng.uniform(36.0, 46.0)), at + rng.uniform(-0.3, 0.3), side, a)
     out = 0.7 * near + 0.3 * L._far(near, 1.0, 0.0, 2500, 8000, 8)                               # through the leaves
     return out + 0.02 * L._shimmer(n, rng, 5, 4000, 6200, 700.0, (6.0, 11.0), (22.0, 46.0), 0.45)   # those further off, never still
