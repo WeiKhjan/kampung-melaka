@@ -1515,12 +1515,13 @@ func _on_floater(pos: Vector3, text: String, kind: String) -> void:
 	if kind != "hit" and kind != "zz":
 		main.sfx.play("pop")
 
-## Round marker over a work site: 0 nobody works here, 1 stock waiting for pickup, 2 a place is free and someone is idle.
+## Round marker over a work site: 0 nobody works here, 1 stock waiting for pickup, 2 a place is free and someone is idle;
+## 3 over the Silat Arena: wounded warriors wait there for a bed (Wounded.mark).
 func _badge(p: Vector2, kind: int) -> void:
 	if not Rect2(Vector2.ZERO, _vp).grow(24.0).has_point(p):
 		return   # a big town has many of them out of the picture
 	if _badges.is_empty():
-		for k in 3:
+		for k in 4:
 			_badges.append(_badge_shape(k))
 	(_badges[kind] as Glyphs.Shape).draw(overlay.get_canvas_item(), p)
 
@@ -1556,8 +1557,8 @@ func _lack_bubble(p: Vector2, lack: Array[String]) -> void:
 
 ## Drawn once, in pixels round its own middle.
 static func _badge_shape(kind: int) -> Glyphs.Shape:
-	var col: Color = [RED, Color("c9861a"), JADE][kind]
-	var r := 15.0 if kind < 2 else 11.0
+	var col: Color = [RED, Color("c9861a"), JADE, Color("c9861a")][kind]
+	var r := 15.0 if kind != 2 else 11.0
 	var p := Glyphs.Pen.new()
 	p.d(0, 2, r + 2.0, Color(0.1, 0.06, 0.04, 0.45))
 	p.d(0, 0, r + 2.0, col)
@@ -1574,6 +1575,13 @@ static func _badge_shape(kind: int) -> Glyphs.Shape:
 		2:   # plus
 			p.f([-6, -1.5, 6, -1.5, 6, 1.5, -6, 1.5], col)
 			p.f([-1.5, -6, 1.5, -6, 1.5, 6, -1.5, 6], col)
+		3:   # a sticking plaster, aslant
+			var skin := Color("dd9a5b")
+			p.l(-6.5, 6.5, 6.5, -6.5, skin.darkened(0.45), 10.0)
+			p.l(-6.5, 6.5, 6.5, -6.5, skin, 8.0)
+			p.f([-4.6, -1.0, 1.0, 4.6, 4.6, 1.0, -1.0, -4.6], Color("fff6e2"))
+			for q: Vector2 in [Vector2(-7.5, 5.5), Vector2(-5.5, 7.5), Vector2(7.5, -5.5), Vector2(5.5, -7.5)]:
+				p.d(q.x, q.y, 0.9, skin.darkened(0.45))
 	return p.out
 
 func _draw_overlay() -> void:
@@ -1590,6 +1598,8 @@ func _draw_overlay() -> void:
 				_lack_bubble(rig.screen_of(b.center() + Vector3(0, 1.25, 0)) + Vector2(0, -3.0 * absf(sin(now * 2.2 + b.uid))), sign)
 			continue
 		if b.slots <= 0:
+			if Wounded.mark(g, b):   # (it stands still: nothing is asked of the player)
+				_badge(rig.screen_of(b.center() + Vector3(0, 1.45, 0)), 3)
 			continue
 		var kind := -1
 		if b.idle_reason == "no_worker" or b.idle_reason == "no_tree":

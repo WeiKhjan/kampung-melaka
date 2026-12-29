@@ -149,7 +149,7 @@ static func _film(m: Node, what: String) -> void:
 	g.sky.t = 0.3
 	m.rig.enabled = false
 	m.rig._has_goal = false
-	m.ui.visible = what == "cards"
+	m.ui.visible = what == "cards" or m.arg("hud") != ""   # (--hud=1: with the interface, as the player has it)
 	var tall: bool = m.get_viewport().get_visible_rect().size.x < m.get_viewport().get_visible_rect().size.y
 	var zoom := float(m.arg("zoom", "5.2" if tall else "2.9"))
 	var n := int(m.arg("n", "3"))
@@ -171,8 +171,8 @@ static func _film(m: Node, what: String) -> void:
 				Chars.set_seed(fig, k)
 				var r: Anim.Rig = fig.get_meta(&"rig")
 				r.hurt = sign_
-				Chars.set_item(fig, "back", "sling" if sign_ == Wounded.SLING else "")
-				Chars.set_item(fig, "head", "head_wrap" if sign_ == Wounded.WRAP else "")
+				Chars.set_item(fig, "back", "sling" if sign_ & Wounded.SLING else "")
+				Chars.set_item(fig, "head", "head_wrap" if sign_ & Wounded.WRAP else "")
 				Chars.set_seat(fig, q[1])
 				if q[0] not in ["hurt_walk", "hurt_lie"]:
 					Chars.set_item(fig, "prop", "lap_cloth_edge" if q[1] == "stool" else "lap_cloth")
@@ -183,6 +183,29 @@ static func _film(m: Node, what: String) -> void:
 				fig.position = Vector3(at.x, a.ground_y(at) + (0.39 if q[1] == "stool" else 0.0), at.y)
 				fig.rotation.y = PI * 0.25 + (PI * 0.5 if q[0] == "hurt_lie" else 0.0) + float(m.arg("turn", "0")) * PI
 				k += 1
+		_camera(m, mid, float(m.arg("zoom", "4.6")))
+		await _shoot(m, "")
+		return
+	if what == "dressed":   # the signs on others than the warriors: heroes, the old with their sticks, outfit sets
+		gel.node.visible = false
+		for u: Agents.Unit in a.guards + a.heroes + a.folk + a.kin:
+			u.node.visible = false
+		var k := 0
+		for q: Array in [["petani", 0, 2, "melayu_m_good", "hurt_walk"], ["petani", 1, 2, "melayu_m_plain", "idle"], ["cina", 0, 1, "cina_m_fine", "idle"], ["india", 0, 1, "india_m_good", "hurt_sit"],
+				["iban", 0, 2, "", "hurt_sit"], [D.HEROES.values()[int(m.arg("hero", "0"))]["kind"], 0, 1, "", "idle"]]:
+			var fig := Chars.make(q[0], q[1], q[2], q[3])
+			a.add_child(fig)
+			Chars.set_seed(fig, k)
+			(fig.get_meta(&"rig") as Anim.Rig).hurt = Wounded.SLING | Wounded.WRAP
+			Chars.set_item(fig, "back", "sling")
+			Chars.set_item(fig, "head", "head_wrap")
+			for f in range(30, -1, -1):
+				Chars.pose(fig, q[4], 3.0 - f / 30.0)
+			fig.scale *= 3.0
+			var at := mid + Vector2(1, -1).normalized() * (k - 2.5) * 1.45
+			fig.position = Vector3(at.x, a.ground_y(at), at.y)
+			fig.rotation.y = PI * 0.25 + float(m.arg("turn", "0")) * PI
+			k += 1
 		_camera(m, mid, float(m.arg("zoom", "4.6")))
 		await _shoot(m, "")
 		return
@@ -331,13 +354,16 @@ static func _rig(u: Agents.Unit) -> Anim.Rig:
 ## Is the sign of the wound really on the figure: the slot is given it, and once posed the thing is there to be drawn.
 static func _signed(u: Agents.Unit) -> bool:
 	var r := _rig(u)
-	var k := 4 if u.hurt == Wounded.SLING else 3
-	var id := "sling" if u.hurt == Wounded.SLING else "head_wrap"
-	if u.hurt == 0 or r.hurt != u.hurt or r.fixed[k] != id:
+	if u.hurt == 0 or r.hurt != u.hurt:
 		return false
 	Chars.pose_lod(u.node, u.anim, 1.0, 0)
-	var n: MeshInstance3D = r.nodes[k]
-	return r.ids[k] == id and n != null and n.visible and n.mesh != null and n.mesh.get_surface_count() > 0
+	for q: Array in [[Wounded.SLING, 4, "sling"], [Wounded.WRAP, 3, "head_wrap"]]:
+		var k: int = q[1]
+		var id: String = q[2] if u.hurt & int(q[0]) else ""
+		var n: MeshInstance3D = r.nodes[k]
+		if r.fixed[k] != id or (id != "" and not (r.ids[k] == id and n != null and n.visible and n.mesh != null and n.mesh.get_surface_count() > 0)):
+			return false
+	return true
 
 ## Nothing of a wound left on the figure.
 static func _bare(u: Agents.Unit) -> bool:

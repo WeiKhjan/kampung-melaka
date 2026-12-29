@@ -741,7 +741,7 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 		p[J.CHEST] = Vector3.ZERO
 		seat(p, SIDE if r.sit == CROSSED and r.skirt and r.female else r.sit)
 		p[J.CHEST] += bend
-	if r.hurt == AnimsHurt.SLING:
+	if r.hurt & AnimsHurt.SLING:
 		AnimsHurt.wear(p)
 	# age: a slight stoop, the head held up to see
 	if r.stoops:

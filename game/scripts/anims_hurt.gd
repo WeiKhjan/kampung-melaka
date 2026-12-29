@@ -3,7 +3,7 @@ extends RefCounted
 ## What a wounded warrior has on and how he bears himself while he waits for a bed (see Wounded).
 ##
 ## The sign of the wound is a thing in a slot of the figure, not part of its dress, so it sits on any warrior whatever
-## he wears: an arm in a cloth sling ("sling", on the chest; Anim.pose lays the left arm into it in every animation,
+## he wears: the arm in a cloth sling ("sling", on the chest; Anim.pose lays the left arm into it in every animation,
 ## see wear) or a white band wound aslant round the head, with a pad over the ear ("head_wrap"). A plain walking
 ## staff ("tongkat") for the way, a water gourd ("labu") for a drink on the mat, and over the knees of who sits and
 ## waits the same cloth the sick have over them in the Infirmary ("lap_cloth", "lap_cloth_edge").
@@ -30,8 +30,9 @@ const LINEN_D := Color(0.86, 0.83, 0.74)
 const GOURD := Color(0.84, 0.66, 0.34)
 const DRINK := 5.0   # seconds a drink takes
 
-## The signs a wounded warrior may wear (Unit.hurt, Rig.hurt).
-enum { NONE, SLING, WRAP }
+## The signs a wounded warrior may wear (Unit.hurt, Rig.hurt): a sum of these.
+const SLING := 1
+const WRAP := 2
 
 static func install() -> void:
 	Anim.register_item("sling", _sling, "back")
@@ -62,8 +63,10 @@ static func _sling() -> ArrayMesh:
 	var neck_r := Vector3(-0.05, 0.305, 0.02) + o
 	var nape := Vector3(0.0, 0.318, -0.05) + o
 	var neck_l := Vector3(0.062, 0.305, 0.0) + o
-	b.tube(PackedVector3Array([wrist + Vector3(-0.012, 0.02, 0.004), Vector3(-0.03, 0.262, 0.085) + o, neck_r, nape]), 0.019, LINEN, MB.COL, 5, 0.015)
-	b.tube(PackedVector3Array([elbow + Vector3(0.0, 0.026, -0.004), Vector3(0.092, 0.262, 0.03) + o, neck_l, nape]), 0.019, LINEN_D, MB.COL, 5, 0.015)
+	b.tube(PackedVector3Array([wrist + Vector3(-0.012, 0.02, 0.004), Vector3(-0.03, 0.262, 0.085) + o, neck_r, nape]), 0.027, LINEN, MB.COL, 5, 0.017)
+	b.tube(PackedVector3Array([elbow + Vector3(0.0, 0.026, -0.004), Vector3(0.092, 0.262, 0.03) + o, neck_l, nape]), 0.023, LINEN_D, MB.COL, 5, 0.017)
+	# a fold along the cloth, so that it is a cloth and not a white sleeve
+	b.tube(PackedVector3Array([elbow + Vector3(0.016, 0.022, 0.03), elbow.lerp(wrist, 0.5) + Vector3(0.022, 0.024, 0.036), wrist + Vector3(-0.004, 0.028, 0.036)]), 0.0085, LINEN_D.darkened(0.12), MB.COL, 4, 0.006)
 	b.sph(0.02, nape.x + 0.012, nape.y + 0.004, nape.z - 0.004, LINEN, MB.COL, Vector3(1.2, 0.9, 0.9), 6, 4)
 	return b.build()
 
@@ -73,7 +76,7 @@ static func _sling() -> ArrayMesh:
 static func _head_wrap() -> ArrayMesh:
 	var b := MB.new()
 	# two turns of a flat band, close to the head: where a hat is worn they run under it and show below its rim
-	for q: Array in [[0.153, 0.155, 0.046, -0.25, LINEN], [0.157, 0.16, 0.034, -0.14, LINEN_D]]:
+	for q: Array in [[0.153, 0.156, 0.052, -0.25, LINEN], [0.157, 0.16, 0.036, -0.12, LINEN_D]]:
 		var r0: float = q[0]
 		var hh: float = q[2] * 0.5
 		b.lathe(PackedVector2Array([Vector2(r0, -hh), Vector2(r0 + 0.011, -hh * 0.6), Vector2(r0 + 0.011, hh * 0.6), Vector2(r0, hh)]), 0, q[1], -0.004, q[4], MB.COL, 16, Vector3(0, 0, q[3]))

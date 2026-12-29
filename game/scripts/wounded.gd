@@ -1,7 +1,7 @@
 class_name Wounded
 extends RefCounted
-## Wounded warriors who have no bed are SEEN: waiting at the training ground on a mat of their own, an arm in a sling
-## or a band round the head, until a bed in the Infirmary (or on the Healer's couch) is free; then on the slow way
+## Wounded warriors who have no bed are SEEN: waiting at the training ground on a mat of their own, a band round the
+## head and some an arm in a sling, until a bed in the Infirmary (or on the Healer's couch) is free; then on the slow way
 ## there, on a staff; and back fit, the bandage off.
 ##
 ## Nothing of the simulation is touched (as with StoreDoor): a warrior struck down still goes to the door of the arena
@@ -114,6 +114,16 @@ static func why(g: Game) -> String:
 						return ""
 	return "full" if staffed else ("staff" if any else "none")
 
+## Is the small amber mark with a plaster due over this building? Over the arena while somebody waits there: from high up,
+## where a bandage is a dot, it says that there are wounded to be looked after (UI._draw_overlay). It asks for nothing.
+static func mark(g: Game, b: Game.Bld) -> bool:
+	if b.id != "gelanggang" or g.agents == null:
+		return false
+	for u in g.agents.resting:
+		if u.state == "recover" and u.visit == null and u.work == b:
+			return true
+	return false
+
 ## The few amber words on the arena's card and on a waiting warrior's ("" when nobody waits): how many wait, and what would help.
 static func say(g: Game) -> String:
 	var n := waiting(g.agents) if g.agents != null else 0
@@ -187,8 +197,8 @@ static func wear(u: Agents.Unit, sign_: int) -> void:
 		return
 	var r: Anim.Rig = u.node.get_meta(&"rig")
 	r.hurt = sign_
-	Chars.set_item(u.node, "back", "sling" if sign_ == SLING else "")
-	Chars.set_item(u.node, "head", "head_wrap" if sign_ == WRAP else "")
+	Chars.set_item(u.node, "back", "sling" if sign_ & SLING else "")
+	Chars.set_item(u.node, "head", "head_wrap" if sign_ & WRAP else "")
 
 static func _begin(a: Agents, u: Agents.Unit) -> Seen:
 	if u.rest != null:
@@ -199,7 +209,7 @@ static func _begin(a: Agents, u: Agents.Unit) -> Seen:
 	s.seen_at = a.clock
 	if not a.resting.has(u):
 		a.resting.append(u)
-	wear(u, SLING if u.serial % 2 == 0 else WRAP)
+	wear(u, SLING | WRAP if u.serial % 2 == 0 else WRAP)   # (the head is what is seen from above: every one of them has the band)
 	return s
 
 ## Before the simulation looks at anybody: the wounded stand again as they really stand; who is gone or was not looked
@@ -578,10 +588,10 @@ static func _shed(a: Agents, u: Agents.Unit, sign_: int) -> void:
 	if sign_ == 0 or Agents.HEADLESS or not u.node.visible:
 		return
 	var m := MeshInstance3D.new()
-	m.mesh = Anim.item("sling" if sign_ == SLING else "head_wrap")
+	m.mesh = Anim.item("sling" if sign_ & SLING else "head_wrap")
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	a.add_child(m)
-	var from := u.node.position + Vector3(0, 0.25 if sign_ == SLING else 0.3, 0) * u.node.scale.y
+	var from := u.node.position + Vector3(0, 0.25 if sign_ & SLING else 0.3, 0) * u.node.scale.y
 	var side := Vector3(cos(u.node.rotation.y), 0, -sin(u.node.rotation.y)) * 0.22
 	m.position = from
 	m.rotation.y = u.node.rotation.y
