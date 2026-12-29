@@ -46,6 +46,8 @@ class Unit:
 	var want := 0.0            # amount to pick up at `src` while walking there (state "pickup")
 	var tree := Vector2i(-1, -1)
 	var mend_t := 0.0   # wounded warrior without a bed: until the next look for one
+	var hurt := 0       # ...the sign of the wound worn meanwhile (AnimsHurt: a sling, a band round the head; 0 = none)
+	var rest: Wounded.Seen   # ...and where the picture of them waits, walks and gets up (Wounded); null = nothing of it
 	var tip_t := 0.0    # tavern: seconds left of a stop on the way home (a song, a stumble, a moment at the roadside)
 	var tip_act := ""
 	var tip_next := 6.0
@@ -133,6 +135,7 @@ class Unit:
 	var seen := true         # somewhere in the picture
 	var afloat := false       # boats: in a sampan on a lane between two landings (a beast: swimming there)
 	var worn_f := false
+	var wet := false           # in the water at play: whatever they carry is laid by (WaterPlay._hands)
 	var aboard := false       # in the boat the player steers (Boating): they stand at deck_y, whatever is below
 	var deck_y := 0.0
 	var sph := -1.0           # phase of the animation when last seen (for its sounds)
@@ -173,6 +176,8 @@ class Unit:
 var g: Game
 var folk: Array[Unit] = []       # villagers (workers, hunters, idlers)
 var guards: Array[Unit] = []     # pendekar
+var resting: Array[Unit] = []    # the wounded, as they are seen (Wounded)
+var hurt_saved: Array = []       # wounds out of a save, for the next sync (Wounded.restore)
 var clergy: Array[Unit] = []     # the ritual leader at each place of worship (not villagers, not workers)
 var _eve: Array[Game.Bld] = []   # places to spend the evening (refreshed by sync)
 var _shops: Array[Game.Bld] = [] # buildings that are supplied from the stores (refreshed by sync)
@@ -261,6 +266,7 @@ func _exit_tree() -> void:
 
 func clear_all() -> void:
 	_release_pairs()
+	Wounded.clear(self)
 	_crowd.clear()
 	if _foot_shade != null:
 		_foot_shade.hide()
@@ -394,7 +400,7 @@ func _floor_now(u: Unit) -> float:   # stand
 				break
 	if b == null or b.id == "jalan" or b.mesh == null:
 		return u.lift
-	var gr := Solid.of(b)
+	var gr := Solid.seen(b) if u.led else Solid.of(b)
 	if not gr.ready:
 		return u.lift
 	return Solid.level(gr, _local(b, u.pos), u.sl)
@@ -408,10 +414,10 @@ func _local(b: Game.Bld, q: Vector2) -> Vector2:   # stand
 	return b.plan() * 0.5 + (Vector2(-l.x, l.y) if b.flip else l)
 
 ## The way between two points in and about a building, round its posts, pots and walls.
-func indoors(b: Game.Bld, from: Vector2, to: Vector2) -> PackedVector2Array:   # stand
+func indoors(b: Game.Bld, from: Vector2, to: Vector2, as_seen := false) -> PackedVector2Array:   # stand
 	var out := PackedVector2Array()
 	if b.mesh != null and b.id != "jalan":
-		var gr := Solid.of(b)
+		var gr := Solid.seen(b) if as_seen else Solid.of(b)   # (as_seen: for whoever the player walks, see Solid.seen)
 		if gr.ready:
 			for q in Solid.way(gr, _local(b, from), _local(b, to)):
 				out.append(_world(b, q.x, q.y))
@@ -668,6 +674,7 @@ func sync() -> void:
 		if have.work == null:
 			have.work = ist
 	_sync_places()
+	Wounded.restore(self)   # (out of a save: who was wounded is wounded still)
 	kith.sync()
 	saved_folk.clear()
 	kith.saved = []
@@ -921,6 +928,15 @@ func apart(u: Unit, p: Vector2, also := PackedVector2Array()) -> Vector2:   # st
 	return best
 
 func go(u: Unit, dest: Vector2, exact := false) -> void:
+	var out := Pusara.leave(g, u.pos, dest) if not u.animal else PackedVector2Array()
+	if not out.is_empty():   # from among the graves: out by the gate first, and on from there
+		var here := u.pos
+		u.pos = out[out.size() - 1]
+		go(u, dest, exact)
+		u.pos = here
+		out.append_array(u.path)
+		u.path = out
+		return
 	if not u.animal and not exact:
 		dest = clear_spot(dest)
 	var a := _tile(u.pos)
@@ -1191,6 +1207,8 @@ func _tick(dt: float) -> void:
 	clock += dt
 	if not _porters.is_empty():
 		StoreDoor.before(self, dt)   # carry
+	if not resting.is_empty() or not Wounded._cloths.is_empty():
+		Wounded.before(self)
 	Solid.work(1.2)   # stand: the floors and posts of the houses, a little at a time
 	_survey(dt)
 	_rice(dt)
@@ -1241,11 +1259,15 @@ func _tick(dt: float) -> void:
 		if _held(u):
 			continue
 		_hero(u, dt, night)
+		if u.rest != null or u.state == "recover":
+			Wounded.after(self, u, dt)   # the wounded, seen
 		_animate(u, dt)
 	for u in guards:
 		if _held(u):
 			continue
 		_guard(u, dt)
+		if u.rest != null or u.state == "recover":
+			Wounded.after(self, u, dt)   # the wounded, seen: waiting at the arena, on the way to a bed, well again
 		_animate(u, dt)
 	_beasts(dt)
 	_foes(dt)
@@ -1590,8 +1612,8 @@ func _dress(u: Unit) -> void:
 	if b != null:
 		both = Cargo.item(Cargo.pack(b.load.trim_prefix("cargo_"), 0, 1)) if b.load.begins_with("cargo_") else b.load
 		head = b.lh
-	Chars.set_item(n, "r", u.hold if u.state in SEATED else "")
-	Chars.set_item(n, "l", "")
+	Chars.set_item(n, "r", "none" if u.wet else (u.hold if u.state in SEATED else ""))
+	Chars.set_item(n, "l", "none" if u.wet else "")
 	Chars.set_item(n, "both", both)
 	Chars.set_item(n, "head", head)
 	Chars.set_item(n, "shoulder", shoulder)
@@ -2285,7 +2307,7 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 			u.lift = u.perch_y
 		return
 	u.lift = u.perch_y
-	u.anim = q.anim
+	u.anim = q.anim if b.id != "kandang" else ("walk" if PenBeast.walking_back(u, b) else PenBeast.shown(u, b, q.anim))   # with the pen's buffalo, or a chore without it
 	if q.turn or u.face != Vector2.ZERO:
 		_face(u, u.face, dt)
 	u.bt -= dt
@@ -2997,6 +3019,13 @@ func wounded() -> int:
 	for u in heroes:
 		if u.state == "recover":
 			n += 1
+	return n
+
+## ...and how many of them are warriors (the heroes apart).
+func wounded_guards() -> int:
+	var n := 0
+	for u in guards:
+		n += int(u.state == "recover")
 	return n
 
 ## Days of mending: the walk to the bed, the bed, and up again when the time is served.

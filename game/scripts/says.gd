@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## The order, nearest first (tiers() builds it, choose() draws from it):
 ##   hush    a funeral, the graves, a house in mourning, the grieving: the respectful sets (RESPECT) and nothing else
-##   ill     somebody who is ill
+##   ill     somebody who is ill, or a wounded warrior
 ##   scene   the scene the speaker has a part in or stands watching: the day's feast and their part in it (host or
 ##           guest; eating, looking on, the fireworks), a wedding, a new baby, Sports Day, a fire, a flood, the
 ##           small things of the night, the day's story
@@ -24,7 +24,7 @@ extends RefCounted
 ## The nearest tier that has anything weighs most, the next two a little, so that people do not all say one thing;
 ## the general tier is drawn from only when it is the nearest, i.e. when there is nothing else.
 ##
-## The words are data: says_fest.gd, says_life.gd, says_work.gd and talk.gd, each line [中文, English, Melayu].
+## The words are data: says_fest.gd, says_life.gd, says_work.gd, talk.gd and WaterPlay.WORDS, each line [中文, English, Melayu].
 ## Nothing here draws a random number: the choice is a hash of who speaks and of the time slot, so a short run
 ## (Cabaran) plays out the same whether anybody looks at the bubbles or not.
 
@@ -54,7 +54,7 @@ static var _memo := {}            # serial -> [salt, language, words]: the card 
 
 ## The lines of a set ([] = there is no such set).
 static func lines(key: String) -> Array:
-	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, Talk.LINES]:
+	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, WaterPlay.WORDS, Talk.LINES]:
 		if t.has(key):
 			return t[key]
 	return []
@@ -65,7 +65,7 @@ static func has(key: String) -> bool:
 ## Every set there is, with the tier it is spoken in (for the check and the report).
 static func sets() -> Dictionary:
 	var out := {}
-	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, Talk.LINES]:
+	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, WaterPlay.WORDS, Talk.LINES]:
 		for k: String in t:
 			out[k] = tier_of(k)
 	return out
@@ -74,9 +74,9 @@ static func sets() -> Dictionary:
 static func tier_of(k: String) -> String:
 	if RESPECT.has(k):
 		return "hush"
-	if k == "ill":
+	if k == "ill" or k.begins_with("hurt_"):
 		return "ill"
-	if k.begins_with("part_") or k.begins_with("sport_") or k.begins_with("night_") or k.begins_with("th_") or k in ["fire", "flood", "wed_family", "wed_guest", "wed_child", "birth_family", "birth_guest"]:
+	if k.begins_with("part_") or k.begins_with("sport_") or k.begins_with("night_") or k.begins_with("th_") or k.begins_with("water_") or k in ["fire", "flood", "wed_family", "wed_guest", "wed_child", "birth_family", "birth_guest"]:
 		return "scene"
 	if k.begins_with("f_"):
 		return "feast"
@@ -163,7 +163,7 @@ static func hush(g: Game, u: Agents.Unit, act: Festival.Act = null) -> String:
 
 ## Somebody who says nothing at all just now: asleep, at prayer, leading a rite, or in a scene of worship.
 static func silent(g: Game, u: Agents.Unit, act: Festival.Act = null) -> bool:
-	if u.role == "clergy" or u.gone or u.dead or u.anim == "sleep" or PRAYING.has(u.anim) or not is_instance_valid(u.node) or not u.node.visible:
+	if u.role == "clergy" or u.gone or u.dead or u.anim in ["sleep", "hurt_lie", "hurt_doze"] or PRAYING.has(u.anim) or not is_instance_valid(u.node) or not u.node.visible:
 		return true
 	if not g.agents.raid.is_empty() or u.state in ["fight", "advance", "flee"]:   # (no small talk while raiders are ashore)
 		return true
@@ -215,6 +215,8 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 		return []
 	if u.ill > 0.0:
 		return [["ill", ["ill"]]]
+	if u.state == "recover":   # a wounded warrior: waiting at the arena, on the way to a bed, in it (Wounded)
+		return [["ill", ["hurt_bed" if u.lying else ("hurt_way" if u.visit != null else "hurt_wait")]]]
 	var today: Dictionary = f.today if f != null else {}
 	var mine := host(today, u)
 	var watching := act != null and u.director == null
@@ -254,6 +256,8 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 			pass
 		_:
 			_add(sc, [topic, "part_watch" if watching and not topic.begins_with("night_") else ""])
+	if u.director != null and u.director == g.water:   # at play in the water, on the way there or home from it
+		_add(sc, g.water.words(u))
 	if not sc.is_empty():
 		out.append(["scene", sc])
 	# the feast: the day, the day before, the morning after

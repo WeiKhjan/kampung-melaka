@@ -5,7 +5,8 @@ extends Node
 ##   land_map  R wear, G lamplight at night, BA heights of the trees and roofs seen in the water
 ## Roads are drawn by the ground shader from path_map as one continuous ribbon, so the square road tiles that
 ## Models builds (still used by the build menu and the placing ghost) are hidden once the road lies on the ground.
-## Reads game.blds / game.agents only; owned by Terrain. Nothing here needs a call from the game.
+## Reads game.blds / game.agents only (and, while a town is rearranged, which lanes Repave is still lifting); owned by
+## Terrain. Nothing here needs a call from the game.
 
 const N := Terrain.N
 const PX := 4                 # map pixels per tile
@@ -137,6 +138,11 @@ func _paint_buildings(g: Game) -> void:
 				elif r == 1 and wear > 0.6:
 					_wear[k] = maxf(_wear[k], 0.36 if dx == 0 or dy == 0 else 0.16)
 				_lamp[k] += lamp * (LAMP_FALLOFF[r] as float) * (0.7 if dx > 0 and dy > 0 else 1.0)
+	if g.repave != null:   # a town being rearranged: its lanes go, and come back, in a wave rather than all at once
+		for t: Vector2i in g.repave.lifting:
+			lv[t.y * N + t.x] = int(g.repave.lifting[t])
+		for t: Vector2i in g.repave.veiled:
+			lv[t.y * N + t.x] = 0
 	if lv != _levels:
 		_levels = lv
 		_paint_roads()

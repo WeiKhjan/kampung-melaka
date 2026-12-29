@@ -255,9 +255,10 @@ const AT := {
 			["“这是鹿，那是山猪。要看深浅。”", "“This is deer, that is boar. Look how deep it goes.”", "“Ini rusa, itu babi hutan. Tengok dalamnya jejak.”"]]},
 	],
 	"kandang": [
-		{"id": "feed", "icon": "padi", "name": ["喂牲口", "Feed the animals", "Beri ternakan makan"], "anim": "feed", "secs": 8, "joy": 0.2, "say": [
-			["水牛慢慢地嚼，鸡抢得好快。", "The buffalo chews slowly; the hens are far quicker.", "Kerbau mengunyah perlahan, ayam pula berebut."]]},
-		{"id": "pat", "icon": "heart", "name": ["摸摸水牛", "Pat the buffalo", "Usap kerbau"], "anim": "pick", "secs": 6, "sound": "buffalo", "say": [
+		# (in the yard, with the buffalo itself: PenBeast brings it to whoever does these)
+		{"id": "feed", "icon": "padi", "name": ["喂水牛", "Feed the buffalo", "Beri kerbau makan"], "anim": "pen_feed", "at": [1.34, 1.47, 45], "secs": 8, "joy": 0.2, "say": [
+			["它从你手里一口一口地把草扯过去，慢慢地嚼。", "It pulls the grass from your hand a mouthful at a time, and chews it slowly.", "Ia menarik rumput dari tanganmu sesuap demi sesuap, lalu mengunyah perlahan-lahan."]]},
+		{"id": "pat", "icon": "heart", "name": ["摸摸水牛", "Pat the buffalo", "Usap kerbau"], "anim": "pen_pat", "at": [1.34, 1.47, 45], "secs": 6, "sound": "buffalo", "say": [
 			["它甩甩尾巴，好像很喜欢你。", "It swishes its tail. It seems to like you.", "Ia mengibas ekor, macam suka padamu."]]},
 	],
 	"kebun": [

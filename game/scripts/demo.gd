@@ -294,8 +294,13 @@ static func open(m: Node, what: String) -> void:
 		for t: Vector2i in cand.slice(0, 9):
 			g.open_land(t)
 		ui.start_place("tebang")
-		if cand.size() > 30:
-			ui.place_tap(m.rig.cam.unproject_position(Vector3(cand[30].x + 0.5, 0, cand[30].y + 0.5)))
+		var want := int(m.arg("slide", "0"))   # --slide=5: a slide over some trees, with everything a finger does
+		if want > 0:
+			await _rest(m)
+			var way: Dictionary = ui.lay.path(m.rig.ground_at(ui.lay.land().get_center()))
+			if not way.is_empty():
+				_pull(m, way["at"], way["to"])
+			print("CLEAR %d strokes, %d marked" % [ui.lay.strokes.size(), g.marked.size()])
 		return
 	if what.begins_with("planner"):   # "planner", or "planner:grid" with that plan drawn on the land
 		ui.open_planner()
@@ -841,27 +846,14 @@ static func open(m: Node, what: String) -> void:
 				ui.toast(L.t("food_low"), 1)
 				ui.toast(L.t("quest_done"), 2)
 	if what == "paint":
-		# drag a path with the pointer, as a player would: press on the lit tile, drag six tiles along, let go
+		# slide a path over free ground, as a player would
 		ui.start_place("jalan")
+		await _rest(m)
 		var before := g.count("jalan")
-		var t0 := Vector2i(ui.placing["i"], ui.placing["j"])
-		var a: Vector2 = m.rig.screen_of(Vector3(t0.x + 0.5, 0.0, t0.y + 0.5))
-		var b: Vector2 = m.rig.screen_of(Vector3(t0.x + 6.5, 0.0, t0.y + 0.5))
-		var down := InputEventMouseButton.new()
-		down.button_index = MOUSE_BUTTON_LEFT
-		down.pressed = true
-		down.position = a
-		ui._unhandled_input(down)
-		for k in 13:
-			var mv := InputEventMouseMotion.new()
-			mv.position = a.lerp(b, k / 12.0)
-			ui._unhandled_input(mv)
-		var up := InputEventMouseButton.new()
-		up.button_index = MOUSE_BUTTON_LEFT
-		up.pressed = false
-		up.position = b
-		ui._unhandled_input(up)
-		print("PAINT from %s: paths %d -> %d" % [str(t0), before, g.count("jalan")])
+		var way: Dictionary = ui.lay.path(m.rig.ground_at(ui.lay.land().get_center()))
+		if not way.is_empty():
+			_pull(m, way["at"], way["to"])
+		print("PAINT paths %d -> %d" % [before, g.count("jalan")])
 	if what.begins_with("build:"):
 		ui.build_cat = what.substr(6)
 		ui.open_build()
@@ -1043,6 +1035,28 @@ static func open(m: Node, what: String) -> void:
 		m.get_tree().create_timer(0.1).timeout.connect(func() -> void: m.get_window().size = Vector2i(sz.y, sz.x))
 	if m.arg("lazy") == "":
 		ui.thumbs.flush()   # screenshots do not wait for pictures to be drawn in the background (--lazy=1: they do)
+
+## tools: the view is at rest where it was going, and the bar has its place.
+static func _rest(m: Node) -> void:
+	await m.get_tree().process_frame
+	await m.get_tree().process_frame
+	if m.rig._has_goal:
+		m.rig.target = m.rig._goal
+		m.rig._has_goal = false
+	m.rig.refresh()
+
+## tools: a finger slides from here to there.
+static func _pull(m: Node, a: Vector2, b: Vector2) -> void:
+	for k in 14:
+		var ev: InputEvent
+		if k in [0, 13]:
+			ev = InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = k == 0
+		else:
+			ev = InputEventMouseMotion.new()
+		ev.position = a.lerp(b, clampf(k / 12.0, 0.0, 1.0))
+		m.ui._unhandled_input(ev)
 
 ## tools: a finger drags a row of six pieces.
 static func _drag(m: Node, id: String) -> void:

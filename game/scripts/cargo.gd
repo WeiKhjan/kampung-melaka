@@ -6,7 +6,8 @@ extends RefCounted
 ## each, the first time somebody carries that good that way, and shared by everybody after.
 ##
 ##   look   a good of D.RES, or what a trade brings home of it: padi_sheaf (from the field), kayu_split (firewood out of
-##          the stores), venison and fowl (the hunters' kill), ayam (hens and eggs from the pen)
+##          the stores), venison and fowl (the hunters' kill), ayam (hens and eggs in a basket: nobody's load now
+##          that the pen keeps one buffalo; it is still on the chart)
 ##   way    arms | head | pole | shoulder          size   0 small, 1 a usual load, 2 a big one
 ##
 ## Look at them:  --carry=chart (every good, every way)   --carry=home (hunter, fisherman, farmer)   --check=carry
@@ -48,7 +49,7 @@ static func look(r: String, src := "") -> String:
 		"kayu":
 			return "kayu_split" if D.is_store(src) else "kayu"
 		"daging":
-			return "ayam" if src == "kandang" else "daging"
+			return "daging"   # (the pen's too: it keeps one buffalo, and no hens to carry off in baskets)
 	return r if USUAL.has(r) else "padi"
 
 static func good(lk: String) -> String:

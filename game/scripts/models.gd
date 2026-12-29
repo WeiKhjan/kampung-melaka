@@ -17,6 +17,7 @@ const EARTH := Color(0.5, 0.39, 0.27)
 
 static var _cache := {}
 static var LV := 1   # level of the building currently being modelled
+static var TURN := 0   # a burial ground: how it is turned toward the camera (Pusara), 0..3
 ## Fruit that ripens with the work (see Game._update_fruit) is left off a building's own mesh when SPOTS is an
 ## array: each fruit's place is noted there instead, and the game hangs them on as a MultiMesh.
 static var SPOTS: Variant = null
@@ -49,8 +50,9 @@ static func _th(k: int) -> Color:
 
 static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	# Placement supplies a variant for every building. Only these builders use it.
-	if id == "kubur":
-		variant %= 2
+	if D.GRAVES.has(id):   # its own look, and above it the turn: the trees stand where the camera does not look from (Pusara.variant)
+		variant = (variant & 1 if id == "kubur" else 0) | (variant & 12)
+		TURN = Pusara.turn_in(variant)
 	elif variant != 0 and id != "rumah" and id != "door_leaf" and not ModelsDecor.CATALOGUE.has(id):
 		variant = 0
 	var key := "%s:%d:%d" % [id, lvl, variant]
@@ -78,7 +80,8 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"jeti": _jeti(b)
 		"pangkalan": _pangkalan(b)
 		"pemburu": _pemburu(b)
-		"kandang": _kandang(b)
+		"kandang": ModelsPen.build(b, LV)
+		"kandang_ways": _kandang_ways(b)   # (see there)
 		"kebun": _kebun(b, rng)
 		"gelanggang": _gelanggang(b)
 		"menara": _menara(b)
@@ -1340,7 +1343,10 @@ static func _chick(b: MB, x: float, z: float, ry: float) -> void:
 	b.reset()
 
 
-static func _kandang(b: MB) -> void:
+## The pen as it was laid out before it kept one buffalo only (hens, a coop, goats). It is not drawn any more: it is the
+## map of where people walk in the yard (Solid.of), kept as it was so that the workers go the ways they always went and
+## a seeded run plays the same game. What is seen is ModelsPen.
+static func _kandang_ways(b: MB) -> void:
 	b.quad(1.76, 1.76, 1.0, 0.01, 1.0, Color(0.6, 0.49, 0.34))
 	b.cyl(0.42, 0.46, 0.014, 0.95, 0, 1.38, Color(0.68, 0.56, 0.39), MB.COL, 11)
 	# woven bamboo fence with a gate gap at the front
@@ -3966,7 +3972,7 @@ static func _upgrade(b: MB, id: String, lvl: int, rng: RandomNumberGenerator) ->
 		"pemburu":
 			pass   # levels are built in place, see _pemburu
 		"kandang":
-			pass   # levels are built in place, see _kandang
+			pass   # levels are built in place, see ModelsPen
 		"kebun":
 			pass   # levels are built in place, see _kebun
 		"gelanggang":
