@@ -400,8 +400,15 @@ func _group_line(who: Array, was: String) -> String:
 	var does := {}
 	var first := {}
 	var n := 0
+	var c := Vector2.ZERO   # (whoever has gone their own way since is no longer of the group)
+	var here := 0
 	for u: Agents.Unit in who:
-		if not seen(u):
+		if seen(u):
+			c += u.pos
+			here += 1
+	c /= maxf(1.0, here)
+	for u: Agents.Unit in who:
+		if not seen(u) or (here > 2 and u.pos.distance_to(c) > SPREAD * 1.5):
 			continue
 		n += 1
 		var d := Life.doing(u)

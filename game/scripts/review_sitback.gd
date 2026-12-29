@@ -78,8 +78,12 @@ func hidden() -> String:
 		return "%s: people from too far off to be made out (zoom %.1f)" % [s.key, rig.zoom]
 	if not (s.kind in ["person", "group", "journey", "event"]):
 		return ""   # (a place is what stands there)
-	if not s.who.is_empty() and Shots.seen(s.who[0]) and not mo.eye.who.has(s.who[0]) and s.act == null:
-		return "%s: %s, whom the line names, is not among those the camera shows" % [s.key, a.name_of(s.who[0])]
+	if s.act == null and s.kind != "event":   # whoever the line names is among those the camera frames
+		for u: Agents.Unit in s.who:
+			if (s.kind != "group" or show.line.contains(a.name_of(u))) and Shots.seen(u) and not mo.eye.who.has(u):
+				return "%s: %s, whom the line names ('%s'), is not among those the camera shows" % [s.key, a.name_of(u), show.line]
+			if s.kind != "group":
+				break
 	var sight: Sight = m.walk.sight
 	var d := rig.dir()
 	var flat := Vector2(d.x, d.z)
