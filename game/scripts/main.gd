@@ -67,7 +67,7 @@ func _ready() -> void:
 	# the land comes first: the place in the save (or --site=N), so the saved buildings find their ground
 	Game.SAVE_OFF = arg("fresh") != ""
 	if arg("seed") != "":   # checks: the same luck every time
-		seed(int(arg("seed")))
+		Luck.begin(int(arg("seed")))
 	Piala.load_all()
 	if arg("run") != "":   # checks and the auto-player: --run=<challenge> begins that short run
 		SaveFile.slot = "run"

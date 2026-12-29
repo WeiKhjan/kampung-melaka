@@ -57,7 +57,9 @@ static func work(ms := 3.0) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	var until := t0 + int(ms * 1000.0)
-	while not _busy.is_empty() and Time.get_ticks_usec() < until:
+	var rounds := int(ms * 4.0)   # (at a check's own pace the clock stands still: about as much work, but always as much)
+	while not _busy.is_empty() and (rounds > 0 if Luck.steady > 0.0 else Time.get_ticks_usec() < until):
+		rounds -= 1
 		var g := _busy[0]
 		if g.tri >= g.ix.size():
 			if g.surf >= g.mesh.get_surface_count():

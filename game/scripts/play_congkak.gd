@@ -55,11 +55,10 @@ var _key := ""
 var _rects: Array = []       # where each pit is on the board: [centre, half its width, half its height], by its number
 var _tall := false           # an upright screen: the board takes its whole width, with long holes for a thumb
 var _name: Label
-var _rng := RandomNumberGenerator.new()
+var _rng := Luck.dice()
 
 func _begin(u: Agents.Unit) -> void:
 	button = false
-	_rng.randomize()
 	pits.resize(12)
 	for i in 12:
 		pits[i] = 0 if i == MINE or i == THEIRS else SEEDS

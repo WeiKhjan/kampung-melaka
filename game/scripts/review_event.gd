@@ -158,8 +158,8 @@ func _tap_note() -> void:
 		if n != null and n.where.is_valid() and (want == null or n.born >= want.born):
 			want = n
 	nt.waiting = nt.waiting.filter(func(n: Notes.Note) -> bool: return n == want)
-	var till := Time.get_ticks_msec() + 15000
-	while want != null and nt.cur != want and Time.get_ticks_msec() < till:
+	var till := Luck.ms() + 15000
+	while want != null and nt.cur != want and Luck.ms() < till:
 		await m.get_tree().process_frame
 	await m.get_tree().process_frame
 	await m.get_tree().process_frame

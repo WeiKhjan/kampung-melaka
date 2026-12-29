@@ -340,7 +340,7 @@ func open_life(u: Agents.Unit) -> void:
 			return
 		doing.text = L.t(Life.doing(u))
 		var asleep := u.anim == "sleep" or not is_instance_valid(u.node) or not u.node.visible
-		var t := "…" if asleep else "“%s”" % Talk.line(g, u, int(Time.get_ticks_msec() / 9000.0))
+		var t := "…" if asleep else "“%s”" % Talk.line(g, u, int(Luck.ms() / 9000.0))
 		if say.text != t:
 			say.text = t)
 	# their story so far

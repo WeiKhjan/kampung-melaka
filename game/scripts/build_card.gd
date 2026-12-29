@@ -545,7 +545,7 @@ func follow() -> void:
 	if not strip.visible:
 		return
 	var here := Vector3i(ui.placing["i"], ui.placing["j"], ui.placing["turn"])
-	var now := Time.get_ticks_msec()
+	var now := Luck.ms()
 	if _sig.begins_with(id + "|") and (here == _at or D.paints(id)) and now - _t < 900:
 		return
 	_at = here
@@ -569,7 +569,7 @@ func follow() -> void:
 
 ## The kampung changes while the building is in hand.
 func tick() -> void:
-	if not ui.placing.is_empty() and Time.get_ticks_msec() - _t > 1000:
+	if not ui.placing.is_empty() and Luck.ms() - _t > 1000:
 		follow()
 
 ## One fact as a small chip: picture, word, figure.

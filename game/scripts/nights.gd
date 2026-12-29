@@ -408,8 +408,7 @@ func _fireflies(a: Festival.Act, at: Vector2, n: int) -> void:
 	root.position = Vector3(at.x, g.terrain.walk_y(at.x, at.y), at.y)
 	f.add_child(root)
 	a.props.append(root)
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	var rng := Luck.dice()
 	var flies: Array = []
 	for k in (n if not Prefs.low else n / 2):
 		var mi := MeshInstance3D.new()

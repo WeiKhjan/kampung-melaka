@@ -47,7 +47,7 @@ func _life() -> void:
 	if t.route.is_empty():
 		return
 	t.force = 1
-	seed(20261)
+	seed(int(main.arg("seed", "20261")))
 	var astray := ""
 	var most := 0
 	var extended_outfit := false
