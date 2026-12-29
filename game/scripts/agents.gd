@@ -4332,6 +4332,8 @@ func _up_late(u: Unit, on: bool) -> bool:
 		return true
 	if u.visit != null and u.visit.id in LATE and (u.state == "ev_at" or u.state == "ev_walk"):
 		return g.on_shift(u.visit) or u.state == "ev_at"   # at the table until they are told it is closing time
+	if u.visit != null and u.visit.id in Sports.IDS:   # sports: no ball, rope or bow in the dark, and nobody in the water
+		return false
 	return _owl(u) and _late_place(u) != null
 
 const LATE := ["kedai_tuak", "warung", "ikan_bakar", "wayang"]   # where the lamps stay lit after bedtime
