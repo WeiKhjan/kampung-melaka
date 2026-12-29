@@ -547,8 +547,8 @@ func follow() -> void:
 	if strip == null or not is_instance_valid(strip) or ui.placing.is_empty():
 		return
 	var id: String = ui.placing["id"]
-	strip.visible = ui.placing["move"] == null
-	if not strip.visible:
+	strip.visible = ui.placing["move"] == null and not ui.lay.on   # (marking and laying have few words)
+	if ui.placing["move"] != null:
 		return
 	var here := Vector3i(ui.placing["i"], ui.placing["j"], ui.placing["turn"])
 	var now := Luck.ms()

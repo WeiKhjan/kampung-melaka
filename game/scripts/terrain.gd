@@ -3296,6 +3296,7 @@ func set_opened(list: Array) -> void:
 # same in another colour. Only a tile with nothing growing on it of its own still gets a wash on the ground.
 
 const MARK_TINT := Color(1.0, 0.62, 0.16)
+var _marks_bold := false     # while the player is marking the whole crowns are washed, not only lined
 var _picked := {}            # "mark" / "hover" -> {MultiMesh of the wood -> [its MultiMesh here, the nodes that draw it]}
 var _pick_mats := {}         # "mark" / "hover" -> [the material of the wash, those of the line (one to each side)]
 var _crowns := {}            # tile index -> [[middle on the ground, reach, top, foot], ...] of its tall plants
@@ -3415,7 +3416,7 @@ func _redress_picked() -> void:
 ## others. A marked tile with nothing of its own growing on it gets a warm wash on the ground.
 func show_marks(list: Array) -> void:
 	_pick_stale = false
-	var bare := _pick_out("mark", list, Color(MARK_TINT, 0.16), Color(MARK_TINT, 1.0), 1, 4)
+	var bare := _pick_out("mark", list, Color(MARK_TINT, 0.42 if _marks_bold else 0.16), Color(MARK_TINT, 1.0), 1, 4)
 	if _marks == null:
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(1.3, 1.3)
@@ -3451,6 +3452,30 @@ func show_marks(list: Array) -> void:
 		var t: Vector2i = bare[k]
 		_marks.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(t.x + 0.5, _look_h(t.x + 0.5, t.y + 0.5) + 0.07, t.y + 0.5)))
 	_marks.visible_instance_count = bare.size()
+
+## While the clearing tool is in hand its marks are to be seen at a glance: the crowns themselves turn warm.
+func bold_marks(on: bool) -> void:
+	if on != _marks_bold:
+		_marks_bold = on
+		if _pick_args.has("mark"):
+			show_marks(_pick_args["mark"][1])
+
+## The trees the hand of the guide passes over (Laying): lit as if they were being marked (an empty list: none).
+func show_lit(list: Array) -> void:
+	_pick_out("hover", list, Color(MARK_TINT, 0.42), Color(1.0, 0.86, 0.4), 2, 6)
+
+## The top of what grows on a tile, where a sign over it may stand.
+func crown_top(t: Vector2i) -> Vector3:
+	var key := t.y * N + t.x
+	var top := Vector3(t.x + 0.5, _look_h(t.x + 0.5, t.y + 0.5) + 0.3, t.y + 0.5)
+	if _cleared.has(key) or _opened.has(key):
+		return top
+	if not _crowns.has(key):
+		_crowns[key] = _measure_crowns(key)
+	for c: Array in _crowns[key]:
+		if float(c[2]) > top.y:
+			top = Vector3((c[0] as Vector2).x, float(c[2]), (c[0] as Vector2).y)
+	return top
 
 ## The clearing tool's cursor: the trees of this tile picked out in `col` (Vector2i(-1, -1): none). False if the
 ## tile has nothing growing on it to show.
