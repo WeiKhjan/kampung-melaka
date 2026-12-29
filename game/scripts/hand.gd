@@ -8,6 +8,7 @@ const SKIN := Color(0.99, 0.93, 0.80)
 const EDGE := Color(0.20, 0.11, 0.06)
 const TAP := 1.7      # seconds of one showing of each gesture
 const DRAG := 2.8
+const SLIDE := 4.2    # a drag over the trees: the same, unhurried
 const PINCH := 2.6
 const WHEEL := 1.8
 const NEAR := 42.0    # two fingers: how far from the middle they begin and end, and along which line
@@ -15,12 +16,13 @@ const FAR := 92.0
 const APART := Vector2(0.5, -0.866)
 const BIG := 1.4      # the hand is drawn this much larger than its measures below
 
-var kind := ""                    # "tap", "drag", "pinch", "wheel"; "": no hand, only what is ringed
+var kind := ""                    # "tap", "drag", "slide" (a slow drag over what it lights up), "pinch", "wheel"; "": no hand, only what is ringed
 var at := Vector2.ZERO            # where the finger touches
 var to := Vector2.ZERO            # drag: where it goes
 var box := Rect2()                # the button meant: ringed
 var round_spot := false           # ...a place in the kampung: a round ring
 var plot := PackedVector2Array()  # the corners of a piece of ground: outlined on the land
+var tiles: Array = []             # slide: pieces of ground that light up as it passes: [how far along 0..1, the corners]
 var clock := 0.0                  # runs by the clock on the wall
 var seen := 0.0                   # since this gesture came: it fades in
 var _sb := StyleBoxFlat.new()
@@ -39,6 +41,11 @@ func tick(dt: float) -> void:
 func fresh() -> void:
 	clock = 0.0
 	seen = 0.0
+
+## slide: how far along the finger is (-1: not touching).
+func along() -> float:
+	var t := fposmod(clock, SLIDE) / SLIDE * DRAG
+	return _ease(_part(t, 0.6, 1.7)) if t > 0.5 and t < 2.3 else -1.0
 
 static func _ease(x: float) -> float:   # in and out
 	x = clampf(x, 0.0, 1.0)
@@ -147,8 +154,12 @@ func _draw() -> void:
 			var press := _ease(_part(t, 0.45, 0.58)) - _ease(_part(t, 0.66, 0.8))
 			_ripple(at, _part(t, 0.55, 1.2), fade)
 			_hand(at + off * away, fade, press, flip)
-		"drag":
-			var t := fposmod(clock, DRAG)
+		"drag", "slide":
+			var t := fposmod(clock, DRAG) if kind == "drag" else fposmod(clock, SLIDE) / SLIDE * DRAG
+			for e: Array in tiles:   # laid out on the land as the finger comes by
+				if along() >= float(e[0]):
+					var fresh_ := _ease(_part(along(), float(e[0]), float(e[0]) + 0.12)) if along() < 1.0 else 1.0
+					draw_colored_polygon(e[1], Color(UI.GOLD.lightened(0.3), 0.55 * fade * fresh_ * (1.0 - _part(t, 2.0, 2.3))))
 			var a := fade * _part(t, 0.0, 0.25) * (1.0 - _part(t, 2.0, 2.4))
 			var q := _ease(_part(t, 0.6, 1.7))
 			var p := at.lerp(to, q)

@@ -189,14 +189,22 @@ func _ready() -> void:
 		for k in (int(placed.get_slice("@", 1)) - 1 if placed.contains("@") else 0):
 			game._raise(b)
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
+	if arg("repave").begins_with("chart"):   # review: --repave=chart[:up]: the planner's lanes for this town, as letters
+		ReviewRepave.show(self, arg("repave"))
+		get_tree().quit()
+		return
 	if arg("stock") != "":   # review: --stock=<pieces>: that many batches lying at every maker
 		ReviewStock.pose(self, arg("stock"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
+	if arg("pen") != "":   # review: --pen=<level>[,<what the buffalo does>]: the pens so, for a picture
+		ReviewPen.pose(self, arg("pen"))
 	if arg("wood") != "":   # review: --wood=<step>[,<pieces>]: the Carpenters' Shed and the Charcoal Mound staffed and kept at that step of a batch
 		ReviewWood.pose(self, arg("wood"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
 		ReviewGrill.pose(self, arg("grill"))
+	if arg("water") != "":   # review: --water=<place>:<parts>[:<ages>]: a party at play in the water, for a picture (ReviewWater)
+		ReviewWater.pose(self, arg("water"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
 		ReviewCarry.pose(self, arg("carry"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
@@ -477,6 +485,10 @@ func _ready() -> void:
 			await ReviewPaddy.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "pen":
+			await ReviewPen.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "hallflag":
 			await ReviewHall.check(self)
 			get_tree().quit()
@@ -523,6 +535,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "year":
 			await ReviewYear.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "repave":
+			await ReviewRepave.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "guide":
@@ -575,6 +591,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "garb":
 			await ReviewGarb.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "waterplay":
+			await ReviewWater.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "sport":
@@ -631,11 +651,17 @@ func _ready() -> void:
 				Review.weigh(self)
 			get_tree().quit()
 			return
+		if arg("repave") != "":   # review: --repave=sheet|ask|lift|up|lanes|plan|after[:moved]: rearranging the town, for a picture
+			await ReviewRepave.pose(self, arg("repave"))
 		RenderingServer.render_loop_enabled = true
 		for k in 5:
 			await RenderingServer.frame_post_draw
 		if arg("layout") != "":
 			await Review.layout(self, arg("layout"))
+			get_tree().quit()
+			return
+		if arg("wstrip") != "":   # review: frames of the play in the water side by side (ReviewWater.strip)
+			await ReviewWater.strip(self, arg("wstrip"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("hallstrip") != "":   # review: three moments of a hall's flag side by side (ReviewHall.strip)
@@ -1125,7 +1151,8 @@ func _on_tap(sp: Vector2) -> void:
 			b = b2
 	if b != null:
 		sfx.play("tap")
-		ui.open_info(b)
+		if not ui.pui.pick(b):   # (while the town is being rearranged a tap picks the building up)
+			ui.open_info(b)
 	elif ui.sheet.visible:
 		ui.close_sheet()
 

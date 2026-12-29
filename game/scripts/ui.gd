@@ -9,7 +9,7 @@ extends CanvasLayer
 ##   show_card(title, body, extra) a small popup card (descriptions, later the culture cards)
 ##   bubble(text, at)              a one-sentence tip beside a control that goes away by itself
 ##   toast(text, kind)             a short message at the top, at once (0 note, 1 warning, 2 good news); see also Notes
-##   place_extra                   an empty box in the placement bar, between cancel and confirm (for a rotate button)
+##   place_extra                   an empty box in the placement bar (the rotate button stands in it)
 ##
 ## Rows. The game may provide `info_rows(b)`, `status_row(b)` and `town_rows()`; each row is a Dictionary
 ##   {"icon": resource id or glyph name, "text": short text, "tone": "" | "good" | "warn" | "bad", "tip": lang.gd key}
@@ -86,8 +86,14 @@ var place_bar: PanelContainer
 var place_lbl: Label
 var place_hint: Label
 var place_pic: TextureRect
-var place_ok: Button
+var place_ok: Button                   # "Build here" / "Move here", with the price under it
+var place_no: Button                   # "Cancel" ("Done" once something has been put down)
+var place_go: Label                    # the words on place_ok
+var place_price: HBoxContainer
+var lay: Laying                        # what is marked or laid by a finger (trees, roads, fences), and its bar
 var place_extra: HBoxContainer
+var place_line: HBoxContainer          # picture, name, line, turn
+var place_row: HBoxContainer           # the two choices (the same row on a wide screen)
 var place_opts: ScrollContainer        # the row of looks to choose from, above the placement bar's own row
 var turn_btn: Button
 var about: BuildCard                    # what a building is for, before it is built
@@ -136,10 +142,6 @@ var _inset_b := 0.0
 var _side := Vector2.ZERO       # what a camera hole takes at the left and at the right when the phone is held sideways
 var _tick := 0.0
 var _reveal_n := 0
-var _paint := 0                        # painting a road: 0 no, 1 pressed on the lit tile, 2 dragging
-var _paint_from := Vector2.ZERO
-var _paint_last := Vector2i(-99, -99)
-var _paint_warned := false
 var _made_k := ""            # the goods last tapped in the stores, and which of their makers the camera went to
 var _made_n := 0
 var _mark_warned := false   # the advice about woodcutters is given once a session
@@ -783,6 +785,10 @@ func rebuild() -> void:
 	quest_box = PanelContainer.new()
 	hud.add_child(quest_box)
 	tappable(quest_box, func() -> void:
+		if quest_tool():   # it asks for land to be cleared: straight to the tool
+			main.sfx.play("tap")
+			start_place("tebang")
+			return
 		quest_open = not quest_open
 		_dirty = true)
 
@@ -835,7 +841,7 @@ func rebuild() -> void:
 	sheet_more.draw.connect(_draw_more)
 	sheet.add_child(sheet_more)
 
-	# placement bar: picture, name and hint, then cancel / (room for rotate) / confirm
+	# placement bar: picture, name and hint, turn; then the two choices in words. On an upright phone in two rows
 	place_bar = PanelContainer.new()
 	place_bar.add_theme_stylebox_override("panel", sbox(PAPER, R_PANEL, TEAK, 3, 8))
 	place_bar.visible = false
@@ -855,24 +861,44 @@ func rebuild() -> void:
 	var pv := vbox(0)
 	pv.alignment = BoxContainer.ALIGNMENT_CENTER
 	ph.add_child(pv)
-	place_lbl = lbl("", 20, MAROON)
+	place_lbl = lbl("", 20 if _wide else 23, MAROON)
 	pv.add_child(place_lbl)
-	place_hint = lbl("", 16, INK, true)
-	place_hint.custom_minimum_size = Vector2(minf(250.0, vs.x - 260.0), 0)
+	place_hint = lbl("", 18 if _wide else 24, INK, true)
 	pv.add_child(place_hint)
-	var pc := ibtn("close", cancel_place, 1, "", 30)
-	pc.custom_minimum_size = Vector2(60, 56)
-	ph.add_child(pc)
+	pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	place_extra = hbox(GAP)
 	ph.add_child(place_extra)
 	turn_btn = ibtn("rotate", turn_ghost, 1, "", 30)
-	turn_btn.custom_minimum_size = Vector2(60, 56)
+	turn_btn.custom_minimum_size = Vector2(60, 58) if _wide else Vector2(84, 68)
 	place_extra.add_child(turn_btn)
-	place_ok = ibtn("check", confirm_place, 2, "", 30)
-	place_ok.custom_minimum_size = Vector2(76, 56)
-	ph.add_child(place_ok)
+	place_line = ph
+	var pr := ph
+	if not _wide:
+		pr = hbox(GAP)
+		pb.add_child(pr)
+	place_no = btn(L.t("cancel"), cancel_place, 1, 20 if _wide else 25)
+	place_no.custom_minimum_size = Vector2(96, 58) if _wide else Vector2(150, 82)
+	pr.add_child(place_no)
+	place_ok = btn("", confirm_place, 2, 22)
+	place_ok.size_flags_horizontal = Control.SIZE_FILL if _wide else Control.SIZE_EXPAND_FILL
+	pr.add_child(place_ok)
+	var gv := vbox(0)
+	gv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	gv.alignment = BoxContainer.ALIGNMENT_CENTER
+	gv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place_ok.add_child(gv)
+	place_go = lbl("", 21 if _wide else 29, CREAM)
+	place_go.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gv.add_child(place_go)
+	place_price = hbox(6)
+	place_price.alignment = BoxContainer.ALIGNMENT_CENTER
+	place_price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gv.add_child(place_price)
 	about = BuildCard.new(self)
 	about.hang(pb, ph)
+	place_row = pr
+	lay = Laying.new(self)
+	lay.make(pb)
 
 	# popovers (the stores), closed by a tap anywhere else
 	pop_layer = Control.new()
@@ -952,6 +978,7 @@ func rebuild() -> void:
 			main.walk.as_me())
 	_me_key = ""
 	kui = KisahUI.new(self)
+	pui = RepaveUI.new(self)
 	var guide_was := tutor
 	tutor = Tutor.new(self, tutor != null and tutor.on)
 	if guide_was != null:
@@ -1153,6 +1180,7 @@ func _layout() -> void:
 		place_bar.reset_size()
 		place_bar.position = Vector2((s.x - place_bar.size.x) * 0.5, s.y - place_bar.size.y - m - ins.y)
 	_place_pop()
+	pui.layout()
 	watch_box.reset_size()
 	watch_box.position = Vector2(right - watch_box.size.x, m + ins.x)
 	tour_cap.size = Vector2(s.x, 36)
@@ -1274,6 +1302,8 @@ func _draw_fade(on: Control, at: Vector2, size: Vector2, all: float, y: float) -
 func _input(ev: InputEvent) -> void:
 	if tutor != null:
 		tutor.saw(ev)
+	if lay != null:
+		lay.saw(ev)
 	if ev.is_action_pressed("ui_cancel") and is_instance_valid(rig) and is_instance_valid(rig.front_row):
 		close_card()
 		get_viewport().set_input_as_handled()
@@ -1471,6 +1501,7 @@ func _process(dt: float) -> void:
 	overlay.queue_redraw()
 	news.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	tutor.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
+	lay.tick()
 	if not placing.is_empty() and ghost:
 		ghost.position.y = 0.06 + 0.04 * sin(Luck.ms() * 0.005)
 		about.tick()
@@ -1530,8 +1561,13 @@ func _refresh() -> void:
 		u.call()
 	for u in _pop_upd:
 		u.call()
+	pui.layout()
 
 # ---------- quest chip ----------
+
+## Does the task ask for land to be cleared, and is nothing in hand? Then a tap on it takes up the tool.
+func quest_tool() -> bool:
+	return g.run == null and not g.quest_ok and g.quest_id() == "q_buka" and placing.is_empty()
 
 ## Collapsed: picture, the task cut short, progress. A tap opens it: the whole task and what it pays.
 ## When the task is done the chip turns green and holds the claim button.
@@ -1556,7 +1592,7 @@ func _quest_draw() -> void:
 	quest_box.add_child(v)
 	var h := hbox(GAP)
 	v.add_child(h)
-	h.add_child(icon("gift" if ok else ("star" if done else "quest"), 28, true))
+	h.add_child(icon("gift" if ok else ("star" if done else ("tebang1" if quest_tool() else "quest")), 28, true))
 	var text := L.t("all_done") if done else L.t(g.quest_id())
 	if quest_open:
 		quest_box.custom_minimum_size = Vector2(maxw, TOUCH)
@@ -1693,6 +1729,7 @@ func _draw_overlay() -> void:
 	if title != null:
 		return
 	fui.draw()  # fest
+	lay.draw(overlay)
 	var ag := g.agents
 	var now := Luck.ms() * 0.001
 	# work sites that need the player's attention
@@ -2165,7 +2202,10 @@ func _build_card(id: String, cw: float) -> PanelContainer:
 	v.add_child(nm)
 	var cr := flow(4, 0)
 	cr.alignment = FlowContainer.ALIGNMENT_CENTER
-	var costs := cost_row(g.bill(D.cost(id, 0)), true, 15, false, 19)
+	var price := g.price(id)
+	var costs := cost_row(price, true, 15, false, 19)
+	if price.is_empty() and id == "jalan":   # (paving is kept: the next path is laid out of it)
+		costs.add_child(lbl(Repave.T.t("rp_free"), 15, JADE))
 	for c in costs.get_children():
 		costs.remove_child(c)
 		cr.add_child(c)
@@ -3433,6 +3473,7 @@ func open_board_entry(e: Dictionary, place: int) -> void:
 
 var plan_list: Array = []      # what the planner proposed when the sheet was opened
 var plan_sel := ""
+var pui: RepaveUI              # rearranging the town: its part of this sheet, and the chip while the roads are up
 var plan_node: MultiMeshInstance3D
 
 ## Draws a plan on the land (nothing: takes the drawing away).
@@ -3482,6 +3523,10 @@ func open_planner(again := false) -> void:
 		plan_list = Planner.plans(g)
 		if not again:
 			plan_sel = ""
+			pui.shown = {}
+	pui.part(sheet_body)
+	if not (pui.shown.get("tiles", []) as Array).is_empty():
+		return   # (one plan at a time: the three others are there again when the sheet is next opened)
 	sheet_body.add_child(lbl(L.t("plan_intro"), 16, Color(TEAK, 0.85), true))
 	if not plan_list.is_empty() and int(plan_list[0]["cut"]) > 0:
 		sheet_body.add_child(lbl(L.t("plan_cut", [int(plan_list[0]["cut"])]), 15, Color("b4532a"), true))
@@ -3504,11 +3549,13 @@ func open_planner(again := false) -> void:
 			col.add_child(lbl(L.t("plan_short", [int(pl["all"]), tiles.size()]), 15, Color("b4532a"), true))
 		var rw := hbox(GAP)
 		col.add_child(rw)
-		var cr := cost_row(g.bill(pl["cost"]), true, 19)
+		var cost: Dictionary = g.repave.cost_for(tiles.size())   # (paving that is kept is laid first, for nothing)
+		var cr := cost_row(cost, true, 19)
 		cr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rw.add_child(cr)
 		var show := btn(L.t("plan_show"), func() -> void:
 			plan_sel = id
+			pui.shown = {}
 			_plan_preview(tiles)
 			var mid := Vector3.ZERO
 			for t: Vector2i in tiles:
@@ -3527,7 +3574,7 @@ func open_planner(again := false) -> void:
 				plan_sel = ""
 				close_sheet(), 2, 17)
 			go.custom_minimum_size = Vector2(0, TOUCH)
-			go.disabled = not g.afford(g.bill(pl["cost"]))
+			go.disabled = not g.afford(cost)
 			rw.add_child(go)
 
 ## The academy's studies: what each is worth, how far it has got, and which one the scholars are at.
@@ -4901,12 +4948,33 @@ func _begin_place() -> void:
 	var lv := 1 if placing["move"] == null else (placing["move"] as Game.Bld).lvl
 	place_pic.texture = thumbs.get_now("%s%d" % [placing["id"], lv])
 	turn_btn.visible = Game.can_turn(placing["id"]) and not D.tool(placing["id"])
-	place_hint.custom_minimum_size.x = minf(250.0, _vp.x - (330.0 if turn_btn.visible else 262.0))
+	place_no.text = L.t("cancel")
+	lay.begin()
+	place_line.visible = not lay.on
+	place_row.visible = not lay.on
+	place_row.custom_minimum_size.x = 0.0 if _wide else minf(_vp.x - 40.0, 680.0)
+	_place_words()
 	_fill_looks()
 	if D.B[placing["id"]].get("sight", false):
 		_show_sight_ring()
 	_update_ghost()
+	if lay.on and not lay.tool and not rig._has_goal and not lay.path(rig.ground_at(lay.land().get_center())).is_empty():
+		return   # (a road can be laid where the player is looking: the view stays)
 	rig.focus(Vector3(placing["i"] + 1.0, 0, placing["j"] + 2.0))
+
+## What the green button says, and the price under it.
+func _place_words() -> void:
+	var fresh: bool = placing["move"] == null
+	place_go.text = L.t("build_here" if fresh else "move_here")
+	for c in place_price.get_children():
+		place_price.remove_child(c)
+		c.queue_free()
+	place_price.visible = fresh
+	if fresh:
+		place_price.add_child(cost_row(g.price(placing["id"]), true, 18 if _wide else 23, true, 22 if _wide else 28))
+	var w := maxf(text_w(place_go.text, 21 if _wide else 29), place_price.get_combined_minimum_size().x) + 34.0
+	place_ok.custom_minimum_size = Vector2(maxf(w, 130.0), 58 if _wide else 82)
+	place_hint.custom_minimum_size.x = clampf(_vp.x * 0.16, 120.0, 210.0) if _wide else 0.0   # (more if the row has it to spare)
 
 ## The looks of a decoration as a row of small pictures; the chosen one is ringed.
 func _fill_looks() -> void:
@@ -4956,6 +5024,11 @@ func _update_ghost() -> void:
 	var i: int = placing["i"]
 	var j: int = placing["j"]
 	ghost.position = Vector3(i, 0.06, j)
+	if lay.on:   # nothing is held over the land: what is touched is marked or laid at once
+		ghost.visible = false
+		lay.refresh()
+		about.follow()
+		return
 	var why := g.can_place(id, i, j, placing["move"], placing["turn"])
 	if D.joins(id):   # the piece already takes the shape it will have there
 		ghost_mesh.mesh = Models.mesh(id, 1, ModelsDecor.pack(placing["look"], g.join_mask(id, i, j)))
@@ -4967,26 +5040,18 @@ func _update_ghost() -> void:
 		ghost_pivot.rotation.y = atan2(float(dir.x), float(dir.y)) if dir != Vector2i.ZERO else 0.0
 		ghost_pivot.scale.x = -1.0 if Game.mirrored(id, dir) else 1.0
 	place_ok.disabled = why != ""
-	var hint := "paint_hint" if D.paints(id) and placing["move"] == null else "place_hint"
-	if D.tool(id):
-		hint = "unmark_hint" if g.marked.has(Vector2i(i, j)) else "mark_hint"
-		# the tool points at trees: theirs is the line that shows where it is (the square only where nothing grows)
-		var col := Color(1.0, 0.3, 0.25) if why != "" else (Color(1.0, 0.9, 0.6) if g.marked.has(Vector2i(i, j)) else Color(0.75, 1.0, 0.8))
-		ghost_tile.visible = not g.terrain.show_hover(Vector2i(i, j), col)
-	else:   # the trees that must go first are picked out, so that it is seen what is in the way
-		g.terrain.show_in_way(g.in_way(id, i, j, placing["turn"]) if why == "need_clear" else [], Color(1.0, 0.3, 0.25))
+	# the trees that must go first are picked out, so that it is seen what is in the way
+	g.terrain.show_in_way(g.in_way(id, i, j, placing["turn"]) if why == "need_clear" else [], Color(1.0, 0.3, 0.25))
 	place_lbl.text = L.t("b_" + id)
-	place_hint.text = L.t(hint) if why == "" else L.t(why)
+	place_hint.text = L.t("place_hint") if why == "" else L.t(why)
 	place_hint.add_theme_color_override("font_color", INK if why == "" else RED)
 	place_ok.modulate = Color(1, 1, 1, 0.5) if why != "" else Color.WHITE
+	place_go.add_theme_color_override("font_color", CREAM if why == "" else INK)   # (still to be read while it waits)
 	about.follow()
 
 func place_tap(sp: Vector2) -> void:
-	if D.tool(placing["id"]):
-		var t := _tool_tile(sp)
-		placing["i"] = t.x
-		placing["j"] = t.y
-		_update_ghost()
+	if lay.on:
+		lay.tap(sp)
 		return
 	var p := rig.ground_at(sp)
 	var sz := Game.size_of(placing["id"], placing["turn"])
@@ -4999,21 +5064,15 @@ func confirm_place() -> void:
 		return
 	var id: String = placing["id"]
 	var mv: Game.Bld = placing["move"]
+	if lay.on:   # (the tools' way: a tap on that tile)
+		lay.at(Vector2i(placing["i"], placing["j"]))
+		return
 	if mv != null:
 		if g.move(mv, placing["i"], placing["j"], placing["turn"]):
 			main.feel.placed(mv)
 			cancel_place()
 		return
 	if g.can_place(id, placing["i"], placing["j"], null, placing["turn"]) != "":
-		return
-	if D.tool(id):   # nothing is built: the tile is marked for clearing, or its mark taken off again
-		var t := Vector2i(placing["i"], placing["j"])
-		if g.marked.has(t):
-			g.unmark_land(t)
-			main.sfx.play("pop")
-		else:
-			_mark(t)
-		_update_ghost()
 		return
 	var why := g.can_build(id)
 	if why != "":
@@ -5022,8 +5081,10 @@ func confirm_place() -> void:
 		return
 	var b := g.place(id, placing["i"], placing["j"], false, placing["look"], placing["turn"])
 	main.feel.placed(b)   # (when the villagers have finished it: Feel.finished)
-	# paths and decorations can be laid one after another
-	if (D.B[id]["cat"] == "decor" or id == "jalan") and g.can_build(id) == "":
+	# decorations can be put down one after another
+	if D.B[id]["cat"] == "decor" and g.can_build(id) == "":
+		place_no.text = L.t("done")   # (what stands is not taken away again)
+		_place_words()
 		var t := _nearest_ok(id, b.i + b.w(), b.j, null, placing["turn"])
 		placing["i"] = t.x
 		placing["j"] = t.y
@@ -5031,91 +5092,11 @@ func confirm_place() -> void:
 	else:
 		cancel_place()
 
-# ---------- painting roads ----------
-# While a path is being placed, pressing on the lit tile (or right beside it) and dragging lays a line of path
-# tiles; a drag that starts anywhere else still moves the camera.
-
-## The tile the clearing tool is pointed at: the one whose tree is under the finger (a tall tree is tapped on its
-## crown, which hangs over the tiles behind it), else the ground there.
-func _tool_tile(sp: Vector2) -> Vector2i:
-	var ray: Array = rig.ray_at(sp)
-	var t := g.terrain.tree_under(ray[0], ray[1], g.can_mark)
-	if t.x >= 0:
-		return t
-	var p := rig.ground_at(sp)
-	return Vector2i(clampi(int(floor(p.x)), 0, Terrain.N - 1), clampi(int(floor(p.z)), 0, Terrain.N - 1))
-
-func _tile_at(sp: Vector2) -> Vector2i:
-	if not placing.is_empty() and D.tool(placing["id"]):
-		return _tool_tile(sp)
-	var p := rig.ground_at(sp)
-	return Vector2i(clampi(int(floor(p.x)), 0, Terrain.N - 1), clampi(int(floor(p.z)), 0, Terrain.N - 1))
+# ---------- a finger on the land while something is in hand: Laying ----------
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if placing.is_empty() or not D.paints(placing["id"]) or placing["move"] != null:
-		_paint = 0
-		return
-	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
-		if ev.pressed:
-			var t := _tile_at(ev.position)
-			if absi(t.x - int(placing["i"])) <= 1 and absi(t.y - int(placing["j"])) <= 1:
-				_paint = 1
-				_paint_from = ev.position
-				_paint_warned = false
-				get_viewport().set_input_as_handled()
-		elif _paint > 0:
-			var was := _paint
-			_paint = 0
-			get_viewport().set_input_as_handled()
-			if was == 1:
-				place_tap(ev.position)   # a plain tap still just moves the marker
-			elif g.can_place(placing["id"], placing["i"], placing["j"]) != "":
-				var t := _nearest_ok(placing["id"], placing["i"], placing["j"], null)
-				placing["i"] = t.x
-				placing["j"] = t.y
-				_update_ghost()
-	elif ev is InputEventMouseMotion and _paint > 0:
+	if lay != null and lay.input(ev):
 		get_viewport().set_input_as_handled()
-		if _paint == 1 and ev.position.distance_to(_paint_from) > 9.0:
-			_paint = 2
-			_paint_last = Vector2i(placing["i"], placing["j"])
-			_paint_tile(_paint_last)
-		if _paint == 2:
-			var t := _tile_at(ev.position)
-			while t != _paint_last:   # tile by tile, so a fast drag leaves no gaps
-				var d := t - _paint_last
-				if absi(d.x) >= absi(d.y):
-					_paint_last.x += signi(d.x)
-				else:
-					_paint_last.y += signi(d.y)
-				_paint_tile(_paint_last)
-
-## Marks a tile of jungle for clearing, with a word of advice the first time no woodcutter could come for it.
-func _mark(t: Vector2i) -> void:
-	if not g.mark_land(t):
-		return
-	main.sfx.play("pop")
-	if not _mark_warned and g.marked.has(t) and g.marks_reach()[1] > 0:
-		_mark_warned = true
-		toast(L.t("mark_far" if g.count("balak") > 0 else "mark_camp"), 1)
-
-func _paint_tile(t: Vector2i) -> void:
-	placing["i"] = t.x
-	placing["j"] = t.y
-	var id: String = placing["id"]
-	if D.tool(id):
-		_mark(t)
-		_update_ghost()
-		return
-	if g.can_place(id, t.x, t.y) == "":
-		var why := g.can_build(id)
-		if why == "":
-			var b := g.place(id, t.x, t.y, false, placing["look"])
-			main.feel.placed(b)
-		elif not _paint_warned:
-			_paint_warned = true
-			toast(why, 1)
-	_update_ghost()
 
 func cancel_place() -> void:
 	if placing.is_empty():
@@ -5123,6 +5104,7 @@ func cancel_place() -> void:
 	var mv: Game.Bld = placing["move"]
 	if mv != null and mv.node:
 		mv.node.visible = true
+	lay.end()
 	placing = {}
 	_free_ghost()
 	place_bar.visible = false
