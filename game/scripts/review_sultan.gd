@@ -9,6 +9,7 @@ extends RefCounted
 static var bad: PackedStringArray = []
 static var g_court: Court
 const STEP := 0.05
+static var pinned: Array = []   # those brought to a place for a look: they stay there (_run)
 
 static func _ok(yes: bool, what: String) -> void:
 	print("SULTAN %s %s" % ["ok  " if yes else "BAD ", what])
@@ -21,6 +22,13 @@ static func _run(m: Node, secs: float, stick := Vector2.ZERO, each := Callable()
 	var w: Walk = m.walk
 	var n := int(round(secs / STEP))
 	for k in n:
+		for u: Agents.Unit in pinned:   # (children and the old are called to games and errands of their own: not these, not now)
+			if g.agents.kith._of.has(u):
+				g.agents.kith._leave_scene(u)
+				u.state = "idle"
+				u.timer = 900.0
+				u.path = PackedVector2Array()
+				u.pi = 0
 		w._joy_v = stick
 		if feast:
 			g.fest._process(STEP)
@@ -50,8 +58,8 @@ static func _buttons(root: Node, out: Array) -> void:
 		_buttons(c, out)
 
 ## A straight piece of open ground `len` tiles long towards +x, with room beside it for people to stand, as near
-## the Palace as there is one. INF: none.
-static func _strip(m: Node, len_: float, clear := 0.0) -> Vector2:
+## the Palace as there is one. INF: none. `street`: along a paved road only.
+static func _strip(m: Node, len_: float, clear := 0.0, street := false) -> Vector2:
 	var g: Game = m.game
 	var a := g.agents
 	var from := g.door(g.find("istana"))
@@ -66,7 +74,7 @@ static func _strip(m: Node, len_: float, clear := 0.0) -> Vector2:
 				for side: float in [0.0, 0.8, -0.8]:
 					var q := p + Vector2(k * 0.5, side)
 					var t := Vector2i(floori(q.x), floori(q.y))
-					if not g.fest.free_at(q) or (g.occ.has(t) and g.occ[t].id != "jalan") or not a._room_at(q) or m.walk.stand(q, 0.0) < -0.5:
+					if (street and side == 0.0 and not (g.occ.has(t) and g.occ[t].id == "jalan")) or not g.fest.free_at(q) or (g.occ.has(t) and g.occ[t].id != "jalan") or not a._room_at(q) or m.walk.stand(q, 0.0) < -0.5:
 						good = false
 						break
 				if not good:
@@ -93,6 +101,7 @@ static func _bring(g: Game, comm: String, age: int, at: Vector2, taken: Array) -
 	if u == null:
 		return null
 	taken.append(u)
+	pinned = taken
 	g.agents.kith._leave_scene(u)
 	g.agents.take(u)
 	u.comm = comm
@@ -138,6 +147,7 @@ static func _put(g: Game, at: Vector2) -> void:
 
 static func check(m: Node) -> void:
 	bad.clear()
+	pinned = []
 	var g: Game = m.game
 	var a := g.agents
 	var c := g.court
@@ -329,14 +339,16 @@ static func check(m: Node) -> void:
 		guard.state = "watch"   # (as the two who keep the Palace door stand)
 		guard.timer = 900.0
 		a._place(guard)
-	# only these are looked at: whoever else happens to be about has just bowed (else the most that bow at once might be
-	# reached by passers-by, and one of these be left out)
+	# only these are looked at, and none of them has bowed yet today: whoever else happens to be about has just done so
+	# (else passers-by might be the most that bow at once, or one of these have met him a minute ago, and be left out)
 	for l: Array[Agents.Unit] in [a.folk, a.kin, a.guards, a.heroes]:
 		for u: Agents.Unit in l:
-			if not taken.has(u) and u != guard:
-				if c.bows.has(u):
-					c._release(c.bows[u], true)
-				c.met[u] = a.clock + 900.0
+			if c.bows.has(u):
+				c._release(c.bows[u], true)
+			c.met[u] = a.clock + 900.0
+			if taken.has(u) or u == guard:
+				c.met.erase(u)
+				c.stay.erase(u)
 	var seen := {}       # unit -> [times it went down, the rite, how near he was when it began, how deep, how far when first turned, seconds going down]
 	st["pill"] = 0
 	st["talk"] = 0
@@ -454,6 +466,12 @@ static func check(m: Node) -> void:
 	var gold := float(g.res["emas"])
 	var given := 0
 	var again := false
+	st["near"] = 0.0
+	st["hands"] = 0
+	var hand := func() -> void:   # how near he stands to them when the coins change hands
+		if c.deed == "alms" and c.deed_t >= 1.45 and c.deed_t < 1.45 + STEP - 0.001:
+			st["near"] = maxf(st["near"], s.pos.distance_to(c.deed_who.pos))
+			st["hands"] = int(st["hands"]) + 1
 	var joys: Array = []
 	var got := {}
 	for n in crowd.size() + 3:
@@ -472,7 +490,10 @@ static func check(m: Node) -> void:
 			g.res["emas"] = 0.0   # an empty treasury does not stop him
 		if bt != null and to != null and not got.has(to):
 			bt.pressed.emit()
-			_run(m, 4.2)
+			for q in 12:   # (he may have a step or two to go to them first)
+				if c.deed != "" or q < 1:
+					_run(m, 0.5, Vector2.ZERO, hand)
+			_run(m, 1.2)
 			given += 1
 			got[to] = true
 			joys.append(c.joy())
@@ -482,7 +503,7 @@ static func check(m: Node) -> void:
 				g.res["emas"] = gold - 3.0 * Court.ALMS_GOLD
 		u.pos = aside
 		a._place(u)
-	_ok(given == 5 and not again, "alms: five people are given once each, nobody a second time (%d gifts)" % given)
+	_ok(given == 5 and not again and int(st["hands"]) == 5 and float(st["near"]) <= 0.75, "alms: five people are given once each, nobody a second time (%d gifts), and he steps up to them for it (%.2f tiles)" % [given, st["near"]])
 	_ok(is_equal_approx(float(g.res["emas"]), gold - 4.0 * Court.ALMS_GOLD), "each gift is %d gold from the treasury (an empty treasury does not stop him): %d -> %d" % [int(Court.ALMS_GOLD), int(gold), int(g.res["emas"])])
 	_ok(joys == [1.0, 2.0, 3.0, 4.0, 5.0] and c.joy() == Court.ALMS_JOY * Court.ALMS_MAX, "happiness +%d for each, +%d at most: %s" % [int(Court.ALMS_JOY), Court.ALMS_MAX, joys])
 	var sixth := _bring(g, "melayu", 1, s.pos + Vector2(0.7, 0.2), taken)
@@ -628,6 +649,7 @@ static func check(m: Node) -> void:
 ##   wave    walking down a line of people who bow        bows    the five communities, a child and an elder, bowing close up
 ##   seat    sitting in state, people before him          alms    giving alms
 ##   march   in the procession                            bless   blessing a place of work
+##   strip   nine moments of the wave in one picture, as he walks down a street (--every= seconds apart, --shot= the file)
 static func stage(m: Node, spec: String) -> void:
 	var g: Game = m.game
 	var a := g.agents
@@ -672,8 +694,10 @@ static func stage(m: Node, spec: String) -> void:
 					g.fest._part(p, STEP)
 				_run(m, STEP)
 			zoom = zoom if zoom > 0.0 else 5.0
-		"wave", "bows", "alms":
-			var where := _strip(m, 9.0, 4.5)
+		"wave", "bows", "alms", "strip":
+			var where := _strip(m, 7.0, 1.5, true) if what == "strip" else Vector2.INF
+			if where == Vector2.INF:
+				where = _strip(m, 9.0, 4.5)
 			if where == Vector2.INF:
 				where = _strip(m, 9.0)
 			if where == Vector2.INF:
@@ -694,6 +718,13 @@ static func stage(m: Node, spec: String) -> void:
 				if u != null:
 					u.node.rotation.y = a.yaw(Vector2(0, -1) if u.pos.y > where.y else Vector2(0, 1))
 			_put(g, where + (Vector2(3.5, 0) if what == "bows" else (Vector2(2.2, 0) if what == "alms" else Vector2.ZERO)))
+			if what == "strip":   # most of them on the far side of the street, so that the camera sees their faces
+				for n in crowd.size():
+					var u: Agents.Unit = crowd[n]
+					if u != null:
+						u.pos = where + (Vector2(1.6 + n * 0.62, -0.95 - 0.3 * (n % 2)) if n < 8 else Vector2(2.2 + (n - 8) * 2.4, 1.1))
+						u.node.rotation.y = a.yaw(Vector2(1, 0))
+						a._place(u)
 			if what == "bows":   # round him on the far side, so that the camera sees their faces
 				for n in crowd.size():
 					var u: Agents.Unit = crowd[n]
@@ -704,9 +735,10 @@ static func stage(m: Node, spec: String) -> void:
 			w.open(s)
 			w.walk()
 			walked = true
-			if what == "wave":
+			if what == "wave" or what == "strip":
 				_run(m, maxf(secs, 0.0), _stick(Vector2(1, 0)))
-				w.auto = _stick(Vector2(1, 0))
+				if what == "wave":
+					w.auto = _stick(Vector2(1, 0))
 			elif what == "bows":
 				_run(m, maxf(secs, 2.4))
 			else:
@@ -757,3 +789,27 @@ static func stage(m: Node, spec: String) -> void:
 	else:
 		m.rig.zoom = zoom
 	m.rig.refresh()
+
+## --sultan=strip: the wave of bows as nine pictures in one, each some seconds after the one before (stepped by hand).
+static func strip(m: Node, file: String) -> void:
+	var s: Agents.Unit = m.game.court.sultan
+	var every := float(m.arg("every", "1.3"))
+	var cell := Vector2i(560, 400)
+	var out := Image.create(cell.x * 3, cell.y * 3, false, Image.FORMAT_RGB8)
+	m.ui.visible = false
+	for k in 9:
+		RenderingServer.render_loop_enabled = false
+		_run(m, every if k > 0 else 0.5, _stick(Vector2(1, 0)))
+		m.rig.target = Vector3(s.node.position.x, 0, s.node.position.z)
+		m.rig.refresh()
+		await m.get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+		for q in 4:
+			await RenderingServer.frame_post_draw
+		var im: Image = m.get_viewport().get_texture().get_image()
+		im.convert(Image.FORMAT_RGB8)
+		var size := Vector2i(mini(im.get_width(), int(cell.x * 1.5)), mini(im.get_height(), int(cell.y * 1.5)))
+		im = im.get_region(Rect2i((im.get_size() - size) / 2, size))
+		im.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS)
+		out.blit_rect(im, Rect2i(Vector2i.ZERO, cell), Vector2i((k % 3) * cell.x, (k / 3) * cell.y))
+	out.save_png(file)

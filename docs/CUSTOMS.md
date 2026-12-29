@@ -80,7 +80,7 @@ is made to bow by a rule of the game: it is a treat, and it is never part of a C
 | Indian | Palms together at the chest and the head bowed (the everyday *vanakkam*, held). | `ry_vanakkam` |
 | Kadazan-Dusun, Iban | A bow with the right hand on the chest. | `ry_dada` |
 | A child | Stares first, then copies the nearest grown-up who is bowing, in a hurry. | the grown-up's |
-| An elder | The same bow as their people's, slower and not as deep. | |
+| An elder | The same bow as their people's, slower and not as deep. A walking stick is put by where the bow wants both hands; an old Kadazan-Dusun or Iban who has one bows leaning on it. | `ry_stick` |
 | Warriors and guards | The weapon grounded, the head bowed; they do not leave their watch. | `ry_guard` |
 
 - The sembah is kept for this one day and this one person: in the lane, on every other day, nobody makes it.

@@ -634,6 +634,10 @@ func _ready() -> void:
 			await ReviewHall.strip(self, arg("hallstrip"))
 			get_tree().quit()
 			return
+		if arg("sultan") == "strip":   # review: the wave of bows as he walks by, nine moments in one picture
+			await ReviewSultan.strip(self, arg("shot"))
+			get_tree().quit()
+			return
 		if arg("outline") != "":
 			await ReviewOutline.pictures(self, arg("outline"))
 			get_tree().quit()

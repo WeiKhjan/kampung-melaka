@@ -45,6 +45,7 @@ const ALMS_GOLD := 2.0           # gold from the treasury for one gift (given al
 const ALMS_JOY := 1.0            # happiness for the rest of the day for each gift
 const ALMS_MAX := 5              # gifts a day, one to a person: so at most +5
 const ALMS_NEAR := 1.3
+const ALMS_REACH := 0.55         # and he steps up to them this near to give
 const BLESS_NEAR := 0.9          # how near the edge of a building he must stand to bless it
 const BLESS_MAX := 12            # pennants a day
 const SEAT_NEAR := 2.2           # how near the door of the Palace or the hall the seat can be taken
@@ -143,6 +144,7 @@ var deed_t := 0.0
 var deed_who: Agents.Unit
 var deed_b: Game.Bld
 var deed_at := Vector2.ZERO
+var deed_d := 0.0                # how far down whoever is to have the alms still is, if they were just bowing
 var seated := false
 var seat_node: MeshInstance3D
 var guests: Array[Guest] = []
@@ -483,6 +485,8 @@ func _attend(dt: float) -> void:
 		var to := s.pos + head * AHEAD + perp * side * ASIDE
 		if seated:
 			to = s.pos - head * 0.08 + perp * side * 0.78
+		elif deed == "alms" or deed == "bless":   # they stand back, not between him and whom he gives to
+			to = s.pos - head * 0.4 + perp * side * 0.55
 		elif state == "walk" and walk.stand(to, s.lift) < -0.5:   # no room before him: they keep close
 			to = s.pos + head * 0.16 + perp * side * 0.27
 		if _snap:
@@ -755,6 +759,19 @@ func do(what: String) -> void:
 		"alms":
 			deed_who = _n_alms
 			alms[deed_who.pid] = true
+			deed_d = (bows[deed_who] as Bow).d if bows.has(deed_who) else 0.0
+			if bows.has(deed_who):
+				_release(bows[deed_who], true)
+			met[deed_who] = a.clock + AGAIN
+			deed_who.gm = sultan
+			deed_who.rite = _rite_of(deed_who, false)
+			_expect(0.0)
+			deed_at = sultan.pos
+			var gap := deed_who.pos.distance_to(sultan.pos)
+			if gap > ALMS_REACH:
+				var p := deed_who.pos + (sultan.pos - deed_who.pos) / gap * ALMS_REACH
+				if walk.stand(p, sultan.lift) > -0.5:
+					deed_at = p
 			if float(g.res.get("emas", 0.0)) >= ALMS_GOLD:
 				g.res["emas"] = float(g.res["emas"]) - ALMS_GOLD
 				g.changed.emit()
@@ -775,16 +792,24 @@ func do(what: String) -> void:
 
 func _deed(dt: float) -> void:
 	var s := sultan
+	if deed == "alms" and (deed_who == null or deed_who.gone or not is_instance_valid(deed_who.node)):
+		_stop_deed()
+		return
+	if deed == "alms" and s.pos.distance_to(deed_at) > 0.02:   # first up to whoever is to have them
+		_moved = true
+		s.anim = "ry_walk"
+		_walk_to(s, deed_at, dt, PACE)
+		_expect(dt)
+		return
 	var was := deed_t
 	deed_t += dt
 	match deed:
 		"alms":
 			var u := deed_who
-			if u == null or u.gone or not is_instance_valid(u.node):
-				_stop_deed()
-				return
 			a._face(s, u.pos - s.pos, dt)
 			s.anim = "ry_give"
+			if deed_t < 0.25:
+				_expect(dt)
 			if was < 0.25 and deed_t >= 0.25:
 				_cheer(u, "ry_take", 3.7)
 			if was < 1.45 and deed_t >= 1.45:   # the coins change hands
@@ -820,8 +845,16 @@ func _deed(dt: float) -> void:
 		"seat":
 			_sit(dt)
 
+## Whoever is to have the alms stands still for it, straightening up if they were bowing.
+func _expect(dt: float) -> void:
+	deed_d = move_toward(deed_d, 0.0, dt * 2.0)
+	deed_who.gr = 1.0
+	Chars.set_cue(deed_who.node, Vector3(deed_d, 0.0, 1.0))
+
 ## Everything of a deed is put away; he stands where he is.
 func _stop_deed() -> void:
+	if deed == "alms" and deed_who != null and deed_t < 0.25:   # (broken off before the coins were held out)
+		_calm(deed_who, deed_who.rite)
 	if sultan != null and is_instance_valid(sultan.node):
 		Chars.set_item(sultan.node, "r", "")
 		Chars.set_seat(sultan.node, "")
@@ -851,7 +884,10 @@ func _pennant(b: Game.Bld) -> void:
 	if blessed.has(b):
 		return
 	var out := _out(b)
-	var p := g.door(b) + Vector2(-out.y, out.x) * 0.42 + out * 0.05
+	var side := Vector2(-out.y, out.x)
+	if side.x + side.y < 0.0:   # the side of the door that is nearer to the camera, where he and his people do not hide it
+		side = -side
+	var p := g.door(b) + side * 0.5 + out * 0.05
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh("pennant")
 	mi.position = Vector3(p.x, a.ground_y(p), p.y)
