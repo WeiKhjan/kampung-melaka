@@ -79,6 +79,15 @@ static func tukar(b: MB, lvl: int) -> void:
 	if lvl >= 3:   # a carved signboard over the eaves, a chest for the takings, a second coop, porcelain on the shelf
 		b.box(0.84, 0.15, 0.03, 1.0, EAVE + 0.07, 1.5, Color(0.35, 0.16, 0.12), MB.WOOD, Vector3(-0.12, 0, 0))
 		b.box(0.72, 0.085, 0.012, 1.0, EAVE + 0.105, 1.518, Color(0.9, 0.74, 0.3), MB.GOLD, Vector3(-0.12, 0, 0))
+		var red := Color(0.42, 0.12, 0.1)   # the scales carved on it, between two flowers
+		b.box(0.16, 0.009, 0.006, 1.0, EAVE + 0.168, 1.518, red, MB.WOOD)
+		b.box(0.01, 0.062, 0.006, 1.0, EAVE + 0.118, 1.524, red, MB.WOOD)
+		for s: float in [-1.0, 1.0]:
+			b.box(0.005, 0.03, 0.006, 1.0 + s * 0.07, EAVE + 0.14, 1.521, red, MB.WOOD)
+			b.box(0.055, 0.012, 0.006, 1.0 + s * 0.07, EAVE + 0.13, 1.523, red, MB.WOOD)
+			for k in 5:
+				var q := k * TAU / 5.0
+				b.sph(0.014, 1.0 + s * 0.24 + cos(q) * 0.02, EAVE + 0.147 + sin(q) * 0.02, 1.522, red, MB.COL, Vector3(1, 1, 0.35), 6, 4)
 		b.box(0.26, 0.14, 0.17, 0.42, 0.07, 0.8, Color(0.36, 0.22, 0.14), MB.WOOD)
 		b.box(0.27, 0.02, 0.05, 0.42, 0.16, 0.8, Color(0.9, 0.72, 0.3), MB.GOLD)
 		_coop(b, 0.2, 1.88, 1)
@@ -151,6 +160,7 @@ static func _fresh(b: MB, left: int) -> void:
 	for t in TRAYS.size():
 		var c: Array = DAY[t]
 		var s: float = c[3]
+		b.base = old
 		b.base = _lean(b, TRAYS[t])
 		var rows: int = [0, 2, 3, 4][left]     # (sold from the top edge down)
 		for row in rows:

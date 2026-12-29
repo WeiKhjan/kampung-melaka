@@ -102,6 +102,7 @@ static func _dry(g: Game) -> void:
 
 static func _day(g: Game, t: float, feast := "") -> void:
 	g.fest.stop_all()
+	g.selling.clear()   # (nobody stands at a counter while the clock jumps over a night)
 	g.fest.forced = feast
 	g.fest._day = -1
 	if feast == "":
@@ -139,11 +140,17 @@ static func check(m: Node) -> void:
 	if m.arg("market") == "share":
 		await _share(m)
 		return
-	await _working_day(m, st)
-	await _feasts(m, st)
-	await _weather(m, st)
-	await _saved(m)
-	await _made(m)
+	var only: String = m.arg("market")   # (--market=feasts: that part alone, for whoever works on it)
+	if only in ["", "day"]:
+		await _working_day(m, st)
+	if only in ["", "feasts"]:
+		await _feasts(m, st)
+	if only in ["", "weather"]:
+		await _weather(m, st)
+	if only in ["", "saved"]:
+		await _saved(m)
+	if only in ["", "made"]:
+		await _made(m)
 	for s in bad:
 		print("bad: ", s)
 	print("MARKET all well" if bad.is_empty() else "MARKET %d wrong" % bad.size())
@@ -289,6 +296,14 @@ static func _saved(m: Node) -> void:
 	var text := g.save_game()
 	_ok(about > 0 and text != "" and not text.contains("mk_"), "saved with %d on an errand; nothing of it is in the save" % about)
 	var pop := g.pop
+	g.works.clear()   # (as when the game starts)
+	for b in g.blds.duplicate():
+		if b.node != null:
+			b.node.queue_free()
+	g.blds.clear()
+	g.occ.clear()
+	g.agents.clear_all()
+	g.agents.folk.clear()
 	_ok(g.load_game(), "it loads")
 	Game.SAVE_OFF = off_
 	_ok(g.pop == pop and g.selling.visits.is_empty(), "the same people, everybody free")
@@ -297,34 +312,30 @@ static func _saved(m: Node) -> void:
 	await _until(m, 0.3, s)
 	_ok(int(s.most.get("tukar", 0)) > 0 and s.wrong.is_empty(), "and customers come again")
 
-## The same day twice from the same stores, without customers and with them.
+## The same day three times over from the same stores: with customers, without, and with them again (so that a kampung
+## that is still getting into its stride does not count for the one or the other).
 static func _made(m: Node) -> void:
 	var g: Game = m.game
 	var got: Array = []
-	for k in 4:
+	for k in (4 if m.arg("market") == "made" else 3):   # (by itself: the first day only fills the benches)
 		g.selling.clear()
-		g.selling.off = k % 2 == 0
+		g.selling.off = k == (2 if m.arg("market") == "made" else 1)
 		for r: String in g.res:
-			g.res[r] = 3000.0
+			g.res[r] = 1000.0   # (room for whatever is made)
 		_day(g, 0.985)
-		var from := _all(g)
-		await _until(m, 0.5, Seen.new())
-		var to := _all(g)
-		var sum := 0.0
-		for r: String in to:
-			sum += (float(to[r]) - float(from[r])) * float(D.PRICE.get(r, 1.0))
-		got.append(sum)
-		print("MARKET a day %s customers: %.0f into the stores" % ["with" if k % 2 == 1 else "without", sum])
+		var from := _brought(g)
+		await _until(m, 0.5, Seen.new(), 12.0)
+		got.append(_brought(g) - from)
+		print("MARKET a day %s customers: %.0f into the stores" % ["without" if g.selling.off else "with", got[-1]])
 	g.selling.off = false
-	var a := (float(got[0]) + float(got[2])) * 0.5
-	var b := (float(got[1]) + float(got[3])) * 0.5
-	_ok(absf(a - b) <= maxf(absf(a) * 0.06, 12.0), "what the kampung makes is the same: %.0f without, %.0f with (%+.1f%%)" % [a, b, (b - a) / maxf(1.0, absf(a)) * 100.0])
+	var a := float(got[-2])
+	var b := (float(got[-1]) + float(got[-3])) * 0.5
+	_ok(absf(a - b) <= a * 0.06, "what the kampung makes is the same: %.0f without, %.0f with (%+.1f%%)" % [a, b, (b - a) / maxf(1.0, a) * 100.0])
 
-static func _all(g: Game) -> Dictionary:   # goods in the stores and lying at the workshops
-	var out := {}
-	for r: String in g.res:
-		out[r] = float(g.res[r])
+## What has been carried into the stores, in gold's worth (eating, building and ships do not blur it).
+static func _brought(g: Game) -> float:
+	var sum := 0.0
 	for b in g.blds:
-		for r: String in b.stock:
-			out[r] = float(out.get(r, 0.0)) + float(b.stock[r])
-	return out
+		if b.id != "pemburu":
+			sum += b.del_day * float(D.PRICE.get(g.out_res(b), 1.0))
+	return sum

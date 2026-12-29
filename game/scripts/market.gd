@@ -45,6 +45,7 @@ class Visit:
 	var place := -1            # the seat taken, at a place where one sits
 	var at := Vector2.ZERO
 	var face := Vector2.ZERO
+	var stood := Vector3i.ZERO   # where the building stood when they set out, and which way round
 	var stage := "go"          # go look wait deal pay take home (go sit home where one sits)
 	var t := 0.0
 	var n := 0
@@ -66,7 +67,7 @@ var _deal := {}                # Bld -> the Visit whose turn it is
 var _next := {}                # Bld -> seconds until the next may set out
 var _last := {}                # pid -> [day, how often, the clock when they were home again]
 var _keep := {}                # Bld -> who keeps it although their people are at a feast
-var _tried := {}               # Bld -> the day a stand-in was looked for
+var _tried := {}               # Bld -> the clock when a stand-in was last looked for
 var _opened := {}              # Bld -> the day on which its keeper has uncovered the goods
 var _laid := {}                # Bld -> [the mesh instance, how much lies there]
 var _t := 0.0
@@ -144,6 +145,8 @@ func _let_go() -> void:
 	for v in visits.duplicate():
 		if not (v.u.state in ["mk_go", "mk_at", "mk_home"]) or v.u.gone or not is_instance_valid(v.u.node):
 			_end(v)
+		elif v.stage != "home" and v.stood != Vector3i(v.b.i, v.b.j, v.b.turn):
+			_go_home(v)   # (the player has moved the building or turned it round)
 
 func _end(v: Visit) -> void:
 	visits.erase(v)
@@ -318,6 +321,7 @@ func _begin(v: Visit) -> void:
 		u.path.append_array(a.indoors(v.b, u.path[u.path.size() - 1], v.at))
 	visits.append(v)
 	_of[u] = v
+	v.stood = Vector3i(v.b.i, v.b.j, v.b.turn)
 	_hold(v)
 
 func _pace(u: Agents.Unit) -> float:
@@ -655,14 +659,14 @@ func _mind() -> void:
 			open_ = open_ or not f.off_work(u)
 			if u.ill > 0.0 or u.led or f.events.mourns(u):
 				continue
-			if stay == null or u == had:
-				stay = u
+			if stay == null or (stay.director != null and u.director == null) or (u == had and (u.director == null or stay.director != null)):
+				stay = u   # (and while the calendar has the one, another of the crew)
 		if open_:
 			_keep.erase(b)
 			continue
-		if (f.today["comm"] as Array).size() == 1 and _tried.get(b, -1) != g.day:
-			_tried[b] = g.day
-			if _stand_in(b, crew[b][0]):
+		if (f.today["comm"] as Array).size() == 1 and _clock - float(_tried.get(b, -1e9)) > 8.0:
+			_tried[b] = _clock
+			if _stand_in(b, crew[b][0], true):
 				_keep.erase(b)
 				continue
 		if stay != null:
@@ -685,23 +689,40 @@ func _well() -> void:
 	if ill != null:
 		_stand_in(b, ill)
 
-## Somebody of another community, without work, takes the place over: they change over as Agents._dedicate does it.
-func _stand_in(b: Game.Bld, u: Agents.Unit) -> bool:
+## Could this one change places with `u` for good? One of several at a workshop that has nothing to do just now (its
+## store full, or waiting for something), or that makes nothing: so nothing is made the less.
+func _spare(q: Agents.Unit, u: Agents.Unit) -> bool:
+	var b := q.work
+	return b.workers > 1 and not SELLS.has(b.id) and (b.idle_reason != "" or not D.B[b.id].has("out")) and b.pref.is_empty() and D.may_work(u.comm, b.id) \
+		and q.cargo == "" and q.pack == "" and q.state in ["work", "idle", "stroll", "rest", "to_work"] and not D.B[b.id].has("watch") and u.ill <= 0.0
+
+## Somebody of another community, without work or with none to do, takes the place over: they change over as
+## Agents._dedicate does it.
+func _stand_in(b: Game.Bld, u: Agents.Unit, feast := false) -> bool:
 	var a := g.agents
 	var best: Agents.Unit = null
 	for q in a.folk:
-		if q.work != null or q.ill > 0.0 or q.led or q.director != null or g.bonds.is_me(q) or g.fest.off_work(q) or not D.may_work(q.comm, b.id):
+		if (q.work != null and not (feast and _spare(q, u))) or q.ill > 0.0 or q.led or q.director != null or g.bonds.is_me(q) or g.fest.off_work(q) or not D.may_work(q.comm, b.id):
 			continue
 		if not b.pref.is_empty() and not b.pref.has(q.comm):
 			continue
-		if best == null or q.pos.distance_squared_to(u.pos) < best.pos.distance_squared_to(u.pos):
+		if best == null or (q.work == null and best.work != null) or ((q.work == null) == (best.work == null) and q.pos.distance_squared_to(u.pos) < best.pos.distance_squared_to(u.pos)):
 			best = q
 	if best == null or g.bonds.is_me(u):
 		return false
+	var theirs := best.work
 	if _of.has(best):
 		_end(_of[best])
 	var slot := u.slot
-	a._quit(u)
+	var other := best.slot
+	if u.director == null:
+		a._quit(u)
+	if theirs != null:   # (they change places: the workshop has as many hands as before)
+		a._quit(best)
+		a._hire(u, theirs)
+		u.slot = other
+	else:
+		u.work = null
 	a._hire(best, b)
 	best.slot = slot
 	for q: Agents.Unit in [u, best]:
