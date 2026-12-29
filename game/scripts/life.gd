@@ -559,6 +559,8 @@ static func doing(u: Agents.Unit) -> String:
 		return "do_sick"
 	if u.aboard and u.anim != "angle":
 		return "do_boat"
+	if u.director is WaterPlay or (u.led and u.state == "led" and WaterPlay.MINE.has(u.anim)):
+		return "do_splash"
 	if u.walking:
 		return "do_work"
 	if u.led and u.seat != "" and u.anim != "eat":

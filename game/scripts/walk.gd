@@ -831,7 +831,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	var v := _joy_v
 	var way := Vector2(v.x + v.y, v.y - v.x) * 0.70711   # right on the screen is (+x, -z), down is (+x, +z)
 	if act != "":
-		if way.length() > 0.35 and act_t > 0.5 and play == null:   # (a game in hand is not walked away from by a slip of the thumb)
+		if way.length() > 0.35 and act_t > 0.5 and play == null and (act != "water" or g.water.let_go(self)):   # (a game in hand is not walked away from by a slip of the thumb; out of the water one wades)
 			_rise()
 		else:
 			if boat.on:
@@ -995,6 +995,8 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 			_deed_on(u, dt)
 		"fell", "twigs":   # Clear Land by hand: one round, one tree (Felling)
 			g.felling.led(self, u, dt)
+		"water":   # play in the water (WaterPlay)
+			g.water.led(self, u, dt)
 
 ## Up again, on one's own feet.
 func _rise() -> void:
@@ -1032,6 +1034,8 @@ func _rise() -> void:
 		u.pi = 0
 		u.hold = ""
 	u.lift = y
+	if act == "water":
+		g.water.rose(self)
 	if act == "fish":
 		g.finds.stop()
 		_cue = Vector3.ZERO
@@ -1507,6 +1511,8 @@ func _do(what: String) -> void:
 				g.hayat.did(u, "pet")
 		"fell", "twigs":
 			g.felling.begin(self, what)
+		"water":
+			g.water.begin(self)
 	_acts_key = "-"
 
 ## Sitting at a tavern, as somebody who drinks; and is there a cup to be had?  # tavern
@@ -1556,10 +1562,12 @@ func _actions() -> void:
 		var cut := g.felling.offer(self)   # jungle at hand: Clear Land (a child gathers sticks)
 		if cut != "":
 			l.append([cut, "kayu"])
+		if g.water.offer(self) != "":   # at the pool, on the beach: Play in the water
+			l.append(["water", "fun"])
 	elif act == "deed" and play != null:
 		if play.button and not who.walking:
 			l.append(["done", "up"])
-	elif act == "work" or act == "deed" or act == "fell":
+	elif act == "work" or act == "deed" or act == "fell" or act == "water":
 		l.append(["stop", "up"])
 	elif act == "fish":
 		bite = str(g.finds.line.get("phase", "")) == "bite"
