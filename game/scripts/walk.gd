@@ -135,6 +135,7 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 		_held = 3.5
 		_tour_progress = 0.0)
 	a.lead = _drive
+	g.court.walk = self
 	a.seen = func(u: Agents.Unit, d: Vector2) -> Vector2: return Front.face(self, u, d)
 
 # ---------- whom ----------
@@ -163,6 +164,8 @@ func follow() -> void:
 		ui.close_sheet()
 
 func can_walk(u: Agents.Unit) -> bool:
+	if g.court.is_sultan(u):   # the Sultan, on his birthday (Court)
+		return g.court.can_take()
 	return (u.role == "villager" or u.role == "kin") and u.ill <= 0.0 and u.director == null
 
 func walk() -> void:
@@ -177,6 +180,9 @@ func walk() -> void:
 	if ui.sheet.visible:
 		ui.close_sheet()
 	ui.bar.visible = false
+	if g.court.is_sultan(u):   # he does none of a villager's things: no errand, no line in the water, nobody's own
+		g.court.take()
+		return
 	a.take(u)
 	u.led = true
 	_cross = true
@@ -216,6 +222,8 @@ func as_me() -> void:
 func leave() -> void:
 	var u := who
 	meet.shut()
+	if mode == "walk" and g.court.is_sultan(u):
+		g.court.let_go()   # (he walks back to the Palace with his people)
 	if u != null and u.led:
 		_rise()
 		boat.quit(u)
@@ -394,6 +402,9 @@ func _place() -> void:
 ## they have been doing today; then what one can do.
 func _draw_card() -> void:
 	var u := who
+	if g.court.mine(u):   # the Sultan and his people have a card of their own
+		g.court.card(self)
+		return
 	var full := mode == "card"
 	if full and Luck.ms() > _about_at:
 		_about_at = Luck.ms() + 500
@@ -580,6 +591,8 @@ func about(u: Agents.Unit) -> Array:
 		out.append(thread)
 	if has_life(u) and u.pid > 0:
 		out.append(["sun", L.t("hy_age", [g.hayat.years(u)])])
+	if u.state == "recover" and (u.role == "pendekar" or u.role == "hero"):   # wounded: in a bed, or waiting for one and why (Wounded)
+		out.append(Wounded.about(g, u))
 	if g.sports.medal(u) != "":   # a garland won on Sports Day
 		out.append(["star", g.sports.medal(u)])
 	if u.role == "villager":
@@ -832,7 +845,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	var goal := (0.45 + 0.55 * want) * TOP * want if want > 0.12 else 0.0
 	if u.age != 1:
 		goal *= 0.8 if u.age == 2 else 0.9
-	goal *= sqrt(g.speed_at(u.pos))
+	goal *= sqrt(g.speed_at(u.pos)) * Court.pace(u)   # (the Sultan walks in state)
 	if u.tipsy > 0:
 		goal *= Agents.TIPSY_PACE   # tavern
 	u.vel = move_toward(u.vel, goal, dt * (3.4 if goal > u.vel else 5.5))
@@ -1504,6 +1517,9 @@ func u_can_drink() -> bool:
 	return _at_tavern() and who.age > 0 and who.tipsy < D.CUPS_MAX and who.visit.staffed() and g.stock_of(who.visit, "tuak") >= 1.0
 
 func _actions() -> void:
+	if g.court.is_sultan(who):   # alms, a blessing, the seat: no work for him
+		g.court.buttons(self)
+		return
 	var l: Array = []
 	var here: Game.Bld = near_place() if act == "" and not boat.on else null   # asked once: the answer may change between two askings
 	var fd := -1       # the thing on the ground at hand

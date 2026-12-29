@@ -353,6 +353,20 @@ const LINES := {
 		["每天练功，一天也不能少。", "Drill every day. Never miss one.", "Berlatih setiap hari, jangan tinggal."],
 		["海上有船影，我盯着呢。", "A sail out there. I'm watching it.", "Ada layar di laut. Saya perhatikan."],
 	],
+	"hurt_wait": [   # a wounded warrior on a mat at the arena, waiting for a bed
+		["不碍事，歇几天就好。", "It's nothing. A few days' rest.", "Tak apa, rehat beberapa hari saja."],
+		["我坐在这儿看他们练功。", "I'll sit here and watch them drill.", "Saya duduk sini tengok mereka berlatih."],
+		["有空床了叫我一声。", "Call me when a bed is free.", "Panggil saya kalau ada katil kosong."],
+		["这布条包得真结实。", "They tied this bandage well.", "Kemas sungguh balutan ini."],
+	],
+	"hurt_way": [   # ...on the way there
+		["慢慢走，不着急。", "Slowly does it. No hurry.", "Perlahan-lahan. Tak perlu tergesa."],
+		["有床了，去躺一躺。", "A bed at last. Time for a rest.", "Dah ada katil. Boleh berehat."],
+	],
+	"hurt_bed": [   # ...and in it
+		["大夫说，很快就好。", "The healer says I'll soon be well.", "Kata tabib, tak lama lagi sembuh."],
+		["再躺几天，又能练功了。", "A few more days and I can drill again.", "Beberapa hari lagi boleh berlatih semula."],
+	],
 	"to_guard": [
 		["守夜辛苦了。", "Thank you for keeping watch.", "Terima kasih kerana berjaga."],
 		["有你们在，夜里不怕。", "With you here, the night holds no fear.", "Ada kamu, malam pun tak takut."],

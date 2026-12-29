@@ -100,9 +100,12 @@ static func half(b: MB, ln: float, r: float, bark := BARK, wood := PALE) -> void
 	Models._w_skin(b, rows, [bark], MB.WOOD, Vector3(-h, 0, 0), Vector3(h, 0, 0))
 	# the split face: pale, torn a little along the grain
 	Models._w_poly(b, PackedVector3Array([Vector3(-h, 0, -r), Vector3(-h, 0, r), Vector3(h, 0, r * 0.95), Vector3(h, 0, -r * 0.95)]), wood, MB.COL, Vector3.UP)
-	for k in 4:
-		var z := (k - 1.5) * r * 0.42
-		b.box(ln * (0.5 + 0.1 * (k % 2)), 0.003, 0.006, (k % 2 - 0.5) * 0.1, 0.0, z, wood.darkened(0.16), MB.COL)
+	# Tapered streaks in the grain instead of raised strips crossing the blade.
+	for k in 6:
+		var z := (k - 2.5) * r * 0.27
+		var x := h * (0.72 + 0.22 * sin(k * 3.8))
+		Models._w_poly(b, PackedVector3Array([Vector3(-x, 0.001, z), Vector3(0, 0.001, z + 0.006),
+			Vector3(x * 0.88, 0.001, z - 0.005), Vector3(0.01, 0.001, z + 0.001)]), wood.darkened(0.12 + 0.045 * (k % 3)), MB.COL, Vector3.UP)
 	for s: float in [-1.0, 1.0]:
 		var pts := PackedVector3Array()
 		var rr := r * (1.0 if s < 0.0 else 0.95)
@@ -110,11 +113,13 @@ static func half(b: MB, ln: float, r: float, bark := BARK, wood := PALE) -> void
 			var a := PI * k / 7.0
 			pts.append(Vector3(s * h, -sin(a) * rr, cos(a) * rr * s))
 		Models._w_poly(b, pts, wood.darkened(0.1), MB.COL, Vector3(s, 0, 0))
-		var inner := PackedVector3Array()
-		for k in 6:
-			var a := PI * k / 5.0
-			inner.append(Vector3(s * (h + 0.003), -sin(a) * rr * 0.55, cos(a) * rr * 0.55 * s))
-		Models._w_poly(b, inner, wood.lightened(0.1), MB.COL, Vector3(s, 0, 0))
+		# Growth rings follow the curved bark around the freshly opened heartwood.
+		for radius: float in [0.3, 0.58, 0.81]:
+			var arc := PackedVector3Array()
+			for k in 9:
+				var a := PI * k / 8.0
+				arc.append(Vector3(s * (h + 0.001), -sin(a) * rr * radius, cos(a) * rr * radius))
+			b.tube(arc, 0.0017, wood.darkened(0.34), MB.COL, 3, 0.0011, 0.1, false)
 
 ## A hewn timber lying along x, its top in the plane y = 0: squared with the adze, so every face is a little faceted.
 static func beam(b: MB, ln: float, w: float, h: float, wood := PALE) -> void:
@@ -155,16 +160,25 @@ static func beam_stack(b: MB, x: float, z: float, n: int, ln := 0.5, th := 0.062
 	b.base = old
 
 static func _end_grain(b: MB, p: Vector3, dir: Vector3, th: float) -> void:
-	var u := dir.cross(Vector3.UP).normalized() * th * 0.3
-	var v := Vector3.UP * th * 0.28
-	Models._w_poly(b, PackedVector3Array([p + dir * 0.003 - u - v, p + dir * 0.003 + u - v, p + dir * 0.003 + u + v, p + dir * 0.003 - u + v]), PALE.lightened(0.14), MB.COL, dir)
+	var face := p + dir * 0.002
+	Models._w_disc(b, face, dir, th * 0.35, PALE.darkened(0.2))
+	Models._w_disc(b, face + dir * 0.001, dir, th * 0.28, PALE.lightened(0.12))
+	Models._w_disc(b, face + dir * 0.002, dir, th * 0.13, PALE.darkened(0.28))
+
+## A thin, curling shaving with a short lip catching the light.
+static func shaving(b: MB, at: Vector3, turn: Vector3, ln: float, col: Color) -> void:
+	var outline := PackedVector2Array([Vector2(-0.5, 0.06), Vector2(0.2, 0), Vector2(0.46, 0.085), Vector2(0.5, 0.23), Vector2(0.34, 0.15), Vector2(-0.46, 0.12)])
+	for i in outline.size():
+		outline[i] *= ln
+	b.extrude(outline, ln * 0.28, at.x, at.y, at.z, col, MB.COL, turn)
 
 ## Chips from the adze, strewn round (x, z).
 static func chips(b: MB, x: float, z: float, n: int, spread: float, seed_: int) -> void:
 	for k in n:
 		var a := Models._w_h(k, seed_) * TAU
 		var r := spread * (0.25 + 0.75 * Models._w_h(k, seed_ + 1))
-		b.box(0.036 + 0.02 * Models._w_h(k, seed_ + 2), 0.006, 0.016, x + cos(a) * r, 0.006, z + sin(a) * r * 0.8, PALE.lightened(0.12 * Models._w_h(k, seed_ + 3)), MB.COL, Vector3(0.1, a * 3.0, 0.12))
+		var at := Vector3(x + cos(a) * r, 0.004, z + sin(a) * r * 0.8)
+		shaving(b, at, Vector3(0.1, a * 3.0, 0.12), 0.036 + 0.02 * Models._w_h(k, seed_ + 2), PALE.lightened(0.12 * Models._w_h(k, seed_ + 3)))
 
 ## The adze (beliung): a knee-shaped haft with the blade lashed across its foot. Stands with its blade on the ground at
 ## the origin, the haft leaning toward `lean`.

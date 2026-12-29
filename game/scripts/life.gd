@@ -374,6 +374,7 @@ const SOUND := {
 	"rebana_sit": [[0.1, "hand_drum", 0.5], [0.6, "hand_drum", 0.5]],
 	"sape": [[0.05, "sape_phrase", 0.8]],
 	"gong_beat": [[0.3, "gong_small", 0.5]],
+	"gong_mourn": [[0.3, "gong_small", 0.5]],
 	"skip_rope": [[0.9, "footsteps", 0.6]],
 }
 
@@ -547,6 +548,8 @@ const DOING := {
 	"attack": "do_fight", "child_skip": "do_play", "walk": "do_walk", "stroll": "do_walk", "tipsy_walk": "do_sway", "merry": "do_merry",   # tavern
 	 "wave": "do_greet", "idle": "do_look", "build_post": "do_build",   # site
 	"pen_feed": "do_feed", "pen_rest": "do_rest", "pen_pat": "do_buffalo", "pen_wash": "do_buffalo", "pen_lead": "do_buffalo",   # the pen's buffalo
+	"hurt_sit": "do_hurt_wait", "hurt_drink": "do_hurt_wait", "hurt_hail": "do_hurt_wait", "hurt_doze": "do_hurt_wait", "hurt_lie": "do_hurt_wait",
+	"hurt_walk": "do_hurt_walk", "hurt_well": "do_stretch",   # wounded warriors (Wounded)
 }
 
 static func doing(u: Agents.Unit) -> String:
