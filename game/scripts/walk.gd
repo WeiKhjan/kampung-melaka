@@ -961,7 +961,8 @@ func local(b: Game.Bld, q: Vector2) -> Vector2:
 	var o := q - Vector2(b.i, b.j) - half
 	var cs := cos(b.rot)
 	var sn := sin(b.rot)
-	return b.plan() * 0.5 + Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)   # tools: a turned building keeps its own plan
+	var l := Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)   # tools: a turned building keeps its own plan
+	return b.plan() * 0.5 + (Vector2(-l.x, l.y) if b.flip else l)
 
 # ---------- things to do ----------
 
