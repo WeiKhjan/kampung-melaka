@@ -15,6 +15,7 @@ static var quick_night := true  # the hours in which the whole kampung sleeps go
 static var hazards := true      # the long rain with its flood and lightning comes now and then (Hazard)
 static var auto_cam := true     # the camera goes by itself to feasts, family days and trouble (Moments)
 static var buzz := true         # phones: a short buzz when something is built or gathered (Feel)
+static var doing := true        # small pictures over people's heads tell what they are doing (Doing)
 static var told_glim := false   # the note about the lights on the water has been shown
 static var told_night := false  # the note about the quick night has been shown
 static var told_malam := false  # the note about what goes on after dinner has been shown
@@ -46,6 +47,7 @@ static func load_all() -> void:
 	auto_cam = bool(d.get("cam", true))
 	hazards = bool(d.get("hz", true))
 	buzz = bool(d.get("bz", true))
+	doing = bool(d.get("dg", true))
 	told_night = bool(d.get("tn", false))
 	told_glim = bool(d.get("tg", false))
 	told_malam = bool(d.get("tm", false))
@@ -56,5 +58,5 @@ static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor,
-			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "tn": told_night, "tg": told_glim, "tm": told_malam, "wz": walk_zoom, "full": full}))
+			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "dg": doing, "tn": told_night, "tg": told_glim, "tm": told_malam, "wz": walk_zoom, "full": full}))
 		f.close()

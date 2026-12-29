@@ -76,6 +76,7 @@ class Act extends RefCounted:
 	var parts: Array[Part] = []
 	var props: Array[Node3D] = []
 	var key := ""              # what the camera and the closed scenes know it by
+	var topic := ""            # what the people in it talk about, where the day's feast does not say it (Says)
 	var over := false
 	var tick_cb := Callable()  # called every step with (act, dt)
 	var mid := Vector3.ZERO
@@ -584,6 +585,12 @@ func _new_day() -> void:
 func hint() -> String:
 	return _hint
 
+## The same act, with what its people talk about (Says).
+static func about(a: Act, topic: String) -> Act:
+	if a != null:
+		a.topic = topic
+	return a
+
 func run(a: Act, key := "") -> void:
 	if a == null:
 		return
@@ -1048,6 +1055,7 @@ func _extra(kind: String, what: String, comms: Array, near: Vector2, fem: int) -
 				u.pos = g.door(b)
 	u.pos += Vector2(randf_range(-0.2, 0.2), randf_range(-0.1, 0.2))
 	u.node = Chars.make(kind, u.variant, age)
+	Chars.set_person(u.node, 200000 + _serial)   # (who of the old kin comes with a walking stick)
 	add_child(u.node)
 	g.agents._place(u)
 	var p := Part.new()

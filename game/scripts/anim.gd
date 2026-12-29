@@ -156,6 +156,8 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsFight.install(),
 	func() -> void: AnimsVariety.install(),
 	func() -> void: AnimsCustoms.install(),
+	func() -> void: AnimsWood.install(),   # the wood chain
+	func() -> void: AnimsGrill.install(),
 ]
 
 static var ANIMS := {}      # name -> spec
@@ -225,6 +227,15 @@ class Rig extends RefCounted:
 	var bowl := false      # holds a rice bowl and chopsticks at mealtimes
 	var armed := false     # own item stays sheathed except for fighting
 	var seed := 0          # 0 = no personal variation (review sheets)
+	var pid := 0           # the person's own number, where somebody has told it (Chars.set_person): who of the old walks with a stick
+	var stick := ""        # the walking stick an elder goes about with ("" = none): an item for the hand like any other
+	var tip := Vector3.ZERO   # ...and where its tip is this frame (ROOT space: on the ground while it is planted), in whose hand
+	var tip_on := -1          # (L or R; -1 = the stick is not led by its tip just now)
+	var tip_from := Vector3.ZERO
+	var tip_was := false
+	var dress_v := 0       # what the figure has on, as Chars.make and Chars.redress were told it (look, set, whose face)
+	var dress_g := ""
+	var dress_w := ""
 	var tempo := 1.0
 	var blink := 3.4       # seconds between blinks
 	var root: Node3D
@@ -484,6 +495,8 @@ static func _switch(r: Rig, anim: String, t: float) -> void:
 		for b in B.COUNT:
 			r.from[b] = r.skel.get_bone_pose_rotation(b)
 		r.from_hip = r.skel.get_bone_pose_position(B.HIPS)
+	r.tip_from = r.tip
+	r.tip_was = r.tip_on >= 0
 	r.prev = r.anim
 	r.anim = anim
 	r.was_full = true
@@ -730,6 +743,11 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 	if r.stoops:
 		p[J.CHEST].x += 0.2
 		p[J.HEAD].x -= 0.13
+	# an elder's walking stick: planted, leant on, laid across the knees (AnimsCore.stick); last, so that it holds whatever
+	# the animation did with that hand
+	r.tip_on = -1
+	if r.stick != "" and (r.ids[0] == r.stick or r.ids[1] == r.stick):
+		AnimsCore.stick(p, r, t)
 	_solve(r, p, t, dt, lod)
 
 ## Key poses: eased from one to the next.
@@ -903,6 +921,13 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 			var sp := int(p[J.IK_L + side * 5].y)
 			var f := qg if sp == CHEST else (Quaternion.IDENTITY if sp == ROOT else (qg * qn if sp == HEAD else qh))
 			xf = Transform3D(Basis(f * Quaternion.from_euler(p[J.ITEM_L + side])), r.grip[side])
+			if r.tip_on == side and r.ids[q] == r.stick:
+				# a walking stick is led by its tip: it stands where it was planted, however the hand comes down on it
+				var g := r.tip.lerp(r.tip_from, bw) if bw > 0.0 and r.tip_was else r.tip
+				var up := r.grip[side] - g
+				if up.length_squared() > 0.0001:
+					up = up.normalized()
+					xf = Transform3D(Basis(Quaternion(Vector3.UP, up)), g + up * AnimsCore.STICK)
 		elif q == 7:
 			xf = Transform3D(Basis.from_euler(p[J.PROP_R]).scaled_local(p[J.PROP_S]), p[J.PROP_P])
 		elif q == 8:

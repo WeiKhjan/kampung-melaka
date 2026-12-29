@@ -139,13 +139,13 @@ func new_day() -> void:
 		return
 	match now["kind"]:
 		"wedding":
-			f._plan.append([0.29, 0.44, func() -> Festival.Act: return bridal_walk(), "main", null, false])
-			f._plan.append([0.44, 0.63, func() -> Festival.Act: return wedding(), "main", null, false])
+			f._plan.append([0.29, 0.44, func() -> Festival.Act: return Festival.about(bridal_walk(), "wedding"), "main", null, false])
+			f._plan.append([0.44, 0.63, func() -> Festival.Act: return Festival.about(wedding(), "wedding"), "main", null, false])
 		"birth":
-			f._plan.append([0.2, 0.44, func() -> Festival.Act: return cradle(), "main", null, false])
+			f._plan.append([0.2, 0.44, func() -> Festival.Act: return Festival.about(cradle(), "birth"), "main", null, false])
 		"funeral":
-			f._plan.append([0.0, 0.14, func() -> Festival.Act: return last_walk(), "main", null, false])
-			f._plan.append([0.14, 0.24, func() -> Festival.Act: return rite(), "main", null, false])
+			f._plan.append([0.0, 0.14, func() -> Festival.Act: return Festival.about(last_walk(), "funeral"), "main", null, false])
+			f._plan.append([0.14, 0.24, func() -> Festival.Act: return Festival.about(rite(), "funeral"), "main", null, false])
 
 func _choose() -> void:
 	var kind := ""
@@ -913,5 +913,5 @@ func _anniversary() -> void:
 		var n := g.day - int(e[4])
 		if n == 6 or (n > 6 and n % 12 == 0):
 			var c: String = e[0]
-			f._plan.append([0.5, 0.6, func() -> Festival.Act: return visitors(c), "main", null, false])
+			f._plan.append([0.5, 0.6, func() -> Festival.Act: return Festival.about(visitors(c), "grave"), "main", null, false])
 			return

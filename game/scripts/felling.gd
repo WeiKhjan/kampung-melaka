@@ -12,25 +12,29 @@ extends Node3D
 ## What the game counts is untouched: Game.chop, Game.tree_hp, D.TREE_CHOPS, Terrain.fell. This script only gives the
 ## pose its clock (the rig's cue, see AnimsWork._chop), times the sounds, and shows the one tree that is coming down as a
 ## thing of its own for those seconds (the forest stays drawn many at once).
-##   Woodcutters: a tile holds D.TREE_CHOPS loads; each load is one stay at the trunk. The notch grows from load to
-##   load, and on the last one the tree begins to tip a little before the load is counted, so that it lies when the
-##   woodcutter bends for the log. Until Game.chop is called the tile is still jungle (nothing here is saved: a game
-##   saved in the middle loads with the tree standing or felled, never between).
+##   Woodcutters: one round brings down the tree, as by hand, and the loads of the tile are taken from where it lies
+##   (LyingLogs). In the short runs of Cabaran each of the D.TREE_CHOPS loads is one stay at the standing trunk: the notch
+##   grows from load to load, and on the last one the tree begins to tip a little before the load is counted.
+##   Until Game.chop is called the tile is still jungle (nothing here is saved: a game saved in the middle loads with
+##   the tree standing or felled, never between).
 ##   By hand: a tile has one trunk for the axe (Terrain.has_trunk), so one round brings down that tree and clears the
 ##   tile, exactly as the last load of a woodcutter does (Game.chop), and brings in at once what the loads still in the
 ##   tile are worth at a first Lumber Camp. No camp is needed, nothing is paid, and walking off before the tree tips
 ##   leaves it standing. A child has no axe: it gathers a few sticks at the jungle's edge instead. Not in Cabaran runs.
 ## Far from the camera, with Saver on, or when MAX_FALLS trees are coming down already, a tree simply goes as it used to.
 
-const BLOW := 1.15          # seconds a blow takes: wind-up, swing, the bite, the axe worked free
+const BLOW := 0.68          # seconds a blow takes: wind-up, swing, the bite, the axe worked free
 const BITE := 0.54          # the share of a blow at which the axe lands (as in AnimsWork._chop)
-const FALL := 2.4           # seconds from the first tip until the bounce is over
+const FALL := 1.4           # seconds from the first tip until the bounce is over (a tall tree takes up to TALL times as long)
+const TALL := 1.35
+const BIG := 5.0            # a tree higher than this takes one blow more
 const THUD := 0.86          # the share of it at which the crown meets the ground
-const LIE := 1.5            # seconds the trunk lies there
-const SINK := 0.7           # seconds in which it is gone
-const LEAD := 1.6            # woodcutters: how long before their load is counted the tree starts to tip (it lands as they bend for the log)
-const HAND := 13.2          # seconds of a whole round by hand
-const HAND_FALL := 9.4      # ...and when in it the tree tips
+const BOOM := 1.2           # seconds into the sound "tree_fall" at which its thud comes: the same moment
+const LIE := 0.5            # seconds the trunk lies there
+const SINK := 0.4           # seconds in which it is gone
+const LEAD := 1.6            # woodcutters in a short run: how long before their load is counted the tree starts to tip (it lands as they bend for the log)
+const ROUND := 4.7          # seconds from setting the feet until the tree tips
+const REST := 0.5           # by hand: after the fall, until the villager is free again
 const NEAR := 0.95          # by hand: how near the trunk must be
 const TWIG_SECS := 2.6      # a child gathering sticks
 const TWIGS := 2.0          # ...and how much wood that is
@@ -69,6 +73,7 @@ class Fall extends RefCounted:   # a tree coming down
 	var pivot := Vector3.ZERO
 	var dir := Vector2.ZERO  # ZERO: no room to fall: it sinks where it stands
 	var high := 1.0          # how tall it is
+	var slow := 1.0          # ...and how much longer than FALL it takes to come down
 	var t := 0.0
 	var real := false        # the game has felled the tile
 	var job: Job
@@ -108,15 +113,55 @@ func pose(u: Agents.Unit, tile: Vector2i, left: float) -> String:
 		var hp := mini(int(g.tree_hp.get(tile, full)), full)
 		job = _job(u, tile, left, hp <= 1, hp >= full and not _notch.has(tile))
 		job.fall_at = left - LEAD if job.last and left - LEAD > 2.2 else -1.0
+		if g.run == null:
+			job.last = true
+			job.first = not _notch.has(tile)
+			job.fall_at = left - _landing(tile)
 		_plan(job)
 	job.left = left
 	job.at = job.span - left
+	if g.run == null and _fancy(u.pos, false):
+		_clear_brush(job)
 	if not job.asked and left <= LEAD + 1.5:
 		job.asked = true
 		if job.fall_at < 0.0 and left > LEAD + 0.2 and _is_last(job):
 			_call_it(job)
 	_advance(job)
 	return "fell"
+
+## How long a woodcutter who works at that speed is at a trunk: until the tree lies on the ground.
+func round_secs(tile: Vector2i, speed: float) -> float:
+	return _tips(tile) / maxf(0.1, speed) + _landing(tile)
+
+func _tips(tile: Vector2i) -> float:
+	return ROUND + (BLOW if _height(tile) > BIG else 0.0)
+
+func _landing(tile: Vector2i) -> float:
+	return FALL * THUD * _slow(_height(tile)) + 0.12
+
+static func _slow(high: float) -> float:
+	return lerpf(1.0, TALL, clampf((high - 3.5) / 5.0, 0.0, 1.0))
+
+## How tall the tree of a tile is.
+func _height(tile: Vector2i) -> float:
+	var e := _tree(tile)
+	return 0.0 if e.is_empty() else (e[0] as MultiMesh).mesh.get_aabb().end.y * (e[2] as Transform3D).basis.get_scale().y
+
+## Which way the tree of a tile fell (or would, felled from there).
+func fell_dir(tile: Vector2i, from: Vector2) -> Vector2:
+	var f := _fall_of(tile)
+	if f != null and f.dir != Vector2.ZERO:
+		return f.dir
+	var c: Vector2 = g.terrain.trunk(tile.x, tile.y)[0]
+	return (c - from).normalized() if c.distance_to(from) > 0.01 else Vector2(0, 1)
+
+func is_falling(tile: Vector2i) -> bool:
+	return _fall_of(tile) != null
+
+## Is the tree of that tile still to be seen, standing on its stump or lying whole?
+func lies_whole(tile: Vector2i) -> bool:
+	var f := _fall_of(tile)
+	return f != null and f.t < FALL + LIE
 
 ## Will this load be the tile's last? (Workmates at the same trunk whose loads are counted before ours take theirs first.)
 func _is_last(job: Job) -> bool:
@@ -167,33 +212,34 @@ func _job(u: Agents.Unit, tile: Vector2i, span: float, last: bool, first: bool) 
 
 ## Lays the round out over its seconds: what is short is left out, the blows fill what remains.
 func _plan(job: Job) -> void:
-	var t := 0.6 if job.span > 5.0 else 0.3
+	var t := 0.3
 	job.plan = [[1, 0.0, t, 1.0]]
-	if job.first and job.span > 7.5:
-		job.plan.append([2, t, t + 1.1, 1.0])
-		t += 1.1
+	if job.first and job.fall_at > 3.9:
+		job.plan.append([2, t, t + 0.4, 1.0])
+		t += 0.4
+	var over := FALL * _slow(_height(job.tile))
 	var to := job.span          # the blows end here
 	var tail: Array = []
 	if job.fall_at > 0.0:
-		var back := job.fall_at - 0.9
-		var creak := back - 0.55
+		var back := job.fall_at - 0.42
+		var creak := back - 0.28
 		var blow := creak - BLOW
 		to = blow
-		if blow - t > 3.0 * BLOW + 1.5:
-			to = blow - 1.5
+		if blow - t > 2.5 * BLOW + 0.55:
+			to = blow - 0.55
 			tail.append([4, to, blow, 1.0])
 		tail.append([3, blow, creak, 1.2])
 		tail.append([6, creak, back, 1.0])
 		tail.append([7, back, job.fall_at, 1.0])
-		tail.append([8, job.fall_at, job.fall_at + FALL, 1.0])
+		tail.append([8, job.fall_at, job.fall_at + over, 1.0])
 		if job.by_hand:
-			tail.append([9, job.fall_at + FALL, job.span, 1.0])
+			tail.append([9, job.fall_at + over, job.span, 1.0])
 		job.events.append([blow + BITE * BLOW, "bite", 1.2])
-		job.events.append([creak + 0.05, "creak", 1.0])
-		job.events.append([back + 0.4, "call", 1.0])
+		job.events.append([creak + 0.02, "creak", 1.0])
+		job.events.append([back + 0.15, "call", 1.0])
 		job.events.append([job.fall_at, "fall", 1.0])
-	elif to - t > 2.0 * BLOW + 1.5:
-		to -= 1.5
+	elif to - t > 2.0 * BLOW + 1.0:
+		to -= 1.0
 		tail.append([4, to, job.span, 1.0])
 	var n := maxi(1, roundi((to - t) / BLOW)) if to - t > 0.6 else 0
 	for k in n:
@@ -216,6 +262,7 @@ func _advance(job: Job) -> void:
 				_shake[job.tile] = [0.0, _facing(job.u), 0.5]
 			"call": g.sound.emit("work_call", _at(job.u, 0.5))
 			"fall": _topple(job)
+			"roar": g.sound.emit("tree_fall", Vector3(job.tile.x + 0.5, 0.5, job.tile.y + 0.5))
 	var cue := Vector3(1.0, 1.0, job.side)
 	var other := _fall_of(job.tile)
 	if other != null and other.job != job:   # a workmate's tree is coming down: stand back and watch
@@ -264,8 +311,9 @@ func _grow_notch(job: Job) -> void:
 	var blows := 0
 	for ev: Array in job.events:
 		blows += 1 if str(ev[1]) == "bite" else 0
-	var part := 1.0 if job.by_hand else 1.0 / full          # how much of the cut this round makes
-	var share := clampf((0.0 if job.by_hand else float(full - hp) / full) + part * job.hits / maxf(1.0, blows), 0.08, 1.0)
+	var whole := job.by_hand or g.run == null
+	var part := 1.0 if whole else 1.0 / full          # how much of the cut this round makes
+	var share := clampf((0.0 if whole else float(full - hp) / full) + part * job.hits / maxf(1.0, blows), 0.08, 1.0)
 	var f := _facing(job.u)
 	var girth: float = g.terrain.trunk(job.tile.x, job.tile.y)[1]
 	var wide := minf(0.026 + 0.05 * share, maxf(0.03, girth * 0.9))
@@ -286,7 +334,7 @@ func _topple(job: Job) -> void:
 		job.wood = g.add("kayu", loads * load_by_hand())
 		brought += job.wood
 		done += 1
-	g.sound.emit("tree_fall", Vector3(t.x + 0.5, 0.5, t.y + 0.5))
+	job.events.append([job.fall_at + BOOM * (_slow(_height(t)) - 1.0) if job.fall_at > 0.0 else job.at, "roar", 1.0])   # (so that the thud is heard as it lands)
 	_start_fall(t, job.u.pos, job, job.by_hand)
 
 ## What one load is worth when it is cut by hand: that of a woodcutter of a first Lumber Camp.
@@ -313,6 +361,7 @@ func _start_fall(tile: Vector2i, from: Vector2, job: Job, real: bool) -> void:
 	var xf: Transform3D = e[2]
 	var box := mm.mesh.get_aabb()
 	f.high = box.end.y * xf.basis.get_scale().y
+	f.slow = _slow(f.high)
 	var c: Vector2 = g.terrain.trunk(tile.x, tile.y)[0]
 	var girth: float = g.terrain.trunk(tile.x, tile.y)[1]
 	f.dir = fall_dir(c, from, f.high, job.u if job != null else null)
@@ -338,6 +387,8 @@ func _start_fall(tile: Vector2i, from: Vector2, job: Job, real: bool) -> void:
 		var fc := _facing(job.u)
 		job.side = clampf(angle_difference(atan2(fc.x, fc.y), atan2(f.dir.x, f.dir.y)) / (PI * 0.5), -1.0, 1.0) if f.dir != Vector2.ZERO else 0.0
 	falls.append(f)
+	if g.marked.has(tile):
+		g._show_marks()   # (the line round a marked tree goes as it tips)
 
 ## Which way a tree at `c` comes down when whoever fells it stands at `from`: away from them (within a quarter turn),
 ## where no building stands and nobody is in the way, and across the picture rather than into the forest behind.
@@ -423,11 +474,12 @@ static func lean_at(t: float) -> float:
 	return top - 0.05 * sin(PI * (s - THUD) / (1.0 - THUD)) * (1.0 - (s - THUD) / (1.0 - THUD) * 0.5)
 
 func _fall_on(f: Fall, dt: float) -> void:
-	f.t += dt
+	f.t += dt / (f.slow if f.t < FALL else 1.0)
 	var xf: Transform3D = f.e[2]
 	if not f.real and f.t > 0.3 and (f.job == null or jobs.get(f.job.u.serial) != f.job):
 		# whoever was felling it was called away before the game counted the load: it stands as it stood
 		_free_fall(f)
+		g._show_marks()
 		var key := f.tile.y * Terrain.N + f.tile.x
 		if g.terrain.is_tree(f.tile.x, f.tile.y) and not g.terrain._hidden.has(key) and not g.terrain._aside.has(f.e):
 			_put(f.e, xf)
@@ -735,12 +787,13 @@ func begin(w: Walk, what: String) -> void:
 	w.meet.shut()
 	if jobs.has(u.serial):
 		_end(jobs[u.serial])
-	var job := _job(u, _off_tile, TWIG_SECS if what == "twigs" else HAND, what == "fell", true)
+	var job := _job(u, _off_tile, TWIG_SECS, what == "fell", true)
 	job.by_hand = true
 	job.kind = what
 	job.w = w
 	if what == "fell":
-		job.fall_at = HAND_FALL
+		job.fall_at = _tips(_off_tile)
+		job.span = job.fall_at + FALL * _slow(_height(_off_tile)) + REST
 		_plan(job)
 		var c: Vector2 = g.terrain.trunk(_off_tile.x, _off_tile.y)[0]
 		w._seat = [_off_spot, 0.0, c - _off_spot, ""]
@@ -755,6 +808,12 @@ func begin(w: Walk, what: String) -> void:
 ## a place in it (plant_batches.gd): the number in `tufts` is the plant's own, so the terrain's batches move it.
 func _put(e: Array, xf: Transform3D) -> void:
 	g.terrain._plants.move(e[0], e[1], xf)
+
+## The ferns and shrubs round the trunk are trodden down first: room for the axe, and it can be seen.
+func _clear_brush(job: Job) -> void:
+	if job.brush > 0.0 and job.at < job.fall_at and _fall_of(job.tile) == null:
+		job.brush = 1.0 - smoothstep(0.0, 0.45, job.at)
+		_tread(job.tile, job.brush)
 
 ## The undergrowth of a tile at this share of its size; its tree is left alone.
 func _tread(tile: Vector2i, k: float) -> void:
@@ -788,9 +847,7 @@ func led(w: Walk, u: Agents.Unit, dt: float) -> void:
 		w._rise()
 		return
 	u.anim = "fell"
-	if job.brush > 0.0 and job.at < job.fall_at:   # the ferns and shrubs round the trunk are trodden down first: room for the axe, and it can be seen
-		job.brush = 1.0 - smoothstep(0.0, 0.7, job.at)
-		_tread(t, job.brush)
+	_clear_brush(job)
 	_advance(job)
 	if job.at >= job.span:
 		_end(job)
