@@ -56,6 +56,10 @@ const COSTUMES := {
 	"jaga": {"cut": "baju", "top": ["c2401e"], "bottom": ["3a2e28"], "cloth": ["f0c232"], "hat": "tanjak", "item": "", "rest": "proud", "gold": true, "moustache": true, "scale": 1.12},
 	# the travelling teller of tales, who is also the master of the shadow play (Threads)
 	"lipur": {"cut": "baju", "top": ["7a4a26"], "bottom": ["3c3430"], "cloth": ["c8962e"], "hat": "tanjak", "item": "", "rest": "clasp", "grey": true, "moustache": true, "scale": 1.04},
+	# the Sultan and his retinue, who are in the kampung on his birthday (Court; the figures are built in CourtFigs).
+	# Yellow is his alone. bentara: 0 the herald with the spear, 1 the herald with the betel box, 2 the umbrella bearer
+	"sultan": {"court": "sultan", "cut": "sarong", "top": ["f5c31c"], "bottom": ["8a1c2c"], "cloth": ["a8182c"], "hat": "court", "item": "", "rest": "proud", "gold": true, "scale": 1.14},
+	"bentara": {"court": "bentara", "cut": "sarong", "top": ["7a1f2a", "1f5c50", "efe6cf"], "bottom": ["2c3a5c", "5a2c30", "34405e"], "cloth": ["1c6650", "8a2a2a", "b8a078"], "hat": "court", "item": "", "rest": "proud", "scale": 1.05},
 	# the men of the fire watch (Rescue)
 	"bomba": {"cut": "baju", "top": ["d0552a", "d0552a", "c8482a"], "bottom": ["3f3630", "45382c", "3a3432"], "cloth": ["f0c232", "f0c232", "f4ead0"], "hat": "semutar", "item": "", "rest": "ready", "rolled": true},
 	# the communities. folk: worker (farms like the others), miner, elder. sleeve, item and rest may differ by variant.
@@ -1236,6 +1240,8 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	var b := MB.new()
 	if not look.is_empty():
 		Outfits.body(b, look, grade, girl, top, bot, cloth, skin)
+	elif cs.has("court") and age > 0:
+		CourtFigs.body(b, cs, variant, top, bot, cloth, skin)
 	elif folk:
 		_folk_body(b, cs, kind, bv, top, bot, cloth, skin)
 	else:
@@ -1255,6 +1261,8 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 		Outfits.head(h, hl, look, grade, variant, top, cloth, skin)
 	elif not style.is_empty():
 		VillageDress.head(h, hl, style, top, cloth, skin, girl)
+	elif cs.has("court"):
+		CourtFigs.head(h, hl, cs, variant, top, cloth, skin)
 	elif folk:
 		_folk_hat(h, hl, cs, kind, variant, top, cloth, skin)
 	else:
