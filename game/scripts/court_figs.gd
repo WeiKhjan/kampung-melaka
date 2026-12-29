@@ -188,7 +188,9 @@ static func coins() -> ArrayMesh:
 		b.cyl(0.0125, 0.0125, 0.0045, -0.008 + k * 0.009, -0.004 + k * 0.0048, 0.012 + (k % 2) * 0.01, Chars.GOLD if k != 1 else Chars.GOLD.lightened(0.2), MB.GOLD, 8, Vector3(0.2 * k, 0, 0.12 * (k - 1)))
 	return b.build()
 
-## The seat of state (peterana): a low carved dais with a mat, a broad yellow cushion and a bolster behind.
+## The seat of state (peterana): a low carved dais with a mat, a broad cushion with a bolster at either hand, and a
+## carved gilt back behind him. (The cushion is dark, so that a ruler in yellow is seen to SIT on it; the back is low
+## enough for the umbrella's staff to pass over: see AnimsCourt.GRIP and TILT.)
 static func seat() -> ArrayMesh:
 	var b := MB.new()
 	var wood := Color(0.46, 0.25, 0.13)
@@ -201,11 +203,21 @@ static func seat() -> ArrayMesh:
 		for z: float in [-0.36, 0.36]:
 			b.box(0.07, 0.012, 0.07, s * 0.43, -0.004, z, wood.darkened(0.2), MB.WOOD)
 	b.box(0.84, 0.008, 0.72, 0, 0.092, 0, Color(0.76, 0.14, 0.14), MB.PANDAN)
-	b.box(0.5, 0.045, 0.46, 0, 0.1, -0.04, YELLOW, MB.SONGKET)
-	b.box(0.52, 0.01, 0.48, 0, 0.098, -0.04, gold, MB.GOLD)
-	b.cyl(0.062, 0.062, 0.46, 0, 0.21, -0.3, YELLOW_DEEP, MB.SONGKET, 10, Vector3(0, 0, PI * 0.5))   # the bolster
+	var velvet := Color(0.08, 0.3, 0.27)
+	b.box(0.54, 0.045, 0.5, 0, 0.1, -0.02, velvet, MB.CLOTH)
+	b.box(0.56, 0.012, 0.52, 0, 0.098, -0.02, gold, MB.GOLD)
 	for s: float in [-1.0, 1.0]:
-		b.cyl(0.064, 0.064, 0.016, s * 0.236, 0.21, -0.3, gold, MB.GOLD, 10, Vector3(0, 0, PI * 0.5))
+		b.cyl(0.042, 0.042, 0.3, s * 0.236, 0.186, 0.13, velvet.lightened(0.08), MB.CLOTH, 10, Vector3(-PI * 0.5, 0, 0))   # the bolsters
+		for z: float in [0.132, -0.158]:
+			b.cyl(0.044, 0.044, 0.014, s * 0.236, 0.186, z, gold, MB.GOLD, 10, Vector3(-PI * 0.5, 0, 0))
+	# the back: a carved board that rises to a point, gold round a red field
+	var back := PackedVector2Array([Vector2(-0.23, 0), Vector2(0.23, 0), Vector2(0.27, 0.16), Vector2(0.17, 0.235), Vector2(0, 0.3), Vector2(-0.17, 0.235), Vector2(-0.27, 0.16)])
+	var field := PackedVector2Array()
+	for q in back:
+		field.append(Vector2(q.x * 0.84, 0.02 + q.y * 0.84))
+	b.extrude(back, 0.026, 0, 0.09, -0.25, gold, MB.GOLD)
+	b.extrude(field, 0.034, 0, 0.09, -0.25, Color(0.6, 0.09, 0.12), MB.CARVE)
+	b.sph(0.022, 0, 0.4, -0.25, gold, MB.GOLD, Vector3(0.8, 1.4, 0.8), 6, 5)
 	return b.build()
 
 ## The Sultan's blessing on a place of work: a slim post by the door with a long yellow pennant and a knot of red.

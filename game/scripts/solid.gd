@@ -11,6 +11,7 @@ const HEAD := 8             # free slices a grown-up needs above the feet
 const STEP := 0.17          # the highest step taken without climbing
 
 const ON_WATER := ["jeti", "pelabuhan", "pangkalan"]
+const DECKS := ["ikan_bakar"]   # their floors run out over the water as well, but no boat lands there
 
 class Grid:
 	var w := 0
@@ -19,6 +20,7 @@ class Grid:
 	var gh := 0
 	var bits := PackedInt32Array()
 	var tops := PackedFloat32Array()
+	var sea := 99                       # for a deck: from this row on there is water beside it, where nobody walks
 	var ready := false
 	var mesh: ArrayMesh
 	var surf := 0
@@ -38,7 +40,9 @@ static func of(b: Game.Bld) -> Grid:
 		return _all[key]
 	var g := Grid.new()
 	g.w = int(ceil(b.plan().x / CELL))   # tools
-	g.h = int(ceil((b.plan().y + (1.0 if b.id in ON_WATER else 0.0)) / CELL))   # a pier runs out beyond its plot
+	g.h = int(ceil((b.plan().y + (1.0 if b.id in ON_WATER or b.id in DECKS else 0.0)) / CELL))   # a pier runs out beyond its plot
+	if b.id in DECKS:
+		g.sea = int(round(b.plan().y / CELL))
 	g.gw = g.w + 2 * ROUND
 	g.gh = g.h + 2 * ROUND
 	g.bits.resize(g.gw * g.gh)
@@ -181,6 +185,8 @@ static func _ways(g: Grid) -> void:
 			g.low[z * g.gw + x] = f
 			if f >= 0.0 and (g.bits[z * g.gw + x] >> (int(f / SLICE) + 1 if f > 0.0 else 0)) & ((1 << (HEAD + 2)) - 1) != 0:
 				f = -1.0   # (a hat needs a little more)
+			if z - ROUND >= g.sea and f >= 0.0 and f < 0.05:
+				f = -1.0
 			g.level[z * g.gw + x] = f
 	var done := PackedByteArray()
 	done.resize(g.low.size())

@@ -9,6 +9,7 @@ extends RefCounted
 ##   ry_gong      Chinese: the hands clasped before the breast and a deep bow from the waist
 ##   ry_vanakkam  Tamil: palms together at the breast and the head bowed
 ##   ry_dada      Kadazan-Dusun and Iban: the right hand on the breast and a bow
+##   ry_stick     an elder of theirs who walks with a stick: both hands on it, and a bow over it
 ##   ry_guard     warriors, guards and hunters: the weapon grounded, the head bowed
 ## A bow is LED from outside (Chars.set_cue): x = how far down (0 upright .. 1 bowed), y = how wide the eyes are
 ## (a child who has just seen him), z = 1 to say that it is led. Without a cue it plays by itself, down and up
@@ -24,7 +25,7 @@ const HEAD := Anim.HEAD
 const HEART := Vector3(0.012, 0.248, 0.1)   # the right hand on the breast (CHEST space)
 const TILT := 0.36                           # how far forward the bearer leans the umbrella's staff (radians)
 const GRIP := Vector3(-0.03, 0.2, 0.13)      # where his right hand holds it (CHEST space)
-const BOWS := ["ry_sembah", "ry_sembah_k", "ry_gong", "ry_vanakkam", "ry_dada", "ry_guard"]
+const BOWS := ["ry_sembah", "ry_sembah_k", "ry_gong", "ry_vanakkam", "ry_dada", "ry_stick", "ry_guard"]
 
 static func install() -> void:
 	Anim.register_item("ry_payung", CourtFigs.umbrella, "r")
@@ -44,6 +45,7 @@ static func install() -> void:
 	Anim.register("ry_gong", {"fn": _gong, "len": 4.2, "face": "calm"})
 	Anim.register("ry_vanakkam", {"fn": _vanakkam, "len": 4.2, "face": "calm"})
 	Anim.register("ry_dada", {"fn": _dada, "len": 4.2, "face": "calm"})
+	Anim.register("ry_stick", {"fn": _stick, "len": 4.2, "items": {"r": "@stick"}, "face": "calm"})
 	Anim.register("ry_guard", {"fn": _guard, "len": 4.2, "items": {"r": "@weapon"}, "face": "calm"})
 
 # ---------- the Sultan ----------
@@ -87,8 +89,7 @@ static func _stand(p: PackedVector3Array, _r: Anim.Rig, t: float, _k: float) -> 
 
 ## Seated in state, cross-legged and upright, the hands on the knees. cue.x: a nod to whoever is before him.
 static func _seat(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
-	if r.sit < 0:
-		Anim.seat(p, Anim.CROSSED)
+	Anim.seat(p, Anim.CROSSED)   # (always: an animation that is "seated" itself is not put on a seat by Anim)
 	var br := sin(t * 1.2)
 	var nod := clampf(r.cue.x, 0.0, 1.0)
 	p[J.CHEST] = Vector3(-0.03 + br * 0.008 + nod * 0.08, 0, 0)
@@ -261,6 +262,16 @@ static func _dada(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	p[J.HIPR] = Vector3(0.12 * d * v.y, 0, 0)
 	p[J.CHEST] += Vector3(0.28 * d * v.y, 0, 0)
 	p[J.HEAD] += Vector3(0.16 * d * v.y, 0, 0)
+
+## The old with a walking stick: the stick is planted before them, both hands come to rest on it (AnimsCore.stick puts
+## them there), and they bow over it.
+static func _stick(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var v := _base(p, r, t)
+	var d := v.x
+	p[J.HIPS] += Vector3(0, -0.004 * d, -0.014 * d)
+	p[J.HIPR] = Vector3(0.1 * d, 0, 0)
+	p[J.CHEST] += Vector3(0.2 * d, 0, 0)
+	p[J.HEAD] += Vector3(0.24 * d, 0, 0)
 
 ## Warriors, guards and hunters: the feet together, the weapon grounded (a spear or blowpipe set upright on the
 ## earth, a keris held point down before the body), the head bowed.

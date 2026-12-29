@@ -32,11 +32,8 @@ var word: Label              # what they are doing
 var say: Label               # what they are saying (Talk)
 var shy := false             # a photograph is being taken: the card keeps out of it
 var talk_layer: Control      # a few words over the heads of people greeting or chatting, when the view is close
-var _says: Array = []        # [unit, panel, seconds left, seconds in all]
-var _quiet := {}             # serial -> the clock time until which they have nothing more to say
-var _say_t := 0.0
-const SAY_ZOOM := 7.5        # nearer than this the words can be read
-const SAY_MAX := 3
+var bubbles: Bubbles         # ...and who puts them there (what is said: Says)
+var doing: Doing             # small pictures over heads: what somebody has just begun to do
 var _key := ""
 var _acts_key := ""
 var _held := 0.0             # the player has moved the view: wait a little before going back
@@ -116,6 +113,8 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	talk_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	talk_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(talk_layer)
+	bubbles = Bubbles.new(self)
+	doing = Doing.new(self)
 	card = PanelContainer.new()
 	root.add_child(card)
 	acts = ui.hbox(10)
@@ -566,60 +565,11 @@ func _choose(opt: String) -> void:
 
 # ---------- words over heads ----------
 
-## People who greet one another or sit talking say something one can read, when the view is near enough: the greeting of
-## their community, or a line about their day (Talk). A few at a time, and nobody goes on and on.
+## People who greet one another, sit talking or think aloud at their work say something one can read, when the view
+## is near enough: words that fit the moment (Says), put over their heads by Bubbles.
 func _chatter(dt: float) -> void:
-	var s := root.get_viewport_rect().size
-	for e: Array in _says.duplicate():
-		e[2] = float(e[2]) - dt
-		var u: Agents.Unit = e[0]
-		var p: PanelContainer = e[1]
-		if float(e[2]) <= 0.0 or u.gone or not is_instance_valid(u.node) or not u.node.visible or rig.zoom > SAY_ZOOM + 1.0:
-			p.queue_free()
-			_says.erase(e)
-			continue
-		var at := rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
-		p.reset_size()
-		p.position = Vector2(clampf(at.x - p.size.x * 0.5, 4.0, s.x - p.size.x - 4.0), at.y - p.size.y)
-		p.modulate.a = clampf(minf(float(e[2]) / 0.35, (float(e[3]) - float(e[2])) / 0.2), 0.0, 1.0)
-	_say_t -= dt
-	if _say_t > 0.0:
-		return
-	_say_t = 0.35
-	talk_layer.visible = ui.title == null and main.playing and ui.placing.is_empty() and not ui.sheet.visible
-	if not talk_layer.visible or rig.zoom > SAY_ZOOM or _says.size() >= SAY_MAX:
-		return
-	var now := Luck.ms() / 1000.0
-	for l: Array[Agents.Unit] in [a.folk, a.kin]:
-		for u: Agents.Unit in l:
-			if _says.size() >= SAY_MAX:
-				return
-			var hail := u.gr > 0.6 and u.gm != null and u.serial < u.gm.serial
-			if not (hail or u.anim == "talk") or u == who or u == meet.m or u.gone or not u.node.visible or now < float(_quiet.get(u.serial, 0.0)):
-				continue
-			var at := rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
-			if at.x < 40.0 or at.x > s.x - 40.0 or at.y < ui._top_bottom + 40.0 or at.y > s.y - 120.0:
-				continue
-			var crowded := false
-			for e: Array in _says:
-				if (e[0] as Agents.Unit).pos.distance_squared_to(u.pos) < 2.2:
-					crowded = true
-			if crowded:
-				continue
-			var text := Talk.hail(u) if hail else Talk.line(g, u, int(now / 5.0))
-			var p := PanelContainer.new()
-			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			p.add_theme_stylebox_override("panel", ui.sbox(Color(UI.CREAM, 0.94), 10, Color(UI.TEAK, 0.7), 1, 5))
-			var lb := ui.lbl(text, 15, UI.INK, true)
-			lb.custom_minimum_size = Vector2(minf(190.0, ui.text_w(text, 15) + 4.0), 0)
-			p.add_child(lb)
-			p.modulate.a = 0.0
-			talk_layer.add_child(p)
-			var secs := 2.2 if hail else 3.2
-			_says.append([u, p, secs, secs])
-			_quiet[u.serial] = now + (20.0 if hail else 16.0)
-	if _quiet.size() > 400:
-		_quiet.clear()
+	bubbles.frame(dt)
+	doing.frame(dt)
 
 ## People with something to say (not the cat).
 static func speaks(u: Agents.Unit) -> bool:
@@ -972,7 +922,8 @@ func local(b: Game.Bld, q: Vector2) -> Vector2:
 	var o := q - Vector2(b.i, b.j) - half
 	var cs := cos(b.rot)
 	var sn := sin(b.rot)
-	return b.plan() * 0.5 + Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)   # tools: a turned building keeps its own plan
+	var l := Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)   # tools: a turned building keeps its own plan
+	return b.plan() * 0.5 + (Vector2(-l.x, l.y) if b.flip else l)
 
 # ---------- things to do ----------
 

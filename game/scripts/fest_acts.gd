@@ -149,6 +149,8 @@ class Many extends Festival.Act:
 	var list: Array = []
 	func start(_snap: bool) -> void:
 		for a: Festival.Act in list:
+			if a.topic == "":
+				a.topic = topic
 			f.run(a, key + "_")
 			if mid == Vector3.ZERO:
 				mid = a.mid
@@ -805,7 +807,7 @@ static func worship(f: Festival, comm: String, n := 14) -> Festival.Act:
 		"iban":
 			l = [m(1.45, 2.55, LEFT, "miring", {"who": "@lemambang"}), m(1.95, 2.62, LEFT, "listen", {"seat": "floor", "own": true})]
 			l.append_array(crowd(f, b, n - 2, ["listen", "idle", "talk", "listen"]))
-	return scene(f, v, [comm], l)
+	return Festival.about(scene(f, v, [comm], l), "worship")
 
 ## Out of the mosque: they embrace and ask one another's pardon.
 static func embraces(f: Festival, comm := "melayu", n := 5) -> Festival.Act:
@@ -833,7 +835,7 @@ static func graves(f: Festival, what: String) -> Festival.Act:
 			m(2.62, 1.72, BACK, "strew", {"own": true, "fem": 1})]
 		var a := scene(f, v, ["melayu"], l, [[ModelsFest.mesh("offer_ziarah"), 1.18, 1.52, 0.0]])
 		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, "petals", v.at(2.62, 1.25), 0.03)
-		return many([a, f.events.visitors("melayu")])
+		return Festival.about(many([a, f.events.visitors("melayu")]), "grave")
 	# Qingming: the tombs swept, red candles and joss sticks lit before them, tea and oranges set out, paper money
 	# burnt for the forebears and strips of coloured paper laid on the mounds
 	var l := [m(0.64, 1.98, BACK, "bow_low", {"y": 0.19, "own": true}), m(0.95, 2.1, BACK - 0.3, "sweep", {"y": 0.17, "own": true}), m(0.36, 2.05, BACK, "grave_pray", {"y": 0.19}),
@@ -843,7 +845,7 @@ static func graves(f: Festival, what: String) -> Festival.Act:
 	var things: Array = [[ModelsFest.mesh("offer_qingming"), 0.64, 1.7, 0.0, 0.19], [ModelsRite.mesh("candles"), 0.4, 1.84, 0.0, 0.19], [ModelsRite.mesh("candles"), 2.13, 0.93, 0.0, 0.39]]
 	var a := scene(f, v, ["cina"], l, things)
 	a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, "tomb", v.at(0.64, 1.47), 0.35)
-	return many([a, f.events.visitors("cina")])
+	return Festival.about(many([a, f.events.visitors("cina")]), "grave")
 
 ## Before their feast the Indian, Kadazan and Iban families go to their own resting ground: what they bring is set
 ## down for those who are no longer at the table, a lamp is lit, a prayer said. Without such a ground they go to
@@ -851,7 +853,7 @@ static func graves(f: Festival, what: String) -> Festival.Act:
 static func remember(f: Festival, c: String) -> Festival.Act:
 	var b := f.g.find(D.GRAVE_OF[c])
 	if b == null:
-		return f.events.visitors(c)
+		return Festival.about(f.events.visitors(c), "grave")
 	var v := f.of(b)
 	var l: Array = []
 	var things: Array = []
@@ -874,7 +876,7 @@ static func remember(f: Festival, c: String) -> Festival.Act:
 	var a := scene(f, v, [c], l, things)
 	if kind != "":
 		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, kind, aim, 0.07)
-	return many([a, f.events.visitors(c)])
+	return Festival.about(many([a, f.events.visitors(c)]), "grave")
 
 ## Children with sparklers and lanterns before their homes.
 static func children(f: Festival, comms: Array, anim: String, n: int) -> Festival.Act:

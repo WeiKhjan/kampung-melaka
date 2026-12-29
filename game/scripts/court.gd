@@ -156,7 +156,6 @@ var _near_at := 0.0              # (the kampung's clock at which what is at hand
 var _n_alms: Agents.Unit
 var _n_bless: Game.Bld
 var _n_seat: Game.Bld
-var _says: Array = []            # [unit, panel, seconds left, seconds in all]
 var _say_at := 0.0
 static var _mesh := {}
 
@@ -283,10 +282,6 @@ func _depart() -> void:
 	state = ""
 
 func clear() -> void:
-	for e: Array in _says:
-		if is_instance_valid(e[1]):
-			(e[1] as Node).queue_free()
-	_says.clear()
 	for e: Array in cheers:
 		_calm(e[0], e[2])
 	cheers.clear()
@@ -367,9 +362,6 @@ func tick(dt: float) -> void:
 	for u in list:
 		a._animate(u, dt)
 	_snap = false
-
-func _process(_dt: float) -> void:
-	_bubbles()
 
 ## One step towards a point. True: there.
 func _walk_to(u: Agents.Unit, to: Vector2, dt: float, top: float) -> bool:
@@ -490,7 +482,7 @@ func _attend(dt: float) -> void:
 		var side := -1.0 if k == 0 else 1.0
 		var to := s.pos + head * AHEAD + perp * side * ASIDE
 		if seated:
-			to = s.pos + head * 0.12 + perp * side * 0.66
+			to = s.pos - head * 0.08 + perp * side * 0.78
 		elif state == "walk" and walk.stand(to, s.lift) < -0.5:   # no room before him: they keep close
 			to = s.pos + head * 0.16 + perp * side * 0.27
 		if _snap:
@@ -515,8 +507,11 @@ func _free(u: Agents.Unit) -> bool:
 		return false
 	return state == "walk" or not (u.role == "kin" and a.kith._of.has(u))   # (children at a game of their own are called out of it only for the player)
 
-## How this one bows: by their people; whoever bears arms grounds them.
+## How this one bows: by their people; whoever bears arms grounds them. The old who walk with a stick put it by where
+## both hands are wanted for it; the Kadazan-Dusun and the Iban, whose bow leaves a hand free, bow leaning on it.
 func _rite_of(u: Agents.Unit, near: bool) -> String:
+	if u.age == 2 and not u.comm in ["melayu", "cina", "india"] and (u.node.get_meta(&"rig") as Anim.Rig).stick != "":
+		return "ry_stick"
 	if (u.role != "villager" and u.role != "kin") or u.kind == "pemburu":
 		var it: Variant = (Chars.COSTUMES[u.kind] as Dictionary).get("item", "") if Chars.COSTUMES.has(u.kind) else ""
 		if (it is Array and not (it as Array).is_empty()) or (it is String and it != ""):
@@ -586,7 +581,7 @@ func _bow(rec: Bow, dt: float) -> void:
 			var shown := _elder_of(u) if kid else null
 			if q < BOW and ((not kid and rec.t > 0.3) or (kid and ((shown != null and shown.d > 0.5) or rec.t > 1.1))):
 				if kid and shown != null:
-					rec.rite = shown.rite if shown.rite != "ry_guard" and shown.rite != "ry_sembah_k" else _rite_of(u, false)
+					rec.rite = shown.rite if not shown.rite in ["ry_guard", "ry_sembah_k", "ry_stick"] else _rite_of(u, false)
 				elif not kid:
 					rec.rite = _rite_of(u, q < 0.95)
 				u.rite = rec.rite
@@ -617,7 +612,7 @@ func _bow(rec: Bow, dt: float) -> void:
 				_release(rec, true)
 				return
 	Chars.set_cue(u.node, Vector3(rec.d, rec.awe, 1.0))
-	if not rec.emptied and rec.phase >= 1 and u.worn == rec.rite and u.pack == "" and (u.role == "villager" or u.role == "kin"):
+	if not rec.emptied and rec.phase >= 1 and u.worn == rec.rite and u.pack == "" and not rec.rite in ["ry_guard", "ry_stick"] and (u.role == "villager" or u.role == "kin"):
 		rec.emptied = true   # what they held is put down for it (and taken up again after: _calm)
 		for slot: String in ["r", "l", "both"]:
 			Chars.set_item(u.node, slot, "none")
@@ -673,43 +668,23 @@ func _hail(u: Agents.Unit) -> void:
 		key = "say_guard"
 	say(u, key)
 
-## A few words over somebody's head, when the view is close enough to read them and not too many are up.
+## A few words over somebody's head, when the view is close enough to read them and not too many are up: a bubble
+## like any other (Bubbles), so that nothing else is put over the same head.
 func say(u: Agents.Unit, key: String, always := false) -> void:
-	if walk == null or walk.rig.zoom > Walk.SAY_ZOOM or _says.size() >= 2 or (not always and a.clock < _say_at):
+	if walk == null or walk.rig.zoom > Bubbles.ZOOM or walk.bubbles.has(u) or walk.bubbles.says.size() >= (Bubbles.MAX if always else 2) or (not always and a.clock < _say_at):
 		return
-	for e: Array in _says:
-		if e[0] == u:
-			return
-	_say_at = a.clock + 2.6
-	var ui := walk.ui
 	var text := t(key)
-	var p := PanelContainer.new()
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", ui.sbox(Color(UI.CREAM, 0.94), 10, Color(UI.TEAK, 0.7), 1, 5))
-	var lb := ui.lbl(text, 15, UI.INK, true)
-	lb.custom_minimum_size = Vector2(minf(190.0, ui.text_w(text, 15) + 4.0), 0)
-	p.add_child(lb)
-	p.modulate.a = 0.0
-	walk.talk_layer.add_child(p)
-	_says.append([u, p, 2.6, 2.6])
-
-func _bubbles() -> void:
-	if _says.is_empty() or walk == null:
+	if walk.bubbles.showing().has(text):   # (never the same words over two heads at once)
 		return
-	var dt := walk.real
-	var size := walk.root.get_viewport_rect().size
-	for e: Array in _says.duplicate():
-		e[2] = float(e[2]) - dt
-		var u: Agents.Unit = e[0]
-		var p: PanelContainer = e[1]
-		if float(e[2]) <= 0.0 or u.gone or not is_instance_valid(u.node) or not u.node.visible or walk.rig.zoom > Walk.SAY_ZOOM + 1.0:
-			p.queue_free()
-			_says.erase(e)
-			continue
-		var at := walk.rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
-		p.reset_size()
-		p.position = Vector2(clampf(at.x - p.size.x * 0.5, 4.0, size.x - p.size.x - 4.0), at.y - p.size.y)
-		p.modulate.a = clampf(minf(float(e[2]) / 0.35, (float(e[3]) - float(e[2])) / 0.2), 0.0, 1.0)
+	_say_at = a.clock + 2.6
+	walk.bubbles.say(u, text, 2.6)
+
+## Somebody whose mind is on the Sultan just now: bowing, thanking, called before the seat, or so near that he is
+## what they look at. No small talk from them and no picture of their work over their head (Bubbles, Doing).
+func minds(u: Agents.Unit) -> bool:
+	if sultan == null or u == null:
+		return false
+	return bows.has(u) or u.director == self or u.rite.begins_with("ry_") or (state != "leave" and u.pos.distance_squared_to(sultan.pos) < NOTICE * NOTICE)
 
 # ---------- his deeds ----------
 

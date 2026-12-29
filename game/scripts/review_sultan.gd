@@ -217,7 +217,7 @@ static func check(m: Node) -> void:
 	g.fest.snap_for = 0
 	_ok(c.state == "march" and s.pos.distance_to(act.slot(Court.BACK, 0.0)) < 0.05, "he is at his place in it (%.2f from it)" % s.pos.distance_to(act.slot(Court.BACK, 0.0)))
 	var from := s.pos
-	var st := {"over": 0.0, "most": 0, "far": false, "both": 0}   # (what the looks between two steps have seen)
+	var st := {"over": 0.0, "far": false, "both": 0}   # (what the looks between two steps have seen)
 	var watch := func() -> void: st["over"] = maxf(st["over"], c.canopy().distance_to(c.sultan.pos))
 	for n in int(12.0 / STEP):   # (the procession is stepped by hand like everything here)
 		act.t += STEP
@@ -312,6 +312,12 @@ static func check(m: Node) -> void:
 	var kid := _bring(g, "melayu", 0, where + Vector2(2.9, 1.15), taken)
 	var old := _bring(g, "cina", 2, where + Vector2(5.9, 0.8), taken)
 	var far := _bring(g, "india", 1, where + Vector2(4.0, 0.8 + Court.NOTICE + 1.6), taken)
+	var cane := _bring(g, "iban", 2, where + Vector2(5.5, -0.8), taken)   # an elder who walks with a stick
+	if cane != null:
+		var n := 1
+		while (cane.node.get_meta(&"rig") as Anim.Rig).stick == "" and n < 40:   # (three in four do, by their number: one of those)
+			Chars.set_person(cane.node, n)
+			n += 1
 	var guard: Agents.Unit = null
 	for o: Agents.Unit in a.guards:
 		if guard == null and not o.gone and o.node.visible and o.director == null and not o.lying:
@@ -323,13 +329,24 @@ static func check(m: Node) -> void:
 		guard.state = "watch"   # (as the two who keep the Palace door stand)
 		guard.timer = 900.0
 		a._place(guard)
+	# only these are looked at: whoever else happens to be about has just bowed (else the most that bow at once might be
+	# reached by passers-by, and one of these be left out)
+	for l: Array[Agents.Unit] in [a.folk, a.kin, a.guards, a.heroes]:
+		for u: Agents.Unit in l:
+			if not taken.has(u) and u != guard:
+				if c.bows.has(u):
+					c._release(c.bows[u], true)
+				c.met[u] = a.clock + 900.0
 	var seen := {}       # unit -> [times it went down, the rite, how near he was when it began, how deep, how far when first turned, seconds going down]
+	st["pill"] = 0
+	st["talk"] = 0
 	var log := func() -> void:
 		st["over"] = maxf(st["over"], c.canopy().distance_to(s.pos))
-		st["most"] = maxi(st["most"], c.bows.size())
 		if far != null and c.bows.has(far):
 			st["far"] = true
 		for rec: Court.Bow in c.bows.values():
+			st["pill"] = int(st["pill"]) + int(not Doing.task(g, rec.u).is_empty())
+			st["talk"] = int(st["talk"]) + int(not c.minds(rec.u))
 			if not seen.has(rec.u):
 				seen[rec.u] = [0, "", 99.0, 0.0, rec.u.pos.distance_to(s.pos), 0.0, -1]
 			var e: Array = seen[rec.u]
@@ -369,6 +386,16 @@ static func check(m: Node) -> void:
 		_ok(int(r[0]) == 1 and float(r[3]) >= 1.0 and float(r[5]) > float(grown[5]) + 0.2 and _free(old), "an elder bows more slowly (down in %.2f s, a grown-up in %.2f s)" % [float(r[5]), float(grown[5])])
 	else:
 		print("SULTAN      (no elder in this kampung to try)")
+	if cane != null:
+		var r: Array = seen.get(cane, [0, "", 99.0, 0.0, 99.0, 0.0, -1])
+		var rg: Anim.Rig = cane.node.get_meta(&"rig")
+		Chars.pose(cane.node, "ry_stick", 1.0)
+		var kept := rg.stick != "" and rg.ids[0] == rg.stick
+		Chars.pose(cane.node, "ry_sembah", 1.0)
+		_ok(int(r[0]) == 1 and str(r[1]) == "ry_stick" and float(r[3]) >= 1.0 and kept and rg.ids[0] == "" and _free(cane), "an elder with a walking stick bows leaning on it (%s); it is put by where both hands are wanted" % r[1])
+	else:
+		print("SULTAN      (no second elder in this kampung to try)")
+	_ok(int(st["pill"]) == 0 and int(st["talk"]) == 0 and (far == null or not c.minds(far)), "nobody who bows has a picture of their work over their head, nor small talk to make")
 	if guard != null:
 		var r: Array = seen.get(guard, [0, "", 99.0, 0.0, 99.0, 0.0, -1])
 		_ok(int(r[0]) == 1 and str(r[1]) == "ry_guard", "a guard grounds his weapon and bows his head (%s)" % r[1])
@@ -376,7 +403,6 @@ static func check(m: Node) -> void:
 		print("SULTAN      (no guard in this kampung to try)")
 	_ok(far != null and not st["far"] and not seen.has(far), "somebody %.1f tiles from his way goes on with their day" % (Court.NOTICE + 1.6))
 	_ok(float(st["over"]) < 0.01, "the umbrella was over him all the way (%.3f)" % st["over"])
-	_ok(int(st["most"]) <= Court.MOST, "never more than %d bowing at once (%d)" % [Court.MOST, st["most"]])
 	# back the same way at once: nobody bows a second time so soon
 	_run(m, 16.0, _stick(Vector2(-1, 0)), log)
 	var twice := 0
@@ -384,11 +410,43 @@ static func check(m: Node) -> void:
 		twice += int(int(seen[e[0]][0]) > 1) if seen.has(e[0]) else 0
 	_ok(twice == 0 and s.pos.x < where.x + 1.5, "walking back past them at once: nobody bows twice in a short while (%d did)" % twice)
 
+	# ---- a crowd: so many at once and no more ----
+	for u: Agents.Unit in c.bows.keys():
+		c._release(c.bows[u], true)
+	var many: Array = []   # [unit, where they were]
+	for u: Agents.Unit in a.folk:
+		if many.size() < Court.MOST + 6 and not taken.has(u) and c._free(u) and u.pack == "":
+			many.append([u, u.pos])
+			c.met.erase(u)
+			c.stay.erase(u)
+	var low_was := Prefs.low
+	var at_once: Array = []
+	for saver: bool in [false, true]:
+		Prefs.low = saver
+		for n in many.size():
+			var u: Agents.Unit = many[n][0]
+			if c.bows.has(u):
+				c._release(c.bows[u], false)
+			c.met.erase(u)
+			c.stay.erase(u)
+			u.pos = s.pos + Vector2(1.3, 0).rotated(TAU * n / many.size())
+		c._look_round()
+		at_once.append(c.bows.size())
+	Prefs.low = low_was
+	for e: Array in many:
+		var u: Agents.Unit = e[0]
+		if c.bows.has(u):
+			c._release(c.bows[u], true)
+		c.met[u] = a.clock + 900.0
+		u.pos = e[1]
+		a._place(u)
+	_ok(many.size() == Court.MOST + 6 and at_once == [Court.MOST, 8], "with %d people round him at once %d bow, in Saver %d" % [many.size(), at_once[0], at_once[1]])
+
 	# ---- alms ----
 	var aside := where + Vector2(8.5, 0.0)   # (out of the way for a moment: further off than anybody turns to him)
 	for e: Array in crowd:
 		(e[0] as Agents.Unit).pos = aside
-	for o: Agents.Unit in [kid, old, far, guard]:
+	for o: Agents.Unit in [kid, old, far, cane, guard]:
 		if o != null:
 			o.pos = aside + Vector2(0, 0.5)
 	_put(g, where)
@@ -464,6 +522,9 @@ static func check(m: Node) -> void:
 		_run(m, 8.0, Vector2.ZERO, sit)
 		var came := c.guests.size()
 		_ok(c.deed == "seat" and c.seated and c.seat_node != null and s.anim == "ry_seat" and came >= mini(3, crowd.size()), "he sits in state on the seat; %d people are called before him" % came)
+		Chars.pose(s.node, "ry_seat", 1.0)
+		var low := (s.node.get_meta(&"rig") as Anim.Rig).p[Anim.J.HIPS].y
+		_ok(low < -0.06, "and he is SEATED there: cross-legged on the cushion (his hips %.3f under where they are when he stands)" % -low)
 		_run(m, 45.0, Vector2.ZERO, sit)
 		_ok(bowed.size() == came and int(st["both"]) == 1 and c.guests.is_empty() and float(st["over"]) < 0.01, "they come and bow one after the other (%d of %d, never two at once) and go back to their day; the umbrella over him" % [bowed.size(), came])
 		var all_free := true

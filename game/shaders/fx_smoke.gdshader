@@ -8,6 +8,7 @@ uniform float amount = 0.0;    // 0 collapses the puffs, so an idle column costs
 uniform float rise = 1.7;
 uniform float speed = 0.13;
 uniform float drift = 0.0;     // > 0: mist wandering sideways instead of rising
+uniform float ahead = 0.0;     // 1: leans toward the front of the building it belongs to instead of with the wind
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 varying float fade;
 varying float vseed;
@@ -22,7 +23,8 @@ void vertex() {
 	vseed = seed * 3.1 + life * 1.5;
 	vec3 p = VERTEX;
 	float lean = life * life * (0.5 + wind_power * 1.2);
-	p += vec3(lean + sin(TIME * 0.9 + seed + life * 5.0) * 0.07 * life, life * rise, -lean * 0.5);
+	vec3 way = mix(vec3(1.0, 0.0, -0.5), normalize(MODEL_MATRIX[2].xyz) * 1.3, ahead);
+	p += way * lean + vec3(sin(TIME * 0.9 + seed + life * 5.0) * 0.07 * life, life * rise, 0.0);
 	p.xz += drift * vec2(life - 0.5, (life - 0.5) * 0.35);
 	float size = amount > 0.004 ? UV2.y * mix(0.35 + drift, 1.25 + drift, life) : 0.0;
 	vec2 k = (UV - 0.5) * 2.0;

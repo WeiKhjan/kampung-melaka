@@ -29,11 +29,13 @@ class Bld:
 	var i := 0
 	var j := 0
 	var rot := 0.0
+	var flip := false         # built mirrored, left for right (Game.mirrored); its own plan and coordinates stay the same
 	var turn := 0             # quarter turns the player has given it (0..3); waterside buildings turn by themselves instead
 	var off := false          # stand: the player sent the last worker away: nobody goes there on their own
 	var cut := Rect2()        # stand: the ground whose plants are gone (a pier's runs out over the water)
 	var variant := 0          # the look; for pieces that join up, their neighbours are packed above it (ModelsDecor.pack)
 	var prog := 0.0
+	var better := false       # the batch under way was begun the better way (Ways)
 	var workers := 0          # villagers the player has put to work here
 	var pref: Array[String] = []   # the communities the player wants at work here ([] = anybody): see Agents._dedicate
 	var slots := 0            # worker places at this level
@@ -90,6 +92,8 @@ var orders := Orders.new(self)   # what people ask for now and then
 var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
 var works := Works.new(self)     # what is being built (see Works)  # site
 var piles := SiteStock.new(self)  # the goods lying at the work sites, and what asks for them (see SiteStock)
+var ways := Ways.new(self)       # the better way of working: beams for logs, and what the later chains bring (see Ways)
+var firsts := Firsts.new(self)   # the first beam, the first charcoal: a note and a glance, once (see Firsts)
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
 var tours: Tours                 # the visitors who come to walk the route of the place (see Tours)
 var glim := Glimmer.new(self)    # the lights of the kampung on the water after dark
@@ -298,6 +302,7 @@ func new_game() -> void:
 	tcomm = {}
 	armed = 0
 	welcomed = {}
+	firsts.clear()
 	sick = 0
 	day = 1
 	won = false
@@ -367,6 +372,11 @@ func add(r: String, n: float, at = null) -> float:
 		floater.emit(at, "+%d" % int(round(got)), r)
 	return got
 
+## What a cost of building, raising, laying or mending takes out of the stores right now: hewn timber first where
+## logs are asked (Ways.bill). The cost itself in a kampung that has no beams to spare.
+func bill(cost: Dictionary) -> Dictionary:
+	return ways.bill(cost)
+
 ## Everything edible in the stores, in units of raw food (a cooked meal counts for D.MEAL_FEEDS).
 func food() -> float:
 	var n := float(res["makanan"]) * D.MEAL_FEEDS
@@ -401,7 +411,7 @@ const DOOR_SWING := 1.9     # radians a leaf turns from shut to open
 
 ## How far a building's lamps and windows throw their light at night (0: it has none).
 const GLOW := {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
-	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
+	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
 	"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}
 
 static func glow_of(id: String) -> float:
@@ -534,6 +544,11 @@ func _break_ground(id: String, i: int, j: int, turn: int) -> void:
 			if terrain.can_open(t.x, t.y) and not terrain.standing(t.x, t.y) and not (id == "jalan" and terrain.is_cleared(t.x, t.y)):
 				open_land(t)
 
+## Is this building in the build menu at all? The workshops of the product chains ("chain" in D.B) are not part of
+## a short run: its tables are timed without them.
+func offered(id: String) -> bool:
+	return run == null or not D.B[id].has("chain")
+
 func can_build(id: String) -> String:
 	var def: Dictionary = D.B[id]
 	var ist := istana_lvl()
@@ -544,11 +559,13 @@ func can_build(id: String) -> String:
 			return L.t("trophy_home")
 		if Piala.looks(id) == 0:
 			return Piala.locked(id)
+	if not offered(id):
+		return L.t("limit")   # (never seen: such a building is not in the menu of a short run)
 	if int(def.get("unlock", 1)) > ist:
 		return L.t("need_istana", [def["unlock"]])
 	if count(id) >= D.limit(id, ist):
 		return L.t("limit")
-	if not afford(D.cost(id, 0)):
+	if not afford(bill(D.cost(id, 0))):
 		return L.t("not_enough")
 	return ""
 
@@ -561,12 +578,13 @@ func place(id: String, i: int, j: int, free := false, variant := -1, turn := 0) 
 	b.j = j
 	b.turn = turn
 	b.variant = variant if variant >= 0 else (0 if D.is_decor(id) else int(D.B[id].get("variant", b.uid % 3)))
+	var paid := {}
 	if not free:
-		pay(D.cost(id, 0))
+		paid = ways.pay(D.cost(id, 0))
 	_break_ground(id, i, j, turn)
 	_seat(b)
 	if not free and not loading and Works.takes(id):   # site: the villagers have to build it first (then _stand)
-		works.begin(b)
+		works.begin(b, false, paid)
 		recompute()
 		return b
 	return _stand(b, free)
@@ -593,6 +611,11 @@ func _stand(b: Bld, free: bool) -> Bld:
 		_greet_communities()
 	return b
 
+## The Seaside Grill has its pit on one side of the deck, the cooks looking across it: with the water to the right (+x) or behind
+## (-z) it is built the other way round, or they would show the camera their backs.
+static func mirrored(id: String, water: Vector2i) -> bool:
+	return id == "ikan_bakar" and (water.x > 0 or water.y < 0)
+
 func _seat(b: Bld) -> void:
 	b.rot = b.turn * PI * 0.5
 	for dj in b.d():
@@ -610,6 +633,7 @@ func _seat(b: Bld) -> void:
 	if D.B[b.id].get("water", false):
 		var dir := terrain.near_water(b.i, b.j, b.w(), b.d())
 		b.rot = atan2(float(dir.x), float(dir.y))
+		b.flip = mirrored(b.id, dir)
 		b.cut = b.cut.merge(Rect2(b.cut.position + Vector2(dir), b.cut.size))
 	if b.id != "jalan" and not D.flat(b.id):
 		terrain.clear_round(b.cut, false)   # stand: a stone at the edge of the next tile would reach into the house
@@ -651,7 +675,9 @@ func _make_node(b: Bld) -> void:
 	var flat := b.id == "jalan" or D.flat(b.id)
 	b.node = Node3D.new()
 	b.node.rotation.y = b.rot
-	b.node.position = b.center() - Basis(Vector3.UP, b.rot) * Vector3(plan.x * 0.5, 0, plan.y * 0.5)
+	if b.flip:
+		b.node.scale.x = -1.0
+	b.node.position = b.center() - b.node.basis * Vector3(plan.x * 0.5, 0, plan.y * 0.5)
 	b.mesh = MeshInstance3D.new()
 	if D.joins(b.id):
 		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))
@@ -933,7 +959,7 @@ func upgrade_reason(b: Bld) -> String:
 			return L.t("need_pop", [req["pop"]])
 	elif b.lvl + 1 > istana_lvl():
 		return L.t("need_istana", [b.lvl + 1])
-	var c := D.cost(b.id, b.lvl)
+	var c := bill(D.cost(b.id, b.lvl))
 	for k: String in c:
 		if k != "emas" and float(c[k]) > cap:
 			return L.t("need_store")
@@ -944,9 +970,9 @@ func upgrade_reason(b: Bld) -> String:
 func upgrade(b: Bld) -> bool:
 	if upgrade_reason(b) != "":
 		return false
-	pay(D.cost(b.id, b.lvl))
+	var paid := ways.pay(D.cost(b.id, b.lvl))
 	if Works.takes(b.id):   # site: the villagers bring the materials and build; it works on at its old level meanwhile
-		works.begin(b, true)
+		works.begin(b, true, paid)
 		changed.emit()
 		return true
 	_raise(b)
@@ -977,7 +1003,7 @@ func upgrade_roads(lvl: int) -> int:
 	for b in blds:
 		if b.id != "jalan" or b.lvl != lvl or upgrade_reason(b) != "":
 			continue
-		pay(D.cost(b.id, b.lvl))
+		ways.pay(D.cost(b.id, b.lvl))
 		b.lvl += 1
 		_make_node(b)
 		stirred.emit(b)
@@ -1630,14 +1656,18 @@ func _refresh_routes() -> void:
 		b.drop = stores[near[0]]
 		b.trip = near[1]
 
+## The recipe a building works by just now: D.B's own entry, or its better way when that is at hand (Ways).
+func recipe(b: Bld) -> Dictionary:
+	return ways.recipe(b)
+
 func out_res(b: Bld) -> String:
-	for k: String in D.B[b.id].get("out", {}):
+	for k: String in recipe(b).get("out", {}):
 		return k
 	return ""
 
 ## One finished batch (or, for woodcutters, one load of logs).
 func batch(b: Bld) -> float:
-	var def: Dictionary = D.B[b.id]
+	var def := recipe(b)
 	var r := out_res(b)
 	if r == "":
 		return 0.0
@@ -1696,6 +1726,9 @@ func wants(b: Bld) -> Dictionary:
 		out[r] = float(def["pour"][r]) * m
 	for r: String in def.get("any", {}):
 		out[r] = float(def["any"][r]) * 2.0 * D.STOCK_BATCHES * m
+	var alt := ways.alts(b)   # a better ingredient, and the one it stands for
+	for r: String in alt:
+		out[r] = float(alt[r]) * 2.0 * D.STOCK_BATCHES * m
 	for r: String in def.get("keep", {}):
 		out[r] = float(def["keep"][r]) * m
 	for r: String in def.get("sell", {}):
@@ -1716,8 +1749,9 @@ func has_inputs(b: Bld) -> bool:
 	return missing(b).is_empty()
 
 ## Which ingredients one batch still lacks. For "one of these" ingredients the first is named when none is at hand.
+## (With a better way at hand the batch is counted by that; otherwise by the usual recipe.)
 func missing(b: Bld) -> Array[String]:
-	var def: Dictionary = D.B[b.id]
+	var def := recipe(b)
 	var out: Array[String] = []
 	for r: String in def.get("in", {}):
 		if stock_of(b, r) < float(def["in"][r]) - 0.01:
@@ -1741,7 +1775,8 @@ func _any_pick(b: Bld) -> String:
 
 ## Use up the ingredients for one batch from the building's own stock.
 func use_inputs(b: Bld) -> void:
-	var def: Dictionary = D.B[b.id]
+	var def := recipe(b)
+	ways.begin(b)
 	for r: String in def.get("in", {}):
 		stock_take(b, r, float(def["in"][r]))
 	var pick := _any_pick(b)
@@ -1785,6 +1820,7 @@ func to_fetch(b: Bld) -> Array:
 	for r: String in any:
 		if stock_of(b, r) >= 2.0 * float(any[r]):
 			have_any = true
+	var alt := ways.alts(b)
 	var best := ""
 	var bu := 0.0
 	var bn := 0.0
@@ -1793,7 +1829,13 @@ func to_fetch(b: Bld) -> Array:
 			continue   # one of the alternatives is well stocked: that will do
 		var have := stock_of(b, r)
 		var low := float(w[r]) * 0.5
-		if def.get("in", {}).has(r):
+		if alt.has(r):
+			# the better ingredient is fetched like any other; what it stands for only while none of it can be had
+			var with := ways.stands_for(b, r)
+			if with != "" and (stock_of(b, with) >= 2.0 * float(alt[with]) or piles.reach(b, with) >= float(alt[with])):
+				continue
+			low = 2.0 * float(alt[r])
+		elif def.get("in", {}).has(r):
 			low = 2.0 * float(def["in"][r])   # top up before the last two batches are gone
 		elif any.has(r):
 			low = 2.0 * float(any[r])
@@ -1916,7 +1958,7 @@ func arrives(b: Bld) -> float:
 	var wf := work_mult()
 	var haul := 2.0 * b.trip + D.HANDLE
 	if def.has("cycle"):
-		return D.SLACK * batch(b) * b.workers * 60.0 / (float(def["cycle"]) * b.slots / wf + haul)
+		return D.SLACK * batch(b) * b.workers * 60.0 / (float(recipe(b)["cycle"]) * b.slots / wf + haul)
 	if def.get("fell", false) and not b.no_tree:
 		return D.SLACK * batch(b) * b.workers * 60.0 / (D.CHOP_TIME / wf + haul)
 	return 0.0
@@ -1924,7 +1966,7 @@ func arrives(b: Bld) -> float:
 ## Share of the crew's time that goes into making rather than carrying (1 = storage next door).
 func haul_eff(b: Bld) -> float:
 	var def: Dictionary = D.B[b.id]
-	var work: float = float(def["cycle"]) * b.slots if def.has("cycle") else D.CHOP_TIME
+	var work: float = float(recipe(b)["cycle"]) * b.slots if def.has("cycle") else D.CHOP_TIME
 	return work / (work + 2.0 * b.trip + D.HANDLE)
 
 ## True when carrying costs this site so much of its day that a road or a nearer store would clearly help.
@@ -2248,7 +2290,7 @@ func rate(b: Bld) -> Dictionary:
 		return out
 	var wf := work_mult()
 	if def.has("cycle"):
-		out[r] = float(b.workers) / b.slots * 60.0 / float(def["cycle"]) * batch(b) * wf
+		out[r] = float(b.workers) / b.slots * 60.0 / float(recipe(b)["cycle"]) * batch(b) * wf
 	elif def.get("fell", false) and not b.no_tree:
 		out[r] = b.workers * 60.0 / D.CHOP_TIME * batch(b) * wf
 	return out
@@ -2355,8 +2397,8 @@ func make_deals(kind: String) -> Array:
 	var mult := (1.0 + 0.1 * (pel.lvl - 1)) * (1.0 + hero_bonus("nakhoda")) * (1.0 + seri * 0.004) * (1.0 + site_mod("trade")) * (1.0 + effect("trade"))
 	var deals: Array = []
 	var pool: Array = []
-	for r: String in D.RES:   # everything with a price can be sold
-		if r != "emas" and RATES.has(r):
+	for r: String in D.RES:   # everything with a price can be sold (a workshop good once the kampung knows it)
+		if r != "emas" and RATES.has(r) and good_known(r):
 			pool.append(r)
 	pool.sort_custom(func(a: String, b: String) -> bool: return float(res[a]) * float(RATES[a]) > float(res[b]) * float(RATES[b]))
 	for k in n - 1:
@@ -2437,7 +2479,7 @@ func plan_lay(tiles: Array) -> String:
 	var all := {}
 	for r: String in one:
 		all[r] = int(one[r]) * tiles.size()
-	if tiles.is_empty() or not afford(all):
+	if tiles.is_empty() or not afford(bill(all)):
 		return L.t("not_enough")
 	plan_q.clear()
 	for t: Vector2i in tiles:
@@ -2455,7 +2497,7 @@ func _tick_plan(dt: float) -> void:
 		var t: Vector2i = plan_q.pop_front()
 		if can_place("jalan", t.x, t.y) != "":
 			continue   # something stands there by now
-		if count("jalan") >= D.limit("jalan", istana_lvl()) or not afford(D.cost("jalan", 0)):
+		if count("jalan") >= D.limit("jalan", istana_lvl()) or not afford(bill(D.cost("jalan", 0))):
 			plan_q.clear()
 			toast.emit(L.t("plan_stopped", [plan_n]), 1)
 			return
@@ -2530,7 +2572,7 @@ static func market_worth(r: String) -> float:
 
 ## How much of `to` the market hands over for n of `from` (whole units; 0 when it is not a trade it does).
 func market_get(from: String, to: String, n: float) -> int:
-	if from == to or not D.MARKET.has(from) or not D.MARKET.has(to):
+	if from == to or not D.MARKET.has(from) or not D.MARKET.has(to) or not good_known(from) or not good_known(to):
 		return 0
 	return int(floor(n * market_worth(from) * market_rate() / market_worth(to) + 0.0001))
 
@@ -2648,7 +2690,7 @@ func _step(dt: float) -> void:
 				var sp := b.eff / b.slots * work_mult()
 				if b.id == "sawah" or b.id == "kebun" or b.id == "ladang":
 					sp *= rainy
-				b.prog += dt * sp / float(def["cycle"])
+				b.prog += dt * sp / float(recipe(b)["cycle"])
 				if b.prog >= 1.0:
 					b.prog = 0.0
 					_made(b)
@@ -2657,6 +2699,8 @@ func _step(dt: float) -> void:
 			_update_rice(b)
 		elif b.fruit:
 			_update_fruit(b)
+		elif def.get("chain", "") == "wood":
+			WoodScene.update(self, b, dt)   # the log that opens, the mound that is covered and drawn
 	# tax
 	_tax_acc += tax_rate() / 60.0 * dt
 	_tax_t += dt
@@ -2968,6 +3012,14 @@ func save_text() -> String:
 		"works": works.to_save(),   # site
 		"haz": haz.to_save(),
 		"blds": bl, "t": sky.t, "time": Luck.date(), "won": won, "lang": L.lang}
+	if not firsts.seen.is_empty():   # (a kampung without the wood chain is saved as it always was)
+		d["firsts"] = firsts.to_save()
+	var mid: Array = []   # workshops whose batch under way was begun the better way (Ways): it is finished that way
+	for b in blds:
+		if b.better and b.prog > 0.0:
+			mid.append([b.i, b.j])
+	if not mid.is_empty():
+		d["better"] = mid
 	if guide != "":
 		d["guide"] = guide
 	if not logs.lying.is_empty():
@@ -3078,6 +3130,7 @@ func _load_from(d: Dictionary) -> bool:
 	court.load_from(d.get("court"))
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
+	firsts.load_from(d.get("firsts"))
 	sky.t = float(d.get("t", 0.36))
 	var gone := maxf(0.0, Luck.date() - float(d.get("time", 0.0))) if d.has("time") and run == null else 0.0   # (a run's clock stands still while the player is away)
 	var away := minf(gone, 4.0 * 3600.0)
@@ -3138,6 +3191,13 @@ func _load_from(d: Dictionary) -> bool:
 		var b: Bld = occ.get(at)
 		if b != null:
 			b.off = b.workers == 0
+	var mid = d.get("better")   # (older saves have none: such a batch is finished the usual way, as it was until now)
+	if typeof(mid) == TYPE_ARRAY:
+		for e in mid:
+			if typeof(e) == TYPE_ARRAY and e.size() == 2:
+				var b: Bld = occ.get(Terrain.from_old(_old_n, int(e[0]), int(e[1])))
+				if b != null and b.prog > 0.0:
+					b.better = true
 	loading = false
 	works.load_from(d.get("works", []), small)   # site
 	haz.load_from(d.get("haz"))
@@ -3464,6 +3524,7 @@ func _made(b: Bld) -> void:
 	b.stock[r] = stock_of(b) + n
 	piles.note_made(r, n)
 	piles.show(b)   # a piece is put down
+	firsts.made(b, r, n)
 	if r == "makanan":
 		stats["meals"] = float(stats["meals"]) + n
 	elif r == "keris":
@@ -3650,8 +3711,9 @@ func info_rows(b: Bld) -> Array:
 		if b.drop != null and is_far(b):   # only worth a chip when the walk is the problem
 			out.append(_row("clock", "%d s" % int(round(b.trip)), "warn", "tip_walk"))
 	# ingredients: in stock here / needed for one batch
-	for k: String in def.get("in", {}):
-		var need := float(def["in"][k])
+	var rec := recipe(b)
+	for k: String in rec.get("in", {}):
+		var need := float(rec["in"][k])
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(need)], "bad" if stock_of(b, k) < need - 0.01 else "", "tip_in"))
 	var any: Dictionary = def.get("any", {})
 	for k: String in any:
