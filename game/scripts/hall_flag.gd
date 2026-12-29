@@ -211,8 +211,8 @@ static func _staff(id: String, lvl: int, h: float) -> ArrayMesh:
 			b.box(0.21, 0.028, 0.21, 0, 0.23, 0, Models.ROYAL, MB.GOLD)
 			b.cyl(0.046, 0.06, 0.08, 0, 0.258, 0, Models.ROYAL, MB.GOLD, 6)
 			foot = 0.258
-	var r0 := 0.03 if rich < 4 else 0.033
-	b.cyl(r0 * 0.6, r0, h - foot, 0, foot, 0, wood, MB.WOOD, 6)
+	var r0 := 0.035 if rich < 4 else 0.039   # (a pole that carries a cloth this size, not a wand)
+	b.cyl(r0 * 0.66, r0, h - foot, 0, foot, 0, wood, MB.WOOD, 6)
 	# turned rings: under the cloth, and where a hand would take the cord
 	for y: float in [h - DROP - float(place(id, lvl)["w"]) * 0.5 - 0.06, 0.62]:
 		b.cyl(r0 * 0.98, r0 * 0.98, 0.03, 0, y, 0, Models.ROYAL if rich >= 3 else Models.WL, MB.GOLD if rich >= 3 else MB.WOOD, 6)
