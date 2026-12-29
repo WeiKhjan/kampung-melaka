@@ -730,7 +730,8 @@ static func check(m: Node) -> void:
 	while not g.plan_q.is_empty() and laid_frames < 4000:
 		laid_frames += 1
 		g._tick_plan(0.0501)
-		await _wait(m, 1)
+		if laid_frames % 10 == 0:   # (step by step it was watched above)
+			await _wait(m, 1)
 	_ok(not rp.up() and g.res["tarah"] == 20.0 and is_equal_approx(float(res0["kayu"]) - float(g.res["kayu"]), float(bp["cost"]["kayu"])), "laid: %d beams and %d logs were taken, as the sheet said, and nothing for the tiles out of the stock" % [23 - int(g.res["tarah"]), int(float(res0["kayu"]) - float(g.res["kayu"]))])
 	g.res["tarah"] = 0.0
 
@@ -762,7 +763,8 @@ static func check(m: Node) -> void:
 	while not g.plan_q.is_empty() and laid_frames < 4000:
 		laid_frames += 1
 		g._tick_plan(0.0501)
-		await _wait(m, 1)
+		if laid_frames % 10 == 0:   # (step by step it was watched above)
+			await _wait(m, 1)
 	var rest := rp.kept()
 	_ok(rest == keep[1] + keep[2] + keep[3] and float(g.res["kayu"]) == 0.0, "laid: %d are left in the stock, and it cost nothing" % rest)
 	await _wait(m, 3)
