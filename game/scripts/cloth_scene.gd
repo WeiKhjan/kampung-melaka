@@ -124,6 +124,76 @@ static func at_it(d: Dictionary, anim: String) -> Agents.Unit:
 			return u
 	return null
 
+# ---------- thread from the ships ----------
+
+const LAST_CALL := 70.0       # not later than this in a ship's stay (she lies there about 80 s): the walk is for a ship that is seen
+const QUAY := Vector2(1.5, 2.55)   # where on the jetty the hanks are handed over (in the Harbour's plan)
+
+## Does this weaver set off for the jetty now? Once for every ship, one of them, whoever is not at the loom if there are
+## two. Nothing is paid and nothing waits for it: the work is counted on as if they sat there (Agents, state "work").
+static func sets_off(a: Agents, u: Agents.Unit, b: Game.Bld) -> bool:
+	var g := a.g
+	if g.run != null or g.ship.is_empty() or b.node == null or not is_instance_valid(b.node) or b.prog <= 0.0:
+		return false
+	if not g.ship.get("docked", false) or float(g.ship["t"]) > LAST_CALL or (b.workers > 1 and u.anim == "weave_strap") or u.walking:
+		return false
+	if b.node.has_meta(&"thread_of") and is_same(b.node.get_meta(&"thread_of"), g.ship):
+		return false
+	var pel := g.find(str(D.BETTER[b.id]["needs"]))
+	if pel == null:
+		return false
+	b.node.set_meta(&"thread_of", g.ship)
+	u.state = "thread_go"
+	u.beat = null
+	u.walking = false
+	u.lift = 0.0
+	u.speed = D.WALK
+	a.go(u, g.door(pel))
+	return true
+
+## The walk: to the Harbour's door, out onto the jetty, the hanks taken up, and home with them.
+static func errand(a: Agents, u: Agents.Unit, b: Game.Bld, dt: float) -> void:
+	var g := a.g
+	b.active += 1
+	b.eff += a._pace(u)
+	u.anim = "walk"
+	var pel := g.find(str(D.BETTER[b.id]["needs"]))
+	if pel == null and u.state != "thread_home":
+		u.state = "to_work"
+		a.go(u, g.door(b))
+		return
+	match u.state:
+		"thread_go":
+			if a.step(u, dt):
+				u.state = "thread_quay"
+				u.path = a.indoors(pel, u.pos, a._world(pel, QUAY.x, QUAY.y))
+				u.pi = 0
+		"thread_quay":
+			if a.step(u, dt):
+				u.state = "thread_off"
+				u.pause = 0.9
+				u.pack = Cargo.pack("hanks", 1 if u.fem else 0, 1)
+				u.pack_own = false
+				u.bear = Cargo.bear(u.pack)
+				u.path = a.indoors(pel, u.pos, g.door(pel))
+				u.pi = 0
+		"thread_off":
+			if u.pause > 0.0:
+				u.pause -= dt
+				u.anim = "lift_up"
+				return
+			u.anim = u.bear
+			if a.step(u, dt):
+				u.state = "thread_home"
+				a.go(u, g.door(b))
+		"thread_home":
+			u.anim = u.bear
+			if a.step(u, dt):
+				hanks_home(b)
+				u.state = "idle"
+				u.pause = 0.5
+				u.timer = 0.5
+
 ## Once every step of the game, for every building of the cloth chain (Game._tick).
 static func update(g: Game, b: Game.Bld, dt: float) -> void:
 	if b.id == "pondok_serat" or b.node == null or not is_instance_valid(b.node):

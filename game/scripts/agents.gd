@@ -1553,7 +1553,7 @@ func _dress(u: Unit) -> void:
 	if u.role != "villager" and u.role != "clergy" and u.role != "kin":
 		return
 	var b := u.beat if u.state in BEATING else null
-	if u.pack != "" and not (u.pack_own and u.led) and u.state != "haul" and u.state != "bring" and u.anim != "set_down" and u.anim != "lift_up":
+	if u.pack != "" and not (u.pack_own and u.led) and u.state != "haul" and u.state != "bring" and u.state != "thread_off" and u.state != "thread_home" and u.anim != "set_down" and u.anim != "lift_up":
 		u.pack = ""   # carry: set down
 	if u.pack == u.worn_p and u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t and u.afloat == u.worn_f:
 		return
@@ -2183,6 +2183,8 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 			b.eff += _pace(u) * float(ROAMING.get(b.id, 1.0))
 			if _take_load(u, b):
 				return
+			if b.id == "tenun" and ClothScene.sets_off(self, u, b):   # a ship is in: down to the jetty for bright thread
+				return
 			# ingredients running low: one of the workers goes to the stores for them
 			if b.fetch_t <= 0.0 and b.from != null:
 				b.fetch_t = 1.5
@@ -2193,6 +2195,8 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 			if why != u.why:
 				_routine(u, b, why)
 			_play(u, b, dt)
+		"thread_go", "thread_quay", "thread_off", "thread_home":
+			ClothScene.errand(self, u, b, dt)
 		_:
 			u.state = "idle"
 			u.timer = 0.0

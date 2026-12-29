@@ -126,6 +126,10 @@ static func task(g: Game, u: Agents.Unit) -> Array:
 				return ["fetch:%s:%s" % [u.cargo, _pic(u.dst)], ["walk", u.cargo], ""]
 		"fetch", "butcher", "hunt":
 			return ["hunt", ["target", "daging"], ""]
+		"thread_go", "thread_quay":   # a weaver on the way to a ship for thread
+			return ["thread", ["walk", "pelabuhan"], ""]
+		"thread_off", "thread_home":
+			return ["thread:home", ["walk", _pic(b)], ""]
 		"to_tree", "chop":
 			return ["fell", ["tree", "kayu"], ""]
 		"to_plant", "planting":
