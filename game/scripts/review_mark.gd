@@ -345,6 +345,29 @@ static func check(m: Node) -> int:
 		await _press(m, ui.lay.done_btn)
 		_ok(id + ": Done keeps what is laid", ui.placing.is_empty() and g.blds.size() == stood + line)
 
+	# paving that was taken up and is kept (Repave) is laid first, for nothing, and Undo puts it back where it was kept
+	await _look(m, ist.center())
+	for one: Array in [[0, 2, 0, 1], [0, 9, 0, 0]]:
+		g.repave.stock.assign(one)
+		g.repave.beds = {}   # (three tiles where a path can lie, so that it could all be put back)
+		for j in range(ist.j + 12, ist.j - 12, -1):
+			for i in range(ist.i - 12, ist.i + 12):
+				if g.repave.beds.size() < 3 and g.can_place("jalan", i, j) == "":
+					g.repave.beds[Vector2i(i, j)] = [3 if g.repave.beds.size() == 2 else 1, 0]
+		g.repave.whole = one[1] == 2
+		ui.start_place("jalan")
+		await _rest(m)
+		way = ui.lay.path(rig.ground_at(ui.lay.land().get_center()))
+		var had := g.res.duplicate()
+		var stood := g.blds.size()
+		await _slide(m, way["at"], way["to"], 6)
+		var used: int = int(one[1]) + int(one[3]) - g.repave.kept()
+		_ok("kept paving: %d of 5 laid out of it, the rest paid for" % used, g.blds.size() == stood + 5 and used == mini(5, int(one[1]) + int(one[3])) and (g.res == had) == (used == 5))
+		await _press(m, ui.lay.undo_btn)
+		_ok("kept paving: Undo keeps it again as it was (%s, whole %s), and the stores as they were" % [g.repave.stock, g.repave.whole], g.repave.stock == one and g.repave.beds.size() == 3 and g.repave.whole == (one[1] == 2) and g.repave.can_put_back() == (one[1] == 2) and g.res == had and g.blds.size() == stood)
+		ui.cancel_place()
+	g.repave.clear()
+
 	# ---- 10. a building in hand ----
 	await _look(m, ist.center())
 	ui.start_place("rumah")

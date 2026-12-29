@@ -483,7 +483,10 @@ static func _item(id: String) -> ArrayMesh:
 		"bits_drops":
 			_bits(b, Color(0.55, 0.8, 0.92), 14, 0.1, Vector3(0.7, 1.4, 0.7), MB.GLAZE)
 		"bits_chips":
-			_bits(b, Color(0.96, 0.8, 0.54), 9, 0.16, Vector3(1.3, 0.3, 0.7))
+			for k in 7:
+				var a := k * 2.4
+				var at := Vector3(0.72 * cos(a), 0.74 - k * 0.25, 0.72 * sin(a))
+				ModelsWood.shaving(b, at, Vector3(a * 0.2, a, a * 0.7), 0.42 + 0.1 * (k % 3), ModelsWood.PALE.darkened(0.08 * (k % 3)))
 		"bits_dust":
 			_bits(b, Color(0.95, 0.84, 0.6), 14, 0.1, Vector3(1, 0.8, 1))
 		"ore_face":   # rock face with veins of tin, its front at z = -0.06

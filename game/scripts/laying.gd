@@ -171,8 +171,8 @@ func refresh() -> void:
 			n += (s["laid"] as Array).size()
 		_line.text = L.t("lay_n", [n]) if n > 0 else L.t("lay_how")
 	_line.add_theme_color_override("font_color", UI.RED if red else UI.INK)
-	var cost := {} if tool else g.bill(D.cost(ui.placing["id"], 0))
-	var key := str(cost)
+	var cost := {} if tool else g.price(ui.placing["id"])
+	var key := str(cost) + str(ui.placing["id"])
 	if key != _price_key:
 		_price_key = key
 		for c in _price.get_children():
@@ -181,6 +181,8 @@ func refresh() -> void:
 		for r: String in cost:
 			_price.add_child(ui.icon(r, 24 if ui._wide else 30))
 			_price.add_child(ui.lbl(str(int(cost[r])), 18 if ui._wide else 23, UI.INK))
+		if cost.is_empty() and not tool:   # (paving is kept: the next path is laid out of it)
+			_price.add_child(ui.lbl(Repave.T.t("rp_free"), 18 if ui._wide else 23, UI.JADE))
 
 func _say(text: String) -> void:
 	_note = text
@@ -372,12 +374,15 @@ func _do(t: Vector2i) -> void:
 			_say(why)
 		return
 	var had := g.res.duplicate()
+	var kept := id == "jalan" and g.repave.from_stock(t)   # (paving taken up and kept: it costs nothing, and Undo puts it back there)
+	if kept and not _cur.has("kept"):
+		_cur["kept"] = g.repave.remember()
 	var b := g.place(id, t.x, t.y, false, ui.placing["look"])
 	var paid := {}
 	for r: String in had:
 		if float(g.res[r]) < float(had[r]):
 			paid[r] = float(had[r]) - float(g.res[r])
-	(_cur["laid"] as Array).append([b, paid])
+	(_cur["laid"] as Array).append([b, paid, b.lvl if kept else 0])
 	_stirred = true
 	ui.main.feel.placed(b)
 
@@ -416,7 +421,7 @@ func _take_back(s: Dictionary) -> void:
 	for t: Vector2i in s["off"]:
 		if g.mark_land(t, true) and int(s["off"][t]) > 0:
 			g.tree_hp[t] = int(s["off"][t])
-	g.take_back(s["laid"])
+	g.take_back(s["laid"], s.get("kept", {}))
 	if tool:
 		g._show_marks()
 
