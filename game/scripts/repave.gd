@@ -114,6 +114,18 @@ func lay(t: Vector2i) -> int:
 	_show_pile()
 	return lvl
 
+## Undo of a path laid by hand (Laying, Game.take_back): remember() before the first is laid, unlay() for each that is
+## taken up again. The paving is kept as it was, and so is where it lay.
+func remember() -> Dictionary:
+	return {"beds": beds.duplicate(), "whole": whole}
+
+func unlay(lvl: int, was: Dictionary) -> void:
+	stock[clampi(lvl, 1, 3)] += 1
+	if beds.is_empty():
+		beds = (was.get("beds", {}) as Dictionary).duplicate()
+	whole = bool(was.get("whole", false)) and beds.size() == kept()
+	_show_pile()
+
 ## Nothing is kept any more: the lanes that were are forgotten, and the ground they lay on is ground like any other.
 func _done() -> void:
 	beds.clear()
