@@ -65,9 +65,10 @@ const TROUGH := Vector3(0.2, 0.0, 1.52)   # ... lying along the plot's left edge
 const TROUGH_LEN := 0.7
 
 # ---- the Keris Smithy with charcoal: where its twin bellows stand (every level), and the basket of charcoal
-const SMITH_SEAT := Vector3(0.94, 0.0, 1.68)
-const SMITH_F := 110.0
-const SMITH_COAL := Vector3(0.74, 0.0, 1.9)
+# (before the rack of blades at the left, clear of the grinding wheel and of the pavilion of the third level)
+const SMITH_SEAT := Vector3(0.2, 0.0, 1.64)
+const SMITH_F := 95.0
+const SMITH_COAL := Vector3(0.44, 0.0, 1.93)
 
 static func build(b: MB, id: String, lvl: int) -> void:
 	match id:

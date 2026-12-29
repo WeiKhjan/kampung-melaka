@@ -261,13 +261,14 @@ static func check(m: Node) -> void:
 	var on_sound := func(name: String, _p: Vector3) -> void: heard[name] = int(heard.get(name, 0)) + 1
 	g.sound.connect(on_sound)
 	made0 = g.piles.made.duplicate()
-	var t := {"wraps": 0, "last": house.prog, "anims": {}, "with": 0.0, "off": 0.0, "tin_mode": 0.0, "ore_mode": 0.0, "most": 0.0}
+	var t := {"wraps": 0, "last": house.prog, "anims": {}, "with": 0.0, "off": 0.0, "tin_mode": 0.0, "ore_mode": 0.0, "most": 0.0, "busy": 0.0, "short": 0.0, "away": 0.0}
 	var each := func(dt: float) -> void:
 		if house.prog < float(t["last"]) - 0.5:
 			t["wraps"] = int(t["wraps"]) + 1
 		t["last"] = house.prog
 		t["ore_mode" if g.out_res(mine) == "bijih" else "tin_mode"] += dt
 		t["most"] = maxf(float(t["most"]), g.ways.about("bijih"))
+		t["short" if house.idle_reason == "no_input" else "busy" if house.eff > 0.0 else "away"] += dt
 		var step := Life.stage("relau", house.prog)
 		for u in a.folk:
 			if u.work == house and u.state == "work" and not u.walking and u.beat != null and u.why == "":
@@ -280,6 +281,7 @@ static func check(m: Node) -> void:
 	var ore := float(g.piles.made.get("bijih", 0.0)) - float(made0.get("bijih", 0.0))
 	var cast := float(g.stats.get(Firsts.CAST, 0.0))
 	print("  in %.0f s: %.0f ore mined, %.0f tin cast at the house in %d batches; the mine sent ore for %.0f s and cast tin for %.0f s; at most %.0f ore lay about" % [secs, ore, cast, int(t["wraps"]), float(t["ore_mode"]), float(t["tin_mode"]), float(t["most"])])
+	print("  the house worked %.0f s, waited %.0f s for ore, had nobody there %.0f s" % [float(t["busy"]), float(t["short"]), float(t["away"])])
 	_ok(ore >= 22.0 and int(t["wraps"]) >= 2 and cast >= 12.0, "ore was mined, carried to the house and smelted")
 	_ok(cast <= ore + 0.01 and float(t["most"]) < D.ORE_AHEAD + 11.0 * D.level_mult(mine.lvl) * g.bonus(mine) + 0.01, "a block from every ore and no more; never much more than %d ore lying about" % int(D.ORE_AHEAD))
 	var want: Array = ["blow_bellows", "pour_tin", "stack_tin", "pan"]

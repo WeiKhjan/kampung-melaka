@@ -313,15 +313,15 @@ const NOON := ["eat 12 seat=floor f45", "drink 8.4 f50", "sit_floor 12 f45", "do
 ## Read as WORK is (work(id, lvl, slot, true)); a workshop that is not named here keeps its usual routine.
 const BETTER := {
 	"tukang": [
-		["forge 19.2 0.72,0.86,0.07 f90 prop=none", "wipe_brow 3.6 f60", "forge 12.8 f90 prop=none", "polish 14 0.36,1.86 f45", "idle 2.5"],
-		["blow_bellows 12 0.94,1.68,0.12 f110 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "carve 10 0.5,1.7 f50"],
-		["polish 14 1.5,1.5 f30", "carve 10 1.6,1.7 f45", "drink 4.2"],
+		["forge 19.2 0.72,0.86,0.07 f90 prop=none", "wipe_brow 3.6 f60", "forge 12.8 f90 prop=none", "polish 14 1.12,1.93 f45", "idle 2.5"],
+		["blow_bellows 12 0.2,1.64,0.12 f95 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "carve 10 1.58,1.94 f50"],
+		["polish 14 1.35,1.78 f30", "carve 10 f45", "drink 4.2"],
 		["split_wood 11.4 1.75,1.7 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.8,1.8 f40"],
 	],
 	"tukang@3": [
-		["forge 19.2 0.5,1.78 f75", "wipe_brow 3.6 f50", "forge 12.8 f75", "polish 14 0.3,1.9 f45", "idle 2.5"],
-		["blow_bellows 12 0.94,1.68,0.12 f110 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "polish 7 1.95,1.45 f45"],
-		["polish 14 0.25,1.6 f50", "carve 10 0.3,1.7 f45", "drink 4.2"],
+		["forge 19.2 1.12,1.93 f80", "wipe_brow 3.6 f50", "forge 12.8 f80", "polish 14 f45", "idle 2.5"],
+		["blow_bellows 12 0.2,1.64,0.12 f95 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "polish 7 1.95,1.45 f45"],
+		["polish 14 1.97,0.95 f45", "carve 10 1.97,1.1 f45", "drink 4.2"],
 		["split_wood 11.4 1.95,1.85 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.9,1.95 f40"],
 	],
 	"lombong": [
