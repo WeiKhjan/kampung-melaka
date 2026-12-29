@@ -1,41 +1,94 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
-// The cloth of a state flag on its staff (scripts/hall_flag.gd): a real picture, shown whole and in its own colours.
-// The mesh lies in x 0..1 (hoist to fly) and y -0.5..0, UV = the picture. Everything that moves is here, nothing in
-// script: the folds run out from the staff with the wind of the game, a squall whips the cloth, and in steady rain
-// it is heavy and hangs. Seen from behind it is the same cloth, so the picture is mirrored there, as on a real flag.
+render_mode cull_disabled, diffuse_burley;
+// The cloth of a state flag on its staff (scripts/hall_flag.gd): the state's own picture, whole and the right way
+// round, on dyed cotton that stands in the village's light like the walls beside it.
+// The mesh lies in x 0..1 (hoist to fly) and y -0.5..0, UV = the picture; left of it (UV2.x 1) the canvas heading
+// and (UV2.x 2) the cords round the staff. Everything that moves is here, nothing in script: folds roll out from
+// the staff with the wind of the game, a squall whips the cloth, and in steady rain it is heavy and hangs.
+// Its light is the game's own: the sun of the hour on the folds' real slopes, the shade of the hall, the mist,
+// the night. Thin cloth lets the sun through: with the sun behind it the folds glow where they face it.
+// Seen from behind it is the same cloth, so the picture is mirrored there, as on a real flag.
 global uniform float wind_power;
 global uniform float precipitation;
+global uniform vec4 sun_key;        // xyz towards the sun
 global uniform float night_glow;
+global uniform float fine_detail;   // 0 in the Saver setting: no weave
 uniform sampler2D flag : source_color, filter_linear_mipmap, repeat_disable;
-varying float v_fold;
+// the dye (HallFlag.DYE, and HallFlag.dyed says the same in script): how much of the picture's colour is kept,
+// how far black is lifted, how much it is greyed, the warmth of the thread
+uniform vec4 dye = vec4(0.72, 0.03, 0.1, 0.0);
+uniform vec3 thread = vec3(1.0, 0.96, 0.88);
+varying float v_thin;   // how much sun comes through here (fragment to light)
+varying float v_flat;   // how squarely the cloth still faces its own front: 1 flat, less on the flank of a fold
 #include "flag_wave.gdshaderinc"
 
 void vertex() {
-	float fold;
-	flag_wave(VERTEX, UV, NODE_POSITION_WORLD, TIME, wind_power, precipitation, fold);
-	v_fold = fold;
-}
-
-// What has to be given so that the game's tone curve (filmic, white 3) puts out exactly `y`: the flag keeps its colours.
-vec3 untone(vec3 y) {
-	const float ka = 0.88;
-	const float kb = 0.6;
-	const float kc = 0.1;
-	const float kd = 0.2;
-	const float ke = 0.01;
-	const float kf = 0.3;
-	const float kw = 3.0;
-	float wt = (kw * (ka * kw + kc * kb) + kd * ke) / (kw * (ka * kw + kb) + kd * kf) - ke / kf;
-	vec3 t = min(y, vec3(1.0)) * wt + ke / kf;
-	vec3 qa = ka * (1.0 - t), qb = kc * kb - t * kb, qc = kd * ke - t * kd * kf;
-	return (-qb + sqrt(max(qb * qb - 4.0 * qa * qc, vec3(0.0)))) / (2.0 * qa);
+	v_flat = 1.0;
+	if (UV.x >= 0.0 && UV2.x < 0.5) {
+		float ph = flag_phase(NODE_POSITION_WORLD);
+		vec3 p = flag_at(UV, ph, TIME, wind_power, precipitation);
+		vec3 pu = flag_at(UV + vec2(0.02, 0.0), ph, TIME, wind_power, precipitation);
+		vec3 pv = flag_at(UV + vec2(0.0, 0.04), ph, TIME, wind_power, precipitation);
+		VERTEX = p;
+		// (the slopes told a little steeper than they are, as the walls' reliefs are: seen from a rooftop away,
+		// a fold must still read as a fold)
+		vec3 du = pu - p, dv = pv - p;
+		du.z *= 1.6;
+		dv.z *= 1.6;
+		NORMAL = normalize(cross(dv, du));
+		v_flat = NORMAL.z;
+	}
+	// its shadow is thrown from a little way behind it, along the sun's own ray,, so that thin cloth does not stand in its own shade
+	// (the sun that comes through it is its light)
+	if (IN_SHADOW_PASS) {
+		VERTEX -= (sun_key.xyz * mat3(MODEL_MATRIX)) * 0.6 / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
+	}
 }
 
 void fragment() {
-	vec3 c = texture(flag, UV).rgb;
-	float shade = 1.0 - 0.17 * clamp(0.5 + 0.5 * v_fold, 0.0, 1.0) - (FRONT_FACING ? 0.0 : 0.07);   // a fold's far side, and the side away from us
-	vec3 dusk = mix(vec3(1.0), vec3(0.36, 0.42, 0.56), night_glow);            // by night it is cloth in the dark, not a lamp
-	vec3 grey = mix(vec3(1.0), vec3(0.8, 0.84, 0.88), precipitation);        // under rain clouds nothing is in the sun
-	ALBEDO = untone(c * shade * dusk * grey);
+	vec2 uv = UV;
+	float px = max(length(dFdx(uv)), length(dFdy(uv)));
+	vec3 c;
+	float thin = 1.0;   // how much sun comes through
+	if (UV2.x > 1.5) {          // cords of hemp
+		c = vec3(0.42, 0.31, 0.17) * (0.85 + 0.15 * sin(uv.y * 900.0));
+		thin = 0.0;
+	} else if (UV2.x > 0.5) {   // the heading: a band of stout canvas, stitched
+		c = vec3(0.55, 0.47, 0.33);
+		c *= 1.0 - 0.12 * smoothstep(0.012, 0.008, abs(uv.x + 0.009)) * (1.0 - smoothstep(0.004, 0.012, px));
+		thin = 0.15;
+	} else {
+		c = texture(flag, uv).rgb;
+		// dyed cotton: no screen white and no pitch black, the colours a touch deeper and softer, the white warm
+		c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), dye.z);
+		c = (c * dye.x + dye.y) * thread;
+		// the hem: cloth turned over and sewn down round the three free edges
+		float edge = min(1.0 - uv.x, 0.5 * min(uv.y, 1.0 - uv.y));
+		float hem = 1.0 - smoothstep(0.02, 0.026, edge);
+		c *= 1.0 - 0.1 * hem;
+		thin = 1.0 - 0.45 * hem;
+		if (fine_detail > 0.5) {   // the weave, close by
+			float weave = sin(uv.x * 420.0) * sin(uv.y * 210.0);
+			c *= 1.0 + 0.04 * weave * (1.0 - smoothstep(0.0012, 0.003, px));
+		}
+		c *= 1.0 - 0.22 * precipitation;   // wet cloth is darker
+	}
+	// the flank of a fold stands aslant to every light there is, the sky's too: it is the darker part of the cloth
+	c *= mix(0.6, 1.0, smoothstep(0.72, 0.99, abs(v_flat)));
+	c *= 1.0 - 0.25 * night_glow;   // by night it is cloth in the dark, the palest thing there, and no lamp
+	ALBEDO = c;
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.15;
+	v_thin = thin;
+}
+
+void light() {
+	float thin = v_thin;
+	float nl = dot(NORMAL, LIGHT);
+	// a soft cloth takes light a little round the bend; what faces away lets some of it through
+	float lit = clamp((nl + 0.18) / 1.18, 0.0, 1.0);
+	float through = clamp(0.04 - nl * 1.5, 0.0, 0.85) * thin * (0.2 + 0.8 * sun_key.w);   // (the moon does not shine through)
+	DIFFUSE_LIGHT += (lit + through) * ATTENUATION * LIGHT_COLOR / PI;
+	vec3 h = normalize(LIGHT + VIEW);
+	SPECULAR_LIGHT += pow(clamp(dot(NORMAL, h), 0.0, 1.0), 14.0) * 0.05 * ATTENUATION * LIGHT_COLOR;
 }
