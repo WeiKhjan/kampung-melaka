@@ -218,7 +218,7 @@ const LINES := {
 	],
 	"water_draw": [
 		["这井水真清凉！", "How cool and clear it is!", "Sejuk dan jernih airnya!"],
-		["再拉一桶就满了。", "One more bucket and it's full.", "Setimba lagi, penuhlah."],
+		["再拉一次就满了。", "One more haul and it's full.", "Tarik sekali lagi, penuhlah."],
 	],
 	"water_home": [
 		["带水回家，慢慢走。", "Water for home. Slowly does it.", "Air untuk rumah. Jangan tumpah!"],

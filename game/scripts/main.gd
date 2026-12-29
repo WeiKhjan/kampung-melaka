@@ -1058,6 +1058,8 @@ func _process(dt: float) -> void:
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("SITE ", game.piles.report())
 			print("STATE ", Demo.state(self))
+			if game.water.on():
+				print("HOMES ", game.water.report())
 			print("STORY ", Demo.tale(self))
 			_bot = false
 			get_tree().quit()

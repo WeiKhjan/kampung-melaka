@@ -93,6 +93,8 @@ var grace := 0          # no home counts as short before this day
 var told := {}          # notices given: "first", "well"
 var most := 0           # the most that were ever out at once (checks)
 var fetched := 0.0      # water poured into house jars since the kampung began (checks)
+var dry_time := 0.0     # home-seconds that homes were short, and
+var worst := 0          # the most of them at once (the auto-player's report)
 var ended := ""         # why the last trip that was broken off ended (checks)
 var _t := 0.0
 var _short := 0
@@ -114,6 +116,8 @@ func clear() -> void:
 	grace = GRACE + 1
 	most = 0
 	fetched = 0.0
+	dry_time = 0.0
+	worst = 0
 	_short = 0
 	_dry = 0
 
@@ -201,9 +205,11 @@ func tick(dt: float) -> void:
 		if short(b):
 			_short += 1
 			_dry += b.res
+			dry_time += 0.5
 		low = low or (b.res > 0 and days(b) < LOW_DAYS)
 		if b.res > 0 and out_of(b) == 0:
 			_least = minf(_least, days(b))
+	worst = maxi(worst, _short)
 	if low and not told.has("well") and not _any_source():
 		told["well"] = true
 		g.toast.emit(L.t("water_well"), 0)
@@ -884,6 +890,18 @@ func saying(u: Agents.Unit) -> String:
 		POUR, FEET:
 			return "water_pour"
 	return "water_home" if u.cargo == "air" and u.home != null and u.dst == u.home else ""   # (the player's own villager)
+
+## How the households have fared for water, in a line (the auto-player's log).
+func report() -> String:
+	var have := 0.0
+	var all := 0.0
+	var homes := 0
+	for b in g.blds:
+		if is_home(b) and b.res > 0:
+			homes += 1
+			have += jar(b)
+			all += room(b)
+	return "%d homes, %d Wells, the jars %d %% full, %d loads fetched, the most out at once %d; short now %d, at the worst %d, %.0f home-minutes in all; happiness %.1f lower for it" % [homes, g.count("perigi"), int(100.0 * have / maxf(1.0, all)), int(fetched / TRIP), most, _short, worst, dry_time / 60.0, dip()]
 
 # ---------- the save ----------
 
