@@ -2,12 +2,12 @@ extends SceneTree
 ## One minute of the game's own sound at one view of the big demo town, for when nobody can listen. The engine's
 ## movie writer mixes the sound of every picture into the film; tools/sound_views.sh runs the six views, cuts the
 ## minute out of each film and draws its loudness and its spectrum (tools/audio/check.py view).
-##   xvfb-run -a godot --path game --rendering-driver opengl3 --audio-driver Dummy --resolution 160x120 --fixed-fps 30 \
-##       --write-movie OUT.avi --script ../tools/sound_views.gd -- --fresh --demo=city --steady=30 --seed=1 --view=beach_day
+##   xvfb-run -a godot --path game --rendering-driver opengl3 --audio-driver Dummy --resolution 160x120 --fixed-fps 20 \
+##       --write-movie OUT.avi --script ../tools/sound_views.gd -- --fresh --demo=city --steady=20 --seed=1 --view=beach_day
 ## Views: beach_day, river_night, market_noon, forest_afternoon, rain_evening, far_dawn.
 ## The film's last MINUTE seconds are the view (the kampung is built and the sound settles before that).
 
-const FPS := 30
+const FPS := 20          # pictures to the second (the same as --fixed-fps and --steady in tools/sound_views.sh)
 const SETTLE := 14.0     # seconds before the minute: the beds and the music come in, the people take their places
 const MINUTE := 60.0
 
@@ -103,6 +103,8 @@ func _run() -> void:
 	print("VIEW %s: at %.1f, %.1f, zoom %.1f, hour %.2f, rain %.1f, place %s" % [view, where.x, where.z, zoom, t, rain, Terrain.site()["id"]])
 	for k in int(SETTLE * FPS):
 		await process_frame
+		rig.target = where           # (the game's own opening look at the kampung is not wanted)
+		rig.zoom = zoom
 	var most := 0
 	sfx.heard.clear()
 	sfx.tracing = true
@@ -130,5 +132,9 @@ func _run() -> void:
 	for n: String in names:
 		shots += "%s x%d  " % [n, count[n]]
 	print("VIEW %s one-shots in the minute: %d: %s" % [view, sfx.heard.size(), shots])
+	var heard := ""
+	for v: Dictionary in sfx.voices():
+		heard += "%s %.2f  " % [v["id"], v["gain"]]
+	print("VIEW %s buildings heard at the end: %s" % [view, heard if heard != "" else "none"])
 	print("VIEW %s done: hour %.2f, at most %d voices at once, a bed or track began at no more than %.4f" % [view, sky.t, most, float(sfx.mix()["start"])])
 	quit(0)

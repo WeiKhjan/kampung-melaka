@@ -412,7 +412,7 @@ func _mixer(tell: bool) -> Array:
 	var near: Dictionary = await _go("the school, close", 21.0, 21.5, 4.0)
 	var near_hear := sfx._hear(Vector3(21.0, 0.0, 21.0)).x
 	var near_blds := sfx.voices().size()
-	var far: Dictionary = await _go("the school, from afar", 21.0, 21.5, 60.0 * Terrain.K)
+	var far: Dictionary = await _go("the school, from afar", 21.0, 21.5, Terrain.N * 0.9)      # (the whole land on the screen)
 	var far_hear := sfx._hear(Vector3(21.0, 0.0, 21.0)).x
 	_check(float(near.get("amb_class", 0.0)) > 0.3 and near_blds >= 1, "close to the school the lesson should be clear (%.3f, %d buildings heard)" % [float(near.get("amb_class", 0.0)), near_blds])
 	_check(float(far.get("amb_class", 0.0)) < 0.02 and sfx.voices().is_empty(), "from afar no single building should be heard (%.3f, %d)" % [float(far.get("amb_class", 0.0)), sfx.voices().size()])
@@ -435,7 +435,7 @@ func _mixer(tell: bool) -> Array:
 			faint = minf(faint, float(sfx.heard[k][3]))
 	_check(strokes >= 4 and faint > 0.1, "close to the smithy the hammer should be heard, and clearly (%d strokes, the faintest %.3f)" % [strokes, faint])
 	mark = sfx.heard.size()
-	await _go("the smithy, from afar", 35.0, 31.0, 60.0 * Terrain.K, 20.0)
+	await _go("the smithy, from afar", 35.0, 31.0, Terrain.N * 0.9, 20.0)
 	var still := 0
 	for k in range(mark, sfx.heard.size()):
 		if sfx.heard[k][0] in ["hammer_anvil", "bellows", "quench"]:

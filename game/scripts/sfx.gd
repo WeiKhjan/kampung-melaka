@@ -652,7 +652,7 @@ func _hear(pos: Vector3) -> Vector2:
 	if dist > reach * 2.6:
 		return Vector2.ZERO
 	var g := 1.0 / (1.0 + 1.5 * pow(dist / reach, 2.0))
-	g *= lerpf(1.0, 0.22, pow(_zt, 0.8))       # the whole island at once is a faint blend
+	g *= lerpf(1.0, 0.15, smoothstep(0.15, 0.7, _zt))   # close by every stroke is clear; the whole island at once is a faint blend
 	var vs := get_viewport().get_visible_rect().size
 	var half_w := maxf(1.0, 0.5 * _zoom * maxf(1.0, vs.x / maxf(1.0, vs.y)))
 	return Vector2(g, clampf(d.dot(RIGHT) / half_w, -1.0, 1.0))
@@ -1246,7 +1246,7 @@ func _scan_buildings() -> void:
 	if not _has_rig or not (blds is Array) or not started or not Prefs.sound:
 		_voices.clear()
 		return
-	var zg := 1.0 - smoothstep(0.3, 0.85, _zt)      # zoomed right out, buildings melt into the bed
+	var zg := 1.0 - smoothstep(0.3, 0.58, _zt)      # with the whole land on the screen, buildings have melted into the bed
 	var reach := 2.5 + _zoom * 0.45
 	var best: Array = []
 	var houses := 0.0
