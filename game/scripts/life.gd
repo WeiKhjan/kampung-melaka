@@ -196,9 +196,9 @@ const WORK := {
 	# The Weaving House: all of it on the open verandah (floor 0.3). Fibre is rolled and spun into yarn; then the cloth is
 	# woven on a loom tied to a post of the house and to the weaver's back (ModelsCloth.AT_WEAVE, AT_SPIN, AT_TWIST).
 	"tenun": [
-		["twist_yarn 6.4 0.34,1.1,0.3 f50 at=yarn", "weave_strap 40 0.24,1.5,0.3 f90 prop=none at=weave"],
-		["spin_wheel 20.8 1.2,1.2,0.3 f20 prop=none", "twist_yarn 6.4 0.34,1.1,0.3 f50 at=weave", "drink 4.2 f30 at=weave", "show_cloth 3.8 f40 at=weave"],
-		["twist_yarn 12.8 0.74,1.08,0.3 f40", "idle 2.5 1.3,1.86 f60 go=carry load=cargo_kain", "talk 4.8 f50"],
+		["twist_yarn 6.4 0.47,1.08,0.3 f45 at=yarn", "weave_strap 40 0.24,1.5,0.3 f90 prop=none at=weave"],
+		["spin_wheel 20.8 1.2,1.2,0.3 f20 prop=none", "twist_yarn 6.4 0.47,1.08,0.3 f45 at=weave", "drink 4.2 f30 at=weave", "show_cloth 3.8 f40 at=weave"],
+		["twist_yarn 12.8 0.8,1.06,0.3 f40", "idle 2.5 1.3,1.86 f60 go=carry load=cargo_kain", "talk 4.8 f50"],
 		["sweep 6.4 0.9,1.92 f60", "idle 2.5 1.72,1.86 f330 go=carry load=cargo_serat", "talk 4.8 f40"],
 	],
 	# The Dye Yard: stir the red and brown jars, lift cloth from the indigo jar and watch it turn blue in the air, hang

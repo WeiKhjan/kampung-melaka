@@ -177,11 +177,10 @@ static func _item(id: String) -> ArrayMesh:
 			b.at(0.3, 0, -0.12)
 			ModelsCloth.basket_of_cloth(b)
 			b.reset()
-		"dye_pole":
-			b.tube(PackedVector3Array([Vector3(0, -0.3, 0), Vector3(0, 0.02, 0.002), Vector3(0, 0.2, 0)]), 0.0115, ModelsCloth.BAMBOO.lightened(0.05), MB.COL, 6)
-			for y: float in [-0.12, 0.05, 0.16]:
-				b.torus(0.0118, 0.0025, 0, y, 0, ModelsCloth.BAMBOO.darkened(0.3), MB.COL, 6, 3)
-			b.tube(PackedVector3Array([Vector3(0, -0.3, 0), Vector3(0, -0.1, 0)]), 0.0125, ModelsCloth.SAPPAN.darkened(0.25), MB.COL, 6)
+		"dye_pole":   # a stout dark stick, longer than the jar is deep, so that it is seen over the rim and over the hands; red as far as the dye goes
+			b.tube(PackedVector3Array([Vector3(0, -0.3, 0), Vector3(0, 0.02, 0.002), Vector3(0, 0.25, 0)]), 0.0145, Color(0.36, 0.22, 0.12), MB.WOOD, 6)
+			b.sph(0.019, 0, 0.25, 0, Color(0.36, 0.22, 0.12).lightened(0.1), MB.WOOD, Vector3.ONE, 6, 4)
+			b.tube(PackedVector3Array([Vector3(0, -0.3, 0), Vector3(0, -0.07, 0)]), 0.0165, ModelsCloth.SAPPAN, MB.COL, 6)
 		"dye_swirl":   # froth carried round on the dye, and the ring the pole makes
 			for k in 7:
 				var a := k * 0.4
@@ -463,13 +462,13 @@ static func _stir(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> v
 	var x := cos(a)
 	var z := sin(a)
 	AnimsWork._feet(p, r, 0.036, 0.006, 0.2)
-	p[J.HIPS] = Vector3(x * 0.018, -0.014 - z * 0.004, z * 0.014 - 0.012)
+	p[J.HIPS] = Vector3(x * 0.018, -0.014 - z * 0.004, z * 0.014)
 	p[J.HIPR] = Vector3(0.05 + z * 0.05, x * 0.1, x * -0.05)
 	p[J.CHEST] = Vector3(0.14 + z * 0.12, x * 0.16, x * -0.08)
 	p[J.HEAD] = Vector3(0.14, x * 0.08, 0)
 	# the pole leans on the jar's rim: its foot goes round below, the hands round above, wider
-	var low := Vector3(-x * 0.03, 0.12, JAR_Z - z * 0.03)
-	var top := Vector3(x * 0.06 - 0.015, 0.33, 0.15 + z * 0.04)
+	var low := Vector3(-x * 0.035 - 0.01, 0.12, JAR_Z - 0.01 - z * 0.03)
+	var top := Vector3(x * 0.06 - 0.015, 0.315, 0.185 + z * 0.03)   # (upright before the face, not into it)
 	var dir := (top - low).normalized()
 	AnimsWork._two(p, r, top, AnimsWork._aim(dir), 0.1, 0.55)
 	p[J.PROP_P] = Vector3(0, 0, JAR_Z)

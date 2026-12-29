@@ -140,7 +140,7 @@ static func pose(m: Node, how: String) -> void:
 ## Somebody who has a routine there does it at these places: [building, slot, motion, where, facing].
 const SPOTS := [["pondok_serat", 0, "peel_bark", ModelsCloth.AT_PEEL, 90.0], ["pondok_serat", 0, "beat_bark", ModelsCloth.AT_BEAT, 0.0],
 	["pondok_serat", 1, "comb_fibre", ModelsCloth.AT_COMB, 0.0], ["tenun", 0, "weave_strap", ModelsCloth.AT_WEAVE, 90.0],
-	["tenun", 1, "spin_wheel", ModelsCloth.AT_SPIN, ModelsCloth.SPIN_FACE], ["tenun", 0, "twist_yarn", ModelsCloth.AT_TWIST, 50.0]]
+	["tenun", 1, "spin_wheel", ModelsCloth.AT_SPIN, ModelsCloth.SPIN_FACE], ["tenun", 0, "twist_yarn", ModelsCloth.AT_TWIST, 45.0]]
 const MOTIONS := {"pondok_serat": ["peel_bark", "beat_bark", "comb_fibre"], "tenun": ["twist_yarn", "spin_wheel", "weave_strap"], "celup": ["stir_dye", "lift_dye", "hang_dyed"]}
 
 static func _still(g: Game) -> void:

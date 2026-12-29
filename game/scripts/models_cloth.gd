@@ -60,7 +60,7 @@ const DECK := Rect2(0.06, 0.86, 1.42, 0.92)   # x, z, width, depth
 const AT_WEAVE := Vector3(0.24, FLOOR, 1.5)   # facing the post on the right
 const LOOM_POST := Vector3(0.98, FLOOR, 1.5)  # a post of the house: the loom is tied to it
 const AT_SPIN := Vector3(1.2, FLOOR, 1.2)
-const AT_TWIST := Vector3(0.34, FLOOR, 1.1)      # (clear of the loom's post as the camera sees it)
+const AT_TWIST := Vector3(0.47, FLOOR, 1.08)     # (between the weaver and the loom's post as the camera sees it)
 const RAIL := Vector3(0.62, FLOOR + 0.5, 0.96)   # the middle of the rail of skeins under the eaves; along x
 const RAIL_LEN := 1.0
 const HANKS := 6                              # hanks of ship thread that find room on it
@@ -572,7 +572,7 @@ static func _tenun(b: MB, lvl: int) -> void:
 	mat(b, AT_SPIN.x + 0.02, FLOOR, AT_SPIN.z + 0.1, 0.42, 0.46, Color(0.86, 0.74, 0.46))
 	mat(b, AT_TWIST.x, FLOOR, AT_TWIST.z + 0.02, 0.3, 0.3, Color(0.7, 0.5, 0.32))
 	if lvl >= 2:   # (a third pair of hands twists yarn as well)
-		mat(b, 0.74, FLOOR, 1.1, 0.28, 0.28, Color(0.7, 0.5, 0.32))
+		mat(b, 0.8, FLOOR, 1.08, 0.28, 0.28, Color(0.7, 0.5, 0.32))
 	# ---- the spinning wheel's stand (the wheel itself: ClothScene)
 	b.base = spin_frame()
 	wheel_stand(b)
