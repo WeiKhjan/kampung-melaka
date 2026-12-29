@@ -38,7 +38,9 @@ var walked := 0.0                # tiles, all told (checks)
 var driver: Agents.Unit = null   # the farmer at the plough's handle (Agents._play asks: see drive)
 var driver_near := false
 var since := EVERY - 1         # plantings since it last ploughed
-var _await := 0.0                # seconds it still waits at the head of the furrow for the farmer
+var _await := 0.0                # seconds it has stood in the furrow with nobody at the handle
+var _driven := -9                # the frame in which the ploughman last answered
+const PATIENCE := 6.0            # so long it stands for a farmer; then the plough is taken off and it goes out by itself
 var _was := 0.0
 var _then_lie := false
 var _ploughed := false
@@ -59,6 +61,18 @@ static func settle(game: Game, bld: Game.Bld) -> void:
 ## Is the furrow being drawn now (from the head of the furrow to its end)?
 func pulling() -> bool:
 	return doing == "plough" and path.size() == 2
+
+## Is a farmer of this field at the plough now? (One who was called away, went home or stopped answering is none.)
+func driven() -> bool:
+	return driver != null and is_instance_valid(driver.node) and driver.work == b and driver.state == "work" and Engine.get_process_frames() - _driven <= 3
+
+## The plough is taken off: nobody of the field came to hold it. It walks out by itself, and the plot is planted.
+func _unhitch() -> void:
+	Paddy.hold(b, false)
+	_ploughed = true
+	doing = "walk"
+	driver = null
+	driver_near = false
 
 ## Where the ploughman stands, on the map.
 func handle() -> Vector2:
@@ -83,10 +97,12 @@ static func drive(a: Agents, u: Agents.Unit, bld: Game.Bld, dt: float) -> bool:
 					a._start_beat(u, bld, q)
 					break
 		return false
-	if k.driver == null or not is_instance_valid(k.driver.node) or k.driver.work != bld or k.driver.state != "work":
+	if not k.driven():
 		k.driver = u
+		k.driver_near = false
 	if k.driver != u:
 		return false
+	k._driven = Engine.get_process_frames()
 	var want := k.handle()
 	var d := want - u.pos
 	var far := d.length()
@@ -172,7 +188,7 @@ func _place() -> void:
 	beast.rotation.z = 0.16 * lie
 	far.position.y = -0.135 * lie
 	if plough != null:
-		plough.visible = doing == "plough" and at.y < Paddy.LANE_Z - 0.1   # put to it at the edge of the plot
+		plough.visible = pulling()   # put to it at the head of the furrow, taken off at its end
 		bird.visible = near and lie < 0.15        # the egret is off while it rolls in the mud
 		bird.position.y = 0.365 + 0.006 * sin(clock * 2.3)
 
@@ -212,9 +228,16 @@ func _walk(dt: float) -> void:
 	var quick := 1.5 if doing == "plough" else 1.0
 	face += clampf(diff, -TURN * quick * dt, TURN * quick * dt)
 	going = 0.08   # shifting its feet as it turns
-	if pulling() and driver != null and not driver_near and _await > 0.0:
-		_await -= dt   # at the head of the furrow: the farmer is coming to take the handle
-		return
+	if pulling():   # the plough never goes by itself: it stands until a farmer of the field has the handle
+		if not driven():
+			driver = null
+			driver_near = false
+		if not driver_near:
+			_await += dt
+			if _await > PATIENCE:
+				_unhitch()
+			return
+		_await = 0.0
 	if absf(diff) < 0.25 and not _someone_ahead():
 		var s := minf((PULL if doing == "plough" else WALK) * dt, d.length())
 		at += Vector2(sin(face), cos(face)) * s   # always the way it faces
@@ -269,11 +292,11 @@ func _think(dt: float) -> void:
 	if in_wallow:
 		path.append(Vector2(Paddy.WALLOW.x, Paddy.LANE_Z))   # up on to the path first
 	var due := since >= (EVERY - 2 if b.prog > 0.5 else EVERY - 1)
-	if free and due and not _ploughed and not night:
+	if free and due and not _ploughed and not night and b.workers > 0:   # (nobody works there: no ploughing)
 		path.append(ENTRY)
 		path.append_array(FURROWS)
 		doing = "plough"
-		_await = 4.0
+		_await = 0.0
 		since = -1 if b.prog > 0.5 else 0
 		Paddy.hold(b, true)
 	elif not night and b.workers > 0 and b.prog > Game.RICE_GOLD and due:   # the harvest is near: it waits where it will go down to plough

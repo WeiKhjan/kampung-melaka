@@ -233,6 +233,13 @@ static func check(m: Node) -> void:
 	hold.g = g
 	hold.only = f
 	m.add_child(hold)
+	for c in f.node.get_children():   # the stages are those of the rice: the buffalo stands by meanwhile (it would hold a plot back
+		if c is Kerbau:               # for its plough, when chance has it start just now)
+			var k := c as Kerbau
+			if k.doing == "plough":
+				k._unhitch()
+			k.path = []
+			k.set_process(false)
 	var before: Array = []
 	var total := Paddy.lay(f.lvl).at.size()
 	var shown: Array = []
@@ -303,6 +310,9 @@ static func check(m: Node) -> void:
 	if m.arg("marks") != "":
 		print("PADDY pictures only" if _bad == 0 else "PADDY %d wrong" % _bad)
 		return
+	for c in f.node.get_children():
+		if c is Kerbau:
+			(c as Kerbau).set_process(true)
 	# ---- drawn in no more calls than before: the model's surfaces and one MultiMesh ----
 	var calls := f.mesh.mesh.get_surface_count() + 1
 	var more := 0
@@ -345,21 +355,31 @@ static func check(m: Node) -> void:
 	var farmers := 0
 	var close := 9.0
 	var ploughing := 0.0
-	var led := 0
-	var held := 0
+	var led := 0.0     # seconds of the game's time the plough moved
+	var held := 0.0    # ... with a farmer of the field at its handle
+	var out := 0.0     # ... the plough to be seen
+	var gone := 0.0
 	var off := 0.0
 	var made := g.res.get("padi", 0.0) as float
 	var bare := true
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 16000 and not (mine.did.has("plough") and mine.k.doing != "plough" and Time.get_ticks_msec() - t0 > 6000):
+	# (by the game's own time, not the clock on the wall: a busy machine draws few frames)
+	while gone < 60.0 and not (led >= 1.0 and mine.k.doing != "plough" and gone > 8.0):
 		await tree.process_frame
+		if led < 1.0 and mine.k.doing != "plough" and mine.k._ploughed:   # nobody came to hold it and it gave up, as it should:
+			mine.k._ploughed = false                                      # once more, until the farmers are at their work
+			mine.k.since = Kerbau.EVERY
+		var step := tree.root.get_process_delta_time()
+		gone += step
 		for w in herd:
 			_watch(g, w)
-		if mine.k.pulling() and mine.k.going > 0.1:
-			led += 1
-			if mine.k.driver != null:
-				held += 1
-				off = maxf(off, mine.k.driver.pos.distance_to(mine.k.handle()))
+		if mine.k.plough.visible:
+			out += step
+		if mine.k.plough.visible and mine.k.going > 0.1:
+			led += step
+			var u := mine.k.driver
+			if u != null and u.work == f and u.state == "work" and u.pos.distance_to(mine.k.handle()) < 0.3:
+				held += step
+				off = maxf(off, u.pos.distance_to(mine.k.handle()))
 		if mine.k.doing == "plough":
 			ploughing += tree.root.get_process_delta_time()
 			var l := Paddy.lay(f.lvl)
@@ -374,8 +394,8 @@ static func check(m: Node) -> void:
 					if Paddy.stands(f, i):
 						close = minf(close, l.at[i].distance_to(Vector2(q.x, q.z)))
 	print("PADDY the plough: drawn for %.1f s through the bare plot (%s), the plot held back meanwhile: %s; farmers seen at work %d times, never nearer than %.2f to a standing clump" % [ploughing, "done" if mine.did.has("plough") and mine.k.doing != "plough" else "not finished", bare, farmers, close])
-	print("PADDY the ploughman: the furrow was drawn over %d frames, a farmer at the handle in %d of them, never further than %.2f from it; afterwards %s" % [led, held, off, "back at the routine" if mine.k.driver == null else "still held"])
-	if led == 0 or held < led * 0.8 or off > 0.3:
+	print("PADDY the ploughman: the plough was out for %.1f s and moved for %.1f s of them, a farmer of the field at its handle for %.1f s, never further than %.2f from it; afterwards %s" % [out, led, held, off, "back at the routine" if mine.k.driver == null else "still held"])
+	if led < 1.0 or held < led * 0.8 or off > 0.3:
 		_fail("no farmer walks behind the plough with a hand on it")
 	if not mine.did.has("plough") or mine.k.doing == "plough" or ploughing < 3.0:
 		_fail("the buffalo did not plough the bare plot and come out again")
@@ -394,17 +414,19 @@ static func check(m: Node) -> void:
 	if Paddy.held(f) or planted < 10:
 		_fail("the ploughed plot was not planted after the buffalo left it (%d clumps)" % planted)
 	# a day on the path: the rice stands everywhere
-	t0 = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 14000:
+	gone = 0.0
+	while gone < 12.0:
 		await tree.process_frame
+		gone += tree.root.get_process_delta_time()
 		for w in herd:
 			_watch(g, w)
 	# night: down in the wallow
 	m.sky.t = 0.85
 	m.sky.night = 1.0
-	t0 = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 12000 and not (mine.k.doing == "lie" and mine.k.lie >= 1.0):
+	gone = 0.0
+	while gone < 40.0 and not (mine.k.doing == "lie" and mine.k.lie >= 1.0):
 		await tree.process_frame
+		gone += tree.root.get_process_delta_time()
 		for w in herd:
 			_watch(g, w)
 	var asleep := mine.k.doing == "lie" and mine.k.at.distance_to(Paddy.WALLOW) < 0.05
