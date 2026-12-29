@@ -384,7 +384,7 @@ static func check(m: Node) -> void:
 		var before := BuildCard.look(g)
 		var n := g.built(id)
 		ui.confirm_place()
-		ok.call("the tick begins the work", g.count(id) == n + 1 and g.built(id) == n)
+		ok.call("Build here begins the work", g.count(id) == n + 1 and g.built(id) == n)
 		ui.set_speed(3)
 		var t0 := Luck.ms()
 		while g.built(id) == n and Luck.ms() - t0 < 60000:
