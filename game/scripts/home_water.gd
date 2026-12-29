@@ -454,6 +454,11 @@ func _cue(tr: Trip, y := 0.0) -> void:
 	if is_instance_valid(tr.u.node):
 		Chars.set_cue(tr.u.node, Vector3(tr.kind, y, CUE[way(tr.u, tr.kind)]))
 
+## The eyes stay on the rope and the water, whoever goes by.
+func _eyes(u: Agents.Unit) -> void:
+	u.glance = g.agents.clock + 1.0
+	Chars.look(u.node, null)
+
 ## One step of a carrying leg; true when they have arrived.
 func _haul(u: Agents.Unit, dt: float) -> bool:
 	if u.pause > 0.0:   # bending down for it
@@ -565,6 +570,7 @@ func drive(u: Agents.Unit, dt: float) -> bool:
 			if _setting(tr):
 				return true
 			u.anim = "water_draw"
+			_eyes(u)
 			if tr.t >= tr.n * 8.4 + 6.4:   # the bucket is tipped: that much leaves the Well
 				tr.n += 1
 				var got := g.stock_take(tr.src, "air", clampf(spare(tr.src, tr) + (TRIP - u.loot), 0.0, minf(BUCKET, TRIP - u.loot)))
@@ -591,6 +597,7 @@ func drive(u: Agents.Unit, dt: float) -> bool:
 				_show(tr.home)
 		POUR:
 			u.anim = "water_pour"
+			_eyes(u)
 			a._face(u, pour_dir(tr.home), dt * 3.0)
 			if u.loot > 0.0 and tr.t >= AnimsWater.POUR_AT:
 				_into(tr)
