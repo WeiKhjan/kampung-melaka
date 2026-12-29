@@ -203,7 +203,7 @@ static func tress(b: MB, half: float, r: float, k := 0, n := 7) -> void:   # (n 
 		var ln := half * (1.0 - 0.09 * ((j * 2 + k) % 3))
 		b.tube(PackedVector3Array([Vector3(-ln, s * 1.7 - 0.006, c * 1.7), Vector3(-ln * 0.45, s * 1.25, c * 1.25), Vector3(0, s * 0.75, c * 0.75), Vector3(ln * 0.45, s * 1.25, c * 1.25), Vector3(ln, s * 1.7 - 0.006, c * 1.7)]),
 			r * 0.44, FIBRE.lerp(FIBRE2, 0.35 * ((j + k) % 3)), MB.COL, 4, -1.0, 0.2, false)
-	b.torus(r * 0.98, r * 0.2, 0, 0, 0, Color(0.62, 0.42, 0.22), MB.COL, 8, 3, Vector3(0, 0, PI * 0.5))
+	b.torus(r * 0.98, r * 0.2, 0, 0, 0, Color(0.62, 0.42, 0.22), MB.COL, 7, 3, Vector3(0, 0, PI * 0.5))
 
 ## Hanks of cotton thread off the ship on the frame `o`: twisted, bright, in a small heap.
 static func hanks(b: MB, o: Transform3D, n: int) -> void:
