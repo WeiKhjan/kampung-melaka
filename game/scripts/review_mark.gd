@@ -167,7 +167,10 @@ static func check(m: Node) -> int:
 		_ok("the view stays under it", rig.target.distance_to(view) < 0.01)
 		_ok("it is one thing to undo", ui.lay.strokes.size() == 1)
 		if steps == 30:
-			print("MARK a slide over %d trees marks %d tiles" % [want.size(), g.marked.size()])
+			var t0 := Time.get_ticks_usec()
+			for k in 100:
+				ui.lay.pick(a.lerp(b, k * 0.01))
+			print("MARK a slide over %d trees marks %d tiles; the finger went %d of %d px, a look for the tree under it takes %d usec" % [want.size(), g.marked.size(), a.distance_to(b), ui._vp.x, (Time.get_ticks_usec() - t0) / 100])
 			await _press(m, ui.lay.undo_btn)
 			_ok("Undo after a slide: none", g.marked.is_empty())
 	# from a marked tree: takes marks off, and puts none on

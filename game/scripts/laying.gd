@@ -323,7 +323,8 @@ func _fresh() -> Dictionary:
 
 ## From where the finger was to where it is, without a gap however fast it went.
 func _slide(sp: Vector2) -> void:
-	var n := clampi(int(ceil(_at.distance_to(sp) / maxf(10.0, _tile_px() * 0.45))), 1, 14)
+	var by := maxf(5.0, _tile_px() * 0.08) if tool else maxf(10.0, _tile_px() * 0.45)   # (of a crown behind others only a little may show)
+	var n := clampi(int(ceil(_at.distance_to(sp) / by)), 1, 40 if tool else 14)
 	for k in range(1, n + 1):
 		var t := pick(_at.lerp(sp, float(k) / n))
 		while t != _tile:
@@ -505,7 +506,7 @@ func draw(on_: Control) -> void:
 	var n := 0
 	for t: Vector2i in g.marked:
 		var at_ := ui.rig.screen_of(g.terrain.crown_top(t)) + Vector2(0, 22.0)
-		if not room.has_point(at_) or g.felling.is_falling(t):
+		if not room.has_point(at_) or g.felling.is_falling(t) or _aside(t):
 			continue
 		n += 1
 		if n > SIGNS:
@@ -520,6 +521,15 @@ func draw(on_: Control) -> void:
 		on_.draw_set_transform(at_, 0.0, Vector2(q, q))
 		_sign.draw(on_.get_canvas_item(), Vector2.ZERO)
 	on_.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## Undergrowth beside a marked tree goes without a sign of its own (it is tinted all the same): so many crowd each other.
+func _aside(t: Vector2i) -> bool:
+	if g.terrain.has_trunk(t.x, t.y):
+		return false
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if g.marked.has(t + d) and g.terrain.has_trunk(t.x + d.x, t.y + d.y):
+			return true
+	return false
 
 # ---------- the hand that shows it ----------
 

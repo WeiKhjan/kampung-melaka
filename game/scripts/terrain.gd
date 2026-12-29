@@ -3494,22 +3494,34 @@ func tree_under(o: Vector3, d: Vector3, ok: Callable) -> Vector2i:
 		return Vector2i(-1, -1)
 	var p := o + d * ((o.y - 9.0) / -d.y) if o.y > 9.0 else o   # no tree is taller
 	var step := d * 0.07
+	var over := Vector2i(-99, -99)
+	var near: Array = []   # the crowns over this tile and those beside it: gathered once a tile, for a slide looks many times
+	var top := 0.0
 	while p.y > -0.5:
-		var ci := int(floor(p.x))
-		var cj := int(floor(p.z))
-		for dj in [0, -1, 1]:
-			for di in [0, -1, 1]:
-				var i: int = ci + di
-				var j: int = cj + dj
-				if i < 0 or j < 0 or i >= N or j >= N:
-					continue
-				var key := j * N + i
-				if not _crowns.has(key):
-					_crowns[key] = _measure_crowns(key)
-				for c: Array in _crowns[key]:
-					if p.y <= float(c[2]) and Vector2(p.x, p.z).distance_to(c[0]) <= float(c[1]) and p.y >= float(c[3]) - 0.2:
-						if not _cleared.has(key) and not _opened.has(key) and not _hidden.has(key) and ok.call(Vector2i(i, j)):
-							return Vector2i(i, j)
+		var c0 := Vector2i(int(floor(p.x)), int(floor(p.z)))
+		if c0 != over:
+			over = c0
+			near.clear()
+			top = -1.0
+			for dj: int in [0, -1, 1]:
+				for di: int in [0, -1, 1]:
+					var i := c0.x + di
+					var j := c0.y + dj
+					if i < 0 or j < 0 or i >= N or j >= N:
+						continue
+					var key := j * N + i
+					if _cleared.has(key) or _opened.has(key) or _hidden.has(key):
+						continue
+					if not _crowns.has(key):
+						_crowns[key] = _measure_crowns(key)
+					for c: Array in _crowns[key]:
+						near.append([c, Vector2i(i, j)])
+						top = maxf(top, float(c[2]))
+		if p.y <= top:
+			for e: Array in near:
+				var c: Array = e[0]
+				if p.y <= float(c[2]) and Vector2(p.x, p.z).distance_to(c[0]) <= float(c[1]) and p.y >= float(c[3]) - 0.2 and ok.call(e[1]):
+					return e[1]
 		p += step
 	return Vector2i(-1, -1)
 
