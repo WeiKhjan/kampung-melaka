@@ -105,6 +105,7 @@ func _begin(kind: String) -> Festival.Act:
 	var a: Festival.Act = call(kind)
 	if a == null:
 		return null
+	a.topic = "night_" + kind   # (what its people talk about: Says)
 	_last[kind] = g.day
 	_voices(a, kind)
 	if not Prefs.told_malam and forced == "" and not g.loading:

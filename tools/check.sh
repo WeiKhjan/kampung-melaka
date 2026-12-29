@@ -25,7 +25,7 @@ export GODOT=${GODOT:-godot}
 
 # --check=NAME in the game, one after the other as a player would do it. The long ones first, so that none is left alone at the end.
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
-	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb"
+	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk"
 # tools/test_NAME.gd
 TESTS="font sound models motion weather rendering saves places boats cabaran"
 # visitors at each of the eleven places

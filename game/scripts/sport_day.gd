@@ -25,6 +25,9 @@ static func plan(f: Festival, eve: bool) -> Array:
 		var s: Array = SLOT[k]
 		out.append([s[0], s[1], func() -> Festival.Act: return contest(f, k, s[1]), "main"])
 	out.append([PRIZES[0], PRIZES[1], func() -> Festival.Act: return prizes(f), "main"])
+	for p: Array in out:   # (what the people at every contest talk about: Says)
+		var make: Callable = p[2]
+		p[2] = func() -> Festival.Act: return Festival.about(make.call(), "sport")
 	out.append([0.565, 0.64, func() -> Festival.Act: return FestActs.sky_show(f, "raya"), "fw"])
 	return out
 
