@@ -396,7 +396,24 @@ static func check(m: Node) -> void:
 	_ok(g.market() != null and worst > 0.0 and worst < 1.0, "every swap there and back with the three goods loses something: at most %.0f %% comes back" % (worst * 100.0))
 	_ok(g.market_get("kain", "emas", 100.0) > 0 and g.market_get("kain", "emas", 100.0) <= 100.0 * float(D.PRICE["kain"]), "and the market never pays more for cloth than a ship")
 
-	print("CLOTH 9. while the player is away")
+	print("CLOTH 9. the auto-player's hands, and while the player is away")
+	var put_up := true
+	for id: String in Demo.FIRST_CLOTH:
+		_off_ground(g, id)
+		for r: String in ["kayu", "emas"]:
+			g.res[r] = 1000.0
+		put_up = put_up and Demo.try_build(g, id)
+		for j in g.works.jobs.duplicate():   # (the builders are on their way: it stands at once)
+			if j.b.id == id:
+				g.works._drop(j)
+				g._stand(j.b, false)
+		bs[id] = g.find(id)
+	_ok(put_up and Demo.FIRST_CLOTH == (["pondok_serat", "tenun", "celup"] as Array[String]) and bs.values().all(func(b: Game.Bld) -> bool: return b != null), "the auto-player finds room for all three, and builds them in the order in which they feed each other")
+	for id: String in ALL:
+		while bs[id].workers > 0:
+			g.assign(bs[id], -1)
+	Demo.plan_jobs(g, {})
+	_ok(bs.values().all(func(b: Game.Bld) -> bool: return b.workers > 0), "and sends hands to each (%s)" % str(bs.values().map(func(b: Game.Bld) -> int: return b.workers)))
 	for id: String in ALL:
 		staff(g, bs[id])
 	g.res["serat"] = 10.0
