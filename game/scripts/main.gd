@@ -598,6 +598,10 @@ func _ready() -> void:
 			await Review.layout(self, arg("layout"))
 			get_tree().quit()
 			return
+		if arg("hallstrip") != "":   # review: three moments of a hall's flag side by side (ReviewHall.strip)
+			await ReviewHall.strip(self, arg("hallstrip"))
+			get_tree().quit()
+			return
 		if arg("outline") != "":
 			await ReviewOutline.pictures(self, arg("outline"))
 			get_tree().quit()
