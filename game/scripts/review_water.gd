@@ -12,6 +12,7 @@ extends RefCounted
 ##            joined by "+" (WaterPlay.PARTS, PAIRS), ages as k a e, one for each person, in the order of the parts.
 ##            --wstrip=<n>x<seconds>[x<cell>[x<cols>]]  frames of it side by side instead (strip), --wst=<step> from
 ##            the moment the first person reaches that step of the part, --wwarm=<seconds> a while later.
+##            --wclear=<tiles>: what is built so near the falls is taken down first (the demo town has a stall there).
 
 static var _bad: Array = []
 
@@ -25,6 +26,7 @@ static func _calm(g: Game) -> void:
 	g.sky.speed = 0.0
 	g.sky.raining = false
 	g.sky.heavy = false
+	g.sky.rain_strength = 0.0
 	g.sky.next_rain = 9999.0
 	g.haz.storm = 0.0
 	g.haz.storm_at = -1.0
@@ -89,6 +91,11 @@ static func pose(m: Node, spec: String) -> WaterPlay.Group:
 	if m.arg("t") == "":
 		g.sky.t = 0.43
 	w.force = true
+	if m.arg("wclear") != "":   # (the big town of the demo has a stall on the pool's bank, before the camera: a picture of a kampung that has not)
+		for b in g.blds.duplicate():
+			if b.id != "jalan" and b.id != "istana" and Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(Terrain.fall_at()) < float(m.arg("wclear")):
+				print("WATER cleared away for the picture: ", b.id)
+				g.demolish(b)
 	w.survey()
 	var pl := w.place_of(bits[0])
 	if pl == null:
@@ -188,6 +195,15 @@ static func check(m: Node) -> void:
 			if m.arg("map") != "":   # the land about the falls, a letter to the tile: ~ water, . grass, s sand, J jungle, c cleared, # other; capitals: built on or closed; ^ high
 				var f := Terrain.fall_at()
 				print("    falls at %s, foot %s, pool %s" % [f, WaterPlay.fall_foot(), Terrain._pools[0]])
+				for c: Vector2 in w._bank[kind]:
+					var line := "    bank (%.2f, %.2f) h %.2f: %s;" % [c.x, c.y, g.terrain.height(c.x, c.y), w._slot_ok(kind, c, off)]
+					for k in 6:
+						var q := WaterPlay._snap(c, 0.3 + 0.15 * k)
+						line += " (%.1f,%.1f t%d h%.2f%s%s)" % [q.x, q.y, g.terrain.tile(floori(q.x), floori(q.y)), g.terrain.height(q.x, q.y), " occ" if g.occ.has(Vector2i(floori(q.x), floori(q.y))) else "", " solid" if g.grid.is_point_solid(Vector2i(floori(q.x), floori(q.y))) else ""]
+					for e: Array in off:
+						if (e[0] as Vector2).distance_to(c) < float(e[1]) + 0.4:
+							line += " off %s r %.1f" % [e[0], e[1]]
+					print(line)
 				for j in range(int(f.y) - 7, int(f.y) + 9):
 					var row := "    %2d " % j
 					for i in range(int(f.x) - 7, int(f.x) + 9):
@@ -287,12 +303,17 @@ static func check(m: Node) -> void:
 	print("  (dice thrown by the kampung meanwhile: %d)" % (Luck._n - luck))
 
 	print("the happiness")
+	var pop_was := g.pop
+	g.pop *= 3   # (a kampung with too little of everything: its happiness is not at the top, where nothing could be added)
 	w._joy = 0.0
 	g._refresh_needs()
 	var plain := g.happy
 	w._joy = 1.0
 	g._refresh_needs()
-	_ok("it is counted with the other small pleasures (%.1f -> %.1f)" % [plain, g.happy], is_equal_approx(g.happy, minf(100.0, plain + 1.0)))
+	_ok("it is counted with the other small pleasures (%.1f -> %.1f)" % [plain, g.happy], plain < 98.0 and is_equal_approx(g.happy, plain + 1.0))
+	g.pop = pop_was
+	w._joy = 0.0
+	g._refresh_needs()
 	for k in 40:
 		w._joy = minf(WaterPlay.JOY_MAX, w._joy + WaterPlay.JOY_EACH)
 	_ok("forty who played are worth no more than %.1f" % WaterPlay.JOY_MAX, is_equal_approx(w.joy(), WaterPlay.JOY_MAX))
@@ -357,7 +378,7 @@ static func check(m: Node) -> void:
 	w.eager = true
 	w.survey()
 	var whys := {}
-	var conds: Array = ["night", "sleep", "rain", "storm", "flood", "raid", "funeral", "run"]
+	var conds: Array = ["night", "sleep", "rain", "rough", "storm", "flood", "raid", "funeral", "run"]
 	for c: String in conds:
 		_calm(g)
 		g.sky.t = 0.45
@@ -368,6 +389,7 @@ static func check(m: Node) -> void:
 			"rain":
 				g.sky.raining = true
 				g.sky.rain_left = 60.0
+			"rough": g.sky.rain_strength = 0.5   # (the rain has stopped, the sea has not yet calmed)
 			"storm": g.haz.storm = 60.0
 			"flood": g.haz.level = 0.3
 			"raid": a.raid = {"check": true}
@@ -497,7 +519,7 @@ static func check(m: Node) -> void:
 				for k in 70:
 					w.led(walk, me, 0.05)
 					_run(g, 0.05)
-				var in_water := WaterPlay._wd(me.pos) < -0.1
+				var in_water := WaterPlay._wd(me.pos) < 0.1 or absf(me.lift) > 0.01
 				var free_at_once := w.let_go(walk)
 				var t2 := 0.0
 				while t2 < 20.0 and walk.act == "water":

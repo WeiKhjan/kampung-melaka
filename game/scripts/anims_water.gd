@@ -30,10 +30,10 @@ const BAMBOO := Color(0.74, 0.7, 0.38)
 const LEAF := Color(0.33, 0.62, 0.24)
 
 static func install() -> void:
-	for id: String in ["bamboo_tube", "knee_stick", "sand_heap", "crab", "husk_boat"]:
-		Anim.register_item(id, _item.bind(id), "r" if id == "bamboo_tube" else "prop")
+	for id: String in ["bamboo_tube", "knee_stick", "sand_heap", "crab", "husk_boat", "splash_fan"]:
+		Anim.register_item(id, _item.bind(id), "r" if id == "bamboo_tube" else "prop")   # (the things of a scene are props: nobody's hand is needed for them)
 	Anim.register("fall_shower", {"fn": _fall_shower, "len": 6.0, "face": "happy", "blend": 0.4})
-	Anim.register("splash_at", {"fn": _splash_at, "len": 1.7, "items": {"prop": "water_arc"}, "face": "laugh", "blend": 0.2})
+	Anim.register("splash_at", {"fn": _splash_at, "len": 1.7, "items": {"prop": "splash_fan"}, "face": "laugh", "blend": 0.2})
 	Anim.register("splash_hit", {"fn": _splash_hit, "len": 1.7, "face": "laugh", "blend": 0.2})
 	Anim.register("tuck_jump", {"fn": _tuck_jump, "len": 1.0, "face": "cheer", "blend": 0.1})
 	Anim.register("come_up", {"fn": _come_up, "len": 2.6, "face": "laugh", "blend": 0.15})
@@ -82,6 +82,13 @@ static func _item(id: String) -> ArrayMesh:
 					b.box(0.014, 0.003, 0.003, s * 0.022, 0.006, -0.012 + k * 0.009, red.darkened(0.2), MB.COL, Vector3(0, 0, s * -0.5))
 			b.sph(0.003, 0.005, 0.02, 0.008, Color(0.1, 0.08, 0.08), MB.COL, Vector3.ONE, 4, 2)
 			b.sph(0.003, -0.005, 0.02, 0.008, Color(0.1, 0.08, 0.08), MB.COL, Vector3.ONE, 4, 2)
+		"splash_fan":   # a double handful of water in the air: it leaves the hands at the origin and breaks into drops along +z
+			for k in 9:
+				var u := k / 8.0
+				var wide := 0.02 + 0.075 * u
+				for q in (1 if k < 2 else 3):
+					var side := 0.0 if k < 2 else (q - 1.0) * wide
+					b.sph(lerpf(0.03, 0.013, u), side, sin(u * PI) * 0.035 + 0.012 * ((k + q) % 2), u * 0.26, WATER.lerp(Color.WHITE, 0.35 + 0.65 * u), MB.GLAZE, Vector3(1.0, 0.8, 1.5), 5, 3)
 		"husk_boat":   # half a coconut husk for a hull, a twig for a mast, a leaf for a sail; the origin at the water line
 			var husk := Color(0.5, 0.36, 0.22)
 			b.sph(0.03, 0, 0.004, 0, husk, MB.THATCH, Vector3(0.8, 0.55, 1.45), 8, 5)
@@ -100,26 +107,27 @@ static func thing(id: String) -> ArrayMesh:
 		return _things[id]
 	var b := MB.new()
 	match id:
-		"rock":
-			var grey := Color(0.5, 0.49, 0.45)
-			b.sph(0.3, 0, 0.0, 0, grey, MB.CRAG, Vector3(1.0, 0.62, 0.8), 9, 5, 0.1, 7)
-			b.sph(0.17, 0.25, -0.02, 0.06, grey.darkened(0.1), MB.CRAG, Vector3(1.0, 0.6, 1.0), 8, 4, 0.12, 3)
-			b.sph(0.13, -0.24, -0.02, -0.1, grey.lightened(0.05), MB.CRAG, Vector3(1.0, 0.6, 1.0), 7, 4, 0.12, 5)
-			b.cyl(0.2, 0.24, 0.03, 0, ROCK_TOP - 0.03, 0, grey.lightened(0.08), MB.CRAG, 9)
-			b.sph(0.05, 0.12, ROCK_TOP - 0.02, 0.16, Color(0.36, 0.52, 0.28), MB.COL, Vector3(1.4, 0.3, 1.0), 6, 3)   # moss
+		"rock":   # a boulder like those of the pool, its top flat enough to stand on; a smaller one behind it for a step
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 11
+			Props._boulder(b, 0, ROCK_TOP - 0.3, 0, Vector3(0.3, 0.3, 0.27), Props._g("6d665a"), rng, 0.55, 8)
+			Props._boulder(b, 0.02, -0.1, -0.3, Vector3(0.17, 0.19, 0.15), Props._g("7a7264"), rng, 0.4, 6)
+			b.cyl(0.13, 0.17, 0.02, 0, ROCK_TOP - 0.02, 0, Props._g("7d766a"), MB.CRAG, 8)
 		"clothes":   # a headcloth, a jacket and a sash, folded and laid one on another, and a basket beside them
 			b.box(0.15, 0.022, 0.11, 0, 0.0, 0, Color(0.86, 0.8, 0.66), MB.CLOTH, Vector3(0, 0.2, 0))
 			b.box(0.13, 0.02, 0.095, 0.005, 0.022, 0.0, Color(0.62, 0.3, 0.26), MB.CLOTH, Vector3(0, -0.1, 0))
 			b.box(0.1, 0.018, 0.075, -0.005, 0.042, 0.004, Color(0.28, 0.42, 0.5), MB.CLOTH, Vector3(0, 0.35, 0))
 			b.lathe(PackedVector2Array([Vector2(0.04, 0), Vector2(0.058, 0.05), Vector2(0.05, 0.085), Vector2(0.0, 0.085)]), 0.15, 0, 0.05, Color(0.78, 0.66, 0.4), MB.WEAVE, 9)
 		"ring":
-			b.torus(0.1, 0.007, 0, 0, 0, FOAM, MB.COL, 14, 3)
+			b.torus(0.1, 0.012, 0, 0, 0, FOAM, MB.COL, 14, 3)
+			b.torus(0.062, 0.006, 0, 0, 0, FOAM, MB.COL, 12, 3)
 		"drops":
-			for k in 8:
-				var a := TAU * k / 8.0
-				var h := 0.05 + 0.035 * (k % 3)
-				b.sph(0.012 + 0.004 * (k % 2), cos(a) * 0.07, h, sin(a) * 0.07, FOAM, MB.GLAZE, Vector3(1, 1.7, 1), 5, 3)
-			b.sph(0.018, 0, 0.12, 0, FOAM, MB.GLAZE, Vector3(1, 1.9, 1), 5, 3)
+			for k in 9:
+				var a := TAU * k / 9.0
+				var h := 0.05 + 0.045 * (k % 3)
+				b.sph(0.018 + 0.006 * (k % 2), cos(a) * 0.085, h, sin(a) * 0.085, FOAM, MB.COL, Vector3(1, 1.7, 1), 5, 3)
+			b.sph(0.026, 0, 0.15, 0, FOAM, MB.COL, Vector3(1, 1.9, 1), 5, 3)
+			b.torus(0.07, 0.016, 0, 0.0, 0, FOAM, MB.COL, 10, 3)
 		"print":
 			b.cyl(0.014, 0.014, 0.002, 0, 0, 0.012, Color(0.45, 0.38, 0.27), MB.COL, 6)
 			b.cyl(0.011, 0.011, 0.002, 0, 0, -0.012, Color(0.45, 0.38, 0.27), MB.COL, 6)

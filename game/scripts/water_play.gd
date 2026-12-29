@@ -36,7 +36,7 @@ const DEPTH := [0.34, 0.5, 0.5]    # how far out from the bank (Terrain.water_di
 const SWIM := 0.6                  # a grown-up who swims a few strokes: still where they can stand
 const SINK := [0.1, 0.17, 0.16]    # how deep each stands at most
 const STEP := 0.6              # from one person's place on the bank to the next
-const SLOTS := {"pool": Vector2i(4, 6), "beach": Vector2i(6, 9), "river": Vector2i(4, 7)}   # a place is so many of them long: at least, at most
+const SLOTS := {"pool": Vector2i(3, 6), "beach": Vector2i(6, 9), "river": Vector2i(4, 7)}   # a place is so many of them long: at least, at most
 const CAM := Vector2(0.70711, 0.70711)   # the way to the camera on the map
 const ROCK_OUT := 0.36         # how far from the rock a leap carries
 const WAVE_EVERY := 6.4        # the surf, as shaders/shore.gdshaderinc draws it
@@ -85,6 +85,7 @@ class Place:
 	var wait := 6.0             # seconds until the next party may set out
 	var rock := Vector2.INF     # pool: where the rock to jump from stands
 	var under := Vector2.INF    # pool: the place in the spray at the foot of the fall
+	var way := PackedVector2Array()   # ...and the way there through the shallows, round the edge of the pool
 	var things: Array[Node3D] = []
 	var score := 0.0
 
@@ -110,6 +111,9 @@ class Mem:
 	var gone := false         # let go
 	var tempo := 1.0
 	var step_t := 0.0
+	var trail := PackedVector2Array()   # the way they have yet to wade before anything else (round the pool from the fall, or to it)
+	var place: Place
+	var swam := false
 
 class Group:
 	var place: Place
@@ -179,7 +183,7 @@ func joy() -> float:
 func shut() -> String:
 	if g.run != null:
 		return "run"
-	if g.sky.raining or g.sky.heavy:
+	if g.sky.raining or g.sky.heavy or g.sky.rain_strength > 0.2:   # (while it rains, and after it for as long as the sea is rough)
 		return "rain"
 	if g.haz != null and (g.haz.storm > 0.0 or g.haz.level > 0.0):
 		return "storm"
@@ -344,11 +348,11 @@ func _keep_off() -> Array:
 				off.append([Tours._v(rt[key]), 3.0])
 		for s: Dictionary in rt.get("stops", []):
 			for a: Dictionary in s.get("acts", []):
-				if a.has("to"):
-					off.append([Tours._v(a["to"]), 2.2])
+				if a.has("to"):   # (where a visitor stands to look: villagers may play beside them, not on the spot)
+					off.append([Tours._v(a["to"]), 0.45])
 				for q: Array in a.get("lap", []):
 					if q.size() == 2:
-						off.append([Tours._v(q), 2.0])
+						off.append([Tours._v(q), 1.2])
 	return off
 
 ## Open ground one can stand on: grass, sand or a clearing, nothing built on it or hard by it, not up a slope.
@@ -495,6 +499,7 @@ func _fit_out(pl: Place) -> void:
 	var rock := MeshInstance3D.new()
 	rock.mesh = AnimsWater.thing("rock")
 	rock.position = Vector3(pl.rock.x, -0.03, pl.rock.y)
+	rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Prefs.low else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	rock.rotation.y = atan2(pl.rock_into.x, pl.rock_into.y) + PI * 0.5
 	add_child(rock)
 	pl.things.append(rock)
@@ -503,7 +508,7 @@ func _fit_out(pl: Place) -> void:
 	for q in 80:
 		var p := foot + Vector2.from_angle(q * TAU / 16.0) * (0.5 + 0.22 * (q / 16))
 		var w := _wd(p)
-		if w > -0.3 or w < -0.47 or (p - foot).dot(CAM) < -0.15:
+		if w > -0.3 or w < -0.47 or (p - foot).dot(CAM) < -0.15 or Terrain.WATER_Y - maxf(g.terrain.height(p.x, p.y), g.terrain._look_h(p.x, p.y)) < 0.12:   # (water as it is drawn there, not a ledge of the fall)
 			continue
 		var d := p.distance_to(foot) + 0.25 * p.distance_to(pl.at)
 		var clear := true
@@ -512,6 +517,36 @@ func _fit_out(pl: Place) -> void:
 		if clear and d < best:
 			best = d
 			pl.under = p
+	if pl.under == Vector2.INF:
+		return
+	# the way there keeps to the shallows round the edge of the pool, whichever way round is shorter and open
+	var from := _snap(pl.pts[0] if first else pl.pts[n - 1], -0.3)
+	var found := PackedVector2Array()
+	for side: float in [1.0, -1.0]:
+		var way := PackedVector2Array([from])
+		var p := from
+		var ok := false
+		for k in 70:
+			var up := _up(p)
+			var q := _snap(p + Vector2(-up.y, up.x) * side * 0.25, -0.3)
+			if q.distance_to(p) < 0.1 or q.distance_to(p) > 0.5:
+				break
+			var open := true
+			for sn: Vector3 in g.terrain.snags:
+				open = open and Vector2(sn.x, sn.y).distance_to(q) > sn.z + 0.12
+			if not open:
+				break
+			p = q
+			way.append(q)
+			if q.distance_to(pl.under) < 0.4:
+				ok = true
+				break
+		if ok and (found.is_empty() or way.size() < found.size()):
+			found = way
+	if found.is_empty() or found.size() > 40:
+		pl.under = Vector2.INF   # (no way round: nobody stands under this fall)
+	else:
+		pl.way = found
 
 func _clear_place(pl: Place) -> void:
 	for n in pl.things:
@@ -676,6 +711,7 @@ func _begin(pl: Place, who: Array, parts: Array = []) -> Group:
 	for u: Agents.Unit in who:
 		var m := Mem.new()
 		m.u = u
+		m.place = pl
 		m.limit = DEPTH[u.age]
 		m.sink = SINK[u.age]
 		m.tempo = (u.node.get_meta(&"rig") as Anim.Rig).tempo if u.node.has_meta(&"rig") else 1.0
@@ -906,20 +942,27 @@ func _run(gr: Group, dt: float) -> void:
 				if gr.t < 0.0:
 					gr.t = 0.0
 					_heap(gr, m.dry)
-		elif m.away:
-			_leave(gr, m, dt)
-		elif gr.going:
+		elif gr.going and not m.away:
 			m.away = true
 			m.st = 0
 			m.t = 0.0
 			_part_end(m)
+		elif not m.trail.is_empty():
+			if _move(m, m.trail[0], 1.2 if gr.hurry else 0.8, dt):
+				m.trail.remove_at(0)
+		elif m.away:
+			_leave(gr, m, dt)
 		else:
 			_play(gr, m, dt)
 			m.fun += dt
 			seen[m.role] = float(seen.get(m.role, 0.0)) + dt
 		if m.gone:
 			continue
-		deepest = maxf(deepest, -_wd(u.pos) - (SWIM if m.role == "swim" else m.limit))
+		if m.role == "swim":
+			m.swam = true
+		elif m.swam and -_wd(u.pos) <= m.limit:
+			m.swam = false   # (back from the swim to where the others stand)
+		deepest = maxf(deepest, -_wd(u.pos) - (SWIM if m.swam else m.limit))
 		u.at = m.t / m.tempo - dt
 		g.agents._animate(u, dt)
 	if gr.t >= 0.0:
@@ -980,6 +1023,9 @@ func _leave(gr: Group, m: Mem, dt: float) -> void:
 	match m.st:
 		0:
 			_sink(m)
+			if m.t > 60.0:   # (never: something is in the way)
+				_drop(gr, m, true)
+				return
 			if _move(m, m.dry, 1.3 if gr.hurry else 0.5, dt, "wade", "run" if gr.hurry else "walk"):
 				m.st = 1
 				m.t = 0.0
@@ -995,6 +1041,10 @@ func _leave(gr: Group, m: Mem, dt: float) -> void:
 ## Clears away what a part left on the figure.
 func _part_end(m: Mem) -> void:
 	var u := m.u
+	if m.role == "fall" and m.n == 1 and m.place != null:   # back round the pool the way they came, from as far as they got
+		m.trail = m.place.way.slice(0, m.place.way.size() - m.trail.size())
+		m.trail.reverse()
+		m.n = 2
 	Chars.set_cue(u.node, Vector3.ZERO)
 	Chars.set_mood(u.node, "")
 	if u.lift > 0.0:   # down off the rock
@@ -1087,8 +1137,13 @@ func _play(gr: Group, m: Mem, dt: float) -> void:
 			m.st = 1
 			m.t = 0.0
 			return
+		if m.role == "fall" and m.n == 0:   # round the edge of the pool first
+			m.n = 1
+			m.trail = pl.way.duplicate()
+			return
 		if _move(m, m.goal, 0.55, dt) or m.t > 18.0:
 			if u.pos.distance_to(m.goal) > 0.6 and m.role == "fall":   # could not get round to the fall
+				_part_end(m)
 				_free_slot(pl, m)
 				_solo(gr, "sit", m)
 				_place_part(gr, m)
@@ -1486,7 +1541,7 @@ func ring(p: Vector2, size := 1.0, crown := false, up := 0.0, wait := 0.0) -> vo
 		n.position = Vector3(p.x, Terrain.WATER_Y + 0.012 + up, p.y)
 		n.visible = false
 		add_child(n)
-		_fx.append([n, -wait, 1.1 if kind == 0 else 0.55, kind, size])
+		_fx.append([n, -wait, 1.25 if kind == 0 else 0.6, kind, size])
 
 ## A wet footprint on the sand, drying away.
 func footprint(p: Vector2, yaw: float, k: int) -> void:
@@ -1518,11 +1573,11 @@ func _fx_tick(dt: float) -> void:
 		var size: float = e[4]
 		match int(e[3]):
 			0:
-				var r := (0.5 + 2.6 * w) * size
-				n.scale = Vector3(r, maxf(0.05, 1.0 - w), r)
+				var r := (0.6 + 3.2 * w) * size
+				n.scale = Vector3(r, maxf(0.05, 1.0 - w * w), r)
 			1:
-				var r := (0.7 + 0.9 * w) * size
-				n.scale = Vector3(r, maxf(0.05, sin(minf(1.0, w * 1.15) * PI)) * 1.4 * size, r)
+				var r := (0.8 + 1.3 * w) * size
+				n.scale = Vector3(r, maxf(0.05, sin(minf(1.0, w * 1.15) * PI)) * 1.7 * size, r)
 			_:
 				var s := 1.0 - smoothstep(0.35, 1.0, w)
 				n.scale = Vector3(s, 1.0, s)
