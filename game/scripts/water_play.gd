@@ -586,13 +586,19 @@ func _fit_out(pl: Place) -> void:
 	var least := INF
 	for e: int in [0, n - 1]:
 		var out := (pl.pts[e] - pl.pts[1 if e == 0 else n - 2]).normalized()
-		for q in 5:   # (...and nothing grows over it or before it: the leap is there to be seen)
+		for q: int in [0, 1, 2, 3, 4, 5, -1, -2, -3]:   # (...and nothing grows over it or before it: the leap is there to be seen)
 			var p := _snap(pl.pts[e] + out * (0.5 + 0.2 * q), 0.1)
-			var cost := 0.3 * q + (0.0 if (e == 0) == first else 0.8)
-			for bar: Array in g.terrain.bars(p + CAM * 0.35, 0.5):
-				cost += 1.5 * clampf(0.75 + float(bar[1]) - (bar[0] as Vector2).distance_to(p + CAM * 0.35), 0.0, 1.0)
-			if _veiled(p):
-				cost += 0.6
+			var cost := 0.3 * absf(q) + (0.0 if (e == 0) == first else 0.8)
+			for bar: Array in g.terrain.bars(p + CAM * 0.4, 1.0):
+				var to := (bar[0] as Vector2) - p
+				var wide := float(bar[1]) + 0.28
+				if to.length() < wide or (to.dot(CAM) > 0.0 and to.dot(CAM) < 1.0 and absf(to.dot(Vector2(CAM.y, -CAM.x))) < wide):
+					cost += 4.0
+			var leap := -_up(p) * ROCK_OUT
+			var side := Vector2(CAM.y, -CAM.x) * 0.16   # (a clump is broad: seen past it on both sides)
+			for at: Vector2 in [p, p + leap - side, p + leap + side]:
+				if _veiled(at):
+					cost += 1.5
 			if cost < least:
 				least = cost
 				pl.rock = p
@@ -1003,21 +1009,21 @@ func _place_part(gr: Group, m: Mem) -> void:
 		"fall": m.goal = pl.under
 		"jump": m.goal = pl.rock - pl.rock_into * 0.45
 		"float": d = -0.48
-		"hair": d = -0.2
-		"fill": d = 0.0
-		"sit": d = 0.05 if pl.kind != "beach" else 0.12
-		"watch": d = 0.5
+		"hair": d = -0.33
+		"fill": d = -0.14
+		"sit": d = -0.1 if pl.kind != "beach" else -0.04   # (the water of a pool is drawn from a little way out on its bed)
+		"watch": d = 0.4
 		"wave": d = 0.06
 		"jumpwave": d = -0.33 if kid else -0.48
 		"heap": d = 0.24
 		"crab": d = 0.07
-		"boat": d = -0.16
+		"boat": d = -0.27 if pl.kind != "beach" else -0.33   # (the edge of the sea is clear as glass: further out it shows)
 		"skip": d = 0.1
 		"swim": d = -0.5
-		"splash": d = -0.33 if kid or (m.mate != null and m.mate.u.age == 0) else -0.48
-		"swing": d = -0.45
+		"splash": d = -0.33 if kid else -0.48
+		"swing": d = -0.495
 		"swung": d = -0.1
-		"chase": d = -0.02
+		"chase": d = -0.2
 	if m.role != "fall" and m.role != "jump":
 		m.goal = _snap(base, d)
 	if m.role == "watch":
@@ -1026,7 +1032,7 @@ func _place_part(gr: Group, m: Mem) -> void:
 		var mid := (m.a + m.mate.a) * 0.5
 		m.goal = _snap(bank(pl, mid + (0.34 if m.a > m.mate.a else -0.34)), d)
 	if m.role == "swung" and m.mate != null:
-		m.goal = _snap(bank(pl, m.mate.a), -0.45) - inward(pl, m.mate.a) * 0.26
+		m.goal = _snap(bank(pl, m.mate.a), -0.495) - inward(pl, m.mate.a) * 0.26
 
 # ---------- a party at the water ----------
 
@@ -1295,8 +1301,9 @@ func _play(gr: Group, m: Mem, dt: float) -> void:
 			u.anim = "fall_shower"
 			if _every(m, dt, 0.45):
 				ring(u.pos + Vector2.from_angle(m.t * 2.4) * 0.12, 0.5)
-			if _every(m, dt, 1.3, 0.4):
-				ring(u.pos, 0.55, true, m.sink + 0.3)
+			if _every(m, dt, 0.42, 0.2):   # it breaks on the head and the shoulders
+				var k := int(m.t / 0.42) % 3
+				ring(u.pos + Vector2(CAM.y, -CAM.x) * (0.0 if k == 0 else (0.1 if k == 1 else -0.1)), 0.4 if k == 0 else 0.25, true, 0.34 if k == 0 else 0.2)
 		"jump":
 			_jump(pl, m, dt)
 		"float":
@@ -1335,21 +1342,22 @@ func _play(gr: Group, m: Mem, dt: float) -> void:
 			_turn(u, along * (1.0 if m.k % 2 == 0 else -1.0) + into * 0.5, dt)
 			_sink(m)
 			u.anim = "crab_hunt"
-			if _at(m, dt, 7.0, 2.05) or _at(m, dt, 7.0, 4.2):
+			if pl.kind != "beach" and (_at(m, dt, 7.0, 2.05) or _at(m, dt, 7.0, 4.2)):   # (on the beach the pounce is on wet sand)
 				ring(u.pos + _fwd(u) * 0.18, 0.4, _wd(u.pos + _fwd(u) * 0.18) < 0.0)
 		"boat":
 			_sink(m)
-			_turn(u, into, dt)
+			var off := (along * (1.0 if along.dot(CAM) > 0.0 else -1.0) + into * 0.5).normalized()   # (side on: the boat sails out beside them, not behind)
+			_turn(u, off, dt)
 			u.anim = "husk_boat"
 			Chars.set_cue(u.node, Vector3(0, (Terrain.WATER_Y - u.node.position.y) / u.node.scale.y, 0))
 			if _at(m, dt, 8.0, 1.8) or _at(m, dt, 8.0, 6.6):
-				ring(u.pos + into * 0.25, 0.35)
+				ring(u.pos + off * 0.25, 0.35)
 		"skip":
 			_turn(u, into, dt)
 			u.anim = "skip_stone"
 			if _at(m, dt, 3.6, 1.62):
 				for k in 4:
-					ring(u.pos + into * (0.8 + 0.62 * k - 0.07 * k * k), 0.55 - 0.08 * k, k == 0, 0.0, 0.16 * k)
+					ring(u.pos + into * (1.0 + 0.62 * k - 0.07 * k * k), 0.55 - 0.08 * k, k == 0, 0.0, 0.16 * k)
 				_sound("water_plop", u.pos + into * 1.2, 0.4)
 		"swim":
 			_swim(pl, m, dt)
@@ -1474,7 +1482,7 @@ func _wave(pl: Place, m: Mem, dt: float) -> void:
 	var base := bank(pl, m.a)
 	var s := surf(base)
 	var up := _snap(base, maxf(s.y, 0.28) + 0.3)
-	var down := _snap(base, -0.06)
+	var down := _snap(base, -0.16)
 	if s.x > 0.4 and s.x < 0.68:   # here it comes
 		if _move(m, up, 1.35, dt, "wave_flee", "wave_flee"):
 			_turn(u, into, dt)
@@ -1610,7 +1618,7 @@ static func _arc(from: Vector2, first: Vector2, far: float) -> Vector2:
 		var cost := 0.12 * (1.0 - d.dot(CAM)) + (0.0 if k == 0 else 0.02)
 		for q in 7:
 			var wd := _wd(from + d.rotated(SWING_WIDE * (q - 3) / 3.0) * far)
-			cost += maxf(wd + 0.08, 0.0) * 30.0 + maxf(-0.33 - wd, 0.0) * 30.0
+			cost += maxf(wd + 0.14, 0.0) * 30.0 + maxf(-0.33 - wd, 0.0) * 30.0
 		if cost < least:
 			least = cost
 			best = d
@@ -1628,8 +1636,8 @@ func _chase(pl: Place, m: Mem, dt: float) -> void:
 	var fwd := s < ln
 	var a := from + (s if fwd else ln * 2.0 - s)
 	var sg := 1.0 if fwd else -1.0
-	var p0 := _snap(bank(pl, a), -0.02)
-	var p1 := _snap(bank(pl, clampf(a - sg * 0.42, from, to)), -0.04 + 0.12 * sin(m.t * 1.7))
+	var p0 := _snap(bank(pl, a), -0.22)
+	var p1 := _snap(bank(pl, clampf(a - sg * 0.42, from, to)), -0.18 + 0.12 * sin(m.t * 1.7))
 	var along := (bank(pl, a + 0.2) - bank(pl, a - 0.2)).normalized()
 	for e: Array in [[m, p0, "wave_flee"], [o, p1, "run"]]:
 		var q: Mem = e[0]

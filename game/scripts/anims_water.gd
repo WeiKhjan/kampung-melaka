@@ -64,7 +64,7 @@ static func _item(id: String) -> ArrayMesh:
 				b.torus(0.022, 0.003, 0, y, 0, BAMBOO.darkened(0.3), MB.COL, 8, 3)
 			b.cyl(0.017, 0.017, 0.004, 0, 0.238, 0, WATER.darkened(0.25), MB.GLAZE, 8)
 		"sand_heap":   # a heap of wet sand before whoever kneels at it, a twig in it with a leaf for a flag
-			var wet := SAND.darkened(0.14)
+			var wet := SAND.darkened(0.3)
 			b.lathe(PackedVector2Array([Vector2(0.1, 0.0), Vector2(0.075, 0.03), Vector2(0.04, 0.062), Vector2(0.0, 0.074)]), 0, 0, 0.22, wet, MB.COL, 9)
 			b.lathe(PackedVector2Array([Vector2(0.05, 0.0), Vector2(0.03, 0.025), Vector2(0.0, 0.034)]), 0.11, 0, 0.27, wet.lightened(0.05), MB.COL, 7)
 			for k in 3:   # where the hands have dug
@@ -330,8 +330,10 @@ static func _sand_dig(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -
 	var tap := absf(sin(t * 9.0)) * 0.018 * pat
 	p[J.CHEST] = Vector3(0.22 + 0.22 * scoop + 0.08 * pat - 0.25 * back, 0, 0)
 	p[J.HEAD] = Vector3(0.08 + 0.12 * scoop - 0.15 * back, 0.25 * back * sin(t * 1.4), 0)
-	var lh := Vector3(0.06, 0.11, 0.17).lerp(Vector3(0.15, 0.02, 0.19), scoop).lerp(Vector3(0.05, 0.075 + tap, 0.2), pat).lerp(Vector3(0.02, 0.16, 0.21), flag).lerp(Vector3(0.07, 0.11, 0.09), back)
-	var rh := Vector3(-0.06, 0.11, 0.17).lerp(Vector3(-0.15, 0.02, 0.19), scoop).lerp(Vector3(-0.05, 0.093 - tap, 0.2), pat).lerp(Vector3(-0.06, 0.06, 0.2), flag).lerp(Vector3(-0.07, 0.11, 0.09), back)
+	p[J.PROP_S] = Vector3.ONE * 1.6
+	p[J.PROP_P] = Vector3(0, 0, -0.1)
+	var lh := Vector3(0.06, 0.11, 0.17).lerp(Vector3(0.15, 0.02, 0.19), scoop).lerp(Vector3(0.065, 0.1 + tap, 0.19), pat).lerp(Vector3(0.02, 0.2, 0.21), flag).lerp(Vector3(0.07, 0.11, 0.09), back)
+	var rh := Vector3(-0.06, 0.11, 0.17).lerp(Vector3(-0.15, 0.02, 0.19), scoop).lerp(Vector3(-0.065, 0.118 - tap, 0.19), pat).lerp(Vector3(-0.09, 0.08, 0.2), flag).lerp(Vector3(-0.07, 0.11, 0.09), back)
 	Anim.hand(p, L, lh, ROOT, 0.3)
 	Anim.hand(p, R, rh, ROOT, 0.3)
 
@@ -374,12 +376,12 @@ static func _husk_boat(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) 
 	var glad := Anim.hill(c, 2.4, 2.8, 5.0, 5.4)
 	var fetch := Anim.hill(c, 5.6, 6.2, 7.3, 7.9)
 	var wl := r.cue.y
-	var bz := 0.17 + 0.3 * out
+	var bz := 0.19 + 0.36 * out
 	var by := wl + 0.004 * sin(t * 3.0)
 	p[J.CHEST] = Vector3(0.3 + 0.25 * maxf(set_, fetch) + 0.15 * push - 0.15 * glad, 0, 0)
 	p[J.HEAD] = Vector3(-0.15 + 0.1 * set_, 0, 0)
 	p[J.PROP_P] = Vector3(0.02 * sin(t * 0.9) * out, by, bz)
-	p[J.PROP_S] = Vector3.ONE * 1.6
+	p[J.PROP_S] = Vector3.ONE * 2.2
 	p[J.PROP_R] = Vector3(0.06 * sin(t * 2.3), 0.3 * sin(t * 0.7) * out, 0.1 * sin(t * 3.1))
 	var near := maxf(set_, maxf(push, fetch))
 	var hz := minf(bz - 0.02, 0.25) + 0.03 * push

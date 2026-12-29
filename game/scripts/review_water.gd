@@ -147,8 +147,16 @@ static func strip(m: Node, spec: String, path: String) -> void:
 	var all: PackedStringArray = m.arg("water").split(";")
 	for k in all.size():
 		if k > 0:
+			var seen_: Array = []
+			for gr: WaterPlay.Group in m.game.water.groups:
+				for mm: WaterPlay.Mem in gr.mem:
+					seen_.append(mm.u)
 			m.game.water.clear()
 			_run(m.game, 0.1)
+			for u: Agents.Unit in seen_:   # (out of the next picture)
+				if is_instance_valid(u.node):
+					var pl_: WaterPlay.Place = m.game.water.places[0]
+					u.pos = pl_.at - pl_.into * 5.0
 			pose(m, all[k])
 		var b := all[k].split(":")   # (a seventh field: seconds between its frames)
 		await _strip(m, spec if b.size() < 7 else "%s x%s x%s" % [spec.get_slice("x", 0), b[6], spec.get_slice("x", 2)] + ("" if spec.get_slice_count("x") < 4 else " x" + spec.get_slice("x", 3)), path if all.size() == 1 else "%s_%d.png" % [path.get_basename(), k + 1])
@@ -180,6 +188,9 @@ static func _strip(m: Node, spec: String, path: String) -> void:
 		var im := vp.get_texture().get_image()
 		RenderingServer.render_loop_enabled = real
 		im.convert(Image.FORMAT_RGB8)
+		for gr: WaterPlay.Group in g.water.groups:
+			for mm: WaterPlay.Mem in gr.mem:
+				print("WATER   %d: %s step %d, %.2f s, %s, %.2f from the bank" % [k + 1, mm.role, mm.st, mm.t, mm.u.anim, WaterPlay._wd(mm.u.pos)])
 		out.blit_rect(im, Rect2i((im.get_width() - cell) / 2, (im.get_height() - cell) / 2, cell, cell), Vector2i((k % cols) * cell, (k / cols) * cell))
 	out.save_png(path)
 	Engine.time_scale = 1.0
