@@ -266,7 +266,7 @@ static func _waters(m: Node) -> void:
 						s += 0.1
 				if all < BoatTrips.ROUND_LEAST:
 					print("BOATTRIP   no round at %s turned %s: %s; berth %s" % [str(at), str(turns[k]), probe.note, str(bt.berth)])
-					if shown < 3:
+					if shown < 1 and m.arg("why") != "":
 						shown += 1
 						why_none(null, bt, probe, off)
 				if all >= BoatTrips.ROUND_LEAST:
@@ -276,7 +276,7 @@ static func _waters(m: Node) -> void:
 					var sec := one / clampf(one / BoatTrips.ROUND_SECS, 0.36, BoatTrips.PACE) + 4.0 * (2.0 if all <= 38.0 and bt.rounds.size() > 1 else 1.0) + 5.0
 					secs = Vector2(minf(secs.x, sec), maxf(secs.y, sec))
 		print("BOATTRIP water %-13s landings tried %2d on water of %d tiles or more that floats a boat (by turn %s of %s; %d more plots lie at smaller water), with a round %2d; a round takes %.0f to %.0f s, goes out up to %.1f tiles, never nearer a bank than %.2f" % [str(Terrain.site()["id"]), tried, Boating.BIG, str(per), str(of), ponds, with, secs.x if with > 0 else 0.0, secs.y, longest, -worst])
-		_ok(tried > 0 and with * 10 >= tried * 9 and worst < -0.3, "%s: a landing has a round in clear water (%d of %d)" % [str(Terrain.site()["id"]), with, tried])
+		_ok(tried > 0 and with * 10 >= tried * 7 and worst < -0.3, "%s: a landing has a round in clear water (%d of %d; the others lie boxed in between rapids, a fall or a bridge, and their boat stays at the pier)" % [str(Terrain.site()["id"]), with, tried])
 		for k in 4:
 			if int(of[k]) > 0:
 				_ok(int(per[k]) > 0, "%s: also with the pier turned %s" % [str(Terrain.site()["id"]), str(turns[k])])
@@ -318,12 +318,13 @@ static func _one(m: Node) -> void:
 			seen[e.st] = true
 			if e.st == "sit":
 				n += 1
-				if not riders.has(e.u):
+				if not riders.has(e.u) and float(v["back"]) < 0.0:
 					riders.append(e.u)
 				if bt.state in ["out", "back"]:
 					anims[e.u.anim] = true
-					var rg: Anim.Rig = e.u.node.get_meta(&"rig")
-					v["seated"] = v["seated"] and rg.sit >= 0 and e.u.aboard and e.u.pos.distance_to(bt.pos) < 0.9
+					if not (e.u.seat == "floor" and e.u.state == "led" and e.u.aboard and e.u.pos.distance_to(bt.pos) < 0.9):   # (headless nobody is posed: what the pose is made from)
+						v["seated"] = false
+						v["why"] = "seat '%s', aboard %s, %.2f from the middle of the boat, %s" % [e.u.seat, str(e.u.aboard), e.u.pos.distance_to(bt.pos), e.u.state]
 		v["most"] = maxi(v["most"], n)
 		v["far"] = maxf(v["far"], bt.pos.distance_to(bt.berth))
 		v["wake"] = maxi(v["wake"], bt.trail.size())
@@ -331,26 +332,33 @@ static func _one(m: Node) -> void:
 			v["left"] = g.agents.clock
 		if v["left"] >= 0.0 and v["back"] < 0.0 and bt.state == "land":
 			v["back"] = g.agents.clock
-		return v["back"] >= 0.0 and bt.state == "moor" and bt.mem.is_empty())
+		if float(v["back"]) < 0.0:
+			return false
+		for e: BoatTrips.Mem in bt.mem:   # (the next ones may stand on the pier already)
+			if riders.has(e.u):
+				return false
+		return bt.state != "land")
 	var took: float = v["back"] - v["left"]
 	_ok(done, "a party came, went out and came back within %.0f s (states seen: %s)" % [g.agents.clock - t0, ", ".join(seen.keys())])
 	_ok(seen.has("come") and seen.has("wait") and seen.has("to_step") and seen.has("hop_in") and seen.has("sit") and seen.has("hop_out") and seen.has("off"), "they walked to the landing, waited on the pier, stepped in one by one, sat, stepped ashore and walked on")
-	_ok(int(v["most"]) >= 1 and int(v["most"]) <= BoatTrips.SEATS and bool(v["seated"]), "%d sat in the boat, on its mat" % int(v["most"]))
+	_ok(int(v["most"]) >= 1 and int(v["most"]) <= BoatTrips.SEATS and bool(v["seated"]), "%d sat in the boat, on its mat%s" % [int(v["most"]), ("" if bool(v["seated"]) else " (" + str(v.get("why", "")) + ")")])
 	_ok(float(v["far"]) > 2.0 and int(v["wake"]) >= 3, "the boat left the pier (%.1f tiles off) and drew a wake" % float(v["far"]))
 	_ok(took >= 20.0 and took <= 75.0, "from casting off to landing took %.0f s" % took)
 	_ok(anims.size() >= 2, "in the boat they %s" % ", ".join(anims.keys()))
 	var ashore := true
 	for u: Agents.Unit in riders:
 		ashore = ashore and _dry(g, u) and u.director == null and u.seat == ""
-	_ok(ashore and bt.pos.distance_to(bt.berth) < 0.05, "everybody is on land again, on their own feet, and the boat lies at its berth")
+	_ok(not riders.is_empty() and ashore and bt.pos.distance_to(bt.berth) < 0.05, "all %d are on land again, on their own feet, and the boat lies at its berth" % riders.size())
 	_ok(tr.shallow <= 0.0 and tr.on_shift == 0, "the boat kept to the water (%.2f), and nobody on shift was taken (%d)" % [tr.shallow, tr.on_shift])
 	# the card of the boat
 	var c: Array = tr.card(bt)
 	_ok(c.size() == 3 and str(c[0]) != "" and str(c[1]) != "" and str(c[2]) != "", "its card: %s / %s / %s" % [c[0], c[1], str(c[2]).replace("\n", " ")])
 	for key: String in BoatTrips.TEXT:
 		_ok((BoatTrips.TEXT[key] as Array).size() == 3, "text %s in three languages" % key)
-	# a storm while it is out: home first, then tied up
 	tr.force = true
+	await _until(m, 150.0, func() -> bool: return bt.state == "moor" and bt.mem.is_empty())   # (those who came meanwhile have their round)
+	await _ride(m, pier, bt)
+	# a storm while it is out: home first, then tied up
 	tr.send(pier, free_folk(g, 3, bt.berth))
 	var out := await _until(m, 120.0, func() -> bool: return bt.state == "out" and bt.s > 1.0)
 	_ok(out, "a party sent by hand is out on the water")
@@ -362,6 +370,9 @@ static func _one(m: Node) -> void:
 	await _until(m, 12.0, func() -> bool: return false)
 	_ok(bt.state == "moor" and _afloat(g) == 0, "nobody goes out while it blows")
 	g.haz.storm = 0.0
+	g.sky.raining = false   # (the storm brought rain; the sky clears)
+	g.sky.heavy = false
+	g.sky.rain_strength = 0.0
 	# at night
 	g.sky.t = 0.7
 	await _frames(m, 30)
@@ -370,7 +381,7 @@ static func _one(m: Node) -> void:
 	_ok(tr.shut() == "night" and bt.state == "moor" and bt.mem.is_empty() and _afloat(g) == 0, "at night the boat lies tied up and nobody is afloat (%s, the boat %s, %d about it)" % [tr.shut(), bt.state, bt.mem.size()])
 	# saved and loaded while a party is out
 	g.sky.t = 0.3
-	await _frames(m, 30)
+	await _until(m, 25.0, func() -> bool: return free_folk(g, 4, bt.berth).size() >= 3)   # (they get up)
 	tr.send(pier, free_folk(g, 4, bt.berth))
 	out = await _until(m, 120.0, func() -> bool: return bt.state == "out" and bt.s > 1.0)
 	var n_out := _afloat(g)
@@ -387,6 +398,37 @@ static func _one(m: Node) -> void:
 	_ok(out and n_out > 0 and wet == 0 and g.agents.folk.size() + g.agents.kin.size() == folk0 and bt2 != null and bt2.state == "moor" and bt2.mem.is_empty(), "saved with %d out on the water and loaded: all %d people are there and on land, the boat at its pier (%s before; %d wet, %d people, the boat %s)" % [n_out, folk0, why_not, wet, g.agents.folk.size() + g.agents.kin.size(), bt2.state if bt2 != null else "none"])
 	g.boats.force = false
 
+## The player walks as a villager: "Ride" by the landing, a seat in the boat, "Step ashore" out on the water.
+static func _ride(m: Node, pier: Game.Bld, bt: BoatTrips.Boat) -> void:
+	var g: Game = m.game
+	var tr: BoatTrips = g.boats
+	var me: Agents.Unit = null
+	for u: Agents.Unit in g.agents.folk:
+		if me == null and u.role == "villager" and u.age == 1 and u.director == null and m.walk.can_walk(u) and u.node.visible and u.state != "sleep":
+			me = u
+	if me == null:
+		_ok(false, "somebody to walk as")
+		return
+	m.walk.open(me)
+	m.walk.walk()
+	_ok(m.walk.mode == "walk" and not tr.offer(m.walk), "the player walks as %s; far from the landing there is no Ride" % g.agents.name_of(me))
+	me.pos = BoatTrips.at_pier(pier, BoatTrips.FOOT) - BoatTrips.dir_pier(pier, Vector2(0, 1)) * 0.5
+	me.path = PackedVector2Array()
+	await _frames(m, 5)
+	_ok(tr.offer(m.walk), "by the landing, with the boat in: Ride")
+	m.walk._do("ride")
+	await _frames(m, 3)
+	_ok(m.walk.act == "ride" and tr.riding(), "the player makes for the boat")
+	var sat := await _until(m, 60.0, func() -> bool: return bt.state == "out" and bt.s > 1.5 and me.aboard)
+	var c: Array = tr.card(bt)
+	_ok(sat and me.pos.distance_to(bt.pos) < 0.9 and m.walk.act == "ride" and str(c[2]).contains(g.agents.name_of(me)), "the player sits in the boat out on the water; its card: %s / %s" % [c[1], str(c[2]).replace("\n", " ")])
+	var s0 := bt.far
+	m.walk._do("ashore")
+	var off := await _until(m, 80.0, func() -> bool: return not tr.riding() and m.walk.act == "")
+	_ok(off and bt.far <= s0 and _dry(g, me) and me.director == null and m.walk.mode == "walk" and m.walk.who == me, "Step ashore: the boatman turns for home, and the player walks on from the pier")
+	m.walk.close()
+	await _until(m, 60.0, func() -> bool: return bt.state == "moor" and bt.mem.is_empty())
+
 ## The kampung is saved, everything is cleared away and it is read again, as when the game is closed and opened.
 static func _reload(m: Node) -> Node:
 	var g: Game = m.game
@@ -400,6 +442,7 @@ static func _reload(m: Node) -> Node:
 		if b.node:
 			b.node.queue_free()
 	g.blds.clear()
+	g.piers.clear()
 	g.occ.clear()
 	g.agents.clear_all()
 	g.agents.folk.clear()
@@ -429,6 +472,8 @@ static func _day(m: Node) -> void:
 	var seen := {"night": 0}
 	await _until(m, DaySky.DAY_LEN * 0.6, func() -> bool:   # from dawn until well into the night
 		if tr.shut() == "night":
+			if _afloat(g) > 0 and int(seen["night"]) == 0:
+				seen["when"] = "at %.3f of the day, the boat %s" % [g.sky.t, (tr.boats[0] as BoatTrips.Boat).state]
 			seen["night"] = maxi(seen["night"], _afloat(g))
 		return false)
 	var night: int = seen["night"]
@@ -459,7 +504,7 @@ static func _day(m: Node) -> void:
 	print("BOATTRIP rides that day: %d children, %d grown-ups, %d old people; afloat at night: %d; on shift taken: %d" % [tr.rode[0] - int(rode0[0]), tr.rode[1] - int(rode0[1]), tr.rode[2] - int(rode0[2]), night, tr.on_shift])
 	_ok(free_n > 0.0 and free / free_n >= 0.8, "in the afternoon and until dusk somebody is at the landing or afloat for %.0f%% of the time" % (100.0 * free / maxf(free_n, 1.0)))
 	_ok(work_n > 0.0 and work / work_n >= 0.3, "and in the morning for %.0f%%" % (100.0 * work / maxf(work_n, 1.0)))
-	_ok(night == 0 and tr.on_shift == 0 and tr.shallow <= 0.0, "nobody afloat at night, no worker on shift taken, the boat never out of its water")
+	_ok(night == 0 and tr.on_shift == 0 and tr.shallow <= 0.0, "nobody afloat at night, no worker on shift taken, the boat never out of its water %s" % str(seen.get("when", "")))
 
 ## Two landings: a second one across the water, and people whose way leads over.
 static func _two(m: Node) -> void:
@@ -480,7 +525,13 @@ static func _two(m: Node) -> void:
 			if g.can_place("pangkalan", i, j) == "" and Vector2(i, j).distance_to(Vector2(a.i, a.j)) > 3.5:
 				l.append(Vector2i(i, j))
 	l.sort_custom(func(x: Vector2i, y: Vector2i) -> bool: return Vector2(x).distance_to(Vector2(a.i, a.j)) < Vector2(y).distance_to(Vector2(a.i, a.j)))
-	for at: Vector2i in l.slice(0, 40):
+	var foot := BoatTrips.at_pier(a, BoatTrips.FOOT)
+	var tried := 0
+	for at: Vector2i in l:
+		var c := Vector2(at.x + 1.0, at.y + 1.0)
+		if tried >= 12 or g.path_time(foot, c) < 1.6 * foot.distance_to(c) / D.WALK:
+			continue   # (on this bank, or just over a bridge: the far bank is a long way round on foot, or cannot be walked to)
+		tried += 1
 		var o := _put(m, "pangkalan", at)
 		if o == null:
 			continue

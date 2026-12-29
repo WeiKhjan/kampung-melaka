@@ -26,6 +26,7 @@ const SEATS := 4
 const LAST_OUT := 0.505        # no boat leaves after this hour (DaySky.t): it is home before dark
 const FIRST_OUT := 0.012       # ...nor before this one in the morning
 const DARK := 0.56             # from then on it is night
+const HOME_BY := 0.525         # ...and the light goes before that (DaySky.is_night): every boat is home by this hour
 const PACE := 0.72             # tiles a second on a round: unhurried
 const PACE_FERRY := D.WALK * D.BOAT_SPEED   # with somebody aboard whose way leads across: as fast as their own sampan would be
 const PACE_HOME := 1.5         # when it has to be home
@@ -42,7 +43,7 @@ const REACH := 30.0            # tiles from where somebody is to the landing tha
 const WAY_MOST := 55.0         # ...and seconds on the paths
 const AGAIN := 150.0           # seconds before the same person feels like another ride
 const RIDES := 3               # ...and so many in a day
-const GAP := Vector2(3.0, 9.0)     # seconds between two looks for a party
+const GAP := Vector2(2.0, 9.0)     # seconds between two looks for a party
 const JOY_EACH := 0.2          # happiness for each who had a ride, fading over a day like the other pleasures
 const JOY_MAX := 1.5
 
@@ -737,6 +738,11 @@ func _run(bt: Boat, dt: float, why: String) -> void:
 			_cast_off(bt, dt)
 		"out", "back":
 			_sail(bt, dt, why)
+			if bt.state == "back" and why == "" and hour_ok() and not bt.hurry:
+				var n := 0
+				for m: Mem in bt.mem:
+					n += int(m.pier == bt.pier and m.st in ["come", "to_spot", "wait"])
+				_call(bt, dt, 0, n)
 		"turn":
 			_turn(bt, dt)
 		"in":
@@ -774,12 +780,17 @@ func _gather(bt: Boat, dt: float) -> void:
 			return
 		for m: Mem in bt.mem.duplicate():   # (no way out from here: everybody goes about their day)
 			_drop(m, false)
+	_call(bt, dt, here, coming)
+
+## Now and then somebody who feels like a ride is asked to the landing: while the boat lies there, and already while it
+## is on its way back, so that the next ones stand on the pier as it comes in.
+func _call(bt: Boat, dt: float, here: int, coming: int) -> void:
 	if force:
 		return
 	bt.next -= dt
 	if bt.next <= 0.0:
 		bt.next = rng.randf_range(GAP.x, GAP.y)
-		if bt.rounds.is_empty() and bt.lanes.is_empty():
+		if (bt.rounds.is_empty() and bt.lanes.is_empty()) or (HOME_BY - g.sky.t) * DaySky.DAY_LEN < 50.0:
 			return
 		var room := SEATS - here - coming
 		if room >= 1 and (here == 0 or bt.gather < GATHER * 0.5):
@@ -818,7 +829,7 @@ func _trip(bt: Boat) -> bool:
 			all = 2.0 * _length(bt.legs[0])
 		bt.pace = clampf(all / ROUND_SECS, 0.36, PACE)
 		# towards dusk a shorter round, so that everybody is ashore before dark
-		var left := (DARK - g.sky.t) * DaySky.DAY_LEN - 26.0 - 5.0 * bt.legs.size()   # (getting in and out, casting off, turning)
+		var left := (HOME_BY - g.sky.t) * DaySky.DAY_LEN - 26.0 - 5.0 * bt.legs.size()   # (getting in and out, casting off, turning)
 		if g.sky.t < DARK and all / bt.pace > left:
 			var reach := left * bt.pace * 0.5
 			if reach < 2.0:
@@ -933,8 +944,9 @@ func send(pier: Game.Bld, who: Array) -> Boat:
 
 func _room(bt: Boat) -> int:
 	var n := SEATS
+	var homing := bt.state in ["back", "in", "land"] and not bt.at_dest   # (those in the boat get out at the pier)
 	for m: Mem in bt.mem:
-		if m.st != "gone" and m.st != "off" and m.st != "hop_out":
+		if m.st != "gone" and m.st != "off" and m.st != "hop_out" and not (homing and m.st == "sit"):
 			n -= 1
 	return n
 
