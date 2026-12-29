@@ -487,6 +487,8 @@ func _creep(dt: float) -> void:
 func land() -> Rect2:
 	var top := ui._top_bottom
 	var low := ui.place_bar.global_position.y
+	if low < ui._vp.y * 0.5:   # (the bar has only just come: it finds its place with the next picture)
+		low = ui._vp.y * 0.8
 	return Rect2(0.0, top, ui._vp.x, maxf(low - top, 120.0))
 
 ## Small signs over the marked trees while the tool is in hand (UI's overlay): they tell at a glance, by night too.

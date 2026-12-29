@@ -209,7 +209,7 @@ func _done() -> bool:
 		"clear": return _cleared_once
 		"sawah": return g.count("sawah") > 0
 		"rumah": return g.count("rumah") > 1
-		"jalan": return g.count("jalan") > 0
+		"jalan": return g.count("jalan") > 0 and not ui.lay.on   # ("Done" belongs to it)
 		"speed": return ui.speed != 1
 		"walk": return ui.main.walk.mode == "follow" or ui.main.walk.mode == "walk"
 	return false

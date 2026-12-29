@@ -4841,6 +4841,8 @@ func _begin_place() -> void:
 	if D.B[placing["id"]].get("sight", false):
 		_show_sight_ring()
 	_update_ghost()
+	if lay.on and not lay.tool and not rig._has_goal and not lay.path(rig.ground_at(lay.land().get_center())).is_empty():
+		return   # (a road can be laid where the player is looking: the view stays)
 	rig.focus(Vector3(placing["i"] + 1.0, 0, placing["j"] + 2.0))
 
 ## What the green button says, and the price under it.
