@@ -132,9 +132,12 @@ const SANDY := 2     # ...and one over the sand of the beach
 const LOOP_GAP := 3  # a lane's end is joined to a lane this near...
 const LOOP_SAVE := 14   # ...if that saves so many steps round
 
+static var work := 0   # steps of the last search for lanes (review: how long it thinks, without a clock)
+
 ## The plan for a town that is being rearranged: as in plans(), with "busy": tile -> how many ways to the palace and to the
 ## bazaar run over it once all is laid (Repave lays its best paving where most pass).
 static func village(g: Game) -> Dictionary:
+	work = 0
 	var l := survey(g)
 	var room := maxi(0, D.limit("jalan", g.istana_lvl()) - g.count("jalan"))
 	var dist := PackedInt32Array()
@@ -153,7 +156,7 @@ static func village(g: Game) -> Dictionary:
 	var laid := {}
 	for t: Vector2i in order:
 		laid[t] = true
-	return {"id": "village", "tiles": order, "all": all, "busy": _busy(l, laid), "linked": _linked(l, laid), "doors": l.doors.size(), "cut": cut, "short": all > order.size()}
+	return {"id": "village", "tiles": order, "all": all, "work": work, "busy": _busy(l, laid), "linked": _linked(l, laid), "doors": l.doors.size(), "cut": cut, "short": all > order.size()}
 
 ## Door after door, the nearest first, is joined to what is already joined to the palace.
 static func _village(l: Land, set: Dictionary) -> void:
@@ -189,6 +192,50 @@ static func _village(l: Land, set: Dictionary) -> void:
 				set[t] = true
 		_join(l, set, net, path)
 	_loops(l, set, net)
+	_banks(l, set, net, left)
+
+## What lies beyond water, where no bridge and no boat goes: the buildings of such a bank get lanes of their own, from
+## door to door. A building alone on its bank gets none.
+static func _banks(l: Land, set: Dictionary, net: Dictionary, doors: Array[int]) -> void:
+	var left := doors.duplicate()
+	var guard := 0
+	while not left.is_empty() and guard < 60:
+		guard += 1
+		var first: int = left.pop_front()
+		var ends := _ends(l, first)
+		if ends.is_empty() or _at_door(l, net, first):
+			continue
+		var seed := ends[0]
+		var fresh := l.open(seed) and not set.has(seed)
+		if fresh:
+			set[seed] = true
+		var own := {}
+		_join(l, set, own, [seed])
+		var joined := own.size() > 1
+		for round in 200:
+			var goals := {}
+			for k in left:
+				if not _at_door(l, own, k):
+					for t in _ends(l, k):
+						if not goals.has(t):
+							goals[t] = k
+			var path: Array[Vector2i] = []
+			if not goals.is_empty():
+				path = _nearest(l, set, own, goals)
+			if path.is_empty():
+				break
+			for t in path:
+				if l.open(t):
+					set[t] = true
+			_join(l, set, own, path)
+			joined = true
+		if fresh and not joined:
+			set.erase(seed)
+		var rest: Array[int] = []
+		for k in left:
+			if not _at_door(l, own, k):
+				rest.append(k)
+		left = rest
 
 ## Everything that can be walked to from these tiles along paths, planned paths, bridges and boat lanes joins the net.
 static func _join(l: Land, set: Dictionary, net: Dictionary, seeds: Array) -> void:
@@ -298,6 +345,7 @@ static func _nearest(l: Land, set: Dictionary, net: Dictionary, goals: Dictionar
 		while k < row.size():
 			var s: int = row[k]
 			k += 1
+			work += 1
 			if best[s] != c:
 				continue
 			@warning_ignore("integer_division")

@@ -217,6 +217,17 @@ static func pose(m: Node, what: String) -> void:
 		print("REPAVE laid, %d left in the stock" % rp.kept())
 	await _wait(m, 30)   # (the ground is painted a quarter of a second later)
 
+## For the check of every panel: the planner's sheet as it is while paving is kept, the stock by level and a plan on
+## show. (Only the stock is set, and it is taken away again before this returns, as is the plan: no building
+## of the town is touched, nothing is drawn on the land, the sheet stays as it was built. With every button it has, the sheet is measured by --check=repave.)
+static func panel(m: Node) -> void:
+	var rp: Repave = m.game.repave
+	rp.stock = [0, 75, 37, 28]
+	m.ui.pui.shown = rp.plan()
+	m.ui.open_planner(true)
+	rp.clear()
+	m.ui.pui.shown = {}
+
 # ---------- the check ----------
 
 ## Presses the button with this word on it (or, if there is none, the one whose words begin with it). False: there is none to press.
@@ -432,7 +443,7 @@ static func check(m: Node) -> void:
 		painted += 1 if lv_now[k] > 0 else 0
 	_ok(painted == g.count("jalan"), "the ground shows %d path tiles afterwards" % painted)
 	var pile_at := rp.pile_tile()
-	_ok(rp._pile != null and is_instance_valid(rp._pile) and pile_at.x >= 0 and not g.occ.has(pile_at) and not rp.beds.has(pile_at) and Vector2(pile_at).distance_to(Vector2(ist.i + 2, ist.j + 2)) < 6.0,
+	_ok(rp._pile != null and is_instance_valid(rp._pile) and pile_at.x >= 0 and not g.occ.has(pile_at) and not rp.beds.has(pile_at) and Rect2i(ist.i, ist.j, ist.w(), ist.d()).grow(2).has_point(pile_at) and pile_at != Vector2i(home.floor()),
 		"a pile of paving lies by the Palace at %s, on free ground" % [pile_at])
 	var told := 0
 	for b in g.blds:
@@ -555,7 +566,8 @@ static func check(m: Node) -> void:
 	var p: Dictionary = ui.pui.shown
 	var tiles: Array = p.get("tiles", [])
 	var fig := figures(g, tiles)
-	print("REPAVE the plan: %d paths (%d from the stock, %d new) for %s, thought out in %d ms; %s" % [tiles.size(), p.get("free", 0), tiles.size() - int(p.get("free", 0)), p.get("cost", {}), took, fig])
+	print("REPAVE the plan: %d paths (%d from the stock, %d new) for %s; %s" % [tiles.size(), p.get("free", 0), tiles.size() - int(p.get("free", 0)), p.get("cost", {}), fig])
+	print("TIMING the planner thought for %d ms (%d steps of its search)" % [took, p.get("work", 0)])
 	print(chart(g, tiles))
 	_ok(not tiles.is_empty() and ui.plan_node != null and ui.plan_node.multimesh.instance_count == tiles.size(), "the plan is drawn on the land, %d tiles" % tiles.size())
 	var unlay := 0
@@ -582,7 +594,7 @@ static func check(m: Node) -> void:
 	_ok(by[3] == n0[3] and by[2] == n0[2] and by[1] == n0[1] and by[0] == tiles.size() - all0 and least[3] >= most[2] and least[2] >= most[1] and least[1] >= most[0],
 		"the best paving where most pass: stone on tiles with %d..%d ways over them, gravel %d..%d, the kept earth %d..%d, new paths %d..%d" % [least[3], most[3], least[2], most[2], least[1], most[1], least[0], most[0]])
 	_ok(int(fig["fat"]) == 0 and int(fig["ends"]) <= 2 and int(fig["corners"]) * 6 <= tiles.size(), "they are lanes: none two wide, %d ends that lead nowhere, %d corners in %d tiles" % [fig["ends"], fig["corners"], tiles.size()])
-	_ok(took < 4000, "the planner took %d ms" % took)
+	_ok(int(p["work"]) > 0 and int(p["work"]) < 400000, "the planner does not think long: %d steps of its search (a clock would differ from machine to machine)" % int(p["work"]))
 	_ok(_said(ui.sheet_body).contains(Repave.T.t("rp_sum", [tiles.size(), int(p["free"]), tiles.size() - int(p["free"])])), "the sheet says so: \"%s\"" % Repave.T.t("rp_sum", [tiles.size(), int(p["free"]), tiles.size() - int(p["free"])]))
 	# too poor for the rest: it is not begun
 	g.res["kayu"] = 1.0

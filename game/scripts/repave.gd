@@ -404,11 +404,17 @@ func pile_tile() -> Vector2i:
 			var t := Vector2i(i, j)
 			if t == dt or g.occ.has(t) or beds.has(t) or not g.terrain.buildable(i, j):
 				continue
-			var far := Vector2(i + 0.5, j + 0.5).distance_to(d) + (0.0 if absi(t.x - dt.x) + absi(t.y - dt.y) > 1 else 0.6)
+			# beside the Palace's wall, to one side of the door: people gather before the door itself
+			var far := Vector2(i + 0.5, j + 0.5).distance_to(d)
+			far = absf(far - CLEAR) + (0.0 if far >= CLEAR else 3.0)
+			far += 0.0 if i >= ist.i - 1 and i <= ist.i + ist.w() and j >= ist.j - 1 and j <= ist.j + ist.d() else 1.5
 			if far < bd:
 				bd = far
 				best = t
 	return best
+
+const CLEAR := 2.6   # the pile lies this far from the Palace's door
+const BIG := 1.5     # ...and is this much larger than a tile's worth of paving: it is to be found at a glance
 
 ## The pile of paving by the Palace: a heap of earth and pebbles, a stack of flat stones, a stack of bricks, each as high
 ## as there is of it. Made anew only when the numbers or the place change.
@@ -449,7 +455,8 @@ func _show_pile() -> void:
 	if b.is_empty():
 		return
 	_pile = b.instance()
-	_pile.position = Vector3(t.x, g.terrain.height(t.x + 0.5, t.y + 0.5), t.y)
+	_pile.scale = Vector3.ONE * BIG
+	_pile.position = Vector3(t.x + 0.5 - 0.5 * BIG, g.terrain.height(t.x + 0.5, t.y + 0.5), t.y + 0.5 - 0.5 * BIG)
 	add_child(_pile)
 
 # ---------- the words ----------

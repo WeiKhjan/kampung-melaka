@@ -2467,6 +2467,7 @@ func _tick_plan(dt: float) -> void:
 			changed.emit()
 	if plan_q.is_empty():
 		_plan_t = 0.0
+		repave.want.clear()
 
 # ---------- the academy's studies ----------
 
