@@ -306,7 +306,7 @@ jobs:
           # (Another name from a pull request: nothing that publishes ever asks for that one.)
           name: ${{ github.event_name == 'pull_request' && 'pull-request-test-builds' || 'kampung-malaysia-builds' }}
           if-no-files-found: error
-          retention-days: ${{ github.event_name == 'pull_request' && 5 || 90 }}
+          retention-days: ${{ github.event_name == 'pull_request' && 5 || 0 }}   # (0: as the repository has it)
           path: |
             build/KampungMalaysia-Android.apk
             build/KampungMalaysia-Web.zip
