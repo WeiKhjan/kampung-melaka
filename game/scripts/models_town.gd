@@ -600,7 +600,7 @@ static func sekolah(b: MB, lvl: int) -> void:
 			if (k + r) % 2 == 0:
 				b.box(0.065, 0.05 + 0.03 * Models._w_h(k + r * 6, 2), 0.09, -0.24 + k * 0.095, 0.046 + r * 0.15, 0.01, c, MB.LEATHER)
 			else:
-				b.cyl(0.026, 0.026, 0.11, -0.24 + k * 0.095, 0.072 + r * 0.15, -0.045, Color(0.94, 0.86, 0.64), MB.COL, 6, Vector3(PI * 0.5, 0, 0))
+				b.cyl(0.026, 0.026, 0.11, -0.24 + k * 0.095, 0.072 + r * 0.15, -0.045, Color(0.94, 0.86, 0.64), MB.COTTON, 6, Vector3(PI * 0.5, 0, 0))
 	b.base = old
 	# drum that calls the pupils, hung in a frame
 	old = Models._h_in(b, 0.36, 0, 2.22, 0.35) if lvl < 3 else Models._h_in(b, 1.72, 0, 2.2, 0.1)
@@ -613,7 +613,7 @@ static func sekolah(b: MB, lvl: int) -> void:
 	# yard: spinning-top ring with two tops, congkak board on a bench, sandals by the steps
 	var rx := 1.36
 	var rz := 2.56
-	Models._w_disc(b, Vector3(rx, 0.02, rz), Vector3.UP, 0.3, Color(0.8, 0.67, 0.47), MB.COL, 18)
+	Models._w_disc(b, Vector3(rx, 0.02, rz), Vector3.UP, 0.3, Color(0.8, 0.67, 0.47), MB.EARTH, 18)
 	b.torus(0.3, 0.012, rx, 0.018, rz, RED if lvl > 1 else LIME, MB.ROPE, 18, 4)
 	for q: Array in [[-0.07, 0.03, RED], [0.09, -0.08, INDIGO]]:   # gasing
 		b.lathe(PackedVector2Array([Vector2(0.004, 0), Vector2(0.05, 0.035), Vector2(0.052, 0.05), Vector2(0.012, 0.062), Vector2(0.01, 0.085)]), rx + q[0], 0.022, rz + q[1], q[2], MB.WOOD, 8)
@@ -817,7 +817,7 @@ static func _goods(b: MB, kind: String, y: float) -> void:
 				else:
 					for q in 7:
 						var a := TAU * q / 6.0
-						b.sph(0.034, x + (cos(a) * 0.055 if q < 6 else 0.0), y + 0.07 + 0.03 * int(q == 6), 0.02 + (sin(a) * 0.055 if q < 6 else 0.0), Color(0.85, 0.16, 0.16) if k == 1 else Color(0.36, 0.13, 0.26), MB.COL, Vector3.ONE, 5, 3)
+						b.sph(0.034, x + (cos(a) * 0.055 if q < 6 else 0.0), y + 0.07 + 0.03 * int(q == 6), 0.02 + (sin(a) * 0.055 if q < 6 else 0.0), Color(0.85, 0.16, 0.16) if k == 1 else Color(0.36, 0.13, 0.26), MB.PEEL, Vector3.ONE, 5, 3)
 			for k in 3:
 				b.lathe(PackedVector2Array([Vector2(0.015, 0), Vector2(0.05, 0.03), Vector2(0.034, 0.08), Vector2(0.01, 0.1)]), 0.33, y + 0.34 - k * 0.06, -0.06, Color(0.95, 0.8, 0.24), MB.PEEL, 5)
 		"cloth":   # bolts of batik and a length hanging down the front

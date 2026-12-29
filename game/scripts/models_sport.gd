@@ -223,7 +223,7 @@ static func _butt(b: MB, x: float, z: float) -> void:
 		Models._w_bar(b, Vector3(x + q.x, 0, z + q.z), Vector3(x + 0.03, BUTT_Y + 0.12, z), 0.011, Models.BAMBOO.darkened(0.2), 4, -1.0, MB.BAMBOO)
 	b.cyl(0.17, 0.17, 0.06, x, BUTT_Y, z, STRAW, MB.WEAVE, 12, Vector3(0, 0, PI * 0.5))
 	for q in 2:
-		Models._w_disc(b, Vector3(x - 0.063 - q * 0.002, BUTT_Y, z), Vector3(-1, 0, 0), 0.115 - q * 0.07, [Models.RED, Models.LIME][q], MB.COL, 10)
+		Models._w_disc(b, Vector3(x - 0.063 - q * 0.002, BUTT_Y, z), Vector3(-1, 0, 0), 0.115 - q * 0.07, [Models.RED, Models.LIME][q], MB.WEAVE, 10)
 
 ## A boar or a deer of bound straw, broadside to the line, on two stakes. Nobody shoots at a living thing here.
 static func _beast(b: MB, x: float, z: float, deer: bool) -> void:
@@ -268,7 +268,7 @@ static func sasar(b: MB, lvl: int) -> void:
 	_beast(b, BUTT_X, LANES[2], false)
 	if lvl >= 3:   # a far mark for the best of them, up on the bank
 		b.cyl(0.09, 0.09, 0.04, 2.78, 0.42, 0.34, STRAW, MB.WEAVE, 10, Vector3(0, 0, PI * 0.5))
-		Models._w_disc(b, Vector3(2.757, 0.42, 0.34), Vector3(-1, 0, 0), 0.05, Models.RED, MB.COL, 8)
+		Models._w_disc(b, Vector3(2.757, 0.42, 0.34), Vector3(-1, 0, 0), 0.05, Models.RED, MB.WEAVE, 8)
 	# the rack at the back: bows unstrung, a sheaf of arrows, spears
 	var rx := 0.4
 	for x: float in [rx - 0.22, rx + 0.22]:
@@ -310,12 +310,12 @@ static func bow(b: MB, p: Vector3, h := 0.34, strung := true, pull := 0.0) -> vo
 		var top := pts[6]
 		var bot := pts[0]
 		var mid := p + Vector3(0, 0, top.z - p.z - pull * 0.12)
-		b.tube(PackedVector3Array([bot, mid, top]), 0.0025, Color(0.92, 0.88, 0.76), MB.COL, 3, -1.0, 0.0, false)
+		b.tube(PackedVector3Array([bot, mid, top]), 0.0025, Color(0.92, 0.88, 0.76), MB.ROPE, 3, -1.0, 0.0, false)
 
 ## An arrow, its point at the origin, the shaft back along -z.
 static func arrow_mesh() -> ArrayMesh:
 	var b := MB.new()
-	Models._w_bar(b, Vector3(0, 0, 0), Vector3(0, 0, -0.24), 0.004, Color(0.8, 0.7, 0.48), 3, -1.0, MB.COL)
+	Models._w_bar(b, Vector3(0, 0, 0), Vector3(0, 0, -0.24), 0.004, Color(0.8, 0.7, 0.48), 3, -1.0, MB.BAMBOO)
 	b.cyl(0.0, 0.008, 0.03, 0, 0, -0.015, Models.W_STEEL, MB.COL, 4, Vector3(PI * 0.5, 0, 0))
 	for a: float in [0.0, 2.1, 4.2]:
 		Models._w_poly(b, PackedVector3Array([Vector3(0, 0, -0.19), Vector3(cos(a) * 0.02, sin(a) * 0.02, -0.215), Vector3(cos(a) * 0.02, sin(a) * 0.02, -0.24), Vector3(0, 0, -0.24)]), Color(0.95, 0.93, 0.86), MB.LEAF, Vector3(-sin(a), cos(a), 0))
@@ -410,8 +410,8 @@ static func podium() -> ArrayMesh:
 static func ball_mesh() -> ArrayMesh:
 	var b := MB.new()
 	raga_ball(b, Vector3.ZERO)
-	b.torus(0.034, 0.004, 0, 0, 0, Color(0.6, 0.46, 0.26), MB.COL, 8, 3)
-	b.torus(0.034, 0.004, 0, 0, 0, Color(0.6, 0.46, 0.26), MB.COL, 8, 3, Vector3(PI * 0.5, 0, 0))
+	b.torus(0.034, 0.004, 0, 0, 0, Color(0.6, 0.46, 0.26), MB.ROPE, 8, 3)
+	b.torus(0.034, 0.004, 0, 0, 0, Color(0.6, 0.46, 0.26), MB.ROPE, 8, 3, Vector3(PI * 0.5, 0, 0))
 	return b.build()
 
 ## The bow held in the left hand: grip at the origin, limbs along y, the belly towards +z.
@@ -419,7 +419,7 @@ static func bow_item(pull: float) -> ArrayMesh:
 	var b := MB.new()
 	bow(b, Vector3(0, 0, -0.05), 0.34, true, pull)
 	if pull > 0.3:   # the arrow on the string
-		Models._w_bar(b, Vector3(0, 0, 0.05), Vector3(0, 0, -0.19), 0.004, Color(0.8, 0.7, 0.48), 3, -1.0, MB.COL)
+		Models._w_bar(b, Vector3(0, 0, 0.05), Vector3(0, 0, -0.19), 0.004, Color(0.8, 0.7, 0.48), 3, -1.0, MB.BAMBOO)
 	return b.build()
 
 ## A sash of the team's colour, worn from the right shoulder to the left hip and knotted there (slot "back": the

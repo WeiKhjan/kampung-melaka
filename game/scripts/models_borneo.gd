@@ -249,14 +249,14 @@ static func _terabai(b: MB, x: float, y: float, z: float, h: float, k := 0) -> v
 		_rib(b, p, h * 0.042, h * 0.016, z + 0.019, c1, 1.0, MB.WOOD)
 	_dia(b, x, y + h * 0.17, z + 0.02, w * 0.3, h * 0.14, c2, MB.WOOD)
 	_dia(b, x, y + h * 0.88, z + 0.02, w * 0.24, h * 0.1, c2, MB.WOOD)
-	b.box(w * 0.92, h * 0.02, 0.01, x, y + h * 0.48, z + 0.017, c2, MB.COL)
+	b.box(w * 0.92, h * 0.02, 0.01, x, y + h * 0.48, z + 0.017, c2, MB.WOOD)
 
 ## Parang ilang in its carved sheath, hanging point down from (x, y), with a dyed tassel at the hilt.
 static func _parang(b: MB, x: float, y: float, z: float, h: float) -> void:
 	b.tube(PackedVector3Array([Vector3(x, y, z), Vector3(x + h * 0.02, y - h * 0.5, z), Vector3(x + h * 0.12, y - h, z)]), h * 0.055, DEEP, MB.WOOD, 4, h * 0.03)
-	b.tube(PackedVector3Array([Vector3(x, y, z), Vector3(x, y + h * 0.16, z), Vector3(x - h * 0.13, y + h * 0.24, z)]), h * 0.04, CREAM, MB.COL, 4, h * 0.03)
-	b.box(h * 0.13, h * 0.04, h * 0.13, x + h * 0.01, y - h * 0.24, z, YELLOW, MB.COL)
-	b.cyl(h * 0.02, h * 0.07, h * 0.2, x - h * 0.11, y + h * 0.04, z, RED, MB.COL, 5)
+	b.tube(PackedVector3Array([Vector3(x, y, z), Vector3(x, y + h * 0.16, z), Vector3(x - h * 0.13, y + h * 0.24, z)]), h * 0.04, CREAM, MB.WOOD, 4, h * 0.03)
+	b.box(h * 0.13, h * 0.04, h * 0.13, x + h * 0.01, y - h * 0.24, z, YELLOW, MB.WOOD)
+	b.cyl(h * 0.02, h * 0.07, h * 0.2, x - h * 0.11, y + h * 0.04, z, RED, MB.WOOD, 5)
 
 ## Heirloom tajau jar about 0.3 * s high. cap: 0 open, 1 sealed with red cloth, 2 wooden lid, 3 leaf seal. fine adds a dragon coiled round it.
 static func _tajau(b: MB, x: float, y: float, z: float, s: float, col := EARTHJ, cap := 1, fine := false) -> void:
@@ -277,8 +277,8 @@ static func _tajau(b: MB, x: float, y: float, z: float, s: float, col := EARTHJ,
 			var a := PI * (0.95 - 1.45 * k / 9.0)
 			var yy := (0.15 + 0.035 * sin(k * 1.7)) * s
 			p.append(Vector3(x + cos(a) * 0.114 * s, y + yy, z + sin(a) * 0.114 * s))
-		b.tube(p, 0.012 * s, Color(0.88, 0.66, 0.26), MB.COL, 3, 0.005 * s)
-		b.sph(0.02 * s, p[0].x, p[0].y, p[0].z, Color(0.88, 0.66, 0.26), MB.COL, Vector3.ONE, 5, 3)
+		b.tube(p, 0.012 * s, Color(0.88, 0.66, 0.26), MB.GLAZE, 3, 0.005 * s)
+		b.sph(0.02 * s, p[0].x, p[0].y, p[0].z, Color(0.88, 0.66, 0.26), MB.GLAZE, Vector3.ONE, 5, 3)
 	elif s > 1.05:
 		for a: float in [0.2, 1.4]:   # lugs on the shoulder
 			b.box(0.03 * s, 0.03 * s, 0.022 * s, x + cos(a) * 0.1 * s, y + 0.2 * s, z + sin(a) * 0.1 * s, col.darkened(0.25), MB.GLAZE, Vector3(0, -a, 0))
@@ -308,7 +308,7 @@ static func _gongs(b: MB, n: int, r: float, frame: Color, trim: Color, two := fa
 			Models._w_disc(b, Vector3(x, cy, 0.034), Vector3.BACK, rr * 0.62, BRONZE, MB.GOLD, 10)
 			b.sph(rr * 0.26, x, cy, 0.034, GOLD.lightened(0.15), MB.GOLD, Vector3(1, 1, 0.8), 7, 4)
 			for s: float in [-1.0, 1.0]:
-				b.box(0.008, r * 0.62, 0.008, x + s * rr * 0.5, cy + rr * 0.72, 0.0, RED, MB.COL)
+				b.box(0.008, r * 0.62, 0.008, x + s * rr * 0.5, cy + rr * 0.72, 0.0, RED, MB.ROPE)
 
 ## Notched-log ladder from the ground to a floor edge.
 static func _notched(b: MB, foot: Vector3, top: Vector3, r: float, n: int, head := 0, col := Color(0.5, 0.36, 0.24)) -> void:
@@ -446,7 +446,7 @@ static func _wakid(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 static func _sompoton(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	var old := Models._h_in(b, x, y, z, PI * 0.25)
 	b.sph(0.055 * s, 0, 0.055 * s, 0, Color(0.86, 0.62, 0.28), MB.GLAZE, Vector3(1.15, 1, 1), 7, 5)
-	b.tube(PackedVector3Array([Vector3(-0.04, 0.06, 0) * s, Vector3(-0.1, 0.085, 0) * s, Vector3(-0.14, 0.075, 0) * s]), 0.02 * s, Color(0.86, 0.62, 0.28), MB.COL, 4, 0.009 * s)
+	b.tube(PackedVector3Array([Vector3(-0.04, 0.06, 0) * s, Vector3(-0.1, 0.085, 0) * s, Vector3(-0.14, 0.075, 0) * s]), 0.02 * s, Color(0.86, 0.62, 0.28), MB.WOOD, 4, 0.009 * s)
 	for k in 4:
 		b.box(0.018 * s, (0.3 - 0.045 * k) * s, 0.016 * s, (-0.012 + k * 0.021) * s, 0.09 * s, 0, BAMBOO.lightened(0.1 * (k % 2)), MB.BAMBOO)
 	b.box(0.095 * s, 0.018 * s, 0.026 * s, 0.02 * s, 0.17 * s, 0, RED, MB.ROPE)
@@ -818,7 +818,7 @@ static func _long_drum(b: MB, ln: float, r: float, painted: bool) -> void:
 		b.box(0.04, 0.14, r * 2.2, s * ln * 0.3, 0, 0, BELIAN, MB.WOOD)
 	b.lathe(PackedVector2Array([Vector2(r, 0), Vector2(r * 0.82, ln * 0.3), Vector2(r * 0.72, ln * 0.55), Vector2(r * 0.86, ln * 0.85), Vector2(r * 0.98, ln)]), -ln * 0.5, 0.14 + r * 0.8, 0, DEEP if painted else Models.WM, MB.WOOD, 9, Vector3(0, 0, -PI * 0.5), 0.0)
 	var y := 0.14 + r * 0.8
-	Models._w_disc(b, Vector3(ln * 0.5 + 0.004, y, 0), Vector3.RIGHT, r * 0.88, CREAM, MB.COL, 9)
+	Models._w_disc(b, Vector3(ln * 0.5 + 0.004, y, 0), Vector3.RIGHT, r * 0.88, CREAM, MB.LEATHER, 9)
 	for q: Array in [[0.03, YELLOW], [0.42, CREAM], [0.86, YELLOW]]:
 		b.cyl(r * 1.03, r * 1.03, 0.024, ln * (float(q[0]) - 0.5), y, 0, q[1], MB.LEATHER, 9, Vector3(0, 0, -PI * 0.5))
 
@@ -894,7 +894,7 @@ static func gawai(b: MB, lvl: int) -> void:
 		# roof
 		var rh := 0.6 if lvl == 2 else 0.72
 		var rc := Color(0.84, 0.66, 0.35) if lvl == 2 else Color(0.66, 0.44, 0.23)
-		Models._h_roof(b, w + 0.3, rh, d + 0.34, cx, ey, cz, rc, false, 0.12, {"mat": MB.THATCH, "curve": 0.26, "fin": false, "vent": false, "fret": false, "inset": 0.13, "trim": Models.WD if lvl == 2 else DEEP, "gable": DEEP.darkened(0.1), "cap": BELIAN.lightened(0.05), "cmat": MB.WOOD, "tmat": MB.WOOD if lvl == 2 else MB.COL})
+		Models._h_roof(b, w + 0.3, rh, d + 0.34, cx, ey, cz, rc, false, 0.12, {"mat": MB.THATCH, "curve": 0.26, "fin": false, "vent": false, "fret": false, "inset": 0.13, "trim": Models.WD if lvl == 2 else DEEP, "gable": DEEP.darkened(0.1), "cap": BELIAN.lightened(0.05), "cmat": MB.WOOD, "tmat": MB.WOOD if lvl == 2 else MB.WOOD})
 		old = Models._h_in(b, cx + w * 0.5 + 0.15 - 0.13 + 0.024, ey, cz, PI * 0.5)
 		_scroll(b, 0, rh * 0.08, 0, (d + 0.3) * 0.62, rh * 0.62, YELLOW, CREAM, 2 if lvl == 3 else 1)
 		b.base = old
@@ -1016,7 +1016,7 @@ static func rumah_panjang(b: MB, lvl: int) -> void:
 	var rc: Color = [Color(0.6, 0.51, 0.35), Color(0.82, 0.64, 0.34), Color(0.37, 0.26, 0.2)][lvl - 1]
 	var rd := zg - zb + 0.16
 	var rz := (zg + zb) * 0.5 - 0.03
-	Models._h_roof(b, w + 0.26, rh, rd, cx, ey, rz, rc, false, [0.05, 0.08, 0.12][lvl - 1], {"mat": MB.SHINGLE if lvl == 3 else MB.THATCH, "curve": 0.2, "fin": lvl == 1, "fcol": Models.WD, "vent": false, "fret": lvl >= 2, "inset": 0.12, "trim": [Models.WM, Models.WD, DEEP][lvl - 1], "tmat": MB.COL if lvl == 3 else MB.WOOD, "gable": [Models.WM, BELIAN.lightened(0.1), DEEP.darkened(0.15)][lvl - 1], "cap": BELIAN, "cmat": MB.WOOD})
+	Models._h_roof(b, w + 0.26, rh, rd, cx, ey, rz, rc, false, [0.05, 0.08, 0.12][lvl - 1], {"mat": MB.SHINGLE if lvl == 3 else MB.THATCH, "curve": 0.2, "fin": lvl == 1, "fcol": Models.WD, "vent": false, "fret": lvl >= 2, "inset": 0.12, "trim": [Models.WM, Models.WD, DEEP][lvl - 1], "tmat": MB.WOOD if lvl == 3 else MB.WOOD, "gable": [Models.WM, BELIAN.lightened(0.1), DEEP.darkened(0.15)][lvl - 1], "cap": BELIAN, "cmat": MB.WOOD})
 	old = Models._h_in(b, x1 + 0.13 - 0.12 + 0.024, ey, rz, PI * 0.5)
 	if lvl == 1:
 		Models._h_tri(b, rd * 0.5, rh * 0.5, 0, rh * 0.14, 0, BAMBOO.darkened(0.12), MB.WEAVE)

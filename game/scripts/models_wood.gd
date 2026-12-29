@@ -119,7 +119,7 @@ static func half(b: MB, ln: float, r: float, bark := BARK, wood := PALE) -> void
 			for k in 9:
 				var a := PI * k / 8.0
 				arc.append(Vector3(s * (h + 0.001), -sin(a) * rr * radius, cos(a) * rr * radius))
-			b.tube(arc, 0.0017, wood.darkened(0.34), MB.COL, 3, 0.0011, 0.1, false)
+			b.tube(arc, 0.0017, wood.darkened(0.34), MB.WOOD, 3, 0.0011, 0.1, false)
 
 ## A hewn timber lying along x, its top in the plane y = 0: squared with the adze, so every face is a little faceted.
 static func beam(b: MB, ln: float, w: float, h: float, wood := PALE) -> void:
@@ -127,14 +127,14 @@ static func beam(b: MB, ln: float, w: float, h: float, wood := PALE) -> void:
 	var n := int(ln / 0.075)
 	for k in n:   # the adze leaves a row of shallow scoops
 		var x := -ln * 0.5 + ln * (k + 0.5) / n
-		b.box(0.004, 0.002, w * 0.86, x, 0.0, 0, wood.darkened(0.13), MB.COL)
+		b.box(0.004, 0.002, w * 0.86, x, 0.0, 0, wood.darkened(0.13), MB.WOOD)
 	for s: float in [-1.0, 1.0]:
-		Models._w_poly(b, PackedVector3Array([Vector3(s * (ln * 0.5 + 0.002), -h * 0.8, -w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.8, w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.2, w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.2, -w * 0.3)]), wood.lightened(0.12), MB.COL, Vector3(s, 0, 0))
+		Models._w_poly(b, PackedVector3Array([Vector3(s * (ln * 0.5 + 0.002), -h * 0.8, -w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.8, w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.2, w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.2, -w * 0.3)]), wood.lightened(0.12), MB.WOOD, Vector3(s, 0, 0))
 
 ## A hardwood wedge standing on its point (the point at the origin), its head burred by the maul.
 static func wedge(b: MB) -> void:
 	b.extrude(PackedVector2Array([Vector2(0, 0), Vector2(0.017, 0.1), Vector2(-0.017, 0.1)]), 0.036, 0, 0, 0, HARD, MB.WOOD, Vector3(0, PI * 0.5, 0))
-	b.box(0.042, 0.012, 0.04, 0, 0.098, 0, HARD.lightened(0.25), MB.COL)
+	b.box(0.042, 0.012, 0.04, 0, 0.098, 0, HARD.lightened(0.25), MB.WOOD)
 
 ## A billet of firewood standing on its end at the origin.
 static func billet(b: MB, ln: float, r: float) -> void:
@@ -161,9 +161,9 @@ static func beam_stack(b: MB, x: float, z: float, n: int, ln := 0.5, th := 0.062
 
 static func _end_grain(b: MB, p: Vector3, dir: Vector3, th: float) -> void:
 	var face := p + dir * 0.002
-	Models._w_disc(b, face, dir, th * 0.35, PALE.darkened(0.2))
-	Models._w_disc(b, face + dir * 0.001, dir, th * 0.28, PALE.lightened(0.12))
-	Models._w_disc(b, face + dir * 0.002, dir, th * 0.13, PALE.darkened(0.28))
+	Models._w_disc(b, face, dir, th * 0.35, PALE.darkened(0.2), MB.WOOD)
+	Models._w_disc(b, face + dir * 0.001, dir, th * 0.28, PALE.lightened(0.12), MB.WOOD)
+	Models._w_disc(b, face + dir * 0.002, dir, th * 0.13, PALE.darkened(0.28), MB.WOOD)
 
 ## A thin, curling shaving with a short lip catching the light.
 static func shaving(b: MB, at: Vector3, turn: Vector3, ln: float, col: Color) -> void:
@@ -285,8 +285,8 @@ static func _bangsal(b: MB, lvl: int) -> void:
 	var tx := 0.2
 	var tz := 1.84
 	b.lathe(PackedVector2Array([Vector2(0.12, 0), Vector2(0.1, 0.05), Vector2(0.095, 0.15)]), tx, 0, tz, BARK, MB.WOOD, 9)
-	Models._w_disc(b, Vector3(tx, 0.153, tz), Vector3.UP, 0.088, PALE2, MB.COL, 9)
-	Models._w_disc(b, Vector3(tx, 0.156, tz), Vector3.UP, 0.05, PALE2.darkened(0.08), MB.COL, 7)
+	Models._w_disc(b, Vector3(tx, 0.153, tz), Vector3.UP, 0.088, PALE2, MB.WOOD, 9)
+	Models._w_disc(b, Vector3(tx, 0.156, tz), Vector3.UP, 0.05, PALE2.darkened(0.08), MB.WOOD, 7)
 	Models._w_bar(b, Vector3(tx + 0.01, 0.2, tz), Vector3(tx + 0.19, 0.42, tz - 0.05), 0.012, WL, 5)
 	b.extrude(PackedVector2Array([Vector2(-0.03, 0.0), Vector2(0.032, 0.035), Vector2(0.066, -0.008), Vector2(0.0, -0.085)]), 0.024, tx + 0.005, 0.225, tz, IRON.lightened(0.2), MB.IRON)
 	maul(b, tx + 0.2, 0, tz + 0.08, Vector3(0.3, 0, -1), 0.26)

@@ -62,7 +62,7 @@ static func _offer_india(b: MB) -> void:
 		b.sph(0.02, -0.085 + k * 0.045, 0.02, 0.03, WHITE, MB.COL, Vector3(1, 0.85, 1), 7, 4, 0.1, k)
 		b.sph(0.004, -0.085 + k * 0.045, 0.039, 0.03, Color(0.15, 0.13, 0.1), MB.COL, Vector3(1.2, 0.5, 1.2), 4, 3)   # sesame
 	for s: float in [-1.0, 1.0]:   # a coconut broken in two
-		b.sph(0.03, 0.085, 0.02, -0.035 + s * 0.035, Color(0.45, 0.3, 0.18), MB.COL, Vector3(1, 0.7, 1), 8, 4)
+		b.sph(0.03, 0.085, 0.02, -0.035 + s * 0.035, Color(0.45, 0.3, 0.18), MB.PEEL, Vector3(1, 0.7, 1), 8, 4)
 		b.cyl(0.027, 0.027, 0.004, 0.085, 0.036, -0.035 + s * 0.035, WHITE, MB.COL, 8)
 	for k in 9:
 		var a := k * 0.7

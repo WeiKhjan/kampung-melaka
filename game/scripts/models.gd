@@ -3180,7 +3180,7 @@ static func _warship(b: MB, who: String) -> void:
 	for s: float in [-1.0, 1.0]:   # gun ports, lids up, a muzzle in each
 		for k in 4:
 			var z := -0.72 + k * 0.42
-			b.box(0.012, 0.085, 0.1, s * 0.475, 0.2, z, Color(0.1, 0.09, 0.09), MB.COL, Vector3(0, 0, s * -0.12), 0.0)
+			b.box(0.012, 0.085, 0.1, s * 0.475, 0.2, z, Color(0.1, 0.09, 0.09), MB.WOOD, Vector3(0, 0, s * -0.12), 0.0)
 			b.tube(PackedVector3Array([Vector3(s * 0.44, 0.2, z), Vector3(s * 0.56, 0.205, z)]), 0.022, W_IRON.darkened(0.2), MB.IRON, 5)
 			b.box(0.02, 0.012, 0.11, s * 0.5, 0.26, z, band.darkened(0.1), MB.WOOD, Vector3(0, 0, s * 0.5), 0.0)
 	# stern castle with lit windows and a lantern, the beak and bowsprit forward
@@ -3875,7 +3875,7 @@ static func _w_vine(b: MB, x: float, z: float, h: float, k: int) -> void:
 		if fruit_at(p):
 			continue
 		var ripe: Color = [Color(0.42, 0.62, 0.2), Color(0.8, 0.22, 0.12), Color(0.55, 0.72, 0.25), Color(0.42, 0.62, 0.2), Color(0.86, 0.5, 0.16)][i % 5]
-		_w_bar(b, p, p - Vector3(0, 0.11, 0), 0.0085, ripe, 4, 0.0045, MB.COL)
+		_w_bar(b, p, p - Vector3(0, 0.11, 0), 0.0085, ripe, 4, 0.0045, MB.PEEL)
 		_w_bar(b, p + Vector3(0, 0.012, 0), p, 0.0025, g.darkened(0.2), 3, -1.0, MB.COL)
 	b.sway = 0.0
 
