@@ -266,7 +266,10 @@ static func open(m: Node, what: String) -> void:
 			box.add_child(r)
 			box.move_child(r, at)
 		return
-	if what == "stores":   # the stores; --pick=padi: with the tip of that kind of goods (--taps=2: tapped twice)
+	if what == "stores":   # the stores; --pick=padi: with the tip of that kind of goods (--taps=2: tapped twice); --shop=keris,tuak: these as the goods of the second part, --shop=keris,tuak:open unfolded
+		if m.arg("shop") != "":
+			ui.shop_goods = Array(m.arg("shop").get_slice(":", 0).split(","))
+			ui.shop_open = m.arg("shop").ends_with(":open")
 		ui.open_stores()
 		if ui.store_taps.has(m.arg("pick")):
 			for k in maxi(1, int(m.arg("taps", "1"))):
@@ -308,6 +311,8 @@ static func open(m: Node, what: String) -> void:
 		return
 	if what.begins_with("info:"):   # a building's own sheet; "info:<id>:tap" then taps its first worker's face
 		var ib: Game.Bld = g.find(what.get_slice(":", 1))
+		if what.get_slice(":", 2) == "no":   # "info:tukang:no:timah,air": with none of these to be had (use --speed=0)
+			Chain.starve(g, ib, Array(what.get_slice(":", 3).split(",")))
 		ui.open_info(ib)
 		print("INFO %s at %d,%d workers %d/%d" % [ib.id, ib.i, ib.j, ib.workers, ib.slots])
 		if what.get_slice(":", 2) == "tap":

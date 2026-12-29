@@ -128,6 +128,7 @@ Add a list to `Deeds.KINDS` and name it in the building's line with `"kind"`. Ev
 Role play is taken care of; these are the usual steps, for completeness:
 
 - `data.gd`: the line in `B`, the id at the end of `ORDER`
+- nothing for its line "needs → makes → who uses it": `chain.gd` works it out from the keys in `data.gd`. A building that handles no goods and serves no need gets a line in `Chain.OWN`; what else a good is for goes into `Chain.SAYS`
 - `lang.gd`: `b_<id>` (name) and `d_<id>` (description), in three languages
 - `models.gd`: a line in `mesh()` that builds the model
 - if it has workers: a routine in `Life.WORK` (`life.gd`), which also brings "Lend a hand"
