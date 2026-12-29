@@ -679,12 +679,13 @@ func _walker_near(at: Vector2, r: float) -> Agents.Unit:
 func _ground(q: Vector2) -> bool:
 	return not a.g.grid.is_point_solid(a._tile(q)) and a.g.terrain.bars(q, 0.05).is_empty()   # stand
 
-## Keep a few hens about the houses and a cat or two by the jetty, the warung or somebody's door.
+## Keep a few hens about the houses and a cat or two by the jetty, the warung or somebody's door. (None at the Livestock
+## Pen: its yard is the buffalo's alone.)
 func _stock() -> void:
 	var yards: Array[Vector2] = []
 	var sills: Array[Vector2] = []
 	for b in a.g.blds:
-		if b.id in ["rumah", "kandang", "rumah_panjang"]:
+		if b.id in ["rumah", "rumah_panjang"]:
 			yards.append(a.g.door(b))
 		if b.id == "jeti":
 			sills.push_front(a.g.door(b))   # (the first cat is the jetty's: it waits there for the boats)
