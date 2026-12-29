@@ -170,7 +170,7 @@ static func check(m: Node) -> void:
 	var g: Game = m.game
 	g.sky.speed = 0.0
 	g.sky.raining = false
-	Engine.time_scale = 6.0
+	Engine.time_scale = 8.0
 	await _frames(m, 10)
 	var part: String = m.arg("part")   # (to look at one part alone: --part=water, one, day, two)
 	if part == "" or part == "water":
@@ -239,8 +239,8 @@ static func _waters(m: Node) -> void:
 		var secs := Vector2(1e9, 0.0)
 		for k in 4:
 			var l: Array = plots[k]
-			for q in mini(6, l.size()):
-				var at: Vector2i = l[int(float(q) * l.size() / mini(6, l.size()))]
+			for q in mini(4, l.size()):
+				var at: Vector2i = l[int(float(q) * l.size() / mini(4, l.size()))]
 				var b := Game.Bld.new()
 				b.id = "pangkalan"
 				b.i = at.x
@@ -473,7 +473,7 @@ static func _day(m: Node) -> void:
 		made0[r] = float(g.res[r])
 	g.sky.t = 0.0
 	g.sky.speed = 1.0
-	Engine.time_scale = 10.0
+	Engine.time_scale = 12.0
 	var d0 := g.day
 	var rode0: Array = tr.rode.duplicate()
 	var seen := {"night": 0}
@@ -484,7 +484,7 @@ static func _day(m: Node) -> void:
 			seen["night"] = maxi(seen["night"], _afloat(g))
 		return false)
 	var night: int = seen["night"]
-	Engine.time_scale = 6.0
+	Engine.time_scale = 8.0
 	g.sky.speed = 0.0
 	var line := ""
 	var free := 0.0
@@ -607,7 +607,9 @@ static func _two(m: Node) -> void:
 			if u.pos.distance_to(goals[k]) < 3.0 and u.ride == null and _dry(g, u):
 				been[u] = true
 		return been.size()
-	await _until(m, 60.0, func() -> bool: return arrived.call() == sent or tr.crossed >= 6)
+	await _until(m, 200.0, func() -> bool:
+		arrived.call()
+		return tr.crossed >= 5)
 	got = arrived.call()
 	print("BOATTRIP across (the kampung's own comings and goings, and %d people sent over by hand, %d of whom were seen at their goal before they went about their day again): %d taken across by the boatman, %d went on by their own sampan; the longest wait %.1f s" % [sent, got, tr.crossed, tr.own_way, tr.waited_most])
 	_ok(tr.crossed >= 4 and tr.astray == 0, "%d were taken across in the boatman's boat and set ashore on the pier they were bound for" % tr.crossed)

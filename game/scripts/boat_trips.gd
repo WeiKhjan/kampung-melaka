@@ -172,6 +172,8 @@ var g: Game
 var main: Node
 var boats: Array = []          # Boat
 var rng := RandomNumberGenerator.new()
+var _sig_n := -1               # how many buildings there were when _sig_w was made
+var _sig_w := 0
 var astray := 0                # for the check: people set ashore anywhere but on the pier they were bound for
 var force := false             # checks and pictures: parties are sent by hand only (send)
 var eager := false             # checks: everybody feels like it
@@ -490,9 +492,19 @@ func _clear(p: Vector2, off: Array, keel := KEEL, slack := 0.0) -> bool:
 			return false
 	return true
 
+## A number for all that stands in or over the water: while it is the same, the ways of the boats hold.
+func _water_sig() -> int:
+	if _sig_n != g.blds.size():
+		_sig_n = g.blds.size()
+		_sig_w = 17
+		for b in g.blds:
+			if b.id in Solid.ON_WATER or b.id == "tepian":
+				_sig_w = (_sig_w * 31 + b.i * 97 + b.j * 7 + b.id.hash()) & 0xFFFFFFF
+	return _sig_w * 64 + g.terrain.bridge.size() % 64
+
 ## The ways of a boat: its rounds, and the lane to every landing it can get to.
 func _plan(bt: Boat) -> void:
-	bt.planned = g.blds.size()
+	bt.planned = _water_sig()
 	bt.rounds.clear()
 	bt.lanes.clear()
 	var off := _keep_off(bt)
@@ -521,19 +533,15 @@ func _plan_rounds(bt: Boat, off: Array) -> void:
 	var cost := {}
 	var len := {}
 	var from := {}
-	var open: Array = [start]
+	var open: Array = [[0.0, start]]   # a heap: the cheapest on top
 	cost[start] = 0.0
 	len[start] = 0.0
 	var toll := {}
 	while not open.is_empty():
-		var bi := 0
-		for k in range(1, open.size()):
-			if float(cost[open[k]]) < float(cost[open[bi]]):
-				bi = k
-		var cur: Vector2i = open[bi]
-		open.remove_at(bi)
-		if float(len[cur]) >= OUT_MOST:
-			continue
+		var top: Array = _heap_pop(open)
+		var cur: Vector2i = top[1]
+		if float(top[0]) > float(cost[cur]) + 0.0001 or float(len[cur]) >= OUT_MOST:
+			continue   # (found a cheaper way there since; far enough)
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
 			var q := cur + d
 			if q.x < 0 or q.y < 0 or q.x >= n or q.y >= n:
@@ -546,8 +554,7 @@ func _plan_rounds(bt: Boat, off: Array) -> void:
 			var step := (1.0 if d.x == 0 or d.y == 0 else 1.41421) / H
 			var c := float(cost[cur]) + step * tq
 			if not cost.has(q) or c < float(cost[q]) - 0.0001:
-				if not cost.has(q):
-					open.append(q)
+				_heap_push(open, [c, q])
 				cost[q] = c
 				len[q] = float(len[cur]) + step
 				from[q] = cur
@@ -581,6 +588,36 @@ func _plan_rounds(bt: Boat, off: Array) -> void:
 	note += ", %d rounds" % bt.rounds.size()
 	for r: PackedVector2Array in bt.rounds:
 		note += " %.1f" % _length(r)
+
+static func _heap_push(h: Array, e: Array) -> void:
+	h.append(e)
+	var k := h.size() - 1
+	while k > 0:
+		var up := (k - 1) >> 1
+		if float(h[up][0]) <= float(e[0]):
+			break
+		h[k] = h[up]
+		k = up
+	h[k] = e
+
+static func _heap_pop(h: Array) -> Array:
+	var top: Array = h[0]
+	var e: Array = h.pop_back()
+	var n := h.size()
+	if n > 0:
+		var k := 0
+		while true:
+			var c := 2 * k + 1
+			if c >= n:
+				break
+			if c + 1 < n and float(h[c + 1][0]) < float(h[c][0]):
+				c += 1
+			if float(h[c][0]) >= float(e[0]):
+				break
+			h[k] = h[c]
+			k = c
+		h[k] = e
+	return top
 
 ## What a step onto a point of the half-tile grid costs: more the nearer a bank; under 0 where no boat may be.
 func _toll(q: Vector2i, toll: Dictionary, off: Array) -> float:
@@ -756,7 +793,7 @@ func _run(bt: Boat, dt: float, why: String) -> void:
 
 ## At the pier: who comes, who waits, and when it is time to get in.
 func _gather(bt: Boat, dt: float) -> void:
-	if bt.planned != g.blds.size():
+	if bt.planned != _water_sig():
 		_plan(bt)
 	var here := 0
 	var coming := 0
@@ -1679,5 +1716,6 @@ func clear() -> void:
 		_free(bt)
 	boats.clear()
 	_sig = ""
+	_sig_n = -1
 	_me = null
 	_passed.clear()
