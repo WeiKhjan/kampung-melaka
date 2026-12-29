@@ -193,6 +193,10 @@ func _ready() -> void:
 		ReviewStock.pose(self, arg("stock"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
+	if arg("wood") != "":   # review: --wood=<step>[,<pieces>]: the Carpenters' Shed and the Charcoal Mound staffed and kept at that step of a batch
+		ReviewWood.pose(self, arg("wood"))
+	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
+		ReviewGrill.pose(self, arg("grill"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
 		ReviewCarry.pose(self, arg("carry"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
@@ -485,6 +489,10 @@ func _ready() -> void:
 			await ReviewStock.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "wood":
+			await ReviewWood.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "outline":
 			await ReviewOutline.check(self)
 			get_tree().quit()
@@ -531,6 +539,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "shops":
 			await ReviewShops.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "talk":
+			await ReviewTalk.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "help":
@@ -592,6 +604,12 @@ func _ready() -> void:
 		if arg("check") == "sound":
 			await Review.check_sound(self)
 			get_tree().quit()
+			return
+		if arg("talk") != "":   # review: the words of the people in the picture held over their heads, in each language
+			await ReviewTalk.pose(self, arg("talk"))
+			return
+		if arg("doing") != "":   # review: waits until so many of the small pictures over heads are up, then the picture
+			await ReviewDoing.pose(self, arg("doing"))
 			return
 		if arg("bench") != "":
 			await Review.bench(self, float(arg("bench")))

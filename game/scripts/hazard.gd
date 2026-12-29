@@ -28,7 +28,7 @@ const SILT_DAYS := 2
 const FIRE_ODDS := 0.65         # storms in which lightning finds a roof
 const FIELDS := ["sawah", "ladang", "kebun"]
 const DRY := ["bomba", "perigi", "menara", "jalan", "istana"]   # never stopped by the water
-const NO_FIRE := ["jalan", "sawah", "ladang", "kebun", "kandang", "perigi", "pelita", "kelapa", "taman", "kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban", "istana", "bomba", "lombong", "jeti", "pelabuhan", "pangkalan", "padang", "sepak_raga", "sasar", "tepian"]
+const NO_FIRE := ["busut", "jalan", "sawah", "ladang", "kebun", "kandang", "perigi", "pelita", "kelapa", "taman", "kubur", "kubur_cina", "kubur_india", "kubur_kadazan", "kubur_iban", "istana", "bomba", "lombong", "jeti", "pelabuhan", "pangkalan", "padang", "sepak_raga", "sasar", "tepian"]
 
 class Fire:
 	var b: Game.Bld
@@ -519,12 +519,15 @@ static func mend_cost(b: Game.Bld) -> int:
 func _mend(dt: float) -> void:
 	for b in g.blds:
 		if b.woe == "scorch":
-			var cost := mend_cost(b)
-			if float(g.res.get("kayu", 0.0)) >= cost:
-				g.res["kayu"] = float(g.res["kayu"]) - cost
+			var cost := g.bill({"kayu": mend_cost(b)})   # (beams first where there are some to spare, as for anything built)
+			if g.afford(cost):
+				var k := 0
+				for r: String in cost:
+					g.res[r] = float(g.res[r]) - float(cost[r])
+					g.floater.emit(b.center() + Vector3(0, 1.2 + 0.35 * k, 0), "-%d" % int(cost[r]), r)
+					k += 1
 				b.woe = "mend"
 				b.woe_t = MEND
-				g.floater.emit(b.center() + Vector3(0, 1.2, 0), "-%d" % cost, "kayu")
 				g.changed.emit()
 		elif b.woe == "mend":
 			b.woe_t -= dt * (1.0 + Rescue.hero(g))
