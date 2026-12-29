@@ -114,7 +114,7 @@ static func why(g: Game) -> String:
 						return ""
 	return "full" if staffed else ("staff" if any else "none")
 
-## Is the small amber mark with a plaster due over this building? Over the arena while somebody waits there: from high up,
+## Is the small mark with a plaster due over this building? Over the arena while somebody waits there: from high up,
 ## where a bandage is a dot, it says that there are wounded to be looked after (UI._draw_overlay). It asks for nothing.
 static func mark(g: Game, b: Game.Bld) -> bool:
 	if b.id != "gelanggang" or g.agents == null:
