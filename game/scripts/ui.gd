@@ -116,7 +116,8 @@ var bubble_layer: Control
 var _bubble: PanelContainer
 var _bubble_at := Rect2()
 var _bubble_t := 0.0
-var eye_btn: Button
+var eye_btn: Button                # while sitting back: back to playing
+var sit_btn: Button                # on the main screen: sit back and watch
 var watch_box: HBoxContainer   # what is left when the interface is hidden: photograph, sitting back, and the eye that brings it back
 var book: BookUI               # the kampung's book, life pages, name, welcome back, photograph
 var book_btn: Button
@@ -638,17 +639,93 @@ func go_see(p: Vector3, z := 6.5, where := Callable()) -> void:
 var tour_btn: Button
 var tour_cap: Label
 
+const FAINT := 0.5          # the few buttons left while sitting back keep out of the picture
+
 func tour_changed() -> void:
 	var on_: bool = main.moments.touring
-	set_glyph(tour_btn, "pause" if on_ else "play")
+	_stay_look()
 	tour_cap.visible = on_
 	tour_cap.text = ""
+
+## Sitting back, from the eye on the main screen: the interface goes and the programme begins (Moments, Programme).
+## `soft`: it has come by itself after a while without a touch, and the interface fades away instead.
+var _sit_tw: Tween
+func sit_back(soft := false) -> void:
+	if hidden or title != null or main.moments == null:
+		return
+	sit_up()
+	if not soft:
+		set_hidden(true)
+		main.moments.start_tour()
+		return
+	_sit_tw = create_tween().set_ignore_time_scale(true)
+	_sit_tw.tween_property(hud, "modulate:a", 0.0, Moments.SIT_FADE)
+	_sit_tw.tween_callback(func() -> void:
+		_sit_tw = null
+		hud.modulate.a = 1.0
+		set_hidden(true)
+		main.moments.start_tour(true))
+
+## "Stay here": the picture that is up is held, until the button is pressed again.
+func _stay_here() -> void:
+	var p: Programme = main.moments.show
+	if not p.on:
+		return
+	p.hold(not p.held)
+	_stay_look()
+
+func _stay_look() -> void:
+	var held: bool = main.moments != null and main.moments.show.held
+	set_glyph(tour_btn, "play" if held else "pause")
+	tour_btn.modulate.a = 0.95 if held else FAINT
+
+func _back_to_play() -> void:
+	if main.moments != null and main.moments.touring:
+		main.moments.give_back()
+	else:
+		set_hidden(false)
+
+## Is the interface fading for that just now?
+func sitting_down() -> bool:
+	return _sit_tw != null and _sit_tw.is_valid()
+
+## It is not to be after all: the interface is there again as it was.
+func sit_up() -> void:
+	if sitting_down():
+		_sit_tw.kill()
+	_sit_tw = null
+	if hud != null and is_instance_valid(hud):
+		hud.modulate.a = 1.0
+
+## Is this place of the screen on one of the few buttons left while sitting back?
+func on_watch(at: Vector2) -> bool:
+	return watch_box.visible and watch_box.get_global_rect().grow(6.0).has_point(at)
 
 func tour_caption(text: String) -> void:
 	if tour_cap.text != text:
 		tour_cap.text = text
+		var px := tour_fit(text, _vp.x)
+		tour_cap.add_theme_font_size_override("font_size", int(px) if px > 0.0 else 13)
+
+## The size of letters at which a line takes one row of a screen so wide (0: at none that could still be read).
+func tour_fit(text: String, wide: float) -> float:
+	var f := tour_cap.get_theme_font("font")
+	for px: int in [18, 17, 16, 15, 14, 13]:
+		if f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= wide - 28.0:
+			return px
+	return 0.0
+
+## The soft dip through the dark between two pictures that lie far apart (Programme): 0 clear .. 1 dark.
+var tour_shade: ColorRect
+func tour_dip(dark: float) -> void:
+	if tour_shade == null or not is_instance_valid(tour_shade):
+		return
+	tour_shade.visible = dark > 0.001
+	tour_shade.color.a = dark
+	tour_cap.modulate.a = 1.0 - dark
 
 func rebuild() -> void:
+	sit_up()
 	if root:
 		root.queue_free()
 	updaters.clear()
@@ -810,22 +887,27 @@ func rebuild() -> void:
 	root.add_child(bubble_layer)
 
 	# what is left on screen when the interface is hidden
-	watch_box = hbox(6)
-	watch_box.modulate = Color(1, 1, 1, 0.85)
+	tour_shade = ColorRect.new()   # (under the few buttons, over everything else)
+	tour_shade.color = Color(0.05, 0.035, 0.07, 0.0)
+	tour_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tour_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tour_shade.visible = false
+	root.add_child(tour_shade)
+	watch_box = hbox(6)   # faint: a photograph, "stay here" (the picture that is up is held until it is pressed again), back to playing
 	watch_box.visible = false
 	root.add_child(watch_box)
-	watch_box.add_child(ibtn("camera", func() -> void: book.photo(), 1))
-	tour_btn = ibtn("play", func() -> void:
-		if main.moments.touring:
-			main.moments.stop_tour()
-		else:
-			main.moments.start_tour(), 1)
+	var snap := ibtn("camera", func() -> void: book.photo(), 1)
+	snap.modulate.a = FAINT
+	watch_box.add_child(snap)
+	tour_btn = ibtn("pause", _stay_here, 1)
+	tour_btn.modulate.a = FAINT
 	watch_box.add_child(tour_btn)
-	eye_btn = ibtn("eye", func() -> void: set_hidden(false), 1)
+	eye_btn = ibtn("close", _back_to_play, 1)
+	eye_btn.modulate.a = FAINT
 	watch_box.add_child(eye_btn)
-	tour_cap = lbl("", 19, CREAM)
+	tour_cap = lbl("", 18, CREAM)
 	tour_cap.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.03))
-	tour_cap.add_theme_constant_override("outline_size", 6)
+	tour_cap.add_theme_constant_override("outline_size", 5)
 	tour_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tour_cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tour_cap.visible = false
@@ -956,7 +1038,8 @@ func _build_top() -> void:
 	speed_btn = ibtn("speed1", func() -> void: set_speed(maxi(1, _last_speed) % 3 + 1), 1)
 	btn_box.add_child(speed_btn)
 	set_speed(speed)
-	btn_box.add_child(ibtn("eye", func() -> void: set_hidden(true), 1))
+	sit_btn = ibtn("eye", func() -> void: sit_back(), 1, L.t("sit_back") if _wide else "")   # sitting back; where there is room, with its word
+	btn_box.add_child(sit_btn)
 	btn_box.add_child(ibtn("menu", open_settings, 1))
 
 ## The little clock: the sun crosses by day, the moon by night.
@@ -1218,7 +1301,10 @@ func step_back() -> bool:
 		cancel_place()
 		close_sheet()
 	elif hidden and title == null:
-		set_hidden(false)
+		if main.moments != null and main.moments.touring:
+			main.moments.give_back()
+		else:
+			set_hidden(false)
 	else:
 		return false
 	return true
@@ -1673,13 +1759,7 @@ func set_hidden(on: bool) -> void:
 		return
 	if not on:
 		main.moments.stop_tour()
-		tour_cap.visible = false   # (the word about sitting back lies where the bar is)
-	elif title == null:   # a word about the second button, for a few seconds
-		tour_cap.text = L.t("tour_tip")
-		tour_cap.visible = true
-		get_tree().create_timer(5.0, true, false, true).timeout.connect(func() -> void:
-			if not main.moments.touring:
-				tour_cap.visible = false)
+		tour_cap.visible = false   # (the line of sitting back lies where the bar is)
 
 # ---------- popovers ----------
 
@@ -3691,6 +3771,11 @@ func open_settings() -> void:
 		Prefs.auto_cam = not Prefs.auto_cam
 		Prefs.save_all()
 		open_settings()))
+	if own:
+		grid.add_child(_tile("eye", L.t("sit_auto"), L.t("on") if Prefs.sit_back else L.t("off"), 2 if Prefs.sit_back else 1, func() -> void:
+			Prefs.sit_back = not Prefs.sit_back
+			Prefs.save_all()
+			open_settings()))
 	if own:
 		grid.add_child(_tile("rain", L.t("hazards"), L.t("on") if Prefs.hazards else L.t("off"), 2 if Prefs.hazards else 1, func() -> void:
 			Prefs.hazards = not Prefs.hazards
