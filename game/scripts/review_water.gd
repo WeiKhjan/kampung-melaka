@@ -45,15 +45,18 @@ static func _run(g: Game, secs: float, each := Callable()) -> void:
 			each.call()
 
 ## People for a party, of the ages asked for ("kkae": two children, a grown-up, an old one), set down by the place.
+## E: an old one with a walking stick; A: a grown-up who is given a good set of clothes (Outfits).
 static func _people(g: Game, pl: WaterPlay.Place, ages: String, skip: Array = [], bare := false) -> Array:
 	var a := g.agents
 	var out: Array = []
 	for k in ages.length():
-		var age := WaterPlay.AGE.find(ages[k])
+		var age := WaterPlay.AGE.find(ages[k].to_lower())
 		var best: Agents.Unit = null
 		for l: Array in [a.kin, a.folk]:
 			for u: Agents.Unit in l:
 				if u.age != age or out.has(u) or skip.has(u) or u.director != null or u.led or u.gone or u.ill > 0.0 or u.home == null or not is_instance_valid(u.node):
+					continue
+				if (ages[k] == "E" and (u.node.get_meta(&"rig") as Anim.Rig).stick == "") or (ages[k] == "A" and not Outfits.SETS.has(Outfits.id(u.comm, u.fem, 1))):
 					continue
 				if bare and WaterPlay.brim(u):
 					continue
@@ -65,6 +68,9 @@ static func _people(g: Game, pl: WaterPlay.Place, ages: String, skip: Array = []
 					best = u
 		if best != null:
 			out.append(best)
+			if ages[k] == "A":
+				best.garb = Outfits.id(best.comm, best.fem, 1)
+				a._reskin(best, a._own_kind(best), best.garb)
 	for k in out.size():
 		var u: Agents.Unit = out[k]
 		u.director = g.water   # (taken out of their day first, then set down)
@@ -191,7 +197,7 @@ static func _strip(m: Node, spec: String, path: String) -> void:
 		im.convert(Image.FORMAT_RGB8)
 		for gr: WaterPlay.Group in g.water.groups:
 			for mm: WaterPlay.Mem in gr.mem:
-				print("WATER   %d: %s step %d, %.2f s, %s, %.2f from the bank" % [k + 1, mm.role, mm.st, mm.t, mm.u.anim, WaterPlay._wd(mm.u.pos)])
+				print("WATER   %d: %s step %d, %.2f s, %s, %.2f from the bank, hand %s, set %s" % [k + 1, mm.role, mm.st, mm.t, mm.u.anim, WaterPlay._wd(mm.u.pos), (mm.u.node.get_meta(&"rig") as Anim.Rig).ids[0], mm.u.togs])
 		out.blit_rect(im, Rect2i((im.get_width() - cell) / 2, (im.get_height() - cell) / 2, cell, cell), Vector2i((k % cols) * cell, (k / cols) * cell))
 	out.save_png(path)
 	Engine.time_scale = 1.0
