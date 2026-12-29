@@ -185,6 +185,10 @@ static func check(m: Node) -> int:
 	await _press(m, ui.lay.done_btn)
 	_ok("Done puts the tool away and keeps the marks", ui.placing.is_empty() and not ui.place_bar.visible and before.all(func(t: Vector2i) -> bool: return g.marked.has(t) or g.opened.has(t)))
 	_ok("a tile with a tree on it still waits for the woodcutters", g.marked.has(first))
+	ui.start_place("tebang")
+	await _wait(m, 3)
+	_ok("taken up again, the line counts the marks that are there; nothing of this time to undo", ui.lay._line.text == L.t("mark_n", [g.marked.size()]) and ui.lay.undo_btn.disabled)
+	ui.cancel_place()
 
 	# ---- 4. a felled tile and Undo; Done makes it meadow ----
 	var stump := Vector2i(-1, -1)
@@ -451,12 +455,14 @@ static func check(m: Node) -> int:
 # ---------- pictures ----------
 
 static func _keep(m: Node, dir: String, name_: String) -> void:
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = true
+	for k in 5:
+		await RenderingServer.frame_post_draw
 	var size: Vector2i = m.get_window().size
 	var img: Image = m.get_viewport().get_texture().get_image()
 	img.save_png("%s/%s-%d.png" % [dir, name_, size.x])
 	print("MARK picture %s-%d" % [name_, size.x])
+	RenderingServer.render_loop_enabled = false
 
 static func pictures(m: Node, dir: String) -> void:
 	var ui: UI = m.ui
@@ -464,6 +470,7 @@ static func pictures(m: Node, dir: String) -> void:
 	ui.tutor.stop()
 	g.quest_ok = false
 	var only: String = m.arg("size")
+	RenderingServer.render_loop_enabled = false   # (nothing is drawn between the pictures: it goes faster. Needs --fixed-fps 60)
 	for r: String in g.res:
 		g.res[r] = 200.0
 	for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1280, 720)]:

@@ -164,7 +164,7 @@ func refresh() -> void:
 	if red:
 		_line.text = _note
 	elif tool:
-		_line.text = L.t("mark_n", [g.marked.size()]) if not strokes.is_empty() and not g.marked.is_empty() else L.t("mark_how")
+		_line.text = L.t("mark_n", [g.marked.size()]) if not g.marked.is_empty() else L.t("mark_how")
 	else:
 		var n := 0
 		for s: Dictionary in strokes:
