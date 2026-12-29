@@ -689,7 +689,7 @@ func open(id: String) -> void:
 		if not is_instance_valid(go) or go.is_queued_for_deletion():
 			return
 		var no := g.can_build(id)
-		var cost := g.bill(D.cost(id, 0))   # (what will really be taken: beams first, Ways.bill)
+		var cost := g.price(id)   # (what will really be taken: beams first, Ways.bill)
 		var slow: String = Chain.plain(g, D.cost(id, 0)).get("say", "")
 		var sig := no + slow
 		for k: String in cost:

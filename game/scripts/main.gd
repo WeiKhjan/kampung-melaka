@@ -189,6 +189,10 @@ func _ready() -> void:
 		for k in (int(placed.get_slice("@", 1)) - 1 if placed.contains("@") else 0):
 			game._raise(b)
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
+	if arg("repave").begins_with("chart"):   # review: --repave=chart[:up]: the planner's lanes for this town, as letters
+		ReviewRepave.show(self, arg("repave"))
+		get_tree().quit()
+		return
 	if arg("stock") != "":   # review: --stock=<pieces>: that many batches lying at every maker
 		ReviewStock.pose(self, arg("stock"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
@@ -533,6 +537,10 @@ func _ready() -> void:
 			await ReviewYear.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "repave":
+			await ReviewRepave.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "guide":
 			await ReviewGuide.check(self)
 			get_tree().quit()
@@ -635,6 +643,8 @@ func _ready() -> void:
 				Review.weigh(self)
 			get_tree().quit()
 			return
+		if arg("repave") != "":   # review: --repave=sheet|ask|lift|up|lanes|plan|after[:moved]: rearranging the town, for a picture
+			await ReviewRepave.pose(self, arg("repave"))
 		RenderingServer.render_loop_enabled = true
 		for k in 5:
 			await RenderingServer.frame_post_draw
@@ -1131,7 +1141,8 @@ func _on_tap(sp: Vector2) -> void:
 			b = b2
 	if b != null:
 		sfx.play("tap")
-		ui.open_info(b)
+		if not ui.pui.pick(b):   # (while the town is being rearranged a tap picks the building up)
+			ui.open_info(b)
 	elif ui.sheet.visible:
 		ui.close_sheet()
 
