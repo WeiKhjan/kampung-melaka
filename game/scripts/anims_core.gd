@@ -302,7 +302,7 @@ static func _walk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var s := lerpf(0.06, 0.09, q) * (lerpf(0.78, 0.86, q) if r.skirt else 1.0)
 	var duty := lerpf(0.54, 0.38, q)
 	if r.stick != "" and r.ids[0] == r.stick:   # with a walking stick: fewer steps and longer on each foot, never a scurry
-		s = lerpf(0.074, 0.098, q) * (0.9 if r.skirt else 1.0)
+		s = lerpf(0.074 * (0.9 if r.skirt else 1.0), 0.098, q)   # (on the best road the step is as long in a skirt: else the feet could not keep up and would slip)
 		duty = lerpf(0.48, 0.44, q)
 		q = minf(q, 0.5)
 	r.stride = 2.0 * s / duty
