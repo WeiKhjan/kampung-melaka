@@ -105,12 +105,10 @@ static func _item(id: String) -> ArrayMesh:
 				_leaning(b, (k - 1.5) * 0.068, 0.0, k)
 			for k in 4:
 				Models._w_log(b, Vector3(0.14 + 0.02 * (k % 2), 0.03 + 0.05 * (k / 2), -0.26 + 0.06 * (k % 2)), Vector3(0.3, 0.03 + 0.05 * (k / 2), -0.25 + 0.065 * (k % 2)), 0.028, ModelsWood.BARK.lightened(0.05 * k), ModelsWood.PALE2, true)
-		"mound_face":   # a piece of a mound's side, small enough to stand anywhere; its skin at the origin at hand height
-			b.sph(0.24, 0, -0.2, 0.21, ModelsWood.SOIL, MB.COL, Vector3(1, 1.6, 1), 11, 7, 0.07, 5)
-			b.sph(0.13, 0, 0.02, 0.21, ModelsWood.SOIL.lerp(ModelsWood.SOOT, 0.4), MB.COL, Vector3(1, 1.3, 1), 8, 5, 0.1, 8)
-			b.sph(0.07, 0.1, -0.08, 0.02, ModelsWood.FRESH, MB.COL, Vector3(1, 0.6, 0.5), 6, 4, 0.2, 2)
-			Models._w_disc(b, Vector3(0, -0.035, -0.012), Vector3(0, 0.35, -0.94), 0.024, ModelsWood.SOOT.darkened(0.3), MB.COL, 7)
-			b.cyl(0.3, 0.33, 0.01, 0, -0.2, 0.2, ModelsWood.SOOT.lightened(0.12), MB.COL, 10)
+		"mound_face":   # the mound itself, as it stands in the kampung, turned so that the hole the workmate pokes (HOLE_B) is before the hands
+			b.at(0, -0.2, ModelsWood.DOME_R, ModelsWood.HOLE_B + PI * 0.5)
+			ModelsWood._dome(b, Vector3.ZERO, ModelsWood.DOME_R, ModelsWood.DOME_H, 5, 6, ModelsWood.MOUTH)
+			b.reset()
 		"coal_basket":   # at the left of the feet
 			b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.095, 0.07), Vector2(0.09, 0.12)]), 0, 0, 0, ModelsWood.RATTAN.darkened(0.15), MB.WEAVE, 9)
 			b.torus(0.09, 0.008, 0, 0.12, 0, ModelsWood.RATTAN, MB.COL, 9, 3)

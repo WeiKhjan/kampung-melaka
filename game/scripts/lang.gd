@@ -619,8 +619,8 @@ const T := {
 	"b_kubur_iban": ["伊班墓地", "Iban Burial Ground", "Pendam Iban"],
 	"d_rumah_panjang": ["伊班人的长屋：一屋住很多户，伊班人家优先入住。", "An Iban longhouse: many families under one roof, Iban families first.", "Rumah panjang Iban: banyak keluarga sebumbung, keluarga Iban didahulukan."],
 	"d_ladang": ["种辣椒。小食摊做饭要用。", "Grows chillies. The warung cooks with them.", "Menanam cili untuk masakan warung."],
-	"d_bangsal": ["木匠用楔子把木材劈开，再用手斧削平，做成方木。盖房、升级、修路时，一根方木顶两根木材。", "Carpenters split logs with wedges and dress them flat with the adze. In anything you build, upgrade or mend, one hewn beam pays for two logs.", "Tukang kayu membelah balak dengan baji lalu menarahnya dengan beliung. Dalam apa jua binaan, naik taraf atau baik pulih, sebatang kayu tarah membayar dua kayu."],
-	"d_busut": ["把木材堆好，盖上土，慢慢闷烧成木炭。木炭比木材值钱，将来还是炉火的好燃料。", "Logs are stacked, covered with earth and left to smoulder into charcoal. It is worth more than the logs, and forge and furnace will burn it.", "Kayu disusun, ditimbus tanah dan dibiarkan membara hingga menjadi arang. Arang lebih bernilai daripada kayu, dan menjadi bahan api relau dan bengkel."],
+	"d_bangsal": ["木匠用楔子把木材劈开，再用手斧削平，做成方木。盖房、升级、修缮时，一根方木顶两根木材。", "Carpenters split timber with wedges and dress it flat with the adze. In anything you build, upgrade or mend, one beam pays for two of timber.", "Tukang kayu membelah kayu dengan baji lalu menarahnya dengan beliung. Dalam apa jua binaan, naik taraf atau baik pulih, sebatang kayu tarah menggantikan dua batang kayu."],
+	"d_busut": ["把木材堆好，盖上土，慢慢闷烧成木炭。木炭比木材值钱，将来还是炉火的好燃料。", "Timber is stacked, covered with earth and left to smoulder into charcoal. It is worth more than the timber, and forge and furnace will burn it.", "Kayu disusun, ditimbus tanah dan dibiarkan membara hingga menjadi arang. Arang lebih bernilai daripada kayu, dan menjadi bahan api relau dan bengkel."],
 	"d_tukang": ["马来铁匠用锡和木打造克里斯剑，武士佩上更强。", "A Malay smith forges keris from tin and wood; armed warriors fight better.", "Pandai besi Melayu menempa keris daripada timah dan kayu; pendekar jadi lebih gagah."],
 	"d_lihing": ["卡达山杜顺人用稻米酿米酒，傍晚和节庆时喝。", "Kadazan-Dusun brewers turn rice into rice wine for evenings and feasts.", "Orang Kadazan-Dusun membuat tuak daripada padi untuk waktu petang dan kenduri."],
 	"d_sinseh": ["华人医师把香料配成草药，病人好得更快。", "A Chinese physician makes medicine from spices; the sick recover faster.", "Sinseh Cina meramu ubat daripada rempah; pesakit lebih cepat sembuh."],
@@ -1118,10 +1118,10 @@ const T := {
 	# the wood chain: hewn timber and charcoal
 	"tarah": ["方木", "Beams", "Kayu tarah"],   # (beside "Timber" in a cost line: "20 Beams + 20 Timber")
 	"arang": ["木炭", "Charcoal", "Arang"],
-	"first_tarah": ["第一根方木做好了！盖东西时，一根抵两根木材", "The first beam is hewn! In anything you build, one beam does for two of timber", "Kayu tarah pertama siap! Dalam binaan, sebatang menggantikan dua batang kayu"],
+	"first_tarah": ["第一根方木做好了！盖东西时，一根方木顶两根木材", "The first beam is hewn! In anything you build, one beam pays for two of timber", "Kayu tarah pertama siap! Dalam binaan, sebatang menggantikan dua batang kayu"],
 	"first_arang": ["第一堆木炭烧成了！", "The first charcoal is drawn from the mound!", "Arang pertama dikeluarkan dari busut!"],
 	"q_tarah": ["做出第一根方木", "Hew your first beam", "Tarah kayu pertama anda"],
-	"tip_tarah": ["木工棚劈好的方木：盖房时一根顶两根木材", "Hewn beams from the Carpenters' Shed: in anything built, one beam pays for two of timber", "Kayu tarah dari Bangsal Tukang Kayu: sebatang menggantikan dua kayu dalam binaan"],
+	"tip_tarah": ["木工棚劈好的方木：盖房时一根方木顶两根木材", "Beams from the Carpenters' Shed: in anything built, one beam pays for two of timber", "Kayu tarah dari Bangsal Tukang Kayu: sebatang menggantikan dua batang kayu dalam binaan"],
 	"tip_arang": ["炭堆烧出的木炭，是炉火的燃料", "Charcoal from the Charcoal Mound: fuel for forge and furnace", "Arang dari Busut Arang: bahan api relau dan bengkel"],
 	"tip_air": ["井水：做饭、酿酒、煎药、淬火都要用", "Well water: for cooking, brewing, medicine and quenching", "Air perigi: untuk memasak, membuat tuak, ubat dan sepuh"],
 	"b_kedai_tuak": ["酒肆", "Tavern", "Kedai Tuak"],

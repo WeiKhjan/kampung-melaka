@@ -82,7 +82,7 @@ static func pose(m: Node, how: String) -> void:
 		if b == null:
 			continue
 		staff(g, b)
-		if how.contains(","):
+		if how.contains(",") and step != "info":
 			_piles[b] = g.piles.unit(b) * int(how.get_slice(",", 1))
 			b.stock[g.piles.good(b)] = float(_piles[b])
 			g.piles.show(b, true)
@@ -92,6 +92,13 @@ static func pose(m: Node, how: String) -> void:
 		if not span(id, want).is_empty():
 			_held[b] = span(id, want)
 			b.prog = float(_held[b][0]) + 0.02
+	if step == "info":   # --wood=info,<building>[,starved]: its own panel with the chain line (and, starved, what it waits for)
+		var b := g.find(how.get_slice(",", 1))
+		if b != null and how.get_slice(",", 2) == "starved":
+			m.get_tree().process_frame.connect(func() -> void: Chain.starve(g, b, ["kayu"]))
+		if b != null:
+			m.ui.open_info(b)
+		return
 	if not _held.is_empty():
 		m.get_tree().process_frame.connect(func() -> void:
 			for b: Game.Bld in _held:
@@ -190,14 +197,38 @@ static func check(m: Node) -> void:
 	_ok(asks and not chetti.has("tarah") and not chetti.has("arang"), "orders ask for them only where their workshop stands; the Chitty House does not deal in them")
 	_ok(g.market_get("tarah", "padi", 10.0) == 0 and g.market_get("padi", "arang", 10.0) == 0 and _same(g.res, res0), "the barter market neither takes nor gives an unknown good")
 
-	print("WOOD 2. an old save")
+	print("WOOD 2. an old save, and a batch under way")
+	var n_blds := g.blds.size()
+	var save_off := Game.SAVE_OFF
+	var plain_save: Dictionary = JSON.parse_string(g.save_text())
+	var begun: Game.Bld = g.find("tukang") if g.find("tukang") != null else g.find("lihing")
+	if begun != null:
+		var was := [begun.prog, begun.better]
+		begun.prog = 0.3
+		begun.better = true
+		var with: Dictionary = JSON.parse_string(g.save_text())
+		_ok(not plain_save.has("better") and with.get("better") == [[float(begun.i), float(begun.j)]], "a workshop in the middle of a batch begun the better way is named in the save, and nothing is added without one: %s" % str(with.get("better")))
+		var at_mid := Vector2i(begun.i, begun.j)
+		var kind := begun.id
+		Game.SAVE_OFF = false
+		var wrote_mid := SaveFile.write(JSON.stringify(with))
+		g._unload()
+		var loaded_mid := g.load_game()
+		Game.SAVE_OFF = save_off
+		begun = g.occ.get(at_mid)
+		var others := 0
+		for b in g.blds:
+			others += 1 if b.better and b != begun else 0
+		_ok(wrote_mid and loaded_mid and begun != null and begun.id == kind and begun.better and is_equal_approx(begun.prog, 0.3) and others == 0, "and after loading it goes on that way (%s at %.2f of its batch), no other does" % [kind, begun.prog if begun != null else -1.0])
+		if begun != null:
+			begun.prog = was[0]
+			begun.better = was[1]
 	var saved: Dictionary = JSON.parse_string(g.save_text())
 	(saved["res"] as Dictionary).erase("tarah")
 	(saved["res"] as Dictionary).erase("arang")
 	saved.erase("firsts")
+	saved.erase("better")
 	(saved["stats"] as Dictionary).erase(Firsts.STAT)
-	var n_blds := g.blds.size()
-	var save_off := Game.SAVE_OFF
 	Game.SAVE_OFF = false
 	var wrote := SaveFile.write(JSON.stringify(saved))
 	g._unload()
@@ -217,10 +248,20 @@ static func check(m: Node) -> void:
 	g.res["kayu"] = 500.0
 	var cost := {"kayu": 60}
 	_ok(is_same(g.bill(cost), cost), "no beams: the cost itself")
+	_ok(Chain.plain(g, cost).is_empty(), "and nothing is said of beams in a kampung that never met one")
 	g.res["tarah"] = 20.0
 	_ok(is_same(g.bill(cost), cost), "20 beams: all kept back, the cost itself")
+	var calm: PackedStringArray = []
+	for lang in 3:
+		L.lang = lang
+		calm.append(Chain.plain(g, cost).get("say", ""))
+	L.lang = 1
+	_ok(Chain.plain(g, cost).get("marks") == ["tarah"] and calm[1] == "No beams to spare: paid in timber alone" and not calm.has("") and Chain.plain(g, {"padi": 30}).is_empty(),
+		"beams are known and none can be spared: a price that asks timber says so calmly (%s)" % " | ".join(calm))
+	L.lang = was_lang
 	g.res["tarah"] = 25.0
 	_ok(_same(g.bill(cost), {"tarah": 5, "kayu": 50}), "25 beams: 5 beams and 50 logs for 60 logs  %s" % str(g.bill(cost)))
+	_ok(Chain.plain(g, cost).is_empty(), "some beams go into it: the price says it all, no word is added")
 	g.res["tarah"] = 50.0
 	_ok(_same(g.bill(cost), {"tarah": 30}), "50 beams: 30 beams and no log  %s" % str(g.bill(cost)))
 	g.res["tarah"] = 100.0
@@ -276,10 +317,21 @@ static func check(m: Node) -> void:
 		smith.stock.erase("arang")
 		_ok(is_same(g.recipe(smith), plain) and not g.ways.better(smith) and g.ways.lacking(smith) == (["arang"] as Array[String]), "a smithy without charcoal works as it always did, and says charcoal is what the better way lacks")
 		_ok(g.wants(smith).has("arang") and g.wants(smith).has("kayu"), "the carriers are asked for charcoal as well as for logs")
+		# its card (Chain): charcoal may stand in for the timber, and a calm word while there is none
+		for r: String in plain["in"]:
+			g.stock_put(smith, r, 99.0)
+		smith.workers = maxi(smith.workers, 1)
+		smith.idle_reason = g.idle_reason(smith)
+		var needs: Array = Chain.steps("tukang", g)[0]
+		L.lang = 1
+		var slow := Chain.lack(g, smith)
+		_ok(needs.find("/arang") == needs.find("kayu") + 1 and slow.get("marks") == ["arang"] and slow.get("say") == "No charcoal: working with timber, slower",
+			"its card shows charcoal beside the timber it may stand in for, and says: '%s'" % slow.get("say", ""))
+		L.lang = was_lang
 		smith.stock["arang"] = 10.0
 		var way := g.recipe(smith)
 		_ok(g.ways.better(smith) and (way["in"] as Dictionary).has("arang") and not (way["in"] as Dictionary).has("kayu") and is_equal_approx(float(way["in"]["arang"]), float(plain["in"]["kayu"]) * 2.0 / 3.0)
-			and float(way["cycle"]) < float(plain["cycle"]) and g.ways.lacking(smith).is_empty(), "with charcoal at hand: %s charcoal in place of %s logs, a batch in %.1f s for %.1f s" % [str(way["in"]["arang"]), str(plain["in"]["kayu"]), float(way["cycle"]), float(plain["cycle"])])
+			and float(way["cycle"]) < float(plain["cycle"]) and g.ways.lacking(smith).is_empty() and Chain.lack(g, smith).is_empty(), "with charcoal at hand (the card says nothing more): %s charcoal in place of %s logs, a batch in %.1f s for %.1f s" % [str(way["in"]["arang"]), str(plain["in"]["kayu"]), float(way["cycle"]), float(plain["cycle"])])
 		smith.prog = 0.3
 		smith.better = false
 		_ok(is_same(g.recipe(smith), plain), "a batch begun the usual way is finished the usual way")
@@ -289,6 +341,7 @@ static func check(m: Node) -> void:
 			_ok(is_same(g.recipe(mine), D.B["lombong"]) and g.ways.lacking(mine) == (["relau_stand_in"] as Array[String]), "a mine works as it always did while the building its better way needs does not stand")
 		smith.stock.erase("arang")
 		g.ways.table = D.BETTER
+		_ok(not (Chain.steps("tukang", g)[0] as Array).has("/arang") and Chain.lack(g, smith).is_empty(), "as the game is today the smithy's card knows nothing of charcoal")
 	else:
 		print("  (no smithy in this town)")
 
@@ -499,7 +552,11 @@ static func check(m: Node) -> void:
 	print("WOOD 9. first of its kind, and the quest")
 	await _firsts(m, shed, mound, notes)
 
-	print("WOOD 10. in a short run none of it exists")
+	print("WOOD 10. on the cards and in the stores (Chain)")
+	await _cards(m, shed, mound)
+
+	print("WOOD 11. in a short run none of it exists")
+	g.res["kayu"] = 500.0
 	g.res["tarah"] = 80.0
 	var was_run := g.run
 	g.run = Cabaran.new()
@@ -518,6 +575,84 @@ static func check(m: Node) -> void:
 	L.lang = was_lang
 	g.sky.speed = 1.0
 	print("WOOD all well" if _bad == 0 else "WOOD failed: %d" % _bad)
+
+static func _card_note(ui: UI) -> String:   # the calm word under the price on the card that is open ("" if none is shown)
+	for c: Node in ui._card_box.find_children("*", "HBoxContainer", true, false):
+		if c.has_meta("plain") and (c as Control).visible:
+			return (c.get_child(1) as Label).text
+	return ""
+
+## The chain line of the two workshops, what a starved one says, the two goods in the stores and on their own tips,
+## and the calm word under a price.
+static func _cards(m: Node, shed: Game.Bld, mound: Game.Bld) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var was_lang := L.lang
+	for b: Game.Bld in [shed, mound]:
+		var out: String = (D.B[b.id]["out"] as Dictionary).keys()[0]
+		var said: PackedStringArray = []
+		for lang in 3:
+			L.lang = lang
+			said.append(Chain.text(b.id, g))
+		L.lang = 1
+		var st := Chain.steps(b.id, g)
+		_ok(st.size() == 3 and st[0] == ["kayu"] and st[1] == [out] and not (st[2] as Array).is_empty() and not Chain.OWN.has(b.id), "%s, worked out from data.gd like every other:  %s" % [b.id, "  |  ".join(said)])
+		var stock0: Dictionary = b.stock.duplicate()
+		var prog0 := b.prog
+		Chain.starve(g, b, ["kayu"])
+		var no := Chain.lack(g, b)
+		_ok(no.get("marks") == ["kayu"] and no.get("say") == Chain.t("wait", ["timber"]), "  with no timber anywhere its card marks the timber and says: '%s'" % no.get("say", ""))
+		g.res["kayu"] = 500.0
+		b.stock = stock0
+		g.stock_put(b, "kayu", 99.0)
+		b.prog = prog0
+		b.idle_reason = g.idle_reason(b)
+		_ok(Chain.lack(g, b).is_empty(), "  fed again, it says nothing")
+	_ok((Chain.steps("bangsal", g)[2] as Array)[0] == "cheaper" and Chain.better(null, "build") == {"kayu": "tarah"} and Chain.users("tarah")[1] == [] and Chain.users("arang")[1] == [],
+		"beams are for the builders (\"%s\"); no workshop asks for either good yet, and one whose better way does will be named by itself" % Chain.word("cheaper"))
+	# in the stores: the second part, and the tips
+	g.res["tarah"] = 12.0
+	g.res["arang"] = 8.0
+	ui.shop_open = false
+	if ui.pop_kind == "stores":
+		ui.close_pop()
+	ui.open_stores()
+	for k in 3:
+		await m.get_tree().process_frame
+	var head := ReviewGoods._head(ui)
+	_ok(head != null and ui.shop_known() == ["tarah", "arang"] and not ReviewGoods._lists(ui).has("tarah"), "the stores have their second part, folded: Workshop goods")
+	if head != null:
+		ui._press(head)
+		for k in 3:
+			await m.get_tree().process_frame
+		_ok(ReviewGoods._lists(ui).has("tarah") and ReviewGoods._lists(ui).has("arang"), "a tap unfolds it: beams and charcoal, each with its cell")
+	ui.close_pop()
+	ui.shop_open = false
+	var tips: PackedStringArray = []
+	var told := true
+	for r: String in ["tarah", "arang"]:
+		for lang in 3:
+			L.lang = lang
+			var tip := Chain._tip(ui, r)
+			told = told and tip.contains(L.t("b_" + D.makers(r)[0])) and tip.contains(Chain.word(Chain.uses(r)[0]))
+			if lang == 1:
+				tips.append(tip.replace("\n", " / "))
+	L.lang = was_lang
+	_ok(told, "a tap on either says who makes it and what it is used for, in three languages:  %s" % "  |  ".join(tips))
+	# the card of a house: the calm word under its price
+	L.lang = 1
+	g.res["tarah"] = 12.0
+	ui.about.open("rumah")
+	for k in 3:
+		await m.get_tree().process_frame
+	var word := _card_note(ui)
+	g.res["tarah"] = 60.0
+	for k in 20:
+		await m.get_tree().process_frame
+	var gone := _card_note(ui)
+	ui.close_card()
+	_ok(word == "No beams to spare: paid in timber alone" and gone == "", "a house's card with 12 beams in the stores says '%s' under the price; with 60 it says nothing, the price shows the beams" % word)
+	L.lang = was_lang
 
 ## The first beam and the first charcoal: one notice each and a glance of the camera, once for a kampung, kept in the save.
 ## `notes`: what was announced while the two workshops worked (many batches each).

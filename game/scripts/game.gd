@@ -2994,6 +2994,12 @@ func save_text() -> String:
 		"blds": bl, "t": sky.t, "time": Luck.date(), "won": won, "lang": L.lang}
 	if not firsts.seen.is_empty():   # (a kampung without the wood chain is saved as it always was)
 		d["firsts"] = firsts.to_save()
+	var mid: Array = []   # workshops whose batch under way was begun the better way (Ways): it is finished that way
+	for b in blds:
+		if b.better and b.prog > 0.0:
+			mid.append([b.i, b.j])
+	if not mid.is_empty():
+		d["better"] = mid
 	if guide != "":
 		d["guide"] = guide
 	if run != null:
@@ -3161,6 +3167,13 @@ func _load_from(d: Dictionary) -> bool:
 		var b: Bld = occ.get(at)
 		if b != null:
 			b.off = b.workers == 0
+	var mid = d.get("better")   # (older saves have none: such a batch is finished the usual way, as it was until now)
+	if typeof(mid) == TYPE_ARRAY:
+		for e in mid:
+			if typeof(e) == TYPE_ARRAY and e.size() == 2:
+				var b: Bld = occ.get(Terrain.from_old(_old_n, int(e[0]), int(e[1])))
+				if b != null and b.prog > 0.0:
+					b.better = true
 	loading = false
 	works.load_from(d.get("works", []), small)   # site
 	haz.load_from(d.get("haz"))

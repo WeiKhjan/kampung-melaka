@@ -1774,7 +1774,7 @@ func open_stores() -> void:
 			capc.add_child(chip(row("", L.t("cap_each", [num(g.cap)]), "", "tip_cap"))))
 	var grid := _store_grid(v)
 	for k: String in D.RES:
-		if not shop_goods.has(k):
+		if not shop_goods.has(k) and good_shown(k):   # (a workshop good is in the second part, or, not met yet, in neither)
 			_store_cell(grid, k, _pop_upd)
 	_store_cell(grid, "seri", _pop_upd)
 	_shop_part(v)

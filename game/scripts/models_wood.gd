@@ -363,9 +363,12 @@ static func _dome(b: MB, c: Vector3, r: float, h: float, seed_: int, holes: int,
 	b.sph(r * 0.66, c.x, h * 0.4, c.z, SOIL.lerp(SOOT, 0.3), MB.COL, Vector3(1, 0.64 * h / r * 1.55, 1), 14, 7, 0.06, seed_ + 3)
 	b.sph(r * 0.3, c.x, h * 0.8, c.z, SOIL.lerp(SOOT, 0.7), MB.COL, Vector3(1, 0.5, 1), 10, 5, 0.08, seed_ + 5)
 	# sods and patches where it has been mended
+	var turn := 0.0 if holes > 3 else 0.5   # (the second, smaller mound: everything a little further round)
 	for k in 6:
 		var a := Models._w_h(k, seed_ + 11) * TAU
 		var f := 0.2 + 0.45 * Models._w_h(k, seed_ + 12)
+		if absf(angle_difference(a, (HOLE_B + HOLE_C) * 0.5 + turn)) < 0.5 or absf(angle_difference(a, HOLE_A + turn)) < 0.3:
+			a += 1.1   # (never over an air hole)
 		var p := on_dome(a, f, -0.035, c, r, h)
 		b.sph(0.06 + 0.03 * Models._w_h(k, seed_ + 13), p.x, p.y, p.z, SOIL.lightened(0.07) if k % 2 == 0 else SOIL.lerp(FRESH, 0.6), MB.COL, Vector3(1, 0.5, 1), 7, 4, 0.12, k)
 	# dry leaves peeping out at the foot
@@ -378,20 +381,28 @@ static func _dome(b: MB, c: Vector3, r: float, h: float, seed_: int, holes: int,
 	# the vent at the crown, and the air holes low down: dark mouths with the fire behind them
 	b.torus(0.045, 0.016, c.x, h * 1.0 - 0.012, c.z, SOOT, MB.COL, 8, 4)
 	b.cyl(0.04, 0.04, 0.008, c.x, h - 0.012, c.z, Color(1.0, 0.42, 0.1), MB.FIRE, 7)
-	for k in holes:   # round the left-hand side, the front and the right: where they are seen. The first three are poked open with the pole; none sits across the mouth from another, or the mound would have a face
-		var a: float = [HOLE_A, HOLE_B, HOLE_C, 2.3, 0.2, -0.55, 3.5, -1.2][k % 8] + (0.0 if holes > 3 else 0.5)
-		var p := on_dome(a, 0.42 if k < 3 else 0.2 + 0.2 * Models._w_h(k, seed_ + 31), 0.004, c, r, h)
+	# Three are poked open with the pole (HOLE_A, B, C); the fourth lies between B and C, so that on the side that is
+	# seen they run down the mound in a slanting row, small and dark. The others are draught holes at the very foot.
+	# Never two alike side by side over the mouth: the mound must not look out of the dark with a face.
+	for k in holes:
+		var a: float = [HOLE_A, HOLE_B, HOLE_C, (HOLE_B + HOLE_C) * 0.5, -0.4, 2.2, -1.15, 3.6][k % 8] + turn
+		var high := k < 4
+		var p := on_dome(a, [0.42, 0.56, 0.26, 0.41][k] if high else 0.07 + 0.05 * Models._w_h(k, seed_ + 31), 0.004, c, r, h)
 		var n := (p - Vector3(c.x, -0.1, c.z)).normalized()
-		Models._w_disc(b, p, n, 0.027, SOOT.darkened(0.3), MB.COL, 7)
-		Models._w_disc(b, p + n * 0.003, n, 0.011, Color(1.0, 0.36, 0.06), MB.FIRE, 5)
-	# the mouth it is drawn from: stones for a sill, the dark behind
+		Models._w_disc(b, p, n, [0.022, 0.024, 0.02, 0.017][k] if high else 0.016, SOOT.darkened(0.3), MB.COL, 7)
+		Models._w_disc(b, p + n * 0.003, n, [0.009, 0.01, 0.007, 0.006][k] if high else 0.005, Color(1.0, 0.36, 0.06), MB.FIRE, 5)
+	# the mouth it is drawn from: an opening built of sooty stones, two jambs and a flat lintel laid across, the dark behind
 	var m := on_dome(mouth, 0.0, 0.0, c, r, h)
 	var out := Vector3(cos(mouth), 0, sin(mouth))
 	var side := Vector3(-out.z, 0, out.x)
-	b.sph(0.13, m.x - out.x * 0.05, 0.0, m.z - out.z * 0.05, SOOT.darkened(0.45), MB.COL, Vector3(1.15, 1.0, 1.15), 8, 5)
+	var grey := Color(0.4, 0.35, 0.3)   # (laterite, smoked brown)
+	b.sph(0.1, m.x - out.x * 0.04, 0.0, m.z - out.z * 0.04, SOOT.darkened(0.45), MB.COL, Vector3(1.05, 0.95, 1.0), 8, 5)
 	for s: float in [-1.0, 1.0]:
-		var q := m + side * s * 0.15 + out * 0.01
-		b.sph(0.05, q.x, 0.03, q.z, Models.W_STONE.darkened(0.2), MB.STONE, Vector3(1, 0.9, 1), 6, 4, 0.25, int(s) + 5)
+		var q := m + side * s * 0.105 + out * 0.012
+		b.box(0.06, 0.085 + 0.01 * s, 0.075, q.x, 0.0, q.z, grey.darkened(0.05 + 0.05 * s), MB.COL, Vector3(0, PI * 0.5 - mouth + 0.12 * s, 0.05 * s))
+	var top := m + out * 0.012
+	b.box(0.29, 0.036, 0.09, top.x, 0.088, top.z, grey.lightened(0.05), MB.COL, Vector3(0.03, PI * 0.5 - mouth + 0.05, -0.035))
+	b.sph(0.05, top.x - out.x * 0.03, 0.11, top.z - out.z * 0.03, SOIL.lerp(FRESH, 0.5), MB.COL, Vector3(2.4, 0.5, 1.0), 7, 4, 0.2, 3)   # (earth packed over the lintel)
 	b.cyl(0.16, 0.2, 0.01, m.x + out.x * 0.16, 0.012, m.z + out.z * 0.16, COAL.lightened(0.06), MB.COL, 9)
 
 static func _busut(b: MB, lvl: int) -> void:
