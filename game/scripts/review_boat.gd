@@ -1,9 +1,9 @@
 class_name ReviewBoat
 extends RefCounted
 ## The boatman's boat (BoatTrips) as it is seen and checked.
-##   --boat=<people>[,<state to hold: wait, board, out, turn, back, land>[,<which landing>]]   a party sent to a landing's
-##       boat, the camera on the boat; with a state the picture waits for it (use --until-style waiting with --wait)
-##   --check=boattrip   Review.check_boattrip below
+##   --boat=<people>[,<state to hold: board, out, turn, back, land>[,<which landing>]]   a party sent to a landing's
+##       boat, the camera on the boat; with a state, the boats stand still once it is reached (for a picture: --wait)
+##   --check=boattrip [--part=water|one|day|two] [--why=1: a map of the water where a landing has no round]
 
 static var bad: Array[String] = []
 

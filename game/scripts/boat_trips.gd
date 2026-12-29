@@ -101,6 +101,7 @@ const TEXT := {
 	"raid": ["有海盗，船不出去。", "Tied up while there is trouble about.", "Tertambat selagi ada bahaya."],
 	"aboard": ["船上：", "Aboard: ", "Di dalam perahu: "],
 	"nobody": ["船上只有船夫。", "Only the boatman is aboard.", "Hanya pendayung di dalam perahu."],
+	"empty": ["船上没有人，船夫回家了。", "Nobody is aboard; the boatman has gone home.", "Tiada sesiapa di dalam perahu; pendayung sudah pulang."],
 	"waiting": ["等船：%d 人", "Waiting: %d", "Menunggu: %d orang"],
 	"man": ["船夫", "the boatman", "pendayung"],
 	"act_ride": ["坐船", "Ride", "Naik perahu"],
@@ -1649,8 +1650,8 @@ func _draw(bt: Boat, dt: float) -> void:
 		anim = "help_aboard"
 	elif afloat:
 		anim = "pole_boat"
-	elif bt.state == "moor" and (g.sky.is_night() or g.sky.t > DARK):
-		anim = "idle"
+	# at night the boat lies alone under its lantern: the boatman has gone home
+	bt.man.visible = not (bt.state == "moor" and bt.mem.is_empty() and (g.sky.is_night() or (g.sky.t >= DARK and g.sky.t < D.WAKE_AT)))
 	Chars.set_item(bt.man, "r", "boat_pole")
 	if not Agents.HEADLESS:
 		Chars.pose(bt.man, anim, _clock)
@@ -1706,7 +1707,7 @@ func card(bt: Boat) -> Array:
 			names.append(g.agents.name_of(m.u))
 		elif m.st in ["wait", "to_spot", "come", "to_step"]:
 			waiting += 1
-	var who := tx("aboard") + ", ".join(names) if not names.is_empty() else tx("nobody")
+	var who := tx("aboard") + ", ".join(names) if not names.is_empty() else tx("nobody" if bt.man.visible else "empty")
 	if waiting > 0:
 		who += "\n" + tx("waiting") % waiting
 	return [tx("name_long" if bt.long else "name"), line, who]
