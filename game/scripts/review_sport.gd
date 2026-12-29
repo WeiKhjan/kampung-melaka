@@ -41,9 +41,22 @@ static func _until(m: Node, secs: float, cond: Callable, rain := false) -> bool:
 
 static func _hour(m: Node, h: float) -> void:
 	var g: Game = m.game
+	_peace(g)
 	g.sky.t = h if h >= 0.0 else h + 1.0
 	g.fest._slow = 0.0
 	await _frames(m, 3)
+
+## No tiger and no pirates: a feast waits while they are about, as it should.
+static func _peace(g: Game) -> void:
+	var a := g.agents
+	g.tiger_cd = -1.0
+	g.raid_cd = 99999.0
+	for u: Agents.Unit in a.foes:
+		u.dead = true
+		a._vanish(u)
+	a.foes.clear()
+	a.raid = {}
+	a._all_clear()
 
 ## The next Sports Day, at this hour.
 static func _to_day(m: Node, hour: float) -> bool:
@@ -58,6 +71,7 @@ static func _to_day(m: Node, hour: float) -> bool:
 		if str(g.fest.on_day(g.day).get("id", "")) == "sukan":
 			found = true
 			break
+	_peace(g)
 	g.sky.t = hour if hour >= 0.0 else hour + 1.0
 	g.fest._day = -1
 	g.fest._slow = 0.0
@@ -104,6 +118,7 @@ static func _thing_names(g: Game) -> String:
 	return ", ".join(out)
 
 ## People still in a pose of some game, wearing a sash, led by a cue or standing in the air: there should be none.
+## (Whoever is on the steps of a house passes the landing's height too.)
 static func _stuck(g: Game) -> PackedStringArray:
 	var out: PackedStringArray = []
 	var all: Array = g.agents.folk.duplicate()
@@ -122,7 +137,7 @@ static func _stuck(g: Game) -> PackedStringArray:
 			out.append("%s still in a sash" % g.agents.name_of(u))
 		elif r.cue != Vector3.ZERO and u.director == null:
 			out.append("%s still led" % g.agents.name_of(u))
-		elif u.director == null and u.visit == null and (u.lift < -0.05 or absf(u.lift - ModelsSport.DECK) < 0.004):
+		elif u.director == null and u.visit == null and not (u.state in ["enter", "exit"]) and (u.lift < -0.05 or absf(u.lift - ModelsSport.DECK) < 0.004):
 			out.append("%s still at the water's height (%.2f)" % [g.agents.name_of(u), u.lift])
 	return out
 
