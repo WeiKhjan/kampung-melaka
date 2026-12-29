@@ -71,7 +71,8 @@ extends Node
 ##
 ## THE LISTENER is the view: the middle of the picture (rig.target and where the view is aimed beside it) and
 ## its width (rig.zoom, and how much nearer the picture is drawn: rig.tight). Zoomed in, the place and the
-## strokes of its work are clear; zoomed out, all of it is one soft whole.
+## strokes of its work are clear; zoomed out, all of it is one soft whole, and with the whole land on the screen
+## no single building is heard any more and a stroke of work is a quarter of what it is close by.
 ## HOW MANY: at most WORLD_VOICES one-shots, BLD_VOICES buildings and BED_VOICES beds at once (SAVER_... in the
 ## Saver setting). When more beds are wanted than BED_WANT the faintest are left out; a bed always fades, it is
 ## never cut, and it begins from next to nothing. No bed loop is shorter than twenty seconds unless it is so even

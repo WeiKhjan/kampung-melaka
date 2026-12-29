@@ -28,6 +28,15 @@ func _at(g: Game, ids: Array) -> Vector3:
 			return b.center()
 	return Vector3(Terrain.N * 0.5, 0.0, Terrain.N * 0.46)
 
+## The view stays where it is put: whatever the game last asked the camera to glide to is forgotten.
+func _hold(rig: CamRig, where: Vector3, zoom: float) -> void:
+	rig.set("_has_goal", false)
+	rig.set("_zoom_goal", -1.0)
+	rig.target = where
+	rig.zoom = zoom
+	rig.aim = Vector3.ZERO
+	rig.tight = 1.0
+
 func _run() -> void:
 	var view := _arg("view", "beach_day")
 	var main: Node = load("res://main.tscn").instantiate()
@@ -98,20 +107,17 @@ func _run() -> void:
 		sky.rain_strength = rain
 		sky.overcast = 1.0
 		sky.set("_lightning_in", SETTLE + 6.0)
-	rig.target = where
-	rig.zoom = zoom
+	_hold(rig, where, zoom)
 	print("VIEW %s: at %.1f, %.1f, zoom %.1f, hour %.2f, rain %.1f, place %s" % [view, where.x, where.z, zoom, t, rain, Terrain.site()["id"]])
 	for k in int(SETTLE * FPS):
 		await process_frame
-		rig.target = where           # (the game's own opening look at the kampung is not wanted)
-		rig.zoom = zoom
+		_hold(rig, where, zoom)      # (the game's own opening look at the kampung is not wanted)
 	var most := 0
 	sfx.heard.clear()
 	sfx.tracing = true
 	for k in int(MINUTE * FPS):
 		await process_frame
-		rig.target = where           # (nobody moves it)
-		rig.zoom = zoom
+		_hold(rig, where, zoom)      # (nobody moves it)
 		var m := sfx.mix()
 		most = maxi(most, int(m["voices"]))
 		if k % (10 * FPS) == 0:
