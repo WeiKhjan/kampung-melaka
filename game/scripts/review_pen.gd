@@ -360,7 +360,7 @@ static func check(m: Node) -> void:
 					_fail("the pen's words still speak of %s: %s" % [no, one])
 	print("PEN stock looks like %s, %d sounds by day, %d texts in three languages, none of hens or goats" % [Cargo.look("daging", "kandang"), (snd["shots"] as Array).size(), n_words])
 	# ---- somebody old at the pen has the walking stick out of the hand for the animal, and in it again walking on ----
-	var elder := Chars.make("melayu", 0, 2)
+	var elder := Chars.make(D.COMM_INFO["melayu"]["m"], 0, 2)
 	var pid := 1
 	while (elder.get_meta(&"rig") as Anim.Rig).stick == "" and pid < 40:
 		pid += 1
