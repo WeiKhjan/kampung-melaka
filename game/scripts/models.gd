@@ -16,6 +16,7 @@ const GLOWC := Color(1.0, 0.72, 0.34)
 const EARTH := Color(0.5, 0.39, 0.27)
 
 static var _cache := {}
+static var yard_jar := true   # a house's water jar by its steps is part of its model (false: HomeWater shows it, with what is in it)
 static var LV := 1   # level of the building currently being modelled
 ## Fruit that ripens with the work (see Game._update_fruit) is left off a building's own mesh when SPOTS is an
 ## array: each fruit's place is noted there instead, and the game hangs them on as a MultiMesh.
@@ -54,6 +55,8 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	elif variant != 0 and id != "rumah" and id != "door_leaf" and not ModelsDecor.CATALOGUE.has(id):
 		variant = 0
 	var key := "%s:%d:%d" % [id, lvl, variant]
+	if id == "rumah" and not yard_jar:
+		key += ":nojar"
 	if _cache.has(key):
 		return _cache[key]
 	var b := MB.new()
@@ -704,7 +707,8 @@ static func _rumah(b: MB, lvl: int, variant: int, rng: RandomNumberGenerator) ->
 		# paved forecourt
 		b.box(0.42, 0.03, 0.12, sx, 0, 1.94, STONEC, MB.STONE)
 	# ---- yard life ----
-	Props.tempayan(b, sx + 0.27, 0, pz + 0.18, Color(0.5, 0.29, 0.18) if lvl < 3 else Color(0.18, 0.38, 0.5))
+	if yard_jar:   # (in a kampung that is played, HomeWater stands the jar here and shows what is in it)
+		Props.tempayan(b, sx + 0.27, 0, pz + 0.18, Color(0.5, 0.29, 0.18) if lvl < 3 else Color(0.18, 0.38, 0.5))
 	var used := false
 	for k in 3:
 		b.cyl(0.055, 0.06, 0.018, sx + [0.02, -0.12, -0.3][k], 0, [1.94, 1.8, 1.9][k], STONEC, MB.STONE, 6)
@@ -725,7 +729,10 @@ static func _rumah(b: MB, lvl: int, variant: int, rng: RandomNumberGenerator) ->
 		Props.pelita(b, 1.88, 1.86, 0.55)
 	b.at(0.26, 0, 1.72, rng.randf() * 6.0, 0.72)
 	Props.banana(b, rng)
-	b.at(1.5 if v != 1 else 0.75, 0, 1.78, 0, 0.62)
+	if yard_jar or v == 1:
+		b.at(1.5 if v != 1 else 0.75, 0, 1.78, 0, 0.62)
+	else:   # (the bush stood where the jar is poured into and looked at: it stands beyond it)
+		b.at(1.86, 0, 1.6, 0, 0.62)
 	var blossom: Color = [Color(0.88, 0.25, 0.2), Color(1.0, 0.73, 0.17), Color(0.94, 0.42, 0.61)][v]
 	Props.bush(b, rng, blossom)
 	b.reset()

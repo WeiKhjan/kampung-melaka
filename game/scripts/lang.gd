@@ -1113,6 +1113,13 @@ const T := {
 	"q_perigi": ["挖一口水井", "Dig a well", "Gali sebuah perigi"],
 	"need_well": ["小食摊和工坊要用水：挖一口井", "Kitchens and workshops need water: dig a well", "Dapur dan bengkel perlu air: gali perigi"],
 	"need_drawer": ["没水了：派人去井边打水", "Out of water: put someone at the well", "Air habis: letak pekerja di perigi"],
+	# every household's water jar (HomeWater)
+	"water_well": ["家家门前都有一口水缸。挖一口井，各家就能自己去打水。", "Every home keeps a water jar by its steps. Dig a Well, and each household can fetch its own water.", "Setiap rumah ada tempayan di tepi tangga. Gali sebuah perigi supaya setiap isi rumah dapat mengambil air sendiri."],
+	"water_first": ["%s去打水了：家里的水缸该添水了。", "%s is off to fetch water for the jar at home.", "%s pergi mengambil air untuk tempayan di rumah."],
+	"water_days": ["够用 %s 天", "water for %s days", "air untuk %s hari"],
+	"water_none": ["缺水", "short of water", "kekurangan air"],
+	"water_short_n": ["%d 户人家缺水", "%d homes short of water", "%d rumah kekurangan air"],
+	"tip_water_jar": ["门前的水缸。住在这里的每个人每天用 %s 份水；快用完时，家里有空的人会到最近的水井或仓库打一趟水（%d 份）。水缸空了，大家只是少一点开心。", "The water jar by the steps. Each person living here uses %s water a day; before it runs out, someone of the household who is free fetches a load (%d) from the nearest Well or store. An empty jar only makes people a little less happy.", "Tempayan di tepi tangga. Setiap penghuni menggunakan %s air sehari; sebelum habis, ahli rumah yang lapang mengambil satu pikulan (%d) dari perigi atau stor terdekat. Tempayan kosong hanya mengurangkan sedikit kegembiraan."],
 	"pref": ["由谁来做", "Staff from", "Pekerja dari"],
 	"pref_all": ["谁都可以来做", "Anybody may work here", "Sesiapa pun boleh bekerja di sini"],
 	"pref_set": ["由%s来做；过节时由其他入选族群顶上", "Work for: %s. On a feast day the other chosen ones stand in", "Kerja untuk: %s. Pada hari perayaan, kaum terpilih yang lain menggantikan"],

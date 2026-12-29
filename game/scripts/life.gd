@@ -241,6 +241,7 @@ const IDLE := {
 	"stock_full": [["sit_bench 16 prop2=sacks", "yawn_stretch 6", "sit_bench 10 prop2=sacks"], ["idle 7", "sit_bench 14 prop2=sacks", "look_up 5"]],
 	"enough": [["sit_bench 16 prop2=sacks", "yawn_stretch 6", "sit_bench 10 prop2=sacks"], ["drink 8.4", "sit_bench 14 prop2=sacks", "look_up 5"]],
 	"": [["idle 9", "yawn_stretch 6", "look_up 5"]],
+	"guest": [["talk 6 0.29,0.864 f135", "wipe_brow 3.6 0.29,0.864 f150", "talk 5 0.29,0.864 f135"]],   # the Well's keeper, while somebody of a household draws (HomeWater)
 }
 
 ## The ritual leaders, on their own spot before the place of worship: nothing but what anyone may see from the road. No image

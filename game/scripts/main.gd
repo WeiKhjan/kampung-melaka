@@ -191,6 +191,8 @@ func _ready() -> void:
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("stock") != "":   # review: --stock=<pieces>: that many batches lying at every maker
 		ReviewStock.pose(self, arg("stock"))
+	if arg("water") != "":   # review: --water=<days>[,<wells kept>]: so much water in every house jar
+		ReviewWater.pose(self, arg("water"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
@@ -485,6 +487,10 @@ func _ready() -> void:
 			await ReviewStock.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "water":   # every household's water jar (HomeWater)
+			await ReviewWater.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "outline":
 			await ReviewOutline.check(self)
 			get_tree().quit()
@@ -650,6 +656,10 @@ func _follow_now() -> void:
 		var c := game.works.crew()
 		if not c.is_empty():
 			_followed = c[mini(int(arg("nth", "0")), c.size() - 1)]
+	elif want == "water":   # whoever is out for the household's water (--nth=1: the second of them)
+		var out: Array = game.water.trips.keys()
+		if not out.is_empty() and (_followed == null or not out.has(_followed)):
+			_followed = out[mini(int(arg("nth", "0")), out.size() - 1)]
 	elif want == "foe":   # a raider or the tiger, once it is in a fight
 		if _followed == null or not is_instance_valid(_followed.node) or _followed.dead or not _followed.fighter:
 			for u: Agents.Unit in game.agents.foes:
