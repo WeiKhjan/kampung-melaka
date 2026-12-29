@@ -104,6 +104,11 @@ static func pose(m: Node, what: String) -> void:
 			b.stock["air"] = minf(g.water.room(b), float(p[0]) * maxf(g.water.use(b), HomeWater.USE))
 	if p.size() > 1:
 		_staff(g, int(p[1]))
+	for b in _wells(g):   # (water lying at the Wells that are kept: whoever goes finds some)
+		if b.workers > 0:
+			b.stock["air"] = g.piles.unit(b) * 5.0
+	g.peace = true
+	_no_feast(g)
 	g.water.grace = 0
 	g.water.tick(0.6)
 
@@ -689,14 +694,16 @@ static func stage(m: Node, what: String) -> void:
 				if v != null:
 					taken.append(v)
 					var tr := w.place(v, well, (kind + k) % 3, HomeWater.OUT if st == "out" else HomeWater.BACK, k)
-					if k == 0:
+					# (one behind the other on the open ground by the Well, for the picture)
+					var way := (g.door(home) - g.door(well)).normalized()
+					v.pos = g.door(well) + way * (1.5 + 0.8 * k) + Vector2(way.y, -way.x) * 0.25 * (k - 1)
+					v.node.position = Vector3(v.pos.x, v.node.position.y, v.pos.y)
+					if k == 1:
 						at = v.pos
-					else:   # (side by side for the picture, a step apart)
-						v.pos = (taken[0] as Agents.Unit).pos + Vector2(0.55 * k, 0.3 * k)
-						if st == "out":
-							a.go(v, a.apart(v, w.wait_at(well, k)))
-						else:
-							w._go_in(v, tr.home, w.pour_at(tr.home))
+					if st == "out":
+						a.go(v, a.apart(v, w.wait_at(well, k)))
+					else:
+						w._go_in(v, tr.home, w.pour_at(tr.home))
 		"pour", "feet":
 			var u: Agents.Unit = pick.call(kind, true, taken)
 			w.place(u, well, kind, HomeWater.POUR if st == "pour" else HomeWater.FEET)

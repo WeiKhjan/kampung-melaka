@@ -6,28 +6,35 @@ extends RefCounted
 ## little less happy, until the next fill. On a short run (Cabaran) none of this is in force: no jars, no use.
 ##
 ## THE NUMBERS (a day is DaySky.DAY_LEN = 720 s, 53 % of it work; a Well makes 12 every 10 s while its keeper is at it)
-##   USE    3 water for each person living in the house, each day
-##   TRIP   24 in one walk (D.CARRY, the most a villager carries): two buckets of 12 at the Well.
-##          A house of four uses 12 a day: a trip every second day. Six: 18, a trip in a day and a third. A full house
-##          of nine or a longhouse goes daily or more often (a longhouse may have two people out).
-##   the jar holds three days for a full house (and never less than 48); a trip is wanted from a day and a half down.
-##   One Well, kept all day, makes about 270 to 460 a day, less the keeper's walks to the stores. 25 people use 75 and
-##   today's workshops at most 133 (warung 47, lihing 35, kedai 21, sinseh 17, tukang 13): comfortable. 60 people use
-##   180: with the workshops that is more than one Well gives, and a third is wanted from about 100 people.
+##   USE    5 water for each person living in the house, each day
+##   TRIP   40 in one walk, the household's vessel full: two buckets of 20 at the Well.
+##          A house of four uses 20 a day: a trip every second day. Six: 30, three trips in four days. A full house of
+##          nine or a longhouse goes daily or more often (a longhouse may have two people out).
+##   the jar holds three days for a full house (and never less than 60); a trip is wanted from a day and a half down.
+##   ONE WELL, measured in the check (review_water.gd, _supply: one Well, the five workshops fully manned): kept all
+##   day it makes 200 to 245 a day (382 s of work would be 458; the rest goes on the keeper's walks to the stores and
+##   on the moments a household is at the rim). The workshops take about 60 a day as they really work (133 if none
+##   ever stood: warung 47, lihing 35, kedai 21, sinseh 17, tukang 13). That leaves about 180 for homes: 36 people.
+##     25 people use 125: with the workshops 185 of the 200 to 245. Comfortable: the jars fill up again from half.
+##     60 people use 300: with the workshops 360, half as much again as one Well gives. Homes go short from the
+##     third day; the workshops do not. A second Well is wanted from about 35 people, a third from about 80.
 ##
 ## WHERE THE WATER COMES FROM: the nearest of
 ##   - a Well with water lying at it (its pile, SiteStock): taken straight from there, counted as a "short" load;
 ##   - a store or the Palace, out of the town's stores, by the usual carrying job (and the store's door scene).
-## SHARING: the workshops come first. Homes never take the stores' last KEEP (20); and while the stores hold less than
-## that, they leave one keeper's load (LEAVE, 24) lying at each Well for the stores.
+## SHARING: the workshops come first. Homes never take the stores' last KEEP (30); and while the stores hold less than
+## that and a workshop that uses water is manned, they leave one keeper's load (LEAVE, 24) lying at each Well for
+## the stores. So that the Wells can serve homes as well, a Well in the kampung works on while there is room in its
+## own pile (it used to stop when the stores held 200), and what lies there is carried to the stores only while they
+## hold less than that 200 (SiteStock.load_of, Game.idle_reason). On a short run both are as they were.
 ##
 ## WHO GOES, AND WHEN: somebody of the household who has nothing to do (Agents._leisure, an elder in Kin._elder): not
 ## at work, not ill, not a child. Workers go after work; those without work and the old go in the morning or the late
-## afternoon. Nobody sets out who could not be back before their work begins or by bedtime (half a minute's grace), so no working time
-## is spent on it: a day's work yields what it did. At most MAX_OUT (3) are on the road at once, one more for every
-## 40 people from 50 on, never more than 7; none set out in the rain, and none are about during a scene of a feast day,
-## a funeral, a raid or with a tiger
-## near: whoever is, stops, and what they carry is counted into their jar.
+## afternoon. Nobody sets out who could not be back before their work begins or by bedtime (LATE: half a minute's
+## grace), so no working time is spent on it: a day's work yields what it did. At most MAX_OUT (3) are on the road
+## at once, one more for every 25 people above the first 25, never more than 8, and the last place is kept for a
+## home that has nearly none; none set out in the rain, and none are about during a scene of a feast day, a funeral,
+## a raid or with a tiger near: whoever is, stops, and what they carry is counted into their jar.
 ##
 ## A TRIP, as it is seen (stages, kept in Unit.wt):
 ##   HOME   to their own steps, for the vessel standing by the jar
@@ -39,13 +46,16 @@ extends RefCounted
 ##   BACK   home with it, heavy now
 ##   POUR   "water_pour" into the house jar: then the jar has it. Now and then "water_feet" after (FEET).
 ##   STORE  instead of HOME..DRAW when a store is nearer: the usual walk to its door, and out with a filled vessel.
-## The house jar is ONE mesh on the house's own node (as SiteStock's pile is): five levels, the lid on when it is full,
-## and beside it the carrying vessels that are not out.
+## The house jar is ONE mesh on the house's own node (as SiteStock's pile is): it is the jar the house's model had by
+## its steps (Models.yard_jar), with five levels: the lid on when it is full, off and the water seen lower and lower
+## below that; beside it the carrying vessels that are not out. Its things are turned about it (jar_turn) so that
+## whoever pours is seen from the side whichever way the house stands.
 ##
 ## Old saves have no "water": every jar is filled, and a kampung without a Well is told once and given GRACE days
 ## before any home counts as short. A new kampung has the same days from its founding.
 ##
-## Look at it:  --check=water   --water=<days in every jar> (review)
+## Review seams: `hold` (nobody sets out), `place` (a scene of a trip set up for a picture), `pass_time`.
+## Look at it:  --check=water   --water=<days in every jar>   --water=<draw|wait|out|back|pour|feet>[:<vessel>]
 
 const USE := 5.0            # water for each person living in the house, each day
 const TRIP := 40.0          # one walk: the household's vessel full

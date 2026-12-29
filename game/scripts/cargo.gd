@@ -356,6 +356,10 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 	Props.lean = 2   # (small things in the hand: round enough with the sides they are given)
 	match w:
 		0:
+			if lk == "buyung":   # in the arms a round-bottomed pot sits in its rattan stand: that is what the hands hold
+				b.torus(0.085, 0.014, 0, -0.031, 0.014, CANE, MB.WEAVE, 10, 4)
+			elif lk == "buluh":   # and tubes lie on a strip of bark cloth
+				b.box(0.21, 0.012, 0.15, 0, -0.045, 0.014, Color(0.62, 0.47, 0.3), MB.CLOTH)
 			_core(b, Transform3D(Basis(), Vector3(0, -0.045, 0.014)), lk, size)
 		1:   # on a ring of cloth
 			b.torus(0.045, 0.014, 0, 0.004, 0, _ring_col(lk), MB.CLOTH, 9, 4)
@@ -406,9 +410,9 @@ static func _on_shoulder(b: MB, lk: String, size: int) -> void:
 				b.tube(PackedVector3Array([Vector3(x, y, -ln), Vector3(x, y, ln - 0.06)]), rr, BARK, MB.COL, 7)
 				for s: float in [-1.0, 1.0]:
 					b.sph(rr * 0.88, x, y, -ln if s < 0.0 else ln - 0.06, Color(0.88, 0.7, 0.46), MB.COL, Vector3(1, 1, 0.12), 7, 4)
-		"buluh":   # the tubes slung over the shoulder, their mouths up and forward
-			var k := 0.97 + 0.03 * size
-			b.base = Transform3D(Basis.from_euler(Vector3(PI * 0.5 - 0.5, 0, 0)).scaled_local(Vector3(k, k, k)), Vector3(0, -0.06, -0.2))
+		"buluh":   # the tubes along the shoulder as a log lies there, the mouths forward and a little up, the hand on them
+			var k := 0.94 + 0.06 * size
+			b.base = Transform3D(Basis.from_euler(Vector3(PI * 0.5 - 0.1, 0, 0)).scaled_local(Vector3(k, k, k)), Vector3(0, 0.018, -0.07))
 			AnimsWater.tubes(b, 2 + mini(size, 1))
 			b.reset()
 		"kayu_split":   # a long faggot of split wood
@@ -620,13 +624,13 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 			b.cyl(0.076, 0.076, 0.006, 0, 0.166, 0, Color(0.36, 0.7, 0.86), MB.GLAZE, 9)
 			b.sph(0.02, 0.03, 0.172, 0.01, Color(0.86, 0.95, 1.0), MB.GLAZE, Vector3(1, 0.3, 1), 5, 3)
 			b.torus(0.105, 0.006, 0, 0.09, 0, CLAY.lightened(0.25), MB.COL, 10, 3)
-		"buyung":   # a household's water pot (the same empty or full: it has a narrow neck)
-			var k := 0.97 + 0.03 * s
+		"buyung":   # a household's water pot (nearly the same empty or full: it has a narrow neck)
+			var k := 0.92 + 0.07 * s
 			_at(b, o, Vector3.ZERO, Vector3.ZERO, Vector3(k, k, k))
 			AnimsWater.pot(b)
 		"buluh":   # bamboo water tubes, lying across
-			var k := 0.97 + 0.03 * s
-			_at(b, o, Vector3(-0.5 * AnimsWater.TUBE_L * k, 0.04, 0), Vector3(0, 0, -PI * 0.5), Vector3(k, k, k))
+			var k := 0.94 + 0.06 * s
+			_at(b, o, Vector3(-0.5 * AnimsWater.TUBE_L * k, 0.046, 0), Vector3(0, 0, -PI * 0.5), Vector3(k, k, k))
 			AnimsWater.tubes(b, 2 + mini(s, 1))
 		"keris":   # blades on songket
 			b.box(0.21, 0.014, 0.15, 0, 0, 0, WOOD, MB.WOOD)
