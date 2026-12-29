@@ -773,7 +773,7 @@ class Swim extends Bout:
 		n.position = Vector3(p.x, Terrain.WATER_Y + 0.012, p.y)
 		n.set_meta("big", big)
 		rings.append([n, 0.0])
-		sound("net_splash", p, 0.5 * big)
+		sound("splash_leap" if big >= 1.0 else "net_splash", p, 0.5 * big)   # a whole body, or a hand
 	func tick(dt: float) -> void:
 		_sync()
 		if pole == null:
