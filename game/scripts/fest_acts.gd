@@ -1503,12 +1503,19 @@ static func royal(f: Festival) -> Festival.Act:
 	for k in 4:
 		rows.append(r(0.55 + (k / 2) * 0.42, -0.2 if k % 2 == 0 else 0.2, "kompang_walk", "kompang", {"who": "any", "fem": 0}))
 	rows.append(r(1.65, 0.0, "stroll", "wave", {"who": "@laksamana"}))
-	rows.append(r(1.95, 0.05, "procession", "", {"who": "any", "fem": 0}))
-	rows.append(r(2.35, -0.2, "procession", "", {"who": "any", "it": {"r": "panji"}}))
-	rows.append(r(2.35, 0.2, "procession", "", {"who": "any", "it": {"r": "panji"}}))
+	# in a kampung of one's own the Sultan himself walks here with his people (Court), and room is left for them;
+	# in a Cabaran run it is the yellow parasol alone, as it always was
+	var court := f.g.court != null and f.g.court.marches()
+	var more := Court.ROOM if court else 0.0
+	if not court:
+		rows.append(r(1.95, 0.05, "procession", "", {"who": "any", "fem": 0}))
+	rows.append(r(2.35 + more, -0.2, "procession", "", {"who": "any", "it": {"r": "panji"}}))
+	rows.append(r(2.35 + more, 0.2, "procession", "", {"who": "any", "it": {"r": "panji"}}))
 	for k in 6:
-		rows.append(r(2.85 + (k / 2) * 0.4, -0.2 if k % 2 == 0 else 0.2, "stroll", ["wave", "clap", "cheer"][k % 3], {"who": "kid" if k == 2 or k == 3 else "any"}))
+		rows.append(r(2.85 + more + (k / 2) * 0.4, -0.2 if k % 2 == 0 else 0.2, "stroll", ["wave", "clap", "cheer"][k % 3], {"who": "kid" if k == 2 or k == 3 else "any"}))
 	var a := march(f, [gate(f, "istana"), _market(f), f.hall_gate()], Festival.ALL, rows, 0.32)
+	if court:
+		f.g.court.join(a)
 	a.until = 0.14
 	a.then = func() -> Festival.Act: return dance(f, f.hall(), "silat", Festival.ALL, 4, 10)
 	a.then_key = "main"

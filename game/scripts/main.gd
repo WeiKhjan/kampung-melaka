@@ -557,6 +557,12 @@ func _ready() -> void:
 			await ReviewCustoms.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "sultan":
+			await ReviewSultan.check(self)
+			get_tree().quit()
+			return
+		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture
+			ReviewSultan.stage(self, arg("sultan"))
 		if arg("stage") != "":   # review: a custom played under the camera, for a picture
 			ReviewCustoms.stage(self, arg("stage"))
 		if arg("check") == "feast":
@@ -626,6 +632,10 @@ func _ready() -> void:
 			return
 		if arg("hallstrip") != "":   # review: three moments of a hall's flag side by side (ReviewHall.strip)
 			await ReviewHall.strip(self, arg("hallstrip"))
+			get_tree().quit()
+			return
+		if arg("sultan") == "strip":   # review: the wave of bows as he walks by, nine moments in one picture
+			await ReviewSultan.strip(self, arg("shot"))
 			get_tree().quit()
 			return
 		if arg("outline") != "":

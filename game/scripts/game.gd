@@ -111,6 +111,7 @@ var walk_mul: float:          # how much faster than usual people walk (a short 
 	get: return _walk_mul if run != null else 1.0
 var _walk_mul: float = Cabaran.RULES["walk"]
 var story: Story              # the kampung's name, chronicle, book, treasures and milestones, and the year of the winds
+var court: Court              # the Sultan in the kampung on his birthday, and walking as him (never in a Cabaran run)
 var customs: Customs          # everyday manners between two people: who greets whom how (not in the save, but for what has been seen)
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
@@ -246,6 +247,9 @@ func setup(t: Terrain, s: DaySky) -> void:
 	story = Story.new(self)
 	hayat = Hayat.new(self)
 	customs = Customs.new(self)
+	court = Court.new()
+	court.setup(self)
+	add_child(court)
 	kisah = Kisah.new(self)
 	finds = Finds.new(self)
 	felling = Felling.new(self)
@@ -315,6 +319,7 @@ func new_game() -> void:
 	hayat.clear()
 	piles.clear()
 	customs.clear()
+	court.clear()
 	kisah.clear()
 	finds.clear()
 	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
@@ -2630,6 +2635,7 @@ func _process(dt: float) -> void:
 		_step(h)
 		agents.tick(h)
 		customs.tick(h)
+		court.tick(h)
 		works.tick(h)   # site
 		piles.tick(h)
 		tours.tick(h)
@@ -3001,7 +3007,7 @@ func save_text() -> String:
 			off.append([blds[k].i, blds[k].j])
 	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
-		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "customs": customs.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
+		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "customs": customs.save(), "court": court.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(), "sport": sports.save(),  # fest
 		"studies": studies, "study_now": study_now,
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
@@ -3125,6 +3131,7 @@ func _load_from(d: Dictionary) -> bool:
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
 	customs.load_from(d.get("customs"))
+	court.load_from(d.get("court"))
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
 	firsts.load_from(d.get("firsts"))
@@ -3496,7 +3503,7 @@ func _refresh_needs() -> void:
 	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
-	happy = minf(happy + orders.joy() + bonds.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
+	happy = minf(happy + orders.joy() + bonds.joy() + story.lift() + court.joy(), 100.0)   # (the durian season cheers everybody)
 	if day <= spirit_day:
 		happy = minf(happy + D.SPIRIT_HAPPY, 100.0)   # they stood by one another when it mattered
 
