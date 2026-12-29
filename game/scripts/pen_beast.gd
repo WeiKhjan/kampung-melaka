@@ -376,6 +376,8 @@ static func settle(game: Game, bld: Game.Bld) -> void:
 	k.b = bld
 	bld.node.set_meta("pen_beast", k)
 	bld.node.add_child(k)
+	if not Agents.HEADLESS and bld.mesh != null and bld.mesh.mesh != null:
+		Solid.seen(bld)   # (the yard as it is seen, for whoever the player walks into it: read when there is time)
 
 static func of(bld: Game.Bld) -> PenBeast:
 	if bld == null or bld.node == null or not bld.node.has_meta("pen_beast"):

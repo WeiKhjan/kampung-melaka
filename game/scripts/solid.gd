@@ -31,9 +31,17 @@ class Grid:
 
 static var _all := {}
 static var _busy: Array[Grid] = []
+static var _later: Array[Grid] = []   # maps nobody's work waits for (seen): read when all the others are done
 
 static func of(b: Game.Bld) -> Grid:
-	var key := "%s%d/%d" % [b.id, b.lvl, b.variant]
+	return _grid(b, "%s%d/%d" % [b.id, b.lvl, b.variant], false)
+
+## The map of a building as it is seen. The same as of(b) but for the Livestock Pen, whose workers walk the yard as it
+## was laid out before it kept one buffalo (of): whoever the player walks goes by what stands in the yard now.
+static func seen(b: Game.Bld) -> Grid:
+	return _grid(b, "%s%d/%d~" % [b.id, b.lvl, b.variant], true) if b.id == "kandang" else of(b)
+
+static func _grid(b: Game.Bld, key: String, as_seen: bool) -> Grid:
 	if _all.has(key):
 		return _all[key]
 	var g := Grid.new()
@@ -44,10 +52,12 @@ static func of(b: Game.Bld) -> Grid:
 	g.bits.resize(g.gw * g.gh)
 	g.tops.resize(g.gw * g.gh * TALL)
 	g.mesh = b.mesh.mesh as ArrayMesh
-	if b.id == "kandang":   # the pen's yard is walked as it always was (Models._kandang_ways), whatever stands in it now
+	if b.id == "kandang" and not as_seen:   # the pen's yard is walked as it always was (Models._kandang_ways), whatever stands in it now
 		g.mesh = Models.mesh("kandang_ways", b.lvl)
 	if g.mesh == null:
 		g.ready = true
+	elif as_seen:
+		_later.append(g)
 	else:
 		_busy.append(g)
 	_all[key] = g
@@ -55,20 +65,21 @@ static func of(b: Game.Bld) -> Grid:
 
 ## Goes on reading models for a few milliseconds.
 static func work(ms := 3.0) -> void:
-	if _busy.is_empty():
+	if _busy.is_empty() and _later.is_empty():
 		return
 	var t0 := Time.get_ticks_usec()
 	var until := t0 + int(ms * 1000.0)
 	var rounds := int(ms * 4.0)   # (at a check's own pace the clock stands still: about as much work, but always as much)
-	while not _busy.is_empty() and (rounds > 0 if Luck.steady > 0.0 else Time.get_ticks_usec() < until):
+	while not (_busy.is_empty() and _later.is_empty()) and (rounds > 0 if Luck.steady > 0.0 else Time.get_ticks_usec() < until):
 		rounds -= 1
-		var g := _busy[0]
+		var line := _later if _busy.is_empty() else _busy
+		var g := line[0]
 		if g.tri >= g.ix.size():
 			if g.surf >= g.mesh.get_surface_count():
 				g.ready = true
 				g.vs = PackedVector3Array()
 				g.ix = PackedInt32Array()
-				_busy.remove_at(0)
+				line.remove_at(0)
 				_ways(g)   # the slowest part, in one piece: no more than one building of it in a frame
 				return
 			var arr := g.mesh.surface_get_arrays(g.surf)

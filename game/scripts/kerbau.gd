@@ -17,7 +17,6 @@ const JOIN := Vector2(2.7, 1.1)  # where the farmer takes the handle: behind it 
 const BEHIND := 0.8              # the ploughman's place behind its shoulders
 const EVERY := 3                 # it ploughs before one planting in so many (a batch is short)
 const PULL := 0.38               # a steady pull at the plough, so that the plot is not kept from the planters for long
-const PEN: Array[Vector2] = [Vector2(1.5, 1.45), Vector2(1.6, 1.37), Vector2(1.55, 1.42)]
 const LANE_Y := 0.074
 
 var g: Game
@@ -131,7 +130,7 @@ func _ready() -> void:
 	beast = Chars.make_animal("kerbau")
 	add_child(beast)
 	far = MeshInstance3D.new()
-	far.mesh = Models.mesh("kerbau_far" if b.id == "sawah" else "kerbau_pen")
+	far.mesh = Models.mesh("kerbau_far")
 	far.visible = false
 	add_child(far)
 	if b.id == "sawah":
@@ -146,9 +145,6 @@ func _ready() -> void:
 		add_child(bird)
 		at = Vector2(_rng.randf_range(LANE.x, LANE.y), Paddy.LANE_Z)
 		face = PI * 0.5 if _rng.randf() < 0.5 else -PI * 0.5
-	else:
-		at = PEN[2]
-		face = 0.5
 	wait = _rng.randf_range(0.5, 2.0)
 	_place()
 
@@ -278,14 +274,6 @@ func _think(dt: float) -> void:
 		wait = 1.6
 		return
 	if wait > 0.0 or lie > 0.0:
-		return
-	if b.id == "kandang":
-		if night or _rng.randf() < 0.4:
-			_then_lie = true
-		path = [PEN[_rng.randi() % PEN.size()]]
-		if path[0].distance_to(at) < 0.02:
-			path = [PEN[(PEN.find(path[0]) + 1) % PEN.size()]]
-		doing = "walk"
 		return
 	var in_wallow := at.y < Paddy.LANE_Z - 0.1
 	var free := plot_free()

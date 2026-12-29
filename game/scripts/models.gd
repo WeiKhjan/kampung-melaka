@@ -3967,7 +3967,7 @@ static func _upgrade(b: MB, id: String, lvl: int, rng: RandomNumberGenerator) ->
 		"pemburu":
 			pass   # levels are built in place, see _pemburu
 		"kandang":
-			pass   # levels are built in place, see _kandang
+			pass   # levels are built in place, see ModelsPen
 		"kebun":
 			pass   # levels are built in place, see _kebun
 		"gelanggang":

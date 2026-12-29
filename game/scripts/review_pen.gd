@@ -3,20 +3,49 @@ extends RefCounted
 ## Pictures and the check of the Livestock Pen and its one buffalo (ModelsPen, PenBeast). (Command line only.)
 ##   --pen=<level>[,<what>[,low]]   every pen raised to that level, for a picture. what: eat drink graze chew wallow sleep
 ##   yoke look (the animal held at that), walk (it goes round the yard), away (it is out), pen_feed pen_pat pen_wash pen_rest pen_lead (it is free for the
-##   workers at once: with --follow=kandang --until=pen_feed the picture waits for that beat); low: in the Saver setting.
+##   workers at once: with --follow=kandang --until=pen_feed the picture waits for that beat), lend_feed lend_pat (a
+##   villager is walked as in Walk and lends a hand at the pen: the picture is taken as they do it); low: in the Saver setting.
 
 ## Holds the animal of every pen at one thing while the pictures are taken.
 class Hold extends Node:
 	var g: Game
 	var what := ""
 	var say := false
+	var m: Node
+	var _lent := false
+	## As a player would: a villager taken in hand, brought to the pen's gate, and the deed chosen there.
+	func _lend() -> void:
+		var w: Walk = m.walk
+		var pen: Game.Bld = g.find("kandang")
+		if pen == null or w.who != null and w.act != "":
+			return
+		if not Solid.of(pen).ready or not Solid.seen(pen).ready:   # (the town's maps of ways are drawn up a little every frame: for the picture, at once)
+			Solid.work(60.0)
+			return
+		if w.who == null:
+			for c in g.agents.folk:
+				if c.node.visible and w.can_walk(c) and c.age == 1 and c.work != null and c.work != pen:
+					w.open(c)
+					w.walk()
+					c.pos = g.door(pen)
+					c.lift = 0.0
+					return
+			return
+		for d: Dictionary in Deeds.of("kandang"):
+			if d["id"] == what.trim_prefix("lend_"):
+				w.do_deed(pen, d)
+				_lent = true
+				if say:
+					print("PEN lend: act %s, to %s, path %d, walking %s, at %s, stand there %.2f, why not '%s'" % [w.act, w._deed_to, w.who.path.size(), w.who.walking, w.who.pos, w.stand(g.agents._world(pen, 1.34, 1.47), 0.0), Deeds.why_not(g, pen, w.who, d)])
 	func _process(_dt: float) -> void:
+		if what.begins_with("lend_") and not _lent and Engine.get_process_frames() > 90:
+			_lend()
 		for k: PenBeast in get_tree().get_nodes_in_group("pen_beast"):
 			if say and Engine.get_process_frames() % 60 == 0:
 				print("PEN at %s face %.2f %s want %s path %s back %.2f stuck %.1f blocked %s down %.2f partner %s %s here %.2f" % [k.at, k.face, k.doing, k.want, k.path, k.backing, k._stuck, k._blocked, k.rig.down, k.partner != null, k.scene, k.here])
 			if what == "away":
 				k.set_away(true)
-			elif what.begins_with("pen_") or what == "":
+			elif what.begins_with("pen_") or what.begins_with("lend_") or what == "":
 				k.own_until = 0.0 if what != "" else k.own_until
 			elif what == "walk":   # round and round the yard, to look at its gait
 				k.own_until = 1e12
@@ -59,6 +88,7 @@ static func pose(m: Node, what: String) -> void:
 	h.g = g
 	h.what = what.get_slice(",", 1) if what.contains(",") else ""
 	h.say = m.arg("say") != ""
+	h.m = m
 	PenBeast.DBG = m.arg("say") == "2"
 	m.add_child(h)
 
@@ -472,32 +502,65 @@ static func check(m: Node) -> void:
 	await _run(m, w, 25.0)
 	if k.is_away() or not k.rig.root.visible and not k.far.visible or not PenBeast.room(k.at, PenBeast.WALK_R - 0.01):
 		_fail("back, it is not in its yard")
-	# ---- somebody lends a hand (as Walk does): it comes to them ----
+	# ---- somebody lends a hand, as in Walk: a villager is taken in hand at the gate and the deed chosen; they walk into
+	# the yard as it is seen, to ground that is flat on both maps, and the animal comes to them ----
+	var walk: Walk = m.walk
 	var guest: Agents.Unit = null
 	for u: Agents.Unit in g.agents.folk:
-		if u.work != pen and u.work != null and u.state == "work" and not u.walking and is_instance_valid(u.node):
+		if u.node.visible and walk.can_walk(u) and u.age == 1 and u.work != null and u.work != pen:
 			guest = u
 			break
-	if guest != null:
-		var keep := guest.pos
-		var keep_anim := guest.anim
-		guest.bt = 60.0   # (they stay as they are for the while)
-		guest.pos = g.agents._world(pen, 1.06, 1.56)
-		PenBeast.invite(pen, guest, "pen_feed")
+	if guest == null:
+		_fail("nobody to take in hand")
+	else:
+		for lvl in range(1, D.max_lvl("kandang") + 1):   # where the deeds are done: ground to stand on, at every level
+			pen.lvl = lvl
+			g._make_node(pen)
+			var old := Solid.of(pen)
+			var now := Solid.seen(pen)
+			while not old.ready or not now.ready:
+				Solid.work(1000.0)
+			for d: Dictionary in Deeds.of("kandang"):
+				if not d.has("at"):
+					continue
+				var at := Vector2(d["at"][0], d["at"][1])
+				var f_old := Solid.floor_at(old, at.x, at.y, 0.0)
+				var f_now := Solid.floor_at(now, at.x, at.y, 0.0)
+				if f_now < -0.5 or absf(f_now - ModelsPen.ground(at, lvl)) > 0.02 or absf(f_old - f_now) > 0.04 or not PenBeast.room(at, 0.1):
+					_fail("level %d: the place of the deed %s is no ground to stand on (as seen %.3f, as it was %.3f, the ground %.3f)" % [lvl, d["id"], f_now, f_old, ModelsPen.ground(at, lvl)])
+		await tree.process_frame
+		await tree.process_frame
+		k = _beast(tree, pen)
+		w = Watch.new()
+		w.k = k
+		walk.open(guest)
+		walk.walk()
+		guest.pos = g.door(pen)
+		guest.lift = 0.0
+		await Review._frame(m)
+		var deed := {}
+		for d: Dictionary in Deeds.of("kandang"):
+			if d["id"] == "feed":
+				deed = d
+		var place := g.agents._world(pen, deed["at"][0], deed["at"][1])
+		walk.do_deed(pen, deed)
 		t = 0.0
 		var came := -1.0
 		var shown := ""
-		while t < 12.0:
+		var high := 0.0
+		var near := 9.0
+		while t < 16.0 and walk.act == "deed":
 			t += await Review._frame(m)
-			guest.pos = g.agents._world(pen, 1.06, 1.56)
-			shown = PenBeast.shown(guest, pen, "pen_feed")
+			if k._local(guest.pos).y < 1.86:   # (inside the fence)
+				high = maxf(high, guest.sl)
+			near = minf(near, guest.pos.distance_to(place))
 			if came < 0.0 and k.partner == guest and k.here > 0.95:
 				came = t
-		print("PEN somebody lends a hand (it was at: %s): it came to them after %.1f s, they show %s" % [k.doing, came, shown])
-		if came < 0.0 or came > 9.0 or shown != "pen_feed":
-			_fail("it does not come to somebody who lends a hand with it")
-		guest.pos = keep
-		guest.anim = keep_anim
+				shown = guest.anim
+		print("PEN somebody walked in lends a hand (%s): they come to %.2f from the place in the yard, at most %.3f above the ground on the way; it came to them after %.1f s, they show %s" % [deed["id"], near, high, came, shown])
+		if came < 0.0 or shown != deed["anim"] or near > 0.08 or high > 0.06:
+			_fail("somebody who lends a hand does not get into the yard, or it does not come to them")
+		walk.close()
 		await _run(m, w, 2.0)
 		if k.partner == guest or k.guest != null:
 			_fail("it does not leave the one who lent a hand")
