@@ -14,7 +14,7 @@ extends RefCounted
 ##   e. a kampung saved before households used water comes back with full jars and days of grace; the jars are kept
 ##      by a save of today; on a short run nothing of it is in force;
 ##   f. in a kampung of about 25 people ONE Well keeps the homes and today's five workshops supplied for five days
-##      (the jars fill up again from half); in one of 60 it does not: homes go short, the workshops do not.
+##      (the jars hold as much after five days as before); in one of 60 it does not: homes go short, the workshops do not.
 ## --water=<days>[,<wells kept>]  review: so many days of water in every jar (for pictures).
 ## --water=<draw|wait|out|back|pour|feet>[:<vessel>[:<which Well>]]  review: that scene of a trip, set up for a picture.
 ## Ends with "WATER all well".
@@ -634,8 +634,8 @@ static func _hamlet(m: Node, people: int, home_lvl: int) -> Game.Bld:
 	m.rig._has_goal = false
 	return well
 
-## So many days in a kampung of `people` with one Well. Returns [most homes short at once, share of the jars' room
-## filled at the end, seconds workshops stood still for want of water, loads fetched a day, water the Well made a day,
+## So many days in a kampung of `people` with one Well. Returns [most homes short at once, the days of water
+## in the jars at the end (they begin with 1.5), seconds workshops stood still for want of water, loads fetched a day, water the Well made a day,
 ## home-seconds short, people, what the workshops used a day].
 static func _days(m: Node, people: int, home_lvl: int, days: int) -> Array:
 	var g: Game = m.game
@@ -644,10 +644,11 @@ static func _days(m: Node, people: int, home_lvl: int, days: int) -> Array:
 	await _run(m, 3.0)
 	_calm(g, D.WAKE_AT + 0.003)
 	for b in _homes(g):
-		b.stock["air"] = w.use(b) * 1.5   # (every jar half full: a day and a half)
+		b.stock["air"] = w.use(b) * 1.5   # (a day and a half of water in every jar)
 	well.stock["air"] = g.piles.unit(well) * 2.0
 	g.res["air"] = 100.0
 	w.grace = 0
+	w.tick(0.6)   # (the count of the homes that are short is this kampung's own, not that of the one looked at before)
 	var day0 := g.day
 	var made0 := float(g.piles.made.get("air", 0.0))
 	var got0 := w.fetched
@@ -704,24 +705,24 @@ static func _days(m: Node, people: int, home_lvl: int, days: int) -> Array:
 			w.pass_time((0.955 - g.sky.t) * DaySky.DAY_LEN)
 			g.sky.t = 0.955
 		return g.day >= day0 + days and g.sky.t >= D.WAKE_AT and g.sky.t < 0.99, 12.0)
-	var room := 0.0
+	var need := 0.0
 	var have := 0.0
 	for b in _homes(g):
-		room += w.room(b)
+		need += w.use(b)
 		have += w.jar(b)
 	print("    %d people in %d homes, one Well: %s" % [g.pop, _homes(g).size(), "; ".join(by_day)])
 	var did: Array = spent.keys().filter(func(k: String) -> bool: return spent[k] >= 3.0)
 	did.sort_custom(func(p: String, q: String) -> bool: return spent[p] > spent[q])
 	print("    the keeper's shift, seconds a day: ", ", ".join(did.map(func(k: String) -> String: return "%s %.0f" % [k, spent[k]])))
-	return [most[0], have / room, starved[0], (w.fetched - got0) / HomeWater.TRIP / days, (float(g.piles.made.get("air", 0.0)) - made0) / days, dry[0], g.pop, used[0] / days]
+	return [most[0], have / need, starved[0], (w.fetched - got0) / HomeWater.TRIP / days, (float(g.piles.made.get("air", 0.0)) - made0) / days, dry[0], g.pop, used[0] / days]
 
 static func _supply(m: Node) -> void:
 	var no := await _days(m, 60, 2, 3)   # (the larger kampung first: houses are taken down for the smaller)
 	print("    %d people use %.0f a day; the five workshops took %.0f a day; the Well made %.0f a day" % [no[6], no[6] * HomeWater.USE, no[7], no[4]])
 	var ok := await _days(m, 25, 1, 5)
 	print("    %d people use %.0f a day; the five workshops took %.0f a day; the Well made %.0f a day" % [ok[6], ok[6] * HomeWater.USE, ok[7], ok[4]])
-	_ok(ok[6] >= 24 and ok[6] <= 28 and ok[0] == 0 and ok[1] >= 0.5 and ok[2] < 30.0 and ok[7] > 50.0, "ONE Well, %d people and the workshops at full work, five days: enough (homes short at the worst %d, for %.0f home-seconds; the jars began half full and are %d %% full at the end; the workshops stood %.0f s for want of water; %.1f loads a day fetched)" % [ok[6], ok[0], ok[5], int(ok[1] * 100.0), ok[2], ok[3]])
-	_ok(no[6] == 60 and no[0] > 0 and no[2] < 30.0, "ONE Well, 60 people, three days: not enough for the homes (%d of them short at the worst, %.0f home-seconds short; jars %d %% full at the end; %.1f loads a day fetched), and the workshops did not go without (they stood %.0f s)" % [no[0], no[5], int(no[1] * 100.0), no[3], no[2]])
+	_ok(ok[6] >= 24 and ok[6] <= 28 and ok[0] == 0 and ok[1] >= 1.5 and ok[2] < 30.0 and ok[7] > 50.0, "ONE Well, %d people and the workshops at full work, five days: enough (homes short at the worst %d, for %.0f home-seconds; the jars began with 1.5 days of water and hold %.1f at the end; the workshops stood %.0f s for want of water; %.1f loads a day fetched)" % [ok[6], ok[0], ok[5], ok[1], ok[2], ok[3]])
+	_ok(no[6] == 60 and no[0] > 0 and no[2] < 30.0, "ONE Well, 60 people, three days: not enough for the homes (%d of them short at the worst, %.0f home-seconds short; %.1f days in the jars at the end; %.1f loads a day fetched), and the workshops did not go without (they stood %.0f s)" % [no[0], no[5], no[1], no[3], no[2]])
 	_staff(m.game, 99)
 
 ## Who lives at this home and what each is at; whether it wants water and where from.
