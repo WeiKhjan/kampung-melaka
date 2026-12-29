@@ -3,8 +3,10 @@ extends SceneTree
 ## water deep enough for the boat, every stop can be walked to from it, and every part of every stop can be played
 ## (those who swim have water to swim in, those who stand have ground to stand on). Every animation and item a
 ## route names exists.
-## Then a quarter of an hour of visitors at the place the game was started in: parties land, walk the route, do
-## everything the route has to do, keep to land or water as their part asks, and are gone when the weather turns.
+## Then a quarter of an hour of visitors at the place the game was started in (and on, up to an hour, until every part
+## of the route has had its turn: which stops a party sees is luck): parties land, walk the route, do
+## everything the route has to do, the parts of a stop going round evenly, keep to land or water as their part asks,
+## and are gone when the weather turns.
 ## Then the Visitors' Lodge there: where it may stand, guides and what the visitors pay, a night at the lodge;
 ## and an afternoon outing of a kampung family to the water.
 ##   XDG_DATA_HOME="$(mktemp -d)" godot --headless --path game --audio-driver Dummy --script ../tools/test_tours.gd -- --fresh --site=8   (0..10)
@@ -51,7 +53,12 @@ func _life() -> void:
 	var astray := ""
 	var most := 0
 	var extended_outfit := false
-	for k in 9000:   # a quarter of an hour, a tenth of a second at a time
+	var ticks := 0
+	# a quarter of an hour, a tenth of a second at a time; and on while something has not been done yet, an hour at most
+	# (two or three grown visitors come to a stop at a time, and by luck a stop may see only two parties in a quarter of an hour)
+	while ticks < 9000 or (ticks < 36000 and (ticks % 10 != 0 or not _missing(t).is_empty())):
+		var k := ticks
+		ticks += 1
 		t.tick(0.1)
 		most = maxi(most, t.parties.size())
 		if k % 7 == 0:
@@ -72,22 +79,52 @@ func _life() -> void:
 	_check(t.left >= 3, "and leave again when they have seen it (%d)" % t.left)
 	_check(most <= int(t.route["most"]), "never more of them than the place takes (%d)" % most)
 	_check(t.longest < 110.0, "nobody is long on the way to a stop (%.0f s at most)" % t.longest)
-	var missing: Array[String] = []
-	for s: Dictionary in t.stops:
-		for a: Dictionary in s["acts"]:
-			var nm: String = String(a.get("row", "pole_boat")) if a.has("boat") and a.has("lap") else String(a["anims"][0][0]) if a.has("anims") else String(a["anim"])
-			if a.get("kid", false):
-				continue   # (a child's part waits for a child)
-			if not t.played.has("%s/%s" % [s["id"], nm]) and not missing.has("%s/%s" % [s["id"], nm]):
-				missing.append("%s/%s" % [s["id"], nm])
-	_check(missing.is_empty(), "everything on the route was done by somebody (%d things)" % t.played.size() if missing.is_empty() else "nobody ever did %s" % ", ".join(missing))
+	var missing := _missing(t)
+	_check(missing.is_empty(), "everything on the route was done by somebody (%d things)" % t.played.size() if missing.is_empty() else "in %d minutes nobody ever did %s" % [ticks / 600, ", ".join(missing)])
+	var uneven := _uneven(t)
+	_check(uneven.is_empty(), "the parts of every stop go round" if uneven.is_empty() else "the parts do not go round: %s" % ", ".join(uneven))
 	# the weather turns
 	t.force = -1
 	for k in 2400:
 		t.tick(0.1)
 	_check(t.parties.is_empty(), "when the weather turns they all go back to their boat (%d parties left)" % t.parties.size())
-	print("%s: %d parties landed, %d left, %d things done" % [id, t.landed, t.left, t.played.size()])
+	print("%s: %d parties landed, %d left, %d things done in %d minutes" % [id, t.landed, t.left, t.played.size(), ticks / 600])
 	_lodge(g, t, id)
+
+## What the route has to do and nobody has done yet, each with how often the parts of its stop were given out.
+func _missing(t: Tours) -> Array[String]:
+	var missing: Array[String] = []
+	var named := {}
+	for s: Dictionary in t.stops:
+		for a: Dictionary in s["acts"]:
+			var nm: String = String(a.get("row", "pole_boat")) if a.has("boat") and a.has("lap") else String(a["anims"][0][0]) if a.has("anims") else String(a["anim"])
+			if a.get("kid", false):
+				continue   # (a child's part waits for a child)
+			var key := "%s/%s" % [s["id"], nm]
+			if not t.played.has(key) and not named.has(key):
+				named[key] = true
+				missing.append("%s (its stop's parts were given out %s times)" % [key, _given(t, s)])
+	return missing
+
+## How often each part of a stop was given out, in the order of the route.
+func _given(t: Tours, s: Dictionary) -> Array[int]:
+	var n: Array[int] = []
+	for c in (s["acts"] as Array).size():
+		n.append(int(t._done.get("%s/%d" % [s["id"], c], 0)))
+	return n
+
+## The stops where one grown visitor's part was given out twice more than another: there somebody was passed over.
+func _uneven(t: Tours) -> Array[String]:
+	var uneven: Array[String] = []
+	for s: Dictionary in t.stops:
+		var given := _given(t, s)
+		var grown: Array[int] = []
+		for c in given.size():
+			if not (s["acts"][c] as Dictionary).get("kid", false):
+				grown.append(given[c])
+		if not grown.is_empty() and int(grown.max()) - int(grown.min()) > 1:
+			uneven.append("%s %s" % [s["id"], given])
+	return uneven
 
 ## The Visitors' Lodge: it may stand near the sight of the place and nowhere else; with guides in it every party is
 ## met and led and pays; from level 2 a party stays the night (the fire, a sight by night, to bed, the sunrise, home).
