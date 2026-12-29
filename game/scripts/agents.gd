@@ -1393,12 +1393,12 @@ func _rice(dt: float) -> void:
 			_parted[b] = who
 			g.part_rice(b, who)
 
-const STEADY := ["work", "ev_at", "ill_at", "post", "chore", "chop", "yard", "sleep", "play", "tag", "school", "led", "lodge"]
+const STEADY := ["work", "ev_at", "ill_at", "post", "chore", "chop", "log", "yard", "sleep", "play", "tag", "school", "led", "lodge"]
 const GAZE_DARK := 0.3      # how dark it must be before anybody goes to look at the lights on the water (DaySky.night)
 const GAZE_ODDS := 0.3      # how often somebody with nothing to do then does
 const GAZE_FAR := 10.0      # how far they will walk for it, tiles
 const GAZE_STAY := [14.0, 26.0]   # seconds on the bank
-const HAILING := ["stroll", "to_work", "ev_walk", "ev_out", "home", "idle", "rest", "go", "to_tree"]
+const HAILING := ["stroll", "to_work", "ev_walk", "ev_out", "home", "idle", "rest", "go", "to_tree", "to_log"]
 
 ## Two people pass: they greet one another in their own way, or, with a load in the arms, just look and smile.
 func _meet(u: Unit, m: Unit) -> void:
@@ -2324,6 +2324,8 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 			if u.timer <= 0.0:
 				if _from_pile(u, b):
 					return
+				if g.run == null and _next_cut(u, b):
+					return
 				var t := g.find_tree(b)
 				var st := g.tree_stand(t, u.slot) if t.x >= 0 else Vector2i(-1, -1)
 				if st.x < 0:
@@ -2339,6 +2341,9 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				if g.is_tree(u.tree.x, u.tree.y):
 					u.state = "chop"
 					u.timer = (D.CHOP_TIME - LIFTING) / (g.work_mult() * _pace(u))
+					if g.run == null:   # one round, one tree (in the short runs a load is cut from it at a time)
+						u.timer = g.felling.round_secs(u.tree, g.work_mult() * _pace(u))
+						u.span = u.timer
 					u.beat = null
 					u.face = _trunk(u.tree) - u.pos
 				else:
@@ -2354,12 +2359,39 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				return
 			# the stance, the blows, a hand across the brow, and on the last load the call and the tree coming down (Felling)
 			u.anim = g.felling.pose(u, u.tree, u.timer)
-			if u.timer <= 0.0:
+			if u.timer <= 0.0 and g.run == null:
+				g.logs.fell(u, u.tree, u.span, g.work_mult() * _pace(u))
+				if not _next_cut(u, b):
+					u.state = "idle"
+			elif u.timer <= 0.0:
 				var r := g.out_res(b)
 				var n := g.batch(b)
 				if g.chop(u.tree):
 					g.felling.down(u.tree, u)
 				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.drop_for(u.pos, r))   # (home onto the camp's pile when the stores have plenty)
+		"to_log":
+			u.anim = "walk"
+			if step(u, dt):
+				if g.logs.lying.has(u.tree):
+					u.state = "log"
+					u.timer = g.logs.work(u.tree, b) / (g.work_mult() * _pace(u))
+					u.beat = null
+					u.face = g.logs.place(u.tree) - u.pos
+				else:
+					u.state = "idle"
+					u.timer = 0.2
+		"log":   # a load of the felled tree is cut to length, or only made ready, and shouldered
+			b.active += 1
+			b.eff += _pace(u)
+			_face(u, u.face, dt)
+			u.anim = "saw_log" if g.logs.work(u.tree, b) > LyingLogs.SAWING else "squat"
+			if u.timer <= 0.0:
+				if not g.logs.take(u.tree):
+					u.state = "idle"
+					return
+				var r := g.out_res(b)
+				var n := g.batch(b)
+				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.drop_for(u.pos, r))
 		"to_work":
 			u.anim = "walk"
 			if step(u, dt):
@@ -2380,6 +2412,25 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 		_:
 			u.state = "idle"
 			u.timer = 0.0
+
+## Off to the next tree or the logs of one that is down (LyingLogs.next); false if there is neither.
+func _next_cut(u: Unit, b: Game.Bld) -> bool:
+	var what := g.logs.next(u, b)
+	if what.is_empty():
+		return false
+	var t: Vector2i = what[1]
+	if what[0] == "log":
+		u.tree = t
+		u.state = "to_log"
+		go(u, g.logs.stand_by(t, u, b), true)
+		return true
+	var st := g.tree_stand(t, u.slot)
+	if st.x < 0:
+		return false
+	u.tree = t
+	u.state = "to_tree"
+	go(u, _stand_by(t, st, u), true)
+	return true
 
 ## The nursery's people: a basket of saplings on the back out to the nearest bare clearing, each one set in the
 ## ground and watered, and back for more; with nothing to replant, the seed beds in the yard.

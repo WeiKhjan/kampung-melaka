@@ -6983,6 +6983,8 @@ static func check_fell(m: Node) -> void:
 	var stump_hid := 0
 	var stump_out := 0
 	var fell_at := -1.0
+	var swung := -1.0
+	var lay_at := -1.0
 	var mid_save := ""
 	var late_save := ""
 	t0 = 0.0
@@ -6991,6 +6993,7 @@ static func check_fell(m: Node) -> void:
 		var pt: int = part_of.call(u)
 		if u.anim == "fell" and pt > 0 and (parts.is_empty() or parts[-1] != pt):
 			parts.append(pt)
+			swung = t0 if pt == 3 and swung < 0.0 else swung
 		if fe._notch.has(t):
 			var wd := (fe._notch[t][0] as Node3D).transform.basis.x.length()
 			if notch_first == 0.0:
@@ -7014,6 +7017,8 @@ static func check_fell(m: Node) -> void:
 				stump_out += 1
 			if on_stump != hid or tr._stump_mm.visible_instance_count != drawn:
 				bad.append("the stump is shown under the standing trunk, or not when the trunk has left it (lean %.2f, hidden %s, %d of %d stumps)" % [Felling.lean_at(f.t), hid, tr._stump_mm.visible_instance_count, drawn])
+		if f != null and f.landed and lay_at < 0.0:
+			lay_at = t0
 		if f != null and not seen_fall:
 			seen_fall = true
 			fell_at = t0
@@ -7040,8 +7045,10 @@ static func check_fell(m: Node) -> void:
 		bad.append("one round did not bring down exactly one tree and clear its tile (%d down)" % fe.done)
 	if absf(got - want) > 0.6 or seen_fall and absf(float(g.res["kayu"]) - wood - want) > 40.0:
 		bad.append("the wood of a tree felled by hand is %.1f, a woodcutter's tile gives %.1f" % [got, want])
-	if took < 8.0 or took > 20.0 or w.act != "":
-		bad.append("the round took %.1f s and ends in '%s'" % [took, w.act])
+	var big := Felling.BLOW + 0.5 if fe._tips(t) > Felling.ROUND else 0.0   # (a big tree takes a little longer)
+	print("FELL pace by hand: the first swing at %.1f s, %.1f s of chopping until it tips, %.1f s until it lies, free again after %.1f s" % [swung, fell_at - swung, lay_at - fell_at, took])
+	if took < 5.0 or took > ReviewFell.ROUND + big or fell_at - swung > ReviewFell.SWINGS + big or lay_at - fell_at > ReviewFell.DOWN + big or w.act != "":
+		bad.append("the round took %.1f s (%.1f s of chopping, %.1f s to fall) and ends in '%s'" % [took, fell_at - swung, lay_at - fell_at, w.act])
 	for need: int in [1, 2, 3, 4, 6, 7, 8, 9]:
 		if not parts.has(need):
 			bad.append("the felling leaves out part %d (%s)" % [need, str(parts)])
@@ -7156,14 +7163,16 @@ static func check_fell(m: Node) -> void:
 			bad.append("a child does not gather sticks in place of felling")
 		w.leave()
 		w.close()
-	# ---- a woodcutter of the camp: the same felling, and the game counts as it did ----
+	# ---- a woodcutter of the camp in a short run: the same felling, and the game counts as it did, load by load ----
+	g.logs.clear()
+	g.run = Cabaran.from_save({"id": "rimba", "briefed": false})   # (its clock stands still)
 	var camp := _bld(g, "balak")
 	var cutter: Agents.Unit = null
 	t0 = 0.0
 	while camp != null and cutter == null and t0 < 240.0:
 		t0 += await _frame(m)
 		for c in a.folk:
-			if c.work != null and D.B[c.work.id].get("fell", false) and c.state == "chop" and c.timer > 5.5 and tr.is_tree(c.tree.x, c.tree.y) and fe._fall_of(c.tree) == null:
+			if c.work != null and D.B[c.work.id].get("fell", false) and c.state == "chop" and c.timer > 0.9 * (D.CHOP_TIME - Agents.LIFTING) / (g.work_mult() * a._pace(c)) and tr.is_tree(c.tree.x, c.tree.y) and fe._fall_of(c.tree) == null:
 				cutter = c
 				break
 	if cutter == null:
@@ -7252,6 +7261,9 @@ static func check_fell(m: Node) -> void:
 			bad.append("a woodcutter's tree does not come down with the detail (tips first %s, felled %s, %d blows)" % [pre, real, hits])
 		if cutter.state != "haul" or cutter.cargo != "kayu" or absf(cutter.loot - load) > 0.01 or not tr.is_cleared(ct.x, ct.y):
 			bad.append("the game does not count a woodcutter's felling as it did")
+	g.run = null
+	# ---- a woodcutter of the kampung, and how long it all takes ----
+	bad.append_array(await ReviewFell.check(m))
 	# ---- wherever a tree stands and whoever fells it from wherever: never towards them, never onto a building ----
 	var tried := 0
 	var sunk := 0
