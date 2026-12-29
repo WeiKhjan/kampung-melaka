@@ -420,6 +420,11 @@ func _group_line(who: Array, was: String) -> String:
 	if doing == "":
 		doing = was
 	var lead: Agents.Unit = first.get(doing, who[0])
+	if n > 1 and DULL.has(doing):   # standing about at a place: the place and the hour say more than "looking about"
+		for d: Vector2 in AROUND:
+			var b: Game.Bld = g.occ.get(Vector2i((lead.pos + d).floor()))
+			if b != null and L.T.has("b_" + b.id) and not NOT_A_PLACE.has(b.id) and not D.is_decor(b.id):
+				return _at(b)
 	if n == 1:
 		return is_doing(a.name_of(lead), doing)
 	var said: String = (SAID[doing] as Array)[L.lang] if SAID.has(doing) else ""

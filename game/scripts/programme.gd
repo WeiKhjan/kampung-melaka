@@ -28,6 +28,7 @@ const SETTLE := 4.0          # ...for so many seconds; after that it keeps up wi
 const PUSH := 0.05           # how much nearer or further a picture grows while it is up
 const DRIFT := 0.13          # tiles a second the view from afar drifts along
 const NEARBY := 2.0          # how much more a picture counts that can be glided to
+const EDGE := 0.8            # how much of the way to the corners of a view from afar must lie within the land
 const EVENT_REST := 45.0     # seconds after an event has taken the picture in which the next one waits its turn
 
 var m: Node
@@ -332,6 +333,7 @@ func _start(s: Shots.Shot, how: String) -> void:
 		log.pop_front()
 	if s.kind == "wide":
 		eye.let_go()
+		s.at = _inside(s.at, s.zoom)
 		var right := Vector3(1, 0, -1).normalized()
 		_drift = Vector3.ZERO if Prefs.low else right * DRIFT * (1.0 if _rng.randf() < 0.5 else -1.0)
 		if how == "dip":
@@ -343,6 +345,17 @@ func _start(s: Shots.Shot, how: String) -> void:
 		ui.tour_caption(line)
 	if s.rare != "":
 		m.moments.special.emit(s.rare, line, s.at)
+
+## A view from afar keeps within the land: where its middle may lie, so that the edge of the world stays out of the picture.
+func _inside(p: Vector3, zoom: float) -> Vector3:
+	var v := rig.vp_size()
+	var size := zoom * maxf(1.0, v.y / maxf(1.0, v.x))                 # (as CamRig.refresh has it)
+	var down := size * 0.5 / CamRig.DIR.normalized().y                 # so far the ground runs to the lower edge of the picture...
+	var side := size * 0.5 * v.x / maxf(1.0, v.y)                      # ...and to its sides
+	var need := (down + side) / sqrt(2.0) * EDGE
+	if need * 2.0 >= Terrain.N:
+		return p
+	return Vector3(clampf(p.x, need, Terrain.N - need), 0, clampf(p.z, need, Terrain.N - need))
 
 # ---------- an event ----------
 

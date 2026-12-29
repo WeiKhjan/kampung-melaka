@@ -14,6 +14,9 @@ extends RefCounted
 ## mode, --every=5 how far into each picture, --frames=<folder> each frame whole as well).
 ## --sitback=bench with a window: what a frame costs while playing and while sitting back.
 
+const PHONE := 720.0      # how wide the interface measures a phone held upright (390 by 844: the project stretches from 720)
+const READABLE := 20.0    # letters of the line no smaller than this there (11 points on the glass)
+
 var m: Node
 var g: Game
 var a: Agents
@@ -131,9 +134,9 @@ func _fits(_tall: bool) -> String:
 		if w == "":
 			wrong = "no words (%s)" % s.key
 			continue
-		var px := ui.tour_fit(w, 390.0)
-		if px <= 0.0:
-			wrong = "'%s' does not fit a phone" % w
+		var px := ui.tour_fit(w, PHONE)
+		if px < READABLE:
+			wrong = "'%s' does not fit one row of a phone at a size that reads (%d)" % [w, int(px)]
 		var names := ""
 		match s.kind:
 			"person", "journey":

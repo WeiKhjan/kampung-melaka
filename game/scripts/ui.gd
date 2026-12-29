@@ -705,12 +705,13 @@ func tour_caption(text: String) -> void:
 	if tour_cap.text != text:
 		tour_cap.text = text
 		var px := tour_fit(text, _vp.x)
-		tour_cap.add_theme_font_size_override("font_size", int(px) if px > 0.0 else 13)
+		tour_cap.add_theme_font_size_override("font_size", int(px) if px > 0.0 else 16)
 
-## The size of letters at which a line takes one row of a screen so wide (0: at none that could still be read).
+## The size of letters at which a line takes one row of a screen so wide, as the interface measures it (an upright
+## phone: 720). 0: at none that could still be read.
 func tour_fit(text: String, wide: float) -> float:
 	var f := tour_cap.get_theme_font("font")
-	for px: int in range(21 if wide >= 800.0 else 18, 12, -1):   # (a little larger where the screen is a wide one, seen from further off)
+	for px: int in range(24, 15, -1):
 		if f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= wide - 28.0:
 			return px
 	return 0.0
@@ -906,7 +907,7 @@ func rebuild() -> void:
 	eye_btn = ibtn("close", _back_to_play, 1)
 	eye_btn.modulate.a = FAINT
 	watch_box.add_child(eye_btn)
-	tour_cap = lbl("", 18, CREAM)
+	tour_cap = lbl("", 24, CREAM)
 	tour_cap.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.03))
 	tour_cap.add_theme_constant_override("outline_size", 5)
 	tour_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1154,10 +1155,10 @@ func _layout() -> void:
 	_place_pop()
 	watch_box.reset_size()
 	watch_box.position = Vector2(right - watch_box.size.x, m + ins.x)
-	tour_cap.size = Vector2(s.x, 30)
-	tour_cap.position = Vector2(0, s.y - 52.0 - ins.y)
-	tour_band.position = Vector2(0, -56.0)
-	tour_band.size = Vector2(s.x, 108.0 + ins.y)
+	tour_cap.size = Vector2(s.x, 36)
+	tour_cap.position = Vector2(0, s.y - 60.0 - ins.y)
+	tour_band.position = Vector2(0, -64.0)
+	tour_band.size = Vector2(s.x, 124.0 + ins.y)
 	if title:
 		title.size = s
 		if picking and (s.x > s.y) != _pick_wide:
