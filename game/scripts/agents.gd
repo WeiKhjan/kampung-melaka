@@ -1185,7 +1185,7 @@ func _tick(dt: float) -> void:
 	clock += dt
 	if not _porters.is_empty():
 		StoreDoor.before(self, dt)   # carry
-	if not resting.is_empty():
+	if not resting.is_empty() or not Wounded._cloths.is_empty():
 		Wounded.before(self)
 	Solid.work(1.2)   # stand: the floors and posts of the houses, a little at a time
 	_survey(dt)

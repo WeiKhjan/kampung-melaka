@@ -28,17 +28,17 @@ enum { MAT, EDGE }
 const PLACES := [
 	[0.8, 1.135, 0.112, 0.0, EDGE, false, [[0.68, 2.38], [0.7, 1.38]], 0.0],   # on the edge of the guru's verandah, under the eaves
 	[2.7, 0.64, 0.036, 0.0, MAT, true, [[2.34, 2.36], [2.38, 1.2]], 0.0],      # beside the pavilion, in its shade
-	[2.2, 1.135, 0.112, 0.0, EDGE, false, [[2.34, 2.36], [2.3, 1.38]], 0.0],   # the verandah, right
-	[0.88, 2.4, 0.036, PI * 0.5, MAT, false, [], 0.0],                         # left of the gate
-	[0.31, 1.27, 0.036, 1.17, MAT, false, [[0.68, 2.38], [0.7, 1.32]], 0.0],   # by the gong
+	[2.46, 2.27, 0.036, 0.0, MAT, true, [], -PI * 0.5],                        # between the weapon rack and the drums
 	[2.12, 2.46, 0.036, PI * 0.5, MAT, false, [], 0.0],                        # right of the gate, looking out over the rail
 	[0.5, 1.86, 0.036, PI * 0.5, MAT, false, [[0.68, 2.38]], 0.0],             # between the two straw men
-	[2.46, 2.27, 0.036, 0.0, MAT, true, [], -PI * 0.5],                        # between the weapon rack and the drums
+	[0.31, 1.27, 0.036, 1.17, MAT, false, [[0.68, 2.38], [0.7, 1.32]], 0.0],   # by the gong
+	[0.88, 2.4, 0.036, PI * 0.5, MAT, false, [], 0.0],                         # left of the gate
+	[2.2, 1.135, 0.112, 0.0, EDGE, false, [[2.34, 2.36], [2.3, 1.38]], 0.0],   # the verandah, right (behind the spears)
 	[2.38, 1.66, 0.036, 0.0, MAT, true, [[2.34, 2.36]], 0.0],                  # at the ringside, before the weapon rack
 ]
 ## Level 2 has a bench for the elders left of the gate: that place is on it.
 const BENCH := [0.71, 2.725, 0.032, PI, EDGE, false, [], 0.0]   # (its left half: a lamp stands through the right one)
-const BENCH_K := 3
+const BENCH_K := 6
 const GATE := [Vector2(1.5, 3.02), Vector2(1.5, 2.62)]   # through the gateway, from outside in
 
 const RING := Vector2(1.5, 1.78)   # the fighting ring of the model (Models._gelanggang) and its outer edge
@@ -48,6 +48,7 @@ const CATCH := 0.95      # ...and back onto the real way, wounded; twice that on
 const UP := 1.9          # seconds of the stretch when the bandage comes off
 const HAIL_EVERY := 14.0
 const DRINK_EVERY := 46.0   # seconds from one drink to the next
+const FALL := 0.7           # seconds a bandage takes to the ground
 
 enum { WITH, TO_MAT, REST, RISE, BACK }
 
@@ -71,6 +72,7 @@ class Seen extends RefCounted:
 	var snap := false           # out of a save: at the place at once
 
 static var _meshes := {}
+static var _cloths: Array = []   # bandages let fall, on their way to the ground: [the cloth, when, from, to]
 
 ## The arena this one waits at (null: none, they rest where they are).
 static func arena(a: Agents, u: Agents.Unit) -> Game.Bld:
@@ -127,7 +129,7 @@ static func about(g: Game, u: Agents.Unit) -> Array:
 	if u.visit != null:
 		return ["health", L.t("wd_in_care", [L.t("b_" + u.visit.id)])]
 	var w := why(g)
-	return ["clock", L.t("wd_waits") + (L.t("wd_sep") + L.t("wd_" + w) if w != "" else "")]
+	return ["clock", L.t("wd_" + w) if w != "" else L.t("wd_soon")]   # (that they wait is said above it: Life.doing)
 
 # ---------- the save ----------
 
@@ -203,6 +205,8 @@ static func _begin(a: Agents, u: Agents.Unit) -> Seen:
 ## Before the simulation looks at anybody: the wounded stand again as they really stand; who is gone or was not looked
 ## after (held by something else) is let go.
 static func before(a: Agents) -> void:
+	if not _cloths.is_empty():
+		tidy(a)
 	for k in range(a.resting.size() - 1, -1, -1):
 		var u := a.resting[k]
 		var s: Seen = u.rest
@@ -219,6 +223,7 @@ static func before(a: Agents) -> void:
 
 ## Lets go of everything (the kampung is cleared away).
 static func clear(a: Agents) -> void:
+	tidy(a, true)
 	for u: Agents.Unit in a.resting.duplicate():
 		_end(a, u)
 	a.resting.clear()
@@ -551,7 +556,24 @@ static func _mat_mesh(key: String) -> ArrayMesh:
 	b.cyl(0.03, 0.03, 0.004, 0.225, 0.088, mid + long * 0.5 - 0.09, Color(0.5, 0.7, 0.8), MB.GLAZE, 8)
 	return b.build()
 
-## The cloth of the bandage, let fall: it drops beside them and is gone.
+## The fallen bandages drop beside whoever wore them, lie there a moment and are gone (by the kampung's own clock,
+## so that it is the same at any speed). With `all` those still lying about are taken away at once.
+static func tidy(a: Agents, all := false) -> void:
+	for k in range(_cloths.size() - 1, -1, -1):
+		var c: Array = _cloths[k]
+		var m: MeshInstance3D = c[0]
+		var t := a.clock - float(c[1])
+		if all or t > FALL + 1.1 or t < 0.0 or not is_instance_valid(m):
+			if is_instance_valid(m):
+				m.queue_free()
+			_cloths.remove_at(k)
+			continue
+		var f := clampf(t / FALL, 0.0, 1.0)
+		m.position = (c[2] as Vector3).lerp(c[3], f * f)
+		m.rotation.z = 1.3 * f
+		m.scale = Vector3.ONE * float(c[4]) * (1.0 - smoothstep(FALL + 0.6, FALL + 1.1, t))
+
+## The cloth of the bandage, let fall.
 static func _shed(a: Agents, u: Agents.Unit, sign_: int) -> void:
 	if sign_ == 0 or Agents.HEADLESS or not u.node.visible:
 		return
@@ -559,14 +581,9 @@ static func _shed(a: Agents, u: Agents.Unit, sign_: int) -> void:
 	m.mesh = Anim.item("sling" if sign_ == SLING else "head_wrap")
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	a.add_child(m)
-	var from := u.node.position + Vector3(0, 0.25 if sign_ == SLING else 0.32, 0) * u.node.scale.y
+	var from := u.node.position + Vector3(0, 0.25 if sign_ == SLING else 0.3, 0) * u.node.scale.y
+	var side := Vector3(cos(u.node.rotation.y), 0, -sin(u.node.rotation.y)) * 0.22
 	m.position = from
 	m.rotation.y = u.node.rotation.y
 	m.scale = u.node.scale
-	var side := Vector3(cos(u.node.rotation.y), 0, -sin(u.node.rotation.y)) * 0.22
-	var tw := m.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(m, "position", Vector3(from.x + side.x, u.node.position.y + 0.03, from.z + side.z), 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(m, "rotation:z", 1.3, 0.7)
-	tw.tween_property(m, "scale", Vector3(0.01, 0.01, 0.01), 0.5).set_delay(1.3)
-	tw.chain().tween_callback(m.queue_free)
+	_cloths.append([m, a.clock, from, Vector3(from.x + side.x, u.node.position.y + 0.03, from.z + side.z), u.node.scale.y])

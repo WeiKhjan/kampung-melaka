@@ -119,6 +119,12 @@ static func _stage(g: Game, lv: int, n: int) -> Game.Bld:
 	_run(g, 4.0)
 	return gel
 
+## A card slides in or out: three quarters of a second, not drawn (needs --fixed-fps: an undrawn frame is very short).
+static func _settle(m: Node) -> void:
+	RenderingServer.render_loop_enabled = false
+	Engine.time_scale = 1.0
+	await _frames(m, 45)
+
 ## The light of a time of day, and everybody behaving as at that time.
 static func _hour(m: Node, t: float) -> void:
 	var g: Game = m.game
@@ -134,7 +140,7 @@ static func _hour(m: Node, t: float) -> void:
 ##   walk   a bed comes free: the way from the mat to the Infirmary, six pictures (<file>_1..6.png)
 ##   back   up from the bed and back, the bandage off: six pictures
 ##   mend   the time is up on the mat: four pictures
-##   card   the arena's card with three waiting (--lang as usual);  who: the card of one of them
+##   cards  the arena's card with three waiting and the card of one of them, in the three languages
 static func _film(m: Node, what: String) -> void:
 	var g: Game = m.game
 	var a := g.agents
@@ -143,7 +149,7 @@ static func _film(m: Node, what: String) -> void:
 	g.sky.t = 0.3
 	m.rig.enabled = false
 	m.rig._has_goal = false
-	m.ui.visible = what in ["card", "who"]
+	m.ui.visible = what == "cards"
 	var tall: bool = m.get_viewport().get_visible_rect().size.x < m.get_viewport().get_visible_rect().size.y
 	var zoom := float(m.arg("zoom", "5.2" if tall else "2.9"))
 	var n := int(m.arg("n", "3"))
@@ -202,68 +208,90 @@ static func _film(m: Node, what: String) -> void:
 				_camera(m, Vector2(f.node.position.x, f.node.position.z) + Vector2(0.1, 0.15), zoom)
 			print("WOUNDED %d waiting at level %d, t %.2f: %s" % [Wounded.waiting(a), gel.lvl, g.sky.t, _places(a)])
 			await _shoot(m, "")
-		"card":
-			m.ui.open_info(gel)
-			Engine.time_scale = 0.02
-			RenderingServer.render_loop_enabled = true
-			for k in 16:
-				await RenderingServer.frame_post_draw
-			print("WOUNDED card: %s | %s" % [g.info_rows(gel).map(func(r: Dictionary) -> String: return r["text"]), Chain.lack(g, gel).get("say", "")])
-			await _shoot(m, "")
-		"who":
+		"cards":   # the arena's card and a waiting warrior's, in the three languages: <file>_arena_en.png, <file>_warrior_en.png ...
 			var u: Agents.Unit = a.resting[0]
-			_camera(m, Vector2(u.node.position.x, u.node.position.z) + Vector2(0.0, 0.5), zoom)
-			m.walk.open(u)
+			for o in a.resting:
+				if (o.rest as Wounded.Seen).k == int(m.arg("place", "2")):
+					u = o
 			Engine.time_scale = 0.02
-			RenderingServer.render_loop_enabled = true
-			for k in 24:
-				await RenderingServer.frame_post_draw
-			print("WOUNDED card of a warrior: %s" % [m.walk.about(u)])
-			await _shoot(m, "")
-		"walk", "back":
+			for lang in 3:
+				L.lang = lang
+				var tag: String = ["zh", "en", "ms"][lang]
+				_camera(m, mid, zoom)
+				m.ui.open_info(gel)
+				await _settle(m)
+				print("WOUNDED card: %s | %s" % [g.info_rows(gel).map(func(r: Dictionary) -> String: return r["text"]), Chain.lack(g, gel).get("say", "")])
+				await _shoot(m, "arena_" + tag)
+				m.ui.close_sheet()
+				_camera(m, Vector2(u.node.position.x, u.node.position.z) + Vector2(0.1, 0.5 if tall else 0.15), zoom * 0.7)
+				m.walk.open(u)
+				await _settle(m)
+				print("WOUNDED card of a warrior: %s" % [m.walk.about(u)])
+				await _shoot(m, "warrior_" + tag)
+				m.walk.close()
+				await _settle(m)
+			Engine.time_scale = 1.0
+		"walk", "back", "mend":
+			# the one at a place that is well seen; the camera stays on him
+			var u: Agents.Unit = a.resting[0]
+			for o in a.resting:
+				if (o.rest as Wounded.Seen).k == int(m.arg("place", "2")):
+					u = o
+			var look := func() -> void:
+				_camera(m, Vector2(u.node.position.x, u.node.position.z) + Vector2(0.1, 0.15), zoom)
+			var t := 0.0
+			var st := {"n": 0}   # (a lambda keeps its own copy of a plain number)
+			var snap := func(what_: String) -> void:
+				st["n"] += 1
+				look.call()
+				print("WOUNDED   %d: %s; state %s, sign %d, %s, the picture %.2f from the real one" % [st["n"], what_, u.state, u.hurt, u.anim, u.dv.length()])
+				await _shoot(m, str(st["n"]))
+			if what == "mend":
+				await snap.call("waiting on the mat")
+				u.timer = 0.2
+				for q: Array in [[0.55, "the days are up: the bandage falls"], [0.6, "a stretch"], [0.9, "up"], [1.2, "off to the others"], [2.0, "fit"]]:
+					_run(g, q[0])
+					t += float(q[0])
+					await snap.call(q[1])
+				return
 			var h := _infirmary(g, was)
 			g.troop_cap = maxi(g.troop_cap, g.troops)
-			var u: Agents.Unit = a.resting[0]
-			var t := 0.0
+			await snap.call("waiting on the mat; an Infirmary has been built")
 			while u.visit == null and t < 14.0:
 				a.tick(0.05)
 				t += 0.05
-			var from := Vector2(u.node.position.x, u.node.position.z)
-			var to := g.door(h)
-			print("WOUNDED a bed at %s after %.1f s; the way is %.1f tiles" % [h.id, t, from.distance_to(to)])
+			var whole := u.path.size()
 			if what == "walk":
-				var far := from.distance_to(to)
-				var wide := maxf(zoom, far * (1.5 if tall else 0.8))
-				for k in 6:
-					_camera(m, (from + to) * 0.5, wide)
-					await _shoot(m, str(k + 1))
-					var until := t + float(m.arg("every", "3.5"))
-					while t < until and not u.lying:
-						a.tick(0.05)
-						t += 0.05
-					print("WOUNDED   %.1f s: mode %s, picture %.2f from the real one, %s" % [t, (u.rest as Wounded.Seen).mode if u.rest != null else -1, u.dv.length(), u.anim])
-			else:
-				while not u.lying and t < 240.0:
+				for q: Array in [[2.0, "a bed is free: up"], [4.0, "out by the gate"], [8.0, "on the way, on the staff"]]:
+					_run(g, q[0])
+					t += float(q[0])
+					await snap.call(q[1])
+				while u.pi < whole - 6 and not u.lying and t < 300.0:
 					a.tick(0.05)
 					t += 0.05
-				_run(g, 2.0)
-				_camera(m, to + Vector2(0, 0.4), zoom)
-				await _shoot(m, "1")
-				u.timer = 0.3
-				for k in 5:
-					_run(g, [0.7, 0.7, 0.9, 1.5, 2.5][k])
-					var p := Vector2(u.node.position.x, u.node.position.z)
-					_camera(m, p.lerp(to, 0.5) + Vector2(0, 0.3), zoom)
-					print("WOUNDED   up: state %s, sign %d, %s, picture %.2f from the real one" % [u.state, u.hurt, u.anim, u.dv.length()])
-					await _shoot(m, str(k + 2))
-		"mend":
-			var u: Agents.Unit = a.resting[0]
-			await _shoot(m, "1")
-			u.timer = 0.2
-			for k in 3:
-				_run(g, [0.75, 0.9, 2.2][k])
-				print("WOUNDED   on the mat: state %s, sign %d, %s, picture %.2f from the real one" % [u.state, u.hurt, u.anim, u.dv.length()])
-				await _shoot(m, str(k + 2))
+				await snap.call("at the Infirmary")
+				while not u.lying and t < 300.0:
+					a.tick(0.05)
+					t += 0.05
+				_run(g, 1.5)
+				await snap.call("in the bed")
+			else:
+				while not u.lying and t < 300.0:
+					a.tick(0.05)
+					t += 0.05
+				_run(g, 1.5)
+				st["n"] = 0
+				await snap.call("in the bed")
+				u.timer = 0.2
+				for q: Array in [[0.6, "the days are up: the bandage falls"], [0.9, "a stretch"], [2.5, "on the way back"], [6.0, "on the way back"]]:
+					_run(g, q[0])
+					t += float(q[0])
+					await snap.call(q[1])
+				while (u.rest != null or u.pi < u.path.size()) and t < 400.0:
+					a.tick(0.05)
+					t += 0.05
+				_run(g, 4.0)
+				await snap.call("back at the arena, fit")
 
 ## Who waits where: "k@x,z" for each.
 static func _places(a: Agents) -> String:
@@ -409,6 +437,7 @@ static func _all_well(g: Game) -> void:
 	_run(g, 0.1)
 	for u: Agents.Unit in a.resting.duplicate():
 		Wounded._end(a, u)
+	Wounded.tidy(a, true)
 
 static func check(m: Node) -> void:
 	_bad = []
@@ -550,8 +579,8 @@ static func check(m: Node) -> void:
 		var rows: Array = g.info_rows(gel).map(func(r: Dictionary) -> String: return r["text"])
 		var say: String = Chain.lack(g, gel).get("say", "")
 		var own: Array = m.walk.about(three[0])
-		said.append("[%s | %s | %s]" % [", ".join(rows), say, own[0][1] if not own.is_empty() and (own[0] as Array).size() > 1 else "-"])
-		cards_ok = cards_ok and rows.has(L.t("st_fit", [a.guards.size() - 3])) and rows.has(L.t("st_wounded", [3])) and say == L.t("wd_wait_n", [3]) + L.t("wd_sep") + L.t("wd_none") \
+		said.append("[%s | %s | %s: %s]" % [", ".join(rows), say, L.t(Life.doing(three[0])), own[0][1] if not own.is_empty() and (own[0] as Array).size() > 1 else "-"])
+		cards_ok = cards_ok and Life.doing(three[0]) == "do_hurt_wait" and rows.has(L.t("st_fit", [a.guards.size() - 3])) and rows.has(L.t("st_wounded", [3])) and say == L.t("wd_wait_n", [3]) + L.t("wd_sep") + L.t("wd_none") \
 			and not own.is_empty() and own[0][0] == "clock" and str(own[0][1]).contains(L.t("wd_none")) and say.strip_edges() != "" and not say.contains("%")
 	L.lang = lang0
 	for line in said:

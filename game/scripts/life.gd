@@ -476,6 +476,8 @@ const DOING := {
 	"lift_up": "do_carry", "set_down": "do_carry", "lamp_up": "do_lamp", "shelter": "do_shelter", "rain_walk": "do_walk", "call_in": "do_call", "shout": "do_call", "run": "do_hurry", "throw": "do_hunt",
 	"attack": "do_fight", "child_skip": "do_play", "walk": "do_walk", "stroll": "do_walk", "tipsy_walk": "do_sway", "merry": "do_merry",   # tavern
 	 "wave": "do_greet", "idle": "do_look", "build_post": "do_build",   # site
+	"hurt_sit": "do_hurt_wait", "hurt_drink": "do_hurt_wait", "hurt_hail": "do_hurt_wait", "hurt_doze": "do_hurt_wait", "hurt_lie": "do_hurt_wait",
+	"hurt_walk": "do_hurt_walk", "hurt_well": "do_stretch",   # wounded warriors (Wounded)
 }
 
 static func doing(u: Agents.Unit) -> String:

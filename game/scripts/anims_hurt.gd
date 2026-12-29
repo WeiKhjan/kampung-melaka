@@ -57,14 +57,14 @@ static func _sling() -> ArrayMesh:
 	var elbow := Vector3(0.108, 0.2, 0.035) + o
 	var wrist := Vector3(0.012, 0.212, 0.104) + o
 	# the cradle: a broad fold of cloth under the forearm, from the elbow to the knuckles
-	b.tube(PackedVector3Array([elbow + Vector3(0.012, -0.004, -0.012), elbow.lerp(wrist, 0.35) + Vector3(0, -0.008, 0.004), elbow.lerp(wrist, 0.75) + Vector3(0, -0.006, 0.004), wrist + Vector3(-0.012, 0, 0.006)]), 0.043, LINEN, MB.CLOTH, 7, 0.037)
+	b.tube(PackedVector3Array([elbow + Vector3(0.012, -0.004, -0.012), elbow.lerp(wrist, 0.35) + Vector3(0, -0.008, 0.004), elbow.lerp(wrist, 0.75) + Vector3(0, -0.006, 0.004), wrist + Vector3(-0.012, 0, 0.006)]), 0.046, LINEN, MB.COL, 7, 0.04)
 	# the two ends go up over the far shoulder and round the neck, where they are knotted
 	var neck_r := Vector3(-0.05, 0.305, 0.02) + o
 	var nape := Vector3(0.0, 0.318, -0.05) + o
 	var neck_l := Vector3(0.062, 0.305, 0.0) + o
-	b.tube(PackedVector3Array([wrist + Vector3(-0.012, 0.02, 0.004), Vector3(-0.03, 0.262, 0.085) + o, neck_r, nape]), 0.019, LINEN, MB.CLOTH, 5, 0.015)
-	b.tube(PackedVector3Array([elbow + Vector3(0.0, 0.026, -0.004), Vector3(0.092, 0.262, 0.03) + o, neck_l, nape]), 0.019, LINEN_D, MB.CLOTH, 5, 0.015)
-	b.sph(0.02, nape.x + 0.012, nape.y + 0.004, nape.z - 0.004, LINEN, MB.CLOTH, Vector3(1.2, 0.9, 0.9), 6, 4)
+	b.tube(PackedVector3Array([wrist + Vector3(-0.012, 0.02, 0.004), Vector3(-0.03, 0.262, 0.085) + o, neck_r, nape]), 0.019, LINEN, MB.COL, 5, 0.015)
+	b.tube(PackedVector3Array([elbow + Vector3(0.0, 0.026, -0.004), Vector3(0.092, 0.262, 0.03) + o, neck_l, nape]), 0.019, LINEN_D, MB.COL, 5, 0.015)
+	b.sph(0.02, nape.x + 0.012, nape.y + 0.004, nape.z - 0.004, LINEN, MB.COL, Vector3(1.2, 0.9, 0.9), 6, 4)
 	return b.build()
 
 ## The slot "head" is given to this one at the neck (see Anim._solve): linen wound aslant round the head, low over
@@ -73,14 +73,14 @@ static func _sling() -> ArrayMesh:
 static func _head_wrap() -> ArrayMesh:
 	var b := MB.new()
 	# two turns of a flat band, close to the head: where a hat is worn they run under it and show below its rim
-	for q: Array in [[0.153, 0.148, 0.052, -0.34, LINEN], [0.157, 0.156, 0.036, -0.2, LINEN_D]]:
+	for q: Array in [[0.153, 0.155, 0.046, -0.25, LINEN], [0.157, 0.16, 0.034, -0.14, LINEN_D]]:
 		var r0: float = q[0]
 		var hh: float = q[2] * 0.5
-		b.lathe(PackedVector2Array([Vector2(r0, -hh), Vector2(r0 + 0.011, -hh * 0.6), Vector2(r0 + 0.011, hh * 0.6), Vector2(r0, hh)]), 0, q[1], -0.004, q[4], MB.CLOTH, 16, Vector3(0, 0, q[3]))
-	b.sph(0.058, -0.15, 0.1, 0.004, LINEN, MB.CLOTH, Vector3(0.42, 1.0, 1.0), 7, 4)   # the pad over the right ear
-	b.sph(0.027, -0.06, 0.13, -0.15, LINEN, MB.CLOTH, Vector3.ONE, 6, 4)              # the knot behind it, and its two ends
-	b.tube(PackedVector3Array([Vector3(-0.06, 0.13, -0.15), Vector3(-0.085, 0.085, -0.165), Vector3(-0.08, 0.04, -0.165)]), 0.016, LINEN, MB.CLOTH, 4, 0.008)
-	b.tube(PackedVector3Array([Vector3(-0.06, 0.13, -0.15), Vector3(-0.045, 0.08, -0.175), Vector3(-0.03, 0.05, -0.178)]), 0.014, LINEN_D, MB.CLOTH, 4, 0.007)
+		b.lathe(PackedVector2Array([Vector2(r0, -hh), Vector2(r0 + 0.011, -hh * 0.6), Vector2(r0 + 0.011, hh * 0.6), Vector2(r0, hh)]), 0, q[1], -0.004, q[4], MB.COL, 16, Vector3(0, 0, q[3]))
+	b.sph(0.058, -0.151, 0.104, 0.004, LINEN, MB.COL, Vector3(0.42, 1.0, 1.0), 7, 4)   # the pad over the right ear
+	b.sph(0.027, -0.06, 0.13, -0.15, LINEN, MB.COL, Vector3.ONE, 6, 4)              # the knot behind it, and its two ends
+	b.tube(PackedVector3Array([Vector3(-0.06, 0.13, -0.15), Vector3(-0.085, 0.085, -0.165), Vector3(-0.08, 0.04, -0.165)]), 0.016, LINEN, MB.COL, 4, 0.008)
+	b.tube(PackedVector3Array([Vector3(-0.06, 0.13, -0.15), Vector3(-0.045, 0.08, -0.175), Vector3(-0.03, 0.05, -0.178)]), 0.014, LINEN_D, MB.COL, 4, 0.007)
 	return b.build()
 
 ## The cloth over the knees of who sits on a mat (or, `edge`, on the edge of a verandah: over the thighs and down in
@@ -95,8 +95,8 @@ static func _lap_cloth(edge: bool) -> ArrayMesh:
 		b.box(0.24, 0.022, 0.018, 0, 0.048, 0.146, pale, MB.CLOTH, Vector3(-0.1, 0, 0))
 		b.box(0.2, 0.016, 0.06, 0, 0.166, 0.02, pale, MB.CLOTH)
 	else:
-		b.sph(0.1, 0, 0.014, 0.1, blue, MB.CLOTH, Vector3(1.4, 0.66, 1.2), 9, 5)
-		b.box(0.21, 0.016, 0.05, 0, 0.07, 0.035, pale, MB.CLOTH, Vector3(0.25, 0, 0))
+		b.sph(0.1, 0, 0.008, 0.075, blue, MB.CLOTH, Vector3(1.18, 0.6, 1.0), 9, 5)   # (the feet look out in front)
+		b.box(0.2, 0.014, 0.04, 0, 0.058, 0.055, pale, MB.CLOTH, Vector3(0.2, 0, 0))
 	return b.build()
 
 ## A plain staff cut for the way to the healer: the grip at the origin, a wad of cloth bound on its top.
