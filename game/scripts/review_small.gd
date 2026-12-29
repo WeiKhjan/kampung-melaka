@@ -125,6 +125,8 @@ static func strip(m: Node, band: SmallLife.Band, file: String) -> void:
 			for c in band.all:
 				c.t = maxf(c.t, 9.0) if band.id in ["raja_udang", "pucung"] else c.t
 		for q in (45 if k > near else 600):   # on to the next thing it does
+			if k >= near and band.id in ["tekukur", "bangau", "layang", "pipit"] and band.state == "sit":
+				band.t = maxf(band.t, 99.0)   # (they have sat long enough to mind somebody)
 			life._process(DT)
 			if k == 0 and q > 30:
 				break
@@ -134,7 +136,7 @@ static func strip(m: Node, band: SmallLife.Band, file: String) -> void:
 					fresh = true
 					seen[w] = true
 			if fresh and (q > 20 or k >= near):
-				for q2 in (12 if k < near else 20):
+				for q2 in (0 if band.id == "kelip" else (6 if band.id == "ikan" else (12 if k < near else 20))):
 					life._process(DT)
 				break
 		at = middle(life, band)
@@ -343,7 +345,7 @@ static func _where(life: SmallLife, band: SmallLife.Band, town: bool) -> void:
 		var wd := Terrain.water_dist(p.x, p.y)
 		var on: Game.Bld = g.occ.get(t) if g != null else null
 		var flying := c.state in AIR or band.state == "up" or id in ["kelawar", "enggang", "pepatung", "raja_udang", "ikan", "kelip"]
-		if c.pos.y < -0.2 or p.x < 0.0 or p.y < 0.0 or p.x > Terrain.N or p.y > Terrain.N:
+		if c.pos.y < -0.2 or (not flying and (p.x < 0.0 or p.y < 0.0 or p.x > Terrain.N or p.y > Terrain.N)):   # (a bird may come in over the forest from beyond the map's edge)
 			_fail("%s is off the land at %s" % [id, c.pos])
 			continue
 		if id in ["kelawar", "enggang"] and c.pos.y < 2.2:
@@ -366,6 +368,9 @@ static func _where(life: SmallLife, band: SmallLife.Band, town: bool) -> void:
 				for e: Array in g.agents._spots(on):
 					if g.agents._world(on, float(e[0]), float(e[1])).distance_to(p) < 0.12 and band.what != "plough":
 						_fail("an egret stands in a farmer's place at %s" % p)
+				for kb: Node in life.get_tree().get_nodes_in_group("kerbau"):
+					if (kb as Kerbau).where().distance_to(p) < 0.2:
+						_fail("an egret stands in the buffalo at %s" % p)
 			continue
 		if id == "tupai":
 			var e: Array = band.spots[c.n]
@@ -385,7 +390,7 @@ static func _where(life: SmallLife, band: SmallLife.Band, town: bool) -> void:
 			_fail("%s is in the water at %s (%s)" % [id, p, c.state])
 		if on != null and on.id != "jalan":
 			_fail("%s is on the ground of %s at %s (%s)" % [id, on.id, p, c.state])
-		if g != null and wd > 0.12 and g.grid.is_point_solid(t) and life.terrain.tile(t.x, t.y) != Terrain.JUNGLE:
+		if g != null and g.grid.is_point_solid(t) and not life.terrain.tile(t.x, t.y) in [Terrain.JUNGLE, Terrain.WATER]:   # (a tile of the bank counts as water for those who walk: it is no wall)
 			_fail("%s is in a wall at %s" % [id, p])
 		if g != null and town and c.state in ["sit", "stand", "sun"]:
 			for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -560,20 +565,27 @@ static func check(m: Node) -> void:
 	var sky: DaySky = m.sky
 	var g: Game = m.game
 	var luck0 := Luck._n
+	# (--only=bangau+itik: these kinds alone, --only=places: the eleven places alone - to look into one thing; the
+	# check is passed by the whole of it only)
+	var only := PackedStringArray(m.arg("only").split("+", false))
 	# what it costs while the town goes about its day: its own time in a frame (the camera on the animals, so that
 	# none of them is let off with longer steps)
 	life.profile = true
 	life.prof.clear()
 	life.cost_us = 0
 	life.frames = 0
+	var each: Array[int] = []
 	for k in 240:
 		if k % 40 == 0 and not life.cast().is_empty():
 			var band: SmallLife.Band = life.bands[life.cast()[(k / 40) % life.cast().size()]]
 			m.rig.zoom = 6.0
 			look(m, middle(life, band))
 		await m.get_tree().process_frame
+		each.append(life.cost_last)
 	life.profile = false
-	var cost := float(life.cost_us) / maxf(life.frames, 1)
+	each.sort()
+	var cost := float(each[each.size() / 2])   # the usual frame (the middle one: a frame in which the machine went off to another program is not theirs)
+	var mean := float(life.cost_us) / maxf(life.frames, 1)
 	var parts := PackedStringArray()
 	for id: String in life.prof:
 		parts.append("%s %d" % [id, int(life.prof[id]) / maxi(life.frames, 1)])
@@ -582,9 +594,12 @@ static func check(m: Node) -> void:
 	for id: String in life.bands:
 		for mi in (life.bands[id] as SmallLife.Band).mms:
 			shown += 1 if (life.bands[id] as SmallLife.Band).out() else 0
-	print("SMALLLIFE cost %.0f us a frame over %d frames, %s out (%d swarms drawn), %d people" % [cost, life.frames, life.cast(), shown, g.agents.folk.size()])
+	print("SMALLLIFE cost %.0f us in the usual frame (mean %.0f, the nine slowest in ten under %d, worst %d) over %d frames, %s out (%d swarms drawn), %d people" % [
+		cost, mean, each[each.size() * 9 / 10], each[-1], life.frames, life.cast(), shown, g.agents.folk.size()])
 	if cost > 800.0:
-		_fail("the small animals take %.0f us of a frame" % cost)
+		_fail("the small animals take %.0f us of the usual frame" % cost)
+	if each[each.size() * 9 / 10] > 2400:
+		_fail("one frame in ten the small animals take more than %d us" % each[each.size() * 9 / 10])
 	if life.cast().size() < 4 or life.cast().size() > SmallLife.MOST:
 		_fail("%d kinds out in the town by day: %s" % [life.cast().size(), life.cast()])
 	# from here on the animals are moved by hand, the town standing still
@@ -603,7 +618,8 @@ static func check(m: Node) -> void:
 	for id: String in life.bands:
 		if (life.bands[id] as SmallLife.Band).spots.is_empty() or (SmallLife.KINDS[id].has("sites") and not Terrain.site_id in (SmallLife.KINDS[id]["sites"] as Array)):
 			continue
-		tried[id] = _try(m, life, id, true)
+		if only.is_empty() or id in only:
+			tried[id] = _try(m, life, id, true)
 	# a feast's great scene: nobody small stays in it
 	var kera: SmallLife.Band = life.bands["ibu_ayam"]
 	if not kera.spots.is_empty():
@@ -685,6 +701,8 @@ static func check(m: Node) -> void:
 	# the eleven places
 	var home := Terrain.site_id
 	for n in Terrain.SITES.size():
+		if not only.is_empty() and not "places" in only:
+			break
 		Terrain.use_site(n)
 		var name := str(Terrain.site()["id"])
 		var land := Terrain.new()
@@ -702,7 +720,7 @@ static func check(m: Node) -> void:
 		for id: String in there.bands:
 			if not (there.bands[id] as SmallLife.Band).spots.is_empty() and (not SmallLife.KINDS[id].has("sites") or n in (SmallLife.KINDS[id]["sites"] as Array)):
 				lives.append(id)
-				if not tried.has(id):
+				if not tried.has(id) and only.is_empty():
 					tried[id] = _try(m, there, id, false)
 		print("SMALLLIFE %-13s %2d kinds: %s" % [name, lives.size(), ",".join(lives)])
 		print("          day %s dusk %s night %s" % [c[1], c[2], c[3]])
@@ -715,7 +733,7 @@ static func check(m: Node) -> void:
 	Terrain.use_site(home)
 	SmallLife.live = life
 	for id: String in SmallLife.KINDS:
-		if not tried.has(id):
+		if not tried.has(id) and only.is_empty():
 			_fail("%s was never tried: it has no place in the town nor on any of the eleven places" % id)
 	sky.t = t0
 	sky.night = night0
@@ -726,7 +744,9 @@ static func check(m: Node) -> void:
 	for key: String in _said:
 		if int(_said[key]) > 2:
 			print("  (%d times: %s)" % [_said[key], key])
-	if _bad == 0:
+	if not only.is_empty():
+		print("SMALLLIFE part %s: %d things wrong" % [only, _bad])
+	elif _bad == 0:
 		print("SMALLLIFE all well")
 	else:
 		print("SMALLLIFE: %d things wrong" % _bad)

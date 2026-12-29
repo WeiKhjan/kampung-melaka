@@ -366,10 +366,11 @@ static func _ring_mesh() -> Mesh:
 		_ring.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_ring.disable_receive_shadows = true
 		var g := Gradient.new()
-		g.set_color(0, Color(1, 1, 1, 0))
-		g.add_point(0.52, Color(1, 1, 1, 0.0))
-		g.add_point(0.7, Color(1, 1, 1, 0.2))
-		g.add_point(0.86, Color(1, 1, 1, 1.0))
+		g.set_color(0, Color(1, 1, 1, 0))   # a dark line and a bright one beside it, as a ripple is: seen on bright water and on dark
+		g.add_point(0.5, Color(0.1, 0.25, 0.4, 0.0))
+		g.add_point(0.66, Color(0.1, 0.25, 0.4, 0.6))
+		g.add_point(0.76, Color(1, 1, 1, 0.35))
+		g.add_point(0.87, Color(1, 1, 1, 1.0))
 		g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
 		var tex := GradientTexture2D.new()
 		tex.gradient = g

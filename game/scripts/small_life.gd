@@ -45,7 +45,7 @@ const KINDS := {
 		"hours": [0.8, 1.0, 0.5, 0.0], "wet": 0.3, "count": 1, "poses": ["kingfisher", "kingfisher_fish", "kingfisher_fly"], "fly": [2], "shade": true, "sound": ""},
 	"kelip": {"n": ["萤火虫", "Fireflies", "Kelip-kelip"],
 		"d": ["河边的萤火虫聚在一棵树上，一齐亮、一齐暗，像一盏灯。", "Kelip-kelip: fireflies that gather in a riverside tree and flash together like one lamp.", "Kelip-kelip berkumpul di pokok tepi sungai dan berkelip serentak seperti sebuah pelita."],
-		"hours": [0.0, 0.0, 0.3, 1.0], "wet": 0.0, "count": 3, "poses": [], "fly": [], "shade": false, "sound": ""},
+		"hours": [0.0, 0.0, 0.3, 1.0], "wet": 0.0, "count": 5, "poses": [], "fly": [], "shade": false, "sound": ""},
 	"ibu_ayam": {"n": ["母鸡带小鸡", "Hen with Chicks", "Ibu Ayam dan Anak"],
 		"d": ["母鸡领着一串小鸡在院子里找食，有时排着队穿过小路。", "A hen leads her chicks about the yard, and now and then across the path in a file.", "Ibu ayam membawa anak-anaknya mencari makan di laman, kadang-kadang beratur melintas jalan."],
 		"hours": [0.9, 1.0, 0.5, 0.0], "wet": 0.0, "count": 5, "poses": ["hen", "chick"], "fly": [], "shade": true, "sound": "cluck"},
@@ -121,6 +121,7 @@ class Critter:
 	var gz := -99.0
 	var gy := 0.0
 	var gwet := false
+	var off := false       # no room for it where the others have gone: it is away until they move again
 
 class Band:
 	var id := ""
@@ -158,6 +159,7 @@ var main: Node
 var bands := {}                 # id -> Band
 var clock := 0.0
 var low := false
+var cost_last := 0              # time spent here in the last frame, in microseconds (checks)
 var cost_us := 0                # time spent here, all told, and in how many frames (checks)
 var frames := 0
 var prof := {}                  # kind -> time spent on it (checks: only while `profile` is on)
@@ -363,7 +365,8 @@ func _process(dt: float) -> void:
 			mi.visible = near
 	_run_rings(dt)
 	_run_tag(dt)
-	cost_us += Time.get_ticks_usec() - us
+	cost_last = Time.get_ticks_usec() - us
+	cost_us += cost_last
 	frames += 1
 
 const COARSE := 0.2   # seconds between two steps of a kind that nobody can see
@@ -635,7 +638,7 @@ func _run_rings(dt: float) -> void:
 			continue
 		var s := _ring_size[k] * (0.15 + 0.85 * sqrt(u))
 		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(s, 1, s)), _ring_at[k]))
-		mm.set_instance_color(k, Color(0.9, 0.96, 1.0, (1.0 - u) * 0.7 * dim))
+		mm.set_instance_color(k, Color(0.9, 0.96, 1.0, (1.0 - u * u) * 0.9 * dim))
 
 # ---------- where each kind can be ----------
 
@@ -725,7 +728,7 @@ func _survey_built() -> void:
 				continue
 			if b.id in ["rumah", "rumah_panjang", "gudang"] and roofs.size() < 14:
 				var pts := _roof(b)
-				if pts.size() >= (bands["tekukur"] as Band).all.size():
+				if pts.size() >= 3:   # (a small house has room for three on its ridge: the rest stay away)
 					roofs.append([b, pts])
 			elif b.id == "sawah" and fields.size() < 8:
 				var xf := b.node.transform
@@ -915,19 +918,22 @@ func _in_air(band: Band, dt: float, fly_pose: int, perch: Callable, speed: float
 			down = false
 			continue
 		if c.n == -1:   # just off: where to, and how long it takes
-			c.to = perch.call(c) if band.next >= 0 else _afar(c.from)
+			c.to = perch.call(c) if band.next >= 0 else Vector3.INF
+			c.off = c.to == Vector3.INF   # (nowhere to go, or no room for it there: off over the forest)
+			if c.off:
+				c.to = _afar(c.from)
 			c.n = -2
 			c.wait = maxf(1.2, c.from.distance_to(c.to) / speed + swirl * 2.0)
 		var u := c.t / c.wait
 		if u >= 1.0:
 			c.pos = c.to
-			c.state = "sit" if band.next >= 0 else "away"
+			c.state = "away" if c.off else "sit"
 			c.n = 0
 			c.t = 0.0
 			c.wait = _rng.randf_range(1.0, 5.0)
 			c.yaw = _rng.randf() * TAU
 			c.aux = Vector3(0, c.yaw, 0)
-			if band.next < 0:
+			if c.off:
 				_show(band, c, -1)
 			continue
 		down = false
@@ -973,7 +979,7 @@ func _doves(band: Band, dt: float) -> void:
 	if band.state == "up":
 		var perch := func(c: Critter) -> Vector3:
 			var pts: PackedVector3Array = band.spots[band.next][1]
-			return pts[c.k % pts.size()]
+			return pts[c.k] if c.k < pts.size() else Vector3.INF
 		if band.next >= band.spots.size():
 			band.next = -1
 		if _in_air(band, dt, 1, perch, 2.6, 1.1, 0.9):
@@ -993,6 +999,8 @@ func _doves(band: Band, dt: float) -> void:
 		return
 	band.t += dt
 	for c in band.all:
+		if c.state != "sit":
+			continue
 		c.t += dt
 		c.wait -= dt
 		if c.wait <= 0.0:   # a turn on the ridge, then a bob or a preen
@@ -1111,6 +1119,22 @@ func _egrets(band: Band, dt: float) -> void:
 				c.aux = a.lerp(e, along)
 				goal = c.aux
 			_note(band, ["stand", "peck", "step"][c.n], 0.0)
+		if plough == null:
+			for kb: Variant in _kerbau:   # the buffalo comes to stand where it is: a flap to the other end of its bund
+				if not is_instance_valid(kb) or (kb as Kerbau).where().distance_to(Vector2(c.pos.x, c.pos.z)) > 0.34:
+					continue
+				var w: Vector2 = (kb as Kerbau).where()
+				var far := a if _flat(a).distance_to(w) > _flat(e).distance_to(w) else e
+				if _flat(far).distance_to(w) > 0.45:
+					c.aux = far
+					goal = far
+					c.state = "hop"
+					c.from = c.pos
+					c.to = far
+					c.t = 0.0
+					_note(band, "hop", 2.0)
+			if c.state == "hop":
+				continue
 		var flat := Vector2(goal.x - c.pos.x, goal.z - c.pos.z)
 		if flat.length() > 0.75:
 			c.state = "hop"
@@ -1341,7 +1365,7 @@ func _kelip(band: Band, dt: float) -> void:
 			mm.instance_count = EACH / 2 if low else EACH
 			for i in mm.instance_count:
 				var a := _rng.randf() * TAU
-				var r := sqrt(_rng.randf())
+				var r := _rng.randf_range(0.8, 1.12)   # (on the outside of the crown, where they can be seen)
 				var y := _rng.randf_range(-1.0, 1.0)
 				var p := Vector3(cos(a) * r * crown.x * sqrt(1.0 - y * y * 0.6), crown.z + y * crown.y, sin(a) * r * crown.x * sqrt(1.0 - y * y * 0.6))
 				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _rng.randf_range(0.6, 1.0)), p))
@@ -1602,11 +1626,20 @@ func _hide(band: Band) -> void:
 # ---------- on the ground ----------
 
 ## A step towards a goal, at `pace` tiles a second. True when there.
-func _step(c: Critter, goal: Vector3, pace: float, dt: float, turn := 8.0) -> bool:
+func _step(c: Critter, goal: Vector3, pace: float, dt: float, turn := 8.0, round := false) -> bool:
 	var flat := Vector2(goal.x - c.pos.x, goal.z - c.pos.z)
 	var d := flat.length()
 	if d < 0.012:
 		return true
+	if round and d > 0.1:   # in a hurry: round whoever stands in its way, not through them
+		var here := Vector2(c.pos.x, c.pos.z)
+		var who := person_near(here + flat / d * 0.14, 0.2)
+		if who != null:
+			var away := here - who.pos
+			var side := (flat / d).orthogonal()
+			if side.dot(away) < 0.0:
+				side = -side
+			flat = (side + away.normalized() * 0.5).normalized() * d
 	var s := minf(d, pace * dt)
 	c.pos.x += flat.x / d * s
 	c.pos.z += flat.y / d * s
@@ -1701,7 +1734,7 @@ func _hen(band: Band, dt: float) -> void:
 					break
 		match hen.state:
 			"run":
-				if _step(hen, hen.to, 1.1, dt, 14.0):
+				if _step(hen, hen.to, 1.1, dt, 14.0, true):
 					hen.state = "sit"
 					hen.wait = 3.0
 					hen.t = 0.0
@@ -1824,6 +1857,8 @@ func _ducks(band: Band, dt: float) -> void:
 					var q := _flat(water) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.2, 0.9)
 					if calm_water(q, 0.15) and person_near(q, 1.0) == null:
 						lead.aux = Vector3(q.x, Terrain.WATER_Y, q.y)
+						if q.distance_to(_flat(lead.pos)) > 0.45:
+							_note(band, "line", 3.0)   # across the water, one behind the other
 						break
 			if not band.want:
 				band.state = "leave"
@@ -2143,7 +2178,7 @@ func _macaques(band: Band, dt: float) -> void:
 				if c.pose < 0:
 					continue
 				left += 1
-				if _step(c, c.to, 1.8, dt, 14.0):
+				if _step(c, c.to, 1.8, dt, 14.0, true):
 					_show(band, c, -1)
 					continue
 				_settle(c)
@@ -2291,7 +2326,7 @@ func _mousedeer(band: Band, dt: float) -> void:
 						c.to = _roam(c.pos, edge, 0.5)
 					_note(band, "nibble", 0.0)
 		"dart":
-			if _step(c, hide, 2.4, dt, 16.0):
+			if _step(c, hide, 2.4, dt, 16.0, true):
 				_show(band, c, -1)
 				band.state = "hide"
 				band.wait = _rng.randf_range(20.0, 45.0)
@@ -2497,7 +2532,7 @@ func _monitor(band: Band, dt: float) -> void:
 			elif _step(c, c.to, 0.13, dt, 3.0):
 				band.state = "sun"
 		"slide":
-			if _step(c, water, 0.95, dt, 9.0):
+			if _step(c, water, 0.95, dt, 9.0, true):
 				ring(water, 0.7)
 				_show(band, c, -1)
 				band.state = "under"
@@ -2564,7 +2599,7 @@ func _crabs(band: Band, dt: float) -> void:
 						_note(band, "scuttle", 0.0)
 			"scuttle", "dash":
 				var yaw := c.yaw
-				var there := _step(c, c.to if c.state == "scuttle" else c.home, 0.5 if c.state == "scuttle" else 1.6, dt, 30.0)
+				var there := _step(c, c.to if c.state == "scuttle" else c.home, 0.5 if c.state == "scuttle" else 1.6, dt, 30.0, true)
 				var d := (c.to if c.state == "scuttle" else c.home) - c.pos
 				c.yaw = lerp_angle(yaw, atan2(d.x, d.z) + PI * 0.5, minf(1.0, dt * 10.0)) if Vector2(d.x, d.z).length() > 0.02 else yaw   # sideways
 				if there:
@@ -2850,7 +2885,7 @@ func _swallows(band: Band, dt: float) -> void:
 		"up":
 			var perch := func(c: Critter) -> Vector3:
 				var pts: PackedVector3Array = band.spots[band.next][1]
-				return pts[c.k % pts.size()] + Vector3(0.07 * (c.k / pts.size()), 0, 0.03 * (c.k / pts.size()))
+				return pts[c.k] if c.k < pts.size() else Vector3.INF
 			if band.next >= band.spots.size():
 				band.next = -1
 			if _in_air(band, dt, 1, perch, 3.4, 1.5, 1.5):
@@ -2875,6 +2910,8 @@ func _swallows(band: Band, dt: float) -> void:
 			else:
 				var asleep := hour() == "night"
 				for c in band.all:
+					if c.state != "sit":
+						continue
 					c.wait -= dt
 					if c.wait <= 0.0 and not asleep:
 						c.wait = _rng.randf_range(2.0, 7.0)
