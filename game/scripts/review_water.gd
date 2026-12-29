@@ -20,6 +20,7 @@ extends RefCounted
 ## Ends with "WATER all well".
 
 static var _bad := 0
+static var _still := true   # nothing else happens in the kampung while it is looked at: no rain, raid, tiger or feast
 
 static func _ok(yes: bool, text: String) -> void:
 	print(("  ok   " if yes else "bad: ") + text)
@@ -31,6 +32,8 @@ static func _run(m: Node, secs: float, each := Callable(), pace := 6.0) -> float
 	Engine.time_scale = pace
 	while t < secs:
 		t += await Review._frame(m)
+		if _still:
+			_nothing(m.game)
 		if each.is_valid() and each.call():
 			break
 	Engine.time_scale = 1.0
@@ -78,6 +81,16 @@ static func _no_feast(g: Game) -> void:
 	f._plan.clear()
 	f.today = {}
 	f.events.now = {}
+
+## Whatever would begin by itself is put off, at every step: a new day has a feast, a wedding or a funeral of its own.
+static func _nothing(g: Game) -> void:
+	g.sky.raining = false
+	g.sky.next_rain = 99999.0
+	g.raid_cd = 99999.0
+	g.tiger_cd = -1.0
+	g._grow_t = -1e6
+	if not g.fest.today.is_empty() or not g.fest.events.now.is_empty():
+		_no_feast(g)
 
 ## A quiet day: no rain, no raid, no feast; every jar full, plenty of everything but water as it is.
 static func _calm(g: Game, t: float) -> void:
@@ -437,14 +450,12 @@ static func _festival(m: Node) -> void:
 	var act := Festival.Act.new()
 	act.key = "main"
 	act.mid = g.find("istana").center()
-	var was: Dictionary = g.fest.events.now
-	g.fest.events.now = {}
-	var feast: Dictionary = g.fest.today
-	g.fest.today = {}
+	_no_feast(g)
 	g.fest.acts.append(act)
 	await _run(m, 1.5)
 	_ok(not w.quiet() and not w.trips.is_empty(), "a wedding or an evening's show elsewhere: they go on (%d out)" % w.trips.size())
 	# ...a funeral does (as a scene of a feast day, a raid and a tiger do)
+	_still = false
 	g.fest.events.now = {"kind": "funeral", "comm": "melayu", "home": "0,0", "day": g.day}
 	await _run(m, 1.5)
 	var walking := 0
@@ -457,8 +468,8 @@ static func _festival(m: Node) -> void:
 		return false)
 	_ok(walking == 0 and during[0] == 0 and w.trips.is_empty(), "a funeral begins: within a moment nobody is out for water, and nobody sets out while it lasts (%d, %d)" % [walking, during[0]])
 	g.fest.acts.erase(act)
-	g.fest.events.now = was
-	g.fest.today = feast
+	_no_feast(g)
+	_still = true
 	g.tiger_cd = 4.0
 	var tiger := w.quiet()
 	g.tiger_cd = -1.0
@@ -613,6 +624,8 @@ static func _hamlet(m: Node, people: int, home_lvl: int) -> Game.Bld:
 		for r: String in want:
 			b.stock[r] = float(want[r])
 	HomeWater.hold = false
+	m.rig.target = Vector3(2, 0, 2)   # (the camera looks elsewhere: people far from it are not moved limb by limb, and the days go by faster)
+	m.rig._has_goal = false
 	return well
 
 ## So many days in a kampung of `people` with one Well. Returns [most homes short at once, share of the jars' room
@@ -642,14 +655,7 @@ static func _days(m: Node, people: int, home_lvl: int, days: int) -> Array:
 	var last := [g.day]
 	var makes := ["keris", "ubat", "tuak", "makanan"]
 	await _run(m, DaySky.DAY_LEN * days * 1.2, func() -> bool:
-		var dt := m.get_process_delta_time()
-		g.sky.raining = false
-		g.sky.next_rain = 99999.0
-		g.raid_cd = 99999.0
-		g.tiger_cd = -1.0
-		if not g.fest.today.is_empty() or not g.fest.events.now.is_empty():
-			_no_feast(g)   # (no feast in these days: a feast's scenes keep everybody from the Well for some hours)
-		g._grow_t = -1e6    # (and nobody new moves in)
+		var dt := m.get_process_delta_time()   # (no feast in these days either: its scenes keep everybody from the Well for some hours)
 		for r: String in makes:   # (the workshops never have "enough": they work, and take water, all day)
 			g.res[r] = minf(float(g.res[r]), 6.0)
 		for r: String in ["padi", "cili", "ikan", "rempah", "timah", "kayu", "daging"]:
@@ -742,8 +748,13 @@ static func stage(m: Node, what: String) -> void:
 		for h in _homes(g):
 			if g.door(h).distance_to(g.door(well)) < g.door(home).distance_to(g.door(well)):
 				home = h
-	if m.arg("home") != "":   # --home=<n>: at the n-th home instead
+	if m.arg("home").is_valid_int():   # --home=<n>: at the n-th home instead
 		home = _homes(g)[int(m.arg("home")) % _homes(g).size()]
+	elif m.arg("home") != "":   # --home=rumah_panjang, --home=rumah@2: at the first of that kind, at that level
+		var kindred := _homes(g).filter(func(h: Game.Bld) -> bool: return h.id == m.arg("home").get_slice("@", 0))
+		if not kindred.is_empty():
+			home = kindred[0]
+			_level(g, home, int(m.arg("home").get_slice("@", 1)) if m.arg("home").contains("@") else home.lvl)
 	well.stock["air"] = g.piles.unit(well) * float(m.arg("pile", "3"))
 	home.stock["air"] = w.use(home) * 0.6
 	# who: of this house first, then of any; a woman for the pot on the head, a man for the pole
