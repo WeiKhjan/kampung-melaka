@@ -433,7 +433,7 @@ func _dry_ok(p: Vector2) -> bool:
 	for o: Vector2 in [Vector2.ZERO, Vector2(0.3, 0), Vector2(-0.3, 0), Vector2(0, 0.3), Vector2(0, -0.3)]:
 		var t := Vector2i(floori(p.x + o.x), floori(p.y + o.y))
 		var b: Game.Bld = g.occ.get(t)
-		if (b != null and b.id != "jalan") or (o == Vector2.ZERO and g.grid.is_point_solid(t)):
+		if (b != null and (b.id != "jalan" or o == Vector2.ZERO)) or (o == Vector2.ZERO and g.grid.is_point_solid(t)):   # (beside a path, not on it)
 			return false
 	return g.terrain.height(p.x, p.y) < 0.2
 

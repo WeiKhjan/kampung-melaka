@@ -272,7 +272,10 @@ static func check(m: Node) -> void:
 		for k in pl.slots.size():
 			var base := w.bank(pl, w.slot_a(pl, k))
 			var dry := w.land_at(pl, w.slot_a(pl, k))
-			firm = firm and g.terrain.walkable(floori(dry.x), floori(dry.y)) and not g.occ.has(Vector2i(floori(dry.x), floori(dry.y))) and dry.distance_to(base) < 1.4 and WaterPlay._wd(WaterPlay._snap(base, -0.3)) < -0.25
+			var good := g.terrain.walkable(floori(dry.x), floori(dry.y)) and not g.occ.has(Vector2i(floori(dry.x), floori(dry.y))) and dry.distance_to(base) < 1.4 and WaterPlay._wd(WaterPlay._snap(base, -0.3)) < -0.25
+			if not good:
+				print("    place %d: bank %s (%.2f), dry %s (%.2f, walkable %s, built %s), wet %s (%.2f)" % [k, base, WaterPlay._wd(base), dry, WaterPlay._wd(dry), g.terrain.walkable(floori(dry.x), floori(dry.y)), g.occ.has(Vector2i(floori(dry.x), floori(dry.y))), WaterPlay._snap(base, -0.3), WaterPlay._wd(WaterPlay._snap(base, -0.3))])
+			firm = firm and good
 			for q in 6:
 				var p := WaterPlay._snap(base, 0.3 - 0.18 * q)
 				clear = clear and a.pier_at(p) == null and not g.terrain.ferry.has(Vector2i(floori(p.x), floori(p.y))) and not g.terrain.bridge.has(Vector2i(floori(p.x), floori(p.y)))
