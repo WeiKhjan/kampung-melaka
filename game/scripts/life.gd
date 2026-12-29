@@ -483,7 +483,7 @@ static func name_of(comm: String, fem: bool, n: int) -> String:
 const DOING := {
 	"check_padi": "do_check_padi", "check_ore": "do_check_ore", "taste": "do_taste", "show_cloth": "do_show_cloth",
 	"work": "do_hoe", "plant": "do_plant", "harvest": "do_harvest", "thresh": "do_thresh", "winnow": "do_winnow", "pound": "do_pound", "pound2": "do_pound", "sow": "do_sow",
-	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
+	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "fell": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
 	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "forge": "do_forge", "polish": "do_polish",
 	"weave": "do_weave", "batik": "do_weave", "carve": "do_carve", "pot": "do_pot", "grind": "do_grind", "pestle": "do_grind", "stir": "do_cook", "chop_food": "do_cook", "serve": "do_serve",
 	"sell": "do_sell", "haggle_sell": "do_sell", "count": "do_count", "brew": "do_brew", "sweep": "do_sweep", "wash": "do_wash", "hang": "do_hang", "draw_water": "do_water",
@@ -513,7 +513,7 @@ static func doing(u: Agents.Unit) -> String:
 	if u.led and u.seat != "" and u.anim != "eat":
 		return "do_rest"
 	match u.state:
-		"to_work", "work_walk", "to_tree", "pickup": return "do_to_work"
+		"to_work", "work_walk", "to_tree", "to_log", "pickup": return "do_to_work"
 		"home": return "do_home" if u.tipsy <= 0 else "do_sway"   # tavern
 		"hunt": return "do_hunt"
 		"gaze": return "do_gaze"
