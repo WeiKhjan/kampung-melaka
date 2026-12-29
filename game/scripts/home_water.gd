@@ -10,7 +10,9 @@ extends RefCounted
 ##   TRIP   40 in one walk, the household's vessel full: two buckets of 20 at the Well.
 ##          A house of four uses 20 a day: a trip every second day. Six: 30, three trips in four days. A full house of
 ##          nine or a longhouse goes daily or more often (a longhouse may have two people out).
-##   the jar holds three days for a full house (and never less than 60); a trip is wanted from a day and a half down.
+##   the jar holds three days for a full house (and never less than two loads, 80: in a
+##          smaller one a load would not fit until a single day was left, and a small household kept from the Well one
+##          evening went dry); a trip is wanted from a day and a half down, in every house: two evenings to go in.
 ##   ONE WELL, measured in the check (review_water.gd, _supply: one Well, the five workshops fully manned): kept all
 ##   day it makes 200 to 245 a day (382 s of work would be 458; the rest goes on the keeper's walks to the stores and
 ##   on the moments a household is at the rim). The workshops take about 60 a day as they really work (133 if none
@@ -61,7 +63,7 @@ const USE := 5.0            # water for each person living in the house, each da
 const TRIP := 40.0          # one walk: the household's vessel full
 const BUCKET := 20.0        # one haul at the Well (two fill the vessel)
 const DAYS := 3.0           # the jar holds so many days for a full house ...
-const JAR_LEAST := 60.0     # ... and never less than this
+const JAR_LEAST := 80.0     # ... and never less than two loads
 const LOW_DAYS := 1.5       # a trip is wanted from here down (and once a whole load fits)
 const KEEP := 30.0          # the stores' last water is the workshops'
 const LEAVE := 24.0         # and so is one keeper's load at each Well, while the stores hold less than KEEP

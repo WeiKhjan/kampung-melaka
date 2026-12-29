@@ -260,6 +260,11 @@ static func _use(m: Node) -> void:
 			print("    a %s of %d people: the jar fell by %.2f in %.3f of a day (%.2f a day; %d people x %.0f = %.0f)" % [b.id, b.res, fell, gone, fell / gone, b.res, HomeWater.USE, b.res * HomeWater.USE])
 	_ok(worst < 0.05 and kinds.size() >= 2, "every jar goes down by the number of people in the house, %.0f a day each (worst off by %.3f; houses of %s people)" % [HomeWater.USE, worst, str(kinds.keys())])
 	var some: Game.Bld = _homes(g)[0]
+	var late: Array = []   # (a load must fit into the jar as soon as a trip is wanted, whatever the house)
+	for b in _homes(g):
+		if w.room(b) - HomeWater.TRIP < HomeWater.LOW_DAYS * g.beds(b) * HomeWater.USE - 0.01:
+			late.append("%s for %d, jar %d" % [b.id, g.beds(b), int(w.room(b))])
+	_ok(late.is_empty(), "in every house a whole load fits into the jar from a day and a half down %s" % str(late))
 	_ok(w.room(some) >= HomeWater.JAR_LEAST and is_equal_approx(w.days(some), w.jar(some) / (some.res * HomeWater.USE)), "its card: %s" % str(w.row(some).get("text", w.row(some))))
 	HomeWater.hold = false
 
@@ -624,7 +629,8 @@ static func _hamlet(m: Node, people: int, home_lvl: int) -> Game.Bld:
 		for r: String in want:
 			b.stock[r] = float(want[r])
 	HomeWater.hold = false
-	m.rig.target = Vector3(2, 0, 2)   # (the camera looks elsewhere: people far from it are not moved limb by limb, and the days go by faster)
+	if m.arg("near") == "":
+		m.rig.target = Vector3(2, 0, 2)   # (the camera looks elsewhere: people far from it are not moved limb by limb, and the days go by faster)
 	m.rig._has_goal = false
 	return well
 
@@ -654,12 +660,31 @@ static func _days(m: Node, people: int, home_lvl: int, days: int) -> Array:
 	var by_day: PackedStringArray = []
 	var last := [g.day]
 	var makes := ["keris", "ubat", "tuak", "makanan"]
+	var dries := {}
+	var tells := [0]
+	var spent := {}   # what the Well's keeper does with the shift, in seconds
 	await _run(m, DaySky.DAY_LEN * days * 1.2, func() -> bool:
 		var dt := m.get_process_delta_time()   # (no feast in these days either: its scenes keep everybody from the Well for some hours)
 		for r: String in makes:   # (the workshops never have "enough": they work, and take water, all day)
 			g.res[r] = minf(float(g.res[r]), 6.0)
 		for r: String in ["padi", "cili", "ikan", "rempah", "timah", "kayu", "daging"]:
 			g.res[r] = maxf(float(g.res[r]), 200.0)
+		if g.on_shift(well):
+			var who: Array = g.agents.folk.filter(func(u: Agents.Unit) -> bool: return u.work == well)
+			var at: String = "nobody" if who.is_empty() else "%s age %d" % [who[0].state, who[0].age]
+			if at.begins_with("work") and g.idle_reason(well) != "":
+				at += " idle " + g.idle_reason(well)
+			spent[at] = float(spent.get(at, 0.0)) + dt / days
+		for b in _homes(g):
+			if w.short(b) != dries.has(b):
+				if dries.has(b):
+					print("      a home of %d has water again after %.0f s" % [b.res, g.agents.clock - float(dries[b])])
+					dries.erase(b)
+				else:
+					dries[b] = g.agents.clock
+					if tells[0] < 6:   # (the first few: which home, when, and what keeps its people)
+						tells[0] += 1
+						print("      a home of %d is short, day %d %s" % [b.res, g.day - day0 + 1, _why_home(g, b)])
 		most[0] = maxi(most[0], w.shorts())
 		dry[0] += w.shorts() * dt
 		for b: Game.Bld in g.blds:
@@ -685,6 +710,9 @@ static func _days(m: Node, people: int, home_lvl: int, days: int) -> Array:
 		room += w.room(b)
 		have += w.jar(b)
 	print("    %d people in %d homes, one Well: %s" % [g.pop, _homes(g).size(), "; ".join(by_day)])
+	var did: Array = spent.keys().filter(func(k: String) -> bool: return spent[k] >= 3.0)
+	did.sort_custom(func(p: String, q: String) -> bool: return spent[p] > spent[q])
+	print("    the keeper's shift, seconds a day: ", ", ".join(did.map(func(k: String) -> String: return "%s %.0f" % [k, spent[k]])))
 	return [most[0], have / room, starved[0], (w.fetched - got0) / HomeWater.TRIP / days, (float(g.piles.made.get("air", 0.0)) - made0) / days, dry[0], g.pop, used[0] / days]
 
 static func _supply(m: Node) -> void:
@@ -692,7 +720,7 @@ static func _supply(m: Node) -> void:
 	print("    %d people use %.0f a day; the five workshops took %.0f a day; the Well made %.0f a day" % [no[6], no[6] * HomeWater.USE, no[7], no[4]])
 	var ok := await _days(m, 25, 1, 5)
 	print("    %d people use %.0f a day; the five workshops took %.0f a day; the Well made %.0f a day" % [ok[6], ok[6] * HomeWater.USE, ok[7], ok[4]])
-	_ok(ok[6] >= 24 and ok[6] <= 28 and ok[0] == 0 and ok[1] >= 0.5 and ok[2] < 30.0 and ok[7] > 50.0, "ONE Well, %d people and the workshops at full work, five days: no home was ever short, the jars began half full and are %d %% full at the end, the workshops stood %.0f s for want of water (%.1f loads a day fetched)" % [ok[6], int(ok[1] * 100.0), ok[2], ok[3]])
+	_ok(ok[6] >= 24 and ok[6] <= 28 and ok[0] == 0 and ok[1] >= 0.5 and ok[2] < 30.0 and ok[7] > 50.0, "ONE Well, %d people and the workshops at full work, five days: enough (homes short at the worst %d, for %.0f home-seconds; the jars began half full and are %d %% full at the end; the workshops stood %.0f s for want of water; %.1f loads a day fetched)" % [ok[6], ok[0], ok[5], int(ok[1] * 100.0), ok[2], ok[3]])
 	_ok(no[6] == 60 and no[0] > 0 and no[2] < 30.0, "ONE Well, 60 people, three days: not enough for the homes (%d of them short at the worst, %.0f home-seconds short; jars %d %% full at the end; %.1f loads a day fetched), and the workshops did not go without (they stood %.0f s)" % [no[0], no[5], int(no[1] * 100.0), no[3], no[2]])
 	_staff(m.game, 99)
 
