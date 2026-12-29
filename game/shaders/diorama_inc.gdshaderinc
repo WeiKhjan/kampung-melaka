@@ -198,7 +198,8 @@ void fragment() {
 				float across = mix(f.y, f.x, over), along = mix(f.x, f.y, over);
 				float yarn = hash21(vec2(mix(cell.y, cell.x, over), over * 7.0 + 2.0));
 				float body = 1.0 - 2.4 * across * across - 1.1 * along * along;
-				d *= 1.0 + (mix(0.62, 1.15, body) - 1.0 + (yarn - 0.5) * 0.26) * ts;
+				float clean = 1.0 - 0.45 * smoothstep(0.6, 0.92, min(c.r, min(c.g, c.b)));   // white cloth stays white
+				d *= 1.0 + (mix(0.62, 1.15, body) - 1.0 + (yarn - 0.5) * 0.26) * ts * clean;
 				g -= mix(vec2(along * 0.6, across * 1.3), vec2(across * 1.3, along * 0.6), over) * ts;
 				over = mix(0.5, over, ts);
 			}
