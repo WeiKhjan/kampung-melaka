@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", "tools/test_sound.gd", "tools/test_cabaran.gd", "tools/test_saves.gd", "tools/test_font.gd", "tools/test_models.gd", "tools/test_motion.gd", "tools/test_weather.gd", "tools/stamp_build.py", "tools/windows/**", "tools/mac/**", ".github/workflows/build.yml"]
+    paths: ["game/**", "tools/test_sound.gd", "tools/test_cabaran.gd", "tools/test_saves.gd", "tools/test_font.gd", "tools/test_models.gd", "tools/test_motion.gd", "tools/test_rendering.gd", "tools/test_weather.gd", "tools/stamp_build.py", "tools/windows/**", "tools/mac/**", ".github/workflows/build.yml"]
 permissions:
   contents: write
 concurrency:
@@ -46,6 +46,12 @@ jobs:
           grep -q 'failures 0$' models.log
           grep -q 'Motion and asset checks finished with 0 failures' motion.log
           grep -q 'Weather checks finished with 0 failures' weather.log
+      - name: Plants, maps, cards and the front row of the Small Stage
+        run: |
+          set -o pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout 300 godot --headless --path game --audio-driver Dummy --script ../tools/test_rendering.gd -- --fresh --seed=835 2>&1 | tee rendering.log | tail -20
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|Parse Error' rendering.log; then exit 1; fi
+          grep -q 'Rendering checks finished with 0 failures' rendering.log
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -157,7 +163,7 @@ jobs:
           # (stock: the same steady pace, for a whole day of the big town played fast.)
           # (land: in a new kampung, not in the big town)
           # (wayang: the big town has no shadow-play stage: one is placed)
-          one() { local pace="" town="--demo=city"; { [ "$1" = fell ] || [ "$1" = carry ] || [ "$1" = stock ]; } && pace="--fixed-fps 60"; [ "$1" = land ] && town=""; [ "$1" = wayang ] && town="--demo=city --placed=wayang"; XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless $pace --path game --audio-driver Dummy -- --fresh $town --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
+          one() { local pace="" town="--demo=city"; { [ "$1" = fell ] || [ "$1" = carry ] || [ "$1" = stock ] || [ "$1" = paddy ]; } && pace="--fixed-fps 60"; [ "$1" = land ] && town=""; [ "$1" = wayang ] && town="--demo=city --placed=wayang"; XDG_DATA_HOME="$(mktemp -d)" timeout 900 godot --headless $pace --path game --audio-driver Dummy -- --fresh $town --check=$1 --shot=$1.png --wait=2 > $1.log 2>&1 || true; }
           export -f one
           echo $CHECKS | xargs -n 1 -P 4 bash -c 'one $0'
           ok=1
