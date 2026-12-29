@@ -533,6 +533,10 @@ func _ready() -> void:
 			await ReviewShops.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "talk":
+			await ReviewTalk.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "help":
 			await Review.check_help(self)
 			get_tree().quit()
@@ -592,6 +596,9 @@ func _ready() -> void:
 		if arg("check") == "sound":
 			await Review.check_sound(self)
 			get_tree().quit()
+			return
+		if arg("talk") != "":   # review: the words of the people in the picture held over their heads, in each language
+			await ReviewTalk.pose(self, arg("talk"))
 			return
 		if arg("bench") != "":
 			await Review.bench(self, float(arg("bench")))
