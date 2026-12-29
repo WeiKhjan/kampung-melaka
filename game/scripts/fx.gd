@@ -17,7 +17,7 @@ const SMOKE := {
 	"balai": [0.2, 0.6, 0.25, 0.9],
 	"tukang": [0.6, 0.6, 0.4, 0.9],
 	"lihing": [0.5, 0.5, 0.5, 0.8],
-	"ikan_bakar": [0.31, 0.38, 1.3, 0.6],
+	"ikan_bakar": [0.08, 0.5, 1.22, 0.55],   # (it goes up behind the cooks as the camera sees them, never before their faces)
 }
 const SEAWARD := ["ikan_bakar"]   # their smoke is taken out over the water by the breeze off the land, away from cook and guests
 const FLOCKS := 2
