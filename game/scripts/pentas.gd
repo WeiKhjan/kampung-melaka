@@ -16,6 +16,7 @@ var players: Array[Node3D] = []
 var elapsed := 0.0
 var in_view := VisibleOnScreenNotifier3D.new()
 var watching := false
+var _contacts: MultiMesh
 
 static func scheduled(feast: String, hour: float) -> String:
 	if hour < 0.12 or hour >= 0.62:
@@ -47,8 +48,27 @@ func setup(id: String) -> void:
 
 func advance(t: float, lod := 0) -> void:
 	elapsed = t
-	for n in players:
+	for i in players.size():
+		var n := players[i]
 		Chars.pose_lod(n, dance, t, lod)
+		if _contacts != null:
+			_ground_steps(i, n)
+
+# Follow the same ankle targets as the leg solver. The broad shade stays
+# under the dancer while the small contact at each sole lifts away.
+func _ground_steps(i: int, n: Node3D) -> void:
+	var rig: Anim.Rig = n.get_meta(&"rig")
+	var p := rig.p
+	var body := Vector3(p[Anim.J.HIPS].x, 0.004, 0)
+	_contacts.set_instance_transform(i * 3, n.transform * Transform3D(Basis.from_scale(Vector3(0.84, 1, 0.58)), body))
+	for side in 2:
+		var foot := p[Anim.J.FOOT_L + side * 2]
+		var size := 1.0 - 0.98 * smoothstep(0.0, 0.05, foot.y)
+		foot.x += Anim.P_THIGH.x if side == Anim.L else -Anim.P_THIGH.x
+		foot.y = body.y
+		foot.z += 0.012
+		var scale3 := Vector3(0.32 * size, 1, 0.48 * size)
+		_contacts.set_instance_transform(i * 3 + 1 + side, n.transform * Transform3D(Basis.from_scale(scale3), foot))
 
 func tick(dt: float, zoom: float) -> void:
 	# A close-up is on its own clock while the kampung is paused.
@@ -59,7 +79,12 @@ func tick(dt: float, zoom: float) -> void:
 		advance(elapsed, 2 if zoom > 24.0 else (1 if zoom > 13.0 else 0))
 
 func begin_closeup() -> void:
+	if watching:
+		return
 	watching = true
+	var shade := Agents.foot_shadows(3 * players.size())
+	_contacts = shade.multimesh
+	add_child(shade)
 	advance(0.0)
 	if Prefs.low:
 		return
@@ -72,6 +97,21 @@ func begin_closeup() -> void:
 	fill.light_energy = 0.72
 	fill.position = Vector3(1.0, 0.93, 2.04)
 	add_child(fill)
+	# Short-range bounce follows the paper shell or wick through the bow.
+	# Parenting it to the prop also keeps it in step on a rotated stage.
+	if programme in ["cny", "deepavali"]:
+		var paper := programme == "cny"
+		for n in players:
+			var rig: Anim.Rig = n.get_meta(&"rig")
+			var glow := OmniLight3D.new()
+			glow.shadow_enabled = false
+			glow.light_color = Color(1.0, 0.35, 0.13) if paper else Color(1.0, 0.62, 0.23)
+			glow.omni_range = 0.39 if paper else 0.31
+			glow.omni_attenuation = 1.25
+			glow.light_specular = 0.1
+			glow.light_energy = 0.28 if paper else 0.17
+			glow.position = AnimsPentas.PAPER_CENTER if paper else AnimsPentas.WICK_BASE + Vector3.UP * 0.024
+			rig.nodes[7].add_child(glow)
 
 # Keep both faces in the frame on wide and upright phones. An orthographic
 # near plane just in front of the steps keeps neighbouring roofs out.

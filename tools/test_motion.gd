@@ -21,6 +21,7 @@ func _initialize() -> void:
 			_check(absf(angle_difference(angle, reference)) < 0.001, "%s stride depends on refresh rate at %d Hz" % [kind, hz])
 	_props()
 	_outfits()
+	_blinks()
 	_porters()
 	_duets()
 	print("Motion and asset checks finished with %d failures" % failures)
@@ -152,6 +153,27 @@ func _outfits() -> void:
 	people.free()
 	thumbs.free()
 
+func _blinks() -> void:
+	for age in 3:
+		var n := Chars.make("cina_f", 0, age)
+		var rig: Anim.Rig = n.get_meta(&"rig")
+		var sk := rig.skel
+		_check(sk.get_bone_count() == Anim.B.COUNT, "Shared skeleton is missing a facial joint")
+		# A small step across contact must swap the two strokes even when
+		# it is smaller than the tolerance for updating a bone.
+		for closed: float in [0.0, 0.5, 0.835, 0.845, 1.0, 0.845, 0.835, 0.0]:
+			rig.p[Anim.J.FACE].x = closed
+			Anim._face(rig, rig.p, 0.0, false)
+			var eye := sk.get_bone_pose_scale(Anim.B.EYES)
+			var lash := sk.get_bone_pose_scale(Anim.B.LID)
+			_check((eye.z > 0.9) != (lash.z > 0.9), "Blink drew two sets of lashes or neither")
+			_check((lash.z > 0.9) == (closed >= 0.84), "Blink stuck across contact")
+			if closed == 0.0:
+				_check(eye.is_equal_approx(Vector3.ONE), "Blink did not reopen")
+			if closed == 0.5:
+				_check(eye.y > 0.25 and eye.y < 0.75, "Blink skipped the half-open pose")
+		n.free()
+
 func _porters() -> void:
 	var people := Agents.new()
 	var old := Agents.HEADLESS
@@ -190,6 +212,11 @@ func _duets() -> void:
 	for id: String in Pentas.CAST:
 		var pair := Pentas.new()
 		pair.setup(id)
+		_check(pair._contacts == null and pair.find_children("*", "OmniLight3D", true, false).is_empty(), "Close-up effects active in the village")
+		pair.begin_closeup()
+		_check(pair._contacts.instance_count == 6, "Missing stage contact shadows")
+		var lamps := pair.find_children("*", "OmniLight3D", true, false)
+		_check(lamps.size() == (3 if id in ["cny", "deepavali"] else 1), "Wrong lights for " + id)
 		var length: float = Anim.ANIMS[pair.dance]["len"]
 		var worst := 0.0
 		var lift := 0.0
@@ -212,4 +239,18 @@ func _duets() -> void:
 					_check(rig.ids[1 - i] == "joget_silk", "Handkerchief on the wrong wrist")
 		_check(lift > 0.003, id + " has no footwork")
 		_check(worst < 0.01, "%s prop slipped out of the hands by %.3f" % [id, worst])
+		if id == "gawai":
+			var lead: Anim.Rig = pair.players[0].get_meta(&"rig")
+			for takeoff: float in [1.8, 5.52]:
+				pair.advance((takeoff + 0.26) * length / 8)
+				_check(minf(lead.p[Anim.J.FOOT_L].y, lead.p[Anim.J.FOOT_R].y) > 0.05, "Ngajat spring did not leave the floor")
+				pair.advance((takeoff + 0.64) * length / 8)
+				_check(is_zero_approx(minf(lead.p[Anim.J.FOOT_L].y, lead.p[Anim.J.FOOT_R].y)) and lead.p[Anim.J.HIPS].y < -0.03, "Ngajat landing missed the downbeat")
 		pair.free()
+	Prefs.low = true
+	var saver := Pentas.new()
+	saver.setup("cny")
+	saver.begin_closeup()
+	_check(saver.find_children("*", "OmniLight3D", true, false).is_empty(), "Extra lights active in Saver")
+	saver.free()
+	Prefs.low = false

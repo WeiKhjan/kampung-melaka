@@ -9,6 +9,8 @@ const R := Anim.R
 const ROOT := Anim.ROOT
 const GOLD := Color(1.0, 0.72, 0.23)
 const RUBY := Color(0.85, 0.065, 0.075)
+const PAPER_CENTER := Vector3(0, -0.114, 0)
+const WICK_BASE := Vector3(0, 0.042, 0.058)
 
 static func install() -> void:
 	Anim.register_item("joget_silk", _silk, "l")
@@ -43,14 +45,19 @@ static func _silk() -> ArrayMesh:
 static func _lantern() -> ArrayMesh:
 	var b := MB.new()
 	b.tube(PackedVector3Array([Vector3(-0.024, -0.056, 0), Vector3(0, 0.012, 0), Vector3(0.024, -0.056, 0)]), 0.0038, GOLD, MB.GOLD)
-	b.sph(0.077, 0, -0.114, 0, RUBY, MB.GLOW, Vector3(1, 0.82, 1), 16, 8)
+	# Amber light through the paper, fading to lacquer red at the caps.
+	var first := b.solid.v.size()
+	b.sph(0.077, 0, PAPER_CENTER.y, 0, RUBY, MB.GLOW, Vector3(1, 0.82, 1), 16, 8)
+	for i in range(first, b.solid.v.size()):
+		var d := absf(b.solid.v[i].y - PAPER_CENTER.y)
+		b.solid.c[i] = Color("e92c12").lerp(Color("8d0714"), smoothstep(0.0, 0.062, d))
 	for i in 8:
 		var d := Vector3(cos(i * PI / 4), 0, sin(i * PI / 4))
 		var rib := PackedVector3Array()
 		for j in 9:
 			var a := (j - 4) * 0.3
-			rib.append(d * (0.077 * cos(a)) + Vector3.UP * (-0.114 + 0.063 * sin(a)))
-		b.tube(rib, 0.002, GOLD, MB.GOLD, 4)
+			rib.append(PAPER_CENTER + d * (0.077 * cos(a)) + Vector3.UP * (0.063 * sin(a)))
+		b.tube(rib, 0.0025, GOLD, MB.GOLD, 4)
 	for y: float in [-0.18, -0.061]:
 		b.cyl(0.035, 0.035, 0.013, 0, y, 0, GOLD, MB.GOLD, 12)
 	b.sph(0.011, 0, -0.186, 0, GOLD, MB.GOLD)
@@ -76,19 +83,21 @@ static func _lamp() -> ArrayMesh:
 static func _wick() -> ArrayMesh:
 	var b := MB.new()
 	b.lathe(PackedVector2Array([Vector2(0.009, 0), Vector2(0.019, 0.015), Vector2(0.013, 0.036), Vector2(0, 0.065)]), 0, 0, 0, Color(1, 0.56, 0.08), MB.FIRE, 9)
-	b.sph(0.011, 0, 0.018, 0.011, Color(1, 0.95, 0.55), MB.GLOW, Vector3(1, 1.6, 1), 7, 4)
+	b.sph(0.011, 0, 0.018, 0.011, Color(1, 0.95, 0.55), MB.FIRE, Vector3(1, 1.6, 1), 7, 4)
 	return b.build()
 
-# First a sideways glance, then a nod as the partner takes the lead.
+# The partner answers the nod, then catches the lead's eye at the handover.
 static func _greeting(p: PackedVector3Array, r: Anim.Rig, c: float) -> void:
 	var lag := r.cue.x * 0.48
 	var meet := Anim.hill(c, 0.03 + lag, 0.51 + lag, 1.45, 2.25)
-	var nod := Anim.hill(c, 0.52 + lag, 0.77 + lag, 0.82 + lag, 1.15 + lag)
-	var finish := Anim.hill(c, 6.65, 7.17, 7.32, 7.96)
+	var nod := Anim.hill(c - lag, 0.52, 0.77, 0.82, 1.15)
+	var glance := Anim.hill(c - lag * 0.55, 3.13, 3.62, 3.87, 4.39)
+	var bow := c - 0.09 * r.cue.x
+	var finish := Anim.hill(bow, 6.61, 7.13, 7.31, 7.87)
 	p[J.CHEST].x += nod * 0.07 + finish * 0.12
-	p[J.HEAD] += Vector3(nod * 0.14 + finish * 0.15, meet * 0.68, -meet * 0.08)
-	p[J.FACE].x = maxf(nod * 0.7, Anim.hill(c, 7.01, 7.13, 7.33, 7.52))
-	p[J.FACE].z += 0.35 * meet
+	p[J.HEAD] += Vector3(nod * 0.14 + finish * 0.15 - glance * 0.065, meet * 0.62 + glance * 0.36, -meet * 0.08 + glance * 0.09)
+	p[J.FACE].x = maxf(Anim.hill(c - lag, 0.67, 0.76, 0.83, 0.98), Anim.hill(bow, 7.0, 7.12, 7.31, 7.47))
+	p[J.FACE].z += 0.35 * meet + 0.42 * glance
 	p[J.EXPR].y = 1.0
 	if r.cue.x > 0.5:
 		Anim.mirror(p)
@@ -155,7 +164,7 @@ static func _diya(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> v
 		Anim.hand(p, side, tray + Vector3(0.047 if side == L else -0.047, 0, 0), ROOT, 0.32)
 	Anim.palm(p, Anim.BOTH, Vector3(-0.16, 0, 0))
 	p[J.PROP_P] = tray
-	p[J.PROP2_P] = tray + Vector3(0, 0.042, 0.058)
+	p[J.PROP2_P] = tray + WICK_BASE
 	p[J.PROP2_R].z = -arc * 0.17 + 0.09 * sin(13 * a)
 	p[J.PROP2_S].y = 1.0 + 0.13 * sin(9 * a) + 0.06 * sin(17 * a)
 	_greeting(p, r, c)
@@ -190,21 +199,24 @@ static func _ngajat(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) ->
 	var turn := c - r.cue.x * 1.56
 	var lead := Anim.hill(turn, 0.96, 1.67, 2.32, 2.99) + Anim.hill(c, 4.65, 5.26, 6.12, 6.85)
 	var x := sin(a) * Anim.hill(c, 0.6, 1.34, 6.28, 7.08)
-	var coil := Anim.hill(c, 1.25, 1.71, 1.75, 1.94) + Anim.hill(c, 4.95, 5.4, 5.46, 5.65)
-	var leap := Anim.bump(c, 1.8, 2.32) + Anim.bump(c, 5.52, 6.04)
-	if r.female:
-		coil = 0.0
-		leap = 0.0
-	_step(p, x, 0.024 if r.female else 0.046, 0.033, 0.017 + 0.028 * coil - 0.079 * leap)
+	# Both springs use the same ballistic arc. Let the knees take the
+	# landing first, then the shoulders and wrists follow through.
+	var beat := c - (1.8 if c < 4.0 else 5.52)
+	var coil := Anim.hill(beat, -0.55, -0.17, -0.14, 0.0) if not r.female else 0.0
+	var flight := clampf(beat / 0.52, 0.0, 1.0) if not r.female else 0.0
+	var leap := 4.0 * flight * (1.0 - flight)
+	var land := Anim.hill(beat, 0.52, 0.63, 0.66, 0.98) if not r.female else 0.0
+	var settle := Anim.hill(beat, 0.58, 0.74, 0.76, 1.09)
+	_step(p, x, 0.024 if r.female else 0.046, 0.033, 0.017 + 0.024 * coil - 0.079 * leap + 0.019 * land)
 	p[J.FOOT_L].y += leap * 0.094
 	p[J.FOOT_R].y += leap * 0.063
 	p[J.HIPR] = Vector3(0, 0.13 * x, 0.045 * x)
-	p[J.CHEST] = Vector3(coil * 0.22 - leap * 0.13, -0.18 * x, -0.13 * x)
-	p[J.HEAD] = Vector3(-leap * 0.09, 0.24 * lead, 0.09 * x)
+	p[J.CHEST] = Vector3(coil * 0.22 - leap * 0.13 + settle * 0.09, -0.18 * x, -0.13 * x)
+	p[J.HEAD] = Vector3(-leap * 0.09 + land * 0.07, 0.24 * lead, 0.09 * x)
 	for side in 2:
 		var s := 1.0 if side == L else -1.0
 		var roll := a - s * PI * 0.5
 		var y := 0.248 + 0.053 * lead + 0.086 * s * sin(a * 0.5) + 0.046 * leap
 		Anim.hand(p, side, Vector3(s * (0.166 + 0.063 * lead), y, 0.084 - 0.04 * lead), Anim.CHEST, 0.32)
-		Anim.palm(p, side, Vector3(0.72 * cos(roll), 0.39 * sin(roll), s * (0.45 + 0.55 * sin(roll))))
+		Anim.palm(p, side, Vector3(0.72 * cos(roll), 0.39 * sin(roll), s * (0.45 + 0.55 * sin(roll) - settle * 0.29)))
 	_greeting(p, r, c)
