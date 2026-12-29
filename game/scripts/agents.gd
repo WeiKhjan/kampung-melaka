@@ -173,6 +173,7 @@ class Unit:
 	var sip := 0.0            # seconds until the next cup is poured, or tried for
 	var cups := 0             # poured for them at this visit
 	var worn_t := 0
+	var ride: Object = null       # boats: waiting for the landing boat or in it, on the way across with their errand (BoatTrips)
 
 var g: Game
 var folk: Array[Unit] = []       # villagers (workers, hunters, idlers)
@@ -1218,6 +1219,8 @@ func _tick(dt: float) -> void:
 		if u.ill > 0.0:
 			ill += 1
 		if _held(u):
+			continue
+		if u.ride != null and g.boats.carries(u):   # boats: on the way across in the landing boat
 			continue
 		if u.ill > 0.0:
 			pass

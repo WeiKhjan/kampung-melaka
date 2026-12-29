@@ -87,6 +87,7 @@ var sky: DaySky
 var agents: Agents
 var fest: Festival   # the calendar and its stage  # fest
 var sports: Sports   # the sports places and Sports Day's book
+var boats: BoatTrips  # the boatman's boat at every landing: rounds on the water, and across to another landing
 var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
 var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
@@ -264,6 +265,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
 	water = WaterPlay.open(self)
+	boats = BoatTrips.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
 	settled = load_game()
@@ -322,6 +324,7 @@ func new_game() -> void:
 		peace = false
 	story.begin()
 	sports.load_from({})
+	boats.clear()
 	hayat.clear()
 	piles.clear()
 	homewater.clear()
@@ -3192,6 +3195,7 @@ func _load_from(d: Dictionary) -> bool:
 	day = int(d.get("day", 1))
 	fest.load_from(d.get("fest", {}))  # fest
 	sports.load_from(d.get("sport", {}) if typeof(d.get("sport")) == TYPE_DICTIONARY else {})
+	boats.clear()   # (nothing of them is saved: the boats lie at their piers, everybody is on land)
 	won = bool(d.get("won", false))
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
