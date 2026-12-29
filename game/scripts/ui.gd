@@ -3639,6 +3639,11 @@ func open_settings() -> void:
 	# sound and music: a button that switches it off and on, and a bar to drag for how loud
 	sheet_body.add_child(_vol_row("sound", L.t("sound"), true))
 	sheet_body.add_child(_vol_row("music", L.t("music"), false))
+	# the small pictures over people's heads that tell what they are doing (Doing): a line to itself, the words are long
+	sheet_body.add_child(_tile("worker", L.t("show_doing"), L.t("on") if Prefs.doing else L.t("off"), 2 if Prefs.doing else 1, func() -> void:
+		Prefs.doing = not Prefs.doing
+		Prefs.save_all()
+		open_settings()))
 	sheet_body.move_child(grid, -1)
 	grid.add_child(_tile("lang", L.t("lang"), L.NAMES[L.lang], 1, func() -> void:
 		L.lang = (L.lang + 1) % 3

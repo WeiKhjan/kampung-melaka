@@ -163,8 +163,8 @@ static func answer(g: Game, u: Agents.Unit, tone: String, liked: bool) -> String
 ## About their work: in the words written for the place, or, where nobody has written any yet, in general ones.
 static func work(u: Agents.Unit) -> String:
 	var k := "job_" + u.work.id
-	if Talk.LINES.has(k):
-		var l: Array = Talk.LINES[k]
+	if Says.has(k):
+		var l: Array = Says.lines(k)
 		return (l[randi() % l.size()] as Array)[L.lang]
 	return pick("work", [L.t("b_" + u.work.id)])
 
