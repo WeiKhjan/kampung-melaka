@@ -497,8 +497,8 @@ static func spots() -> Dictionary:
 		"eat": [Vector2(ModelsPen.RACK.x - 0.57, ModelsPen.RACK.y + 0.07), PI * 0.5],
 		"drink": [Vector2(ModelsPen.TROUGH.x - 0.03, ModelsPen.TROUGH.y + 0.57), PI],
 		"wallow": [w, 0.75],
-		"chew": [ModelsPen.BED + Vector2(0.0, 0.42), 1.8],
-		"sleep": [ModelsPen.BED + Vector2(0.0, 0.3), 1.75],
+		"chew": [ModelsPen.BED + Vector2(-0.02, 0.42), 1.3],    # (lying, its head out from under the eaves: beside the
+		"sleep": [ModelsPen.BED + Vector2(-0.04, 0.27), 1.15],  # shelter's front post, not behind it as the player looks)
 		"graze": [Vector2(0.7, 1.05), -PI * 0.5],
 		"graze2": [Vector2(1.36, 1.0), PI * 0.5],
 		"yoke": [ModelsPen.YOKE, 0.0],
