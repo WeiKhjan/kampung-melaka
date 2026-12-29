@@ -229,6 +229,7 @@ class Rig extends RefCounted:
 	var blink := 3.4       # seconds between blinks
 	var root: Node3D
 	var skel: Skeleton3D
+	var body: MeshInstance3D   # the one welded mesh of the figure (Chars.redress changes it)
 	var head_top := 0.58   # where a load on the head stands
 	var head_s := 1.0      # children have bigger heads
 	# the current animation
