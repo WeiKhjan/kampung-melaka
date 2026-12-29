@@ -132,6 +132,7 @@ static func pose(m: Node, spec: String) -> WaterPlay.Group:
 		_run(g, 0.05)
 		t += 0.05
 	_run(g, float(bits[5] if bits.size() > 5 else m.arg("wwarm", "0")))
+	print("WATER slots %d: %s" % [pl.slots.size(), ", ".join(gr.mem.map(func(q: WaterPlay.Mem) -> String: return "%s %s at %.2f" % [WaterPlay.AGE[q.u.age], q.role, q.a]))])
 	if bits.size() > 3 and bits[3] == "who":   # (wherever the first of them is)
 		_look(m, (gr.mem[0] as WaterPlay.Mem).u.pos)
 	return gr
@@ -148,6 +149,7 @@ static func strip(m: Node, spec: String, path: String) -> void:
 	for k in all.size():
 		if k > 0:
 			var seen_: Array = []
+			var pl_: WaterPlay.Place = m.game.water.places[0]
 			for gr: WaterPlay.Group in m.game.water.groups:
 				for mm: WaterPlay.Mem in gr.mem:
 					seen_.append(mm.u)
@@ -155,7 +157,6 @@ static func strip(m: Node, spec: String, path: String) -> void:
 			_run(m.game, 0.1)
 			for u: Agents.Unit in seen_:   # (out of the next picture)
 				if is_instance_valid(u.node):
-					var pl_: WaterPlay.Place = m.game.water.places[0]
 					u.pos = pl_.at - pl_.into * 5.0
 			pose(m, all[k])
 		var b := all[k].split(":")   # (a seventh field: seconds between its frames)
@@ -320,6 +321,7 @@ static func check(m: Node) -> void:
 			continue
 		var held := true
 		var pier := false
+		var full := ""   # who has something in the hand in the water
 		var most := 0
 		var t := 0.0
 		while t < 140.0 and w.groups.has(gr):
@@ -334,6 +336,10 @@ static func check(m: Node) -> void:
 					continue
 				held = held and mm.u.director == w and mm.u.state == "led"
 				pier = pier or a.pier_at(mm.u.pos) != null
+				a._dress(mm.u)   # (nobody is dressed where nothing is drawn)
+				var has: String = (mm.u.node.get_meta(&"rig") as Anim.Rig).ids[0]
+				if mm.here and WaterPlay._wd(mm.u.pos) < 0.05 and not (has in ["", "none", "bamboo_tube"]):
+					full = "%s (%s)" % [has, mm.u.anim]
 		var roles: Array = []
 		for r: String in w.seen:
 			if float(w.seen[r]) >= 2.0:
@@ -344,6 +350,7 @@ static func check(m: Node) -> void:
 		_ok("they stay ours while they play, and within what the place holds (%d of %d)" % [most, w.cap(kind)], held and most <= w.cap(kind) and most == who.size())
 		_ok("nobody is ever out of their depth (nearest %.2f tiles short of it)" % -w.deepest, w.deepest <= 0.001 and w.deepest > -8.0)
 		_ok("nobody stands on a pier or a deck", not pier)
+		_ok("nobody carries anything in the water but the bamboo tube: %s" % ("so it is" if full == "" else full), full == "")
 		_ok("at least four different things are played: %s" % ", ".join(roles), roles.size() >= 4)
 		_ok("the water answers: %d rings and splashes" % w.rings, w.rings >= 10)
 		var home := true

@@ -148,7 +148,6 @@ class Mem:
 	var trail := PackedVector2Array()   # the way they have yet to wade before anything else (round the pool from the fall, or to it)
 	var place: Place
 	var swam := false        # was, or is, where only a swimmer goes
-	var bare := false        # what they had in hand (a stick, a basket) is put by: they are in the water
 	var arc := Vector2.ZERO    # the swing: which way its middle points...
 	var arc_at := Vector2.INF  # ...from where
 
@@ -233,10 +232,9 @@ func words(u: Agents.Unit) -> Array:
 ## Whatever they carry (a stick, a basket, a hoe) is laid by while they are in the water, and taken up again on land.
 func _hands(m: Mem) -> void:
 	var bare := _wd(m.u.pos) < 0.1 and m.u.anim != "fill_tube"
-	if bare != m.bare:
-		m.bare = bare
-		Chars.set_item(m.u.node, "r", "none" if bare else "")
-		Chars.set_item(m.u.node, "l", "none" if bare else "")
+	if bare != m.u.wet:
+		m.u.wet = bare
+		m.u.worn = ""   # (Agents._dress sees to it, now and at every change of what they do)
 
 # ---------- when ----------
 
@@ -877,6 +875,14 @@ func _cast(gr: Group, parts: Array = []) -> void:
 				left.remove_at(0)
 			k += 1
 	else:
+		# the rock and the fall first: they are what a pool is for, and take up none of its bank
+		for m: Mem in left.duplicate():
+			if m.u.age == 0 and pl.rock != Vector2.INF and not _taken(gr, "jump") and rng.randf() < 0.7:
+				_solo(gr, "jump", m)
+				left.erase(m)
+			elif m.u.age == 1 and pl.under != Vector2.INF and not brim(m.u) and not _taken(gr, "fall") and rng.randf() < 0.6:
+				_solo(gr, "fall", m)
+				left.erase(m)
 		var names: Array = PAIRS.keys()
 		names.sort_custom(func(x: String, y: String) -> bool: return float(seen.get(x, 0.0)) < float(seen.get(y, 0.0)))
 		for r: String in names:
@@ -937,7 +943,11 @@ func _taken(gr: Group, r: String) -> bool:
 
 func _solo(gr: Group, r: String, m: Mem) -> void:
 	m.role = r
-	_take_slot(gr.place, m, 1)
+	if r == "jump" or r == "fall":
+		m.k = 0
+		m.a = 0.0
+	else:
+		_take_slot(gr.place, m, 1)
 
 func _pair(gr: Group, r: String, one: Mem, two: Mem) -> void:
 	one.role = r
@@ -970,14 +980,15 @@ func _run_of(pl: Place, n: int) -> int:
 	return -1
 
 func _take_slot(pl: Place, m: Mem, n: int) -> void:
-	# from the middle outwards
+	# from the middle outwards; those who only sit and watch keep to the ends, out of the way and out of the picture
+	var aside := m.role == "watch" or m.role == "sit"
 	var best := -1
 	var bd := 1e9
 	for k in pl.slots.size() - n + 1:
 		var ok := true
 		for q in n:
 			ok = ok and pl.slots[k + q] == null
-		var d := absf(slot_a(pl, k) + 0.3 * (n - 1))
+		var d := absf(slot_a(pl, k) + 0.3 * (n - 1)) * (-1.0 if aside else 1.0)
 		for q in n:
 			d += 3.0 if k + q < pl.veil.size() and pl.veil[k + q] else 0.0
 		if ok and d < bd:
@@ -1131,10 +1142,9 @@ func _drop(gr: Group, m: Mem, well: bool) -> void:
 		return
 	Chars.set_cue(u.node, Vector3.ZERO)
 	Chars.set_mood(u.node, "")
-	if m.bare:
-		m.bare = false
-		Chars.set_item(u.node, "r", "")
-		Chars.set_item(u.node, "l", "")
+	if u.wet:
+		u.wet = false
+		u.worn = ""
 	if u.director != self:
 		return
 	if _wd(u.pos) < 0.1:   # nobody is left standing in the water
@@ -1872,7 +1882,7 @@ func begin(w: Walk) -> void:
 	_me.a = along_of(pl, u.pos, 9.0)
 	_me_from = u.pos
 	_me_what = "splash"
-	if pl.kind == "pool" and pl.rock != Vector2.INF and u.pos.distance_to(pl.rock) < 1.3 and u.age < 2:
+	if pl.kind == "pool" and pl.rock != Vector2.INF and u.pos.distance_to(pl.rock) < 0.7 and u.age < 2:
 		_me_what = "jump"
 	elif pl.kind == "beach" and u.age == 0:
 		_me_what = "wave"
@@ -1907,9 +1917,9 @@ func rose(w: Walk) -> void:
 func _me_end() -> void:
 	if _me != null and is_instance_valid(_me.u.node):
 		Chars.set_cue(_me.u.node, Vector3.ZERO)
-		if _me.bare:
-			Chars.set_item(_me.u.node, "r", "")
-			Chars.set_item(_me.u.node, "l", "")
+		if _me.u.wet:
+			_me.u.wet = false
+			_me.u.worn = ""
 		_me.u.lift = 0.0
 		_me.u.sl = 0.0
 	_me = null

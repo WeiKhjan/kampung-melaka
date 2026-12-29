@@ -133,6 +133,7 @@ class Unit:
 	var seen := true         # somewhere in the picture
 	var afloat := false       # boats: in a sampan on a lane between two landings (a beast: swimming there)
 	var worn_f := false
+	var wet := false           # in the water at play: whatever they carry is laid by (WaterPlay._hands)
 	var aboard := false       # in the boat the player steers (Boating): they stand at deck_y, whatever is below
 	var deck_y := 0.0
 	var sph := -1.0           # phase of the animation when last seen (for its sounds)
@@ -1590,8 +1591,8 @@ func _dress(u: Unit) -> void:
 	if b != null:
 		both = Cargo.item(Cargo.pack(b.load.trim_prefix("cargo_"), 0, 1)) if b.load.begins_with("cargo_") else b.load
 		head = b.lh
-	Chars.set_item(n, "r", u.hold if u.state in SEATED else "")
-	Chars.set_item(n, "l", "")
+	Chars.set_item(n, "r", "none" if u.wet else (u.hold if u.state in SEATED else ""))
+	Chars.set_item(n, "l", "none" if u.wet else "")
 	Chars.set_item(n, "both", both)
 	Chars.set_item(n, "head", head)
 	Chars.set_item(n, "shoulder", shoulder)
