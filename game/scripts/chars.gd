@@ -2237,6 +2237,7 @@ static func redress(n: Node3D, kind: String, variant := 0, garb := "", who := ""
 		return
 	rg.body.mesh = m["mesh"]
 	_wear(rg, m, kind, variant, rg.age)
+	Anim._serial += 1   # (counted like a figure made, as a change of clothes always was: whoever is made later keeps the number, and so the gait, they would have had)
 	var s: float = float(m["scale"]) * (0.97 if rg.age == 2 else 1.0)
 	if rg.age == 0:
 		s = 0.62

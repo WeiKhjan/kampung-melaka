@@ -57,10 +57,10 @@ const SETS := {
 	"cina_f_plain": {"comm": "cina", "fem": true, "grade": 0, "name": ["素色袄裙", "Plain jacket and skirt", "Baju dan kain polos"],
 		"garment": "plain crossed jacket and long skirt", "headgear": "hair in a bun, tied with a cloth",
 		"cut": "sarong", "body": "aoqun", "head": "bun", "top": ["d2c29c", "c6b288", "dccfae"], "bottom": ["9c8f72", "a89a7a", "90846a"], "cloth": ["7a6c54", "6f6450", "857a62"]},
-	"cina_f_good": {"comm": "cina", "fem": true, "grade": 1, "name": ["染色袄配百褶裙", "Dyed jacket, pleated skirt", "Baju celup, kain berlipat"],
+	"cina_f_good": {"comm": "cina", "fem": true, "grade": 1, "name": ["染色袄配百折裙", "Dyed jacket, pleated skirt", "Baju celup, kain berlipat"],
 		"garment": "dyed crossed jacket, pleated skirt", "headgear": "bun with one pin",
 		"cut": "sarong", "body": "aoqun", "head": "bun", "top": ["4a78a8", "b85a4a", "5a8a6a"], "bottom": ["2c3a5c", "3a2c44", "5a2c30"], "cloth": ["e8dcc0", "e8dcc0", "e8dcc0"]},
-	"cina_f_fine": {"comm": "cina", "fem": true, "grade": 2, "name": ["丝绸袄裙配金簪", "Silk jacket and gold pins", "Baju sutera dan cucuk sanggul emas"],
+	"cina_f_fine": {"comm": "cina", "fem": true, "grade": 2, "name": ["丝绸袄裙配金发饰", "Silk jacket and gold pins", "Baju sutera dan cucuk sanggul emas"],
 		"garment": "silk crossed jacket and skirt with a woven hem", "headgear": "high bun with gold pins",
 		"cut": "sarong", "body": "aoqun", "head": "bun", "top": ["c8324a", "2f6a8a", "6a3a8a"], "bottom": ["2f5a4a", "7a2438", "2c3a6a"], "cloth": ["f0e6cc", "f0e6cc", "f0e6cc"]},
 	# --- written down, not built yet: until then the everyday dress shows (figure) ---
@@ -554,15 +554,26 @@ static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: in
 			Chars._hair(h, hl, 0.182, 0.04, hair, 0.015, false, true)
 			hl.shell(h, 0.0, TAU, hl.uy(0.17), hl.uy(0.198), 0.0215, 24, 1, cloth, MB.CLOTH)
 			Chars._strands(h, hl, 0.214, 0.0195)
-			Chars._ball(h, 0.052, 0, 0.262, -0.082, hair, MB.COL, Vector3(1.08, 0.9, 1), 8, 5)
-			h.torus(0.036, 0.0095, 0, 0.243, -0.07, cloth, MB.COL, 8, 3, Vector3(-0.45, 0, 0))
-			Chars._turn(h, Vector3(-0.118, 0.19, -0.08), Vector3(-0.35, 0, 0.3))
+			Chars._ball(h, 0.066, 0, 0.226, -0.146, hair, MB.COL, Vector3(1.16, 0.92, 0.9), 9, 5)   # (behind the crown, not on it as the men tie theirs)
+			h.torus(0.046, 0.0105, 0, 0.212, -0.118, cloth, MB.COL, 9, 3, Vector3(-0.9, 0, 0))
+			Chars._turn(h, Vector3(-0.07, 0.232, -0.15), Vector3(-0.42, 0, 0.34))
 			Chars.Loft.new([[0.0, 0.0, 0.004, 0.004], [0.05, 0.0, 0.006, 0.018], [0.12, -0.006, 0.006, 0.02], [0.165, -0.016, 0.002, 0.003]]).skin(h, 4, 5, Color(0.97, 0.95, 0.9))
 			h.box(0.0135, 0.022, 0.044, 0, 0.082, -0.002, Chars.INK)
 			h.reset()
 		"minerhat":   # at the mine: the palm-leaf hat over the knotted hair, or a cloth tied over it
 			if tone == 0:
-				Chars._headgear(h, hl, {"hat": "terendak"}, "", top, cloth, skin)
-				Chars._ball(h, 0.048, 0, 0.07, -0.152, hair, MB.COL, Vector3(1.1, 0.9, 0.85), 8, 5)
+				# the cloth over the hair and the palm-leaf hat pushed back off the brow (worn square, from above the hat alone is anybody's)
+				_suncloth(h, hl, cloth, skin, Color("3a5a80"))
+				Chars._turn(h, Vector3(0, 0.198, -0.074), Vector3(-0.6, 0, 0))
+				var r := 0.212
+				h.lathe(PackedVector2Array([Vector2(0.12, 0.012), Vector2(r - 0.004, -0.012), Vector2(r, 0.0)]), 0, 0, 0, Chars.CANE.darkened(0.35), MB.COL, 14)
+				var v0 := h.solid.v.size()
+				h.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(0.158, 0.038), Vector2(0.102, 0.082), Vector2(0.045, 0.13), Vector2(0.003, 0.158)]), 0, 0, 0, Chars.CANE.lightened(0.12), MB.PANDAN, 14)
+				Chars._fine(h, v0, 1.7)
+				h.lathe(PackedVector2Array([Vector2(0.163, 0.0375), Vector2(0.145, 0.0545)]), 0, 0, 0, Color(0.72, 0.24, 0.16), MB.COL, 14)
+				Chars._ball(h, 0.016, 0, 0.158, 0, Color(0.72, 0.24, 0.16), MB.COL, Vector3.ONE, 6, 4)
+				h.reset()
+				for sd: float in [-1.0, 1.0]:   # chin cord
+					h.tube(PackedVector3Array([Vector3(sd * 0.17, 0.225, -0.05), Vector3(sd * 0.158, 0.1, 0.035), Vector3(sd * 0.06, 0.018, 0.092)]), 0.0045, Color(0.72, 0.24, 0.16), MB.COL, 3, -1.0, 0.1, false)
 			else:
 				_suncloth(h, hl, cloth, skin, cloth.lerp(UNDYED, 0.7) if tone == 1 else cloth.darkened(0.32))

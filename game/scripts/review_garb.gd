@@ -208,13 +208,20 @@ static func _work(g: Game, u: Agents.Unit, id: String) -> bool:
 	a._reskin(u, a._kind(u))
 	return u.work == b
 
-static func check(m: Node) -> void:
-	var g: Game = m.game
+## One more of them at the same work, beside whoever is there (for the pictures).
+static func _beside(g: Game, u: Agents.Unit, mate: Agents.Unit) -> void:
 	var a := g.agents
-	_bad = []
-	_figures()
+	for o in a.folk:
+		if o.work == mate.work and o != mate and o != u:
+			a._quit(o)
+			break
+	if u.work != null:
+		a._quit(u)
+	a._hire(u, mate.work)
+	a._reskin(u, a._kind(u))
+	u.slot = 1 - mate.slot if mate.slot < 2 else 0
 
-	print("in the kampung")
+static func _calm(g: Game) -> void:
 	g.peace = true
 	g.sky.speed = 0.0
 	g.sky.raining = false
@@ -223,6 +230,186 @@ static func check(m: Node) -> void:
 	g.haz.storm_at = -1.0
 	g.fest.stop_all(true)
 	g.fest.today = {}
+
+static func _shoot(m: Node, name_: String) -> void:
+	Engine.time_scale = 0.02   # (drawn in software a frame takes long: the kampung stands nearly still meanwhile)
+	RenderingServer.render_loop_enabled = true
+	for q in 4:
+		await RenderingServer.frame_post_draw
+	var path := str(m.arg("shot")).replace(".png", "_%s.png" % name_) if name_ != "" else str(m.arg("shot"))
+	m.get_viewport().get_texture().get_image().save_png(path)
+	RenderingServer.render_loop_enabled = false
+	Engine.time_scale = 1.0
+	print("GARB picture ", path)
+
+## With a window, --shot=<file> and --pick=<what>: pictures instead of the check.
+##   jeti, pemburu, lombong   a woman of that trade at her work beside a man of it (--who=<community> for hers,
+##                            --wait=<seconds> first, --until=back for the hunters at their lodge, --then=follow for the player's own view)
+##   card                     the card of a villager who has a set on (--who, --sex=m, --n=<grade>, --then=work for one who is at work; --lang as usual)
+##   door                     the end of work with the camera close: home, in by the door, out in the set (<file>_1..5.png)
+##   evening                  six neighbours in their sets before the Palace
+static func _film(m: Node, what: String) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	RenderingServer.render_loop_enabled = false   # (drawn in software a frame takes seconds)
+	_calm(g)
+	g.sky.t = 0.22
+	m.rig.enabled = false
+	m.rig._has_goal = false
+	m.ui.visible = what == "card"
+	var zoom := float(m.arg("zoom", "4.6"))
+	var comm: String = m.arg("who", "melayu")
+	if what in ["jeti", "pemburu", "lombong"]:
+		var w := _pick(g, comm if D.may_work(comm, what) else "melayu", true, [])
+		var man := _pick(g, "melayu" if comm != "melayu" else "cina", false, [w])
+		if w == null or man == null or not _work(g, w, what):
+			print("GARB nobody for ", what)
+			return
+		_beside(g, man, w)
+		var b := w.work
+		for u: Agents.Unit in [w, man]:
+			u.pos = g.door(b) + Vector2(0.4 if u == w else -0.4, 0.6)
+			u.path = PackedVector2Array()
+			u.state = "idle"
+			u.timer = 0.0
+			u.node.visible = true
+		var secs := float(m.arg("wait", "14"))
+		var t := 0.0
+		while t < secs:
+			a.tick(0.05)
+			t += 0.05
+		while m.arg("until") == "back" and t < 600.0 and not (t > 30.0 and w.pos.distance_to(g.door(b)) < 3.0 and man.pos.distance_to(g.door(b)) < 3.0 and w.path.is_empty() and man.path.is_empty()):
+			a.tick(0.05)   # (the hunters: until both are back at the lodge)
+			t += 0.05
+		var mid := (w.pos + man.pos) * 0.5 if w.pos.distance_to(man.pos) < zoom * 0.9 else w.pos
+		_camera(m, mid, zoom)
+		await _frames(m, 3)
+		_camera(m, mid, zoom)
+		if m.arg("then") == "follow":   # as the player sees her who follows her: the window through whatever stands before her
+			m.ui.visible = true
+			m.rig.enabled = true
+			m.walk.open(w)
+			m.walk.follow()
+			Engine.time_scale = 0.25
+			await _frames(m, 150)
+			Engine.time_scale = 1.0
+			m.rig.zoom = zoom
+		print("GARB %s: she %s (%s, %s, %s) at %s, he %s (%s, %s) at %s" % [what, w.kind, a._own_kind(w), w.anim, w.state, w.pos, man.kind, man.anim, man.state, man.pos])
+		await _shoot(m, "")
+	elif what == "card":
+		var u := _pick(g, comm, m.arg("sex", "f") == "f", [])
+		if m.arg("then") == "work":   # the other line: a fisher at work, the set waits
+			_work(g, u, "jeti")
+		elif u.work != null and Agents.WORK_DRESS.has(u.work.id):
+			a._quit(u)
+		a.give_garb(u, Outfits.id(u.comm, u.fem, int(m.arg("n", "1"))), true)
+		var free := a.open_near(g.door(g.find("istana")) + Vector2(0, 1.5), 2.5)
+		u.pos = free if free != Vector2.INF else g.door(g.find("istana")) + Vector2(0.4, 1.2)
+		u.path = PackedVector2Array()
+		u.state = "idle"
+		u.node.visible = true
+		u.timer = 30.0
+		_camera(m, u.pos + Vector2(0.0, 0.6), zoom)
+		for k in 10:
+			a.tick(0.05)
+		m.walk.open(u)
+		Engine.time_scale = 0.02
+		RenderingServer.render_loop_enabled = true
+		for k in 24:   # (the portrait is drawn in its own time)
+			await RenderingServer.frame_post_draw
+		print("GARB card of %s: %s, wearing '%s', lines %s" % [a.name_of(u), u.kind, u.togs, m.walk.about(u)])
+		await _shoot(m, "")
+	elif what == "door":
+		var x := _pick(g, comm, true, [])
+		if x == null or not _work(g, x, "jeti"):
+			return
+		a.give_garb(x, Outfits.id(x.comm, true, int(m.arg("n", "1"))), true)
+		var start: Vector2 = a.open_near(g.door(x.home) + Vector2(0, 3.5), 2.0)
+		x.pos = start if start != Vector2.INF else g.door(x.home) + Vector2(0.5, 3.0)
+		x.path = PackedVector2Array()
+		x.state = "idle"
+		x.node.visible = true
+		g.sky.t = 0.3
+		_run(g, 0.4)
+		g.sky.t = float(m.arg("t", "0.505"))
+		m.ui.visible = true   # as the player sees her who follows her: the window through whatever stands before her
+		m.rig.enabled = true
+		m.walk.open(x)
+		m.walk.follow()
+		var shots := 0
+		var at := {}   # what has been pictured
+		var secs := 0.0
+		var since := 0.0
+		while secs < 150.0 and shots < 6:
+			await m.get_tree().process_frame   # (the kampung runs by itself)
+			var dt: float = m.get_process_delta_time()
+			secs += dt
+			since += dt
+			m.rig.zoom = zoom
+			var now := ""
+			if x.state == "change" and since > 2.5:
+				now = "home"
+			elif x.state == "enter" and x.door == 1 and x.timer < 0.45:
+				now = "in"
+			elif x.state == "exit" and x.door == 0 and x.node.visible and x.shrink > 0.8:
+				now = "out"
+			elif x.state == "exit" and x.door == 1 and x.timer < 0.45:
+				now = "shut"
+			elif x.state == "exit" and x.door == 2 and x.lift < 0.12:
+				now = "steps"
+			elif at.has("steps") and x.state != "exit" and since > 1.6:
+				now = "away"
+			if now != "" and not at.has(now):
+				at[now] = true
+				since = 0.0
+				shots += 1
+				print("GARB door %d %s: %s over %s, state %s, watched %s, %.1f s, %d changes seen" % [shots, now, x.togs, x.kind, x.state, a.watched(x), secs, a.garb_pops])
+				await _shoot(m, "%d" % shots)
+	elif what == "evening":
+		var ist := g.find("istana")
+		var k := 0
+		var mid := Vector2.ZERO
+		for c: String in ["melayu", "cina"]:
+			for fem: bool in [false, true]:
+				for grade in 3:
+					var u := _pick(g, c, fem, [])
+					if u == null:
+						continue
+					for o in a.folk:   # (the same person only once)
+						if o.comm == c and o.fem == fem and o.age == 1 and o.garb == "" and o.director == null:
+							u = o
+							break
+					if u.work != null:
+						a._quit(u)
+					a.give_garb(u, Outfits.id(c, fem, grade), true)
+					# two rows on the open pavement: the men behind, the women before them
+					u.pos = g.door(ist) + Vector2(float(m.arg("dx", "-3.4")), float(m.arg("dz", "4.0"))) + Vector2(0.8 * ((k % 3) + (3 if c == "cina" else 0)) - (0.4 if fem else 0.0), 0.0) + Vector2(-0.6, 0.6) * (1.0 if fem else 0.0)
+					u.path = PackedVector2Array()
+					u.state = "idle"
+					u.timer = 60.0
+					u.node.visible = true
+					u.node.rotation.y = 0.0
+					mid += u.pos
+					k += 1
+		g.sky.t = float(m.arg("t", "0.3"))
+		_run(g, 0.1)
+		_camera(m, mid / maxf(k, 1.0), zoom)
+		await _frames(m, 3)
+		_camera(m, mid / maxf(k, 1.0), zoom)
+		print("GARB evening: %d in their sets" % k)
+		await _shoot(m, "")
+
+static func check(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	_bad = []
+	if DisplayServer.get_name() != "headless" and m.arg("shot") != "" and m.arg("pick") != "":
+		await _film(m, m.arg("pick"))
+		return
+	_figures()
+
+	print("in the kampung")
+	_calm(g)
 	g.sky.t = 0.2
 	_camera(m, Vector2(2, 2), 40.0)   # far off: nobody is being watched
 	await _frames(m, 3)
