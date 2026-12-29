@@ -230,6 +230,8 @@ func part(body: Container) -> void:
 		acts.add_child(ret)
 	for b in acts.get_children():
 		(b as Button).add_theme_font_size_override("font_size", 16)
+	if rp.up() and rp.can_put_back():
+		col.add_child(ui.lbl(t("rp_back_tip"), 14, Color(UI.TEAK, 0.85), true))
 
 ## The planner works out the lanes for the town as it stands and draws them on the land.
 func show_plan() -> void:
