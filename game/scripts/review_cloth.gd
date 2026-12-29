@@ -301,14 +301,18 @@ static func check(m: Node) -> void:
 		_ok(n0 == 2 and house.workers == 0 and stuck == 0, "all hands taken away meanwhile: nobody goes on with an errand of a house they left")
 		staff(g, house)
 
-	var asked := {}
+	var asked := {}   # (ships buy what the stores are fullest of, by its worth: so the stores are filled with cloth)
+	var res0: Dictionary = g.res.duplicate()
+	g.res["kain"] = 2000.0
+	g.res["kain_celup"] = 2000.0
 	for k in 60:
 		for kind: String in ["junk", "dhow"]:
 			for q: Dictionary in g.make_deals(kind):
 				for r: String in ["serat", "kain", "kain_celup"]:
 					if (q["give"] as Dictionary).has(r) or (q["get"] as Dictionary).has(r):
 						asked[r] = int(asked.get(r, 0)) + 1
-	_ok(asked.has("kain") and asked.has("kain_celup"), "ships deal in cloth once it is woven here (120 ships: %s)" % str(asked))
+	_ok(asked.has("kain") and asked.has("kain_celup"), "ships buy cloth once it is woven here and the stores are full of it (120 ships: %s)" % str(asked))
+	g.res = res0
 
 	print("CLOTH 5. without a Harbour")
 	_off_ground(g, "pelabuhan")

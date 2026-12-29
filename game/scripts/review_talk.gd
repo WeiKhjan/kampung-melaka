@@ -170,7 +170,7 @@ static func _words(m: Node) -> void:
 	for id: String in D.B:   # every trade
 		if int(D.B[id].get("workers", 0)) > 0 and not D.B[id].has("pop") and Says.lines("job_" + id).size() < 2:
 			none.append("job_" + id)
-	for k: String in ["job_bangsal", "job_busut"]:   # (the carpenters' shed and the charcoal mound of the wood chain)
+	for k: String in ["job_bangsal", "job_busut", "job_pondok_serat", "job_tenun", "job_celup"]:   # (the workshops of the wood and the cloth chain)
 		if Says.lines(k).size() < 2:
 			none.append(k)
 	for id: String in Threads.STORIES + Threads.SHOWS:

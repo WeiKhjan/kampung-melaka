@@ -257,7 +257,7 @@ const CARDS := {
 		"group": "building",
 		"title": ["树皮布", "Bark Cloth", "Kain Kulit Kayu"],
 		"body": [
-			"有些布不用织。原住民（Orang Asli）和乡间的人家，从面包树的亲戚 terap 或 ipoh 树上剥下长长的内皮，泡软以后放在圆木上，用刻了沟纹的木槌一下一下地捶。纤维互相缠紧，窄窄的一条会变成又宽又软的一片，可以做衣服、被子和袋子。山地里的苎麻和芭蕉茎，也能刮出长长的细丝来搓绳织布。",
+			"有些布不用织。原住民（Orang Asli）和乡间的人家，从面包树的亲戚 terap 或 ipoh 树上剥下长长的内皮，泡软以后放在圆木上，用刻了沟纹的木锤一下一下地捶。纤维互相缠紧，窄窄的一条会变成又宽又软的一片，可以做衣服、被子和袋子。山地里的野麻和芭蕉茎，也能刮出长长的细丝来搓绳织布。",
 			"Some cloth is never woven at all. The Orang Asli, and people of the countryside, peeled long strips of inner bark from terap, a cousin of the breadfruit, or from the ipoh tree, soaked them, and beat them on a log with a wooden mallet cut with grooves. The fibres lock together and a narrow strip spreads into a wide, soft sheet for clothing, blankets and bags. Wild ramie and banana stems were scraped too, for long pale strands to twist into cord and yarn.",
 			"Ada kain yang tidak ditenun langsung. Orang Asli dan penduduk desa mengupas kulit dalam pokok terap, saudara kepada pokok sukun, atau pokok ipoh, merendamnya, lalu memukulnya di atas sebatang kayu dengan pemukul kayu yang beralur. Seratnya saling mencengkam, dan jalur yang sempit menjadi helaian yang lebar dan lembut untuk pakaian, selimut dan beg. Rami liar dan batang pisang pula dikikis untuk mendapatkan serat panjang yang dipintal menjadi tali dan benang.",
 		],
