@@ -9157,7 +9157,9 @@ static func check_notes(m: Node) -> void:
 		g.orders.ask()
 	for k in 10:
 		await _frame(m)
-	g.set_process(false)   # (the kampung itself has nothing to say meanwhile)
+	g.set_process(false)   # (the kampung itself has nothing to say meanwhile...
+	var pace := g.sky.speed
+	g.sky.speed = 0.0      # ...nor the evening that would come: "after dinner people go out" stood in the way of the notes tried here)
 	# what can be seen of them, wherever they are drawn: [rect, text, whole]
 	var seen := func() -> Array:
 		var out: Array = []
@@ -9383,7 +9385,7 @@ static func check_notes(m: Node) -> void:
 		bad.append("too low for a thumb: %s" % r.size)
 	await _swipe(m, r.position + Vector2(12, r.size.y - 6.0), r.position + Vector2(12, r.size.y - 6.0))
 	await m.get_tree().create_timer(3.5, true, false, true).timeout
-	print("NOTES a tap on 'go and see': %.1f from it, was %.1f; gone %s" % [m.rig.target.distance_to(far), home.distance_to(far), nt.cur == null])
+	print("NOTES a tap on 'go and see': %.1f from it, was %.1f; gone %s%s" % [m.rig.target.distance_to(far), home.distance_to(far), nt.cur == null, "" if nt.cur == null else " (%s)" % nt.cur.text])
 	if m.rig.target.distance_to(far) > 1.0 or nt.cur != null:
 		bad.append("a tap does not go to see")
 	for how: String in ["a push upwards", "a tap"]:
@@ -9398,7 +9400,7 @@ static func check_notes(m: Node) -> void:
 		var c := (nt.pill as Control).get_global_rect().get_center()
 		await _swipe(m, c, c + (Vector2(3, -30) if how != "a tap" else Vector2.ZERO))
 		await m.get_tree().create_timer(0.5, true, false, true).timeout
-		print("NOTES %s: gone %s, the camera moved by %.1f" % [how, nt.cur == null, m.rig.target.distance_to(home)])
+		print("NOTES %s: gone %s%s, the camera moved by %.1f" % [how, nt.cur == null, "" if nt.cur == null else " (%s)" % nt.cur.text, m.rig.target.distance_to(home)])
 		if nt.cur != null or m.rig.target.distance_to(home) > 0.5:
 			bad.append(how + " does not send it away")
 	# ---- the same again, what is over, and the interface made anew in the middle ----
@@ -9442,6 +9444,7 @@ static func check_notes(m: Node) -> void:
 		bad.append("something is left hanging")
 	nt.quick = 1.0
 	nt.logging = false
+	g.sky.speed = pace
 	g.set_process(true)
 	L.lang = keep[0]
 	m.get_window().size = keep[1]
