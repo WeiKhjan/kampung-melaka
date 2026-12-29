@@ -119,8 +119,17 @@ class Hold extends Node:
 			u.node.visible = true
 			u.node.position = Vector3(p.x, at.y, p.y)
 			u.node.rotation.y = atan2(d.x, d.y)
-			var ln: float = Chars.anim_info(q.anim).get("len", 1.0)
-			Chars.pose(u.node, q.anim, ln * (4.0 + fposmod(share + k * 0.13, 1.0)))
+			var info := Chars.anim_info(q.anim)
+			var ln: float = info.get("len", 1.0)
+			var phase := fposmod(share + k * 0.13, 1.0)
+			if info.get("loop", true):
+				Chars.pose(u.node, q.anim, ln * (4.0 + phase))
+			else:
+				# Plating and serving play once, measured from the first pose of the action.
+				var rig: Anim.Rig = u.node.get_meta(&"rig")
+				if rig.anim != q.anim:
+					Chars.pose_lod(u.node, q.anim, 0.0, 0)
+				Chars.pose_lod(u.node, q.anim, rig.t0 + ln * phase, 0)
 	func _ready() -> void:
 		process_priority = 100
 
