@@ -15,11 +15,11 @@ extends RefCounted
 const WAYS := ["arms", "head", "pole", "shoulder"]
 const SLOT := ["both", "head", "shoulder", "shoulder"]
 const BEAR := ["carry", "carry_head", "carry_pole", "carry_log"]
-const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air"]
+const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air", "tarah", "arang"]
 const LOOKS := {"padi_sheaf": "padi", "kayu_split": "kayu", "venison": "daging", "fowl": "daging", "ayam": "daging"}
 ## A usual load of each good (one batch of a first-level producer): under three quarters of it is small, from one and a half big.
 const USUAL := {"padi": 20.0, "ikan": 14.0, "daging": 11.0, "kayu": 10.0, "rempah": 10.0, "timah": 7.0, "emas": 32.0, "cili": 4.0,
-	"makanan": 8.0, "tuak": 5.0, "keris": 1.0, "ubat": 4.0, "air": 12.0}
+	"makanan": 8.0, "tuak": 5.0, "keris": 1.0, "ubat": 4.0, "air": 12.0, "tarah": 3.0, "arang": 4.0}
 
 const CANE := Color(0.82, 0.66, 0.4)
 const WOOD := Color(0.5, 0.33, 0.19)
@@ -31,6 +31,8 @@ const SACK := Color(0.84, 0.74, 0.54)
 const CLAY := Color(0.76, 0.44, 0.28)
 const MEAT := Color(0.78, 0.2, 0.18)
 const RED := Color(0.88, 0.13, 0.1)
+const HEWN := Color(0.93, 0.78, 0.52)    # fresh-cut wood, the bark and sapwood gone
+const COAL := Color(0.13, 0.12, 0.13)
 
 static var _packs := {}      # pack -> [item id, slot, way index, size]
 static var _meshes := {}
@@ -60,7 +62,7 @@ static func size_of(lk: String, n: float) -> int:
 ## on the head, market goods on the head (women) or a pole (men), heavy and precious things in both arms.
 static func way(lk: String, fem: bool, serial: int, own := false) -> int:
 	match lk:
-		"kayu":
+		"kayu", "tarah":
 			return 3
 		"venison", "fowl":   # the kill hung on the spear, across the shoulder
 			return 2
@@ -70,7 +72,7 @@ static func way(lk: String, fem: bool, serial: int, own := false) -> int:
 			if own:   # home from the jetty: the catch strung on the rod, or in a basket on her head
 				return 1 if fem else 2
 			return 0 if serial % 3 == 0 or not fem else 1
-		"padi", "padi_sheaf", "rempah", "cili", "kayu_split", "ayam":
+		"padi", "padi_sheaf", "rempah", "cili", "kayu_split", "ayam", "arang":
 			if serial % 3 == 0:
 				return 0
 			return 1 if fem else 2
@@ -403,6 +405,17 @@ static func _on_shoulder(b: MB, lk: String, size: int) -> void:
 				b.tube(PackedVector3Array([Vector3(x, y, -ln), Vector3(x, y, ln - 0.06)]), rr, BARK, MB.COL, 7)
 				for s: float in [-1.0, 1.0]:
 					b.sph(rr * 0.88, x, y, -ln if s < 0.0 else ln - 0.06, Color(0.88, 0.7, 0.46), MB.COL, Vector3(1, 1, 0.12), 7, 4)
+		"tarah":   # hewn beams along z over the right shoulder: square, pale, the ends cut clean; a pad of leaves under them
+			var l: Array = [[[0.0, 0.0, 0.31]], [[-0.022, 0.0, 0.33], [0.03, 0.004, 0.3]], [[-0.022, 0.0, 0.34], [0.03, 0.004, 0.31], [0.004, 0.05, 0.29]]][size]
+			var k := 0
+			for q: Array in l:
+				var ln: float = q[2]
+				b.box(0.048, 0.046, ln * 2.0 - 0.05, float(q[0]), 0.006 + float(q[1]), -0.025, HEWN.darkened(0.07 * k), MB.WOOD)
+				for z: float in [-ln - 0.001, ln - 0.049]:   # the end grain, a shade darker
+					b.box(0.04, 0.038, 0.004, float(q[0]), 0.01 + float(q[1]), z, Color(0.78, 0.6, 0.38), MB.COL)
+				k += 1
+			b.torus(0.036 + 0.012 * size, 0.005, 0.004, 0.03, 0.17, CANE, MB.COL, 7, 3, Vector3(PI * 0.5, 0, 0))   # a turn of rattan keeps them together
+			b.torus(0.036 + 0.012 * size, 0.005, 0.004, 0.03, -0.2, CANE, MB.COL, 7, 3, Vector3(PI * 0.5, 0, 0))
 		"kayu_split":   # a long faggot of split wood
 			var n := 3 + size * 2
 			for k in n:
@@ -525,6 +538,29 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 				b.tube(PackedVector3Array([Vector3(-0.11, y, z), Vector3(0.11, y, z)]), rr, BARK.lightened(0.05 * k), MB.COL, 7)
 				for sx: float in [-1.0, 1.0]:
 					b.sph(rr * 0.88, sx * 0.11, y, z, Color(0.88, 0.7, 0.46), MB.COL, Vector3(0.12, 1, 1), 7, 4)
+		"tarah":   # short hewn billets, squared, laid crosswise
+			for k in s + 2:
+				var up := k / 2
+				var z := (k % 2 - 0.5) * 0.062 if up % 2 == 0 else 0.0
+				var x := 0.0 if up % 2 == 0 else (k % 2 - 0.5) * 0.09
+				if up % 2 == 0:
+					b.box(0.2, 0.046, 0.05, x, 0.004 + up * 0.048, z, HEWN.darkened(0.06 * (k % 3)), MB.WOOD)
+				else:
+					b.box(0.05, 0.046, 0.15, x, 0.004 + up * 0.048, z, HEWN.darkened(0.06 * (k % 3)), MB.WOOD)
+		"arang":   # a dark basket heaped with charcoal: black lumps, a few sticks that kept their shape
+			_basket(b, 0.062, 0.098, 0.05 + 0.006 * s, Color(0.5, 0.36, 0.22))
+			b.sph(0.086, 0, 0.042 + 0.006 * s, 0, COAL, MB.COL, Vector3(1, 0.5 + 0.12 * s, 1), 8, 4)
+			var n := 6 + s * 3
+			for k in n:
+				var a := k * 2.4
+				var q := 0.02 + 0.045 * float(k % 3) / 2.0
+				var y := 0.07 + 0.012 * s + 0.02 * (1.0 - float(k % 3) / 2.0) * (1.0 + 0.5 * s)
+				b.box(0.03, 0.022, 0.026, cos(a) * q, y, sin(a) * q, COAL.lightened(0.05 + 0.04 * (k % 3)), MB.COL, Vector3(0.3 * k, a, 0.2))
+			for k in 2 + s:
+				_at(b, o, Vector3(-0.03 + k * 0.03, 0.085 + 0.014 * s, 0.01 - 0.02 * (k % 2)), Vector3(0.25, 0.8 + k * 1.1, 0.2))
+				b.cyl(0.011, 0.012, 0.085, 0, 0, 0, COAL.lightened(0.1), MB.COL, 5, Vector3(PI * 0.5, 0, 0))
+				b.cyl(0.0105, 0.0105, 0.004, 0, 0.0, 0.0425, Color(0.42, 0.4, 0.42), MB.COL, 5, Vector3(PI * 0.5, 0, 0))   # the grey ring of the end grain
+			b.base = o
 		"kayu_split":   # split firewood lashed with rattan
 			var n := 4 + s * 2
 			var rr := 0.03 + s * 0.008

@@ -338,7 +338,12 @@ static func check(m: Node) -> void:
 	for s: String in (snd["shots"] as Array) + ((snd["night"] as Dictionary)["shots"] as Array):
 		if s in ["hens", "rooster", "duck", "goat"]:
 			_fail("the pen still sounds of %s" % s)
-	var words: Array = [L.T["d_kandang"], BuildCard.FOR["kandang"]] + (Talk.LINES["job_kandang"] as Array)
+	var words: Array = [L.T["d_kandang"], BuildCard.FOR["kandang"]] + (SaysWork.LINES["job_kandang"] as Array)
+	for what: String in PenBeast.SOLO:   # what a herder is said to be doing
+		if not Life.DOING.has(what):
+			_fail("no word for what a herder does at %s" % what)
+		else:
+			words.append(L.T[Life.DOING[what]])
 	for d: Dictionary in Deeds.of("kandang"):
 		words.append(d["name"])
 		words.append_array(d["say"])
@@ -354,6 +359,33 @@ static func check(m: Node) -> void:
 				if one.to_lower().contains(no) and not one.to_lower().contains("then") and not (no == "hen" and one.to_lower().contains("when")):
 					_fail("the pen's words still speak of %s: %s" % [no, one])
 	print("PEN stock looks like %s, %d sounds by day, %d texts in three languages, none of hens or goats" % [Cargo.look("daging", "kandang"), (snd["shots"] as Array).size(), n_words])
+	# ---- somebody old at the pen has the walking stick out of the hand for the animal, and in it again walking on ----
+	var elder := Chars.make("melayu", 0, 2)
+	var pid := 1
+	while (elder.get_meta(&"rig") as Anim.Rig).stick == "" and pid < 40:
+		pid += 1
+		Chars.set_person(elder, pid)
+	var er: Anim.Rig = elder.get_meta(&"rig")
+	var held: Array[String] = []
+	var stick := er.stick
+	for what: String in PenBeast.SOLO:
+		for sd: float in [-1.0, 1.0]:   # (at its left and at its right: the rope goes into one hand, then into the other)
+			Chars.pose(elder, "walk", 0.2)
+			if er.ids[0] != stick:
+				held.append("not in the walk before " + what)
+			Chars.set_cue(elder, Vector3(0.0, 0.3, 0.25))
+			er.cue2 = Vector3(1.0, sd, 0.2)
+			var ln := float(Chars.anim_info(what).get("len", 1.0))
+			for k in 6:
+				Chars.pose(elder, what, ln * k / 6.0)
+				if er.ids.has(stick) and not held.has(what):
+					held.append(what)
+			Chars.set_cue(elder, Vector3.ZERO)
+			er.cue2 = Vector3.ZERO
+	elder.free()
+	print("PEN somebody old (%s) at the pen: the stick is put by for all %d beats with the animal: %s" % [stick, PenBeast.SOLO.size(), held.is_empty()])
+	if stick == "" or not held.is_empty():
+		_fail("somebody old has their walking stick in the hand that is wanted for the animal (%s)" % [held])
 	# ---- a day in the yard, level by level ----
 	g.sky.raining = false
 	g.sky.next_rain = 99999.0

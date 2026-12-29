@@ -34,6 +34,7 @@ class Job:
 	var b: Game.Bld
 	var up := false         # raising a building that stands
 	var loads: Array = []   # the goods of each trip
+	var paid := {}          # what was taken for it, where that is not the listed cost (beams for logs, Ways.bill): what is carried, and what comes back
 	var done := 0           # trips delivered
 	var crew: Array[Hand] = []
 	var wait := 0.0         # seconds without anybody at it since the last delivery
@@ -126,10 +127,12 @@ func rows(b: Game.Bld) -> Array:
 
 # ---------- beginning, giving up, saving ----------
 
-func begin(b: Game.Bld, up := false) -> Job:
+func begin(b: Game.Bld, up := false, paid := {}) -> Job:
 	var j := Job.new()
 	j.b = b
 	j.up = up
+	if paid != D.cost(b.id, b.lvl if up else 0):
+		j.paid = paid
 	jobs.append(j)
 	_plan(j)
 	_show(j)
@@ -137,7 +140,7 @@ func begin(b: Game.Bld, up := false) -> Job:
 
 ## Trips and pace: about one trip per LOAD of materials, fewer when the way is long.
 func _plan(j: Job) -> void:
-	var cost := D.cost(j.b.id, j.b.lvl if j.up else 0)
+	var cost := _cost(j)
 	var goods: Array = []
 	var sum := 0.0
 	for r: String in cost:
@@ -163,7 +166,7 @@ func _plan(j: Job) -> void:
 		given[best] = int(given.get(best, 0)) + 1
 	for r: String in goods:   # timber first
 		for k in int(given.get(r, 0)):
-			if r == "kayu":
+			if r == "kayu" or r == "tarah":
 				j.loads.push_front(r)
 			else:
 				j.loads.append(r)
@@ -194,6 +197,10 @@ func _store(b: Game.Bld, r: String) -> Vector2:
 			best = g.door(o)
 	return best
 
+## What was taken out of the stores for this work.
+static func _cost(j: Job) -> Dictionary:
+	return j.paid if not j.paid.is_empty() else D.cost(j.b.id, j.b.lvl if j.up else 0)
+
 ## The first load that nobody has brought or is bringing.
 func _next(j: Job, but: Hand = null) -> String:
 	var with := j.done
@@ -207,7 +214,7 @@ func cancel(b: Game.Bld) -> void:
 	var j := job_of(b)
 	if j == null:
 		return
-	var cost := D.cost(b.id, b.lvl if j.up else 0)
+	var cost := _cost(j)
 	for r: String in cost:
 		g.res[r] = float(g.res[r]) + float(cost[r])
 		g.floater.emit(b.center() + Vector3(randf_range(-0.6, 0.6), 0.9, randf_range(-0.6, 0.6)), "+%d" % int(cost[r]), r)
@@ -251,7 +258,10 @@ func moved(b: Game.Bld) -> void:
 func to_save() -> Array:
 	var out: Array = []
 	for j in jobs:
-		out.append([j.up, j.b.id, j.b.i, j.b.j, j.b.variant & 15, j.b.turn, j.loads, j.done])
+		var e: Array = [j.up, j.b.id, j.b.i, j.b.j, j.b.variant & 15, j.b.turn, j.loads, j.done]
+		if not j.paid.is_empty():
+			e.append(j.paid)   # (only where beams were given for logs: every other save is as it always was)
+		out.append(e)
 	return out
 
 ## After the buildings of the save stand (Game.load_game).
@@ -277,12 +287,17 @@ func load_from(l, moved_land: bool) -> void:
 			b.variant = int(e[4])
 			b.turn = int(e[5]) % 4
 			g._seat(b)
+		var paid := {}
+		if e.size() > 8 and typeof(e[8]) == TYPE_DICTIONARY:
+			for r: String in e[8]:
+				if D.RES.has(r) and float(e[8][r]) > 0.0:
+					paid[r] = int(e[8][r])
 		if b == null or busy(b):   # no place for it any more: the materials go back
-			var cost := D.cost(e[1], 0)
+			var cost: Dictionary = paid if not paid.is_empty() else D.cost(e[1], 0)
 			for r: String in cost if not e[0] else {}:
 				g.res[r] = float(g.res[r]) + float(cost[r])
 			continue
-		var j := begin(b, e[0])
+		var j := begin(b, e[0], paid if not paid.is_empty() else D.cost(b.id, b.lvl if e[0] else 0))
 		var goods: Array = []
 		for r in e[6]:
 			if D.RES.has(r):
@@ -452,7 +467,7 @@ func _hand(j: Job, h: Hand, dt: float) -> void:
 				j.wait = 0.0
 				j.done = mini(j.done + 1, j.loads.size())
 				_show(j)
-				g.sound.emit("sack_drop" if h.r != "kayu" else "pound", Vector3(u.pos.x, 0.2, u.pos.y))
+				g.sound.emit("sack_drop" if h.r != "kayu" and h.r != "tarah" else "pound", Vector3(u.pos.x, 0.2, u.pos.y))
 		"drop":
 			u.state = "led"
 			u.cargo = ""

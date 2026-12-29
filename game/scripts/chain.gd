@@ -66,7 +66,7 @@ const SAYS := {
 	"keris": ["arms"],
 	"emas": ["training"],
 	"air": ["fields"],
-	"tarah": ["cheaper"],   # hewn timber: one beam pays for two logs in any cost
+	"tarah": ["cheaper"],   # hewn timber: one beam pays for two of timber in any cost
 }
 ## Buildings whose keys in data.gd do not say what goes in and what comes of it.
 const OWN := {
@@ -94,6 +94,7 @@ const T := {
 	"without": ["缺%s，照样做，慢一些", "No %s: working without it, slower", "Tiada %s: tetap bekerja, lebih perlahan"],
 	"trees": ["附近没有树了，先等等", "No trees in reach: waiting", "Tiada pokok berdekatan: menunggu"],
 	"spare": ["还没有多余的货可卖", "Nothing to spare yet: waiting", "Belum ada barang lebihan: menunggu"],
+	"plain": ["没有多余的%s：全用%s", "No %s to spare: paid in %s alone", "Tiada %s lebihan: dibayar dengan %s sahaja"],
 	"or": ["或", " or ", " atau "],
 	"both": ["、", " or ", " dan "],
 	"comma": ["、", ", ", ", "],
@@ -115,6 +116,15 @@ static func met(g: Game, r: String) -> bool:
 		if g.built(id) > 0:
 			return true
 	return false
+
+## What the better way of working (Ways, D.BETTER) puts in place of the usual goods at a workshop, or with the
+## builders ("build"): {the usual good: the better one}. Empty for nearly all of them.
+static func better(g: Game, id: String) -> Dictionary:
+	var w: Dictionary = g.ways.of(id) if g != null else D.BETTER.get(id, {})
+	var out := {}
+	for r: String in w.get("swap", {}):
+		out[r] = str(w["swap"][r][0])
+	return out
 
 ## The goods under these keys of a building, those the player has not met left out.
 static func _goods(g: Game, id: String, keys: Array) -> Array:
@@ -140,7 +150,7 @@ static func users(r: String) -> Array:
 	var others: Array = []
 	for id: String in D.ORDER:
 		var def: Dictionary = D.B[id]
-		if def.get("in", {}).has(r) or def.get("any", {}).has(r):
+		if def.get("in", {}).has(r) or def.get("any", {}).has(r) or better(null, id).values().has(r):
 			shops.append(id)
 		else:
 			for key: String in ["keep", "pour", "grill", "sell"]:
@@ -196,6 +206,10 @@ static func steps(id: String, g: Game = null) -> Array:
 		return (OWN[id] as Array).duplicate(true)
 	var out: Array = []
 	var need := _goods(g, id, ["in", "any", "keep", "pour", "grill", "sell"])
+	var alt := better(g, id)
+	for r: String in alt:   # the better good may stand in for the usual one
+		if need.has(r) and not need.has("/" + str(alt[r])) and (g == null or g.good_known(alt[r])):
+			need.insert(need.find(r) + 1, "/" + str(alt[r]))
 	if not need.is_empty():
 		out.append(need)
 	var r := _makes(id)
@@ -307,7 +321,28 @@ static func lack(g: Game, b: Game.Bld) -> Dictionary:
 		return {"marks": none, "say": t("wait", [t("both").join(words)])}
 	if not way.is_empty():
 		return {"marks": way, "say": t("come", [_names(way, t("comma"))])}
+	# nothing is wanting for the usual way. Its better way (Ways) may still want a good the kampung knows: it works on meanwhile
+	var alt := better(g, b.id)
+	var poor: Array = Array(g.ways.lacking(b)).filter(func(r: String) -> bool: return alt.values().has(r) and g.good_known(r))
+	if not poor.is_empty() and b.workers > 0:
+		return slower(poor, poor.map(func(r: String) -> String: return str(alt.find_key(r))))
 	return {}
+
+## The builders' better way (Ways.bill), for a price that is shown: this cost asks for a good a better one could pay,
+## the kampung knows the better one, and none of it can be spared. {} otherwise: also when some of it does go in,
+## for the price then says so itself.
+static func plain(g: Game, cost: Dictionary) -> Dictionary:
+	var alt := better(g, "build")
+	var bill := g.bill(cost)
+	var none: Array = []
+	var with: Array = []
+	for r: String in alt:
+		if cost.has(r) and not bill.has(alt[r]) and g.good_known(alt[r]):
+			none.append(alt[r])
+			with.append(r)
+	if none.is_empty():
+		return {}
+	return {"marks": none, "say": t("plain", [_names(none, t("both")), _names(with, t("comma"))])}
 
 # ---------- on the screen ----------
 

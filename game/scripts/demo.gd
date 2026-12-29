@@ -2,9 +2,12 @@ class_name Demo
 extends RefCounted
 ## Scripted set-ups used only for automated checks and screenshots (`-- --demo=town --shot=out.png`).
 
+## (Not the goods of the workshops: a ready-made town has none until its own workshops make them, so that what it
+## pays and is offered stays what it was.)
 static func rich(g: Game, n := 9000.0) -> void:
 	for r: String in D.RES:
-		g.res[r] = n
+		if not D.WORKSHOP_GOODS.has(r):
+			g.res[r] = n
 	g.cap = 99999
 
 static func build(g: Game, id: String, i: int, j: int, lvl := 1, exact := false) -> Game.Bld:
@@ -153,6 +156,8 @@ static func run(m: Node, kind: String) -> void:
 		for id: String in town:
 			put(g, id, lv)
 		g.troops = 3 if kind == "town" else 6
+		for r: String in D.WORKSHOP_GOODS:   # a town that has stood for years saw its first beam long ago (Firsts), should the
+			g.firsts.seen[r] = true            # workshops be placed in it (--placed=bangsal,busut): no note in the middle of a picture
 		# paths from every work site to where its goods go
 		g.recompute()
 		for b in g.blds.duplicate():
@@ -1343,6 +1348,7 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	if saving:
 		first.erase("kedai")
 		first.erase("sinseh")
+	first.append_array(FIRST_WOOD)   # (they stand only in one's own kampung)
 	for id: String in first:
 		for b in g.blds:
 			if id == "perigi" and (float(g.res["air"]) >= 100.0 or g.count("warung") + g.count("lihing") + g.count("sinseh") + g.count("tukang") + g.count("kedai") == 0):
@@ -1361,6 +1367,7 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	care.append_array(rest)
 	rest = care
 	rest.append_array(["warung", "ladang", "tukang", "sekolah", "hospital", "pasar", "tabib", "sinseh", "lihing", "chetti"])
+	rest.append_array(FIRST_WOOD)
 	for id: String in rest:
 		for b in g.blds:
 			if b.id != id:
@@ -1517,6 +1524,13 @@ static func put_near(g: Game, id: String, at: Vector2i, lvl := 1) -> Game.Bld:
 		g.recompute()
 		b.workers = mini(1, b.slots)
 	return b
+
+## The workshops of the product chains that the auto-player builds and staffs in its own kampung, and the timber it
+## wants in the stores before it starts on a charcoal mound (the shed it builds as soon as it may).
+## (They are not part of the ready-made towns of --demo: four more pairs of hands there are four more villagers, and
+## every check that looks for somebody in particular in that town would meet other people.)
+const FIRST_WOOD: Array[String] = ["bangsal", "busut"]
+const WOOD_SPARE := 150.0
 
 static func try_build(g: Game, id: String, near := Vector2(-1, -1)) -> bool:
 	if g.works.pending(id) > 0:
@@ -1783,6 +1797,10 @@ static func bot(m: Node, dt: float) -> void:
 		wish.append("kedai_tuak")
 	if c2 and g.run == null:   # somewhere to play, last of all (not in a short run, whose goods are counted)
 		wish.append_array(["sepak_raga", "padang"])
+	if g.run == null:   # the workshops of the wood chain (never in a short run): the shed as soon as it may stand, since
+		wish.push_front("bangsal")   # a beam does the work of two logs; the mound once timber can be spared for it
+		if float(g.res["kayu"]) >= WOOD_SPARE:
+			wish.append("busut")
 	if g.pop >= 12 and not hungry_soon and not bare:
 		for id: String in wish:
 			# (in the second chapter a new shop need not wait for idle hands: plan_jobs gives every shop its first pair)

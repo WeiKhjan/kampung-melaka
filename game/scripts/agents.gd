@@ -305,9 +305,16 @@ func _unit(kind: String, role: String, p: Vector2, variant := 0, animal := false
 	u.serial = _people
 	u.gait = 0.94 + 0.12 * fposmod(u.serial * 0.618, 1.0)
 	u.node = Chars.make_animal(kind) if animal else Chars.make(kind, variant, age)
+	if not animal:
+		Chars.set_person(u.node, _who(u))
 	add_child(u.node)
 	_place(u)
 	return u
+
+## The number by which a figure is told who it is (Chars.set_person: who of the old walks with a stick): the number
+## they keep for good where they have one, else the one of this visit.
+func _who(u: Unit) -> int:
+	return u.pid if u.pid > 0 else 100000 + u.serial
 
 ## Other clothes on the same figure (Chars.redress): what they hold, their mood, their seat and where they stand stay.
 func _reskin(u: Unit, kind: String, set_ := "") -> void:
@@ -326,6 +333,7 @@ func relook(u: Unit) -> void:
 	u.node.queue_free()
 	u.tool = false
 	u.node = Chars.make(u.kind, u.variant, u.age, u.togs, _own_kind(u) if D.COMM_INFO.has(u.comm) and u.role in ["villager", "kin"] else "")
+	Chars.set_person(u.node, _who(u))
 	var now: Anim.Rig = u.node.get_meta(&"rig")
 	now.mood = was.mood
 	now.sit = was.sit
@@ -396,7 +404,8 @@ func _local(b: Game.Bld, q: Vector2) -> Vector2:   # stand
 	var o := q - Vector2(b.i, b.j) - Vector2(b.w() * 0.5, b.d() * 0.5)
 	var cs := cos(b.rot)
 	var sn := sin(b.rot)
-	return b.plan() * 0.5 + Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)
+	var l := Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)
+	return b.plan() * 0.5 + (Vector2(-l.x, l.y) if b.flip else l)
 
 ## The way between two points in and about a building, round its posts, pots and walls.
 func indoors(b: Game.Bld, from: Vector2, to: Vector2, as_seen := false) -> PackedVector2Array:   # stand
@@ -429,7 +438,7 @@ func ground_y(p: Vector2) -> float:   # stand
 
 func pier_at(p: Vector2) -> Game.Bld:   # stand
 	for b in g.blds:
-		if b.id in Solid.ON_WATER and b.cut.has_point(p):
+		if (b.id in Solid.ON_WATER or b.id in Solid.DECKS) and b.cut.has_point(p):
 			return b
 	return null
 
@@ -1023,6 +1032,8 @@ func step(u: Unit, dt: float) -> bool:
 			_face(u, d, dt)
 		return u.pi >= u.path.size()
 	var sp := u.speed * u.gait * EASE * g.speed_at(u.pos) * g.walk_mul   # people walk faster on a path
+	if u.age == 2 and g.run == null and (u.node.get_meta(&"rig") as Anim.Rig).stick != "":
+		sp *= STICK_PACE   # the old with a walking stick take their time (not in a Cabaran run, which goes as it always went)
 	if u.tipsy > 0:
 		sp *= TIPSY_PACE   # tavern
 		if _tipsy_way(u, dt):
@@ -1113,6 +1124,7 @@ func _tipsy_stop(u: Unit, dt: float) -> void:
 					g.sound.emit("cough", Vector3(u.pos.x, 0.3, u.pos.y))
 
 const EASE := 1.05
+const STICK_PACE := 0.86   # how fast somebody old goes who walks with a stick, times a walk
 const TIPSY_PACE := 0.68   # tavern: how fast one gets home after a cup or two
 
 ## Turn toward a direction: quick at first, settling softly, never faster than a person spins on their heel.
@@ -1393,12 +1405,12 @@ func _rice(dt: float) -> void:
 			_parted[b] = who
 			g.part_rice(b, who)
 
-const STEADY := ["work", "ev_at", "ill_at", "post", "chore", "chop", "yard", "sleep", "play", "tag", "school", "led", "lodge"]
+const STEADY := ["work", "ev_at", "ill_at", "post", "chore", "chop", "log", "yard", "sleep", "play", "tag", "school", "led", "lodge"]
 const GAZE_DARK := 0.3      # how dark it must be before anybody goes to look at the lights on the water (DaySky.night)
 const GAZE_ODDS := 0.3      # how often somebody with nothing to do then does
 const GAZE_FAR := 10.0      # how far they will walk for it, tiles
 const GAZE_STAY := [14.0, 26.0]   # seconds on the bank
-const HAILING := ["stroll", "to_work", "ev_walk", "ev_out", "home", "idle", "rest", "go", "to_tree"]
+const HAILING := ["stroll", "to_work", "ev_walk", "ev_out", "home", "idle", "rest", "go", "to_tree", "to_log"]
 
 ## Two people pass: they greet one another in their own way, or, with a load in the arms, just look and smile.
 func _meet(u: Unit, m: Unit) -> void:
@@ -2210,7 +2222,7 @@ func _next_beat(u: Unit, b: Game.Bld) -> void:
 	for k in n:
 		u.bk = (u.bk + 1) % n
 		var q: Life.Beat = u.beats[u.bk]
-		if q.at != "" and q.at != Life.season(b.prog):
+		if q.at != "" and q.at != Life.stage(b.id, b.prog):
 			continue
 		if q.need != "" and not _met(u, b, q.need):
 			continue
@@ -2277,6 +2289,8 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 		_next_beat(u, b)
 	elif q.need != "" and u.bt < q.secs - 1.5 and not _met(u, b, q.need):
 		_next_beat(u, b)   # the workmate has gone off with a load
+	elif q.at != "" and Life.STAGES.has(b.id) and u.why == "" and q.at != Life.stage(b.id, b.prog):
+		_next_beat(u, b)   # the batch has gone on to its next step: so do they
 
 ## How fast this villager works compared with the rest: the faithful of the mosque work a little faster.
 func _pace(u: Unit) -> float:
@@ -2322,6 +2336,8 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 			if u.timer <= 0.0:
 				if _from_pile(u, b):
 					return
+				if g.run == null and _next_cut(u, b):
+					return
 				var t := g.find_tree(b)
 				var st := g.tree_stand(t, u.slot) if t.x >= 0 else Vector2i(-1, -1)
 				if st.x < 0:
@@ -2337,6 +2353,9 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				if g.is_tree(u.tree.x, u.tree.y):
 					u.state = "chop"
 					u.timer = (D.CHOP_TIME - LIFTING) / (g.work_mult() * _pace(u))
+					if g.run == null:   # one round, one tree (in the short runs a load is cut from it at a time)
+						u.timer = g.felling.round_secs(u.tree, g.work_mult() * _pace(u))
+						u.span = u.timer
 					u.beat = null
 					u.face = _trunk(u.tree) - u.pos
 				else:
@@ -2352,12 +2371,39 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				return
 			# the stance, the blows, a hand across the brow, and on the last load the call and the tree coming down (Felling)
 			u.anim = g.felling.pose(u, u.tree, u.timer)
-			if u.timer <= 0.0:
+			if u.timer <= 0.0 and g.run == null:
+				g.logs.fell(u, u.tree, u.span, g.work_mult() * _pace(u))
+				if not _next_cut(u, b):
+					u.state = "idle"
+			elif u.timer <= 0.0:
 				var r := g.out_res(b)
 				var n := g.batch(b)
 				if g.chop(u.tree):
 					g.felling.down(u.tree, u)
 				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.drop_for(u.pos, r))   # (home onto the camp's pile when the stores have plenty)
+		"to_log":
+			u.anim = "walk"
+			if step(u, dt):
+				if g.logs.lying.has(u.tree):
+					u.state = "log"
+					u.timer = g.logs.work(u.tree, b) / (g.work_mult() * _pace(u))
+					u.beat = null
+					u.face = g.logs.place(u.tree) - u.pos
+				else:
+					u.state = "idle"
+					u.timer = 0.2
+		"log":   # a load of the felled tree is cut to length, or only made ready, and shouldered
+			b.active += 1
+			b.eff += _pace(u)
+			_face(u, u.face, dt)
+			u.anim = "saw_log" if g.logs.work(u.tree, b) > LyingLogs.SAWING else "squat"
+			if u.timer <= 0.0:
+				if not g.logs.take(u.tree):
+					u.state = "idle"
+					return
+				var r := g.out_res(b)
+				var n := g.batch(b)
+				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.drop_for(u.pos, r))
 		"to_work":
 			u.anim = "walk"
 			if step(u, dt):
@@ -2378,6 +2424,25 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 		_:
 			u.state = "idle"
 			u.timer = 0.0
+
+## Off to the next tree or the logs of one that is down (LyingLogs.next); false if there is neither.
+func _next_cut(u: Unit, b: Game.Bld) -> bool:
+	var what := g.logs.next(u, b)
+	if what.is_empty():
+		return false
+	var t: Vector2i = what[1]
+	if what[0] == "log":
+		u.tree = t
+		u.state = "to_log"
+		go(u, g.logs.stand_by(t, u, b), true)
+		return true
+	var st := g.tree_stand(t, u.slot)
+	if st.x < 0:
+		return false
+	u.tree = t
+	u.state = "to_tree"
+	go(u, _stand_by(t, st, u), true)
+	return true
 
 ## The nursery's people: a basket of saplings on the back out to the nearest bare clearing, each one set in the
 ## ground and watered, and back for more; with nothing to replant, the seed beds in the yard.
@@ -3771,13 +3836,15 @@ func _set_lying(u: Unit, on: bool) -> void:
 func _world(b: Game.Bld, x: float, z: float) -> Vector2:
 	var half := Vector2(b.w() * 0.5, b.d() * 0.5)
 	var o := Vector2(x, z) - b.plan() * 0.5   # tools: a turned building keeps its own plan
+	if b.flip:
+		o.x = -o.x
 	var cs := cos(b.rot)
 	var sn := sin(b.rot)
 	return Vector2(b.i, b.j) + half + Vector2(o.x * cs + o.y * sn, -o.x * sn + o.y * cs)
 
 ## A facing of a building's own frame (0 = toward the front, PI/2 = toward +x) as a direction on the map.
 func _dir(b: Game.Bld, a: float) -> Vector2:
-	var f := Vector2(sin(a), cos(a))
+	var f := Vector2(-sin(a) if b.flip else sin(a), cos(a))
 	var cs := cos(b.rot)
 	var sn := sin(b.rot)
 	return Vector2(f.x * cs + f.y * sn, -f.x * sn + f.y * cs)
