@@ -975,7 +975,7 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 		return _extra("", "kid", comms, near, fem) if _count("kid") < kids_max() or _pooled("kid") else null
 	var best: Agents.Unit = null
 	var bd := 1e9
-	var keeper: Agents.Unit = null   # of a market or a shop: only if there is nobody else for the part
+	var keeper: Agents.Unit = null   # of a shop, and last of all of the market: only if there is nobody else for the part
 	if who != "kin":
 		for u in g.agents.folk:
 			if ((who == "own" or who == "rest") and not comms.has(u.comm)) or (who == "guest" and comms.size() < 5 and comms.has(u.comm)):
@@ -983,7 +983,7 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 			if fem >= 0 and u.fem != (fem == 1):
 				continue
 			if not at_leisure(u):
-				if keeper == null and g.selling.minds(u) and u.director == null and not u.led and u.ill <= 0.0 and not u.gone and not (u.state in ["sleep", "home", "haul", "pickup"]):
+				if (keeper == null or keeper.work.id == "tukar") and g.selling.minds(u) and u.director == null and not u.led and u.ill <= 0.0 and not u.gone and not (u.state in ["sleep", "home", "haul", "pickup"]):
 					keeper = u
 				continue
 			var d := u.pos.distance_to(near) + (0.0 if u.node.visible else 3.0)

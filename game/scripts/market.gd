@@ -16,7 +16,7 @@ const LOOK := 0.5          # seconds between looks at who is wanted where
 const GOING := 0.555       # nobody sets out for a market after this
 const DEAL := 9.0          # a bargain (the length of "haggle" and "haggle_sell")
 const PASS := 3.4          # paying, and taking what was bought
-const REST := 70.0         # seconds before somebody goes shopping again
+const REST := 45.0         # seconds before somebody goes shopping again
 const TIMES := 4           # and how often in a day
 const FAR := 26.0          # tiles; the old do not go so far
 const FAR_OLD := 18.0
@@ -176,11 +176,15 @@ func _call(b: Game.Bld) -> void:
 		return
 	var here := 0
 	var all := 0
+	var first := 0   # customers of the market, there or on the way: it is served before the shops
 	for v in visits:
 		if v.lead == null and v.stage != "home":
 			all += 1
+			first += int(v.b.id == "tukar")
 			here += int(v.b == b and not (v.stage in ["pay", "take", "chat"]))   # (whoever is about to leave makes room for the next)
 	if here >= n or all >= mini(4 if Prefs.low else 10, maxi(2, g.pop / 6)):
+		return
+	if first == 0 and b.id != "tukar" and here > 0 and _market_waits():
 		return
 	var u := _whom(b)
 	if u == null:
@@ -190,6 +194,10 @@ func _call(b: Game.Bld) -> void:
 		_next[b] = _rng.randf_range(2.0, 7.0) if here > 0 else 1.0
 	else:
 		_next[b] = 4.0
+
+func _market_waits() -> bool:
+	var b := g.find("tukar")
+	return b != null and want(b) > 0
 
 ## Somebody free to go: the nearer the likelier, and first of all those who have not been today.
 func _whom(b: Game.Bld) -> Agents.Unit:
@@ -674,20 +682,20 @@ func _mind() -> void:
 		else:
 			_keep.erase(b)
 
-## The trader of the Barter Market is ill: while they are nursed, somebody without work keeps it (and stays; the other
-## finds something else to do).
+## The trader of the Barter Market is ill, or away with a party or a building's crew: somebody without work keeps it (and
+## stays; the other finds something else to do).
 func _well() -> void:
 	var b := g.find("tukar")
 	if b == null or b.workers <= 0 or not g.on_shift(b):
 		return
-	var ill: Agents.Unit = null
+	var away: Agents.Unit = null
 	for u in g.agents.folk:
 		if u.work == b:
-			if u.ill <= 0.0:
+			if u.ill <= 0.0 and u.director == null:
 				return
-			ill = u
-	if ill != null:
-		_stand_in(b, ill)
+			away = u
+	if away != null:
+		_stand_in(b, away)
 
 ## Could this one change places with `u` for good? One of several at a workshop that has nothing to do just now (its
 ## store full, or waiting for something), or that makes nothing: so nothing is made the less.
