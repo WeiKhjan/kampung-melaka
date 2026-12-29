@@ -3296,6 +3296,7 @@ func set_opened(list: Array) -> void:
 # same in another colour. Only a tile with nothing growing on it of its own still gets a wash on the ground.
 
 const MARK_TINT := Color(1.0, 0.62, 0.16)
+var _marks_bold := false     # while the player is marking the whole crowns are washed, not only lined
 var _picked := {}            # "mark" / "hover" -> {MultiMesh of the wood -> [its MultiMesh here, the nodes that draw it]}
 var _pick_mats := {}         # "mark" / "hover" -> [the material of the wash, those of the line (one to each side)]
 var _crowns := {}            # tile index -> [[middle on the ground, reach, top, foot], ...] of its tall plants
@@ -3415,7 +3416,7 @@ func _redress_picked() -> void:
 ## others. A marked tile with nothing of its own growing on it gets a warm wash on the ground.
 func show_marks(list: Array) -> void:
 	_pick_stale = false
-	var bare := _pick_out("mark", list, Color(MARK_TINT, 0.16), Color(MARK_TINT, 1.0), 1, 4)
+	var bare := _pick_out("mark", list, Color(MARK_TINT, 0.42 if _marks_bold else 0.16), Color(MARK_TINT, 1.0), 1, 4)
 	if _marks == null:
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(1.3, 1.3)
@@ -3452,6 +3453,30 @@ func show_marks(list: Array) -> void:
 		_marks.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(t.x + 0.5, _look_h(t.x + 0.5, t.y + 0.5) + 0.07, t.y + 0.5)))
 	_marks.visible_instance_count = bare.size()
 
+## While the clearing tool is in hand its marks are to be seen at a glance: the crowns themselves turn warm.
+func bold_marks(on: bool) -> void:
+	if on != _marks_bold:
+		_marks_bold = on
+		if _pick_args.has("mark"):
+			show_marks(_pick_args["mark"][1])
+
+## The trees the hand of the guide passes over (Laying): lit as if they were being marked (an empty list: none).
+func show_lit(list: Array) -> void:
+	_pick_out("hover", list, Color(MARK_TINT, 0.42), Color(1.0, 0.86, 0.4), 2, 6)
+
+## The top of what grows on a tile, where a sign over it may stand.
+func crown_top(t: Vector2i) -> Vector3:
+	var key := t.y * N + t.x
+	var top := Vector3(t.x + 0.5, _look_h(t.x + 0.5, t.y + 0.5) + 0.3, t.y + 0.5)
+	if _cleared.has(key) or _opened.has(key):
+		return top
+	if not _crowns.has(key):
+		_crowns[key] = _measure_crowns(key)
+	for c: Array in _crowns[key]:
+		if float(c[2]) > top.y:
+			top = Vector3((c[0] as Vector2).x, float(c[2]), (c[0] as Vector2).y)
+	return top
+
 ## The clearing tool's cursor: the trees of this tile picked out in `col` (Vector2i(-1, -1): none). False if the
 ## tile has nothing growing on it to show.
 func show_hover(t: Vector2i, col := Color.WHITE) -> bool:
@@ -3469,22 +3494,34 @@ func tree_under(o: Vector3, d: Vector3, ok: Callable) -> Vector2i:
 		return Vector2i(-1, -1)
 	var p := o + d * ((o.y - 9.0) / -d.y) if o.y > 9.0 else o   # no tree is taller
 	var step := d * 0.07
+	var over := Vector2i(-99, -99)
+	var near: Array = []   # the crowns over this tile and those beside it: gathered once a tile, for a slide looks many times
+	var top := 0.0
 	while p.y > -0.5:
-		var ci := int(floor(p.x))
-		var cj := int(floor(p.z))
-		for dj in [0, -1, 1]:
-			for di in [0, -1, 1]:
-				var i: int = ci + di
-				var j: int = cj + dj
-				if i < 0 or j < 0 or i >= N or j >= N:
-					continue
-				var key := j * N + i
-				if not _crowns.has(key):
-					_crowns[key] = _measure_crowns(key)
-				for c: Array in _crowns[key]:
-					if p.y <= float(c[2]) and Vector2(p.x, p.z).distance_to(c[0]) <= float(c[1]) and p.y >= float(c[3]) - 0.2:
-						if not _cleared.has(key) and not _opened.has(key) and not _hidden.has(key) and ok.call(Vector2i(i, j)):
-							return Vector2i(i, j)
+		var c0 := Vector2i(int(floor(p.x)), int(floor(p.z)))
+		if c0 != over:
+			over = c0
+			near.clear()
+			top = -1.0
+			for dj: int in [0, -1, 1]:
+				for di: int in [0, -1, 1]:
+					var i := c0.x + di
+					var j := c0.y + dj
+					if i < 0 or j < 0 or i >= N or j >= N:
+						continue
+					var key := j * N + i
+					if _cleared.has(key) or _opened.has(key) or _hidden.has(key):
+						continue
+					if not _crowns.has(key):
+						_crowns[key] = _measure_crowns(key)
+					for c: Array in _crowns[key]:
+						near.append([c, Vector2i(i, j)])
+						top = maxf(top, float(c[2]))
+		if p.y <= top:
+			for e: Array in near:
+				var c: Array = e[0]
+				if p.y <= float(c[2]) and Vector2(p.x, p.z).distance_to(c[0]) <= float(c[1]) and p.y >= float(c[3]) - 0.2 and ok.call(e[1]):
+					return e[1]
 		p += step
 	return Vector2i(-1, -1)
 

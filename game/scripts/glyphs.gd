@@ -38,7 +38,7 @@ const NAMES := [
 	"basic", "decor", "town", "none",
 	"walk", "chat", "sit", "cat",
 	"book", "order", "tuak",
-	"garb",
+	"garb", "undo", "axe",
 ]
 
 static var _cache := {}
@@ -517,6 +517,15 @@ static func _sketch(p: Pen, name: String, col: Color) -> void:
 		"back":
 			p.pl([11, 5.5, 4.5, 12, 11, 18.5], k, 2.5)
 			p.l(4.5, 12, 19.5, 12, k, 2.5)
+		"undo":   # an arrow that turns back
+			p.pl([6.5, 9.5, 14.5, 9.5], k, 2.6)
+			p.a(14.5, 14.0, 4.5, -90.0, 90.0, k, 2.6)
+			p.l(14.5, 18.5, 8, 18.5, k, 2.6)
+			p.pl([10.5, 5, 5.5, 9.5, 10.5, 14], k, 2.6)
+		"axe":
+			p.l(7, 20, 15.5, 5.5, k, 4.2)
+			p.l(7, 20, 15.5, 5.5, WOOD, 2.0)
+			p.fb([10.8, 7.2, 14.2, 2.6, 20.8, 6.2, 20.2, 12.6, 14.2, 10.6], STONE)
 		"down":
 			p.pl([6, 9.5, 12, 15.5, 18, 9.5], k, 2.5)
 		"right":

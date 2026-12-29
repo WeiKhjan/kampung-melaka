@@ -135,6 +135,7 @@ class Unit:
 	var seen := true         # somewhere in the picture
 	var afloat := false       # boats: in a sampan on a lane between two landings (a beast: swimming there)
 	var worn_f := false
+	var wet := false           # in the water at play: whatever they carry is laid by (WaterPlay._hands)
 	var aboard := false       # in the boat the player steers (Boating): they stand at deck_y, whatever is below
 	var deck_y := 0.0
 	var sph := -1.0           # phase of the animation when last seen (for its sounds)
@@ -400,7 +401,7 @@ func _floor_now(u: Unit) -> float:   # stand
 				break
 	if b == null or b.id == "jalan" or b.mesh == null:
 		return u.lift
-	var gr := Solid.of(b)
+	var gr := Solid.seen(b) if u.led else Solid.of(b)
 	if not gr.ready:
 		return u.lift
 	return Solid.level(gr, _local(b, u.pos), u.sl)
@@ -414,10 +415,10 @@ func _local(b: Game.Bld, q: Vector2) -> Vector2:   # stand
 	return b.plan() * 0.5 + (Vector2(-l.x, l.y) if b.flip else l)
 
 ## The way between two points in and about a building, round its posts, pots and walls.
-func indoors(b: Game.Bld, from: Vector2, to: Vector2) -> PackedVector2Array:   # stand
+func indoors(b: Game.Bld, from: Vector2, to: Vector2, as_seen := false) -> PackedVector2Array:   # stand
 	var out := PackedVector2Array()
 	if b.mesh != null and b.id != "jalan":
-		var gr := Solid.of(b)
+		var gr := Solid.seen(b) if as_seen else Solid.of(b)   # (as_seen: for whoever the player walks, see Solid.seen)
 		if gr.ready:
 			for q in Solid.way(gr, _local(b, from), _local(b, to)):
 				out.append(_world(b, q.x, q.y))
@@ -1614,8 +1615,8 @@ func _dress(u: Unit) -> void:
 	if b != null:
 		both = Cargo.item(Cargo.pack(b.load.trim_prefix("cargo_"), 0, 1)) if b.load.begins_with("cargo_") else b.load
 		head = b.lh
-	Chars.set_item(n, "r", u.hold if u.state in SEATED else "")
-	Chars.set_item(n, "l", "")
+	Chars.set_item(n, "r", "none" if u.wet else (u.hold if u.state in SEATED else ""))
+	Chars.set_item(n, "l", "none" if u.wet else "")
 	Chars.set_item(n, "both", both)
 	Chars.set_item(n, "head", head)
 	Chars.set_item(n, "shoulder", shoulder)
@@ -2305,7 +2306,7 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 			u.lift = u.perch_y
 		return
 	u.lift = u.perch_y
-	u.anim = q.anim
+	u.anim = q.anim if b.id != "kandang" else ("walk" if PenBeast.walking_back(u, b) else PenBeast.shown(u, b, q.anim))   # with the pen's buffalo, or a chore without it
 	if q.turn or u.face != Vector2.ZERO:
 		_face(u, u.face, dt)
 	u.bt -= dt
