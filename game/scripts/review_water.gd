@@ -175,6 +175,9 @@ static func check(m: Node) -> void:
 	_calm(g)
 	w.set_process(false)   # (the clock is in our hand)
 	w.force = true
+	w._wt = 0.0   # (the surf from its beginning, not from when the engine was started)
+	w.rng.seed = 20241
+	w._went = {}
 	g.sky.t = 0.42
 	for k in 3:
 		await m.get_tree().process_frame
@@ -585,13 +588,13 @@ static func check(m: Node) -> void:
 	for an: String in WaterPlay.MINE:
 		if not Anim.ANIMS.has(an):
 			missing.append(an)
-	for it: String in ["bamboo_tube", "knee_stick", "sand_heap", "crab", "husk_boat"]:
+	for it: String in ["bamboo_tube", "sand_heap", "crab", "husk_boat"]:
 		if not Anim.ITEMS.has(it):
 			missing.append(it)
 	_ok("all %d are there, and the things that go with them%s" % [WaterPlay.MINE.size(), "" if missing.is_empty() else ": missing " + ", ".join(missing)], missing.is_empty())
 	var hands := true
 	for an: String in WaterPlay.MINE:
 		var items: Dictionary = Anim.ANIMS[an]["items"]
-		hands = hands and not items.has("l") and (not items.has("r") or an == "fill_tube")
-	_ok("none of them needs what a hand may be holding (an old one's stick lies across the knees, as a thing of the scene)", hands and (Anim.ANIMS["bank_watch"]["items"] as Dictionary).get("prop", "") == "knee_stick")
+		hands = hands and not items.has("l") and (not items.has("r") or an in ["fill_tube", "bank_watch"])
+	_ok("none of them needs what a hand may be holding (but for the old one who looks on, the stick across the knees)", hands and (Anim.ANIMS["bank_watch"]["items"] as Dictionary).get("r", "") == "@stick")
 	print("WATERPLAY all well" if _bad.is_empty() else "WATERPLAY %d wrong: %s" % [_bad.size(), "; ".join(_bad)])

@@ -25,12 +25,14 @@ const NONE := Vector3(0.001, 0.001, 0.001)   # size of a prop that is not there
 
 const WATER := Color(0.72, 0.9, 0.97)
 const FOAM := Color(0.95, 0.98, 1.0)
+const DROP := Color(0.9, 0.97, 1.0)
+const RING := [0.62, 0.45, 0.28, 0.14]   # how thick the foam of a ripple is as it widens
 const SAND := Color(0.8, 0.7, 0.5)
 const BAMBOO := Color(0.74, 0.7, 0.38)
 const LEAF := Color(0.33, 0.62, 0.24)
 
 static func install() -> void:
-	for id: String in ["bamboo_tube", "knee_stick", "sand_heap", "crab", "husk_boat", "splash_fan"]:
+	for id: String in ["bamboo_tube", "sand_heap", "crab", "husk_boat", "splash_fan"]:
 		Anim.register_item(id, _item.bind(id), "r" if id == "bamboo_tube" else "prop")   # (the things of a scene are props: nobody's hand is needed for them)
 	Anim.register("fall_shower", {"fn": _fall_shower, "len": 6.0, "face": "happy", "blend": 0.4})
 	Anim.register("splash_at", {"fn": _splash_at, "len": 1.7, "items": {"prop": "splash_fan"}, "face": "laugh", "blend": 0.2})
@@ -42,7 +44,7 @@ static func install() -> void:
 	Anim.register("feet_in", {"fn": _feet_in, "len": 4.0, "seated": true, "face": "calm"})
 	Anim.register("wash_hair", {"fn": _wash_hair, "len": 7.0, "seated": true, "face": "calm"})
 	Anim.register("fill_tube", {"fn": _fill_tube, "len": 7.0, "seated": true, "items": {"r": "bamboo_tube"}, "face": "focus"})
-	Anim.register("bank_watch", {"fn": _bank_watch, "len": 9.0, "seated": true, "items": {"prop": "knee_stick"}, "face": "happy"})
+	Anim.register("bank_watch", {"fn": _bank_watch, "len": 9.0, "seated": true, "items": {"r": "@stick"}, "face": "happy"})
 	Anim.register("wave_flee", {"fn": _wave_flee, "len": 0.4, "stride": 0.5, "rate_max": 3.4, "pace": 1.4, "face": "cheer"})
 	Anim.register("wave_jump", {"fn": _wave_jump, "len": 1.0, "face": "cheer", "blend": 0.15})
 	Anim.register("sand_dig", {"fn": _sand_dig, "len": 6.0, "seated": true, "items": {"prop": "sand_heap"}, "face": "focus"})
@@ -62,9 +64,6 @@ static func _item(id: String) -> ArrayMesh:
 			for y: float in [-0.06, 0.05, 0.16, 0.24]:
 				b.torus(0.022, 0.003, 0, y, 0, BAMBOO.darkened(0.3), MB.COL, 8, 3)
 			b.cyl(0.017, 0.017, 0.004, 0, 0.238, 0, WATER.darkened(0.25), MB.GLAZE, 8)
-		"knee_stick":   # the walking stick laid across the knees of somebody sitting cross-legged (in place: not held)
-			b.cyl(0.008, 0.01, 0.36, -0.18, 0.086, 0.078, wood, MB.WOOD, 5, Vector3(0, 0, -PI * 0.5))
-			b.cyl(0.011, 0.011, 0.05, 0.175, 0.086, 0.078, wood.darkened(0.25), MB.WOOD, 5, Vector3(PI * 0.5, 0, 0))
 		"sand_heap":   # a heap of wet sand before whoever kneels at it, a twig in it with a leaf for a flag
 			var wet := SAND.darkened(0.14)
 			b.lathe(PackedVector2Array([Vector2(0.1, 0.0), Vector2(0.075, 0.03), Vector2(0.04, 0.062), Vector2(0.0, 0.074)]), 0, 0, 0.22, wet, MB.COL, 9)
@@ -83,12 +82,12 @@ static func _item(id: String) -> ArrayMesh:
 			b.sph(0.003, 0.005, 0.02, 0.008, Color(0.1, 0.08, 0.08), MB.COL, Vector3.ONE, 4, 2)
 			b.sph(0.003, -0.005, 0.02, 0.008, Color(0.1, 0.08, 0.08), MB.COL, Vector3.ONE, 4, 2)
 		"splash_fan":   # a double handful of water in the air: it leaves the hands at the origin and breaks into drops along +z
-			for k in 9:
-				var u := k / 8.0
-				var wide := 0.02 + 0.075 * u
-				for q in (1 if k < 2 else 3):
-					var side := 0.0 if k < 2 else (q - 1.0) * wide
-					b.sph(lerpf(0.03, 0.013, u), side, sin(u * PI) * 0.035 + 0.012 * ((k + q) % 2), u * 0.26, WATER.lerp(Color.WHITE, 0.6 + 0.4 * u), MB.COL, Vector3(1.0, 0.8, 1.5), 5, 3)
+			for k in 34:
+				var u := (k + 0.5) / 34.0
+				var a := k * 2.39996                     # (scattered evenly round the middle of the arc)
+				var r := sqrt(fposmod(k * 0.618, 1.0)) * (0.012 + 0.07 * u)
+				b.sph(0.0055 + 0.006 * fposmod(k * 0.371, 1.0) + 0.004 * (1.0 - u), cos(a) * r, sin(u * PI) * 0.035 + sin(a) * r * 0.55, u * 0.24, DROP, MB.COL, Vector3.ONE, 6, 4)
+			return clear(b.build())
 		"husk_boat":   # half a coconut husk for a hull, a twig for a mast, a leaf for a sail; the origin at the water line
 			var husk := Color(0.5, 0.36, 0.22)
 			b.sph(0.03, 0, 0.004, 0, husk, MB.THATCH, Vector3(0.8, 0.55, 1.45), 8, 5)
@@ -98,10 +97,29 @@ static func _item(id: String) -> ArrayMesh:
 	return b.build()
 
 static var _things := {}
+static var _clear := {}
+
+## Water in the air and foam on the water: seen through, and drawn over the surface it lies on. `a`: how thick it is.
+static func clear_mat(a: float) -> StandardMaterial3D:
+	if not _clear.has(a):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.render_priority = 2
+		m.albedo_color = Color(1, 1, 1, a)
+		_clear[a] = m
+	return _clear[a]
+
+static func clear(mesh: ArrayMesh, a := 0.72) -> ArrayMesh:
+	for k in mesh.get_surface_count():
+		mesh.surface_set_material(k, clear_mat(a))
+	return mesh
 
 ## The things of the place: "rock" a low flat-topped boulder at the edge of the pool to jump from (its top at
 ## ROCK_TOP, the origin on the ground); "clothes" what is taken off before going in, folded on the bank; "ring" one
-## ripple on the water (scaled as it widens); "drops" a crown of drops thrown up; "print" a wet footprint.
+## ripple on the water (scaled as it widens); "drop" one round drop, a unit across (WaterPlay throws up a crown of them);
+## "print" a wet footprint.
 static func thing(id: String) -> ArrayMesh:
 	if _things.has(id):
 		return _things[id]
@@ -119,16 +137,14 @@ static func thing(id: String) -> ArrayMesh:
 			b.box(0.1, 0.018, 0.075, -0.005, 0.042, 0.004, Color(0.28, 0.42, 0.5), MB.CLOTH, Vector3(0, 0.35, 0))
 			b.lathe(PackedVector2Array([Vector2(0.04, 0), Vector2(0.058, 0.05), Vector2(0.05, 0.085), Vector2(0.0, 0.085)]), 0.15, 0, 0.05, Color(0.78, 0.66, 0.4), MB.WEAVE, 9)
 		"ring":
-			b.torus(0.1, 0.012, 0, 0, 0, FOAM, MB.COL, 14, 3)
-			b.torus(0.062, 0.006, 0, 0, 0, FOAM, MB.COL, 12, 3)
-		"drops":
-			for k in 16:
-				var a := TAU * k / 16.0 + 0.3 * (k % 3)
-				var r := 0.06 + 0.035 * (k % 2)
-				var h := 0.03 + 0.05 * (k % 4)
-				b.sph(0.009 + 0.004 * (k % 3), cos(a) * r, h, sin(a) * r, FOAM, MB.COL, Vector3(1, 1.8, 1), 4, 3)
-			b.sph(0.014, 0, 0.2, 0, FOAM, MB.COL, Vector3(1, 1.9, 1), 4, 3)
-			b.torus(0.06, 0.014, 0, 0.0, 0, FOAM, MB.COL, 10, 3)
+			b.torus(0.1, 0.007, 0, 0, 0, FOAM, MB.COL, 22, 3)
+			b.torus(0.066, 0.004, 0, 0, 0, FOAM, MB.COL, 18, 3)
+			_things[id] = clear(b.build(), RING[0])
+			return _things[id]
+		"drop":
+			b.sph(0.5, 0, 0, 0, DROP, MB.COL, Vector3.ONE, 7, 5)
+			_things[id] = clear(b.build())
+			return _things[id]
 		"print":
 			b.cyl(0.014, 0.014, 0.002, 0, 0, 0.012, Color(0.45, 0.38, 0.27), MB.COL, 6)
 			b.cyl(0.011, 0.011, 0.002, 0, 0, -0.012, Color(0.45, 0.38, 0.27), MB.COL, 6)
@@ -259,7 +275,7 @@ static func _fill_tube(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) 
 	var turn := Vector3(0.5, 0, 0).lerp(Vector3(1.95 + 0.04 * sin(t * 5.0), 0, 0), dip).lerp(Vector3(0.0, 0, 0), up)
 	Anim.tool(p, grip, turn, 0.09, ROOT, 0.3)
 
-## An old one on the bank, cross-legged, the stick laid across the knees and both hands on it: looking on, nodding,
+## An old one on the bank, cross-legged, the walking stick (of those who have one: AnimsCore.stick) across the knees: looking on, nodding,
 ## a chuckle, and a hand up now and then when the splashing gets wild.
 static func _bank_watch(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	Anim.seat(p, Anim.CROSSED)
@@ -271,7 +287,7 @@ static func _bank_watch(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	p[J.HEAD] = Vector3(-0.02 + sin(t * 1.3) * 0.05 - 0.12 * glee, sin(t * 0.33 + 0.5) * 0.3, 0)
 	Anim.hand(p, L, Vector3(0.085, 0.096, 0.08), ROOT, 0.5)
 	Anim.hand(p, R, Vector3(-0.085, 0.096, 0.08), ROOT, 0.5)
-	Anim.reach(p, R, Vector3(-0.1, 0.42 + 0.02 * sin(t * 8.0), 0.12), call, CHEST, 0.5)
+	Anim.reach(p, L, Vector3(0.1, 0.42 + 0.02 * sin(t * 8.0), 0.12), call, CHEST, 0.5)
 	p[J.FACE] = Vector3(0.6 * glee, maxf(0.7 * glee, 0.6 * call), 0.3)
 	p[J.EXPR] = Vector3(5.0 if glee > 0.3 else (2.0 if call > 0.3 else 1.0), glee, 0)
 

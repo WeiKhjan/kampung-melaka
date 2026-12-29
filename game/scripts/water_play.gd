@@ -66,7 +66,40 @@ const PAIRS := {
 	"swing": {"at": "pbr", "who": ["a", "k"]},      # a child swung through the water by the hands
 	"chase": {"at": "b", "who": ["k", "k"]},        # chasing along the wet line
 }
+const BARE_HEAD := ["fall", "float", "swim"]   # not in a broad straw hat
 const AGE := "kae"
+
+## What is said over heads by people at play (Says: the "scene" they are in). [中文, English, Bahasa Melayu]
+const WORDS := {
+	"water_go": [
+		["走，玩水去！", "Come, to the water!", "Jom main air!"],
+		["等等我！", "Wait for me!", "Tunggu saya!"],
+	],
+	"water_kid": [
+		["再来一次！", "Again! Again!", "Lagi! Lagi!"],
+		["水好凉啊！", "Ooh, it's cold!", "Sejuknya air!"],
+		["看我的！", "Watch me!", "Tengok saya!"],
+		["我还不想回家！", "Not home yet, please!", "Belum nak balik!"],
+	],
+	"water_sea": [
+		["浪来了，快跑！", "Here it comes, run!", "Ombak datang, lari!"],
+		["我捡到贝壳了！", "I found a shell!", "Saya jumpa kulit siput!"],
+	],
+	"water_grown": [
+		["这水真凉快。", "Ah, that is good and cool.", "Segarnya air ini."],
+		["别走太深啊！", "Not too deep, now!", "Jangan pergi dalam!"],
+		["一天的累都洗掉了。", "There goes the day's work.", "Hilang penat sehari."],
+	],
+	"water_old": [
+		["我小时候也这么玩。", "I played just so, once.", "Dulu saya pun main begini."],
+		["慢点，慢点！", "Easy now, easy!", "Perlahan-lahan!"],
+		["听他们笑，真好。", "How good to hear them laugh.", "Seronok dengar mereka ketawa."],
+	],
+	"water_home": [
+		["晒一晒就干了。", "The sun will dry us.", "Nanti kering kena matahari."],
+		["明天再来！", "Let's come again!", "Nanti kita datang lagi!"],
+	],
+}
 ## The motions that are ours alone (Life.doing reads them as "playing in the water" on the player's own villager).
 const MINE := ["fall_shower", "splash_at", "splash_hit", "tuck_jump", "come_up", "swing_hold", "swing_ride", "feet_in", "wash_hair",
 	"fill_tube", "bank_watch", "wave_flee", "wave_jump", "sand_dig", "crab_hunt", "husk_boat", "skip_stone", "dry_off"]
@@ -113,7 +146,8 @@ class Mem:
 	var step_t := 0.0
 	var trail := PackedVector2Array()   # the way they have yet to wade before anything else (round the pool from the fall, or to it)
 	var place: Place
-	var swam := false
+	var swam := false        # was, or is, where only a swimmer or a child held by the hands goes
+	var bare := false        # what they had in hand (a stick, a basket) is put by: they are in the water
 	var arc := Vector2.ZERO    # the swing: which way its middle points...
 	var arc_at := Vector2.INF  # ...from where
 
@@ -179,6 +213,29 @@ static func open(game: Game) -> WaterPlay:
 
 func joy() -> float:
 	return _joy
+
+## The sets of WORDS somebody of a party speaks from just now ([] = they are not of one).
+func words(u: Agents.Unit) -> Array:
+	for gr: Group in groups:
+		for m: Mem in gr.mem:
+			if m.u != u or m.gone:
+				continue
+			if not m.here:
+				return ["water_go"]
+			if m.away:
+				return ["water_home"]
+			if u.age == 0:
+				return ["water_kid", "water_sea"] if gr.place.kind == "beach" and m.role != "back" else ["water_kid"]
+			return ["water_old" if u.age == 2 else "water_grown"]
+	return []
+
+## Whatever they carry (a stick, a basket, a hoe) is laid by while they are in the water, and taken up again on land.
+func _hands(m: Mem) -> void:
+	var bare := _wd(m.u.pos) < 0.1 and m.u.anim != "fill_tube"
+	if bare != m.bare:
+		m.bare = bare
+		Chars.set_item(m.u.node, "r", "none" if bare else "")
+		Chars.set_item(m.u.node, "l", "none" if bare else "")
 
 # ---------- when ----------
 
@@ -805,7 +862,7 @@ func _cast(gr: Group, parts: Array = []) -> void:
 			var def: Dictionary = PARTS[r]
 			if not (def["at"] as String).contains(code) or not (def["who"] as String).contains(AGE[m.u.age]):
 				continue
-			if (r == "fall" and (pl.under == Vector2.INF or _taken(gr, r))) or (r == "jump" and pl.rock == Vector2.INF):
+			if (r == "fall" and (pl.under == Vector2.INF or _taken(gr, r))) or (r == "jump" and pl.rock == Vector2.INF) or (r in BARE_HEAD and brim(m.u)):
 				continue
 			var s := float(seen.get(r, 0.0)) + rng.randf() * 6.0 + (30.0 if _taken(gr, r) and r != "wave" else 0.0)
 			if s < low:
@@ -815,6 +872,19 @@ func _cast(gr: Group, parts: Array = []) -> void:
 	for m: Mem in gr.mem:
 		if not m.gone and not m.away:
 			_place_part(gr, m)
+
+## Has this one a broad straw hat on? (A figure is one mesh and hats do not come off: they do not go under the water in it.)
+static func brim(u: Agents.Unit) -> bool:
+	var rig: Anim.Rig = u.node.get_meta(&"rig")
+	if rig.age == 0:
+		return false
+	var garb := Outfits.figure(rig.dress_g, rig.kind)
+	if garb != "" or rig.dress_w != "":   # (no set has a broad brim, but for the woman who washes tin)
+		return garb == "" and rig.kind == "pelombong"
+	var v := posmod(rig.dress_v, VillageDress.count(rig.kind, rig.age))
+	if v >= 3:
+		return str(VillageDress.LOOKS[rig.kind][v - 3][3]) in ["porter", "stevedore", "garden", "pepper", "harvest"]
+	return str((Chars.COSTUMES[rig.kind] as Dictionary)["hat"]) in ["terendak", "brim"] or str((Chars.COSTUMES[rig.kind] as Dictionary).get("folk", "")) == "miner"
 
 func _taken(gr: Group, r: String) -> bool:
 	for o: Group in groups + [gr]:
@@ -908,7 +978,7 @@ func _place_part(gr: Group, m: Mem) -> void:
 		"skip": d = 0.1
 		"swim": d = -0.5
 		"splash": d = -0.24 if kid or (m.mate != null and m.mate.u.age == 0) else -0.32
-		"swing": d = -0.3
+		"swing": d = -0.36
 		"swung": d = -0.1
 		"chase": d = -0.02
 	if m.role != "fall" and m.role != "jump":
@@ -919,9 +989,7 @@ func _place_part(gr: Group, m: Mem) -> void:
 		var mid := (m.a + m.mate.a) * 0.5
 		m.goal = _snap(bank(pl, mid + (0.22 if m.a > m.mate.a else -0.22)), d)
 	if m.role == "swung" and m.mate != null:
-		m.goal = _snap(bank(pl, m.mate.a), -0.3) - inward(pl, m.mate.a) * 0.24
-	if m.role == "swing":
-		m.goal = _snap(base, -0.3)
+		m.goal = _snap(bank(pl, m.mate.a), -0.36) - inward(pl, m.mate.a) * 0.26
 
 # ---------- a party at the water ----------
 
@@ -973,12 +1041,14 @@ func _run(gr: Group, dt: float) -> void:
 			seen[m.role] = float(seen.get(m.role, 0.0)) + dt
 		if m.gone:
 			continue
-		if m.role == "swim":
+		if m.role == "swim" or (m.role == "swung" and m.mate != null):   # (a child held by both hands goes where the grown-up can stand)
 			m.swam = true
 		elif m.swam and -_wd(u.pos) <= m.limit:
 			m.swam = false   # (back from the swim to where the others stand)
 		deepest = maxf(deepest, -_wd(u.pos) - (SWIM if m.swam else m.limit))
 		u.at = m.t / m.tempo - dt
+		if m.here:
+			_hands(m)
 		g.agents._animate(u, dt)
 	if gr.t >= 0.0:
 		gr.t += dt
@@ -1018,6 +1088,10 @@ func _drop(gr: Group, m: Mem, well: bool) -> void:
 		return
 	Chars.set_cue(u.node, Vector3.ZERO)
 	Chars.set_mood(u.node, "")
+	if m.bare:
+		m.bare = false
+		Chars.set_item(u.node, "r", "")
+		Chars.set_item(u.node, "l", "")
 	if u.director != self:
 		return
 	if _wd(u.pos) < 0.1:   # nobody is left standing in the water
@@ -1441,16 +1515,17 @@ func _swing(pl: Place, m: Mem, dt: float) -> void:
 		return
 	var c := o.u
 	_sink(m)
-	var rest := fmod(m.t, 13.0) > 9.6   # three swings, and a breath
+	var s := fmod(m.t, 13.0)
+	var rest := s > 9.6   # three swings, and a breath
 	var w := TAU / 3.2
-	var th := 1.25 * sin(m.t * w)
-	var sp := cos(m.t * w)
+	var ease := smoothstep(0.0, 1.0, s)
+	var th := SWING_WIDE * sin(s * w) * ease
+	var sp := cos(s * w) * ease
 	if m.arc == Vector2.ZERO or m.arc_at.distance_to(u.pos) > 0.03:
 		m.arc = _arc(u.pos, -into, SWING_FAR)
 		m.arc_at = u.pos
 	var back := m.arc
 	if rest:
-		th = lerpf(th, 0.0, 0.5)
 		u.anim = "laugh"
 		c.anim = "cheer"
 		_turn(u, c.pos - u.pos, dt)
@@ -1460,7 +1535,7 @@ func _swing(pl: Place, m: Mem, dt: float) -> void:
 		_sink(o)
 		o.t = m.t
 		return
-	var dir := back.rotated(th * SWING_WIDE / 1.25)
+	var dir := back.rotated(th)
 	var hs: float = u.node.scale.y
 	var cs: float = c.node.scale.y
 	var far := SWING_FAR
@@ -1482,7 +1557,7 @@ func _swing(pl: Place, m: Mem, dt: float) -> void:
 		_sound("children_laugh", c.pos, 0.5)
 
 const SWING_FAR := 0.335
-const SWING_WIDE := 1.25
+const SWING_WIDE := 0.95
 
 ## Which way the middle of a swing points so that the child stays over water it could stand in all the way round,
 ## on the side of the grown-up that the camera sees if there is a choice.
@@ -1494,7 +1569,7 @@ static func _arc(from: Vector2, first: Vector2, far: float) -> Vector2:
 		var cost := 0.12 * (1.0 - d.dot(CAM)) + (0.0 if k == 0 else 0.02)
 		for q in 7:
 			var wd := _wd(from + d.rotated(SWING_WIDE * (q - 3) / 3.0) * far)
-			cost += maxf(wd + 0.08, 0.0) * 30.0 + maxf(-0.33 - wd, 0.0) * 30.0
+			cost += maxf(wd + 0.12, 0.0) * 30.0 + maxf(-0.58 - wd, 0.0) * 30.0
 		if cost < least:
 			least = cost
 			best = d
@@ -1572,13 +1647,22 @@ func ring(p: Vector2, size := 1.0, crown := false, up := 0.0, wait := 0.0) -> vo
 	for kind: int in ([0, 1] if crown else [0]):
 		if kind == 0 and up > 0.0:
 			continue
-		var n := MeshInstance3D.new()
-		n.mesh = AnimsWater.thing("ring" if kind == 0 else "drops")
+		var n: GeometryInstance3D
+		if kind == 0:
+			n = MeshInstance3D.new()
+			(n as MeshInstance3D).mesh = AnimsWater.thing("ring")
+		else:
+			n = MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = AnimsWater.thing("drop")
+			mm.instance_count = 12 if Prefs.low else 30
+			(n as MultiMeshInstance3D).multimesh = mm
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.position = Vector3(p.x, Terrain.WATER_Y + 0.012 + up, p.y)
 		n.visible = false
 		add_child(n)
-		_fx.append([n, -wait, 1.25 if kind == 0 else 0.6, kind, size])
+		_fx.append([n, -wait, 1.25 if kind == 0 else CROWN, kind, size])
 
 ## A wet footprint on the sand, drying away.
 func footprint(p: Vector2, yaw: float, k: int) -> void:
@@ -1593,11 +1677,36 @@ func footprint(p: Vector2, yaw: float, k: int) -> void:
 	add_child(n)
 	_fx.append([n, 0.0, 7.0, 2, 1.0])
 
+const CROWN := 0.62            # seconds the drops of a splash are in the air
+const FALLS := 5.2             # how fast they come down again
+
+## The drops of a splash, `t` seconds after it: each flies its own arc, up and outwards, and is gone where it meets the water.
+func _crown(mm: MultiMesh, t: float, size: float) -> void:
+	var k := sqrt(size)
+	var buf := PackedFloat32Array()
+	buf.resize(mm.instance_count * 12)
+	for i in mm.instance_count:
+		var h1 := fposmod(i * 0.61803, 1.0)
+		var h2 := fposmod(i * 0.37139 + 0.2, 1.0)
+		var a := i * 2.39996
+		var out := (0.035 + (0.1 + 0.34 * h1) * t) * k
+		var y := (0.55 + 1.05 * h2) * k * t - 0.5 * FALLS * t * t
+		var d := (0.011 + 0.015 * fposmod(i * 0.7548, 1.0)) * (1.0 - 0.45 * t / CROWN)
+		if y < -0.01:
+			d = 0.0
+		buf[i * 12] = d
+		buf[i * 12 + 3] = cos(a) * out
+		buf[i * 12 + 5] = d
+		buf[i * 12 + 7] = maxf(y, 0.0)
+		buf[i * 12 + 10] = d
+		buf[i * 12 + 11] = sin(a) * out
+	mm.buffer = buf
+
 func _fx_tick(dt: float) -> void:
 	for q in range(_fx.size() - 1, -1, -1):
 		var e: Array = _fx[q]
 		e[1] = float(e[1]) + dt
-		var n: MeshInstance3D = e[0]
+		var n: GeometryInstance3D = e[0]
 		var w := float(e[1]) / float(e[2])
 		if w >= 1.0 or not is_instance_valid(n):
 			if is_instance_valid(n):
@@ -1612,9 +1721,9 @@ func _fx_tick(dt: float) -> void:
 			0:
 				var r := (0.6 + 3.2 * w) * size
 				n.scale = Vector3(r, maxf(0.05, 1.0 - w * w), r)
+				n.material_override = AnimsWater.clear_mat(AnimsWater.RING[mini(int(w * 4.0), 3)])
 			1:
-				var r := (0.8 + 1.3 * w) * size
-				n.scale = Vector3(r, maxf(0.05, sin(minf(1.0, w * 1.15) * PI)) * 1.7 * size, r)
+				_crown((n as MultiMeshInstance3D).multimesh, float(e[1]), size)
 			_:
 				var s := 1.0 - smoothstep(0.35, 1.0, w)
 				n.scale = Vector3(s, 1.0, s)
@@ -1694,6 +1803,9 @@ func rose(w: Walk) -> void:
 func _me_end() -> void:
 	if _me != null and is_instance_valid(_me.u.node):
 		Chars.set_cue(_me.u.node, Vector3.ZERO)
+		if _me.bare:
+			Chars.set_item(_me.u.node, "r", "")
+			Chars.set_item(_me.u.node, "l", "")
 		_me.u.lift = 0.0
 		_me.u.sl = 0.0
 	_me = null
@@ -1707,6 +1819,7 @@ func led(w: Walk, u: Agents.Unit, dt: float) -> void:
 		return
 	m.t += dt
 	u.at = m.t / m.tempo - dt
+	_hands(m)
 	if m.st == 9:   # enough: out again
 		if _move(m, _me_from, 0.7, dt):
 			_me_end()

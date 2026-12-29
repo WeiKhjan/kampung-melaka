@@ -305,9 +305,16 @@ func _unit(kind: String, role: String, p: Vector2, variant := 0, animal := false
 	u.serial = _people
 	u.gait = 0.94 + 0.12 * fposmod(u.serial * 0.618, 1.0)
 	u.node = Chars.make_animal(kind) if animal else Chars.make(kind, variant, age)
+	if not animal:
+		Chars.set_person(u.node, _who(u))
 	add_child(u.node)
 	_place(u)
 	return u
+
+## The number by which a figure is told who it is (Chars.set_person: who of the old walks with a stick): the number
+## they keep for good where they have one, else the one of this visit.
+func _who(u: Unit) -> int:
+	return u.pid if u.pid > 0 else 100000 + u.serial
 
 ## Other clothes on the same figure (Chars.redress): what they hold, their mood, their seat and where they stand stay.
 func _reskin(u: Unit, kind: String, set_ := "") -> void:
@@ -326,6 +333,7 @@ func relook(u: Unit) -> void:
 	u.node.queue_free()
 	u.tool = false
 	u.node = Chars.make(u.kind, u.variant, u.age, u.togs, _own_kind(u) if D.COMM_INFO.has(u.comm) and u.role in ["villager", "kin"] else "")
+	Chars.set_person(u.node, _who(u))
 	var now: Anim.Rig = u.node.get_meta(&"rig")
 	now.mood = was.mood
 	now.sit = was.sit
@@ -1024,6 +1032,8 @@ func step(u: Unit, dt: float) -> bool:
 			_face(u, d, dt)
 		return u.pi >= u.path.size()
 	var sp := u.speed * u.gait * EASE * g.speed_at(u.pos) * g.walk_mul   # people walk faster on a path
+	if u.age == 2 and g.run == null and (u.node.get_meta(&"rig") as Anim.Rig).stick != "":
+		sp *= STICK_PACE   # the old with a walking stick take their time (not in a Cabaran run, which goes as it always went)
 	if u.tipsy > 0:
 		sp *= TIPSY_PACE   # tavern
 		if _tipsy_way(u, dt):
@@ -1114,6 +1124,7 @@ func _tipsy_stop(u: Unit, dt: float) -> void:
 					g.sound.emit("cough", Vector3(u.pos.x, 0.3, u.pos.y))
 
 const EASE := 1.05
+const STICK_PACE := 0.86   # how fast somebody old goes who walks with a stick, times a walk
 const TIPSY_PACE := 0.68   # tavern: how fast one gets home after a cup or two
 
 ## Turn toward a direction: quick at first, settling softly, never faster than a person spins on their heel.
@@ -2211,7 +2222,7 @@ func _next_beat(u: Unit, b: Game.Bld) -> void:
 	for k in n:
 		u.bk = (u.bk + 1) % n
 		var q: Life.Beat = u.beats[u.bk]
-		if q.at != "" and q.at != Life.season(b.prog):
+		if q.at != "" and q.at != Life.stage(b.id, b.prog):
 			continue
 		if q.need != "" and not _met(u, b, q.need):
 			continue
@@ -2278,6 +2289,8 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 		_next_beat(u, b)
 	elif q.need != "" and u.bt < q.secs - 1.5 and not _met(u, b, q.need):
 		_next_beat(u, b)   # the workmate has gone off with a load
+	elif q.at != "" and Life.STAGES.has(b.id) and u.why == "" and q.at != Life.stage(b.id, b.prog):
+		_next_beat(u, b)   # the batch has gone on to its next step: so do they
 
 ## How fast this villager works compared with the rest: the faithful of the mosque work a little faster.
 func _pace(u: Unit) -> float:

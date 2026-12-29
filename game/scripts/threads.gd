@@ -292,6 +292,7 @@ func _begin(id: String) -> Festival.Act:
 			now = ""
 		return null
 	last[id] = g.day
+	a.topic = "th_" + id   # (what its people talk about: Says)
 	if SHOWS.has(id):
 		facts["show"] = g.day
 	var first := not seen.has(id)
