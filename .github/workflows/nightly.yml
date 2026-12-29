@@ -1,0 +1,125 @@
+name: Nightly - every check with other luck
+# Every build plays its checks with the same luck, so that the same code gives the same result (build.yml). Rare faults
+# are looked for here instead, at night, where they stop no release: the same checks, some rounds of them, each with a
+# seed that was never used before. The table at the end of the run says what failed and how to play it again.
+# If anything failed the run fails, and GitHub writes to the owner by itself. It publishes nothing and changes nothing.
+on:
+  schedule:
+    - cron: "17 19 * * *"   # 03:17 in Malaysia
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: "How many rounds, each with its own seed (1 to 12)"
+        default: "3"
+      checks:
+        description: "Which checks: names or groups of tools/check.sh, with spaces between them (all: every one)"
+        default: "all"
+      seed:
+        description: "The first seed, the rounds after it take the next ones (nothing: made from the number of this run)"
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  # Its own group: it never waits for a build, nor does a build wait for it.
+  group: nightly-checks
+  cancel-in-progress: false
+env:
+  GODOT_VERSION: "4.6.3"
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      seeds: ${{ steps.plan.outputs.seeds }}
+      json: ${{ steps.plan.outputs.json }}
+      checks: ${{ steps.plan.outputs.checks }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which checks, and with which seeds
+        id: plan
+        env:
+          ROUNDS: ${{ inputs.rounds || '3' }}
+          CHECKS: ${{ inputs.checks || 'all' }}
+          FIRST: ${{ inputs.seed }}
+        run: |
+          [[ "$ROUNDS" =~ ^([1-9]|1[0-2])$ ]] || { echo "::error::rounds: a number from 1 to 12"; exit 1; }
+          [[ "$FIRST" =~ ^[0-9]{0,9}$ ]] || { echo "::error::seed: a number of up to nine digits"; exit 1; }
+          [[ "$CHECKS" =~ ^[a-z0-9\ -]+$ ]] || { echo "::error::checks: names with spaces between them"; exit 1; }
+          read -r -a which <<< "$CHECKS"
+          names=$(tools/check.sh --list "${which[@]}" | tr '\n' ' ')
+          first=${FIRST:-$((GITHUB_RUN_NUMBER * 100 + 1))}   # (a night's seeds come from its number: always new, and to be had again)
+          seeds=$(seq -s ' ' "$first" $((first + ROUNDS - 1)))
+          echo "seeds $seeds: $names"
+          {
+            echo "checks=$names"
+            echo "seeds=$seeds"
+            echo "json=[${seeds// /,}]"
+          } >> "$GITHUB_OUTPUT"
+
+  round:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        seed: ${{ fromJSON(needs.plan.outputs.json) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Godot
+        run: |
+          curl -fsSL --retry 3 -o g.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q g.zip && sudo install -m755 Godot_v*_linux.x86_64 /usr/local/bin/godot
+      - name: The checks with seed ${{ matrix.seed }}
+        env:
+          SEED: ${{ matrix.seed }}
+          CHECKS: ${{ needs.plan.outputs.checks }}
+        run: |
+          read -r -a which <<< "$CHECKS"
+          tools/check.sh --seed="$SEED" --logs=logs "${which[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.seed }}
+          path: logs/*.result
+          overwrite: true
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()   # (there is something in it only if a check failed)
+        with:
+          name: failed-logs-seed-${{ matrix.seed }}
+          path: logs/failed
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
+
+  table:
+    needs: [plan, round]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true   # (no round got as far as a result: the table says so)
+        with:
+          pattern: results-*
+          path: results
+      - name: What passed and what failed
+        env:
+          SEEDS: ${{ needs.plan.outputs.seeds }}
+          CHECKS: ${{ needs.plan.outputs.checks }}
+        run: |
+          mkdir -p results
+          ok=0
+          python3 tools/check_table.py results --seeds "$SEEDS" --checks "$CHECKS" > table.md || ok=$?
+          cat table.md
+          cat table.md >> "$GITHUB_STEP_SUMMARY"
+          exit $ok
