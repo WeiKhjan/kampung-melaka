@@ -551,6 +551,10 @@ func _ready() -> void:
 			await ReviewBurial.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "garb":
+			await ReviewGarb.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "sport":
 			await ReviewSport.check(self)
 			get_tree().quit()
@@ -855,11 +859,13 @@ func _warm() -> void:
 			"kedai":
 				if e[0] == "cina":
 					kind = "nyonya" if bool(e[1]) else "baba"
-		var key := "%s:%d" % [kind, int(e[2])]
+		var own: String = D.COMM_INFO[e[0]]["f" if bool(e[1]) else "m"]
+		var garb := str(e[12]) if (e as Array).size() > 12 and typeof(e[12]) == TYPE_STRING and kind == own else ""   # an outfit set (Outfits)
+		var key := "%s:%d:%s:%s" % [kind, int(e[2]), own, garb]
 		if seen.has(key) or not Chars.COSTUMES.has(kind):
 			continue
 		seen[key] = true
-		Chars._meshes(kind, int(e[2]))
+		Chars._meshes(kind, int(e[2]), 1, garb, own)
 		if Time.get_ticks_msec() - t > 50:
 			await Loading.step("village")
 			t = Time.get_ticks_msec()

@@ -1144,6 +1144,8 @@ const T := {
 	"card_pin": ["收藏", "Favourite", "Kegemaran"],
 	"card_pin_tip": ["点一位村民，再点星星，就能把他留在这里", "Tap a villager, then the star, to keep them here", "Ketik seorang penduduk, kemudian bintang, untuk menyimpannya di sini"],
 	"card_no_work": ["还没有活计", "No work yet", "Belum ada kerja"],
+	"garb_on": ["穿着：%s", "Wearing: %s", "Memakai: %s"],
+	"garb_later": ["收工后穿：%s", "After work: %s", "Selepas kerja: %s"],
 	"card_no_home": ["还没有床位", "No bed yet", "Belum ada katil"],
 	"card_with": ["%s · 同住：%s", "%s · with %s", "%s · bersama %s"],
 	"pt_dawn": ["清晨", "At dawn", "Subuh"],

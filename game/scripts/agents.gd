@@ -76,6 +76,10 @@ class Unit:
 	var tool := false
 	var comm := "melayu"      # the community they belong to (D.COMM)
 	var fem := false          # a woman (decides which of the community's two costumes is worn)
+	var garb := ""            # the outfit set they own (Outfits): "" = none, dressed as ever. Apart from who they are (variant)
+	var togs := ""            # ...and the set they have on just now: "" in the dress of their people or of their trade
+	var garb_t := 0.0         # seconds until it is looked at again whether they are dressed for the hour (_wardrobe); under 0: new, unseen
+	var swap := false         # going in by the door of the house only to change, and out again
 	var ill := 0.0            # seconds of illness left (0 = well)
 	var visit: Game.Bld       # where they are spending the evening, or being nursed
 	var place := -1           # which spot there is theirs
@@ -305,19 +309,29 @@ func _unit(kind: String, role: String, p: Vector2, variant := 0, animal := false
 	_place(u)
 	return u
 
-func _reskin(u: Unit, kind: String) -> void:
-	if u.kind == kind:
+## Other clothes on the same figure (Chars.redress): what they hold, their mood, their seat and where they stand stay.
+func _reskin(u: Unit, kind: String, set_ := "") -> void:
+	if u.kind == kind and u.togs == set_:
 		return
 	u.kind = kind
-	relook(u)
+	u.togs = set_
+	Chars.redress(u.node, kind, u.variant, set_, _own_kind(u))
 
-## The same person made again: in other clothes (_reskin), or as old as they now are (Hayat).
+## The same person made again, as old as they now are (Hayat): in the same clothes, with the same mood and seat and
+## the same things in hand.
 func relook(u: Unit) -> void:
 	var rot := u.node.rotation.y
 	var vis := u.node.visible
+	var was: Anim.Rig = u.node.get_meta(&"rig")
 	u.node.queue_free()
 	u.tool = false
-	u.node = Chars.make(u.kind, u.variant, u.age)
+	u.node = Chars.make(u.kind, u.variant, u.age, u.togs, _own_kind(u) if D.COMM_INFO.has(u.comm) and u.role in ["villager", "kin"] else "")
+	var now: Anim.Rig = u.node.get_meta(&"rig")
+	now.mood = was.mood
+	now.sit = was.sit
+	now.fixed = was.fixed.duplicate()
+	now.look_on = was.look_on
+	now.look_at = was.look_at
 	u.node.scale *= _lying_scale(u)
 	u.node.rotation.y = rot
 	u.node.visible = vis
@@ -493,6 +507,9 @@ func sync() -> void:
 				u.work = g.blds[int(was[4])] if int(was[4]) >= 0 and int(was[4]) < n else null
 				u.home = g.blds[int(was[5])] if int(was[5]) >= 0 and int(was[5]) < n else null
 				u.pin = was.size() > 6 and bool(was[6])
+				if was.size() > 11 and Outfits.has(str(was[11])):   # (saves from before there were outfit sets stop before it)
+					u.garb = str(was[11])
+					u.garb_t = -1.0   # (new here: nobody has seen them yet, so they are dressed without ado below)
 				if u.work != null:
 					u.timer = randf_range(0.0, 1.5)
 			folk.append(u)
@@ -551,7 +568,11 @@ func sync() -> void:
 				break
 	_dedicate(idle)
 	for u in folk:
-		_reskin(u, _kind(u))
+		if u.garb == "":
+			_reskin(u, _kind(u))
+		else:
+			_change(u, u.garb_t < 0.0)
+			u.garb_t = maxf(u.garb_t, 0.0)
 	var taken := {}
 	for u in folk:
 		if u.work != null:
@@ -740,7 +761,7 @@ func fresh_name(u: Unit) -> int:
 func to_save() -> Array:
 	var out: Array = []
 	for u in folk:
-		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home), u.pin, u.pid, u.since, u.wed, u.kid])
+		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home), u.pin, u.pid, u.since, u.wed, u.kid, u.garb])
 	return out
 
 var _pid := 0
@@ -1175,6 +1196,11 @@ func _tick(dt: float) -> void:
 			lead.call(u, dt)
 			_animate(u, dt)
 			continue
+		if u.garb != "":
+			u.garb_t -= dt
+			if u.garb_t <= 0.0:
+				u.garb_t = WARDROBE_EVERY
+				_wardrobe(u)
 		_villager(u, dt, asleep)
 		if u.pack != "" or u.dw > 0.0 or u.state == "pickup":
 			StoreDoor.after(self, u, dt)   # carry: the hatch of the store
@@ -1186,6 +1212,8 @@ func _tick(dt: float) -> void:
 	for u in kin:
 		if _held(u):
 			continue
+		if u.garb != "" and u.togs != u.garb:   # (given a set under the player's eyes: on when nobody looks, or indoors)
+			_change(u)
 		if u.led:
 			lead.call(u, dt)
 		if u.node.visible:
@@ -1635,6 +1663,8 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		_morning(u, dt)
 		return
 	if night:
+		if u.state == "change":   # bedtime overtook them on the way home to change
+			u.state = "home"
 		if u.state != "home" and u.state != "sleep" and u.state != "dusk" and u.state != "enter":
 			_leave_place(u)
 			u.state = "home"
@@ -1664,8 +1694,21 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 	if u.state == "exit":
 		_exiting(u, dt)
 		return
+	if u.state == "change":   # home after work, to put on the good clothes (_wardrobe)
+		u.anim = "walk"
+		if step(u, dt):
+			if has_door(u.home) and u.togs != u.garb:
+				_enter(u)   # up the steps and in...
+				u.swap = true
+			else:
+				u.state = "idle"
+				u.timer = 0.5
+		return
+	if u.state == "enter" and u.swap:
+		_entering(u, dt)
+		return
 	if u.state == "sleep" and not u.node.visible and has_door(u.home):
-		_exit(u)   # out by the door and down the steps
+		_exit(u)   # out by the door and down the steps (...and out again in other clothes)
 		return
 	if u.state == "sleep" or u.state == "home" or u.state == "dusk" or u.state == "enter":
 		u.node.visible = true
@@ -1922,6 +1965,9 @@ func _entering(u: Unit, dt: float) -> void:
 func _exit(u: Unit) -> void:
 	var b := u.home
 	var w := _door_way(b)
+	u.swap = false
+	if u.garb != "" or u.togs != "":
+		_change(u, true)   # dressed for the hour behind the door
 	u.state = "exit"
 	u.door = 0
 	u.pos = w[3]
@@ -3603,6 +3649,103 @@ func _kind(u: Unit) -> String:
 				if u.comm == "cina":
 					return "nyonya" if u.fem else "baba"
 	return D.COMM_INFO[u.comm]["f" if u.fem else "m"]
+
+## The dress of their people.
+func _own_kind(u: Unit) -> String:
+	return D.COMM_INFO[u.comm]["f" if u.fem else "m"]
+
+# ---------- outfit sets: when work clothes win ----------
+# Somebody who owns a set (Unit.garb, Outfits) wears it all day, except at the trades that are worked in working
+# dress: fishers, hunters, miners and shopkeepers put it on when the day's work is done, keep it on until they
+# leave the house next morning, and wear it all day when their community keeps a feast.
+# Clothes never change before the player's eyes. Out of the picture, or with the camera far off, they simply have
+# the other clothes on; somebody the camera is close to goes home, in by the door, and comes out changed. Nobody
+# changes in the player's hand, in an act of a feast, in the sick-bed, asleep in the open, in the middle of a
+# greeting or a custom, or with a load.
+
+const WORK_DRESS := ["jeti", "pemburu", "lombong", "kedai"]
+const WARDROBE_EVERY := 0.4    # seconds between looks at whether somebody with a set is dressed for the hour
+const WATCH_ZOOM := 11.0       # the camera nearer than this: everybody in the picture is being watched
+const CHANGE_REACH := 16.0     # tiles: no farther than this does somebody walk home only to change
+var garb_pops := 0             # changes of clothes that could be seen (checks: there are none)
+
+## Do work clothes win just now?
+func _work_clothes(u: Unit) -> bool:
+	if u.work == null or not WORK_DRESS.has(u.work.id) or on_holiday(u):
+		return false
+	if g.fest != null and not g.fest.today.is_empty() and (g.fest.today["comm"] as Array).has(u.comm):
+		return false   # their feast: the good clothes all day
+	return g.phase() == "work" or g.on_shift(u.work)
+
+## What they should have on just now: [the dress, the set over it or ""].
+func _attire(u: Unit) -> Array:
+	if u.garb == "" or u.age == 0 or _work_clothes(u):
+		return [_kind(u), ""]
+	var own := _own_kind(u)
+	return [own, u.garb if Outfits.figure(u.garb, own) != "" else ""]
+
+## Have they on what the hour asks for?
+func dressed(u: Unit) -> bool:
+	var a := _attire(u)
+	return u.kind == a[0] and u.togs == a[1]
+
+## Have they their set on (as far as a set that has no figure yet can be on: it is, whenever work clothes do not win)?
+func in_garb(u: Unit) -> bool:
+	return u.garb != "" and (u.togs != "" or (not _work_clothes(u) and Outfits.figure(u.garb, _own_kind(u)) == ""))
+
+## Is the player in a position to see their clothes change this instant?
+func watched(u: Unit) -> bool:
+	if not u.node.visible:
+		return false   # indoors
+	return u.near or (u.seen and rig != null and rig.zoom < WATCH_ZOOM)
+
+## May their clothes change this instant?
+func _may_change(u: Unit) -> bool:
+	if u.led or u.director != null or u.held:
+		return false
+	if not u.node.visible:
+		return true
+	if u.lying or u.pack != "" or u.rite != "" or u.gr > 0.0 or u.state in ["haul", "pickup", "sleep", "enter", "exit"]:
+		return false
+	return not watched(u)
+
+## Puts on what the hour asks for, if nobody can see it happen (or `sure`: the caller knows that nobody can).
+## False: not now.
+func _change(u: Unit, sure := false) -> bool:
+	var a := _attire(u)
+	if u.kind == a[0] and u.togs == a[1]:
+		return true
+	if not sure and not _may_change(u):
+		return false
+	garb_pops += int(watched(u))
+	_reskin(u, a[0], a[1])
+	return true
+
+## Looked at a few times a second for whoever owns a set: dressed for the hour? If not, and nobody is looking, they
+## are; if somebody is, and the day's work is done, they go home to change.
+func _wardrobe(u: Unit) -> void:
+	if dressed(u) or _change(u):
+		return
+	if u.togs != "" or not (u.state in ["idle", "stroll", "ev_walk", "ev_out"]) or u.mate != null or u.gr > 0.0 or u.rite != "" or u.ill > 0.0 or u.pack != "" or u.director != null:
+		return
+	if g.phase() == "sleep" or g.sky.raining or not has_door(u.home) or (u.work != null and g.on_shift(u.work) and not on_holiday(u)):
+		return
+	if u.pos.distance_squared_to(g.door(u.home)) > CHANGE_REACH * CHANGE_REACH:
+		return   # too far for an evening: they change when nobody looks
+	_leave_place(u)
+	u.state = "change"
+	u.speed = D.WALK
+	u.lift = 0.0
+	u.beat = null
+	go(u, apart(u, _bed(u)))
+
+## Gives somebody an outfit set ("" takes it away). They have it on at once where nobody can see that happen
+## (`sure`: the caller knows nobody can: they stand behind a door); otherwise at their next change of clothes.
+func give_garb(u: Unit, set_: String, sure := false) -> void:
+	u.garb = set_ if Outfits.has(set_) and u.age > 0 else ""
+	u.garb_t = 0.0
+	if u.role == "villager" or u.role == "kin":
+		_change(u, sure)
 
 func _hire(u: Unit, b: Game.Bld) -> void:
 	u.work = b

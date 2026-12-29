@@ -1288,7 +1288,7 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 		w.add(l, ON_LEG, Vector3(s * Anim.P_THIGH.x, Anim.P_THIGH.y, 0), side)
 	_hc = HAIR
 	var d := {"mesh": w.build(), "scale": cs.get("scale", 1.0), "crown": Anim.P_NECK.y + crown - 0.012, "skirt": cs["cut"] in ["robe", "sarong", "veshti"], "female": girl, "rest": cs.get("rest", ""),
-		"set": garb != "", "me": me, "look": variant}
+		"set": garb != "", "me": me, "look": variant, "skin": skin}
 	_cache[key] = d
 	return d
 
@@ -2178,6 +2178,17 @@ static func _shade() -> MeshInstance3D:
 	sh.position = Vector3(0, 0.17, 0)
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	return sh
+
+## The name of somebody's portrait (Thumbs): "who:<kind>:<look>:<age>", and with a set on or in the dress of a trade
+## over their own face "who:<kind>:<look>:<age>:<set>:<whose face>". As _meshes names the figure, so that one
+## picture serves all who look alike.
+static func face_key(kind: String, variant: int, age: int, garb := "", who := "") -> String:
+	garb = Outfits.figure(garb, kind) if age > 0 else ""
+	if who == kind or age == 0 or not COSTUMES.has(who):
+		who = ""
+	if garb == "" and who == "":
+		return "who:%s:%d:%d" % [kind, posmod(variant, VillageDress.count(kind, age)), age]
+	return "who:%s:%d:%d:%s:%s" % [kind, posmod(variant, VillageDress.count(kind if who == "" else who, age)) % 3, age, garb, who]
 
 ## What a figure's dress means for the way it stands and what it carries (m: its entry from _meshes).
 static func _wear(rg: Anim.Rig, m: Dictionary, kind: String, variant: int, age: int) -> void:
