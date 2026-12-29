@@ -109,8 +109,26 @@ const WORK := {
 		["flute 12.8 1.95,0.44,0.3 f-20 seat=floor", "listen 6 f-20 seat=floor", "flute 6.4 f-20 seat=floor"],   # whoever lends a hand: the serunai
 		["rebana_sit 9.6 0.78,0.66,0.3 f20", "clap 2.7 f20", "rebana_sit 6.4 f20"],                                # ... and a second drum
 	],
-	"ikan_bakar": [   # the grill at the shore end (z 0.62): the fan, the fish turned, a plate carried out
-		["fan_fire 9 1.0,0.42 f0", "serve 6 f0", "chop_food 8 0.62,0.42 f0", "wipe_brow 3.6", "fan_fire 6 1.3,0.42 f0", "wave 3.2 f10"],
+	# the grill: the pit stands at the sea end of the deck (ModelsPlay.GRILL_PIT); whoever cooks stands behind it (x 0.34) and looks over
+	# it to the guests and the camera. The leaf of fish goes round the shore end of the pit to the corner of a table, never over a
+	# mat. The list after the last cook is for whoever lends a hand.
+	"ikan_bakar": [
+		["grill_turn 12 0.34,2.3,0.265 f90", "grill_baste 10", "grill_fan 12", "grill_turn 6", "grill_plate 5", "grill_serve 6 1.14,2.02,0.265 f45 go=carry load=leaf_fish",
+			"grill_fan 6 0.34,2.3,0.265 f90", "grill_baste 10", "grill_plate 5", "grill_serve 6 1.14,1.72,0.265 f135 go=carry load=leaf_fish"],
+		["grill_fan 12 0.34,2.7,0.265 f90", "grill_turn 12", "grill_baste 10"],
+	],
+	"ikan_bakar@2": [
+		["grill_turn 12 0.34,2.7,0.265 f90", "grill_baste 10", "grill_fan 12", "grill_turn 6"],
+		["grill_fan 12 0.34,2.3,0.265 f90", "grill_turn 12", "grill_plate 5", "grill_serve 6 1.14,2.02,0.265 f45 go=carry load=leaf_fish",
+			"grill_baste 10 0.34,2.3,0.265 f90", "grill_turn 6", "grill_plate 5", "grill_serve 6 1.14,1.72,0.265 f135 go=carry load=leaf_fish"],
+		["grill_baste 10 0.34,1.98,0.265 f90", "grill_turn 12", "grill_fan 12"],
+	],
+	"ikan_bakar@3": [
+		["grill_turn 12 0.34,2.76,0.265 f90", "grill_baste 10", "grill_fan 12", "grill_turn 6"],
+		["grill_fan 12 0.34,2.44,0.265 f90", "grill_turn 12", "grill_baste 10"],
+		["grill_turn 6 0.34,2.12,0.265 f90", "grill_plate 5", "grill_serve 6 1.14,2.02,0.265 f45 go=carry load=leaf_fish",
+			"grill_baste 5 0.34,2.12,0.265 f90", "grill_plate 5", "grill_serve 6 1.14,1.72,0.265 f135 go=carry load=leaf_fish"],
+		["grill_baste 10 0.34,1.8,0.265 f90", "grill_turn 12", "grill_fan 12"],
 	],
 	"semaian": [   # the seed beds: what the foresters do while every clearing is planted
 		["water_plants 10.4 0.45,1.31 f20", "plant 8 0.95,1.31 f160", "wipe_brow 3.6", "plant 8 1.3,1.33 f20", "idle 3"],
@@ -336,6 +354,10 @@ const SOUND := {
 	"hang": [[0.27, "cloth", 0.7]],
 	"draw_water": [[0.16, "water_draw", 0.7], [0.74, "pour_water", 0.7]],
 	"fan_fire": [[0.1, "ember_hiss", 0.3]],
+	"grill_turn": [[0.12, "ember_hiss", 0.2], [0.56, "sizzle", 0.7]],
+	"grill_baste": [[0.32, "sizzle", 0.5]],
+	"grill_fan": [[0.1, "ember_hiss", 0.3]],
+	"grill_serve": [[0.24, "cup", 0.4]],
 	"study": [[0.6, "page", 0.5]],
 	"laugh": [[0.15, "laugh", 0.5]],
 	"clap": [[0.4, "clap", 0.25]],
@@ -510,6 +532,7 @@ const DOING := {
 	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "forge": "do_forge", "polish": "do_polish",
 	"weave": "do_weave", "batik": "do_weave", "carve": "do_carve", "pot": "do_pot", "grind": "do_grind", "pestle": "do_grind", "stir": "do_cook", "chop_food": "do_cook", "serve": "do_serve",
 	"sell": "do_sell", "haggle_sell": "do_sell", "count": "do_count", "brew": "do_brew", "sweep": "do_sweep", "wash": "do_wash", "hang": "do_hang", "draw_water": "do_water",
+	"grill_turn": "do_cook", "grill_baste": "do_cook", "grill_plate": "do_cook", "grill_fan": "do_fire", "grill_serve": "do_serve",
 	"fan_fire": "do_fire", "teach": "do_teach", "study": "do_read", "heal": "do_heal", "haggle": "do_shop", "point": "do_shop", "roti": "do_roti", "tarik": "do_tarik",
 	"eat": "do_eat", "drink": "do_drink", "tuak_toast": "do_drink", "doze": "do_doze", "yawn_stretch": "do_stretch", "swat": "do_wait", "swat_sit": "do_wait", "sit_bench": "do_rest",
 	"sit": "do_rest", "sit_floor": "do_rest", "squat": "do_rest", "wipe_brow": "do_rest", "talk": "do_chat", "listen": "do_chat", "laugh": "do_chat", "greet": "do_greet",

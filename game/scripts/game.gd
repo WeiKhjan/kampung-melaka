@@ -29,6 +29,7 @@ class Bld:
 	var i := 0
 	var j := 0
 	var rot := 0.0
+	var flip := false         # built mirrored, left for right (Game.mirrored); its own plan and coordinates stay the same
 	var turn := 0             # quarter turns the player has given it (0..3); waterside buildings turn by themselves instead
 	var off := false          # stand: the player sent the last worker away: nobody goes there on their own
 	var cut := Rect2()        # stand: the ground whose plants are gone (a pier's runs out over the water)
@@ -605,6 +606,11 @@ func _stand(b: Bld, free: bool) -> Bld:
 		_greet_communities()
 	return b
 
+## The Seaside Grill has its pit on one side of the deck, the cooks looking across it: with the water to the right (+x) or behind
+## (-z) it is built the other way round, or they would show the camera their backs.
+static func mirrored(id: String, water: Vector2i) -> bool:
+	return id == "ikan_bakar" and (water.x > 0 or water.y < 0)
+
 func _seat(b: Bld) -> void:
 	b.rot = b.turn * PI * 0.5
 	for dj in b.d():
@@ -622,6 +628,7 @@ func _seat(b: Bld) -> void:
 	if D.B[b.id].get("water", false):
 		var dir := terrain.near_water(b.i, b.j, b.w(), b.d())
 		b.rot = atan2(float(dir.x), float(dir.y))
+		b.flip = mirrored(b.id, dir)
 		b.cut = b.cut.merge(Rect2(b.cut.position + Vector2(dir), b.cut.size))
 	if b.id != "jalan" and not D.flat(b.id):
 		terrain.clear_round(b.cut, false)   # stand: a stone at the edge of the next tile would reach into the house
@@ -663,7 +670,9 @@ func _make_node(b: Bld) -> void:
 	var flat := b.id == "jalan" or D.flat(b.id)
 	b.node = Node3D.new()
 	b.node.rotation.y = b.rot
-	b.node.position = b.center() - Basis(Vector3.UP, b.rot) * Vector3(plan.x * 0.5, 0, plan.y * 0.5)
+	if b.flip:
+		b.node.scale.x = -1.0
+	b.node.position = b.center() - b.node.basis * Vector3(plan.x * 0.5, 0, plan.y * 0.5)
 	b.mesh = MeshInstance3D.new()
 	if D.joins(b.id):
 		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))

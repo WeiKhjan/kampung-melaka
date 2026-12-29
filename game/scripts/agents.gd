@@ -396,7 +396,8 @@ func _local(b: Game.Bld, q: Vector2) -> Vector2:   # stand
 	var o := q - Vector2(b.i, b.j) - Vector2(b.w() * 0.5, b.d() * 0.5)
 	var cs := cos(b.rot)
 	var sn := sin(b.rot)
-	return b.plan() * 0.5 + Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)
+	var l := Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs)
+	return b.plan() * 0.5 + (Vector2(-l.x, l.y) if b.flip else l)
 
 ## The way between two points in and about a building, round its posts, pots and walls.
 func indoors(b: Game.Bld, from: Vector2, to: Vector2) -> PackedVector2Array:   # stand
@@ -429,7 +430,7 @@ func ground_y(p: Vector2) -> float:   # stand
 
 func pier_at(p: Vector2) -> Game.Bld:   # stand
 	for b in g.blds:
-		if b.id in Solid.ON_WATER and b.cut.has_point(p):
+		if (b.id in Solid.ON_WATER or b.id in Solid.DECKS) and b.cut.has_point(p):
 			return b
 	return null
 
@@ -3824,13 +3825,15 @@ func _set_lying(u: Unit, on: bool) -> void:
 func _world(b: Game.Bld, x: float, z: float) -> Vector2:
 	var half := Vector2(b.w() * 0.5, b.d() * 0.5)
 	var o := Vector2(x, z) - b.plan() * 0.5   # tools: a turned building keeps its own plan
+	if b.flip:
+		o.x = -o.x
 	var cs := cos(b.rot)
 	var sn := sin(b.rot)
 	return Vector2(b.i, b.j) + half + Vector2(o.x * cs + o.y * sn, -o.x * sn + o.y * cs)
 
 ## A facing of a building's own frame (0 = toward the front, PI/2 = toward +x) as a direction on the map.
 func _dir(b: Game.Bld, a: float) -> Vector2:
-	var f := Vector2(sin(a), cos(a))
+	var f := Vector2(-sin(a) if b.flip else sin(a), cos(a))
 	var cs := cos(b.rot)
 	var sn := sin(b.rot)
 	return Vector2(f.x * cs + f.y * sn, -f.x * sn + f.y * cs)

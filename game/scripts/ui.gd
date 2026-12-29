@@ -4844,6 +4844,7 @@ func _update_ghost() -> void:
 		var sz := D.size(id)
 		var dir := g.terrain.near_water(i, j, sz.x, sz.y)
 		ghost_pivot.rotation.y = atan2(float(dir.x), float(dir.y)) if dir != Vector2i.ZERO else 0.0
+		ghost_pivot.scale.x = -1.0 if Game.mirrored(id, dir) else 1.0
 	place_ok.disabled = why != ""
 	var hint := "paint_hint" if D.paints(id) and placing["move"] == null else "place_hint"
 	if D.tool(id):
