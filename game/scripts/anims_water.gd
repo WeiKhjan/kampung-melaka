@@ -21,7 +21,6 @@ const ROOT := Anim.ROOT
 const HEAD := Anim.HEAD
 const HIPS := Anim.HIPS
 const CHEST := Anim.CHEST
-const NONE := Vector3(0.001, 0.001, 0.001)   # size of a prop that is not there
 
 const WATER := Color(0.72, 0.9, 0.97)
 const FOAM := Color(0.95, 0.98, 1.0)
@@ -32,10 +31,10 @@ const BAMBOO := Color(0.74, 0.7, 0.38)
 const LEAF := Color(0.33, 0.62, 0.24)
 
 static func install() -> void:
-	for id: String in ["bamboo_tube", "sand_heap", "crab", "husk_boat", "splash_fan"]:
+	for id: String in ["bamboo_tube", "sand_heap", "crab", "husk_boat"]:
 		Anim.register_item(id, _item.bind(id), "r" if id == "bamboo_tube" else "prop")   # (the things of a scene are props: nobody's hand is needed for them)
 	Anim.register("fall_shower", {"fn": _fall_shower, "len": 6.0, "face": "happy", "blend": 0.4})
-	Anim.register("splash_at", {"fn": _splash_at, "len": 1.7, "items": {"prop": "splash_fan"}, "face": "laugh", "blend": 0.2})
+	Anim.register("splash_at", {"fn": _splash_at, "len": 1.7, "face": "laugh", "blend": 0.2})
 	Anim.register("splash_hit", {"fn": _splash_hit, "len": 1.7, "face": "laugh", "blend": 0.2})
 	Anim.register("tuck_jump", {"fn": _tuck_jump, "len": 1.0, "face": "cheer", "blend": 0.1})
 	Anim.register("come_up", {"fn": _come_up, "len": 2.6, "face": "laugh", "blend": 0.15})
@@ -81,13 +80,6 @@ static func _item(id: String) -> ArrayMesh:
 					b.box(0.014, 0.003, 0.003, s * 0.022, 0.006, -0.012 + k * 0.009, red.darkened(0.2), MB.COL, Vector3(0, 0, s * -0.5))
 			b.sph(0.003, 0.005, 0.02, 0.008, Color(0.1, 0.08, 0.08), MB.COL, Vector3.ONE, 4, 2)
 			b.sph(0.003, -0.005, 0.02, 0.008, Color(0.1, 0.08, 0.08), MB.COL, Vector3.ONE, 4, 2)
-		"splash_fan":   # a double handful of water in the air: it leaves the hands at the origin and breaks into drops along +z
-			for k in 34:
-				var u := (k + 0.5) / 34.0
-				var a := k * 2.39996                     # (scattered evenly round the middle of the arc)
-				var r := sqrt(fposmod(k * 0.618, 1.0)) * (0.012 + 0.07 * u)
-				b.sph(0.0055 + 0.006 * fposmod(k * 0.371, 1.0) + 0.004 * (1.0 - u), cos(a) * r, sin(u * PI) * 0.035 + sin(a) * r * 0.55, u * 0.24, DROP, MB.COL, Vector3.ONE, 6, 4)
-			return clear(b.build())
 		"husk_boat":   # half a coconut husk for a hull, a twig for a mast, a leaf for a sail; the origin at the water line
 			var husk := Color(0.5, 0.36, 0.22)
 			b.sph(0.03, 0, 0.004, 0, husk, MB.THATCH, Vector3(0.8, 0.55, 1.45), 8, 5)
@@ -106,12 +98,12 @@ static func clear_mat(a: float) -> StandardMaterial3D:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.vertex_color_use_as_albedo = true
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.render_priority = 2
+		m.render_priority = 6   # (after the water, the fall and its spray)
 		m.albedo_color = Color(1, 1, 1, a)
 		_clear[a] = m
 	return _clear[a]
 
-static func clear(mesh: ArrayMesh, a := 0.72) -> ArrayMesh:
+static func clear(mesh: ArrayMesh, a := 0.85) -> ArrayMesh:
 	for k in mesh.get_surface_count():
 		mesh.surface_set_material(k, clear_mat(a))
 	return mesh
@@ -420,13 +412,14 @@ static func _skip_stone(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float
 
 # ---------- at both ----------
 
-## Thigh deep, opposite somebody: down sideways for a double handful, and up it goes at them (the arc of water is
-## the prop, shown only while it flies).
+const THROW := 0.4   # when in the motion of splash_at the water leaves the hands
+
+## Thigh deep, opposite somebody: down sideways for a double handful, and up it goes at them (the water
+## itself is WaterPlay.jet, let go at THROW of the way through).
 static func _splash_at(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
 	var c := r.ph
 	var scoop := Anim.hill(c, 0.0, 0.18, 0.3, 0.42)
 	var fling := Anim.hill(c, 0.32, 0.46, 0.7, 0.95)
-	var fly := clampf((c - 0.4) / 0.34, 0.0, 1.0)
 	p[J.HIPS] = Vector3(0, -0.035 * scoop, -0.01 * scoop + 0.015 * fling)
 	p[J.HIPR] = Vector3(0.1 * scoop, 0.25 * scoop - 0.15 * fling, 0)
 	p[J.CHEST] = Vector3(0.7 * scoop - 0.28 * fling, 0.35 * scoop - 0.2 * fling, 0)
@@ -434,12 +427,6 @@ static func _splash_at(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float)
 	var at := Vector3(-0.05, 0.2, 0.1).lerp(Vector3(-0.1, 0.11, 0.13), scoop).lerp(Vector3(0.0, 0.4, 0.2), fling)
 	Anim.hand(p, R, at + Vector3(-0.035, 0, 0), ROOT, 0.4)
 	Anim.hand(p, L, at + Vector3(0.045, 0, 0.01), ROOT, 0.4)
-	if fly > 0.0 and fly < 1.0:
-		p[J.PROP_P] = Vector3(0.0, 0.4 + fly * 0.16 - fly * fly * 0.3, 0.24 + fly * 0.4)
-		p[J.PROP_R] = Vector3(-0.6 + fly * 1.3, 0, 0)
-		p[J.PROP_S] = Vector3.ONE * (1.1 + fly * 0.9)
-	else:
-		p[J.PROP_S] = NONE
 	p[J.FACE] = Vector3(0, 0.4 + 0.5 * fling, 0.5)
 	p[J.EXPR] = Vector3(5.0, 0, 0)
 

@@ -7,11 +7,14 @@ extends RefCounted
 ## home happier by the small capped amount. Nobody comes at night, in rain, a storm or a flood, in a raid, on the day
 ## of a funeral or in a short run; whoever is in the water then goes home. The player's own villager can play too,
 ## and a child there splashes back. The game's dice are not thrown for any of it.
+## --pick=places: only the first part, the places.
 ##
 ## Pictures:  --water=<place>:<parts>[:<ages>]  a party at its play, for --shot (pose): place pool/beach/river, parts
 ##            joined by "+" (WaterPlay.PARTS, PAIRS), ages as k a e, one for each person, in the order of the parts.
 ##            --wstrip=<n>x<seconds>[x<cell>[x<cols>]]  frames of it side by side instead (strip), --wst=<step> from
 ##            the moment the first person reaches that step of the part, --wwarm=<seconds> a while later.
+##            The camera, the step and the while later may follow the ages instead (<place>:<parts>:<ages>:<wcam>:<wst>:<wwarm>),
+##            and several such parties, joined by ";", each get a strip of their own in one go (<picture>_1.png, _2, ...).
 ##            --wclear=<tiles>: what is built so near the falls is taken down first (the demo town has a stall there).
 
 static var _bad: Array = []
@@ -42,7 +45,7 @@ static func _run(g: Game, secs: float, each := Callable()) -> void:
 			each.call()
 
 ## People for a party, of the ages asked for ("kkae": two children, a grown-up, an old one), set down by the place.
-static func _people(g: Game, pl: WaterPlay.Place, ages: String, skip: Array = []) -> Array:
+static func _people(g: Game, pl: WaterPlay.Place, ages: String, skip: Array = [], bare := false) -> Array:
 	var a := g.agents
 	var out: Array = []
 	for k in ages.length():
@@ -51,6 +54,8 @@ static func _people(g: Game, pl: WaterPlay.Place, ages: String, skip: Array = []
 		for l: Array in [a.kin, a.folk]:
 			for u: Agents.Unit in l:
 				if u.age != age or out.has(u) or skip.has(u) or u.director != null or u.led or u.gone or u.ill > 0.0 or u.home == null or not is_instance_valid(u.node):
+					continue
+				if bare and WaterPlay.brim(u):
 					continue
 				if u.role != "kin" and u.role != "villager":
 					continue
@@ -86,7 +91,7 @@ static func _ages(parts: Array) -> String:
 static func pose(m: Node, spec: String) -> WaterPlay.Group:
 	var g: Game = m.game
 	var w := g.water
-	var bits := spec.split(":")
+	var bits := spec.get_slice(";", 0).split(":")
 	_calm(g)
 	if m.arg("t") == "":
 		g.sky.t = 0.43
@@ -107,31 +112,48 @@ static func pose(m: Node, spec: String) -> WaterPlay.Group:
 	var ages: String = bits[2] if bits.size() > 2 else (_ages(parts) if not parts.is_empty() else "kkae")
 	var gr: WaterPlay.Group = null
 	if ages != "-":
-		gr = w.spawn(bits[0], _people(g, pl, ages), parts, true)
+		gr = w.spawn(bits[0], _people(g, pl, ages, [], parts.any(func(r: String) -> bool: return WaterPlay.BARE_HEAD.has(r))), parts, true)
 	if m.arg("at") == "":   # --wcam=mid (the usual), rock, fall, or how far along the bank
 		var c := pl.at + pl.into * 0.25
-		match m.arg("wcam", "mid"):
+		var cam: String = bits[3] if bits.size() > 3 and bits[3] != "" else m.arg("wcam", "mid")
+		match cam:
 			"mid": pass
 			"rock": c = pl.rock + pl.rock_into * 0.15
 			"fall": c = pl.under
-			_: c = w.bank(pl, float(m.arg("wcam"))) + w.inward(pl, float(m.arg("wcam"))) * 0.25
-		m.rig._has_goal = false
-		m.rig.target = Vector3(c.x, 0, c.y)
-		m.rig.zoom = float(m.arg("zoom", "5.5"))
-		m.rig.refresh()
+			"who": c = Vector2.INF
+			_: c = w.bank(pl, float(cam)) + w.inward(pl, float(cam)) * 0.25
+		_look(m, c if c != Vector2.INF else pl.at)
 	print("WATER %s at %s into %s, %d people" % [pl.kind, pl.at, pl.into, gr.mem.size() if gr != null else 0])
 	if gr == null:
 		return null
-	var st := int(m.arg("wst", "-1"))
+	var st := int(bits[4] if bits.size() > 4 and bits[4] != "" else m.arg("wst", "-1"))
 	var t := 0.0
 	while t < 60.0 and ((st < 0 and t < 16.0) or (st >= 0 and (gr.mem[0] as WaterPlay.Mem).st != st)):
 		_run(g, 0.05)
 		t += 0.05
-	_run(g, float(m.arg("wwarm", "0")))
+	_run(g, float(bits[5] if bits.size() > 5 else m.arg("wwarm", "0")))
+	if bits.size() > 3 and bits[3] == "who":   # (wherever the first of them is)
+		_look(m, (gr.mem[0] as WaterPlay.Mem).u.pos)
 	return gr
+
+static func _look(m: Node, c: Vector2) -> void:
+	m.rig._has_goal = false
+	m.rig.target = Vector3(c.x, 0, c.y)
+	m.rig.zoom = float(m.arg("zoom", "5.5"))
+	m.rig.refresh()
 
 ## --wstrip=...: frames of the party's play side by side.
 static func strip(m: Node, spec: String, path: String) -> void:
+	var all: PackedStringArray = m.arg("water").split(";")
+	for k in all.size():
+		if k > 0:
+			m.game.water.clear()
+			_run(m.game, 0.1)
+			pose(m, all[k])
+		var b := all[k].split(":")   # (a seventh field: seconds between its frames)
+		await _strip(m, spec if b.size() < 7 else "%s x%s x%s" % [spec.get_slice("x", 0), b[6], spec.get_slice("x", 2)] + ("" if spec.get_slice_count("x") < 4 else " x" + spec.get_slice("x", 3)), path if all.size() == 1 else "%s_%d.png" % [path.get_basename(), k + 1])
+
+static func _strip(m: Node, spec: String, path: String) -> void:
 	var g: Game = m.game
 	var bits := spec.split("x")
 	var n := int(bits[0])
@@ -146,8 +168,6 @@ static func strip(m: Node, spec: String, path: String) -> void:
 		g.water.set_process(false)
 		Engine.time_scale = 0.02
 	var vp := m.get_viewport()
-	var size := vp.get_visible_rect().size
-	var cut := Rect2i(int(size.x * 0.5) - cell / 2, int(size.y * 0.5) - cell / 2, cell, cell)
 	var out := Image.create_empty(cell * cols, cell * ((n + cols - 1) / cols), false, Image.FORMAT_RGB8)
 	for k in n:
 		if k > 0 and real:
@@ -155,12 +175,12 @@ static func strip(m: Node, spec: String, path: String) -> void:
 		elif k > 0:
 			_run(g, every)
 		RenderingServer.render_loop_enabled = true
-		for q in (1 if real else 3):
+		for q in (1 if real else 2):
 			await RenderingServer.frame_post_draw
 		var im := vp.get_texture().get_image()
 		RenderingServer.render_loop_enabled = real
 		im.convert(Image.FORMAT_RGB8)
-		out.blit_rect(im, cut, Vector2i((k % cols) * cell, (k / cols) * cell))
+		out.blit_rect(im, Rect2i((im.get_width() - cell) / 2, (im.get_height() - cell) / 2, cell, cell), Vector2i((k % cols) * cell, (k / cols) * cell))
 	out.save_png(path)
 	Engine.time_scale = 1.0
 	print("WATER strip ", path)
@@ -262,6 +282,10 @@ static func check(m: Node) -> void:
 	var mid := w.place_of(want[0])
 	if mid != null:
 		_ok("a place with a landing in the middle of it would not be taken", w._front(mid.kind, mid.at, [[mid.at + mid.into * 0.3, 2.5]]) == null and w._front(mid.kind, mid.at, off) != null)
+
+	if m.arg("pick") == "places":   # (only where people play on this land: quick, for all eleven one after another)
+		print("WATERPLAY places: %s" % ("all well" if _bad.is_empty() else "; ".join(_bad)))
+		return
 
 	print("a free afternoon")
 	var luck := Luck._n

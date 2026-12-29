@@ -46,7 +46,7 @@ const WAVE_IN := 0.52
 ## Who can take a part: k a child, a a grown-up, e an old one. What a party plays is drawn from these, the parts
 ## for two first (see _cast); "at": p pool, b beach, r river bank.
 const PARTS := {
-	"fall": {"at": "p", "who": "ka"},        # under the fall, the head back
+	"fall": {"at": "p", "who": "a"},         # under the fall, the head back (too deep for a child)
 	"jump": {"at": "p", "who": "k"},         # off the low rock, knees up
 	"float": {"at": "pr", "who": "a"},       # on the back
 	"hair": {"at": "pr", "who": "k"},        # washing the hair (a child: the grown-ups keep their headcloths on)
@@ -115,6 +115,7 @@ class Place:
 	var land := PackedVector2Array()   # ...and the nearest open ground up the bank from each: where one comes down to it and goes home from
 	var rock_into := Vector2.ZERO
 	var slots: Array = []       # places along the bank: who has each (Mem or null)
+	var veil: Array = []        # ...and whether reeds stand before it (taken last: whoever plays there is half hidden)
 	var wait := 6.0             # seconds until the next party may set out
 	var rock := Vector2.INF     # pool: where the rock to jump from stands
 	var under := Vector2.INF    # pool: the place in the spray at the foot of the fall
@@ -146,7 +147,7 @@ class Mem:
 	var step_t := 0.0
 	var trail := PackedVector2Array()   # the way they have yet to wade before anything else (round the pool from the fall, or to it)
 	var place: Place
-	var swam := false        # was, or is, where only a swimmer or a child held by the hands goes
+	var swam := false        # was, or is, where only a swimmer goes
 	var bare := false        # what they had in hand (a stick, a basket) is put by: they are in the water
 	var arc := Vector2.ZERO    # the swing: which way its middle points...
 	var arc_at := Vector2.INF  # ...from where
@@ -373,16 +374,27 @@ func survey() -> void:
 				order.append([s, c])
 		order.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))
 		var tried := 0
+		var good := 0
+		var best: Place = null
 		for e: Array in order:
 			var pl := _front(kind, e[1], off)
 			tried += 1
 			if pl != null:
-				pl.score = e[0]
-				_fit_out(pl)
-				places.append(pl)
-				break
+				var hid := 0.0
+				for k in pl.pts.size():
+					pl.veil.append(_veiled(_snap(pl.pts[k], -0.3)))
+					hid += float(pl.veil[k]) / pl.pts.size()
+				pl.score = float(e[0]) * (1.0 - 0.6 * hid)   # (nearly as near, and people are seen there: better)
+				good += 1
+				if best == null or pl.score > best.score:
+					best = pl
+				if hid == 0.0 or good >= 8:
+					break
 			if tried >= 60:   # (a land built up to every bank: not today)
 				break
+		if best != null:
+			_fit_out(best)
+			places.append(best)
 
 ## What a place keeps clear of: [point, radius]. Where boats land and fishers work, the ferries, the bridges, the
 ## visitors' landing and their bathing places, the rapids, and whatever stands in the water.
@@ -462,6 +474,19 @@ func _slot_ok(kind: String, c: Vector2, off: Array) -> String:
 		if near > 0.15 and near < 1.7 and absf(to.dot(Vector2(CAM.y, -CAM.x))) < float(e[1]) + 0.22:
 			return "something stands before it"
 	return ""
+
+## Do reeds stand between somebody in the water at p and the camera?
+func _veiled(p: Vector2) -> bool:
+	for j in range(floori(p.y) - 1, floori(p.y) + 3):
+		for i in range(floori(p.x) - 1, floori(p.x) + 3):
+			for e: Array in g.terrain.tufts.get(j * Terrain.N + i, []):
+				if not (str(g.terrain._names.get(e[0], "")) in ["reeds", "pandan"]):
+					continue
+				var o: Vector3 = (e[2] as Transform3D).origin
+				var to := Vector2(o.x, o.z) - p
+				if to.dot(CAM) > -0.05 and to.dot(CAM) < 1.0 and absf(to.dot(Vector2(CAM.y, -CAM.x))) < 0.22:
+					return true
+	return false
 
 ## A place with c in the middle: the bank followed both ways from there, a step at a time, for as long as it is good
 ## ground with open shallow water before it. Null if that is too short a stretch to play at.
@@ -558,9 +583,19 @@ func _fit_out(pl: Place) -> void:
 	var foot := fall_foot()
 	var n := pl.pts.size()
 	var first := pl.pts[0].distance_to(foot) < pl.pts[n - 1].distance_to(foot)
-	var end := pl.pts[0] if first else pl.pts[n - 1]
-	var out := (pl.pts[0] - pl.pts[1]) if first else (pl.pts[n - 1] - pl.pts[n - 2])
-	pl.rock = _snap(end + out.normalized() * 0.5, 0.1)
+	var least := INF
+	for e: int in [0, n - 1]:
+		var out := (pl.pts[e] - pl.pts[1 if e == 0 else n - 2]).normalized()
+		for q in 5:   # (...and nothing grows over it or before it: the leap is there to be seen)
+			var p := _snap(pl.pts[e] + out * (0.5 + 0.2 * q), 0.1)
+			var cost := 0.3 * q + (0.0 if (e == 0) == first else 0.8)
+			for bar: Array in g.terrain.bars(p + CAM * 0.35, 0.5):
+				cost += 1.5 * clampf(0.75 + float(bar[1]) - (bar[0] as Vector2).distance_to(p + CAM * 0.35), 0.0, 1.0)
+			if _veiled(p):
+				cost += 0.6
+			if cost < least:
+				least = cost
+				pl.rock = p
 	pl.rock_into = -_up(pl.rock)
 	var rock := MeshInstance3D.new()
 	rock.mesh = AnimsWater.thing("rock")
@@ -576,7 +611,7 @@ func _fit_out(pl: Place) -> void:
 		var w := _wd(p)
 		if w > -0.3 or w < -0.47 or (p - foot).dot(CAM) < -0.15 or Terrain.WATER_Y - maxf(g.terrain.height(p.x, p.y), g.terrain._look_h(p.x, p.y)) < 0.12:   # (water as it is drawn there, not a ledge of the fall)
 			continue
-		var d := p.distance_to(foot) + 0.25 * p.distance_to(pl.at)
+		var d := p.distance_to(foot + CAM * 0.5) + 0.1 * p.distance_to(pl.at)   # (before the falling water, not beside it)
 		var clear := true
 		for s: Vector3 in g.terrain.snags:
 			clear = clear and Vector2(s.x, s.y).distance_to(p) > s.z + 0.25
@@ -937,6 +972,8 @@ func _take_slot(pl: Place, m: Mem, n: int) -> void:
 		for q in n:
 			ok = ok and pl.slots[k + q] == null
 		var d := absf(slot_a(pl, k) + 0.3 * (n - 1))
+		for q in n:
+			d += 3.0 if k + q < pl.veil.size() and pl.veil[k + q] else 0.0
 		if ok and d < bd:
 			bd = d
 			best = k
@@ -965,20 +1002,20 @@ func _place_part(gr: Group, m: Mem) -> void:
 	match m.role:
 		"fall": m.goal = pl.under
 		"jump": m.goal = pl.rock - pl.rock_into * 0.45
-		"float": d = -0.45
-		"hair": d = -0.16
+		"float": d = -0.48
+		"hair": d = -0.2
 		"fill": d = 0.0
 		"sit": d = 0.05 if pl.kind != "beach" else 0.12
 		"watch": d = 0.5
 		"wave": d = 0.06
-		"jumpwave": d = -0.3 if kid else -0.42
+		"jumpwave": d = -0.33 if kid else -0.48
 		"heap": d = 0.24
 		"crab": d = 0.07
-		"boat": d = -0.13
+		"boat": d = -0.16
 		"skip": d = 0.1
 		"swim": d = -0.5
-		"splash": d = -0.24 if kid or (m.mate != null and m.mate.u.age == 0) else -0.32
-		"swing": d = -0.36
+		"splash": d = -0.33 if kid or (m.mate != null and m.mate.u.age == 0) else -0.48
+		"swing": d = -0.45
 		"swung": d = -0.1
 		"chase": d = -0.02
 	if m.role != "fall" and m.role != "jump":
@@ -987,9 +1024,9 @@ func _place_part(gr: Group, m: Mem) -> void:
 		m.goal = _snap(land_at(pl, m.a), maxf(0.5, _wd(land_at(pl, m.a))))
 	if m.role == "splash" and m.mate != null:   # the two stand face to face, not a slot apart
 		var mid := (m.a + m.mate.a) * 0.5
-		m.goal = _snap(bank(pl, mid + (0.22 if m.a > m.mate.a else -0.22)), d)
+		m.goal = _snap(bank(pl, mid + (0.34 if m.a > m.mate.a else -0.34)), d)
 	if m.role == "swung" and m.mate != null:
-		m.goal = _snap(bank(pl, m.mate.a), -0.36) - inward(pl, m.mate.a) * 0.26
+		m.goal = _snap(bank(pl, m.mate.a), -0.45) - inward(pl, m.mate.a) * 0.26
 
 # ---------- a party at the water ----------
 
@@ -1041,7 +1078,7 @@ func _run(gr: Group, dt: float) -> void:
 			seen[m.role] = float(seen.get(m.role, 0.0)) + dt
 		if m.gone:
 			continue
-		if m.role == "swim" or (m.role == "swung" and m.mate != null):   # (a child held by both hands goes where the grown-up can stand)
+		if m.role == "swim":
 			m.swam = true
 		elif m.swam and -_wd(u.pos) <= m.limit:
 			m.swam = false   # (back from the swim to where the others stand)
@@ -1263,7 +1300,7 @@ func _play(gr: Group, m: Mem, dt: float) -> void:
 		"jump":
 			_jump(pl, m, dt)
 		"float":
-			u.pos = _snap(bank(pl, m.a + 0.14 * sin(m.t * 0.35)), -0.45)
+			u.pos = _snap(bank(pl, m.a + 0.14 * sin(m.t * 0.35)), -0.48)
 			_turn(u, along * (1.0 if m.k % 2 == 0 else -1.0), dt)
 			u.anim = "float_back"
 			_high(u, Terrain.WATER_Y - 0.058)
@@ -1493,15 +1530,19 @@ func _splash(m: Mem, dt: float) -> void:
 	var c := fmod(m.t, 1.7)
 	if mine:
 		u.anim = "splash_at"
-		if _at(m, dt, 1.7, 0.72):
+		if _at(m, dt, 1.7, 1.7 * AnimsWater.THROW):   # up out of the water with it
+			ring(u.pos + _fwd(u) * 0.2, 0.7, true)
+			jet(u, o.u)
 			_sound("net_splash", u.pos, 0.4)
 		if _at(m, dt, 1.7, 1.05):
-			ring(o.u.pos, 1.0, true, o.sink + 0.22)
+			ring(o.u.pos + (u.pos - o.u.pos).normalized() * 0.1, 0.9, true, o.sink + 0.18)
 			ring(o.u.pos + (u.pos - o.u.pos) * 0.3, 0.7)
 	else:
 		u.anim = "splash_hit" if c > 0.62 or m.t < 1.7 else "splash_at"
 		if c > 0.62:
 			u.at = (floorf(m.t / 1.7) * 1.7 + c - 0.62) / m.tempo - dt
+	if _every(m, dt, 0.85, 0.3 if m.lead else 0.7):
+		ring(u.pos, 0.6)
 	if m.lead and _every(m, dt, 5.1, 1.0):
 		_sound("children_laugh" if u.age == 0 or o.u.age == 0 else "laugh", u.pos, 0.45)
 
@@ -1569,7 +1610,7 @@ static func _arc(from: Vector2, first: Vector2, far: float) -> Vector2:
 		var cost := 0.12 * (1.0 - d.dot(CAM)) + (0.0 if k == 0 else 0.02)
 		for q in 7:
 			var wd := _wd(from + d.rotated(SWING_WIDE * (q - 3) / 3.0) * far)
-			cost += maxf(wd + 0.12, 0.0) * 30.0 + maxf(-0.58 - wd, 0.0) * 30.0
+			cost += maxf(wd + 0.08, 0.0) * 30.0 + maxf(-0.33 - wd, 0.0) * 30.0
 		if cost < least:
 			least = cost
 			best = d
@@ -1652,17 +1693,37 @@ func ring(p: Vector2, size := 1.0, crown := false, up := 0.0, wait := 0.0) -> vo
 			n = MeshInstance3D.new()
 			(n as MeshInstance3D).mesh = AnimsWater.thing("ring")
 		else:
-			n = MultiMeshInstance3D.new()
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = AnimsWater.thing("drop")
-			mm.instance_count = 12 if Prefs.low else 30
-			(n as MultiMeshInstance3D).multimesh = mm
+			n = _drops()
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.position = Vector3(p.x, Terrain.WATER_Y + 0.012 + up, p.y)
 		n.visible = false
 		add_child(n)
 		_fx.append([n, -wait, 1.25 if kind == 0 else CROWN, kind, size])
+
+func _drops() -> MultiMeshInstance3D:
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = MultiMesh.new()
+	n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	n.multimesh.mesh = AnimsWater.thing("drop")
+	n.multimesh.instance_count = 14 if Prefs.low else DROPS
+	n.multimesh.custom_aabb = AABB(Vector3(-1, -0.2, -1), Vector3(2, 1.4, 2))
+	return n
+
+## A double handful of water thrown at somebody (null: straight ahead): from the hands in a widening arc to their chest.
+func jet(from: Agents.Unit, at: Agents.Unit) -> void:
+	rings += 1
+	if Agents.HEADLESS or _fx.size() >= (12 if Prefs.low else 36):
+		return
+	var a := from.node.position + Vector3(0, 0.36 * from.node.scale.y, 0)
+	var fwd := _fwd(from)
+	a += Vector3(fwd.x, 0, fwd.y) * 0.16
+	var b := at.node.position + Vector3(0, 0.3 * at.node.scale.y, 0) if at != null else a + Vector3(fwd.x * 0.5, -0.2, fwd.y * 0.5)
+	var n := _drops()
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.position = a
+	n.visible = false
+	add_child(n)
+	_fx.append([n, 0.0, JET, 3, 1.0, b - a])
 
 ## A wet footprint on the sand, drying away.
 func footprint(p: Vector2, yaw: float, k: int) -> void:
@@ -1677,7 +1738,19 @@ func footprint(p: Vector2, yaw: float, k: int) -> void:
 	add_child(n)
 	_fx.append([n, 0.0, 7.0, 2, 1.0])
 
-const CROWN := 0.62            # seconds the drops of a splash are in the air
+const DROPS := 48              # in one splash (14 with Saver)
+static var _luck := PackedFloat32Array()   # four numbers for each drop, always the same: no dice of the game
+
+static func _lot(i: int, k: int) -> float:
+	if _luck.is_empty():
+		var r := RandomNumberGenerator.new()
+		r.seed = 7
+		for q in DROPS * 4:
+			_luck.append(r.randf())
+	return _luck[i * 4 + k]
+
+const JET := 0.55              # seconds a thrown handful is in the air
+const CROWN := 0.75            # seconds the drops of a splash are in the air
 const FALLS := 5.2             # how fast they come down again
 
 ## The drops of a splash, `t` seconds after it: each flies its own arc, up and outwards, and is gone where it meets the water.
@@ -1686,12 +1759,12 @@ func _crown(mm: MultiMesh, t: float, size: float) -> void:
 	var buf := PackedFloat32Array()
 	buf.resize(mm.instance_count * 12)
 	for i in mm.instance_count:
-		var h1 := fposmod(i * 0.61803, 1.0)
-		var h2 := fposmod(i * 0.37139 + 0.2, 1.0)
-		var a := i * 2.39996
-		var out := (0.035 + (0.1 + 0.34 * h1) * t) * k
-		var y := (0.55 + 1.05 * h2) * k * t - 0.5 * FALLS * t * t
-		var d := (0.011 + 0.015 * fposmod(i * 0.7548, 1.0)) * (1.0 - 0.45 * t / CROWN)
+		var h1 := _lot(i, 0)
+		var h2 := _lot(i, 1)
+		var a := TAU * _lot(i, 2)
+		var out := (0.035 + (0.12 + 0.5 * h1) * t) * k
+		var y := (0.8 + 1.15 * h2) * k * t - 0.5 * FALLS * t * t
+		var d := (0.026 + 0.032 * _lot(i, 3) * _lot(i, 3)) * (1.0 - 0.45 * t / CROWN)
 		if y < -0.01:
 			d = 0.0
 		buf[i * 12] = d
@@ -1700,6 +1773,27 @@ func _crown(mm: MultiMesh, t: float, size: float) -> void:
 		buf[i * 12 + 7] = maxf(y, 0.0)
 		buf[i * 12 + 10] = d
 		buf[i * 12 + 11] = sin(a) * out
+	mm.buffer = buf
+
+## The drops of a thrown handful, `t` seconds after it left the hands, on their way along `way`: close together at first,
+## spread wide and strung out by the time they arrive.
+func _shower(mm: MultiMesh, t: float, way: Vector3) -> void:
+	var side := Vector3(-way.z, 0, way.x).normalized()
+	var buf := PackedFloat32Array()
+	buf.resize(mm.instance_count * 12)
+	for i in mm.instance_count:
+		var h1 := _lot(i, 0)
+		var f := (t - 0.14 * h1) / (0.3 + 0.1 * _lot(i, 1))
+		var d := 0.024 + 0.036 * _lot(i, 2) * _lot(i, 2)
+		if f < 0.0 or f > 1.15:
+			d = 0.0
+		var p := way * f + side * ((_lot(i, 3) - 0.5) * (0.07 + 0.36 * f)) + Vector3.UP * (0.55 * f * (1.0 - f) + (_lot(i, 2) - 0.5) * (0.05 + 0.24 * f))
+		buf[i * 12] = d
+		buf[i * 12 + 3] = p.x
+		buf[i * 12 + 5] = d
+		buf[i * 12 + 7] = p.y
+		buf[i * 12 + 10] = d
+		buf[i * 12 + 11] = p.z
 	mm.buffer = buf
 
 func _fx_tick(dt: float) -> void:
@@ -1724,6 +1818,8 @@ func _fx_tick(dt: float) -> void:
 				n.material_override = AnimsWater.clear_mat(AnimsWater.RING[mini(int(w * 4.0), 3)])
 			1:
 				_crown((n as MultiMeshInstance3D).multimesh, float(e[1]), size)
+			3:
+				_shower((n as MultiMeshInstance3D).multimesh, float(e[1]), e[5])
 			_:
 				var s := 1.0 - smoothstep(0.35, 1.0, w)
 				n.scale = Vector3(s, 1.0, s)
@@ -1772,7 +1868,7 @@ func begin(w: Walk) -> void:
 		_me_what = "jump"
 	elif pl.kind == "beach" and u.age == 0:
 		_me_what = "wave"
-	_me.goal = _snap(u.pos, -0.24 if u.age == 0 else -0.3) if _me_what == "splash" else pl.rock - pl.rock_into * 0.45
+	_me.goal = _snap(u.pos, -0.32 if u.age == 0 else -0.46) if _me_what == "splash" else pl.rock - pl.rock_into * 0.45
 	_me.st = 0
 	w.act = "water"
 	w.act_t = 0.0
@@ -1851,7 +1947,9 @@ func led(w: Walk, u: Agents.Unit, dt: float) -> void:
 			var kid := _answer(m, dt)
 			_turn(u, (kid.u.pos - u.pos) if kid != null else CAM, dt)   # at the child who splashes back, or to the camera
 			u.anim = "splash_at"
-			if _at(m, dt, 1.7, 0.72):
+			if _at(m, dt, 1.7, 1.7 * AnimsWater.THROW):
+				jet(u, kid.u if kid != null else null)
+				ring(u.pos + _fwd(u) * 0.2, 0.7, true)
 				_sound("net_splash", u.pos, 0.5)
 			if _at(m, dt, 1.7, 1.05):
 				var at := kid.u.pos if kid != null else u.pos + _fwd(u) * 0.45
@@ -1896,6 +1994,9 @@ func _back(gr: Group, m: Mem, dt: float) -> void:
 	var near := _me != null and _me.u.pos.distance_to(u.pos) < 2.2
 	if near:
 		_turn(u, _me.u.pos - u.pos, dt)
+		if _at(m, dt, 1.7, 1.7 * AnimsWater.THROW):
+			jet(u, _me.u)
+			ring(u.pos + _fwd(u) * 0.2, 0.7, true)
 		if _at(m, dt, 1.7, 1.05):
 			ring(_me.u.pos, 0.9, true, 0.15)
 			_sound("children_laugh", u.pos, 0.5)
