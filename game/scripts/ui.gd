@@ -1706,7 +1706,8 @@ func _place_pop() -> void:
 ## red when that store is full. Gold and prosperity have no limit. A tap on one says what it is.
 ## Which buildings make a kind of goods, as a line for its tip in the stores: their names and how many the kampung
 ## has. Tapping the goods again and again walks the camera round the ones that stand.
-func _made_by(k: String) -> String:
+## (`go` false: only the words, the camera stays.)
+func _made_by(k: String, go := true) -> String:
 	var ids: Array = D.makers(k)
 	if ids.is_empty():
 		return ""
@@ -1723,11 +1724,29 @@ func _made_by(k: String) -> String:
 	var out := "\n" + L.t("made_by", [", ".join(names)])
 	if have.is_empty():
 		return out + "\n" + L.t("made_none")
+	if not go:
+		return out
 	_made_n = (_made_n + 1) % have.size() if _made_k == k else 0
 	_made_k = k
 	var b: Game.Bld = have[_made_n]
 	rig.focus(b.center())
 	return out + ("\n" + L.t("made_next", [_made_n + 1, have.size()]) if have.size() > 1 else "")
+
+## What a kind of goods is, and who makes it: the words of its tip.
+func good_tip(k: String, go := false) -> String:
+	var nm := L.t(k) if L.T.has(k) else k
+	return ("%s — %s" % [nm, L.t("tip_" + k)] if L.T.has("tip_" + k) else nm) + _made_by(k, go)
+
+var shop_goods: Array = D.WORKSHOP_GOODS   # the goods of the second part of the stores (the review puts two of today's in their place)
+var shop_open := false                     # that part is unfolded; kept while the game runs
+
+## The goods of the workshops the player has met with.
+func shop_known() -> Array:
+	return shop_goods.filter(func(r: String) -> bool: return Chain.met(g, r))
+
+## May this kind of goods be shown? (See Game.good_known.)
+func good_shown(r: String) -> bool:
+	return g.good_known(r) and (not shop_goods.has(r) or Chain.met(g, r))
 
 var store_taps := {}   # the stores: goods -> what a tap on its cell does (for the review pictures)
 
@@ -1753,63 +1772,124 @@ func open_stores() -> void:
 			for c in capc.get_children():
 				c.queue_free()
 			capc.add_child(chip(row("", L.t("cap_each", [num(g.cap)]), "", "tip_cap"))))
+	var grid := _store_grid(v)
+	for k: String in D.RES:
+		if not shop_goods.has(k):
+			_store_cell(grid, k, _pop_upd)
+	_store_cell(grid, "seri", _pop_upd)
+	_shop_part(v)
+	_dirty = true
+
+func _store_grid(v: Container) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = 4 if _vp.x >= 600.0 else 3
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	v.add_child(grid)
-	var keys: Array = D.RES.duplicate()
-	keys.append("seri")
-	for k: String in keys:
-		var cell := PanelContainer.new()
-		cell.add_theme_stylebox_override("panel", sbox(PAPER2, R_CHIP, Color(TEAK, 0.25), 1, 5))
-		cell.custom_minimum_size = Vector2(0, TOUCH)
-		var h := hbox(4)
-		cell.add_child(h)
-		h.add_child(icon(k, 32))
-		var limited := k != "emas" and k != "seri"
-		var col := vbox(1)
-		col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		col.custom_minimum_size = Vector2(58 if not limited else 92, 0)
-		h.add_child(col)
-		var nums := hbox(2)
-		col.add_child(nums)
-		var l := lbl("0", 20)
-		nums.add_child(l)
-		var of := lbl("", 13, Color(INK, 0.55))   # "/1450": the room there is for this kind of goods
-		of.size_flags_vertical = Control.SIZE_SHRINK_END
-		nums.add_child(of)
-		var pb: ProgressBar = null
-		if limited:
-			pb = ProgressBar.new()
-			pb.show_percentage = false
-			pb.custom_minimum_size = Vector2(0, 4)
-			pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pb.add_theme_stylebox_override("background", sbox(Color(TEAK, 0.18), 2, Color(0, 0, 0, 0), 0, 0))
-			col.add_child(pb)
-		grid.add_child(cell)
-		var tap := func() -> void:
-			var nm := L.t(k) if L.T.has(k) else k
-			bubble(("%s — %s" % [nm, L.t("tip_" + k)] if L.T.has("tip_" + k) else nm) + _made_by(k), cell)
-		tappable(cell, tap)
-		store_taps[k] = tap
-		_pop_upd.append(func() -> void:
-			if not is_instance_valid(l):
-				return
-			if k == "seri":
-				l.text = str(g.seri)
-				return
-			var have := float(g.res.get(k, 0.0))
-			l.text = num(have)
-			if not limited:
-				return
-			var full := have >= g.cap - 0.5
-			l.add_theme_color_override("font_color", RED if full else INK)
-			of.text = "/" + num(g.cap)
-			pb.max_value = maxf(1.0, g.cap)
-			pb.value = have
-			pb.add_theme_stylebox_override("fill", sbox(RED if full else (GOLD.darkened(0.08) if have >= g.cap * 0.85 else JADE.lightened(0.1)), 2, Color(0, 0, 0, 0), 0, 0)))
-	_dirty = true
+	return grid
+
+## The second part, under the goods of every kampung: what the workshops of the product chains make. There is none of it to
+## be seen before the player has met with the first of them; then a line that unfolds with a tap.
+func _shop_part(v: VBoxContainer) -> void:
+	var part := vbox(6)
+	v.add_child(part)
+	var had := [null]
+	var live: Array[Callable] = []   # what keeps its figures right
+	var upd := func() -> void:
+		if not is_instance_valid(part):
+			return
+		var known := shop_known()
+		if had[0] == [known, shop_open]:
+			for u in live:
+				u.call()
+			return
+		had[0] = [known, shop_open]
+		live.clear()
+		for c in part.get_children():
+			part.remove_child(c)
+			c.queue_free()
+		for r: String in shop_goods:
+			store_taps.erase(r)
+		part.visible = not known.is_empty()
+		if known.is_empty():
+			return
+		var hd := PanelContainer.new()
+		hd.add_theme_stylebox_override("panel", sbox(Color(TEAK, 0.12), R_CHIP, Color(TEAK, 0.25), 1, 5))
+		hd.custom_minimum_size = Vector2(0, TOUCH)
+		hd.set_meta("shop", true)
+		part.add_child(hd)
+		var h := hbox(6)
+		hd.add_child(h)
+		h.add_child(icon("build", 24))
+		h.add_child(lbl(L.t("shop_goods"), 18, MAROON))
+		h.add_child(spacer())
+		if not shop_open:   # folded: the goods themselves say what is inside
+			for r: String in known.slice(0, 5):
+				h.add_child(icon(r, 26))
+			if known.size() > 5:
+				h.add_child(lbl("+%d" % (known.size() - 5), 16, TEAK))
+		h.add_child(icon("down" if shop_open else "right", 20))
+		tappable(hd, func() -> void:
+			shop_open = not shop_open
+			bubble("", null)
+			_refresh())
+		if shop_open:
+			var grid := _store_grid(part)
+			for r: String in known:
+				_store_cell(grid, r, live)
+			for u in live:
+				u.call()
+	_pop_upd.append(upd)
+	upd.call()
+
+func _store_cell(grid: GridContainer, k: String, list: Array[Callable]) -> void:
+	var cell := PanelContainer.new()
+	cell.add_theme_stylebox_override("panel", sbox(PAPER2, R_CHIP, Color(TEAK, 0.25), 1, 5))
+	cell.custom_minimum_size = Vector2(0, TOUCH)
+	var h := hbox(4)
+	cell.add_child(h)
+	h.add_child(icon(k, 32))
+	var limited := k != "emas" and k != "seri"
+	var col := vbox(1)
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	col.custom_minimum_size = Vector2(58 if not limited else 92, 0)
+	h.add_child(col)
+	var nums := hbox(2)
+	col.add_child(nums)
+	var l := lbl("0", 20)
+	nums.add_child(l)
+	var of := lbl("", 13, Color(INK, 0.55))   # "/1450": the room there is for this kind of goods
+	of.size_flags_vertical = Control.SIZE_SHRINK_END
+	nums.add_child(of)
+	var pb: ProgressBar = null
+	if limited:
+		pb = ProgressBar.new()
+		pb.show_percentage = false
+		pb.custom_minimum_size = Vector2(0, 4)
+		pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pb.add_theme_stylebox_override("background", sbox(Color(TEAK, 0.18), 2, Color(0, 0, 0, 0), 0, 0))
+		col.add_child(pb)
+	grid.add_child(cell)
+	var tap := func() -> void:
+		bubble(good_tip(k, true), cell)
+	tappable(cell, tap)
+	store_taps[k] = tap
+	list.append(func() -> void:
+		if not is_instance_valid(l):
+			return
+		if k == "seri":
+			l.text = str(g.seri)
+			return
+		var have := float(g.res.get(k, 0.0))
+		l.text = num(have)
+		if not limited:
+			return
+		var full := have >= g.cap - 0.5
+		l.add_theme_color_override("font_color", RED if full else INK)
+		of.text = "/" + num(g.cap)
+		pb.max_value = maxf(1.0, g.cap)
+		pb.value = have
+		pb.add_theme_stylebox_override("fill", sbox(RED if full else (GOLD.darkened(0.08) if have >= g.cap * 0.85 else JADE.lightened(0.1)), 2, Color(0, 0, 0, 0), 0, 0)))
 
 # ---------- sheets ----------
 
@@ -2536,6 +2616,8 @@ func open_info(b: Game.Bld) -> void:
 		ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		head_box.add_child(ib)
 	if g.works.is_site(b):   # site: not finished yet
+		if D.B[b.id]["cat"] != "decor":
+			sheet_body.add_child(Chain.strip(self, b.id))
 		_site_panel(b)
 		return
 	# the status chip, then the figures
@@ -2545,6 +2627,8 @@ func open_info(b: Game.Bld) -> void:
 		var rows: Array = [status_for(b)]
 		rows.append_array(rows_for(b))
 		return rows))
+	if D.B[b.id]["cat"] != "decor":   # what it needs, what it makes, who uses that; and what is missing now
+		sheet_body.add_child(Chain.strip(self, b.id, b))
 	if b.slots > 0:
 		_worker_row(b)
 		_pref_row(b)
@@ -3397,8 +3481,8 @@ func open_market() -> void:
 		var fl := flow(5, 5)
 		sheet_body.add_child(fl)
 		for r: String in D.MARKET:
-			if not g.good_known(r):
-				continue   # a workshop good the kampung has not met yet
+			if not good_shown(r):
+				continue
 			var on: bool = r == (mk_from if side == "from" else mk_to)
 			var rb := btn("", func() -> void:
 				if side == "from":

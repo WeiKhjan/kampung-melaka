@@ -4,7 +4,8 @@ extends RefCounted
 ## Every one in D.ORDER has its line and its facts; asking changes nothing in the kampung; then each is really built, in a
 ## kampung as it is and in one that has nothing yet, and what was foretold is compared with what the game then works out;
 ## two go the player's whole way, through the menu, the bar and the villagers' work; what is locked or too dear says why; and it
-## fits every screen in all three languages. Ends with "BUILDCARD all well".
+## fits every screen in all three languages. And its line "what it needs → what it makes → who uses it" (Chain), on the card and
+## on the panel of one that stands, with the mark on what is missing there. Ends with "BUILDCARD all well".
 
 static func _wait(m: Node, n: int) -> void:
 	for k in n:
@@ -35,6 +36,157 @@ static func _card_of(ui: UI, id: String) -> Control:
 		if c.has_meta("build") and c.get_meta("build") == id and not c.is_queued_for_deletion():
 			return c
 	return null
+
+## What is wrong with a building's line in the chain, in all three languages.
+static func _line_of(ui: UI, id: String) -> PackedStringArray:
+	var bad := PackedStringArray()
+	var def: Dictionary = D.B[id]
+	var all := Chain.steps(id)
+	if def["cat"] == "decor":
+		if not all.is_empty():
+			bad.append("%s is an ornament with a chain" % id)
+		return bad
+	if all.size() < 2 or all.size() > 4:
+		bad.append("%s: %d steps" % [id, all.size()])
+	for lang in 3:
+		L.lang = lang
+		var t := Chain.text(id)
+		if t.length() < (5 if lang == 0 else 10) or t.length() > (40 if lang == 0 else 90):
+			bad.append("%s: its chain is %d long: %s" % [id, t.length(), t])
+		for step: Array in all:
+			if step.is_empty():
+				bad.append("%s: an empty step: %s" % [id, t])
+			for e: String in step:
+				if Chain.word(e) == "" or Chain.word(e) == e or ui.tex_of(Chain.picture(e)) == null or not (D.RES.has(Chain.picture(e)) or Glyphs.has(Chain.picture(e)) or e.begins_with("b:")):
+					bad.append("%s: '%s' has no name or no picture" % [id, e])
+	# what data.gd says goes in and comes out is there, in that order
+	if not Chain.OWN.has(id):
+		var at := 0
+		for key: String in ["in", "any", "keep", "pour", "grill", "sell", "out"]:
+			for r: String in def.get(key, {}):
+				at = 1 if key == "out" and all[0] != [r] else 0
+				if not (all[at] as Array).has(r) and not (all[at] as Array).has("/" + r):
+					bad.append("%s: %s (%s) is not in its chain: %s" % [id, r, key, all])
+	return bad
+
+static func _strip(on: Node) -> Control:
+	for c: Node in on.find_children("*", "PanelContainer", true, false):
+		if c.has_meta("chain") and not c.is_queued_for_deletion() and (c as Control).is_visible_in_tree():
+			return c
+	return null
+
+static func _flow(on: Node) -> HFlowContainer:
+	return _strip(on).find_children("*", "HFlowContainer", true, false)[0]
+
+## The items of the line on the screen that wear the mark.
+static func _marked(ui: UI) -> Array:
+	var out: Array = []
+	for c: Control in _strip(ui.sheet_body).find_children("Mark", "Control", true, false):
+		if c.visible and c.is_visible_in_tree():
+			var up: Node = c
+			while not up.has_meta("item"):
+				up = up.get_parent()
+			out.append(up.get_meta("item"))
+	return out
+
+## A standing building with something missing, and with all it needs.
+static func _lacking(m: Node, ok: Callable) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var at := g.find("istana")
+	for id: String in ["tukang", "warung", "kedai_tuak", "tabib", "chetti", "balak"]:
+		var b := g.find(id)
+		if b == null:
+			b = g.place(id, at.i, at.j, true)
+		b.workers = maxi(1, b.workers)
+	m.get_window().size = Vector2i(390, 844)
+	for lang in [1, 2, 0]:
+		L.lang = lang
+		ui.rebuild()
+		await _wait(m, 3)
+		for e: Array in [["tukang", ["timah"], ["timah"], "wait"], ["tukang", ["timah", "air"], ["timah", "air"], "wait"], ["warung", ["ikan", "daging"], ["ikan", "daging"], "wait"], ["warung", ["daging"], [], ""],
+				["kedai_tuak", ["tuak"], ["tuak"], "wait"], ["tabib", ["ubat"], ["ubat"], "without"], ["chetti", ["keris", "tuak", "ubat", "rempah"], ["keris", "tuak", "ubat", "rempah"], "spare"]]:
+			var b := g.find(e[0])
+			for r: String in D.RES:
+				g.res[r] = 3000.0
+			for r: String in g.wants(b):
+				b.stock[r] = g.stock_cap(b, r)
+			b.idle_reason = g.idle_reason(b)
+			ui.open_info(b)
+			ui._refresh()
+			await _wait(m, 2)
+			var fed := _marked(ui)
+			var fed_said := _said(_strip(ui.sheet_body))
+			Chain.starve(g, b, e[1])
+			ui._refresh()
+			await _wait(m, 3)
+			var got := _marked(ui).map(func(x: String) -> String: return x.trim_prefix("/"))
+			var said := _said(_strip(ui.sheet_body))
+			var word: String = Chain.lack(g, b).get("say", "")
+			var right: bool = got == e[2] and (word == "") == (e[2] as Array).is_empty() and (word == "" or said.contains(word))
+			if e[3] == "wait" and lang == 1:
+				right = right and word.begins_with("No ") and word.ends_with(": waiting")
+			var whole := ReviewMenus.inside(ui.sheet, ui.sheet.get_global_rect())
+			ok.call("%s in %s: fed no mark%s; with no %s the mark is on %s: '%s'" % [e[0], L.NAMES[lang], "" if fed.is_empty() else " BUT " + str(fed), "/".join(e[1]), got, word],
+				fed.is_empty() and right and whole.is_empty() and (word == "" or not fed_said.contains(word)))
+			# some comes into the stores: it is on its way, then there
+			if e[0] == "tukang":
+				for r: String in e[1]:
+					g.res[r] = 50.0
+				ui._refresh()
+				ok.call("  there is some again: '%s'" % Chain.lack(g, b).get("say", ""), g.idle_reason(b) != "no_input" or Chain.lack(g, b).get("say", "") == Chain.t("come", [Chain._names(e[1], Chain.t("comma"))]))
+				for r: String in e[1]:
+					b.stock[r] = g.stock_cap(b, r)
+				b.idle_reason = g.idle_reason(b)
+				ui._refresh()
+				ok.call("  and once it is there the mark is gone", _marked(ui).is_empty())
+	L.lang = 1
+	var camp := g.find("balak")
+	var no := camp.no_tree
+	camp.no_tree = true
+	ui.open_info(camp)
+	ok.call("a lumber camp with no trees in reach says so: '%s'" % Chain.lack(g, camp).get("say", ""), _marked(ui) == ["kayu"])
+	camp.no_tree = no
+	# a tap on a good tells what it is and who uses it, and the camera stays
+	var smith := g.find("tukang")
+	ui.open_info(smith)
+	await _wait(m, 150)   # (the camera first brings the smithy into view)
+	var from: Vector3 = m.rig.target
+	for c: Control in _strip(ui.sheet_body).find_children("*", "PanelContainer", true, false):
+		if c.has_meta("item") and c.get_meta("item") == "timah":
+			ui._press(c)
+	await _wait(m, 20)
+	var tip := _said(ui._bubble) if ui._bubble != null else ""
+	ok.call("a tap on a good in the line tells of it: '%s'" % tip.replace("\n", " / "), tip.contains(L.t("tip_timah")) and tip.contains(L.t("b_lombong")) and tip.contains(L.t("b_tukang")))
+	ok.call("and the camera stays where it is", from.distance_to(m.rig.target) < 0.01)
+	# every kind of building that stands, in the narrowest panel and the widest letters
+	var long := PackedStringArray()
+	for size: Vector2i in [Vector2i(360, 640), Vector2i(1280, 720)]:
+		m.get_window().size = size
+		for lang in 3:
+			L.lang = lang
+			ui.rebuild()
+			await _wait(m, 3)
+			var seen := {}
+			for b in g.blds:
+				if seen.has(b.id) or D.B[b.id]["cat"] == "decor":
+					continue
+				seen[b.id] = true
+				ui.open_info(b)
+				await _wait(m, 2)
+				var n := _flow(ui.sheet_body).get_line_count()
+				if n > (2 if size.y > size.x else 4):
+					long.append("%s at %s in %s: %d lines" % [b.id, size, L.NAMES[lang], n])
+	for t in long:
+		print("    ", t)
+	ok.call("on a panel the line takes no more than two lines upright, four at the side", long.is_empty())
+	ui.close_sheet()
+	L.lang = 1
+	for r: String in D.RES:
+		g.res[r] = 3000.0
+	m.get_window().size = Vector2i(390, 844)
+	ui.rebuild()
+	await _wait(m, 3)
 
 static func check(m: Node) -> void:
 	var g: Game = m.game
@@ -82,10 +234,12 @@ static func check(m: Node) -> void:
 			for k: String in def.get("in", {}):
 				if not _fact(fs, "uses").is_empty() and not said.contains("[\"%s\", \"%d\"" % [k, int(def["in"][k])]):
 					dumb.append("%s does not say it uses %s" % [id, k])
+	for id: String in ["istana"] + D.ORDER:
+		dumb.append_array(_line_of(ui, id))
 	L.lang = 1
 	for t in dumb:
 		print("    ", t)
-	ok.call("all %d have a short line and one to %d facts in three languages, as data.gd has them" % [D.ORDER.size(), most], dumb.is_empty())
+	ok.call("all %d have a short line, their place in the chain and one to %d facts in three languages, as data.gd has them" % [D.ORDER.size(), most], dumb.is_empty())
 	# ---- asking changes nothing, draws no luck and is quick ----
 	var was := _state(g)
 	var needs_was := g.needs
@@ -240,6 +394,7 @@ static func check(m: Node) -> void:
 		var key: String = (D.B[id]["serve"] as Dictionary).keys()[0]
 		ok.call("%s stands: %s %d%% -> foretold %d%%, is %d%%; happiness %.0f -> %.0f, is %.0f" % [id, key, 100 * before["needs"][key], 100 * foretold["needs"][key], 100 * g.needs[key], before["happy"], foretold["happy"], g.happy],
 			g.built(id) == n + 1 and absf(g.needs[key] - foretold["needs"][key]) < 0.06 and absf(g.happy - float(foretold["happy"])) < 3.0)
+	await _lacking(m, ok)
 	# ---- too dear, and locked ----
 	ui.build_cat = "basic"
 	g.res["kayu"] = 5.0
@@ -291,7 +446,7 @@ static func check(m: Node) -> void:
 	# ---- it fits ----
 	var cut := PackedStringArray()
 	var seen := 0
-	for size: Vector2i in [Vector2i(360, 640), Vector2i(844, 390), Vector2i(1280, 720)]:
+	for size: Vector2i in [Vector2i(360, 640), Vector2i(390, 844), Vector2i(844, 390), Vector2i(1280, 720)]:
 		m.get_window().size = size
 		for lang in 3:
 			L.lang = lang
@@ -317,6 +472,9 @@ static func check(m: Node) -> void:
 					cut.append("%s: the card %s" % [at, ui._card_pan.get_global_rect()])
 				for t in ReviewMenus.inside(ui._card_pan, ui._card_pan.get_global_rect()):
 					cut.append(at + ", card: " + t)
+				var rows := _flow(ui._card_pan).get_line_count() if not D.is_decor(id) and D.B[id]["cat"] != "decor" else 1
+				if rows > 2:
+					cut.append("%s: its chain takes %d lines" % [at, rows])
 				if ui._card_box.get_combined_minimum_size().y > (ui._card_box.get_parent() as Control).size.y + 1.0:
 					cut.append("%s: the card has to be scrolled" % at)
 				ui._card_dim.free()
@@ -324,7 +482,7 @@ static func check(m: Node) -> void:
 				seen += 1
 	for k in mini(cut.size(), 30):
 		print("    ", cut[k])
-	ok.call("%d bars and cards on 3 screens in 3 languages, %d not whole" % [seen, cut.size()], cut.is_empty())
+	ok.call("%d bars and cards on 4 screens in 3 languages, %d not whole" % [seen, cut.size()], cut.is_empty())
 	L.lang = keep[0]
 	m.get_window().size = keep[1]
 	ui.rebuild()
