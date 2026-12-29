@@ -399,7 +399,7 @@ func _draw_card() -> void:
 	if full and Luck.ms() > _about_at:
 		_about_at = Luck.ms() + 500
 		_about = about(u)
-	var key := "%s|%d|%d|%s|%s|%s|%s|%s" % [mode, u.serial, L.lang, u.kind, can_walk(u), u.pin, g.bonds.is_me(u), str(_about) if full else ""]
+	var key := "%s|%d|%d|%s|%s|%s|%s|%s" % [mode, u.serial, L.lang, u.kind + ":" + u.togs, can_walk(u), u.pin, g.bonds.is_me(u), str(_about) if full else ""]
 	if mode == "walk":
 		key += "|%s|%s|%s|%s" % [g.hayat.key(u), _cross, _where(g.hayat.other(u)), meet.on()]
 	if key != _key:
@@ -634,6 +634,8 @@ func about(u: Agents.Unit) -> Array:
 		out.append(["star", g.sports.medal(u)])
 	if u.role == "villager":
 		out.append(["worker", L.t("b_" + u.work.id) if u.work != null and g.blds.has(u.work) else L.t("card_no_work")])
+	if u.garb != "" and (u.role == "villager" or u.role == "kin"):   # the outfit set they own: on, or waiting at home for the end of work
+		out.append(["garb", L.t("garb_on" if a.in_garb(u) else "garb_later", [Outfits.name_of(u.garb)])])
 	if u.role == "villager" or u.role == "kin":
 		if u.home != null and g.blds.has(u.home):
 			var names: PackedStringArray = []
@@ -657,7 +659,7 @@ func about(u: Agents.Unit) -> Array:
 
 static func face_key(u: Agents.Unit) -> String:
 	# Age and work clothes can have fewer variations than the saved adult look.
-	return "who:%s:%d:%d" % [u.kind, posmod(u.variant, VillageDress.count(u.kind, u.age)), u.age]
+	return Chars.face_key(u.kind, u.variant, u.age, u.togs, D.COMM_INFO[u.comm]["f" if u.fem else "m"] if (u.role == "villager" or u.role == "kin") and D.COMM_INFO.has(u.comm) else "")
 
 # ---------- nothing in the way ----------
 

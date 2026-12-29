@@ -3,7 +3,8 @@ extends RefCounted
 ## Chibi villagers and animals, sculpted from smooth lofts, with faces, hems and stripes laid onto the surface.
 ## A person is one skinned mesh on a small shared skeleton (see Anim for the joints and how animations are written).
 ##
-##   Chars.make(kind, variant, age)      build someone: age 0 child, 1 adult, 2 elder
+##   Chars.make(kind, variant, age)      build someone: age 0 child, 1 adult, 2 elder (+ garb, who: see _meshes)
+##   Chars.redress(node, kind, variant, garb, who)   other clothes on the same person, nothing else changed
 ##   Chars.pose(node, anim, t)           move them; changing anim blends by itself. pose_lod(..., 1 or 2) is cheaper
 ##   Chars.look(node, world_point)       turn the head to something (null = stop)
 ##   Chars.set_mood(node, "happy")       neutral happy laugh cheer talk surprise sad focus angry sleep pain calm ("" = by animation)
@@ -1144,22 +1145,40 @@ class Weld:
 		im.generate_lods(60.0, 60.0, [])
 		return im.get_mesh()
 
-static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
+## The welded figure of a kind in one of its looks. garb: an outfit set worn instead of the dress of the kind
+## (Outfits; "" = none). who: whose face and skin it is, when the kind is the dress of a trade put on by somebody of
+## a community ("nelayan" on a "cina_f"; "" = the kind's own). Without either, everything is as it always was, down
+## to the name the mesh is kept under; with one, the person keeps the face and skin of their own kind, by the first
+## three looks of it, and the name grows by the set and by whose face it is.
+static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "") -> Dictionary:
 	var cs: Dictionary = COSTUMES[kind]
 	var tops: Array = cs["top"]
 	var bots: Array = cs["bottom"]
+	var given := variant
 	variant = posmod(variant, VillageDress.count(kind, age))
 	var key := "%s:%d:%d" % [kind, variant, age]
+	garb = Outfits.figure(garb, kind) if age > 0 else ""   # (children keep their own dress)
+	if who == kind or age == 0 or not COSTUMES.has(who):
+		who = ""
+	var me := kind if who == "" else who   # whose face and skin
+	if garb != "" or who != "":
+		variant = posmod(given, VillageDress.count(me, age)) % 3
+		key = "%s:%d:%d:%s:%s" % [kind, variant, age, garb, who]
 	if _cache.has(key):
 		return _cache[key]
+	var mine: Dictionary = COSTUMES[me]
+	var look: Dictionary = Outfits.look(kind, garb, mine.get("lips", false)) if garb != "" or who != "" else {}
+	if not look.is_empty():   # the colours of the set, or of a woman's working dress
+		tops = look["top"]
+		bots = look["bottom"]
 	var top := MB.C(tops[variant % tops.size()])
 	var bot := MB.C(bots[variant % bots.size()])
-	var cloths: Array = cs.get("cloth", ["d8482e", "f0e6cc", "e0a83a"])
+	var cloths: Array = look.get("cloth", cs.get("cloth", ["d8482e", "f0e6cc", "e0a83a"]))
 	var cloth := MB.C(cloths[variant % cloths.size()])
-	var skin: Color = SKIN[(variant + kind.length()) % 3]
-	if TONES.has(kind):
-		skin = TONES[kind][variant % (TONES[kind] as Array).size()]
-	elif kind in ["nyonya", "ming", "baba"]:
+	var skin: Color = SKIN[(variant + me.length()) % 3]
+	if TONES.has(me):
+		skin = TONES[me][variant % (TONES[me] as Array).size()]
+	elif me in ["nyonya", "ming", "baba"]:
 		skin = SKIN[2].lerp(SKIN[0], 0.15 * variant)
 	var style := ""
 	if variant >= 3:
@@ -1177,8 +1196,12 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 			cs = cs.duplicate()
 			cs["sleeve"] = "long" if style == "dyer" else "short"
 	var folk: bool = cs.has("folk")
+	if not look.is_empty():
+		cs = cs.duplicate()
+		cs["cut"] = look["cut"]
 	var cut: String = cs["cut"]
-	var girl: bool = cs.get("lips", false)
+	var girl: bool = mine.get("lips", false)
+	var grade: int = look.get("grade", 0)
 	var bk := kind      # whose accessories the body and limbs wear
 	var bv := 1 if kind == "iban" and not style.is_empty() else variant
 	_hc = HAIR
@@ -1202,11 +1225,18 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 		_hc = ELDER_HAIR
 		cs["grey"] = true
 		skin = skin.lerp(Color(0.86, 0.68, 0.54), 0.12)
+	var fc := cs        # the costume the face is drawn by: their own, whatever they have on
+	if me != kind:
+		fc = mine.duplicate()
+		if age == 2:
+			fc["grey"] = true
 	_marks = []
 	var w := Weld.new()
 	w.skirt = {"robe": 0.82, "sarong": 0.86, "veshti": 0.84}.get(cs["cut"], 0.5)
 	var b := MB.new()
-	if folk:
+	if not look.is_empty():
+		Outfits.body(b, look, grade, girl, top, bot, cloth, skin)
+	elif folk:
 		_folk_body(b, cs, kind, bv, top, bot, cloth, skin)
 	else:
 		_body(b, cs, bk, variant, top, bot, cloth, skin)
@@ -1216,11 +1246,13 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 	var h := MB.new()
 	var hl := _head_loft()
 	hl.skin(h, 14, 8, skin, MB.SKIN, Color(-1, 0, 0), 0.0, hl.uy(0.21), 0.16)   # hair or a hat closes the crown
-	_face(h, hl, cs, skin, kind if age > 0 else "")
-	if folk:
-		_folk_face(h, hl, cs, kind if age > 0 or kind == "india_f" else "", variant)
+	_face(h, hl, fc, skin, me if age > 0 else "")
+	if mine.has("folk"):
+		_folk_face(h, hl, fc, me if age > 0 or me == "india_f" else "", variant)
 	if age == 0:
 		_child_hair(h, hl, kind, variant, girl, cloth, skin)
+	elif not look.is_empty():
+		Outfits.head(h, hl, look, grade, variant, top, cloth, skin)
 	elif not style.is_empty():
 		VillageDress.head(h, hl, style, top, cloth, skin, girl)
 	elif folk:
@@ -1237,13 +1269,17 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 	for side in 2:
 		var s := 1.0 - 2.0 * side
 		var a := MB.new()
-		if folk:
+		if not look.is_empty():
+			Outfits.arm(a, s, look, grade, top, skin)
+		elif folk:
 			_folk_arm(a, s, cs, kind, variant, top, skin)
 		else:
 			_arm(a, s, cs, kind if bk != "kid" else ("petani" if not girl else ""), top, skin)
 		w.add(a, ON_ARM, Vector3(s * Anim.P_SHOULDER.x, Anim.P_SHOULDER.y, 0), side)
 		var l := MB.new()
-		if VillageDress.porter(style):
+		if not look.is_empty():
+			Outfits.leg(l, look, grade, bot, skin)
+		elif VillageDress.porter(style):
 			_leg(l, cs, kind, bot, skin)
 		elif folk:
 			_folk_leg(l, cs, kind, bot, skin)
@@ -1251,7 +1287,8 @@ static func _meshes(kind: String, variant: int, age := 1) -> Dictionary:
 			_leg(l, cs, kind if bk != "kid" else "petani", bot, skin)
 		w.add(l, ON_LEG, Vector3(s * Anim.P_THIGH.x, Anim.P_THIGH.y, 0), side)
 	_hc = HAIR
-	var d := {"mesh": w.build(), "scale": cs.get("scale", 1.0), "crown": Anim.P_NECK.y + crown - 0.012, "skirt": cs["cut"] in ["robe", "sarong", "veshti"], "female": girl, "rest": cs.get("rest", "")}
+	var d := {"mesh": w.build(), "scale": cs.get("scale", 1.0), "crown": Anim.P_NECK.y + crown - 0.012, "skirt": cs["cut"] in ["robe", "sarong", "veshti"], "female": girl, "rest": cs.get("rest", ""),
+		"set": garb != "", "me": me, "look": variant, "skin": skin}
 	_cache[key] = d
 	return d
 
@@ -2142,40 +2179,83 @@ static func _shade() -> MeshInstance3D:
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	return sh
 
-static func make(kind: String, variant := 0, age := 1) -> Node3D:
-	Anim.ready()
-	var m := _meshes(kind, variant, age)
+## The name of somebody's portrait (Thumbs): "who:<kind>:<look>:<age>", and with a set on or in the dress of a trade
+## over their own face "who:<kind>:<look>:<age>:<set>:<whose face>". As _meshes names the figure, so that one
+## picture serves all who look alike.
+static func face_key(kind: String, variant: int, age: int, garb := "", who := "") -> String:
+	garb = Outfits.figure(garb, kind) if age > 0 else ""
+	if who == kind or age == 0 or not COSTUMES.has(who):
+		who = ""
+	if garb == "" and who == "":
+		return "who:%s:%d:%d" % [kind, posmod(variant, VillageDress.count(kind, age)), age]
+	return "who:%s:%d:%d:%s:%s" % [kind, posmod(variant, VillageDress.count(kind if who == "" else who, age)) % 3, age, garb, who]
+
+## What a figure's dress means for the way it stands and what it carries (m: its entry from _meshes).
+static func _wear(rg: Anim.Rig, m: Dictionary, kind: String, variant: int, age: int) -> void:
 	var cs: Dictionary = COSTUMES[kind]
-	var v3 := posmod(variant, 3)
-	var root := Node3D.new()
-	var rg := Anim.Rig.new()
-	rg.root = root
+	var me: String = m["me"]
+	var plain := me == kind and not bool(m["set"])   # in the dress of their kind, as ever
+	var v3 := posmod(variant, 3) if plain else int(m["look"])
 	rg.kind = kind
-	rg.age = age
 	rg.skirt = m["skirt"]
 	rg.female = m["female"]
 	rg.head_top = m["crown"]
 	rg.folk = cs.get("folk", "")
+	rg.rest = "idle"
+	rg.own = ""
+	rg.bowl = false
+	rg.armed = false
+	rg.way = 0
 	if age > 0:
 		rg.rest = _per(cs, "rest", v3, "")
 		rg.armed = cs.get("armed", false)
 		rg.own = _per(cs, "item", v3, "")
-		if age == 1 and posmod(variant, VillageDress.count(kind)) >= 3:
+		var old_man := age == 2 and not rg.female and (rg.folk == "worker" or rg.own == "hoe") and rg.own != "sumpit"
+		if (age == 1 and plain and posmod(variant, VillageDress.count(kind)) >= 3) or bool(m["set"]):
 			# The new outfits keep hands free for their work and meal animations.
 			rg.own = ""
 			rg.rest = "idle"
 			rg.bowl = kind in ["cina", "cina_f"]
-		if age == 2 and not rg.female and (rg.folk == "worker" or rg.own == "hoe") and rg.own != "sumpit":
+		if old_man:
 			rg.own = "cane"   # old men lean on a stick
 			rg.rest = "cane"
-	else:
-		rg.rest = "idle"
-	if kind in ["cina", "cina_f", "baba", "nyonya", "ming", "tokong_sami"]:
+	# how they greet goes with who they are, not with what they have on
+	if me in ["cina", "cina_f", "baba", "nyonya", "ming", "tokong_sami"]:
 		rg.way = 2
-	elif kind in ["india", "india_f", "sami"]:
+	elif me in ["india", "india_f", "sami"]:
 		rg.way = 3
-	elif rg.folk == "" or kind == "imam":
+	elif not (COSTUMES[me] as Dictionary).has("folk") or me == "imam":
 		rg.way = 1
+
+## Puts another dress on a figure that stands in the world: the same person and the same node, with whatever they
+## hold, their mood, their seat and what they look at. Only the welded mesh changes, and what the dress means for
+## the way they stand. (Every figure has the same joints, so any of them fits.)
+static func redress(n: Node3D, kind: String, variant := 0, garb := "", who := "") -> void:
+	var rg: Anim.Rig = n.get_meta(&"rig")
+	var m := _meshes(kind, variant, rg.age, garb, who)
+	if rg.body.mesh == m["mesh"] and rg.kind == kind:
+		return
+	rg.body.mesh = m["mesh"]
+	_wear(rg, m, kind, variant, rg.age)
+	Anim._serial += 1   # (counted like a figure made, as a change of clothes always was: whoever is made later keeps the number, and so the gait, they would have had)
+	var s: float = float(m["scale"]) * (0.97 if rg.age == 2 else 1.0)
+	if rg.age == 0:
+		s = 0.62
+	var was: float = n.get_meta("s")
+	if not is_equal_approx(s, was):
+		n.scale *= s / was
+		n.set_meta("s", s)
+	if rg.anim != "":
+		Anim._equip(rg)
+
+static func make(kind: String, variant := 0, age := 1, garb := "", who := "") -> Node3D:
+	Anim.ready()
+	var m := _meshes(kind, variant, age, garb, who)
+	var root := Node3D.new()
+	var rg := Anim.Rig.new()
+	rg.root = root
+	rg.age = age
+	_wear(rg, m, kind, variant, age)
 	Anim._serial += 1
 	rg.seed = Anim._serial
 	rg.tempo = (0.95 + 0.1 * rg.rnd(1)) * (0.86 if age == 2 else (1.08 if age == 0 else 1.0))
@@ -2201,6 +2281,7 @@ static func make(kind: String, variant := 0, age := 1) -> Node3D:
 	mi.custom_aabb = AABB(Vector3(-0.6, -0.2, -0.6), Vector3(1.2, 1.3, 1.2))   # room for every pose
 	sk.add_child(mi)
 	mi.skeleton = NodePath("..")
+	rg.body = mi
 	# The figure itself casts no shadow: with a big head and hat on short legs, the shadow that mattered was the hat's,
 	# and it fell a body's width away from the feet with nothing joining the two (the owner: "the shadow can move
 	# closer"). A low rounded stand-in at the feet casts instead: a soft shadow that starts under them.

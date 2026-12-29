@@ -38,6 +38,7 @@ const NAMES := [
 	"basic", "decor", "town", "none",
 	"walk", "chat", "sit", "cat",
 	"book", "order", "tuak",
+	"garb",
 ]
 
 static var _cache := {}
@@ -320,6 +321,11 @@ static func _sketch(p: Pen, name: String, col: Color) -> void:
 			p.l(6, 15.5, 18, 15.5, k, 1.4)
 			p.e(12, 7, 6.0, 2.4, WHITE)
 			p.el(12, 7, 6.0, 2.4, k, 1.6)
+		"garb":   # outfit sets: a short jacket, crossed at the front and tied
+			p.fb([8.5, 4, 2.5, 8, 4.5, 13, 7, 11.5, 7, 20, 17, 20, 17, 11.5, 19.5, 13, 21.5, 8, 15.5, 4, 12, 7], JADE)
+			p.pl([15.5, 4, 9, 13.5], k, 1.5)
+			p.l(7, 15.5, 17, 15.5, k, 1.5)
+			p.d(12, 15.5, 1.5, GOLD)
 		"sit":   # a stool
 			p.rb(4, 8, 16, 4, 1.8, GOLD)
 			p.l(6.5, 12.5, 5, 20.5, k, 2.4)

@@ -182,6 +182,20 @@ func all_keys() -> Array:
 				for age in 3:
 					if variant < VillageDress.count(kind, age):
 						out.append("who:%s:%d:%d" % [kind, variant, age])
+	# the women who fish, hunt and wash tin, and the outfit sets that have a figure: grown and old, each with the
+	# three faces of their people
+	for c: String in D.COMM_INFO:
+		var woman: String = D.COMM_INFO[c]["f"]
+		for trade: String in Outfits.WORK:
+			for age in [1, 2]:
+				for tone in 3:
+					out.append(Chars.face_key(trade, tone, age, "", woman))
+		for fem: bool in [false, true]:
+			for set_: String in Outfits.of(c, fem):
+				if Outfits.built(set_):
+					for age in [1, 2]:
+						for tone in 3:
+							out.append(Chars.face_key(D.COMM_INFO[c]["f" if fem else "m"], tone, age, set_))
 	return out
 
 ## `-- --bake=thumbs` (needs a screen: run under xvfb): draws every picture once and writes them into game/baked/ as
@@ -302,9 +316,9 @@ func _make(key: String) -> Array:
 		var im := MeshInstance3D.new()
 		im.mesh = _icon_mesh(key)
 		return _fit(key, im, ICON_FILL, 0.1)
-	if key.begins_with("who:"):
+	if key.begins_with("who:"):   # (+ the outfit set worn and whose face it is: Chars.face_key)
 		var p := key.split(":")
-		var w := Chars.make(p[1], int(p[2]), int(p[3]))
+		var w := Chars.make(p[1], int(p[2]), int(p[3]), p[4] if p.size() > 4 else "", p[5] if p.size() > 5 else "")
 		Chars.set_mood(w, "happy")
 		for q in range(10, -1, -1):
 			Chars.pose_lod(w, "idle", 0.35 - q / 30.0, 0)

@@ -2,7 +2,7 @@ class_name Sheet
 extends RefCounted
 ## Review sheet for the art: lays models out in rows under the game's real light and camera angle and saves a picture.
 ##   --sheet="b:rumah,kedai;c:pendekar:0:silat,nyonya;a:harimau;p:coconut_palm;m:all" --shot=out.png [--t=0.3] [--zoom=N]
-## Rows are separated by ';'. Items:  b:<building>[@level][#variant]  (no level = every level)   c:<kind>[:variant[:anim[:time[:heading[:age[:mood[:seat]]]]]]]
+## Rows are separated by ';'. Items:  b:<building>[@level][#variant]  (no level = every level)   c:<kind>[:variant[:anim[:time[:heading[:age[:mood[:seat[:outfit set[:whose face]]]]]]]]]
 ##   w:<street effect or shell>:<seconds>   (festival fireworks: burst0..3, rocket, crackers, cannon, fountain)
 ##   l:<variant>[:anim[:time[:heading]]]   (lion dance, shown at the same 3x scale as people)
 ##   h:<ModelsFest prop>:<kind>:<hand|shoulder|crown|neck>[:anim[:time]]   (prop carried by a villager)
@@ -63,8 +63,8 @@ static func _swatches() -> MeshInstance3D:
 	return b.instance()
 
 ## A person who has been doing something for a while (so that cloth and gaze have settled), three times life size.
-static func _acted(kind: String, variant: int, anim: String, time: float, age: int, mood: String, seat: String) -> Node3D:
-	var n := Chars.make(kind, variant, age)
+static func _acted(kind: String, variant: int, anim: String, time: float, age: int, mood: String, seat: String, garb := "", who := "") -> Node3D:
+	var n := Chars.make(kind, variant, age, garb, who)
 	Chars.set_seed(n, 0)
 	Chars.set_mood(n, mood)
 	Chars.set_seat(n, seat)
@@ -198,7 +198,7 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 						items.append([mi, w, d, "%s@%d#%d" % [id, lv, vr]])
 				"c":
 					var p := it.split(":")
-					var n := _acted(p[0], int(p[1]) if p.size() > 1 else 0, p[2] if p.size() > 2 else "idle", float(p[3]) if p.size() > 3 else 0.35, int(p[5]) if p.size() > 5 else 1, p[6] if p.size() > 6 else "", p[7] if p.size() > 7 else "")
+					var n := _acted(p[0], int(p[1]) if p.size() > 1 else 0, p[2] if p.size() > 2 else "idle", float(p[3]) if p.size() > 3 else 0.35, int(p[5]) if p.size() > 5 else 1, p[6] if p.size() > 6 else "", p[7] if p.size() > 7 else "", p[8] if p.size() > 8 else "", p[9] if p.size() > 9 else "")
 					n.rotation.y = PI * (float(p[4]) if p.size() > 4 else 0.25)   # heading in half turns; 0.25 faces the camera
 					items.append([n, 1.2, 1.2, "c:" + it, "centre"])
 				"s":
