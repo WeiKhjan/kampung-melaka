@@ -336,7 +336,8 @@ static func check(m: Node) -> void:
 					continue
 				held = held and mm.u.director == w and mm.u.state == "led"
 				pier = pier or a.pier_at(mm.u.pos) != null
-				a._dress(mm.u)   # (nobody is dressed where nothing is drawn)
+				a._dress(mm.u)   # (nobody is dressed or posed where nothing is drawn)
+				Chars.pose(mm.u.node, mm.u.anim, mm.u.at)
 				var has: String = (mm.u.node.get_meta(&"rig") as Anim.Rig).ids[0]
 				if mm.here and WaterPlay._wd(mm.u.pos) < 0.05 and not (has in ["", "none", "bamboo_tube"]):
 					full = "%s (%s)" % [has, mm.u.anim]
