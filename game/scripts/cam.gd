@@ -208,7 +208,7 @@ func _web_gestures() -> void:
 			notch = dx == 0.0 and absf(dy) >= 48.0 and dy == roundf(dy)
 		if _web.size() > 48:   # nobody took them (the pointer is over a sheet)
 			_web.clear()
-		_web.append([dx, dy, pinch, notch, Time.get_ticks_msec()]))
+		_web.append([dx, dy, pinch, notch, Luck.ms()]))
 	win.addEventListener("wheel", wheel, true)
 	_web_tell = str(JavaScriptBridge.eval("window.location.hash")) == "#cam"   # checks: the page can read where the view is
 	# Safari says a pinch in its own words
@@ -241,7 +241,7 @@ func gesture(ev: InputEvent, can_pan: bool) -> bool:
 		return false
 	if not ev.pressed:
 		return true
-	var now := Time.get_ticks_msec()
+	var now := Luck.ms()
 	var mine: Array = []
 	for w: Array in _web:
 		if now - int(w[4]) < 250:
@@ -296,9 +296,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_down = true
 				_moved = false
 				_press_pos = ev.position
-				_press_time = Time.get_ticks_msec()
+				_press_time = Luck.ms()
 			else:
-				if _down and not _moved and Time.get_ticks_msec() - _press_time < 600:
+				if _down and not _moved and Luck.ms() - _press_time < 600:
 					tapped.emit(ev.position)
 				_down = false
 	elif ev is InputEventMouseMotion:

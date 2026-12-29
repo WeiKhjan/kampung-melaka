@@ -21,7 +21,7 @@ class Bout extends RefCounted:
 	var rank: Array = []         # teams, the best first
 	var best: Agents.Unit = null # the one who won it (null: a whole team did)
 	var props: Array = []
-	var rng := RandomNumberGenerator.new()
+	var rng := Luck.dice()
 	var mine: Agents.Unit = null # the one the player has joined as
 	var push := 0.0              # the player's help just now, 0..1 (SportUI; it fades by itself)
 	var want := ""               # what the player's hand can do just now: "" | "tap" | "aim"
@@ -33,7 +33,6 @@ class Bout extends RefCounted:
 		v = venue
 		host = parent
 		fest = feast
-		rng.randomize()
 		return self
 	func step(dt: float) -> void:
 		_dt = dt

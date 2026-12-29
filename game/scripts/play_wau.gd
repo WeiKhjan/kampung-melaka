@@ -42,7 +42,7 @@ var _box_key := ""
 var _zoom := -1.0            # the view as it was
 var _hum := 0.0
 var _rain := false
-var _rng := RandomNumberGenerator.new()
+var _rng := Luck.dice()
 static var _flowers: Array = []
 static var _mat: StandardMaterial3D
 static var _halo: QuadMesh   # a soft light behind kite and flowers, so that they stand out from roofs and trees
@@ -50,7 +50,6 @@ static var _halo: QuadMesh   # a soft light behind kite and flowers, so that the
 func _begin(u: Agents.Unit) -> void:
 	stick = true
 	bye = "act_reel"
-	_rng.randomize()
 	node = Node3D.new()
 	g.agents.add_child(node)
 	kite = MeshInstance3D.new()

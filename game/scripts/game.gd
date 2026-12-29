@@ -161,7 +161,7 @@ var _tax_acc := 0.0
 var _tax_t := 0.0
 var _food_acc := 0.0
 var _save_t := 0.0
-var _save_at := Time.get_ticks_msec()
+var _save_at := Luck.ms()
 var _save_due := true    # something may have changed since the last of those saves
 var _quest_t := 0.0
 var _full_t := 0.0
@@ -2582,7 +2582,7 @@ func _process(dt: float) -> void:
 	_tick_plan(dt)
 	# every 20 seconds, by the clock on the wall: what is built while the game stands still is kept too. (Then only the
 	# player changes anything: without a tap or a key since the last time there is nothing to write.)
-	var now := Time.get_ticks_msec()
+	var now := Luck.ms()
 	_save_t += minf((now - _save_at) / 1000.0, 1.0)
 	_save_at = now
 	if dt > 0.0:
@@ -2951,7 +2951,7 @@ func save_text() -> String:
 		"folk": agents.to_save() if agents else [], "kin": agents.kith.to_save() if agents else [],   # who lives here (life stage); older saves have neither
 		"works": works.to_save(),   # site
 		"haz": haz.to_save(),
-		"blds": bl, "t": sky.t, "time": Time.get_unix_time_from_system(), "won": won, "lang": L.lang}
+		"blds": bl, "t": sky.t, "time": Luck.date(), "won": won, "lang": L.lang}
 	if guide != "":
 		d["guide"] = guide
 	if run != null:
@@ -3060,7 +3060,7 @@ func _load_from(d: Dictionary) -> bool:
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
 	sky.t = float(d.get("t", 0.36))
-	var gone := maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", 0.0))) if d.has("time") and run == null else 0.0   # (a run's clock stands still while the player is away)
+	var gone := maxf(0.0, Luck.date() - float(d.get("time", 0.0))) if d.has("time") and run == null else 0.0   # (a run's clock stands still while the player is away)
 	var away := minf(gone, 4.0 * 3600.0)
 	_regrow_all()
 	_old_n = int(d.get("n", 32))

@@ -232,8 +232,8 @@ static func check(m: Node) -> void:
 		ui.confirm_place()
 		ok.call("the tick begins the work", g.count(id) == n + 1 and g.built(id) == n)
 		ui.set_speed(3)
-		var t0 := Time.get_ticks_msec()
-		while g.built(id) == n and Time.get_ticks_msec() - t0 < 60000:
+		var t0 := Luck.ms()
+		while g.built(id) == n and Luck.ms() - t0 < 60000:
 			await _wait(m, 1)
 		ui.set_speed(0)
 		g._refresh_needs()

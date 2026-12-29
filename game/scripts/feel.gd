@@ -88,7 +88,7 @@ static func can_buzz() -> bool:
 static func buzz(ms: int) -> void:
 	if not Prefs.buzz or not can_buzz():
 		return
-	var now := Time.get_ticks_msec()
+	var now := Luck.ms()
 	if now - _buzz_at < BUZZ_GAP:
 		return
 	_buzz_at = now
@@ -131,7 +131,7 @@ func finished(b: Game.Bld) -> void:
 	var up := b.lvl > 1
 	if _puff(b, false) and up:
 		Fx.sparkle(b.node, Vector3(b.plan().x * 0.5, 0.0, b.plan().y * 0.5), b.plan().x)
-	var now := Time.get_ticks_msec()
+	var now := Luck.ms()
 	if now - _done_at < GAP:
 		return
 	_done_at = now
@@ -280,7 +280,7 @@ static var _dust_mesh: QuadMesh
 func _puff(b: Game.Bld, light: bool) -> bool:
 	if Prefs.low or Engine.time_scale < 0.01:   # (particles stand still while the game is paused)
 		return false
-	var now := Time.get_ticks_msec()
+	var now := Luck.ms()
 	var k := -1
 	for i in _dust_till.size():
 		if _dust_till[i] <= now:
@@ -372,11 +372,11 @@ func _make_dust() -> CPUParticles3D:
 
 func _wake() -> void:
 	if not is_processing():
-		_tick = Time.get_ticks_usec()
+		_tick = Luck.usec()
 		set_process(true)
 
 func _process(_dt: float) -> void:
-	var now := Time.get_ticks_usec()
+	var now := Luck.usec()
 	var dt := minf((now - _tick) * 0.000001, 0.05)   # (a long frame does not swallow it)
 	_tick = now
 	for k in range(_bounces.size() - 1, -1, -1):

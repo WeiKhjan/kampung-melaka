@@ -397,8 +397,8 @@ static func check(m: Node) -> void:
 	else:
 		var ts := Engine.time_scale
 		Engine.time_scale = 8.0
-		var t0 := Time.get_ticks_msec()
-		while absf(cloth.position.y - top) > 0.001 and Time.get_ticks_msec() - t0 < 4000:
+		var t0 := Luck.ms()
+		while absf(cloth.position.y - top) > 0.001 and Luck.ms() - t0 < 4000:
 			await tree.process_frame
 		Engine.time_scale = ts
 		if absf(cloth.position.y - top) > 0.001:

@@ -467,6 +467,7 @@ var vol_ui := 1.0
 var loops_as_streams := false
 var web_sample_budget := 560.0    # seconds of music and beds the web build may decode into memory (see WEB above, and web_budget)
 
+var _rng := Luck.dice()            # its own luck: how soon a sound has been read must not change the kampung's
 var _cache := {}                  # file -> AudioStream (null when missing)
 var _last := {}                   # name -> ticks of the last play
 var _last_take := {}
@@ -542,7 +543,7 @@ func _ready() -> void:
 		_world_end.append(0)
 		_world_gain.append(0.0)
 	for e: Array in LIFE:
-		_life_t.append(randf_range(float(e[2]) * 0.3, float(e[3])))
+		_life_t.append(_rng.randf_range(float(e[2]) * 0.3, float(e[3])))
 
 ## Sfx lives as long as the game, so this runs at quit: stop everything and give the mixer a moment to let
 ## go of it, or the engine reports "resources still in use at exit" for whatever was still sounding.
@@ -653,7 +654,7 @@ func _emit(n: String, pan: float, gain: float) -> void:
 			push_warning("Sfx: unknown sound '%s'" % n)
 		return
 	var d: Array = SOUNDS[n]
-	var now := Time.get_ticks_msec()
+	var now := Luck.ms()
 	if now - int(_last.get(n, -100000)) < int(d[4]):
 		return
 	var is_ui := int(d[2]) == 0
@@ -663,7 +664,7 @@ func _emit(n: String, pan: float, gain: float) -> void:
 	var takes := int(d[0])
 	var file := n
 	if takes > 1:
-		var k := randi() % takes
+		var k := _rng.randi() % takes
 		if k == int(_last_take.get(n, -1)):
 			k = (k + 1) % takes
 		_last_take[n] = k
@@ -672,8 +673,8 @@ func _emit(n: String, pan: float, gain: float) -> void:
 	if s == null:
 		return
 	var spread := float(d[5])
-	var pitch := randf_range(1.0 - spread, 1.0 + spread) if spread > 0.0 else 1.0
-	lin *= randf_range(0.85, 1.0) if spread > 0.0 else 1.0
+	var pitch := _rng.randf_range(1.0 - spread, 1.0 + spread) if spread > 0.0 else 1.0
+	lin *= _rng.randf_range(0.85, 1.0) if spread > 0.0 else 1.0
 	var ms := int(s.get_length() / pitch * 1000.0) + 30
 	if is_ui:
 		var slot := -1
@@ -783,7 +784,7 @@ func _music_step(dt: float) -> void:
 				push_warning("Sfx: missing music file %s" % cur.path)
 			cur = null
 	if cur != null and cur.state == 1:
-		var st := ResourceLoader.THREAD_LOAD_LOADED if _music.has(cur.path) else ResourceLoader.load_threaded_get_status(cur.path)
+		var st := ResourceLoader.THREAD_LOAD_LOADED if _music.has(cur.path) else _arrived(cur.path)
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
 			var s: AudioStream = _music[cur.path] if _music.has(cur.path) else ResourceLoader.load_threaded_get(cur.path) as AudioStream
 			if s is AudioStreamOggVorbis:
@@ -816,6 +817,10 @@ func _music_step(dt: float) -> void:
 				_tracks.remove_at(i)
 				continue
 		tr.p.volume_db = linear_to_db(maxf(1.0e-4, sin(tr.vol * PI * 0.5) * gain)) + MUSIC_DB + tr.db
+
+## How far the reading of a file has got. (At a check's own pace it is waited for: otherwise the machine's would decide.)
+static func _arrived(path: String) -> int:
+	return ResourceLoader.THREAD_LOAD_LOADED if Luck.steady > 0.0 else ResourceLoader.load_threaded_get_status(path)
 
 func _loop_player(s: AudioStream, path: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
@@ -892,7 +897,7 @@ func _wave_swell() -> float:
 	var w := float(Terrain.site().get("waves", 0.0))
 	if w <= 0.0 or not _has_rig:
 		return 1.0
-	var u := fposmod(Time.get_ticks_msec() / 6400.0 + 0.33 * sin(_focus.x * 0.13 + _focus.z * 0.05) + 0.27 * sin(_focus.z * 0.11 - _focus.x * 0.07 + 2.0), 1.0)
+	var u := fposmod(Luck.ms() / 6400.0 + 0.33 * sin(_focus.x * 0.13 + _focus.z * 0.05) + 0.27 * sin(_focus.z * 0.11 - _focus.x * 0.07 + 2.0), 1.0)
 	return 1.0 + w * (0.3 * smoothstep(0.3, 0.56, u) * smoothstep(0.95, 0.6, u) - 0.1)   # loudest as it breaks and runs up
 
 ## 1 at a thing, falling to 0 at `reach` tiles from it.
@@ -1166,7 +1171,7 @@ func _scan_buildings() -> void:
 		var v: Dictionary = _voices.get(b, {})
 		if v.is_empty() or not is_same(v["entry"], entry):
 			var every: Array = entry.get("every", [4.0, 9.0])
-			v = {"entry": entry, "t": randf_range(0.15, 0.6) * float(every[0]), "id": b.get("id")}
+			v = {"entry": entry, "t": _rng.randf_range(0.15, 0.6) * float(every[0]), "id": b.get("id")}
 			_voices[b] = v
 		v["g"] = g
 		v["pos"] = best[k][3]
@@ -1204,7 +1209,7 @@ func _layer_step(dt: float) -> void:
 			if l.state == 3:
 				push_warning("Sfx: missing ambience file %s" % l.path)
 		if l.state == 1:
-			var st := ResourceLoader.load_threaded_get_status(l.path)
+			var st := _arrived(l.path)
 			if st == ResourceLoader.THREAD_LOAD_LOADED:
 				var s := ResourceLoader.load_threaded_get(l.path) as AudioStream
 				if s is AudioStreamOggVorbis:
@@ -1221,7 +1226,7 @@ func _layer_step(dt: float) -> void:
 			_scene_was.erase(n)
 		if l.w > 0.002:
 			if not l.p.playing:
-				l.p.play(randf() * l.p.stream.get_length())   # beds never start from the same place twice
+				l.p.play(_rng.randf() * l.p.stream.get_length())   # beds never start from the same place twice
 			l.p.volume_db = linear_to_db(l.w) + amb + l.db
 		elif l.p.playing:
 			l.p.stop()
@@ -1245,10 +1250,10 @@ func _process(dt: float) -> void:
 			continue
 		var entry: Dictionary = v["entry"]
 		var every: Array = entry.get("every", [4.0, 9.0])
-		v["t"] = randf_range(float(every[0]), float(every[1]))
+		v["t"] = _rng.randf_range(float(every[0]), float(every[1]))
 		var shots: Array = entry.get("shots", [])
 		if not shots.is_empty():
-			_emit(shots[randi() % shots.size()], _hear(v["pos"]).y, float(v["g"]))
+			_emit(shots[_rng.randi() % shots.size()], _hear(v["pos"]).y, float(v["g"]))
 	if not auto_life:
 		return
 	for i in LIFE.size():
@@ -1256,7 +1261,7 @@ func _process(dt: float) -> void:
 		if _life_t[i] > 0.0:
 			continue
 		var e: Array = LIFE[i]
-		_life_t[i] = randf_range(float(e[2]), float(e[3]))
+		_life_t[i] = _rng.randf_range(float(e[2]), float(e[3]))
 		var c := float(_cond.get(e[1], 0.0))
 		if c >= 0.25:
-			_emit(e[0], randf_range(-0.8, 0.8), float(e[4]) * minf(1.0, c) * lerpf(0.65, 1.0, _close))
+			_emit(e[0], _rng.randf_range(-0.8, 0.8), float(e[4]) * minf(1.0, c) * lerpf(0.65, 1.0, _close))

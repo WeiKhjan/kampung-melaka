@@ -55,7 +55,7 @@ var _down := Vector2.INF
 
 func _init(u: UI) -> void:
 	ui = u
-	_ms = Time.get_ticks_msec()
+	_ms = Luck.ms()
 
 # ---------- what is to be said ----------
 
@@ -111,7 +111,7 @@ func _note(text: String, kind: int, where: Callable) -> Note:
 # ---------- every frame ----------
 
 func tick() -> void:
-	var ms := Time.get_ticks_msec()
+	var ms := Luck.ms()
 	var dt := (ms - _ms) * 0.001 * quick
 	_ms = ms
 	_now += dt

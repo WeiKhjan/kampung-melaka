@@ -111,11 +111,10 @@ var _seek_t := 3.0
 var _k := 0
 var _f := 0
 var _kolam_day := -1
-var _rng := RandomNumberGenerator.new()   # its own dice: the kampung's luck is not touched
+var _rng := Luck.dice()   # its own dice: the kampung's luck is not touched
 
 func _init(game: Game) -> void:
 	g = game
-	_rng.randomize()
 
 func clear() -> void:
 	stop_all()

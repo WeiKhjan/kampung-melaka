@@ -152,7 +152,7 @@ func _process(dt: float) -> void:
 	if Prefs.low and step == _step and state == "play":
 		return
 	_step = step
-	_send(figures(), Time.get_ticks_msec() * 0.001)
+	_send(figures(), Luck.ms() * 0.001)
 
 ## The play goes on by dt (the check calls it too).
 func tick(dt: float) -> void:
