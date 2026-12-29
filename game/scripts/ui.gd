@@ -1777,7 +1777,7 @@ func open_stores() -> void:
 			capc.add_child(chip(row("", L.t("cap_each", [num(g.cap)]), "", "tip_cap"))))
 	var grid := _store_grid(v)
 	for k: String in D.RES:
-		if not shop_goods.has(k):
+		if not shop_goods.has(k) and good_shown(k):   # (a workshop good is in the second part, or, not met yet, in neither)
 			_store_cell(grid, k, _pop_upd)
 	_store_cell(grid, "seri", _pop_upd)
 	_shop_part(v)
@@ -2000,7 +2000,7 @@ func open_build() -> void:
 		sheet_body.add_child(_decor_tabs())
 	var ids: Array[String] = []
 	for id: String in D.ORDER:
-		if D.B.has(id) and (D.B[id]["cat"] == build_cat or build_cat == "*") and (build_cat != "decor" or D.decor_group(id) == build_grp):
+		if D.B.has(id) and (D.B[id]["cat"] == build_cat or build_cat == "*") and (build_cat != "decor" or D.decor_group(id) == build_grp) and g.offered(id):
 			ids.append(id)
 	var sc := ScrollContainer.new()
 	sc.scroll_deadzone = 12
@@ -2059,7 +2059,10 @@ func _build_card(id: String, cw: float) -> PanelContainer:
 	v.add_child(nm)
 	var cr := flow(4, 0)
 	cr.alignment = FlowContainer.ALIGNMENT_CENTER
-	var costs := cost_row(D.cost(id, 0), true, 15, false, 19)
+	var price := g.price(id)
+	var costs := cost_row(price, true, 15, false, 19)
+	if price.is_empty() and id == "jalan":   # (paving is kept: the next path is laid out of it)
+		costs.add_child(lbl(Repave.T.t("rp_free"), 15, JADE))
 	for c in costs.get_children():
 		costs.remove_child(c)
 		cr.add_child(c)
@@ -2461,7 +2464,7 @@ func _info_card(b: Game.Bld) -> void:
 	var extra := stat_lines(b.id, b.lvl, b)
 	if b.lvl < D.max_lvl(b.id):
 		var parts: PackedStringArray = []
-		var cost := D.cost(b.id, b.lvl)
+		var cost := g.bill(D.cost(b.id, b.lvl))
 		for k: String in cost:
 			parts.append("%s %d" % [L.t(k) if L.T.has(k) else k, int(cost[k])])
 		extra += "\n\n%s → %s  (%s)\n%s" % [L.t("upgrade"), L.t("lv", [b.lvl + 1]), ", ".join(parts), stat_lines(b.id, b.lvl + 1)]
@@ -2690,7 +2693,7 @@ func open_info(b: Game.Bld) -> void:
 					extra.append(row("people", str(need), "bad"))
 			elif b.lvl + 1 > g.istana_lvl():
 				extra.append(row("lock", L.t("need_palace", [b.lvl + 1]), "warn"))
-			var cost := D.cost(b.id, b.lvl)
+			var cost := g.bill(D.cost(b.id, b.lvl))   # (what will really be taken: beams first, Ways.bill)
 			if b.id != "istana" and not extra.is_empty():
 				cost = {}   # while the palace is too small the lock is what matters; the cost is on the info card
 			var sig := str(extra) + str(cost) + str(g.afford(cost)) + why
@@ -2769,7 +2772,7 @@ func _site_panel(b: Game.Bld) -> void:
 		close_sheet()
 		g.demolish(b))
 	(rm["btn"] as Button).set_meta("danger", true)
-	var cost := D.cost(b.id, 0)
+	var cost := Works._cost(g.works.job_of(b)) if g.works.job_of(b) != null else D.cost(b.id, 0)   # (what was paid comes back)
 	for k: String in cost:
 		(rm["costs"] as Container).add_child(chip(row(k, "+%d" % int(cost[k])), 18, true, true))
 	sheet_body.add_child(rm["btn"])
@@ -3647,6 +3650,11 @@ func open_settings() -> void:
 	# sound and music: a button that switches it off and on, and a bar to drag for how loud
 	sheet_body.add_child(_vol_row("sound", L.t("sound"), true))
 	sheet_body.add_child(_vol_row("music", L.t("music"), false))
+	# the small pictures over people's heads that tell what they are doing (Doing): a line to itself, the words are long
+	sheet_body.add_child(_tile("worker", L.t("show_doing"), L.t("on") if Prefs.doing else L.t("off"), 2 if Prefs.doing else 1, func() -> void:
+		Prefs.doing = not Prefs.doing
+		Prefs.save_all()
+		open_settings()))
 	sheet_body.move_child(grid, -1)
 	grid.add_child(_tile("lang", L.t("lang"), L.NAMES[L.lang], 1, func() -> void:
 		L.lang = (L.lang + 1) % 3
@@ -4852,6 +4860,7 @@ func _update_ghost() -> void:
 		var sz := D.size(id)
 		var dir := g.terrain.near_water(i, j, sz.x, sz.y)
 		ghost_pivot.rotation.y = atan2(float(dir.x), float(dir.y)) if dir != Vector2i.ZERO else 0.0
+		ghost_pivot.scale.x = -1.0 if Game.mirrored(id, dir) else 1.0
 	place_ok.disabled = why != ""
 	var hint := "paint_hint" if D.paints(id) and placing["move"] == null else "place_hint"
 	if D.tool(id):

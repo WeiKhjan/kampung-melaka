@@ -58,6 +58,7 @@ func setup(m: Node) -> void:
 	g.spot.connect(func(_text: String, kind: int, where: Callable) -> void:
 		if kind % Notes.OWN == 1:   # a warning: trouble
 			_want(where, FOE_ZOOM))
+	g.firsts.glance.connect(func(where: Callable) -> void: _want(where, EVENT_ZOOM))   # the first beam, the first charcoal
 	g.drama.connect(func(where: Callable, secs: float) -> void:
 		# everybody's moment: in close, and the picture is framed like a film for as long as it lasts
 		_want(where, DRAMA_ZOOM)

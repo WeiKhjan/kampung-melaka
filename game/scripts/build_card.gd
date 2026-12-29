@@ -44,6 +44,8 @@ const FOR := {
 	"tukar": ["把多的货换成缺的，随时都行。", "Swap what you have too much of for what you lack, any time.", "Tukar barang berlebihan dengan yang kurang, bila-bila masa."],
 	"kedai": ["把香料和稻米做成糕点，换来金币。", "Turns spices and rice into kuih that sells for gold.", "Menjadikan rempah dan padi kuih yang dijual untuk emas."],
 	"pelabuhan": ["商船靠岸，用你的货换金币。", "Trading ships call here and buy your goods.", "Kapal dagang singgah dan membeli barang anda."],
+	"bangsal": ["把木材劈成方木：盖房时一根方木顶两根木材。", "Hews timber into beams. In building, one beam pays for two of timber.", "Menarah kayu jadi kayu tarah. Sebatang menggantikan dua batang kayu."],
+	"busut": ["把木材闷烧成木炭，炉火的好燃料。", "Burns timber to charcoal, the fuel of forge and furnace.", "Membakar kayu jadi arang, bahan api relau dan bengkel."],
 	"tukang": ["打造克里斯剑，武士拿了更强。", "Forges keris, so your warriors are stronger.", "Menempa keris supaya pendekar lebih kuat."],
 	"lihing": ["酿米酒，让喝酒的族群晚上更热闹。", "Brews rice wine for merry evenings, for those who drink.", "Membuat tuak untuk malam yang meriah, bagi yang minum."],
 	"sinseh": ["用香料配药，让大家更健康。", "Makes medicine from spices: better health for all.", "Membuat ubat daripada rempah: kesihatan lebih baik."],
@@ -665,6 +667,13 @@ func open(id: String) -> void:
 		foot.add_child(price)
 	else:
 		v.add_child(price)
+	var plain := ui.hbox(5)   # no beams to spare: it is paid in timber alone (Chain.plain). Calm: nothing is wrong
+	plain.add_child(ui.icon("clock", 24))
+	var plain_say := ui.lbl("", 20, UI.TONE_FG["warn"], true)
+	plain.add_child(plain_say)
+	plain.visible = false
+	plain.set_meta("plain", true)
+	v.add_child(plain)
 	var why := ui.lbl("", 22, UI.RED, true)
 	v.add_child(why)
 	var placing: bool = ui.placing.get("id", "") == id
@@ -680,13 +689,16 @@ func open(id: String) -> void:
 		if not is_instance_valid(go) or go.is_queued_for_deletion():
 			return
 		var no := g.can_build(id)
-		var cost := D.cost(id, 0)
-		var sig := no
+		var cost := g.price(id)   # (what will really be taken: beams first, Ways.bill)
+		var slow: String = Chain.plain(g, D.cost(id, 0)).get("say", "")
+		var sig := no + slow
 		for k: String in cost:
-			sig += "%s%d" % [k, maxi(0, int(cost[k]) - int(floor(float(g.res.get(k, 0.0)))))]
+			sig += "%s%d/%d" % [k, int(cost[k]), maxi(0, int(cost[k]) - int(floor(float(g.res.get(k, 0.0)))))]
 		if sig == last[0]:
 			return
 		last[0] = sig
+		plain_say.text = slow
+		plain.visible = slow != ""
 		for c in price.get_children():
 			price.remove_child(c)
 			c.queue_free()

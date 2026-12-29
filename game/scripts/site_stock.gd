@@ -58,9 +58,11 @@ const SPOT := {
 	"lombong": [1.58, 1.88, 0.0, 0.0],
 	"perigi": [0.5, 0.84, 0.0, 0.0],
 	"kedai": [0.42, 2.88, 0.0, 0.0],
+	"bangsal": [1.5, 0.62, 0.0, 0.05],    # on the two skids under the roof (ModelsWood.SHED_PILE)
+	"busut": [1.84, 1.92, 0.0, 0.0],      # a row of baskets along the right-hand edge, clear of the mouth (ModelsWood.MOUND_PILE)
 }
 ## How many pieces stand in the front row (the rest behind): two by two on a narrow plot, clear of the door.
-const ROW := {"perigi": 3, "sawah": 3, "kebun": 3}
+const ROW := {"perigi": 3, "sawah": 3, "kebun": 3, "busut": 1}
 
 static var load_max := LOAD
 static var near := NEAR
@@ -218,7 +220,7 @@ func lying(r: String) -> float:
 func reach(b: Game.Bld, r: String) -> float:
 	var n := g.available(b, r)
 	var def: Dictionary = D.B[b.id]
-	if not on() or not (def.get("in", {}).has(r) or def.get("any", {}).has(r)):
+	if not on() or not (def.get("in", {}).has(r) or def.get("any", {}).has(r) or g.ways.alts(b).has(r)):
 		return n
 	if r in D.FOOD and n <= 0.0:
 		return n   # food is short: the kitchens leave it alone, wherever it lies
@@ -229,7 +231,7 @@ func reach(b: Game.Bld, r: String) -> float:
 func source(b: Game.Bld, r: String, n: float) -> Game.Bld:
 	var st := b.from
 	var def: Dictionary = D.B[b.id]
-	if not on() or not (def.get("in", {}).has(r) or def.get("any", {}).has(r)):
+	if not on() or not (def.get("in", {}).has(r) or def.get("any", {}).has(r) or g.ways.alts(b).has(r)):
 		return st
 	var here := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 	var best: Game.Bld = null
@@ -441,7 +443,7 @@ static func row(id: String) -> int:
 static func style(id: String) -> String:
 	return STYLE.get(id, "rows")
 
-const STYLE := {"balak": "stack", "pemburu": "rack", "jeti": "rack"}
+const STYLE := {"balak": "stack", "pemburu": "rack", "jeti": "rack", "bangsal": "beams"}
 const RACK_H := 0.66        # the rail of a rack above the ground
 const RACK_STEP := 0.2      # between two things hung on it
 
@@ -465,6 +467,16 @@ static func _one(b: MB, id: String, lk: String, k: int) -> void:
 			b.tube(PackedVector3Array([Vector3(-ln, y, z), Vector3(ln, y, z)]), rr, Cargo.BARK.lightened(0.04 * (k % 3)), MB.COL, 7)
 			for sx: float in [-1.0, 1.0]:
 				b.sph(rr * 0.9, sx * ln, y, z, Color(0.88, 0.7, 0.46), MB.COL, Vector3(0.12, 1, 1), 7, 4)
+		"beams":   # hewn timbers, two to a layer, each layer across the one below
+			var layer := k / 2
+			var side := (k % 2) * 2.0 - 1.0
+			var across := layer % 2 == 1
+			b.base = Transform3D(Basis(Vector3.UP, PI * 0.5 if across else 0.0), Vector3(0, layer * 0.078, -0.12))
+			var ln := 0.56 - 0.03 * ((k * 2) % 3)
+			var tone := ModelsWood.PALE.darkened(0.05 * (k % 3))
+			b.box(ln, 0.074, 0.12, 0.012 * side, 0, side * 0.115, tone, MB.COL, Vector3.ZERO, 0.25)
+			for sx: float in [-1.0, 1.0]:   # the clean end grain
+				b.box(0.006, 0.058, 0.1, 0.012 * side + sx * ln * 0.5, 0.008, side * 0.115, ModelsWood.PALE2.darkened(0.1), MB.COL)
 		"rack":   # hung from the rail, side by side
 			var what := lk
 			if lk == "daging" or lk == "venison" or lk == "fowl":

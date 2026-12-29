@@ -90,15 +90,16 @@ func from_stock(t := Vector2i(-1, -1)) -> bool:
 
 ## What one more path costs now (on this tile): nothing if it comes out of the stock.
 func road_cost(t := Vector2i(-1, -1)) -> Dictionary:
-	return {} if from_stock(t) else D.cost("jalan", 0)
+	return {} if from_stock(t) else g.bill(D.cost("jalan", 0))
 
-## What so many paths cost now: the stock first, the usual price for the rest.
+## What so many paths cost now: the stock first, the usual price for the rest (Game.bill: beams first, where there are
+## some to spare; so the sheet shows what will really be taken).
 func cost_for(n: int) -> Dictionary:
 	var one: Dictionary = D.cost("jalan", 0)
 	var out := {}
 	for r: String in one:
 		out[r] = int(one[r]) * maxi(0, n - kept())
-	return out
+	return g.bill(out)
 
 ## A path is being laid on this tile out of the stock: the level it gets (Game.place; only if from_stock(t)).
 func lay(t: Vector2i) -> int:
