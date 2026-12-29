@@ -334,7 +334,7 @@ const BUILDING_SOUNDS := {
 	"sawah": {"loop": "amb_trickle", "shots": ["hoe", "plant", "plant", "thresh", "buffalo", "frog", "hum_tune"], "every": [2.5, 6.0], "when": "work", "idle": TRICKLE, "night": TRICKLE},
 	"ladang": {"shots": ["hoe", "plant", "plant", "rustle", "hum_tune", "grasshopper"], "every": [3.0, 7.0], "when": "work", "idle": {"shots": ["grasshopper", "rustle"], "every": [8.0, 18.0], "gain": 0.5}},
 	"jeti": {"loop": "amb_lap", "shots": ["net_splash", "fish_flop", "creak", "gull", "wave_wash", "fish_jump", "oar"], "every": [3.0, 7.0], "when": "work", "idle": LAP, "night": LAP},
-	"kandang": {"shots": ["hens", "hens", "duck", "buffalo", "rooster", "ox_bell"], "every": [3.0, 8.0], "when": "day", "night": {"shots": ["hens"], "every": [18.0, 40.0], "gain": 0.4}},
+	"kandang": {"shots": ["buffalo", "ox_bell", "rustle", "water_plop", "ox_bell", "rustle"], "every": [3.0, 8.0], "when": "day", "night": {"shots": ["rustle"], "every": [18.0, 40.0], "gain": 0.4}},
 	"pemburu": {"shots": ["bowstring", "fletch", "fletch", "deer_call", "woodpecker"], "every": [4.5, 10.0], "when": "work"},
 	"balak": {"shots": ["chop", "chop", "chop", "saw", "saw", "tree_fall", "work_call"], "every": [1.6, 4.0], "when": "work"},
 	# ---- trade and craft ----
