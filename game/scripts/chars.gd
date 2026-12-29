@@ -348,7 +348,7 @@ static func _ball(b: MB, r: float, x: float, y: float, z: float, col: Color, mat
 		for s in seg + 1:
 			var a := TAU * s / seg
 			var dir := Vector3(cos(a) * sin(ph), cos(ph), sin(a) * sin(ph))
-			Loft._vert(b, Vector3(x, y, z) + dir * sc * r, (dir / sc).normalized(), col, Vector2(a * r, ph * r * 0.5), mat, shade)
+			Loft._vert(b, Vector3(x, y, z) + dir * sc * r, (dir / sc).normalized(), col, Vector2(a * r, ph * r) * 1.6 if mat > MB.CRAG else Vector2(a * r, ph * r * 0.5), mat, shade)
 	for ri in rings:
 		for s in seg:
 			var j := i0 + ri * (seg + 1) + s
@@ -1502,6 +1502,8 @@ static func _ribbon(b: MB, l: Loft, pts: Array, w: float, col: Color, off: float
 			else:
 				Loft._tri(b, j, j + 1, j + cols)
 				Loft._tri(b, j + 1, j + cols + 1, j + cols)
+	if mat > MB.CRAG:
+		b.pattern(i0, l.us, true)   # the threads and stripes run along the strip
 
 const NOEDGE := Color(-1, 0, 0)
 
