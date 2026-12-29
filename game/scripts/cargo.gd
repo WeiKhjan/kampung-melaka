@@ -627,18 +627,18 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 					b.box(0.062, 0.064, 0.006, 0, -0.002, z, CANE, MB.COL)
 				b.box(0.008, 0.066, 0.118, 0, -0.003, 0, CANE.darkened(0.12), MB.COL)
 			b.base = o
-		"bijih":   # a deep carrying basket heaped with dark ore
-			_basket(b, 0.055, 0.092, 0.085 + 0.008 * s, Color(0.62, 0.47, 0.28))
-			b.sph(0.084, 0, 0.078 + 0.008 * s, 0, ORE, MB.STONE, Vector3(1, 0.42 + 0.1 * s, 1), 8, 4)
+		"bijih":   # a carrying basket of pale rattan heaped with dark ore
+			_basket(b, 0.065, 0.1, 0.056 + 0.006 * s, Color(0.84, 0.66, 0.4))
+			b.sph(0.088, 0, 0.049 + 0.006 * s, 0, ORE, MB.STONE, Vector3(1, 0.42 + 0.1 * s, 1), 8, 4)
 			var n := 7 + s * 3
 			for k in n:
 				var a := k * 2.4
 				var q := 0.018 + 0.05 * float(k % 3) / 2.0
-				var y := 0.092 + 0.01 * s + 0.018 * (1.0 - float(k % 3) / 2.0) * (1.0 + 0.5 * s)
+				var y := 0.066 + 0.009 * s + 0.018 * (1.0 - float(k % 3) / 2.0) * (1.0 + 0.5 * s)
 				b.sph(0.017 + 0.004 * (k % 2), cos(a) * q, y, sin(a) * q, ORE.lightened(0.06 * (k % 3)), MB.STONE, Vector3(1.1, 0.8, 1.0), 5, 3, 0.3, k)
 			for k in 3 + s:   # the glint of the tin in it
 				var a := 0.9 + k * 1.7
-				b.sph(0.0075, cos(a) * 0.04, 0.112 + 0.012 * s, sin(a) * 0.04, Color(0.93, 0.95, 1.0), MB.GOLD, Vector3.ONE, 4, 3)
+				b.sph(0.0075, cos(a) * 0.04, 0.088 + 0.012 * s, sin(a) * 0.04, Color(0.93, 0.95, 1.0), MB.GOLD, Vector3.ONE, 4, 3)
 			b.base = o
 		"emas":   # a small open chest, coins to the brim
 			var k := 0.86 + 0.12 * s
