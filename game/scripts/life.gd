@@ -159,11 +159,12 @@ const WORK := {
 	],
 	# The Charcoal Mound: billets are stood round the mound (the first quarter of a batch), it is covered and tended while
 	# it burns (the half in the middle), then opened and the charcoal drawn (the last quarter). They work at the mound's
-	# left-hand side and before its mouth, where they are seen past it (ModelsWood.beside, HOLE_A, HOLE_B).
+	# left-hand side and before it, on both sides of its mouth, where they do not stand in each other's way
+	# (ModelsWood.beside, STACK_A, STACK_B, HOLE_A, HOLE_B, HOLE_C).
 	"busut": [
-		["stack_billets 6.9 0.26,1.23 f112 prop=none at=stack", "tend_mound 8 0.32,1.25 f115 prop=none at=tend", "draw_charcoal 6.4 0.7,1.64 f90 prop=none at=draw"],
-		["stack_billets 6.9 0.54,1.58 f144 prop=none at=stack", "tend_mound 8 0.66,1.6 f152 prop=none at=tend", "wipe_brow 2.4 f100 at=tend", "water_plants 5.2 0.76,1.92 f133 at=draw", "wipe_brow 2.4 f60 at=draw"],
-		["idle 2 0.5,1.74 f150 go=carry load=cargo_kayu at=stack", "tend_mound 8 1.58,1.44 f227 prop=none at=tend", "drink 4.2 1.52,0.76 f40 at=draw", "idle 3 f60 at=draw"],
+		["stack_billets 6.9 0.32,1.34 f121 prop=none at=stack", "tend_mound 8 0.32,1.25 f115 prop=none at=tend", "draw_charcoal 6.4 0.7,1.64 f90 prop=none at=draw"],
+		["stack_billets 6.9 1.65,1.45 f230 prop=none at=stack", "tend_mound 8 1.58,1.44 f227 prop=none at=tend", "wipe_brow 2.4 f140 at=tend", "water_plants 5.2 1.45,1.35 f304 at=draw", "wipe_brow 2.4 f120 at=draw"],
+		["idle 2 0.5,1.74 f150 go=carry load=cargo_kayu at=stack", "tend_mound 8 1.33,1.62 f204 prop=none at=tend", "drink 4.2 1.52,0.76 f40 at=draw", "idle 3 f60 at=draw"],
 		["idle 2 0.44,1.02 f100 go=carry load=cargo_kayu at=stack", "sit_floor 8 1.2,0.8 f30 at=tend", "idle 2 1.6,1.7 f100 go=carry load=cargo_arang at=draw", "wipe_brow 2.4 f60 at=draw"],
 	],
 	"lihing": [

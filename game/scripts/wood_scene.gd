@@ -81,7 +81,7 @@ static func _piece(root: Node3D, id: String) -> MeshInstance3D:
 
 ## Where billet k of the ring stands, leaning on the mound (in the building's own frame).
 static func billet_at(k: int) -> Transform3D:
-	var a := lerpf(ModelsWood.RING_FROM, ModelsWood.RING_TO, (k + 0.5) / ModelsWood.BILLETS)
+	var a := ModelsWood.ring(k)
 	var out := Vector3(cos(a), 0, sin(a))
 	var foot := ModelsWood.DOME + out * (ModelsWood.DOME_R + 0.085)
 	# it leans in toward the mound: its own up axis tips toward the middle

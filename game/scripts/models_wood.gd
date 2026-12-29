@@ -22,7 +22,7 @@ const HARD := Color(0.36, 0.24, 0.16)     # the hardwood of wedges and mauls
 const IRON := Color(0.3, 0.31, 0.34)
 const RATTAN := Color(0.78, 0.64, 0.38)
 const SOIL := Color(0.47, 0.37, 0.27)     # the mound's old, baked earth
-const FRESH := Color(0.36, 0.27, 0.19)    # earth just thrown on
+const FRESH := Color(0.31, 0.2, 0.125)    # earth just thrown on
 const SOOT := Color(0.2, 0.18, 0.17)
 const COAL := Color(0.09, 0.085, 0.09)
 const LEAFC := Color(0.52, 0.5, 0.3)      # dried palm leaf
@@ -49,15 +49,28 @@ const DOME := Vector3(1.02, 0.0, 0.92)
 const DOME_R := 0.5
 const DOME_H := 0.4
 const MOUTH := PI * 0.5                   # the side the charcoal is drawn from (radians from +x toward +z): the front
-const RING_FROM := 1.95                   # the billets are set against the foot from here ...
-const RING_TO := 3.1                      # ... to here: the left-hand side, which is seen past the mound
-const BILLETS := 9
-const HOLE_A := 2.7                       # the air hole that is poked open by the first tender, and the workmate's
-const HOLE_B := 2.05
+const RING_FROM := 0.25                   # the billets are set against the foot from here (the right-hand side) ...
+const RING_TO := 3.0                      # ... round the front to here (the left-hand side, seen past the mound),
+const RING_GAP := 0.36                    # leaving the mouth free on both sides
+const BILLETS := 12                       # (an even number: the two stackers set them by turns, one on each side of the mouth)
+const HOLE_A := 2.7                       # the air hole that is poked open by the first tender (the left-hand side),
+const HOLE_B := 0.75                      # by the workmate (the right-hand side, before the mound),
+const HOLE_C := 1.15                      # and by a third pair of hands
+const STACK_A := 2.6                      # where the two stackers stand
+const STACK_B := 0.7
 const MOUND_PILE := Vector3(1.84, 0.0, 1.92)  # the baskets of charcoal, in a row along the right-hand edge (SiteStock.SPOT)
 
 ## Where somebody stands who works at the mound's side at `a` round it, `out` from its foot; .y = the way they face
 ## (degrees, as Life.WORK writes it): toward the mound's middle.
+## The two arcs of the ring, each from its far end toward the mouth: [from, to] in radians.
+static func arcs() -> Array:
+	return [[RING_TO, MOUTH + RING_GAP], [RING_FROM, MOUTH - RING_GAP]]
+
+## The angle at which billet k of the ring stands: by turns on the left and on the right, each side growing toward the mouth.
+static func ring(k: int) -> float:
+	var arc: Array = arcs()[k % 2]
+	return lerpf(float(arc[0]), float(arc[1]), (k / 2 + 0.5) / (BILLETS / 2))
+
 static func beside(a: float, out: float) -> Vector3:
 	var d := Vector3(cos(a), 0, sin(a))
 	var p := DOME + d * (DOME_R + out)
@@ -365,9 +378,9 @@ static func _dome(b: MB, c: Vector3, r: float, h: float, seed_: int, holes: int,
 	# the vent at the crown, and the air holes low down: dark mouths with the fire behind them
 	b.torus(0.045, 0.016, c.x, h * 1.0 - 0.012, c.z, SOOT, MB.COL, 8, 4)
 	b.cyl(0.04, 0.04, 0.008, c.x, h - 0.012, c.z, Color(1.0, 0.42, 0.1), MB.FIRE, 7)
-	for k in holes:   # round the left-hand side, the front and the right: where they are seen. The first two are poked open with the pole
-		var a: float = [HOLE_A, HOLE_B, 0.85, 0.2, -0.55, 3.5, -1.2, 1.15][k % 8] + (0.0 if holes > 3 else 0.5)
-		var p := on_dome(a, 0.42 if k < 2 else 0.24 + 0.22 * Models._w_h(k, seed_ + 31), 0.004, c, r, h)
+	for k in holes:   # round the left-hand side, the front and the right: where they are seen. The first three are poked open with the pole; none sits across the mouth from another, or the mound would have a face
+		var a: float = [HOLE_A, HOLE_B, HOLE_C, 2.3, 0.2, -0.55, 3.5, -1.2][k % 8] + (0.0 if holes > 3 else 0.5)
+		var p := on_dome(a, 0.42 if k < 3 else 0.2 + 0.2 * Models._w_h(k, seed_ + 31), 0.004, c, r, h)
 		var n := (p - Vector3(c.x, -0.1, c.z)).normalized()
 		Models._w_disc(b, p, n, 0.027, SOOT.darkened(0.3), MB.COL, 7)
 		Models._w_disc(b, p + n * 0.003, n, 0.011, Color(1.0, 0.36, 0.06), MB.FIRE, 5)
@@ -479,21 +492,26 @@ static func _hut(b: MB, x: float, z: float, lvl: int) -> void:
 ## The fresh earth thrown over a new ring of billets (WoodScene raises it): a band lying against the mound's foot, its
 ## origin at the mound's middle.
 static func _skirt(b: MB) -> void:
-	var rows := []
-	var n := 11
-	for f: Vector2 in [Vector2(0.0, 0.2), Vector2(0.14, 0.175), Vector2(0.34, 0.12), Vector2(0.56, 0.04), Vector2(0.68, -0.012)]:
-		var row := PackedVector3Array()
-		for k in n + 1:
-			var a := RING_FROM - 0.14 + (RING_TO - RING_FROM + 0.28) * k / n
-			var thin := 1.0 - 0.8 * pow(absf(k / float(n) * 2.0 - 1.0), 4.0)   # it runs out at both ends
-			var p := on_dome(a, f.x * (0.3 + 0.7 * thin), f.y * thin, Vector3.ZERO)
-			row.append(p)
-		rows.append(row)
-	Models._w_skin(b, rows, [FRESH.darkened(0.08), FRESH, FRESH.lightened(0.07), SOIL.darkened(0.1)], MB.COL, Vector3(0, -0.2, 0), Vector3(0, 0.3, 0))
-	for k in 6:   # clods
-		var a := RING_FROM + (RING_TO - RING_FROM) * (k + 0.5) / 6.0
-		var p := on_dome(a, 0.1 + 0.3 * Models._w_h(k, 31), 0.13, Vector3.ZERO)
-		b.sph(0.04, p.x, p.y, p.z, FRESH.lightened(0.1 * Models._w_h(k, 32)), MB.COL, Vector3(1, 0.6, 1), 5, 3, 0.3, k)
+	var n := 9
+	for arc: Array in arcs():
+		var from := float(arc[0])
+		var to := float(arc[1])
+		var ext := 0.14 * signf(from - to)   # (a little beyond the last billet at the far end; it stops short at the mouth)
+		var rows := []
+		for f: Vector2 in [Vector2(0.0, 0.21), Vector2(0.14, 0.185), Vector2(0.34, 0.125), Vector2(0.56, 0.04), Vector2(0.68, -0.012)]:
+			var row := PackedVector3Array()
+			for k in n + 1:
+				var a := lerpf(from + ext, to, k / float(n))
+				var thin := 1.0 - 0.8 * pow(absf(k / float(n) * 2.0 - 1.0), 4.0)   # it runs out at both ends
+				row.append(on_dome(a, f.x * (0.3 + 0.7 * thin), f.y * thin, Vector3.ZERO))
+			if from > to:
+				row.reverse()   # (both arcs wound the same way round)
+			rows.append(row)
+		Models._w_skin(b, rows, [FRESH.darkened(0.08), FRESH, FRESH.lightened(0.07), SOIL.darkened(0.1)], MB.COL, Vector3(0, -0.2, 0), Vector3(0, 0.3, 0))
+		for k in 5:   # clods
+			var a := lerpf(from, to, (k + 0.5) / 5.0)
+			var p := on_dome(a, 0.1 + 0.3 * Models._w_h(k, 31 + int(from * 7.0)), 0.14, Vector3.ZERO)
+			b.sph(0.042, p.x, p.y, p.z, FRESH.lightened(0.12 * Models._w_h(k, 32)), MB.COL, Vector3(1, 0.6, 1), 5, 3, 0.3, k)
 
 ## Charcoal raked out before the mouth (WoodScene sizes it): black lumps and whole charred sticks, at the origin.
 static func _coal_heap(b: MB) -> void:

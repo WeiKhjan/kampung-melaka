@@ -8,6 +8,7 @@ extends RefCounted
 
 static var _bad := 0
 static var _held := {}      # building -> [from, to]: the part of a batch it is kept in (pose)
+static var _piles := {}   # building -> the units that lie on its pile in a posed picture
 
 static func _ok(good: bool, what: String) -> void:
 	print("  %s  %s" % ["ok  " if good else "FAIL", what])
@@ -54,6 +55,16 @@ static func pose(m: Node, how: String) -> void:
 	var step := how.get_slice(",", 0)
 	g.sky.raining = false
 	g.sky.next_rain = 99999.0
+	if step == "card":   # --wood=card,<building>,<beams in the stores>: its build card as it reads with beams at hand
+		g.res["tarah"] = float(how.get_slice(",", 2))
+		g.res["kayu"] = maxf(float(g.res["kayu"]), 300.0)
+		g.changed.emit()
+		if how.get_slice(",", 3) == "menu":   # (the build menu, where every card shows its price)
+			m.ui.build_cat = str(D.B[how.get_slice(",", 1)]["cat"])
+			m.ui.open_build()
+		else:
+			m.ui.about.open(how.get_slice(",", 1))
+		return
 	var levels := {"bangsal": 1, "busut": 1}
 	for id: String in ["bangsal", "busut"]:   # the one that was not placed stands beside the one that was, at the same level
 		var b := g.find(id)
@@ -72,7 +83,8 @@ static func pose(m: Node, how: String) -> void:
 			continue
 		staff(g, b)
 		if how.contains(","):
-			b.stock[g.piles.good(b)] = g.piles.unit(b) * int(how.get_slice(",", 1))
+			_piles[b] = g.piles.unit(b) * int(how.get_slice(",", 1))
+			b.stock[g.piles.good(b)] = float(_piles[b])
 			g.piles.show(b, true)
 		var want := step
 		if span(id, want).is_empty():   # (a step of the other building: this one at the step that goes with it)
@@ -85,6 +97,9 @@ static func pose(m: Node, how: String) -> void:
 			for b: Game.Bld in _held:
 				var s: Array = _held[b]
 				b.stock["kayu"] = g.stock_cap(b, "kayu")
+				if _piles.has(b) and absf(g.stock_of(b) - float(_piles[b])) > 0.01:   # (the pile stays as asked, whatever is made and fetched)
+					b.stock[g.piles.good(b)] = float(_piles[b])
+					g.piles.show(b, true)
 				if b.prog >= float(s[1]) - 0.012 or b.prog < float(s[0]) + 0.012:
 					b.prog = float(s[0]) + 0.015)
 
@@ -129,6 +144,20 @@ static func check(m: Node) -> void:
 	g.sky.next_rain = 99999.0
 	g.sky.t = 0.22
 	g.sky.speed = 0.0
+	# the big town has the two workshops: first a kampung without them, as every kampung was
+	var had := 0
+	for id: String in Demo.FIRST_WOOD:
+		while g.find(id) != null:
+			had += 1
+			g.demolish(g.find(id))
+	for k in 2:
+		for u in a.folk:
+			if u.cargo in D.WORKSHOP_GOODS:
+				u.loot = 0.0   # (a load on its way is not delivered)
+		g.res["tarah"] = 0.0
+		g.res["arang"] = 0.0
+		await _run(m, 0.5, Callable(), 1.0)
+	print("WOOD (the town's own %d workshops of the wood chain are taken down first)" % had)
 	var res0: Dictionary = g.res.duplicate()
 
 	print("WOOD 1. two goods, known only once they are real")
@@ -233,7 +262,7 @@ static func check(m: Node) -> void:
 	shown = g.bill(up)
 	var k0 := float(g.res["kayu"])
 	var raised := g.upgrade(shed)
-	if g.works.is_site(shed):
+	if g.works.job_of(shed) != null:   # (the builders are on their way: done at once)
 		g.works._drop(g.works.job_of(shed))
 		g._raise(shed)
 	_ok(raised and int(shown.get("tarah", 0)) == 6 and float(g.res["tarah"]) == 20.0 and is_equal_approx(k0 - float(g.res["kayu"]), float(up["kayu"]) - 12.0), "an upgrade asking %d logs took 6 beams and %d logs, as shown" % [int(up["kayu"]), int(k0 - float(g.res["kayu"]))])
@@ -388,12 +417,18 @@ static func check(m: Node) -> void:
 	_ok(_at(_beat("bangsal", 0, "split_log"), lg.x, lg.z - AnimsWood.LOG_Z, 0.0), "the splitter stands behind the log, the maul's reach from the wedges")
 	_ok(_at(_beat("bangsal", 0, "adze_dress"), lg.x - ModelsWood.LOG_LEN * 0.5 - 0.07, lg.z - ModelsWood.LOG_APART, 90.0), "the adze comes down on the near half, along it")
 	_ok(_at(_beat("bangsal", 1, "adze_dress"), ModelsWood.BEAM2.x - 0.31 - 0.07, ModelsWood.BEAM2.z, 90.0) and _at(_beat("bangsal", 1, "peg_joint"), ModelsWood.FRAME.x, ModelsWood.FRAME.z - 0.2, 0.0), "the workmate at the second timber, and behind the frame's joint")
-	var sa := ModelsWood.beside(2.75, 0.32)
-	var sb := ModelsWood.beside(2.2, 0.32)
-	_ok(_at(_beat("busut", 0, "stack_billets"), sa.x, sa.z, sa.y) and _at(_beat("busut", 1, "stack_billets"), sb.x, sb.z, sb.y), "the stackers face the mound where the ring of billets is, an arm's length from it")
+	var sa := ModelsWood.beside(ModelsWood.STACK_A, 0.32)
+	var sb := ModelsWood.beside(ModelsWood.STACK_B, 0.32)
+	_ok(_at(_beat("busut", 0, "stack_billets"), sa.x, sa.z, sa.y) and _at(_beat("busut", 1, "stack_billets"), sb.x, sb.z, sb.y), "the stackers face the mound on either side of its mouth, an arm's length from the ring of billets")
 	var ta := ModelsWood.beside(ModelsWood.HOLE_A, 0.27)
 	var tb := ModelsWood.beside(ModelsWood.HOLE_B, 0.27)
-	_ok(_at(_beat("busut", 0, "tend_mound"), ta.x, ta.z, ta.y) and _at(_beat("busut", 1, "tend_mound"), tb.x, tb.z, tb.y), "the tenders stand before the two air holes that the pole opens")
+	_ok(_at(_beat("busut", 0, "tend_mound"), ta.x, ta.z, ta.y) and _at(_beat("busut", 1, "tend_mound"), tb.x, tb.z, tb.y), "the tenders stand before the two air holes that the pole opens, apart from each other")
+	var tc := ModelsWood.beside(ModelsWood.HOLE_C, 0.27)
+	_ok(_at(_beat("busut", 2, "tend_mound"), tc.x, tc.z, tc.y), "a third pair of hands has a hole of its own")
+	var apart := true   # on the screen (the camera looks along x + z): no two of a step's workers behind one another
+	for pair: Array in [[sa, sb], [ta, tb], [ta, tc], [tb, tc]]:
+		apart = apart and absf(((pair[0] as Vector3).x - (pair[0] as Vector3).z) - ((pair[1] as Vector3).x - (pair[1] as Vector3).z)) > 0.4
+	_ok(apart, "and nobody stands in front of a workmate as the camera sees them")
 	var ap := WoodScene.apron()
 	_ok(_at(_beat("busut", 0, "draw_charcoal"), ap.x - AnimsWood.HEAP_Z, ap.z, 90.0), "the raker stands the rake's reach from the charcoal before the mouth")
 	# Saver: no smoke of its own

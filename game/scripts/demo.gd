@@ -156,6 +156,8 @@ static func run(m: Node, kind: String) -> void:
 		for id: String in town:
 			put(g, id, lv)
 		g.troops = 3 if kind == "town" else 6
+		for r: String in D.WORKSHOP_GOODS:   # a town that has stood for years saw its first beam long ago (Firsts), should the
+			g.firsts.seen[r] = true            # workshops be placed in it (--placed=bangsal,busut): no note in the middle of a picture
 		# paths from every work site to where its goods go
 		g.recompute()
 		for b in g.blds.duplicate():
@@ -1520,6 +1522,8 @@ static func put_near(g: Game, id: String, at: Vector2i, lvl := 1) -> Game.Bld:
 
 ## The workshops of the product chains that the auto-player builds and staffs in its own kampung, and the timber it
 ## wants in the stores before it starts on them.
+## (They are not part of the ready-made towns of --demo: four more pairs of hands there are four more villagers, and
+## every check that looks for somebody in particular in that town would meet other people.)
 const FIRST_WOOD: Array[String] = ["bangsal", "busut"]
 const WOOD_SPARE := 90.0
 
