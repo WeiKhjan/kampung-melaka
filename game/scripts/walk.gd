@@ -580,6 +580,8 @@ func about(u: Agents.Unit) -> Array:
 		out.append(thread)
 	if has_life(u) and u.pid > 0:
 		out.append(["sun", L.t("hy_age", [g.hayat.years(u)])])
+	if u.state == "recover" and (u.role == "pendekar" or u.role == "hero"):   # wounded: in a bed, or waiting for one and why (Wounded)
+		out.append(Wounded.about(g, u))
 	if g.sports.medal(u) != "":   # a garland won on Sports Day
 		out.append(["star", g.sports.medal(u)])
 	if u.role == "villager":
