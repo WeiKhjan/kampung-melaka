@@ -3,6 +3,9 @@ extends RefCounted
 ## Game data: resources, buildings, heroes, quests.
 
 const RES := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air"]   # (air = water, from the well)
+## Goods made by the workshops of the product chains. Each is in RES too, at its end. The player meets one only
+## once it is known (Game.good_known).
+const WORKSHOP_GOODS: Array[String] = []
 const FOOD := ["padi", "ikan", "daging"]   # raw food: always feeds everyone
 const MEAL_FEEDS := 2.0     # one cooked meal (makanan) feeds as much as this many units of raw food, and is eaten first
 const MAX_LVL := 3

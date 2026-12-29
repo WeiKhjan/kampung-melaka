@@ -93,6 +93,7 @@ const T := {
 	# --- interface ---
 	"town": ["村情", "Village", "Kampung"],
 	"stores": ["库存", "Stores", "Stor"],
+	"shop_goods": ["工坊货物", "Workshop goods", "Barang bengkel"],
 	"cloud": ["云存档", "Cloud save", "Simpanan awan"],
 	"cloud_none": ["未开启", "Off", "Tiada"],
 	"cloud_code": ["甘榜码", "Kampung code", "Kod kampung"],

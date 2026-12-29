@@ -525,6 +525,10 @@ func _ready() -> void:
 			await ReviewCard.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "goodslist":
+			await ReviewGoods.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "shops":
 			await ReviewShops.check(self)
 			get_tree().quit()

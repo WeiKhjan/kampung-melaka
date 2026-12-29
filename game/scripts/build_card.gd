@@ -302,7 +302,8 @@ static func facts(g: Game, id: String, most := MOST, at := Vector2i(-1, -1), tur
 	if def.has("sell") and def.get("abroad", false):
 		var goods: Array = []
 		for k: String in def["sell"]:
-			goods.append([k, ""])
+			if g.good_known(k):
+				goods.append([k, ""])
 		add.call(100, "sells", "coin", w("sells"), "", "good", goods)
 	elif r != "":
 		add.call(100, "out", r, L.t(r), ("~" if id == "pemburu" else "") + _n(_makes(g, b)) + L.t("per_min_s"), "good")
@@ -422,8 +423,11 @@ static func facts(g: Game, id: String, most := MOST, at := Vector2i(-1, -1), tur
 		for k: String in def["any"]:
 			no = no and _none(g, k)
 		lack = lack or no
+		var first := true
 		for k: String in def["any"]:
-			parts.append([k, str(int(def["any"][k])), "bad" if no else "", k != def["any"].keys()[0]])   # (this one or the one before it)
+			if g.good_known(k):
+				parts.append([k, str(int(def["any"][k])), "bad" if no else "", not first])   # (this one or the one before it)
+				first = false
 	for key: String in ["pour", "grill", "keep"]:
 		for k: String in def.get(key, {}):
 			lack = lack or (key != "keep" and _none(g, k))
@@ -622,7 +626,7 @@ func open(id: String) -> void:
 	var g := ui.g
 	var v := ui._card_box
 	ui._card_dim.set_meta("about", id)
-	ui._card_pan.custom_minimum_size.x = minf(660.0, ui._vp.x - 32.0)
+	ui._card_pan.custom_minimum_size.x = minf(790.0 if ui._wide else 660.0, ui._vp.x - 32.0)   # (sideways there is width to spare and little height)
 	var decor: bool = D.is_decor(id) or D.B[id]["cat"] == "decor"
 	# ---- picture and purpose ----
 	var top := ui.hbox(12)
@@ -637,6 +641,9 @@ func open(id: String) -> void:
 	var lim := D.limit(id, g.istana_lvl())
 	if lim < 99 and lim > 0 and not D.B[id].get("unique", false) and not D.tool(id) and g.count(id) > 0:
 		tv.add_child(ui.lbl(w("now_have", [g.count(id), lim]), 19, UI.TEAK, true))
+	# ---- what it needs, what it makes, who uses that ----
+	if not decor:
+		(tv if ui._wide else v).add_child(Chain.strip(ui, id))
 	# ---- the facts, a line each ----
 	var fs := facts(g, id, MOST_DECOR if decor else MOST)
 	for f: Dictionary in fs:
@@ -651,7 +658,13 @@ func open(id: String) -> void:
 		v.add_child(nh)
 	# ---- the price, what stands in the way, the button ----
 	var price := ui.flow(14, 4)
-	v.add_child(price)
+	var foot := ui.hbox(14)   # (sideways the price and the button share a line)
+	if ui._wide:
+		price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		price.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		foot.add_child(price)
+	else:
+		v.add_child(price)
 	var why := ui.lbl("", 22, UI.RED, true)
 	v.add_child(why)
 	var placing: bool = ui.placing.get("id", "") == id
@@ -660,7 +673,8 @@ func open(id: String) -> void:
 	go.custom_minimum_size = Vector2(0, 70)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go.set_meta("go", true)
-	v.add_child(go)
+	foot.add_child(go)
+	v.add_child(foot)
 	var last := [""]
 	var live := func() -> void:   # goods come in while it is read
 		if not is_instance_valid(go) or go.is_queued_for_deletion():
