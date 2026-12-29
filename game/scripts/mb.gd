@@ -24,7 +24,24 @@ const GLAZE := 17.0     # glossy glazed ceramic
 const FLAME := 18.0     # a free-standing flame: drawn like FIRE, and not drawn at all while the building's fire is out
 const SKIN := 19.0      # soft reflected light on faces, no painted grain
 const CRAG := 20.0     # weathered bedrock and boulders
-const LEAF := 21.0     # routed to the double-sided surface, keep last
+# The fine surfaces: what each is for, and how large its pattern is, stands in docs/SURFACES.md (21 and 22 are left free)
+const COTTON := 23.0    # plain handwoven cloth: warp, weft and slubs (cotton, bark cloth)
+const STRIPE := 24.0    # the same with stripes along v, in tones of its own colour (lurik)
+const CHECK := 25.0     # the same with checks (kain pelikat)
+const SILK := 26.0      # plain silk: a close twill with a lustre
+const HAIR := 27.0      # combed hair, strands along v
+const FUR := 28.0       # short hair of animals, lying along v
+const FEATHER := 29.0   # lapped feathers, tips toward lower v
+const SCALE := 30.0     # lapped scales (fish, naga), tips toward lower v
+const LEATHER := 31.0   # tanned leather; pale colours are a scraped drum skin
+const CLAY := 32.0      # unglazed earthenware with the rings of the wheel (GLAZE: glazed ware)
+const BAMBOO := 33.0    # round: a culm with nodes along v; flat: split culms side by side along u. Cane too
+const ROPE := 34.0      # twisted strands: rope, rattan and cane bindings
+const SACK := 35.0      # coarse open weave: sacking, coir
+const NET := 36.0       # knotted net, painted dark behind
+const PEEL := 37.0      # waxy skin of fruit and vegetables
+const IRON := 38.0      # forged iron with hammer marks (GOLD: burnished metal, bright blades)
+const LEAF := 100.0     # this and above goes to the double-sided surface: keep it last
 
 class Buf:
 	var v := PackedVector3Array()
@@ -77,6 +94,35 @@ func at(x := 0.0, y := 0.0, z := 0.0, ry := 0.0, s := 1.0) -> MB:
 func reset() -> MB:
 	base = Transform3D.IDENTITY
 	sway = 0.0
+	return self
+
+## Where the pattern of the next primitives begins, for pattern().
+func mark() -> int:
+	return solid.v.size()
+
+## Changes the pattern on everything solid added since mark(): k times as fine (patterns are drawn at the size they have on
+## a house: on something small in the hand 1.5 to 3 suits), turned = running the other way (u and v exchanged),
+## back = pointing the other way along v (feathers, scales).
+func pattern(from: int, k := 1.0, turned := false, back := false) -> MB:
+	for i in range(from, solid.v.size()):
+		var q := solid.uv[i] * k
+		var e := solid.uv2[i].y
+		if e < 0.0 and (k != 1.0 or turned or back):   # the size of the face travels with it, or its rims would land inside it
+			var n := int(-e)
+			var kind := n / 4194304
+			var a := (n / 2048) % 2048
+			var b := n % 2048
+			if back and not (a == EDGE_NONE and b == EDGE_NONE):
+				kind = 0   # (a face numbered backwards has no rims)
+			var r := sqrt(k)
+			a = a if a == EDGE_NONE else mini(int(a * r + 0.5), EDGE_NONE)
+			b = b if b == EDGE_NONE else mini(int(b * r + 0.5), EDGE_NONE)
+			if turned and kind == 2:
+				kind = 0   # (a strip has its rims along one axis only)
+			solid.uv2[i].y = 0.0 if kind == 0 else -float((kind * 2048 + (b if turned and kind == 1 else a)) * 2048 + (a if turned and kind == 1 else b))
+		if turned:
+			q = Vector2(q.y, q.x)
+		solid.uv[i] = Vector2(q.x, -q.y) if back else q
 	return self
 
 func _buf(mat: float) -> Buf:

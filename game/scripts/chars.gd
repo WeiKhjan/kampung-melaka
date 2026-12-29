@@ -187,8 +187,19 @@ class Loft:
 		seg = _wide(b, seg)
 		if seg >= 14 and rings > 2:
 			rings = rings * 4 / 3
+		# The pattern: threads and hairs run along the body from end to end and gather where it is narrow; round it goes
+		# a whole number of repeats (of the ones a shell has), so that none is cut where it closes.
+		var girth := 0.0
+		for e: Array in g:
+			girth = maxf(girth, maxf(e[2], e[3]))
+		girth = 0.055 * maxf(1.0, roundf(girth / 0.055))
+		var run := 0.0
+		var last := Vector3.ZERO
 		for k in rings + 1:
 			var u := lerpf(u0, u1, float(k) / rings)
+			_ring(u)
+			run += _c.distance_to(last) if k > 0 else _c.length()
+			last = _c
 			for s in seg + 1:
 				var a := TAU * s / seg
 				var nn := normal(u, a)
@@ -196,7 +207,7 @@ class Loft:
 				if under.r >= 0.0:
 					c = col.lerp(under, smoothstep(0.05, 0.6, -nn.y))
 				var p := at(u, a)
-				_vert(b, p, nn, c, Vector2(a * _r.x, _c.length()) * us, mat, shade)
+				_vert(b, p, nn, c, Vector2(a * girth, run) * us, mat, shade)
 		for k in rings:
 			for s in seg:
 				var j := i0 + k * (seg + 1) + s
@@ -301,7 +312,10 @@ static func _limb(b: MB, pts: Array, rad: Array, col: Variant, mat := MB.COL, se
 	for r: float in rad:
 		thick = maxf(thick, r)
 	seg = b.many(thick, seg)
+	var run := 0.0
 	for k in m:
+		if k > 0:
+			run += (pts[k] as Vector3).distance_to(pts[k - 1])
 		var tg: Vector3 = ((pts[mini(k + 1, m - 1)] as Vector3) - (pts[maxi(k - 1, 0)] as Vector3)).normalized()
 		var x := tg.cross(ref).normalized()
 		var y := tg.cross(x).normalized()
@@ -310,7 +324,7 @@ static func _limb(b: MB, pts: Array, rad: Array, col: Variant, mat := MB.COL, se
 		for s in seg + 1:
 			var a := TAU * s / seg
 			var o := x * cos(a) + y * sin(a)
-			Loft._vert(b, (pts[k] as Vector3) + o * float(rad[k]), (o - tg * clampf(slope, -3.0, 3.0)).normalized(), c, Vector2(a * 0.03, 0.03 * k), mat, shade)
+			Loft._vert(b, (pts[k] as Vector3) + o * float(rad[k]), (o - tg * clampf(slope, -3.0, 3.0)).normalized(), c, Vector2(a * thick, run) * 1.6, mat, shade)   # (1.6: as Loft.us)
 	for k in m - 1:
 		for s in seg:
 			var j := i0 + k * (seg + 1) + s
