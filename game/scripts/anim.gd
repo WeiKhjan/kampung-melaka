@@ -143,6 +143,7 @@ const MOODS := {
 ## Files that add animations. ADD YOURS HERE, one line each (wrapped in a lambda so that load order does not matter).
 static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsCore.install(),
+	func() -> void: AnimsHurt.install(),
 	func() -> void: AnimsWork.install(),
 	func() -> void: AnimsRescue.install(),
 	func() -> void: AnimsHome.install(),
@@ -223,6 +224,7 @@ class Rig extends RefCounted:
 	var cue2 := Vector3.ZERO  # a second point for two people who act together (Customs): the bowed head, the feet
 	var cue := Vector3.ZERO   # for animations led from outside (Chars.set_cue): "angle" reads a bite, the pull, the catch held up
 	var bowl := false      # holds a rice bowl and chopsticks at mealtimes
+	var hurt := 0          # the sign of a wound worn (AnimsHurt): with a sling the left arm lies in it whatever is played
 	var armed := false     # own item stays sheathed except for fighting
 	var seed := 0          # 0 = no personal variation (review sheets)
 	var tempo := 1.0
@@ -726,6 +728,8 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 		p[J.CHEST] = Vector3.ZERO
 		seat(p, SIDE if r.sit == CROSSED and r.skirt and r.female else r.sit)
 		p[J.CHEST] += bend
+	if r.hurt == AnimsHurt.SLING:
+		AnimsHurt.wear(p)
 	# age: a slight stoop, the head held up to see
 	if r.stoops:
 		p[J.CHEST].x += 0.2
@@ -916,7 +920,7 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 				3:
 					var qq := qg * qn
 					xf = Transform3D(Basis(qq * lr), cg + qg * (P_NECK - P_WAIST) + qq * (Vector3(0, (r.head_top - P_NECK.y) * r.head_s, -0.006) + lp))
-					if r.ids[3] == "tipsy_cheeks":   # tavern: on the face, not on the crown
+					if r.ids[3] == "tipsy_cheeks" or r.ids[3] == "head_wrap":   # tavern: on the face, not on the crown (and a bandage round the brow)
 						xf.origin = cg + qg * (P_NECK - P_WAIST)
 				4:
 					xf = Transform3D(Basis(qg * lr), cg + qg * (Vector3(0, 0.23, -0.085) - P_WAIST + lp))

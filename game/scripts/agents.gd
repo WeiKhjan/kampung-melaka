@@ -46,6 +46,8 @@ class Unit:
 	var want := 0.0            # amount to pick up at `src` while walking there (state "pickup")
 	var tree := Vector2i(-1, -1)
 	var mend_t := 0.0   # wounded warrior without a bed: until the next look for one
+	var hurt := 0       # ...the sign of the wound worn meanwhile (AnimsHurt: a sling, a band round the head; 0 = none)
+	var rest: Wounded.Seen   # ...and where the picture of them waits, walks and gets up (Wounded); null = nothing of it
 	var tip_t := 0.0    # tavern: seconds left of a stop on the way home (a song, a stumble, a moment at the roadside)
 	var tip_act := ""
 	var tip_next := 6.0
@@ -173,6 +175,8 @@ class Unit:
 var g: Game
 var folk: Array[Unit] = []       # villagers (workers, hunters, idlers)
 var guards: Array[Unit] = []     # pendekar
+var resting: Array[Unit] = []    # the wounded, as they are seen (Wounded)
+var hurt_saved: Array = []       # wounds out of a save, for the next sync (Wounded.restore)
 var clergy: Array[Unit] = []     # the ritual leader at each place of worship (not villagers, not workers)
 var _eve: Array[Game.Bld] = []   # places to spend the evening (refreshed by sync)
 var _shops: Array[Game.Bld] = [] # buildings that are supplied from the stores (refreshed by sync)
@@ -261,6 +265,7 @@ func _exit_tree() -> void:
 
 func clear_all() -> void:
 	_release_pairs()
+	Wounded.clear(self)
 	_crowd.clear()
 	if _foot_shade != null:
 		_foot_shade.hide()
@@ -659,6 +664,7 @@ func sync() -> void:
 		if have.work == null:
 			have.work = ist
 	_sync_places()
+	Wounded.restore(self)   # (out of a save: who was wounded is wounded still)
 	kith.sync()
 	saved_folk.clear()
 	kith.saved = []
@@ -1179,6 +1185,8 @@ func _tick(dt: float) -> void:
 	clock += dt
 	if not _porters.is_empty():
 		StoreDoor.before(self, dt)   # carry
+	if not resting.is_empty():
+		Wounded.before(self)
 	Solid.work(1.2)   # stand: the floors and posts of the houses, a little at a time
 	_survey(dt)
 	_rice(dt)
@@ -1229,11 +1237,15 @@ func _tick(dt: float) -> void:
 		if _held(u):
 			continue
 		_hero(u, dt, night)
+		if u.rest != null or u.state == "recover":
+			Wounded.after(self, u, dt)   # the wounded, seen
 		_animate(u, dt)
 	for u in guards:
 		if _held(u):
 			continue
 		_guard(u, dt)
+		if u.rest != null or u.state == "recover":
+			Wounded.after(self, u, dt)   # the wounded, seen: waiting at the arena, on the way to a bed, well again
 		_animate(u, dt)
 	_beasts(dt)
 	_foes(dt)
@@ -2979,6 +2991,13 @@ func wounded() -> int:
 	for u in heroes:
 		if u.state == "recover":
 			n += 1
+	return n
+
+## ...and how many of them are warriors (the heroes apart).
+func wounded_guards() -> int:
+	var n := 0
+	for u in guards:
+		n += int(u.state == "recover")
 	return n
 
 ## Days of mending: the walk to the bed, the bed, and up again when the time is served.

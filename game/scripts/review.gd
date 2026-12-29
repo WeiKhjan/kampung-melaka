@@ -2670,7 +2670,7 @@ static func check_fight(m: Node) -> void:
 
 ## --check=wounded: warriors struck down go to a sick-bed for days, share the beds with the sick, sit it out far
 ## longer when there is none, and are not counted among the defenders meanwhile.
-static func check_wounded(m: Node) -> void:
+static func check_wounded(m: Node) -> int:
 	var g: Game = m.game
 	var ag: Agents = g.agents
 	var bad := 0
@@ -2697,7 +2697,7 @@ static func check_wounded(m: Node) -> void:
 	print("WOUNDED %d warriors and fighting heroes; sick-beds: %s" % [n0, ", ".join(wards) if not wards.is_empty() else "none"])
 	if ag.guards.size() < 2:
 		print("WOUNDED wrong: this town has no warriors to test with")
-		return
+		return 1
 	var down: Array = []
 	for u in ag.guards:
 		if down.size() < beds + 1:
@@ -2728,7 +2728,7 @@ static func check_wounded(m: Node) -> void:
 	for u: Agents.Unit in down:
 		if u.lying and u.anim == "lie_sick":
 			lying += 1
-		elif u.anim == "sit":
+		elif u.visit == null and not u.lying:   # (seen waiting at the arena now: Wounded)
 			sitting += 1
 	print("WOUNDED after 90 s: %d lying in a bed, %d sitting it out; still wounded %d" % [lying, sitting, ag.wounded()])
 	if lying != in_bed or ag.wounded() != down.size():
@@ -2757,7 +2757,8 @@ static func check_wounded(m: Node) -> void:
 		if last.visit == null:
 			bad += 1
 	Engine.time_scale = 1.0
-	print("WOUNDED all well" if bad == 0 else "WOUNDED %d wrong" % bad)
+	print("WOUNDED the rules: all well" if bad == 0 else "WOUNDED the rules: %d wrong" % bad)
+	return bad   # (ReviewWounded goes on from here and says at the end whether all is well)
 
 ## --check=shore: the seaside pavilion fills of an evening (benches, the rail, a line in the water) and the seaside
 ## grill feeds its guests from the stores of fish, into the night (run with --placed=wakaf,ikan_bakar).

@@ -273,6 +273,9 @@ static func lack(g: Game, b: Game.Bld) -> Dictionary:
 	if g.works.is_site(b) or b.woe != "":
 		return {}
 	var def: Dictionary = D.B[b.id]
+	if b.id == "gelanggang":   # wounded warriors waiting there for a bed (Wounded): how many, and what would help
+		var hurt := Wounded.say(g)
+		return {"marks": [], "say": hurt} if hurt != "" else {}
 	if def.get("fell", false):
 		return {"marks": [_makes(b.id)], "say": t("trees")} if b.no_tree and b.workers > 0 else {}
 	if def.has("grill"):
