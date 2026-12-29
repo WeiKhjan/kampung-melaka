@@ -185,6 +185,16 @@ const WORK := {
 		["idle 2 0.5,1.74 f150 go=carry load=cargo_kayu at=stack", "tend_mound 8 1.33,1.62 f204 prop=none at=tend", "drink 4.2 1.52,0.76 f40 at=draw", "idle 3 f60 at=draw"],
 		["idle 2 0.44,1.02 f100 go=carry load=cargo_kayu at=stack", "sit_floor 8 1.2,0.8 f30 at=tend", "idle 2 1.6,1.7 f100 go=carry load=cargo_arang at=draw", "wipe_brow 2.4 f60 at=draw"],
 	],
+	# The Smelting House. A batch is blown (the first 55 parts in a hundred) and then poured. One sits high at the twin
+	# bellows and afterwards ladles the tin into the moulds; the other knocks out the blocks of the last pour and ties
+	# them, then washes ore at the trough. The places are ModelsMetal's (SEAT, POUR_AT, KNOCK_AT, WASH_AT); bellows,
+	# furnace, moulds and trough are the building's own (prop=none), the fire that breathes is the blower's (prop2).
+	"relau": [
+		["blow_bellows 12 0.62,1.2,0.12 f65 prop=none at=blow", "pour_tin 10.8 0.98,1.82 f90 prop=none at=pour"],
+		["stack_tin 12 1.29,1.54 f0 prop=none at=blow", "pan 8 0.42,1.6 f0 prop=none at=pour"],
+		["pan 8 0.7,1.6 f0 prop=none at=blow", "wipe_brow 2.4 f40 at=blow", "idle 2 1.3,1.2 f200 go=carry load=cargo_arang at=pour", "wipe_brow 2.4 0.8,1.05 f60 at=pour"],
+		["idle 2 0.3,1.3 f150 go=carry load=cargo_bijih at=blow", "sweep 6.4 1.55,1.25 f70 at=blow", "count 6 1.62,1.72 f300 prop=none at=pour"],
+	],
 	"lihing": [
 		["pound 15.6 0.95,1.72 f90 clk=1", "winnow 8.1 f50", "stir 12 0.85,1.7 f60", "brew 16 0.75,1.8 f50", "idle 3"],
 		["pound2 7.8 1.34,1.72 f-90 need=pound clk=1", "winnow 10.8 1.55,1.8 f45", "brew 8 1.62,1.6 f60", "wipe_brow 3.6"],
@@ -298,6 +308,36 @@ const MORNING := ["yawn_stretch 6 f45", "sweep 9.6 f60", "feed 9 f50", "wash 12 
 ## A rest in the shade at noon.
 const NOON := ["eat 12 seat=floor f45", "drink 8.4 f50", "sit_floor 12 f45", "doze 14 seat=floor f45", "flute 12.8 f45", "sit_floor 9 f50", "ketupat_weave 12 f45"]
 
+## The routines of a workshop that is on its better way (Ways), where the work itself looks different: the smithy that
+## burns charcoal has a helper at the twin bellows; the mine that sends its ore to the Smelting House casts nothing.
+## Read as WORK is (work(id, lvl, slot, true)); a workshop that is not named here keeps its usual routine.
+const BETTER := {
+	"tukang": [
+		["forge 19.2 0.72,0.86,0.07 f90 prop=none", "wipe_brow 3.6 f60", "forge 12.8 f90 prop=none", "polish 14 0.36,1.86 f45", "idle 2.5"],
+		["blow_bellows 12 0.94,1.68,0.12 f60 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "carve 10 0.5,1.7 f50"],
+		["polish 14 1.5,1.5 f30", "carve 10 1.6,1.7 f45", "drink 4.2"],
+		["split_wood 11.4 1.75,1.7 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.8,1.8 f40"],
+	],
+	"tukang@3": [
+		["forge 19.2 0.5,1.78 f75", "wipe_brow 3.6 f50", "forge 12.8 f75", "polish 14 0.3,1.9 f45", "idle 2.5"],
+		["blow_bellows 12 0.94,1.68,0.12 f60 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "polish 7 1.95,1.45 f45"],
+		["polish 14 0.25,1.6 f50", "carve 10 0.3,1.7 f45", "drink 4.2"],
+		["split_wood 11.4 1.95,1.85 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.9,1.95 f40"],
+	],
+	"lombong": [
+		["mine 13.6 1.05,1.3 f115", "wipe_brow 3.6", "mine 6.8", "pan 16 1.42,1.72 f45 go=carry load=load_ore", "check_ore 4"],
+		["pan 16 0.95,1.8 f60", "check_ore 4 f50", "mine 10.2 1.25,1.45 f130", "drink 4.2 f50"],
+		["mine 10.2 0.75,1.5 f110", "talk 4.8 f60", "pan 8 1.2,1.88 f50 go=carry load=load_ore", "wipe_brow 3.6"],
+		["check_ore 8 1.3,1.75 f30", "idle 2.5 1.0,1.85 f30 go=carry load=cargo_bijih", "wipe_brow 3.6 f45", "check_ore 4 1.62,1.7 f60 go=carry load=load_ore"],
+	],
+	"lombong@3": [
+		["mine 13.6 1.42,1.9 f112", "wipe_brow 3.6 f60", "mine 6.8 f112", "pan 16 1.38,1.72 f45 go=carry load=load_ore", "check_ore 4"],
+		["pan 16 0.9,2.0 f60", "check_ore 4 f50", "mine 10.2 0.6,2.1 f112", "drink 4.2 f50"],
+		["mine 10.2 0.55,2.05 f112", "talk 4.8 f60", "pan 8 1.2,1.98 f50 go=carry load=load_ore", "wipe_brow 3.6"],
+		["check_ore 8 1.7,1.85 f30", "idle 2.5 1.8,1.95 f30 go=carry load=cargo_bijih", "wipe_brow 3.6 f45", "check_ore 4 1.62,1.7 f60 go=carry load=load_ore"],
+	],
+}
+
 ## The sound that goes with a movement: animation -> [phase of the cycle 0..1, sound, loudness], ... Played as the
 ## figure itself passes that phase, so a hammer is heard when it lands whatever the person's own tempo.
 const SOUND := {
@@ -325,6 +365,9 @@ const SOUND := {
 	"pan": [[0.05, "pan_wash", 0.7], [0.25, "pan_wash", 0.7], [0.52, "ore_drop", 0.4]],
 	"smelt": [[0.12, "bellows", 0.8], [0.62, "bellows", 0.8]],
 	"cast_tin": [[0.45, "ember_hiss", 0.5]],
+	"blow_bellows": [[0.02, "bellows", 0.8], [0.52, "bellows", 0.8]],
+	"pour_tin": [[0.5, "ember_hiss", 0.6]],
+	"stack_tin": [[0.18, "tap", 0.6], [0.275, "tap", 0.6], [0.72, "clang", 0.3]],
 	"forge": [[0.076, "hammer_anvil", 0.9], [0.172, "hammer_anvil", 0.9], [0.269, "hammer_anvil", 0.9], [0.366, "hammer_anvil", 0.9], [0.516, "hammer_anvil", 0.5],
 		[0.578, "hammer_anvil", 0.5], [0.641, "hammer_anvil", 0.5], [0.75, "quench", 0.4]],
 	"polish": [[0.1, "fletch", 0.4], [0.4, "fletch", 0.4]],
@@ -430,8 +473,11 @@ static func _read(key: String, lines: Array) -> Array:
 	return _cache[key]
 
 ## The working routine of worker place `slot` at a building.
-static func work(id: String, lvl: int, slot: int) -> Array:
+static func work(id: String, lvl: int, slot: int, better := false) -> Array:
 	var key := "%s@%d" % [id, lvl]
+	if better and BETTER.has(id):   # the routine of its better way: places as they are written
+		var lb: Array = BETTER[key] if BETTER.has(key) else BETTER[id]
+		return _read("+%s/%d" % [key, slot % lb.size()], lb[slot % lb.size()])
 	if not WORK.has(key):
 		key = id
 	if not WORK.has(key):
@@ -482,6 +528,7 @@ static func season(prog: float) -> String:
 const STAGES := {
 	"bangsal": [[0.5, "split"], [1.0, "dress"]],
 	"busut": [[0.25, "stack"], [0.75, "tend"], [1.0, "draw"]],
+	"relau": [[0.55, "blow"], [1.0, "pour"]],
 }
 
 ## The step a building's batch is at: for a field, its season.
@@ -529,7 +576,7 @@ const DOING := {
 	"work": "do_hoe", "plant": "do_plant", "harvest": "do_harvest", "thresh": "do_thresh", "winnow": "do_winnow", "pound": "do_pound", "pound2": "do_pound", "sow": "do_sow",
 	"split_log": "do_split_log", "adze_dress": "do_adze", "peg_joint": "do_peg", "stack_billets": "do_stack_billets", "tend_mound": "do_tend_mound", "draw_charcoal": "do_draw_charcoal",
 	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "fell": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
-	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "forge": "do_forge", "polish": "do_polish",
+	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "blow_bellows": "do_blow", "pour_tin": "do_pour", "stack_tin": "do_stack", "forge": "do_forge", "polish": "do_polish",
 	"weave": "do_weave", "batik": "do_weave", "carve": "do_carve", "pot": "do_pot", "grind": "do_grind", "pestle": "do_grind", "stir": "do_cook", "chop_food": "do_cook", "serve": "do_serve",
 	"sell": "do_sell", "haggle_sell": "do_sell", "count": "do_count", "brew": "do_brew", "sweep": "do_sweep", "wash": "do_wash", "hang": "do_hang", "draw_water": "do_water",
 	"grill_turn": "do_cook", "grill_baste": "do_cook", "grill_plate": "do_cook", "grill_fan": "do_fire", "grill_serve": "do_serve",

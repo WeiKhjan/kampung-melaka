@@ -133,7 +133,7 @@ static func task(g: Game, u: Agents.Unit) -> Array:
 		"work":
 			if b == null or not g.blds.has(b) or b.woe != "" or b.idle_reason in ["no_input", "stock_full", "store_full", "no_tree"]:
 				return []   # (standing idle: the workshop's own bubble says what it waits for)
-			return ["work:" + b.id, [made(b.id)], ""]
+			return ["work:" + b.id, [g.out_res(b) if MetalScene.AT.has(b.id) else made(b.id)], ""]   # (a mine: tin, or ore for the Smelting House)
 		"to_work", "work_walk":
 			if b != null:
 				return ["go:" + b.id, ["walk", _pic(b)], ""]

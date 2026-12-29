@@ -24,7 +24,7 @@ const BUILDING_FILL := 0.9   # share of its cell a building fills
 const ICON_FILL := 0.84
 const PEOPLE_FILL := 0.9     # villagers and warriors
 const HERO_FILL := 0.95      # hero portraits (raise or lower to taste)
-const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit", "air", "tarah", "arang"]
+const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit", "air", "tarah", "arang", "bijih"]
 const SHIPS := ["junk", "dhow"]
 
 var tex := {}                # key -> AtlasTexture (its atlas is the placeholder until the picture is ready)
@@ -649,6 +649,21 @@ func _icon_mesh(key: String) -> Mesh:
 			b.cyl(0.055, 0.06, 0.34, -0.12, 0.5, 0.0, coal.lightened(0.12), MB.COL, 6, Vector3(0.5, 0.6, 1.1))
 			b.box(0.14, 0.1, 0.12, 0.36, 0.0, 0.36, coal.lightened(0.08), MB.COL, Vector3(0, 0.6, 0))
 			b.box(0.1, 0.08, 0.1, 0.16, 0.0, 0.46, coal.lightened(0.14), MB.COL, Vector3(0, 0.2, 0))
+		"bijih":
+			# a deep basket heaped with dark tin ore, bright grains glinting in it
+			var ore := Color(0.2, 0.17, 0.17)
+			b.cyl(0.36, 0.25, 0.36, 0, 0, 0, Color(0.72, 0.56, 0.32), MB.WEAVE, 12)
+			b.torus(0.36, 0.035, 0, 0.36, 0, Color(0.5, 0.36, 0.2), MB.COL, 12, 4)
+			b.sph(0.33, 0, 0.36, 0, ore, MB.STONE, Vector3(1, 0.5, 1), 10, 5)
+			for k in 10:
+				var a := k * 2.4
+				var q := 0.07 + 0.19 * float(k % 3) / 2.0
+				b.sph(0.075, cos(a) * q, 0.42 + 0.08 * (1.0 - float(k % 3) / 2.0), sin(a) * q, ore.lightened(0.07 * (k % 3)), MB.STONE, Vector3(1.1, 0.8, 1.0), 6, 4, 0.3, k)
+			for k in 5:
+				var a := 0.6 + k * 1.3
+				b.sph(0.034, cos(a) * 0.17, 0.5, sin(a) * 0.17, Color(0.93, 0.95, 1.0), MB.GOLD, Vector3.ONE, 5, 4)
+			b.sph(0.07, 0.4, 0.0, 0.34, ore.lightened(0.08), MB.STONE, Vector3(1.1, 0.7, 1), 6, 4, 0.3, 2)
+			b.sph(0.05, 0.24, 0.0, 0.46, ore.lightened(0.14), MB.STONE, Vector3(1, 0.7, 1), 6, 4, 0.3, 5)
 		"rempah":
 			b.cyl(0.36, 0.26, 0.26, 0, 0, 0, Color(0.72, 0.58, 0.36), MB.WEAVE, 12)
 			b.sph(0.33, 0, 0.26, 0, Color(0.16, 0.12, 0.1), MB.COL, Vector3(1, 0.35, 1), 10, 5)

@@ -287,6 +287,13 @@ const AT := {
 		{"id": "pat", "icon": "arang", "name": ["帮忙拍实泥土", "Help beat the earth down", "Tolong tepuk tanah"], "anim": "tend_mound", "secs": 8, "when": ["work", "adult"], "joy": 0.2, "say": [
 			["拍一下，补一把土，一丝火都不让它透出来。", "A slap, a handful of earth: not a tongue of flame gets out.", "Tepuk, tambah tanah: api tak dapat menjilat keluar."]]},
 	],
+	"relau": [
+		{"id": "glow", "icon": "fire", "name": ["看看炉口的火", "Watch the furnace breathe", "Tengok relau bernafas"], "anim": "watch", "secs": 7, "say": [
+			["风箱压一下，炉口就亮一下。", "Each stroke of the bellows, and the mouth of the furnace brightens.", "Setiap hembusan puputan, mulut relau bertambah terang."],
+			["“火色发白，锡就化了。”", "“When the fire turns white, the tin runs.”", "“Bila api jadi putih, timah pun cair.”"]]},
+		{"id": "blocks", "icon": "timah", "name": ["数一数锡块", "Count a bundle of blocks", "Kira seberkas jongkong"], "anim": "count", "secs": 7, "joy": 0.2, "say": [
+			["一、二、三……十块一捆，用藤条扎紧。", "One, two, three … ten to a bundle, bound with rattan.", "Satu, dua, tiga … sepuluh seberkas, diikat rotan."]]},
+	],
 	"tukang": [
 		{"id": "keris", "icon": "keris", "name": ["看看新打的克里斯剑", "Admire a new keris", "Lihat keris baru"], "anim": "watch", "secs": 7, "say": [
 			["刀身的花纹像流水一样。", "The pattern on the blade runs like water.", "Pamor pada bilahnya mengalir macam air."]]},

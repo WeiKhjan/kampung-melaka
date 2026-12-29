@@ -327,6 +327,7 @@ const BUILDING_SOUNDS := {
 	"pelabuhan": {"loop": "amb_lap", "shots": ["creak", "creak", "work_call", "work_call", "wave_wash", "sack_drop", "ship_horn_conch", "gull"], "every": [3.0, 7.0], "when": "work", "idle": LAP, "night": LAP},
 	"tukang": {"loop": "amb_fire", "shots": ["hammer_anvil", "hammer_anvil", "hammer_anvil", "bellows", "quench"], "every": [1.5, 4.0], "when": "work", "idle": IDLE},
 	"bangsal": {"shots": ["mallet", "mallet", "mallet", "chop", "tap", "creak", "work_call"], "every": [2.0, 5.0], "when": "work", "gain": 0.8, "idle": IDLE},
+	"relau": {"loop": "amb_fire", "shots": ["bellows", "bellows", "ember_hiss", "tap", "clang"], "every": [3.0, 7.0], "when": "work", "gain": 0.8, "idle": IDLE},
 	"busut": {"loop": "amb_fire", "shots": ["ember_hiss", "ember_hiss", "rustle", "creak"], "every": [4.0, 9.0], "when": "work", "gain": 0.7, "idle": IDLE, "night": {"loop": "amb_fire", "gain": 0.3}},
 	"lihing": {"loop": "amb_bubble", "shots": ["pour_water", "laugh", "cup", "hum_tune"], "every": [5.0, 11.0], "when": "work", "gain": 0.8, "idle": IDLE,
 		"guests": {"loop": ["amb_bubble", "amb_chat"], "shots": ["cup", "cup", "laugh", "pour_water"], "every": [3.0, 7.0], "gain": 0.8}},

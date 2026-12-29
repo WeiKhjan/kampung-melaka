@@ -158,6 +158,7 @@ static func run(m: Node, kind: String) -> void:
 		g.troops = 3 if kind == "town" else 6
 		for r: String in D.WORKSHOP_GOODS:   # a town that has stood for years saw its first beam long ago (Firsts), should the
 			g.firsts.seen[r] = true            # workshops be placed in it (--placed=bangsal,busut): no note in the middle of a picture
+		g.firsts.seen["relau"] = true
 		# paths from every work site to where its goods go
 		g.recompute()
 		for b in g.blds.duplicate():

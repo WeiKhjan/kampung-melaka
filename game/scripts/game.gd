@@ -93,7 +93,7 @@ var bonds := Bonds.new(self)     # the player's own villager: friends, errands, 
 var works := Works.new(self)     # what is being built (see Works)  # site
 var piles := SiteStock.new(self)  # the goods lying at the work sites, and what asks for them (see SiteStock)
 var ways := Ways.new(self)       # the better way of working: beams for logs, and what the later chains bring (see Ways)
-var firsts := Firsts.new(self)   # the first beam, the first charcoal: a note and a glance, once (see Firsts)
+var firsts := Firsts.new(self)   # the first beam, the first charcoal, the first block of tin: a note and a glance, once (see Firsts)
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
 var tours: Tours                 # the visitors who come to walk the route of the place (see Tours)
 var glim := Glimmer.new(self)    # the lights of the kampung on the water after dark
@@ -406,7 +406,7 @@ const DOOR_SWING := 1.9     # radians a leaf turns from shut to open
 
 ## How far a building's lamps and windows throw their light at night (0: it has none).
 const GLOW := {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
-	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
+	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "relau": 2.0, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
 	"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}
 
 static func glow_of(id: String) -> float:
@@ -2695,6 +2695,10 @@ func _step(dt: float) -> void:
 			_update_fruit(b)
 		elif def.get("chain", "") == "wood":
 			WoodScene.update(self, b, dt)   # the log that opens, the mound that is covered and drawn
+		elif MetalScene.AT.has(b.id) and run == null:
+			if b.id == "lombong":
+				ways.settle(b)   # tin or ore: what lies there of the other is brought in when the work changes
+			MetalScene.update(self, b, dt)   # the furnace that breathes with the bellows, the blocks in their moulds
 	# tax
 	_tax_acc += tax_rate() / 60.0 * dt
 	_tax_t += dt
