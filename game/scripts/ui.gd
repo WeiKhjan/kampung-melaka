@@ -4709,6 +4709,8 @@ func _make_ghost(id: String, lvl: int, variant: int, turn := 0) -> void:
 	ghost.add_child(ghost_pivot)
 	ghost_pivot.rotation.y = turn * PI * 0.5
 	ghost_mesh = MeshInstance3D.new()
+	if D.GRAVES.has(id):   # a burial ground is shown as it will be drawn for this turn (Pusara)
+		variant = Pusara.variant(id, turn)
 	ghost_mesh.mesh = Models.mesh(id, lvl, variant)
 	ghost_mesh.position = Vector3(-own.x * 0.5, 0, -own.y * 0.5)
 	ghost_pivot.add_child(ghost_mesh)

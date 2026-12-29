@@ -927,6 +927,15 @@ func apart(u: Unit, p: Vector2, also := PackedVector2Array()) -> Vector2:   # st
 	return best
 
 func go(u: Unit, dest: Vector2, exact := false) -> void:
+	var out := Pusara.leave(g, u.pos, dest) if not u.animal else PackedVector2Array()
+	if not out.is_empty():   # from among the graves: out by the gate first, and on from there
+		var here := u.pos
+		u.pos = out[out.size() - 1]
+		go(u, dest, exact)
+		u.pos = here
+		out.append_array(u.path)
+		u.path = out
+		return
 	if not u.animal and not exact:
 		dest = clear_spot(dest)
 	var a := _tile(u.pos)

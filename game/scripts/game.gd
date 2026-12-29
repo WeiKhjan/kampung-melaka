@@ -676,6 +676,8 @@ func _make_node(b: Bld) -> void:
 	b.mesh = MeshInstance3D.new()
 	if D.joins(b.id):
 		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))
+	if D.GRAVES.has(b.id):   # a burial ground is drawn for the way it is turned: nothing tall before its graves (Pusara)
+		b.variant = Pusara.variant(b.id, b.turn)
 	b.mesh.mesh = Models.mesh(b.id, b.lvl, b.variant)
 	b.fruit = null
 	if D.FRUIT.has(b.id):
