@@ -180,7 +180,7 @@ func load_of(b: Game.Bld) -> float:
 	var r := good(b)
 	var why := ""
 	# plenty of water in the stores (the Well's "enough"): what lies at the Well stays there, for the homes that draw at it
-	var plenty: bool = r == "air" and g.water.on() and float(g.res[r]) >= float(D.B[b.id].get("enough", 1e9))
+	var plenty: bool = r == "air" and g.homewater.on() and float(g.res[r]) >= float(D.B[b.id].get("enough", 1e9))
 	if _asked.has(b.uid):
 		why = "asked"
 	elif plenty:

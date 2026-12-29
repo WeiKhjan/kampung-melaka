@@ -426,7 +426,7 @@ static func _on_shoulder(b: MB, lk: String, size: int) -> void:
 		"buluh":   # the tubes along the shoulder as a log lies there, the mouths forward and a little up, the hand on them
 			var k := 0.94 + 0.06 * size
 			b.base = Transform3D(Basis.from_euler(Vector3(PI * 0.5 - 0.1, 0, 0)).scaled_local(Vector3(k, k, k)), Vector3(0, 0.018, -0.07))
-			AnimsWater.tubes(b, 2 + mini(size, 1))
+			AnimsHomeWater.tubes(b, 2 + mini(size, 1))
 			b.reset()
 		"kayu_split":   # a long faggot of split wood
 			var n := 3 + size * 2
@@ -663,11 +663,11 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 		"buyung":   # a household's water pot (nearly the same empty or full: it has a narrow neck)
 			var k := 0.92 + 0.07 * s
 			_at(b, o, Vector3.ZERO, Vector3.ZERO, Vector3(k, k, k))
-			AnimsWater.pot(b)
+			AnimsHomeWater.pot(b)
 		"buluh":   # bamboo water tubes, lying across
 			var k := 0.94 + 0.06 * s
-			_at(b, o, Vector3(-0.5 * AnimsWater.TUBE_L * k, 0.046, 0), Vector3(0, 0, -PI * 0.5), Vector3(k, k, k))
-			AnimsWater.tubes(b, 2 + mini(s, 1))
+			_at(b, o, Vector3(-0.5 * AnimsHomeWater.TUBE_L * k, 0.046, 0), Vector3(0, 0, -PI * 0.5), Vector3(k, k, k))
+			AnimsHomeWater.tubes(b, 2 + mini(s, 1))
 		"keris":   # blades on songket
 			b.box(0.21, 0.014, 0.15, 0, 0, 0, WOOD, MB.WOOD)
 			b.box(0.19, 0.022, 0.13, 0, 0.012, 0, Color(0.7, 0.14, 0.2), MB.SONGKET)

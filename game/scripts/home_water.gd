@@ -13,7 +13,7 @@ extends RefCounted
 ##   the jar holds three days for a full house (and never less than two loads, 80: in a
 ##          smaller one a load would not fit until a single day was left, and a small household kept from the Well one
 ##          evening went dry); a trip is wanted from a day and a half down, in every house: two evenings to go in.
-##   ONE WELL, measured in the check (review_water.gd, _supply: one Well, the five workshops fully manned). Kept all
+##   ONE WELL, measured in the check (review_homewater.gd, _supply: one Well, the five workshops fully manned). Kept all
 ##   day it makes 200 to 250 a day as a rule, and 150 was seen with its keeper often away: of a shift of 382 s (458 of
 ##   water, if it were all work) some 160 to 175 go on drawing, the rest on the walks to the stores and back. The
 ##   workshops take 45 to 65 a day as they really work (133 if none ever stood: warung 47, lihing 35, kedai 21,
@@ -46,7 +46,7 @@ extends RefCounted
 ##   WAIT   somebody else is drawing: the vessel set down, a word with whoever else waits
 ##   STEP   their turn: round the pile to the rim on the Well's open side (RIM); the keeper lets the rope be and has a
 ##          word with them (Life.IDLE "guest")
-##   DRAW   AnimsWater "water_draw", twice: each bucket tipped takes up to BUCKET from the Well's pile
+##   DRAW   AnimsHomeWater "water_draw", twice: each bucket tipped takes up to BUCKET from the Well's pile
 ##   BACK   home with it, heavy now
 ##   POUR   "water_pour" into the house jar: then the jar has it. Now and then "water_feet" after (FEET).
 ##   STORE  instead of HOME..DRAW when a store is nearer: the usual walk to its door, and out with a filled vessel.
@@ -55,11 +55,11 @@ extends RefCounted
 ## below that; beside it the carrying vessels that are not out. Its things are turned about it (jar_turn) so that
 ## whoever pours is seen from the side whichever way the house stands.
 ##
-## Old saves have no "water": every jar is filled, and a kampung without a Well is told once and given GRACE days
+## Old saves have no "homewater": every jar is filled, and a kampung without a Well is told once and given GRACE days
 ## before any home counts as short. A new kampung has the same days from its founding.
 ##
 ## Review seams: `hold` (nobody sets out), `place` (a scene of a trip set up for a picture), `pass_time`.
-## Look at it:  --check=water   --water=<days in every jar>   --water=<draw|wait|out|back|pour|feet>[:<vessel>]
+## Look at it:  --check=homewater   --homewater=<days in every jar>   --homewater=<draw|wait|out|back|pour|feet>[:<vessel>]
 
 const USE := 5.0            # water for each person living in the house, each day
 const TRIP := 40.0          # one walk: the household's vessel full
@@ -260,7 +260,7 @@ func jar_turn(b: Game.Bld) -> float:
 	var least := 9.0
 	for k in 7:
 		var th := deg_to_rad(22.5 * k)
-		var off := absf(g.agents._dir(b, deg_to_rad(AnimsWater.STAND_TURN) + th).dot(LOOKS_FROM) - 0.4) + 0.01 * k
+		var off := absf(g.agents._dir(b, deg_to_rad(AnimsHomeWater.STAND_TURN) + th).dot(LOOKS_FROM) - 0.4) + 0.01 * k
 		if off < least:
 			least = off
 			best = th
@@ -269,11 +269,11 @@ func jar_turn(b: Game.Bld) -> float:
 ## Where whoever pours (or takes the vessel up) stands, on the map; and which way they look.
 func pour_at(b: Game.Bld) -> Vector2:
 	var j := jar_at(b)
-	var s := AnimsWater.STAND.rotated(-jar_turn(b))   # (about the y axis: x' = x cos + z sin)
+	var s := AnimsHomeWater.STAND.rotated(-jar_turn(b))   # (about the y axis: x' = x cos + z sin)
 	return g.agents._world(b, j.x + s.x, j.y + s.y)
 
 func pour_dir(b: Game.Bld) -> Vector2:
-	return g.agents._dir(b, deg_to_rad(AnimsWater.STAND_TURN) + jar_turn(b))
+	return g.agents._dir(b, deg_to_rad(AnimsHomeWater.STAND_TURN) + jar_turn(b))
 
 ## Where somebody of a household draws: at the rim on the Well's open side, as far from the shaft as its keeper
 ## stands and turned to it as the keeper is, so that the keeper's own motions fit (the rope, the bucket, the vessel
@@ -417,7 +417,7 @@ static func way(u: Agents.Unit, kind: int) -> int:
 		return kind + 1
 	return 1 if (u.node.get_meta(&"rig") as Anim.Rig).head_top <= FLAT else 0
 
-const CUE := [3, 0, 1, 2]   # the way of bearing it, as AnimsWater is told it (cue.z)
+const CUE := [3, 0, 1, 2]   # the way of bearing it, as AnimsHomeWater is told it (cue.z)
 
 func pack_of(tr: Trip, full: bool) -> String:
 	return Cargo.pack("buluh" if tr.kind == 2 else "buyung", way(tr.u, tr.kind), 2 if full else 0)
@@ -603,9 +603,9 @@ func drive(u: Agents.Unit, dt: float) -> bool:
 			u.anim = "water_pour"
 			_eyes(u)
 			a._face(u, pour_dir(tr.home), dt * 3.0)
-			if u.loot > 0.0 and tr.t >= AnimsWater.POUR_AT:
+			if u.loot > 0.0 and tr.t >= AnimsHomeWater.POUR_AT:
 				_into(tr)
-			if tr.t >= AnimsWater.POUR_LEN:
+			if tr.t >= AnimsHomeWater.POUR_LEN:
 				if (u.serial + g.day) % 3 == 0 and jar(tr.home) > 4.0 and not Prefs.low:
 					u.wt = FEET
 					u.at = 0.0
@@ -615,7 +615,7 @@ func drive(u: Agents.Unit, dt: float) -> bool:
 					_end(tr)
 		FEET:
 			u.anim = "water_feet"
-			if tr.t >= AnimsWater.FEET_LEN:
+			if tr.t >= AnimsHomeWater.FEET_LEN:
 				_end(tr)
 	return true
 
@@ -677,7 +677,7 @@ func _end(tr: Trip) -> void:
 	if g.blds.has(tr.home):
 		_show(tr.home)
 
-## Review (--water=draw and the like, ReviewWater.stage): somebody is put into the middle of a trip, at the place where
+## Review (--homewater=draw and the like, ReviewHomeWater.stage): somebody is put into the middle of a trip, at the place where
 ## that stage of it is done.
 func place(u: Agents.Unit, src: Game.Bld, kind: int, stage: int, k := 0) -> Trip:
 	var a := g.agents
@@ -845,7 +845,7 @@ func _show(b: Game.Bld) -> void:
 		var mb := MB.new()
 		var lean := Props.lean
 		Props.lean = 2
-		AnimsWater.jar(mb, lvl, pots, bamboo, pole, Color(0.18, 0.38, 0.5) if glaze == 1 else Color(0.5, 0.29, 0.18), from)
+		AnimsHomeWater.jar(mb, lvl, pots, bamboo, pole, Color(0.18, 0.38, 0.5) if glaze == 1 else Color(0.5, 0.29, 0.18), from)
 		Props.lean = lean
 		_meshes[key] = mb.build()
 	mi.mesh = _meshes[key]
@@ -897,16 +897,16 @@ func task(u: Agents.Unit) -> Array:
 func saying(u: Agents.Unit) -> String:
 	match u.wt:
 		STORE, HOME, OUT:
-			return "water_go"
+			return "fetch_go"
 		WAIT:
-			return "water_wait"
+			return "fetch_wait"
 		STEP, DRAW:
-			return "water_draw"
+			return "fetch_draw"
 		BACK:
-			return "water_home"
+			return "fetch_home"
 		POUR, FEET:
-			return "water_pour"
-	return "water_home" if u.cargo == "air" and u.home != null and u.dst == u.home else ""   # (the player's own villager)
+			return "fetch_pour"
+	return "fetch_home" if u.cargo == "air" and u.home != null and u.dst == u.home else ""   # (the player's own villager)
 
 ## How the households have fared for water, in a line (the auto-player's log).
 func report() -> String:

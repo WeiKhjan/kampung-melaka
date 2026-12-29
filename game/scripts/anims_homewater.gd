@@ -1,4 +1,4 @@
-class_name AnimsWater
+class_name AnimsHomeWater
 extends RefCounted
 ## Fetching water for the house (see HomeWater): the vessels, and what is done with them.
 ##

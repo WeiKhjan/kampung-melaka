@@ -1,6 +1,6 @@
-class_name ReviewWater
+class_name ReviewHomeWater
 extends RefCounted
-## --check=water (with --demo=city): every household's water jar (HomeWater).
+## --check=homewater (with --demo=city): every household's water jar (HomeWater).
 ##   0. whoever is out for water says so, over their head in pictures and in words, at every stage; an old person's stick
 ##      is out of the hand while the hands are full; the pot is on the head only where nothing on the head is in its way;
 ##   a. a jar goes down by the number of people who live in the house, and by nothing else;
@@ -15,9 +15,9 @@ extends RefCounted
 ##      by a save of today; on a short run nothing of it is in force;
 ##   f. in a kampung of about 25 people ONE Well keeps the homes and today's five workshops supplied for five days
 ##      (the jars hold as much after five days as before); in one of 60 it does not: homes go short, the workshops do not.
-## --water=<days>[,<wells kept>]  review: so many days of water in every jar (for pictures).
-## --water=<draw|wait|out|back|pour|feet>[:<vessel>[:<which Well>]]  review: that scene of a trip, set up for a picture.
-## Ends with "WATER all well".
+## --homewater=<days>[,<wells kept>]  review: so many days of water in every jar (for pictures).
+## --homewater=<draw|wait|out|back|pour|feet>[:<vessel>[:<which Well>]]  review: that scene of a trip, set up for a picture.
+## Ends with "HOMEWATER all well".
 
 static var _bad := 0
 static var _still := true   # nothing else happens in the kampung while it is looked at: no rain, raid, tiger or feast
@@ -42,7 +42,7 @@ static func _run(m: Node, secs: float, each := Callable(), pace := 6.0) -> float
 static func _homes(g: Game) -> Array[Game.Bld]:
 	var l: Array[Game.Bld] = []
 	for b in g.blds:
-		if g.water.is_home(b) and b.res > 0:
+		if g.homewater.is_home(b) and b.res > 0:
 			l.append(b)
 	return l
 
@@ -55,8 +55,8 @@ static func _wells(g: Game) -> Array[Game.Bld]:
 
 ## Whoever is out for water is at home again (between two parts of the check).
 static func _all_in(g: Game) -> void:
-	for tr: HomeWater.Trip in g.water.trips.values():
-		g.water.stop(tr)
+	for tr: HomeWater.Trip in g.homewater.trips.values():
+		g.homewater.stop(tr)
 
 ## The home with people that is nearest to a place of this sort ("perigi", or "" for a store).
 static func _home_by(g: Game, id: String) -> Game.Bld:
@@ -103,11 +103,11 @@ static func _calm(g: Game, t: float) -> void:
 	g.sky.t = t
 	g.was_night = g.sky.is_night()   # (the hour is set, no night has passed: it is still the same day, and no feast)
 	for b in g.blds:
-		if g.water.is_home(b):
-			b.stock["air"] = g.water.room(b)
+		if g.homewater.is_home(b):
+			b.stock["air"] = g.homewater.room(b)
 		g._fill_jar(b)   # (the workshops' own water: they send nobody to the stores meanwhile)
 
-## Review: --water=<days>[,<wells kept>]   or   --water=<draw|wait|out|back|pour|feet>[:<vessel 0 pot, 1 two pots, 2 bamboo>]
+## Review: --homewater=<days>[,<wells kept>]   or   --homewater=<draw|wait|out|back|pour|feet>[:<vessel 0 pot, 1 two pots, 2 bamboo>]
 static func pose(m: Node, what: String) -> void:
 	var g: Game = m.game
 	if not what.is_valid_float() and not what.contains(","):
@@ -115,8 +115,8 @@ static func pose(m: Node, what: String) -> void:
 		return
 	var p := what.split(",")
 	for b in g.blds:
-		if g.water.is_home(b):
-			b.stock["air"] = minf(g.water.room(b), float(p[0]) * maxf(g.water.use(b), HomeWater.USE))
+		if g.homewater.is_home(b):
+			b.stock["air"] = minf(g.homewater.room(b), float(p[0]) * maxf(g.homewater.use(b), HomeWater.USE))
 	if p.size() > 1:
 		_staff(g, int(p[1]))
 	for b in _wells(g):   # (water lying at the Wells that are kept: whoever goes finds some)
@@ -124,8 +124,8 @@ static func pose(m: Node, what: String) -> void:
 			b.stock["air"] = g.piles.unit(b) * 5.0
 	g.peace = true
 	_no_feast(g)
-	g.water.grace = 0
-	g.water.tick(0.6)
+	g.homewater.grace = 0
+	g.homewater.tick(0.6)
 
 ## Only the first `n` Wells are kept (the others stand without a keeper, and dry).
 static func _staff(g: Game, n: int) -> void:
@@ -143,7 +143,7 @@ static func _staff(g: Game, n: int) -> void:
 static func check(m: Node) -> void:
 	var g: Game = m.game
 	var a := g.agents
-	var w := g.water
+	var w := g.homewater
 	_bad = 0
 	Prefs.auto_cam = false
 	g.peace = true   # (peaceful, as the player may choose: no tiger at nightfall, which would send everybody indoors)
@@ -154,7 +154,7 @@ static func check(m: Node) -> void:
 	for k: String in parts:
 		if only == "" or k in only.split(","):
 			await (parts[k] as Callable).call(m)
-	print("WATER all well" if _bad == 0 else "WATER: %d things are wrong" % _bad)
+	print("HOMEWATER all well" if _bad == 0 else "HOMEWATER: %d things are wrong" % _bad)
 
 # ---------- 0. what is seen and said of it ----------
 
@@ -162,7 +162,7 @@ const STAGES := {HomeWater.HOME: "home for the vessel", HomeWater.OUT: "to the W
 
 static func _look(m: Node) -> void:
 	var g: Game = m.game
-	var w := g.water
+	var w := g.homewater
 	var a := g.agents
 	HomeWater.hold = true
 	_all_in(g)
@@ -199,7 +199,7 @@ static func _look(m: Node) -> void:
 		var kind := w.kind_of(u)
 		var house: String = u.home.id
 		var want := {HomeWater.HOME: ["walk", "perigi"], HomeWater.OUT: ["walk", "perigi"], HomeWater.WAIT: [], HomeWater.DRAW: ["air"], HomeWater.BACK: ["air", "right", house], HomeWater.POUR: ["air", "right", house], HomeWater.FEET: []}
-		var lines := {HomeWater.HOME: "water_go", HomeWater.OUT: "water_go", HomeWater.WAIT: "water_wait", HomeWater.DRAW: "water_draw", HomeWater.BACK: "water_home", HomeWater.POUR: "water_pour", HomeWater.FEET: "water_pour"}
+		var lines := {HomeWater.HOME: "fetch_go", HomeWater.OUT: "fetch_go", HomeWater.WAIT: "fetch_wait", HomeWater.DRAW: "fetch_draw", HomeWater.BACK: "fetch_home", HomeWater.POUR: "fetch_pour", HomeWater.FEET: "fetch_pour"}
 		var wrong: PackedStringArray = []
 		var stick: PackedStringArray = []
 		for st: int in STAGES:
@@ -245,7 +245,7 @@ static func _look(m: Node) -> void:
 
 static func _use(m: Node) -> void:
 	var g: Game = m.game
-	var w := g.water
+	var w := g.homewater
 	HomeWater.hold = true
 	_all_in(g)   # (whoever was out already when the check began)
 	_calm(g, 0.1)
@@ -292,7 +292,7 @@ static func _short_loads(g: Game, uid: int) -> float:
 static func _fetch(m: Node) -> void:
 	var g: Game = m.game
 	var a := g.agents
-	var w := g.water
+	var w := g.homewater
 	# 1. from a Well, after work
 	_all_in(g)
 	_calm(g, D.WORK_END - 0.004)
@@ -390,7 +390,7 @@ static func _fetch(m: Node) -> void:
 
 static func _short(m: Node) -> void:
 	var g: Game = m.game
-	var w := g.water
+	var w := g.homewater
 	HomeWater.hold = true
 	_all_in(g)
 	_calm(g, 0.2)
@@ -445,7 +445,7 @@ static func _short(m: Node) -> void:
 static func _festival(m: Node) -> void:
 	var g: Game = m.game
 	var a := g.agents
-	var w := g.water
+	var w := g.homewater
 	_all_in(g)
 	_calm(g, D.WORK_END - 0.004)
 	g.res["air"] = 150.0
@@ -502,23 +502,23 @@ static func _festival(m: Node) -> void:
 
 static func _save(m: Node) -> void:
 	var g: Game = m.game
-	var w := g.water
+	var w := g.homewater
 	var homes := _homes(g)
 	# today's save keeps the jars, the dry ones too
 	homes[0].stock["air"] = 0.0
 	homes[1].stock["air"] = 7.5
 	w.grace = g.day + 2
 	var d: Variant = JSON.parse_string(g.save_text())
-	_ok(typeof(d) == TYPE_DICTIONARY and typeof((d as Dictionary).get("water")) == TYPE_DICTIONARY, "the save has the households' water: %s" % str((d as Dictionary).get("water")).left(90))
+	_ok(typeof(d) == TYPE_DICTIONARY and typeof((d as Dictionary).get("homewater")) == TYPE_DICTIONARY, "the save has the households' water: %s" % str((d as Dictionary).get("homewater")).left(90))
 	var kept := 0.0
 	for e: Array in d["blds"]:
 		if int(e[2]) == homes[1].i and int(e[3]) == homes[1].j:
 			kept = float((e[8] as Dictionary).get("air", -1.0))
 	homes[0].stock.erase("air")   # (as a building comes back from a save: an empty stock is not written)
 	w.grace = 0
-	w.load_from(d["water"])
+	w.load_from(d["homewater"])
 	_ok(absf(kept - 7.5) < 0.01 and homes[0].stock.has("air") and w.jar(homes[0]) == 0.0 and w.grace == g.day + 2, "read back: the dry jar is dry, the other holds %.1f, the days of grace are kept" % kept)
-	# a save from before: no "water" at all, no jar in any house
+	# a save from before: no "homewater" at all, no jar in any house
 	for b in g.blds:
 		if w.is_home(b):
 			b.stock.erase("air")
@@ -650,7 +650,7 @@ static func _hamlet(m: Node, people: int, home_lvl: int) -> Game.Bld:
 ## home-seconds short, people, what the workshops used a day].
 static func _days(m: Node, people: int, home_lvl: int, days: int) -> Array:
 	var g: Game = m.game
-	var w := g.water
+	var w := g.homewater
 	var well := _hamlet(m, people, home_lvl)
 	await _run(m, 3.0)
 	_calm(g, D.WAKE_AT + 0.003)
@@ -738,7 +738,7 @@ static func _supply(m: Node) -> void:
 
 ## Who lives at this home and what each is at; whether it wants water and where from.
 static func _why_home(g: Game, home: Game.Bld) -> String:
-	var w := g.water
+	var w := g.homewater
 	var l: Array = []
 	for u: Agents.Unit in g.agents.folk + g.agents.kin:
 		if u.home == home:
@@ -748,7 +748,7 @@ static func _why_home(g: Game, home: Game.Bld) -> String:
 
 ## Why nobody goes (when a check finds too few on the road): how many of the people pass each gate.
 static func _why_not(g: Game) -> String:
-	var w := g.water
+	var w := g.homewater
 	var n := {"free": 0, "home wants": 0, "source": 0, "all": 0}
 	for u: Agents.Unit in g.agents.folk + g.agents.kin:
 		if u.home == null:
@@ -770,7 +770,7 @@ static func _why_not(g: Game) -> String:
 ##   out / back: three on the road, each with another vessel       pour / feet: at the house jar
 static func stage(m: Node, what: String) -> void:
 	var g: Game = m.game
-	var w := g.water
+	var w := g.homewater
 	var a := g.agents
 	g.peace = true
 	_no_feast(g)
@@ -845,4 +845,4 @@ static func stage(m: Node, what: String) -> void:
 			at = u.pos
 	m.rig.target = Vector3(at.x, 0, at.y)
 	m.rig._has_goal = false
-	print("WATER stage %s: home %s at %d,%d lvl %d turned %d, its jar's things turned %d; Well at %d,%d; camera %.1f,%.1f" % [what, home.id, home.i, home.j, home.lvl, int(rad_to_deg(home.rot)), int(rad_to_deg(g.water.jar_turn(home))), well.i, well.j, at.x, at.y])
+	print("HOMEWATER stage %s: home %s at %d,%d lvl %d turned %d, its jar's things turned %d; Well at %d,%d; camera %.1f,%.1f" % [what, home.id, home.i, home.j, home.lvl, int(rad_to_deg(home.rot)), int(rad_to_deg(g.homewater.jar_turn(home))), well.i, well.j, at.x, at.y])

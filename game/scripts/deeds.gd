@@ -626,8 +626,8 @@ static func holds(g: Game, b: Game.Bld, u: Agents.Unit, w: String) -> bool:
 		"adult": return u.age > 0
 		"child": return u.age == 0
 		"own": return u.home == b
-		"jar": return g.water.may_draw(u, b)
-		"water": return g.water.may_pour(u, b)
+		"jar": return g.homewater.may_draw(u, b)
+		"water": return g.homewater.may_pour(u, b)
 	push_error("deeds: unknown condition %s" % w)
 	return false
 

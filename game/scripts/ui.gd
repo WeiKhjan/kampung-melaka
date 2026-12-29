@@ -1871,7 +1871,7 @@ func _store_cell(grid: GridContainer, k: String, list: Array[Callable]) -> void:
 		col.add_child(pb)
 	grid.add_child(cell)
 	var tap := func() -> void:
-		bubble(good_tip(k, true) + (g.water.note() if k == "air" else ""), cell)   # (water: who uses it, homes included)
+		bubble(good_tip(k, true) + (g.homewater.note() if k == "air" else ""), cell)   # (water: who uses it, homes included)
 	tappable(cell, tap)
 	store_taps[k] = tap
 	list.append(func() -> void:

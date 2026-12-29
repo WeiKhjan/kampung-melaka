@@ -191,8 +191,8 @@ func _ready() -> void:
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("stock") != "":   # review: --stock=<pieces>: that many batches lying at every maker
 		ReviewStock.pose(self, arg("stock"))
-	if arg("water") != "":   # review: --water=<days>[,<wells kept>]: so much water in every house jar
-		ReviewWater.pose(self, arg("water"))
+	if arg("homewater") != "":   # review: --homewater=<days>[,<wells kept>]: so much water in every house jar
+		ReviewHomeWater.pose(self, arg("homewater"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
 	if arg("wood") != "":   # review: --wood=<step>[,<pieces>]: the Carpenters' Shed and the Charcoal Mound staffed and kept at that step of a batch
@@ -491,8 +491,8 @@ func _ready() -> void:
 			await ReviewStock.check(self)
 			get_tree().quit()
 			return
-		if arg("check") == "water":   # every household's water jar (HomeWater)
-			await ReviewWater.check(self)
+		if arg("check") == "homewater":   # every household's water jar (HomeWater)
+			await ReviewHomeWater.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "wood":
@@ -675,7 +675,7 @@ func _follow_now() -> void:
 		if not c.is_empty():
 			_followed = c[mini(int(arg("nth", "0")), c.size() - 1)]
 	elif want == "water":   # whoever is out for the household's water (--nth=1: the second of them)
-		var out: Array = game.water.trips.keys()
+		var out: Array = game.homewater.trips.keys()
 		if not out.is_empty() and (_followed == null or not out.has(_followed)):
 			_followed = out[mini(int(arg("nth", "0")), out.size() - 1)]
 	elif want == "foe":   # a raider or the tiger, once it is in a fight
@@ -1058,8 +1058,8 @@ func _process(dt: float) -> void:
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("SITE ", game.piles.report())
 			print("STATE ", Demo.state(self))
-			if game.water.on():
-				print("HOMES ", game.water.report())
+			if game.homewater.on():
+				print("HOMES ", game.homewater.report())
 			print("STORY ", Demo.tale(self))
 			_bot = false
 			get_tree().quit()

@@ -293,11 +293,11 @@ static func lack(g: Game, b: Game.Bld) -> Dictionary:
 		return {}
 	var def: Dictionary = D.B[b.id]
 	if def.has("pop"):   # a home: its water jar is empty (HomeWater); somebody is on the way with water, or there is none to fetch
-		if not g.water.short(b):
+		if not g.homewater.short(b):
 			return {}
-		return {"marks": ["air"], "say": t("come" if g.water.out_of(b) > 0 else "wait", [_names(["air"], "")])}
-	if b.id == "perigi" and g.water.shorts() > 0:
-		return {"marks": [], "say": g.water.short_line()}
+		return {"marks": ["air"], "say": t("come" if g.homewater.out_of(b) > 0 else "wait", [_names(["air"], "")])}
+	if b.id == "perigi" and g.homewater.shorts() > 0:
+		return {"marks": [], "say": g.homewater.short_line()}
 	if def.get("fell", false):
 		return {"marks": [_makes(b.id)], "say": t("trees")} if b.no_tree and b.workers > 0 else {}
 	if def.has("grill"):

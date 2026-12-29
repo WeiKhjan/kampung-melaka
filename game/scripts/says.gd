@@ -37,7 +37,7 @@ const TIERS: Array[String] = ["hush", "ill", "scene", "feast", "news", "pair", "
 ## Nobody talks through these (Life.DOING: do_pray).
 const PRAYING: Array[String] = ["solat", "doa", "incense", "kneel_pray", "offer", "aarti", "chant", "bless", "miring", "bell"]
 ## What people are seen doing with their mouths open: somebody at this may be given a bubble (Walk).
-const ALOUD: Array[String] = ["talk", "haggle", "haggle_sell", "sell", "serve", "call_in", "shout", "guide_tell", "cheer", "laugh", "teach", "water_wait"]
+const ALOUD: Array[String] = ["talk", "haggle", "haggle_sell", "sell", "serve", "call_in", "shout", "guide_tell", "cheer", "laugh", "teach", "fetch_wait"]
 const PLACES := {"perigi": "at_well", "jeti": "at_jetty", "sawah": "at_field", "pasar": "at_market", "tukar": "at_market"}
 const NEAR_PLACE := 1.6           # tiles from the edge of such a place
 
@@ -84,7 +84,7 @@ static func tier_of(k: String) -> String:
 		return "news"
 	if k.begins_with("kid_to_") or k.begins_with("rite_") or k.begins_with("sell") or k.begins_with("buy") or k in ["parent_to_kid", "elder_to_kid", "young_to_elder", "elder_to_young", "spouse", "friend", "neighbour", "cross", "elder_to_elder", "help_thanks", "to_visitor", "to_guard", "to_hero"]:
 		return "pair"
-	if k.begins_with("job_") or k.begins_with("water_") or k.begins_with("carry") or k.begins_with("play") or k.begins_with("hero") or k.begins_with("woe_") or (k.begins_with("at_") and not PLACES.values().has(k)) \
+	if k.begins_with("job_") or k.begins_with("fetch_") or k.begins_with("carry") or k.begins_with("play") or k.begins_with("hero") or k.begins_with("woe_") or (k.begins_with("at_") and not PLACES.values().has(k)) \
 			or k in ["work", "lack", "plenty", "no_tree", "idle", "to_work", "go_home", "shelter", "gaze", "school", "guard", "visitor", "guide", "outing"]:
 		return "doing"
 	if k.begins_with("hy_") or k in ["hungry", "homeless", "new", "grown", "wed", "tipsy", "child", "elder"]:
@@ -434,7 +434,7 @@ static func doing(g: Game, u: Agents.Unit, spot := "", arg: Array = []) -> Array
 						if q.u == u:
 							return ["guide"] if p.guide == q else (["outing"] if p.local else ["visitor"])
 			return ["visitor"]
-	var fetching := g.water.saying(u)   # (for the jar at home: HomeWater)
+	var fetching := g.homewater.saying(u)   # (for the jar at home: HomeWater)
 	if fetching != "":
 		return [fetching]
 	if u.cargo != "" or u.pack != "":

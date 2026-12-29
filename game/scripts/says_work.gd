@@ -208,23 +208,23 @@ const LINES := {
 		["井水来了，谁要？", "Well water! Who wants it?", "Air perigi! Siapa nak?"],
 	],
 	# water for the jar at home (HomeWater): off for it, waiting a turn, drawing, on the way back, at the jar
-	"water_go": [
+	"fetch_go": [
 		["家里的水缸快空了。", "The jar at home is nearly dry.", "Tempayan di rumah hampir kering."],
 		["打水去，一会儿就回来。", "Off for water. Back soon!", "Nak ambil air. Sekejap saja!"],
 	],
-	"water_wait": [
+	"fetch_wait": [
 		["不急，你先打。", "No hurry, you draw first.", "Tak apa, awak dulu."],
 		["今天来打水的人真多。", "So many of us at the well today.", "Ramai yang ambil air hari ini."],
 	],
-	"water_draw": [
+	"fetch_draw": [
 		["这井水真清凉！", "How cool and clear it is!", "Sejuk dan jernih airnya!"],
 		["再拉一次就满了。", "One more haul and it's full.", "Tarik sekali lagi, penuhlah."],
 	],
-	"water_home": [
+	"fetch_home": [
 		["带水回家，慢慢走。", "Water for home. Slowly does it.", "Air untuk rumah. Jangan tumpah!"],
 		["有了这些水，家里就放心了。", "That's the house seen to.", "Cukuplah air untuk seisi rumah."],
 	],
-	"water_pour": [
+	"fetch_pour": [
 		["水缸又有水了。", "There's water in the jar again.", "Tempayan dah berisi semula."],
 		["洗洗脚，再上楼。", "Wash your feet, then go up.", "Basuh kaki dulu, baru naik."],
 	],

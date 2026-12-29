@@ -161,7 +161,7 @@ func tick(dt: float) -> void:
 		if u.gr > 0.0:
 			a._greeting(u, dt)
 			continue
-		if u.wt != 0 and a.g.water.drive(u, dt):   # an elder out for the household's water (HomeWater)
+		if u.wt != 0 and a.g.homewater.drive(u, dt):   # an elder out for the household's water (HomeWater)
 			continue
 		if not up or u.home == null:
 			_to_bed(u, dt)
@@ -287,7 +287,7 @@ func _child(u: Agents.Unit, t: float) -> void:
 const BY_DOOR := ["doze 16 prop2=stool_low f45", "sit_bench 16 prop2=stool_low f45", "ketupat_weave 24 seat=floor f45", "drink 8.4 f50", "look_up 5 f45", "feed 9 f50", "net_mend 18 seat=floor f50", "sweep 9.6 f60", "swat_sit 20 prop2=stool_low f45"]
 
 func _elder(u: Agents.Unit, t: float) -> void:
-	if a.g.water.send(u):   # the house jar is low
+	if a.g.homewater.send(u):   # the house jar is low
 		return
 	if (t < 0.49 or t > 0.6) and _watch(u):
 		return
