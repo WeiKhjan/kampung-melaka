@@ -2055,9 +2055,9 @@ static func _folk_leg(l: MB, cs: Dictionary, kind: String, bot: Color, skin: Col
 static func _folk_item(b: MB, id: String) -> void:
 	match id:
 		"pick":   # miner's pickaxe
-			_limb(b, [Vector3(0, -0.15, 0), Vector3(0, 0.1, 0.003), Vector3(0, 0.31, 0)], [0.0105, 0.01, 0.012], TIMBER.lightened(0.1), MB.COL, 5)
-			_limb(b, [Vector3(0, 0.245, -0.12), Vector3(0, 0.285, -0.055), Vector3(0, 0.298, 0), Vector3(0, 0.285, 0.055), Vector3(0, 0.235, 0.13)], [0.004, 0.014, 0.019, 0.014, 0.002], STEEL.darkened(0.25), MB.GOLD, 5)
-			_limb(b, [Vector3(0, 0.27, 0), Vector3(0, 0.325, 0)], [0.017, 0.016], STEEL.darkened(0.4), MB.COL, 6)
+			_limb(b, [Vector3(0, -0.15, 0), Vector3(0, 0.1, 0.003), Vector3(0, 0.31, 0)], [0.0105, 0.01, 0.012], TIMBER.lightened(0.1), MB.WOOD, 5)
+			_limb(b, [Vector3(0, 0.245, -0.12), Vector3(0, 0.285, -0.055), Vector3(0, 0.298, 0), Vector3(0, 0.285, 0.055), Vector3(0, 0.235, 0.13)], [0.004, 0.014, 0.019, 0.014, 0.002], STEEL.darkened(0.25), MB.IRON, 5)
+			_limb(b, [Vector3(0, 0.27, 0), Vector3(0, 0.325, 0)], [0.017, 0.016], STEEL.darkened(0.4), MB.IRON, 6)
 		"dulang":   # broad wooden washing pan with a crescent of tin ore
 			b.lathe(PackedVector2Array([Vector2(0.002, -0.03), Vector2(0.05, -0.022), Vector2(0.1, 0.008), Vector2(0.105, 0.014), Vector2(0.094, 0.012), Vector2(0.045, -0.012), Vector2(0.002, -0.017)]), 0.035, 0.012, 0.075, TIMBER.lightened(0.16), MB.WOOD, 11)
 			b.cyl(0.072, 0.05, 0.004, 0.035, 0.002, 0.075, Color(0.36, 0.6, 0.66), MB.GLAZE, 12)
@@ -2092,26 +2092,26 @@ static func _folk_item(b: MB, id: String) -> void:
 		"tray":   # winnowing tray (nyiru) with rice
 			b.lathe(PackedVector2Array([Vector2(0.002, -0.012), Vector2(0.075, -0.01), Vector2(0.1, 0.008), Vector2(0.094, 0.012), Vector2(0.07, -0.002), Vector2(0.002, -0.004)]), 0.035, 0.01, 0.07, CANE, MB.WEAVE, 11)
 			_fine(b, 0, 2.2)
-			b.torus(0.099, 0.0065, 0.035, 0.018, 0.07, TIMBER, MB.COL, 11, 3)
+			b.torus(0.099, 0.0065, 0.035, 0.018, 0.07, TIMBER, MB.WOOD, 11, 3)
 			_ball(b, 0.06, 0.035, 0.008, 0.07, Color(0.97, 0.93, 0.8), MB.COL, Vector3(1, 0.28, 1), 9, 4)
 		"staff":   # bard's staff: carved shaft, bead bindings, feather and cloth
-			_limb(b, [Vector3(0, -0.16, 0), Vector3(0, 0.1, 0.003), Vector3(0, 0.36, 0)], [0.0095, 0.0105, 0.0095], TIMBER.darkened(0.1), MB.COL, 6)
+			_limb(b, [Vector3(0, -0.16, 0), Vector3(0, 0.1, 0.003), Vector3(0, 0.36, 0)], [0.0095, 0.0105, 0.0095], TIMBER.darkened(0.1), MB.WOOD, 6)
 			for k in 3:
 				b.torus(0.0125, 0.0065, 0, 0.09 + 0.09 * k, 0.001, [MB.C("d8342a"), GOLD][k % 2], MB.COL, 5, 3)
-			_ball(b, 0.025, 0, 0.375, 0, TIMBER.lightened(0.1), MB.COL, Vector3(1, 1.3, 1), 7, 4)
+			_ball(b, 0.025, 0, 0.375, 0, TIMBER.lightened(0.1), MB.WOOD, Vector3(1, 1.3, 1), 7, 4)
 			b.torus(0.024, 0.006, 0, 0.372, 0, GOLD, MB.GOLD, 8, 3)
 			for s: float in [-1.0, 1.0]:
 				_limb(b, [Vector3(0, 0.35, 0), Vector3(s * 0.022, 0.31, 0.012), Vector3(s * 0.026, 0.25, 0.012)], [0.005, 0.013, 0.01], [MB.C("7e2a1c"), MB.C("7e2a1c"), MB.C("e8c890")], MB.CLOTH, 4)
 		"sumpit":   # hardwood blowpipe with its lashed spear blade
-			_limb(b, [Vector3(0, -0.17, 0), Vector3(0, 0.44, 0)], [0.0095, 0.0085], TIMBER.darkened(0.25), MB.COL, 6)
+			_limb(b, [Vector3(0, -0.17, 0), Vector3(0, 0.44, 0)], [0.0095, 0.0085], TIMBER.darkened(0.25), MB.WOOD, 6)
 			for k in 4:
-				b.torus(0.0115, 0.004, 0, 0.34 + 0.026 * k, 0.002, CANE, MB.COL, 6, 3)
+				b.torus(0.0115, 0.004, 0, 0.34 + 0.026 * k, 0.002, CANE, MB.ROPE, 6, 3)
 			Loft.new([[0.4, 0.012, 0.006, 0.006], [0.44, 0.012, 0.005, 0.016], [0.5, 0.012, 0.004, 0.013], [0.55, 0.012, 0.0009, 0.0009]]).skin(b, 4, 4, STEEL, MB.GOLD)
-			_limb(b, [Vector3(0, -0.12, 0), Vector3(0, -0.1, 0)], [0.013, 0.013], CANE, MB.COL, 6)
+			_limb(b, [Vector3(0, -0.12, 0), Vector3(0, -0.1, 0)], [0.013, 0.013], CANE, MB.BAMBOO, 6)
 		"load_ore":   # basket heaped with silvery tin ore
 			b.lathe(PackedVector2Array([Vector2(0.05, -0.05), Vector2(0.078, -0.03), Vector2(0.092, 0.02), Vector2(0.084, 0.022)]), 0, 0, 0, CANE, MB.WEAVE, 12)
 			_fine(b, 0, 2.4)
-			b.torus(0.09, 0.0075, 0, 0.02, 0, CANE.darkened(0.25), MB.COL, 11, 3)
+			b.torus(0.09, 0.0075, 0, 0.02, 0, CANE.darkened(0.25), MB.ROPE, 11, 3)
 			_ball(b, 0.076, 0, 0.02, 0, Color(0.42, 0.38, 0.35), MB.COL, Vector3(1, 0.5, 1), 8, 4)
 			for k in 9:
 				var a := k * 2.4
@@ -2127,24 +2127,24 @@ static func item_mesh(id: String) -> ArrayMesh:
 	var b := MB.new()
 	match id:
 		"hoe":   # cangkul: broad iron blade socketed at a right angle
-			_limb(b, [Vector3(0, -0.15, 0), Vector3(0, 0.1, 0.004), Vector3(0, 0.3, 0)], [0.0105, 0.01, 0.011], TIMBER.lightened(0.1), MB.COL, 5)
-			_limb(b, [Vector3(0, 0.262, 0), Vector3(0, 0.312, 0)], [0.018, 0.018], STEEL.darkened(0.35), MB.COL, 6)
+			_limb(b, [Vector3(0, -0.15, 0), Vector3(0, 0.1, 0.004), Vector3(0, 0.3, 0)], [0.0105, 0.01, 0.011], TIMBER.lightened(0.1), MB.WOOD, 5)
+			_limb(b, [Vector3(0, 0.262, 0), Vector3(0, 0.312, 0)], [0.018, 0.018], STEEL.darkened(0.35), MB.IRON, 6)
 			_turn(b, Vector3(0, 0.29, 0.008), Vector3(PI * 0.5 + 0.2, 0, 0))
-			b.extrude(PackedVector2Array([Vector2(-0.024, 0), Vector2(0.024, 0), Vector2(0.05, 0.04), Vector2(0.052, 0.115), Vector2(-0.052, 0.115), Vector2(-0.05, 0.04)]), 0.013, 0, 0, 0, STEEL.darkened(0.25), MB.COL)
+			b.extrude(PackedVector2Array([Vector2(-0.024, 0), Vector2(0.024, 0), Vector2(0.05, 0.04), Vector2(0.052, 0.115), Vector2(-0.052, 0.115), Vector2(-0.05, 0.04)]), 0.013, 0, 0, 0, STEEL.darkened(0.25), MB.IRON)
 			b.box(0.1, 0.022, 0.015, 0, 0.096, 0, STEEL.lightened(0.15), MB.GOLD)
 			b.reset()
 		"sickle":   # sabit with a bright inner edge
-			_limb(b, [Vector3(0, -0.035, 0), Vector3(0, 0.03, 0)], [0.012, 0.01], TIMBER, MB.COL, 6)
+			_limb(b, [Vector3(0, -0.035, 0), Vector3(0, 0.03, 0)], [0.012, 0.01], TIMBER, MB.WOOD, 6)
 			_turn(b, Vector3.ZERO, Vector3(0, PI * 0.5, 0), Vector3(0.4, 1, 1))   # cuts sideways
 			_limb(b, [Vector3(0, 0.025, 0), Vector3(0, 0.065, -0.026), Vector3(0, 0.115, -0.02), Vector3(0, 0.145, 0.022), Vector3(0, 0.135, 0.066), Vector3(0, 0.105, 0.092)], [0.006, 0.0115, 0.013, 0.0125, 0.009, 0.001], STEEL, MB.GOLD, 4)
 			b.reset()
 		"spear":   # lembing with a red horsehair tassel
-			_limb(b, [Vector3(0, -0.16, 0), Vector3(0, 0.5, 0)], [0.009, 0.009], TIMBER.lightened(0.05), MB.COL, 5)
+			_limb(b, [Vector3(0, -0.16, 0), Vector3(0, 0.5, 0)], [0.009, 0.009], TIMBER.lightened(0.05), MB.WOOD, 5)
 			_limb(b, [Vector3(0, 0.425, 0), Vector3(0, 0.455, 0), Vector3(0, 0.49, 0)], [0.024, 0.021, 0.01], Color(0.86, 0.2, 0.14), MB.COL, 7)
 			b.torus(0.0115, 0.005, 0, 0.495, 0, GOLD, MB.GOLD, 7, 4)
 			Loft.new([[0.495, 0, 0.007, 0.007], [0.525, 0, 0.007, 0.022], [0.57, 0, 0.005, 0.017], [0.625, 0, 0.0009, 0.0009]]).skin(b, 4, 4, STEEL.lightened(0.1), MB.GOLD)
 		"keris":   # wavy blade, flared base, carved pistol-grip hilt
-			_limb(b, [Vector3(0, 0.026, 0), Vector3(0, 0.0, 0), Vector3(0, -0.028, 0.004), Vector3(0, -0.044, 0.02)], [0.009, 0.0105, 0.014, 0.006], TIMBER.darkened(0.2), MB.COL, 5)
+			_limb(b, [Vector3(0, 0.026, 0), Vector3(0, 0.0, 0), Vector3(0, -0.028, 0.004), Vector3(0, -0.044, 0.02)], [0.009, 0.0105, 0.014, 0.006], TIMBER.darkened(0.2), MB.WOOD, 5)
 			b.torus(0.011, 0.005, 0, 0.028, 0, GOLD, MB.GOLD, 6, 3)
 			var w: Array = [[0.03, 0.0, 0.004, 0.026]]
 			for k in 9:
@@ -2152,9 +2152,9 @@ static func item_mesh(id: String) -> ArrayMesh:
 			w.append([0.247, 0.004, 0.0009, 0.0009])
 			Loft.new(w).skin(b, 4, 13, STEEL.lightened(0.05), MB.GOLD)
 		"musket":   # walnut stock from butt to fore-end, a long iron barrel, brass bands
-			_limb(b, [Vector3(0, -0.2, -0.016), Vector3(0, -0.11, -0.002), Vector3(0, 0.0, 0.004), Vector3(0, 0.22, 0.004)], [0.021, 0.016, 0.0125, 0.0105], TIMBER.darkened(0.22), MB.COL, 6)
-			_limb(b, [Vector3(0, -0.05, 0.015), Vector3(0, 0.45, 0.015)], [0.0078, 0.0066], STEEL.darkened(0.45), MB.GOLD, 6)
-			b.box(0.012, 0.034, 0.02, 0.012, -0.045, 0.012, STEEL.darkened(0.3), MB.GOLD)
+			_limb(b, [Vector3(0, -0.2, -0.016), Vector3(0, -0.11, -0.002), Vector3(0, 0.0, 0.004), Vector3(0, 0.22, 0.004)], [0.021, 0.016, 0.0125, 0.0105], TIMBER.darkened(0.22), MB.WOOD, 6)
+			_limb(b, [Vector3(0, -0.05, 0.015), Vector3(0, 0.45, 0.015)], [0.0078, 0.0066], STEEL.darkened(0.45), MB.IRON, 6)
+			b.box(0.012, 0.034, 0.02, 0.012, -0.045, 0.012, STEEL.darkened(0.3), MB.IRON)
 			for y: float in [0.1, 0.21]:
 				b.torus(0.0125, 0.0035, 0, y, 0.009, GOLD.darkened(0.1), MB.GOLD, 6, 3)
 		"sabre":   # an officer's sword: a curved blade and a brass knuckle-bow
@@ -2163,12 +2163,12 @@ static func item_mesh(id: String) -> ArrayMesh:
 			b.tube(PackedVector3Array([Vector3(0, 0.03, 0.016), Vector3(0, 0.0, 0.03), Vector3(0, -0.03, 0.012)]), 0.0035, GOLD, MB.GOLD, 4)
 			Loft.new([[0.035, 0, 0.0038, 0.0105], [0.15, 0.004, 0.0038, 0.0105], [0.27, 0.017, 0.0034, 0.009], [0.335, 0.032, 0.001, 0.002]]).skin(b, 4, 8, STEEL.lightened(0.06), MB.GOLD)
 		"parang":   # heavy jungle blade, broad towards the tip
-			_limb(b, [Vector3(0, 0.028, 0), Vector3(0, -0.03, 0), Vector3(0, -0.048, 0.012)], [0.0105, 0.0115, 0.01], TIMBER.darkened(0.25), MB.COL, 6)
+			_limb(b, [Vector3(0, 0.028, 0), Vector3(0, -0.03, 0), Vector3(0, -0.048, 0.012)], [0.0105, 0.0115, 0.01], TIMBER.darkened(0.25), MB.WOOD, 6)
 			b.torus(0.013, 0.0055, 0, 0.031, 0, GOLD, MB.GOLD, 8, 4)
 			Loft.new([[0.03, 0, 0.0045, 0.013], [0.1, 0.002, 0.0045, 0.018], [0.18, 0.006, 0.0045, 0.027], [0.232, 0.013, 0.004, 0.026], [0.27, 0.026, 0.001, 0.002]]).skin(b, 4, 8, STEEL, MB.GOLD)
 		"rod", "rod_cast":   # bamboo rod with a wound line; cast: line, float and a bite
 			var tip := Vector3(0, 0.55, 0.05)
-			_limb(b, [Vector3(0, -0.12, 0), Vector3(0, 0.1, 0), Vector3(0, 0.35, 0.012), tip], [0.0095, 0.0085, 0.006, 0.003], [CANE, CANE.darkened(0.12), CANE, CANE.lightened(0.1)], MB.COL, 5)
+			_limb(b, [Vector3(0, -0.12, 0), Vector3(0, 0.1, 0), Vector3(0, 0.35, 0.012), tip], [0.0095, 0.0085, 0.006, 0.003], [CANE, CANE.darkened(0.12), CANE, CANE.lightened(0.1)], MB.BAMBOO, 5)
 			for k in 3:
 				b.torus(0.009 - k * 0.001, 0.0032, 0, 0.08 + k * 0.11, 0.002 * k, Color(0.72, 0.26, 0.16), MB.COL, 6, 3)
 			if id == "rod":
@@ -2181,14 +2181,14 @@ static func item_mesh(id: String) -> ArrayMesh:
 		"basket":   # hanging bakul heaped with padi
 			b.lathe(PackedVector2Array([Vector2(0.034, -0.1), Vector2(0.05, -0.085), Vector2(0.062, -0.045), Vector2(0.066, -0.028), Vector2(0.059, -0.026)]), 0, 0, 0, CANE, MB.WEAVE, 9)
 			_fine(b, 0, 2.4)
-			b.torus(0.064, 0.0065, 0, -0.028, 0, CANE.darkened(0.25), MB.COL, 9, 3)
-			b.torus(0.058, 0.0055, 0, -0.03, 0, TIMBER, MB.COL, 7, 3, Vector3(-PI * 0.5, 0, 0), PI)
+			b.torus(0.064, 0.0065, 0, -0.028, 0, CANE.darkened(0.25), MB.ROPE, 9, 3)
+			b.torus(0.058, 0.0055, 0, -0.03, 0, TIMBER, MB.WOOD, 7, 3, Vector3(-PI * 0.5, 0, 0), PI)
 			_ball(b, 0.056, 0, -0.03, 0, Color(0.96, 0.78, 0.28), MB.THATCH, Vector3(1, 0.5, 1), 8, 4)
 			for k in 3:
 				var a := k * 2.1 + 0.5
 				_limb(b, [Vector3(cos(a) * 0.02, -0.02, sin(a) * 0.02), Vector3(cos(a) * 0.042, 0.018, sin(a) * 0.042), Vector3(cos(a) * 0.068, 0.012, sin(a) * 0.068)], [0.004, 0.0125, 0.003], Color(0.98, 0.82, 0.32), MB.COL, 4)
 		"fan":   # painted round silk fan
-			_limb(b, [Vector3(0, -0.045, 0), Vector3(0, 0.05, 0)], [0.006, 0.005], TIMBER.darkened(0.2), MB.COL, 5)
+			_limb(b, [Vector3(0, -0.045, 0), Vector3(0, 0.05, 0)], [0.006, 0.005], TIMBER.darkened(0.2), MB.WOOD, 5)
 			_turn(b, Vector3(0, 0.092, 0), Vector3(PI * 0.5, 0, 0))
 			b.lathe(PackedVector2Array([Vector2(0.001, -0.004), Vector2(0.054, -0.004), Vector2(0.058, 0.0), Vector2(0.054, 0.004)]), 0, 0, 0, Color(0.99, 0.95, 0.86), MB.COL, 10, Vector3.ZERO, 0.0)
 			b.torus(0.056, 0.006, 0, 0, 0, GOLD, MB.GOLD, 10, 3)
@@ -2216,16 +2216,16 @@ static func item_mesh(id: String) -> ArrayMesh:
 					b.cyl(0.0205, 0.0205, 0.002, 0, 0, 0, Color(0.9, 0.74, 0.5), MB.COL, 5)
 					b.reset()
 			for s: float in [-1.0, 1.0]:
-				b.torus(0.057, 0.006, s * 0.08, 0, 0, CANE, MB.COL, 8, 3, Vector3(0, 0, PI * 0.5))
+				b.torus(0.057, 0.006, s * 0.08, 0, 0, CANE, MB.ROPE, 8, 3, Vector3(0, 0, PI * 0.5))
 		"load_meat":   # game wrapped in banana leaf and tied
 			_ball(b, 0.075, 0, 0, 0, Color(0.36, 0.62, 0.26), MB.COL, Vector3(1.55, 0.72, 0.9), 9, 5)
 			for s: float in [-1.0, 1.0]:
-				b.torus(0.06, 0.006, s * 0.045, 0, 0, CANE, MB.COL, 8, 3, Vector3(0, 0, PI * 0.5))
+				b.torus(0.06, 0.006, s * 0.045, 0, 0, CANE, MB.ROPE, 8, 3, Vector3(0, 0, PI * 0.5))
 				_limb(b, [Vector3(s * 0.1, 0, 0), Vector3(s * 0.14, 0.012, 0), Vector3(s * 0.158, 0.014, 0)], [0.022, 0.012, 0.018], Color(0.96, 0.92, 0.82), MB.COL, 6)
 		"load_padi":   # round tray heaped with harvest
 			b.lathe(PackedVector2Array([Vector2(0.06, -0.035), Vector2(0.092, -0.015), Vector2(0.105, 0.012), Vector2(0.096, 0.012)]), 0, 0, 0, CANE, MB.WEAVE, 12)
 			_fine(b, 0, 2.4)
-			b.torus(0.102, 0.007, 0, 0.012, 0, CANE.darkened(0.25), MB.COL, 11, 3)
+			b.torus(0.102, 0.007, 0, 0.012, 0, CANE.darkened(0.25), MB.ROPE, 11, 3)
 			_ball(b, 0.09, 0, 0.012, 0, Color(0.96, 0.78, 0.28), MB.THATCH, Vector3(1, 0.55, 1), 9, 4)
 		_:
 			_folk_item(b, id)
