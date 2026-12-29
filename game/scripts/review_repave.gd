@@ -2,7 +2,7 @@ class_name ReviewRepave
 extends RefCounted
 ## Review and check of rearranging the town (Repave, RepaveUI, Planner.village).
 ##   --repave=chart[:up]   the town as letters with the planner's lanes drawn in (":up": with every road taken up first)
-##   --repave=<stage>      for a picture: sheet | ask | up | plan | after (see pose)
+##   --repave=<stage>      for a picture: sheet | ask | lift | up | upsheet | lanes | plan | after (see pose)
 ##   --check=repave        the whole of it, as a player would do it
 
 static var _bad := 0
@@ -175,7 +175,7 @@ static func three(g: Game) -> Array:
 	return out
 
 ## --repave=<stage>[:moved]: for a picture. sheet: the planner's sheet; ask: the sheet that asks; lift: the roads
-## begin to go (film it with --frames); up: they are up; lanes: the plan on the land, no sheet; plan: the plan and
+## begin to go (film it with --frames); up: they are up; upsheet: ...and the planner's sheet is open; lanes: the plan on the land, no sheet; plan: the plan and
 ## its sheet; after: laid. ":moved": three houses are moved while the roads are up.
 static func pose(m: Node, what: String) -> void:
 	var g: Game = m.game
@@ -201,7 +201,9 @@ static func pose(m: Node, what: String) -> void:
 	if what.contains("moved"):
 		for e: Array in three(g):
 			print("REPAVE moved %s from %d,%d to %s: %s" % [e[0].id, e[0].i, e[0].j, e[1], g.move(e[0], e[1].x, e[1].y)])
-	if stage == "lanes":
+	if stage == "upsheet":
+		ui.open_planner()
+	elif stage == "lanes":
 		var p := rp.plan()
 		ui._plan_preview(p["tiles"])
 		print("REPAVE plan: %s" % [figures(g, p["tiles"])])
@@ -216,6 +218,11 @@ static func pose(m: Node, what: String) -> void:
 			g._tick_plan(0.1)
 		print("REPAVE laid, %d left in the stock" % rp.kept())
 	await _wait(m, 30)   # (the ground is painted a quarter of a second later)
+	var rig: CamRig = m.rig
+	var n := 0
+	while (rig._has_goal or rig._zoom_goal > 0.0) and n < 5000:   # the view gets to where it is going
+		n += 1
+		await m.get_tree().process_frame
 
 ## For the check of every panel: the planner's sheet as it is while paving is kept, the stock by level and a plan on
 ## show. (Only the stock is set, and it is taken away again before this returns, as is the plan: no building
@@ -785,6 +792,42 @@ static func check(m: Node) -> void:
 	g.demolish(g.place("jalan", spot.x, spot.y))
 	_ok(g.res["tarah"] == 39.0 and is_equal_approx(float(g.res["kayu"]), 11.0), "one more path, by hand and with nothing kept, costs a beam; pulled down it gives a log, as each piece returned did")
 
+	# ---- a bank that nobody can walk or row to: the lanes planned for the houses there are laid as well ----
+	var decks := g.terrain.bridge.duplicate()
+	var place: Dictionary = Terrain._s
+	var rowed := place.duplicate()
+	rowed["boats"] = true   # (as in the land of many rivers; and without its bridges a bank of this one is cut off)
+	Terrain._s = rowed
+	g.terrain.bridge.clear()
+	g._reach_old = true
+	var over: Array = []
+	for j in Terrain.N:
+		for i in Terrain.N:
+			if over.size() < 4 and g.can_place("jalan", i, j) == "need_boat":
+				over.append(Vector2i(i, j))
+	g.res["kayu"] = 100.0
+	var laid_over: Array[int] = []
+	for far_too: bool in [false, true]:
+		var had_n := g.count("jalan")
+		if far_too:
+			var fresh_lvl := {}
+			for t: Vector2i in over:
+				fresh_lvl[t] = 0
+			rp.lay_plan({"tiles": over, "lvl": fresh_lvl})
+		else:
+			g.plan_lay(over)
+		for k in 20:
+			g._tick_plan(0.0501)
+		laid_over.append(g.count("jalan") - had_n)
+	for t: Vector2i in over:
+		if g.road_at(t) != null:
+			g.demolish(g.road_at(t))
+	Terrain._s = place
+	g.terrain.bridge.merge(decks)
+	g._reach_old = true
+	g.recompute()
+	_ok(over.size() == 4 and laid_over == ([0, 4] as Array[int]), "across water without bridge or boat the lanes of a rearranged town are laid too (%d of %d; the older plans keep to where people can go: %d)" % [laid_over[1], over.size(), laid_over[0]])
+
 	# ---- on a phone upright, lying, and on a wide screen, in the three languages ----
 	var keep_size: Vector2i = m.get_window().size
 	var keep_lang := L.lang
@@ -820,11 +863,23 @@ static func check(m: Node) -> void:
 				var r := ui.sheet.get_global_rect()
 				if not ui.sheet.visible or r.position.x < 4.0 or r.position.y < ui._top_bottom or r.end.x > vp.x - 4.0 or r.end.y > vp.y - 4.0:
 					misfit.append("%s at %s is cut off: %s" % [way[0], at, r])
+				if lang == 1 and way[0] == "the planner's sheet":   # the view goes out until the plan is seen beside the sheet
+					var gone := 0
+					while (gone < 20 or m.rig._has_goal or m.rig._zoom_goal > 0.0) and gone < 900:
+						gone += 1
+						await _wait(m, 1)
+					var in_view := 0
+					var whole_plan: Array = ui.pui.shown["tiles"]
+					for t: Vector2i in whole_plan:
+						var on := m.rig.screen_of(Vector3(t.x + 0.5, 0, t.y + 0.5)) as Vector2
+						in_view += 1 if Rect2(Vector2.ZERO, vp).has_point(on) and not r.has_point(on) else 0
+					print("REPAVE the plan at %s: %d of its %d paths are in view beside the sheet" % [at, in_view, whole_plan.size()])
+					if in_view * 10 < whole_plan.size() * 9:
+						misfit.append("the plan at %s: only %d of %d paths are in view" % [at, in_view, whole_plan.size()])
 				for w in ReviewMenus.inside(ui.sheet, Rect2(Vector2.ZERO, vp)):
 					misfit.append("%s at %s: %s" % [way[0], at, w])
 				ui.close_sheet()
-			rp.take_up()
-			await _settle(m)
+			rp.take_up()   # (its wave need not be waited for: the next one ends it)
 	for w in misfit:
 		print("bad: ", w)
 	_ok(misfit.is_empty() and looked == 18, "the chip, the line for moving and both sheets fit a phone upright, a phone lying and a wide screen in the three languages (%d sheets looked at)" % looked)

@@ -10,6 +10,9 @@ var chip: PanelContainer         # "Roads are up: 84 kept · Repave": a tap open
 var band: PanelContainer         # "Tap a building to move it  [Done]"
 var moving := false              # the player moves buildings, one tap each, until Done
 var shown := {}                  # the plan on show on the land (Repave.plan()); {}: none
+var _aim := false                # the view is still to be moved so that the plan on show is seen beside the sheet
+var _aim_at := Rect2()          # ...where the sheet lay at the last look, and for how many looks it has lain there
+var _aim_n := 0
 var _chip_key := ""
 var _band_lang := -1
 
@@ -41,6 +44,18 @@ func layout() -> void:
 	var free: bool = playing and ui.placing.is_empty()
 	_band(free and moving)
 	_chip(free and not moving and g.repave.up())
+	if _aim:
+		var sh := Rect2(ui.sheet.position, ui.sheet.size)
+		if not ui.sheet.visible or shown.is_empty():
+			_aim = false
+		elif sh != _aim_at:
+			_aim_at = sh   # (a sheet just opened takes some frames to find its size)
+			_aim_n = 0
+		elif _aim_n < 8:
+			_aim_n += 1
+		else:
+			_aim = false
+			_see(shown["tiles"])
 
 ## Where the two sit: at the left, just above the bottom bar on a phone held upright, beside it on a wide screen.
 func _spot(size: Vector2) -> Vector2:
@@ -127,7 +142,8 @@ func part(body: Container) -> void:
 	col.add_child(head)
 	head.add_child(ui.icon("map", 24))
 	head.add_child(ui.lbl(t("rp_title"), 20, UI.MAROON))
-	col.add_child(ui.lbl(t("rp_intro"), 15, Color(UI.TEAK, 0.9), true))
+	if shown.is_empty():   # (with a plan on show the sheet is short: the land is what is looked at)
+		col.add_child(ui.lbl(t("rp_intro"), 15, Color(UI.TEAK, 0.9), true))
 	# the two big ones
 	var two := ui.hbox(UI.GAP)
 	col.add_child(two)
@@ -153,7 +169,7 @@ func part(body: Container) -> void:
 			pc.add_child(ui.lbl(L.t("plan_nothing") if int(shown["all"]) == 0 else L.t("limit"), 16, Color("3d7a3a") if int(shown["all"]) == 0 else UI.RED, true))
 		else:
 			pc.add_child(ui.lbl(t("rp_sum", [tiles.size(), int(shown["free"]), tiles.size() - int(shown["free"])]), 16, UI.INK, true))
-			pc.add_child(ui.lbl(L.t("plan_sum", [tiles.size(), int(shown["linked"]), int(shown["doors"])]), 15, Color(UI.TEAK, 0.9), true))
+			pc.add_child(ui.lbl(t("rp_links", [int(shown["linked"]), int(shown["doors"])]), 15, Color(UI.TEAK, 0.9), true))
 			if int(shown["cut"]) > 0:
 				var apart := int(shown["apart"])
 				if apart > 0:
@@ -243,12 +259,41 @@ func show_plan() -> void:
 	var tiles: Array = shown["tiles"]
 	ui.plan_sel = ""
 	ui._plan_preview(tiles)
-	if not tiles.is_empty():
-		var mid := Vector3.ZERO
-		for tl: Vector2i in tiles:
-			mid += Vector3(tl.x + 0.5, 0, tl.y + 0.5)
-		ui.rig.focus(mid / float(tiles.size()))
 	ui.open_planner(true)
+	_aim = not tiles.is_empty()
+	_aim_at = Rect2()
+
+const PATH_PX := 16.0   # a path is at least this wide when a plan is shown whole: on a phone a large town runs over the edge rather than be too small to read
+
+## The view goes out, and to the side, so that the whole plan lies in what the sheet leaves free of the screen.
+func _see(tiles: Array) -> void:
+	var vp := ui._vp
+	var sh := Rect2(ui.sheet.position, ui.sheet.size)
+	var free := Rect2(0, ui._top_bottom, vp.x, sh.position.y - ui._top_bottom)
+	if sh.size.x < vp.x * 0.7:
+		free = Rect2(0, ui._top_bottom, sh.position.x, vp.y - ui._top_bottom)
+	free = free.grow(-10.0)
+	if free.size.x < 60.0 or free.size.y < 60.0:
+		return
+	# the plan as it lies on the screen, in the land's own measure: across, and down (the camera looks from the corner)
+	var tilt := CamRig.DIR.normalized().y
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for t: Vector2i in tiles:
+		var p := Vector2(t.x - t.y, (t.x + t.y + 1.0) * tilt) * sqrt(0.5)
+		lo = lo.min(p)
+		hi = hi.max(p)
+	lo -= Vector2.ONE
+	hi += Vector2.ONE
+	var per := maxf((hi.x - lo.x) / free.size.x, (hi.y - lo.y) / free.size.y)   # land to a pixel
+	per = minf(per, sqrt(2.0) / PATH_PX)
+	var tall := maxf(1.0, vp.y / maxf(1.0, vp.x))
+	var zoom := clampf(per * vp.y / tall, CamRig.FAR, CamRig.ZOOM_MAX)
+	per = zoom * tall / vp.y
+	var at := (lo + hi) * 0.5 - (free.get_center() - vp * 0.5) * per
+	var down := at.y / tilt
+	var to := Vector3(down + at.x, 0, down - at.x) * sqrt(0.5)
+	ui.rig.glide(to.clamp(Vector3(2, 0, 2), Vector3(Terrain.N - 2.0, 0, Terrain.N - 2.0)), zoom)   # (no farther than the view can go)
 
 ## Before every road is taken up: how many, what is kept, and that life goes on.
 func ask() -> void:

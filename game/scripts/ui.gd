@@ -3382,6 +3382,8 @@ func open_planner(again := false) -> void:
 			plan_sel = ""
 			pui.shown = {}
 	pui.part(sheet_body)
+	if not (pui.shown.get("tiles", []) as Array).is_empty():
+		return   # (one plan at a time: the three others are there again when the sheet is next opened)
 	sheet_body.add_child(lbl(L.t("plan_intro"), 16, Color(TEAK, 0.85), true))
 	if not plan_list.is_empty() and int(plan_list[0]["cut"]) > 0:
 		sheet_body.add_child(lbl(L.t("plan_cut", [int(plan_list[0]["cut"])]), 15, Color("b4532a"), true))

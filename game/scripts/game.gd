@@ -2472,6 +2472,7 @@ static func score_of(parts: Dictionary) -> int:
 
 var plan_q: Array[Vector2i] = []   # a chosen plan's tiles still to be laid, in order
 var plan_n := 0                    # how many of it lie already
+var plan_far := false              # it may pave a bank that nobody can walk or row to as well (Repave: where buildings stand, lanes may lie)
 var _plan_t := 0.0
 
 func planner_ok() -> bool:
@@ -2484,6 +2485,7 @@ func plan_lay(tiles: Array) -> String:
 	if tiles.is_empty() or not afford(repave.cost_for(tiles.size())):   # (paving that is kept is laid first, for nothing)
 		return L.t("not_enough")
 	plan_q.clear()
+	plan_far = false
 	repave.want.clear()
 	for t: Vector2i in tiles:
 		plan_q.append(t)
@@ -2498,7 +2500,8 @@ func _tick_plan(dt: float) -> void:
 	while _plan_t >= 0.05 and not plan_q.is_empty():
 		_plan_t -= 0.05
 		var t: Vector2i = plan_q.pop_front()
-		if can_place("jalan", t.x, t.y) != "":
+		var no := can_place("jalan", t.x, t.y)
+		if no != "" and not (no == "need_boat" and plan_far):
 			continue   # something stands there by now
 		if count("jalan") >= D.limit("jalan", istana_lvl()) or not afford(repave.road_cost(t)):
 			plan_q.clear()
