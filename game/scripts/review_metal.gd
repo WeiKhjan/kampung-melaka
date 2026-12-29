@@ -242,6 +242,9 @@ static func check(m: Node) -> void:
 		g._stand(house, false)
 	_empty(g, house)
 	_ok(g.good_known("bijih") and not g.ways.manned("relau") and is_same(g.recipe(mine), mine_def), "it stands, ore is a known good; with nobody in it the mine still casts tin")
+	var mine_lvl := mine.lvl
+	mine.lvl = house.lvl   # (a mine and a house of one level: what one sends the other can smelt)
+	g.recompute(false)
 	_staff(g, house)
 	_staff(g, mine)
 	house.stock.erase("bijih")   # (the ore has to come from the mine)
@@ -283,6 +286,8 @@ static func check(m: Node) -> void:
 	print("  in %.0f s: %.0f ore mined, %.0f tin cast at the house in %d batches; the mine sent ore for %.0f s and cast tin for %.0f s; at most %.0f ore lay about" % [secs, ore, cast, int(t["wraps"]), float(t["ore_mode"]), float(t["tin_mode"]), float(t["most"])])
 	print("  the house worked %.0f s, waited %.0f s for ore, had nobody there %.0f s" % [float(t["busy"]), float(t["short"]), float(t["away"])])
 	_ok(ore >= 22.0 and int(t["wraps"]) >= 2 and cast >= 12.0, "ore was mined, carried to the house and smelted")
+	var alone_tin := ore / 11.0 * 7.0
+	_ok(float(t["tin_mode"]) == 0.0 and cast > 1.25 * alone_tin, "%.0f tin so far from batches that would have been %.0f tin at the mine alone: %.2f times as much, with some still on its way" % [cast, alone_tin, cast / maxf(alone_tin, 1.0)])
 	_ok(cast <= ore + 0.01 and float(t["most"]) < D.ORE_AHEAD + 11.0 * D.level_mult(mine.lvl) * g.bonus(mine) + 0.01, "a block from every ore and no more; never much more than %d ore lying about" % int(D.ORE_AHEAD))
 	var want: Array = ["blow_bellows", "pour_tin", "stack_tin", "pan"]
 	var seen := 0
@@ -298,6 +303,9 @@ static func check(m: Node) -> void:
 	_ok(on_stroke and AnimsMetal.breath(0.25) < 0.1 and AnimsMetal.breath(0.75) < 0.1 and AnimsMetal.stroke(0.25) > 0.9 and AnimsMetal.stroke(0.75) < -0.9,
 		"the bellows sound twice a round, as each plunger goes down, and the fire is brightest then (%.2f, %.2f) and sinks between (%.2f)" % [AnimsMetal.breath(float(strokes[0][0])), AnimsMetal.breath(float(strokes[1][0])), AnimsMetal.breath(0.25)])
 	g.sound.disconnect(on_sound)
+	mine.lvl = mine_lvl
+	g.recompute(false)
+	_staff(g, mine)
 	g.spot.disconnect(on_spot)
 
 	print("METAL 4. first block, and the task")
