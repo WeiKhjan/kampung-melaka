@@ -176,11 +176,13 @@ static func pose(m: Node, what: String) -> void:
 	h.share = float(w[3]) if w.size() > 3 else 0.4
 	var ag := g.agents
 	var spare: Array = ag.folk.filter(func(u: Agents.Unit) -> bool: return u.age == 1 and u.visit == null)
-	for k in D.slots(b.id, b.lvl):
+	for k in mini(D.slots(b.id, b.lvl), spare.size()):
 		var u: Agents.Unit = spare.pop_back()
 		u.director = h
 		h.crew.append(u)
 	for k: int in [0, 1, 3, 4, 6]:   # some of the mats
+		if spare.is_empty():   # a fresh kampung may not have five more adults to sit down
+			break
 		var u: Agents.Unit = spare.pop_back()
 		var q: Array = ag._spots(b)[k]
 		var d := ag._dir(b, q[3])
