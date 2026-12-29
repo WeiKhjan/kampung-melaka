@@ -185,6 +185,30 @@ const WORK := {
 		["idle 2 0.5,1.74 f150 go=carry load=cargo_kayu at=stack", "tend_mound 8 1.33,1.62 f204 prop=none at=tend", "drink 4.2 1.52,0.76 f40 at=draw", "idle 3 f60 at=draw"],
 		["idle 2 0.44,1.02 f100 go=carry load=cargo_kayu at=stack", "sit_floor 8 1.2,0.8 f30 at=tend", "idle 2 1.6,1.7 f100 go=carry load=cargo_arang at=draw", "wipe_brow 2.4 f60 at=draw"],
 	],
+	# The Fibre Shelter: bark is peeled off a length of terap (the first half of a batch) and beaten flat (the second),
+	# while a workmate combs leaf fibre clean under a blade. The places are ModelsCloth's (AT_PEEL, AT_BEAT, AT_COMB).
+	"pondok_serat": [
+		["peel_bark 13 0.36,1.16 f90 prop=none at=peel", "beat_bark 9.6 0.62,1.56 f0 prop=none at=beat", "wipe_brow 2.4 f50 at=beat"],
+		["comb_fibre 12.8 1.52,1.08 f0 prop=none", "drink 4.2 1.18,1.42 f40", "comb_fibre 12.8 1.52,1.08 f0 prop=none", "check_padi 3.8 1.2,1.4 f50 prop=none"],
+		["twist_yarn 12.8 0.72,0.62,0.05 f40", "idle 2.5 1.1,1.5 f60 go=carry load=cargo_serat", "talk 4.8 f30"],
+		["sweep 6.4 1.0,1.52 f60", "sit_floor 9 0.5,0.62,0.05 f30", "idle 2.5 1.2,0.86 f60 go=carry load=cargo_serat"],
+	],
+	# The Weaving House: all of it on the open verandah (floor 0.3). Fibre is rolled and spun into yarn; then the cloth is
+	# woven on a loom tied to a post of the house and to the weaver's back (ModelsCloth.AT_WEAVE, AT_SPIN, AT_TWIST).
+	"tenun": [
+		["twist_yarn 6.4 0.58,1.12,0.3 f30 at=yarn", "weave_strap 40 0.24,1.5,0.3 f90 prop=none at=weave"],
+		["spin_wheel 20.8 1.2,1.2,0.3 f20 prop=none", "twist_yarn 6.4 0.58,1.12,0.3 f30 at=weave", "drink 4.2 f30 at=weave", "show_cloth 3.8 f40 at=weave"],
+		["twist_yarn 12.8 0.58,1.12,0.3 f30", "idle 2.5 1.3,1.86 f60 go=carry load=cargo_kain", "talk 4.8 f50"],
+		["sweep 6.4 0.9,1.92 f60", "sit_floor 9 0.92,1.12,0.3 f30", "talk 4.8 f40"],
+	],
+	# The Dye Yard: stir the red and brown jars, lift cloth from the indigo jar and watch it turn blue in the air, hang
+	# it on the line (ModelsCloth.JARS, VAT, LINES; the basket is at the hanger's right hand).
+	"celup": [
+		["stir_dye 6 0.34,0.62 f0 prop=none at=stir", "lift_dye 8.4 0.38,1.26 f0 prop=none at=lift", "hang_dyed 7.6 1.31,1.52 f0 prop=dye_basket at=hang", "wipe_brow 2.4 f40 at=hang"],
+		["hang_dyed 7.6 1.55,1.52 f0 prop=dye_basket at=stir", "stir_dye 12 0.74,0.62 f0 prop=none at=lift", "stir_dye 12 1.14,0.62 f0 prop=none at=hang", "wipe_brow 2.4 f40 at=hang"],
+		["pestle 9 0.62,1.62 f0 prop=none", "stir_dye 9 1.14,0.62 f0 prop=none at=lift", "talk 4.8 0.9,1.5 f40"],
+		["sweep 6.4 1.75,1.5 f330", "idle 2.5 1.62,0.98 f40 go=carry load=cargo_kain_celup", "drink 4.2 f30"],
+	],
 	"lihing": [
 		["pound 15.6 0.95,1.72 f90 clk=1", "winnow 8.1 f50", "stir 12 0.85,1.7 f60", "brew 16 0.75,1.8 f50", "idle 3"],
 		["pound2 7.8 1.34,1.72 f-90 need=pound clk=1", "winnow 10.8 1.55,1.8 f45", "brew 8 1.62,1.6 f60", "wipe_brow 3.6"],
@@ -350,6 +374,17 @@ const SOUND := {
 	"stack_billets": [[0.21, "mallet", 0.3]],
 	"tend_mound": [[0.088, "sack_drop", 0.4], [0.188, "sack_drop", 0.4], [0.288, "sack_drop", 0.4], [0.388, "sack_drop", 0.4], [0.7, "rustle", 0.4], [0.77, "ember_hiss", 0.7]],
 	"draw_charcoal": [[0.115, "rustle", 0.45], [0.268, "rustle", 0.45], [0.42, "rustle", 0.45], [0.69, "ore_drop", 0.3], [0.86, "ore_drop", 0.3]],
+	# the cloth chain: bark torn from the wood and thumped flat, a leaf drawn under the blade; the whirr of the wheel, the
+	# stick beaten down on the cloth twice and the shuttle; the pole in the jar, the cloth that comes up dripping
+	"peel_bark": [[0.09, "rustle", 0.5], [0.26, "rustle", 0.5], [0.44, "rustle", 0.5], [0.61, "rustle", 0.5], [0.72, "creak", 0.25]],
+	"beat_bark": [[0.125, "pound", 0.55], [0.375, "pound", 0.55], [0.625, "pound", 0.55], [0.875, "pound", 0.55]],
+	"comb_fibre": [[0.09, "fletch", 0.4], [0.28, "fletch", 0.4], [0.47, "fletch", 0.4], [0.62, "rustle", 0.4]],
+	"twist_yarn": [[0.06, "cloth", 0.25], [0.25, "cloth", 0.25], [0.44, "cloth", 0.25]],
+	"spin_wheel": [[0.04, "top_spin", 0.4], [0.5, "creak", 0.2]],
+	"weave_strap": [[0.078, "loom", 0.8], [0.156, "loom", 0.8], [0.34, "fletch", 0.35], [0.578, "loom", 0.8], [0.656, "loom", 0.8], [0.84, "fletch", 0.35]],
+	"stir_dye": [[0.1, "stir_pot", 0.5], [0.6, "water_plop", 0.35]],
+	"lift_dye": [[0.09, "water_draw", 0.6], [0.25, "pour_water", 0.45], [0.38, "water_plop", 0.5], [0.5, "water_plop", 0.4], [0.62, "water_plop", 0.3]],
+	"hang_dyed": [[0.31, "cloth", 0.7], [0.43, "tap", 0.3], [0.53, "tap", 0.3], [0.68, "cloth", 0.4]],
 	"wash": [[0.08, "water_draw", 0.4], [0.42, "pour_water", 0.5], [0.84, "cloth", 0.6]],
 	"hang": [[0.27, "cloth", 0.7]],
 	"draw_water": [[0.16, "water_draw", 0.7], [0.74, "pour_water", 0.7]],
@@ -482,6 +517,9 @@ static func season(prog: float) -> String:
 const STAGES := {
 	"bangsal": [[0.5, "split"], [1.0, "dress"]],
 	"busut": [[0.25, "stack"], [0.75, "tend"], [1.0, "draw"]],
+	"pondok_serat": [[0.5, "peel"], [1.0, "beat"]],
+	"tenun": [[0.2, "yarn"], [1.0, "weave"]],
+	"celup": [[0.22, "stir"], [0.6, "lift"], [1.0, "hang"]],
 }
 
 ## The step a building's batch is at: for a field, its season.
@@ -528,6 +566,8 @@ const DOING := {
 	"check_padi": "do_check_padi", "check_ore": "do_check_ore", "taste": "do_taste", "show_cloth": "do_show_cloth",
 	"work": "do_hoe", "plant": "do_plant", "harvest": "do_harvest", "thresh": "do_thresh", "winnow": "do_winnow", "pound": "do_pound", "pound2": "do_pound", "sow": "do_sow",
 	"split_log": "do_split_log", "adze_dress": "do_adze", "peg_joint": "do_peg", "stack_billets": "do_stack_billets", "tend_mound": "do_tend_mound", "draw_charcoal": "do_draw_charcoal",
+	"peel_bark": "do_peel_bark", "beat_bark": "do_beat_bark", "comb_fibre": "do_comb_fibre", "twist_yarn": "do_twist_yarn", "spin_wheel": "do_spin_wheel", "weave_strap": "do_weave_strap",
+	"stir_dye": "do_stir_dye", "lift_dye": "do_lift_dye", "hang_dyed": "do_hang_dyed",
 	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "fell": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
 	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "forge": "do_forge", "polish": "do_polish",
 	"weave": "do_weave", "batik": "do_weave", "carve": "do_carve", "pot": "do_pot", "grind": "do_grind", "pestle": "do_grind", "stir": "do_cook", "chop_food": "do_cook", "serve": "do_serve",

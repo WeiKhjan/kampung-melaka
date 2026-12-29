@@ -406,7 +406,7 @@ const DOOR_SWING := 1.9     # radians a leaf turns from shut to open
 
 ## How far a building's lamps and windows throw their light at night (0: it has none).
 const GLOW := {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
-	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
+	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "pondok_serat": 1.4, "tenun": 1.9, "celup": 1.6, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
 	"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}
 
 static func glow_of(id: String) -> float:
@@ -1138,6 +1138,8 @@ func recompute(layout := true) -> void:
 			for p in perigi:
 				if p.center().distance_to(b.center()) < 4.2:
 					b.boost = maxf(b.boost, 0.05 + 0.05 * p.lvl)
+		elif b.id == "pondok_serat" and by_forest(b.center()):
+			b.boost = D.FOREST_EXTRA
 	_fit_comm()
 	_house_people()
 	_fit_workers()
@@ -2229,6 +2231,17 @@ func _regrow_all() -> void:
 func is_tree(i: int, j: int) -> bool:
 	return terrain.is_tree(i, j)
 
+## Is there forest close to this place (the Fibre Shelter gathers a little more there)?
+func by_forest(c: Vector3) -> bool:
+	var n := 0
+	for j in range(int(c.z) - 4, int(c.z) + 5):
+		for i in range(int(c.x) - 4, int(c.x) + 5):
+			if terrain.is_tree(i, j):
+				n += 1
+				if n >= D.FOREST_TREES:
+					return true
+	return false
+
 func is_cleared(i: int, j: int) -> bool:
 	return terrain.is_cleared(i, j)
 
@@ -2695,6 +2708,8 @@ func _step(dt: float) -> void:
 			_update_fruit(b)
 		elif def.get("chain", "") == "wood":
 			WoodScene.update(self, b, dt)   # the log that opens, the mound that is covered and drawn
+		elif def.get("chain", "") == "cloth":
+			ClothScene.update(self, b, dt)   # the cloth that grows on the loom, the lines that fill with colour
 	# tax
 	_tax_acc += tax_rate() / 60.0 * dt
 	_tax_t += dt
@@ -3751,7 +3766,7 @@ func info_rows(b: Bld) -> Array:
 	if def.get("rest", false):
 		out.append(_row("faith", "+%d%%" % int(D.FAITH_REST * 100.0), "good", "tip_rest"))
 	if b.boost > 0.0:
-		out.append(_row("up", "+%d%%" % int(round(b.boost * 100.0)), "good", "tip_boosted"))
+		out.append(_row("up", "+%d%%" % int(round(b.boost * 100.0)), "good", "tip_forest" if b.id == "pondok_serat" else "tip_boosted"))
 	if b.silt > 0.0:
 		out.append(_row("rain", "+%d%%" % int(round(Hazard.SILT * 100.0)), "good", "tip_silt"))
 	elif b.woe == "" and b.id != "bomba" and haz.stops(b) and haz.low_ground(b):

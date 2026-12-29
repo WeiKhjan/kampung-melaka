@@ -14,11 +14,12 @@ extends RefCounted
 const WAYS := ["arms", "head", "pole", "shoulder"]
 const SLOT := ["both", "head", "shoulder", "shoulder"]
 const BEAR := ["carry", "carry_head", "carry_pole", "carry_log"]
-const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air", "tarah", "arang"]
+const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air", "tarah", "arang", "serat", "kain", "kain_celup"]
 const LOOKS := {"padi_sheaf": "padi", "kayu_split": "kayu", "venison": "daging", "fowl": "daging", "ayam": "daging"}
 ## A usual load of each good (one batch of a first-level producer): under three quarters of it is small, from one and a half big.
 const USUAL := {"padi": 20.0, "ikan": 14.0, "daging": 11.0, "kayu": 10.0, "rempah": 10.0, "timah": 7.0, "emas": 32.0, "cili": 4.0,
-	"makanan": 8.0, "tuak": 5.0, "keris": 1.0, "ubat": 4.0, "air": 12.0, "tarah": 3.0, "arang": 4.0}
+	"makanan": 8.0, "tuak": 5.0, "keris": 1.0, "ubat": 4.0, "air": 12.0, "tarah": 3.0, "arang": 4.0,
+	"serat": 6.0, "kain": 2.0, "kain_celup": 2.0, "hanks": 6.0}   # (hanks: ship thread a weaver brings home, no good of the stores)
 
 const CANE := Color(0.82, 0.66, 0.4)
 const WOOD := Color(0.5, 0.33, 0.19)
@@ -71,12 +72,14 @@ static func way(lk: String, fem: bool, serial: int, own := false) -> int:
 			if own:   # home from the jetty: the catch strung on the rod, or in a basket on her head
 				return 1 if fem else 2
 			return 0 if serial % 3 == 0 or not fem else 1
-		"padi", "padi_sheaf", "rempah", "cili", "kayu_split", "ayam", "arang":
+		"padi", "padi_sheaf", "rempah", "cili", "kayu_split", "ayam", "arang", "serat":
 			if serial % 3 == 0:
 				return 0
 			return 1 if fem else 2
 		"makanan":
 			return 1 if fem and serial % 3 != 0 else 0
+		"kain", "kain_celup":   # folded over both arms, or in a bundle on her head
+			return 1 if fem and serial % 2 == 0 else 0
 	return 0
 
 static func pack(lk: String, w: int, size: int) -> String:
@@ -559,6 +562,18 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 				_at(b, o, Vector3(-0.03 + k * 0.03, 0.085 + 0.014 * s, 0.01 - 0.02 * (k % 2)), Vector3(0.25, 0.8 + k * 1.1, 0.2))
 				b.cyl(0.011, 0.012, 0.085, 0, 0, 0, COAL.lightened(0.1), MB.COL, 5, Vector3(PI * 0.5, 0, 0))
 				b.cyl(0.0105, 0.0105, 0.004, 0, 0.0, 0.0425, Color(0.42, 0.4, 0.42), MB.COL, 5, Vector3(PI * 0.5, 0, 0))   # the grey ring of the end grain
+			b.base = o
+		"serat":   # hanks of pale fibre, tied round the middle, the ends loose
+			ModelsCloth.fibre(b, o, 2 + s)
+			b.base = o
+		"hanks":   # bright cotton thread off the ship, in twisted hanks
+			ModelsCloth.hanks(b, o, 3 + s)
+			b.base = o
+		"kain":   # plain cloth, folded and stacked
+			ModelsCloth.folded(b, o, 2 + s, false)
+			b.base = o
+		"kain_celup":   # the same in blue, red and brown
+			ModelsCloth.folded(b, o, 2 + s, true)
 			b.base = o
 		"kayu_split":   # split firewood lashed with rattan
 			var n := 4 + s * 2

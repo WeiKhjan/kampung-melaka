@@ -287,6 +287,31 @@ const AT := {
 		{"id": "pat", "icon": "arang", "name": ["帮忙拍实泥土", "Help beat the earth down", "Tolong tepuk tanah"], "anim": "tend_mound", "secs": 8, "when": ["work", "adult"], "joy": 0.2, "say": [
 			["拍一下，补一把土，一丝火都不让它透出来。", "A slap, a handful of earth: not a tongue of flame gets out.", "Tepuk, tambah tanah: api tak dapat menjilat keluar."]]},
 	],
+	"pondok_serat": [
+		{"id": "beat", "icon": "serat", "name": ["帮忙捶树皮", "Help beat the bark", "Tolong pukul kulit kayu"], "anim": "beat_bark", "secs": 8, "when": ["work", "adult"], "joy": 0.2, "say": [
+			["咚、咚、咚，窄窄的树皮越捶越宽。", "Thump, thump, thump: the narrow strip grows wide and soft.", "Tum, tum, tum: kulit yang sempit makin lebar dan lembut."]]},
+		{"id": "touch", "icon": "eye", "name": ["摸摸晾着的纤维", "Feel the drying fibre", "Rasa serat yang dijemur"], "anim": "watch", "secs": 6, "say": [
+			["又细又韧，像一把浅色的长发。", "Fine and strong, like a tress of pale hair.", "Halus tetapi liat, macam rambut yang cerah."]]},
+		{"id": "comb", "icon": "tree", "name": ["试试刮叶取丝", "Try combing a leaf", "Cuba menyikat daun"], "anim": "comb_fibre", "secs": 8, "seat": "side", "when": ["work"], "joy": 0.1, "say": [
+			["绿色的叶肉刮掉了，剩下一缕白丝。", "The green comes away and leaves a skein of white.", "Hijaunya tanggal, tinggal seurat serat putih."]]},
+	],
+	"tenun": [
+		{"id": "wheel", "icon": "kain", "name": ["试试纺线", "Try the spinning wheel", "Cuba memintal"], "anim": "spin_wheel", "secs": 8, "seat": "side", "when": ["work"], "joy": 0.2, "say": [
+			["线断了三次，第四次终于拉长了。", "It broke three times. The fourth time it ran out long and even.", "Tiga kali putus. Kali keempat, barulah panjang dan rata."]]},
+		{"id": "loom", "icon": "eye", "name": ["看人织布", "Watch the loom", "Tengok orang menenun"], "anim": "watch", "secs": 7, "say": [
+			["腰往后一靠，满架的线一齐绷直。", "The weaver leans back and every thread goes taut at once.", "Penenun bersandar, semua benang tegang serentak."],
+			["梭子过去，木刀打两下，布又长了一线。", "The shuttle passes, the sword beats twice, and the cloth is one thread longer.", "Torak lalu, belera dihentak dua kali, kain panjang seurat lagi."]]},
+		{"id": "wind", "icon": "serat", "name": ["帮忙搓线", "Help twist yarn", "Tolong pintal benang"], "anim": "twist_yarn", "secs": 8, "seat": "floor", "when": ["work"], "joy": 0.1, "say": [
+			["在腿上一搓，散散的纤维就成了线。", "One roll along the thigh, and loose fibre is yarn.", "Digolek di paha, serat yang longgar jadi benang."]]},
+	],
+	"celup": [
+		{"id": "indigo", "icon": "kain_celup", "name": ["看蓝靛变色", "Watch the indigo turn", "Lihat tarum bertukar warna"], "anim": "watch", "secs": 7, "say": [
+			["刚出缸是绿的，一口气的工夫就蓝了。", "It leaves the jar green, and in a few breaths it is blue.", "Keluar dari tempayan hijau, sekejap sahaja sudah biru."]]},
+		{"id": "stir", "icon": "air", "name": ["帮忙搅染缸", "Help stir a jar", "Tolong kacau tempayan"], "anim": "stir_dye", "secs": 8, "when": ["work", "adult"], "joy": 0.2, "say": [
+			["慢慢搅，别起太多泡，颜色才匀。", "Slow and round, without too much froth, and the colour takes evenly.", "Kacau perlahan, jangan banyak buih, baru rata warnanya."]]},
+		{"id": "hang", "icon": "fun", "name": ["帮忙晾布", "Help hang the cloth", "Tolong sidai kain"], "anim": "hang_dyed", "secs": 8, "when": ["work"], "joy": 0.2, "say": [
+			["一排红蓝褐的布，在风里轻轻地摆。", "A row of red, blue and brown, stirring in the wind.", "Sebaris merah, biru dan perang, beralun ditiup angin."]]},
+	],
 	"tukang": [
 		{"id": "keris", "icon": "keris", "name": ["看看新打的克里斯剑", "Admire a new keris", "Lihat keris baru"], "anim": "watch", "secs": 7, "say": [
 			["刀身的花纹像流水一样。", "The pattern on the blade runs like water.", "Pamor pada bilahnya mengalir macam air."]]},

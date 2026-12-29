@@ -46,6 +46,9 @@ const FOR := {
 	"pelabuhan": ["商船靠岸，用你的货换金币。", "Trading ships call here and buy your goods.", "Kapal dagang singgah dan membeli barang anda."],
 	"bangsal": ["把木材劈成方木：盖房时一根方木顶两根木材。", "Hews timber into beams. In building, one beam pays for two of timber.", "Menarah kayu jadi kayu tarah. Sebatang menggantikan dua batang kayu."],
 	"busut": ["把木材闷烧成木炭，炉火的好燃料。", "Burns timber to charcoal, the fuel of forge and furnace.", "Membakar kayu jadi arang, bahan api relau dan bengkel."],
+	"pondok_serat": ["从树皮和野草取纤维，给织布屋用。", "Gathers fibre from bark and wild plants, for weaving.", "Mengambil serat kulit kayu dan tumbuhan liar untuk ditenun."],
+	"tenun": ["把纤维织成布。有港口时织得更多。", "Weaves fibre into cloth. More of it once there is a Harbour.", "Menenun serat jadi kain. Lebih banyak apabila ada Pelabuhan."],
+	"celup": ["把素布染成蓝、红、褐色，更值钱。", "Dyes cloth blue, red and brown, which is worth more.", "Mencelup kain biru, merah dan perang supaya lebih bernilai."],
 	"tukang": ["打造克里斯剑，武士拿了更强。", "Forges keris, so your warriors are stronger.", "Menempa keris supaya pendekar lebih kuat."],
 	"lihing": ["酿米酒，让喝酒的族群晚上更热闹。", "Brews rice wine for merry evenings, for those who drink.", "Membuat tuak untuk malam yang meriah, bagi yang minum."],
 	"sinseh": ["用香料配药，让大家更健康。", "Makes medicine from spices: better health for all.", "Membuat ubat daripada rempah: kesihatan lebih baik."],
@@ -180,6 +183,8 @@ static func _stand_in(g: Game, id: String, at := Vector2i(-1, -1), turn := 0) ->
 			for p in g.blds:
 				if p.id == "perigi" and p.center().distance_to(c) < WELL:
 					b.boost = maxf(b.boost, 0.05 + 0.05 * p.lvl)
+		elif id == "pondok_serat" and g.by_forest(c):
+			b.boost = D.FOREST_EXTRA
 		if D.B[id].has("out"):
 			var near: Game.Bld = null
 			for s in g.blds:

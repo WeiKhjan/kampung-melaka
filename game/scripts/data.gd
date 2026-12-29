@@ -3,10 +3,11 @@ extends RefCounted
 ## Game data: resources, buildings, heroes, quests.
 
 const RES := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air",   # (air = water, from the well)
-	"tarah", "arang"]   # hewn timber and charcoal (the wood chain)
+	"tarah", "arang",   # hewn timber and charcoal (the wood chain)
+	"serat", "kain", "kain_celup"]   # fibre, plain cloth and dyed cloth (the cloth chain)
 ## Goods made by the workshops of the product chains. Each is in RES too, at its end. The player meets one only
 ## once it is known (Game.good_known).
-const WORKSHOP_GOODS: Array[String] = ["tarah", "arang"]
+const WORKSHOP_GOODS: Array[String] = ["tarah", "arang", "serat", "kain", "kain_celup"]
 const FOOD := ["padi", "ikan", "daging"]   # raw food: always feeds everyone
 const MEAL_FEEDS := 2.0     # one cooked meal (makanan) feeds as much as this many units of raw food, and is eaten first
 const MAX_LVL := 3
@@ -64,16 +65,18 @@ const SAPLING_SECS := 70.0  # a replanted clearing is forest again after this lo
 const FRUIT := {"ladang": ["fruit_chilli", Color(0.5, 0.75, 0.2), Color(0.86, 0.13, 0.09)], "kebun": ["fruit_pepper", Color(0.5, 0.72, 0.25), Color(0.86, 0.2, 0.12)]}
 ## The barter market: any of these for any other, gold included. What is given is worth MARKET_RATE of its ship
 ## price (a little more at each level of the market), so selling to the ships and filling orders still pay better.
-const MARKET := ["emas", "kayu", "padi", "ikan", "daging", "cili", "makanan", "rempah", "timah", "tuak", "ubat", "keris", "tarah", "arang"]   # (a workshop good only once it is known)
+const MARKET := ["emas", "kayu", "padi", "ikan", "daging", "cili", "makanan", "rempah", "timah", "tuak", "ubat", "keris", "tarah", "arang", "serat", "kain", "kain_celup"]   # (a workshop good only once it is known)
 const MARKET_RATE := [0.0, 0.6, 0.66, 0.72]
 const MARKET_LOTS := [10, 50, 100, 500]
+const FOREST_EXTRA := 0.1    # what the Fibre Shelter gathers more with forest at its back
+const FOREST_TREES := 5      # tiles of trees within four steps of it that count as forest
 const REGROW_DAYS := 0.85   # days before an unpaved clearing grows back (about ten minutes with a 12-minute day)
 const TIN_FROM := 2         # warriors after this many cost tin to equip
 const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["akademi", "rumah_pelawat", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "busut", "bangsal", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["akademi", "rumah_pelawat", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "celup", "tenun", "pondok_serat", "busut", "bangsal", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
 
 # The buildings. What the player's villager can do at each comes from deeds.gd by itself; "kind" (one of Deeds.KINDS) says which sort of
 # place it is where the other keys do not tell, for instance "kind": "guide" for a tourist centre. See docs/ROLEPLAY.md.
@@ -123,6 +126,11 @@ const B := {
 	# "chain": a workshop of the product chains, not offered inside a Cabaran run (Game.offered)
 	"bangsal": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 60}, "unlock": 2, "workers": 2, "cycle": 14.0, "in": {"kayu": 4}, "out": {"tarah": 3}, "enough": 80, "chain": "wood", "lim": [-1, 1]},
 	"busut": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 40}, "unlock": 2, "workers": 2, "cycle": 24.0, "in": {"kayu": 6}, "out": {"arang": 4}, "enough": 60, "chain": "wood", "lim": [-1, 1]},
+	# the cloth chain: fibre from bark and wild plants, spun and woven on a loom tied to a house post, dyed in jars.
+	# (The shelter takes nothing in, so it gathers while the player is away, as the farms do; and it works anywhere.)
+	"pondok_serat": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 25}, "unlock": 2, "workers": 2, "cycle": 24.0, "out": {"serat": 6}, "enough": 80, "chain": "cloth", "lim": [-1, 1]},
+	"tenun": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 70, "emas": 40}, "unlock": 2, "workers": 2, "cycle": 30.0, "in": {"serat": 6}, "out": {"kain": 2}, "enough": 40, "chain": "cloth", "lim": [-1, 1]},
+	"celup": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 60, "emas": 50}, "unlock": 3, "workers": 2, "cycle": 24.0, "in": {"kain": 2, "kayu": 1, "air": 2}, "out": {"kain_celup": 2}, "enough": 40, "chain": "cloth", "lim": [-2, 1]},
 	"lihing": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 70, "padi": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "in": {"padi": 6, "air": 2}, "out": {"tuak": 5}, "enough": 80, "comm": "kadazan", "serve": {"fun": [0, 4, 5, 6]}, "lim": [-1, 1]},
 	"sinseh": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 110, "emas": 90}, "unlock": 3, "workers": 2, "cycle": 22.0, "in": {"rempah": 4, "air": 1}, "out": {"ubat": 4}, "enough": 40, "comm": "cina", "lim": [-2, 1]},
 	"chetti": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 180, "emas": 200}, "unlock": 5, "unique": true, "workers": 1, "cycle": 16.0, "in": {}, "sell": {"keris": 1, "tuak": 5, "ubat": 4, "rempah": 6}, "abroad": true, "out": {"emas": 30}, "comm": "india"},
@@ -229,7 +237,8 @@ const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perig
 	"rumah_api", "taman_rafflesia", "tugu_helang", "tugu_harimau", "tempayan_naga", "astaka_juara",   # trophies (Cabaran)
 	"datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong",   # decorations
 	"padang", "sepak_raga", "sasar", "tepian",   # sports
-	"bangsal", "busut"]   # the wood chain
+	"bangsal", "busut",   # the wood chain
+	"pondok_serat", "tenun", "celup"]   # the cloth chain
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]
@@ -262,6 +271,7 @@ const ORDERS := [
 	["ship", "kayu", 50, "balak"], ["ship", "padi", 50, "sawah"], ["ship", "rempah", 25, "kebun"], ["ship", "timah", 15, "lombong"],
 	["ship", "keris", 3, "tukang"], ["ship", "tuak", 12, "lihing"],
 	["home", "tarah", 10, "bangsal"], ["ship", "arang", 15, "busut"],
+	["ship", "kain", 6, "tenun"], ["ship", "kain_celup", 5, "celup"],
 ]
 const ORDER_MAX := 3                # open at the same time
 const ORDER_FROM := 4               # none before this many tasks are done
@@ -380,7 +390,8 @@ const CHETTI_MARKUP := 1.3  # the Chitty merchant sells abroad at this many time
 const CHETTI_KEEP := {"keris": 6.0, "tuak": 30.0, "ubat": 30.0, "rempah": 150.0}
 # what a full ship pays for one unit (gold); the bazaar and the Chitty house build on these
 const PRICE := {"rempah": 3.2, "timah": 3.0, "daging": 1.1, "ikan": 0.8, "padi": 0.55, "kayu": 0.45, "cili": 0.9, "makanan": 1.6, "tuak": 2.4, "keris": 26.0, "ubat": 4.0,
-	"tarah": 1.0, "arang": 1.2}   # (four logs, 1.8 of gold, make three beams, 3.0; six logs, 2.7, make four charcoal, 4.8)
+	"tarah": 1.0, "arang": 1.2,   # (four logs, 1.8 of gold, make three beams, 3.0; six logs, 2.7, make four charcoal, 4.8)
+	"serat": 0.7, "kain": 5.0, "kain_celup": 7.5}   # (six fibre, 4.2, make two cloths, 10.0; two cloths and a log, 10.45, make two dyed, 15.0)
 
 # ---- the better way: raw still works, refined is better ----
 ## A workshop, or the builders ("build": every cost of a building, a raising, a path or a mending), may know a better
@@ -395,12 +406,12 @@ const PRICE := {"rempah": 3.2, "timah": 3.0, "daging": 1.1, "ikan": 0.8, "padi":
 ## only beams will do. The ways the later chains bring are written under LATER and are not in force.
 const BETTER := {
 	"build": {"swap": {"kayu": ["tarah", 0.5]}, "keep": {"tarah": 20.0}},
+	"tenun": {"out": {"kain": 3}, "needs": "pelabuhan"},   # cotton thread off the ships, which the weavers fetch: three cloths, not two
 }
-## Not in force yet (the metal and the cloth chain switch each on with its own goods; the check "wood" plays them
+## Not in force yet (the metal chain switches each on with its own goods; the check "wood" plays them
 ## with goods that exist, to see that the rule can say them):
 ##   "tukang": {"swap": {"kayu": ["arang", 2.0 / 3.0]}, "cycle": 20.0}    two charcoal for the three logs, a third faster
 ##   "lombong": {"out": {"bijih": 11}, "needs": "relau"}                   ore for the Smelting House, not tin
-##   "tenun": {"out": {"kain": 3}, "needs": "pelabuhan"}                   thread off the ships: three cloths, not two
 
 # Requirements to raise the palace to level index+1
 const ISTANA := [

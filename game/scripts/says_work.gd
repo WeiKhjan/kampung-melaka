@@ -153,6 +153,25 @@ const LINES := {
 		["三天三夜，守着这堆火。", "Three days and nights I mind this mound.", "Tiga hari tiga malam saya jaga busut ni."],
 		["敲起来当当响，才是好炭。", "Good charcoal rings when you knock it.", "Arang elok berdenting bila diketuk."],
 	],
+	# (the workshops of the cloth chain: bark and wild fibre, the loom on its strap, the jars of dye)
+	"job_pondok_serat": [
+		["树皮泡软了才好捶。", "Soaked bark beats out softer.", "Kulit direndam dulu, baru lembut."],
+		["捶一下，转一下，布就宽了。", "Beat, turn, beat: it spreads.", "Pukul, pusing, pukul: melebar."],
+		["这棵树皮剥得真长！", "What a long strip this tree gave!", "Panjangnya kulit pokok ni!"],
+		["刮干净，纤维才白。", "Comb it clean and it dries pale.", "Sikat bersih, baru putih seratnya."],
+	],
+	"job_tenun": [
+		["往后一靠，线就绷紧了。", "I lean back and the threads go tight.", "Sandar sikit, teganglah benang."],
+		["一梭过去，打两下。", "One pass of the shuttle, two beats.", "Sekali torak, dua kali hentak."],
+		["线不能断，心不能急。", "An easy hand, and no thread breaks.", "Tangan lembut, benang tak putus."],
+		["今天又长了一掌宽。", "A hand's breadth longer today.", "Hari ini panjang setapak lagi."],
+	],
+	"job_celup": [
+		["出缸是绿的，见风就蓝。", "Green from the jar, blue in the wind.", "Keluar hijau, kena angin jadi biru."],
+		["苏木煮出来，红得真好看。", "Sappanwood gives a lovely red.", "Kayu sepang, merahnya cantik."],
+		["我这双手，洗也洗不白了。", "My hands will be blue for a month.", "Tangan saya biru sampai bulan depan."],
+		["加一点贝壳灰，颜色才牢。", "A little shell lime wakes the blue.", "Sedikit kapur, naiklah birunya."],
+	],
 	# (any trade that has no words of its own yet)
 	"work": [
 		["今天的活儿不少。", "Plenty to do today.", "Banyak kerja hari ini."],
@@ -217,6 +236,9 @@ const LINES := {
 	"carry_keris": [["新打的剑，小心端着。", "A new keris. I carry it with care.", "Keris baru. Bawa elok-elok."]],
 	"carry_tarah": [["梁木长，转弯要慢。", "A long beam. Slow at the corners.", "Alang panjang. Perlahan di selekoh."]],
 	"carry_arang": [["一担炭，一身黑。", "A load of charcoal, and I'm black all over.", "Sepikul arang, hitam satu badan."]],
+	"carry_serat": [["一大捆纤维，轻得很。", "A great bundle of fibre, light as air.", "Seberkas serat, ringan sahaja."]],
+	"carry_kain": [["新织的布，可别弄脏。", "Fresh off the loom. Clean hands only.", "Kain baru siap tenun. Jangan kotor."]],
+	"carry_kain_celup": [["红的蓝的，抱了满怀。", "Reds and blues, a whole armful.", "Merah, biru, penuh sepelukan."]],
 	# ---------- on the way ----------
 	"to_work": [
 		["上工去啦。", "Off to work I go.", "Jom pergi kerja."],
