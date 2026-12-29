@@ -112,6 +112,7 @@ var hayat: Hayat              # everybody's road through life: their crossroads,
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
 var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
+var logs: LyingLogs           # the logs of felled trees, until the woodcutters have carried them off
 var next_uid := 1
 var pop := 4
 var pop_cap := 0
@@ -245,6 +246,8 @@ func setup(t: Terrain, s: DaySky) -> void:
 	finds = Finds.new(self)
 	felling = Felling.new(self)
 	add_child(felling)
+	logs = LyingLogs.new(self)
+	add_child(logs)
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
@@ -311,6 +314,7 @@ func new_game() -> void:
 	finds.clear()
 	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
 	felling.reset()
+	logs.clear()
 	plan_q.clear()
 	plan_n = 0
 	haz.load_from(null)
@@ -1940,17 +1944,18 @@ func day_rate(b: Bld) -> float:
 # Woodcutters fell real tiles of jungle. A cleared tile can be walked on and paved; left unpaved it grows back.
 
 ## A tile of trees a camp can reach: the nearest one at the jungle's edge within D.CHOP_RANGE.
-func find_tree(b: Bld) -> Vector2i:
+## (`skip`: tiles that somebody else is felling.)
+func find_tree(b: Bld, skip := {}) -> Vector2i:
 	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
 	var best := Vector2i(-1, -1)
 	var bd := 1e9
 	# land the player has marked comes first, and from farther off
-	var keep := b.tree.x >= 0 and terrain.has_trunk(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0   # stand: a trunk, not just undergrowth
+	var keep := b.tree.x >= 0 and terrain.has_trunk(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0 and not skip.has(b.tree)   # stand: a trunk, not just undergrowth
 	if keep and marked.has(b.tree):
 		return b.tree
 	for t: Vector2i in marked:
 		var d := Vector2(t.x + 0.5, t.y + 0.5).distance_to(c)
-		if d > D.MARK_RANGE or not terrain.has_trunk(t.x, t.y):
+		if d > D.MARK_RANGE or not terrain.has_trunk(t.x, t.y) or skip.has(t):
 			continue
 		if tree_hp.has(t):
 			d -= 1.5
@@ -1970,7 +1975,7 @@ func find_tree(b: Bld) -> Vector2i:
 				continue
 			var t := Vector2i(i, j)
 			var d := Vector2(i + 0.5, j + 0.5).distance_to(c)
-			if d > D.CHOP_RANGE:
+			if d > D.CHOP_RANGE or skip.has(t):
 				continue
 			if tree_hp.has(t):
 				d -= 1.5   # finish a tile that is already half cut
@@ -2074,7 +2079,7 @@ func open_land(t: Vector2i) -> void:
 		changed.emit()
 
 func _show_marks() -> void:
-	terrain.show_marks(marked.keys())
+	terrain.show_marks(marked.keys().filter(func(t: Vector2i) -> bool: return not felling.is_falling(t)))
 
 ## Marked land that has a tree on it and a camp of woodcutters within reach / without one.
 func marks_reach() -> Array:
@@ -2095,7 +2100,7 @@ func find_clearing(b: Bld, taken: Array = []) -> Vector2i:
 	var best := Vector2i(-1, -1)
 	var bd := 1e9
 	for t: Vector2i in cleared:
-		if planted.has(t) or occ.has(t) or taken.has(t) or float(cleared[t]) < 4.0:
+		if planted.has(t) or occ.has(t) or taken.has(t) or logs.lying.has(t) or float(cleared[t]) < 4.0:
 			continue
 		var d := Vector2(t.x + 0.5, t.y + 0.5).distance_to(c)
 		if d <= D.PLANT_RANGE and d < bd and walk_ok(t.x, t.y):
@@ -2959,6 +2964,8 @@ func save_text() -> String:
 		"blds": bl, "t": sky.t, "time": Luck.date(), "won": won, "lang": L.lang}
 	if guide != "":
 		d["guide"] = guide
+	if not logs.lying.is_empty():
+		d["logs"] = logs.to_save()
 	if run != null:
 		d["run"] = run.to_save()
 	else:
@@ -3088,6 +3095,7 @@ func _load_from(d: Dictionary) -> bool:
 			if terrain.is_tree(t.x, t.y):
 				marked[t] = true
 		_show_marks()
+	logs.load_from([] if small else d.get("logs", []))
 	var legacy := false
 	for e: Array in d["blds"]:
 		if not D.B.has(e[0]):
