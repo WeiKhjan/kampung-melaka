@@ -112,13 +112,20 @@ static func t(key: String, args: Array = []) -> String:
 static func met(g: Game, r: String) -> bool:
 	if float(g.res.get(r, 0.0)) > 0.0:
 		return true
-	for id: String in D.makers(r):
-		var way: Dictionary = D.BETTER.get(id, {})
-		if (way.get("out", {}) as Dictionary).has(r):   # made there the better way only (ore): once what that way needs stands
-			id = str(way.get("manned", way.get("needs", id)))
-		if g.built(id) > 0:
+	if not _from.has(r):
+		var l: Array = []
+		for id: String in D.makers(r):
+			var way: Dictionary = D.BETTER.get(id, {})
+			if (way.get("out", {}) as Dictionary).has(r):   # made there the better way only (ore): once what that way needs stands
+				id = str(way.get("manned", way.get("needs", id)))
+			l.append(id)
+		_from[r] = l
+	for id: String in _from[r]:
+		if not g.ways.kind(id).is_empty():
 			return true
 	return false
+
+static var _from := {}   # good -> the kinds of building whose standing makes it known
 
 ## What the better way of working (Ways, D.BETTER) puts in place of the usual goods at a workshop, or with the
 ## builders ("build"): {the usual good: the better one}. Empty for nearly all of them.

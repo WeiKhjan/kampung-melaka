@@ -18,6 +18,10 @@ extends RefCounted
 var g: Game
 var table: Dictionary = D.BETTER   # (the check "wood" puts the later chains' ways here to try them)
 var _both := {}                     # id -> the recipe of D.B with the better way worked into it
+var _kinds := {}                    # id -> the buildings of that kind, for as long as g.blds stays as it is
+var _kinds_of := 0
+var _town: Array = []               # the buildings at that time, held here so that a new one never passes for one that is gone
+static var _holds := {}             # good -> the kinds of building it can lie at
 
 func _init(game: Game) -> void:
 	g = game
@@ -80,7 +84,7 @@ func open_at(id: String) -> bool:
 	var w := of(id)
 	if w.is_empty():
 		return false
-	if w.has("needs") and g.built(str(w["needs"])) == 0:
+	if w.has("needs") and kind(str(w["needs"])).is_empty():
 		return false
 	if w.has("manned") and not manned(str(w["manned"])):
 		return false
@@ -92,18 +96,42 @@ func open_at(id: String) -> bool:
 			return false
 	return true
 
+## The buildings of one kind that stand. Asked many times a step (every worker of a mine or a smithy asks how they
+## work just now), so the town is gone through only when a building has come or gone.
+func kind(id: String) -> Array:
+	var h := g.blds.hash()
+	if h != _kinds_of:
+		_kinds_of = h
+		_town = g.blds.duplicate()
+		_kinds.clear()
+	if not _kinds.has(id):
+		var l: Array = []
+		for b in g.blds:
+			if b.id == id:
+				l.append(b)
+		_kinds[id] = l
+	return _kinds[id]
+
 ## Is one of these at work: standing (not a building site), with hands, and neither alight, flooded nor being mended?
 func manned(id: String) -> bool:
-	for b in g.blds:
-		if b.id == id and b.workers > 0 and b.woe == "" and not g.works.is_site(b):
+	for b: Game.Bld in kind(id):
+		if b.workers > 0 and b.woe == "" and not g.works.is_site(b):
 			return true
 	return false
 
 ## How much of a good lies about in the kampung: in the stores, on the piles and in the workshops.
 func about(r: String) -> float:
+	if not _holds.has(r):
+		var l: Array = []
+		for id: String in D.B:
+			var def: Dictionary = D.B[id]
+			for where: Dictionary in [def.get("in", {}), def.get("any", {}), def.get("out", {}), D.BETTER.get(id, {}).get("out", {})]:
+				if where.has(r) and not l.has(id):
+					l.append(id)
+		_holds[r] = l
 	var n := float(g.res.get(r, 0.0))
-	for b in g.blds:
-		if not b.stock.is_empty():
+	for id: String in _holds[r]:
+		for b: Game.Bld in kind(id):
 			n += float(b.stock.get(r, 0.0))
 	return n
 
