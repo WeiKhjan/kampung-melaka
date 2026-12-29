@@ -8,13 +8,18 @@ extends RefCounted
 ##   look   a good of D.RES, or what a trade brings home of it: padi_sheaf (from the field), kayu_split (firewood out of
 ##          the stores), venison and fowl (the hunters' kill), ayam (hens and eggs in a basket: nobody's load now
 ##          that the pen keeps one buffalo; it is still on the chart)
-##   way    arms | head | pole | shoulder          size   0 small, 1 a usual load, 2 a big one
+##   way    arms | head | pole | shoulder | back | pack          size   0 small, 1 a usual load, 2 a big one
+##          (back: the Kadazan-Dusun wakid, a cone basket on the back, its band over the brow; pack: the Iban basket with
+##          two straps over the shoulders. Rice, charcoal and the fruit of the gardens go so with them: BACK_GOODS.)
 ##
 ## Look at them:  --carry=chart (every good, every way)   --carry=home (hunter, fisherman, farmer)   --check=carry
 
-const WAYS := ["arms", "head", "pole", "shoulder"]
-const SLOT := ["both", "head", "shoulder", "shoulder"]
-const BEAR := ["carry", "carry_head", "carry_pole", "carry_log"]
+const WAYS := ["arms", "head", "pole", "shoulder", "back", "pack"]
+const SLOT := ["both", "head", "shoulder", "shoulder", "back", "back"]
+const BEAR := ["carry", "carry_head", "carry_pole", "carry_log", "carry_back", "carry_back"]
+## Who carries on the back, and what (Moving.RIDES says the same for every good): community -> way.
+const BACK_WAY := {"kadazan": 4, "iban": 5}
+## (WHICH goods go on the back is in Moving.RIDES, with every other way a good may travel.)
 const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air", "tarah", "arang"]
 const LOOKS := {"padi_sheaf": "padi", "kayu_split": "kayu", "venison": "daging", "fowl": "daging", "ayam": "daging"}
 ## A usual load of each good (one batch of a first-level producer): under three quarters of it is small, from one and a half big.
@@ -60,7 +65,9 @@ static func size_of(lk: String, n: float) -> int:
 
 ## How somebody bears it, as one is used to: timber on the shoulder, the fisherman's catch on his rod and the hunter's kill on his spear, water
 ## on the head, market goods on the head (women) or a pole (men), heavy and precious things in both arms.
-static func way(lk: String, fem: bool, serial: int, own := false) -> int:
+static func way(lk: String, fem: bool, serial: int, own := false, comm := "") -> int:
+	if BACK_WAY.has(comm) and Moving.rides(good(lk), "back"):
+		return BACK_WAY[comm]
 	match lk:
 		"kayu", "tarah":
 			return 3
@@ -84,9 +91,9 @@ static func pack(lk: String, w: int, size: int) -> String:
 	return "%s/%s/%d" % [lk, WAYS[w], size]
 
 ## The pack for `n` of good `r` taken at `src` by this person.
-static func take(r: String, src: String, n: float, fem: bool, serial: int, own := false) -> String:
+static func take(r: String, src: String, n: float, fem: bool, serial: int, own := false, comm := "") -> String:
 	var lk := look(r, src)
-	return pack(lk, way(lk, fem, serial, own), size_of(lk, n))
+	return pack(lk, way(lk, fem, serial, own, comm), size_of(lk, n))
 
 static func _info(pk: String) -> Array:
 	if not _packs.has(pk):
@@ -121,18 +128,18 @@ static func anim(a: String, pk: String, hatch := false) -> String:
 			return OUT[w] if hatch else UP[w]
 		"set_down":
 			return IN[w] if hatch else DOWN[w]
-		"carry", "carry_head", "carry_pole", "carry_log", "walk", "stroll", "rain_walk":
+		"carry", "carry_head", "carry_pole", "carry_log", "carry_back", "walk", "stroll", "rain_walk":
 			return BIG[w] if e[3] == 2 else BEAR[w]
 		"idle":
 			return STAND[w]
 	return a
 
-const UP := ["cargo_up_arms", "cargo_up_head", "cargo_up_pole", "cargo_up_shoulder"]
-const DOWN := ["cargo_down_arms", "cargo_down_head", "cargo_down_pole", "cargo_down_shoulder"]
-const BIG := ["cargo_big_arms", "cargo_big_head", "cargo_big_pole", "cargo_big_shoulder"]
-const IN := ["cargo_in_arms", "cargo_in_head", "cargo_in_pole", "cargo_in_shoulder"]       # at a store's hatch (StoreDoor)
-const OUT := ["cargo_out_arms", "cargo_out_head", "cargo_out_pole", "cargo_out_shoulder"]
-const STAND := ["cargo_stand_arms", "cargo_stand_head", "cargo_stand_pole", "cargo_stand_shoulder"]
+const UP := ["cargo_up_arms", "cargo_up_head", "cargo_up_pole", "cargo_up_shoulder", "cargo_up_back", "cargo_up_back"]
+const DOWN := ["cargo_down_arms", "cargo_down_head", "cargo_down_pole", "cargo_down_shoulder", "cargo_down_back", "cargo_down_back"]
+const BIG := ["cargo_big_arms", "cargo_big_head", "cargo_big_pole", "cargo_big_shoulder", "cargo_big_back", "cargo_big_back"]
+const IN := ["cargo_in_arms", "cargo_in_head", "cargo_in_pole", "cargo_in_shoulder", "cargo_in_back", "cargo_in_back"]       # at a store's hatch (StoreDoor)
+const OUT := ["cargo_out_arms", "cargo_out_head", "cargo_out_pole", "cargo_out_shoulder", "cargo_out_back", "cargo_out_back"]
+const STAND := ["cargo_stand_arms", "cargo_stand_head", "cargo_stand_pole", "cargo_stand_shoulder", "cargo_stand_back", "cargo_stand_back"]
 
 # ---------- how it is taken up, borne and put down ----------
 
@@ -143,11 +150,12 @@ const DOWN_LEN := 0.4
 static func _install() -> void:
 	_anims = true
 	Anim.ready()
-	var ups := [_up_arms, _up_head, _up_pole, _up_shoulder]
-	var downs := [_down_arms, _down_head, _down_pole, _down_shoulder]
-	var bigs := [_big_arms, _big_head, _big_pole, _big_shoulder]
-	var stands := [_stand_arms, _stand_head, _stand_pole, _stand_shoulder]
-	for w in 4:
+	Anim.register("carry_back", {"fn": _carry_back, "len": 0.84, "stride": 0.2, "rate_max": 2.6, "pace": 0.42, "face": "calm"})
+	var ups := [_up_arms, _up_head, _up_pole, _up_shoulder, _up_back]
+	var downs := [_down_arms, _down_head, _down_pole, _down_shoulder, _down_back]
+	var bigs := [_big_arms, _big_head, _big_pole, _big_shoulder, _big_back]
+	var stands := [_stand_arms, _stand_head, _stand_pole, _stand_shoulder, _stand_back]
+	for w in 5:
 		Anim.register(UP[w], {"fn": ups[w], "len": UP_LEN, "loop": false, "face": "focus", "blend": 0.12})
 		Anim.register(DOWN[w], {"fn": downs[w], "len": DOWN_LEN, "loop": false, "face": "focus", "blend": 0.12})
 		var sp: Dictionary = (Anim.ANIMS[BEAR[w]] as Dictionary).duplicate()
@@ -156,8 +164,8 @@ static func _install() -> void:
 		sp["face"] = "focus"
 		Anim.register(BIG[w], sp)
 		Anim.register(STAND[w], {"fn": stands[w], "len": 4.0, "face": "calm"})
-		Anim.register(IN[w], {"fn": [_in_arms, _in_head, _in_pole, _in_shoulder][w], "len": DOWN_LEN, "loop": false, "face": "focus", "blend": 0.12})
-		Anim.register(OUT[w], {"fn": [_out_arms, _out_head, _out_pole, _out_shoulder][w], "len": UP_LEN, "loop": false, "face": "focus", "blend": 0.12})
+		Anim.register(IN[w], {"fn": [_in_arms, _in_head, _in_pole, _in_shoulder, _in_back][w], "len": DOWN_LEN, "loop": false, "face": "focus", "blend": 0.12})
+		Anim.register(OUT[w], {"fn": [_out_arms, _out_head, _out_pole, _out_shoulder, _out_back][w], "len": UP_LEN, "loop": false, "face": "focus", "blend": 0.12})
 
 ## Knees bent and the back down by e (1: the load stands on the ground).
 static func _crouch(p: PackedVector3Array, r: Anim.Rig, e: float, back: float) -> void:
@@ -199,12 +207,23 @@ static func _down_head(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float)
 ## The pole: knees bent until the two loads stand, the shoulder under the pole, and up.
 static func _pole(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
 	_crouch(p, r, e * 1.25, 0.12)
-	p[J.LOAD_P] = Vector3(0, -0.012 * e, 0)
-	p[J.LOAD_R] = Vector3(-0.05, 0.06, 0)
-	Anim.hand(p, Anim.R, Vector3(-0.118, 0.325 - 0.012 * e, 0.11), Anim.CHEST, 0.2)
-	Anim.reach(p, Anim.L, Vector3(0.05, 0.3, 0.12), e, Anim.CHEST, 0.3)
+	_pole_on(p, r, -0.012 * e)
+	if r.pole >= 0.0:
+		Anim.reach(p, Anim.L, Vector3(0.05, 0.3, 0.12), e, Anim.CHEST, 0.3)
+	else:
+		Anim.reach(p, Anim.R, Vector3(-0.05, 0.3, 0.12), e, Anim.CHEST, 0.3)
 
-static func _up_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+## The pole on the shoulder it lies on (AnimsCore._carry_pole changes shoulders now and then), that hand on it.
+static func _pole_on(p: PackedVector3Array, r: Anim.Rig, lift: float) -> void:
+	var s := 1.0 if r.pole >= 0.0 else -1.0
+	p[J.LOAD_P] = Vector3(0.118 * (1.0 - s), lift, 0)
+	p[J.LOAD_R] = Vector3(-0.05, 0.06 * s, 0)
+	Anim.hand(p, Anim.R if s > 0.0 else Anim.L, Vector3(-0.118 * s, 0.325 + lift, 0.11), Anim.CHEST, 0.2)
+
+static func _up_pole(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	r.pole = 1.0   # taken up on the right shoulder, and the count to the first change begins
+	r.pole_t0 = t
+	r.pole_at = t
 	_pole(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph))
 
 static func _down_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
@@ -242,11 +261,18 @@ static func _hatch(p: PackedVector3Array, r: Anim.Rig, e: float, w: int) -> void
 			p[J.LOAD_P] = lp
 			Anim.hand(p, Anim.BOTH, Vector3(0.12, 0.52, 0.03) + lp, Anim.HEAD, 0.45)
 		2:
-			var lp := Vector3(0.06 * e, 0.2 * e, 0.5 * e)
+			var sd := 1.0 if r.pole >= 0.0 else -1.0
+			var lp := Vector3(0.06 * e * sd, 0.2 * e, 0.5 * e)
+			p[J.LOAD_P] = lp + Vector3(0.118 * (1.0 - sd), 0, 0)
+			p[J.LOAD_R] = Vector3(-0.05, 0.06 * sd, 0)
+			Anim.hand(p, Anim.R if sd > 0.0 else Anim.L, Vector3(-0.118 * sd, 0.325, 0.11) + lp, Anim.CHEST, 0.2)
+			Anim.reach(p, Anim.L if sd > 0.0 else Anim.R, Vector3(0.0, 0.33, 0.16) + lp, e, Anim.CHEST, 0.3)
+		4:   # the basket off the back and in at the hatch: turned half round, let down from one shoulder
+			var lp := Vector3(0.1 * e, 0.06 * e, 0.3 * e)
 			p[J.LOAD_P] = lp
-			p[J.LOAD_R] = Vector3(-0.05, 0.06, 0)
-			Anim.hand(p, Anim.R, Vector3(-0.118, 0.325, 0.11) + lp, Anim.CHEST, 0.2)
-			Anim.reach(p, Anim.L, Vector3(0.0, 0.33, 0.16) + lp, e, Anim.CHEST, 0.3)
+			p[J.LOAD_R] = Vector3(-0.5 * e, 0, 0)
+			p[J.CHEST] = Vector3(0.22 * e, -0.5 * e, 0)
+			Anim.hand(p, Anim.BOTH, Vector3(0.08, 0.26, 0.09), Anim.CHEST, 0.4)
 		_:
 			var lp := Vector3(0.06 * e, 0.06 * e, 0.5 * e)
 			p[J.LOAD_P] = lp
@@ -278,6 +304,62 @@ static func _out_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) 
 static func _out_shoulder(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
 	_hatch(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph), 3)
 
+static func _in_back(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_hatch(p, r, smoothstep(0.0, 0.8, r.ph), 4)
+
+static func _out_back(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_hatch(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph), 4)
+
+# ---------- on the back ----------
+
+## The basket on the back: the body leans forward from the hips under it, the head a little down against the band, both
+## thumbs hooked in the straps before the chest, and a slow, even tread on soft knees.
+static func _carry_back(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var q := AnimsCore._haste(r)
+	var s := lerpf(0.046, 0.078, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0)
+	var duty := lerpf(0.6, 0.46, q)
+	r.stride = 2.0 * s / duty
+	var a := r.ph * TAU
+	AnimsCore._gait(p, a, 0.0085, 0.006, 0.05, 0.42)
+	AnimsCore._step(p, Anim.L, r.ph, s, 0.022 + q * 0.008, duty, 0.006)
+	AnimsCore._step(p, Anim.R, fposmod(r.ph + 0.5, 1.0), s, 0.022 + q * 0.008, duty, 0.006)
+	p[J.HEAD] = Vector3(p[J.HEAD].x + 0.1, p[J.HEAD].y * 0.5, p[J.HEAD].z)
+	p[J.LOAD_P] = Vector3(0, -cos(a * 2.0 - 1.5) * 0.004, 0)
+	p[J.LOAD_R] = Vector3(sin(a * 2.0 - 1.2) * 0.02, 0, sin(a - 0.5) * 0.03)
+	Anim.hand(p, Anim.BOTH, Vector3(0.066, 0.262 + sin(a * 2.0) * 0.002, 0.082), Anim.CHEST, 0.45)
+	# now and then, on a long way, a hand goes down to the knee for a few steps
+	if r.seed != 0 and fposmod(t + r.seed * 1.7, 11.0) < 2.2:
+		var w := Anim.hill(fposmod(t + r.seed * 1.7, 11.0), 0.0, 0.5, 1.7, 2.2)
+		Anim.reach(p, Anim.R if r.seed % 2 == 0 else Anim.L, Vector3(-0.055 if r.seed % 2 == 0 else 0.055, 0.095, 0.07), w, Anim.HIPS, 0.3)
+
+static func _big_back(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
+	_carry_back(p, r, t, k)
+	p[J.CHEST] = Vector3(p[J.CHEST].x + 0.1, p[J.CHEST].y, p[J.CHEST].z)
+	p[J.HIPS] = Vector3(p[J.HIPS].x, p[J.HIPS].y - 0.008, p[J.HIPS].z)
+
+## Down on the heels with the back to the basket, the straps slipped on, and up with it (e: 1 = the basket stands).
+static func _back(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
+	_crouch(p, r, e * 1.15, 0.5)
+	p[J.LOAD_P] = Vector3(0, -0.035 * e, -0.035 * e)
+	p[J.LOAD_R] = Vector3(-0.34 * e, 0, 0)
+	Anim.hand(p, Anim.BOTH, Vector3(0.066, 0.262, 0.082).lerp(Vector3(0.1, 0.3, -0.02), Anim.bump(e, 0.0, 1.0)), Anim.CHEST, 0.45)
+	p[J.CHEST] = Vector3(p[J.CHEST].x + 0.3 * (1.0 - e), p[J.CHEST].y, p[J.CHEST].z)
+
+static func _up_back(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_back(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph))
+
+static func _down_back(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	_back(p, r, smoothstep(0.0, 0.8, r.ph))
+
+## Standing under it: bent a little, the hands on the knees to take the weight off the shoulders.
+static func _stand_back(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	_still(p, r, t)
+	p[J.HIPR] = Vector3(0.16, 0, 0)
+	p[J.CHEST] = Vector3(0.34, 0, 0)
+	p[J.HEAD] = Vector3(-0.2, sin(t * 0.5) * 0.2, 0)
+	p[J.LOAD_P] = Vector3(0, sin(t * 1.6) * 0.002, 0)
+	Anim.hand(p, Anim.BOTH, Vector3(0.058, 0.1, 0.075), Anim.HIPS, 0.35)
+
 ## A big load: the same walk, the back against the weight.
 static func _big_arms(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
 	AnimsCore._carry(p, r, t, k)
@@ -296,11 +378,11 @@ static func _big_head(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) ->
 static func _big_pole(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
 	AnimsCore._carry_pole(p, r, t, k)
 	var a := r.ph * TAU
-	p[J.LOAD_P] = Vector3(0, -cos(a * 2.0 - 1.9) * 0.014 - 0.004, 0)
-	p[J.LOAD_R] = Vector3(sin(a * 2.0 - 1.0) * 0.07 - 0.05, 0.06, 0)
+	# (heavier: it springs deeper; which shoulder it lies on, and the hands, are as the walk has them)
+	p[J.LOAD_P] = Vector3(p[J.LOAD_P].x, p[J.LOAD_P].y - cos(a * 2.0 - 1.9) * 0.006 - 0.004, p[J.LOAD_P].z)
+	p[J.LOAD_R] = Vector3(p[J.LOAD_R].x + sin(a * 2.0 - 1.0) * 0.025, p[J.LOAD_R].y, p[J.LOAD_R].z)
 	p[J.CHEST].x += 0.08
 	p[J.HIPS].y -= 0.008
-	Anim.hand(p, Anim.R, Vector3(-0.118, 0.325 + p[J.LOAD_P].y, 0.11), Anim.CHEST, 0.2)
 
 static func _big_shoulder(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
 	AnimsLife._carry_log(p, r, t, k)
@@ -329,10 +411,9 @@ static func _stand_head(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 
 static func _stand_pole(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	_still(p, r, t)
-	p[J.LOAD_P] = Vector3(0, sin(t * 2.0) * 0.003, 0)
-	p[J.LOAD_R] = Vector3(-0.05, 0.06, 0)
-	Anim.hand(p, Anim.R, Vector3(-0.118, 0.325, 0.11), Anim.CHEST, 0.2)
 	Anim.arm(p, Anim.L, 0.05, 0.2, 0.1, 0.3)
+	Anim.arm(p, Anim.R, 0.05, 0.2, 0.1, 0.3)
+	_pole_on(p, r, sin(t * 2.0) * 0.003)
 
 static func _stand_shoulder(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	_still(p, r, t)
@@ -380,6 +461,8 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 						var a := TAU * q / 3.0 + 0.5
 						b.tube(PackedVector3Array([Vector3(0, -0.024, z), Vector3(cos(a) * 0.07, -0.2, z + sin(a) * 0.07)]), 0.003, WOOD, MB.COL, 3)
 					_core(b, Transform3D(Basis(Vector3.UP, 0.4 * s).scaled(Vector3.ONE * 0.74), Vector3(0, -0.245, z)), lk, size)
+		4, 5:
+			_on_back(b, lk, size, w == 5)
 		_:
 			_on_shoulder(b, lk, size)
 	b.reset()
@@ -387,6 +470,43 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 	var m := b.build()
 	_meshes[key] = m
 	return m
+
+## A basket on the back, in the frame of the back slot (the middle of the back, z forward): the Kadazan-Dusun wakid, a
+## cone of split bamboo narrow at the foot and wide at the mouth, on a band over the brow and two cords under the arms;
+## or (straps) the Iban carrying basket, a straight rattan cylinder on a foot, with two straps over the shoulders. The
+## good heaps out of its mouth.
+static func _on_back(b: MB, lk: String, size: int, straps: bool) -> void:
+	var k := 0.9 + 0.1 * size
+	var z := -0.058 - 0.01 * size
+	var foot := -0.125
+	var rim := 0.075 + 0.012 * size
+	var cane := CANE if not straps else Color(0.66, 0.46, 0.26)
+	var r0 := 0.04 if not straps else 0.07 * k
+	var r1 := 0.092 * k if not straps else 0.078 * k
+	b.base = Transform3D(Basis(), Vector3(0, foot, z))
+	if straps:   # a wooden foot, the staves of rattan, three dark hoops
+		b.cyl(r0 * 0.96, r0 * 0.9, 0.016, 0, 0.008, 0, WOOD, MB.WOOD, 9)
+		b.lathe(PackedVector2Array([Vector2(r0, 0.016), Vector2(r1, (rim - foot) * 0.5), Vector2(r1, rim - foot), Vector2(r1 - 0.009, rim - foot)]), 0, 0, 0, cane, MB.WEAVE, 10)
+		for q in 3:
+			b.torus(lerpf(r0, r1, 0.3 + 0.35 * q) + 0.002, 0.005, 0, 0.03 + (rim - foot - 0.03) * q / 2.0, 0, Color(0.3, 0.19, 0.12), MB.COL, 10, 3)
+	else:   # the cone: four ribs run up it, a hoop at the mouth
+		b.lathe(PackedVector2Array([Vector2(r0 * 0.6, 0.0), Vector2(r0, 0.012), Vector2(lerpf(r0, r1, 0.62), (rim - foot) * 0.5), Vector2(r1, rim - foot), Vector2(r1 - 0.009, rim - foot)]), 0, 0, 0, cane, MB.WEAVE, 10)
+		for q in 4:
+			var a := TAU * q / 4.0 + 0.78
+			b.tube(PackedVector3Array([Vector3(cos(a) * r0, 0.0, sin(a) * r0), Vector3(cos(a) * (r1 + 0.003), rim - foot, sin(a) * (r1 + 0.003))]), 0.0045, cane.darkened(0.3), MB.COL, 3)
+		b.torus(r1 - 0.002, 0.007, 0, rim - foot, 0, cane.darkened(0.3), MB.COL, 10, 3)
+	# what is in it, up to the brim and over
+	_core(b, Transform3D(Basis().scaled(Vector3.ONE * (r1 - 0.012) / 0.1), Vector3(0, rim - 0.034 - (0.02 if lk == "padi_sheaf" else 0.0), z)), lk, 0 if lk == "padi" else size)
+	b.base = Transform3D.IDENTITY
+	var strap := Color(0.36, 0.24, 0.15) if straps else Color(0.84, 0.76, 0.58)
+	if straps:   # over each shoulder and down the chest to the basket's foot, a band across the chest between them
+		for s: float in [-1.0, 1.0]:
+			b.tube(PackedVector3Array([Vector3(s * 0.05, rim - 0.03, z + r1 * 0.7), Vector3(s * 0.058, 0.092, 0.035), Vector3(s * 0.062, 0.07, 0.132), Vector3(s * 0.07, -0.01, 0.15), Vector3(s * 0.094, -0.07, 0.07), Vector3(s * 0.06, foot + 0.03, z + r0)]), 0.0065, strap, MB.COL, 4)
+		b.tube(PackedVector3Array([Vector3(-0.064, 0.03, 0.146), Vector3(0.064, 0.03, 0.146)]), 0.005, strap.lightened(0.15), MB.COL, 3)
+	else:   # the band of bark cloth from the basket's shoulders up over the crown to the brow
+		b.tube(PackedVector3Array([Vector3(-0.07, rim - 0.05, z + 0.03), Vector3(-0.078, 0.2, 0.02), Vector3(-0.07, 0.262, 0.1), Vector3(0, 0.268, 0.135), Vector3(0.07, 0.262, 0.1), Vector3(0.078, 0.2, 0.02), Vector3(0.07, rim - 0.05, z + 0.03)]), 0.0085, strap, MB.CLOTH, 4)
+		for s: float in [-1.0, 1.0]:   # and a cord under each arm, to keep it from swinging
+			b.tube(PackedVector3Array([Vector3(s * 0.06, foot + 0.05, z + r0 + 0.01), Vector3(s * 0.1, -0.03, 0.03), Vector3(s * 0.07, 0.02, 0.13)]), 0.004, strap.darkened(0.2), MB.COL, 3)
 
 const HANGS := ["ikan", "venison", "fowl", "padi_sheaf"]
 

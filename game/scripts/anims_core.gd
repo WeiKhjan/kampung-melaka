@@ -382,7 +382,40 @@ static func _carry_head(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	Anim.arm(p, 1 - side, -cos(a) * 0.4 * x, 0.2, 0.1, 0.35)
 	p[J.HEAD].y += smoothstep(0.6, 0.95, sin(t * 0.6)) * 0.35
 
-static func _carry_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+## Every so often the pole is slid across the back of the neck to the other shoulder, without a break in the step: the
+## head ducks, both hands are on it for a moment, the loads swing. r.pole says where it lies (Cargo's standing, taking up and
+## putting down read it), counted from when it was taken up (Cargo._up_pole), so that it always starts on the right.
+const POLE_FIRST := 5.0     # seconds on the first shoulder
+const POLE_EVERY := 8.0     # ... and between two changes after that (a little more or less for each person)
+const POLE_SWAP := 1.1      # how long the change takes
+
+static func pole_side(r: Anim.Rig, t: float) -> float:
+	if r.seed == 0:
+		return r.pole   # (review sheets: as it was put)
+	var since := t - r.pole_t0
+	var every := POLE_EVERY + float(r.seed % 5)
+	var want := 1.0
+	if since > POLE_FIRST or since < 0.0:
+		want = -1.0 if int(maxf(since - POLE_FIRST, 0.0) / every) % 2 == 0 else 1.0
+		if since < 0.0:
+			want = signf(r.pole) if r.pole != 0.0 else 1.0
+	var dt := clampf(t - r.pole_at, 0.0, 0.1)
+	r.pole_at = t
+	r.pole = move_toward(r.pole, want, dt * 2.0 / POLE_SWAP)
+	return r.pole
+
+## What a pole on the way from one shoulder to the other does to a pose: where it lies, the head out of its way, the hands.
+static func pole_across(p: PackedVector3Array, s: float, lift: float, t: float) -> void:
+	var mid := 1.0 - s * s                     # 1 on the nape
+	var e := smoothstep(-1.0, 1.0, s) * 2.0 - 1.0
+	p[J.LOAD_P] = Vector3(0.118 * (1.0 - e), lift + 0.014 * mid, -0.022 * mid)
+	p[J.LOAD_R] = Vector3(p[J.LOAD_R].x, 0.06 * e + 0.5 * mid * signf(s + 0.0001), 0.12 * mid * sin(t * 9.0))
+	p[J.HEAD] = Vector3(p[J.HEAD].x + 0.32 * mid, p[J.HEAD].y + 0.05 * e, p[J.HEAD].z - 0.1 * e)
+	p[J.CHEST] = Vector3(p[J.CHEST].x + 0.1 * mid, p[J.CHEST].y, p[J.CHEST].z + 0.05 * e)
+	Anim.reach(p, R, Vector3(-0.118 + p[J.LOAD_P].x * 0.6, 0.325 + lift, 0.11), smoothstep(-0.75, 0.1, s), CHEST, 0.2)
+	Anim.reach(p, L, Vector3(0.118 - (0.236 - p[J.LOAD_P].x) * 0.6, 0.325 + lift, 0.11), 1.0 - smoothstep(-0.1, 0.75, s), CHEST, 0.2)
+
+static func _carry_pole(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	var q := _haste(r)
 	var s := lerpf(0.05, 0.084, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0)
 	var duty := lerpf(0.54, 0.4, q)
@@ -391,13 +424,12 @@ static func _carry_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float
 	_gait(p, a, 0.008, 0.007, 0.08, 0.1)
 	_step(p, L, r.ph, s, 0.028 + q * 0.008, duty)
 	_step(p, R, fposmod(r.ph + 0.5, 1.0), s, 0.028 + q * 0.008, duty)
-	# the pole springs a beat behind the steps
-	p[J.LOAD_P] = Vector3(0, -cos(a * 2.0 - 1.9) * 0.008, 0)
-	p[J.LOAD_R] = Vector3(sin(a * 2.0 - 1.0) * 0.045 - 0.05, 0.06, 0)
-	Anim.hand(p, R, Vector3(-0.118, 0.325, 0.11), CHEST, 0.2)
-	p[J.HEAD] += Vector3(0.0, 0.05, -0.1)
-	p[J.CHEST].z += 0.05
+	# the free arm swings (whichever it is), the other is on the pole; the pole springs a beat behind the steps
+	var side := pole_side(r, t)
 	Anim.arm(p, L, -cos(a) * 0.55, 0.22, 0.1, 0.4)
+	Anim.arm(p, R, cos(a) * 0.55, 0.22, 0.1, 0.4)
+	p[J.LOAD_R] = Vector3(sin(a * 2.0 - 1.0) * 0.045 - 0.05, 0, 0)
+	pole_across(p, side, -cos(a * 2.0 - 1.9) * 0.008, t)
 
 static func _skip(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	# step-hop on one foot, step-hop on the other, the free knee flung up

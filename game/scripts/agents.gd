@@ -1592,10 +1592,12 @@ func _dress(u: Unit) -> void:
 	var both := ""
 	var head := ""
 	var shoulder := ""
-	if u.pack != "":   # carry: the goods themselves, where they are borne
+	var back := ""
+	if u.pack != "" and not (u.afloat and g.moving.on() and u.state == "haul"):   # carry: the goods themselves, where they are borne (on a lane they lie in the sampan: Moving)
 		match Cargo.slot(u.pack):
 			"both": both = Cargo.item(u.pack)
 			"head": head = Cargo.item(u.pack)
+			"back": back = Cargo.item(u.pack)
 			_: shoulder = Cargo.item(u.pack)
 	if u.tipsy > 0:   # tavern
 		head = "tipsy_cheeks"
@@ -1617,7 +1619,8 @@ func _dress(u: Unit) -> void:
 	Chars.set_item(n, "both", both)
 	Chars.set_item(n, "head", head)
 	Chars.set_item(n, "shoulder", shoulder)
-	Chars.set_item(n, "prop", _ferry_item() if u.afloat else "")
+	Chars.set_item(n, "back", back)
+	Chars.set_item(n, "prop", g.moving.sampan(_ferry_item(), u) if u.afloat else "")
 	Chars.set_item(n, "prop2", "")
 	Chars.set_seat(n, u.seat if u.state in SEATED else "")
 
@@ -1657,6 +1660,8 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 	var b := u.work
 	# whoever is carrying goods finishes the delivery first, even at dusk
 	if u.state == "haul":
+		if u.bear == "carry_pair" and g.moving.lead_step(u, dt):   # two with one pole: waiting for the other, lifting (Moving)
+			return
 		if u.pause > 0.0:   # bending down for the load
 			u.pause -= dt
 			u.anim = "lift_up"
@@ -1664,6 +1669,9 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		u.anim = u.bear
 		if step(u, dt):
 			_unload(u)
+		return
+	if u.state == "pair":   # the one behind of two with one pole (Moving)
+		g.moving.rear_step(u, dt)
 		return
 	# on the way to collect goods for a carrying job (see job())
 	if u.state == "pickup":
@@ -2124,7 +2132,10 @@ func _take_load(u: Unit, b: Game.Bld) -> bool:
 	var drop := b.drop if b.drop != null and g.blds.has(b.drop) else g.drop_for(u.pos, r)
 	if drop == null:
 		return false
-	return job(u, b, drop, r, q, true)
+	if not job(u, b, drop, r, q, true):
+		return false
+	g.moving.sling(u, b, r)   # heavy goods: with a workmate at the other end of a pole, when one is free (Moving)
+	return true
 
 ## A woodcutter or a hunter between two trips: goods lie at their own building and something asks for them
 ## (SiteStock): they take a proper load to the stores. False if nothing is to be taken.
@@ -2177,7 +2188,7 @@ func _carry(u: Unit, from: Game.Bld, r: String, n: float, drop: Game.Bld) -> voi
 	u.beat = null
 	u.walking = false
 	# what it looks like and how it is borne, as one is used to (Cargo)
-	u.pack = Cargo.take(r, from.id if from != null else "", n, u.fem, u.serial, from != null and from == u.work)
+	u.pack = Cargo.take(r, from.id if from != null else "", n, u.fem, u.serial, from != null and from == u.work, u.comm if g.moving.on() else "")
 	u.pack_own = false
 	u.bear = Cargo.bear(u.pack)
 	go(u, apart(u, g.door(drop) + Vector2(randf_range(-0.25, 0.25), randf_range(-0.1, 0.2))))
