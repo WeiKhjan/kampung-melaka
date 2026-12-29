@@ -50,6 +50,8 @@ static func _calm(g: Game) -> void:
 
 static func _shoot(m: Node, name_: String) -> void:
 	Engine.time_scale = 0.02   # (drawn in software a frame takes long: the kampung stands nearly still meanwhile)
+	if not m.ui.sheet.visible and m.arg("say") == "":
+		m.walk.bubbles.clear()   # (words from the seconds that were stepped over)
 	RenderingServer.render_loop_enabled = true
 	for q in 4:
 		await RenderingServer.frame_post_draw
@@ -136,7 +138,7 @@ static func _hour(m: Node, t: float) -> void:
 
 ## With a window, --shot=<file> and --pick=<what>: pictures instead of the check.
 ##   tour   one, three and eight waiting at each level of the arena, by day and at night: <file>_lv2_n3_day.png ...
-##   wait   --n=<wounded> --lv=<arena level> [--t=<time of day>] [--zoom=] [--focus=<which of them>]
+##   wait   --n=<wounded> --lv=<arena level> [--t=<time of day>] [--zoom=] [--focus=<which of them>] [--say=<a number>]
 ##   walk   a bed comes free: the way from the mat to the Infirmary, six pictures (<file>_1..6.png)
 ##   back   up from the bed and back, the bandage off: six pictures
 ##   mend   the time is up on the mat: four pictures
@@ -229,6 +231,10 @@ static func _film(m: Node, what: String) -> void:
 			if m.arg("focus") != "":   # close on one of them
 				var f: Agents.Unit = a.resting[mini(int(m.arg("focus")), a.resting.size() - 1)]
 				_camera(m, Vector2(f.node.position.x, f.node.position.z) + Vector2(0.1, 0.15), zoom)
+			if m.arg("say") != "":   # what one of them says, over their head
+				m.walk.bubbles.clear()
+				m.walk.talk_layer.visible = true
+				m.walk.bubbles.say(a.resting[0], Says.choose(g, a.resting[0], int(m.arg("say"))).text, 60.0)
 			print("WOUNDED %d waiting at level %d, t %.2f: %s" % [Wounded.waiting(a), gel.lvl, g.sky.t, _places(a)])
 			await _shoot(m, "")
 		"cards":   # the arena's card and a waiting warrior's, in the three languages: <file>_arena_en.png, <file>_warrior_en.png ...
@@ -540,18 +546,21 @@ static func check(m: Node) -> void:
 			var lie := 0
 			var doze := 0
 			var room := 0
+			var hushed := 0
 			for u in all:
 				lie += int(u.anim == "hurt_lie")
 				doze += int(u.anim == "hurt_doze")
+				hushed += int(Says.choose(g, u, 1).text == "")
 				room += int(bool(Wounded.place(gel, (u.rest as Wounded.Seen).k)[5]))
 			g.sky.night = 0.0
 			_run(g, 0.5)
+			_ok("who sleeps says nothing (%d of %d)" % [hushed, all.size()], hushed == all.size())
 			_ok("by day all %d sit and look on; at night %d lie down on their mats (the %d places with room for it) and %d sleep sitting up" % [sit, lie, room, doze], sit == all.size() and lie == room and room >= 3 and lie + doze == all.size())
 		_all_well(g)
 		var bare := 0
 		for u in all:
 			bare += int(_bare(u) and u.rest == null and u.dv == Vector3.ZERO and u.state != "recover")
-		_ok("level %d: well again, nothing of it is left on any of the %d (%d), no mat lies about (%d)" % [lv, all.size(), bare, a.resting.size()], bare == all.size() and a.resting.is_empty())
+		_ok("level %d: well again, nothing of it is left on any of the %d (%d), no mat lies about (%d)" % [lv, all.size(), bare, a.resting.size()], bare == all.size() and a.resting.is_empty() and not Wounded.mark(g, gel))
 
 	print("TIMING wounded: %d ms before 'three wounded, as a player meets it'" % Time.get_ticks_msec())
 	print("three wounded, as a player meets it")
@@ -588,6 +597,7 @@ static func check(m: Node) -> void:
 		Wounded.before(a)
 		for u: Agents.Unit in truth:
 			yaw_wrong += int(not is_equal_approx(u.node.rotation.y, truth[u]))
+	_run(g, 0.2)   # (whoever arrived in the last step sits down)
 	var resting := 0
 	for u in three:
 		resting += int(u.rest != null and (u.rest as Wounded.Seen).mode == Wounded.REST and (u.rest as Wounded.Seen).k >= 0 and _signed(u))
@@ -609,6 +619,19 @@ static func check(m: Node) -> void:
 		cards_ok = cards_ok and Life.doing(three[0]) == "do_hurt_wait" and rows.has(L.t("st_fit", [a.guards.size() - 3])) and rows.has(L.t("st_wounded", [3])) and say == L.t("wd_wait_n", [3]) + L.t("wd_sep") + L.t("wd_none") \
 			and not own.is_empty() and own[0][0] == "clock" and str(own[0][1]).contains(L.t("wd_none")) and say.strip_edges() != "" and not say.contains("%")
 	L.lang = lang0
+	var others := g.blds.filter(func(b: Game.Bld) -> bool: return Wounded.mark(g, b)).size()
+	_ok("the small mark stands over the arena while they wait, and over nothing else (%d)" % others, Wounded.mark(g, gel) and others == 1)
+	var words := {}
+	for lang in 3:
+		L.lang = lang
+		words[lang] = {}
+		for salt in 24:
+			var w := Says.choose(g, three[0], salt)
+			words[lang][w.text] = w.key
+	L.lang = lang0
+	print("    ", words[0].keys(), words[1].keys(), words[2].keys())
+	_ok("what a waiting warrior says is of the wait, not of watch and drill (%d lines in each language); over their heads there is no picture of a work" % words[1].size(),
+		words.values().all(func(d: Dictionary) -> bool: return d.size() >= 3 and d.values().all(func(k: String) -> bool: return k == "hurt_wait")) and three.all(func(u: Agents.Unit) -> bool: return Doing.task(g, u).is_empty()))
 	for line in said:
 		print("    ", line)
 	_ok("the arena's card says in three languages how many are fit (%d), how many are wounded (3), that 3 wait and what would help; a waiting warrior's own card says the same" % (a.guards.size() - 3), cards_ok)

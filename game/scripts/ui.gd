@@ -1557,8 +1557,8 @@ func _lack_bubble(p: Vector2, lack: Array[String]) -> void:
 
 ## Drawn once, in pixels round its own middle.
 static func _badge_shape(kind: int) -> Glyphs.Shape:
-	var col: Color = [RED, Color("c9861a"), JADE, Color("c9861a")][kind]
-	var r := 15.0 if kind != 2 else 11.0
+	var col: Color = [RED, Color("c9861a"), JADE, TEAK][kind]
+	var r: float = [15.0, 15.0, 11.0, 16.0][kind]
 	var p := Glyphs.Pen.new()
 	p.d(0, 2, r + 2.0, Color(0.1, 0.06, 0.04, 0.45))
 	p.d(0, 0, r + 2.0, col)
@@ -1599,7 +1599,7 @@ func _draw_overlay() -> void:
 			continue
 		if b.slots <= 0:
 			if Wounded.mark(g, b):   # (it stands still: nothing is asked of the player)
-				_badge(rig.screen_of(b.center() + Vector3(0, 1.45, 0)), 3)
+				_badge(rig.screen_of(b.center() + Vector3(0, 2.1, 0)), 3)
 			continue
 		var kind := -1
 		if b.idle_reason == "no_worker" or b.idle_reason == "no_tree":

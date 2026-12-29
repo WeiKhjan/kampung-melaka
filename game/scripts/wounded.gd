@@ -23,11 +23,11 @@ const WRAP := AnimsHurt.WRAP
 ## How somebody waits at a place.
 enum { MAT, EDGE }
 ## A place: [x, z, height, facing, how, may lie at night, way round the ring from the gate ([x, z] ...), facing when lying].
-## Facing as in Agents._dir (0 = towards the gate, PI/2 = towards +x); who lies has the feet that way. The best places
-## first: under the eaves of the guru's pavilion, where they are seen from the front and look on at the ring.
+## Facing as in Agents._dir (0 = towards the gate, PI/2 = towards +x); who lies has the feet that way. The places that
+## are seen best come first: beside the guru's pavilion, where nothing stands before them, then under its eaves.
 const PLACES := [
-	[0.8, 1.135, 0.112, 0.0, EDGE, false, [[0.68, 2.38], [0.7, 1.38]], 0.0],   # on the edge of the guru's verandah, under the eaves
 	[2.7, 0.64, 0.036, 0.0, MAT, true, [[2.34, 2.36], [2.38, 1.2]], 0.0],      # beside the pavilion, in its shade
+	[0.8, 1.135, 0.112, 0.0, EDGE, false, [[0.68, 2.38], [0.7, 1.38]], 0.0],   # on the edge of the guru's verandah, under the eaves
 	[2.46, 2.27, 0.036, 0.0, MAT, true, [], -PI * 0.5],                        # between the weapon rack and the drums
 	[2.12, 2.46, 0.036, PI * 0.5, MAT, false, [], 0.0],                        # right of the gate, looking out over the rail
 	[0.5, 1.86, 0.036, PI * 0.5, MAT, false, [[0.68, 2.38]], 0.0],             # between the two straw men
