@@ -28,10 +28,10 @@ static func build(b: MB, lvl: int) -> void:
 	# lane at z 1.02. Guests: see tables() and ROUND.
 	var post: Color = [WD, Color(0.42, 0.25, 0.15), Color(0.5, 0.17, 0.12)][lvl - 1]
 	var trim: Color = [WL, Color(0.95, 0.82, 0.5), Color(0.95, 0.72, 0.3)][lvl - 1]
-	ModelsTown._pad(b, 0.05, 0.08, 2.95, 1.95, 0.022, [Color(0.62, 0.48, 0.33), Color(0.68, 0.53, 0.37), Color(0.74, 0.44, 0.32)][lvl - 1], MB.BRICK if lvl == 3 else MB.COL)
+	ModelsTown._pad(b, 0.05, 0.08, 2.95, 1.95, 0.022, [Color(0.62, 0.48, 0.33), Color(0.68, 0.53, 0.37), Color(0.74, 0.44, 0.32)][lvl - 1], MB.BRICK if lvl == 3 else MB.EARTH)
 	# --- the house: a plank floor on a kerb, wall behind and at the side, open to the yard
 	var hb := 0.9 + 0.04 * lvl
-	b.box(1.92, 0.05, 0.78, 1.04, 0.01, 0.5, EARTHC if lvl == 1 else Color(0.8, 0.5, 0.36), MB.COL if lvl == 1 else MB.BRICK)
+	b.box(1.92, 0.05, 0.78, 1.04, 0.01, 0.5, EARTHC if lvl == 1 else Color(0.8, 0.5, 0.36), MB.EARTH if lvl == 1 else MB.BRICK)
 	for x: float in [0.12, 1.04, 1.96]:
 		b.cyl(0.024, 0.028, hb, x, 0.05, 0.15, post, MB.WOOD, 5)
 		Models._h_col(b, x, 0.05, 0.86, hb, post, 0.024, trim)
@@ -58,15 +58,15 @@ static func build(b: MB, lvl: int) -> void:
 		b.box(0.025, 0.27, 0.012, 1.96 + k * 0.22, 0.012, 0.985, post, MB.WOOD)
 	b.box(1.08, 0.03, 0.27, 2.4, 0.28, 0.88, WL if lvl < 3 else Color(0.66, 0.36, 0.2), MB.WOOD)
 	if lvl >= 2:
-		b.box(1.09, 0.03, 0.012, 2.4, 0.25, 1.02, trim, MB.GOLD if lvl == 3 else MB.COL)
+		b.box(1.09, 0.03, 0.012, 2.4, 0.25, 1.02, trim, MB.GOLD if lvl == 3 else MB.LIMEWASH)
 	ModelsBorneo._tajau(b, 2.02, 0.31, 0.86, 0.6, JARB, 0)
 	ModelsBorneo._tajau(b, 2.8, 0.31, 0.84, 0.66, Color(0.31, 0.34, 0.2), 1)
 	for k in 4 + lvl:   # bamboo cups in a row
 		_cup(b, 2.2 + k * 0.065, 0.31, 0.92 + 0.03 * (k % 2))
-	b.cyl(0.05, 0.035, 0.03, 2.62, 0.31, 0.96, CLAY, MB.COL, 8)   # a bowl of peanuts
+	b.cyl(0.05, 0.035, 0.03, 2.62, 0.31, 0.96, CLAY, MB.CLAY, 8)   # a bowl of peanuts
 	b.cyl(0.04, 0.04, 0.012, 2.62, 0.336, 0.96, Color(0.86, 0.64, 0.38), MB.COL, 7)
 	# behind the keeper: a rack of jars; at the third level the copper still for arak, on its stove
-	b.box(0.86, 0.025, 0.2, 2.46, 0.16, 0.24, BAMBOO.darkened(0.12), MB.WOOD)
+	b.box(0.86, 0.025, 0.2, 2.46, 0.16, 0.24, BAMBOO.darkened(0.12), MB.BAMBOO)
 	for s: float in [-0.38, 0.38]:
 		b.box(0.03, 0.18, 0.18, 2.46 + s, 0.0, 0.24, post, MB.WOOD)
 	for k in (4 if lvl < 3 else 2):
@@ -116,12 +116,12 @@ static func build(b: MB, lvl: int) -> void:
 		for a: float in ROUND[lvl - 1]:
 			_cup(b, t.x + sin(a + 0.35) * 0.11, 0.184, t.y + cos(a + 0.35) * 0.11)
 			ModelsTown._stool(b, t.x + sin(a) * ROUND_R, t.y + cos(a) * ROUND_R, 0.13, [WM, RED, Color(0.2, 0.42, 0.42)][(k + int(a * 3.0 + 12.0)) % 3] if lvl > 1 else WM)
-		b.cyl(0.035, 0.024, 0.016, t.x - 0.03, 0.184, t.y + 0.085, CLAY.lightened(0.15), MB.COL, 7)
+		b.cyl(0.035, 0.024, 0.016, t.x - 0.03, 0.184, t.y + 0.085, CLAY.lightened(0.15), MB.CLAY, 7)
 		ModelsTown._pelita(b, t.x + 0.075, 0.184, t.y + 0.03, 0.9)
 	Props.tempayan(b, 0.2, 0.012, 1.08, Color(0.24, 0.4, 0.5) if lvl == 3 else Color(0.5, 0.29, 0.18))
 
 const EARTHC := Models.EARTH
 
 static func _cup(b: MB, x: float, y: float, z: float) -> void:
-	b.cyl(0.018, 0.017, 0.042, x, y, z, CUPC, MB.COL, 6)
+	b.cyl(0.018, 0.017, 0.042, x, y, z, CUPC, MB.BAMBOO, 6)
 	b.cyl(0.014, 0.014, 0.002, x, y + 0.041, z, Color(0.97, 0.94, 0.84), MB.COL, 6)

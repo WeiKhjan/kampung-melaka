@@ -41,13 +41,13 @@ static func _flame(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 static func _candles(b: MB) -> void:
 	for s: float in [-1.0, 1.0]:
 		var x := s * 0.075
-		b.cyl(0.003, 0.003, 0.05, x, 0.0, 0, BAMBOO, MB.WOOD, 4)
+		b.cyl(0.003, 0.003, 0.05, x, 0.0, 0, BAMBOO, MB.BAMBOO, 4)
 		b.cyl(0.0085, 0.011, 0.085, x, 0.05, 0, RED, MB.GLAZE, 7)
 		b.cyl(0.012, 0.012, 0.004, x, 0.05, 0, GILT, MB.GOLD, 7)
 		b.cyl(0.0012, 0.0012, 0.008, x, 0.135, 0, Color(0.15, 0.12, 0.1), MB.COL, 3)
 		_flame(b, x, 0.14, 0, 1.25)
 		b.sph(0.006, x + 0.006, 0.118, 0.005, RED.lightened(0.1), MB.GLAZE, Vector3(1, 1.8, 1), 5, 3)   # a run of wax
-	b.lathe(PackedVector2Array([Vector2(0.02, 0), Vector2(0.03, 0.026), Vector2(0.028, 0.042)]), 0, 0, 0, CLAY, MB.COL, 8)
+	b.lathe(PackedVector2Array([Vector2(0.02, 0), Vector2(0.03, 0.026), Vector2(0.028, 0.042)]), 0, 0, 0, CLAY, MB.CLAY, 8)
 	b.cyl(0.026, 0.026, 0.003, 0, 0.04, 0, Color(0.72, 0.68, 0.6), MB.COL, 7)
 	for k in 3:
 		var tip := Vector3((k - 1) * 0.02, 0.15, 0.004 * (k % 2))
@@ -75,10 +75,10 @@ static func _offer_india(b: MB) -> void:
 static func _offer_kadazan(b: MB) -> void:
 	ModelsBorneo._mat(b, 0, 0.002, 0, 0.42, 0.3, Color(0.8, 0.66, 0.4), Color(0.2, 0.18, 0.16))
 	b.lathe(PackedVector2Array([Vector2(0.022, 0), Vector2(0.046, 0.03), Vector2(0.05, 0.065), Vector2(0.03, 0.1), Vector2(0.022, 0.108), Vector2(0.028, 0.118), Vector2(0.022, 0.118)]), -0.11, 0.01, -0.02, Color(0.36, 0.24, 0.16), MB.GLAZE, 10)
-	b.cyl(0.004, 0.004, 0.11, -0.1, 0.1, -0.02, BAMBOO, MB.WOOD, 4, Vector3(0.25, 0, 0.2))   # the reed it is drunk through
+	b.cyl(0.004, 0.004, 0.11, -0.1, 0.1, -0.02, BAMBOO, MB.BAMBOO, 4, Vector3(0.25, 0, 0.2))   # the reed it is drunk through
 	b.sph(0.07, 0.03, 0.012, 0.03, LEAF, MB.LEAF, Vector3(1.2, 0.03, 0.9), 8, 3)
 	b.sph(0.04, 0.03, 0.022, 0.03, WHITE, MB.COL, Vector3(1.1, 0.5, 1.0), 8, 4, 0.2, 2)
-	b.cyl(0.016, 0.014, 0.05, 0.13, 0.01, -0.04, BAMBOO, MB.WOOD, 7)
+	b.cyl(0.016, 0.014, 0.05, 0.13, 0.01, -0.04, BAMBOO, MB.BAMBOO, 7)
 	b.box(0.06, 0.022, 0.04, 0.13, 0.021, 0.07, Color(0.72, 0.52, 0.2), MB.GOLD)   # betel box
 	for k in 3:
 		b.sph(0.012, -0.03 + k * 0.022, 0.016, 0.1, Color(0.34, 0.56, 0.24), MB.COL, Vector3(1.3, 0.3, 0.9), 5, 3)

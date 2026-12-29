@@ -101,11 +101,11 @@ static func _puppet(b: MB, k: int, z := 0.0, s := 1.0, x := 0.0, y := 0.0, flip 
 ## 1.6 wide; the audience is at z > 0.
 static func _kelir(b: MB) -> void:
 	for x: float in [-0.74, 0.74]:
-		b.tube(_v([Vector3(x, 0, 0), Vector3(x, 1.0, 0)]), 0.022, BAMBOO, MB.WOOD, 6)
-		b.tube(_v([Vector3(x, 0, -0.62), Vector3(x, 0.86, -0.62)]), 0.02, BAMBOO, MB.WOOD, 6)
-		b.tube(_v([Vector3(x, 0.98, 0.02), Vector3(x, 0.84, -0.64)]), 0.016, BAMBOO, MB.WOOD, 5)
-	b.tube(_v([Vector3(-0.78, 0.86, 0), Vector3(0.78, 0.86, 0)]), 0.018, BAMBOO, MB.WOOD, 6)
-	b.tube(_v([Vector3(-0.78, 0.2, 0), Vector3(0.78, 0.2, 0)]), 0.018, BAMBOO, MB.WOOD, 6)
+		b.tube(_v([Vector3(x, 0, 0), Vector3(x, 1.0, 0)]), 0.022, BAMBOO, MB.BAMBOO, 6)
+		b.tube(_v([Vector3(x, 0, -0.62), Vector3(x, 0.86, -0.62)]), 0.02, BAMBOO, MB.BAMBOO, 6)
+		b.tube(_v([Vector3(x, 0.98, 0.02), Vector3(x, 0.84, -0.64)]), 0.016, BAMBOO, MB.BAMBOO, 5)
+	b.tube(_v([Vector3(-0.78, 0.86, 0), Vector3(0.78, 0.86, 0)]), 0.018, BAMBOO, MB.BAMBOO, 6)
+	b.tube(_v([Vector3(-0.78, 0.2, 0), Vector3(0.78, 0.2, 0)]), 0.018, BAMBOO, MB.BAMBOO, 6)
 	b.gable(1.8, 0.2, 0.95, 0, 0.96, -0.3, Color(0.62, 0.52, 0.32), false, 0.0, MB.THATCH)
 	b.box(1.44, 0.62, 0.006, 0, 0.22, 0, Color(1.0, 0.9, 0.66), MB.GLOW)   # the cloth, lit from behind
 	b.box(1.46, 0.04, 0.012, 0, 0.82, 0, Color(0.6, 0.12, 0.1), MB.SONGKET)
@@ -138,7 +138,7 @@ static func _ring(b: MB) -> void:
 	for q in 4:
 		var x := 1.2 * (1 if q % 2 == 1 else -1)
 		var z := 1.2 * (1 if q > 1 else -1)
-		b.tube(_v([Vector3(x, 0, z), Vector3(x, 0.78, z)]), 0.022, BAMBOO, MB.WOOD, 6)
+		b.tube(_v([Vector3(x, 0, z), Vector3(x, 0.78, z)]), 0.022, BAMBOO, MB.BAMBOO, 6)
 		b.cyl(0.04, 0.02, 0.06, x, 0.78, z, Color(0.3, 0.22, 0.16), MB.COL, 7)
 		b.sph(0.045, x, 0.86, z, Color(1.0, 0.56, 0.14), MB.FIRE, Vector3(0.8, 1.6, 0.8), 6, 4)
 	for q in 3:   # the side toward the onlookers in front is left open
@@ -176,7 +176,7 @@ static func _tikar(b: MB, w: float, d: float) -> void:
 
 ## A torch of dry palm leaves on a stake stuck in the bank, to bring the fish to the light.
 static func _suluh(b: MB) -> void:
-	b.tube(_v([Vector3(0, 0, 0), Vector3(0.012, 0.2, 0), Vector3(0.03, 0.36, 0)]), 0.009, BAMBOO.darkened(0.25), MB.WOOD, 5)
+	b.tube(_v([Vector3(0, 0, 0), Vector3(0.012, 0.2, 0), Vector3(0.03, 0.36, 0)]), 0.009, BAMBOO.darkened(0.25), MB.BAMBOO, 5)
 	b.cyl(0.03, 0.014, 0.07, 0.034, 0.34, 0, Color(0.45, 0.33, 0.16), MB.THATCH, 7, Vector3(0, 0, -0.1))
 	b.cyl(0.0, 0.03, 0.1, 0.04, 0.4, 0, Color(1.0, 0.62, 0.2), MB.FIRE, 7)
 	b.cyl(0.0, 0.016, 0.07, 0.04, 0.42, 0, Color(1.0, 0.9, 0.5), MB.GLOW, 6)
@@ -201,5 +201,5 @@ static func _api(b: MB) -> void:
 	for k in 2:
 		b.sph(0.022, -0.06 + k * 0.1, 0.02, 0.07 - k * 0.02, Color(0.36, 0.24, 0.14), MB.COL, Vector3(2.0, 0.8, 0.9), 6, 4)
 	for sgn: float in [-1.0, 1.0]:
-		b.tube(_v([Vector3(sgn * 0.2, 0, 0.05), Vector3(sgn * 0.08, 0.12, 0.02)]), 0.005, BAMBOO, MB.WOOD, 4)
+		b.tube(_v([Vector3(sgn * 0.2, 0, 0.05), Vector3(sgn * 0.08, 0.12, 0.02)]), 0.005, BAMBOO, MB.BAMBOO, 4)
 		b.sph(0.018, sgn * 0.085, 0.12, 0.02, Color(0.86, 0.68, 0.3), MB.COL, Vector3(1.5, 0.9, 0.9), 6, 4)
