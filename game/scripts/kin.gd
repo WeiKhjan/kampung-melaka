@@ -686,7 +686,9 @@ func _stock() -> void:
 	for b in a.g.blds:
 		if b.id in ["rumah", "kandang", "rumah_panjang"]:
 			yards.append(a.g.door(b))
-		if b.id in ["jeti", "warung", "rumah", "kedai"]:
+		if b.id == "jeti":
+			sills.push_front(a.g.door(b))   # (the first cat is the jetty's: it waits there for the boats)
+		elif b.id in ["warung", "rumah", "kedai"]:
 			sills.append(a.g.door(b))
 	var hens := 0
 	var cats := 0

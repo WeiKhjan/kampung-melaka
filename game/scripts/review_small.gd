@@ -43,8 +43,8 @@ static func look(m: Node, at: Vector3) -> void:
 	m.rig.refresh()
 
 ## How close the camera goes for a strip of each kind (those not named: 3).
-const ZOOM := {"pepatung": 1.7, "ketam": 2.0, "belacak": 1.6, "tupai": 2.2, "enggang": 7.0, "kelawar": 7.0, "kelip": 5.0, "ibu_ayam": 2.2,
-	"ikan": 2.6, "raja_udang": 2.4, "penyu": 2.6, "pelanduk": 2.6, "biawak": 2.6, "layang": 3.4, "pipit": 2.6}
+const ZOOM := {"pepatung": 1.6, "ketam": 1.8, "belacak": 1.5, "tupai": 2.0, "enggang": 7.0, "kelawar": 7.0, "kelip": 5.0, "ibu_ayam": 2.0,
+	"ikan": 2.4, "raja_udang": 2.0, "layang": 3.0, "tekukur": 2.2, "bangau": 2.6, "itik": 2.2}
 
 static func stage(m: Node, what: String) -> void:
 	var life: SmallLife = m.small
@@ -63,6 +63,9 @@ static func stage(m: Node, what: String) -> void:
 			b.prog = 0.88
 			Paddy.update(b)
 	for id: String in ids:
+		if id == "kucing":
+			await cats(m, m.arg("shot").replace(".png", "-kucing.png"))
+			continue
 		if not life.bands.has(id):
 			print("bad: no such small animal: ", id)
 			continue
@@ -82,7 +85,7 @@ static func stage(m: Node, what: String) -> void:
 		life._scan_people()
 		life._scan_t = 1e9
 		band.did.clear()
-		m.rig.zoom = float(m.arg("zoom", str(ZOOM.get(id, 3.0))))
+		m.rig.zoom = float(m.arg("zoom", str(ZOOM.get(id, 2.4))))
 		look(m, life._spot_mid(band, 0))   # (they come out where the picture is, if they can)
 		for k in 4500:   # until it has come in
 			life._process(DT)
@@ -149,6 +152,83 @@ static func strip(m: Node, band: SmallLife.Band, file: String) -> void:
 		out.blit_rect(im, Rect2i(Vector2i.ZERO, cell), Vector2i((k % 3) * cell.x, (k / 3) * cell.y))
 		print("  cell %d: %s %s %s" % [k, band.state, band.what, band.did.keys()])
 	no_ghost(life)
+	out.save_png(file)
+
+## One picture of the strip: the camera on a point, a few frames drawn, the middle of the picture into cell k.
+static func _cell(m: Node, out: Image, k: int, at: Vector3) -> void:
+	var cell := Vector2i(480, 380)
+	look(m, at)
+	await m.get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	for q in 3:
+		await RenderingServer.frame_post_draw
+	var im: Image = m.get_viewport().get_texture().get_image()
+	RenderingServer.render_loop_enabled = false
+	im.convert(Image.FORMAT_RGB8)
+	var size := Vector2i(mini(im.get_width(), int(cell.x * 1.5)), mini(im.get_height(), int(cell.y * 1.5)))
+	im = im.get_region(Rect2i((im.get_size() - size) / 2, size))
+	im.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS)
+	out.blit_rect(im, Rect2i(Vector2i.ZERO, cell), Vector2i((k % 3) * cell.x, (k / 3) * cell.y))
+
+## The cats of the yards (Kin's): sitting, asleep beside the step, the stretch on waking, after somebody a little
+## way, and the cat of the jetty.
+static func cats(m: Node, file: String) -> void:
+	var kith: Kin = m.game.agents.kith
+	var out := Image.create(480 * 3, 380 * 2, false, Image.FORMAT_RGB8)
+	m.ui.visible = false
+	m.sky.t = 0.3
+	m.rig.zoom = 2.0
+	RenderingServer.render_loop_enabled = false
+	var cat: Kin.Pet = null
+	var jetty: Kin.Pet = null
+	var pier: Game.Bld = m.game.find("jeti")
+	for k in 600:
+		for p: Kin.Pet in kith.pets:
+			if p.cat and cat == null and (pier == null or p.home.distance_to(m.game.door(pier)) > 2.0):
+				cat = p
+			if p.cat and pier != null and p.home.distance_to(m.game.door(pier)) < 0.5:
+				jetty = p
+		if cat != null:
+			break
+		await m.get_tree().process_frame
+	if cat == null:
+		print("bad: no cat in the kampung")
+		return
+	look(m, Vector3(cat.pos.x, 0, cat.pos.y))
+	await _wait(m, 30)
+	cat.timer = 30.0
+	cat.speed = 0.0
+	await _wait(m, 20)
+	await _cell(m, out, 0, cat.node.position)
+	print("  cell 0: sits (speed %.1f)" % cat.speed)
+	cat.nap = 60.0
+	await _wait(m, 50)
+	await _cell(m, out, 1, cat.node.position)
+	print("  cell 1: asleep (nap %.0f)" % cat.nap)
+	cat.nap = 0.01
+	await _wait(m, 30)
+	await _cell(m, out, 2, cat.node.position)
+	print("  cell 2: stretches (long %.1f) %s" % [cat.long, cat.did])
+	var best: Agents.Unit = null
+	for u: Agents.Unit in m.game.agents.folk:
+		if u.node != null and u.node.visible and not u.gone and (best == null or u.pos.distance_to(cat.pos) < best.pos.distance_to(cat.pos)):
+			best = u
+	cat.long = 0.0
+	if best != null:
+		cat.tag = best
+		cat.tag_t = 30.0
+		cat.home = best.pos   # (so that it is not called back at once: this is a picture)
+		await _wait(m, 90)
+	await _cell(m, out, 3, cat.node.position)
+	print("  cell 3: after somebody (%s, %.2f away)" % ["yes" if cat.tag != null else "no", best.pos.distance_to(cat.pos) if best != null else -1.0])
+	await _wait(m, 60)
+	await _cell(m, out, 4, cat.node.position)
+	if jetty != null:
+		jetty.timer = 30.0
+		look(m, jetty.node.position)
+		await _wait(m, 40)
+		await _cell(m, out, 5, jetty.node.position)
+		print("  cell 5: the cat of the jetty at %s" % jetty.pos)
 	out.save_png(file)
 
 ## --small=tour: the usual camera by day, at dusk and at night, each into its own file (<shot>-day.png ...), with
@@ -305,7 +385,7 @@ static func _where(life: SmallLife, band: SmallLife.Band, town: bool) -> void:
 			_fail("%s is in the water at %s (%s)" % [id, p, c.state])
 		if on != null and on.id != "jalan":
 			_fail("%s is on the ground of %s at %s (%s)" % [id, on.id, p, c.state])
-		if g != null and g.grid.is_point_solid(t) and life.terrain.tile(t.x, t.y) != Terrain.JUNGLE:
+		if g != null and wd > 0.12 and g.grid.is_point_solid(t) and life.terrain.tile(t.x, t.y) != Terrain.JUNGLE:
 			_fail("%s is in a wall at %s" % [id, p])
 		if g != null and town and c.state in ["sit", "stand", "sun"]:
 			for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:

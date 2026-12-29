@@ -35,7 +35,7 @@ const KINDS := {
 		"d": ["珠颈斑鸠爱停在屋脊上咕咕叫，一有动静就一齐飞起。", "Spotted doves sit cooing on the roof ridge, and all fly up together at a fright.", "Tekukur suka bertenggek di bumbung sambil berkukur, lalu terbang serentak bila terkejut."],
 		"hours": [1.0, 0.8, 0.7, 0.0], "wet": 0.2, "count": 5, "poses": ["dove", "dove_fly"], "fly": [1], "shade": true, "sound": "coo"},
 	"bangau": {"n": ["白鹭", "Egret", "Bangau"],
-		"d": ["白鹭跟在犁后面，捡翻出来的小虫和泥鳅。", "Egrets step behind the plough for the worms and small fish it turns up.", "Bangau mengekori bajak untuk mematuk cacing dan anak ikan yang terbongkar."],
+		"d": ["白鹭跟在犁后面，捡翻出来的小虫和小鱼。", "Egrets step behind the plough for the worms and small fish it turns up.", "Bangau mengekori bajak untuk mematuk cacing dan anak ikan yang terbongkar."],
 		"hours": [0.9, 1.0, 0.6, 0.0], "wet": 0.7, "count": 3, "poses": ["egret", "egret_peck", "egret_fly"], "fly": [2], "shade": true, "sound": ""},
 	"ikan": {"n": ["跃水的鱼", "Rising Fish", "Ikan Timbul"],
 		"d": ["清晨和傍晚，鱼儿浮上来吃水面的小虫，留下一圈圈水纹。", "At dawn and dusk the fish come up for insects and leave rings on the water.", "Pagi dan senja, ikan timbul menyambar serangga dan meninggalkan riak di air."],
@@ -614,11 +614,11 @@ func _make_rings() -> void:
 	add_child(_rings)
 
 ## A ring spreads on the water at p.
-func ring(p: Vector3, size := 0.55) -> void:
+func ring(p: Vector3, size := 0.55, y := INF) -> void:
 	var k := _ring_free
 	_ring_free = (_ring_free + 1) % RINGS
 	_ring_t[k] = 0.0
-	_ring_at[k] = Vector3(p.x, Terrain.WATER_Y + 0.016, p.z)
+	_ring_at[k] = Vector3(p.x, Terrain.WATER_Y + 0.016 if y == INF else y, p.z)   # (y: the water of a paddy field lies higher)
 	_ring_size[k] = size
 
 func _run_rings(dt: float) -> void:
@@ -1074,14 +1074,31 @@ func _egrets(band: Band, dt: float) -> void:
 		var e := run[(c.k % 3) * 2 + 1]
 		var goal := c.aux
 		var pace := 0.12
-		if plough != null:   # in the furrow behind the plough, one after the other
-			var w := plough.where() - plough.heading() * (0.6 + 0.3 * c.k) + plough.heading().orthogonal() * (0.13 if c.k % 2 == 0 else -0.12)
-			goal = Vector3(w.x, a.y - 0.05, w.y)
+		if plough != null and c.n == 8:   # it has made way for the ploughman: on the bund for a moment
+			goal = c.pos
+			if c.wait <= 0.0:
+				c.n = 0
+		elif plough != null:   # in the furrow behind the plough and the ploughman, one after the other
+			var w := plough.where() - plough.heading() * (1.15 + 0.32 * c.k) + plough.heading().orthogonal() * (0.2 if c.k % 2 == 0 else -0.18)
+			var in_it := b.node.transform.affine_inverse() * Vector3(w.x, 0, w.y)
+			var plot: Rect2 = Paddy.PLOTS[1].grow(-0.1)   # (the plot that is ploughed)
+			goal = b.node.transform * Vector3(clampf(in_it.x, plot.position.x, plot.end.x), 0.04, clampf(in_it.z, plot.position.y, plot.end.y))
 			pace = 0.45
+			if person_near(Vector2(c.pos.x, c.pos.z), 0.3) != null:   # the ploughman turns back on it: up onto the bund
+				c.n = 8
+				c.wait = 5.0
+				c.state = "hop"
+				c.from = c.pos
+				c.to = a.lerp(e, c.ph)
+				c.t = 0.0
+				_note(band, "hop", 2.0)
+				continue
+			if person_near(Vector2(goal.x, goal.z), 0.3) != null:
+				goal = c.pos
 			if c.n != 9:
 				c.n = 9
 				_note(band, "plough", 8.0)
-		elif c.n == 9:   # the ploughing is over: back up onto the bund
+		elif c.n == 9 or c.n == 8:   # the ploughing is over: back up onto the bund
 			c.n = 0
 			c.aux = a.lerp(e, c.ph)
 			goal = c.aux
@@ -1103,6 +1120,8 @@ func _egrets(band: Band, dt: float) -> void:
 			_note(band, "hop", 2.0)
 			continue
 		var walking := flat.length() > 0.02
+		if walking and plough != null and person_near(Vector2(c.pos.x, c.pos.z) + flat.normalized() * 0.12, 0.16) != null:
+			walking = false   # (somebody stands in the way: it waits)
 		if walking:
 			c.pos += Vector3(flat.x, 0, flat.y).normalized() * minf(flat.length(), pace * dt)
 			c.pos.y = move_toward(c.pos.y, goal.y, dt * 0.3)
@@ -1461,7 +1480,7 @@ func _survey_land() -> void:
 				continue
 			g = g.normalized()
 			var h := p + g * (-f + 0.9)
-			if h.x > 1.0 and h.y > 1.0 and h.x < Terrain.N - 1.0 and h.y < Terrain.N - 1.0 and terrain.tile(floori(h.x), floori(h.y)) == Terrain.JUNGLE and Terrain.water_dist(h.x, h.y) > 0.3:
+			if h.x > 1.0 and h.y > 1.0 and h.x < Terrain.N - 1.0 and h.y < Terrain.N - 1.0 and terrain.tile(floori(h.x), floori(h.y)) == Terrain.JUNGLE and Terrain.water_dist(h.x, h.y) > 0.3 and Terrain.forest(h.x, h.y) > 0.2:
 				edges.append([Vector3(p.x, ground_y(p), p.y), Vector3(h.x, ground_y(h), h.y)])
 		elif f > 0.0 and f < 1.3 and trunks.size() < 30 and not seen.has(t) and terrain.has_trunk(t.x, t.y):
 			seen[t] = true
@@ -1956,7 +1975,7 @@ func _dragonflies(band: Band, dt: float) -> void:
 		for c in band.all:
 			var e: Array = band.spots[(band.at + c.k) % band.spots.size()]
 			c.home = e[0]
-			c.aux = Vector3(float(e[1]), 0, 0)
+			c.aux = Vector3(float(e[1]), 0.335 if bool(e[2]) else 0.11, 0)   # how far round its home it goes, how far under it the water lies
 			c.from = c.home + Vector3(0, 2.5, 0)
 			c.pos = c.from
 			c.to = _hover(c)
@@ -1984,6 +2003,10 @@ func _dragonflies(band: Band, dt: float) -> void:
 					c.state = "hover"
 					c.wait = _rng.randf_range(0.6, 2.8)
 					c.t = 0.0
+					if c.aux.z > 0.0:   # it has touched the water
+						c.aux.z = 0.0
+						c.wait = 0.05
+						ring(c.pos, 0.22, c.pos.y + 0.004)
 				else:
 					var e := u * u * (3.0 - 2.0 * u)
 					c.pos = c.from.lerp(c.to, e)
@@ -2009,6 +2032,11 @@ func _dragonflies(band: Band, dt: float) -> void:
 							next = other.pos + Vector3(0.06, 0.03, 0.05)
 							secs = 0.5
 							_note(band, "chase", 3.0)
+					if next == Vector3.INF and _rng.randf() < 0.3:   # down to touch the water, and up again
+						next = Vector3(c.pos.x, c.home.y - c.aux.y, c.pos.z)
+						secs = 0.3
+						c.aux.z = 1.0
+						_note(band, "dip", 2.0)
 					if next == Vector3.INF:
 						next = _hover(c)
 						_note(band, "hover", 0.0)
@@ -2337,6 +2365,10 @@ func _otters(band: Band, dt: float) -> void:
 					if k != lead.n or near.size() == 1:
 						nxt = k
 						break
+				if band.wait <= 0.0:   # time to come out: toward a reach that has a bank for it
+					for k in near:
+						if band.spots[k][1] != Vector3.INF:
+							nxt = k
 				lead.n = band.at
 				if nxt >= 0 and calm_water(_flat(band.spots[nxt][0]), 0.1):
 					band.next = nxt
@@ -2386,7 +2418,7 @@ func _otters(band: Band, dt: float) -> void:
 				c.t = -1.5
 				var ahead: Critter = band.all[c.k - 1]
 				c.pos = ahead.pos - Vector3(sin(ahead.yaw), 0, cos(ahead.yaw)) * 0.24
-				_note(band, "dive", 3.0)
+				_note(band, "fish", 3.0)
 				continue
 			_show(band, c, 0, _xf_at(c, s, 0.06 * sin(clock * 3.0 + c.ph * 6.0)))
 		else:
@@ -2766,10 +2798,10 @@ func _heron(band: Band, dt: float) -> void:
 # ---------- in the air ----------
 
 ## Where a flier is at a moment on its own endless winding way round a middle: wide loops that never repeat.
-func _loop(c: Critter, t: float, mid: Vector3, r: float, h: float, w: float, flutter: float) -> Vector3:
+func _loop(c: Critter, t: float, mid: Vector3, r: float, h: float, w: float, swing: float) -> Vector3:
 	var a := w * (1.0 + 0.31 * c.ph) * t + c.ph * 40.0
 	var b := w * 1.37 * (1.0 + 0.2 * fmod(c.ph * 7.0, 1.0)) * t + c.ph * 91.0
-	return mid + Vector3(r * sin(a), h + 0.3 * h * sin(w * 0.9 * t + c.ph * 17.0) + flutter * sin(w * 7.1 * t + c.ph * 5.0), r * 0.8 * sin(b))
+	return mid + Vector3(r * sin(a), h + swing * sin(w * 0.9 * t + c.ph * 17.0) + 0.25 * swing * sin(w * 7.1 * t + c.ph * 5.0), r * 0.8 * sin(b))
 
 ## Small bats at nightfall: they come out and hunt over the roofs, each on its own crooked way, over whatever part
 ## of the kampung is being looked at.
@@ -2788,8 +2820,8 @@ func _bats(band: Band, dt: float) -> void:
 		var to := Vector3(clampf(rig.target.x, 6.0, Terrain.N - 6.0), 0, clampf(rig.target.z, 6.0, Terrain.SEA_Z - 4.0))
 		_air_mid = _air_mid.move_toward(to, dt * 0.8)
 	for c in band.all:
-		var p := _loop(c, clock, _air_mid, 3.0 + c.ph * 2.5, 2.9 + c.ph * 0.8, 0.8, 0.1)
-		var q := _loop(c, clock + 0.05, _air_mid, 3.0 + c.ph * 2.5, 2.9 + c.ph * 0.8, 0.8, 0.1)
+		var p := _loop(c, clock, _air_mid, 3.0 + c.ph * 2.5, 3.4 + c.ph * 0.8, 0.8, 0.3)   # (over the roofs and most of the trees)
+		var q := _loop(c, clock + 0.05, _air_mid, 3.0 + c.ph * 2.5, 3.4 + c.ph * 0.8, 0.8, 0.3)
 		p.y += (1.0 - band.t) * 5.0   # down out of the dark, and up into it again
 		var dip := pow(maxf(0.0, sin(clock * 0.45 + c.ph * 30.0)), 10.0)   # now and then a swoop after something
 		p.y -= 0.55 * dip
@@ -2868,8 +2900,8 @@ func _swallows(band: Band, dt: float) -> void:
 			for c in band.all:
 				c.t += dt
 				c.to = c.to.move_toward(c.home, dt * 1.2)   # (the middle of its loops, drifting to where they hunt now)
-				var p := _loop(c, clock, c.to, r, 0.42, 1.5, 0.0)
-				var q := _loop(c, clock + 0.04, c.to, r, 0.42, 1.5, 0.0)
+				var p := _loop(c, clock, c.to, r, 0.42, 1.5, 0.13)
+				var q := _loop(c, clock + 0.04, c.to, r, 0.42, 1.5, 0.13)
 				if c.t < c.wait:   # still on its way in
 					var u := maxf(c.t, 0.0) / c.wait
 					p = c.from.lerp(p, u * u * (3.0 - 2.0 * u))
