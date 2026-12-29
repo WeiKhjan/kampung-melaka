@@ -938,6 +938,13 @@ static func _everyone(g: Game) -> Array:
 					out.append(q.u)
 	return out
 
+## Waits for something, for so many seconds of the clock at the most (pictures: frames are not all the same length).
+static func _until(m: Node, secs: float, done: Callable) -> void:
+	var spent := 0.0
+	while spent < secs and not done.call():
+		await m.get_tree().process_frame
+		spent += m.get_process_delta_time()
+
 ## A child and its mother (or father) brought together on open ground by their door, greeting one another.
 static func _family(m: Node) -> Array:
 	var g: Game = m.game
@@ -968,8 +975,8 @@ static func _family(m: Node) -> Array:
 		u.gr = 0.0
 		u.gm = null
 		u.cargo = ""
-	child.pos = spot + Vector2(-0.3, 0.2)
-	parent.pos = spot + Vector2(0.3, -0.2)
+	child.pos = spot + Vector2(0.55, 0.55)     # (a good step apart, one above the other in the picture: room for both their words)
+	parent.pos = spot + Vector2(-0.55, -0.55)
 	m.rig.target = Vector3(spot.x, 0, spot.y)
 	m.rig._has_goal = false
 	return [child, parent]
@@ -986,10 +993,13 @@ static func pose(m: Node, spec: String) -> void:
 	var first: Array = []
 	if whom == "family":
 		first = _family(m)
-		await _frames(m, 20)
-		if first.size() == 2:
-			g.agents.greet(first[0], first[1], 30.0)
-		await _frames(m, 50)
+		await _frames(m, 30)
+		if first.size() == 2:   # (turned to one another, a good step apart)
+			for k in 2:
+				var me: Agents.Unit = first[k]
+				var d: Vector2 = (first[1 - k] as Agents.Unit).pos - me.pos
+				me.node.rotation.y = atan2(d.x, d.y)
+		await _frames(m, 2)
 	elif whom == "visitor" and g.tours != null:
 		var come := false
 		for p: Tours.Party in g.tours.parties:
@@ -1009,17 +1019,40 @@ static func pose(m: Node, spec: String) -> void:
 		m.rig.target = g.fest.scene_at()
 		m.rig._has_goal = false
 		await _frames(m, 6)
+	elif whom == "doing" and g.find(str(m.arg("at"))) != null:   # (the people of that place, once they are at their work)
+		var b: Game.Bld = g.find(str(m.arg("at")))
+		await _until(m, 45.0, func() -> bool:
+			first.clear()
+			for u in g.agents.folk:
+				if u.work == b and u.state == "work" and u.node.visible:
+					first.append(u)
+			return first.size() >= mini(2, int(D.B[b.id].get("workers", 1))))
+		await _until(m, 1.5, func() -> bool: return false)
+	elif Says.TIERS.has(whom):   # (until two people whose nearest words are of that kind are in the picture)
+		await _until(m, 45.0, func() -> bool:
+			var seen := 0
+			var s: Vector2 = m.get_viewport().get_visible_rect().size
+			for u: Agents.Unit in _everyone(g):
+				if bub._can(u, s):
+					var ts := Says.tiers(g, u, u.mate if u.state == "chat" else null)
+					seen += int(not ts.is_empty() and str((ts[0] as Array)[0]) == whom)
+			return seen >= 2)
 	if spec.ends_with(",rain"):   # (a shower, and a moment for people to run for the eaves)
 		g.sky.raining = true
 		g.sky.next_rain = 9999.0
 		await _frames(m, 300)
+		for u: Agents.Unit in _everyone(g):
+			if u.state == "shelter":
+				first.append(u)
 	var size: Vector2 = m.get_viewport().get_visible_rect().size
 	var mid := size * 0.5
 	var slot := int(Luck.ms() / 1000.0 / Bubbles.SLOT)
 	var l: Array = []
+	var inside := 0
 	for u: Agents.Unit in _everyone(g):
 		if not bub._can(u, size) or u == m.walk.who:
 			continue
+		inside += 1
 		var ts := Says.tiers(g, u, u.mate if u.state == "chat" else null)
 		if ts.is_empty() and u.gr <= 0.0:
 			continue
@@ -1027,32 +1060,63 @@ static func pose(m: Node, spec: String) -> void:
 		var d: float = (m.rig.screen_of(u.node.position + Vector3(0, 0.8, 0)) as Vector2).distance_to(mid)
 		l.append([d - (4000.0 if first.has(u) else (2000.0 if top == whom else 0.0)), u])
 	l.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	if first.size() >= n and (whom == "doing" or whom == "family"):   # (the people the picture is about, nobody passing by)
+		l = l.filter(func(x: Array) -> bool: return first.has(x[1]))
 	var chosen: Array[Agents.Unit] = []
 	for e: Array in l:
 		var u: Agents.Unit = e[1]
 		var free := chosen.size() < n
-		for o in chosen:
+		for o in (chosen if whom != "family" else []):
 			var apart: Vector2 = ((m.rig.screen_of(o.node.position) as Vector2) - (m.rig.screen_of(u.node.position) as Vector2)).abs()
-			free = free and (apart.x > 200.0 or apart.y > 90.0)
+			free = free and (apart.x > 205.0 or apart.y > 64.0)
 		if free:
 			chosen.append(u)
+	print("TALK pose: %d people in the picture, %d with something to say, %d chosen (zoom %.1f, hour %.2f)" % [inside, l.size(), chosen.size(), m.rig.zoom, g.sky.t])
 	var shot: String = m.arg("shot")
+	# what each of them says is settled at this one moment, in all three languages (the kampung goes on meanwhile)
+	var about: PackedStringArray = str(m.arg("about")).split(",", false)   # --about=rain,shelter: such words first
+	var words: Array = []
+	var used: Array = []
+	for u in chosen:
+		var mate: Agents.Unit = u.mate if u.state == "chat" else null
+		var greeting := u.gr > 0.0 and u.gm != null
+		if whom == "family" and first.size() == 2 and first.has(u):   # (what the two of them say to one another)
+			mate = first[1 - first.find(u)]
+			greeting = false
+		var salt := slot
+		for k in 80:   # (a line they would say now, by preference one of those asked for, and not what another says)
+			var sd := Says.choose(g, u, slot + k, [], mate)
+			var fits := about.is_empty()
+			for pre in about:
+				fits = fits or sd.key.begins_with(pre)
+			if fits and not used.has("%s/%s" % [sd.key, sd.text]):
+				salt = slot + k
+				used.append("%s/%s" % [sd.key, sd.text])
+				break
+		var three: Array = []
+		for lang in 3:
+			L.lang = lang
+			var text := ""
+			if greeting:
+				text = Says.hail(g, u, u.gm) if Says.begins(g, u, u.gm) else Says.reply(g, u, u.gm)
+			if text == "":
+				text = Says.choose(g, u, salt, [], mate).text
+			three.append(text)
+		words.append([u, three, u.anim, Says.choose(g, u, salt, [], mate).tier if not greeting else "greeting"])
 	for lang in 3:
 		L.lang = lang
 		m.ui.rebuild()
 		bub.clear()
+		bub.quiet.clear()
 		var told: PackedStringArray = []
-		for u in chosen:
-			var text := ""
-			if u.gr > 0.0 and u.gm != null:
-				text = Says.hail(g, u, u.gm) if Says.begins(g, u, u.gm) else Says.reply(g, u, u.gm)
-			if text == "":
-				text = Says.choose(g, u, slot, bub.showing(), u.mate if u.state == "chat" else null).text
+		for e: Array in words:
+			var u: Agents.Unit = e[0]
+			var text := str((e[1] as Array)[lang])
 			if text == "":
 				continue
 			bub.say(u, text, 999.0)
 			bub.says[-1][2] = 990.0   # (well past its fading in)
-			told.append("%s (%s, %s): %s" % [g.agents.name_of(u), u.role, u.anim, text])
+			told.append("%s (%s, %s, %s): %s" % [g.agents.name_of(u), u.role, e[2], e[3], text])
 		print("TALK pose %s | %s" % [L.NAMES[lang], " | ".join(told)])
 		RenderingServer.render_loop_enabled = true
 		for k in 6:
@@ -1073,5 +1137,6 @@ static func check(m: Node) -> void:
 	_words(m)
 	await _moments(m)
 	await _town(m)
+	_bad += await ReviewDoing.check(m)   # the small pictures over heads: what people are doing
 	L.lang = was
 	print("TALK all well" if _bad == 0 else "TALK %d wrong" % _bad)

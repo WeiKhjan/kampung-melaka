@@ -600,6 +600,9 @@ func _ready() -> void:
 		if arg("talk") != "":   # review: the words of the people in the picture held over their heads, in each language
 			await ReviewTalk.pose(self, arg("talk"))
 			return
+		if arg("doing") != "":   # review: waits until so many of the small pictures over heads are up, then the picture
+			await ReviewDoing.pose(self, arg("doing"))
+			return
 		if arg("bench") != "":
 			await Review.bench(self, float(arg("bench")))
 			if arg("weigh") != "":

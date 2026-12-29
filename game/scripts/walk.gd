@@ -33,6 +33,7 @@ var say: Label               # what they are saying (Talk)
 var shy := false             # a photograph is being taken: the card keeps out of it
 var talk_layer: Control      # a few words over the heads of people greeting or chatting, when the view is close
 var bubbles: Bubbles         # ...and who puts them there (what is said: Says)
+var doing: Doing             # small pictures over heads: what somebody has just begun to do
 var _key := ""
 var _acts_key := ""
 var _held := 0.0             # the player has moved the view: wait a little before going back
@@ -113,6 +114,7 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	talk_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(talk_layer)
 	bubbles = Bubbles.new(self)
+	doing = Doing.new(self)
 	card = PanelContainer.new()
 	root.add_child(card)
 	acts = ui.hbox(10)
@@ -556,6 +558,7 @@ func _choose(opt: String) -> void:
 ## is near enough: words that fit the moment (Says), put over their heads by Bubbles.
 func _chatter(dt: float) -> void:
 	bubbles.frame(dt)
+	doing.frame(dt)
 
 ## People with something to say (not the cat).
 static func speaks(u: Agents.Unit) -> bool:

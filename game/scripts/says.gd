@@ -287,8 +287,8 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 		"birth":
 			_add(nw, ["birth_family" if _household(g, u) else "birth_news"])
 	if u.role == "villager" or u.role == "kin":
-		for h: Agents.Unit in g.agents.heroes:
-			if not h.gone and h.node.visible and h.pos.distance_to(u.pos) < 4.0:
+		for h: Agents.Unit in g.agents.heroes:   # (whoever has their hands free, with a hero a few steps away)
+			if free and not h.gone and h.node.visible and h.pos.distance_to(u.pos) < 2.5:
 				_add(nw, ["to_hero"])
 				break
 		if not _built.is_empty() and int(_built["day"]) == g.day and (_built["at"] as Vector2).distance_to(u.pos) < 7.0:
