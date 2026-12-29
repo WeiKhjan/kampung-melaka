@@ -1136,7 +1136,7 @@ const T := {
 	"water_first": ["%s去打水了：家里的水缸该添水了。", "%s is off to fetch water for the jar at home.", "%s pergi mengambil air untuk tempayan di rumah."],
 	"water_days": ["够用 %s 天", "water for %s days", "air untuk %s hari"],
 	"water_none": ["缺水", "short of water", "kekurangan air"],
-	"water_short_n": ["%d 户人家缺水", "%d homes short of water", "%d rumah kekurangan air"],
+	"water_short_n": ["%d 户人家缺水", "Homes short of water: %d", "Rumah kekurangan air: %d"],
 	"tip_water_jar": ["门前的水缸。住在这里的每个人每天用 %s 份水；快用完时，家里有空的人会到最近的水井或仓库打一趟水（%d 份）。水缸空了，大家只是少一点开心。", "The water jar by the steps. Each person living here uses %s water a day; before it runs out, someone of the household who is free fetches a load (%d) from the nearest Well or store. An empty jar only makes people a little less happy.", "Tempayan di tepi tangga. Setiap penghuni menggunakan %s air sehari; sebelum habis, ahli rumah yang lapang mengambil satu pikulan (%d) dari perigi atau stor terdekat. Tempayan kosong hanya mengurangkan sedikit kegembiraan."],
 	"pref": ["由谁来做", "Staff from", "Pekerja dari"],
 	"pref_all": ["谁都可以来做", "Anybody may work here", "Sesiapa pun boleh bekerja di sini"],

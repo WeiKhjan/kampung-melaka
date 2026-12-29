@@ -12,7 +12,7 @@ extends RefCounted
 ##
 ## Which vessel is seen is told from outside (Chars.set_cue): cue.x 0 a water pot (a dark burnished gourd-necked pot, a
 ## buyung or labu), 1 two of them with their shoulder pole, 2 bamboo tubes (Kadazan-Dusun, Iban); cue.y how high the
-## ground under the vessel is (the Well's plinth); cue.z where the vessel was borne (0 head, 1 pole, 2 shoulder).
+## ground under the vessel is (the Well's plinth); cue.z where the vessel was borne (0 head, 1 pole, 2 shoulder, 3 arms).
 ## The same pots and tubes are what Cargo shows in the looks "buyung" and "buluh".
 ##
 ## Look at it:  --sheet="s:petani_f:0:water_pour:8"   --sheet="s:kadazan:0:water_draw:8:1:0.75"
@@ -213,7 +213,9 @@ static func _pour(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var flow := Anim.hill(c, 1.75, 1.95, 3.3, 3.5)
 	# where the middle of the vessel is
 	var from := Vector3(0, 0.6, 0.0)
-	if r.cue.z > 1.5:
+	if r.cue.z > 2.5:
+		from = Vector3(0, 0.23, 0.13)
+	elif r.cue.z > 1.5:
 		from = Vector3(-0.1, 0.4, -0.02)
 	elif r.cue.z > 0.5:
 		from = Vector3(0, 0.2, 0.16)
@@ -224,7 +226,7 @@ static func _pour(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var rest := Vector3(seen.x, r.cue.y + h, seen.y)
 	var mid := from.lerp(held, take).lerp(high, over).lerp(rest, down)
 	var tilt := tip * (1.72 + more * 0.42 if not bamboo else 1.62 + more * 0.3) + shake * sin(t * 26.0) * 0.07
-	if r.cue.z > 1.5:
+	if r.cue.z > 1.5 and r.cue.z < 2.5:
 		tilt += (1.0 - take) * 1.35   # (it lay along the shoulder)
 	_tilted(p, mid, h, tilt - (down * 0.42 if bamboo else 0.0))   # (tubes do not stand: they are leant on the jar)
 	_vessel(r)

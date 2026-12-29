@@ -113,6 +113,8 @@ static func task(g: Game, u: Agents.Unit) -> Array:
 			"drill":
 				return ["drill", ["keris"], ""]
 		return []
+	if u.wt != 0:   # fetching water for their own house (HomeWater): anybody of the household, the old too
+		return g.water.task(u)
 	if u.role != "villager":
 		return []
 	var b := u.work
@@ -153,6 +155,8 @@ static func mine(g: Game, u: Agents.Unit, act: String, job: Game.Bld) -> Array:
 	if act == "fell" or act == "twigs":
 		return ["clear", ["tree", "kayu"], "do_clear"]
 	if u.pack != "" and u.cargo != "":
+		if u.cargo == "air" and u.dst != null and u.dst == u.home:   # drawn at the Well for their own jar
+			return ["carry:air:" + u.dst.id, ["air", "right", u.dst.id], ""]
 		return ["carry:%s:" % u.cargo, [u.cargo], ""]
 	return task(g, u)
 

@@ -1,6 +1,8 @@
 class_name ReviewWater
 extends RefCounted
 ## --check=water (with --demo=city): every household's water jar (HomeWater).
+##   0. whoever is out for water says so, over their head in pictures and in words, at every stage; an old person's stick
+##      is out of the hand while the hands are full; the pot is on the head only where nothing on the head is in its way;
 ##   a. a jar goes down by the number of people who live in the house, and by nothing else;
 ##   b. when it runs low somebody of the household who is free fetches water at the nearest place that has some: at a
 ##      Well what the jar gains is what left the Well, at a store what left the town's stores; the stores' last water
@@ -135,11 +137,85 @@ static func check(m: Node) -> void:
 	print("water: %d people in %d homes, %d Wells, the stores hold %d water; a day is %d s" % [g.pop, _homes(g).size(), _wells(g).size(), int(g.res["air"]), int(DaySky.DAY_LEN)])
 	_ok(w.on() and HomeWater.used, "households use water in the kampung")
 	var only: String = m.arg("part")   # (while working on it: --part=fetch,calm)
-	var parts := {"use": _use, "fetch": _fetch, "short": _short, "calm": _festival, "save": _save, "supply": _supply}
+	var parts := {"look": _look, "use": _use, "fetch": _fetch, "short": _short, "calm": _festival, "save": _save, "supply": _supply}
 	for k: String in parts:
 		if only == "" or k in only.split(","):
 			await (parts[k] as Callable).call(m)
 	print("WATER all well" if _bad == 0 else "WATER: %d things are wrong" % _bad)
+
+# ---------- 0. what is seen and said of it ----------
+
+const STAGES := {HomeWater.HOME: "home for the vessel", HomeWater.OUT: "to the Well", HomeWater.WAIT: "waiting", HomeWater.DRAW: "drawing", HomeWater.BACK: "on the way home", HomeWater.POUR: "pouring", HomeWater.FEET: "washing feet"}
+
+static func _look(m: Node) -> void:
+	var g: Game = m.game
+	var w := g.water
+	var a := g.agents
+	HomeWater.hold = true
+	_all_in(g)
+	_calm(g, 0.4)
+	var well: Game.Bld = _wells(g)[0]
+	# an old person with a stick (of a household with a jar), and a grown one
+	var old: Agents.Unit = null
+	var one: Agents.Unit = null
+	for u: Agents.Unit in a.kin + a.folk:
+		if u.home == null or not w.is_home(u.home) or not w._free(u):
+			continue
+		if u.age == 2 and old == null and (u.node.get_meta(&"rig") as Anim.Rig).stick != "":
+			old = u
+		elif u.age == 1 and u.role == "villager" and one == null:
+			one = u
+	_ok(old != null and one != null, "an old person with a walking stick, and a grown one, are there to send")
+	if old == null or one == null:
+		return
+	a.kith._leave_scene(old)   # (whatever they were at with others)
+	var lang := L.lang
+	for u: Agents.Unit in [one, old]:
+		var rig: Anim.Rig = u.node.get_meta(&"rig")
+		var kind := w.kind_of(u)
+		var house: String = u.home.id
+		var want := {HomeWater.HOME: ["walk", "perigi"], HomeWater.OUT: ["walk", "perigi"], HomeWater.WAIT: [], HomeWater.DRAW: ["air"], HomeWater.BACK: ["air", "right", house], HomeWater.POUR: ["air", "right", house], HomeWater.FEET: []}
+		var lines := {HomeWater.HOME: "water_go", HomeWater.OUT: "water_go", HomeWater.WAIT: "water_wait", HomeWater.DRAW: "water_draw", HomeWater.BACK: "water_home", HomeWater.POUR: "water_pour", HomeWater.FEET: "water_pour"}
+		var wrong: PackedStringArray = []
+		var stick: PackedStringArray = []
+		for st: int in STAGES:
+			var tr := w.place(u, well, kind, st)
+			await Review._frame(m)
+			await Review._frame(m)
+			var t := Doing.task(g, u)
+			var pics: Array = t[1] if not t.is_empty() else []
+			if pics != want[st] or not pics.all(func(k: String) -> bool: return Doing.pic_ok(k)):
+				wrong.append("%s: the pill shows %s" % [STAGES[st], str(pics)])
+			if Says.doing(g, u) != [lines[st]] or Says.lines(lines[st]).size() < 2 or Says.tier_of(lines[st]) != "doing":
+				wrong.append("%s: speaks from %s" % [STAGES[st], str(Says.doing(g, u))])
+			if rig.stick != "" and st != HomeWater.HOME and rig.ids.has(rig.stick):
+				stick.append(STAGES[st])
+			if w.trips.has(u):
+				u.loot = 0.0
+				w._end(tr)
+		_ok(wrong.is_empty(), "%s (%s), at %d stages: the pill over the head and the words are about the water%s" % [a.name_of(u), "old" if u.age == 2 else "grown", STAGES.size(), "" if wrong.is_empty() else "; WRONG " + "; ".join(wrong)])
+		if u == old:
+			_ok(stick.is_empty(), "the walking stick is put by while the hands are full of the vessel%s" % ("" if stick.is_empty() else "; in the hand while " + ", ".join(stick)))
+	L.lang = lang
+	# the pot on the head: every woman's dress there is, young and old
+	var flat: PackedStringArray = []
+	var high: PackedStringArray = []
+	var u2 := Agents.Unit.new()
+	var looks: Array = [["petani_f", ""], ["nyonya", ""], ["cina_f", ""], ["india_f", ""]]
+	for id: String in Outfits.SETS:
+		if id.contains("_f_") and not id.begins_with("kadazan") and not id.begins_with("iban"):
+			looks.append([D.COMM_INFO[id.get_slice("_", 0)]["f"], id])
+	for e: Array in looks:
+		for age: int in [1, 2]:
+			u2.node = Chars.make(e[0], 0, age, e[1])
+			var top := (u2.node.get_meta(&"rig") as Anim.Rig).head_top
+			(flat if HomeWater.way(u2, 0) == 1 else high).append("%s%s %.3f" % [e[1] if e[1] != "" else e[0], " (old)" if age == 2 else "", top])
+			u2.node.free()
+	u2.node = null
+	print("    on the head: %s" % ", ".join(flat))
+	print("    in the arms: %s" % ", ".join(high))
+	_ok(flat.size() >= 10 and high.size() >= 1 and Cargo.bear(Cargo.pack("buyung", 0, 2)) == "carry", "a pot goes on the head over %d of the women's dresses; over the other %d, with the hair dressed high, it is borne in both arms" % [flat.size(), high.size()])
+	HomeWater.hold = false
 
 # ---------- a. the jar ----------
 

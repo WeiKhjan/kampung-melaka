@@ -1193,7 +1193,7 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 		if _deed.has("sound"):
 			main.sfx.play_at(_deed["sound"], u.node.position, 0.7)
 		if _deed.get("do", "") in ["draw", "pour"]:   # which vessel is theirs (AnimsWater)
-			Chars.set_cue(u.node, Vector3(g.water.kind_of(u), 0.03 if b.id == "perigi" and b.lvl >= 2 else 0.0, g.water.kind_of(u)))
+			Chars.set_cue(u.node, Vector3(g.water.kind_of(u), 0.03 if b.id == "perigi" and b.lvl >= 2 else 0.0, HomeWater.CUE[HomeWater.way(u, g.water.kind_of(u))]))
 			u.at = 0.0
 		if _deed.has("play") and play == null:   # one that is played, not watched
 			play = Play.make(_deed["play"])

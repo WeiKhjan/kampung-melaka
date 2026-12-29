@@ -72,6 +72,7 @@ const MORE_EACH := 25      # ... and one more for every so many people above the
 const MOST_OUT := 8        # ... but never more than this
 const LATE := 30.0         # seconds after bedtime by which the last of them is home
 const SOON := 0.75         # days of water: the last free place on the road is kept for a home with less
+const FLAT := 0.635         # a head no higher than this has room for a pot (Anim.Rig.head_top)
 const NAME := "HomeJar"
 const BAMBOO := ["kadazan", "iban"]
 
@@ -83,7 +84,7 @@ class Trip:
 	var src: Game.Bld
 	var t := 0.0        # seconds in this stage
 	var n := 0          # buckets tipped
-	var kind := 0       # 0 a pot on the head, 1 two pots on a pole, 2 bamboo tubes over the shoulder
+	var kind := 0       # 0 a pot on the head (or in the arms: way), 1 two pots on a pole, 2 bamboo tubes over the shoulder
 	var since := 0.0    # when they came to the Well: who came first draws first
 
 var g: Game
@@ -371,7 +372,8 @@ func send(u: Agents.Unit) -> bool:
 	# never at the cost of work or sleep: there and back before their own work begins, and before bedtime
 	var a := g.agents
 	var far := u.pos.distance_to(g.door(home)) * (0.4 if D.is_store(src.id) else 1.0) + 2.0 * g.door(home).distance_to(g.door(src))
-	var est := far / (D.WALK * (0.8 if u.age == 2 else 1.0)) + 32.0
+	var stick: bool = u.age == 2 and (u.node.get_meta(&"rig") as Anim.Rig).stick != ""   # (who walks with a stick takes longer)
+	var est := far / (D.WALK * (0.8 if u.age == 2 else 1.0) * (Agents.STICK_PACE if stick else 1.0)) + 32.0
 	if u.work != null and not a.on_holiday(u) and _until(float(D.shift(u.work.id)[0])) < est:
 		return false
 	if (_until(Kin.ALL_IN) < est) if u.role == "kin" else (_until(D.SLEEP_AT) + LATE < est):
@@ -404,8 +406,17 @@ func send(u: Agents.Unit) -> bool:
 
 # ---------- the trip ----------
 
+## How somebody bears the household's vessel (the ways of Cargo: 1 on the head, 2 a pole, 3 the shoulder). The one pot
+## goes on the head, but in both arms (0) where the hair is dressed high, or a comb or a peaked hat is in the way.
+static func way(u: Agents.Unit, kind: int) -> int:
+	if kind != 0:
+		return kind + 1
+	return 1 if (u.node.get_meta(&"rig") as Anim.Rig).head_top <= FLAT else 0
+
+const CUE := [3, 0, 1, 2]   # the way of bearing it, as AnimsWater is told it (cue.z)
+
 func pack_of(tr: Trip, full: bool) -> String:
-	return Cargo.pack("buluh" if tr.kind == 2 else "buyung", [1, 2, 3][tr.kind], 2 if full else 0)
+	return Cargo.pack("buluh" if tr.kind == 2 else "buyung", way(tr.u, tr.kind), 2 if full else 0)
 
 ## The vessel in hand (a pack, as any load is), on the way to `to`.
 func _bear(tr: Trip, full: bool, from: Game.Bld, to: Game.Bld) -> void:
@@ -441,7 +452,7 @@ func _setting(tr: Trip) -> bool:
 
 func _cue(tr: Trip, y := 0.0) -> void:
 	if is_instance_valid(tr.u.node):
-		Chars.set_cue(tr.u.node, Vector3(tr.kind, y, tr.kind))
+		Chars.set_cue(tr.u.node, Vector3(tr.kind, y, CUE[way(tr.u, tr.kind)]))
 
 ## One step of a carrying leg; true when they have arrived.
 func _haul(u: Agents.Unit, dt: float) -> bool:
@@ -850,7 +861,39 @@ func note() -> String:
 
 ## What the player's own villager shows in hand: the household's vessel, filled at the Well ("" none).
 func tote(u: Agents.Unit) -> String:
-	return Cargo.pack("buluh" if kind_of(u) == 2 else "buyung", [1, 2, 3][kind_of(u)], 2) if u.cargo == "air" and u.loot > 0.0 and u.wt == NONE and on() else ""
+	return Cargo.pack("buluh" if kind_of(u) == 2 else "buyung", way(u, kind_of(u)), 2) if u.cargo == "air" and u.loot > 0.0 and u.wt == NONE and on() else ""
+
+## What somebody on a trip is doing, as the small pill over their head tells it (Doing.task): first on foot to the
+## Well (or the store), the water while it is drawn, then the water, an arrow and the house it is for.
+func task(u: Agents.Unit) -> Array:
+	var tr: Trip = trips.get(u)
+	if tr == null:
+		return []
+	match u.wt:
+		STORE:
+			return ["water:go", ["walk", "air"], ""]
+		HOME, OUT:
+			return ["water:go", ["walk", tr.src.id], ""] if tr.src != null else []
+		STEP, DRAW:
+			return ["water:draw", ["air"], ""]
+		BACK, POUR:
+			return ["water:home", ["air", "right", tr.home.id], ""]
+	return []
+
+## ...and the set of lines they would speak from about it (Says.doing; "" = not out for water).
+func saying(u: Agents.Unit) -> String:
+	match u.wt:
+		STORE, HOME, OUT:
+			return "water_go"
+		WAIT:
+			return "water_wait"
+		STEP, DRAW:
+			return "water_draw"
+		BACK:
+			return "water_home"
+		POUR, FEET:
+			return "water_pour"
+	return "water_home" if u.cargo == "air" and u.home != null and u.dst == u.home else ""   # (the player's own villager)
 
 # ---------- the save ----------
 
