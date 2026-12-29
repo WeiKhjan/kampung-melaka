@@ -155,7 +155,7 @@ const LINES := {
 	],
 	# (the Smelting House of the metal chain: ore washed, the twin bellows, blocks tied in tens)
 	"job_relau": [
-		["风箱一下一下，炉火就旺。", "Stroke by stroke, the bellows wake the fire.", "Sehembus demi sehembus, api relau marak."],
+		["风箱一下一下，炉火就旺。", "Stroke by stroke, the bellows wake the fire.", "Hembus demi hembus, api pun marak."],
 		["矿砂淘得净，锡才亮。", "Wash the ore clean and the tin runs bright.", "Bijih dibasuh bersih, timah pun berkilat."],
 		["十块一捆，用藤条扎好。", "Ten blocks to a bundle, tied with rattan.", "Sepuluh jongkong seberkas, diikat rotan."],
 		["倒锡水手要稳，别溅出来。", "A steady hand when you pour, or it spits.", "Tuang timah biar tenang, nanti terpercik."],
