@@ -268,13 +268,15 @@ static func _wilds(m: Node) -> void:
 		"the stores run out of timber: the stack is carried in (%d loads) and the next logs go straight to the stores (%d units)" % [_loads(g, from, "store", "kayu").size(), int(float(g.piles.past.get("kayu", 0.0)) - past0)])
 	# the hunters: a load of meat in hand (as after the cutting up) with plenty in the stores, then with none
 	_calm(g)
-	var hunter: Agents.Unit = null
-	for u: Agents.Unit in g.agents.folk:
-		if u.work == lodge and u.loot <= 0.0 and u.ill <= 0.0:
-			hunter = u
-			break
+	var free := func() -> Agents.Unit:   # (all of them may be on their way home with meat just now: until one has empty hands)
+		for u: Agents.Unit in g.agents.folk:
+			if u.work == lodge and u.loot <= 0.0 and u.ill <= 0.0:
+				return u
+		return null
+	await _run(m, 120.0, func() -> bool: return free.call() != null)
+	var hunter: Agents.Unit = free.call()
 	if hunter == null:
-		_ok(false, "no hunter to be had")
+		_ok(false, "no hunter to be had in 120 s: %s" % ", ".join(g.agents.folk.filter(func(u: Agents.Unit) -> bool: return u.work == lodge).map(func(u: Agents.Unit) -> String: return "%s, %s in hand, ill %s" % [u.state, u.loot, u.ill])))
 		return
 	var a := g.agents
 	for way: String in ["home", "stores"]:
