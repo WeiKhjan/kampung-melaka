@@ -564,7 +564,7 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 				b.cyl(0.0105, 0.0105, 0.004, 0, 0.0, 0.0425, Color(0.42, 0.4, 0.42), MB.COL, 5, Vector3(PI * 0.5, 0, 0))   # the grey ring of the end grain
 			b.base = o
 		"serat":   # hanks of pale fibre, tied round the middle, the ends loose
-			ModelsCloth.fibre(b, o, 2 + s)
+			ModelsCloth.fibre(b, o, 2 + s, 7 if s < 2 else 5)
 			b.base = o
 		"hanks":   # bright cotton thread off the ship, in twisted hanks
 			ModelsCloth.hanks(b, o, 3 + s)

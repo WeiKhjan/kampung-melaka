@@ -60,7 +60,7 @@ const DECK := Rect2(0.06, 0.86, 1.42, 0.92)   # x, z, width, depth
 const AT_WEAVE := Vector3(0.24, FLOOR, 1.5)   # facing the post on the right
 const LOOM_POST := Vector3(0.98, FLOOR, 1.5)  # a post of the house: the loom is tied to it
 const AT_SPIN := Vector3(1.2, FLOOR, 1.2)
-const AT_TWIST := Vector3(0.58, FLOOR, 1.12)
+const AT_TWIST := Vector3(0.34, FLOOR, 1.1)      # (clear of the loom's post as the camera sees it)
 const RAIL := Vector3(0.62, FLOOR + 0.5, 0.96)   # the middle of the rail of skeins under the eaves; along x
 const RAIL_LEN := 1.0
 const HANKS := 6                              # hanks of ship thread that find room on it
@@ -185,19 +185,19 @@ static func folded(b: MB, o: Transform3D, n: int, dyed: bool, from := 0) -> void
 # ---------- fibre and thread ----------
 
 ## `n` bundles of combed fibre side by side on the frame `o`: long pale strands tied round the middle, loose at the ends.
-static func fibre(b: MB, o: Transform3D, n: int) -> void:
+static func fibre(b: MB, o: Transform3D, n: int, strands_ := 7) -> void:
 	for k in n:
 		var up := 1 if k >= 3 else 0
 		var z := ((k - (mini(n, 3) - 1) * 0.5) * 0.058) if up == 0 else ((k - 3) - (n - 4) * 0.5) * 0.06
 		b.base = o * Transform3D(Basis(Vector3.UP, 0.07 * ((k * 2) % 3 - 1)), Vector3(0, 0.032 + up * 0.046, z))
-		tress(b, 0.115, 0.027, k)
+		tress(b, 0.115, 0.027, k, strands_)
 	b.base = o
 
 ## One bundle along x about the origin.
-static func tress(b: MB, half: float, r: float, k := 0) -> void:
-	for j in 7:
-		var a := TAU * j / 6.0
-		var q := 0.0 if j == 6 else r * 0.62
+static func tress(b: MB, half: float, r: float, k := 0, n := 7) -> void:   # (n - 1 strands round one in the middle)
+	for j in n:
+		var a := TAU * j / (n - 1.0)
+		var q := 0.0 if j == n - 1 else r * 0.62
 		var c := cos(a + k) * q
 		var s := sin(a + k) * q
 		var ln := half * (1.0 - 0.09 * ((j * 2 + k) % 3))
@@ -571,6 +571,8 @@ static func _tenun(b: MB, lvl: int) -> void:
 	mat(b, AT_WEAVE.x + 0.06, FLOOR, AT_WEAVE.z, 0.44, 0.34, Color(0.78, 0.6, 0.36))
 	mat(b, AT_SPIN.x + 0.02, FLOOR, AT_SPIN.z + 0.1, 0.42, 0.46, Color(0.86, 0.74, 0.46))
 	mat(b, AT_TWIST.x, FLOOR, AT_TWIST.z + 0.02, 0.3, 0.3, Color(0.7, 0.5, 0.32))
+	if lvl >= 2:   # (a third pair of hands twists yarn as well)
+		mat(b, 0.74, FLOOR, 1.1, 0.28, 0.28, Color(0.7, 0.5, 0.32))
 	# ---- the spinning wheel's stand (the wheel itself: ClothScene)
 	b.base = spin_frame()
 	wheel_stand(b)

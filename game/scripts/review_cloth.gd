@@ -140,7 +140,7 @@ static func pose(m: Node, how: String) -> void:
 ## Somebody who has a routine there does it at these places: [building, slot, motion, where, facing].
 const SPOTS := [["pondok_serat", 0, "peel_bark", ModelsCloth.AT_PEEL, 90.0], ["pondok_serat", 0, "beat_bark", ModelsCloth.AT_BEAT, 0.0],
 	["pondok_serat", 1, "comb_fibre", ModelsCloth.AT_COMB, 0.0], ["tenun", 0, "weave_strap", ModelsCloth.AT_WEAVE, 90.0],
-	["tenun", 1, "spin_wheel", ModelsCloth.AT_SPIN, ModelsCloth.SPIN_FACE], ["tenun", 0, "twist_yarn", ModelsCloth.AT_TWIST, 30.0]]
+	["tenun", 1, "spin_wheel", ModelsCloth.AT_SPIN, ModelsCloth.SPIN_FACE], ["tenun", 0, "twist_yarn", ModelsCloth.AT_TWIST, 50.0]]
 const MOTIONS := {"pondok_serat": ["peel_bark", "beat_bark", "comb_fibre"], "tenun": ["twist_yarn", "spin_wheel", "weave_strap"], "celup": ["stir_dye", "lift_dye", "hang_dyed"]}
 
 static func _still(g: Game) -> void:
@@ -303,8 +303,8 @@ static func check(m: Node) -> void:
 
 	var asked := {}   # (ships buy what the stores are fullest of, by its worth: so the stores are filled with cloth)
 	var res0: Dictionary = g.res.duplicate()
-	g.res["kain"] = 2000.0
-	g.res["kain_celup"] = 2000.0
+	for r: String in g.res:
+		g.res[r] = 500.0 if r in ["kain", "kain_celup"] else 20.0
 	for k in 60:
 		for kind: String in ["junk", "dhow"]:
 			for q: Dictionary in g.make_deals(kind):
