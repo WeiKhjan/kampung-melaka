@@ -985,8 +985,8 @@ func _call_guests(out: Vector2) -> void:
 		var gst := Guest.new()
 		gst.u = u
 		gst.rite = _rite_of(u, k % 2 == 0)
-		var ang := (k - (n - 1) * 0.5) * 0.5
-		gst.spot = s.pos + out.rotated(ang) * (1.25 + 0.18 * (k % 2))
+		var ang := (k - (n - 1) * 0.5) * 0.46
+		gst.spot = s.pos + out.rotated(ang) * (1.6 + 0.25 * (k % 2))   # (a wide half ring: he is seen between them)
 		u.director = self   # (Agents lets go of them at its next step: then they set out)
 		guests.append(gst)
 

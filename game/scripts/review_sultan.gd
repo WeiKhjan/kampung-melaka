@@ -650,7 +650,7 @@ static func stage(m: Node, spec: String) -> void:
 				_run(m, maxf(secs, 2.4))
 			else:
 				if crowd[0] != null:
-					(crowd[0] as Agents.Unit).pos = s.pos + Vector2(0.5, 0.42)
+					(crowd[0] as Agents.Unit).pos = s.pos + Vector2(0.42, -0.5)   # (beside him as the camera sees it)
 				_run(m, 2.0)
 				c._near_at = 0.0
 				c.do("alms")

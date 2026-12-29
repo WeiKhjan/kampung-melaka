@@ -68,9 +68,36 @@ The game already knew one rule: Muslims do not work where rice wine is made or p
 - **Rice wine and betel in Sabah.** Tapai and lihing as hospitality are described mostly around Kaamatan [19]; betel
   (*moginggat*) as a social habit of older Dusun women [21]. Both are shown as an offer at the door, not as a ritual.
 
+## Before the ruler (the Sultan's Birthday only)
+
+On one day of the year the Sultan walks through the kampung, and the player may walk as him (`court.gd`). Nobody
+is made to bow by a rule of the game: it is a treat, and it is never part of a Cabaran run. What people do then:
+
+| Who | What is shown | Motion |
+|---|---|---|
+| Malay | The **sembah**: palms together, raised until the thumbs are at the brow, the head lowered to them. A grown person within a step of him, and one in three of the others, bends a knee as well. | `ry_sembah`, `ry_sembah_k` |
+| Chinese | A deep bow with the hands clasped before the chest (the everyday *gongshou*, deeper and held). | `ry_gong` |
+| Indian | Palms together at the chest and the head bowed (the everyday *vanakkam*, held). | `ry_vanakkam` |
+| Kadazan-Dusun, Iban | A bow with the right hand on the chest. | `ry_dada` |
+| A child | Stares first, then copies the nearest grown-up who is bowing, in a hurry. | the grown-up's |
+| An elder | The same bow as their people's, slower and not as deep. | |
+| Warriors and guards | The weapon grounded, the head bowed; they do not leave their watch. | `ry_guard` |
+
+- The sembah is kept for this one day and this one person: in the lane, on every other day, nobody makes it.
+- The bows of the other four communities are the everyday greetings of this page made deeper and held longer. They are
+  a choice of the game: no source was found for how each community of a 15th-century port greeted the ruler in the
+  street, and none is claimed. Nothing here is a rite of any faith; nobody prostrates.
+- Somebody carrying a load does not bow: they stop and turn to him. Nobody bows twice in a short while, and people
+  further than a few steps go on with their day.
+- **Yellow** is the ruler's colour and is worn by the Sultan alone; his umbrella is the only yellow one that day. He
+  wears a tied headcloth (*tengkolok*), not a songkok and not a crown.
+- What he is called: "Tuanku"; the Malay cheer is "Daulat Tuanku". The other lines are plain good wishes.
+
+`--check=sultan` walks him past people of all five communities, a child, an elder and a guard, and measures who
+bowed, in which manner, how near he was, and that each rose again. `--sultan=<scene>` sets a scene for a picture.
+
 ## Left out, and why
 
-- **Sembah** (hands raised to the brow before a ruler): for the court, not for the lane; the game has no audience scene.
 - **Kowtow** before parents and ancestors: belongs to New Year, weddings and the altar; too close to a rite for play.
 - **Full prostration** (*sashtanga namaskaram*): for temples and great occasions.
 - **Thamboolam / betel given to departing guests** at Tamil weddings: a ceremony; the everyday betel box covers it.
