@@ -137,26 +137,37 @@ static var work := 0   # steps of the last search for lanes (review: how long it
 ## The plan for a town that is being rearranged: as in plans(), with "busy": tile -> how many ways to the palace and to the
 ## bazaar run over it once all is laid (Repave lays its best paving where most pass).
 static func village(g: Game) -> Dictionary:
+	return lanes_for(survey(g), maxi(0, D.limit("jalan", g.istana_lvl()) - g.count("jalan")))
+
+## The same for a land as surveyed, with room for so many new paths. "cut": the buildings whose lanes do not come to the
+## palace, because water lies between; "apart": those of them that are by a lane of their own bank.
+static func lanes_for(l: Land, room: int) -> Dictionary:
 	work = 0
-	var l := survey(g)
-	var room := maxi(0, D.limit("jalan", g.istana_lvl()) - g.count("jalan"))
-	var dist := PackedInt32Array()
-	var from := PackedInt32Array()
-	_spread(l, {}, dist, from)
-	var cut := 0
-	for d in l.doors:
-		if d.x < 0 or d.y < 0 or d.x >= l.n or d.y >= l.n or dist[d.y * l.n + d.x] < 0:
-			cut += 1
 	var set := {}
 	_village(l, set)
+	var home := {}
+	_join(l, set, home, [l.palace])
+	var every := {}
+	_join(l, set, every, [l.palace] + set.keys())
+	var cut := 0
+	var apart := 0
+	for k in l.doors.size():
+		if not _by(l, home, k):
+			cut += 1
+			apart += 1 if _by(l, every, k) else 0
 	var order := _order(l, set)
 	var all := order.size()
 	if order.size() > room:
-		order.resize(room)
+		order = _share(l, set, room)
 	var laid := {}
 	for t: Vector2i in order:
 		laid[t] = true
-	return {"id": "village", "tiles": order, "all": all, "work": work, "busy": _busy(l, laid), "linked": _linked(l, laid), "doors": l.doors.size(), "cut": cut, "short": all > order.size()}
+	var net := {}
+	_join(l, laid, net, [l.palace])
+	var linked := 0
+	for k in l.doors.size():
+		linked += 1 if _by(l, net, k) else 0
+	return {"id": "village", "tiles": order, "all": all, "work": work, "busy": _busy(l, laid), "linked": linked, "doors": l.doors.size(), "cut": cut, "apart": apart, "short": all > order.size()}
 
 ## Door after door, the nearest first, is joined to what is already joined to the palace.
 static func _village(l: Land, set: Dictionary) -> void:
@@ -193,6 +204,73 @@ static func _village(l: Land, set: Dictionary) -> void:
 		_join(l, set, net, path)
 	_loops(l, set, net)
 	_banks(l, set, net, left)
+	_walls(l, set)
+
+## Is this building beside one of these tiles, at its door or along any wall?
+static func _by(l: Land, net: Dictionary, k: int) -> bool:
+	if _at_door(l, net, k):
+		return true
+	for t in _round(l.plots[k]):
+		if net.has(t):
+			return true
+	return false
+
+## A doorstep that is shut in (between a neighbour's wall and the water, say): the lane comes to another side of the
+## house, wherever that is nearest to a lane that is there.
+static func _walls(l: Land, set: Dictionary) -> void:
+	var net := {}
+	_join(l, set, net, [l.palace] + set.keys())
+	for round in l.doors.size():
+		var goals := {}
+		for k in l.doors.size():
+			if not _by(l, net, k):
+				for t in _round(l.plots[k]):
+					if l.ok(t):
+						goals[t] = k
+		if goals.is_empty():
+			return
+		var path := _nearest(l, set, net, goals)
+		if path.is_empty():
+			return   # (alone on its bank)
+		for t in path:
+			if l.open(t):
+				set[t] = true
+		_join(l, set, net, path)
+
+const LEAST := 6   # paths a bank gets at least, however few may be laid
+
+## More lanes than the palace's level has room for: every bank gets its share of what may be laid, the nearest to its
+## first house first, so that none with several houses is left without. The palace's own side keeps at least half.
+static func _share(l: Land, set: Dictionary, room: int) -> Array[Vector2i]:
+	var pieces: Array = []
+	var seen := {}
+	for seed: Vector2i in [l.palace] + set.keys():
+		if seen.has(seed):
+			continue
+		var own := {}
+		_join(l, set, own, [seed])
+		seen.merge(own)
+		var piece: Array[Vector2i] = []
+		for t: Vector2i in own:   # (in the order they were walked to: any first part of it hangs together)
+			if set.has(t):
+				piece.append(t)
+		pieces.append(piece)
+	@warning_ignore("integer_division")
+	var free := room - mini((pieces[0] as Array).size(), (room + 1) / 2)
+	for k in range(1, pieces.size()):
+		var piece: Array = pieces[k]
+		@warning_ignore("integer_division")
+		var n := mini(mini(piece.size(), maxi(LEAST, room * piece.size() / set.size())), free)
+		piece.resize(n)
+		free -= n
+	var rest := room
+	for k in range(1, pieces.size()):
+		rest -= (pieces[k] as Array).size()
+	(pieces[0] as Array).resize(mini((pieces[0] as Array).size(), rest))
+	var out: Array[Vector2i] = []
+	for piece: Array in pieces:
+		out.append_array(piece)
+	return out
 
 ## What lies beyond water, where no bridge and no boat goes: the buildings of such a bank get lanes of their own, from
 ## door to door. A building alone on its bank gets none.

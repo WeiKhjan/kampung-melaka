@@ -490,6 +490,7 @@ class T:
 		"rp_move_done": ["搬好了", "Done", "Selesai"],
 		"rp_return": ["退回剩余", "Return the rest", "Pulangkan baki"],
 		"rp_sum": ["%d 格路：%d 格用路料（免费），%d 格新铺", "%d paths: %d from the stock (free), %d new", "%d petak: %d daripada stok (percuma), %d baharu"],
+		"rp_apart": ["有 %d 座建筑隔着水：那边另铺自己的路", "%d buildings lie beyond water: that bank gets lanes of its own", "%d bangunan di seberang air: tebing itu mendapat lorongnya sendiri"],
 		"rp_left": ["铺完后路料还剩 %d 格", "%d will be left in the stock", "%d akan berbaki dalam stok"],
 		"rp_lay": ["开始铺路", "Lay it", "Turap"],
 		"rp_free": ["免费", "Free", "Percuma"],

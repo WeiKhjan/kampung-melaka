@@ -322,14 +322,74 @@ static func _day(m: Node) -> Dictionary:
 		total += float(most[k])
 	return {"brought": most, "total": total, "still": worst, "solid": solid, "hungry": hungry[0], "no_road": hints.size(), "days": g.day - day0}
 
-## Every building joined to the Palace by paths (and bridges): how many are not, and which.
+## A land made up for this: the Palace's side with four houses, a river without a bridge, a bank with six houses beyond it
+## (the doorstep of the last is shut in), and one house alone on an islet. What the planner makes of it, with all the
+## room it wants and with little.
+static func _two_banks() -> void:
+	var l := Planner.Land.new()
+	l.at.resize(l.n * l.n)
+	l.soft.resize(l.n * l.n)
+	var fill := func(r: Rect2i, v: int) -> void:
+		for j in range(r.position.y, r.end.y):
+			for i in range(r.position.x, r.end.x):
+				l.at[j * l.n + i] = v
+	fill.call(Rect2i(2, 2, 40, 28), 1)
+	fill.call(Rect2i(20, 2, 2, 28), 0)      # the river
+	fill.call(Rect2i(50, 50, 6, 6), 1)      # the islet
+	fill.call(Rect2i(8, 10, 4, 4), 0)
+	l.palace = Vector2i(10, 14)
+	var at: Array[Vector2i] = [Vector2i(4, 5), Vector2i(15, 5), Vector2i(4, 20), Vector2i(15, 20),
+		Vector2i(24, 6), Vector2i(31, 6), Vector2i(24, 16), Vector2i(33, 16), Vector2i(28, 24), Vector2i(36, 24), Vector2i(52, 51)]
+	for p in at:
+		fill.call(Rect2i(p.x, p.y, 2, 2), 0)
+		l.doors.append(p + Vector2i(0, 2))
+		l.plots.append(Rect2i(p.x, p.y, 2, 2))
+	for t: Vector2i in [Vector2i(35, 26), Vector2i(37, 26), Vector2i(36, 27)]:
+		fill.call(Rect2i(t.x, t.y, 1, 1), 0)
+	var p := Planner.lanes_for(l, 9999)
+	var net := {}
+	for t: Vector2i in p["tiles"]:
+		net[t] = true
+	var by := 0
+	for k in 10:
+		by += 1 if Planner._by(l, net, k) else 0
+	var wet := 0
+	for t: Vector2i in net:
+		wet += 0 if l.open(t) else 1
+	_ok(by == 10 and wet == 0 and not Planner._by(l, net, 10) and int(p["linked"]) == 4 and int(p["cut"]) == 7 and int(p["apart"]) == 6 and not p["short"],
+		"a bank beyond the river gets lanes of its own: %d of 10 houses by a lane (one with its doorstep shut in), %d linked to the Palace, %d on their own bank's lanes, none for the house alone; %d paths" % [by, p["linked"], p["apart"], net.size()])
+	@warning_ignore("integer_division")
+	for room: int in [net.size() - 1, net.size() / 2, net.size() / 4]:
+		var few := Planner.lanes_for(l, room)
+		var here := {}
+		var there := {}
+		var twice := {}
+		for t: Vector2i in few["tiles"]:
+			(here if t.x < 20 else there)[t] = true
+			twice[t] = true
+		var whole := true
+		for side: Dictionary in [here, there]:
+			var one := {}
+			if not side.is_empty():
+				Planner._join(l, side, one, [side.keys()[0]])
+			whole = whole and one.size() == side.size() and not side.is_empty()
+		_ok(whole and few["short"] and twice.size() == (few["tiles"] as Array).size() and twice.size() == room and here.has(l.palace),
+			"with room for only %d paths both banks get some, each in one piece: %d by the Palace, %d beyond the river" % [room, here.size(), there.size()])
+
+## Every building joined to the Palace by paths (and bridges): how many are not, and which. (By its doorstep; only where
+## no path can come to the doorstep does a lane along another wall count.)
 static func _unjoined(g: Game) -> PackedStringArray:
 	var l := Planner.survey(g)
 	var net := {}
 	Planner._join(l, {}, net, [l.palace])
+	var dist := PackedInt32Array()
+	var from := PackedInt32Array()
+	Planner._spread(l, {}, dist, from)
 	var out := PackedStringArray()
 	for k in l.doors.size():
-		if not Planner._at_door(l, net, k):
+		var d := l.doors[k]
+		var shut := not l.ok(d) or dist[d.y * l.n + d.x] < 0
+		if not (Planner._at_door(l, net, k) or (shut and Planner._by(l, net, k))):
 			out.append("%s" % [l.plots[k].position])
 	return out
 
@@ -348,6 +408,8 @@ static func check(m: Node) -> void:
 			sounds[0] += 1)
 	print("REPAVE the town: palace level %d, %d buildings, %d paths of %d allowed, one path costs %s" % [ist.lvl, g.blds.size(), g.count("jalan"), D.limit("jalan", ist.lvl), D.cost("jalan", 0)])
 	_ok(g.planner_ok() and not rp.up(), "the planner is open and nothing is kept at the start")
+
+	_two_banks()
 
 	# ---- a town that has been looked after: three levels of path, a gate over one, a lane through a clearing ----
 	_levels(g)
@@ -515,6 +577,7 @@ static func check(m: Node) -> void:
 	_ok(g.seri >= seri0 - 3, "the seri is %d (was %d)" % [g.seri, seri0])
 
 	# ---- three buildings moved, with the game's own tool ----
+	g.res["tarah"] = 0.0   # (no beams for now: what is paid is paid in wood)
 	res0 = g.res.duplicate()
 	ui.open_planner()
 	await _wait(m, 3)
@@ -636,6 +699,34 @@ static func check(m: Node) -> void:
 	var again := rp.plan()
 	_ok((again["tiles"] as Array).size() <= 2, "asked again, the planner has nothing more to add (%d)" % (again["tiles"] as Array).size())
 
+	# ---- with hewn beams in the stores (Ways): what a path costs is paid in beams while there are more than are kept back ----
+	rp.take_up()
+	await _settle(m)
+	g.res["kayu"] = 1000.0
+	g.res["tarah"] = 23.0   # three to spare
+	res0 = g.res.duplicate()
+	var beam_moves := 0
+	for k in 2:
+		beam_moves += rp.put_back()
+		beam_moves += rp.take_up()
+	await _settle(m)
+	_ok(beam_moves == 4 * rp.kept() and _same_res(g, res0) == "", "put back and taken up twice over with beams in the stores: not a beam, not a log more or less %s" % _same_res(g, res0))
+	rp.stock[1] -= 5   # (as if five paths fewer had lain there)
+	var bp := rp.plan()
+	var fresh := (bp["tiles"] as Array).size() - rp.kept()
+	_ok(fresh >= 5 and int(bp["cost"].get("tarah", 0)) == 3 and int(bp["cost"].get("kayu", 0)) == int(one["kayu"]) * (fresh - 3) and (bp["cost"] as Dictionary).size() == 2, "%d new paths are priced as the builders pay: %s, the 20 beams kept back" % [fresh, bp["cost"]])
+	ui.pui.shown = bp
+	ui.open_planner(true)
+	await _wait(m, 3)
+	_ok(_press(ui.sheet_body, Repave.T.t("rp_lay")), "...and can be laid from the sheet")
+	laid_frames = 0
+	while not g.plan_q.is_empty() and laid_frames < 4000:
+		laid_frames += 1
+		g._tick_plan(0.0501)
+		await _wait(m, 1)
+	_ok(not rp.up() and g.res["tarah"] == 20.0 and is_equal_approx(float(res0["kayu"]) - float(g.res["kayu"]), float(bp["cost"]["kayu"])), "laid: %d beams and %d logs were taken, as the sheet said, and nothing for the tiles out of the stock" % [23 - int(g.res["tarah"]), int(float(res0["kayu"]) - float(g.res["kayu"]))])
+	g.res["tarah"] = 0.0
+
 	# ---- what is left over ----
 	var had := g.count("jalan") - 1
 	rp.take_up()
@@ -671,6 +762,7 @@ static func check(m: Node) -> void:
 	_ok(ui.pui.chip.visible and _said(ui.pui.chip).contains(Repave.T.t("rp_chip", [rest])), "the chip stays, with what is left: \"%s\"" % _said(ui.pui.chip).get_slice("\n", 0))
 	ui.open_planner()
 	await _wait(m, 3)
+	g.res["tarah"] = 40.0   # (paths come back as pulled down paths do, whatever they were paid with: in logs)
 	var ret := Repave.T.t("rp_return")
 	_ok(_press(ui.sheet_body, ret) and rp.kept() == rest, "\"%s\" asks once more first" % ret)
 	_ok(_press(ui.sheet_body, L.t("sure")), "...and is pressed again")
@@ -678,6 +770,20 @@ static func check(m: Node) -> void:
 	var back := int(floor(float(one["kayu"]) * 0.5)) * rest
 	_ok(not rp.up() and is_equal_approx(float(g.res["kayu"]), float(back)) and back > 0, "the rest goes back for what pulling down a path gives: %d wood for %d tiles" % [int(g.res["kayu"]), rest])
 	_ok(not ui.pui.chip.visible and not g.save_text().contains("\"repave\""), "the chip is gone and the save says nothing of it")
+	_ok(g.res["tarah"] == 40.0, "...and no beam came of it")
+	var spot := Vector2i(-1, -1)
+	for t: Vector2i in tiles:
+		if g.can_place("jalan", t.x, t.y) == "":
+			spot = t
+			break
+	if spot.x < 0:   # (every tile of the plan is paved: beside one)
+		for t: Vector2i in tiles:
+			for d: Vector2i in Planner.DIRS:
+				if spot.x < 0 and g.can_place("jalan", t.x + d.x, t.y + d.y) == "":
+					spot = t + d
+	g.res["kayu"] = 10.0
+	g.demolish(g.place("jalan", spot.x, spot.y))
+	_ok(g.res["tarah"] == 39.0 and is_equal_approx(float(g.res["kayu"]), 11.0), "one more path, by hand and with nothing kept, costs a beam; pulled down it gives a log, as each piece returned did")
 
 	# ---- on a phone upright, lying, and on a wide screen, in the three languages ----
 	var keep_size: Vector2i = m.get_window().size

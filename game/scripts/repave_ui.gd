@@ -155,7 +155,11 @@ func part(body: Container) -> void:
 			pc.add_child(ui.lbl(t("rp_sum", [tiles.size(), int(shown["free"]), tiles.size() - int(shown["free"])]), 16, UI.INK, true))
 			pc.add_child(ui.lbl(L.t("plan_sum", [tiles.size(), int(shown["linked"]), int(shown["doors"])]), 15, Color(UI.TEAK, 0.9), true))
 			if int(shown["cut"]) > 0:
-				pc.add_child(ui.lbl(L.t("plan_cut", [int(shown["cut"])]), 15, Color("b4532a"), true))
+				var apart := int(shown["apart"])
+				if apart > 0:
+					pc.add_child(ui.lbl(t("rp_apart", [apart]), 15, Color(UI.TEAK, 0.9), true))
+				if int(shown["cut"]) > apart:
+					pc.add_child(ui.lbl(L.t("plan_cut", [int(shown["cut"]) - apart]), 15, Color("b4532a"), true))
 			if shown["short"]:
 				pc.add_child(ui.lbl(L.t("plan_short", [int(shown["all"]), tiles.size()]), 15, Color("b4532a"), true))
 			var left: Array = shown["left"]
