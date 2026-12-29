@@ -118,6 +118,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"lihing": ModelsBorneo.lihing(b, lvl)
 		"kedai_tuak": ModelsTavern.build(b, lvl)   # tavern
 		"bangsal", "busut", "wood_half", "wood_beam", "wood_wedge", "busut_billet", "busut_skirt", "busut_coal": ModelsWood.build(b, id, lvl)   # the wood chain
+		"pangkalan_balak": ModelsMoving.landing(b)   # the Log Landing (Moving)
 		"gawai": ModelsBorneo.gawai(b, lvl)
 		"rumah_panjang": ModelsBorneo.rumah_panjang(b, lvl)
 		"masjid": _c_masjid(b)

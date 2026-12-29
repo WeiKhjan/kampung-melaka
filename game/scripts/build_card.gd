@@ -80,6 +80,7 @@ const FOR := {
 	"sininggazanak": ["卡达山人纪念无后亲人的木像。", "A Kadazan figure of wood, so that someone is remembered.", "Patung kayu Kadazan untuk mengenang seseorang."],
 	"pandong": ["伊班庆典的供坛，挂着织布。", "An altar for Iban feasts, hung with woven cloth.", "Tempat persembahan gawai Iban, berhias kain pua."],
 	"kubur_iban": ["安葬伊班亲人，让大家心里安宁。", "A resting place for the Iban dead. It gives peace of mind.", "Tempat bersemadi orang Iban. Memberi ketenangan hati."],
+	"pangkalan_balak": ["上游的木材堆在这里，扎成木排漂到仓库附近。", "Logs from upriver are stacked here and rafted down to the stores.", "Balak dari hulu disusun di sini, lalu dirakit ke hilir dekat stor."],
 }
 const DECOR_FOR := ["好看。甘榜漂亮，大家更开心一点。", "For looks. A pretty kampung makes people a little happier.", "Untuk hiasan. Kampung yang cantik menggembirakan orang."]
 
@@ -141,6 +142,8 @@ const W := {
 	"have_one": ["甘榜里已经有了", "Your kampung has one already", "Kampung sudah ada satu"],
 	"more_palace": ["升级王宫可以多建", "A bigger palace allows more", "Istana lebih besar membenarkan lebih banyak"],
 	"spot": ["选地方", "Choose the spot", "Pilih tapak"],
+	"raft": ["木排", "A raft", "Rakit"],
+	"raft_n": ["每%d根木材扎一排", "of every %d logs", "setiap %d batang"],
 }
 
 static func w(key: String, args: Array = []) -> String:
@@ -353,6 +356,7 @@ static func facts(g: Game, id: String, most := MOST, at := Vector2i(-1, -1), tur
 		"tabib": add.call(82, "sickbeds", "bed", w("sickbeds"), str(1 + (ModelsTown.TABIB_COTS[0] as Array).size()))
 		"hospital": add.call(82, "sickbeds", "bed", w("sickbeds"), "6")
 		"pangkalan": add.call(100, "ferry", "trade", w("ferry"), w("ferry_n", [g.count(id), g.count(id) + 1]), "good" if g.count(id) > 0 else "")
+		"pangkalan_balak": add.call(100, "raft", "kayu", w("raft"), w("raft_n", [int(LogRaft.LOGS)]), "good")
 		"kedai_tuak": add.call(82, "guest", "coin", w("cup"), "+%d" % int(D.CUP_PRICE), "good")
 		"ikan_bakar": add.call(82, "guest", "coin", w("guest"), "+%d" % int(D.GRILL_PRICE), "good")
 		"warung": add.call(71, "guest", "coin", w("guest"), "+%d" % int(D.WARUNG_PRICE), "good")

@@ -2132,6 +2132,7 @@ func _take_load(u: Unit, b: Game.Bld) -> bool:
 	var drop := b.drop if b.drop != null and g.blds.has(b.drop) else g.drop_for(u.pos, r)
 	if drop == null:
 		return false
+	drop = g.moving.landing_for(b, r, drop)   # logs: to a Log Landing on the river, when that is the nearer way (Moving)
 	if not job(u, b, drop, r, q, true):
 		return false
 	g.moving.sling(u, b, r)   # heavy goods: with a workmate at the other end of a pole, when one is free (Moving)
@@ -2149,6 +2150,7 @@ func _from_pile(u: Unit, b: Game.Bld) -> bool:
 	var drop := b.drop if b.drop != null and g.blds.has(b.drop) else g.drop_for(u.pos, r)
 	if drop == null:
 		return false
+	drop = g.moving.landing_for(b, r, drop)   # (Moving: the Log Landing)
 	return job(u, b, drop, r, q, u.pos.distance_to(g.door(b)) < 0.9)
 
 ## A carrying job, the same for every kind of trip: take `n` of resource `r` at building `from` and bring it to
@@ -2413,7 +2415,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				var n := g.batch(b)
 				if g.chop(u.tree):
 					g.felling.down(u.tree, u)
-				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.drop_for(u.pos, r))   # (home onto the camp's pile when the stores have plenty)
+				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.moving.landing_for(b, r, g.drop_for(u.pos, r)))   # (home onto the camp's pile when the stores have plenty)
 		"to_log":
 			u.anim = "walk"
 			if step(u, dt):
@@ -2436,7 +2438,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 					return
 				var r := g.out_res(b)
 				var n := g.batch(b)
-				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.drop_for(u.pos, r))
+				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.moving.landing_for(b, r, g.drop_for(u.pos, r)))
 		"to_work":
 			u.anim = "walk"
 			if step(u, dt):

@@ -158,6 +158,8 @@ static func run(m: Node, kind: String) -> void:
 		g.troops = 3 if kind == "town" else 6
 		for r: String in D.WORKSHOP_GOODS:   # a town that has stood for years saw its first beam long ago (Firsts), should the
 			g.firsts.seen[r] = true            # workshops be placed in it (--placed=bangsal,busut): no note in the middle of a picture
+		for w: String in Firsts.MOVES:       # ... and its first sledge and its first raft
+			g.firsts.seen[w] = true
 		# paths from every work site to where its goods go
 		g.recompute()
 		for b in g.blds.duplicate():
@@ -1801,6 +1803,7 @@ static func bot(m: Node, dt: float) -> void:
 		wish.push_front("bangsal")   # a beam does the work of two logs; the mound once timber can be spared for it
 		if float(g.res["kayu"]) >= WOOD_SPARE:
 			wish.append("busut")
+			g.moving.bot_landing()   # ... and a Log Landing on the river, where a camp's walk is long (Moving)
 	if g.pop >= 12 and not hungry_soon and not bare:
 		for id: String in wish:
 			# (in the second chapter a new shop need not wait for idle hands: plan_jobs gives every shop its first pair)
