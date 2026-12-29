@@ -12,7 +12,7 @@ extends RefCounted
 const RACK := Vector2(1.76, 0.48)          # middle of the fodder rack (it runs along the fence)
 const TROUGH := Vector2(1.44, 0.25)        # middle of the water trough (it lies along the back fence)
 const WALLOW := Vector2(0.45, 1.5)         # middle of the mud wallow (nobody's way goes through that corner)
-const WALLOW_R := [0.0, 0.25, 0.29, 0.29]  # by level: how far the mud reaches
+const WALLOW_R := [0.0, 0.27, 0.31, 0.31]  # by level: how far the mud reaches
 const FLOOR := Vector2(1.5, 1.42)          # middle of the stone washing floor (from level 2)
 const BED := Vector2(0.66, 0.6)            # the straw under the shelter's roof
 ## What grows in the yard (it grazes at it and brushes past it: nothing it has to keep off).

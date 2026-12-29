@@ -131,7 +131,7 @@ class Watch extends RefCounted:
 			worst_out = k.at
 		# its feet as they are drawn: the end of each leg, in the yard; one that stands may not move
 		for i in 4:
-			var foot := k.transform * (k.rig.legs[i].transform * Vector3(0, -PenBeast.Rig.HIP, 0))
+			var foot := k.transform * (k.rig.root.transform * (k.rig.legs[i].transform * Vector3(0, -PenBeast.Rig.HIP, 0)))
 			var stands: bool = k.rig._air[i] == 0 and k.rig._hop[i] < 0.0 and k.rig.down <= 0.0 and k.rig.down_to <= 0.0
 			if stands and _stood[i] and frames > 2:
 				slid = maxf(slid, Vector2(foot.x - _feet[i].x, foot.z - _feet[i].z).length())
@@ -146,10 +146,10 @@ class Watch extends RefCounted:
 			if not is_instance_valid(u.node):
 				continue
 			var d := k.seen_of(u) - k.at
-			if u != k.partner and not k.called and not k.nudging() and k.going > 0.01 and d.dot(f) > 0.08 and d.dot(f) < 0.3 and absf(d.x * f.y - d.y * f.x) < 0.1:
+			if u != k.partner and not k.called and not k.nudging() and k.going > 0.01 and d.dot(f) > 0.08 and d.dot(f) < PenBeast.FORE and absf(d.x * f.y - d.y * f.x) < 0.115:
 				into += 1
 			# (a body's half width and their own, clear of its middle line)
-			if PenBeast._seg_dist(k.shown_at(u), k.at - f * 0.22, k.at + f * 0.3) < 0.19:
+			if PenBeast._seg_dist(k.shown_at(u), k.at - f * PenBeast.REAR, k.at + f * PenBeast.FORE) < 0.2:
 				through += 1
 				if PenBeast.DBG and through % 5 == 1:
 					print("PEN %.0f: %s (%s) seen in it: at %s, it at %s facing %.2f doing %s %s, with them %.2f" % [k.clock, "the one it is with" if u == k.partner else "somebody", u.anim, k.shown_at(u), k.at, k.face, k.doing, k.scene, k.here])
@@ -338,6 +338,7 @@ static func check(m: Node) -> void:
 	var slid := 0.0
 	var looked := 0
 	var rolled := 0
+	var led := 0
 	for step: Array in [[1, 270.0], [2, 300.0], [3, 300.0]]:
 		g.sky.t = 0.04   # a working day from the morning on, at the day's own pace
 		g.res["daging"] = 0.0   # (room in the stores: with the stores full its workers sit and wait)
@@ -385,6 +386,7 @@ static func check(m: Node) -> void:
 		slid = maxf(slid, w.slid)
 		looked += int(k.done.get("look_up", 0))
 		rolled += int(k.done.get("roll", 0))
+		led += int(k.done.get("led", 0))
 		print("PEN level %d, %.0f s, %d workers: it walked %.1f tiles; ate %d, drank %d, grazed %d, wallowed %d, lay chewing %d; beats begun/met/in reach: %s| outside its room %d frames, jumps %d, sharp turns %d, %d steps taken, a standing foot slid %.4f at most (rose %.4f), walked into somebody %d, somebody seen in it %d; the furthest a hand had to go %.2f" % [pen.lvl, float(step[1]), crew, k.walked, int(k.done.get("eat", 0)), int(k.done.get("drink", 0)), int(k.done.get("graze", 0)), int(k.done.get("wallow", 0)), int(k.done.get("chew", 0)), sc, w.out, w.jumps, w.spins, w.steps, w.slid, w.lifted, w.into, w.through, w.far_reach])
 		if PenBeast.DBG:
 			print("PEN (workers at work %.0f s, at beats done with it %.0f s; it went on past somebody %d times; their beats: %s)" % [w.crew_s, w.ask_s, int(k.done.get("nudge", 0)), w.beats_s])
@@ -419,9 +421,11 @@ static func check(m: Node) -> void:
 			_fail("no beat %s brought worker and animal together within reach (%s)" % [key, v])
 		if int(v[2]) < int(v[1]):
 			_fail("%s: of %d times the animal came, the hand could reach it %d times" % [key, v[1], v[2]])
-	print("PEN beats with the animal: %d begun, in %d the animal came and the hand reached it" % [begun, got])
+	print("PEN beats with the animal: %d begun, in %d the animal came and the hand reached it; led round on the nose rope %d times" % [begun, got, led])
 	if got * 2 < begun:
 		_fail("in fewer than half of the beats begun with it did the two meet")
+	if led < 1:
+		_fail("it was never led a round of the yard")
 	# ---- night: it lies down and sleeps; morning: it is up ----
 	var k := _beast(tree, pen)
 	var w := Watch.new()

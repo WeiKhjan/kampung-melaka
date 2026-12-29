@@ -23,20 +23,25 @@ extends Node3D
 ##   PenBeast.Rig                     the body by itself (parts, gait with planted feet, lying down, head, ears, tail), to
 ##                                    show the same animal on the road: rig.step(distance, turned) and rig.pose(dt) each frame
 
+const SIZE := 1.15               # a big one: bigger than the buffalo of the fields (the lengths below are for this size)
 const SLOW := 0.15               # tiles a second, about the yard
 const BRISK := 0.3               # ... when a worker is waiting for it
 const TURN := 1.25               # radians a second
 const TURN_BRISK := 1.6
-const WALK_R := 0.12             # ... and the least it walks with
-const BACK := 0.16               # the step back it takes from a rack before it turns
-const BODY := 0.16               # how much room its body takes round the middle
+const LEAD_R := 0.3              # the ring it is led round, about the one who leads it
+const LEAD_SPEED := 0.22
+const WALK_R := 0.14             # ... and the least it walks with
+const BACK := 0.18               # the step back it takes from a rack before it turns
+const BODY := 0.185              # how much room its body takes round the middle
 static var DBG := false
 static var WHY := {}                 # (tracing: what it was at when a worker would have had it and it was not free)
 static var POSE_ALWAYS := false      # checks: the body is posed although nothing is drawn
-const FLANK := 0.215             # from its middle line to a worker who stands at its side
-const FRONT := 0.58              # from its middle to a worker who stands before its head
-const CLEAR := 0.21              # nobody is shown nearer its middle line than this
-const REACH := 0.44              # from its middle to its muzzle, head level
+const FLANK := 0.245             # from its middle line to a worker who stands at its side
+const FRONT := 0.63              # from its middle to a worker who stands before its head
+const REAR := 0.25               # from its middle back to its rump
+const FORE := 0.345              # ... and forward to its brow
+const CLEAR := 0.24              # nobody is shown nearer its middle line than this
+const REACH := 0.52              # from its middle to its muzzle, head level
 
 ## Beats that are done with the animal, and what the worker does instead while it is not free for them.
 const SOLO := {"pen_feed": "sweep", "pen_pat": "idle", "pen_wash": "sweep", "pen_rest": "squat", "pen_lead": "sweep"}
@@ -81,6 +86,7 @@ class Rig extends RefCounted:
 	var _last: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 	var slid := 0.0                  # the most a standing foot has moved in one frame (checks)
 	var floor_at := Callable()       # (optional) how much higher than under its middle the ground lies at a place: func(Vector2) -> float
+	var size := 1.0                  # how big it is drawn (the root's scale): its feet stand so much further apart, its stride is so much longer
 	var down_to := 0.0               # lying
 	var down := 0.0
 	var roll_to := 0.0               # over on its side (the wallow)
@@ -106,8 +112,10 @@ class Rig extends RefCounted:
 	var _swish := -9.0
 	var _swish_side := 1.0
 
-	func _init() -> void:
+	func _init(big := 1.0) -> void:
+		size = big
 		root = Chars.make_animal("kerbau", true)
+		root.scale = Vector3.ONE * size
 		body = root.get_child(0)
 		for k in 4:
 			legs.append(root.get_child(k + 1))
@@ -126,7 +134,7 @@ class Rig extends RefCounted:
 		var k := 1.0 - exp(-dt * 8.0)
 		vel = lerpf(vel, ds * per, k)
 		spin = lerpf(spin, turned * per, k)
-		ph = fposmod(ph + maxf(absf(ds) / STRIDE, absf(turned) * TURN_PH), 1.0)
+		ph = fposmod(ph + maxf(absf(ds) / (STRIDE * size), absf(turned) * TURN_PH), 1.0)
 		mv = lerpf(mv, clampf(maxf(absf(ds) * per / 0.1, absf(turned) * per / 0.6), 0.0, 1.0), 1.0 - exp(-dt * 6.0))
 
 	## It has been set down somewhere else: its feet are under it.
@@ -190,9 +198,9 @@ class Rig extends RefCounted:
 		var fc := par.rotation.y if par != null else 0.0
 		var fwd := Vector2(sin(fc), cos(fc))
 		var right := Vector2(fwd.y, -fwd.x)
-		var rate := maxf(absf(vel) / STRIDE, absf(spin) * TURN_PH)   # rounds of the legs a second
+		var rate := maxf(absf(vel) / (STRIDE * size), absf(spin) * TURN_PH)   # rounds of the legs a second
 		var half := 0.5 * DUTY / rate if rate > 0.02 else 0.0          # half the time a foot will stand
-		var lead := fwd * clampf(vel * half, -0.13, 0.13)
+		var lead := fwd * clampf(vel * half, -0.13 * size, 0.13 * size)
 		var swing := clampf(spin * half, -0.6, 0.6)
 		slid = 0.0
 		for k in 4:
@@ -200,7 +208,7 @@ class Rig extends RefCounted:
 			var at := BACK if hind else FRONT
 			var x := at.x * (-1.0 if k % 2 == 0 else 1.0)
 			var hip := org + tb * (Vector3(x, HIP, at.y) - piv)
-			var under := pos + right * x + fwd * at.y                       # under its hip, standing square
+			var under := pos + (right * x + fwd * at.y) * size              # under its hip, standing square
 			var u := fposmod(ph - float(ORDER[k]), 1.0)
 			var f := df if not hind else dr
 			if _fresh or f > 0.5:
@@ -233,14 +241,14 @@ class Rig extends RefCounted:
 			else:   # standing: where it was set down
 				_air[k] = 0
 				stood = true
-				if p.distance_to(under) > FAR_FOOT and f <= 0.0:
+				if p.distance_to(under) > FAR_FOOT * size and f <= 0.0:
 					_hop[k] = 0.0
 					_from[k] = p
 			if stood and f <= 0.0 and not _fresh:
 				slid = maxf(slid, p.distance_to(_last[k]))
 			_last[k] = p
-			var rel := p - pos
-			var foot := Vector3(rel.dot(right), lift + (float(floor_at.call(p)) if floor_at.is_valid() else 0.0), rel.dot(fwd))
+			var rel := (p - pos) / size
+			var foot := Vector3(rel.dot(right), lift + (float(floor_at.call(p)) / size if floor_at.is_valid() else 0.0), rel.dot(fwd))
 			if f > 0.0:   # folded under: the forelegs laid forward beside the chest, the hind ones along the belly
 				foot = foot.lerp(Vector3(x * (0.7 if hind else 0.55), 0.03 - sink * down, at.y + (0.125 if hind else 0.115)), f)
 			var d := foot - hip
@@ -336,8 +344,9 @@ var own_until := 0.0             # until then it is left to itself
 var early := false               # it has set out before the worker has turned to it (it knows the day's round)
 var early_until := 0.0
 var lead_t := 0.0                # seconds of the walk the two take together
-var lead_w := 0.0                # how much the worker is seen at its shoulder (until it stands again where they set out)
+var lead_w := 0.0                # how much the worker is seen at its shoulder (from when the two set out)
 var lead_pts: Array[Vector2] = []
+var lead_speed := LEAD_SPEED
 var _bag: Array[String] = []
 var _look := 0.0
 var _blocked := false
@@ -483,17 +492,17 @@ static func _dir(a: float) -> Vector2:
 static func spots() -> Dictionary:
 	var w := ModelsPen.WALLOW
 	return {
-		"eat": [Vector2(ModelsPen.RACK.x - 0.5, ModelsPen.RACK.y + 0.07), PI * 0.5],
-		"drink": [Vector2(ModelsPen.TROUGH.x + 0.02, ModelsPen.TROUGH.y + 0.5), PI],
+		"eat": [Vector2(ModelsPen.RACK.x - 0.57, ModelsPen.RACK.y + 0.07), PI * 0.5],
+		"drink": [Vector2(ModelsPen.TROUGH.x - 0.03, ModelsPen.TROUGH.y + 0.57), PI],
 		"wallow": [w, 0.75],
 		"chew": [ModelsPen.BED + Vector2(0.0, 0.42), 1.8],
 		"sleep": [ModelsPen.BED + Vector2(0.0, 0.3), 1.75],
-		"graze": [Vector2(0.62, 1.04), -PI * 0.5],
-		"graze2": [Vector2(1.44, 1.0), PI * 0.5],
+		"graze": [Vector2(0.7, 1.05), -PI * 0.5],
+		"graze2": [Vector2(1.36, 1.0), PI * 0.5],
 		"yoke": [ModelsPen.YOKE, 0.0],
 		"look": [Vector2(1.47, 1.42), 0.0],
 		"mid": [Vector2(0.98, 1.14), 0.35],
-		"lane": [Vector2(1.33, 0.82), 0.0],
+		"lane": [Vector2(1.37, 0.84), 0.0],
 	}
 
 ## Room for its body round a point? (r: how much)
@@ -509,13 +518,13 @@ static func room(p: Vector2, r := BODY) -> bool:
 ## Room for it standing at a place, facing a way: its hindquarters, its middle, its shoulders (and its head).
 static func fits(p: Vector2, a: float, with_head := true) -> bool:
 	var d := _dir(a)
-	return room(p - d * 0.17, 0.13) and room(p, BODY - 0.02) and room(p + d * 0.13, 0.13) and (not with_head or room(p + d * 0.3, 0.1))
+	return room(p - d * 0.2, 0.15) and room(p, BODY - 0.02) and room(p + d * 0.15, 0.15) and (not with_head or room(p + d * FORE, 0.115))
 
 static func clear_way(p: Vector2, q: Vector2) -> bool:
 	var n := maxi(1, ceili(p.distance_to(q) / 0.04))
 	for k in n + 1:
 		var m := p.lerp(q, float(k) / n)
-		if not room(m) and not (m.distance_to(p) < 0.14 and room(m, WALK_R)):   # (out from a tight place it may always go)
+		if not room(m) and not (m.distance_to(p) < 0.16 and room(m, WALK_R)):   # (out from a tight place it may always go)
 			return false
 	return true
 
@@ -598,11 +607,12 @@ func _ready() -> void:
 	add_to_group("pen_beast")
 	process_priority = 10   # after the villagers have been placed: it may lead one by the hand (see _show_partner)
 	_rng.seed = hash(Vector2i(b.i * 11 + 5, b.j * 3 + b.lvl))
-	rig = Rig.new()
+	rig = Rig.new(SIZE)
 	rig.floor_at = func(p: Vector2) -> float: return ModelsPen.ground(p, b.lvl) - position.y   # (each foot on its own ground: the step up to the washing floor)
 	add_child(rig.root)
 	far = MeshInstance3D.new()
 	far.mesh = Models.mesh("kerbau_pen")
+	far.scale = Vector3.ONE * SIZE
 	far.visible = false
 	add_child(far)
 	var sp := spots()
@@ -643,7 +653,7 @@ func _place() -> void:
 	var near := cam == null or cam.zoom < CamRig.FAR
 	rig.root.visible = near and not away
 	far.visible = not near and not away
-	far.position.y = -0.13 * rig.down
+	far.position.y = -0.13 * SIZE * rig.down
 	if rope != null and (scene != "pen_lead" or away):
 		rope.visible = false
 
@@ -666,7 +676,7 @@ func _standing(but: Agents.Unit = null, their := Vector2.INF, r := 0.0) -> Array
 			continue
 		var p := seen_of(u)
 		if p.x > 0.1 and p.y > 0.1 and p.x < 1.9 and p.y < 1.9:
-			out.append(Vector3(p.x, p.y, 0.24))
+			out.append(Vector3(p.x, p.y, 0.27))
 	if their != Vector2.INF:
 		out.append(Vector3(their.x, their.y, r))
 	return out
@@ -689,7 +699,7 @@ func _someone_ahead() -> bool:
 			continue
 		var d := seen_of(u) - at
 		var ahead := d.dot(fwd)
-		if ahead > 0.05 and ahead < 0.58 and absf(d.dot(Vector2(fwd.y, -fwd.x))) < 0.18:
+		if ahead > 0.05 and ahead < 0.66 and absf(d.dot(Vector2(fwd.y, -fwd.x))) < 0.2:
 			_blocked = true
 			_blocker = u
 			return true
@@ -698,10 +708,10 @@ func _someone_ahead() -> bool:
 func _walk(dt: float) -> void:
 	face = wrapf(face, -PI, PI)
 	var speed := BRISK if doing == "scene" and scene != "pen_lead" else SLOW
-	if doing == "scene" and partner != null and partner == guest:   # (somebody has come to it for a moment only)
-		speed = 0.33
+	if doing == "scene" and (scene == "pen_feed" or (partner != null and partner == guest)):   # (for fodder, and for somebody who has come for a moment only)
+		speed = 0.34
 	if doing == "scene" and scene == "pen_lead" and lead_t > 0.0:
-		speed = 0.22
+		speed = lead_speed
 	if rig.down > 0.02:   # (it is still getting up)
 		rig.step(0.0, 0.0, dt)
 		return
@@ -748,7 +758,7 @@ func _walk(dt: float) -> void:
 			_tried = true
 			var round := _standing()
 			var bp := seen_of(_blocker)
-			round.append(Vector3(bp.x, bp.y, 0.24))
+			round.append(Vector3(bp.x, bp.y, 0.27))
 			var by := _route(path[path.size() - 1], round)
 			if not by.is_empty():
 				path = by
@@ -1007,8 +1017,12 @@ func _asks(u: Agents.Unit) -> String:
 func _spot_of(u: Agents.Unit) -> Vector2:
 	return _local(u.path[u.path.size() - 1]) if u.walking and u.pi < u.path.size() else seen_of(u)
 
-func _free_for_scene() -> bool:
-	if away or called or g.sky.is_night() or clock < own_until or want == "yoke" or doing == "yoke" or doing == "sleep":
+func _free_for_scene(what := "") -> bool:
+	if away or called or g.sky.is_night() or want == "yoke" or doing == "yoke" or doing == "sleep":
+		return false
+	if what == "pen_feed":   # (for an armful of cut grass it always comes, out of the mud too)
+		return true
+	if clock < own_until:
 		return false
 	return doing in ["stand", "walk", "graze", "graze2", "eat", "drink"] or ((doing == "chew" or doing == "wallow") and wait < 12.0)
 
@@ -1045,22 +1059,20 @@ func _scenes() -> void:
 		if ask != scene and not _begin(partner, ask, true):   # the next thing, with the same worker
 			_part()
 		return
-	if not _free_for_scene():
-		if DBG:
-			for u in _crew:
-				if _asks(u) != "":
-					var why := "away or night or called" if away or called or g.sky.is_night() else ("left to itself" if clock < own_until else doing)
-					WHY[why] = int(WHY.get(why, 0)) + 1
-		return
+	if DBG and not _free_for_scene():
+		for u in _crew:
+			if _asks(u) != "" and not _free_for_scene(_asks(u)):
+				var why := "away or night or called" if away or called or g.sky.is_night() else ("left to itself" if clock < own_until else doing)
+				WHY[why] = int(WHY.get(why, 0)) + 1
 	for u in _crew:
 		var ask := _asks(u)
-		if ask != "" and (u.walking or u.bt > 3.0):
+		if ask != "" and (u.walking or u.bt > 3.0) and _free_for_scene(ask):
 			if _begin(u, ask, false):
 				return
 	for u in _crew:   # it knows the day's round: it is on its way before the worker turns to it
 		if _asks(u) == "" and not u.walking and u.bt < 4.5:
 			var nx := _next_of(u)
-			if nx != null and _begin(u, nx.anim, false, nx):
+			if nx != null and _free_for_scene(nx.anim) and _begin(u, nx.anim, false, nx):
 				early = true
 				early_until = clock + u.bt + 3.0
 				return
@@ -1093,50 +1105,23 @@ func _begin(u: Agents.Unit, what: String, goes_on: bool, coming: Life.Beat = nul
 		return true
 	var rot := b.node.rotation.y
 	var cands: Array = []   # [score, where it stands, how it faces, the worker's side of it, where the worker is seen]
-	for si in 17:   # the worker's own place, or a step or two from it
-		var s := p if si == 0 else p + _dir((si - 1) * TAU / 8.0) * (0.22 if si <= 8 else 0.42)
-		if si > 0 and (not _stage_ok(s, u) or _seg_dist(s, at - _dir(face) * 0.22, at + _dir(face) * 0.3) < 0.3):
-			continue
-		for k in 16:
-			var a := k * TAU / 16.0
-			var d := _dir(a)
-			var w := a + rot   # that direction on the map
-			for sg: float in ([1.0] if on else [1.0, -1.0]):
-				var q := s + d * (FRONT if on else FLANK)
-				var f := a + PI if on else a + sg * PI * 0.5
-				if not on:
-					q -= _dir(f) * (0.1 if what != "pen_wash" else 0.0)   # at its shoulder
-				if not fits(q, f, not on):
-					continue
-				var crowd := false
-				for o in _crew:
-					if o != u and _seg_dist(_spot_of(o), q - _dir(f) * 0.24, q + _dir(f) * 0.36) < 0.3:
-						crowd = true
-				if crowd:
-					continue
-				# (the camera looks down from the south-east.) Face to face they are seen from the side, the worker's face
-				# a little to the camera; at its flank the worker stands behind its back and a little to one side, seen
-				# over it with their hands on it, and it looks out toward the camera
-				var view := absf(wrapf(w - PI * 0.25, -PI, PI))
-				var score := cos(view - 0.98) if on else cos(view - 1.3) + 0.35 * cos(f + rot - PI * 0.25)
-				score -= 0.5 * s.distance_to(p) + 0.12 * q.distance_to(at)
-				if q.x < 1.3 and q.y < 1.08:   # (under the roof little is seen of it)
-					score -= 0.6
-				if q.distance_to(ModelsPen.WALLOW) < float(ModelsPen.WALLOW_R[b.lvl]) + 0.12:
-					score -= 0.5
-				if _hidden(s) or _hidden(s.lerp(q, 0.35 if on else 0.6)):   # (a gate post stands before them)
-					score -= 0.45
-				for o in _crew:   # (a workmate does)
-					if o != u:
-						var c := _spot_of(o)
-						score -= (0.3 if _before(c, s) else 0.0) + (0.3 if _before(c, s.lerp(q, 0.5)) else 0.0) + (0.2 if _before(c, q) else 0.0)
-				cands.append([score, q, f, sg, s])
+	for strict: bool in [true, false]:   # (for somebody who came to lend a hand, the workers make room if they must)
+		if not strict and (u != guest or not cands.is_empty()):
+			break
+		_candidates(cands, u, p, what, on, rot, strict)
 	cands.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+	if what == "pen_lead" and not cands.is_empty():   # (of the best few: one from where the two can take their round)
+		var few := cands.slice(0, 14)
+		for e: Array in few:
+			if _ring(e[1], e[2], e[3], 8.0).is_empty():
+				e[0] = float(e[0]) - 0.7
+		few.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+		cands = few
 	var pick: Array = []
 	var clear := true   # (first a way round everybody; if there is none, one round the worker themselves at least)
 	for turn in 2:
 		for k in mini(cands.size(), 10):
-			var round: Array[Vector3] = _standing(u, cands[k][4], 0.3 if on else 0.2) if turn == 0 else ([Vector3(cands[k][4].x, cands[k][4].y, 0.3 if on else 0.2)] as Array[Vector3])
+			var round: Array[Vector3] = _standing(u, cands[k][4], 0.34 if on else 0.23) if turn == 0 else ([Vector3(cands[k][4].x, cands[k][4].y, 0.34 if on else 0.23)] as Array[Vector3])
 			if _route_len(cands[k][1], round) < 1e8:
 				pick = cands[k]
 				break
@@ -1173,12 +1158,12 @@ func _begin(u: Agents.Unit, what: String, goes_on: bool, coming: Life.Beat = nul
 	here = 0.0
 	_stand_at = b_at
 	_stand_face = b_face
-	var round: Array[Vector3] = _standing(u, stage, 0.3 if on else 0.2) if clear else ([Vector3(stage.x, stage.y, 0.3 if on else 0.2)] as Array[Vector3])
+	var round: Array[Vector3] = _standing(u, stage, 0.34 if on else 0.23) if clear else ([Vector3(stage.x, stage.y, 0.34 if on else 0.23)] as Array[Vector3])
 	path = _route(b_at, round)
-	var pre := b_at - _dir(b_face) * 0.3   # (it comes up to them along the way it will stand: no turning about beside them)
-	if at.distance_to(b_at) > 0.35 and room(pre) and clear_way(pre, b_at):
+	var pre := b_at - _dir(b_face) * 0.35   # (it comes up to them along the way it will stand: no turning about beside them)
+	if at.distance_to(b_at) > 0.4 and room(pre) and clear_way(pre, b_at):
 		var by := _route(pre, round)
-		if not by.is_empty():
+		if not by.is_empty() and _len_of(by) + 0.35 < _len_of(path) + 0.25:   # (if that is not much of a way round)
 			by.append(b_at)
 			path = by
 	face_to = b_face
@@ -1188,6 +1173,60 @@ func _begin(u: Agents.Unit, what: String, goes_on: bool, coming: Life.Beat = nul
 	done[what] = int(done.get(what, 0)) + 1
 	lead_t = 0.0
 	return true
+
+func _len_of(way: Array[Vector2]) -> float:
+	var n := 0.0
+	var from := at
+	for q in way:
+		n += from.distance_to(q)
+		from = q
+	return n
+
+func _candidates(cands: Array, u: Agents.Unit, p: Vector2, what: String, on: bool, rot: float, strict: bool) -> void:
+	for si in 17:   # the worker's own place, or a step or two from it
+		var s := p if si == 0 else p + _dir((si - 1) * TAU / 8.0) * (0.22 if si <= 8 else 0.42)
+		if si > 0 and (not _stage_ok(s, u) or _seg_dist(s, at - _dir(face) * REAR, at + _dir(face) * FORE) < 0.33):
+			continue
+		for k in 16:
+			var a := k * TAU / 16.0
+			var d := _dir(a)
+			var w := a + rot   # that direction on the map
+			for sg: float in ([1.0] if on else [1.0, -1.0]):
+				var q := s + d * (FRONT if on else FLANK)
+				var f := a + PI if on else a + sg * PI * 0.5
+				if not on:
+					q -= _dir(f) * (0.115 if what != "pen_wash" else -0.1)   # at its shoulder (with the bucket: at its back, clear of its horns)
+				if not fits(q, f, not on):
+					continue
+				var crowd := false
+				for o in _crew:
+					if o != u and _seg_dist(_spot_of(o), q - _dir(f) * REAR, q + _dir(f) * FORE) < CLEAR + 0.04:
+						crowd = true
+				if crowd and strict:
+					continue
+				# (the camera looks down from the south-east.) Face to face they are seen from the side, the worker's face
+				# a little to the camera; at its flank the worker stands behind its back and a little to one side, seen
+				# over it with their hands on it, and it looks out toward the camera
+				var view := absf(wrapf(w - PI * 0.25, -PI, PI))
+				var score := cos(view - 0.98) if on else cos(view - (1.3 if what != "pen_wash" else 1.6)) + 0.35 * cos(f + rot - PI * 0.25)
+				if on and view > 2.2:   # (the worker's back would hide where hand and muzzle meet)
+					score -= 0.6 * (view - 2.2)
+				# (and it should be there while the beat lasts: the turn out, the way, the turn in)
+				var way := q - at
+				var out := absf(wrapf(atan2(way.x, way.y) - face, -PI, PI)) if way.length() > 0.08 else 0.0
+				var into := absf(wrapf(f - (atan2(way.x, way.y) if way.length() > 0.08 else face), -PI, PI))
+				score -= 0.5 * s.distance_to(p) + 0.05 * (way.length() / BRISK + (out + into) / TURN_BRISK)
+				if q.x < 1.3 and q.y < 1.08:   # (under the roof little is seen of it)
+					score -= 0.6
+				if q.distance_to(ModelsPen.WALLOW) < float(ModelsPen.WALLOW_R[b.lvl]) + 0.12:
+					score -= 0.5
+				if _hidden(s) or _hidden(s.lerp(q, 0.35 if on else 0.6)):   # (a gate post stands before them)
+					score -= 0.45
+				for o in _crew:   # (a workmate does)
+					if o != u:
+						var c := _spot_of(o)
+						score -= (0.3 if _before(c, s) else 0.0) + (0.3 if _before(c, s.lerp(q, 0.5)) else 0.0) + (0.2 if _before(c, q) else 0.0)
+				cands.append([score, q, f, sg, s])
 
 ## May a worker be seen to stand there for a beat with it? (In the open yard, out of the mud, not where a workmate is.)
 func _stage_ok(s: Vector2, u: Agents.Unit) -> bool:
@@ -1263,36 +1302,60 @@ func _part() -> void:
 			wait = _rng.randf_range(2.5, 4.5)
 		rig.lean_to = 0.0
 
-## A short round of the yard for the two of them, back to where they stand, in the time the beat still has.
+## The round the two take: it walks a ring and comes to stand again where it set out, the worker at its shoulder with
+## the nose rope in hand. As wide a ring as the beat gives time for and the yard gives room to both; about the worker
+## if that can be (they turn nearly on the spot), else the other way round, the worker on the outside.
 func _plan_lead() -> void:
 	lead_pts.clear()
 	lead_t = 0.0
-	if partner == null or partner.bt < 5.0:
+	if partner == null:
 		return
-	var room_for := (partner.bt - 4.4) * 0.22   # tiles, there and back (the turns take their time too)
-	var sp := spots()
-	var best := ""
-	var best_d := 0.0
-	for nm: String in ["mid", "look", "yoke", "graze", "lane"]:
-		var q: Vector2 = sp[nm][0]
-		var d := at.distance_to(q)
-		if d > best_d and d * 2.0 + 0.5 < room_for and clear_way(at, q):
-			best = nm
-			best_d = d
-	if best == "":
+	var ring := _ring(at, face, side, partner.bt, _standing(partner))
+	if ring.is_empty():   # (no room or no time: they stand, the rope slack)
 		return
-	var out: Vector2 = sp[best][0]
-	var side_step := Vector2(_dir(face).y, -_dir(face).x) * 0.16
-	lead_pts = [out + side_step, out - side_step, _stand_at]
-	for q in lead_pts:
-		if not room(q):
-			lead_pts.clear()
-			return
-	lead_t = partner.bt - 1.2
+	lead_pts = ring[0]
+	lead_speed = ring[1]
+	lead_t = float(ring[2])
 	path = lead_pts.duplicate()
 	face_to = _stand_face
 	turning = false
 	done["led"] = int(done.get("led", 0)) + 1
+
+## A ring from a place, facing a way, with somebody at its shoulder on a side, for so many seconds: [the points of it,
+## the speed it is walked at, the seconds it takes], or nothing if there is none with room for the two all the way round.
+## (If the beat is over before they are round, the worker lets go and walks back to their place: _part.)
+func _ring(from: Vector2, facing: float, sd: float, secs: float, others: Array[Vector3] = []) -> Array:
+	var f := _dir(facing)
+	const N := 24
+	if secs < 4.0:
+		return []
+	for inner: bool in [true, false]:
+		var speed := LEAD_SPEED if inner else 0.17
+		var widest := clampf((secs - 1.6) * speed * 0.8 / TAU, 0.15, LEAD_R)   # (it slows a little at every bend)
+		for r: float in [widest, 0.22, 0.18, 0.15]:
+			if r > widest + 0.0001 or r < 0.15:
+				continue
+			var to_c := Vector2(f.y, -f.x) * (sd if inner else -sd)
+			var c := from + to_c * r
+			var a := atan2(-to_c.y, -to_c.x)   # (where it is on the ring)
+			var sgn := 1.0 if Vector2(-sin(a), cos(a)).dot(f) > 0.0 else -1.0
+			var pts: Array[Vector2] = []
+			for k in N:
+				var a2 := a + sgn * TAU * (k + 1) / N
+				var q := c + Vector2(cos(a2), sin(a2)) * r
+				var t := Vector2(-sin(a2), cos(a2)) * sgn
+				var w := q + t * 0.14 + Vector2(t.y, -t.x) * (FLANK * sd)   # (the worker, at its shoulder there)
+				var free := room(q, WALK_R + 0.02) and room(w, 0.07) and w.distance_to(ModelsPen.WALLOW) > float(ModelsPen.WALLOW_R[b.lvl]) + 0.03
+				for o in others:
+					if Vector2(o.x, o.y).distance_to(q) < o.z + 0.04 or Vector2(o.x, o.y).distance_to(w) < 0.2:
+						free = false
+				if not free:
+					break
+				pts.append(q)
+			if pts.size() == N:
+				pts[N - 1] = from
+				return [pts, speed, TAU * r / (speed * 0.8) + 0.6]
+	return []
 
 ## With a worker: how it holds itself, and how much it is "there" for them.
 func _scene_manner(dt: float) -> void:
@@ -1305,10 +1368,10 @@ func _scene_manner(dt: float) -> void:
 	rig.reach_to = 0.0
 	rig.yaw_to = 0.0
 	rig.nod_to = 0.0
-	lead_w = move_toward(lead_w, 1.0 if _leading() else 0.0, dt * 1.6)
+	lead_w = move_toward(lead_w, 1.0 if scene == "pen_lead" and not lead_pts.is_empty() else 0.0, dt * 1.6)   # (at its shoulder from then on)
 	if scene == "pen_lead":
 		lead_t -= dt
-		if there and lead_pts.is_empty() and partner != null and partner.bt > 5.0 and here > 0.9:
+		if there and lead_pts.is_empty() and partner != null and partner.bt > 4.0 and here > 0.9:
 			_plan_lead()
 		rig.nod_to = 0.06
 		rig.yaw_to = side * 0.2 * (1.0 - clampf(going * 8.0, 0.0, 1.0))
@@ -1340,8 +1403,8 @@ func _scene_manner(dt: float) -> void:
 		"pen_wash":   # it stands square, lets the water run, leans into the brush
 			var rub := smoothstep(0.42, 0.55, fposmod(_partner_k() / 6.0, 1.0))
 			rig.lean_to = side * 0.07 * rub
-			rig.nod_to = 0.1 - 0.16 * rub
-			rig.yaw_to = side * 0.25 * rub
+			rig.nod_to = 0.22 - 0.14 * rub            # (its head low and turned a little from them: its horns out of their way)
+			rig.yaw_to = side * (-0.32 + 0.3 * rub)
 			rig.reach_to = 0.3 * rub
 
 ## Seconds the worker has been at the present animation (their own clock: the two keep time).
@@ -1353,22 +1416,23 @@ func _partner_k() -> float:
 
 ## The point of the animal the worker's hand goes to, in the frame of the root.
 func touch() -> Vector3:
+	var t := rig.root.transform   # (the body is drawn at its size)
 	match scene:
 		"pen_feed", "pen_rest":
-			return rig.head_point(Rig.MUZZLE + Vector3(0, 0.0, 0.03))
+			return t * rig.head_point(Rig.MUZZLE + Vector3(0, 0.0, 0.03))
 		"pen_pat":
 			if head_on:
-				return rig.head_point(Rig.BROW)
-			return rig.body_point(Vector3(side * 0.07, 0.375, 0.17))
+				return t * rig.head_point(Rig.BROW)
+			return t * rig.body_point(Vector3(side * 0.075, 0.365, 0.17))
 		"pen_lead":
-			return rig.body_point(Vector3(side * 0.08, 0.37, 0.13))
-	return rig.body_point(Vector3(side * 0.07, 0.385, -0.02))   # its back, on their side
+			return t * rig.body_point(Vector3(side * 0.085, 0.36, 0.13))
+	return t * rig.body_point(Vector3(side * 0.08, 0.37, -0.1))   # its back, on their side
 
 ## Where the one who leads it walks: at its shoulder, on their side of it.
 func _shoulder() -> Vector2:
-	return at + _dir(face) * 0.12 + Vector2(_dir(face).y, -_dir(face).x) * (FLANK * side)
+	return at + _dir(face) * 0.14 + Vector2(_dir(face).y, -_dir(face).x) * (FLANK * side)
 
-## The two are on their round of the yard (until it stands again where they set out).
+## The two are on their round of the yard.
 func _leading() -> bool:
 	return scene == "pen_lead" and not lead_pts.is_empty() and (lead_t > 0.0 or not path.is_empty() or turning)
 
@@ -1391,9 +1455,9 @@ func _show_partner(dt: float) -> void:
 		turn_to = to_stage - stage_from
 	elif lead_w <= 0.0:
 		var d := _world(at) - seen
-		turn_to = _world(_stand_at + _dir(_stand_face) * (REACH if head_on else 0.1)) - seen   # (waiting: to where it will stand)
+		turn_to = _world(_stand_at + _dir(_stand_face) * (REACH if head_on else 0.115)) - seen   # (waiting: to where it will stand)
 		if here > 0.3 and d.length() > 0.05:
-			turn_to = _world(at + _dir(face) * (REACH if head_on else (0.1 if scene != "pen_wash" else 0.0))) - seen
+			turn_to = _world(at + _dir(face) * (REACH if head_on else (0.115 if scene != "pen_wash" else -0.1))) - seen
 	if turn_to.length() > 0.03:
 		if partner == guest:   # (Walk turns them its own way: seen as the beat wants them)
 			_g_ang = lerp_angle(_g_ang, atan2(turn_to.x, turn_to.y), 1.0 - exp(-dt * 9.0))
@@ -1424,7 +1488,7 @@ func _show_staged(dt: float) -> void:
 		var off: Vector2 = e[1]
 		var back := false
 		if u.pos.distance_to(e[3]) > 0.02:   # they walk on: back to themselves with the first steps
-			e[2] = float(e[2]) - dt * 2.0
+			e[2] = float(e[2]) - dt * 1.4
 		elif clock - float(e[4]) > 0.5:      # they stay: the step back, at a walk
 			e[2] = float(e[2]) - dt * 0.3 / maxf(off.length(), 0.05)
 			back = true
@@ -1449,7 +1513,7 @@ func _show_rope(n: Node3D) -> void:
 		rope.mesh = m.build()
 		rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(rope)
-	var a := rig.head_point(Rig.MUZZLE + Vector3(0, -0.01, -0.01))
+	var a := rig.root.transform * rig.head_point(Rig.MUZZLE + Vector3(0, -0.01, -0.01))
 	var hand := global_transform.affine_inverse() * (n.global_transform * Vector3(0.1 * side, 0.2, 0.1))
 	var d := hand - a
 	rope.visible = d.length() > 0.02
@@ -1460,8 +1524,8 @@ func _show_rope(n: Node3D) -> void:
 func shown_at(u: Agents.Unit) -> Vector2:
 	var p := seen_of(u)
 	var f := _dir(face)
-	var a := at - f * 0.22
-	var ab := f * ((0.3 if rig.down < 0.5 else 0.36) + 0.22)
+	var a := at - f * REAR
+	var ab := f * ((FORE if rig.down < 0.5 else 0.41) + REAR)
 	var on := a + ab * clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
 	var off := p - on
 	if off.length() < CLEAR:
