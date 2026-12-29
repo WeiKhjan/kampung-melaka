@@ -172,6 +172,7 @@ var g: Game
 var main: Node
 var boats: Array = []          # Boat
 var rng := RandomNumberGenerator.new()
+var astray := 0                # for the check: people set ashore anywhere but on the pier they were bound for
 var force := false             # checks and pictures: parties are sent by hand only (send)
 var eager := false             # checks: everybody feels like it
 var _slow := 0.0
@@ -1307,7 +1308,7 @@ func _member(bt: Boat, m: Mem, dt: float) -> void:
 				if m.waited > WAIT_MOST - 0.5:   # no boat: on by their own sampan, as ever
 					_drop(m, false)
 					return
-			if m.spot >= 100:
+			if m.spot >= 100 and m.spot < 200:
 				var e: Array = BENCH[m.spot - 100]
 				u.seat = "stool"
 				u.lift = BENCH_Y
@@ -1318,7 +1319,7 @@ func _member(bt: Boat, m: Mem, dt: float) -> void:
 				u.node.rotation.y = lerp_angle(u.node.rotation.y, _yaw(bt.pos - u.pos), minf(1.0, dt * 3.0))
 		"to_step":
 			u.seat = ""
-			if m.spot >= 100:
+			if m.spot >= 100 and m.spot < 200:
 				u.lift = 0.0
 			m.waited += dt
 			if _walk(u, _step_at(bt, m.k), dt, 0.7) or m.t > 10.0:
@@ -1581,6 +1582,7 @@ func _land(bt: Boat, dt: float) -> void:
 func _ashore(_bt: Boat, m: Mem) -> void:
 	crossed += 1
 	var u := m.u
+	astray += int(_pier_of(u.pos) != m.to)
 	_drop(m, true)
 	if m.resume > 0 and m.resume < u.path.size():
 		u.pi = m.resume
@@ -1619,12 +1621,12 @@ func _draw(bt: Boat, dt: float) -> void:
 
 ## Two thin lines of foam that part behind the boat and fade (as behind the sampan the player steers).
 func _foam(bt: Boat) -> void:
-	const LAST := 1.9
+	var lasts := 1.9 if not Prefs.low else 1.2   # (a weak phone: a shorter wake of fewer pieces)
 	var f := _fwd(bt.yaw)
 	var stern := bt.pos - f * 0.6
-	if bt.vel > 0.25 and (bt.trail.is_empty() or (bt.trail[-1][0] as Vector2).distance_to(stern) > 0.13):
+	if bt.vel > 0.25 and (bt.trail.is_empty() or (bt.trail[-1][0] as Vector2).distance_to(stern) > (0.13 if not Prefs.low else 0.24)):
 		bt.trail.append([stern, Vector2(f.y, -f.x), _clock, clampf(bt.vel / 1.6, 0.25, 1.0)])
-	while not bt.trail.is_empty() and _clock - float(bt.trail[0][2]) > LAST:
+	while not bt.trail.is_empty() and _clock - float(bt.trail[0][2]) > lasts:
 		bt.trail.pop_front()
 	var im := bt.wake.mesh as ImmediateMesh
 	im.clear_surfaces()
@@ -1634,7 +1636,7 @@ func _foam(bt: Boat) -> void:
 	for side: float in [-1.0, 1.0]:
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for e: Array in bt.trail:
-			var old := (_clock - float(e[2])) / LAST
+			var old := (_clock - float(e[2])) / lasts
 			var o: Vector2 = (e[1] as Vector2) * side
 			var p: Vector2 = e[0] + o * (0.12 + old * 0.36)
 			var q := p + o * (0.05 + 0.09 * old)
