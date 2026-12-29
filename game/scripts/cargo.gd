@@ -45,7 +45,7 @@ static func look(r: String, src := "") -> String:
 		"kayu":
 			return "kayu_split" if D.is_store(src) else "kayu"
 		"daging":
-			return "ayam" if src == "kandang" else "daging"
+			return "daging"   # (the pen's too: it keeps one buffalo, and no hens to carry off in baskets)
 	return r if USUAL.has(r) else "padi"
 
 static func good(lk: String) -> String:

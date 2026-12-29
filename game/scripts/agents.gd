@@ -2269,7 +2269,7 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 			u.lift = u.perch_y
 		return
 	u.lift = u.perch_y
-	u.anim = q.anim
+	u.anim = q.anim if b.id != "kandang" else ("walk" if PenBeast.walking_back(u, b) else PenBeast.shown(u, b, q.anim))   # with the pen's buffalo, or a chore without it
 	if q.turn or u.face != Vector2.ZERO:
 		_face(u, u.face, dt)
 	u.bt -= dt

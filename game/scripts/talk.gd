@@ -183,7 +183,7 @@ const LINES := {
 	],
 	"job_kandang": [
 		["水牛今天脾气不错。", "The buffalo's in a good mood today.", "Kerbau baik angin hari ini."],
-		["母鸡又下蛋了。", "The hens are laying well.", "Ayam rajin bertelur."],
+		["一见草料，它的尾巴就甩起来。", "One look at the fodder and its tail starts swishing.", "Nampak rumput saja, ekornya terus mengibas."],
 	],
 	"job_kebun": [
 		["胡椒快可以摘了。", "The pepper's nearly ready to pick.", "Lada dah hampir boleh dipetik."],

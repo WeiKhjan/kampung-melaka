@@ -59,9 +59,11 @@ const WORK := {
 		["winnow 8.1 2.5,1.72 f45", "pick 8 0.62,1.62 f150", "look_up 5 f45"],
 	],
 	"kandang": [
-		["feed 9 1.22,1.58 f60", "idle 3", "sweep 8 1.28,1.65 f50", "feed 6 1.12,1.66 f75", "wipe_brow 3.6", "squat 5 1.0,1.66 f30", "look_up 4"],
-		["sweep 9.6 1.3,1.62 f70", "squat 5 1.15,1.68 f60", "feed 9 1.25,1.55 f35", "wipe_brow 3.6"],
-		["water_plants 5.2 1.3,1.66 f40 load=load_padi go=carry", "feed 6 1.12,1.62 f60", "idle 4", "sweep 6.4 1.25,1.68 f80"],
+		# (pen_...: with the buffalo when it is free for it, a yard chore when it is not: PenBeast. The places and the
+		# seconds are those the pen has always had, so that a day at the pen is as long as it was.)
+		["pen_feed 9 1.22,1.58 f60", "pen_pat 3", "sweep 8 1.28,1.65 f50", "pen_wash 6 1.12,1.66 f75", "wipe_brow 3.6", "pen_rest 5 1.0,1.66 f30", "pen_rest 4"],
+		["pen_lead 9.6 1.3,1.62 f70", "squat 5 1.15,1.68 f60", "pen_pat 9 1.25,1.55 f35", "wipe_brow 3.6"],
+		["pen_feed 5.2 1.3,1.66 f40 load=load_padi go=carry", "pen_wash 6 1.12,1.62 f60", "idle 4", "sweep 6.4 1.25,1.68 f80"],
 	],
 	"lombong": [
 		["mine 13.6 1.05,1.3 f115", "wipe_brow 3.6", "mine 6.8", "pan 16 1.42,1.72 f45 go=carry load=load_ore", "check_ore 4"],

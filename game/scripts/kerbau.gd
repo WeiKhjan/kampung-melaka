@@ -1,10 +1,10 @@
 class_name Kerbau
 extends Node3D
-## The buffalo of a paddy field and of a livestock pen (both from level 2), alive: it hangs on the building's node, in
-## the building's own frame, so it goes along when the building is moved, turned or raised. Nothing of it is saved.
+## The buffalo of a paddy field (from level 2), alive: it hangs on the building's node, in the building's own frame, so
+## it goes along when the building is moved, turned or raised. Nothing of it is saved. (The pen's buffalo: PenBeast.)
 ##   In the field it walks the grass path between the plots, stops to graze, goes down into its wallow and lies in the mud,
 ##   and when the back plot has been cut it draws the plough through it before the planting (Paddy holds the plot back
-##   until it is out). At night it lies in the wallow. In the pen it shifts about its wallow and lies down in it.
+##   until it is out). At night it lies in the wallow.
 ##   It turns first and then walks the way it faces, waits for anybody in its way, and never leaves its path, its
 ##   wallow or the bare plot, so it cannot come into standing rice, a post or the hut.
 
@@ -50,7 +50,10 @@ var _rng := RandomNumberGenerator.new()
 
 ## Gives a field or a pen of the right level its buffalo (Game._make_node: so also after moving, turning, raising, loading).
 static func settle(game: Game, bld: Game.Bld) -> void:
-	if not (bld.id == "sawah" or bld.id == "kandang") or bld.lvl < 2 or bld.node == null:
+	if bld.id == "kandang":   # the pen's one animal lives a life of its own
+		PenBeast.settle(game, bld)
+		return
+	if bld.id != "sawah" or bld.lvl < 2 or bld.node == null:
 		return
 	var k := Kerbau.new()
 	k.g = game

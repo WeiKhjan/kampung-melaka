@@ -1164,6 +1164,8 @@ func _begin_deed(b: Game.Bld, d: Dictionary, errand: bool) -> void:
 		u.path = a.indoors(b, u.pos, _deed_to[0])
 		u.speed = D.WALK * 0.8
 		u.walking = true
+	if b.id == "kandang" and not errand:
+		PenBeast.invite(b, u, d.get("anim", ""))   # the pen's buffalo comes to whoever lends a hand with it
 	_acts_key = "-"
 
 ## Where a deed is done: at a free guest's place of its sort, at a point of the plan, or ([]) just here.
@@ -1251,7 +1253,7 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 	if to.length() > 0.05:
 		a._face(u, to, dt)
 	u.seat = _deed.get("seat", _deed_to[3] if not _deed_to.is_empty() else "")
-	u.anim = _deed["anim"]
+	u.anim = _deed["anim"] if b.id != "kandang" else PenBeast.shown(u, b, _deed["anim"])   # with its buffalo, if it is there
 	if act_t >= float(_deed.get("secs", 8.0)) or (play != null and play.over):
 		_deed_done(u, b)
 

@@ -44,6 +44,8 @@ static func of(b: Game.Bld) -> Grid:
 	g.bits.resize(g.gw * g.gh)
 	g.tops.resize(g.gw * g.gh * TALL)
 	g.mesh = b.mesh.mesh as ArrayMesh
+	if b.id == "kandang":   # the pen's yard is walked as it always was (Models._kandang_ways), whatever stands in it now
+		g.mesh = Models.mesh("kandang_ways", b.lvl)
 	if g.mesh == null:
 		g.ready = true
 	else:
