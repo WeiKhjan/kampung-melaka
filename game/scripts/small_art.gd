@@ -30,8 +30,8 @@ static func mesh(id: String) -> Mesh:
 		"chick": _chick(b)
 		"duck_swim": _duck(b, false)
 		"duck_stand": _duck(b, true)
-		"munia": _percher(b, 0.95, Color(0.5, 0.27, 0.14), Color(0.56, 0.31, 0.16), Color(0.1, 0.08, 0.08), Color(0.72, 0.8, 0.9), 0.011, 0.03, Color(0.44, 0.23, 0.12), 1.15)
-		"munia_fly": m = Flight.mesh(Flight.Species.MUNIA, 0.062, wing())
+		"munia": _percher(b, 1.25, Color(0.58, 0.29, 0.13), Color(0.64, 0.34, 0.16), Color(0.95, 0.92, 0.86), Color(0.72, 0.8, 0.9), 0.011, 0.03, Color(0.5, 0.25, 0.11), 1.15)   # pipit uban: chestnut, with a white head
+		"munia_fly": m = Flight.mesh(Flight.Species.MUNIA, 0.085, wing())
 		"dragonfly_red": _dragonfly(b, Color(0.86, 0.16, 0.12))
 		"dragonfly_blue": _dragonfly(b, Color(0.18, 0.52, 0.9))
 		"macaque_sit": _macaque(b, true)
@@ -255,11 +255,14 @@ static func _mousedeer(b: MB) -> void:
 static func _otter(b: MB, swim: bool) -> void:
 	var c := Color(0.36, 0.27, 0.2)
 	var pale := Color(0.8, 0.72, 0.62)
-	var y := -0.012 if swim else 0.05
+	var y := 0.0 if swim else 0.05   # (swimming: the back awash, the head well up)
 	b.sph(0.045, 0, y, 0, c, MB.COL, Vector3(0.8, 0.62, 2.3), 9, 6)
 	b.tube(PackedVector3Array([Vector3(0, y, -0.09), Vector3(0, y - 0.005, -0.17), Vector3(0, y - (0.012 if swim else 0.03), -0.25)]), 0.022, c, MB.COL, 6, 0.006)
-	var head := Vector3(0, y + (0.022 if swim else 0.03), 0.105)
-	b.sph(0.032, head.x, head.y, head.z, c, MB.COL, Vector3(1.0, 0.8, 1.15), 8, 5)
+	var head := Vector3(0, y + (0.042 if swim else 0.03), 0.1)
+	if swim:   # the neck up out of the water, pale underneath
+		Models._w_bar(b, Vector3(0, y + 0.004, 0.06), Vector3(0, head.y - 0.004, 0.092), 0.026, c, 6, 0.024, MB.COL)
+		b.sph(0.02, 0, y + 0.02, 0.092, pale, MB.COL, Vector3(1.0, 1.1, 0.7), 6, 4)
+	b.sph(0.034, head.x, head.y, head.z, c, MB.COL, Vector3(1.0, 0.82, 1.15), 8, 5)
 	b.sph(0.02, 0, head.y - 0.008, head.z + 0.024, pale, MB.COL, Vector3(1.15, 0.7, 0.9), 7, 4)
 	b.sph(0.006, 0, head.y - 0.002, head.z + 0.041, Color(0.1, 0.07, 0.06), MB.COL, Vector3.ONE, 4, 3)
 	for sx: float in [-1.0, 1.0]:

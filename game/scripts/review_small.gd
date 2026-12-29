@@ -20,6 +20,19 @@ static func ghost(life: SmallLife, p: Vector2) -> void:
 	u.vel = 1.0
 	life._cells[Vector2i(floori(p.x * 0.5), floori(p.y * 0.5))] = [u]
 
+## A place beside one of a band for somebody to come to: a short step from it, and not on top of another of them
+## (people walk up to animals, they do not drop onto them).
+static func _beside(life: SmallLife, band: SmallLife.Band, at: Vector3) -> Vector2:
+	for k in 8:
+		var q := Vector2(at.x, at.z) + Vector2.from_angle(0.69 + k * TAU / 8.0) * 0.285
+		var ok := true
+		for p in life._places(band):
+			if Vector2(p.x, p.z).distance_to(q) < 0.22:
+				ok = false
+		if ok:
+			return q
+	return Vector2(at.x + 0.22, at.z + 0.18)
+
 static func no_ghost(life: SmallLife) -> void:
 	life._cells.clear()
 	life._scan_t = 0.0
@@ -29,10 +42,13 @@ static func middle(life: SmallLife, band: SmallLife.Band) -> Vector3:
 	var pl := life._places(band)
 	if pl.is_empty():
 		return life._spot_mid(band, maxi(band.at, 0)) if not band.spots.is_empty() else Vector3.INF
-	var mid := Vector3.ZERO
+	var mid := Vector3.ZERO   # (of those that are together with the first: two on different trees have no middle worth looking at)
+	var n := 0
 	for p in pl:
-		mid += p
-	return mid / pl.size()
+		if p.distance_to(pl[0]) < 1.3:
+			mid += p
+			n += 1
+	return mid / n
 
 ## The camera on a point, also one up on a roof or in the air.
 static func look(m: Node, at: Vector3) -> void:
@@ -70,6 +86,8 @@ static func stage(m: Node, what: String) -> void:
 			print("bad: no such small animal: ", id)
 			continue
 		var band: SmallLife.Band = life.bands[id]
+		if strips and FileAccess.file_exists(m.arg("shot").replace(".png", "-%s.png" % id)):
+			continue   # (made in an earlier go of this run)
 		RenderingServer.render_loop_enabled = false
 		if m.arg("t") == "":
 			m.sky.t = float(WHEN.get(id, 0.3))
@@ -118,7 +136,7 @@ static func strip(m: Node, band: SmallLife.Band, file: String) -> void:
 		if k == near and at != Vector3.INF:
 			var pl := life._places(band)
 			at = pl[0] if not pl.is_empty() else at
-			ghost(life, Vector2(at.x + 0.22, at.z + 0.18))
+			ghost(life, _beside(life, band, at))
 			if band.id == "kera":
 				(life._cells.values()[0][0] as Agents.Unit).age = 0
 			band.t = 99.0
@@ -249,6 +267,17 @@ static func tour(m: Node) -> void:
 			life._process(DT)
 		life.set_process(true)
 		m.sky.t = float(e[1])
+		if m.arg("tag") == e[0]:   # --tag=day: as if one of those in the picture had been tapped
+			SmallLife.told.clear()
+			for id: String in life.bands:
+				var done := false
+				for p in life._places(life.bands[id]):
+					if Rect2(m.rig.vp_size() * 0.2, m.rig.vp_size() * 0.6).has_point(m.rig.screen_of(p)):
+						life.show_tag(id, p)
+						done = true
+						break
+				if done:
+					break
 		await _wait(m, 8)
 		RenderingServer.render_loop_enabled = true
 		for q in 3:
@@ -439,7 +468,7 @@ static func _try(m: Node, life: SmallLife, id: String, town: bool) -> Dictionary
 			continue
 		if go > 0:   # (beside one of them, where they stand far apart)
 			at = life._places(band)[go % life._places(band).size()]
-		ghost(life, Vector2(at.x + 0.22, at.z + 0.18))
+		ghost(life, _beside(life, band, at))
 		if id == "kera":
 			(life._cells.values()[0][0] as Agents.Unit).age = 0   # a child
 		band.t = 99.0

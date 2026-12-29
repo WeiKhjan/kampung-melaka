@@ -6,7 +6,7 @@ enum Species { EGRET, HORNBILL, KITE, BUTTERFLY, DOVE, MUNIA, KINGFISHER, BAT, S
 # The small birds of the village and the water (SmallLife), in the kite's shape: back, head, flight feathers, bill, how long the bill, how long the tail
 const LOOKS := {
 	Species.DOVE: ["9c8676", "b9aaa6", "5b4c44", "6a5a55", 0.07, 0.62],
-	Species.MUNIA: ["7a4a2c", "2a1c18", "5a3620", "9fb4c8", 0.06, 0.4],
+	Species.MUNIA: ["94502a", "f0e8da", "6a3a1c", "9fb4c8", 0.06, 0.4],
 	Species.KINGFISHER: ["2f8fd0", "c9682c", "1f6fb4", "d8382c", 0.3, 0.3],
 	Species.BAT: ["3a2c2c", "3a2c2c", "2a2024", "3a2c2c", 0.03, 0.12],
 	Species.SWALLOW: ["1c2a66", "8a3b24", "141c44", "1a1a1a", 0.05, 0.8],

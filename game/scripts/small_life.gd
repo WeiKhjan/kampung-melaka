@@ -52,8 +52,8 @@ const KINDS := {
 	"itik": {"n": ["鸭子", "Ducks", "Itik"],
 		"d": ["鸭子一只跟一只在水塘里游，头朝下找吃的，也上岸理毛。", "Ducks paddle about the pond one behind the other, tip up to feed and come out on the bank to preen.", "Itik berenang beriring di kolam, menjunamkan kepala mencari makan dan naik ke tebing membersih bulu."],
 		"hours": [0.8, 1.0, 0.7, 0.0], "wet": 1.0, "count": 4, "poses": ["duck_swim", "duck_stand"], "fly": [], "shade": true, "sound": "quack"},
-	"pipit": {"n": ["文鸟", "Munias", "Pipit"],
-		"d": ["稻子一黄，成群的文鸟就来啄谷，有人走近便一齐飞起。", "Munias come in flocks when the rice turns gold, and rise in a cloud when anybody walks by.", "Pipit datang berkawan bila padi menguning, dan terbang serentak bila orang lalu."],
+	"pipit": {"n": ["文鸟", "Munias", "Pipit Uban"],
+		"d": ["稻子一黄，成群的白头文鸟就来啄谷，有人走近便一齐飞起。", "White-headed munias come in flocks when the rice turns gold, and rise in a cloud when anybody walks by.", "Pipit uban datang berkawan bila padi menguning, dan terbang serentak bila orang lalu."],
 		"hours": [0.8, 1.0, 0.6, 0.0], "wet": 0.2, "count": 8, "poses": ["munia", "munia_fly"], "fly": [1], "shade": false, "sound": "chirp", "beat": [1.9, 0.1]},
 	"pepatung": {"n": ["蜻蜓", "Dragonflies", "Pepatung"],
 		"d": ["蜻蜓在稻田的水面上停在半空，忽然一闪又换个地方。", "Dragonflies hang in the air over the paddy water, dart a little way and hang again.", "Pepatung terapung di udara di atas air sawah, memecut sedikit lalu terapung semula."],
@@ -1615,6 +1615,21 @@ func _near_spot(band: Band, avoid := -1) -> int:
 			return k
 	return any
 
+## The spots of a band within `reach` of its spot k, the nearest first (k itself is the first): for those that
+## keep together, each at its own place.
+func _spots_by(band: Band, k: int, reach: float) -> PackedInt32Array:
+	var mid := _spot_mid(band, k)
+	var found: Array = []
+	for i in band.spots.size():
+		var d := _flat(_spot_mid(band, i)).distance_to(_flat(mid))
+		if (d < reach and _spot_ok(band, i)) or i == k:
+			found.append([d if i != k else -1.0, i])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var out := PackedInt32Array()
+	for e: Array in found:
+		out.append(e[1])
+	return out
+
 ## Everybody of a band gone at once (its place has been built on, or the land has changed).
 func _hide(band: Band) -> void:
 	for c in band.all:
@@ -1809,6 +1824,8 @@ func _xf_at(c: Critter, s := 1.0, pitch := 0.0, up := 0.0, roll := 0.0) -> Trans
 
 ## Ducks on a pond: they paddle about one behind the other, tip up to feed, and come out on the bank to preen; when
 ## somebody comes to the water's edge they paddle off to the far side, and from the bank they are back in at once.
+const DUCK := 1.2   # how big a duck is drawn
+
 func _ducks(band: Band, dt: float) -> void:
 	var lead: Critter = band.all[0]
 	if band.state == "away":
@@ -1885,11 +1902,11 @@ func _ducks(band: Band, dt: float) -> void:
 		var goal := c.aux
 		var pace := 0.2 if lead.n != 2 else 0.6
 		if band.state == "bank":
-			goal = bank + Vector3(cos(c.k * 2.1), 0, sin(c.k * 2.1)) * (0.15 if c.k > 0 else 0.0)
+			goal = bank + Vector3(cos(c.k * 2.1), 0, sin(c.k * 2.1)) * (0.18 if c.k > 0 else 0.0)
 			pace = 0.3
 		elif c.k > 0:
 			var before: Critter = band.all[c.k - 1]
-			goal = before.pos - Vector3(sin(before.yaw), 0, cos(before.yaw)) * 0.17
+			goal = before.pos - Vector3(sin(before.yaw), 0, cos(before.yaw)) * 0.2
 		var there := _step(c, goal, pace, dt, 5.0) if _flat(goal).distance_to(_flat(c.pos)) > (0.02 if c.k == 0 or band.state == "bank" else 0.05) else true
 		var wet := _settle(c, true)
 		if wet:
@@ -1898,12 +1915,12 @@ func _ducks(band: Band, dt: float) -> void:
 			if tip > 0.0 and dab < dt * 0.5:
 				ring(c.pos, 0.3)
 				_note(band, "dabble", 0.0)
-			_show(band, c, 0, _xf_at(c, grow, tip, 0.004 * sin(clock * 2.0 + c.ph * 6.0)))
+			_show(band, c, 0, _xf_at(c, grow * DUCK, tip, 0.004 * sin(clock * 2.0 + c.ph * 6.0)))
 		else:
 			var preen := 0.5 * sin(clock * 6.0) if there and fmod(clock + c.ph * 9.0, 6.0) < 1.6 else 0.0
 			if preen != 0.0:
 				_note(band, "preen", 0.0)
-			_show(band, c, 1, _xf_at(c, grow, 0.0, absf(sin(clock * 9.0 + c.ph * 6.0)) * 0.008 if not there else 0.0, preen))
+			_show(band, c, 1, _xf_at(c, grow * DUCK, 0.0, absf(sin(clock * 9.0 + c.ph * 6.0)) * 0.008 if not there else 0.0, preen))
 
 # ---------- in the ripe rice ----------
 
@@ -2007,8 +2024,9 @@ func _dragonflies(band: Band, dt: float) -> void:
 		band.at = _near_spot(band)
 		if band.at < 0:
 			return
+		var close := _spots_by(band, band.at, 2.4)   # (all over the same water, not one here and one there)
 		for c in band.all:
-			var e: Array = band.spots[(band.at + c.k) % band.spots.size()]
+			var e: Array = band.spots[close[c.k % close.size()]]
 			c.home = e[0]
 			c.aux = Vector3(float(e[1]), 0.335 if bool(e[2]) else 0.11, 0)   # how far round its home it goes, how far under it the water lies
 			c.from = c.home + Vector3(0, 2.5, 0)
@@ -2083,7 +2101,7 @@ func _dragonflies(band: Band, dt: float) -> void:
 					c.t = 0.0
 					c.wait = maxf(secs, c.from.distance_to(c.to) * 0.4)
 		var jig := Vector3(sin(clock * 31.0 + c.ph * 9.0), sin(clock * 23.0 + c.ph * 5.0), cos(clock * 27.0 + c.ph * 3.0)) * 0.005
-		_show(band, c, c.k % 2, Transform3D(Basis(Vector3.UP, c.yaw), c.pos + jig))
+		_show(band, c, c.k % 2, Transform3D(Basis(Vector3.UP, c.yaw).scaled(Vector3.ONE * 1.35), c.pos + jig))
 	if left == 0:
 		band.state = "away"
 
@@ -2156,7 +2174,7 @@ func _macaques(band: Band, dt: float) -> void:
 							c.t = 0.0
 							_note(band, "eat", 0.0)
 						_settle(c)
-						_show(band, c, 1, _xf_at(c, 1.0, 0.0, absf(sin(clock * 10.0 + c.ph * 6.0)) * 0.012))
+						_show(band, c, 1, _xf_at(c, 1.2, 0.0, absf(sin(clock * 10.0 + c.ph * 6.0)) * 0.012))
 					else:
 						c.wait -= dt
 						if c.wait <= 0.0:
@@ -2171,7 +2189,7 @@ func _macaques(band: Band, dt: float) -> void:
 						if c.aux.y != 0.0:
 							c.yaw = lerp_angle(c.yaw, c.aux.y, minf(1.0, dt * 4.0))
 						var chew := 0.1 * sin(clock * 7.0 + c.ph * 6.0) if fmod(clock + c.ph * 9.0, 5.0) < 3.0 else 0.0
-						_show(band, c, 0, _xf_at(c, 1.0, chew))
+						_show(band, c, 0, _xf_at(c, 1.2, chew))
 		"flee":
 			var left := 0
 			for c in band.all:
@@ -2182,7 +2200,7 @@ func _macaques(band: Band, dt: float) -> void:
 					_show(band, c, -1)
 					continue
 				_settle(c)
-				_show(band, c, 1, _xf_at(c, 1.0, 0.0, absf(sin(clock * 18.0 + c.ph * 6.0)) * 0.03))
+				_show(band, c, 1, _xf_at(c, 1.2, 0.0, absf(sin(clock * 18.0 + c.ph * 6.0)) * 0.03))
 			if left == 0:
 				band.state = "hide"
 				band.wait = _rng.randf_range(15.0, 35.0)
@@ -2199,10 +2217,9 @@ func _squirrels(band: Band, dt: float) -> void:
 		if band.at < 0:
 			return
 		band.state = "on"
+		var close := _spots_by(band, band.at, 3.0)   # (on neighbouring trees)
 		for c in band.all:
-			c.n = (band.at + c.k * 3) % band.spots.size()
-			if not _spot_ok(band, c.n):
-				c.n = band.at
+			c.n = close[c.k % close.size()]
 			c.aux = Vector3(_rng.randf() * TAU, float(band.spots[c.n][2]), -1.0)   # round the trunk, up it, heading
 			c.to = c.aux
 			c.state = "sit"
@@ -2335,7 +2352,7 @@ func _mousedeer(band: Band, dt: float) -> void:
 	var walking := c.pos.distance_to(c.to) > 0.02 and band.state != "dart"
 	var nib := 0.3 if band.state == "out" and not walking and c.t > 0.6 and fmod(c.t, 3.0) < 1.8 else 0.0
 	var up := absf(sin(clock * 20.0)) * 0.07 if band.state == "dart" else (absf(sin(clock * 11.0)) * 0.012 if walking else 0.0)
-	_show(band, c, 0, _xf_at(c, 1.0, nib, up))
+	_show(band, c, 0, _xf_at(c, 1.45, nib, up))
 
 # ---------- on and by the water ----------
 
@@ -2427,18 +2444,18 @@ func _otters(band: Band, dt: float) -> void:
 				ring(c.pos, 0.45)
 			else:
 				continue
-		var s := 1.15 if c.k < 2 else 0.75
+		var s := 1.45 if c.k < 2 else 1.0   # the two old ones, and the young
 		var goal := Vector3.ZERO
 		var pace := 0.42
 		if band.state == "bank":
-			goal = bank + Vector3(cos(c.k * 1.9), 0, sin(c.k * 1.9)) * (0.2 if c.k > 0 else 0.0)
+			goal = bank + Vector3(cos(c.k * 1.9), 0, sin(c.k * 1.9)) * (0.26 if c.k > 0 else 0.0)
 		elif c.k == 0:
 			var w: Vector3 = band.spots[band.next][0]
 			var side := Vector3(w.z - c.pos.z, 0, c.pos.x - w.x).normalized() * 0.1 * sin(clock * 1.3)
 			goal = w + (side if c.pos.distance_to(w) > 0.3 else Vector3.ZERO)
 		else:
 			var before: Critter = band.all[c.k - 1]
-			goal = before.pos - Vector3(sin(before.yaw), 0, cos(before.yaw)) * 0.24
+			goal = before.pos - Vector3(sin(before.yaw), 0, cos(before.yaw)) * 0.32
 			pace = 0.7 if c.pos.distance_to(goal) > 0.15 else 0.4
 		var there := true
 		if _flat(goal).distance_to(_flat(c.pos)) > 0.04:
@@ -2452,7 +2469,7 @@ func _otters(band: Band, dt: float) -> void:
 				c.state = "under"
 				c.t = -1.5
 				var ahead: Critter = band.all[c.k - 1]
-				c.pos = ahead.pos - Vector3(sin(ahead.yaw), 0, cos(ahead.yaw)) * 0.24
+				c.pos = ahead.pos - Vector3(sin(ahead.yaw), 0, cos(ahead.yaw)) * 0.32
 				_note(band, "fish", 3.0)
 				continue
 			_show(band, c, 0, _xf_at(c, s, 0.06 * sin(clock * 3.0 + c.ph * 6.0)))
