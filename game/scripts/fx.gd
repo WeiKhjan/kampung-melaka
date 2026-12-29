@@ -17,7 +17,9 @@ const SMOKE := {
 	"balai": [0.2, 0.6, 0.25, 0.9],
 	"tukang": [0.6, 0.6, 0.4, 0.9],
 	"lihing": [0.5, 0.5, 0.5, 0.8],
+	"ikan_bakar": [0.08, 0.5, 1.22, 0.55],   # (it goes up behind the cooks as the camera sees them, never before their faces)
 }
+const SEAWARD := ["ikan_bakar"]   # their smoke is taken out over the water by the breeze off the land, away from cook and guests
 const FLOCKS := 2
 const BUTTERFLIES := 30
 const SPLASHES := 90
@@ -53,6 +55,7 @@ var _cloud_at := Vector2(3.7, 1.2)
 var _rng := RandomNumberGenerator.new()
 
 static var _smoke: ShaderMaterial
+static var _sea_smoke: ShaderMaterial    # the same, drawn out toward the front (+z) of the building it hangs on
 static var _column: ArrayMesh
 static var _star_mat: StandardMaterial3D
 
@@ -82,6 +85,7 @@ func set_low(v: bool) -> void:
 	set_process(not v)
 	if v:
 		_smoke_mat().set_shader_parameter("amount", 0.0)
+		_sea_smoke_mat().set_shader_parameter("amount", 0.0)
 		if _mist != null:
 			_mist.set_shader_parameter("amount", 0.0)   # paddies are children of buildings
 		if _pollen:
@@ -117,6 +121,8 @@ func _process(dt: float) -> void:
 	var lit := sky.env.ambient_light_color.lerp(sky.sun.light_color, 0.62).lerp(Color.WHITE, 0.25)
 	lit = lit * lerpf(1.0, 0.42, sky.night)
 	_smoke_mat().set_shader_parameter("tint", Vector3(lit.r, lit.g, lit.b) * 0.95)
+	for key: String in ["amount", "tint"]:
+		_sea_smoke_mat().set_shader_parameter(key, _smoke_mat().get_shader_parameter(key))
 	# The same warm rim catches the river banks and the gaps in the canopy.
 	var mist_light := sky.env.fog_light_color.lerp(lit, 0.65).lightened(0.16 * day)
 	_mist.set_shader_parameter("tint", Vector3(mist_light.r, mist_light.g, mist_light.b))
@@ -205,6 +211,8 @@ static func attach(building_id: String, level: int, node: Node3D) -> void:
 	var k: Array = SMOKE[building_id]
 	var mi := MeshInstance3D.new()
 	mi.mesh = _smoke_column()
+	if building_id in SEAWARD:
+		mi.material_override = _sea_smoke_mat()
 	mi.position = Vector3(w * float(k[0]), top * float(k[1]), d * float(k[2]))
 	mi.scale = Vector3.ONE * float(k[3])
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -442,6 +450,12 @@ static func _smoke_mat() -> ShaderMaterial:
 		_smoke = ShaderMaterial.new()
 		_smoke.shader = load("res://shaders/fx_smoke.gdshader")
 	return _smoke
+
+static func _sea_smoke_mat() -> ShaderMaterial:
+	if _sea_smoke == null:
+		_sea_smoke = _smoke_mat().duplicate()
+		_sea_smoke.set_shader_parameter("ahead", 1.0)
+	return _sea_smoke
 
 static func _smoke_column() -> ArrayMesh:
 	if _column == null:
