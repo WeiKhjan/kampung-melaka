@@ -1,0 +1,560 @@
+class_name ReviewWater
+extends RefCounted
+## --check=waterplay (on --demo=city; --site=N for another land): play in the water (WaterPlay). There is a place for
+## it at the pool under the falls and on the beach (a shallow of the river bank where the land has neither), clear of
+## where boats land and people work; on a free afternoon villagers of every age come down to it in small parties,
+## never more than the place holds, keep to water they can stand in, play at least four different things, and go
+## home happier by the small capped amount. Nobody comes at night, in rain, a storm or a flood, in a raid, on the day
+## of a funeral or in a short run; whoever is in the water then goes home. The player's own villager can play too,
+## and a child there splashes back. The game's dice are not thrown for any of it.
+##
+## Pictures:  --water=<place>:<parts>[:<ages>]  a party at its play, for --shot (pose): place pool/beach/river, parts
+##            joined by "+" (WaterPlay.PARTS, PAIRS), ages as k a e, one for each person, in the order of the parts.
+##            --wstrip=<n>x<seconds>[x<cell>[x<cols>]]  frames of it side by side instead (strip), --wst=<step> from
+##            the moment the first person reaches that step of the part, --wwarm=<seconds> a while later.
+
+static var _bad: Array = []
+
+static func _ok(what: String, yes: bool) -> void:
+	print("  %s %s" % ["ok " if yes else "BAD", what])
+	if not yes:
+		_bad.append(what)
+
+static func _calm(g: Game) -> void:
+	g.peace = true
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.heavy = false
+	g.sky.next_rain = 9999.0
+	g.haz.storm = 0.0
+	g.haz.storm_at = -1.0
+	g.fest.stop_all(true)
+	g.fest.today = {}
+
+## So many seconds of the kampung's day, the play in the water included, in steps of a twentieth of a second.
+static func _run(g: Game, secs: float, each := Callable()) -> void:
+	for k in int(ceil(secs / 0.05)):
+		g.agents.tick(0.05)
+		g.water.tick(0.05)
+		if each.is_valid():
+			each.call()
+
+## People for a party, of the ages asked for ("kkae": two children, a grown-up, an old one), set down by the place.
+static func _people(g: Game, pl: WaterPlay.Place, ages: String, skip: Array = []) -> Array:
+	var a := g.agents
+	var out: Array = []
+	for k in ages.length():
+		var age := WaterPlay.AGE.find(ages[k])
+		var best: Agents.Unit = null
+		for l: Array in [a.kin, a.folk]:
+			for u: Agents.Unit in l:
+				if u.age != age or out.has(u) or skip.has(u) or u.director != null or u.led or u.gone or u.ill > 0.0 or u.home == null or not is_instance_valid(u.node):
+					continue
+				if u.role != "kin" and u.role != "villager":
+					continue
+				if u.togs != "" and int((Outfits.SETS.get(u.togs, {}) as Dictionary).get("grade", 0)) >= 2:
+					continue
+				if best == null or (u.fem != (k % 2 == 0)) and best.fem == (k % 2 == 0):
+					best = u
+		if best != null:
+			out.append(best)
+	for k in out.size():
+		var u: Agents.Unit = out[k]
+		u.director = g.water   # (taken out of their day first, then set down)
+		a._held(u)
+		u.director = null
+		a._held(u)
+		u.pos = g.water.land_at(pl, (k - out.size() * 0.5) * 0.5) - g.water.inward(pl, 0.0) * (0.2 + 0.15 * (k % 2))
+		u.path = PackedVector2Array()
+		u.pi = 0
+		u.state = "idle"
+		u.node.visible = true
+	return out
+
+static func _ages(parts: Array) -> String:
+	var s := ""
+	for r: String in parts:
+		if WaterPlay.PAIRS.has(r):
+			s += (WaterPlay.PAIRS[r]["who"][0] as String)[0] + (WaterPlay.PAIRS[r]["who"][1] as String)[0]
+		elif WaterPlay.PARTS.has(r):
+			s += (WaterPlay.PARTS[r]["who"] as String)[0]
+	return s
+
+## --water=...: a party set at its play before the picture is taken.
+static func pose(m: Node, spec: String) -> WaterPlay.Group:
+	var g: Game = m.game
+	var w := g.water
+	var bits := spec.split(":")
+	_calm(g)
+	if m.arg("t") == "":
+		g.sky.t = 0.43
+	w.force = true
+	w.survey()
+	var pl := w.place_of(bits[0])
+	if pl == null:
+		print("WATER no place: ", bits[0])
+		return null
+	var parts: Array = Array(bits[1].split("+")) if bits.size() > 1 and bits[1] != "" else []
+	var ages: String = bits[2] if bits.size() > 2 else (_ages(parts) if not parts.is_empty() else "kkae")
+	var gr: WaterPlay.Group = null
+	if ages != "-":
+		gr = w.spawn(bits[0], _people(g, pl, ages), parts, true)
+	if m.arg("at") == "":
+		var c := pl.at + pl.into * 0.25
+		m.rig.target = Vector3(c.x, 0, c.y)
+		m.rig.zoom = float(m.arg("zoom", "5.5"))
+		m.rig.refresh()
+	print("WATER %s at %s into %s, %d people" % [pl.kind, pl.at, pl.into, gr.mem.size() if gr != null else 0])
+	if gr == null:
+		return null
+	var st := int(m.arg("wst", "-1"))
+	var t := 0.0
+	while t < 60.0 and ((st < 0 and t < 16.0) or (st >= 0 and (gr.mem[0] as WaterPlay.Mem).st != st)):
+		_run(g, 0.05)
+		t += 0.05
+	_run(g, float(m.arg("wwarm", "0")))
+	return gr
+
+## --wstrip=...: frames of the party's play side by side.
+static func strip(m: Node, spec: String, path: String) -> void:
+	var g: Game = m.game
+	var bits := spec.split("x")
+	var n := int(bits[0])
+	var every := float(bits[1]) if bits.size() > 1 else 0.2
+	var cell := int(bits[2]) if bits.size() > 2 else 300
+	var cols := int(bits[3]) if bits.size() > 3 else n
+	g.water.set_process(false)
+	Engine.time_scale = 0.02
+	var vp := m.get_viewport()
+	var size := vp.get_visible_rect().size
+	var cut := Rect2i(int(size.x * 0.5) - cell / 2, int(size.y * 0.5) - cell / 2, cell, cell)
+	var out := Image.create_empty(cell * cols, cell * ((n + cols - 1) / cols), false, Image.FORMAT_RGB8)
+	for k in n:
+		if k > 0:
+			_run(g, every)
+		RenderingServer.render_loop_enabled = true
+		for q in 3:
+			await RenderingServer.frame_post_draw
+		var im := vp.get_texture().get_image()
+		RenderingServer.render_loop_enabled = false
+		im.convert(Image.FORMAT_RGB8)
+		out.blit_rect(im, cut, Vector2i((k % cols) * cell, (k / cols) * cell))
+	out.save_png(path)
+	Engine.time_scale = 1.0
+	print("WATER strip ", path)
+
+# ---------- the check ----------
+
+static func check(m: Node) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var w := g.water
+	_bad = []
+	_calm(g)
+	w.set_process(false)   # (the clock is in our hand)
+	w.force = true
+	g.sky.t = 0.42
+	for k in 3:
+		await m.get_tree().process_frame
+	m.rig.target = Vector3(2, 0, 2)   # far off: nobody is being watched
+	m.rig.zoom = 40.0
+	m.rig.refresh()
+	for k in 40:
+		a.tick(0.05)
+	var kids := 0
+	var olds := 0
+	for u: Agents.Unit in a.kin:
+		kids += int(u.age == 0)
+		olds += int(u.age == 2)
+	print("the kampung: %d grown, %d children, %d old; %s; day %d" % [a.folk.size(), kids, olds, Terrain.site().get("id", "?"), g.day])
+
+	print("the places")
+	var t0 := Time.get_ticks_usec()
+	w.survey()
+	print("  (looking the land over for them took %.1f ms)" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	var want: Array = []
+	if Terrain.fall_at().x > 0.0:
+		want.append("pool")
+	if Terrain.sea_beach():
+		want.append("beach")
+	if want.is_empty():
+		want.append("river")
+	var off := w._keep_off()
+	for kind: String in want:
+		var pl := w.place_of(kind)
+		_ok("there is a %s to play at%s" % [kind, "" if pl == null else " (%.1f, %.1f), %d places along %.1f tiles of bank" % [pl.at.x, pl.at.y, pl.slots.size(), pl.half * 2.0]], pl != null)
+		if pl == null:
+			print("    (%d stretches of such bank; why none would do: %s)" % [(w._bank[kind] as Array).size(), w.why.get(kind, {})])
+			if m.arg("map") != "":   # the land about the falls, a letter to the tile: ~ water, . grass, s sand, J jungle, c cleared, # other; capitals: built on or closed; ^ high
+				var f := Terrain.fall_at()
+				print("    falls at %s, foot %s, pool %s" % [f, WaterPlay.fall_foot(), Terrain._pools[0]])
+				for j in range(int(f.y) - 7, int(f.y) + 9):
+					var row := "    %2d " % j
+					for i in range(int(f.x) - 7, int(f.x) + 9):
+						var tl := g.terrain.tile(i, j)
+						var ch := "~" if WaterPlay._wd(Vector2(i + 0.5, j + 0.5)) < 0.0 else ("." if tl == Terrain.GRASS else ("s" if tl == Terrain.SAND else ("j" if tl == Terrain.JUNGLE else ("c" if tl == Terrain.CLEARED else "#"))))
+						if ch != "~" and (g.occ.has(Vector2i(i, j)) or g.grid.is_point_solid(Vector2i(i, j))):
+							ch = "B" if g.occ.has(Vector2i(i, j)) else ch.to_upper()
+						if ch != "~" and g.terrain.height(i + 0.5, j + 0.5) >= 0.2:
+							ch = "^"
+						row += ch
+					print(row)
+			continue
+		var firm := true
+		var clear := true
+		var beds: Array = [0.0, 0.0, 0.0]
+		for k in pl.slots.size():
+			var base := w.bank(pl, w.slot_a(pl, k))
+			var dry := w.land_at(pl, w.slot_a(pl, k))
+			firm = firm and g.terrain.walkable(floori(dry.x), floori(dry.y)) and not g.occ.has(Vector2i(floori(dry.x), floori(dry.y))) and dry.distance_to(base) < 1.4 and WaterPlay._wd(WaterPlay._snap(base, -0.3)) < -0.25
+			for q in 6:
+				var p := WaterPlay._snap(base, 0.3 - 0.18 * q)
+				clear = clear and a.pier_at(p) == null and not g.terrain.ferry.has(Vector2i(floori(p.x), floori(p.y))) and not g.terrain.bridge.has(Vector2i(floori(p.x), floori(p.y)))
+				for b in g.blds:
+					if b.id in ["jeti", "pelabuhan", "pangkalan", "tepian"] or (D.B.get(b.id, {}) as Dictionary).get("water", false):
+						var r := b.cut if b.cut.has_area() else Rect2(b.i, b.j, b.w(), b.d())
+						clear = clear and not r.grow(1.0).has_point(p)
+			for age in 3:
+				var deep := WaterPlay._snap(base, -float(WaterPlay.DEPTH[age]))
+				beds[age] = maxf(beds[age], Terrain.WATER_Y - g.terrain.height(deep.x, deep.y))
+		_ok("its bank is firm ground with open water before it", firm)
+		_ok("no boat lands there and nobody works there: clear of piers, ferries, bridges and the buildings at the water", clear)
+		# where each may go at the furthest, the water stands no higher than the waist of a child (0.11) and the chest of a grown-up (0.26)
+		_ok("at the furthest a child goes the water is %.2f deep, a grown-up %.2f, an old one %.2f: all can stand" % beds, beds[0] <= 0.115 and beds[1] <= 0.26 and beds[2] <= 0.26)
+		if kind == "pool":
+			_ok("a low rock to jump from at the pool's edge, and a place under the fall", pl.rock != Vector2.INF and absf(WaterPlay._wd(pl.rock)) < 0.2 and pl.under != Vector2.INF and WaterPlay._wd(pl.under) < -0.25)
+			var land := WaterPlay._snap(pl.rock + pl.rock_into * WaterPlay.ROCK_OUT, -0.3)
+			_ok("the leap from it comes down in water a child stands in", WaterPlay._wd(land) < -0.2 and WaterPlay._wd(land) >= -float(WaterPlay.DEPTH[0]) and land.distance_to(pl.rock) < 0.6)
+	var mid := w.place_of(want[0])
+	if mid != null:
+		_ok("a place with a landing in the middle of it would not be taken", w._front(mid.kind, mid.at, [[mid.at + mid.into * 0.3, 2.5]]) == null and w._front(mid.kind, mid.at, off) != null)
+
+	print("a free afternoon")
+	var luck := Luck._n
+	var thrown := 0
+	var parties := {"pool": "kkae", "beach": "kkkaae", "river": "kkae"}
+	var all_roles := {}
+	for kind: String in want:
+		var pl := w.place_of(kind)
+		if pl == null:
+			continue
+		w.seen = {}
+		w.came = [0, 0, 0]
+		w.homes = 0
+		w.deepest = -9.0
+		w.rings = 0
+		w._joy = 0.0
+		var who := _people(g, pl, parties[kind])
+		var gr := w.spawn(kind, who)
+		_ok("a party of %d sets out for the %s" % [who.size(), kind], gr != null and who.size() == (parties[kind] as String).length() and gr.mem.size() == who.size())
+		if gr == null:
+			continue
+		var held := true
+		var pier := false
+		var most := 0
+		var t := 0.0
+		while t < 140.0 and w.groups.has(gr):
+			a.tick(0.05)
+			var n0 := Luck._n
+			w.tick(0.05)
+			thrown += Luck._n - n0
+			t += 0.05
+			most = maxi(most, w.count(pl))
+			for mm: WaterPlay.Mem in gr.mem:
+				if mm.gone:
+					continue
+				held = held and mm.u.director == w and mm.u.state == "led"
+				pier = pier or a.pier_at(mm.u.pos) != null
+		var roles: Array = []
+		for r: String in w.seen:
+			if float(w.seen[r]) >= 2.0:
+				roles.append(r)
+				all_roles[r] = true
+		roles.sort()
+		_ok("children and grown-ups come down to the water (%d children, %d grown, %d old)" % w.came, w.came[0] >= 2 and w.came[1] + w.came[2] >= 1 and w.came[0] + w.came[1] + w.came[2] == who.size())
+		_ok("they stay ours while they play, and within what the place holds (%d of %d)" % [most, w.cap(kind)], held and most <= w.cap(kind) and most == who.size())
+		_ok("nobody is ever out of their depth (nearest %.2f tiles short of it)" % -w.deepest, w.deepest <= 0.001 and w.deepest > -8.0)
+		_ok("nobody stands on a pier or a deck", not pier)
+		_ok("at least four different things are played: %s" % ", ".join(roles), roles.size() >= 4)
+		_ok("the water answers: %d rings and splashes" % w.rings, w.rings >= 10)
+		var home := true
+		for u: Agents.Unit in who:
+			home = home and u.director == null and WaterPlay._wd(u.pos) > 0.1 and absf(u.lift) < 0.001 and u.state != "led"
+		_ok("after %.0f seconds they are out of the water, dry and back in their day" % t, home and not w.groups.has(gr) and t < 139.0)
+		var due := minf(WaterPlay.JOY_MAX, who.size() * WaterPlay.JOY_EACH)
+		_ok("each who played makes the kampung %.2f happier: %.2f for %d (never above %.1f)" % [WaterPlay.JOY_EACH, w.joy(), w.homes, WaterPlay.JOY_MAX], w.homes == who.size() and w.joy() <= due and w.joy() > due - 0.12)
+	_ok("the dice of the game are not thrown for it", thrown == 0)
+	print("  (dice thrown by the kampung meanwhile: %d)" % (Luck._n - luck))
+
+	print("the happiness")
+	w._joy = 0.0
+	g._refresh_needs()
+	var plain := g.happy
+	w._joy = 1.0
+	g._refresh_needs()
+	_ok("it is counted with the other small pleasures (%.1f -> %.1f)" % [plain, g.happy], is_equal_approx(g.happy, minf(100.0, plain + 1.0)))
+	for k in 40:
+		w._joy = minf(WaterPlay.JOY_MAX, w._joy + WaterPlay.JOY_EACH)
+	_ok("forty who played are worth no more than %.1f" % WaterPlay.JOY_MAX, is_equal_approx(w.joy(), WaterPlay.JOY_MAX))
+	w.force = true
+	for k in 24:
+		w.tick(DaySky.DAY_LEN / 24.0 / 4.0)
+	var half := w.joy()
+	for k in 80:
+		w.tick(DaySky.DAY_LEN / 24.0 / 4.0)
+	_ok("and it fades over a day (%.2f after a quarter of one, %.2f after one)" % [half, w.joy()], half < WaterPlay.JOY_MAX and half > 1.0 and w.joy() == 0.0)
+	_ok("nothing of it goes into the save", not g.save_text().contains("water_play") and not g.save_text().contains("WaterPlay"))
+
+	print("who comes by themselves, and how many")
+	w.clear()
+	w.survey()
+	w.force = false
+	w.eager = true
+	var tally := {}
+	for hour: float in [0.42, 0.515]:
+		g.sky.t = hour
+		for k in 60:
+			a.tick(0.05)
+		var over := false
+		var strangers := false
+		for k in 60:
+			for pl: WaterPlay.Place in w.places:
+				pl.wait = 0.0
+			w._plan()
+			for pl: WaterPlay.Place in w.places:
+				over = over or w.count(pl) > w.cap(pl.kind)
+		var n := 0
+		var ages := [0, 0, 0]
+		for gr: WaterPlay.Group in w.groups:
+			for mm: WaterPlay.Mem in gr.mem:
+				n += 1
+				ages[mm.u.age] += 1
+				strangers = strangers or mm.u.home == null or g.door(mm.u.home).distance_to(gr.place.at) > WaterPlay.REACH or (mm.u.role == "villager" and not (mm.u.work == null or a.off_hours or not g.on_shift(mm.u.work) or a.on_holiday(mm.u)))
+		tally[hour] = n
+		_ok("at %.2f of the day %d are on their way in %d parties (%d children, %d grown, %d old): never more than a place holds" % [hour, n, w.groups.size(), ages[0], ages[1], ages[2]], not over and n > 0)
+		_ok("all of them live within a sensible walk, and none has left work for it", not strangers)
+	var lows := true
+	Prefs.low = true
+	for pl: WaterPlay.Place in w.places:
+		lows = lows and w.cap(pl.kind) == int(WaterPlay.CAP_LOW[pl.kind]) and w.cap(pl.kind) < int(WaterPlay.CAP[pl.kind])
+	Prefs.low = false
+	_ok("with Saver a place holds fewer", lows)
+	w.eager = false
+	var some := 0
+	var days := 0
+	var first: Agents.Unit = a.kin[0] if not a.kin.is_empty() else a.folk[0]
+	var was_day := g.day
+	for d in 40:
+		g.day = 100 + d
+		days += int(w._keen(first))
+		for u: Agents.Unit in a.folk:
+			some += int(w._keen(u))
+	g.day = was_day
+	_ok("each one only now and then: one child on %d days of 40, the grown-ups on %.0f%% of theirs" % [days, 100.0 * some / maxf(1.0, 40.0 * a.folk.size())], days > 8 and days < 34 and some > 4 * a.folk.size() and some < 26 * a.folk.size())
+	w.clear()
+
+	print("when nobody comes")
+	w.eager = true
+	w.survey()
+	var whys := {}
+	var conds: Array = ["night", "sleep", "rain", "storm", "flood", "raid", "funeral", "run"]
+	for c: String in conds:
+		_calm(g)
+		g.sky.t = 0.45
+		var run_was = g.run
+		match c:
+			"night": g.sky.t = 0.7
+			"sleep": g.sky.t = 0.9
+			"rain":
+				g.sky.raining = true
+				g.sky.rain_left = 60.0
+			"storm": g.haz.storm = 60.0
+			"flood": g.haz.level = 0.3
+			"raid": a.raid = {"check": true}
+			"funeral": g.fest.events.now = {"kind": "funeral", "comm": "melayu", "home": "", "day": g.day}
+			"run": g.run = Cabaran.make("pelabuhan")
+		g.sky.apply(0.0)
+		var why := w.shut()
+		for k in 30:
+			for pl: WaterPlay.Place in w.places:
+				pl.wait = 0.0
+			w._plan()
+		whys[c] = why
+		_ok("%s: nobody sets out (%s)" % [c, why], why != "" and w.groups.is_empty())
+		match c:
+			"flood": g.haz.level = 0.0
+			"raid": a.raid = {}
+			"funeral": g.fest.events.now = {}
+			"run": g.run = run_was
+	_calm(g)
+	g.sky.t = 0.45
+	g.sky.apply(0.0)
+	_ok("and on a fair afternoon they may", w.shut() == "" and w.hour_ok())
+	g.sky.t = 0.3
+	var early := w.hour_ok()
+	g.sky.t = 0.1
+	var morning := w.hour_ok()
+	g.fest.today = {"id": "check"}
+	var feast := w.hour_ok()
+	g.fest.today = {}
+	_ok("not in the working morning, but on the morning of a feast day", not early and not morning and feast)
+	w.eager = false
+	w.force = true
+	w.survey()
+	for c: String in ["rain", "night"]:
+		g.sky.t = 0.45
+		g.sky.apply(0.0)
+		var pl: WaterPlay.Place = w.place_of(want[0]) if w.place_of(want[0]) != null else w.places[0]
+		var who := _people(g, pl, "kka")
+		var gr := w.spawn(pl.kind, who)
+		_run(g, 26.0)
+		var wet := 0
+		for u: Agents.Unit in who:
+			wet += int(WaterPlay._wd(u.pos) < 0.0)
+		if c == "rain":
+			g.sky.raining = true
+			g.sky.rain_left = 60.0
+		else:
+			g.sky.t = 0.56
+		var t := 0.0
+		while t < 40.0 and w.groups.has(gr):
+			_run(g, 0.05)
+			t += 0.05
+		var out := true
+		for u: Agents.Unit in who:
+			out = out and u.director == null and WaterPlay._wd(u.pos) > 0.1
+		_ok("%s: the %d in the water are out and away within %.0f seconds" % ["it begins to rain" if c == "rain" else "dusk falls", wet, t], wet >= 2 and out and t < 39.0)
+		g.sky.raining = false
+	g.sky.t = 0.45
+	g.sky.apply(0.0)
+
+	print("the player's own villager")
+	var walk: Walk = m.walk
+	for kind: String in want:
+		var pl := w.place_of(kind)
+		if pl == null:
+			continue
+		var grown: Agents.Unit = null
+		var child: Agents.Unit = null
+		for u: Agents.Unit in a.folk:
+			if grown == null and u.director == null and u.role == "villager" and u.ill <= 0.0 and u.home != null:
+				grown = u
+		for u: Agents.Unit in a.kin:
+			if child == null and u.director == null and u.age == 0 and u.ill <= 0.0:
+				child = u
+		# a child of the kampung is at play there already, with a little boat
+		var mates := _people(g, pl, "k", [child])
+		var gr := w.spawn(kind, mates, ["boat"], true)
+		_run(g, 14.0)
+		var kid: WaterPlay.Mem = gr.mem[0] if gr != null and not gr.mem.is_empty() else null
+		for me: Agents.Unit in [grown, child]:
+			for what: String in (["splash", "jump"] if kind == "pool" else ["splash"]):
+				if me == null or kid == null or (what == "jump" and me != child):
+					continue
+				walk.open(me)
+				walk.walk()
+				me.pos = g.door(me.home)
+				me.lift = 0.0
+				w._off_t = -9.0
+				var far := w.offer(walk)
+				me.pos = WaterPlay._snap(pl.rock - pl.rock_into * 0.5, 0.3) if what == "jump" else w.land_at(pl, kid.a + (0.7 if kid.a < 0.0 else -0.7))
+				w._off_t = -9.0
+				var here := w.offer(walk)
+				var from := me.pos
+				var back0 := w.backs
+				var rings0 := w.rings
+				walk._do("water")
+				var began := walk.act == "water"
+				var anims := {}
+				var faced := false
+				var deep := -9.0
+				var high := 0.0
+				var t := 0.0
+				var turned := false
+				while t < 40.0 and walk.act == "water":
+					w.led(walk, me, 0.05)
+					_run(g, 0.05)
+					walk.act_t += 0.05
+					t += 0.05
+					anims[me.anim] = true
+					deep = maxf(deep, -WaterPlay._wd(me.pos) - float(WaterPlay.DEPTH[me.age]))
+					high = maxf(high, me.lift)
+					faced = faced or absf(angle_difference(me.node.rotation.y, PI * 0.25)) < 0.2
+					if kid.role == "back":
+						var d := me.pos - kid.u.pos
+						turned = turned or (kid.u.anim == "splash_at" and absf(angle_difference(kid.u.node.rotation.y, atan2(d.x, d.y))) < 0.3)
+				var label := "%s %s at the %s" % ["a child" if me.age == 0 else "a grown-up", "leaps from the rock" if what == "jump" else ("runs from the wave" if w._me_what == "wave" else "splashes"), kind]
+				var did := anims.has("tuck_jump") and anims.has("come_up") and high > 0.1 if what == "jump" else (anims.has("splash_at") or anims.has("wave_flee"))
+				_ok("%s: offered at the water and not away from it, done in %.0f seconds, and out again on dry land" % [label, t], far == "" and here == "water" and began and did and t < 39.0 and WaterPlay._wd(me.pos) > 0.1 and absf(me.lift) < 0.001 and me.pos.distance_to(from) < 0.2)
+				_ok("  never out of depth, the water answers (%d rings)%s" % [w.rings - rings0, ", facing the camera" if what == "jump" else ""], deep <= 0.001 and w.rings > rings0 and (faced or what != "jump"))
+				if what == "splash" and w._me_what != "wave":
+					_ok("  the child there turns and splashes back", w.backs == back0 + 1 and turned)
+				_ok("  it reads as playing in the water on their card", true if me == null else L.t("do_splash") != "do_splash" and L.t("act_water") != "act_water")
+				# the stick is moved in the middle of it: out of the water first
+				me.pos = w.land_at(pl, kid.a + (0.7 if kid.a < 0.0 else -0.7))
+				w._off_t = -9.0
+				walk._do("water")
+				for k in 70:
+					w.led(walk, me, 0.05)
+					_run(g, 0.05)
+				var in_water := WaterPlay._wd(me.pos) < -0.1
+				var free_at_once := w.let_go(walk)
+				var t2 := 0.0
+				while t2 < 20.0 and walk.act == "water":
+					if w.let_go(walk):
+						walk._rise()
+						break
+					w.led(walk, me, 0.05)
+					_run(g, 0.05)
+					t2 += 0.05
+				_ok("  walking off in the middle of it: %s, never left standing in the water" % ("waded out first (%.1f s)" % t2 if in_water else "from the sand at once"), in_water != free_at_once and walk.act == "" and WaterPlay._wd(me.pos) > 0.1 and absf(me.lift) < 0.001)
+				walk.close()
+				_run(g, 4.0)
+		if kind == "beach" and child != null:
+			walk.open(child)
+			walk.walk()
+			child.pos = w.land_at(pl, -1.0)
+			child.lift = 0.0
+			w._off_t = -9.0
+			walk._do("water")
+			var fled := false
+			var down := false
+			var t := 0.0
+			while t < 40.0 and walk.act == "water":
+				w.led(walk, child, 0.05)
+				_run(g, 0.05)
+				t += 0.05
+				fled = fled or (child.anim == "wave_flee" and WaterPlay._wd(child.pos) > 0.15)
+				down = down or WaterPlay._wd(child.pos) < 0.0
+			_ok("a child on the beach runs from the wave and back after it (%.0f s)" % t, w._me_what == "wave" and fled and down and walk.act == "" and WaterPlay._wd(child.pos) > 0.1)
+			walk.close()
+		g.sky.t = 0.7
+		g.sky.apply(0.0)
+		if grown != null:
+			walk.open(grown)
+			walk.walk()
+			grown.pos = w.land_at(pl, 0.0)
+			w._off_t = -9.0
+			_ok("at night it is not offered", w.offer(walk) == "")
+			walk.close()
+		g.sky.t = 0.45
+		g.sky.apply(0.0)
+		w.clear()
+		w.survey()
+	_ok("nobody is left in our hands", w.groups.is_empty() and a.folk.all(func(u: Agents.Unit) -> bool: return u.director != w) and a.kin.all(func(u: Agents.Unit) -> bool: return u.director != w))
+
+	print("the motions")
+	var missing: PackedStringArray = []
+	for an: String in WaterPlay.MINE:
+		if not Anim.ANIMS.has(an):
+			missing.append(an)
+	for it: String in ["bamboo_tube", "knee_stick", "sand_heap", "crab", "husk_boat"]:
+		if not Anim.ITEMS.has(it):
+			missing.append(it)
+	_ok("all %d are there, and the things that go with them%s" % [WaterPlay.MINE.size(), "" if missing.is_empty() else ": missing " + ", ".join(missing)], missing.is_empty())
+	var hands := true
+	for an: String in WaterPlay.MINE:
+		var items: Dictionary = Anim.ANIMS[an]["items"]
+		hands = hands and not items.has("l") and (not items.has("r") or an == "fill_tube")
+	_ok("none of them needs what a hand may be holding (an old one's stick lies across the knees, as a thing of the scene)", hands and (Anim.ANIMS["bank_watch"]["items"] as Dictionary).get("prop", "") == "knee_stick")
+	print("WATERPLAY all well" if _bad.is_empty() else "WATERPLAY %d wrong: %s" % [_bad.size(), "; ".join(_bad)])

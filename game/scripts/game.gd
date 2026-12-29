@@ -112,6 +112,7 @@ var customs: Customs          # everyday manners between two people: who greets 
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
+var water: WaterPlay          # play in the water of a free afternoon: at the pool, on the beach, in a shallow of the river
 var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
 var logs: LyingLogs           # the logs of felled trees, until the woodcutters have carried them off
 var next_uid := 1
@@ -251,6 +252,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	add_child(logs)
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
+	water = WaterPlay.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
 	settled = load_game()
@@ -315,6 +317,7 @@ func new_game() -> void:
 	finds.clear()
 	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
 	felling.reset()
+	water.clear()
 	logs.clear()
 	plan_q.clear()
 	plan_n = 0
@@ -3091,6 +3094,7 @@ func _load_from(d: Dictionary) -> bool:
 	if not D.STUDIES.has(study_now):
 		study_now = ""
 	felling.reset()   # (a tree on its way down belongs to the land as it was)
+	water.clear()
 	var cl := clearings_load([] if small else d.get("cleared", []), away)
 	_set_cleared(cl)
 	if not small:
@@ -3440,7 +3444,7 @@ func _refresh_needs() -> void:
 	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
-	happy = minf(happy + orders.joy() + bonds.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
+	happy = minf(happy + orders.joy() + bonds.joy() + water.joy() + story.lift(), 100.0)   # (the durian season cheers everybody)
 	if day <= spirit_day:
 		happy = minf(happy + D.SPIRIT_HAPPY, 100.0)   # they stood by one another when it mattered
 

@@ -195,6 +195,8 @@ func _ready() -> void:
 		ReviewPaddy.pose(self, arg("paddy"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
 		ReviewGrill.pose(self, arg("grill"))
+	if arg("water") != "":   # review: --water=<place>:<parts>[:<ages>]: a party at play in the water, for a picture (ReviewWater)
+		ReviewWater.pose(self, arg("water"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
 		ReviewCarry.pose(self, arg("carry"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
@@ -561,6 +563,10 @@ func _ready() -> void:
 			await ReviewGarb.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "waterplay":
+			await ReviewWater.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "sport":
 			await ReviewSport.check(self)
 			get_tree().quit()
@@ -606,6 +612,10 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 		if arg("layout") != "":
 			await Review.layout(self, arg("layout"))
+			get_tree().quit()
+			return
+		if arg("wstrip") != "":   # review: frames of the play in the water side by side (ReviewWater.strip)
+			await ReviewWater.strip(self, arg("wstrip"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("hallstrip") != "":   # review: three moments of a hall's flag side by side (ReviewHall.strip)
