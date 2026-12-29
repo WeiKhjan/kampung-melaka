@@ -24,6 +24,21 @@ def cut(img, x0, y0, s):
         img = cv2.copyMakeBorder(img, 0, y0 + s - h, 0, 0, cv2.BORDER_REFLECT)
     return img[y0:y0 + s, x0:x0 + s]
 
+def rounded(img, radius, margin=0.0):
+    """The picture as a rounded square with clear corners: `radius` and `margin` as parts of its side. Drawn four
+    times as large and brought down, so that the edge is smooth."""
+    s = img.shape[0]
+    k = 4
+    m = np.zeros((s * k, s * k), np.uint8)
+    a, r = int(round(margin * s * k)), int(round(radius * s * k))
+    cv2.rectangle(m, (a + r, a), (s * k - 1 - a - r, s * k - 1 - a), 255, -1)
+    cv2.rectangle(m, (a, a + r), (s * k - 1 - a, s * k - 1 - a - r), 255, -1)
+    for cx in (a + r, s * k - 1 - a - r):
+        for cy in (a + r, s * k - 1 - a - r):
+            cv2.circle(m, (cx, cy), r, 255, -1)
+    m = cv2.resize(m, (s, s), interpolation=cv2.INTER_AREA)
+    return np.dstack([img[..., :3], m])
+
 def save(img, size, *path):
     out = cv2.resize(img, (size, size), interpolation=cv2.INTER_AREA if size < img.shape[0] else cv2.INTER_LANCZOS4)
     p = os.path.join(root, *path)
@@ -35,7 +50,9 @@ square = cut(plate, 770, 345, 760)
 save(square, 512, "game", "icon.png")
 for n in (144, 180, 512, 1024):   # (1024: Apple's shop, the iPhone and the Mac app; no transparent layer in any of them)
     save(square, n, "game", "icons", f"icon-{n}.png")
-save(square, 192, "game", "icons", "android-main-192.png")
+# Old Android, and launchers that take this picture as it is: a rounded square with clear corners and a little air
+# round it, the shape the icons beside it have. (A square picture to the very edge stands out as a square.)
+save(rounded(square, 0.2, 0.04), 192, "game", "icons", "android-main-192.png")
 save(square, 512, "store", "google-play", "icon-512.png")
 
 # 3. the Android adaptive layer: the sampan would be cut in half by the mask, so here the sea is open
@@ -50,6 +67,11 @@ soft[10:-10, 16:-16] = 1.0
 soft = cv2.GaussianBlur(soft, (31, 21), 0)[..., None]
 wide[y0:y1, x0:x1] = (sea * soft + wide[y0:y1, x0:x1] * (1 - soft)).astype(np.uint8)
 layer = cut(wide, 600, 395, 840)
-save(layer, 432, "game", "icons", "android-foreground-432.png")
-save(cv2.GaussianBlur(layer, (0, 0), 24), 432, "game", "icons", "android-background-432.png")
+# Both layers have rounded corners and a little air round them. A launcher that cuts its own shape out of the middle
+# two thirds never comes near them: the clear part lies wholly outside that middle. A launcher that shows the layers
+# whole, uncut (some phones do), then shows a rounded square of the size of its neighbours, not a bare square.
+ROUND, AIR = 0.2, 0.05
+assert AIR + ROUND * (1 - 2 ** -0.5) < 1 / 6 - 0.02, "the clear corners must stay outside the middle two thirds"
+save(rounded(layer, ROUND, AIR), 432, "game", "icons", "android-foreground-432.png")
+save(rounded(cv2.GaussianBlur(layer, (0, 0), 24), ROUND, AIR), 432, "game", "icons", "android-background-432.png")
 print("icons written")
