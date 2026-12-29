@@ -3292,11 +3292,20 @@ func _drill_near(u: Unit) -> Unit:
 				best = o
 	return best
 
+static var NIGHT_LOSES := "--night-loses" in OS.get_cmdline_user_args()   # checks: the old loss, to show the stock check sees it
+
 func _hero(u: Unit, dt: float, night: bool) -> void:
 	u.node.visible = true
 	if u.hero in ["awang", "laksamana"]:
 		if _fighter(u, dt, "silat"):
 			return
+	# A kill is brought in before bed, as the hunters do: a load in hand at nightfall was lost (the hero lay down with
+	# it, and the next morning's kill took its place).
+	if u.hero == "jaafar" and u.loot > 0.0 and not NIGHT_LOSES:
+		if u.work != null and u.work.id == "pemburu" and g.blds.has(u.work) and u.state == "bring":
+			_hunter(u, dt, u.work)
+			return
+		_drop_load(u)   # (no lodge any more, or called away: what is in hand goes to the stores)
 	u.timer -= dt
 	# Night: heroes keep no house. From bedtime to first light each lies down on a mat on open ground near where the
 	# evening found them (the owner: "they sleep on the ground"); the two fighters are up at once when raiders come,

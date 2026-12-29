@@ -299,6 +299,43 @@ static func _wilds(m: Node) -> void:
 		else:
 			_ok(hunter.loot <= 0.0 and not homeward and float(g.res["daging"]) >= g.piles.unit(lodge) - 0.5, "no meat in the stores: the load goes straight to them (%d there)" % int(g.res["daging"]))
 
+## Nightfall with a load in hand: the hunters' hero brings it in before lying down (it was lost: the hero slept with it
+## in hand and the next kill took its place).
+static func _night(m: Node) -> void:
+	var g: Game = m.game
+	_calm(g)
+	var hero: Agents.Unit = null
+	for u: Agents.Unit in g.agents.heroes:
+		if u.hero == "jaafar" and u.work != null and u.work.id == "pemburu":
+			hero = u
+	if hero == null:
+		_ok(false, "no hero at a hunters' lodge in the test city")
+		return
+	var a := g.agents
+	var lodge := hero.work
+	g.res["daging"] = 0.0
+	var load := 15.0
+	hero.loot = load
+	hero.cargo = "daging"
+	hero.pack = Cargo.pack("venison", Cargo.way("venison", hero.fem, hero.serial), 1)
+	hero.bear = Cargo.bear(hero.pack)
+	hero.src = lodge
+	hero.foe = null
+	hero.dst = lodge if g.piles.goes_home(lodge, "daging", hero.loot) else null
+	hero.state = "bring"
+	a.go(hero, a.apart(hero, g.door(g.drop_for(hero.pos, "daging"))))
+	g.sky.t = D.SLEEP_AT + 0.004
+	var home0 := float(g.piles.home.get("daging", 0.0))
+	var abed := [false]
+	await _run(m, 120.0, func() -> bool:
+		abed[0] = abed[0] or (hero.loot > 0.0 and (hero.state == "bed" or hero.state == "bed_go"))
+		return hero.loot <= 0.0 or g.sky.t < D.SLEEP_AT)
+	var there := float(g.piles.home.get("daging", 0.0)) - home0   # (others may bring meat in the meantime)
+	_ok(hero.loot <= 0.0 and not abed[0] and there >= load - 0.5 and float(g.res["daging"]) >= load - 0.5, "nightfall with %d units of meat in hand: the hunters' hero brings them in before lying down (%d reached the stores, %d still in hand)" % [int(load), int(there), int(hero.loot)])
+	await _run(m, 20.0, func() -> bool: return hero.state == "bed" or hero.state == "bed_go")
+	_ok(hero.state == "bed" or hero.state == "bed_go", "and then lies down for the night")
+	hero.state = "idle"
+
 ## One piece is seen put down and taken up: for a moment its own small mesh, one extra node, none on Saver.
 static func _piece(m: Node) -> void:
 	var g: Game = m.game
@@ -399,7 +436,7 @@ static func _day(m: Node) -> void:
 		seen[0] = maxi(seen[0], now)
 		if not skipped[0] and g.phase() == "sleep" and g.sky.t < 0.9:   # (the dead of night, when nothing is made or carried, is passed over)
 			var busy := false
-			for u: Agents.Unit in g.agents.folk:
+			for u: Agents.Unit in g.agents.folk + g.agents.heroes:
 				busy = busy or u.loot > 0.0 or u.state == "pickup"
 			if not busy:
 				skipped[0] = true
@@ -541,6 +578,8 @@ static func check(m: Node) -> void:
 	await _asks(m)
 	print("stock: out of the wilds")
 	await _wilds(m)
+	print("stock: nightfall")
+	await _night(m)
 	print("stock: a piece put down, a piece taken up")
 	await _piece(m)
 	print("stock: a day")
