@@ -469,7 +469,10 @@ static func pictures(m: Node, dir: String) -> void:
 	var g: Game = m.game
 	ui.tutor.stop()
 	g.quest_ok = false
-	var only: String = m.arg("size")
+	var only := ""   # --size=390: only the screen of that width
+	for w in OS.get_cmdline_user_args():
+		if w.begins_with("--size="):
+			only = w.trim_prefix("--size=")
 	RenderingServer.render_loop_enabled = false   # (nothing is drawn between the pictures: it goes faster. Needs --fixed-fps 60)
 	for r: String in g.res:
 		g.res[r] = 200.0

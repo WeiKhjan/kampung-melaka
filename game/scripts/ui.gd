@@ -4852,10 +4852,20 @@ func _place_words() -> void:
 		c.queue_free()
 	place_price.visible = fresh
 	if fresh:
-		var costs := cost_row(g.bill(D.cost(placing["id"], 0)), true, 18 if _wide else 23, true, 22 if _wide else 28)
-		place_price.add_child(costs)
+		var bill := g.bill(D.cost(placing["id"], 0))
+		var halves: Array[Dictionary] = [{}, {}]   # (a long price on a wide screen stands in two lines, or the bar would not fit)
+		var k := 0
+		for r: String in bill:
+			halves[1 if _wide and bill.size() > 3 and k * 2 >= bill.size() else 0][r] = bill[r]
+			k += 1
+		var rows := vbox(0)
+		rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for part: Dictionary in halves:
+			if not part.is_empty():
+				rows.add_child(cost_row(part, true, 18 if _wide else 23, true, 22 if _wide else 28))
+		place_price.add_child(rows)
 	var w := maxf(text_w(place_go.text, 21 if _wide else 29), place_price.get_combined_minimum_size().x) + 34.0
-	place_ok.custom_minimum_size = Vector2(maxf(w, 130.0), 58 if _wide else 82)
+	place_ok.custom_minimum_size = Vector2(maxf(w, 130.0), maxf(58.0, place_go.get_combined_minimum_size().y + (place_price.get_combined_minimum_size().y if fresh else 0.0) + 8.0) if _wide else 82.0)
 	# the line beside the picture takes what is left (the strip between them has its own width, BuildCard.follow)
 	place_hint.custom_minimum_size.x = clampf(_vp.x * 0.16, 120.0, 210.0) if _wide else 0.0
 
@@ -4929,6 +4939,7 @@ func _update_ghost() -> void:
 	place_hint.text = L.t("place_hint") if why == "" else L.t(why)
 	place_hint.add_theme_color_override("font_color", INK if why == "" else RED)
 	place_ok.modulate = Color(1, 1, 1, 0.5) if why != "" else Color.WHITE
+	place_go.add_theme_color_override("font_color", CREAM if why == "" else INK)   # (still to be read while it waits)
 	about.follow()
 
 func place_tap(sp: Vector2) -> void:

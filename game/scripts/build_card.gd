@@ -565,7 +565,7 @@ func follow() -> void:
 	_for.visible = not short
 	_for.text = purpose(id)
 	_info.visible = not short or L.T.has("d_" + id)
-	var wd := clampf(ui._vp.x - 620.0, 380.0, 760.0) if ui._wide else minf(ui._vp.x - 40.0, 680.0)
+	var wd := clampf(ui._vp.x - 660.0, 380.0, 760.0) if ui._wide else minf(ui._vp.x - 40.0, 680.0)
 	strip.custom_minimum_size.x = minf(wd, 380.0) if short and ui._wide else wd
 	for c in _chips.get_children():
 		_chips.remove_child(c)
