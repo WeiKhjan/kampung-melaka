@@ -1310,7 +1310,7 @@ func _part() -> void:
 func _plan_lead() -> void:
 	lead_pts.clear()
 	lead_t = 0.0
-	if partner == null:
+	if partner == null or early or partner.walking or stepping():   # (first they walk up to it: then the two set out)
 		return
 	var ring := _ring(at, face, side, partner.bt, _standing(partner))
 	if ring.is_empty():   # (no room or no time: they stand, the rope slack)

@@ -197,7 +197,7 @@ class Watch extends RefCounted:
 			who = k.partner
 			met = false
 			reach = 9.0
-		if scene != "" and who != null and is_instance_valid(who.node) and k.here > 0.95 and not k.stepping():
+		if scene != "" and who != null and is_instance_valid(who.node) and k.here > 0.95 and not who.walking and not k.stepping():
 			met = true
 			# from the shoulder (squatting: lower) to where the hand goes on the animal
 			var sc := who.node.scale.y
@@ -217,6 +217,8 @@ class Watch extends RefCounted:
 			far_reach = maxf(far_reach, reach)
 			if reach < 0.2 + 0.07:   # an arm, and a lean of the chest
 				scenes[scene][2] += 1
+			elif PenBeast.DBG:
+				print("PEN %.0f: %s: the hand came no nearer than %.2f; it at %s facing %.2f, they at %s" % [k.clock, scene, reach, k.at, k.face, k.seen_of(who) if is_instance_valid(who.node) else Vector2.ZERO])
 
 static func _beast(tree: SceneTree, b: Game.Bld) -> PenBeast:
 	var found: PenBeast = null
@@ -239,6 +241,88 @@ static func _run(m: Node, w: Watch, secs: float) -> void:
 		t += dt
 		if is_instance_valid(w.k):
 			w.look(dt)
+
+## Every place of the pen filled (with hands from elsewhere, if nobody is idle).
+static func _fill(g: Game, pen: Game.Bld) -> void:
+	while pen.workers < pen.slots:
+		if g.assign(pen, 1) != "":
+			var lent := false
+			for o: Game.Bld in g.blds:
+				if not lent and o != pen and o.workers > 1 and g.assign(o, -1) == "":
+					lent = true
+			if not lent or g.assign(pen, 1) != "":
+				return
+
+## What a day may or may not bring, by who happens to work there and when: here each of it is asked for by itself, so
+## that it does not hang on the luck of the day. With one herder in the yard: the animal goes to each place of its own
+## life and does there what it does; then the herder begins each of the beats with it, and the two must meet, the hand
+## reach the animal, and the nose rope lead it round.
+static func _staged(m: Node, g: Game, pen: Game.Bld, w: Watch) -> void:
+	var k := w.k
+	while pen.workers > 1 and g.assign(pen, -1) == "":
+		pass
+	g.sky.t = 0.04
+	k._part()
+	var did: Array[String] = []
+	for what: String in ["eat", "drink", "graze", "graze2", "chew", "wallow"]:
+		var t := 0.0
+		var at_it := 0.0
+		while t < 90.0 and at_it < 5.0:
+			k.own_until = 1e12   # (left to itself)
+			if k.doing == what:
+				k.wait = 5.0
+			elif k.want != what and k.doing != "walk":
+				k._go_to(what)
+			var dt: float = await Review._frame(m)
+			t += dt
+			at_it += dt if k.doing == what else 0.0
+			w.look(dt)
+		if at_it < 5.0:
+			_fail("sent to %s it does not come to it in %.0f s (it is at %s doing %s)" % [what, t, k.at, k.doing])
+		else:
+			did.append("%s after %.0f s" % [what, t - at_it])
+	print("PEN each thing of its own life asked for by itself: %s" % ", ".join(did))
+	did.clear()
+	for what: String in PenBeast.SOLO:
+		var q: Life.Beat = null
+		var pause: Life.Beat = null   # (a moment to themselves before it, as in the round: the animal knows the round, and is on its way by then)
+		for slot in pen.lvl:
+			for x: Life.Beat in Life.work("kandang", pen.lvl, slot):
+				if q == null and x.anim == what and not x.here:
+					q = x
+				if pause == null and x.anim == "wipe_brow":
+					pause = x
+		if q == null or pause == null:
+			_fail("no herder ever does %s at level %d" % [what, pen.lvl])
+			continue
+		var round_: Array = [pause, q]
+		k._part()
+		g.sky.t = 0.04
+		var led := int(k.done.get("led", 0))
+		var t := 0.0
+		var well := false
+		while t < 90.0 and not well:
+			g.res["daging"] = 0.0
+			if k.scene == "pen_wait":   # (they met too late, or there was no room for a ring there: from the start again)
+				k._part()
+			if k.partner == null:
+				k.own_until = 0.0
+			for u: Agents.Unit in g.agents.folk:
+				if u.work == pen and u.state == "work" and not is_same(u.beats, round_):
+					u.beats = round_
+					u.bk = 0
+					g.agents._start_beat(u, pen, pause)
+			var dt: float = await Review._frame(m)
+			t += dt
+			w.look(dt)
+			well = w.scene == what and w.met and w.reach < 0.27 and (what != "pen_lead" or int(k.done.get("led", 0)) > led)
+		if not well:
+			_fail("asked for by itself, %s does not bring the two together in %.0f s (met %s, the hand %.2f away, led %d times)" % [what, t, w.met, w.reach, int(k.done.get("led", 0)) - led])
+		else:
+			did.append("%s after %.0f s" % [what.trim_prefix("pen_"), t])
+	w._tally()
+	w.scene = ""
+	print("PEN each beat with a herder asked for by itself: %s" % ", ".join(did))
 
 static func check(m: Node) -> void:
 	_bad = 0
@@ -409,14 +493,7 @@ static func check(m: Node) -> void:
 			pen.lvl = int(step[0])
 			g._make_node(pen)
 			g.recompute(false)
-		while pen.workers < pen.slots:   # every place of it filled (with hands from elsewhere, if nobody is idle)
-			if g.assign(pen, 1) != "":
-				var lent := false
-				for o: Game.Bld in g.blds:
-					if not lent and o != pen and o.workers > 1 and g.assign(o, -1) == "":
-						lent = true
-				if not lent or g.assign(pen, 1) != "":
-					break
+		_fill(g, pen)
 		await tree.process_frame
 		await tree.process_frame
 		var k := _beast(tree, pen)
@@ -468,24 +545,61 @@ static func check(m: Node) -> void:
 			_fail("level %d: it hardly moved (%.1f tiles)" % [pen.lvl, k.walked])
 	var did := "it stood %.0f s, walked %.0f, ate %.0f, drank %.0f, grazed %.0f, wallowed %.0f, lay chewing %.0f, was with a worker %.0f; looked up at somebody %d times, rolled in the mud %d times" % [float(total.get("stand", 0.0)), float(total.get("walk", 0.0)), float(total.get("eat", 0.0)), float(total.get("drink", 0.0)), float(total.get("graze", 0.0)) + float(total.get("graze2", 0.0)), float(total.get("wallow", 0.0)), float(total.get("chew", 0.0)), float(total.get("scene", 0.0)), looked, rolled]
 	print("PEN the day, all told (%d frames): %s" % [frames, did])
-	for key: String in ["walk", "eat", "drink", "wallow", "chew", "scene"]:
-		if float(total.get(key, 0.0)) < 4.0:
-			_fail("in a day it never came to: %s" % key)
-	if float(total.get("graze", 0.0)) + float(total.get("graze2", 0.0)) < 4.0:
-		_fail("in a day it never grazed")
+	var own := 0   # left to the luck of the day, nearly all of it is seen (all of it with what is asked for by itself, below)
+	for key: String in ["eat", "drink", "wallow", "chew", "graze"]:
+		own += 1 if float(total.get(key, 0.0)) + (float(total.get("graze2", 0.0)) if key == "graze" else 0.0) >= 4.0 else 0
+	var kinds := 0
 	var begun := 0
 	var got := 0
-	for key: String in ["pen_feed", "pen_pat", "pen_wash", "pen_rest", "pen_lead"]:
+	for key: String in PenBeast.SOLO:
 		var v: Array = scenes.get(key, [0, 0, 0])
+		kinds += 1 if int(v[2]) > 0 else 0
 		begun += int(v[0])
 		got += int(v[2])
+	print("PEN in the day by itself: %d of the 5 things of its own life, %d of the 5 beats with a herder" % [own, kinds])
+	if own < 3 or kinds < 2:
+		_fail("a day in the yard has too little in it")
+	print("PEN beats with the animal in the day: %d begun, in %d the animal came and the hand reached it; led round on the nose rope %d times" % [begun, got, led])
+	if got * 2 < begun:
+		_fail("in fewer than half of the beats begun with it did the two meet")
+	pen.lvl = 2
+	g._make_node(pen)
+	g.recompute(false)
+	await tree.process_frame
+	await tree.process_frame
+	var sk := _beast(tree, pen)
+	if sk == null:
+		return
+	var sw := Watch.new()
+	sw.k = sk
+	await _staged(m, g, pen, sw)
+	for key: String in sw.scenes:
+		if not scenes.has(key):
+			scenes[key] = [0, 0, 0]
+		for i in 3:
+			scenes[key][i] += int(sw.scenes[key][i])
+	for key: String in sw.doing:
+		total[key] = float(total.get(key, 0.0)) + float(sw.doing[key])
+	led += int(sk.done.get("led", 0))
+	if sw.out > 0 or sw.jumps > 0 or sw.spins > 0 or sw.slid > 0.004 or sw.lifted > 0.01 or sw.into > 0 or sw.through > 0:
+		_fail("asked for by itself: outside its room %d frames (%s), jumps %d, sharp turns %d, a foot slid %.3f, walked into somebody %d, somebody seen in it %d" % [sw.out, sw.worst_out, sw.jumps, sw.spins, sw.slid, sw.into, sw.through])
+	pen.lvl = 3
+	g._make_node(pen)
+	g.recompute(false)
+	_fill(g, pen)
+	await tree.process_frame
+	await tree.process_frame
+	for key: String in ["walk", "eat", "drink", "wallow", "chew", "scene"]:
+		if float(total.get(key, 0.0)) < 4.0:
+			_fail("it never came to: %s" % key)
+	if float(total.get("graze", 0.0)) + float(total.get("graze2", 0.0)) < 4.0:
+		_fail("it never grazed")
+	for key: String in PenBeast.SOLO:
+		var v: Array = scenes.get(key, [0, 0, 0])
 		if int(v[2]) < 1:
 			_fail("no beat %s brought worker and animal together within reach (%s)" % [key, v])
 		if int(v[2]) < int(v[1]):
 			_fail("%s: of %d times the animal came, the hand could reach it %d times" % [key, v[1], v[2]])
-	print("PEN beats with the animal: %d begun, in %d the animal came and the hand reached it; led round on the nose rope %d times" % [begun, got, led])
-	if got * 2 < begun:
-		_fail("in fewer than half of the beats begun with it did the two meet")
 	if led < 1:
 		_fail("it was never led a round of the yard")
 	# ---- night: it lies down and sleeps; morning: it is up ----
