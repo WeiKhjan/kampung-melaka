@@ -5817,6 +5817,9 @@ static func check_kisah(m: Node) -> void:
 				var u := ks.unit("k")
 				if u != null and u.age == 0 and g.pop < g.pop_cap and g.homeless <= 0:
 					var pid := u.pid
+					for c2: Agents.Unit in a.kin:   # (others of age are waiting for a bed too: the one free bed is for this child)
+						if c2 != u and c2.age == 0 and c2.pid > 0:
+							hy.life(c2)["born"] = maxi(hy.born(c2), g.day - 8 * Hayat.YEAR_DAYS)
 					hy.life(u)["born"] = g.day - Hayat.GROWN_AT * Hayat.YEAR_DAYS
 					hy._ages()
 					ks._t = 0.0
