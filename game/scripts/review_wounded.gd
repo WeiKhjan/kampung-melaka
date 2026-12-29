@@ -235,6 +235,7 @@ static func _film(m: Node, what: String) -> void:
 				m.walk.bubbles.clear()
 				m.walk.talk_layer.visible = true
 				m.walk.bubbles.say(a.resting[0], Says.choose(g, a.resting[0], int(m.arg("say"))).text, 60.0)
+				m.walk.bubbles.says[0][2] = 30.0   # (faded in already)
 			print("WOUNDED %d waiting at level %d, t %.2f: %s" % [Wounded.waiting(a), gel.lvl, g.sky.t, _places(a)])
 			await _shoot(m, "")
 		"cards":   # the arena's card and a waiting warrior's, in the three languages: <file>_arena_en.png, <file>_warrior_en.png ...
