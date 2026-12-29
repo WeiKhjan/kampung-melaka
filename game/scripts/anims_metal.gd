@@ -154,12 +154,13 @@ static func _pour_tin(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -
 	var mould := Vector3(POUR_X[n], 0.03, POUR_Z)
 	AnimsWork._feet(p, r, 0.028, 0.016, 0.24)
 	p[J.HIPS] = Vector3(fill * 0.016 - pour * 0.004, -0.026 - pour * 0.014 - fill * 0.02, pour * 0.006)
-	p[J.HIPR] = Vector3(0.14 + pour * 0.1 + fill * 0.1, fill * 0.34, 0)
-	p[J.CHEST] = Vector3(0.24 + pour * 0.16 + fill * 0.14 + peer * 0.1, fill * 0.5 - pour * 0.04 * (n - 1), 0)
-	p[J.HEAD] = Vector3(-0.14 - peer * 0.1, fill * 0.2, tip * 0.1)
+	# (upright, the head back from the heat: so the camera sees the ladle and the stream, not the crown of a hat)
+	p[J.HIPR] = Vector3(0.05 + pour * 0.02 + fill * 0.12, fill * 0.34, 0)
+	p[J.CHEST] = Vector3(0.1 + pour * 0.04 + fill * 0.18 + peer * 0.14, fill * 0.5 - pour * 0.04 * (n - 1), 0)
+	p[J.HEAD] = Vector3(-0.24 + fill * 0.08 - pour * 0.06, fill * 0.2, tip * 0.1)
 	# the bowl goes where the work is; the grip follows at the shaft's length
 	var rest_bowl := Vector3(0.1, 0.16, 0.22)
-	var bowl := rest_bowl.lerp(BASIN + Vector3(0, 0.05 - sink * 0.02, 0), fill).lerp(mould + Vector3(0.0, 0.085 - tip * 0.02, -0.01), pour)
+	var bowl := rest_bowl.lerp(BASIN + Vector3(0, 0.05 - sink * 0.02, 0), fill).lerp(mould + Vector3(0.0, 0.15 - tip * 0.012, -0.012), pour)
 	var hold := Vector3(-0.045, 0.215, 0.05).lerp(Vector3(0.02, 0.2, 0.07), fill).lerp(Vector3(-0.04 + mould.x * 0.4, 0.2, 0.045), pour)
 	var d := bowl - hold
 	var grip := bowl - d.normalized() * LADLE
@@ -167,7 +168,7 @@ static func _pour_tin(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -
 	p[J.PROP_P] = Vector3.ZERO
 	if tip > 0.45:   # a short bright stream from the lip into the mould
 		var lip := grip + d.normalized() * LADLE + Vector3(0.0, -0.012, 0.0)
-		AnimsWork._line(p, J.PROP2_P, lip, Vector3(mould.x, mould.y, mould.z), 0.8 + tip * 0.6)
+		AnimsWork._line(p, J.PROP2_P, lip, Vector3(mould.x, mould.y, mould.z), 1.7 + tip * 0.9)
 	else:
 		p[J.PROP2_S] = NONE
 	p[J.FACE] = Vector3(0.22 + tip * 0.2, 0.1, -0.4 + peer * 0.9)

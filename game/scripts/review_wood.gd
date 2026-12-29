@@ -30,7 +30,7 @@ static func staff(g: Game, b: Game.Bld) -> void:
 		if g.free_pop <= 0:
 			var from: Game.Bld = null
 			for o in g.blds:
-				if o.workers > 0 and D.B[o.id].get("chain", "") != "wood" and (from == null or o.workers > from.workers):
+				if o != b and o.workers > 0 and D.B[o.id].get("chain", "") != "wood" and (from == null or o.workers > from.workers):
 					from = o
 			if from == null:
 				break

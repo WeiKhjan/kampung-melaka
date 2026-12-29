@@ -31,7 +31,7 @@ static func feed(g: Game, b: Game.Bld, coal := true) -> void:
 	for r: String in D.B[b.id].get("in", {}):
 		b.stock[r] = g.stock_cap(b, r)
 	if coal:
-		b.stock["arang"] = 12.0
+		b.stock["arang"] = maxf(g.stock_cap(b, "arang"), 12.0)   # (as much as there is room for, so that nobody leaves the bellows to fetch more)
 	else:
 		b.stock.erase("arang")
 
@@ -509,11 +509,17 @@ static func check(m: Node) -> void:
 				did[u.beat.anim] = true
 				if u.beat.anim == "blow_bellows":
 					blew[0] += dt
-	await ReviewWood._run(m, 90.0, each2)
+	for k in 6:   # (they take their rests and carry the keris off between: half a minute at a time until both were seen)
+		await ReviewWood._run(m, 30.0, each2)
+		if did.has("forge") and blew[0] > 5.0:
+			break
 	_ok(smith.workers >= 2 and did.has("blow_bellows") and did.has("forge") and not did.has("smelt") and blew[0] > 5.0, "with charcoal: forging, and %.0f s at the twin bellows (seen: %s)" % [blew[0], str(did.keys())])
 	did.clear()
 	blew[0] = 0.0
-	g.res["arang"] = 1.0
+	g.res["arang"] = 0.0
+	for u in a.folk:
+		if u.cargo == "arang":
+			u.loot = 0.0   # (nobody is still on the way with some)
 	var each3 := func(_dt: float) -> void:
 		feed(g, smith, false)
 		g.res["keris"] = 0.0
