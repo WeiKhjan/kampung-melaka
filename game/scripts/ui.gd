@@ -1917,7 +1917,7 @@ func open_build() -> void:
 		sheet_body.add_child(_decor_tabs())
 	var ids: Array[String] = []
 	for id: String in D.ORDER:
-		if D.B.has(id) and (D.B[id]["cat"] == build_cat or build_cat == "*") and (build_cat != "decor" or D.decor_group(id) == build_grp):
+		if D.B.has(id) and (D.B[id]["cat"] == build_cat or build_cat == "*") and (build_cat != "decor" or D.decor_group(id) == build_grp) and g.offered(id):
 			ids.append(id)
 	var sc := ScrollContainer.new()
 	sc.scroll_deadzone = 12
@@ -1976,7 +1976,7 @@ func _build_card(id: String, cw: float) -> PanelContainer:
 	v.add_child(nm)
 	var cr := flow(4, 0)
 	cr.alignment = FlowContainer.ALIGNMENT_CENTER
-	var costs := cost_row(D.cost(id, 0), true, 15, false, 19)
+	var costs := cost_row(g.bill(D.cost(id, 0)), true, 15, false, 19)
 	for c in costs.get_children():
 		costs.remove_child(c)
 		cr.add_child(c)
@@ -2378,7 +2378,7 @@ func _info_card(b: Game.Bld) -> void:
 	var extra := stat_lines(b.id, b.lvl, b)
 	if b.lvl < D.max_lvl(b.id):
 		var parts: PackedStringArray = []
-		var cost := D.cost(b.id, b.lvl)
+		var cost := g.bill(D.cost(b.id, b.lvl))
 		for k: String in cost:
 			parts.append("%s %d" % [L.t(k) if L.T.has(k) else k, int(cost[k])])
 		extra += "\n\n%s → %s  (%s)\n%s" % [L.t("upgrade"), L.t("lv", [b.lvl + 1]), ", ".join(parts), stat_lines(b.id, b.lvl + 1)]
@@ -2603,7 +2603,7 @@ func open_info(b: Game.Bld) -> void:
 					extra.append(row("people", str(need), "bad"))
 			elif b.lvl + 1 > g.istana_lvl():
 				extra.append(row("lock", L.t("need_palace", [b.lvl + 1]), "warn"))
-			var cost := D.cost(b.id, b.lvl)
+			var cost := g.bill(D.cost(b.id, b.lvl))   # (what will really be taken: beams first, Ways.bill)
 			if b.id != "istana" and not extra.is_empty():
 				cost = {}   # while the palace is too small the lock is what matters; the cost is on the info card
 			var sig := str(extra) + str(cost) + str(g.afford(cost)) + why
@@ -2682,7 +2682,7 @@ func _site_panel(b: Game.Bld) -> void:
 		close_sheet()
 		g.demolish(b))
 	(rm["btn"] as Button).set_meta("danger", true)
-	var cost := D.cost(b.id, 0)
+	var cost := Works._cost(g.works.job_of(b)) if g.works.job_of(b) != null else D.cost(b.id, 0)   # (what was paid comes back)
 	for k: String in cost:
 		(rm["costs"] as Container).add_child(chip(row(k, "+%d" % int(cost[k])), 18, true, true))
 	sheet_body.add_child(rm["btn"])
@@ -3311,7 +3311,7 @@ func open_planner(again := false) -> void:
 			col.add_child(lbl(L.t("plan_short", [int(pl["all"]), tiles.size()]), 15, Color("b4532a"), true))
 		var rw := hbox(GAP)
 		col.add_child(rw)
-		var cr := cost_row(pl["cost"], true, 19)
+		var cr := cost_row(g.bill(pl["cost"]), true, 19)
 		cr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rw.add_child(cr)
 		var show := btn(L.t("plan_show"), func() -> void:
@@ -3334,7 +3334,7 @@ func open_planner(again := false) -> void:
 				plan_sel = ""
 				close_sheet(), 2, 17)
 			go.custom_minimum_size = Vector2(0, TOUCH)
-			go.disabled = not g.afford(pl["cost"])
+			go.disabled = not g.afford(g.bill(pl["cost"]))
 			rw.add_child(go)
 
 ## The academy's studies: what each is worth, how far it has got, and which one the scholars are at.
@@ -3397,6 +3397,8 @@ func open_market() -> void:
 		var fl := flow(5, 5)
 		sheet_body.add_child(fl)
 		for r: String in D.MARKET:
+			if not g.good_known(r):
+				continue   # a workshop good the kampung has not met yet
 			var on: bool = r == (mk_from if side == "from" else mk_to)
 			var rb := btn("", func() -> void:
 				if side == "from":

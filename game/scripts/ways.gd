@@ -1,0 +1,170 @@
+class_name Ways
+extends RefCounted
+## The better way (D.BETTER): raw still works, refined is better. A workshop, or the builders, may know a better way
+## of working: it gives more, takes less time or costs less, and it is taken whenever what it asks for is at hand.
+## When it is not, the usual way goes on as it always did; nothing waits, and nobody is told off for it.
+##
+##   builders    bill(cost): what a cost really takes out of the stores. A beam of hewn timber pays for two logs in
+##               anything that is built, raised, laid or mended; 20 beams stay in the stores for what only beams do.
+##   workshops   recipe(b): the recipe a workshop works by just now, D.B's own or the better one. A better
+##               ingredient is fetched by the carriers like any other (alts), and a batch that was begun one way is
+##               finished that way. lacking(b) tells the building's panel what the better way still wants.
+##
+## Not in force on a short run (Cabaran): its tables are timed on the usual way. A kampung with none of the better
+## goods pays, makes and draws its luck exactly as before: no call here uses a random number.
+##
+## Look at it:  --check=wood
+
+var g: Game
+var table: Dictionary = D.BETTER   # (the check "wood" puts the later chains' ways here to try them)
+var _both := {}                     # id -> the recipe of D.B with the better way worked into it
+
+func _init(game: Game) -> void:
+	g = game
+
+func on() -> bool:
+	return g.run == null
+
+## The better way of a workshop ("build": of the builders); {} when it has none, or none is in force.
+func of(id: String) -> Dictionary:
+	if not on():
+		return {}
+	return table.get(id, {})
+
+# ---------- the builders ----------
+
+## What paying this cost takes out of the stores right now: the better good first, in whole pieces and never for
+## more than is asked, then the usual one for the rest. The cost itself when there is nothing better to pay with.
+func bill(cost: Dictionary) -> Dictionary:
+	var w := of("build")
+	if w.is_empty():
+		return cost
+	var swap: Dictionary = w.get("swap", {})
+	var keep: Dictionary = w.get("keep", {})
+	var out := {}
+	var better := false
+	for r: String in cost:
+		var n := 0
+		if swap.has(r):
+			var with: String = swap[r][0]
+			var per := float(swap[r][1])
+			var spare := floorf(float(g.res.get(with, 0.0))) - float(keep.get(with, 0.0)) - float(cost.get(with, 0.0))
+			n = clampi(int(floor(float(cost[r]) * per + 0.0001)), 0, maxi(0, int(spare)))
+			if n > 0:
+				better = true
+				out[with] = int(out.get(with, 0)) + n
+				var left := int(round(float(cost[r]) - n / per))
+				if left > 0:
+					out[r] = left
+				continue
+		out[r] = (int(out[r]) + int(cost[r])) if out.has(r) else cost[r]
+	return out if better else cost
+
+func afford(cost: Dictionary) -> bool:
+	return g.afford(bill(cost))
+
+## Pays a cost the better way as far as it goes. Returns what was taken.
+func pay(cost: Dictionary) -> Dictionary:
+	var b := bill(cost)
+	g.pay(b)
+	return b
+
+# ---------- the workshops ----------
+
+## Has this workshop a better way that could be worked now: a rule in force, and the building it needs standing?
+func open(b: Game.Bld) -> bool:
+	var w := of(b.id)
+	return not w.is_empty() and (not w.has("needs") or g.built(str(w["needs"])) > 0)
+
+## The better ingredients of a workshop, and those they stand for: {good: units a batch}, so that the carriers keep
+## both at hand. Empty for nearly every building.
+func alts(b: Game.Bld) -> Dictionary:
+	if not table.has(b.id) or not open(b):
+		return {}
+	var out := {}
+	var swap: Dictionary = table[b.id].get("swap", {})
+	var plain: Dictionary = D.B[b.id].get("in", {})
+	for r: String in swap:
+		if plain.has(r):
+			out[r] = float(plain[r])
+			out[str(swap[r][0])] = float(plain[r]) * float(swap[r][1])
+	return out
+
+## The better good that stands for `r` at this workshop ("" if none).
+func stands_for(b: Game.Bld, r: String) -> String:
+	if not table.has(b.id) or not open(b):
+		return ""
+	var swap: Dictionary = table[b.id].get("swap", {})
+	return str(swap[r][0]) if swap.has(r) else ""
+
+## The recipe of the better way: D.B's, with the swapped ingredients, the other product and the other time.
+func _better(id: String) -> Dictionary:
+	var w: Dictionary = table[id]
+	if _both.has(id) and _both[id][0] == w:
+		return _both[id][1]
+	var def: Dictionary = (D.B[id] as Dictionary).duplicate(true)
+	var swap: Dictionary = w.get("swap", {})
+	if not swap.is_empty():
+		var into := {}
+		for r: String in def.get("in", {}):
+			if swap.has(r):
+				into[str(swap[r][0])] = float(def["in"][r]) * float(swap[r][1])
+			else:
+				into[r] = def["in"][r]
+		def["in"] = into
+	if w.has("out"):
+		def["out"] = w["out"]
+	if w.has("cycle"):
+		def["cycle"] = w["cycle"]
+	_both[id] = [w, def]
+	return def
+
+## Is everything the better way swaps in lying in the workshop's own stock, enough for a batch?
+func _at_hand(b: Game.Bld) -> bool:
+	var a := alts(b)
+	var swap: Dictionary = table[b.id].get("swap", {})
+	for r: String in swap:
+		var with := str(swap[r][0])
+		if a.has(with) and g.stock_of(b, with) < float(a[with]) - 0.01:
+			return false
+	return true
+
+## The recipe this workshop works by now: D.B's own entry (the very same Dictionary), or the better one. A batch
+## under way keeps the way it was begun with; between batches the better way is taken when its goods are at hand.
+func recipe(b: Game.Bld) -> Dictionary:
+	if not table.has(b.id):
+		return D.B[b.id]
+	if not open(b):
+		return D.B[b.id]
+	var swaps: bool = not (table[b.id].get("swap", {}) as Dictionary).is_empty()
+	if swaps and b.prog > 0.0:
+		return _better(b.id) if b.better else D.B[b.id]
+	if swaps and not _at_hand(b):
+		return D.B[b.id]
+	return _better(b.id)
+
+## Is the workshop on its better way just now?
+func better(b: Game.Bld) -> bool:
+	return table.has(b.id) and recipe(b) != D.B[b.id]
+
+## A batch begins (Game.use_inputs): the way it is begun with is the way it is finished.
+func begin(b: Game.Bld) -> void:
+	b.better = better(b)
+
+## What the better way of this workshop still wants: goods that are not at hand, or the building that must stand.
+## Empty when it has no better way, or is working by it. For the building's panel.
+func lacking(b: Game.Bld) -> Array[String]:
+	var out: Array[String] = []
+	var w := of(b.id)
+	if w.is_empty() or better(b):
+		return out
+	if w.has("needs") and g.built(str(w["needs"])) == 0:
+		out.append(str(w["needs"]))
+		return out
+	var a := alts(b)
+	var swap: Dictionary = w.get("swap", {})
+	for r: String in swap:
+		var with := str(swap[r][0])
+		if a.has(with) and g.stock_of(b, with) < float(a[with]) - 0.01:
+			out.append(with)
+	return out

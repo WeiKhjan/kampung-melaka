@@ -197,6 +197,14 @@ const LINES := {
 		["这辣椒，够劲！", "These chillies have a real kick.", "Cili ni memang pedas!"],
 		["再晒两天就红透了。", "Two more days of sun and they'll be red right through.", "Dua hari lagi kena panas, merah habis."],
 	],
+	"job_bangsal": [
+		["顺着木纹劈，木头自己会开。", "Split with the grain and the log opens by itself.", "Belah ikut ira, balak terbuka sendiri."],
+		["不用钉子：木钉加藤条，百年不松。", "No nails: a peg and rattan hold for a hundred years.", "Tak payah paku: pasak dan rotan tahan seratus tahun."],
+	],
+	"job_busut": [
+		["火要闷着烧，见了风就成灰。", "The fire must smoulder. Give it air and you get ash.", "Api mesti membara saja. Kena angin, jadi abu."],
+		["夜里也得有人守着炭堆。", "Somebody has to watch the mound all night.", "Busut ni mesti ditunggu sepanjang malam."],
+	],
 	"job_tukang": [
 		["好的克里斯剑，急不得。", "A good keris can't be hurried.", "Keris yang elok tak boleh ditempa gopoh."],
 		["炉火要旺，手要稳。", "Hot fire, steady hand.", "Api mesti marak, tangan mesti tetap."],

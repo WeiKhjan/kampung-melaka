@@ -157,6 +157,31 @@ def pound(rng, take):
     return out
 
 
+@fx("mallet", 4, gain=-6, gap=110, spread=0.05)
+def mallet(rng, take):
+    """A wooden maul on a hardwood wedge: a short dry knock, and the log's low answer under it."""
+    out = buf(0.26)
+    f = rng.uniform(330, 420)
+    add(out, knock(rng, f, 0.07, 0.25), 0, 1.0)
+    add(out, knock(rng, f * 0.52, 0.12, 0.6), 0.001, 0.5)
+    add(out, thud(rng, 95, 0.14, 0.35, 0.25), 0.002, 0.55)
+    add(out, click(rng, 0.003, 1200, 5000), 0, 0.45)
+    return out
+
+
+@fx("wood_crack", 3, gain=-5, gap=900, spread=0.03)
+def wood_crack(rng, take):
+    """A log opening along the grain: one sharp crack, the fibres tearing, the two halves settling on the ground."""
+    out = buf(0.95)
+    add(out, click(rng, 0.004, 900, 8000), 0, 1.0)
+    add(out, knock(rng, rng.uniform(210, 260), 0.1, 0.5), 0.002, 0.8)
+    add(out, crackles(rng, 0.3, 90, hump(secs(0.3), 0.05, 1.0), 1200, 7000), 0.02, 0.6)
+    add(out, thud(rng, 80, 0.2, 0.3, 0.3), 0.34, 0.7)
+    add(out, knock(rng, 150, 0.12, 0.7), 0.36, 0.5)
+    add(out, thud(rng, 72, 0.18, 0.3, 0.3), 0.47, 0.45)
+    return out
+
+
 @fx("net_splash", 2, gain=-7, gap=600, long=True)
 def net_splash(rng, take):
     out = buf(1.3)

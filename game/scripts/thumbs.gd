@@ -24,7 +24,7 @@ const BUILDING_FILL := 0.9   # share of its cell a building fills
 const ICON_FILL := 0.84
 const PEOPLE_FILL := 0.9     # villagers and warriors
 const HERO_FILL := 0.95      # hero portraits (raise or lower to taste)
-const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit", "air"]
+const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit", "air", "tarah", "arang"]
 const SHIPS := ["junk", "dhow"]
 
 var tex := {}                # key -> AtlasTexture (its atlas is the placeholder until the picture is ready)
@@ -611,6 +611,30 @@ func _icon_mesh(key: String) -> Mesh:
 				b.cyl(0.11, 0.11, 0.01, 0.4, 0.14 - 0.0, -0.29 + k * 0.29, Color(0.85, 0.72, 0.5), MB.COL, 9, Vector3(0, 0, -PI * 0.5))
 			for k in 2:
 				b.cyl(0.14, 0.14, 0.8, -0.4, 0.39, -0.145 + k * 0.29, Color(0.55, 0.4, 0.26), MB.WOOD, 9, Vector3(0, 0, -PI * 0.5))
+		"tarah":
+			# hewn beams stacked crosswise: square and pale beside the round brown logs
+			var pale := Color(0.95, 0.8, 0.52)
+			for k in 3:
+				b.box(0.86, 0.2, 0.2, 0.0, 0.0, -0.27 + k * 0.27, pale.darkened(0.05 * k), MB.WOOD)
+				b.box(0.012, 0.15, 0.15, 0.435, 0.025, -0.27 + k * 0.27, Color(0.8, 0.6, 0.36), MB.COL)
+			for k in 2:
+				b.box(0.2, 0.2, 0.78, -0.2 + k * 0.4, 0.205, 0.0, pale.lightened(0.06 * k), MB.WOOD)
+				b.box(0.15, 0.15, 0.012, -0.2 + k * 0.4, 0.23, 0.395, Color(0.8, 0.6, 0.36), MB.COL)
+			b.box(0.86, 0.2, 0.2, 0.0, 0.41, 0.0, pale, MB.WOOD)
+			b.box(0.012, 0.15, 0.15, 0.435, 0.435, 0.0, Color(0.8, 0.6, 0.36), MB.COL)
+		"arang":
+			# a basket heaped with charcoal, a few pieces fallen before it
+			var coal := Color(0.13, 0.12, 0.14)
+			b.cyl(0.38, 0.27, 0.3, 0, 0, 0, Color(0.66, 0.5, 0.3), MB.WEAVE, 12)
+			b.torus(0.38, 0.035, 0, 0.3, 0, Color(0.48, 0.34, 0.2), MB.COL, 12, 4)
+			b.sph(0.35, 0, 0.3, 0, coal, MB.COL, Vector3(1, 0.5, 1), 10, 5)
+			for k in 9:
+				var a := k * 2.4
+				var q := 0.08 + 0.2 * float(k % 3) / 2.0
+				b.box(0.15, 0.12, 0.13, cos(a) * q, 0.36 + 0.1 * (1.0 - float(k % 3) / 2.0), sin(a) * q, coal.lightened(0.05 + 0.05 * (k % 3)), MB.COL, Vector3(0.3 * k, a, 0.25))
+			b.cyl(0.055, 0.06, 0.34, -0.12, 0.5, 0.0, coal.lightened(0.12), MB.COL, 6, Vector3(0.5, 0.6, 1.1))
+			b.box(0.14, 0.1, 0.12, 0.36, 0.0, 0.36, coal.lightened(0.08), MB.COL, Vector3(0, 0.6, 0))
+			b.box(0.1, 0.08, 0.1, 0.16, 0.0, 0.46, coal.lightened(0.14), MB.COL, Vector3(0, 0.2, 0))
 		"rempah":
 			b.cyl(0.36, 0.26, 0.26, 0, 0, 0, Color(0.72, 0.58, 0.36), MB.WEAVE, 12)
 			b.sph(0.33, 0, 0.26, 0, Color(0.16, 0.12, 0.1), MB.COL, Vector3(1, 0.35, 1), 10, 5)
