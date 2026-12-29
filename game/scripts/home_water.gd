@@ -668,6 +668,12 @@ func _end(tr: Trip) -> void:
 		u.speed = D.WALK
 		u.path = PackedVector2Array()
 		u.pi = 0
+	elif u.pack.begins_with("buyung/") or u.pack.begins_with("buluh/"):   # (called away in the middle of it: what they
+		u.pack = ""                                                     # do next is not ours to say, but the vessel is home)
+		u.cargo = ""
+		u.src = null
+		u.dst = null
+		u.pause = 0.0
 	if g.blds.has(tr.home):
 		_show(tr.home)
 

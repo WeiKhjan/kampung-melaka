@@ -182,6 +182,17 @@ static func _look(m: Node) -> void:
 	if old == null or one == null:
 		return
 	a.kith._leave_scene(old)   # (whatever they were at with others)
+	# called away in the middle of a trip, by anything at all: the vessel does not stay in their hands
+	var left: PackedStringArray = []
+	for st: int in [HomeWater.OUT, HomeWater.BACK]:
+		for by: String in ["idle", "ev_walk", "look_go"]:
+			w.place(one, well, 0, st)
+			var bore := one.pack
+			one.state = by
+			await _run(m, 0.3)
+			if bore == "" or one.pack != "" or one.cargo != "" or one.loot > 0.0 or one.wt != 0 or w.trips.has(one):
+				left.append("%s by '%s': '%s' in hand, was '%s'" % [STAGES[st], by, one.pack, bore])
+	_ok(left.is_empty(), "called away in the middle of a trip, nobody goes about with the vessel (%s)" % ("none did" if left.is_empty() else "; ".join(left)))
 	var lang := L.lang
 	for u: Agents.Unit in [one, old]:
 		var rig: Anim.Rig = u.node.get_meta(&"rig")
