@@ -3,7 +3,8 @@ extends RefCounted
 ## Review and check of the metal chain: tin ore, the Smelting House, charcoal at the Keris Smithy.
 ##   --metal=<step>[,<pieces>]   for a picture: a Smelting House staffed in full and kept at that step of a batch (blow,
 ##                               pour; "run": left to work; "tin": nobody there, so the mine casts its own tin), the
-##                               smithy given charcoal, with that many pieces on the piles of house and mine
+##                               smithy given charcoal, with that many pieces on the piles of house and mine;
+##                               --lvl=<1..3>: the house's level
 ##   --metal=info,<building>[,starved]   its own panel with the chain line (starved: the house without charcoal)
 ##   --metal=card,<building>     its card
 ##   --check=metal               the rules, the house at work, what lies and moves there, the smithy with and without
@@ -46,7 +47,7 @@ static func pose(m: Node, how: String) -> void:
 	var house := g.find("relau")
 	if house == null:
 		var at := Demo.spot(g, "relau")
-		house = ReviewWood.built(g, "relau", at)
+		house = ReviewWood.built(g, "relau", at, clampi(int(m.arg("lvl", "1")), 1, 3))
 	if house == null:
 		return
 	g.res["arang"] = maxf(float(g.res.get("arang", 0.0)), 30.0)
@@ -279,7 +280,7 @@ static func check(m: Node) -> void:
 				if u.beat.at != "":
 					t["with" if u.beat.at == step else "off"] += dt
 		house.stock["arang"] = 4.0   # (charcoal never short; the ORE comes from the mine, by the carriers)
-	var secs := 240.0
+	var secs := 180.0
 	await ReviewWood._run(m, secs, each)
 	var ore := float(g.piles.made.get("bijih", 0.0)) - float(made0.get("bijih", 0.0))
 	var cast := float(g.stats.get(Firsts.CAST, 0.0))
@@ -287,7 +288,12 @@ static func check(m: Node) -> void:
 	print("  the house worked %.0f s, waited %.0f s for ore, had nobody there %.0f s" % [float(t["busy"]), float(t["short"]), float(t["away"])])
 	_ok(ore >= 22.0 and int(t["wraps"]) >= 2 and cast >= 12.0, "ore was mined, carried to the house and smelted")
 	var alone_tin := ore / 11.0 * 7.0
-	_ok(float(t["tin_mode"]) == 0.0 and cast > 1.25 * alone_tin, "%.0f tin so far from batches that would have been %.0f tin at the mine alone: %.2f times as much, with some still on its way" % [cast, alone_tin, cast / maxf(alone_tin, 1.0)])
+	var coming := g.ways.about("bijih") + (6.0 if house.prog > 0.0 else 0.0)   # what is still to be cast: lying about, in the furnace, on the carriers' poles
+	for u in a.folk:
+		if u.cargo == "bijih":
+			coming += u.loot
+	_ok(float(t["tin_mode"]) == 0.0 and absf(cast + coming - ore) < 1.01 and cast + coming > 1.45 * alone_tin,
+		"of that ore %.0f is tin and %.0f is on its way to be: nothing is lost, and the same batches would have been %.0f tin at the mine alone (%.2f times as much)" % [cast, coming, alone_tin, (cast + coming) / maxf(alone_tin, 1.0)])
 	_ok(cast <= ore + 0.01 and float(t["most"]) < D.ORE_AHEAD + 11.0 * D.level_mult(mine.lvl) * g.bonus(mine) + 0.01, "a block from every ore and no more; never much more than %d ore lying about" % int(D.ORE_AHEAD))
 	var want: Array = ["blow_bellows", "pour_tin", "stack_tin", "pan"]
 	var seen := 0
