@@ -105,7 +105,7 @@ static func dragon_boat(b: MB, v := 0) -> void:
 		for k in 15:
 			var r: PackedVector3Array = rows[1 + int(k * 10 / 14.0)]
 			var z := lerpf(-1.0, 1.0, k / 14.0)
-			b.sph(0.034, s * absf(r[4].x) * 0.96, 0.065, z, [GOLD, WHITE][k % 2], MB.GOLD, Vector3(0.35, 1, 1), 6, 4)
+			b.sph(0.034, s * absf(r[4].x) * 0.96, 0.065, z, [GOLD, WHITE][k % 2], MB.LIMEWASH, Vector3(0.35, 1, 1), 6, 4)
 	b.box(0.4, 0.012, 1.9, 0, 0.0, 0, Color(0.55, 0.38, 0.22), MB.WOOD)
 	for k in 5:
 		b.box(0.4, 0.02, 0.075, 0, 0.085, -0.62 + k * 0.31, Color(0.62, 0.44, 0.26), MB.WOOD)

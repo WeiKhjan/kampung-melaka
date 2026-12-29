@@ -288,7 +288,7 @@ static func _wall(b: MB, x0: float, z0: float, x1: float, z1: float, h := 0.2, c
 	var v := Vector2(x1 - x0, z1 - z0)
 	var old := Models._h_in(b, (x0 + x1) * 0.5, y, (z0 + z1) * 0.5, -atan2(v.y, v.x))
 	b.box(v.length(), h, 0.085, 0, 0, 0, Color(0.72, 0.7, 0.65), MB.STONE, Vector3.ZERO, 0.1)
-	b.box(v.length() + 0.02, 0.03, 0.115, 0, h, 0, cap, MB.PLASTER, Vector3.ZERO, 0.1)
+	b.box(v.length() + 0.02, 0.03, 0.115, 0, h, 0, cap, MB.LIMEWASH, Vector3.ZERO, 0.1)
 	b.base = old
 
 # ---------- tabib: the healer's house ----------
@@ -647,8 +647,8 @@ static func sekolah(b: MB, lvl: int) -> void:
 	old = Models._h_in(b, 0.62, st + 0.0, 1.76, 0.5)   # abacus
 	b.box(0.2, 0.012, 0.12, 0, 0.004, 0, Color(0.42, 0.22, 0.12), MB.WOOD)
 	for r in 3:
-		b.box(0.05 + 0.03 * r, 0.016, 0.022, -0.06 + 0.02 * r, 0.014, -0.035 + r * 0.035, [RED, ROYAL, TEAL][r], MB.GOLD)
-		b.box(0.04, 0.016, 0.022, 0.07, 0.014, -0.035 + r * 0.035, [RED, ROYAL, TEAL][r], MB.GOLD)
+		b.box(0.05 + 0.03 * r, 0.016, 0.022, -0.06 + 0.02 * r, 0.014, -0.035 + r * 0.035, [RED, ROYAL, TEAL][r], MB.WOOD)
+		b.box(0.04, 0.016, 0.022, 0.07, 0.014, -0.035 + r * 0.035, [RED, ROYAL, TEAL][r], MB.WOOD)
 	b.base = old
 	Props.fence(b, 1.94, 2.02, 1.94, 2.95, 0.18, WL)
 	Props.fence(b, 0.06, 2.95, 0.72, 2.95, 0.18, WL)
@@ -995,10 +995,10 @@ static func kubur(b: MB, lvl: int, variant: int) -> void:
 ## Carved grave marker (batu nisan) facing +z: shouldered slab (kind 0), rounded slab (1) or slender turned pillar (2).
 static func _nisan(b: MB, x: float, y: float, z: float, s: float, kind: int, col: Color, wrap := Color(-1, 0, 0)) -> void:
 	if kind == 2:
-		b.lathe(PackedVector2Array([Vector2(0.034, 0) * s, Vector2(0.03, 0.04) * s, Vector2(0.044, 0.16) * s, Vector2(0.03, 0.19) * s, Vector2(0.036, 0.215) * s, Vector2(0.0, 0.27) * s]), x, y, z, col, MB.PLASTER, 8, Vector3.ZERO, 0.12)
+		b.lathe(PackedVector2Array([Vector2(0.034, 0) * s, Vector2(0.03, 0.04) * s, Vector2(0.044, 0.16) * s, Vector2(0.03, 0.19) * s, Vector2(0.036, 0.215) * s, Vector2(0.0, 0.27) * s]), x, y, z, col, MB.DRESSED, 8, Vector3.ZERO, 0.12)
 	else:
 		b.box(0.092 * s, 0.035 * s, 0.052 * s, x, y, z, col.darkened(0.08), MB.DRESSED)
-		b.extrude(PackedVector2Array([Vector2(-0.034, 0.03) * s, Vector2(0.034, 0.03) * s, Vector2(0.046, 0.16) * s, Vector2(-0.046, 0.16) * s]), 0.034 * s, x, y, z, col, MB.PLASTER, Vector3.ZERO, 0.1)
+		b.extrude(PackedVector2Array([Vector2(-0.034, 0.03) * s, Vector2(0.034, 0.03) * s, Vector2(0.046, 0.16) * s, Vector2(-0.046, 0.16) * s]), 0.034 * s, x, y, z, col, MB.DRESSED, Vector3.ZERO, 0.1)
 		if kind == 0:   # wing-like shoulders under a pointed crown
 			b.box(0.122 * s, 0.026 * s, 0.04 * s, x, y + 0.155 * s, z, col, MB.DRESSED)
 			b.extrude(PackedVector2Array([Vector2(-0.038, 0.18) * s, Vector2(0.038, 0.18) * s, Vector2(0.032, 0.215) * s, Vector2(0, 0.265) * s, Vector2(-0.032, 0.215) * s]), 0.034 * s, x, y, z, col, MB.DRESSED)
@@ -1013,7 +1013,7 @@ static func _nisan(b: MB, x: float, y: float, z: float, s: float, kind: int, col
 static func _makam(b: MB, x: float, y: float, z: float, k: int, wrap := Color(-1, 0, 0), kerb := false) -> void:
 	var col: Color = [Color(0.93, 0.92, 0.87), Color(0.74, 0.75, 0.74), Color(0.86, 0.84, 0.78)][k % 3]
 	if kerb:
-		b.box(0.27, 0.05, 0.6, x, y, z, Color(0.93, 0.91, 0.85), MB.PLASTER, Vector3.ZERO, 0.1)
+		b.box(0.27, 0.05, 0.6, x, y, z, Color(0.93, 0.91, 0.85), MB.DRESSED, Vector3.ZERO, 0.1)
 		b.box(0.2, 0.03, 0.52, x, y + 0.03, z, Color(0.44, 0.33, 0.23), MB.EARTH)
 	else:
 		b.box(0.24, 0.022, 0.56, x, y, z, Color(0.6, 0.48, 0.34), MB.EARTH)

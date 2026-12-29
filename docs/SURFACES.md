@@ -7,7 +7,8 @@ made of; the vertex colour is the colour of the stuff itself. No kind uses a pic
 ![The sample board](surfaces.jpg)
 
 The board: `godot --path game -- --sheet=x:surfaces --shot=out.png` (`--t=0.75` for lamplight, `--sheet=x:surfaces:33+34`
-for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/check.sh surfaces`.
+for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/check.sh surfaces`
+(and `buildings`: no building may be mostly plain paint).
 
 ## The table
 

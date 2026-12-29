@@ -823,7 +823,7 @@ static func _sawah(b: MB) -> void:
 	_w_kerb(b, 0.2, 2.9, 1.25, 2.9, 0.075, 0.17, 0.055, 3)
 	_w_kerb(b, 1.75, 2.9, 2.8, 2.9, 0.075, 0.17, 0.055, 3)
 	for p: Vector2 in [Vector2(0.1, 0.1), Vector2(2.9, 0.1), Vector2(2.9, 2.9), Vector2(0.1, 2.9)]:
-		b.box(0.21, 0.2, 0.21, p.x, 0, p.y, W_STONE.darkened(0.08), MB.PLASTER)
+		b.box(0.21, 0.2, 0.21, p.x, 0, p.y, W_STONE.darkened(0.08), MB.DRESSED)
 		b.box(0.25, 0.03, 0.25, p.x, 0.2, p.y, W_STONE, MB.DRESSED)
 	# water wheel with bamboo scoops, lifting water into a wooden trough
 	var wy := 0.5
@@ -2508,7 +2508,7 @@ static func _taman(b: MB, rng: RandomNumberGenerator) -> void:
 		b.box(0.4, 0.14, 0.24, wx, 0.86, wz, post, MB.WOOD)
 		_h_limas(b, 0.66, 0.24, 0.46, wx, 0.98, wz, _th(1).lightened(0.05), 0.2, {"flare": 0.05, "capr": 0.02})
 		_h_spire(b, wx, 1.22, wz, 0.9)
-		b.lathe(PackedVector2Array([Vector2(0.09, 0), Vector2(0.04, 0.06), Vector2(0.035, 0.18), Vector2(0.15, 0.22), Vector2(0.16, 0.25)]), 1.0, 0.05, 1.0, LIME, MB.PLASTER, 8)
+		b.lathe(PackedVector2Array([Vector2(0.09, 0), Vector2(0.04, 0.06), Vector2(0.035, 0.18), Vector2(0.15, 0.22), Vector2(0.16, 0.25)]), 1.0, 0.05, 1.0, LIME, MB.DRESSED, 8)
 		b.cyl(0.14, 0.14, 0.004, 1.0, 0.302, 1.0, Color(0.3, 0.62, 0.68), MB.PADDY, 8)
 		b.lathe(PackedVector2Array([Vector2(0.025, 0), Vector2(0.02, 0.08), Vector2(0.075, 0.11), Vector2(0.0, 0.15)]), 1.0, 0.3, 1.0, ROYAL, MB.GOLD, 7)
 		Props.stone_lantern(b, 0.38, 0, 1.36)
@@ -4042,7 +4042,7 @@ static func _c_archwin(b: MB, x: float, y: float, z: float, w: float, h: float, 
 ## kind: 0 limewashed with a coping, 1 Chinese wall under a little tile roof, 2 temple wall in red and white stripes.
 static func _c_wall(b: MB, x: float, z: float, ln: float, face_x: bool, h: float, kind: int, wall: Color, cap: Color, gold := false) -> void:
 	var old := _h_in(b, x, 0, z, PI * 0.5 if face_x else 0.0)
-	b.box(ln, 0.06, 0.13, 0, 0, 0, STONEC, MB.PLASTER)
+	b.box(ln, 0.06, 0.13, 0, 0, 0, STONEC, MB.DRESSED)
 	b.box(ln, h, 0.085, 0, 0, 0, wall, MB.PLASTER, Vector3.ZERO, 0.1)
 	var n := maxi(2, int(round(ln / 0.3)))
 	match kind:
@@ -4601,7 +4601,7 @@ static func _c_tokong(b: MB) -> void:
 	else:
 		_c_paving(b, 0.1, 1.3, 2.9, 2.96, 12, Color(0.86, 0.8, 0.7), Color(0.78, 0.5, 0.38) if lvl == 2 else Color(0.7, 0.36, 0.28))
 	# main hall on its platform
-	b.box(w + 0.2, pl, zp + 0.2 - z0, cx, 0, (z0 + zp) * 0.5, STONEC, MB.PLASTER)
+	b.box(w + 0.2, pl, zp + 0.2 - z0, cx, 0, (z0 + zp) * 0.5, STONEC, MB.DRESSED)
 	b.box(w + 0.24, 0.025, zp + 0.24 - z0, cx, pl - 0.02, (z0 + zp) * 0.5, C_WHITE, MB.DRESSED)
 	b.box(w, h, zb - z0, cx, pl, (zb + z0) * 0.5, wall, MB.PLASTER if lvl < 3 else MB.BRICK, Vector3.ZERO, 0.1)
 	var old := _h_in(b, cx, pl, zb)
