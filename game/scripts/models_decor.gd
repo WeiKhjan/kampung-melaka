@@ -54,7 +54,7 @@ const CATALOGUE := {
 	"pintu_gerbang": {"w": 1, "d": 1, "variants": 4, "group": "monument", "tris": 1478, "pass": true, "glow": 1.3},
 	"tiang_matahari": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 888},
 	"taman_batu": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 2463, "glow": 1.0},
-	"pentas_kecil": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 1863, "glow": 1.8},
+	"pentas_kecil": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 3937, "glow": 1.8},
 	# a shrine, a drum, an altar or a memorial of each community (ModelsShrine)
 	"datuk_kong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 3405, "glow": 1.0},
 	"beduk": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2110},
@@ -2327,6 +2327,39 @@ static func taman_batu(b: MB, _variant := 0) -> void:
 	b.lathe(_pts([0.08, 0, 0.105, 0.07, 0.105, 0.13, 0.08, 0.2]), 1.76, 0.036, 1.72, Color(0.93, 0.94, 0.95), MB.GLAZE, 10)
 
 ## Little open-air stage (2x2) for buskers: low platform, painted back screen, mat, drum, gambus and hanging lamps.
+# A painted sunset, with the lightest wash just above the ridgeline.
+# All the brush shapes share the stage's solid surface.
+static func _pentas_screen(b: MB, st: float) -> void:
+	var first := b.solid.v.size()
+	b.box(1.6, 0.86, 0.02, 1.0, st + 0.04, 0.13, Color.WHITE, MB.COL, Vector3.ZERO, 0.0)
+	for i in range(first, b.solid.v.size()):
+		var height := b.solid.v[i].y - st
+		b.solid.c[i] = Color("ffb768").lerp(Color("fff2ca"), smoothstep(0.04, 0.90, height))
+	# Thin clouds cut across the sun. Keep the centre clear of the overhead lamps.
+	var sun := Vector3(1.24, 0.709, 0.144)
+	Models._w_disc(b, sun, Vector3.BACK, 0.122, Color("f9c06c"), MB.COL, 24)
+	Models._w_disc(b, sun + Vector3.BACK * 0.002, Vector3.BACK, 0.104, Color("f27b39"), MB.COL, 24)
+	for q: Vector3 in [Vector3(0.6, 0.704, 0.18), Vector3(0.73, 0.68, 0.13), Vector3(1.40, 0.724, 0.12), Vector3(1.33, 0.661, 0.19), Vector3(1.135, 0.638, 0.09)]:
+		var o := Vector3(q.x, q.y, 0.148)
+		var w := Vector3.RIGHT * q.z
+		var h := Vector3.UP * 0.007
+		Models._w_poly(b, PackedVector3Array([o - w, o + h, o + w, o - h]), Color("ffde9d"), MB.COL, Vector3.BACK)
+	# A distant pair of swifts in ink.
+	for bird: Vector3 in [Vector3(0.725, 0.745, 0.054), Vector3(0.838, 0.665, 0.039)]:
+		var o := Vector3(bird.x, bird.y, 0.148)
+		for s: float in [-1.0, 1.0]:
+			var wing := Vector3(s, 0.28 + s * 0.15, 0) * bird.z
+			var arch := Vector3.UP * bird.z
+			Models._w_poly(b, PackedVector3Array([o - arch * 0.09, o + wing * 0.48 + arch * 0.11, o + wing, o + wing * 0.42 + arch * 0.24, o + arch * 0.08]), Color("634338"), MB.COL, Vector3.BACK)
+	var z := 0.15
+	for q: Array in [[1.03, 0.68, 0.358, Color("8a9980")], [0.55, 0.62, 0.36, Color("43827c")], [1.3, 0.74, 0.3, Color("2e706d")], [0.92, 0.5, 0.24, Color("1d5157")]]:
+		var hill := PackedVector3Array()
+		for k in 17:
+			var t := k / 16.0
+			hill.append(Vector3(clampf(float(q[0]) + (t - 0.5) * float(q[1]) * 1.6, 0.21, 1.79), st + 0.05 + float(q[2]) * sin(t * PI), z))
+		Models._w_poly(b, hill, q[3], MB.COL, Vector3.BACK)
+		z += 0.003
+
 static func pentas_kecil(b: MB, _variant := 0) -> void:
 	var st := 0.2
 	var wood := Color(0.46, 0.28, 0.17)
@@ -2354,16 +2387,8 @@ static func pentas_kecil(b: MB, _variant := 0) -> void:
 	b.tube(PackedVector3Array([Vector3(0.0, 1.71, 0.48), Vector3(0.4, 1.6, 0.48), Vector3(1.6, 1.6, 0.48), Vector3(2.0, 1.71, 0.48)]), 0.032, THATCHC.darkened(0.35), MB.THATCH, 5)
 	for s: float in [-1.0, 1.0]:
 		Models._finial(b, 1.0 + s * 0.96, 1.67, 0.48)
-	# painted screen: hills, sun and a tree of life
-	b.box(1.6, 0.86, 0.02, 1.0, st + 0.04, 0.13, Color(0.93, 0.84, 0.62), MB.COL, Vector3.ZERO, 0.0)
+	_pentas_screen(b, st)
 	b.box(1.66, 0.05, 0.04, 1.0, st, 0.13, wood, MB.WOOD)
-	Models._w_disc(b, Vector3(1.42, 0.78, 0.146), Vector3(0, 0, 1), 0.13, Color(0.93, 0.42, 0.14), MB.COL, 14)
-	for q: Array in [[0.55, 0.62, 0.36, Color(0.24, 0.5, 0.48)], [1.3, 0.74, 0.3, Color(0.14, 0.4, 0.42)], [0.92, 0.5, 0.24, Color(0.1, 0.3, 0.34)]]:
-		var hill := PackedVector3Array()
-		for k in 9:
-			var t := k / 8.0
-			hill.append(Vector3(clampf(float(q[0]) + (t - 0.5) * float(q[1]) * 1.6, 0.21, 1.79), st + 0.05 + float(q[2]) * sin(t * PI), 0.148 + 0.003 * float(q[2] < 0.35) + 0.003 * float(q[2] < 0.25)))
-		Models._w_poly(b, hill, q[3], MB.COL, Vector3(0, 0, 1))
 	for s: float in [-1.0, 1.0]:   # looped curtains
 		b.sway = 0.06
 		Models._w_poly(b, PackedVector3Array([Vector3(1.0 + s * 0.8, 1.14, 0.17), Vector3(1.0 + s * 0.3, 1.14, 0.17), Vector3(1.0 + s * 0.6, 0.78, 0.19), Vector3(1.0 + s * 0.66, 0.6, 0.19), Vector3(1.0 + s * 0.62, st + 0.02, 0.18), Vector3(1.0 + s * 0.8, st + 0.02, 0.18)]), Color(0.62, 0.07, 0.12), MB.SONGKET, Vector3(0, 0, 1))
@@ -2395,7 +2420,8 @@ static func pentas_kecil(b: MB, _variant := 0) -> void:
 	# Footlights between the two marks and at the wings, clear of a heel tap.
 	for x: float in [0.2, 0.9, 1.1, 1.8]:
 		b.lathe(_pts([0.025, 0, 0.04, 0.025, 0.034, 0.03]), x, st, 1.34, Color(0.66, 0.34, 0.2), MB.COL, 6)
-		b.cyl(0.0, 0.016, 0.055, x, st + 0.025, 1.34, Color(1.0, 0.6, 0.15), MB.FIRE, 4)
+		b.cyl(0.034, 0.038, 0.005, x, st + 0.026, 1.34, GOLD, MB.GOLD, 8)
+		b.lathe(_pts([0.007, 0, 0.015, 0.014, 0.011, 0.029, 0, 0.053]), x, st + 0.03, 1.34, Color(1, 0.67, 0.16), MB.FIRE, 7, Vector3(0, 0, 0.13 * sin(x * 8)))
 	b.lathe(_pts([0.04, 0, 0.07, 0.04, 0.062, 0.042]), 1.42, 0, 1.68, Color(0.4, 0.24, 0.14), MB.COL, 8)
 	for k in 4:
 		b.cyl(0.016, 0.016, 0.006, 1.41 + 0.018 * (k % 2), 0.035 + 0.004 * k, 1.67 + 0.018 * (k >> 1), GOLD, MB.GOLD, 6)

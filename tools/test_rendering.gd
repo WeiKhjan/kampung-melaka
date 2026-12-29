@@ -66,6 +66,10 @@ func _check_pentas(main: Node) -> void:
 	var speed := ui.speed
 	var enabled := ui.rig.enabled
 	var visible := g.agents.visible
+	if ui.title != null:
+		ui._leave_title()
+	ui.open_info(b)
+	_check(main.outline.chosen() == b, "Stage selection missing before playback")
 	ui._playbill(b)
 	_check(ui._card_box.get_child_count() == Pentas.CAST.size() + 1, "Missing stage choices")
 	var kind := ui.sheet_kind
@@ -79,6 +83,7 @@ func _check_pentas(main: Node) -> void:
 	var show := ui.rig.front_row
 	_check(is_instance_valid(show) and show.watching and not ui.rig.enabled, "Stage view did not open")
 	if is_instance_valid(show):
+		_check(main.outline.chosen() == null, "Selection line visible in the front row")
 		_check(not g.agents.visible and show.is_visible_in_tree(), "Passers-by must stay clear of the close-up")
 		ui.rig.refresh()
 		_check(ui.rig.cam.global_basis.z.z < -0.9, "Camera missed a turned stage")
@@ -89,6 +94,9 @@ func _check_pentas(main: Node) -> void:
 	ui.sheet_kind = kind
 	ui.sel = sel
 	ui.close_card()
+	await process_frame
+	_check(main.outline.chosen() == b, "Stage selection did not return after playback")
+	ui.close_sheet()
 	g.blds.erase(b)
 	b.node.queue_free()
 	await process_frame

@@ -397,6 +397,7 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 			hl.line(h, ue, a, [Vector2(-0.018, -0.0335), Vector2(0.0, -0.0385), Vector2(0.018, -0.0335)], 0.0042, fold, 0.0045, 0.3)
 			hl.line(h, hl.uy(0.058, FRONT), FRONT, [Vector2(s * 0.029, 0.025), Vector2(s * 0.038, 0.013), Vector2(s * 0.0385, -0.002)], 0.0046, fold, 0.0045, 0.3)
 		# eye: white, dark iris, sparkle, upper lash line
+		var eye := h.solid.v.size()
 		hl.dot(h, ue, a, 0.0245, 0.0285, Color(0.98, 0.96, 0.92), 0.004, 9)
 		var iris := h.solid.v.size()
 		hl.dot(h, ue - 0.003, a - s * 0.02, 0.0205, 0.026, Color(0.32, 0.15, 0.065), 0.0055, 9)
@@ -412,6 +413,7 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 		if s < 0.0:
 			lash = _mirrored(lash)
 		hl.line(h, ue, a, lash, 0.0085, INK, 0.0065, 0.5)
+		_rigid(h, eye, Anim.B.EYES)
 		# brow: the end by the nose drawn down on fighters, a soft arch on everybody else
 		var stern := 0.003 if cs.get("rest", "") in ["proud", "ready"] else -0.006
 		var i0 := h.solid.v.size()
@@ -421,15 +423,13 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 		hl.line(h, ue, a, brow, 0.007 if lips else (0.0135 if old else 0.010), hair, 0.005, 0.3)
 		_rigid(h, i0, Anim.B.BROW_L if s > 0.0 else Anim.B.BROW_R)
 		if kind != "lanun" or s > 0.0:   # (the eye patch never blinks)
-			# eyelid with its lashes, folded away under the brow until it closes
+			# Two expressions on opposite sides of the same pivot.
 			i0 = h.solid.v.size()
-			hl.dot(h, ue, a, 0.0275, 0.0315, skin.darkened(0.06), 0.0098, 9)
-			hl.line(h, ue, a, [Vector2(-0.026, -0.015), Vector2(-0.011, -0.0245), Vector2(0.011, -0.0245), Vector2(0.026, -0.015)], 0.009, INK, 0.0125, 0.5)
+			hl.line(h, ue, a, [Vector2(-0.027, -0.002), Vector2(-0.014, -0.009), Vector2(0, -0.011), Vector2(0.014, -0.009), Vector2(0.027, -0.002)], 0.008, INK, 0.0055, 0.32)
 			_rigid(h, i0, Anim.B.LID)
 			# laughing eye, kept inside the head and swung round to the front
 			i0 = h.solid.v.size()
-			hl.dot(h, ue, a, 0.0275, 0.0315, skin, 0.0098, 9)
-			hl.line(h, ue, a, [Vector2(-0.027, -0.012), Vector2(-0.012, 0.009), Vector2(0.012, 0.009), Vector2(0.027, -0.012)], 0.0105, INK, 0.0125, 0.5)
+			hl.line(h, ue, a, [Vector2(-0.027, -0.01), Vector2(-0.015, 0.001), Vector2(0, 0.0055), Vector2(0.015, 0.001), Vector2(0.027, -0.01)], 0.0095, INK, 0.0055, 0.32)
 			_swing(h, i0, pl, PI)
 			_rigid(h, i0, Anim.B.LID)
 		# Fade the cheek colour into the surrounding skin.
@@ -453,7 +453,7 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 				else:
 					hl.line(h, um, FRONT, [Vector2(-0.02, 0.005), Vector2(-0.009, -0.003), Vector2(0.009, -0.003), Vector2(0.02, 0.005)], 0.0075, lipc, 0.0045, 0.5)
 			1:
-				hl.line(h, um, FRONT, [Vector2(-0.025, 0.009), Vector2(-0.012, -0.004), Vector2(0.012, -0.004), Vector2(0.025, 0.009)], 0.0095 if lips else 0.0085, lipc, 0.0045, 0.4)
+				hl.line(h, um, FRONT, [Vector2(-0.025, 0.008), Vector2(-0.017, 0), Vector2(-0.009, -0.0045), Vector2(0, -0.006), Vector2(0.009, -0.0045), Vector2(0.017, 0), Vector2(0.025, 0.008)], 0.0095 if lips else 0.0085, lipc, 0.0045, 0.32)
 			2, 3:
 				var rx := 0.0155 if k == 2 else 0.0095
 				var ry := 0.0125 if k == 2 else 0.0135
@@ -2120,6 +2120,7 @@ const BONES := [
 	[Anim.B.CHEST, Vector3(-0.093, 0.29, 0)], [Anim.B.UARM_R, Vector3(-0.115, 0.222, 0.002)], [Anim.B.FARM_R, Vector3(-0.119, 0.182, 0.018)],
 	[Anim.B.HIPS, Vector3(0.045, 0.135, 0)], [Anim.B.THIGH_L, Vector3(0.045, 0.072, 0)], [Anim.B.SHIN_L, Vector3(0.045, 0.027, 0)],
 	[Anim.B.HIPS, Vector3(-0.045, 0.135, 0)], [Anim.B.THIGH_R, Vector3(-0.045, 0.072, 0)], [Anim.B.SHIN_R, Vector3(-0.045, 0.027, 0)],
+	[Anim.B.HEAD, Anim.P_LID],
 ]
 
 static var _skin: Skin   # every figure has the same joints, so they share the binding

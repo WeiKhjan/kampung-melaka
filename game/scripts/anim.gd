@@ -95,7 +95,7 @@ enum J { HIPS, HIPR, CHEST, HEAD,
 
 ## Bones of the shared skeleton. SOFT_*: cloth tails that lag behind (head, front sash, back).
 enum B { HIPS, CHEST, HEAD, LID, MOUTH, BROW_L, BROW_R, SOFT_H, SOFT_F, SOFT_B,
-	UARM_L, FARM_L, HAND_L, UARM_R, FARM_R, HAND_R, THIGH_L, SHIN_L, FOOT_L, THIGH_R, SHIN_R, FOOT_R, COUNT }
+	UARM_L, FARM_L, HAND_L, UARM_R, FARM_R, HAND_R, THIGH_L, SHIN_L, FOOT_L, THIGH_R, SHIN_R, FOOT_R, EYES, COUNT }
 
 const L := 0
 const R := 1
@@ -116,7 +116,7 @@ const P_THIGH := Vector3(0.045, 0.135, 0)
 const THIGH := 0.063
 const SHIN := 0.045
 const ANKLE := 0.027
-const P_LID := Vector3(0, 0.455, 0.066)
+const P_LID := Vector3(0, 0.416, 0.066)   # below the iris so the upper lash travels further
 const P_MOUTH := Vector3(0, 0.37, 0.04)
 const P_BROW := Vector3(0.062, 0.4695, 0.13)
 const MOUTH_STEP := PI / 3.0                              # the mouths sit round a drum inside the head
@@ -944,16 +944,20 @@ static func _face(r: Rig, p: PackedVector3Array, t: float, blinks: bool) -> void
 	var per := r.blink
 	var clock := t + 0.6 + per * 0.37
 	var b := fposmod(clock, per)
-	var lid := f.x
+	var lid := clampf(f.x, 0.0, 1.0)
 	if blinks and b < 0.46:
 		# Close quickly, open more slowly. Occasionally follow with a lighter blink.
 		lid = maxf(lid, hill(b, 0.0, 0.055, 0.082, 0.2))
 		if b > 0.24 and r.rnd(int(clock / per) + 982) < 0.18:
 			lid = maxf(lid, 0.84 * hill(b, 0.24, 0.29, 0.31, 0.46))
 	var joy := 1 if e.y > 0.5 and f.x > 0.5 else 0
-	if absf(lid - r.lid) > 0.02 or joy != r.joy:
+	# Compress the entire painted eye together. At contact tuck it inside
+	# the head and show only the curved lash, even in a three-quarter view.
+	var shut := lid >= 0.84
+	if absf(lid - r.lid) > 0.02 or shut != (r.lid >= 0.84) or joy != r.joy:
 		r.lid = lid
-		sk.set_bone_pose_scale(B.LID, Vector3(1, maxf(lid, 0.02), 1.0 if lid > 0.03 else 0.5))
+		sk.set_bone_pose_scale(B.EYES, Vector3(1, 1.0 - 0.96 * lid, 0.5 if shut else 1.0))
+		sk.set_bone_pose_scale(B.LID, Vector3(1, 0.6 + 0.4 * smoothstep(0.84, 1.0, lid), 1.0 if shut else 0.5))
 		if joy != r.joy:
 			r.joy = joy
 			sk.set_bone_pose_rotation(B.LID, Quaternion(Vector3.UP, PI * joy))

@@ -42,7 +42,7 @@ func setup(u: UI, w: Walk) -> void:
 
 ## What is chosen at this moment: a Game.Bld, an Agents.Unit or null.
 func chosen() -> Object:
-	if ui.title != null or ui.hidden or walk.shy or not ui.placing.is_empty():
+	if ui.title != null or ui.hidden or walk.shy or not ui.placing.is_empty() or is_instance_valid(ui.rig.front_row):
 		return null   # (sitting back, a photograph: nothing is laid over the picture)
 	if is_instance_valid(ui.rig.front_row):
 		return null   # (in the front row of the Small Stage: the stage fills the picture)

@@ -154,6 +154,9 @@ void fragment() {
 		rough = 0.8;
 	} else if (m == 19) { // soft light returning through cheeks and ears beneath the brim
 		em = c * vec3(0.16, 0.095, 0.06) * (0.45 + 0.55 * day) * (1.0 - smoothstep(-0.45, 0.7, up));
+		// Scatter some direct daylight so a passing roof shadow is softer on faces.
+		em += c * vec3(0.18, 0.145, 0.12) * sun_key.w;
+		c *= 1.0 - 0.18 * sun_key.w;
 		rough = 0.78; spec = 0.16; rim = 0.14;
 	} else if (m == 20) { // granite, limestone, stream bed and exposed rock
 		// Continuous coordinates across the facets, even where a rock turns a corner.
