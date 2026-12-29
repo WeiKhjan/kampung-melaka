@@ -94,6 +94,8 @@ static func _pic(b: Game.Bld) -> String:   # a building's picture
 static func task(g: Game, u: Agents.Unit) -> Array:
 	if u.gone or u.dead or not is_instance_valid(u.node) or not u.node.visible or u.ill > 0.0:
 		return []
+	if g.court.minds(u):   # (the Sultan is here: their work is not what they are about just now)
+		return []
 	if u.director != null:
 		if u.director != g.works:   # (in a feast's scene, with a party of visitors: their own business)
 			return []
@@ -300,7 +302,7 @@ func frame(dt: float) -> void:
 		var u := p.u
 		if not p.steady:
 			p.left -= dt
-		if p.left <= 0.0 or u.gone or not is_instance_valid(u.node) or not u.node.visible or (not p.steady and w.bubbles.has(u)):
+		if p.left <= 0.0 or u.gone or not is_instance_valid(u.node) or not u.node.visible or (not p.steady and w.bubbles.has(u)) or g.court.minds(u):
 			_free(p)
 			continue
 		_place(p, s)

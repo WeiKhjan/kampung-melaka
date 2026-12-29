@@ -40,7 +40,7 @@ const LINES := {
 	],
 	"job_kandang": [
 		["水牛今天脾气不错。", "The buffalo's in a good mood today.", "Kerbau baik angin hari ini."],
-		["母鸡又下蛋了。", "The hens are laying well.", "Ayam rajin bertelur."],
+		["一见草料，尾巴就甩起来。", "Show it fodder and its tail swishes.", "Nampak rumput, terus kibas ekor."],
 		["篱笆又被牛顶歪了。", "The buffalo has bent the fence again.", "Kerbau bengkokkan pagar lagi."],
 	],
 	"job_kebun": [

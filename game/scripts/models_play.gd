@@ -458,7 +458,10 @@ static func _grill_pit(b: MB, lvl: int) -> void:
 	var n := int(r.size.y * 37.0)
 	for k in n:   # the coals: they glow while somebody cooks, and lie dark when the grill is shut
 		var q := Vector2(fposmod(k * 0.618, 1.0), (k + 0.5) / n)
-		b.sph(0.02 + 0.006 * (k % 3), r.position.x + 0.055 + q.x * (r.size.x - 0.11), y + 0.122, r.position.y + 0.05 + q.y * (r.size.y - 0.1), Color(1.0, 0.44, 0.12), MB.FIRE, Vector3(1.2, 0.7, 1.2), 5, 3, 0.3, k)
+		# Charred, ashy tops interrupt the bed of glowing embers.
+		var ash := k % 5 in [0, 2, 3]
+		var col := Color(0.22, 0.18, 0.16).lightened(0.065 * (k % 4)) if ash else Color(1.0, 0.26 + 0.06 * (k % 3), 0.06)
+		b.sph(0.022 + 0.005 * (k % 3), r.position.x + 0.055 + q.x * (r.size.x - 0.11), y + 0.122, r.position.y + 0.05 + q.y * (r.size.y - 0.1), col, MB.STONE if ash else MB.FIRE, Vector3(1.28, 0.7, 1.2), 5, 3, 0.3, k)
 	for x: float in [c.x - 0.075, c.x + 0.075]:
 		Models._w_bar(b, Vector3(x, y + 0.17, r.position.y), Vector3(x, y + 0.17, r.end.y), 0.006, Color(0.3, 0.27, 0.24), 4, -1.0, MB.COL)
 	# the fish; where the cooks stand there is room for the one each of them has in hand (AnimsGrill)

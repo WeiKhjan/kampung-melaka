@@ -22,10 +22,22 @@ static func install() -> void:
 	Anim.register_item("earth_basket", ModelsBurial.mesh.bind("earth_basket"), "both")
 	Anim.register_item("earth_clod", ModelsBurial.mesh.bind("earth_clod"), "prop")
 	Anim.register("grave_dig", {"fn": _dig, "len": 3.0, "items": {"r": "hoe"}, "face": "calm", "blend": 0.5})
-	Anim.register("grave_lower", {"fn": _lower, "len": 4.0, "face": "calm", "blend": 0.6})
-	Anim.register("grave_lay", {"fn": _lay, "len": 8.0, "seated": true, "face": "calm", "blend": 0.6})
+	Anim.register("grave_lower", {"fn": _lower, "len": 4.0, "face": "sad", "blend": 0.6})
+	Anim.register("grave_lay", {"fn": _lay, "len": 8.0, "seated": true, "face": "sad", "blend": 0.6})
 	Anim.register("earth_cast", {"fn": _cast, "len": CAST, "items": {"prop": "earth_clod"}, "face": "sad", "blend": 0.5})
-	Anim.register("grave_tip", {"fn": _tip, "len": 3.6, "items": {"both": "earth_basket"}, "face": "calm", "blend": 0.5})
+	Anim.register("grave_tip", {"fn": _tip, "len": 3.6, "items": {"both": "earth_basket"}, "face": "sad", "blend": 0.5})
+	# the gong of a funeral: struck as at a feast, but nobody smiles over it; standing, and before the bier
+	var gong := {"fn": _gong, "len": 2.4, "items": {"r": "gong_mallet", "l": "gong_hand"}, "face": "sad"}
+	Anim.register("gong_mourn", gong)
+	Anim.register("gong_mourn_w", {"fn": AnimsStage._over_walk.bind(_gong), "len": 1.2, "stride": 0.2, "rate_max": 1.5, "pace": 0.2, "items": gong["items"], "face": "sad"})
+
+## The gong with bowed head and a still face.
+static func _gong(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
+	var still := p[J.EXPR]
+	AnimsFest._gong_beat(p, r, t, k)
+	p[J.HEAD] = Vector3(0.16, 0.06, 0)
+	p[J.EXPR] = still
+	p[J.FACE] = Vector3(0.35, 0, 0.1)
 
 ## The hoe, as in the fields but unhurried.
 static func _dig(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:

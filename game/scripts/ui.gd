@@ -853,6 +853,7 @@ func rebuild() -> void:
 			main.walk.as_me())
 	_me_key = ""
 	kui = KisahUI.new(self)
+	pui = RepaveUI.new(self)
 	var guide_was := tutor
 	tutor = Tutor.new(self, tutor != null and tutor.on)
 	if guide_was != null:
@@ -1053,6 +1054,7 @@ func _layout() -> void:
 		place_bar.reset_size()
 		place_bar.position = Vector2((s.x - place_bar.size.x) * 0.5, s.y - place_bar.size.y - m - ins.y)
 	_place_pop()
+	pui.layout()
 	watch_box.reset_size()
 	watch_box.position = Vector2(right - watch_box.size.x, m + ins.x)
 	tour_cap.size = Vector2(s.x, 30)
@@ -1425,6 +1427,7 @@ func _refresh() -> void:
 		u.call()
 	for u in _pop_upd:
 		u.call()
+	pui.layout()
 
 # ---------- quest chip ----------
 
@@ -1515,12 +1518,13 @@ func _on_floater(pos: Vector3, text: String, kind: String) -> void:
 	if kind != "hit" and kind != "zz":
 		main.sfx.play("pop")
 
-## Round marker over a work site: 0 nobody works here, 1 stock waiting for pickup, 2 a place is free and someone is idle.
+## Round marker over a work site: 0 nobody works here, 1 stock waiting for pickup, 2 a place is free and someone is idle;
+## 3 over the Silat Arena: wounded warriors wait there for a bed (Wounded.mark).
 func _badge(p: Vector2, kind: int) -> void:
 	if not Rect2(Vector2.ZERO, _vp).grow(24.0).has_point(p):
 		return   # a big town has many of them out of the picture
 	if _badges.is_empty():
-		for k in 3:
+		for k in 4:
 			_badges.append(_badge_shape(k))
 	(_badges[kind] as Glyphs.Shape).draw(overlay.get_canvas_item(), p)
 
@@ -1556,8 +1560,8 @@ func _lack_bubble(p: Vector2, lack: Array[String]) -> void:
 
 ## Drawn once, in pixels round its own middle.
 static func _badge_shape(kind: int) -> Glyphs.Shape:
-	var col: Color = [RED, Color("c9861a"), JADE][kind]
-	var r := 15.0 if kind < 2 else 11.0
+	var col: Color = [RED, Color("c9861a"), JADE, TEAK][kind]
+	var r: float = [15.0, 15.0, 11.0, 16.0][kind]
 	var p := Glyphs.Pen.new()
 	p.d(0, 2, r + 2.0, Color(0.1, 0.06, 0.04, 0.45))
 	p.d(0, 0, r + 2.0, col)
@@ -1574,6 +1578,13 @@ static func _badge_shape(kind: int) -> Glyphs.Shape:
 		2:   # plus
 			p.f([-6, -1.5, 6, -1.5, 6, 1.5, -6, 1.5], col)
 			p.f([-1.5, -6, 1.5, -6, 1.5, 6, -1.5, 6], col)
+		3:   # a sticking plaster, aslant
+			var skin := Color("dd9a5b")
+			p.l(-6.5, 6.5, 6.5, -6.5, skin.darkened(0.45), 10.0)
+			p.l(-6.5, 6.5, 6.5, -6.5, skin, 8.0)
+			p.f([-4.6, -1.0, 1.0, 4.6, 4.6, 1.0, -1.0, -4.6], Color("fff6e2"))
+			for q: Vector2 in [Vector2(-7.5, 5.5), Vector2(-5.5, 7.5), Vector2(7.5, -5.5), Vector2(5.5, -7.5)]:
+				p.d(q.x, q.y, 0.9, skin.darkened(0.45))
 	return p.out
 
 func _draw_overlay() -> void:
@@ -1590,6 +1601,8 @@ func _draw_overlay() -> void:
 				_lack_bubble(rig.screen_of(b.center() + Vector3(0, 1.25, 0)) + Vector2(0, -3.0 * absf(sin(now * 2.2 + b.uid))), sign)
 			continue
 		if b.slots <= 0:
+			if Wounded.mark(g, b):   # (it stands still: nothing is asked of the player)
+				_badge(rig.screen_of(b.center() + Vector3(0, 2.1, 0)), 3)
 			continue
 		var kind := -1
 		if b.idle_reason == "no_worker" or b.idle_reason == "no_tree":
@@ -2056,7 +2069,10 @@ func _build_card(id: String, cw: float) -> PanelContainer:
 	v.add_child(nm)
 	var cr := flow(4, 0)
 	cr.alignment = FlowContainer.ALIGNMENT_CENTER
-	var costs := cost_row(g.bill(D.cost(id, 0)), true, 15, false, 19)
+	var price := g.price(id)
+	var costs := cost_row(price, true, 15, false, 19)
+	if price.is_empty() and id == "jalan":   # (paving is kept: the next path is laid out of it)
+		costs.add_child(lbl(Repave.T.t("rp_free"), 15, JADE))
 	for c in costs.get_children():
 		costs.remove_child(c)
 		cr.add_child(c)
@@ -3324,6 +3340,7 @@ func open_board_entry(e: Dictionary, place: int) -> void:
 
 var plan_list: Array = []      # what the planner proposed when the sheet was opened
 var plan_sel := ""
+var pui: RepaveUI              # rearranging the town: its part of this sheet, and the chip while the roads are up
 var plan_node: MultiMeshInstance3D
 
 ## Draws a plan on the land (nothing: takes the drawing away).
@@ -3373,6 +3390,10 @@ func open_planner(again := false) -> void:
 		plan_list = Planner.plans(g)
 		if not again:
 			plan_sel = ""
+			pui.shown = {}
+	pui.part(sheet_body)
+	if not (pui.shown.get("tiles", []) as Array).is_empty():
+		return   # (one plan at a time: the three others are there again when the sheet is next opened)
 	sheet_body.add_child(lbl(L.t("plan_intro"), 16, Color(TEAK, 0.85), true))
 	if not plan_list.is_empty() and int(plan_list[0]["cut"]) > 0:
 		sheet_body.add_child(lbl(L.t("plan_cut", [int(plan_list[0]["cut"])]), 15, Color("b4532a"), true))
@@ -3395,11 +3416,13 @@ func open_planner(again := false) -> void:
 			col.add_child(lbl(L.t("plan_short", [int(pl["all"]), tiles.size()]), 15, Color("b4532a"), true))
 		var rw := hbox(GAP)
 		col.add_child(rw)
-		var cr := cost_row(g.bill(pl["cost"]), true, 19)
+		var cost: Dictionary = g.repave.cost_for(tiles.size())   # (paving that is kept is laid first, for nothing)
+		var cr := cost_row(cost, true, 19)
 		cr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rw.add_child(cr)
 		var show := btn(L.t("plan_show"), func() -> void:
 			plan_sel = id
+			pui.shown = {}
 			_plan_preview(tiles)
 			var mid := Vector3.ZERO
 			for t: Vector2i in tiles:
@@ -3418,7 +3441,7 @@ func open_planner(again := false) -> void:
 				plan_sel = ""
 				close_sheet(), 2, 17)
 			go.custom_minimum_size = Vector2(0, TOUCH)
-			go.disabled = not g.afford(g.bill(pl["cost"]))
+			go.disabled = not g.afford(cost)
 			rw.add_child(go)
 
 ## The academy's studies: what each is worth, how far it has got, and which one the scholars are at.
@@ -4699,6 +4722,8 @@ func _make_ghost(id: String, lvl: int, variant: int, turn := 0) -> void:
 	ghost.add_child(ghost_pivot)
 	ghost_pivot.rotation.y = turn * PI * 0.5
 	ghost_mesh = MeshInstance3D.new()
+	if D.GRAVES.has(id):   # a burial ground is shown as it will be drawn for this turn (Pusara)
+		variant = Pusara.variant(id, turn)
 	ghost_mesh.mesh = Models.mesh(id, lvl, variant)
 	ghost_mesh.position = Vector3(-own.x * 0.5, 0, -own.y * 0.5)
 	ghost_pivot.add_child(ghost_mesh)

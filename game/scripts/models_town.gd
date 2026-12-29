@@ -1023,55 +1023,50 @@ static func _makam(b: MB, x: float, y: float, z: float, k: int, wrap := Color(-1
 	_petals(b, x - 0.05, z - 0.11, x + 0.05, z + 0.12, y + 0.085, 3, [Color(1.0, 0.98, 0.92), Color(0.98, 0.62, 0.7), Color(1.0, 0.85, 0.4)][k % 3], k * 5)
 
 static func _kubur_melayu(b: MB, lvl: int) -> void:
-	# people: the procession path runs from the gate (1.5, 0, 2.95) to (1.5, 0, 1.0), 0.5 wide. The cross path along z 1.8 (x 0.6..2.7) is
-	# where families stand or kneel: x 0.7 / 1.0 / 2.0 / 2.62, facing -z to the graves at z 1.2 or +z to those at z 2.35.
-	# Rest in the wakaf (1.5, 0.23, 0.56), sitting, from level 2. A new burial: any of the later grave spots below.
+	# people: the procession path runs from the gate (1.5, 0, 2.95) to (1.5, 0, 1.0), 0.5 wide; from level 2 a cross path along z 1.52.
+	# The graves lie in two rows, all the same way (Pusara): the row at z 1.0 and the row at z 2.05; the two outer ones of the back row
+	# have always been there, the other six are the kampung's own and are empty grass until somebody is laid to rest. Families stand
+	# on the grass at the head and the foot of a row (z 0.5, 1.52, 2.56) and on the path. Rest in the wakaf (1.5, 0.23, 0.56), from level 2.
 	var white := Color(0.9, 0.88, 0.82)
+	var turn := Models.TURN
 	# mown grass, sandy path
 	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.46, 0.62, 0.32))
 	var pc := Color(0.74, 0.63, 0.44) if lvl < 3 else Color(0.7, 0.67, 0.6)
 	var pm := MB.COL if lvl < 3 else MB.STONE
 	b.box(0.5, 0.014, 2.0, 1.5, 0.006, 1.96, pc, pm)
 	if lvl >= 2:
-		b.box(2.5, 0.013, 0.24, 1.5, 0.006, 1.8, pc, pm)
-	# graves, all lying the same way
-	var spots := [[0.4, 1.2], [1.0, 1.2], [0.4, 2.35], [2.0, 1.2], [2.62, 2.35]]
-	if lvl >= 2:
-		spots.append_array([[1.0, 2.35], [2.0, 2.35], [2.62, 1.2], [0.4, 0.5]])
-	if lvl >= 3:
-		spots.append_array([[2.62, 0.5], [0.7, 1.2], [2.31, 2.35]])
-	for k in spots.size():
-		var wrap := Color(-1, 0, 0)
-		if k in [1, 6]:
-			wrap = Color(0.96, 0.8, 0.25) if k == 1 else white
-		_makam(b, spots[k][0], 0.008, spots[k][1], k, wrap, lvl == 3 or (lvl == 2 and k in [1, 3, 6]))
-	# frangipani shading the graves
-	_kemboja(b, 0.7, 0, 0.42 if lvl > 1 else 0.6, 1.15, 11)
-	if lvl >= 2:
-		_kemboja(b, 2.28, 0, 0.4, 1.0, 12, Color(1.0, 0.78, 0.8))
-	if lvl >= 3:
-		_kemboja(b, 0.16, 0, 1.78, 0.85, 13)
+		b.box(2.5, 0.013, 0.26, 1.5, 0.006, 1.52, pc, pm)
+	# the old graves
+	var old: Array = Pusara.OLD["kubur"]
+	for k in old.size():
+		_makam(b, old[k][0], 0.008, old[k][1], k, (Color(0.96, 0.8, 0.25) if k == 0 else white) if lvl >= 2 else Color(-1, 0, 0), lvl >= 2)
+	# frangipani: in the corners the camera looks toward, so that no tree stands before a grave
+	var cs := Pusara.corners(turn)
+	for k in mini(lvl, 3):
+		var p := Pusara.corner(cs[k], 0.3)
+		_kemboja(b, p.x, 0, p.y, [1.15, 1.0, 0.85][k], 11 + k, Color(1.0, 0.97, 0.9) if k != 1 else Color(1.0, 0.78, 0.8))
 	_petals(b, 0.3, 0.7, 2.7, 2.7, 0.016, 10 + lvl * 6, Color(1.0, 0.97, 0.9))
-	for k in 5 + lvl * 2:
-		var gx := 0.2 + 2.6 * Models._w_h(k, 51)
-		if absf(gx - 1.5) > 0.36:
-			_plant(b, "wildflower" if k % 2 == 0 else "grass_tuft", gx, 0, 0.5 + 2.3 * Models._w_h(k, 52), 0.8, k)
+	var wild := Pusara.tufts()
+	for k in wild.size():
+		_plant(b, "wildflower" if k % 2 == 0 else "grass_tuft", wild[k].x, 0, wild[k].y, 0.7, k)
 	# water jar with a dipper, for washing and for sprinkling the graves
-	Props.tempayan(b, 1.86, 0, 2.72, Color(0.36, 0.46, 0.44))
-	_plant(b, "pandan", 1.12, 0, 2.7, 0.4, 14)
+	Props.tempayan(b, 2.36, 0, 0.44, Color(0.36, 0.46, 0.44))
+	_plant(b, "pandan", 0.64, 0, 0.44, 0.36, 14)
+	var g0: float = Pusara.POSTS[0]
+	var g1: float = Pusara.POSTS[1]
 	if lvl == 1:
-		for q: Array in [[0.08, 0.08, 0.08, 2.92], [0.08, 0.08, 2.92, 0.08], [2.92, 0.08, 2.92, 2.92], [0.08, 2.92, 1.18, 2.92], [1.82, 2.92, 2.92, 2.92]]:
+		for q: Array in [[0.08, 0.08, 0.08, 2.92], [0.08, 0.08, 2.92, 0.08], [2.92, 0.08, 2.92, 2.92], [0.08, 2.92, g0 - 0.02, 2.92], [g1 + 0.02, 2.92, 2.92, 2.92]]:
 			_low_fence(b, q[0], q[1], q[2], q[3])
-		for x: float in [1.2, 1.8]:
+		for x: float in [g0, g1]:
 			b.box(0.06, 0.5, 0.06, x, 0, 2.92, WD.lightened(0.1), MB.WOOD)
 			b.cyl(0.0, 0.045, 0.06, x, 0.5, 2.92, WL, MB.WOOD, 4)
-		_bench(b, 1.5, 0, 0.72, 0.5, 0.17, 0.14)
+		_bench(b, 1.5, 0, 0.6, 0.5, 0.17, 0.14)
 		return
 	# --- level 2: lime-coped wall, gateway, the wakaf where visitors rest
-	for q: Array in [[0.07, 0.07, 0.07, 2.93], [0.07, 0.07, 2.93, 0.07], [2.93, 0.07, 2.93, 2.93], [0.07, 2.93, 1.16, 2.93], [1.84, 2.93, 2.93, 2.93]]:
+	for q: Array in [[0.07, 0.07, 0.07, 2.93], [0.07, 0.07, 2.93, 0.07], [2.93, 0.07, 2.93, 2.93], [0.07, 2.93, g0 - 0.02, 2.93], [g1 + 0.02, 2.93, 2.93, 2.93]]:
 		_wall(b, q[0], q[1], q[2], q[3], 0.17, white)
-	var gh := 0.56 if lvl == 2 else 0.8
-	for x: float in [1.18, 1.82]:
+	var gh := 0.56 if lvl == 2 else 0.62
+	for x: float in [g0, g1]:
 		b.box(0.13, gh, 0.13, x, 0, 2.93, white, MB.PLASTER, Vector3.ZERO, 0.08)
 		b.box(0.17, 0.035, 0.17, x, gh, 2.93, white, MB.PLASTER)
 		if lvl == 2:
@@ -1088,16 +1083,16 @@ static func _kubur_melayu(b: MB, lvl: int) -> void:
 	b.box(0.26, 0.11, 0.1, 1.5, 0, 0.9, STONEC, MB.STONE)
 	if lvl == 2:
 		return
-	# --- level 3: gateway roof, lamps along the paved paths, flowering hedges
-	b.box(0.8, 0.05, 0.07, 1.5, gh + 0.03, 2.93, _post(3), MB.WOOD)
-	b.box(0.5, 0.09, 0.03, 1.5, gh - 0.06, 2.93, Color(0.9, 0.82, 0.62), MB.CARVE)
-	b.roof(1.04, 0.2, 0.36, 1.5, gh + 0.08, 2.93, Models._th(1), false, 0.3, 0.06, 0.03, 0.04, MB.SHINGLE, true, white, 0.06)
-	for z: float in [1.02, 1.62, 2.56]:
-		for x: float in [1.2, 1.8]:
-			if z < 2.0 or x < 1.5:
-				Props.stone_lantern(b, x, 0, z)
-	_plant(b, "bush", 0.24, 0, 2.86 - 0.12, 0.4, 15)
-	_plant(b, "bush", 2.76, 0, 1.78, 0.42, 16)
+	# --- level 3: an arched gateway (slender: a roof there would stand between the camera and the front row), lamps by the wakaf
+	b.box(0.6, 0.09, 0.03, 1.5, gh - 0.06, 2.93, Color(0.9, 0.82, 0.62), MB.CARVE)
+	b.tube(PackedVector3Array([Vector3(g0, gh + 0.04, 2.93), Vector3(1.28, gh + 0.2, 2.93), Vector3(1.5, gh + 0.27, 2.93), Vector3(1.72, gh + 0.2, 2.93), Vector3(g1, gh + 0.04, 2.93)]), 0.024, white, MB.COL, 5)
+	Models._w_bud(b, 1.5, gh + 0.28, 2.93, 0.9)
+	for x: float in [g0, g1]:
+		b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.06, 0.03), Vector2(0.0, 0.11)]), x, gh + 0.035, 2.93, white, MB.COL, 8)
+	for q: Array in Pusara.LANTERNS["kubur"]:
+		Props.stone_lantern(b, q[0], 0, q[1])
+	var nc := Pusara.corner(Pusara.near(turn), 0.34)   # low, in the corner the camera looks from
+	_plant(b, "bush", nc.x, 0, nc.y, 0.4, 15)
 
 ## Two-rail bamboo fence, very low.
 static func _low_fence(b: MB, x0: float, z0: float, x1: float, z1: float) -> void:
@@ -1113,14 +1108,15 @@ static func _low_fence(b: MB, x0: float, z0: float, x1: float, z1: float) -> voi
 
 ## Height of the hillside at (x, z).
 static func _hy(x: float, z: float) -> float:
-	var t := 0.17 * (1.0 - smoothstep(2.0, 2.3, z)) + 0.2 * (1.0 - smoothstep(1.05, 1.4, z)) + 0.14 * (1.0 - smoothstep(0.2, 0.55, z))
-	var edge := smoothstep(0.0, 0.26, x) * smoothstep(0.0, 0.26, 3.0 - x) * smoothstep(0.0, 0.12, z)
+	# two terraces, each deep enough for a row of graves and a strip of turf at their feet (Pusara)
+	var t := 0.17 * (1.0 - smoothstep(2.3, 2.5, z)) + 0.2 * (1.0 - smoothstep(1.08, 1.34, z))
+	var edge := smoothstep(0.0, 0.24, x) * smoothstep(0.0, 0.24, 3.0 - x) * smoothstep(0.0, 0.12, z)
 	return 0.004 + t * edge
 
 static func _hill(b: MB) -> void:
 	var s := b.solid
-	var nx := 14
-	var nz := 20
+	var nx := 25
+	var nz := 26
 	var i0 := s.v.size()
 	for iz in nz + 1:
 		for ix in nx + 1:
@@ -1220,23 +1216,22 @@ static func _cypress(b: MB, x: float, y: float, z: float, h: float, seed_: int) 
 	b.base = old
 
 static func _kubur_cina(b: MB, lvl: int) -> void:
-	# people: the stepped path climbs from the gate (1.5, 0, 2.95) by z 2.0 (y 0.19) to z 0.95 (y 0.4), 0.44 wide. Families stand or kneel in the
-	# forecourt of a tomb facing -z: lower terrace (0.64 / 2.36, 0.19, 1.95), upper terrace (0.64 / 2.36, 0.39, 1.03).
-	# Level 1 has the lower left and upper right tombs only. Paper-burning urn (2.42, 0, 2.62), stand (2.1, 0, 2.6). Rest pavilion (level 3) (1.5, 0.56, 0.42).
+	# people: the stepped path climbs from the gate (1.5, 0, 2.95) by z 2.3 (y 0.2) to z 1.1 (y 0.4) and on to the back, 0.44 wide. The old
+	# horseshoe tomb is on the upper terrace to the right (2.36, 0.39, 0.6): families stand or kneel in its forecourt, facing -z. The
+	# kampung's own graves (Pusara) are small mounds facing down the slope: four on the lower terrace (z 1.72, y 0.17), two on the upper
+	# one to the left (z 0.5, y 0.37), each row with a strip of turf at its feet; empty turf until somebody is laid to rest.
+	# Paper-burning urn (2.42, 0, 2.62), earth god's house (0.98, 0, 2.62). Rest pavilion (level 3) (1.5, 0.56, 0.42).
+	var turn := Models.TURN
 	_hill(b)
 	b.quad(3.0, 0.42, 1.5, 0.004, 2.79, Color(0.48, 0.63, 0.32))
 	# stepped path
 	var pc: Color = [Color(0.72, 0.61, 0.43), Color(0.66, 0.64, 0.59), Color(0.72, 0.68, 0.61)][lvl - 1]
 	var pm := MB.COL if lvl == 1 else MB.STONE
 	b.box(0.44, 0.02, 0.62, 1.5, 0.004, 2.64, pc, pm)
-	for q: Array in [[2.25, 0.18, 0.11], [2.12, 0.18, 0.175], [1.72, 0.66, 0.2], [1.3, 0.18, 0.3], [1.17, 0.18, 0.37], [0.92, 0.36, 0.4]]:
+	for q: Array in Pusara.STEPS:
 		b.box(0.44, 0.13, q[1], 1.5, q[2] - 0.125 + 0.01, q[0], pc, pm)
-	# tombs, set into the terraces
-	_omega(b, 0.64, 0.166, 1.68, 1.0, 0, lvl >= 3)
-	_omega(b, 2.36, 0.366, 0.76, 1.0, 1, lvl >= 3)
-	if lvl >= 2:
-		_omega(b, 2.36, 0.166, 1.68, 1.0, 2, lvl >= 3)
-		_omega(b, 0.64, 0.366, 0.76, 1.0, 3, lvl >= 3)
+	# the old tomb, set into the upper terrace
+	_omega(b, 2.36, 0.366, 0.6, 1.0, 1, lvl >= 3)
 	# earth-god shrine by the path: a little red-roofed house with a lamp and a joss urn (no figure)
 	var sx := 0.98
 	var sz := 2.62
@@ -1248,50 +1243,53 @@ static func _kubur_cina(b: MB, lvl: int) -> void:
 	# paper-burning urn
 	b.lathe(PackedVector2Array([Vector2(0.09, 0), Vector2(0.06, 0.05), Vector2(0.115, 0.13), Vector2(0.1, 0.2), Vector2(0.12, 0.22)]), 2.42, 0, 2.62, Color(0.5, 0.42, 0.34), MB.GOLD if lvl > 1 else MB.COL, 10)
 	Models._w_flame(b, 2.42, 0.2, 2.62, 0.62)
-	_pine(b, 0.22, _hy(0.22, 0.3) - 0.02, 0.32, 1.15, 21)
-	_cypress(b, 1.08, _hy(1.08, 0.3) - 0.02, 0.24, 1.0, 22)
-	_cypress(b, 1.96, _hy(1.96, 0.3) - 0.02, 0.2, 0.9, 26)
-	for k in 6 + lvl * 3:   # tufts and wild flowers on the slope
-		var gx := 0.16 + 2.7 * Models._w_h(k, 61)
-		var gz := 0.12 + 2.7 * Models._w_h(k, 62)
-		if absf(gx - 1.5) > 0.3 and not (absf(absf(gx - 1.5) - 0.86) < 0.46 and (absf(gz - 0.78) < 0.44 or absf(gz - 1.72) < 0.44)):
-			_plant(b, "grass_tuft" if k % 3 else "wildflower", gx, _hy(gx, gz) - 0.01, gz, 0.9, k)
-	for q: Vector2 in [Vector2(0.64, 1.2), Vector2(2.36, 1.2), Vector2(0.64, 2.1), Vector2(2.36, 2.1)]:   # joss paper laid on the turf
-		_petals(b, q.x - 0.25, q.y - 0.05, q.x + 0.25, q.y + 0.05, _hy(q.x, q.y) + 0.02, 3, Color(0.98, 0.7, 0.2), int(q.x * 10.0))
+	# a pine and cypresses: in the corners the camera looks toward, so that no tree stands before a grave
+	var cs := Pusara.corners(turn, "kubur_cina")
+	for k in mini(2 if lvl == 1 else 3, cs.size()):
+		var p := Pusara.corner(cs[k], 0.27)
+		var y := _hy(p.x, p.y) - 0.02
+		if k == 0:
+			_pine(b, p.x, y, p.y, 1.15, 21, 0.08 * -cs[k].x)
+		else:
+			_cypress(b, p.x, y, p.y, 1.0 - 0.1 * k, 21 + k)
+	var wild := Pusara.tufts("kubur_cina")
+	for k in wild.size():   # tufts and wild flowers on the slope
+		_plant(b, "grass_tuft" if k % 3 else "wildflower", wild[k].x, _hy(wild[k].x, wild[k].y) - 0.01, wild[k].y, 0.8, k)
+	_petals(b, 2.16, 0.8, 2.56, 0.92, _hy(2.36, 0.9) + 0.03, 3, Color(0.98, 0.7, 0.2), 23)   # joss paper laid before the tomb
 	_petals(b, 0.3, 2.66, 2.0, 2.9, 0.012, 7, Color(0.98, 0.7, 0.2), 9)
+	var g0: float = Pusara.POSTS[0]
+	var g1: float = Pusara.POSTS[1]
 	if lvl == 1:
-		_low_fence(b, 0.08, 2.92, 1.18, 2.92)
-		_low_fence(b, 1.82, 2.92, 2.92, 2.92)
-		_cypress(b, 0.22, 0.0, 2.5, 0.8, 23)
+		_low_fence(b, 0.08, 2.92, g0 - 0.02, 2.92)
+		_low_fence(b, g1 + 0.02, 2.92, 2.92, 2.92)
 		return
-	# --- level 2: retaining wall with a gateway, more trees
+	# --- level 2: retaining wall with a gateway
 	var white := Color(0.95, 0.92, 0.85)
-	_wall(b, 0.07, 2.93, 1.16, 2.93, 0.17, TILEC)
-	_wall(b, 1.84, 2.93, 2.93, 2.93, 0.17, TILEC)
+	_wall(b, 0.07, 2.93, g0 - 0.02, 2.93, 0.17, TILEC)
+	_wall(b, g1 + 0.02, 2.93, 2.93, 2.93, 0.17, TILEC)
 	_wall(b, 2.93, 2.3, 2.93, 2.93, 0.17, TILEC)
 	_wall(b, 0.07, 2.3, 0.07, 2.93, 0.17, TILEC)
-	for x: float in [1.18, 1.82]:
-		b.box(0.12, 0.5 if lvl == 2 else 0.86, 0.12, x, 0, 2.93, white if lvl == 2 else RED, MB.PLASTER if lvl == 2 else MB.COL, Vector3.ZERO, 0.1)
+	for x: float in [g0, g1]:
+		b.box(0.12, 0.5 if lvl == 2 else 0.68, 0.12, x, 0, 2.93, white if lvl == 2 else RED, MB.PLASTER if lvl == 2 else MB.COL, Vector3.ZERO, 0.1)
 		if lvl == 2:
 			b.cyl(0.02, 0.13, 0.09, x, 0.5, 2.93, TILEC, MB.TILE, 4, Vector3(0, PI * 0.25, 0))
-	_cypress(b, 0.24, 0.0, 2.56, 0.9, 23)
-	_pine(b, 2.86, _hy(2.7, 0.3) - 0.08, 0.2, 1.0, 25, -0.08)
 	if lvl == 2:
 		return
-	# --- level 3: memorial arch, rest pavilion at the top of the path, stone lamps
-	b.box(0.92, 0.06, 0.09, 1.5, 0.86, 2.93, RED)
-	b.box(0.5, 0.13, 0.03, 1.5, 0.72, 2.93, Color(0.2, 0.34, 0.5))
+	# --- level 3: memorial arch (low: its roof must not stand between the camera and the lower row), rest pavilion at the
+	# top of the path, stone lamps
+	b.box(1.04, 0.06, 0.09, 1.5, 0.68, 2.93, RED)
+	b.box(0.5, 0.11, 0.03, 1.5, 0.56, 2.93, Color(0.2, 0.34, 0.5))
 	for k in 3:
-		Models._h_glyph(b, 1.36 + k * 0.14, 0.74, 2.949, k, ROYAL, MB.GOLD, 0.9)
-	b.roof(1.16, 0.17, 0.36, 1.5, 0.92, 2.93, Color(0.22, 0.46, 0.36), false, 0.35, 0.09, 0.04, 0.035, MB.TILE, true, white, 0.06)
-	b.tube(PackedVector3Array([Vector3(0.88, 1.21, 2.93), Vector3(1.2, 1.11, 2.93), Vector3(1.8, 1.11, 2.93), Vector3(2.12, 1.21, 2.93)]), 0.024, white, MB.COL, 5)
+		Models._h_glyph(b, 1.36 + k * 0.14, 0.575, 2.949, k, ROYAL, MB.GOLD, 0.8)
+	b.roof(1.2, 0.14, 0.3, 1.5, 0.74, 2.93, Color(0.22, 0.46, 0.36), false, 0.35, 0.08, 0.04, 0.035, MB.TILE, true, white, 0.06)
+	b.tube(PackedVector3Array([Vector3(0.88, 0.98, 2.93), Vector3(1.16, 0.9, 2.93), Vector3(1.84, 0.9, 2.93), Vector3(2.12, 0.98, 2.93)]), 0.022, white, MB.COL, 5)
 	var py := 0.5
-	b.box(0.62, 0.16, 0.54, 1.5, py - 0.1, 0.42, STONEC, MB.STONE)
-	for q: Vector2 in [Vector2(-0.24, -0.2), Vector2(0.24, -0.2), Vector2(-0.24, 0.2), Vector2(0.24, 0.2)]:
+	b.box(0.56, 0.2, 0.54, 1.5, py - 0.14, 0.42, STONEC, MB.STONE)
+	for q: Vector2 in [Vector2(-0.21, -0.2), Vector2(0.21, -0.2), Vector2(-0.21, 0.2), Vector2(0.21, 0.2)]:
 		Models._h_col(b, 1.5 + q.x, py + 0.06, 0.42 + q.y, 0.42, RED, 0.022, ROYAL, MB.GOLD)
-	b.box(0.56, 0.05, 0.48, 1.5, py + 0.48, 0.42, Color(0.2, 0.4, 0.5))
-	Models._w_pyr(b, 0.86, 0.32, 0.78, 1.5, py + 0.52, 0.42, Color(0.24, 0.5, 0.38), MB.TILE, 0.0, 0.5, 0.11, 0.035)
+	b.box(0.5, 0.05, 0.48, 1.5, py + 0.48, 0.42, Color(0.2, 0.4, 0.5))
+	Models._w_pyr(b, 0.78, 0.32, 0.76, 1.5, py + 0.52, 0.42, Color(0.24, 0.5, 0.38), MB.TILE, 0.0, 0.5, 0.11, 0.035)
 	Models._w_bud(b, 1.5, py + 0.83, 0.42, 1.2)
-	for q: Array in [[1.2, 2.62], [1.8, 2.62], [1.2, 1.5], [1.8, 1.5]]:
+	for q: Array in Pusara.LANTERNS["kubur_cina"]:
 		Props.stone_lantern(b, q[0], _hy(q[0], q[1]) - 0.01, q[1])
-	Props.plant_pot(b, 1.9, 0, 2.8, Color(0.93, 0.95, 0.96))
+	Props.plant_pot(b, 2.1, 0, 2.8, Color(0.93, 0.95, 0.96))

@@ -298,6 +298,9 @@ static func lack(g: Game, b: Game.Bld) -> Dictionary:
 		return {"marks": ["air"], "say": t("come" if g.homewater.out_of(b) > 0 else "wait", [_names(["air"], "")])}
 	if b.id == "perigi" and g.homewater.shorts() > 0:
 		return {"marks": [], "say": g.homewater.short_line()}
+	if b.id == "gelanggang":   # wounded warriors waiting there for a bed (Wounded): how many, and what would help
+		var hurt := Wounded.say(g)
+		return {"marks": [], "say": hurt} if hurt != "" else {}
 	if def.get("fell", false):
 		return {"marks": [_makes(b.id)], "say": t("trees")} if b.no_tree and b.workers > 0 else {}
 	if def.has("grill"):

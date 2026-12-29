@@ -7,6 +7,7 @@ extends RefCounted
 ##   b. when it runs low somebody of the household who is free fetches water at the nearest place that has some: at a
 ##      Well what the jar gains is what left the Well, at a store what left the town's stores; the stores' last water
 ##      is left to the workshops;
+##   party. somebody out for water is not called to play in the water (WaterPlay), nor the other way round
 ##   c. with no water to be had the homes are short: the kampung is less happy by the capped amount, nobody falls ill
 ##      or leaves, the home's card and the Well's say so, and it mends with the next fill; days of grace hold it off;
 ##   d. never more on the road than the cap, and none during a funeral or with a tiger about (a scene of a feast day
@@ -150,7 +151,7 @@ static func check(m: Node) -> void:
 	print("water: %d people in %d homes, %d Wells, the stores hold %d water; a day is %d s" % [g.pop, _homes(g).size(), _wells(g).size(), int(g.res["air"]), int(DaySky.DAY_LEN)])
 	_ok(w.on() and HomeWater.used, "households use water in the kampung")
 	var only: String = m.arg("part")   # (while working on it: --part=fetch,calm)
-	var parts := {"look": _look, "use": _use, "fetch": _fetch, "short": _short, "calm": _festival, "save": _save, "supply": _supply}
+	var parts := {"look": _look, "party": _party, "use": _use, "fetch": _fetch, "short": _short, "calm": _festival, "save": _save, "supply": _supply}
 	for k: String in parts:
 		if only == "" or k in only.split(","):
 			await (parts[k] as Callable).call(m)
@@ -240,6 +241,109 @@ static func _look(m: Node) -> void:
 	print("    in the arms: %s" % ", ".join(high))
 	_ok(flat.size() >= 10 and high.size() >= 1 and Cargo.bear(Cargo.pack("buyung", 0, 2)) == "carry", "a pot goes on the head over %d of the women's dresses; over the other %d, with the hair dressed high, it is borne in both arms" % [flat.size(), high.size()])
 	HomeWater.hold = false
+
+# ---------- the play in the water (WaterPlay): neither takes the other's people ----------
+
+static func _party(m: Node) -> void:
+	var g: Game = m.game
+	var w := g.homewater
+	var wp := g.water
+	HomeWater.hold = true
+	_all_in(g)
+	_calm(g, D.WORK_END - 0.005)
+	wp.force = true   # (for now parties are sent by hand only)
+	wp.survey()
+	_ok(not wp.places.is_empty(), "there is a place to play in the water (%s)" % ", ".join(wp.places.map(func(p: WaterPlay.Place) -> String: return p.kind)))
+	if wp.places.is_empty():
+		return
+	var pl: WaterPlay.Place = wp.places[0]
+	var well: Game.Bld = _wells(g)[0]
+	for b in _wells(g):
+		b.stock["air"] = g.piles.unit(b) * 6.0
+	for b in _homes(g):
+		b.stock["air"] = 0.4 * w.use(b)
+	# somebody whom either could have at this moment: a party would take them, and they would go for water
+	var both := func(kin: bool) -> Agents.Unit:
+		for u: Agents.Unit in (g.agents.kin if kin else g.agents.folk):
+			if u.home != null and w.is_home(u.home) and wp.at_ease(u):
+				HomeWater.hold = false
+				var goes := w.send(u)
+				HomeWater.hold = true
+				if goes:
+					w.stop(w.trips[u])
+					return u
+		return null
+	var met: Array = [null, null]
+	await _run(m, 90.0, func() -> bool:
+		g.sky.t = D.WORK_END - 0.005   # (the hour stands still until two such are met with)
+		for k in 2:
+			if met[k] == null or not wp.at_ease(met[k]):
+				met[k] = both.call(k == 1)
+		return met[0] != null and met[1] != null)
+	var one: Agents.Unit = met[0]
+	var old: Agents.Unit = met[1]
+	_ok(one != null and old != null, "a grown villager and an old one of a family are free both for a party and for the water")
+	if one == null or old == null:
+		wp.force = false
+		return
+	# 1. while they are out for water no party calls them
+	var called: PackedStringArray = []
+	for u: Agents.Unit in [one, old]:
+		for st: int in STAGES:
+			var tr := w.place(u, well, w.kind_of(u), st)
+			if wp.at_ease(u):
+				called.append("%s, %s" % [u.role, STAGES[st]])
+			w.stop(tr)
+	_ok(called.is_empty(), "nobody who is out for water is called to a party, at any stage of it (%s)" % ("none" if called.is_empty() else "; ".join(called)))
+	# 2. at play they are not sent for water, whatever the jar says
+	var home := one.home
+	home.stock["air"] = 0.0
+	w.place(one, well, 0, HomeWater.BACK)
+	var bore := one.loot
+	var gr := wp.spawn(pl.kind, [one], [], true)   # (by force, with a full pot on the way home)
+	_ok(gr != null and one.director == wp and one.wt == 0 and not w.trips.has(one) and one.pack == "" and one.loot <= 0.0 and bore > 0.0 and w.jar(home) >= bore - 1.0, "taken for a party by force with a full pot: the water (%.0f) is in the jar (%.1f), and nothing in the hands ('%s')" % [bore, w.jar(home), one.pack])
+	home.stock["air"] = 0.0
+	HomeWater.hold = false
+	var wanted := w.wants(home) and w.source(home) != null
+	var sent := w.send(one)
+	HomeWater.hold = true
+	_ok(wanted and not sent and one.wt == 0 and one.director == wp, "at play in the water nobody is sent for water, though the jar at home is empty")
+	wp.clear()
+	_all_in(g)
+	await _run(m, 2.0)
+	# 3. both at once, each choosing for itself: never the same person
+	_calm(g, D.WORK_END - 0.005)
+	for b in _homes(g):
+		b.stock["air"] = 0.4 * w.use(b)
+	wp.survey()
+	wp.force = false
+	wp.eager = true
+	for p: WaterPlay.Place in wp.places:
+		p.wait = 0.0
+	HomeWater.hold = false
+	var n := [0, 0, 0]   # the most out for water, the most at play, the steps with both
+	var twice: PackedStringArray = []
+	await _run(m, 60.0, func() -> bool:
+		if g.sky.t > 0.515:
+			g.sky.t = 0.515   # (parties set out until 0.52)
+		var playing := 0
+		for q: WaterPlay.Group in wp.groups:
+			for e: WaterPlay.Mem in q.mem:
+				playing += 1
+				if w.trips.has(e.u) or e.u.wt != 0 or e.u.pack != "":
+					twice.append("%s at play with '%s', stage %d" % [e.u.role, e.u.pack, e.u.wt])
+		for u: Agents.Unit in w.trips:
+			if u.director != null:
+				twice.append("%s out for water, borrowed" % u.role)
+		n[0] = maxi(n[0], w.trips.size())
+		n[1] = maxi(n[1], playing)
+		n[2] += int(playing > 0 and not w.trips.is_empty())
+		return twice.size() > 5)
+	_ok(twice.is_empty() and n[0] > 0 and n[1] > 0 and n[2] > 0, "both at once of an afternoon, up to %d out for water and %d at play: never the same person (%s)" % [n[0], n[1], "none" if twice.is_empty() else "; ".join(twice)])
+	wp.eager = false
+	wp.clear()
+	HomeWater.hold = true
+	_all_in(g)
 
 # ---------- a. the jar ----------
 
