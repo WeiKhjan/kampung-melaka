@@ -20,6 +20,7 @@ var table: Dictionary = D.BETTER   # (the check "wood" puts the later chains' wa
 var _both := {}                     # id -> the recipe of D.B with the better way worked into it
 var _kinds := {}                    # id -> the buildings of that kind, for as long as g.blds stays as it is
 var _kinds_of := 0
+var _looked := -1                   # the picture in which that was last looked at
 var _town: Array = []               # the buildings at that time, held here so that a new one never passes for one that is gone
 static var _holds := {}             # good -> the kinds of building it can lie at
 
@@ -99,11 +100,14 @@ func open_at(id: String) -> bool:
 ## The buildings of one kind that stand. Asked many times a step (every worker of a mine or a smithy asks how they
 ## work just now), so the town is gone through only when a building has come or gone.
 func kind(id: String) -> Array:
-	var h := g.blds.hash()
-	if h != _kinds_of:
-		_kinds_of = h
-		_town = g.blds.duplicate()
-		_kinds.clear()
+	var f := Engine.get_process_frames()
+	if f != _looked or g.blds.size() != _town.size() or (not _town.is_empty() and not is_same(_town.back(), g.blds.back())):
+		_looked = f   # (within one picture the number and the newest of them tell; from one to the next, all of them)
+		var h := g.blds.hash()
+		if h != _kinds_of:
+			_kinds_of = h
+			_town = g.blds.duplicate()
+			_kinds.clear()
 	if not _kinds.has(id):
 		var l: Array = []
 		for b in g.blds:
