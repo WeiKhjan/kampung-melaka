@@ -681,6 +681,8 @@ func _make_node(b: Bld) -> void:
 	b.mesh = MeshInstance3D.new()
 	if D.joins(b.id):
 		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))
+	if D.GRAVES.has(b.id):   # a burial ground is drawn for the way it is turned: nothing tall before its graves (Pusara)
+		b.variant = Pusara.variant(b.id, b.turn)
 	b.mesh.mesh = Models.mesh(b.id, b.lvl, b.variant)
 	b.fruit = null
 	if D.FRUIT.has(b.id):
@@ -3027,6 +3029,8 @@ func save_text() -> String:
 	if run != null:
 		d["run"] = run.to_save()
 	else:
+		if agents != null and agents.wounded() > 0:
+			d["hurt"] = Wounded.to_save(agents)   # (never in a short run: its fights stay as they were)
 		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
 	return JSON.stringify(d)
 
@@ -3209,6 +3213,7 @@ func _load_from(d: Dictionary) -> bool:
 		welcomed[c] = true   # nobody is announced again after loading
 	if agents:
 		agents.remember(d)
+		Wounded.remember(agents, d.get("hurt") if run == null else null, away)   # (a save from before, or a short run: nobody)
 	recompute()
 	if legacy:
 		auto_staff()
@@ -3689,7 +3694,8 @@ func info_rows(b: Bld) -> Array:
 	if def.has("troops"):
 		out.append(_row("shield", "%d/%d" % [troops, troop_cap], "", "tip_troops"))
 		out.append(_row("keris", "%d/%d" % [armed, troops], "", "tip_armed"))
-		if agents != null and agents.wounded() > 0:
+		if agents != null and agents.wounded() > 0:   # how many are fit and how many are not; who waits for a bed is said below (Chain.lack)
+			out.append(_row("ok", L.t("st_fit", [agents.guards.size() - agents.wounded_guards()]), "good", "tip_fit"))
 			out.append(_row("health", L.t("st_wounded", [agents.wounded()]), "warn", "tip_wounded"))
 	out.append_array(replant_rows(b))
 	out.append_array(study_rows(b))

@@ -507,7 +507,7 @@ func canopy() -> Vector2:
 func _free(u: Agents.Unit) -> bool:
 	if u.gone or u.dead or not is_instance_valid(u.node) or not u.node.visible or u.lying or u.afloat or u.aboard:
 		return false
-	if u.director != null or u.held or u.led or u.tipsy > 0 or u.rite != "" or u.state in ["sleep", "enter", "exit", "recover"]:
+	if u.director != null or u.held or u.led or u.tipsy > 0 or u.rite != "" or u.rest != null or u.state in ["sleep", "enter", "exit", "recover"]:   # (rest: the wounded, till they stand fit at their post again)
 		return false
 	return state == "walk" or not (u.role == "kin" and a.kith._of.has(u))   # (children at a game of their own are called out of it only for the player)
 

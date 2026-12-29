@@ -829,23 +829,31 @@ static func graves(f: Festival, what: String) -> Festival.Act:
 	if b == null:
 		return null
 	var v := f.of(b)
-	if what != "qingming":   # water poured along the graves, petals scattered on them, the Yasin read
-		var l := [m(1.0, 1.72, BACK, "grave_pray"), m(1.36, 1.78, BACK, "grave_pray", {"fem": 1, "off": 1.0}), m(2.0, 1.75, BACK, "grave_tend", {"own": true}), m(0.66, 1.85, 0.0, "grave_tend", {"own": true, "off": 3.0}),
-			m(2.45, 1.82, 0.0, "doa", {"own": true}), m(1.62, 2.3, BACK, "doa", {"who": "kid", "own": true}), m(1.5, 2.7, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}}),
-			m(2.62, 1.72, BACK, "strew", {"own": true, "fem": 1})]
-		var a := scene(f, v, ["melayu"], l, [[ModelsFest.mesh("offer_ziarah"), 1.18, 1.52, 0.0]])
-		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, "petals", v.at(2.62, 1.25), 0.03)
-		return Festival.about(many([a, f.events.visitors("melayu")]), "grave")
+	if what != "qingming":   # water poured along the old graves, petals scattered on them, the Yasin read
+		# (they stand on the grass at the foot of the back row and on the path: Pusara)
+		var l := [m(0.42, 1.5, BACK, "grave_pray"), m(0.72, 1.56, BACK, "grave_pray", {"fem": 1, "off": 1.0}), m(2.58, 1.5, BACK, "grave_tend", {"own": true}), m(1.34, 1.62, BACK, "doa", {"own": true, "off": 3.0}),
+			m(1.68, 1.56, BACK, "doa", {"own": true}), m(1.62, 2.4, BACK, "doa", {"who": "kid", "own": true}), m(1.5, 2.7, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}}),
+			m(2.28, 1.56, BACK, "strew", {"own": true, "fem": 1})]
+		var a := scene(f, v, ["melayu"], l, [[ModelsFest.mesh("offer_ziarah"), 0.72, 1.36, 0.0]])
+		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, "petals", v.at(2.58, 1.05), 0.03)
+		return Festival.about(many([a, f.events.visitors("melayu", _held(l))]), "grave")
 	# Qingming: the tombs swept, red candles and joss sticks lit before them, tea and oranges set out, paper money
-	# burnt for the forebears and strips of coloured paper laid on the mounds
-	var l := [m(0.64, 1.98, BACK, "bow_low", {"y": 0.19, "own": true}), m(0.95, 2.1, BACK - 0.3, "sweep", {"y": 0.17, "own": true}), m(0.36, 2.05, BACK, "grave_pray", {"y": 0.19}),
-		m(2.36, 1.08, BACK, "incense", {"y": 0.39}), m(2.02, 1.12, BACK, "bow_low", {"y": 0.39, "own": true}), m(2.36, 2.62, LEFT, "paper_burn", {"y": 0.02}),
-		m(1.3, 2.75, BACK, "carry", {"it": {"both": "offer_tray"}, "own": true}), m(1.7, 2.4, BACK, "watch", {"who": "kid", "own": true, "y": 0.06}), m(1.5, 1.5, BACK, "sweep", {"own": true, "y": 0.28, "off": 2.0}),
-		m(1.0, 1.62, LEFT, "strew", {"y": 0.19, "own": true, "fem": 1})]
-	var things: Array = [[ModelsFest.mesh("offer_qingming"), 0.64, 1.7, 0.0, 0.19], [ModelsRite.mesh("candles"), 0.4, 1.84, 0.0, 0.19], [ModelsRite.mesh("candles"), 2.13, 0.93, 0.0, 0.39]]
+	# burnt for the forebears and strips of coloured paper laid on the mounds (the old tomb is on the upper terrace)
+	var up := func(x: float, z: float) -> float: return Pusara.lift("kubur_cina", Vector2(x, z))
+	var l := [m(2.24, 0.92, BACK, "incense", {"y": up.call(2.24, 0.92)}), m(2.5, 0.92, BACK, "strew", {"y": up.call(2.5, 0.92), "own": true, "fem": 1}), m(1.5, 0.92, RIGHT, "bow_low", {"y": up.call(1.5, 0.92), "own": true}),
+		m(2.36, 1.22, BACK, "grave_pray", {"y": up.call(2.36, 1.22)}), m(2.16, 2.62, RIGHT, "paper_burn", {"y": 0.0}), m(0.7, 2.5, BACK - 0.3, "sweep", {"y": 0.0, "own": true}),
+		m(1.3, 2.75, BACK, "carry", {"it": {"both": "offer_tray"}, "own": true}), m(1.7, 2.45, BACK, "watch", {"who": "kid", "own": true}), m(1.5, 1.5, BACK, "sweep", {"own": true, "y": up.call(1.5, 1.5), "off": 2.0})]
+	var things: Array = [[ModelsFest.mesh("offer_qingming"), 2.36, 0.74, 0.0, 0.385], [ModelsRite.mesh("candles"), 2.2, 0.7, 0.0, 0.385], [ModelsRite.mesh("candles"), 2.52, 0.7, 0.0, 0.385]]
 	var a := scene(f, v, ["cina"], l, things)
-	a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, "tomb", v.at(0.64, 1.47), 0.35)
-	return Festival.about(many([a, f.events.visitors("cina")]), "grave")
+	a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, "tomb", v.at(2.36, 0.47), 0.46)
+	return Festival.about(many([a, f.events.visitors("cina", _held(l))]), "grave")
+
+## Where the people of a scene stand, for another scene at the same place to keep clear of.
+static func _held(marks: Array) -> Array:
+	var out: Array = []
+	for k: Dictionary in marks:
+		out.append(Vector2(k["x"], k["z"]))
+	return out
 
 ## Before their feast the Indian, Kadazan and Iban families go to their own resting ground: what they bring is set
 ## down for those who are no longer at the table, a lamp is lit, a prayer said. Without such a ground they go to
@@ -864,19 +872,19 @@ static func remember(f: Festival, c: String) -> Festival.Act:
 			kind = "bunga"
 			aim = v.at(1.5, 1.42)
 			things = [[ModelsRite.mesh("offer_india"), 1.5, 1.62, 0.0, 0.0], [ModelsStage.mesh("leaf_lamp"), 1.22, 1.42, 0.0, 0.06], [ModelsStage.mesh("leaf_lamp"), 1.78, 1.42, 0.0, 0.06]]
-			l = [m(1.5, 1.98, BACK, "doa", {"own": true}), m(1.02, 1.66, BACK + 0.5, "strew", {"own": true, "fem": 1}), m(1.95, 1.72, BACK - 0.4, "doa", {"own": true, "fem": 1}),
-				m(1.32, 2.36, BACK, "doa", {"who": "kid", "own": true}), m(1.7, 2.62, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}}), m(2.3, 1.62, LEFT, "doa", {"who": "@sami", "own": true})]
+			l = [m(1.5, 1.98, BACK, "doa", {"own": true}), m(1.22, 1.64, BACK + 0.5, "strew", {"own": true, "fem": 1}), m(1.78, 1.66, BACK - 0.4, "doa", {"own": true, "fem": 1}),
+				m(1.32, 2.36, BACK, "doa", {"who": "kid", "own": true}), m(1.7, 2.62, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}}), m(2.3, 1.52, LEFT, "doa", {"who": "@sami", "own": true})]
 		"kadazan":   # cooked rice and a little jar of rice wine at the standing stones
 			things = [[ModelsRite.mesh("offer_kadazan"), 1.5, 1.12, 0.0, 0.0]]
 			l = [m(1.5, 1.5, BACK, "grave_tend", {"own": true}), m(1.22, 1.9, BACK, "doa", {"own": true, "fem": 1}), m(1.78, 1.95, BACK, "doa", {"own": true}),
-				m(1.5, 2.35, BACK, "doa", {"who": "kid", "own": true}), m(1.95, 1.2, LEFT, "chant", {"who": "@bobohizan", "own": true}), m(1.4, 2.72, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}})]
+				m(1.5, 2.35, BACK, "doa", {"who": "kid", "own": true}), m(1.72, 1.16, LEFT, "chant", {"who": "@bobohizan", "own": true}), m(1.4, 2.72, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}})]
 		_:   # Iban: the plates of an offering laid out on the path between the huts
 			l = [m(1.5, 1.62, BACK, "miring", {"own": true}), m(1.2, 2.08, BACK, "doa", {"own": true, "fem": 1}), m(1.8, 2.12, BACK, "doa", {"own": true}),
-				m(1.5, 2.5, BACK, "doa", {"who": "kid", "own": true}), m(0.98, 1.5, RIGHT, "grave_tend", {"own": true}), m(2.02, 1.72, LEFT, "chant", {"who": "@lemambang", "own": true})]
+				m(1.5, 2.5, BACK, "doa", {"who": "kid", "own": true}), m(0.5, 1.72, BACK, "grave_tend", {"own": true}), m(1.74, 1.3, LEFT, "chant", {"who": "@lemambang", "own": true})]
 	var a := scene(f, v, [c], l, things)
 	if kind != "":
 		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, kind, aim, 0.07)
-	return Festival.about(many([a, f.events.visitors(c)]), "grave")
+	return Festival.about(many([a, f.events.visitors(c, _held(l))]), "grave")
 
 ## Children with sparklers and lanterns before their homes.
 static func children(f: Festival, comms: Array, anim: String, n: int) -> Festival.Act:
