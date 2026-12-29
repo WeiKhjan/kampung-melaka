@@ -320,6 +320,7 @@ func _make(key: String) -> Array:
 		var p := key.split(":")
 		var w := Chars.make(p[1], int(p[2]), int(p[3]), p[4] if p.size() > 4 else "", p[5] if p.size() > 5 else "")
 		Chars.set_mood(w, "happy")
+		Chars.set_person(w, -1)   # (a portrait is of the person: the walking stick of the old is not in it, whoever has one)
 		for q in range(10, -1, -1):
 			Chars.pose_lod(w, "idle", 0.35 - q / 30.0, 0)
 		return _fit_node(key, w, HERO_FILL)
@@ -437,7 +438,7 @@ static func _points(n: Node, xf: Transform3D, out: PackedVector3Array) -> void:
 				if bones == null or weights == null or vs.is_empty():
 					continue
 				var per: int = bones.size() / vs.size()
-				for vi in range(0, vs.size(), 2):   # every other vertex is plenty for an outline
+				for vi in vs.size():   # every vertex: of a square cap or a feather, every other one misses the corner that sticks out
 					var best := 0
 					for q in range(1, per):
 						if weights[vi * per + q] > weights[vi * per + best]:

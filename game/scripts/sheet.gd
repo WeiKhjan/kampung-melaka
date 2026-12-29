@@ -7,12 +7,12 @@ extends RefCounted
 ##   l:<variant>[:anim[:time[:heading]]]   (lion dance, shown at the same 3x scale as people)
 ##   h:<ModelsFest prop>:<kind>:<hand|shoulder|crown|neck>[:anim[:time]]   (prop carried by a villager)
 ##   f:<ModelsFest prop>[:scale]   f:decor:<festival>[:building behind it]
-##   s:<kind>:<variant>:<anim>:<frames>[:age[:heading[:from[:to[:seat[:room]]]]]]   film strip: one cycle (or part of it, 0..1) as a row of figures
-##   g:<kind>:<look>:<way>:<size>[:anim[:time[:heading]]]   somebody with goods (Cargo): every good, in the arms, on the head, on a pole, on the shoulder
+##   s:<kind>:<variant>:<anim>:<frames>[:age[:heading[:from[:to[:seat[:outfit set[:whose face[:room]]]]]]]]   film strip: one cycle (or part of it, 0..1) as a row of figures
+##   g:<kind>:<look>:<way>:<size>[:anim[:time[:heading[:outfit set[:variant[:age]]]]]]   somebody with goods (Cargo): every good, in the arms, on the head, on a pole, on the shoulder
 ##   k:<anim>[:time[:x:z]]   the mamak cook at work in the stall, standing at x, z of its footprint
 ##   d:<decor id>[#variant[/mask]]   d:all:<group>   d:scene:garden   d:scene:joins:<v>   d:scene:paths:<v>   (decoration catalogue, see ModelsDecor)
 ##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)
-## --parts also prints the triangles of every child node (body, limbs, head...).
+## --parts also prints the triangles of every child node (body, limbs, head...). --pack=0.5 stands people closer together; --rows=3.6 sets how far apart the rows are, whatever --pack says.
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
 
 ## Footprints of buildings that are not in the data table yet.
@@ -171,6 +171,13 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 	var row_off := 0.0
 	var max_w := 0.0
 	var rows := spec.split(";", false)
+	var room := 1.2   # the ground a person is given; --pack=0.5 stands them close, for many poses on one sheet
+	var deep := -1.0  # --rows=3.6 sets the rows that far apart whatever --pack says (an upright phone: close columns, clear rows)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pack="):
+			room = float(a.substr(7))
+		elif a.begins_with("--rows="):
+			deep = float(a.substr(7))
 	for r in rows:
 		var items: Array = []   # [node, footprint w, footprint d, label]
 		var kind := "b"
@@ -200,7 +207,7 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 					var p := it.split(":")
 					var n := _acted(p[0], int(p[1]) if p.size() > 1 else 0, p[2] if p.size() > 2 else "idle", float(p[3]) if p.size() > 3 else 0.35, int(p[5]) if p.size() > 5 else 1, p[6] if p.size() > 6 else "", p[7] if p.size() > 7 else "", p[8] if p.size() > 8 else "", p[9] if p.size() > 9 else "")
 					n.rotation.y = PI * (float(p[4]) if p.size() > 4 else 0.25)   # heading in half turns; 0.25 faces the camera
-					items.append([n, 1.2, 1.2, "c:" + it, "centre"])
+					items.append([n, room, room, "c:" + it, "centre"])
 				"s":
 					var p := it.split(":")
 					var an := p[2] if p.size() > 2 else "walk"
@@ -210,13 +217,13 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 					var ln: float = Chars.anim_info(an).get("len", 2.0)
 					for k in cnt:
 						var tt := ln * lerpf(a0, a1, float(k) / cnt)
-						var n := _acted(p[0], int(p[1]) if p.size() > 1 else 0, an, tt, int(p[4]) if p.size() > 4 else 1, "", p[8] if p.size() > 8 else "")
+						var n := _acted(p[0], int(p[1]) if p.size() > 1 else 0, an, tt, int(p[4]) if p.size() > 4 else 1, "", p[8] if p.size() > 8 else "", p[9] if p.size() > 9 else "", p[10] if p.size() > 10 else "")
 						n.rotation.y = PI * (float(p[5]) if p.size() > 5 else 0.25)
-						items.append([n, float(p[9]) if p.size() > 9 else 0.45, 0.45, "s:%s:%.2fs" % [it, tt], "centre"])   # ([9]: room for a frame whose work piece is large)
+						items.append([n, float(p[11]) if p.size() > 11 else 0.45, 0.45, "s:%s:%.2fs" % [it, tt], "centre"])   # ([11]: room for a frame whose work piece is large)
 				"g":   # g:<kind>:<look>:<way>:<size>[:anim[:time[:heading]]]   goods carried (Cargo)
 					var p := it.split(":")
 					var pk := Cargo.pack(p[1], maxi(0, Cargo.WAYS.find(p[2])), int(p[3]) if p.size() > 3 else 1)
-					var n := Chars.make(p[0], 0)
+					var n := Chars.make(p[0], int(p[8]) if p.size() > 8 else 0, int(p[9]) if p.size() > 9 else 1, p[7] if p.size() > 7 else "")
 					Chars.set_seed(n, 0)
 					Chars.set_item(n, Cargo.slot(pk), Cargo.item(pk))
 					var an := Cargo.anim(p[4] if p.size() > 4 else "idle", pk)
@@ -225,7 +232,7 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 						Chars.pose(n, an, tt - q / 30.0)
 					n.scale *= 3.0
 					n.rotation.y = PI * (float(p[6]) if p.size() > 6 else 0.25)
-					items.append([n, 0.75, 0.75, "g:" + it, "centre"])
+					items.append([n, minf(room, 0.75), minf(room, 0.75), "g:" + it, "centre"])
 				"k":   # the mamak cook at work in the stall
 					var mi := MeshInstance3D.new()
 					mi.mesh = Models.mesh("warung", 1, 0)
@@ -327,7 +334,7 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 			x += span + 0.6
 			depth = maxf(depth, span if mode != "line" else 2.0)
 		max_w = maxf(max_w, x)
-		row_off += depth * 0.8 + 2.6
+		row_off += deep if deep > 0.0 else depth * 0.8 + 2.6
 	var g := MB.new()
 	g.quad(120, 120, 0, -0.01, 0, Color(0.36, 0.55, 0.27))
 	var gi := g.instance(false)

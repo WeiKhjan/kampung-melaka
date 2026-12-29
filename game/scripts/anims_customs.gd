@@ -53,7 +53,7 @@ static func install() -> void:
 	Anim.register("cs_pada", {"fn": _pada, "len": 7.0, "face": "calm"})
 	Anim.register("cs_asirvad", {"fn": _asirvad, "len": 7.0, "face": "happy"})
 	Anim.register("cs_lalu", {"fn": _lalu, "len": 0.62, "stride": 0.24, "rate_max": 3.0, "pace": 0.45, "face": "calm"})
-	Anim.register("cs_nod", {"fn": _nod, "len": 2.4, "face": "happy"})
+	Anim.register("cs_nod", {"fn": _nod, "len": 2.4, "face": "happy", "items": {"r": "@stick"}})   # (an elder bows over the stick)
 	Anim.register("cs_shoes", {"fn": _shoes, "len": 7.0, "face": "happy"})
 	Anim.register("cs_invite", {"fn": _invite, "len": 7.0, "face": "happy"})
 
