@@ -1804,7 +1804,8 @@ static func bot(m: Node, dt: float) -> void:
 		wish.push_front("bangsal")   # a beam does the work of two logs; the mound once timber can be spared for it
 		if float(g.res["kayu"]) >= WOOD_SPARE:
 			wish.append("busut")
-			for id: String in FIRST_CLOTH:   # the cloth chain, one after another: fibre, the loom, the dye jars
+		if g.count("bangsal") > 0:   # then the cloth chain, one after another: fibre, the loom, the dye jars (each when its price can be spared)
+			for id: String in FIRST_CLOTH:
 				if g.count(id) == 0:
 					wish.append(id)
 					break
