@@ -1,0 +1,159 @@
+class_name Bubbles
+extends RefCounted
+## Words over heads. People who greet one another, sit talking, call their wares or think aloud at their work say
+## something one can read when the view is near enough; WHAT they say is chosen by Says, from what is going on.
+## A few at a time, nobody goes on and on, nobody says the same thing twice running, and two people in the picture
+## never say the same thing at once. Walk owns the layer the bubbles are drawn on and calls frame() every frame.
+##
+## Nothing here draws a random number or touches the simulation: who speaks is decided from the clock and from
+## people's own numbers, so a short run plays out the same with or without the bubbles.
+
+const ZOOM := 7.5            # nearer than this the words can be read
+const MAX := 3               # so many at once; one of them is kept for people who greet or chat
+const LOOK := 0.35           # seconds between two looks round for somebody with something to say
+const SLOT := 5.0            # seconds for which somebody's words stay the same
+const ANSWER := 1.9          # seconds after a greeting that the other answers it
+
+var w: Walk
+var g: Game
+var says: Array = []         # [unit, panel, seconds left, seconds in all, the words]
+var quiet := {}              # serial -> the clock time until which they have nothing more to say
+var last := {}               # serial -> what they said last
+var due: Array = []          # answers still to come: [who answers, whom, at what clock time]
+var said := 0                # how many bubbles have been shown (for the checks)
+var _t := 0.0
+
+func _init(walk: Walk) -> void:
+	w = walk
+	g = walk.g
+	g.finished.connect(func(b: Game.Bld) -> void: Says.built(g, b))
+
+## The words showing now (for the checks).
+func showing() -> Array:
+	var out: Array = []
+	for e: Array in says:
+		out.append(e[4])
+	return out
+
+func has(u: Agents.Unit) -> bool:
+	for e: Array in says:
+		if e[0] == u:
+			return true
+	return false
+
+func clear() -> void:
+	for e: Array in says:
+		(e[1] as Control).queue_free()
+	says.clear()
+	due.clear()
+
+func frame(dt: float) -> void:
+	var s := w.root.get_viewport_rect().size
+	for e: Array in says.duplicate():
+		e[2] = float(e[2]) - dt
+		var u: Agents.Unit = e[0]
+		var p: PanelContainer = e[1]
+		if float(e[2]) <= 0.0 or u.gone or not is_instance_valid(u.node) or not u.node.visible or w.rig.zoom > ZOOM + 1.0:
+			p.queue_free()
+			says.erase(e)
+			continue
+		var at := w.rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
+		p.reset_size()
+		p.position = Vector2(clampf(at.x - p.size.x * 0.5, 4.0, s.x - p.size.x - 4.0), at.y - p.size.y)
+		p.modulate.a = clampf(minf(float(e[2]) / 0.35, (float(e[3]) - float(e[2])) / 0.2), 0.0, 1.0)
+	_t -= dt
+	if _t > 0.0:
+		return
+	_t = LOOK
+	var ui := w.ui
+	w.talk_layer.visible = ui.title == null and w.main.playing and ui.placing.is_empty() and not ui.sheet.visible
+	if not w.talk_layer.visible or w.rig.zoom > ZOOM:
+		due.clear()
+		return
+	var now := Luck.ms() / 1000.0
+	for d: Array in due.duplicate():   # somebody greeted is answering
+		if now < float(d[2]):
+			continue
+		due.erase(d)
+		var m: Agents.Unit = d[0]
+		if says.size() <= MAX and _can(m, s) and not has(m):
+			var back := Says.reply(g, m, d[1])
+			if showing().has(back) and now < float(d[2]) + 2.0:   # (the same words are over a head: in a moment)
+				due.append([m, d[1], now + 0.4])
+			elif not showing().has(back):
+				say(m, back, 2.0)
+	if says.size() >= MAX:
+		return
+	var hint := {"help": w._job} if w.act == "work" and w._job != null else {}
+	var lists: Array = [w.a.folk, w.a.kin, w.a.heroes, w.a.guards]
+	if g.tours != null:
+		for p: Tours.Party in g.tours.parties:
+			var l: Array[Agents.Unit] = []
+			for q: Tours.Guest in p.guests:
+				if q.u != null:
+					l.append(q.u)
+			lists.append(l)
+	var slot := int(now / SLOT)
+	for l: Array in lists:
+		for u: Agents.Unit in l:
+			if says.size() >= MAX:
+				return
+			if u == w.who or u == w.meet.m or now < float(quiet.get(u.serial, 0.0)):
+				continue
+			var hail := u.gr > 0.6 and u.gm != null and Says.begins(g, u, u.gm)
+			var talks := u.anim == "talk" or (Says.ALOUD.has(u.anim) and (u.serial + slot) % 3 == 0)
+			var muse := not hail and not talks and says.size() < MAX - 1 and Says.muses(g, u, slot)
+			if not (hail or talks or muse) or not _can(u, s) or _crowded(u):
+				continue
+			var text := ""
+			if hail:
+				text = Says.hail(g, u, u.gm)
+			else:
+				var avoid := showing()
+				avoid.append(last.get(u.serial, ""))
+				text = Says.choose(g, u, slot, avoid, u.mate if u.state == "chat" else null, hint).text
+			if text == "":   # (a moment for saying nothing)
+				quiet[u.serial] = now + 4.0
+				continue
+			if showing().has(text):   # (never the same words over two heads at once)
+				continue
+			say(u, text, 2.2 if hail else 3.2)
+			quiet[u.serial] = now + (20.0 if hail else (16.0 if talks else 30.0))
+			if hail and Says.reply(g, u.gm, u) != "":
+				due.append([u.gm, u, now + ANSWER])
+				quiet[u.gm.serial] = maxf(float(quiet.get(u.gm.serial, 0.0)), now + 6.0)
+	if quiet.size() > 400:
+		quiet.clear()
+	if last.size() > 400:
+		last.clear()
+
+func _can(u: Agents.Unit, s: Vector2) -> bool:   # there to be seen, and well inside the picture
+	if u == null or u.gone or not is_instance_valid(u.node) or not u.node.visible:
+		return false
+	var at := w.rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
+	return at.x >= 40.0 and at.x <= s.x - 40.0 and at.y >= w.ui._top_bottom + 40.0 and at.y <= s.y - 120.0
+
+func _crowded(u: Agents.Unit) -> bool:
+	for e: Array in says:
+		if (e[0] as Agents.Unit).pos.distance_squared_to(u.pos) < 2.2:
+			return true
+	return false
+
+## Put words over somebody's head for so many seconds.
+func say(u: Agents.Unit, text: String, secs: float) -> void:
+	if text == "":
+		return
+	var ui := w.ui
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", ui.sbox(Color(UI.CREAM, 0.94), 10, Color(UI.TEAK, 0.7), 1, 5))
+	var lb := ui.lbl(text, 15, UI.INK, true)
+	lb.custom_minimum_size = Vector2(minf(WIDE, ui.text_w(text, 15) + 4.0), 0)
+	p.add_child(lb)
+	p.modulate.a = 0.0
+	w.talk_layer.add_child(p)
+	says.append([u, p, secs, secs, text])
+	last[u.serial] = text
+	said += 1
+
+const WIDE := 190.0          # the widest a bubble's words run before they wrap (fits a 390 px screen)

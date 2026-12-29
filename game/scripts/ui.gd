@@ -3639,6 +3639,11 @@ func open_settings() -> void:
 	# sound and music: a button that switches it off and on, and a bar to drag for how loud
 	sheet_body.add_child(_vol_row("sound", L.t("sound"), true))
 	sheet_body.add_child(_vol_row("music", L.t("music"), false))
+	# the small pictures over people's heads that tell what they are doing (Doing): a line to itself, the words are long
+	sheet_body.add_child(_tile("worker", L.t("show_doing"), L.t("on") if Prefs.doing else L.t("off"), 2 if Prefs.doing else 1, func() -> void:
+		Prefs.doing = not Prefs.doing
+		Prefs.save_all()
+		open_settings()))
 	sheet_body.move_child(grid, -1)
 	grid.add_child(_tile("lang", L.t("lang"), L.NAMES[L.lang], 1, func() -> void:
 		L.lang = (L.lang + 1) % 3
@@ -4844,6 +4849,7 @@ func _update_ghost() -> void:
 		var sz := D.size(id)
 		var dir := g.terrain.near_water(i, j, sz.x, sz.y)
 		ghost_pivot.rotation.y = atan2(float(dir.x), float(dir.y)) if dir != Vector2i.ZERO else 0.0
+		ghost_pivot.scale.x = -1.0 if Game.mirrored(id, dir) else 1.0
 	place_ok.disabled = why != ""
 	var hint := "paint_hint" if D.paints(id) and placing["move"] == null else "place_hint"
 	if D.tool(id):
