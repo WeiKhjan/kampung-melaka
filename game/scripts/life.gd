@@ -190,8 +190,8 @@ const WORK := {
 	# them, then washes ore at the trough. The places are ModelsMetal's (SEAT, POUR_AT, KNOCK_AT, WASH_AT); bellows,
 	# furnace, moulds and trough are the building's own (prop=none), the fire that breathes is the blower's (prop2).
 	"relau": [
-		["blow_bellows 12 0.725,1.484,0.12 f110 prop=none at=blow", "pour_tin 10.8 1.1,1.79 f90 prop=none at=pour"],
-		["stack_tin 12 1.41,1.51 f0 prop=none at=blow", "pan 8 0.41,1.35 f270 prop=none at=pour"],
+		["blow_bellows 12 0.725,1.304,0.12 f110 prop=none at=blow", "pour_tin 10.8 1.14,1.79 f90 prop=none at=pour"],
+		["stack_tin 12 1.22,1.84 f90 prop=none at=blow", "pan 8 0.41,1.35 f270 prop=none at=pour"],
 		["pan 8 0.41,1.7 f270 prop=none at=blow", "wipe_brow 2.4 f40 at=blow", "idle 2 1.3,1.12 f200 go=carry load=cargo_arang at=pour", "wipe_brow 2.4 0.8,1.1 f60 at=pour"],
 		["idle 2 0.5,1.95 f200 go=carry load=cargo_bijih at=blow", "sweep 6.4 1.6,1.15 f70 at=blow", "count 6 1.8,1.72 f300 prop=none at=pour"],
 	],

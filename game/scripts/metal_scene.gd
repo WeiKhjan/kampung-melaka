@@ -75,6 +75,7 @@ static func parts(b: Game.Bld) -> Dictionary:
 			root.add_child(halo)
 			d["halo"] = halo
 			d["glow"] = 0.0
+			_fire(d, root, ModelsMetal.FURN)
 	elif b.id == "tukang":
 		var rig := MeshInstance3D.new()
 		rig.mesh = Models.mesh("tukang_puputan")
@@ -85,16 +86,57 @@ static func parts(b: Game.Bld) -> Dictionary:
 		coal.mesh = Models.mesh("tukang_arang")
 		coal.position = ModelsMetal.SMITH_COAL
 		root.add_child(coal)
+		if not Prefs.low:
+			var a := deg_to_rad(ModelsMetal.SMITH_F)
+			_fire(d, root, ModelsMetal.SMITH_SEAT + Vector3(sin(a), 0, cos(a)) * ModelsMetal.FIRE_Z)
 		root.visible = false
 	b.node.set_meta(NAME, d)
 	return d
 
+## The gleam over the mouth of the fire at `at`: it swells with every stroke of the bellows (_breathe).
+static func _fire(d: Dictionary, root: Node3D, at: Vector3) -> void:
+	var f := MeshInstance3D.new()
+	f.mesh = _light()
+	f.position = at + Vector3(0, ModelsMetal.FIRE_Y + 0.04, 0)
+	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	f.visible = false
+	root.add_child(f)
+	d["fire"] = f
+	d["who"] = null
+	d["seek"] = 0.0
+
+## Somebody at the bellows of this building: the gleam follows the very stroke of their arms.
+static func _breathe(g: Game, b: Game.Bld, d: Dictionary, dt: float) -> void:
+	if not d.has("fire"):
+		return
+	var u: Agents.Unit = d["who"]
+	if u != null and not _blows(u, b):
+		u = null
+	if u == null:
+		d["seek"] = float(d["seek"]) - dt
+		if float(d["seek"]) <= 0.0:
+			d["seek"] = 0.5
+			for o in g.agents.folk:
+				if _blows(o, b):
+					u = o
+					break
+	d["who"] = u
+	var f: MeshInstance3D = d["fire"]
+	f.visible = u != null
+	if u != null:
+		f.scale = Vector3.ONE * (0.4 + 0.75 * AnimsMetal.breath((u.node.get_meta(&"rig") as Anim.Rig).ph)) * (0.85 + 0.6 * g.sky.night)
+
+static func _blows(u: Agents.Unit, b: Game.Bld) -> bool:
+	return u.work == b and u.anim == "blow_bellows" and is_instance_valid(u.node) and u.node.has_meta(&"rig")
+
 ## A soft warm light, always turned to the eye: one quad for every Smelting House.
 static func _light() -> QuadMesh:
 	if _halo == null:
-		var gr := Gradient.new()
-		gr.set_color(0, Color(1.0, 0.74, 0.34, 0.55))
-		gr.set_color(1, Color(1.0, 0.5, 0.15, 0.0))
+		var gr := Gradient.new()   # (bright in the middle and soon gone, so that by day it is a gleam and no haze)
+		gr.set_color(0, Color(1.0, 0.74, 0.34, 0.6))
+		gr.set_color(1, Color(1.0, 0.45, 0.1, 0.0))
+		gr.add_point(0.3, Color(1.0, 0.6, 0.2, 0.22))
+		gr.add_point(0.6, Color(1.0, 0.5, 0.14, 0.06))
 		var tex := GradientTexture2D.new()
 		tex.gradient = gr
 		tex.width = 64
@@ -123,7 +165,10 @@ static func update(g: Game, b: Game.Bld, dt: float) -> void:
 		if int(d["state"]) != int(on):
 			d["state"] = int(on)
 			(d["root"] as Node3D).visible = on
+		if on:
+			_breathe(g, b, d, dt)
 		return
+	_breathe(g, b, d, dt)
 	var p := b.prog
 	var hot := hot_at(p)
 	var cold := cold_at(p, g.firsts.seen.has("relau"))
@@ -139,4 +184,4 @@ static func update(g: Game, b: Game.Bld, dt: float) -> void:
 			d["glow"] = glow
 			var halo: MeshInstance3D = d["halo"]
 			halo.visible = glow > 0.02
-			halo.scale = Vector3.ONE * (0.9 + 0.9 * glow) * (1.0 + 0.25 * b.lvl)
+			halo.scale = Vector3.ONE * (0.5 + 0.5 * glow) * (1.0 + 0.15 * b.lvl) * (0.8 + 1.2 * g.sky.night)   # (by day a gleam, at night a light to be seen across the kampung)

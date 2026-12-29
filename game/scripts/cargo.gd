@@ -32,7 +32,7 @@ const MEAT := Color(0.78, 0.2, 0.18)
 const RED := Color(0.88, 0.13, 0.1)
 const HEWN := Color(0.93, 0.78, 0.52)    # fresh-cut wood, the bark and sapwood gone
 const COAL := Color(0.13, 0.12, 0.13)
-const ORE := Color(0.2, 0.17, 0.16)      # tin ore washed clean: heavy black sand and grit, a grain glinting here and there
+const ORE := Color(0.41, 0.28, 0.21)     # tin ore washed clean: heavy black sand and grit, a grain glinting here and there
 const TIN := Color(0.78, 0.81, 0.86)
 
 static var _packs := {}      # pack -> [item id, slot, way index, size]

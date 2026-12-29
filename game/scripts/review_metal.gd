@@ -464,15 +464,15 @@ static func check(m: Node) -> void:
 	_ok(_at(_beat("relau", 0, "pour_tin"), ModelsMetal.POUR_AT, 90.0) and fits, "the pourer has the basin at the left hand and the moulds before the feet, where the ladle goes")
 	var kn := true
 	for k in 2:
-		kn = kn and _near(ModelsMetal.seen(ModelsMetal.KNOCK_AT, 0.0, ModelsMetal.mould_at(k * 3)), Vector3(AnimsMetal.KNOCK_X[k], 0, AnimsMetal.KNOCK_Z), 0.02)
-	_ok(_at(_beat("relau", 1, "stack_tin"), ModelsMetal.KNOCK_AT, 0.0) and kn and _near(ModelsMetal.seen(ModelsMetal.KNOCK_AT, 0.0, ModelsMetal.BOARD), AnimsMetal.BOARD, 0.02), "whoever knocks the blocks out has the moulds before the knees and the board at the left hand")
+		kn = kn and _near(ModelsMetal.seen(ModelsMetal.KNOCK_AT, 90.0, ModelsMetal.mould_at(1 + k)), Vector3(AnimsMetal.KNOCK_X[1 - k], 0, AnimsMetal.KNOCK_Z), 0.02)
+	_ok(_at(_beat("relau", 1, "stack_tin"), ModelsMetal.KNOCK_AT, 90.0) and kn and _near(ModelsMetal.seen(ModelsMetal.KNOCK_AT, 90.0, ModelsMetal.BOARD), AnimsMetal.BOARD, 0.02), "whoever knocks the blocks out has the moulds before the knees and the board at the left hand")
 	var tr := ModelsMetal.seen(ModelsMetal.WASH_AT, 270.0, ModelsMetal.TROUGH)
 	var tr2 := ModelsMetal.seen(ModelsMetal.WASH_AT2, 270.0, ModelsMetal.TROUGH)
 	_ok(_at(_beat("relau", 1, "pan"), ModelsMetal.WASH_AT, 270.0) and _at(_beat("relau", 2, "pan"), ModelsMetal.WASH_AT2, 270.0) and absf(tr.z - 0.21) < 0.02 and absf(tr2.z - 0.21) < 0.02 and absf(tr.x) < ModelsMetal.TROUGH_LEN * 0.5 - 0.1 and absf(tr2.x) < ModelsMetal.TROUGH_LEN * 0.5 - 0.1,
 		"the washers squat at the trough, the water before their feet")
 	var side := true   # on the screen (the camera looks along x + z): blower, trunks and furnace side by side, the pourer clear of the furnace
 	side = side and (ModelsMetal.FURN.x - ModelsMetal.FURN.z) - (ModelsMetal.SEAT.x - ModelsMetal.SEAT.z) > 0.45
-	side = side and absf((ModelsMetal.KNOCK_AT.x - ModelsMetal.KNOCK_AT.z) - (ModelsMetal.SEAT.x - ModelsMetal.SEAT.z)) > 0.4
+	side = side and absf((ModelsMetal.KNOCK_AT.x - ModelsMetal.KNOCK_AT.z) - (ModelsMetal.FURN.x - ModelsMetal.FURN.z)) > 0.4
 	side = side and absf((ModelsMetal.POUR_AT.x - ModelsMetal.POUR_AT.z) - (ModelsMetal.FURN.x - ModelsMetal.FURN.z)) > 0.4
 	_ok(side, "as the camera sees them the blower sits beside the furnace, not behind it, and nobody stands before the fire")
 	_ok(_at(_beat("tukang", 1, "blow_bellows", true), ModelsMetal.SMITH_SEAT, ModelsMetal.SMITH_F) and _beat("tukang", 1, "blow_bellows").is_empty() and _beat("tukang", 0, "forge", true).size() == 4,

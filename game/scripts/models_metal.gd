@@ -21,11 +21,11 @@ const BAMBOO := Models.BAMBOO
 const BARK := Models.W_BARK
 const CLAY := Color(0.72, 0.43, 0.28)     # the furnace, the pipes, the moulds
 const BAKED := Color(0.5, 0.3, 0.22)      # clay the fire has been at
-const TRUNK := Color(0.4, 0.27, 0.17)     # the hollowed trunks of the bellows
+const TRUNK := Color(0.56, 0.38, 0.23)     # the hollowed trunks of the bellows
 const RATTAN := Color(0.8, 0.66, 0.38)
 const TIN := Color(0.8, 0.83, 0.88)
 const HOT := Color(1.0, 0.72, 0.3)        # tin that still runs
-const ORE := Color(0.2, 0.17, 0.17)
+const ORE := Color(0.41, 0.28, 0.21)
 const COAL := Color(0.1, 0.09, 0.1)
 const IRON := Color(0.33, 0.34, 0.38)
 const SAND := Color(0.8, 0.7, 0.5)
@@ -38,8 +38,8 @@ const CYL_X := 0.085          # the two trunks, either side of the middle
 const CYL_Z := 0.17
 const CYL_R := 0.058
 const CYL_H := 0.4
-const FIRE_Z := 0.42          # the fire they blow: its middle, before the seat ...
-const FIRE_Y := 0.26          # ... and the height of its mouth
+const FIRE_Z := 0.47          # the fire they blow: its middle, before the seat ...
+const FIRE_Y := 0.3           # ... and the height of its mouth
 const ROD := 0.115            # the plunger's rod below the hand
 const HAND_UP := 0.41          # a hand on its plunger, drawn up (above the blower's own feet) ...
 const STROKE := 0.12          # ... and how far it is pushed down
@@ -47,17 +47,17 @@ const STROKE := 0.12          # ... and how far it is pushed down
 # ---- the Smelting House: places in its plan (x toward the right, z toward the front; the roof stands over the back)
 ## (The camera looks down along x + z, so what is side by side on the screen differs in x - z: the blower sits at the
 ## left, the two trunks before the knees, the furnace at the right, none of them behind another.)
-const SEAT := Vector3(0.725, 0.0, 1.484)  # the blower's high seat
+const SEAT := Vector3(0.725, 0.0, 1.304)  # the blower's high seat
 const SEAT_F := 110.0                     # ... looking this way (degrees, as Life.WORK writes it): at the furnace
-const FURN := Vector3(1.12, 0.0, 1.34)    # the furnace: SEAT and FIRE_Z along SEAT_F
-const FURN_R := 0.16
-const BASIN := Vector3(1.12, 0.0, 1.57)   # the clay basin before the tap hole, where the tin gathers and the ladle is filled
-const POUR_AT := Vector3(1.1, 0.0, 1.79)  # the pourer, looking toward +x (f90): the basin at the left hand, the moulds before the feet
-const MOULD_X := [1.36, 1.46]             # the moulds in their bed of sand: two rows ...
+const FURN := Vector3(1.167, 0.0, 1.143)    # the furnace: SEAT and FIRE_Z along SEAT_F
+const FURN_R := 0.2
+const BASIN := Vector3(1.165, 0.0, 1.58)   # the clay basin before the tap hole, where the tin gathers and the ladle is filled
+const POUR_AT := Vector3(1.14, 0.0, 1.79)  # the pourer, looking toward +x (f90): the basin at the left hand, the moulds before the feet
+const MOULD_X := [1.4, 1.5]             # the moulds in their bed of sand: two rows ...
 const MOULD_Z := [1.69, 1.79, 1.89]       # ... of three
 const MOULDS := 6
-const KNOCK_AT := Vector3(1.41, 0.0, 1.51)   # whoever knocks the cold blocks out, looking toward the front (f0)
-const BOARD := Vector3(1.62, 0.0, 1.57)   # the board at their left hand, where ten blocks are tied into a bundle
+const KNOCK_AT := Vector3(1.22, 0.0, 1.84)   # whoever knocks the cold blocks out, looking the same way (f90): never between the camera and the fire
+const BOARD := Vector3(1.31, 0.0, 1.63)   # the board at their left hand, where ten blocks are tied into a bundle
 const PILE := Vector3(1.84, 0.0, 1.3)     # the bundles that wait to be carried (SiteStock.SPOT)
 const WASH_AT := Vector3(0.41, 0.0, 1.35) # the washer, looking toward the left (f270): the trough before the feet
 const WASH_AT2 := Vector3(0.41, 0.0, 1.7)
@@ -125,7 +125,7 @@ static func plunger(b: MB) -> void:
 ## The clay furnace of the Smelting House standing at (x, z): waist-high, open at the top, a tap hole low on the side
 ## `tap` (radians from +x toward +z).
 static func furnace(b: MB, x: float, z: float, r: float, tap: float, seg := 12) -> void:
-	b.lathe(PackedVector2Array([Vector2(r * 1.06, 0), Vector2(r, 0.05), Vector2(r * 0.97, 0.13), Vector2(r * 0.82, 0.22), Vector2(r * 0.66, FIRE_Y), Vector2(r * 0.52, FIRE_Y), Vector2(r * 0.5, FIRE_Y - 0.05)]), x, 0, z, CLAY, MB.PLASTER, seg)
+	b.lathe(PackedVector2Array([Vector2(r * 1.06, 0), Vector2(r, 0.05), Vector2(r * 0.97, 0.14), Vector2(r * 0.84, 0.25), Vector2(r * 0.68, FIRE_Y), Vector2(r * 0.52, FIRE_Y), Vector2(r * 0.5, FIRE_Y - 0.05)]), x, 0, z, CLAY, MB.PLASTER, seg)
 	b.torus(r * 0.6, 0.012, x, FIRE_Y - 0.004, z, BAKED, MB.COL, seg, 4)   # the rim, burnt dark
 	b.cyl(r * 0.5, r * 0.5, 0.004, x, FIRE_Y - 0.05, z, Color(0.95, 0.34, 0.08), MB.FIRE, 10)   # the bed of coals, deep in the mouth
 	for k in 7:
@@ -135,8 +135,8 @@ static func furnace(b: MB, x: float, z: float, r: float, tap: float, seg := 12) 
 		b.torus(r * (1.0 - 0.09 * q), 0.007, x, 0.07 + 0.1 * q, z, BAKED.lightened(0.1), MB.COL, seg, 3)
 	# the tap hole: a small glowing arch, a lip of clay under it
 	var old := Models._h_in(b, x, 0, z, PI * 0.5 - tap)
-	Models._c_arch(b, 0.07, 0.065, 0, 0.012, r * 1.0, Color(1.0, 0.5, 0.1), MB.FIRE)
-	Models._c_archrim(b, 0.07, 0.065, 0, 0.012, r * 0.995, 0.012, BAKED, MB.COL)
+	Models._c_arch(b, 0.1, 0.1, 0, 0.012, r * 1.0, Color(1.0, 0.5, 0.1), MB.FIRE)
+	Models._c_archrim(b, 0.1, 0.1, 0, 0.012, r * 0.995, 0.014, BAKED, MB.COL)
 	b.box(0.05, 0.016, 0.07, 0, 0.0, r + 0.03, CLAY.darkened(0.1), MB.COL)
 	b.base = old
 
@@ -220,13 +220,16 @@ static func casting_floor(b: MB) -> void:
 	# the basin: the tin runs into it from the tap hole and is ladled out
 	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.07, 0.03), Vector2(0.066, 0.045), Vector2(0.052, 0.045), Vector2(0.04, 0.02)]), BASIN.x, 0, BASIN.z, CLAY.darkened(0.12), MB.COL, 10)
 	b.cyl(0.05, 0.05, 0.003, BASIN.x, 0.036, BASIN.z, HOT, MB.FIRE, 10)
-	b.box(0.03, 0.01, 0.07, FURN.x, 0.008, FURN.z + FURN_R + 0.04, HOT.darkened(0.1), MB.FIRE)   # the runnel
+	var from := FURN.z + FURN_R   # the runnel: tin creeping from the tap hole down into the basin, between two lips of clay
+	b.box(0.032, 0.01, BASIN.z - from - 0.02, FURN.x, 0.01, (from + BASIN.z) * 0.5 - 0.01, HOT.darkened(0.1), MB.FIRE)
+	for s: float in [-1.0, 1.0]:
+		b.box(0.018, 0.024, BASIN.z - from - 0.07, FURN.x + s * 0.026, 0.0, (from + BASIN.z) * 0.5 - 0.035, CLAY.darkened(0.12), MB.COL)
 	# the board: loose blocks waiting for their rattan
-	b.box(0.2, 0.016, 0.16, BOARD.x, 0.0, BOARD.z, WM, MB.WOOD)
+	b.box(0.12, 0.018, 0.17, BOARD.x, 0.0, BOARD.z, WM, MB.WOOD)
 	for k in 5:
-		block(b, BOARD.x - 0.05 + 0.035 * (k % 2), 0.016 + 0.0145 * (k / 2), BOARD.z - 0.035, 0.1 * k, 1.0, 0.04 * (k % 3))
-	b.torus(0.04, 0.006, BOARD.x + 0.05, 0.02, BOARD.z + 0.035, RATTAN, MB.COL, 9, 3)
-	b.torus(0.03, 0.006, BOARD.x + 0.05, 0.03, BOARD.z + 0.035, RATTAN.lightened(0.08), MB.COL, 9, 3)
+		block(b, BOARD.x + 0.02, 0.018 + 0.0145 * (k / 2), BOARD.z - 0.045 + 0.064 * (k % 2), 0.06 * k, 1.0, 0.04 * (k % 3))
+	b.torus(0.04, 0.006, BOARD.x - 0.03, 0.024, BOARD.z + 0.05, RATTAN, MB.COL, 9, 3)
+	b.torus(0.03, 0.006, BOARD.x - 0.03, 0.034, BOARD.z + 0.05, RATTAN.lightened(0.08), MB.COL, 9, 3)
 
 # ---------- the Smelting House ----------
 
@@ -286,13 +289,13 @@ static func _relau(b: MB, lvl: int) -> void:
 	b.base = old
 	furnace(b, FURN.x, FURN.z, FURN_R, PI * 0.5)
 	if lvl == 3:   # a second mouth: a smaller furnace built against the first, fed by the same blast
-		furnace(b, FURN.x + 0.3, FURN.z - 0.1, FURN_R * 0.72, 0.9, 9)
-		b.tube(PackedVector3Array([Vector3(FURN.x + 0.1, 0.06, FURN.z - 0.04), Vector3(FURN.x + 0.22, 0.06, FURN.z - 0.08)]), 0.02, CLAY.darkened(0.06), MB.COL, 6)
+		furnace(b, FURN.x + 0.38, FURN.z - 0.12, FURN_R * 0.72, 0.9, 9)
+		b.tube(PackedVector3Array([Vector3(FURN.x + 0.14, 0.06, FURN.z - 0.04), Vector3(FURN.x + 0.28, 0.06, FURN.z - 0.09)]), 0.02, CLAY.darkened(0.06), MB.COL, 6)
 	casting_floor(b)
 	if lvl >= 2:   # more moulds: a second bed, filled when the first is full
-		b.box(0.14, 0.012, 0.36, 1.62, 0.0, 1.84, SAND, MB.COL, Vector3.ZERO, 0.1)
+		b.box(0.14, 0.012, 0.36, 1.68, 0.0, 1.84, SAND, MB.COL, Vector3.ZERO, 0.1)
 		for k in 2 + (lvl - 2):
-			mould(b, 1.62, 1.74 + 0.1 * k)
+			mould(b, 1.68, 1.74 + 0.1 * k)
 	old = Models._h_in(b, TROUGH.x, 0, TROUGH.z, -PI * 0.5)   # (along z, its spout at the back)
 	trough(b, 0, 0, TROUGH_LEN)
 	b.base = old

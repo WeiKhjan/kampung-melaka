@@ -38,7 +38,7 @@ const POUR_X := [0.1, 0.0, -0.1]
 ## stack_tin: the moulds before the knees, the board at the left hand.
 const KNOCK_Z := 0.18
 const KNOCK_X := [-0.05, 0.05]
-const BOARD := Vector3(0.21, 0.0, 0.06)
+const BOARD := Vector3(0.21, 0.0, 0.09)
 
 const ITEMS := {"plunger_r": "r", "plunger_l": "l", "long_ladle": "r", "tin_block": "both",
 	"puputan_rig": "prop", "pour_set": "prop", "knock_set": "prop", "furnace_breath": "prop2"}
@@ -81,15 +81,15 @@ static func _item(id: String) -> ArrayMesh:
 				ModelsMetal.mould(b, KNOCK_X[k % 2], KNOCK_Z + 0.1 * (k / 2))
 				if k >= 2:
 					b.box(0.056, 0.007, 0.056, KNOCK_X[k % 2], 0.0285, KNOCK_Z + 0.1 * (k / 2), ModelsMetal.TIN, MB.GOLD)
-			b.box(0.2, 0.016, 0.16, BOARD.x, 0.0, BOARD.z, ModelsMetal.WM, MB.WOOD)
+			b.box(0.17, 0.018, 0.12, BOARD.x, 0.0, BOARD.z, ModelsMetal.WM, MB.WOOD)
 			for k in 4:
-				ModelsMetal.block(b, BOARD.x - 0.03 + 0.06 * (k % 2), 0.016 + 0.0145 * (k / 2), BOARD.z + 0.03, 0.0, 1.0, 0.04 * (k % 3))
+				ModelsMetal.block(b, BOARD.x - 0.03 + 0.062 * (k % 2), 0.018 + 0.0145 * (k / 2), BOARD.z + 0.01, 0.0, 1.0, 0.04 * (k % 3))
 		"furnace_breath":   # the fire in the furnace's mouth: a bright bed and tongues of flame, standing on y = 0
-			b.cyl(0.07, 0.07, 0.004, 0, 0, 0, Color(1.0, 0.86, 0.45), MB.FIRE, 10)
+			b.cyl(0.085, 0.085, 0.004, 0, 0, 0, Color(1.0, 0.86, 0.45), MB.FIRE, 10)
 			for k in 6:
 				var a := k * TAU / 6.0
 				var q := 0.04 if k else 0.0
-				b.tube(PackedVector3Array([Vector3(cos(a) * q, 0, sin(a) * q), Vector3(cos(a) * q * 1.2, 0.035, sin(a) * q * 1.2), Vector3(cos(a) * q * 0.4, 0.08 if k else 0.11, sin(a) * q * 0.4)]), 0.021, Color(1.0, 0.6, 0.15) if k else Color(1.0, 0.85, 0.4), MB.FIRE, 5, 0.002)
+				b.tube(PackedVector3Array([Vector3(cos(a) * q, 0, sin(a) * q), Vector3(cos(a) * q * 1.2, 0.045, sin(a) * q * 1.2), Vector3(cos(a) * q * 0.4, 0.1 if k else 0.135, sin(a) * q * 0.4)]), 0.026, Color(1.0, 0.6, 0.15) if k else Color(1.0, 0.85, 0.4), MB.FIRE, 5, 0.002)
 	return b.build()
 
 ## The turn of a shaft that points along `d`, the bowl at its end kept open to the sky and then rolled over by `tip`
@@ -164,11 +164,11 @@ static func _pour_tin(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -
 	var hold := Vector3(-0.045, 0.215, 0.05).lerp(Vector3(0.02, 0.2, 0.07), fill).lerp(Vector3(-0.04 + mould.x * 0.4, 0.2, 0.045), pour)
 	var d := bowl - hold
 	var grip := bowl - d.normalized() * LADLE
-	AnimsWork._two(p, r, grip, _aim(d, tip * 1.25), -0.085, 0.42)
+	AnimsWork._two(p, r, grip, _aim(d, tip * 1.25), 0.075, 0.42)   # the left hand under the shaft, before the right one
 	p[J.PROP_P] = Vector3.ZERO
 	if tip > 0.45:   # a short bright stream from the lip into the mould
-		var lip := grip + d.normalized() * LADLE + Vector3(0.0, -0.012, 0.0)
-		AnimsWork._line(p, J.PROP2_P, lip, Vector3(mould.x, mould.y, mould.z), 1.7 + tip * 0.9)
+		var lip := p[J.TGT_R] + d.normalized() * LADLE + Vector3(0.03 * tip, -0.004, 0.0)   # (from the bowl as the hands really hold it)
+		AnimsWork._line(p, J.PROP2_P, lip, Vector3(mould.x + 0.012, mould.y, mould.z), 1.7 + tip * 0.9)
 	else:
 		p[J.PROP2_S] = NONE
 	p[J.FACE] = Vector3(0.22 + tip * 0.2, 0.1, -0.4 + peer * 0.9)
