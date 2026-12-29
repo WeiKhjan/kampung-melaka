@@ -399,7 +399,7 @@ func _floor_now(u: Unit) -> float:   # stand
 				break
 	if b == null or b.id == "jalan" or b.mesh == null:
 		return u.lift
-	var gr := Solid.of(b)
+	var gr := Solid.seen(b) if u.led else Solid.of(b)
 	if not gr.ready:
 		return u.lift
 	return Solid.level(gr, _local(b, u.pos), u.sl)
@@ -413,10 +413,10 @@ func _local(b: Game.Bld, q: Vector2) -> Vector2:   # stand
 	return b.plan() * 0.5 + (Vector2(-l.x, l.y) if b.flip else l)
 
 ## The way between two points in and about a building, round its posts, pots and walls.
-func indoors(b: Game.Bld, from: Vector2, to: Vector2) -> PackedVector2Array:   # stand
+func indoors(b: Game.Bld, from: Vector2, to: Vector2, as_seen := false) -> PackedVector2Array:   # stand
 	var out := PackedVector2Array()
 	if b.mesh != null and b.id != "jalan":
-		var gr := Solid.of(b)
+		var gr := Solid.seen(b) if as_seen else Solid.of(b)   # (as_seen: for whoever the player walks, see Solid.seen)
 		if gr.ready:
 			for q in Solid.way(gr, _local(b, from), _local(b, to)):
 				out.append(_world(b, q.x, q.y))
@@ -2302,7 +2302,7 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 			u.lift = u.perch_y
 		return
 	u.lift = u.perch_y
-	u.anim = q.anim
+	u.anim = q.anim if b.id != "kandang" else ("walk" if PenBeast.walking_back(u, b) else PenBeast.shown(u, b, q.anim))   # with the pen's buffalo, or a chore without it
 	if q.turn or u.face != Vector2.ZERO:
 		_face(u, u.face, dt)
 	u.bt -= dt

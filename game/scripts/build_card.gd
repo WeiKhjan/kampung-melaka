@@ -37,7 +37,7 @@ const FOR := {
 	"jeti": ["捕鱼，给餐桌添一样菜。", "Brings in fish to eat.", "Menangkap ikan untuk dimakan."],
 	"pangkalan": ["坐舢板过河。对岸也要有一座渡口。", "Boats across the water. It needs a second one on the far bank.", "Perahu ke seberang. Perlu satu lagi di tebing sana."],
 	"pemburu": ["猎人进林子带回肉。", "Hunters bring meat from the jungle.", "Pemburu membawa daging dari hutan."],
-	"kandang": ["养鸡养羊，稳稳地有肉吃。", "Raises animals for a steady supply of meat.", "Menternak haiwan untuk bekalan daging yang tetap."],
+	"kandang": ["养着村里的水牛，牧人稳稳地带回肉食。", "Keeps the village's buffalo; its herders bring in a steady supply of meat.", "Memelihara kerbau kampung; gembalanya membawa bekalan daging yang tetap."],
 	"ladang": ["种辣椒：饭菜更有味，小食摊也要用。", "Grows chillies: tastier food, and the warung needs them.", "Menanam cili: makanan lebih sedap, dan warung memerlukannya."],
 	"kebun": ["种香料，商船肯出好价钱。", "Grows spices. Ships pay well for them.", "Menanam rempah. Kapal membeli dengan harga baik."],
 	"lombong": ["挖锡。高级升级和武士都要用。", "Digs tin for the best upgrades and for warriors.", "Menggali timah untuk naik taraf tertinggi dan pendekar."],

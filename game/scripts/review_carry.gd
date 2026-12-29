@@ -292,7 +292,7 @@ static func _day(m: Node) -> void:
 	if hauls < 20:
 		_fail("only %d hauls in a day of the test city" % hauls)
 	# every working building that stands there and makes goods was seen with its own
-	var want := {"sawah": "padi_sheaf", "jeti": "ikan", "balak": "kayu", "kandang": "ayam", "kebun": "rempah", "ladang": "cili", "lombong": "timah", "pemburu": "venison"}
+	var want := {"sawah": "padi_sheaf", "jeti": "ikan", "balak": "kayu", "kandang": "daging", "kebun": "rempah", "ladang": "cili", "lombong": "timah", "pemburu": "venison"}
 	for id: String in want:
 		if g.find(id) == null:
 			continue

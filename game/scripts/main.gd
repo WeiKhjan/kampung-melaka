@@ -193,6 +193,8 @@ func _ready() -> void:
 		ReviewStock.pose(self, arg("stock"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
+	if arg("pen") != "":   # review: --pen=<level>[,<what the buffalo does>]: the pens so, for a picture
+		ReviewPen.pose(self, arg("pen"))
 	if arg("wood") != "":   # review: --wood=<step>[,<pieces>]: the Carpenters' Shed and the Charcoal Mound staffed and kept at that step of a batch
 		ReviewWood.pose(self, arg("wood"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
@@ -475,6 +477,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "paddy":
 			await ReviewPaddy.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "pen":
+			await ReviewPen.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "hallflag":
