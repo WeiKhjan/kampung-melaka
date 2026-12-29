@@ -63,8 +63,8 @@ static func _item(id: String) -> ArrayMesh:
 				b.torus(0.022, 0.003, 0, y, 0, BAMBOO.darkened(0.3), MB.COL, 8, 3)
 			b.cyl(0.017, 0.017, 0.004, 0, 0.238, 0, WATER.darkened(0.25), MB.GLAZE, 8)
 		"knee_stick":   # the walking stick laid across the knees of somebody sitting cross-legged (in place: not held)
-			b.cyl(0.008, 0.01, 0.44, -0.22, 0.086, 0.078, wood, MB.WOOD, 5, Vector3(0, 0, -PI * 0.5))
-			b.cyl(0.011, 0.011, 0.05, 0.215, 0.086, 0.078, wood.darkened(0.25), MB.WOOD, 5, Vector3(PI * 0.5, 0, 0))
+			b.cyl(0.008, 0.01, 0.36, -0.18, 0.086, 0.078, wood, MB.WOOD, 5, Vector3(0, 0, -PI * 0.5))
+			b.cyl(0.011, 0.011, 0.05, 0.175, 0.086, 0.078, wood.darkened(0.25), MB.WOOD, 5, Vector3(PI * 0.5, 0, 0))
 		"sand_heap":   # a heap of wet sand before whoever kneels at it, a twig in it with a leaf for a flag
 			var wet := SAND.darkened(0.14)
 			b.lathe(PackedVector2Array([Vector2(0.1, 0.0), Vector2(0.075, 0.03), Vector2(0.04, 0.062), Vector2(0.0, 0.074)]), 0, 0, 0.22, wet, MB.COL, 9)
@@ -88,7 +88,7 @@ static func _item(id: String) -> ArrayMesh:
 				var wide := 0.02 + 0.075 * u
 				for q in (1 if k < 2 else 3):
 					var side := 0.0 if k < 2 else (q - 1.0) * wide
-					b.sph(lerpf(0.03, 0.013, u), side, sin(u * PI) * 0.035 + 0.012 * ((k + q) % 2), u * 0.26, WATER.lerp(Color.WHITE, 0.35 + 0.65 * u), MB.GLAZE, Vector3(1.0, 0.8, 1.5), 5, 3)
+					b.sph(lerpf(0.03, 0.013, u), side, sin(u * PI) * 0.035 + 0.012 * ((k + q) % 2), u * 0.26, WATER.lerp(Color.WHITE, 0.6 + 0.4 * u), MB.COL, Vector3(1.0, 0.8, 1.5), 5, 3)
 		"husk_boat":   # half a coconut husk for a hull, a twig for a mast, a leaf for a sail; the origin at the water line
 			var husk := Color(0.5, 0.36, 0.22)
 			b.sph(0.03, 0, 0.004, 0, husk, MB.THATCH, Vector3(0.8, 0.55, 1.45), 8, 5)
@@ -110,9 +110,9 @@ static func thing(id: String) -> ArrayMesh:
 		"rock":   # a boulder like those of the pool, its top flat enough to stand on; a smaller one behind it for a step
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 11
-			Props._boulder(b, 0, ROCK_TOP - 0.3, 0, Vector3(0.3, 0.3, 0.27), Props._g("6d665a"), rng, 0.55, 8)
-			Props._boulder(b, 0.02, -0.1, -0.3, Vector3(0.17, 0.19, 0.15), Props._g("7a7264"), rng, 0.4, 6)
-			b.cyl(0.13, 0.17, 0.02, 0, ROCK_TOP - 0.02, 0, Props._g("7d766a"), MB.CRAG, 8)
+			Props._boulder(b, 0, ROCK_TOP - 0.3, 0, Vector3(0.25, 0.3, 0.23), Props._g("6d665a"), rng, 0.55, 8)
+			Props._boulder(b, 0.02, -0.1, -0.27, Vector3(0.16, 0.19, 0.14), Props._g("7a7264"), rng, 0.4, 6)
+			b.cyl(0.11, 0.15, 0.02, 0, ROCK_TOP - 0.02, 0, Props._g("7d766a"), MB.CRAG, 8)
 		"clothes":   # a headcloth, a jacket and a sash, folded and laid one on another, and a basket beside them
 			b.box(0.15, 0.022, 0.11, 0, 0.0, 0, Color(0.86, 0.8, 0.66), MB.CLOTH, Vector3(0, 0.2, 0))
 			b.box(0.13, 0.02, 0.095, 0.005, 0.022, 0.0, Color(0.62, 0.3, 0.26), MB.CLOTH, Vector3(0, -0.1, 0))
@@ -122,12 +122,13 @@ static func thing(id: String) -> ArrayMesh:
 			b.torus(0.1, 0.012, 0, 0, 0, FOAM, MB.COL, 14, 3)
 			b.torus(0.062, 0.006, 0, 0, 0, FOAM, MB.COL, 12, 3)
 		"drops":
-			for k in 9:
-				var a := TAU * k / 9.0
-				var h := 0.05 + 0.045 * (k % 3)
-				b.sph(0.018 + 0.006 * (k % 2), cos(a) * 0.085, h, sin(a) * 0.085, FOAM, MB.COL, Vector3(1, 1.7, 1), 5, 3)
-			b.sph(0.026, 0, 0.15, 0, FOAM, MB.COL, Vector3(1, 1.9, 1), 5, 3)
-			b.torus(0.07, 0.016, 0, 0.0, 0, FOAM, MB.COL, 10, 3)
+			for k in 16:
+				var a := TAU * k / 16.0 + 0.3 * (k % 3)
+				var r := 0.06 + 0.035 * (k % 2)
+				var h := 0.03 + 0.05 * (k % 4)
+				b.sph(0.009 + 0.004 * (k % 3), cos(a) * r, h, sin(a) * r, FOAM, MB.COL, Vector3(1, 1.8, 1), 4, 3)
+			b.sph(0.014, 0, 0.2, 0, FOAM, MB.COL, Vector3(1, 1.9, 1), 4, 3)
+			b.torus(0.06, 0.014, 0, 0.0, 0, FOAM, MB.COL, 10, 3)
 		"print":
 			b.cyl(0.014, 0.014, 0.002, 0, 0, 0.012, Color(0.45, 0.38, 0.27), MB.COL, 6)
 			b.cyl(0.011, 0.011, 0.002, 0, 0, -0.012, Color(0.45, 0.38, 0.27), MB.COL, 6)
@@ -181,8 +182,8 @@ static func _come_up(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) ->
 	var joy := Anim.hill(c, 0.6, 0.7, 0.92, 1.0)
 	var hop := absf(sin(t * 7.0)) * joy
 	p[J.HIPS] = Vector3(0, 0.02 * burst - 0.01 + 0.014 * hop, 0)
-	p[J.CHEST] = Vector3(-0.2 * burst + 0.18 * wipe - 0.12 * joy, 0, 0)
-	p[J.HEAD] = Vector3(-0.3 * burst + 0.25 * wipe - 0.22 * joy, sin(t * 16.0) * 0.4 * burst, 0)
+	p[J.CHEST] = Vector3(-0.2 * burst + 0.08 * wipe - 0.12 * joy, 0, 0)
+	p[J.HEAD] = Vector3(-0.3 * burst + 0.06 * wipe - 0.22 * joy, sin(t * 16.0) * 0.4 * burst, 0)
 	Anim.arm(p, BOTH, 0.4 + 2.1 * burst + 2.3 * joy, 0.5, 0.0, 0.3 + 0.3 * hop)
 	Anim.reach(p, L, Vector3(0.035, 0.43, 0.13), wipe, HEAD, 0.5)
 	Anim.reach(p, R, Vector3(-0.035, 0.44, 0.13), wipe, HEAD, 0.5)
@@ -319,8 +320,8 @@ static func _sand_dig(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -
 	var flag := Anim.hill(c, 3.6, 4.0, 4.6, 5.0)
 	var back := Anim.hill(c, 5.0, 5.3, 5.8, 6.0)
 	var tap := absf(sin(t * 9.0)) * 0.018 * pat
-	p[J.CHEST] = Vector3(0.45 + 0.2 * scoop + 0.1 * pat - 0.4 * back, 0, 0)
-	p[J.HEAD] = Vector3(0.25 - 0.3 * back, 0.25 * back * sin(t * 1.4), 0)
+	p[J.CHEST] = Vector3(0.22 + 0.22 * scoop + 0.08 * pat - 0.25 * back, 0, 0)
+	p[J.HEAD] = Vector3(0.08 + 0.12 * scoop - 0.15 * back, 0.25 * back * sin(t * 1.4), 0)
 	var lh := Vector3(0.06, 0.11, 0.17).lerp(Vector3(0.15, 0.02, 0.19), scoop).lerp(Vector3(0.05, 0.075 + tap, 0.2), pat).lerp(Vector3(0.02, 0.16, 0.21), flag).lerp(Vector3(0.07, 0.11, 0.09), back)
 	var rh := Vector3(-0.06, 0.11, 0.17).lerp(Vector3(-0.15, 0.02, 0.19), scoop).lerp(Vector3(-0.05, 0.093 - tap, 0.2), pat).lerp(Vector3(-0.06, 0.06, 0.2), flag).lerp(Vector3(-0.07, 0.11, 0.09), back)
 	Anim.hand(p, L, lh, ROOT, 0.3)
@@ -350,6 +351,7 @@ static func _crab_hunt(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) 
 	at.x += 0.004 * sin(t * 15.0) * (1.0 - show)
 	p[J.PROP_P] = at.lerp(Vector3(-0.04, 0.43, 0.175), show)
 	p[J.PROP_R] = Vector3(0, 1.2 * dart + 0.3 * sin(t * 3.0), 0)
+	p[J.PROP_S] = Vector3.ONE * 1.7
 	p[J.FACE] = Vector3(0, 0.8 * show, 0.6 * show - 0.3 * stalk)
 	p[J.EXPR] = Vector3(5.0 if show > 0.3 else 0.0, 0, 0)
 
@@ -369,6 +371,7 @@ static func _husk_boat(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) 
 	p[J.CHEST] = Vector3(0.3 + 0.25 * maxf(set_, fetch) + 0.15 * push - 0.15 * glad, 0, 0)
 	p[J.HEAD] = Vector3(-0.15 + 0.1 * set_, 0, 0)
 	p[J.PROP_P] = Vector3(0.02 * sin(t * 0.9) * out, by, bz)
+	p[J.PROP_S] = Vector3.ONE * 1.6
 	p[J.PROP_R] = Vector3(0.06 * sin(t * 2.3), 0.3 * sin(t * 0.7) * out, 0.1 * sin(t * 3.1))
 	var near := maxf(set_, maxf(push, fetch))
 	var hz := minf(bz - 0.02, 0.25) + 0.03 * push

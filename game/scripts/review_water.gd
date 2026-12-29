@@ -91,6 +91,8 @@ static func pose(m: Node, spec: String) -> WaterPlay.Group:
 	if m.arg("t") == "":
 		g.sky.t = 0.43
 	w.force = true
+	if m.arg("wstrip") != "":
+		w.set_process(false)   # (the frames are stepped by hand: nothing runs on between them)
 	if m.arg("wclear") != "":   # (the big town of the demo has a stall on the pool's bank, before the camera: a picture of a kampung that has not)
 		for b in g.blds.duplicate():
 			if b.id != "jalan" and b.id != "istana" and Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(Terrain.fall_at()) < float(m.arg("wclear")):
@@ -106,8 +108,14 @@ static func pose(m: Node, spec: String) -> WaterPlay.Group:
 	var gr: WaterPlay.Group = null
 	if ages != "-":
 		gr = w.spawn(bits[0], _people(g, pl, ages), parts, true)
-	if m.arg("at") == "":
+	if m.arg("at") == "":   # --wcam=mid (the usual), rock, fall, or how far along the bank
 		var c := pl.at + pl.into * 0.25
+		match m.arg("wcam", "mid"):
+			"mid": pass
+			"rock": c = pl.rock + pl.rock_into * 0.15
+			"fall": c = pl.under
+			_: c = w.bank(pl, float(m.arg("wcam"))) + w.inward(pl, float(m.arg("wcam"))) * 0.25
+		m.rig._has_goal = false
 		m.rig.target = Vector3(c.x, 0, c.y)
 		m.rig.zoom = float(m.arg("zoom", "5.5"))
 		m.rig.refresh()
@@ -130,20 +138,27 @@ static func strip(m: Node, spec: String, path: String) -> void:
 	var every := float(bits[1]) if bits.size() > 1 else 0.2
 	var cell := int(bits[2]) if bits.size() > 2 else 300
 	var cols := int(bits[3]) if bits.size() > 3 else n
-	g.water.set_process(false)
-	Engine.time_scale = 0.02
+	var real := bits.size() > 4   # (...x<cols>xreal: as the clock runs, for the surf, which is drawn by the engine's own time)
+	if real:
+		g.water.set_process(true)
+		RenderingServer.render_loop_enabled = true
+	else:
+		g.water.set_process(false)
+		Engine.time_scale = 0.02
 	var vp := m.get_viewport()
 	var size := vp.get_visible_rect().size
 	var cut := Rect2i(int(size.x * 0.5) - cell / 2, int(size.y * 0.5) - cell / 2, cell, cell)
 	var out := Image.create_empty(cell * cols, cell * ((n + cols - 1) / cols), false, Image.FORMAT_RGB8)
 	for k in n:
-		if k > 0:
+		if k > 0 and real:
+			await m.get_tree().create_timer(every, true, false, true).timeout
+		elif k > 0:
 			_run(g, every)
 		RenderingServer.render_loop_enabled = true
-		for q in 3:
+		for q in (1 if real else 3):
 			await RenderingServer.frame_post_draw
 		var im := vp.get_texture().get_image()
-		RenderingServer.render_loop_enabled = false
+		RenderingServer.render_loop_enabled = real
 		im.convert(Image.FORMAT_RGB8)
 		out.blit_rect(im, cut, Vector2i((k % cols) * cell, (k / cols) * cell))
 	out.save_png(path)
@@ -238,9 +253,9 @@ static func check(m: Node) -> void:
 		# where each may go at the furthest, the water stands no higher than the waist of a child (0.11) and the chest of a grown-up (0.26)
 		_ok("at the furthest a child goes the water is %.2f deep, a grown-up %.2f, an old one %.2f: all can stand" % beds, beds[0] <= 0.115 and beds[1] <= 0.26 and beds[2] <= 0.26)
 		if kind == "pool":
-			_ok("a low rock to jump from at the pool's edge, and a place under the fall", pl.rock != Vector2.INF and absf(WaterPlay._wd(pl.rock)) < 0.2 and pl.under != Vector2.INF and WaterPlay._wd(pl.under) < -0.25)
-			var land := WaterPlay._snap(pl.rock + pl.rock_into * WaterPlay.ROCK_OUT, -0.3)
-			_ok("the leap from it comes down in water a child stands in", WaterPlay._wd(land) < -0.2 and WaterPlay._wd(land) >= -float(WaterPlay.DEPTH[0]) and land.distance_to(pl.rock) < 0.6)
+			_ok("a low rock to jump from at the pool's edge, and a place under the fall", pl.rock != Vector2.INF and absf(WaterPlay._wd(pl.rock)) < 0.25 and pl.under != Vector2.INF and WaterPlay._wd(pl.under) < -0.25)
+			var land := WaterPlay._snap(pl.rock + pl.rock_into * WaterPlay.ROCK_OUT, -0.32)
+			_ok("the leap from it comes down in water a child stands in", WaterPlay._wd(land) < -0.2 and WaterPlay._wd(land) >= -float(WaterPlay.DEPTH[0]) and land.distance_to(pl.rock) < 0.75)
 	var mid := w.place_of(want[0])
 	if mid != null:
 		_ok("a place with a landing in the middle of it would not be taken", w._front(mid.kind, mid.at, [[mid.at + mid.into * 0.3, 2.5]]) == null and w._front(mid.kind, mid.at, off) != null)

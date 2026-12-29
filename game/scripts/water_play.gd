@@ -38,7 +38,7 @@ const SINK := [0.1, 0.17, 0.16]    # how deep each stands at most
 const STEP := 0.6              # from one person's place on the bank to the next
 const SLOTS := {"pool": Vector2i(3, 6), "beach": Vector2i(6, 9), "river": Vector2i(4, 7)}   # a place is so many of them long: at least, at most
 const CAM := Vector2(0.70711, 0.70711)   # the way to the camera on the map
-const ROCK_OUT := 0.36         # how far from the rock a leap carries
+const ROCK_OUT := 0.5         # how far from the rock a leap carries
 const WAVE_EVERY := 6.4        # the surf, as shaders/shore.gdshaderinc draws it
 const WAVE_OUT := 2.7
 const WAVE_IN := 0.52
@@ -49,7 +49,7 @@ const PARTS := {
 	"fall": {"at": "p", "who": "ka"},        # under the fall, the head back
 	"jump": {"at": "p", "who": "k"},         # off the low rock, knees up
 	"float": {"at": "pr", "who": "a"},       # on the back
-	"hair": {"at": "pr", "who": "a"},        # washing the hair
+	"hair": {"at": "pr", "who": "k"},        # washing the hair (a child: the grown-ups keep their headcloths on)
 	"fill": {"at": "pr", "who": "a"},        # filling a bamboo tube
 	"sit": {"at": "pbr", "who": "ae"},       # sitting with the feet in
 	"watch": {"at": "pbr", "who": "e"},      # an old one on the bank, the stick across the knees
@@ -114,6 +114,8 @@ class Mem:
 	var trail := PackedVector2Array()   # the way they have yet to wade before anything else (round the pool from the fall, or to it)
 	var place: Place
 	var swam := false
+	var arc := Vector2.ZERO    # the swing: which way its middle points...
+	var arc_at := Vector2.INF  # ...from where
 
 class Group:
 	var place: Place
@@ -145,6 +147,7 @@ var _slow := 0.0
 var _survey_t := 0.0
 var _went := {}               # pid -> the day they last went
 var _wt := 0.0                # the clock the surf is drawn by, near enough
+var _wt_from := -1.0
 var _fx: Array = []           # [node, age, life, kind, size]
 var _sound_t := {}
 var _laugh_t := 4.0
@@ -395,6 +398,12 @@ func _slot_ok(kind: String, c: Vector2, off: Array) -> String:
 	for e: Array in off:
 		if (e[0] as Vector2).distance_to(w) < float(e[1]) or (e[0] as Vector2).distance_to(d) < float(e[1]) - 0.6:
 			return "something at the water is too near"
+	# a boulder, a bush or a tree between the water there and the camera: whoever played behind it would not be seen
+	for e: Array in g.terrain.bars(w + CAM * 0.8, 1.0):
+		var to := (e[0] as Vector2) - w
+		var near := to.dot(CAM)
+		if near > 0.15 and near < 1.7 and absf(to.dot(Vector2(CAM.y, -CAM.x))) < float(e[1]) + 0.22:
+			return "something stands before it"
 	return ""
 
 ## A place with c in the middle: the bank followed both ways from there, a step at a time, for as long as it is good
@@ -494,7 +503,7 @@ func _fit_out(pl: Place) -> void:
 	var first := pl.pts[0].distance_to(foot) < pl.pts[n - 1].distance_to(foot)
 	var end := pl.pts[0] if first else pl.pts[n - 1]
 	var out := (pl.pts[0] - pl.pts[1]) if first else (pl.pts[n - 1] - pl.pts[n - 2])
-	pl.rock = _snap(end + out.normalized() * 0.5, 0.02)
+	pl.rock = _snap(end + out.normalized() * 0.5, 0.1)
 	pl.rock_into = -_up(pl.rock)
 	var rock := MeshInstance3D.new()
 	rock.mesh = AnimsWater.thing("rock")
@@ -565,13 +574,19 @@ func place_of(kind: String) -> Place:
 func _process(dt: float) -> void:
 	if main == null and g != null:
 		main = g.get_parent()
+	# the clock the surf is drawn by (TIME in shaders/shore.gdshaderinc): it began with the engine and goes at the game's pace
+	if _wt_from < 0.0:
+		_wt_from = 0.0
+		_wt = Time.get_ticks_msec() / 1000.0
+	_wt = fmod(_wt + dt, 3600.0)
 	if g == null or g.loading or main == null or not main.get("playing"):
 		return
 	tick(minf(dt, 0.25))
 
 ## One step: called every picture (or by a check, with the clock in its own hand).
 func tick(dt: float) -> void:
-	_wt += dt
+	if not is_processing():
+		_wt += dt   # (a check has the clock in its own hand)
 	_joy = maxf(0.0, _joy - JOY_MAX * dt / DaySky.DAY_LEN)
 	_slow -= dt
 	if _slow <= 0.0:
@@ -790,7 +805,7 @@ func _cast(gr: Group, parts: Array = []) -> void:
 			var def: Dictionary = PARTS[r]
 			if not (def["at"] as String).contains(code) or not (def["who"] as String).contains(AGE[m.u.age]):
 				continue
-			if (r == "fall" and (pl.under == Vector2.INF or _taken(gr, r))) or (r == "jump" and pl.rock == Vector2.INF) or (r == "hair" and not m.u.fem and rng.randf() < 0.7):
+			if (r == "fall" and (pl.under == Vector2.INF or _taken(gr, r))) or (r == "jump" and pl.rock == Vector2.INF):
 				continue
 			var s := float(seen.get(r, 0.0)) + rng.randf() * 6.0 + (30.0 if _taken(gr, r) and r != "wave" else 0.0)
 			if s < low:
@@ -893,7 +908,7 @@ func _place_part(gr: Group, m: Mem) -> void:
 		"skip": d = 0.1
 		"swim": d = -0.5
 		"splash": d = -0.24 if kid or (m.mate != null and m.mate.u.age == 0) else -0.32
-		"swing": d = -0.36
+		"swing": d = -0.3
 		"swung": d = -0.1
 		"chase": d = -0.02
 	if m.role != "fall" and m.role != "jump":
@@ -904,9 +919,9 @@ func _place_part(gr: Group, m: Mem) -> void:
 		var mid := (m.a + m.mate.a) * 0.5
 		m.goal = _snap(bank(pl, mid + (0.22 if m.a > m.mate.a else -0.22)), d)
 	if m.role == "swung" and m.mate != null:
-		m.goal = _snap(bank(pl, m.mate.a), -0.36) - inward(pl, m.mate.a) * 0.3
+		m.goal = _snap(bank(pl, m.mate.a), -0.3) - inward(pl, m.mate.a) * 0.24
 	if m.role == "swing":
-		m.goal = _snap(base, -0.36)
+		m.goal = _snap(base, -0.3)
 
 # ---------- a party at the water ----------
 
@@ -1258,7 +1273,7 @@ func _at(m: Mem, dt: float, ln: float, at: float) -> bool:
 func _jump(pl: Place, m: Mem, dt: float) -> void:
 	var u := m.u
 	var top := maxf(g.terrain.height(pl.rock.x, pl.rock.y), 0.0) - 0.03 + AnimsWater.ROCK_TOP
-	var land := _snap(pl.rock + pl.rock_into * ROCK_OUT, -0.3)   # (in water to a child's waist)
+	var land := _snap(pl.rock + pl.rock_into * ROCK_OUT, -0.32)   # (in water to a child's waist)
 	match m.st:
 		1:   # up onto the rock
 			var f := minf(m.t / 0.6, 1.0)
@@ -1430,7 +1445,10 @@ func _swing(pl: Place, m: Mem, dt: float) -> void:
 	var w := TAU / 3.2
 	var th := 1.25 * sin(m.t * w)
 	var sp := cos(m.t * w)
-	var back := -into
+	if m.arc == Vector2.ZERO or m.arc_at.distance_to(u.pos) > 0.03:
+		m.arc = _arc(u.pos, -into, SWING_FAR)
+		m.arc_at = u.pos
+	var back := m.arc
 	if rest:
 		th = lerpf(th, 0.0, 0.5)
 		u.anim = "laugh"
@@ -1442,10 +1460,10 @@ func _swing(pl: Place, m: Mem, dt: float) -> void:
 		_sink(o)
 		o.t = m.t
 		return
-	var dir := back.rotated(th)
+	var dir := back.rotated(th * SWING_WIDE / 1.25)
 	var hs: float = u.node.scale.y
 	var cs: float = c.node.scale.y
-	var far := 0.335
+	var far := SWING_FAR
 	c.pos = u.pos + dir * far
 	u.node.rotation.y = atan2(dir.x, dir.y)
 	c.node.rotation.y = atan2(-dir.x, -dir.y)
@@ -1462,6 +1480,25 @@ func _swing(pl: Place, m: Mem, dt: float) -> void:
 		ring(c.pos - dir * 0.1, 0.6, absf(sp) > 0.85)
 	if _every(m, dt, 6.4, 1.6):
 		_sound("children_laugh", c.pos, 0.5)
+
+const SWING_FAR := 0.335
+const SWING_WIDE := 1.25
+
+## Which way the middle of a swing points so that the child stays over water it could stand in all the way round,
+## on the side of the grown-up that the camera sees if there is a choice.
+static func _arc(from: Vector2, first: Vector2, far: float) -> Vector2:
+	var best := first
+	var least := INF
+	for k in 16:
+		var d := first.rotated(TAU * k / 16.0)
+		var cost := 0.12 * (1.0 - d.dot(CAM)) + (0.0 if k == 0 else 0.02)
+		for q in 7:
+			var wd := _wd(from + d.rotated(SWING_WIDE * (q - 3) / 3.0) * far)
+			cost += maxf(wd + 0.08, 0.0) * 30.0 + maxf(-0.33 - wd, 0.0) * 30.0
+		if cost < least:
+			least = cost
+			best = d
+	return best
 
 ## Along the wet line, one after the other; at each end they turn, and whoever was caught up with is now ahead.
 func _chase(pl: Place, m: Mem, dt: float) -> void:
