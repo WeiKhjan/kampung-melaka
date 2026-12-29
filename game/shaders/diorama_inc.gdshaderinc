@@ -235,7 +235,7 @@ void fragment() {
 			float sheen = vnoise(uv * vec2(9.0, 3.5) + 3.0);                // where the cloth was pressed it answers the light differently
 			d = 0.94 + 0.1 * sheen + (slub - 0.5) * 0.16 + (0.0833 - tw * tw) * 1.3 * ts;
 			g = vec2(-tw * 0.36 * ts) + vec2(sheen - 0.5, slub - 0.5) * vec2(0.24, 0.2);
-			rough = 0.4; spec = 0.5; shine = 0.13; rim = 0.3;
+			rough = 0.42; spec = 0.45; shine = 0.07; rim = 0.3;
 		} else if (m == 27) { // hair, combed along v: many fine strands, and the soft band of light across the crown
 			float lock_ = vnoise(vec2(uv.x * 24.0, uv.y * 1.2));
 			vec2 s = mix(vec2(0.5, 0.0), rows(uv.x * 64.0 + lock_ * 2.0), seen(56.0, px));
