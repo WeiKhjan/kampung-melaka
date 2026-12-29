@@ -13,13 +13,15 @@ extends RefCounted
 ##   the jar holds three days for a full house (and never less than two loads, 80: in a
 ##          smaller one a load would not fit until a single day was left, and a small household kept from the Well one
 ##          evening went dry); a trip is wanted from a day and a half down, in every house: two evenings to go in.
-##   ONE WELL, measured in the check (review_water.gd, _supply: one Well, the five workshops fully manned): kept all
-##   day it makes 200 to 245 a day (382 s of work would be 458; the rest goes on the keeper's walks to the stores and
-##   on the moments a household is at the rim). The workshops take about 60 a day as they really work (133 if none
-##   ever stood: warung 47, lihing 35, kedai 21, sinseh 17, tukang 13). That leaves about 180 for homes: 36 people.
-##     25 people use 125: with the workshops 185 of the 200 to 245. Comfortable: the jars fill up again from half.
+##   ONE WELL, measured in the check (review_water.gd, _supply: one Well, the five workshops fully manned). Kept all
+##   day it makes 200 to 250 a day as a rule, and 150 was seen with its keeper often away: of a shift of 382 s (458 of
+##   water, if it were all work) some 160 to 175 go on drawing, the rest on the walks to the stores and back. The
+##   workshops take 45 to 65 a day as they really work (133 if none ever stood: warung 47, lihing 35, kedai 21,
+##   sinseh 17, tukang 13). That leaves about 150 for homes: 30 people.
+##     28 people use 140: with the workshops about 200. Enough: no home goes short, and the jars hold as much after
+##     five days as before.
 ##     60 people use 300: with the workshops 360, half as much again as one Well gives. Homes go short from the
-##     third day; the workshops do not. A second Well is wanted from about 35 people, a third from about 80.
+##     second or third day; the workshops do not. A second Well is wanted from about 30 people, a third from about 80.
 ##
 ## WHERE THE WATER COMES FROM: the nearest of
 ##   - a Well with water lying at it (its pile, SiteStock): taken straight from there, counted as a "short" load;
