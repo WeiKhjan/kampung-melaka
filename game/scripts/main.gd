@@ -1106,10 +1106,10 @@ func _on_tap(sp: Vector2) -> void:
 				else:
 					ui.toast(L.t("need_hunter"), 1)
 		return
-	if small != null and small.tap(sp):   # an animal: its name in a small line
+	var man := game.agents.pick_person(sp, rig)
+	if small != null and not ui.sheet.visible and small.tap(sp, man):   # an animal (and nobody nearer to the finger): its name in a small line
 		sfx.play("tap")
 		return
-	var man := game.agents.pick_person(sp, rig)
 	if man != null and not ui.sheet.visible:
 		sfx.play("tap")
 		walk.open(man)

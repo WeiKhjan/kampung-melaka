@@ -1412,6 +1412,17 @@ func _kelip(band: Band, dt: float) -> void:
 
 # ---------- the land, looked over once ----------
 
+## No tree over a tile, nor over the tiles beside it?
+func _open_sky(t: Vector2i) -> bool:
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			var q := t + Vector2i(di, dj)
+			if q.x < 0 or q.y < 0 or q.x >= Terrain.N or q.y >= Terrain.N:
+				continue
+			if terrain.tile(q.x, q.y) == Terrain.JUNGLE or terrain.has_trunk(q.x, q.y):
+				return false
+	return true
+
 ## The direction from a point on land to the nearest water (zero: none within reach).
 func _water_dir(p: Vector2) -> Vector2:
 	var best := Vector2.ZERO
@@ -1434,6 +1445,7 @@ func _survey_land() -> void:
 	var edges: Array = []     # [at the edge, hidden among the trees]
 	var trunks: Array = []    # [foot, radius, how high the bare trunk goes, tile]
 	var banks: Array = []     # [on the bank, in the water, along the bank]
+	var sunny := 0            # how many of them lie under the open sky (these come first)
 	var wades: Array = []     # [in the shallows, facing the water]
 	var sands: Array = []     # on the beach
 	var muds: Array = []      # [at the water's edge, in the water]
@@ -1492,7 +1504,12 @@ func _survey_land() -> void:
 			var d := _water_dir(p)
 			var w := p + d * (wd + 0.4)
 			if d != Vector2.ZERO and calm_water(w, 0.2):
-				banks.append([Vector3(p.x, ground_y(p), p.y), Vector3(w.x, Terrain.WATER_Y, w.y), atan2(d.x, d.y) + PI * 0.5])
+				var e := [Vector3(p.x, ground_y(p), p.y), Vector3(w.x, Terrain.WATER_Y, w.y), atan2(d.x, d.y) + PI * 0.5]
+				if _open_sky(t):
+					banks.push_front(e)   # (in the sun, where it can be seen: before those under the trees)
+					sunny += 1
+				else:
+					banks.append(e)
 				continue
 		if sea > 0.6 and Terrain.sea_beach() and wd > 0.3 and wd < 1.3 and kind == Terrain.SAND and sands.size() < 40 and free_at(p):
 			sands.append(Vector3(p.x, ground_y(p), p.y))
@@ -1556,7 +1573,7 @@ func _survey_land() -> void:
 	(bands["kera"] as Band).spots = edges
 	(bands["pelanduk"] as Band).spots = edges
 	(bands["tupai"] as Band).spots = trunks
-	(bands["biawak"] as Band).spots = banks
+	(bands["biawak"] as Band).spots = banks.slice(0, sunny) if sunny >= 3 else banks
 	(bands["pucung"] as Band).spots = wades
 	(bands["ketam"] as Band).spots = crabs
 	(bands["belacak"] as Band).spots = muds
@@ -3088,10 +3105,15 @@ static func fact_of(id: String) -> Array:
 
 ## A tap on the map: the name of the animal there, in one small line (in the player's language first, then the other
 ## two), and the first time one plain fact about it. False: no animal there.
-func tap(sp: Vector2) -> bool:
+func tap(sp: Vector2, man: Agents.Unit = null) -> bool:
 	var hit := pick(sp)
 	if hit.is_empty():
 		return false
+	if man != null and man.node != null:   # somebody is under the finger as well: whoever is nearer to it
+		var base := man.node.global_position
+		var near := Geometry2D.get_closest_point_to_segment(sp, rig.screen_of(base), rig.screen_of(base + Vector3.UP * 0.6))
+		if near.distance_to(sp) <= rig.screen_of(hit[1]).distance_to(sp):
+			return false
 	show_tag(hit[0], hit[1])
 	return true
 
