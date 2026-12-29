@@ -192,9 +192,29 @@ static func stack(goods: Array) -> ArrayMesh:
 			left -= n
 			row = maxi(1, row - 1)
 			y += 0.078
+		var beams := goods.count("tarah") * 3   # hewn timber: pale and square, laid crosswise on the logs or on two bearers
+		if beams > 0 and logs == 0:
+			for z: float in [-0.12, 0.12]:
+				b.box(0.07, 0.05, 0.07, -0.2, 0.0, z, Color(0.5, 0.36, 0.22), MB.WOOD)
+				b.box(0.07, 0.05, 0.07, 0.2, 0.0, z, Color(0.5, 0.36, 0.22), MB.WOOD)
+			y = 0.05
+		y -= 0.03 if logs > 0 else 0.0
+		var tier := 0
+		while beams > 0:
+			var n := mini(3, beams)
+			for q in n:
+				var c := Color(0.9, 0.74, 0.5).darkened(rng.randf() * 0.1)
+				var off := (q - (n - 1) * 0.5) * 0.11
+				if tier % 2 == 0:
+					b.box(0.56 + rng.randf() * 0.06, 0.062, 0.085, 0.0, y, off, c, MB.WOOD)
+				else:
+					b.box(0.085, 0.062, 0.34, off * 1.6, y, 0.0, c, MB.WOOD)
+			beams -= n
+			tier += 1
+			y += 0.064
 		var k := 0
 		for r: String in goods:
-			if r == "kayu":
+			if r == "kayu" or r == "tarah":
 				continue
 			var x := -0.18 + (k % 3) * 0.18
 			var z := (0.3 if logs > 0 else 0.0) + (k / 3) * 0.14

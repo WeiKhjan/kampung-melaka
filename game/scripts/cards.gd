@@ -235,6 +235,24 @@ const CARDS := {
 			"Kuil ini dibina pada zaman Belanda, namun saudagar Hindu dari India Selatan sudah bersembahyang di Melaka sejak zaman sultan lagi.",
 		],
 	},
+	"bangsal": {
+		"group": "building",
+		"title": ["木工棚", "The Carpenters' Shed", "Bangsal Tukang Kayu"],
+		"body": [
+			"那个年代的村子里没有锯子。木匠先剥掉树皮，把木材截成合适的长度，再把硬木楔子一个个敲进去，让木材顺着纹理裂开，然后用手斧（beliung）把裂面削平。好房子和船都不用铁钉：榫头对上卯眼，敲进木钉，再用藤条扎紧。",
+			"There was no saw in a village of this time. A carpenter stripped the bark, cut the log to length and drove hardwood wedges into it until it split along the grain, then dressed the rough face flat with the adze, the beliung. Good houses and boats used almost no iron: the joints were cut to fit, pinned with wooden pegs and bound with rattan.",
+			"Kampung pada zaman itu tidak mengenal gergaji. Tukang kayu membuang kulit balak, memotongnya mengikut panjang, lalu memukul baji kayu keras sehingga balak itu terbelah mengikut ira, kemudian menarah permukaannya dengan beliung hingga rata. Rumah dan perahu yang baik hampir tidak memakai besi: tanggamnya dipadankan, dipasak dengan kayu dan diikat dengan rotan.",
+		],
+	},
+	"busut": {
+		"group": "building",
+		"title": ["炭堆", "The Charcoal Mound", "Busut Arang"],
+		"body": [
+			"铁匠和炼锡的人都烧木炭。烧炭是很古老的办法：把木柴竖着堆好，盖上一层树叶，再盖上土，只在脚下留几个小气孔，顶上留一个出烟口。木柴在里面缺少空气，烧不成灰，慢慢闷成了炭。看火的人日夜守在旁边，哪里冒出火苗，就马上用土盖住。",
+			"Smiths and tin smelters both burned charcoal. The way of making it is very old: wood is stacked on end, covered with a layer of leaves and then with earth, with a few small air holes at the foot and a smoke hole at the top. Starved of air, the wood does not burn to ash but slowly chars. A watcher stays by the mound day and night and stops with earth any place where flame breaks through.",
+			"Tukang besi dan pelebur timah sama-sama membakar arang. Cara membuatnya sudah sangat lama: kayu disusun menegak, ditutup dengan selapis daun dan kemudian tanah, dengan beberapa lubang angin kecil di kaki dan satu lubang asap di puncak. Kerana kekurangan udara, kayu itu tidak menjadi abu tetapi perlahan-lahan menjadi arang. Seorang penjaga menunggu busut itu siang dan malam, dan menimbus dengan tanah mana-mana tempat api mula menjilat keluar.",
+		],
+	},
 	"tukang": {
 		"group": "building",
 		"title": ["铸剑铺", "The Keris Forge", "Bengkel Pandai Besi"],
