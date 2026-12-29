@@ -119,8 +119,17 @@ class Hold extends Node:
 			u.node.visible = true
 			u.node.position = Vector3(p.x, at.y, p.y)
 			u.node.rotation.y = atan2(d.x, d.y)
-			var ln: float = Chars.anim_info(q.anim).get("len", 1.0)
-			Chars.pose(u.node, q.anim, ln * (4.0 + fposmod(share + k * 0.13, 1.0)))
+			var info := Chars.anim_info(q.anim)
+			var ln: float = info.get("len", 1.0)
+			var phase := fposmod(share + k * 0.13, 1.0)
+			if info.get("loop", true):
+				Chars.pose(u.node, q.anim, ln * (4.0 + phase))
+			else:
+				# Plating and serving play once, measured from the first pose of the action.
+				var rig: Anim.Rig = u.node.get_meta(&"rig")
+				if rig.anim != q.anim:
+					Chars.pose_lod(u.node, q.anim, 0.0, 0)
+				Chars.pose_lod(u.node, q.anim, rig.t0 + ln * phase, 0)
 	func _ready() -> void:
 		process_priority = 100
 
@@ -167,11 +176,13 @@ static func pose(m: Node, what: String) -> void:
 	h.share = float(w[3]) if w.size() > 3 else 0.4
 	var ag := g.agents
 	var spare: Array = ag.folk.filter(func(u: Agents.Unit) -> bool: return u.age == 1 and u.visit == null)
-	for k in D.slots(b.id, b.lvl):
+	for k in mini(D.slots(b.id, b.lvl), spare.size()):
 		var u: Agents.Unit = spare.pop_back()
 		u.director = h
 		h.crew.append(u)
 	for k: int in [0, 1, 3, 4, 6]:   # some of the mats
+		if spare.is_empty():   # a fresh kampung may not have five more adults to sit down
+			break
 		var u: Agents.Unit = spare.pop_back()
 		var q: Array = ag._spots(b)[k]
 		var d := ag._dir(b, q[3])

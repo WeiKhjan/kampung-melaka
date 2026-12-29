@@ -135,6 +135,7 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 		_held = 3.5
 		_tour_progress = 0.0)
 	a.lead = _drive
+	g.court.walk = self
 	a.seen = func(u: Agents.Unit, d: Vector2) -> Vector2: return Front.face(self, u, d)
 
 # ---------- whom ----------
@@ -163,6 +164,8 @@ func follow() -> void:
 		ui.close_sheet()
 
 func can_walk(u: Agents.Unit) -> bool:
+	if g.court.is_sultan(u):   # the Sultan, on his birthday (Court)
+		return g.court.can_take()
 	return (u.role == "villager" or u.role == "kin") and u.ill <= 0.0 and u.director == null
 
 func walk() -> void:
@@ -177,6 +180,9 @@ func walk() -> void:
 	if ui.sheet.visible:
 		ui.close_sheet()
 	ui.bar.visible = false
+	if g.court.is_sultan(u):   # he does none of a villager's things: no errand, no line in the water, nobody's own
+		g.court.take()
+		return
 	a.take(u)
 	u.led = true
 	_cross = true
@@ -216,6 +222,8 @@ func as_me() -> void:
 func leave() -> void:
 	var u := who
 	meet.shut()
+	if mode == "walk" and g.court.is_sultan(u):
+		g.court.let_go()   # (he walks back to the Palace with his people)
 	if u != null and u.led:
 		_rise()
 		boat.quit(u)
@@ -394,6 +402,9 @@ func _place() -> void:
 ## they have been doing today; then what one can do.
 func _draw_card() -> void:
 	var u := who
+	if g.court.mine(u):   # the Sultan and his people have a card of their own
+		g.court.card(self)
+		return
 	var full := mode == "card"
 	if full and Luck.ms() > _about_at:
 		_about_at = Luck.ms() + 500
@@ -580,6 +591,8 @@ func about(u: Agents.Unit) -> Array:
 		out.append(thread)
 	if has_life(u) and u.pid > 0:
 		out.append(["sun", L.t("hy_age", [g.hayat.years(u)])])
+	if u.state == "recover" and (u.role == "pendekar" or u.role == "hero"):   # wounded: in a bed, or waiting for one and why (Wounded)
+		out.append(Wounded.about(g, u))
 	if g.sports.medal(u) != "":   # a garland won on Sports Day
 		out.append(["star", g.sports.medal(u)])
 	if u.role == "villager":
@@ -771,7 +784,7 @@ func _open_up(dt: float) -> void:
 		var l := local(b, u.pos)
 		var d := rig.dir()
 		var f := local(b, u.pos + Vector2(d.x, d.z)) - l
-		if Solid.hides(Solid.of(b), l.x, l.y, u.sl, Vector3(f.x, d.y, f.y)):
+		if Solid.hides(Solid.seen(b), l.x, l.y, u.sl, Vector3(f.x, d.y, f.y)):
 			_open_t = 0.8
 			var y := snappedf(u.lift + 0.3, 0.1)
 			if b != _open_b or absf(y - _open_y) > 0.05:
@@ -832,7 +845,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	var goal := (0.45 + 0.55 * want) * TOP * want if want > 0.12 else 0.0
 	if u.age != 1:
 		goal *= 0.8 if u.age == 2 else 0.9
-	goal *= sqrt(g.speed_at(u.pos))
+	goal *= sqrt(g.speed_at(u.pos)) * Court.pace(u)   # (the Sultan walks in state)
 	if u.tipsy > 0:
 		goal *= Agents.TIPSY_PACE   # tavern
 	u.vel = move_toward(u.vel, goal, dt * (3.4 if goal > u.vel else 5.5))
@@ -903,7 +916,7 @@ func stand(q: Vector2, y: float) -> float:
 		up = 0.3
 	elif b.id.begins_with("kubur"):
 		up = 0.05   # nobody steps on a grave
-	return Solid.floor_at(Solid.of(b), l.x, l.y, y, up, wet)
+	return Solid.floor_at(Solid.seen(b), l.x, l.y, y, up, wet)
 
 ## A point of the map in a building's own frame.
 func local(b: Game.Bld, q: Vector2) -> Vector2:
@@ -1087,7 +1100,7 @@ func do_deed(b: Game.Bld, d: Dictionary) -> void:
 		var off := (who.pos - _crew.pos).normalized() * 0.42
 		var to := _crew.pos + (off if off.length() > 0.1 else Vector2(0.42, 0.0))
 		_deed_to = [to, _crew.lift, _crew.pos - to, ""]
-		who.path = a.indoors(b, who.pos, to)
+		who.path = a.indoors(b, who.pos, to, true)
 		who.pi = 0
 		who.speed = D.WALK * 0.8
 		who.walking = true
@@ -1116,9 +1129,11 @@ func _begin_deed(b: Game.Bld, d: Dictionary, errand: bool) -> void:
 	u.pi = 0
 	u.walking = false
 	if not _deed_to.is_empty() and u.pos.distance_to(_deed_to[0]) > 0.06:
-		u.path = a.indoors(b, u.pos, _deed_to[0])
+		u.path = a.indoors(b, u.pos, _deed_to[0], true)
 		u.speed = D.WALK * 0.8
 		u.walking = true
+	if b.id == "kandang" and not errand:
+		PenBeast.invite(b, u, d.get("anim", ""))   # the pen's buffalo comes to whoever lends a hand with it
 	_acts_key = "-"
 
 ## Where a deed is done: at a free guest's place of its sort, at a point of the plan, or ([]) just here.
@@ -1206,7 +1221,7 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 	if to.length() > 0.05:
 		a._face(u, to, dt)
 	u.seat = _deed.get("seat", _deed_to[3] if not _deed_to.is_empty() else "")
-	u.anim = _deed["anim"]
+	u.anim = _deed["anim"] if b.id != "kandang" else PenBeast.shown(u, b, _deed["anim"])   # with its buffalo, if it is there
 	if act_t >= float(_deed.get("secs", 8.0)) or (play != null and play.over):
 		_deed_done(u, b)
 
@@ -1446,7 +1461,7 @@ func _do(what: String) -> void:
 				var q := u.beat
 				if q.here:
 					u.perch_y = q.y
-				u.path = a.indoors(b, u.pos, a._world(b, q.x, q.z) if not q.here else a._spot_of(b, u))
+				u.path = a.indoors(b, u.pos, a._world(b, q.x, q.z) if not q.here else a._spot_of(b, u), true)
 				u.pi = 0
 				u.walking = u.path.size() > 0
 				u.speed = D.WALK
@@ -1508,6 +1523,9 @@ func u_can_drink() -> bool:
 	return _at_tavern() and who.age > 0 and who.tipsy < D.CUPS_MAX and who.visit.staffed() and g.stock_of(who.visit, "tuak") >= 1.0
 
 func _actions() -> void:
+	if g.court.is_sultan(who):   # alms, a blessing, the seat: no work for him
+		g.court.buttons(self)
+		return
 	var l: Array = []
 	var here: Game.Bld = near_place() if act == "" and not boat.on else null   # asked once: the answer may change between two askings
 	var fd := -1       # the thing on the ground at hand

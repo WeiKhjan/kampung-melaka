@@ -211,25 +211,32 @@ static func _adze_dress(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	var n := int(t / 2.4)
 	var b1 := _blow(c, 0.02, 0.98)
 	var b2 := _blow(c, 1.22, 1.9)
-	var up := maxf(b1.x, b2.x * 0.62)
+	# Alternate a deep cut with a lighter finishing pass, sighting down the grain before lifting.
+	var finish := (n + r.seed) % 2 != 0
+	var sight := Anim.hill(c, 0.0, 0.2, 0.34, 0.68) if finish else 0.0
+	var up := maxf(b1.x * (0.68 if finish else 1.0), b2.x * (0.48 if finish else 0.62))
 	var hit := maxf(b1.y, b2.y)
 	var drag := Anim.bump(c, 0.98, 1.3) + Anim.bump(c, 1.9, 2.18)     # the edge is drawn back toward the toes
 	var along := 0.012 * sin(float(n + r.seed) * 2.1)                  # each pair of strokes a little farther along
 	AnimsWork._feet(p, r, 0.05, 0.004, 0.3)
-	p[J.HIPS] = Vector3(0, -0.03 - hit * 0.014 + up * 0.006, -0.032 + hit * 0.006)
+	var shift := 0.012 * (b1.x - b2.x)
+	p[J.HIPS] = Vector3(shift, -0.03 - hit * 0.014 + up * 0.006, -0.032 + hit * 0.006)
 	p[J.HIPR] = Vector3(0.3 + hit * 0.09 - up * 0.06, 0, 0)
-	p[J.CHEST] = Vector3(0.4 - up * 0.22 + hit * 0.14, up * 0.06, 0)
-	p[J.HEAD] = Vector3(0.14 - up * 0.1 + hit * 0.06, 0, 0)
+	p[J.CHEST] = Vector3(0.4 - up * 0.22 + hit * 0.14 + sight * 0.08, up * 0.06, -shift * 5.0)
+	p[J.HEAD] = Vector3(0.14 - up * 0.1 + hit * 0.06 - sight * 0.22, sight * 0.2 - shift * 7.0, sight * 0.14)
 	var at := Vector3(-0.012, 0.236, 0.12).lerp(Vector3(-0.03, 0.275, 0.1), up).lerp(Vector3(0.0, 0.222 + drag * 0.004, 0.132 + along - drag * 0.03), hit)
 	var turn := AnimsWork._mix(AnimsWork._mix(Vector3(2.45, 0, 0.1), Vector3(1.55, 0, 0.16), up), Vector3(3.0 + drag * 0.14, 0, 0), hit)
 	AnimsWork._two(p, r, at, turn, -0.045, 0.5)
 	p[J.PROP_P] = Vector3.ZERO
 	var since := c - 0.98 if c < 1.9 else c - 1.9
 	if c >= 0.98:
-		AnimsWork._burst(p, J.PROP2_P, Vector3(0.0, 0.095, 0.11 + along), Vector3(0.05 if c < 1.9 else -0.05, 0.04, 0.3), 0.075, since / 0.46, 0.06 if c < 1.9 else 0.04)
+		var side := 1.0 if c < 1.9 else -1.0
+		var strength := (0.76 if finish else 1.0) * (1.0 if c < 1.9 else 0.72)
+		AnimsWork._burst(p, J.PROP2_P, Vector3(0.0, 0.095, 0.11 + along), Vector3(side * 0.12, 0.016, 0.18 + strength * 0.12), 0.092 * strength, since / 0.46, 0.069 * strength)
+		p[J.PROP2_R].x = side * since * 11.0
 	else:
 		p[J.PROP2_S] = NONE
-	p[J.FACE] = Vector3(0.12 + hit * 0.25, drag * 0.3, -0.45)
+	p[J.FACE] = Vector3(0.12 + hit * 0.25, drag * 0.3, -0.45 + sight * 0.7)
 	p[J.EXPR].x = 4.0 if drag > 0.5 else 0.0
 
 static func _peg_joint(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
@@ -377,8 +384,10 @@ static func _draw_charcoal(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: fl
 	# ---- three pulls of the rake
 	var out := 0.0      # reached out over the heap
 	var pull := 0.0     # drawn back to the feet
+	var sweep := 0.0    # left, centre, right across the heap
 	for k in 3:
 		var a := 0.15 + k * 1.1
+		sweep += (k - 1) * Anim.hill(c, a, a + 0.36, a + 0.56, a + 1.08)
 		out += Anim.hill(c, a, a + 0.38, a + 0.46, a + 0.9)
 		pull += Anim.hill(c, a + 0.46, a + 0.9, a + 0.95, a + 1.08)
 	var raking := 1.0 - Anim.seg(c, 3.5, 3.95) + Anim.seg(c, 6.6, 7.05)
@@ -389,25 +398,28 @@ static func _draw_charcoal(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: fl
 	p[J.HIPS] = Vector3(low * 0.012, -0.016 - out * 0.016 - low * 0.05, -0.012 + out * 0.012 - pull * 0.016 - low * 0.012)
 	p[J.HIPR] = Vector3(0.1 + out * 0.14 + low * 0.3, low * 0.12 + tip * 0.12, 0)
 	p[J.CHEST] = Vector3(0.2 + out * 0.2 - pull * 0.1 + low * 0.36, tip * 0.3 - scoop * 0.06, 0)
-	p[J.HEAD] = Vector3(0.1 - low * 0.14, tip * 0.2, 0)
+	p[J.HEAD] = Vector3(0.1 - low * 0.14, tip * 0.2 + sweep * 0.2, pull * 0.055)
 	var grip := Vector3(-0.02, 0.21, 0.04).lerp(Vector3(-0.01, 0.2, 0.095), out).lerp(Vector3(-0.03, 0.22, -0.016), pull)
 	var turn := AnimsWork._mix(AnimsWork._mix(Vector3(2.05, 0, 0), Vector3(2.2, 0, 0), out), Vector3(2.36, 0, 0), pull)
-	if raking > 0.5:
-		AnimsWork._two(p, r, grip, turn, -0.1, 0.45)
-	else:   # the rake stands in the right hand like a staff while the left fills the basket
-		Anim.hand(p, R, Vector3(-0.13, 0.2 - low * 0.03, 0.07), ROOT, 0.5)
-		p[J.ITEM_R] = Vector3(0.12, 0, 0.1)
+	turn.y += sweep * 0.14
+	AnimsWork._two(p, r, grip, turn, -0.1, 0.45)
+	if raking < 1.0:
+		# Stand the rake upright to the right as the left hand lets go and fills the basket.
+		var staff := Vector3(-0.13, 0.2 - low * 0.03, 0.07)
+		p[J.TGT_R] = staff.lerp(p[J.TGT_R], raking)
+		p[J.ITEM_R] = AnimsWork._mix(Vector3(0.12, 0, 0.1), turn, raking)
 		var from := Vector3(0.03, 0.05, 0.17)
 		var over := Vector3(0.15, 0.2, 0.1)
 		var hand_l := Vector3(0.1, 0.16, 0.12).lerp(from, scoop).lerp(over, tip)
-		Anim.hand(p, L, hand_l, ROOT, 0.5)
+		p[J.TGT_L] = hand_l.lerp(p[J.TGT_L], raking)
 		p[J.HND_L] = Vector3(tip * 1.1, 0, 0)
 	p[J.PROP_P] = Vector3(0.16, 0, 0.1)
 	# the charcoal: a little heap that comes with the rake, then handfuls falling into the basket
 	if c < 3.5:
 		var head := grip + Quaternion.from_euler(turn) * Vector3(0, 0.3, 0)
-		var lumps := Vector3(0.0, 0.02, lerpf(HEAP_Z - 0.04, 0.17, pull))
-		p[J.PROP2_P] = Vector3(0.0, 0.02, minf(lumps.z, head.z + 0.02)) if pull > 0.02 else Vector3(0.0, 0.02, 0.17)
+		# Bring the loose coals forward with the teeth, without jumping back to the heap after each pull.
+		var reach := minf(HEAP_Z - 0.04, head.z + 0.02)
+		p[J.PROP2_P] = Vector3(head.x * out, 0.02, lerpf(0.17, reach, out))
 		p[J.PROP2_R] = Vector3(0, pull * 0.8, 0)
 		p[J.PROP2_S] = Vector3(0.06, 0.03, 0.05) * (0.5 + 0.5 * minf(1.0, c / 1.2))
 	elif tip > 0.5:

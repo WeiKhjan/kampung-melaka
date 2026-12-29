@@ -60,7 +60,7 @@ const PIT := {"india": Vector2(0.62, 0.36), "kadazan": Vector2(1.12, 0.52)}   # 
 const DEPTH := {"melayu": 0.14, "cina": 0.24, "india": 0.17, "kadazan": -0.02, "iban": 0.2}   # how far down (the jar stands in a hollow)
 const REST := Vector2(0.3, 0.0)                     # where it waits, in the frame of the grave (x right, z front), times `side`
 const HEAP := Vector2(0.0, 0.56)                    # where the earth is heaped, likewise: both on the side the camera is on, and low
-const QUIET := ["mourn", "idle", "gong_beat"]       # what goes on as it is while the others work
+const QUIET := ["mourn", "idle", "gong_mourn"]       # what goes on as it is while the others work
 
 var ev: Events
 var f: Festival
@@ -70,6 +70,13 @@ var grave: Array = []          # the entry of Events.graves that this is
 var water := false             # the ashes are given to the water: no grave is opened
 var edge := 0.8                # at the water: how far in front of the place the water begins
 var side := Vector2.ONE        # on which side of the grave the camera is (x and z, each 1 or -1): the people stand on the other
+var rest := REST               # where what is laid to rest waits, in the frame of the grave (in a burial ground: where there is room, Pusara)
+var across := false            # it waits lying across (at the head or the foot of the grave), and is turned as it is carried over
+var heap_k := 1.0              # a smaller heap where there is little room
+var rest_up := 0.0             # how much higher the ground is where it waits (the edge of a paved path)
+var heap := HEAP               # where the earth is heaped, likewise
+var lift := 0.0                # how high the ground of the grave lies (a burial ground on a slope)
+var bed := 0.0                 # how much higher than the grass it lies (on a bed of stone): the opening is drawn on top of that
 var t := 0.0
 var step := "ground"
 var seen: Array[String] = ["ground"]
@@ -94,6 +101,8 @@ static func begin(events: Events, a: FestActs.Scene, e: Array, by_water: bool, r
 	b.grave = e
 	b.water = by_water
 	b.side = cam_side
+	b.rest = REST * cam_side
+	b.heap = HEAP * cam_side
 	b.edge = water_at
 	b._born = Engine.get_process_frames()
 	for r: Array in roles:
@@ -123,9 +132,10 @@ func over() -> bool:
 func in_earth(q: Vector2) -> bool:
 	if absf(q.x) < ModelsBurial.PIT_W * 0.5 + 0.07 and absf(q.y) < ModelsBurial.PIT_D * 0.5 + 0.07:
 		return true
-	if q.distance_to(HEAP * side) < 0.24:
+	if q.distance_to(heap) < 0.24 * heap_k:
 		return true
-	return absf(q.x - REST.x * side.x) < 0.16 and absf(q.y - REST.y * side.y) < 0.33
+	var long := 0.16 if PIT.has(comm) else 0.33   # (an urn, a jar: small)
+	return absf(q.x - rest.x) < (long if across else 0.16) and absf(q.y - rest.y) < (0.16 if across else long)
 
 ## Does somebody standing here stand between the camera and the grave?
 func in_view(q: Vector2) -> bool:
@@ -164,7 +174,7 @@ func _build() -> void:
 	var g := f.g
 	var at := Vector2(grave[1], grave[2])
 	root = Node3D.new()
-	root.position = Vector3(at.x, g.terrain.walk_y(at.x, at.y), at.y)
+	root.position = Vector3(at.x, g.terrain.walk_y(at.x, at.y) + lift, at.y)
 	root.rotation.y = float(grave[3])
 	f.add_child(root)
 	for q in act.props:   # candles, lamps and offerings wait until the grave is closed
@@ -187,7 +197,9 @@ func _build() -> void:
 		root.add_child(m)
 		_n["casket" if id == CASKET[comm] else id] = m
 	if _n.has("heap"):
-		(_n["heap"] as Node3D).position = Vector3(HEAP.x * side.x, 0, HEAP.y * side.y)
+		(_n["heap"] as Node3D).position = Vector3(heap.x, 0, heap.y)
+		(_n["pit"] as Node3D).position.y = bed
+		(_n["mound"] as Node3D).position.y = bed
 	_things()
 	ev._show()
 
@@ -223,7 +235,7 @@ func _things() -> void:
 	pit.scale = Vector3(open.x * k, 1.0, open.y * k)
 	var heap: Node3D = _n["heap"]
 	heap.visible = dig > 0.02 and fill < 0.98 and not is_set
-	heap.scale = Vector3.ONE * maxf(0.05, dig * (1.0 - fill * 0.9)) * (0.7 if open.y < 0.6 else 1.0)
+	heap.scale = Vector3.ONE * maxf(0.05, dig * (1.0 - fill * 0.9)) * (0.7 if open.y < 0.6 else 1.0) * heap_k
 	var mound: Node3D = _n["mound"]
 	mound.visible = fill > 0.0 and not is_set and comm != "kadazan"
 	mound.scale = Vector3(open.x, maxf(0.05, fill), open.y)
@@ -231,7 +243,8 @@ func _things() -> void:
 	var over := _u(t, AT["lower"], float(AT["lower"]) + 2.4)
 	var down := _u(t, float(AT["lower"]) + 2.4, float(AT["earth"]) - 0.4)
 	var depth: float = DEPTH[comm]
-	cas.position = Vector3(REST.x * side.x * (1.0 - over), sin(over * PI) * 0.035 - down * depth, REST.y * side.y * (1.0 - over))
+	cas.position = Vector3(rest.x * (1.0 - over), sin(over * PI) * 0.035 + rest_up * (1.0 - over) - down * depth, rest.y * (1.0 - over))
+	cas.rotation.y = PI * 0.5 * (1.0 - over) if across else 0.0
 	cas.visible = started and not is_set and (down < 1.0 or depth < 0.0)   # (it came with them: nothing lies there alone)
 	if _n.has("ropes"):
 		(_n["ropes"] as Node3D).visible = t >= float(AT["dig"]) + 6.0 and t < float(AT["earth"]) and not is_set

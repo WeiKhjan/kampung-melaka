@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## The order, nearest first (tiers() builds it, choose() draws from it):
 ##   hush    a funeral, the graves, a house in mourning, the grieving: the respectful sets (RESPECT) and nothing else
-##   ill     somebody who is ill
+##   ill     somebody who is ill, or a wounded warrior
 ##   scene   the scene the speaker has a part in or stands watching: the day's feast and their part in it (host or
 ##           guest; eating, looking on, the fireworks), a wedding, a new baby, Sports Day, a fire, a flood, the
 ##           small things of the night, the day's story
@@ -74,7 +74,7 @@ static func sets() -> Dictionary:
 static func tier_of(k: String) -> String:
 	if RESPECT.has(k):
 		return "hush"
-	if k == "ill":
+	if k == "ill" or k.begins_with("hurt_"):
 		return "ill"
 	if k.begins_with("part_") or k.begins_with("sport_") or k.begins_with("night_") or k.begins_with("th_") or k.begins_with("water_") or k in ["fire", "flood", "wed_family", "wed_guest", "wed_child", "birth_family", "birth_guest"]:
 		return "scene"
@@ -163,7 +163,7 @@ static func hush(g: Game, u: Agents.Unit, act: Festival.Act = null) -> String:
 
 ## Somebody who says nothing at all just now: asleep, at prayer, leading a rite, or in a scene of worship.
 static func silent(g: Game, u: Agents.Unit, act: Festival.Act = null) -> bool:
-	if u.role == "clergy" or u.gone or u.dead or u.anim == "sleep" or PRAYING.has(u.anim) or not is_instance_valid(u.node) or not u.node.visible:
+	if u.role == "clergy" or u.gone or u.dead or u.anim in ["sleep", "hurt_lie", "hurt_doze"] or PRAYING.has(u.anim) or not is_instance_valid(u.node) or not u.node.visible:
 		return true
 	if not g.agents.raid.is_empty() or u.state in ["fight", "advance", "flee"]:   # (no small talk while raiders are ashore)
 		return true
@@ -215,6 +215,8 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 		return []
 	if u.ill > 0.0:
 		return [["ill", ["ill"]]]
+	if u.state == "recover":   # a wounded warrior: waiting at the arena, on the way to a bed, in it (Wounded)
+		return [["ill", ["hurt_bed" if u.lying else ("hurt_way" if u.visit != null else "hurt_wait")]]]
 	var today: Dictionary = f.today if f != null else {}
 	var mine := host(today, u)
 	var watching := act != null and u.director == null

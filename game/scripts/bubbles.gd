@@ -76,7 +76,7 @@ func frame(dt: float) -> void:
 			continue
 		due.erase(d)
 		var m: Agents.Unit = d[0]
-		if says.size() <= MAX and _can(m, s) and not has(m):
+		if says.size() <= MAX and _can(m, s) and not has(m) and not g.court.minds(m):
 			var back := Says.reply(g, m, d[1])
 			if showing().has(back) and now < float(d[2]) + 2.0:   # (the same words are over a head: in a moment)
 				due.append([m, d[1], now + 0.4])
@@ -98,7 +98,7 @@ func frame(dt: float) -> void:
 		for u: Agents.Unit in l:
 			if says.size() >= MAX:
 				return
-			if u == w.who or u == w.meet.m or now < float(quiet.get(u.serial, 0.0)):
+			if u == w.who or u == w.meet.m or g.court.minds(u) or now < float(quiet.get(u.serial, 0.0)):
 				continue
 			var hail := u.gr > 0.6 and u.gm != null and Says.begins(g, u, u.gm)
 			var talks := u.anim == "talk" or (Says.ALOUD.has(u.anim) and (u.serial + slot) % 3 == 0)
