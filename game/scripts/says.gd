@@ -54,7 +54,7 @@ static var _memo := {}            # serial -> [salt, language, words]: the card 
 
 ## The lines of a set ([] = there is no such set).
 static func lines(key: String) -> Array:
-	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, Talk.LINES]:
+	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, Talk.LINES, BoatTrips.WORDS]:
 		if t.has(key):
 			return t[key]
 	return []
@@ -65,7 +65,7 @@ static func has(key: String) -> bool:
 ## Every set there is, with the tier it is spoken in (for the check and the report).
 static func sets() -> Dictionary:
 	var out := {}
-	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, Talk.LINES]:
+	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, Talk.LINES, BoatTrips.WORDS]:
 		for k: String in t:
 			out[k] = tier_of(k)
 	return out
@@ -76,7 +76,7 @@ static func tier_of(k: String) -> String:
 		return "hush"
 	if k == "ill" or k.begins_with("hurt_"):
 		return "ill"
-	if k.begins_with("part_") or k.begins_with("sport_") or k.begins_with("night_") or k.begins_with("th_") or k in ["fire", "flood", "wed_family", "wed_guest", "wed_child", "birth_family", "birth_guest"]:
+	if k.begins_with("part_") or k.begins_with("sport_") or k.begins_with("night_") or k.begins_with("th_") or k.begins_with("boat_") or k in ["fire", "flood", "wed_family", "wed_guest", "wed_child", "birth_family", "birth_guest"]:
 		return "scene"
 	if k.begins_with("f_"):
 		return "feast"
@@ -256,6 +256,8 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 			pass
 		_:
 			_add(sc, [topic, "part_watch" if watching and not topic.begins_with("night_") else ""])
+	if u.director != null and u.director == g.boats:   # on the way to the landing boat, waiting for it, in it
+		_add(sc, g.boats.words(u))
 	if not sc.is_empty():
 		out.append(["scene", sc])
 	# the feast: the day, the day before, the morning after

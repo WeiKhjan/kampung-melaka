@@ -25,7 +25,7 @@ export GODOT=${GODOT:-godot}
 
 # --check=NAME in the game, one after the other as a player would do it. The long ones first, so that none is left alone at the end.
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
-	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan"
+	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan boattrip"
 # tools/test_NAME.gd
 TESTS="font sound models motion weather rendering saves places boats cabaran"
 # visitors at each of the eleven places
@@ -71,6 +71,7 @@ how() {
 		land) ARGS+=(--check=land); WELL="^LAND all well" ;;   # in a new kampung, not in the big town
 		wayang) ARGS+=(--demo=city --placed=wayang --check=wayang); WELL="^WAYANG all well" ;;   # the big town has no shadow-play stage: one is placed
 		shore) ARGS+=(--demo=city --placed=wakaf,ikan_bakar --check=shore); WELL="^SHORE all well" ;;   # the two places on the shore as well
+		boattrip) ARGS+=(--demo=town --check=boattrip); WELL="^BOATTRIP all well" ;;   # a kampung of some fifty people, as most are
 		*) ARGS+=(--demo=city --check="$1"); WELL="^$up all well" ;;
 	esac
 	case "${ARGS[*]}" in *--check=*) ARGS+=(--shot="$LOGS/$1.png" --wait=2) ;; esac

@@ -195,6 +195,8 @@ func _ready() -> void:
 		ReviewPaddy.pose(self, arg("paddy"))
 	if arg("wood") != "":   # review: --wood=<step>[,<pieces>]: the Carpenters' Shed and the Charcoal Mound staffed and kept at that step of a batch
 		ReviewWood.pose(self, arg("wood"))
+	if arg("boat") != "":   # review: --boat=<people>[,<state>[,<landing>]]: a party sent to a landing's boat, the camera on it
+		ReviewBoat.pose(self, arg("boat"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
 		ReviewGrill.pose(self, arg("grill"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
@@ -559,6 +561,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "sultan":
 			await ReviewSultan.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "boattrip":   # the boatman's boat at the landings (ReviewBoat)
+			await ReviewBoat.check(self)
 			get_tree().quit()
 			return
 		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture
@@ -1094,6 +1100,12 @@ func _on_tap(sp: Vector2) -> void:
 					ui.toast(L.t("marked"), 0)
 				else:
 					ui.toast(L.t("need_hunter"), 1)
+		return
+	var bt: BoatTrips.Boat = game.boats.pick(sp, rig) if walk.mode == "" else null   # the landing boat: who is aboard, where it is going
+	if bt != null and not ui.sheet.visible and (bt.state != "moor" or game.agents.pick_person(sp, rig) == null):
+		sfx.play("tap")
+		var c: Array = game.boats.card(bt)
+		ui.show_card(c[0], c[1], c[2])
 		return
 	var man := game.agents.pick_person(sp, rig)
 	if man != null and not ui.sheet.visible:
