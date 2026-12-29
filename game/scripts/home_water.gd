@@ -918,7 +918,13 @@ func report() -> String:
 			homes += 1
 			have += jar(b)
 			all += room(b)
-	return "%d homes, %d Wells, the jars %d %% full, %d loads fetched, the most out at once %d; short now %d, at the worst %d, %.0f home-minutes in all; happiness %.1f lower for it" % [homes, g.count("perigi"), int(100.0 * have / maxf(1.0, all)), int(fetched / TRIP), most, _short, worst, dry_time / 60.0, dip()]
+	var keepers := 0
+	var lying := 0.0
+	for b in g.blds:
+		if b.id == "perigi":
+			keepers += b.workers
+			lying += g.stock_of(b, "air")
+	return "%d homes, %d Wells with %d keepers (water at them %d, in the stores %d), the jars %d %% full, %d loads fetched, the most out at once %d; short now %d, at the worst %d, %.0f home-minutes in all; happiness %.1f lower for it" % [homes, g.count("perigi"), keepers, int(lying), int(g.res.get("air", 0.0)), int(100.0 * have / maxf(1.0, all)), int(fetched / TRIP), most, _short, worst, dry_time / 60.0, dip()]
 
 # ---------- the save ----------
 
