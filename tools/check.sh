@@ -24,7 +24,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 export GODOT=${GODOT:-godot}
 
 # --check=NAME in the game, one after the other as a player would do it. The long ones first, so that none is left alone at the end.
-ROLEPLAY="eventcam carry panels customs guide sport stock buildcard life update wayang feel kisah deeds view fell games notes loading
+ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist life update wayang feel kisah deeds view fell games notes loading
 	fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb"
 # tools/test_NAME.gd
 TESTS="font sound models motion weather rendering saves places boats cabaran"

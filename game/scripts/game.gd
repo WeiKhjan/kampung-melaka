@@ -1665,6 +1665,11 @@ func stock_take(b: Bld, r: String, n: float) -> float:
 			b.stock.erase(r)
 	return got
 
+## A workshop good is known once a building that makes it stands or some of it is in the stores. Any other good is
+## always known.
+func good_known(r: String) -> bool:
+	return not D.WORKSHOP_GOODS.has(r) or Chain.met(self, r)
+
 # --- ingredients: a recipe is D.B[id]["in"] -> D.B[id]["out"] ---
 
 ## What a building keeps in its own stock to work with, and how much of each fits: ingredients for a few batches
@@ -3635,6 +3640,8 @@ func info_rows(b: Bld) -> Array:
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(need)], "bad" if stock_of(b, k) < need - 0.01 else "", "tip_in"))
 	var any: Dictionary = def.get("any", {})
 	for k: String in any:
+		if not good_known(k):
+			continue
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(any[k])], "bad" if _any_pick(b) == "" else "", "tip_any"))
 	for k: String in def.get("keep", {}):
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(round(stock_cap(b, k)))], "warn" if stock_of(b, k) < 1.0 else "", "tip_keep"))
@@ -3643,6 +3650,8 @@ func info_rows(b: Bld) -> Array:
 	if def.has("sell"):
 		var abroad: bool = def.get("abroad", false)
 		for k: String in def["sell"]:
+			if not good_known(k):
+				continue
 			out.append(_row(k, "×%d" % int(stock_of(b, k)), "", "tip_sell_abroad" if abroad else "tip_sell"))
 	if int(b.sold) > 0 and (b.id == "warung" or def.has("pour") or def.has("grill") or (def.has("sell") and not def.get("abroad", false))):
 		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_sold"))
