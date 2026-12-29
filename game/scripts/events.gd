@@ -523,11 +523,11 @@ func last_walk() -> Festival.Act:
 		a.setup_line(line)
 	a.stay = 5.0
 	a.until = 0.15
-	a.tick_cb = func(x: Festival.Act, dt: float) -> void:
-		if SCATTER.has(c):
+	if SCATTER.has(c):   # (the Chinese ground lies on a slope: whoever walks up its path walks on it)
+		a.tick_cb = func(x: Festival.Act, dt: float) -> void:
 			f.strew.lead(x, dt, SCATTER[c])
-		if gv != null:
-			_climb(x, gv)
+			if gv != null:
+				_climb(x, gv)
 	return a
 
 ## Whoever walks in a burial ground that lies on a slope walks on the slope.

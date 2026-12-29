@@ -109,7 +109,8 @@ static func _snap(m: Node, file: String) -> void:
 
 ## With a window, --shot=<file>, --pick=<community> and --inside: the way in its burial ground (built here if the
 ## town has none), in four pictures by day and four in the rain: <file>_day_1.png the procession coming in by the
-## gate, _2 the rite at the open grave, _3 the grave closed and the family about it, _4 a later visit.
+## gate, _2 the rite at the open grave, _3 the grave closed and the family about it, _4 a later visit, _5 the graves
+## on the community's feast. --graves=<n>: so many older graves in the ground; --turn=<0..3>: the ground turned so.
 static func _film_in(m: Node, c: String) -> void:
 	var g: Game = m.game
 	var f: Festival = g.fest
@@ -192,6 +193,28 @@ static func _film_in(m: Node, c: String) -> void:
 			await _snap(m, file + "4.png")
 			print("BURIAL picture %s 4 of %s: the visit, %d people" % [sky, c, vis.parts.size()])
 			f._close(vis)
+		f.stop_all(true)
+		# the graves on the community's feast (Raya, Qingming, the eve of the three others)
+		g.sky.t = 0.12
+		f.strew.sweep()
+		var feast: Festival.Act = FestActs.graves(f, "qingming" if c == "cina" else "raya") if c in ["melayu", "cina"] else FestActs.remember(f, c)
+		if feast != null:
+			f.snap_for = 4
+			f.run(feast, "main")
+			await _frames(m, 6)
+			m.moments.eye.go(func() -> Vector3: return Vector3(v.at(1.5, 1.5).x, 0, v.at(1.5, 1.5).y), 6.5)
+			await m.get_tree().create_timer(4.0, true, false, true).timeout
+			for q in 40:
+				for x: Festival.Act in f.acts:
+					if x.tick_cb.is_valid():
+						x.tick_cb.call(x, 0.1)
+				f.strew.step(0.1)
+			await _snap(m, file + "5.png")
+			var there := 0
+			for x: Festival.Act in f.acts:
+				there += x.parts.size()
+			print("BURIAL picture %s 5 of %s: the graves on the feast, %d people" % [sky, c, there])
+			f._close(feast)
 		f.stop_all(true)
 
 ## One funeral of a community from the arrival at the grave to the prayers, step by step. Held in its burial ground
