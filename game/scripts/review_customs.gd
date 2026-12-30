@@ -401,6 +401,7 @@ static func check(m: Node) -> void:
 	_saved(g)
 	_walked(m, g)
 	_by_themselves(g)
+	_made_again(g)
 	if bad.is_empty():
 		print("CUSTOMS all well")
 	else:
@@ -790,6 +791,68 @@ static func _called_away(g: Game) -> void:
 			y.gone = false
 	run(g, 0.5)
 	_ok(c.rites.is_empty(), "nothing is left over")
+
+## One of the two turns sixty in the middle (Hayat makes the grown again as elders, Agents.relook): not while the
+## custom is played, but when it is over. And a figure that is made again in the middle of one all the same ends it
+## for both: what was measured for the two as they stood is not theirs any more.
+static func _made_again(g: Game) -> void:
+	var a := g.agents
+	var c := g.customs
+	var hy := g.hayat
+	c.off = true
+	c.stop_all()
+	_calm(g)
+	g.sky.t = 0.3
+	var where := _spot(g)
+	var r := stage_pair(g, "salam", where, 1.0)
+	if r == null or hy == null or not hy.knows(r.a):
+		_ok(false, "salam begins (grown old in the middle)")
+		return
+	var x := r.a
+	var y := r.b
+	var node := x.node
+	hy.life(x)["aged"] = true   # sixty this morning
+	hy._t = 0.0
+	hy.tick(0.05)
+	run(g, 0.2)
+	_ok(c.rites.has(r) and r.playing and x.age == 1 and x.node == node and is_instance_valid(node), "one of the two turns sixty in the middle of a custom: they finish it as they are")
+	var t := 0.0
+	while c.rites.has(r) and t < 20.0:
+		run(g, 0.1)
+		t += 0.1
+	hy._t = 0.0
+	hy.tick(0.05)
+	run(g, 0.2)
+	_ok(not c.rites.has(r) and x.age == 2 and x.node != node and is_instance_valid(x.node) and _free(x) and _free(y), "and look their years when it is over (%.1f s later); both are free" % t)
+	# the figure of one is made again in the middle all the same: while one of them still walks up, and while they play
+	for at: float in [-1.0, 1.0]:
+		var two := _two(g, where, CAST["salam"][0], CAST["salam"][1])
+		if two.is_empty():
+			_ok(false, "two more for a salam")
+			return
+		x = two[0]
+		y = two[1]
+		x.pos = where + Vector2(-0.3, 0.3)
+		y.pos = where + Vector2(0.3, -0.3)
+		a._place(x)
+		a._place(y)
+		if not c.start("salam", x, y, "jumpa"):
+			_ok(false, "salam begins (made again)")
+			return
+		r = c.last
+		run(g, 0.05)
+		var guard := 0
+		while at > 0.0 and not r.playing and c.rites.has(r) and guard < 200:
+			run(g, 0.05)
+			guard += 1
+		if at > 0.0:
+			run(g, at)
+		var began := c.rites.has(r) and r.playing == (at > 0.0)
+		node = x.node
+		a.relook(x)
+		run(g, 0.2)
+		_ok(began and x.node != node and not c.rites.has(r) and _free(x) and _free(y), "a figure made again %s: the custom is left, and both are free" % ("in the middle of one" if at > 0.0 else "while one of them walks up to the other"))
+	c.stop_all()
 
 ## Children who are on their way to a game together, or waiting at the place for one another, are left to it: a custom
 ## that took one of them would end the game for all. Somebody alone at a thing of their own may be called.

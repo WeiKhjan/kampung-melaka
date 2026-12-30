@@ -598,17 +598,19 @@ func tick(dt: float) -> void:
 		_seek_t = 1.0
 		_seek()
 
-## Still theirs to finish? Not once either has been called away, taken ill, taken in hand, or is gone.
+## Still theirs to finish? Not once either has been called away, taken ill, taken in hand, or is gone; nor once
+## either is another figure than the one it began with (Agents.relook: grown old in the middle of it, say). What was
+## measured for the two as they stood is not theirs any more, and the figure it was measured on is no more.
 func _holds(r: Rite, u: Agents.Unit, other: Agents.Unit) -> bool:
-	return not u.gone and not u.dead and is_instance_valid(u.node) and u.node.visible and u.director == null and not u.held and u.ill <= 0.0 \
-		and not u.lying and not u.fighter and u.gr > 0.0 and u.gm == other and u.rite != ""
+	return not u.gone and not u.dead and is_instance_valid(u.node) and u.node == (r.na if u == r.a else r.nb) and u.node.visible \
+		and u.director == null and not u.held and u.ill <= 0.0 and not u.lying and not u.fighter and u.gr > 0.0 and u.gm == other and u.rite != ""
 
 func _step(r: Rite, dt: float) -> void:
 	var ag := g.agents
 	if not _holds(r, r.a, r.b) or (r.b != null and not _holds(r, r.b, r.a)):
 		if OS.is_debug_build() and not _holds(r, r.a, r.b):
 			var u := r.a
-			broke = "%s: gone %s vis %s dir %s held %s ill %s lying %s fighter %s gr %.2f gm %s rite %s state %s" % [r.id, u.gone, u.node.visible, u.director != null, u.held, u.ill, u.lying, u.fighter, u.gr, u.gm == r.b, u.rite, u.state]
+			broke = "%s: gone %s vis %s dir %s held %s ill %s lying %s fighter %s gr %.2f gm %s rite %s state %s" % [r.id, u.gone, is_instance_valid(u.node) and u.node.visible, u.director != null, u.held, u.ill, u.lying, u.fighter, u.gr, u.gm == r.b, u.rite, u.state]
 		_end(r, false)
 		return
 	r.t += dt
