@@ -516,7 +516,7 @@ const T := {
 	"d_perigi": ["附近的田地和园子增产。", "Boosts fields and gardens nearby.", "Menyuburkan sawah dan kebun berdekatan."],
 	"d_sawah": ["插秧、灌水、收割，产出稻米。下雨时长得更快。", "Plant, flood and harvest for rice. Grows faster in the rain.", "Tanam dan tuai padi. Lebih subur ketika hujan."],
 	"d_jeti": ["渔夫撒网捕鱼。要建在水边。", "Fishermen bring in the catch. Must stand beside water.", "Nelayan menangkap ikan. Mesti di tepi air."],
-	"d_pangkalan": ["舢板在这里接送人和货物。对岸再建一个，两边就有船来往，比绕路过桥更快。要建在水边。", "Sampans take people and goods across from here. Build another on the far bank and boats ply between the two, quicker than the long way round by a bridge. Must stand beside water.", "Sampan membawa orang dan barang menyeberang dari sini. Bina satu lagi di tebing seberang dan perahu akan berulang-alik, lebih cepat daripada berpusing melalui jambatan. Mesti di tepi air."],
+	"d_pangkalan": ["船夫在这里撑一条宽舢板：空闲的村民上船坐好，沿着水边游一圈再回来，一次最多四人。对岸再建一个，船就在两边来往，过河的人和货物也一起带上，比绕路过桥更快。夜里和风雨天，船系在码头。要建在水边。", "A boatman poles a broad sampan from here: villagers with time to spare sit down in it, up to four at once, for a round along the water and back. Build another on the far bank and the boat plies between the two, taking along the people and goods bound across, quicker than the long way round by a bridge. At night and in bad weather the boat lies tied up. Must stand beside water.", "Pendayung menggalah sebuah sampan lebar dari sini: orang kampung yang lapang duduk di dalamnya, sehingga empat orang sekali, bersiar menyusur air lalu pulang. Bina satu lagi di tebing seberang dan perahu berulang-alik antara keduanya, membawa orang dan barang yang hendak ke seberang, lebih cepat daripada berpusing melalui jambatan. Pada waktu malam dan cuaca buruk, perahu ditambat. Mesti di tepi air."],
 	"d_pemburu": ["猎人进林打猎，带回兽肉。点丛林里的野鹿可以指定猎物。", "Hunters bring back meat from the jungle. Tap a deer to mark it as prey.", "Pemburu membawa pulang daging. Ketik rusa untuk tandakan buruan."],
 	"d_kandang": ["村里水牛的家。牧人照料它，也看管村外草场上的牲口，稳定带回肉食。", "Home of the village's water buffalo. Its herders care for it and mind the herd out at pasture, bringing in a steady supply of meat.", "Rumah kerbau kampung. Gembalanya menjaganya serta ternakan di padang ragut, dan membawa pulang bekalan daging yang tetap."],
 	"d_kebun": ["种胡椒和丁香，是最值钱的货物。", "Grows pepper and clove — the most valuable cargo.", "Menanam lada dan cengkih — barang paling berharga."],
@@ -1618,4 +1618,6 @@ const T := {
 	"hm_last_both": ["%s有做到的，也有没做到的，像我们大多数人一样。", "%s kept some promises and broke others, like most of us.", "%s menunaikan sebahagian janji dan memungkiri yang lain, seperti kebanyakan kita."],
 	"hm_last_quiet": ["%s平平静静过了一生，大家都想念。", "%s lived quietly, and is missed.", "%s hidup dengan tenang, dan dirindui."],
 	"hm_walk_on": ["接着做%s", "Walk on as %s", "Teruskan sebagai %s"],
+	"act_ride": ["坐船", "Ride", "Naik perahu"],
+	"act_ashore": ["上岸", "Step ashore", "Naik ke darat"],
 }
