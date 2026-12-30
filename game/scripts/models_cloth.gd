@@ -94,11 +94,18 @@ static func build(b: MB, id: String, lvl: int) -> void:
 # ---------- cloth ----------
 
 ## A sheet of cloth through rows of points, seen from both sides. `col` (u 0..1 across, v 0..1 along the rows) -> Color.
-static func sheet(b: MB, rows: Array, col: Callable, mat := MB.COL) -> void:
+static func sheet(b: MB, rows: Array, col: Callable, mat := MB.COTTON) -> void:
 	var s := b._buf(mat)
 	var m2 := Vector2(mat, 0)
 	var nr := rows.size()
 	var n := (rows[0] as PackedVector3Array).size()
+	var mid := n / 2   # the threads are measured along the cloth, so that they are as fine on a small piece as on a large one
+	var us := PackedFloat32Array([0.0])
+	for j in range(1, n):
+		us.append(us[j - 1] + (rows[nr / 2][j] as Vector3).distance_to(rows[nr / 2][j - 1]))
+	var vs := PackedFloat32Array([0.0])
+	for k in range(1, nr):
+		vs.append(vs[k - 1] + (rows[k][mid] as Vector3).distance_to(rows[k - 1][mid]))
 	for side: float in [1.0, -1.0]:
 		var nrm: Array = []
 		for k in nr:
@@ -117,7 +124,7 @@ static func sheet(b: MB, rows: Array, col: Callable, mat := MB.COL) -> void:
 					s.v.append(b.base * (rows[k + q.y][j + q.x] as Vector3))
 					s.n.append(nrm[k + q.y][j + q.x])
 					s.c.append(c)
-					s.uv.append(Vector2(float(j + q.x) / (n - 1), float(k + q.y) / (nr - 1)))
+					s.uv.append(Vector2(us[j + q.x], vs[k + q.y]))
 					s.uv2.append(m2)
 				b._face(s, i0, i0 + 1, i0 + 2)
 				b._face(s, i0, i0 + 2, i0 + 3)
@@ -163,7 +170,7 @@ static func hung(b: MB, k: int, w := 0.215, h := 0.31) -> void:
 	sheet(b, rows, func(u: float, v: float) -> Color: return pattern(k, u, absf(v - 0.375) / 0.625))
 	b.sway = 0.0
 	for s: float in [-1.0, 1.0]:   # split-bamboo pegs
-		b.box(0.012, 0.045, 0.034, s * w * 0.36, -0.026, 0.0, RATTAN.lightened(0.2), MB.COL)
+		b.box(0.012, 0.045, 0.034, s * w * 0.36, -0.026, 0.0, RATTAN.lightened(0.2), MB.BAMBOO)
 
 ## Cloths folded and laid one on another, on the frame `o`: `n` of them; `dyed` in colours, else as the loom gives them.
 static func folded(b: MB, o: Transform3D, n: int, dyed: bool, from := 0) -> void:
@@ -176,11 +183,11 @@ static func folded(b: MB, o: Transform3D, n: int, dyed: bool, from := 0) -> void
 		var w := 0.19 - 0.012 * ((k * 2 + from) % 3)
 		var x := 0.006 * ((k + from) % 3 - 1)
 		for e in 2:   # each folded in four: two rounded folds toward the front, the open edges behind
-			b.box(w, 0.0155, 0.118, x, y + e * 0.0165, -0.004, c.darkened(0.05 * e), MB.COL, Vector3.ZERO, 0.12)
-			b.cyl(0.0085, 0.0085, w, x - w * 0.5, y + 0.0078 + e * 0.0165, 0.055, c.lightened(0.06), MB.COL, 6, Vector3(0, 0, -PI * 0.5), 0.1)
+			b.box(w, 0.0155, 0.118, x, y + e * 0.0165, -0.004, c.darkened(0.05 * e), MB.COTTON, Vector3.ZERO, 0.12)
+			b.cyl(0.0085, 0.0085, w, x - w * 0.5, y + 0.0078 + e * 0.0165, 0.055, c.lightened(0.06), MB.COTTON, 6, Vector3(0, 0, -PI * 0.5), 0.1)
 		var edge := (Color(0.95, 0.88, 0.74) if (k + from) % 2 == 0 else INDIGO2) if dyed else (Color(0.74, 0.3, 0.22) if k % 2 == 0 else Color(0.3, 0.42, 0.62))
 		for s: float in [-0.3, 0.3]:   # the stripes of the border run across the fold
-			b.box(0.014, 0.036, 0.13, x + s * w, y - 0.001, 0.0, edge, MB.COL, Vector3.ZERO, 0.0)
+			b.box(0.014, 0.036, 0.13, x + s * w, y - 0.001, 0.0, edge, MB.COTTON, Vector3.ZERO, 0.0)
 
 # ---------- fibre and thread ----------
 
@@ -202,8 +209,8 @@ static func tress(b: MB, half: float, r: float, k := 0, n := 7) -> void:   # (n 
 		var s := sin(a + k) * q
 		var ln := half * (1.0 - 0.09 * ((j * 2 + k) % 3))
 		b.tube(PackedVector3Array([Vector3(-ln, s * 1.7 - 0.006, c * 1.7), Vector3(-ln * 0.45, s * 1.25, c * 1.25), Vector3(0, s * 0.75, c * 0.75), Vector3(ln * 0.45, s * 1.25, c * 1.25), Vector3(ln, s * 1.7 - 0.006, c * 1.7)]),
-			r * 0.44, FIBRE.lerp(FIBRE2, 0.35 * ((j + k) % 3)), MB.COL, 4, -1.0, 0.2, false)
-	b.torus(r * 0.98, r * 0.2, 0, 0, 0, Color(0.62, 0.42, 0.22), MB.COL, 7, 3, Vector3(0, 0, PI * 0.5))
+			r * 0.44, FIBRE.lerp(FIBRE2, 0.35 * ((j + k) % 3)), MB.FUR, 4, -1.0, 0.2, false)
+	b.torus(r * 0.98, r * 0.2, 0, 0, 0, Color(0.62, 0.42, 0.22), MB.ROPE, 7, 3, Vector3(0, 0, PI * 0.5))
 
 ## Hanks of cotton thread off the ship on the frame `o`: twisted, bright, in a small heap.
 static func hanks(b: MB, o: Transform3D, n: int) -> void:
@@ -216,8 +223,8 @@ static func hanks(b: MB, o: Transform3D, n: int) -> void:
 			for q in 9:
 				var a := q * PI * 0.5 + s * PI
 				pts.append(Vector3((q - 4) * 0.026, cos(a) * 0.011, sin(a) * 0.011))
-			b.tube(pts, 0.0145, c.darkened(0.12 * s), MB.COL, 5)
-		b.torus(0.017, 0.007, 0.104, 0.004, 0, c.lightened(0.1), MB.COL, 7, 3, Vector3(PI * 0.5, 0, 0))
+			b.tube(pts, 0.0145, c.darkened(0.12 * s), MB.ROPE, 5)
+		b.torus(0.017, 0.007, 0.104, 0.004, 0, c.lightened(0.1), MB.ROPE, 7, 3, Vector3(PI * 0.5, 0, 0))
 	b.base = o
 
 ## A skein hung over a rail at `p`: a long flat loop, `ln` deep.
@@ -225,21 +232,21 @@ static func skein(b: MB, p: Vector3, ln: float, c: Color) -> void:
 	for j in 4:
 		var x := p.x + (j - 1.5) * 0.013
 		b.tube(PackedVector3Array([Vector3(x, p.y - ln, p.z + 0.012), Vector3(x * 1.0, p.y - ln * 0.5, p.z + 0.021), Vector3(x, p.y + 0.006, p.z + 0.014), Vector3(x, p.y + 0.012, p.z), Vector3(x, p.y + 0.004, p.z - 0.014), Vector3(x, p.y - ln * 0.5, p.z - 0.018), Vector3(x, p.y - ln, p.z + 0.004)]),
-			0.0085, c.darkened(0.1 * (j % 2)), MB.COL, 4, -1.0, 0.2, false)
-	b.box(0.058, 0.014, 0.05, p.x, p.y - ln * 0.42, p.z, c.darkened(0.35), MB.COL)
+			0.0085, c.darkened(0.1 * (j % 2)), MB.FUR, 4, -1.0, 0.2, false)
+	b.box(0.058, 0.014, 0.05, p.x, p.y - ln * 0.42, p.z, c.darkened(0.35), MB.COTTON)
 
 ## A coil of cord lying flat on the ground at (x, y, z).
 static func coil(b: MB, x: float, y: float, z: float, r := 0.075, n := 3) -> void:
 	for k in n:
-		b.torus(r - 0.004 * k, 0.012, x + 0.004 * (k % 2), y + 0.012 + 0.021 * k, z, FIBRE2.darkened(0.06 * (k % 2)), MB.COL, 11, 4)
+		b.torus(r - 0.004 * k, 0.012, x + 0.004 * (k % 2), y + 0.012 + 0.021 * k, z, FIBRE2.darkened(0.06 * (k % 2)), MB.ROPE, 11, 4)
 
 ## A rolled mat lying along `dir` at p.
 static func mat_roll(b: MB, p: Vector3, dir: Vector3, r := 0.045, c := Color(0.8, 0.68, 0.42)) -> void:
 	var d := dir * 0.5
 	b.tube(PackedVector3Array([p - d + Vector3(0, r, 0), p + d + Vector3(0, r, 0)]), r, c, MB.PANDAN, 9)
 	for s: float in [-1.0, 1.0]:
-		Models._w_disc(b, p + d * s * 1.004 + Vector3(0, r, 0), dir.normalized() * s, r * 0.72, c.darkened(0.3), MB.COL, 8)
-		Models._w_disc(b, p + d * s * 1.012 + Vector3(0, r, 0), dir.normalized() * s, r * 0.36, c.lightened(0.1), MB.COL, 7)
+		Models._w_disc(b, p + d * s * 1.004 + Vector3(0, r, 0), dir.normalized() * s, r * 0.72, c.darkened(0.3), MB.PANDAN, 8)
+		Models._w_disc(b, p + d * s * 1.012 + Vector3(0, r, 0), dir.normalized() * s, r * 0.36, c.lightened(0.1), MB.PANDAN, 7)
 
 # ---------- the loom and the wheel (in the frame of whoever works at them: they sit at the origin and face +z) ----------
 
@@ -261,30 +268,35 @@ static func loom(b: MB) -> void:
 	for k in 13:   # the warp: bands of thread, a few in colour for the stripes
 		var x := (k - 6) * 0.0135
 		var c := Color(0.72, 0.2, 0.17) if k in [2, 10] else (Color(0.24, 0.38, 0.66) if k in [4, 8] else PLAIN)
-		b.box(0.0085, 0.0035, ln, x, -0.002, ln * 0.5, c, MB.COL, Vector3.ZERO, 0.05)
+		b.box(0.0085, 0.0035, ln, x, -0.002, ln * 0.5, c, MB.COTTON, Vector3.ZERO, 0.05)
 	b.tube(PackedVector3Array([Vector3(-0.125, 0.0, ln), Vector3(0.125, 0.0, ln)]), 0.013, WM, MB.WOOD, 6)   # the warp beam
-	b.box(0.23, 0.007, 0.034, 0, 0.006, 0.42, BAMBOO, MB.WOOD)                                                 # the stick that parts the threads
+	b.box(0.23, 0.007, 0.034, 0, 0.006, 0.42, BAMBOO, MB.BAMBOO)                                               # the stick that parts the threads
 	b.tube(PackedVector3Array([Vector3(-0.115, 0.026, 0.335), Vector3(0.115, 0.026, 0.335)]), 0.0068, HARD.lightened(0.2), MB.WOOD, 5)   # the heddle rod
 	for k in 7:
 		var x := (k - 3) * 0.026
-		b.box(0.003, 0.026, 0.012, x, 0.0, 0.335, Color(0.97, 0.95, 0.88), MB.COL)
+		b.box(0.003, 0.026, 0.012, x, 0.0, 0.335, Color(0.97, 0.95, 0.88), MB.COTTON)
 	for s: float in [-1.0, 1.0]:   # tied to the post
-		b.tube(PackedVector3Array([Vector3(s * 0.11, 0.0, ln), Vector3(s * 0.05, 0.004, ln + 0.05), Vector3(s * 0.024, 0.004, ln + 0.09)]), 0.0055, RATTAN, MB.COL, 4)
+		b.tube(PackedVector3Array([Vector3(s * 0.11, 0.0, ln), Vector3(s * 0.05, 0.004, ln + 0.05), Vector3(s * 0.024, 0.004, ln + 0.09)]), 0.0055, RATTAN, MB.ROPE, 4)
 	b.base = old
 
 ## The cloth already woven, one unit long from the cloth beam (scaled along z by whoever draws it): a different face from
 ## the bare threads, closed, with stripes across.
 static func web(b: MB, ln: float) -> void:
-	b.box(0.186, 0.007, ln, 0, 0.0, ln * 0.5, PLAIN.lightened(0.2), MB.COL, Vector3.ZERO, 0.04)
+	var from := b.mark()
+	b.box(0.186, 0.007, ln, 0, 0.0, ln * 0.5, PLAIN.lightened(0.2), MB.COTTON, Vector3.ZERO, 0.04)
 	for k in [2, 4, 8, 10]:
-		b.box(0.0095, 0.0085, ln, (k - 6) * 0.0135, 0.0, ln * 0.5, Color(0.72, 0.2, 0.17) if k in [2, 10] else Color(0.24, 0.38, 0.66), MB.COL, Vector3.ZERO, 0.04)
+		b.box(0.0095, 0.0085, ln, (k - 6) * 0.0135, 0.0, ln * 0.5, Color(0.72, 0.2, 0.17) if k in [2, 10] else Color(0.24, 0.38, 0.66), MB.COTTON, Vector3.ZERO, 0.04)
 	for k in 7:
-		b.box(0.187, 0.009, ln * 0.035, 0, 0.0, ln * (0.09 + 0.14 * k), Color(0.72, 0.2, 0.17) if k % 3 == 1 else Color(0.24, 0.38, 0.66), MB.COL, Vector3.ZERO, 0.04)
+		b.box(0.187, 0.009, ln * 0.035, 0, 0.0, ln * (0.09 + 0.14 * k), Color(0.72, 0.2, 0.17) if k % 3 == 1 else Color(0.24, 0.38, 0.66), MB.COTTON, Vector3.ZERO, 0.04)
+	if ln > 0.5:   # drawn a tenth to a fifth as long as it is made: its threads with it
+		for i in range(from, b.solid.v.size()):
+			if absf(b.solid.n[i].y) > 0.5:
+				b.solid.uv[i].y *= WEB_MAX * 0.7
 
 ## The cloth beam in the lap with the cloth rolled on it, about its own axis (x); and the strap round the back.
 static func _roll(b: MB) -> void:
 	b.tube(PackedVector3Array([Vector3(-0.135, 0, 0), Vector3(0.135, 0, 0)]), 0.011, WM, MB.WOOD, 6)
-	b.tube(PackedVector3Array([Vector3(-0.093, 0, 0), Vector3(0.093, 0, 0)]), 0.021, PLAIN, MB.COL, 8)
+	b.tube(PackedVector3Array([Vector3(-0.093, 0, 0), Vector3(0.093, 0, 0)]), 0.021, PLAIN, MB.COTTON, 8)
 
 ## A pair of beams' worth of cloth, the strap: a band of woven cane from one end of the beam round the back to the other.
 static func strap(b: MB) -> void:
@@ -306,13 +318,13 @@ const SPINDLE := Vector3(0.135, 0.092, 0.2)
 ## The wheel about its own hub, turning about z: two hoops of split cane, spokes, and the crank toward the spinner.
 static func wheel(b: MB) -> void:
 	for s: float in [-1.0, 1.0]:
-		b.torus(WHEEL_R, 0.008, 0, 0, s * 0.02, RATTAN.darkened(0.1), MB.COL, 18, 4, Vector3(PI * 0.5, 0, 0))
+		b.torus(WHEEL_R, 0.008, 0, 0, s * 0.02, RATTAN.darkened(0.1), MB.WOOD, 18, 4, Vector3(PI * 0.5, 0, 0))
 		for k in 3:
 			var a := PI * k / 3.0
 			b.tube(PackedVector3Array([Vector3(cos(a), sin(a), s * 0.02 / WHEEL_R) * WHEEL_R, Vector3(-cos(a), -sin(a), s * 0.02 / WHEEL_R) * WHEEL_R]), 0.007, WL, MB.WOOD, 4)
 	for k in 12:   # the lacing of cord between the hoops, on which the belt runs
 		var a := TAU * k / 12.0
-		b.box(0.007, 0.007, 0.044, cos(a) * WHEEL_R, sin(a) * WHEEL_R, 0, FIBRE, MB.COL)
+		b.box(0.007, 0.007, 0.044, cos(a) * WHEEL_R, sin(a) * WHEEL_R, 0, FIBRE, MB.ROPE)
 	b.tube(PackedVector3Array([Vector3(0, 0, -0.04), Vector3(0, 0, 0.034)]), 0.013, HARD.lightened(0.15), MB.WOOD, 6)
 	b.box(0.016, CRANK + 0.012, 0.008, 0, -0.004, -0.036, HARD.lightened(0.1), MB.WOOD)
 	b.tube(PackedVector3Array([Vector3(0, CRANK, -0.032), Vector3(0, CRANK, -0.062)]), 0.007, WL, MB.WOOD, 5)
@@ -326,9 +338,9 @@ static func wheel_stand(b: MB) -> void:
 	for s: float in [-1.0, 1.0]:
 		b.box(0.014, 0.09, 0.01, SPINDLE.x - 0.016 + s * 0.026, 0.016, HUB.z, WL, MB.WOOD)
 	b.tube(PackedVector3Array([SPINDLE + Vector3(-0.055, 0, 0.012), SPINDLE + Vector3(0.028, 0, 0.004)]), 0.0042, Color(0.5, 0.52, 0.56), MB.GOLD, 5, 0.002)
-	b.cyl(0.019, 0.006, 0.036, SPINDLE.x - 0.006, SPINDLE.y, SPINDLE.z + 0.008, PLAIN, MB.COL, 8, Vector3(0, 0, -PI * 0.5), 0.1)   # the thread wound on
+	b.cyl(0.019, 0.006, 0.036, SPINDLE.x - 0.006, SPINDLE.y, SPINDLE.z + 0.008, PLAIN, MB.COTTON, 8, Vector3(0, 0, -PI * 0.5), 0.1)   # the thread wound on
 	for s: float in [-1.0, 1.0]:   # the belt
-		b.tube(PackedVector3Array([HUB + Vector3(0, s * WHEEL_R, 0), Vector3(SPINDLE.x - 0.034, SPINDLE.y + s * 0.008, HUB.z)]), 0.003, Color(0.93, 0.88, 0.74), MB.COL, 3)
+		b.tube(PackedVector3Array([HUB + Vector3(0, s * WHEEL_R, 0), Vector3(SPINDLE.x - 0.034, SPINDLE.y + s * 0.008, HUB.z)]), 0.003, Color(0.93, 0.88, 0.74), MB.ROPE, 3)
 
 # ---------- icons (Thumbs) ----------
 
@@ -339,21 +351,23 @@ static func icon(b: MB, r: String) -> void:
 				var a := TAU * j / 12.0
 				var q := 0.0 if j == 12 else 1.0
 				b.tube(PackedVector3Array([Vector3(cos(a) * 0.3 * q, 0.0, sin(a) * 0.22 * q), Vector3(cos(a) * 0.2 * q, 0.24, sin(a) * 0.15 * q), Vector3(cos(a) * 0.09 * q, 0.5, sin(a) * 0.08 * q), Vector3(cos(a) * 0.17 * q, 0.72, sin(a) * 0.12 * q), Vector3(cos(a) * 0.27 * q, 0.86 - 0.05 * (j % 3), sin(a) * 0.18 * q)]),
-					0.052, FIBRE.lerp(FIBRE2, 0.4 * (j % 3)), MB.COL, 5, 0.034)
-			b.torus(0.125, 0.042, 0, 0.5, 0, Color(0.58, 0.34, 0.16), MB.COL, 12, 5)
-			b.torus(0.13, 0.03, 0, 0.44, 0, Color(0.66, 0.42, 0.22), MB.COL, 12, 5)
+					0.052, FIBRE.lerp(FIBRE2, 0.4 * (j % 3)), MB.FUR, 5, 0.034)
+			b.torus(0.125, 0.042, 0, 0.5, 0, Color(0.58, 0.34, 0.16), MB.ROPE, 12, 5)
+			b.torus(0.13, 0.03, 0, 0.44, 0, Color(0.66, 0.42, 0.22), MB.ROPE, 12, 5)
 		"kain", "kain_celup":   # three cloths folded and stacked
 			var dyed := r == "kain_celup"
+			var from := b.mark()
 			var cols: Array = [INDIGO, SAPPAN, Color(0.62, 0.36, 0.18)] if dyed else [PLAIN, PLAIN.lerp(PLAIN2, 0.5), PLAIN.lightened(0.3)]
 			for k in 3:
 				var c: Color = cols[k]
 				var y := k * 0.225
 				for e in 2:
-					b.box(0.86, 0.1, 0.52, 0, y + e * 0.108, -0.03, c.darkened(0.07 * e), MB.COL, Vector3.ZERO, 0.15)
-					b.cyl(0.053, 0.053, 0.86, -0.43, y + 0.05 + e * 0.108, 0.23, c.lightened(0.1), MB.COL, 8, Vector3(0, 0, -PI * 0.5), 0.12)
+					b.box(0.86, 0.1, 0.52, 0, y + e * 0.108, -0.03, c.darkened(0.07 * e), MB.COTTON, Vector3.ZERO, 0.15)
+					b.cyl(0.053, 0.053, 0.86, -0.43, y + 0.05 + e * 0.108, 0.23, c.lightened(0.1), MB.COTTON, 8, Vector3(0, 0, -PI * 0.5), 0.12)
 				var edge: Color = Color(0.97, 0.9, 0.76) if dyed else [Color(0.78, 0.26, 0.2), Color(0.25, 0.4, 0.68), Color(0.78, 0.26, 0.2)][k]
 				for s: float in [-0.3, -0.21, 0.27]:
-					b.box(0.05, 0.225, 0.575, s, y - 0.003, 0.0, edge, MB.COL, Vector3.ZERO, 0.0)
+					b.box(0.05, 0.225, 0.575, s, y - 0.003, 0.0, edge, MB.COTTON, Vector3.ZERO, 0.0)
+			b.pattern(from, 0.3)   # (drawn four times as large as the cloths themselves)
 
 # ---------- the Fibre Shelter ----------
 
@@ -365,24 +379,24 @@ static func terap_log(b: MB) -> void:
 		var x := 0.1 + k * (TERAP_LEN - 0.2)
 		for s: float in [-1.0, 1.0]:
 			Models._w_bar(b, Vector3(x + s * 0.012, 0, -s * 0.13), Vector3(x + s * 0.012, y + 0.05, s * 0.085), 0.013, BARK.lightened(0.14), 5)
-		b.torus(0.022, 0.006, x, y - 0.052, 0, RATTAN, MB.COL, 6, 3, Vector3(0, 0, PI * 0.5))
+		b.torus(0.022, 0.006, x, y - 0.052, 0, RATTAN, MB.ROPE, 6, 3, Vector3(0, 0, PI * 0.5))
 	b.tube(PackedVector3Array([Vector3(0, y, 0), Vector3(TERAP_LEN, y, 0)]), TERAP_R, BARK, MB.WOOD, 9)
 	for s: float in [0.0, 1.0]:
-		Models._w_disc(b, Vector3(s * (TERAP_LEN + 0.004) - 0.002, y, 0), Vector3(s * 2.0 - 1.0, 0, 0), TERAP_R * 0.9, Color(0.93, 0.83, 0.62), MB.COL, 9)
+		Models._w_disc(b, Vector3(s * (TERAP_LEN + 0.004) - 0.002, y, 0), Vector3(s * 2.0 - 1.0, 0, 0), TERAP_R * 0.9, Color(0.93, 0.83, 0.62), MB.WOOD, 9)
 	# where the strips have come away: the pale wood underneath, in long panels along the top and the near side
 	for k in 3:
 		var a := 0.52 * k
 		var ln := TERAP_LEN * (0.97 - 0.2 * k)
-		b.box(ln, 0.006, TERAP_R * 0.5, ln * 0.5, y + cos(a) * (TERAP_R - 0.003), sin(a) * (TERAP_R - 0.003), BARED.darkened(0.06 * k), MB.COL, Vector3(a, 0, 0), 0.0)
+		b.box(ln, 0.006, TERAP_R * 0.5, ln * 0.5, y + cos(a) * (TERAP_R - 0.003), sin(a) * (TERAP_R - 0.003), BARED.darkened(0.06 * k), MB.WOOD, Vector3(a, 0, 0), 0.0)
 
 ## The beating log, along x about the origin, its top worn flat and pale.
 static func beat_log(b: MB) -> void:
 	b.tube(PackedVector3Array([Vector3(-0.3, BEATLOG_R, 0), Vector3(0.3, BEATLOG_R, 0)]), BEATLOG_R, BARK.lightened(0.05), MB.WOOD, 9)
 	for s: float in [-1.0, 1.0]:
-		Models._w_disc(b, Vector3(s * 0.303, BEATLOG_R, 0), Vector3(s, 0, 0), BEATLOG_R * 0.9, WL.lightened(0.2), MB.COL, 9)
+		Models._w_disc(b, Vector3(s * 0.303, BEATLOG_R, 0), Vector3(s, 0, 0), BEATLOG_R * 0.9, WL.lightened(0.2), MB.WOOD, 9)
 		b.extrude(PackedVector2Array([Vector2(-0.03, 0), Vector2(0.03, 0), Vector2(0.0, 0.04)]), 0.05, s * 0.2, 0.0, 0.066, HARD.lightened(0.15), MB.WOOD, Vector3(0, PI * 0.5, 0))
 		b.extrude(PackedVector2Array([Vector2(-0.03, 0), Vector2(0.03, 0), Vector2(0.0, 0.04)]), 0.05, s * 0.2, 0.0, -0.066, HARD.lightened(0.15), MB.WOOD, Vector3(0, PI * 0.5, 0))
-	b.box(0.5, 0.01, 0.07, 0, BEATLOG_R * 2.0 - 0.009, 0, BARED.darkened(0.1), MB.COL)
+	b.box(0.5, 0.01, 0.07, 0, BEATLOG_R * 2.0 - 0.009, 0, BARED.darkened(0.1), MB.WOOD)
 
 ## The comber's block: a post with a flat top, a blade held down on it by a springy bamboo; a rail for the clean strands
 ## at the left. The worker sits behind it, at the origin less COMB_Z.
@@ -393,15 +407,15 @@ static func comb_block(b: MB) -> void:
 	b.box(0.17, 0.02, 0.062, 0, COMB_Y - 0.016, 0, WL.lightened(0.1), MB.WOOD)
 	b.box(0.15, 0.036, 0.007, 0, COMB_Y + 0.008, 0, Color(0.6, 0.6, 0.62), MB.GOLD)                      # the blade, edge down
 	b.box(0.17, 0.018, 0.018, 0, COMB_Y + 0.042, 0, HARD.lightened(0.12), MB.WOOD)
-	b.tube(PackedVector3Array([Vector3(0.0, COMB_Y + 0.055, 0.0), Vector3(-0.1, COMB_Y + 0.09, 0.02), Vector3(-0.2, COMB_Y + 0.02, 0.03), Vector3(-0.21, 0.0, 0.03)]), 0.0085, BAMBOO, MB.COL, 5)
+	b.tube(PackedVector3Array([Vector3(0.0, COMB_Y + 0.055, 0.0), Vector3(-0.1, COMB_Y + 0.09, 0.02), Vector3(-0.2, COMB_Y + 0.02, 0.03), Vector3(-0.21, 0.0, 0.03)]), 0.0085, BAMBOO, MB.BAMBOO, 5)
 	for k in 5:   # what is scraped away: a small green heap before the block
 		b.box(0.05, 0.006, 0.02, 0.05 * sin(k * 2.0), 0.004 + 0.004 * k, 0.07 + 0.02 * cos(k * 1.7), LEAFC.darkened(0.1 * (k % 3)), MB.COL, Vector3(0.1, k * 1.1, 0.1))
 
 ## A little rail on two forked sticks, strands over it: `n` of them.
 static func strand_rail(b: MB, n: int, h := 0.3, w := 0.22) -> void:
 	for s: float in [-1.0, 1.0]:
-		Models._w_bar(b, Vector3(s * w * 0.5, 0, 0), Vector3(s * w * 0.5, h + 0.03, 0), 0.0095, BAMBOO.darkened(0.15), 5)
-	Models._w_bar(b, Vector3(-w * 0.62, h, 0), Vector3(w * 0.62, h, 0), 0.0085, BAMBOO, 5)
+		Models._w_bar(b, Vector3(s * w * 0.5, 0, 0), Vector3(s * w * 0.5, h + 0.03, 0), 0.0095, BAMBOO.darkened(0.15), 5, -1.0, MB.BAMBOO)
+	Models._w_bar(b, Vector3(-w * 0.62, h, 0), Vector3(w * 0.62, h, 0), 0.0085, BAMBOO, 5, -1.0, MB.BAMBOO)
 	for k in n:
 		strands(b, Vector3((k - (n - 1) * 0.5) * w * 0.8 / maxf(n, 2.0), h, 0), 0.2, k)
 
@@ -411,7 +425,7 @@ static func strands(b: MB, p: Vector3, ln: float, k: int, w := 0.05) -> void:
 		var x := p.x + (j - 2) * w * 0.2
 		var d := ln * (1.0 - 0.1 * ((j * 2 + k) % 3))
 		b.tube(PackedVector3Array([Vector3(x * 1.0 + (j - 2) * 0.004, p.y - d, p.z + 0.02), Vector3(x, p.y - d * 0.4, p.z + 0.016), Vector3(x, p.y + 0.008, p.z), Vector3(x, p.y - d * 0.4, p.z - 0.016), Vector3(x + (j - 2) * 0.003, p.y - d * 0.85, p.z - 0.018)]),
-			0.0078, FIBRE.lerp(FIBRE2, 0.32 * ((j + k) % 3)), MB.COL, 4, 0.005, 0.2, false)
+			0.0078, FIBRE.lerp(FIBRE2, 0.32 * ((j + k) % 3)), MB.FUR, 4, 0.005, 0.2, false)
 
 ## The trough: a dug-out length of trunk full of water, strips of bark soaking in it, their ends over the rim. Along x.
 static func trough(b: MB, ln := 0.62) -> void:
@@ -423,11 +437,11 @@ static func trough(b: MB, ln := 0.62) -> void:
 	b.box(ln - 0.06, 0.006, 0.15, 0, 0.119, 0, Color(0.36, 0.5, 0.48), MB.GLAZE)
 	for k in 4:
 		var x := -h + 0.13 + k * (ln - 0.24) / 3.0
-		b.tube(PackedVector3Array([Vector3(x - 0.03, 0.122, -0.06), Vector3(x, 0.128, 0.02), Vector3(x + 0.012, 0.146, 0.09), Vector3(x + 0.02, 0.09, 0.114), Vector3(x + 0.022, 0.03 + 0.02 * (k % 2), 0.118)]), 0.013, INNER.darkened(0.08 * (k % 2)), MB.COL, 4)
+		b.tube(PackedVector3Array([Vector3(x - 0.03, 0.122, -0.06), Vector3(x, 0.128, 0.02), Vector3(x + 0.012, 0.146, 0.09), Vector3(x + 0.02, 0.09, 0.114), Vector3(x + 0.022, 0.03 + 0.02 * (k % 2), 0.118)]), 0.013, INNER.darkened(0.08 * (k % 2)), MB.WOOD, 4)
 
 static func _pondok(b: MB, lvl: int) -> void:
 	var post: Color = [BAMBOO.darkened(0.3), Color(0.45, 0.3, 0.18), Color(0.46, 0.24, 0.14)][lvl - 1]
-	b.cyl(1.0, 1.04, 0.012, 1.0, 0, 1.04, EARTH.lerp(Color(0.5, 0.52, 0.3), 0.25), MB.COL, 14)
+	b.cyl(1.0, 1.04, 0.012, 1.0, 0, 1.04, EARTH.lerp(Color(0.5, 0.52, 0.3), 0.25), MB.EARTH, 14)
 	# ---- the shelter: a steep roof of palm leaf on four forked posts, open all round
 	var x0 := 0.16
 	var x1 := 0.92 + 0.04 * lvl
@@ -437,7 +451,7 @@ static func _pondok(b: MB, lvl: int) -> void:
 	for px: float in [x0, x1]:
 		for pz: float in [z0, z1]:
 			b.cyl(0.024, 0.03, ph, px, 0, pz, post, MB.WOOD, 6)
-			b.torus(0.029, 0.006, px, ph - 0.05, pz, RATTAN, MB.COL, 7, 3)
+			b.torus(0.029, 0.006, px, ph - 0.05, pz, RATTAN, MB.ROPE, 7, 3)
 			if lvl == 3:
 				b.box(0.09, 0.035, 0.09, px, 0, pz, Models.STONEC, MB.STONE)
 	for pz: float in [z0, z1]:
@@ -454,10 +468,10 @@ static func _pondok(b: MB, lvl: int) -> void:
 	for k in 1 + lvl:
 		coil(b, x1 - 0.13 - 0.17 * (k % 2), 0.05 + 0.066 * (k / 2), z0 + 0.36 - 0.02 * (k / 2), 0.07, 3)
 	for k in 3:
-		b.box(0.2 - 0.01 * k, 0.018, 0.14, x1 - 0.14, 0.05 + 0.019 * k, z0 + 0.13, BASTC.darkened(0.08 * (k % 2)), MB.COL)
+		b.box(0.2 - 0.01 * k, 0.018, 0.14, x1 - 0.14, 0.05 + 0.019 * k, z0 + 0.13, BASTC.darkened(0.08 * (k % 2)), MB.COTTON)
 	coil(b, x0 + 0.02, ph - 0.24, z1 + 0.02, 0.0, 0)
 	for k in 1 + lvl:   # cord hung from the beam
-		b.torus(0.06, 0.012, x0 + 0.2 + 0.2 * k, ph - 0.07, z1 + 0.01, FIBRE2.lightened(0.1 * (k % 2)), MB.COL, 10, 4, Vector3(PI * 0.5, 0, 0))
+		b.torus(0.06, 0.012, x0 + 0.2 + 0.2 * k, ph - 0.07, z1 + 0.01, FIBRE2.lightened(0.1 * (k % 2)), MB.ROPE, 10, 4, Vector3(PI * 0.5, 0, 0))
 	# ---- the length of terap that is peeled, more of it stacked at the left, and bark in long curls on the ground
 	b.at(TERAP.x, 0, TERAP.z)
 	terap_log(b)
@@ -466,15 +480,15 @@ static func _pondok(b: MB, lvl: int) -> void:
 		var y := 0.045 + 0.08 * (k / 3)
 		Models._w_log(b, Vector3(0.09 + 0.09 * (k % 3) + 0.045 * (k / 3), y, 0.9), Vector3(0.09 + 0.09 * (k % 3) + 0.045 * (k / 3), y, 1.0 + 0.5 - 0.42 * 0.5), 0.043, BARK.lightened(0.05 * (k % 2)), Color(0.93, 0.83, 0.62), true)
 	for k in 4:
-		b.tube(PackedVector3Array([Vector3(0.84 + 0.13 * k, 0.01, 1.32), Vector3(0.88 + 0.13 * k, 0.034, 1.37 + 0.02 * k), Vector3(0.95 + 0.12 * k, 0.012, 1.4), Vector3(0.93 + 0.13 * k, 0.03, 1.45)]), 0.013, INNER.darkened(0.07 * k), MB.COL, 4)
+		b.tube(PackedVector3Array([Vector3(0.84 + 0.13 * k, 0.01, 1.32), Vector3(0.88 + 0.13 * k, 0.034, 1.37 + 0.02 * k), Vector3(0.95 + 0.12 * k, 0.012, 1.4), Vector3(0.93 + 0.13 * k, 0.03, 1.45)]), 0.013, INNER.darkened(0.07 * k), MB.WOOD, 4)
 	# ---- the beating log; a finished sheet of bark cloth spread beside it
 	b.at(BEATLOG.x, 0, BEATLOG.z)
 	beat_log(b)
 	b.reset()
 	for k in lvl:
-		b.box(0.2, 0.006, 0.26, 0.14, 0.006 + 0.007 * k, 1.78 - 0.02 * k, BASTC.lightened(0.06 * k), MB.COL, Vector3(0, 0.12 * k - 0.1, 0))
+		b.box(0.2, 0.006, 0.26, 0.14, 0.006 + 0.007 * k, 1.78 - 0.02 * k, BASTC.lightened(0.06 * k), MB.COTTON, Vector3(0, 0.12 * k - 0.1, 0))
 		for q in 4:
-			b.box(0.2, 0.002, 0.004, 0.14, 0.0135 + 0.007 * k, 1.7 + 0.055 * q - 0.02 * k, BASTC.darkened(0.16), MB.COL, Vector3(0, 0.12 * k - 0.1, 0))
+			b.box(0.2, 0.002, 0.004, 0.14, 0.0135 + 0.007 * k, 1.7 + 0.055 * q - 0.02 * k, BASTC.darkened(0.16), MB.COTTON, Vector3(0, 0.12 * k - 0.1, 0))
 	# ---- the comber's block, a stool, the rail of strands, leaves waiting
 	b.at(COMB.x, 0, COMB.z)
 	comb_block(b)
@@ -535,7 +549,7 @@ static func _tenun(b: MB, lvl: int) -> void:
 	var post: Color = [WD, Color(0.44, 0.27, 0.16), Color(0.48, 0.2, 0.13)][lvl - 1]
 	var wall: Color = [Color(0.76, 0.62, 0.4), Color(0.72, 0.5, 0.3), Color(0.66, 0.4, 0.24)][lvl - 1]
 	var trim: Color = [BAMBOO, Color(0.9, 0.78, 0.52), Color(0.94, 0.72, 0.32)][lvl - 1]
-	b.cyl(1.0, 1.04, 0.012, 1.0, 0, 1.04, EARTH, MB.COL, 14)
+	b.cyl(1.0, 1.04, 0.012, 1.0, 0, 1.04, EARTH, MB.EARTH, 14)
 	# ---- the house at the back, on posts, and the wide verandah before it
 	var dx := DECK.position.x
 	var dw := DECK.size.x
@@ -566,7 +580,7 @@ static func _tenun(b: MB, lvl: int) -> void:
 	b.cyl(0.026, 0.03, FLOOR + 0.56, LOOM_POST.x, 0, LOOM_POST.z, post, MB.WOOD, 7)
 	b.sph(0.034, LOOM_POST.x, FLOOR + 0.57, LOOM_POST.z, trim if lvl > 1 else post.lightened(0.1), MB.WOOD, Vector3(1, 0.8, 1), 7, 4)
 	for k in 3:   # the turns of cord round it
-		b.torus(0.033, 0.0055, LOOM_POST.x, FLOOR + 0.285 + 0.011 * k, LOOM_POST.z, RATTAN, MB.COL, 8, 3)
+		b.torus(0.033, 0.0055, LOOM_POST.x, FLOOR + 0.285 + 0.011 * k, LOOM_POST.z, RATTAN, MB.ROPE, 8, 3)
 	# ---- mats where they sit
 	mat(b, AT_WEAVE.x + 0.06, FLOOR, AT_WEAVE.z, 0.44, 0.34, Color(0.78, 0.6, 0.36))
 	mat(b, AT_SPIN.x + 0.02, FLOOR, AT_SPIN.z + 0.1, 0.42, 0.46, Color(0.86, 0.74, 0.46))
@@ -584,7 +598,7 @@ static func _tenun(b: MB, lvl: int) -> void:
 		b.cyl(0.008, 0.01, BREAST.y - 0.008, s * 0.128, 0, BREAST.z, BAMBOO.darkened(0.15), MB.WOOD, 5)
 	b.reset()
 	# ---- the rail of skeins under the eaves: yarn of the kampung's own fibre
-	Models._w_bar(b, RAIL + Vector3(-RAIL_LEN * 0.5, 0, 0.1), RAIL + Vector3(RAIL_LEN * 0.5, 0, 0.1), 0.011, BAMBOO, 6)
+	Models._w_bar(b, RAIL + Vector3(-RAIL_LEN * 0.5, 0, 0.1), RAIL + Vector3(RAIL_LEN * 0.5, 0, 0.1), 0.011, BAMBOO, 6, -1.0, MB.BAMBOO)
 	for k in 3 + lvl:
 		skein(b, RAIL + Vector3(-RAIL_LEN * 0.5 + 0.06 + 0.075 * k, 0, 0.1), 0.19, [FIBRE, FIBRE2, FIBRE.lightened(0.2)][k % 3])
 	# ---- baskets of fibre and balls of yarn at the wall
@@ -592,7 +606,7 @@ static func _tenun(b: MB, lvl: int) -> void:
 	if lvl >= 2:
 		basket(b, dx + dw - 0.12, FLOOR, dz + 0.07, 0.07, Color(0.93, 0.88, 0.78))
 	for k in 3:
-		b.sph(0.026, 0.62 + 0.05 * k, FLOOR + 0.026, dz + 0.42 + 0.02 * (k % 2), [FIBRE, FIBRE2, FIBRE][k], MB.COL, Vector3.ONE, 7, 5)
+		b.sph(0.026, 0.62 + 0.05 * k, FLOOR + 0.026, dz + 0.42 + 0.02 * (k % 2), [FIBRE, FIBRE2, FIBRE][k], MB.ROPE, Vector3.ONE, 7, 5)
 	# ---- a finished length hung over the rail at the left: plain, striped
 	Models._w_bar(b, Vector3(dx + 0.03, FLOOR + 0.42, 1.12), Vector3(dx + 0.03, FLOOR + 0.42, 1.74), 0.012, post, 5)
 	Models._w_bar(b, Vector3(dx + 0.03, FLOOR, 1.74), Vector3(dx + 0.03, FLOOR + 0.45, 1.74), 0.014, post, 5)
@@ -632,13 +646,13 @@ static func weave_frame() -> Transform3D:
 static func mat(b: MB, x: float, y: float, z: float, w: float, d: float, c: Color) -> void:
 	b.box(w, 0.006, d, x, y, z, c, MB.PANDAN)
 	for s: float in [-1.0, 1.0]:
-		b.box(w, 0.0075, 0.014, x, y, z + s * (d * 0.5 - 0.012), Color(0.62, 0.2, 0.16), MB.COL)
+		b.box(w, 0.0075, 0.014, x, y, z + s * (d * 0.5 - 0.012), Color(0.62, 0.2, 0.16), MB.PANDAN)
 
 static func basket(b: MB, x: float, y: float, z: float, r: float, fill: Color) -> void:
 	b.lathe(PackedVector2Array([Vector2(r * 0.72, 0), Vector2(r * 1.02, r * 0.7), Vector2(r, r * 1.15)]), x, y, z, RATTAN.darkened(0.1), MB.WEAVE, 9)
-	b.torus(r, 0.008, x, y + r * 1.15, z, RATTAN, MB.COL, 10, 3)
+	b.torus(r, 0.008, x, y + r * 1.15, z, RATTAN, MB.ROPE, 10, 3)
 	for k in 5:
-		b.sph(r * 0.5, x + cos(k * 1.26) * r * 0.45, y + r * 1.12, z + sin(k * 1.26) * r * 0.45, fill.darkened(0.06 * (k % 2)), MB.COL, Vector3(1, 0.75, 1), 7, 4)
+		b.sph(r * 0.5, x + cos(k * 1.26) * r * 0.45, y + r * 1.12, z + sin(k * 1.26) * r * 0.45, fill.darkened(0.06 * (k % 2)), MB.FUR, Vector3(1, 0.75, 1), 7, 4)
 
 static func bench(b: MB, x: float, z: float, w: float, d: float, h: float) -> void:
 	b.box(w, 0.022, d, x, h - 0.022, z, WL, MB.WOOD)
@@ -681,9 +695,9 @@ static func _kapok(b: MB, x: float, z: float, h: float) -> void:
 			b.sway = 0.0
 			var pod := Vector3(x + cos(a) * ln * 0.72, y - 0.035, z + sin(a) * ln * 0.72)
 			if (k + t) % 3 == 0:   # burst open: a tuft of white floss
-				b.sph(0.03, pod.x, pod.y, pod.z, Color(1.0, 0.99, 0.95), MB.COL, Vector3(1, 1.25, 1), 7, 5, 0.25, k)
+				b.sph(0.03, pod.x, pod.y, pod.z, Color(1.0, 0.99, 0.95), MB.COTTON, Vector3(1, 1.25, 1), 7, 5, 0.25, k)
 			else:
-				b.sph(0.018, pod.x, pod.y, pod.z, Color(0.5, 0.36, 0.2), MB.COL, Vector3(1, 2.0, 1), 6, 4)
+				b.sph(0.018, pod.x, pod.y, pod.z, Color(0.5, 0.36, 0.2), MB.WOOD, Vector3(1, 2.0, 1), 6, 4)
 
 # ---------- the Dye Yard ----------
 
@@ -696,14 +710,14 @@ static func dye_jar(b: MB, dye: Color, clay := CLAY, s := 1.0) -> void:
 	# where it has run over the rim
 	for k in 3:
 		var a := 0.6 + k * 0.7
-		b.box(0.022, 0.07 + 0.03 * (k % 2), 0.006, cos(a) * 0.134 * s, 0.13 * s, sin(a) * 0.134 * s, dye.darkened(0.15), MB.COL, Vector3(0, PI * 0.5 - a, 0))
+		b.box(0.022, 0.07 + 0.03 * (k % 2), 0.006, cos(a) * 0.134 * s, 0.13 * s, sin(a) * 0.134 * s, dye.darkened(0.15), MB.GLAZE, Vector3(0, PI * 0.5 - a, 0))
 
 static func _celup(b: MB, lvl: int) -> void:
 	var post: Color = [WD, Color(0.44, 0.27, 0.16), Color(0.46, 0.22, 0.14)][lvl - 1]
-	b.cyl(1.0, 1.04, 0.012, 1.0, 0, 1.04, EARTH, MB.COL, 14)
+	b.cyl(1.0, 1.04, 0.012, 1.0, 0, 1.04, EARTH, MB.EARTH, 14)
 	for k in 7:   # the ground is stained where the cloths have dripped
 		b.cyl(0.07 + 0.02 * (k % 3), 0.075 + 0.02 * (k % 3), 0.003, [0.5, 0.62, 0.3, 1.1, 1.4, 1.7, 0.8][k], 0.0115, [1.72, 1.5, 1.72, 1.86, 1.84, 1.84, 1.1][k],
-			EARTH.lerp([INDIGO, INDIGO, GREEN, SAPPAN, INDIGO, BROWN, BROWN][k], 0.42), MB.COL, 9)
+			EARTH.lerp([INDIGO, INDIGO, GREEN, SAPPAN, INDIGO, BROWN, BROWN][k], 0.42), MB.EARTH, 9)
 	# ---- the lean-to: high in front, low behind, so that one sees in under it
 	var x0 := 0.12
 	var x1 := 1.9
@@ -716,7 +730,7 @@ static func _celup(b: MB, lvl: int) -> void:
 		b.cyl(0.024, 0.03, bh, px, 0, bz, post, MB.WOOD, 6)
 		if k != 1:
 			b.cyl(0.026, 0.032, fh, px, 0, fz, post, MB.WOOD, 6)
-			b.torus(0.031, 0.006, px, fh - 0.05, fz, RATTAN, MB.COL, 7, 3)
+			b.torus(0.031, 0.006, px, fh - 0.05, fz, RATTAN, MB.ROPE, 7, 3)
 			if lvl >= 2:
 				b.box(0.1, 0.035, 0.1, px, 0, fz, Models.STONEC, MB.STONE)
 	Models._w_bar(b, Vector3(x0 - 0.04, fh, fz), Vector3(x1 + 0.04, fh, fz), 0.022, post, 6, -1.0, MB.WOOD, true)
@@ -747,10 +761,10 @@ static func _celup(b: MB, lvl: int) -> void:
 	_mortar(b, 0.62, 1.86)
 	b.at(0.86, 0, 1.9)
 	_bowl(b, 0.055, Color(0.5, 0.34, 0.22))
-	b.cyl(0.0, 0.05, 0.05, 0, 0.035, 0, LIME, MB.COL, 9)
+	b.cyl(0.0, 0.05, 0.05, 0, 0.035, 0, LIME, MB.LIMEWASH, 9)
 	b.reset()
 	for k in 5:   # the shells it is burnt from
-		b.sph(0.016, 0.8 + 0.035 * k, 0.008, 1.98 - 0.01 * (k % 2), Color(0.93, 0.86, 0.78).darkened(0.05 * (k % 2)), MB.COL, Vector3(1.3, 0.6, 1), 6, 3)
+		b.sph(0.016, 0.8 + 0.035 * k, 0.008, 1.98 - 0.01 * (k % 2), Color(0.93, 0.86, 0.78).darkened(0.05 * (k % 2)), MB.SCALE, Vector3(1.3, 0.6, 1), 6, 3)
 	# indigo leaves in a basket, mangosteen rinds and mangrove bark in another
 	basket(b, 0.1, 0, 1.24, 0.075, Color(0.26, 0.44, 0.3))
 	basket(b, 0.1, 0, 1.06, 0.065, Color(0.36, 0.14, 0.2))
@@ -764,7 +778,7 @@ static func _celup(b: MB, lvl: int) -> void:
 	if lvl >= 2:
 		Models._w_lantern(b, x0 + 0.12, fh - 0.02, fz + 0.02, 0.04, Color(1.0, 0.7, 0.34))
 		# a third, higher line under the eave, whose cloths stay
-		Models._w_bar(b, Vector3(1.32, fh - 0.24, fz - 0.02), Vector3(1.86, fh - 0.24, fz - 0.02), 0.004, RATTAN, 4)
+		Models._w_bar(b, Vector3(1.32, fh - 0.24, fz - 0.02), Vector3(1.86, fh - 0.24, fz - 0.02), 0.004, RATTAN, 4, -1.0, MB.ROPE)
 		for k in 2 if lvl == 2 else 3:
 			b.at(1.42 + 0.17 * k, fh - 0.24, fz - 0.02)
 			hung(b, [2, 5, 0][k], 0.15, 0.2)
@@ -778,9 +792,11 @@ static func _shed_roof(b: MB, x0: float, x1: float, z0: float, z1: float, y0: fl
 	var a := atan2(y1 - y0, z1 - z0)
 	var ln := Vector2(z1 - z0, y1 - y0).length()
 	b.base = Transform3D(Basis(Vector3.RIGHT, -a), Vector3((x0 + x1) * 0.5, y0, z0))
+	var from := b.mark()
 	b.box(x1 - x0, th, ln, 0, 0, ln * 0.5, c, MB.THATCH, Vector3.ZERO, 0.1)
 	for k in 5:   # courses of leaf, one over the other
 		b.box(x1 - x0 + 0.01, 0.014, ln * 0.2, 0, th - 0.004 + 0.003 * (k % 2), ln * (0.1 + 0.2 * k), c.darkened(0.06 + 0.07 * (k % 2)), MB.THATCH, Vector3(0.05, 0, 0), 0.1)
+	b.pattern(from, 1.0, true)   # (the straw lies down the slope)
 	b.reset()
 	Models._w_bar(b, Vector3(x0, y1 + 0.03, z1), Vector3(x1, y1 + 0.03, z1), 0.02, trim, 6, -1.0, MB.WOOD, true)
 	for s: float in [x0 + 0.02, x1 - 0.02]:
@@ -792,7 +808,7 @@ static func drying_line(b: MB, l: Vector3, lvl: int) -> void:
 		b.cyl(0.014, 0.018, l.y + 0.05, l.x + s, 0, l.z, c, MB.WOOD, 6)
 		for q: float in [-1.0, 1.0]:   # a fork at the top
 			Models._w_bar(b, Vector3(l.x + s, l.y - 0.01, l.z), Vector3(l.x + s, l.y + 0.07, l.z + q * 0.03), 0.009, c, 4)
-	Models._w_bar(b, l + Vector3(-0.05, 0, 0), l + Vector3(LINE_LEN + 0.03, 0, 0), 0.006, RATTAN, 4)
+	Models._w_bar(b, l + Vector3(-0.05, 0, 0), l + Vector3(LINE_LEN + 0.03, 0, 0), 0.006, RATTAN, 4, -1.0, MB.ROPE)
 
 ## Where cloth k of a line hangs.
 static func on_line(line: int, k: int) -> Vector3:
@@ -800,23 +816,23 @@ static func on_line(line: int, k: int) -> Vector3:
 
 static func basket_of_cloth(b: MB) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.075, 0), Vector2(0.1, 0.06), Vector2(0.098, 0.09)]), 0, 0, 0, RATTAN.darkened(0.1), MB.WEAVE, 10)
-	b.torus(0.098, 0.008, 0, 0.09, 0, RATTAN, MB.COL, 10, 3)
+	b.torus(0.098, 0.008, 0, 0.09, 0, RATTAN, MB.ROPE, 10, 3)
 	for k in 4:
-		b.sph(0.05, cos(k * 1.6) * 0.04, 0.088, sin(k * 1.6) * 0.04, [INDIGO, INDIGO2, Color(0.2, 0.36, 0.68), INDIGO][k], MB.COL, Vector3(1.1, 0.6, 1), 7, 4, 0.2, k)
+		b.sph(0.05, cos(k * 1.6) * 0.04, 0.088, sin(k * 1.6) * 0.04, [INDIGO, INDIGO2, Color(0.2, 0.36, 0.68), INDIGO][k], MB.COTTON, Vector3(1.1, 0.6, 1), 7, 4, 0.2, k)
 
 static func sappan_heap(b: MB, x: float, z: float) -> void:
 	mat(b, x, 0.012, z, 0.34, 0.24, Color(0.8, 0.68, 0.44))
-	b.cyl(0.02, 0.12, 0.075, x - 0.03, 0.018, z, Color(0.72, 0.14, 0.1), MB.COL, 10)
+	b.cyl(0.02, 0.12, 0.075, x - 0.03, 0.018, z, Color(0.72, 0.14, 0.1), MB.WOOD, 10)
 	for k in 22:
 		var a := k * 2.4
 		var q := 0.015 + 0.115 * float(k % 7) / 6.0
-		b.box(0.034, 0.008, 0.018, x - 0.03 + cos(a) * q, 0.024 + 0.066 * (1.0 - q / 0.13), z + sin(a) * q * 0.85, Color(0.86, 0.2, 0.12).lightened(0.12 * (k % 3)).darkened(0.12 * ((k / 3) % 2)), MB.COL, Vector3(0.4 * sin(k), a, 0.3 * cos(k)))
+		b.box(0.034, 0.008, 0.018, x - 0.03 + cos(a) * q, 0.024 + 0.066 * (1.0 - q / 0.13), z + sin(a) * q * 0.85, Color(0.86, 0.2, 0.12).lightened(0.12 * (k % 3)).darkened(0.12 * ((k / 3) % 2)), MB.WOOD, Vector3(0.4 * sin(k), a, 0.3 * cos(k)))
 	for k in 3:
 		Models._w_log(b, Vector3(x + 0.06 + 0.012 * k, 0.03 + 0.036 * (k / 2), z - 0.1 + 0.045 * (k % 2)), Vector3(x + 0.2, 0.03 + 0.036 * (k / 2), z - 0.08 + 0.045 * (k % 2)), 0.019, Color(0.45, 0.3, 0.22), Color(0.86, 0.26, 0.14), true)
 
 static func _mortar(b: MB, x: float, z: float) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.045, 0.03), Vector2(0.075, 0.1), Vector2(0.072, 0.115), Vector2(0.055, 0.105)]), x, 0, z, Color(0.52, 0.5, 0.48), MB.STONE, 10, Vector3.ZERO, 0.25, false)
-	Models._w_disc(b, Vector3(x, 0.1, z), Vector3.UP, 0.055, SAPPAN, MB.COL, 9)
+	Models._w_disc(b, Vector3(x, 0.1, z), Vector3.UP, 0.055, SAPPAN, MB.WOOD, 9)
 	Models._w_bar(b, Vector3(x - 0.01, 0.09, z), Vector3(x + 0.055, 0.21, z - 0.03), 0.014, WM, 6, 0.018, MB.WOOD, true)
 
 static func _bowl(b: MB, r: float, c: Color) -> void:
