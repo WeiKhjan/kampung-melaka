@@ -45,9 +45,9 @@ static func _basket(kind: String) -> ArrayMesh:
 	for k in 9:
 		var a := PI * k / 8.0
 		arch.append(Vector3(0, y + 0.05 + sin(a) * 0.078, cos(a) * 0.056))
-	b.tube(arch, 0.0055, cane.darkened(0.3), MB.COL, 5)
+	b.tube(arch, 0.0055, cane.darkened(0.3), MB.ROPE, 5)
 	b.lathe(PackedVector2Array([Vector2(0.036, 0), Vector2(0.05, 0.012), Vector2(0.06, 0.056), Vector2(0.053, 0.056), Vector2(0.043, 0.016)]), 0, y, 0, cane, MB.WEAVE, 11, Vector3.ZERO, 0.25, false)
-	b.torus(0.058, 0.006, 0, y + 0.056, 0, cane.darkened(0.25), MB.COL, 11, 4)
+	b.torus(0.058, 0.006, 0, y + 0.056, 0, cane.darkened(0.25), MB.ROPE, 11, 4)
 	if kind != "":
 		_heap(b, kind, 0, y + 0.042, 0, 0.05)
 	return b.build()
@@ -64,11 +64,11 @@ static func _heap(b: MB, kind: String, x: float, y: float, z: float, r: float) -
 		var a := k * TAU / 6.0
 		var q := r * 0.6 if k < 6 else 0.0
 		var up := y + (0.016 if k < 6 else 0.034)
-		b.sph(r * 0.38, x + cos(a) * q, up, z + sin(a) * q, c[k % 3], MB.COL, Vector3(1, 0.9, 1.15), 6, 4, 0.05 if kind != "greens" else 0.35, k)
+		b.sph(r * 0.38, x + cos(a) * q, up, z + sin(a) * q, c[k % 3], MB.PEEL, Vector3(1, 0.9, 1.15), 6, 4, 0.05 if kind != "greens" else 0.35, k)
 
 static func _mango() -> ArrayMesh:
 	var b := MB.new()
-	b.sph(0.021, 0, 0.004, 0.012, Color(0.95, 0.7, 0.2), MB.COL, Vector3(0.9, 1.0, 1.25), 7, 5)
+	b.sph(0.021, 0, 0.004, 0.012, Color(0.95, 0.7, 0.2), MB.PEEL, Vector3(0.9, 1.0, 1.25), 7, 5)
 	return b.build()
 
 static func _coins() -> ArrayMesh:
@@ -80,18 +80,18 @@ static func _coins() -> ArrayMesh:
 static func _cloth() -> ArrayMesh:   # three lengths of cloth, folded
 	var b := MB.new()
 	for k in 3:
-		b.box(0.115 - k * 0.006, 0.016, 0.078, 0, -0.018 + k * 0.017, 0, [Color(0.62, 0.13, 0.2), Color(0.16, 0.36, 0.5), Color(0.86, 0.62, 0.2)][k], [MB.SONGKET, MB.CLOTH, MB.CLOTH][k])
+		b.box(0.115 - k * 0.006, 0.016, 0.078, 0, -0.018 + k * 0.017, 0, [Color(0.62, 0.13, 0.2), Color(0.16, 0.36, 0.5), Color(0.86, 0.62, 0.2)][k], [MB.SONGKET, MB.COTTON, MB.COTTON][k])
 	return b.build()
 
 static func _pot() -> ArrayMesh:   # a cooking pot of red clay, its lid on
 	var b := MB.new()
-	b.lathe(PackedVector2Array([Vector2(0.024, 0), Vector2(0.05, 0.02), Vector2(0.056, 0.042), Vector2(0.044, 0.064), Vector2(0.05, 0.072), Vector2(0.03, 0.082), Vector2(0.01, 0.088), Vector2(0.011, 0.098)]), 0, -0.03, 0, Color(0.72, 0.4, 0.25), MB.GLAZE, 12, Vector3.ZERO, 0.3)
+	b.lathe(PackedVector2Array([Vector2(0.024, 0), Vector2(0.05, 0.02), Vector2(0.056, 0.042), Vector2(0.044, 0.064), Vector2(0.05, 0.072), Vector2(0.03, 0.082), Vector2(0.01, 0.088), Vector2(0.011, 0.098)]), 0, -0.03, 0, Color(0.72, 0.4, 0.25), MB.CLAY, 12, Vector3.ZERO, 0.3)
 	return b.build()
 
 static func _leaf() -> ArrayMesh:   # rice and something with it, wrapped in a banana leaf and tied
 	var b := MB.new()
 	b.box(0.092, 0.034, 0.066, 0, -0.018, 0, Color(0.27, 0.5, 0.2), MB.COL, Vector3(0, 0.1, 0))
-	b.box(0.012, 0.037, 0.069, 0, -0.019, 0, Color(0.82, 0.72, 0.46), MB.COL, Vector3(0, 0.1, 0))
+	b.box(0.012, 0.037, 0.069, 0, -0.019, 0, Color(0.82, 0.72, 0.46), MB.ROPE, Vector3(0, 0.1, 0))
 	return b.build()
 
 # ---------- how it is done ----------

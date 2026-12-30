@@ -17,7 +17,7 @@ const TRAYS := [0.6, 0.86, 1.14, 1.4]   # the slanting trays before the counter
 const FULL := 3             # how much lies there in the morning: 3, 2, 1 as the day goes on
 
 static func tukar(b: MB, lvl: int) -> void:
-	b.quad(1.94, 1.94, 1.0, 0.01, 1.0, Color(0.57, 0.47, 0.36))
+	b.quad(1.94, 1.94, 1.0, 0.01, 1.0, Color(0.57, 0.47, 0.36), MB.EARTH)
 	b.box(1.66, 0.07, 1.06, 1.0, 0.0, 0.72, WOOD.lightened(0.08), MB.WOOD)
 	for x: float in [0.22, 1.78]:
 		b.cyl(0.026, 0.032, EAVE + 0.04, x, 0.0, 0.24, DARK, MB.WOOD, 6)
@@ -28,7 +28,7 @@ static func tukar(b: MB, lvl: int) -> void:
 	for k in 9:
 		var x := 0.2 + k * 0.2
 		b.sway = 0.25
-		b.box(0.196, 0.075, 0.01, x, EAVE - 0.075, 1.5, RED if k % 2 == 0 else CREAM, MB.CLOTH)
+		b.box(0.196, 0.075, 0.01, x, EAVE - 0.075, 1.5, RED if k % 2 == 0 else CREAM, MB.COTTON)
 	b.sway = 0.0
 	# the counter with a runner of batik, and the scales (dacing): a post, a beam and two pans
 	b.box(1.1, 0.3, 0.26, 1.0, 0.07, 1.08, WOOD, MB.WOOD)
@@ -39,12 +39,12 @@ static func tukar(b: MB, lvl: int) -> void:
 	b.cyl(0.008, 0.012, 0.25, 1.0, TOP, 1.04, brass, MB.GOLD, 6)
 	b.box(0.3, 0.012, 0.012, 1.0, 0.63, 1.04, brass, MB.GOLD, Vector3(0, 0, 0.08))
 	for s: float in [-1.0, 1.0]:
-		b.cyl(0.003, 0.003, 0.12, 1.0 + s * 0.14, 0.51 + s * 0.012, 1.04, DARK, MB.COL, 3)
+		b.cyl(0.003, 0.003, 0.12, 1.0 + s * 0.14, 0.51 + s * 0.012, 1.04, DARK, MB.ROPE, 3)
 		b.cyl(0.055, 0.036, 0.014, 1.0 + s * 0.14, 0.5 + s * 0.012, 1.04, brass, MB.GOLD, 10)
 	b.sph(0.032, 0.86, 0.512, 1.04, Color(0.95, 0.92, 0.82), MB.COL, Vector3(1, 0.6, 1), 7, 4)   # rice in one pan
 	for k in 3:   # tin ingots, and the takings in a coconut shell
-		b.box(0.08, 0.026, 0.04, 1.52, TOP + k * 0.026, 1.0 + 0.012 * k, Color(0.72, 0.74, 0.78), MB.COL)
-	b.lathe(PackedVector2Array([Vector2(0.014, 0), Vector2(0.034, 0.014), Vector2(0.038, 0.03), Vector2(0.03, 0.026)]), 1.4, TOP, 0.98, Color(0.38, 0.25, 0.16), MB.COL, 9)
+		b.box(0.08, 0.026, 0.04, 1.52, TOP + k * 0.026, 1.0 + 0.012 * k, Color(0.72, 0.74, 0.78), MB.GOLD)
+	b.lathe(PackedVector2Array([Vector2(0.014, 0), Vector2(0.034, 0.014), Vector2(0.038, 0.03), Vector2(0.03, 0.026)]), 1.4, TOP, 0.98, Color(0.38, 0.25, 0.16), MB.WOOD, 9)
 	b.cyl(0.028, 0.028, 0.006, 1.4, TOP + 0.018, 0.98, Color(0.95, 0.78, 0.25), MB.GOLD, 9)
 	# the four trays leaning on the counter's front; what is in them is the day's (day_mesh)
 	for x: float in TRAYS:
@@ -65,16 +65,16 @@ static func tukar(b: MB, lvl: int) -> void:
 		b.box(0.2, 0.26, 0.5, 1.66, 0.07, 0.8, WOOD, MB.WOOD)
 		var pal := [Color(0.72, 0.16, 0.24), Color(0.17, 0.4, 0.58), Color(0.9, 0.68, 0.24), Color(0.24, 0.52, 0.38), Color(0.5, 0.24, 0.5)]
 		for k in 5:
-			b.cyl(0.032, 0.032, 0.17, 1.575, 0.362, 0.62 + k * 0.088, pal[k], MB.CLOTH, 8, Vector3(0, 0, -PI * 0.5), 0.1)
+			b.cyl(0.032, 0.032, 0.17, 1.575, 0.362, 0.62 + k * 0.088, pal[k], MB.COTTON, 8, Vector3(0, 0, -PI * 0.5), 0.1)
 		b.box(0.012, 0.17, 0.2, 1.768, 0.15, 0.74, pal[0], MB.SONGKET)
-		b.box(0.012, 0.13, 0.14, 1.768, 0.19, 0.95, pal[1], MB.CLOTH)
+		b.box(0.012, 0.13, 0.14, 1.768, 0.19, 0.95, pal[1], MB.COTTON)
 		for q: Array in [[0.44, Color(0.86, 0.13, 0.09)], [1.56, Color(0.8, 0.62, 0.42)]]:
-			b.cyl(0.002, 0.002, 0.08, q[0], EAVE - 0.1, 1.28, DARK, MB.COL, 3)
+			b.cyl(0.002, 0.002, 0.08, q[0], EAVE - 0.1, 1.28, DARK, MB.ROPE, 3)
 			for k in 7:
-				b.sph(0.022, float(q[0]) + 0.014 * (k % 2) - 0.007, EAVE - 0.11 - k * 0.024, 1.28 + 0.01 * ((k * 2) % 3 - 1), q[1], MB.COL, Vector3(1, 1.2, 1), 5, 3)
+				b.sph(0.022, float(q[0]) + 0.014 * (k % 2) - 0.007, EAVE - 0.11 - k * 0.024, 1.28 + 0.01 * ((k * 2) % 3 - 1), q[1], MB.PEEL, Vector3(1, 1.2, 1), 5, 3)
 		for x: float in [0.3, 1.7]:
-			b.cyl(0.002, 0.002, 0.08, x, EAVE - 0.14, 1.4, DARK, MB.COL, 3)
-			b.sph(0.045, x, EAVE - 0.18, 1.4, Color(0.9, 0.25, 0.15), MB.COL, Vector3(1, 1.15, 1), 8, 5)
+			b.cyl(0.002, 0.002, 0.08, x, EAVE - 0.14, 1.4, DARK, MB.ROPE, 3)
+			b.sph(0.045, x, EAVE - 0.18, 1.4, Color(0.9, 0.25, 0.15), MB.COTTON, Vector3(1, 1.15, 1), 8, 5)
 		Props.basket(b, 0.36, 0.01, 1.86, Color(0.93, 0.68, 0.2))
 	if lvl >= 3:   # a carved signboard over the eaves, a chest for the takings, a second coop, porcelain on the shelf
 		b.box(0.84, 0.15, 0.03, 1.0, EAVE + 0.07, 1.5, Color(0.35, 0.16, 0.12), MB.WOOD, Vector3(-0.12, 0, 0))
@@ -116,12 +116,12 @@ static func _tray(b: MB, x: float) -> void:
 static func _coop(b: MB, x: float, z: float, k: int) -> void:
 	var cane := Color(0.82, 0.66, 0.4)
 	for h: Array in [[0.012, 0.118], [0.075, 0.112], [0.13, 0.085]]:
-		b.torus(h[1], 0.006, x, h[0], z, cane, MB.COL, 14, 4)
+		b.torus(h[1], 0.006, x, h[0], z, cane, MB.BAMBOO, 14, 4)
 	for q in 11:
 		var a := q * TAU / 11.0
 		var d := Vector3(cos(a), 0, sin(a))
-		b.tube(PackedVector3Array([Vector3(x, 0.01, z) + d * 0.118, Vector3(x, 0.08, z) + d * 0.111, Vector3(x, 0.14, z) + d * 0.078, Vector3(x, 0.175, z) + d * 0.022]), 0.0045, cane.darkened(0.12 * (q % 2)), MB.COL, 4)
-	b.torus(0.026, 0.008, x, 0.178, z, cane.darkened(0.2), MB.COL, 9, 4)
+		b.tube(PackedVector3Array([Vector3(x, 0.01, z) + d * 0.118, Vector3(x, 0.08, z) + d * 0.111, Vector3(x, 0.14, z) + d * 0.078, Vector3(x, 0.175, z) + d * 0.022]), 0.0045, cane.darkened(0.12 * (q % 2)), MB.BAMBOO, 4)
+	b.torus(0.026, 0.008, x, 0.178, z, cane.darkened(0.2), MB.ROPE, 9, 4)
 	_hen(b, x, z, 0.7 + k, Color(0.72, 0.34, 0.14) if k == 0 else Color(0.93, 0.9, 0.84))
 
 static func _hen(b: MB, x: float, z: float, turn: float, col: Color) -> void:
@@ -137,10 +137,10 @@ static func _hen(b: MB, x: float, z: float, turn: float, col: Color) -> void:
 # ---------- what changes in the day ----------
 
 const DAY := [   # what is in the four trays: [below, two on top, how big one is]
-	[Color(0.93, 0.62, 0.16), Color(0.97, 0.76, 0.24), Color(0.86, 0.36, 0.16), 0.026],    # mangoes
+	[Color(0.96, 0.59, 0.17), Color(1.0, 0.71, 0.24), Color(0.86, 0.36, 0.16), 0.026],    # mangoes
 	[Color(0.3, 0.54, 0.2), Color(0.44, 0.68, 0.28), Color(0.7, 0.82, 0.42), 0.032],       # greens
 	[Color(0.62, 0.14, 0.24), Color(0.78, 0.2, 0.26), Color(0.5, 0.12, 0.26), 0.02],       # rambutans
-	[Color(0.95, 0.82, 0.3), Color(0.98, 0.88, 0.4), Color(0.78, 0.76, 0.3), 0.024],       # bananas
+	[Color(1.0, 0.76, 0.24), Color(1.0, 0.82, 0.32), Color(0.84, 0.74, 0.28), 0.024],       # bananas
 ]
 static var _day := {}
 
@@ -171,9 +171,9 @@ static func _fresh(b: MB, left: int) -> void:
 					continue
 				var x := (k - (n - 1) * 0.5) * 0.044 + 0.008 * (row % 2)
 				if t == 3:   # hands of bananas
-					b.tube(PackedVector3Array([Vector3(x * 1.15, 0.016, z + 0.03), Vector3(x * 1.2, 0.034, z), Vector3(x, 0.024, z - 0.03)]), 0.0125, c[(k + row) % 3], MB.COL, 5, 0.009)
+					b.tube(PackedVector3Array([Vector3(x * 1.15, 0.016, z + 0.03), Vector3(x * 1.2, 0.034, z), Vector3(x, 0.024, z - 0.03)]), 0.0125, c[(k + row) % 3], MB.PEEL, 5, 0.009)
 				else:
-					b.sph(s, x, 0.016 + s * 0.6, z, c[(k + row * 2) % 3], MB.COL, Vector3(1, 0.85, 1.12), 6, 4, 0.3 if t == 1 else 0.05, k + row)
+					b.sph(s, x, 0.016 + s * 0.6, z, c[(k + row * 2) % 3], MB.PEEL, Vector3(1, 0.85, 1.12), 6, 4, 0.3 if t == 1 else 0.05, k + row)
 	b.base = old
 	# the catch on a banana leaf at the left end of the counter, a heap of limes and a pumpkin at the right
 	b.box(0.3, 0.006, 0.2, 0.64, TOP, 1.08, Color(0.28, 0.54, 0.22), MB.COL, Vector3(0, 0.08, 0))
@@ -184,17 +184,17 @@ static func _fresh(b: MB, left: int) -> void:
 		var row: int = 0 if k < 6 else (1 if k < 9 else 2)
 		var a: float = k * TAU / (6.0 if row == 0 else 3.0)
 		var r: float = [0.05, 0.028, 0.0][row]
-		b.sph(0.024, 1.27 + cos(a) * r, TOP + 0.022 + row * 0.034, 1.1 + sin(a) * r, Color(0.55, 0.74, 0.22).lightened(0.08 * (k % 2)), MB.COL, Vector3.ONE, 6, 4)
+		b.sph(0.024, 1.27 + cos(a) * r, TOP + 0.022 + row * 0.034, 1.1 + sin(a) * r, Color(0.55, 0.74, 0.22).lightened(0.08 * (k % 2)), MB.PEEL, Vector3.ONE, 6, 4)
 
 ## Put away: a cloth over the counter and one over the trays, tucked in at the corners.
 static func _covered(b: MB) -> void:
 	var blue := Color(0.2, 0.36, 0.46)
-	b.box(1.2, 0.05, 0.34, 1.0, TOP, 1.08, blue, MB.CLOTH)
+	b.box(1.2, 0.05, 0.34, 1.0, TOP, 1.08, blue, MB.COTTON)
 	for k in 5:   # what lies under it shows as lumps
-		b.sph(0.085, 0.56 + k * 0.22, TOP + 0.045, 1.08, blue.lightened(0.03 * (k % 2)), MB.CLOTH, Vector3(1.25, 0.6 if k != 2 else 0.4, 1.3), 9, 5)
+		b.sph(0.085, 0.56 + k * 0.22, TOP + 0.045, 1.08, blue.lightened(0.03 * (k % 2)), MB.COTTON, Vector3(1.25, 0.6 if k != 2 else 0.4, 1.3), 9, 5)
 	var old := b.base
 	b.base = old * Transform3D(Basis(Vector3.RIGHT, 0.62), Vector3(1.0, 0.232, 1.32))
 	b.box(1.1, 0.03, 0.29, 0, 0, 0, Color(0.72, 0.6, 0.4), MB.PANDAN)
 	b.base = old
 	for x: float in [0.5, 1.5]:
-		b.box(0.02, 0.12, 0.35, x + (0.1 if x > 1.0 else -0.1), TOP - 0.1, 1.08, blue.darkened(0.12), MB.CLOTH)
+		b.box(0.02, 0.12, 0.35, x + (0.1 if x > 1.0 else -0.1), TOP - 0.1, 1.08, blue.darkened(0.12), MB.COTTON)
