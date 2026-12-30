@@ -19,8 +19,9 @@ extends RefCounted
 ##   water, if it were all work) some 160 to 175 go on drawing, the rest on the walks to the stores and back. The
 ##   workshops take 45 to 65 a day as they really work (133 if none ever stood: warung 47, lihing 35, kedai 21,
 ##   sinseh 17, tukang 13). That leaves about 150 for homes: 30 people.
-##     28 people use 140: with the workshops about 200. Enough: no home goes short (the emptiest jar never had less
-##     than nine tenths of a day in it, whatever the luck of the run), and the jars hold more after five days than before.
+##     28 people use 140: with the workshops about 200. Enough: no home goes short (over a dozen runs of
+##     different luck the emptiest jar had 0.83 to 0.93 of a day at its lowest, and once 0.25), and the jars hold more
+##     after five days than before.
 ##     60 people use 300: with the workshops 360, half as much again as one Well gives. Homes go short from the
 ##     second to the fourth day; the workshops do not. A second Well is wanted from about 30 people, a third from about 80.
 ##
