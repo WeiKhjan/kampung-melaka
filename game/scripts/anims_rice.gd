@@ -33,7 +33,7 @@ static func install() -> void:
 
 ## How the people of a community harvest their rice: ear by ear with the knife in the palm, or with the sickle.
 static func harvest_of(comm: String) -> String:
-	return "reap_ears" if comm == "kadazan" else "harvest"
+	return "reap_ears" if comm in ["kadazan", "iban"] else "harvest"
 
 ## Ear by ear: the left hand steadies the stalks, the right goes to one, closes round it with the knife hidden in the
 ## palm, and gives the ear to the left. After three of them a look at the ears, a grain rubbed between the fingers, a nod.

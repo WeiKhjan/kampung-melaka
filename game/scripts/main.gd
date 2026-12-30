@@ -658,6 +658,10 @@ func _ready() -> void:
 			await ReviewHands.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "begin":
+			await ReviewBegin.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "feast":
 			await ReviewFeast.check(self)
 			get_tree().quit()
@@ -789,6 +793,10 @@ func _ready() -> void:
 			return
 		if arg("hands") != "":   # review: the weddings and a child's first days, moment by moment (ReviewHands)
 			await ReviewHands.strip(self, arg("hands"), arg("shot"))
+			get_tree().quit()
+			return
+		if arg("begin") != "":   # review: the small beginnings, moment by moment (ReviewBegin)
+			await ReviewBegin.strip(self, arg("begin"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("rice") != "":   # review: Kaamatan, moment by moment (ReviewRice)
