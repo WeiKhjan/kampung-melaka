@@ -5,7 +5,8 @@ extends SceneTree
 
 const LIMIT := 0.12   # so much of a model may be paint: eyes, beaks, stalks, a glint
 ## Rightly painted, wholly or for a good part, and how much of each may be: smooth things of no stuff in particular.
-const PAINTED := {"turtle": 0.22, "reeds": 0.27, "vine": 0.23}   # the marks it drew in the sand; thin green stalks; the runner of the vine
+## The marks the turtle drew in the sand; thin green stalks; the runner of the vine; bills, legs and feet; the fins of the mudskipper.
+const PAINTED := {"turtle": 0.22, "reeds": 0.27, "vine": 0.23, "s_heron": 0.16, "s_duck_stand": 0.15, "s_mudskipper": 0.31}
 
 var failures := 0
 

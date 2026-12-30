@@ -66,6 +66,7 @@ how() {
 		boats) ENGINE=(--script ../tools/test_boats.gd); ARGS+=(--site=6); WELL='boats: 0 failed' ;;
 		cabaran) ENGINE=(--script ../tools/test_cabaran.gd); ARGS=(); WELL='Cabaran checks finished with 0 failures$' ;;
 		surfaces) SCREEN=1; ENGINE=(--script ../tools/test_surfaces.gd); WELL='Surfaces checks finished with 0 failures$' ;;   # (what the shader draws can only be seen on a screen: a virtual one)
+		nature) ENGINE=(--script ../tools/test_nature.gd); WELL='Nature checks finished with 0 failures$' ;;
 		tours-*) ENGINE=(--script ../tools/test_tours.gd); ARGS+=(--site="${1#tours-}"); WELL='Tour checks finished with 0 failures$' ;;
 		play) ARGS+=(--bot=2400 --speed=20); WELL='done q_ist2' ;;
 		run-*) ARGS+=(--run="${1#run-}" --bot=2300 --speed=20); WELL="^RUN ${1#run-} " ;;

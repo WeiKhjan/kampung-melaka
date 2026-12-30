@@ -3,11 +3,13 @@ extends RefCounted
 ## The animals, the plants, the rocks and the small things that lie on the land, one by one: for review sheets and for the
 ## check that none of them is only painted (tools/test_nature.gd).
 ##   godot --path game -- --sheet="n:cat,hen,goat;n:palm,banana" --shot=out.png      (n:<name>[:<heading in half turns>])
-##   n:beasts   n:birds   n:trees   n:plants   n:rocks   n:beach   n:made            a whole group
+##   n:beasts   n:birds   n:small   n:trees   n:plants   n:rocks   n:beach   n:made            a whole group
 
 const GROUPS := {
 	"beasts": ["kerbau", "harimau", "rusa", "kancil", "cat", "cat1", "cat2", "goat", "goat1", "turtle"],
 	"birds": ["ayam", "hen", "cock", "chick", "egret", "egret_peck", "duck", "duck1", "hornbill", "fish", "fish_hung", "fish_dry"],
+	"small": ["s_dove", "s_egret", "s_heron", "s_kingfisher", "s_munia", "s_swallow", "s_hen", "s_chick", "s_duck_stand", "s_macaque_sit", "s_macaque_walk",
+		"s_squirrel", "s_mousedeer", "s_otter_land", "s_monitor", "s_mudskipper", "s_turtle"],   # (SmallArt)
 	"trees": ["rain", "rain2", "tall", "canopy", "palm", "banana", "bamboo", "mangrove", "nipah", "tualang"],
 	"plants": ["bush", "flower", "fern", "pandan", "tuft", "wild", "clump", "reeds", "lotus", "tea", "pitcher", "rafflesia", "paddy"],
 	"rocks": ["rock", "pebbles", "termites", "ore", "karst", "boulder", "shrine_stone"],
@@ -54,6 +56,10 @@ static func node(id: String) -> Node3D:
 		for k in 30:
 			Cat.pose(c, 0.3 if id == "cat1" else 0.0, k * 0.03)
 		return c
+	if id.begins_with("s_"):
+		var m := MeshInstance3D.new()
+		m.mesh = SmallArt.mesh(id.substr(2))
+		return m
 	var b := MB.new()
 	draw(b, id)
 	return b.instance()
@@ -102,7 +108,7 @@ static func items(it: String) -> Array:
 	var out := []
 	for one: String in GROUPS.get(id, [id]):
 		var n := node(one)
-		n.scale *= float(BIG.get(one, 1.0))
+		n.scale *= float(BIG.get(one, 5.0 if one.begins_with("s_") else 1.0))
 		n.rotation.y = PI * (float(it.get_slice(":", 1)) if it.contains(":") else 0.45)
 		out.append([n, 1.0, 1.0, "n:" + one, "centre"])
 	return out
