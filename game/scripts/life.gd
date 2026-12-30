@@ -675,6 +675,8 @@ const DOING := {
 	"hurt_sit": "do_hurt_wait", "hurt_drink": "do_hurt_wait", "hurt_hail": "do_hurt_wait", "hurt_doze": "do_hurt_wait", "hurt_lie": "do_hurt_wait",
 	"hurt_walk": "do_hurt_walk", "hurt_well": "do_stretch",   # wounded warriors (Wounded)
 	"mk_browse": "do_shop", "mk_pick": "do_shop", "mk_pay": "do_shop", "mk_give": "do_shop", "mk_take": "do_shop",   # at the counter (Market)
+	"leaf_meal": "do_shade", "leaf_drink": "do_shade", "hat_nap": "do_shade", "hat_doze": "do_shade", "lamp_light": "do_lamp", "jar_wash": "do_freshen", "lamp_walk": "do_lamp", "torch_walk": "do_round", "torch_look": "do_round",   # the hours of the day (DayLife)
+	"tale_tell": "do_tale", "tale_hear": "do_tale_hear", "tale_laugh": "do_tale_hear", "lap_hold": "do_tale_hear", "lap_sleep": "do_sleep",
 }
 
 static func doing(u: Agents.Unit) -> String:
@@ -686,6 +688,8 @@ static func doing(u: Agents.Unit) -> String:
 		return "do_boat"
 	if u.director is WaterPlay or (u.led and u.state == "led" and WaterPlay.MINE.has(u.anim)):
 		return "do_splash"
+	if u.director is DayLife:
+		return (u.director as DayLife).doing(u)
 	if u.walking:
 		return "do_work"
 	if u.led and u.seat != "" and u.anim != "eat":

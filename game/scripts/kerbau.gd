@@ -267,8 +267,9 @@ func plot_free() -> bool:
 func _think(dt: float) -> void:
 	wait -= dt
 	var night := g.sky.is_night()
+	var noon := g.day_life.noon()   # (down in the wallow while the sun is high, when there is nothing to plough)
 	if doing == "lie":
-		if wait > 0.0 or night:
+		if wait > 0.0 or night or noon:
 			return
 		doing = "stand"   # up again
 		wait = 1.6
@@ -296,7 +297,7 @@ func _think(dt: float) -> void:
 			doing = "walk"
 		else:
 			wait = 0.6
-	elif night or _rng.randf() < 0.28:
+	elif night or noon or _rng.randf() < 0.28:
 		if in_wallow:
 			path = []   # it is there already
 		else:

@@ -4,6 +4,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 // The light that lies on the ground is painted by ground.gdshader from Look's land_map.
 global uniform float night_glow;
 global uniform float fine_detail;
+uniform sampler2D lit_map : repeat_disable, filter_nearest, hint_default_white;   // R: the lamps of this building are lit (scripts/day_lamps.gd)
+uniform float map_size = 64.0;
 varying flat float beat;
 void vertex() {
 	vec3 centre = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -14,8 +16,11 @@ void vertex() {
 		vec3 offset = vec3(UV * UV2.x, min(0.14, UV2.x * 0.29)) * fine_detail;
 		VERTEX += transpose(mat3(MODELVIEW_MATRIX)) * offset;
 		s += centre.x * 4.0 + centre.z * 7.0;
+	} else {
+		centre = (MODEL_MATRIX * vec4(VERTEX - vec3(UV.x, 0.0, UV.y) * UV2.y, 1.0)).xyz;
 	}
 	beat = 0.93 + 0.07 * sin(TIME * 1.9 + s) * sin(TIME * 4.3 + s * 2.0);
+	beat *= textureLod(lit_map, centre.xz / map_size, 0.0).r;
 }
 void fragment() {
 	float d = max(0.0, 1.0 - length(UV));
