@@ -512,7 +512,7 @@ const TALKS := {
 		{"id": "shed", "see": ["=shed"], "who": "kh", "say": [
 			["这个棚子的水，要给钱吗？", "Must they pay for the drinks here?", "Minuman di pondok ni kena bayar ke?"],
 			["不用。走路的人口渴，谁来都有一杯。", "No. Whoever walks is thirsty, and whoever comes gets a cup.", "Tak. Orang berjalan tentu dahaga. Sesiapa datang, dapat secawan."],
-			["那我也来端！", "Then I'll carry cups too.", "Kalau begitu, saya pun nak tolong."],
+			["那我也来端。", "Then I'll carry cups too.", "Kalau begitu, saya pun nak tolong."],
 		]},
 		{"id": "neighbours_help", "see": ["=shed", "road_drink"], "who": "hg", "say": [
 			["这不是你们的节，你们也来端水？", "It isn't your feast, and still you bring them water?", "Ini bukan perayaan awak, tapi awak hidangkan air juga?"],

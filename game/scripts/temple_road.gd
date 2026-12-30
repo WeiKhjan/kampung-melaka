@@ -226,7 +226,7 @@ class Road extends ActMarch.Way:
 		var best := [0, n >> 1, n]
 		var least := 1e9
 		var gap_ := minf(1.8, go * 0.2)
-		var near_ := minf(1.0, go * 0.12)   # (the coconuts are the business of those in front, the others of those behind)
+		var near_ := minf(0.6, go * 0.08)   # (the coconuts are the business of those in front, the others of those behind)
 		var one := (to - from) / n
 		for a in n + 1:                      # water
 			for b in n + 1:                  # nuts
@@ -255,7 +255,7 @@ class Road extends ActMarch.Way:
 		var h := ahead(at)
 		var on := 0.0   # where the road comes straight at the player the chariot stands before all who follow it
 		if name != "nuts":
-			on = 3.0 * smoothstep(0.7, 0.95, ahead(at - 2.7).dot(TO_US))
+			on = 4.5 * smoothstep(0.7, 0.95, ahead(at - 2.7).dot(TO_US))
 		for sd: float in [1.0, -1.0]:
 			var cost := on + (1.4 if Vector2(h.y, -h.x).dot(TO_US) * sd > 0.05 else 0.0)
 			for e: Array in NEEDS[name]:
