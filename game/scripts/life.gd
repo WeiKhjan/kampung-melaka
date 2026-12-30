@@ -187,6 +187,40 @@ const WORK := {
 		["idle 2 0.5,1.74 f150 go=carry load=cargo_kayu at=stack", "tend_mound 8 1.33,1.62 f204 prop=none at=tend", "drink 4.2 1.52,0.76 f40 at=draw", "idle 3 f60 at=draw"],
 		["idle 2 0.44,1.02 f100 go=carry load=cargo_kayu at=stack", "sit_floor 8 1.2,0.8 f30 at=tend", "idle 2 1.6,1.7 f100 go=carry load=cargo_arang at=draw", "wipe_brow 2.4 f60 at=draw"],
 	],
+	# The Fibre Shelter: bark is peeled off a length of terap (the first half of a batch) and beaten flat (the second),
+	# while a workmate combs leaf fibre clean under a blade. The places are ModelsCloth's (AT_PEEL, AT_BEAT, AT_COMB).
+	"pondok_serat": [
+		["peel_bark 13 0.36,1.16 f90 prop=none at=peel", "beat_bark 9.6 0.62,1.56 f0 prop=none at=beat", "wipe_brow 2.4 f50 at=beat"],
+		["comb_fibre 12.8 1.52,1.08 f0 prop=none", "drink 4.2 1.18,1.42 f40", "comb_fibre 12.8 1.52,1.08 f0 prop=none", "check_padi 3.8 1.2,1.4 f50 prop=none"],
+		["twist_yarn 12.8 0.72,0.62,0.05 f40", "idle 2.5 1.1,1.5 f60 go=carry load=cargo_serat", "talk 4.8 f30"],
+		["sweep 6.4 1.0,1.52 f60", "sit_floor 9 0.5,0.62,0.05 f30", "idle 2.5 1.2,0.86 f60 go=carry load=cargo_serat"],
+	],
+	# The Weaving House: all of it on the open verandah (floor 0.3). Fibre is rolled and spun into yarn; then the cloth is
+	# woven on a loom tied to a post of the house and to the weaver's back (ModelsCloth.AT_WEAVE, AT_SPIN, AT_TWIST).
+	"tenun": [
+		["twist_yarn 6.4 0.47,1.08,0.3 f45 at=yarn", "weave_strap 40 0.24,1.5,0.3 f90 prop=none at=weave"],
+		["spin_wheel 20.8 1.2,1.2,0.3 f20 prop=none", "twist_yarn 6.4 0.47,1.08,0.3 f45 at=weave", "drink 4.2 f30 at=weave", "show_cloth 3.8 f40 at=weave"],
+		["twist_yarn 12.8 0.8,1.06,0.3 f40", "idle 2.5 1.3,1.86 f60 go=carry load=cargo_kain", "talk 4.8 f50"],
+		["sweep 6.4 0.9,1.92 f60", "idle 2.5 1.72,1.86 f330 go=carry load=cargo_serat", "talk 4.8 f40"],
+	],
+	# The Dye Yard: stir the red and brown jars, lift cloth from the indigo jar and watch it turn blue in the air, hang
+	# it on the line (ModelsCloth.JARS, VAT, LINES; the basket is at the hanger's right hand).
+	"celup": [
+		["stir_dye 6 0.34,0.62 f0 prop=none at=stir", "lift_dye 8.4 0.38,1.26 f0 prop=none at=lift", "hang_dyed 7.6 1.31,1.52 f0 prop=dye_basket at=hang", "wipe_brow 2.4 f40 at=hang"],
+		["hang_dyed 7.6 1.55,1.52 f0 prop=dye_basket at=stir", "stir_dye 12 0.74,0.62 f0 prop=none at=lift", "stir_dye 12 1.14,0.62 f0 prop=none at=hang", "wipe_brow 2.4 f40 at=hang"],
+		["pestle 9 0.62,1.62 f0 prop=none", "stir_dye 9 1.14,0.62 f0 prop=none at=lift", "talk 4.8 0.9,1.5 f40"],
+		["sweep 6.4 1.75,1.5 f330", "idle 2.5 1.62,0.98 f40 go=carry load=cargo_kain_celup", "drink 4.2 f30"],
+	],
+	# The Smelting House. A batch is blown (the first 55 parts in a hundred) and then poured. One sits high at the twin
+	# bellows and afterwards ladles the tin into the moulds; the other knocks out the blocks of the last pour and ties
+	# them, then washes ore at the trough. The places are ModelsMetal's (SEAT, POUR_AT, KNOCK_AT, WASH_AT); bellows,
+	# furnace, moulds and trough are the building's own (prop=none), the fire that breathes is the blower's (prop2).
+	"relau": [
+		["blow_bellows 12 0.725,1.304,0.12 f110 prop=none at=blow", "pour_tin 10.8 1.14,1.79 f90 prop=none at=pour"],
+		["stack_tin 12 1.22,1.84 f90 prop=none at=blow", "pan 8 0.41,1.35 f270 prop=none at=pour"],
+		["pan 8 0.41,1.7 f270 prop=none at=blow", "wipe_brow 2.4 f40 at=blow", "idle 2 1.3,1.12 f200 go=carry load=cargo_arang at=pour", "wipe_brow 2.4 0.8,1.1 f60 at=pour"],
+		["idle 2 0.5,1.95 f200 go=carry load=cargo_bijih at=blow", "sweep 6.4 1.6,1.15 f70 at=blow", "count 6 1.8,1.72 f300 prop=none at=pour"],
+	],
 	"lihing": [
 		["pound 15.6 0.95,1.72 f90 clk=1", "winnow 8.1 f50", "stir 12 0.85,1.7 f60", "brew 16 0.75,1.8 f50", "idle 3"],
 		["pound2 7.8 1.34,1.72 f-90 need=pound clk=1", "winnow 10.8 1.55,1.8 f45", "brew 8 1.62,1.6 f60", "wipe_brow 3.6"],
@@ -301,6 +335,36 @@ const MORNING := ["yawn_stretch 6 f45", "sweep 9.6 f60", "feed 9 f50", "wash 12 
 ## A rest in the shade at noon.
 const NOON := ["eat 12 seat=floor f45", "drink 8.4 f50", "sit_floor 12 f45", "doze 14 seat=floor f45", "flute 12.8 f45", "sit_floor 9 f50", "ketupat_weave 12 f45"]
 
+## The routines of a workshop that is on its better way (Ways), where the work itself looks different: the smithy that
+## burns charcoal has a helper at the twin bellows; the mine that sends its ore to the Smelting House casts nothing.
+## Read as WORK is (work(id, lvl, slot, true)); a workshop that is not named here keeps its usual routine.
+const BETTER := {
+	"tukang": [
+		["forge 19.2 0.72,0.86,0.07 f90 prop=none", "wipe_brow 3.6 f60", "forge 12.8 f90 prop=none", "polish 14 1.12,1.93 f45", "idle 2.5"],
+		["blow_bellows 12 0.2,1.64,0.12 f95 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "carve 10 1.58,1.94 f50"],
+		["polish 14 1.35,1.78 f30", "carve 10 f45", "drink 4.2"],
+		["split_wood 11.4 1.75,1.7 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.8,1.8 f40"],
+	],
+	"tukang@3": [
+		["forge 19.2 1.12,1.93 f80", "wipe_brow 3.6 f50", "forge 12.8 f80", "polish 14 f45", "idle 2.5"],
+		["blow_bellows 12 0.2,1.64,0.12 f95 prop=none", "wipe_brow 2.4", "blow_bellows 9.6 prop=none", "polish 7 1.95,1.45 f45"],
+		["polish 14 1.97,0.95 f45", "carve 10 1.97,1.1 f45", "drink 4.2"],
+		["split_wood 11.4 1.95,1.85 f50", "wipe_brow 3.6", "talk 4.8 f20", "carve 10 1.9,1.95 f40"],
+	],
+	"lombong": [
+		["mine 13.6 1.05,1.3 f115", "wipe_brow 3.6", "mine 6.8", "pan 16 1.42,1.72 f45 go=carry load=load_ore", "check_ore 4"],
+		["pan 16 0.95,1.8 f60", "check_ore 4 f50", "mine 10.2 1.25,1.45 f130", "drink 4.2 f50"],
+		["mine 10.2 0.75,1.5 f110", "talk 4.8 f60", "pan 8 1.2,1.88 f50 go=carry load=load_ore", "wipe_brow 3.6"],
+		["check_ore 8 1.3,1.75 f30", "idle 2.5 1.0,1.85 f30 go=carry load=cargo_bijih", "wipe_brow 3.6 f45", "check_ore 4 1.62,1.7 f60 go=carry load=load_ore"],
+	],
+	"lombong@3": [
+		["mine 13.6 1.42,1.9 f112", "wipe_brow 3.6 f60", "mine 6.8 f112", "pan 16 1.38,1.72 f45 go=carry load=load_ore", "check_ore 4"],
+		["pan 16 0.9,2.0 f60", "check_ore 4 f50", "mine 10.2 0.6,2.1 f112", "drink 4.2 f50"],
+		["mine 10.2 0.55,2.05 f112", "talk 4.8 f60", "pan 8 1.2,1.98 f50 go=carry load=load_ore", "wipe_brow 3.6"],
+		["check_ore 8 1.7,1.85 f30", "idle 2.5 1.8,1.95 f30 go=carry load=cargo_bijih", "wipe_brow 3.6 f45", "check_ore 4 1.62,1.7 f60 go=carry load=load_ore"],
+	],
+}
+
 ## The sound that goes with a movement: animation -> [phase of the cycle 0..1, sound, loudness], ... Played as the
 ## figure itself passes that phase, so a hammer is heard when it lands whatever the person's own tempo.
 ## What somebody's doing sounds like: movement -> [[point of the movement 0..1, sound (a name of Sfx.SOUNDS), loudness,
@@ -330,6 +394,9 @@ const SOUND := {
 	"pan": [[0.05, "pan_wash", 0.7], [0.25, "pan_wash", 0.7], [0.52, "ore_drop", 0.4]],
 	"smelt": [[0.12, "bellows", 0.8], [0.62, "bellows", 0.8]],
 	"cast_tin": [[0.45, "ember_hiss", 0.5]],
+	"blow_bellows": [[0.02, "bellows", 0.8], [0.52, "bellows", 0.8]],
+	"pour_tin": [[0.5, "ember_hiss", 0.6]],
+	"stack_tin": [[0.18, "tap", 0.6], [0.275, "tap", 0.6], [0.72, "clang", 0.3]],
 	"forge": [[0.076, "hammer_anvil", 0.9], [0.172, "hammer_anvil", 0.9], [0.269, "hammer_anvil", 0.9], [0.366, "hammer_anvil", 0.9], [0.516, "hammer_anvil", 0.5],
 		[0.578, "hammer_anvil", 0.5], [0.641, "hammer_anvil", 0.5], [0.75, "quench", 0.4]],
 	"polish": [[0.1, "fletch", 0.4], [0.4, "fletch", 0.4]],
@@ -355,6 +422,17 @@ const SOUND := {
 	"stack_billets": [[0.21, "mallet", 0.3]],
 	"tend_mound": [[0.088, "sack_drop", 0.4], [0.188, "sack_drop", 0.4], [0.288, "sack_drop", 0.4], [0.388, "sack_drop", 0.4], [0.7, "rustle", 0.4], [0.77, "ember_hiss", 0.7]],
 	"draw_charcoal": [[0.115, "rustle", 0.45], [0.268, "rustle", 0.45], [0.42, "rustle", 0.45], [0.69, "ore_drop", 0.3], [0.86, "ore_drop", 0.3]],
+	# the cloth chain: bark torn from the wood and thumped flat, a leaf drawn under the blade; the whirr of the wheel, the
+	# stick beaten down on the cloth twice and the shuttle; the pole in the jar, the cloth that comes up dripping
+	"peel_bark": [[0.09, "rustle", 0.5], [0.26, "rustle", 0.5], [0.44, "rustle", 0.5], [0.61, "rustle", 0.5], [0.72, "creak", 0.25]],
+	"beat_bark": [[0.125, "pound", 0.55], [0.375, "pound", 0.55], [0.625, "pound", 0.55], [0.875, "pound", 0.55]],
+	"comb_fibre": [[0.09, "fletch", 0.4], [0.28, "fletch", 0.4], [0.47, "fletch", 0.4], [0.62, "rustle", 0.4]],
+	"twist_yarn": [[0.06, "cloth", 0.25], [0.25, "cloth", 0.25], [0.44, "cloth", 0.25]],
+	"spin_wheel": [[0.04, "top_spin", 0.4], [0.5, "creak", 0.2]],
+	"weave_strap": [[0.078, "loom", 0.8], [0.156, "loom", 0.8], [0.34, "fletch", 0.35], [0.578, "loom", 0.8], [0.656, "loom", 0.8], [0.84, "fletch", 0.35]],
+	"stir_dye": [[0.1, "stir_pot", 0.5], [0.6, "water_plop", 0.35]],
+	"lift_dye": [[0.09, "water_draw", 0.6], [0.25, "pour_water", 0.45], [0.38, "water_plop", 0.5], [0.5, "water_plop", 0.4], [0.62, "water_plop", 0.3]],
+	"hang_dyed": [[0.31, "cloth", 0.7], [0.43, "tap", 0.3], [0.53, "tap", 0.3], [0.68, "cloth", 0.4]],
 	"wash": [[0.08, "water_draw", 0.4], [0.42, "pour_water", 0.5], [0.84, "cloth", 0.6]],
 	"hang": [[0.27, "cloth", 0.7]],
 	"draw_water": [[0.16, "water_draw", 0.7], [0.74, "pour_water", 0.7]],
@@ -456,8 +534,11 @@ static func _read(key: String, lines: Array) -> Array:
 	return _cache[key]
 
 ## The working routine of worker place `slot` at a building.
-static func work(id: String, lvl: int, slot: int) -> Array:
+static func work(id: String, lvl: int, slot: int, better := false) -> Array:
 	var key := "%s@%d" % [id, lvl]
+	if better and BETTER.has(id):   # the routine of its better way: places as they are written
+		var lb: Array = BETTER[key] if BETTER.has(key) else BETTER[id]
+		return _read("+%s/%d" % [key, slot % lb.size()], lb[slot % lb.size()])
 	if not WORK.has(key):
 		key = id
 	if not WORK.has(key):
@@ -508,6 +589,10 @@ static func season(prog: float) -> String:
 const STAGES := {
 	"bangsal": [[0.5, "split"], [1.0, "dress"]],
 	"busut": [[0.25, "stack"], [0.75, "tend"], [1.0, "draw"]],
+	"pondok_serat": [[0.5, "peel"], [1.0, "beat"]],
+	"tenun": [[0.2, "yarn"], [1.0, "weave"]],
+	"celup": [[0.22, "stir"], [0.6, "lift"], [1.0, "hang"]],
+	"relau": [[0.55, "blow"], [1.0, "pour"]],
 }
 
 ## The step a building's batch is at: for a field, its season.
@@ -554,8 +639,10 @@ const DOING := {
 	"check_padi": "do_check_padi", "check_ore": "do_check_ore", "taste": "do_taste", "show_cloth": "do_show_cloth",
 	"work": "do_hoe", "plant": "do_plant", "harvest": "do_harvest", "thresh": "do_thresh", "winnow": "do_winnow", "pound": "do_pound", "pound2": "do_pound", "sow": "do_sow",
 	"split_log": "do_split_log", "adze_dress": "do_adze", "peg_joint": "do_peg", "stack_billets": "do_stack_billets", "tend_mound": "do_tend_mound", "draw_charcoal": "do_draw_charcoal",
+	"peel_bark": "do_peel_bark", "beat_bark": "do_beat_bark", "comb_fibre": "do_comb_fibre", "twist_yarn": "do_twist_yarn", "spin_wheel": "do_spin_wheel", "weave_strap": "do_weave_strap",
+	"stir_dye": "do_stir_dye", "lift_dye": "do_lift_dye", "hang_dyed": "do_hang_dyed",
 	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "fell": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
-	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "forge": "do_forge", "polish": "do_polish",
+	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "blow_bellows": "do_blow", "pour_tin": "do_pour", "stack_tin": "do_stack", "forge": "do_forge", "polish": "do_polish",
 	"weave": "do_weave", "batik": "do_weave", "carve": "do_carve", "pot": "do_pot", "grind": "do_grind", "pestle": "do_grind", "stir": "do_cook", "chop_food": "do_cook", "serve": "do_serve",
 	"sell": "do_sell", "haggle_sell": "do_sell", "count": "do_count", "brew": "do_brew", "sweep": "do_sweep", "wash": "do_wash", "hang": "do_hang", "draw_water": "do_water",
 	"grill_turn": "do_cook", "grill_baste": "do_cook", "grill_plate": "do_cook", "grill_fan": "do_fire", "grill_serve": "do_serve",
@@ -590,6 +677,7 @@ static func doing(u: Agents.Unit) -> String:
 		return "do_rest"
 	match u.state:
 		"to_work", "work_walk", "to_tree", "to_log", "pickup": return "do_to_work"
+		"thread_go", "thread_quay", "thread_off", "thread_home": return "do_fetch_thread"
 		"home": return "do_home" if u.tipsy <= 0 else "do_sway"   # tavern
 		"hunt": return "do_hunt"
 		"gaze": return "do_gaze"
