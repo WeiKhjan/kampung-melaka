@@ -117,12 +117,12 @@ static func open(f: Festival, first: bool) -> Festival.Act:
 
 static func plan(f: Festival) -> Array:
 	var c := MALAY
-	return [[-0.03, 0.045, func() -> Festival.Act: return FestActs.worship(f, "melayu"), "main"],
-		[0.045, 0.088, func() -> Festival.Act: return FestActs.embraces(f), "main"],
-		[0.085, 0.198, func() -> Festival.Act: return pardon(f), "main"],
+	return [[-0.03, 0.042, func() -> Festival.Act: return FestActs.worship(f, "melayu"), "main"],
+		[0.042, 0.078, func() -> Festival.Act: return FestActs.embraces(f), "main"],
+		[0.078, 0.203, func() -> Festival.Act: return pardon(f), "main"],
 		[0.1, 0.19, func() -> Festival.Act: return FestActs.graves(f, "raya"), "graves"],
 		[0.12, 0.46, func() -> Festival.Act: return open(f, false), "show"],
-		[0.198, 0.46, func() -> Festival.Act: return open(f, true), "main"],
+		[0.203, 0.46, func() -> Festival.Act: return open(f, true), "main"],
 		[0.24, 0.44, func() -> Festival.Act: return FestActs.play(f, c), "play"],
 		[0.46, 0.64, func() -> Festival.Act: return FestActs.table(f, f.hall(), ["feast_raya", "feast_raya"], c, 16), "main"],
 		[0.505, 0.64, func() -> Festival.Act: return FestActs.spill(f, c), "spill"],
@@ -161,7 +161,7 @@ class Shares extends RayaNights.Kampung:
 		suit = "plain"
 		length = 82.0
 		patience = 12.0
-		ends = 0.175
+		ends = 0.178
 	func at(x: float, z: float) -> Vector2:
 		return origin + Vector2(x, z)
 	static func slot(k: int) -> Vector2:
@@ -211,8 +211,16 @@ class Shares extends RayaNights.Kampung:
 			var q := slot(k + 4 * row)
 			aim(r, world(origin.x + q.x, 0.02, origin.y + q.y), maxf(u, 0.0))
 
-static func ground(f: Festival) -> Array:   # [yard, x, z] before the mosque, or the nearest open ground
+const FAR := 24.0           # so far a parcel is carried while one looks on
+
+## [yard, x, z]: before the mosque; or on open ground, where that is not free, or too far from the first door.
+static func ground(f: Festival) -> Array:
 	var b := f.g.find("masjid")
+	var near := FestActs.gate(f, "masjid")
+	var to := doors(f, near)
+	if b != null and not to.is_empty() and f.g.door(to[0]).distance_to(near) > FAR:
+		b = null
+		near = f.g.door(to[0])
 	var v := f.of(b) if b != null else f.hall()
 	var x := v.w * 0.5
 	var z := v.d + 0.75
@@ -222,7 +230,7 @@ static func ground(f: Festival) -> Array:   # [yard, x, z] before the mosque, or
 		ok = ok and f.free_at(p) and f.hidden(floori(p.x), floori(p.y)) < 1.3
 	if ok:
 		return [v, x, z]
-	return [f.open_ground(3, 3, FestActs.gate(f, "masjid"), "share"), 1.4, 1.2]
+	return [f.open_ground(3, 3, near, "share"), 1.4, 1.2]
 
 ## Six doors for the shares: first somebody old who lives alone, or with the fewest others; never a Hindu house.
 static func doors(f: Festival, near: Vector2) -> Array[Game.Bld]:
@@ -248,7 +256,7 @@ static func doors(f: Festival, near: Vector2) -> Array[Game.Bld]:
 	var bs := 1e9
 	for k in mini(12, out.size()):
 		var q := f._local(f.of(out[k]), f.g.door(out[k]))
-		var s := k * 0.15 + RayaNights.veil(f, f.g.door(out[k])) + (3.0 if q.x < 0.0 or q.y < 0.0 else 0.0)
+		var s := k * 0.15 + RayaNights.veil(f, f.g.door(out[k])) + (3.0 if q.x < 0.0 or q.y < 0.0 else 0.0) + 0.3 * maxf(0.0, f.g.door(out[k]).distance_to(near) - 12.0)   # (and not too far to walk while one looks on)
 		if s < bs:
 			bs = s
 			best = k
@@ -307,10 +315,11 @@ static func shares(f: Festival) -> Festival.Act:
 		var way := (f._local(a.v, out.at(out.w * 0.5, out.d * 0.5)) - door).normalized()
 		var stand := door - way * 0.36
 		var from := a.at([-0.75, -0.42, -0.1, 0.22, 0.5, 0.72][k], 0.92)
+		var there_ := from.distance_to(stand) * 1.35 / 1.2      # (so long they are on the way: nobody turns round before the door)
 		var back := a.at([-0.9, -0.6, -0.2, 0.2, 0.55, 0.9][k], 1.0 + 0.2 * (k % 2))
 		a.score[r].append_array([[t, "tm_dab", {"to": from, "a": PI, "aim": RayaNights.v3(a.at(from.x - a.origin.x, 0.5), 0.06)}],
 			[t + 3.4, "tm_offer", {"to": stand, "a": RayaNights.toward(stand, door), "it": {"both": "ry_basket_full" if k > 0 else "ry_parcel"}, "walk": "carry", "speed": 1.2, "aim": RayaNights.v3(stand + way * 0.2, 0.26), "drop": 1.5}],
-			[t + 7.0, "talk", {"to": back, "a": RayaNights.toward(back, a.at(0, 0.3))}]])
+			[t + 3.4 + there_ + (7.0 if k == 0 else 3.0), "talk", {"to": back, "a": RayaNights.toward(back, a.at(0, 0.3))}]])
 		if k == 0:   # the door that comes first: somebody old, alone
 			a.marks.append(RayaNights.who("alone", door, stand, "wait", {"who": "elder", "comm": [_lives(f, b)]}))
 			var there := t   # (900 s: until whoever brings it stands before the door, see stage)
@@ -395,5 +404,5 @@ static func soup(f: Festival) -> Festival.Act:
 
 static func haji_plan(f: Festival) -> Array:
 	return [[-0.03, 0.045, func() -> Festival.Act: return FestActs.worship(f, "melayu"), "main"],
-		[0.05, 0.175, func() -> Festival.Act: return shares(f), "main"],
-		[0.178, 0.345, func() -> Festival.Act: return soup(f), "main"]]
+		[0.045, 0.18, func() -> Festival.Act: return shares(f), "main"],
+		[0.18, 0.345, func() -> Festival.Act: return soup(f), "main"]]

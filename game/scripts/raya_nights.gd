@@ -197,7 +197,7 @@ class Pan extends Kampung:
 		by_day = true
 		length = 216.0
 		patience = 20.0
-		ends = 0.45
+		ends = 0.444
 	func build() -> void:
 		var p := RayaNights.PAN
 		var at := v.at(p.x, p.y)
@@ -418,7 +418,7 @@ class Ketupat extends Kampung:
 		by_day = true
 		length = 144.0
 		patience = 22.0
-		ends = 0.46
+		ends = 0.453
 	func build() -> void:
 		var at := v.at(1.1, RayaNights.ROW_Z)
 		mid = Vector3(at.x, 0, at.y)
@@ -645,12 +645,15 @@ static func likur(f: Festival, days: int) -> Festival.Act:
 	return a
 
 ## What the plan of a day is given on the evenings before the eve (Festival._new_day).
+static func evening(f: Festival, k: int) -> Array:
+	return [RayaLamps.ON, 0.56, func() -> Festival.Act: return likur(f, k), "likur"]
+
 static func before(f: Festival) -> Array:
 	if f.g.run != null or f.forced != "":
 		return []
 	for k: int in [2, 3]:
 		if RayaLamps._raya_in(f, k) and f.today.is_empty() and f.tomorrow.is_empty():
-			return [[RayaLamps.ON, 0.545, func() -> Festival.Act: return likur(f, k), "likur"]]
+			return [evening(f, k)]
 	return []
 
 # ---------- the thin moon ----------
@@ -662,28 +665,34 @@ static func shore(f: Festival, near: Vector2) -> Vector2:
 	var way := Staged.sunward(0.47)
 	var best := Vector2(-1, -1)
 	var bs := 1e9
+	var tiles: Array = []      # the nearest first: a good one soon found spares looking closely at the many far off
 	for j in range(3, Terrain.N - 3):
 		for i in range(3, Terrain.N - 3):
-			var c := Vector2(i + 0.5, j + 0.5)
-			var s := c.distance_to(near) * 0.6
-			if s > bs or not f.free_at(c):
-				continue
-			for q: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1)]:
-				s += (0.0 if f.free_at(c + q) else 2.5) + (3.0 if f.g.occ.has(Vector2i((c + q).floor())) else 0.0)
-			var sea := 0
-			for k in range(1, 7):
-				for e: float in [-0.75, 0.0, 0.35]:
-					var t := (c + way.rotated(e) * k).floor()
-					if (f.g.is_solid(Vector2i(t)) or f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.JUNGLE) and k < 5:
-						s += 3.0 / k
-					if f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.WATER:
-						sea += 1
-			s += 22.0 * maxf(0.0, 4.0 - sea) / 4.0
-			if s < bs:
-				s += veil(f, c) * 2.0 + veil(f, c + way * 0.6) * 1.5 + veil(f, c + Vector2(-0.6, 1.2)) * 1.5 + 2.5 * f.g.terrain.bars(c + Vector2(-0.3, 1.4), 1.4).size()
-			if s < bs:
-				bs = s
-				best = c
+			tiles.append([Vector2(i + 0.5, j + 0.5).distance_squared_to(near), i, j])
+	tiles.sort()
+	for one: Array in tiles:
+		var c := Vector2(int(one[1]) + 0.5, int(one[2]) + 0.5)
+		var s := c.distance_to(near) * 0.6
+		if s > bs:
+			break
+		if not f.free_at(c):
+			continue
+		for q: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1)]:
+			s += (0.0 if f.free_at(c + q) else 2.5) + (3.0 if f.g.occ.has(Vector2i((c + q).floor())) else 0.0)
+		var sea := 0
+		for k in range(1, 7):
+			for e: float in [-0.75, 0.0, 0.35]:
+				var t := (c + way.rotated(e) * k).floor()
+				if (f.g.is_solid(Vector2i(t)) or f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.JUNGLE) and k < 5:
+					s += 3.0 / k
+				if f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.WATER:
+					sea += 1
+		s += 22.0 * maxf(0.0, 4.0 - sea) / 4.0
+		if s < bs:
+			s += veil(f, c) * 2.0 + veil(f, c + way * 0.6) * 1.5 + veil(f, c + Vector2(-0.6, 1.2)) * 1.5 + 2.5 * f.g.terrain.bars(c + Vector2(-0.3, 1.4), 1.4).size()
+		if s < bs:
+			bs = s
+			best = c
 	return best
 
 class Moon extends Kampung:
@@ -694,7 +703,7 @@ class Moon extends Kampung:
 		suit = "plain"
 		length = 34.0
 		patience = 14.0
-		ends = 0.508
+		ends = 0.514
 	func build() -> void:
 		mid = Vector3(v.o.x, 0, v.o.y) + Vector3(way.x, 0, way.y) * 0.45
 		var g := way * 1.4
@@ -775,7 +784,7 @@ class Drum extends Kampung:
 		suit = "plain"
 		length = 60.0
 		patience = 10.0
-		ends = 0.575
+		ends = 0.585
 	func build() -> void:
 		var d := RayaNights.DRUM
 		mid = Vector3(v.at(d.x + 0.25, d.y).x, 0, v.at(d.x + 0.25, d.y).y)
@@ -829,7 +838,7 @@ class Arch extends Kampung:
 		suit = "plain"
 		length = 62.0
 		patience = 14.0
-		ends = 0.6
+		ends = 0.62
 	func build() -> void:
 		mid = Vector3(v.at(at.x, at.y).x, 0, v.at(at.x, at.y).y)
 		for k in 2:
@@ -966,8 +975,8 @@ class Rounds extends Kampung:
 	func _init() -> void:
 		super._init()
 		suit = "plain"
-		patience = 14.0
-		ends = 0.69
+		patience = 8.0
+		ends = 0.74
 	func build() -> void:
 		var at := v.at(1.0, 3.0)
 		mid = Vector3(at.x, 0, at.y)
@@ -1007,22 +1016,30 @@ static func rounds(f: Festival) -> Festival.Act:
 		return null
 	var a := Rounds.new()
 	a.f = f
-	a.v = hs[0]
+	var first_ := 1e9
+	for v in hs:   # they set out where the next house is nearest
+		for w in hs:
+			var d := v.at(1.0, 3.0).distance_to(w.at(1.0, 3.0)) + 0.5 * hs.find(v)
+			if w != v and d < first_:
+				first_ = d
+				a.v = v
+	if a.v == null:
+		a.v = hs[0]
 	var go := 0.0
-	var from := hs[0].at(1.0, 3.0)
+	var from := a.v.at(1.0, 3.0)
 	var left: Array[Festival.Venue] = hs.duplicate()
 	while not left.is_empty():   # always to the nearest that is still to come
-		var near := left[0]
+		var near := a.v if a.stops.is_empty() else left[0]
 		for v in left:
 			if not a.stops.is_empty() and v.at(1.0, 3.0).distance_to(from) < near.at(1.0, 3.0).distance_to(from):
 				near = v
 		left.erase(near)
 		var to := near.at(1.0, 3.0)
 		var walk := 3.0 if a.stops.is_empty() else to.distance_to(from) * 1.3 / WALK + 2.0
-		if not a.stops.is_empty() and go + walk + 19.0 > 86.0:
+		if not a.stops.is_empty() and go + walk + 16.0 > 72.0:
 			break
-		a.stops.append([near, go + walk, go + walk + 17.0])
-		go += walk + 19.0
+		a.stops.append([near, go + walk, go + walk + 14.0])
+		go += walk + 16.0
 		from = to
 	a.length = go + 4.0
 	for e: Array in a.stops:
@@ -1069,7 +1086,7 @@ static func rounds(f: Festival) -> Festival.Act:
 			if k >= join:
 				l.append([t0 - 1.2 + 0.2 * q, "cs_shoes"])
 				l.append([t0 + 4.0 + 0.2 * q, "ry_murmur", {"to": seat, "a": s[1]}])
-			l.append([t0 + 11.0 + 0.3 * q, "ry_sip", {"to": seat, "a": s[1]}])
+			l.append([t0 + 8.6 + 0.2 * q, "ry_sip", {"to": seat, "a": s[1]}])
 			if k == a.stops.size() - 1:
 				l.append([t1 + 0.2 * q, "talk", {"to": gate_, "a": PI + 0.5 * sin(q * 2.0)}])
 		var first := f._local(w0, w0.at(1.0, 3.8))
@@ -1081,16 +1098,16 @@ static func rounds(f: Festival) -> Festival.Act:
 		var tray := Vector2(1.95, 3.35)
 		a.marks.append(who("host", tray, Vector2(1, 2.9), "idle", {"fem": 1}))
 		var t: float = a.stops[0][1]
-		a.score["host"] = [[0.0, "tm_offer", {"to": tray, "a": toward(tray, Vector2(1, 2.9)), "aim": v3(tray + Vector2(-0.12, -0.12), 0.24), "it": {"both": "ry_cups"}}], [t + 8.0, "tm_lay", {"to": Vector2(1.3, 3.3), "a": -2.6, "aim": Vector3(1.12, 0.03, 2.98), "it": {"both": "ry_cups"}, "drop": 99.0}], [t + 12.5, "listen", {"to": tray, "a": toward(tray, Vector2(1, 2.9))}], [a.stops[0][2] + 1.0, "wave", {"a": toward(tray, Vector2(1.0, 3.8))}], [a.stops[0][2] + 6.0, "wait", {"to": Vector2(1.0, 0.6), "hide": true}]]
+		a.score["host"] = [[0.0, "tm_offer", {"to": tray, "a": toward(tray, Vector2(1, 2.9)), "aim": v3(tray + Vector2(-0.12, -0.12), 0.24), "it": {"both": "ry_cups"}}], [t + 6.0, "tm_lay", {"to": Vector2(1.3, 3.3), "a": -2.6, "aim": Vector3(1.12, 0.03, 2.98), "it": {"both": "ry_cups"}, "drop": 99.0}], [t + 10.0, "listen", {"to": tray, "a": toward(tray, Vector2(1, 2.9))}], [a.stops[0][2] + 1.0, "wave", {"a": toward(tray, Vector2(1.0, 3.8))}], [a.stops[0][2] + 6.0, "wait", {"to": Vector2(1.0, 0.6), "hide": true}]]
 	return a
 
 # ---------- when ----------
 
 static func plan(f: Festival) -> Array:
-	return [[0.13, 0.452, func() -> Festival.Act: return pan(f), "main"],
-		[0.25, 0.46, func() -> Festival.Act: return ketupat(f), "show"],
-		[0.2, 0.46, func() -> Festival.Act: return lemang(f) if not Prefs.low else null, "lemang"],
-		[0.455, 0.508, func() -> Festival.Act: return moon(f), "main"],
-		[0.492, 0.58, func() -> Festival.Act: return drum(f), "drum"],
-		[0.508, 0.6, func() -> Festival.Act: return arch(f), "main"],
-		[0.6, 0.69, func() -> Festival.Act: return rounds(f), "main"]]
+	return [[0.115, 0.446, func() -> Festival.Act: return pan(f), "main"],
+		[0.22, 0.455, func() -> Festival.Act: return ketupat(f), "show"],
+		[0.173, 0.46, func() -> Festival.Act: return lemang(f) if not Prefs.low else null, "lemang"],
+		[0.447, 0.516, func() -> Festival.Act: return moon(f), "main"],
+		[0.489, 0.588, func() -> Festival.Act: return drum(f), "drum"],
+		[0.516, 0.623, func() -> Festival.Act: return arch(f), "main"],
+		[0.623, 0.742, func() -> Festival.Act: return rounds(f), "main"]]
