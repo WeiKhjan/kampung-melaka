@@ -99,42 +99,42 @@ static func half(b: MB, ln: float, r: float, bark := BARK, wood := PALE) -> void
 		rows.append(PackedVector3Array([Vector3(-h, 0, 0) + o, Vector3(h, 0, 0) + o * 0.95]))
 	Models._w_skin(b, rows, [bark], MB.WOOD, Vector3(-h, 0, 0), Vector3(h, 0, 0))
 	# the split face: pale, torn a little along the grain
-	Models._w_poly(b, PackedVector3Array([Vector3(-h, 0, -r), Vector3(-h, 0, r), Vector3(h, 0, r * 0.95), Vector3(h, 0, -r * 0.95)]), wood, MB.COL, Vector3.UP)
+	Models._w_poly(b, PackedVector3Array([Vector3(-h, 0, -r), Vector3(-h, 0, r), Vector3(h, 0, r * 0.95), Vector3(h, 0, -r * 0.95)]), wood, MB.WOOD, Vector3.UP)
 	# Tapered streaks in the grain instead of raised strips crossing the blade.
 	for k in 6:
 		var z := (k - 2.5) * r * 0.27
 		var x := h * (0.72 + 0.22 * sin(k * 3.8))
 		Models._w_poly(b, PackedVector3Array([Vector3(-x, 0.001, z), Vector3(0, 0.001, z + 0.006),
-			Vector3(x * 0.88, 0.001, z - 0.005), Vector3(0.01, 0.001, z + 0.001)]), wood.darkened(0.12 + 0.045 * (k % 3)), MB.COL, Vector3.UP)
+			Vector3(x * 0.88, 0.001, z - 0.005), Vector3(0.01, 0.001, z + 0.001)]), wood.darkened(0.12 + 0.045 * (k % 3)), MB.WOOD, Vector3.UP)
 	for s: float in [-1.0, 1.0]:
 		var pts := PackedVector3Array()
 		var rr := r * (1.0 if s < 0.0 else 0.95)
 		for k in 8:
 			var a := PI * k / 7.0
 			pts.append(Vector3(s * h, -sin(a) * rr, cos(a) * rr * s))
-		Models._w_poly(b, pts, wood.darkened(0.1), MB.COL, Vector3(s, 0, 0))
+		Models._w_poly(b, pts, wood.darkened(0.1), MB.WOOD, Vector3(s, 0, 0))
 		# Growth rings follow the curved bark around the freshly opened heartwood.
 		for radius: float in [0.3, 0.58, 0.81]:
 			var arc := PackedVector3Array()
 			for k in 9:
 				var a := PI * k / 8.0
 				arc.append(Vector3(s * (h + 0.001), -sin(a) * rr * radius, cos(a) * rr * radius))
-			b.tube(arc, 0.0017, wood.darkened(0.34), MB.COL, 3, 0.0011, 0.1, false)
+			b.tube(arc, 0.0017, wood.darkened(0.34), MB.WOOD, 3, 0.0011, 0.1, false)
 
 ## A hewn timber lying along x, its top in the plane y = 0: squared with the adze, so every face is a little faceted.
 static func beam(b: MB, ln: float, w: float, h: float, wood := PALE) -> void:
-	b.box(ln, h, w, 0, -h, 0, wood, MB.COL, Vector3.ZERO, 0.3)
+	b.box(ln, h, w, 0, -h, 0, wood, MB.WOOD, Vector3.ZERO, 0.3)
 	var n := int(ln / 0.075)
 	for k in n:   # the adze leaves a row of shallow scoops
 		var x := -ln * 0.5 + ln * (k + 0.5) / n
-		b.box(0.004, 0.002, w * 0.86, x, 0.0, 0, wood.darkened(0.13), MB.COL)
+		b.box(0.004, 0.002, w * 0.86, x, 0.0, 0, wood.darkened(0.13), MB.WOOD)
 	for s: float in [-1.0, 1.0]:
-		Models._w_poly(b, PackedVector3Array([Vector3(s * (ln * 0.5 + 0.002), -h * 0.8, -w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.8, w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.2, w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.2, -w * 0.3)]), wood.lightened(0.12), MB.COL, Vector3(s, 0, 0))
+		Models._w_poly(b, PackedVector3Array([Vector3(s * (ln * 0.5 + 0.002), -h * 0.8, -w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.8, w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.2, w * 0.3), Vector3(s * (ln * 0.5 + 0.002), -h * 0.2, -w * 0.3)]), wood.lightened(0.12), MB.WOOD, Vector3(s, 0, 0))
 
 ## A hardwood wedge standing on its point (the point at the origin), its head burred by the maul.
 static func wedge(b: MB) -> void:
 	b.extrude(PackedVector2Array([Vector2(0, 0), Vector2(0.017, 0.1), Vector2(-0.017, 0.1)]), 0.036, 0, 0, 0, HARD, MB.WOOD, Vector3(0, PI * 0.5, 0))
-	b.box(0.042, 0.012, 0.04, 0, 0.098, 0, HARD.lightened(0.25), MB.COL)
+	b.box(0.042, 0.012, 0.04, 0, 0.098, 0, HARD.lightened(0.25), MB.WOOD)
 
 ## A billet of firewood standing on its end at the origin.
 static func billet(b: MB, ln: float, r: float) -> void:
@@ -152,25 +152,25 @@ static func beam_stack(b: MB, x: float, z: float, n: int, ln := 0.5, th := 0.062
 		var c := PALE.lightened(0.08 * Models._w_h(k, 71)).darkened(0.1 * Models._w_h(k, 72))
 		var j := (Models._w_h(k, 73) - 0.5) * 0.04
 		if layer % 2 == 0:
-			b.box(ln + j, th - 0.004, th + 0.012, j * 0.5, y, side * ln * 0.2, c, MB.COL, Vector3.ZERO, 0.3)
+			b.box(ln + j, th - 0.004, th + 0.012, j * 0.5, y, side * ln * 0.2, c, MB.WOOD, Vector3.ZERO, 0.3)
 			_end_grain(b, Vector3(ln * 0.5 + j, y + th * 0.5, side * ln * 0.2), Vector3(1, 0, 0), th)
 		else:
-			b.box(th + 0.012, th - 0.004, ln + j, side * ln * 0.2, y, j * 0.5, c, MB.COL, Vector3.ZERO, 0.3)
+			b.box(th + 0.012, th - 0.004, ln + j, side * ln * 0.2, y, j * 0.5, c, MB.WOOD, Vector3.ZERO, 0.3)
 			_end_grain(b, Vector3(side * ln * 0.2, y + th * 0.5, ln * 0.5 + j), Vector3(0, 0, 1), th)
 	b.base = old
 
 static func _end_grain(b: MB, p: Vector3, dir: Vector3, th: float) -> void:
 	var face := p + dir * 0.002
-	Models._w_disc(b, face, dir, th * 0.35, PALE.darkened(0.2))
-	Models._w_disc(b, face + dir * 0.001, dir, th * 0.28, PALE.lightened(0.12))
-	Models._w_disc(b, face + dir * 0.002, dir, th * 0.13, PALE.darkened(0.28))
+	Models._w_disc(b, face, dir, th * 0.35, PALE.darkened(0.2), MB.WOOD)
+	Models._w_disc(b, face + dir * 0.001, dir, th * 0.28, PALE.lightened(0.12), MB.WOOD)
+	Models._w_disc(b, face + dir * 0.002, dir, th * 0.13, PALE.darkened(0.28), MB.WOOD)
 
 ## A thin, curling shaving with a short lip catching the light.
 static func shaving(b: MB, at: Vector3, turn: Vector3, ln: float, col: Color) -> void:
 	var outline := PackedVector2Array([Vector2(-0.5, 0.06), Vector2(0.2, 0), Vector2(0.46, 0.085), Vector2(0.5, 0.23), Vector2(0.34, 0.15), Vector2(-0.46, 0.12)])
 	for i in outline.size():
 		outline[i] *= ln
-	b.extrude(outline, ln * 0.28, at.x, at.y, at.z, col, MB.COL, turn)
+	b.extrude(outline, ln * 0.28, at.x, at.y, at.z, col, MB.WOOD, turn)
 
 ## Chips from the adze, strewn round (x, z).
 static func chips(b: MB, x: float, z: float, n: int, spread: float, seed_: int) -> void:
@@ -189,7 +189,7 @@ static func adze(b: MB, x: float, y: float, z: float, lean: Vector3, ln := 0.3) 
 	var side := lean.cross(Vector3.UP).normalized()
 	b.box(0.03, 0.05, 0.02, foot.x, foot.y - 0.03, foot.z, WM, MB.WOOD)
 	Models._w_poly(b, PackedVector3Array([foot + side * 0.02 + Vector3(0, -0.005, 0), foot - side * 0.02 + Vector3(0, -0.005, 0), foot - side * 0.026 + Vector3(0, -0.032, 0) - lean.normalized() * 0.02, foot + side * 0.026 + Vector3(0, -0.032, 0) - lean.normalized() * 0.02]), IRON.lightened(0.3), MB.LEAF, -lean.normalized())
-	b.torus(0.017, 0.005, foot.x, foot.y, foot.z, RATTAN, MB.COL, 6, 3)
+	b.torus(0.017, 0.005, foot.x, foot.y, foot.z, RATTAN, MB.ROPE, 6, 3)
 
 ## The maul that drives the wedges: a heavy head of root wood on a long handle, lying on the ground along `dir`.
 static func maul(b: MB, x: float, y: float, z: float, dir: Vector3, ln := 0.3) -> void:
@@ -202,7 +202,7 @@ static func maul(b: MB, x: float, y: float, z: float, dir: Vector3, ln := 0.3) -
 ## A basket of pegs: a little cane basket, the heads of the pegs standing out of it.
 static func pegs(b: MB, x: float, y: float, z: float) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.045, 0), Vector2(0.062, 0.05), Vector2(0.058, 0.085)]), x, y, z, RATTAN.darkened(0.1), MB.WEAVE, 8)
-	b.torus(0.059, 0.007, x, y + 0.085, z, RATTAN, MB.COL, 8, 3)
+	b.torus(0.059, 0.007, x, y + 0.085, z, RATTAN, MB.ROPE, 8, 3)
 	for k in 7:
 		var a := k * 0.9
 		Models._w_bar(b, Vector3(x + cos(a) * 0.022, y + 0.05, z + sin(a) * 0.022), Vector3(x + cos(a) * 0.036, y + 0.125, z + sin(a) * 0.036), 0.007, PALE, 4)
@@ -211,7 +211,7 @@ static func pegs(b: MB, x: float, y: float, z: float) -> void:
 static func rattan(b: MB, x: float, y: float, z: float, r := 0.07, face_x := false) -> void:
 	var rot := Vector3(PI * 0.5, 0, 0) if not face_x else Vector3(0, 0, PI * 0.5)
 	for k in 3:
-		b.torus(r - 0.006 * k, 0.007, x + (0.008 * k if face_x else 0.0), y - r, z + (0.0 if face_x else 0.008 * k), RATTAN.lightened(0.06 * k), MB.COL, 10, 3, rot)
+		b.torus(r - 0.006 * k, 0.007, x + (0.008 * k if face_x else 0.0), y - r, z + (0.0 if face_x else 0.008 * k), RATTAN.lightened(0.06 * k), MB.ROPE, 10, 3, rot)
 
 # ---------- the Carpenters' Shed ----------
 
@@ -219,9 +219,9 @@ static func _bangsal(b: MB, lvl: int) -> void:
 	var post: Color = [WD, Color(0.42, 0.27, 0.16), Color(0.46, 0.22, 0.13)][lvl - 1]
 	var trim: Color = [WM, Color(0.9, 0.78, 0.52), Color(0.94, 0.72, 0.32)][lvl - 1]
 	# the yard: trodden earth, paler where the chips fall
-	b.cyl(1.0, 1.04, 0.012, 1.0, 0, 1.02, Color(0.6, 0.49, 0.35), MB.COL, 14)
-	b.cyl(0.46, 0.5, 0.015, LOG.x + 0.05, 0, LOG.z - 0.02, Color(0.72, 0.6, 0.42), MB.COL, 10)
-	b.cyl(0.36, 0.4, 0.015, BEAM2.x, 0, BEAM2.z - 0.02, Color(0.72, 0.6, 0.42), MB.COL, 10)
+	b.cyl(1.0, 1.04, 0.012, 1.0, 0, 1.02, Color(0.6, 0.49, 0.35), MB.EARTH, 14)
+	b.cyl(0.46, 0.5, 0.015, LOG.x + 0.05, 0, LOG.z - 0.02, Color(0.72, 0.6, 0.42), MB.EARTH, 10)
+	b.cyl(0.36, 0.4, 0.015, BEAM2.x, 0, BEAM2.z - 0.02, Color(0.72, 0.6, 0.42), MB.EARTH, 10)
 	if lvl == 3:   # a kerb of squared timber round the floor under the roof
 		for z: float in [0.12, 1.14]:
 			b.box(1.72, 0.035, 0.05, 1.0, 0.0, z, WM, MB.WOOD)
@@ -236,7 +236,7 @@ static func _bangsal(b: MB, lvl: int) -> void:
 			var px := x0 + (x1 - x0) * k / 2.0
 			var pz := z0 if r == 0 else z1
 			b.cyl(0.03, 0.036, ph, px, 0, pz, post, MB.WOOD, 7)
-			b.torus(0.034, 0.006, px, ph - 0.05, pz, RATTAN, MB.COL, 7, 3)
+			b.torus(0.034, 0.006, px, ph - 0.05, pz, RATTAN, MB.ROPE, 7, 3)
 			if lvl >= 2 and r == 1:
 				b.box(0.1, 0.03, 0.1, px, 0, pz, Models.STONEC, MB.STONE)
 			if lvl == 3 and r == 1:
@@ -256,8 +256,8 @@ static func _bangsal(b: MB, lvl: int) -> void:
 	Models._h_roof(b, x1 - x0 + 0.42, 0.42 + 0.03 * lvl, z1 - z0 + 0.46, cx, ph + 0.05, cz, Models._th(1), false, 0.09, ro)
 	for k in 5:   # rafters seen from below, between the tie beams
 		var px := x0 + (x1 - x0) * (k + 0.5) / 5.0
-		Models._w_bar(b, Vector3(px, ph + 0.06, z0), Vector3(px, ph + 0.3, cz), 0.011, BAMBOO.darkened(0.2), 4)
-		Models._w_bar(b, Vector3(px, ph + 0.06, z1), Vector3(px, ph + 0.3, cz), 0.011, BAMBOO.darkened(0.2), 4)
+		Models._w_bar(b, Vector3(px, ph + 0.06, z0), Vector3(px, ph + 0.3, cz), 0.011, BAMBOO.darkened(0.2), 4, -1.0, MB.BAMBOO)
+		Models._w_bar(b, Vector3(px, ph + 0.06, z1), Vector3(px, ph + 0.3, cz), 0.011, BAMBOO.darkened(0.2), 4, -1.0, MB.BAMBOO)
 	# ---- a boat taking shape on its stocks, at the back: keel, stem and stern posts, the ribs
 	_boat(b, 0.74, 0.52, lvl)
 	# ---- two skids under the roof: the finished timbers are stacked on them, crosswise, to season (the pile: SiteStock)
@@ -278,17 +278,17 @@ static func _bangsal(b: MB, lvl: int) -> void:
 	# ---- the second timber: half dressed, the far end still in its bark
 	var old := Models._h_in(b, BEAM2.x, 0.085, BEAM2.z)
 	half(b, 0.62, 0.085)
-	b.box(0.34, 0.012, 0.13, -0.14, -0.01, 0, PALE.lightened(0.06), MB.COL)   # where the adze has been: flat and clean
+	b.box(0.34, 0.012, 0.13, -0.14, -0.01, 0, PALE.lightened(0.06), MB.WOOD)   # where the adze has been: flat and clean
 	b.base = old
 	chips(b, BEAM2.x - 0.1, BEAM2.z, 14, 0.34, 40)
 	# ---- the tool block: an axe struck into a stump, the maul beside it, pegs, rattan, a spare adze
 	var tx := 0.2
 	var tz := 1.84
 	b.lathe(PackedVector2Array([Vector2(0.12, 0), Vector2(0.1, 0.05), Vector2(0.095, 0.15)]), tx, 0, tz, BARK, MB.WOOD, 9)
-	Models._w_disc(b, Vector3(tx, 0.153, tz), Vector3.UP, 0.088, PALE2, MB.COL, 9)
-	Models._w_disc(b, Vector3(tx, 0.156, tz), Vector3.UP, 0.05, PALE2.darkened(0.08), MB.COL, 7)
+	Models._w_disc(b, Vector3(tx, 0.153, tz), Vector3.UP, 0.088, PALE2, MB.WOOD, 9)
+	Models._w_disc(b, Vector3(tx, 0.156, tz), Vector3.UP, 0.05, PALE2.darkened(0.08), MB.WOOD, 7)
 	Models._w_bar(b, Vector3(tx + 0.01, 0.2, tz), Vector3(tx + 0.19, 0.42, tz - 0.05), 0.012, WL, 5)
-	b.extrude(PackedVector2Array([Vector2(-0.03, 0.0), Vector2(0.032, 0.035), Vector2(0.066, -0.008), Vector2(0.0, -0.085)]), 0.024, tx + 0.005, 0.225, tz, IRON.lightened(0.2), MB.GOLD)
+	b.extrude(PackedVector2Array([Vector2(-0.03, 0.0), Vector2(0.032, 0.035), Vector2(0.066, -0.008), Vector2(0.0, -0.085)]), 0.024, tx + 0.005, 0.225, tz, IRON.lightened(0.2), MB.IRON)
 	maul(b, tx + 0.2, 0, tz + 0.08, Vector3(0.3, 0, -1), 0.26)
 	pegs(b, tx - 0.04, 0, tz - 0.2)
 	adze(b, x0 + 0.05, 0, z1 + 0.07, Vector3(-0.12, 1, -0.25), 0.3)
@@ -346,17 +346,17 @@ static func _boat(b: MB, x: float, z: float, lvl: int) -> void:
 static func _frame(b: MB, lvl: int) -> void:
 	var old := Models._h_in(b, FRAME.x, 0.0, FRAME.z)
 	var w := FRAME_W
-	b.box(w + 0.2, 0.03, 0.07, w * 0.5, 0, 0, PALE2.darkened(0.12), MB.COL, Vector3.ZERO, 0.3)   # the sill
+	b.box(w + 0.2, 0.03, 0.07, w * 0.5, 0, 0, PALE2.darkened(0.12), MB.WOOD, Vector3.ZERO, 0.3)   # the sill
 	for k in 2:
-		b.box(0.05, 0.53, 0.045, k * w, 0.03, 0, PALE.darkened(0.04 + 0.05 * k), MB.COL, Vector3.ZERO, 0.3)
+		b.box(0.05, 0.53, 0.045, k * w, 0.03, 0, PALE.darkened(0.04 + 0.05 * k), MB.WOOD, Vector3.ZERO, 0.3)
 		Models._w_bar(b, Vector3(k * w, 0.44, 0.02), Vector3(k * w + (0.05 if k == 1 else -0.05), 0.0, 0.2), 0.012, WD.lightened(0.12), 4)   # a prop
 	for y: float in [0.085, JOINT_H - 0.025]:
-		b.box(w + 0.14, 0.05, 0.036, w * 0.5, y, 0, PALE.lightened(0.04), MB.COL, Vector3.ZERO, 0.3)
+		b.box(w + 0.14, 0.05, 0.036, w * 0.5, y, 0, PALE.lightened(0.04), MB.WOOD, Vector3.ZERO, 0.3)
 		for k in 2:   # the peg through each joint, and the rattan round it
 			if y < 0.2 or k == 1:
 				Models._w_bar(b, Vector3(k * w, y + 0.025, -0.04), Vector3(k * w, y + 0.025, 0.045), 0.008, HARD, 4, -1.0, MB.WOOD, true)
 			if (y < 0.2 and lvl >= 2) or (y > 0.2 and k == 1):
-				b.torus(0.036, 0.006, k * w, y + 0.025, 0, RATTAN, MB.COL, 7, 3, Vector3(0, 0, PI * 0.5))
+				b.torus(0.036, 0.006, k * w, y + 0.025, 0, RATTAN, MB.ROPE, 7, 3, Vector3(0, 0, PI * 0.5))
 	if lvl == 3:   # the panel between them is carved
 		Models._h_card(b, w - 0.06, 0.1, w * 0.5, 0.14, 0.012, Color(0.94, 0.8, 0.5), MB.CARVE, 1.6)
 	b.base = old
@@ -370,12 +370,12 @@ static func on_dome(a: float, f: float, out := 0.0, c := DOME, r := DOME_R, h :=
 
 static func _dome(b: MB, c: Vector3, r: float, h: float, seed_: int, holes: int, mouth: float) -> void:
 	# the scorched ring it stands in
-	b.cyl(r + 0.16, r + 0.2, 0.012, c.x, 0, c.z, Color(0.36, 0.3, 0.25), MB.COL, 14)
-	b.cyl(r + 0.05, r + 0.09, 0.016, c.x, 0, c.z, SOOT.lightened(0.08), MB.COL, 14)
+	b.cyl(r + 0.16, r + 0.2, 0.012, c.x, 0, c.z, Color(0.36, 0.3, 0.25), MB.EARTH, 14)
+	b.cyl(r + 0.05, r + 0.09, 0.016, c.x, 0, c.z, SOOT.lightened(0.08), MB.EARTH, 14)
 	# the mound: earth over leaves over the stacked wood; lumpy, baked grey at the crown
-	b.sph(r, c.x, 0, c.z, SOIL, MB.COL, Vector3(1, h / r, 1), 18, 10, 0.045, seed_)
-	b.sph(r * 0.66, c.x, h * 0.4, c.z, SOIL.lerp(SOOT, 0.3), MB.COL, Vector3(1, 0.64 * h / r * 1.55, 1), 14, 7, 0.06, seed_ + 3)
-	b.sph(r * 0.3, c.x, h * 0.8, c.z, SOIL.lerp(SOOT, 0.7), MB.COL, Vector3(1, 0.5, 1), 10, 5, 0.08, seed_ + 5)
+	b.sph(r, c.x, 0, c.z, SOIL, MB.EARTH, Vector3(1, h / r, 1), 18, 10, 0.045, seed_)
+	b.sph(r * 0.66, c.x, h * 0.4, c.z, SOIL.lerp(SOOT, 0.3), MB.EARTH, Vector3(1, 0.64 * h / r * 1.55, 1), 14, 7, 0.06, seed_ + 3)
+	b.sph(r * 0.3, c.x, h * 0.8, c.z, SOIL.lerp(SOOT, 0.7), MB.EARTH, Vector3(1, 0.5, 1), 10, 5, 0.08, seed_ + 5)
 	# sods and patches where it has been mended
 	var turn := 0.0 if holes > 3 else 0.5   # (the second, smaller mound: everything a little further round)
 	for k in 6:
@@ -384,7 +384,7 @@ static func _dome(b: MB, c: Vector3, r: float, h: float, seed_: int, holes: int,
 		if absf(angle_difference(a, (HOLE_B + HOLE_C) * 0.5 + turn)) < 0.5 or absf(angle_difference(a, HOLE_A + turn)) < 0.3:
 			a += 1.1   # (never over an air hole)
 		var p := on_dome(a, f, -0.035, c, r, h)
-		b.sph(0.06 + 0.03 * Models._w_h(k, seed_ + 13), p.x, p.y, p.z, SOIL.lightened(0.07) if k % 2 == 0 else SOIL.lerp(FRESH, 0.6), MB.COL, Vector3(1, 0.5, 1), 7, 4, 0.12, k)
+		b.sph(0.06 + 0.03 * Models._w_h(k, seed_ + 13), p.x, p.y, p.z, SOIL.lightened(0.07) if k % 2 == 0 else SOIL.lerp(FRESH, 0.6), MB.EARTH, Vector3(1, 0.5, 1), 7, 4, 0.12, k)
 	# dry leaves peeping out at the foot
 	for k in 9:
 		var a := TAU * (k + 0.3 * Models._w_h(k, seed_ + 21)) / 9.0
@@ -413,15 +413,15 @@ static func _dome(b: MB, c: Vector3, r: float, h: float, seed_: int, holes: int,
 	b.sph(0.1, m.x - out.x * 0.04, 0.0, m.z - out.z * 0.04, SOOT.darkened(0.45), MB.COL, Vector3(1.05, 0.95, 1.0), 8, 5)
 	for s: float in [-1.0, 1.0]:
 		var q := m + side * s * 0.105 + out * 0.012
-		b.box(0.06, 0.085 + 0.01 * s, 0.075, q.x, 0.0, q.z, grey.darkened(0.05 + 0.05 * s), MB.COL, Vector3(0, PI * 0.5 - mouth + 0.12 * s, 0.05 * s))
+		b.box(0.06, 0.085 + 0.01 * s, 0.075, q.x, 0.0, q.z, grey.darkened(0.05 + 0.05 * s), MB.DRESSED, Vector3(0, PI * 0.5 - mouth + 0.12 * s, 0.05 * s))
 	var top := m + out * 0.012
-	b.box(0.29, 0.036, 0.09, top.x, 0.088, top.z, grey.lightened(0.05), MB.COL, Vector3(0.03, PI * 0.5 - mouth + 0.05, -0.035))
-	b.sph(0.05, top.x - out.x * 0.03, 0.11, top.z - out.z * 0.03, SOIL.lerp(FRESH, 0.5), MB.COL, Vector3(2.4, 0.5, 1.0), 7, 4, 0.2, 3)   # (earth packed over the lintel)
-	b.cyl(0.16, 0.2, 0.01, m.x + out.x * 0.16, 0.012, m.z + out.z * 0.16, COAL.lightened(0.06), MB.COL, 9)
+	b.box(0.29, 0.036, 0.09, top.x, 0.088, top.z, grey.lightened(0.05), MB.DRESSED, Vector3(0.03, PI * 0.5 - mouth + 0.05, -0.035))
+	b.sph(0.05, top.x - out.x * 0.03, 0.11, top.z - out.z * 0.03, SOIL.lerp(FRESH, 0.5), MB.EARTH, Vector3(2.4, 0.5, 1.0), 7, 4, 0.2, 3)   # (earth packed over the lintel)
+	b.cyl(0.16, 0.2, 0.01, m.x + out.x * 0.16, 0.012, m.z + out.z * 0.16, COAL.lightened(0.06), MB.EARTH, 9)
 
 static func _busut(b: MB, lvl: int) -> void:
 	# cleared ground at the forest's edge
-	b.cyl(1.0, 1.04, 0.01, 1.0, 0, 1.0, Color(0.55, 0.45, 0.33), MB.COL, 14)
+	b.cyl(1.0, 1.04, 0.01, 1.0, 0, 1.0, Color(0.55, 0.45, 0.33), MB.EARTH, 14)
 	_dome(b, DOME, DOME_R, DOME_H, 5, 5 + lvl, MOUTH)
 	if lvl >= 2:   # a second, smaller mound is built up behind the first
 		_dome(b, Vector3(0.62, 0, 0.3), 0.23 + 0.03 * lvl, 0.2 + 0.03 * lvl, 9, 3, 0.9)
@@ -447,7 +447,7 @@ static func _busut(b: MB, lvl: int) -> void:
 		Models._w_bar(b, Vector3(rx, 0, z), Vector3(rx, 0.34, z), 0.014, WD, 4)
 		Models._w_bar(b, Vector3(rx, 0.3, z), Vector3(rx + 0.04, 0.4, z + 0.02), 0.01, WD, 3)
 		Models._w_bar(b, Vector3(rx, 0.3, z), Vector3(rx - 0.04, 0.4, z - 0.02), 0.01, WD, 3)
-	Models._w_bar(b, Vector3(rx, 0.345, 1.26), Vector3(rx, 0.345, 1.98), 0.011, BAMBOO, 5, -1.0, MB.COL, true)   # the pole
+	Models._w_bar(b, Vector3(rx, 0.345, 1.26), Vector3(rx, 0.345, 1.98), 0.011, BAMBOO, 5, -1.0, MB.BAMBOO, true)   # the pole
 	Models._w_bar(b, Vector3(rx + 0.03, 0.365, 1.36), Vector3(rx + 0.03, 0.365, 1.94), 0.01, WL, 4)               # the rake's handle
 	b.box(0.03, 0.02, 0.16, rx + 0.03, 0.355, 1.94, WM, MB.WOOD)
 	for k in 5:
@@ -462,13 +462,13 @@ static func _busut(b: MB, lvl: int) -> void:
 	# an empty basket beside the mouth, blackened inside: the charcoal is tipped into it (the raker stands at its right)
 	var bp := Vector3(DOME.x - 0.22, 0, DOME.z + DOME_R + 0.06)
 	b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.095, 0.07), Vector2(0.09, 0.12)]), bp.x, 0, bp.z, RATTAN.darkened(0.15), MB.WEAVE, 9)
-	b.cyl(0.082, 0.07, 0.012, bp.x, 0.1, bp.z, COAL.lightened(0.05), MB.COL, 8)
-	b.torus(0.09, 0.008, bp.x, 0.12, bp.z, RATTAN, MB.COL, 9, 3)
+	b.cyl(0.082, 0.07, 0.012, bp.x, 0.1, bp.z, COAL.lightened(0.05), MB.EARTH, 8)
+	b.torus(0.09, 0.008, bp.x, 0.12, bp.z, RATTAN, MB.ROPE, 9, 3)
 	if lvl == 3:   # a low fence of stakes along the back keeps the wind off the fire
 		for k in 9:
 			var x := 0.08 + k * 0.1
 			Models._w_bar(b, Vector3(x, 0, 0.04), Vector3(x, 0.3 + 0.04 * Models._w_h(k, 91), 0.035), 0.012, WD.lightened(0.1 * Models._w_h(k, 92)), 4)
-		Models._w_bar(b, Vector3(0.04, 0.2, 0.04), Vector3(0.92, 0.2, 0.04), 0.008, RATTAN, 3)
+		Models._w_bar(b, Vector3(0.04, 0.2, 0.04), Vector3(0.92, 0.2, 0.04), 0.008, RATTAN, 3, -1.0, MB.ROPE)
 	for k in 4:
 		Models._w_blades(b, [0.06, 1.94, 1.95, 0.5][k], 0, [1.14, 0.8, 1.95, 1.96][k], 4, 0.13, k + 400)
 
@@ -482,7 +482,7 @@ static func _hut(b: MB, x: float, z: float, lvl: int) -> void:
 	for sx: float in [-1.0, 1.0]:
 		b.cyl(0.016, 0.02, hf, x + sx * w * 0.5, 0, z + d * 0.5, WD, MB.WOOD, 5)
 		b.cyl(0.016, 0.02, hb, x + sx * w * 0.5, 0, z - d * 0.5, WD, MB.WOOD, 5)
-		Models._w_bar(b, Vector3(x + sx * w * 0.5, hb, z - d * 0.5 - 0.06), Vector3(x + sx * w * 0.5, hf + 0.03, z + d * 0.5 + 0.1), 0.012, BAMBOO.darkened(0.15), 4)
+		Models._w_bar(b, Vector3(x + sx * w * 0.5, hb, z - d * 0.5 - 0.06), Vector3(x + sx * w * 0.5, hf + 0.03, z + d * 0.5 + 0.1), 0.012, BAMBOO.darkened(0.15), 4, -1.0, MB.BAMBOO)
 	# the platform
 	var fy := 0.1 + 0.04 * lvl
 	for sx: float in [-1.0, 1.0]:
@@ -505,14 +505,14 @@ static func _hut(b: MB, x: float, z: float, lvl: int) -> void:
 	var low := PackedVector3Array()
 	for p: Vector3 in rows[0]:
 		low.append(p - Vector3(0, 0.04, 0))
-	Models._w_skin(b, [low, rows[0]], [c0.darkened(0.45)], MB.COL, Vector3(x, hf, z - 4.0), Vector3(x, hf, z - 4.0))
+	Models._w_skin(b, [low, rows[0]], [c0.darkened(0.45)], MB.THATCH, Vector3(x, hf, z - 4.0), Vector3(x, hf, z - 4.0))
 	for k in 2 if lvl < 3 else 3:   # poles laid over the leaf to hold it down
 		var px := x - w * 0.3 + w * 0.6 * k / (1.0 if lvl < 3 else 2.0)
-		Models._w_bar(b, Vector3(px, hf + 0.075, z + d * 0.5 + 0.12), Vector3(px, hb + 0.01, z - d * 0.5 - 0.1), 0.008, BAMBOO, 3)
+		Models._w_bar(b, Vector3(px, hf + 0.075, z + d * 0.5 + 0.12), Vector3(px, hb + 0.01, z - d * 0.5 - 0.1), 0.008, BAMBOO, 3, -1.0, MB.BAMBOO)
 	# the watcher's lamp, hung from the front
 	Models._w_lantern(b, x + w * 0.5 - 0.06, hf - 0.02, z + d * 0.5 + 0.03, 0.034, Color(1.0, 0.66, 0.28))
 	# a water gourd and the night's firewood
-	b.sph(0.04, x - w * 0.5 + 0.08, fy + 0.07, z + d * 0.3, Color(0.7, 0.55, 0.3), MB.COL, Vector3(1, 1.2, 1), 7, 5)
+	b.sph(0.04, x - w * 0.5 + 0.08, fy + 0.07, z + d * 0.3, Color(0.7, 0.55, 0.3), MB.CLAY, Vector3(1, 1.2, 1), 7, 5)
 
 ## The fresh earth thrown over a new ring of billets (WoodScene raises it): a band lying against the mound's foot, its
 ## origin at the mound's middle.
@@ -532,20 +532,20 @@ static func _skirt(b: MB) -> void:
 			if from > to:
 				row.reverse()   # (both arcs wound the same way round)
 			rows.append(row)
-		Models._w_skin(b, rows, [FRESH.darkened(0.08), FRESH, FRESH.lightened(0.07), SOIL.darkened(0.1)], MB.COL, Vector3(0, -0.2, 0), Vector3(0, 0.3, 0))
+		Models._w_skin(b, rows, [FRESH.darkened(0.08), FRESH, FRESH.lightened(0.07), SOIL.darkened(0.1)], MB.EARTH, Vector3(0, -0.2, 0), Vector3(0, 0.3, 0))
 		for k in 5:   # clods
 			var a := lerpf(from, to, (k + 0.5) / 5.0)
 			var p := on_dome(a, 0.1 + 0.3 * Models._w_h(k, 31 + int(from * 7.0)), 0.14, Vector3.ZERO)
-			b.sph(0.042, p.x, p.y, p.z, FRESH.lightened(0.12 * Models._w_h(k, 32)), MB.COL, Vector3(1, 0.6, 1), 5, 3, 0.3, k)
+			b.sph(0.042, p.x, p.y, p.z, FRESH.lightened(0.12 * Models._w_h(k, 32)), MB.EARTH, Vector3(1, 0.6, 1), 5, 3, 0.3, k)
 
 ## Charcoal raked out before the mouth (WoodScene sizes it): black lumps and whole charred sticks, at the origin.
 static func _coal_heap(b: MB) -> void:
-	b.sph(0.2, 0, 0, 0, COAL, MB.COL, Vector3(1, 0.42, 0.8), 9, 5, 0.3, 4)
+	b.sph(0.2, 0, 0, 0, COAL, MB.CRAG, Vector3(1, 0.42, 0.8), 9, 5, 0.3, 4)
 	for k in 14:
 		var a := Models._w_h(k, 51) * TAU
 		var r := 0.05 + 0.15 * Models._w_h(k, 52)
 		var s := 0.03 + 0.022 * Models._w_h(k, 53)
-		b.box(s * 1.3, s, s, cos(a) * r, 0.02 + 0.05 * (1.0 - r / 0.2), sin(a) * r * 0.8, COAL.lightened(0.05 * (k % 3)), MB.COL, Vector3(a, a * 2.0, 0.4))
+		b.box(s * 1.3, s, s, cos(a) * r, 0.02 + 0.05 * (1.0 - r / 0.2), sin(a) * r * 0.8, COAL.lightened(0.05 * (k % 3)), MB.CRAG, Vector3(a, a * 2.0, 0.4))
 	for k in 5:
 		var a := k * 1.3 + 0.4
 		Models._w_bar(b, Vector3(cos(a) * 0.04, 0.07, sin(a) * 0.04), Vector3(cos(a) * 0.2, 0.03, sin(a) * 0.16), 0.014, COAL.lightened(0.04), 5, -1.0, MB.COL, true)

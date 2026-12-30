@@ -34,7 +34,7 @@ static func _pole(b: MB, p: Vector3, q: Vector3, r := 0.022, col := BAMBOO) -> v
 		b.tube(PackedVector3Array([c - d, c + d]), r * 1.18, col.darkened(0.22), MB.COL, 6)
 
 static func _tie(b: MB, at: Vector3) -> void:
-	b.sph(0.034, at.x, at.y, at.z, CORD, MB.COL, Vector3(1, 0.8, 1), 6, 4)
+	b.sph(0.034, at.x, at.y, at.z, CORD, MB.ROPE, Vector3(1, 0.8, 1), 6, 4)
 
 ## Bare trodden earth with pegs and a cord round it.
 static func ground(plan: Vector2) -> ArrayMesh:
@@ -50,7 +50,7 @@ static func ground(plan: Vector2) -> ArrayMesh:
 			var r := rng.randf_range(0.27, 0.36)
 			var x := clampf(((k * 7 % (nx * nz)) % nx + rng.randf_range(0.2, 0.8)) / nx * w, r * 0.98, w - r * 0.98)
 			var z := clampf(((k * 7 % (nx * nz)) / nx + rng.randf_range(0.2, 0.8)) / nz * d, r * 0.98, d - r * 0.98)
-			b.cyl(r * 0.92, r, 0.010 + 0.0012 * (k % 9), x, 0.0, z, EARTH.lerp(EARTH.darkened(0.22), rng.randf()), MB.COL, 11, Vector3(0, rng.randf() * TAU, 0), 0.05)
+			b.cyl(r * 0.92, r, 0.010 + 0.0012 * (k % 9), x, 0.0, z, EARTH.lerp(EARTH.darkened(0.22), rng.randf()), MB.EARTH, 11, Vector3(0, rng.randf() * TAU, 0), 0.05)
 		for k in int(w * d * 5.0):   # chips and clods
 			b.box(0.055, 0.014, 0.024, rng.randf_range(0.2, w - 0.2), 0.018, rng.randf_range(0.2, d - 0.2), (Color(0.9, 0.74, 0.48) if k % 2 == 0 else EARTH.darkened(0.3)), MB.COL, Vector3(0, rng.randf() * TAU, 0))
 		var c := [Vector3(0.07, 0, 0.07), Vector3(w - 0.07, 0, 0.07), Vector3(w - 0.07, 0, d - 0.07), Vector3(0.07, 0, d - 0.07)]
@@ -58,7 +58,7 @@ static func ground(plan: Vector2) -> ArrayMesh:
 			var p: Vector3 = c[k]
 			var q: Vector3 = c[(k + 1) % 4]
 			b.cyl(0.018, 0.024, 0.24, p.x, 0, p.z, TIMBER.lightened(0.18), MB.WOOD, 6)
-			b.tube(PackedVector3Array([p + Vector3(0, 0.17, 0), (p + q) * 0.5 + Vector3(0, 0.145, 0), q + Vector3(0, 0.17, 0)]), 0.009, CORD, MB.COL, 4)
+			b.tube(PackedVector3Array([p + Vector3(0, 0.17, 0), (p + q) * 0.5 + Vector3(0, 0.145, 0), q + Vector3(0, 0.17, 0)]), 0.009, CORD, MB.ROPE, 4)
 		return b.build())
 
 ## The frame: a few posts to begin with, more with every load, and rails, rafters and lattice while it is being built.
@@ -165,7 +165,7 @@ static func scaffold(top: float, share: float, stage: int) -> ArrayMesh:
 				_tie(b, Vector3(x, y, 0.0))
 				_tie(b, Vector3(x, y, 0.22))
 			for k in 3:   # split cane to stand on
-				b.box(w * 2.0 + 0.1, 0.014, 0.055, 0, y + 0.018, 0.045 + k * 0.066, BAMBOO.lightened(0.08 * k), MB.WOOD)
+				b.box(w * 2.0 + 0.1, 0.014, 0.055, 0, y + 0.018, 0.045 + k * 0.066, BAMBOO.lightened(0.08 * k), MB.BAMBOO)
 		_pole(b, Vector3(-w, 0.05, 0.23), Vector3(w, y1, 0.23), 0.014, GREEN)
 		if step >= 2:
 			_pole(b, Vector3(w, y1, 0.22), Vector3(-w, top, 0.21), 0.014, GREEN)

@@ -72,21 +72,21 @@ static func _sultan(b: MB, top: Color, bot: Color, cloth: Color) -> void:
 static func _bentara(b: MB, v: int, top: Color, bot: Color, cloth: Color) -> void:
 	var t := _torso()
 	var plain := v == 2
-	var sl := Chars._skirt(b, bot, MB.COL, 0.046, 0.096)
-	Chars._belt(b, sl, 0.05, 0.058, bot.lightened(0.45), 0.004)
+	var sl := Chars._skirt(b, bot, Chars._bm, 0.046, 0.096)
+	Chars._belt(b, sl, 0.05, 0.058, bot.lightened(0.45), 0.004, Chars._bm)
 	if not plain:
 		for k in 9:   # fine stripes
 			var a := Chars.FRONT + (k - 4) * 0.3
 			sl.line(b, sl.uy(0.1, a), a, [Vector2(0, -0.042), Vector2(0, 0), Vector2(0, 0.042)], 0.0042, bot.lerp(cloth, 0.7) if k % 2 == 0 else bot.lightened(0.45), 0.0036, 0.5)
 	sl.line(b, sl.uy(0.095, Chars.FRONT), Chars.FRONT + 0.3, [Vector2(0.012, -0.05), Vector2(0.004, -0.015), Vector2(0, 0.02), Vector2(0, 0.045)], 0.006, bot.darkened(0.25), 0.0042, 0.8)
-	t.skin(b, 12, 6, top, MB.COL)
-	t.shell(b, 0.0, TAU, 0.0, t.uy(0.176), 0.012, 12, 1, top, MB.COL, 0.006)
+	t.skin(b, 12, 6, top, Chars._tm)
+	t.shell(b, 0.0, TAU, 0.0, t.uy(0.176), 0.012, 12, 1, top, Chars._tm, 0.006)
 	var trim := top.lightened(0.42) if not plain else top.darkened(0.18)
-	Chars._belt(b, t, 0.134, 0.143, trim, 0.0195)
-	t.shell(b, 0.0, TAU, t.uy(0.297), t.uy(0.312), 0.007, 12, 1, trim)
+	Chars._belt(b, t, 0.134, 0.143, trim, 0.0195, MB.COTTON)
+	t.shell(b, 0.0, TAU, t.uy(0.297), t.uy(0.312), 0.007, 12, 1, trim, MB.COTTON)
 	Chars._placket(b, t, 0.196, 0.3, trim, 0.012, top.darkened(0.4) if plain else Chars.BRASS, 2)
 	Chars._belt(b, t, 0.15, 0.178, cloth, 0.0135, MB.CLOTH)
-	_sash_ends(b, cloth, cloth.darkened(0.25), MB.COL, 0.078)
+	_sash_ends(b, cloth, cloth.darkened(0.25), MB.COTTON, 0.078)
 
 static func head(h: MB, hl: Chars.Loft, cs: Dictionary, variant: int, _top: Color, cloth: Color, skin: Color) -> void:
 	Chars._ears(h, skin)
@@ -94,23 +94,23 @@ static func head(h: MB, hl: Chars.Loft, cs: Dictionary, variant: int, _top: Colo
 	if cs["court"] == "sultan" or variant % 3 == 0:   # a moustache; the ruler a small beard at the chin as well
 		var um := hl.uy(0.058, Chars.FRONT)
 		for s: float in [-1.0, 1.0]:
-			hl.line(h, um, Chars.FRONT, [Vector2(s * 0.002, 0.0145), Vector2(s * 0.018, 0.0135), Vector2(s * 0.036, 0.002)], 0.0125, Chars._hc, 0.006, 0.35)
+			hl.line(h, um, Chars.FRONT, [Vector2(s * 0.002, 0.0145), Vector2(s * 0.018, 0.0135), Vector2(s * 0.036, 0.002)], 0.0125, Chars._hc, 0.006, 0.35, MB.HAIR)
 		if cs["court"] == "sultan":
-			Chars._limb(h, [Vector3(0, 0.042, 0.112), Vector3(0, 0.025, 0.116), Vector3(0, 0.004, 0.115)], [0.012, 0.014, 0.002], Chars._hc, MB.COL, 5)
+			Chars._limb(h, [Vector3(0, 0.042, 0.112), Vector3(0, 0.025, 0.116), Vector3(0, 0.004, 0.115)], [0.012, 0.014, 0.002], Chars._hc, MB.HAIR, 5)
 	if cs["court"] == "sultan":
 		# the tall headcloth of the ruler: yellow silk wound round the brow and folded up to two points, the higher
 		# over the left brow, edged with gold; the knot behind, a jewel at the front
 		var gold := Chars.GOLD
 		var tc := YELLOW
 		var brim := func(a: float) -> float: return hl.uy(0.166 + 0.014 * Chars._facing(a) + 0.008 * sin(a), a)
-		hl.shell(h, 0.0, TAU, brim, 1.0, 0.019, 14, 3, YELLOW_DEEP, MB.COL, 0.004)
+		hl.shell(h, 0.0, TAU, brim, 1.0, 0.019, 14, 3, YELLOW_DEEP, MB.SILK, 0.004)
 		hl.shell(h, 0.0, TAU, brim, func(a: float) -> float: return float(brim.call(a)) + 0.082, 0.03, 14, 1, tc, MB.SONGKET, 0.002)
 		hl.shell(h, 0.0, TAU, brim, func(a: float) -> float: return float(brim.call(a)) + 0.024, 0.036, 14, 1, gold, MB.GOLD)
 		Chars._fold(h, Vector3(0.05, 0.198, 0.06), Vector3(-0.24, 0.35, -0.36), 0.112, 0.272, -0.05, tc, MB.SONGKET, gold)
 		Chars._fold(h, Vector3(-0.052, 0.198, 0.088), Vector3(-0.3, -0.25, 0.16), 0.094, 0.2, -0.034, tc.lightened(0.1), MB.SONGKET, gold)
 		Chars._fold(h, Vector3(0.02, 0.202, 0.01), Vector3(-0.3, 0.2, -0.3), 0.094, 0.21, -0.03, YELLOW_DEEP, MB.SONGKET, gold)
-		Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.0, 0.18, -0.15), Vector3(0.03, 0.13, -0.185), Vector3(0.04, 0.07, -0.18)], [0.012, 0.025, 0.007], tc, MB.COL, 5)
-		Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.0, 0.18, -0.15), Vector3(-0.03, 0.14, -0.18), Vector3(-0.046, 0.094, -0.175)], [0.012, 0.021, 0.006], YELLOW_DEEP, MB.COL, 5)
+		Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.0, 0.18, -0.15), Vector3(0.03, 0.13, -0.185), Vector3(0.04, 0.07, -0.18)], [0.012, 0.025, 0.007], tc, MB.COTTON, 5)
+		Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.0, 0.18, -0.15), Vector3(-0.03, 0.14, -0.18), Vector3(-0.046, 0.094, -0.175)], [0.012, 0.021, 0.006], YELLOW_DEEP, MB.SILK, 5)
 		var bp := hl.at(hl.uy(0.192, Chars.FRONT), Chars.FRONT)
 		Chars._ball(h, 0.022, 0, bp.y, bp.z + 0.033, gold, MB.GOLD, Vector3(1, 1.25, 0.5), 8, 4)
 		Chars._ball(h, 0.012, 0, bp.y, bp.z + 0.043, RUBY, MB.GLAZE, Vector3(1, 1.25, 0.6), 6, 4)
@@ -118,21 +118,21 @@ static func head(h: MB, hl: Chars.Loft, cs: Dictionary, variant: int, _top: Colo
 	if variant % 3 == 2:
 		# the bearer: a square of plain cotton rolled round the brow and tied behind
 		var rim := func(a: float) -> float: return hl.uy(lerpf(0.13, 0.176, smoothstep(0.2, 0.8, Chars._facing(a))), a)
-		hl.shell(h, 0.0, TAU, rim, 1.0, 0.0165, 20, 5, cloth, MB.COL, 0.003)
-		h.torus(0.146, 0.0235, 0, 0.181, -0.006, cloth.darkened(0.07), MB.COL, 14, 5, Vector3(0.16, 0, 0.0))
-		Chars._ball(h, 0.03, 0.05, 0.146, -0.156, cloth.darkened(0.04), MB.COL, Vector3.ONE, 6, 4)
-		Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.05, 0.144, -0.16), Vector3(0.09, 0.1, -0.182), Vector3(0.096, 0.056, -0.176)], [0.011, 0.023, 0.005], cloth, MB.COL, 5)
+		hl.shell(h, 0.0, TAU, rim, 1.0, 0.0165, 20, 5, cloth, Chars._cm, 0.003)
+		h.torus(0.146, 0.0235, 0, 0.181, -0.006, cloth.darkened(0.07), Chars._cm, 14, 5, Vector3(0.16, 0, 0.0))
+		Chars._ball(h, 0.03, 0.05, 0.146, -0.156, cloth.darkened(0.04), Chars._cm, Vector3.ONE, 6, 4)
+		Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.05, 0.144, -0.16), Vector3(0.09, 0.1, -0.182), Vector3(0.096, 0.056, -0.176)], [0.011, 0.023, 0.005], cloth, Chars._cm, 5)
 		return
 	# a herald: a dyed headcloth wound flat and folded up to one point over the left brow
 	var edge := cloth.lerp(Chars.JASMINE, 0.6)
 	var brim2 := func(a: float) -> float: return hl.uy(0.166 + 0.012 * Chars._facing(a), a)
-	hl.shell(h, 0.0, TAU, brim2, 1.0, 0.019, 16, 4, cloth.darkened(0.14), MB.COL, 0.003)
+	hl.shell(h, 0.0, TAU, brim2, 1.0, 0.019, 16, 4, cloth.darkened(0.14), Chars._cm, 0.003)
 	hl.shell(h, 0.0, TAU, brim2, func(a: float) -> float: return float(brim2.call(a)) + 0.068, 0.0275, 16, 1, cloth, MB.CLOTH, 0.002)
-	hl.shell(h, 0.0, TAU, brim2, func(a: float) -> float: return float(brim2.call(a)) + 0.013, 0.031, 16, 1, edge, MB.COL)
+	hl.shell(h, 0.0, TAU, brim2, func(a: float) -> float: return float(brim2.call(a)) + 0.013, 0.031, 16, 1, edge, MB.COTTON)
 	Chars._fold(h, Vector3(-0.05, 0.195, 0.086), Vector3(-0.3, -0.25, 0.14), 0.098, 0.168, -0.036, cloth, MB.CLOTH, edge)
-	Chars._ball(h, 0.026, 0.03, 0.18, -0.152, cloth, MB.COL, Vector3.ONE, 6, 4)
-	Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.03, 0.18, -0.154), Vector3(0.062, 0.132, -0.182), Vector3(0.066, 0.082, -0.176)], [0.012, 0.023, 0.006], cloth, MB.COL, 5)
-	Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.03, 0.18, -0.154), Vector3(0.012, 0.14, -0.184), Vector3(0.0, 0.106, -0.18)], [0.012, 0.019, 0.005], edge.darkened(0.1), MB.COL, 5)
+	Chars._ball(h, 0.026, 0.03, 0.18, -0.152, cloth, Chars._cm, Vector3.ONE, 6, 4)
+	Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.03, 0.18, -0.154), Vector3(0.062, 0.132, -0.182), Vector3(0.066, 0.082, -0.176)], [0.012, 0.023, 0.006], cloth, Chars._cm, 5)
+	Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.03, 0.18, -0.154), Vector3(0.012, 0.14, -0.184), Vector3(0.0, 0.106, -0.18)], [0.012, 0.019, 0.005], edge.darkened(0.1), MB.COTTON, 5)
 
 # ---------- the things of state ----------
 
@@ -194,10 +194,10 @@ static func umbrella() -> ArrayMesh:
 static func spear() -> ArrayMesh:
 	var b := MB.new()
 	var gold := Chars.GOLD
-	b.tube(_pts([Vector3(0, -0.2, 0), Vector3(0, 0.62, 0)]), 0.0088, Chars.TIMBER.darkened(0.25), MB.COL, 6)
+	b.tube(_pts([Vector3(0, -0.2, 0), Vector3(0, 0.62, 0)]), 0.0088, Chars.TIMBER.darkened(0.25), MB.WOOD, 6)
 	for y: float in [-0.19, 0.1, 0.38]:
 		b.torus(0.0098, 0.004, 0, y, 0, gold, MB.GOLD, 7, 3)
-	Chars._limb(b, [Vector3(0, 0.515, 0), Vector3(0, 0.555, 0), Vector3(0, 0.6, 0)], [0.03, 0.026, 0.011], Color(0.8, 0.14, 0.12), MB.COL, 8)
+	Chars._limb(b, [Vector3(0, 0.515, 0), Vector3(0, 0.555, 0), Vector3(0, 0.6, 0)], [0.03, 0.026, 0.011], Color(0.8, 0.14, 0.12), MB.HAIR, 8)
 	b.torus(0.012, 0.0055, 0, 0.606, 0, gold, MB.GOLD, 7, 4)
 	Chars.Loft.new([[0.606, 0, 0.007, 0.007], [0.64, 0, 0.007, 0.024], [0.69, 0, 0.005, 0.018], [0.752, 0, 0.0009, 0.0009]]).skin(b, 4, 4, Chars.STEEL.lightened(0.1), MB.GOLD)
 	return b.build()
