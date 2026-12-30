@@ -228,7 +228,7 @@ static func oval(b: MB) -> void:
 	var r := 0.084
 	b.base = old * Transform3D(Basis.from_scale(Vector3(1, k, 1)), Vector3.ZERO)
 	b.backs = false
-	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.82, 0.012), Vector2(r * 0.45, 0.022), Vector2(0.002, 0.027)]), 0, 0, 0.02, RED, MB.WOOD, 20, Vector3(PI * 0.5, 0, 0))
+	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.82, 0.012), Vector2(r * 0.45, 0.022), Vector2(0.002, 0.027)]), 0, 0, 0.02, RED, MB.LACQUER, 20, Vector3(PI * 0.5, 0, 0))
 	b.backs = true
 	b.torus(r, 0.0075, 0, 0, 0.02, PLATE, MB.IRON, 20, 4, Vector3(PI * 0.5, 0, 0))
 	b.torus(r * 0.62, 0.004, 0, 0, 0.0375, Chars.GOLD, MB.GOLD, 18, 3, Vector3(PI * 0.5, 0, 0))

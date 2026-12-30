@@ -139,6 +139,8 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"lombong": _c_lombong(b)
 	if lvl >= 2:
 		_upgrade(b, id, lvl, rng)
+	if id in ["istana", "balai", "masjid", "tokong", "kuil"]:
+		Coat.polish(b)
 	if Fx.SMOKE.has(id) and not b._smokes.any(func(e: Array) -> bool: return e[1] >= Smoke.HEARTH and e[2] >= 0.5):
 		var k: Array = Fx.SMOKE[id]   # its kitchen: where it comes out of the roof
 		var x := float(D.B[id]["w"]) * float(k[0])
