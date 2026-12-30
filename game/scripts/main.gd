@@ -644,6 +644,10 @@ func _ready() -> void:
 			await ReviewRivers.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "raya":   # the last nights of Ramadan, the morning of Raya, the shares of Haji (ReviewRaya)
+			await ReviewRaya.check(self)
+			get_tree().quit()
+			return
 		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture
 			ReviewSultan.stage(self, arg("sultan"))
 		if arg("court") != "":   # review: --court=<gajah|litter>:<part of the outing>[:<seconds into it>[:<hour>]]: the court out on a feast day, for a picture
@@ -793,6 +797,10 @@ func _ready() -> void:
 			return
 		if arg("rice") != "":   # review: Kaamatan, moment by moment (ReviewRice)
 			await ReviewRice.strip(self, arg("rice"), arg("shot"))
+			get_tree().quit()
+			return
+		if arg("raya") != "":   # review: the stories of the last nights, of Raya and Haji, moment by moment (ReviewRaya)
+			await ReviewRaya.strip(self, arg("raya"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("outline") != "":

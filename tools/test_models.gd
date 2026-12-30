@@ -72,7 +72,7 @@ func _initialize() -> void:
 	_check_site()
 	for id: String in Anim.ITEMS:
 		_check("item", id, Anim.item(id))
-	for source: GDScript in [ModelsFest, ModelsStage, Props]:
+	for source: GDScript in [ModelsFest, ModelsStage, ModelsRaya, Props]:
 		for method: Dictionary in source.get_script_method_list():
 			var id := String(method.name)
 			if id.begins_with("_") or method.args.is_empty() or method.args[0].name != &"b":

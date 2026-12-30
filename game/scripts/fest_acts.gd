@@ -820,7 +820,7 @@ static func worship(f: Festival, comm: String, n := 14) -> Festival.Act:
 		"melayu":   # the prayer itself is indoors and is not shown
 			for q in n / 2:
 				l.append(m(1.2, 1.95, BACK, "idle", {"in": true}))
-			l.append_array(crowd(f, b, n - l.size(), ["doa", "idle", "doa"]))
+			l.append_array(crowd(f, b, n - l.size(), ["doa", "idle", "doa"] if f.g.run != null else ["idle", "listen", "doa", "talk"]))
 		"cina":
 			if b.lvl < 2:
 				l = [m(1.5, 2.4, BACK, "incense"), m(1.2, 2.3, BACK, "doa", {"own": true}), m(1.8, 2.3, BACK, "incense", {"off": 4.0})]
@@ -967,6 +967,8 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 	var c: Array = Festival.entry(id)["comm"]
 	match id:
 		"raya":
+			if f.g.run == null:   # (a Cabaran run keeps the short scenes it always had)
+				return RayaNights.plan(f) if eve else RayaDay.plan(f)
 			if eve:
 				return [[0.47, 0.62, func() -> Festival.Act: return raya_eve(f), "main"]]
 			return [[-0.03, 0.045, func() -> Festival.Act: return worship(f, "melayu"), "main"],
@@ -1058,6 +1060,8 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["gong_beat", "drum_stand", "gong_beat"])), "band"],
 				[0.48, 0.645, func() -> Festival.Act: return HarvestFire.evening(f, "iban"), "bonfire"]]
 		"haji":
+			if f.g.run == null:
+				return [] if eve else RayaDay.haji_plan(f)
 			return [] if eve else [[-0.03, 0.045, func() -> Festival.Act: return worship(f, "melayu"), "main"], [0.05, 0.2, func() -> Festival.Act: return sharing(f), "main"]]
 		"maulid":
 			return [] if eve else [[0.46, 0.63, func() -> Festival.Act: return maulid(f), "main"]]

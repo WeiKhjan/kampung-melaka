@@ -86,10 +86,12 @@ const ABOUT := {
 
 # What is to be seen here on that day (and on the evening before), and what the player can do.
 const HERE := {
-	"raya": ["前一天傍晚编马来粽。早上大家互相问好、请求原谅；有穆斯林墓园的话，也去扫墓。接着开门请邻居来吃，天黑后放烟花。",
-		"On the eve ketupat are woven. In the morning people greet and forgive one another, and visit the graves if there is a Muslim Burial Ground. Then homes open to all the neighbours, and after dark there are fireworks.",
-		"Pada petang sebelumnya, ketupat dianyam. Paginya orang bersalaman dan bermaafan, serta menziarahi kubur jika ada tanah perkuburan Islam. Kemudian rumah dibuka untuk semua jiran, dan selepas gelap ada bunga api."],
-	"haji": ["早上，清真寺前（没有清真寺就在空地上）分肉，邻居们都来领。", "In the morning meat is shared out before the Mosque, or on open ground where there is none, and neighbours come for their part.", "Pada waktu pagi daging dibahagikan di hadapan Masjid, atau di tanah lapang jika belum ada, dan jiran-jiran datang mengambil bahagian mereka."],
+	"raya": ["前两天起，屋前的油灯一晚比一晚多。节日前一天熬糕、编马来粽，傍晚望新月、敲大鼓，点亮灯门。早上先互相请求原谅，才坐下来吃；有穆斯林墓园的话，也去扫墓。接着开门请邻居来吃，天黑后放烟花。",
+		"Two evenings before the eve lamps begin to stand before the houses, more each night. On the eve a great pan of dodol is stirred and ketupat are woven; at dusk people look for the new moon, the drum sounds and a gateway of lamps is lit. In the morning they ask one another's pardon before they eat, and visit the graves if there is a Muslim Burial Ground. Then homes open to all the neighbours, and after dark there are fireworks.",
+		"Dua malam sebelum malam raya, pelita mula dipasang di halaman, bertambah setiap malam. Sehari sebelum raya, dodol dikacau dan ketupat dianyam; waktu senja orang melihat anak bulan, beduk dipukul dan gerbang pelita dinyalakan. Paginya mereka bermaafan sebelum makan, serta menziarahi kubur jika ada tanah perkuburan Islam. Kemudian rumah dibuka untuk semua jiran, dan selepas gelap ada bunga api."],
+	"haji": ["早上，在清真寺前或离人家近的空地上，把肉分成一样大的份，用叶子包好，先送到最需要的人家。接着煮一大锅汤，请大家一起吃；不吃牛肉的邻居，另有一份青菜。",
+		"In the morning meat is shared out evenly before the Mosque or on open ground nearer the homes, tied up in leaves, and carried first to the door that needs it most. Then a great pan of soup is cooked for everybody, with a leaf of vegetables for neighbours who eat no beef.",
+		"Pada waktu pagi daging dibahagikan sama rata di hadapan Masjid atau di tanah lapang yang dekat dengan rumah, dibungkus dengan daun dan dihantar dahulu ke rumah yang paling memerlukan. Kemudian sup sekawah dimasak untuk semua, dengan sayur khas untuk jiran yang tidak makan daging lembu."],
 	"maulid": ["傍晚，人们打着手鼓，举着旗帜和灯笼，在村里走一圈。", "In the evening people walk through the kampung with hand drums, banners and lanterns.", "Pada waktu petang orang berarak mengelilingi kampung dengan kompang, panji dan tanglung."],
 	"cny": ["除夕傍晚放红鞭炮。早上孩子们从长辈手里领到压岁钱，然后舞狮挨家挨户拜年；晚上大家一起吃饭，看烟花。",
 		"On the eve red crackers are let off. In the morning children are given lucky money by their elders, then lions dance from house to house; in the evening there is a shared meal and fireworks.",
