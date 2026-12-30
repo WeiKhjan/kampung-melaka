@@ -4,7 +4,9 @@ extends Node3D
 ## up to four people sit in it on a mat. With one landing it takes people out for a round along the shore or the river
 ## and back; with a second landing across the water it plies between the two (see Game._lay_ferry for the lane) and
 ## takes along whoever's way leads across, load and all. One of the boats painted at the pier is this boat: its place
-## there is empty while it is out.
+## there is empty while it is out. On the rivers of Borneo it is a longboat: a low dugout with its ends drawn up,
+## paddlers sitting in pairs who all dip on one beat, the passengers on a mat amidships two and two, and the steersman
+## standing in the stern. It keeps the same hours and the same rules.
 ##
 ## Who goes for a ride is borrowed the way a festival borrows them (Agents.Unit.director): people off duty, families,
 ## couples, old people, children with a grown-up; never a worker on shift. Whoever's way leads across (Unit.ride) is
@@ -59,6 +61,17 @@ const BENCH_Y := 0.045         # (a seat 0.175 high under a figure that sits 0.1
 ## The boat in its own frame: +z the bow. Where the four sit, bow first, and where the boatman stands.
 const SIT := [Vector3(0.05, -0.035, 0.62), Vector3(-0.05, -0.035, 0.26), Vector3(0.05, -0.035, -0.1), Vector3(-0.05, -0.035, -0.46)]
 const MAN := Vector3(0.0, -0.005, -0.86)
+## The same in the longboat (ModelsBoats.longboat).
+const LONG_SIT := [Vector3(0.13, -0.032, 0.28), Vector3(-0.13, -0.032, 0.17), Vector3(0.13, -0.032, -0.12), Vector3(-0.13, -0.032, -0.23)]
+const LONG_MAN := Vector3(0.0, 0.0, -1.0)
+const LONG_FLOATS := 0.026     # its floor above the water
+const LONG_BERTH := 0.4       # it lies so much further out, clear of the bank with its stern
+const LONG_TURN := 1.3         # ...and turns round on the spot only where the bank is so far away
+const RIVERS := {   # where the longboats are, and who paddles them: [kind, variant], the bow pair first
+	"rajang": [["iban", 3], ["iban", 4], ["iban", 4], ["iban", 3], ["iban", 3], ["iban", 4]],
+	"niah": [["iban", 4], ["nelayan", 0], ["nelayan", 1], ["iban", 3], ["iban", 3], ["nelayan", 1]],
+	"kinabatangan": [["kadazan", 4], ["kadazan", 0], ["kadazan", 2], ["kadazan", 4], ["kadazan", 4], ["kadazan", 1]],
+}
 
 ## What is said over heads at the landing and in the boat (Says). [中文, English, Bahasa Melayu]
 const WORDS := {
@@ -169,6 +182,10 @@ class Boat:
 	var stuck := 0.0          # seconds it has waited for something in its way
 	var planned := -1
 	var trips := 0
+	var crew: Array = []       # the paddlers of a longboat: [figure, 1 the left side or -1 the right, z of the thwart]
+	var beat := 0.0            # ...and the clock of their stroke, the same for all of them
+	var drops: Array = []      # where the blades went in: [point, when]
+	var eye: VisibleOnScreenNotifier3D
 
 var g: Game
 var main: Node
@@ -187,7 +204,6 @@ var _passed := {}              # instance id of somebody who went on by their ow
 var _clock := 0.0
 var _sig := ""
 var _hull: ArrayMesh
-var _hull_long: ArrayMesh
 var _me: Mem
 var _cross_t := 0.0
 var note := ""                 # what the last look for a round came to (checks)
@@ -313,15 +329,11 @@ static func _fwd(yaw: float) -> Vector2:
 func water_y() -> float:
 	return Terrain.WATER_Y if g.haz == null or g.haz.level <= 0.0 else g.haz.water_y()
 
-func _mesh(long: bool) -> ArrayMesh:
-	if long and _hull_long != null:
-		return _hull_long
-	if not long and _hull != null:
+func _mesh() -> ArrayMesh:
+	if _hull != null:
 		return _hull
 	var b := MB.new()
-	var wood := Color(0.22, 0.46, 0.5) if not long else Color(0.45, 0.3, 0.2)
-	var rail := Color(0.92, 0.84, 0.6) if not long else Color(0.8, 0.26, 0.16)
-	Models._w_boat(b, wood, rail, 1.62 if not long else 1.8, 0.54 if not long else 0.42)
+	Models._w_boat(b, Color(0.22, 0.46, 0.5), Color(0.92, 0.84, 0.6), 1.62, 0.54)
 	# the mat the passengers sit on, the boatman's boards at the stern, a lantern on a cane at the bow
 	var mat := Color(0.82, 0.7, 0.42)
 	b.box(0.32, 0.012, 1.4, 0, -0.03, 0.07, mat, MB.COL)
@@ -331,41 +343,58 @@ func _mesh(long: bool) -> ArrayMesh:
 	Models._w_bar(b, Vector3(0, 0.02, 0.96), Vector3(0, 0.38, 1.0), 0.008, Models.BAMBOO, 4, -1.0, MB.COL)
 	Models._w_bar(b, Vector3(0, 0.38, 1.0), Vector3(0, 0.38, 1.07), 0.006, Models.BAMBOO, 4, -1.0, MB.COL)
 	Models._w_lantern(b, 0.0, 0.38, 1.07, 0.03, Color(1.0, 0.72, 0.3))
-	if long:   # a carved and painted bow
-		Models._w_bar(b, Vector3(0, 0.2, 1.2), Vector3(0, 0.36, 1.32), 0.016, rail, 5, 0.006, MB.WOOD)
-	var m := b.build()
-	if long:
-		_hull_long = m
-	else:
-		_hull = m
-	return m
+	_hull = b.build()
+	return _hull
+
+## Where a passenger sits, and where the boatman stands, in the boat's own frame.
+static func sit(bt: Boat, k: int) -> Vector3:
+	return LONG_SIT[k] if bt.long else SIT[k]
+
+## Who paddles where: the people of the river. (A weak phone: one pair less.)
+func _man_longboat(bt: Boat) -> void:
+	var who: Array = RIVERS[str(Terrain.site()["id"])]
+	var rows: Array = ModelsBoats.PAIRS if not Prefs.low else [ModelsBoats.PAIRS[0], ModelsBoats.PAIRS[2]]
+	for k in rows.size() * 2:
+		var n := Chars.make(who[k][0], who[k][1])
+		Chars.set_seed(n, 11 + bt.pier.uid + k)
+		add_child(n)
+		bt.crew.append([n, 1.0 if k % 2 == 0 else -1.0, float(rows[k >> 1])])
+	bt.eye = VisibleOnScreenNotifier3D.new()
+	bt.eye.aabb = AABB(Vector3(-0.7, -0.2, -1.6), Vector3(1.4, 1.1, 3.2))
+	bt.node.add_child(bt.eye)
 
 func _make(bt: Boat) -> void:
-	bt.long = str(Terrain.site().get("id", "")) in ["rajang", "niah", "kinabatangan"]
+	bt.long = str(Terrain.site().get("id", "")) in RIVERS
 	bt.node = Node3D.new()
 	var hull := MeshInstance3D.new()
-	hull.mesh = _mesh(bt.long)
+	hull.mesh = _mesh() if not bt.long else ModelsBoats.longboat()
 	bt.node.add_child(hull)
 	add_child(bt.node)
-	bt.man = Chars.make("nelayan", 1 + (bt.pier.uid % 2))
+	bt.man = Chars.make("nelayan", 1 + (bt.pier.uid % 2 if not bt.long else 0))
 	Chars.set_seed(bt.man, 3 + bt.pier.uid)
 	add_child(bt.man)
-	bt.wake = MeshInstance3D.new()
-	bt.wake.mesh = ImmediateMesh.new()
-	bt.wake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if bt.long:
+		_man_longboat(bt)
+	bt.wake = make_wake()
+	add_child(bt.wake)
+	_lay(bt)
+
+static func make_wake() -> MeshInstance3D:
+	var w := MeshInstance3D.new()
+	w.mesh = ImmediateMesh.new()
+	w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.render_priority = 2
-	bt.wake.material_override = m
-	add_child(bt.wake)
-	_lay(bt)
+	w.material_override = m
+	return w
 
 ## Puts a boat at its berth, as the landing stands now.
 func _lay(bt: Boat) -> void:
-	bt.berth = at_pier(bt.pier, Vector2(BERTH.x, BERTH.z))
+	bt.berth = at_pier(bt.pier, Vector2(BERTH.x, BERTH.z + (LONG_BERTH if bt.long else 0.0)))
 	var out := dir_pier(bt.pier, Vector2(0, 1))
 	bt.berth_yaw = _yaw(out)
 	bt.off = bt.berth + out * 1.9
@@ -379,7 +408,7 @@ func _lay(bt: Boat) -> void:
 		bt.rope.queue_free()
 	var b := MB.new()
 	var post := bt.pier.node.transform * Vector3(1.89, 0.4, 2.52)
-	var bow := Vector3(bt.berth.x, Terrain.WATER_Y + 0.1, bt.berth.y) + Vector3(out.x, 0, out.y) * 1.02
+	var bow := Vector3(bt.berth.x, Terrain.WATER_Y + 0.1, bt.berth.y) + Vector3(out.x, 0, out.y) * (1.02 if not bt.long else 1.3)
 	Models._w_rope(b, post, bow, 0.05)
 	bt.rope = b.instance(false)
 	add_child(bt.rope)
@@ -387,6 +416,10 @@ func _lay(bt: Boat) -> void:
 func _free(bt: Boat) -> void:
 	for m: Mem in bt.mem.duplicate():
 		_drop(m, false)
+	for e: Array in bt.crew:
+		if is_instance_valid(e[0]):
+			(e[0] as Node).queue_free()
+	bt.crew.clear()
 	for n: Variant in [bt.node, bt.man, bt.rope, bt.wake]:
 		if is_instance_valid(n):
 			(n as Node).queue_free()
@@ -441,11 +474,14 @@ func _keep_off(bt: Boat) -> Array:
 			off.append([Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5), 3.0])
 	off.append_array(land_off(g.terrain))
 	var pel := g.find("pelabuhan")
-	if pel != null:   # the way a ship comes in by (Agents._ship_in)
+	if pel != null:   # the way a ship comes in by (Agents.ship_arrive), where she lies at anchor and the lighters row
 		var to := Vector2(pel.i + 1.5, pel.j + 5.6)
 		var from := Vector2(minf(to.x + 9.0, Terrain.N - 2.0), Terrain.SEA_Z + 3.6)
 		for k in 9:
 			off.append([from.lerp(to, k / 8.0), 2.2])
+		if Lighters.room(g, pel):
+			off.append([Rect2(pel.i - 2.2, pel.j + 4.0, 5.8, 8.0)])
+			off.append([Rect2(pel.i, pel.j + 4.0, 11.0, 8.0)])
 	if g.tours != null and not g.tours.route.is_empty():
 		var rt: Dictionary = g.tours.route
 		for key: String in ["gate", "boat"]:
@@ -518,6 +554,16 @@ func _plan(bt: Boat) -> void:
 ## The rounds: over a grid of half tiles, the cheapest ways outwards from the pier that keep to the middle of a
 ## river and beyond the surf of a beach; the longest of them to either hand is a round.
 func _plan_rounds(bt: Boat, off: Array) -> void:
+	if bt.long:   # with its paddles out it needs more room beside rocks and all else; where there is none, it goes slowly past
+		var wide: Array = []
+		for e: Array in off:
+			wide.append(e if e.size() == 1 else [e[0], float(e[1]) + 0.3])
+		_rounds(bt, wide)
+		if not bt.rounds.is_empty():
+			return
+	_rounds(bt, off)
+
+func _rounds(bt: Boat, off: Array) -> void:
 	const H := 2
 	var n := Terrain.N * H
 	var out := _fwd(bt.berth_yaw)
@@ -586,6 +632,8 @@ func _plan_rounds(bt: Boat, off: Array) -> void:
 		pts.append(bt.off)
 		pts.reverse()
 		pts = _smooth(pts, off)
+		if bt.long:
+			pts = _wide_end(pts)
 		if _length(pts) >= OUT_LEAST:
 			bt.rounds.append(pts)
 	note += ", %d rounds" % bt.rounds.size()
@@ -691,6 +739,23 @@ func _smooth(pts: PackedVector2Array, off: Array, lane := false) -> PackedVector
 			elif _clear(p, off) and _clear((p + out[k - 1]) * 0.5, off) and _clear((p + out[k + 1]) * 0.5, off):
 				out[k] = p
 	return out
+
+## A longboat turns at the end of its round: the way ends where there is the most room for that, as far out as may be.
+static func _wide_end(pts: PackedVector2Array) -> PackedVector2Array:
+	var l := _length(pts)
+	var best := l
+	var room := -99.0
+	var s := l
+	while s >= maxf(OUT_LEAST, l * 0.45):
+		var p: Vector2 = _along(pts, s)[0]
+		var w := -Terrain.water_dist(p.x, p.y)
+		if w >= LONG_TURN:
+			return _cut(pts, s)
+		if w > room + 0.05:
+			room = w
+			best = s
+		s -= 0.25
+	return _cut(pts, best)
 
 ## The first `far` tiles of a way.
 static func _cut(pts: PackedVector2Array, far: float) -> PackedVector2Array:
@@ -1312,10 +1377,10 @@ func _walk(u: Agents.Unit, to: Vector2, dt: float, pace := 0.6) -> bool:
 func _step_at(bt: Boat, k: int) -> Vector2:
 	if bt.at_dest and bt.dest != null:
 		return at_pier(bt.dest, HEAD_STEP)
-	return at_pier(bt.pier, STEP_IN) + _fwd(bt.berth_yaw) * (SIT[k] as Vector3).z * 0.8
+	return at_pier(bt.pier, STEP_IN) + _fwd(bt.berth_yaw) * (sit(bt, k).z * 0.8 + (LONG_BERTH if bt.long else 0.0))
 
 func _seat_at(bt: Boat, k: int) -> Vector3:
-	return bt.node.transform * (SIT[k] as Vector3)
+	return bt.node.transform * sit(bt, k)
 
 func _member(bt: Boat, m: Mem, dt: float) -> void:
 	if not _ours(m):
@@ -1529,7 +1594,10 @@ func _sail(bt: Boat, dt: float, _why: String) -> void:
 	bt.s = clampf(bt.s + (-bt.vel if back else bt.vel) * dt, 0.0, bt.far)
 	var e := _along(bt.way, bt.s)
 	var dir: Vector2 = e[1] * (-1.0 if back else 1.0)
-	var side := Vector2(-dir.y, dir.x) * (0.24 if bt.dest != null else 0.0) * smoothstep(0.0, 1.5, minf(bt.s, bt.far - bt.s))   # (two boats on one lane pass each other)
+	var side := Vector2(-dir.y, dir.x) * ((0.24 if not bt.long else 0.55) if bt.dest != null else 0.0) * smoothstep(0.0, 1.5, minf(bt.s, bt.far - bt.s))   # (two boats on one lane pass each other)
+	if bt.long and side != Vector2.ZERO:   # (with paddles out on both sides they need more room: as much as the water gives)
+		var q := (e[0] as Vector2) - side
+		side *= clampf(remap(Terrain.water_dist(q.x, q.y), -0.35, -0.75, 0.4, 1.0), 0.4, 1.0)
 	bt.pos = (e[0] as Vector2) - side
 	bt.yaw = lerp_angle(bt.yaw, _yaw(dir), minf(1.0, dt * 1.6))
 	shallow = maxf(shallow, Terrain.water_dist(bt.pos.x, bt.pos.y) + 0.3)
@@ -1554,7 +1622,7 @@ func _sail(bt: Boat, dt: float, _why: String) -> void:
 
 ## Is something in the way just ahead: another boat of ours, or the sampan the player steers?
 func _blocked(bt: Boat) -> bool:
-	var ahead := bt.pos + _fwd(bt.yaw) * 1.1
+	var ahead := bt.pos + _fwd(bt.yaw) * (1.1 if not bt.long else 1.8)
 	for o: Boat in boats:
 		if o != bt and o.state != "moor" and o.pos.distance_to(ahead) < 0.8 and (o.vel < 0.05 or o.pier.uid < bt.pier.uid):
 			return true
@@ -1637,7 +1705,7 @@ func _ashore(_bt: Boat, m: Mem) -> void:
 
 func _draw(bt: Boat, dt: float) -> void:
 	var afloat := bt.state in ["cast", "out", "turn", "back", "in"]
-	var still := Transform3D(Basis(Vector3.UP, bt.yaw), Vector3(bt.pos.x, water_y() - 0.012, bt.pos.y))
+	var still := Transform3D(Basis(Vector3.UP, bt.yaw), Vector3(bt.pos.x, water_y() + (LONG_FLOATS if bt.long else -0.012), bt.pos.y))
 	var lie := Terrain.moored_pose(_clock * (0.8 if afloat else 1.0) + bt.pier.uid, still)
 	var load := 0
 	for m: Mem in bt.mem:
@@ -1646,7 +1714,7 @@ func _draw(bt: Boat, dt: float) -> void:
 	bt.node.transform = Transform3D(lie.basis * Basis(Vector3.BACK, roll), Vector3(bt.pos.x, lie.origin.y - 0.006 * load, bt.pos.y))
 	bt.rope.visible = bt.state in ["moor", "board"] and not bt.at_dest
 	# the boatman: at the stern with the pole; a hand for whoever gets in or out
-	var w := bt.node.transform * MAN
+	var w := bt.node.transform * (MAN if not bt.long else LONG_MAN)
 	bt.man.position = w
 	var helping := false
 	for m: Mem in bt.mem:
@@ -1656,33 +1724,83 @@ func _draw(bt: Boat, dt: float) -> void:
 	var anim := "idle"
 	if helping:
 		anim = "help_aboard"
+	elif bt.long:
+		anim = "long_steer" if afloat else "idle"
 	elif afloat:
 		anim = "pole_boat"
 	# at night the boat lies alone under its lantern: the boatman has gone home
 	bt.man.visible = not (bt.state == "moor" and bt.mem.is_empty() and (g.sky.is_night() or (g.sky.t >= DARK and g.sky.t < D.WAKE_AT)))
-	Chars.set_item(bt.man, "r", "boat_pole")
-	if not Agents.HEADLESS:
-		Chars.pose(bt.man, anim, _clock)
+	if bt.long:
+		_paddlers(bt, dt, anim)
+	else:
+		Chars.set_item(bt.man, "r", "boat_pole")
+		if not Agents.HEADLESS:
+			Chars.pose(bt.man, anim, _clock)
 	_foam(bt)
+
+## How the paddles of one side go just now: 1 forward, -1 backing, 0 laid along the side.
+static func stroke_of(bt: Boat, side: float) -> int:
+	match bt.state:
+		"out", "back": return 1 if bt.vel > 0.05 else 0
+		"cast": return 1 if bt.t > 1.6 else 0        # (the boat is pushed off first)
+		"in": return 1 if bt.t < 2.6 else 0          # (...and runs in by itself)
+		"turn":
+			var to: float = angle_difference(bt.yaw, _yaw(-(_along(bt.way, bt.s)[1] as Vector2)))
+			return 1 if to * side < 0.0 else -1      # (to the left: the right side pulls, the left side backs)
+	return 0
+
+## The crew of a longboat, all on the clock of one stroke; and the rings on the water where the blades went in.
+func _paddlers(bt: Boat, dt: float, man: String) -> void:
+	var was := bt.beat
+	bt.beat += dt * clampf(0.62 + bt.vel * 0.5, 0.72, 1.35)
+	var up := posmod(roundi(bt.beat / AnimsBoats.STROKE), 4) == 0
+	var strikes := floorf(bt.beat / AnimsBoats.STROKE - 0.1) > floorf(was / AnimsBoats.STROKE - 0.1)
+	var seen := bt.eye.is_on_screen() or Lighters.watched
+	var zoom: float = main.rig.zoom if main != null and main.get("rig") != null else 0.0
+	var lod := 2 if zoom > 26.0 else (1 if zoom > 14.0 else 0)
+	for e: Array in bt.crew:
+		var n: Node3D = e[0]
+		var side: float = e[1]
+		var way := stroke_of(bt, side)
+		n.visible = bt.man.visible
+		if not n.visible:
+			continue
+		n.transform = bt.node.transform * Transform3D(Basis(), Vector3(side * ModelsBoats.PAIR_X, -0.062, float(e[2]) + side * ModelsBoats.PAIR_Z))
+		if strikes and way != 0 and seen:
+			bt.drops.append([bt.pos + Vector2(n.transform.basis.z.x, n.transform.basis.z.z) * (float(e[2]) + (0.2 if way > 0 else 0.0)) + Vector2(n.transform.basis.x.x, n.transform.basis.x.z) * side * 0.42, _clock])
+		if not Agents.HEADLESS and seen:
+			Chars.pose_lod(n, ("long_paddle_" if way > 0 else ("long_back_" if way < 0 else "long_rest_")) + ("l" if side > 0.0 else "r"), bt.beat if way != 0 else _clock, lod)
+	if strikes and stroke_of(bt, 1.0) != 0 and g.agents.sfx != null:
+		g.agents.sfx.play_at("oar", Vector3(bt.pos.x, 0.1, bt.pos.y), 0.55)
+		if up:   # (now and then the paddles knock on the side of the boat, all together)
+			g.agents.sfx.play_at("creak", Vector3(bt.pos.x, 0.1, bt.pos.y), 0.2)
+	if not Agents.HEADLESS and seen and bt.man.visible:
+		Chars.pose_lod(bt.man, man, _clock, lod)
 
 ## Two thin lines of foam that part behind the boat and fade (as behind the sampan the player steers).
 func _foam(bt: Boat) -> void:
 	var lasts := 1.9 if not Prefs.low else 1.2   # (a weak phone: a shorter wake of fewer pieces)
 	var f := _fwd(bt.yaw)
-	var stern := bt.pos - f * 0.6
+	var stern := bt.pos - f * (0.6 if not bt.long else 1.25)
 	if bt.vel > 0.25 and (bt.trail.is_empty() or (bt.trail[-1][0] as Vector2).distance_to(stern) > (0.13 if not Prefs.low else 0.24)):
 		bt.trail.append([stern, Vector2(f.y, -f.x), _clock, clampf(bt.vel / 1.6, 0.25, 1.0)])
 	while not bt.trail.is_empty() and _clock - float(bt.trail[0][2]) > lasts:
 		bt.trail.pop_front()
-	var im := bt.wake.mesh as ImmediateMesh
+	draw_foam(bt.wake.mesh as ImmediateMesh, bt.trail, bt.drops, _clock, lasts, water_y() + 0.018)
+
+## Draws the wake of a boat, and the rings its paddles or oars left (the lighters at the Harbour have the same).
+static func draw_foam(im: ImmediateMesh, trail: Array, drops: Array, clock: float, lasts: float, y: float) -> void:
 	im.clear_surfaces()
-	if bt.trail.size() < 3:
+	while not drops.is_empty() and clock - float(drops[0][1]) > 1.1:
+		drops.pop_front()
+	if not drops.is_empty():
+		_rings(im, drops, clock, y)
+	if trail.size() < 3:
 		return
-	var y := water_y() + 0.018
 	for side: float in [-1.0, 1.0]:
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for e: Array in bt.trail:
-			var old := (_clock - float(e[2])) / lasts
+		for e: Array in trail:
+			var old := (clock - float(e[2])) / lasts
 			var o: Vector2 = (e[1] as Vector2) * side
 			var p: Vector2 = e[0] + o * (0.12 + old * 0.36)
 			var q := p + o * (0.05 + 0.09 * old)
@@ -1690,6 +1808,23 @@ func _foam(bt: Boat) -> void:
 			im.surface_add_vertex(Vector3(p.x, y, p.y))
 			im.surface_add_vertex(Vector3(q.x, y, q.y))
 		im.surface_end()
+
+## The rings where the blades of the paddles went into the water: they widen and fade.
+static func _rings(im: ImmediateMesh, drops: Array, clock: float, y: float) -> void:
+	const SIDES := 9
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for e: Array in drops:
+		var old := clampf((clock - float(e[1])) / 1.1, 0.0, 1.0)
+		var c: Vector2 = e[0]
+		var r0 := 0.02 + 0.1 * sqrt(old)
+		var r1 := r0 + 0.028 * (1.0 - 0.5 * old)
+		im.surface_set_color(Color(0.95, 0.98, 1.0, 0.7 * (1.0 - old)))
+		for k in SIDES:
+			var a := Vector2.from_angle(TAU * k / SIDES)
+			var b := Vector2.from_angle(TAU * (k + 1) / SIDES)
+			for q: Vector2 in [a * r0, a * r1, b * r1, a * r0, b * r1, b * r0]:
+				im.surface_add_vertex(Vector3(c.x + q.x, y, c.y + q.y))
+	im.surface_end()
 
 ## Somebody who is not borrowed (their way leads across): posed here, their load in their hands as it was.
 func _show(m: Mem, dt: float) -> void:

@@ -83,6 +83,20 @@ func _run() -> void:
 	for k: int in [3, 8]:
 		_look("moving", "landing_logs", ModelsMoving.landing_logs(k), str(k))
 		_look("moving", "raft", ModelsMoving.raft(k), str(k))
+	# the longboat of the Borneo rivers, the lighters at the Harbour, and all that is handed over in them
+	_look("boats", "longboat", ModelsBoats.longboat())
+	_look("boats", "oar", ModelsBoats.oar())
+	for v in 2:
+		_look("boats", "lighter", ModelsBoats.lighter(v), str(v))
+	_look("boats", "bamboo raft", ModelsBoats.bamboo_raft())
+	var wares := {"basket": true, "jar": true, "jar:1": true}
+	for l: Array in Lighters.WARES.values():
+		for id: String in l:
+			wares[id] = true
+	for r: String in D.PRICE:
+		wares[r] = true
+	for id: String in wares:
+		_look("boats", id, ModelsBoats.piece(id), "in hands")
 	print("%d things looked at; the most plain paint: %s, %.1f %%" % [n, which, most * 100.0])
 	print("Things checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)

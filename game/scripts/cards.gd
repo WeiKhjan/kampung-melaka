@@ -124,9 +124,9 @@ const CARDS := {
 		"group": "building",
 		"title": ["港口", "The Harbour", "Pelabuhan"],
 		"body": [
-			"马六甲正好位于两股季候风交会的地方。印度和阿拉伯的船乘着一股季风来，中国的帆船乘着另一股来，风向不转，谁也回不了家。于是每年总有好几个月，港口挤满等风的船员，整座城就成了他们的大市集。",
-			"Melaka sits where two wind systems meet. Ships from India and Arabia arrived on one monsoon, junks from China on the other, and neither could go home until the wind turned. So for months each year the harbour filled with waiting crews, and the whole city became their market.",
-			"Melaka terletak di tempat pertemuan dua angin monsun. Kapal dari India dan Tanah Arab tiba dengan satu monsun, jong dari China dengan monsun yang satu lagi, dan semuanya tidak dapat pulang selagi angin belum bertukar. Maka selama berbulan-bulan setiap tahun, pelabuhan penuh dengan anak kapal yang menunggu, dan seluruh kota menjadi pasar mereka.",
+			"马六甲正好位于两股季候风交会的地方。印度和阿拉伯的船乘着一股季风来，中国的帆船乘着另一股来，风向不转，谁也回不了家。于是每年总有好几个月，港口挤满等风的船员，整座城就成了他们的大市集。马六甲的海事法典准许随船的商人租下货舱里的一格，叫做“petak”，带着自己的货一同出海。",
+			"Melaka sits where two wind systems meet. Ships from India and Arabia arrived on one monsoon, junks from China on the other, and neither could go home until the wind turned. So for months each year the harbour filled with waiting crews, and the whole city became their market. Under Melaka's sea code a travelling merchant could rent a part of the hold, called a petak, and sail with goods of their own.",
+			"Melaka terletak di tempat pertemuan dua angin monsun. Kapal dari India dan Tanah Arab tiba dengan satu monsun, jong dari China dengan monsun yang satu lagi, dan semuanya tidak dapat pulang selagi angin belum bertukar. Maka selama berbulan-bulan setiap tahun, pelabuhan penuh dengan anak kapal yang menunggu, dan seluruh kota menjadi pasar mereka. Menurut Undang-Undang Laut Melaka, saudagar yang menumpang kapal boleh menyewa sebahagian ruang muatan, dipanggil petak, dan belayar membawa dagangan sendiri.",
 		],
 	},
 	"gelanggang": {

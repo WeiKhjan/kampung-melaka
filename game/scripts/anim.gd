@@ -170,6 +170,7 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsArmour.install(),   # the Armourer's Shed, and how a shield is borne
 	func() -> void: AnimsDay.install(),   # the hours of the day
 	func() -> void: AnimsStall.install(),   # at the cloth stall
+	func() -> void: AnimsBoats.install(),   # the longboat, the lighters
 ]
 
 static var ANIMS := {}      # name -> spec

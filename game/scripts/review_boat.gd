@@ -81,11 +81,14 @@ static func pose(m: Node, a: String) -> void:
 	var p := a.split(",")
 	var n := int(p[0])
 	if g.piers.is_empty():
+		_put(m, "pangkalan", ReviewRivers.landing_plot(g))   # (where its boat has a round)
+	if g.piers.is_empty():
 		print("BOAT no landing")
 		return
 	var pier: Game.Bld = g.piers[clampi(int(p[2]) if p.size() > 2 else 0, 0, g.piers.size() - 1)]
 	g.boats.main = m
 	g.boats.force = true
+	Lighters.watched = true
 	g.boats._sync()
 	var bt: BoatTrips.Boat = g.boats.boat_of(pier)
 	if bt == null:
@@ -104,6 +107,8 @@ static func pose(m: Node, a: String) -> void:
 	h.m = m
 	h.bt = bt
 	h.want = p[1] if p.size() > 1 else ""
+	ReviewMoving._phase = func() -> String: return bt.state   # (--mfilm=out+2:8x0.22x300: frames of it side by side)
+	ReviewMoving._subject = func() -> Vector3: return Vector3(bt.pos.x, 0.1, bt.pos.y)
 	m.add_child(h)
 
 # ---------- the check ----------
