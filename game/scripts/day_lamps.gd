@@ -18,12 +18,12 @@ const FADE := 1.5             # seconds from the match to the full light
 const OUT := [0.40, 0.44]     # the lamps are out from here on (nothing glows at that hour, so nobody sees them go out)
 const FIRST := 0.482          # the first lamp may be lit...
 const DUE := [0.512, 0.562]   # ...and each is lit by an hour of its own between these two, whoever has or has not come
-const SMOKE := 0.62           # how thick the smoke of a kitchen is at its fullest (Fx)
+const SMOKE := 0.95           # how thick the smoke of a kitchen is at its fullest (Fx)
 # a kitchen's day: the fire is kindled at an hour of the house's own, smokes well while it catches, and smoulders on
 const MORNING := [0.952, 0.062]   # the first, and how long after it the last
 const EVENING := [0.452, 0.05]
 const FULL := 0.062           # how long it smokes well
-const EMBERS := 0.26          # what is left of it by day
+const EMBERS := 0.17          # what is left of it by day
 
 static var lit_tex: ImageTexture
 static var dusk_tex: ImageTexture
@@ -164,7 +164,7 @@ func tick(dt: float, runs: bool) -> void:
 func hearth(b: Game.Bld, t: float) -> float:
 	if b.id != "rumah" and b.id != "rumah_panjang":
 		var meal := maxf(1.0 - smoothstep(0.03, 0.12, minf(absf(t - 0.04), 1.0 - t)), 1.0 - smoothstep(0.03, 0.14, absf(t - 0.52)))
-		return lerpf(0.17, 0.5, meal) / SMOKE
+		return lerpf(0.17, 0.5, meal) / SMOKE   # (Fx: the same as ever)
 	if b.res <= 0:
 		return 0.0
 	var a := (t if t > 0.5 else t + 1.0) - (float(MORNING[0]) + float(MORNING[1]) * own(b, 1))

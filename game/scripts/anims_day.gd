@@ -23,12 +23,15 @@ static func install() -> void:
 	Anim.register_item("nap_hat", _item.bind("nap_hat"), "prop")
 	Anim.register_item("meal_wraps", _item.bind("meal_wraps"), "prop2")
 	Anim.register_item("bamboo_cup", _item.bind("bamboo_cup"), "r")
+	Anim.register_item("dusk_lamp", _item.bind("dusk_lamp"), "r")
 	Anim.register_item("hand_torch", _item.bind("hand_torch"), "r")
 	Anim.register("leaf_meal", {"fn": _meal, "len": 4.4, "seated": true, "items": {"prop": "leaf_meal"}, "face": "calm"})
 	Anim.register("leaf_drink", {"fn": _drink, "len": 4.2, "seated": true, "items": {"r": "bamboo_cup", "prop2": "meal_wraps"}, "face": "calm"})
 	Anim.register("hat_nap", {"fn": _nap, "len": 5.0, "seated": true, "lying": true, "items": {"prop": "nap_hat"}, "face": "sleep", "blend": 0.5})
+	Anim.register("hat_doze", {"fn": _doze, "len": 5.0, "seated": true, "items": {"prop2": "meal_wraps"}, "face": "sleep", "blend": 0.5})
 	Anim.register("jar_wash", {"fn": _wash, "len": WASH, "face": "calm"})
-	Anim.register("lamp_walk", {"fn": _lamp_walk, "len": 0.72, "stride": 0.22, "rate_max": 2.8, "pace": 0.45, "items": {"r": "hand_lamp"}, "face": "calm"})
+	Anim.register("lamp_walk", {"fn": _lamp_walk, "len": 0.72, "stride": 0.22, "rate_max": 2.8, "pace": 0.45, "items": {"r": "dusk_lamp"}, "face": "calm"})
+	Anim.register("lamp_light", {"fn": _lamp_light, "len": 3.2, "items": {"r": "dusk_lamp"}, "face": "calm"})
 	Anim.register("torch_walk", {"fn": _torch_walk, "len": 0.72, "stride": 0.22, "rate_max": 2.8, "pace": 0.45, "items": {"r": "hand_torch"}, "face": "calm"})
 	Anim.register("torch_look", {"fn": _torch_look, "len": 6.0, "items": {"r": "hand_torch"}, "face": "focus"})
 	Anim.register("tale_tell", {"fn": _tell, "len": TELL, "seated": true, "face": "talk"})
@@ -58,6 +61,10 @@ static func _item(id: String) -> ArrayMesh:
 		"bamboo_cup":   # a joint of bamboo cut open at the top
 			b.lathe(PackedVector2Array([Vector2(0.0, -0.05), Vector2(0.021, -0.05), Vector2(0.021, 0.066), Vector2(0.016, 0.066), Vector2(0.015, 0.045), Vector2(0.0, 0.045)]), 0, 0, 0, Color(0.68, 0.7, 0.34), MB.BAMBOO, 8)
 			b.torus(0.0215, 0.003, 0, -0.03, 0, Color(0.52, 0.56, 0.26), MB.BAMBOO, 8, 3)
+		"dusk_lamp":   # a brass oil lamp on a foot, its flame standing up well over the rim: the light that goes from door to door
+			b.lathe(PackedVector2Array([Vector2(0.0, -0.05), Vector2(0.026, -0.05), Vector2(0.011, -0.036), Vector2(0.009, 0.002), Vector2(0.036, 0.018), Vector2(0.041, 0.034), Vector2(0.0, 0.026)]), 0, 0, 0, Color(0.9, 0.66, 0.26), MB.GOLD, 10)
+			b.cyl(0.0, 0.021, 0.082, 0, 0.034, 0, Color(1.0, 0.64, 0.22), MB.FIRE, 7)
+			b.cyl(0.0, 0.012, 0.055, 0, 0.038, 0, Color(1.0, 0.92, 0.55), MB.GLOW, 6)
 		"hand_torch":   # dry palm leaves bound round a stick, burning at the top
 			b.tube(PackedVector3Array([Vector3(0, -0.09, 0), Vector3(0, 0.15, 0)]), 0.0095, Color(0.46, 0.32, 0.18), MB.WOOD, 6)
 			b.cyl(0.026, 0.013, 0.075, 0, 0.12, 0, Color(0.45, 0.33, 0.16), MB.THATCH, 7)
@@ -122,8 +129,18 @@ static func _nap(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 	p[J.HND_L] = Vector3.ZERO
 	Anim.hand(p, BOTH, Vector3(0.03, 0.2 + b * 0.004, 0.105 + b * 0.006), CHEST, 0.6)
 	# over the face: it lies on the brow and the chin
-	p[J.PROP_P] = Vector3(0, 0.17 + b * 0.006, -0.2)
-	p[J.PROP_R] = Vector3(-0.22 + b * 0.02, 0, 0.04)
+	p[J.PROP_P] = Vector3(0, 0.252 + b * 0.005, -0.1)
+	p[J.PROP_R] = Vector3(0.1 + b * 0.02, 0, 0.05)
+
+## Whoever wears a broad hat naps sitting, legs out: the chin sinks on the breast and the brim comes down over the face.
+static func _doze(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	Anim.seat(p, Anim.SIDE if r.skirt and r.female else Anim.LEGS_OUT)
+	var b := sin(t * TAU / 4.6)
+	var nod := smoothstep(0.0, 1.0, fposmod(t / 9.0, 1.0)) * 0.12
+	p[J.CHEST] += Vector3(0.1 + b * 0.02 + nod * 0.5, 0, 0.03)
+	p[J.HEAD] = Vector3(0.5 + b * 0.02 + nod, 0, 0.1)
+	Anim.hand(p, BOTH, Vector3(0.028, 0.19 + b * 0.003, 0.11), CHEST, 0.6)
+	p[J.PROP2_P] = Vector3(0.17, 0.0, 0.06)
 
 ## At the house jar: down with both hands, the water to the face, a rub, and the drops shaken off.
 static func _wash(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
@@ -146,6 +163,20 @@ static func _lamp_walk(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -
 	Anim.hand(p, R, Vector3(-0.07, 0.262, 0.165), CHEST, 0.4)
 	Anim.hand(p, L, Vector3(0.012, 0.235, 0.17), CHEST, 0.4)
 	p[J.HEAD].x += 0.08
+
+## The flame held to the wick of the lamp by the door, the free hand round it, until that one burns as well.
+static func _lamp_light(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var c := r.ph * 3.2
+	var up := Anim.hill(c, 0.2, 0.9, 2.3, 3.0)
+	p[J.HIPS] = Vector3(0, 0.012 * up, 0)
+	p[J.CHEST] = Vector3(-0.06 * up, -0.06 * up, 0)
+	p[J.HEAD] = Vector3(0.08 - 0.42 * up, 0, 0)
+	Anim.hand(p, R, Vector3(-0.07, 0.262, 0.165), CHEST, 0.4)
+	Anim.hand(p, L, Vector3(0.012, 0.235, 0.17), CHEST, 0.4)
+	Anim.reach(p, R, Vector3(-0.05, 0.47 + sin(t * 3.0) * 0.004, 0.17), up, CHEST, 0.3)
+	Anim.reach(p, L, Vector3(0.035, 0.42, 0.18), up, CHEST, 0.3)
+	p[J.FACE].x = 0.4 * up
+	p[J.EXPR].x = 1.0
 
 ## The watch on its round: the torch held high and a little ahead.
 static func _torch_walk(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:

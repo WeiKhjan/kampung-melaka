@@ -37,6 +37,8 @@ const OWLS := 3
 const OPEN := ["sawah", "kebun", "ladang", "lombong"]   # work under the open sky
 const REACH := 5                 # tiles from the plot to the shade
 const BREAK := 15.0              # a woodcutter's rest, seconds
+## Where a tree or a wall stands from a place that lies in its shade when the sun is high (it stands in the west of the map), and how much less good each is.
+const SHADES := {Vector2i(-1, 0): 0.0, Vector2i(-1, 1): 1.0, Vector2i(-1, -1): 1.2, Vector2i(0, -1): 2.0}
 const RING := 0.74               # from the fire to those round it
 
 ## What is said over their heads (Says: the "scene" they are in). [中文, English, Bahasa Melayu]
@@ -540,6 +542,10 @@ func sits(p: Vector2) -> bool:
 	var k := g.terrain.tile(t.x, t.y)
 	if not (k == Terrain.GRASS or k == Terrain.SAND or k == Terrain.CLEARED) or g.terrain.bridge.has(t) or g.terrain.ferry.has(t):
 		return false
+	for q: Vector2 in [Vector2(0.32, 0), Vector2(-0.32, 0), Vector2(0, 0.32), Vector2(0, -0.32)]:   # (the paving of a path spreads a little over its edge)
+		var o: Game.Bld = g.occ.get(Vector2i((p + q).floor()))
+		if o != null and o.id == "jalan":
+			return false
 	return Terrain.water_dist(p.x, p.y) > 0.4 and g.reachable(t.x, t.y) and g.agents._room_at(p)
 
 ## A place of one's own in a yard.
@@ -689,7 +695,7 @@ func _plan_noon() -> void:
 		return
 	for b: Game.Bld in by:
 		var crew: Array = by[b]
-		var most := maxi(1, crew.size() / 2)
+		var most := ceili(crew.size() * 0.5)
 		var used: Array = []
 		for u: Agents.Unit in crew:
 			if _rest.has(u):
@@ -726,7 +732,7 @@ func _sit_down(u: Agents.Unit, b: Game.Bld, s: Array) -> void:
 	u.path = PackedVector2Array()
 	u.pi = 0
 	var n := posmod(u.serial + g.day, 3)
-	r.beats = [_beat("leaf_meal 13.2"), _beat("leaf_drink 4.2"), _beat("hat_nap 15" if n != 1 else "leaf_drink 8.4")]
+	r.beats = [_beat("leaf_meal 13.2"), _beat("leaf_drink 4.2"), _beat(("hat_doze 15" if WaterPlay.brim(u) else "hat_nap 15") if n != 1 else "leaf_drink 8.4")]
 	if n == 2:
 		r.beats.remove_at(1)
 	_rested[u.pid] = g.day
@@ -839,38 +845,46 @@ func shade(b: Game.Bld) -> Array:
 				continue
 			var by := Vector2.INF
 			var s := 9.0
-			for q: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, -1), Vector2i(-1, 1)]:
+			for q: Vector2i in SHADES:
 				var at := Vector2i(i, j) + q
 				var o: Game.Bld = g.occ.get(at)
 				var tree: bool = g.is_tree(at.x, at.y) or (o != null and o.id in ["pokok", "pokok_hujan", "kelapa"])
 				var wall: bool = not tree and o != null and o != b and g.is_solid(at) and o.mesh != null and o.mesh.mesh != null and o.mesh.mesh.get_aabb().end.y > 0.9
-				var k := (0.0 if tree else 1.3) + (0.0 if q.x + q.y < 0 else 1.2)
+				var k := (0.0 if tree else 0.8) + float(SHADES[q])
 				if (tree or wall) and k < s:
 					s = k
 					by = Vector2(at.x + 0.5, at.y + 0.5)
 			if by == Vector2.INF:
 				continue
-			var p := c + (by - c).normalized() * 0.12
-			if not sits(p):
-				p = c
-				if not sits(p):
-					continue
 			var d := maxf(0.0, maxf(b.i - c.x, c.x - b.i - b.w())) + maxf(0.0, maxf(b.j - c.y, c.y - b.j - b.d()))
-			found.append([s + d * 0.8 + g.fest.hidden(i, j) * 2.2, p, by])
+			for y: float in [-0.23, 0.23]:   # room for two side by side
+				var p := c + Vector2(-0.2, y)
+				if sits(p):
+					found.append([s + d * 0.8 + g.fest.hidden(i, j) * 2.2 + absf(y) * 0.5, p, by])
 	found.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
 	var taken: Array = []
 	for id: int in _shade:
 		for e: Array in _shade[id]:
 			taken.append(e[0])
 	var out: Array = []
-	for e: Array in found:
-		var p: Vector2 = e[1]
-		if out.size() >= 4:
+	while out.size() < 4 and not found.is_empty():   # the best that is left, better still beside somebody (company from the next field too)
+		var best := -1
+		var least := 1e9
+		for k in found.size():
+			var near := 9.0
+			for q: Vector2 in taken:
+				near = minf(near, q.distance_to(found[k][1]))
+			var v := float(found[k][0]) - (2.2 if near < 0.8 else 0.0)
+			if near > 0.4 and v < least:
+				least = v
+				best = k
+		if best < 0:
 			break
-		if taken.any(func(q: Vector2) -> bool: return q.distance_to(p) < 0.7):
-			continue
+		var e: Array = found[best]
+		var p: Vector2 = e[1]
+		found.remove_at(best)
 		taken.append(p)
-		out.append([p, p + (p - (e[2] as Vector2)).normalized() + Vector2(0.25, 0.25)])   # the back to the tree
+		out.append([p, p + Vector2(1.0, 0.55)])   # the back to the tree
 	_shade[b.uid] = out
 	return out
 
@@ -970,7 +984,7 @@ func _plan_lamps() -> void:
 
 func _light_step(b: Game.Bld, at: Vector2, look: Vector2) -> Step:
 	_claim[b.uid] = true
-	var s := _step(at, "lamp_up 2.9", look)
+	var s := _step(at, "lamp_light 3.2", look)
 	s.set_meta("b", b.uid)
 	s.on = func() -> void:
 		if g.blds.has(b) and not lamps.lit(b):
@@ -1055,9 +1069,9 @@ func _fire_near(k: int) -> Vector2:
 			far = g.door(b)
 	return far if most > 0.0 else Vector2.INF
 
-## The way the k-th place round the fire lies from it: the storyteller first, on the far side, facing whoever looks on; the near side stays open.
+## The way the k-th place round the fire lies from it: the storyteller first, on the far side, facing whoever looks on; the near side stays open. (A little to the left of the middle: the smoke goes up beside them.)
 static func seat_at(k: int) -> Vector2:
-	const TURN := [0.0, 0.62, -0.62, 1.22, -1.22, 1.84, -1.84, 2.42, -2.42]
+	const TURN := [-0.3, 0.32, -0.92, 0.94, -1.52, 1.56, -2.12, 2.16, -2.7]
 	return Vector2.from_angle(-PI * 0.75 + float(TURN[k])) * RING
 
 ## Ground for a fire near a place: [middle, the Campfire there or null], [] if there is none.
@@ -1138,7 +1152,7 @@ func _light_fire(k: int) -> void:
 	sc.kind = "fire"
 	sc.mid = mid
 	sc.at = gr[1]
-	# a child who will be asleep before the end: beside somebody grown, at the end of the ring
+	# a child who will be asleep before the end: beside somebody grown
 	var sleeper: Agents.Unit = null
 	var lap: Agents.Unit = null
 	if who.size() >= 4:
@@ -1152,9 +1166,9 @@ func _light_fire(k: int) -> void:
 				if u.age != 0 and (lap == null or (u.home == sleeper.home and lap.home != sleeper.home)):
 					lap = u
 	var order: Array = who.filter(func(u: Agents.Unit) -> bool: return u != sleeper and u != lap)
-	if lap != null and sleeper != null:
-		order.append(lap)
-		order.append(sleeper)
+	if lap != null and sleeper != null:   # beside the storyteller, on the far side, where they are seen
+		order.insert(1, lap)
+		order.insert(mini(3, order.size()), sleeper)
 	for q in order.size():
 		var u: Agents.Unit = order[q]
 		var role := "teller" if q == 0 else ("lap" if u == lap and sleeper != null else ("sleeper" if u == sleeper and lap != null else "ear"))
@@ -1178,8 +1192,8 @@ func _build_fire(sc: Scene) -> void:
 		sc.flame.scale = Vector3.ONE * 0.01
 		if not few():
 			var smoke := _put(sc.things, Fx._smoke_column())
-			smoke.position.y = 0.25
-			smoke.scale = Vector3.ONE * 0.5
+			smoke.position.y = 0.45
+			smoke.scale = Vector3.ONE * 0.36
 	if few() or Agents.HEADLESS:
 		return
 	sc.light = OmniLight3D.new()
@@ -1246,7 +1260,7 @@ func _burn(sc: Scene, dt: float) -> void:
 		sc.flame.scale = Vector3(0.45 + 0.55 * sc.burn, maxf(0.01, sc.burn * (0.9 + 0.1 * beat)), 0.45 + 0.55 * sc.burn) if sc.burn > 0.01 else Vector3.ONE * 0.01
 		sc.flame.visible = sc.burn > 0.01
 	if is_instance_valid(sc.light):
-		sc.light.light_energy = 2.3 * sc.burn * beat
+		sc.light.light_energy = 2.7 * sc.burn * beat
 	if is_instance_valid(sc.embers):
 		sc.embers.emitting = sc.burn > 0.05
 	# the story and those who listen: who does what just now

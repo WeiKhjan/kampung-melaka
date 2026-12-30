@@ -99,11 +99,13 @@ static func hours(m: Node, spec: String, shot: String) -> void:
 ## Where such a scene is on: the one with most of its people at it.
 static func find(g: Game, kind: String) -> Vector2:
 	var d := g.day_life
-	if kind == "noon":
+	if kind.begins_with("noon"):   # noon, or noon:<building>
 		var best := Vector2.INF
 		var most := 0
 		for u: Agents.Unit in d._rest:
 			var n := 0
+			if kind.contains(":") and kind.get_slice(":", 1) != u.work.id:
+				continue
 			for o: Agents.Unit in d._rest:
 				n += int(o.pos.distance_to(u.pos) < 3.0 and (d._rest[o] as DayLife.Rest).st == 1)
 			if n > most:
