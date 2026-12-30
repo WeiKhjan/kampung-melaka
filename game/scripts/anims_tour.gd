@@ -42,17 +42,17 @@ static func _item(id: String) -> ArrayMesh:
 		"dive_goggles":   # the sea people's goggles: two rings of carved wood with a pane in each, on a cord (stands on the crown)
 			for s: float in [-1.0, 1.0]:
 				b.torus(0.022, 0.008, s * 0.03, -0.16, 0.1, wood, MB.WOOD, 8, 4, Vector3(PI * 0.5, 0, 0))
-				b.cyl(0.02, 0.02, 0.004, s * 0.03, -0.16, 0.103, Color(0.62, 0.84, 0.88), MB.COL, 8, Vector3(PI * 0.5, 0, 0))
-			b.torus(0.088, 0.004, 0, -0.16, 0.012, wood.darkened(0.3), MB.COL, 12, 3)
+				b.cyl(0.02, 0.02, 0.004, s * 0.03, -0.16, 0.103, Color(0.62, 0.84, 0.88), MB.GLAZE, 8, Vector3(PI * 0.5, 0, 0))
+			b.torus(0.088, 0.004, 0, -0.16, 0.012, wood.darkened(0.3), MB.ROPE, 12, 3)
 		"sand_fort":   # a sand fort in the making, in front of whoever squats at it
 			var sand := Color(0.9, 0.82, 0.62)
-			b.cyl(0.07, 0.1, 0.05, 0, 0, 0.2, sand, MB.COL, 9)
-			b.cyl(0.035, 0.05, 0.05, 0, 0.05, 0.2, sand.lightened(0.05), MB.COL, 8)
+			b.cyl(0.07, 0.1, 0.05, 0, 0, 0.2, sand, MB.EARTH, 9)
+			b.cyl(0.035, 0.05, 0.05, 0, 0.05, 0.2, sand.lightened(0.05), MB.EARTH, 8)
 			for k in 4:
 				var a := TAU * k / 4.0 + 0.6
-				b.cyl(0.016, 0.022, 0.04, cos(a) * 0.085, 0.03, 0.2 + sin(a) * 0.085, sand.darkened(0.04), MB.COL, 6)
+				b.cyl(0.016, 0.022, 0.04, cos(a) * 0.085, 0.03, 0.2 + sin(a) * 0.085, sand.darkened(0.04), MB.EARTH, 6)
 			b.cyl(0.003, 0.003, 0.07, 0, 0.1, 0.2, wood, MB.WOOD, 4)
-			b.box(0.035, 0.022, 0.002, 0.018, 0.146, 0.2, Color(0.8, 0.2, 0.16), MB.COL)
+			b.box(0.035, 0.022, 0.002, 0.018, 0.146, 0.2, Color(0.8, 0.2, 0.16), MB.COTTON)
 			b.sph(0.016, 0.13, 0.012, 0.12, Color(0.96, 0.9, 0.82), MB.COL, Vector3(1, 0.5, 1), 6, 3)
 		"beach_mat":   # a pandan mat spread on the sand, under whoever lies on it
 			var mat := Color(0.8, 0.7, 0.42)
@@ -61,7 +61,7 @@ static func _item(id: String) -> ArrayMesh:
 				b.box(0.34, 0.007, 0.03, 0, 0, -0.24 + k * 0.24, Color(0.72, 0.3, 0.24) if k != 1 else Color(0.24, 0.46, 0.4), MB.WEAVE)
 		"tea_basket":   # the picker's basket on the back, its strap over the brow
 			b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.085, 0.1), Vector2(0.09, 0.17), Vector2(0.0, 0.17)]), 0, -0.1, -0.075, cane, MB.WEAVE, 10)
-			b.sph(0.08, 0, 0.07, -0.075, Color(0.36, 0.62, 0.26), MB.COL, Vector3(1, 0.4, 1), 8, 4)
+			b.sph(0.08, 0, 0.07, -0.075, Color(0.36, 0.62, 0.26), MB.PEEL, Vector3(1, 0.4, 1), 8, 4)
 		"tour_sail":   # a perahu under a tanned lug sail, whoever steers it sitting aft
 			b.at(0, -0.035, 0.3)
 			Models._w_boat(b, MB.C("2f6f7a"), MB.C("e8d9a8"), 1.06)
@@ -69,13 +69,14 @@ static func _item(id: String) -> ArrayMesh:
 			# the sail: four cloths, each a little narrower than the one below, set a little across the boat
 			var tan := MB.C("c0522c")
 			for k in 4:
-				b.box(0.012, 0.165, 0.62 - k * 0.07, -0.03, 0.26 + k * 0.165, 0.1 - k * 0.02, tan.lightened(0.07 * (k % 2)), MB.COL, Vector3(0, 0.35, 0))
-			b.box(0.014, 0.03, 0.64, -0.03, 0.245, 0.1, MB.C("e2c98a"), MB.COL, Vector3(0, 0.35, 0))
+				b.box(0.012, 0.165, 0.62 - k * 0.07, -0.03, 0.26 + k * 0.165, 0.1 - k * 0.02, tan.lightened(0.07 * (k % 2)), MB.COTTON, Vector3(0, 0.35, 0))
+			b.box(0.014, 0.03, 0.64, -0.03, 0.245, 0.1, MB.C("e2c98a"), MB.COTTON, Vector3(0, 0.35, 0))
 			b.box(0.014, 0.022, 0.42, -0.03, 0.92, 0.04, wood.darkened(0.2), MB.WOOD, Vector3(0, 0.35, 0))
-			b.box(0.004, 0.06, 0.13, 0, 1.0, 0.08, MB.C("d0a52a"), MB.COL)
+			b.box(0.004, 0.06, 0.13, 0, 1.0, 0.08, MB.C("d0a52a"), MB.COTTON)
 			b.reset()
 		"shell_bag":   # a little woven bag for what the tide left
 			b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.045, 0.04), Vector2(0.036, 0.08), Vector2(0.0, 0.08)]), 0, -0.1, 0, cane.darkened(0.1), MB.WEAVE, 8)
+	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 
 ## The crawl: face down in the water, one arm reaching as the other pulls, the body rolling a little with each stroke.

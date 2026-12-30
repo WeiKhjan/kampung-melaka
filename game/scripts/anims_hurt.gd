@@ -58,16 +58,16 @@ static func _sling() -> ArrayMesh:
 	var elbow := Vector3(0.108, 0.2, 0.035) + o
 	var wrist := Vector3(0.012, 0.212, 0.104) + o
 	# the cradle: a broad fold of cloth under the forearm, from the elbow to the knuckles
-	b.tube(PackedVector3Array([elbow + Vector3(0.012, -0.004, -0.012), elbow.lerp(wrist, 0.35) + Vector3(0, -0.008, 0.004), elbow.lerp(wrist, 0.75) + Vector3(0, -0.006, 0.004), wrist + Vector3(-0.012, 0, 0.006)]), 0.046, LINEN, MB.COL, 7, 0.04)
+	b.tube(PackedVector3Array([elbow + Vector3(0.012, -0.004, -0.012), elbow.lerp(wrist, 0.35) + Vector3(0, -0.008, 0.004), elbow.lerp(wrist, 0.75) + Vector3(0, -0.006, 0.004), wrist + Vector3(-0.012, 0, 0.006)]), 0.046, LINEN, MB.COTTON, 7, 0.04)
 	# the two ends go up over the far shoulder and round the neck, where they are knotted
 	var neck_r := Vector3(-0.05, 0.305, 0.02) + o
 	var nape := Vector3(0.0, 0.318, -0.05) + o
 	var neck_l := Vector3(0.062, 0.305, 0.0) + o
-	b.tube(PackedVector3Array([wrist + Vector3(-0.012, 0.02, 0.004), Vector3(-0.03, 0.262, 0.085) + o, neck_r, nape]), 0.027, LINEN, MB.COL, 5, 0.017)
-	b.tube(PackedVector3Array([elbow + Vector3(0.0, 0.026, -0.004), Vector3(0.092, 0.262, 0.03) + o, neck_l, nape]), 0.023, LINEN_D, MB.COL, 5, 0.017)
+	b.tube(PackedVector3Array([wrist + Vector3(-0.012, 0.02, 0.004), Vector3(-0.03, 0.262, 0.085) + o, neck_r, nape]), 0.027, LINEN, MB.COTTON, 5, 0.017)
+	b.tube(PackedVector3Array([elbow + Vector3(0.0, 0.026, -0.004), Vector3(0.092, 0.262, 0.03) + o, neck_l, nape]), 0.023, LINEN_D, MB.COTTON, 5, 0.017)
 	# a fold along the cloth, so that it is a cloth and not a white sleeve
-	b.tube(PackedVector3Array([elbow + Vector3(0.016, 0.022, 0.03), elbow.lerp(wrist, 0.5) + Vector3(0.022, 0.024, 0.036), wrist + Vector3(-0.004, 0.028, 0.036)]), 0.0085, LINEN_D.darkened(0.12), MB.COL, 4, 0.006)
-	b.sph(0.02, nape.x + 0.012, nape.y + 0.004, nape.z - 0.004, LINEN, MB.COL, Vector3(1.2, 0.9, 0.9), 6, 4)
+	b.tube(PackedVector3Array([elbow + Vector3(0.016, 0.022, 0.03), elbow.lerp(wrist, 0.5) + Vector3(0.022, 0.024, 0.036), wrist + Vector3(-0.004, 0.028, 0.036)]), 0.0085, LINEN_D.darkened(0.12), MB.COTTON, 4, 0.006)
+	b.sph(0.02, nape.x + 0.012, nape.y + 0.004, nape.z - 0.004, LINEN, MB.COTTON, Vector3(1.2, 0.9, 0.9), 6, 4)
 	return b.build()
 
 ## The slot "head" is given to this one at the neck (see Anim._solve): linen wound aslant round the head, low over
@@ -79,11 +79,11 @@ static func _head_wrap() -> ArrayMesh:
 	for q: Array in [[0.153, 0.156, 0.052, -0.25, LINEN], [0.157, 0.16, 0.036, -0.12, LINEN_D]]:
 		var r0: float = q[0]
 		var hh: float = q[2] * 0.5
-		b.lathe(PackedVector2Array([Vector2(r0, -hh), Vector2(r0 + 0.011, -hh * 0.6), Vector2(r0 + 0.011, hh * 0.6), Vector2(r0, hh)]), 0, q[1], -0.004, q[4], MB.COL, 16, Vector3(0, 0, q[3]))
-	b.sph(0.058, -0.151, 0.104, 0.004, LINEN, MB.COL, Vector3(0.42, 1.0, 1.0), 7, 4)   # the pad over the right ear
-	b.sph(0.027, -0.06, 0.13, -0.15, LINEN, MB.COL, Vector3.ONE, 6, 4)              # the knot behind it, and its two ends
-	b.tube(PackedVector3Array([Vector3(-0.06, 0.13, -0.15), Vector3(-0.085, 0.085, -0.165), Vector3(-0.08, 0.04, -0.165)]), 0.016, LINEN, MB.COL, 4, 0.008)
-	b.tube(PackedVector3Array([Vector3(-0.06, 0.13, -0.15), Vector3(-0.045, 0.08, -0.175), Vector3(-0.03, 0.05, -0.178)]), 0.014, LINEN_D, MB.COL, 4, 0.007)
+		b.lathe(PackedVector2Array([Vector2(r0, -hh), Vector2(r0 + 0.011, -hh * 0.6), Vector2(r0 + 0.011, hh * 0.6), Vector2(r0, hh)]), 0, q[1], -0.004, q[4], MB.COTTON, 16, Vector3(0, 0, q[3]))
+	b.sph(0.058, -0.151, 0.104, 0.004, LINEN, MB.COTTON, Vector3(0.42, 1.0, 1.0), 7, 4)   # the pad over the right ear
+	b.sph(0.027, -0.06, 0.13, -0.15, LINEN, MB.COTTON, Vector3.ONE, 6, 4)              # the knot behind it, and its two ends
+	b.tube(PackedVector3Array([Vector3(-0.06, 0.13, -0.15), Vector3(-0.085, 0.085, -0.165), Vector3(-0.08, 0.04, -0.165)]), 0.016, LINEN, MB.COTTON, 4, 0.008)
+	b.tube(PackedVector3Array([Vector3(-0.06, 0.13, -0.15), Vector3(-0.045, 0.08, -0.175), Vector3(-0.03, 0.05, -0.178)]), 0.014, LINEN_D, MB.COTTON, 4, 0.007)
 	return b.build()
 
 ## The cloth over the knees of who sits on a mat (or, `edge`, on the edge of a verandah: over the thighs and down in
@@ -105,9 +105,9 @@ static func _lap_cloth(edge: bool) -> ArrayMesh:
 ## A plain staff cut for the way to the healer: the grip at the origin, a wad of cloth bound on its top.
 static func _tongkat() -> ArrayMesh:
 	var b := MB.new()
-	b.tube(PackedVector3Array([Vector3(0, -0.168, 0), Vector3(0.002, -0.04, 0.001), Vector3(0, 0.09, 0), Vector3(0, 0.2, 0)]), 0.0095, Color(0.52, 0.36, 0.2), MB.COL, 5, 0.0085)
+	b.tube(PackedVector3Array([Vector3(0, -0.168, 0), Vector3(0.002, -0.04, 0.001), Vector3(0, 0.09, 0), Vector3(0, 0.2, 0)]), 0.0095, Color(0.52, 0.36, 0.2), MB.WOOD, 5, 0.0085)
 	b.sph(0.02, 0, 0.205, 0, LINEN_D, MB.CLOTH, Vector3(1.0, 0.8, 1.0), 6, 4)
-	b.torus(0.011, 0.005, 0, 0.18, 0, Color(0.72, 0.24, 0.16), MB.COL, 6, 3)
+	b.torus(0.011, 0.005, 0, 0.18, 0, Color(0.72, 0.24, 0.16), MB.ROPE, 6, 3)
 	return b.build()
 
 ## A bottle gourd of water, held by the waist.
@@ -121,9 +121,9 @@ static func _gourd(b: MB, at: Vector3, s: float) -> void:
 	var prof := PackedVector2Array()
 	for q: Vector2 in [Vector2(0.004, 0), Vector2(0.026, 0.006), Vector2(0.033, 0.026), Vector2(0.027, 0.046), Vector2(0.014, 0.056), Vector2(0.019, 0.07), Vector2(0.016, 0.084), Vector2(0.008, 0.092), Vector2(0.008, 0.104)]:
 		prof.append(q * s)
-	b.lathe(prof, at.x, at.y, at.z, GOURD, MB.COL, 8)
-	b.cyl(0.0085 * s, 0.007 * s, 0.012 * s, at.x, at.y + 0.102 * s, at.z, Color(0.42, 0.28, 0.16), MB.COL, 5)
-	b.torus(0.016 * s, 0.004 * s, at.x, at.y + 0.058 * s, at.z, Color(0.72, 0.24, 0.16), MB.COL, 7, 3)
+	b.lathe(prof, at.x, at.y, at.z, GOURD, MB.PEEL, 8)
+	b.cyl(0.0085 * s, 0.007 * s, 0.012 * s, at.x, at.y + 0.102 * s, at.z, Color(0.42, 0.28, 0.16), MB.WOOD, 5)
+	b.torus(0.016 * s, 0.004 * s, at.x, at.y + 0.058 * s, at.z, Color(0.72, 0.24, 0.16), MB.ROPE, 7, 3)
 
 # ---------- how the wound is borne ----------
 
