@@ -29,8 +29,8 @@ void vertex() {
 	float s = seed * 41.0;
 	if (kind < 0.5) {
 		float jump = 0.72 + 0.5 * vnoise(vec2(TIME * 2.7 + s, s));
-		float tall = half_size.y * 2.0 * heat * jump * (1.0 + flare * 0.55);
-		float wide = half_size.x * (0.55 + 0.45 * heat) * (1.0 + flare * 0.25);
+		float tall = half_size.y * 2.0 * heat * jump * (1.0 + flare * 0.35);
+		float wide = half_size.x * 0.88 * (0.55 + 0.45 * heat) * (1.0 + flare * 0.25);
 		vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), cam_up, 0.3));
 		vec3 lean = vec3(0.5 + 0.5 * wind_power, 0.0, -0.3) * 0.16 + vec3(sin(TIME * 3.1 + s), 0.0, cos(TIME * 2.6 + s * 1.7)) * 0.1;
 		p += right * (UV.x * 2.0 - 1.0) * wide + (up + lean * UV.y) * UV.y * tall;
@@ -65,12 +65,12 @@ void fragment() {
 		float n2 = vnoise(vec2(q.x * 3.2 - s, q.y * 4.6 - TIME * 4.4));
 		q.x += (n - 0.5) * 1.15 * q.y;
 		float body = pow(max(1.0 - q.y, 0.0), 0.8) * (0.5 + 0.5 * smoothstep(0.0, 0.2, q.y)) * 0.92;
-		float d = body - abs(q.x) + (n2 - 0.5) * 0.55 * smoothstep(0.1, 0.7, q.y);
-		float a = smoothstep(0.0, 0.16, d);
-		vec3 c = mix(vec3(1.0, 0.2, 0.03), vec3(1.0, 0.56, 0.09), smoothstep(0.04, 0.32, d));
-		c = mix(c, vec3(1.0, 0.86, 0.42), smoothstep(0.3, 0.7, d) * (1.0 - smoothstep(0.35, 0.95, q.y)));
+		float d = body - abs(q.x) + (n2 - 0.5) * 0.8 * smoothstep(0.05, 0.6, q.y);
+		float a = smoothstep(0.0, 0.22, d);
+		vec3 c = mix(vec3(1.0, 0.2, 0.03), vec3(1.0, 0.56, 0.09), smoothstep(0.08, 0.42, d));
+		c = mix(c, vec3(1.0, 0.86, 0.42), smoothstep(0.42, 0.85, d) * (1.0 - smoothstep(0.2, 0.75, q.y)));
 		ALBEDO = c * mix(1.35, 1.75, night_glow);
-		ALPHA = a * look * (0.93 - 0.35 * q.y) * smoothstep(0.0, 0.05, UV.y);
+		ALPHA = a * look * (0.86 - 0.4 * q.y) * smoothstep(0.0, 0.05, UV.y);
 	} else {
 		float r = length(UV * 2.0 - 1.0);
 		if (kind < 1.5) {

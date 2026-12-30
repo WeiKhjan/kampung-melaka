@@ -1264,11 +1264,33 @@ static func ponggal(f: Festival) -> Festival.Act:
 			m(x - 0.45, z + 0.5, 2.4, "cheer", {"who": "kid", "own": true}), m(x + 0.5, z + 0.45, -2.4, "clap", {"who": "kid", "own": true})], [[ModelsStage.mesh("ponggal"), x, z, 0.0]])
 		if k == 0:
 			_cattle(f, a, x + 1.35, z)
+		_boil(f, a, x, z)
 		list.append(a)
 	if list.is_empty():
 		var v := f.hall()
-		return scene(f, v, c, [m(1.4, 2.9, RIGHT, "cheer", {"own": true}), m(2.6, 2.9, LEFT, "doa", {"own": true})], [[ModelsStage.mesh("ponggal"), 2.0, 2.9, 0.0]])
+		var a := scene(f, v, c, [m(1.4, 2.9, RIGHT, "cheer", {"own": true}), m(2.6, 2.9, LEFT, "doa", {"own": true})], [[ModelsStage.mesh("ponggal"), 2.0, 2.9, 0.0]])
+		_boil(f, a, 2.0, 2.9)
+		return a
 	return many(list)
+
+## The milk in the pot: it rises, trembling, stands over the rim, runs down the sides and sinks back.
+static func _boil(f: Festival, a: Scene, x: float, z: float) -> void:
+	var n := {"t": 4.0}
+	a.tick_cb = func(sc: Festival.Act, dt: float) -> void:
+		if not n.has("froth"):
+			var at: Vector2 = a.v.at(x, z)
+			n["froth"] = f.prop(sc, ModelsStage.mesh("ponggal_froth"), at, 0.0, 0.232, false)
+			n["runs"] = f.prop(sc, ModelsStage.mesh("ponggal_runs"), at, 0.0, 0.252, false)
+		n["t"] = float(n["t"]) + dt
+		var c := fposmod(float(n["t"]), 12.0) / 12.0
+		if not is_instance_valid(n["froth"]) or not is_instance_valid(n["runs"]):
+			return
+		var up := smoothstep(0.05, 0.5, c) * (1.0 - smoothstep(0.78, 0.98, c))
+		var down := smoothstep(0.44, 0.62, c) * (1.0 - smoothstep(0.86, 1.0, c))
+		var shake := sin(float(n["t"]) * 11.0) * 0.05 * up
+		n["froth"].scale = Vector3(0.9 + 0.13 * up - shake * 0.3, 0.12 + 0.95 * up + shake, 0.9 + 0.13 * up + shake * 0.3)
+		n["runs"].scale = Vector3(0.96 + 0.04 * down, maxf(0.02, down), 0.96 + 0.04 * down)
+		n["runs"].visible = down > 0.02
 
 ## A buffalo in garlands and a new blanket, stroked by its keeper.
 static func _cattle(f: Festival, a: Scene, x: float, z: float) -> void:

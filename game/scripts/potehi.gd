@@ -805,6 +805,10 @@ class Stage extends FestActs.Scene:
 			lamp.light_energy = 0.0
 			lamp.position = Vector3(0, 0.98, 0.52)
 			show.add_child(lamp)
+	func _fill() -> void:
+		JossFire.ours(f, v, todo.filter(func(k: Dictionary) -> bool: return k["anim"] in ["ph_hands", "ph_drum", "ph_gong"]))   # (anybody may watch)
+		super._fill()
+		JossFire.ours_no_more(todo)
 	func closing() -> void:
 		PotehiShow.regrow(f.g, _swept)
 	func _seat(p: Festival.Part, k: Dictionary) -> void:

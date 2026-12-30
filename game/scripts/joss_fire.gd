@@ -124,6 +124,17 @@ static func alight(m: ArrayMesh, at: Array) -> ArrayMesh:
 	m.custom_aabb = m.get_aabb().merge(box)
 	return m
 
+## Models of the feasts whose fire is a living one: [place, wide, tall, tongues].
+const LIVE := {
+	"ghost_table": [[Vector3(-0.13, 0.352, -0.08), 0.016, 0.06, 1], [Vector3(0.13, 0.352, -0.08), 0.016, 0.06, 1]],
+	"ponggal": [[Vector3(0, 0.016, 0), 0.15, 0.17, 7]],
+	"lemang": [[Vector3(-0.3, 0.02, -0.02), 0.1, 0.17, 4], [Vector3(-0.1, 0.02, 0.0), 0.09, 0.14, 4], [Vector3(0.1, 0.02, -0.03), 0.1, 0.18, 4], [Vector3(0.3, 0.02, -0.01), 0.09, 0.15, 4]],
+	"fire_pit": [[Vector3(-0.14, 0.035, -0.7), 0.07, 0.12, 3], [Vector3(0.12, 0.035, -0.32), 0.07, 0.1, 3], [Vector3(-0.08, 0.035, 0.1), 0.07, 0.13, 3], [Vector3(0.17, 0.035, 0.46), 0.07, 0.11, 3], [Vector3(-0.16, 0.035, 0.84), 0.07, 0.12, 3]],
+}
+
+static func lit(id: String, m: ArrayMesh) -> ArrayMesh:
+	return alight(m, LIVE[id]) if LIVE.has(id) else m
+
 static func sheet_mesh() -> ArrayMesh:
 	if _sheet == null:
 		var v := PackedVector3Array()
@@ -258,7 +269,7 @@ func _init(game: Game, kind: String, number: int, sticks_at: Vector3) -> void:
 	_joss.visible_instance_count = 0
 	_mat = blaze()
 	_mat.set_shader_parameter("heat", 0.0)
-	var f := _put(flames(8, 0.125, 0.33, 4 if Prefs.low else 12, 3 if Prefs.low else 9))
+	var f := _put(flames(9, 0.125, 0.27, 4 if Prefs.low else 12, 3 if Prefs.low else 9))
 	f.position.y = 0.024 if kind == "ring" else 0.05
 	f.material_override = _mat
 	if Prefs.low:
@@ -271,7 +282,7 @@ func _init(game: Game, kind: String, number: int, sticks_at: Vector3) -> void:
 	var sizes := PackedFloat32Array()
 	for k in 7:
 		at.append(Vector3(0.03 * sin(k * 2.0), 0.26, 0.03 * cos(k * 2.0)))
-		sizes.append(0.13)
+		sizes.append(0.15)
 	for k in 5:   # and a thread from the joss sticks
 		at.append(sticks_at + Vector3(0.0, 0.13, 0))
 		sizes.append(0.045)
@@ -369,7 +380,7 @@ func tick(dt: float) -> void:
 	_mat.set_shader_parameter("flare", flare * minf(1.0, heat * 2.0))
 	_mat.set_shader_parameter("loose", 1.0 - 0.7 * clampf(rain * 2.0, 0.0, 1.0))
 	if _smoke != null:
-		_smoke.set_shader_parameter("amount", (0.16 + 0.12 * flare) * minf(1.0, heat * 1.5 + (0.35 if leaving >= 0.0 and leaving < 14.0 else 0.0)))
+		_smoke.set_shader_parameter("amount", (0.36 + 0.18 * flare) * minf(1.0, heat * 1.5 + (0.35 if leaving >= 0.0 and leaving < 14.0 else 0.0)))
 		var c := lerpf(0.86, 0.36, night)
 		_smoke.set_shader_parameter("tint", Vector3(c, c * 0.98, c * (0.96 + 0.1 * night)))
 	if _light != null:
@@ -407,6 +418,10 @@ class Yard extends FestActs.Scene:
 		fire.set_process(false)
 		f.add_child(fire)
 		super.start(snap)
+	func _fill() -> void:
+		JossFire.ours(f, v, todo)
+		super._fill()
+		JossFire.ours_no_more(todo)
 	func _seat(p: Festival.Part, k: Dictionary) -> void:
 		super._seat(p, k)
 		p.u.path = JossFire.round_about(p.u.pos, p.u.path, [[v.at(FIRE.x, FIRE.y), 0.3], [v.at(TABLE.x - 0.24, TABLE.y), 0.34], [v.at(TABLE.x + 0.24, TABLE.y), 0.34]])
@@ -438,8 +453,6 @@ class Yard extends FestActs.Scene:
 					if was < AnimsGhost.RELEASE and c >= AnimsGhost.RELEASE and fire.heat > 0.12:
 						e[2] = int(e[2]) + 1
 						fire.feed(p.u.node.transform * AnimsGhost.FEED, silver)
-						if int(e[2]) % 7 == 0:   # a while with the hands still
-							e[3] = 0.0
 				"joss_pray":
 					if was < AnimsGhost.SET and c >= AnimsGhost.SET:
 						fire.plant()
@@ -460,6 +473,36 @@ class Yard extends FestActs.Scene:
 		if is_instance_valid(fire):   # it burns down on its own
 			fire.leaving = 0.0
 			fire.set_process(true)
+
+## Who does the household's part: villagers of the Chinese community in its own dress, not in the clothes of a trade (a
+## hunter's headband and quiver would be taken for another people's). Where none is free, family on a visit ("kin", of
+## the same community, a few at most); where they are too few as well the place stays empty and the family is smaller.
+static func ours(f: Festival, v: Festival.Venue, todo: Array) -> void:
+	var taken := {}
+	for k: Dictionary in todo:
+		if k.get("who", "own") != "own" or k.has("u"):
+			continue
+		var best: Agents.Unit = null
+		var bd := 1e9
+		for u: Agents.Unit in f.g.agents.folk:
+			if u.comm != "cina" or not u.kind.begins_with("cina") or taken.has(u) or not f.at_leisure(u) or (int(k.get("fem", -1)) >= 0 and u.fem != (int(k["fem"]) == 1)):
+				continue
+			var d: float = u.pos.distance_to(v.at(k["x"], k["z"])) + (0.0 if u.node.visible else 3.0)
+			if d < bd:
+				bd = d
+				best = u
+		k["ours"] = true
+		if best != null:
+			k["u"] = best
+			taken[best] = true
+		else:
+			k["who"] = "kin"
+
+static func ours_no_more(todo: Array) -> void:   # (whoever has not been found is looked for afresh the next time)
+	for k: Dictionary in todo:
+		if k.has("ours"):
+			k["who"] = "own"
+			k.erase("u")
 
 ## A way that goes round things: where a leg of it would pass through one, a corner is put in beside it.
 static func round_about(from: Vector2, path: PackedVector2Array, things: Array) -> PackedVector2Array:
@@ -497,6 +540,8 @@ static func yards(f: Festival) -> Festival.Act:
 		return s
 	hs.sort_custom(func(a: Festival.Venue, b: Festival.Venue) -> bool: return hid.call(a) < hid.call(b))
 	for k in mini(2 if Prefs.low else 3, hs.size()):
+		if k > 0 and hid.call(hs[k]) > 1.6:
+			break   # (behind a tower nobody would see it)
 		var l: Array = []
 		var a := Vector2(FIRE.x - AWAY, FIRE.y)
 		l.append(FestActs.m(a.x, a.y, toward(a.x, a.y), "joss_feed", {"who": "own"}))

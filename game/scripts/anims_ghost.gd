@@ -254,16 +254,16 @@ static func _pray(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var plant := Anim.hill(c, 0.55, 0.62, 0.66, 0.71)
 	var palms := Anim.hill(c, 0.77, 0.83, 0.93, 0.99)
 	AnimsFest._toes(p, 0.15, 0.06)
-	p[J.HIPS] = Vector3(0, -0.066 * down, -0.03 * down)
+	p[J.HIPS] = Vector3(0, -0.042 * down, -0.034 * down)
 	p[J.FOOT_L] = Vector3(0.018, 0, 0.012) * down
 	p[J.FOOT_R] = Vector3(-0.018, 0, 0.012) * down
-	p[J.LEG_L] = Vector3(0, 0.15 + 0.2 * down, 0.06 + 0.59 * down)
+	p[J.LEG_L] = Vector3(0, 0.15 + 0.16 * down, 0.06 + 0.32 * down)
 	p[J.LEG_R] = p[J.LEG_L]
 	Anim.hand(p, R, Vector3(-0.008, 0.25, 0.128).lerp(Vector3(-0.008, 0.33, 0.165), up), CHEST, 0.6)
 	Anim.hand(p, L, Vector3(0.012, 0.238, 0.13).lerp(Vector3(0.014, 0.316, 0.165), up), CHEST, 0.6)
 	p[J.ITEM_R] = Vector3(-0.1 - 0.1 * up, 0, 0)
 	AnimsFest._bow(p, bow * 0.85)
-	p[J.CHEST].x += down * 0.32
+	p[J.CHEST].x += down * 0.62
 	p[J.HEAD].x = 0.08 + bow * 0.12 + down * 0.14
 	if plant > 0.0:
 		var to := Vector3(PLANT.x + r.cue.z, 0.035, PLANT.z)
