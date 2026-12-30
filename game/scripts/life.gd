@@ -100,9 +100,15 @@ const WORK := {
 		["point 6 2.15,2.3 f10", "look_up 5", "count 10 f350", "talk 4.8 f300", "wipe_brow 3.6"],
 		["study 14 1.45,1.62,0.35 f0", "listen 6 f320", "talk 4.8 f320"],
 	],
-	"tukar": [   # the trader behind the counter (z 1.1): the scales, the count, a customer to win over
-		["sell 8 1.0,0.84 f0", "count 6 f10", "haggle_sell 9 0.7,0.84 f10", "wave 3.2 f20", "show_cloth 4 f-10"],
-		["count 6 1.45,0.62 f60", "sell 8 1.3,0.84 f0", "talk 4.8 f20", "haggle_sell 9 f0"],
+	# the trader on the boards behind the counter (ModelsMarket.KEEP_Y high): the scales, the count, a customer to win over;
+	# a third looks after the sacks and the jars behind
+	"tukar": [
+		["mk_weigh 8 0.92,0.79,0.1 f0", "haggle_sell 9 f10", "wave 3.2 f20", "mk_weigh 8 f0", "talk 4.8 f10"],
+		["mk_tally 6 1.26,0.79,0.1 f0", "haggle_sell 9 f0", "talk 4.8 f-20", "mk_tally 6 f0", "wave 3.2 f20"],
+		["check_padi 9 0.7,0.52,0.07 f-100", "talk 4.8 f30", "drink 8.4 1.36,0.5,0.07 f60", "wipe_brow 3.6 f40", "listen 5 f20"],
+	],
+	"tukar@1": [   # one alone does it all
+		["mk_weigh 8 0.92,0.79,0.1 f0", "haggle_sell 9 f10", "mk_tally 6 1.26,0.79,0.1 f0", "wave 3.2 f-20", "talk 4.8 f-10"],
 	],
 	"wayang": [   # behind the screen: the dalang with his puppets (x 1.5), the drummer beside the gongs (x 2.3)
 		# (the third number is the height of the boards, ModelsPlay.WAYANG_FLOOR: without it they sat on the earth under the stage)
@@ -686,7 +692,7 @@ const DOING := {
 	"pen_feed": "do_feed", "pen_rest": "do_rest", "pen_pat": "do_buffalo", "pen_wash": "do_buffalo", "pen_lead": "do_buffalo",   # the pen's buffalo
 	"hurt_sit": "do_hurt_wait", "hurt_drink": "do_hurt_wait", "hurt_hail": "do_hurt_wait", "hurt_doze": "do_hurt_wait", "hurt_lie": "do_hurt_wait",
 	"hurt_walk": "do_hurt_walk", "hurt_well": "do_stretch",   # wounded warriors (Wounded)
-	"mk_browse": "do_shop", "mk_pick": "do_shop", "mk_pay": "do_shop", "mk_give": "do_shop", "mk_take": "do_shop",   # at the counter (Market)
+	"mk_browse": "do_shop", "mk_pick": "do_shop", "mk_pay": "do_shop", "mk_give": "do_shop", "mk_take": "do_shop", "mk_weigh": "do_sell", "mk_tally": "do_count",   # at the counter (Market)
 	"leaf_meal": "do_shade", "leaf_drink": "do_shade", "hat_nap": "do_shade", "hat_doze": "do_shade", "lamp_light": "do_lamp", "jar_wash": "do_freshen", "lamp_walk": "do_lamp", "torch_walk": "do_round", "torch_look": "do_round",   # the hours of the day (DayLife)
 	"tale_tell": "do_tale", "tale_hear": "do_tale_hear", "tale_laugh": "do_tale_hear", "lap_hold": "do_tale_hear", "lap_sleep": "do_sleep",
 	"st_unroll": "do_st_unroll", "st_measure": "do_st_measure", "st_offer": "do_st_offer", "st_tie": "do_st_tie", "st_show": "do_st_show",   # at the cloth stall (ClothStall)

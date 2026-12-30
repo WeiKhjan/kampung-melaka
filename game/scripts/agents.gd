@@ -1606,6 +1606,7 @@ func _dress(u: Unit) -> void:
 	u.worn_h = u.hold
 	u.worn_s = u.state
 	var n := u.node
+	Chars.set_tidy(n, u.role == "villager" and (u.state.begins_with("mk_") or (u.state == "work" and u.work != null and not u.work.id in AFIELD)))
 	u.clocked = (b != null and b.clk and not u.walking) or u.song or (u.tipsy > 0 and u.anim == "tuak_toast")   # (a table raises its cups together)
 	var both := ""
 	var head := ""
@@ -1661,6 +1662,7 @@ func _ferry_item() -> String:
 			return out, "prop")
 	return "ferry_boat"
 
+const AFIELD := ["tebang", "balak", "semaian", "sawah", "ladang", "kebun", "kandang", "perigi", "jeti", "pemburu", "lombong", "menara", "bomba"]   # where they work with the tool they carry
 const SEATED := ["ev_at", "ill_at", "led"]
 const BEATING := ["work", "yard", "lodge", "chore", "post", "chop", "play", "school", "led", "mk_go", "mk_at", "mk_home"]   # states in which a beat (see Life) is being played
 
