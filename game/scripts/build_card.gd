@@ -587,7 +587,7 @@ func follow() -> void:
 	_info.visible = not short or L.T.has("d_" + id)
 	_seat(short and ui._wide)
 	var wd := clampf(ui._vp.x - 60.0, 380.0, 940.0) if ui._wide else minf(ui._vp.x - 40.0, 680.0)
-	strip.custom_minimum_size.x = minf(wd, 380.0) if short and ui._wide else wd
+	strip.custom_minimum_size.x = clampf(ui._vp.x - 620.0, 300.0, 380.0) if short and ui._wide else wd   # (the row beside it holds the picture, the name and three buttons)
 	for c in _chips.get_children():
 		_chips.remove_child(c)
 		c.queue_free()
