@@ -208,7 +208,7 @@ const LINES := {
 	"sell_gerai_kain": [
 		["随便看看，摸一摸也行。", "Have a look. Feel it, too.", "Tengoklah dulu. Pegang pun boleh."],
 		["这一块，今早才送来。", "This one came in this morning.", "Yang ini baru sampai pagi tadi."],
-		["布要对着光看，才看得出好坏。", "Hold cloth to the light, and you know it.", "Kain, tengok di tempat terang baru nampak eloknya."],
+		["布要对着光看，才看得出好坏。", "Hold cloth to the light, and you know it.", "Tengok kain di tempat terang."],
 	],
 	"sell_stall_unroll": [
 		["你看这颜色！", "Now look at that colour!", "Tengok warnanya!"],

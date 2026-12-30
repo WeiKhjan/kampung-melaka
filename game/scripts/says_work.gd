@@ -184,7 +184,7 @@ const LINES := {
 		["叠得整齐，才好卖。", "Cloth sells better when it is folded straight.", "Kain dilipat kemas, barulah laku."],
 		["船来了，就去码头换细布。", "When a ship comes in I go down for fine cloth.", "Bila kapal sampai, saya ke jeti cari kain halus."],
 		["每个人都有适合自己的颜色。", "There is a colour for everybody.", "Setiap orang ada warnanya sendiri."],
-		["头巾要放在木墩上，才不走样。", "On its block a headcloth keeps its shape.", "Kain kepala di atas bongkah, tak berubah bentuk."],
+		["头巾要放在木墩上，才不走样。", "On its block a headcloth keeps its shape.", "Atas bongkah, destar kekal bentuknya."],
 	],
 	# (any trade that has no words of its own yet)
 	"work": [

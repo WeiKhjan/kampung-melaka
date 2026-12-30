@@ -85,6 +85,7 @@ const OWN := {
 	"akademi": [["scholars"], ["studies"], ["for_good"]],
 	"rumah_pelawat": [["visitors"], ["emas"], ["building", "training"]],
 	"pangkalan_balak": [["kayu"], ["raft"], ["sooner"]],   # the Log Landing (Moving)
+	"gerai_kain": [["kain", "kain_celup"], ["villagers"], ["emas", "happiness"]],   # cloth for new clothes (ClothStall)
 }
 ## Names too long for the line.
 const SHORT := {
