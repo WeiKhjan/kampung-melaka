@@ -5,6 +5,7 @@ extends RefCounted
 ##       scrape, lace, fit   a shed (--lvl=<1..3>) staffed and kept at that step of a batch; "run": left to work
 ##       day        a set is ready and a warrior is fitted at the shed; "tie": held at the tying
 ##       wear       nothing but the warriors, so many in hide armour and in coats
+##       watch      two of them at the palace door, the others walking home past it
 ##       fight      warriors and foes face to face beside the arena (--foe=tiger: the tiger)
 ##       card       the arena's own panel;  about: the shed's card
 ##   --check=armour   the rules, the shed at work, who wears what, the blow that is taken, the ship's coat, saves old and
@@ -84,6 +85,21 @@ static func pose(m: Node, how: String) -> void:
 					f.t = minf(f.t, ArmourScene.TIE * 0.5)
 					if f.who != null:
 						f.who.bt = maxf(f.who.bt, 3.0))
+		"watch":
+			var gate := g.door(g.find("istana"))
+			for k in a.guards.size():
+				var u := a.guards[k]
+				u.pos = gate + (Vector2(-0.45 if k == 0 else 0.45, 0.0) if k < 2 else Vector2(1.5 - 0.75 * k, 1.5 + 0.25 * (k % 2)))
+				u.path = PackedVector2Array()
+				u.pi = 0
+				u.state = "watch" if k < 2 else "return"
+				u.timer = 60.0
+				if k >= 2:
+					a.go(u, u.pos + Vector2(6.0, 0.0))
+			m.get_tree().process_frame.connect(func() -> void:   # (the way to the door clear of people, for the picture)
+				for u in a.folk:
+					if u.pos.distance_to(gate) < 3.5:
+						u.pos += (u.pos - gate).normalized() * 4.0)
 		"card":
 			m.ui.open_info(g.find("gelanggang"))
 		"fight":

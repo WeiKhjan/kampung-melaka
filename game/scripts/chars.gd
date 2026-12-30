@@ -659,7 +659,7 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 		"topi_besi":   # the plain round cap that goes with the plated coat
 			_ears(h, skin)
 			_hair(h, hl, 0.172, 0.045, _hc, 0.012, true)
-			ModelsArmour.cap(h)
+			ModelsArmour.cap(h, top.darkened(0.12))
 		"morion":   # Portuguese steel helmet: a comb along the crown and a brim all round
 			_ears(h, skin)
 			_hair(h, hl, 0.172, 0.045, _hc, 0.012, true)

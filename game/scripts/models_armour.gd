@@ -81,12 +81,12 @@ static func _plate(b: MB, t: Chars.Loft, y: float, a: float, w: float, h: float,
 	Chars.Loft._tri(b, i0 + 4, i0 + 6, i0 + 7)
 
 ## What goes over the jacket: the hide cuirass (step 1) or the plated coat (step 2). `dy` moves it all (a cuirass by itself).
-static func wear(b: MB, step: int, dy := 0.0) -> void:
+static func wear(b: MB, step: int, dy := 0.0, bright := 0.0) -> void:   # (bright: for the small icon)
 	var t := _torso(dy)
 	if step == 1:
 		_hide(b, t, dy, dy == 0.0)
 	else:
-		_coat(b, t, dy)
+		_coat(b, t, dy, bright)
 
 static func _hide(b: MB, t: Chars.Loft, dy: float, flaps: bool) -> void:
 	const F := Chars.FRONT
@@ -119,7 +119,8 @@ static func _hide(b: MB, t: Chars.Loft, dy: float, flaps: bool) -> void:
 			h.shell(b, e[0], e[1], h.uy(0.112), 1.0, 0.007, 5, 2, HIDE.darkened(0.08), MB.LEATHER, 0.004)
 			h.band(b, h.uy(0.121), float(e[0]) + 0.08, float(e[1]) - 0.08, 0.006, RATTAN, 0.0135, 1.0, MB.ROPE, 5)
 
-static func _coat(b: MB, t: Chars.Loft, dy: float) -> void:
+static func _coat(b: MB, t: Chars.Loft, dy: float, bright: float) -> void:
+	var iron := PLATE.lerp(Color.WHITE, bright)
 	const F := Chars.FRONT
 	var hi := func(a: float) -> float: return t.uy(lerpf(0.256, 0.292, pow(absf(sin(a)), 0.7)) + dy, a)
 	t.shell(b, 0.0, TAU, t.uy(0.17 + dy), hi, 0.013, 16, 3, COATCLOTH, MB.COTTON)
@@ -130,7 +131,7 @@ static func _coat(b: MB, t: Chars.Loft, dy: float) -> void:
 			var a := TAU * (c + 0.5 * (r % 2)) / 14.0
 			if r == 3 and absf(sin(a)) < 0.62:
 				continue   # (the arms)
-			_plate(b, t, y, a, 0.0355, 0.0205, PLATE.darkened(0.07 * ((c * 2 + r) % 3)), MB.IRON, 0.0145, 0.004)
+			_plate(b, t, y, a, 0.0355, 0.0205, iron.darkened(0.07 * ((c * 2 + r) % 3)), MB.IRON, 0.0145, 0.004)
 	# the skirt of the coat to the thigh, slit in front and behind, two rows of plates on it
 	var h := Chars.Loft.new([[0.072, 0, 0.134, 0.122], [0.11, 0, 0.126, 0.113], [0.15, 0, 0.113, 0.1], [0.186, 0.002, 0.1, 0.087]])
 	for e: Array in [[F + 0.2, F + PI - 0.12], [F - PI + 0.12, F - 0.2]]:
@@ -138,22 +139,28 @@ static func _coat(b: MB, t: Chars.Loft, dy: float) -> void:
 		h.band(b, h.uy(0.089), float(e[0]) + 0.03, float(e[1]) - 0.03, 0.013, RED.darkened(0.1), 0.0115, 1.0, MB.SILK, 9)
 		for r in 3:
 			for c in 6:
-				_plate(b, h, 0.1075 + 0.0235 * r, lerpf(e[0], e[1], (c + 0.5 + (0.12 if r % 2 else -0.12)) / 6.0), 0.041, 0.0205, PLATE.darkened(0.07 * ((c + r) % 3)), MB.IRON, 0.0075, 0.004)
+				_plate(b, h, 0.1075 + 0.0235 * r, lerpf(e[0], e[1], (c + 0.5 + (0.12 if r % 2 else -0.12)) / 6.0), 0.041, 0.0205, iron.darkened(0.07 * ((c + r) % 3)), MB.IRON, 0.0075, 0.004)
 	Chars._belt(b, t, 0.172 + dy, 0.186 + dy, HIDE2, 0.0235, MB.LEATHER, 14)
 	Chars._ball(b, 0.017, 0.0, 0.179 + dy, 0.105, Chars.GOLD, MB.GOLD, Vector3(1.2, 0.95, 0.4), 8, 4)
 	for s: float in [-1.0, 1.0]:   # the shoulders: cloth with three plates lapping
 		Chars._ball(b, 0.045, s * 0.092, 0.31 + dy, 0.0, COATCLOTH, MB.COTTON, Vector3(1.0, 0.5, 1.2), 9, 5)
 		for k in 3:
-			b.box(0.034, 0.009, 0.082 - 0.008 * k, s * (0.082 + 0.021 * k), 0.329 - 0.0095 * k + dy, 0.0, PLATE.darkened(0.06 * k), MB.IRON, Vector3(0, 0, -s * (0.2 + 0.32 * k)), 0.1)
+			b.box(0.034, 0.009, 0.082 - 0.008 * k, s * (0.082 + 0.021 * k), 0.329 - 0.0095 * k + dy, 0.0, iron.darkened(0.26 + 0.05 * k), MB.IRON, Vector3(0, 0, -s * (0.2 + 0.32 * k)), 0.1)
 
-## The plain round cap that goes with the coat (on the head's own loft, crown at about 0.32).
-static func cap(h: MB) -> void:
-	h.lathe(PackedVector2Array([Vector2(0.161, 0.176), Vector2(0.162, 0.212), Vector2(0.147, 0.258), Vector2(0.105, 0.297), Vector2(0.05, 0.316), Vector2(0.003, 0.32)]), 0, 0, -0.006, PLATE, MB.IRON, 18)
-	h.lathe(PackedVector2Array([Vector2(0.162, 0.17), Vector2(0.169, 0.172), Vector2(0.169, 0.192), Vector2(0.163, 0.195)]), 0, 0, -0.006, HIDE2, MB.LEATHER, 18)
+## The plain round cap that goes with the coat (on the head's own loft, crown at about 0.32), over a headcloth in the
+## warrior's own colour, whose knot hangs behind.
+static func cap(h: MB, cloth: Color) -> void:
+	var iron := PLATE.darkened(0.2)
+	h.lathe(PackedVector2Array([Vector2(0.161, 0.184), Vector2(0.161, 0.215), Vector2(0.146, 0.26), Vector2(0.105, 0.298), Vector2(0.05, 0.317), Vector2(0.003, 0.321)]), 0, 0, -0.006, iron, MB.IRON, 18)
+	h.lathe(PackedVector2Array([Vector2(0.162, 0.186), Vector2(0.169, 0.188), Vector2(0.169, 0.205), Vector2(0.162, 0.208)]), 0, 0, -0.006, HIDE2, MB.LEATHER, 18)
 	for k in 10:   # rivets round the band
 		var a := TAU * k / 10.0
-		h.sph(0.0075, cos(a) * 0.169, 0.182, sin(a) * 0.169 - 0.006, Chars.GOLD, MB.GOLD, Vector3.ONE, 5, 3)
-	h.sph(0.013, 0, 0.323, -0.006, PLATE.lightened(0.1), MB.IRON, Vector3(1, 0.7, 1), 7, 4)
+		h.sph(0.0075, cos(a) * 0.169, 0.196, sin(a) * 0.169 - 0.006, Chars.GOLD, MB.GOLD, Vector3.ONE, 5, 3)
+	h.sph(0.013, 0, 0.324, -0.006, iron.lightened(0.1), MB.IRON, Vector3(1, 0.7, 1), 7, 4)
+	h.lathe(PackedVector2Array([Vector2(0.158, 0.158), Vector2(0.169, 0.162), Vector2(0.1745, 0.174), Vector2(0.17, 0.187), Vector2(0.16, 0.19)]), 0, 0, -0.006, cloth, MB.COTTON, 18)
+	h.sph(0.02, 0, 0.17, -0.18, cloth.darkened(0.08), MB.COTTON, Vector3(1.1, 0.9, 0.7), 7, 5)
+	for s: float in [-1.0, 1.0]:
+		h.tube(PackedVector3Array([Vector3(s * 0.006, 0.166, -0.182), Vector3(s * 0.024, 0.12, -0.192), Vector3(s * 0.034, 0.082, -0.184)]), 0.014, cloth, MB.COTTON, 5, 0.006)
 
 # ---------- by itself: on the post, in the arms, in a pile ----------
 

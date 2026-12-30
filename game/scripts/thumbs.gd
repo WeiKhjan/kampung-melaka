@@ -735,9 +735,11 @@ func _icon_mesh(key: String) -> Mesh:
 			b.base = Transform3D(Basis(Vector3.UP, PI * 0.25 + 0.18).scaled(Vector3.ONE * (4.7 if key == "baju_kulit" else 3.7)), Vector3(0, 0.0, 0))
 			if key == "baju_kulit":
 				ModelsArmour.cuirass(b)
+				b.base = b.base * Transform3D(Basis(Vector3.UP, 0.25) * Basis(Vector3.RIGHT, -0.2), Vector3(0.085, 0.052, 0.12))   # (its round shield before it)
+				ModelsArmour.shield(b, 0.068)
 			else:
 				b.base.origin.y = -0.32
-				ModelsArmour.wear(b, 2)
+				ModelsArmour.wear(b, 2, 0.0, 0.8)
 				b.sph(0.07, 0.0, 0.27, 0.0, ModelsArmour.COATCLOTH.darkened(0.3), MB.COTTON, Vector3(1.0, 0.5, 0.78), 10, 4)
 		"keris":
 			# the wavy dagger, drawn and held point up, flat towards the camera

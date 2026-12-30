@@ -227,7 +227,7 @@ const WORK := {
 	"zirah": [
 		["scrape_hide 12 0.38,1.6 f120 prop=none at=scrape", "lace_plates 12.8 1.66,0.98 f45 at=lace", "fit_cuirass 14 1.15,1.42 f90 prop=none prop2=none at=fit"],
 		["lace_plates 12.8 1.66,0.98 f45 at=scrape", "scrape_hide 12 0.38,1.6 f120 prop=none at=lace", "lace_plates 12.8 1.66,0.98 f45 at=fit"],
-		["sweep 6.4 1.92,1.5 f60", "wipe_brow 2.4", "talk 4.8 f300"],
+		["sweep 6.4 1.93,0.88 f330", "wipe_brow 2.4", "talk 4.8 f300"],
 		["lace_plates 12.8 1.05,1.92 f45", "yawn_stretch 6 f45", "idle 2.5 1.9,0.75 f300 go=carry load=cargo_tarah"],
 	],
 	"lihing": [
