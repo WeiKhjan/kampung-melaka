@@ -41,6 +41,7 @@ const NEAR := 1.35         # tiles: so close they pass
 const SHIP_LAST := 70.0    # seconds into a ship's stay after which nobody sets off for her (ClothScene.LAST_CALL)
 
 var g: Game
+var days := {}                      # pid -> [set, the day it was bought] (in the save)
 var mine: Market.Visit             # the player's own villager at the counter (walk mode)
 var praise: Array = []             # [who says it, the one in new clothes, seconds left]
 var praised := 0                   # for the checks: how often somebody has said something nice
@@ -60,8 +61,28 @@ func clear() -> void:
 	praise.clear()
 	praised = 0
 	swaps = 0
-	for d: Dictionary in [_fresh, _behind, _away, _worn]:
+	for d: Dictionary in [days, _fresh, _behind, _away, _worn]:
 		d.clear()
+
+## Since which day somebody has had the set they own (0: it was not bought here).
+func since(u: Agents.Unit) -> int:
+	var e: Array = days.get(u.pid, [])
+	return int(e[1]) if e.size() == 2 and str(e[0]) == u.garb else 0
+
+func to_save() -> Dictionary:
+	var out := {}
+	for u in grown():
+		if since(u) > 0:
+			out[str(u.pid)] = days[u.pid]
+	return out
+
+func load_from(v: Variant) -> void:
+	days.clear()
+	if typeof(v) == TYPE_DICTIONARY:
+		for k: String in v:
+			var e: Variant = v[k]
+			if k.is_valid_int() and typeof(e) == TYPE_ARRAY and (e as Array).size() == 2 and Outfits.has(str(e[0])):
+				days[int(k)] = [str(e[0]), int(e[1])]
 
 func on() -> bool:
 	return g.run == null
@@ -126,7 +147,7 @@ func wish(u: Agents.Unit, b: Game.Bld) -> String:
 	for grade in range(2, from - 1, -1):   # (of two that are worn equally often the better)
 		if spare(b, grade) <= 0:
 			continue
-		if u.garb != "" and grade == from and g.day - u.garb_day < NEW_AFTER:
+		if u.garb != "" and grade == from and since(u) > 0 and g.day - since(u) < NEW_AFTER:
 			continue
 		var s := Outfits.id(u.comm, u.fem, grade)
 		if Outfits.has(s) and int(_worn.get(s, 0)) < few:
@@ -149,6 +170,69 @@ func want(b: Game.Bld) -> int:
 	if Prefs.low:
 		n = mini(n, 3)
 	return mini(n, lengths(b))
+
+# ---------- the player's own villager (walk mode) ----------
+
+## The sets somebody may choose from: one of every sort of cloth that lies here, of their own people.
+## [set, grade, gold, is it theirs already]
+func offers(b: Game.Bld, u: Agents.Unit) -> Array:
+	var out: Array = []
+	if not on() or not buys(u):
+		return out
+	for grade in 3:
+		var s := Outfits.id(u.comm, u.fem, grade)
+		if Outfits.built(s) and spare(b, grade) > 0:
+			out.append([s, grade, D.STALL_GOLD[grade], u.garb == s])
+	return out
+
+func may_choose(b: Game.Bld, u: Agents.Unit) -> bool:
+	return u != null and on() and buys(u) and mine == null and Deeds.holds(g, b, u, "work") and not offers(b, u).is_empty()
+
+## The player has picked one: they stand at the counter as any customer does, and the rest is the same (serve).
+func begin(b: Game.Bld, u: Agents.Unit, s: String) -> bool:
+	if not may_choose(b, u) or spare(b, Outfits.grade(s)) <= 0:
+		return false
+	var v := Market.Visit.new()
+	v.u = u
+	v.b = b
+	v.garb = s
+	v.k = 0
+	v.stage = "look"
+	v.t = 0.0
+	v.at = g.agents._world(b, SERVED.x, SERVED.y)
+	v.face = g.agents._dir(b, PI)
+	mine = v
+	g.selling._hold(v)
+	return true
+
+## Every step of it; false: it is over (Walk).
+func lead(u: Agents.Unit, dt: float) -> bool:
+	if mine == null or mine.u != u or not g.blds.has(mine.b) or mine.b.woe != "":
+		return false
+	serve(mine, dt)
+	if mine == null or mine.stage == "home":
+		return false
+	u.node.visible = mine.stage != "in"
+	return true
+
+## May they walk away from it now? Yes, but for the moment between paying and coming out in the new clothes.
+func rise() -> bool:
+	if mine == null:
+		return true
+	if mine.stage in ["offer", "away", "in", "out"] and g.blds.has(mine.b):
+		return false
+	var v := mine
+	v.u.beat = null
+	left(v)
+	mine = null
+	return true
+
+## The visit is over: home, or, for the player's own, wherever the player goes.
+func _done(v: Market.Visit) -> void:
+	if v == mine:
+		v.stage = "home"
+	else:
+		g.selling._go_home(v)
 
 # ---------- what it does for the kampung ----------
 
@@ -198,13 +282,13 @@ func sell(b: Game.Bld, u: Agents.Unit, s: String, gift := false, at: Variant = n
 		if u.garb == "":
 			g.stats["dressed"] = int(g.stats.get("dressed", 0)) + 1
 		u.garb = s
-		u.garb_day = g.day
+		days[u.pid] = [s, g.day]
 		u.garb_t = 40.0
 	_count()
 	return true
 
-## Somebody of the house has grown up: their first set, if there is a stall with cloth. [the set, the day] for the row
-## that brings them in (Hayat._grow_up), or nothing.
+## Somebody of the house has grown up: their first set, if there is a stall with cloth. [the set] for the row that
+## brings them in (Hayat._grow_up), or nothing.
 func first_set(u: Agents.Unit) -> Array:
 	var b := g.find(ID)
 	if not on() or b == null or g.works.is_site(b):
@@ -220,7 +304,30 @@ func first_set(u: Agents.Unit) -> Array:
 	if best == "" or not sell(b, null, best, true):
 		return []
 	g.stats["dressed"] = int(g.stats.get("dressed", 0)) + 1
-	return [best, g.day]
+	days[u.pid] = [best, g.day]
+	return [best]
+
+## The words that fit what somebody is doing here just now, or in the street in new clothes ("" = nothing of the stall's).
+func words(u: Agents.Unit) -> String:
+	if not on():
+		return ""
+	for e: Array in praise:
+		if e[0] == u:
+			return "sell_praise"
+		if e[1] == u:
+			return "buy_praised"
+	if u.work != null and u.work.id == ID and u.state == "work":
+		match u.anim:
+			"st_unroll", "st_measure", "st_offer": return "sell_stall_" + u.anim.trim_prefix("st_")
+		return "sell_gerai_kain" if g.selling._deal.has(u.work) else ""
+	var v: Market.Visit = mine if mine != null and mine.u == u else g.selling.of(u)
+	if v == null or v.b.id != ID or v.stage in ["go", "in"]:
+		return ""
+	match v.stage:
+		"offer", "away": return "buy_stall_take"
+		"out", "tie", "show": return "buy_stall_show"
+		"home": return "buy_stall_home" if v.got else ""
+	return "buy_gerai_kain"
 
 # ---------- every step ----------
 
@@ -300,13 +407,13 @@ func serve(v: Market.Visit, dt: float) -> void:
 			if v.t <= 0.0:
 				v.n += 1
 				if v.n > 12:   # nobody has time today
-					m._go_home(v)
+					_done(v)
 					return
 				_put(v, ["mk_browse", "point", "listen", "talk"][(v.n - 1) % 4], 4.0 if v.n % 4 == 1 else 2.8)
 				if v.n > 1:
 					v.stage = "wait"
 			u.anim = v.beat.anim
-			if k != null and not k.walking and not m._deal.has(v.b) and mine == null and (v.stage == "wait" or v.t < 1.6) and _next(v.b) == v:
+			if k != null and not k.walking and not m._deal.has(v.b) and (v == mine or (mine == null and (v.stage == "wait" or v.t < 1.6) and _next(v.b) == v)):
 				_call_over(v, k)
 		"step":
 			if v.way.is_empty():
@@ -339,7 +446,7 @@ func serve(v: Market.Visit, dt: float) -> void:
 			if not v.paid and v.t < Market.PASS - 1.9:   # the coins are in the keeper's hand
 				v.paid = sell(v.b, u, v.garb, false, v.b.center() + Vector3(0, 0.95, 0))
 				if not v.paid:
-					m._go_home(v)
+					_done(v)
 					return
 				m.bought += 1
 			if v.t <= 0.0:
@@ -366,7 +473,7 @@ func serve(v: Market.Visit, dt: float) -> void:
 				v.stage = "in"
 				v.t = BEHIND
 				u.node.visible = false
-				g.agents._change(u, true)
+				_put_on(u)
 		"in":
 			u.anim = "idle"
 			if v.t <= 0.0:
@@ -394,7 +501,14 @@ func serve(v: Market.Visit, dt: float) -> void:
 			if v.t <= 0.0:
 				g.floater.emit(u.node.position + Vector3(0, 0.85, 0), "", "heart")
 				_fresh[u] = _clock + FRESH
-				m._go_home(v)
+				_done(v)
+
+## They have it on when they come out from behind the cloths, whatever the hour asks of their trade: a fisherwoman who
+## buys at noon goes back into working dress later, where nobody sees it (Agents._wardrobe).
+func _put_on(u: Agents.Unit) -> void:
+	var own := g.agents._own_kind(u)
+	if Outfits.figure(u.garb, own) != "":
+		g.agents._reskin(u, own, u.garb)
 
 ## Whose turn it is: those at the counter in the order in which they came.
 func _next(b: Game.Bld) -> Market.Visit:
@@ -416,8 +530,8 @@ func _taken(v: Market.Visit, p: Vector2) -> bool:
 func _call_over(v: Market.Visit, k: Agents.Unit) -> void:
 	if v != mine:
 		v.garb = wish(v.u, v.b)
-	if v.garb == "":   # (the last length has just gone)
-		g.selling._go_home(v)
+	if v.garb == "" or spare(v.b, Outfits.grade(v.garb)) <= 0:   # (the last length has just gone)
+		_done(v)
 		return
 	v.good = D.STALL_GOODS[Outfits.grade(v.garb)]
 	g.selling._deal[v.b] = v

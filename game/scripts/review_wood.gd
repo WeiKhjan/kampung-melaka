@@ -715,7 +715,7 @@ static func _firsts(m: Node, shed: Game.Bld, mound: Game.Bld, notes: Array) -> v
 	mo.on = was_on
 	Prefs.auto_cam = was_auto
 	# the task: last of all, so nothing waits for it
-	var q: Array = D.QUESTS[D.QUESTS.size() - 2]   # (after it only the task of the metal chain)
+	var q: Array = D.QUESTS[D.QUESTS.size() - 3]   # (after it only the tasks of the metal chain and of the cloth stall)
 	var named := true
 	var was_lang := L.lang
 	for lang in 3:
@@ -723,8 +723,8 @@ static func _firsts(m: Node, shed: Game.Bld, mound: Game.Bld, notes: Array) -> v
 		named = named and L.t("q_tarah") != "q_tarah" and L.t("first_tarah") != "first_tarah" and L.t("first_arang") != "first_arang"
 	L.lang = was_lang
 	var at_q := g.quest
-	g.quest = D.QUESTS.size() - 2
+	g.quest = D.QUESTS.size() - 3
 	var prog := g.quest_progress()
 	g.quest = at_q
-	_ok(q[0] == "q_tarah" and D.QUESTS[D.QUESTS.size() - 1][0] == "q_timah" and D.QUESTS[D.QUESTS.size() - 3][0] == "q_fest30" and named and prog == [1, 1] and float((q[4] as Dictionary).get("emas", 0)) <= 50.0 and (q[4] as Dictionary).size() == 1, "the task \"%s\" comes after all the others of the kampung (only the chains' tasks follow), is done by the first beam, and gives %s" % [L.t("q_tarah"), str(q[4])])
-	_ok(g._quest_from({"quest": 99, "qid": ""}) == D.QUESTS.size() and g._quest_from({"quest": 3, "qid": "q_fest30"}) == D.QUESTS.size() - 3, "a kampung that had done every task stays done; one in the middle stays where it was")
+	_ok(q[0] == "q_tarah" and D.QUESTS[D.QUESTS.size() - 1][0] == "q_dress" and D.QUESTS[D.QUESTS.size() - 2][0] == "q_timah" and D.QUESTS[D.QUESTS.size() - 4][0] == "q_fest30" and named and prog == [1, 1] and float((q[4] as Dictionary).get("emas", 0)) <= 50.0 and (q[4] as Dictionary).size() == 1, "the task \"%s\" comes after all the others of the kampung (only the chains' tasks follow), is done by the first beam, and gives %s" % [L.t("q_tarah"), str(q[4])])
+	_ok(g._quest_from({"quest": 99, "qid": ""}) == D.QUESTS.size() and g._quest_from({"quest": 3, "qid": "q_fest30"}) == D.QUESTS.size() - 4, "a kampung that had done every task stays done; one in the middle stays where it was")

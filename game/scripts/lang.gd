@@ -1247,6 +1247,7 @@ const T := {
 	"card_no_work": ["还没有活计", "No work yet", "Belum ada kerja"],
 	"garb_on": ["穿着：%s", "Wearing: %s", "Memakai: %s"],
 	"garb_later": ["收工后穿：%s", "After work: %s", "Selepas kerja: %s"],
+	"garb_bought": ["%s（%s，第 %d 天买的）", "%s (%s, bought on day %d)", "%s (%s, dibeli pada hari %d)"],
 	"card_no_home": ["还没有床位", "No bed yet", "Belum ada katil"],
 	"card_with": ["%s · 同住：%s", "%s · with %s", "%s · bersama %s"],
 	"pt_dawn": ["清晨", "At dawn", "Subuh"],
@@ -1477,6 +1478,10 @@ const T := {
 	# ---- role play: the player's own villager, talks, deeds, errands (Bonds, Meet, Parley, Deeds) ----
 	"act_place": ["看看这里", "Look in", "Singgah"],
 	"meet_place": ["来到这里，想做点什么？", "What would you like to do here?", "Nak buat apa di sini?"],
+	"meet_dress": ["摊主把布一块块摊开。喜欢哪一套？", "The keeper lays them out. Which one do you like?", "Peniaga membentangkannya satu-satu. Suka yang mana?"],
+	"dress_on": ["已有", "Yours", "Ada"],
+	"cant_dresses": ["这里的衣服不合身。", "Nothing here is cut for you.", "Tiada yang sepadan di sini."],
+	"cant_cloth": ["布刚好卖完了，过几天再来看看。", "The cloth has just been sold. Look in again another day.", "Kainnya baru habis dijual. Singgahlah lagi lain hari."],
 	"meet_been": ["来过 %d 次", "Been here %d times", "Dah %d kali ke sini"],
 	"meet_page": ["新的一页：%s", "A new page: %s", "Halaman baru: %s"],
 	"meet_gift": ["送什么好呢？", "What shall I give them?", "Nak beri apa ya?"],

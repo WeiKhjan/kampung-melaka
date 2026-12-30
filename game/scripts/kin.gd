@@ -117,7 +117,6 @@ func _make(home: Game.Bld, age: int, parent: Agents.Unit) -> void:
 	var pid := 0
 	var pin := false
 	var garb := ""
-	var garb_day := 0
 	var idx := a.g.blds.find(home)
 	var comm: String = parent.comm
 	# (the one the save kept for this house: of the community of whoever is listed first in it; in a house of two
@@ -131,7 +130,6 @@ func _make(home: Game.Bld, age: int, parent: Agents.Unit) -> void:
 				nm = int(e[3])
 				pid = int(e[7]) if e.size() > 7 else 0
 				pin = e.size() > 8 and bool(e[8])
-				garb_day = int(e[10]) if e.size() > 10 else 0
 				garb = str(e[9]) if e.size() > 9 and Outfits.has(str(e[9])) else ""   # (older saves stop before it)
 				saved.erase(e)
 				break
@@ -151,13 +149,12 @@ func _make(home: Game.Bld, age: int, parent: Agents.Unit) -> void:
 	u.node.visible = false
 	if garb != "" and age > 0:
 		a.give_garb(u, garb, true)   # (indoors: nobody sees them dress)
-		u.garb_day = garb_day
 	a.kin.append(u)
 
 func to_save() -> Array:
 	var out: Array = []
 	for u in a.kin:
-		out.append([u.comm, u.fem, u.variant, u.nm, u.age, u.hh, a.g.blds.find(u.home), u.pid, u.pin, u.garb, u.garb_day])
+		out.append([u.comm, u.fem, u.variant, u.nm, u.age, u.hh, a.g.blds.find(u.home), u.pid, u.pin, u.garb])
 	return out
 
 # ---------- the day ----------

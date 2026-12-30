@@ -62,6 +62,7 @@ func open_place(at: Game.Bld, text := "", got := {}, page := "") -> void:
 	b = at
 	_from = w.who.pos
 	said = text
+	view = "dress" if text == "" and at.id == ClothStall.ID and g.stall.may_choose(at, w.who) else ""   # (at the cloth stall: what there is to put on)
 	gains = got
 	card = page
 	_draw()
@@ -129,9 +130,11 @@ func _wide() -> float:
 
 func _draw() -> void:
 	var rows: Array = _place_rows() if kind == "place" else _talk_rows()
+	var dress: Array = g.stall.offers(b, w.who) if kind == "place" and view == "dress" else []
 	var sig := "%s|%s|%s|%s|%s|%s|%d|%s" % [kind, view, said, mine, str(gains), card, L.lang, _wide()]
 	for r: Array in rows:
 		sig += "|%s%s%s" % [r[0], r[1], r[3]]
+	sig += str(dress)
 	if sig == _sig:
 		return
 	_sig = sig
@@ -167,7 +170,7 @@ func _draw() -> void:
 		col.add_child(_text("%s: %s" % [g.agents.name_of(w.who), mine], 16, UI.TEAK, wd))
 	var words := said
 	if words == "" and kind == "place":
-		words = L.t("meet_place")
+		words = L.t("meet_place" if view != "dress" else "meet_dress")
 	if words != "":
 		col.add_child(_text(words if kind == "place" else "“%s”" % words, 18, UI.INK, wd))
 	if not gains.is_empty():
@@ -178,6 +181,8 @@ func _draw() -> void:
 	if card != "":
 		var id := card
 		col.add_child(_button("book", L.t("meet_page", [Cards.title(id, L.lang)]), func() -> void: show_page(id), 0, wd))
+	if not dress.is_empty():
+		col.add_child(_sets(dress, wd))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", GAP)
@@ -189,6 +194,40 @@ func _draw() -> void:
 			btn.modulate = Color(1, 1, 1, 0.5)
 		grid.add_child(btn)
 	_lay()
+
+## The sets of clothes on offer, side by side: how the player's villager would look in each, its cloth, and what it brings
+## the treasury.
+func _sets(l: Array, wd: float) -> Control:
+	var row := ui.hbox(GAP)
+	var each := (wd - GAP * 2) / 3.0
+	for e: Array in l:   # [set, grade, gold, theirs already]
+		var set_: String = e[0]
+		var u := w.who
+		var btn := ui.btn("", w.choose_set.bind(b, set_) if not e[3] else _to_place, 1, 16)
+		btn.custom_minimum_size = Vector2(each, 158)
+		btn.tooltip_text = Outfits.name_of(set_)
+		btn.modulate = Color(1, 1, 1, 0.55 if e[3] else 1.0)
+		row.add_child(btn)
+		var v := ui.vbox(2)
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(v)
+		var p := ui.pic(Chars.face_key(g.agents._own_kind(u), u.variant, u.age, set_), 62, true)
+		p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(p)
+		var t := ui.lbl(Outfits.name_of(set_), 14, UI.INK, true)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.custom_minimum_size = Vector2(each - 12, 0)
+		v.add_child(t)
+		var c := ui.chip(UI.row(D.STALL_GOODS[e[1]], L.t("dress_on") if e[3] else "+%d" % e[2], ""), 14, true)
+		c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(c)
+	return row
+
+func _to_place() -> void:
+	view = ""
+	_draw()
 
 func _text(t: String, size: int, col: Color, wd: float) -> Label:
 	var l := ui.lbl(t, size, col, true)
@@ -225,6 +264,8 @@ func show_page(id: String) -> void:
 func _place_rows() -> Array:
 	var out: Array = []
 	var u := w.who
+	if view == "dress":
+		return [["back", L.t("say_back"), _to_place, ""]]
 	if g.bonds.is_me(u) and g.bonds.wants_here(b):
 		var e := g.bonds.errand
 		var from := g.agents.by_pid(int(e["from"]))

@@ -3134,6 +3134,8 @@ func save_text() -> String:
 		d["better"] = mid
 	if guide != "":
 		d["guide"] = guide
+	if run == null and not stall.days.is_empty():   # (nobody has bought a set of clothes: the save is as it always was)
+		d["dress"] = stall.to_save()
 	if not logs.lying.is_empty():
 		d["logs"] = logs.to_save()
 	if repave.up():
@@ -3249,6 +3251,7 @@ func _load_from(d: Dictionary) -> bool:
 	selling.clear()
 	stall.clear()
 	court.load_from(d.get("court"))
+	stall.load_from(d.get("dress"))
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
 	firsts.load_from(d.get("firsts"))

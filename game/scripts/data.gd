@@ -524,7 +524,7 @@ const QUESTS := [
 	# ---- after everything else, and only if one likes: the wood chain ----
 	["q_tarah", "stat", "hewn", 1, {"emas": 40}],
 	["q_timah", "stat", "cast", 1, {"emas": 40}],   # the metal chain: the first block from a Smelting House
-	["q_dress", "stat", "dressed", 10, {"emas": 60}],   # the cloth stall: ten people in a set of their own
+	["q_dress", "stat", "dressed", 10, {"emas": 40}],   # the cloth stall: ten people in a set of their own
 ]
 
 static func is_decor(id: String) -> bool:

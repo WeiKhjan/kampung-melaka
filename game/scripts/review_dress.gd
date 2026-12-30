@@ -117,7 +117,7 @@ static func wear(g: Game, part: float) -> void:
 		var u := l[k]
 		if fposmod(k * 0.618, 1.0) < part:
 			g.agents.give_garb(u, Outfits.id(u.comm, u.fem, [0, 1, 0, 2, 1][k % 5]), true)
-			u.garb_day = maxi(1, g.day - k % 7)
+			g.stall.days[u.pid] = [u.garb, maxi(1, g.day - k % 7)]
 
 static func pose(m: Node, how: String) -> void:
 	var g: Game = m.game

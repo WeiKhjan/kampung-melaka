@@ -1368,6 +1368,7 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	first.append_array(FIRST_WOOD)   # (they stand only in one's own kampung)
 	first.append_array(FIRST_CLOTH)
 	first.append_array(FIRST_METAL)
+	first.append_array(FIRST_STALL)
 	for id: String in first:
 		for b in g.blds:
 			if id == "perigi" and (float(g.res["air"]) >= 100.0 or g.count("warung") + g.count("lihing") + g.count("sinseh") + g.count("tukang") + g.count("kedai") == 0):
@@ -1389,6 +1390,7 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	rest.append_array(FIRST_WOOD)
 	rest.append_array(FIRST_CLOTH)
 	rest.append_array(FIRST_METAL)
+	rest.append_array(FIRST_STALL)
 	for id: String in rest:
 		for b in g.blds:
 			if b.id != id:
@@ -1553,6 +1555,7 @@ static func put_near(g: Game, id: String, at: Vector2i, lvl := 1) -> Game.Bld:
 const FIRST_WOOD: Array[String] = ["bangsal", "busut"]
 const FIRST_CLOTH: Array[String] = ["pondok_serat", "tenun", "celup"]   # (in this order: each works with what the one before it makes)
 const FIRST_METAL: Array[String] = ["relau"]   # (after the mound: it burns charcoal)
+const FIRST_STALL: Array[String] = ["gerai_kain"]   # (after the loom: somebody has to sell what it makes)
 const WOOD_SPARE := 150.0
 
 static func try_build(g: Game, id: String, near := Vector2(-1, -1)) -> bool:
@@ -1831,6 +1834,8 @@ static func bot(m: Node, dt: float) -> void:
 					break
 		if g.count("busut") > 0 and g.count("lombong") > 0:   # the metal chain: a Smelting House once there is a mine to send ore and a mound to fire it
 			wish.append_array(FIRST_METAL)
+		if g.count("tenun") > 0:   # the cloth stall, where what is woven is worn
+			wish.append_array(FIRST_STALL)
 		if float(g.res["kayu"]) >= WOOD_SPARE:
 			g.moving.bot_landing()   # ... and a Log Landing on the river, where a camp's walk is long (Moving)
 	if g.pop >= 12 and not hungry_soon and not bare:
