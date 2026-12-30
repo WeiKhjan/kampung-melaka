@@ -62,6 +62,8 @@ class Buf:
 var solid := Buf.new()
 var fire := Buf.new()     # FIRE and FLAME, when split_fire: a surface of its own, so that one building's fires can go out
 var split_fire := false
+var bodies: MB = null     # the plain forms of the plants of a building, for the map of its ways, and where in the
+var cuts := PackedInt32Array()   # indices each belongs (Bodies)
 var _lamps := PackedInt32Array()   # start of each glowing primitive in the solid buffer
 var leaf := Buf.new()
 var base := Transform3D.IDENTITY
@@ -350,13 +352,14 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 				var a0 := i0 + s * 2 + 1
 				b.idx.append(a0); b.idx.append(e0 + s + 1); b.idx.append(e0 + s); b.idx.append(a0); b.idx.append(a0 + 2); b.idx.append(e0 + s + 1)
 		_cap(b, t, un, rc, h, nt, lite, Vector2(mat, edge_code(3, rt, 0.0) if c == 0.0 and mat < LEAF else 0.0))
-	if rb >= BACK_FROM and _lies(t) and mat < LEAF:
+	if backs and rb >= BACK_FROM and _lies(t) and mat < LEAF:
 		_cap(b, t, un, rb, 0.0, -t.basis.y.normalized(), dark, Vector2(mat, edge_code(3, rb, 0.0)), true)
 	return self
 
 ## Is this round thing laid on its side, or tilted so far that its underside shows? One that stands on something has no
 ## bottom, to save triangles; one that lies would let the sight through from behind (a straw butt, a barrel, a jar).
 const BACK_FROM := 0.016
+var backs := true            # off while something is made that brings a back of its own (a shield, ring upon ring)
 static func _lies(t: Transform3D) -> bool:
 	return t.basis.y.normalized().y < 0.9
 
@@ -642,7 +645,7 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 	var rt := profile[n - 1].x
 	if rt > 0.004:
 		_cap(b, t, un, rt, y1, t.basis.y.normalized(), _shaded(col, 1.0), Vector2(mat, edge_code(3, rt, 0.0) if mat < LEAF else 0.0))
-	if profile[0].x >= BACK_FROM and _lies(t) and mat < LEAF:
+	if backs and profile[0].x >= BACK_FROM and _lies(t) and mat < LEAF:
 		_cap(b, t, un, profile[0].x, y0, -t.basis.y.normalized(), _shaded(col, 1.0 - shade), Vector2(mat, edge_code(3, profile[0].x, 0.0)), true)
 	return self
 
@@ -928,10 +931,12 @@ func build() -> ArrayMesh:
 			lights.append([bounds.get_center(), bounds.get_longest_axis_size(), solid.c[start]])
 		mesh.set_meta(&"lights", lights)
 		_lamps.clear()
+	var kinds := PackedInt32Array()   # what each surface is: solid, leaf, fire
 	for pair in [[solid, mat_solid], [leaf, mat_leaf], [fire, mat_fire]]:
 		var b: Buf = pair[0]
 		if b.v.is_empty():
 			continue
+		kinds.append(0 if b == solid else (1 if b == leaf else 2))
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = b.v
@@ -942,6 +947,10 @@ func build() -> ArrayMesh:
 		arr[Mesh.ARRAY_INDEX] = b.idx
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, pair[1])
+	if bodies != null:
+		mesh.set_meta(&"bodies", [kinds, cuts, bodies.solid.v, bodies.solid.idx, bodies.leaf.v, bodies.leaf.idx])
+		bodies = null
+		cuts = PackedInt32Array()
 	if not _smokes.is_empty():
 		mesh.set_meta(&"smoke", _smokes)
 		if not split_fire:   # (not a building)

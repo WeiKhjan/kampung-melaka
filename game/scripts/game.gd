@@ -2758,11 +2758,21 @@ func market_trade(from: String, to: String, n: float) -> int:
 	changed.emit()
 	return got
 
+## Why this deal with the ship cannot be done right now: "" when it can, otherwise the key of the line to show.
+func deal_block(k: int) -> String:
+	var deal: Dictionary = (ship["deals"] as Array)[k]
+	if not afford(deal["give"]):
+		return "not_enough"
+	for r: String in deal["get"]:   # (as at the market: nothing is paid for that the stores cannot take)
+		if res.has(r) and r != "emas" and float(res[r]) + float(deal["get"][r]) > cap:
+			return "mk_full"
+	return ""
+
 func do_deal(k: int) -> bool:
 	if ship.is_empty() or not ship.get("docked", false):
 		return false
 	var deal: Dictionary = (ship["deals"] as Array)[k]
-	if deal["done"] or not afford(deal["give"]):
+	if deal["done"] or deal_block(k) != "":
 		return false
 	pay(deal["give"])
 	var pel := find("pelabuhan")
@@ -3164,8 +3174,10 @@ func save_game() -> String:
 ## The kampung as it stands, as the text of a save. Nothing is written.
 func save_text() -> String:
 	var bl: Array = []
+	var held := agents.hands_for_save() if agents != null else {}   # (nor is what people have in their arms: it counts as lying there, or in the stores)
+	var stores := with_goods(res, held.get(null, {}))
 	for b in blds:
-		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, moving.stock_for_save(b), snappedf(b.del_avg, 0.01)]   # (with what a sledge or a raft has taken from there: vehicles are not saved)
+		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, with_goods(moving.stock_for_save(b), held.get(b, {})), snappedf(b.del_avg, 0.01)]   # (with what a sledge or a raft has taken from there: vehicles are not saved)
 		if b.turn > 0 or not b.pref.is_empty():
 			e.append(b.turn)
 		if not b.pref.is_empty():
@@ -3177,7 +3189,7 @@ func save_text() -> String:
 	for k in blds.size():
 		if blds[k].off:
 			off.append([blds[k].i, blds[k].j])
-	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
+	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": stores, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "customs": customs.save(), "court": court.save(), "outing": outing.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(), "sport": sports.save(),  # fest
@@ -3204,6 +3216,8 @@ func save_text() -> String:
 		d["logs"] = logs.to_save()
 	if repave.up():
 		d["repave"] = repave.save()
+	if train_t >= 0.0:   # a warrior at their lessons: they are paid for
+		d["train"] = [snappedf(train_t, 0.1), _train_keris]
 	if run != null:
 		d["run"] = run.to_save()
 	else:
@@ -3213,6 +3227,15 @@ func save_text() -> String:
 		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
 		armour.save_into(d)   # (a kampung without armour is saved as it always was)
 	return JSON.stringify(d)
+
+## These goods and those, in a new list (the first as it is when there is nothing to add).
+static func with_goods(a: Dictionary, more: Dictionary) -> Dictionary:
+	if more.is_empty():
+		return a
+	var out := a.duplicate()
+	for r: String in more:
+		out[r] = float(out.get(r, 0.0)) + float(more[r])
+	return out
 
 ## Reads the kampung kept on this device, or its backup when the file is damaged (SaveFile.trouble says so).
 func load_game() -> bool:
@@ -3279,6 +3302,12 @@ func _load_from(d: Dictionary) -> bool:
 		res[r] = float((d["res"] as Dictionary).get(r, 0.0))
 	pop = int(d["pop"])
 	troops = int(d.get("troops", 0))
+	var lesson: Variant = d.get("train")
+	train_t = -1.0
+	_train_keris = false
+	if lesson is Array and (lesson as Array).size() == 2 and typeof(lesson[0]) in [TYPE_FLOAT, TYPE_INT]:
+		train_t = clampf(float(lesson[0]), 0.0, 12.0)
+		_train_keris = lesson[1] is bool and lesson[1]
 	comm = {}
 	tcomm = {}
 	welcomed = {}

@@ -36,6 +36,7 @@ static func _lite(b: MB, f: Callable, k := LITE) -> void:
 ## Copies everything built in m into b, moved by t.
 static func _merge(b: MB, m: MB, t: Transform3D) -> void:
 	var x := b.base * t
+	var had := [b.solid.idx.size(), b.leaf.idx.size()]
 	for pair: Array in [[b.solid, m.solid], [b.leaf, m.leaf], [b.fire, m.fire]]:
 		var d: MB.Buf = pair[0]
 		var s: MB.Buf = pair[1]
@@ -48,6 +49,7 @@ static func _merge(b: MB, m: MB, t: Transform3D) -> void:
 		d.uv2.append_array(s.uv2)
 		for i in s.idx:
 			d.idx.append(i0 + i)
+	Bodies.merge(b, m, x, had[0], had[1])
 
 ## Curved patch p = f(u, v), u and v in 0..1, lit as seen from the side away from mid; c(u, v) gives its colour.
 static func _surf(b: MB, nu: int, nv: int, f: Callable, c: Callable, mid: Vector3, mat := MB.LEATHER) -> void:

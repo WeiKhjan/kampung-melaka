@@ -149,9 +149,9 @@ static func build(b: MB, lv: int) -> void:
 			var a := 1.9 + k * 0.33
 			b.sph(0.04, wx + cos(a) * (r + 0.02), 0.012, WALLOW.y + sin(a) * (r + 0.02), Color(0.66, 0.64, 0.6).darkened(0.1 * (k % 2)), MB.STONE, Vector3(1.2, 0.7, 1.0), 6, 4, 0.15, k + 3)
 		for k in RUSHES.size():
-			Models._w_blades(b, RUSHES[k].x, 0.02, RUSHES[k].y, 5, 0.2, k + 240, Color(0.42, 0.56, 0.3), 0.03)
+			Models._w_blades(b, RUSHES[k].x, 0.02, RUSHES[k].y, 5, 0.2, k + 240, Color(0.42, 0.56, 0.3), 0.03, 0.22)
 	for k in GRASS.size():   # grass along the foot of the fence: what it grazes at
-		Models._w_blades(b, GRASS[k].x, 0, GRASS[k].y, 5, 0.13, k + 160)
+		Models._w_blades(b, GRASS[k].x, 0, GRASS[k].y, 5, 0.13, k + 160, Models.W_GRASS, 0.05, 0.45)   # (upright: the animal passes close by)
 	if lv == 1:
 		return
 	# --- level 2: the gate with its beam, the horns over it, a lantern

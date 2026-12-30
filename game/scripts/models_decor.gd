@@ -22,52 +22,52 @@ const W := 8
 ## w, d footprint in tiles; variants; group (tab section); tris of the heaviest variant.
 ## Optional: joins (see above), flat (no shadow needed, people may walk on it), pass (people walk through it), glow (radius of the night light pool).
 const CATALOGUE := {
-	"pagar": {"w": 1, "d": 1, "variants": 4, "group": "border", "tris": 573, "joins": true},
-	"gate": {"w": 1, "d": 1, "variants": 4, "group": "border", "tris": 915, "joins": true, "pass": true, "glow": 0.9},
-	"laluan": {"w": 1, "d": 1, "variants": 4, "group": "border", "tris": 384, "joins": true, "flat": true, "pass": true},
-	"bunga": {"w": 1, "d": 1, "variants": 6, "group": "garden", "tris": 868},
-	"pokok": {"w": 1, "d": 1, "variants": 7, "group": "garden", "tris": 1134},
-	"pokok_hujan": {"w": 2, "d": 2, "variants": 1, "group": "garden", "tris": 2274, "glow": 1.4},
-	"kolam": {"w": 1, "d": 1, "variants": 3, "group": "garden", "tris": 904},
-	"kolam_teratai": {"w": 2, "d": 2, "variants": 1, "group": "garden", "tris": 2247, "glow": 1.0},
-	"kebun_mini": {"w": 1, "d": 1, "variants": 4, "group": "garden", "tris": 864},
-	"pasu": {"w": 1, "d": 1, "variants": 4, "group": "garden", "tris": 814},
-	"lampu": {"w": 1, "d": 1, "variants": 5, "group": "street", "tris": 894, "glow": 1.7},
-	"bangku": {"w": 1, "d": 1, "variants": 4, "group": "street", "tris": 894},
-	"tiang_panji": {"w": 1, "d": 1, "variants": 5, "group": "street", "tris": 898},
-	"sangkar_merbok": {"w": 1, "d": 1, "variants": 2, "group": "street", "tris": 1083},
-	"wau": {"w": 1, "d": 1, "variants": 3, "group": "street", "tris": 463},
-	"papan_tanda": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 477, "glow": 0.9},
-	"gerai": {"w": 1, "d": 1, "variants": 2, "group": "street", "tris": 1386, "glow": 1.0},
-	"kereta_lembu": {"w": 2, "d": 1, "variants": 1, "group": "street", "tris": 1741},
-	"perahu": {"w": 2, "d": 1, "variants": 1, "group": "street", "tris": 1120},
-	"congkak": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 854},
-	"unggun": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 721, "glow": 1.8},
-	"rumah_merpati": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 1235},
-	"tugu_kancil": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 1123},
-	"tugu_keris": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 885},
-	"tugu_timah": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 1431},
-	"tugu_enggang": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 1340},
-	"singa_batu": {"w": 1, "d": 1, "variants": 2, "group": "monument", "tris": 1415},
-	"kolam_rangoli": {"w": 1, "d": 1, "variants": 3, "group": "monument", "tris": 712, "flat": true, "pass": true},
-	"gong_besar": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 1236},
-	"pintu_gerbang": {"w": 1, "d": 1, "variants": 4, "group": "monument", "tris": 1478, "pass": true, "glow": 1.3},
-	"tiang_matahari": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 888},
-	"taman_batu": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 2463, "glow": 1.0},
-	"pentas_kecil": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 3937, "glow": 1.8},
+	"pagar": {"w": 1, "d": 1, "variants": 4, "group": "border", "tris": 1130, "joins": true},
+	"gate": {"w": 1, "d": 1, "variants": 4, "group": "border", "tris": 1850, "joins": true, "pass": true, "glow": 0.9},
+	"laluan": {"w": 1, "d": 1, "variants": 4, "group": "border", "tris": 252, "joins": true, "flat": true, "pass": true},
+	"bunga": {"w": 1, "d": 1, "variants": 6, "group": "garden", "tris": 3248},
+	"pokok": {"w": 1, "d": 1, "variants": 7, "group": "garden", "tris": 3614},
+	"pokok_hujan": {"w": 2, "d": 2, "variants": 1, "group": "garden", "tris": 5290, "glow": 1.4},
+	"kolam": {"w": 1, "d": 1, "variants": 3, "group": "garden", "tris": 2052},
+	"kolam_teratai": {"w": 2, "d": 2, "variants": 1, "group": "garden", "tris": 6114, "glow": 1.0},
+	"kebun_mini": {"w": 1, "d": 1, "variants": 4, "group": "garden", "tris": 2221},
+	"pasu": {"w": 1, "d": 1, "variants": 4, "group": "garden", "tris": 2813},
+	"lampu": {"w": 1, "d": 1, "variants": 5, "group": "street", "tris": 2072, "glow": 1.7},
+	"bangku": {"w": 1, "d": 1, "variants": 4, "group": "street", "tris": 2551},
+	"tiang_panji": {"w": 1, "d": 1, "variants": 5, "group": "street", "tris": 1176},
+	"sangkar_merbok": {"w": 1, "d": 1, "variants": 2, "group": "street", "tris": 2183},
+	"wau": {"w": 1, "d": 1, "variants": 3, "group": "street", "tris": 1043},
+	"papan_tanda": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 1305, "glow": 0.9},
+	"gerai": {"w": 1, "d": 1, "variants": 2, "group": "street", "tris": 4996, "glow": 1.0},
+	"kereta_lembu": {"w": 2, "d": 1, "variants": 1, "group": "street", "tris": 3914},
+	"perahu": {"w": 2, "d": 1, "variants": 1, "group": "street", "tris": 2353},
+	"congkak": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 1362},
+	"unggun": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 1712, "glow": 1.8},
+	"rumah_merpati": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 2110},
+	"tugu_kancil": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2507},
+	"tugu_keris": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 1596},
+	"tugu_timah": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2486},
+	"tugu_enggang": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2209},
+	"singa_batu": {"w": 1, "d": 1, "variants": 2, "group": "monument", "tris": 5133},
+	"kolam_rangoli": {"w": 1, "d": 1, "variants": 3, "group": "monument", "tris": 826, "flat": true, "pass": true},
+	"gong_besar": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2200},
+	"pintu_gerbang": {"w": 1, "d": 1, "variants": 4, "group": "monument", "tris": 2646, "pass": true, "glow": 1.3},
+	"tiang_matahari": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2719},
+	"taman_batu": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 4267, "glow": 1.0},
+	"pentas_kecil": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 3971, "glow": 1.8},
 	# a shrine, a drum, an altar or a memorial of each community (ModelsShrine)
-	"datuk_kong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 3405, "glow": 1.0},
+	"datuk_kong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 3423, "glow": 1.0},
 	"beduk": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2110},
 	"kuil_kecil": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2459, "glow": 1.0},
 	"sininggazanak": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2073},
 	"pandong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2769},
 	# the trophies of the short runs (Cabaran): look 0 for a bronze medal, 1 for silver, 2 for gold (ModelsTrophyA, ModelsTrophyB)
 	"rumah_api": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4504, "glow": 2.2},
-	"taman_rafflesia": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4610, "glow": 0.8},
+	"taman_rafflesia": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4854, "glow": 0.8},
 	"tugu_helang": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4477, "glow": 0.6},
-	"tugu_harimau": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4384, "glow": 0.8},
-	"tempayan_naga": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4876, "glow": 1.0},
-	"astaka_juara": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4359, "glow": 1.4},
+	"tugu_harimau": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 5134, "glow": 0.8},
+	"tempayan_naga": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4810, "glow": 1.0},
+	"astaka_juara": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4585, "glow": 1.4},
 }
 
 const WD := Models.WD
@@ -126,9 +126,14 @@ static func _pts(a: Array) -> PackedVector2Array:
 static func _bar(b: MB, p0: Vector3, p1: Vector3, r: float, col: Color, seg := 4, mat := MB.WOOD, r1 := -1.0) -> void:
 	b.tube(PackedVector3Array([p0, p1]), r, col, mat, seg, r1, 0.25, false)
 
-## Open flower facing n, colour c1 with c0 at its heart.
-static func _bloom(b: MB, p: Vector3, n: Vector3, r: float, c0: Color, c1: Color, petals := 5) -> void:
+## Open flower facing n, colour c1 with c0 at its heart. (wide, cup: how its plain form is cut, Bodies)
+static func _bloom(b: MB, p: Vector3, n: Vector3, r: float, c0: Color, c1: Color, petals := 5, wide := 0.44, cup := 0.25) -> void:
+	var top := Bodies.enter(b)
+	if top:
+		Props.bloom(b.bodies, p, n, r, c0, c1, petals, wide, cup)
 	Green.blossom(b, p, n, r, c1, c0, petals)
+	if top:
+		Bodies.leave(b)
 
 ## Hibiscus (bunga raya): five broad red petals, dark heart, long golden stamen.
 static func _raya(b: MB, p: Vector3, n: Vector3, r: float, col := Color(0.86, 0.06, 0.07)) -> void:
@@ -216,10 +221,15 @@ static func _run(b: MB, v: int, x0: float, x1: float) -> void:
 				b.base = old
 		_:   # clipped hedge of hibiscus: a dark box wrapped in leaves
 			var pal := _pal(0.29, 0.66)
+			var top := Bodies.enter(b)
+			if top:
+				Bodies.hedge(b.bodies, x0, ln)
 			b.box(ln, 0.268, 0.155, xc, 0, 0, (pal[0] as Color).lerp(pal[1], 0.75), MB.TURF, Vector3.ZERO, 0.25)
 			b.quad(ln, 0.155, xc, 0.272, 0, (pal[1] as Color).darkened(0.12), MB.TURF)
 			b.sway = 0.12
 			_clipped(b, x0, ln, pal, int(x0 * 40.0) + 60)
+			if top:
+				Bodies.leave(b)
 			for k in 2:
 				var x := x0 + ln * (0.3 + 0.45 * k)
 				_raya(b, Vector3(x, 0.24 + 0.05 * k, 0.1 - 0.08 * k), Vector3(0.35, 0.7, 0.7).normalized(), 0.05)
@@ -487,7 +497,7 @@ static func bunga(b: MB, variant := 0) -> void:
 				for k in 6:
 					var a := k * 2.4 + 0.4
 					var d := Vector3(cos(a) * 0.7, 0.9, sin(a) * 0.7).normalized()
-					_bloom(b, c + d * Vector3(q[2], 0.135, q[2]) * 1.08, d, 0.03, Color(0.98, 0.96, 0.8), Color(0.98, 0.97, 0.93), 5)
+					_bloom(b, c + d * Vector3(q[2], 0.135, q[2]) * 1.08, d, 0.03, Color(0.98, 0.96, 0.8), Color(0.98, 0.97, 0.93), 5, 0.3)
 			b.sway = 0.0
 		2:   # orchids: a bamboo trellis with sprays of mauve, white and gold, more in hanging husks
 			_patch(b, 0.5, 0.01, 0.52, 0.46, SOIL.lightened(0.06), MB.EARTH, 14, 0.14, 4)
@@ -514,7 +524,7 @@ static func bunga(b: MB, variant := 0) -> void:
 				for q in 5:
 					var t := 0.35 + 0.16 * q
 					var f := p + dir * 0.24 * t + Vector3(0.012 * (1 - 2 * (q % 2)), 0.3 * t - 0.24 * t * t, 0)
-					_bloom(b, f, (dir + Vector3(0.4, 0.7, 0)).normalized(), 0.046 - 0.004 * q, Color(0.99, 0.9, 0.5), cols[k % 4], 5)
+					_bloom(b, f, (dir + Vector3(0.4, 0.7, 0)).normalized(), 0.046 - 0.004 * q, Color(0.99, 0.9, 0.5), cols[k % 4], 5, 0.42)
 				b.sway = 0.0
 			for k in 3:   # pots at the foot
 				var x := 0.24 + 0.26 * k
@@ -535,7 +545,11 @@ static func bunga(b: MB, variant := 0) -> void:
 					if i == 3 and j == 3:
 						continue
 					var p := Vector3(0.2 + 0.2 * i, 0.09, 0.2 + 0.2 * j) + Vector3(rng.randf_range(-0.02, 0.02), 0, rng.randf_range(-0.02, 0.02))
-					Props._mass(b, p + Vector3.UP * 0.045, Vector3(0.085, 0.065, 0.085), 9, 0.075, [Props._g("335f26"), Props._g("4c8234"), Props._g("7fae4a")], 0.06, 0.22, rng, 5)
+					var dice := Bodies.twin(rng)
+					var top := Bodies.enter(b)
+					if top:
+						Bodies.marigold(b.bodies, p, i, j, rng)
+					Props._mass(b, p + Vector3.UP * 0.045, Vector3(0.085, 0.065, 0.085), 9, 0.075, [Props._g("335f26"), Props._g("4c8234"), Props._g("7fae4a")], 0.06, 0.22, dice, 5)
 					var c: Color = [Color(0.98, 0.5, 0.05), Color(1.0, 0.74, 0.1), Color(0.95, 0.36, 0.04)][(i + j) % 3]
 					for q in 3 if (i + j) % 3 == 0 else 2:   # a full round head: two frills, one in the other
 						var a := q * 2.3 + i + j * 1.7
@@ -543,6 +557,8 @@ static func bunga(b: MB, variant := 0) -> void:
 						var at := p + d * 0.05 + Vector3.UP * (0.112 + 0.013 * q)
 						for ring in 2:
 							Green.blossom(b, at + Vector3.UP * 0.011 * ring, (Vector3.UP + d * 0.4).normalized(), 0.05 - 0.018 * ring, c.lightened(0.1 * ring), c.darkened(0.12), 6 - ring)
+					if top:
+						Bodies.leave(b)
 			b.sway = 0.0
 			Props.basket(b, 0.8, 0.075, 0.8, Color(0.98, 0.56, 0.06))
 		4:   # torch ginger and heliconia among great leaves
@@ -634,7 +650,7 @@ static func _frangipani(b: MB, o: Vector3, h: float, rng: RandomNumberGenerator,
 		for q in 4:
 			var la := TAU * q / 4.0 + i * 0.7
 			var d := Vector3(cos(la) * 0.7, 1.0, sin(la) * 0.7).normalized()
-			_bloom(b, tip + d * h * 0.065 + Vector3(0, h * 0.025, 0), d, maxf(0.05 * k + 0.014, 0.04), Color(1.0, 0.76, 0.12), col, 5)
+			_bloom(b, tip + d * h * 0.065 + Vector3(0, h * 0.025, 0), d, maxf(0.05 * k + 0.014, 0.04), Color(1.0, 0.76, 0.12), col, 5, 0.4, 0.15)
 		b.sway = 0.0
 
 # ---------- trees ----------
@@ -833,7 +849,7 @@ static func pokok_hujan(b: MB, _variant := 0) -> void:
 		Props._mass(b, c, Vector3(0.42, 0.2, 0.42), 36, 0.24, pal, 1.25, 2.0, rng, 7)
 		for k in 2:   # pink powder-puff blooms
 			var q := _on_crown(c, Vector3(0.42, 0.2, 0.42), k * 2 + i, 5)
-			_bloom(b, Vector3(c.x + (q.x - c.x) * 0.7, c.y + 0.19, c.z + (q.z - c.z) * 0.7), Vector3.UP, 0.05, Color(0.97, 0.9, 0.86), Color(0.93, 0.42, 0.55), 6)
+			_bloom(b, Vector3(c.x + (q.x - c.x) * 0.7, c.y + 0.19, c.z + (q.z - c.z) * 0.7), Vector3.UP, 0.05, Color(0.97, 0.9, 0.86), Color(0.93, 0.42, 0.55), 6, 0.3, 0.6)
 		b.sway = 0.0
 	b.sway = 0.35
 	for q: Array in [[0.1, 1.82, 0.1, 0.46], [-0.3, 1.76, -0.25, 0.4]]:
@@ -1369,7 +1385,7 @@ static func bangku(b: MB, variant := 0) -> void:
 				for k in 5:
 					var a := k * 2.4 + float(q[3]) * 20.0
 					var d := Vector3(cos(a) * 0.72, 0.62, sin(a) * 0.72)
-					_bloom(b, c + d * rad * 1.08, d.normalized(), 0.065, Color(0.98, 0.8, 0.3), Color(0.72, 0.4, 0.78) if k % 3 else Color(0.9, 0.62, 0.88), 5)
+					_bloom(b, c + d * rad * 1.08, d.normalized(), 0.065, Color(0.98, 0.8, 0.3), Color(0.72, 0.4, 0.78) if k % 3 else Color(0.9, 0.62, 0.88), 5, 0.5)
 			b.sway = 0.0
 			for k in 3:
 				var a := TAU * k / 3.0 + 0.8
