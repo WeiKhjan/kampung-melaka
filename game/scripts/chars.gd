@@ -2094,7 +2094,7 @@ static func _folk_item(b: MB, id: String) -> void:
 				var x := (k - 1) * 0.011
 				_limb(b, [Vector3(x * 0.5, -0.03, 0.01), Vector3(x, 0.05, 0.01), Vector3(x * 1.8, 0.15, 0.01)], [0.0038, 0.0042, 0.0038], [MB.C("d8342a"), MB.C("c89a50"), MB.C("c89a50")], MB.COL, 4)
 				_ball(b, 0.0065, x * 1.85, 0.153, 0.01, Color(1.0, 0.45, 0.12), MB.FIRE, Vector3.ONE, 5, 3)
-			b.tube(PackedVector3Array([Vector3(0, 0.16, 0.01), Vector3(0.012, 0.195, 0.008), Vector3(-0.008, 0.235, 0.005), Vector3(0.012, 0.275, 0.0), Vector3(0.002, 0.31, 0.0)]), 0.007, Color(0.95, 0.94, 0.9), MB.COL, 4, 0.0015, 0.0, false)
+			b.smoke(0, 0.155, 0.01, Smoke.INCENSE, 0.4)
 		"padi":   # tied sheaf of ripe rice
 			_limb(b, [Vector3(0, -0.06, 0), Vector3(0, 0.0, 0), Vector3(0, 0.05, 0.002)], [0.018, 0.011, 0.02], Color(0.86, 0.72, 0.34), MB.THATCH, 6)
 			b.torus(0.0135, 0.006, 0, 0.004, 0, MB.C("c02630"), MB.COL, 8, 3)
@@ -2451,7 +2451,7 @@ static func item_for(r: Anim.Rig, what: String) -> String:
 		"@sticks":
 			return "rice_sticks" if r.bowl else ""
 		"@own":
-			return "" if r.armed else r.own
+			return "" if r.armed or r.tidy else r.own
 		"@stick":   # an elder's walking stick, in the poses that keep it in the hand ("" for everybody else)
 			return r.stick
 		"@weapon":   # the Iban draws the parang from his hip
@@ -2513,6 +2513,16 @@ static func set_item(n: Node3D, slot: String, id: String) -> void:
 	if k < 0 or r.fixed[k] == id:
 		return
 	r.fixed[k] = id
+	if r.anim != "":
+		Anim._equip(r)
+
+## Whoever keeps a counter or stands before one has put the tool of the field by (an old one leans on the stick as ever).
+static func set_tidy(n: Node3D, on: bool) -> void:
+	var r: Anim.Rig = n.get_meta(&"rig")
+	on = on and r.stick == ""
+	if r.tidy == on:
+		return
+	r.tidy = on
 	if r.anim != "":
 		Anim._equip(r)
 

@@ -140,6 +140,11 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"lombong": _c_lombong(b)
 	if lvl >= 2:
 		_upgrade(b, id, lvl, rng)
+	if Fx.SMOKE.has(id) and not b._smokes.any(func(e: Array) -> bool: return e[1] >= Smoke.HEARTH and e[2] >= 0.5):
+		var k: Array = Fx.SMOKE[id]   # its kitchen: where it comes out of the roof
+		var x := float(D.B[id]["w"]) * float(k[0])
+		var z := float(D.B[id]["d"]) * float(k[2])
+		b.smoke(x, Smoke.roof_at(b, x, z, 0.4) - 0.02, z, Smoke.HEARTH, k[3], 1.0, 1.0 if id in Fx.SEAWARD else 0.0)
 	LV = 1
 	var m := b.build()
 	_cache[key] = m
@@ -355,7 +360,7 @@ static func _h_roof(b: MB, w: float, h: float, d: float, x: float, y: float, z: 
 	for k in 7:
 		var u := k / 6.0
 		pts.append(Vector3(-hw + w * u, h + lift * pow(absf(u * 2.0 - 1.0), 2.2) + 0.012, 0))
-	b.tube(pts, o.get("capr", 0.036), o.get("cap", col.darkened(0.28)), o.get("cmat", MB.WOOD if mat != MB.THATCH else MB.THATCH), 5, -1.0, 0.2, false)
+	b.tube(pts, o.get("capr", 0.036), o.get("cap", col.darkened(0.28)), o.get("cmat", MB.WOOD if mat != MB.THATCH else MB.THATCH), 5, -1.0, 0.2)   # (closed at both ends: they show under the finials)
 	# bargeboards
 	for sx: float in [-1.0, 1.0]:
 		pts = PackedVector3Array()
@@ -1268,6 +1273,7 @@ static func _pemburu(b: MB) -> void:
 	for k in 5:
 		b.extrude(PackedVector2Array([Vector2(-0.025, 0), Vector2(0.025, 0), Vector2(0.038, -0.1), Vector2(0, -0.15), Vector2(-0.038, -0.1)]), 0.025, 1.56 + k * 0.08, 0.41, 1.9, Color(0.68, 0.24, 0.16).darkened(0.12 * (k % 2)), MB.LEATHER)
 	b.box(0.36, 0.05, 0.07, 1.72, 0.015, 1.92, Color(1.0, 0.42, 0.12), MB.FIRE)
+	b.smoke(1.7, 0.06, 1.92, Smoke.HEARTH, 0.4, 0.9)
 	b.at(0.24, 0, 1.78, 0.25)
 	for s: float in [-1.0, 1.0]:
 		_w_bar(b, Vector3(s * 0.12, 0, 0.03), Vector3(s * 0.04, 0.5, -0.03), 0.015, WD)
@@ -1535,7 +1541,14 @@ static func _kebun(b: MB, rng: RandomNumberGenerator) -> void:
 		_w_poly(b, PackedVector3Array([p + Vector3(0, 0.03, 0), p + d + sd - drop * 0.4, p + d * 1.9 - drop, p + d - sd - drop * 0.4]), Color(0.36, 0.56, 0.22).lightened(0.25 * _w_h(k, 104)), MB.LEAF, Vector3.UP)
 	for k in 8:   # bougainvillea clusters
 		var u := _w_h(k, 105)
-		b.sph(0.045, 0.2 + 1.8 * u, 1.08, 0.3 + (k % 3) * 0.5, Color(0.9, 0.3, 0.55), MB.LEAF, Vector3(1.2, 0.7, 1.2), 5, 3, 0.4, k)
+		var own := RandomNumberGenerator.new()
+		own.seed = 40 + k
+		var top := Bodies.enter(b)
+		if top:
+			b.bodies.sph(0.045, 0.2 + 1.8 * u, 1.08, 0.3 + (k % 3) * 0.5, Color.WHITE, MB.LEAF, Vector3(1.2, 0.7, 1.2), 5, 3, 0.4, k)
+		Green.posy(b, Vector3(0.2 + 1.8 * u, 1.085, 0.3 + (k % 3) * 0.5), Vector3.UP, 0.05, 0.03, 7, Color(0.9, 0.3, 0.55), own, Color(0.98, 0.9, 0.7), 4)
+		if top:
+			Bodies.leave(b)
 	b.sway = 0.0
 	for k in 4:
 		_w_lantern(b, 0.28 + 0.42 + (k % 2) * 0.84, 1.05, 0.8 if k < 2 else 1.3, 0.04, [Color(1.0, 0.4, 0.2), Color(1.0, 0.72, 0.3)][k % 2])
@@ -1727,7 +1740,7 @@ static func _menara(b: MB) -> void:
 	# lookout: plank floor, woven parapet, corner posts
 	_w_planks(b, 0.13, 0.87, 0.13, 0.87, 1.47, 5, false, WM, 0.045)
 	for s in 2:
-		b.box(0.68 if s == 0 else 0.022, 0.2, 0.022 if s == 0 else 0.68, 0.5 + s * 0.33, 1.49, 0.83 - s * 0.33, Color(0.84, 0.7, 0.44), MB.PANDAN)
+		b.box(0.67 if s == 0 else 0.022, 0.2, 0.022 if s == 0 else 0.67, 0.5 + s * 0.33, 1.49, 0.83 - s * 0.33, Color(0.84, 0.7, 0.44), MB.PANDAN)
 		b.box(0.72 if s == 0 else 0.04, 0.03, 0.04 if s == 0 else 0.72, 0.5 + s * 0.33, 1.69, 0.83 - s * 0.33, WD, MB.WOOD)
 	b.box(0.66, 0.2, 0.02, 0.5, 1.49, 0.17, Color(0.7, 0.58, 0.38), MB.PANDAN)
 	b.box(0.02, 0.2, 0.66, 0.17, 1.49, 0.5, Color(0.7, 0.58, 0.38), MB.PANDAN)
@@ -1922,7 +1935,7 @@ static func _kedai(b: MB) -> void:
 	# plinth and tiled arcade floor
 	b.box(xf + 0.1 - xb, 0.07, ln + 0.1, (xf + 0.1 + xb) * 0.5, 0, zc, STONEC, MB.STONE)
 	var f0 := Color(0.74, 0.4, 0.28) if lvl == 1 else Color(0.9, 0.84, 0.7)
-	b.box(xf + 0.06 - xi, 0.012, ln, (xf + 0.06 + xi) * 0.5, 0.07, zc, f0, MB.CLAY, Vector3.ZERO, 0.0)
+	b.box(xf + 0.06 - xi, 0.012, ln - 0.012, (xf + 0.06 + xi) * 0.5, 0.07, zc, f0, MB.CLAY, Vector3.ZERO, 0.0)
 	if lvl >= 2:
 		for k in 14:
 			for r in 2:
@@ -2089,7 +2102,7 @@ static func _kedai(b: MB) -> void:
 		for a in 5:
 			pe.append(Vector2(cos(PI * (a + 0.5) / 5.0) * 0.14, 0.18 + sin(PI * (a + 0.5) / 5.0) * 0.1))
 		pe.append(Vector2(-0.2, 0.15)); pe.append(Vector2(-0.34, 0.08))
-		b.extrude(pe, 0.06, 0, 0, 0.05, pastel, MB.LIMEWASH, Vector3.ZERO, 0.05)
+		b.extrude(pe, 0.07, 0, 0, 0.055, pastel, MB.LIMEWASH, Vector3.ZERO, 0.05)
 		var rim := PackedVector3Array()
 		for q in range(2, pe.size()):
 			rim.append(Vector3(pe[q].x, pe[q].y + 0.01, 0.05))
@@ -2425,7 +2438,7 @@ static func _tebang(b: MB) -> void:
 	# the pennant
 	b.cyl(0.014, 0.018, 0.86, 0.76, 0, 0.36, Color(0.72, 0.6, 0.38), MB.WOOD, 5)
 	b.box(0.26, 0.15, 0.012, 0.63, 0.68, 0.36, Color(0.86, 0.2, 0.16), MB.COTTON)
-	b.box(0.26, 0.03, 0.013, 0.63, 0.74, 0.36, Color(0.96, 0.92, 0.82), MB.COTTON)
+	b.box(0.264, 0.03, 0.018, 0.63, 0.74, 0.36, Color(0.96, 0.92, 0.82), MB.COTTON)
 
 static func _perigi(b: MB) -> void:
 	# village well with a windlass under a little hip roof
@@ -2543,18 +2556,23 @@ static func _taman(b: MB, rng: RandomNumberGenerator) -> void:
 			_h_lantern(b, wx + s * 0.36, 0.68, wz + 0.3, 0.7, Color(1.0, 0.72, 0.3))
 		_h_payung(b, 1.74, 0.86, 0.95)
 
-## Single tall bloom with two leaves for flower beds.
+## A small full clump of flowers for the beds.
 static func _h_flower(b: MB, x: float, z: float, h: float, col: Color) -> void:
 	b.sway = 0.3
-	var a := x * 12.0 + z * 7.0
-	var d := Vector3(cos(a), 0, sin(a))
+	var own := RandomNumberGenerator.new()
+	own.seed = int(x * 517.0) * 31 + int(z * 517.0)
+	var top := Bodies.enter(b)
+	if top:
+		Bodies.bed_flower(b.bodies, x, z, h)
 	var root := Vector3(x, 0, z)
-	var tip := root + Vector3.UP * (h + 0.02) + d * 0.028
-	Props.stem(b, root, tip, 0.004)
-	for k in 5:
-		var dir := d.rotated(Vector3.UP, 2.4 * k)
-		Props.blade(b, root, root + dir * 0.076 + Vector3.UP * (0.055 + 0.014 * k), dir.cross(Vector3.UP) * 0.026, Props._g("396326"), Props._g("94b64b"), 0.6)
-	Props._flower(b, tip, (Vector3.UP + d * 0.5).normalized(), 0.061, col)
+	Green.cushion(b, root, 0.065, h * 0.95, 26, 0.0095, Props._g("396326"), Props._g("8fb64b"), own, 0.7)
+	for k in 3:
+		var d := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4 + x * 12.0 + z * 7.0)
+		var tip := root + d * 0.036 + Vector3.UP * (h + 0.022 - 0.022 * k)
+		Props.stem(b, root, tip, 0.0035)
+		Green.posy(b, tip, (Vector3.UP + d * 0.5).normalized(), 0.022, 0.021, 4, col, own)
+	if top:
+		Bodies.leave(b)
 	b.sway = 0.0
 
 ## Lamp post tile: village lamp, then twin arms on a stone base, then a gilded four-armed royal lamp.
@@ -2626,7 +2644,8 @@ static func _h_jalan(b: MB, lvl: int) -> void:
 			var z: float = gz + jit.call(k + 20, 0.09) - 0.045
 			var r: float = (0.085 if lvl == 1 else 0.125) + jit.call(k + 40, 0.025)
 			var col := Color(0.72, 0.66, 0.55) if lvl == 1 else Color(0.8, 0.74, 0.62)
-			b.cyl(r * 0.9, r, 0.03 if lvl == 1 else 0.036, x, 0.0, z, col.darkened(jit.call(k + 60, 0.22)), MB.DRESSED, 5 + k % 2, Vector3(0, jit.call(k + 80, TAU), 0), 0.3)
+			# (paving stones that touch lie a little higher or lower than each other: level, their edges would flicker)
+			b.cyl(r * 0.9, r, 0.03 if lvl == 1 else 0.033 + (k * 3 % 7) * 0.0012, x, 0.0, z, col.darkened(jit.call(k + 60, 0.22)), MB.DRESSED, 5 + k % 2, Vector3(0, jit.call(k + 80, TAU), 0), 0.3)
 		return
 	b.box(0.84, 0.034, 0.84, 0.5, 0.0, 0.5, Color(0.72, 0.38, 0.27), MB.BRICK, Vector3.ZERO, 0.0)
 	for k in 28:   # kerb
@@ -2871,7 +2890,7 @@ static func _h_court(b: MB, cx: float, lvl: int, z0: float, post: Color, trim: C
 			for k in 8:
 				for s: float in [-1.0, 1.0]:
 					b.quad(0.1, 0.1, cx + s * 0.39, 0.03, z0 + 0.02 + k * 0.127, [Color(0.14, 0.46, 0.48), Color(0.8, 0.3, 0.2)][k % 2], MB.GLAZE)
-			b.box(0.5, 0.034, 4.0 - z0 + 0.06, cx, 0, (4.0 + z0 - 0.06) * 0.5, Color(0.72, 0.1, 0.13), MB.SONGKET)
+			b.box(0.5, 0.034, 4.0 - z0 + 0.066, cx, 0, (4.0 + z0 - 0.054) * 0.5, Color(0.72, 0.1, 0.13), MB.SONGKET)
 	if lvl >= 4:
 		# paved court with a patterned brick field and lime edging
 		b.box(3.7, 0.014, 1.3, cx, 0, 3.22, Color(0.8, 0.44, 0.32) if lvl == 5 else Color(0.8, 0.7, 0.54), MB.BRICK if lvl == 5 else MB.STONE)
@@ -2988,8 +3007,18 @@ static func _h_cannon(b: MB, x: float, z: float, ry: float) -> void:
 static func _h_topiary(b: MB, x: float, z: float) -> void:
 	b.cyl(0.085, 0.06, 0.12, x, 0, z, Color(0.14, 0.34, 0.62), MB.GLAZE, 7)
 	b.cyl(0.014, 0.018, 0.16, x, 0.11, z, WD, MB.WOOD, 4)
-	b.sph(0.12, x, 0.32, z, Color(0.24, 0.5, 0.24), MB.LEAF, Vector3.ONE, 7, 5, 0.2, 3)
-	b.sph(0.075, x, 0.47, z, Color(0.3, 0.58, 0.27), MB.LEAF, Vector3.ONE, 6, 4, 0.2, 5)
+	var own := RandomNumberGenerator.new()
+	own.seed = int(x * 517.0) * 31 + int(z * 517.0) + 3
+	var pal := [Color(0.13, 0.34, 0.17), Color(0.23, 0.5, 0.24), Color(0.42, 0.66, 0.32)]
+	b.sway = 0.1
+	var top := Bodies.enter(b)
+	if top:
+		Bodies.topiary(b.bodies, x, z)
+	Props._mass(b, Vector3(x, 0.32, z), Vector3.ONE * 0.12, 20, 0.066, pal, 0.18, 0.56, own, 7)
+	Props._mass(b, Vector3(x, 0.47, z), Vector3.ONE * 0.075, 11, 0.055, pal, 0.18, 0.56, own, 6)
+	if top:
+		Bodies.leave(b)
+	b.sway = 0.0
 
 # ---------- ships (bow toward +z) ----------
 
@@ -3346,7 +3375,7 @@ static func _w_rm() -> float:
 
 ## Straight round bar between two points: struts, poles, ropes, handles.
 static func _w_bar(b: MB, p0: Vector3, p1: Vector3, r: float, col: Color, seg := 4, r1 := -1.0, mat := MB.WOOD, caps := false) -> void:
-	b.tube(PackedVector3Array([p0, p1]), r, col, mat, seg, r1, 0.2, caps)
+	b.tube(PackedVector3Array([p0, p1]), r, col, mat, seg, r1, 0.2, caps or maxf(r1, r if r1 < 0.0 else 0.0) >= 0.02)   # (a post thick enough to look into has a top)
 
 ## Slack rope between two points.
 static func _w_rope(b: MB, p0: Vector3, p1: Vector3, sag := 0.08, r := 0.007, col := W_ROPE) -> void:
@@ -3420,7 +3449,7 @@ static func _w_disc(b: MB, p: Vector3, dir: Vector3, r: float, col: Color, mat :
 	_w_poly(b, pts, col, mat, dir)
 
 ## A felled log with bark and pale, ringed end grain.
-static func _w_log(b: MB, p0: Vector3, p1: Vector3, r: float, bark := W_BARK, wood := WL, both := false) -> void:
+static func _w_log(b: MB, p0: Vector3, p1: Vector3, r: float, bark := W_BARK, wood := WL, both := true) -> void:
 	var d := (p1 - p0).normalized()
 	var u := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
 	var v := d.cross(u).normalized()
@@ -3487,14 +3516,19 @@ static func _w_gable(b: MB, w: float, h: float, d: float, x: float, y: float, z:
 static func _w_bud(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.028, 0) * s, Vector2(0.036, 0.03) * s, Vector2(0.014, 0.055) * s, Vector2(0.024, 0.08) * s, Vector2(0.003, 0.15) * s]), x, y, z, ROYAL, MB.GOLD, 6)
 
-## Tuft of grass: arched, rooted blades.
-static func _w_blades(b: MB, x: float, y: float, z: float, n: int, h: float, k: int, col := W_GRASS, spread := 0.05) -> void:
-	for i in n:
-		var a := TAU * _w_h(k * 7 + i, 1)
-		var o := Vector3(x + (_w_h(k + i * 3, 2) - 0.5) * 2.0 * spread, y, z + (_w_h(k + i * 5, 3) - 0.5) * 2.0 * spread)
-		var side := Vector3(cos(a), 0, sin(a)) * h * 0.105
-		var tip := o + Vector3(-sin(a) * h * 0.45, h * (0.7 + 0.5 * _w_h(k + i, 4)), cos(a) * h * 0.45)
-		Props.blade(b, o, tip, side, col.darkened(0.32), col.lightened(0.18 * _w_h(k + i, 5)), 0.76)
+## Tuft of grass: a soft little cushion. (splay: how far its blades lean out)
+static func _w_blades(b: MB, x: float, y: float, z: float, n: int, h: float, k: int, col := W_GRASS, spread := 0.05, splay := 0.8) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = k * 131 + 7
+	var still := b.sway
+	b.sway = maxf(still, 0.5)
+	var top := Bodies.enter(b)
+	if top:
+		Bodies.blades(b.bodies, x, y, z, n, h, k, spread)
+	Green.cushion(b, Vector3(x, y, z), spread * 0.95, h * 1.08, n * 4, maxf(0.0065, h * 0.055), col.darkened(0.36), col.lightened(0.14), own, splay)
+	if top:
+		Bodies.leave(b)
+	b.sway = still
 
 ## Flames: two nested teardrops.
 static func _w_flame(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
@@ -3511,6 +3545,7 @@ static func _w_fire(b: MB, x: float, z: float, s := 1.0) -> void:
 		var a := TAU * k / 3.0 + 0.4
 		_w_bar(b, Vector3(x + cos(a) * 0.12 * s, 0.02, z + sin(a) * 0.12 * s), Vector3(x - cos(a) * 0.02, 0.1 * s, z - sin(a) * 0.02), 0.018 * s, W_BARK, 4, -1.0, MB.WOOD, true)
 	_w_flame(b, x, 0.03, z, s)
+	b.smoke(x + 0.02 * s, 0.03 + 0.17 * s, z, Smoke.HEARTH, 0.55 * s, 0.8)
 
 ## Fire basket on a pole.
 static func _w_torch(b: MB, x: float, y: float, z: float, h := 0.6) -> void:
@@ -3572,7 +3607,7 @@ static func _w_shield(b: MB, x: float, y: float, z: float, r: float, col: Color,
 	var rot := Vector3(0, 0, -PI * 0.5) if face_x else Vector3(PI * 0.5, 0, 0)
 	var f := Vector3(1, 0, 0) if face_x else Vector3(0, 0, 1)
 	b.lathe(PackedVector2Array([Vector2(r, 0), Vector2(r * 0.86, r * 0.12), Vector2(r * 0.45, r * 0.24)]), x, y, z, col, MB.WOOD, 10, rot, 0.0)
-	_w_disc(b, Vector3(x, y, z) + f * (r * 0.245), f, r * 0.42, ROYAL, MB.GOLD, 8)
+	_w_disc(b, Vector3(x, y, z) + f * (r * 0.275), f, r * 0.42, ROYAL, MB.GOLD, 8)
 	b.torus(r * 0.93, r * 0.07, x + f.x * r * 0.05, y, z + f.z * r * 0.05, ROYAL.darkened(0.12), MB.GOLD, 8, 3, rot)
 
 ## Barrel drum with a pale skin and gold hoops, standing upright.
@@ -4106,7 +4141,7 @@ static func _c_archwin(b: MB, x: float, y: float, z: float, w: float, h: float, 
 ## kind: 0 limewashed with a coping, 1 Chinese wall under a little tile roof, 2 temple wall in red and white stripes.
 static func _c_wall(b: MB, x: float, z: float, ln: float, face_x: bool, h: float, kind: int, wall: Color, cap: Color, gold := false) -> void:
 	var old := _h_in(b, x, 0, z, PI * 0.5 if face_x else 0.0)
-	b.box(ln, 0.06, 0.13, 0, 0, 0, STONEC, MB.DRESSED)
+	b.box(ln + 0.008, 0.06, 0.138, 0, 0, 0, STONEC, MB.DRESSED)   # (the foot stands out a little on every side)
 	b.box(ln, h, 0.085, 0, 0, 0, wall, MB.PLASTER, Vector3.ZERO, 0.1)
 	var n := maxi(2, int(round(ln / 0.3)))
 	match kind:
@@ -4221,7 +4256,7 @@ static func _c_masjid(b: MB) -> void:
 		for k in 5:
 			b.cyl(0.085, 0.095, 0.02, cx + 0.06 * (1 if k % 2 == 0 else -1), 0, 2.94 - k * 0.13, STONEC.darkened(0.12 * _w_h(k, 7)), MB.DRESSED, 6)
 	elif lvl == 2:
-		b.box(0.56, 0.025, 2.98 - zf, cx, 0, (2.98 + zf) * 0.5, STONEC, MB.STONE)
+		b.box(0.56, 0.025, 2.97 - zf, cx, 0, (2.97 + zf) * 0.5, STONEC, MB.STONE)
 	else:
 		_c_paving(b, 0.12, zf + 0.1, 2.84, 2.84, 13, Color(0.9, 0.85, 0.74), Color(0.62, 0.74, 0.66))
 	# plinth with a moulded edge
@@ -4405,7 +4440,7 @@ static func _c_masjid(b: MB) -> void:
 	# beduk drum house
 	var dx := 0.42
 	var dz := 2.36
-	b.box(0.6, 0.07, 0.5, dx, 0, dz, STONEC, MB.STONE)
+	b.box(0.62, 0.07, 0.5, dx, 0, dz, STONEC, MB.STONE)
 	for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		b.box(0.036, 0.5, 0.036, dx + c.x * 0.24, 0.07, dz + c.y * 0.2, post, MB.WOOD)
 	for s: float in [-1.0, 1.0]:
@@ -4486,7 +4521,10 @@ static func _c_swallow(b: MB, w: float, h: float, d: float, x: float, y: float, 
 		var yy := y + h + lift * pow(absf(u * 2.0 - 1.0), 2.2)
 		pts.append(Vector3(x - hw + w * u, yy + 0.1, z + 0.024))
 		crest.append(Vector3(x - hw + w * u, yy + 0.105, z))
-	_h_strip(b, pts, 0.09, Vector3(0, 0, 1), C_WHITE if rich == 1 else C_JOY[2], MB.CARVE if rich > 1 else MB.LIMEWASH, 2.3)
+	for s: float in [1.0, -1.0]:   # the painted band, on both sides of the ridge
+		_h_strip(b, pts, 0.09, Vector3(0, 0, s), C_WHITE if rich == 1 else C_JOY[2], MB.CARVE if rich > 1 else MB.LIMEWASH, 2.3)
+		for k in 9:
+			pts[k].z = z - 0.024
 	b.tube(crest, 0.022, tc, tm, 5, -1.0, 0.1, false)
 	for s: float in [-1.0, 1.0]:
 		var e := Vector3(x + s * hw, y + h + lift, z)
@@ -4546,17 +4584,6 @@ static func _c_lion(b: MB, x: float, z: float, s := 1.0, turn := 0.0) -> void:
 	b.torus(0.052, 0.009, 0, 0.275, 0.018, Color(0.8, 0.16, 0.12), MB.COTTON, 8, 3, Vector3(0.3, 0, 0))
 	b.base = old
 
-## Rising smoke: thin pale ribbons that drift with the wind.
-static func _c_smoke(b: MB, x: float, y: float, z: float, h: float, n := 2, r := 0.024) -> void:
-	for k in n:
-		var pts := PackedVector3Array()
-		for i in 7:
-			var t := i / 6.0
-			pts.append(Vector3(x + (k - (n - 1) * 0.5) * 0.05 + sin(t * 5.5 + k * 1.3) * 0.075 * (0.25 + t), y + h * t * (1.0 - 0.18 * k), z + cos(t * 4.5 + k) * 0.05 * t))
-		b.sway = 0.3
-		b.tube(pts, r, Color(0.93, 0.92, 0.88), MB.COL, 4, 0.004, 0.05, false)
-		b.sway = 0.0
-
 ## Great bronze censer on three legs, with loop handles and burning joss sticks.
 static func _c_urn(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	var old := b.base
@@ -4575,7 +4602,9 @@ static func _c_urn(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 		var p := Vector3(cos(a), 0, sin(a)) * (0.02 + 0.011 * k)
 		b.cyl(0.004, 0.004, 0.12 + 0.012 * (k % 3), p.x, 0.31, p.z, Color(0.8, 0.2, 0.14), MB.COL, 3)
 		b.cyl(0.0, 0.008, 0.018, p.x, 0.43 + 0.012 * (k % 3), p.z, Color(1.0, 0.45, 0.12), MB.FIRE, 3)
-	_c_smoke(b, 0, 0.45, 0, 0.55, 3)
+	b.smoke(0.02, 0.45, 0.01, Smoke.INCENSE, 1.9, 1.0, 0.4)
+	b.smoke(-0.05, 0.45, 0.02, Smoke.INCENSE, 1.3, 1.0, 0.4)
+	b.smoke(0.0, 0.46, -0.05, Smoke.INCENSE, 1.6, 0.9, 0.4)
 	b.base = old
 
 ## Joss-paper furnace shaped like a little six-sided pagoda.
@@ -4603,7 +4632,7 @@ static func _c_burner(b: MB, x: float, z: float, tiers: int, tile: Color) -> voi
 		y += 0.11
 		r *= 0.76
 	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.066, 0.035), Vector2(0.02, 0.07), Vector2(0.034, 0.1), Vector2(0.002, 0.16)]), x, y - 0.01, z, ROYAL, MB.GOLD, 7)
-	_c_smoke(b, x, y + 0.14, z, 0.35, 1)
+	b.smoke(x, y + 0.13, z, Smoke.HEARTH, 0.6, 0.9)   # paper burns fast and thin
 
 ## Round lattice window (moon window) facing +z in the current frame.
 static func _c_moon(b: MB, x: float, y: float, z: float, r: float, rim: Color, bars: Color) -> void:
@@ -5136,7 +5165,8 @@ static func _c_tukang(b: MB) -> void:
 		_h_card(b, 0.016, 0.07, (k - 2) * 0.08, 0, 0.01, WD, MB.WOOD)
 	b.base = old
 	_h_roof(b, 0.62, 0.17, 0.44, cx + 0.12, ry + 0.5, cz, _th(1).lightened(0.05), false, 0.05, {"trim": trim, "vent": false, "fin": lvl == 3, "thick": 0.035})
-	_c_smoke(b, cx + 0.3, ry + 0.66, cz, 0.5, 2, 0.02)
+	b.smoke(cx + 0.34, ry + 0.46, cz, Smoke.FURNACE, 1.0)   # out of the vent, at both its ends
+	b.smoke(cx - 0.1, ry + 0.46, cz, Smoke.FURNACE, 0.7, 0.85)
 	# clay furnace, mouth toward the viewer, with heaped coals
 	var ux := 1.2
 	var uz := 0.46
@@ -5386,10 +5416,10 @@ static func _c_sinseh(b: MB) -> void:
 		# herb garden beds edged with brick
 		for k in 2:
 			var bz := 0.3 + 0.3 * k
-			b.box(0.34, 0.06, 0.24, 1.72, 0, bz, Color(0.74, 0.42, 0.3), MB.BRICK)
-			b.box(0.29, 0.012, 0.19, 1.72, 0.06, bz, Color(0.36, 0.26, 0.18), MB.EARTH)
+			b.box(0.29, 0.06, 0.24, 1.7, 0, bz, Color(0.74, 0.42, 0.3), MB.BRICK)
+			b.box(0.25, 0.012, 0.19, 1.7, 0.06, bz, Color(0.36, 0.26, 0.18), MB.EARTH)
 			for q in 6:
-				var hx := 1.62 + 0.095 * (q % 3)
+				var hx := 1.615 + 0.085 * (q % 3)
 				var hz := bz - 0.045 + 0.09 * floorf(q / 3.0)
 				b.sph(0.045, hx, 0.1, hz, [Color(0.36, 0.6, 0.28), Color(0.5, 0.68, 0.3), Color(0.3, 0.5, 0.32)][(q + k) % 3], MB.LEAF, Vector3(0.9, 1.1, 0.9), 5, 3, 0.4, q)
 				if q % 2 == 0:
@@ -5512,8 +5542,8 @@ static func _c_chetti(b: MB) -> void:
 			# stepped parapet gables painted in bands
 			for s: float in [-1.0, 1.0]:
 				for k in 4:
-					var pd: float = [1.0, 0.72, 0.46, 0.2][k]
-					b.box(0.08, 0.13, pd, cx + s * w * 0.5, ry + 0.02 + 0.13 * k, mz, C_JOY[[0, 2, 1, 3][k]].lerp(C_WHITE, 0.15), MB.LIMEWASH, Vector3.ZERO, 0.1)
+					var pd: float = [0.985, 0.72, 0.46, 0.2][k]
+					b.box(0.09, 0.13, pd, cx + s * w * 0.5, ry + 0.02 + 0.13 * k, mz, C_JOY[[0, 2, 1, 3][k]].lerp(C_WHITE, 0.15), MB.LIMEWASH, Vector3.ZERO, 0.1)
 					b.box(0.11, 0.022, pd + 0.03, cx + s * w * 0.5, ry + 0.14 + 0.13 * k, mz, C_WHITE, MB.LIMEWASH)
 				_c_kalasam(b, cx + s * w * 0.5, ry + 0.56, mz, 1.0)
 			# front pediment with the trader's gilt sunflower
@@ -5818,7 +5848,7 @@ static func _c_lombong(b: MB) -> void:
 	_c_arch(b, 0.14, 0.14, 0, 0.01, 0.185, Color(1.0, 0.42, 0.08), MB.FIRE)
 	_c_archrim(b, 0.14, 0.14, 0, 0.01, 0.18, 0.018, Color(0.55, 0.32, 0.22), MB.COL)
 	b.base = old
-	_c_smoke(b, ux, 0.56, uz, 0.5, 2, 0.02)
+	b.smoke(ux, 0.54, uz, Smoke.FURNACE, 0.8)
 	for k in 4:
 		var a := k * 1.7
 		b.sph(0.035, ux + 0.2 + 0.03 * cos(a), 0.02, uz + 0.17 + 0.05 * sin(a), Color(0.17, 0.14, 0.14), MB.COL, Vector3.ONE, 5, 3, 0.3, k)

@@ -45,7 +45,7 @@ static func build(b: MB, _lvl: int) -> void:
 	b.box(0.014, 0.84, 0.74, 0.62, 0, 0.52, wall, MB.WEAVE)
 	b.box(0.014, 0.74, 0.44, 0.045, 0, 0.36, wall, MB.WEAVE)
 	for y: float in [0.28, 0.82]:
-		Models._w_bar(b, Vector3(0.62, y, 0.14), Vector3(0.62, y, 0.9), 0.009, ModelsCloth.BAMBOO, 5, -1.0, MB.BAMBOO)
+		Models._w_bar(b, Vector3(0.62, y, 0.14), Vector3(0.62, y, 0.9), 0.012, ModelsCloth.BAMBOO, 5, -1.0, MB.BAMBOO)
 	Models._w_bar(b, Vector3(0.62, 0.0, 0.89), Vector3(0.62, 0.97, 0.89), 0.018, post, 6)
 	Models._w_bar(b, Vector3(0.14, 0.86, 0.92), Vector3(0.66, 0.86, 0.92), 0.011, ModelsCloth.BAMBOO, 6, -1.0, MB.BAMBOO, true)
 	for k in 2:   # the hanging cloths before it: these are the stall's own and stay

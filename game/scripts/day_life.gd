@@ -1325,9 +1325,9 @@ func _build_fire(sc: Scene) -> void:
 		sc.flame.position.y = 0.03
 		sc.flame.scale = Vector3.ONE * 0.01
 		if not few():
-			var smoke := _put(sc.things, Fx._smoke_column())
-			smoke.position.y = 0.45
-			smoke.scale = Vector3.ONE * 0.36
+			var smoke := _put(sc.things, Smoke.wisp(Smoke.HEARTH))
+			smoke.position.y = 0.2
+			smoke.scale = Vector3.ONE * 0.55
 	if few() or Agents.HEADLESS:
 		return
 	sc.light = OmniLight3D.new()

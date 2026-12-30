@@ -12,7 +12,7 @@ const ALL := ["melayu", "cina", "india", "kadazan", "iban"]
 # yd: day of the year. comm: who celebrates. off: from when to when they do not work (day fraction, negative = before
 # dawn). big: fireworks and the grand evening. half: a quiet one. music and card: ids in sfx.gd and cards.gd.
 const CAL := [
-	{"id": "ponggal", "yd": 2, "comm": ["india"], "off": [-0.05, 0.16], "decor": "thaipusam", "pal": "thaipusam", "music": "fest_thaipusam", "card": "kolam"},
+	{"id": "ponggal", "yd": 2, "comm": ["india"], "off": [-0.05, 0.16], "decor": "ponggal", "pal": "thaipusam", "music": "fest_thaipusam", "card": "kolam"},
 	{"id": "thaipusam", "yd": 4, "comm": ["india"], "off": [-0.05, 0.24], "decor": "thaipusam", "pal": "thaipusam", "music": "fest_thaipusam", "card": "thaipusam", "major": true},
 	{"id": "cny", "yd": 6, "comm": ["cina"], "off": [-0.05, 0.5], "decor": "cny", "pal": "cny", "music": "fest_cny", "card": "cny", "big": true, "major": true},
 	{"id": "chapgoh", "yd": 8, "comm": ["cina"], "off": [0.0, 0.0], "decor": "lantern", "pal": "cny", "music": "fest_cny", "card": "cny"},
@@ -672,6 +672,7 @@ func stop_all(now := false) -> void:
 			for p: Part in l:
 				p.u.node.queue_free()
 			l.clear()
+		Staged.Remains.sweep(get_tree())
 	today = {}
 	tomorrow = {}
 
@@ -778,6 +779,13 @@ func hidden(i: int, j: int, solemn := false) -> float:
 				h += 0.5 if k < 4 and float(Terrain.site().get("palms", 0.13)) > 0.1 else 0.1   # palms
 	return h
 
+## High forest stands between this tile and the camera.
+func _under_trees(i: int, j: int) -> bool:
+	for k in range(1, 6):
+		if g.terrain.tile(i + k, j + k) == Terrain.JUNGLE:
+			return true
+	return false
+
 ## The free ground of w x d tiles nearest to a point, or as nearly free as there is.
 func open_ground(w: int, d: int, near: Vector2, key := "") -> Venue:
 	if key != "" and _venue.has(key):
@@ -795,6 +803,8 @@ func open_ground(w: int, d: int, near: Vector2, key := "") -> Venue:
 					s += 6.0
 				else:
 					s += hidden(i + q % w, j + q / w) * 9.0 / (w * d)
+					if key == "pit" and _under_trees(i + q % w, j + q / w):   # the walk over the embers is to be seen
+						s += 16.0 / (w * d)
 					if g.occ.has(Vector2i(i + q % w, j + q / w)):
 						s += 0.3
 				if s >= bs:

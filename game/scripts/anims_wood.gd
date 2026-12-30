@@ -117,9 +117,8 @@ static func _item(id: String) -> ArrayMesh:
 				b.box(0.03, 0.022, 0.026, cos(k * 1.3) * 0.045, 0.11, sin(k * 1.3) * 0.045, ModelsWood.COAL.lightened(0.05), MB.STONE, Vector3(0.4, k * 0.9, 0.3))
 		"rattan_strand":   # hangs one unit down (stretched between the joint and the hand)
 			b.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, -1, 0)]), 0.0042, ModelsWood.RATTAN, MB.ROPE, 4, -1.0, 0.2, false)
-		"smoke_puff":   # soft grey puffs, one above the other
-			for k in 5:
-				b.sph(0.026 - 0.003 * k, [0.0, 0.02, -0.016, 0.01, -0.006][k], 0.02 * k, [0.0, 0.012, -0.008, 0.016, 0.0][k], Color(0.6, 0.585, 0.57).lightened(0.05 * k), MB.COL, Vector3(1.15, 0.8, 1.15), 7, 5, 0.12, k, 0.05)
+		"smoke_puff":   # out of the hole that is poked
+			b.smoke(0, 0, 0, Smoke.HEARTH, 0.26, 1.1)
 		"bits_coal":
 			AnimsWork._bits(b, ModelsWood.COAL.lightened(0.04), 9, 0.2, Vector3(1.2, 0.8, 1))
 		"bits_earth":
@@ -365,9 +364,9 @@ static func _tend_mound(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	p[J.PROP_P] = Vector3(0, 0.2, MOUND_Z)
 	if puff > 0.0 and puff < 1.0:
 		r.show("prop2", "smoke_puff")
-		p[J.PROP2_P] = Vector3(0.0, 0.2 + puff * 0.3, MOUND_Z - 0.01 - puff * 0.03)
-		p[J.PROP2_R] = Vector3(0, puff * 1.5, 0)
-		p[J.PROP2_S] = Vector3.ONE * (0.5 + 2.4 * puff) * (1.0 - smoothstep(0.6, 1.0, puff))
+		p[J.PROP2_P] = Vector3(0.0, 0.2, MOUND_Z - 0.01)
+		p[J.PROP2_R] = Vector3.ZERO
+		p[J.PROP2_S] = Vector3.ONE * maxf(0.01, (0.5 + 0.7 * puff) * smoothstep(0.0, 0.15, puff) * (1.0 - smoothstep(0.6, 1.0, puff)))
 	elif c < 3.5:
 		r.show("prop2", "bits_earth")
 		var since := fposmod(c - 0.7, 0.8)

@@ -786,6 +786,38 @@ func to_save() -> Array:
 		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home), u.pin, u.pid, u.since, u.wed, u.kid, u.garb])
 	return out
 
+## What is in people's arms while the kampung is being saved (they start again with empty hands): {building: {good: amount}},
+## null = the town's stores. What is on its way to a workshop, a house jar or a building's own pile counts as there already, as
+## far as there is room; what is on its way to the stores as lying where it came from (as a sledge's load does:
+## Moving.stock_for_save); the rest as in the stores.
+func hands_for_save() -> Dictionary:
+	var out := {}
+	for l: Array[Unit] in [folk, kin, heroes]:
+		for u in l:
+			if u.loot <= 0.0 or u.gone:
+				continue
+			var r := u.cargo if u.cargo != "" else ("air" if u.wt != 0 else "daging")   # (as _drop_load has it)
+			if not D.RES.has(r):
+				continue
+			var to: Game.Bld = u.home if u.wt != 0 else u.dst
+			if to != null and g.blds.has(to) and not D.is_store(to.id):
+				var room := g.homewater.room(to) if u.wt != 0 or (r == "air" and g.homewater.is_home(to)) else g.stock_cap(to, r)
+				var got := clampf(room - g.stock_of(to, r) - float((out.get(to, {}) as Dictionary).get(r, 0.0)), 0.0, u.loot)
+				_lay(out, to, r, got)
+				_lay(out, u.src if to != u.src else null, r, u.loot - got)
+			else:
+				_lay(out, u.src, r, u.loot)
+	return out
+
+func _lay(out: Dictionary, b: Game.Bld, r: String, n: float) -> void:
+	if n <= 0.0:
+		return
+	if b != null and (not g.blds.has(b) or D.is_store(b.id)):
+		b = null
+	if not out.has(b):
+		out[b] = {}
+	out[b][r] = float(out[b].get(r, 0.0)) + n
+
 var _pid := 0
 
 ## A number nobody has had before.
@@ -1569,7 +1601,10 @@ func _animate(u: Unit, dt: float) -> void:
 			up = maxf(up, _boards(u))   # on the way to a place behind the screen of the shadow play, or away from it
 		if u.sl != up:
 			u.sl = move_toward(u.sl, up, dt * 1.6)
-		if not HEADLESS and u.node.visible and (u.seen or Anim.in_photo(u.node.position)):   # nobody poses out of the picture
+		var drawn: bool = not HEADLESS and u.node.visible and (u.seen or Anim.in_photo(u.node.position))
+		if u.pack != "" and (drawn or g.run == null) and not (u.pack_own and u.led) and u.state != "haul" and u.state != "bring" and not u.state.begins_with("thread_") and u.anim != "set_down" and u.anim != "lift_up" and u.role in ["villager", "clergy", "kin"]:
+			u.pack = ""   # carry: set down (out of the picture too: who has something in hand is not sent for water, HomeWater._call; a short run goes as it always went)
+		if drawn:   # nobody poses out of the picture
 			if g.sky.raining and (u.anim == "walk" or u.anim == "stroll") and u.role != "clergy" and u.role != "lanun" and not (u.state in BEATING):
 				u.anim = "rain_walk"
 			if g.haz.level > 0.0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk") and g.haz.under_at(u.pos):
@@ -1593,8 +1628,6 @@ func _dress(u: Unit) -> void:
 	if u.role != "villager" and u.role != "clergy" and u.role != "kin":
 		return
 	var b := u.beat if u.state in BEATING else null
-	if u.pack != "" and not (u.pack_own and u.led) and u.state != "haul" and u.state != "bring" and not u.state.begins_with("thread_") and u.anim != "set_down" and u.anim != "lift_up":
-		u.pack = ""   # carry: set down
 	if u.pack == u.worn_p and u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t and u.afloat == u.worn_f:
 		return
 	u.worn_f = u.afloat   # boats
@@ -1606,6 +1639,7 @@ func _dress(u: Unit) -> void:
 	u.worn_h = u.hold
 	u.worn_s = u.state
 	var n := u.node
+	Chars.set_tidy(n, u.role == "villager" and (u.state.begins_with("mk_") or (u.state == "work" and u.work != null and not u.work.id in AFIELD)))
 	u.clocked = (b != null and b.clk and not u.walking) or u.song or (u.tipsy > 0 and u.anim == "tuak_toast")   # (a table raises its cups together)
 	var both := ""
 	var head := ""
@@ -1661,6 +1695,7 @@ func _ferry_item() -> String:
 			return out, "prop")
 	return "ferry_boat"
 
+const AFIELD := ["tebang", "balak", "semaian", "sawah", "ladang", "kebun", "kandang", "perigi", "jeti", "pemburu", "lombong", "menara", "bomba"]   # where they work with the tool they carry
 const SEATED := ["ev_at", "ill_at", "led"]
 const BEATING := ["work", "yard", "lodge", "chore", "post", "chop", "play", "school", "led", "mk_go", "mk_at", "mk_home"]   # states in which a beat (see Life) is being played
 

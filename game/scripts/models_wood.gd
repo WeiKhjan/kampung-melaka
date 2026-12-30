@@ -304,7 +304,7 @@ static func _bangsal(b: MB, lvl: int) -> void:
 		Models._w_lantern(b, x0 + 0.1, ph - 0.04, z1 + 0.02, 0.05, Color(1.0, 0.68, 0.3))
 		# more timber waiting: logs in their bark, under the eaves at the side
 		for k in 3:
-			Models._w_log(b, Vector3(1.9, 0.06 + 0.1 * (k / 2), 0.3 + 0.13 * (k % 2) + 0.06 * (k / 2)), Vector3(1.9, 0.06 + 0.1 * (k / 2), 1.0 + 0.1 * (k % 2)), 0.06, BARK.lightened(0.05 * k))
+			Models._w_log(b, Vector3(1.8 + 0.126 * (k % 2) + 0.063 * (k / 2), 0.06 + 0.108 * (k / 2), 0.3 + 0.06 * k), Vector3(1.8 + 0.126 * (k % 2) + 0.063 * (k / 2), 0.06 + 0.108 * (k / 2), 1.0 + 0.05 * k), 0.06, BARK.lightened(0.05 * k))
 	for k in 3:
 		Models._w_blades(b, [0.08, 1.93, 0.1][k], 0, [0.9, 1.3, 1.95][k], 4, 0.12, k + 300)
 

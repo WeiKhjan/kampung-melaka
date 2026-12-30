@@ -36,6 +36,8 @@ static func decor_mesh(kind: String, w: float, d: float) -> ArrayMesh:
 		var b := MB.new()
 		if kind == "founding":
 			_d_founding(b, w, d)
+		elif kind == "ponggal":
+			ModelsTamil.decor(b, w, d)
 		else:
 			_d_lantern(b, w, d)
 		_cache[key] = b.build()
@@ -140,6 +142,7 @@ static func ponggal(b: MB) -> void:
 		b.box(0.08, 0.075, 0.06, cos(a) * 0.1, 0.0, sin(a) * 0.1, Color(0.72, 0.32, 0.2), MB.BRICK, Vector3(0, -a, 0))
 		_rod(b, Vector3(cos(a) * 0.17, 0.012, sin(a) * 0.17), Vector3(cos(a) * 0.03, 0.03, sin(a) * 0.03), 0.013, TIMBER, MB.WOOD, 5)
 		_rod(b, Vector3(cos(a + 1.0) * 0.4, 0, sin(a + 1.0) * 0.4), Vector3(0.02, 1.05, 0), 0.018, Color(0.5, 0.35, 0.42) if k % 2 else Color(0.55, 0.6, 0.3), MB.BAMBOO, 6, 0.012)
+	b.smoke(0, 0.29, 0, Smoke.STEAM, 1.1)
 	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.115, 0.045), Vector2(0.122, 0.1), Vector2(0.075, 0.155), Vector2(0.09, 0.18)]), 0, 0.075, 0, CLAY, MB.CLAY, 13)
 	b.torus(0.08, 0.012, 0, 0.225, 0, Color(0.96, 0.75, 0.12), MB.COL, 12, 4)   # turmeric tied round its neck
 	b.cyl(0.08, 0.08, 0.006, 0, 0.236, 0, Color(1.0, 0.98, 0.92), MB.COTTON, 13)   # the milk; FestActs._boil lets it rise and run over
@@ -249,6 +252,7 @@ static func ghost_table(b: MB) -> void:
 		var tip := Vector3((k - 2) * 0.018, 0.42, -0.08)
 		_rod(b, Vector3((k - 2) * 0.008, 0.27, -0.08), tip, 0.0036, Color(0.6, 0.16, 0.1), MB.COL, 3)
 		b.sph(0.0055, tip.x, tip.y, tip.z, Color(1.0, 0.35, 0.08), MB.FIRE, Vector3.ONE, 4, 2)
+	b.smoke(0, 0.42, -0.08, Smoke.INCENSE, 0.55, 0.85)
 	for k in 6:
 		b.box(0.09, 0.012, 0.06, 0.5 + 0.01 * (k % 2), k * 0.012, 0.12, [Color(0.95, 0.86, 0.6), Color(0.9, 0.72, 0.3)][k % 2], MB.COL, Vector3(0, 0.15 * k, 0))
 
@@ -276,6 +280,8 @@ static func lemang(b: MB) -> void:
 	b.box(0.9, 0.02, 0.16, 0, 0, -0.02, Color(0.28, 0.2, 0.17), MB.COL)
 	for k in 9:
 		b.sph(0.03, -0.38 + k * 0.095, 0.02, -0.02 + 0.03 * sin(k * 2.0), Color(1.0, 0.36, 0.08), MB.FIRE, Vector3(1.2, 0.6, 1), 5, 3)
+	for x: float in [-0.2, 0.18]:
+		b.smoke(x, 0.06, -0.02, Smoke.HEARTH, 0.45, 0.7)
 	for x: float in [-0.46, 0.46]:
 		_rod(b, Vector3(x, 0, 0.1), Vector3(x, 0.34, 0.1), 0.014, TIMBER, MB.WOOD)
 	_rod(b, Vector3(-0.5, 0.33, 0.1), Vector3(0.5, 0.33, 0.1), 0.014, TIMBER, MB.WOOD)

@@ -12,7 +12,7 @@ extends RefCounted
 ##
 ## The pieces hang on the building's own node (as its pile and its smoke do), so they move, turn and go with it. They
 ## are a handful of small meshes, each made once and shared. The smoke is one more column of the kitchen-smoke kind
-## (fx_smoke): thick while a batch burns and there is somebody to tend it, thin while it only smoulders (at night:
+## (Smoke): thick while a batch burns and there is somebody to tend it, thin while it only smoulders (at night:
 ## a mound is not put out when the workers go home), none at a mound that nobody works. On Saver there is no smoke
 ## and no steam, as at every other building.
 ##
@@ -27,8 +27,6 @@ const SQUARED := 0.82         # from here the near half is a squared timber
 const S_STACK := 0.25         # the mound: stacked up to here ...
 const S_TEND := 0.75          # ... burning up to here, then drawn (Life.STAGES says the same)
 const COVER := 0.1           # the fresh earth takes this much of the batch to come up, and to be opened again
-
-static var _column: ArrayMesh
 
 ## The pieces of one building: made when first asked for (and again after its node has been made anew).
 static func parts(b: Game.Bld) -> Dictionary:
@@ -60,14 +58,12 @@ static func parts(b: Game.Bld) -> Dictionary:
 		d["coal"] = _piece(root, "busut_coal")
 		(d["coal"] as MeshInstance3D).position = apron()
 		if not Prefs.low:
-			var mat := ShaderMaterial.new()
-			mat.shader = load("res://shaders/fx_smoke.gdshader")
+			var mat: ShaderMaterial = Smoke.material().duplicate()
 			mat.set_shader_parameter("amount", 0.0)
-			var smoke := MeshInstance3D.new()
-			smoke.mesh = _puffs(mat)
+			var smoke := Smoke.put(root, Smoke.wisp(Smoke.HEARTH))
+			smoke.material_override = mat
+			smoke.scale = Vector3.ONE * 1.25
 			smoke.position = Vector3(ModelsWood.DOME.x, ModelsWood.DOME_H - 0.04, ModelsWood.DOME.z)
-			smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(smoke)
 			d["smoke"] = smoke
 			d["smoke_mat"] = mat
 	b.node.set_meta(NAME, d)
@@ -159,8 +155,8 @@ static func update(g: Game, b: Game.Bld, dt: float) -> void:
 		var amount: float = move_toward(d["amount"], smoke_of(g, b), dt * 0.25)
 		d["amount"] = amount
 		mat.set_shader_parameter("amount", amount)
-		if Fx._smoke != null:   # the colour of the hour, as the kitchen smoke has it
-			var tint = Fx._smoke.get_shader_parameter("tint")
+		if Smoke.mat != null:   # the colour of the hour, as the kitchen smoke has it
+			var tint = Smoke.mat.get_shader_parameter("tint")
 			if tint != null:
 				mat.set_shader_parameter("tint", (tint as Vector3) * (0.78 if burning(p) else 0.9))
 
@@ -188,26 +184,17 @@ static func _shed(d: Dictionary, p: float) -> void:
 			# the wedges drop out and lie where they fell
 			wedge.transform = Transform3D(Basis.from_euler(Vector3(1.45 * fall, 0.6 * s * fall, 0)), at + Vector3(s * (ModelsWood.WEDGE_X + 0.04 * fall), lerpf(AnimsWood.wedge_y(GAP), 0.02, fall), 0.03 * s * fall))
 
-## One white puff where the water meets the charcoal.
+## A cloud of steam where the water meets the charcoal.
 static func _steam(b: Game.Bld) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = Anim.item("steam")
+	mi.mesh = Smoke.wisp(Smoke.STEAM)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = apron() + Vector3(0, 0.1, 0)
-	mi.scale = Vector3.ONE * 1.5
+	mi.position = apron() + Vector3(0, 0.05, 0)
+	mi.scale = Vector3.ONE * 0.4
 	b.node.add_child(mi)
 	var tw := mi.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(mi, "position:y", 0.75, 1.6).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mi, "scale", Vector3.ONE * 5.0, 1.6).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_property(mi, "scale", Vector3.ONE * 0.01, 0.5)
+	tw.tween_property(mi, "position:y", 0.3, 2.6)
+	tw.tween_property(mi, "scale", Vector3.ONE * 2.2, 0.9).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_property(mi, "scale", Vector3.ONE * 0.01, 0.8)
 	tw.chain().tween_callback(mi.queue_free)
-
-## Nine puffs for fx_smoke, all at the origin (as Fx makes its column), with this building's own material.
-static func _puffs(mat: ShaderMaterial) -> ArrayMesh:
-	var at := PackedVector3Array()
-	var sz := PackedFloat32Array()
-	for k in 9:
-		at.append(Vector3.ZERO)
-		sz.append(0.34 + 0.07 * (k % 3))
-	return Fx._puffs(at, sz, mat, AABB(Vector3(-0.6, -0.3, -1.2), Vector3(2.4, 2.8, 1.8)))
