@@ -403,7 +403,7 @@ static func _where(life: SmallLife, band: SmallLife.Band, town: bool) -> void:
 					if g.agents._world(on, float(e[0]), float(e[1])).distance_to(p) < 0.12 and band.what != "plough":
 						_fail("an egret stands in a farmer's place at %s" % p)
 				for kb: Node in life.get_tree().get_nodes_in_group("kerbau"):
-					if (kb as Kerbau).where().distance_to(p) < 0.2:
+					if life._buffalo(kb) != null and (kb as Kerbau).where().distance_to(p) < 0.2:
 						_fail("an egret stands in the buffalo at %s" % p)
 			continue
 		if id == "tupai":
@@ -525,6 +525,72 @@ static func _try(m: Node, life: SmallLife, id: String, town: bool) -> Dictionary
 	if band.out():
 		_fail("%s did not go home when its hour was over (%s)" % [id, band.state])
 	return band.did
+
+## The buildings that have a buffalo (the paddy fields, the Livestock Pen) are pulled down while the animals are
+## out, the egrets on a field among them, and the animals take their steps in the very frame, when the buffalo is
+## still there and its building is not. Nobody may ask what has gone (a script error is in the log, and the check
+## fails by it), the egrets leave the field that is no more, and the others go on about their day.
+static func _razed(m: Node, life: SmallLife) -> void:
+	var g: Game = m.game
+	var band: SmallLife.Band = life.bands["bangau"]
+	life.sky.t = 0.25
+	life.sky.night = 0.0
+	no_ghost(life)
+	life._scan_people()
+	life.hold = PackedStringArray(["bangau", "tekukur", "ibu_ayam", "pepatung"])
+	life._cast_t = 0.0
+	life._kerbau_t = -9.0
+	var on_field := false
+	for k in 6000:
+		life._process(DT)
+		if band.state == "sit" and band.at >= 0 and band.at < band.spots.size() and not life._places(band).is_empty():
+			on_field = true
+			break
+	var herd := m.get_tree().get_nodes_in_group("kerbau").size()
+	var fields: Array = []
+	for b in g.blds:
+		if b.id in ["sawah", "kandang"]:
+			fields.append(b)
+	if not on_field or herd == 0 or fields.is_empty():
+		_fail("pulled down: no egrets on a field (%s), %d buffaloes, %d fields and pens to try it with" % [band.state, herd, fields.size()])
+		return
+	var own: Game.Bld = band.spots[band.at][0]
+	fields.erase(own)
+	fields.append(own)   # (their own field last: until then they stand beside buffaloes whose fields go)
+	for b: Game.Bld in fields:
+		var sat := band.state == "sit"
+		g.demolish(b)
+		for k in 16:   # in the same frame: the node is on its way out, the buffalo not yet gone (sixteen steps: a kind
+			life._process(DT)   # that nobody looks at takes one in twelve)
+		if b == own and sat and band.state == "sit":
+			_fail("pulled down: the egrets go on standing where their field was")
+		await _wait(m, 2)   # (now it has gone for good)
+		for k in 40:
+			life._process(DT)
+	for b in g.blds:
+		if b.id in ["sawah", "kandang"]:
+			_fail("pulled down: %s still stands" % b.id)
+	if not m.get_tree().get_nodes_in_group("kerbau").is_empty():
+		_fail("pulled down: %d buffaloes are still there" % m.get_tree().get_nodes_in_group("kerbau").size())
+	if not band.spots.is_empty():
+		_fail("pulled down: the egrets still know of %d fields" % band.spots.size())
+	for p in life._places(band):
+		if band.state == "sit":
+			_fail("pulled down: an egret stands at %s, where no field is" % p)
+	# and the day goes on: the usual choice of the hour, each out doing its things
+	life.hold = PackedStringArray()
+	life._cast_t = 0.0
+	for id: String in life.bands:
+		(life.bands[id] as SmallLife.Band).did.clear()
+	_run(life, 2400)
+	var busy := PackedStringArray()
+	for id: String in life.cast():
+		if not (life.bands[id] as SmallLife.Band).did.is_empty():
+			busy.append(id)
+	print("SMALLLIFE pulled down: %d fields and pens with %d buffaloes while the egrets stood on a field; after it %s are out, %s seen at their things" % [
+		fields.size(), herd, life.cast(), busy])
+	if life.cast().size() < 4 or busy.size() < 2:
+		_fail("pulled down: the animals do not go on about their day (%s out, %s doing something)" % [life.cast(), busy])
 
 ## Do the places of every kind fit the land they are on?
 static func _fits(life: SmallLife, name: String) -> void:
@@ -678,6 +744,7 @@ static func check(m: Node) -> void:
 			if not life._places(kera).is_empty():
 				break
 		var at := middle(life, kera)
+		life._scan_t = 1e9   # (the scene is set by hand here: no look at the people, which would take it away again)
 		life.keep_out = [[Vector2(at.x, at.z), 3.0]]
 		_run(life, 600)
 		for p in life._places(kera):
@@ -745,6 +812,9 @@ static func check(m: Node) -> void:
 	var b2 := randi()
 	if Luck._n != luck0 or a != b2:
 		_fail("the small animals threw the kampung's dice (%d of them)" % (Luck._n - luck0))
+	# the fields and the pen pulled down under them
+	if only.is_empty() or "razed" in only:
+		await _razed(m, life)
 	# the eleven places
 	var home := Terrain.site_id
 	for n in Terrain.SITES.size():
