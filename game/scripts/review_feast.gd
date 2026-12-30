@@ -377,7 +377,7 @@ static func _ghost(m: Node, g: Game, f: Festival) -> void:
 	await _to(m, "ghost", 0.5)
 	homes = f.acts.filter(func(a: Festival.Act) -> bool: return a is JossFire.Yard)
 	stage = f.act("main") as PotehiShow.Stage
-	await _frames(m, 1500)
+	await _frames(m, 1000)
 	wrong = []
 	var n := 0
 	fed = 0

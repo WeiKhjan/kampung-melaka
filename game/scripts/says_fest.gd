@@ -195,7 +195,7 @@ const LINES := {
 		["布袋戏的小人儿真灵活。", "How nimble those little puppets are.", "Lincah sungguh boneka kecil tu."],
 		["前排空着，我们坐后面。", "The front stays empty. We sit behind.", "Depan dikosongkan. Kita di belakang."],
 		["今晚安安静静地看。", "We'll watch quietly tonight.", "Malam ni kita tengok diam-diam."],
-		["小人儿那一跤，摔得真好笑。", "How that little puppet tumbled!", "Lucunya boneka tu jatuh!"],
+		["小人儿那一摔，真好笑。", "How that little puppet tumbled!", "Lucunya boneka tu jatuh!"],
 	],
 	"f_ghost_after": [
 		["纸灰扫干净了。", "The ashes are swept away.", "Abu kertas dah disapu."],
