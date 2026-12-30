@@ -975,6 +975,8 @@ static func check(m: Node) -> void:
 			if q.state != Sledge.HAUL:
 				q.rest = minf(q.rest, 1.0)
 				farm.stock["padi"] = maxf(g.stock_of(farm, "padi"), unit * SiteStock.PILE)
+	if s.state >= Sledge.HOME:   # (on its way home from the trips before: those are not the ones looked at)
+		await _until(m, 120.0, func() -> bool: return s.state < Sledge.HOME, PACE)
 	var on_again := await _until(m, 300.0, func() -> bool: return s.runs == Sledge.RUNS and s.state == Sledge.HOME, PACE, fill)
 	_ok(on_again and int(row["most"]) == Sledge.RUNS, "more lies waiting when it has unloaded: it goes straight back for it, %d loads in a row; then the buffalo goes home for its rest" % int(row["most"]))
 	_ok(is_equal_approx(float(row["full"]), Sledge.BATCHES) and s.last_up == 3 and s.last_down == 3, "a full sledge is %.0f batches (%.0f rice): %d lifts onto it at the pile, %d off it at the store" % [float(row["full"]), float(row["full"]) * s.q, s.last_up, s.last_down])
