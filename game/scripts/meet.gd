@@ -216,11 +216,11 @@ func _sets(l: Array, wd: float) -> Control:
 		var p := ui.pic(Chars.face_key(g.agents._own_kind(u), u.variant, u.age, set_), 62, true)
 		p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(p)
-		var t := ui.lbl(Outfits.name_of(set_), 14, UI.INK, true)
+		var t := ui.lbl(Outfits.name_of(set_), 14, UI.CREAM, true)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		t.custom_minimum_size = Vector2(each - 12, 0)
 		v.add_child(t)
-		var c := ui.chip(UI.row(D.STALL_GOODS[e[1]], L.t("dress_on") if e[3] else "+%d" % e[2], ""), 14, true)
+		var c := ui.chip(UI.row("" if e[3] else "emas", L.t("dress_on") if e[3] else "+%d" % e[2], ""), 14, true, true)
 		c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(c)
 	return row

@@ -5,11 +5,12 @@ extends RefCounted
 ##                       cloth, and the first customer held at that step: look, unroll, measure, offer, tie, show
 ##                       (unroll:0.6 = when 0.6 of it is over); "stock": nobody at the counter; "run": left to itself;
 ##                       "eve": the day before the feast of the largest community; "ship": the keeper on the way back
-##   --stall=worn,<0..1> that share of the grown people in bought sets, as after some days with a stall ("worn,0": none)
-##   --stall=panel       the panel of the stall; --stall=who: the card of somebody in a bought set
+##   --stall=worn,<0..1> that share of the grown people in bought sets, as after some days with a stall ("worn,0": none);
+##                       "worn,0.8,18": and 18 of them stood about before the palace
+##   --stall=panel       the panel of the stall; --stall=who: the card of somebody in a bought set;
+##                       --stall=card: a villager one walks as, at the stall, with the sets on offer
 ##   --check=dress       everything above as rules (see the parts below)
 
-const POOR := 24.0         # seconds: how long somebody may be without a turn before the check wonders
 
 static var _bad := 0
 static var _stock: Array[int] = [6, 6, 4]
@@ -121,6 +122,27 @@ static func wear(g: Game, part: float) -> void:
 			g.agents.give_garb(u, Outfits.id(u.comm, u.fem, [0, 1, 0, 2, 1][k % 5]), true)
 			g.stall.days[u.pid] = [u.garb, maxi(1, g.day - k % 7)]
 
+## So many grown people of all five communities, women and men by turns, stood about before the palace: always the
+## same ones at the same places, so that two pictures can be laid side by side.
+static func street(m: Node, n: int) -> void:
+	var g: Game = m.game
+	var ist := g.find("istana")
+	var mid := g.door(ist) + Vector2(1.2, 2.6) if ist != null else Vector2(Terrain.N, Terrain.N) * 0.5
+	var pick: Array[Agents.Unit] = []
+	for q in n:
+		for u in g.stall.grown():
+			if u.comm == D.COMM[q % 5] and u.fem == ((q / 5 + q) % 2 == 0) and not u in pick and not u.led and u.director == null:
+				pick.append(u)
+				break
+	for q in pick.size():
+		var row := q / 6
+		calm(g, pick[q], g.agents.clear_spot(mid + Vector2(-2.6 + (q % 6) * 1.0 + 0.4 * (row % 2) + 0.15 * sin(q * 2.3), -1.3 + row * 1.05 + 0.2 * cos(q * 1.7))))
+		pick[q].timer = 90.0
+		pick[q].node.rotation.y = 0.6 + 0.5 * sin(q * 1.9)
+	if m.arg("at") == "":
+		m.rig.target = Vector3(mid.x, ist.center().y + 0.4 if ist != null else 0.4, mid.y)
+		m.rig.refresh()
+
 static func pose(m: Node, how: String) -> void:
 	var g: Game = m.game
 	var w := how.split(",")
@@ -129,6 +151,8 @@ static func pose(m: Node, how: String) -> void:
 	_dry(g)
 	if step == "worn":
 		wear(g, float(w[1]) if w.size() > 1 else 0.75)
+		if w.size() > 2:
+			street(m, int(w[2]))
 		return
 	var b := put(g)
 	if b == null:
@@ -152,9 +176,19 @@ static func pose(m: Node, how: String) -> void:
 		"who":
 			wear(g, 1.0)
 			for u in g.agents.folk:
-				if u.garb != "" and Outfits.grade(u.garb) == 1 and u.work == null or u == k:
-					m.ui.open_unit(u) if m.ui.has_method("open_unit") else null
+				if u.garb != "" and Outfits.grade(u.garb) == 1 and u != k:
+					m.walk.open(u)
 					return
+			return
+		"card":
+			g.sky.t = 0.51
+			g.sky.speed = 0.0
+			for u in near(g, b, 1, func(x: Agents.Unit) -> bool: return x.role == "villager" and x.age == 1 and m.walk.can_walk(x)):
+				m.walk.open(u)
+				m.walk.walk()
+				u.pos = g.door(b)
+				m.get_tree().create_timer(1.0).timeout.connect(m.walk.meet.open_place.bind(b))
+			return
 		"ship":
 			if g.find("pelabuhan") != null:
 				ReviewCloth._ship_in(g)
@@ -245,7 +279,7 @@ static func check(m: Node) -> void:
 	var named := Cards.CARDS.has(ClothStall.ID) and BuildCard.FOR.has(ClothStall.ID) and Thumbs.ICONS.has("kain_halus") and Glyphs.has("garb")
 	for lang in 3:
 		L.lang = lang
-		for key: String in ["b_gerai_kain", "d_gerai_kain", "kain_halus", "tip_kain_halus", "tip_stall", "tip_dressed", "do_fetch_fine", "q_dress", "first_dress", "garb_bought", "meet_dress", "cant_cloth", "do_st_unroll", "do_st_measure", "do_st_offer", "do_st_tie", "do_st_show"]:
+		for key: String in ["b_gerai_kain", "d_gerai_kain", "kain_halus", "tip_kain_halus", "tip_stall", "tip_dressed", "do_fetch_fine", "q_dress", "first_dress", "garb_bought", "garb_set_0", "garb_set_1", "garb_set_2", "meet_dress", "cant_cloth", "do_st_unroll", "do_st_measure", "do_st_offer", "do_st_tie", "do_st_show"]:
 			named = named and L.t(key) != key and L.t(key) != ""
 	L.lang = was_lang
 	_ok(named, "everything of it is named in three languages, with a card, a build card and icons")
@@ -714,7 +748,7 @@ static func _walk(m: Node, b: Game.Bld) -> void:
 	for e: Array in w.about(u):
 		if e[0] == "garb":
 			line = e[1]
-	_ok(line.contains(Outfits.name_of(u.garb)) and line.contains("day %d" % g.day), "their card: \"%s\"" % line)
+	_ok(line.contains(L.t("garb_set_%d" % Outfits.grade(u.garb))) and line.contains("day %d" % g.day), "their card: \"%s\"" % line)
 	_ok(Walk.face_key(u).contains(u.garb), "and the portrait is of them in it (%s)" % Walk.face_key(u))
 	w.leave()
 	w.close()

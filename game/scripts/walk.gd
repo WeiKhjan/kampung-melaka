@@ -601,7 +601,7 @@ func about(u: Agents.Unit) -> Array:
 	if u.garb != "" and (u.role == "villager" or u.role == "kin"):   # the outfit set they own: on, or waiting at home for the end of work
 		var own := Outfits.name_of(u.garb)
 		if g.stall.since(u) > 0:   # (bought at the cloth stall: what sort, and when)
-			own = L.t("garb_bought", [own, Outfits.GRADE_NAME[Outfits.grade(u.garb)][L.lang], g.stall.since(u)])
+			own = L.t("garb_bought", [L.t("garb_set_%d" % Outfits.grade(u.garb)), g.stall.since(u)])
 		out.append(["garb", L.t("garb_on" if a.in_garb(u) else "garb_later", [own])])
 	if u.role == "villager" or u.role == "kin":
 		if u.home != null and g.blds.has(u.home):
