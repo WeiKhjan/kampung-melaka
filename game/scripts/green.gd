@@ -69,8 +69,8 @@ static func leaf(b: MB, p: Vector3, tip: Vector3, side: Vector3, n: Vector3, c0:
 ## `tone` gives the colour for a height and for how far up a leaf looks. Returns where flowers may sit: [place, way out].
 static func body(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, tone: Callable, rng: RandomNumberGenerator) -> Array:
 	var lod := _lod()
-	var dens: float = [1.4, 3.0, 3.6, 7.5][lod + 1]
-	var small: float = [1.0, 0.7, 0.64, 0.47][lod + 1]
+	var dens: float = [1.2, 3.0, 3.6, 7.5][lod + 1]
+	var small: float = [1.07, 0.7, 0.64, 0.47][lod + 1]
 	var r := (rad.x + rad.y + rad.z) / 3.0
 	if lod == 2 and r > 0.3:   # (a tree: its leaves are never as near as those of a bush, and there are whole woods of them)
 		dens = 6.0
@@ -149,7 +149,7 @@ static func blade(b: MB, root: Vector3, reach: Vector3, h: float, wide: float, n
 ## short at the rim, falling outward.
 static func cushion(b: MB, o: Vector3, r: float, h: float, count: int, wide: float, low: Color, high: Color, rng: RandomNumberGenerator, splay := 0.75) -> void:
 	var lod := _lod()
-	var keep: float = [0.36, 0.46, 0.75, 1.0][lod + 1]
+	var keep: float = [0.3, 0.46, 0.75, 1.0][lod + 1]
 	var n := maxi(3, int(count * keep))
 	wide *= [1.95, 1.55, 1.12, 1.0][lod + 1]
 	var turn := rng.randf() * TAU
