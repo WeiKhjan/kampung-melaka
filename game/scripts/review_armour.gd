@@ -7,6 +7,7 @@ extends RefCounted
 ##       wear       nothing but the warriors, so many in hide armour and in coats
 ##       watch      two of them at the palace door, the others walking home past it
 ##       fight      warriors and foes face to face beside the arena (--foe=tiger: the tiger)
+##       ship       the trade panel on a day with a coat among the goods
 ##       card       the arena's own panel;  about: the shed's card
 ##   --check=armour   the rules, the shed at work, who wears what, the blow that is taken, the ship's coat, saves old and
 ##                    new, armour day from first step to last, and a kampung without any of it
@@ -89,19 +90,24 @@ static func pose(m: Node, how: String) -> void:
 			var gate := g.door(g.find("istana"))
 			for k in a.guards.size():
 				var u := a.guards[k]
-				u.pos = gate + (Vector2(-0.45 if k == 0 else 0.45, 0.0) if k < 2 else Vector2(1.5 - 0.75 * k, 1.5 + 0.25 * (k % 2)))
+				u.pos = gate + (Vector2(-0.45 if k == 0 else 0.45, 0.0) if k < 2 else Vector2(0.4 + 0.85 * k, 1.3 + 0.3 * (k % 2)))
 				u.path = PackedVector2Array()
 				u.pi = 0
 				u.state = "watch" if k < 2 else "return"
 				u.timer = 60.0
 				if k >= 2:
-					a.go(u, u.pos + Vector2(6.0, 0.0))
+					a.go(u, u.pos - Vector2(7.0, 0.0))   # (their backs to the camera: the shield is slung there)
 			m.get_tree().process_frame.connect(func() -> void:   # (the way to the door clear of people, for the picture)
 				for u in a.folk:
-					if u.pos.distance_to(gate) < 3.5:
-						u.pos += (u.pos - gate).normalized() * 4.0)
+					if u.pos.distance_to(gate) < 4.5:
+						u.pos += (u.pos - gate).normalized() * 5.0)
 		"card":
 			m.ui.open_info(g.find("gelanggang"))
+		"ship":
+			while not Armour.rare(g.day):
+				g.day += 1
+			g.ship = {"kind": "junk", "docked": true, "deals": g.make_deals("junk"), "t": 60.0}
+			m.ui.open_trade()
 		"fight":
 			var gel := g.find("gelanggang")
 			var at := g.door(gel) + Vector2(float(m.arg("fx", "0.4")), float(m.arg("fz", "1.6")))
@@ -126,6 +132,10 @@ static func pose(m: Node, how: String) -> void:
 				a.guards[k].pos = at + Vector2(0.8 * k - 1.6, 0.0)
 				a.guards[k].path = PackedVector2Array()
 				a.guards[k].pi = 0
+			if m.arg("spent") != "":   # (--spent=1.5: so long after it began the blow comes that the armour takes)
+				await m.get_tree().create_timer(float(m.arg("spent"))).timeout
+				for u: Agents.Unit in a.guards.duplicate():
+					a._die(u)
 
 static func _slot(u: Agents.Unit, slot: String) -> String:
 	var r: Anim.Rig = u.node.get_meta(&"rig")
