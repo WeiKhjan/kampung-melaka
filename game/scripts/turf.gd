@@ -115,3 +115,14 @@ func refresh(keys: Array) -> void:
 			_tint[q] = _green(_xf[q])
 			batches.tint(mi.multimesh, q, _tint[q])
 			batches.move(mi.multimesh, q, _xf[q] if (_tint[q] as Color).a > 0.5 else _none(_xf[q]))
+
+## Lies flat under mats and guests on these tiles, for as long as a gathering lasts, and stands again after it.
+func lie(tiles: Array[Vector2i], flat: bool) -> void:
+	if mi == null:
+		return
+	for t in tiles:
+		for q: int in _at.get(t.y * Terrain.N + t.x, []):
+			var up: Transform3D = _xf[q]
+			if flat:   # pressed low, not taken away: bare ground would show as a dark patch in the lawn
+				up.basis = up.basis.scaled(Vector3(1.0, 0.2, 1.0))
+			batches.move(mi.multimesh, q, _none(_xf[q]) if (_tint[q] as Color).a < 0.5 else up)

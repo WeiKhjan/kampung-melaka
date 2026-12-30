@@ -65,6 +65,10 @@ Sources are pages read for this in December 2026, most of them as extracts of a 
 | | The sape belongs to the Orang Ulu (Kenyah, Kayan), not to the Iban | [Orang Ulu](https://en.wikipedia.org/wiki/Orang_Ulu) |
 | The Sultan's birthday | Yellow is the royal colour; *Daulat Tuanku*; the sembah; the nobat is the ruler's alone | Sejarah Melayu, ch. 11; Undang-Undang Melaka (Wikipedia); [JKKN 1342](https://pemetaanbudaya.jkkn.gov.my/en/senibudaya/detail/1342), [988](https://pemetaanbudaya.jkkn.gov.my/en/senibudaya/detail/988) |
 | Harvest fair, sports day, Founding Day | The kampung's own days: good sense, no custom claimed | (the game's own) |
+| Malay weddings | The sash across the way and the little packet; the fan as the last gate; an egg on a paper flower for each guest; the evening of henna, a dab from each. The candle dance is told of the north. **Not every family scatters petals and rice**: a talk and the card say so | [BiblioAsia](https://biblioasia.nlb.gov.sg/vol-17/issue-2/jul-sep-2021/malay-weddings); [Skeat, Malay Magic (1900)](https://www.gutenberg.org/files/47873/47873-h/47873-h.htm); [Inai](https://en.wikipedia.org/wiki/Inai_(dance)); [Akses Malaysia on the "toll"](https://www.aksesmalaysia.my/adat-tebus-pelamin-hendak-kahwin-pun-kena-bayar-tol/) |
+| Tamil weddings | He is lifted so that she must stretch; everybody holds yellow rice; the drums cover other sounds when the thali is tied; three knots (**why three differs**, and is said so); hand in hand round the fire; the parents' feet | [Roots, Tamil Hindu wedding](https://www.roots.gov.sg/ich-landing/ich/tamil-hindu-wedding) |
+| Iban and Kadazan-Dusun weddings | The nut is split and the pieces counted: so many days until the visit to the other parents; betel passed between the mothers; seats of gongs; the pua cloth. Kadazan: a mat and a wide pan of rice, each feeds the other | [Tatler](https://my.asiatatler.com/style/iban-royal-malay-wedding-diana-moggie-raja-nazeem-iskandar); [Borneo Post](https://www.pressreader.com/malaysia/the-borneo-post-sabah/20180922/281608126350902) |
+| A child | Malay: seven snips, then the cradle drawn by sashes. Tamil: bangles from each for the mother to be; the name whispered three times, the day differs. Kadazan: one lock, kept in a shell | [JKKN 865](https://pemetaanbudaya.jkkn.gov.my/senibudaya/detail/865); [Valaikaapu](https://en.wikipedia.org/wiki/Valaikaapu); [Harmony Circle](https://www.harmonycircle.sg/resources/baby-birth/) |
 | Weddings, births | "King and queen for a day"; tea for the elders; garlands exchanged; everybody helps | [BiblioAsia on Malay weddings](https://biblioasia.nlb.gov.sg/vol-17/issue-2/jul-sep-2021/malay-weddings); Roots on Tamil Hindu weddings; NLB on Chinese weddings |
 
 ## Questions for the readers
@@ -83,4 +87,10 @@ Sources are pages read for this in December 2026, most of them as extracts of a 
   "so that the rice is not afraid" with you, or is that told by others? Which everyday dress would they have worn?
 - **Iban:** May the plates of the miring be shown being filled, and is seven right for your river? Who drags the basket,
   children or grown men? Is it right to say "the gods and our ancestors" of the miring? Is the argus the bird you would name?
+- **Weddings and children** (`weddings.gd`, `first_days.gd`). *Malay:* are the talk and the card enough for families who
+  do not scatter petals and rice, and who keep no cradle day? *Tamil:* is it well that the tying of the thali is seen from
+  behind only? Three rounds of the fire, or seven steps? May the guests at the bangle day be given food to take home?
+  How would a Chetti couple be dressed? *Kadazan-Dusun:* does the couple sit on a mat with the pan of rice, as here, or
+  on gongs; who feeds whom first; is the lock kept in a coconut shell? *Iban:* who lays the pua over the two, and when;
+  is five the usual number of pieces? *Iban and Kadazan-Dusun:* do guests take a leaf parcel of rice home?
 - **All three languages:** which lines does nobody say like that?

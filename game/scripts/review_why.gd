@@ -36,7 +36,7 @@ static func words(m: Node, ok: Callable) -> void:
 	var made := _made()
 	var all := {}
 	for key: String in SaysWhy.TALKS:
-		if Festival.entry(key.trim_suffix("_after")).is_empty() and not key.begins_with("wedding") and key != "birth":
+		if Festival.entry(key.trim_suffix("_after")).is_empty() and not key.begins_with("wedding") and not key.begins_with("birth"):
 			flaw.append(key + ": no such feast")
 		var ids := {}
 		for t: Dictionary in SaysWhy.of(key):
@@ -103,7 +103,7 @@ static func _waits(t: Dictionary) -> bool:
 ## The meshes there are: the makers of ModelsStage and ModelsFest by name.
 static func _made() -> Dictionary:
 	var out := {}
-	for s: Script in [ModelsStage as Script, ModelsFest as Script, ModelsTamil as Script]:
+	for s: Script in [ModelsStage as Script, ModelsFest as Script, ModelsTamil as Script, ModelsHands as Script]:
 		for f: Dictionary in s.get_script_method_list():
 			out[f["name"]] = true
 			out[str(f["name"]).trim_prefix("_")] = true
@@ -178,7 +178,7 @@ static func playing(m: Node, ok: Callable) -> void:
 	var all: Array = []
 	for e: Dictionary in Festival.CAL:
 		all.append(str(e["id"]))
-	all.append_array(["wedding:melayu", "wedding:cina", "wedding:india", "birth:kadazan"])
+	all.append_array(["wedding:melayu", "wedding:cina", "wedding:india", "wedding:iban", "wedding:kadazan", "birth:melayu", "birth:india", "birth:kadazan"])
 	for id: String in all:
 		var here := {}
 		# (0.4: the gongs and the dance of Kaamatan are of the afternoon)
