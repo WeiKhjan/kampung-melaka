@@ -82,25 +82,25 @@ static func _item(id: String) -> ArrayMesh:
 			b.base = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO)
 			ModelsCloth.terap_log(b)
 		"bark_strip":   # hangs one unit down, a hand's breadth wide (stretched between the wood and the hand)
-			b.box(0.05, 1.0, 0.006, 0, -1.0, 0, ModelsCloth.INNER.lightened(0.25), MB.COL, Vector3.ZERO, 0.1)
-			b.box(0.007, 1.0, 0.0075, 0.014, -1.0, 0, ModelsCloth.INNER.darkened(0.12), MB.COL, Vector3.ZERO, 0.1)
+			b.box(0.05, 1.0, 0.006, 0, -1.0, 0, ModelsCloth.INNER.lightened(0.25), MB.WOOD, Vector3.ZERO, 0.1)
+			b.box(0.007, 1.0, 0.0075, 0.014, -1.0, 0, ModelsCloth.INNER.darkened(0.12), MB.WOOD, Vector3.ZERO, 0.1)
 		"bark_tail0", "bark_tail1", "bark_tail2", "bark_tail3":   # what has been drawn in already: hangs from the hand in a loop, longer each time
 			var pts := PackedVector3Array()
 			var ln := 0.05 + 0.055 * n
 			for k in 9:
 				var u := k / 8.0
 				pts.append(Vector3(0.012 * sin(u * 5.0), -ln * u + 0.03 * maxf(0.0, u - 0.75) * n, 0.02 + 0.026 * sin(u * 7.0)))
-			b.tube(pts, 0.017, ModelsCloth.INNER.lightened(0.2), MB.COL, 4, 0.011)
+			b.tube(pts, 0.017, ModelsCloth.INNER.lightened(0.2), MB.WOOD, 4, 0.011)
 			if n > 1:   # and a loop beside it
-				b.tube(PackedVector3Array([Vector3(0.0, 0.0, 0.01), Vector3(0.024, -ln * 0.5, 0.0), Vector3(0.018, -ln * 0.8, 0.02), Vector3(0.002, -ln * 0.45, 0.03), Vector3(-0.004, 0.0, 0.02)]), 0.014, ModelsCloth.INNER.darkened(0.08), MB.COL, 4)
+				b.tube(PackedVector3Array([Vector3(0.0, 0.0, 0.01), Vector3(0.024, -ln * 0.5, 0.0), Vector3(0.018, -ln * 0.8, 0.02), Vector3(0.002, -ln * 0.45, 0.03), Vector3(-0.004, 0.0, 0.02)]), 0.014, ModelsCloth.INNER.darkened(0.08), MB.WOOD, 4)
 		"beat_log":
 			ModelsCloth.beat_log(b)
 		"bark_mallet":   # short, square, its faces cut in grooves; the working faces toward +z and -z
-			b.tube(PackedVector3Array([Vector3(0, -0.035, 0), Vector3(0, 0.05, 0)]), 0.0115, wood.lightened(0.1), MB.COL, 6)
+			b.tube(PackedVector3Array([Vector3(0, -0.035, 0), Vector3(0, 0.05, 0)]), 0.0115, wood.lightened(0.1), MB.WOOD, 6)
 			b.box(0.062, 0.125, 0.062, 0, 0.045, 0, hard.lightened(0.22), MB.WOOD)
 			for s: float in [-1.0, 1.0]:
 				for k in 4:
-					b.box(0.0055, 0.119, 0.003, (k - 1.5) * 0.015, 0.048, s * 0.0315, hard.darkened(0.35), MB.COL)
+					b.box(0.0055, 0.119, 0.003, (k - 1.5) * 0.015, 0.048, s * 0.0315, hard.darkened(0.35), MB.WOOD)
 		"bark_sheet0", "bark_sheet1", "bark_sheet2":   # on the log, over its two flanks; broader as it is beaten
 			var half := 0.062 + 0.036 * n
 			var rows: Array = []
@@ -124,29 +124,29 @@ static func _item(id: String) -> ArrayMesh:
 			var whole := 0.42
 			for j in 6:
 				var x := (j - 2.5) * 0.0085
-				b.tube(PackedVector3Array([Vector3(x * 0.5, 0, 0.0), Vector3(x * 1.3, 0.003 * sin(j * 2.0), pale * 0.5), Vector3(x, 0, pale)]), 0.0052, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.COL, 4, -1.0, 0.1, false)
+				b.tube(PackedVector3Array([Vector3(x * 0.5, 0, 0.0), Vector3(x * 1.3, 0.003 * sin(j * 2.0), pale * 0.5), Vector3(x, 0, pale)]), 0.0052, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.FUR, 4, -1.0, 0.1, false)
 			for j in 5:   # loose ends behind the hand
-				b.tube(PackedVector3Array([Vector3((j - 2) * 0.004, 0, 0.0), Vector3((j - 2) * 0.01, -0.02, -0.02), Vector3((j - 2) * 0.012, -0.05 - 0.1 * pale, -0.02)]), 0.005, ModelsCloth.FIBRE, MB.COL, 4, 0.003, 0.1, false)
+				b.tube(PackedVector3Array([Vector3((j - 2) * 0.004, 0, 0.0), Vector3((j - 2) * 0.01, -0.02, -0.02), Vector3((j - 2) * 0.012, -0.05 - 0.1 * pale, -0.02)]), 0.005, ModelsCloth.FIBRE, MB.FUR, 4, 0.003, 0.1, false)
 			var rest := whole - pale
 			b.extrude(PackedVector2Array([Vector2(-0.022, 0), Vector2(0.022, 0), Vector2(0.026, rest * 0.5), Vector2(0.004, rest), Vector2(-0.004, rest), Vector2(-0.026, rest * 0.5)]), 0.006, 0, 0.0, pale, ModelsCloth.LEAFC, MB.COL, Vector3(PI * 0.5, 0, 0))
 			b.box(0.006, 0.004, rest * 0.95, 0, 0.004, pale + rest * 0.47, ModelsCloth.LEAFC.lightened(0.3), MB.COL)
 		"fibre_tress":   # hangs from the hand
 			for j in 8:
 				var a := j * 0.8
-				b.tube(PackedVector3Array([Vector3(0, 0.03, 0), Vector3(cos(a) * 0.008, 0.0, sin(a) * 0.008), Vector3(cos(a) * 0.02, -0.09, sin(a) * 0.018), Vector3(cos(a) * 0.026, -0.17 - 0.012 * (j % 3), sin(a) * 0.022)]), 0.0075, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.COL, 4, 0.004, 0.15, false)
+				b.tube(PackedVector3Array([Vector3(0, 0.03, 0), Vector3(cos(a) * 0.008, 0.0, sin(a) * 0.008), Vector3(cos(a) * 0.02, -0.09, sin(a) * 0.018), Vector3(cos(a) * 0.026, -0.17 - 0.012 * (j % 3), sin(a) * 0.022)]), 0.0075, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.FUR, 4, 0.004, 0.15, false)
 		"fibre_tuft":   # a big loose handful, held up
 			for j in 12:
 				var a := j * 0.55
 				var q := 1.0 if j % 2 == 0 else 0.55
-				b.tube(PackedVector3Array([Vector3(0, -0.025, 0), Vector3(cos(a) * 0.022 * q, 0.02, sin(a) * 0.022 * q), Vector3(cos(a) * 0.05 * q, 0.07 + 0.02 * (j % 3), sin(a) * 0.045 * q), Vector3(cos(a) * 0.075 * q, 0.09 - 0.04 * (j % 2), sin(a) * 0.06 * q)]), 0.016, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.COL, 5, 0.007, 0.15, false)
+				b.tube(PackedVector3Array([Vector3(0, -0.025, 0), Vector3(cos(a) * 0.022 * q, 0.02, sin(a) * 0.022 * q), Vector3(cos(a) * 0.05 * q, 0.07 + 0.02 * (j % 3), sin(a) * 0.045 * q), Vector3(cos(a) * 0.075 * q, 0.09 - 0.04 * (j % 2), sin(a) * 0.06 * q)]), 0.016, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.FUR, 5, 0.007, 0.15, false)
 		"rolag":   # a soft roll of cotton in the fingers
-			b.sph(0.024, 0, 0.002, 0.004, Color(1.0, 0.98, 0.94), MB.COL, Vector3(0.8, 1.5, 0.8), 7, 5, 0.2, 3)
+			b.sph(0.024, 0, 0.002, 0.004, Color(1.0, 0.98, 0.94), MB.COTTON, Vector3(0.8, 1.5, 0.8), 7, 5, 0.2, 3)
 		"yarn_line":   # hangs one unit down
-			b.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, -1, 0)]), 0.0046, Color(1.0, 0.96, 0.84), MB.COL, 4, -1.0, 0.0, false)
+			b.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, -1, 0)]), 0.0046, Color(1.0, 0.96, 0.84), MB.ROPE, 4, -1.0, 0.0, false)
 		"spindle":   # a stick with a round of wood near its foot, the yarn wound above it
-			b.tube(PackedVector3Array([Vector3(0, -0.09, 0), Vector3(0, 0.055, 0)]), 0.0052, wood.lightened(0.25), MB.COL, 5, 0.003)
+			b.tube(PackedVector3Array([Vector3(0, -0.09, 0), Vector3(0, 0.055, 0)]), 0.0052, wood.lightened(0.25), MB.WOOD, 5, 0.003)
 			b.cyl(0.031, 0.031, 0.012, 0, -0.082, 0, hard.lightened(0.15), MB.WOOD, 11)
-			b.lathe(PackedVector2Array([Vector2(0.007, -0.068), Vector2(0.021, -0.05), Vector2(0.018, -0.03), Vector2(0.006, -0.008)]), 0, 0, 0, ModelsCloth.FIBRE, MB.COL, 9)
+			b.lathe(PackedVector2Array([Vector2(0.007, -0.068), Vector2(0.021, -0.05), Vector2(0.018, -0.03), Vector2(0.006, -0.008)]), 0, 0, 0, ModelsCloth.FIBRE, MB.ROPE, 9)
 		"spin_stand":
 			ModelsCloth.wheel_stand(b)
 		"wheel_held":   # the hand is on the crank; the wheel hangs from it, so that as both go round its hub stays where it is
@@ -168,8 +168,8 @@ static func _item(id: String) -> ArrayMesh:
 		"loom_sword":   # belera: a flat polished stick with pointed ends, along x, its edge toward the weaver
 			b.extrude(PackedVector2Array([Vector2(-0.165, 0.0), Vector2(-0.13, -0.017), Vector2(0.13, -0.017), Vector2(0.165, 0.0), Vector2(0.13, 0.017), Vector2(-0.13, 0.017)]), 0.009, 0, 0, 0, Color(0.42, 0.2, 0.1), MB.WOOD, Vector3(PI * 0.5, 0, 0))
 		"boat_shuttle":   # a slim bamboo with coloured thread on it, along x
-			b.tube(PackedVector3Array([Vector3(-0.05, 0, 0.006), Vector3(0.05, 0, 0.006)]), 0.009, ModelsCloth.BAMBOO, MB.COL, 6, 0.007)
-			b.tube(PackedVector3Array([Vector3(-0.026, 0, 0.006), Vector3(0.026, 0, 0.006)]), 0.0135, Color(0.78, 0.18, 0.15), MB.COL, 7)
+			b.tube(PackedVector3Array([Vector3(-0.05, 0, 0.006), Vector3(0.05, 0, 0.006)]), 0.009, ModelsCloth.BAMBOO, MB.BAMBOO, 6, 0.007)
+			b.tube(PackedVector3Array([Vector3(-0.026, 0, 0.006), Vector3(0.026, 0, 0.006)]), 0.0135, Color(0.78, 0.18, 0.15), MB.ROPE, 7)
 		"dye_jar":
 			ModelsCloth.dye_jar(b, ModelsCloth.SAPPAN.darkened(0.1))
 		"dye_jar_blue":
@@ -180,7 +180,7 @@ static func _item(id: String) -> ArrayMesh:
 		"dye_pole":   # a stout dark stick, longer than the jar is deep, so that it is seen over the rim and over the hands; red as far as the dye goes
 			b.tube(PackedVector3Array([Vector3(0, -0.3, 0), Vector3(0, 0.02, 0.002), Vector3(0, 0.25, 0)]), 0.0145, Color(0.36, 0.22, 0.12), MB.WOOD, 6)
 			b.sph(0.019, 0, 0.25, 0, Color(0.36, 0.22, 0.12).lightened(0.1), MB.WOOD, Vector3.ONE, 6, 4)
-			b.tube(PackedVector3Array([Vector3(0, -0.3, 0), Vector3(0, -0.07, 0)]), 0.0165, ModelsCloth.SAPPAN, MB.COL, 6)
+			b.tube(PackedVector3Array([Vector3(0, -0.3, 0), Vector3(0, -0.07, 0)]), 0.0165, ModelsCloth.SAPPAN, MB.WOOD, 6)
 		"dye_swirl":   # froth carried round on the dye, and the ring the pole makes
 			for k in 7:
 				var a := k * 0.4
