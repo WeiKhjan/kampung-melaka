@@ -1203,6 +1203,8 @@ func _sheet_w() -> float:
 		return full
 	if sheet_kind == "build":
 		return minf(full, 1060.0)
+	if sheet_kind == "book" and BookUI.tab == "album" and _wide and not g.album.pics.is_empty():   # an open book: a picture on either side
+		return minf(full, 820.0)
 	return minf(full, 440.0 if _wide else 720.0)
 
 func _sheet_max_h() -> float:
@@ -1347,6 +1349,8 @@ func step_back() -> bool:
 		close_pop()
 	elif sheet.visible and sheet_kind == "fest_card":   # a day of the calendar: back to the calendar
 		fui.open_year(true)
+	elif sheet.visible and sheet_kind == "book" and BookUI.tab == "album" and book.album.back():   # a picture of the album: back to its page
+		pass
 	elif sheet.visible or not placing.is_empty():
 		cancel_place()
 		close_sheet()
@@ -3850,6 +3854,10 @@ func open_settings() -> void:
 			Prefs.sit_back = not Prefs.sit_back
 			Prefs.save_all()
 			open_settings()))
+		grid.add_child(_tile("camera", L.t("al_self"), L.t("on") if Prefs.album else L.t("off"), 2 if Prefs.album else 1, func() -> void:
+			Prefs.album = not Prefs.album
+			Prefs.save_all()
+			open_settings()))
 	if own:
 		grid.add_child(_tile("rain", L.t("hazards"), L.t("on") if Prefs.hazards else L.t("off"), 2 if Prefs.hazards else 1, func() -> void:
 			Prefs.hazards = not Prefs.hazards
@@ -5278,3 +5286,7 @@ func smoke() -> String:
 			_press(c)
 			break
 	return "pressed %d controls, picking a place: %s, road gone: %s" % [n, str(picking), str(road != null and not g.blds.has(road))]
+
+## The album has a new picture: a dot at the book, and nothing else.
+func album_new() -> void:
+	book.refresh()

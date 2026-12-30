@@ -95,6 +95,7 @@ var works := Works.new(self)     # what is being built (see Works)  # site
 var piles := SiteStock.new(self)  # the goods lying at the work sites, and what asks for them (see SiteStock)
 var homewater := HomeWater.new(self)  # every household's water jar, and who goes to fill it (see HomeWater)
 var ways := Ways.new(self)       # the better way of working: beams for logs, and what the later chains bring (see Ways)
+var album := Album.new(self)     # small photographs of its special moments, which the game keeps by itself (Album, AlbumWatch)
 var firsts := Firsts.new(self)   # the first beam, the first charcoal, the first block of tin: a note and a glance, once (see Firsts)
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
 var tours: Tours                 # the visitors who come to walk the route of the place (see Tours)
@@ -121,6 +122,7 @@ var hayat: Hayat              # everybody's road through life: their crossroads,
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
 var water: WaterPlay          # play in the water of a free afternoon: at the pool, on the beach, in a shallow of the river
+var day_life: DayLife         # first light, the rest at noon, lamps lit one by one, the fire of an evening
 var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
 var logs: LyingLogs           # the logs of felled trees, until the woodcutters have carried them off
 var repave: Repave            # rearranging the town: the paths taken up and kept, until they are laid again
@@ -273,6 +275,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
 	water = WaterPlay.open(self)
+	day_life = DayLife.open(self)   # what each hour of the day looks like
 	boats = BoatTrips.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
@@ -320,6 +323,7 @@ func new_game() -> void:
 	armour.clear()
 	welcomed = {}
 	firsts.clear()
+	album.clear()
 	sick = 0
 	day = 1
 	won = false
@@ -346,6 +350,7 @@ func new_game() -> void:
 	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
 	felling.reset()
 	water.clear()
+	day_life.clear()
 	moving.clear()
 	logs.clear()
 	plan_q.clear()
@@ -853,6 +858,7 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 		_pool_material = ShaderMaterial.new()
 		_pool_material.shader = load("res://shaders/pool.gdshader")
 		_pool_material.render_priority = 1
+		DayLamps.bind(_pool_material)
 	var verts := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
@@ -868,7 +874,7 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			verts.append(at + Vector3(q.x, 0, q.y) * glow if floor_light else at)
 			uv.append(q)
-			uv2.append(Vector2(radius, 0))
+			uv2.append(Vector2(radius, glow if floor_light else 0.0))
 			cols.append(tint)
 		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 	var arrays := []
@@ -2747,6 +2753,7 @@ func _process(dt: float) -> void:
 		works.tick(h)   # site
 		piles.tick(h)
 		homewater.tick(h)
+		day_life.tick(h)
 		tours.tick(h)
 	_tick_plan(dt)
 	repave.tick(dt)
@@ -3106,6 +3113,8 @@ func save_game() -> String:
 	if bad and not _save_failed:
 		toast.emit(L.t("save_failed"), 1)
 	_save_failed = bad
+	if not bad:
+		album.saved()
 	return text
 
 ## The kampung as it stands, as the text of a save. Nothing is written.
@@ -3135,6 +3144,8 @@ func save_text() -> String:
 		"blds": bl, "t": sky.t, "time": Luck.date(), "won": won, "lang": L.lang}
 	if not firsts.seen.is_empty():   # (a kampung without the wood chain is saved as it always was)
 		d["firsts"] = firsts.to_save()
+	if run == null and not album.empty():
+		d["album"] = album.to_save()
 	var mid: Array = []   # workshops whose batch under way was begun the better way (Ways): it is finished that way
 	for b in blds:
 		if b.better and b.prog > 0.0:
@@ -3214,6 +3225,8 @@ func _load_from(d: Dictionary) -> bool:
 	if kid == "":   # a save from before kampungs could be told apart
 		kid = Shelf.new_id()
 	saved_at = float(d.get("time", 0.0))
+	if day_life != null:
+		day_life.clear()
 	works.clear()   # site
 	loading = true
 	res = {}
@@ -3266,6 +3279,7 @@ func _load_from(d: Dictionary) -> bool:
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
 	firsts.load_from(d.get("firsts"))
+	album.load_from(d.get("album") if run == null else null)
 	sky.t = float(d.get("t", 0.36))
 	var gone := maxf(0.0, Luck.date() - float(d.get("time", 0.0))) if d.has("time") and run == null else 0.0   # (a run's clock stands still while the player is away)
 	var away := minf(gone, 4.0 * 3600.0)
@@ -3424,6 +3438,8 @@ func _resettle(id: String, at: Vector2i) -> Vector2i:
 
 func reset_game() -> void:
 	SaveFile.clear()
+	if not SAVE_OFF and SaveFile.slot == "":
+		Album.forget(kid)   # (unless it has been put on the shelf: then its pictures wait with it)
 	fest.restart()  # fest
 	agents.clear_all()
 	new_game()

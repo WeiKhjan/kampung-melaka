@@ -58,6 +58,7 @@ func set_canopy(key: int, height: float) -> void:
 func bind(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("path_map", path_tex)
 	m.set_shader_parameter("land_map", land_tex)
+	DayLamps.bind(m)
 	m.set_shader_parameter("map_size", float(N))
 
 ## Optional: call after placing, removing or upgrading to repaint on the very next frame instead of within POLL.

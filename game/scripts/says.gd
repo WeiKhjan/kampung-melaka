@@ -37,7 +37,7 @@ const TIERS: Array[String] = ["hush", "ill", "scene", "feast", "news", "pair", "
 ## Nobody talks through these (Life.DOING: do_pray).
 const PRAYING: Array[String] = ["solat", "doa", "incense", "kneel_pray", "offer", "aarti", "chant", "bless", "miring", "bell"]
 ## What people are seen doing with their mouths open: somebody at this may be given a bubble (Walk).
-const ALOUD: Array[String] = ["talk", "haggle", "haggle_sell", "sell", "serve", "call_in", "shout", "guide_tell", "cheer", "laugh", "teach", "fetch_wait"]
+const ALOUD: Array[String] = ["talk", "haggle", "haggle_sell", "sell", "serve", "call_in", "shout", "guide_tell", "cheer", "laugh", "teach", "fetch_wait", "tale_tell"]
 const PLACES := {"perigi": "at_well", "jeti": "at_jetty", "sawah": "at_field", "pasar": "at_market", "tukar": "at_market"}
 const NEAR_PLACE := 1.6           # tiles from the edge of such a place
 
@@ -54,7 +54,7 @@ static var _memo := {}            # serial -> [salt, language, words]: the card 
 
 ## The lines of a set ([] = there is no such set).
 static func lines(key: String) -> Array:
-	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, WaterPlay.WORDS, Talk.LINES, BoatTrips.WORDS]:
+	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, WaterPlay.WORDS, Talk.LINES, BoatTrips.WORDS, DayLife.WORDS]:
 		if t.has(key):
 			return t[key]
 	return []
@@ -65,7 +65,7 @@ static func has(key: String) -> bool:
 ## Every set there is, with the tier it is spoken in (for the check and the report).
 static func sets() -> Dictionary:
 	var out := {}
-	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, WaterPlay.WORDS, Talk.LINES, BoatTrips.WORDS]:
+	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, WaterPlay.WORDS, Talk.LINES, BoatTrips.WORDS, DayLife.WORDS]:
 		for k: String in t:
 			out[k] = tier_of(k)
 	return out
@@ -76,7 +76,7 @@ static func tier_of(k: String) -> String:
 		return "hush"
 	if k == "ill" or k.begins_with("hurt_"):
 		return "ill"
-	if k.begins_with("part_") or k.begins_with("sport_") or k.begins_with("night_") or k.begins_with("th_") or k.begins_with("water_") or k.begins_with("boat_") or k in ["fire", "flood", "wed_family", "wed_guest", "wed_child", "birth_family", "birth_guest"]:
+	if k.begins_with("part_") or k.begins_with("sport_") or k.begins_with("night_") or k.begins_with("th_") or k.begins_with("water_") or k.begins_with("boat_") or k.begins_with("day_") or k in ["fire", "flood", "wed_family", "wed_guest", "wed_child", "birth_family", "birth_guest"]:
 		return "scene"
 	if k.begins_with("f_"):
 		return "feast"
@@ -260,6 +260,7 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 		_add(sc, g.water.words(u))
 	if u.director != null and u.director == g.boats:   # on the way to the landing boat, waiting for it, in it
 		_add(sc, g.boats.words(u))
+	_add(sc, g.day_life.words(u))   # one of the scenes of the hours of the day
 	if not sc.is_empty():
 		out.append(["scene", sc])
 	# the feast: the day, the day before, the morning after
