@@ -485,6 +485,7 @@ const SOUND := {
 	"kompang": [[0.1, "hand_drum", 0.5], [0.6, "hand_drum", 0.5]],
 	"rebana_sit": [[0.1, "hand_drum", 0.5], [0.6, "hand_drum", 0.5]],
 	"sape": [[0.05, "sape_phrase", 0.8]],
+	"belikan": [[0.02, "belikan_phrase", 0.8]],
 	"gong_beat": [[0.3, "gong_small", 0.5]],
 	"gong_mourn": [[0.3, "gong_small", 0.5]],
 	"skip_rope": [[0.9, "footsteps", 0.6]],
@@ -637,7 +638,7 @@ static func stage(id: String, prog: float) -> String:
 	return STAGES[id][-1][1]
 
 ## What each community's musicians bring to the square of an evening.
-const TUNE := {"melayu": "rebana_sit", "cina": "erhu", "india": "flute", "kadazan": "gong_beat", "iban": "gong_beat"}
+const TUNE := {"melayu": "rebana_sit", "cina": "erhu", "india": "flute", "kadazan": "gong_beat", "iban": "belikan"}
 
 # ---------- names ----------
 
@@ -682,7 +683,7 @@ const DOING := {
 	"eat": "do_eat", "drink": "do_drink", "tuak_toast": "do_drink", "doze": "do_doze", "yawn_stretch": "do_stretch", "swat": "do_wait", "swat_sit": "do_wait", "sit_bench": "do_rest",
 	"sit": "do_rest", "sit_floor": "do_rest", "squat": "do_rest", "wipe_brow": "do_rest", "talk": "do_chat", "listen": "do_chat", "laugh": "do_chat", "greet": "do_greet",
 	"solat": "do_pray", "doa": "do_pray", "incense": "do_pray", "kneel_pray": "do_pray", "offer": "do_pray", "aarti": "do_pray", "chant": "do_pray", "bless": "do_pray", "miring": "do_pray",
-	"bell": "do_pray", "kolam_draw": "do_kolam", "ketupat_weave": "do_ketupat", "flute": "do_music", "erhu": "do_music", "sape": "do_music", "gong_beat": "do_music", "rebana_sit": "do_music", "kompang": "do_music",
+	"bell": "do_pray", "kolam_draw": "do_kolam", "ketupat_weave": "do_ketupat", "flute": "do_music", "erhu": "do_music", "sape": "do_music", "belikan": "do_music", "gong_beat": "do_music", "rebana_sit": "do_music", "kompang": "do_music",
 	"dance_free": "do_dance", "sumazau": "do_dance", "ngajat": "do_dance", "joget": "do_dance", "clap": "do_watch", "watch": "do_watch", "look_up": "do_look", "silat": "do_train", "lie_sick": "do_sick",
 	"kite": "do_play", "kite_led": "do_play", "gasing": "do_play", "congkak": "do_play", "congkak_b": "do_play", "sepak": "do_play", "sepak_b": "do_play", "batu_seremban": "do_play", "marbles": "do_play", "tag": "do_play",
 	"hide_count": "do_play", "skip_rope": "do_play", "cat_play": "do_cat", "sleep": "do_sleep", "carry": "do_carry", "carry_head": "do_carry", "carry_pole": "do_carry", "carry_log": "do_carry",

@@ -383,6 +383,20 @@ const LINES := {
 		["再讲一个故事吧！", "One more story, please!", "Cerita lagi satu, boleh?"],
 		["米进仓了，心也暖了。", "The rice is in, and all is well.", "Padi dah disimpan, hati pun senang."],
 	],
+	"gawai_guests": [
+		["慢慢上来，小心脚下。", "Come on up, and mind the steps.", "Naik perlahan-lahan, jaga langkah."],
+		["往里坐，席子还宽着呢。", "Come further in, there's plenty of mat.", "Masuk ke dalam sikit, tikar masih luas."],
+		["酒还是水？都是欢迎你的。", "Wine or water? Either way, welcome!", "Tuak atau air? Dua-dua pun tanda selamat datang."],
+	],
+	"gawai_ring": [
+		["该你了，别害羞！", "Your turn. Don't be shy!", "Giliran awak. Jangan malu!"],
+		["看他的手，多像翅膀。", "Look at those hands. Just like wings.", "Tengok tangannya, macam sayap."],
+		["我还没准备好呢。", "Oh, I'm not ready yet.", "Alamak, saya belum sedia."],
+	],
+	"gawai_band": [
+		["听，大锣一响，心就定了。", "Hear the big gong? It settles the heart.", "Dengar gong besar tu? Tenang rasa hati."],
+		["吃饱了再跳一支！", "Eat first, then one more dance!", "Makan dulu, lepas tu menari lagi!"],
+	],
 	# ---------- the Harvest Fair (everybody's) ----------
 	"f_fair_eve": [
 		["明天市集，摊子搭好了。", "Fair tomorrow. The stalls are up.", "Esok pesta. Gerai dah didirikan."],

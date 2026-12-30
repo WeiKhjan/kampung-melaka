@@ -713,7 +713,7 @@ const TALKS := {
 			["我不喝酒的。", "I don't take wine.", "Saya tak minum tuak."],
 			["那就喝水，一样欢迎！", "Then water. You're just as welcome!", "Air kosong pun ada. Sama juga mesranya!"],
 		]},
-		{"id": "ngajat", "see": ["ngajat"], "say": [
+		{"id": "ngajat", "see": ["ngajat", "ngajat_ruai"], "say": [
 			["跳雅吉舞的人在学什么？", "What is the ngajat dancer showing?", "Penari ngajat tu menggayakan apa?"],
 			["听说是学林子里的大鸟，慢慢张开翅膀。", "The great argus of the forest, they say, slowly opening its wings.", "Katanya burung ruai di rimba, membuka sayapnya perlahan-lahan."],
 			["头上的羽毛真好看。", "What fine feathers on his head.", "Cantik bulu di kepalanya."],
@@ -728,20 +728,56 @@ const TALKS := {
 			["是大家的。门里是各家，门外的长廊全屋人共用。", "Everyone's. Behind each door is a family. The ruai belongs to all of us.", "Milik semua. Di balik pintu, bilik masing-masing. Ruai dikongsi."],
 			["难怪过节这么热闹！", "No wonder the feasts are so merry!", "Patutlah Gawai meriah!"],
 		]},
-		{"id": "taboh", "see": ["ngajat"], "say": [
+		{"id": "taboh", "see": ["ngajat", "ngajat_ruai", "ngajat_pua"], "say": [
 			["他们怎么知道什么时候踏脚？", "How do they know when to step?", "Macam mana mereka tahu bila nak melangkah?"],
 			["听 taboh，大锣、小锣和鼓一起敲。锣慢，脚也慢。", "They listen to the taboh, gongs and drum together. Slow gong, slow foot.", "Ikut taboh, gong dan gendang. Gong perlahan, kaki pun perlahan."],
 			["我的脚自己动起来了！", "My feet have started by themselves!", "Kaki saya dah bergerak sendiri!"],
 		]},
-		{"id": "sape", "see": ["sape"], "say": [
-			["这是你们伊班人的琴吗？", "Is that an Iban instrument?", "Itu alat muzik Iban ke?"],
-			["不是，沙贝琴是上游肯雅人和加央人的。过节一起听，更好听。", "No, the sape is from the Kenyah and Kayan upriver. We love it too.", "Bukan, sape milik orang Kenyah dan Kayan di hulu. Kami pun suka."],
+		{"id": "belikan", "who": "gh", "say": [
+			["你们也弹沙贝琴吗？", "Do you play the sape here as well?", "Di sini pun orang main sape?"],
+			["那是上游肯雅人和加央人的琴。我们的叫 belikan，三根弦，性子急。", "That's the lute of the Kenyah and Kayan upriver. Ours is the belikan: three strings, and in a hurry.", "Sape itu milik orang Kenyah dan Kayan di hulu. Kami ada belikan, tiga tali, rentaknya pantas."],
+			["怎么很少听见？", "Why does one hear it so seldom?", "Kenapa jarang kedengaran?"],
+			["会弹的人不多了。晚上静下来，你再仔细听。", "Few can play it. Listen for it when the evening is quiet.", "Tak ramai yang pandai. Dengarlah bila malam dah sunyi."],
 		]},
 		{"id": "when", "say": [
 			["哪一天过节，是谁定的？", "Who decides the day of the feast?", "Siapa yang tentukan hari Gawai?"],
 			["看稻子。哪间长屋的米进了仓，就轮到它请客。", "The rice does. When a longhouse has its rice in, it calls the guests.", "Padi yang tentukan. Bila padi dah disimpan, rumah itu menjemput tetamu."],
 			["那可以一间一间吃过去！", "Then one could eat from house to house!", "Bolehlah makan dari rumah ke rumah!"],
 			["你的肚子受得了就行。", "If your belly can bear it.", "Kalau perut awak tahan."],
+		]},
+		{"id": "one_by_one", "who": "gh", "see": ["#gawai_guests"], "say": [
+			["为什么要一个一个上梯子？", "Why do we go up the ladder one at a time?", "Kenapa kami naik tangga seorang demi seorang?"],
+			["每位客人都要好好迎接，不能一堆人一起招呼过去。", "So that each guest is properly welcomed. Nobody is greeted in a heap.", "Supaya setiap tetamu disambut elok-elok, bukan ramai-ramai sekali gus."],
+		]},
+		{"id": "second_cup", "who": "kh", "see": ["#gawai_guests"], "say": [
+			["喝了第二杯，大家笑什么？", "Why does everyone laugh at the second cup?", "Kenapa semua ketawa pada cawan kedua?"],
+			["第一杯还是客人，第二杯就是自己人了，高兴嘛。", "At the first you're a guest. At the second you're one of us, and we're glad.", "Cawan pertama, masih tetamu. Cawan kedua, dah macam saudara. Kami gembira."],
+			["我喝的是水，也算吗？", "Mine was water. Does that count?", "Saya punya air kosong. Kira juga?"],
+			["算！一口就够，喝什么都行。", "It does! One sip of anything will do.", "Kira! Seteguk pun cukup, minum apa saja."],
+		]},
+		{"id": "ring", "who": "gh", "see": ["ngajat_ruai", "ngajat_pua", "ngajat_frog"], "say": [
+			["围了这么大一圈，只出来一个人跳？", "Such a big ring, and a single dancer?", "Bulatan sebesar ini, penarinya seorang saja?"],
+			["一起跳，谁也看不清谁。轮着来，人人都有被看见的时候。", "If all dance, nobody is looked at. This way each has a moment.", "Kalau semua menari, siapa yang tengok? Begini, setiap orang dapat giliran."],
+			["那下一个是谁？", "And who is next?", "Lepas ni siapa?"],
+			["今天我们这样玩：树上的饭包递给谁，就轮到谁。", "Today we do it like this: whoever is handed the rice parcel off the tree.", "Hari ini begini caranya: siapa dapat bungkusan nasi dari pokok itu."],
+		]},
+		{"id": "argus_floor", "who": "kh", "see": ["ngajat_ruai"], "say": [
+			["他还没跳，怎么先用手扫地？", "Why does he brush the ground before he dances?", "Kenapa dia sapu tanah dulu sebelum menari?"],
+			["林子里的大鸟 ruai 起舞前，会先把自己的场子清干净。他学的就是它。", "The ruai, the great argus, clears its own floor before it dances. He is being that bird.", "Burung ruai membersihkan gelanggangnya dulu sebelum menari. Dia meniru burung itu."],
+		]},
+		{"id": "frog_dance", "who": "gh", "see": ["ngajat_frog"], "say": [
+			["那孩子是在学青蛙吗？", "Is that child being a frog?", "Budak itu tiru katak ke?"],
+			["对，这种舞就是跳来逗大家开心的。想笑就笑！", "Yes. That dance is there to make us merry, so do laugh!", "Ya. Tarian itu memang untuk menghiburkan orang. Ketawalah!"],
+		]},
+		{"id": "pua_dance", "who": "kh", "see": ["ngajat_pua"], "say": [
+			["她为什么搭着一块布跳舞？", "Why does she dance with a cloth over her arms?", "Kenapa dia menari dengan kain di lengan?"],
+			["那是 pua，一根线一根线织出来的。这么好的布，要给大家看看。", "It's a pua, woven thread by thread. A cloth like that ought to be seen.", "Itu pua, ditenun benang demi benang. Kain secantik itu patut ditunjukkan."],
+		]},
+		{"id": "four_players", "who": "kh", "see": ["taboh_row", "taboh_great", "taboh_middle", "taboh_drum"], "say": [
+			["他为什么老是敲同一下？", "Why does he keep on playing the same stroke?", "Kenapa dia asyik palu yang sama saja?"],
+			["每个人只管自己那几下，四个人合起来才成调子。", "Each of the four has a few strokes to mind. Only together are they a tune.", "Masing-masing jaga paluan sendiri. Bila berempat, barulah jadi lagu."],
+			["那少一个人呢？", "And if one is missing?", "Kalau kurang seorang?"],
+			["那就缺了一块，跳舞的脚会踩空。", "Then there's a hole in it, and the dancer steps into it.", "Berlubanglah lagunya, dan penari pun tersilap langkah."],
 		]},
 	],
 	# ---------- the day after Gawai: the mat is rolled up ----------

@@ -21,6 +21,8 @@ const RING := 0.43                    # the way of the dancer round the tree
 const SEAT_R := 0.95                  # those who sit round it
 const BETWEEN := 8.4                  # from the end of one dance to the beginning of the next
 const HOPS := 9
+const MET := 0.215                   # the hour at which the last guest sits, and the ring gathers in the square
+const DANCED := 0.45
 const BARE := {"back": "none"}        # whoever dances has put down the basket from the fields
 const PLAYERS: Array[String] = ["row", "drum", "great", "middle"]
 
@@ -67,15 +69,6 @@ class Band extends RefCounted:
 		elif Taboh.note(Taboh.PALM_R, u) > 0 and tale.part("p_drum") != null:
 			tale.f.sound("hand_drum", tale.mid, 0.35)
 
-## For a scene without a story of its own (a wedding, the day of the founding): its players keep time with one another.
-static func keep_time(a: Festival.Act) -> Festival.Act:
-	a.tick_cb = func(q: Festival.Act, _dt: float) -> void:
-		var now := Taboh.moment(q.f.main.sfx, q.t)
-		for p in q.parts:
-			if p.anim.begins_with("taboh_"):
-				_rig(p).cue = Vector3(0, maxf(now, 0.001), 0) if p.mode == Festival.AT else Vector3.ZERO
-	return a
-
 static func _rig(p: Festival.Part) -> Anim.Rig:
 	return p.u.node.get_meta(&"rig")
 
@@ -103,7 +96,7 @@ class Guests extends LongMat.Gallery:
 	var foot := 0.0                # x of the ladder
 	func _init() -> void:
 		patience = 30.0
-		ends = 0.245
+		ends = GawaiDay.MET
 	func measure() -> void:
 		super.measure()
 		foot = ladder(0.0).x
@@ -306,6 +299,8 @@ static func dance(f: Festival) -> Festival.Act:
 	a.v = f.hall()
 	a.comms = IBAN
 	a.dress = "iban"
+	if LongMat.house(f) == null:   # (nobody was met at a ladder: they dance from the morning on)
+		a.length = 228.0
 	a.cast()
 	return Festival.about(a, "gawai_ring")
 
@@ -315,16 +310,44 @@ static func hall_places(v: Festival.Venue) -> Array:
 	var hi := FestActs.top(v)
 	return [[0.88, 2.72, lo], [0.88, 2.26, lo], [0.42, 2.07, hi], [0.42, 2.53, hi]]
 
+## In the evening the mats of the feast lie where the ring was: the players keep to the stage and its two sides.
+static func supper_places(v: Festival.Venue) -> Array:
+	var lo := FestActs.sq(v)
+	var hi := FestActs.top(v)
+	return [[0.88, 2.22, lo], [0.62, 3.08, lo], [0.4, 2.02, hi], [0.36, 2.5, hi]]
+
 static func evening(f: Festival) -> Festival.Act:
 	var a := Evening.new()
 	a.f = f
 	a.v = f.hall()
 	a.comms = IBAN
 	a.dress = "iban"
-	var at := hall_places(a.v)
+	var at := supper_places(a.v)
 	a.marks = players(at, FestActs.RIGHT)
 	a.score = play_score(at, FestActs.RIGHT)
 	return Festival.about(a, "gawai_band")
+
+## The day of the founding: a short place in a long day. Three stand ready, one dances at a time, the others clap.
+static func short(f: Festival) -> Festival.Act:
+	var a := Evening.new()
+	a.f = f
+	a.v = f.hall()
+	a.comms = IBAN
+	a.dress = "iban"
+	a.patience = 14.0
+	var y := FestActs.sq(a.v)
+	var at := hall_places(a.v)
+	a.marks = players(at, FestActs.RIGHT)
+	a.score = play_score(at, FestActs.RIGHT)
+	for q in 3:
+		var r := "D%d" % q
+		a.marks.append(FestActs.m(1.55 + q * 0.58, 2.95 - 0.16 * (q % 2), 0.0, "clap", {"role": r, "own": true, "fem": q % 2, "y": y}))
+		var l: Array = []
+		for k in 6:
+			l.append([k * 7.2, "ngajat" if k % 3 == q else "clap", {"a": 0.0 if k % 3 == q else [0.5, 0.0, -0.5][q], "lift": y}])
+		a.score[r] = l
+	a.marks.append_array(FestActs.onlookers(a.v, 9, "any", 3))
+	return a
 
 class Evening extends Staged.Tale:
 	var band: Band
@@ -348,9 +371,9 @@ class Ring extends Staged.Tale:
 	var parcels: Array = []        # nodes, one to each handing on
 	var ground := 0.0
 	func _init() -> void:
-		length = 170.0
-		patience = 26.0
-		ends = 0.45
+		length = 150.0
+		patience = 22.0
+		ends = GawaiDay.DANCED
 		solid = [[TREE, 0.17]]
 		keep = [[TREE, 0.85]]
 	func at(r: String, away := SEAT_R) -> Vector2:
@@ -395,11 +418,13 @@ class Ring extends Staged.Tale:
 			return
 		var t := 14.0
 		var last := ""
-		while t < 330.0:
+		while true:
 			var e: Array = here[turns.size() % here.size()]
 			if e[0] == last:
 				break
 			var long: float = {"ngajat_ruai": AnimsTaboh.RUAI, "ngajat_pua": 25.6, "ngajat_frog": AnimsTaboh.HOP * HOPS}[e[1]]
+			if t + long > length:
+				break
 			turns.append([e[0], e[1], t, long])
 			last = e[0]
 			t += long + BETWEEN
