@@ -2202,8 +2202,15 @@ func _build_card(id: String, cw: float) -> PanelContainer:
 	top_row.add_child(cnt)
 	var nm := lbl(L.t("b_" + id), 17, INK)
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.clip_text = true
-	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if text_w(nm.text, 17) <= cw - 14.0:
+		nm.clip_text = true
+	else:   # a long name takes two lines, and the picture gives it the room: the card stays as high as the others
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nm.add_theme_font_size_override("font_size", 15)
+		nm.add_theme_constant_override("line_spacing", -3)
+		top_row.custom_minimum_size.y = 76.0
+		th.position = Vector2(-37, -47)
+		th.size = Vector2(74, 74)
 	v.add_child(nm)
 	var cr := flow(4, 0)
 	cr.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -3146,7 +3153,7 @@ func _residents(who: Array) -> Control:
 		grid.add_child(f)
 		var nm := lbl(L.t("c_" + c), F_M, INK)
 		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		nm.clip_text = true
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # ("Kadazan-Dusun" takes two lines where the columns beside it are wide)
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(nm)
 		for k in 3:
@@ -3717,7 +3724,18 @@ func _tile(glyph: String, word: String, state: String, kind: int, cb: Callable) 
 	b.custom_minimum_size = Vector2(0, 66)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_text = true
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.resized.connect(func() -> void:   # a long name, or a long word of another language, is written smaller rather than cut
+		var need := maxf(text_w(word, 17), text_w(state, 17))
+		b.add_theme_font_size_override("font_size", clampi(int(17.0 * word_room(b) / maxf(need, 1.0)), 13, 17)))
 	return b
+
+## How much room there is for the words of a button, beside its picture.
+static func word_room(b: Button) -> float:
+	var room := b.size.x - b.get_theme_stylebox("normal").get_minimum_size().x
+	if b.icon != null:
+		room -= minf(b.icon.get_width(), b.get_theme_constant("icon_max_width")) + b.get_theme_constant("h_separation")
+	return room
 
 ## One line of Settings: [icon + word: on/off] [a bar to drag]. Dragging the bar to the left end switches it off.
 func _vol_row(glyph: String, word: String, is_sound: bool) -> Control:

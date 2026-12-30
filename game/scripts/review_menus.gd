@@ -9,6 +9,10 @@ const LEAST_CHIP := 38.0  # a face, a chip or a picture that answers a tap (a li
 ## finger, or a word cut in a button. `edge` is what nothing may stick out of. Returns one line for each.
 static func inside(on: Control, edge: Rect2) -> PackedStringArray:
 	var bad := PackedStringArray()
+	var names := {}   # of the buildings, the communities and the heroes: these are read whole, or a player cannot tell two of them apart
+	for k: String in L.T:
+		if k.begins_with("b_") or k.begins_with("c_") or k.begins_with("h_"):
+			names[L.t(k)] = true
 	for c: Control in on.find_children("*", "Control", true, false):
 		if not c.is_visible_in_tree() or c.is_queued_for_deletion() or c is ScrollBar:
 			continue
@@ -24,6 +28,11 @@ static func inside(on: Control, edge: Rect2) -> PackedStringArray:
 		if c is Label and (c as Label).text != "" and (c as Label).autowrap_mode == TextServer.AUTOWRAP_OFF and not (c as Label).clip_text and (c as Label).text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING:
 			if c.get_minimum_size().x > r.size.x + 1.0:
 				bad.append("%s is cut: %d in %d" % [word, c.get_minimum_size().x, r.size.x])
+		var room := UI.word_room(c) if c is Button and (c as Button).clip_text else (r.size.x if c is Label and (c as Label).clip_text and names.has((c as Label).text) else INF)
+		for line: String in ("" if room == INF else str(c.get("text"))).split("\n", false):
+			var need := c.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x
+			if need > room + 1.5:
+				bad.append("%s is cut: “%s” needs %d and has %d" % [word, line, need, room])
 	return bad
 
 static func _slides_sideways(c: Control, on: Control) -> bool:
