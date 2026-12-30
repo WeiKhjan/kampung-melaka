@@ -24,7 +24,7 @@ const PLACES := {"D1": Vector2(-0.5, 0.2), "D2": Vector2(-0.56, -0.2), "P1": Vec
 	"K1": Vector2(-3.25, 0.0), "K2": Vector2(-3.92, 0.0), "M1": Vector2(-4.48, 0.0), "M2": Vector2(-4.88, 0.0), "M3": Vector2(-5.28, 0.0), "G": Vector2(-5.62, 0.14), "C": Vector2(-5.6, -0.16),
 	"W1": Vector2(-6.0, 0.13), "W2": Vector2(-6.05, -0.17)}
 const CHARIOT := -2.2                          # the middle of the chariot
-const WALK := 12.0                             # how far the head goes, at most
+const WALK := 14.0                             # how far the head goes, at most
 
 const HOME := 11.0
 const WATER := 23.0
@@ -117,6 +117,18 @@ class Road extends ActMarch.Way:
 		_cum = PackedFloat32Array([0.0])
 		for k in range(1, line.size()):
 			_cum.append(_cum[-1] + line[k].distance_to(line[k - 1]))
+		# at the end they halt where they can be seen, before the gate or a few steps off it; the pots go on to the door
+		var halt := whole
+		var least := 1e9
+		for k in 17 if whole - tail > 8.0 else 1:
+			var c := k * 0.25 * 0.35
+			for e: Array in [[-3.25, 0.0], [-3.92, 0.0], [-3.25, 0.4], [-2.2, 0.0], [-1.2, 0.0], [-4.5, 0.0]]:
+				var q := _by(whole - k * 0.25 + float(e[0]), float(e[1]))
+				c += _behind(q) + (0.0 if f.free_at(q) else 1.0)
+			if c < least:
+				least = c
+				halt = whole - k * 0.25
+		whole = halt
 		var go := whole - tail
 		var at := _choose(tail + 0.5, whole - 1.0, go)
 		var s_water := at[0]
@@ -216,7 +228,7 @@ class Road extends ActMarch.Way:
 					continue
 				for c in range(b + 1, n + 1):
 					var bc := (c - b) * (to - from) / n
-					if bc < gap_:
+					if bc < gap_ or absf(bc - 4.4) < 1.5:   # (the shed is not to stand on the stone)
 						continue
 					var w: float = cost["water"][a] + cost["nuts"][b] + cost["shed"][c] + 0.15 * absf(ab - bc)
 					if w < least:
@@ -364,7 +376,8 @@ class Road extends ActMarch.Way:
 		for r: String in ["W1", "W2"]:   # then they come along behind the others, and are at the temple with them
 			if score.has(r):
 				var l: Array = score[r]
-				l.append([leaves(w) + 0.5, "wave", {"a": _way(when(w, 1.0))}])
+				var last_: String = washes.filter(func(e: Array) -> bool: return e[0] == r)[-1][1]
+				l.append([leaves(w) - 1.6, "wave", {"to": _near(last_, w, 0.3, 0.56), "a": _way(when(w, 1.0))}])   # out of their way
 				l.append([leaves(w) + 11.0, "stroll", {"file": true}])
 				for n: String in ["nuts", "shed", "temple"]:
 					l.append([when(n, 0.4), "listen" if r == "W1" else "talk", {"file": true}])

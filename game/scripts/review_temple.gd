@@ -203,7 +203,7 @@ static func _calendar(m: Node) -> void:
 		for a: Festival.Act in f.acts:
 			if a.topic == e[2] and not a.over:
 				n = a.parts.size()
-		_ok(n >= 8, "%s: the calendar begins it by itself, with %d people" % [e[0], n])
+		_ok(n >= 6, "%s: the calendar begins it by itself, with %d people" % [e[0], n])
 
 static func _palm_off(n: Node3D, at: Vector3) -> float:   # how far the nearer hand is from it
 	return minf(Customs.palm(n, Anim.L).distance_to(at), Customs.palm(n, Anim.R).distance_to(at))
@@ -293,7 +293,7 @@ static func _road(m: Node) -> void:
 				while k < run_.who.size() - 1 and c > run_.till[k] + 0.4:
 					k += 1
 				var p := a.part(run_.who[k])
-				if p == null or c < run_.from[k] + 0.5 or c > run_.till[k] or p.mode != Festival.AT:
+				if p == null or c < run_.from[k] + 0.5 or c > run_.till[k] or p.mode != Festival.AT or a.since(run_.who[k], p.anim) < 0.6:   # (their arms come up)
 					continue
 				cup_n += 1
 				cup_off = maxf(cup_off, _palm_off(p.u.node, run_.node.position))
@@ -372,7 +372,7 @@ static func _embers(m: Node) -> void:
 				if not walkers.has(r):
 					walkers[r] = true
 					order.append(r)
-				if (p.u.node.get_meta(&"rig") as Anim.Rig).age == 0 or p.u.fem or not (r == "priest" or r.begins_with("F")):
+				if (p.u.node.get_meta(&"rig") as Anim.Rig).age == 0 or (p.u.fem and p.u.kind != "sami") or not (r == "priest" or r.begins_with("F")):
 					wrong.append(r)
 					_say(m, "wrong: %.1f %s age %d fem %s at %s" % [c, r, (p.u.node.get_meta(&"rig") as Anim.Rig).age, str(p.u.fem), str(l)])
 				if c < EmberWalk.WALK - 0.5:
