@@ -288,7 +288,10 @@ static func _feast(m: Node, st: Game.Bld, id: String) -> void:
 	var hrs: Array = Festival.entry(id)["off"]
 	var s := Seen.new()
 	await _until(m, 0.03, s)
-	for u in g.agents.folk:   # (a trader who lives at the other end of the town is still on the way: they are there now)
+	for u in g.agents.folk:   # (a trader who lives at the other end of the town is still on the way, or fetches the water for the house first: they are there now)
+		if u.work == st and u.wt != HomeWater.NONE and u.director == null:
+			g.agents._drop_load(u)   # (the water goes into its jar)
+			u.state = "to_work"
 		if u.work == st and u.state == "to_work":
 			u.pos = g.door(st)
 			u.path.clear()
