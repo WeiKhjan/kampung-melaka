@@ -159,6 +159,8 @@ static func run(m: Node, kind: String) -> void:
 		for r: String in D.WORKSHOP_GOODS:   # a town that has stood for years saw its first beam long ago (Firsts), should the
 			g.firsts.seen[r] = true            # workshops be placed in it (--placed=bangsal,busut): no note in the middle of a picture
 		g.firsts.seen["relau"] = true
+		for w: String in Firsts.MOVES:       # ... and its first sledge and its first raft
+			g.firsts.seen[w] = true
 		# paths from every work site to where its goods go
 		g.recompute()
 		for b in g.blds.duplicate():
@@ -1829,6 +1831,8 @@ static func bot(m: Node, dt: float) -> void:
 					break
 		if g.count("busut") > 0 and g.count("lombong") > 0:   # the metal chain: a Smelting House once there is a mine to send ore and a mound to fire it
 			wish.append_array(FIRST_METAL)
+		if float(g.res["kayu"]) >= WOOD_SPARE:
+			g.moving.bot_landing()   # ... and a Log Landing on the river, where a camp's walk is long (Moving)
 	if g.pop >= 12 and not hungry_soon and not bare:
 		for id: String in wish:
 			# (in the second chapter a new shop need not wait for idle hands: plan_jobs gives every shop its first pair)

@@ -123,6 +123,7 @@ var water: WaterPlay          # play in the water of a free afternoon: at the po
 var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
 var logs: LyingLogs           # the logs of felled trees, until the woodcutters have carried them off
 var repave: Repave            # rearranging the town: the paths taken up and kept, until they are laid again
+var moving: Moving            # more ways of carrying, the buffalo sledge and the log raft (never in a Cabaran run)
 var next_uid := 1
 var pop := 4
 var pop_cap := 0
@@ -264,6 +265,8 @@ func setup(t: Terrain, s: DaySky) -> void:
 	add_child(logs)
 	repave = Repave.new(self)
 	add_child(repave)
+	moving = Moving.new(self)
+	add_child(moving)
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
 	water = WaterPlay.open(self)
@@ -338,6 +341,7 @@ func new_game() -> void:
 	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
 	felling.reset()
 	water.clear()
+	moving.clear()
 	logs.clear()
 	plan_q.clear()
 	plan_n = 0
@@ -529,6 +533,8 @@ func can_place(id: String, i: int, j: int, ignore: Bld = null, turn := 0) -> Str
 			return "need_sea" if def.get("sea", false) else "need_water"
 		if def.get("sea", false) and (dir != Vector2i(0, 1) or j + sz.y < int(Terrain.SEA_Z) - 1):
 			return "need_sea"
+		if id == Moving.LANDING and not moving.landing_ok(i, j):
+			return "need_river"
 	return "" if _in_reach(id, i, j, sz, ignore) else "need_boat"
 
 ## Is there open ground in this plot or right beside it?
@@ -566,7 +572,7 @@ func _break_ground(id: String, i: int, j: int, turn: int) -> void:
 ## Is this building in the build menu at all? The workshops of the product chains ("chain" in D.B) are not part of
 ## a short run: its tables are timed without them.
 func offered(id: String) -> bool:
-	return run == null or not D.B[id].has("chain")
+	return run == null and Moving.offers(id) or not D.B[id].has("chain")   # (the Log Landing: only where a river runs)
 
 func can_build(id: String) -> String:
 	var def: Dictionary = D.B[id]
@@ -1707,6 +1713,7 @@ func _refresh_routes() -> void:
 			near = _quickest(from, doors)
 		b.drop = stores[near[0]]
 		b.trip = near[1]
+	moving.fresh()
 
 ## The recipe a building works by just now: D.B's own entry, or its better way when that is at hand (Ways).
 func recipe(b: Bld) -> Dictionary:
@@ -1736,6 +1743,8 @@ func stock_of(b: Bld, r := "") -> float:
 
 ## How much of a resource fits in the building: a few batches of its product, a few cycles of each ingredient.
 func stock_cap(b: Bld, r := "") -> float:
+	if b.id == Moving.LANDING:
+		return Moving.LANDING_ROOM if r == "kayu" else 0.0   # the logs stacked at a Log Landing, waiting for their raft
 	if r == "" or r == out_res(b) or (SiteStock.has_pile(b.id) and r == piles.good(b)):
 		return piles.unit(b) * piles.room()   # (SiteStock: more room in the open, and a batch is a piece of the pile)
 	return float(wants(b).get(r, 0.0))
@@ -1924,6 +1933,8 @@ func pickup(from: Bld, r: String, n: float) -> float:
 func dropoff(from: Bld, to: Bld, r: String, n: float, at: Vector3) -> void:
 	if to != null and blds.has(to) and not D.is_store(to.id):
 		var put := stock_put(to, r, n)
+		if to.id == Moving.LANDING and from != null:
+			from.del_day += put   # (logs laid at a Log Landing are as good as home: the raft takes them in)
 		piles.laid(from, to, r, put, n - put)   # (SiteStock: home from the wilds onto the pile, or straight from a pile to a workshop)
 		n -= put
 		if n < 0.01:
@@ -2012,7 +2023,7 @@ func arrives(b: Bld) -> float:
 	if b.workers <= 0 or out_res(b) == "":
 		return 0.0
 	var wf := work_mult()
-	var haul := 2.0 * b.trip + D.HANDLE
+	var haul := (2.0 * b.trip + D.HANDLE) * moving.haul_share(b)   # (less where the loads are bigger or a sledge fetches them: Moving)
 	if def.has("cycle"):
 		return D.SLACK * batch(b) * b.workers * 60.0 / (float(recipe(b)["cycle"]) * b.slots / wf + haul)
 	if def.get("fell", false) and not b.no_tree:
@@ -2023,12 +2034,14 @@ func arrives(b: Bld) -> float:
 func haul_eff(b: Bld) -> float:
 	var def: Dictionary = D.B[b.id]
 	var work: float = float(recipe(b)["cycle"]) * b.slots if def.has("cycle") else D.CHOP_TIME
-	return work / (work + 2.0 * b.trip + D.HANDLE)
+	return work / (work + (2.0 * b.trip + D.HANDLE) * moving.haul_share(b))
 
 ## True when carrying costs this site so much of its day that a road or a nearer store would clearly help.
 func is_far(b: Bld) -> bool:
 	if out_res(b) == "" or b.drop == null:
 		return false
+	if moving.serves(b):
+		return false   # a buffalo sledge fetches what is made there (Moving)
 	if D.B[b.id].get("fell", false):
 		return b.trip > D.FAR_TRIP   # woodcutters always walk to the trees; only a long way counts
 	return haul_eff(b) < D.FAR_EFF
@@ -2714,6 +2727,7 @@ func _process(dt: float) -> void:
 	for k in n:
 		_step(h)
 		agents.tick(h)
+		moving.tick(h)
 		customs.tick(h)
 		selling.tick(h)
 		court.tick(h)
@@ -3082,7 +3096,7 @@ func save_game() -> String:
 func save_text() -> String:
 	var bl: Array = []
 	for b in blds:
-		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, b.stock, snappedf(b.del_avg, 0.01)]
+		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, moving.stock_for_save(b), snappedf(b.del_avg, 0.01)]   # (with what a sledge or a raft has taken from there: vehicles are not saved)
 		if b.turn > 0 or not b.pref.is_empty():
 			e.append(b.turn)
 		if not b.pref.is_empty():
@@ -3242,6 +3256,7 @@ func _load_from(d: Dictionary) -> bool:
 		study_now = ""
 	felling.reset()   # (a tree on its way down belongs to the land as it was)
 	water.clear()
+	moving.clear()
 	var cl := clearings_load([] if small else d.get("cleared", []), away)
 	_set_cleared(cl)
 	if not small:
@@ -3648,6 +3663,8 @@ func _sell_abroad(b: Bld) -> void:
 func load_of(b: Bld) -> float:
 	if D.B[b.id].get("abroad", false):
 		return stock_of(b) if stock_of(b) >= 1.0 else 0.0
+	if moving.holds(b):
+		return 0.0   # a buffalo sledge is coming for this pile (Moving)
 	return piles.load_of(b)   # only when something asks for it, and then a proper load (SiteStock)
 
 ## An evening visitor of community `c` is served at a warung (a meal), a bazaar stall (whatever is on the tables) or
@@ -3883,6 +3900,7 @@ func info_rows(b: Bld) -> Array:
 		"pemburu": out.append(_row("daging", "×%.1f" % D.per_worker(b.id, b.lvl), "", "tip_hunt"))
 		"pelabuhan": out.append(_row("trade", "×%d" % (2 + b.lvl), "", "tip_deals"))
 		"jalan": out.append(_row("road", "×%.1f" % float(D.ROAD_SPEED[b.lvl]), "", "tip_speed"))
+	out.append_array(moving.rows(b))   # the pen's sledge, the logs at a Log Landing
 	return out
 
 ## The town overview: happiness, the six needs, harmony, then people, food, idle hands, warriors, prosperity, tax,

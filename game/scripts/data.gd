@@ -221,6 +221,8 @@ const B := {
 	"kuil_kecil": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 20, "emas": 60}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
 	"sininggazanak": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 50, "emas": 30}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
 	"pandong": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 40, "emas": 40}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
+	# moving goods: the Log Landing on a river bank, where the woodcutters stack logs for a raft (see Moving). No workers of its own.
+	"pangkalan_balak": {"w": 1, "d": 1, "cat": "trade", "max": 1, "cost": {"kayu": 30}, "unlock": 2, "water": true, "chain": "move", "lim": [0, 1]},
 }
 ## Where each community lays its dead to rest.
 const GRAVE_OF := {"melayu": "kubur", "cina": "kubur_cina", "india": "kubur_india", "kadazan": "kubur_kadazan", "iban": "kubur_iban"}
@@ -243,7 +245,8 @@ const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perig
 	"padang", "sepak_raga", "sasar", "tepian",   # sports
 	"bangsal", "busut",   # the wood chain
 	"pondok_serat", "tenun", "celup",   # the cloth chain
-	"relau"]   # the metal chain
+	"relau",   # the metal chain
+	"pangkalan_balak"]   # moving goods
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]

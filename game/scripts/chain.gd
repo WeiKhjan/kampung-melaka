@@ -61,6 +61,7 @@ const WORDS := {
 	"studies": ["book", "研究", "Studies", "Kajian"],
 	"for_good": ["star", "永久的好处", "Gains for good", "Manfaat kekal"],
 	"visitors": ["people", "游人", "Visitors", "Pelawat"],
+	"raft": ["trade", "木排", "Log raft", "Rakit balak"],
 }
 ## What a good is for besides the buildings that ask for it: told first. (A good named here that is not in D.RES yet waits.)
 const SAYS := {
@@ -83,6 +84,7 @@ const OWN := {
 	"bomba": [["lookout"], ["quench"], ["roofs"]],
 	"akademi": [["scholars"], ["studies"], ["for_good"]],
 	"rumah_pelawat": [["visitors"], ["emas"], ["building", "training"]],
+	"pangkalan_balak": [["kayu"], ["raft"], ["sooner"]],   # the Log Landing (Moving)
 }
 ## Names too long for the line.
 const SHORT := {

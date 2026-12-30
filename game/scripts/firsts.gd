@@ -16,6 +16,8 @@ const ALSO := {"relau": "relau"}
 
 const QUIET := ["serat", "kain"]   # the steps on the way to dyed cloth: nothing is said of them
 
+const MOVES := ["sledge", "raft"]   # the first trip of a buffalo sledge, the first log raft (Moving): told the same way
+
 var g: Game
 var seen := {}   # good -> true
 
@@ -32,7 +34,7 @@ func load_from(l: Variant) -> void:
 	seen.clear()
 	if typeof(l) == TYPE_ARRAY:
 		for r: Variant in l:
-			if typeof(r) == TYPE_STRING and (D.WORKSHOP_GOODS.has(r) or ALSO.values().has(r)):
+			if typeof(r) == TYPE_STRING and (D.WORKSHOP_GOODS.has(r) or ALSO.values().has(r) or MOVES.has(r)):
 				seen[r] = true
 
 ## A batch of the workshop good `r` has just been laid down at `b`.
@@ -53,4 +55,12 @@ func made(b: Game.Bld, r: String, n: float) -> void:
 	seen[r] = true
 	var where := func() -> Vector3: return b.center() if g.blds.has(b) else Vector3.INF
 	g.spot.emit(L.t("first_" + r), 2, where)
+	glance.emit(where)
+
+## The first buffalo sledge has set out, the first log raft is under way (Moving): `where` says where it is just now.
+func moved(what: String, where: Callable) -> void:
+	if g.run != null or not MOVES.has(what) or seen.has(what):
+		return
+	seen[what] = true
+	g.spot.emit(L.t("first_" + what), 2, where)
 	glance.emit(where)

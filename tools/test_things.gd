@@ -65,6 +65,24 @@ func _run() -> void:
 	for id: String in Anim.ITEMS:
 		if not id in NO_STUFF and not id in LENT_HELD:
 			_look("held", id, Anim.item(id))
+	# moving goods (Moving): the baskets on the back with what goes in them, the sledge, its yoke and traces, what lies on it, the load two
+	# carry on a pole, the sampan with goods in its bows, the logs at a landing and the raft
+	for r: String in Moving.RIDES:
+		var lk := Cargo.look(r, "")
+		if Moving.rides(r, "back"):
+			for w: int in Cargo.BACK_WAY.values():
+				_look("moving", lk, Cargo.mesh(lk, w, 1), Cargo.WAYS[w])
+		if Moving.rides(r, "sling"):
+			_look("moving", lk, ModelsMoving.sling(lk, 1), "sling")
+		for nn: int in [2, 6]:
+			_look("moving", lk, ModelsMoving.sledge_load(lk, nn), "on the sledge, %d" % nn)
+		_look("moving", lk, ModelsMoving.sampan(lk), "in the sampan")
+	_look("moving", "sledge", ModelsMoving.sledge())
+	_look("moving", "yoke", ModelsMoving.yoke())
+	_look("moving", "trace", ModelsMoving.trace())
+	for k: int in [3, 8]:
+		_look("moving", "landing_logs", ModelsMoving.landing_logs(k), str(k))
+		_look("moving", "raft", ModelsMoving.raft(k), str(k))
 	print("%d things looked at; the most plain paint: %s, %.1f %%" % [n, which, most * 100.0])
 	print("Things checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)

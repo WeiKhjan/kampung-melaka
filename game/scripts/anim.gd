@@ -159,6 +159,7 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsFight.install(),
 	func() -> void: AnimsVariety.install(),
 	func() -> void: AnimsCustoms.install(),
+	func() -> void: AnimsMoving.install(),   # the sling, the sledge, the raft
 	func() -> void: AnimsCourt.install(),
 	func() -> void: AnimsWood.install(),   # the wood chain
 	func() -> void: AnimsCloth.install(),  # the cloth chain
@@ -236,6 +237,9 @@ class Rig extends RefCounted:
 	var hurt := 0          # the sign of a wound worn (AnimsHurt): with a sling the left arm lies in it whatever is played
 	var armed := false     # own item stays sheathed except for fighting
 	var seed := 0          # 0 = no personal variation (review sheets)
+	var pole := 1.0        # a carrying pole: on the right shoulder (1), the left (-1), or on its way across the neck (Cargo, AnimsCore._carry_pole)
+	var pole_t0 := 0.0     # ...when it was taken up, and when the pose was last made
+	var pole_at := 0.0
 	var pid := 0           # the person's own number, where somebody has told it (Chars.set_person): who of the old walks with a stick
 	var stick := ""        # the walking stick an elder goes about with ("" = none): an item for the hand like any other
 	var tip := Vector3.ZERO   # ...and where its tip is this frame (ROOT space: on the ground while it is planted), in whose hand

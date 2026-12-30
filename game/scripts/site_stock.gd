@@ -201,7 +201,7 @@ func load_of(b: Game.Bld) -> float:
 			_asked.erase(b.uid)   # nothing to bring
 		return 0.0
 	_why[b.uid] = [why, clock]
-	var n := minf(floorf(have / q + 0.01), load_max)
+	var n := minf(floorf(have / q + 0.01), g.moving.batches(b, load_max))   # (four where the load crosses a ferry lane: Moving)
 	if r != "emas":   # no more than the stores have room for (but always the one batch, as before)
 		n = clampf(floorf((g.cap - float(g.res[r])) / q), 1.0, n)
 	return n * q

@@ -218,6 +218,8 @@ func _ready() -> void:
 		ReviewBoat.pose(self, arg("boat"))
 	if arg("metal") != "":   # review: --metal=<step>[,<pieces>]: the Smelting House staffed and kept at that step of a batch, the smithy with charcoal
 		ReviewMetal.pose(self, arg("metal"))
+	if arg("moving") != "" and arg("moving") != "0":   # review: --moving=<scene>: a sledge, a raft, two with a pole ... set going, for a picture (ReviewMoving)
+		ReviewMoving.pose(self, arg("moving"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
 		ReviewGrill.pose(self, arg("grill"))
 	if arg("water") != "":   # review: --water=<place>:<parts>[:<ages>]: a party at play in the water, for a picture (ReviewWater)
@@ -534,6 +536,10 @@ func _ready() -> void:
 			await ReviewMetal.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "moving":
+			await ReviewMoving.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "outline":
 			await ReviewOutline.check(self)
 			get_tree().quit()
@@ -701,6 +707,10 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 		if arg("layout") != "":
 			await Review.layout(self, arg("layout"))
+			get_tree().quit()
+			return
+		if arg("mfilm") != "":   # review: the sledge, the raft ... in a named state, as frames side by side (ReviewMoving.film)
+			await ReviewMoving.film(self, arg("mfilm"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("wstrip") != "":   # review: frames of the play in the water side by side (ReviewWater.strip)
