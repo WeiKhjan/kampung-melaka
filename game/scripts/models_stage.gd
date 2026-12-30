@@ -244,30 +244,12 @@ static func ghost_table(b: MB) -> void:
 	for k in 6:
 		b.box(0.09, 0.012, 0.06, 0.5 + 0.01 * (k % 2), k * 0.012, 0.12, [Color(0.95, 0.86, 0.6), Color(0.9, 0.72, 0.3)][k % 2], MB.COL, Vector3(0, 0.15 * k, 0))
 
-## Glove-puppet booth (po te hi) for the Hungry Ghost nights: a gilt frame on trestles with a curtain. 1.5 x 0.8.
+## Glove-puppet booth (po te hi) for the Hungry Ghost nights. Its actors are alive: PotehiShow moves them.
 static func puppet_booth(b: MB) -> void:
-	for x: float in [-0.66, 0.66]:
-		for z: float in [-0.32, 0.32]:
-			b.box(0.045, 1.46, 0.045, x, 0, z, Color(0.5, 0.12, 0.08), MB.WOOD)
-	b.box(1.4, 0.05, 0.72, 0, 0.5, 0, Color(0.55, 0.36, 0.2), MB.WOOD)
-	b.box(1.36, 0.46, 0.02, 0, 0.03, 0.33, RED, MB.SONGKET)
-	for k in 7:
-		Models._w_poly(b, _v([Vector3(-0.6 + k * 0.2 - 0.1, 0.5, 0.345), Vector3(-0.6 + k * 0.2 + 0.1, 0.5, 0.345), Vector3(-0.6 + k * 0.2, 0.38, 0.345)]), [GOLD, Color(0.16, 0.5, 0.4)][k % 2], MB.CLOTH, Vector3(0, 0, 1))
-	b.box(1.36, 0.8, 0.02, 0, 0.55, -0.32, Color(0.2, 0.32, 0.52), MB.SONGKET)
-	for s: float in [-1.0, 1.0]:   # carved wings and the drawn curtain
-		b.box(0.26, 0.62, 0.035, s * 0.52, 0.55, 0.3, GOLD, MB.CARVE)
-		b.box(0.2, 0.54, 0.02, s * 0.36, 0.6, 0.24, Color(0.72, 0.1, 0.16), MB.SONGKET)
-		ModelsFest._lantern(b, s * 0.74, 1.3, 0.36, 1.1, Color(0.66, 0.07, 0.03), 7)
-	b.box(1.36, 0.15, 0.04, 0, 1.17, 0.3, GOLD, MB.CARVE)
-	b.box(0.5, 0.02, 0.4, 0, 1.12, 0.0, Color(0.8, 0.45, 0.14), MB.GLOW)   # the lamp that lights the stage
-	b.roof(1.62, 0.3, 0.98, 0, 1.44, 0, Color(0.24, 0.48, 0.38), false, 0.35, 0.1, 0.05, 0.04, MB.TILE)
-	for k in 3:   # three little actors, held from below
-		var x := -0.22 + k * 0.22
-		var c: Color = [Color(0.9, 0.3, 0.5), Color(0.2, 0.5, 0.78), Color(0.95, 0.75, 0.2)][k]
-		b.cyl(0.02, 0.06, 0.15, x, 0.55, 0.14, c, MB.SONGKET, 7)
-		b.sph(0.032, x, 0.725, 0.14, Color(0.98, 0.84, 0.7), MB.COL, Vector3.ONE, 8, 6)
-		b.sph(0.03, x, 0.752, 0.135, Color(0.12, 0.1, 0.12), MB.COL, Vector3(1.1, 0.7, 1.1), 7, 4)
-		_rod(b, Vector3(x - 0.075, 0.655, 0.16), Vector3(x + 0.075, 0.665, 0.16), 0.014, c, MB.CLOTH, 5)
+	PotehiDolls.booth(b)
+
+static func potehi_drum(b: MB) -> void:
+	PotehiDolls.drum(b)
 
 ## Parcels of meat in leaf for Hari Raya Haji, on a mat with a balance basket: already shared out, nothing of the slaughter.
 static func meat_share(b: MB) -> void:
