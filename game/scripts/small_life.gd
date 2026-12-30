@@ -2316,6 +2316,11 @@ func _squirrels(band: Band, dt: float) -> void:
 		band.at = _near_spot(band)
 		if band.at < 0:
 			return
+		if person_near(_flat(band.spots[band.at][0]), 2.2) != null:   # somebody is at that tree: a quiet one, if there is one
+			for k in band.spots.size():
+				if _spot_ok(band, k) and person_near(_flat(band.spots[k][0]), 2.2) == null:
+					band.at = k
+					break
 		band.state = "on"
 		var close := _spots_by(band, band.at, 3.0)   # (on neighbouring trees)
 		for c in band.all:
@@ -2350,6 +2355,9 @@ func _squirrels(band: Band, dt: float) -> void:
 				c.state = "run"
 				c.aux.z = 3.0   # (hidden from them: until they have gone)
 				_note(band, "hide", 5.0)
+			elif who != null and c.wait < -10.0:   # they stay: up into the crown, and out again later at a quieter tree
+				c.to = Vector3(c.aux.x, top + 0.25, 0)
+				c.state = "off"
 			elif c.wait <= 0.0 and who == null:
 				c.to = Vector3(front + _rng.randf_range(-1.0, 1.0), _rng.randf_range(0.16, top), 0)
 				c.state = "run"
