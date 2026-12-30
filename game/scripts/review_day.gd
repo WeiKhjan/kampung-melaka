@@ -10,7 +10,7 @@ extends RefCounted
 ## --dayhours=<hour>[,<hour> ...] with --shot=<picture>: the kampung runs through its day and one picture is taken of the same
 ##            place at each hour (<picture>_1.png, _2 ...), best with --t=<a little before the first> and --fixed-fps 5.
 ##            --daycam=<scene>: the camera goes to such a scene instead (dawn, noon, porch, lamps, fire, watch), --dayzoom=<tiles>.
-##            --daylog=1: says what is going on every few seconds. --dayrhythm=off: the same without the scenes.
+##            --daytime=<n>: measures n frames at each hour. --daylog=1: says what is going on every few seconds. --dayrhythm=off: the same without the scenes.
 
 static var _bad: Array = []
 
@@ -81,6 +81,16 @@ static func hours(m: Node, spec: String, shot: String) -> void:
 			await until(m, t, each)
 		k += 1
 		print(line(g))
+		if m.arg("daytime") != "":   # how long a picture's worth of the game takes just now (without a screen: its own work alone), and the scenes' part
+			var n := int(m.arg("daytime"))
+			DayLife.prof = [0, 0, 0, 0, 0]
+			var t0 := Time.get_ticks_usec()
+			for q in n:
+				await m.get_tree().process_frame
+			var all := (Time.get_ticks_usec() - t0) / 1000.0 / n
+			var pr := DayLife.prof
+			print("DAYTIME t=%.3f to %.3f: a frame %.2f ms, the scenes %.3f ms of it (a step at most: lamps %.2f, planning %.2f, people %.2f), %d people" % [t, g.sky.t, all,
+				pr[3] / 1000.0 / n, pr[0] / 1000.0, pr[1] / 1000.0, pr[2] / 1000.0, g.agents.folk.size() + g.agents.kin.size()])
 		if shot == "":
 			continue
 		var at := Vector2.INF

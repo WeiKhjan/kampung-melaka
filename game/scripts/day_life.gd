@@ -143,6 +143,9 @@ class Cock:
 
 static var off := false      # a review with the hours as they were before (--dayrhythm=off)
 
+var _mist: MeshInstance3D
+var _mist_sig := 0
+static var prof := [0, 0, 0, 0, 0]   # reviews: the longest step of the lamps, of the planning and of the people, all of them together, how many (microseconds)
 static var show := false     # reviews and checks: the cocks and the like though nobody looks on
 
 var g: Game
@@ -219,13 +222,57 @@ func tick(dt: float) -> void:
 		return
 	if main == null:
 		main = g.get_parent()
+	var t0 := Time.get_ticks_usec()
 	lamps.tick(dt, on())
+	var t1 := Time.get_ticks_usec()
 	_clock += dt
 	_slow -= dt
 	if _slow <= 0.0:
 		_slow = 1.0
 		why = shut()
 		_plan()
+		_haze()
+	var t2 := Time.get_ticks_usec()
+	_people(dt)
+	var t3 := Time.get_ticks_usec()
+	prof[0] = maxi(prof[0], t1 - t0)
+	prof[1] = maxi(prof[1], t2 - t1)
+	prof[2] = maxi(prof[2], t3 - t2)
+	prof[3] += t3 - t0
+	prof[4] += 1
+
+## The low mist of first light among the homes: one drawing of soft puffs for all of them (Fx's own, with its material,
+## so Saver is without it), a little higher every moment until it is gone.
+func _haze() -> void:
+	var due := on() and g.sky.dawn > 0.02
+	if not due or main == null or main.fx == null:
+		if _mist != null and is_instance_valid(_mist):
+			_mist.visible = false
+		return
+	if _mist == null or not is_instance_valid(_mist):
+		_mist = MeshInstance3D.new()
+		_mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		main.fx.add_child(_mist)
+		_mist_sig = 0
+	var homes: Array = g.blds.filter(func(b: Game.Bld) -> bool: return b.id == "rumah" or b.id == "rumah_panjang" or b.id == "balai")
+	var sig := homes.size()
+	for b: Game.Bld in homes:
+		sig = (sig * 31 + b.i * 41 + b.j * 1291) & 0xffffffff
+	if sig != _mist_sig:
+		_mist_sig = sig
+		var pos := PackedVector3Array()
+		var sz := PackedFloat32Array()
+		for b: Game.Bld in homes.slice(0, 18):
+			for k in 3:
+				var a := TAU * (k / 3.0 + DayLamps.own(b, 11))
+				var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5) + Vector2.from_angle(a) * (b.w() * 0.5 + 0.7)
+				pos.append(Vector3(c.x, 0.26, c.y))
+				sz.append(0.9 + 0.5 * DayLamps.own(b, 12 + k))
+		_mist.mesh = null if pos.is_empty() else Fx._puffs(pos, sz, Fx._mist, AABB(Vector3(-4, -1, -4), Vector3(Terrain.N + 8, 5, Terrain.N + 8)))
+	_mist.visible = true
+	_mist.position.y = 0.5 * clampf(((g.sky.t if g.sky.t < 0.5 else g.sky.t - 1.0) + 0.02) / 0.12, 0.0, 1.0)
+
+func _people(dt: float) -> void:
 	for sc: Scene in scenes.duplicate():
 		_run(sc, dt)
 	for u: Agents.Unit in _rest.keys():   # called away in the middle of it: a load to share, a foe, the evening
@@ -691,6 +738,10 @@ func _plan_noon() -> void:
 			if not by.has(u.work):
 				by[u.work] = []
 			by[u.work].append(u)
+	for b: Game.Bld in by:
+		if not _shade.has(b.uid):   # (one place a second is looked over, well before noon)
+			shade(b)
+			return
 	if g.sky.t < NOON[0]:
 		return
 	for b: Game.Bld in by:
@@ -846,6 +897,7 @@ func resting() -> Array:
 func shade(b: Game.Bld) -> Array:
 	if _shade.has(b.uid):
 		return _shade[b.uid]
+	var tiles: Array = []
 	var found: Array = []
 	for j in range(maxi(b.j - REACH, 1), mini(b.j + b.d() + REACH, Terrain.N - 1)):
 		for i in range(maxi(b.i - REACH, 1), mini(b.i + b.w() + REACH, Terrain.N - 1)):
@@ -866,10 +918,18 @@ func shade(b: Game.Bld) -> Array:
 			if by == Vector2.INF:
 				continue
 			var d := maxf(0.0, maxf(b.i - c.x, c.x - b.i - b.w())) + maxf(0.0, maxf(b.j - c.y, c.y - b.j - b.d()))
-			for y: float in [-0.23, 0.23]:   # room for two side by side
-				var p := c + Vector2(-0.2, y)
-				if sits(p):
-					found.append([s + d * 0.8 + g.fest.hidden(i, j) * 2.2 + absf(y) * 0.5, p, by])
+			tiles.append([s + d * 0.8, c, by])
+	tiles.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	for e: Array in tiles:
+		if found.size() >= 20:   # (enough to choose from)
+			break
+		var c: Vector2 = e[1]
+		var h := -1.0
+		for y: float in [-0.23, 0.23]:   # room for two side by side
+			var p := c + Vector2(-0.2, y)
+			if sits(p):
+				h = g.fest.hidden(int(c.x), int(c.y)) if h < 0.0 else h
+				found.append([float(e[0]) + h * 2.2, p, e[2]])
 	found.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
 	var taken: Array = []
 	for id: int in _shade:
@@ -956,9 +1016,10 @@ func _plan_lamps() -> void:
 	# the homes and all the other houses: somebody of the house, or whoever is about
 	var left: Array = g.blds.filter(func(b: Game.Bld) -> bool: return not path_lamp(b) and b.id != "unggun" and D.B[b.id].get("cat", "") != "" and not lamps.lit(b) and not _claim.has(b.uid))
 	left.sort_custom(func(x: Game.Bld, y: Game.Bld) -> bool: return lamps.due(x) < lamps.due(y))
+	var sent := 0
 	var most := clampi(lamps.glow.size() / 5, 1, 3 if few() else 8)
 	for b: Game.Bld in left:
-		if out - keepers >= most:
+		if out - keepers >= most or sent >= 2:   # (the next ones a second later)
 			return
 		if g.sky.t < lamps.due(b) - 0.036:   # (not all at the same moment)
 			continue
@@ -990,6 +1051,7 @@ func _plan_lamps() -> void:
 		_join(sc, u, steps, "lamp_walk")
 		scenes.append(sc)
 		out += 1
+		sent += 1
 
 func _light_step(b: Game.Bld, at: Vector2, look: Vector2) -> Step:
 	_claim[b.uid] = true
@@ -1083,6 +1145,17 @@ static func seat_at(k: int) -> Vector2:
 	const TURN := [-0.3, 0.32, -0.92, 0.94, -1.52, 1.56, -2.12, 2.16, -2.7]
 	return Vector2.from_angle(-PI * 0.75 + float(TURN[k])) * RING
 
+## How much of a ring round a fire is behind the crowns of the forest for somebody looking on from close by: the camera
+## comes down as it comes near, and a tall tree covers what is as far as seven tiles behind it.
+func _behind_trees(c: Vector2) -> float:
+	var h := 0.0
+	for k in range(1, 8):
+		for side: float in [-1.0, 0.0, 1.0]:
+			var t := Vector2i((c + Vector2(k + side * 0.7, k - side * 0.7)).floor())
+			if g.terrain.tile(t.x, t.y) == Terrain.JUNGLE or g.is_tree(t.x, t.y):
+				h += 0.5 * (1.0 - (k - 1) / 7.0)
+	return h
+
 ## Ground for a fire near a place: [middle, the Campfire there or null], [] if there is none.
 func fire_ground(k: int) -> Array:
 	var used: Vector2 = _ground.get(1 - k, Vector2.INF)
@@ -1105,23 +1178,32 @@ func fire_ground(k: int) -> Array:
 	var best := Vector2.INF
 	var s := 14.0
 	var o := Vector2i(near.floor())
+	var row: Array = []
 	for j in range(maxi(o.y - 11, 2), mini(o.y + 12, Terrain.N - 2)):
 		for i in range(maxi(o.x - 11, 2), mini(o.x + 12, Terrain.N - 2)):
 			var c := Vector2(i + 0.5, j + 0.5)
 			var d := c.distance_to(near) + 0.15 * absf(c.distance_to(near) - 3.0)
-			if d >= s or g.occ.has(Vector2i(i, j)) or c.distance_to(used) < 8.0 or not sits(c):
-				continue
-			d += g.fest.hidden(i, j) * 5.0
-			if d >= s:
-				continue
-			var ok := true
-			for q in 9:
-				ok = ok and sits(c + seat_at(q))
-			for q: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
-				ok = ok and not g.occ.has(Vector2i(i, j) + q)   # no plot, no path, nobody's wall
-			if ok:
-				s = d
-				best = c
+			if d < s and c.distance_to(used) >= 8.0 and not g.occ.has(Vector2i(i, j)):
+				row.append([d, c])
+	row.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	for e: Array in row:   # the nearest first, until none that is left can be better
+		var d: float = e[0]
+		if d >= s:
+			break
+		var c: Vector2 = e[1]
+		var ok := true
+		for q: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			ok = ok and not g.occ.has(Vector2i(c.floor()) + q)   # no plot, no path, nobody's wall
+		if not ok or not sits(c):
+			continue
+		for q in 9:
+			ok = ok and sits(c + seat_at(q))
+		if not ok:
+			continue
+		d += g.fest.hidden(int(c.x), int(c.y)) * 5.0 + _behind_trees(c) * 4.0
+		if d < s:
+			s = d
+			best = c
 	if best == Vector2.INF:
 		return []
 	_ground[k] = best

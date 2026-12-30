@@ -7,6 +7,7 @@ uniform vec3 tint = vec3(0.93, 0.92, 0.9);
 uniform float amount = 0.0;    // 0 collapses the puffs, so an idle column costs nothing
 uniform float rise = 1.7;
 uniform float speed = 0.13;
+uniform float plump = 1.0;     // how thick a column is (the first fires of the day: more)
 uniform float drift = 0.0;     // > 0: mist wandering sideways instead of rising
 uniform float ahead = 0.0;     // 1: leans toward the front of the building it belongs to instead of with the wind
 uniform float own = 0.0;       // 1: how much smokes is each building's own (scripts/day_lamps.gd, G)
@@ -30,7 +31,7 @@ void vertex() {
 	vec3 way = mix(vec3(1.0, 0.0, -0.5), normalize(MODEL_MATRIX[2].xyz) * 1.3, ahead);
 	p += way * lean + vec3(sin(TIME * 0.9 + seed + life * 5.0) * 0.07 * life, life * rise, 0.0);
 	p.xz += drift * vec2(life - 0.5, (life - 0.5) * 0.35);
-	float size = much > 0.004 ? UV2.y * mix(0.35 + drift, 1.25 + drift, life) : 0.0;
+	float size = much > 0.004 ? UV2.y * plump * mix(0.35 + drift, 1.25 + drift, life) : 0.0;
 	vec2 k = (UV - 0.5) * 2.0;
 	VERTEX = p + (INV_VIEW_MATRIX[0].xyz * k.x + INV_VIEW_MATRIX[1].xyz * k.y * (drift > 0.0 ? 0.32 : 1.0)) * size;
 	fade = smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.45, 1.0, life)) * much;

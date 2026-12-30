@@ -15,7 +15,7 @@ extends RefCounted
 
 const PX := 4                 # dots to a tile
 const FADE := 1.5             # seconds from the match to the full light
-const OUT := [0.40, 0.44]     # the lamps are out from here on (nothing glows at that hour, so nobody sees them go out)
+const OUT := [0.40, 0.44]     # the lamps go out between these two, unseen: nothing glows at that hour
 const FIRST := 0.482          # the first lamp may be lit...
 const DUE := [0.512, 0.562]   # ...and each is lit by an hour of its own between these two, whoever has or has not come
 const SMOKE := 0.95           # how thick the smoke of a kitchen is at its fullest (Fx)
@@ -41,6 +41,7 @@ var _t := 0.0
 var _all := PackedFloat32Array()    # lamplight on each tile with every lamp lit...
 var _now := PackedFloat32Array()    # ...and as it is
 var _dirty := false
+var _out := {}         # those put out already
 var _dark := false     # the lamps are out for the evening to come
 var paints := 0
 
@@ -125,24 +126,36 @@ func tick(dt: float, runs: bool) -> void:
 	if sig != _sig:
 		_sig = sig
 		_survey()
-	# out for the evening to come; whoever comes later in the evening finds lit what is due by then
+	# out for the evening to come, a few at a time (nothing glows at that hour, so nobody sees them go out); whoever comes
+	# later in the evening finds lit what is due by then
 	if t > OUT[0] and t < DUE[1] and not _dark:
 		_dark = true
 		at.clear()
-		for b in g.blds:
-			if glow.has(b.uid):
-				glow[b.uid] = [1.0, 0.0] if t < FIRST else ([1.0, 1.0] if due(b) < t or own(b, 4) < (t - FIRST) / (DUE[1] - FIRST) else [0.0, 0.0])
+		_out = {}
+		if t >= OUT[1]:
+			for b in g.blds:
+				if glow.has(b.uid):
+					glow[b.uid] = [1.0, 1.0] if t > FIRST and due(b) < t else [0.0, 0.0]
+			_sig = 0   # all of it is painted anew at the next look
 	elif _dark and (t > 0.62 or t < 0.3):
 		_dark = false
+	var going := _dark and t < OUT[1] + 0.004
 	var changed := false
 	for b in g.blds:
 		var e: Array = glow.get(b.uid, [])
 		if not e.is_empty():
+			if going and not _out.has(b.uid) and (float(_turn.get(b.uid, 0.0)) <= (t - OUT[0]) / (OUT[1] - OUT[0])):
+				_out[b.uid] = true
+				_shed(b, -float(e[0]))
+				e[0] = 0.0
+				e[1] = 0.0
+				_paint(b)
+				changed = true
 			if _dark and t + 0.06 * g.sky.rain_strength >= due(b) and float(e[1]) < 0.5:
 				light(b)
 			var was: float = e[0]
 			if was != float(e[1]):
-				e[0] = move_toward(was, e[1], step / (FADE if float(e[1]) > 0.5 else (OUT[1] - OUT[0]) * DaySky.DAY_LEN * 0.8))
+				e[0] = move_toward(was, e[1], step / FADE)
 				_shed(b, float(e[0]) - was)
 				_paint(b)
 				changed = true
@@ -187,7 +200,7 @@ func _survey() -> void:
 	glow = {}
 	for b in g.blds:
 		if glows(b):
-			glow[b.uid] = had.get(b.uid, [1.0, 1.0] if not _dark or g.sky.t > FIRST else [0.0, 0.0])
+			glow[b.uid] = had.get(b.uid, [1.0, 1.0] if not _dark or g.sky.t > FIRST or g.sky.t < OUT[1] else [0.0, 0.0])
 			_shed(b, 1.0, true)
 			_shed(b, glow[b.uid][0])
 	var row: Array = g.blds.filter(func(b: Game.Bld) -> bool: return glow.has(b.uid))
