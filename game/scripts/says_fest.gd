@@ -14,6 +14,8 @@ extends RefCounted
 ## preparing, visiting, eating, looking on, tidying up. Nothing here quotes scripture, imitates a prayer or a rite,
 ## or makes fun of anybody's observance; the days of remembrance (Qingming, the walk of Thaipusam, Theemithi, the
 ## Hungry Ghost month) are spoken of quietly. For a native reader of each community to go over, like talk.gd.
+##
+## These are the plain lines. WHY a thing is done is told in the small conversations of SaysWhy.
 
 ## The greeting of the day, in the tongue of those whose feast it is, whatever language the game is in.
 const GREET := {
@@ -104,8 +106,6 @@ const LINES := {
 		["给阿公阿婆拜年了吗？", "Have you greeted Ah Kong and Ah Ma?", "Dah ucap selamat pada Ah Kong, Ah Ma?"],
 		["红包拿好，别弄丢。", "Hold on to that red packet.", "Pegang elok-elok angpau tu."],
 		["舞狮来了，快让路！", "The lions are coming. Make way!", "Singa datang, beri laluan!"],
-		["今天不扫地，福气扫不得。", "No sweeping today, or the luck goes too.", "Hari ini jangan sapu, nanti tuah lari."],
-		["柑要成双地送。", "Oranges are given in pairs.", "Limau diberi sepasang-sepasang."],
 	],
 	"f_cny_guest": [
 		["新年好！我们来拜年了。", "A good new year! We've come to call.", "Selamat tahun baru! Kami datang ziarah."],
@@ -184,7 +184,6 @@ const LINES := {
 		["香烛都买齐了。", "The joss sticks and candles are bought.", "Colok dan lilin dah dibeli."],
 	],
 	"f_ghost_day": [
-		["最前面那一排，别坐。", "Don't sit in the front row.", "Jangan duduk di barisan depan."],
 		["天黑了，孩子别乱跑。", "It's dark. Children, stay close.", "Dah gelap. Budak-budak jangan merayau."],
 		["今晚的戏，演给大家看。", "Tonight's play is for everyone.", "Wayang malam ni untuk semua."],
 		["门前的香点上了。", "The joss is lit before the door.", "Colok dah dinyalakan di depan pintu."],
@@ -193,7 +192,6 @@ const LINES := {
 	],
 	"f_ghost_guest": [
 		["布袋戏的小人儿真灵活。", "How nimble those little puppets are.", "Lincah sungguh boneka kecil tu."],
-		["前排空着，我们坐后面。", "The front stays empty. We sit behind.", "Depan dikosongkan. Kita di belakang."],
 		["今晚安安静静地看。", "We'll watch quietly tonight.", "Malam ni kita tengok diam-diam."],
 		["小人儿那一跤，摔得真好笑。", "How that little puppet tumbled!", "Lucunya boneka tu jatuh!"],
 	],
@@ -228,7 +226,6 @@ const LINES := {
 	],
 	"f_solstice_day": [
 		["汤圆要搓得圆圆的。", "Roll them nice and round.", "Gentel biar bulat-bulat."],
-		["吃了汤圆，又大一岁。", "Eat tangyuan and you're a year older.", "Makan tangyuan, umur tambah setahun."],
 		["红的白的，各吃一颗。", "One red and one white for everybody.", "Satu merah satu putih untuk semua."],
 		["你搓的那颗像石头！", "Yours looks like a pebble!", "Yang kamu gentel tu macam batu!"],
 	],
@@ -309,7 +306,6 @@ const LINES := {
 		["油灯摆成一排，真好看。", "A row of lamps. How pretty.", "Sebaris pelita. Cantik."],
 		["米粉图画到半夜也甘愿。", "I'd draw kolam till midnight, gladly.", "Lukis kolam sampai tengah malam pun rela."],
 		["甜点做了三大盘。", "Three trays of sweets are made.", "Tiga dulang manisan dah siap."],
-		["明早抹油冲凉，穿新衣。", "Oil bath at dawn, then new clothes.", "Mandi minyak waktu subuh, baju baru."],
 	],
 	"f_deepavali_day": [
 		["Deepavali Nalvazhthukkal！", "Deepavali Nalvazhthukkal!", "Deepavali Nalvazhthukkal!"],
@@ -364,7 +360,7 @@ const LINES := {
 		["Oo-ha！", "Oo-ha!", "Oo-ha!"],
 	],
 	"f_gawai_guest": [
-		["雅吉舞像老鹰在飞。", "The ngajat is like a hawk in the air.", "Ngajat tu macam helang terbang."],
+		["雅吉舞像大鸟张开翅膀。", "The ngajat is like a great bird opening its wings.", "Ngajat tu macam burung besar membuka sayap."],
 		["长廊上真热闹。", "What a merry crowd on the ruai.", "Meriah sungguh di ruai."],
 		["谢谢招待，我喝水就好。", "Thank you kindly. Water will do for me.", "Terima kasih. Air kosong pun cukup."],
 	],
