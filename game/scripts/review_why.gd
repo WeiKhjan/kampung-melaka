@@ -109,13 +109,22 @@ static func _made() -> Dictionary:
 			out[str(f["name"]).trim_prefix("_")] = true
 	return out
 
-## A feast (or "<id>:eve") as the calendar plays it, everybody on their marks at this hour, the view on its scene.
+## A feast (or "<id>:eve") as the calendar plays it, or a household's day ("wedding:melayu"), at this hour, everybody on
+## their marks. Of the households' own days nothing is left from before: no mourning, no funeral of the same day.
 static func stage(m: Node, id: String, hour: float) -> void:
 	var f: Festival = m.game.fest
+	var own := id.begins_with("wedding:") or id.begins_with("birth:")
 	f.stop_all(true)
-	f.forced = id
+	f.events.now = {}
+	f.events.mourn = {}
+	f.events.passed.clear()
+	f.forced = "" if own else id
+	f.events.forced = id if own else ""
 	f._day = m.game.day
 	f._new_day()
+	if not own:
+		f.events.now = {}
+	f.events.forced = ""
 	m.game.sky.t = hour
 	f._slow = 0.0
 	await ReviewTalk._frames(m, 2)
@@ -161,10 +170,15 @@ static func playing(m: Node, ok: Callable) -> void:
 	var total := 0
 	var seen := {}
 	var a_talk := {}
+	while not (f.on_day(g.day).is_empty() and f.on_day(g.day + 1).is_empty()):
+		g.day += 1
+	var all: Array = []
 	for e: Dictionary in Festival.CAL:
-		var id := str(e["id"])
+		all.append(str(e["id"]))
+	all.append_array(["wedding:melayu", "wedding:cina", "wedding:india", "birth:kadazan"])
+	for id: String in all:
 		var here := {}
-		for q: Array in [[id, 0.02], [id, 0.13], [id, 0.24], [id, 0.33], [id, 0.5], [id + ":eve", 0.4], [id + ":eve", 0.5]]:
+		for q: Array in [[id, 0.02], [id, 0.13], [id, 0.24], [id, 0.33], [id, 0.5], [id + ":eve", 0.5]] if not id.contains(":") else [[id, 0.25], [id, 0.5]]:
 			await stage(m, q[0], q[1])
 			for a: Festival.Act in f.acts.duplicate():   # (what follows on it, as the dance on the Sultan's walk)
 				var then: Variant = a.get("then")

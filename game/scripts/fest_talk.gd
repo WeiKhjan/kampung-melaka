@@ -148,7 +148,7 @@ func _attend(u: Agents.Unit, v: Agents.Unit, speaks: bool) -> void:
 	Chars.look(u.node, v.node.position + Vector3(0, 0.45 if grown(v) else 0.3, 0))
 	var p := part(u)
 	if p != null:
-		if p.mode == Festival.AT and CALM.has(p.anim):
+		if p.mode == Festival.AT and (p.say != "" or CALM.has(p.anim)):
 			p.say = "talk" if speaks else "listen"
 			var d := v.pos - u.pos
 			var to := atan2(d.x, d.y)
@@ -190,6 +190,8 @@ func may(u: Agents.Unit) -> String:
 	var p := part(u)
 	if p != null:
 		var anim := doing(p)
+		if p.say != "" and p.mode == Festival.AT:   # (in the talk: what their part has next waits for its end)
+			anim = p.say
 		if p.inside or p.mode == Festival.GO or not (CALM.has(anim) or BUSY.has(anim) or (p.mode == Festival.MARCH and WALKS.has(anim))):
 			return ""
 	elif u.director != null or not (u.state in ["chat", "idle", "rest", "look"]) or u.anim == "walk":
