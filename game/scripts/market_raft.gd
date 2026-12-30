@@ -347,6 +347,15 @@ func _bank(p: Vector2, out: Vector2, along: Vector2) -> Dictionary:
 		r += 0.08
 	return {"no": "no bank within reach"}
 
+## The visitors' boat at its mooring (Tours._fit_out), as three points along it; none where the place has none.
+func visitors_boat() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if g.tours != null and g.tours.route.has("boat"):
+		var bt: Array = g.tours.route["boat"]
+		for k in 3:
+			out.append(Tours._v(bt) + BoatTrips._fwd(float(bt[2])) * (k - 1) * 0.6)
+	return out
+
 ## The half tiles a raft keeps out of: rocks, piers, jetties, moored boats and the player's own; and those where it is tight.
 func _keep_off() -> void:
 	_shut.clear()
@@ -364,6 +373,9 @@ func _keep_off() -> void:
 		for bt: BoatTrips.Boat in g.boats.boats:
 			for k in 3:
 				_bar(bt.berth + BoatTrips._fwd(bt.berth_yaw) * (k - 1) * 0.8, 0.95)
+	var v := visitors_boat()
+	for p in v:
+		_bar(p, 0.95)
 	for b in g.blds:
 		if b.id in Solid.ON_WATER or b.id in Solid.DECKS or b.id == Moving.LANDING:
 			var r := Rect2(b.cut).grow(0.55)
@@ -412,6 +424,9 @@ func _go(dt: float) -> void:
 		"wait":
 			if g.sky.t >= FROM and not shut():
 				_enter("down")
+			elif (g.sky.t > CLEARED or g.sky.t < BEFORE) and (Agents.HEADLESS or not eye.is_on_screen()):
+				_end()   # (it rained the whole evening)
+				return
 		"down", "on":
 			var end := l.stop if l.state == "down" else l.long
 			l.held = _ahead(l)

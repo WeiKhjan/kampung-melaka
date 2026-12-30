@@ -48,17 +48,17 @@ static func pose_raft(m: Node) -> void:
 	var r := g.market_raft
 	if r.market() == null:
 		ReviewBoat._put(m, "tukar")
+	Lighters.watched = true
+	ReviewMoving._phase = func() -> String: return r.sail.state if r.sail != null else ("look" if r._looking else "none")
+	ReviewMoving._subject = func() -> Vector3:
+		g.sky.next_rain = 99999.0
+		return Vector3(r.sail.pos.x, 0.2, r.sail.pos.y) if r.sail != null else Vector3(15, 0, 25)
 	var ok := await r.start(true)
 	print("RAFT %s; market %s; %s" % [ok, r.market().id if r.market() != null else "none", r._none])
 	if not ok:
 		print("RAFT ", "\n     ".join(r.note))
 		return
 	print("RAFT way %.1f long from %s, puts in after %.1f at %s, the bank %s" % [r.sail.long, r.sail.way[0], r.sail.stop, r.sail.berth, r.sail.bank])
-	Lighters.watched = true
-	ReviewMoving._phase = func() -> String: return r.sail.state if r.sail != null else "none"
-	ReviewMoving._subject = func() -> Vector3:
-		g.sky.next_rain = 99999.0
-		return Vector3(r.sail.pos.x, 0.2, r.sail.pos.y) if r.sail != null else Vector3(15, 0, 25)
 
 ## A ship comes in now, whatever the hour.
 static func come(g: Game, from: String) -> void:
@@ -553,14 +553,17 @@ static func _raft_way(g: Game, id: String) -> void:
 	for k in range(1, way.size()):
 		up = maxf(up, way[k - 1].y - way[k].y)
 	var rock := 9.0
+	var boat := 9.0
 	var s := 0.0
 	while s < BoatTrips._length(way):
 		var q: Vector2 = BoatTrips._along(way, s)[0]
 		wd = maxf(wd, Terrain.water_dist(q.x, q.y))
 		for sn: Vector3 in g.terrain.snags + g.terrain.stones:
 			rock = minf(rock, q.distance_to(Vector2(sn.x, sn.y)) - sn.z)
+		for o in r.visitors_boat():
+			boat = minf(boat, minf(q.distance_to(o), (p["berth"] as Vector2).distance_to(o)))
 		s += 0.1
-	_ok(up <= 0.0 and wd < -0.35 and rock > 0.3, "%s: a way of %.0f tiles for the market raft, all of it down the river, %.2f from any bank and %.2f from any rock; it puts in %.1f from the market" % [id, BoatTrips._length(way), -wd, rock, (p["bank"] as Vector2).distance_to(g.door(r.market()))])
+	_ok(up <= 0.0 and wd < -0.35 and rock > 0.3 and boat > 0.75, "%s: a way of %.0f tiles for the market raft, all of it down the river, %.2f from any bank, %.2f from any rock and %.2f from the visitors' boat; it puts in %.1f from the market" % [id, BoatTrips._length(way), -wd, rock, boat, (p["bank"] as Vector2).distance_to(g.door(r.market()))])
 
 ## One market evening on the Rajang.
 static func _raft(m: Node) -> void:
