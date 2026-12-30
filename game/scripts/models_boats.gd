@@ -20,11 +20,20 @@ const LONG_W := 0.265         # half as wide as this in the middle
 const PAIRS := [1.0, 0.64, -0.6]
 const PAIR_X := 0.148
 const PAIR_Z := 0.035         # ...the one on the left so much before the thwart, the one on the right behind it
+const PADDLER_Y := -0.062
+const KEEL_FRACTION := 0.8   # broad under the thwarts, where the paddlers sit two abreast
 
 static func _long_at(t: float) -> Array:   # t 0 (stern) .. 1 (bow): [half width, keel, rail, floor]
 	var e := absf(t * 2.0 - 1.0)
 	var lift := 0.24 if t > 0.5 else 0.19
-	return [LONG_W * pow(maxf(0.0, 1.0 - pow(e, 3.4)), 0.62) + 0.016, -0.075 + 0.17 * pow(e, 4.0), 0.095 + lift * pow(e, 4.6), -0.035 + 0.23 * pow(e, 5.0)]
+	return [LONG_W * pow(maxf(0.0, 1.0 - pow(e, 5.6)), 0.62) + 0.016, -0.075 + 0.17 * pow(e, 11.0), 0.095 + lift * pow(e, 4.6), -0.035 + 0.23 * pow(e, 5.0)]
+
+## Footing at a thwart. The forward pair tuck their feet in where the floor rises and narrows.
+## Sent once when the paddler takes a seat, in the same frame as the animation.
+static func footing(z: float) -> Vector3:
+	var heel := _long_at((z + 0.06) / LONG + 0.5)
+	var toes := _long_at((z + 0.12) / LONG + 0.5)
+	return Vector3(maxf(0.018, 0.262 - float(toes[0])), float(heel[3]) - PADDLER_Y, -atan((toes[3] - heel[3]) / 0.06))
 
 ## A long low dugout, its two ends drawn up; one plank sewn along each side with rattan. Plain oiled wood.
 static func longboat() -> ArrayMesh:
@@ -32,11 +41,18 @@ static func longboat() -> ArrayMesh:
 		return _meshes["longboat"]
 	var b := MB.new()
 	var st := []
+	var port := PackedVector3Array()
+	var starboard := PackedVector3Array()
 	for k in 21:
 		var t := k / 20.0
 		var a := _long_at(t)
-		st.append([(t - 0.5) * LONG, a[0], a[1], a[2], a[3]])
-	Models._hull(b, st, [[0.5, DUG.darkened(0.25)], [0.72, DUG], [0.76, ROPE.darkened(0.3)], [1.0, PALE]], PALE.lightened(0.1), DUG.lightened(0.06), 0.011)
+		var z := (t - 0.5) * LONG
+		st.append([z, a[0], a[1], a[2], a[3]])
+		port.append(Vector3(a[0] * KEEL_FRACTION, a[1], z))
+		starboard.append(Vector3(-a[0] * KEEL_FRACTION, a[1], z))
+	Models._hull(b, st, [[0.5, DUG.darkened(0.25)], [0.72, DUG], [0.76, ROPE.darkened(0.3)], [1.0, PALE]], PALE.lightened(0.1), DUG.lightened(0.06), 0.011, KEEL_FRACTION)
+	# The upturned ends show the underside as the boat rocks.
+	Models._w_skin(b, [port, starboard], [DUG.darkened(0.28)], MB.WOOD, Vector3.UP * 40.0, Vector3.UP * 40.0)
 	# the two ends: a blunt block left standing on the trunk, bound with rattan
 	for s: float in [-1.0, 1.0]:
 		var top: float = _long_at(1.0 if s > 0.0 else 0.0)[2]
@@ -50,7 +66,7 @@ static func longboat() -> ArrayMesh:
 			var t := 0.14 + 0.72 * k / 10.0
 			var a := _long_at(t)
 			var y: float = lerpf(a[1], a[2], 0.74)
-			var x: float = s * a[0] * lerpf(0.42, 1.0, pow(0.74, 0.55))
+			var x: float = s * a[0] * lerpf(KEEL_FRACTION, 1.0, pow(0.74, 0.55))
 			b.box(0.008, 0.034, 0.012, x + s * 0.003, y - 0.017, (t - 0.5) * LONG, ROPE.lightened(0.08), MB.ROPE, Vector3(0, 0, -s * 0.2))
 	# the thwarts of the paddlers, the mat of the passengers, the steersman's boards
 	for z: float in PAIRS:
@@ -140,7 +156,12 @@ static func oar() -> ArrayMesh:
 	b.tube(PackedVector3Array([Vector3(-AnimsBoats.INBOARD, 0, 0), Vector3(-0.12, 0, 0)]), 0.0115, wood.lightened(0.05), MB.WOOD, 7, 0.0125)
 	b.tube(PackedVector3Array([Vector3(-0.12, 0, 0), Vector3(AnimsBoats.OUTBOARD - 0.16, 0, 0)]), 0.0135, wood, MB.WOOD, 7, 0.011)
 	b.torus(0.0135, 0.005, 0, 0, 0, ROPE, MB.LEATHER, 7, 3, Vector3(0, 0, PI * 0.5))
-	b.box(0.2, 0.062, 0.013, AnimsBoats.OUTBOARD - 0.1, -0.031, 0, wood.lightened(0.1), MB.WOOD)
+	# A broad, round-ended blade, with the spine of the shaft running into it.
+	var end := AnimsBoats.OUTBOARD
+	b.extrude(PackedVector2Array([Vector2(-0.2, -0.009), Vector2(-0.144, -0.027), Vector2(-0.034, -0.036),
+		Vector2(-0.008, -0.027), Vector2(0, 0), Vector2(-0.008, 0.027), Vector2(-0.034, 0.036),
+		Vector2(-0.144, 0.027), Vector2(-0.2, 0.009)]), 0.013, end, 0, 0, wood.lightened(0.1), MB.WOOD)
+	b.tube(PackedVector3Array([Vector3(end - 0.17, 0, 0), Vector3(end - 0.056, 0, 0)]), 0.011, wood, MB.WOOD, 6, 0.006)
 	_meshes["oar"] = b.build()
 	return _meshes["oar"]
 
@@ -150,6 +171,37 @@ static func oar() -> ArrayMesh:
 const RAFT := 2.5
 const RAFT_DECK := 0.1          # the floor amidships
 const RAFT_TOP := 0.045         # the top of the poles
+## A single tapered culm with raised joints. Bend the rings together with the pole so none can
+## slip below the rising bow. A pale cut lip surrounds the darker hollow at either end.
+static func _culm(b: MB, k: int, x: float, ln: float, col: Color) -> void:
+	var first := b.solid.v.size()
+	var profile := PackedVector2Array([Vector2(0.042, -ln)])
+	for q in 6:
+		var z := -ln + 0.18 + 0.33 * q + 0.05 * (k % 3)
+		var r := lerpf(0.042, 0.03, (z + ln) / (2.0 * ln))
+		profile.append(Vector2(r, z - 0.009))
+		profile.append(Vector2(r + 0.003, z))
+		profile.append(Vector2(r, z + 0.01))
+	profile.append(Vector2(0.031, ln - 0.14))
+	profile.append(Vector2(0.03, ln))
+	b.lathe(profile, x, 0, 0, col, MB.BAMBOO, 8, Vector3(PI * 0.5, 0, 0), 0.08, false)
+	for side: float in [-1.0, 1.0]:
+		var radius := 0.03 if side > 0 else 0.042
+		var at := Vector3(x, 0, ln * side)
+		var along := Vector3(0, 0, side)
+		Models._w_disc(b, at + along * 0.001, along, radius, CANE.lightened(0.22), MB.COL, 8)
+		Models._w_disc(b, at + along * 0.002, along, radius * 0.7, col.darkened(0.7), MB.COL, 8)
+	for i in range(first, b.solid.v.size()):
+		var p := b.solid.v[i]
+		var bend := clampf((p.z - 0.48) / (ln - 0.48), 0.0, 1.0)
+		b.solid.v[i] += Vector3(-x * 0.05, 0.12, 0) * bend * bend
+		if b.solid.uv2[i].x == MB.BAMBOO:
+			var norm := b.solid.n[i]
+			norm.z -= (0.24 * norm.y - 0.1 * x * norm.x) * bend / (ln - 0.48)
+			b.solid.n[i] = norm.normalized()
+			if (i - first) / 9 % 3 == 2 and absf(p.z) < ln - 0.15:
+				b.solid.c[i] = b.solid.c[i].darkened(0.28)
+
 static func bamboo_raft() -> ArrayMesh:
 	if _meshes.has("bamboo_raft"):
 		return _meshes["bamboo_raft"]
@@ -159,18 +211,30 @@ static func bamboo_raft() -> ArrayMesh:
 		var x := (k - 4.5) * 0.082
 		var ln := RAFT * 0.5 - 0.05 * ((k * 7) % 4)
 		var col := green.lerp(CANE, 0.25 + 0.2 * ((k * 3) % 4)).darkened(0.05 * (k % 2))
-		b.tube(PackedVector3Array([Vector3(x, 0.004, -ln), Vector3(x, 0.0, -0.4), Vector3(x, 0.0, 0.5), Vector3(x * 0.98, 0.03, ln - 0.28), Vector3(x * 0.95, 0.12, ln)]), 0.042, col, MB.BAMBOO, 8, 0.03)
-		for q in 6:   # the knots of the bamboo
-			b.torus(0.041, 0.0045, x, 0.0, -ln + 0.18 + 0.33 * q + 0.05 * (k % 3), col.darkened(0.22), MB.BAMBOO, 8, 3, Vector3(PI * 0.5, 0, 0))
+		_culm(b, k, x, ln, col)
 	for z: float in [-0.92, -0.16, 0.66]:
 		b.tube(PackedVector3Array([Vector3(-0.44, 0.052, z), Vector3(0.44, 0.052, z)]), 0.02, CANE.darkened(0.12), MB.BAMBOO, 7)
+		# Crossed rattan ties over the transverse poles and down between the culms.
 		for k in 10:
-			b.torus(0.027, 0.006, (k - 4.5) * 0.082, 0.047, z, ROPE.darkened(0.08 * (k % 2)), MB.ROPE, 7, 3, Vector3(0, 0, PI * 0.5))
+			var x := (k - 4.5) * 0.082
+			for side: float in [-1.0, 1.0]:
+				var dx := side * 0.039
+				b.tube(PackedVector3Array([Vector3(x - dx, 0.003, z - 0.038), Vector3(x - dx, 0.056, z - 0.026),
+					Vector3(x, 0.075, z), Vector3(x + dx, 0.056, z + 0.026), Vector3(x + dx, 0.003, z + 0.038)]),
+					0.0055, ROPE.darkened(0.29 + side * 0.07), MB.ROPE, 4, -1.0, 0.16, false)
 	for s: float in [-1.0, 1.0]:   # the floor for the goods, on two bearers
 		b.tube(PackedVector3Array([Vector3(s * 0.24, 0.066, -0.62), Vector3(s * 0.24, 0.066, 0.24)]), 0.022, CANE.darkened(0.2), MB.BAMBOO, 6)
 	for k in 9:
 		b.box(0.66, 0.012, 0.088, 0, RAFT_DECK - 0.012, -0.57 + 0.095 * k, CANE.darkened(0.04 + 0.05 * (k % 3)), MB.BAMBOO)
-	b.torus(0.06, 0.013, -0.24, RAFT_TOP + 0.012, 0.86, ROPE, MB.ROPE, 10, 4)
+	# A coil on the raised bow, its loose end running back to the binding.
+	var rope := PackedVector3Array()
+	for k in 28:
+		var a := k * TAU / 10.0
+		var r := 0.028 + 0.00165 * k
+		rope.append(Vector3(-0.23 + r * cos(a), 0.077 + r * sin(a) * 0.2, 0.86 + r * sin(a)))
+	rope.append(Vector3(-0.215, 0.067, 0.73))
+	rope.append(Vector3(-0.19, 0.076, 0.655))
+	b.tube(rope, 0.009, ROPE, MB.ROPE, 5)
 	# a lantern on a cane at the stern: they come down in the evening
 	Models._w_bar(b, Vector3(0.33, 0.03, -1.02), Vector3(0.33, 0.62, -1.05), 0.01, CANE, 5, -1.0, MB.BAMBOO)
 	Models._w_bar(b, Vector3(0.33, 0.62, -1.05), Vector3(0.33, 0.62, -1.15), 0.007, CANE, 4, -1.0, MB.BAMBOO)
@@ -217,8 +281,14 @@ static func piece(id: String, arms := false) -> ArrayMesh:
 			b.torus(0.098, 0.008, 0, 0.1, 0, CANE.darkened(0.25), MB.ROPE, 11, 4)
 			for k in 6:
 				var a := TAU * k / 6.0
-				b.sph(0.034, cos(a) * 0.052, 0.112 + 0.008 * (k % 2), sin(a) * 0.052, [Color(0.94, 0.66, 0.18), Color(0.46, 0.62, 0.22), Color(0.86, 0.36, 0.2)][k % 3], MB.PEEL, Vector3.ONE, 7, 5)
-			b.sph(0.04, 0, 0.14, 0, Color(0.6, 0.7, 0.3), MB.PEEL, Vector3(1, 0.85, 1), 7, 5)
+				var p := Vector3(cos(a) * 0.056, 0.116 + 0.007 * (k % 2), sin(a) * 0.056)
+				var scale_: Vector3 = [Vector3(0.87, 1.17, 0.9), Vector3(0.93, 1, 0.85), Vector3(1, 0.86, 1)][k % 3]
+				b.sph(0.031, p.x, p.y, p.z, [Color(0.94, 0.66, 0.18), Color(0.46, 0.62, 0.22), Color(0.86, 0.36, 0.2)][k % 3], MB.PEEL, scale_, 7, 5)
+				var top := p + Vector3.UP * (0.03 * scale_.y)
+				var tip := top + Vector3(0.037 * sin(a), 0.009, -0.037 * cos(a))
+				var edge := Vector3(0.009 * cos(a), 0, 0.009 * sin(a))
+				Models._w_poly(b, PackedVector3Array([top, top.lerp(tip, 0.45) + edge, tip, top.lerp(tip, 0.45) - edge]), Color(0.24, 0.47, 0.13), MB.COL, Vector3.UP)
+			b.lathe(PackedVector2Array([Vector2(0.017, 0.106), Vector2(0.038, 0.129), Vector2(0.032, 0.149), Vector2(0.015, 0.167), Vector2(0.009, 0.179)]), 0, 0, 0, Color(0.63, 0.74, 0.34), MB.PEEL, 8)
 		_:
 			var lean := Props.lean
 			Props.lean = 2

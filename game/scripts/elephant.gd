@@ -38,7 +38,7 @@ const RIDE := Vector3(0, 0.965, 0.335)   # where the one who guides it sits: on 
 const LENGTH := 1.4                     # from the tail to the brow
 const HALF := 0.27                      # half its width
 
-enum { BODY, HEAD, EAR_R, EAR_L, TIP_R, TIP_L, TRUNK0, TAIL0 = 13, TAIL1, LEG0, BONES = 27 }
+enum { BODY, HEAD, EAR_R, EAR_L, TIP_R, TIP_L, TRUNK0, TAIL0 = 13, TAIL1, LEG0, EYES = 27, LIDS, BONES }
 
 ## The curl of the trunk, joint by joint (positive: in toward the legs), and how far the head goes with it.
 const TRUNKS := {
@@ -127,6 +127,8 @@ func dressed(on: bool) -> void:
 	howdah.visible = on
 
 static func rest(k: int) -> Vector3:
+	if k == EYES or k == LIDS:
+		return Vector3(0, 0.811 if k == EYES else 0.824, 0.659)
 	if k >= LEG0:
 		var leg := (k - LEG0) / 3
 		var at := FRONT if leg < 2 else BACK
@@ -315,15 +317,27 @@ func pose(dt: float, low := false) -> void:
 	var hb := tb * Basis.from_euler(Vector3(nod, _yaw + 0.05 * sin(t * 0.37) * idle, 0.02 * sin(t * 0.43)))
 	head_at = Transform3D(hb, stiff * NECK) * Transform3D(Basis.IDENTITY, -NECK)
 	_whole(HEAD, head_at, NECK)
-	var flap := (0.5 + 0.5 * sin(t * 2.1)) * (0.55 + 0.45 * sin(t * 0.31)) * (1.0 if not low else 0.0)   # slow: it cools itself with them
+	# The upper lid falls quickly, then opens slowly. Narrow the eyes against the spray.
+	var c := fposmod(t, 10.8)
+	var blink := Anim.hill(c, 2.28, 2.39, 2.46, 2.7) + Anim.hill(c, 7.85, 7.94, 7.99, 8.18)
+	var shut := maxf(blink, 0.85 * smoothstep(0.56, 0.70, -_curl[1]))
+	var eye := Basis.from_scale(Vector3(1.0 - 0.035 * shut, 1.0 - 0.94 * shut, 1.0))
+	_put(EYES, head_at * Transform3D(eye, rest(EYES) - Vector3.UP * (0.004 * shut)))
+	_put(LIDS, head_at * Transform3D(Basis.IDENTITY, rest(LIDS) - Vector3.UP * (0.0115 * shut)))
+	# Cooling sweeps and an occasional quicker flick of one ear. The flexible hem follows the root.
+	var strength := 0.0 if low else 0.55 + 0.45 * sin(t * 0.31)
 	for k in 2:
 		var s := -1.0 if k == 0 else 1.0
-		var open := 0.05 + 0.34 * flap + 0.75 * alert
+		var phase := t * 2.1 + s * 0.24
+		var flick := fposmod(t + 4.3 * k, 9.7)
+		var flap := (0.5 + 0.5 * sin(phase)) * strength
+		var snap := 0.0 if low else Anim.hill(flick, 3.0, 3.14, 3.19, 3.58) * (1.0 - alert)
+		var open := 0.05 + 0.34 * flap + 0.75 * alert + 0.34 * snap
 		var eb := Basis.from_euler(Vector3(0.0, -s * open, 0.0))
 		var e := rest(EAR_R + k)
 		var et := head_at * Transform3D(eb, e)
 		_put(EAR_R + k, et)
-		var late := 0.32 * sin(t * 2.1 - 1.1) * (0.55 + 0.45 * sin(t * 0.31))   # the hem follows after
+		var late := 0.32 * sin(phase - 1.1) * strength - 0.16 * snap
 		_put(TIP_R + k, et * Transform3D(Basis.from_euler(Vector3(0.0, -s * (late - 0.1 * alert), 0.0)), rest(TIP_R + k) - e))
 	var tr := head_at
 	var before := Vector3.ZERO
@@ -495,10 +509,6 @@ static func _mesh_hide() -> ArrayMesh:
 		Chars._ball(b, 0.07, s * 0.092, 0.765, 0.60, grey, MB.HIDE, Vector3(0.8, 1.0, 1.05), 14, 9)          # cheek
 		Chars._ball(b, 0.05, s * 0.074, 0.69, 0.685, grey, MB.HIDE, Vector3(0.82, 1.25, 0.9), 12, 8)         # the root of the tusk
 		Chars._ball(b, 0.03, s * 0.118, 0.845, 0.655, grey, MB.HIDE, Vector3(0.75, 0.8, 1.15), 12, 8)         # brow over the eye
-		# the eye: small, dark amber, in a nest of folds
-		Chars._ball(b, 0.0165, s * 0.1295, 0.812, 0.659, MB.C("4a2c18"), MB.GLAZE, Vector3(0.7, 0.9, 1.0), 10, 7)
-		Chars._ball(b, 0.0048, s * 0.1405, 0.8185, 0.664, Color(0.97, 0.95, 0.9), MB.GLAZE, Vector3(0.5, 1, 1), 6, 4)
-		Chars._ball(b, 0.021, s * 0.1255, 0.8215, 0.6575, dark, MB.HIDE, Vector3(0.72, 0.62, 1.1), 10, 6)     # upper lid
 		Chars._ball(b, 0.02, s * 0.1255, 0.8, 0.6575, dark, MB.HIDE, Vector3(0.7, 0.5, 1.1), 10, 6)
 	# the lower lip
 	Chars._ball(b, 0.056, 0, 0.665, 0.60, grey, MB.HIDE, Vector3(0.85, 0.85, 1.25), 12, 8)
@@ -520,6 +530,18 @@ static func _mesh_hide() -> ArrayMesh:
 			var nb := 1.0 - smoothstep(0.36, 0.46, p.z)
 			return [HEAD, 1.0 - nb, BODY, nb]
 		return _trunk_bones(c.y))
+	# Paired parts of the same skin. The highlights disappear under the lid with the pupils.
+	b = MB.new()
+	for s: float in [-1.0, 1.0]:
+		Chars._ball(b, 0.017, s * 0.13, 0.812, 0.659, MB.C("854b24"), MB.GLAZE, Vector3(0.74, 0.88, 1.1), 10, 7)
+		Chars._ball(b, 0.011, s * 0.139, 0.812, 0.663, MB.C("271811"), MB.GLAZE, Vector3(0.53, 1, 1.1), 8, 5)
+		Chars._ball(b, 0.0042, s * 0.144, 0.817, 0.667, Color(1.0, 0.98, 0.92), MB.COL, Vector3(0.6, 1, 1), 6, 4)
+	w.add(b, func(_p: Vector3, _i: int) -> Array: return [EYES, 1.0, EYES, 0.0])
+	b = MB.new()
+	for s: float in [-1.0, 1.0]:
+		Chars._ball(b, 0.022, s * 0.126, 0.826, 0.657, grey, MB.HIDE, Vector3(0.76, 0.48, 1.14), 10, 6)
+		b.tube(PackedVector3Array([Vector3(s * 0.129, 0.812, 0.637), Vector3(s * 0.143, 0.821, 0.658), Vector3(s * 0.127, 0.814, 0.68)]), 0.0025, MB.C("49342e"), MB.COL, 4)
+	w.add(b, func(_p: Vector3, _i: int) -> Array: return [LIDS, 1.0, LIDS, 0.0])
 	# the ears
 	for s: float in [-1.0, 1.0]:
 		b = MB.new()
@@ -669,22 +691,41 @@ static func _mesh_dress() -> ArrayMesh:
 	var zs: Array[float] = []
 	for i in us + 1:
 		zs.append(lerpf(z0, z1, float(i) / us))
-	var cuts: Array[float] = [-most, -most + 0.016, -most + 0.075, -most + 0.088, -0.48, -0.4, -0.3, -0.2, -0.1, 0.0]
+	# Stepped lozenges woven into the side panels. Use the actual folds as the ground for the pattern.
+	var cuts: Array[float] = [-most, -most + 0.016, -most + 0.06, -most + 0.075, -most + 0.088]
+	for j in 12:
+		cuts.append(-0.50 + j * 0.024)
+	cuts.append_array([-0.2, -0.1, 0.0] as Array[float])
 	for i in range(cuts.size() - 2, -1, -1):
 		cuts.append(-cuts[i])
+	var thread := gold.lightened(0.28)
 	for i in us:
 		for j in cuts.size() - 1:
 			var m := absf(cuts[j] + cuts[j + 1]) * 0.5
 			var ed := minf(most - m, minf((zs[i] + zs[i + 1]) * 0.5 - z0, z1 - (zs[i] + zs[i + 1]) * 0.5))
 			var band := ed < 0.078
-			_sheet(b, lay, zs[i], zs[i + 1], cuts[j], cuts[j + 1], 0.016, gold if band else red, MB.SONGKET if band else MB.SILK)
+			var col := gold if band else red
+			if band:
+				col = red.darkened(0.18) if ed < 0.018 else (thread if ed > 0.055 else gold)
+			else:
+				var x := absf(i + 0.5 - us * 0.5)
+				var y := absf((m - 0.368) / 0.024)
+				var d := x + y
+				if d < 1.65 or (d >= 3.4 and d < 4.6) or (x >= 5.0 and y < 1.6 and x + y < 7.0):
+					col = thread if d < 1.65 else gold
+				elif d < 3.4:
+					col = RoyalThings.VELVET
+				elif d < 5.6 or ed < 0.096:
+					col = red.darkened(0.24)
+			_sheet(b, lay, zs[i], zs[i + 1], cuts[j], cuts[j + 1], 0.016, col, MB.SONGKET if band else MB.SILK)
 	# a fringe along its lower edge
 	for s: float in [-1.0, 1.0]:
-		var n := 26
+		var n := 20
 		for i in n:
 			var z := lerpf(z0 + 0.012, z1 - 0.012, float(i) / (n - 1))
 			var p: Vector3 = lay.call(z, s * most, 0.012)
-			Chars._limb(b, [p + Vector3(0, 0.006, 0), p + Vector3(s * 0.002, -0.03, 0)], [0.0055, 0.008], yellow, MB.HAIR, 5)
+			var drop := 0.043 if i % 3 == 1 else 0.028
+			Chars._limb(b, [p + Vector3(0, 0.006, 0), p + Vector3(s * 0.004, -drop, 0)], [0.004, 0.009], yellow if i % 3 == 1 else gold, MB.HAIR, 5)
 	# the two girths and the breast band that keep the seat in its place
 	for z: float in [-0.21, 0.085]:
 		var u := _at_z(bl, z)
@@ -735,6 +776,12 @@ static func _mesh_dress() -> ArrayMesh:
 			_sheet(b, brow, u0, u1, m0, m1, 0.009, gold if band else red, MB.SONGKET if band else MB.SILK)
 	var bp: Vector3 = brow.call(0.33, 0.0, 0.014)
 	Chars._ball(b, 0.024, bp.x, bp.y, bp.z, gold, MB.GOLD, Vector3(1, 1, 0.7), 12, 8)
+	for k in 8:
+		var a := TAU * k / 8
+		var bead: Vector3 = brow.call(0.33 + 0.019 * cos(a), 0.24 * sin(a), 0.015)
+		Chars._ball(b, 0.007, bead.x, bead.y, bead.z, thread, MB.GOLD, Vector3.ONE, 6, 4)
+	var gem: Vector3 = brow.call(0.33, 0.0, 0.032)
+	Chars._ball(b, 0.013, gem.x, gem.y, gem.z, RoyalThings.VELVET, MB.GLAZE, Vector3.ONE, 8, 5)
 	var tp: Vector3 = brow.call(0.475, 0.0, 0.012)
 	Chars._limb(b, [tp + Vector3(0, 0.01, 0), tp + Vector3(0, -0.012, 0.008), tp + Vector3(0, -0.06, 0.016)], [0.006, 0.012, 0.015], yellow, MB.HAIR, 8)
 	w.add(b, func(_p: Vector3, _i: int) -> Array: return [HEAD, 1.0, HEAD, 0.0])

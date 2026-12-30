@@ -424,22 +424,22 @@ void fragment() {
 			rough = 0.8; spec = 0.2; rim = 0.14;
 		} else if (m == 53) { // the bare skin of an elephant: folds that run across v, and a net of cracks between them where the dust lies
 			vec3 broad = dnoise(uv * vec2(2.3, 3.1) + 9.0);
-			float bs = seen(14.0, px), cs = seen(34.0, px);
+			float bs = seen(19.0, px), cs = seen(49.0, px);
 			d = 0.99 + (broad.x - 0.5) * 0.14;
 			g = broad.yz * vec2(0.04, 0.06);
 			if (bs > 0.0) {
-				vec3 w = dnoise(uv * vec2(4.6, 19.0) + vec2(broad.x * 1.8, broad.x * 3.4));
+				vec3 w = dnoise(uv * vec2(5.6, 24.0) + vec2(broad.x * 0.7, broad.x * 1.6));
 				float way = (w.x - 0.5) / (0.35 + length(w.yz));   // (the slope keeps a fold equally narrow everywhere)
 				float fold = 1.0 - smoothstep(0.015, 0.1 + px * 9.0, abs(way));
-				d *= 1.0 + (0.018 - 0.1 * fold + 0.05 * smoothstep(0.06, 0.2, way)) * bs;
-				g += vec2(0.0, clamp(way, -0.2, 0.2) * 1.1) * bs;
+				d *= 1.0 + (0.009 - 0.054 * fold + 0.026 * smoothstep(0.06, 0.2, way)) * bs;
+				g += vec2(0.0, clamp(way, -0.2, 0.2) * 0.62) * bs;
 			}
 			if (cs > 0.0) {
-				vec3 a = dnoise(uv * vec2(23.0, 30.0) + broad.x * 2.0);
+				vec3 a = dnoise(uv * vec2(39.0, 48.0) + broad.x * 2.0);
 				float way = (a.x - 0.5) / (0.4 + length(a.yz));
 				float crack = 1.0 - smoothstep(0.02, 0.13 + px * 22.0, abs(way));
-				d *= 1.0 + (0.03 - 0.1 * crack + (a.x - 0.5) * 0.08) * cs;
-				g += a.yz * 0.05 * cs;
+				d *= 1.0 + (0.016 - 0.05 * crack + (a.x - 0.5) * 0.055) * cs;
+				g += a.yz * 0.032 * cs;
 				if (rich) c = mix(c, c * vec3(1.12, 1.04, 0.94), (1.0 - crack) * a.x * 0.5 * cs);   // (dry earth on the high places)
 			}
 			c *= mix(vec3(0.95, 0.98, 1.03), vec3(1.05, 1.01, 0.95), broad.x);
