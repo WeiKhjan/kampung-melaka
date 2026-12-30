@@ -19,6 +19,7 @@ const PER_DAY := [2, 2, 3, 4]      # by rank: no such picture once there are so 
 const QUIET_DAYS := 2              # from one quiet picture to the next
 const SAME_DAYS := 9               # ...and to the next of the same (the lights lie on the same water)
 const WEATHER_DAYS := 6            # from one picture of a storm (or of high water) to the next
+const APART := {"ship": 6, "arts": 2}   # days from one ship to the next (its land has its turn when it comes again)
 const TIGER_DAYS := 5
 const LIT := 0.35                  # darker than this (DaySky.night) no picture is taken of a building
 ## First buildings of which there is nothing to see in a picture, or that are laid down by the dozen.
@@ -124,12 +125,14 @@ func may(w: Wish) -> bool:
 		if p[Album.DAY] != g.day:
 			break
 		today += 1
-		if p[Album.WHAT] == w.what and w.rank < 3:   # one of a kind a day
+		if p[Album.WHAT] == w.what and (w.rank < 3 or JSON.stringify(p[Album.LINE]) == JSON.stringify(w.line)):   # one of a kind a day, and of a feast one by day and one in its evening
 			return false
 	if today >= int(PER_DAY[w.rank]):
 		return false
 	if al.pics.is_empty():
 		return true
+	if _since_last(w.what) < int(APART.get(w.what, 0)):
+		return false
 	var last: Array = al.pics[-1]
 	return last[Album.WHAT] != w.what or JSON.stringify(last[Album.LINE]) != JSON.stringify(w.line)   # two weddings in a row are two weddings, the first jetty and the first school two buildings; a storm after a storm is more of the same
 

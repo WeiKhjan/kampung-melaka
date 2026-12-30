@@ -61,6 +61,8 @@ func _story() -> void:
 	if not m.moments.on:   # the player's camera far off, over the water: nobody is drawn or posed for it (much faster)
 		rig.zoom = 4.0
 		rig.target = Vector3(2, 0, 62)
+	if m.arg("screen") != "":   # as on a phone: read off the screen (with the camera at the scene, or sitting back)
+		w.eye.screen = true
 	var out: String = m.arg("out")
 	var secs := float(m.arg("secs", "720"))
 	var most := int(m.arg("most", "99"))
@@ -107,7 +109,7 @@ func _story() -> void:
 		for x: AlbumWatch.Wish in w.wishes.duplicate():
 			if not only.is_empty() and not x.what in only:
 				w.wishes.erase(x)
-		RenderingServer.render_loop_enabled = m.arg("cost") != "" or w.eye._step in ["pose", "quiet", "drawn"]
+		RenderingServer.render_loop_enabled = m.arg("cost") != "" or w.eye._step in ["pose", "quiet", "drawn", "off the screen", "reading"]
 		await m.get_tree().process_frame
 		t += m.get_process_delta_time()
 		while told < w.log.size():
@@ -496,6 +498,14 @@ func _rules() -> void:
 	two.append(_wish("storm", 2, ["al_storm"]))
 	print("ALBUM never two alike: the same wedding again %s, another wedding %s, a birth %s, a storm after a storm %s" % two)
 	_ok(two == [false, true, true, false], "two alike in a row, or another moment kept out: %s" % str(two))
+	_empty()
+	_put("fest", ["al_fest", "f:raya"])
+	_put("ship", ["al_ship", "s:ming"])
+	var again := [_wish("fest", 3, ["al_fest", "f:raya"]), _wish("fest_eve", 3, ["al_fest_eve", "f:raya"])]
+	g.day += 1
+	again.append(_wish("ship", 2, ["al_ship", "s:arab"]))
+	print("ALBUM a feast by day again, with a ship between %s, its evening %s, another ship the next day %s" % again)
+	_ok(again == [false, true, false], "the same feast twice, or ships one after the other: %s" % str(again))
 	_empty()
 	var n := 0
 	for k in 12:   # a day on which everything happens

@@ -627,8 +627,12 @@ func on_screen(s: Subject) -> Rect2:
 	if s.wide > 0.0:
 		if not ui.hidden:
 			return Rect2()
-		var w := minf(vs.x, vs.y * ASPECT)
-		return Rect2((vs - Vector2(w, w / ASPECT)) * 0.5, Vector2(w, w / ASPECT))
+		var clear := Rect2(0, vs.y * 0.09, vs.x, vs.y * 0.73)   # (below: the line of words)
+		var w := minf(clear.size.x, clear.size.y * ASPECT)
+		var c := rig.screen_of(s.at)   # (an upright phone shows a band of it: the one with the water, or the roofs)
+		var of := Vector2(w, w / ASPECT)
+		var pic := Rect2((c - of * 0.5).clamp(clear.position, clear.end - of), of)
+		return pic if pic.grow_individual(-w * 0.2, -of.y * 0.1, -w * 0.2, -of.y * 0.1).has_point(c) else Rect2()
 	if rig.zoom * rig.tight > s.zoom * 1.25:
 		return Rect2()
 	_s = s
