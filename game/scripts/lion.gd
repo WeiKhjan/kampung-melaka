@@ -419,8 +419,8 @@ static func _meshes(v: int) -> Dictionary:
 	out["tail"] = b.build()
 	# a dancer's leg standing on y = 0: loose trousers, two fur cuffs and a cloth shoe
 	b.lathe(PackedVector2Array([Vector2(0.024, 0.045), Vector2(0.036, 0.06), Vector2(0.04, 0.1), Vector2(0.045, 0.15), Vector2(0.04, 0.2)]), 0, 0, 0, trou, MB.SONGKET, 6, Vector3.ZERO, 0.3)
-	b.cyl(0.02, 0.022, 0.04, 0, 0.014, 0, WHITE, MB.COL, 5)
-	b.sph(0.032, 0, 0.016, 0.016, main if v != 0 else INK, MB.COL, Vector3(0.8, 0.62, 1.45), 6, 3)
+	b.cyl(0.02, 0.022, 0.04, 0, 0.014, 0, WHITE, MB.COTTON, 5)
+	b.sph(0.032, 0, 0.016, 0.016, main if v != 0 else INK, MB.COTTON, Vector3(0.8, 0.62, 1.45), 6, 3)
 	b.box(0.044, 0.007, 0.082, 0, 0.0, 0.018, WHITE)
 	for cuff: Array in [[0.066, 0.036, fur], [0.12, 0.043, second if v != 2 else acc]]:
 		var h := _hoop(Vector3.ZERO, float(cuff[1]), float(cuff[1]), 0.0, TAU, 8)
@@ -452,7 +452,7 @@ static func _head_meshes(b: MB, look: Array, v: int, out: Dictionary) -> void:
 	var f := Chars.FRONT
 	# skull and broad upper lip
 	var l := Chars.Loft.new([[0.0, 0.085, 0.115, 0.12], [0.012, 0.09, 0.142, 0.15], [0.045, 0.085, 0.152, 0.152], [0.09, 0.07, 0.146, 0.126], [0.145, 0.055, 0.136, 0.118], [0.195, 0.035, 0.105, 0.09], [0.224, 0.02, 0.05, 0.045], [0.232, 0.015, 0.0006, 0.0006]])
-	l.skin(b, 14, 8, main, MB.COL)
+	l.skin(b, 14, 8, main, MB.SILK)
 	# painted flames sweeping back over the cheeks and brow, dots between them
 	for s: float in [-1.0, 1.0]:
 		for q in 3:
@@ -502,9 +502,9 @@ static func _head_meshes(b: MB, look: Array, v: int, out: Dictionary) -> void:
 	b.torus(0.02, 0.005, 0, 0.262, 0.049, GOLD, MB.GOLD, 8, 3, Vector3(-0.2, 0, 0))
 	for s: float in [-1.0, 1.0]:
 		b.tube(PackedVector3Array([Vector3(s * 0.055, 0.2, 0.075), Vector3(s * 0.075, 0.245, 0.09)]), 0.004, GOLD, MB.GOLD, 3)
-		b.sph(0.02, s * 0.077, 0.255, 0.092, Color(0.92, 0.12, 0.1) if v != 0 else second, MB.COL, Vector3.ONE, 6, 3, 0.2, 3)
+		b.sph(0.02, s * 0.077, 0.255, 0.092, Color(0.92, 0.12, 0.1) if v != 0 else second, MB.FUR, Vector3.ONE, 6, 3, 0.2, 3)
 		# cheek pompoms with tassels
-		b.sph(0.024, s * 0.152, 0.05, 0.1, second if v != 2 else acc, MB.COL, Vector3.ONE, 6, 3, 0.2, 5)
+		b.sph(0.024, s * 0.152, 0.05, 0.1, second if v != 2 else acc, MB.FUR, Vector3.ONE, 6, 3, 0.2, 5)
 		_fur(b, PackedVector3Array([Vector3(s * 0.155, 0.035, 0.085), Vector3(s * 0.155, 0.035, 0.1), Vector3(s * 0.155, 0.035, 0.115)]), PackedVector3Array([Vector3.DOWN, Vector3.DOWN, Vector3.DOWN]), 0.07, second)
 	# mane: two rings of fur behind the face, and the cloth that hides the front dancer
 	var m1 := _hoop(Vector3(0, 0.085, 0.01), 0.142, 0.13, -0.45, PI + 0.45, 15, -0.45)

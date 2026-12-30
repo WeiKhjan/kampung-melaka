@@ -42,9 +42,17 @@ class Pet:
 	var at := 0.0
 	var after: Agents.Unit   # whom the cat is following (they carry fish)
 	var held := false        # being petted
+	var nap := 0.0           # a cat: seconds left of a nap beside the step
+	var long := 0.0          # ...and of the stretch after it
+	var tag: Agents.Unit     # whom it trails a little way, for no reason at all
+	var tag_t := 0.0
+	var nap_at := Vector2.INF   # ...the place beside the step it is walking to for its nap
+	var look := 9.0          # where its head turns while it sits: to whoever walks by (9: nowhere)
+	var did := {}            # what it has been seen to do (checks)
 
 func _init(agents: Agents) -> void:
 	a = agents
+	_cat_rng.seed = 5381
 
 func clear() -> void:
 	scenes.clear()
@@ -546,6 +554,10 @@ func _pets(dt: float) -> void:
 		if p.after != null:
 			p.to = p.after.pos - Vector2(sin(p.after.node.rotation.y), cos(p.after.node.rotation.y)) * 0.45
 			p.speed = 1.0 if p.pos.distance_to(p.to) > 0.12 else 0.0
+			p.nap = 0.0
+			p.tag = null
+		elif p.cat and _cat_ways(p, dt):
+			pass   # asleep, stretching or trailing somebody
 		elif p.timer <= 0.0:
 			p.timer = randf_range(3.0, 9.0)
 			var q := p.home + Vector2(randf_range(-0.9, 0.9), randf_range(-0.9, 0.9))
@@ -579,9 +591,90 @@ func _pets(dt: float) -> void:
 			p.speed = 0.0
 		p.node.position = Vector3(p.pos.x, a.ground_y(p.pos), p.pos.y)
 		if p.cat:
-			Cat.pose(p.node, going, p.at)
+			Cat.pose(p.node, going, p.at, 1 if p.nap > 0.0 else (2 if p.long > 0.0 else 0), p.look)
 		else:
 			Chars.pose_animal(p.node, going, p.at)
+
+var _cat_rng := RandomNumberGenerator.new()   # the cats' own dice (the kampung's luck is not theirs to throw)
+
+## What a cat does besides sitting and going after fish: a nap curled up beside the step in the heat of the day and at
+## night, a long stretch when it wakes, a few steps after somebody who walks by, a look at whoever passes. Asleep, it
+## gets up and out of the way when somebody all but steps on it. True while it is busy with one of these.
+func _cat_ways(p: Pet, dt: float) -> bool:
+	var who := _walker_near(p.pos, 1.2)
+	p.look = 9.0
+	if p.nap_at != Vector2.INF:   # on its way to the place beside the step
+		if p.speed > 0.0 and p.pos.distance_to(p.nap_at) > 0.05:
+			return false
+		p.nap_at = Vector2.INF
+		p.nap = _cat_rng.randf_range(18.0, 45.0)
+		p.did["nap"] = int(p.did.get("nap", 0)) + 1
+	if p.nap > 0.0:
+		p.nap -= dt
+		p.speed = 0.0
+		if who != null and who.pos.distance_squared_to(p.pos) < 0.09:   # under somebody's feet: up and aside
+			p.nap = 0.0
+			var away := p.pos + (p.pos - who.pos).normalized().rotated(0.5) * 0.5
+			if _ground(away):
+				p.to = away
+				p.speed = 0.9
+			p.did["aside"] = int(p.did.get("aside", 0)) + 1
+			return false
+		if p.nap <= 0.0:
+			p.long = 1.8
+		return true
+	if p.long > 0.0:
+		p.long -= dt
+		p.speed = 0.0
+		if p.long <= 0.0:
+			p.did["stretch"] = int(p.did.get("stretch", 0)) + 1
+		return true
+	if p.tag != null:
+		p.tag_t -= dt
+		var u := p.tag
+		if p.tag_t <= 0.0 or not u.node.visible or u.gone or u.pos.distance_to(p.home) > 4.5 or u.pos.distance_to(p.pos) > 2.5:
+			p.tag = null
+			p.to = p.home   # enough: back to its own door
+			p.speed = 0.5
+			p.timer = 6.0
+			return false
+		p.to = u.pos - Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y)) * 0.5
+		p.speed = 0.85 if p.pos.distance_to(p.to) > 0.15 else 0.0
+		return true
+	if who != null and p.speed <= 0.0:
+		var d := who.pos - p.pos
+		p.look = wrapf(atan2(d.x, d.y) - p.node.rotation.y, -PI, PI)
+	if p.timer > 0.0 or p.speed > 0.0:
+		return false
+	var t: float = a.g.sky.t
+	var r := _cat_rng.randf()
+	if r < (0.45 if (t > 0.17 and t < 0.38) or t > 0.6 else 0.12) and p.pos.distance_to(p.home) < 1.0 and (who == null or who.pos.distance_to(p.pos) > 0.5):
+		for side: float in [0.4, -0.4]:   # beside the step, not on it: people go in and out there
+			var q := p.home + Vector2(side, 0.12)
+			if _ground(q):
+				p.nap_at = q
+				p.to = q
+				p.speed = 0.45
+				p.timer = 9.0
+				return false
+		return false
+	if r > 0.75 and who != null and who.vel > 0.3 and who.director == null and t < 0.56:
+		p.tag = who
+		p.tag_t = _cat_rng.randf_range(4.0, 8.0)
+		p.did["trail"] = int(p.did.get("trail", 0)) + 1
+		return true
+	return false
+
+## Somebody on their feet within r of a point (null: nobody).
+func _walker_near(at: Vector2, r: float) -> Agents.Unit:
+	var best: Agents.Unit = null
+	var bd := r * r
+	for u in a._crowd:
+		var d := u.pos.distance_squared_to(at)
+		if d < bd and not u.lying:
+			bd = d
+			best = u
+	return best
 
 func _ground(q: Vector2) -> bool:
 	return not a.g.grid.is_point_solid(a._tile(q)) and a.g.terrain.bars(q, 0.05).is_empty()   # stand
@@ -594,7 +687,9 @@ func _stock() -> void:
 	for b in a.g.blds:
 		if b.id in ["rumah", "rumah_panjang"]:
 			yards.append(a.g.door(b))
-		if b.id in ["jeti", "warung", "rumah", "kedai"]:
+		if b.id == "jeti":
+			sills.push_front(a.g.door(b))   # (the first cat is the jetty's: it waits there for the boats)
+		elif b.id in ["warung", "rumah", "kedai"]:
 			sills.append(a.g.door(b))
 	var hens := 0
 	var cats := 0
