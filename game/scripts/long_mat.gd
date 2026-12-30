@@ -200,6 +200,7 @@ class Gallery extends Staged.Tale:
 	var road: Road
 	var up := {}               # role -> second of the climb, -1 when they are up
 	var _next := 0.0
+	var wait := {}             # role -> second of the story before which they do not climb (guests, one after another)
 	var glow: OmniLight3D
 	var _made := 0             # the level of the house as the story began
 	const CLIMB := 1.25
@@ -290,7 +291,7 @@ class Gallery extends Staged.Tale:
 				up[r] = -1
 				continue
 			if not up.has(r):
-				if p.mode != Festival.AT or _next > 0.0:
+				if p.mode != Festival.AT or _next > 0.0 or clock < float(wait.get(r, -1.0)):
 					continue
 				up[r] = 0.0
 				_next = 0.8

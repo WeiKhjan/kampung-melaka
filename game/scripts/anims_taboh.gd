@@ -77,8 +77,8 @@ static func _row(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 	var lean := (xa + xb) * 0.5
 	p[J.PROP_P] = Vector3(0, 0, ROW_Z)
 	# at rest both sticks lie on the near edge of the bed
-	_hold(p, L, Vector3(xa, ModelsTaboh.BOSS + 0.006 + la * 0.062 - ra * 0.022, ROW_Z - 0.042 * ra), Vector3(-xa * 0.35 + 0.03, 0.036 + la * 0.012, -0.085))
-	_hold(p, R, Vector3(xb, ModelsTaboh.BOSS + 0.006 + lb * 0.062 - rb * 0.022, ROW_Z - 0.042 * rb), Vector3(-xb * 0.35 - 0.03, 0.036 + lb * 0.012, -0.085))
+	_hold(p, L, Vector3(xa, ModelsTaboh.BOSS + 0.006 + la * 0.046 - ra * 0.022, ROW_Z - 0.042 * ra), Vector3(-xa * 0.35 + 0.03, 0.026 + la * 0.006, -0.085))
+	_hold(p, R, Vector3(xb, ModelsTaboh.BOSS + 0.006 + lb * 0.046 - rb * 0.022, ROW_Z - 0.042 * rb), Vector3(-xb * 0.35 - 0.03, 0.026 + lb * 0.006, -0.085))
 	var beat := sin(u * PI * 0.5)
 	p[J.CHEST] += Vector3(0.17 + 0.015 * beat, clampf(lean * 1.1, -0.2, 0.2), clampf(-lean * 0.7, -0.12, 0.12))
 	p[J.HEAD] = Vector3(0.13 + 0.03 * beat, clampf(lean * 1.6, -0.3, 0.3), 0.03 * sin(u * PI * 0.125))

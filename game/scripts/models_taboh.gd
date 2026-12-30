@@ -149,3 +149,17 @@ static func parcel(b: MB) -> void:
 		b.box(0.0385, 0.006, 0.0385, 0, -0.003, 0, Color(0.85, 0.78, 0.3), MB.PANDAN, Vector3(0, a, 0))
 	b.box(0.006, 0.037, 0.0385, 0, -0.0185, 0, Color(0.85, 0.78, 0.3), MB.PANDAN)
 	b.torus(0.011, 0.0018, 0, 0.026, 0, CANE, MB.ROPE, 8, 3, Vector3(PI * 0.5, 0, 0))
+
+## A small mat to sit on.
+static func seat(b: MB) -> void:
+	b.box(0.27, 0.007, 0.25, 0, 0, 0, DYE.lerp(ModelsMat.MAT_B, 0.3), MB.PANDAN)
+	ModelsMat._flat(b, -0.118, 0.118, -0.108, 0.108, 0.0076, ModelsMat.MAT)
+	ModelsMat._gem(b, 0.0, 0.0, 0.08, 0.075, 0.0082, DYE.lerp(ModelsMat.MAT_B, 0.2))
+	ModelsMat._gem(b, 0.0, 0.0, 0.045, 0.042, 0.0088, ModelsMat.MAT)
+
+## A pua hung from a bamboo under the eaves, over those who walk along the gallery: from the origin down.
+static func hanging(b: MB) -> void:
+	b.cyl(0.0085, 0.0085, 0.4, -0.2, 0, 0, Color(0.7, 0.58, 0.32), MB.BAMBOO, 6, Vector3(0, 0, -PI * 0.5))
+	ModelsBorneo._pua(b, 0.32, 0.25, 0, -0.004, 0.0, 1)
+	for s: float in [-1.0, 1.0]:
+		_rod(b, Vector3(s * 0.17, 0, 0), Vector3(s * 0.17, 0.12, 0), 0.0025, CANE, MB.ROPE, 3)
