@@ -1017,7 +1017,8 @@ class Milk extends Staged.Tale:
 
 ## Pot after pot is carried up to the door on the head; the priest takes each in both hands and goes in with it. What is
 ## done with it inside is not shown: the bell is heard.
-static func milk(f: Festival) -> Festival.Act:
+## `who_came`: those who have carried the pots here ([villager, is it one of the extras]); without them others are asked.
+static func milk(f: Festival, who_came: Array = []) -> Festival.Act:
 	var b := f.g.find("kuil")
 	if b == null or f.g.run != null:
 		return null
@@ -1025,7 +1026,7 @@ static func milk(f: Festival) -> Festival.Act:
 	a.f = f
 	a.v = f.of(b)
 	a.comms = INDIA
-	a.n = 3 if Prefs.low else 5
+	a.n = (3 if Prefs.low else 5) if who_came.is_empty() else who_came.size()
 	a.patience = 12.0
 	a.length = 6.0 + a.n * POT_T + 6.0
 	a.marks = [who("priest", DOOR, HAND_ON, "talk", {"who": "@sami", "must": true})]
@@ -1033,7 +1034,12 @@ static func milk(f: Festival) -> Festival.Act:
 	for k in a.n:
 		var r := "b%d" % k
 		var row := Vector2(1.0 - 0.08 * (k % 2), 3.04 + 0.42 * k)
-		a.marks.append(who(r, row, DOOR, "tm_pot", {"fem": 1 if k % 3 != 1 else 0, "must": k == 0}))
+		var mark := who(r, row, DOOR, "tm_pot", {"fem": 1 if k % 3 != 1 else 0, "must": k == 0})
+		if not who_came.is_empty():
+			var u: Agents.Unit = who_came[k][0]
+			mark.merge({"who": "kin", "fem": int(u.fem)} if who_came[k][1] else {"u": u}, true)
+			mark["walk"] = "pot_walk"
+		a.marks.append(mark)
 		var l: Array = [[0.0, "tm_pot", {"it": {"head": "paal_kudam"}}]]
 		var t := 6.0 + k * POT_T
 		for q in k:   # one place forward each time
@@ -1051,7 +1057,7 @@ static func milk(f: Festival) -> Festival.Act:
 	pr.append([a.length - 4.0, "tm_palms", {"to": DOOR, "a": 0.0}])
 	a.score["priest"] = pr
 	var look := {"own": true}
-	for e: Dictionary in FestActs.crowd(f, b, 5 if Prefs.low else 9, ["listen", "doa", "talk", "listen", "doa"], "own", look):
+	for e: Dictionary in FestActs.crowd(f, b, (5 if Prefs.low else 9) if who_came.is_empty() else 3, ["listen", "doa", "talk", "listen", "doa"], "own", look):
 		if float(e["x"]) > 2.4 or float(e["x"]) < 0.4:   # (the way to the door stays free, and the player's eye to it)
 			a.marks.append(e)
 	return a

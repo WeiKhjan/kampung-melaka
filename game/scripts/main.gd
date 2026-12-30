@@ -787,6 +787,10 @@ func _ready() -> void:
 			await ReviewRice.strip(self, arg("rice"), arg("shot"))
 			get_tree().quit()
 			return
+		if arg("temple") != "":   # review: the road to the temple and the walk over the embers (ReviewTemple)
+			await ReviewTemple.strip(self, arg("temple"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("outline") != "":
 			await ReviewOutline.pictures(self, arg("outline"))
 			get_tree().quit()

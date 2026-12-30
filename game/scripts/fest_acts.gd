@@ -1017,11 +1017,11 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			return [[0.47, 0.61, func() -> Festival.Act: return TamilMornings.bhogi(f), "main"], [0.48, 0.61, func() -> Festival.Act: return TamilMornings.ponggal_eve(f), "home"]] if eve else [
 				[-0.03, 0.17, func() -> Festival.Act: return TamilMornings.ponggal(f), "main"], [0.05, 0.16, func() -> Festival.Act: return TamilMornings.birds(f), "home"], [0.17, 0.32, func() -> Festival.Act: return TamilMornings.cattle(f), "main"]]
 		"thaipusam":
-			return [[0.47, 0.62, func() -> Festival.Act: return TamilMornings.lamps(f), "main"]] if eve else [[-0.02, 0.3, func() -> Festival.Act: return kavadi(f), "main"],
-				[0.0, 0.3, func() -> Festival.Act: return coconuts(f), "home"],
+			return [[0.47, 0.62, func() -> Festival.Act: return TamilMornings.lamps(f), "main"]] if eve else [[-0.02, 0.3, func() -> Festival.Act: return road_to_temple(f), "main"],
+				[0.0, 0.3, func() -> Festival.Act: return coconuts(f) if f.g.run != null or f.act("main") is March else null, "home"],
 				[0.46, 0.6, func() -> Festival.Act: return worship(f, "india", 10), "main"]]
 		"theemithi":
-			return [] if eve else [[0.33, 0.56, func() -> Festival.Act: return firewalk(f), "main"]]
+			return [] if eve else [[0.33, 0.56, func() -> Festival.Act: return firewalk(f), "main"]] if f.g.run != null else [[0.3, 0.63, func() -> Festival.Act: return EmberWalk.walk(f), "main"]]
 		"deepavali":
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "india"), "main"],
@@ -1322,6 +1322,11 @@ static func kavadi(f: Festival) -> Festival.Act:
 	a.then_key = "main"
 	a.until = 0.3
 	return a
+
+## The road with its stops (TempleRoad); where there is no room for it, and in a Cabaran, the plain march.
+static func road_to_temple(f: Festival) -> Festival.Act:
+	var a := TempleRoad.road(f)
+	return a if a != null else kavadi(f)
 
 static func milk(f: Festival) -> Festival.Act:
 	return TamilMornings.milk(f)
