@@ -4,7 +4,7 @@ class_name ModelsMarket
 ## in their coops) is the building itself; what is fresh every morning (fish, fruit, greens) lies in the slanting trays
 ## before the counter and on it, grows less as the day goes on, and is under a cloth at night (day_mesh, put there by Market).
 ##
-## people: the trader stands behind the counter at z 0.84 (x 0.7..1.3) and faces +z; customers come to z 1.6 (Market.SPOTS).
+## people: the trader stands on the boards behind the counter at z 0.79 (x 0.7..1.3), KEEP_Y high, and faces +z; customers come to z 1.6 (Market.SPOTS).
 
 const WOOD := Color(0.5, 0.35, 0.22)
 const DARK := Color(0.4, 0.27, 0.17)
@@ -12,7 +12,9 @@ const BAMBOO := Color(0.78, 0.7, 0.42)
 const RED := Color(0.78, 0.2, 0.15)
 const CREAM := Color(0.95, 0.9, 0.78)
 const EAVE := 1.17          # how high the roof begins: over the heads and out of the camera's way
-const TOP := 0.39           # the top of the counter
+const TOP := 0.31           # the top of the counter: as high as the hips of whoever keeps it
+const KEEP_Y := 0.1         # the boards the keeper stands on
+const PAN := TOP + 0.085    # where the pans of the scales hang
 const TRAYS := [0.6, 0.86, 1.14, 1.4]   # the slanting trays before the counter
 const FULL := 3             # how much lies there in the morning: 3, 2, 1 as the day goes on
 
@@ -31,17 +33,18 @@ static func tukar(b: MB, lvl: int) -> void:
 		b.box(0.196, 0.075, 0.01, x, EAVE - 0.075, 1.5, RED if k % 2 == 0 else CREAM, MB.COTTON)
 	b.sway = 0.0
 	# the counter with a runner of batik, and the scales (dacing): a post, a beam and two pans
-	b.box(1.1, 0.3, 0.26, 1.0, 0.07, 1.08, WOOD, MB.WOOD)
-	b.box(1.18, 0.02, 0.32, 1.0, 0.37, 1.08, WOOD.lightened(0.15), MB.WOOD)
+	b.box(1.1, TOP - 0.09, 0.26, 1.0, 0.07, 1.08, WOOD, MB.WOOD)
+	b.box(1.18, 0.02, 0.32, 1.0, TOP - 0.02, 1.08, WOOD.lightened(0.15), MB.WOOD)
+	b.box(1.1, KEEP_Y - 0.07, 0.27, 1.0, 0.07, 0.775, WOOD.lightened(0.05), MB.WOOD)   # boards to stand on
 	b.box(0.3, 0.006, 0.324, 1.0, TOP, 1.08, Color(0.16, 0.36, 0.5), MB.CLOTH)
 	var brass := Color(0.84, 0.66, 0.26)
 	b.cyl(0.03, 0.036, 0.014, 1.0, TOP + 0.004, 1.04, brass, MB.GOLD, 10)
-	b.cyl(0.008, 0.012, 0.25, 1.0, TOP, 1.04, brass, MB.GOLD, 6)
-	b.box(0.3, 0.012, 0.012, 1.0, 0.63, 1.04, brass, MB.GOLD, Vector3(0, 0, 0.08))
+	b.cyl(0.008, 0.012, 0.2, 1.0, TOP, 1.04, brass, MB.GOLD, 6)
+	b.box(0.3, 0.012, 0.012, 1.0, TOP + 0.19, 1.04, brass, MB.GOLD, Vector3(0, 0, 0.08))
 	for s: float in [-1.0, 1.0]:
-		b.cyl(0.003, 0.003, 0.12, 1.0 + s * 0.14, 0.51 + s * 0.012, 1.04, DARK, MB.ROPE, 3)
-		b.cyl(0.055, 0.036, 0.014, 1.0 + s * 0.14, 0.5 + s * 0.012, 1.04, brass, MB.GOLD, 10)
-	b.sph(0.032, 0.86, 0.512, 1.04, Color(0.95, 0.92, 0.82), MB.COL, Vector3(1, 0.6, 1), 7, 4)   # rice in one pan
+		b.cyl(0.003, 0.003, 0.1, 1.0 + s * 0.14, PAN + 0.01 + s * 0.012, 1.04, DARK, MB.ROPE, 3)
+		b.cyl(0.055, 0.036, 0.014, 1.0 + s * 0.14, PAN + s * 0.012, 1.04, brass, MB.GOLD, 10)
+	b.sph(0.032, 0.86, PAN, 1.04, Color(0.95, 0.92, 0.82), MB.COL, Vector3(1, 0.6, 1), 7, 4)   # rice in one pan
 	for k in 3:   # tin ingots, and the takings in a coconut shell
 		b.box(0.08, 0.026, 0.04, 1.52, TOP + k * 0.026, 1.0 + 0.012 * k, Color(0.72, 0.74, 0.78), MB.GOLD)
 	b.lathe(PackedVector2Array([Vector2(0.014, 0), Vector2(0.034, 0.014), Vector2(0.038, 0.03), Vector2(0.03, 0.026)]), 1.4, TOP, 0.98, Color(0.38, 0.25, 0.16), MB.WOOD, 9)
@@ -108,8 +111,8 @@ static func _tray(b: MB, x: float) -> void:
 	b.base = _lean(b, x)
 	b.box(0.245, 0.012, 0.25, 0, 0, 0, Color(0.72, 0.57, 0.34), MB.WEAVE)
 	for s: float in [-1.0, 1.0]:
-		b.box(0.012, 0.04, 0.25, s * 0.118, 0, 0, WOOD, MB.WOOD)
-		b.box(0.245, 0.04, 0.012, 0, 0, s * 0.119, WOOD, MB.WOOD)
+		b.box(0.012, 0.037, 0.25, s * 0.118, 0.003, 0, WOOD, MB.WOOD)
+		b.box(0.245, 0.037, 0.012, 0, 0.003, s * 0.121, WOOD, MB.WOOD)
 	b.base = old
 
 ## A bell of split bamboo with a hen inside, seen through it, and one that has got out from under.
@@ -184,7 +187,7 @@ static func _fresh(b: MB, left: int) -> void:
 		var row: int = 0 if k < 6 else (1 if k < 9 else 2)
 		var a: float = k * TAU / (6.0 if row == 0 else 3.0)
 		var r: float = [0.05, 0.028, 0.0][row]
-		b.sph(0.024, 1.27 + cos(a) * r, TOP + 0.022 + row * 0.034, 1.1 + sin(a) * r, Color(0.55, 0.74, 0.22).lightened(0.08 * (k % 2)), MB.PEEL, Vector3.ONE, 6, 4)
+		b.sph(0.024, 1.47 + cos(a) * r, TOP + 0.022 + row * 0.034, 1.145 + sin(a) * r, Color(0.55, 0.74, 0.22).lightened(0.08 * (k % 2)), MB.PEEL, Vector3.ONE, 6, 4)
 
 ## Put away: a cloth over the counter and one over the trays, tucked in at the corners.
 static func _covered(b: MB) -> void:

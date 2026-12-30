@@ -552,6 +552,7 @@ static func mesh(id: String, lk: String, n: int, only := -1) -> ArrayMesh:
 	for i: int in b.leaf.idx:
 		b.solid.idx.append(i + off0)
 	b.leaf = MB.Buf.new()
+	b._smokes.clear()   # (what lies in store does not steam: a pile is drawn in one go)
 	var m := b.build()
 	_meshes[key] = m
 	return m
