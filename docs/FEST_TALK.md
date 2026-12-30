@@ -31,9 +31,15 @@ Sources are pages read for this in December 2026, most of them as extracts of a 
 | | Paper is burnt for one's forebears and for those who have no children; food is set out at the door and shared afterwards | [Joss paper](https://en.wikipedia.org/wiki/Joss_paper); Roots, as above |
 | Hari Raya | The crossing leaves of the ketupat are like our mistakes, the white rice like the heart after forgiving (a popular saying) | [Weaving ketupat, Roots](https://roots.gov.sg/ich-landing/ich/weaving-ketupat); The Star, 10 Apr 2024; [Says](https://pre.says.com/my/makan/the-history-significance-of-the-ketupat-during-hari-raya) |
 | | Oil lamps in the last nights of Ramadan | [Malam Tujuh Likur](https://en.wikipedia.org/wiki/Malam_Tujuh_Likur); [Sarawak Tribune](https://sarawaktribune.com/?p=68534) |
-| | Bamboo cannon, on the eve (**later** in this form) | [Malay Mail, 31 Mar 2025](https://malaymail.com/news/life/2025/03/31/kuala-kangsar-village-keeps-tradition-alive-with-cannon-fire-to-mark-hari-raya-aidilfitri/171462) |
+| | One lamp more each night from the 21st, seven in the end; "so that nobody misses the way to the mosque" is what the old folk say, **not** a rule or a date | [Malam 7 Likur](https://id.wikipedia.org/wiki/Malam_7_Likur); [Lingga](https://kebudayaan.kemdikbud.go.id/bpnbkepri/tradisi-tujuh-likur-mulai-terasa-di-lingga/). That they burnt coconut oil is our inference |
+| | The dodol is stirred three to eight hours without a stop, by turns; it goes round the neighbours | read for the research, no page kept here |
+| | The two strips, the half-filled case, the bunch in the pot | [Harian Post](https://harianpost.my/cara-anyam-ketupat/) |
+| | The feast begins when the new moon has been seen; the drum tells it | common knowledge; how it was done in the 15th century is not known |
+| | Pardon before food | [Roots](https://www.roots.gov.sg/ich-landing/ich/hari-raya-puasa); the saying about the table is ours |
+| | The men go from house to house on the eve. Only a murmur is heard and no words are told | told of villages today |
 | | Asking forgiveness, elders first, the open door, the graves on Raya morning | Roots on Hari Raya; Kosmo; Culture Trip |
 | Hari Raya Haji | The meat is for the family, for friends and neighbours, and for those in need; the Prophet Ibrahim is remembered; the pilgrims are at Mecca | [Mufti of the Federal Territories](https://muftiwp.gov.my/en/artikel/irsyad-fatwa/irsyad-fatwa-haji-korban-cat/3623-irsyad-al-fatwa-hajj-and-qorban-series-23-distribution-of-sacrificial-meat); The Rakyat Post, 27 May 2026 |
+| | A third for the house, a third for kin and friends, a third for the poor: "as we are often told", the usual teaching and no rule; gulai from the great pan for everybody | the same; [Kelantan](https://ibuayahdamia.blogspot.com/2018/08/kenapa-hari-raya-haji-di-kelantan-meriah.html) |
 | Maulid | A walk with praise and drums on the Prophet's birthday, and a meal | [Malay Mail, 25 Aug 2026](https://malaymail.com/news/malaysia/2026/08/25/thousands-join-maulidur-rasul-nationwide-anwar-leads-upm-procession-under-madani-dihayati-theme/232584); Malay Mail 2023 and 2025 |
 | Chinese New Year | The reunion meal and the fish that is left over; sitting up with the old year | [Reunion dinner](https://en.wikipedia.org/wiki/Reunion_dinner); The Star, 16 Feb 2026 |
 | | Swept before, not on the day; oranges in twos; *nian gao* sounds like "higher each year" | [Chinese New Year, Roots](https://roots.gov.sg/ich-landing/ich/chinese-new-year); [NLB](https://eresources.nlb.gov.sg/infopedia/articles/SIP_948__2009-01-02.html); Mothership; Culture Trip |
@@ -65,7 +71,9 @@ Sources are pages read for this in December 2026, most of them as extracts of a 
 - **Chinese:** Is the first bowl of tangyuan offered to the ancestors in most families here? Is "a lady" right for Chang'e
   in a child's ear? Does anybody mind the front row being explained as "a small kindness"?
 - **Malay:** Is the ketupat saying known, or does it sound like a newspaper? Is it natural to speak of the graves on Raya
-  morning to a child in these words?
+  morning to a child in these words? The house-to-house visit on the eve is shown with a murmur only and no words: right, or odd? How should people
+  be shown before the mosque? Is "in three, as we are often told" right for the shares of Haji? May the great drum stand on a
+  trestle before the gate on the eve?
 - **Tamil:** What do you say about the new pot, the sugar cane and the turmeric? Are forebears remembered on the day
   before Deepavali in your family (it is told of Malaysian families, not of all)? Is yellow *the* colour of the walk?
 - **Kadazan-Dusun:** Is it an eagle that the arms of the sumazau show? May a neighbour explain the magavau like this?

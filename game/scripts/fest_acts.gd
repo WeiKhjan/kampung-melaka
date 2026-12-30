@@ -790,7 +790,7 @@ static func worship(f: Festival, comm: String, n := 14) -> Festival.Act:
 		"melayu":   # the prayer itself is indoors and is not shown
 			for q in n / 2:
 				l.append(m(1.2, 1.95, BACK, "idle", {"in": true}))
-			l.append_array(crowd(f, b, n - l.size(), ["doa", "idle", "doa"]))
+			l.append_array(crowd(f, b, n - l.size(), ["doa", "idle", "doa"] if f.g.run != null else ["idle", "listen", "doa", "talk"]))
 		"cina":
 			if b.lvl < 2:
 				l = [m(1.5, 2.4, BACK, "incense"), m(1.2, 2.3, BACK, "doa", {"own": true}), m(1.8, 2.3, BACK, "incense", {"off": 4.0})]
