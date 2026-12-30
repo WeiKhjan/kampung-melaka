@@ -528,6 +528,34 @@ static func _late(m: Node, text: String) -> void:
 				far[0] = maxf(far[0], u.pos.distance_to(last[u]))
 			last[u] = u.pos if u.node.visible else g.door(u.home))
 	_ok("%d people on their way home walk it, whoever is up already (the longest step %.2f tiles)" % [who.size(), far[0]], who.size() >= 6 and float(far[0]) < 1.5)
+	# and a house that is moved while somebody is on its steps: they walk to the new place on the ground
+	g.sky.t = 0.8
+	var one: Array[Agents.Unit] = [null]
+	for u in who:
+		if u.home == null or one[0] != null:
+			continue
+		u.pos = g.door(u.home)
+		u.node.visible = true
+		a._enter(u)
+		one[0] = u
+	var u0 := one[0]
+	for k in 80:
+		if u0.lift < 0.2:
+			await m.get_tree().process_frame
+	var up := u0.lift
+	var b := u0.home
+	var was := Vector2i(b.i, b.j)
+	for r in range(6, 24):
+		for q in [Vector2i(0, r), Vector2i(-r, r), Vector2i(r, r)]:   # (towards the viewer: they stand behind it then)
+			if was == Vector2i(b.i, b.j):
+				g.move(b, was.x + q.x, was.y + q.y)
+	var air := 0
+	for k in 300:
+		await m.get_tree().process_frame
+		if u0.node.visible and u0.sl > 0.1 and g.occ.get(Vector2i(u0.pos.floor())) != b and u0.pos.distance_to(Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)) > 2.5:
+			air += 1
+	_ok("a house moved while somebody is on its steps (%.2f up; from %s to %s): they walk to it on the ground (%d of 300 looks in the air), and are %s" % [up, was, Vector2i(b.i, b.j), air, u0.state],
+		up > 0.1 and was != Vector2i(b.i, b.j) and air <= 4)
 
 # ---------- a new kampung ----------
 

@@ -2099,6 +2099,20 @@ func _rouse(u: Unit) -> void:
 		u.state = "idle"
 		u.timer = 0.0
 		u.node.visible = true
+	elif g.run == null:   # (a Cabaran run goes as it always went)
+		rehouse(u)
+
+## Somebody at the door of a house that is no longer there, or no longer theirs, stands on the ground again and finds the
+## new way: from the old steps they would walk through the air to the new door.
+func rehouse(u: Unit) -> void:
+	if u.state in ["home", "dusk", "enter", "exit", "change"]:
+		u.state = "idle"
+		u.timer = 0.0
+		u.lift = 0.0
+		u.swap = false
+		u.path = PackedVector2Array()
+		u.pi = 0
+		u.node.visible = true
 
 ## Leaving a job: anything in their arms goes straight into storage.
 func _quit(u: Unit) -> void:
