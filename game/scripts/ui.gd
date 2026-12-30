@@ -1195,6 +1195,16 @@ func _layout() -> void:
 		elif cab_picking and (s.x > s.y) != _pick_wide:
 			rui.show_picker(_pick_back)
 
+## Does one of the chips, bars or notes of the game lie over this part of the picture? (What is said and shown over people's
+## heads keeps out from under them.)
+func under_chips(r: Rect2) -> bool:
+	for c: Node in hud.get_children():
+		var over: Array = [c] if c is PanelContainer or c == bar or c == btn_box else c.get_children()   # (the notes, the day's scores)
+		for p: Node in over:
+			if (p is PanelContainer or p is HBoxContainer) and (p as Control).is_visible_in_tree() and (p as Control).get_global_rect().intersects(r):
+				return true
+	return false
+
 ## A building's panel, the village and the menus sit at the side in landscape and at the bottom in portrait;
 ## the build menu is a strip along the bottom.
 func _sheet_w() -> float:

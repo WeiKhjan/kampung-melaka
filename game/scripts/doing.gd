@@ -11,6 +11,7 @@ extends RefCounted
 ##     person at a time and a good second apart: otherwise somebody already at work would never say so
 ##   - none from far above, none on people in a feast's scenes, near a funeral, or while the camera holds a moment
 ##   - never on somebody who has a speech bubble: the pill is smaller and darker than one, and gives way to it
+##   - never under the chips and bars of the game, where it would show through as a smudge
 ##   - whoever is selected, followed or walked as shows theirs for as long as it lasts
 ##   - Settings has a switch for it (Prefs.doing)
 ## Nothing is looked at every frame: a few people in turn, four times a second, are asked what they are at (task()),
@@ -323,8 +324,8 @@ func frame(dt: float) -> void:
 	_t = LOOK * (2.0 if Prefs.low else 1.0)
 	var on := allowed()
 	layer.visible = Prefs.doing and w.talk_layer.visible
-	for p in pool:   # (the view has gone up, or somebody near has begun to speak there)
-		if p.u != null and not p.steady and (not on or _spoken_over(p)):
+	for p in pool:   # (the view has gone up or moved it under a chip, or somebody near has begun to speak there)
+		if p.u != null and not p.steady and (not on or _spoken_over(p) or w.ui.under_chips(Rect2(p.box.position, p.box.size))):
 			_free(p)
 	_look(on, s)
 	_steady()
@@ -401,7 +402,8 @@ func may(u: Agents.Unit, s: Vector2) -> bool:
 	if at.x < 20.0 or at.x > s.x - 20.0 or at.y < w.ui._top_bottom + 30.0 or at.y > s.y - 110.0:
 		return false
 	var room := APART * (float(_px()) / PX)
-	if _taken(Rect2(at.x - room.x * 0.5, at.y - room.y, room.x, room.y), u):   # (one beside another says no more than one)
+	var r := Rect2(at.x - room.x * 0.5, at.y - room.y, room.x, room.y)
+	if _taken(r, u) or w.ui.under_chips(r):   # (one beside another says no more than one; under a chip of the game it cannot be read)
 		return false
 	return Says.hush(g, u) == "" and not _at_scene(u)
 
