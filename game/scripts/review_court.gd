@@ -173,6 +173,7 @@ static func strip(m: Node, spec: String, file: String) -> void:
 				alone = not o.st.begins_with("wash") and (o.st != it[0] or since[1] < float(it[1]) - 10.0))   # (the kampung joins in for the last seconds: it is quicker)
 			alone = false
 			_run(m, 0.1)
+		print("COURT picture %d: %s, %d children: %s, hour %.2f" % [k, o.st, o.kids.size(), str(o.kids.map(func(e: Array) -> Vector2: return (e[0] as Agents.Unit).pos)), m.game.fest.hour()])
 		_look(m)
 		if not named.is_empty() and named[k].get_slice_count(":") > 2:
 			m.rig.zoom = float(named[k].get_slice(":", 2))

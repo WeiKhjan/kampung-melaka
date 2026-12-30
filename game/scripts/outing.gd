@@ -105,7 +105,7 @@ class Walker extends RefCounted:
 
 ## The drops of the bath: a few dozen small beads, thrown by this file's own die.
 class Drops extends MultiMeshInstance3D:
-	const N := 70
+	const N := 120
 	var at := PackedVector3Array()
 	var v := PackedVector3Array()
 	var life := PackedFloat32Array()
@@ -116,8 +116,8 @@ class Drops extends MultiMeshInstance3D:
 		multimesh = MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		var m := SphereMesh.new()
-		m.radius = 0.017
-		m.height = 0.034
+		m.radius = 0.021
+		m.height = 0.042
 		m.radial_segments = 6
 		m.rings = 3
 		var mat := StandardMaterial3D.new()
@@ -687,6 +687,8 @@ func _find_water(gr: AStarGrid2D, dist: PackedInt32Array) -> void:
 				var cost := float(n) * 0.7 + g.fest.hidden(i, j) * 2.5 + (2.0 if d.x + d.y < 0 else 0.0)   # (rather where it is seen from the side of the camera)
 				for q: Vector2i in [e, -e]:
 					if gr.is_point_solid(Vector2i(i, j) + q):
+						cost += 4.0
+					if g.occ.has(Vector2i(i, j) + q * 2):   # (room for those who look on)
 						cost += 4.0
 					for m in [1, 2]:
 						if tr.tile(i + q.x + d.x * m, j + q.y + d.y * m) != Terrain.WATER:
@@ -1593,7 +1595,7 @@ func _wash(dt: float) -> void:
 	var base := Vector3(P.x, 0, P.y)
 	var tip := beast.root.transform * beast.tip_at - base
 	if (what == "spray" and clock > 1.0 and clock < 2.6) or (what == "down" and fmod(clock, 4.0) > 2.9):
-		_spray += dt * 34.0
+		_spray += dt * (30.0 if Prefs.low else 62.0)
 		var f := Vector3(sin(H), 0, cos(H))
 		while _spray >= 1.0:
 			_spray -= 1.0
@@ -1650,7 +1652,8 @@ func _call_kids() -> void:
 	var spots: Array[Vector2] = []
 	for off: Vector2 in [Vector2(1.7, 0.2), Vector2(-1.7, 0.25), Vector2(2.05, 0.65), Vector2(-2.05, 0.7), Vector2(1.45, 0.85), Vector2(-1.45, 0.9)]:
 		var p := water + e * off.x - water_in * off.y
-		if g.fest.free_at(p) and p.distance_to(into) > 1.7:
+		var on: Game.Bld = g.occ.get(_tile(p))
+		if g.fest.free_at(p) and (on == null or on.id == "jalan") and p.distance_to(into) > 1.7:
 			spots.append(p)
 	for k in mini(mini(l.size(), spots.size()), 2 if Prefs.low else KIDS):
 		var u: Agents.Unit = l[k]
