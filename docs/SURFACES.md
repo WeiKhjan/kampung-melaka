@@ -1,0 +1,72 @@
+# Surface kinds: which for what
+
+Everything in the world is built in code (`game/scripts/mb.gd`) and drawn by one shader body
+(`game/shaders/diorama_inc.gdshaderinc`). The last argument but a few of every primitive, `mat`, says what the thing is
+made of; the vertex colour is the colour of the stuff itself. No kind uses a picture file.
+
+![The sample board](surfaces.jpg)
+
+The board: `godot --path game -- --sheet=x:surfaces --shot=out.png` (`--t=0.75` for lamplight, `--sheet=x:surfaces:33+34`
+for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/check.sh surfaces`.
+
+## The table
+
+| kind | id | for | not for |
+|---|---|---|---|
+| COL | 0 | paint, lacquer, eyes, gems, small things of no stuff in particular | anything that has a kind of its own below |
+| THATCH | 1 | roofs of palm thatch, straw, sheaves, brooms | hats and baskets (WEAVE) |
+| WOOD | 2 | boards, posts, trunks, handles | bamboo |
+| WEAVE | 3 | split bamboo woven in strips: walls, baskets, trays, hats | cloth, fine mats (PANDAN) |
+| CLOTH | 9 | batik, where the dress rules allow it | plain cloth |
+| SONGKET | 15 | court and wedding cloth with gold thread | everyday clothes |
+| PANDAN | 16 | fine mats | baskets |
+| GOLD | 8 | gold, brass, silver, bright blades | iron tools |
+| GLAZE | 17 | glazed ware, porcelain | water jars and cooking pots of plain clay |
+| COTTON | 23 | plain handwoven cloth: tunics, trousers, headcloths, sashes, awnings, sails, bark cloth | shiny cloth |
+| STRIPE | 24 | the same, striped along v: everyday jackets and sarongs | flags and signs (their stripes mean something) |
+| CHECK | 25 | the same, checked: men's sarongs, headcloths, tablecloths | robes of office |
+| SILK | 26 | plain silk: robes, scarves, parasols, lanterns, banners | work clothes |
+| HAIR | 27 | hair, buns, beards, horse and buffalo tails, tassels | brows (a thin line stays COL), fur |
+| FUR | 28 | short hair: buffalo, cat, deer, goat, dog, tiger, a pelt worn on the head | long hair |
+| FEATHER | 29 | hens, egrets, doves, feather headdresses | bat and insect wings |
+| SCALE | 30 | fish, the naga, a dragon's back | roofs (TILE, SHINGLE) |
+| LEATHER | 31 | belts, sandals, sheaths, bridles; in a pale colour the skin of a drum | cloth belts (COTTON) |
+| CLAY | 32 | unglazed pots, water jars, stoves, flower pots, moulds | glazed ware (GLAZE), bricks (BRICK) |
+| BAMBOO | 33 | bamboo poles, pipes, fences, slatted floors and beds; rattan and cane rods | woven strips (WEAVE) |
+| ROPE | 34 | rope, cords, rattan bindings, coils, wreaths of straw | a single thread (COL) |
+| SACK | 35 | rice sacks, coir mats, coarse bags | clothes |
+| NET | 36 | a heap or a bag of net, where what lies behind is dark | nets hanging against the sky: build cords |
+| PEEL | 37 | fruit, gourds, chillies, eggplants, coconuts still green | leaves (LEAF) |
+| IRON | 38 | hoes, anvils, pots of iron, nails, hinges, cannon | bright blades (GOLD) |
+| SKIN | 19 | faces and hands: no grain on them | everything else |
+
+STONE 4, TILE 5, GLOW 6, FIRE 7, PADDY 10, PLASTER 11, BRICK 12, SHINGLE 13, CARVE 14, FLAME 18, CRAG 20 are as they were.
+LEAF (100, and 101 for the rice) goes to the double-sided surface and stays the last. The ids 21 and 22 are left free.
+New kinds go after 38; ids are never changed.
+
+## Which way it runs
+
+`v` is up on a box and a cylinder and along a `tube`; `u` runs round it. On `Chars.Loft` (bodies) `v` runs along the body.
+
+- HAIR and FUR lie along v. FEATHER and SCALE overlap toward lower v: on a body lofted from tail to head they lie right.
+- STRIPE runs along v. CLAY has its rings round the axis of a `lathe` or `cyl`.
+- BAMBOO on something round is one culm along v; on something flat it is split culms side by side, running along u.
+- ROPE is the same both ways.
+
+When it runs wrong: `var from := b.mark()`, the primitives, then `b.pattern(from, 1.0, true)` (turned) or
+`b.pattern(from, 1.0, false, true)` (pointing back).
+
+## How large it is
+
+Patterns are drawn in units of the world (a tile is 1): about 54 threads of COTTON to a unit, 62 pebbles of LEATHER,
+22 feathers, 17 hammer marks, 5 nodes of a round BAMBOO, 30 strands of ROPE. That suits a house, an awning, a jar.
+People are drawn at 1.6 times that (`Loft.us`). For something small in the hand make it finer: `b.pattern(from, 2.0)`.
+As a rule a thing should show six to twenty repeats across, no more: finer than that is lost on a phone, coarser looks
+like a toy.
+
+Every kind fades with `seen()` before its repeats come down to two pixels, and keeps its brightness, so that nothing
+flickers from afar. Do not add a pattern without it. The Saver setting (`fine_detail` 0) keeps the structure and drops the
+second and third noise.
+
+Stripes and checks take their second and third colour from the cloth's own: bleached and dyed twice. A dark cloth gives
+quiet checks, a middle one clear checks.
