@@ -288,7 +288,8 @@ class Gallery extends Staged.Tale:
 			if p == null or int(up.get(r, 0)) == -1:
 				continue
 			if f.snap_for > 0:
-				up[r] = -1
+				if clock >= float(wait.get(r, -1.0)):
+					up[r] = -1
 				continue
 			if not up.has(r):
 				if p.mode != Festival.AT or _next > 0.0 or clock < float(wait.get(r, -1.0)):

@@ -69,6 +69,15 @@ class Band extends RefCounted:
 		elif Taboh.note(Taboh.PALM_R, u) > 0 and tale.part("p_drum") != null:
 			tale.f.sound("hand_drum", tale.mid, 0.35)
 
+## Whoever was called away from carrying puts the basket down for as long, and nobody brings the hoe.
+static func bare(a: Staged.Tale, but: Array = []) -> void:
+	for r: String in a.role:
+		if a.role[r] == null or not is_instance_valid(a.role[r].u.node):
+			continue
+		Chars.set_tidy(a.role[r].u.node, true)
+		if not but.has(r):
+			Chars.set_item(a.role[r].u.node, "back", "none")
+
 static func _rig(p: Festival.Part) -> Anim.Rig:
 	return p.u.node.get_meta(&"rig")
 
@@ -214,6 +223,7 @@ class Guests extends LongMat.Gallery:
 		if band == null:
 			return
 		band.lead(c)
+		GawaiDay.bare(self, come)   # (a guest comes with what they bring)
 		var held := {"A": false, "B": false}
 		for r in come:
 			var t: float = wait[r]
@@ -361,6 +371,7 @@ class Evening extends Staged.Tale:
 	func stage(c: float, _dt: float) -> void:
 		if band != null:
 			band.lead(c)
+			GawaiDay.bare(self)
 
 class Ring extends Staged.Tale:
 	const SEATS := {"O": 4.0, "Y": 3.62, "M": 3.24, "V": 2.86, "W": 2.48, "G1": 2.1, "G2": 1.72, "K": -0.98, "K2": -0.6, "K3": -0.22}
@@ -501,6 +512,7 @@ class Ring extends Staged.Tale:
 		if band == null:
 			return
 		band.lead(c)
+		GawaiDay.bare(self)
 		if clock < 0.0:
 			return
 		_push(c)

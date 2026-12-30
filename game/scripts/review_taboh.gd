@@ -82,6 +82,11 @@ static func _guests(m: Node, g: Game, f: Festival) -> void:
 	_ok(a != null and a.come.size() == 3, "in the morning guests stand at the ladder of the longhouse")
 	if a == null:
 		return
+	a.jump(a.wait["G2"] + 0.1)   # (opened in the middle of it)
+	f.snap_for = 3
+	await ReviewFeast._frames(m, 8)
+	var foot := (a.role.get("G3") as Festival.Part)
+	_ok(foot != null and a.part("G3") == null and absf(foot.u.node.position.y - g.terrain.walk_y(foot.u.pos.x, foot.u.pos.y)) < 0.05, "whoever still waits stands on the ground")
 	a.jump(0.0)
 	Engine.time_scale = 3.0
 	var order: Array = []          # who came up, in turn
