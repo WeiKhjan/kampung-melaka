@@ -101,7 +101,7 @@ static func _leaf() -> ArrayMesh:   # rice and something with it, wrapped in a b
 static func _bowl() -> ArrayMesh:   # half a coconut shell of rice, held under
 	var b := MB.new()
 	b.lathe(PackedVector2Array([Vector2(0.012, -0.012), Vector2(0.034, 0.002), Vector2(0.041, 0.024), Vector2(0.036, 0.024)]), 0, 0, 0.012, Color(0.38, 0.25, 0.16), MB.WOOD, 10)
-	b.sph(0.036, 0, 0.022, 0.012, Color(0.95, 0.92, 0.82), MB.COL, Vector3(1, 0.4, 1), 8, 4)
+	b.sph(0.036, 0, 0.022, 0.012, Color(0.95, 0.92, 0.82), MB.EARTH, Vector3(1, 0.4, 1), 8, 4)
 	return b.build()
 
 static func _scoop() -> ArrayMesh:   # a small ladle of shell on a stick

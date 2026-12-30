@@ -793,7 +793,7 @@ static func _item(id: String) -> ArrayMesh:
 				b.sph(0.0084, x, 0.0145, -0.026 - 0.008 * (k % 2), Color(0.86, 0.52, 0.2), MB.GLAZE, Vector3(1, 0.75, 0.62), 6, 4)
 			b.reset()
 			for s: float in [-1.0, 1.0]:
-				b.box(0.052, 0.007, 0.08, 0.075 + s * 0.026, 0.16, -0.015, Color(0.98, 0.92, 0.76), MB.COL, Vector3(0, 0, s * 0.1))
+				b.box(0.052, 0.007, 0.08, 0.075 + s * 0.026, 0.16, -0.015, Color(0.98, 0.92, 0.76), MB.COTTON, Vector3(0, 0, s * 0.1))   # (paper of bark fibre)
 				for k in 4:
 					b.box(0.0035, 0.001, 0.055 - 0.008 * (k % 2), 0.075 + s * (0.012 + 0.01 * k), 0.1675 + 0.001 * k, -0.015, dark, MB.COL, Vector3(0, 0, s * 0.1))
 			for k in 3:
