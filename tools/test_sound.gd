@@ -475,6 +475,12 @@ func _mixer(tell: bool) -> Array:
 	Prefs.music = true
 	await _play(9.0)
 	var m1: Dictionary = sfx.mix()
+	var set0 := sfx.set_loud
+	await _play(1.0)
+	var steady: int = sfx.set_loud - set0
+	_check(steady <= 12, "with nothing changing, beds and music are left alone: each needless setting of a sounding loop's loudness is a chance for the engine to fall over (%d settings in a second of 60 pictures)" % steady)
+	if tell:
+		print("MIX with nothing changing: %d settings of loudness in a second" % steady)
 	sfx.sitting_back = true
 	await _play(5.0)
 	var m2: Dictionary = sfx.mix()

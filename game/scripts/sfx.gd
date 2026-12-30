@@ -905,7 +905,19 @@ func _music_step(dt: float) -> void:
 				tr.p.queue_free()
 				_tracks.remove_at(i)
 				continue
-		tr.p.volume_db = linear_to_db(maxf(1.0e-4, sin(tr.vol * PI * 0.5) * gain)) + MUSIC_DB + tr.db
+		_loud(tr.p, linear_to_db(maxf(1.0e-4, sin(tr.vol * PI * 0.5) * gain)) + MUSIC_DB + tr.db)
+
+const SAME_DB := 0.02          # a loop this near to as loud as it should be is left alone
+var set_loud := 0              # how often a sounding loop was made louder or softer (checks)
+
+## Makes a sounding loop as loud as it should be; one that is so already is left alone. Every setting, also of the
+## same loudness, gives the engine a new list of loudnesses and throws the old one away two pictures later, whether or
+## not the thread that mixes the sound is still reading it: set in every picture, a machine with too much to do could
+## lose the whole game over it (it once ended the check "sound" like that).
+func _loud(p: AudioStreamPlayer, db: float) -> void:
+	if absf(p.volume_db - db) > SAME_DB:
+		p.volume_db = db
+		set_loud += 1
 
 ## How far the reading of a file has got. (At a check's own pace it is waited for: otherwise the machine's would decide.)
 static func _arrived(path: String) -> int:
@@ -1382,7 +1394,7 @@ func _layer_step(dt: float) -> void:
 				l.p.volume_db = linear_to_db(l.w) + amb + l.db
 				l.p.play(_rng.randf() * l.p.stream.get_length())   # beds never start from the same place twice
 				_start_peak = maxf(_start_peak, db_to_linear(l.p.volume_db))
-			l.p.volume_db = linear_to_db(l.w) + amb + l.db
+			_loud(l.p, linear_to_db(l.w) + amb + l.db)
 		elif l.p.playing:
 			l.p.stop()
 			sounding -= 1
