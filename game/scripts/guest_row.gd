@@ -16,7 +16,7 @@ extends RefCounted
 ##               "do": 6.0,                            # seconds the act takes
 ##               "gift": "hd_egg_flower", "giver": "aunt", "from": Vector3(2.9, 0.2, 3.0),   # what they are given, by whom, out of what
 ##               "off": [Vector2(...), ...]})]         # where each stands afterwards, with it in the hand
-##       func stage(c, dt) -> void:
+##       func play(c, dt) -> void:                      # (called by stage)
 ##           set your things by rows[0].done(c)        # 2.4: two have been, the third is at it
 ## The rest are options: "walk" (seconds allowed for going up, 2.4), "seat" (they kneel or sit for it: "kneel"), "lift" (the
 ## height of the floor there), "off_lift", "holds" (the item in the hand while they act), "brings" ([second, item]: carried up and

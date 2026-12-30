@@ -13,7 +13,8 @@ extends RefCounted
 ##   or its people stay silent. Festival.about(act, ...) and Act.key work too: "see": ["#key"]. Explain only what is there to be seen or is known by everybody of that
 ##   feast. A talk about a scene still to be built may wait under a name listed in TO_COME: it is silent until
 ##   something of that name is there; then take the name off the list.
-##   Besides the feasts of Festival.CAL there are "wedding" and "birth", for anybody's, and "wedding_<community>".
+##   Besides the feasts of Festival.CAL there are "wedding" and "birth", for anybody's, and "wedding_<community>",
+##   "birth_<community>", "wedding_eve" (the henna) and "birth_bangles".
 ##
 ## A talk is  {"id"    its name within the feast
 ##             "at"    "day" (left out) or "eve": the afternoon and evening before
@@ -1033,7 +1034,7 @@ const TALKS := {
 	],
 	"birth_bangles": [
 		{"id": "hears_them", "see": ["=bangle_stand", "hd_shake"], "who": "kh", "say": [
-			["为什么给她戴那么多手镯？", "Why does she get so many bangles?", "Kenapa dia dipakaikan banyak gelang?"],
+			["为什么给她戴那么多手环？", "Why does she get so many bangles?", "Kenapa dia dipakaikan banyak gelang?"],
 			["玻璃叮叮响，肚子里的娃娃听得见。", "Glass rings when she moves, and the child inside can hear it.", "Gelang kaca berdenting, anak dalam kandungan pun mendengarnya."],
 		]},
 		{"id": "shake_them", "see": ["hd_shake"], "say": [
