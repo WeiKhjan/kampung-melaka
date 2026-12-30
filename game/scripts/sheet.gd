@@ -11,6 +11,7 @@ extends RefCounted
 ##   g:<kind>:<look>:<way>:<size>[:anim[:time[:heading[:outfit set[:variant[:age]]]]]]   somebody with goods (Cargo): every good, in the arms, on the head, on a pole, on the shoulder
 ##   k:<anim>[:time[:x:z]]   the mamak cook at work in the stall, standing at x, z of its footprint
 ##   d:<decor id>[#variant[/mask]]   d:all:<group>   d:scene:garden   d:scene:joins:<v>   d:scene:paths:<v>   (decoration catalogue, see ModelsDecor)
+##   t:<one of the small goods and yard pieces of Props: basket, sack, jar, crate, cart... (see _thing)>   t:<look>@<way>: a load of Cargo by itself
 ##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)   x:surfaces[:23+24] (the sample board of the surface kinds)
 ## --parts also prints the triangles of every child node (body, limbs, head...). --pack=0.5 stands people closer together; --rows=3.6 sets how far apart the rows are, whatever --pack says.
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
@@ -61,6 +62,21 @@ static func _swatches() -> MeshInstance3D:
 	b.cyl(0.12, 0.14, 1.1, cols.size() + 1.8, 0, 0, Color(0.52, 0.39, 0.26), MB.WOOD, 10)
 	b.lathe(PackedVector2Array([Vector2(0.1, 0), Vector2(0.28, 0.1), Vector2(0.3, 0.3), Vector2(0.08, 0.5), Vector2(0.14, 0.62)]), cols.size() + 2.5, 0, 0, Color(0.93, 0.76, 0.2), MB.GOLD, 16)
 	return b.instance()
+
+## One of the small goods and yard pieces of Props, standing by itself.
+static func _thing(b: MB, id: String) -> void:
+	match id:
+		"spice": Props.spice(b, 0, 0, 0, MB.C("d8902c"))
+		"basket": Props.basket(b, 0, 0, 0, MB.C("e0602c"))
+		"empty": Props.basket(b, 0, 0, 0)
+		"clothesline": Props.clothesline(b, -0.35, 0.35, 0.35, -0.35)
+		"pelita": Props.pelita(b, 0, 0)
+		"banner": Props.banner(b, 0, 0, 0.9, MB.C("b02a34"))
+		"drying_rack": Props.drying_rack(b, 0, 0, PI * 0.25)
+		"cart": Props.cart(b, 0, 0, PI * 0.25)
+		"birdcage": Props.birdcage(b, 0, 0.3, 0)
+		"sampan": Props.sampan(b)
+		_: Callable(Props, id).call(b, 0.0, 0.0, 0.0)
 
 ## A person who has been doing something for a while (so that cloth and gaze have settled), three times life size.
 static func _acted(kind: String, variant: int, anim: String, time: float, age: int, mood: String, seat: String, garb := "", who := "") -> Node3D:
@@ -173,9 +189,12 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 	var rows := spec.split(";", false)
 	var room := 1.2   # the ground a person is given; --pack=0.5 stands them close, for many poses on one sheet
 	var deep := -1.0  # --rows=3.6 sets the rows that far apart whatever --pack says (an upright phone: close columns, clear rows)
+	var close := -1.0   # --close=0.1 (with --rows) sets things that far apart and frames them tightly: for small goods
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pack="):
 			room = float(a.substr(7))
+		elif a.begins_with("--close="):
+			close = float(a.substr(8))
 		elif a.begins_with("--rows="):
 			deep = float(a.substr(7))
 	for r in rows:
@@ -252,6 +271,17 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 					var b := MB.new()
 					Callable(Props, it).call(b, rng)
 					items.append([b.instance(), 2.4, 2.4, "p:" + it, "centre"])
+				"t":
+					if it.contains("@"):   # t:padi@arms: a load by itself, as large as on a person of the sheet
+						var gm := MeshInstance3D.new()
+						gm.mesh = Cargo.mesh(it.get_slice("@", 0), maxi(0, Cargo.WAYS.find(it.get_slice("@", 1))), 1)
+						gm.scale *= 3.0
+						gm.rotation.y = PI * 0.25
+						items.append([gm, 0.6, 0.6, "t:" + it, "centre"])
+						continue
+					var b := MB.new()
+					_thing(b, it)
+					items.append([b.instance(), 0.3, 0.3, "t:" + it, "centre"])
 				# --- festival kit: begin ---
 				"w":
 					items.append([_fw_item(it), 1.6, 1.6, "w:" + it, "centre"])
@@ -335,7 +365,7 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 				for ch in n.get_children():
 					parts.append(_node_tris(ch))
 				print("  parts ", parts)
-			x += span + 0.6
+			x += span + (0.6 if close <= -1.0 else close)
 			depth = maxf(depth, span if mode != "line" else 2.0)
 		max_w = maxf(max_w, x)
 		row_off += deep if deep > 0.0 else depth * 0.8 + 2.6
@@ -347,6 +377,8 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 		var n := spec.count("+") + 1 if spec.count(":") > 1 else Surfaces.KINDS.size()
 		var sz := Surfaces.size(n)
 		return [right * (sz.x * 0.5 - 0.08) + down * (sz.y * 0.5 - 0.72), maxf(sz.x / aspect, sz.y * 0.56 - 0.12) * 1.04]
+	if close > -1.0 and deep > 0.0:
+		return [right * ((max_w - close) * 0.5) + down * (row_off - deep) * 0.5, maxf(max_w / aspect, row_off * 0.62) * 1.04]
 	var centre := right * (max_w * 0.5) + down * (row_off * 0.5 - 2.4)
 	return [centre, maxf(max_w / aspect, row_off * 0.6 + 1.5) * 1.06]
 
