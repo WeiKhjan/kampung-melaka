@@ -22,7 +22,7 @@ global uniform float fine_detail;
 global uniform vec4 season;   // the year (scripts/year.gd): x wet months, y dry months
 varying vec3 wp;
 #ifdef MIRROR
-// The true picture of the bank in calm water (Terrain.mirror sets this up; not in the Saver setting, not from high up).
+// The true picture of the bank in calm water (StillWater sets this up; not in the Saver setting, not from high up).
 // The view is flat (orthographic) and level from side to side, so what a spot of still water shows stands straight above
 // that spot on the screen, and is on the screen already: walk up the column until something stands before the ray.
 uniform float clear = 0.0;   // it comes and goes softly (StillWater)
