@@ -30,12 +30,13 @@ const GRADE_NAME := [["素布", "Plain cloth", "Kain polos"], ["染布", "Dyed c
 
 ## The sets. comm, fem, grade: whose it is. name: zh, en, ms. top / bottom / cloth: jacket or gown, wrap or
 ## skirt, and headcloth or sash, one of each for each of the three faces of a kind. cut: how the cloth below the
-## waist moves (Chars). body / head: what Outfits.body and Outfits.head make of it (a set without them would have no
+## waist moves (Chars). trim (plain sets): the one quiet colour of an undyed set: a border, a sash, a tie, of yarn dyed
+## with madder, indigo or leaves. body / head: what Outfits.body and Outfits.head make of it (a set without them would have no
 ## figure and show the everyday dress: the garb check holds that none is). garment / headgear: the same in words.
 const SETS := {
 	"melayu_m_plain": {"comm": "melayu", "fem": false, "grade": 0, "name": ["素布围裹配头巾", "Plain wrap and headcloth", "Kain polos dan destar"],
 		"garment": "undyed wrap to the calf, short close jacket", "headgear": "plain square headcloth tied behind",
-		"cut": "sarong", "body": "wrap", "head": "kerchief", "top": ["c4ae82", "b89f72", "cfbd96"], "bottom": ["ebe4d0", "e2d8c0", "eee8d8"], "cloth": ["ddd0b0", "e8dfc8", "cdbd98"]},
+		"cut": "sarong", "body": "wrap", "head": "kerchief", "top": ["f0e7d4", "d6bd92", "a4774c"], "bottom": ["cdb48a", "a67c54", "efe8d8"], "cloth": ["f0e8d6", "e2cfa8", "efe6d2"], "trim": ["a24e3a", "3f6485", "5f7a4c"]},
 	"melayu_m_good": {"comm": "melayu", "fem": false, "grade": 1, "name": ["花短衣配腰带", "Flowered jacket and sash", "Baju berbunga dan ikat pinggang"],
 		"garment": "striped dark wrap, flowered short jacket, sash", "headgear": "coloured headcloth with one fold",
 		"cut": "sarong", "body": "wrap", "head": "destar", "top": ["a8402e", "2f6a6e", "7a3a62"], "bottom": ["2c3a5c", "5a2c30", "2e4a44"], "cloth": ["2f5a86", "b04a2c", "3f7a5c"]},
@@ -44,7 +45,7 @@ const SETS := {
 		"cut": "sarong", "body": "coat", "head": "tengkolok", "top": ["1f5c50", "7a1f34", "24407a"], "bottom": ["7a1f34", "1f4a6a", "5c2a5a"], "cloth": ["b8322c", "1c6650", "8a2a4a"]},
 	"melayu_f_plain": {"comm": "melayu", "fem": true, "grade": 0, "name": ["白围裹配短衣", "White wrap and jacket", "Kain putih dan baju pendek"],
 		"garment": "white wrap to the ankle, short close jacket", "headgear": "hair in a knot behind",
-		"cut": "sarong", "body": "wrap", "head": "knot", "top": ["c9b48a", "d4c29c", "bda67a"], "bottom": ["efe9da", "e8dfca", "f1ecdf"], "cloth": ["a8906a", "b8a078", "9c8460"]},
+		"cut": "sarong", "body": "wrap", "head": "knot", "top": ["f2ebdc", "c99a68", "e4cda4"], "bottom": ["b5875c", "efe9da", "8a6244"], "cloth": ["a24e3a", "5f7a4c", "3f6485"], "trim": ["a24e3a", "5f7a4c", "3f6485"]},
 	"melayu_f_good": {"comm": "melayu", "fem": true, "grade": 1, "name": ["花长衣配披肩布", "Flowered tunic and shoulder cloth", "Baju labuh berbunga dan kain bahu"],
 		"garment": "coloured wrap, flowered tunic to the thigh slit at the throat, a broad cloth over the shoulder", "headgear": "knot with a flower",
 		"cut": "sarong", "body": "wrap", "head": "knot", "top": ["b8483a", "2f7a78", "8a4a86"], "bottom": ["2f4a7a", "7a2c3c", "34604a"], "cloth": ["2f5f8a", "c8503c", "3f8a6a"]},
@@ -53,7 +54,7 @@ const SETS := {
 		"cut": "sarong", "body": "wrap", "head": "knot", "top": ["8a1f3c", "1f5c6a", "6a2e52"], "bottom": ["1f4a5c", "7a2440", "24506a"], "cloth": ["c8324a", "2f8a7a", "a85a78"]},
 	"cina_m_plain": {"comm": "cina", "fem": false, "grade": 0, "name": ["短衫长裤", "Short jacket and trousers", "Baju pendek dan seluar"],
 		"garment": "short crossed jacket and trousers, rope belt", "headgear": "topknot tied in a cloth",
-		"cut": "baju", "body": "jacket", "head": "topknot", "top": ["c9b891", "bda87c", "d4c6a2"], "bottom": ["8f8468", "9a8c6c", "857a62"], "cloth": ["6f6450", "7a6c54", "665c4a"]},
+		"cut": "baju", "body": "jacket", "head": "topknot", "top": ["efe7d3", "cdb182", "a98960"], "bottom": ["8f7a5c", "6f5a44", "e4dac2"], "cloth": ["3f5f80", "9a4a36", "5a7048"], "trim": ["3f5f80", "9a4a36", "5a7048"]},
 	"cina_m_good": {"comm": "cina", "fem": false, "grade": 1, "name": ["深色长袍配网巾", "Dark gown and net cap", "Jubah gelap dan topi jala"],
 		"garment": "dark crossed-collar gown, wide and pleated", "headgear": "round black net cap over the topknot",
 		"cut": "robe", "body": "gown", "head": "netcap", "top": ["2a2c3a", "26364e", "3a2c34"], "bottom": ["d8d0bc", "d8d0bc", "d8d0bc"], "cloth": ["6a7a8c", "8a3a2c", "5a6a4a"]},
@@ -62,7 +63,7 @@ const SETS := {
 		"cut": "robe", "body": "gown", "head": "squarecap", "top": ["1f4f7a", "2f6a4a", "6a2440"], "bottom": ["e8e0cc", "e8e0cc", "e8e0cc"], "cloth": ["b8342c", "2c3a5c", "2f6a5a"]},
 	"cina_f_plain": {"comm": "cina", "fem": true, "grade": 0, "name": ["素色袄裙", "Plain jacket and skirt", "Baju dan kain polos"],
 		"garment": "plain crossed jacket and long skirt", "headgear": "hair in a bun, tied with a cloth",
-		"cut": "sarong", "body": "aoqun", "head": "bun", "top": ["d2c29c", "c6b288", "dccfae"], "bottom": ["9c8f72", "a89a7a", "90846a"], "cloth": ["7a6c54", "6f6450", "857a62"]},
+		"cut": "sarong", "body": "aoqun", "head": "bun", "top": ["f1e9d6", "dac297", "b7966a"], "bottom": ["a8845c", "7d6248", "ebe1cb"], "cloth": ["9a4a56", "48688a", "5f7a4c"], "trim": ["9a4a56", "48688a", "5f7a4c"]},
 	"cina_f_good": {"comm": "cina", "fem": true, "grade": 1, "name": ["染色袄配百折裙", "Dyed jacket, pleated skirt", "Baju celup, kain berlipat"],
 		"garment": "dyed crossed jacket, pleated skirt", "headgear": "bun with one pin",
 		"cut": "sarong", "body": "aoqun", "head": "bun", "top": ["4a78a8", "b85a4a", "5a8a6a"], "bottom": ["2c3a5c", "3a2c44", "5a2c30"], "cloth": ["e8dcc0", "e8dcc0", "e8dcc0"]},
@@ -73,7 +74,7 @@ const SETS := {
 	# robe of the merchants "after the fashion of Cairo"; for the women one cloth, wound and drawn over the shoulder ---
 	"india_m_plain": {"comm": "india", "fem": false, "grade": 0, "name": ["白腰布配小头巾", "White waistcloth, small turban", "Kain putih dan serban kecil"],
 		"garment": "white waistcloth to the calf, bare chest", "headgear": "small turban of the same cotton",
-		"cut": "veshti", "body": "veshti", "head": "turban", "top": ["cdbf9c", "c4b48e", "d4c8a8"], "bottom": ["e6dcc2", "ddd0b2", "eae2cc"], "cloth": ["e0d5b8", "e8dfc8", "d8cba8"]},
+		"cut": "veshti", "body": "veshti", "head": "turban", "top": ["e6d8b8", "d8c096", "d4c8a8"], "bottom": ["e4d6b0", "e6d2aa", "d0aa7a"], "cloth": ["e8dab8", "ead9b6", "f6f1e4"], "trim": ["9a3f34", "3a5a80", "5a7048"]},
 	"india_m_good": {"comm": "india", "fem": false, "grade": 1, "name": ["镶边白布配披肩布", "Bordered cloth, shoulder cloth", "Kain bertepi dan kain bahu"],
 		"garment": "white cloth with a woven border, a dyed cloth over the shoulder", "headgear": "white turban, its end hanging behind",
 		"cut": "veshti", "body": "veshti", "head": "turban", "top": ["a8322c", "2f5a86", "3f6e4a"], "bottom": ["f4f0e4", "f2ecde", "f6f2ea"], "cloth": ["f6f2e8", "f4efe2", "f7f4ec"]},
@@ -82,7 +83,7 @@ const SETS := {
 		"cut": "robe", "body": "jubah", "head": "turban", "top": ["f4f0e6", "efe9da", "f6f3ec"], "bottom": ["2f5a86", "a8322c", "2f6a5a"], "cloth": ["b02a2c", "f6f2e8", "8a2438"]},
 	"india_f_plain": {"comm": "india", "fem": true, "grade": 0, "name": ["素棉披裹", "Plain cotton drape", "Kain kapas polos"],
 		"garment": "one plain cotton cloth, wound and drawn over the shoulder", "headgear": "a long braid",
-		"cut": "sarong", "body": "drape", "head": "braid", "top": ["b8a880", "a89468", "b0907c"], "bottom": ["ece4cf", "dccfb0", "dcc8b6"], "cloth": ["b8a880", "a89468", "b0907c"]},
+		"cut": "sarong", "body": "drape", "head": "braid", "top": ["b8a880", "a89468", "b0907c"], "bottom": ["f0e8d6", "d9bb8e", "b48a60"], "cloth": ["a8443a", "46683f", "34567c"], "trim": ["a8443a", "46683f", "34567c"]},
 	"india_f_good": {"comm": "india", "fem": true, "grade": 1, "name": ["镶边彩色披裹", "Bordered coloured drape", "Kain berwarna bertepi"],
 		"garment": "dyed drape with a border of another colour, glass bangles", "headgear": "the braid coiled low, jasmine round it",
 		"cut": "sarong", "body": "drape", "head": "braid", "top": ["f08a3a", "f3ecd8", "e8563c"], "bottom": ["b8323c", "2f5f8a", "3f7a52"], "cloth": ["2f4a7a", "c8503c", "8a2c44"]},
@@ -94,7 +95,7 @@ const SETS := {
 	# corset and no silver crown, which are of later times. They wait for the eye of a community adviser. ---
 	"kadazan_m_plain": {"comm": "kadazan", "fem": false, "grade": 0, "name": ["树皮布围裹配头带", "Bark-cloth wrap and headband", "Kain kulit kayu dan ikat kepala"],
 		"garment": "bark-cloth wrap to the knee, open bark-cloth vest, a cord of fibre", "headgear": "bark-cloth band round the brow",
-		"cut": "sarong", "body": "kd", "head": "barkband", "top": ["b9824e", "c08a56", "ad7644"], "bottom": ["b47a46", "a86e3c", "c08652"], "cloth": ["8e5a2e", "7e4e28", "986434"]},
+		"cut": "sarong", "body": "kd", "head": "barkband", "top": ["b9824e", "d0a878", "96683e"], "bottom": ["b47a46", "c89c68", "8c5c36"], "cloth": ["8e5a2e", "7e4e28", "b98a5a"], "trim": ["8a3226", "2c3a56", "5c3a24"]},
 	"kadazan_m_good": {"comm": "kadazan", "fem": false, "grade": 1, "name": ["靛黑围裹配深色头巾", "Indigo wrap and dark headcloth", "Kain nila dan kain kepala gelap"],
 		"garment": "indigo-black wrap to the knee, sleeveless chest cloth, coils of red and black rattan", "headgear": "dark headcloth, knotted at the side",
 		"cut": "sarong", "body": "kd", "head": "kdcloth", "top": ["33466a", "2c4a5c", "3a3c66"], "bottom": ["2a3a5c", "24404e", "303258"], "cloth": ["222c48", "1c3040", "262846"]},
@@ -103,7 +104,7 @@ const SETS := {
 		"cut": "sarong", "body": "kd", "head": "kdcloth", "top": ["1c2440", "172636", "211d3c"], "bottom": ["171c34", "13212c", "1b1730"], "cloth": ["15192c", "111c26", "181528"]},
 	"kadazan_f_plain": {"comm": "kadazan", "fem": true, "grade": 0, "name": ["树皮布围裹配头带", "Bark-cloth wrap and headband", "Kain kulit kayu dan ikat kepala"],
 		"garment": "bark-cloth wrap below the knee and a chest cloth, a cord of fibre", "headgear": "bark-cloth band, the hair knotted behind",
-		"cut": "sarong", "body": "kd", "head": "barkband", "top": ["c08a56", "b9824e", "c69260"], "bottom": ["a86e3c", "b47a46", "b0763f"], "cloth": ["7e4e28", "8e5a2e", "8a562a"]},
+		"cut": "sarong", "body": "kd", "head": "barkband", "top": ["c08a56", "d4ac7c", "a06e42"], "bottom": ["a86e3c", "c89c68", "8c5c36"], "cloth": ["7e4e28", "8e5a2e", "b98a5a"], "trim": ["8a3226", "2c3a56", "8a3226"]},
 	"kadazan_f_good": {"comm": "kadazan", "fem": true, "grade": 1, "name": ["靛黑围裹配藤圈", "Indigo wrap and rattan coils", "Kain nila dan lilitan rotan"],
 		"garment": "indigo-black wrap below the knee and chest cloth, coils of red and black rattan round the hips", "headgear": "dark headcloth laid over the hair and hanging behind",
 		"cut": "sarong", "body": "kd", "head": "kdcloth", "top": ["33466a", "2c4a5c", "3a3c66"], "bottom": ["2a3a5c", "24404e", "303258"], "cloth": ["222c48", "1c3040", "262846"]},
@@ -112,7 +113,7 @@ const SETS := {
 		"cut": "sarong", "body": "kd", "head": "kdcloth", "top": ["1c2440", "172636", "211d3c"], "bottom": ["171c34", "13212c", "1b1730"], "cloth": ["15192c", "111c26", "181528"]},
 	"iban_m_plain": {"comm": "iban", "fem": false, "grade": 0, "name": ["树皮腰布配藤带", "Bark loincloth, rattan band", "Cawat kulit kayu dan ikat rotan"],
 		"garment": "bark loincloth with its ends hanging before and behind, rattan rings under the knee", "headgear": "band of plaited rattan",
-		"cut": "sirat", "body": "ib", "head": "rattanband", "top": ["b47a46", "c08652", "a86e3c"], "bottom": ["b47a46", "c08652", "a86e3c"], "cloth": ["94826c", "8a7862", "9c8a74"]},
+		"cut": "sirat", "body": "ib", "head": "rattanband", "top": ["b47a46", "cea070", "94623a"], "bottom": ["b47a46", "cea070", "94623a"], "cloth": ["94826c", "8a7862", "9c8a74"], "trim": ["9a3428", "2c3a5a", "9a3428"]},
 	"iban_m_good": {"comm": "iban", "fem": false, "grade": 1, "name": ["棉腰布配红头巾", "Cotton loincloth, red headcloth", "Cawat kapas dan kain kepala merah"],
 		"garment": "dyed cotton loincloth with banded ends, short sleeveless jacket of undyed cotton", "headgear": "red headcloth, one end standing",
 		"cut": "sirat", "body": "ib", "head": "labong", "top": ["e6dcc0", "dccfae", "e9e0c8"], "bottom": ["9a2c28", "26365a", "8a2a3a"], "cloth": ["b02c28", "b83a2c", "a82838"]},
@@ -121,7 +122,7 @@ const SETS := {
 		"cut": "sirat", "body": "ib", "head": "rattancap", "top": ["7a241e", "24304e", "6a2230"], "bottom": ["8a2420", "1f2c4e", "7a2030"], "cloth": ["c0392c", "c8503c", "b8323e"]},
 	"iban_f_plain": {"comm": "iban", "fem": true, "grade": 0, "name": ["素短裙配藤带", "Plain short skirt, rattan band", "Kain pendek polos dan ikat rotan"],
 		"garment": "short plain skirt to the knee and a chest cloth, a cord of fibre", "headgear": "band of plaited rattan, the hair knotted low",
-		"cut": "sarong", "body": "ib", "head": "rattanband", "top": ["c69260", "c08a56", "cc9a68"], "bottom": ["b47a46", "a86e3c", "c08652"], "cloth": ["94826c", "8a7862", "9c8a74"]},
+		"cut": "sarong", "body": "ib", "head": "rattanband", "top": ["c69260", "dab488", "a87448"], "bottom": ["b47a46", "c89c68", "8c5c36"], "cloth": ["94826c", "8a7862", "9c8a74"], "trim": ["9a3428", "2c3a5a", "9a3428"]},
 	"iban_f_good": {"comm": "iban", "fem": true, "grade": 1, "name": ["条纹裙配短衣", "Striped skirt and short jacket", "Kain berjalur dan baju pendek"],
 		"garment": "skirt to the knee woven in stripes, short sleeveless jacket, rattan rings at the waist", "headgear": "red headcloth tied round the hair",
 		"cut": "sarong", "body": "ib", "head": "labong", "top": ["26365a", "8a2a26", "2a3a5a"], "bottom": ["8a2a26", "26365a", "7a2a3a"], "cloth": ["b02c28", "b83a2c", "a82838"]},
@@ -161,6 +162,27 @@ static func of(comm: String, fem: bool) -> Array[String]:
 
 static func grade(garb: String) -> int:
 	return int(SETS[garb]["grade"]) if SETS.has(garb) else -1
+
+## Was this colour dyed? Cotton as it grows, bark cloth and plaited fibre are whites, creams and warm browns.
+static func dyed(c: Color) -> bool:
+	return not (c.s < 0.13 or (c.h > 0.035 and c.h < 0.16 and c.s < 0.66)) or c.v < 0.25
+
+## The dress somebody goes about in without a set: [jacket, lower cloth, sash or headcloth] of that look.
+static func everyday(kind: String, variant: int, age: int) -> Array[Color]:
+	var v := posmod(variant, VillageDress.count(kind, age))
+	if v >= 3:
+		var row: Array = VillageDress.LOOKS[kind][v - 3]
+		return [MB.C(row[0]), MB.C(row[1]), MB.C(row[2])]
+	var cs: Dictionary = Chars.COSTUMES[kind]
+	var cloths: Array = cs.get("cloth", ["d8482e", "f0e6cc", "e0a83a"])
+	return [MB.C(cs["top"][v % (cs["top"] as Array).size()]), MB.C(cs["bottom"][v % (cs["bottom"] as Array).size()]), MB.C(cloths[v % cloths.size()])]
+
+## Is it as plain as a plain set: undyed, but for one of the three?
+static func as_plain(kind: String, variant: int, age: int) -> bool:
+	var n := 0
+	for c in everyday(kind, variant, age):
+		n += int(dyed(c))
+	return n <= 1
 
 static func name_of(garb: String) -> String:
 	return str(SETS[garb]["name"][L.lang]) if SETS.has(garb) else ""
@@ -238,7 +260,14 @@ static func _sash_ends(b: MB, x: float, col: Color, tip: Color, mat := MB.COTTON
 	Chars._tail(b, Anim.B.SOFT_F, [Vector3(x, 0.164, 0.086), Vector3(x - s * 0.012, 0.164 - long * 0.4, 0.106), Vector3(x - s * 0.016, 0.164 - long * 0.75, 0.108)], [0.008, 0.015, 0.01], [col.darkened(0.1), col.darkened(0.1), tip], mat, 5)
 
 ## The body and clothes of a set or of a woman's working dress.
+static var _trim := Color.WHITE   # the one colour of the plain set that is being made (SETS.trim)
+
+static func _take_trim(look_: Dictionary, tone: int, other: Color) -> void:
+	var l: Array = look_.get("trim", [])
+	_trim = other if l.is_empty() else MB.C(l[posmod(tone, l.size())])
+
 static func body(b: MB, look_: Dictionary, grade_: int, woman: bool, top: Color, bot: Color, cloth: Color, skin: Color, tone := 0) -> void:
+	_take_trim(look_, tone, cloth)
 	match look_["body"]:
 		"veshti":
 			_veshti_body(b, grade_, top, bot, skin)
@@ -272,14 +301,15 @@ static func body(b: MB, look_: Dictionary, grade_: int, woman: bool, top: Color,
 static func _wrap_body(b: MB, coat: bool, grade_: int, woman: bool, top: Color, bot: Color, cloth: Color, _skin: Color) -> void:
 	var t := _torso(woman)
 	var silk := grade_ == 2
-	var trim := Chars.GOLD if silk else top.lightened(0.38)
+	var trim := Chars.GOLD if silk else (_trim if grade_ == 0 else top.lightened(0.38))
 	var tmat := MB.GOLD if silk else MB.COTTON
 	# the wrap: to the ankle on a woman, to the calf on a man
 	var sl := Chars._skirt(b, bot, MB.CLOTH if silk or (grade_ == 1 and woman) else MB.COTTON, 0.03 if woman else 0.046, 0.1 if woman else 0.096)
 	var hem := 0.034 if woman else 0.05
 	match grade_:
-		0:   # undyed: a turned hem and the fold of the cloth
-			Chars._belt(b, sl, hem, hem + 0.008, bot.darkened(0.14), 0.004, Chars._bm)
+		0:   # undyed, with a border of dyed yarn
+			Chars._belt(b, sl, hem, hem + 0.014, _trim, 0.004, Chars._bm)
+			Chars._belt(b, sl, hem + 0.019, hem + 0.0225, _trim, 0.004, Chars._bm)
 		1:
 			if woman:   # a coloured wrap with its head panel and a border
 				Chars._belt(b, sl, hem, hem + 0.016, bot.lerp(cloth, 0.7), 0.004, MB.CLOTH)
@@ -346,6 +376,9 @@ static func _wrap_body(b: MB, coat: bool, grade_: int, woman: bool, top: Color, 
 		if grade_ >= 1:
 			Chars._belt(b, t, 0.15 if not coat else 0.168, 0.176 if not coat else 0.198, cloth, 0.0135 if not coat else 0.012, MB.CLOTH)
 			_sash_ends(b, -0.062, cloth, Chars.GOLD if silk else cloth.darkened(0.2), MB.COTTON, 0.08 if not coat else 0.07)
+		else:   # a narrow sash
+			Chars._belt(b, t, 0.151, 0.169, _trim, 0.0205, MB.COTTON)
+			_sash_ends(b, -0.05, _trim, _trim.lightened(0.3), MB.COTTON, 0.06)
 		if coat:
 			Chars._sheathed_keris(b, false)
 
@@ -356,9 +389,9 @@ static func _cina_jacket(b: MB, top: Color, bot: Color, cloth: Color) -> void:
 	t.skin(b, 12, 6, top, Chars._tm)
 	t.shell(b, 0.0, TAU, 0.0, t.uy(0.175), 0.015, 12, 1, top, Chars._tm, 0.007)
 	Chars._belt(b, t, 0.134, 0.142, top.darkened(0.16), 0.0235, Chars._tm)
-	Chars._crosscollar(b, t, top.darkened(0.18), UNDYED)
+	Chars._crosscollar(b, t, _trim, UNDYED)
 	for k in 2:   # the rope, twice round
-		b.torus(0.094 - 0.001 * k, 0.0062, 0, 0.162 + 0.0105 * k, 0.001, cloth.lightened(0.08 * k), MB.ROPE, 12, 4)
+		b.torus(0.094 - 0.001 * k, 0.0062, 0, 0.162 + 0.0105 * k, 0.001, UNDYED.darkened(0.3 - 0.08 * k), MB.ROPE, 12, 4)
 	Chars._ball(b, 0.0125, 0.05, 0.166, 0.08, cloth, Chars._cm, Vector3.ONE, 5, 3)
 	Chars._tail(b, Anim.B.SOFT_F, [Vector3(0.05, 0.164, 0.082), Vector3(0.058, 0.132, 0.1), Vector3(0.056, 0.104, 0.1)], [0.006, 0.0075, 0.011], cloth, Chars._cm, 4)
 
@@ -412,13 +445,13 @@ static func _aoqun(b: MB, grade_: int, top: Color, bot: Color, cloth: Color) -> 
 			var a := Chars.FRONT + PI + (k - 2) * 0.62
 			t.dot(b, t.uy(0.235, a), a, 0.0105, 0.0105, top.lightened(0.22), 0.0052, 6)
 			t.dot(b, t.uy(0.235, a), a, 0.005, 0.005, top.darkened(0.25), 0.0062, 5)
-	var edge := top.darkened(0.2) if grade_ == 0 else (cloth if not silk else top.lerp(cloth, 0.72))
+	var edge := _trim if grade_ == 0 else (cloth if not silk else top.lerp(cloth, 0.72))
 	Chars._crosscollar(b, t, edge, UNDYED, 0.17)
-	Chars._belt(b, t, 0.144, 0.17, bot.lerp(top, 0.25) if grade_ == 0 else bot.lightened(0.12), 0.012, MB.CLOTH)
+	Chars._belt(b, t, 0.144, 0.17, _trim if grade_ == 0 else bot.lightened(0.12), 0.012, MB.CLOTH)
 	if grade_ > 0:
 		Chars._belt(b, t, 0.154, 0.16 if not silk else 0.159, cloth if not silk else Chars.GOLD, 0.0145, MB.COTTON if not silk else MB.GOLD)
 	for s: float in [-1.0, 1.0]:   # the ribbons of the waistband
-		Chars._tail(b, Anim.B.SOFT_F, [Vector3(0.012, 0.158, 0.092), Vector3(0.014 + s * 0.012, 0.118, 0.11), Vector3(0.014 + s * 0.016, 0.075, 0.11)], [0.006, 0.0095, 0.009], bot.lerp(top, 0.25) if grade_ == 0 else (cloth if not silk else top), MB.SILK if silk else MB.COTTON, 4)
+		Chars._tail(b, Anim.B.SOFT_F, [Vector3(0.012, 0.158, 0.092), Vector3(0.014 + s * 0.012, 0.118, 0.11), Vector3(0.014 + s * 0.016, 0.075, 0.11)], [0.006, 0.0095, 0.009], _trim if grade_ == 0 else (cloth if not silk else top), MB.SILK if silk else MB.COTTON, 4)
 
 # ---------- Indian ----------
 
@@ -432,7 +465,7 @@ static func _veshti_body(b: MB, grade_: int, top: Color, bot: Color, skin: Color
 	var sl := Chars._skirt(b, bot, Chars._bm, hem - 0.004, 0.097)
 	Chars._pleats(b, sl, hem + 0.008, 0.15, 5, bot.darkened(0.17), 0.0065)
 	if grade_ == 0:
-		Chars._belt(b, sl, hem, hem + 0.006, bot.darkened(0.14), 0.004, Chars._bm)
+		Chars._belt(b, sl, hem, hem + 0.01, _trim, 0.004, Chars._bm)
 	else:   # the border, and the same border up the free edge of the cloth in front
 		Chars._belt(b, sl, hem, hem + 0.016, top, 0.004, Chars._tm)
 		Chars._belt(b, sl, hem + 0.02, hem + 0.0245, top.lightened(0.3), 0.004, Chars._tm)
@@ -466,11 +499,11 @@ static func _jubah_body(b: MB, top: Color, cloth: Color) -> void:
 static func _drape_body(b: MB, grade_: int, tone: int, top: Color, bot: Color, cloth: Color, skin: Color) -> void:
 	var t := _torso(true)
 	var silk := grade_ == 2
-	var edge := bot.darkened(0.16) if grade_ == 0 else cloth
+	var edge := _trim if grade_ == 0 else cloth
 	var sl := Chars._skirt(b, bot, Chars._bm)
 	match grade_:
 		0:
-			Chars._belt(b, sl, 0.033, 0.04, edge, 0.004, MB.COTTON)
+			Chars._belt(b, sl, 0.033, 0.045, edge, 0.004, MB.COTTON)
 		1:
 			Chars._belt(b, sl, 0.033, 0.054, edge, 0.004, MB.COTTON)
 			Chars._belt(b, sl, 0.057, 0.061, edge.lightened(0.35), 0.004, MB.COTTON)
@@ -520,7 +553,8 @@ static func _kd_body(b: MB, grade_: int, woman: bool, top: Color, bot: Color, cl
 			for k in 9:
 				var a := TAU * k / 9.0 + 0.3
 				sl.line(b, sl.uy(0.1, a), a, [Vector2(0.004, -0.04 + 0.008 * (k % 3)), Vector2(0, 0.0), Vector2(-0.003, 0.036)], 0.013 + 0.004 * (k % 2), bot.darkened(0.1) if k % 2 == 0 else bot.lightened(0.1), 0.0036, 0.25)
-			Chars._belt(b, sl, hem, hem + 0.006, bot.darkened(0.24), 0.004, Chars._bm)
+			Chars._belt(b, sl, hem, hem + 0.005, bot.darkened(0.24), 0.004, Chars._bm)
+			Chars._belt(b, sl, hem + 0.009, hem + 0.018, _trim, 0.0045, Chars._bm)
 		1:
 			Chars._belt(b, sl, hem, hem + 0.011, bot.lightened(0.24), 0.004, Chars._bm)
 		_:
@@ -532,11 +566,11 @@ static func _kd_body(b: MB, grade_: int, woman: bool, top: Color, bot: Color, cl
 	if woman:   # the chest cloth: wound flat round the breast, the shoulders free
 		var up := func(a: float) -> float: return t.uy(0.264 + 0.01 * Chars._facing(a), a)
 		t.shell(b, 0.0, TAU, t.uy(0.134), up, 0.009, 16, 3, top, Chars._tm)
-		t.shell(b, 0.0, TAU, func(a: float) -> float: return float(up.call(a)) - 0.03, up, 0.011, 16, 1, ROTAN_RED if grade_ == 2 else top.darkened(0.2) if grade_ == 0 else top.lightened(0.24), (MB.ROPE if grade_ == 2 else Chars._tm))
+		t.shell(b, 0.0, TAU, func(a: float) -> float: return float(up.call(a)) - 0.03, up, 0.011, 16, 1, ROTAN_RED if grade_ == 2 else _trim if grade_ == 0 else top.lightened(0.24), (MB.ROPE if grade_ == 2 else Chars._tm))
 	elif grade_ == 0:   # a vest of the same bark cloth, open in front
 		t.shell(b, Chars.FRONT + 0.42, Chars.FRONT + TAU - 0.42, t.uy(0.146), t.uy(0.3), 0.0105, 14, 4, top, Chars._tm)
 		for s: float in [-1.0, 1.0]:
-			Chars._ribbon(b, t, [Vector2(0.148, Chars.FRONT + s * 0.44), Vector2(0.22, Chars.FRONT + s * 0.44), Vector2(0.298, Chars.FRONT + s * 0.6)], 0.009, top.darkened(0.24), 0.0118, Chars._tm)
+			Chars._ribbon(b, t, [Vector2(0.148, Chars.FRONT + s * 0.44), Vector2(0.22, Chars.FRONT + s * 0.44), Vector2(0.298, Chars.FRONT + s * 0.6)], 0.011, _trim, 0.0118, Chars._tm)
 	else:   # the chest cloth of a man: a close sleeveless jacket, slit at the throat
 		t.skin(b, 12, 6, top, Chars._tm)
 		t.shell(b, 0.0, TAU, 0.0, t.uy(0.174), 0.012, 12, 1, top, Chars._tm, 0.005)
@@ -599,7 +633,7 @@ static func _ib_man(b: MB, grade_: int, top: Color, bot: Color, cloth: Color, sk
 	for q in 2:   # the ends, before and behind
 		var z := 1.0 if q == 0 else -1.0
 		var lo: float = [0.074, 0.054, 0.04][grade_] if q == 0 else [0.092, 0.08, 0.07][grade_]
-		var endc: Color = [bot.darkened(0.2), cloth, pale][grade_]
+		var endc: Color = [_trim, cloth, pale][grade_]
 		var mid: Color = bot if grade_ < 2 else cloth
 		Chars._tail(b, Anim.B.SOFT_F, [Vector3(0, 0.158, z * 0.088), Vector3(0, 0.115, z * 0.108), Vector3(0, lo + 0.036, z * 0.107), Vector3(0, lo + 0.035, z * 0.107), Vector3(0, lo + 0.019, z * 0.106), Vector3(0, lo + 0.018, z * 0.106), Vector3(0, lo, z * 0.104)],
 			[0.022, 0.029, 0.031, 0.031, 0.031, 0.031, 0.03], [bot, bot, bot, mid, mid, endc, endc], MB.COTTON, 4)
@@ -632,7 +666,7 @@ static func _ib_woman(b: MB, grade_: int, top: Color, bot: Color, cloth: Color, 
 	var sl := Chars._skirt(b, bot, Chars._bm, hem - 0.004, 0.093)
 	match grade_:
 		0:
-			Chars._belt(b, sl, hem, hem + 0.006, bot.darkened(0.22), 0.004, Chars._bm)
+			Chars._belt(b, sl, hem, hem + 0.012, _trim, 0.004, Chars._bm)
 			sl.line(b, sl.uy(0.105, Chars.FRONT), Chars.FRONT - 0.36, [Vector2(-0.01, -0.03), Vector2(-0.003, -0.01), Vector2(0, 0.012), Vector2(0, 0.036)], 0.0065, bot.darkened(0.24), 0.0042, 0.8)
 		1:
 			_bands(b, sl, [[hem, 0.009, cloth], [hem + 0.013, 0.004, pale], [hem + 0.03, 0.012, top], [hem + 0.046, 0.004, pale], [hem + 0.062, 0.009, cloth]])
@@ -643,7 +677,7 @@ static func _ib_woman(b: MB, grade_: int, top: Color, bot: Color, cloth: Color, 
 		t.skin(b, 12, 6, skin, MB.SKIN)
 		var up := func(a: float) -> float: return t.uy(0.264 + 0.01 * Chars._facing(a), a)
 		t.shell(b, 0.0, TAU, t.uy(0.134), up, 0.009, 16, 3, top, Chars._tm)
-		t.shell(b, 0.0, TAU, func(a: float) -> float: return float(up.call(a)) - 0.026, up, 0.011, 16, 1, top.darkened(0.2), Chars._tm)
+		t.shell(b, 0.0, TAU, func(a: float) -> float: return float(up.call(a)) - 0.026, up, 0.011, 16, 1, _trim, Chars._tm)
 		for k in 2:
 			b.torus(0.094 - 0.001 * k, 0.0056, 0, 0.152 + 0.0098 * k, 0.001, cloth.darkened(0.12 * k), MB.ROPE, 12, 4)
 		return
@@ -829,17 +863,18 @@ static func _knot(h: MB, hl: Chars.Loft, skin: Color, y: float, r: float, ring :
 ## Hair and headgear of a set or of a woman's working dress.
 static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: int, top: Color, cloth: Color, skin: Color) -> void:
 	var hair := Chars._hc
+	_take_trim(look_, tone, cloth)
 	match look_["head"]:
 		"kerchief":   # a square of plain cotton folded cornerwise: rolled round the brow, the corner over the crown, tied behind
 			Chars._ears(h, skin)
 			Chars._hair(h, hl, 0.176, 0.045, hair, 0.012, true)
 			var rim := func(a: float) -> float: return hl.uy(lerpf(0.13, 0.176, smoothstep(0.2, 0.8, Chars._facing(a))), a)
 			hl.shell(h, 0.0, TAU, rim, 1.0, 0.0165, 20, 5, cloth, Chars._cm, 0.003)
-			h.torus(0.146, 0.0235, 0, 0.181, -0.006, cloth.darkened(0.07), Chars._cm, 14, 5, Vector3(0.16, 0, 0.0))
+			h.torus(0.146, 0.0235, 0, 0.181, -0.006, _trim, Chars._cm, 14, 5, Vector3(0.16, 0, 0.0))
 			hl.line(h, hl.uy(0.242, Chars.FRONT), Chars.FRONT + 0.2, [Vector2(-0.07, -0.02), Vector2(-0.02, 0.0), Vector2(0.03, 0.004), Vector2(0.075, -0.012)], 0.005, cloth.darkened(0.22), 0.0185, 0.2)   # where the corner is folded over
 			Chars._ball(h, 0.03, 0.05, 0.146, -0.156, cloth.darkened(0.04), Chars._cm, Vector3.ONE, 6, 4)
 			Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.05, 0.144, -0.16), Vector3(0.09, 0.1, -0.182), Vector3(0.096, 0.056, -0.176)], [0.011, 0.023, 0.005], cloth, Chars._cm, 5)
-			Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.05, 0.144, -0.16), Vector3(0.036, 0.1, -0.188), Vector3(0.026, 0.07, -0.184)], [0.011, 0.019, 0.005], cloth.darkened(0.1), Chars._cm, 5)
+			Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.05, 0.144, -0.16), Vector3(0.036, 0.1, -0.188), Vector3(0.026, 0.07, -0.184)], [0.011, 0.019, 0.005], _trim, Chars._cm, 5)
 		"destar":   # a dyed headcloth wound flat round the head and folded up to one point over the left brow
 			Chars._ears(h, skin)
 			Chars._hair(h, hl, 0.174, 0.045, hair, 0.012, true)
@@ -922,7 +957,7 @@ static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: in
 			match grade_:
 				0:
 					Chars._ball(h, 0.058, 0, 0.268, -0.07, hair, MB.HAIR, Vector3(1.1, 0.85, 1), 9, 5)
-					h.torus(0.046, 0.0095, 0, 0.244, -0.062, top.darkened(0.25), MB.CLOTH, 10, 3, Vector3(-0.3, 0, 0))
+					h.torus(0.046, 0.0095, 0, 0.244, -0.062, _trim, MB.CLOTH, 10, 3, Vector3(-0.3, 0, 0))
 				1:
 					Chars._ball(h, 0.062, 0, 0.276, -0.058, hair, MB.HAIR, Vector3(1.1, 0.85, 1), 9, 5)
 					h.torus(0.049, 0.0085, 0, 0.25, -0.052, top, Chars._tm, 10, 3, Vector3(-0.2, 0, 0))
@@ -947,7 +982,8 @@ static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: in
 					hl.shell(h, 0.0, TAU, hl.uy(0.19), 1.0, 0.0165, 12, 3, cloth.darkened(0.09), Chars._cm)
 					h.torus(0.14, 0.0225, 0, 0.199, -0.006, cloth, Chars._cm, 12, 5, Vector3(0.14, 0, 0.12))
 					hl.line(h, hl.uy(0.243, Chars.FRONT), Chars.FRONT + 0.15, [Vector2(-0.06, -0.018), Vector2(-0.015, 0.0), Vector2(0.03, 0.004), Vector2(0.07, -0.01)], 0.005, cloth.darkened(0.2), 0.0185, 0.2)
-					Chars._ball(h, 0.021, 0.098, 0.203, -0.108, cloth.darkened(0.05), Chars._cm, Vector3.ONE, 6, 4)
+					h.torus(0.1385, 0.0085, 0, 0.2165, -0.006, _trim, Chars._cm, 12, 4, Vector3(0.14, 0, 0.12))   # the border of the cloth, wound in
+					Chars._ball(h, 0.021, 0.098, 0.203, -0.108, _trim, Chars._cm, Vector3.ONE, 6, 4)
 				1:
 					Chars._wrap(h, hl, cloth, 2, Chars._cm)
 					Chars._ball(h, 0.024, 0.1, 0.2, -0.118, cloth, Chars._cm, Vector3.ONE, 6, 4)
@@ -992,7 +1028,7 @@ static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: in
 				Chars._hair(h, hl, 0.18, 0.04, hair, 0.014)
 				Chars._strands(h, hl, 0.214, 0.0175)
 			hl.shell(h, 0.0, TAU, hl.uy(0.168), hl.uy(0.197), 0.024 if fem else 0.022, 24, 1, cloth, Chars._cm)
-			hl.shell(h, 0.0, TAU, hl.uy(0.18), hl.uy(0.185), 0.025 if fem else 0.023, 24, 1, cloth.darkened(0.25), Chars._cm)
+			hl.shell(h, 0.0, TAU, hl.uy(0.179), hl.uy(0.187), 0.025 if fem else 0.023, 24, 1, _trim, Chars._cm)
 			Chars._ball(h, 0.022, 0.05, 0.176, -0.158, cloth, Chars._cm, Vector3.ONE, 6, 4)
 			Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.05, 0.174, -0.16), Vector3(0.078, 0.134, -0.178), Vector3(0.082, 0.098, -0.172)], [0.009, 0.017, 0.012], cloth, Chars._cm, 5)
 			Chars._tail(h, Anim.B.SOFT_H, [Vector3(0.05, 0.174, -0.16), Vector3(0.036, 0.14, -0.182), Vector3(0.028, 0.116, -0.178)], [0.009, 0.015, 0.01], cloth.darkened(0.12), Chars._cm, 5)

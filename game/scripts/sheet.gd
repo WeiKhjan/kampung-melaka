@@ -86,7 +86,7 @@ static func _acted(kind: String, variant: int, anim: String, time: float, age: i
 	Chars.set_seed(n, 0)
 	Chars.set_mood(n, mood)
 	Chars.set_seat(n, seat)
-	var k := maxi(0, int(minf(time, 1.0) * 30.0))
+	var k := maxi(0, int((minf(time, 1.0) if Chars.anim_info(anim).get("loop", true) else time) * 30.0))   # (one that is played once is played from its beginning)
 	for q in range(k, -1, -1):
 		Chars.pose(n, anim, time - q / 30.0)
 	n.scale *= 3.0
@@ -289,7 +289,7 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 								Anim.ready()
 								gm.mesh = Anim.item(what)
 							"stock":
-								gm.mesh = SiteStock.mesh(what, {"balak": "kayu", "bangsal": "tarah", "pemburu": "venison", "jeti": "ikan"}.get(what, "padi"), 5)
+								gm.mesh = SiteStock.mesh(what, {"balak": "kayu", "bangsal": "tarah", "pemburu": "venison", "jeti": "ikan", "zirah": "baju_kulit"}.get(what, "padi"), 5)
 								gm.scale /= 3.0
 							_:
 								gm.mesh = Cargo.mesh(what, maxi(0, Cargo.WAYS.find(it.get_slice("@", 1))), 1)

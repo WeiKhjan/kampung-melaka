@@ -7,8 +7,12 @@ uniform vec3 tint = vec3(0.93, 0.92, 0.9);
 uniform float amount = 0.0;    // 0 collapses the puffs, so an idle column costs nothing
 uniform float rise = 1.7;
 uniform float speed = 0.13;
+uniform float plump = 1.0;     // how thick a column is (the first fires of the day: more)
 uniform float drift = 0.0;     // > 0: mist wandering sideways instead of rising
 uniform float ahead = 0.0;     // 1: leans toward the front of the building it belongs to instead of with the wind
+uniform float own = 0.0;       // 1: how much smokes is each building's own (scripts/day_lamps.gd, G)
+uniform sampler2D lit_map : repeat_disable, filter_nearest, hint_default_white;
+uniform float map_size = 64.0;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 varying float fade;
 varying float vseed;
@@ -18,6 +22,7 @@ float vnoise(vec2 p) {
 	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
 }
 void vertex() {
+	float much = amount * (own > 0.5 ? textureLod(lit_map, MODEL_MATRIX[3].xz / map_size, 0.0).g : 1.0);
 	float life = fract(TIME * speed + UV2.x);
 	float seed = UV2.x * 17.0 + VERTEX.x * 1.7 + VERTEX.z;
 	vseed = seed * 3.1 + life * 1.5;
@@ -26,10 +31,10 @@ void vertex() {
 	vec3 way = mix(vec3(1.0, 0.0, -0.5), normalize(MODEL_MATRIX[2].xyz) * 1.3, ahead);
 	p += way * lean + vec3(sin(TIME * 0.9 + seed + life * 5.0) * 0.07 * life, life * rise, 0.0);
 	p.xz += drift * vec2(life - 0.5, (life - 0.5) * 0.35);
-	float size = amount > 0.004 ? UV2.y * mix(0.35 + drift, 1.25 + drift, life) : 0.0;
+	float size = much > 0.004 ? UV2.y * plump * mix(0.35 + drift, 1.25 + drift, life) : 0.0;
 	vec2 k = (UV - 0.5) * 2.0;
 	VERTEX = p + (INV_VIEW_MATRIX[0].xyz * k.x + INV_VIEW_MATRIX[1].xyz * k.y * (drift > 0.0 ? 0.32 : 1.0)) * size;
-	fade = smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.45, 1.0, life)) * amount;
+	fade = smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.45, 1.0, life)) * much;
 }
 void fragment() {
 	float r = length(UV - 0.5) * 2.0;

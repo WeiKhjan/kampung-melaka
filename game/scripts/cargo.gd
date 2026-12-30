@@ -20,12 +20,12 @@ const BEAR := ["carry", "carry_head", "carry_pole", "carry_log", "carry_back", "
 ## Who carries on the back, and what (Moving.RIDES says the same for every good): community -> way.
 const BACK_WAY := {"kadazan": 4, "iban": 5}
 ## (WHICH goods go on the back is in Moving.RIDES, with every other way a good may travel.)
-const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air", "tarah", "arang", "serat", "kain", "kain_celup", "bijih"]
+const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air", "tarah", "arang", "serat", "kain", "kain_celup", "bijih", "baju_kulit"]
 const LOOKS := {"padi_sheaf": "padi", "kayu_split": "kayu", "venison": "daging", "fowl": "daging", "ayam": "daging", "buyung": "air", "buluh": "air", "timah_ikat": "timah"}   # (the last two: a household's own water vessels, HomeWater)
 ## A usual load of each good (one batch of a first-level producer): under three quarters of it is small, from one and a half big.
 const USUAL := {"padi": 20.0, "ikan": 14.0, "daging": 11.0, "kayu": 10.0, "rempah": 10.0, "timah": 7.0, "emas": 32.0, "cili": 4.0,
 	"makanan": 8.0, "tuak": 5.0, "keris": 1.0, "ubat": 4.0, "air": 12.0, "tarah": 3.0, "arang": 4.0,
-	"serat": 6.0, "kain": 2.0, "kain_celup": 2.0, "bijih": 11.0, "hanks": 6.0}   # (hanks: ship thread a weaver brings home, no good of the stores)
+	"serat": 6.0, "kain": 2.0, "kain_celup": 2.0, "bijih": 11.0, "hanks": 6.0, "baju_kulit": 1.0, "kain_halus": 1.0}   # (hanks: ship thread a weaver brings home, kain_halus: fine cloth for the stall; no goods of the stores)
 
 const CANE := Color(0.82, 0.66, 0.4)
 const WOOD := Color(0.5, 0.33, 0.19)
@@ -485,7 +485,7 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 			_on_back(b, lk, size, w == 5)
 		_:
 			_on_shoulder(b, lk, size)
-	b.pattern(0, 1.0 if lk in ["kain", "kain_celup"] else FINE)   # (finer than that nobody sees the threads of folded cloth)
+	b.pattern(0, 1.0 if lk in ["kain", "kain_celup", "kain_halus"] else FINE)   # (finer than that nobody sees the threads of folded cloth)
 	b.reset()
 	Props.lean = lean
 	var m := b.build()
@@ -730,6 +730,12 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 		"kain_celup":   # the same in blue, red and brown
 			ModelsCloth.folded(b, o, 2 + s, true)
 			b.base = o
+		"kain_halus":   # one bolt of fine cloth: a thick bright roll, an end of it falling open
+			ModelsStall.fold(b, o, 2, 0, 0.2)
+			b.base = o
+			b.cyl(0.034, 0.034, 0.2, -0.1, 0.071, -0.006, ModelsStall.FINE[0], MB.SILK, 12, Vector3(0, 0, -PI * 0.5), 0.1)
+			for x: float in [-0.084, -0.07, 0.062, 0.076]:
+				b.cyl(0.0347, 0.0347, 0.007, x, 0.071, -0.006, ModelsStall.FINE2[0], MB.SILK, 12, Vector3(0, 0, -PI * 0.5), 0.0)
 		"kayu_split":   # split firewood lashed with rattan
 			var n := 4 + s * 2
 			var rr := 0.03 + s * 0.008
@@ -864,6 +870,14 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 					b.box(0.03, 0.008, 0.014, -0.05 + q * 0.027, 0.036, z + (0.007 if q % 2 == 0 else -0.007), Color(0.78, 0.8, 0.84), MB.GOLD, Vector3(0, 0.5 if q % 2 == 0 else -0.5, 0))
 				b.box(0.016, 0.014, 0.04, -0.068, 0.034, z, Color(0.95, 0.76, 0.26), MB.GOLD)
 				b.box(0.036, 0.02, 0.022, -0.09, 0.034, z + 0.006, Color(0.36, 0.2, 0.1), MB.WOOD, Vector3(0, 0.5, 0))
+		"baju_kulit":   # a cuirass, its padding inside, a round shield leaning on it, on a big load two, one over the other
+			ModelsArmour.cuirass(b, 1, true)
+			if s > 0:
+				_at(b, o, Vector3(0.05, 0.085, 0.084), Vector3(-0.25, 0.3, 0))
+				ModelsArmour.shield(b, 0.074, true)
+			if s > 1:
+				_at(b, o, Vector3(-0.004, 0.076, 0.108), Vector3(-0.25, 0.12, 0))
+				ModelsArmour.shield(b, 0.074, true)
 		"ubat":   # roots and leaves in a cloth, a little jar
 			var k := 0.94 + 0.07 * s
 			_at(b, o, Vector3.ZERO, Vector3.ZERO, Vector3(k, k, k))

@@ -204,6 +204,50 @@ const LINES := {
 		["买到了，回家煮饭。", "Got it. Home to cook.", "Dah dapat. Balik memasak."],
 		["换得好，家里一定高兴。", "A good swap. They'll be pleased at home.", "Tukaran yang baik. Orang rumah mesti suka."],
 	],
+	# (the cloth stall: each at its own moment, see ClothStall.words)
+	"sell_gerai_kain": [
+		["随便看看，摸一摸也行。", "Have a look. Feel it, too.", "Tengoklah dulu. Pegang pun boleh."],
+		["这一块，今早才送来。", "This one came in this morning.", "Yang ini baru sampai pagi tadi."],
+		["布要对着光看，才看得出好坏。", "Hold cloth to the light, and you know it.", "Tengok kain di tempat terang."],
+	],
+	"sell_stall_unroll": [
+		["你看这颜色！", "Now look at that colour!", "Tengok warnanya!"],
+		["整块打开给你看。", "Let me open it right out for you.", "Saya bentangkan semuanya."],
+	],
+	"sell_stall_measure": [
+		["一尺，两尺，三尺……", "One forearm, two, three…", "Sehasta, dua hasta, tiga hasta…"],
+		["手肘到指尖，一点不少。", "Elbow to fingertip, and not a thumb short.", "Siku ke hujung jari, tak kurang sikit pun."],
+	],
+	"sell_stall_offer": [
+		["头巾给你，双手奉上。", "Your headcloth. With both hands.", "Ini kain kepala. Dengan dua tangan."],
+		["穿起来一定好看。", "It will look well on you.", "Mesti cantik dipakai."],
+	],
+	"buy_gerai_kain": [
+		["这块好，还是那块好？", "This one, or that one?", "Yang ini ke yang itu?"],
+		["颜色真鲜。", "What bright colours.", "Terangnya warna."],
+		["摸起来又软又滑。", "So soft to the hand.", "Lembut betul kainnya."],
+	],
+	"buy_stall_take": [
+		["就要这一块。", "This is the one.", "Yang inilah."],
+		["多谢，我去试试。", "Thank you. I'll put it on.", "Terima kasih. Saya pakai dulu."],
+	],
+	"buy_stall_show": [
+		["怎么样，好看吗？", "Well? How do I look?", "Macam mana? Cantik tak?"],
+		["刚刚合身！", "It fits just right!", "Padan betul!"],
+	],
+	"buy_stall_home": [
+		["家里人见了，不知道会说什么。", "I wonder what they'll say at home.", "Entah apa kata orang rumah nanti."],
+		["穿新的，走路都轻了。", "New clothes put a spring in your step.", "Pakai baju baharu, ringan saja langkah."],
+	],
+	"sell_praise": [
+		["哇，新衣！真好看。", "Oh, that's new! It suits you.", "Wah, baju baharu! Sesuai betul."],
+		["这颜色配你。", "That is your colour.", "Warna tu memang untuk awak."],
+		["差点认不出你来！", "I hardly knew you!", "Hampir tak kenal saya!"],
+	],
+	"buy_praised": [
+		["真的吗？多谢！", "Really? Thank you!", "Betul ke? Terima kasih!"],
+		["布摊买的，你也去看看。", "From the Cloth Stall. Go and see!", "Dari Gerai Kain. Pergilah tengok!"],
+	],
 	"sell_sinseh": [
 		["这帖药苦是苦，可是有效。", "Bitter, but it works.", "Pahit, tapi mujarab."],
 		["一天三次，饭后喝。", "Three times a day, after food.", "Tiga kali sehari, lepas makan."],

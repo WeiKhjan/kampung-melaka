@@ -152,7 +152,7 @@ static func check(m: Node) -> void:
 	var a := g.agents
 	var was_lang := L.lang
 	_calm(g)
-	for id: String in Demo.FIRST_WOOD + Demo.FIRST_CLOTH + Demo.FIRST_METAL:   # first a kampung without any of the chains' workshops, as every kampung was
+	for id: String in Demo.FIRST_WOOD + Demo.FIRST_CLOTH + Demo.FIRST_METAL + Demo.FIRST_ARMOUR:   # first a kampung without any of the chains' workshops, as every kampung was
 		while g.find(id) != null:
 			g.demolish(g.find(id))
 	for r: String in D.WORKSHOP_GOODS:
@@ -172,7 +172,7 @@ static func check(m: Node) -> void:
 	var smith_def: Dictionary = D.B["tukang"]
 
 	print("METAL 1. tin ore and the Smelting House")
-	_ok(D.WORKSHOP_GOODS.has("bijih") and D.RES[D.RES.size() - 1] == "bijih" and not D.PRICE.has("bijih") and not (D.B["chetti"]["sell"] as Dictionary).has("bijih"), "ore is a workshop good, the last of the goods, and is not traded: no price, not with the Chitty merchant")
+	_ok(D.WORKSHOP_GOODS.has("bijih") and D.RES[D.RES.find(Armour.SET) - 1] == "bijih" and not D.PRICE.has("bijih") and not (D.B["chetti"]["sell"] as Dictionary).has("bijih"), "ore is a workshop good, the last of the goods but hide armour, and is not traded: no price, not with the Chitty merchant")
 	var named := true
 	for key: String in ["bijih", "tip_bijih", "b_relau", "d_relau", "first_relau", "q_timah", "do_blow", "do_pour", "do_stack"]:
 		for lang in 3:
@@ -335,13 +335,13 @@ static func check(m: Node) -> void:
 	g.firsts.made(house, "timah", 6.0)
 	_ok(none and still_none and looks.size() == 1 and ((looks[0] as Callable).call() as Vector3).distance_to(house.center()) < 0.01, "another block: nothing; tin or ore from the mine: nothing; the first block of a kampung: the camera is asked to the house, once")
 	g.firsts.glance.disconnect(on_glance)
-	var q: Array = D.QUESTS[D.QUESTS.size() - 1]
+	var q: Array = D.QUESTS[D.QUESTS.size() - 3]   # (after it only the tasks of the armour and of the cloth stall)
 	var at_q := g.quest
-	g.quest = D.QUESTS.size() - 1
+	g.quest = D.QUESTS.size() - 3
 	var prog := g.quest_progress()
 	g.quest = at_q
-	_ok(q[0] == "q_timah" and prog == [1, 1] and float((q[4] as Dictionary).get("emas", 0)) <= 50.0 and (q[4] as Dictionary).size() == 1, "the task \"%s\" comes after all the others, is done by the first block, and gives %s" % [L.t("q_timah"), str(q[4])])
-	_ok(g._quest_from({"quest": 99, "qid": ""}) == D.QUESTS.size() and g._quest_from({"quest": 3, "qid": "q_tarah"}) == D.QUESTS.size() - 2, "a kampung that had done every task stays done; one at the task before it stays there")
+	_ok(q[0] == "q_timah" and D.QUESTS[D.QUESTS.size() - 2][0] == "q_zirah" and D.QUESTS[D.QUESTS.size() - 1][0] == "q_dress" and prog == [1, 1] and float((q[4] as Dictionary).get("emas", 0)) <= 50.0 and (q[4] as Dictionary).size() == 1, "the task \"%s\" comes after all the others but the armour's and the cloth stall's, is done by the first block, and gives %s" % [L.t("q_timah"), str(q[4])])
+	_ok(g._quest_from({"quest": 99, "qid": ""}) == D.QUESTS.size() and g._quest_from({"quest": 3, "qid": "q_tarah"}) == D.QUESTS.size() - 4, "a kampung that had done every task stays done; one at the task before it stays there")
 
 	print("METAL 5. no charcoal: the house waits, the mine goes back to tin")
 	g.res["arang"] = 0.0

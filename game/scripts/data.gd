@@ -5,10 +5,11 @@ extends RefCounted
 const RES := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air",   # (air = water, from the well)
 	"tarah", "arang",   # hewn timber and charcoal (the wood chain)
 	"serat", "kain", "kain_celup",   # fibre, plain cloth and dyed cloth (the cloth chain)
-	"bijih"]            # tin ore (the metal chain): like water it has no price and only moves inside the kampung
+	"bijih",            # tin ore (the metal chain): like water it has no price and only moves inside the kampung
+	"baju_kulit"]       # a set of hide armour (metal, cloth and wood meet at the Armourer's Shed)
 ## Goods made by the workshops of the product chains. Each is in RES too, at its end. The player meets one only
 ## once it is known (Game.good_known).
-const WORKSHOP_GOODS: Array[String] = ["tarah", "arang", "serat", "kain", "kain_celup", "bijih"]
+const WORKSHOP_GOODS: Array[String] = ["tarah", "arang", "serat", "kain", "kain_celup", "bijih", "baju_kulit"]
 const FOOD := ["padi", "ikan", "daging"]   # raw food: always feeds everyone
 const MEAL_FEEDS := 2.0     # one cooked meal (makanan) feeds as much as this many units of raw food, and is eaten first
 const MAX_LVL := 3
@@ -66,7 +67,7 @@ const SAPLING_SECS := 70.0  # a replanted clearing is forest again after this lo
 const FRUIT := {"ladang": ["fruit_chilli", Color(0.5, 0.75, 0.2), Color(0.86, 0.13, 0.09)], "kebun": ["fruit_pepper", Color(0.5, 0.72, 0.25), Color(0.86, 0.2, 0.12)]}
 ## The barter market: any of these for any other, gold included. What is given is worth MARKET_RATE of its ship
 ## price (a little more at each level of the market), so selling to the ships and filling orders still pay better.
-const MARKET := ["emas", "kayu", "padi", "ikan", "daging", "cili", "makanan", "rempah", "timah", "tuak", "ubat", "keris", "tarah", "arang", "serat", "kain", "kain_celup"]   # (a workshop good only once it is known)
+const MARKET := ["emas", "kayu", "padi", "ikan", "daging", "cili", "makanan", "rempah", "timah", "tuak", "ubat", "keris", "tarah", "arang", "serat", "kain", "kain_celup", "baju_kulit"]   # (a workshop good only once it is known)
 const MARKET_RATE := [0.0, 0.6, 0.66, 0.72]
 const MARKET_LOTS := [10, 50, 100, 500]
 const FOREST_EXTRA := 0.1    # what the Fibre Shelter gathers more with forest at its back
@@ -77,7 +78,7 @@ const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["akademi", "rumah_pelawat", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "celup", "tenun", "pondok_serat", "busut", "bangsal", "relau", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["akademi", "rumah_pelawat", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "zirah", "gerai_kain", "celup", "tenun", "pondok_serat", "busut", "bangsal", "relau", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
 
 # The buildings. What the player's villager can do at each comes from deeds.gd by itself; "kind" (one of Deeds.KINDS) says which sort of
 # place it is where the other keys do not tell, for instance "kind": "guide" for a tourist centre. See docs/ROLEPLAY.md.
@@ -135,6 +136,9 @@ const B := {
 	# the metal chain: the Smelting House washes the mine's ore, smelts it with charcoal over the twin piston bellows and
 	# casts it into small blocks, tied with rattan in tens (the account of 1433). The mine alone goes on as it always did.
 	"relau": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 90, "emas": 60}, "unlock": 3, "workers": 2, "cycle": 12.0, "in": {"bijih": 6, "arang": 1}, "out": {"timah": 6}, "chain": "metal", "lim": [-2, 1]},
+	# where the three chains meet: buffalo hide over kapok and cloth, a few plates of horn, laced with rattan (Armour).
+	# It rests, as the smithy does, once enough sets lie in the stores: no cloth and no tin is used up for nothing.
+	"zirah": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 80, "emas": 60}, "unlock": 3, "workers": 2, "cycle": 40.0, "in": {"timah": 2, "kain": 1, "tarah": 1}, "out": {"baju_kulit": 1}, "enough": 12, "chain": "armour", "lim": [-2, 1]},
 	"lihing": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 70, "padi": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "in": {"padi": 6, "air": 2}, "out": {"tuak": 5}, "enough": 80, "comm": "kadazan", "serve": {"fun": [0, 4, 5, 6]}, "lim": [-1, 1]},
 	"sinseh": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 110, "emas": 90}, "unlock": 3, "workers": 2, "cycle": 22.0, "in": {"rempah": 4, "air": 1}, "out": {"ubat": 4}, "enough": 40, "comm": "cina", "lim": [-2, 1]},
 	"chetti": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 180, "emas": 200}, "unlock": 5, "unique": true, "workers": 1, "cycle": 16.0, "in": {}, "sell": {"keris": 1, "tuak": 5, "ubat": 4, "rempah": 6}, "abroad": true, "out": {"emas": 30}, "comm": "india"},
@@ -223,6 +227,9 @@ const B := {
 	"pandong": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 40, "emas": 40}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
 	# moving goods: the Log Landing on a river bank, where the woodcutters stack logs for a raft (see Moving). No workers of its own.
 	"pangkalan_balak": {"w": 1, "d": 1, "cat": "trade", "max": 1, "cost": {"kayu": 30}, "unlock": 2, "water": true, "chain": "move", "lim": [0, 1]},
+	# the cloth stall: one keeper sells the cloth of the kampung by the length, a set of clothes at a time (see ClothStall).
+	# It opens in the late morning for whoever is free, and is busiest after work.
+	"gerai_kain": {"w": 2, "d": 2, "cat": "trade", "max": 1, "cost": {"kayu": 80, "emas": 80, "tarah": 10}, "unlock": 3, "workers": 1, "keep": {"kain": 6, "kain_celup": 6}, "shift": [0.16, SLEEP_AT], "chain": "cloth", "kind": "shop", "lim": [-2, 1]},
 }
 ## Where each community lays its dead to rest.
 const GRAVE_OF := {"melayu": "kubur", "cina": "kubur_cina", "india": "kubur_india", "kadazan": "kubur_kadazan", "iban": "kubur_iban"}
@@ -246,7 +253,9 @@ const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perig
 	"bangsal", "busut",   # the wood chain
 	"pondok_serat", "tenun", "celup",   # the cloth chain
 	"relau",   # the metal chain
-	"pangkalan_balak"]   # moving goods
+	"pangkalan_balak",   # moving goods
+	"zirah",   # the Armourer's Shed
+	"gerai_kain"]   # the cloth stall
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]
@@ -383,6 +392,11 @@ const FUN_TUAK := 0.15
 const THREAT := [0, 0, 4, 6, 8, 10]
 const CALM := [1.0, 1.0, 0.6, 0.4, 0.2, 0.0]   # how safe people feel with nobody on guard, by palace level (a market town is not in a panic the day it is founded)
 const KERIS_ATK := 0.25     # a warrior with a keris hits this much harder
+const ARMOUR_ATK := [0.0, 0.25, 0.5]   # ... and so much harder in cloth, in hide armour, in a coat from across the sea (Armour)
+const ARMOUR_GUARD := 0.25   # what each armoured warrior adds to the defence, as each keris does
+const COATS_MOST := 3        # plated coats a kampung ever has: they stay rare
+const COAT_GOLD := 90
+const COAT_PALACE := 4       # the palace level from which a ship may bring one
 # ---- shops and carriers ----
 const CARRY := 24.0         # the most a villager carries when fetching ingredients
 const WARUNG_PRICE := 2.0   # gold a guest pays for a meal at the warung
@@ -399,7 +413,17 @@ const CHETTI_KEEP := {"keris": 6.0, "tuak": 30.0, "ubat": 30.0, "rempah": 150.0}
 # what a full ship pays for one unit (gold); the bazaar and the Chitty house build on these
 const PRICE := {"rempah": 3.2, "timah": 3.0, "daging": 1.1, "ikan": 0.8, "padi": 0.55, "kayu": 0.45, "cili": 0.9, "makanan": 1.6, "tuak": 2.4, "keris": 26.0, "ubat": 4.0,
 	"tarah": 1.0, "arang": 1.2,   # (four logs, 1.8 of gold, make three beams, 3.0; six logs, 2.7, make four charcoal, 4.8)
-	"serat": 0.7, "kain": 5.0, "kain_celup": 7.5}   # (six fibre, 4.2, make two cloths, 10.0; two cloths and a log, 10.45, make two dyed, 15.0)
+	"serat": 0.7, "kain": 5.0, "kain_celup": 7.5, "baju_kulit": 22.0}   # (six fibre, 4.2, make two cloths, 10.0; two cloths and a log, 10.45, make two dyed, 15.0)
+
+# ---- the cloth stall ----
+## What it sells, by the grade of the set that is made of it (Outfits.GRADES): plain, dyed and fine cloth, and what one length
+## costs whoever buys it. Fine cloth is no good of the stores (it is not in RES): it lies at a Cloth Stall and nowhere else.
+const STALL_GOODS: Array[String] = ["kain", "kain_celup", "kain_halus"]
+const STALL_GOLD: Array[int] = [6, 10, 24]
+const FINE_ROOM := 4        # lengths of fine cloth a stall has room for
+const FINE_FOR := 2         # bolts of dyed cloth that a ship's trader gives one bolt of it for
+const DRESSED_HAPPY := 5.0  # happiness when every grown-up owns a fine set ...
+const DRESSED_WORTH: Array[float] = [0.4, 0.7, 1.0]   # ... and what a plain, a good and a fine one count
 
 # ---- the better way: raw still works, refined is better ----
 ## A workshop, or the builders ("build": every cost of a building, a raising, a path or a mending), may know a better
@@ -510,6 +534,8 @@ const QUESTS := [
 	# ---- after everything else, and only if one likes: the wood chain ----
 	["q_tarah", "stat", "hewn", 1, {"emas": 40}],
 	["q_timah", "stat", "cast", 1, {"emas": 40}],   # the metal chain: the first block from a Smelting House
+	["q_zirah", "stat", "armour", 1, {"emas": 40}],   # the first set of hide armour
+	["q_dress", "stat", "dressed", 10, {"emas": 40}],   # the cloth stall: ten people in a set of their own
 ]
 
 static func is_decor(id: String) -> bool:

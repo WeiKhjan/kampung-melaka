@@ -167,6 +167,9 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsGrill.install(),
 	func() -> void: AnimsHomeWater.install(),
 	func() -> void: AnimsMarket.install(),   # at the counter
+	func() -> void: AnimsArmour.install(),   # the Armourer's Shed, and how a shield is borne
+	func() -> void: AnimsDay.install(),   # the hours of the day
+	func() -> void: AnimsStall.install(),   # at the cloth stall
 	func() -> void: AnimsBoats.install(),   # the longboat, the lighters
 ]
 
@@ -636,6 +639,13 @@ static func judge(real: float) -> void:
 			_ill = 0.0
 			_well = 0.0
 
+## A photograph for the album is about to be taken here (AlbumEye): where, and how far round it (w; 0 = none). Everybody
+## there is posed in full, whatever the player's own camera sees.
+static var photo := Vector4.ZERO
+
+static func in_photo(p: Vector3) -> bool:
+	return photo.w > 0.0 and Vector2(p.x - photo.x, p.z - photo.z).length_squared() < photo.w * photo.w
+
 static func _survey(n: Node3D) -> void:
 	_frame = Engine.get_process_frames()
 	var vp := n.get_viewport()
@@ -679,7 +689,7 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 				return
 		elif lod < 0:
 			lod = 0
-			if n.is_inside_tree():
+			if n.is_inside_tree() and not in_photo(n.position):
 				var now := Engine.get_process_frames()
 				if _frame != now:
 					_survey(n)

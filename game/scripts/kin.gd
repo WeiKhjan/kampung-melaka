@@ -328,6 +328,8 @@ func _toward(p: Vector2, b: Game.Bld) -> float:
 	return atan2(d.x, d.y)
 
 func _next_lamp(u: Agents.Unit) -> Game.Bld:
+	if a.g.day_life.on():   # (somebody goes round with a light: DayLife)
+		return null
 	var best: Game.Bld = null
 	var bd := 14.0
 	for b in a.g.blds:

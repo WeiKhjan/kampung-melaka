@@ -145,6 +145,8 @@ func _ready() -> void:
 		var there := Shelf.tidy(game.kid, game.saved_at)   # (left from being stopped half way to this kampung)
 		if cloud.code == "" and not there.is_empty():
 			cloud.resume(there)
+	if game.settled:
+		game.album.sweep()   # (pictures no album knows of any more)
 	updater = Updater.of(self)   # a newer version of the game, for installed copies
 	await Loading.step("paint")
 	ui = UI.new()
@@ -161,6 +163,8 @@ func _ready() -> void:
 	moments.setup(self)
 	# the automatic player and pictures set their own speed and want the camera left alone (--moments=1: on all the same)
 	moments.on = arg("moments") != "" or (arg("bot") == "" and arg("shot") == "" and arg("speed") == "" and arg("check") == "")
+	album = AlbumWatch.new(self)   # pictures of what is special, taken by itself (--album: on in checks and for pictures all the same)
+	album.on = arg("album") != "" or (arg("bot") == "" and arg("shot") == "" and arg("speed") == "" and arg("check") == "")
 	rig.tapped.connect(_on_tap)
 	feel = Feel.new()   # what is built or gathered gives a little: a bounce, dust, a sound, a buzz
 	add_child(feel)
@@ -216,12 +220,18 @@ func _ready() -> void:
 		ReviewCloth.pose(self, arg("cloth"))
 	if arg("boat") != "":   # review: --boat=<people>[,<state>[,<landing>]]: a party sent to a landing's boat, the camera on it
 		ReviewBoat.pose(self, arg("boat"))
+	if arg("stall") != "":   # review: --stall=<step>[,<plain>,<dyed>,<fine>]: the cloth stall with a customer held at that step (ReviewDress)
+		ReviewDress.pose(self, arg("stall"))
 	if arg("lighters") != "":   # review: --lighters=<from>[,<camera on>[,<merchant>]]: a trading ship at anchor and the boats that serve her
 		ReviewRivers.pose(self, arg("lighters"))
 	if arg("marketraft") != "":
 		ReviewRivers.pose_raft(self)
 	if arg("metal") != "":   # review: --metal=<step>[,<pieces>]: the Smelting House staffed and kept at that step of a batch, the smithy with charcoal
 		ReviewMetal.pose(self, arg("metal"))
+	if arg("armour") != "":   # review: --armour=<scene>[,<sets>[,<coats>]]: the Armourer's Shed at work, a fitting, the watch, a fight in armour, for a picture
+		ReviewArmour.pose(self, arg("armour"))
+	if arg("album") != "" and arg("check") == "":   # review: --album=try|...: pictures for the album, taken and put into --out (ReviewAlbum)
+		ReviewAlbum.pose(self, arg("album"))
 	if arg("moving") != "" and arg("moving") != "0":   # review: --moving=<scene>: a sledge, a raft, two with a pole ... set going, for a picture (ReviewMoving)
 		ReviewMoving.pose(self, arg("moving"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
@@ -524,8 +534,8 @@ func _ready() -> void:
 			await ReviewStock.check(self)
 			get_tree().quit()
 			return
-		if arg("check") == "homewater":   # every household's water jar (HomeWater)
-			await ReviewHomeWater.check(self)
+		if arg("check") in ["homewater", "onewell"]:   # every household's water jar (HomeWater); how many people one Well serves
+			await ReviewHomeWater.check(self, arg("check") == "onewell")
 			get_tree().quit()
 			return
 		if arg("check") == "wood":
@@ -538,6 +548,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "metal":
 			await ReviewMetal.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "armour":
+			await ReviewArmour.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "moving":
@@ -644,6 +658,10 @@ func _ready() -> void:
 			await ReviewGarb.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "dress":   # the cloth stall (ClothStall)
+			await ReviewDress.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "waterplay":
 			await ReviewWater.check(self)
 			get_tree().quit()
@@ -688,8 +706,20 @@ func _ready() -> void:
 			return
 		if arg("small") != "":   # review: one kind of small animal out and under the camera, for a picture or a strip
 			await ReviewSmall.stage(self, arg("small"))
-		if arg("check") == "sitback":
-			await ReviewSitback.check(self)
+		if arg("check") == "dayrhythm":   # the hours of the day (ReviewDay)
+			await ReviewDay.check(self)
+			get_tree().quit()
+			return
+		if arg("dayhours") != "":   # review: the same place at several hours of the day (ReviewDay.hours)
+			await ReviewDay.hours(self, arg("dayhours"), arg("shot") if arg("shot") != "-" else "")
+			get_tree().quit()
+			return
+		if arg("check") in ["sitback", "sitnight"]:   # the first and the second half of it
+			await ReviewSitback.check(self, arg("check") == "sitnight")
+			get_tree().quit()
+			return
+		if arg("check") == "album":
+			await ReviewAlbum.check(self)
 			get_tree().quit()
 			return
 		if arg("sitback") != "":   # review: one frame of every picture of a programme of sitting back, side by side
@@ -762,6 +792,7 @@ func _ready() -> void:
 var walk: Walk
 var outline: Outline          # the line round what is chosen
 var moments: Moments
+var album: AlbumWatch
 var year: Year
 var small: SmallLife          # doves, egrets, a kingfisher ...: the small animals (null in a short run)
 var _followed: Agents.Unit
@@ -1064,6 +1095,7 @@ func drop_kampung(id: String) -> bool:
 		return false
 	if not e.is_empty():
 		cloud.remember(e["code"])
+		Album.forget(e["kid"], game.kid)   # its pictures go with it
 	return true
 
 ## Deletes the kampung being played. The one played last among the others takes its place; when there is none, the
@@ -1073,6 +1105,7 @@ func drop_current() -> void:
 		return
 	cloud.retire()
 	Game.SAVE_OFF = true   # from here on nothing writes it back
+	Album.forget(game.kid)
 	for l: Dictionary in Shelf.list():
 		var e := Shelf.entry(l["id"])
 		if e.is_empty() or Shelf.parse(e["save"]).is_empty() or not SaveFile.replace(e["save"]):
@@ -1141,6 +1174,8 @@ func _process(dt: float) -> void:
 	_speed_check()
 	if moments != null:
 		moments.tick(minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
+	if album != null:
+		album.tick(minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
 	if _bot:
 		_bot_t += dt
 		_bot_end += dt
@@ -1329,6 +1364,7 @@ func adopt_save(text: String) -> bool:
 			kept = Shelf.put(JSON.stringify(here))
 			if kept == "":
 				return false
+			Album.copy(game.kid, here["kid"])
 		cloud.retire()   # before the file changes: stopped in between, a kampung without a code harms nothing in the cloud
 	if not SaveFile.replace(text):
 		if kept != "":

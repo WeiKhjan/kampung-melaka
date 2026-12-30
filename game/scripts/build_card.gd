@@ -50,6 +50,8 @@ const FOR := {
 	"tenun": ["把纤维织成布。有港口时织得更多。", "Weaves fibre into cloth. More of it once there is a Harbour.", "Menenun serat jadi kain. Lebih banyak apabila ada Pelabuhan."],
 	"celup": ["把素布染成蓝、红、褐色，更值钱。", "Dyes cloth blue, red and brown, which is worth more.", "Mencelup kain biru, merah dan perang supaya lebih bernilai."],
 	"relau": ["把矿砂加木炭炼成锡块：同一座矿，锡多出一半。", "Smelts the mine's ore with charcoal: half as much tin again from the same mine.", "Melebur bijih lombong dengan arang: timah bertambah separuh lagi."],
+	"zirah": ["给武士做皮甲，用水牛皮和藤条。", "Makes hide armour for your warriors, of buffalo hide and rattan.", "Membuat baju kulit untuk pendekar daripada kulit kerbau dan rotan."],
+	"gerai_kain": ["卖布做新衣：村民更开心，你收金币。", "Sells cloth for new clothes: happier people, and gold for you.", "Menjual kain untuk baju baharu: penduduk gembira, emas untuk anda."],
 	"tukang": ["打造克里斯剑，武士拿了更强。", "Forges keris, so your warriors are stronger.", "Menempa keris supaya pendekar lebih kuat."],
 	"lihing": ["酿米酒，让喝酒的族群晚上更热闹。", "Brews rice wine for merry evenings, for those who drink.", "Membuat tuak untuk malam yang meriah, bagi yang minum."],
 	"sinseh": ["用香料配药，让大家更健康。", "Makes medicine from spices: better health for all.", "Membuat ubat daripada rempah: kesihatan lebih baik."],

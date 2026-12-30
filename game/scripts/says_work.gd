@@ -173,11 +173,24 @@ const LINES := {
 		["加一点贝壳灰，颜色才牢。", "A little shell lime wakes the blue.", "Sedikit kapur, naiklah birunya."],
 	],
 	# (the Smelting House of the metal chain: ore washed, the twin bellows, blocks tied in tens)
+	"job_zirah": [
+		["皮子要刮得匀，穿着才服帖。", "Scrape the hide even and it sits well.", "Kikis kulit biar rata, baru elok dipakai."],
+		["藤条拉紧，别留缝。", "Pull the rattan tight, leave no gap.", "Tarik rotan ketat-ketat, jangan ada celah."],
+		["里头垫了木棉，不磨肩膀。", "Kapok inside, so it won't rub the shoulders.", "Ada kekabu di dalam, bahu tidak melecet."],
+		["做得再好，也盼着用不上。", "However well it's made, I hope it is never needed.", "Seelok mana pun, moga-moga tidak perlu dipakai."],
+	],
 	"job_relau": [
 		["风箱一下一下，炉火就旺。", "Stroke by stroke, the bellows wake the fire.", "Hembus demi hembus, api pun marak."],
 		["矿砂淘得净，锡才亮。", "Wash the ore clean and the tin runs bright.", "Bijih dibasuh bersih, timah pun berkilat."],
 		["十块一捆，用藤条扎好。", "Ten blocks to a bundle, tied with rattan.", "Sepuluh jongkong seberkas, diikat rotan."],
 		["倒锡水手要稳，别溅出来。", "A steady hand when you pour, or it spits.", "Tuang timah biar tenang, nanti terpercik."],
+	],
+	# (the cloth stall, between two customers)
+	"job_gerai_kain": [
+		["叠得整齐，才好卖。", "Cloth sells better when it is folded straight.", "Kain dilipat kemas, barulah laku."],
+		["船来了，就去码头换细布。", "When a ship comes in I go down for fine cloth.", "Bila kapal sampai, saya ke jeti cari kain halus."],
+		["每个人都有适合自己的颜色。", "There is a colour for everybody.", "Setiap orang ada warnanya sendiri."],
+		["头巾要放在木墩上，才不走样。", "On its block a headcloth keeps its shape.", "Atas bongkah, destar kekal bentuknya."],
 	],
 	# (any trade that has no words of its own yet)
 	"work": [
@@ -267,6 +280,7 @@ const LINES := {
 	"carry_arang": [["一担炭，一身黑。", "A load of charcoal, and I'm black all over.", "Sepikul arang, hitam satu badan."]],
 	"carry_serat": [["一大捆纤维，轻得很。", "A great bundle of fibre, light as air.", "Seberkas serat, ringan sahaja."]],
 	"carry_kain": [["新织的布，可别弄脏。", "Fresh off the loom. Clean hands only.", "Kain baru siap tenun. Jangan kotor."]],
+	"carry_baju_kulit": [["一套新皮甲，还带着藤香。", "A new set of armour, still smelling of rattan.", "Sepasang baju kulit baru, masih berbau rotan."]],
 	"carry_kain_celup": [["红的蓝的，抱了满怀。", "Reds and blues, a whole armful.", "Merah, biru, penuh sepelukan."]],
 	# ---------- on the way ----------
 	"to_work": [

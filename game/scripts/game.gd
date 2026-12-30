@@ -96,6 +96,7 @@ var works := Works.new(self)     # what is being built (see Works)  # site
 var piles := SiteStock.new(self)  # the goods lying at the work sites, and what asks for them (see SiteStock)
 var homewater := HomeWater.new(self)  # every household's water jar, and who goes to fill it (see HomeWater)
 var ways := Ways.new(self)       # the better way of working: beams for logs, and what the later chains bring (see Ways)
+var album := Album.new(self)     # small photographs of its special moments, which the game keeps by itself (Album, AlbumWatch)
 var firsts := Firsts.new(self)   # the first beam, the first charcoal, the first block of tin: a note and a glance, once (see Firsts)
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
 var tours: Tours                 # the visitors who come to walk the route of the place (see Tours)
@@ -117,10 +118,12 @@ var story: Story              # the kampung's name, chronicle, book, treasures a
 var court: Court              # the Sultan in the kampung on his birthday, and walking as him (never in a Cabaran run)
 var customs: Customs          # everyday manners between two people: who greets whom how (not in the save, but for what has been seen)
 var selling: Market           # who goes shopping, and who keeps the shops on a feast day (not in the save)
+var stall: ClothStall         # the cloth stall: who buys a set of clothes there, and what it does for the kampung (not in the save)
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
 var water: WaterPlay          # play in the water of a free afternoon: at the pool, on the beach, in a shallow of the river
+var day_life: DayLife         # first light, the rest at noon, lamps lit one by one, the fire of an evening
 var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
 var logs: LyingLogs           # the logs of felled trees, until the woodcutters have carried them off
 var repave: Repave            # rearranging the town: the paths taken up and kept, until they are laid again
@@ -147,6 +150,7 @@ var stats := {"hunts": 0, "tigers": 0, "trades": 0, "raids": 0, "upgrades": 0, "
 var comm := {}                # villagers by community: {community id: count}; the counts add up to pop
 var tcomm := {}               # how many of each community are warriors
 var armed := 0                # warriors who carry a keris
+var armour := Armour.new(self)   # hide armour and plated coats: how many are worn, who wears them, how they are put on
 var needs := {}               # the six needs (D.NEEDS), each 0..1; refreshed a few times a second
 var happy := 50.0             # happiness, 0..100
 var harmony := 0              # how many communities have their place of worship standing
@@ -255,6 +259,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	hayat = Hayat.new(self)
 	customs = Customs.new(self)
 	selling = Market.new(self)
+	stall = ClothStall.new(self)
 	court = Court.new()
 	court.setup(self)
 	add_child(court)
@@ -271,6 +276,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
 	water = WaterPlay.open(self)
+	day_life = DayLife.open(self)   # what each hour of the day looks like
 	boats = BoatTrips.open(self)
 	market_raft = MarketRaft.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
@@ -316,8 +322,10 @@ func new_game() -> void:
 	comm = {founder(): pop}
 	tcomm = {}
 	armed = 0
+	armour.clear()
 	welcomed = {}
 	firsts.clear()
+	album.clear()
 	sick = 0
 	day = 1
 	won = false
@@ -338,12 +346,14 @@ func new_game() -> void:
 	homewater.clear()
 	customs.clear()
 	selling.clear()
+	stall.clear()
 	court.clear()
 	kisah.clear()
 	finds.clear()
 	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
 	felling.reset()
 	water.clear()
+	day_life.clear()
 	moving.clear()
 	logs.clear()
 	plan_q.clear()
@@ -437,7 +447,7 @@ const DOOR_SWING := 1.9     # radians a leaf turns from shut to open
 
 ## How far a building's lamps and windows throw their light at night (0: it has none).
 const GLOW := {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
-	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "pondok_serat": 1.4, "tenun": 1.9, "celup": 1.6, "relau": 2.0, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
+	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "pondok_serat": 1.4, "tenun": 1.9, "celup": 1.6, "relau": 2.0, "zirah": 1.8, "gerai_kain": 1.6, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
 	"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}
 
 static func glow_of(id: String) -> float:
@@ -851,6 +861,7 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 		_pool_material = ShaderMaterial.new()
 		_pool_material.shader = load("res://shaders/pool.gdshader")
 		_pool_material.render_priority = 1
+		DayLamps.bind(_pool_material)
 	var verts := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
@@ -866,7 +877,7 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			verts.append(at + Vector3(q.x, 0, q.y) * glow if floor_light else at)
 			uv.append(q)
-			uv2.append(Vector2(radius, 0))
+			uv2.append(Vector2(radius, glow if floor_light else 0.0))
 			cols.append(tint)
 		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 	var arrays := []
@@ -1064,7 +1075,10 @@ func demolish(b: Bld) -> void:
 		add(k, floor(float(back[k]) * 0.5))
 	for r: String in b.stock:
 		if float(b.stock[r]) >= 1.0:
-			add(r, float(b.stock[r]))   # what was kept at the building is salvaged
+			if r == "kain_halus":   # (no good of the stores: it goes back for what it was got for)
+				add("kain_celup", float(b.stock[r]) * D.FINE_FOR)
+			else:
+				add(r, float(b.stock[r]))   # what was kept at the building is salvaged
 	_unseat(b)
 	_remove_node(b)
 	blds.erase(b)
@@ -2506,6 +2520,7 @@ func make_deals(kind: String) -> Array:
 	var br := "kayu" if float(res["kayu"]) <= float(res["padi"]) else "padi"   # they bring what the kampung is short of
 	var bq := 50 + 50 * pel.lvl
 	deals.append({"give": {"emas": int(round(bq * float(RATES[br]) * 2.2))}, "get": {br: bq}, "done": false})
+	armour.offer(deals)   # now and then a coat from across the sea
 	return deals
 
 # ---------- the barter market ----------
@@ -2711,8 +2726,11 @@ func do_deal(k: int) -> bool:
 		return false
 	pay(deal["give"])
 	var pel := find("pelabuhan")
-	for r: String in deal["get"]:
-		add(r, float(deal["get"][r]), pel.center() + Vector3(0, 1.2, 1.5))
+	if deal["get"].has(Armour.COAT):
+		armour.bought(pel)   # (no good of the stores: it goes straight to a warrior)
+	else:
+		for r: String in deal["get"]:
+			add(r, float(deal["get"][r]), pel.center() + Vector3(0, 1.2, 1.5))
 	gathered.emit(pel.center() + Vector3(0, 1.2, 1.5), deal["get"], pel)
 	deal["done"] = true
 	stats["trades"] = int(stats["trades"]) + 1
@@ -2733,10 +2751,12 @@ func _process(dt: float) -> void:
 		moving.tick(h)
 		customs.tick(h)
 		selling.tick(h)
+		stall.tick(h)
 		court.tick(h)
 		works.tick(h)   # site
 		piles.tick(h)
 		homewater.tick(h)
+		day_life.tick(h)
 		tours.tick(h)
 	_tick_plan(dt)
 	repave.tick(dt)
@@ -2809,6 +2829,8 @@ func _step(dt: float) -> void:
 			if b.id == "lombong":
 				ways.settle(b)   # tin or ore: what lies there of the other is brought in when the work changes
 			MetalScene.update(self, b, dt)   # the furnace that breathes with the bellows, the blocks in their moulds
+		elif b.id == "zirah" and run == null:
+			ArmourScene.update(self, b, dt)   # the hide that is scraped clean, the cuirass on its post
 	# tax
 	_tax_acc += tax_rate() / 60.0 * dt
 	_tax_t += dt
@@ -2874,6 +2896,7 @@ func _step(dt: float) -> void:
 		_need_t = 0.0
 		_refresh_needs()
 		_arm_guards()
+		armour.tick(0.5)
 	_sick_t += dt
 	if _sick_t >= D.SICK_CHECK:
 		_sick_t = 0.0
@@ -3093,6 +3116,8 @@ func save_game() -> String:
 	if bad and not _save_failed:
 		toast.emit(L.t("save_failed"), 1)
 	_save_failed = bad
+	if not bad:
+		album.saved()
 	return text
 
 ## The kampung as it stands, as the text of a save. Nothing is written.
@@ -3122,6 +3147,8 @@ func save_text() -> String:
 		"blds": bl, "t": sky.t, "time": Luck.date(), "won": won, "lang": L.lang}
 	if not firsts.seen.is_empty():   # (a kampung without the wood chain is saved as it always was)
 		d["firsts"] = firsts.to_save()
+	if run == null and not album.empty():
+		d["album"] = album.to_save()
 	var mid: Array = []   # workshops whose batch under way was begun the better way (Ways): it is finished that way
 	for b in blds:
 		if b.better and b.prog > 0.0:
@@ -3130,6 +3157,8 @@ func save_text() -> String:
 		d["better"] = mid
 	if guide != "":
 		d["guide"] = guide
+	if run == null and not stall.days.is_empty():   # (nobody has bought a set of clothes: the save is as it always was)
+		d["dress"] = stall.to_save()
 	if not logs.lying.is_empty():
 		d["logs"] = logs.to_save()
 	if repave.up():
@@ -3141,6 +3170,7 @@ func save_text() -> String:
 		if agents != null and agents.wounded() > 0:
 			d["hurt"] = Wounded.to_save(agents)   # (never in a short run: its fights stay as they were)
 		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
+		armour.save_into(d)   # (a kampung without armour is saved as it always was)
 	return JSON.stringify(d)
 
 ## Reads the kampung kept on this device, or its backup when the file is damaged (SaveFile.trouble says so).
@@ -3198,6 +3228,8 @@ func _load_from(d: Dictionary) -> bool:
 	if kid == "":   # a save from before kampungs could be told apart
 		kid = Shelf.new_id()
 	saved_at = float(d.get("time", 0.0))
+	if day_life != null:
+		day_life.clear()
 	works.clear()   # site
 	market_raft.clear()
 	loading = true
@@ -3221,6 +3253,7 @@ func _load_from(d: Dictionary) -> bool:
 	else:
 		comm = {"melayu": pop}   # a save from before the communities: everyone is Malay
 	armed = int(d.get("armed", 0))
+	armour.load_from(d)
 	peace = bool(d.get("peace", false))   # (a kampung from before there was a choice stays as it was)
 	santai = bool(d.get("santai", false))
 	orders.load_from(d.get("orders", []))
@@ -3244,10 +3277,13 @@ func _load_from(d: Dictionary) -> bool:
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
 	customs.load_from(d.get("customs"))
 	selling.clear()
+	stall.clear()
 	court.load_from(d.get("court"))
+	stall.load_from(d.get("dress"))
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
 	firsts.load_from(d.get("firsts"))
+	album.load_from(d.get("album") if run == null else null)
 	sky.t = float(d.get("t", 0.36))
 	var gone := maxf(0.0, Luck.date() - float(d.get("time", 0.0))) if d.has("time") and run == null else 0.0   # (a run's clock stands still while the player is away)
 	var away := minf(gone, 4.0 * 3600.0)
@@ -3296,7 +3332,7 @@ func _load_from(d: Dictionary) -> bool:
 			b.res = int(e[7])
 			if typeof(e[8]) == TYPE_DICTIONARY:
 				for r: String in e[8]:
-					if D.RES.has(r) and float(e[8][r]) > 0.0:
+					if (D.RES.has(r) or (r == "kain_halus" and b.id == ClothStall.ID)) and float(e[8][r]) > 0.0:
 						b.stock[r] = float(e[8][r])
 			b.del_avg = float(e[9])
 			if e.size() > 11 and typeof(e[11]) == TYPE_ARRAY:
@@ -3406,6 +3442,8 @@ func _resettle(id: String, at: Vector2i) -> Vector2i:
 
 func reset_game() -> void:
 	SaveFile.clear()
+	if not SAVE_OFF and SaveFile.slot == "":
+		Album.forget(kid)   # (unless it has been put on the shelf: then its pictures wait with it)
 	fest.restart()  # fest
 	agents.clear_all()
 	new_game()
@@ -3521,6 +3559,7 @@ func _fit_comm() -> void:
 		tcomm[big] = int(tcomm[big]) - 1
 		tt -= 1
 	armed = clampi(armed, 0, troops)
+	armour.fit_count()
 
 ## Tell the player, once, when a community becomes welcome (something of theirs has been built).
 func _greet_communities() -> void:
@@ -3553,7 +3592,7 @@ func ubat() -> float:
 
 ## How well the kampung is defended, in warriors' worth, against D.THREAT.
 func defence() -> float:
-	var n := float(troops) + D.KERIS_ATK * armed
+	var n := float(troops) + D.KERIS_ATK * armed + D.ARMOUR_GUARD * armour.count()
 	for b in blds:
 		if b.id == "menara" and b.workers > 0:   # a tower with nobody on it guards nothing
 			n += 0.5 + 0.5 * b.lvl
@@ -3621,7 +3660,7 @@ func _refresh_needs() -> void:
 	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
-	happy = minf(happy + orders.joy() + bonds.joy() + water.joy() + story.lift() + court.joy(), 100.0)   # (the durian season cheers everybody)
+	happy = minf(happy + orders.joy() + bonds.joy() + water.joy() + story.lift() + court.joy() + stall.joy(), 100.0)   # (the durian season cheers everybody)
 	happy = maxf(happy - homewater.dip(), 0.0)   # (homes short of water: a little, never more than HomeWater.DIP)
 	if day <= spirit_day:
 		happy = minf(happy + D.SPIRIT_HAPPY, 100.0)   # they stood by one another when it mattered
@@ -3817,6 +3856,7 @@ func info_rows(b: Bld) -> Array:
 	if def.has("troops"):
 		out.append(_row("shield", "%d/%d" % [troops, troop_cap], "", "tip_troops"))
 		out.append(_row("keris", "%d/%d" % [armed, troops], "", "tip_armed"))
+		out.append_array(armour.rows())
 		if agents != null and agents.wounded() > 0:   # how many are fit and how many are not; who waits for a bed is said below (Chain.lack)
 			out.append(_row("ok", L.t("st_fit", [agents.guards.size() - agents.wounded_guards()]), "good", "tip_fit"))
 			out.append(_row("health", L.t("st_wounded", [agents.wounded()]), "warn", "tip_wounded"))
@@ -3849,7 +3889,9 @@ func info_rows(b: Bld) -> Array:
 		if not good_known(k):
 			continue
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(any[k])], "bad" if _any_pick(b) == "" else "", "tip_any"))
-	for k: String in def.get("keep", {}):
+	if b.id == ClothStall.ID:
+		out.append_array(stall.rows(b))
+	for k: String in (def.get("keep", {}) if b.id != ClothStall.ID else {}):
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(round(stock_cap(b, k)))], "warn" if stock_of(b, k) < 1.0 else "", "tip_keep"))
 	for k: String in def.get("pour", {}):   # tavern
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(round(stock_cap(b, k)))], "bad" if stock_of(b, k) < 1.0 else "", "tip_pour"))
@@ -3859,7 +3901,7 @@ func info_rows(b: Bld) -> Array:
 			if not good_known(k):
 				continue
 			out.append(_row(k, "×%d" % int(stock_of(b, k)), "", "tip_sell_abroad" if abroad else "tip_sell"))
-	if int(b.sold) > 0 and (b.id == "warung" or def.has("pour") or def.has("grill") or (def.has("sell") and not def.get("abroad", false))):
+	if int(b.sold) > 0 and (b.id == "warung" or b.id == ClothStall.ID or def.has("pour") or def.has("grill") or (def.has("sell") and not def.get("abroad", false))):
 		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_sold"))
 	if b.id == Tours.LODGE and tours != null:   # the guides out with visitors, what the visitors paid today, who stays the night
 		out.append(_row("people", "%d/%d" % [tours.guides_out(), b.workers], "warn" if b.workers == 0 else "", "tip_guides"))

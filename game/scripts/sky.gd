@@ -5,6 +5,7 @@ extends Node3D
 signal thunder(pan: float, gain: float)
 
 const DAY_LEN := 720.0   # seconds for a full day (12 minutes at normal speed)
+const LAYER := 1 << 19   # the backdrop's own: it hangs on the player's camera, and another one must not see it (AlbumEye)
 const NIGHT_CALM := 0.5  # how fast a dry spell runs out after dark, against...
 const DAY_RAIN := 1.15   # ...by day
 const DRIZZLE := 0.24
@@ -183,6 +184,7 @@ func _make_backdrop() -> void:
 	q.material = _back_mat
 	backdrop = MeshInstance3D.new()
 	backdrop.mesh = q
+	backdrop.layers = LAYER
 	backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cam.add_child(backdrop)
 
@@ -199,6 +201,7 @@ func _make_rain() -> void:
 	rain.multimesh.instance_count = RAIN_DROPS
 	rain.custom_aabb = AABB(Vector3.ZERO, Vector3(Terrain.N, 9, Terrain.N))
 	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rain.layers = LAYER   # (it falls where the player looks)
 	add_child(rain)
 
 func _draw_rain(dt: float, zoom: float) -> void:

@@ -225,6 +225,7 @@ func leave() -> void:
 	if mode == "walk" and g.court.is_sultan(u):
 		g.court.let_go()   # (he walks back to the Palace with his people)
 	if u != null and u.led:
+		g.stall.let_go()   # (whatever was going on at its counter: what is paid for is theirs)
 		_rise()
 		boat.quit(u)
 		u.led = false
@@ -598,7 +599,10 @@ func about(u: Agents.Unit) -> Array:
 	if u.role == "villager":
 		out.append(["worker", L.t("b_" + u.work.id) if u.work != null and g.blds.has(u.work) else L.t("card_no_work")])
 	if u.garb != "" and (u.role == "villager" or u.role == "kin"):   # the outfit set they own: on, or waiting at home for the end of work
-		out.append(["garb", L.t("garb_on" if a.in_garb(u) else "garb_later", [Outfits.name_of(u.garb)])])
+		var own := Outfits.name_of(u.garb)
+		if g.stall.since(u) > 0:   # (bought at the cloth stall: what sort, and when)
+			own = L.t("garb_bought", [L.t("garb_set_%d" % Outfits.grade(u.garb)), g.stall.since(u)])
+		out.append(["garb", L.t("garb_on" if a.in_garb(u) else "garb_later", [own])])
 	if u.role == "villager" or u.role == "kin":
 		if u.home != null and g.blds.has(u.home):
 			var names: PackedStringArray = []
@@ -1003,6 +1007,9 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 			g.water.led(self, u, dt)
 		"ride":   # a passenger in the landing boat (BoatTrips)
 			g.boats.led(self, u, dt)
+		"dress":   # at the counter of the cloth stall (ClothStall)
+			if not g.stall.lead(u, dt):
+				_rise()
 
 ## Up again, on one's own feet.
 func _rise() -> void:
@@ -1010,6 +1017,8 @@ func _rise() -> void:
 	if u == null:
 		return
 	if act == "ride" and not g.boats.rise(self):   # (out on the water: the boatman turns for the pier first)
+		return
+	if act == "dress" and not g.stall.rise():   # (behind the hanging cloths, half dressed: a moment)
 		return
 	var y := u.lift
 	if u.visit != null:
@@ -1101,6 +1110,9 @@ func do_deed(b: Game.Bld, d: Dictionary) -> void:
 	if no != "":   # it has changed since the list was drawn
 		meet.open_place(b, L.t("cant_" + no))
 		return
+	if d.get("do", "") == "dress":   # the sets of the cloth stall, to choose from
+		meet.open_place(b)
+		return
 	if d.get("do", "") == "crew":   # over to whoever works there
 		_crew = Deeds.crew(g, b, who)
 		_crew.gr = 1.0
@@ -1114,6 +1126,16 @@ func do_deed(b: Game.Bld, d: Dictionary) -> void:
 		who.pi = 0
 		who.speed = D.WALK * 0.8
 		who.walking = true
+
+## One of the sets on offer at the cloth stall: from here on it goes as it does for everybody (ClothStall.lead).
+func choose_set(b: Game.Bld, set_: String) -> void:
+	if who == null or act != "" or not g.stall.begin(b, who, set_):
+		return
+	meet.shut()
+	_seat = []
+	act = "dress"
+	act_t = 0.0
+	_acts_key = "-"
 
 const ERRAND_DEED := {"id": "errand", "anim": "talk", "secs": 5.0}
 
@@ -1593,7 +1615,7 @@ func _actions() -> void:
 			l.append(["done", "up"])
 	elif act == "ride":
 		l.append(["ashore", "walk"])
-	elif act == "work" or act == "deed" or act == "fell" or act == "water":
+	elif act == "work" or act == "deed" or act == "fell" or act == "water" or act == "dress":
 		l.append(["stop", "up"])
 	elif act == "fish":
 		bite = str(g.finds.line.get("phase", "")) == "bite"

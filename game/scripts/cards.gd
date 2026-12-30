@@ -294,6 +294,34 @@ const CARDS := {
 			"Wang timah berbentuk haiwan (buaya, kura-kura, ayam jantan) kebanyakannya dari abad-abad kemudian, maka jongkong di sini hanya berbentuk empat segi yang ringkas.",
 		],
 	},
+	"zirah": {
+		"group": "building",
+		"title": ["水牛皮的护甲", "Armour of Buffalo Hide", "Baju Zirah Kulit Kerbau"],
+		"body": [
+			"1521 年，麦哲伦船队的人在吕宋以北遇到一群从文莱流落来的人，他们穿着用水牛皮（也有人译作牛角）做的胸甲；第二年在帝汶附近，又见到人把皮块护在胸前、背后和两侧。这间作坊就照这些记载来做：牛皮绷在架上刮净，里面垫木棉，外面用藤条穿上几片牛角，再配一面藤编的圆盾。皮子来自甘榜自己的水牛和打猎所得。",
+			"In 1521 men of Magellan's fleet met exiles from Brunei north of Luzon who wore cuirasses of buffalo hide (some translate it as horn); a year later, near Timor, they saw pieces of hide worn over the chest, the back and the sides. The shed works from those lines: a hide is scraped on its frame, padded inside with kapok, and a few plates of horn are laced on with rattan. A round shield of coiled rattan goes with it. The hides come from the kampung's own buffaloes and from the hunt.",
+			"Pada tahun 1521 orang armada Magellan bertemu sekumpulan orang buangan dari Brunei di utara Luzon yang memakai baju pelindung daripada kulit kerbau (ada yang menterjemahkannya sebagai tanduk); setahun kemudian, dekat Timor, mereka melihat kepingan kulit dipakai di dada, belakang dan sisi. Bangsal ini berpandukan catatan itu: kulit dikikis pada bingkainya, dialas kekabu di dalam, lalu beberapa keping tanduk dijahit padanya dengan rotan. Pasangannya perisai bulat daripada rotan. Kulitnya datang dari kerbau kampung sendiri dan hasil buruan.",
+		],
+		"era": [
+			"在满剌加，穿护甲的人很少。1511 年城破时的战利品里有“缀着甲片的衣服”，但没有人写下它们的样子，所以从海上来的那件甲衣只画成深色布上钉着小铁片，是想象出来的。",
+			"Very few people in Melaka wore armour. Dresses \"plated with armour\" were among the spoils of 1511, but nobody wrote down what they looked like: the coat from across the sea, small iron plates on dark cloth, is therefore imagined.",
+			"Amat sedikit orang Melaka memakai zirah. Antara rampasan tahun 1511 ada pakaian \"berlapis zirah\", tetapi tiada siapa mencatat rupanya: maka baju dari seberang laut itu, kepingan besi kecil pada kain gelap, hanyalah bayangan kami.",
+		],
+	},
+	"gerai_kain": {
+		"group": "building",
+		"title": ["从手肘到指尖", "Elbow to Fingertip", "Dari Siku ke Hujung Jari"],
+		"body": [
+			"从前量布，用的是自己的身体：从手肘到指尖是一 hasta，两臂张开是一 depa。那时的马六甲，是这一带海上最大的布市。葡萄牙人皮雷斯在十六世纪初写道，古吉拉特和科罗曼德海岸的船，年年载着各种各样的布到这里来；《马来纪年》也说，韩那丁（Hang Nadim）奉苏丹马末之命渡海到印度，求取四十种花样的布。看一个人的头巾和纱笼，就知道他从哪里来。头是受人敬重的地方，所以头巾要用双手递上，由客人自己缠。",
+			"Cloth used to be measured on one's own body: from the elbow to the fingertip is a hasta, and two arms held wide are a depa. Melaka was the great cloth market of these seas. Tomé Pires, a Portuguese who lived there in the 1510s, wrote of the ships from Gujarat and the Coromandel Coast that came year after year with cloth of every kind, and the Malay Annals tell how Sultan Mahmud sent Hang Nadim over the sea to Kalinga for cloth in forty patterns. A headcloth and a sarong told where somebody came from. The head is held in honour: a headcloth is handed over with both hands, and whoever has bought it winds it on.",
+			"Dahulu kain diukur dengan badan sendiri: dari siku ke hujung jari ialah sehasta, dan dua tangan yang didepangkan ialah sedepa. Melaka ialah pasar kain yang terbesar di perairan ini. Tomé Pires, orang Portugis yang tinggal di Melaka pada tahun 1510-an, menulis tentang kapal dari Gujarat dan Pantai Koromandel yang datang saban tahun membawa pelbagai jenis kain, dan Sulalatus Salatin menceritakan bagaimana Sultan Mahmud mengutus Hang Nadim ke benua Keling untuk mendapatkan kain empat puluh ragam. Kain kepala dan sarung menunjukkan asal seseorang. Kepala itu dihormati: kain kepala dihulurkan dengan dua tangan, dan pembelinya sendiri yang melilitnya.",
+		],
+		"era": [
+			"这里没有卖黄色的衣服：全身的黄，那时只有君王才能穿。",
+			"No yellow clothes are sold here: in those days yellow was for the ruler alone.",
+			"Tiada pakaian kuning dijual di sini: pada zaman itu warna kuning hanya untuk raja.",
+		],
+	},
 	"tukang": {
 		"group": "building",
 		"title": ["铸剑铺", "The Keris Forge", "Bengkel Pandai Besi"],
