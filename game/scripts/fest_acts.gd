@@ -1037,7 +1037,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 		"kaamatan":
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "kadazan"), "main"],
-					[0.47, 0.6, func() -> Festival.Act: return magavau(f), "main"]]
+					[0.44, 0.65, func() -> Festival.Act: return RiceHome.evening(f), "main"]]
 			return [[0.09, 0.46, func() -> Festival.Act: return harvest_march(f), "main"],
 				[0.2, 0.44, func() -> Festival.Act: return buffalo(f, c), "play"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_kaamatan", "feast_kaamatan"], c, 16), "main"],
