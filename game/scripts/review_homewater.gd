@@ -529,13 +529,9 @@ static func _fetch(m: Node) -> void:
 	_ok(w.source(home) == null, "with %.0f in the stores and no Well, there is none for a home" % float(g.res["air"]))
 	_staff(g, 99)
 	# 3. at first light: a jar that lasts until the evening waits for it; one that does not is seen to before work
-	home = null
-	for h in _homes(g):   # (a household with nobody at leisure in the morning)
-		var grown: Array = (a.folk + a.kin).filter(func(v: Agents.Unit) -> bool: return v.home == h and v.age > 0)
-		if h.res >= 4 and grown.size() >= 2 and grown.all(func(v: Agents.Unit) -> bool: return v.age == 1 and v.role == "villager" and v.ill <= 0.0 and v.work != null and v.work.id != "pemburu" and is_equal_approx(float(D.shift(v.work.id)[0]), D.WAKE_AT) and not a.on_holiday(v)):
-			home = h
-			break
-	_ok(home != null, "there is a home where everybody grown goes to work at first light")
+	var changed := _busy_house(g)
+	home = changed[0]
+	_ok(home != null, "a household where everybody grown goes to work at first light: the %s of %d" % [home.id if home != null else "?", home.res if home != null else 0])
 	if home == null:
 		return
 	var went: Array = []
@@ -559,6 +555,46 @@ static func _fetch(m: Node) -> void:
 	_ok(went[0][0] == null, "at first light, 0.9 of a day in the jar: enough until the evening, everybody goes to work")
 	u = went[1][0]
 	_ok(u != null and u.work != null and u.work.id != "perigi" and absf(went[1][1] - HomeWater.TRIP) < 0.01 and w.jar(home) > 0.0, "at first light, 0.3 of a day in the jar: one of them goes before work (%s, who works at the %s) and brings %.0f; the jar holds %.1f at %.3f of the day%s" % [a.name_of(u) if u != null else "nobody", u.work.id if u != null and u.work != null else "?", went[1][1], w.jar(home), went[1][2], "" if u != null else " " + _why_home(g, home)])
+	for two: Array in changed[1]:
+		_change_homes(two[0], two[1])
+
+## A household whose grown people all begin work at first light, so that nobody of it is at leisure then. Most have an old
+## one or somebody with other hours: those change homes for a while with people of other houses. [the home, who changed].
+static func _busy_house(g: Game) -> Array:
+	var a := g.agents
+	var fits := func(v: Agents.Unit) -> bool:
+		return v.role == "villager" and v.age == 1 and v.ill <= 0.0 and v.work != null and not (v.work.id in ["perigi", "pemburu"]) and is_equal_approx(float(D.shift(v.work.id)[0]), D.WAKE_AT) and not a.on_holiday(v)
+	var all: Array = a.folk + a.kin
+	var home: Game.Bld = null
+	var fewest := 99
+	for h in _homes(g):
+		var own := all.filter(func(v: Agents.Unit) -> bool: return v.home == h)
+		var grown := own.filter(func(v: Agents.Unit) -> bool: return v.age > 0)
+		var n := grown.filter(func(v: Agents.Unit) -> bool: return not fits.call(v)).size()
+		if h.res >= 4 and h.res < 10 and grown.size() - n >= 2 and n < fewest:
+			fewest = n
+			home = h
+	if home == null:
+		return [null, []]
+	var swaps: Array = []
+	for v: Agents.Unit in all:
+		if v.home != home or v.age == 0 or fits.call(v):
+			continue
+		var other: Agents.Unit = null
+		for o: Agents.Unit in all:   # (a villager for a villager, and a child for an old one)
+			if o.home != null and o.home != home and o.role == v.role and (fits.call(o) if v.role == "villager" else o.age == 0):
+				other = o
+				break
+		if other == null:
+			return [null, swaps]
+		_change_homes(v, other)
+		swaps.append([v, other])
+	return [home, swaps]
+
+static func _change_homes(p: Agents.Unit, q: Agents.Unit) -> void:
+	var h := p.home
+	p.home = q.home
+	q.home = h
 
 # ---------- c. short of water ----------
 
