@@ -52,6 +52,20 @@ vec4 cells(vec2 p) {
 	}
 	return best;
 }
+// Noise along a line with its slope: strands of hair, rings of the wheel. (hash21 beats every few squares in a row; this does not.)
+float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+vec2 rows(float x) {
+	float i = floor(x), f = x - i, a = hash11(i), b = hash11(i + 1.0);
+	return vec2(mix(a, b, f * f * (3.0 - 2.0 * f)), (b - a) * 6.0 * f * (1.0 - f));
+}
+// One short hair to a square, pointing toward higher y: (how light, slope across, its number)
+vec3 hairs(vec2 p) {
+	float col = floor(p.x);
+	p.y += hash21(vec2(col, 3.0));                     // no two begin side by side
+	float x = p.x - col - 0.5, t = fract(p.y);
+	float body = max(1.0 - 4.0 * x * x, 0.0) * t * (1.0 - smoothstep(0.55, 1.0, t)) * 1.7;   // dark at the root, thin at the tip
+	return vec3(body, x, hash21(vec2(col, floor(p.y))));
+}
 // how visible a pattern repeating `freq` times per unit is, given the pixel size in world units
 float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px); }
 
@@ -168,24 +182,25 @@ void fragment() {
 		// brightness near and far. The Saver setting keeps the structure and drops the second and third noise.
 		bool rich = fine_detail > 0.5;
 		if (m <= 25) { // handwoven cloth: warp and weft, slubs, a soft nap. 23 plain, 24 striped, 25 checked
-			float bs = seen(20.0, px), ts = seen(54.0, px);
+			float bs = seen(20.0, px), ts = seen(100.0, px);
 			float warp = 0.5, weft = 0.5;
 			if (bs > 0.0) {
 				weft = mix(0.5, vnoise(vec2(uv.x * 2.3 + 5.0, uv.y * 19.0)), bs);
-				if (rich) warp = mix(0.5, vnoise(vec2(uv.x * 21.0, uv.y * 1.9)), bs);
+				if (rich && px < 0.012) warp = mix(0.5, rows(uv.x * 21.0 + weft).x, bs);   // (a line of noise: half the price of a field of it)
 			}
 			float over = 0.5;
-			d = 1.0 + (warp - 0.5) * 0.2 + (weft - 0.5) * 0.24;
+			d = 1.0 + (warp - 0.5) * 0.24 + (weft - 0.5) * 0.28;
 			g = vec2(warp - 0.5, weft - 0.5) * 0.3;
 			if (ts > 0.0) {
-				vec2 q = uv * 54.26 + (vec2(weft, warp) - 0.5) * 0.9;      // beaten up by hand: no thread runs quite straight
+				vec2 q = uv * 118.26 + (vec2(weft, warp) - 0.5) * 1.3;      // beaten up by hand: no thread runs quite straight
 				vec2 cell = floor(q), f = q - cell - 0.5;
 				over = mod(cell.x + cell.y, 2.0);                          // 1 = the warp (along v) lies on top here
 				float across = mix(f.y, f.x, over), along = mix(f.x, f.y, over);
 				float yarn = hash21(vec2(mix(cell.y, cell.x, over), over * 7.0 + 2.0));
 				float body = 1.0 - 2.4 * across * across - 1.1 * along * along;
-				d *= 1.0 + (mix(0.5, 1.2, body) - 1.0 + (yarn - 0.5) * 0.26) * ts;
-				g -= mix(vec2(along * 0.6, across * 1.3), vec2(across * 1.3, along * 0.6), over) * ts;
+				float clean = 1.0 - 0.45 * smoothstep(0.6, 0.92, min(c.r, min(c.g, c.b)));   // white cloth stays white
+				d *= 1.0 + (mix(0.82, 1.08, body) - 1.0 + (yarn - 0.5) * 0.22) * ts * clean;
+				g -= mix(vec2(along * 0.12, across * 0.38), vec2(across * 0.38, along * 0.12), over) * ts;
 				over = mix(0.5, over, ts);
 			}
 			if (m > 23) {
@@ -205,7 +220,8 @@ void fragment() {
 					c = mix(c, pale, max(pin.x, hair.x * 0.85) * ps * up_top);
 				} else {
 					// where two lanes of the same dye cross, the cloth is darkest; elsewhere warp and weft mix thread by thread
-					float dk = mix(broad.y, broad.x, over), lt = mix(pin.y, pin.x, over);
+					float side = mix(0.24, 0.76, over);
+					float dk = mix(broad.y, broad.x, side), lt = mix(pin.y, pin.x, side);
 					c = mix(c, deep, dk * 0.8 * ls);
 					c = mix(c, pale, lt * 0.9 * ps);
 				}
@@ -219,34 +235,35 @@ void fragment() {
 			float sheen = vnoise(uv * vec2(9.0, 3.5) + 3.0);                // where the cloth was pressed it answers the light differently
 			d = 0.94 + 0.1 * sheen + (slub - 0.5) * 0.16 + (0.0833 - tw * tw) * 1.3 * ts;
 			g = vec2(-tw * 0.36 * ts) + vec2(sheen - 0.5, slub - 0.5) * vec2(0.24, 0.2);
-			rough = 0.4; spec = 0.5; shine = 0.13; rim = 0.3;
-		} else if (m == 27) { // hair, combed along v: locks, strands, and the soft band of light across the crown
-			float hs = seen(56.0, px);
-			float lock_ = vnoise(vec2(uv.x * 11.0, uv.y * 1.6));
-			vec3 s = vec3(0.5, 0.0, 0.0);
-			if (hs > 0.0) s = mix(s, dnoise(vec2(uv.x * 62.0 + lock_ * 4.0, uv.y * 3.2)), hs);
+			rough = 0.42; spec = 0.45; shine = 0.07; rim = 0.3;
+		} else if (m == 27) { // hair, combed along v: many fine strands, and the soft band of light across the crown
+			float lock_ = rows(uv.x * 24.0 + uv.y * 0.6).x;
+			vec2 s = mix(vec2(0.5, 0.0), rows(uv.x * 64.0 + lock_ * 2.0), seen(56.0, px));
 			float fine = 0.5;
-			if (rich && px < 0.005) fine = mix(0.5, vnoise(vec2(uv.x * 150.0, uv.y * 4.0)), seen(120.0, px));
-			float strand = clamp(0.5 + (s.x - 0.5) * 0.9 + (fine - 0.5) * 0.8 + (lock_ - 0.5) * 0.1, 0.0, 1.0);
-			d = 0.4 + 1.2 * strand;
-			c += vec3(0.07, 0.058, 0.054) * strand * strand * strand;               // black hair is never quite black where it lies uppermost
-			g = vec2(s.y * 0.8 + (lock_ - 0.5) * 0.6, 0.0);
-			float band = 1.0 - smoothstep(0.0, 0.3, abs(up - 0.6 + (strand - 0.5) * 0.42));
-			em = (c * 0.85 + vec3(0.045, 0.042, 0.045)) * band * (0.25 + 1.1 * strand) * (0.25 + 0.75 * day);
+			if (rich && px < 0.004) fine = mix(0.5, rows(uv.x * 170.0 + lock_ * 3.0).x, seen(130.0, px));
+			float strand = clamp(0.5 + (s.x - 0.5) * 1.0 + (fine - 0.5) * 0.7 + (lock_ - 0.5) * 0.12, 0.0, 1.0);
+			d = 0.5 + strand;
+			c += vec3(0.06, 0.05, 0.046) * strand * strand;                       // black hair is never quite black where it lies uppermost
+			g = vec2(s.y * 0.5 + (lock_ - 0.5) * 0.1, 0.0);
+			float band = 1.0 - smoothstep(0.0, 0.34, abs(up - 0.6 + (strand - 0.5) * 0.36));
+			em = (c * 0.85 + vec3(0.04, 0.037, 0.04)) * band * (0.25 + 1.0 * strand) * (0.25 + 0.75 * day);
 			rough = 0.55; spec = 0.35; rim = 0.22;
-		} else if (m == 28) { // fur and hide: short hair lying along v, in tufts that part here and there
-			float hs = seen(56.0, px);
-			float lay = vnoise(uv * 9.0);
-			vec2 q = vec2(uv.x * 66.0 + (lay - 0.5) * 7.0, uv.y * 24.0 + lay * 5.0);
-			vec3 s = vec3(0.5, 0.0, 0.0);
-			if (hs > 0.0) s = mix(s, dnoise(q), hs);
-			float fine = 0.5;
-			if (rich && px < 0.007) fine = mix(0.5, vnoise(vec2(q.x * 2.7 + 9.0, q.y * 1.9)), seen(90.0, px));
-			float hair = s.x * 0.62 + fine * 0.38;
-			d = 0.72 + 0.4 * hair + 0.16 * lay;
-			c *= mix(vec3(0.93, 0.95, 1.0), vec3(1.07, 1.02, 0.94), hair);
-			g = vec2(s.y * 0.26, s.z * 0.2) + (lay - 0.5) * 0.12;
-			rough = 0.86; spec = 0.2; rim = 0.3;
+		} else if (m == 28) { // fur and hide: short fine hairs, all lying toward higher v, and a sheen that wanders over them
+			float hs = seen(52.0, px);
+			float lay = vnoise(uv * 5.0);
+			float tip = 0.42, slope = 0.0;
+			if (hs > 0.0) {
+				vec2 q = vec2(uv.x * 62.0 + (lay - 0.5) * 3.0 + uv.y * 4.0, uv.y * 9.0);
+				vec3 a = hairs(q), b = rich ? hairs(q * vec2(1.0, 1.3) + vec2(0.5, 7.4)) : vec3(0.4, 0.0, 0.5);   // a second coat between the first
+				vec3 k = a.x > b.x ? a : b;
+				tip = mix(0.42, k.x * (0.8 + 0.4 * k.z), hs); slope = k.y * hs;
+			}
+			d = 0.84 + 0.3 * tip + (lay - 0.5) * 0.07;
+			c *= mix(vec3(0.96, 0.97, 1.0), vec3(1.05, 1.02, 0.95), tip);
+			g = vec2(slope * 0.3 + (lay - 0.5) * 0.12, 0.0);
+			float band = 1.0 - smoothstep(0.0, 0.4, abs(up - 0.45 + (lay - 0.5) * 0.5));
+			em = c * band * (0.05 + 0.2 * tip) * (0.2 + 0.8 * day);
+			rough = 0.8; spec = 0.2; rim = 0.34;
 		} else if (m <= 30) { // lapped rows, their tips toward lower v. 29 feathers with shaft and barbs, 30 scales
 			vec2 q = uv * vec2(22.0, 15.0);
 			float fs = seen(34.0, px);
@@ -278,34 +295,36 @@ void fragment() {
 				c *= mix(vec3(1.0), mix(vec3(0.9, 0.98, 1.08), vec3(1.08, 1.02, 0.92), id), fs);
 				rough = 0.3; spec = 0.6; shine = 0.24; rim = 0.3;
 			}
-		} else if (m == 31) { // leather, and the skin of a drum: pores and creases, polished where hands have been
-			float broad = vnoise(uv * 5.0);
-			float cs = seen(62.0, px);
+		} else if (m == 31) { // leather, and the skin of a drum: a fine pebbled grain, a few faint creases, darker where the edges wear
+			float broad = vnoise(uv * 4.0);
+			float cs = seen(100.0, px);
 			float pale = smoothstep(0.45, 0.8, dot(c, vec3(0.3, 0.55, 0.15)));   // a scraped skin is smoother than a tanned one
-			float deep = mix(1.0, 0.36, pale);
-			d = 0.96 + (broad - 0.5) * 0.26;
+			float deep = mix(1.0, 0.45, pale);
+			d = 0.99 + (broad - 0.5) * 0.1;
 			if (cs > 0.0) {
-				vec4 k = cells(uv * 62.0 + (broad - 0.5) * 6.0);
-				d *= 1.0 + (0.06 - k.z * 0.42 + (k.w - 0.5) * 0.14) * cs * deep;
-				g = k.xy * 0.38 * cs * deep;
+				vec4 k = cells(uv * 100.0);
+				d *= 1.0 + (0.05 - k.z * 0.3 + (k.w - 0.5) * 0.07) * cs * deep;
+				g = k.xy * 0.3 * cs * deep;
 			}
-			if (rich && px < 0.02) {                                            // where it was bent, it stays creased
-				float bend_ = abs(vnoise(uv * vec2(9.0, 15.0) + 4.0) - 0.5);
-				d *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.035 + px * 9.0, bend_)) * seen(15.0, px) * deep;
+			if (rich && px < 0.02) {
+				vec3 b = dnoise(uv * vec2(7.0, 12.0) + 4.0);                    // the slope keeps a crease equally thin everywhere
+				float crease = 1.0 - smoothstep(0.02, 0.09 + px * 12.0, abs(b.x - 0.5) / (0.2 + length(b.yz)));
+				d *= 1.0 - 0.1 * crease * smoothstep(0.35, 0.6, broad) * seen(15.0, px) * deep;
 			}
-			c *= mix(vec3(0.95, 0.96, 1.0), vec3(1.06, 1.0, 0.9), broad);
-			rough = mix(0.62, 0.42, broad); spec = 0.42; shine = 0.09; rim = 0.24;
-		} else if (m == 32) { // unglazed clay: the rings of the wheel, grit, and the clouds left by the fire
+			float turn = 1.0 - clamp(dot(n0, VIEW), 0.0, 1.0);
+			d *= 1.0 - 0.22 * turn * turn;
+			if (v_rim.x > 0.5 && v_rim.x < 1.5) { vec2 to = min(uv, v_rim.yz - uv); d *= mix(0.8, 1.0, smoothstep(0.0, 0.02, min(to.x, to.y))); }
+			c *= mix(vec3(0.98, 0.98, 1.0), vec3(1.03, 1.0, 0.95), broad);
+			rough = 0.5; spec = 0.4; shine = 0.1; rim = 0.2;
+		} else if (m == 32) { // unglazed clay: fine shallow rings of the wheel, grit, and the clouds left by the fire
 			vec2 q = v_rim.x > 2.5 ? vec2(0.0, length(uv)) : uv;
 			float cloud = vnoise(uv * 2.6 + 1.7);
-			float rs = seen(38.0, px);
-			vec3 s = dnoise(vec2(q.x * 0.5, q.y * 44.0 + cloud * 1.2));
-			s = mix(vec3(0.5, 0.0, 0.0), s, rs);
+			vec2 s = mix(vec2(0.5, 0.0), rows(q.y * 72.0 + cloud * 1.6), seen(62.0, px));
 			float grit = 0.5;
-			if (rich && px < 0.011) grit = mix(0.5, vnoise(uv * 58.0), seen(58.0, px));
-			d = 0.98 + (s.x - 0.5) * 0.22 + (grit - 0.5) * 0.2;
-			c *= mix(vec3(0.8, 0.8, 0.86), vec3(1.08, 1.02, 0.96), smoothstep(0.05, 0.75, cloud));
-			g = vec2(0.0, s.z * 0.26);
+			if (rich && px < 0.009) grit = mix(0.5, vnoise(uv * 76.0), seen(70.0, px));
+			d = 0.99 + (s.x - 0.5) * 0.09 + (grit - 0.5) * 0.17;
+			c *= mix(vec3(0.89, 0.89, 0.92), vec3(1.05, 1.01, 0.97), smoothstep(0.05, 0.75, cloud));
+			g = vec2(0.0, s.y * 0.12);
 			rough = 0.88; spec = 0.2; rim = 0.16;
 		} else if (m == 33) { // bamboo and cane: long fibres and nodes. Round: one culm along v. Flat: split culms side by side along u
 			bool culm = bend > 0.006 && (v_rim.x < 0.5 || v_rim.x > 2.5);
@@ -448,24 +467,28 @@ void fragment() {
 			c = mix(c, c * 1.3 + 0.05, dotted * 0.45);
 			g = vec2(cheek - 0.5, bloom - 0.5) * 0.16;
 			rough = 0.36; spec = 0.45; shine = 0.16; rim = 0.3;
-		} else { // 38 forged iron: hammer marks, black scale, a little rust in the hollows
-			float hs = seen(26.0, px);
-			float scale = rich ? mix(0.5, vnoise(uv * 41.0 + 5.0), seen(41.0, px)) : 0.5;
-			float age = vnoise(uv * 4.3 + 8.0);
-			d = 0.96 + (scale - 0.5) * 0.2;
+		} else { // 38 forged iron: nearly black, small shallow dishes left by the hammer, a dull light, a little rust in the hollows
+			float hs = seen(42.0, px);
+			float scale = rich ? mix(0.5, vnoise(uv * 62.0 + 5.0), seen(62.0, px)) : 0.5;
+			float age = vnoise(uv * 6.0 + 8.0);
+			float lum = dot(c, vec3(0.34, 0.45, 0.21));
+			c = mix(vec3(1.04, 1.0, 0.95) * lum, c, 0.25) * 0.8;                 // iron is grey: whatever blue it was given is only a breath
+			d = 0.98 + (scale - 0.5) * 0.16;
+			float low = 0.3;
 			if (hs > 0.0) {
-				vec4 k = cells(uv * 17.0 + (age - 0.5) * 3.0);
-				d *= 1.0 + (k.z * 0.5 - 0.1 + (k.w - 0.5) * 0.24) * hs;
-				g = -k.xy * 0.48 * hs;                                          // each blow left a shallow dish
+				vec4 k = cells(uv * 40.0);
+				low = mix(0.3, 1.0 - min(k.z * 3.0, 1.0), hs);
+				d *= 1.0 + (k.z * 0.3 - 0.05 + (k.w - 0.5) * 0.12) * hs;
+				g = -k.xy * 0.3 * hs;
 			}
-			c = mix(c, vec3(0.34, 0.17, 0.09) * (0.5 + 1.3 * dot(c, vec3(0.34, 0.45, 0.21))), smoothstep(0.55, 0.86, age * 0.75 + (scale - 0.5) * 0.5) * 0.5);
-			rough = mix(0.42, 0.58, scale); metal = 0.3; spec = 0.6; shine = 0.34; rim = 0.3;
+			c = mix(c, vec3(0.42, 0.2, 0.1) * (0.4 + 1.1 * lum), smoothstep(0.5, 0.85, age) * (0.2 + 0.8 * low) * 0.45);
+			rough = mix(0.5, 0.62, scale); metal = 0.2; spec = 0.45; shine = 0.17; rim = 0.24;
 		}
 	} else if (m == 0) { // plain paint: strokes of the brush, thick and thin
 		vec3 a1 = dnoise(uv * vec2(6.0, 13.0));
 		float bs = seen(13.0, px);
 		float hairs = 0.5;
-		if (fine_detail > 0.5 && px < 0.011) hairs = mix(0.5, vnoise(uv * vec2(9.0, 54.0) + a1.x * 2.0), seen(54.0, px));
+		if (fine_detail > 0.5 && px < 0.011) hairs = mix(0.5, rows(uv.y * 54.0 + a1.x * 3.0).x, seen(54.0, px));
 		d = 0.97 + (0.09 * (a1.x - 0.5) + 0.1 * (hairs - 0.5)) * bs;
 		g = a1.yz * vec2(0.02, 0.045) * bs;
 		rough = 0.8;

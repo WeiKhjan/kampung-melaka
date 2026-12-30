@@ -64,8 +64,9 @@ static func make(k: int) -> Node3D:
 		n.add_child(i)
 	return n
 
-## going = its speed; standing still it sits down, looks about and flicks its tail.
-static func pose(n: Node3D, going: float, t: float) -> void:
+## going = its speed; standing still it sits down, looks about and flicks its tail. rest: 1 curled up asleep, 2 the long
+## stretch after a nap (front down, rump up); `at`: whom it looks at while it sits (a turn of the head, radians; 9 = nobody).
+static func pose(n: Node3D, going: float, t: float, rest := 0, at := 9.0) -> void:
 	var sit: float = move_toward(float(n.get_meta(&"sit", 0.0)), 0.0 if going > 0.0 else 1.0, 0.05)
 	n.set_meta(&"sit", sit)
 	var w := t * (9.0 + going * 7.0)
@@ -83,3 +84,33 @@ static func pose(n: Node3D, going: float, t: float) -> void:
 	var tail := n.get_child(4) as Node3D
 	tail.position = Vector3(0, lerpf(0.082, 0.02, sit), lerpf(-0.062, -0.05, sit))
 	tail.rotation = Vector3(-1.1 * sit, 0, sin(t * 1.9) * 0.4 + sin(t * 0.7) * 0.3)
+	if at < 9.0:
+		head.rotation.y = lerp_angle(head.rotation.y, clampf(at, -1.3, 1.3), 0.6 * sit)
+	var front := n.get_child(1) as Node3D
+	front.position = Vector3(0, 0.052, 0.042)
+	body.scale = Vector3.ONE
+	var nap: float = move_toward(float(n.get_meta(&"nap", 0.0)), 1.0 if rest == 1 else 0.0, 0.04)
+	var long: float = move_toward(float(n.get_meta(&"long", 0.0)), 1.0 if rest == 2 else 0.0, 0.06)
+	n.set_meta(&"nap", nap)
+	n.set_meta(&"long", long)
+	if nap > 0.0:   # curled up on its paws, the tail round it, breathing slowly
+		body.rotation.x = lerpf(body.rotation.x, 0.0, nap)
+		body.position = body.position.lerp(Vector3(0, 0.038, 0), nap)
+		body.scale = Vector3(1.0 + 0.12 * nap, 1.0 + 0.05 * nap * sin(t * 1.7), 1.0 - 0.1 * nap)
+		front.rotation.x = lerpf(front.rotation.x, -1.35, nap)
+		front.position = front.position.lerp(Vector3(0, 0.014, 0.03), nap)
+		head.position = head.position.lerp(Vector3(0.014, 0.05, 0.056), nap)
+		head.rotation = head.rotation.lerp(Vector3(0.45, 0.75, 0.2), nap)
+		tail.position = tail.position.lerp(Vector3(0.012, 0.016, -0.05), nap)
+		tail.rotation = tail.rotation.lerp(Vector3(-1.5, 0, -1.9), nap)
+	if long > 0.0:   # front paws far out and the chest down, the rump and the tail up
+		body.rotation.x = lerpf(body.rotation.x, 0.42, long)
+		body.position = body.position.lerp(Vector3(0, 0.064, 0), long)
+		front.rotation.x = lerpf(front.rotation.x, -1.05, long)
+		front.position = front.position.lerp(Vector3(0, 0.03, 0.05), long)
+		hind.rotation.x = lerpf(hind.rotation.x, 0.0, long)
+		hind.position = hind.position.lerp(Vector3(0, 0.052, -0.042), long)
+		head.position = head.position.lerp(Vector3(0, 0.07, 0.088), long)
+		head.rotation = head.rotation.lerp(Vector3(-0.35, 0, 0), long)
+		tail.position = tail.position.lerp(Vector3(0, 0.1, -0.06), long)
+		tail.rotation = tail.rotation.lerp(Vector3(0.35, 0, 0), long)

@@ -39,7 +39,7 @@ static func _plait(h: MB, x: float, y: float, z: float, tie: Color) -> void:
 		pts.append(Vector3(x + (0.004 if k % 2 == 0 else -0.004), y - 0.024 * k, z - 0.006 * sin(k * 0.38)))
 		radii.append(0.021 - k * 0.0009 if not end else (0.016 if k == 8 else 0.005))
 		cols.append(tie if end else Chars.HAIR.lightened(0.055 * (k % 2)))
-	Chars._tail(h, Anim.B.SOFT_H, pts, radii, cols, MB.COL, 6)
+	Chars._tail(h, Anim.B.SOFT_H, pts, radii, cols, MB.HAIR, 6)
 
 ## Radial slats, bound rim and a double-walled shade. The two porters in the
 ## supplied print have different crowns, one very shallow and one pointed.
@@ -49,12 +49,12 @@ static func _shade(h: MB, radius: float, rise: float, edge: Color, straw: Color)
 	h.lathe(PackedVector2Array([Vector2(0.112, 0.026), Vector2(radius, -0.008), Vector2(radius, 0.003)]), 0, 0, 0, straw.darkened(0.36), MB.WEAVE, 18)
 	h.lathe(PackedVector2Array([Vector2(radius, 0.002), Vector2(radius * 0.65, rise * 0.39), Vector2(0.046, rise - 0.01), Vector2(0.001, rise)]), 0, 0, 0, straw, MB.PANDAN, 18)
 	Chars._fine(h, first, 1.65)
-	h.torus(radius, 0.007, 0, -0.001, 0, edge, MB.COL, 18, 4)
+	h.torus(radius, 0.007, 0, -0.001, 0, edge, MB.COTTON, 18, 4)
 	for k in 9:
 		var a := TAU * k / 9.0
 		var r := Vector3(cos(a), 0, sin(a))
-		h.tube(PackedVector3Array([r * (radius - 0.004) + Vector3.UP * 0.006, r * (radius * 0.65) + Vector3.UP * (rise * 0.39 + 0.003), r * 0.037 + Vector3.UP * (rise - 0.005)]), 0.0025, straw.darkened(0.34), MB.COL, 3, -1.0, 0.1, false)
-	h.cyl(0.018, 0.039, 0.015, 0, rise - 0.006, 0, edge, MB.COL, 9)
+		h.tube(PackedVector3Array([r * (radius - 0.004) + Vector3.UP * 0.006, r * (radius * 0.65) + Vector3.UP * (rise * 0.39 + 0.003), r * 0.037 + Vector3.UP * (rise - 0.005)]), 0.0025, straw.darkened(0.34), MB.ROPE, 3, -1.0, 0.1, false)
+	h.cyl(0.018, 0.039, 0.015, 0, rise - 0.006, 0, edge, MB.COTTON, 9)
 	h.reset()
 
 static func _band(h: MB, hl: Chars.Loft, col: Color, thread: Color) -> void:
@@ -77,7 +77,7 @@ static func head(h: MB, hl: Chars.Loft, style: String, top: Color, cloth: Color,
 			_shade(h, 0.246 if flat else 0.22, 0.087 if flat else 0.153, cloth, Chars.CANE.lightened(0.1) if flat else Chars.CANE)
 		else:
 			Chars._strands(h, hl, 0.224, 0.016)
-			Chars._ball(h, 0.065, 0, 0.262, -0.094, hair, MB.COL, Vector3(1.1, 0.88, 1))
+			Chars._ball(h, 0.065, 0, 0.262, -0.094, hair, MB.HAIR, Vector3(1.1, 0.88, 1))
 			h.torus(0.053, 0.01, 0, 0.248, -0.085, cloth, MB.CLOTH, 12, 4, Vector3(-0.42, 0, 0))
 			Chars._tail(h, Anim.B.SOFT_H, [Vector3(0, 0.245, -0.141), Vector3(0.018, 0.177, -0.175), Vector3(0.02, 0.079, -0.166)], [0.011, 0.015, 0.01], cloth, MB.CLOTH, 5)
 		return
@@ -90,7 +90,7 @@ static func head(h: MB, hl: Chars.Loft, style: String, top: Color, cloth: Color,
 				Chars._fold(h, Vector3(side * 0.07, 0.217, 0.061), Vector3(-0.23, side * 0.3, -side * 0.66), 0.081, 0.142, -0.045, cloth, MB.CLOTH, Chars.GOLD)
 		"scribe", "boatman":
 			var peak := style != "boatman"
-			Chars._wrap(h, hl, top if style == "scribe" else cloth, 2)
+			Chars._wrap(h, hl, top if style == "scribe" else cloth, 2, (Chars._tm if style == "scribe" else Chars._cm))
 			if peak:
 				Chars._fold(h, Vector3(-0.03, 0.242, 0.095), Vector3(-0.12, 0.22, 0.51), 0.09, 0.126, -0.03, cloth, MB.SONGKET, Chars.GOLD)
 			else:
@@ -102,25 +102,25 @@ static func head(h: MB, hl: Chars.Loft, style: String, top: Color, cloth: Color,
 				_blossom(h, Vector3(-0.153, 0.2, 0.134), Chars.JASMINE if style == "garden" else cloth, 0.019)
 		"dyer", "spice":
 			if style == "dyer":
-				Chars._wrap(h, hl, cloth, 3)
+				Chars._wrap(h, hl, cloth, 3, Chars._cm)
 				h.torus(0.152, 0.009, 0, 0.219, -0.006, top, MB.CLOTH, 14, 4, Vector3(-0.16, 0.1, 0.21))
 				Chars._fold(h, Vector3(0.108, 0.212, 0.062), Vector3(0.18, 0.3, -0.48), 0.036, 0.081, -0.025, cloth, MB.CLOTH, top)
 			else:
-				Chars._ball(h, 0.055, 0, 0.225, -0.123, hair)
+				Chars._ball(h, 0.055, 0, 0.225, -0.123, hair, MB.HAIR)
 				hl.shell(h, 0, TAU, hl.uy(0.176), hl.uy(0.2), 0.019, 16, 1, Chars.JASMINE)
 				Chars._ball(h, 0.023, 0.145, 0.192, 0.05, Chars.JASMINE)
 		"river", "rattan":
 			_band(h, hl, cloth, top if style == "river" else Chars.SILVER)
 			if style == "river":
-				Chars._ball(h, 0.047, 0, 0.273, -0.06, hair)
-				h.torus(0.041, 0.008, 0, 0.279, -0.06, cloth, MB.COL, 10, 3)
+				Chars._ball(h, 0.047, 0, 0.273, -0.06, hair, MB.HAIR)
+				h.torus(0.041, 0.008, 0, 0.279, -0.06, cloth, Chars._cm, 10, 3)
 			else:
-				Chars._tail(h, Anim.B.SOFT_H, [Vector3(0, 0.178, -0.14), Vector3(0, 0.095, -0.151), Vector3(0, 0.026, -0.134)], [0.057, 0.055, 0.027], hair, MB.COL, 8)
+				Chars._tail(h, Anim.B.SOFT_H, [Vector3(0, 0.178, -0.14), Vector3(0, 0.095, -0.151), Vector3(0, 0.026, -0.134)], [0.057, 0.055, 0.027], hair, MB.HAIR, 8)
 		"porcelain", "needle":
 			var pair := style == "porcelain"
 			for s in ([-1.0, 1.0] if pair else [0.0]):
 				var x := float(s) * 0.112
-				Chars._ball(h, 0.056 if pair else 0.073, x, 0.243 if pair else 0.27, -0.058, hair, MB.COL, Vector3(1, 1.08, 0.96))
+				Chars._ball(h, 0.056 if pair else 0.073, x, 0.243 if pair else 0.27, -0.058, hair, MB.HAIR, Vector3(1, 1.08, 0.96))
 				h.torus(0.039 if pair else 0.055, 0.008, x, 0.227 if pair else 0.255, -0.052, cloth, MB.CLOTH, 10, 4)
 			_blossom(h, Vector3(-0.12, 0.218, 0.065), cloth, 0.022)
 			h.tube(PackedVector3Array([Vector3(-0.16, 0.263, 0.042), Vector3(0.071, 0.213, -0.021)]), 0.005, Chars.GOLD, MB.GOLD, 5)
@@ -128,7 +128,7 @@ static func head(h: MB, hl: Chars.Loft, style: String, top: Color, cloth: Color,
 		_:
 			var high := style in ["orchid", "weaver", "shuttle", "indigo"]
 			if high:
-				Chars._ball(h, 0.067, 0, 0.261, -0.081, hair, MB.COL, Vector3(1.22, 1, 1))
+				Chars._ball(h, 0.067, 0, 0.261, -0.081, hair, MB.HAIR, Vector3(1.22, 1, 1))
 				h.torus(0.059, 0.01, 0, 0.251, -0.075, cloth, MB.CLOTH, 12, 4)
 			else:
 				_plait(h, 0.045, 0.147, -0.155, cloth)
@@ -144,7 +144,7 @@ static func head(h: MB, hl: Chars.Loft, style: String, top: Color, cloth: Color,
 			if style == "beads":
 				for side: float in [-1, 1]:
 					for k in 6:
-						Chars._ball(h, 0.011, side * 0.158, 0.168 - k * 0.022, 0.074, [cloth, Chars.JASMINE, Chars.GOLD][k % 3], MB.COL, Vector3.ONE, 6, 3)
+						Chars._ball(h, 0.011, side * 0.158, 0.168 - k * 0.022, 0.074, [cloth, Chars.JASMINE, Chars.GOLD][k % 3], Chars._cm, Vector3.ONE, 6, 3)
 			_blossom(h, Vector3(-0.125, 0.204 if high else 0.154, 0.085), cloth, 0.021)
 			if style in ["orchid", "jasmine", "beads"]:
 				_blossom(h, Vector3(-0.148, 0.17 if high else 0.124, 0.065), Chars.JASMINE, 0.013)
@@ -165,22 +165,22 @@ static func gear(b: MB, style: String, top: Color, cloth: Color) -> void:
 		b.lathe(PackedVector2Array([Vector2(0.03, 0.093), Vector2(0.046, 0.106), Vector2(r, y), Vector2(r - 0.01, y + 0.003), Vector2(0.015, y - 0.027)]), 0, 0, z, cane, MB.WEAVE, 10)
 		Chars._fine(b, first, 2.4)
 		for k in 3:
-			b.torus(lerpf(0.046, r, k * 0.5), 0.005, 0, lerpf(0.109, y, k * 0.5), z, cloth if k == 1 else wood, MB.COL, 10, 3)
+			b.torus(lerpf(0.046, r, k * 0.5), 0.005, 0, lerpf(0.109, y, k * 0.5), z, cloth if k == 1 else wood, MB.ROPE, 10, 3)
 		for k in 5:
 			var x := (k - 2) * 0.02
 			var p := Vector3(x * 1.45, y + 0.04 + 0.012 * (k % 2), z - 0.024)
 			if style == "rattan" or style == "harvest":
-				b.tube(PackedVector3Array([Vector3(x, y - 0.025, z), p]), 0.005, cane, MB.COL, 4)
+				b.tube(PackedVector3Array([Vector3(x, y - 0.025, z), p]), 0.005, cane, MB.BAMBOO, 4)
 				Chars._ball(b, 0.012, p.x, p.y, p.z, MB.C("e4a438") if style == "harvest" else wood, MB.COL, Vector3(0.83, 2.3, 0.81), 6, 3)
 			else:
 				Chars._ball(b, 0.022, x, y, z - 0.018 * (k % 2), MB.C("428154"), MB.COL, Vector3(1, 1.5, 0.75), 6, 3)
 				Chars._ball(b, 0.014, x, p.y - 0.02, z - 0.025, cloth if style == "garden" else MB.C("b63827"), MB.COL, Vector3.ONE, 5, 3)
 		for side: float in [-1, 1]:
-			b.tube(PackedVector3Array([Vector3(side * 0.044, y, z), Vector3(side * 0.061, 0.308, 0), Vector3(side * 0.066, 0.225, 0.057), Vector3(side * 0.092, 0.155, -0.005), Vector3(side * 0.039, 0.11, z)]), 0.007, wood, MB.CLOTH, 4)
+			b.tube(PackedVector3Array([Vector3(side * 0.044, y, z), Vector3(side * 0.061, 0.308, 0), Vector3(side * 0.066, 0.225, 0.057), Vector3(side * 0.092, 0.155, -0.005), Vector3(side * 0.039, 0.11, z)]), 0.007, wood, MB.LEATHER, 4)
 	elif style in ["scribe", "weaver", "shuttle", "needle", "spice", "dyer"]:
 		var paper := style == "scribe"
 		var col := wood if paper else top.darkened(0.26)
-		b.box(0.136, 0.104, 0.058, 0, 0.126, -0.102, col, MB.CLOTH)
+		b.box(0.136, 0.104, 0.058, 0, 0.126, -0.102, col, MB.LEATHER if paper else MB.COTTON)
 		b.box(0.143, 0.047, 0.009, 0, 0.188, -0.135, cloth, MB.CLOTH)
 		b.box(0.024, 0.026, 0.01, 0, 0.179, -0.141, Chars.GOLD, MB.GOLD)
 		for k in 2:
@@ -191,14 +191,14 @@ static func gear(b: MB, style: String, top: Color, cloth: Color) -> void:
 				b.cyl(0.014, 0.014, 0.014, x, 0.268, -0.101, cane, MB.COL, 7)
 			else:
 				var ht := 0.056 - k * 0.018
-				b.cyl(0.021, 0.021, ht, x, 0.23, -0.101, col2, MB.COL, 8)
+				b.cyl(0.021, 0.021, ht, x, 0.23, -0.101, col2, MB.COL if paper else MB.ROPE, 8)
 				b.cyl(0.009, 0.009, 0.01, x, 0.23 + ht, -0.101, ink if paper else wood, MB.COL, 6)
-		b.tube(PackedVector3Array([Vector3(-0.055, 0.205, -0.11), Vector3(-0.068, 0.303, 0), Vector3(-0.047, 0.274, 0.065), Vector3(0.026, 0.227, 0.091), Vector3(0.084, 0.174, 0.057), Vector3(0.062, 0.146, -0.105)]), 0.009, col, MB.CLOTH, 5)
+		b.tube(PackedVector3Array([Vector3(-0.055, 0.205, -0.11), Vector3(-0.068, 0.303, 0), Vector3(-0.047, 0.274, 0.065), Vector3(0.026, 0.227, 0.091), Vector3(0.084, 0.174, 0.057), Vector3(0.062, 0.146, -0.105)]), 0.009, col, MB.LEATHER if paper else MB.COTTON, 5)
 	elif style in ["boatman", "river"]:
 		# A coil of line on the shoulder, lashed at the top.
 		for k in 3:
-			b.torus(0.067 - k * 0.013, 0.0075, 0.038, 0.19, -0.101, cane, MB.COL, 12, 4, Vector3(PI * 0.5, 0.12, 0))
+			b.torus(0.067 - k * 0.013, 0.0075, 0.038, 0.19, -0.101, cane, MB.ROPE, 12, 4, Vector3(PI * 0.5, 0.12, 0))
 		b.box(0.025, 0.044, 0.031, 0.038, 0.222, -0.102, cloth, MB.CLOTH)
-		b.tube(PackedVector3Array([Vector3(0.04, 0.239, -0.105), Vector3(0.059, 0.303, 0), Vector3(0.062, 0.241, 0.077), Vector3(0.09, 0.164, 0.021)]), 0.008, cane, MB.CLOTH, 5)
+		b.tube(PackedVector3Array([Vector3(0.04, 0.239, -0.105), Vector3(0.059, 0.303, 0), Vector3(0.062, 0.241, 0.077), Vector3(0.09, 0.164, 0.021)]), 0.008, cane, MB.ROPE, 5)
 	if b.solid.v.size() > start:
 		Chars._rigid(b, start, Anim.B.CHEST)
