@@ -603,27 +603,29 @@ func _icon_mesh(key: String) -> Mesh:
 	match key:
 		"padi":
 			# a tied sheaf: bold and golden, so that it still reads at 20 px
-			b.cyl(0.11, 0.2, 0.42, 0, 0.0, 0, Color(0.86, 0.66, 0.2), MB.COL, 9)
-			b.cyl(0.15, 0.11, 0.2, 0, 0.42, 0, Color(0.9, 0.72, 0.24), MB.COL, 9)
-			b.cyl(0.135, 0.135, 0.07, 0, 0.36, 0, Color(0.7, 0.2, 0.14), MB.COL, 9)
+			b.cyl(0.11, 0.2, 0.42, 0, 0.0, 0, Color(0.86, 0.66, 0.2), MB.THATCH, 9)
+			b.cyl(0.15, 0.11, 0.2, 0, 0.42, 0, Color(0.9, 0.72, 0.24), MB.THATCH, 9)
+			b.cyl(0.135, 0.135, 0.07, 0, 0.36, 0, Color(0.7, 0.2, 0.14), MB.ROPE, 9)
 			for i in 10:
 				b.frond(0.46, 0.15, 0.75, 0, 0.56, 0, TAU * i / 10.0 + 0.2, 0.75, Color(0.93, 0.74, 0.2), Color(1.0, 0.9, 0.42))
 			for i in 5:
 				b.frond(0.34, 0.13, 0.4, 0, 0.6, 0, TAU * i / 5.0, 1.25, Color(0.96, 0.8, 0.26), Color(1.0, 0.93, 0.5))
 		"ikan":
-			b.sph(0.3, 0, 0.35, 0, Color(0.55, 0.72, 0.85), MB.COL, Vector3(1.45, 0.72, 0.42), 12, 7)
-			b.sph(0.22, 0.05, 0.3, 0, Color(0.92, 0.95, 0.97), MB.COL, Vector3(1.4, 0.55, 0.44), 10, 5)
-			b.box(0.2, 0.34, 0.03, -0.5, 0.18, 0, Color(0.4, 0.58, 0.75), MB.COL, Vector3(0, 0, 0.0))
+			var fine := b.mark()
+			b.sph(0.3, 0, 0.35, 0, Color(0.55, 0.72, 0.85), MB.SCALE, Vector3(1.45, 0.72, 0.42), 12, 7)
+			b.sph(0.22, 0.05, 0.3, 0, Color(0.92, 0.95, 0.97), MB.SCALE, Vector3(1.4, 0.55, 0.44), 10, 5)
+			b.pattern(fine, 1.0, true)
+			b.box(0.2, 0.34, 0.03, -0.5, 0.18, 0, Color(0.4, 0.58, 0.75), MB.SCALE, Vector3(0, 0, 0.0))
 			b.box(0.2, 0.12, 0.03, -0.05, 0.54, 0, Color(0.4, 0.58, 0.75))
 			b.sph(0.04, 0.3, 0.4, 0.11, Color(0.08, 0.08, 0.1), MB.COL, Vector3.ONE, 6, 4)
 		"daging":
-			b.sph(0.27, 0.08, 0.42, 0, Color(0.72, 0.36, 0.2), MB.COL, Vector3(1.25, 0.95, 0.85), 10, 6)
+			b.sph(0.27, 0.08, 0.42, 0, Color(0.72, 0.36, 0.2), MB.PEEL, Vector3(1.25, 0.95, 0.85), 10, 6)
 			b.cyl(0.05, 0.05, 0.42, -0.42, 0.18, 0, Color(0.96, 0.94, 0.88), MB.COL, 7, Vector3(0, 0, -0.9))
 			b.sph(0.085, -0.46, 0.2, 0, Color(0.96, 0.94, 0.88), MB.COL, Vector3.ONE, 7, 5)
 		"kayu":
 			for k in 3:
 				b.cyl(0.14, 0.14, 0.8, -0.4, 0.14, -0.15 + k * 0.29 - 0.14, Color(0.6, 0.45, 0.3), MB.WOOD, 9, Vector3(0, 0, -PI * 0.5))
-				b.cyl(0.11, 0.11, 0.01, 0.4, 0.14 - 0.0, -0.29 + k * 0.29, Color(0.85, 0.72, 0.5), MB.COL, 9, Vector3(0, 0, -PI * 0.5))
+				Props.end_grain(b, Vector3(0.411, 0.14, -0.29 + k * 0.29), Vector3.RIGHT, 0.11, Color(0.85, 0.72, 0.5), 0.4)
 			for k in 2:
 				b.cyl(0.14, 0.14, 0.8, -0.4, 0.39, -0.145 + k * 0.29, Color(0.55, 0.4, 0.26), MB.WOOD, 9, Vector3(0, 0, -PI * 0.5))
 		"tarah":
@@ -631,32 +633,32 @@ func _icon_mesh(key: String) -> Mesh:
 			var pale := Color(0.95, 0.8, 0.52)
 			for k in 3:
 				b.box(0.86, 0.2, 0.2, 0.0, 0.0, -0.27 + k * 0.27, pale.darkened(0.05 * k), MB.WOOD)
-				b.box(0.012, 0.15, 0.15, 0.435, 0.025, -0.27 + k * 0.27, Color(0.8, 0.6, 0.36), MB.COL)
+				b.box(0.012, 0.15, 0.15, 0.435, 0.025, -0.27 + k * 0.27, Color(0.8, 0.6, 0.36), MB.WOOD)
 			for k in 2:
 				b.box(0.2, 0.2, 0.78, -0.2 + k * 0.4, 0.205, 0.0, pale.lightened(0.06 * k), MB.WOOD)
-				b.box(0.15, 0.15, 0.012, -0.2 + k * 0.4, 0.23, 0.395, Color(0.8, 0.6, 0.36), MB.COL)
+				b.box(0.15, 0.15, 0.012, -0.2 + k * 0.4, 0.23, 0.395, Color(0.8, 0.6, 0.36), MB.WOOD)
 			b.box(0.86, 0.2, 0.2, 0.0, 0.41, 0.0, pale, MB.WOOD)
-			b.box(0.012, 0.15, 0.15, 0.435, 0.435, 0.0, Color(0.8, 0.6, 0.36), MB.COL)
+			b.box(0.012, 0.15, 0.15, 0.435, 0.435, 0.0, Color(0.8, 0.6, 0.36), MB.WOOD)
 		"arang":
 			# a basket heaped with charcoal, a few pieces fallen before it
 			var coal := Color(0.13, 0.12, 0.14)
 			b.cyl(0.38, 0.27, 0.3, 0, 0, 0, Color(0.66, 0.5, 0.3), MB.WEAVE, 12)
-			b.torus(0.38, 0.035, 0, 0.3, 0, Color(0.48, 0.34, 0.2), MB.COL, 12, 4)
-			b.sph(0.35, 0, 0.3, 0, coal, MB.COL, Vector3(1, 0.5, 1), 10, 5)
+			b.torus(0.38, 0.035, 0, 0.3, 0, Color(0.48, 0.34, 0.2), MB.ROPE, 12, 4)
+			b.sph(0.35, 0, 0.3, 0, coal, MB.EARTH, Vector3(1, 0.5, 1), 10, 5)
 			for k in 9:
 				var a := k * 2.4
 				var q := 0.08 + 0.2 * float(k % 3) / 2.0
-				b.box(0.15, 0.12, 0.13, cos(a) * q, 0.36 + 0.1 * (1.0 - float(k % 3) / 2.0), sin(a) * q, coal.lightened(0.05 + 0.05 * (k % 3)), MB.COL, Vector3(0.3 * k, a, 0.25))
-			b.cyl(0.055, 0.06, 0.34, -0.12, 0.5, 0.0, coal.lightened(0.12), MB.COL, 6, Vector3(0.5, 0.6, 1.1))
-			b.box(0.14, 0.1, 0.12, 0.36, 0.0, 0.36, coal.lightened(0.08), MB.COL, Vector3(0, 0.6, 0))
-			b.box(0.1, 0.08, 0.1, 0.16, 0.0, 0.46, coal.lightened(0.14), MB.COL, Vector3(0, 0.2, 0))
+				b.box(0.15, 0.12, 0.13, cos(a) * q, 0.36 + 0.1 * (1.0 - float(k % 3) / 2.0), sin(a) * q, coal.lightened(0.05 + 0.05 * (k % 3)), MB.WOOD, Vector3(0.3 * k, a, 0.25))
+			b.cyl(0.055, 0.06, 0.34, -0.12, 0.5, 0.0, coal.lightened(0.12), MB.WOOD, 6, Vector3(0.5, 0.6, 1.1))
+			b.box(0.14, 0.1, 0.12, 0.36, 0.0, 0.36, coal.lightened(0.08), MB.WOOD, Vector3(0, 0.6, 0))
+			b.box(0.1, 0.08, 0.1, 0.16, 0.0, 0.46, coal.lightened(0.14), MB.WOOD, Vector3(0, 0.2, 0))
 		"serat", "kain", "kain_celup":
 			ModelsCloth.icon(b, key)
 		"rempah":
 			b.cyl(0.36, 0.26, 0.26, 0, 0, 0, Color(0.72, 0.58, 0.36), MB.WEAVE, 12)
-			b.sph(0.33, 0, 0.26, 0, Color(0.16, 0.12, 0.1), MB.COL, Vector3(1, 0.35, 1), 10, 5)
+			b.sph(0.33, 0, 0.26, 0, Color(0.16, 0.12, 0.1), MB.CLAY, Vector3(1, 0.35, 1), 10, 5)
 			for k in 3:
-				b.cyl(0.0, 0.07, 0.4, -0.12 + k * 0.12, 0.3, 0.05, Color(0.85, 0.15, 0.1), MB.COL, 7, Vector3(0.9, k * 0.8, 0.3))
+				b.cyl(0.0, 0.07, 0.4, -0.12 + k * 0.12, 0.3, 0.05, Color(0.85, 0.15, 0.1), MB.PEEL, 7, Vector3(0.9, k * 0.8, 0.3))
 		"timah":
 			# a stack of tin ingots, the top one cast as a tortoise in the old "animal money" manner
 			var tin := Color(0.66, 0.7, 0.76)
@@ -676,9 +678,9 @@ func _icon_mesh(key: String) -> Mesh:
 		"seri":
 			for k in 5:
 				var a := TAU * k / 5.0
-				b.sph(0.22, cos(a) * 0.24, 0.3, sin(a) * 0.24, Color(0.9, 0.16, 0.2), MB.COL, Vector3(1, 0.35, 0.8), 8, 5)
-			b.cyl(0.03, 0.05, 0.36, 0, 0.3, 0, Color(0.98, 0.85, 0.3), MB.COL, 6)
-			b.sph(0.07, 0, 0.68, 0, Color(1.0, 0.9, 0.3), MB.COL, Vector3.ONE, 6, 4)
+				b.sph(0.22, cos(a) * 0.24, 0.3, sin(a) * 0.24, Color(0.9, 0.16, 0.2), MB.PEEL, Vector3(1, 0.35, 0.8), 8, 5)
+			b.cyl(0.03, 0.05, 0.36, 0, 0.3, 0, Color(0.98, 0.85, 0.3), MB.PEEL, 6)
+			b.sph(0.07, 0, 0.68, 0, Color(1.0, 0.9, 0.3), MB.PEEL, Vector3.ONE, 6, 4)
 			b.frond(0.5, 0.3, 0.3, 0, 0.1, 0, 0.6, 0.3, Color(0.25, 0.55, 0.25), Color(0.4, 0.7, 0.3), true)
 		"hit":
 			b.box(0.1, 0.7, 0.1, 0, 0, 0, Color(0.9, 0.9, 0.95), MB.GOLD, Vector3(0, 0, 0.6))
@@ -691,31 +693,31 @@ func _icon_mesh(key: String) -> Mesh:
 				var fan := right.rotated(Vector3.UP, (k - 1) * -0.3)
 				var red := Color(0.86, 0.13, 0.1).lightened(0.06 * k)
 				b.tube(PackedVector3Array([c - fan * 0.36, c - fan * 0.12 + Vector3(0, 0.035, 0), c + fan * 0.16 + Vector3(0, 0.02, 0), c + fan * 0.36 + Vector3(0, 0.1, 0), c + fan * 0.45 + Vector3(0, 0.2, 0)]), 0.085, red, MB.GLAZE, 7, 0.012)
-				b.tube(PackedVector3Array([c - fan * 0.34, c - fan * 0.43 + Vector3(0, 0.03, 0), c - fan * 0.5 + Vector3(0, 0.1, 0)]), 0.05, Color(0.3, 0.55, 0.2), MB.COL, 6, 0.018)
+				b.tube(PackedVector3Array([c - fan * 0.34, c - fan * 0.43 + Vector3(0, 0.03, 0), c - fan * 0.5 + Vector3(0, 0.1, 0)]), 0.05, Color(0.3, 0.55, 0.2), MB.PEEL, 6, 0.018)
 		"makanan":
 			# a meal on a banana leaf: rice, sambal, half an egg, cucumber, fried anchovies
-			b.sph(0.5, 0, 0.0, 0, Color(0.25, 0.55, 0.24), MB.COL, Vector3(1.0, 0.07, 0.78), 14, 4)
+			b.sph(0.5, 0, 0.0, 0, Color(0.25, 0.55, 0.24), MB.PEEL, Vector3(1.0, 0.07, 0.78), 14, 4)
 			b.box(0.96, 0.012, 0.03, 0, 0.034, 0, Color(0.5, 0.72, 0.36))
-			b.sph(0.25, -0.05, 0.03, -0.05, Color(0.98, 0.97, 0.92), MB.COL, Vector3(1.0, 0.8, 1.0), 12, 6)
+			b.sph(0.25, -0.05, 0.03, -0.05, Color(0.98, 0.97, 0.92), MB.EARTH, Vector3(1.0, 0.8, 1.0), 12, 6)
 			b.sph(0.12, 0.3, 0.035, 0.12, Color(0.75, 0.14, 0.08), MB.GLAZE, Vector3(1.0, 0.5, 1.0), 9, 5)
 			b.sph(0.115, 0.14, 0.035, 0.27, Color(0.99, 0.98, 0.95), MB.COL, Vector3(1.0, 0.5, 1.25), 9, 5)
 			b.sph(0.062, 0.14, 0.075, 0.27, Color(0.98, 0.76, 0.18), MB.COL, Vector3(1.0, 0.5, 1.0), 8, 4)
 			for k in 3:
-				b.cyl(0.075, 0.075, 0.022, -0.36 + k * 0.07, 0.035 + k * 0.012, 0.2 - k * 0.07, Color(0.72, 0.87, 0.55), MB.COL, 10, Vector3(0.25, 0, 0.3))
+				b.cyl(0.075, 0.075, 0.022, -0.36 + k * 0.07, 0.035 + k * 0.012, 0.2 - k * 0.07, Color(0.72, 0.87, 0.55), MB.PEEL, 10, Vector3(0.25, 0, 0.3))
 			for k in 4:
-				b.box(0.13, 0.02, 0.03, 0.3 + (k % 2) * 0.05, 0.04 + k * 0.012, -0.2 + k * 0.035, Color(0.72, 0.52, 0.3), MB.COL, Vector3(0, k * 0.9, 0))
+				b.box(0.13, 0.02, 0.03, 0.3 + (k % 2) * 0.05, 0.04 + k * 0.012, -0.2 + k * 0.035, Color(0.72, 0.52, 0.3), MB.PEEL, Vector3(0, k * 0.9, 0))
 		"air":   # tavern: one bright drop over a full bowl
-			b.lathe(PackedVector2Array([Vector2(0.14, 0), Vector2(0.32, 0.08), Vector2(0.4, 0.2), Vector2(0.36, 0.2)]), 0, 0, 0, Color(0.8, 0.45, 0.28), MB.COL, 18)
+			b.lathe(PackedVector2Array([Vector2(0.14, 0), Vector2(0.32, 0.08), Vector2(0.4, 0.2), Vector2(0.36, 0.2)]), 0, 0, 0, Color(0.8, 0.45, 0.28), MB.CLAY, 18)
 			b.cyl(0.37, 0.37, 0.02, 0, 0.17, 0, Color(0.3, 0.7, 0.95), MB.GLAZE, 18)
 			b.lathe(PackedVector2Array([Vector2(0.0, 0), Vector2(0.13, 0.03), Vector2(0.215, 0.13), Vector2(0.2, 0.26), Vector2(0.11, 0.42), Vector2(0.04, 0.56), Vector2(0.0, 0.64)]), 0, 0.2, 0, Color(0.16, 0.55, 0.95), MB.GLAZE, 18)
 		"tuak":
 			# a jar of rice wine with its cloth cover, and a bamboo cup
 			var clay := Color(0.55, 0.33, 0.2)
 			b.lathe(PackedVector2Array([Vector2(0.16, 0), Vector2(0.3, 0.14), Vector2(0.33, 0.34), Vector2(0.24, 0.52), Vector2(0.15, 0.6), Vector2(0.17, 0.67)]), -0.12, 0, -0.12, clay, MB.GLAZE, 14)
-			b.sph(0.19, -0.12, 0.66, -0.12, Color(0.95, 0.9, 0.78), MB.CLOTH, Vector3(1.0, 0.5, 1.0), 10, 5)
-			b.torus(0.165, 0.02, -0.12, 0.645, -0.12, Color(0.75, 0.2, 0.15), MB.COL, 12, 5)
-			b.cyl(0.115, 0.105, 0.3, 0.3, 0, 0.3, Color(0.72, 0.74, 0.36), MB.COL, 10)
-			b.cyl(0.118, 0.118, 0.03, 0.3, 0.1, 0.3, Color(0.52, 0.56, 0.24), MB.COL, 10)
+			b.sph(0.19, -0.12, 0.66, -0.12, Color(0.95, 0.9, 0.78), MB.COTTON, Vector3(1.0, 0.5, 1.0), 10, 5)
+			b.torus(0.165, 0.02, -0.12, 0.645, -0.12, Color(0.75, 0.2, 0.15), MB.ROPE, 12, 5)
+			b.cyl(0.115, 0.105, 0.3, 0.3, 0, 0.3, Color(0.72, 0.74, 0.36), MB.BAMBOO, 10)
+			b.cyl(0.118, 0.118, 0.03, 0.3, 0.1, 0.3, Color(0.52, 0.56, 0.24), MB.BAMBOO, 10)
 			b.cyl(0.09, 0.09, 0.012, 0.3, 0.292, 0.3, Color(0.96, 0.95, 0.88), MB.COL, 10)
 		"keris":
 			# the wavy dagger, drawn and held point up, flat towards the camera
