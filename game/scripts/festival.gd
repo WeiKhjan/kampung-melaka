@@ -67,6 +67,8 @@ class Part extends RefCounted:
 	var next_t := 0.0
 	var next_k := 0
 	var again := 0.0
+	var turn := 99.0           # turned to somebody they talk with (FestTalk), instead of `face`; 99 = to nobody
+	var say := ""              # ...and what they do meanwhile ("talk", "listen"), instead of `anim`
 	var walled := false        # their mark is in the walls of some building, and was from the start
 
 ## Something going on: a scene, a procession. Subclasses are in fest_acts.gd.
@@ -1212,9 +1214,10 @@ func _part(p: Part, dt: float) -> void:
 				Chars.set_item(u.node, s, p.items[s])
 			Chars.set_seat(u.node, p.seat)
 		if p.mode == AT:
-			u.anim = fit(u, p.anim)
-			if p.face < 90.0:
-				u.node.rotation.y = lerp_angle(u.node.rotation.y, p.face, minf(1.0, dt * 6.0))
+			u.anim = fit(u, p.say if p.say != "" else p.anim)
+			var face := p.turn if p.turn < 90.0 else p.face
+			if face < 90.0:
+				u.node.rotation.y = lerp_angle(u.node.rotation.y, face, minf(1.0, dt * 6.0))
 			if not p.next.is_empty():
 				p.next_t -= dt
 				if p.next_t <= 0.0:

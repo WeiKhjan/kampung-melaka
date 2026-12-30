@@ -1256,6 +1256,8 @@ func _on_tap(sp: Vector2) -> void:
 		return
 	if man != null and not ui.sheet.visible:
 		sfx.play("tap")
+		if walk.bubbles.why.hurry(man):   # (they are in the middle of explaining something: the next line at once)
+			return
 		walk.open(man)
 		return
 	if walk.mode != "":
