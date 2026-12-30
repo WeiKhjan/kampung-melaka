@@ -975,6 +975,8 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 		return _extra(who.substr(1), "special", comms, near, fem)
 	if who == "kid":
 		return _extra("", "kid", comms, near, fem) if _count("kid") < kids_max() or _pooled("kid") else null
+	if who == "elder":   # a grandparent, for whom a scene has a part of their own (Staged.Tale: "old")
+		return _extra("", "elder", comms, near, fem) if _count("elder") < 3 or _pooled("elder") else null
 	var best: Agents.Unit = null
 	var bd := 1e9
 	var keeper: Agents.Unit = null   # of a shop, and last of all of the market: only if there is nobody else for the part
@@ -1047,7 +1049,7 @@ func _extra(kind: String, what: String, comms: Array, near: Vector2, fem: int) -
 	u.role = "extra"
 	u.comm = c
 	u.fem = f
-	var age := 0 if what == "kid" else (2 if what == "kin" and _serial % 3 == 0 else 1)
+	var age := 0 if what == "kid" else (2 if what == "elder" or (what == "kin" and _serial % 3 == 0) else 1)
 	u.variant = _serial % VillageDress.count(kind, age)
 	u.at = randf() * 10.0
 	u.director = self
