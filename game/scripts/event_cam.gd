@@ -45,6 +45,8 @@ var _had := ""                     # the panel that was open when it began
 var _aim := Vector3.INF            # where the camera is sent, and how near
 var _zoom := 0.0
 var _seen := false                 # the window has been set for these people
+var _least := 0.0                  # never nearer than this (the director's groups and journeys: Programme)
+var _cast: Array = []              # these people and nobody else (the director knows whom it shows)
 
 func _init(m: Node) -> void:
 	main = m
@@ -56,7 +58,7 @@ func _init(m: Node) -> void:
 	rig.tapped.connect(func(_at: Vector2) -> void: let_go())
 
 ## Off to an event: `where` is the place now, at any time it is asked (Vector3.INF: it is over).
-func go(where: Callable, zoom: float) -> void:
+func go(where: Callable, zoom: float, least := 0.0, cast: Array = []) -> void:
 	var p: Vector3 = where.call()
 	if p == Vector3.INF:
 		return
@@ -70,6 +72,8 @@ func go(where: Callable, zoom: float) -> void:
 	who = []
 	free = Rect2()
 	_ask = zoom
+	_least = least
+	_cast = cast
 	_p = p
 	_t = 0.0
 	_find_t = 0.0
@@ -166,6 +170,13 @@ func _look() -> void:
 				if _fits(u) and u.foe != null and u.pos.distance_to(p) < NEAR:
 					who.append(u)
 		return
+	if not _cast.is_empty():
+		who = []
+		for u: Agents.Unit in _cast:
+			if _fits(u) and u.pos.distance_to(p) < ABOUT:
+				who.append(u)
+		_one = _cast.size() == 1
+		return
 	if _one:
 		return
 	if a.kancil != null and _fits(a.kancil) and a.kancil.pos.distance_to(p) < 0.1:
@@ -237,8 +248,8 @@ func _frame(dt: float) -> void:
 	var b: Game.Bld = g.occ.get(Vector2i(_flat(_p).floor()))
 	if b != null and b.woe == "fire":
 		fire = b
-	var least := NEAREST if s.x > s.y else NEAREST_TALL
-	var only := _act == null and not _one and not _foe(_p)   # a place, not people: that is what the camera looks at
+	var least := maxf(NEAREST if s.x > s.y else NEAREST_TALL, _least)
+	var only := _act == null and not _one and not _foe(_p) and _cast.is_empty()   # a place, not people: that is what the camera looks at
 	var z := _ask
 	var box := Rect2()
 	var d := rig.dir()

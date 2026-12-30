@@ -1726,31 +1726,13 @@ static func check_moments(m: Node) -> void:
 	print("MOMENTS favourite in the save: ", kept.size() > 7 and bool(kept[7]))
 	if kept.size() < 8 or not bool(kept[7]):
 		bad += 1
-	# 6. sitting back: the camera finds somebody, names them, and lets go again
-	ui.set_hidden(true)
-	mo.start_tour()
+	# 6. sitting back: the director puts a picture up with its line of words, and lets go again (the whole of it: --check=sitback)
+	ui.sit_back()
 	await real.call(3.0)
-	var with_ := a.name_of(m.walk.who) if m.walk.who != null else "nobody"
-	print("MOMENTS sitting back: with %s, mode '%s', caption '%s'" % [with_, m.walk.mode, ui.tour_cap.text])
-	if m.walk.mode != "follow" or m.walk.who == null or ui.tour_cap.text == "":
+	var up: Shots.Shot = mo.show.now
+	print("MOMENTS sitting back: a picture of kind '%s', mode '%s', caption '%s'" % [up.kind if up != null else "", m.walk.mode, ui.tour_cap.text])
+	if not mo.touring or up == null or m.walk.mode != "" or ui.tour_cap.text == "":
 		bad += 1
-	if a.guards.is_empty():
-		print("MOMENTS bad: no warrior to sit back with")
-		bad += 1
-	else:   # the camera is with a warrior when there is no room for them any more: it goes on to somebody else
-		var left: Agents.Unit = a.guards[-1]
-		m.walk.open(left)
-		m.walk.follow()
-		mo._stay = 20.0
-		var many := g.troops
-		g.troops -= 1
-		a.sync()
-		await real.call(0.3)
-		if not left.gone or m.walk.who == left or m.walk.who == null:
-			print("MOMENTS bad: the camera stays with a warrior who is gone")
-			bad += 1
-		g.troops = many
-		a.sync()
 	ui.set_hidden(false)
 	await real.call(0.3)
 	print("MOMENTS and back: touring %s, mode '%s'" % [mo.touring, m.walk.mode])
@@ -2905,7 +2887,7 @@ static func check_shore(m: Node) -> void:
 		bad += 1
 	print("SHORE all well" if bad == 0 else "SHORE %d wrong" % bad)
 
-## --check=market: gold buys goods, goods sell for gold, goods swap for goods; never at a profit, never past what
+## --check=barter: gold buys goods, goods sell for gold, goods swap for goods; never at a profit, never past what
 ## the stores hold, and not without a trader (run with --placed=tukar).
 static func check_market(m: Node) -> void:
 	var g: Game = m.game

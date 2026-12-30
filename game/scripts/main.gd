@@ -404,7 +404,7 @@ func _ready() -> void:
 			await Review.check_shore(self)
 			get_tree().quit()
 			return
-		if arg("check") == "market":
+		if arg("check") == "barter":
 			await Review.check_market(self)
 			get_tree().quit()
 			return
@@ -608,6 +608,10 @@ func _ready() -> void:
 			await ReviewCustoms.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "market":
+			await ReviewMarket.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "sultan":
 			await ReviewSultan.check(self)
 			get_tree().quit()
@@ -676,6 +680,14 @@ func _ready() -> void:
 			return
 		if arg("small") != "":   # review: one kind of small animal out and under the camera, for a picture or a strip
 			await ReviewSmall.stage(self, arg("small"))
+		if arg("check") == "sitback":
+			await ReviewSitback.check(self)
+			get_tree().quit()
+			return
+		if arg("sitback") != "":   # review: one frame of every picture of a programme of sitting back, side by side
+			await ReviewSitback.strip(self, arg("shot"))
+			get_tree().quit()
+			return
 		if arg("talk") != "":   # review: the words of the people in the picture held over their heads, in each language
 			await ReviewTalk.pose(self, arg("talk"))
 			return
@@ -1150,6 +1162,8 @@ func _process(dt: float) -> void:
 func _on_tap(sp: Vector2) -> void:
 	if not playing:
 		return
+	if moments != null and moments.tap_spent():   # the tap that ended sitting back: the screen is back, and that is all
+		return
 	if not ui.placing.is_empty():
 		ui.place_tap(sp)
 		return
@@ -1215,6 +1229,11 @@ func _on_tap(sp: Vector2) -> void:
 ## walked or watched. False: nothing was open (Back then leaves the game, Escape does nothing).
 func _step_back() -> bool:
 	return (ui != null and ui.step_back()) or (walk != null and walk.back())
+
+## Everything the player does, before anybody else hears of it: sitting back ends at any touch (Moments).
+func _input(ev: InputEvent) -> void:
+	if moments != null and game != null and not Loading.busy:
+		moments.heard(ev)
 
 func _unhandled_key_input(ev: InputEvent) -> void:
 	if Desk.key(ev):

@@ -13,7 +13,7 @@ static func build(b: MB, id: String, lvl: int) -> void:
 		"ladang": ladang(b, lvl)
 		"kubur_cina": ModelsTown.kubur(b, lvl, 1)
 		"semaian": semaian(b, lvl)
-		"tukar": tukar(b, lvl)
+		"tukar": ModelsMarket.tukar(b, lvl)
 		"wakaf": wakaf(b, lvl)
 		"ikan_bakar": ikan_bakar(b, lvl)
 		"wayang": wayang(b, lvl)
@@ -182,64 +182,6 @@ static func ladang(b: MB, lvl: int) -> void:
 	b.cyl(0.012, 0.012, 0.5, 0.08, 0.0, 1.5, BAMBOO.darkened(0.3), MB.BAMBOO, 4)
 	for k in 3:
 		b.box(0.04, 0.05, 0.006, 0.5 + k * 0.3, 0.46 + 0.02 * k, 1.12 - k * 0.22, [Color(0.9, 0.3, 0.2), Color(0.95, 0.85, 0.4), Color(0.3, 0.5, 0.75)][k], MB.COTTON)
-
-## Barter market, 2 x 2. An open stall on a plank floor: the counter with its scales along the front, and something
-## of everything the kampung makes stacked round it, to be had for gold or for goods.
-# people: the trader stands behind the counter at z 0.84 (x 0.6..1.4) and faces +z; customers come to z 1.45.
-static func tukar(b: MB, lvl: int) -> void:
-	var wood := Color(0.5, 0.35, 0.22)
-	b.quad(1.92, 1.92, 1.0, 0.01, 1.0, EARTH.lightened(0.14), MB.EARTH)
-	b.box(1.66, 0.07, 1.06, 1.0, 0.0, 0.72, wood.lightened(0.08), MB.WOOD)
-	for x: float in [0.22, 1.78]:
-		b.cyl(0.028, 0.032, 1.02, x, 0.0, 0.24, wood.darkened(0.2), MB.WOOD, 6)
-		b.cyl(0.028, 0.032, 0.9, x, 0.0, 1.2, wood.darkened(0.2), MB.WOOD, 6)
-	b.roof(1.86, 0.36, 1.3, 1.0, 0.9, 0.72, Models._th(1), false, 0.3, 0.05, 0.04, 0.04, MB.THATCH)
-	# the awning over the customers: stripes of red and cream
-	for k in 8:
-		var x := 0.3 + k * 0.2
-		b.box(0.2, 0.014, 0.5, x, 0.76, 1.46, (Color(0.78, 0.2, 0.15) if k % 2 == 0 else Color(0.95, 0.9, 0.78)), MB.COTTON, Vector3(-0.3, 0, 0))
-	for x: float in [0.22, 1.78]:
-		b.cyl(0.014, 0.014, 0.72, x, 0.0, 1.7, BAMBOO.darkened(0.15), MB.BAMBOO, 5)
-	# the counter, a cloth over it, and the scales (dacing): a post, a beam and two pans
-	b.box(1.2, 0.3, 0.26, 1.0, 0.07, 1.1, wood, MB.WOOD)
-	b.box(1.26, 0.02, 0.3, 1.0, 0.37, 1.1, wood.lightened(0.15), MB.WOOD)
-	b.box(0.5, 0.012, 0.31, 0.72, 0.39, 1.1, Color(0.2, 0.42, 0.5), MB.CHECK)
-	b.cyl(0.012, 0.016, 0.26, 1.0, 0.39, 1.1, Color(0.75, 0.6, 0.25), MB.GOLD, 5)
-	b.box(0.36, 0.012, 0.012, 1.0, 0.64, 1.1, Color(0.75, 0.6, 0.25), MB.GOLD, Vector3(0, 0, 0.08))
-	for s: float in [-1.0, 1.0]:
-		b.cyl(0.003, 0.003, 0.13, 1.0 + s * 0.17, 0.5 + s * 0.014, 1.1, Color(0.3, 0.26, 0.2), MB.ROPE, 3)
-		b.cyl(0.06, 0.04, 0.014, 1.0 + s * 0.17, 0.49 + s * 0.014, 1.1, Color(0.8, 0.66, 0.3), MB.GOLD, 8)
-	b.sph(0.03, 0.83, 0.515, 1.1, Color(0.95, 0.92, 0.8), MB.EARTH, Vector3(1, 0.6, 1), 6, 4)   # rice in one pan
-	for k in 3:   # tin ingots and a little pile of coins on the counter
-		b.box(0.09, 0.03, 0.045, 1.36, 0.39 + k * 0.03, 1.08 + 0.01 * k, Color(0.72, 0.74, 0.78), MB.GOLD)
-		b.cyl(0.022, 0.022, 0.008, 1.5, 0.39 + k * 0.009, 1.14, Color(0.95, 0.78, 0.25), MB.GOLD, 7)
-	# sacks of rice, baskets of fish, chilli and spice, a jar of rice wine
-	for k in 3:
-		var fine := b.mark()
-		b.sph(0.1, 0.36 + (k % 2) * 0.17, 0.07 + 0.07 * float(k / 2) + 0.06, 0.4 + 0.08 * k, Color(0.82, 0.74, 0.56).darkened(0.06 * k), MB.SACK, Vector3(1.0, 0.75, 0.85), 7, 5, 0.12, k)
-		b.pattern(fine, 1.8)
-	Props.basket(b, 0.72, 0.07, 0.38, Color(0.7, 0.78, 0.85))
-	Props.basket(b, 0.95, 0.07, 0.34, CHILLI)
-	Props.basket(b, 1.18, 0.07, 0.38, Color(0.3, 0.2, 0.14))
-	Props.tempayan(b, 1.58, 0.07, 0.42)
-	# outside: a stack of logs and bundles of firewood
-	for row in 2:
-		for k in 3 - row:
-			b.cyl(0.055, 0.055, 0.5, 0.2 + k * 0.115 + row * 0.058, 0.055 + row * 0.1, 1.62, Color(0.4, 0.28, 0.18), MB.WOOD, 7, Vector3(PI * 0.5, 0, 0))
-	if lvl >= 2:   # a second table of cloth and medicine, lanterns under the eaves
-		b.box(0.5, 0.26, 0.26, 1.5, 0.07, 0.7, wood, MB.WOOD)
-		for k in 3:
-			var fine2 := b.mark()
-			b.box(0.13, 0.03, 0.2, 1.36 + k * 0.14, 0.33, 0.7, [Color(0.75, 0.25, 0.3), Color(0.25, 0.45, 0.6), Color(0.9, 0.75, 0.3)][k], [MB.CHECK, MB.STRIPE, MB.SILK][k])
-			b.pattern(fine2, 1.6)
-		for x: float in [0.5, 1.5]:
-			b.cyl(0.002, 0.002, 0.1, x, 0.78, 1.26, Color(0.2, 0.2, 0.2), MB.ROPE, 3)
-			b.sph(0.045, x, 0.74, 1.26, Color(0.9, 0.25, 0.15), MB.SILK, Vector3(1, 1.15, 1), 7, 5)
-	if lvl >= 3:   # a carved signboard and a chest for the takings
-		b.box(0.9, 0.16, 0.03, 1.0, 0.9, 1.24, Color(0.35, 0.16, 0.12), MB.WOOD)
-		b.box(0.78, 0.09, 0.012, 1.0, 0.935, 1.262, Color(0.9, 0.74, 0.3), MB.WOOD)
-		b.box(0.26, 0.14, 0.17, 0.42, 0.07, 0.86, Color(0.36, 0.22, 0.14), MB.WOOD)
-		b.box(0.22, 0.02, 0.13, 0.42, 0.21, 0.86, Color(0.95, 0.78, 0.25), MB.GOLD)
 
 const DECK := 0.265                                          # where feet stand on a deck over the water
 const GRILL_TABLES := [Vector2(1.45, 1.42), Vector2(1.45, 2.32)]   # seaside grill: its low tables

@@ -19,6 +19,13 @@ static func ghost(life: SmallLife, p: Vector2) -> void:
 	u.pos = p
 	u.vel = 1.0
 	life._cells[Vector2i(floori(p.x * 0.5), floori(p.y * 0.5))] = [u]
+	_due(life)
+
+## Every kind takes its step at the next _process: out of the picture they move in longer steps, and whether one is
+## where it may be beside somebody who has just come is asked after its step, not before it.
+static func _due(life: SmallLife) -> void:
+	for id: String in life.bands:
+		(life.bands[id] as SmallLife.Band).lag = SmallLife.COARSE
 
 ## A place beside one of a band for somebody to come to: a short step from it, and not on top of another of them
 ## (people walk up to animals, they do not drop onto them).
@@ -491,6 +498,7 @@ static func _try(m: Node, life: SmallLife, id: String, town: bool) -> Dictionary
 		no_ghost(life)
 		life._scan_people()
 		life._scan_t = 1e9
+		_due(life)   # (the town's people are back, wherever the animals have gone meanwhile)
 		_run(life, 240, band, town)
 	for kb: Node in herd:
 		kb.add_to_group("kerbau")
@@ -525,6 +533,66 @@ static func _try(m: Node, life: SmallLife, id: String, town: bool) -> Dictionary
 	if band.out():
 		_fail("%s did not go home when its hour was over (%s)" % [id, band.state])
 	return band.did
+
+## One of a band that is out and on its feet (not in the air, not in its hole); for the crabs: one that stands.
+static func _afoot(life: SmallLife, band: SmallLife.Band) -> SmallLife.Critter:
+	if band.state in ["up", "away"]:
+		return null
+	for c in band.all:
+		if c.pose >= 0 and not c.state in SmallLife.ALOFT and (band.id != "ketam" or c.state == "stand"):
+			return c
+	return null
+
+## Somebody is put right on one of them while it stands: as a scene sets people down, or as one who comes faster
+## than it gives way. After its next step it is not inside them, nor in the steps after that, and it is nowhere it
+## may not be (the same rules as everywhere, asked at every step). Each kind that goes on the ground, the bank, the
+## mud or the water of the town; twice each: right on it, and a finger's breadth beside its middle.
+static func _trodden(life: SmallLife) -> void:
+	var told := PackedStringArray()
+	for id: String in SmallLife.GROUND:
+		var band: SmallLife.Band = life.bands[id]
+		if band.spots.is_empty() or (SmallLife.KINDS[id].has("sites") and not Terrain.site_id in (SmallLife.KINDS[id]["sites"] as Array)):
+			continue
+		life.sky.t = float(WHEN.get(id, 0.25))
+		life.sky.night = 1.0 if life.sky.t > 0.56 else 0.0
+		life.hold = PackedStringArray([id])
+		life._cast_t = 0.0
+		var was := band.pushed
+		for off: Vector2 in [Vector2.ZERO, Vector2(0.05, 0.03)]:
+			no_ghost(life)
+			life._scan_people()
+			life._scan_t = 1e9
+			_due(life)
+			var one: SmallLife.Critter = null
+			for k in 6000:
+				life._process(DT)
+				one = _afoot(life, band)
+				if one != null and k >= 90:
+					break
+			if one == null:
+				_fail("stepped on: no %s stood still for it (%s)" % [id, band.state])
+				break
+			var at := Vector2(one.pos.x, one.pos.z) + off
+			ghost(life, at)
+			band.lag = 0.0   # (as when they are in the picture: a step is a sixtieth of a second, no more)
+			band.seen = true
+			life._seen_t = 1e9
+			life._process(DT)
+			for c in band.all:
+				if c.pose >= 0 and not c.state in SmallLife.ALOFT and not band.state in ["up", "away"] and Vector2(c.pos.x, c.pos.z).distance_to(at) < 0.09:
+					_fail("stepped on: %s is still inside somebody after its step, %.3f from their middle (%s)" % [id, Vector2(c.pos.x, c.pos.z).distance_to(at), c.state])
+			for k in 240:
+				_where(life, band, true)
+				life._process(DT)
+			life._seen_t = 0.0
+		told.append("%s %d" % [id, band.pushed - was])
+	no_ghost(life)
+	life._scan_people()
+	life._scan_t = 1e9
+	life.hold = PackedStringArray(["-"])
+	life._cast_t = 0.0
+	_run(life, 600)
+	print("SMALLLIFE stepped on: somebody set down right on one of each kind, twice; moved out from under them in the same step: ", ", ".join(told))
 
 ## The buildings that have a buffalo (the paddy fields, the Livestock Pen) are pulled down while the animals are
 ## out, the egrets on a field among them, and the animals take their steps in the very frame, when the buffalo is
@@ -733,6 +801,9 @@ static func check(m: Node) -> void:
 			continue
 		if only.is_empty() or id in only:
 			tried[id] = _try(m, life, id, true)
+	# somebody set down right on one of them
+	if only.is_empty() or "trodden" in only:
+		_trodden(life)
 	# a feast's great scene: nobody small stays in it
 	var kera: SmallLife.Band = life.bands["ibu_ayam"]
 	if not kera.spots.is_empty():

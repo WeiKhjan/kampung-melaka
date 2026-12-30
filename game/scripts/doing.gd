@@ -152,6 +152,9 @@ static func task(g: Game, u: Agents.Unit) -> Array:
 				return ["out:" + u.visit.id, ["walk", _pic(u.visit)], ""]
 		"ill_go":
 			return ["heal", ["walk", "health"], ""]
+		"mk_go":
+			if g.selling.of(u) != null:
+				return ["shop:" + g.selling.of(u).b.id, ["walk", _pic(g.selling.of(u).b)], ""]
 	return []
 
 ## The same for the villager the player walks as: lending a hand and clearing land are said in a word too.

@@ -82,7 +82,7 @@ static func tier_of(k: String) -> String:
 		return "feast"
 	if k in ["wed_news", "birth_news", "ship", "built", "built_home", "durian"]:
 		return "news"
-	if k.begins_with("kid_to_") or k.begins_with("rite_") or k.begins_with("sell") or k.begins_with("buy") or k in ["parent_to_kid", "elder_to_kid", "young_to_elder", "elder_to_young", "spouse", "friend", "neighbour", "cross", "elder_to_elder", "help_thanks", "to_visitor", "to_guard", "to_hero"]:
+	if k.begins_with("kid_to_") or k.begins_with("rite_") or k.begins_with("sell") or k.begins_with("buy") or k.begins_with("market_") or k in ["parent_to_kid", "elder_to_kid", "young_to_elder", "elder_to_young", "spouse", "friend", "neighbour", "cross", "elder_to_elder", "help_thanks", "to_visitor", "to_guard", "to_hero"]:
 		return "pair"
 	if k.begins_with("job_") or k.begins_with("fetch_") or k.begins_with("carry") or k.begins_with("play") or k.begins_with("hero") or k.begins_with("woe_") or (k.begins_with("at_") and not PLACES.values().has(k)) \
 			or k in ["work", "lack", "plenty", "no_tree", "idle", "to_work", "go_home", "shelter", "gaze", "school", "guard", "visitor", "guide", "outing"]:
@@ -316,6 +316,13 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 		_add(pr, [_first(["buy_" + u.visit.id, "buy"])])
 	elif u.state == "work" and u.work != null and u.anim in ["sell", "haggle_sell", "serve", "call_in"]:
 		_add(pr, [_first(["sell_" + u.work.id, "sell"])])
+	if u.state in ["mk_at", "mk_home"] and g.selling.of(u) != null:   # (at market, and on the way home from it)
+		if u.age == 0:
+			_add(pr, ["market_kid"])
+		elif u.state == "mk_at":
+			_add(pr, [_first(["buy_" + g.selling.of(u).b.id, "buy"])])
+		elif g.selling.of(u).got:
+			_add(pr, ["market_home"])
 	if m == null and (u.role == "villager" or u.role == "kin") and free:   # (nobody in particular before them, a hero a few steps away)
 		for h: Agents.Unit in g.agents.heroes:
 			if not h.gone and h.node.visible and h.pos.distance_to(u.pos) < 2.5:
@@ -639,7 +646,7 @@ static func reply(g: Game, u: Agents.Unit, m: Agents.Unit) -> String:
 static func muses(g: Game, u: Agents.Unit, slot: int, one_in := 8) -> bool:
 	if absi((u.serial * 7919 + slot * 104729) % 100003) % one_in != 0:
 		return false
-	if u.director != null or u.state in ["work", "look", "ev_at", "shelter", "gaze", "to_work", "home", "school"] or u.cargo != "" or u.pack != "":
+	if u.director != null or u.state in ["work", "look", "ev_at", "shelter", "gaze", "to_work", "home", "school", "mk_at", "mk_home"] or u.cargo != "" or u.pack != "":
 		return true
 	if u.role in ["hero", "pendekar", "visitor"]:
 		return true
