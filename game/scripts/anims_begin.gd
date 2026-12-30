@@ -19,6 +19,7 @@ static func install() -> void:
 	Anim.register_item("bb_seeds", ModelsBegin.mesh.bind("seeds"), "l")
 	Anim.register_item("bb_skein", ModelsBegin.mesh.bind("skein:5"), "both")
 	var walk := {"len": 1.0, "stride": 0.19, "rate_max": 2.2, "pace": 0.27, "face": "calm"}
+	Anim.register("bb_touch", {"fn": AnimsHands._act, "len": 4.0, "face": "happy"})      # (hd_act, for the hand laid on the child's cloth)
 	Anim.register("bb_flag", walk.merged({"fn": _flag, "items": {"r": "bb_flag"}, "face": "happy"}, true))
 	Anim.register("bb_child", walk.merged({"fn": _child}))
 	Anim.register("bb_reap", walk.merged({"fn": _reap, "items": {"r": "rice_knife", "l": "padi_cut"}, "face": "focus"}, true))

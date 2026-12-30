@@ -24,11 +24,11 @@ const U := RiceHome.U
 const D := RiceHome.D
 const BATH_HOURS := [0.0, 0.195]
 const PUN_HOURS := [0.21, 0.34]
-const EVERY := 9               # days in which the small round comes about once
+const EVERY := 7               # days in which the small round comes about once; most days have something of their own and leave it out
 
 ## Which of the small days it is: "sow", "yarn", "pun" or "". The rice is sown before it is cut.
 static func small_day(day: int) -> String:
-	return {2: "sow", 5: "yarn", 7: "pun"}.get(day % EVERY, "")
+	return {0: "sow", 1: "yarn", 3: "pun", 4: "sow", 5: "yarn", 6: "pun"}.get(day % EVERY, "")
 
 static func off(f: Festival) -> bool:
 	return f.g.run != null
@@ -90,7 +90,7 @@ static func patch(f: Festival, key: String, away := Vector2.INF) -> Vector2:
 			for i in range(4, Terrain.N - 4, 2):
 				var q := Vector2(i + 0.5, j + 0.5)
 				if q.distance_to(field) < 20.0 and f.free_at(q):
-					var w := 0.7 * minf(trees(f, q), 14.0) - q.distance_to(field) * 0.35 - 2.0 * f.hidden(i, j)
+					var w := 0.7 * minf(trees(f, q), 14.0) - q.distance_to(field) * 0.35 - 2.0 * f.hidden(i, j) - 1.0 * f.hidden(i - 1, j) - 1.0 * f.hidden(i, j + 1)
 					if w > most:
 						most = w
 						by = q
@@ -98,7 +98,7 @@ static func patch(f: Festival, key: String, away := Vector2.INF) -> Vector2:
 		var s := q.distance_to(by) * 0.4
 		for n in 9:
 			@warning_ignore("integer_division")
-			s += 0.16 * f.hidden(floori(q.x) - 1 + n % 3, floori(q.y) - 1 + n / 3)
+			s += (0.6 if wood else 0.16) * f.hidden(floori(q.x) - 1 + n % 3, floori(q.y) - 1 + n / 3)
 		if wood:
 			s -= 0.5 * minf(trees(f, q), 8.0)
 		return s + (40.0 if away != Vector2.INF and maxf(absf(q.x - away.x), absf(q.y - away.y)) < 3.0 else 0.0))
@@ -211,8 +211,7 @@ class Bath extends ActMarch.Way:
 		home = Beginnings._home(f, e)
 		var from := e.lerp(home, minf(1.0, 6.4 / maxf(home.distance_to(e), 0.1)))
 		yard = RiceHome.clear(f, from, 3, func(p: Vector2) -> float: return p.distance_to(from) * 0.8 + maxf(0.0, 4.2 - p.distance_to(e)) * 5.0)
-		file.assign(["F", "GM", "MO", "FA", "N", "G"] if not Prefs.low else ["F", "GM", "MO", "FA"])
-		beside = {"GF": Vector2(0.44, 0.0)}
+		file.assign(["F", "GF", "GM", "MO", "FA", "N", "G"] if not Prefs.low else ["F", "GF", "GM", "MO", "FA"])
 		# the way
 		var sd := 1.0 if (e - yard).dot(U) >= 0.0 else -1.0
 		var long_ := gap * (file.size() - 1)
@@ -221,8 +220,9 @@ class Bath extends ActMarch.Way:
 		var land := p_ - q * 0.9
 		var way := PackedVector2Array([out, out + U * sd * 0.25])
 		for w in f.route([out + U * sd * 0.4, land]):
-			if w.distance_to(out) > 0.6 and (w - e).dot(-q) > 1.0:
+			if w.distance_to(out) > 0.6 and w.distance_to(land) > 0.6 and (w - e).dot(-q) > 1.0:
 				way.append(w)
+		way.append(land)       # (straight down to the water: home again they go by the side of it, and nobody meets anybody)
 		way.append(p_)
 		way = ActMarch.soften(way)
 		var turn := p_ + s * 0.78 - q * 1.15
@@ -270,26 +270,28 @@ class Bath extends ActMarch.Way:
 		var mo := gm - q * 0.4 + t * 0.05
 		var near := gm - q * 0.3 + t * 0.09
 		var up := when(rv, GO)
+		# those nearest step back into the file one after the other; the rest join as it goes by them, and no way crosses another
+		var joins := func(n: int, x: float) -> float: return leaves(rv) + 0.8 + (n * gap - x) / pace
 		score["GM"] = [[0.0, "bb_child", inn], [when(rv, 0.6), "bb_child", {"to": gm, "a": face, "speed": 0.5}], [when(rv, LOW + 1.6), "bb_child", {"a": face, "it": {"r": "bb_shell"}}], [when(rv, UP + 0.6), "bb_child", {"a": face}], [up, "bb_child", inn]]
-		score["GF"] = [[0.0, "line_walk", inn], [when(rv, 0.2), "hd_act", {"to": gf, "a": face, "speed": 0.6}], [when(rv, LOW - 1.0), "watch", {"a": to.call(gf, gm + g_ * 0.1)}], [when(rv, POURS[1] - 1.2), "laugh"], [when(rv, POURS[2]), "watch"], [when(rv, WRAP + 1.6), "laugh"], [up + 2.4, "line_walk", inn]]
-		score["MO"] = [[0.0, "line_walk", inn], [when(rv, 0.8), "hd_both", {"to": mo, "a": to.call(mo, gm + g_ * 0.12)}], [when(rv, LOW + 0.5), "hd_both", {"it": {"both": "hd_pua_folded"}}], [when(rv, UP + 1.2), "hd_both", {"to": near, "a": to.call(near, gm + g_ * 0.12), "it": {"both": "hd_pua_folded"}}], [when(rv, WRAP + 0.5), "hd_both"], [when(rv, WRAP + 2.8), "laugh", {"to": mo}], [up + 1.0, "line_walk", inn]]
+		score["GF"] = [[0.0, "line_walk", inn], [when(rv, 0.2), "hd_act", {"to": gf, "a": face, "speed": 0.6}], [when(rv, LOW - 1.0), "watch", {"a": to.call(gf, gm + g_ * 0.1)}], [when(rv, POURS[1] - 1.2), "laugh"], [when(rv, POURS[2]), "watch"], [when(rv, WRAP + 1.6), "laugh"], [when(rv, 45.0), "wave"], [joins.call(file.size() - 1, -0.2), "line_walk", inn]]   # (he comes out when they have gone by, and is the last)
+		score["MO"] = [[0.0, "line_walk", inn], [when(rv, 0.8), "hd_both", {"to": mo, "a": to.call(mo, gm + g_ * 0.12)}], [when(rv, LOW + 0.5), "hd_both", {"it": {"both": "hd_pua_folded"}}], [when(rv, UP + 1.2), "hd_both", {"to": near, "a": to.call(near, gm + g_ * 0.12), "it": {"both": "hd_pua_folded"}}], [when(rv, WRAP + 0.5), "hd_both"], [when(rv, WRAP + 2.8), "laugh", {"to": mo}], [up - 0.5, "line_walk", inn]]
 		var fa := gm - q * 0.3 - t * 0.44
-		var n_ := gm - q * 0.84 - t * 0.04
+		var n_ := gm - q * 0.66 - t * 0.64
 		var fl := gm - q * 0.76 + t * 0.44
-		var go_ := gm - q * 1.0 - t * 0.5
-		score["F"] = [[0.0, "bb_flag", inn], [when(rv, 1.2), "bb_flag", {"to": fl, "a": to.call(fl, gm)}], [up + 0.4, "bb_flag", inn]]
-		score["FA"] = [[0.0, "line_walk", inn], [when(rv, 1.4), "listen", {"to": fa, "a": to.call(fa, gm), "look": see}], [when(rv, POURS[1] - 1.4), "laugh"], [when(rv, POURS[2] - 1.0), "listen", {"look": see}], [when(rv, WRAP + 1.4), "clap"], [up + 1.6, "line_walk", inn]]
+		var go_ := gm - q * 1.02 - t * 0.6
+		score["F"] = [[0.0, "bb_flag", inn], [when(rv, 1.2), "bb_flag", {"to": fl, "a": to.call(fl, gm)}], [up + 1.0, "bb_flag", inn]]
+		score["FA"] = [[0.0, "line_walk", inn], [when(rv, 1.4), "listen", {"to": fa, "a": to.call(fa, gm), "look": see}], [when(rv, POURS[1] - 1.4), "laugh"], [when(rv, POURS[2] - 1.0), "listen", {"look": see}], [when(rv, WRAP + 1.4), "clap"], [joins.call(4 if file.has("G") else 3, -0.1), "line_walk", inn]]
 		if file.has("N"):
-			score["N"] = [[0.0, "line_walk", inn], [when(rv, 2.0), "talk", {"to": n_, "a": to.call(n_, gm)}], [when(rv, PALM), "listen", {"look": see}], [when(rv, POURS[1] - 1.0), "laugh"], [when(rv, POURS[2] + 1.0), "listen", {"look": see}], [when(rv, WRAP + 2.0), "clap"], [up + 2.0, "line_walk", inn]]
-			score["G"] = [[0.0, "gong_w", inn], [when(rv, 2.2), "listen", {"to": go_, "a": to.call(go_, gm)}], [when(rv, WRAP + 1.8), "gong_beat"], [up + 2.8, "gong_w", inn]]
+			score["N"] = [[0.0, "line_walk", inn], [when(rv, 2.0), "talk", {"to": n_, "a": to.call(n_, gm)}], [when(rv, PALM), "listen", {"look": see}], [when(rv, POURS[1] - 1.0), "laugh"], [when(rv, POURS[2] + 1.0), "listen", {"look": see}], [when(rv, WRAP + 2.0), "clap"], [joins.call(5, 0.1), "line_walk", inn]]
+			score["G"] = [[0.0, "gong_w", inn], [when(rv, 2.2), "listen", {"to": go_, "a": to.call(go_, gm)}], [when(rv, WRAP + 1.8), "gong_beat"], [joins.call(3, 0.5), "gong_w", inn]]
 		for k in 3:
 			var at := doors[k] - U * sd * 0.2 - D * 0.27
 			var look := U * sd
-			score["D%d" % k] = [[0.0, "wave", {"to": at, "a": to.call(at, yard + U * sd * 2.0)}], [10.0, "talk", {"a": atan2(look.x, look.y) + 0.5}], [when("d%d" % k, -5.0), "wave", {"a": atan2(look.x, look.y)}], [when("d%d" % k, -0.4), "hd_act", {"a": to.call(at, doors[k] - U * sd * 0.13)}], [when("d%d" % k, 3.8), "laugh", {"a": to.call(at, doors[2] - U * sd * 0.2 - D * 0.1) if k < 2 else 0.785}]]
+			score["D%d" % k] = [[0.0, "wave", {"to": at, "a": to.call(at, yard + U * sd * 2.0)}], [10.0, "talk", {"a": atan2(look.x, look.y) + 0.5}], [when("d%d" % k, -5.0), "wave", {"a": atan2(look.x, look.y)}], [when("d%d" % k, -0.4), "bb_touch", {"a": to.call(at, doors[k] - U * sd * 0.13)}], [when("d%d" % k, 3.8), "laugh", {"a": to.call(at, doors[2] - U * sd * 0.2 - D * 0.1) if k < 2 else 0.785}]]
 		var last := when("d2", 4.4)
 		for r: String in ["MO", "FA", "N", "GF"]:
 			if score.has(r):
-				score[r].append([last + 0.3 * file.find(r), "talk" if r == "FA" else "laugh", {"a": 0.785 + (0.8 if file.find(r) % 2 == 0 else -0.8)}])
+				score[r].append([last + 0.3 * file.find(r), "talk" if r == "FA" else "laugh", {"kept": true, "a": 0.785 + (0.8 if file.find(r) % 2 == 0 else -0.8)}])
 
 	func hold(_r: String, _c: float) -> float:
 		return 0.0
@@ -301,7 +303,8 @@ class Bath extends ActMarch.Way:
 
 	## How far she holds it down: 0..1.
 	func low(c: float) -> float:
-		return smoothstep(LOW, LOW + 1.5, c) * (1.0 - smoothstep(UP, UP + 1.5, c))
+		var d2 := when("d2", 0.0) - when("river", 0.0)     # (and a little for the child at the last door)
+		return smoothstep(LOW, LOW + 1.5, c) * (1.0 - smoothstep(UP, UP + 1.5, c)) + smoothstep(d2 - 0.4, d2 + 0.6, c) * (1.0 - smoothstep(d2 + 3.2, d2 + 4.2, c))
 
 	## Where the child is at second c: on her arms, and nowhere else.
 	func child_at(c: float) -> Transform3D:
@@ -372,10 +375,10 @@ class Bath extends ActMarch.Way:
 			aim("MO", side_ + Vector3(0, 0.02, 0), maxf(open_, shut), 0.055)
 		for k in 3:
 			var d := part("D%d" % k)
-			if d == null or d.anim != "hd_act" or d.mode != Festival.AT:
+			if d == null or d.anim != "bb_touch" or d.mode != Festival.AT:
 				continue
 			var u := c - when("d%d" % k, 0.0)
-			aim("D%d" % k, at * Vector3(-0.045, 0.05, 0.0), smoothstep(0.1, 1.0, u) * (1.0 - smoothstep(2.6, 3.4, u)))
+			aim("D%d" % k, at * Vector3(-0.045, 0.05 if k < 2 else 0.01, 0.0), smoothstep(0.1, 1.0, u) * (1.0 - smoothstep(2.6, 3.4, u)))
 
 # ---------- the rice that is cut last ----------
 
@@ -448,10 +451,10 @@ class Pun extends ActMarch.Way:
 		score["K"] = [[0.0, "line_bear", inn], [when(pn, 0.6), "line_bear", {"to": k_at, "a": RiceHome.toward(k_at, mid_), "speed": 0.7}], [when(pn, GIVEN + 1.4), "clap", {"a": RiceHome.toward(k_at, gm)}], [go_ + 1.2, "line_walk", inn]]
 		var m_at := mid_ - D * 0.72 - U * 0.16
 		if file.has("M"):
-			score["M"] = [[0.0, "line_walk", inn], [when(pn, 1.0), "line_walk", {"to": m_at, "a": RiceHome.toward(m_at, mid_), "speed": 0.7, "look": see}], [go_ + 2.2, "line_walk", inn]]
-		var w_at := mid_ - D * 0.44 + U * 0.42
+			score["M"] = [[0.0, "line_walk", inn], [when(pn, 1.0), "line_walk", {"to": m_at, "a": RiceHome.toward(m_at, mid_), "speed": 0.7, "look": see}], [go_ + 1.8, "line_walk", inn]]
+		var w_at := mid_ - D * 0.72 + U * 0.52
 		score["W"].append([when(pn, 0.8), "line_walk", {"to": w_at, "a": RiceHome.toward(w_at, mid_), "speed": 0.7, "it": {"back": "rice_basket_full"}, "look": see}])
-		score["W"].append([go_ + 0.2, "line_walk", {"file": true, "it": {"back": "rice_basket_full"}}])
+		score["W"].append([go_ + 5.0, "line_walk", {"file": true, "it": {"back": "rice_basket_full"}}])
 		var o := mid_ + U * 1.42 + D * 0.12
 		var g := mid_ + U * 1.36 + D * 0.62
 		score["O"] = [[0.0, "talk", {"to": o, "a": RiceHome.toward(o, mid_)}], [9.0, "watch"], [18.0, "talk", {"a": RiceHome.toward(o, g)}], [when(pn, 1.0), "watch", {"a": RiceHome.toward(o, mid_), "look": see}], [when("out", 2.0), "clap", {"a": RiceHome.toward(o, mid_ + D * 1.2)}]]
@@ -459,7 +462,7 @@ class Pun extends ActMarch.Way:
 		var end := when("out", 3.4)
 		for r: String in ["W", "K", "M"]:
 			if score.has(r):
-				score[r].append([end + 0.4 * file.find(r), "laugh" if r != "M" else "talk", {"a": cam + (0.7 if r == "K" else -0.7), "it": {"back": "rice_basket_full"} if r == "W" else {}}])
+				score[r].append([end + 0.4 * file.find(r), "laugh" if r != "M" else "talk", {"kept": true, "a": cam + (0.7 if r == "K" else -0.7), "it": {"back": "rice_basket_full"} if r == "W" else {}}])
 
 	func hold(_r: String, _c: float) -> float:
 		return 0.0

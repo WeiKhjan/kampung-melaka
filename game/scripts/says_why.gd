@@ -15,6 +15,8 @@ extends RefCounted
 ##   something of that name is there; then take the name off the list.
 ##   Besides the feasts of Festival.CAL there are "wedding" and "birth", for anybody's, and "wedding_<community>",
 ##   "birth_<community>", "wedding_eve" (the henna) and "birth_bangles".
+##   The small everyday scenes of the Iban (Beginnings) go by their topics: "bath_iban", "padi_pun", "bird_day" (it called a
+##   second time), "bird_home" (it did not), "sowing" and "yarn_tread".
 ##
 ## A talk is  {"id"    its name within the feast
 ##             "at"    "day" (left out) or "eve": the afternoon and evening before
@@ -1084,6 +1086,69 @@ const TALKS := {
 		{"id": "gifts", "say": [
 			["大家怎么都带东西来？", "Why does everyone bring something?", "Kenapa semua orang bawa buah tangan?"],
 			["添了娃娃，家里忙。邻居帮一点，做妈妈的就能多歇歇。", "A new baby keeps a house busy. With a little help, the mother can rest.", "Ada bayi, rumah sibuk. Jiran tolong sikit, dapatlah ibunya berehat."],
+		]},
+	],
+	# ---------- small everyday scenes of the Iban (Beginnings, HillDays) ----------
+	"bath_iban": [
+		{"id": "to_the_river", "see": ["#bath_iban"], "who": "kh", "say": [
+			["为什么要抱新生的孩子去河边？", "Why carry a new child to the river?", "Kenapa bayi baru dibawa ke sungai?"],
+			["让河认识他。我们喝它的水，走它的路。", "So the river knows who it is. We drink from it, and it is our road.", "Supaya sungai kenal dia. Airnya kita minum, alirannya jalan kita."],
+		]},
+		{"id": "it_cried", "see": ["laugh"], "say": [
+			["孩子一哭，大家怎么都笑了？", "Why did everyone laugh when it cried?", "Kenapa semua ketawa bila dia menangis?"],
+			["哭得响，就是有力气。大家放心了，才笑。", "A loud cry is a strong one. They laughed because they were relieved.", "Kuat tangisnya, kuatlah badannya. Mereka ketawa sebab lega."],
+		]},
+		{"id": "every_door", "see": ["bb_touch"], "say": [
+			["大家为什么都摸摸那块布？", "Why does everyone touch the cloth?", "Kenapa semua orang sentuh kain itu?"],
+			["从今天起，他是长屋的人了。每一家都打个招呼。", "From today the child belongs to the longhouse. Every door says hello.", "Mulai hari ini dia orang rumah panjang. Setiap pintu menyapanya."],
+		]},
+	],
+	"padi_pun": [
+		{"id": "last_one", "see": ["#padi_pun"], "who": "gh", "say": [
+			["为什么那一丛留到最后才割？", "Why cut that one last?", "Kenapa rumpun itu dituai paling akhir?"],
+			["那是我家的 padi pun，外婆的妈妈传下来的，它认得回家的路。", "That's our padi pun. It came from my mother's mother, and it knows the way home.", "Itu padi pun kami, turun daripada nenek. Ia tahu jalan pulang."],
+		]},
+		{"id": "ear_by_ear", "see": ["bb_reap"], "who": "gh", "say": [
+			["一穗一穗割，不慢吗？", "Isn't it slow, ear by ear?", "Tak lambatkah, setangkai demi setangkai?"],
+			["小刀藏在手心里，稻子就不害怕。老人家是这么说的。", "With the knife hidden in the palm, the rice is not frightened. So our old folk say.", "Pisau tersorok di tapak tangan, padi tak terkejut. Begitu kata orang tua."],
+			["每一穗你都见过面了。", "And you have met every ear of it.", "Setiap tangkai pun sudah awak jumpa."],
+		]},
+	],
+	"bird_day": [
+		{"id": "called_twice", "see": ["#bird_day"], "who": "kh", "say": [
+			["鸟说了什么？", "What did the bird say?", "Apa kata burung itu?"],
+			["它又叫了一声。照我们的规矩，今天可以下种。", "It called once more. By our custom, today we may sow.", "Ia berbunyi sekali lagi. Ikut adat kami, hari ini boleh menugal."],
+		]},
+		{"id": "ask_first", "see": ["#bird_day"], "who": "kh", "say": [
+			["为什么要先听鸟叫？", "Why do we listen to the bird first?", "Kenapa kita dengar burung dulu?"],
+			["开地以前，先问一声。我爸爸这样做，我爷爷也这样做。", "We ask before we open the ground. My father did, and his father too.", "Sebelum buka tanah, kita bertanya dulu. Bapa saya begitu, datuk saya pun begitu."],
+		]},
+	],
+	"bird_home": [
+		{"id": "stay_home", "see": ["#bird_home"], "who": "kh", "say": [
+			["鸟说了什么？", "What did the bird say?", "Apa kata burung itu?"],
+			["说今天是待在家里的日子。", "That today is a day for staying at home.", "Katanya, hari ini hari untuk duduk di rumah."],
+			["那我们明天再来听。", "Then we'll come and listen again tomorrow.", "Kalau begitu, esok kita datang dengar lagi."],
+		]},
+	],
+	"sowing": [
+		{"id": "two_by_two", "see": ["bb_dibble"], "say": [
+			["为什么一个戳洞，一个放种子？", "Why does one make the holes and another drop the seed?", "Kenapa seorang menugal, seorang lagi menabur benih?"],
+			["前面的开路，后面的跟上。两双手合起来，很快就种完。", "One opens the ground, the next follows. With two pairs of hands it's soon done.", "Seorang buka tanah, seorang ikut di belakang. Dua pasang tangan, cepat siap."],
+		]},
+		{"id": "a_few", "see": ["bb_drop"], "say": [
+			["一个洞里怎么只放几粒？", "Why only a few grains in each hole?", "Kenapa beberapa biji saja setiap lubang?"],
+			["几粒就好。挤在一起，谁也长不高。", "A few are enough. Crowded together, none of them grows tall.", "Itu sudah cukup. Kalau bersesak, semuanya tak tinggi."],
+		]},
+	],
+	"yarn_tread": [
+		{"id": "with_feet", "see": ["bb_tread"], "say": [
+			["线为什么要用脚踩？", "Why tread the yarn with your feet?", "Kenapa benang dipijak dengan kaki?"],
+			["要踩到每一根线里去，颜色才留得住。", "The bath must get into every thread, or the colour won't stay.", "Airnya mesti meresap ke setiap benang, barulah warnanya kekal."],
+		]},
+		{"id": "arm_in_arm", "see": ["bb_tread"], "say": [
+			["她们为什么搂着肩膀？", "Why do they hold each other's shoulders?", "Kenapa mereka berpaut bahu?"],
+			["里面滑。一个人滑了，两个人扶着。", "It's slippery in there. If one slips, the others hold her.", "Licin di dalam tu. Kalau seorang tergelincir, yang lain menahannya."],
 		]},
 	],
 }
