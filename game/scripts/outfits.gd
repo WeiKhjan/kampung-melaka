@@ -74,7 +74,7 @@ const SETS := {
 	# robe of the merchants "after the fashion of Cairo"; for the women one cloth, wound and drawn over the shoulder ---
 	"india_m_plain": {"comm": "india", "fem": false, "grade": 0, "name": ["白腰布配小头巾", "White waistcloth, small turban", "Kain putih dan serban kecil"],
 		"garment": "white waistcloth to the calf, bare chest", "headgear": "small turban of the same cotton",
-		"cut": "veshti", "body": "veshti", "head": "turban", "top": ["e6d8b8", "d8c096", "d4c8a8"], "bottom": ["f3ecdb", "e6d2aa", "d0aa7a"], "cloth": ["f3ecdb", "ead9b6", "f6f1e4"], "trim": ["9a3f34", "3a5a80", "5a7048"]},
+		"cut": "veshti", "body": "veshti", "head": "turban", "top": ["e6d8b8", "d8c096", "d4c8a8"], "bottom": ["e4d6b0", "e6d2aa", "d0aa7a"], "cloth": ["e8dab8", "ead9b6", "f6f1e4"], "trim": ["9a3f34", "3a5a80", "5a7048"]},
 	"india_m_good": {"comm": "india", "fem": false, "grade": 1, "name": ["镶边白布配披肩布", "Bordered cloth, shoulder cloth", "Kain bertepi dan kain bahu"],
 		"garment": "white cloth with a woven border, a dyed cloth over the shoulder", "headgear": "white turban, its end hanging behind",
 		"cut": "veshti", "body": "veshti", "head": "turban", "top": ["a8322c", "2f5a86", "3f6e4a"], "bottom": ["f4f0e4", "f2ecde", "f6f2ea"], "cloth": ["f6f2e8", "f4efe2", "f7f4ec"]},
