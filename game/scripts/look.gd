@@ -19,7 +19,7 @@ const WEAR := {"jalan": 0.0, "kelapa": 0.0, "pelita": 0.3, "sawah": 0.3, "taman"
 # lamplight round a building at night (0..1); decorations use the "glow" of their catalogue entry
 const LAMP := {"istana": 1.0, "rumah": 0.8, "kedai": 1.0, "pelita": 1.0, "gelanggang": 0.9, "pelabuhan": 0.9, "menara": 0.6, "gudang": 0.6, "balak": 0.5, "wakaf": 0.8, "padang": 0.7, "sepak_raga": 0.6, "sasar": 0.6, "tepian": 0.7, "ikan_bakar": 1.0, "wayang": 1.0, "tukar": 0.9, "akademi": 0.8, "rumah_pelawat": 1.0, "semaian": 0.4,
 	"pemburu": 0.6, "jeti": 0.6, "taman": 0.5, "kandang": 0.5, "kebun": 0.5, "balai": 0.9, "warung": 1.0, "pasar": 0.9, "tabib": 0.7, "hospital": 0.8, "sekolah": 0.6,
-	"masjid": 0.9, "tokong": 1.0, "kuil": 0.9, "tukang": 0.7, "sinseh": 0.7, "chetti": 0.7, "lombong": 0.5, "rumah_panjang": 0.9, "kaamatan": 0.8, "lihing": 0.7, "gawai": 0.8, "kedai_tuak": 1.0, "bangsal": 0.6, "busut": 0.5}
+	"masjid": 0.9, "tokong": 1.0, "kuil": 0.9, "tukang": 0.7, "sinseh": 0.7, "chetti": 0.7, "lombong": 0.5, "rumah_panjang": 0.9, "kaamatan": 0.8, "lihing": 0.7, "gawai": 0.8, "kedai_tuak": 1.0, "bangsal": 0.6, "busut": 0.5, "pondok_serat": 0.5, "tenun": 0.7, "celup": 0.6}
 
 var path_tex: ImageTexture
 var land_tex: ImageTexture

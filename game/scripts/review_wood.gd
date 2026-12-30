@@ -153,7 +153,7 @@ static func check(m: Node) -> void:
 	g.sky.speed = 0.0
 	# the big town has the two workshops: first a kampung without them, as every kampung was
 	var had := 0
-	for id: String in Demo.FIRST_WOOD:
+	for id: String in Demo.FIRST_WOOD + Demo.FIRST_CLOTH:
 		while g.find(id) != null:
 			had += 1
 			g.demolish(g.find(id))
@@ -168,7 +168,8 @@ static func check(m: Node) -> void:
 	var res0: Dictionary = g.res.duplicate()
 
 	print("WOOD 1. two goods, known only once they are real")
-	_ok(D.WORKSHOP_GOODS == (["tarah", "arang"] as Array[String]) and D.RES.slice(D.RES.size() - 2) == ["tarah", "arang"], "tarah and arang are the workshop goods, at the end of the goods")
+	_ok(D.WORKSHOP_GOODS.slice(0, 2) == (["tarah", "arang"] as Array[String]) and D.RES.slice(D.RES.size() - D.WORKSHOP_GOODS.size(), D.RES.size() - D.WORKSHOP_GOODS.size() + 2) == ["tarah", "arang"],
+		"tarah and arang are the first of the workshop goods, which stand at the end of the goods")
 	var named := true
 	for r: String in D.WORKSHOP_GOODS:
 		for lang in 3:

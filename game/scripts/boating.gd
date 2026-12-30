@@ -48,7 +48,6 @@ var _look := 0.0             # when the berth is looked at again
 var _size := PackedInt32Array()   # per tile of water: how many a boat can get to from it
 var _hint := 0.0
 var _told := false
-var _stroke := 0.0
 var _bank := false           # is there ground to step out on: as last looked for, when and where
 var _bank_t := 0.0
 var _bank_at := Vector2.INF
@@ -504,12 +503,7 @@ func step(u: Agents.Unit, way: Vector2, dt: float) -> void:
 		return
 	u.node.rotation.y = lerp_angle(u.node.rotation.y, yaw, 1.0 - exp(-dt * 9.0))
 	u.anim = "helm" if up > 0.5 or _bridge(pos) > 0.3 else ("pole_boat" if vel > 0.08 or want > 0.12 else "idle")
-	w._way = f
-	if vel > 0.4 and up < 0.5:   # the pole going in
-		_stroke -= dt
-		if _stroke <= 0.0:
-			_stroke = 3.0
-			g.sound.emit("water_plop", u.node.position)
+	w._way = f   # (the pole going in is heard in time with the arms: Life.SOUND, "pole_boat")
 
 ## Whoever is in it stands a little aft of the middle, and sits further aft under sail.
 func _seat() -> Vector2:

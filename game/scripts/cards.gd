@@ -253,6 +253,33 @@ const CARDS := {
 			"Tukang besi dan pelebur timah sama-sama membakar arang. Cara membuatnya sudah sangat lama: kayu disusun menegak, ditutup dengan selapis daun dan kemudian tanah, dengan beberapa lubang angin kecil di kaki dan satu lubang asap di puncak. Kerana kekurangan udara, kayu itu tidak menjadi abu tetapi perlahan-lahan menjadi arang. Seorang penjaga menunggu busut itu siang dan malam, dan menimbus dengan tanah mana-mana tempat api mula menjilat keluar.",
 		],
 	},
+	"pondok_serat": {
+		"group": "building",
+		"title": ["树皮布", "Bark Cloth", "Kain Kulit Kayu"],
+		"body": [
+			"有些布不用织。原住民（Orang Asli）和乡间的人家，从面包树的亲戚 terap 或 ipoh 树上剥下长长的内皮，泡软以后放在圆木上，用刻了沟纹的木锤一下一下地捶。纤维互相缠紧，窄窄的一条会变成又宽又软的一片，可以做衣服、被子和袋子。山地里的野麻和芭蕉茎，也能刮出长长的细丝来搓绳织布。",
+			"Some cloth is never woven at all. The Orang Asli, and people of the countryside, peeled long strips of inner bark from terap, a cousin of the breadfruit, or from the ipoh tree, soaked them, and beat them on a log with a wooden mallet cut with grooves. The fibres lock together and a narrow strip spreads into a wide, soft sheet for clothing, blankets and bags. Wild ramie and banana stems were scraped too, for long pale strands to twist into cord and yarn.",
+			"Ada kain yang tidak ditenun langsung. Orang Asli dan penduduk desa mengupas kulit dalam pokok terap, saudara kepada pokok sukun, atau pokok ipoh, merendamnya, lalu memukulnya di atas sebatang kayu dengan pemukul kayu yang beralur. Seratnya saling mencengkam, dan jalur yang sempit menjadi helaian yang lebar dan lembut untuk pakaian, selimut dan beg. Rami liar dan batang pisang pula dikikis untuk mendapatkan serat panjang yang dipintal menjadi tali dan benang.",
+		],
+	},
+	"tenun": {
+		"group": "building",
+		"title": ["腰机", "The Backstrap Loom", "Kek Tali Pinggang"],
+		"body": [
+			"这种织机没有架子。经线的一头绑在屋柱上，另一头连着织工腰后的一条带子：身子往后一靠，线就绷紧；往前一松，就能开口投梭，再用一把木刀把纬线打实。布幅只有两手能够到的宽度，所以一条纱笼常要用两幅缝起来。整个东南亚都这样织布，脚踏织机要到很久以后才传来。屋旁常种的木棉，絮太短，不能纺线，是用来塞枕头的。",
+			"This loom has no frame. The threads are tied at one end to a post of the house and at the other to a strap behind the weaver's back. Leaning back pulls them tight; easing forward lets the shuttle through, and a wooden sword beats the thread home. The cloth can only be as wide as two arms reach, so a sarong was often two widths sewn together. All of Southeast Asia wove like this; looms worked with the feet came much later. The kapok tree beside the house gives a floss too short to spin: it stuffs the pillows.",
+			"Kek ini tidak berangka. Sebelah hujung benang loseng diikat pada tiang rumah dan sebelah lagi pada tali di belakang pinggang penenun. Apabila penenun bersandar, benang menjadi tegang; apabila badan dicondongkan ke depan, torak dapat dilalukan, lalu benang pakan dirapatkan dengan belera kayu. Lebar kain hanya sejauh capaian dua tangan, jadi sehelai sarung sering dijahit daripada dua keping. Seluruh Asia Tenggara menenun begini; kek yang dikayuh dengan kaki datang lama kemudian. Kapas pokok kekabu di tepi rumah terlalu pendek untuk dipintal: ia dijadikan isi bantal.",
+		],
+	},
+	"celup": {
+		"group": "building",
+		"title": ["由绿变蓝的蓝靛", "Indigo, from Green to Blue", "Tarum, dari Hijau ke Biru"],
+		"body": [
+			"蓝靛草（tarum）的叶子要在缸里泡上好几天，再加进贝壳烧成的灰，缸里的水却不是蓝的，而是黄绿色。布浸透了提出来，也是绿的；一遇到空气，就在眼前慢慢变成蓝色。浸得越多次，颜色越深，最后近乎黑色。红色来自苏木和檄树（mengkudu）的根，褐色来自红树皮和山竹壳。姜黄能染出黄色，但全身的黄是留给君王的。",
+			"The leaves of tarum, the indigo plant, steep in the jar for days and are worked with lime burnt from shells, yet the liquid is not blue but a yellowish green. The cloth comes out green as well; then the air touches it, and it turns blue before your eyes. Each dip makes it deeper, until it is almost black. Reds came from sappanwood and the root of the mengkudu tree, browns from mangrove bark and mangosteen rind. Turmeric gives yellow, but to dress all in yellow was for the ruler alone.",
+			"Daun tarum direndam berhari-hari di dalam tempayan dan dicampur kapur daripada kulit siput yang dibakar, tetapi airnya bukan biru, sebaliknya hijau kekuningan. Kain yang diangkat pun hijau; sebaik terkena udara, ia bertukar biru di depan mata. Semakin kerap dicelup, semakin tua warnanya, hingga hampir hitam. Warna merah datang daripada kayu sepang dan akar mengkudu, warna perang daripada kulit bakau dan kulit manggis. Kunyit memberi warna kuning, tetapi berpakaian serba kuning hanya untuk raja.",
+		],
+	},
 	"tukang": {
 		"group": "building",
 		"title": ["铸剑铺", "The Keris Forge", "Bengkel Pandai Besi"],

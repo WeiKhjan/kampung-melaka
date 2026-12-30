@@ -161,7 +161,9 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsCustoms.install(),
 	func() -> void: AnimsCourt.install(),
 	func() -> void: AnimsWood.install(),   # the wood chain
+	func() -> void: AnimsCloth.install(),  # the cloth chain
 	func() -> void: AnimsGrill.install(),
+	func() -> void: AnimsHomeWater.install(),
 	func() -> void: AnimsMarket.install(),   # at the counter
 ]
 

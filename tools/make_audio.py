@@ -19,9 +19,9 @@ from audio import core as c
 from audio.music import MUSIC
 from audio.ambience import LOOPS
 from audio.effects import FX
-from audio import scenery_water, scenery_land, scenery_people      # their effects register themselves in FX
+from audio import scenery_water, scenery_land, scenery_people, scenery_view      # their effects register themselves in FX
 
-for _m in (scenery_water, scenery_land, scenery_people):          # the scenery beds: a name given here replaces an older one
+for _m in (scenery_water, scenery_land, scenery_people, scenery_view):          # the scenery beds: a name given here replaces an older one
     LOOPS.update(_m.LOOPS)
 
 MUSIC_Q = 0.0

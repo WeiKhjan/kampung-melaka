@@ -33,8 +33,10 @@ extends Node
 ##   While a fest_* track is held it is loudest when the camera is on the balai.
 ##
 ## SOUNDSCAPE (automatic; re-read four times a second and blended smoothly)
-##   Hour:   dawn chorus (sky.t 0.93..0.2), thinner birds through the day, crickets / geckos / frogs by
-##           night, owls at night, rain and far thunder.
+##   Hour:   dawn chorus (sky.t 0.93..0.2), thinner birds through the day, cicadas where trees stand in the
+##           heat after noon (amb_cicada), the last birds and the first frogs at dusk, crickets / geckos /
+##           frogs by night, owls at night, far thunder. Rain sounds of what it falls on: amb_thatch among
+##           the houses, amb_canopy under trees, amb_rain in the open between.
 ##   Place:  what the camera looks at, from Terrain's static helpers. Come close and the place is what you
 ##           hear - the music steps back for it (DUCK); from the whole-island view only a faint blend is left.
 ##             the beach            amb_sea     surf on the sand, within reach of the waterline
@@ -65,6 +67,18 @@ extends Node
 ##                                                          while auto_place is true)
 ##     auto_place, auto_buildings, auto_life := true        switch the automatic parts off one by one
 ##     voices(), layers(), place()                          what is sounding now (for tests and debugging)
+##     mix()                                                the levels the players are really given, and how many sound
+##
+## THE LISTENER is the view: the middle of the picture (rig.target and where the view is aimed beside it) and
+## its width (rig.zoom, and how much nearer the picture is drawn: rig.tight). Zoomed in, the place and the
+## strokes of its work are clear; zoomed out, all of it is one soft whole, and with the whole land on the screen
+## no single building is heard any more and a stroke of work is a quarter of what it is close by.
+## HOW MANY: at most WORLD_VOICES one-shots, BLD_VOICES buildings and BED_VOICES beds at once (SAVER_... in the
+## Saver setting). When more beds are wanted than BED_WANT the faintest are left out; a bed always fades, it is
+## never cut, and it begins from next to nothing. No bed loop is shorter than twenty seconds unless it is so even
+## that its turn cannot be told (tools/test_sound.gd measures both).
+## SITTING BACK (TV mode): set sitting_back, or leave it to Moments.touring, which is read by itself: the music
+## of the day steps back to SIT_MUSIC and the beds come up to SIT_BEDS over a few seconds. Feast music stays.
 ##
 ## LEVELS: Prefs.sound mutes effects and soundscape, Prefs.music the music. vol_music, vol_world (effects and
 ## soundscape) and vol_ui are plain multipliers (0..1+) for a settings screen to drive later.
@@ -89,7 +103,7 @@ extends Node
 ##       gecko, frog, owl, gull, sea_eagle, bird_song, bird_lone, fly_buzz, kingfisher, woodpecker, merbok (the
 ##       zebra dove), pigeon, cicada, grasshopper, bee_pass
 ##   people (wordless): baby_cry, children_laugh, laugh, cough, cheer, clap, kiai, work_call, vendor_call,
-##       chatter (two people meeting), hum_tune, lullaby
+##       chatter (two people meeting), haggle (a buyer and a seller), hum_tune, lullaby
 ##   town and ceremony: drum_call, gong_big, gong_small, gong_phrase, bell_temple, beduk, handbell, shop_bell,
 ##       conch, ship_horn_conch, wood_fish, clapper, silat_drum, hand_drum, lion_drum_hit, cymbal_crash,
 ##       kompang_roll, sape_phrase, top_spin, swat, coin_tin, coin_count, abacus, scales, mortar, drawer, cloth,
@@ -97,6 +111,8 @@ extends Node
 ##   fire and weather: firework_launch, firework_burst_small, firework_burst_big, firework_crackle,
 ##       firecracker_string, bamboo_cannon, fountain_fizz, ember_hiss, thunder, wave_wash, leaf_gust, fish_jump,
 ##       water_plop
+##   on and in the water: oar (a paddle's stroke), pole_dip (a boat's pole), splash_leap (somebody jumping in)
+##   What people are seen doing names its own sound in Life.SOUND (a row there is all a new doing needs).
 ## LOOPS (set_scene keys, also used by the automatic soundscape): the keys of LOOPS below. A bed at full
 ##   weight plays at about -24 dB + its gain there; the place beds are the loudest, then the buildings' own.
 
@@ -104,6 +120,14 @@ const DIR := "res://assets/audio/"
 const UI_VOICES := 4
 const WORLD_VOICES := 12
 const BLD_VOICES := 5          # buildings heard at once
+const BED_VOICES := 10         # beds sounding at once, those that are fading out among them...
+const BED_WANT := 8            # ...and so many are asked for: the faintest give way, and two more may be on their way out
+const SAVER_WORLD := 8         # the same three in the Saver setting (Prefs.low): a small phone mixes fewer
+const SAVER_BLD := 3
+const SAVER_BEDS := 7
+const SAVER_WANT := 5
+const SIT_MUSIC := 0.6         # sitting back (TV mode): the music of the day steps back to this...
+const SIT_BEDS := 1.25         # ...and the place comes up a little (feast music stays as it is)
 const PAN_WIDTH := 0.7         # 1 = hard left / right at the screen edges
 const MUSIC_DB := -7.0
 const AMB_DB := 0.0            # beds: each has its own gain in LOOPS
@@ -184,6 +208,7 @@ const SOUNDS := {
 	"good": [1, 1, 0, -8.0, 200, 0.00],
 	"grasshopper": [2, 1, 1, -14.0, 2500, 0.06],
 	"gull": [3, 1, 1, -11.0, 1500, 0.03],
+	"haggle": [3, 1, 1, -11.0, 4000, 0.03],
 	"hammer_anvil": [4, 1, 1, -7.0, 110, 0.03],
 	"hand_drum": [3, 1, 1, -8.0, 250, 0.03],
 	"handbell": [2, 1, 1, -10.0, 500, 0.00],
@@ -201,12 +226,13 @@ const SOUNDS := {
 	"leaf_gust": [3, 1, 1, -12.0, 1500, 0.06],
 	"lion_drum_hit": [3, 1, 1, -4.0, 120, 0.02],
 	"loom": [3, 1, 1, -9.0, 300, 0.04],
-	"lullaby": [2, 1, 1, -14.0, 8000, 0.01],
+	"lullaby": [2, 1, 1, -14.0, 70000, 0.01],
 	"mallet": [4, 0, 1, -6.0, 110, 0.05],
 	"merbok": [3, 1, 1, -12.0, 3000, 0.03],
 	"monkey": [2, 1, 1, -10.0, 1500, 0.03],
 	"mortar": [2, 1, 1, -11.0, 1200, 0.04],
 	"net_splash": [2, 1, 1, -7.0, 600, 0.04],
+	"oar": [3, 1, 1, -11.0, 700, 0.06],
 	"ore_drop": [3, 1, 1, -8.0, 160, 0.05],
 	"owl": [3, 1, 1, -10.0, 3000, 0.03],
 	"ox_bell": [2, 1, 1, -11.0, 2500, 0.03],
@@ -216,6 +242,7 @@ const SOUNDS := {
 	"pigeon": [2, 1, 1, -12.0, 2500, 0.04],
 	"plant": [3, 0, 1, -9.0, 120, 0.06],
 	"plates": [2, 1, 1, -12.0, 900, 0.05],
+	"pole_dip": [2, 1, 1, -11.0, 1200, 0.05],
 	"pop": [1, 0, 0, -9.0, 130, 0.06],
 	"pound": [3, 1, 1, -6.0, 140, 0.05],
 	"pour_tea": [2, 1, 1, -9.0, 1200, 0.04],
@@ -235,6 +262,7 @@ const SOUNDS := {
 	"shop_bell": [1, 1, 1, -12.0, 1500, 0.03],
 	"silat_drum": [1, 1, 1, -6.0, 3000, 0.00],
 	"sizzle": [2, 1, 1, -10.0, 800, 0.04],
+	"splash_leap": [2, 1, 1, -8.0, 900, 0.05],
 	"spoon_stir": [2, 1, 1, -13.0, 1500, 0.04],
 	"stamp": [2, 0, 1, -7.0, 200, 0.05],
 	"stir_pot": [2, 1, 1, -10.0, 500, 0.04],
@@ -263,12 +291,13 @@ const SOUNDS := {
 }
 # loop: gain dB
 const LOOPS := {
-	"amb_bamboo": -9.0, "amb_bees": -15.0, "amb_bubble": -15.0, "amb_chat": -4.0, "amb_class": -4.0,
-	"amb_crowd": -6.0, "amb_dawn": -10.0, "amb_day": -11.0, "amb_drone": -12.0, "amb_fall": -4.0,
-	"amb_feast": -6.0, "amb_fire": -13.0, "amb_forest": -6.0, "amb_jungle": -7.0, "amb_kampung": -13.0,
-	"amb_lap": -9.0, "amb_leaves": -7.0, "amb_meadow": -9.0, "amb_murmur": -10.0, "amb_night": -11.0,
-	"amb_pond": -15.0, "amb_rain": -9.0, "amb_river": -6.0, "amb_sea": -3.0, "amb_stream": -7.0,
-	"amb_swell": -7.0, "amb_trickle": -12.0, "amb_wind": -8.0,
+	"amb_bamboo": -9.0, "amb_bees": -15.0, "amb_bubble": -15.0, "amb_canopy": -10.0, "amb_chat": -4.0,
+	"amb_cicada": -13.0, "amb_class": -4.0, "amb_crowd": -6.0, "amb_dawn": -10.0, "amb_day": -11.0,
+	"amb_drone": -12.0, "amb_fall": -4.0, "amb_feast": -6.0, "amb_fire": -13.0, "amb_forest": -6.0,
+	"amb_jungle": -7.0, "amb_kampung": -13.0, "amb_lap": -9.0, "amb_leaves": -7.0, "amb_meadow": -9.0,
+	"amb_murmur": -10.0, "amb_night": -11.0, "amb_pond": -15.0, "amb_rain": -9.0, "amb_river": -6.0,
+	"amb_sea": -3.0, "amb_stream": -7.0, "amb_swell": -7.0, "amb_thatch": -10.0, "amb_trickle": -12.0,
+	"amb_wind": -8.0,
 }
 # music id: gain dB
 const MUSIC := {
@@ -281,7 +310,7 @@ const MUSIC := {
 ## A fly and a swat: the voice of a shop with nothing to do.
 const IDLE := {"shots": ["fly_buzz", "fly_buzz", "swat"], "every": [6.0, 15.0], "gain": 0.5}
 const CREAK := {"shots": ["creak"], "every": [14.0, 30.0], "gain": 0.5}
-const HOME_NIGHT := {"shots": ["creak", "creak", "creak", "lullaby"], "every": [14.0, 30.0], "gain": 0.5}
+const HOME_NIGHT := {"shots": ["creak", "creak", "creak", "lullaby"], "every": [14.0, 30.0], "gain": 0.5}   # (the lullaby's own least gap keeps it rare: about once a minute among sleeping houses)
 const LAP := {"loop": "amb_lap", "shots": ["creak", "wave_wash", "water_plop"], "every": [9.0, 20.0], "gain": 0.7}
 const TRICKLE := {"loop": "amb_trickle", "shots": ["frog", "water_plop"], "every": [7.0, 16.0], "gain": 0.7}
 const POND_NIGHT := {"loop": "amb_pond", "shots": ["frog", "frog", "water_plop"], "every": [5.0, 12.0], "gain": 0.7}
@@ -304,14 +333,14 @@ const BUILDING_SOUNDS := {
 	# ---- food ----
 	"sawah": {"loop": "amb_trickle", "shots": ["hoe", "plant", "plant", "thresh", "buffalo", "frog", "hum_tune"], "every": [2.5, 6.0], "when": "work", "idle": TRICKLE, "night": TRICKLE},
 	"ladang": {"shots": ["hoe", "plant", "plant", "rustle", "hum_tune", "grasshopper"], "every": [3.0, 7.0], "when": "work", "idle": {"shots": ["grasshopper", "rustle"], "every": [8.0, 18.0], "gain": 0.5}},
-	"jeti": {"loop": "amb_lap", "shots": ["net_splash", "fish_flop", "creak", "gull", "wave_wash", "fish_jump"], "every": [3.0, 7.0], "when": "work", "idle": LAP, "night": LAP},
+	"jeti": {"loop": "amb_lap", "shots": ["net_splash", "fish_flop", "creak", "gull", "wave_wash", "fish_jump", "oar"], "every": [3.0, 7.0], "when": "work", "idle": LAP, "night": LAP},
 	"kandang": {"shots": ["buffalo", "ox_bell", "rustle", "water_plop", "ox_bell", "rustle"], "every": [3.0, 8.0], "when": "day", "night": {"shots": ["rustle"], "every": [18.0, 40.0], "gain": 0.4}},
 	"pemburu": {"shots": ["bowstring", "fletch", "fletch", "deer_call", "woodpecker"], "every": [4.5, 10.0], "when": "work"},
 	"balak": {"shots": ["chop", "chop", "chop", "saw", "saw", "tree_fall", "work_call"], "every": [1.6, 4.0], "when": "work"},
 	# ---- trade and craft ----
 	"kebun": {"loop": "amb_bees", "shots": ["rustle", "rustle", "bird_song", "bee_pass", "leaf_gust"], "every": [3.5, 8.0], "when": "work", "gain": 0.8},
 	"lombong": {"shots": ["pick", "pick", "pick", "rock_fall", "pan_wash", "cart_rail", "ore_drop"], "every": [1.8, 4.5], "when": "work"},
-	"kedai": {"loop": "amb_murmur", "shots": ["abacus", "abacus", "coin_count", "shop_bell", "cup", "chatter"], "every": [3.5, 8.0], "when": "work", "gain": 0.8, "idle": IDLE},
+	"kedai": {"loop": "amb_murmur", "shots": ["abacus", "abacus", "coin_count", "shop_bell", "cup", "chatter", "haggle"], "every": [3.5, 8.0], "when": "work", "gain": 0.8, "idle": IDLE},
 	# ---- leisure, learning and trade added since ----
 	"wayang": {"shots": ["gong_small", "hand_drum", "hand_drum", "gong_small", "clapper"], "every": [1.6, 4.0], "when": "work"},
 	"ikan_bakar": {"shots": ["sizzle", "sizzle", "tap", "coin"], "every": [2.5, 6.0], "when": "work"},
@@ -319,15 +348,18 @@ const BUILDING_SOUNDS := {
 	"padang": {"loop": "amb_chat", "shots": ["cheer", "clap", "laugh", "top_spin"], "every": [9.0, 20.0], "when": "day", "gain": 0.5},   # sports
 	"sepak_raga": {"shots": ["laugh", "clap", "chatter"], "every": [10.0, 22.0], "when": "day", "gain": 0.5},
 	"sasar": {"shots": ["bowstring", "fletch", "chatter"], "every": [9.0, 18.0], "when": "day", "gain": 0.5},
-	"tepian": {"loop": "amb_lap", "shots": ["net_splash", "children_laugh", "water_plop"], "every": [8.0, 18.0], "when": "day", "gain": 0.55},
-	"tukar": {"shots": ["coin", "tap", "tap"], "every": [2.5, 6.0], "when": "work"},
+	"tepian": {"loop": "amb_lap", "shots": ["net_splash", "children_laugh", "water_plop", "splash_leap", "children_laugh"], "every": [8.0, 18.0], "when": "day", "gain": 0.55},
+	"tukar": {"shots": ["coin", "tap", "tap", "haggle"], "every": [2.5, 6.0], "when": "work"},
 	"akademi": {"shots": ["page", "abacus", "page", "drawer"], "every": [4.0, 9.0], "when": "work", "gain": 0.8},
 	"rumah_pelawat": {"shots": ["page", "drawer", "page"], "every": [6.0, 12.0], "when": "work", "gain": 0.7},
 	"semaian": {"shots": ["hoe", "plant", "plant", "rustle"], "every": [3.0, 7.0], "when": "work"},
-	"pelabuhan": {"loop": "amb_lap", "shots": ["creak", "creak", "work_call", "work_call", "wave_wash", "sack_drop", "ship_horn_conch", "gull"], "every": [3.0, 7.0], "when": "work", "idle": LAP, "night": LAP},
+	"pelabuhan": {"loop": "amb_lap", "shots": ["creak", "creak", "work_call", "work_call", "wave_wash", "sack_drop", "ship_horn_conch", "gull", "oar"], "every": [3.0, 7.0], "when": "work", "idle": LAP, "night": LAP},
 	"tukang": {"loop": "amb_fire", "shots": ["hammer_anvil", "hammer_anvil", "hammer_anvil", "bellows", "quench"], "every": [1.5, 4.0], "when": "work", "idle": IDLE},
 	"bangsal": {"shots": ["mallet", "mallet", "mallet", "chop", "tap", "creak", "work_call"], "every": [2.0, 5.0], "when": "work", "gain": 0.8, "idle": IDLE},
 	"busut": {"loop": "amb_fire", "shots": ["ember_hiss", "ember_hiss", "rustle", "creak"], "every": [4.0, 9.0], "when": "work", "gain": 0.7, "idle": IDLE, "night": {"loop": "amb_fire", "gain": 0.3}},
+	"pondok_serat": {"shots": ["rustle", "rustle", "creak", "hum_tune"], "every": [5.0, 11.0], "when": "work", "gain": 0.7, "idle": IDLE},
+	"tenun": {"shots": ["cloth", "cloth", "creak", "hum_tune", "chatter"], "every": [5.0, 11.0], "when": "work", "gain": 0.7, "idle": IDLE},
+	"celup": {"loop": "amb_bubble", "shots": ["pour_water", "cloth", "water_plop", "hum_tune"], "every": [5.0, 11.0], "when": "work", "gain": 0.6, "idle": IDLE},
 	"lihing": {"loop": "amb_bubble", "shots": ["pour_water", "laugh", "cup", "hum_tune"], "every": [5.0, 11.0], "when": "work", "gain": 0.8, "idle": IDLE,
 		"guests": {"loop": ["amb_bubble", "amb_chat"], "shots": ["cup", "cup", "laugh", "pour_water"], "every": [3.0, 7.0], "gain": 0.8}},
 	"sinseh": {"loop": "amb_bubble", "shots": ["mortar", "mortar", "drawer", "pour_water", "scales"], "every": [4.0, 9.0], "when": "work", "gain": 0.8, "idle": IDLE},
@@ -347,7 +379,7 @@ const BUILDING_SOUNDS := {
 		"full": {"loop": "amb_chat", "shots": ["cup", "spoon_stir", "plates"], "every": [4.0, 9.0], "gain": 0.75},
 		"guests": {"loop": "amb_chat", "shots": ["spoon_stir", "spoon_stir", "cup", "cup", "plates", "pour_tea", "sizzle", "roti_slap"], "every": [2.0, 5.0], "gain": 1.1}},
 	"kedai_tuak": {"loop": "amb_feast", "shots": ["cup", "cup", "pour_water", "laugh", "laugh", "chatter"], "every": [3.0, 7.0], "when": "work", "gain": 0.7, "idle": IDLE},   # tavern
-	"pasar": {"loop": "amb_crowd", "shots": ["vendor_call", "vendor_call", "sizzle", "coin_count", "laugh", "plates", "chatter"], "every": [2.5, 6.0], "when": "evening"},
+	"pasar": {"loop": "amb_crowd", "shots": ["vendor_call", "vendor_call", "sizzle", "coin_count", "laugh", "plates", "chatter", "haggle", "haggle"], "every": [2.5, 6.0], "when": "evening"},
 	"balai": {"loop": "amb_murmur", "shots": ["footsteps", "broom", "chatter"], "every": [9.0, 20.0], "when": "day", "gain": 0.6,
 		"guests": {"loop": "amb_crowd", "shots": ["drum_call", "gong_big", "clap", "cheer", "laugh"], "every": [7.0, 16.0], "gain": 0.8}},
 	"taman": {"loop": "amb_trickle", "shots": ["bird_song", "bird_song", "bird_lone", "leaf_gust", "merbok", "water_plop"], "every": [4.0, 9.0], "when": "day", "gain": 0.8,
@@ -383,7 +415,7 @@ const BUILDING_SOUNDS := {
 	"sangkar_merbok": {"shots": ["merbok"], "every": [6.0, 15.0], "when": "day", "gain": 0.7},
 	"rumah_merpati": {"shots": ["pigeon"], "every": [5.0, 13.0], "when": "day", "gain": 0.7},
 	"bangku": {"shots": ["chatter"], "every": [14.0, 32.0], "when": "day", "gain": 0.45},
-	"gerai": {"shots": ["vendor_call", "coin_tin", "chatter", "plates"], "every": [6.0, 14.0], "when": "day", "gain": 0.6},
+	"gerai": {"shots": ["vendor_call", "coin_tin", "chatter", "plates", "haggle"], "every": [6.0, 14.0], "when": "day", "gain": 0.6},
 	"kereta_lembu": {"shots": ["ox_bell", "ox_bell", "creak", "buffalo"], "every": [8.0, 18.0], "when": "day", "gain": 0.6},
 	"perahu": {"shots": ["creak"], "every": [16.0, 34.0], "when": "always", "gain": 0.4},
 	"gong_besar": {"shots": ["gong_big"], "every": [40.0, 90.0], "when": "day", "gain": 0.45},
@@ -395,8 +427,8 @@ const BUILDING_SOUNDS := {
 	"pentas_kecil": {"shots": ["hand_drum", "hand_drum", "gong_small", "clap"], "every": [6.0, 14.0], "when": "evening", "gain": 0.6},
 }
 
-## Wildlife and weather that come and go: [sound, condition, min_s, max_s, gain]. A condition is a 0..1
-## strength worked out in _scan(); nothing plays below 0.25.
+## Wildlife and weather that come and go: [sound, condition, min_s, max_s, gain, optionally [least, most, seconds
+## between] for a short run of the same sound]. A condition is a 0..1 strength worked out in _scan(); nothing plays below 0.25.
 const LIFE := [
 	["rooster", "dawn_village", 9.0, 24.0, 0.5],
 	["bird_song", "day_open", 8.0, 20.0, 0.45],
@@ -420,6 +452,13 @@ const LIFE := [
 	["grasshopper", "meadow", 7.0, 18.0, 0.4],
 	["bee_pass", "meadow", 14.0, 36.0, 0.35],
 	["merbok", "village_day", 16.0, 40.0, 0.4],
+	# the kampung from a little way off: hens somewhere, and a mallet at work beyond the houses (a few strokes: see _runs)
+	["hens", "village_far", 16.0, 40.0, 0.22],
+	["mallet", "village_far", 24.0, 60.0, 0.2, [3, 6, 0.62]],
+	# dusk: the last birds going to roost, the first frogs by the water, the hens going up
+	["bird_lone", "dusk", 8.0, 20.0, 0.4],
+	["frog", "dusk_water", 7.0, 18.0, 0.35],
+	["hens", "dusk_village", 14.0, 34.0, 0.3],
 ]
 
 ## Per site (see Terrain.SITES for the order): how strong each kind of place is.
@@ -469,6 +508,7 @@ var vol_music := 1.0
 var vol_world := 1.0
 var vol_ui := 1.0
 var loops_as_streams := false
+var sitting_back := false         # TV mode: the watcher has sat back (also read from the parent's `moments.touring`)
 var web_sample_budget := 560.0    # seconds of music and beds the web build may decode into memory (see WEB above, and web_budget)
 
 var _rng := Luck.dice()            # its own luck: how soon a sound has been read must not change the kampung's
@@ -507,6 +547,11 @@ var _close := 1.0                 # how much of a place is heard at this zoom (F
 var _village := 0.0               # how much the camera is among houses (0..1)
 var _lead := 0.0                  # how much the place or building under the camera should lead the ear (0..1)
 var _duck := 0.0                  # the same, followed slowly: the music steps back by this
+var _sit := 0.0                   # 0..1: how far the watcher has sat back, followed slowly
+var _runs: Array = []             # short runs of one sound still to come: [name, left / right, gain, seconds to the next, how many more, seconds between]
+var _start_peak := 0.0            # the loudest level a bed or a track has begun at (checks: nothing may begin with a step)
+var tracing := false              # checks: every one-shot that sounds is written down in `heard`
+var heard: Array = []             # [name, file, left / right, level, pitch, milliseconds]
 var _is_web := OS.has_feature("web")
 var _sampled := 0.0               # seconds of music and beds decoded so far (web)
 var _kept := {}                   # tracks of the day that have their place in the budget already
@@ -611,7 +656,7 @@ func _hear(pos: Vector3) -> Vector2:
 	if dist > reach * 2.6:
 		return Vector2.ZERO
 	var g := 1.0 / (1.0 + 1.5 * pow(dist / reach, 2.0))
-	g *= lerpf(1.0, 0.22, pow(_zt, 0.8))       # the whole island at once is a faint blend
+	g *= lerpf(1.0, 0.15, smoothstep(0.15, 0.7, _zt))   # close by every stroke is clear; the whole island at once is a faint blend
 	var vs := get_viewport().get_visible_rect().size
 	var half_w := maxf(1.0, 0.5 * _zoom * maxf(1.0, vs.x / maxf(1.0, vs.y)))
 	return Vector2(g, clampf(d.dot(RIGHT) / half_w, -1.0, 1.0))
@@ -629,6 +674,14 @@ func _read_rig() -> void:
 		if t is Vector3 and (z is float or z is int):
 			_focus = t
 			_zoom = float(z)
+			# the ear is where the eye is: the middle of the picture and its real width (walking beside somebody
+			# the view is aimed a little ahead of them and drawn nearer than the zoom says)
+			var aim = rig.get("aim")
+			var tight = rig.get("tight")
+			if aim is Vector3:
+				_focus += Vector3(aim.x, 0.0, aim.z)
+			if tight is float and tight > 0.0:
+				_zoom *= tight
 			_zt = clampf(inverse_lerp(CamRig.ZOOM_MIN, CamRig.ZOOM_MAX, _zoom), 0.0, 1.0)
 			_has_rig = true
 	if game == null or not is_instance_valid(game):
@@ -636,6 +689,28 @@ func _read_rig() -> void:
 		var par := get_parent()
 		if par != null and par.get("game") is Object:
 			game = par.get("game")
+
+## Has the watcher sat back (TV mode)? Then the music of the day is softer and the place a little fuller.
+func sitting() -> bool:
+	if sitting_back:
+		return true
+	var par := get_parent()
+	var mo = par.get("moments") if par != null else null
+	return mo is Object and is_instance_valid(mo) and mo.get("touring") == true
+
+## How many one-shots, buildings and beds may sound at once: fewer in the Saver setting.
+func world_voices() -> int:
+	return SAVER_WORLD if Prefs.low else WORLD_VOICES
+
+func bld_voices() -> int:
+	return SAVER_BLD if Prefs.low else BLD_VOICES
+
+func bed_voices() -> int:
+	return SAVER_BEDS if Prefs.low else BED_VOICES
+
+## One throw of the sound's own dice (for a sound that should come only now and then): true with chance p.
+func chance(p: float) -> bool:
+	return _rng.randf() < p
 
 func _stream(file: String) -> AudioStream:
 	if _cache.has(file):
@@ -692,6 +767,8 @@ func _emit(n: String, pan: float, gain: float) -> void:
 		if slot < 0:
 			slot = oldest      # interface sounds are never dropped: the one nearest its end gives way
 		_last[n] = now
+		if tracing:
+			heard.append([n, file, 0.0, snappedf(lin, 0.0001), snappedf(pitch, 0.0001), now])
 		var p := _ui[slot]
 		p.stream = s
 		p.pitch_scale = pitch
@@ -701,7 +778,7 @@ func _emit(n: String, pan: float, gain: float) -> void:
 		return
 	var slot := -1
 	var weakest := 0
-	for i in WORLD_VOICES:
+	for i in world_voices():
 		if _world_end[i] <= now:
 			slot = i
 			break
@@ -712,6 +789,8 @@ func _emit(n: String, pan: float, gain: float) -> void:
 			return             # all busy with louder things
 		slot = weakest
 	_last[n] = now
+	if tracing:
+		heard.append([n, file, snappedf(pan, 0.001), snappedf(lin, 0.0001), snappedf(pitch, 0.0001), now])
 	var w := _world[slot]
 	var vp := get_viewport()
 	var vs := vp.get_visible_rect().size
@@ -798,12 +877,15 @@ func _music_step(dt: float) -> void:
 			cur.p.volume_db = -80.0
 			cur.p.play()
 			cur.state = 2
+			_start_peak = maxf(_start_peak, db_to_linear(-80.0))
 		elif st != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_tracks.erase(cur)
 			cur = null
 	var arrived := cur != null and cur.state == 2
 	_duck = move_toward(_duck, _lead, dt * 0.35)      # a camera passing over the river does not pump the music
 	var gain := vol_music * _balai * (1.0 - DUCK * _duck * (0.45 if _held.begins_with("fest_") else 1.0))
+	if not _held.begins_with("fest_"):
+		gain *= lerpf(1.0, SIT_MUSIC, _sit)   # sitting back, the place is what is listened to
 	var step := dt / _mus_fade
 	for i in range(_tracks.size() - 1, -1, -1):
 		var tr := _tracks[i]
@@ -840,7 +922,7 @@ func _loop_player(s: AudioStream, path: String) -> AudioStreamPlayer:
 
 const DAILY := ["music_day.ogg", "music_evening.ogg", "music_night.ogg"]
 const DAILY_LEN := 80.0           # seconds kept free for each of them until it has come
-const BEDS_LEN := 620.0           # and for all the beds together (they are 614 s)
+const BEDS_LEN := 760.0           # and for all the beds together (they are 752 s)
 
 ## Whether a track or a bed still fits in memory as a sample (web). The music of the day and the beds are heard
 ## all the time, so what they will need is kept free: a festival that happens to come first cannot push them into
@@ -861,15 +943,15 @@ func _fits(path: String, secs: float) -> bool:
 	return _sampled + secs + held <= web_sample_budget
 
 ## How many seconds of music and beds a browser may keep decoded: everything there is on a computer or a
-## device that says it has memory to spare (all the music and beds are about 1530 s, 530 MB, and only a
+## device that says it has memory to spare (all the music and beds are about 1670 s, 585 MB, and only a
 ## whole year of festivals brings them all), less on a phone or tablet, where a tab that grows too big is closed.
 ## mem: navigator.deviceMemory in GB (0 = the browser does not say).
 static func web_budget(mem: float, desktop: bool) -> float:
 	if mem >= 8.0 or (desktop and mem <= 0.0):
 		return 1.0e9
 	if mem >= 4.0 or desktop:
-		return 860.0     # the day and every bed; festival music streams
-	return 560.0         # the day and the beds that come first (about half of them); the others stream
+		return 1000.0    # the day and every bed; festival music streams
+	return 560.0         # the day and the beds that come first (not quite half of them); the others stream
 
 func _web_setup() -> void:
 	var mem := 0.0
@@ -999,6 +1081,8 @@ func _scan() -> void:
 		dawn = smoothstep(0.93, 1.0, t) if t > 0.5 else 1.0 - smoothstep(0.1, 0.22, t)
 	var dayw := clampf(1.0 - night * 1.5, 0.0, 1.0)
 	var nightw := smoothstep(0.35, 0.8, night)
+	var heat := smoothstep(0.26, 0.31, t) * (1.0 - smoothstep(0.4, 0.46, t)) * dayw * (1.0 - smoothstep(0.05, 0.3, rain))   # the hot hours after noon (in rain no cicada sings)
+	var dusk := smoothstep(0.42, 0.48, t) * (1.0 - smoothstep(0.54, 0.62, t)) * dry         # the sun going down
 	_scan_buildings()                    # first: the houses round the camera are part of the place
 	_lead = 0.0
 	if auto_place and _has_rig:
@@ -1022,7 +1106,13 @@ func _scan() -> void:
 	_targets["amb_dawn"] = dawn * dry
 	_targets["amb_day"] = dayw * (1.0 - 0.6 * dawn) * 0.8 * dry * (1.0 - 0.5 * maxf(maxf(sea, swell), forest))   # the forest has birds of its own
 	_targets["amb_night"] = nightw * (1.0 - 0.6 * rain) * (1.0 + 0.3 * trees)
-	_targets["amb_rain"] = rain
+	# rain sounds of what it falls on: thatch among the houses, leaves under the trees, and the open rain between
+	var roofs := _village * _close
+	var boughs := minf(1.0, maxf(trees, 0.0))
+	_targets["amb_rain"] = rain * (1.0 - 0.45 * maxf(roofs, boughs))
+	_targets["amb_thatch"] = rain * roofs
+	_targets["amb_canopy"] = rain * boughs * (1.0 - 0.5 * roofs)
+	_targets["amb_cicada"] = heat * minf(1.0, maxf(maxf(jungle, forest), 0.6 * leaves))   # cicadas in the heat of the afternoon, where trees stand
 	_targets["amb_sea"] = sea * _wave_swell()
 	_targets["amb_swell"] = swell
 	_targets["amb_river"] = river
@@ -1057,6 +1147,10 @@ func _scan() -> void:
 		"pond": pond * (1.0 - 0.7 * rain),
 		"meadow": meadow,
 		"village_day": kampung * dayw,
+		"village_far": kampung * dayw * (1.0 - _bld_focus),      # (close to a workshop its own strokes are heard instead)
+		"dusk": dusk * (1.0 - 0.5 * maxf(sea, swell)),
+		"dusk_water": dusk * maxf(maxf(river, pond), 0.4 * sea),
+		"dusk_village": dusk * _village * _close,
 	}
 	if not on:
 		_lead = 0.0
@@ -1064,6 +1158,7 @@ func _scan() -> void:
 		_targets[n] = maxf(float(_targets.get(n, 0.0)), float(_bld_targets[n]))
 	for n: String in _scene:
 		_targets[n] = maxf(float(_targets.get(n, 0.0)), float(_scene[n]))
+	_few_beds()
 	for n: String in _targets:
 		if not on:
 			_targets[n] = 0.0
@@ -1072,6 +1167,22 @@ func _scan() -> void:
 			l.path = DIR + n + ".ogg"
 			l.db = float(LOOPS[n])
 			_layers[n] = l
+
+## Never more beds than the ear can tell apart, nor than a small phone can mix: the faintest are not asked for
+## (one that is sounding already fades out; it is never cut). A bed set by hand and one already heard hold their place.
+func _few_beds() -> void:
+	var want := SAVER_WANT if Prefs.low else BED_WANT
+	var order: Array = []
+	for n: String in _targets:
+		var w := float(_targets[n])
+		if w > 0.004 and LOOPS.has(n):
+			var l: Layer = _layers.get(n)
+			order.append([w * db_to_linear(float(LOOPS[n])) * (1.3 if l != null and l.w > 0.002 else 1.0) * (4.0 if _scene.has(n) else 1.0), n])
+	if order.size() <= want:
+		return
+	order.sort_custom(func(a: Array, c: Array) -> bool: return float(a[0]) > float(c[0]) or (float(a[0]) == float(c[0]) and String(a[1]) < String(c[1])))
+	for k in range(want, order.size()):
+		_targets[order[k][1]] = 0.0
 
 func _bld_center(b: Object) -> Vector3:
 	var i := float(b.get("i"))
@@ -1139,7 +1250,7 @@ func _scan_buildings() -> void:
 	if not _has_rig or not (blds is Array) or not started or not Prefs.sound:
 		_voices.clear()
 		return
-	var zg := 1.0 - smoothstep(0.3, 0.85, _zt)      # zoomed right out, buildings melt into the bed
+	var zg := 1.0 - smoothstep(0.3, 0.58, _zt)      # with the whole land on the screen, buildings have melted into the bed
 	var reach := 2.5 + _zoom * 0.45
 	var best: Array = []
 	var houses := 0.0
@@ -1167,7 +1278,7 @@ func _scan_buildings() -> void:
 	_village = clampf(houses / 3.0, 0.0, 1.0)
 	best.sort_custom(func(a: Array, c: Array) -> bool: return float(a[0]) > float(c[0]))
 	var keep := {}
-	for k in mini(best.size(), BLD_VOICES):
+	for k in mini(best.size(), bld_voices()):
 		var b: Object = best[k][2]
 		var entry: Dictionary = best[k][4]
 		keep[b] = true
@@ -1203,8 +1314,38 @@ func layers() -> Dictionary:
 		out[n] = (_layers[n] as Layer).w
 	return out
 
+## What the mixer is putting out now, read back from the players themselves (checks and debugging):
+##   "beds": loop -> level (linear, as the player has it)   "music": id -> level   "shots", "ui": one-shots sounding
+##   "bed_voices", "music_voices"   "voices": all of them   "start": the loudest level a bed or track has begun at
+func mix() -> Dictionary:
+	var beds := {}
+	for n: String in _layers:
+		var l: Layer = _layers[n]
+		if l.state == 2 and l.p.playing:
+			beds[n] = db_to_linear(l.p.volume_db)
+	var music := {}
+	for tr in _tracks:
+		if tr.state == 2 and tr.p.playing:
+			music[tr.id] = db_to_linear(tr.p.volume_db)
+	var now := Luck.ms()
+	var shots := 0
+	for i in WORLD_VOICES:
+		if _world_end[i] > now:
+			shots += 1
+	var ui := 0
+	for i in UI_VOICES:
+		if _ui_end[i] > now:
+			ui += 1
+	return {"beds": beds, "music": music, "shots": shots, "ui": ui, "bed_voices": beds.size(), "music_voices": music.size(),
+		"voices": beds.size() + music.size() + shots + ui, "start": _start_peak}
+
 func _layer_step(dt: float) -> void:
-	var amb := AMB_DB + linear_to_db(maxf(1.0e-4, vol_world))
+	var amb := AMB_DB + linear_to_db(maxf(1.0e-4, vol_world * lerpf(1.0, SIT_BEDS, _sit)))
+	var sounding := 0
+	for n: String in _layers:
+		var q: Layer = _layers[n]
+		if q.state == 2 and q.p.playing:
+			sounding += 1
 	for n: String in _layers:
 		var l: Layer = _layers[n]
 		var target := float(_targets.get(n, 0.0))
@@ -1230,15 +1371,24 @@ func _layer_step(dt: float) -> void:
 			_scene_was.erase(n)
 		if l.w > 0.002:
 			if not l.p.playing:
+				if sounding >= bed_voices():
+					l.w = 0.0            # all the beds there may be are sounding: it comes in once one has faded out
+					continue
+				sounding += 1
+				l.w = minf(l.w, 0.004)   # from next to nothing, however long the frame was: a bed never begins with a step
+				l.p.volume_db = linear_to_db(l.w) + amb + l.db
 				l.p.play(_rng.randf() * l.p.stream.get_length())   # beds never start from the same place twice
+				_start_peak = maxf(_start_peak, db_to_linear(l.p.volume_db))
 			l.p.volume_db = linear_to_db(l.w) + amb + l.db
 		elif l.p.playing:
 			l.p.stop()
+			sounding -= 1
 
 func _process(dt: float) -> void:
 	if not started:
 		return
 	dt = minf(dt, 0.1)     # a long frame (a track being decoded) must not jump a fade
+	_sit = move_toward(_sit, 1.0 if sitting() else 0.0, dt * 0.4)   # (a few seconds: sitting back is not a switch)
 	_scan_t -= dt
 	if _scan_t <= 0.0:
 		_scan_t = 0.25
@@ -1268,4 +1418,19 @@ func _process(dt: float) -> void:
 		_life_t[i] = _rng.randf_range(float(e[2]), float(e[3]))
 		var c := float(_cond.get(e[1], 0.0))
 		if c >= 0.25:
-			_emit(e[0], _rng.randf_range(-0.8, 0.8), float(e[4]) * minf(1.0, c) * lerpf(0.65, 1.0, _close))
+			var pan := _rng.randf_range(-0.8, 0.8)
+			var g := float(e[4]) * minf(1.0, c) * lerpf(0.65, 1.0, _close)
+			_emit(e[0], pan, g)
+			if e.size() > 5:     # a few more of the same, at a worker's pace
+				var run: Array = e[5]
+				_runs.append([e[0], pan, g, float(run[2]), _rng.randi_range(int(run[0]), int(run[1])) - 1, float(run[2])])
+	for k in range(_runs.size() - 1, -1, -1):
+		var r: Array = _runs[k]
+		r[3] = float(r[3]) - dt
+		if float(r[3]) > 0.0:
+			continue
+		_emit(r[0], r[1], float(r[2]) * _rng.randf_range(0.75, 1.0))
+		r[4] = int(r[4]) - 1
+		r[3] = float(r[5]) * _rng.randf_range(0.92, 1.12)
+		if int(r[4]) <= 0:
+			_runs.remove_at(k)
