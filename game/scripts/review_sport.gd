@@ -548,6 +548,12 @@ static func _day(m: Node, name: String, opts: Dictionary) -> Node:
 		await _hour(m, 0.525)
 		await _frames(m, 10)
 		_ok(m.walk.mode == "walk" and m.walk.who == walked and walked.director == null, "%s: after the contest the player walks on as %s" % [name, g.agents.name_of(walked)])
+	if not joins.is_empty():   # the phone is turned: the whole interface is made anew at the end of a picture, and the points are there again
+		await _frames(m, 5)
+		var there := is_instance_valid(sp.ui.score)
+		m.ui.rebuild.call_deferred()
+		await _frames(m, 5)
+		_ok(there and is_instance_valid(sp.ui.root) and is_instance_valid(sp.ui.score), "%s: when the phone is turned the points of the day are on the screen again" % name)
 	var held := sp.res.size()
 	_ok(held == want.size() and held >= 2, "%s: %d contests held, %d winners: %s" % [name, want.size(), held, str(sp.pts)])
 	# the prizes
