@@ -1646,6 +1646,24 @@ func _near_spot(band: Band, avoid := -1) -> int:
 			return k
 	return any
 
+## The turtle's lane whose nest lies farthest from every house and lamp (it comes up where the beach is dark).
+func _dark_spot(band: Band) -> int:
+	var best := -1
+	var far := -1.0
+	for k in band.spots.size():
+		if not _spot_ok(band, k):
+			continue
+		var p := _flat((band.spots[k] as Array)[1])   # (where it would nest)
+		var d := 99.0
+		if game != null:
+			for b in game.blds:
+				if b.id != "jalan":
+					d = minf(d, p.distance_to(_flat(b.center())))
+		if d > far:
+			far = d
+			best = k
+	return best
+
 ## The spots of a band within `reach` of its spot k, the nearest first (k itself is the first): for those that
 ## keep together, each at its own place.
 func _spots_by(band: Band, k: int, reach: float) -> PackedInt32Array:
@@ -2762,7 +2780,7 @@ func _turtle(band: Band, dt: float) -> void:
 	if band.state == "away":
 		if not band.want:
 			return
-		band.at = _near_spot(band)
+		band.at = _dark_spot(band)
 		if band.at < 0:
 			return
 		var e: Array = band.spots[band.at]
