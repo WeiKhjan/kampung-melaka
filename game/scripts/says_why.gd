@@ -434,7 +434,7 @@ const TALKS := {
 		{"id": "bhogi", "at": "eve", "see": ["tm_torch", "tm_warm", "tm_drum", "=yard_gate"], "say": [
 			["好好的旧席子，怎么拿去烧？", "Why burn an old mat you could still sit on?", "Tikar lama tu elok lagi. Kenapa dibakar?"],
 			["今晚是 Bhogi，旧年的最后一晚。破的旧的送走，屋子也扫干净。", "It's Bhogi, the old year's last night. What is worn out goes, and the house is swept.", "Malam ni Bhogi, malam akhir tahun lama. Yang usang dilepaskan."],
-			["那明天呢？", "And tomorrow?", "Esok pula?"],
+			["明早我们吃什么？", "What will we eat in the morning?", "Esok pagi kita makan apa?"],
 			["明天是新的月份、新的锅、新的米。", "Tomorrow there's a new month, a new pot and new rice.", "Esok bulan baru, periuk baru, beras baru."],
 		]},
 		{"id": "neem", "at": "eve", "see": ["=yard_gate", "tm_up"], "say": [
@@ -599,7 +599,7 @@ const TALKS := {
 		]},
 		{"id": "eldest_first", "see": ["tm_oil", "tm_oiled", "=bath_house"], "say": [
 			["为什么由奶奶来抹油？", "Why is it Grandmother who puts on the oil?", "Kenapa nenek yang sapu minyak?"],
-			["最年长的抹给每一个人，那是她的祝福。从大到小，一个也不漏。", "The eldest does it for everyone: it is a blessing. Oldest to smallest, no one is missed.", "Yang paling tua menyapunya, tanda restu. Dari yang tua sampai yang kecil."],
+			["最年长的抹给每一个人，那是她的祝福。从大到小，一个也不漏。", "She is the eldest: it is her blessing, from the oldest to the smallest.", "Dia yang paling tua. Itu restunya, dari yang tua sampai yang kecil."],
 			["最小的那个最不肯坐好！", "The smallest one won't sit still!", "Yang kecil sekali tu tak nak duduk diam!"],
 			["我小时候也是。", "Neither did I, at that age.", "Saya dulu pun begitu."],
 		]},

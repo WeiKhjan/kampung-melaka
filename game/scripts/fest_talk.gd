@@ -23,9 +23,9 @@ const WIDE := 214.0          # their bubble: a little wider than for small talk,
 const TURN := 0.95           # how far somebody seated turns (radians)
 
 ## What people do who can stop and turn to one another...
-const CALM: Array[String] = ["watch", "talk", "listen", "idle", "laugh", "clap", "greet", "wave", "point", "cheer", "sit", "eat", "fireworks_watch"]
+const CALM: Array[String] = ["watch", "talk", "listen", "idle", "laugh", "clap", "greet", "wave", "point", "cheer", "sit", "eat", "fireworks_watch", "ph_watch"]
 ## ...those who go on with their work and only turn the head...
-const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "tm_wait", "tm_warm", "tm_proud", "tm_eat", "tm_bite", "tm_kolam", "tm_drum"]
+const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard", "tm_wait", "tm_warm", "tm_proud", "tm_eat", "tm_bite", "tm_kolam", "tm_drum"]
 ## ...and those who talk on the way.
 const WALKS: Array[String] = ["stroll", "walk", "lantern_walk", "banner_w", "kompang_walk", "gong_w", "procession", "carry"]
 

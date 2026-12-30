@@ -430,7 +430,7 @@ static func ponggal(f: Festival) -> Festival.Act:
 	var list: Array = []
 	for k in mini(1 if Prefs.low else 2, hs.size()):
 		list.append(boil(f, hs[0] if k == 0 else hs[-1], k > 0))   # (the yard between them has the birds)
-	if list.is_empty():
+	if list.is_empty() and f.g.run == null:
 		list.append(boil(f, f.open_ground(3, 4, f.hall_gate(), "pot"), false))
 	return FestActs.many(list)
 

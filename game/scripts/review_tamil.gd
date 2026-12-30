@@ -140,6 +140,10 @@ static func check(m: Node, ok: Callable) -> void:
 	f.stop_all(true)
 	await m.get_tree().process_frame
 	ok.call(g.terrain.laid.is_empty() and m.get_tree().get_nodes_in_group("fest_remains").is_empty(), "the ground is free again once the stories are over")
+	var run_was := g.run
+	g.run = Cabaran.from_save({"id": "rimba"})
+	ok.call([TamilMornings.ponggal(f), TamilMornings.ponggal_eve(f), TamilMornings.bhogi(f), TamilMornings.birds(f), TamilMornings.cattle(f), TamilMornings.oil(f), TamilMornings.lamps(f), TamilMornings.milk(f)].all(func(a: Festival.Act) -> bool: return a == null), "in a Cabaran run nobody is called away for any of it")
+	g.run = run_was
 	pace = STEP
 	g.set_process(was[0])
 	f.set_process(was[1])
