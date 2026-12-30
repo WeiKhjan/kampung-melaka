@@ -44,6 +44,7 @@ const SLING_WAIT := 3.0     # seconds the first waits for the second at most
 const LANE_BATCHES := 4     # what a loaded sampan takes
 const MAX_SLEDGES := 4
 const SLEDGE_LEVEL := 2     # the level of a Livestock Pen from which it has a sledge
+const SLEDGE_REACH := 40.0  # tiles from its pen a sledge still looks after a far site
 const SLEDGE_SITES := 3     # far sites one sledge looks after at most
 const SLEDGE_SHARE := 0.2   # the share of the carrying that is left to a far site's own crew when a sledge looks after it
 const LANDING := "pangkalan_balak"
@@ -53,6 +54,7 @@ const KEEP_LOGS := 40.0     # with fewer logs than this in the stores the woodcu
 const MOOR_MIN := 4         # tiles downstream a raft goes at the least
 
 static var off := false     # --moving=0: none of it (measuring before and after with one program)
+static var spent_us := 0    # microseconds spent in tick so far (the check's TIMING lines)
 
 var g: Game
 var pairs: Array[Pair] = []
@@ -107,6 +109,11 @@ func fresh() -> void:
 	_stale = true
 
 func tick(dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_tick(dt)
+	spent_us += Time.get_ticks_usec() - t0
+
+func _tick(dt: float) -> void:
 	for k in range(pairs.size() - 1, -1, -1):
 		if not _pair_tick(pairs[k], dt):
 			pairs.remove_at(k)
@@ -125,6 +132,9 @@ func tick(dt: float) -> void:
 		if not f.done:
 			f.tick(dt)
 		if f.done:
+			for key: String in ["floated", "upstream", "brought", "lost"]:
+				landed[key] = float(landed[key]) + float(f.get(key))
+			landed["rafts"] = int(landed["rafts"]) + 1
 			f.queue_free()
 			rafts.remove_at(k)
 
@@ -167,6 +177,7 @@ func _sync() -> void:
 var _up := -1
 var rafts: Array[LogRaft] = []
 var rafts_sent := 0         # checks
+var landed := {"rafts": 0, "floated": 0.0, "upstream": 0.0, "brought": 0.0, "lost": 0.0}   # checks: what the rafts that are done with have done
 var _plans := {}            # landing uid -> where a raft from there goes (plan)
 var _camps := {}            # lumber camp uid -> [the landing its logs go to (or null), the share of the walk that is left]
 var _landings: Array[Game.Bld] = []
@@ -177,22 +188,24 @@ func _share() -> void:
 	served.clear()
 	if sledges.is_empty():
 		return
-	var load := {}
+	var pairs_: Array = []   # [tiles apart, site, sledge]: the nearest are looked after first
 	for b in g.blds:
-		if not SiteStock.has_pile(b.id) or b.id == "kandang" and b.lvl >= SLEDGE_LEVEL or not far_raw(b) or by_lane(b):
+		if not SiteStock.has_pile(b.id) or b.id == "kandang" and b.lvl >= SLEDGE_LEVEL or D.B[b.id].has("counter") or not far_raw(b) or by_lane(b):
 			continue
-		var best: Sledge = null
-		var bd := 40.0
 		for s in sledges:
-			if not s.alive() or int(load.get(s, 0)) >= SLEDGE_SITES:
-				continue
-			var d := Vector2(s.pen.center().x - b.center().x, s.pen.center().z - b.center().z).length()
-			if d < bd:
-				bd = d
-				best = s
-		if best != null:
-			served[b.uid] = best
-			load[best] = int(load.get(best, 0)) + 1
+			if s.alive():
+				var d := Vector2(s.pen.center().x - b.center().x, s.pen.center().z - b.center().z).length()
+				if d < SLEDGE_REACH:
+					pairs_.append([d, b, s])
+	pairs_.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]) or (float(x[0]) == float(y[0]) and (x[1] as Game.Bld).uid < (y[1] as Game.Bld).uid))
+	var load := {}
+	for e: Array in pairs_:
+		var b: Game.Bld = e[1]
+		var s: Sledge = e[2]
+		if served.has(b.uid) or int(load.get(s, 0)) >= SLEDGE_SITES:
+			continue
+		served[b.uid] = s
+		load[s] = int(load.get(s, 0)) + 1
 
 ## Would this site be "too far" if its own people carried everything?
 func far_raw(b: Game.Bld) -> bool:
@@ -222,10 +235,10 @@ func claimed(b: Game.Bld, but: Sledge) -> bool:
 ## Game.load_of: the site's own people leave the pile alone, because a sledge is coming for it (or is free to). Never
 ## when the pile is all but full, the kampung hungry, or the sledge busy elsewhere: then they carry as ever.
 func holds(b: Game.Bld) -> bool:
-	if sledges.is_empty() or g.hungry:
-		return false
+	if sledges.is_empty() or g.hungry or not g.piles.on() or g.piles._asked.has(b.uid):
+		return false   # (nor when the player has asked for the pile to be brought in: then it is, at once)
 	var q := g.piles.unit(b)
-	if q <= 0.0 or g.stock_of(b, g.piles.good(b)) >= (SiteStock.room_max - 1) * q - 0.01:
+	if q <= 0.0 or g.stock_of(b, g.piles.good(b)) >= (SiteStock.room_max - 1) * q - 0.01 or g.piles.wanted(g.piles.good(b)):
 		return false
 	for s in sledges:
 		if s.src == b and s.state != Sledge.PARKED and s.state <= Sledge.LOAD:

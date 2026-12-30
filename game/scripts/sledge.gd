@@ -23,7 +23,8 @@ const PACE_GRASS := 0.55    # of a walker's pace on grass: over grass,
 const PACE_PATH := 0.67     # on a plain path,
 const PACE_ROAD := 1.0      # on a road of the second or third level
 const TURN := 1.5           # radians a second
-const REST := 40.0          # seconds in its yard between two trips
+const REST := 25.0          # seconds in its yard between two trips
+const RUNS := 3             # loads in a row before it goes home for that rest
 const FAR_MIN := 3          # batches that must lie at a far site before it sets out,
 const HEAVY_MIN := 4        # ... and of a heavy good at a site that is not far
 const SIDE := 0.31          # the driver beside the buffalo's shoulder
@@ -47,6 +48,8 @@ var step := 0               # within a state
 var st := 0.0               # ... and seconds in that
 var rest := 8.0
 var trips := 0
+var runs := 0               # loads fetched since it last left its yard
+var homes := 0              # times it has gone home
 var src: Game.Bld
 var dst: Game.Bld
 var r := ""
@@ -234,8 +237,8 @@ func choose() -> Array:
 	var bs := 0.0
 	var here := g.door(pen)
 	for b in g.blds:
-		if not SiteStock.has_pile(b.id) or b.drop == null or not g.blds.has(b.drop) or b.woe != "" or b == pen or D.B[b.id].get("abroad", false):
-			continue
+		if not SiteStock.has_pile(b.id) or b.drop == null or not g.blds.has(b.drop) or b.woe != "" or b == pen or D.B[b.id].get("abroad", false) or D.B[b.id].has("counter"):
+			continue   # (a warung's meals stay on its counter for the guests)
 		if float(bad.get(b.uid, 0.0)) > g.agents.clock:
 			continue
 		var res := g.out_res(b)
@@ -281,14 +284,8 @@ func _begin() -> void:
 		return
 	driver = who
 	driver.director = self
-	src = b
-	dst = b.drop
-	r = job[1]
-	lk = Cargo.look(r, b.id)
-	q = g.piles.unit(b)
-	aboard = 0.0
-	hand = 0.0
-	riding = false
+	_job(b, job[1])
+	runs = 1
 	at_i = pen.i
 	at_j = pen.j
 	beast.call_to_yoke()
@@ -766,8 +763,38 @@ func _unload(dt: float) -> void:
 				_sub(0 if aboard > 0.01 else 3)
 		3:
 			if _drv(_shoulder(), dt, "walk", 1.3):
-				riding = trips % 2 == 0   # every other time the driver rides home on the empty sledge
-				_turn_home()
+				if not _again():
+					riding = homes % 2 == 0   # every other time the driver rides home on the empty sledge
+					homes += 1
+					_turn_home()
+
+## More lies waiting and the day is not over: straight on to the next pile, without going home in between (RUNS loads
+## in a row at the most: then the animal has its rest in the yard).
+func _again() -> bool:
+	if runs >= RUNS or g.phase() != "work" or not g.on_shift(pen):
+		return false
+	var job := choose()
+	if job.is_empty():
+		return false
+	var b: Game.Bld = job[0]
+	if not _to(g.door(b), BERTH):
+		bad[b.uid] = g.agents.clock + 120.0
+		return false
+	_job(b, job[1])
+	runs += 1
+	trips += 1
+	_enter(OUT)
+	return true
+
+func _job(b: Game.Bld, res: String) -> void:
+	src = b
+	dst = b.drop
+	r = res
+	lk = Cargo.look(r, b.id)
+	q = g.piles.unit(b)
+	aboard = 0.0
+	hand = 0.0
+	riding = false
 
 ## Goods off the sledge go into the store (and count as brought in from where they were made).
 func _bring(n: float) -> void:
@@ -888,7 +915,7 @@ func cancel() -> void:
 			lost += n - back - got
 	aboard = 0.0
 	hand = 0.0
-	if beast != null and is_instance_valid(beast) and PenBeast.of(pen) == beast:
+	if beast != null and is_instance_valid(beast) and g.blds.has(pen) and PenBeast.of(pen) == beast:
 		if beast.is_away():
 			beast.set_away(false)
 		elif state == CALL:
@@ -918,7 +945,12 @@ func _show_load() -> void:
 		load_mi.mesh = ModelsMoving.sledge_load(lk, mini(n, BATCHES))
 
 func _process(dt: float) -> void:
-	if holder == null or pen == null or pen.node == null or not is_instance_valid(pen.node):
+	if holder == null or pen == null or not g.blds.has(pen) or pen.node == null or not is_instance_valid(pen.node):
+		if holder != null:   # the pen is gone: so is all of this, at once
+			holder.visible = false
+			sled.visible = false
+			for tr in traces:
+				tr.visible = false
 		return
 	var a := g.agents
 	var flat := Transform3D(Basis(Vector3.UP, SH), Vector3(S.x, a.ground_y(S) + 0.004, S.y))
