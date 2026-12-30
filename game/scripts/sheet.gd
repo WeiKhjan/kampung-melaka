@@ -289,7 +289,7 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 								Anim.ready()
 								gm.mesh = Anim.item(what)
 							"stock":
-								gm.mesh = SiteStock.mesh(what, {"balak": "kayu", "bangsal": "tarah", "pemburu": "venison", "jeti": "ikan"}.get(what, "padi"), 5)
+								gm.mesh = SiteStock.mesh(what, {"balak": "kayu", "bangsal": "tarah", "pemburu": "venison", "jeti": "ikan", "zirah": "baju_kulit"}.get(what, "padi"), 5)
 								gm.scale /= 3.0
 							_:
 								gm.mesh = Cargo.mesh(what, maxi(0, Cargo.WAYS.find(it.get_slice("@", 1))), 1)

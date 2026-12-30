@@ -218,6 +218,8 @@ func _ready() -> void:
 		ReviewBoat.pose(self, arg("boat"))
 	if arg("metal") != "":   # review: --metal=<step>[,<pieces>]: the Smelting House staffed and kept at that step of a batch, the smithy with charcoal
 		ReviewMetal.pose(self, arg("metal"))
+	if arg("armour") != "":   # review: --armour=<scene>[,<sets>[,<coats>]]: the Armourer's Shed at work, a fitting, the watch, a fight in armour, for a picture
+		ReviewArmour.pose(self, arg("armour"))
 	if arg("moving") != "" and arg("moving") != "0":   # review: --moving=<scene>: a sledge, a raft, two with a pole ... set going, for a picture (ReviewMoving)
 		ReviewMoving.pose(self, arg("moving"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
@@ -534,6 +536,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "metal":
 			await ReviewMetal.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "armour":
+			await ReviewArmour.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "moving":

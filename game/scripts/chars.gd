@@ -42,6 +42,10 @@ const COSTUMES := {
 	"nelayan": {"cut": "baju", "top": ["4f93b8", "6fb0a8", "e6e0cc"], "bottom": ["4a4238", "34506a", "5a4a3a"], "hat": "semutar", "item": "rod", "rest": "shoulder", "rolled": true, "open": true},
 	"pemburu": {"cut": "baju", "top": ["4f7a3c", "7a7034", "3a7058"], "bottom": ["5a4028", "4a4030", "604a30"], "hat": "band", "item": "spear", "rest": "staff", "stubble": true},
 	"pendekar": {"cut": "baju", "top": ["b0242a", "24407a", "1c6650"], "bottom": ["b0242a", "24407a", "1c6650"], "cloth": ["d9a02c", "b8322c", "c8862a"], "hat": "tanjak", "item": "keris", "armed": true, "rest": "proud"},
+	# the same warriors in hide armour, and in a coat from across the sea (Armour, ModelsArmour). Names of a length that gives
+	# the same three faces (see SKIN)
+	"pendekar_kulit": {"cut": "baju", "top": ["b0242a", "24407a", "1c6650"], "bottom": ["b0242a", "24407a", "1c6650"], "cloth": ["d9a02c", "b8322c", "c8862a"], "hat": "tanjak", "item": "keris", "armed": true, "rest": "proud"},
+	"pendekar_zirah": {"cut": "baju", "top": ["b0242a", "24407a", "1c6650"], "bottom": ["b0242a", "24407a", "1c6650"], "cloth": ["d9a02c", "b8322c", "c8862a"], "hat": "topi_besi", "item": "spear", "rest": "staff"},
 	"baba": {"cut": "robe", "top": ["2f62b0", "2f8468", "7a3f90"], "bottom": ["e8e0cc", "e8e0cc", "e8e0cc"], "hat": "cap", "item": "", "rest": "clasp"},
 	"nyonya": {"cut": "sarong", "top": ["f58cb0", "4fc4b8", "f6c850"], "bottom": ["a82848", "28589a", "3f8040"], "hat": "bun", "item": "fan", "rest": "fan", "lips": true},
 	"lanun": {"cut": "vest", "top": ["4a3a58", "7a2c24", "2c5450"], "bottom": ["34323c", "3c2e26", "26323c"], "cloth": ["c8302a", "d88a2a", "3a7a9a"], "hat": "bandana", "item": "parang", "rest": "ready"},
@@ -652,6 +656,10 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 				var bp := hl.at(hl.uy(0.19, FRONT), FRONT)
 				_ball(h, 0.02, 0, bp.y, bp.z + 0.032, GOLD, MB.GOLD, Vector3(1, 1.2, 0.5), 8, 4)
 				_ball(h, 0.011, 0, bp.y, bp.z + 0.041, Color(0.85, 0.1, 0.16) if kind == "laksamana" else Color(0.15, 0.7, 0.5), MB.GLAZE, Vector3(1, 1.2, 0.6), 6, 4)
+		"topi_besi":   # the plain round cap that goes with the plated coat
+			_ears(h, skin)
+			_hair(h, hl, 0.172, 0.045, _hc, 0.012, true)
+			ModelsArmour.cap(h, top.darkened(0.12))
 		"morion":   # Portuguese steel helmet: a comb along the crown and a brim all round
 			_ears(h, skin)
 			_hair(h, hl, 0.172, 0.045, _hc, 0.012, true)
@@ -799,7 +807,7 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 			t = rl
 	# neck line
 	if cut != "vest":
-		var neckc := trim if gold or kind == "pendekar" else top.lightened(0.35)
+		var neckc := trim if gold or kind.begins_with("pendekar") else top.lightened(0.35)
 		t.shell(b, 0.0, TAU, t.uy(0.297), t.uy(0.312), 0.007, 12, 1, neckc, MB.GOLD if gold else _tm)
 	match kind:
 		"kid":   # a child's plain tunic with a bright sash
@@ -863,14 +871,14 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 				_limb(b, [Vector3(s * 0.066, 0.29, 0.045), Vector3(s * 0.04, 0.262, 0.078), Vector3(s * 0.018, 0.235, 0.088)], [0.022, 0.018, 0.021], [fur, fur, Color(0.99, 0.93, 0.8)], MB.FUR, 6)
 			_tail(b, Anim.B.SOFT_B, [Vector3(0, 0.12, -0.13), Vector3(0.01, 0.07, -0.165), Vector3(0.03, 0.05, -0.2), Vector3(0.05, 0.075, -0.225), Vector3(0.055, 0.1, -0.23)], [0.017, 0.0155, 0.0145, 0.014, 0.003], [fur, INK, fur, INK, INK], MB.FUR, 6)
 			b.torus(0.052, 0.006, 0, 0.292, 0.012, Color(0.97, 0.94, 0.86), MB.COL, 12, 4, Vector3(0.35, 0, 0))   # bone necklace
-		"pendekar", "awang", "laksamana":
+		"pendekar", "pendekar_kulit", "pendekar_zirah", "awang", "laksamana":
 			_placket(b, t, 0.205, 0.302, GOLD, 0.016, GOLD.lightened(0.3), 3)
 			var sl := Loft.new([[0.09, 0, 0.113, 0.101], [0.105, 0, 0.113, 0.101], [0.14, 0, 0.106, 0.094], [0.178, 0.002, 0.098, 0.086], [0.196, 0.003, 0.091, 0.079]])
 			sl.us = 2.2
 			sl.skin(b, 13, 3, cloth, MB.SONGKET)   # samping
 			_belt(b, sl, 0.092, 0.102, GOLD, 0.004, MB.GOLD)
 			sl.line(b, sl.uy(0.13, FRONT), FRONT - 0.42, [Vector2(0.03, 0.05), Vector2(0.012, 0.015), Vector2(-0.004, -0.02), Vector2(-0.01, -0.048)], 0.011, GOLD, 0.006, 1.0, MB.GOLD)
-			var sash := MB.C("f4ead0") if kind == "pendekar" else (MB.C("f0b428") if kind == "laksamana" else MB.C("c02630"))
+			var sash := MB.C("f4ead0") if kind.begins_with("pendekar") else (MB.C("f0b428") if kind == "laksamana" else MB.C("c02630"))
 			_belt(b, t, 0.176, 0.206, sash, 0.013, MB.COTTON)
 			_tail(b, Anim.B.SOFT_F, [Vector3(-0.072, 0.19, 0.062), Vector3(-0.088, 0.14, 0.088), Vector3(-0.084, 0.085, 0.092)], [0.009, 0.018, 0.012], sash, MB.COTTON, 5)
 			_tail(b, Anim.B.SOFT_F, [Vector3(-0.072, 0.19, 0.062), Vector3(-0.066, 0.15, 0.096), Vector3(-0.06, 0.11, 0.104)], [0.009, 0.016, 0.01], sash.darkened(0.1), MB.COTTON, 5)
@@ -889,6 +897,8 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 				_hang(b, i0, Anim.B.SOFT_B, 0.27, 0.03)
 			elif kind == "awang":
 				t.line(b, t.uy(0.24, FRONT), FRONT, [Vector2(-0.085, 0.045), Vector2(-0.03, 0.012), Vector2(0.03, -0.018), Vector2(0.075, -0.04)], 0.022, MB.C("a01c28"), 0.009, 1.0)
+			elif kind != "pendekar":
+				ModelsArmour.wear(b, 1 if kind == "pendekar_kulit" else 2)
 		"bomba":
 			# the fire watch: tunic piped in yellow, broad sash, water-drop badge, coil of rope on the hip
 			_placket(b, t, 0.19, 0.302, cloth, 0.017, GOLD, 3)
@@ -1003,7 +1013,7 @@ static func _body(b: MB, cs: Dictionary, kind: String, variant: int, top: Color,
 
 ## One arm, pivoted at the shoulder and hanging down with a slight bend towards the front.
 static func _arm(a: MB, s: float, cs: Dictionary, kind: String, top: Color, skin: Color) -> void:
-	var cuff := GOLD if cs.get("gold", false) or kind == "pendekar" else (MB.C("f0c232") if kind == "bomba" else top.lightened(0.4))
+	var cuff := GOLD if cs.get("gold", false) or kind.begins_with("pendekar") else (MB.C("f0c232") if kind == "bomba" else top.lightened(0.4))
 	var cmat := MB.GOLD if cs.get("gold", false) else MB.COTTON
 	var elbow := Vector3(s * 0.022, -0.068, 0.002)
 	var wrist := Vector3(s * 0.026, -0.108, 0.018)
@@ -1052,7 +1062,7 @@ static func _leg(l: MB, cs: Dictionary, kind: String, bot: Color, skin: Color) -
 		_limb(l, [Vector3(0, -0.05, 0), Vector3(0, -0.066, 0), Vector3(0, -0.082, -0.003), Vector3(0, -0.12, 0)], [0.025, 0.027, 0.027, 0.02], skin, MB.SKIN, 6)
 	else:
 		_limb(l, [Vector3(0, 0.015, 0), Vector3(0, -0.02, 0), Vector3(0, -0.047, 0), Vector3(0, -0.063, 0), Vector3(0, -0.079, 0), Vector3(0, -0.1, 0), Vector3(0, -0.102, 0)], [0.036, 0.042, 0.0402, 0.0388, 0.037, 0.034, 0.02], bot, _bm, 6)
-		_limb(l, [Vector3(0, -0.09, 0), Vector3(0, -0.103, 0)], [0.0365, 0.037], GOLD if kind in ["pendekar", "awang", "laksamana"] else bot.darkened(0.25), MB.GOLD if cs.get("gold", false) else _bm, 7)
+		_limb(l, [Vector3(0, -0.09, 0), Vector3(0, -0.103, 0)], [0.0365, 0.037], GOLD if kind.begins_with("pendekar") or kind in ["awang", "laksamana"] else bot.darkened(0.25), MB.GOLD if cs.get("gold", false) else _bm, 7)
 		_limb(l, [Vector3(0, -0.095, 0), Vector3(0, -0.125, 0)], [0.023, 0.02], skin, MB.SKIN, 6)
 	match kind:
 		"baba", "ming":   # cloth shoes with white soles
@@ -1069,7 +1079,7 @@ static func _leg(l: MB, cs: Dictionary, kind: String, bot: Color, skin: Color) -
 			_ball(l, 0.0135, 0, -0.108, 0.043, GOLD, MB.GOLD, Vector3(1, 0.7, 1), 5, 3)
 		"nakhoda":
 			_limb(l, [Vector3(0, -0.12, 0.05), Vector3(0, -0.113, 0.068), Vector3(0, -0.094, 0.07)], [0.014, 0.009, 0.002], foot, MB.LEATHER, 4)
-		"pendekar", "awang", "lanun", "petani", "petani_f", "cina":
+		"pendekar", "pendekar_kulit", "pendekar_zirah", "awang", "lanun", "petani", "petani_f", "cina":
 			pass   # barefoot
 		"portugis", "belanda", "inggeris":   # black leather shoes
 			_ball(l, 0.036, 0, -0.118, 0.018, Color(0.15, 0.13, 0.13), MB.LEATHER, Vector3(0.86, 0.5, 1.32), 8, 4)
@@ -1372,6 +1382,7 @@ const STUFF := {
 	"ming": [[_L], [_L], [_L]],
 	"nakhoda": [[_L], [_C], [_L]],
 	"laksamana": [[_L], [_L], [_L]],
+	"pendekar_zirah": [[_L], [_L], [_L]],
 	"tokong_sami": [[_C], [_C], [_C]],
 	"sultan": [[_L], [_L], [_L]],
 	"lipur": [[_S], [_C], [_C]],
