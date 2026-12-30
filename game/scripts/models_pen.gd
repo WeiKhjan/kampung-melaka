@@ -49,8 +49,8 @@ static func build(b: MB, lv: int) -> void:
 	var wm := Models.WM
 	var wl := Models.WL
 	var straw := Models.W_STRAW
-	b.quad(1.76, 1.76, 1.0, 0.01, 1.0, Color(0.6, 0.49, 0.34))
-	b.cyl(0.42, 0.46, 0.014, 0.95, 0, 1.38, Color(0.68, 0.56, 0.39), MB.COL, 11)
+	b.quad(1.76, 1.76, 1.0, 0.01, 1.0, Color(0.6, 0.49, 0.34), MB.EARTH)
+	b.cyl(0.42, 0.46, 0.014, 0.95, 0, 1.38, Color(0.68, 0.56, 0.39), MB.EARTH, 11)
 	# woven bamboo fence with a gate gap at the front
 	var fc := Color(0.86, 0.74, 0.48) if lv < 3 else Color(0.66, 0.43, 0.26)
 	Models._w_wattle(b, Vector2(0.1, 0.1), Vector2(1.9, 0.1), 0.26, fc)
@@ -70,8 +70,8 @@ static func build(b: MB, lv: int) -> void:
 	Models._w_lantern(b, 1.19, 0.6 + top, 0.9, 0.045, Color(1.0, 0.7, 0.3))   # (at the post: it does not walk under it)
 	# its bed: straw trodden flat, deeper at the back, a little of it dragged out in front
 	var bed := Color(1.0, 0.88, 0.52)
-	b.sph(0.3, BED.x, -0.004, BED.y - 0.04, bed.darkened(0.08), MB.COL, Vector3(1.38, 0.09, 0.92), 10, 4, 0.12, 4)
-	b.sph(0.21, BED.x + 0.02, -0.004, BED.y + 0.31, bed, MB.COL, Vector3(1.5, 0.075, 0.62), 9, 3, 0.15, 7)
+	b.sph(0.3, BED.x, -0.004, BED.y - 0.04, bed.darkened(0.08), MB.TURF, Vector3(1.38, 0.09, 0.92), 10, 4, 0.12, 4)
+	b.sph(0.21, BED.x + 0.02, -0.004, BED.y + 0.31, bed, MB.TURF, Vector3(1.5, 0.075, 0.62), 9, 3, 0.15, 7)
 	for k in 9:   # loose stalks on it
 		var a := k * 2.1
 		var o := Vector3(BED.x + cos(a) * (0.1 + 0.03 * (k % 4)), 0.018, BED.y + 0.2 + sin(a) * 0.16)
@@ -90,17 +90,17 @@ static func build(b: MB, lv: int) -> void:
 	Models._w_bar(b, Vector3(1.84, 0.31, rz0 - 0.03), Vector3(1.84, 0.31, rz1 + 0.03), 0.014, wm, 4)
 	for k in 6:
 		var z := lerpf(rz0 + 0.02, rz1 - 0.02, k / 5.0)
-		Models._w_bar(b, Vector3(1.66, 0.19, z), Vector3(1.74, 0.07, z), 0.007, wl, 3, -1.0, MB.COL)
+		Models._w_bar(b, Vector3(1.66, 0.19, z), Vector3(1.74, 0.07, z), 0.007, wl, 3, -1.0, MB.BAMBOO)
 	var heap := 0.7 + 0.22 * lv
 	var grass := Color(0.66, 0.74, 0.36)
-	b.sph(0.12, 1.765, 0.1, RACK.y, grass.darkened(0.18), MB.COL, Vector3(0.6, 0.6 * heap, 1.55), 8, 4, 0.5, 11)
+	b.sph(0.12, 1.765, 0.1, RACK.y, grass.darkened(0.18), MB.TURF, Vector3(0.6, 0.6 * heap, 1.55), 8, 4, 0.5, 11)
 	for k in 5 + 3 * lv:   # cut grass, heaped higher with every level, hanging out between the bars where it pulls at it
 		var z := lerpf(rz0 + 0.03, rz1 - 0.03, fposmod(k * 0.37, 1.0))
 		var y := 0.1 + 0.09 * heap * fposmod(k * 0.61, 1.0)
 		Models._w_blades(b, 1.74 + 0.04 * fposmod(k * 0.43, 1.0), y, z, 4, 0.13, k + 231, grass.lightened(0.08 * (k % 3)), 0.03)
 	if lv >= 3:   # a sheaf of cut grass standing ready beside it
 		b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.045, 0.1), Vector2(0.075, 0.2), Vector2(0.01, 0.22)]), 1.78, 0, 0.2, grass.darkened(0.05), MB.THATCH, 7, Vector3.ZERO, 0.35)
-		b.torus(0.047, 0.007, 1.78, 0.1, 0.2, Models.W_ROPE, MB.COL, 8, 3)
+		b.torus(0.047, 0.007, 1.78, 0.1, 0.2, Models.W_ROPE, MB.ROPE, 8, 3)
 	# hollowed-log trough, filled with water
 	b.at(TROUGH.x, 0, TROUGH.y, PI * 0.5)
 	b.extrude(PackedVector2Array([Vector2(-0.09, 0.12), Vector2(-0.05, 0), Vector2(0.05, 0), Vector2(0.09, 0.12)]), 0.44, 0, 0.03, 0, wm, MB.WOOD)
@@ -117,13 +117,13 @@ static func build(b: MB, lv: int) -> void:
 	for q: float in [-0.08, 0.08]:
 		b.box(0.08, 0.075, 0.016, 1.83, 0, 1.54 + q, wd, MB.WOOD)
 	b.cyl(0.05, 0.04, 0.075, 1.83, 0.091, 1.49, wm, MB.WOOD, 8)                    # the bucket
-	b.torus(0.049, 0.005, 1.83, 0.141, 1.49, wd, MB.COL, 8, 3)
-	b.torus(0.04, 0.004, 1.83, 0.169, 1.49, Models.W_ROPE, MB.COL, 8, 3, Vector3(PI * 0.5, 0.4, 0), PI)
+	b.torus(0.049, 0.005, 1.83, 0.141, 1.49, wd, MB.ROPE, 8, 3)
+	b.torus(0.04, 0.004, 1.83, 0.169, 1.49, Models.W_ROPE, MB.ROPE, 8, 3, Vector3(PI * 0.5, 0.4, 0), PI)
 	b.box(0.035, 0.022, 0.07, 1.82, 0.103, 1.6, wm, MB.WOOD)                       # the brush: a block of wood, coir under it
 	b.box(0.031, 0.016, 0.066, 1.82, 0.091, 1.6, Color(0.56, 0.4, 0.24), MB.THATCH)
-	b.cyl(0.03, 0.036, 0.03, 1.58, 0.0, 1.82, Color(0.5, 0.36, 0.22), MB.COL, 7)   # half a coconut shell to dip with
+	b.cyl(0.03, 0.036, 0.03, 1.58, 0.0, 1.82, Color(0.5, 0.36, 0.22), MB.PEEL, 7)   # half a coconut shell to dip with
 	if lv >= 2:   # the washing floor: flat river stones laid in packed earth, where it is watered, scrubbed and fed
-		b.cyl(0.36, 0.4, 0.03, FLOOR.x, 0, FLOOR.y, Color(0.56, 0.47, 0.36), MB.COL, 12)
+		b.cyl(0.36, 0.4, 0.03, FLOOR.x, 0, FLOOR.y, Color(0.56, 0.47, 0.36), MB.EARTH, 12)
 		b.cyl(0.3, 0.3, 0.006, FLOOR.x, 0.03, FLOOR.y, Color(0.6, 0.58, 0.54), MB.STONE, 12)
 		for k in 7:
 			var a := k * 0.9
@@ -135,14 +135,14 @@ static func build(b: MB, lv: int) -> void:
 	var wet := Color(0.25, 0.19, 0.14)
 	var wx := WALLOW.x
 	if lv == 1:
-		b.cyl(r, r + 0.03, 0.02, wx, 0, WALLOW.y, mud, MB.COL, 12)
+		b.cyl(r, r + 0.03, 0.02, wx, 0, WALLOW.y, mud, MB.EARTH, 12)
 		b.cyl(r - 0.06, r - 0.04, 0.005, wx, 0.02, WALLOW.y, wet, MB.GLAZE, 12)
 	else:
-		b.cyl(r, r + 0.04, 0.03, wx, 0, WALLOW.y, mud, MB.COL, 12)
+		b.cyl(r, r + 0.04, 0.03, wx, 0, WALLOW.y, mud, MB.EARTH, 12)
 		b.cyl(r - 0.07, r - 0.05, 0.006, wx, 0.03, WALLOW.y, wet, MB.GLAZE, 12)
 	for k in (4 if lv == 1 else 7):   # mud thrown up on the bank, hoof marks filled with water
 		var a := 0.5 + k * 1.31
-		b.sph(0.045, wx + cos(a) * (r - 0.01), 0.012 if lv == 1 else 0.022, WALLOW.y + sin(a) * (r - 0.01), mud.lightened(0.06 * (k % 3)), MB.COL, Vector3(1.3, 0.4, 1.0), 6, 3, 0.2, k)
+		b.sph(0.045, wx + cos(a) * (r - 0.01), 0.012 if lv == 1 else 0.022, WALLOW.y + sin(a) * (r - 0.01), mud.lightened(0.06 * (k % 3)), MB.EARTH, Vector3(1.3, 0.4, 1.0), 6, 3, 0.2, k)
 		b.cyl(0.02, 0.022, 0.003, wx + cos(a + 0.6) * (r + 0.07), 0.011, WALLOW.y + sin(a + 0.6) * (r + 0.07), wet, MB.GLAZE, 6)
 	if lv >= 3:   # ... and at last kerbed with river stones on the fence side, with rushes growing there
 		for k in 6:

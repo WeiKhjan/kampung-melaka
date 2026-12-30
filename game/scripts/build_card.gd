@@ -35,7 +35,7 @@ const FOR := {
 	"perigi": ["给厨房和工坊打水，附近的田地也长得更好。", "Water for kitchens and workshops; fields close by grow better.", "Air untuk dapur dan bengkel; sawah berdekatan lebih subur."],
 	"sawah": ["种稻米，喂饱全村。", "Grows rice to feed the kampung.", "Menanam padi untuk makanan kampung."],
 	"jeti": ["捕鱼，给餐桌添一样菜。", "Brings in fish to eat.", "Menangkap ikan untuk dimakan."],
-	"pangkalan": ["船夫载人到水上游一圈。对岸再建一座，就有船来往过河。", "A boatman takes people out on the water. With a second one across, he ferries them over.", "Pendayung membawa orang bersiar di air. Dengan satu lagi di seberang, perahu berulang-alik."],
+	"pangkalan": ["船夫载人到水上游一圈。对岸再建一座，就有船来往过河。", "A boatman takes people out on the water; with a second landing, across it.", "Pendayung membawa orang bersiar di air; dengan pangkalan kedua, ke seberang."],
 	"pemburu": ["猎人进林子带回肉。", "Hunters bring meat from the jungle.", "Pemburu membawa daging dari hutan."],
 	"kandang": ["养着村里的水牛，牧人稳稳地带回肉食。", "Keeps the village's buffalo; its herders bring in a steady supply of meat.", "Memelihara kerbau kampung; gembalanya membawa bekalan daging yang tetap."],
 	"ladang": ["种辣椒：饭菜更有味，小食摊也要用。", "Grows chillies: tastier food, and the warung needs them.", "Menanam cili: makanan lebih sedap, dan warung memerlukannya."],
