@@ -2020,7 +2020,9 @@ static func _kedai(b: MB) -> void:
 		b.box(1.44, 0.025, 0.03, 0.88, 0.27, 0.01, lime, MB.LIMEWASH)
 		# striped awning over a kuih stall
 		for k in 6:
+			var thread := b.mark()
 			b.box(0.105, 0.014, 0.27, 0.78 + k * 0.105, 0.66, 0.13, RED if k % 2 == 0 else lime, MB.COTTON, Vector3(0.5, 0, 0))
+			b.pattern(thread, 0.5)   # (a large piece of coarse cloth)
 		b.box(0.56, 0.2, 0.15, 1.04, 0.0, 0.16, WM, MB.WOOD)
 		b.box(0.6, 0.02, 0.19, 1.04, 0.2, 0.16, lime, MB.LIMEWASH)
 		for k in 6:
@@ -5477,7 +5479,9 @@ static func _c_chetti(b: MB) -> void:
 		# striped awning over the goods along the side
 		for k in 7:
 			var ac: Color = [C_WHITE, C_JOY[1], C_JOY[2]][k % 3]
+			var thread := b.mark()
 			b.box(0.42, 0.014, 0.15, 1.73, 0.6, 0.36 + k * 0.15, ac, MB.COTTON, Vector3(0, 0, -0.32))
+			b.pattern(thread, 0.5)   # (a large piece of coarse cloth)
 			_c_card_x(b, Vector3(1.93, 0.47, 0.36 + k * 0.15), 0.14, 0.07, 1.0, ac)
 		for z: float in [0.32, 1.3]:
 			b.box(0.028, 0.53, 0.028, 1.9, 0, z, pc, MB.WOOD)
