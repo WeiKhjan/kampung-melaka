@@ -16,7 +16,7 @@ const SEAT2 := Vector2(1.97, 3.37)        # the grandmother beside him
 const WAY := Vector2(0.86, -0.5)          # from them to whoever kneels before them
 const NEAR_ := 0.36
 const TABLE := Vector2(0.9, 2.82)
-const OFF := Vector2(0.18, 3.74)          # the brother who stands apart
+const OFF := Vector2(0.62, 3.74)          # the brother who stands apart
 const WRONG := 31.0                       # the smallest goes to the wrong one
 const TURNED := 37.5
 const BROTHERS := 51.0
@@ -25,11 +25,12 @@ const RISE := 65.0
 class Pardon extends RayaNights.Kampung:
 	func _init() -> void:
 		super._init()
+		suit = "good"
 		length = 78.0
 		patience = 9.0
 		ends = 0.2
 	func build() -> void:
-		var at := v.at(1.45, 3.0)
+		var at := v.at(1.3, 3.12)
 		mid = Vector3(at.x, 0, at.y)
 		thing(ModelsRaya.mesh("mat_big"), 2.0, 3.02, 0.55)
 		thing(ModelsFest.mesh("feast_raya"), RayaDay.TABLE.x, RayaDay.TABLE.y)
@@ -63,6 +64,7 @@ static func pardon(f: Festival, v: Festival.Venue = null) -> Festival.Act:
 	a.v = v if v != null else hs[0]
 	a.solid = [[TABLE, 0.62]]
 	a.keep = [[Vector2(2.1, 3.1), 0.7]]
+	a.mats = [[TABLE, Vector2(0.75, 0.4)], [Vector2(2.0, 3.02), Vector2(0.5, 0.5)]]
 	a.tufts = RayaNights.YARD
 	var to := RayaNights.toward
 	var k1 := SEAT + WAY * NEAR_
@@ -147,8 +149,7 @@ static func children(f: Festival, n: int) -> Festival.Act:
 
 const ROWS := 12
 const LAY0 := 4.0           # the second at which the first of them begins to fold
-const LOAD := 29.0          # the baskets are taken up
-const ROUND2 := 66.0        # and the same once more, for the rest of the kampung
+const LOAD := 27.0          # the baskets are taken up
 
 class Shares extends RayaNights.Kampung:
 	var rows: Staged.Pile
@@ -157,9 +158,10 @@ class Shares extends RayaNights.Kampung:
 	var doors: Array = []       # [place of whoever opens, place of whoever brings], six
 	func _init() -> void:
 		super._init()
-		length = 118.0
+		suit = "plain"
+		length = 82.0
 		patience = 12.0
-		ends = 0.215
+		ends = 0.175
 	func at(x: float, z: float) -> Vector2:
 		return origin + Vector2(x, z)
 	static func slot(k: int) -> Vector2:
@@ -180,34 +182,31 @@ class Shares extends RayaNights.Kampung:
 	## So many lie in the rows: one after another from the four who fold, and gone again as the baskets are filled.
 	static func count(c: float) -> float:
 		var n := 0.0
-		for q in 2:
-			var from := RayaDay.LAY0 if q == 0 else RayaDay.ROUND2
-			if c < from:
-				break
-			n = 0.0
-			for k in RayaDay.ROWS:
-				@warning_ignore("integer_division")
-				n += clampf((c - from - 0.9 * (k % 4) - AnimsRaya.FOLD * (k / 4) - 4.0) / 0.1, 0.0, 1.0)
-			var off := RayaDay.LOAD + (0.0 if q == 0 else RayaDay.ROUND2 - RayaDay.LAY0)
-			for k in 6:
-				n -= 2.0 * smoothstep(off + 1.5 + k * 0.7, off + 1.7 + k * 0.7, c)
+		for k in RayaDay.ROWS:
+			@warning_ignore("integer_division")
+			n += clampf((c - RayaDay.LAY0 - 0.9 * (k % 4) - AnimsRaya.FOLD * (k / 4) - 4.0) / 0.1, 0.0, 1.0)
+		for k in 6:
+			n -= 2.0 * smoothstep(RayaDay.LOAD + 1.5 + k * 0.7, RayaDay.LOAD + 1.7 + k * 0.7, c)
 		return maxf(n, 0.0)
 	func stage(c: float, _dt: float) -> void:
 		if not is_instance_valid(rows):
 			return
 		rows.set_count(count(c))
-		for q in 2:
-			once("go%d" % q, RayaDay.LOAD + 3.0 + q * (RayaDay.ROUND2 - RayaDay.LAY0), func() -> void: cry("chatter", 0.4))
-		heap[0].visible = c < RayaDay.ROUND2 + 14.0
+		once("go", RayaDay.LOAD + 3.0, func() -> void: cry("chatter", 0.4))
+		for m: Node3D in heap:   # all of it is shared out: the tray and the two leaves are empty
+			m.visible = c < RayaDay.LOAD
+		var y := part("young0")
+		if y != null and y.anim == "tm_offer" and y.mode == Festival.AT and score.has("alone") and float(score["alone"][1][0]) > 800.0:
+			for e in 3:
+				score["alone"][e + 1][0] = c + [0.1, 9.0, 14.0][e]
 		if Agents.HEADLESS:
 			return
-		var from := RayaDay.LAY0 if c < RayaDay.ROUND2 - 2.0 else RayaDay.ROUND2
 		for k in 4:
 			var r := "fold%d" % k
 			var p := part(r)
 			if p == null or p.anim != "ry_fold" or p.mode != Festival.AT:
 				continue
-			var u := c - from - 0.9 * k
+			var u := c - RayaDay.LAY0 - 0.9 * k
 			var row := clampi(int(u / AnimsRaya.FOLD), 0, 2)
 			var q := slot(k + 4 * row)
 			aim(r, world(origin.x + q.x, 0.02, origin.y + q.y), maxf(u, 0.0))
@@ -244,6 +243,17 @@ static func doors(f: Festival, near: Vector2) -> Array[Game.Bld]:
 			out.append(b)
 	var worth := func(b: Game.Bld) -> float: return float(n[b]) * 2.0 - (1.5 if old.has(b) else 0.0) + f.g.door(b).distance_to(near) * 0.25
 	out.sort_custom(func(a: Game.Bld, b: Game.Bld) -> bool: return worth.call(a) < worth.call(b) if worth.call(a) != worth.call(b) else a.uid < b.uid)
+	# the first of them where it can be seen how the parcel is taken: at a door toward the player
+	var best := 0
+	var bs := 1e9
+	for k in mini(12, out.size()):
+		var q := f._local(f.of(out[k]), f.g.door(out[k]))
+		var s := k * 0.15 + RayaNights.veil(f, f.g.door(out[k])) + (3.0 if q.x < 0.0 or q.y < 0.0 else 0.0)
+		if s < bs:
+			bs = s
+			best = k
+	if best > 0:
+		out.push_front(out.pop_at(best))
 	return out
 
 static func shares(f: Festival) -> Festival.Act:
@@ -255,6 +265,8 @@ static func shares(f: Festival) -> Festival.Act:
 	var low := Prefs.low
 	a.solid = [[a.at(-0.45, 0.2), 0.42], [a.at(0.35, 0.2), 0.42]]
 	a.keep = [[a.at(0.3, 1.0), 0.6]]
+	a.mats = [[a.at(0, 0.21), Vector2(0.83, 0.46)]]
+	a.tufts = [a.at(-0.5, 0.2), a.at(0.5, 0.2), a.at(1.0, 0.2), a.at(0.0, 0.9)]
 	var six := doors(f, a.v.at(a.origin.x, a.origin.y))
 	a.marks = []
 	for k in 4:
@@ -265,50 +277,43 @@ static func shares(f: Festival) -> Festival.Act:
 	var eldest := a.at(1.02, -0.3)
 	a.marks.append(RayaNights.who("eldest", eldest, a.at(1.0, 0.4), "ry_even", {"old": true, "fem": 0, "must": true}))
 	var even := {"a": -0.1, "aim": RayaNights.v3(a.at(0.98, 0.02), 0.03), "at2": a.at(1.2, 0.16)}
-	a.score["eldest"] = [[0.0, "ry_even", even], [27.5, "sit_floor", {"a": -0.4}], [ROUND2 - 6.0, "ry_even", even], [ROUND2 + 24.0, "sit_floor", {"a": -0.4}]]
+	a.score["eldest"] = [[0.0, "ry_even", even], [LOAD - 1.0, "sit_floor", {"a": -0.4, "seat": "floor"}], [LOAD + 12.0, "talk", {"a": -1.3, "seat": "floor"}]]
 	for k in 2 if low else 3:
-		var p := a.at(-1.0, 0.24 + 0.36 * k) if k < 2 else a.at(0.95, 0.86)
+		var p: Vector2 = [a.at(-1.0, 0.24), a.at(-1.0, 0.62), a.at(-1.34, 0.42)][k]
 		a.marks.append(RayaNights.who("young%d" % k, p, a.at(0, 0.3), "tm_wait", {"fem": [0, 1, 0][k]}))
 	# who carries to which door: the young ones first, then those who have folded
 	var bear := ["young0", "young1", "fold0", "young2", "fold1", "fold2"]
 	for r: String in ["fold0", "fold1", "fold2", "fold3"]:
 		var k := int(r.substr(4))
-		a.score[r] = [[0.0, "ry_fold", {"to": a.at(-0.51 + 0.34 * k, 0.0), "a": 0.0}], [LAY0 + AnimsRaya.FOLD * 3.0 + 1.0 * k + 0.6, "sit_floor"], [ROUND2 - 1.0, "ry_fold", {"to": a.at(-0.51 + 0.34 * k, 0.0), "a": 0.0}], [ROUND2 + AnimsRaya.FOLD * 3.0 + 1.0 * k + 0.6, "sit_floor"]]
+		a.score[r] = [[0.0, "ry_fold", {"to": a.at(-0.51 + 0.34 * k, 0.0), "a": 0.0}], [LAY0 + AnimsRaya.FOLD * 3.0 + 1.0 * k + 0.6, "sit_floor"]]
 	for k in 3:
-		var p := a.at(-1.0, 0.24 + 0.36 * k) if k < 2 else a.at(0.95, 0.86)
+		var p: Vector2 = [a.at(-1.0, 0.24), a.at(-1.0, 0.62), a.at(-1.34, 0.42)][k]
 		a.score["young%d" % k] = [[0.0, "tm_wait", {"to": p, "a": RayaNights.toward(p, a.at(0, 0.3)), "k": 0.2}]]
-	for q in 2:
-		var t := LOAD + q * (ROUND2 - LAY0)
-		for k in 6:
-			var r: String = bear[k]
-			var n := k + 6 * q
-			if six.is_empty() or (n >= six.size() and k > 2):
-				continue
-			var b: Game.Bld = six[n % six.size()]
-			var door := f._local(a.v, f.g.door(b))
-			var out := f.of(b)
-			var mid_ := f._local(a.v, out.at(out.w * 0.5, out.d * 0.5))
-			var way := (mid_ - door).normalized()
-			var stand := door - way * 0.36
-			var from := a.at([-0.75, -0.42, -0.1, 0.22, 0.5, 0.72][k], 0.92)
-			var l: Array = a.score[r]
-			var at_ := l.size()
-			for z in l.size():
-				if float(l[z][0]) > t + k * 0.7:
-					at_ = z
-					break
-			l.insert(at_, [t + k * 0.7, "tm_dab", {"to": from, "a": PI, "aim": RayaNights.v3(a.at(from.x - a.origin.x, 0.5), 0.06)}])
-			l.insert(at_ + 1, [t + 3.4 + k * 0.7, "tm_offer", {"to": stand, "a": RayaNights.toward(stand, door), "it": {"both": "ry_basket_full"}, "walk": "carry", "speed": 1.05, "aim": RayaNights.v3(stand + way * 0.2, 0.26), "drop": 1.5}])
-			if k == 0 and q == 0:   # the door that comes first: somebody old, alone
-				a.marks.append(RayaNights.who("alone", door, stand, "sit_bench", {"old": true, "fem": 1}))
-				var d := door.distance_to(from) * 1.35 / 1.05
-				a.score["alone"] = [[0.0, "wait", {"to": door, "a": RayaNights.toward(door, stand)}], [t + 3.4 + d, "ry_receive", {"aim": RayaNights.v3(door - way * 0.16, 0.26)}], [t + 12.0 + d, "wave"], [t + 18.0 + d, "wait"]]
-				a.doors = [door, stand]
+	for k in 6:
+		var r: String = bear[k]
+		if six.is_empty() or not a.score.has(r):
+			continue
+		var t := LOAD + k * 0.7
+		var b: Game.Bld = six[k % six.size()]
+		var out := f.of(b)
+		var door := f._local(a.v, f.g.door(b))
+		var way := (f._local(a.v, out.at(out.w * 0.5, out.d * 0.5)) - door).normalized()
+		var stand := door - way * 0.36
+		var from := a.at([-0.75, -0.42, -0.1, 0.22, 0.5, 0.72][k], 0.92)
+		var back := a.at([-0.9, -0.6, -0.2, 0.2, 0.55, 0.9][k], 1.0 + 0.2 * (k % 2))
+		a.score[r].append_array([[t, "tm_dab", {"to": from, "a": PI, "aim": RayaNights.v3(a.at(from.x - a.origin.x, 0.5), 0.06)}],
+			[t + 3.4, "tm_offer", {"to": stand, "a": RayaNights.toward(stand, door), "it": {"both": "ry_basket_full" if k > 0 else "ry_parcel"}, "walk": "carry", "speed": 1.2, "aim": RayaNights.v3(stand + way * 0.2, 0.26), "drop": 1.5}],
+			[t + 7.0, "talk", {"to": back, "a": RayaNights.toward(back, a.at(0, 0.3))}]])
+		if k == 0:   # the door that comes first: somebody old, alone
+			a.marks.append(RayaNights.who("alone", door, stand, "wait", {"old": true, "fem": 1}))
+			var there := t   # (900 s: until whoever brings it stands before the door, see stage)
+			a.score["alone"] = [[0.0, "wait", {"to": door, "a": RayaNights.toward(door, stand)}], [there + 900.0, "ry_receive", {"aim": RayaNights.v3(door - way * 0.16, 0.26)}], [there + 909.0, "wave", {"it": {"l": ""}}], [there + 914.0, "wait"]]
+			a.doors = [door, stand]
 	return a
 
 # ---------- Haji: the soup ----------
 
-const KAWAH := Vector2(1.2, 2.62)
+const KAWAH := Vector2(1.55, 2.95)
 const GUESTS := [["melayu", 0], ["cina", 1], ["india", 1], ["kadazan", 0], ["iban", 0]]
 const DISH := 7.0           # from one guest to the next
 
@@ -317,6 +322,7 @@ class Soup extends RayaNights.Kampung:
 	var fire: Staged.Fire
 	func _init() -> void:
 		super._init()
+		suit = "plain"
 		length = 88.0
 		patience = 12.0
 		ends = 0.34
@@ -326,7 +332,7 @@ class Soup extends RayaNights.Kampung:
 		thing(ModelsRaya.mesh("stones"), k.x, k.y)
 		fire = put(Staged.Fire.new(0.17, 0.1, ModelsRaya.mesh("kawah_wood"), 8, 0.016, 0.1), k.x, k.y)
 		pan = put(RayaNights.Kawah.new(), k.x, k.y)
-		thing(ModelsRaya.mesh("mat_long"), 0.92, 3.42)
+		thing(ModelsRaya.mesh("mat_long"), 0.46, 2.92, PI * 0.5)
 	func stage(c: float, dt: float) -> void:
 		if not is_instance_valid(pan):
 			return
@@ -347,27 +353,29 @@ static func soup(f: Festival) -> Festival.Act:
 	a.v.w = o.w
 	a.v.d = o.d
 	a.v.o = o.o + Vector2(0.2, -1.5)
-	a.solid = [[KAWAH, 0.32], [Vector2(0.6, 3.42), 0.25], [Vector2(1.3, 3.42), 0.25]]
+	a.solid = [[KAWAH, 0.32], [Vector2(0.4, 2.5), 0.24], [Vector2(0.4, 3.3), 0.24]]
+	a.mats = [[Vector2(0.46, 2.92), Vector2(0.25, 0.83)], [KAWAH, Vector2(0.2, 0.2)]]
+	a.tufts = RayaNights.YARD
 	var cook := KAWAH + Vector2(-0.02, -0.42)
-	var maid := KAWAH + Vector2(0.44, -0.1)
+	var maid := KAWAH + Vector2(-0.42, 0.06)
 	a.marks = [RayaNights.who("cook", cook, KAWAH, "tm_stir", {"fem": 0, "must": true}), RayaNights.who("maid", maid, KAWAH, "tm_wait", {"fem": 1, "must": true})]
 	var cl: Array = [[0.0, "tm_stir", {"aim": RayaNights.v3(KAWAH, 0.13)}]]
 	var ml: Array = [[0.0, "tm_wait", {"a": RayaNights.toward(maid, KAWAH)}]]
 	var n := 4 if Prefs.low else 5
 	for k in n:
 		var e: Array = GUESTS[k]
-		var seat := Vector2(0.28 + 0.34 * k, 3.3)
+		var seat := Vector2(0.42, 2.26 + 0.33 * k)
 		var r := "g%d" % k
 		var t := 4.0 + k * DISH
 		var veg: bool = e[0] == "india"
 		a.marks.append(RayaNights.who(r, seat, KAWAH, "sit_floor", {"who": "own" if k == 0 else "any", "comm": [e[0]], "fem": e[1]} if k > 0 else {"fem": 0, "old": true}))
-		cl.append([t, "ry_scoop", {"aim": RayaNights.v3(KAWAH, 0.13), "at2": KAWAH + Vector2(0.24, -0.12)}] if not veg else [t, "tm_stir", {"aim": RayaNights.v3(KAWAH, 0.13)}])
+		cl.append([t, "ry_scoop", {"aim": RayaNights.v3(KAWAH, 0.13), "at2": KAWAH + Vector2(-0.26, -0.06)}] if not veg else [t, "tm_stir", {"aim": RayaNights.v3(KAWAH, 0.13)}])
 		cl.append([t + 3.0, "tm_stir", {"aim": RayaNights.v3(KAWAH, 0.13)}])
-		var by := seat + Vector2(0.17, -0.34)
+		var by := seat + Vector2(0.4, -0.06)
 		var item := {"both": "ry_greens"} if veg else {"r": "ry_bowl"}
-		ml.append([t + 2.4, "tm_offer" if veg else "tm_dab", {"to": by, "a": RayaNights.toward(by, seat), "aim": RayaNights.v3(seat + Vector2(0.03, -0.12), 0.19), "it": item, "drop": 1.7, "walk": "carry", "speed": 1.0}])
+		ml.append([t + 2.4, "tm_offer" if veg else "tm_dab", {"to": by, "a": RayaNights.toward(by, seat), "aim": RayaNights.v3(seat + Vector2(0.14, 0.0), 0.19), "it": item, "drop": 1.7, "walk": "carry", "speed": 1.0}])
 		ml.append([t + 6.0, "tm_wait", {"to": maid, "a": RayaNights.toward(maid, KAWAH)}])
-		a.score[r] = [[0.0, "sit_floor", {"a": -0.25 + 0.12 * k, "seat": "floor"}], [t + 5.6, "ry_sip", {"it": {"r": "ry_bowl"}}] if not veg else [t + 5.6, "ry_leaf_meal", {"it": {"prop": "ry_greens"}}], [t + 44.0, "talk", {"seat": "floor"}]]
+		a.score[r] = [[0.0, "sit_floor", {"a": PI * 0.5 + 0.3 - 0.14 * k, "seat": "floor"}], [t + 5.6, "ry_sip", {"it": {"r": "ry_bowl"}}] if not veg else [t + 5.6, "ry_leaf_meal", {"it": {"prop": "ry_greens"}}], [t + 44.0, "talk", {"seat": "floor"}]]
 	cl.append([4.0 + n * DISH, "talk"])
 	cl.append([4.0 + n * DISH + 10.0, "tm_stir", {"aim": RayaNights.v3(KAWAH, 0.13)}])
 	ml.append([4.0 + n * DISH + 2.0, "talk"])
@@ -377,5 +385,5 @@ static func soup(f: Festival) -> Festival.Act:
 
 static func haji_plan(f: Festival) -> Array:
 	return [[-0.03, 0.045, func() -> Festival.Act: return FestActs.worship(f, "melayu"), "main"],
-		[0.05, 0.215, func() -> Festival.Act: return shares(f), "main"],
-		[0.215, 0.345, func() -> Festival.Act: return soup(f), "main"]]
+		[0.05, 0.175, func() -> Festival.Act: return shares(f), "main"],
+		[0.178, 0.345, func() -> Festival.Act: return soup(f), "main"]]

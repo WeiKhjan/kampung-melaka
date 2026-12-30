@@ -6,8 +6,8 @@ extends RefCounted
 ##   Each becomes one image, <shot>-<number>.png. --cols --cw --ch: how it is laid out; --rain=1: in the rain.
 
 ## scene -> [the feast, the hour, its class]
-const SCENES := {"pan": ["raya:eve", 0.2], "ketupat": ["raya:eve", 0.34], "lemang": ["raya:eve", 0.3], "likur3": ["", 0.475], "likur2": ["", 0.475], "moon": ["raya:eve", 0.46], "drum": ["raya:eve", 0.49],
-	"arch": ["raya:eve", 0.5], "rounds": ["raya:eve", 0.57], "pardon": ["raya", 0.09], "shares": ["haji", 0.06], "soup": ["haji", 0.23], "eve": ["raya:eve", 0.5]}
+const SCENES := {"pan": ["raya:eve", 0.2], "ketupat": ["raya:eve", 0.34], "lemang": ["raya:eve", 0.3], "likur3": ["", 0.475], "likur2": ["", 0.475], "moon": ["raya:eve", 0.468], "drum": ["raya:eve", 0.5],
+	"arch": ["raya:eve", 0.52], "rounds": ["raya:eve", 0.61], "pardon": ["raya", 0.09], "shares": ["haji", 0.06], "soup": ["haji", 0.23], "eve": ["raya:eve", 0.5]}
 const STEP := 1.0 / 20.0
 
 static func make(f: Festival, id: String) -> Festival.Act:
@@ -85,6 +85,9 @@ static func strip(m: Node, spec: String, file: String) -> void:
 				run(m, float(s[3]))
 			var off := Vector2.ZERO
 			m.rig.target = Vector3(a.mid.x + off.x + float(m.arg("dx", "0")), 0, a.mid.z + off.y + float(m.arg("dz", "0")))
+			if m.arg("who") != "" and tale != null and tale.part(m.arg("who")) != null:   # one of them in the middle
+				var one_ := tale.part(m.arg("who")).u.pos
+				m.rig.target = Vector3(one_.x, 0, one_.y)
 			m.rig._has_goal = false
 			if m.arg("dbg") != "":
 				for p: Festival.Part in a.parts:

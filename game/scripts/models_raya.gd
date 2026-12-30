@@ -313,12 +313,18 @@ static func crescent() -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var n := 28
+		for k in 40:   # the dark of the moon, hardly to be made out
+			for e: float in [-1.0, k, k + 1.0]:
+				st.set_color(Color(1, 1, 1, 0.13))
+				st.set_normal(Vector3(0, 0, 1))
+				st.add_vertex(Vector3(cos(e * TAU / 40.0), sin(e * TAU / 40.0), 0) * 0.99 if e >= 0.0 else Vector3.ZERO)
+		st.set_color(Color.WHITE)
 		for k in n:
 			var q: Array = []
 			for e in 2:
 				var a := lerpf(-1.36, 1.36, float(k + e) / n) - 2.25   # (the lit side down and to the left)
 				var w := cos((a + 2.25) / 1.36 * PI * 0.5)
-				q.append([Vector3(cos(a), sin(a), 0), Vector3(cos(a), sin(a), 0) * (1.0 - 0.15 * w)])
+				q.append([Vector3(cos(a), sin(a), 0), Vector3(cos(a), sin(a), 0) * (1.0 - 0.2 * w)])
 			for p: Vector3 in [q[0][0], q[1][0], q[1][1], q[0][0], q[1][1], q[0][1]]:
 				st.set_normal(Vector3(0, 0, 1))
 				st.add_vertex(p)
@@ -327,6 +333,7 @@ static func crescent() -> ArrayMesh:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.disable_fog = true
+		m.vertex_color_use_as_albedo = true
 		m.albedo_color = Color(1.0, 0.97, 0.84, 0.0)
 		st.set_material(m)
 		_cache["moon"] = st.commit()
@@ -398,3 +405,20 @@ static func share_small(b: MB) -> void:   # the one that has come out too small
 	_leaf(b, 0, 0.002, 0, 0.2, 0.13, -0.2)
 	for k in 3:
 		b.box(0.03, 0.018, 0.024, -0.03 + 0.03 * k, 0.007, 0.01 * (k % 2), Color(0.5, 0.25, 0.2).lightened(0.05 * (k % 2)), MB.PEEL, Vector3(0, k * 0.7, 0), 0.1)
+
+const DRUM_Y := 0.36        # the middle of the great drum over the ground; its skin faces +z, so far from the middle:
+const DRUM_Z := 0.215
+
+static func beduk(b: MB) -> void:   # the great drum on its trestle, one hollowed trunk, the hide held by pegs
+	var wood := Color(0.52, 0.27, 0.15)
+	b.lathe(PackedVector2Array([Vector2(0.135, 0), Vector2(0.165, 0.12), Vector2(0.17, 0.215), Vector2(0.165, 0.31), Vector2(0.135, 0.43)]), 0, DRUM_Y, -DRUM_Z, wood, MB.WOOD, 16, Vector3(PI * 0.5, 0, 0), 0.1)
+	for s: float in [-1.0, 1.0]:
+		b.cyl(0.132, 0.132, 0.006, 0, DRUM_Y, s * (DRUM_Z + 0.001) - 0.003, Color(0.95, 0.88, 0.72), MB.PEEL, 18, Vector3(PI * 0.5, 0, 0))
+		b.cyl(0.05, 0.05, 0.004, 0, DRUM_Y, s * (DRUM_Z + 0.005) - 0.002, Color(0.74, 0.58, 0.4), MB.PEEL, 12, Vector3(PI * 0.5, 0, 0))
+		b.torus(0.142, 0.011, 0, DRUM_Y, s * (DRUM_Z - 0.03), Color(0.8, 0.66, 0.4), MB.ROPE, 18, 5, Vector3(PI * 0.5, 0, 0))
+		for k in 10:
+			var a := TAU * k / 10.0
+			_rod(b, Vector3(cos(a) * 0.15, DRUM_Y + sin(a) * 0.15, s * (DRUM_Z - 0.075)), Vector3(cos(a) * 0.152, DRUM_Y + sin(a) * 0.152, s * (DRUM_Z - 0.02)), 0.007, TIMBER.lightened(0.15), MB.WOOD, 5)
+		for x: float in [-1.0, 1.0]:   # crossed legs under each end
+			_rod(b, Vector3(x * 0.2, 0, s * 0.12), Vector3(-x * 0.13, DRUM_Y - 0.04, s * 0.12), 0.016, TIMBER, MB.WOOD, 7)
+	_rod(b, Vector3(0, 0.12, -0.16), Vector3(0, 0.12, 0.16), 0.012, TIMBER, MB.WOOD, 6)

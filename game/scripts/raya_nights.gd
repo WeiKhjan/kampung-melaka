@@ -25,6 +25,18 @@ static func who(role: String, at: Vector2, face: Vector2, anim: String, more := 
 static func v3(p: Vector2, y: float) -> Vector3:
 	return Vector3(p.x, y, p.y)
 
+## How much is in the way when the player looks at somebody standing here: houses and trees (Festival.hidden), and what
+## that does not count, bushes, stones and the lower things of a yard.
+static func veil(f: Festival, p: Vector2) -> float:
+	var h := f.hidden(floori(p.x), floori(p.y)) + 0.8 * f.g.terrain.bars(p, 0.2).size()
+	for k in range(1, 9):
+		var q := p + Vector2(0.6, 0.6) * k
+		var t := Vector2i(floori(q.x), floori(q.y))
+		if f.g.terrain.tall_plant(t.x, t.y):   # (a crown reaches far over what is behind it)
+			h += 1.5
+		h += (1.6 * mini(1, f.g.terrain.bars(q, 0.3).size()) + (1.0 if f.g.occ.has(t) else 0.0) + (1.5 if f.g.is_tree(t.x, t.y) else 0.0)) / k
+	return h
+
 ## The yards of Malay houses: the first as Festival gives it, the others by how well they are seen.
 static func yards(f: Festival) -> Array[Festival.Venue]:
 	var hs: Array[Festival.Venue] = f.yards(MALAY).duplicate()
@@ -45,6 +57,9 @@ static func yards(f: Festival) -> Array[Festival.Venue]:
 ## must not cost the village its day's work.
 class Kampung extends Staged.Tale:
 	var by_day := false
+	var suit := ""              # "plain" or "good": in that set of the Malay dress (Outfits), not in sun hats
+	var mats: Array = []        # [its middle, half its size]: no blade of grass comes through
+	var _worn: Array = []       # [Agents.Unit, the kind, the set they came in]
 	func _init() -> void:
 		dress = "petani"
 		comms = RayaNights.MALAY
@@ -57,7 +72,7 @@ class Kampung extends Staged.Tale:
 			var best: Agents.Unit = null
 			var bd := 1e9
 			for u: Agents.Unit in f.g.agents.folk:
-				if (u.age == 2) != old or u.comm != "melayu" or not u.kind.begins_with(dress) or taken.has(u) or not f.at_leisure(u) or (by_day and u.work != null) or (int(k.get("fem", -1)) >= 0 and u.fem != (int(k["fem"]) == 1)):
+				if (u.age == 2) != old or u.comm != "melayu" or not u.kind.begins_with(dress) or taken.has(u) or not f.at_leisure(u) or (by_day and u.work != null) or (suit != "" and u.node.visible and u.garb == "") or (int(k.get("fem", -1)) >= 0 and u.fem != (int(k["fem"]) == 1)):
 					continue
 				var d := u.pos.distance_to(v.at(k["x"], k["z"])) + (0.0 if u.node.visible else 3.0)
 				if d < bd:
@@ -71,6 +86,32 @@ class Kampung extends Staged.Tale:
 				k["who"] = "elder"
 			else:
 				k["who"] = "kin"
+	## Who comes out of a door for this has dressed for it; nobody changes under one's eyes.
+	func _seat(p: Festival.Part, k: Dictionary) -> void:
+		super._seat(p, k)
+		var u := p.u
+		var rig: Anim.Rig = u.node.get_meta(&"rig")
+		if suit == "" or rig.age == 0 or u.comm != "melayu" or not u.kind.begins_with(dress) or u.garb != "" or (p.extra == "" and u.node.visible):
+			return
+		_worn.append([u, u.kind, u.togs])
+		if p.extra == "kin" and rig.age == 2 and not k.get("old", false):   # (every third of the kin is old: not the young mother of a story)
+			rig.age = 1
+		f.g.agents._reskin(u, u.kind, "melayu_%s_%s" % ["f" if u.fem else "m", suit])
+	func start(snap: bool) -> void:
+		super.start(snap)
+		_tread(true)
+	func _tread(down: bool) -> void:
+		if f.g.terrain.turf != null:
+			for m: Array in mats:
+				f.g.terrain.turf.under(v.at((m[0] as Vector2).x, (m[0] as Vector2).y), m[1], v.rot, down)
+	func closing() -> void:
+		super.closing()
+		_tread(false)
+		for e: Array in _worn:
+			var u: Agents.Unit = e[0]
+			if is_instance_valid(u.node) and u.garb == "":
+				f.g.agents._reskin(u, e[1], e[2])
+		_worn.clear()
 	## Puts one of them at a place, turned to a point, for this step: for people who move with the thing they hold.
 	func place(r: String, at: Vector2, to: Vector2, dt: float) -> void:
 		var p := part(r)
@@ -513,7 +554,7 @@ static func lemang(f: Festival, v: Festival.Venue = null) -> Festival.Act:
 	for k in 22:   # along the row and back
 		var q: int = [0, 1, 2, 3, 2, 1][k % 6]
 		var x := at.x - 0.36 + 0.24 * q
-		l.append([k * 8.0, "ry_roll", {"to": Vector2(x, at.y + 0.4), "a": PI, "aim": Vector3(x, 0.24, at.y + 0.12)}])
+		l.append([k * 8.0, "ry_roll", {"to": Vector2(x, at.y + 0.34), "a": PI, "aim": Vector3(x, 0.3, at.y + 0.07)}])
 	var see := {"look": v3(at, 0.2), "k": 0.3}
 	a.score = {"man": l, "child": [[0.0, "tm_wait", see], [20.0, "point", see], [24.0, "tm_wait", see], [60.0, "talk"], [70.0, "tm_wait", see]], "wife": [[0.0, "tm_wait", see], [16.0, "talk"], [40.0, "tm_wait", see], [90.0, "talk"]]}
 	return a
@@ -529,6 +570,7 @@ class Likur extends Kampung:
 	var n := 3
 	func _init() -> void:
 		super._init()
+		suit = "plain"
 		patience = 16.0
 	static func lit_at(k: int) -> float:
 		return 1.0 + k * RayaNights.EACH + 4.3
@@ -556,7 +598,8 @@ static func likur(f: Festival, days: int) -> Festival.Act:
 		if f._built_up(b) or b.id == "istana":
 			continue
 		var d := f.g.door(b)
-		var s := f.hidden(floori(d.x), floori(d.y)) + (0.0 if is_zero_approx(b.rot) else 1.5)
+		var o := f.of(b)
+		var s := veil(f, d) + veil(f, o.at(o.w * 0.5 + 0.6, o.d + 0.5)) + veil(f, o.at(o.w * 0.5 - 0.6, o.d + 0.5)) + (0.0 if is_zero_approx(b.rot) else 1.5)
 		if s < bs:
 			bs = s
 			best = b
@@ -590,15 +633,15 @@ static func likur(f: Festival, days: int) -> Festival.Act:
 			boy.append([maxf(0.0, t - 0.9), "tm_wait", {"to": q + Vector2(0.3 * out, 0.3), "a": toward(q + Vector2(0.3 * out, 0.3), q), "k": 0.6}])
 	var done := 1.0 + a.n * EACH + 0.5
 	var house := Vector2(w * 0.5, d)
-	var c0 := Vector2(w * 0.5 + 0.05, d + 0.66)
+	var c0 := Vector2(w * 0.5 - 0.6, d + 0.8)
 	man.append([done, "tm_proud", {"to": Vector2(w * 0.5 - 0.42, d + 0.72), "a": toward(Vector2(w * 0.5 - 0.42, d + 0.72), house) + 0.7}])
 	man.append([done + 6.0, "talk"])
 	boy.append([done, "look_up", {"to": Vector2(w * 0.5 + 0.44, d + 0.86), "a": -2.4}])
 	boy.append([done + 4.0, "talk"])
 	a.marks = [who("man", Vector2(w * 0.5, d + 0.5), house, "idle", {"fem": 0, "must": true, "it": {"r": "tm_lamp_hand"}}), who("boy", Vector2(w * 0.5 + 0.5, d + 0.6), house, "tm_wait", {"who": "kid", "fem": 0}), who("girl", c0, house, "ry_count", {"who": "kid", "fem": 1})]
 	if not Prefs.low:
-		a.marks.append(who("gran", Vector2(w * 0.5 + 0.46, d + 0.5), c0, "talk", {"fem": 1, "old": true}))
-	a.score = {"man": man, "boy": boy, "girl": [[0.0, "ry_count", {"a": -0.5}], [done, "clap"], [done + 4.0, "talk"]], "gran": [[0.0, "talk"], [8.0, "tm_wait", see], [20.0, "talk"], [done, "clap"], [done + 4.0, "talk"]]}
+		a.marks.append(who("gran", Vector2(w * 0.5 - 1.0, d + 0.62), c0, "talk", {"fem": 1, "old": true}))
+	a.score = {"man": man, "boy": boy, "girl": [[0.0, "ry_count", {"a": PI - 0.7}], [done, "clap"], [done + 4.0, "talk"]], "gran": [[0.0, "talk"], [8.0, "tm_wait", see], [20.0, "talk"], [done, "clap"], [done + 4.0, "talk"]]}
 	return a
 
 ## What the plan of a day is given on the evenings before the eve (Festival._new_day).
@@ -622,19 +665,22 @@ static func shore(f: Festival, near: Vector2) -> Vector2:
 	for j in range(3, Terrain.N - 3):
 		for i in range(3, Terrain.N - 3):
 			var c := Vector2(i + 0.5, j + 0.5)
-			var s := c.distance_to(near)
+			var s := c.distance_to(near) * 0.6
 			if s > bs or not f.free_at(c):
 				continue
 			for q: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1)]:
-				s += 0.0 if f.free_at(c + q) else 2.5
+				s += (0.0 if f.free_at(c + q) else 2.5) + (3.0 if f.g.occ.has(Vector2i((c + q).floor())) else 0.0)
 			var sea := 0
-			for k in range(1, 6):
-				var t := (c + way * k).floor()
-				if f.g.is_solid(Vector2i(t)) or f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.JUNGLE:
-					s += 6.0 / k
-				if f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.WATER:
-					sea += 1
-			s += 9.0 * maxf(0.0, 3.0 - sea) / 3.0 + f.hidden(i, j) * 3.0
+			for k in range(1, 7):
+				for e: float in [-0.75, 0.0, 0.35]:
+					var t := (c + way.rotated(e) * k).floor()
+					if (f.g.is_solid(Vector2i(t)) or f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.JUNGLE) and k < 5:
+						s += 3.0 / k
+					if f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.WATER:
+						sea += 1
+			s += 22.0 * maxf(0.0, 4.0 - sea) / 4.0
+			if s < bs:
+				s += veil(f, c) * 2.0 + veil(f, c + way * 0.6) * 1.5 + veil(f, c + Vector2(-0.6, 1.2)) * 1.5 + 2.5 * f.g.terrain.bars(c + Vector2(-0.3, 1.4), 1.4).size()
 			if s < bs:
 				bs = s
 				best = c
@@ -645,16 +691,16 @@ class Moon extends Kampung:
 	var way := Vector2.ZERO
 	func _init() -> void:
 		super._init()
+		suit = "plain"
 		length = 34.0
 		patience = 14.0
-		ends = 0.5
+		ends = 0.508
 	func build() -> void:
-		mid = Vector3(v.o.x, 0, v.o.y) + Vector3(way.x, 0, way.y) * 0.7
-		var g := way * 2.1
+		mid = Vector3(v.o.x, 0, v.o.y) + Vector3(way.x, 0, way.y) * 0.45
+		var g := way * 1.4
 		moon = put(MeshInstance3D.new(), g.x, g.y)
-		moon.position = Vector3(v.o.x + g.x, f.g.terrain.walk_y(v.o.x, v.o.y) + 1.25, v.o.y + g.y)
+		moon.position = Vector3(v.o.x + g.x, f.g.terrain.walk_y(v.o.x, v.o.y) + 1.12, v.o.y + g.y)
 		moon.mesh = ModelsRaya.crescent()
-		moon.scale = Vector3.ONE * 0.2
 		moon.material_override = moon.mesh.surface_get_material(0).duplicate()
 		moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	func stage(c: float, _dt: float) -> void:
@@ -663,7 +709,7 @@ class Moon extends Kampung:
 		var w := smoothstep(RayaNights.SEEN, RayaNights.SEEN + 5.0, c)
 		(moon.material_override as StandardMaterial3D).albedo_color.a = 0.95 * w * (1.0 - 0.5 * f.g.sky.overcast)
 		moon.visible = w > 0.01
-		moon.basis = f.main.rig.cam.global_basis.orthonormalized() * Basis.from_scale(Vector3.ONE * 0.2)
+		moon.basis = f.main.rig.cam.global_basis.orthonormalized() * Basis.from_scale(Vector3.ONE * 0.23)
 		once("there", RayaNights.SEEN + 3.2, func() -> void: cry("children_laugh", 0.4))
 		once("glad", RayaNights.SEEN + 6.0, func() -> void: cry("chatter", 0.5))
 		if Agents.HEADLESS:
@@ -696,15 +742,15 @@ static func moon(f: Festival) -> Festival.Act:
 		var q: Vector2 = spot.call(along, side)
 		a.marks.append(who(r, q, q + w, "ry_seek", more))
 		a.score[r] = [[0.0, "ry_seek", {"a": face}]]
-	put_.call("imam", 0.0, 0.0, {"who": "@imam", "fem": 0, "must": true})
-	put_.call("elder", -0.08, -0.42, {"old": true, "fem": 0, "must": true})
-	put_.call("man", -0.16, 0.44, {"fem": 0})
-	put_.call("child", 0.42, -0.2, {"who": "kid"})
-	put_.call("child2", 0.36, 0.24, {"who": "kid"})
+	put_.call("imam", 0.12, 0.12, {"who": "@imam", "fem": 0, "must": true})
+	put_.call("elder", -0.2, -0.4, {"old": true, "fem": 0, "must": true})
+	put_.call("man", -0.34, 0.42, {"fem": 0})
+	put_.call("child", 0.5, -0.36, {"who": "kid"})
+	put_.call("child2", 0.74, 0.08, {"who": "kid"})
 	if not Prefs.low:
-		put_.call("woman", -0.42, -0.2, {"fem": 1})
-		put_.call("elder2", -0.5, 0.2, {"old": true})
-	var up := {"look": Vector3(w.x * 2.1, 1.1, w.y * 2.1)}
+		put_.call("woman", -0.98, 0.3, {"fem": 1})
+		put_.call("elder2", -0.68, -0.1, {"old": true})
+	var up := {"look": Vector3(w.x * 1.4, 1.1, w.y * 1.4)}
 	a.score["child"].append_array([[SEEN + 2.6, "point", {"a": face, "look": up["look"]}], [SEEN + 8.0, "cheer"], [SEEN + 12.0, "point", up]])
 	a.score["child2"].append_array([[SEEN + 5.4, "point", up], [SEEN + 8.4, "cheer"], [SEEN + 13.0, "talk"]])
 	a.score["elder"].append_array([[SEEN + 8.0, "talk", {"a": face + 1.4}]])
@@ -720,17 +766,20 @@ static func moon(f: Festival) -> Festival.Act:
 
 # ---------- the great drum ----------
 
-const SKIN := Vector3(0.632, 0.32, 2.36)
-const DRUMMER := Vector2(0.9, 2.6)
+const DRUM := Vector2(0.02, 3.42)         # beside the way to the gate
+const SIDE := Vector2(0.7071, -0.7071)    # from the drum to the drummer: across the picture, so that both are seen from the side
 
 class Drum extends Kampung:
 	func _init() -> void:
 		super._init()
+		suit = "plain"
 		length = 60.0
 		patience = 10.0
+		ends = 0.575
 	func build() -> void:
-		var at := v.at(1.0, 2.7)
-		mid = Vector3(at.x, 0, at.y)
+		var d := RayaNights.DRUM
+		mid = Vector3(v.at(d.x + 0.25, d.y).x, 0, v.at(d.x + 0.25, d.y).y)
+		thing(ModelsRaya.mesh("beduk"), d.x, d.y, atan2(RayaNights.SIDE.x, RayaNights.SIDE.y))
 	func stage(c: float, dt: float) -> void:
 		var n := floorf(c / AnimsRaya.PHRASE)
 		var u := c - n * AnimsRaya.PHRASE
@@ -740,9 +789,10 @@ class Drum extends Kampung:
 		if dt > 0.0 and u - dt < 0.0:
 			f.sound("beduk", mid)
 		if not Agents.HEADLESS:
-			aim("drummer", world(RayaNights.SKIN.x, RayaNights.SKIN.y, RayaNights.SKIN.z), u)
+			var q := RayaNights.DRUM + RayaNights.SIDE * (ModelsRaya.DRUM_Z + 0.01)
+			aim("drummer", world(q.x, ModelsRaya.DRUM_Y, q.y), u)
 
-## The drum tells everybody who could not see it: tomorrow is the feast.
+## The drum tells everybody who could not see it: tomorrow is the feast. It stands before the gate that evening.
 static func drum(f: Festival) -> Festival.Act:
 	var b := f.g.find("masjid")
 	if b == null:
@@ -750,10 +800,16 @@ static func drum(f: Festival) -> Festival.Act:
 	var a := Drum.new()
 	a.f = f
 	a.v = f.of(b)
-	var skin := Vector2(SKIN.x, SKIN.z)
-	a.marks = [who("drummer", DRUMMER, skin, "beduk", {"fem": 0, "must": true})]
-	a.marks.append_array(FestActs.crowd(f, b, 3, ["listen", "talk", "idle"]))
-	a.score = {"drummer": [[0.0, "beduk", {"a": toward(DRUMMER, skin)}], [5.0 * AnimsRaya.PHRASE - 1.4, "wipe_brow"], [5.0 * AnimsRaya.PHRASE + 3.0, "talk", {"a": 0.6}]]}
+	var n := Vector2(0.7071, 0.7071)
+	var at := func(along: float, near: float) -> Vector2: return DRUM + SIDE * along + n * near
+	a.solid = [[DRUM, 0.3]]
+	var me: Vector2 = at.call(0.47, 0.0)
+	a.marks = [who("drummer", me, DRUM, "beduk", {"fem": 0, "must": true}), who("old", at.call(-0.55, -0.42), DRUM, "listen", {"old": true, "fem": 0}), who("child", at.call(1.0, 0.24), DRUM, "tm_wait", {"who": "kid"})]
+	if not Prefs.low:
+		a.marks.append(who("wife", at.call(0.72, -0.55), DRUM, "listen", {"fem": 1}))
+	var end := 5.0 * AnimsRaya.PHRASE
+	a.score = {"drummer": [[0.0, "beduk", {"a": toward(me, DRUM)}], [end - 1.4, "wipe_brow"], [end + 3.0, "talk", {"a": 0.6}]],
+		"old": [[0.0, "listen"], [20.0, "cs_nod"], [27.0, "listen"], [end, "talk"]], "child": [[0.0, "tm_wait", {"k": 0.9}], [9.0, "cheer"], [13.0, "tm_wait", {"k": 1.0}], [end, "clap"]], "wife": [[0.0, "listen"], [12.0, "talk"], [18.0, "listen"], [end, "clap"]]}
 	return a
 
 # ---------- the gateway of lamps ----------
@@ -770,9 +826,10 @@ class Arch extends Kampung:
 	var _hand := Vector3.ZERO
 	func _init() -> void:
 		super._init()
+		suit = "plain"
 		length = 62.0
 		patience = 14.0
-		ends = 0.575
+		ends = 0.6
 	func build() -> void:
 		mid = Vector3(v.at(at.x, at.y).x, 0, v.at(at.x, at.y).y)
 		for k in 2:
@@ -901,19 +958,29 @@ static func arch(f: Festival) -> Festival.Act:
 
 # ---------- from house to house ----------
 
+const WALK := 1.3
+
 class Rounds extends Kampung:
 	var stops: Array = []       # per house [its yard, the second they sit down there, the second they rise]
 	var cups: Array = []
 	func _init() -> void:
 		super._init()
+		suit = "plain"
 		patience = 14.0
-		ends = 0.64
+		ends = 0.69
 	func build() -> void:
 		var at := v.at(1.0, 3.0)
 		mid = Vector3(at.x, 0, at.y)
 		for k in stops.size():
 			var w: Festival.Venue = stops[k][0]
 			f.prop(self, ModelsRaya.mesh("mat_big"), w.at(1.0, 2.9), w.rot)
+			var lamp := Staged.Row.new([Vector3.ZERO], ModelsRaya.mesh("cup"), Vector3(0, 0.022, 0))   # a light in their middle
+			lamp.tall = 0.09
+			var at_ := w.at(1.0, 2.9)
+			lamp.position = Vector3(at_.x, f.g.terrain.walk_y(at_.x, at_.y) + 0.01, at_.y)
+			lamp.set_lit(1.0)
+			f.add_child(lamp)
+			props.append(lamp)
 			var s := f.prop(self, ModelsRaya.mesh("shoes"), w.at(1.0, 3.52), w.rot)
 			s.set_meta("k", k)
 			cups.append(s)
@@ -943,15 +1010,25 @@ static func rounds(f: Festival) -> Festival.Act:
 	a.v = hs[0]
 	var go := 0.0
 	var from := hs[0].at(1.0, 3.0)
-	for k in mini(3, hs.size()):
-		var to := hs[k].at(1.0, 3.0)
-		var walk := 3.0 if k == 0 else to.distance_to(from) * 1.35 / 1.0 + 3.0
-		if k > 0 and go + walk + 14.0 > 62.0:
+	var left: Array[Festival.Venue] = hs.duplicate()
+	while not left.is_empty():   # always to the nearest that is still to come
+		var near := left[0]
+		for v in left:
+			if not a.stops.is_empty() and v.at(1.0, 3.0).distance_to(from) < near.at(1.0, 3.0).distance_to(from):
+				near = v
+		left.erase(near)
+		var to := near.at(1.0, 3.0)
+		var walk := 3.0 if a.stops.is_empty() else to.distance_to(from) * 1.3 / WALK + 2.0
+		if not a.stops.is_empty() and go + walk + 19.0 > 86.0:
 			break
-		a.stops.append([hs[k], go + walk, go + walk + 17.0])
+		a.stops.append([near, go + walk, go + walk + 17.0])
 		go += walk + 19.0
 		from = to
 	a.length = go + 4.0
+	for e: Array in a.stops:
+		a.mats.append([f._local(a.v, (e[0] as Festival.Venue).at(1.0, 2.9)), Vector2(0.5, 0.5)])
+		for q: Vector2 in YARD:
+			a.tufts.append(f._local(a.v, (e[0] as Festival.Venue).at(q.x, q.y)))
 	var low := Prefs.low
 	var n := 5 if low else 7
 	var seats: Array = []
@@ -981,9 +1058,14 @@ static func rounds(f: Festival) -> Festival.Act:
 			var t1: float = a.stops[k][2]
 			if k >= join:
 				var set_off := 0.0 if k == 0 else float(a.stops[k - 1][2]) + 0.25 * q
-				l.append([set_off, "idle", {"to": gate_, "a": PI, "it": torch, "walk": "torch_walk" if not torch.is_empty() else "walk", "speed": 1.05}])
+				l.append([set_off, "idle", {"to": gate_, "a": PI, "it": torch, "walk": "torch_walk" if not torch.is_empty() else "walk", "speed": WALK}])
 			else:
 				l.append([0.0, "ry_murmur", {"to": seat, "a": s[1]}])
+			if not torch.is_empty() and q == 1:   # one of the two with a torch stays standing and gives them light
+				l.append([t0 + 1.0, "torch_look", {"to": f._local(a.v, yard.at(0.2, 2.36)), "a": 0.7, "it": torch, "walk": "torch_walk"}])
+				if k == a.stops.size() - 1:
+					l.append([t1, "torch_look", {"to": gate_, "a": PI, "it": torch, "walk": "torch_walk"}])
+				continue
 			if k >= join:
 				l.append([t0 - 1.2 + 0.2 * q, "cs_shoes"])
 				l.append([t0 + 4.0 + 0.2 * q, "ry_murmur", {"to": seat, "a": s[1]}])
@@ -999,7 +1081,7 @@ static func rounds(f: Festival) -> Festival.Act:
 		var tray := Vector2(1.95, 3.35)
 		a.marks.append(who("host", tray, Vector2(1, 2.9), "idle", {"fem": 1}))
 		var t: float = a.stops[0][1]
-		a.score["host"] = [[0.0, "tm_offer", {"to": tray, "a": toward(tray, Vector2(1, 2.9)), "aim": v3(tray + Vector2(-0.12, -0.12), 0.24), "it": {"both": "ry_cups"}}], [t + 8.0, "tm_lay", {"to": Vector2(1.3, 3.3), "a": -2.6, "aim": Vector3(1.12, 0.03, 2.98), "it": {"both": "ry_cups"}, "drop": 99.0}], [t + 12.5, "listen", {"to": tray, "a": toward(tray, Vector2(1, 2.9))}]]
+		a.score["host"] = [[0.0, "tm_offer", {"to": tray, "a": toward(tray, Vector2(1, 2.9)), "aim": v3(tray + Vector2(-0.12, -0.12), 0.24), "it": {"both": "ry_cups"}}], [t + 8.0, "tm_lay", {"to": Vector2(1.3, 3.3), "a": -2.6, "aim": Vector3(1.12, 0.03, 2.98), "it": {"both": "ry_cups"}, "drop": 99.0}], [t + 12.5, "listen", {"to": tray, "a": toward(tray, Vector2(1, 2.9))}], [a.stops[0][2] + 1.0, "wave", {"a": toward(tray, Vector2(1.0, 3.8))}], [a.stops[0][2] + 6.0, "wait", {"to": Vector2(1.0, 0.6), "hide": true}]]
 	return a
 
 # ---------- when ----------
@@ -1008,7 +1090,7 @@ static func plan(f: Festival) -> Array:
 	return [[0.13, 0.452, func() -> Festival.Act: return pan(f), "main"],
 		[0.25, 0.46, func() -> Festival.Act: return ketupat(f), "show"],
 		[0.2, 0.46, func() -> Festival.Act: return lemang(f) if not Prefs.low else null, "lemang"],
-		[0.452, 0.502, func() -> Festival.Act: return moon(f), "main"],
-		[0.482, 0.56, func() -> Festival.Act: return drum(f), "drum"],
-		[0.488, 0.578, func() -> Festival.Act: return arch(f), "main"],
-		[0.56, 0.645, func() -> Festival.Act: return rounds(f), "main"]]
+		[0.455, 0.508, func() -> Festival.Act: return moon(f), "main"],
+		[0.492, 0.58, func() -> Festival.Act: return drum(f), "drum"],
+		[0.508, 0.6, func() -> Festival.Act: return arch(f), "main"],
+		[0.6, 0.69, func() -> Festival.Act: return rounds(f), "main"]]

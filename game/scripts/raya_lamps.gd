@@ -198,16 +198,25 @@ var _spot: Array = []       # [Venue, x, z]
 ## Before the gate of the mosque, on the path; without a mosque before the yard of the first house.
 func spot() -> Array:
 	var m := f.g.find("masjid")
+	var best: Array = []
+	var bs := 1e9
 	if m != null:
 		var v := f.of(m)
 		for z: float in [3.62, 3.9]:
 			if f.free_at(v.at(0.6, z)) and f.free_at(v.at(1.8, z)) and f.free_at(v.at(1.2, z + 0.7)):
-				return [v, 1.2, z]
-	var hs := f.yards(MALAY)
-	return [hs[hs.size() - 1], 1.0, 2.6] if not hs.is_empty() else []
+				bs = RayaNights.veil(f, v.at(1.2, z)) + RayaNights.veil(f, v.at(1.2, z + 0.7))
+				best = [v, 1.2, z]
+				break
+	if bs > 4.0:   # (hidden there: on the way out of a yard)
+		for v in f.yards(MALAY):
+			var w := 4.0 + RayaNights.veil(f, v.at(1.0, 2.9)) + RayaNights.veil(f, v.at(1.0, 3.6))
+			if w < bs:
+				bs = w
+				best = [v, 1.0, 2.9]
+	return best
 
 func _gateway(b: int, h: float) -> void:
-	var want := f.g.run == null and f._decor_for == "raya" and ((b == 1 and (h > 0.55 or hold.has("gate"))) or b == 0)
+	var want := f.g.run == null and f._decor_for == "raya" and ((b == 1 and (h > 0.6 or hold.has("gate"))) or b == 0)
 	if not want:
 		if gate != null:
 			gate.queue_free()
@@ -227,6 +236,6 @@ func _gateway(b: int, h: float) -> void:
 	if hold.has("gate"):
 		return
 	gate.raise(0.0)
-	gate.row.set_lit(ModelsRaya.LAMPS if h < 0.0 or h >= 0.55 else clampf((h - ON) / EACH, 0.0, ModelsRaya.LAMPS))
+	gate.row.set_lit(ModelsRaya.LAMPS if h < 0.0 or h >= 0.6 else clampf((h - ON) / EACH, 0.0, ModelsRaya.LAMPS))
 	var t := Vector2i(floori(gate.position.x), floori(gate.position.z))
 	gate.visible = not f.g.is_solid(t)
