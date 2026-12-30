@@ -3515,8 +3515,8 @@ static func _w_gable(b: MB, w: float, h: float, d: float, x: float, y: float, z:
 static func _w_bud(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.028, 0) * s, Vector2(0.036, 0.03) * s, Vector2(0.014, 0.055) * s, Vector2(0.024, 0.08) * s, Vector2(0.003, 0.15) * s]), x, y, z, ROYAL, MB.GOLD, 6)
 
-## Tuft of grass: a soft little cushion.
-static func _w_blades(b: MB, x: float, y: float, z: float, n: int, h: float, k: int, col := W_GRASS, spread := 0.05) -> void:
+## Tuft of grass: a soft little cushion. (splay: how far its blades lean out)
+static func _w_blades(b: MB, x: float, y: float, z: float, n: int, h: float, k: int, col := W_GRASS, spread := 0.05, splay := 0.8) -> void:
 	var own := RandomNumberGenerator.new()
 	own.seed = k * 131 + 7
 	var still := b.sway
@@ -3524,7 +3524,7 @@ static func _w_blades(b: MB, x: float, y: float, z: float, n: int, h: float, k: 
 	var top := Bodies.enter(b)
 	if top:
 		Bodies.blades(b.bodies, x, y, z, n, h, k, spread)
-	Green.cushion(b, Vector3(x, y, z), spread * 0.95, h * 1.08, n * 4, maxf(0.0065, h * 0.055), col.darkened(0.36), col.lightened(0.14), own, 0.8)
+	Green.cushion(b, Vector3(x, y, z), spread * 0.95, h * 1.08, n * 4, maxf(0.0065, h * 0.055), col.darkened(0.36), col.lightened(0.14), own, splay)
 	if top:
 		Bodies.leave(b)
 	b.sway = still
