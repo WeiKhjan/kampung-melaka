@@ -251,7 +251,7 @@ def amb_fall(rng):
 
 def amb_trickle(rng):
     """A thin run of water: field channel, fountain, basin."""
-    n = secs(12)
+    n = secs(20)
     out = 0.05 * _body(n, rng, 1700.0, 1.0, (4.0, 0.5), 0.5, 1.3)
     out += _stones(n, rng, 5, 75, 750, 2900, 18.0, 0.4, 0.12, 0.3, 0.1)
     return out.mean(axis=1)
@@ -290,11 +290,11 @@ def amb_pond(rng):
 
 def amb_lap(rng):
     """Water at jetty posts and hulls: soft uneven slaps, and hollow gurgles under the planks."""
-    n = secs(18)
+    n = secs(24)
     out = 0.032 * _body(n, rng, 560.0, 1.15, (0.9, 0.5), 0.45, 1.1)
     hollow = np.zeros((n, 2))
     at = 0.6
-    while at < 17.6:
+    while at < 23.6:
         for j in range(int(rng.choice([1, 1, 2, 3]))):                     # a wavelet often meets two or three posts
             m = secs(rng.uniform(0.35, 0.8))
             e = 0.3 * hump(m, 0.4, 1.0) + ad(m, rng.uniform(0.02, 0.05), rng.uniform(0.04, 0.09)) * hump(m, 0.02, 0.5)

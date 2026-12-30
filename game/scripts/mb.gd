@@ -41,6 +41,10 @@ const SACK := 35.0      # coarse open weave: sacking, coir
 const NET := 36.0       # knotted net, painted dark behind
 const PEEL := 37.0      # waxy skin of fruit and vegetables
 const IRON := 38.0      # forged iron with hammer marks (GOLD: burnished metal, bright blades)
+const EARTH := 40.0     # trodden earth, garden soil, sand, heaps of grain (39 is left free)
+const TURF := 41.0      # short grass, grazed or trodden, and moss
+const DRESSED := 42.0   # stone worked with a chisel: gravestones, column bases, lions (STONE: cobbles)
+const LIMEWASH := 43.0  # painted stucco, limewash, mouldings; no grime at its foot (PLASTER: whole walls down to the ground)
 const LEAF := 100.0     # this and above goes to the double-sided surface: keep it last
 
 class Buf:
@@ -315,6 +319,7 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 	var un := ring(seg)
 	var c := minf(minf(rt * 0.22, h * 0.3), 0.016) if rt >= 0.028 and seg > 6 and mat < LEAF else 0.0
 	var rs := rt + slope * c   # where the side ends and the rim begins
+	var run := sqrt(1.0 + slope * slope) if mat >= EARTH and mat < LEAF else 1.0   # the flat rim of a pad of earth: measured along it
 	for s in seg + 1:
 		var ca := un[s].x
 		var sa := un[s].y
@@ -323,7 +328,7 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 		b.n.append(nn); b.n.append(nn)
 		b.c.append(dark); b.c.append(lite)
 		var u := circ * s / seg
-		b.uv.append(Vector2(u, 0) * gr); b.uv.append(Vector2(u, h - c) * gr)
+		b.uv.append(Vector2(u, 0) * gr); b.uv.append(Vector2(u, (h - c) * run) * gr)
 		b.uv2.append(m2); b.uv2.append(m2)
 	for s in seg:
 		var a0 := i0 + s * 2
@@ -790,6 +795,10 @@ func extrude(outline: PackedVector2Array, depth: float, x: float, y: float, z: f
 		run += ln
 	return self
 
+## What the cut edge of a roof is made of: straw ends, the clay of the tiles, or a board.
+static func edge_mat(mat: float) -> float:
+	return mat if mat == THATCH or mat == COL else (CLAY if mat == TILE else WOOD)
+
 ## Curved Malay roof anchored at the eave centre; the ridge runs along x (or z when axis_z).
 ## curve > 0 makes the slopes sag (steep at the ridge, shallow at the eaves); lift raises the ridge ends;
 ## flare kicks the eave corners up; thick gives the roof a visible edge. ends closes the gables with boards.
@@ -829,14 +838,14 @@ func roof(w: float, h: float, d: float, x: float, y: float, z: float, col: Color
 				_face(b, a0, a0 + row, a0 + row + 1)
 		if thick > 0.0:
 			# eave edge
-			var mm := Vector2(COL, 0)
+			var mm := Vector2(edge_mat(mat), 0)
 			var ne := (t.basis * Vector3(0, 0, sgn)).normalized()
 			var e0 := b.v.size()
 			for iu in nu + 1:
 				var p: Vector3 = prof.call(float(iu) / nu, 0.0, sgn)
 				b.v.append(t * p); b.v.append(t * (p - Vector3(0, thick, 0)))
 				b.n.append(ne); b.n.append(ne); b.c.append(edge); b.c.append(_shaded(col, 0.4))
-				b.uv.append(Vector2.ZERO); b.uv.append(Vector2.ZERO); b.uv2.append(mm); b.uv2.append(mm)
+				b.uv.append(Vector2(p.x, thick)); b.uv.append(Vector2(p.x, 0)); b.uv2.append(mm); b.uv2.append(mm)
 			for iu in nu:
 				_face(b, e0 + iu * 2, e0 + iu * 2 + 2, e0 + iu * 2 + 3)
 				_face(b, e0 + iu * 2, e0 + iu * 2 + 3, e0 + iu * 2 + 1)
@@ -848,7 +857,7 @@ func roof(w: float, h: float, d: float, x: float, y: float, z: float, col: Color
 					var p: Vector3 = prof.call(u, float(iv) / nv, sgn)
 					b.v.append(t * p); b.v.append(t * (p - Vector3(0, thick, 0)))
 					b.n.append(nr); b.n.append(nr); b.c.append(edge); b.c.append(_shaded(col, 0.4))
-					b.uv.append(Vector2.ZERO); b.uv.append(Vector2.ZERO); b.uv2.append(mm); b.uv2.append(mm)
+					b.uv.append(Vector2(p.z, thick)); b.uv.append(Vector2(p.z, 0)); b.uv2.append(mm); b.uv2.append(mm)
 				for iv in nv:
 					_face(b, r0 + iv * 2, r0 + iv * 2 + 2, r0 + iv * 2 + 3)
 					_face(b, r0 + iv * 2, r0 + iv * 2 + 3, r0 + iv * 2 + 1)
