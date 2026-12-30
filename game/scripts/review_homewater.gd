@@ -92,8 +92,15 @@ static func _nothing(g: Game) -> void:
 	g.raid_cd = 99999.0
 	g.tiger_cd = -1.0
 	g._grow_t = -1e6
+	_nobody_dies(g)
 	if not g.fest.today.is_empty() or not g.fest.events.now.is_empty():
 		_no_feast(g)
+
+## Nobody's last day, nor an accident at work (Hayat: one that was due at dawn takes somebody in the middle of the day).
+static func _nobody_dies(g: Game) -> void:
+	g.hayat._due.clear()
+	g.hayat._doomed.clear()
+	g.hayat.last_death = g.day
 
 ## A quiet day: no rain, no raid, no feast; every jar full, plenty of everything but water as it is.
 static func _calm(g: Game, t: float) -> void:
@@ -103,6 +110,7 @@ static func _calm(g: Game, t: float) -> void:
 	g.tiger_cd = -1.0
 	_no_feast(g)
 	g._grow_t = -1e6   # (nobody new moves in while it is looked at)
+	_nobody_dies(g)
 	g.sky.t = t
 	g.was_night = g.sky.is_night()   # (the hour is set, no night has passed: it is still the same day, and no feast)
 	for b in g.blds:

@@ -1601,6 +1601,8 @@ func _animate(u: Unit, dt: float) -> void:
 			up = maxf(up, _boards(u))   # on the way to a place behind the screen of the shadow play, or away from it
 		if u.sl != up:
 			u.sl = move_toward(u.sl, up, dt * 1.6)
+		if u.pack != "" and not (u.pack_own and u.led) and u.state != "haul" and u.state != "bring" and not u.state.begins_with("thread_") and u.anim != "set_down" and u.anim != "lift_up" and u.role in ["villager", "clergy", "kin"]:
+			u.pack = ""   # carry: set down (out of the picture too: who has something in hand is not sent for water, HomeWater._call)
 		if not HEADLESS and u.node.visible and (u.seen or Anim.in_photo(u.node.position)):   # nobody poses out of the picture
 			if g.sky.raining and (u.anim == "walk" or u.anim == "stroll") and u.role != "clergy" and u.role != "lanun" and not (u.state in BEATING):
 				u.anim = "rain_walk"
@@ -1625,8 +1627,6 @@ func _dress(u: Unit) -> void:
 	if u.role != "villager" and u.role != "clergy" and u.role != "kin":
 		return
 	var b := u.beat if u.state in BEATING else null
-	if u.pack != "" and not (u.pack_own and u.led) and u.state != "haul" and u.state != "bring" and not u.state.begins_with("thread_") and u.anim != "set_down" and u.anim != "lift_up":
-		u.pack = ""   # carry: set down
 	if u.pack == u.worn_p and u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t and u.afloat == u.worn_f:
 		return
 	u.worn_f = u.afloat   # boats
