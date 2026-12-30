@@ -18,6 +18,7 @@ extends RefCounted
 static var _bad := 0
 static var _subject := Callable()   # where what a scene is about is just now (Vector3)
 static var _phase := Callable()     # ... and the name of what it is doing
+static var _tend := Callable()      # what a scene keeps in order while the film waits (a full pile, say)
 
 static func _ok(good: bool, what: String) -> void:
 	print("  %s  %s" % ["ok  " if good else "FAIL", what])
@@ -225,6 +226,10 @@ static func pose(m: Node, how: String) -> void:
 		return
 	for r: String in ["padi", "kayu"]:
 		g.res[r] = minf(float(g.res[r]), g.cap * 0.5)   # (room in the stores)
+	if scene == "soak":
+		await soak(m, float(what) if what != "" else 900.0)
+		m.get_tree().quit()
+		return
 	var at := Vector3.ZERO
 	match scene:
 		"sledge":
@@ -257,6 +262,10 @@ static func pose(m: Node, how: String) -> void:
 				print("MOVING the pen has no sledge")
 				return
 			_sl.rest = 0.5
+			_only(g, _sl, site)
+			_tend = func() -> void:   # (a full pile lies there until the sledge has come for it)
+				if is_instance_valid(_sl) and _sl.state <= Sledge.OUT and g.blds.has(site):
+					site.stock[good] = g.piles.unit(site) * SiteStock.PILE
 			_sl.homes = int(m.arg("mhomes", "0"))   # (an even number: the driver rides home on the empty sledge)
 			_phase = func() -> String: return _sl.name_of() if is_instance_valid(_sl) else "gone"
 			_subject = func() -> Vector3:
@@ -298,6 +307,12 @@ static func pose(m: Node, how: String) -> void:
 				camp = ReviewWood.built(g, "balak", rp[1])
 			if camp != null:
 				ReviewWood.staff(g, camp)
+			if m.arg("mclear") != "":   # (for the picture only: what stands between the landing and the eye is taken away)
+				var lc := landing.center()
+				for b: Game.Bld in g.blds.duplicate():
+					var d := b.center() - lc
+					if b != landing and b != camp and d.x + d.z > 0.5 and d.x + d.z < 14.0 and absf(d.x - d.z) < 6.0:
+						g.demolish(b)
 			g.recompute()
 			g.stock_put(landing, "kayu", float(m.arg("mlogs", "30")))
 			mv._sync()
@@ -310,12 +325,16 @@ static func pose(m: Node, how: String) -> void:
 				if _rf == null or not is_instance_valid(_rf) or _rf.state <= LogRaft.LASH:
 					return landing.center() + Vector3(0, 0, 0.3)
 				if _rf.state >= LogRaft.BREAK:
-					return Vector3(_rf.land.x, 0, _rf.land.y)
+					return Vector3(_rf.P.x + (_rf.land.x - _rf.P.x) * 0.35, 0, _rf.P.y + (_rf.land.y - _rf.P.y) * 0.35)
 				return Vector3(_rf.P.x, 0, _rf.P.y)
 			at = landing.center()
 			print("MOVING scene: a Log Landing at %s, %s logs, the camp at %s" % [rp[0], g.stock_of(landing, "kayu"), [camp.i, camp.j] if camp != null else "none"])
 		"sling":
 			var shed := g.find("bangsal")
+			if m.arg("mfar") != "":   # --mfar=8: a shed of its own so many seconds out, so that the way has a corner in it
+				var fp := _far_plot(g, "bangsal", float(m.arg("mfar")), float(m.arg("mfar")) + 8.0)
+				if not fp.is_empty():
+					shed = ReviewWood.built(g, "bangsal", fp[0], 1)
 			if shed == null:
 				var sp := Demo.spot(g, "bangsal")
 				shed = ReviewWood.built(g, "bangsal", sp)
@@ -323,6 +342,16 @@ static func pose(m: Node, how: String) -> void:
 			g.recompute()
 			shed.stock["tarah"] = g.piles.unit(shed) * SiteStock.PILE
 			g.piles.show(shed)
+			_tend = func() -> void:   # (a full pile of beams as soon as both of its people stand at their work)
+				g.res["tarah"] = minf(float(g.res["tarah"]), g.cap * 0.3)
+				if not mv.pairs.is_empty():
+					return
+				var n := 0
+				for u in g.agents.folk:
+					n += int(u.work == shed and u.state == "work")
+				if n >= 2 and g.stock_of(shed, "tarah") < g.piles.unit(shed) * SiteStock.PILE - 0.01:
+					shed.stock["tarah"] = g.piles.unit(shed) * SiteStock.PILE
+					g.piles.show(shed)
 			_phase = func() -> String: return "none" if mv.pairs.is_empty() else ["wait", "lift", "walk", "down"][clampi(mv.pairs[0].stage, 0, 3)]
 			_subject = func() -> Vector3:
 				if mv.pairs.is_empty():
@@ -336,14 +365,18 @@ static func pose(m: Node, how: String) -> void:
 			var from := g.find("sawah") if good == "padi" else g.find("kebun")
 			var store := g.find("istana")
 			var start := g.door(store) + Vector2(float(m.arg("mdx", "-5")), float(m.arg("mdz", "1.5")))
+			if m.arg("mfar") != "":   # --mfar=10: they set out from open ground so far out
+				var fp := _far_plot(g, "sawah", float(m.arg("mfar")), float(m.arg("mfar")) + 8.0)
+				if not fp.is_empty():
+					start = Vector2(fp[0].x + 1.0, fp[0].y + 1.0)
 			_who = _carriers(g, [["kadazan", true], ["iban", false], ["kadazan", false], ["iban", true]])
 			for k in _who.size():
 				var u: Agents.Unit = _who[k]
 				g.agents.take(u)
-				u.pos = start + Vector2(-0.75 * k, 0.28 * (k % 2))
+				u.pos = start + Vector2(-0.95 * k, 0.3 * (k % 2))
 				g.agents._carry(u, from, good, g.batch(from) * 0.6 if from != null else 10.0, store)
 				u.pause = 0.0
-			_phase = func() -> String: return "carry" if not _who.is_empty() and (_who[0] as Agents.Unit).state == "haul" and (_who[0] as Agents.Unit).walking else "none"
+			_phase = func() -> String: return "carry" if not _who.is_empty() and (_who[0] as Agents.Unit).state == "haul" and (_who[0] as Agents.Unit).pause <= 0.0 else "none"
 			_subject = func() -> Vector3:
 				var c := Vector2.ZERO
 				for u: Agents.Unit in _who:
@@ -355,13 +388,21 @@ static func pose(m: Node, how: String) -> void:
 			g.recompute()
 			var site: Game.Bld = null
 			for b in g.blds:
-				if SiteStock.has_pile(b.id) and b.workers > 0 and mv.by_lane(b) and (site == null or b.trip < site.trip):
-					site = b
+				if SiteStock.has_pile(b.id) and b.workers > 0 and mv.by_lane(b):
+					var better := site == null or (Moving.RIDES.has(g.piles.good(b)) and not Moving.RIDES.has(g.piles.good(site)))
+					if better or (Moving.RIDES.has(g.piles.good(b)) == Moving.RIDES.has(g.piles.good(site)) and b.trip < site.trip):
+						site = b
 			if site == null:
 				print("MOVING nothing here is carried across a lane (lanes: %d tiles)" % g.terrain.ferry.size())
 				return
-			site.stock[g.piles.good(site)] = g.piles.unit(site) * SiteStock.PILE
-			g.piles.show(site)
+			_tend = func() -> void:   # (a full pile and room in the stores, so that its people set out with a load)
+				var r := g.piles.good(site)
+				if r != "emas":
+					g.res[r] = minf(float(g.res[r]), g.cap * 0.3)
+				if g.stock_of(site, r) < g.piles.unit(site) * (SiteStock.PILE - 1.0):
+					site.stock[r] = g.piles.unit(site) * SiteStock.PILE
+					g.piles.show(site)
+			_tend.call()
 			_phase = func() -> String:
 				for u in g.agents.folk:
 					if u.afloat and u.state == "haul" and u.loot > 0.0 and u.src == site:
@@ -378,6 +419,71 @@ static func pose(m: Node, how: String) -> void:
 	m.rig.zoom = float(m.arg("zoom", "6"))
 	m.rig._has_goal = false
 	m.rig.refresh()
+
+## --moving=soak:<seconds>: the town as it is, with a Log Landing and a camp where they are worth most (if the place has
+## a river), left to itself for so long; what the sledges and rafts did meanwhile, and whether anything went wrong:
+## goods lost, a vehicle long in one state, a raft going upstream, somebody drawn inside a sledge on the move.
+static func soak(m: Node, secs: float) -> void:
+	var g: Game = m.game
+	var mv := g.moving
+	Sledge.ROOM_ALWAYS = true
+	g.sky.t = 0.99
+	var rp := _raft_plot(g, true) if Moving.river_map() else []
+	if not rp.is_empty():
+		ReviewWood.built(g, Moving.LANDING, rp[0])
+		if (rp[1] as Vector2i).x >= 0:
+			ReviewWood.staff(g, ReviewWood.built(g, "balak", rp[1]))
+		g.recompute()
+	mv._sync()
+	print("MOVING soak on %s: %d villagers, %d sledges, a river: %s, a Log Landing: %s" % [Terrain.site().get("id", "?"), g.agents.folk.size(), mv.sledges.size(), Moving.river_map(), rp.slice(0, 2)])
+	var seen := {"long": 0.0, "what": "", "near": 9.0, "rafts": 0, "sl_states": {}, "t": 0.0, "next": 120.0, "solid": 0, "loads": {}}
+	var each := func(dt: float) -> void:
+		seen["t"] = float(seen["t"]) + dt
+		for r: String in ["padi", "kayu", "tarah", "arang"]:
+			g.res[r] = minf(float(g.res[r]), g.cap * 0.6)   # (room in the stores, so that there is work for them)
+		for s in mv.sledges:
+			(seen["sl_states"] as Dictionary)[s.name_of()] = true
+			if s.state != Sledge.PARKED:
+				if s.t > float(seen["long"]):
+					seen["long"] = s.t
+					seen["what"] = "a sledge in \"%s\"" % s.name_of()
+				if s.aboard > 0.0:
+					(seen["loads"] as Dictionary)[s.r] = true
+				if s.state in [Sledge.OUT, Sledge.HAUL, Sledge.HOME]:
+					if g.grid.is_point_solid(Sledge._tile(s.P)):
+						seen["solid"] = int(seen["solid"]) + 1
+					if s.vel > 0.05:
+						mv.give_room(s)
+						var hv := Sledge._vec(s.H)
+						var sv := Sledge._vec(s.SH)
+						for u in g.agents.folk:
+							if u == s.driver or not u.node.visible or absf(u.pos.x - s.P.x) > 1.5 or absf(u.pos.y - s.P.y) > 1.5:
+								continue
+							var p := Vector2(u.node.position.x, u.node.position.z)
+							seen["near"] = minf(float(seen["near"]), minf(_dist_seg(p, s.P - hv * 0.3, s.P + hv * 0.42), _dist_seg(p, s.S - sv * Sledge.HALF, s.S + sv * Sledge.HALF)))
+		seen["rafts"] = maxi(int(seen["rafts"]), mv.rafts.size())
+		for f in mv.rafts:
+			if f.t > float(seen["long"]):
+				seen["long"] = f.t
+				seen["what"] = "a raft in \"%s\"" % f.name_of()
+		if float(seen["t"]) >= float(seen["next"]):
+			seen["next"] = float(seen["next"]) + 120.0
+			var line := ""
+			for s in mv.sledges:
+				line += " [%s: %d loads, %.0f brought, %.2f lost]" % [s.name_of(), s.trips, s.carried, s.lost]
+			print("MOVING   %4.0f s: sledges%s; rafts sent %d, landed %d, on the river %d, %.0f logs at the landings" % [float(seen["t"]), line, mv.rafts_sent, int(mv.landed["rafts"]), mv.rafts.size(), mv.logs_waiting()])
+	await _run(m, secs, each, PACE)
+	var trips := 0
+	var carried := 0.0
+	var lost := 0.0
+	for s in mv.sledges:
+		trips += s.trips
+		carried += s.carried
+		lost += s.lost
+	var fine: bool = lost < 0.001 and float(mv.landed["lost"]) < 0.001 and float(mv.landed["upstream"]) == 0.0 and float(seen["long"]) < 320.0 and int(seen["solid"]) == 0 and float(seen["near"]) > 0.12
+	print("MOVING soak, %.0f s: %d sledge loads (%s) brought %.0f, lost %.2f; %d rafts sent, %d landed with %.0f logs, %.1f tiles upstream, %.2f lost; at most %d rafts at once" % [float(seen["t"]), trips, (seen["loads"] as Dictionary).keys(), carried, lost, mv.rafts_sent, int(mv.landed["rafts"]), float(mv.landed["brought"]), float(mv.landed["upstream"]), float(mv.landed["lost"]), int(seen["rafts"])])
+	print("MOVING soak: the longest anything was in one state: %.0f s (%s); a buffalo on built ground: %d times; the nearest anybody was drawn to a sledge on the move: %.2f tiles" % [float(seen["long"]), seen["what"], int(seen["solid"]), float(seen["near"])])
+	print("MOVING soak %s" % ("all well" if fine else "NOT well"))
 
 ## Grown villagers of these communities with their hands free: [[community, a woman?], ...].
 static func _carriers(g: Game, want: Array) -> Array:
@@ -417,8 +523,10 @@ static func film(m: Node, spec: String, path: String) -> void:
 	var pace := float(m.arg("mpace", "5"))
 	var waited := 0.0
 	Engine.time_scale = pace
-	while waited < 1500.0 and not names.has(str(_phase.call())):
+	while waited < 600.0 and not names.has(str(_phase.call())):
 		waited += await Review._frame(m)
+		if _tend.is_valid():
+			_tend.call()
 	print("MOVING film: %s after %.0f s" % [_phase.call(), waited])
 	var t := 0.0
 	Engine.time_scale = minf(pace, 2.0)

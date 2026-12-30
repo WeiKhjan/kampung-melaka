@@ -322,6 +322,12 @@ static func _clear(p: Vector2, caps: Array, ref: Vector2) -> Vector2:
 			push += _aside(p + push, c[0], c[1], c[2], ref)
 	return push
 
+## How far a point is from the line between a and c.
+static func seg_dist(p: Vector2, a: Vector2, c: Vector2) -> float:
+	var ac := c - a
+	var f := clampf((p - a).dot(ac) / maxf(ac.length_squared(), 0.000001), 0.0, 1.0)
+	return p.distance_to(a + ac * f)
+
 ## How far a point has to go aside to be `r` clear of the line from a to c: always sideways (never pushed along in
 ## front), and to the side `ref` points to, the same for the animal, the traces and the sledge, so that nobody is
 ## seen hopping from one side to the other as it turns.
@@ -693,6 +699,23 @@ func _camp(b: Game.Bld) -> Array:
 				out = [l, clampf(tt / b.trip, 0.15, 1.0)]
 	_camps[b.uid] = out
 	return out
+
+## Where the player's own sampan is (Boating: at its berth, or out on the water with them), or INF. `out`: only
+## while somebody is out in it.
+func rowboat(out := false) -> Vector2:
+	var tree := g.agents.get_tree() if g.agents.is_inside_tree() else null
+	var main: Node = tree.current_scene if tree != null else null
+	if main == null or not ("walk" in main):
+		return Vector2.INF
+	var wk: Walk = main.get("walk")
+	return wk.boat.pos if wk != null and wk.boat != null and (wk.boat.on or not out) else Vector2.INF
+
+## Logs lying at the Log Landings just now (for the checks).
+func logs_waiting() -> float:
+	var n := 0.0
+	for l in _landings:
+		n += g.stock_of(l, "kayu")
+	return n
 
 ## Where a raft from this landing goes: {ok, route (points on the water, from the landing down), moor (the water
 ## there), land (the bank beside it), store}. Looked for once, until the kampung's ways change.

@@ -36,6 +36,7 @@ var P := Vector2.ZERO
 var H := 0.0
 var vel := 0.0
 var moor := Vector2.ZERO
+var _lie := Vector2.INF     # where it lies at the bank (_berth)
 var land := Vector2.ZERO
 var store: Game.Bld
 var done := false           # (Moving takes it off its list)
@@ -279,6 +280,9 @@ func _boat_ahead() -> bool:
 		if u.afloat and u != man and u.pos.distance_squared_to(at) < 1.0:
 			_boat = true
 			break
+	var own := m.rowboat(true)
+	if not _boat and own != Vector2.INF and own.distance_squared_to(at) < 1.2:
+		_boat = true   # (the player themselves, out on the water just ahead)
 	if not _boat:
 		for o in m.rafts:   # two rafts: the one behind keeps its distance
 			if o != self and o.state == FLOAT and o.P.distance_squared_to(at) < 1.6 and o.P.y > P.y:
@@ -288,7 +292,7 @@ func _boat_ahead() -> bool:
 func _moor(dt: float) -> void:
 	match step:
 		0:   # in to the bank
-			var to := moor + (land - moor) * 0.2
+			var to := _berth()
 			P = P.move_toward(to, dt * 0.25 * _fast())
 			_ride(dt)
 			man.anim = "raft_fend"
@@ -298,6 +302,38 @@ func _moor(dt: float) -> void:
 		1:   # ashore
 			if _walk(_shore(), dt, "walk", 0.9) or st > 5.0:
 				_enter(BREAK)
+
+## Where it lies while it is broken up: as near the bank as it still floats clear of it (the bank is drawn out
+## into the water tiles: nearer than this the logs would lie inside it), and clear of rocks and moored boats.
+func _berth() -> Vector2:
+	if _lie == Vector2.INF:
+		_lie = moor
+		var d := (land - moor).normalized()
+		var along := Vector2(-d.y, d.x)
+		for side: float in [0.0, 0.7, -0.7, 1.4, -1.4]:
+			for k in range(6, -9, -1):
+				var q := moor + d * (k * 0.1) + along * side
+				if _floats(q):
+					_lie = q
+					return _lie
+	return _lie
+
+## Has the raft room to lie here: water all round it, no rock and no moored boat in its way?
+func _floats(q: Vector2) -> bool:
+	if Terrain.water_dist(q.x, q.y) > -0.45 or g.terrain.tile(int(floorf(q.x)), int(floorf(q.y))) != Terrain.WATER or g.terrain.ferry.has(Vector2i(int(floorf(q.x)), int(floorf(q.y)))):
+		return false
+	for sn: Vector3 in g.terrain.snags:
+		if q.distance_to(Vector2(sn.x, sn.y)) < sn.z + 0.6:
+			return false
+	var own := m.rowboat()   # (the player's own sampan lies by the bank nearest the palace as well)
+	if own != Vector2.INF and q.distance_to(own) < Boating.TIP + 0.8:
+		return false
+	for b: Transform3D in g.terrain._berths:   # (a moored sampan is longer than its snag)
+		var c := Vector2(b.origin.x, b.origin.z)
+		var ax := Vector2(b.basis.z.x, b.basis.z.z).normalized() * 0.6
+		if Moving.seg_dist(q, c - ax, c + ax) < 0.9:
+			return false
+	return true
 
 func _shore() -> Vector2:
 	return land + (moor - land) * 0.22
