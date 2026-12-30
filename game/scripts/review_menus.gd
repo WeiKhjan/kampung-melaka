@@ -288,6 +288,19 @@ static func steps(m: Node, who: Agents.Unit, rec: Dictionary) -> PackedStringArr
 			g.run = null
 	ui.notch = Vector2.ZERO
 	L.lang = 1
+	# ---- a folding phone on its side, nearly square: the bars of the game keep to the screen and off each other ----
+	m.get_window().size = Vector2i(1172, 1078)
+	ui.rebuild()
+	ui._vp = Vector2.ZERO
+	ui._leave_title()
+	await _wait(m, 4)
+	if ui.top.get_global_rect().intersects(ui.btn_box.get_global_rect()):
+		bad.append("on a folding phone the figures lie over the buttons at the top")
+	ui.start_place("bunga")   # (a decoration: the widest bar)
+	await _wait(m, 4)
+	if not ui.root.get_viewport_rect().grow(1.0).encloses(ui.place_bar.get_global_rect()):
+		bad.append("on a folding phone the bar for placing is off the screen: %s of %s" % [ui.place_bar.get_global_rect(), ui.root.get_viewport_rect().size])
+	ui.cancel_place()
 	m.get_window().size = up
 	ui.rebuild()
 	ui._vp = Vector2.ZERO

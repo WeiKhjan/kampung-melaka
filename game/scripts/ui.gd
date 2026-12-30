@@ -755,7 +755,7 @@ func rebuild() -> void:
 	root.theme = th
 	add_child(root)
 	var vs := root.get_viewport_rect().size
-	_wide = vs.x > vs.y
+	_wide = is_wide(vs)
 
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1144,9 +1144,14 @@ func _sides(s: Vector2) -> Vector2:
 			return Vector2(maxf(0.0, safe.position.x * k), maxf(0.0, (win.x - safe.end.x) * k))
 	return Vector2.ZERO
 
+## Is this screen laid out as a wide one? One that is nearly square (a folding phone turned on its side) has no room beside
+## things: it is laid out like an upright one.
+static func is_wide(s: Vector2) -> bool:
+	return s.x > s.y * 1.2
+
 func _layout() -> void:
 	var s := root.get_viewport_rect().size
-	if _vp != Vector2.ZERO and (s.x > s.y) != _wide:
+	if _vp != Vector2.ZERO and is_wide(s) != _wide:
 		_reflow()
 		return
 	_vp = s
