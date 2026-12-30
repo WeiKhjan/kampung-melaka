@@ -27,6 +27,8 @@ const FLAME := Color(1.0, 0.62, 0.16)
 const LEAFC := Color(0.24, 0.52, 0.2)
 const TIN := Color(0.4, 0.43, 0.48)
 
+const FINE := {"bier": 2.4, "wau": 2.2, "wau_fly": 2.2, "cai_qing": 2.0, "kavadi": 1.6}   # small things looked at closely: their cloth is as fine
+
 static var _cache := {}
 
 ## Mesh of a prop by the name of its function (cached): ModelsFest.mesh("kavadi").
@@ -34,6 +36,8 @@ static func mesh(id: String) -> ArrayMesh:
 	if not _cache.has(id):
 		var b := MB.new()
 		Callable(ModelsFest, id).call(b)
+		if FINE.has(id):
+			b.pattern(0, FINE[id])
 		_cache[id] = b.build()
 	return _cache[id]
 
@@ -270,7 +274,7 @@ static func _d_cny(b: MB, w: float, d: float) -> void:
 	for k in 7:
 		var a := TAU * k / 7.0 - 0.5
 		var o := Vector3(cos(a), 0.4 * sin(k * 2.1), sin(a)).normalized()
-		Models._w_disc(b, Vector3(px, 0.2, z + 0.03) + o * 0.125, o + Vector3(0.5, 0.5, 0.5), 0.034, SAFFRON, MB.FEATHER, 6)
+		Models._w_disc(b, Vector3(px, 0.2, z + 0.03) + o * 0.125, o + Vector3(0.5, 0.5, 0.5), 0.034, SAFFRON, MB.PEEL, 6)
 	var qx := w - 0.26
 	b.cyl(0.07, 0.05, 0.09, qx, 0, z + 0.03, Color(0.2, 0.36, 0.64), MB.GLAZE, 6)
 	for k in 3:
@@ -576,7 +580,7 @@ static func feast_cny(b: MB) -> void:
 	for s: float in [-1.0, 1.0]:
 		var x := 0.3 + s * 0.07
 		b.cyl(0.024, 0.032, 0.024, x, y, -0.15, GOLD, MB.GOLD, 7)
-		b.cyl(0.013, 0.013, 0.11, x, y + 0.02, -0.15, RED, MB.COTTON, 6)
+		b.cyl(0.013, 0.013, 0.11, x, y + 0.02, -0.15, RED, MB.COL, 6)
 		_flame(b, x, y + 0.13, -0.15, 1.1)
 
 ## Deepavali: food served on banana leaves round a standing brass lamp. About 1.2 x 1.0.

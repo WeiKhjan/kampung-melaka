@@ -446,7 +446,7 @@ static func astaka_juara(b: MB, v := 0) -> void:
 ## Yellow curtain gathered against a post.
 static func _curtain(b: MB, x: float, z: float, y1: float, y0: float) -> void:
 	var h := y1 - y0
-	b.lathe(ModelsDecor._pts([0.08, 0, 0.045, h * 0.42, 0.08, h * 0.72, 0.09, h]), x, y0, z, YELLOW, MB.SILK, 8, Vector3.ZERO, 0.3)
+	b.lathe(ModelsDecor._pts([0.08, 0, 0.045, h * 0.42, 0.08, h * 0.72, 0.09, h]), x, y0, z, YELLOW, MB.SONGKET, 8, Vector3.ZERO, 0.3)
 	b.cyl(0.055, 0.055, 0.03, x, y0 + h * 0.41, z, Color(0.76, 0.14, 0.1), MB.ROPE, 8)
 
 ## The prize: a great lidded vessel with two handles on a cloth-draped, carved stand. Bronze, tin, gold.

@@ -50,7 +50,7 @@ static func _merge(b: MB, m: MB, t: Transform3D) -> void:
 			d.idx.append(i0 + i)
 
 ## Curved patch p = f(u, v), u and v in 0..1, lit as seen from the side away from mid; c(u, v) gives its colour.
-static func _surf(b: MB, nu: int, nv: int, f: Callable, c: Callable, mid: Vector3, mat := MB.PEEL) -> void:
+static func _surf(b: MB, nu: int, nv: int, f: Callable, c: Callable, mid: Vector3, mat := MB.LEATHER) -> void:
 	var s := b._buf(mat)
 	var i0 := s.v.size()
 	for iu in nu + 1:
@@ -65,7 +65,7 @@ static func _surf(b: MB, nu: int, nv: int, f: Callable, c: Callable, mid: Vector
 			if n.dot(p - mid) < 0.0:
 				n = -n
 			s.v.append(b.base * p); s.n.append((b.base.basis * n).normalized())
-			s.c.append(b._shaded(c.call(u, w), 1.0)); s.uv.append(Vector2(u, w)); s.uv2.append(Vector2(mat, 0))
+			s.c.append(b._shaded(c.call(u, w), 1.0)); s.uv.append(Vector2(u * 0.36, w * 0.42)); s.uv2.append(Vector2(mat, 0))
 	for iu in nu:
 		for iv in nv:
 			var a := i0 + iu * (nv + 1) + iv
@@ -155,7 +155,7 @@ static func _rafflesia(b: MB, warts: int, fine := true) -> void:
 			for e in 5:
 				var g := TAU * e / 5.0
 				pts.append(p + nn * 0.006 + tu * cos(g) * r + tv * sin(g) * r * 1.25)
-			Models._w_poly(b, pts, WART, MB.PEEL, nn)
+			Models._w_poly(b, pts, WART, MB.LEATHER, nn)
 	# the bowl: swollen wall, dark diaphragm with a pale inner edge, black depth with the spiked disc in it
 	var seg := 18 if fine else 10
 	var wall := FLESH.darkened(0.12)
@@ -164,7 +164,7 @@ static func _rafflesia(b: MB, warts: int, fine := true) -> void:
 	_ringface(b, 0.2, 0.168, 0.125, 0.182, seg, FLESH.darkened(0.5), FLESH.darkened(0.66))
 	_ringface(b, 0.127, 0.183, 0.104, 0.166, seg, WART.darkened(0.1), FLESH.darkened(0.3))
 	_ringface(b, 0.104, 0.166, 0.15, 0.05, seg, Color(0.24, 0.03, 0.02), Color(0.07, 0.01, 0.01))
-	b.cyl(0.03, 0.15, 0.035, 0, 0.045, 0, Color(0.3, 0.05, 0.02), MB.PEEL, 8)
+	b.cyl(0.03, 0.15, 0.035, 0, 0.045, 0, Color(0.3, 0.05, 0.02), MB.LEATHER, 8)
 	for k in 7 if fine else 0:
 		var a := TAU * k / 6.0
 		var r := 0.062 if k < 6 else 0.0
@@ -173,7 +173,7 @@ static func _rafflesia(b: MB, warts: int, fine := true) -> void:
 		for k in 11:   # pale blots on the diaphragm
 			var a := TAU * k / 11.0
 			var d := Vector3(cos(a), 0, sin(a))
-			Models._w_disc(b, d * 0.163 + Vector3(0, 0.1795, 0), Vector3(0, 1, 0) + d * 0.18, 0.012, WART.darkened(0.12), MB.PEEL, 5)
+			Models._w_disc(b, d * 0.163 + Vector3(0, 0.1795, 0), Vector3(0, 1, 0) + d * 0.18, 0.012, WART.darkened(0.12), MB.LEATHER, 5)
 
 ## Ring between two circles of the given radius and height, facing up and inward, or outward for a wall.
 static func _ringface(b: MB, r0: float, y0: float, r1: float, y1: float, seg: int, c0: Color, c1: Color, wall := false) -> void:
@@ -189,7 +189,7 @@ static func _ringface(b: MB, r0: float, y0: float, r1: float, y1: float, seg: in
 			var r := r0 if e == 0 else r1
 			s.v.append(b.base * Vector3(cos(a) * r, y0 if e == 0 else y1, sin(a) * r))
 			s.n.append((b.base.basis * Vector3(cos(a) * n.x, n.y, sin(a) * n.x)).normalized())
-			s.c.append(b._shaded(c0 if e == 0 else c1, 1.0)); s.uv.append(Vector2(a, e)); s.uv2.append(Vector2(MB.PEEL, 0))
+			s.c.append(b._shaded(c0 if e == 0 else c1, 1.0)); s.uv.append(Vector2(a * 0.18, e * 0.07)); s.uv2.append(Vector2(MB.LEATHER, 0))
 	for k in seg:
 		var a := i0 + k * 2
 		b._face(s, a, a + 1, a + 3)
@@ -199,8 +199,8 @@ static func _ringface(b: MB, r0: float, y0: float, r1: float, y1: float, seg: in
 static func _bud(b: MB, x: float, y: float, z: float, r: float, k := 0) -> void:
 	var old := _lean(b, Vector3(x, y, z), k * 1.1, 0.2, r)
 	var dark := Color(0.34, 0.07, 0.04)
-	b.cyl(0.95, 1.1, 0.4, 0, -0.15, 0, Color(0.2, 0.12, 0.08), MB.PEEL, 7)
-	b.sph(0.95, 0, 0.72, 0, dark.darkened(0.2), MB.PEEL, Vector3(1, 0.9, 1), 8, 4, 0.02)
+	b.cyl(0.95, 1.1, 0.4, 0, -0.15, 0, Color(0.2, 0.12, 0.08), MB.LEATHER, 7)
+	b.sph(0.95, 0, 0.72, 0, dark.darkened(0.2), MB.LEATHER, Vector3(1, 0.9, 1), 8, 4, 0.02)
 	for ring in 2:
 		for q in 5:
 			var a := TAU * (q + 0.5 * ring) / 5.0

@@ -1471,6 +1471,7 @@ static func wau(b: MB, variant := 0) -> void:
 	b.base = b.base * Transform3D(Basis(Vector3.RIGHT, -0.21), Vector3(0, 0.0, 0.17))
 	b.sway = 0.05
 	var o := Vector2(0, 0.92)
+	var kite := b.mark()
 	# wing: a pointed almond drawn in three nested layers of cut paper
 	var pts := PackedVector2Array()
 	for q in 13:
@@ -1525,6 +1526,7 @@ static func wau(b: MB, variant := 0) -> void:
 	for s: float in [-1.0, 1.0]:
 		_tassel(b, s * 0.5, 1.02 if variant != 2 else 0.88, lite)
 	b.sway = 0.0
+	b.pattern(kite, 2.2)
 	b.base = old
 
 static func _tassel(b: MB, x: float, y: float, col: Color) -> void:
@@ -2367,6 +2369,7 @@ static func _pentas_screen(b: MB, st: float) -> void:
 			hill.append(Vector3(clampf(float(q[0]) + (t - 0.5) * float(q[1]) * 1.6, 0.21, 1.79), st + 0.05 + float(q[2]) * sin(t * PI), z))
 		Models._w_poly(b, hill, q[3], MB.COTTON, Vector3.BACK)
 		z += 0.003
+	b.pattern(first, 2.0)
 
 static func pentas_kecil(b: MB, _variant := 0) -> void:
 	var st := 0.2

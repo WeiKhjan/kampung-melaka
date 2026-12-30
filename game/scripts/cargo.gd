@@ -493,13 +493,13 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 		"padi":
 			if s == 0:   # a winnowing tray of grain
 				_tray(b, 0.1, CANE)
-				b.sph(0.078, 0, 0.012, 0, GRAIN, MB.THATCH, Vector3(1, 0.4, 1), 9, 4)
+				b.sph(0.078, 0, 0.012, 0, GRAIN, MB.EARTH, Vector3(1, 0.4, 1), 9, 4)
 			else:   # a sack rolled open, heaped
-				_sack(b, 0.082 + 0.012 * s, 0.085 + 0.022 * s, SACK, GRAIN, MB.THATCH)
+				_sack(b, 0.082 + 0.012 * s, 0.085 + 0.022 * s, SACK, GRAIN, MB.EARTH)
 				b.torus(0.07 + 0.012 * s, 0.009, 0, 0.082 + 0.022 * s, 0, SACK.lightened(0.12), MB.SACK, 9, 4)
 				if s == 2:
 					_at(b, o, Vector3(0.0, 0.0, 0.085), Vector3(0.5, 0, 0))
-					_sack(b, 0.05, 0.07, SACK.darkened(0.08), GRAIN, MB.THATCH)
+					_sack(b, 0.05, 0.07, SACK.darkened(0.08), GRAIN, MB.EARTH)
 		"padi_sheaf":
 			_tray(b, 0.1, CANE.darkened(0.15))
 			for k in s + 1:
