@@ -153,8 +153,8 @@ func _take() -> void:
 	if best == null:
 		return
 	best.tries += 1
-	best.wait = RETRY
-	eye.look(sub, func(jpg: PackedByteArray) -> void: _taken(best, jpg), best.tries >= LOWER)
+	best.wait = RETRY if not sub.quick else 0.0
+	eye.look(sub, func(jpg: PackedByteArray) -> void: _taken(best, jpg), best.tries >= (LOWER if not sub.quick else 3))
 
 func _taken(w: Wish, jpg: PackedByteArray) -> void:
 	if jpg.is_empty() or not wishes.has(w):
@@ -250,14 +250,15 @@ func _craft(where: Callable) -> void:
 			if b == null:
 				return null
 			var s := building(b)
-			var at_it := about(p, 2.6, 4)
+			var at_it := about(p, 1.8, 3)
 			if not at_it.is_empty():   # somebody is at work there: the picture is of them, and of the place behind them
 				s.who = at_it
 			return s
 		var s := AlbumEye.Subject.new()
 		s.at = p
 		s.who = about(p, 1.6, 3)
-		s.box = AABB(p - Vector3(0.7, 0.0, 0.7), Vector3(1.4, 0.6, 1.4))
+		s.box = AABB(Vector3(-0.7, 0.0, -0.7), Vector3(1.4, 0.6, 1.4))
+		s.moves = where
 		return s, 3.0 if moving_ else 5.0, 90.0 if moving_ else DaySky.DAY_LEN * 0.5)
 
 ## The people nearest to a place who are out of doors.
@@ -405,17 +406,27 @@ func _tigers() -> void:
 			continue
 		_tiger = t
 		var had := int(g.stats.get("tigers", 0))
+		var was := {"at": Vector2(-9, -9), "looks": 0}
 		var w := wish("tiger", 2, ["al_tiger"], func() -> AlbumEye.Subject:
 			if t.dead or not AlbumEye.fits(t):
+				return null
+			var ran: bool = t.pos.distance_to(was["at"]) > 0.35   # (running still: it has to stand, or it is behind something by then)
+			was["at"] = t.pos
+			was["looks"] = int(was["looks"]) + 1
+			if ran and int(was["looks"]) < 20:
 				return null
 			var s := AlbumEye.Subject.new()
 			s.at = t.node.global_position
 			s.who = [t]
 			for l: Array in [g.agents.guards, g.agents.heroes]:
 				for u: Agents.Unit in l:
-					if AlbumEye.fits(u) and u.foe == t and u.pos.distance_to(t.pos) < 4.5:
+					if AlbumEye.fits(u) and u.foe == t and u.pos.distance_to(t.pos) < 3.2:
 						s.who.append(u)
+			if s.who.size() > 1:   # from the side: they face each other
+				var to: Vector2 = s.who[1].pos - t.pos
+				s.flank = atan2(to.x, to.y)
 			s.zoom = 9.0
+			s.quick = true
 			return s if s.who.size() > 1 else null, 0.0, 120.0)
 		w.over = func() -> bool: return t.dead or t.gone
 		w.proof = func() -> bool: return int(g.stats.get("tigers", 0)) > had
@@ -449,15 +460,19 @@ func _weather() -> void:
 				return null
 			var best: Rescue.Boat
 			for bt in g.haz.evac.boats:   # the sampan with the most people in it
-				if bt.state != "rest" and bt.node != null and (best == null or bt.riders.size() > best.riders.size()):
+				if bt.state != "rest" and (best == null or bt.riders.size() > best.riders.size()):
 					best = bt
-			if best == null or best.riders.is_empty() and Luck.ms() - since < 30000:   # (somebody will be fetched before long)
+			if best == null or best.riders.is_empty() and Luck.ms() - since < 40000:   # (somebody will be fetched before long)
 				return null
 			var s := AlbumEye.Subject.new()
-			s.at = best.node.global_position
+			var boat := best
+			var where := func() -> Vector3: return Vector3(boat.pos.x, 0.0, boat.pos.y)
+			s.at = where.call()
 			for p: Festival.Part in best.crew + best.riders:
 				s.who.append(p.u)
-			s.box = AABB(s.at - Vector3(0.7, 0.0, 0.7), Vector3(1.4, 0.7, 1.4))
+			s.box = AABB(Vector3(-0.7, 0.0, -0.7), Vector3(1.4, 0.7, 1.4))
+			s.moves = where
+			s.flank = best.yaw   # (a boat is best seen from its side)
 			return s, 3.0, 120.0)
 		w.over = func() -> bool: return g.haz.evac == null
 
@@ -483,7 +498,7 @@ func _calm() -> void:
 	var what := ""
 	if n.key == "wide lights":
 		what = "lights"
-	elif n.key == "wide rain" and g.sky.night < 0.5:
+	elif n.key == "wide rain" and g.sky.night < 0.5 and g.sky.rain_strength > 0.4:
 		what = "rain"
 	elif g.sky.dawn > 0.5 and g.sky.night < 0.35 and not g.sky.raining:
 		what = "dawn"
@@ -495,6 +510,6 @@ func _calm() -> void:
 	var w := wish(what, 0, ["al_" + what], func() -> AlbumEye.Subject:
 		var s := AlbumEye.Subject.new()
 		s.at = eye.rig.target
-		s.wide = clampf(eye.rig.zoom, 7.0, 16.0)
+		s.wide = clampf(eye.rig.zoom, 7.0, 16.0 if what != "rain" else 8.5)
 		return s, 0.0, 6.0)
 	w.over = func() -> bool: return mo.show.now != n

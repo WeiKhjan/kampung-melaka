@@ -64,11 +64,12 @@ func _story() -> void:
 	var out: String = m.arg("out")
 	var secs := float(m.arg("secs", "720"))
 	var most := int(m.arg("most", "99"))
-	if m.arg("sixty") != "":   # somebody is sixty today
+	if m.arg("sixty") != "":   # some are sixty today
+		var some := 0
 		for u: Agents.Unit in g.agents.folk:
-			if u.age == 1:
+			if u.age == 1 and some < 8:
+				some += 1
 				w._sixty.call_deferred(u)
-				break
 	if m.arg("craft") != "":   # what is made at every workshop of the chains is a first
 		g.firsts.clear()
 		for b in g.blds:
@@ -82,6 +83,20 @@ func _story() -> void:
 	if m.arg("tiger") != "":
 		g.peace = false
 		g.tiger_cd = 3.0
+	if m.arg("arts") != "":   # an evening of the arts: wayang, ...
+		var act := g.fest.threads._begin(m.arg("arts"))
+		g.fest.snap_for = 5
+		g.fest.run(act, "show")
+	if m.arg("tour") != "":   # sitting back, with this picture of the programme up ("wide kampung", "wide lights", "wide rain")
+		if m.arg("tour") == "wide rain":
+			g.sky.raining = true
+			g.sky.rain_strength = 0.8
+			g.sky._peak = 0.8
+			g.sky.rain_left = 300.0
+		ui.set_hidden(true)
+		m.moments.on = true
+		m.moments.start_tour()
+		_up.call_deferred(m.arg("tour"))
 	if m.arg("storm") != "":
 		g.haz.begin(0, 1.0)
 	var told := 0
@@ -254,6 +269,8 @@ func _calm(day: int, hour: float) -> void:
 
 ## One moment: `begin` brings it about, and within `secs` there is to be one picture of the kind.
 func _moment(what: String, hour: float, begin: Callable, secs := 60.0, much := 1) -> void:
+	if m.arg("part", what) != what:   # (by hand: this one alone)
+		return
 	await _calm(g.day + 1, hour)
 	begin.call()
 	var t0 := _k
@@ -314,6 +331,9 @@ func _all() -> void:
 		print("ALBUM the pages alone: ", bad)
 		return
 	await _moments()
+	if m.arg("part") != "":
+		print("ALBUM this part alone: ", bad)
+		return
 	print("ALBUM looked at before and after in %d frames, the whole save in %d of them" % [ticks, deep])
 	_ok(ticks > 2000 and deep > 40, "hardly anything was compared")
 	for c: Array in costs:
@@ -382,7 +402,10 @@ func _moments() -> void:
 				g.hayat.life(u)["aged"] = false
 		g.hayat._ages(), 120.0)
 	await _moment("storm", 0.2, func() -> void: g.haz.begin(0, 0.3), 90.0)
-	await _moment("flood", 0.2, func() -> void: g.haz.begin(0, 1.0), 160.0)
+	await _moment("flood", 0.2, func() -> void:
+		g.haz.begin(0, 1.0)
+		g.haz.rained = 99.0
+		g.haz.level = 0.7, 120.0)
 	await _moment("tiger", 0.2, func() -> void:
 		g.peace = false
 		g.tiger_cd = 0.5, 150.0)
@@ -391,6 +414,8 @@ func _moments() -> void:
 		await _moment(e[0], e[1], func() -> void:
 			if e[0] == "rain":
 				g.sky.raining = true
+				g.sky.rain_strength = 0.8
+				g.sky._peak = 0.8
 				g.sky.rain_left = 120.0
 			ui.set_hidden(true)
 			m.moments.on = true

@@ -31,6 +31,7 @@ const HIGH := 30.0                 # ...or so, where that shows more of them
 const PLACE := 27.0                # ...and so on a building
 const SEEN := 0.72                 # so much of the people must be in clear view, or it is no picture...
 const SEEN_LAST := 0.5             # ...when the moment is nearly over
+const SEEN_THEN := 0.66            # ...and so much of them still, when they have been posed: they may have moved
 const POSE := 0.5                  # seconds the people are posed for it beforehand
 const PATIENCE := 1.5              # seconds the drawing waits for a quiet frame
 const LAYER := 1 << 18             # the picture's own sky: the player's camera does not see it
@@ -41,8 +42,11 @@ class Subject:
 	var who: Array = []              # the people it is about (Agents.Unit)
 	var b: Game.Bld                  # the building it is about
 	var box := AABB()                # ...or anything else that is big: a ship, a raft
+	var moves := Callable()          # ...where that is now, if it is on its way (-> Vector3; `box` is then about nought)
 	var front := 99.0                # the side it is best looked at from (an angle about the vertical; 99: any)
+	var flank := 99.0                # ...or from either side of this line, for two who face each other (99: no matter)
 	var shy := false                 # from a little way off, and not into their faces
+	var quick := false               # over in a moment: no long posing for it
 	var wide := 0.0                  # from afar, as the map is seen: so many tiles high
 	var zoom := 6.0                  # (the screen itself) no picture from further off than this
 
@@ -60,9 +64,10 @@ var _step := ""
 var _k := 0
 var _t := 0.0
 var _boxes: Array[AABB] = []
+var _open_: Array[Game.Bld] = []   # open places near by: looked into one a frame
 var _folk: Array = []              # [person, box]: everybody who is about, they stand before each other as well
 var _own: Array = []               # the buildings the people are in, or that the picture is about
-var _best: Array = []              # [score, yaw, pitch, seen]
+var _best: Array = []              # [score, yaw, pitch, seen, how much stands before it]
 var _vp: SubViewport
 var _cam: Camera3D
 var _back: MeshInstance3D
@@ -144,7 +149,13 @@ func tick(dt: float) -> void:
 			_step = "side"
 			_cost("find", t0)
 		"side":
-			_try()
+			if _open_.is_empty():
+				_try()
+			else:
+				var b: Game.Bld = _open_.pop_back()
+				if g.blds.has(b) and b.mesh != null and b.mesh.mesh != null:
+					for bx in parts(b.mesh.mesh):
+						_boxes.append(b.mesh.global_transform * bx)
 			_cost("find", t0)
 		"pose":
 			if draw.is_valid():   # (nothing can be drawn here: the check paints one)
@@ -154,11 +165,11 @@ func tick(dt: float) -> void:
 			if _vp == null:
 				_open()
 				_cost("open", t0)
-			if _t >= POSE:
+			if _t >= (0.2 if _s.quick else POSE):
 				_step = "quiet"
 				_t = 0.0
 		"quiet":   # not in a frame that has much to do as it is
-			if _t < PATIENCE and (took > _mean * 1.3 or m.thumbs.pending() > 0):
+			if _t < (0.4 if _s.quick else PATIENCE) and (took > _mean * 1.3 or m.thumbs.pending() > 0):
 				return
 			if not _frame():
 				_end(PackedByteArray())
@@ -234,6 +245,9 @@ func _big() -> AABB:
 	if _s.b != null and g.blds.has(_s.b) and _s.b.mesh != null and _s.b.mesh.mesh != null:
 		var bx := _s.b.mesh.global_transform * _s.b.mesh.mesh.get_aabb()
 		return bx.grow(-minf(0.15, bx.size.x * 0.05))
+	if _s.moves.is_valid():
+		var p: Vector3 = _s.moves.call()
+		return AABB(p + _s.box.position, _s.box.size) if p != Vector3.INF else AABB()
 	return _s.box
 
 ## A house as two boxes: up to its eaves, and the roof, which narrows upwards.
@@ -253,6 +267,7 @@ func _tree(bx: AABB) -> void:
 
 func _survey() -> void:
 	_boxes = []
+	_open_ = []
 	_own = [_s.b] if _s.b != null else []
 	var in_ := {}
 	for u: Agents.Unit in _s.who:   # most of them in the hall, under one roof: that building is where it happens, not in the way
@@ -263,12 +278,14 @@ func _survey() -> void:
 				_own.append(b)
 	var mid := Vector2(_s.at.x, _s.at.z)
 	for b in g.blds:
-		if _own.has(b) or b.id in ["jalan", "sawah"] or b.mesh == null or b.mesh.mesh == null:
+		if _own.has(b) or b.id == "jalan" or b.mesh == null or b.mesh.mesh == null:
 			continue
 		if Vector2(b.center().x, b.center().z).distance_to(mid) > 14.0:
 			continue
 		var bx := b.mesh.global_transform * b.mesh.mesh.get_aabb()
-		if bx.size.y > 0.45:
+		if b.id in ModelsSite.OPEN or b.id == "taman":   # a field with a hut in its corner is not one big house
+			_open_.append(b)
+		elif bx.size.y > 0.45:
 			_stands(bx)
 		var flag := HallFlag.of(b)
 		if flag != null:
@@ -304,10 +321,36 @@ static func _body(u: Agents.Unit) -> AABB:
 	var w := 0.3 * s if not u.animal else 0.55 * s
 	return AABB(u.node.global_position - Vector3(w * 0.5, 0, w * 0.5), Vector3(w, TALL * s, w))
 
+static var _parts := {}            # the mesh of an open place -> what stands in it
+
+## What stands in an open place (a field, a yard, a garden): in nine parts of it, whatever is higher than the knee.
+static func parts(mesh: Mesh) -> Array[AABB]:
+	var id := mesh.get_rid()
+	if _parts.has(id):
+		return _parts[id]
+	if _parts.size() > 80:
+		_parts.clear()
+	var all := mesh.get_aabb()
+	var cell := Vector2(maxf(all.size.x, 0.1), maxf(all.size.z, 0.1)) / 3.0
+	var of := {}
+	for k in mesh.get_surface_count():
+		var pts: PackedVector3Array = mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]
+		for q in pts:
+			if q.y > 0.5:
+				var c := Vector2i(mini(int((q.x - all.position.x) / cell.x), 2), mini(int((q.z - all.position.z) / cell.y), 2))
+				of[c] = (of[c] as AABB).expand(q) if of.has(c) else AABB(q, Vector3.ZERO)
+	var out: Array[AABB] = []
+	for c: Vector2i in of:
+		var bx: AABB = of[c]
+		if bx.size.x > 0.25 and bx.size.z > 0.25:   # (a post or a flag hides nobody)
+			out.append(bx)
+	_parts[id] = out
+	return out
+
 ## One more side is tried; after the last, the best of them is where the picture is taken from.
 func _try() -> void:
 	if _s.wide > 0.0:   # from afar there is nothing to choose
-		_best = [1.0, PI * 0.25, 0.0, 1.0]
+		_best = [1.0, PI * 0.25, 0.0, 1.0, 1.0]
 		_pose()
 		return
 	var steep: Array = [PLACE] if _s.who.is_empty() else [LOW, HIGH]
@@ -316,7 +359,7 @@ func _try() -> void:
 		# the player is looking at it, through a window in what stands before it (Sight): it can only be seen from there
 		var d := rig.dir()
 		var seen := _seen(PI * 0.25, asin(d.y), true)
-		_best = [1.0, PI * 0.25, asin(d.y), seen]
+		_best = [1.0, PI * 0.25, asin(d.y), seen, 1.0]
 		_k = all
 	if _k < all:
 		@warning_ignore("integer_division")
@@ -330,17 +373,20 @@ func _try() -> void:
 		var score := seen * 3.0 - 0.45 * absf(dev) / PI   # scenes are laid out for the side the game looks from
 		score += 1.5 * _faces(yaw, pitch) * (-0.5 if _s.shy else 1.0)
 		if _s.front < 90.0:
-			score += 0.8 * cos(yaw - _s.front)
+			score += (0.8 if _s.who.is_empty() else 1.2) * cos(yaw - _s.front)
+		if _s.flank < 90.0:
+			score += 1.2 * absf(sin(yaw - _s.flank))
 		var key: Vector3 = g.sky.sun.global_basis.z   # the light on them rather than behind them
 		score += 0.22 * Vector2(key.x, key.z).normalized().dot(Vector2(sin(yaw), cos(yaw)))
 		var beyond := _s.at - way(yaw, 0.0) * 13.0   # not over the edge of the world
 		if beyond.x < 0.0 or beyond.z < 0.0 or beyond.x > Terrain.N or beyond.z > Terrain.N:
 			score -= 0.35
-		score -= 0.9 * _before(yaw, pitch)
+		var before := _before(yaw, pitch)
+		score -= 1.5 * before
 		if not steep.is_empty() and pitch > deg_to_rad(LOW + 1.0) and not _s.who.is_empty():
 			score -= 0.12
 		if _best.is_empty() or score > float(_best[0]):
-			_best = [score, yaw, pitch, seen]
+			_best = [score, yaw, pitch, seen, before]
 		if _k < all:
 			return
 	last["seen"] = float(_best[3]) if not _best.is_empty() else 0.0
@@ -518,7 +564,7 @@ func _open() -> void:
 		var span := 13.0 if _s.wide <= 0.0 else 10.0 + _s.wide * 1.6
 		mat.set_shader_parameter("centre", Vector2(_s.at.x, _s.at.z).clamp(Vector2.ONE * span * 0.5, Vector2.ONE * (Terrain.N - span * 0.5)))
 		mat.set_shader_parameter("span", span)
-		mat.set_shader_parameter("zoom", 11.0 if _s.wide <= 0.0 else _s.wide)
+		mat.set_shader_parameter("zoom", 11.0 if _s.wide <= 0.0 else _s.wide * 1.8)   # (broader drops than on the screen: it is a small picture)
 		rain.material_override = mat
 		rain.custom_aabb = sky.rain.custom_aabb
 		rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -570,7 +616,9 @@ func _frame() -> bool:
 	if _s.wide <= 0.0:
 		if not _s.who.is_empty() and not _s.who.any(fits):
 			return false
-		if not m.walk.sight.on and _seen(_best[1], _best[2]) < SEEN_LAST:   # somebody has gone behind a house meanwhile
+		if not _last_try and not m.walk.sight.on and _before(_best[1], _best[2]) > float(_best[4]) + 0.17:   # ...and have gone behind something
+			return false
+		if not m.walk.sight.on and _seen(_best[1], _best[2]) < (SEEN_LAST if _last_try else SEEN_THEN):   # somebody has gone behind a house meanwhile
 			return false
 	_aim()
 	return true
