@@ -406,11 +406,14 @@ func _boat(c: Craft, dt: float) -> void:
 	var cue := Vector3(fposmod(c.beat / AnimsBoats.PULL, 1.0), c.pull, c.shipped)
 	var a := AnimsBoats.oar(cue)
 	var d3 := AnimsBoats.oar_dir(a)
+	# Feather the blade clear of the water on the return, rotating about the shaft at the thole.
+	var roll := 1.12 * Anim.hill(cue.x, 0.53, 0.63, 0.88, 0.99) * cue.y * (1.0 - cue.z)
+	var feather := Basis(Vector3.RIGHT, roll)
 	for e: Array in c.rowers:
 		var side: float = e[1]
 		var x := Vector3(-d3.x * side, d3.y, -d3.z)
 		var zz := x.cross(Vector3.UP).normalized()
-		(e[3] as Node3D).transform = Transform3D(Basis(x, zz.cross(x), zz), Vector3(side * (ModelsBoats.ROW_X - AnimsBoats.THOLE.x), AnimsBoats.THOLE.y - 0.01, float(e[2]) - AnimsBoats.THOLE.z))
+		(e[3] as Node3D).transform = Transform3D(Basis(x, zz.cross(x), zz) * feather, Vector3(side * (ModelsBoats.ROW_X - AnimsBoats.THOLE.x), AnimsBoats.THOLE.y - 0.01, float(e[2]) - AnimsBoats.THOLE.z))
 		Chars.set_cue(e[0], cue)
 	if c.pull > 0.5 and floorf(c.beat / AnimsBoats.PULL - 0.08) > floorf(was / AnimsBoats.PULL - 0.08):
 		for e: Array in c.rowers:
