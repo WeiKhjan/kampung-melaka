@@ -56,13 +56,15 @@ vec4 mirror(vec3 from, vec2 uv0, vec2 aside, mat4 view, mat4 proj, mat4 inv) {
 			if (gap < (b - a) + 0.45) {                      // (else it stands well before the ray: the near bank, a roof this side)
 				// the higher a thing stands over the water, the softer it is drawn, and longer than it is wide
 				vec2 at = vec2(uv0.x, uv0.y + along * b + aside.y * proj[1][1] * 0.5);
-				vec2 soft = vec2(proj[0][0] * 0.5, proj[1][1] * 0.5) * vec2(0.012, 0.03) * (0.5 + min(b, 2.5));
+				vec2 soft = vec2(proj[0][0] * 0.5, proj[1][1] * 0.5) * vec2(0.012 + 0.014 * night_glow, 0.03 + 0.035 * night_glow) * (0.5 + min(b, 2.5));
 				vec4 c = beside(at + soft * vec2(-1.0, 0.4), from.z + ray.z * b, inv) + beside(at + soft * vec2(1.0, -0.4), from.z + ray.z * b, inv);
 				c += beside(at + soft * vec2(0.3, 1.3), from.z + ray.z * b, inv) + beside(at - soft * vec2(0.3, 1.3), from.z + ray.z * b, inv);
 				if (c.a < 0.5) return vec4(0.0);
 				c.rgb /= c.a;
 				float flame = max(c.r, c.g) * smoothstep(0.02, 0.3, c.r - c.b);
-				return vec4(c.rgb * mix(vec3(1.0), vec3(3.3, 2.3, 1.3), night_glow * smoothstep(0.35, 0.8, flame)), smoothstep(0.0, 4.0, c.a) * (1.0 - (0.6 - 0.35 * night_glow) * smoothstep(0.7, 2.6, b)) * (1.0 - smoothstep(0.88, 1.0, at.y)));
+				flame = night_glow * smoothstep(0.62, 0.95, flame);
+				c.rgb = mix(vec3(dot(c.rgb, vec3(0.3, 0.59, 0.11))), c.rgb, 0.72 + 0.28 * flame);   // (water takes a little of the colour)
+				return vec4(c.rgb * mix(vec3(1.0), vec3(1.5, 1.05, 0.62), flame), smoothstep(0.0, 4.0, c.a) * (1.0 - smoothstep(0.7, 3.1, b)) * (1.0 - smoothstep(0.88, 1.0, at.y)));
 			}
 		}
 		was = t;
@@ -186,7 +188,7 @@ void fragment() {
 #ifdef MIRROR
 			if (PROJECTION_MATRIX[3][3] > 0.5 && foam < 0.7 && high < 1.0) {   // (the photographs of the album are taken with another lens)
 				shown = mirror(VERTEX, SCREEN_UV, bend * vec2(0.22, 0.42), VIEW_MATRIX, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-				shown.a *= mix(0.8, 0.52 + 0.2 * night_glow, smoothstep(0.33, 0.61, eye.y)) * (1.0 - foam) * (1.0 - 0.45 * precipitation) * (1.0 - high) * thin;
+				shown.a *= mix(0.8, 0.52 + 0.06 * night_glow, smoothstep(0.33, 0.61, eye.y)) * (1.0 - foam) * (1.0 - 0.45 * precipitation) * (1.0 - high) * thin;
 				silhouette *= 1.0 - shown.a;
 				open_sky = min(open_sky, 1.0 - shown.a);
 			}

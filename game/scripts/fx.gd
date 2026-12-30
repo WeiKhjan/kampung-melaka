@@ -125,7 +125,7 @@ func _process(dt: float) -> void:
 	_banks.visible = mist > 0.004
 	if Game._pool_material != null:   # what hangs in the air holds the light of the lamps (pool.gdshader)
 		Game._pool_material.set_shader_parameter("damp", clampf(maxf(sky.rain_strength * 1.3, maxf(mist * 1.4, 0.12)), 0.0, 1.0))
-	var light := (0.24 * sky.dawn + 0.2 * sky.gold * (1.0 - sky.dawn) + 0.18 * sky.noon) * (1.0 - sky.overcast)
+	var light := (0.4 * sky.dawn + 0.2 * sky.gold * (1.0 - sky.dawn) + 0.18 * sky.noon) * (1.0 - sky.overcast)
 	light *= smoothstep(0.3, 1.0, sky.sun.light_energy) * (1.0 - smoothstep(21.0, 38.0, rig.zoom))
 	_shafts.visible = light > 0.005
 	if _shafts.visible:

@@ -407,6 +407,7 @@ var _noise_tex: ImageTexture           # shared by the ground, water and waterfa
 var _bridge_ends: Array[Vector2] = []
 var snags: Array[Vector3] = []   # what a boat cannot pass in the water: rocks, limestone stacks, moored boats [x, z, radius]
 var stones: Array[Vector3] = []  # ...and the stones in a stream, which only slow it
+var bridge_lamps: Array[Vector3] = []   # where the lanterns of the bridges hang (their light on the water: Glimmer)
 var _decks: Array = []                 # stand: [west end, east end, z] of every bridge
 var _home := {}                        # land that can be reached from the palace without crossing a bridge
 var _edge: Array[Vector2i] = []        # forest tiles on that side with open ground beside them
@@ -1608,6 +1609,7 @@ func _build_bridges() -> void:
 		add_child(b.instance())
 
 func _bridge_lantern(b: MB, x: float, y: float, z: float, frame: Color) -> void:
+	bridge_lamps.append(Vector3(x, y + 0.08, z))
 	b.box(0.13, 0.02, 0.13, x, y, z, frame, MB.WOOD)
 	b.cyl(0.07, 0.05, 0.13, x, y + 0.02, z, MB.C("ffbe5c"), MB.GLOW, 6, Vector3.ZERO, 0.0)
 	b.hip(0.2, 0.08, 0.2, x, y + 0.15, z, frame, 0.0, false, MB.WOOD)
