@@ -2952,6 +2952,18 @@ static func check_market(m: Node) -> void:
 	if g.market_trade("emas", "padi", 500.0) != 0 or g.res["emas"] != before:
 		print("bad: a blocked trade took the gold")
 		bad += 1
+	# nor does a ship take gold for what the stores have no room for
+	var ship_was: Dictionary = g.ship
+	g.ship = {"kind": "junk", "from": "ming", "t": 20.0, "docked": true, "deals": [{"give": {"emas": 45}, "get": {"padi": 100}, "done": false}]}
+	g.res["emas"] = 500.0
+	if g.do_deal(0) or g.res["emas"] != 500.0 or g.res["padi"] != 240.0 or g.deal_block(0) != "mk_full":
+		print("bad: a ship was paid for rice there was no room for")
+		bad += 1
+	g.res["padi"] = 100.0
+	if not g.do_deal(0) or g.res["emas"] != 455.0 or g.res["padi"] != 200.0:
+		print("bad: a deal there was room for was not done")
+		bad += 1
+	g.ship = ship_was
 	for s: Array in stops:
 		if str(s[1]) != str(s[2]):
 			print("bad: %s gave %s, wanted %s" % s)
@@ -5137,6 +5149,10 @@ static func check_feel(m: Node) -> void:
 	ui.confirm_place()
 	b = g.occ.get(at)
 	ok.call("a house put down buzzes once", b != null and g.works.is_site(b) and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ)
+	var plan := "%s%d/%d" % [b.id, b.lvl, b.variant]
+	Solid._all.erase(plan)   # (the first of its kind: nobody has walked up to one yet)
+	m.walk.stand(Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5), 0.0)
+	ok.call("and can be walked up to while it is being built", b.mesh == null and Solid._all.has(plan))
 	for step: String in ["finished", "raised"]:
 		if step == "raised":
 			g.pop = maxi(g.pop, 30)

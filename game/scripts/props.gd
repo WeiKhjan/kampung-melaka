@@ -62,6 +62,14 @@ static func _leaf(b: MB, p: Vector3, tip: Vector3, side: Vector3, n: Vector3, c0
 ## Leaf mass: a lumpy dark core under billows of small leaves (Green.body). y_lo..y_hi is the whole crown's height range,
 ## so that several masses shade together from a dark underside to a sunlit top. Returns the seats for flowers on it.
 static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal: Array, y_lo: float, y_hi: float, rng: RandomNumberGenerator, seg := 7) -> Array:
+	if Bodies.on:
+		Bodies.mass(b, c, rad, leaves, size, rng, seg)
+		return []
+	var top := Bodies.enter(b)
+	if top:
+		var dice := Bodies.twin(rng)
+		Bodies.mass(b.bodies, c, rad, leaves, size, rng, seg)
+		rng = dice
 	if Green._lod() < 1:
 		seg = mini(seg, 5 + Green._lod())
 	var own := Green._own(rng)   # (a plant takes the same luck at every level of detail, so that it keeps its shape)
@@ -102,10 +110,21 @@ static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal
 				b._face(f, a0, b0, b1)
 				b._face(f, a0, b1, a1)
 	Coat.flat(b, from, 1.1 / maxf(size * 2.4, 0.2), 0.07)   # behind the leaves more leaves, lapped, and nearly as large as they are
-	return Green.body(b, c, rad, leaves, size, tone, own)
+	var seats := Green.body(b, c, rad, leaves, size, tone, own)
+	if top:
+		Bodies.leave(b)
+	return seats
 
 ## Feathered palm frond: an arched midrib with drooping leaflets on both sides.
 static func _feather(b: MB, o: Vector3, ry: float, length: float, rise: float, droop: float, wid: float, pairs: int, c0: Color, c1: Color, hang := 0.45, rib := true) -> void:
+	if Bodies.on:
+		Bodies.feather(b, o, ry, length, rise, droop, wid, pairs, hang, rib)
+		return
+	if Bodies.enter(b):
+		Bodies.feather(b.bodies, o, ry, length, rise, droop, wid, pairs, hang, rib)
+		_feather(b, o, ry, length, rise, droop, wid, pairs, c0, c1, hang, rib)
+		Bodies.leave(b)
+		return
 	var fwd := Vector3(sin(ry), 0, cos(ry))
 	var side := Vector3(cos(ry), 0, -sin(ry))
 	var at := func(t: float) -> Vector3:
@@ -257,6 +276,11 @@ static func bloom(b: MB, p: Vector3, n: Vector3, r: float, inner: Color, outer: 
 		petal(b, p, d * reach + n * r * (cup + 0.075 * cos(k * 2.4)), n.cross(d) * r * wide, n, inner, outer)
 
 static func _flower(b: MB, p: Vector3, n: Vector3, r: float, col: Color, heart := Color(0.95, 0.62, 0.08), petals := 5) -> void:
+	if Bodies.enter(b):
+		Bodies.flower(b.bodies, p, n, r, petals)
+		_flower(b, p, n, r, col, heart, petals)
+		Bodies.leave(b)
+		return
 	Green.blossom(b, p, n, r, col, heart, petals)
 	if r >= 0.06 and lean == 1:   # the long stamen of a hibiscus
 		n = n.normalized()
@@ -427,6 +451,12 @@ static func bamboo(b: MB, rng: RandomNumberGenerator) -> void:
 
 ## Low leafy shrub; with a flower colour it stands in bloom.
 static func bush(b: MB, rng: RandomNumberGenerator, flower := Color(-1, 0, 0)) -> void:
+	if Bodies.enter(b):
+		var dice := Bodies.twin(rng)
+		Bodies.bush(b.bodies, rng, flower.r >= 0.0)
+		bush(b, dice, flower)
+		Bodies.leave(b)
+		return
 	b.sway = 0.3
 	var hh := _r(rng, 0.24, 0.31)
 	var pal := [_tone(Color.from_hsv(hh + 0.04, 0.66, 0.3)), _tone(Color.from_hsv(hh, 0.6, 0.56)), _tone(Color.from_hsv(hh - 0.04, 0.54, 0.8))]
@@ -445,6 +475,12 @@ static func bush(b: MB, rng: RandomNumberGenerator, flower := Color(-1, 0, 0)) -
 
 ## Bird's-nest / tree fern rosette of feathered fronds.
 static func fern(b: MB, rng: RandomNumberGenerator) -> void:
+	if Bodies.enter(b):
+		var dice := Bodies.twin(rng)
+		Bodies.fern(b.bodies, rng)
+		fern(b, dice)
+		Bodies.leave(b)
+		return
 	b.sway = 0.6
 	for i in 7:
 		_feather(b, Vector3(0, 0.02, 0), TAU * i / 7.0 + _r(rng, -0.2, 0.2), _r(rng, 0.38, 0.58), _r(rng, 0.8, 1.2), _r(rng, 0.9, 1.15), 0.15, 5, _vary(_g("3f7c2c"), rng), _vary(_g("92bd48"), rng), 0.15, false)
@@ -460,6 +496,12 @@ static func rock(b: MB, rng: RandomNumberGenerator, s := 0.3) -> void:
 
 ## A soft cushion of grass, with a few smaller ones leaning against it.
 static func grass_tuft(b: MB, rng: RandomNumberGenerator) -> void:
+	if Bodies.enter(b):
+		var dice := Bodies.twin(rng)
+		Bodies.tuft(b.bodies, rng)
+		grass_tuft(b, dice)
+		Bodies.leave(b)
+		return
 	b.sway = 0.8
 	var own := Green._own(rng)
 	Green.cushion(b, Vector3.ZERO, 0.1, _r(rng, 0.16, 0.21), 58, 0.0078, _g("4c7430"), _g("a6ca5e"), own, 0.95)
@@ -471,6 +513,12 @@ static func grass_tuft(b: MB, rng: RandomNumberGenerator) -> void:
 
 ## Meadow flowers: a full little clump of them over a cushion of leaves.
 static func wildflower(b: MB, rng: RandomNumberGenerator, col := Color(-1, 0, 0)) -> void:
+	if Bodies.enter(b):
+		var dice := Bodies.twin(rng)
+		Bodies.wildflower(b.bodies, rng)
+		wildflower(b, dice, col)
+		Bodies.leave(b)
+		return
 	var c := col if col.r >= 0.0 else _g("f6e9d2")
 	b.sway = 0.45
 	var own := Green._own(rng)
@@ -490,9 +538,14 @@ static func wildflower(b: MB, rng: RandomNumberGenerator, col := Color(-1, 0, 0)
 ## Reeds and cattails for the river bank.
 static func reeds(b: MB, rng: RandomNumberGenerator) -> void:
 	b.sway = 0.75
-	var own := Green._own(rng)
+	var top := Bodies.enter(b)
+	var own := Green._own(Bodies.twin(rng) if top else rng)
+	if top:
+		Bodies.reeds(b.bodies, rng)
 	Green.cushion(b, Vector3.ZERO, 0.15, 0.68, 40, 0.0095, _g("4f7a30"), _g("b4cc62"), own, 0.32)
 	Green.cushion(b, Vector3.ZERO, 0.17, 0.22, 26, 0.009, _g("4f7a30"), _g("a3c258"), own, 0.7)
+	if top:
+		Bodies.leave(b)
 	b.sway = 0.4
 	for i in 3:
 		var a := TAU * i / 3.0 + 0.4
@@ -1263,10 +1316,15 @@ static func plant_pot(b: MB, x: float, y: float, z: float, pot := Color(0.72, 0.
 	b.sway = 0.2
 	var own := RandomNumberGenerator.new()
 	own.seed = int(x * 517.0) * 31 + int(z * 517.0) + 5
+	var top := Bodies.enter(b)
+	if top:
+		Bodies.potted(b.bodies, x, y, z)
 	var seats := _mass(b, Vector3(x, y + 0.17, z), Vector3(0.1, 0.095, 0.1), 13, 0.085, [_g("2f6428"), _g("4f8f3e"), _g("86bb52")], y + 0.05, y + 0.28, own, 6)
 	for k in 4:
 		var s: Array = seats[k]
 		Green.posy(b, s[0], s[1], 0.02, 0.017, 3, [MB.C("e8364a"), MB.C("ff8fb0")][k % 2], own)
+	if top:
+		Bodies.leave(b)
 	b.sway = 0.0
 
 ## Domed rattan birdcage hanging from (x, y, z).

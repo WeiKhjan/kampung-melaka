@@ -466,6 +466,8 @@ static func _work(g: Game, u: Agents.Unit, id: String) -> bool:
 	for o in a.folk:   # (somebody else leaves that post, so that the next sync lets them keep it)
 		if o.work == b and o != u:
 			a._quit(o)
+			if o.garb == "":
+				a._reskin(o, a._kind(o))   # (out of the dress of the trade in the same step, as Agents.sync does)
 			break
 	if u.work != null:
 		a._quit(u)

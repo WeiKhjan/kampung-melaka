@@ -6,7 +6,7 @@ extends RefCounted
 ##            is there (who, how many, where); nobody sits on a path, in water, in a wall or on another; kitchens and lamps come one
 ##            by one; those who sat by the fire are home at the usual hour; what is made does not fall. Rain, a storm, a raid, the
 ##            tiger, a funeral, a feast and a short run clear each scene at once; a game saved in the middle of each loads and
-##            goes on. --part=two,small,clear,save: only these; --luck=<n>: other two days.
+##            goes on. --part=two,small,clear,save,late: only these; --luck=<n>: other two days.
 ## --dayhours=<hour>[,<hour> ...] with --shot=<picture>: the kampung runs through its day and one picture is taken of the same
 ##            place at each hour (<picture>_1.png, _2 ...), best with --t=<a little before the first> and --fixed-fps 5.
 ##            --daycam=<scene>: the camera goes to such a scene instead (dawn, noon, porch, lamps, fire, watch), --dayzoom=<tiles>.
@@ -188,6 +188,8 @@ static func check(m: Node) -> void:
 		await _two(m, text)
 	if only.is_empty() or "clear" in only or "save" in only:
 		await _clear(m, text, only)
+	if only.is_empty() or "late" in only:
+		await _late(m, text)
 	if only.is_empty() or "small" in only:
 		await _small(m)
 	Engine.time_scale = 1.0
@@ -496,6 +498,64 @@ static func _clear(m: Node, text: String, only: PackedStringArray) -> void:
 			lost += int(u.director == d and d.scene_of(u) == null)
 			lost += int(u.gone)
 		_ok("  a game saved in the middle of it loads and goes on: %d people, %d in a scene again" % [n_folk, _sitting(g).size()], n_folk > 0 and g.pop == pop and lost == 0)
+
+## Those with a long way home (the tavern was far) are still on it when the first of their house are up again before
+## dawn: they walk on, and are not set down before their door.
+static func _late(m: Node, text: String) -> void:
+	print("on the way home before dawn")
+	await _read(m, text)
+	var g: Game = m.game
+	var a := g.agents
+	g.sky.t = 0.78
+	calm(g)
+	await until(m, 0.915)
+	var who: Array[Agents.Unit] = []
+	for u in a.folk:
+		if u.state == "sleep" and u.home != null and u.ill <= 0.0 and who.size() < 12:
+			var from := a.open_near(g.door(u.home), 12.0)
+			if from == Vector2.INF:
+				continue
+			u.pos = from
+			u.node.visible = true
+			u.state = "home"
+			a.go(u, a.apart(u, a._bed(u)))
+			who.append(u)
+	var last := {}
+	var far := [0.0]
+	await until(m, D.WAKE_AT - 0.002, func() -> void:
+		for u in who:
+			if u.node.visible and last.has(u):
+				far[0] = maxf(far[0], u.pos.distance_to(last[u]))
+			last[u] = u.pos if u.node.visible else g.door(u.home))
+	_ok("%d people on their way home walk it, whoever is up already (the longest step %.2f tiles)" % [who.size(), far[0]], who.size() >= 6 and float(far[0]) < 1.5)
+	# and a house that is moved while somebody is on its steps: they walk to the new place on the ground
+	g.sky.t = 0.8
+	var one: Array[Agents.Unit] = [null]
+	for u in who:
+		if u.home == null or one[0] != null:
+			continue
+		u.pos = g.door(u.home)
+		u.node.visible = true
+		a._enter(u)
+		one[0] = u
+	var u0 := one[0]
+	for k in 80:
+		if u0.lift < 0.2:
+			await m.get_tree().process_frame
+	var up := u0.lift
+	var b := u0.home
+	var was := Vector2i(b.i, b.j)
+	for r in range(6, 24):
+		for q in [Vector2i(0, r), Vector2i(-r, r), Vector2i(r, r)]:   # (towards the viewer: they stand behind it then)
+			if was == Vector2i(b.i, b.j):
+				g.move(b, was.x + q.x, was.y + q.y)
+	var air := 0
+	for k in 300:
+		await m.get_tree().process_frame
+		if u0.node.visible and u0.sl > 0.1 and g.occ.get(Vector2i(u0.pos.floor())) != b and u0.pos.distance_to(Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)) > 2.5:
+			air += 1
+	_ok("a house moved while somebody is on its steps (%.2f up; from %s to %s): they walk to it on the ground (%d of 300 looks in the air), and are %s" % [up, was, Vector2i(b.i, b.j), air, u0.state],
+		up > 0.1 and was != Vector2i(b.i, b.j) and air <= 4)
 
 # ---------- a new kampung ----------
 

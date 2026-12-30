@@ -24,6 +24,7 @@ func _run() -> void:
 		await _check_views(main)
 	await _check_pentas(main)
 	_check_cards(main.ui)
+	await _check_light(main)
 	# Closing a village mid-conversation must release both partners even
 	# when the game clock is paused and their animation cannot finish.
 	var people: Agents = main.game.agents
@@ -234,3 +235,67 @@ func _check_cards(ui: UI) -> void:
 		var card: Control = ui.rui._cards[id]
 		var pic := card.get_child(0).get_child(0) as TextureRect
 		_check(pic != null and pic.texture != null, "Missing picture for challenge %s" % id)
+
+## The costly light is drawn only where it shows: the mirror in the water (StillWater), one draw for the shadows of all
+## people (CrowdShade), the light of the lamps in damp air (pool.gdshader).
+func _check_light(main: Node) -> void:
+	var land: Terrain = main.game.terrain
+	var was: Array = [main.rig.target, main.rig.zoom, main.rig.enabled, Prefs.low]
+	main.rig.enabled = false
+	main.rig._has_goal = false
+	main.set_process(false)   # (behind the title the view drifts about)
+	Prefs.low = false
+	var river := Vector3(Terrain.river_x(24.0), 0, 24.0)
+	var dry := Vector3.INF
+	for x in range(20, 40):
+		var wet := false
+		for dz in range(-6, 7):
+			for dx in range(-6, 7):
+				wet = wet or land.tile(x + dx, 24 + dz) == Terrain.WATER
+		if not wet:
+			dry = Vector3(x, 0, 24)
+			break
+	_check(dry != Vector3.INF, "No dry ground to look at")
+	for look: Array in [["the river", river, 6.0, false, true], ["dry ground", dry, 3.0, false, false], ["the river from high up", river, 60.0, false, false],
+			["the river again", river, 9.0, false, true], ["the river on Saver", river, 6.0, true, false]]:
+		main.rig.target = look[1]
+		main.rig.zoom = look[2]
+		main.rig.refresh()
+		Prefs.low = look[3]
+		for frame in 900:
+			await process_frame
+			if land.still.on == look[4] and ("#define MIRROR" in land.water_mat.shader.code) == look[4] and frame > 30:
+				break
+		_check(land.still.on == look[4], "The mirror in the water at %s: %s (water at %d of 81 places)" % [look[0], land.still.on, StillWater.water_seen(land, main.rig.cam)])
+		_check(("#define MIRROR" in land.water_mat.shader.code) == look[4], "The water wears the wrong shader at " + str(look[0]))
+	main.rig.target = was[0]
+	main.rig.zoom = was[1]
+	main.rig.enabled = was[2]
+	Prefs.low = was[3]
+	main.set_process(true)
+	main.rig.refresh()
+	# the shadows: whoever is about has one, in the right place, and their own ball is switched off until they leave
+	var people: Agents = main.game.agents
+	var all := CrowdShade.new(people)
+	people.add_child(all)
+	all._process(0.0)
+	var about: Array[Agents.Unit] = []
+	for l: Array[Agents.Unit] in people._everyone:
+		for u: Agents.Unit in l:
+			if not u.gone and u.node.is_visible_in_tree():
+				about.append(u)
+	_check(about.size() > 0 and all.multimesh.visible_instance_count == about.size(), "%d shadows for %d people" % [all.multimesh.visible_instance_count, about.size()])
+	for k in about.size():
+		var ball: MeshInstance3D = about[k].node.get_meta(&"shade")
+		_check(not ball.visible and ball.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "A shadow is drawn twice")
+		_check(all._of == people and ball.global_position.distance_to(about[k].node.global_position) < 0.4, "A shadow stands away from its owner")
+	if not about.is_empty():
+		var one := about[0]
+		var ball: MeshInstance3D = one.node.get_meta(&"shade")
+		one.gone = true
+		all._process(0.0)
+		_check(ball.visible, "Whoever leaves the kampung loses their shadow")
+		one.gone = false
+	all.free()
+	for u in about:
+		(u.node.get_meta(&"shade") as MeshInstance3D).visible = true

@@ -402,12 +402,12 @@ const AT := {
 			["鸡蛋花一朵接一朵，满手都是香。", "Jasmine, bud by bud, until your hands are sweet with it.", "Bunga melur sekuntum demi sekuntum, harum tangan dibuatnya."]]},
 	],
 	"kaamatan": [
-		{"id": "dance", "icon": "music", "name": ["学跳苏马绍", "Learn the sumazau", "Belajar sumazau"], "anim": "sumazau", "secs": 10, "sound": "gong_phrase", "joy": 0.3, "say": [
+		{"id": "dance", "icon": "music", "name": ["学跳苏玛绍", "Learn the sumazau", "Belajar sumazau"], "anim": "sumazau", "secs": 10, "sound": "gong_phrase", "joy": 0.3, "say": [
 			["双手像鸟儿张开翅膀，慢慢地飞。", "Arms out like a bird, in slow and easy flight.", "Tangan dibuka seperti burung, terbang perlahan."]]},
 	],
 	"gawai": [
-		{"id": "dance", "icon": "music", "name": ["学跳雅甲舞", "Learn the ngajat", "Belajar ngajat"], "anim": "ngajat", "secs": 10, "sound": "sape_phrase", "joy": 0.3, "say": [
-			["一步一步，像犀鸟在林子里走。", "Step by step, like a hornbill in the forest.", "Selangkah demi selangkah, macam enggang di hutan."]]},
+		{"id": "dance", "icon": "music", "name": ["学跳雅吉舞", "Learn the ngajat", "Belajar ngajat"], "anim": "ngajat", "secs": 10, "sound": "gong_phrase", "joy": 0.3, "say": [
+			["一步一步，像大鸟在林子里走。", "Step by step, like the great argus in the forest.", "Selangkah demi selangkah, macam burung ruai di hutan."]]},
 	],
 	"kubur": [
 		{"id": "silence", "icon": "heart", "name": ["静静站一会儿", "Stand a while in silence", "Berdiri diam sejenak"], "anim": "idle", "secs": 8, "joy": 0.1, "say": [

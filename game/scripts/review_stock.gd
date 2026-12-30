@@ -493,6 +493,17 @@ static func _calls(m: Node) -> void:
 	_ok(calls <= n, "%d piles in the test city, %d draw calls, %d triangles; a look at all %d makers costs %.3f ms" % [n, calls, tris, _makers(g).size(), us / 100000.0])
 
 
+## All the goods lying in the stores and at the buildings, and on the sledges and rafts.
+static func _goods(g: Game) -> float:
+	var n := 0.0
+	for r: String in g.res:
+		n += float(g.res[r])
+	for b in g.blds:
+		var st := g.moving.stock_for_save(b)
+		for r: String in st:
+			n += float(st[r])
+	return n
+
 ## Moved, raised, pulled down, saved and loaded: the stock stays what it was and the pile with it.
 static func _kept(m: Node) -> void:
 	var g: Game = m.game
@@ -526,10 +537,17 @@ static func _kept(m: Node) -> void:
 	var want := {}
 	for o: Game.Bld in _makers(g):
 		o.stock[g.piles.good(o)] = g.piles.unit(o) * (1 + (o.i + o.j) % 3)
-		want[Vector2i(o.i, o.j)] = float(g.moving.stock_for_save(o).get(g.piles.good(o), 0.0))   # (what a sledge took from there comes back to it)
+	var arms := 0.0   # what people have in their arms, all the goods there are, and those of the stores
+	for l: Array[Agents.Unit] in [g.agents.folk, g.agents.kin, g.agents.heroes]:
+		for u in l:
+			arms += u.loot
+	var all := arms + _goods(g)
+	var held := g.agents.hands_for_save()
+	for o: Game.Bld in _makers(g):   # (what a sledge took from there comes back to it, and what was being carried)
+		want[Vector2i(o.i, o.j)] = float(g.moving.stock_for_save(o).get(g.piles.good(o), 0.0)) + float((held.get(o, {}) as Dictionary).get(g.piles.good(o), 0.0))
 	var total := 0.0
 	for r2: String in g.res:
-		total += float(g.res[r2])
+		total += float(g.res[r2]) + float((held.get(null, {}) as Dictionary).get(r2, 0.0))
 	g.save_game()
 	for o in g.blds:
 		if o.node:
@@ -548,6 +566,7 @@ static func _kept(m: Node) -> void:
 		if absf(g.stock_of(o, g.piles.good(o)) - float(want.get(Vector2i(o.i, o.j), -1.0))) < 0.01 and SiteStock.of(o) != null and int(SiteStock.of(o).get_meta("n")) == g.piles.pieces(o):
 			same += 1
 	_ok(same == want.size() and absf(total - total2) < 1.0, "%d of %d sites hold what they held, with their piles; the stores hold what they held" % [same, want.size()])
+	_ok(arms > 0.0 and absf(_goods(g) - all) < 2.0, "the %.0f in people's arms when it was saved are not lost: %.0f goods before, %.0f after" % [arms, all, _goods(g)])
 	Game.SAVE_OFF = true
 	# pulled down: what lay there is salvaged into the stores, once, and the pile goes with the building
 	b = null

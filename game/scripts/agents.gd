@@ -244,6 +244,8 @@ func _ready() -> void:
 	b.cyl(0.008, 0.008, 0.5, 0, 0, -0.25, Color(0.55, 0.42, 0.28), MB.WOOD, 4, Vector3(PI * 0.5, 0, 0))
 	b.cyl(0.0, 0.02, 0.08, 0, 0, 0.25, Color(0.82, 0.84, 0.88), MB.COL, 4, Vector3(PI * 0.5, 0, 0))
 	_shot_mesh = b.build()
+	if not HEADLESS:
+		add_child(CrowdShade.new(self))
 
 func has_foe() -> bool:
 	return not foes.is_empty() or not raid.is_empty()
@@ -786,6 +788,38 @@ func to_save() -> Array:
 		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home), u.pin, u.pid, u.since, u.wed, u.kid, u.garb])
 	return out
 
+## What is in people's arms while the kampung is being saved (they start again with empty hands): {building: {good: amount}},
+## null = the town's stores. What is on its way to a workshop, a house jar or a building's own pile counts as there already, as
+## far as there is room; what is on its way to the stores as lying where it came from (as a sledge's load does:
+## Moving.stock_for_save); the rest as in the stores.
+func hands_for_save() -> Dictionary:
+	var out := {}
+	for l: Array[Unit] in [folk, kin, heroes]:
+		for u in l:
+			if u.loot <= 0.0 or u.gone:
+				continue
+			var r := u.cargo if u.cargo != "" else ("air" if u.wt != 0 else "daging")   # (as _drop_load has it)
+			if not D.RES.has(r):
+				continue
+			var to: Game.Bld = u.home if u.wt != 0 else u.dst
+			if to != null and g.blds.has(to) and not D.is_store(to.id):
+				var room := g.homewater.room(to) if u.wt != 0 or (r == "air" and g.homewater.is_home(to)) else g.stock_cap(to, r)
+				var got := clampf(room - g.stock_of(to, r) - float((out.get(to, {}) as Dictionary).get(r, 0.0)), 0.0, u.loot)
+				_lay(out, to, r, got)
+				_lay(out, u.src if to != u.src else null, r, u.loot - got)
+			else:
+				_lay(out, u.src, r, u.loot)
+	return out
+
+func _lay(out: Dictionary, b: Game.Bld, r: String, n: float) -> void:
+	if n <= 0.0:
+		return
+	if b != null and (not g.blds.has(b) or D.is_store(b.id)):
+		b = null
+	if not out.has(b):
+		out[b] = {}
+	out[b][r] = float(out[b].get(r, 0.0)) + n
+
 var _pid := 0
 
 ## A number nobody has had before.
@@ -1118,6 +1152,8 @@ func _gait(u: Unit) -> String:
 
 ## tavern: the way home is not walked in one go. true = standing just now (see _tipsy_stop).
 func _tipsy_way(u: Unit, dt: float) -> bool:
+	if u.director == g.fest and g.run == null:
+		return false   # (called to a feast or a funeral: nobody plays the stop out there, they would stand for good)
 	if u.tip_t > 0.0:
 		return true
 	if u.role != "villager" or u.visit != null or u.pi >= u.path.size() - 1 or u.vel < 0.2:
@@ -1569,7 +1605,10 @@ func _animate(u: Unit, dt: float) -> void:
 			up = maxf(up, _boards(u))   # on the way to a place behind the screen of the shadow play, or away from it
 		if u.sl != up:
 			u.sl = move_toward(u.sl, up, dt * 1.6)
-		if not HEADLESS and u.node.visible and (u.seen or Anim.in_photo(u.node.position)):   # nobody poses out of the picture
+		var drawn: bool = not HEADLESS and u.node.visible and (u.seen or Anim.in_photo(u.node.position))
+		if u.pack != "" and (drawn or g.run == null) and not (u.pack_own and u.led) and u.state != "haul" and u.state != "bring" and not u.state.begins_with("thread_") and u.anim != "set_down" and u.anim != "lift_up" and u.role in ["villager", "clergy", "kin"]:
+			u.pack = ""   # carry: set down (out of the picture too: who has something in hand is not sent for water, HomeWater._call; a short run goes as it always went)
+		if drawn:   # nobody poses out of the picture
 			if g.sky.raining and (u.anim == "walk" or u.anim == "stroll") and u.role != "clergy" and u.role != "lanun" and not (u.state in BEATING):
 				u.anim = "rain_walk"
 			if g.haz.level > 0.0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk") and g.haz.under_at(u.pos):
@@ -1593,8 +1632,6 @@ func _dress(u: Unit) -> void:
 	if u.role != "villager" and u.role != "clergy" and u.role != "kin":
 		return
 	var b := u.beat if u.state in BEATING else null
-	if u.pack != "" and not (u.pack_own and u.led) and u.state != "haul" and u.state != "bring" and not u.state.begins_with("thread_") and u.anim != "set_down" and u.anim != "lift_up":
-		u.pack = ""   # carry: set down
 	if u.pack == u.worn_p and u.worn == u.anim and u.worn_b == b and u.worn_w == u.walking and u.hold == u.worn_h and u.state == u.worn_s and u.tipsy == u.worn_t and u.afloat == u.worn_f:
 		return
 	u.worn_f = u.afloat   # boats
@@ -1723,7 +1760,9 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		u.node.visible = true
 		_hunter(u, dt, b)
 		return
-	if night and _early(u):
+	# (who is still on the way to bed goes there first: _morning would set them before their door, or leave them standing
+	# in the middle of a step while others of the house are up. A Cabaran run goes as it always went.)
+	if night and _early(u) and (g.run != null or not u.state in ["home", "dusk", "enter"]):
 		_morning(u, dt)
 		return
 	if night:
@@ -2099,6 +2138,20 @@ func _rouse(u: Unit) -> void:
 		u.state = "idle"
 		u.timer = 0.0
 		u.node.visible = true
+	elif g.run == null:   # (a Cabaran run goes as it always went)
+		rehouse(u)
+
+## Somebody at the door of a house that is no longer there, or no longer theirs, stands on the ground again and finds the
+## new way: from the old steps they would walk through the air to the new door.
+func rehouse(u: Unit) -> void:
+	if u.state in ["home", "dusk", "enter", "exit", "change"]:
+		u.state = "idle"
+		u.timer = 0.0
+		u.lift = 0.0
+		u.swap = false
+		u.path = PackedVector2Array()
+		u.pi = 0
+		u.node.visible = true
 
 ## Leaving a job: anything in their arms goes straight into storage.
 func _quit(u: Unit) -> void:
@@ -2367,6 +2420,8 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 		return
 	u.lift = u.perch_y
 	u.anim = q.anim if b.id != "kandang" else ("walk" if PenBeast.walking_back(u, b) else PenBeast.shown(u, b, q.anim))   # with the pen's buffalo, or a chore without it
+	if q.anim == "harvest" and q.at == "ripe":   # with the sickle, or ear by ear with the knife in the palm
+		u.anim = AnimsRice.harvest_of(u.comm)
 	if q.turn or u.face != Vector2.ZERO:
 		_face(u, u.face, dt)
 	u.bt -= dt

@@ -66,6 +66,7 @@ func _ready() -> void:
 		return
 	# the land comes first: the place in the save (or --site=N), so the saved buildings find their ground
 	Game.SAVE_OFF = arg("fresh") != ""
+	SaveFile.take_from_page()
 	if arg("seed") != "":   # checks: the same luck every time
 		Luck.begin(int(arg("seed")))
 	Piala.load_all()
@@ -116,6 +117,7 @@ func _ready() -> void:
 	sfx.game = game   # each building has its own voice when zoomed in
 	add_child(game)
 	game.setup(terrain, sky)
+	_hear_page()
 	if SaveFile.slot == "run" and game.run == null and arg("run") == "":   # the run could not be read. Not a new kampung in the run's files: home
 		SaveFile.slot = ""
 		Game.SAVE_OFF = true
@@ -656,6 +658,10 @@ func _ready() -> void:
 			return
 		if arg("stage") != "":   # review: a custom played under the camera, for a picture
 			ReviewCustoms.stage(self, arg("stage"))
+		if arg("check") == "hands":
+			await ReviewHands.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "feast":
 			await ReviewFeast.check(self)
 			get_tree().quit()
@@ -773,8 +779,24 @@ func _ready() -> void:
 			await ReviewSultan.strip(self, arg("shot"))
 			get_tree().quit()
 			return
+		if arg("mat") != "":   # review: the night of the long mat, moment by moment (ReviewMat)
+			await ReviewMat.strip(self, arg("mat"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("courtstrip") != "":   # review: --courtstrip=<pictures>:<seconds between them>[:<turn of the view>]: a strip of what --court has set going
 			await ReviewCourt.strip(self, arg("courtstrip"), arg("shot"))
+			get_tree().quit()
+			return
+		if arg("tamil") != "":   # review: the stories of the Tamil mornings, moment by moment (ReviewTamil)
+			await ReviewTamil.strip(self, arg("tamil"), arg("shot"))
+			get_tree().quit()
+			return
+		if arg("hands") != "":   # review: the weddings and a child's first days, moment by moment (ReviewHands)
+			await ReviewHands.strip(self, arg("hands"), arg("shot"))
+			get_tree().quit()
+			return
+		if arg("rice") != "":   # review: Kaamatan, moment by moment (ReviewRice)
+			await ReviewRice.strip(self, arg("rice"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("raya") != "":   # review: the stories of the last nights, of Raya and Haji, moment by moment (ReviewRaya)
@@ -1317,14 +1339,47 @@ func _notification(what: int) -> void:
 		game.save_game()
 		get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		if playing:
-			game.save_game()
+		_save_leaving()
 		if what == NOTIFICATION_APPLICATION_PAUSED:
 			Diag.note("paused, window %s" % [get_window().size])
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		Diag.note("resumed, window %s" % [get_window().size])
 		_wake()
 		_probe()
+
+## The player looks away: the kampung is saved, once. A browser says it up to three times when its page is left (focus
+## gone, hidden, left) with no frame in between, so nothing can have changed since the first.
+var _away_frame := -1
+var _away_text := ""   # what was written then ("": nothing)
+func _save_leaving() -> void:
+	if _away_frame == Engine.get_process_frames():
+		return
+	_away_frame = Engine.get_process_frames()
+	_away_text = game.save_game() if playing and game != null and not Loading.busy else ""
+
+## In a browser the page says when it is left: hidden (also when a phone goes to another app), reloaded or closed.
+var _page_told: JavaScriptObject   # kept alive for the page
+func _hear_page() -> void:
+	if not SaveFile.in_page():
+		return
+	_page_told = JavaScriptBridge.create_callback(_page_left)
+	JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _page_told)
+	JavaScriptBridge.get_interface("window").addEventListener("pagehide", _page_told)
+
+func _page_left(args: Array) -> void:
+	SaveFile.page_left = str(args[0].type) == "pagehide" or str(JavaScriptBridge.get_interface("document").visibilityState) == "hidden"
+	if not SaveFile.page_left:
+		return   # (it came back)
+	_save_leaving()
+	if _away_text != "":
+		SaveFile.leave_in_page(_away_text)
+		_away_text = ""
+
+func _exit_tree() -> void:
+	if _page_told != null:   # (the game starts again: the page must not call one that is gone)
+		JavaScriptBridge.get_interface("document").removeEventListener("visibilitychange", _page_told)
+		JavaScriptBridge.get_interface("window").removeEventListener("pagehide", _page_told)
+		_page_told = null
 
 ## Back from another app. On the owner's phone the screen came back as noise (and turned to portrait). The cause is not
 ## known: this is a precaution, not a proven cure. The drawing surfaces of the main view are made afresh (changing the

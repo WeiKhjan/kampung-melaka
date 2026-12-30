@@ -302,10 +302,21 @@ var _grace := 0.0      # seconds in which more may still sound than the new limi
 var _most := [0, 0, 0]
 var _tell := true      # the first time through says what it hears
 
+const PICTURE_USEC := 4000   # no picture is shorter than this
+var _last_picture := 0
+
 ## The mixer runs for so long, a picture at a time, and at every one of them no more sounds than may.
+## Without a screen a picture is over in half a millisecond. The engine throws the old loudness of a sound away two
+## pictures after it was changed, also while the thread that mixes the sound still reads it (AudioServer, Godot 4.6):
+## on a busy machine that ended this check twice in a hundred builds (signal 11). On a screen two pictures last
+## sixteen milliseconds and more; here they last eight.
 func _play(secs: float) -> void:
 	for k in int(secs * 60.0):
 		await process_frame
+		var left := PICTURE_USEC - (Time.get_ticks_usec() - _last_picture)
+		if left > 0:
+			OS.delay_usec(left)
+		_last_picture = Time.get_ticks_usec()
 		sfx._process(1.0 / 60.0)
 		_grace -= 1.0 / 60.0
 		var m := sfx.mix()

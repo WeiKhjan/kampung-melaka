@@ -34,10 +34,15 @@ static func _sapling(b: MB, x: float, y: float, z: float, h: float, seed_: int, 
 	own.seed = seed_ + 71
 	var pal := [g.darkened(0.3), g, g.lightened(0.24)]
 	var r := 0.03 + h * 0.16
+	var top := Bodies.enter(b)
+	if top:
+		Bodies.sapling(b.bodies, x, y, z, h, seed_)
 	Props._mass(b, Vector3(x, y + h * 0.8, z), Vector3(r, r * 0.78, r), 8, r * 0.95, pal, y + h * 0.4, y + h * 1.3, own, 5)
 	if h > 0.14:
 		r = 0.022 + h * 0.12
 		Props._mass(b, Vector3(x + 0.015, y + h * 1.06, z - 0.01), Vector3(r, r, r), 6, r * 0.95, pal, y + h * 0.4, y + h * 1.3, own, 5)
+	if top:
+		Bodies.leave(b)
 
 ## Tree nursery, 2 x 2. Seedling trays under a shade roof at the back, two beds of young trees that get taller
 ## row by row, and bagged saplings by the gate ready to be carried out to the clearings.

@@ -392,7 +392,7 @@ const BUILDING_SOUNDS := {
 	"tokong": {"loop": "amb_fire", "shots": ["wood_fish", "wood_fish", "bell_temple"], "every": [5.0, 11.0], "when": "day", "gain": 0.8},
 	"kuil": {"loop": "amb_drone", "shots": ["handbell", "handbell", "conch"], "every": [6.0, 13.0], "when": "day", "gain": 0.8},
 	"kaamatan": {"shots": ["gong_phrase", "pound", "pound"], "every": [5.0, 10.0], "when": "day"},
-	"gawai": {"shots": ["sape_phrase", "sape_phrase", "gong_small", "hand_drum"], "every": [6.0, 12.0], "when": "day"},
+	"gawai": {"shots": ["gong_phrase", "gong_small", "gong_small", "hand_drum"], "every": [6.0, 12.0], "when": "day"},
 	"kubur": GRAVES,
 	"kubur_cina": GRAVES,
 	"kubur_india": GRAVES,

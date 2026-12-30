@@ -12,7 +12,7 @@ const ALL := ["melayu", "cina", "india", "kadazan", "iban"]
 # yd: day of the year. comm: who celebrates. off: from when to when they do not work (day fraction, negative = before
 # dawn). big: fireworks and the grand evening. half: a quiet one. music and card: ids in sfx.gd and cards.gd.
 const CAL := [
-	{"id": "ponggal", "yd": 2, "comm": ["india"], "off": [-0.05, 0.16], "decor": "thaipusam", "pal": "thaipusam", "music": "fest_thaipusam", "card": "kolam"},
+	{"id": "ponggal", "yd": 2, "comm": ["india"], "off": [-0.05, 0.16], "decor": "ponggal", "pal": "thaipusam", "music": "fest_thaipusam", "card": "kolam"},
 	{"id": "thaipusam", "yd": 4, "comm": ["india"], "off": [-0.05, 0.24], "decor": "thaipusam", "pal": "thaipusam", "music": "fest_thaipusam", "card": "thaipusam", "major": true},
 	{"id": "cny", "yd": 6, "comm": ["cina"], "off": [-0.05, 0.5], "decor": "cny", "pal": "cny", "music": "fest_cny", "card": "cny", "big": true, "major": true},
 	{"id": "chapgoh", "yd": 8, "comm": ["cina"], "off": [0.0, 0.0], "decor": "lantern", "pal": "cny", "music": "fest_cny", "card": "cny"},
@@ -578,6 +578,7 @@ func _new_day() -> void:
 	if not tomorrow.is_empty():
 		for p: Array in FestActs.plan(self, tomorrow["id"], true):
 			_plan.append([p[0], p[1], p[2], p[3] if p.size() > 3 else "", null, false])
+	LongMat.new_day(self)   # the mat of Gawai lies till the morning after
 	for p: Array in RayaNights.before(self):   # the lamps of the last nights begin two evenings before the eve
 		_plan.append([p[0], p[1], p[2], p[3], null, false])
 	events.new_day()
@@ -585,6 +586,7 @@ func _new_day() -> void:
 	threads.new_day()
 	nights.new_day()
 	g.kisah.plan_day()   # ...and the scene of the chapter that is open takes what hours are left
+	Weddings.new_day(self)   # the evening before a wedding, and the bangles: only where the day is still free
 	g.changed.emit()
 
 func hint() -> String:
@@ -674,6 +676,7 @@ func stop_all(now := false) -> void:
 			for p: Part in l:
 				p.u.node.queue_free()
 			l.clear()
+		Staged.Remains.sweep(get_tree())
 	today = {}
 	tomorrow = {}
 
@@ -780,6 +783,13 @@ func hidden(i: int, j: int, solemn := false) -> float:
 				h += 0.5 if k < 4 and float(Terrain.site().get("palms", 0.13)) > 0.1 else 0.1   # palms
 	return h
 
+## High forest stands between this tile and the camera.
+func _under_trees(i: int, j: int) -> bool:
+	for k in range(1, 6):
+		if g.terrain.tile(i + k, j + k) == Terrain.JUNGLE:
+			return true
+	return false
+
 ## The free ground of w x d tiles nearest to a point, or as nearly free as there is.
 func open_ground(w: int, d: int, near: Vector2, key := "") -> Venue:
 	if key != "" and _venue.has(key):
@@ -797,6 +807,8 @@ func open_ground(w: int, d: int, near: Vector2, key := "") -> Venue:
 					s += 6.0
 				else:
 					s += hidden(i + q % w, j + q / w) * 9.0 / (w * d)
+					if key == "pit" and _under_trees(i + q % w, j + q / w):   # the walk over the embers is to be seen
+						s += 16.0 / (w * d)
 					if g.occ.has(Vector2i(i + q % w, j + q / w)):
 						s += 0.3
 				if s >= bs:
@@ -967,7 +979,7 @@ func _count(what: String) -> int:
 	return n
 
 func at_leisure(u: Agents.Unit) -> bool:
-	if u.director != null or u.led or u.ill > 0.0 or u.gone or u.state in ["sleep", "home", "haul", "pickup", "ill_at", "ill_walk"]:
+	if u.director != null or u.led or u.ride != null or u.ill > 0.0 or u.gone or u.state in ["sleep", "home", "haul", "pickup", "ill_at", "ill_walk"]:   # (ride: in the landing boat just now)
 		return false
 	return (off_work(u) and not g.selling.minds(u)) or u.work == null or not g.on_shift(u.work)
 
@@ -1275,6 +1287,8 @@ func _decorate(id: String) -> void:
 	for b in list:
 		if b.id != "balai" and b.id != "istana" and _built_up(b):
 			continue   # stand: a neighbour's floor lies right before the steps
+		if b.id == "rumah_panjang" and kind == "gawai":
+			continue   # nothing tall before its gallery: the feast is held there (LongMat), and it hangs its own cloths out
 		var piv := Node3D.new()
 		piv.position = Vector3(b.i + b.w() * 0.5, 0, b.j + b.d() * 0.5)
 		piv.rotation.y = b.rot

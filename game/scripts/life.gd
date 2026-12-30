@@ -343,8 +343,8 @@ const KEEPER := {
 	"masjid": ["idle 9", "doa 14", "talk 7.2 f40", "study 16 seat=floor f30", "idle 6"],
 	"tokong": ["sweep 9.6 f30", "incense 20 f180 prop=none", "idle 9", "talk 7.2 f40"],
 	"kuil": ["idle 6", "aarti 20 f150", "bell 9.6 f30", "talk 7.2 f40", "kolam_draw 16 f45"],
-	"kaamatan": ["chant 19 f200", "idle 6 f20", "bless 10 f30", "talk 7.2 f20"],
-	"gawai": ["chant 19 f-60", "miring 20 f60", "idle 6 f40", "talk 7.2 f50"],
+	"kaamatan": ["winnow 10.8 f30", "idle 6 f20", "sweep 9.6 f30", "talk 7.2 f20"],
+	"gawai": ["sweep 9.6 f60", "winnow 10.8 f50", "idle 6 f40", "talk 7.2 f50"],
 }
 
 static func keeper(id: String) -> Array:
@@ -508,6 +508,7 @@ const SOUND := {
 	"hide_count": [[0.92, "children_laugh", 0.4, 0.5]],
 	# at the cradle: the sling creaks, and once in a long while she hums (the lullaby's own gap keeps it rare)
 	"cradle": [[0.2, "creak", 0.15, 0.3], [0.5, "lullaby", 0.5, 0.15]],
+	"reap_ears": [[0.09, "rustle", 0.3], [0.34, "rustle", 0.3], [0.59, "rustle", 0.3]],   # the knife in the palm (AnimsRice)
 }
 
 # ---------- reading the beats ----------
@@ -637,7 +638,7 @@ static func stage(id: String, prog: float) -> String:
 	return STAGES[id][-1][1]
 
 ## What each community's musicians bring to the square of an evening.
-const TUNE := {"melayu": "rebana_sit", "cina": "erhu", "india": "flute", "kadazan": "gong_beat", "iban": "sape"}
+const TUNE := {"melayu": "rebana_sit", "cina": "erhu", "india": "flute", "kadazan": "gong_beat", "iban": "gong_beat"}
 
 # ---------- names ----------
 
@@ -696,6 +697,7 @@ const DOING := {
 	"leaf_meal": "do_shade", "leaf_drink": "do_shade", "hat_nap": "do_shade", "hat_doze": "do_shade", "lamp_light": "do_lamp", "jar_wash": "do_freshen", "lamp_walk": "do_lamp", "torch_walk": "do_round", "torch_look": "do_round",   # the hours of the day (DayLife)
 	"tale_tell": "do_tale", "tale_hear": "do_tale_hear", "tale_laugh": "do_tale_hear", "lap_hold": "do_tale_hear", "lap_sleep": "do_sleep",
 	"st_unroll": "do_st_unroll", "st_measure": "do_st_measure", "st_offer": "do_st_offer", "st_tie": "do_st_tie", "st_show": "do_st_show",   # at the cloth stall (ClothStall)
+	"reap_ears": "do_harvest",
 }
 
 static func doing(u: Agents.Unit) -> String:

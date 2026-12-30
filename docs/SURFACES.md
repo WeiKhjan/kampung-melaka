@@ -47,15 +47,26 @@ for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/c
 | PALM | 51 | the stem of a coconut or an areca palm: a ring for every fallen leaf | other trees (BARK) |
 | LEAFAGE | 52 | the crown of a tree, a bush or a hedge behind its loose leaves: pointed leaves lapped over each other | single leaves (LEAF) |
 | HIDE | 53 | the bare, folded skin of an elephant: creases round the body and a net of fine cracks between them | anything with hair on it (FUR), tanned skin (LEATHER) |
+| POLISH | 54 | timber oiled and waxed: posts, panels and carved fronts of the palace, the great hall and the houses of prayer (`Coat.polish` turns their WOOD into it) | sheds, jetties, farm houses, anything left to the weather (WOOD) |
+| LACQUER | 55 | red and black lacquer over wood: litters, howdahs, shields, painted posts | glazed ware (GLAZE), wood painted once with lime or oil (WOOD) |
 | SKIN | 19 | faces and hands: no grain on them | everything else |
 
 STONE 4, TILE 5, GLOW 6, FIRE 7, PADDY 10, PLASTER 11, BRICK 12, SHINGLE 13, CARVE 14, FLAME 18, CRAG 20 are as they were.
 LEAF (100, and 101 for the rice) goes to the double-sided surface and stays the last. The ids 21 and 22 are left free.
 The small leaves, blades and petals of soft plants (`Green`, game/scripts/green.gd) are LEAF too, with UV2.y = 2: they are
 lit as the round body they grow on, whichever side of them is seen, and their UV runs -1..1 across and 0..1 along the leaf.
-Low plants are made with `Green.body`, `Green.cushion` and `Green.posy`, not with a few large leaves. The short grass of the
+Low plants are made with `Green.body`, `Green.cushion` and `Green.posy`, not with a few large leaves. The game itself never
+measures them: whoever draws a plant otherwise leaves its plain form in `Bodies` as it is. The short grass of the
 lawns has a shader of its own (`Turf`, shaders/turf.gdshader) that takes its colour from the ground's.
-New kinds go after 53; ids are never changed (39 and 44 to 49 are left free).
+New kinds go after 55; ids are never changed (39 and 44 to 49 are left free).
+
+## The clear coat
+
+GLAZE, LACQUER and POLISH have a thin clear layer over the pattern (`coat` in `diorama_inc.gdshaderinc`, 0 to 1). It lies smooth over the
+grain, so it has a small sharp light of its own, takes the colour of the sky where it turns away from the eye, and catches the sun
+and, after dark, the lamps near by; what lies under it gets a little deeper in colour. After rain the same layer stands for
+the water on stone, tile, wood, metal, glaze and leaves. Cloth, thatch, mats, rope, hair, skin and earth drink the water and
+never have it: a new kind that does so must be named in that line. The Saver setting has no coat.
 
 ## Which way it runs
 

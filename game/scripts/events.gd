@@ -44,8 +44,10 @@ func house(k: String) -> Game.Bld:
 	var b: Game.Bld = g.occ.get(Vector2i(int(p[0]), int(p[1])), null)
 	return b if b != null and D.B[b.id].has("pop") else null
 
+var bangles := -9   # the day of the last bangle day (FirstDays)
+
 func save() -> Dictionary:
-	return {"next": next, "births": births, "graves": graves, "mourn": mourn, "now": now, "passed": passed}
+	return {"next": next, "births": births, "graves": graves, "mourn": mourn, "now": now, "passed": passed, "bangles": bangles}
 
 func load_from(d: Dictionary) -> void:
 	clear()
@@ -63,9 +65,12 @@ func load_from(d: Dictionary) -> void:
 	for e in d.get("passed", []):
 		if typeof(e) == TYPE_ARRAY and (e as Array).size() >= 4:
 			passed.append([int(e[0]), str(e[1]), str(e[2]), str(e[3])])
+	bangles = int(d.get("bangles", -9))
 	var n: Dictionary = d.get("now", {})
 	if n.has("kind") and int(n.get("day", -1)) == g.day:
 		now = {"kind": str(n["kind"]), "comm": str(n["comm"]), "home": str(n["home"]), "day": g.day}
+		if typeof(n.get("two")) == TYPE_ARRAY:   # the pair themselves are in the scenes (Weddings)
+			now["two"] = n["two"]
 	_was = {}
 	settle()
 	_stones()
@@ -77,6 +82,7 @@ func clear() -> void:
 	mourn = {}
 	now = {}
 	passed = []
+	bangles = -9
 	burial = null
 	_happy_day = -9
 	_stones()
@@ -208,7 +214,7 @@ func _choose() -> void:
 			next[kind] = g.day + randi_range(6, 9)
 			_happy_day = g.day
 			g.stats["weddings"] = int(g.stats.get("weddings", 0)) + 1
-			g.story.wedding(c, now["home"], pair)
+			now["two"] = g.story.wedding(c, now["home"], pair)
 			if f.threads != null:
 				f.threads.wed()
 		"birth":
@@ -261,6 +267,8 @@ func _bride() -> Game.Bld:
 
 func bridal_walk() -> Festival.Act:
 	var c: String = now["comm"]
+	if g.run == null and c != "cina":   # he goes to her (the Chinese pair, and those of a short run, walk together as ever)
+		return Weddings.party(f)
 	var b := _bride()
 	var from := g.door(b) if b != null else f.hall_gate()
 	var beat: Array = {"melayu": ["kompang_walk", "kompang"], "cina": ["cymbals_w", "cymbals"], "india": ["drum_walk", "drum_stand"]}.get(c, ["gong_w", "gong_beat"])
@@ -291,6 +299,9 @@ func _pair(c: String, w: int) -> Dictionary:
 
 func wedding() -> Festival.Act:
 	var c: String = now["comm"]
+	var tale := Weddings.today(f)
+	if tale != null:
+		return tale
 	var v := f.hall()
 	var y := FestActs.sq(v)
 	var l: Array = []
@@ -310,7 +321,7 @@ func wedding() -> Festival.Act:
 		_:   # the couple sit on gongs before woven cloths
 			things = [[ModelsStage.mesh("gong_seat"), 2.0, 2.6, 0.0, y]]
 			l = [m.call(1.8, 2.61, 0.0, "sit_bench", {"y": y, "fem": 0, "own": true}), m.call(2.2, 2.61, 0.0, "sit_bench", {"y": y, "fem": 1, "own": true}), m.call(2.75, 2.8, FestActs.LEFT, "bless", {"who": "@bobohizan" if c == "kadazan" else "@lemambang", "y": y}), m.call(1.3, 2.9, FestActs.RIGHT, "sumazau" if c == "kadazan" else "ngajat", {"y": y})]
-	var music: Array = {"melayu": ["rebana_sit", "flute", "rebana_sit"], "cina": ["erhu", "flute"], "india": ["drum_stand", "flute"], "kadazan": ["gong_beat", "drum_stand"], "iban": ["sape", "gong_beat"]}[c]
+	var music: Array = {"melayu": ["rebana_sit", "flute", "rebana_sit"], "cina": ["erhu", "flute"], "india": ["drum_stand", "flute"], "kadazan": ["gong_beat", "drum_stand"], "iban": ["gong_beat", "drum_stand"]}[c]
 	l.append_array(FestActs.band(v, music, "own", [c]))
 	for k in 6:   # the guests in front, from every community
 		l.append(m.call(1.15 + (k % 3) * 0.85, 3.5 + (k / 3) * 0.42, FestActs.BACK, "watch", {"who": ["guest", "own"][k % 2], "own": true, "y": y if k < 3 else 0.0, "next": [["watch", 6.0], ["clap", 4.0], ["talk", 4.0], ["cheer", 3.0]]}))
@@ -326,6 +337,9 @@ static func _with(a: Dictionary, b: Dictionary) -> Dictionary:
 
 func cradle() -> Festival.Act:
 	var c: String = now["comm"]
+	var tale := FirstDays.today(f)
+	if tale != null:
+		return tale
 	var ys := f.yards([c])
 	if ys.is_empty():
 		return null

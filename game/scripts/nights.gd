@@ -27,7 +27,7 @@ const LENGTH := [0.105, 0.13]    # how long one lasts, in days (76 to 94 s at Da
 const END := 0.725               # and by now the last have gone in
 const PER_HEAD := 9.0            # one more a night for every so many villagers...
 const MOST := 5                  # ...up to this
-const TUNE := {"melayu": "flute", "cina": "erhu", "india": "flute", "kadazan": "flute", "iban": "sape"}
+const TUNE := {"melayu": "flute", "cina": "erhu", "india": "flute", "kadazan": "flute", "iban": "flute"}
 const RIGHT := PI * 0.5
 const LEFT := -PI * 0.5
 const BACK := PI
@@ -451,9 +451,9 @@ func lagu() -> Festival.Act:
 	var s: Vector2 = bk[1]
 	var d: Vector2 = bk[2]
 	var side := Vector2(-d.y, d.x)
-	var c := "iban" if not f.homes(["iban"]).is_empty() and randf() < 0.5 else _comm()   # (the sape is the one that is heard)
+	var c := _comm()
 	var tune: String = TUNE.get(c, "flute")
-	var l: Array = [_wm(v, s + side * 0.1, d - side * 0.5, tune, {"who": "own", "comm": [c], "own": true, "seat": "floor" if tune == "sape" else ""})]
+	var l: Array = [_wm(v, s + side * 0.1, d - side * 0.5, tune, {"who": "own", "comm": [c], "own": true})]
 	for k in 3:
 		var p := s - d * (0.55 + 0.1 * (k % 2)) + side * (k - 1) * 0.5
 		l.append(_wm(v, p, s + side * 0.1 - p, "listen", {"who": "any" if k < 2 else "kid", "comm": Festival.ALL, "seat": ["floor", "legs", "floor"][k], "own": true, "next": th._listen(k)}))

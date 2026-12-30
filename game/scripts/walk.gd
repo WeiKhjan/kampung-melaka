@@ -166,7 +166,7 @@ func follow() -> void:
 func can_walk(u: Agents.Unit) -> bool:
 	if g.court.is_sultan(u):   # the Sultan, on his birthday (Court)
 		return g.court.can_take()
-	return (u.role == "villager" or u.role == "kin") and u.ill <= 0.0 and u.director == null
+	return (u.role == "villager" or u.role == "kin") and u.ill <= 0.0 and u.director == null and u.ride == null   # (ride: being taken across in the landing boat; busy until they are ashore)
 
 func walk() -> void:
 	var u := who
