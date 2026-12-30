@@ -273,6 +273,9 @@ func _near(s: Shots.Shot) -> bool:
 
 func _go_to(s: Shots.Shot) -> void:
 	if _near(s):
+		if _phase == "out":   # (the picture was going dark for another, far off: that one is not wanted any more)
+			_phase = "in"
+			_next = null
 		_start(s, "glide" if now != null else "first")
 	else:
 		_next = s

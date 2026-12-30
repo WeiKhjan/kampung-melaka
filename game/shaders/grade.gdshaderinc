@@ -3,6 +3,7 @@ uniform float night = 0.0;                                   // from DaySky
 uniform float gloom = 0.0;                                   // 1 = overcast, raining
 uniform float fresh = 0.0;                                   // 1 = just after rain
 uniform float gold = 0.0;                                    // 1 = low golden sun
+uniform float noon = 0.0;                                    // 1 = the sun stands high
 uniform vec2 to_sun = vec2(-0.6, -0.8);
 uniform vec3 haze_col = vec3(0.8, 0.8, 0.9);
 // cloud shadows (driven by Fx): ground position = gnd_o + gnd_x * SCREEN_UV.x + gnd_y * SCREEN_UV.y
@@ -44,7 +45,7 @@ vec3 grade(vec3 col, vec2 uv, vec2 pixel_size) {
 	float l = dot(col, vec3(0.3, 0.59, 0.11));
 	// greens turn from lime to warm leaf by day, deep teal at night
 	float green = max(col.g - max(col.r, col.b), 0.0);
-	col += green * mix(vec3(-0.08, -0.16, 0.19), vec3(0.0, -0.8, 0.3), night);
+	col += green * mix(vec3(-0.08 + 0.07 * noon, -0.16, 0.19 - 0.08 * noon), vec3(0.0, -0.8, 0.3), night);
 	// the loudest colours come towards their neighbours, so that no single roof or banner shouts
 	float hi = max(col.r, max(col.g, col.b)), lo = min(col.r, min(col.g, col.b));
 	float loud = smoothstep(0.35, 0.9, hi - lo) * calm * (1.0 - night * 0.75);

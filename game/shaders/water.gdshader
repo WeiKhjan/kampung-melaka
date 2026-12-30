@@ -21,6 +21,59 @@ global uniform float precipitation;
 global uniform float fine_detail;
 global uniform vec4 season;   // the year (scripts/year.gd): x wet months, y dry months
 varying vec3 wp;
+#ifdef MIRROR
+// The true picture of the bank in calm water (StillWater sets this up; not in the Saver setting, not from high up).
+// The view is flat (orthographic) and level from side to side, so what a spot of still water shows stands straight above
+// that spot on the screen, and is on the screen already: walk up the column until something stands before the ray.
+uniform float clear = 0.0;   // it comes and goes softly (StillWater)
+uniform sampler2D seen_tex : hint_screen_texture, filter_linear, repeat_disable;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+// one look at the picture beside the spot that was met: does the same thing stand there? (soft edges)
+vec4 beside(vec2 at, float z, mat4 inv) {
+	float gap = (textureLod(depth_tex, at, 0.0).r * 2.0 - 1.0) * inv[2][2] + inv[3][2] - z;
+	float on = step(-0.25, gap) * step(gap, 0.9);
+	return vec4(textureLod(seen_tex, at, 0.0).rgb * on, on);
+}
+// rgb what the water shows, a how sure that is. `from`: this spot, seen by the camera; `aside`: how far a ripple bends the ray
+vec4 mirror(vec3 from, vec2 uv0, vec2 aside, mat4 view, mat4 proj, mat4 inv) {
+	vec2 up = view[1].yz;                                    // the world's up as the camera sees it
+	vec3 ray = vec3(0.0, 2.0 * up.x * up.y, 2.0 * up.y * up.y - 1.0);
+	float along = ray.y * proj[1][1] * 0.5;                  // up the screen, for each unit the ray goes
+	uv0.x += aside.x * proj[0][0] * 0.5;
+	float was = 0.0, h = 0.07;         // height of the ray over the water: small steps first, then longer ones
+	for (int i = 0; i < 9; i++) {
+		float t = h / up.y;
+		float v = uv0.y + along * t;
+		if (v > 1.0) break;                                  // out of the picture
+		float gap = (textureLod(depth_tex, vec2(uv0.x, v), 0.0).r * 2.0 - 1.0) * inv[2][2] + inv[3][2] - from.z - ray.z * t;
+		if (gap > 0.0 && gap < t - was + 0.25) {
+			float a = was, b = t;                            // between these two the ray met it
+			for (int k = 0; k < 2; k++) {
+				float m = (a + b) * 0.5;
+				v = uv0.y + along * m;
+				float g = (textureLod(depth_tex, vec2(uv0.x, v), 0.0).r * 2.0 - 1.0) * inv[2][2] + inv[3][2] - from.z - ray.z * m;
+				if (g > 0.0) { b = m; gap = g; } else a = m;
+			}
+			if (gap < (b - a) + 0.45) {                      // (else it stands well before the ray: the near bank, a roof this side)
+				// the higher a thing stands over the water, the softer it is drawn, and longer than it is wide
+				vec2 at = vec2(uv0.x, uv0.y + along * b + aside.y * proj[1][1] * 0.5);
+				vec2 soft = vec2(proj[0][0] * 0.5, proj[1][1] * 0.5) * vec2(0.012 + 0.014 * night_glow, 0.03 + 0.035 * night_glow) * (0.5 + min(b, 2.5));
+				vec4 c = beside(at + soft * vec2(-1.0, 0.4), from.z + ray.z * b, inv) + beside(at + soft * vec2(1.0, -0.4), from.z + ray.z * b, inv);
+				c += beside(at + soft * vec2(0.3, 1.3), from.z + ray.z * b, inv) + beside(at - soft * vec2(0.3, 1.3), from.z + ray.z * b, inv);
+				if (c.a < 0.5) return vec4(0.0);
+				c.rgb /= c.a;
+				float flame = max(c.r, c.g) * smoothstep(0.02, 0.3, c.r - c.b);
+				flame = night_glow * smoothstep(0.62, 0.95, flame);
+				c.rgb = mix(vec3(dot(c.rgb, vec3(0.3, 0.59, 0.11))), c.rgb, 0.72 + 0.28 * flame);   // (water takes a little of the colour)
+				return vec4(c.rgb * mix(vec3(1.0), vec3(1.5, 1.05, 0.62), flame), smoothstep(0.0, 4.0, c.a) * (1.0 - smoothstep(0.7, 3.1, b)) * (1.0 - smoothstep(0.88, 1.0, at.y)));
+			}
+		}
+		was = t;
+		h *= 1.56;
+	}
+	return vec4(0.0);
+}
+#endif
 #include "shore.gdshaderinc"
 varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
 // Trace the reflected view back up through Look's tree and roof heights.
@@ -117,6 +170,7 @@ void fragment() {
 		float foam = clamp(max(max(max(lace * 0.9, roll * 0.85), churn), surf_w), 0.0, 1.0);
 		vec3 light = vec3(0.0);
 		float open_sky = 1.0;
+		vec4 shown = vec4(0.0);   // the bank in the water: rgb, how much of it
 		if (fine_detail > 0.5) {
 			vec3 eye = INV_VIEW_MATRIX[2].xyz;
 			vec2 slope = eye.xz / max(eye.y, 0.24);
@@ -132,6 +186,14 @@ void fragment() {
 			far_bank = max(far_bank, bank(base, slope, 2.6) * 0.86);
 			vec2 silhouette = max(near_bank, far_bank) * (1.0 - 0.35 * precipitation);
 			open_sky = 1.0 - max(silhouette.x, silhouette.y);
+#ifdef MIRROR
+			if (PROJECTION_MATRIX[3][3] > 0.5 && foam < 0.7 && high < 1.0) {   // (the photographs of the album are taken with another lens)
+				shown = mirror(VERTEX, SCREEN_UV, bend * vec2(0.22, 0.42), VIEW_MATRIX, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+				shown.a *= clear * mix(0.8, 0.52 + 0.06 * night_glow, smoothstep(0.33, 0.61, eye.y)) * (1.0 - foam) * (1.0 - 0.45 * precipitation) * (1.0 - high) * thin;
+				silhouette *= 1.0 - shown.a;
+				open_sky = min(open_sky, 1.0 - shown.a);
+			}
+#endif
 			c = mix(c, vec3(0.055, 0.19, 0.16), silhouette.x * 0.51);
 			c = mix(c, vec3(0.23, 0.16, 0.12), silhouette.y * 0.55);
 			float gold = 1.0 - smoothstep(0.28, 0.82, sun_key.y);
@@ -141,7 +203,7 @@ void fragment() {
 			light += tint * sun_key.w * (0.13 * pow(shine, 5.0) + 0.62 * pow(shine, 48.0)) * ripple.r;
 			light *= open_sky * (1.0 - foam) * (1.0 - 0.8 * pond) * (1.0 - 0.65 * precipitation);
 		}
-		c = mix(c, vec3(0.86, 1.0, 0.97), clamp(web + streak, 0.0, 0.75) * (1.0 - 0.85 * night_glow));
+		c = mix(c, vec3(0.86, 1.0, 0.97), clamp(web + streak, 0.0, 0.75) * (1.0 - 0.85 * night_glow) * (1.0 - 0.7 * shown.a));
 		c = mix(c, vec3(0.93, 0.96, 0.93), foam);
 		// a touch of earth in the turquoise, so that the sea belongs to the same picture as the land
 		c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.74, 1.04, 1.05), 0.32);
@@ -171,8 +233,9 @@ void fragment() {
 			lit = gt.rgb * dash * 2.4 * calm;
 			lit += vec3(0.62, 0.74, 0.95) * gt.a * dash * smoothstep(0.35, 0.85, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
 		}
-		ALBEDO = c * dim;
+		ALBEDO = c * dim * (1.0 - shown.a);
 		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s + full)) * thin + foam * 0.55 * mix(1.0, thin, 0.5) + web * 0.2 * thin, 0.0, 0.97);
+		ALPHA = mix(ALPHA, 1.0, shown.a);
 		ROUGHNESS = mix(0.09 + 0.2 * high, 0.7, foam);
 		SPECULAR = (0.6 - 0.46 * high) * (1.0 - 0.9 * night_glow);
 		// sun and lamp glints that catch the bloom
@@ -180,7 +243,7 @@ void fragment() {
 			float gl = texture(noise_tex, p * vec2(1.5, 2.1) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, p * vec2(1.9, 1.3) - TIME * vec2(0.017, 0.021)).r;
 			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - high * 0.6) * (1.0 - pond * 0.7) * open_sky;
 		}
-		EMISSION += lit + light;
+		EMISSION += lit + light + shown.rgb * shown.a;
 		EMISSION += vec3(0.3, 0.38, 0.5) * surf_w * night_glow;   // the foam catches the moon
 	}
 }

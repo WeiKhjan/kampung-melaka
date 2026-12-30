@@ -369,7 +369,7 @@ func _pick(j: Job, at: Vector2) -> Agents.Unit:
 	var best: Agents.Unit = null
 	var bs := 1e9
 	for u in a.folk:
-		if u.director != null or u.ill > 0.0 or u.led or u.gone or (a.starred == u and u.state == "led"):
+		if u.director != null or u.ride != null or u.ill > 0.0 or u.led or u.gone or (a.starred == u and u.state == "led"):   # (ride: in the landing boat, or waiting for it)
 			continue
 		var s := u.pos.distance_to(at)
 		if u.state in ["haul", "pickup"] or u.loot > 0.0:
