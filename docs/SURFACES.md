@@ -7,7 +7,8 @@ made of; the vertex colour is the colour of the stuff itself. No kind uses a pic
 ![The sample board](surfaces.jpg)
 
 The board: `godot --path game -- --sheet=x:surfaces --shot=out.png` (`--t=0.75` for lamplight, `--sheet=x:surfaces:33+34`
-for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/check.sh surfaces`.
+for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/check.sh surfaces`
+(and `buildings`: no building may be mostly plain paint).
 
 ## The table
 
@@ -38,11 +39,15 @@ for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/c
 | NET | 36 | a heap or a bag of net, where what lies behind is dark | nets hanging against the sky: build cords |
 | PEEL | 37 | fruit, gourds, chillies, eggplants, coconuts still green | leaves (LEAF) |
 | IRON | 38 | hoes, anvils, pots of iron, nails, hinges, cannon | bright blades (GOLD) |
+| EARTH | 40 | trodden earth, garden soil, sand, ash, heaps of grain and spice | the land itself (its own shader) |
+| TURF | 41 | short grass, grazed or trodden; moss | leaves and long blades (LEAF) |
+| DRESSED | 42 | stone worked with a chisel: gravestones, column bases, steps, stone lions, paving slabs | cobbles and rubble (STONE), rock (CRAG) |
+| LIMEWASH | 43 | painted stucco, limewash, mouldings and copings, in any colour | whole walls down to the ground (PLASTER: it has the grime of the foot), painted boards (WOOD) |
 | SKIN | 19 | faces and hands: no grain on them | everything else |
 
 STONE 4, TILE 5, GLOW 6, FIRE 7, PADDY 10, PLASTER 11, BRICK 12, SHINGLE 13, CARVE 14, FLAME 18, CRAG 20 are as they were.
 LEAF (100, and 101 for the rice) goes to the double-sided surface and stays the last. The ids 21 and 22 are left free.
-New kinds go after 38; ids are never changed.
+New kinds go after 43; ids are never changed (39 and 44 to 54 are kept for the builders of the fine surfaces).
 
 ## Which way it runs
 

@@ -80,13 +80,13 @@ def amb_fire(rng):
 
 def amb_bubble(rng):
     """Something simmering or fermenting: slow fat bubbles and a breath of steam."""
-    n = secs(8)
+    n = secs(20)
     return 0.6 * _blips(n, rng, 9, 140, 520, 0.03, 0.08, 0.5) + 0.03 * band(n, rng, 3000, 9000, 1, True) * drift(n, rng, 0.8, 0.5, 1.0)
 
 
 def amb_bees(rng):
     """Bees working the pepper vines, and leaves moving."""
-    n = secs(10)
+    n = secs(20)
     t = np.arange(n) / SR
     out = np.zeros(n)
     for j in range(5):
@@ -102,12 +102,12 @@ def amb_bees(rng):
 
 def amb_drone(rng):
     """The temple's drone: four long strings plucked in turn, over and over."""
-    n = secs(10)
+    n = secs(20)
     out = np.zeros(n)
-    for rep in range(2):
+    for rep in range(4):                          # (a hand, not a clock: no round is quite like the one before)
         for j, (f, g) in enumerate([(110.0, 0.8), (146.83, 1.0), (146.83 * 1.002, 0.9), (73.42, 1.0)]):
             y = I.pluck(f, 4.8, "sape", 0.6, j + rep)
-            add_wrap(out, y, rep * 5.0 + j * 1.2, g)
+            add_wrap(out, y, rep * 5.0 + j * 1.2 + rng.normal(0, 0.035), g * rng.uniform(0.82, 1.0))
     return c.fold(c.room(out, 1.8, 0.4), n)
 
 
@@ -122,7 +122,7 @@ def _people(n, rng, count, f_lo, f_hi, lively, scale=1.0):
 
 def amb_crowd(rng):
     """A market crowd: many voices at once, feet and movement under them."""
-    n = secs(13)
+    n = secs(22)
     out = _people(n, rng, 13, 100, 160, 1.0)
     out = c.fold(c.room(out, 1.1, 0.7), n)
     out += 0.5 * c.rms(out) * band(n, rng, 250, 1800, 1, True) * drift(n, rng, 0.8, 0.6, 1.0)   # the crowd further off

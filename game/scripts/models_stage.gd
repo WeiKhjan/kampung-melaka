@@ -105,7 +105,7 @@ static func dragon_boat(b: MB, v := 0) -> void:
 		for k in 15:
 			var r: PackedVector3Array = rows[1 + int(k * 10 / 14.0)]
 			var z := lerpf(-1.0, 1.0, k / 14.0)
-			b.sph(0.034, s * absf(r[4].x) * 0.96, 0.065, z, [GOLD, WHITE][k % 2], MB.COL, Vector3(0.35, 1, 1), 6, 4)
+			b.sph(0.034, s * absf(r[4].x) * 0.96, 0.065, z, [GOLD, WHITE][k % 2], MB.LIMEWASH, Vector3(0.35, 1, 1), 6, 4)
 	b.box(0.4, 0.012, 1.9, 0, 0.0, 0, Color(0.55, 0.38, 0.22), MB.WOOD)
 	for k in 5:
 		b.box(0.4, 0.02, 0.075, 0, 0.085, -0.62 + k * 0.31, Color(0.62, 0.44, 0.26), MB.WOOD)
@@ -125,7 +125,7 @@ static func dragon_boat(b: MB, v := 0) -> void:
 	b.sph(0.05, 0, 0.57, -1.18, GOLD, MB.CLOTH, Vector3(0.5, 1.2, 1), 6, 4)
 	# drum in the bow
 	b.cyl(0.075, 0.06, 0.1, 0, 0.1, 0.86, RED, MB.WOOD, 11)
-	b.cyl(0.073, 0.073, 0.006, 0, 0.2, 0.86, Color(0.95, 0.88, 0.72), MB.COL, 11)
+	b.cyl(0.073, 0.073, 0.006, 0, 0.2, 0.86, Color(0.95, 0.88, 0.72), MB.LEATHER, 11)
 
 ## Short paddle: grip at the origin, blade below.
 static func boat_paddle(b: MB) -> void:
@@ -139,9 +139,9 @@ static func ponggal(b: MB) -> void:
 		var a := TAU * k / 3.0 + 0.5
 		b.box(0.08, 0.075, 0.06, cos(a) * 0.1, 0.0, sin(a) * 0.1, Color(0.72, 0.32, 0.2), MB.BRICK, Vector3(0, -a, 0))
 		_rod(b, Vector3(cos(a) * 0.17, 0.012, sin(a) * 0.17), Vector3(cos(a) * 0.03, 0.03, sin(a) * 0.03), 0.013, TIMBER, MB.WOOD, 5)
-		_rod(b, Vector3(cos(a + 1.0) * 0.4, 0, sin(a + 1.0) * 0.4), Vector3(0.02, 1.05, 0), 0.018, Color(0.5, 0.35, 0.42) if k % 2 else Color(0.55, 0.6, 0.3), MB.COL, 6, 0.012)
+		_rod(b, Vector3(cos(a + 1.0) * 0.4, 0, sin(a + 1.0) * 0.4), Vector3(0.02, 1.05, 0), 0.018, Color(0.5, 0.35, 0.42) if k % 2 else Color(0.55, 0.6, 0.3), MB.BAMBOO, 6, 0.012)
 	Models._w_flame(b, 0, 0.02, 0, 0.9)
-	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.115, 0.045), Vector2(0.122, 0.1), Vector2(0.075, 0.155), Vector2(0.09, 0.18)]), 0, 0.075, 0, CLAY, MB.COL, 13)
+	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.115, 0.045), Vector2(0.122, 0.1), Vector2(0.075, 0.155), Vector2(0.09, 0.18)]), 0, 0.075, 0, CLAY, MB.CLAY, 13)
 	b.torus(0.08, 0.012, 0, 0.225, 0, Color(0.96, 0.75, 0.12), MB.COL, 12, 4)   # turmeric tied round its neck
 	b.sph(0.092, 0, 0.255, 0, Color(1.0, 0.98, 0.92), MB.COL, Vector3(1, 0.6, 1), 11, 6, 0.18, 4)   # the milk rises...
 	for k in 6:   # ...and runs down the sides
@@ -177,9 +177,9 @@ static func bakchang(b: MB) -> void:
 		var x := -0.2 + (k % 3) * 0.1 + (0.05 if k > 5 else 0.0)
 		var z := -0.09 + (k / 3 % 2) * 0.1 + (0.05 if k > 5 else 0.0)
 		_dumpling(b, x, 0.158 + (0.055 if k > 5 else 0.0), z, k)
-	_rod(b, Vector3(0.12, 0.15, -0.12), Vector3(0.12, 0.62, -0.12), 0.012, BAMBOO)
-	_rod(b, Vector3(0.36, 0.15, -0.12), Vector3(0.36, 0.62, -0.12), 0.012, BAMBOO)
-	_rod(b, Vector3(0.09, 0.6, -0.12), Vector3(0.39, 0.6, -0.12), 0.012, BAMBOO)
+	_rod(b, Vector3(0.12, 0.15, -0.12), Vector3(0.12, 0.62, -0.12), 0.012, BAMBOO, MB.BAMBOO)
+	_rod(b, Vector3(0.36, 0.15, -0.12), Vector3(0.36, 0.62, -0.12), 0.012, BAMBOO, MB.BAMBOO)
+	_rod(b, Vector3(0.09, 0.6, -0.12), Vector3(0.39, 0.6, -0.12), 0.012, BAMBOO, MB.BAMBOO)
 	for k in 6:
 		var x := 0.14 + (k % 3) * 0.1
 		var y := 0.42 - (k / 3) * 0.12
@@ -200,7 +200,7 @@ static func mooncake(b: MB) -> void:
 		b.cyl(0.03, 0.03, 0.028, p.x, p.y, p.z, Color(0.82, 0.5, 0.2), MB.GLAZE, 10)
 		b.cyl(0.018, 0.02, 0.006, p.x, p.y + 0.027, p.z, Color(0.68, 0.36, 0.12), MB.COL, 8)
 	ModelsFest._dish(b, -0.16, 0.154, 0, 0.1, Color(0.94, 0.95, 0.96), MB.GLAZE)
-	b.sph(0.062, 0.05, 0.215, -0.07, Color(0.72, 0.78, 0.3), MB.COL, Vector3(1, 1.08, 1), 11, 7)
+	b.sph(0.062, 0.05, 0.215, -0.07, Color(0.72, 0.78, 0.3), MB.PEEL, Vector3(1, 1.08, 1), 11, 7)
 	b.sph(0.014, 0.05, 0.285, -0.07, LEAF, MB.LEAF, Vector3(1.6, 0.4, 1), 5, 3)
 	b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.048, 0.02), Vector2(0.044, 0.05), Vector2(0.018, 0.062)]), 0.14, 0.156, 0.08, Color(0.5, 0.26, 0.16), MB.GLAZE, 9)
 	for k in 3:
@@ -208,7 +208,7 @@ static func mooncake(b: MB) -> void:
 	b.sph(0.055, 0.25, 0.225, -0.1, Color(0.78, 0.6, 0.36), MB.GLOW, Vector3(1.25, 1, 1), 9, 6)   # the rabbit
 	b.sph(0.034, 0.31, 0.265, -0.1, Color(0.78, 0.62, 0.4), MB.GLOW, Vector3.ONE, 7, 5)
 	for s: float in [-1.0, 1.0]:
-		b.sph(0.012, 0.305, 0.315, -0.1 + s * 0.016, Color(0.9, 0.55, 0.5), MB.COL, Vector3(0.7, 2.6, 0.6), 5, 4)
+		b.sph(0.012, 0.305, 0.315, -0.1 + s * 0.016, Color(0.9, 0.55, 0.5), MB.PEEL, Vector3(0.7, 2.6, 0.6), 5, 4)
 
 ## Winter solstice: a big bowl of coloured rice balls in ginger syrup, small bowls, a tray of dough.
 static func tangyuan(b: MB) -> void:
@@ -293,7 +293,7 @@ static func lemang(b: MB) -> void:
 	_rod(b, Vector3(-0.5, 0.33, 0.1), Vector3(0.5, 0.33, 0.1), 0.014, TIMBER, MB.WOOD)
 	for k in 7:
 		var x := -0.36 + k * 0.12
-		_rod(b, Vector3(x, 0.02, -0.1), Vector3(x + 0.01, 0.44, 0.15), 0.026, Color(0.5, 0.62, 0.26).lerp(Color(0.5, 0.36, 0.2), 0.25 * (k % 3)), MB.COL, 8)
+		_rod(b, Vector3(x, 0.02, -0.1), Vector3(x + 0.01, 0.44, 0.15), 0.026, Color(0.5, 0.62, 0.26).lerp(Color(0.5, 0.36, 0.2), 0.25 * (k % 3)), MB.BAMBOO, 8)
 		b.box(0.03, 0.05, 0.03, x + 0.01, 0.42, 0.14, Color(0.36, 0.56, 0.24), MB.LEAF)
 
 ## The long table of Founding Day: one mat, five communities' dishes side by side. 2.3 x 0.62.
@@ -304,8 +304,8 @@ static func long_feast(b: MB) -> void:
 		var x := -0.88 + k * 0.44
 		var c: Color = FIVE[k]
 		b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.03, 0.05), Vector2(0.12, 0.075), Vector2(0.13, 0.09)]), x, 0.016, 0, GOLD, MB.GOLD, 13)
-		b.cyl(0.0, 0.1, 0.13, x, 0.095, 0, [Color(1.0, 0.85, 0.3), Color(0.98, 0.95, 0.88), Color(1.0, 0.7, 0.2), Color(0.98, 0.95, 0.88), Color(0.85, 0.55, 0.3)][k], MB.COL, 12)
-		_rod(b, Vector3(x, 0.2, 0), Vector3(x, 0.33, 0), 0.004, BAMBOO, MB.COL, 3)
+		b.cyl(0.0, 0.1, 0.13, x, 0.095, 0, [Color(1.0, 0.85, 0.3), Color(0.98, 0.95, 0.88), Color(1.0, 0.7, 0.2), Color(0.98, 0.95, 0.88), Color(0.85, 0.55, 0.3)][k], MB.EARTH, 12)
+		_rod(b, Vector3(x, 0.2, 0), Vector3(x, 0.33, 0), 0.004, BAMBOO, MB.BAMBOO, 3)
 		Models._w_poly(b, _v([Vector3(x, 0.33, 0), Vector3(x, 0.26, 0), Vector3(x + 0.09, 0.3, -0.04)]), c, MB.LEAF, Vector3(1, 0, 1))
 		for s: float in [-1.0, 1.0]:
 			ModelsFest._leaf_plate(b, x - 0.09, 0.012, s * 0.2, 0.17, 0.075, 0.0)
@@ -317,7 +317,7 @@ static func long_feast(b: MB) -> void:
 static func stall(b: MB, v := 0) -> void:
 	for x: float in [-0.46, 0.46]:
 		for z: float in [-0.26, 0.26]:
-			_rod(b, Vector3(x, 0, z), Vector3(x, 0.94 + (0.1 if z < 0.0 else 0.0), z), 0.015, BAMBOO)
+			_rod(b, Vector3(x, 0, z), Vector3(x, 0.94 + (0.1 if z < 0.0 else 0.0), z), 0.015, BAMBOO, MB.BAMBOO)
 	var c: Color = FIVE[v % 5]
 	for k in 6:
 		var x := -0.5 + (k + 0.5) / 6.0
@@ -333,8 +333,8 @@ static func stall(b: MB, v := 0) -> void:
 		ModelsFest._pyramid(b, x, 0.325, 0.08, 0.028, f)
 	ModelsFest._sheaf(b, -0.3, 0.48, -0.14, 0.9)
 	ModelsFest._sheaf(b, 0.3, 0.48, -0.14, 0.9)
-	b.sph(0.06, 0.0, 0.33, -0.12, Color(0.86, 0.6, 0.2), MB.COL, Vector3(1, 0.8, 1), 9, 5)
-	b.sph(0.045, 0.1, 0.32, -0.14, Color(0.4, 0.58, 0.24), MB.COL, Vector3(1, 1.4, 1), 8, 5)
+	b.sph(0.06, 0.0, 0.33, -0.12, Color(0.86, 0.6, 0.2), MB.PEEL, Vector3(1, 0.8, 1), 9, 5)
+	b.sph(0.045, 0.1, 0.32, -0.14, Color(0.4, 0.58, 0.24), MB.PEEL, Vector3(1, 1.4, 1), 8, 5)
 
 ## Litters for the last journey. Origin as in ModelsFest.bier: the poles, at the bearers' shoulders; 1.5 long on z.
 ## 0 Chinese: a plain round-topped coffin under a white and blue pall. 1 Indian: an open bier deep in marigolds.
@@ -375,7 +375,7 @@ static func grave(b: MB, v := 0) -> void:
 	match v:
 		0: ModelsTown._makam(b, 0, 0.0, 0, 0, WHITE)
 		1:
-			b.sph(0.2, 0, 0.0, -0.1, Color(0.46, 0.62, 0.32), MB.COL, Vector3(1, 0.6, 1.2), 11, 6)
+			b.sph(0.2, 0, 0.0, -0.1, Color(0.46, 0.62, 0.32), MB.TURF, Vector3(1, 0.6, 1.2), 11, 6)
 			b.box(0.2, 0.035, 0.1, 0, 0, 0.14, Color(0.72, 0.7, 0.66), MB.STONE)
 			b.box(0.13, 0.2, 0.035, 0, 0.035, 0.13, Color(0.8, 0.78, 0.73), MB.STONE)
 			b.cyl(0.065, 0.065, 0.035, 0, 0.235, 0.112, Color(0.8, 0.78, 0.73), MB.STONE, 12, Vector3(PI * 0.5, 0, 0))
@@ -394,7 +394,7 @@ static func grave(b: MB, v := 0) -> void:
 			b.cyl(0.0, 0.1, 0.05, 0, 0.31, 0, Color(0.5, 0.34, 0.2), MB.WOOD, 11)
 			_hut(b)
 		_:
-			b.box(0.2, 0.05, 0.5, 0, 0, 0, Color(0.5, 0.38, 0.26))
+			b.box(0.2, 0.05, 0.5, 0, 0, 0, Color(0.5, 0.38, 0.26), MB.EARTH)
 			b.box(0.16, 0.02, 0.4, 0, 0.05, 0, Color(0.55, 0.14, 0.1), MB.SONGKET)
 			b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.055, 0.05), Vector2(0.03, 0.1)]), 0, 0.06, 0.2, Color(0.42, 0.26, 0.16), MB.GLAZE, 9)
 			_hut(b)
@@ -408,8 +408,8 @@ static func _hut(b: MB) -> void:
 ## Banner carried upright in processions: grip at the origin, cloth above. v: 0..4 one of the five colours, 5 green and gold.
 static func banner(b: MB, v := 5) -> void:
 	var c: Color = FIVE[v] if v < 5 else Color(0.12, 0.45, 0.28)
-	_rod(b, Vector3(0, -0.18, 0), Vector3(0, 0.86, 0), 0.01, BAMBOO)
-	_rod(b, Vector3(-0.12, 0.83, 0), Vector3(0.12, 0.83, 0), 0.008, BAMBOO)
+	_rod(b, Vector3(0, -0.18, 0), Vector3(0, 0.86, 0), 0.01, BAMBOO, MB.BAMBOO)
+	_rod(b, Vector3(-0.12, 0.83, 0), Vector3(0.12, 0.83, 0), 0.008, BAMBOO, MB.BAMBOO)
 	b.sway = 0.25
 	for s: float in [-1.0, 1.0]:
 		Models._w_poly(b, _v([Vector3(-0.115, 0.83, s * 0.004), Vector3(0.115, 0.83, s * 0.004), Vector3(0.115, 0.42, s * 0.004), Vector3(0, 0.35, s * 0.004), Vector3(-0.115, 0.42, s * 0.004)]), c, MB.SONGKET, Vector3(0, 0, s))
@@ -429,7 +429,7 @@ static func manggar(b: MB, v := 0) -> void:
 static func barrel_drum(b: MB) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.05, -0.13), Vector2(0.075, 0.0), Vector2(0.055, 0.13)]), 0, -0.02, 0.09, Color(0.6, 0.3, 0.16), MB.WOOD, 11, Vector3(0, 0, PI * 0.5))
 	for s: float in [-1.0, 1.0]:
-		b.cyl(0.054, 0.054, 0.008, s * 0.132, -0.02, 0.09, Color(0.95, 0.88, 0.72), MB.COL, 11, Vector3(0, 0, PI * 0.5))
+		b.cyl(0.054, 0.054, 0.008, s * 0.132, -0.02, 0.09, Color(0.95, 0.88, 0.72), MB.LEATHER, 11, Vector3(0, 0, PI * 0.5))
 		b.torus(0.055, 0.007, s * 0.125, -0.02, 0.09, GOLD, MB.GOLD, 11, 4, Vector3(0, 0, PI * 0.5))
 	b.tube(_v([Vector3(0.11, 0.02, 0.08), Vector3(0.05, 0.13, 0.03), Vector3(-0.04, 0.16, -0.02)]), 0.007, RED, MB.CLOTH, 4)
 
@@ -441,11 +441,11 @@ static func coconut_stone(b: MB) -> void:
 	b.sph(0.13, 0, 0.02, 0, Color(0.6, 0.58, 0.54), MB.STONE, Vector3(1.2, 0.5, 1), 9, 5, 0.2, 3)
 	for k in 6:
 		var a := k * 1.15
-		b.sph(0.036, cos(a) * 0.2, 0.02, sin(a) * 0.17, Color(0.98, 0.97, 0.93) if k % 2 else Color(0.45, 0.3, 0.18), MB.COL, Vector3(1, 0.6, 1), 7, 4)
+		b.sph(0.036, cos(a) * 0.2, 0.02, sin(a) * 0.17, Color(0.98, 0.97, 0.93) if k % 2 else Color(0.45, 0.3, 0.18), MB.PEEL, Vector3(1, 0.6, 1), 7, 4)
 
 ## Mandarin orange for Chap Goh Mei.
 static func mandarin(b: MB) -> void:
-	b.sph(0.03, 0, 0, 0, Color(1.0, 0.5, 0.06), MB.COL, Vector3(1, 0.85, 1), 8, 6)
+	b.sph(0.03, 0, 0, 0, Color(1.0, 0.5, 0.06), MB.PEEL, Vector3(1, 0.85, 1), 8, 6)
 	b.sph(0.01, 0, 0.026, 0, LEAF, MB.LEAF, Vector3(1.8, 0.4, 1), 5, 3)
 
 ## Leaf boat with a flower and a flame, set on the water after a cremation.
@@ -462,7 +462,7 @@ static func gong_seat(b: MB) -> void:
 		b.lathe(PackedVector2Array([Vector2(0.15, 0), Vector2(0.155, 0.08), Vector2(0.13, 0.1), Vector2(0.05, 0.1), Vector2(0.035, 0.128), Vector2(0.0, 0.13)]), s * 0.2, 0.01, 0, Color(0.86, 0.62, 0.24), MB.GOLD, 16)
 	for q: float in [-0.44, 0.44]:
 		ModelsFest._pole(b, q, -0.3, 1.1, 0.014)
-	_rod(b, Vector3(-0.5, 1.07, -0.3), Vector3(0.5, 1.07, -0.3), 0.014, BAMBOO)
+	_rod(b, Vector3(-0.5, 1.07, -0.3), Vector3(0.5, 1.07, -0.3), 0.014, BAMBOO, MB.BAMBOO)
 	ModelsBorneo._pua(b, 0.42, 0.9, -0.21, 1.06, -0.29, 0)
 	ModelsBorneo._pua(b, 0.42, 0.9, 0.21, 1.06, -0.29, 1)
 
@@ -470,7 +470,7 @@ static func gong_seat(b: MB) -> void:
 static func canopy(b: MB) -> void:
 	for x: float in [-0.68, 0.68]:
 		for z: float in [-0.5, 0.42]:
-			_rod(b, Vector3(x, 0, z), Vector3(x, 1.12, z), 0.026, Color(0.55, 0.68, 0.34), MB.COL, 7)
+			_rod(b, Vector3(x, 0, z), Vector3(x, 1.12, z), 0.026, Color(0.55, 0.68, 0.34), MB.BAMBOO, 7)
 			for k in 3:
 				b.frond(0.26, 0.07, 0.6, x, 1.1, z, TAU * k / 3.0 + x, 0.6, LEAF, Color(0.6, 0.74, 0.3), true, 0.3)
 	b.box(1.44, 0.03, 1.0, 0, 1.1, -0.04, Color(0.86, 0.16, 0.2), MB.SONGKET)

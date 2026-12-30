@@ -101,11 +101,11 @@ static func _hornbill(b: MB, lod: int, vis := 1.0) -> void:
 	# body, breast, neck and head
 	_swell(b, PackedVector2Array([Vector2(-0.3, 0.24), Vector2(-0.18, 0.225), Vector2(-0.04, 0.22), Vector2(0.09, 0.245), Vector2(0.175, 0.33), Vector2(0.2, 0.42), Vector2(0.225, 0.49), Vector2(0.285, 0.545), Vector2(0.36, 0.55)]),
 		PackedVector2Array([Vector2(0.05, 0.055), Vector2(0.105, 0.095), Vector2(0.14, 0.112), Vector2(0.135, 0.106), Vector2(0.1, 0.084), Vector2(0.075, 0.066), Vector2(0.076, 0.064), Vector2(0.082, 0.064), Vector2(0.066, 0.046)]),
-		[CREAM, BLACK, BLACK, RED, YELLOW, BLACK, BLACK, RED], seg)
+		[CREAM, BLACK, BLACK, RED, YELLOW, BLACK, BLACK, RED], seg, MB.WOOD)
 	# long curved bill
 	_swell(b, PackedVector2Array([Vector2(0.34, 0.535), Vector2(0.46, 0.55), Vector2(0.58, 0.525), Vector2(0.69, 0.46), Vector2(0.765, 0.36)]),
 		PackedVector2Array([Vector2(0.064, 0.044), Vector2(0.062, 0.04), Vector2(0.05, 0.034), Vector2(0.032, 0.023), Vector2(0.002, 0.002)]),
-		[CREAM, YELLOW, YELLOW, RED], 6)
+		[CREAM, YELLOW, YELLOW, RED], 6, MB.WOOD)
 	# the great casque, sweeping up from the brow and curling back on itself
 	var cq := PackedVector2Array([Vector2(0.22, 0.6), Vector2(0.33, 0.655), Vector2(0.47, 0.67), Vector2(0.61, 0.7)])
 	cq.append_array(_sp(Vector2(0.6, 0.86), 0.165, 0.035, -0.16, 1.15, 9 if lod > 0 else 6))
@@ -114,70 +114,70 @@ static func _hornbill(b: MB, lod: int, vis := 1.0) -> void:
 		var t := float(k) / (cq.size() - 1)
 		cr.append(Vector2(lerpf(0.066, 0.015, pow(t, 0.8)), lerpf(0.054, 0.017, t)))
 	cr[0] = Vector2(0.02, 0.025)
-	_swell(b, cq, cr, [RED, RED, YELLOW, RED, RED, YELLOW, RED, RED, YELLOW, RED, RED, YELLOW, RED], 6)
+	_swell(b, cq, cr, [RED, RED, YELLOW, RED, RED, YELLOW, RED, RED, YELLOW, RED, RED, YELLOW, RED], 6, MB.WOOD)
 	if lod > 0:
-		_rib(b, PackedVector2Array([Vector2(0.36, 0.548), Vector2(0.47, 0.556), Vector2(0.58, 0.528), Vector2(0.7, 0.45)]), 0.012, 0.004, vis * 0.045, BLACK, vis)
+		_rib(b, PackedVector2Array([Vector2(0.36, 0.548), Vector2(0.47, 0.556), Vector2(0.58, 0.528), Vector2(0.7, 0.45)]), 0.012, 0.004, vis * 0.045, BLACK, vis, MB.WOOD)
 	# eye
 	var ez := vis * 0.067
-	Models._w_disc(b, Vector3(0.292, 0.565, ez), Vector3(0, 0, vis), 0.032, CREAM, MB.COL, 8)
-	Models._w_disc(b, Vector3(0.294, 0.565, ez + vis * 0.005), Vector3(0, 0, vis), 0.021, RED if lod > 0 else BLACK, MB.COL, 8)
+	Models._w_disc(b, Vector3(0.292, 0.565, ez), Vector3(0, 0, vis), 0.032, CREAM, MB.WOOD, 8)
+	Models._w_disc(b, Vector3(0.294, 0.565, ez + vis * 0.005), Vector3(0, 0, vis), 0.021, RED if lod > 0 else BLACK, MB.WOOD, 8)
 	if lod > 0:
-		Models._w_disc(b, Vector3(0.296, 0.565, ez + vis * 0.01), Vector3(0, 0, vis), 0.011, BLACK, MB.COL, 6)
+		Models._w_disc(b, Vector3(0.296, 0.565, ez + vis * 0.01), Vector3(0, 0, vis), 0.011, BLACK, MB.WOOD, 6)
 	# folded wings with painted feathers
 	for s: float in [-1.0, 1.0]:
 		var z := s * 0.112
-		b.extrude(PackedVector2Array([Vector2(0.14, 0.27), Vector2(0.125, 0.345), Vector2(0.03, 0.375), Vector2(-0.12, 0.35), Vector2(-0.32, 0.27), Vector2(-0.44, 0.17), Vector2(-0.3, 0.165), Vector2(-0.08, 0.175), Vector2(0.07, 0.2)]), 0.03, 0, 0, z, BLACK, MB.COL, Vector3.ZERO, 0.1)
+		b.extrude(PackedVector2Array([Vector2(0.14, 0.27), Vector2(0.125, 0.345), Vector2(0.03, 0.375), Vector2(-0.12, 0.35), Vector2(-0.32, 0.27), Vector2(-0.44, 0.17), Vector2(-0.3, 0.165), Vector2(-0.08, 0.175), Vector2(0.07, 0.2)]), 0.03, 0, 0, z, BLACK, MB.WOOD, Vector3.ZERO, 0.1)
 		if s != vis:
 			continue
 		var zf := z + s * 0.021
 		for f in 3:   # long flight feathers
-			_rib(b, PackedVector2Array([Vector2(-0.02 - f * 0.01, 0.335 - f * 0.05), Vector2(-0.16, 0.308 - f * 0.045), Vector2(-0.29 + f * 0.01, 0.25 - f * 0.03), Vector2(-0.39 + f * 0.03, 0.185 - f * 0.005)]), 0.03, 0.01, zf, [RED, YELLOW, CREAM][f], s)
+			_rib(b, PackedVector2Array([Vector2(-0.02 - f * 0.01, 0.335 - f * 0.05), Vector2(-0.16, 0.308 - f * 0.045), Vector2(-0.29 + f * 0.01, 0.25 - f * 0.03), Vector2(-0.39 + f * 0.03, 0.185 - f * 0.005)]), 0.03, 0.01, zf, [RED, YELLOW, CREAM][f], s, MB.WOOD)
 		if lod > 0:   # curl painted on the shoulder
-			_rib(b, _sp(Vector2(0.055, 0.28), 0.07, 0.015, 0.4, -1.4, 10), 0.022, 0.012, zf, YELLOW, s)
-			Models._w_disc(b, Vector3(0.055, 0.28, zf + s * 0.003), Vector3(0, 0, s), 0.018, RED, MB.COL, 6)
+			_rib(b, _sp(Vector2(0.055, 0.28), 0.07, 0.015, 0.4, -1.4, 10), 0.022, 0.012, zf, YELLOW, s, MB.WOOD)
+			Models._w_disc(b, Vector3(0.055, 0.28, zf + s * 0.003), Vector3(0, 0, s), 0.018, RED, MB.WOOD, 6)
 	# long tail: white with the black band, rising into a scroll
 	_swell(b, PackedVector2Array([Vector2(-0.26, 0.245), Vector2(-0.4, 0.27), Vector2(-0.54, 0.32), Vector2(-0.66, 0.39), Vector2(-0.76, 0.48), Vector2(-0.82, 0.59)]),
 		PackedVector2Array([Vector2(0.045, 0.055), Vector2(0.05, 0.07), Vector2(0.05, 0.075), Vector2(0.046, 0.068), Vector2(0.04, 0.05), Vector2(0.026, 0.03)]),
-		[CREAM, CREAM, BLACK, CREAM, RED], 6)
+		[CREAM, CREAM, BLACK, CREAM, RED], 6, MB.WOOD)
 	var tip := PackedVector2Array([Vector2(-0.8, 0.55), Vector2(-0.84, 0.66)])
 	tip.append_array(_sp(Vector2(-0.73, 0.71), 0.115, 0.02, 0.47, -1.2, 9 if lod > 0 else 6))
-	_tendril(b, tip, 0, 0.03, 0.012, RED)
+	_tendril(b, tip, 0, 0.03, 0.012, RED, MB.WOOD)
 	# crest feathers behind the head
 	var cs := PackedVector2Array([Vector2(0.2, 0.52), Vector2(0.12, 0.58)])
 	cs.append_array(_sp(Vector2(0.09, 0.65), 0.06, 0.015, -0.2, 1.0, 6))
-	_tendril(b, cs, 0, 0.018, 0.007, YELLOW)
+	_tendril(b, cs, 0, 0.018, 0.007, YELLOW, MB.WOOD)
 	if lod > 0:
 		# swirling tendrils that the carver frees from the same block of wood
 		var c2 := PackedVector2Array([Vector2(-0.62, 0.35), Vector2(-0.74, 0.32), Vector2(-0.86, 0.33)])
 		c2.append_array(_sp(Vector2(-0.9, 0.42), 0.09, 0.018, -0.2, 1.05, 8))
-		_tendril(b, c2, 0, 0.025, 0.01, YELLOW)
+		_tendril(b, c2, 0, 0.025, 0.01, YELLOW, MB.WOOD)
 		var c3 := PackedVector2Array([Vector2(-0.44, 0.29), Vector2(-0.5, 0.37)])
 		c3.append_array(_sp(Vector2(-0.43, 0.43), 0.075, 0.016, 0.45, -1.1, 8))
-		_tendril(b, c3, 0, 0.023, 0.01, RED)
+		_tendril(b, c3, 0, 0.023, 0.01, RED, MB.WOOD)
 		var c4 := PackedVector2Array([Vector2(0.06, 0.08), Vector2(0.22, 0.05), Vector2(0.38, 0.08)])
 		c4.append_array(_sp(Vector2(0.38, 0.19), 0.11, 0.02, -0.18, 1.1, 9))
-		_tendril(b, c4, 0, 0.03, 0.011, YELLOW)
+		_tendril(b, c4, 0, 0.03, 0.011, YELLOW, MB.WOOD)
 		var c5 := PackedVector2Array([Vector2(-0.06, 0.08), Vector2(-0.24, 0.04), Vector2(-0.4, 0.05)])
 		c5.append_array(_sp(Vector2(-0.42, 0.135), 0.085, 0.018, -0.25, -1.05, 9))
-		_tendril(b, c5, 0, 0.03, 0.011, RED)
+		_tendril(b, c5, 0, 0.03, 0.011, RED, MB.WOOD)
 	if lod > 1:
 		var c6 := PackedVector2Array([Vector2(-0.2, 0.33), Vector2(-0.25, 0.42)])
 		c6.append_array(_sp(Vector2(-0.17, 0.48), 0.085, 0.016, 0.47, -1.15, 8))
-		_tendril(b, c6, 0, 0.023, 0.01, YELLOW)
+		_tendril(b, c6, 0, 0.023, 0.01, YELLOW, MB.WOOD)
 		var c7 := PackedVector2Array([Vector2(-0.02, 0.36), Vector2(-0.06, 0.45)])
 		c7.append_array(_sp(Vector2(0.0, 0.5), 0.065, 0.014, 0.47, -1.1, 7))
-		_tendril(b, c7, 0, 0.018, 0.008, RED)
+		_tendril(b, c7, 0, 0.018, 0.008, RED, MB.WOOD)
 		var c8 := PackedVector2Array([Vector2(-0.8, 0.52), Vector2(-0.9, 0.55), Vector2(-0.98, 0.62)])
 		c8.append_array(_sp(Vector2(-0.95, 0.7), 0.075, 0.014, -0.35, -1.1, 8))
-		_tendril(b, c8, 0, 0.017, 0.007, CREAM)
+		_tendril(b, c8, 0, 0.017, 0.007, CREAM, MB.WOOD)
 		# small painted heart in every big scroll
 		for q: Vector2 in [Vector2(0.38, 0.19), Vector2(-0.42, 0.135), Vector2(-0.73, 0.71), Vector2(0.6, 0.86)]:
 			b.sph(0.024, q.x, q.y, 0, GOLD, MB.GOLD, Vector3.ONE, 6, 4)
 	# feet and the carved block it stands on
 	for x: float in [-0.05, 0.05]:
-		b.box(0.05, 0.13, 0.09, x, 0.03, 0, YELLOW if lod > 0 else BLACK, MB.COL)
-	b.box(0.26, 0.05, 0.17, 0, 0, 0, RED, MB.COL)
-	b.box(0.29, 0.018, 0.19, 0, 0.045, 0, YELLOW, MB.COL)
+		b.box(0.05, 0.13, 0.09, x, 0.03, 0, YELLOW if lod > 0 else BLACK, MB.WOOD)
+	b.box(0.26, 0.05, 0.17, 0, 0, 0, RED, MB.WOOD)
+	b.box(0.29, 0.018, 0.19, 0, 0.045, 0, YELLOW, MB.WOOD)
 
 # ---------- ornament ----------
 
@@ -192,21 +192,21 @@ static func _scroll(b: MB, x: float, y: float, z: float, w: float, h: float, c1:
 			var p := PackedVector2Array([Vector2(x + s * ww * 0.02, yy), Vector2(x + s * ww * 0.12, yy + hh * 0.12)])
 			for q in _sp(Vector2(s * ww * 0.26, yy + hh * 0.42), r, r * 0.16, -0.25 if s > 0.0 else 0.75, s * 1.3, 8):
 				p.append(Vector2(x + q.x, q.y))
-			_rib(b, p, hh * 0.13, hh * 0.05, z, c1)
+			_rib(b, p, hh * 0.13, hh * 0.05, z, c1, 1.0, MB.WOOD)
 			var p2 := PackedVector2Array([Vector2(x + s * ww * 0.02, yy + hh * 0.44), Vector2(x + s * ww * 0.035, yy + hh * 0.66)])
 			for q in _sp(Vector2(s * ww * 0.15, yy + hh * 0.82), r * 0.6, r * 0.12, 0.5 if s > 0.0 else 0.0, -s * 1.1, 6):
 				p2.append(Vector2(x + q.x, q.y))
-			_rib(b, p2, hh * 0.09, hh * 0.035, z + 0.002, c2)
-		_dia(b, x, yy + hh * 0.4, z + 0.003, ww * 0.09, hh * 0.3, c2)
+			_rib(b, p2, hh * 0.09, hh * 0.035, z + 0.002, c2, 1.0, MB.WOOD)
+		_dia(b, x, yy + hh * 0.4, z + 0.003, ww * 0.09, hh * 0.3, c2, MB.WOOD)
 
 ## Kadazan-Dusun trim board (facing +z, centred on x): black with gold edges and a row of gold and red diamonds.
 static func _frieze(b: MB, ln: float, h: float, x: float, y: float, z: float, rich := true) -> void:
-	Models._h_card(b, ln, h, x, y, z, BLACK, MB.COL, 1.0, 0.0)
+	Models._h_card(b, ln, h, x, y, z, BLACK, MB.WOOD, 1.0, 0.0)
 	for q: Array in [[0.0, GOLD], [0.84, RED if rich else GOLD]]:
-		Models._h_card(b, ln, h * 0.16, x, y + h * float(q[0]), z + 0.003, q[1], MB.COL, 1.0, 0.0)
+		Models._h_card(b, ln, h * 0.16, x, y + h * float(q[0]), z + 0.003, q[1], MB.WOOD, 1.0, 0.0)
 	var n := maxi(2, int(round(ln / (h * 1.15))))
 	for k in n:
-		_dia(b, x - ln * 0.5 + ln * (k + 0.5) / n, y + h * 0.5, z + 0.003, h * 0.62, h * 0.5, GOLD if k % 2 == 0 else RED)
+		_dia(b, x - ln * 0.5 + ln * (k + 0.5) / n, y + h * 0.5, z + 0.003, h * 0.62, h * 0.5, GOLD if k % 2 == 0 else RED, MB.WOOD)
 
 ## Pua kumbu: the sacred ikat blanket of the Iban, hung from its top edge at y (facing +z in the current frame).
 static func _pua(b: MB, w: float, h: float, x: float, y: float, z: float, k := 0) -> void:
@@ -214,19 +214,19 @@ static func _pua(b: MB, w: float, h: float, x: float, y: float, z: float, k := 0
 	var base_c: Color = [DEEP, Color(0.52, 0.13, 0.09), Color(0.38, 0.08, 0.09)][k % 3]
 	Models._h_card(b, w, h, x, y - h, z, base_c, MB.CLOTH, 1.4)
 	for s: float in [-1.0, 1.0]:   # striped selvedges
-		Models._h_card(b, w * 0.07, h, x + s * w * 0.465, y - h, z + 0.004, BLACK, MB.COL)
-		Models._h_card(b, w * 0.035, h, x + s * w * 0.4, y - h, z + 0.004, YELLOW if k % 2 == 0 else CREAM, MB.COL)
+		Models._h_card(b, w * 0.07, h, x + s * w * 0.465, y - h, z + 0.004, BLACK, MB.COTTON)
+		Models._h_card(b, w * 0.035, h, x + s * w * 0.4, y - h, z + 0.004, YELLOW if k % 2 == 0 else CREAM, MB.COTTON)
 	# ikat figures: a ladder of diamonds with hooked arms
 	var n := maxi(2, int(round(h / (w * 0.62))))
 	for q in n:
 		var yy := y - h + h * (q + 0.5) / n
 		var hh := h / n
-		_dia(b, x, yy, z + 0.004, w * 0.62, hh * 0.92, CREAM)
-		_dia(b, x, yy, z + 0.007, w * 0.47, hh * 0.7, base_c.darkened(0.15))
-		_dia(b, x, yy, z + 0.01, w * 0.26, hh * 0.4, CREAM if k % 2 == 1 else YELLOW)
-		_dia(b, x, yy, z + 0.013, w * 0.12, hh * 0.19, RED)
-	Models._h_card(b, w, h * 0.035, x, y - h * 0.035, z + 0.016, BLACK, MB.COL)
-	Models._h_card(b, w * 0.96, 0.02, x, y - h - 0.018, z, CREAM, MB.COL)
+		_dia(b, x, yy, z + 0.004, w * 0.62, hh * 0.92, CREAM, MB.COTTON)
+		_dia(b, x, yy, z + 0.007, w * 0.47, hh * 0.7, base_c.darkened(0.15), MB.COTTON)
+		_dia(b, x, yy, z + 0.01, w * 0.26, hh * 0.4, CREAM if k % 2 == 1 else YELLOW, MB.COTTON)
+		_dia(b, x, yy, z + 0.013, w * 0.12, hh * 0.19, RED, MB.COTTON)
+	Models._h_card(b, w, h * 0.035, x, y - h * 0.035, z + 0.016, BLACK, MB.COTTON)
+	Models._h_card(b, w * 0.96, 0.02, x, y - h - 0.018, z, CREAM, MB.COTTON)
 	b.sway = 0.0
 
 ## Terabai: tall painted war shield with pointed ends, standing on y and facing +z.
@@ -236,27 +236,27 @@ static func _terabai(b: MB, x: float, y: float, z: float, h: float, k := 0) -> v
 	var c1: Color = [RED, CREAM, BLACK][k % 3]
 	var c2: Color = [BLACK, YELLOW, RED][k % 3]
 	var ol := PackedVector2Array([Vector2(0, 0), Vector2(w * 0.5, h * 0.2), Vector2(w * 0.5, h * 0.8), Vector2(0, h), Vector2(-w * 0.5, h * 0.8), Vector2(-w * 0.5, h * 0.2)])
-	b.extrude(ol, 0.022, x, y, z, BLACK, MB.COL)
+	b.extrude(ol, 0.022, x, y, z, BLACK, MB.WOOD)
 	var inn := PackedVector3Array()
 	for p in ol:
 		inn.append(Vector3(x + p.x * 0.86, y + h * 0.5 + (p.y - h * 0.5) * 0.92, z + 0.015))
-	Models._w_poly(b, inn, c, MB.COL, Vector3(0, 0, 1))
+	Models._w_poly(b, inn, c, MB.WOOD, Vector3(0, 0, 1))
 	_scroll(b, x, y + h * 0.52, z + 0.019, w * 1.02, h * 0.34, c1, c2)
 	for s: float in [-1.0, 1.0]:   # the lower scrolls hang the other way up
 		var p := PackedVector2Array([Vector2(x, y + h * 0.46)])
 		for q in _sp(Vector2(s * w * 0.24, h * 0.33), w * 0.18, w * 0.03, 0.25, -s * 1.3, 9):
 			p.append(Vector2(x + q.x, y + q.y))
-		_rib(b, p, h * 0.042, h * 0.016, z + 0.019, c1)
-	_dia(b, x, y + h * 0.17, z + 0.02, w * 0.3, h * 0.14, c2)
-	_dia(b, x, y + h * 0.88, z + 0.02, w * 0.24, h * 0.1, c2)
-	b.box(w * 0.92, h * 0.02, 0.01, x, y + h * 0.48, z + 0.017, c2, MB.COL)
+		_rib(b, p, h * 0.042, h * 0.016, z + 0.019, c1, 1.0, MB.WOOD)
+	_dia(b, x, y + h * 0.17, z + 0.02, w * 0.3, h * 0.14, c2, MB.WOOD)
+	_dia(b, x, y + h * 0.88, z + 0.02, w * 0.24, h * 0.1, c2, MB.WOOD)
+	b.box(w * 0.92, h * 0.02, 0.01, x, y + h * 0.48, z + 0.017, c2, MB.WOOD)
 
 ## Parang ilang in its carved sheath, hanging point down from (x, y), with a dyed tassel at the hilt.
 static func _parang(b: MB, x: float, y: float, z: float, h: float) -> void:
 	b.tube(PackedVector3Array([Vector3(x, y, z), Vector3(x + h * 0.02, y - h * 0.5, z), Vector3(x + h * 0.12, y - h, z)]), h * 0.055, DEEP, MB.WOOD, 4, h * 0.03)
-	b.tube(PackedVector3Array([Vector3(x, y, z), Vector3(x, y + h * 0.16, z), Vector3(x - h * 0.13, y + h * 0.24, z)]), h * 0.04, CREAM, MB.COL, 4, h * 0.03)
-	b.box(h * 0.13, h * 0.04, h * 0.13, x + h * 0.01, y - h * 0.24, z, YELLOW, MB.COL)
-	b.cyl(h * 0.02, h * 0.07, h * 0.2, x - h * 0.11, y + h * 0.04, z, RED, MB.COL, 5)
+	b.tube(PackedVector3Array([Vector3(x, y, z), Vector3(x, y + h * 0.16, z), Vector3(x - h * 0.13, y + h * 0.24, z)]), h * 0.04, CREAM, MB.WOOD, 4, h * 0.03)
+	b.box(h * 0.13, h * 0.04, h * 0.13, x + h * 0.01, y - h * 0.24, z, YELLOW, MB.WOOD)
+	b.cyl(h * 0.02, h * 0.07, h * 0.2, x - h * 0.11, y + h * 0.04, z, RED, MB.WOOD, 5)
 
 ## Heirloom tajau jar about 0.3 * s high. cap: 0 open, 1 sealed with red cloth, 2 wooden lid, 3 leaf seal. fine adds a dragon coiled round it.
 static func _tajau(b: MB, x: float, y: float, z: float, s: float, col := EARTHJ, cap := 1, fine := false) -> void:
@@ -266,7 +266,7 @@ static func _tajau(b: MB, x: float, y: float, z: float, s: float, col := EARTHJ,
 		0:
 			Models._w_disc(b, Vector3(x, y + 0.294 * s, z), Vector3.UP, 0.055 * s, BLACK, MB.COL, 7)
 		1:
-			b.lathe(PackedVector2Array([Vector2(0.096, -0.04) * s, Vector2(0.074, 0.012) * s, Vector2(0.0, 0.034) * s]), x, y + 0.285 * s, z, RED, MB.COL, 6, Vector3.ZERO, 0.4)
+			b.lathe(PackedVector2Array([Vector2(0.096, -0.04) * s, Vector2(0.074, 0.012) * s, Vector2(0.0, 0.034) * s]), x, y + 0.285 * s, z, RED, MB.COTTON, 6, Vector3.ZERO, 0.4)
 		2:
 			b.cyl(0.076 * s, 0.084 * s, 0.022 * s, x, y + 0.292 * s, z, Models.WL, MB.WOOD, 6)
 		3:
@@ -277,8 +277,8 @@ static func _tajau(b: MB, x: float, y: float, z: float, s: float, col := EARTHJ,
 			var a := PI * (0.95 - 1.45 * k / 9.0)
 			var yy := (0.15 + 0.035 * sin(k * 1.7)) * s
 			p.append(Vector3(x + cos(a) * 0.114 * s, y + yy, z + sin(a) * 0.114 * s))
-		b.tube(p, 0.012 * s, Color(0.88, 0.66, 0.26), MB.COL, 3, 0.005 * s)
-		b.sph(0.02 * s, p[0].x, p[0].y, p[0].z, Color(0.88, 0.66, 0.26), MB.COL, Vector3.ONE, 5, 3)
+		b.tube(p, 0.012 * s, Color(0.88, 0.66, 0.26), MB.GLAZE, 3, 0.005 * s)
+		b.sph(0.02 * s, p[0].x, p[0].y, p[0].z, Color(0.88, 0.66, 0.26), MB.GLAZE, Vector3.ONE, 5, 3)
 	elif s > 1.05:
 		for a: float in [0.2, 1.4]:   # lugs on the shoulder
 			b.box(0.03 * s, 0.03 * s, 0.022 * s, x + cos(a) * 0.1 * s, y + 0.2 * s, z + sin(a) * 0.1 * s, col.darkened(0.25), MB.GLAZE, Vector3(0, -a, 0))
@@ -291,10 +291,10 @@ static func _gongs(b: MB, n: int, r: float, frame: Color, trim: Color, two := fa
 	for s: float in [-1.0, 1.0]:
 		b.box(0.045, top, 0.045, s * ln * 0.5, 0, 0, frame, MB.WOOD)
 		b.box(0.07, 0.045, 0.22, s * ln * 0.5, 0, 0, frame.darkened(0.2), MB.WOOD)
-		b.box(0.058, 0.03, 0.058, s * ln * 0.5, top * 0.62, 0, trim, MB.COL)
+		b.box(0.058, 0.03, 0.058, s * ln * 0.5, top * 0.62, 0, trim, MB.WOOD)
 		b.tube(PackedVector3Array([Vector3(s * ln * 0.45, top, 0), Vector3(s * (ln * 0.5 + 0.07), top + 0.01, 0), Vector3(s * (ln * 0.5 + 0.12), top + 0.08, 0), Vector3(s * (ln * 0.5 + 0.07), top + 0.12, 0)]), 0.022, frame, MB.WOOD, 4, 0.01)
 	b.box(ln * 0.96, 0.05, 0.05, 0, top - 0.025, 0, frame, MB.WOOD)
-	Models._h_card(b, ln * 0.9, 0.018, 0, top - 0.008, 0.03, trim, MB.COL)
+	Models._h_card(b, ln * 0.9, 0.018, 0, top - 0.008, 0.03, trim, MB.WOOD)
 	if two:
 		b.box(ln * 0.96, 0.035, 0.04, 0, r * 2.75, 0, frame, MB.WOOD)
 	for row in (2 if two else 1):
@@ -308,7 +308,7 @@ static func _gongs(b: MB, n: int, r: float, frame: Color, trim: Color, two := fa
 			Models._w_disc(b, Vector3(x, cy, 0.034), Vector3.BACK, rr * 0.62, BRONZE, MB.GOLD, 10)
 			b.sph(rr * 0.26, x, cy, 0.034, GOLD.lightened(0.15), MB.GOLD, Vector3(1, 1, 0.8), 7, 4)
 			for s: float in [-1.0, 1.0]:
-				b.box(0.008, r * 0.62, 0.008, x + s * rr * 0.5, cy + rr * 0.72, 0.0, RED, MB.COL)
+				b.box(0.008, r * 0.62, 0.008, x + s * rr * 0.5, cy + rr * 0.72, 0.0, RED, MB.ROPE)
 
 ## Notched-log ladder from the ground to a floor edge.
 static func _notched(b: MB, foot: Vector3, top: Vector3, r: float, n: int, head := 0, col := Color(0.5, 0.36, 0.24)) -> void:
@@ -332,9 +332,9 @@ static func _notched(b: MB, foot: Vector3, top: Vector3, r: float, n: int, head 
 		cv.append_array(_sp(Vector2(0.075, 0.19), 0.1, 0.03, 0.45, -0.95, 8))
 		for q in cv:
 			pts.append(top + f * q.x + Vector3(0, q.y, 0))
-		b.tube(pts, 0.036, RED if head > 1 else col.lightened(0.1), MB.COL if head > 1 else MB.WOOD, 5, 0.014)
+		b.tube(pts, 0.036, RED if head > 1 else col.lightened(0.1), MB.WOOD if head > 1 else MB.WOOD, 5, 0.014)
 		if head > 1:
-			b.cyl(0.045, 0.045, 0.025, top.x, top.y + 0.04, top.z, YELLOW, MB.COL, 6)
+			b.cyl(0.045, 0.045, 0.025, top.x, top.y + 0.04, top.z, YELLOW, MB.WOOD, 6)
 
 ## Wall of upright bamboo culms in the current frame, facing +z, with dark binding strips.
 static func _culms(b: MB, ln: float, h: float, x: float, y: float, z: float, col: Color, pitch := 0.075) -> void:
@@ -350,12 +350,12 @@ static func _culms(b: MB, ln: float, h: float, x: float, y: float, z: float, col
 				s.v.append(b.base * Vector3(x0 + w * q * 0.5, y + h * e, z + (0.024 if q == 1 else 0.0)))
 				s.n.append((b.base.basis * Vector3(q - 1.0, 0, 0.9)).normalized())
 				s.c.append(b._shaded(c, (0.82 + 0.18 * e) * (1.0 if q == 1 else 0.72)))
-				s.uv.append(Vector2(w * q * 0.5, h * e)); s.uv2.append(Vector2(MB.COL, 0))
+				s.uv.append(Vector2(x0 + w * q * 0.5, h * e)); s.uv2.append(Vector2(MB.BAMBOO, 0))
 		for q in 2:
 			b._face(s, i0 + q * 2, i0 + q * 2 + 2, i0 + q * 2 + 3)
 			b._face(s, i0 + q * 2, i0 + q * 2 + 3, i0 + q * 2 + 1)
 	for t: float in [0.2, 0.72]:
-		Models._h_card(b, ln, 0.02, x, y + h * t, z + 0.028, Color(0.42, 0.28, 0.16), MB.COL)
+		Models._h_card(b, ln, 0.02, x, y + h * t, z + 0.028, Color(0.42, 0.28, 0.16), MB.WOOD)
 
 ## Gable peak: the two rafters cross and run on into the sky as long horns. The ridge runs along x (or z).
 static func _horns(b: MB, x: float, y: float, z: float, ln: float, out: float, axis_z: bool, col: Color, tip: Color, wrap: Color) -> void:
@@ -366,7 +366,7 @@ static func _horns(b: MB, x: float, y: float, z: float, ln: float, out: float, a
 			pts.append(Vector3(x + s * q.x * ln, y + q.y * ln, z + e) if axis_z else Vector3(x + e, y + q.y * ln, z + s * q.x * ln))
 		b.tube(PackedVector3Array([pts[0], pts[1], pts[2]]), 0.026, col, MB.WOOD, 4, 0.02)
 		b.tube(PackedVector3Array([pts[2], pts[3]]), 0.02, tip, MB.GOLD if tip == GOLD else MB.WOOD, 4, 0.006)
-	b.box(0.075, 0.06, 0.075, x, y - 0.02, z, wrap, MB.COL)
+	b.box(0.075, 0.06, 0.075, x, y - 0.02, z, wrap, MB.COTTON)
 
 ## Tall bamboo festival pole: the tip bends over and carries long banded streamers. dir is the way it leans.
 static func _penjor(b: MB, x: float, z: float, h: float, dir: Vector3, cols: Array, n := 3) -> void:
@@ -374,9 +374,9 @@ static func _penjor(b: MB, x: float, z: float, h: float, dir: Vector3, cols: Arr
 	for k in 7:
 		var t := k / 6.0
 		pts.append(Vector3(x, h * (t - 0.24 * pow(t, 4.0)), z) + dir * h * 0.3 * pow(t, 3.2))
-	b.tube(pts, 0.021, GREENB, MB.COL, 5, 0.007)
+	b.tube(pts, 0.021, GREENB, MB.BAMBOO, 5, 0.007)
 	for k in range(1, 5):
-		b.cyl(0.024 - k * 0.002, 0.024 - k * 0.002, 0.012, pts[k].x, pts[k].y, pts[k].z, GREENB.darkened(0.4), MB.COL, 5)
+		b.cyl(0.024 - k * 0.002, 0.024 - k * 0.002, 0.012, pts[k].x, pts[k].y, pts[k].z, GREENB.darkened(0.4), MB.BAMBOO, 5)
 	# streamers face the camera
 	b.sway = 0.45
 	for k in n:
@@ -385,16 +385,16 @@ static func _penjor(b: MB, x: float, z: float, h: float, dir: Vector3, cols: Arr
 		var ln := h * (0.34 - 0.05 * k)
 		var w := 0.075 - 0.008 * k
 		for q in 5:
-			Models._h_card(b, w, ln / 5.0, 0, -ln * (q + 1) / 5.0, 0, cols[(q + k) % cols.size()], MB.COL)
-		Models._h_tri(b, w * 1.3, -0.07, 0, -ln, 0, cols[k % cols.size()], MB.COL)
+			Models._h_card(b, w, ln / 5.0, 0, -ln * (q + 1) / 5.0, 0, cols[(q + k) % cols.size()], MB.COTTON)
+		Models._h_tri(b, w * 1.3, -0.07, 0, -ln, 0, cols[k % cols.size()], MB.COTTON)
 		b.base = old
 	b.sway = 0.0
 
 ## Rice stalk with a heavy nodding ear.
 static func _stalk(b: MB, x: float, y: float, z: float, h: float, a: float) -> void:
 	var o := Vector3(cos(a), 0, sin(a)) * h
-	b.tube(PackedVector3Array([Vector3(x, y, z), Vector3(x, y + h * 0.7, z) + o * 0.12, Vector3(x, y + h, z) + o * 0.3]), 0.007, Color(0.72, 0.68, 0.3), MB.COL, 3, -1.0, 0.2, false)
-	b.tube(PackedVector3Array([Vector3(x, y + h, z) + o * 0.3, Vector3(x, y + h * 0.99, z) + o * 0.48, Vector3(x, y + h * 0.78, z) + o * 0.62]), 0.018, RICE, MB.COL, 4, 0.006)
+	b.tube(PackedVector3Array([Vector3(x, y, z), Vector3(x, y + h * 0.7, z) + o * 0.12, Vector3(x, y + h, z) + o * 0.3]), 0.007, Color(0.72, 0.68, 0.3), MB.THATCH, 3, -1.0, 0.2, false)
+	b.tube(PackedVector3Array([Vector3(x, y + h, z) + o * 0.3, Vector3(x, y + h * 0.99, z) + o * 0.48, Vector3(x, y + h * 0.78, z) + o * 0.62]), 0.018, RICE, MB.THATCH, 4, 0.006)
 
 ## Beaten earth with a worn, uneven edge that darkens into the grass.
 static func _ground(b: MB, x0: float, z0: float, x1: float, z1: float, col: Color) -> void:
@@ -407,17 +407,17 @@ static func _ground(b: MB, x0: float, z0: float, x1: float, z1: float, col: Colo
 			c = c / pow(pow(absf(c.x), 7.0) + pow(absf(c.y), 7.0), 1.0 / 7.0)   # rounded rectangle
 			var j := 1.0 - 0.045 * Models._w_h(k, 31)
 			pts.append(Vector3((x0 + x1) * 0.5 + c.x * j * ((x1 - x0) * 0.5 - inset), 0.011 + 0.008 * layer, (z0 + z1) * 0.5 + c.y * j * ((z1 - z0) * 0.5 - inset)))
-		Models._w_poly(b, pts, col.darkened(0.24) if layer == 0 else col, MB.COL, Vector3.UP)
+		Models._w_poly(b, pts, col.darkened(0.24) if layer == 0 else col, MB.EARTH, Vector3.UP)
 
 ## Woven mat lying flat, with a coloured border.
 static func _mat(b: MB, x: float, y: float, z: float, w: float, d: float, col: Color, edge: Color, ry := 0.0) -> void:
-	b.box(w, 0.01, d, x, y, z, edge, MB.COL, Vector3(0, ry, 0))
+	b.box(w, 0.01, d, x, y, z, edge, MB.PANDAN, Vector3(0, ry, 0))
 	b.box(w * 0.88, 0.008, d * 0.84, x, y + 0.006, z, col, MB.PANDAN, Vector3(0, ry, 0))
 
 ## Offering plate with little cakes and rice.
 static func _plate(b: MB, x: float, y: float, z: float, r: float, k := 0) -> void:
 	b.cyl(r, r * 0.6, 0.022, x, y, z, BRONZE if k % 2 == 0 else Color(0.93, 0.93, 0.92), MB.GOLD if k % 2 == 0 else MB.GLAZE, 8)
-	b.cyl(0.004, r * 0.7, r * 0.75, x, y + 0.02, z, [CREAM, RICE, Color(0.5, 0.62, 0.28)][k % 3], MB.COL, 6)
+	b.cyl(0.004, r * 0.7, r * 0.75, x, y + 0.02, z, [CREAM, RICE, Color(0.5, 0.62, 0.28)][k % 3], MB.EARTH, 6)
 
 ## Posts under a raised floor: a grid of nx by nz between two corners.
 static func _posts(b: MB, x0: float, x1: float, z0: float, z1: float, nx: int, nz: int, h: float, col: Color, r := 0.032) -> void:
@@ -438,30 +438,30 @@ static func _lamp(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 ## Wakid: tall cylindrical back-basket of the Kadazan-Dusun, heaped with rice.
 static func _wakid(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	b.cyl(0.085 * s, 0.062 * s, 0.24 * s, x, y, z, Color(0.8, 0.6, 0.33), MB.WEAVE, 8)
-	b.cyl(0.09 * s, 0.09 * s, 0.022 * s, x, y + 0.225 * s, z, BLACK, MB.COL, 8)
-	b.cyl(0.072 * s, 0.07 * s, 0.02 * s, x, y + 0.08 * s, z, RED, MB.COL, 8)
-	b.sph(0.075 * s, x, y + 0.245 * s, z, RICE, MB.COL, Vector3(1, 0.5, 1), 7, 3)
+	b.cyl(0.09 * s, 0.09 * s, 0.022 * s, x, y + 0.225 * s, z, BLACK, MB.ROPE, 8)
+	b.cyl(0.072 * s, 0.07 * s, 0.02 * s, x, y + 0.08 * s, z, RED, MB.ROPE, 8)
+	b.sph(0.075 * s, x, y + 0.245 * s, z, RICE, MB.EARTH, Vector3(1, 0.5, 1), 7, 3)
 
 ## Sompoton: gourd mouth-organ with its raft of bamboo pipes, standing on y and facing the camera.
 static func _sompoton(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	var old := Models._h_in(b, x, y, z, PI * 0.25)
 	b.sph(0.055 * s, 0, 0.055 * s, 0, Color(0.86, 0.62, 0.28), MB.GLAZE, Vector3(1.15, 1, 1), 7, 5)
-	b.tube(PackedVector3Array([Vector3(-0.04, 0.06, 0) * s, Vector3(-0.1, 0.085, 0) * s, Vector3(-0.14, 0.075, 0) * s]), 0.02 * s, Color(0.86, 0.62, 0.28), MB.COL, 4, 0.009 * s)
+	b.tube(PackedVector3Array([Vector3(-0.04, 0.06, 0) * s, Vector3(-0.1, 0.085, 0) * s, Vector3(-0.14, 0.075, 0) * s]), 0.02 * s, Color(0.86, 0.62, 0.28), MB.WOOD, 4, 0.009 * s)
 	for k in 4:
-		b.box(0.018 * s, (0.3 - 0.045 * k) * s, 0.016 * s, (-0.012 + k * 0.021) * s, 0.09 * s, 0, BAMBOO.lightened(0.1 * (k % 2)), MB.COL)
-	b.box(0.095 * s, 0.018 * s, 0.026 * s, 0.02 * s, 0.17 * s, 0, RED, MB.COL)
+		b.box(0.018 * s, (0.3 - 0.045 * k) * s, 0.016 * s, (-0.012 + k * 0.021) * s, 0.09 * s, 0, BAMBOO.lightened(0.1 * (k % 2)), MB.BAMBOO)
+	b.box(0.095 * s, 0.018 * s, 0.026 * s, 0.02 * s, 0.17 * s, 0, RED, MB.ROPE)
 	b.base = old
 
 ## Wood fire under a big pot with a woven rice steamer on top.
 static func _steamer(b: MB, x: float, z: float, s := 1.0) -> void:
-	b.cyl(0.15 * s, 0.15 * s, 0.01, x, 0.014, z, Color(0.24, 0.21, 0.19), MB.COL, 8)
+	b.cyl(0.15 * s, 0.15 * s, 0.01, x, 0.014, z, Color(0.24, 0.21, 0.19), MB.EARTH, 8)
 	for k in 3:
 		var a := TAU * k / 3.0 + 0.4
 		Models._w_bar(b, Vector3(x + cos(a) * 0.17 * s, 0.03, z + sin(a) * 0.17 * s), Vector3(x, 0.05, z), 0.02 * s, Models.W_BARK, 4, -1.0, MB.WOOD, true)
 	Models._w_flame(b, x + 0.04 * s, 0.02, z + 0.04 * s, s)
 	for k in 3:
 		var a := TAU * k / 3.0 + 0.9
-		b.cyl(0.03 * s, 0.045 * s, 0.13 * s, x + cos(a) * 0.105 * s, 0, z + sin(a) * 0.105 * s, Color(0.45, 0.42, 0.4), MB.COL, 5)
+		b.cyl(0.03 * s, 0.045 * s, 0.13 * s, x + cos(a) * 0.105 * s, 0, z + sin(a) * 0.105 * s, Color(0.45, 0.42, 0.4), MB.DRESSED, 5)
 	b.lathe(PackedVector2Array([Vector2(0.06, 0) * s, Vector2(0.125, 0.045) * s, Vector2(0.13, 0.09) * s, Vector2(0.1, 0.13) * s, Vector2(0.115, 0.145) * s]), x, 0.13 * s, z, Color(0.2, 0.18, 0.18), MB.GLAZE, 9)
 	b.cyl(0.1 * s, 0.075 * s, 0.16 * s, x, 0.265 * s, z, Color(0.86, 0.68, 0.38), MB.WEAVE, 8)
 	b.cyl(0.01 * s, 0.115 * s, 0.075 * s, x, 0.425 * s, z, Color(0.72, 0.52, 0.28), MB.WEAVE, 8)
@@ -511,7 +511,7 @@ static func _kd_hall(b: MB, cx: float, cz: float, w: float, d: float, st: float,
 ## Steep thatched gable with crossed horns and, from level 2, a painted gable in black, gold and red.
 static func _kd_roof(b: MB, w: float, h: float, d: float, x: float, y: float, z: float, axis_z: bool, lvl: int, horn := 0.3) -> void:
 	var trim: Color = [Models.WM, Models.WD, BLACK][lvl - 1]
-	var o := {"mat": MB.THATCH, "curve": 0.16, "flare": 0.03, "fin": false, "vent": false, "fret": false, "inset": 0.13, "thick": 0.07, "trim": trim, "tmat": MB.COL if lvl >= 3 else MB.WOOD, "gable": [Models.WM, Models.WM.darkened(0.1), BLACK.lightened(0.03)][lvl - 1], "cap": [Models.THATCH_OLD, Color(0.58, 0.4, 0.2), BLACK][lvl - 1], "cmat": MB.THATCH if lvl < 3 else MB.WOOD, "capr": 0.042}
+	var o := {"mat": MB.THATCH, "curve": 0.16, "flare": 0.03, "fin": false, "vent": false, "fret": false, "inset": 0.13, "thick": 0.07, "trim": trim, "tmat": MB.WOOD if lvl >= 3 else MB.WOOD, "gable": [Models.WM, Models.WM.darkened(0.1), BLACK.lightened(0.03)][lvl - 1], "cap": [Models.THATCH_OLD, Color(0.58, 0.4, 0.2), BLACK][lvl - 1], "cmat": MB.THATCH if lvl < 3 else MB.WOOD, "capr": 0.042}
 	Models._h_roof(b, w, h, d, x, y, z, _thatch(lvl), axis_z, 0.07, o)
 	var hw := w * 0.5
 	for s: float in [-1.0, 1.0]:
@@ -529,12 +529,12 @@ static func _kd_roof(b: MB, w: float, h: float, d: float, x: float, y: float, z:
 		b.box(d * 0.66, 0.03, 0.03, 0, h * 0.11, 0, Models.WD, MB.WOOD)
 	else:
 		_frieze(b, d * 0.72, h * 0.1, 0, h * 0.03, 0.0, true)
-		Models._h_tri(b, d * 0.6, h * 0.6, 0, h * 0.14, 0, RED if lvl >= 3 else BLACK, MB.COL)
-		Models._h_tri(b, d * 0.48, h * 0.48, 0, h * 0.165, 0.004, BLACK if lvl >= 3 else Color(0.6, 0.42, 0.22), MB.COL if lvl >= 3 else MB.WEAVE)
-		_dia(b, 0, h * 0.34, 0.008, d * 0.17, h * 0.24, GOLD, MB.GOLD if lvl >= 3 else MB.COL)
-		_dia(b, 0, h * 0.34, 0.012, d * 0.1, h * 0.14, RED)
+		Models._h_tri(b, d * 0.6, h * 0.6, 0, h * 0.14, 0, RED if lvl >= 3 else BLACK, MB.WOOD)
+		Models._h_tri(b, d * 0.48, h * 0.48, 0, h * 0.165, 0.004, BLACK if lvl >= 3 else Color(0.6, 0.42, 0.22), MB.WOOD if lvl >= 3 else MB.WEAVE)
+		_dia(b, 0, h * 0.34, 0.008, d * 0.17, h * 0.24, GOLD, MB.GOLD if lvl >= 3 else MB.WOOD)
+		_dia(b, 0, h * 0.34, 0.012, d * 0.1, h * 0.14, RED, MB.WOOD)
 		for s: float in [-1.0, 1.0]:
-			_dia(b, s * d * 0.135, h * 0.235, 0.008, d * 0.08, h * 0.1, GOLD if lvl >= 3 else RED)
+			_dia(b, s * d * 0.135, h * 0.235, 0.008, d * 0.08, h * 0.1, GOLD if lvl >= 3 else RED, MB.WOOD)
 	b.base = old
 
 ## Kaamatan: the harvest-festival hall and ritual ground.
@@ -569,13 +569,13 @@ static func kaamatan(b: MB, lvl: int) -> void:
 			var px := cx + s * (pw * 0.5 - 0.09)
 			b.cyl(0.032, 0.036, wh + 0.02, px, fy, zf + vd - 0.06, post, MB.WOOD, 7)
 			for q in 3:
-				b.cyl(0.042, 0.042, 0.03, px, fy + wh * (0.5 + 0.15 * q), zf + vd - 0.06, [GOLD, RED, GOLD][q], MB.COL, 7)
+				b.cyl(0.042, 0.042, 0.03, px, fy + wh * (0.5 + 0.15 * q), zf + vd - 0.06, [GOLD, RED, GOLD][q], MB.WOOD, 7)
 			_lamp(b, px, ey - 0.02, zf + vd + 0.08, 1.0)
 		_kd_roof(b, vd + d * 0.5 + 0.2, rh * 0.66, pw, cx, ey, zf + vd + 0.1 - (vd + d * 0.5 + 0.2) * 0.5, true, lvl, 0.22)
 	if lvl >= 3:
 		# raised upper roof over the middle of the hall
 		var uy := ey + rh * 0.62
-		b.box(w * 0.42, 0.24, 0.3, cx, uy, cz, BLACK, MB.COL)
+		b.box(w * 0.42, 0.24, 0.3, cx, uy, cz, BLACK, MB.WOOD)
 		var o2 := Models._h_in(b, cx + w * 0.21, uy + 0.12, cz, PI * 0.5)
 		_frieze(b, 0.3, 0.09, 0, 0.02, 0.006)
 		b.base = o2
@@ -601,7 +601,7 @@ static func kaamatan(b: MB, lvl: int) -> void:
 	var oz := 2.12
 	var oh := 0.26 if lvl < 3 else 0.32
 	for s: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-		b.cyl(0.018, 0.02, oh, ox + s.x * 0.24, 0, oz + s.y * 0.17, BAMBOO.darkened(0.15), MB.COL, 5)
+		b.cyl(0.018, 0.02, oh, ox + s.x * 0.24, 0, oz + s.y * 0.17, BAMBOO.darkened(0.15), MB.BAMBOO, 5)
 	b.box(0.58, 0.035, 0.44, ox, oh, oz, BAMBOO, MB.WEAVE)
 	if lvl >= 2:
 		_frieze(b, 0.56, 0.12, ox, oh - 0.1, oz + 0.224, true)
@@ -633,7 +633,7 @@ static func kaamatan(b: MB, lvl: int) -> void:
 		for k in 14:
 			var c := BAMBOO.lightened(0.12 * Models._w_h(k, 3)).darkened(0.14 * Models._w_h(k, 4))
 			var bx := lx - lw * 0.5 + lw * (k + 0.5) / 14.0
-			Models._w_bar(b, Vector3(bx, 0.095, z0 - 0.03), Vector3(bx, 0.095, z1 + 0.03), lw / 28.0, c, 6, -1.0, MB.COL, true)
+			Models._w_bar(b, Vector3(bx, 0.095, z0 - 0.03), Vector3(bx, 0.095, z1 + 0.03), lw / 28.0, c, 6, -1.0, MB.BAMBOO, true)
 		if lvl == 3:
 			_frieze(b, lw, 0.075, lx, 0.012, z1 + 0.034, true)
 			old = Models._h_in(b, lx + lw * 0.5 + 0.004, 0.012, (z0 + z1) * 0.5, PI * 0.5)
@@ -659,7 +659,7 @@ static func _jar_rack(b: MB, ln: float, lvl: int, roofed: bool) -> void:
 		for z: float in [-0.13, 0.13]:
 			b.cyl(0.02, 0.024, 0.86 if roofed else 0.3, s * ln * 0.5, 0, z, Models.WD, MB.WOOD, 5)
 	for y: float in ([0.08, 0.42] if roofed else [0.16]):
-		b.box(ln + 0.06, 0.03, 0.3, 0, y, 0, BAMBOO.darkened(0.12), MB.WOOD)
+		b.box(ln + 0.06, 0.03, 0.3, 0, y, 0, BAMBOO.darkened(0.12), MB.BAMBOO)
 		for k in n:
 			var i := k + (n if y > 0.2 else 0)
 			var col: Color = [EARTHJ, Color(0.32, 0.2, 0.13), Color(0.52, 0.31, 0.13), Color(0.31, 0.34, 0.2)][(i * 3 + 1) % 4]
@@ -700,8 +700,8 @@ static func lihing(b: MB, lvl: int) -> void:
 	b.base = old
 	# big winnowing tray of steamed rice cooling, with yeast cakes beside it
 	b.cyl(0.25, 0.22, 0.03, 0.33, 0.03, 1.6, Color(0.82, 0.62, 0.34), MB.WEAVE, 10)
-	b.torus(0.245, 0.014, 0.33, 0.06, 1.6, Color(0.5, 0.33, 0.18), MB.COL, 10, 3)
-	b.cyl(0.13, 0.215, 0.03, 0.33, 0.055, 1.6, Color(0.97, 0.94, 0.84), MB.COL, 11)
+	b.torus(0.245, 0.014, 0.33, 0.06, 1.6, Color(0.5, 0.33, 0.18), MB.ROPE, 10, 3)
+	b.cyl(0.13, 0.215, 0.03, 0.33, 0.055, 1.6, Color(0.97, 0.94, 0.84), MB.EARTH, 11)
 	for k in 4:
 		b.cyl(0.012, 0.022, 0.014, 0.27 + 0.045 * k, 0.085, 1.62 - 0.03 * (k % 2), Color(0.8, 0.68, 0.45), MB.COL, 5)
 	# steaming the rice
@@ -709,8 +709,8 @@ static func lihing(b: MB, lvl: int) -> void:
 	# tubes and cups of bamboo
 	for k in (2 if lvl == 1 else 3):
 		var h := 0.2 - 0.03 * k
-		b.cyl(0.026, 0.028, h, 0.62 + k * 0.062, 0.012, 1.84 - 0.02 * k, GREENB.darkened(0.08 * k), MB.COL, 5)
-		b.cyl(0.03, 0.03, 0.012, 0.62 + k * 0.062, h * 0.62, 1.84 - 0.02 * k, GREENB.darkened(0.4), MB.COL, 5)
+		b.cyl(0.026, 0.028, h, 0.62 + k * 0.062, 0.012, 1.84 - 0.02 * k, GREENB.darkened(0.08 * k), MB.BAMBOO, 5)
+		b.cyl(0.03, 0.03, 0.012, 0.62 + k * 0.062, h * 0.62, 1.84 - 0.02 * k, GREENB.darkened(0.4), MB.BAMBOO, 5)
 	if lvl < 3:
 		if lvl == 2:
 			Props.firewood(b, 1.24, 0.01, 1.8, 0.3)
@@ -720,7 +720,7 @@ static func lihing(b: MB, lvl: int) -> void:
 		_mat(b, 1.62, 0.014, 1.52, 0.44, 0.5, MATC, RED.darkened(0.1))
 		_tajau(b, 1.62, 0.028, 1.46, 0.8, EARTHJ, 0)
 		for k in 2:
-			b.cyl(0.02, 0.017, 0.05, 1.5 + 0.1 * k, 0.028, 1.65 + 0.03 * (k % 2), GREENB, MB.COL, 5)
+			b.cyl(0.02, 0.017, 0.05, 1.5 + 0.1 * k, 0.028, 1.65 + 0.03 * (k % 2), GREENB, MB.BAMBOO, 5)
 	else:
 		# drinking platform: low table, a big jar with long bamboo straws, cups
 		var px := 1.56
@@ -734,12 +734,12 @@ static func lihing(b: MB, lvl: int) -> void:
 		_mat(b, px, 0.17, pz, 0.6, 0.6, MATC, RED)
 		b.box(0.34, 0.03, 0.24, px, 0.27, pz + 0.08, Color(0.45, 0.28, 0.17), MB.WOOD)
 		for s: float in [-1.0, 1.0]:
-			b.box(0.03, 0.09, 0.2, px + s * 0.13, 0.18, pz + 0.08, BLACK)
+			b.box(0.03, 0.09, 0.2, px + s * 0.13, 0.18, pz + 0.08, BLACK, MB.WOOD)
 		for k in 4:
-			b.cyl(0.02, 0.017, 0.05, px - 0.11 + 0.075 * k, 0.3, pz + 0.05 + 0.06 * (k % 2), GREENB, MB.COL, 5)
+			b.cyl(0.02, 0.017, 0.05, px - 0.11 + 0.075 * k, 0.3, pz + 0.05 + 0.06 * (k % 2), GREENB, MB.BAMBOO, 5)
 		_tajau(b, px - 0.2, 0.18, pz - 0.2, 0.95, EARTHJ, 0, true)
 		for k in 3:
-			Models._w_bar(b, Vector3(px - 0.2, 0.42, pz - 0.2), Vector3(px - 0.2, 0.42, pz - 0.2) + Vector3(cos(k * 1.3), 1.5, sin(k * 1.3)) * 0.15, 0.007, GREENB, 3, -1.0, MB.COL)
+			Models._w_bar(b, Vector3(px - 0.2, 0.42, pz - 0.2), Vector3(px - 0.2, 0.42, pz - 0.2) + Vector3(cos(k * 1.3), 1.5, sin(k * 1.3)) * 0.15, 0.007, GREENB, 3, -1.0, MB.BAMBOO)
 		b.cyl(0.018, 0.024, 0.95, px + 0.31, 0, pz - 0.31, BLACK, MB.WOOD, 5)
 		b.box(0.2, 0.02, 0.02, px + 0.24, 0.92, pz - 0.31, BLACK, MB.WOOD)
 		_lamp(b, px + 0.16, 0.92, pz - 0.31, 1.2)
@@ -758,8 +758,8 @@ static func _pole(b: MB, x: float, z: float, y0: float, h: float, r: float, tier
 		var y := y0 + th * k
 		var rr := r * (1.0 - 0.34 * float(k) / tiers)
 		var c: Color = [RED, BLACK, YELLOW, BLACK][k % 4]
-		b.lathe(PackedVector2Array([Vector2(rr * 1.05, 0), Vector2(rr * 1.05, th * 0.1), Vector2(rr * 0.82, th * 0.16), Vector2(rr * 0.82, th * 0.78), Vector2(rr * 1.22, th * 0.9), Vector2(rr * 1.05, th)]), x, y, z, c if tiers > 3 else BELIAN.lightened(0.08), MB.COL if tiers > 3 else MB.WOOD, 9, Vector3.ZERO, 0.1)
-		b.cyl(rr * 1.26, rr * 1.26, th * 0.05, x, y + th * 0.875, z, CREAM if k % 2 == 0 else YELLOW, MB.COL, 9)
+		b.lathe(PackedVector2Array([Vector2(rr * 1.05, 0), Vector2(rr * 1.05, th * 0.1), Vector2(rr * 0.82, th * 0.16), Vector2(rr * 0.82, th * 0.78), Vector2(rr * 1.22, th * 0.9), Vector2(rr * 1.05, th)]), x, y, z, c if tiers > 3 else BELIAN.lightened(0.08), MB.WOOD if tiers > 3 else MB.WOOD, 9, Vector3.ZERO, 0.1)
+		b.cyl(rr * 1.26, rr * 1.26, th * 0.05, x, y + th * 0.875, z, CREAM if k % 2 == 0 else YELLOW, MB.WOOD, 9)
 		# scrolls painted on the two faces the camera sees
 		for a: float in [0.0, PI * 0.5]:
 			var old := Models._h_in(b, x, y, z, a)
@@ -768,14 +768,14 @@ static func _pole(b: MB, x: float, z: float, y0: float, h: float, r: float, tier
 
 ## Ranyai: the ceremonial tree of life, hung with cakes, flasks, cloth and leaves.
 static func _ranyai(b: MB, x: float, z: float, h: float, tiers: int) -> void:
-	b.cyl(0.016, 0.022, h, x, 0, z, BAMBOO.darkened(0.1), MB.COL, 5)
+	b.cyl(0.016, 0.022, h, x, 0, z, BAMBOO.darkened(0.1), MB.BAMBOO, 5)
 	_tajau(b, x, 0.0, z, 0.8, EARTHJ, 0)
 	for t in tiers:
 		var y := h * (0.95 - 0.27 * t)
 		var r := 0.12 + 0.085 * t
-		b.torus(r, 0.011, x, y, z, [RED, YELLOW, RED][t % 3], MB.COL, 10, 3)
-		b.box(r * 2.0, 0.01, 0.012, x, y, z, Models.WM)
-		b.box(0.012, 0.01, r * 2.0, x, y, z, Models.WM)
+		b.torus(r, 0.011, x, y, z, [RED, YELLOW, RED][t % 3], MB.ROPE, 10, 3)
+		b.box(r * 2.0, 0.01, 0.012, x, y, z, Models.WM, MB.WOOD)
+		b.box(0.012, 0.01, r * 2.0, x, y, z, Models.WM, MB.WOOD)
 		b.sway = 0.3
 		var n := 6 + t
 		for k in n:
@@ -784,15 +784,15 @@ static func _ranyai(b: MB, x: float, z: float, h: float, tiers: int) -> void:
 			if k % 3 == 0:   # strip of ikat cloth
 				var old := Models._h_in(b, p.x, p.y, p.z, PI * 0.25)
 				Models._h_card(b, 0.06, 0.15, 0, -0.15, 0, DEEP, MB.CLOTH)
-				Models._h_card(b, 0.06, 0.02, 0, -0.1, 0.004, CREAM)
-				Models._h_card(b, 0.06, 0.02, 0, -0.15, 0.004, YELLOW)
+				Models._h_card(b, 0.06, 0.02, 0, -0.1, 0.004, CREAM, MB.COTTON)
+				Models._h_card(b, 0.06, 0.02, 0, -0.15, 0.004, YELLOW, MB.COTTON)
 				b.base = old
 			else:
 				b.box(0.005, 0.05, 0.005, p.x, p.y - 0.05, p.z, CREAM)
 				if k % 3 == 1:   # rice cakes in palm leaf
 					b.box(0.05, 0.05, 0.05, p.x, p.y - 0.1, p.z, Color(0.55, 0.68, 0.28), MB.PANDAN, Vector3(0, a, 0))
 				else:            # gourd flask
-					b.sph(0.03, p.x, p.y - 0.075, p.z, [YELLOW, RED, Color(0.9, 0.5, 0.15)][(k + t) % 3], MB.COL, Vector3(1, 1.2, 1), 6, 4)
+					b.sph(0.03, p.x, p.y - 0.075, p.z, [YELLOW, RED, Color(0.9, 0.5, 0.15)][(k + t) % 3], MB.PEEL, Vector3(1, 1.2, 1), 6, 4)
 		b.sway = 0.0
 	b.sway = 0.4
 	for k in 7:   # plume of palm leaves
@@ -818,9 +818,9 @@ static func _long_drum(b: MB, ln: float, r: float, painted: bool) -> void:
 		b.box(0.04, 0.14, r * 2.2, s * ln * 0.3, 0, 0, BELIAN, MB.WOOD)
 	b.lathe(PackedVector2Array([Vector2(r, 0), Vector2(r * 0.82, ln * 0.3), Vector2(r * 0.72, ln * 0.55), Vector2(r * 0.86, ln * 0.85), Vector2(r * 0.98, ln)]), -ln * 0.5, 0.14 + r * 0.8, 0, DEEP if painted else Models.WM, MB.WOOD, 9, Vector3(0, 0, -PI * 0.5), 0.0)
 	var y := 0.14 + r * 0.8
-	Models._w_disc(b, Vector3(ln * 0.5 + 0.004, y, 0), Vector3.RIGHT, r * 0.88, CREAM, MB.COL, 9)
+	Models._w_disc(b, Vector3(ln * 0.5 + 0.004, y, 0), Vector3.RIGHT, r * 0.88, CREAM, MB.LEATHER, 9)
 	for q: Array in [[0.03, YELLOW], [0.42, CREAM], [0.86, YELLOW]]:
-		b.cyl(r * 1.03, r * 1.03, 0.024, ln * (float(q[0]) - 0.5), y, 0, q[1], MB.COL, 9, Vector3(0, 0, -PI * 0.5))
+		b.cyl(r * 1.03, r * 1.03, 0.024, ln * (float(q[0]) - 0.5), y, 0, q[1], MB.LEATHER, 9, Vector3(0, 0, -PI * 0.5))
 
 ## Gawai: festival ground with the Kenyalang pole.
 static func gawai(b: MB, lvl: int) -> void:
@@ -834,16 +834,16 @@ static func gawai(b: MB, lvl: int) -> void:
 		b.cyl(0.2, 0.24, 0.05, px, 0.0, pz, Models.STONEC, MB.STONE, 9)
 	else:
 		b.cyl(0.36, 0.4, 0.09, px, 0.0, pz, Models.STONEC, MB.STONE, 10)
-		b.cyl(0.24, 0.26, 0.09, px, 0.09, pz, DEEP if lvl == 3 else Models.STONEC.darkened(0.1), MB.COL if lvl == 3 else MB.STONE, 10)
+		b.cyl(0.24, 0.26, 0.09, px, 0.09, pz, DEEP if lvl == 3 else Models.STONEC.darkened(0.1), MB.WOOD if lvl == 3 else MB.STONE, 10)
 		y0 = 0.18
 		if lvl == 3:
-			b.cyl(0.255, 0.255, 0.022, px, 0.165, pz, YELLOW, MB.COL, 10)
+			b.cyl(0.255, 0.255, 0.022, px, 0.165, pz, YELLOW, MB.WOOD, 10)
 	var h: float = [0.85, 1.35, 2.0][lvl - 1]
 	_pole(b, px, pz, y0, h, [0.075, 0.1, 0.125][lvl - 1], [3, 4, 6][lvl - 1])
 	var bs: float = [0.62, 0.9, 1.22][lvl - 1]
 	if lvl >= 2:   # carved cradle that spreads out under the bird
-		b.lathe(PackedVector2Array([Vector2(0.08, 0), Vector2(0.19, 0.06), Vector2(0.19, 0.09), Vector2(0.14, 0.11)]), px, y0 + h, pz, BLACK, MB.COL, 9)
-		b.cyl(0.196, 0.196, 0.018, px, y0 + h + 0.066, pz, YELLOW, MB.COL, 9)
+		b.lathe(PackedVector2Array([Vector2(0.08, 0), Vector2(0.19, 0.06), Vector2(0.19, 0.09), Vector2(0.14, 0.11)]), px, y0 + h, pz, BLACK, MB.WOOD, 9)
+		b.cyl(0.196, 0.196, 0.018, px, y0 + h + 0.066, pz, YELLOW, MB.WOOD, 9)
 	var keep := b.base
 	b.base = Transform3D(Basis(Vector3.UP, PI * 1.25).scaled(Vector3(bs, bs, bs)), Vector3(px, y0 + h + (0.1 if lvl >= 2 else 0.0), pz))
 	_hornbill(b, lvl - 1 if lvl != 2 else 1, -1.0)
@@ -873,7 +873,7 @@ static func gawai(b: MB, lvl: int) -> void:
 				b.cyl(0.026, 0.03, hh, x, fy, z, post if lvl == 2 else DEEP, MB.WOOD, 6)
 				if lvl == 3:
 					for q in 2:
-						b.cyl(0.036, 0.036, 0.028, x, fy + hh * (0.55 + 0.2 * q), z, [YELLOW, CREAM][q], MB.COL, 6)
+						b.cyl(0.036, 0.036, 0.028, x, fy + hh * (0.55 + 0.2 * q), z, [YELLOW, CREAM][q], MB.WOOD, 6)
 		b.box(w - 0.1, hh + 0.02, 0.03, cx, fy, cz - d * 0.5 + 0.03, BAMBOO.darkened(0.25), MB.WEAVE)
 		_mat(b, cx, fy, cz + 0.05, w * 0.86, d * 0.62, MATC, DEEP)
 		var ey := fy + hh
@@ -894,7 +894,7 @@ static func gawai(b: MB, lvl: int) -> void:
 		# roof
 		var rh := 0.6 if lvl == 2 else 0.72
 		var rc := Color(0.84, 0.66, 0.35) if lvl == 2 else Color(0.66, 0.44, 0.23)
-		Models._h_roof(b, w + 0.3, rh, d + 0.34, cx, ey, cz, rc, false, 0.12, {"mat": MB.THATCH, "curve": 0.26, "fin": false, "vent": false, "fret": false, "inset": 0.13, "trim": Models.WD if lvl == 2 else DEEP, "gable": DEEP.darkened(0.1), "cap": BELIAN.lightened(0.05), "cmat": MB.WOOD, "tmat": MB.WOOD if lvl == 2 else MB.COL})
+		Models._h_roof(b, w + 0.3, rh, d + 0.34, cx, ey, cz, rc, false, 0.12, {"mat": MB.THATCH, "curve": 0.26, "fin": false, "vent": false, "fret": false, "inset": 0.13, "trim": Models.WD if lvl == 2 else DEEP, "gable": DEEP.darkened(0.1), "cap": BELIAN.lightened(0.05), "cmat": MB.WOOD, "tmat": MB.WOOD if lvl == 2 else MB.WOOD})
 		old = Models._h_in(b, cx + w * 0.5 + 0.15 - 0.13 + 0.024, ey, cz, PI * 0.5)
 		_scroll(b, 0, rh * 0.08, 0, (d + 0.3) * 0.62, rh * 0.62, YELLOW, CREAM, 2 if lvl == 3 else 1)
 		b.base = old
@@ -902,7 +902,7 @@ static func gawai(b: MB, lvl: int) -> void:
 			var cv := PackedVector2Array([Vector2(0, 0), Vector2(0.12, 0.05)])
 			cv.append_array(_sp(Vector2(0.13, 0.15), 0.09, 0.02, -0.2, 1.1, 8))
 			old = Models._h_in(b, cx + s * (w * 0.5 + 0.1), ey + rh + 0.1, cz, 0.0 if s > 0.0 else PI)
-			_tendril(b, cv, 0, 0.034, 0.012, RED if lvl == 3 else post, MB.COL if lvl == 3 else MB.WOOD, 5)
+			_tendril(b, cv, 0, 0.034, 0.012, RED if lvl == 3 else post, MB.WOOD if lvl == 3 else MB.WOOD, 5)
 			b.base = old
 		# music on the platform edge
 		b.at(cx - 0.02, fy + 0.012, cz + 0.12)
@@ -996,7 +996,7 @@ static func rumah_panjang(b: MB, lvl: int) -> void:
 	b.box(0.045, wh, 0.045, (zr - zb) * 0.5, 0, 0.01, post, MB.WOOD)
 	Models._window(b, 0, wh * 0.34, 0.006, 0.2, 0.2, false, Models.WM if lvl == 1 else RED.darkened(0.15))
 	if lvl >= 3:
-		Models._h_card(b, zr - zb, 0.1, 0, 0.03, 0.006, DEEP, MB.COL)
+		Models._h_card(b, zr - zb, 0.1, 0, 0.03, 0.006, DEEP, MB.WOOD)
 		for k in 3:
 			_scroll(b, (k - 1) * 0.18, 0.035, 0.01, 0.17, 0.09, YELLOW, CREAM)
 	b.base = old
@@ -1008,7 +1008,7 @@ static func rumah_panjang(b: MB, lvl: int) -> void:
 		b.cyl(0.026, 0.03, wh, x, fy, zg - 0.04, post if lvl < 3 else DEEP, MB.WOOD, 6)
 		if lvl >= 3:
 			for q in 2:
-				b.cyl(0.037, 0.037, 0.026, x, fy + wh * (0.56 + 0.16 * q), zg - 0.04, [YELLOW, CREAM][q], MB.COL, 6)
+				b.cyl(0.037, 0.037, 0.026, x, fy + wh * (0.56 + 0.16 * q), zg - 0.04, [YELLOW, CREAM][q], MB.WOOD, 6)
 	b.box(w, 0.045, 0.045, cx, ey - 0.045, zg - 0.04, post, MB.WOOD)
 	_mat(b, cx - w * 0.18, fy + 0.002, (zr + zg) * 0.5, w * 0.36, 0.2, MATC, DEEP)
 	_mat(b, cx + w * 0.26, fy + 0.002, (zr + zg) * 0.5, w * 0.24, 0.2, MATC, RED.darkened(0.15))
@@ -1016,7 +1016,7 @@ static func rumah_panjang(b: MB, lvl: int) -> void:
 	var rc: Color = [Color(0.6, 0.51, 0.35), Color(0.82, 0.64, 0.34), Color(0.37, 0.26, 0.2)][lvl - 1]
 	var rd := zg - zb + 0.16
 	var rz := (zg + zb) * 0.5 - 0.03
-	Models._h_roof(b, w + 0.26, rh, rd, cx, ey, rz, rc, false, [0.05, 0.08, 0.12][lvl - 1], {"mat": MB.SHINGLE if lvl == 3 else MB.THATCH, "curve": 0.2, "fin": lvl == 1, "fcol": Models.WD, "vent": false, "fret": lvl >= 2, "inset": 0.12, "trim": [Models.WM, Models.WD, DEEP][lvl - 1], "tmat": MB.COL if lvl == 3 else MB.WOOD, "gable": [Models.WM, BELIAN.lightened(0.1), DEEP.darkened(0.15)][lvl - 1], "cap": BELIAN, "cmat": MB.WOOD})
+	Models._h_roof(b, w + 0.26, rh, rd, cx, ey, rz, rc, false, [0.05, 0.08, 0.12][lvl - 1], {"mat": MB.SHINGLE if lvl == 3 else MB.THATCH, "curve": 0.2, "fin": lvl == 1, "fcol": Models.WD, "vent": false, "fret": lvl >= 2, "inset": 0.12, "trim": [Models.WM, Models.WD, DEEP][lvl - 1], "tmat": MB.WOOD if lvl == 3 else MB.WOOD, "gable": [Models.WM, BELIAN.lightened(0.1), DEEP.darkened(0.15)][lvl - 1], "cap": BELIAN, "cmat": MB.WOOD})
 	old = Models._h_in(b, x1 + 0.13 - 0.12 + 0.024, ey, rz, PI * 0.5)
 	if lvl == 1:
 		Models._h_tri(b, rd * 0.5, rh * 0.5, 0, rh * 0.14, 0, BAMBOO.darkened(0.12), MB.WEAVE)
@@ -1039,7 +1039,7 @@ static func rumah_panjang(b: MB, lvl: int) -> void:
 	for k in nm:
 		var mx := x0 + w * (k + 0.5) / nm + 0.06
 		_mat(b, mx, fy + 0.002, 1.3, w / nm * 0.6, 0.3, MATC, DEEP if k % 2 == 0 else BLACK)
-		b.cyl(0.07, 0.13, 0.02, mx, fy + 0.014, 1.3, RICE, MB.COL, 10)
+		b.cyl(0.07, 0.13, 0.02, mx, fy + 0.014, 1.3, RICE, MB.EARTH, 10)
 	Props.basket(b, x0 + 0.2, fy, 1.2, RICE)
 	Props.basket(b, x1 - 0.16, fy, 1.12, Color(0.55, 0.68, 0.28))
 	_tajau(b, x0 + 0.16, fy, 1.45, 0.62, EARTHJ, 1)

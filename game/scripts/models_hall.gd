@@ -24,38 +24,38 @@ const EDGES := [Color(0.93, 0.76, 0.2), Color(0.93, 0.76, 0.2), Color(0.82, 0.1,
 static func _motif(b: MB, k: int, x: float, y: float, z: float, s: float) -> void:
 	match k:
 		0:   # eight-pointed songket star
-			ModelsBorneo._dia(b, x, y, z, s, s, GOLD)
-			Models._h_card(b, s * 0.68, s * 0.68, x, y - s * 0.34, z + 0.002, GOLD)
-			ModelsBorneo._dia(b, x, y, z + 0.004, s * 0.5, s * 0.5, CLOTHS[0])
+			ModelsBorneo._dia(b, x, y, z, s, s, GOLD, MB.COTTON)
+			Models._h_card(b, s * 0.68, s * 0.68, x, y - s * 0.34, z + 0.002, GOLD, MB.COTTON)
+			ModelsBorneo._dia(b, x, y, z + 0.004, s * 0.5, s * 0.5, CLOTHS[0], MB.COTTON)
 		1:   # squared cloud fret round a gold seed
-			Models._h_card(b, s * 0.86, s * 0.86, x, y - s * 0.43, z, GOLD)
-			Models._h_card(b, s * 0.6, s * 0.6, x, y - s * 0.3, z + 0.002, CLOTHS[1])
-			ModelsBorneo._dia(b, x, y, z + 0.004, s * 0.4, s * 0.4, GOLD)
+			Models._h_card(b, s * 0.86, s * 0.86, x, y - s * 0.43, z, GOLD, MB.COTTON)
+			Models._h_card(b, s * 0.6, s * 0.6, x, y - s * 0.3, z + 0.002, CLOTHS[1], MB.COTTON)
+			ModelsBorneo._dia(b, x, y, z + 0.004, s * 0.4, s * 0.4, GOLD, MB.COTTON)
 		2:   # open lotus: magenta and peacock petals
 			for q: Array in [[-0.27, 0.0, BLUEP], [0.27, 0.0, BLUEP], [0.0, 0.08, MAGENTA]]:
-				ModelsBorneo._dia(b, x + s * float(q[0]), y + s * float(q[1]), z + (0.002 if q[0] == 0.0 else 0.0), s * 0.5, s * (0.9 if q[0] == 0.0 else 0.6), q[2])
-			ModelsBorneo._dia(b, x, y - s * 0.04, z + 0.004, s * 0.2, s * 0.4, Color(1.0, 0.84, 0.3))
+				ModelsBorneo._dia(b, x + s * float(q[0]), y + s * float(q[1]), z + (0.002 if q[0] == 0.0 else 0.0), s * 0.5, s * (0.9 if q[0] == 0.0 else 0.6), q[2], MB.COTTON)
+			ModelsBorneo._dia(b, x, y - s * 0.04, z + 0.004, s * 0.2, s * 0.4, Color(1.0, 0.84, 0.3), MB.COTTON)
 		3:   # stepped diamonds in gold and red
-			ModelsBorneo._dia(b, x, y, z, s, s, GOLD)
-			ModelsBorneo._dia(b, x, y, z + 0.002, s * 0.68, s * 0.68, CLOTHS[3])
-			ModelsBorneo._dia(b, x, y, z + 0.004, s * 0.4, s * 0.4, RED)
+			ModelsBorneo._dia(b, x, y, z, s, s, GOLD, MB.COTTON)
+			ModelsBorneo._dia(b, x, y, z + 0.002, s * 0.68, s * 0.68, CLOTHS[3], MB.COTTON)
+			ModelsBorneo._dia(b, x, y, z + 0.004, s * 0.4, s * 0.4, RED, MB.COTTON)
 		_:   # ikat diamond with hooked arms
-			ModelsBorneo._dia(b, x, y, z, s * 0.86, s, CREAM)
-			ModelsBorneo._dia(b, x, y, z + 0.002, s * 0.58, s * 0.68, BLACK)
-			ModelsBorneo._dia(b, x, y, z + 0.004, s * 0.28, s * 0.34, CREAM)
+			ModelsBorneo._dia(b, x, y, z, s * 0.86, s, CREAM, MB.COTTON)
+			ModelsBorneo._dia(b, x, y, z + 0.002, s * 0.58, s * 0.68, BLACK, MB.COTTON)
+			ModelsBorneo._dia(b, x, y, z + 0.004, s * 0.28, s * 0.34, CREAM, MB.COTTON)
 			for sx: float in [-1.0, 1.0]:
 				Models._h_card(b, s * 0.12, s * 0.34, x + sx * s * 0.46, y + s * 0.12, z + 0.002, CREAM)
 
 ## Cloth or panel of community k, w wide and h high, standing on y: ground, coloured edges and a row of motifs.
 static func _panel(b: MB, k: int, w: float, h: float, x: float, y: float, z: float, n: int) -> void:
 	var tall := h > w
-	Models._h_card(b, w, h, x, y, z, CLOTHS[k], MB.SONGKET if k == 0 else (MB.CLOTH if k == 4 else MB.COL), 1.0, 0.0)
+	Models._h_card(b, w, h, x, y, z, CLOTHS[k], MB.SONGKET if k == 0 else (MB.CLOTH if k == 4 else MB.COTTON), 1.0, 0.0)
 	var e := minf(w, h) * 0.12
 	for s: float in [-1.0, 1.0]:
 		if tall:
-			Models._h_card(b, e, h, x + s * (w - e) * 0.5, y, z + 0.004, EDGES[k])
+			Models._h_card(b, e, h, x + s * (w - e) * 0.5, y, z + 0.004, EDGES[k], MB.COTTON)
 		else:
-			Models._h_card(b, w, e, x, y + (h - e if s > 0.0 else 0.0), z + 0.004, EDGES[k])
+			Models._h_card(b, w, e, x, y + (h - e if s > 0.0 else 0.0), z + 0.004, EDGES[k], MB.COTTON)
 	for i in n:
 		var t := (i + 0.5) / n
 		if tall:
@@ -75,7 +75,7 @@ static func _banner(b: MB, x: float, z: float, h: float, k: int, lvl: int) -> vo
 	_panel(b, k, 0.145, ph, 0.092, h - 0.075 - ph, 0.012, 5)
 	# swallow-tail and tassel
 	for s: float in [-1.0, 1.0]:
-		Models._w_poly(b, PackedVector3Array([Vector3(0.092, h - 0.075 - ph, 0.012), Vector3(0.092 + s * 0.0725, h - 0.075 - ph, 0.012), Vector3(0.092 + s * 0.0725, h - 0.16 - ph, 0.012)]), EDGES[k], MB.COL, Vector3(0, 0, 1))
+		Models._w_poly(b, PackedVector3Array([Vector3(0.092, h - 0.075 - ph, 0.012), Vector3(0.092 + s * 0.0725, h - 0.075 - ph, 0.012), Vector3(0.092 + s * 0.0725, h - 0.16 - ph, 0.012)]), EDGES[k], MB.COTTON, Vector3(0, 0, 1))
 	b.sway = 0.0
 	b.base = old
 
@@ -99,7 +99,7 @@ static func _star(b: MB, x: float, y: float, z: float, r: float, waist: float, n
 		var tip := o + Vector3(cos(a), 0, sin(a)) * r
 		for s: float in [-1.0, 1.0]:
 			var c := a + s * PI / n
-			Models._w_poly(b, PackedVector3Array([o, tip, o + Vector3(cos(c), 0, sin(c)) * waist]), lite if s < 0.0 else dark, MB.COL, Vector3.UP)
+			Models._w_poly(b, PackedVector3Array([o, tip, o + Vector3(cos(c), 0, sin(c)) * waist]), lite if s < 0.0 else dark, MB.DRESSED, Vector3.UP)
 
 static func _square(b: MB, lvl: int) -> void:
 	if lvl == 1:
@@ -110,20 +110,20 @@ static func _square(b: MB, lvl: int) -> void:
 				var e := Vector2(cos(a), sin(a))
 				e = e / pow(pow(absf(e.x), 16.0) + pow(absf(e.y), 16.0), 1.0 / 16.0) * (1.99 - 0.07 * layer - 0.05 * Models._w_h(k, 31))
 				pts.append(Vector3(2.0 + e.x, 0.01 + 0.007 * layer, 2.0 + e.y))
-			Models._w_poly(b, pts, EARTH.darkened(0.2) if layer == 0 else EARTH, MB.COL, Vector3.UP)
-		_ring(b, 2.0, 0.024, 2.9, 0.0, 0.86, 18, [EARTH.lightened(0.1)])   # trodden dancing circle
+			Models._w_poly(b, pts, EARTH.darkened(0.2) if layer == 0 else EARTH, MB.EARTH, Vector3.UP)
+		_ring(b, 2.0, 0.024, 2.9, 0.0, 0.86, 18, [EARTH.lightened(0.1)], MB.EARTH)   # trodden dancing circle
 		for k in 16:   # ring of river pebbles
 			var a := TAU * (k + 0.3) / 16.0
-			b.cyl(0.022, 0.032, 0.02, 2.0 + cos(a) * 0.9, 0.018, 2.9 + sin(a) * 0.9, Models.STONEC.darkened(0.1 * (k % 3)), MB.COL, 5)
+			b.cyl(0.022, 0.032, 0.02, 2.0 + cos(a) * 0.9, 0.018, 2.9 + sin(a) * 0.9, Models.STONEC.darkened(0.1 * (k % 3)), MB.DRESSED, 5)
 		return
 	var y := 0.03
 	if lvl == 2:   # laterite paving in a kerb of river stone, round patterned centre
 		b.box(3.98, 0.026, 3.98, 2.0, 0, 2.0, Color(0.7, 0.66, 0.58), MB.STONE)
 		b.box(3.66, 0.005, 2.14, 2.0, 0.026, 2.8, Color(0.78, 0.47, 0.32), MB.BRICK)
 		_ring(b, 2.0, y + 0.005, 2.9, 0.0, 0.84, 24, [Color(0.78, 0.66, 0.47)], MB.PLASTER)
-		_ring(b, 2.0, y + 0.009, 2.9, 0.7, 0.78, 24, [Color(0.6, 0.27, 0.19)])
+		_ring(b, 2.0, y + 0.009, 2.9, 0.7, 0.78, 24, [Color(0.6, 0.27, 0.19)], MB.LIMEWASH)
 		_star(b, 2.0, y + 0.009, 2.9, 0.62, 0.2, 8, 0.0, Color(0.72, 0.34, 0.22), Color(0.55, 0.24, 0.17))
-		_ring(b, 2.0, y + 0.013, 2.9, 0.0, 0.1, 10, [CREAM])
+		_ring(b, 2.0, y + 0.013, 2.9, 0.0, 0.1, 10, [CREAM], MB.LIMEWASH)
 		return
 	# fine paving: cream and rose slabs, brick border, compass medallion ringed with the five colours
 	Models._c_paving(b, 0.01, 1.5, 3.99, 3.99, 14, Color(0.68, 0.58, 0.43), Color(0.62, 0.5, 0.36), 0.026)
@@ -132,8 +132,8 @@ static func _square(b: MB, lvl: int) -> void:
 		b.box(q[0], 0.008, q[1], q[2], 0.03, q[3], Color(0.72, 0.36, 0.26), MB.BRICK)
 	var c := Vector2(2.0, 2.9)
 	var ivory := Color(0.77, 0.67, 0.49)
-	_ring(b, c.x, 0.036, c.y, 0.0, 0.93, 30, [Color(0.62, 0.3, 0.22)])
-	_ring(b, c.x, 0.04, c.y, 0.0, 0.74, 30, [ivory])
+	_ring(b, c.x, 0.036, c.y, 0.0, 0.93, 30, [Color(0.62, 0.3, 0.22)], MB.LIMEWASH)
+	_ring(b, c.x, 0.04, c.y, 0.0, 0.74, 30, [ivory], MB.LIMEWASH)
 	for k in 20:   # inlaid diamonds in the colours of the five communities
 		var a := TAU * k / 20.0
 		var u := Vector3(cos(a), 0, sin(a))
@@ -141,10 +141,10 @@ static func _square(b: MB, lvl: int) -> void:
 		for q in 2:
 			var o := Vector3(c.x, 0.04 + 0.004 * q, c.y) + u * 0.835
 			var m := 1.0 - 0.38 * q
-			Models._w_poly(b, PackedVector3Array([o + u * 0.08 * m, o + v * 0.115 * m, o - u * 0.08 * m, o - v * 0.115 * m]), ivory if q == 0 else CLOTHS[k % 5], MB.COL, Vector3.UP)
+			Models._w_poly(b, PackedVector3Array([o + u * 0.08 * m, o + v * 0.115 * m, o - u * 0.08 * m, o - v * 0.115 * m]), ivory if q == 0 else CLOTHS[k % 5], MB.LIMEWASH, Vector3.UP)
 	_star(b, c.x, 0.045, c.y, 0.6, 0.3, 8, PI / 8.0, Color(0.76, 0.5, 0.33), Color(0.62, 0.35, 0.23))
 	_star(b, c.x, 0.049, c.y, 0.72, 0.19, 8, 0.0, Color(0.17, 0.4, 0.42), Color(0.07, 0.26, 0.3))
-	_ring(b, c.x, 0.053, c.y, 0.0, 0.13, 12, [GOLD.darkened(0.12)])
+	_ring(b, c.x, 0.053, c.y, 0.0, 0.13, 12, [GOLD.darkened(0.12)], MB.LIMEWASH)
 	_star(b, c.x, 0.057, c.y, 0.11, 0.05, 8, 0.0, ivory, ivory.darkened(0.12))
 
 ## Shade tree in the front left corner with a round bench.
@@ -160,7 +160,7 @@ static func _tree(b: MB, x: float, z: float, lvl: int) -> void:
 			b.box(0.27, 0.075, 0.085, 0, 0, 0, Models.WM, MB.WOOD)
 			b.base = old
 		return
-	b.cyl(0.19, 0.2, 0.05, x, 0.026, z, Color(0.36, 0.27, 0.18), MB.COL, 12)
+	b.cyl(0.19, 0.2, 0.05, x, 0.026, z, Color(0.36, 0.27, 0.18), MB.EARTH, 12)
 	b.torus(0.225, 0.03, x, 0.11, z, Models.WL if lvl == 2 else Color(0.6, 0.38, 0.22), MB.WOOD, 14, 4)
 	b.torus(0.225, 0.02, x, 0.06, z, Models.STONEC, MB.STONE, 14, 4)
 	if lvl >= 3:
@@ -183,8 +183,8 @@ static func _drum(b: MB, x: float, z: float, lvl: int) -> void:
 	b.box(r * 2.0, 0.03, 0.035, x, 0.1, z + 0.09, Models.WD if lvl < 3 else GOLD, MB.WOOD if lvl < 3 else MB.CARVE)
 	b.lathe(PackedVector2Array([Vector2(r * 0.86, 0), Vector2(r * 1.02, 0.09), Vector2(r * 1.02, 0.22), Vector2(r * 0.88, 0.31)]), x, y, z - 0.155, wood, MB.WOOD, 14, Vector3(PI * 0.5, 0, 0), 0.0)
 	for q: float in [0.018, 0.268]:
-		b.cyl(r * 0.95, r * 0.95, 0.03, x, y, z - 0.155 + q, GOLD if lvl > 1 else Models.WL, MB.GOLD if lvl > 1 else MB.COL, 14, Vector3(PI * 0.5, 0, 0))
-	b.cyl(r * 0.86, r * 0.86, 0.006, x, y, z + 0.154, Color(0.94, 0.86, 0.68), MB.COL, 14, Vector3(PI * 0.5, 0, 0))
+		b.cyl(r * 0.95, r * 0.95, 0.03, x, y, z - 0.155 + q, GOLD if lvl > 1 else Models.WL, MB.GOLD if lvl > 1 else MB.WOOD, 14, Vector3(PI * 0.5, 0, 0))
+	b.cyl(r * 0.86, r * 0.86, 0.006, x, y, z + 0.154, Color(0.94, 0.86, 0.68), MB.LEATHER, 14, Vector3(PI * 0.5, 0, 0))
 	if lvl >= 2:   # painted heart of the skin
 		b.cyl(r * 0.34, r * 0.34, 0.004, x, y, z + 0.162, Color(0.2, 0.13, 0.1), MB.COL, 10, Vector3(PI * 0.5, 0, 0))
 	# two beaters leaning on the cradle
@@ -202,7 +202,7 @@ static func _gong(b: MB, x: float, z: float, lvl: int) -> void:
 	Models._h_card(b, 0.3, 0.06, x, h - 0.06, z + 0.006, GOLD if lvl >= 3 else Models.WL, MB.CARVE, 1.8)
 	b.lathe(PackedVector2Array([Vector2(0.128, 0), Vector2(0.132, 0.03), Vector2(0.112, 0.042), Vector2(0.05, 0.042), Vector2(0.034, 0.068)]), x, 0.27, z - 0.02, Color(0.86, 0.6, 0.22), MB.GOLD, 16, Vector3(PI * 0.5, 0, 0), 0.0)
 	for s: float in [-1.0, 1.0]:
-		b.box(0.007, 0.13, 0.007, x + s * 0.06, 0.36, z, Models.W_ROPE)
+		b.box(0.007, 0.13, 0.007, x + s * 0.06, 0.36, z, Models.W_ROPE, MB.ROPE)
 
 ## Performance stage (pentas) on the left of the square, facing it (+x), with its backdrop frame.
 static func _stage(b: MB, z0: float, z1: float, lvl: int) -> void:
@@ -224,29 +224,29 @@ static func _stage(b: MB, z0: float, z1: float, lvl: int) -> void:
 			b.box(0.06, 0.03, 0.06, s * (ln * 0.5 - 0.03), top + h * 0.5, 0.05, GOLD, MB.GOLD)
 	b.box(ln + 0.06, 0.045, 0.045, 0, top + h - 0.03, 0.05, post, MB.WOOD)
 	var cw := ln - 0.12
-	b.box(cw, h - 0.05, 0.012, 0, top + 0.02, 0.045, Color(0.45, 0.06, 0.12) if lvl >= 3 else Color(0.93, 0.86, 0.68), MB.SONGKET if lvl >= 3 else MB.COL, Vector3.ZERO, 0.08)
+	b.box(cw, h - 0.05, 0.012, 0, top + 0.02, 0.045, Color(0.45, 0.06, 0.12) if lvl >= 3 else Color(0.93, 0.86, 0.68), MB.SONGKET if lvl >= 3 else MB.COTTON, Vector3.ZERO, 0.08)
 	if lvl == 2:   # white shadow-play screen with a red border and the tree-of-life puppet
 		for s: float in [-1.0, 1.0]:
-			Models._h_card(b, 0.07, h - 0.05, s * (cw * 0.5 - 0.035), top + 0.02, 0.056, RED)
-		Models._h_card(b, cw, 0.08, 0, top + 0.02, 0.058, RED)
-		Models._h_card(b, cw, 0.07, 0, top + h - 0.1, 0.058, RED)
+			Models._h_card(b, 0.07, h - 0.05, s * (cw * 0.5 - 0.035), top + 0.02, 0.056, RED, MB.COTTON)
+		Models._h_card(b, cw, 0.08, 0, top + 0.02, 0.058, RED, MB.COTTON)
+		Models._h_card(b, cw, 0.07, 0, top + h - 0.1, 0.058, RED, MB.COTTON)
 		for q in 2:
 			var m := 1.0 - 0.3 * q
 			var pts := PackedVector3Array()
 			for p: Vector2 in [Vector2(-0.1, 0.0), Vector2(0.1, 0.0), Vector2(0.15, 0.09), Vector2(0.13, 0.18), Vector2(0.06, 0.3), Vector2(0.0, 0.42), Vector2(-0.06, 0.3), Vector2(-0.13, 0.18), Vector2(-0.15, 0.09)]:
 				pts.append(Vector3(p.x * m, top + 0.21 + 0.05 * q + p.y * m, 0.058 + 0.004 * q))
-			Models._w_poly(b, pts, Color(0.42, 0.24, 0.12) if q == 0 else GOLD, MB.COL if q == 0 else MB.CARVE, Vector3(0, 0, 1))
+			Models._w_poly(b, pts, Color(0.42, 0.24, 0.12) if q == 0 else GOLD, MB.WOOD if q == 0 else MB.CARVE, Vector3(0, 0, 1))
 		Models._h_card(b, 0.014, 0.16, 0, top + 0.07, 0.064, Color(0.42, 0.24, 0.12))
-		b.box(0.14, 0.02, 0.012, 0, top + 0.19, 0.062, Color(0.42, 0.24, 0.12))
+		b.box(0.14, 0.02, 0.012, 0, top + 0.19, 0.062, Color(0.42, 0.24, 0.12), MB.WOOD)
 	else:
 		# gathered curtains, a gilded medallion and the five cloths along the top
 		b.sway = 0.08
 		for s: float in [-1.0, 1.0]:
-			Models._w_poly(b, PackedVector3Array([Vector3(s * cw * 0.5, top + h - 0.1, 0.062), Vector3(s * cw * 0.14, top + h - 0.1, 0.062), Vector3(s * cw * 0.4, top + 0.36, 0.062), Vector3(s * cw * 0.42, top + 0.03, 0.062), Vector3(s * cw * 0.5, top + 0.03, 0.062)]), Color(0.08, 0.42, 0.42), MB.COL, Vector3(0, 0, 1))
+			Models._w_poly(b, PackedVector3Array([Vector3(s * cw * 0.5, top + h - 0.1, 0.062), Vector3(s * cw * 0.14, top + h - 0.1, 0.062), Vector3(s * cw * 0.4, top + 0.36, 0.062), Vector3(s * cw * 0.42, top + 0.03, 0.062), Vector3(s * cw * 0.5, top + 0.03, 0.062)]), Color(0.08, 0.42, 0.42), MB.COTTON, Vector3(0, 0, 1))
 			Models._h_card(b, 0.1, 0.03, s * cw * 0.445, top + 0.35, 0.068, GOLD, MB.GOLD)
 		b.sway = 0.0
 		ModelsBorneo._dia(b, 0, top + 0.4, 0.056, 0.36, 0.46, GOLD, MB.CARVE)
-		ModelsBorneo._dia(b, 0, top + 0.4, 0.06, 0.17, 0.22, Color(0.62, 0.09, 0.13))
+		ModelsBorneo._dia(b, 0, top + 0.4, 0.06, 0.17, 0.22, Color(0.62, 0.09, 0.13), MB.LIMEWASH)
 		for k in 5:
 			_panel(b, k, cw / 5.0 - 0.012, 0.11, -cw * 0.5 + cw * (k + 0.5) / 5.0, top + h - 0.15, 0.076, 2)
 		# narrow tiled roof over the backdrop
@@ -274,7 +274,7 @@ static func _post(b: MB, x: float, z: float, h: float, lvl: int) -> void:
 	b.box(0.05, 0.018, 0.05, x, h * 0.5, z, GOLD, MB.GOLD)
 	b.cyl(0.045, 0.02, 0.03, x, h, z, GOLD, MB.GOLD, 6)
 	b.cyl(0.05, 0.036, 0.1, x, h + 0.03, z, LAMP, MB.GLOW, 6)
-	b.cyl(0.0, 0.085, 0.07, x, h + 0.13, z, _roof_col(3), MB.COL, 6)
+	b.cyl(0.0, 0.085, 0.07, x, h + 0.13, z, _roof_col(3), MB.CLAY, 6)
 	b.sph(0.016, x, h + 0.21, z, GOLD, MB.GOLD, Vector3.ONE, 5, 3)
 
 ## Low flower planter between two points of the rim.
@@ -283,12 +283,12 @@ static func _planter(b: MB, x0: float, z0: float, x1: float, z1: float) -> void:
 	var ln := v.length()
 	var old := Models._h_in(b, (x0 + x1) * 0.5, 0.034, (z0 + z1) * 0.5, -atan2(v.y, v.x))
 	b.box(ln, 0.085, 0.13, 0, 0, 0, CREAM, MB.PLASTER, Vector3.ZERO, 0.15)
-	b.box(ln + 0.02, 0.016, 0.15, 0, 0.08, 0, Color(0.72, 0.36, 0.26))
+	b.box(ln + 0.02, 0.016, 0.15, 0, 0.08, 0, Color(0.72, 0.36, 0.26), MB.CLAY)
 	var n := int(round(ln / 0.1))
 	b.sway = 0.1
 	for k in n:
 		var x := -ln * 0.5 + ln * (k + 0.5) / n
-		b.sph(0.056, x, 0.115, 0, Color(0.24, 0.48, 0.2) if k % 2 == 0 else Color(0.36, 0.58, 0.24), MB.COL, Vector3(1.0, 0.85, 0.95), 5, 3, 0.35, k)
+		b.sph(0.056, x, 0.115, 0, Color(0.24, 0.48, 0.2) if k % 2 == 0 else Color(0.36, 0.58, 0.24), MB.LEAF, Vector3(1.0, 0.85, 0.95), 5, 3, 0.35, k)
 		for q in 2:
 			b.sph(0.021, x + 0.025 - 0.05 * q, 0.158 - 0.014 * q, 0.026 - 0.04 * q, [Color(0.95, 0.2, 0.3), Color(1.0, 0.78, 0.2), Color(1.0, 0.5, 0.7), Color(0.98, 0.95, 0.88)][(k + q * 2) % 4], MB.COL, Vector3.ONE, 4, 2)
 	b.sway = 0.0
@@ -347,7 +347,7 @@ static func _hall(b: MB, lvl: int) -> void:
 		var ex := 2.0 + s * (sw * 0.5 + 0.045)
 		b.box(0.09, fy + 0.03, ns * run + 0.05, ex, 0.01, 1.67 + ns * run * 0.5, Models.WD if lvl == 1 else CREAM, MB.WOOD if lvl == 1 else MB.PLASTER)
 		if lvl >= 2:
-			b.box(0.11, 0.02, ns * run + 0.07, ex, fy + 0.04, 1.67 + ns * run * 0.5, Color(0.72, 0.36, 0.26) if lvl == 2 else GOLD, MB.COL if lvl == 2 else MB.GOLD)
+			b.box(0.11, 0.02, ns * run + 0.07, ex, fy + 0.04, 1.67 + ns * run * 0.5, Color(0.72, 0.36, 0.26) if lvl == 2 else GOLD, MB.LIMEWASH if lvl == 2 else MB.GOLD)
 	# pillars: front row and right side in full dress, the hidden back row plain
 	var ph := eave - fy + 0.03
 	for i in 6:

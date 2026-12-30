@@ -1654,7 +1654,7 @@ func _on_floater(pos: Vector3, text: String, kind: String) -> void:
 	floats.add_child(h)
 	_floaters.append({"node": h, "pos": pos, "t": 0.0})
 	if kind != "hit" and kind != "zz":
-		main.sfx.play("pop")
+		main.sfx.play_at("pop", pos)   # heard where it is seen: one from beyond the screen says nothing of this place
 
 ## Round marker over a work site: 0 nobody works here, 1 stock waiting for pickup, 2 a place is free and someone is idle;
 ## 3 over the Silat Arena: wounded warriors wait there for a bed (Wounded.mark).
@@ -2017,7 +2017,7 @@ func _store_cell(grid: GridContainer, k: String, list: Array[Callable]) -> void:
 		col.add_child(pb)
 	grid.add_child(cell)
 	var tap := func() -> void:
-		bubble(good_tip(k, true), cell)
+		bubble(good_tip(k, true) + (g.homewater.note() if k == "air" else ""), cell)   # (water: who uses it, homes included)
 	tappable(cell, tap)
 	store_taps[k] = tap
 	list.append(func() -> void:
