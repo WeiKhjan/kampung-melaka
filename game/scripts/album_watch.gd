@@ -444,10 +444,13 @@ func _since_last(what: String) -> int:
 func _wished(what: String) -> bool:
 	return wishes.any(func(w: Wish) -> bool: return w.what == what)
 
+var _storm_try := 0   # whose turn it is at the next look at a storm (_in_rain)
+
 func _weather() -> void:
 	if g.haz.storm > 0.0 and g.sky.heavy and g.sky.rain_strength > 0.8 and not _wished("storm") and _since_last("storm") >= WEATHER_DAYS and _since_last("flood") >= 1:
 		var w := wish("storm", 2, ["al_storm"], func() -> AlbumEye.Subject:
-			var out := _in_rain()
+			var out := _in_rain(_storm_try)
+			_storm_try += 1
 			if out.is_empty() or g.sky.night > 0.6:
 				return null
 			var s := AlbumEye.Subject.new()
@@ -478,15 +481,20 @@ func _weather() -> void:
 			return s, 3.0, 120.0)
 		w.over = func() -> bool: return g.haz.evac == null
 
-## Two or three who are out in the rain together.
-func _in_rain() -> Array:
-	var best: Array = []
+## Two or three who are out in the rain together: the most first, and with every further try the next: whoever stands
+## where a roof or a tree hides them from every side is not looked at again and again until the storm is over.
+func _in_rain(turn := 0) -> Array:
+	var all: Array = []
 	for u: Agents.Unit in g.agents.folk:
 		if AlbumEye.fits(u) and u.state != "enter" and u.state != "exit" and _outside(u) and Terrain.water_dist(u.pos.x, u.pos.y) > 1.0:
 			var l := about(u.node.global_position, 1.4, 4).filter(_outside)
-			if l.size() > best.size():
-				best = l
-	return best
+			if not l.is_empty() and not all.any(func(o: Array) -> bool: return o.has(u) and o.size() >= l.size()):   # (once each: the same few seen from another of them)
+				all.append(l)
+	if all.is_empty():
+		return []
+	var order := range(all.size())
+	order.sort_custom(func(x: int, y: int) -> bool: return all[x].size() > all[y].size() or (all[x].size() == all[y].size() and x < y))
+	return all[order[turn % order.size()]]
 
 # ---------- quiet ones, while the player sits back ----------
 
