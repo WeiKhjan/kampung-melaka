@@ -179,6 +179,7 @@ static func check(m: Node, ok: Callable) -> void:
 	var was := [g.is_processing(), f.is_processing()]
 	g.set_process(false)
 	f.set_process(false)
+	_day(m, ok)
 	_home(m, ok)
 	_gongs(m, ok)
 	_arms(m, ok)
@@ -213,6 +214,25 @@ static func _cue(a: Staged.Tale, r: String) -> Vector3:
 static func _point(a: Staged.Tale, r: String) -> Vector3:   # where the figure is told to put its hands, in the world
 	var n := a.part(r).u.node
 	return n.transform * (n.get_meta(&"rig") as Anim.Rig).cue2
+
+## The calendar brings each of them at its hour.
+static func _day(m: Node, ok: Callable) -> void:
+	var g: Game = m.game
+	var f: Festival = g.fest
+	var found := []
+	for e: Array in [["kaamatan:eve", 0.5, "rice_home"], ["kaamatan", 0.3, "mipulos"], ["kaamatan", 0.4, "rice_gongs"], ["kaamatan", 0.52, "rice_jar"]]:
+		f.stop_all(true)
+		f.forced = e[0]
+		f._day = g.day
+		g.sky.t = e[1]
+		f._new_day()
+		f._slow = 0.0
+		f.snap_for = 3
+		run(m, 1.0)
+		for a: Festival.Act in f.acts:
+			if a.topic == e[2] and not a.over and a.parts.size() >= 3 and not found.has(e[2]):
+				found.append(e[2])
+	ok.call(found.size() == 4, "the eve and the day of Kaamatan bring them: %s" % ", ".join(found))
 
 static func _home(m: Node, ok: Callable) -> void:
 	var f: Festival = m.game.fest

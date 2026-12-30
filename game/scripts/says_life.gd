@@ -372,9 +372,9 @@ const LINES := {
 		["割稻累，可是心里甜。", "Hard work, harvest. But sweet.", "Menuai memang penat, tapi puas."],
 	],
 	"ears": [   # with the small knife in the palm (AnimsRice)
-		["小刀藏在手心里，稻子看不见，就不怕。", "The knife hides in my palm. The rice doesn't see it, so it isn't afraid.", "Pisau kecil dalam genggaman. Padi tak nampak, jadi tak takut."],
-		["一根一根割，每一根都见过面。", "One ear, then the next. That way I meet every one.", "Setangkai demi setangkai. Semuanya saya jumpa."],
-		["慢是慢，可是米粒不会掉。", "It is slow, yes. But hardly a grain is lost.", "Memang lambat, tapi jarang ada yang tercicir."],
+		["稻子看不见小刀，就不怕。", "A hidden knife won't scare the rice.", "Padi tak nampak pisau, tak takut."],
+		["一根一根割，根根都见面。", "Ear by ear, I meet every one.", "Setangkai demi setangkai."],
+		["慢是慢，可是米粒不会掉。", "Slow, but hardly a grain is lost.", "Lambat, tapi jarang tercicir."],
 	],
 	# ---------- heroes, guards, visitors ----------
 	"to_hero": [
