@@ -778,7 +778,7 @@ func _make_node(b: Bld) -> void:
 		cm.render_priority = -1
 		pm.material = cm
 		cs.mesh = pm
-		cs.position = Vector3(plan.x * 0.5, 0.012, plan.y * 0.5)
+		cs.position = Vector3(plan.x * 0.5, CONTACT_Y, plan.y * 0.5)
 		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(cs)
 	var glow := glow_of(b.id)
@@ -845,12 +845,18 @@ func yards() -> void:
 		m.mesh = Models.mesh(id)
 		m.position = Vector3(at.x, 0, at.y)
 		b.node.add_child(m)
+		Smoke.hang(m, m.mesh, false)
 
 ## The community whose piece stands beside this house ("" for none).
 func yard_of(b: Bld) -> String:
 	var n: Node = b.node.get_node_or_null("yard") if b.node != null else null
 	return str(n.get_meta("id")).trim_prefix("sisi_") if n != null else ""
 
+## The soft shade under a building lies on the grass, beneath every floor a building brings (theirs begin at 0.004), and the light
+## of its lamps between two heights nobody lays a floor at. In one plane with a floor the two flicker as the view moves
+## (tools/test_buildings.gd looks at it).
+const CONTACT_Y := 0.002
+const POOL_Y := 0.033
 static var _contact: Shader
 static func _contact_shader() -> Shader:
 	if _contact == null:
@@ -875,7 +881,7 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 	var lights: Array = model.get_meta(&"lights", [])
 	for i in range(-1, lights.size()):
 		var floor_light := i == -1
-		var at: Vector3 = Vector3(plan.x * 0.5, 0.03, plan.y * 0.5) if floor_light else lights[i][0]
+		var at: Vector3 = Vector3(plan.x * 0.5, POOL_Y, plan.y * 0.5) if floor_light else lights[i][0]
 		var radius := 0.0 if floor_light else clampf(0.21 + lights[i][1] * 1.45, 0.22, 0.68)
 		var tint: Color = Color.WHITE if floor_light else lights[i][2]
 		var base := verts.size()

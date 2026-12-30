@@ -34,6 +34,7 @@ func _run() -> void:
 		print("%s, painted %%:%s" % [g, line])
 	_check(seen > 40, "only %d models were looked at" % seen)
 	_check_way()
+	_check_soft()
 	print("Nature checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -53,3 +54,51 @@ func _check_way() -> void:
 				tail = i
 		_check((f.uv[nose].y - f.uv[tail].y) * float(k[1]) > 0.3, "kind %d lies the wrong way round on a ball" % int(k[0]))
 		_check(f.uv2[0].x == float(k[0]), "kind %d was lost" % int(k[0]))
+
+## Bushes, flowers and grass are soft (Green): many small leaves and blades instead of a few large flat ones, each lit as
+## the round body it grows on, more of them close by than from afar, and the same plant at every level of detail.
+func _check_soft() -> void:
+	const MOST := {"bush": 0.002, "flower": 0.002, "tuft": 0.001, "wild": 0.001}   # the largest face there may be close by (tiles x tiles)
+	for id: String in MOST:
+		var counts: Array[int] = []
+		var largest := 0.0
+		for lod in 3:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 5
+			var b := MB.new()
+			Green.level = lod
+			match id:
+				"bush": Props.bush(b, rng)
+				"flower": Props.bush(b, rng, Color(0.9, 0.3, 0.3))
+				"tuft": Props.grass_tuft(b, rng)
+				"wild": Props.wildflower(b, rng)
+			Green.level = 1
+			var f := b.leaf
+			var soft := 0
+			for q: Vector2 in f.uv2:
+				soft += int(q == Green.SOFT)
+			_check(soft > f.uv2.size() * 0.6, "only %d of %d corners of the leaves of %s are lit as its body" % [soft, f.uv2.size(), id])
+			var big := 0.0
+			for k in range(0, f.idx.size(), 3):
+				big = maxf(big, (f.v[f.idx[k + 1]] - f.v[f.idx[k]]).cross(f.v[f.idx[k + 2]] - f.v[f.idx[k]]).length() * 0.5)
+			_check(lod < 2 or big <= float(MOST[id]), "a leaf of %s is %.4f large at level %d (at most %.4f)" % [id, big, lod, float(MOST[id])])
+			largest = big
+			counts.append(f.idx.size() / 3)
+			if lod == 0:
+				_check(rng.randi() == _after(id), "%s takes another share of the luck than from afar" % id)
+		_check(counts[0] > 60 and counts[2] > counts[0] * 1.8, "%s has %s leaves: not many more close by" % [id, counts])
+		print("soft %s: %s faces, the largest close by %.4f" % [id, counts, largest])
+
+## What the generator says after the plant has been grown for the far view.
+func _after(id: String) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var b := MB.new()
+	Props.lean = 2
+	match id:
+		"bush": Props.bush(b, rng)
+		"flower": Props.bush(b, rng, Color(0.9, 0.3, 0.3))
+		"tuft": Props.grass_tuft(b, rng)
+		"wild": Props.wildflower(b, rng)
+	Props.lean = 1
+	return rng.randi()

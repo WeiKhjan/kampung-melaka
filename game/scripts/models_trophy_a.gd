@@ -149,6 +149,7 @@ static func rumah_api(b: MB, v := 0) -> void:
 		ModelsDecor._bar(b, Vector3(1.0 + cos(a) * 0.145, ty + 0.13, 1.0 + sin(a) * 0.145), Vector3(1.0 + cos(a) * 0.185, ty + 0.27, 1.0 + sin(a) * 0.185), 0.011, iron, 3, im)
 	b.torus(0.172, 0.013, 1.0, ty + 0.235, 1.0, trim if v > 0 else iron, MB.GOLD if v > 0 else MB.IRON, 12, 4)
 	Models._w_flame(b, 1.0, ty + 0.2, 1.0, 1.35 + 0.12 * v)
+	b.smoke(1.0, ty + 0.42, 1.0, Smoke.HEARTH, 0.5, 0.6)
 	for k in 5:   # tongues licking up round it
 		var a := TAU * k / 5.0 + 0.5
 		b.lathe(ModelsDecor._pts([0.03, 0, 0.044, 0.05, 0.0, 0.16 + 0.03 * (k % 2)]), 1.0 + cos(a) * 0.095, ty + 0.2, 1.0 + sin(a) * 0.095, Color(1.0, 0.55 + 0.12 * (k % 2), 0.14), MB.FLAME, 4)
@@ -332,7 +333,7 @@ static func tugu_helang(b: MB, v := 0) -> void:
 	b.base = old
 	if v > 0:   # lotus on the water
 		for q: Array in [[0.34, 0.7, 0.8], [1.6, 1.24, 1.0]]:
-			ModelsDecor._bloom(b, Vector3(q[0], wy + 0.03, q[1]), Vector3.UP, 0.1, Color(1.0, 0.85, 0.3), Color(0.96, 0.6, 0.72), 7, 0.44, 0.6)
+			Props.bloom(b, Vector3(q[0], wy + 0.03, q[1]), Vector3.UP, 0.1, Color(1.0, 0.85, 0.3), Color(0.96, 0.6, 0.72), 7, 0.44, 0.6)
 			Props.lily_pad(b, Vector3(float(q[0]) + 0.09, wy + 0.008, float(q[1]) + 0.03), Vector3.UP, 0.07, 0.0, q[2], Props._g("4f8f3e"))
 	if v == 1:   # tin balls on four stones of the kerb
 		for k in 4:

@@ -126,9 +126,9 @@ static func _pts(a: Array) -> PackedVector2Array:
 static func _bar(b: MB, p0: Vector3, p1: Vector3, r: float, col: Color, seg := 4, mat := MB.WOOD, r1 := -1.0) -> void:
 	b.tube(PackedVector3Array([p0, p1]), r, col, mat, seg, r1, 0.25, false)
 
-## Open flower facing n: petals run from colour c0 at the heart to c1; wide = petal width.
-static func _bloom(b: MB, p: Vector3, n: Vector3, r: float, c0: Color, c1: Color, petals := 5, wide := 0.44, cup := 0.25) -> void:
-	Props.bloom(b, p, n, r, c0, c1, petals, wide, cup)
+## Open flower facing n, colour c1 with c0 at its heart.
+static func _bloom(b: MB, p: Vector3, n: Vector3, r: float, c0: Color, c1: Color, petals := 5) -> void:
+	Green.blossom(b, p, n, r, c1, c0, petals)
 
 ## Hibiscus (bunga raya): five broad red petals, dark heart, long golden stamen.
 static func _raya(b: MB, p: Vector3, n: Vector3, r: float, col := Color(0.86, 0.06, 0.07)) -> void:
@@ -216,25 +216,33 @@ static func _run(b: MB, v: int, x0: float, x1: float) -> void:
 				b.base = old
 		_:   # clipped hedge of hibiscus: a dark box wrapped in leaves
 			var pal := _pal(0.29, 0.66)
-			b.box(ln, 0.275, 0.17, xc, 0, 0, (pal[0] as Color).lerp(pal[1], 0.35), MB.TURF, Vector3.ZERO, 0.45)
-			b.quad(ln, 0.17, xc, 0.279, 0, (pal[1] as Color).darkened(0.12), MB.TURF)
+			b.box(ln, 0.268, 0.155, xc, 0, 0, (pal[0] as Color).lerp(pal[1], 0.75), MB.TURF, Vector3.ZERO, 0.25)
+			b.quad(ln, 0.155, xc, 0.272, 0, (pal[1] as Color).darkened(0.12), MB.TURF)
 			b.sway = 0.12
-			var n := int(round(ln / 0.072))
-			for k in n:
-				var x := x0 + (k + 0.5) * ln / n
-				for q in 6:   # two on each face, two rows on top
-					var h := Models._w_h(k * 6 + q + int(x0 * 40.0) + 60, 41)
-					var side := [1.0, 1.0, -1.0, -1.0, 0.0, 0.0][q] as float
-					var y := [0.09, 0.2, 0.09, 0.2, 0.285, 0.285][q] as float + 0.05 * (h - 0.5) * (1.0 if q < 4 else 0.2)
-					var nn := Vector3(0, 0.35, side).normalized() if q < 4 else Vector3.UP
-					var p := Vector3(x + 0.04 * (h - 0.5), y, 0.088 * side + (0.05 * (2 * q - 9) if q > 3 else 0.0))
-					var up := Vector3(0.5 * (h - 0.5), -0.7, side * 0.55) if q < 4 else Vector3(cos(h * 6.0), 0.12, sin(h * 6.0))
-					var cc: Color = (pal[1] as Color).lerp(pal[2], h * 0.7 + (0.3 if q in [1, 3, 4, 5] else -0.1))
-					Props._leaf(b, p - up * 0.05, p + up * 0.075 + nn * 0.012, nn.cross(up).normalized() * 0.042, nn, cc.darkened(0.3), cc)
+			_clipped(b, x0, ln, pal, int(x0 * 40.0) + 60)
 			for k in 2:
 				var x := x0 + ln * (0.3 + 0.45 * k)
 				_raya(b, Vector3(x, 0.24 + 0.05 * k, 0.1 - 0.08 * k), Vector3(0.35, 0.7, 0.7).normalized(), 0.05)
 			b.sway = 0.0
+
+## The leaves of a hedge from x0 on, `ln` long: small ones all over its sides and its rounded top, a few standing out.
+static func _clipped(b: MB, x0: float, ln: float, pal: Array, seed_: int) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = seed_
+	var n := int(round(ln * 290.0))
+	for k in n:
+		var x := x0 + (k + own.randf()) * ln / n
+		var a := (fposmod(k * 0.618, 1.0) - 0.5) * 2.0
+		a = signf(a) * pow(absf(a), 0.66)   # round from the foot of one side over the top to the other
+		var y := 0.295 - 0.24 * pow(absf(a), 2.4) * 1.05
+		var out := Vector3(own.randf_range(-0.25, 0.25), 1.0 - 1.1 * absf(a), a * 1.3).normalized()
+		var p := Vector3(x, y, 0.098 * clampf(a * 1.75, -1.0, 1.0)) + out * own.randf_range(-0.008, 0.014)
+		var down := Vector3(own.randf_range(-0.9, 0.9), -0.65 * absf(a), signf(a) * (0.75 - 0.5 * absf(a)))
+		var axis := (down - out * out.dot(down)).normalized() + out * own.randf_range(0.1, 0.55)
+		var sz := own.randf_range(0.038, 0.06)
+		var t := clampf(0.36 + y / 0.3 * 0.4 + out.y * 0.24, 0.0, 1.0)
+		var cc := Green.tinted((pal[0] as Color).lerp(pal[1], smoothstep(0.0, 0.5, t)).lerp(pal[2], smoothstep(0.5, 1.0, t) * 0.85), own, 0.16)
+		Green.leaf(b, p - axis * sz * 0.4, p + axis * sz * 0.6, out.cross(axis).normalized() * sz * 0.33, out, cc.darkened(0.3), cc)
 
 ## Post, pier or clipped ball that stands at the middle, the ends and the shared edges of a fence.
 static func _stake(b: MB, v: int, x: float, big: bool) -> void:
@@ -248,7 +256,7 @@ static func _stake(b: MB, v: int, x: float, big: bool) -> void:
 			Models._h_loft(b, 0.075, 0.075, 0.075, 0.075, 0.018, x, 0.33, 0, WL, MB.WOOD)
 			Models._h_loft(b, 0.075, 0.075, 0.0, 0.0, 0.07, x, 0.348, 0, WL, MB.WOOD)
 		2:
-			b.box(0.18, 0.33, 0.18, x, 0, 0, BRICKC.lightened(0.05), MB.BRICK, Vector3.ZERO, 0.1)
+			b.box(0.184, 0.33, 0.184, x, 0, 0, BRICKC.lightened(0.05), MB.BRICK, Vector3.ZERO, 0.1)
 			b.box(0.225, 0.035, 0.225, x, 0.33, 0, LIME, MB.PLASTER)
 			if big:
 				b.lathe(_pts([0.05, 0, 0.035, 0.025, 0.06, 0.07, 0.0, 0.13]), x, 0.365, 0, LIME.darkened(0.04), MB.LIMEWASH, 7)
@@ -318,8 +326,8 @@ static func gate(b: MB, variant: int, mask := 0) -> void:
 				b.box(0.15, 0.78, 0.17, s * (hw + 0.03), 0, 0, BRICKC, MB.BRICK, Vector3.ZERO, 0.1)
 				b.box(0.19, 0.07, 0.21, s * (hw + 0.03), 0, 0, GRANITE, MB.STONE)
 				b.box(0.19, 0.04, 0.21, s * (hw + 0.03), 0.6, 0, LIME, MB.PLASTER)
-			b.box(0.86, 0.11, 0.17, 0, 0.74, 0, LIME, MB.PLASTER, Vector3.ZERO, 0.1)
-			Models._h_card(b, 0.5, 0.075, 0, 0.757, 0.088, Color(0.12, 0.44, 0.48), MB.CARVE, 1.4)
+			b.box(0.86, 0.11, 0.18, 0, 0.74, 0, LIME, MB.PLASTER, Vector3.ZERO, 0.1)
+			Models._h_card(b, 0.5, 0.075, 0, 0.757, 0.095, Color(0.12, 0.44, 0.48), MB.CARVE, 1.4)
 			b.roof(0.98, 0.22, 0.5, 0, 0.85, 0, Color(0.76, 0.36, 0.24), false, 0.3, 0.05, 0.03, 0.04, MB.TILE, true, LIME, 0.06)
 			b.tube(PackedVector3Array([Vector3(-0.49, 1.16, 0), Vector3(-0.25, 1.085, 0), Vector3(0.25, 1.085, 0), Vector3(0.49, 1.16, 0)]), 0.028, LIME, MB.LIMEWASH, 5)
 		_:   # posts and thatch grown over with jasmine
@@ -327,7 +335,7 @@ static func gate(b: MB, variant: int, mask := 0) -> void:
 			for s: float in [-1.0, 1.0]:
 				b.box(0.05, 0.8, 0.05, s * hw, 0, 0, WD, MB.WOOD)
 				b.sway = 0.1
-				Props._mass(b, Vector3(s * hw, 0.4, 0), Vector3(0.12, 0.4, 0.13), 30, 0.12, _pal(0.29), 0.0, 1.0, rng, 6)
+				Props._mass(b, Vector3(s * hw, 0.4, 0), Vector3(0.12, 0.4, 0.13), 30, 0.12, _pal(0.29), -0.35, 1.0, rng, 6)
 				b.sway = 0.0
 			b.roof(0.9, 0.2, 0.46, 0, 0.8, 0, THATCHC, false, 0.3, 0.0, 0.0, 0.045, MB.THATCH, true, WM, 0.06)
 			b.sway = 0.15
@@ -444,7 +452,7 @@ static func laluan(b: MB, variant: int, mask: int) -> void:
 					Models._w_poly(b, PackedVector3Array([o + u * 0.2, o + u * 0.27, o + w * 0.27, o + w * 0.2]), Color(0.6, 0.28, 0.2) if q % 2 else Color(0.14, 0.42, 0.44), MB.GLAZE, Vector3.UP)
 					Models._w_poly(b, PackedVector3Array([o, o + u * 0.1, o + w * 0.1]), Color(0.6, 0.28, 0.2), MB.GLAZE, Vector3.UP)
 				if not mask & (1 << k):   # stone kerb on the open sides
-					b.box(0.07, 0.05, 1.0, 0.465, 0, 0, STONEC, MB.PLASTER)
+					b.box(0.074, 0.05, 1.006, 0.466, 0, 0, STONEC, MB.PLASTER)
 				b.base = old
 	b.reset()
 
@@ -479,7 +487,7 @@ static func bunga(b: MB, variant := 0) -> void:
 				for k in 6:
 					var a := k * 2.4 + 0.4
 					var d := Vector3(cos(a) * 0.7, 0.9, sin(a) * 0.7).normalized()
-					_bloom(b, c + d * Vector3(q[2], 0.135, q[2]) * 1.08, d, 0.03, Color(0.98, 0.96, 0.8), Color(0.98, 0.97, 0.93), 5, 0.3)
+					_bloom(b, c + d * Vector3(q[2], 0.135, q[2]) * 1.08, d, 0.03, Color(0.98, 0.96, 0.8), Color(0.98, 0.97, 0.93), 5)
 			b.sway = 0.0
 		2:   # orchids: a bamboo trellis with sprays of mauve, white and gold, more in hanging husks
 			_patch(b, 0.5, 0.01, 0.52, 0.46, SOIL.lightened(0.06), MB.EARTH, 14, 0.14, 4)
@@ -506,7 +514,7 @@ static func bunga(b: MB, variant := 0) -> void:
 				for q in 5:
 					var t := 0.35 + 0.16 * q
 					var f := p + dir * 0.24 * t + Vector3(0.012 * (1 - 2 * (q % 2)), 0.3 * t - 0.24 * t * t, 0)
-					_bloom(b, f, (dir + Vector3(0.4, 0.7, 0)).normalized(), 0.046 - 0.004 * q, Color(0.99, 0.9, 0.5), cols[k % 4], 5, 0.42)
+					_bloom(b, f, (dir + Vector3(0.4, 0.7, 0)).normalized(), 0.046 - 0.004 * q, Color(0.99, 0.9, 0.5), cols[k % 4], 5)
 				b.sway = 0.0
 			for k in 3:   # pots at the foot
 				var x := 0.24 + 0.26 * k
@@ -527,11 +535,14 @@ static func bunga(b: MB, variant := 0) -> void:
 					if i == 3 and j == 3:
 						continue
 					var p := Vector3(0.2 + 0.2 * i, 0.09, 0.2 + 0.2 * j) + Vector3(rng.randf_range(-0.02, 0.02), 0, rng.randf_range(-0.02, 0.02))
-					b.sph(0.085, p.x, p.y + 0.05, p.z, Props._g("44762f").darkened(0.1 * rng.randf()), MB.TURF, Vector3(1, 0.8, 1), 5, 2, 0.3, i * 4 + j, 0.5)
+					Props._mass(b, p + Vector3.UP * 0.045, Vector3(0.085, 0.065, 0.085), 9, 0.075, [Props._g("335f26"), Props._g("4c8234"), Props._g("7fae4a")], 0.06, 0.22, rng, 5)
 					var c: Color = [Color(0.98, 0.5, 0.05), Color(1.0, 0.74, 0.1), Color(0.95, 0.36, 0.04)][(i + j) % 3]
-					for q in 3 if (i + j) % 3 == 0 else 2:
+					for q in 3 if (i + j) % 3 == 0 else 2:   # a full round head: two frills, one in the other
 						var a := q * 2.3 + i + j * 1.7
-						b.cyl(0.03, 0.045, 0.036, p.x + cos(a) * 0.052, p.y + 0.105 + 0.015 * q, p.z + sin(a) * 0.052, c, MB.FEATHER, 4, Vector3(0, a, 0), 0.35)
+						var d := Vector3(cos(a), 0, sin(a))
+						var at := p + d * 0.05 + Vector3.UP * (0.112 + 0.013 * q)
+						for ring in 2:
+							Green.blossom(b, at + Vector3.UP * 0.011 * ring, (Vector3.UP + d * 0.4).normalized(), 0.05 - 0.018 * ring, c.lightened(0.1 * ring), c.darkened(0.12), 6 - ring)
 			b.sway = 0.0
 			Props.basket(b, 0.8, 0.075, 0.8, Color(0.98, 0.56, 0.06))
 		4:   # torch ginger and heliconia among great leaves
@@ -623,7 +634,7 @@ static func _frangipani(b: MB, o: Vector3, h: float, rng: RandomNumberGenerator,
 		for q in 4:
 			var la := TAU * q / 4.0 + i * 0.7
 			var d := Vector3(cos(la) * 0.7, 1.0, sin(la) * 0.7).normalized()
-			_bloom(b, tip + d * h * 0.065 + Vector3(0, h * 0.025, 0), d, maxf(0.05 * k + 0.014, 0.04), Color(1.0, 0.76, 0.12), col, 5, 0.4, 0.15)
+			_bloom(b, tip + d * h * 0.065 + Vector3(0, h * 0.025, 0), d, maxf(0.05 * k + 0.014, 0.04), Color(1.0, 0.76, 0.12), col, 5)
 		b.sway = 0.0
 
 # ---------- trees ----------
@@ -822,7 +833,7 @@ static func pokok_hujan(b: MB, _variant := 0) -> void:
 		Props._mass(b, c, Vector3(0.42, 0.2, 0.42), 36, 0.24, pal, 1.25, 2.0, rng, 7)
 		for k in 2:   # pink powder-puff blooms
 			var q := _on_crown(c, Vector3(0.42, 0.2, 0.42), k * 2 + i, 5)
-			_bloom(b, Vector3(c.x + (q.x - c.x) * 0.7, c.y + 0.19, c.z + (q.z - c.z) * 0.7), Vector3.UP, 0.05, Color(0.97, 0.9, 0.86), Color(0.93, 0.42, 0.55), 6, 0.3, 0.6)
+			_bloom(b, Vector3(c.x + (q.x - c.x) * 0.7, c.y + 0.19, c.z + (q.z - c.z) * 0.7), Vector3.UP, 0.05, Color(0.97, 0.9, 0.86), Color(0.93, 0.42, 0.55), 6)
 		b.sway = 0.0
 	b.sway = 0.35
 	for q: Array in [[0.1, 1.82, 0.1, 0.46], [-0.3, 1.76, -0.25, 0.4]]:
@@ -1348,7 +1359,7 @@ static func bangku(b: MB, variant := 0) -> void:
 			b.cyl(0.3, 0.3, 0.004, 0.5, 0.11, 0.5, SOIL, MB.EARTH, 10)
 			for k in 8:
 				var a := TAU * (k + 0.5) / 8.0
-				b.box(0.29, 0.028, 0.15, 0.5 + cos(a) * 0.37, 0.145, 0.5 + sin(a) * 0.37, WL.lerp(WM, 0.3 * (k % 2)), MB.WOOD, Vector3(0, PI * 0.5 - a, 0))
+				b.box(0.29, 0.028, 0.15, 0.5 + cos(a) * 0.37, 0.145 - 0.004 * (k % 2), 0.5 + sin(a) * 0.37, WL.lerp(WM, 0.3 * (k % 2)), MB.WOOD, Vector3(0, PI * 0.5 - a, 0))
 			b.tube(PackedVector3Array([Vector3(0.5, 0.1, 0.5), Vector3(0.48, 0.4, 0.51), Vector3(0.52, 0.72, 0.48)]), 0.05, Props._g("8a7460"), MB.WOOD, 6, 0.03, 0.4, false)
 			b.sway = 0.25
 			for q: Array in [[0.0, 1.06, 0.0, 0.29], [0.2, 0.86, 0.12, 0.22], [-0.1, 0.84, 0.2, 0.22], [-0.2, 0.88, -0.08, 0.22]]:   # bungur in mauve bloom
@@ -1358,7 +1369,7 @@ static func bangku(b: MB, variant := 0) -> void:
 				for k in 5:
 					var a := k * 2.4 + float(q[3]) * 20.0
 					var d := Vector3(cos(a) * 0.72, 0.62, sin(a) * 0.72)
-					_bloom(b, c + d * rad * 1.08, d.normalized(), 0.065, Color(0.98, 0.8, 0.3), Color(0.72, 0.4, 0.78) if k % 3 else Color(0.9, 0.62, 0.88), 5, 0.5)
+					_bloom(b, c + d * rad * 1.08, d.normalized(), 0.065, Color(0.98, 0.8, 0.3), Color(0.72, 0.4, 0.78) if k % 3 else Color(0.9, 0.62, 0.88), 5)
 			b.sway = 0.0
 			for k in 3:
 				var a := TAU * k / 3.0 + 0.8
@@ -1513,8 +1524,8 @@ static func wau(b: MB, variant := 0) -> void:
 			continue
 		if variant == 2:
 			q[1] = float(q[1]) - (0.045 if absf(q[0]) > 0.1 else 0.0) - (0.045 if absf(q[0]) > 0.3 else 0.0)
-		_bloom(b, Vector3(q[0], q[1], 0.02), Vector3(0, 0, 1), float(q[2]) * 1.1, mid, mid.lightened(0.15), 8, 0.4, 0.05)
-		_bloom(b, Vector3(q[0], q[1], 0.026), Vector3(0, 0, 1), float(q[2]) * 0.62, GOLD, lite, 5, 0.5, 0.05)
+		Props.bloom(b, Vector3(q[0], q[1], 0.02), Vector3(0, 0, 1), float(q[2]) * 1.1, mid, mid.lightened(0.15), 8, 0.4, 0.05)
+		Props.bloom(b, Vector3(q[0], q[1], 0.026), Vector3(0, 0, 1), float(q[2]) * 0.62, GOLD, lite, 5, 0.5, 0.05)
 	# head with the humming bow
 	Models._w_poly(b, PackedVector3Array([Vector3(-0.045, 1.02, 0.004), Vector3(0.045, 1.02, 0.004), Vector3(0.03, 1.12, 0.004), Vector3(0, 1.18, 0.004), Vector3(-0.03, 1.12, 0.004)]), ground, MB.COTTON, Vector3(0, 0, 1))
 	var bow := PackedVector3Array()
@@ -1552,7 +1563,7 @@ static func papan_tanda(b: MB, _variant := 0) -> void:
 				ModelsBorneo._dia(b, 0.05, 0.065, 0.069, 0.1, 0.05, Color(0.95, 0.86, 0.62))
 				Models._w_poly(b, PackedVector3Array([Vector3(0.0, 0.065, 0.069), Vector3(-0.035, 0.09, 0.069), Vector3(-0.035, 0.04, 0.069)]), Color(0.95, 0.86, 0.62), MB.WOOD, Vector3(0, 0, 1))
 			_:
-				_bloom(b, Vector3(0.05, 0.065, 0.07), Vector3(0, 0, 1), 0.042, GOLD, Color(0.96, 0.9, 0.82), 6, 0.42, 0.03)
+				Props.bloom(b, Vector3(0.05, 0.065, 0.07), Vector3(0, 0, 1), 0.042, GOLD, Color(0.96, 0.9, 0.82), 6, 0.42, 0.03)
 		for k in 3:
 			Models._h_card(b, 0.036, 0.012, ln - 0.24 + 0.055 * k, 0.06, 0.069, Color(0.95, 0.86, 0.62))
 		b.base = old
