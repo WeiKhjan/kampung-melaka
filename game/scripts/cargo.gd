@@ -656,7 +656,7 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 					b.extrude(PackedVector2Array([Vector2(-0.028, 0), Vector2(0.028, 0), Vector2(0.021, 0.028), Vector2(-0.021, 0.028)]), 0.11 if q % 2 == 0 else 0.1, 0, 0, 0, Color(0.78, 0.81, 0.86), MB.GOLD)
 		"timah_ikat":   # blocks from the Smelting House: plain tapered squares, ten to a bundle, bound with rattan, on a woven tray
 			b.box(0.2, 0.014, 0.15, 0, 0, 0, CANE.darkened(0.06), MB.WEAVE)
-			b.box(0.21, 0.008, 0.16, 0, 0, 0, CANE.darkened(0.3), MB.COL)
+			b.box(0.21, 0.008, 0.16, 0, 0, 0, CANE.darkened(0.3), MB.WEAVE)
 			var n := [1, 2, 3][s] as int
 			for q in n:
 				var bx := (q - (n - 1) * 0.5) * 0.086 if q < 2 else 0.0
@@ -665,21 +665,21 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 					var col := k % 2
 					var row := k / 2
 					_at(b, o, Vector3(bx, by + row * 0.0118, (col - 0.5) * 0.058), Vector3(0, 0.06 * sin(k * 1.9), 0))
-					b.extrude(PackedVector2Array([Vector2(-0.026, 0), Vector2(0.026, 0), Vector2(0.021, 0.011), Vector2(-0.021, 0.011)]), 0.05, 0, 0, 0, TIN.darkened(0.05 * (k % 3)), MB.GOLD)
+					b.extrude(PackedVector2Array([Vector2(-0.026, 0), Vector2(0.026, 0), Vector2(0.021, 0.011), Vector2(-0.021, 0.011)]), 0.05, 0, 0, 0, TIN.darkened(0.1 + 0.05 * (k % 3)), MB.GOLD)
 				_at(b, o, Vector3(bx, by, 0.0))
 				for z: float in [-0.03, 0.03]:   # two turns of rattan round each column, and one round the lot
-					b.box(0.062, 0.064, 0.006, 0, -0.002, z, CANE, MB.COL)
-				b.box(0.008, 0.066, 0.118, 0, -0.003, 0, CANE.darkened(0.12), MB.COL)
+					b.box(0.062, 0.064, 0.006, 0, -0.002, z, CANE, MB.ROPE)
+				b.box(0.008, 0.066, 0.118, 0, -0.003, 0, CANE.darkened(0.12), MB.ROPE)
 			b.base = o
 		"bijih":   # a carrying basket of mengkuang leaf heaped with dark ore
 			_basket(b, 0.065, 0.1, 0.056 + 0.006 * s, Color(0.66, 0.62, 0.36))
-			b.sph(0.088, 0, 0.049 + 0.006 * s, 0, ORE, MB.STONE, Vector3(1, 0.42 + 0.1 * s, 1), 8, 4)
+			b.sph(0.088, 0, 0.049 + 0.006 * s, 0, ORE, MB.EARTH, Vector3(1, 0.42 + 0.1 * s, 1), 8, 4)
 			var n := 7 + s * 3
 			for k in n:
 				var a := k * 2.4
 				var q := 0.018 + 0.05 * float(k % 3) / 2.0
 				var y := 0.066 + 0.009 * s + 0.018 * (1.0 - float(k % 3) / 2.0) * (1.0 + 0.5 * s)
-				b.sph(0.017 + 0.004 * (k % 2), cos(a) * q, y, sin(a) * q, ORE.lightened(0.06 * (k % 3)), MB.STONE, Vector3(1.1, 0.8, 1.0), 5, 3, 0.3, k)
+				b.sph(0.017 + 0.004 * (k % 2), cos(a) * q, y, sin(a) * q, ORE.lightened(0.06 * (k % 3)), MB.CRAG, Vector3(1.1, 0.8, 1.0), 5, 3, 0.3, k)
 			for k in 3 + s:   # the glint of the tin in it
 				var a := 0.9 + k * 1.7
 				b.sph(0.0075, cos(a) * 0.04, 0.088 + 0.012 * s, sin(a) * 0.04, Color(0.93, 0.95, 1.0), MB.GOLD, Vector3.ONE, 4, 3)
