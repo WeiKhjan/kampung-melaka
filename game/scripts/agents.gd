@@ -1118,6 +1118,8 @@ func _gait(u: Unit) -> String:
 
 ## tavern: the way home is not walked in one go. true = standing just now (see _tipsy_stop).
 func _tipsy_way(u: Unit, dt: float) -> bool:
+	if u.director == g.fest and g.run == null:
+		return false   # (called to a feast or a funeral: nobody plays the stop out there, they would stand for good)
 	if u.tip_t > 0.0:
 		return true
 	if u.role != "villager" or u.visit != null or u.pi >= u.path.size() - 1 or u.vel < 0.2:

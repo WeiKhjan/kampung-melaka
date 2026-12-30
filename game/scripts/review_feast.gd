@@ -99,6 +99,22 @@ static func _scenes(m: Node, g: Game, f: Festival) -> void:
 	_ok(a != null, "a scene at the hall on the feast day")
 	if a == null:
 		return
+	var merry: Array[Festival.Part] = []
+	for p in a.parts:
+		if p.extra == "" and p.u.role == "villager" and merry.size() < 4:
+			merry.append(p)
+			p.u.pos = g.door(p.u.home if p.u.home != null else g.find("istana"))
+			p.u.tipsy = D.CUPS_MAX
+			p.u.tip_next = 1.0
+			f.send(p, p.goal, a.v)
+	var secs := 0.0
+	while secs < 90.0 and merry.any(func(p: Festival.Part) -> bool: return a.parts.has(p) and p.mode == Festival.GO):
+		g.sky.t = 0.4
+		secs += await Review._frame(m)
+	var there := merry.filter(func(p: Festival.Part) -> bool: return p.mode == Festival.AT).size()
+	_ok(merry.size() > 0 and there == merry.size(), "whoever comes to it from their cups gets there: %d of %d, in %d s" % [there, merry.size(), int(secs)])
+	for p in merry:
+		p.u.tipsy = 0
 	var n := a.parts.size()
 	var at := _elsewhere(g, hall)
 	_ok(at.x >= 0 and g.move(hall, at.x, at.y), "the hall is moved in the middle of it")
