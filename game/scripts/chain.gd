@@ -25,6 +25,7 @@ const WORDS := {
 	"ships": ["trade", "商船", "Ships", "Kapal dagang"],
 	"cheaper": ["build", "盖房更省", "Cheaper building", "Binaan lebih murah"],
 	"beds": ["bed", "床位", "Beds", "Katil"],
+	"homes": ["home", "家家户户", "Homes", "Rumah"],   # every household's water jar (HomeWater)
 	"newcomers": ["people", "新村民", "New villagers", "Penduduk baharu"],
 	"hands": ["worker", "更多人手", "More hands", "Tenaga kerja"],
 	"space": ["box", "更大的仓库", "Bigger stores", "Stor lebih besar"],
@@ -184,6 +185,8 @@ static func uses(r: String) -> Array:
 			best += 1
 	if few.size() * 2 >= all:
 		out.append("building")
+	if r == "air" and HomeWater.used:
+		out.append("homes")
 	out.append_array(SAYS.get(r, []))
 	for id: String in users(r)[1]:
 		out.append("b:" + id)
@@ -225,6 +228,8 @@ static func steps(id: String, g: Game = null) -> Array:
 		else:
 			out.append(uses(r))
 	elif def.has("pop"):
+		if HomeWater.used:
+			out.append(["air"])   # the household's water jar
 		out.append_array([["beds"], ["newcomers"], ["hands"]])
 	elif def.has("store"):
 		out.append_array([["space"], ["any_good"]])
@@ -287,6 +292,12 @@ static func lack(g: Game, b: Game.Bld) -> Dictionary:
 	if g.works.is_site(b) or b.woe != "":
 		return {}
 	var def: Dictionary = D.B[b.id]
+	if def.has("pop"):   # a home: its water jar is empty (HomeWater); somebody is on the way with water, or there is none to fetch
+		if not g.homewater.short(b):
+			return {}
+		return {"marks": ["air"], "say": t("come" if g.homewater.out_of(b) > 0 else "wait", [_names(["air"], "")])}
+	if b.id == "perigi" and g.homewater.shorts() > 0:
+		return {"marks": [], "say": g.homewater.short_line()}
 	if b.id == "gelanggang":   # wounded warriors waiting there for a bed (Wounded): how many, and what would help
 		var hurt := Wounded.say(g)
 		return {"marks": [], "say": hurt} if hurt != "" else {}
