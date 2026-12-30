@@ -7,7 +7,7 @@ extends RefCounted
 
 ## scene -> [the feast, the hour, its class]
 const SCENES := {"pan": ["raya:eve", 0.2], "ketupat": ["raya:eve", 0.23], "lemang": ["raya:eve", 0.19], "likur3": ["", 0.475], "likur2": ["", 0.475], "moon": ["raya:eve", 0.468], "drum": ["raya:eve", 0.5],
-	"arch": ["raya:eve", 0.52], "rounds": ["raya:eve", 0.625], "pardon": ["raya", 0.09], "shares": ["haji", 0.06], "soup": ["haji", 0.23]}
+	"arch": ["raya:eve", 0.52], "rounds": ["raya:eve", 0.625], "pardon": ["raya", 0.09], "shares": ["haji", 0.06], "soup": ["haji", 0.23], "was_eve": ["raya:eve", 0.5]}
 const STEP := 1.0 / 20.0
 
 static func make(f: Festival, id: String) -> Festival.Act:
@@ -24,6 +24,7 @@ static func make(f: Festival, id: String) -> Festival.Act:
 		"pardon": return RayaDay.pardon(f)
 		"shares": return RayaDay.shares(f)
 		"soup": return RayaDay.soup(f)
+		"was_eve": return FestActs.raya_eve(f)      # (what stood here before, and still does in a run: to compare)
 	return null
 
 static func stage(m: Node, id: String, hour := -9.0) -> Festival.Act:
@@ -61,6 +62,8 @@ static func strip(m: Node, spec: String, file: String) -> void:
 	m.ui.visible = false
 	if m.arg("says") == "":
 		m.walk.talk_layer.modulate.a = 0.0
+	if m.arg("saver") != "":
+		Prefs.low = true
 	var k := 0
 	for one: String in spec.split(","):
 		var s := one.split(":")
@@ -110,6 +113,16 @@ static func strip(m: Node, spec: String, file: String) -> void:
 				if u.director == null and u.node.visible and u.pos.distance_to(Vector2(a.mid.x, a.mid.z)) < 1.1:
 					print("  passer-by: %s %s, %s, %s, off %s, role %s, look %s" % [u.kind, u.state, u.anim, str(u.pos - Vector2(a.mid.x, a.mid.z)), str(u.off), u.role, str(u.rite)])
 		print("RAYA %s: clock %.1f, %d people, %d props, draw calls %d" % [one, tale.clock if tale != null else a.t, a.parts.size(), a.props.size(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		if m.arg("bare") != "":   # --bare=1: and how many the same view has without its people and things
+			var all := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+			for n: Node3D in a.props:
+				n.visible = false
+			for p: Festival.Part in a.parts:
+				p.u.node.visible = false
+			for e in 3:
+				await RenderingServer.frame_post_draw
+			var bare := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+			print("RAYA %s: %d draw calls are the story's" % [s[0], all - bare])
 		out.save_png(file.trim_suffix(".png") + ("" if spec.split(",").size() == 1 else "-%d" % k) + ".png")
 		k += 1
 
@@ -169,7 +182,7 @@ static func check(m: Node) -> void:
 	for k in 8:
 		await m.get_tree().process_frame
 	_ok(g.run == null and RayaNights.yards(f).size() >= 2 and g.find("masjid") != null, "a kampung with a mosque and %d Malay yards" % RayaNights.yards(f).size())
-	for part: Callable in [_hours, _lamps, _eve, _day, _haji, _run_as_ever]:
+	for part: Callable in [_hours, _lamps, _eve, _day, _haji, _saver, _run_as_ever]:
 		if m.arg("only") == "" or m.arg("only") == part.get_method().trim_prefix("_"):   # --only=eve: a part of it, while building
 			part.call(m)
 	f.stop_all(true)
@@ -378,6 +391,31 @@ static func _hours(m: Node) -> void:
 			least = minf(least, left)
 			said.append("%.3f: %.0f s and %.0f over" % [p[0], a.length, left])
 	_ok(said.size() >= 10 and least > 0.5, "each story has the time to end by itself, however long its people take to come: %s" % ", ".join(said))
+
+## In Saver fewer come and nothing smokes, and each story still gets to its end.
+static func _saver(m: Node) -> void:
+	var f: Festival = m.game.fest
+	var was := Prefs.low
+	var said: PackedStringArray = []
+	var most := 0
+	var fewer := true
+	for id: String in ["pan", "ketupat", "arch", "rounds", "pardon", "shares", "soup"]:
+		Prefs.low = false
+		var full := _cast(make(f, id))
+		Prefs.low = true
+		var a := make(f, id)
+		var few := _cast(a)
+		said.append("%s %d (%d)" % [id, few, full])
+		most = maxi(most, few)
+		fewer = fewer and few <= full
+	var end := _play(m, "pan", func(_a: Staged.Tale, _c: float) -> void: pass) as RayaNights.Pan
+	_ok(fewer and most <= 7, "in Saver fewer come: %s" % ", ".join(said))
+	_ok(end != null and is_equal_approx(end.packs.total, 6.0) and end.pan._steam == null, "and the pan still gives its six parcels, without steam")
+	f.stop_all(true)
+	Prefs.low = was
+
+static func _cast(a: Festival.Act) -> int:
+	return (a as Staged.Tale).marks.size() if a is Staged.Tale else 0
 
 static func _run_as_ever(m: Node) -> void:
 	var g: Game = m.game

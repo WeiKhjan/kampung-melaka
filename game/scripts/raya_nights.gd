@@ -666,7 +666,7 @@ static func shore(f: Festival, near: Vector2) -> Vector2:
 	var best := Vector2(-1, -1)
 	var bs := 1e9
 	var sea := PackedVector2Array()
-	for k in [2, 4, 6]:
+	for k in range(1, 7):
 		for e: float in [-0.75, 0.0, 0.35]:
 			sea.append(way.rotated(e) * k)
 	for ring in 4:   # the near ones first: a good place soon found spares looking closely at the many far off
@@ -681,8 +681,8 @@ static func shore(f: Festival, near: Vector2) -> Vector2:
 					continue
 				var wet := 0      # (water is asked for first: it costs next to nothing and tells the most)
 				for e in sea:
-					wet += int(f.g.terrain.tile(int(c.x + e.x), int(c.y + e.y)) == Terrain.WATER)
-				s += 22.0 * maxf(0.0, 2.0 - wet) / 2.0
+					wet += int(f.g.terrain.tile(floori(c.x + e.x), floori(c.y + e.y)) == Terrain.WATER)
+				s += 22.0 * maxf(0.0, 4.0 - wet) / 4.0
 				if s > bs or not f.free_at(c):
 					continue
 				for q: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1)]:
@@ -717,6 +717,7 @@ class Moon extends Kampung:
 		moon.position = Vector3(v.o.x + g.x, f.g.terrain.walk_y(v.o.x, v.o.y) + 1.12, v.o.y + g.y)
 		moon.mesh = ModelsRaya.crescent()
 		moon.material_override = moon.mesh.surface_get_material(0).duplicate()
+		moon.material_override.render_priority = 20      # (after the water, which it may stand before)
 		moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	func stage(c: float, _dt: float) -> void:
 		if not is_instance_valid(moon):
