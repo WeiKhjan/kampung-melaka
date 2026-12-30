@@ -55,7 +55,7 @@ static func _grid(b: Game.Bld, key: String, as_seen: bool) -> Grid:
 	g.gh = g.h + 2 * ROUND
 	g.bits.resize(g.gw * g.gh)
 	g.tops.resize(g.gw * g.gh * TALL)
-	g.mesh = b.mesh.mesh as ArrayMesh
+	g.mesh = b.mesh.mesh as ArrayMesh if b.mesh != null else Models.mesh(b.id, b.lvl, b.variant)   # (still being built: as it will stand)
 	if b.id == "kandang" and not as_seen:   # the pen's yard is walked as it always was (Models._kandang_ways), whatever stands in it now
 		g.mesh = Models.mesh("kandang_ways", b.lvl)
 	if g.mesh == null:
