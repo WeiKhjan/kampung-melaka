@@ -644,6 +644,10 @@ func _ready() -> void:
 			await ReviewRivers.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "taboh":   # the day of Gawai: the four players, guests at the ladder, one dancer at a time (ReviewTaboh)
+			await ReviewTaboh.check(self)
+			get_tree().quit()
+			return
 		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture
 			ReviewSultan.stage(self, arg("sultan"))
 		if arg("court") != "":   # review: --court=<gajah|litter>:<part of the outing>[:<seconds into it>[:<hour>]]: the court out on a feast day, for a picture

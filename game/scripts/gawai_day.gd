@@ -583,10 +583,11 @@ class Ring extends Staged.Tale:
 		if u > 7.0 or a == null or c == null:
 			n.position = down
 			return
+		var at_tree := world(hung.x, ground + 0.47, hung.y)
 		if a.mode != Festival.AT and u < 5.5:   # (on the way it is in the dancer's arms)
 			n.visible = u < 2.0
+			n.position = at_tree
 			return
-		var at_tree := world(hung.x, ground + 0.47, hung.y)
 		if u < 2.4:
 			var w := Anim.hill(u, 0.6, 1.1, 1.4, 2.4)
 			n.position = at_tree.lerp(hands._front(a), smoothstep(1.3, 2.1, u))
