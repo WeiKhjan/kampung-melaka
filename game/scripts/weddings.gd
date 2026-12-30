@@ -124,6 +124,7 @@ static func ribbon_piece(col: Color) -> ArrayMesh:   # one long, to be stretched
 class Day extends GuestRow.Visits:
 	var c := ""                 # the community
 	var y := 0.0                # the floor of the square
+	var focus := Vector2.INF    # what the camera looks at, in a yard
 	var _worn: Array = []       # [unit] who have been given fine clothes for it
 	var _rain: Array = []
 	func _init() -> void:
@@ -145,6 +146,8 @@ class Day extends GuestRow.Visits:
 	func floor_at(_p: Vector2) -> float:
 		return y
 	func stage(c_: float, dt: float) -> void:
+		if focus != Vector2.INF:
+			mid = world(focus.x, 0.0, focus.y)
 		for r: String in role:
 			var p := part(r)
 			if p == null or not score.has(r):
@@ -309,12 +312,8 @@ static func next_pair(f: Festival) -> Array:
 	var b := g.agents.by_pid(int(t[2]))
 	return [a, b] if f.threads._free(a) and f.threads._free(b) and not Agents.family(a, b) and not a.fem and b.fem else []
 
-static func yard_of(f: Festival, bride: Agents.Unit) -> Festival.Venue:   # the yard nearest to her door
-	var best: Festival.Venue = null
-	for v: Festival.Venue in f.yards(["melayu"]):
-		if best == null or (bride != null and bride.home != null and v.at(1.0, 3.0).distance_to(f.g.door(bride.home)) < best.at(1.0, 3.0).distance_to(f.g.door(bride.home))):
-			best = v
-	return best
+static func yard_of(f: Festival, bride: Agents.Unit) -> Festival.Venue:
+	return FirstDays.yard(f, "melayu", bride.home if bride != null else null)
 
 static func henna(f: Festival, c: String, pair: Array) -> Festival.Act:
 	var v := yard_of(f, pair[1])
@@ -327,6 +326,8 @@ static func henna(f: Festival, c: String, pair: Array) -> Festival.Act:
 	a.comms = [c]
 	a.dress = c
 	a.ends = HENNA_HOURS[1]
+	a.focus = Vector2(1.2, 2.9)
+	a.tufts = TamilMornings.YARD
 	a.length = 72.0
 	a.things = [[ModelsHands.mesh("henna_mat"), PILLOW.x, 2.56, 0.0], [ModelsHands.mesh("henna_pillow"), PILLOW.x, PILLOW.y, 0.0, 0.013], [ModelsHands.mesh("henna_dish"), 0.8, 2.86, 0.0, 0.013], [ModelsHands.mesh("screen"), 2.1, 2.42, 0.0]]
 	a.marks = [who("bride", Vector2(PILLOW.x, 2.46), FRONT, "hd_pillow", _person(pair[1], {"seat": "floor", "y": 0.045, "garb": Outfits.id(c, true, 2)})),

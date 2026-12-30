@@ -22,12 +22,54 @@ const LEFT := FestActs.LEFT
 const BANGLE_HOURS := [0.2, 0.32]
 const BANGLE_GAP := 9        # days from one bangle day to the next, at the least
 
-static func yard(f: Festival, c: String) -> Festival.Venue:
-	var ys := f.yards([c])
-	return ys[f.g.day % ys.size()] if not ys.is_empty() else null
+## Open ground of three tiles by two near a door of theirs, `home` first of all: the nearest that the camera sees well.
+## (Festival.yards takes the nearest to the middle of the kampung, and there a roof is often in the way.)
+static func yard(f: Festival, c: String, home: Game.Bld = null) -> Festival.Venue:
+	var key := "hands:%s:%s" % [c, Events.key(home) if home != null else ""]
+	if f._venue.has(key):
+		return f._venue[key]
+	var spots: Array = []       # [how far, tile]
+	var seen := {}
+	for b in f.homes([c]):
+		if b.id == "istana":
+			continue
+		var dr := f.g.door(b)
+		for j in range(int(dr.y) - 6, int(dr.y) + 6):
+			for i in range(int(dr.x) - 7, int(dr.x) + 6):
+				var t := Vector2i(i, j)
+				if seen.has(t):
+					continue
+				seen[t] = true
+				var free := true
+				for q in 6:
+					if not f.free_at(Vector2(i + q % 3 + 0.5, j + q / 3 + 0.5)):
+						free = false
+						break
+				if free:
+					var path := 0.0
+					for q in 6:
+						path += 0.35 * float(f.g.occ.has(t + Vector2i(q % 3, q / 3)))   # rather beside the path than on it
+					spots.append([Vector2(i + 1.5, j + 1.0).distance_to(dr) + path + (0.0 if home == null or b == home else 3.0), t])
+	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	var best: Festival.Venue = null
+	var least := 1e9
+	for e: Array in spots.slice(0, 48):
+		var v := Festival.Venue.new()
+		v.w = 2.0
+		v.d = 2.0
+		v.o = Vector2(e[1].x + 0.5, e[1].y - 2.0)
+		var s := TamilMornings.shade(f, v) * 1.2 + float(e[0]) * 0.6
+		if s < least:
+			least = s
+			best = v
+	if best == null:
+		var ys := f.yards([c])
+		best = ys[0] if not ys.is_empty() else null
+	f._venue[key] = best
+	return best
 
-static func _made(a: Weddings.Day, f: Festival, c: String) -> Weddings.Day:
-	var v := yard(f, c)
+static func _made(a: Weddings.Day, f: Festival, c: String, home: Game.Bld = null) -> Weddings.Day:
+	var v := yard(f, c, home)
 	if v == null:
 		return null
 	a.f = f
@@ -37,6 +79,8 @@ static func _made(a: Weddings.Day, f: Festival, c: String) -> Weddings.Day:
 	a.dress = c
 	a.y = 0.0
 	a.ends = 0.44
+	a.focus = Vector2(1.15, 2.95)
+	a.tufts = TamilMornings.YARD
 	return a
 
 ## The entry of today's child in Events.births: [day, community, girl, name number, parent's number], [] if it is not known.
@@ -77,7 +121,7 @@ const WHISPER := [6.0, 9.2, 12.4]
 const ALOUD := 17.0
 
 static func visit(f: Festival, c: String) -> Festival.Act:
-	var a := _made(Visit.new(), f, c) as Visit
+	var a := _made(Visit.new(), f, c, f.events.house(str(f.events.now.get("home", "")))) as Visit
 	if a == null:
 		return null
 	var e := child(f, c)
@@ -213,7 +257,7 @@ static func ring(k: int, r: float) -> Vector2:
 	return RING + Vector2(cos(a), sin(a)) * r
 
 static func snips(f: Festival) -> Festival.Act:
-	var a := _made(Snips.new(), f, "melayu") as Snips
+	var a := _made(Snips.new(), f, "melayu", f.events.house(str(f.events.now.get("home", "")))) as Snips
 	if a == null:
 		return null
 	var e := child(f, "melayu")
@@ -327,7 +371,7 @@ static func expecting(f: Festival, c: String) -> Agents.Unit:
 	return best
 
 static func bangles(f: Festival) -> Festival.Act:
-	var a := _made(Bangles.new(), f, "india") as Bangles
+	var a := _made(Bangles.new(), f, "india", expecting(f, "india").home if expecting(f, "india") != null else null) as Bangles
 	if a == null:
 		return null
 	var who := Weddings.who

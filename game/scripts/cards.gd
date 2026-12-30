@@ -612,9 +612,9 @@ const CARDS := {
 		"group": "festival",
 		"title": ["马来婚礼", "A Malay Wedding", "Majlis Perkahwinan"],
 		"body": [
-			"在马来婚礼上，新郎新娘是「一日君王」（raja sehari）。新郎在弓邦鼓的鼓声中列队而来，前头有人高举「椰花杆」（bunga manggar）——一根根顶端缀满亮丽花穗的长杆。接着新人并坐在装饰华丽的礼台上，这叫「并坐礼」（bersanding），长辈上前洒香水为他们祝福。",
-			"At a Malay wedding the bride and groom are 'raja sehari', king and queen for a day. The groom arrives in procession to the beat of kompang drums, behind bearers carrying bunga manggar, tall poles of glittering palm blossom. The couple then sit in state on a decorated dais, the bersanding, while elders sprinkle them with scented water in blessing.",
-			"Dalam perkahwinan Melayu, pengantin ialah raja sehari. Pengantin lelaki tiba berarak diiringi paluan kompang, didahului pembawa bunga manggar yang tinggi dan berkilauan. Kedua-dua mempelai kemudian bersanding di atas pelamin yang dihias indah, sementara orang tua-tua merenjis air mawar sebagai tanda restu.",
+			"在马来婚礼上，新郎新娘是「一日君王」（raja sehari）。新郎在弓邦鼓的鼓声中列队而来，前头有人高举「椰花杆」（bunga manggar）——一根根顶端缀满亮丽花穗的长杆。接着新人并坐在装饰华丽的礼台上，这叫「并坐礼」（bersanding），长辈上前洒香水为他们祝福。今天有些人家不洒香水，只送上祝福的话。",
+			"At a Malay wedding the bride and groom are 'raja sehari', king and queen for a day. The groom arrives in procession to the beat of kompang drums, behind bearers carrying bunga manggar, tall poles of glittering palm blossom. The couple then sit in state on a decorated dais, the bersanding, while elders sprinkle them with scented water in blessing. Some families today leave out the sprinkling and give their good wishes in words.",
+			"Dalam perkahwinan Melayu, pengantin ialah raja sehari. Pengantin lelaki tiba berarak diiringi paluan kompang, didahului pembawa bunga manggar yang tinggi dan berkilauan. Kedua-dua mempelai kemudian bersanding di atas pelamin yang dihias indah, sementara orang tua-tua merenjis air mawar sebagai tanda restu. Sesetengah keluarga kini tidak merenjis dan memberi restu dengan kata-kata sahaja.",
 		],
 	},
 	"national": {

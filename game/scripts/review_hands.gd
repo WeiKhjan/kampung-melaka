@@ -122,7 +122,7 @@ static func tell(g: Game, tale: Staged.Tale) -> void:
 	for r: String in tale.role:
 		var p: Festival.Part = tale.role[r]
 		var l := g.fest._local(tale.v, p.u.pos)
-		print("   %s %s%s age %d mode %d %s seat '%s' at %.2f,%.2f lift %.2f %s %s" % [r, p.u.kind, " extra " + p.extra if p.extra != "" else "", p.u.age, p.mode, p.anim, p.seat, l.x, l.y, p.u.lift, (p.u.node.get_meta(&"rig") as Anim.Rig).dress_g, str(p.items)])
+		print("   %s %s%s age %d mode %d %s seat '%s' at %.2f,%.2f lift %.2f %s %s" % [r, p.u.kind, " extra " + p.extra if p.extra != "" else "", p.u.age, p.mode, p.anim, p.seat, l.x, l.y, p.u.lift, (p.u.node.get_meta(&"rig") as Anim.Rig).dress_g + ("" if p.u.node.visible else " UNSEEN"), str(p.items)])
 
 # ---------- the check ----------
 
@@ -144,6 +144,8 @@ static func check(m: Node) -> void:
 	g.set_process(false)
 	g.fest.set_process(false)
 	pace = 0.1
+	if m.arg("slow") != "":
+		pace = STEP
 	if m.arg("trace") != "":   # --trace=tamil:3:24:5
 		var s: PackedStringArray = m.arg("trace").split(":")
 		var a := stage(m, s[0])
