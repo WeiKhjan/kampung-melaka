@@ -165,6 +165,7 @@ static func _joss(b: MB, x: float, y: float, z: float, h: float, n := 3) -> void
 		var p := Vector3(x, y + h * (1.0 - 0.1 * (k % 2)), z) + o * 1.7
 		b.tube(PackedVector3Array([Vector3(x, y, z) + o * 0.6, p]), 0.0038, Color(0.74, 0.1, 0.07), MB.COL, 3, -1.0, 0.2, false)
 		b.cyl(0.0, 0.0065, 0.016, p.x, p.y - 0.002, p.z, Color(1.0, 0.5, 0.15), MB.FIRE, 3)
+	b.smoke(x, y + h, z, Smoke.INCENSE, 0.5, 0.75)
 
 ## Red candle with a small flame that lights the night.
 static func _candle(b: MB, x: float, y: float, z: float, h: float, r := 0.009) -> void:

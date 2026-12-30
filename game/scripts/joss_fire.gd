@@ -42,6 +42,7 @@ var g: Game
 var sheets: Array = []      # [seconds, from, to, turn, number, silver]
 var _mat: ShaderMaterial
 var _smoke: ShaderMaterial
+var _thread: MeshInstance3D
 var _papers: MultiMesh
 var _joss: MultiMesh
 var _light: OmniLight3D
@@ -272,21 +273,13 @@ func _init(game: Game, kind: String, number: int, sticks_at: Vector3) -> void:
 	var f := _put(flames(9, 0.125, 0.27, 4 if Prefs.low else 12, 3 if Prefs.low else 9))
 	f.position.y = 0.024 if kind == "ring" else 0.05
 	f.material_override = _mat
+	_smoke = Smoke.material().duplicate()   # (the smoke of every hearth, but it follows this fire)
+	_smoke.set_shader_parameter("amount", 0.0)
+	_put(Smoke.mesh([[Vector3(0.0, 0.2, 0.0), Smoke.HEARTH, 0.8, 1.0], [Vector3(0.05, 0.16, -0.03), Smoke.HEARTH, 0.55, 0.7]], false, _smoke))
+	_thread = _put(Smoke.mesh([[sticks_at + Vector3(0.0, 0.13, 0.0), Smoke.INCENSE, 0.6, 1.0]], false, _smoke))   # and a thread from the joss sticks
+	_thread.visible = false
 	if Prefs.low:
 		return
-	_smoke = ShaderMaterial.new()
-	_smoke.shader = load("res://shaders/fx_smoke.gdshader")
-	_smoke.set_shader_parameter("rise", 1.35)
-	_smoke.set_shader_parameter("speed", 0.17)
-	var at := PackedVector3Array()
-	var sizes := PackedFloat32Array()
-	for k in 7:
-		at.append(Vector3(0.03 * sin(k * 2.0), 0.26, 0.03 * cos(k * 2.0)))
-		sizes.append(0.15)
-	for k in 5:   # and a thread from the joss sticks
-		at.append(sticks_at + Vector3(0.0, 0.13, 0))
-		sizes.append(0.045)
-	_put(Fx._puffs(at, sizes, _smoke, AABB(Vector3(-1.5, 0, -1.5), Vector3(3.5, 2.2, 3.0))))
 	if Agents.HEADLESS:
 		return
 	_light = OmniLight3D.new()
@@ -380,9 +373,11 @@ func tick(dt: float) -> void:
 	_mat.set_shader_parameter("flare", flare * minf(1.0, heat * 2.0))
 	_mat.set_shader_parameter("loose", 1.0 - 0.7 * clampf(rain * 2.0, 0.0, 1.0))
 	if _smoke != null:
-		_smoke.set_shader_parameter("amount", (0.36 + 0.18 * flare) * minf(1.0, heat * 1.5 + (0.35 if leaving >= 0.0 and leaving < 14.0 else 0.0)))
-		var c := lerpf(0.86, 0.36, night)
-		_smoke.set_shader_parameter("tint", Vector3(c, c * 0.98, c * (0.96 + 0.1 * night)))
+		_thread.visible = _joss.visible_instance_count > 0
+		_smoke.set_shader_parameter("amount", (0.75 + 0.35 * flare) * minf(1.0, heat * 1.5 + (0.35 if leaving >= 0.0 and leaving < 14.0 else 0.0)) * (0.75 if Prefs.low else 1.0))
+		var tint: Variant = Smoke.mat.get_shader_parameter("tint") if Smoke.mat != null else null   # the light of the hour (Fx)
+		if tint != null:
+			_smoke.set_shader_parameter("tint", tint)
 	if _light != null:
 		var beat := 0.86 + 0.09 * sin(_t * 9.0) + 0.07 * sin(_t * 23.0 + 1.3)
 		_light.light_energy = heat * (0.35 + 1.5 * night) * beat * (1.0 + flare * 0.55)
@@ -400,8 +395,8 @@ func _process(dt: float) -> void:   # (left alone: nobody else moves it any more
 
 const FIRE := Vector2(1.55, 3.3)     # in the coordinates of a yard (Festival.yards: free ground x -0.5..2.5, z 2..4)
 const TABLE := Vector2(0.2, 2.6)
-const PRAY := Vector2(0.2, 3.08)
-const SEAT := Vector2(0.72, 3.46)    # who folds
+const PRAY := Vector2(-0.12, 2.98)
+const SEAT := Vector2(0.82, 3.52)    # who folds
 const AWAY := 0.35                   # from the middle of the fire to whoever feeds it
 
 class Yard extends FestActs.Scene:
@@ -540,7 +535,7 @@ static func yards(f: Festival) -> Festival.Act:
 		return s
 	hs.sort_custom(func(a: Festival.Venue, b: Festival.Venue) -> bool: return hid.call(a) < hid.call(b))
 	for k in mini(2 if Prefs.low else 3, hs.size()):
-		if k > 0 and hid.call(hs[k]) > 1.6:
+		if k > 0 and hid.call(hs[k]) > 1.0:
 			break   # (behind a tower nobody would see it)
 		var l: Array = []
 		var a := Vector2(FIRE.x - AWAY, FIRE.y)
@@ -558,7 +553,7 @@ static func yards(f: Festival) -> Festival.Act:
 		if k != 1:
 			l.append(FestActs.m(SEAT.x, SEAT.y, 0.55, "joss_fold", {"who": "own", "fem": 1}))
 		if k == 0 and not Prefs.low:
-			l.append(FestActs.m(-0.32, 3.42, FestActs.RIGHT * 0.95, "joss_regard", {"who": "guest", "own": true}))
+			l.append(FestActs.m(-0.42, 3.55, FestActs.RIGHT * 0.95, "joss_regard", {"who": "guest", "own": true}))
 		var things: Array = [[ModelsStage.mesh("ghost_table"), TABLE.x, TABLE.y, 0.0]]
 		if k == 0:
 			things.append([FestActs.stool(), FIRE.x - 0.02, FIRE.y - AWAY, 0.0])

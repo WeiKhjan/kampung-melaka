@@ -145,7 +145,7 @@ static func _slow(high: float) -> float:
 ## How tall the tree of a tile is.
 func _height(tile: Vector2i) -> float:
 	var e := _tree(tile)
-	return 0.0 if e.is_empty() else (e[0] as MultiMesh).mesh.get_aabb().end.y * (e[2] as Transform3D).basis.get_scale().y
+	return 0.0 if e.is_empty() else g.terrain.high(e[0]) * (e[2] as Transform3D).basis.get_scale().y
 
 ## Which way the tree of a tile fell (or would, felled from there).
 func fell_dir(tile: Vector2i, from: Vector2) -> Vector2:
@@ -359,8 +359,7 @@ func _start_fall(tile: Vector2i, from: Vector2, job: Job, real: bool) -> void:
 	f.real = real
 	var mm: MultiMesh = e[0]
 	var xf: Transform3D = e[2]
-	var box := mm.mesh.get_aabb()
-	f.high = box.end.y * xf.basis.get_scale().y
+	f.high = g.terrain.high(mm) * xf.basis.get_scale().y
 	f.slow = _slow(f.high)
 	var c: Vector2 = g.terrain.trunk(tile.x, tile.y)[0]
 	var girth: float = g.terrain.trunk(tile.x, tile.y)[1]

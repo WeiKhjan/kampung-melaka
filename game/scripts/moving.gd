@@ -246,28 +246,38 @@ func claimed(b: Game.Bld, but: Sledge) -> bool:
 func holds(b: Game.Bld) -> bool:
 	if sledges.is_empty() or g.hungry or not g.piles.on() or g.piles._asked.has(b.uid):
 		return false   # (nor when the player has asked for the pile to be brought in: then it is, at once)
+	# (every worker at every site asks this in every step: whether a sledge has to do with the site at all comes first,
+	# whether the stores want the good, for which the whole town is gone through, last)
+	var out := false
+	for s in sledges:
+		if s.src == b and s.state != Sledge.PARKED and s.state <= Sledge.UNLOAD:
+			out = true
+	if not out and not served.has(b.uid):
+		return false
 	var q := g.piles.unit(b)
 	var r := g.piles.good(b)
-	if q <= 0.0 or g.piles.wanted(r):
+	if q <= 0.0:
 		return false
 	var have := g.stock_of(b, r)
 	if have >= SiteStock.room_max * q - 0.01:
 		return false
 	if r != "emas" and g.cap - float(g.res[r]) < Sledge.FAR_MIN * q:
 		return false   # (the stores have no room for a sledge load: it would not come)
-	for s in sledges:
-		if s.src == b and s.state != Sledge.PARKED and s.state <= Sledge.UNLOAD:
-			return true
-	if have >= (SiteStock.room_max - 1) * q - 0.01:
-		return false   # (all but full, and it has not set out yet)
-	if served.has(b.uid):
+	if not out:
+		if have >= (SiteStock.room_max - 1) * q - 0.01:
+			return false   # (all but full, and it has not set out yet)
 		var s: Sledge = served[b.uid]
-		return is_instance_valid(s) and s.soon() and s._gate_free()
-	return false
+		if not (is_instance_valid(s) and s.soon() and s._gate_free()):
+			return false
+	return not g.piles.wanted(r)
 
 ## The first sledge trip, the first raft: told once, with a glance at it (Firsts keeps what has been seen).
-func first(what: String, where: Callable) -> void:
-	g.firsts.moved(what, where)
+## `who`: the sledge or the raft that says where it is. The notice may stand, or wait its turn behind a page, longer than
+## a raft lives, and what a node says of itself must not be asked, not even whether it is still valid, once the node is
+## gone (the engine then looks in memory that is somebody else's by now): so it is asked through here.
+func first(what: String, who: Node3D, where: Callable) -> void:
+	var id := who.get_instance_id()
+	g.firsts.moved(what, func() -> Vector3: return where.call() if is_instance_id_valid(id) else Vector3.INF)
 
 ## Nobody is seen walking through the buffalo or the sledge: who crosses them is shown going round (only what is seen:
 ## where people are counted to be does not change). Sledge._process, after everybody has been placed.

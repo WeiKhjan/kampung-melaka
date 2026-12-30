@@ -192,6 +192,7 @@ static func post(b: MB, form := true) -> void:
 ## The round shield: split rattan wound ring upon ring and bound, a boss of horn. It faces +z, its grip at the origin.
 static func shield(b: MB, r := 0.088, light := false) -> void:   # (light: see cuirass)
 	var z := 0.02
+	b.backs = false
 	if light:   # its rings are painted on one bowl, ring by ring; the loops for the arm lie against what it leans on
 		var on := [1.0, 0.8, 0.6, 0.4, 0.03]
 		for k in 4:
@@ -201,10 +202,11 @@ static func shield(b: MB, r := 0.088, light := false) -> void:   # (light: see c
 		Models._w_disc(b, Vector3(0, 0, z), Vector3(0, 0, -1), r * 0.97, RATTAN.darkened(0.45), MB.WEAVE, 9)
 		b.lathe(PackedVector2Array([Vector2(r * 1.09, -0.004), Vector2(r * 0.96, 0.009)]), 0, 0, z, HIDE2, MB.ROPE, 9, Vector3(PI * 0.5, 0, 0))   # the bound rim
 		b.sph(0.02, 0, 0, z + 0.031, HORN.lerp(HORN2, 0.3), MB.PEEL, Vector3(1, 1, 0.6), 5, 3)
+		b.backs = true
 		return
 	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.8, 0.012), Vector2(r * 0.45, 0.024), Vector2(0.002, 0.03)]), 0, 0, z, RATTAN.darkened(0.14), MB.WEAVE, 16, Vector3(PI * 0.5, 0, 0))
-	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.8, 0.006), Vector2(r * 0.4, 0.016), Vector2(0.002, 0.02)]), 0, 0, z, RATTAN.darkened(0.42), MB.WEAVE, 14, Vector3(PI * 0.5, 0, 0), 0.0)
-	_back(b, r * 0.97, z - 0.001)
+	b.backs = true
+	_back(b, r * 0.97, z - 0.004)
 	for k in 5:
 		var q := r * (1.0 - 0.17 * k)
 		b.torus(q, 0.0062 if k else 0.0088, 0, 0, z + 0.031 * (1.0 - pow(q / r, 1.7)), HIDE2 if k == 0 else (RATTAN if k % 2 else RED.lerp(RATTAN, 0.25)), MB.ROPE, 18, 4, Vector3(PI * 0.5, 0, 0))
@@ -225,11 +227,13 @@ static func oval(b: MB) -> void:
 	var k := 1.62
 	var r := 0.084
 	b.base = old * Transform3D(Basis.from_scale(Vector3(1, k, 1)), Vector3.ZERO)
+	b.backs = false
 	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.82, 0.012), Vector2(r * 0.45, 0.022), Vector2(0.002, 0.027)]), 0, 0, 0.02, RED, MB.WOOD, 20, Vector3(PI * 0.5, 0, 0))
+	b.backs = true
 	b.torus(r, 0.0075, 0, 0, 0.02, PLATE, MB.IRON, 20, 4, Vector3(PI * 0.5, 0, 0))
 	b.torus(r * 0.62, 0.004, 0, 0, 0.0375, Chars.GOLD, MB.GOLD, 18, 3, Vector3(PI * 0.5, 0, 0))
 	b.base = old
-	_back(b, r * 0.97, 0.019, k)
+	_back(b, r * 0.97, 0.016, k)
 	b.sph(0.026, 0, 0, 0.046, PLATE.lightened(0.08), MB.IRON, Vector3(1, 1, 0.6), 10, 5)
 	for s: float in [-1.0, 1.0]:
 		b.sph(0.0095, 0, s * r * k * 0.68, 0.036, Chars.GOLD, MB.GOLD, Vector3.ONE, 6, 4)
@@ -288,9 +292,10 @@ static func horn_tray(b: MB, x: float, y: float, z: float, r := 0.085) -> void:
 
 ## Hides rolled and tied, lying along x at (x, z).
 static func rolls(b: MB, x: float, z: float, n: int, ln := 0.3) -> void:
+	var row := 3 if n > 3 else 2   # a row on the ground, the rest in the hollows between them
 	for k in n:
-		var up := 1 if k >= 2 else 0
-		var zz := z + ((k % 2) * 0.1 - 0.05 if up == 0 else 0.0)
+		var up := 1 if k >= row else 0
+		var zz := z + ((k - up * row) - (row - 1 - up) * 0.5) * 0.1
 		var y := 0.046 + up * 0.08
 		b.tube(PackedVector3Array([Vector3(x - ln * 0.5, y, zz), Vector3(x + ln * 0.5, y, zz)]), 0.046, HIDE.lerp(RAW, 0.3 * (k % 3)), MB.LEATHER, 9)
 		for s: float in [-0.28, 0.28]:

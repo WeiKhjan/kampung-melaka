@@ -103,6 +103,8 @@ test("what the browser has and is still the newest is not sent again; a new buil
       return p in files ? new Response(files[p], { headers: { etag: '"engine-1"' } }) : new Response("", { status: 404 });
     } };
     const r = await worker.fetch(new Request("http://x" + path, { headers: tag ? { "if-none-match": tag } : {} }), env);
+    // (a browser that keeps the game an hour unasked hands the old one to the new version's store: it always asks, and a 304 is the answer)
+    assert.equal(r.headers.get("cache-control"), "public, no-cache", path);
     return { status: r.status, tag: r.headers.get("etag"), length: (await r.arrayBuffer()).byteLength };
   };
   for (const path of ["/index.pck", "/index.wasm"]) {

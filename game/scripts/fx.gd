@@ -4,7 +4,7 @@ extends Node3D
 ## Purely decorative: reads the sky and the building list, never writes to the game. Off in low quality.
 ## Nearly everything is animated in vertex shaders, so the per-frame script cost is a handful of uniform updates.
 
-# where the smoke comes out, as a share of the building's width / height / depth, and how strong it is
+# the kitchens: where their smoke comes out, as a share of the building's width / (height) / depth, and how big it is
 const SMOKE := {
 	"rumah": [0.36, 0.72, 0.3, 0.8],
 	"istana": [0.22, 0.6, 0.2, 1.1],
@@ -54,9 +54,6 @@ var _pollen: CPUParticles3D
 var _cloud_at := Vector2(3.7, 1.2)
 var _rng := RandomNumberGenerator.new()
 
-static var _smoke: ShaderMaterial
-static var _sea_smoke: ShaderMaterial    # the same, drawn out toward the front (+z) of the building it hangs on
-static var _column: ArrayMesh
 static var _star_mat: StandardMaterial3D
 
 func setup(rig_: CamRig, sky_: DaySky, game_: Game, terrain: Terrain) -> void:
@@ -82,10 +79,7 @@ func setup(rig_: CamRig, sky_: DaySky, game_: Game, terrain: Terrain) -> void:
 func set_low(v: bool) -> void:
 	low = v
 	visible = not v
-	set_process(not v)
 	if v:
-		_smoke_mat().set_shader_parameter("amount", 0.0)
-		_sea_smoke_mat().set_shader_parameter("amount", 0.0)
 		if _mist != null:
 			_mist.set_shader_parameter("amount", 0.0)   # paddies are children of buildings
 		if _pollen:
@@ -98,6 +92,13 @@ func set_low(v: bool) -> void:
 
 func _process(dt: float) -> void:
 	if sky == null:
+		return
+	_scan -= dt
+	if _scan <= 0.0:
+		_scan = 0.5
+		_tend()
+	_breathe()
+	if low:
 		return
 	var day := 1.0 - sky.night
 	var wet := sky.wet
@@ -113,23 +114,7 @@ func _process(dt: float) -> void:
 	pm.set_shader_parameter("gnd_y", Vector2(ey.x, ey.z))
 	pm.set_shader_parameter("cloud_at", _cloud_at)
 	pm.set_shader_parameter("cloud", smoothstep(0.35, 0.9, day) * (1.0 - sky.overcast) * (0.72 + sky.noon * 0.24))
-	# hearths are lit for breakfast and supper, and smoulder in between
-	var t := sky.t
-	var meal := maxf(1.0 - smoothstep(0.03, 0.12, minf(absf(t - 0.04), 1.0 - t)), 1.0 - smoothstep(0.03, 0.14, absf(t - 0.52)))
-	_smoke_mat().set_shader_parameter("amount", lerpf(0.17, 0.5, meal) * (1.0 - wet * 0.5))
-	# smoke and mist take the colour of the hour
-	var lit := sky.env.ambient_light_color.lerp(sky.sun.light_color, 0.62).lerp(Color.WHITE, 0.25)
-	lit = lit * lerpf(1.0, 0.42, sky.night)
-	_smoke_mat().set_shader_parameter("tint", Vector3(lit.r, lit.g, lit.b) * 0.95)
-	for key: String in ["amount", "tint"]:
-		_sea_smoke_mat().set_shader_parameter(key, _smoke_mat().get_shader_parameter(key))
-	if game.day_life != null and game.day_life.lamps.on:   # one kitchen after another, and none by night
-		_smoke_mat().set_shader_parameter("amount", DayLamps.SMOKE * (1.0 - wet * 0.5))
-		_smoke_mat().set_shader_parameter("rise", 1.7 + 0.9 * sky.dawn)   # (cool air: it stands taller)
-		_smoke_mat().set_shader_parameter("plump", 1.0 + 0.45 * sky.dawn)
-	else:
-		_smoke_mat().set_shader_parameter("rise", 1.7)
-		_smoke_mat().set_shader_parameter("plump", 1.0)
+	var lit := _light()
 	# The same warm rim catches the river banks and the gaps in the canopy.
 	var mist_light := sky.env.fog_light_color.lerp(lit, 0.65).lightened(0.16 * day)
 	_mist.set_shader_parameter("tint", Vector3(mist_light.r, mist_light.g, mist_light.b))
@@ -162,10 +147,25 @@ func _process(dt: float) -> void:
 	_leaves.position = Vector3(c.x - 1.5, 2.6, c.z)
 	_fly(dt, fair)
 	_bat_flight(dt)
-	_scan -= dt
-	if _scan <= 0.0:
-		_scan = 0.5
-		_tend()
+
+## The colour of the hour, as smoke and mist take it.
+func _light() -> Color:
+	var lit := sky.env.ambient_light_color.lerp(sky.sun.light_color, 0.62).lerp(Color.WHITE, 0.25)
+	return lit * lerpf(1.0, 0.42, sky.night)
+
+## All smoke and steam (Smoke): how much of it there is at this hour and in this weather, and the light it has. On Saver it
+## goes on, thinner.
+func _breathe() -> void:
+	var m := Smoke.material()
+	var much := DayLamps.SMOKE   # one kitchen after another, and hardly any by night (DayLamps)
+	if game.day_life == null or not game.day_life.lamps.on:
+		# hearths are lit for breakfast and supper, and smoulder in between
+		much = lerpf(0.45, 0.9, DayLamps.meal(sky.t))
+	m.set_shader_parameter("amount", much * (1.0 - sky.wet * 0.35) * (0.75 if low else 1.0))
+	m.set_shader_parameter("tall", 1.0 + 0.4 * sky.dawn)   # (cool air: it stands taller)
+	var lit := _light()
+	var dim := maxf(0.95, 0.36 / maxf(lit.get_luminance(), 0.05))   # (never darker than smoke against a night sky: one still sees it rise)
+	m.set_shader_parameter("tint", Vector3(lit.r, lit.g, lit.b) * dim)
 
 ## Looks after the buildings: gives new ones their smoke, and puts out the fires of those that stand idle.
 func _tend() -> void:
@@ -178,8 +178,10 @@ func _tend() -> void:
 		if b.node == null or not is_instance_valid(b.node):
 			continue
 		if not b.node.has_meta("fx"):
+			if low and b.id == "sawah":   # (no mist on Saver)
+				continue
 			b.node.set_meta("fx", true)
-			attach(b.id, b.lvl, b.node)
+			attach(b.id, b.mesh.mesh if b.mesh != null else null, b.node)
 		_fire(b)
 
 # why the fires of a workplace are out: nobody to tend them, nothing to cook or forge, nowhere to put more, shut, under water
@@ -201,8 +203,8 @@ func _fire(b: Game.Bld) -> void:
 		if is_instance_valid(smoke):
 			(smoke as Node3D).visible = not out
 
-## Hangs the ambient effects of a building (kitchen smoke) on its node, whose origin is the footprint corner.
-static func attach(building_id: String, level: int, node: Node3D) -> void:
+## Hangs the ambient effects of a building (all its smoke in one piece: Smoke) on its node, whose origin is the footprint corner.
+static func attach(building_id: String, model: Mesh, node: Node3D) -> void:
 	if building_id == "sawah" and _mist != null:
 		var fog := MeshInstance3D.new()
 		if _field == null:
@@ -210,21 +212,9 @@ static func attach(building_id: String, level: int, node: Node3D) -> void:
 		fog.mesh = _field
 		fog.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(fog)
-	if not SMOKE.has(building_id):
-		return
-	var w := float(D.B[building_id]["w"])
-	var d := float(D.B[building_id]["d"])
-	var top := Models.mesh(building_id, level, 0).get_aabb().end.y
-	var k: Array = SMOKE[building_id]
-	var mi := MeshInstance3D.new()
-	mi.mesh = _smoke_column()
-	if building_id in SEAWARD:
-		mi.material_override = _sea_smoke_mat()
-	mi.position = Vector3(w * float(k[0]), top * float(k[1]), d * float(k[2]))
-	mi.scale = Vector3.ONE * float(k[3])
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(mi)
-	node.set_meta("smoke", mi)
+	var smoke := Smoke.hang(node, model)
+	if smoke != null:
+		node.set_meta("smoke", smoke)
 
 ## A ring of little gold stars drifting up, for upgrades (Feel). `at` is relative to `node`.
 static func sparkle(node: Node3D, at: Vector3, width: float) -> void:
@@ -451,31 +441,6 @@ static func _puffs(at: PackedVector3Array, sizes: PackedFloat32Array, mat: Mater
 	m.surface_set_material(0, mat)
 	m.custom_aabb = box
 	return m
-
-static func _smoke_mat() -> ShaderMaterial:
-	if _smoke == null:
-		_smoke = ShaderMaterial.new()
-		_smoke.shader = load("res://shaders/fx_smoke.gdshader")
-		_smoke.set_shader_parameter("own", 1.0)   # (each kitchen has its own hour: DayLamps)
-		DayLamps.bind(_smoke)
-	return _smoke
-
-static func _sea_smoke_mat() -> ShaderMaterial:
-	if _sea_smoke == null:
-		_sea_smoke = _smoke_mat().duplicate()
-		_sea_smoke.set_shader_parameter("ahead", 1.0)
-		_sea_smoke.set_shader_parameter("own", 0.0)
-	return _sea_smoke
-
-static func _smoke_column() -> ArrayMesh:
-	if _column == null:
-		var at := PackedVector3Array()
-		var sz := PackedFloat32Array()
-		for k in 9:
-			at.append(Vector3.ZERO)
-			sz.append(0.3 + 0.06 * (k % 3))
-		_column = _puffs(at, sz, _smoke_mat(), AABB(Vector3(-0.8, -0.4, -1.4), Vector3(2.8, 3.8, 2.2)))
-	return _column
 
 static func _swarm(mesh: Mesh, n: int) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()

@@ -381,13 +381,15 @@ static func _penjor(b: MB, x: float, z: float, h: float, dir: Vector3, cols: Arr
 	b.sway = 0.45
 	for k in n:
 		var p := pts[6 - k] if k < 2 else pts[5].lerp(pts[4], 0.6)
-		var old := Models._h_in(b, p.x, p.y, p.z, PI * 0.25)
+		var old := b.base
 		var ln := h * (0.34 - 0.05 * k)
 		var w := 0.075 - 0.008 * k
-		for q in 5:
-			Models._h_card(b, w, ln / 5.0, 0, -ln * (q + 1) / 5.0, 0, cols[(q + k) % cols.size()], MB.COTTON)
-		Models._h_tri(b, w * 1.3, -0.07, 0, -ln, 0, cols[k % cols.size()], MB.COTTON)
-		b.base = old
+		for face: float in [PI * 0.25, PI * 1.25]:   # (cloth has two sides)
+			Models._h_in(b, p.x, p.y, p.z, face)
+			for q in 5:
+				Models._h_card(b, w, ln / 5.0, 0, -ln * (q + 1) / 5.0, 0, cols[(q + k) % cols.size()], MB.COTTON)
+			Models._h_tri(b, w * 1.3, -0.07, 0, -ln, 0, cols[k % cols.size()], MB.COTTON)
+			b.base = old
 	b.sway = 0.0
 
 ## Rice stalk with a heavy nodding ear.
@@ -465,6 +467,7 @@ static func _steamer(b: MB, x: float, z: float, s := 1.0) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.06, 0) * s, Vector2(0.125, 0.045) * s, Vector2(0.13, 0.09) * s, Vector2(0.1, 0.13) * s, Vector2(0.115, 0.145) * s]), x, 0.13 * s, z, Color(0.2, 0.18, 0.18), MB.GLAZE, 9)
 	b.cyl(0.1 * s, 0.075 * s, 0.16 * s, x, 0.265 * s, z, Color(0.86, 0.68, 0.38), MB.WEAVE, 8)
 	b.cyl(0.01 * s, 0.115 * s, 0.075 * s, x, 0.425 * s, z, Color(0.72, 0.52, 0.28), MB.WEAVE, 8)
+	b.smoke(x, 0.48 * s, z, Smoke.STEAM, 0.8 * s)
 
 # ---------- Kadazan-Dusun: the Kaamatan harvest hall ----------
 

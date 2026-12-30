@@ -55,9 +55,9 @@ func give_back(u: Agents.Unit) -> void:
 		if w != null and w.who == u and w.mode == "follow" and w.can_walk(u):
 			w.walk()).call_deferred()
 
-func _free(c: Control) -> void:
-	if c != null and is_instance_valid(c):
-		c.queue_free()
+func _free(c: Variant) -> void:   # (not a Control: when the phone was turned, the whole interface has already gone, and this with it)
+	if is_instance_valid(c):
+		(c as Control).queue_free()
 
 func tick(dt: float) -> void:
 	var ui := _ui()

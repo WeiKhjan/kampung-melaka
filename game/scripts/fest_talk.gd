@@ -13,6 +13,7 @@ extends RefCounted
 const REACH := 1.9           # tiles between two who may talk
 const KEEP := 2.9            # farther apart than this, and the talk is over
 const BY := 2.0              # tiles from somebody at the thing talked of
+const BY_WALK := 3.2         # ...from somebody who bears it in a procession, seen by those who follow
 const BY_THING := 3.0        # ...and from a thing set out
 const BY_ACT := 7.0          # a wedding or a birth is talked of near it
 const NIGHT := 0.45          # Festival.hour() from which the lamps are lit
@@ -27,7 +28,7 @@ const CALM: Array[String] = ["watch", "talk", "listen", "idle", "laugh", "clap",
 ## ...those who go on with their work and only turn the head...
 const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard", "tm_wait", "tm_warm", "tm_proud", "tm_eat", "tm_bite", "tm_kolam", "tm_drum"]
 ## ...and those who talk on the way.
-const WALKS: Array[String] = ["stroll", "walk", "lantern_walk", "banner_w", "kompang_walk", "gong_w", "procession", "carry"]
+const WALKS: Array[String] = ["stroll", "walk", "lantern_walk", "banner_w", "kompang_walk", "gong_w", "drum_walk", "procession", "carry"]
 
 var b: Bubbles
 var g: Game
@@ -147,7 +148,7 @@ func _attend(u: Agents.Unit, v: Agents.Unit, speaks: bool) -> void:
 	Chars.look(u.node, v.node.position + Vector3(0, 0.45 if grown(v) else 0.3, 0))
 	var p := part(u)
 	if p != null:
-		if p.mode == Festival.AT and CALM.has(p.anim):
+		if p.mode == Festival.AT and (p.say != "" or CALM.has(p.anim)):
 			p.say = "talk" if speaks else "listen"
 			var d := v.pos - u.pos
 			var to := atan2(d.x, d.y)
@@ -176,6 +177,10 @@ func part(u: Agents.Unit) -> Festival.Part:
 					return p
 	return null
 
+## What somebody of a scene does there: in a procession it goes by whether it moves or halts.
+static func doing(p: Festival.Part) -> String:
+	return p.u.anim if p.mode == Festival.MARCH else p.anim
+
 ## May this person speak just now? "" no; "yes"; "low": only the quiet talks (among the graves).
 func may(u: Agents.Unit) -> String:
 	if u == null or u.gone or not is_instance_valid(u.node) or not u.node.visible or u.animal or not (u.role == "extra" or Walk.speaks(u)):
@@ -184,8 +189,10 @@ func may(u: Agents.Unit) -> String:
 		return ""
 	var p := part(u)
 	if p != null:
-		var anim := p.anim if p.mode == Festival.AT else p.walk
-		if p.inside or p.mode == Festival.GO or not (WALKS.has(anim) if p.mode == Festival.MARCH else CALM.has(anim) or BUSY.has(anim)):
+		var anim := doing(p)
+		if p.say != "" and p.mode == Festival.AT:   # (in the talk: what their part has next waits for its end)
+			anim = p.say
+		if p.inside or p.mode == Festival.GO or not (CALM.has(anim) or BUSY.has(anim) or (p.mode == Festival.MARCH and WALKS.has(anim))):
 			return ""
 	elif u.director != null or not (u.state in ["chat", "idle", "rest", "look"]) or u.anim == "walk":
 		return ""
@@ -255,8 +262,8 @@ func places(see: Array) -> Array:
 							out.append([Vector2(n.position.x, n.position.z), BY_THING])
 				else:
 					for p: Festival.Part in a.parts:
-						if p.mode != Festival.GO and not p.u.gone and s == (p.walk if p.mode == Festival.MARCH else p.anim):
-							out.append([p.u.pos, BY])
+						if p.mode != Festival.GO and not p.u.gone and s == doing(p):
+							out.append([p.u.pos, BY_WALK if p.mode == Festival.MARCH else BY])
 	return out
 
 func _ground(bl: Game.Bld) -> Array:

@@ -93,12 +93,14 @@ func _files() -> bool:
 	_found(1111.0)
 	main.game.save_game()
 	main.game.res["emas"] = 2222.0
+	main.game.train_t = 11.0   # (a warrior who is paid for is learning just now)
 	main.game.save_game()
 	var good := _text(SaveFile.PATH)
 	var before := _text(SaveFile.BACKUP)
 	_check(good != before and int(JSON.parse_string(before)["res"]["emas"]) == 1111, "the save before is kept as the backup")
 	await _boot()
 	_check(main.game.settled and _gold() >= 2222 and SaveFile.trouble == "", "loads as before")
+	_check(main.game.train_t > 5.0 and main.game.train_t <= 11.0, "whoever was training for a warrior goes on with it")
 	var d: Dictionary = JSON.parse_string(good)
 	d.erase("heroes")
 	for bad: Array in [["cut short", good.left(good.length() / 2)], ["empty", ""], ["a part missing", JSON.stringify(d)]]:
@@ -345,10 +347,31 @@ func _paused() -> bool:
 	Loading.busy = true
 	await _twenty()
 	_check(_text(SaveFile.PATH) == was, "never while a kampung is being put together")
+	_look_away()
+	_check(_text(SaveFile.PATH) == was, "...nor when the player looks away meanwhile")
 	Loading.busy = false
+	await process_frame   # (the save that was due)
+	was = _text(SaveFile.PATH)
+	main.game.res["emas"] = 5555.0
+	main.playing = false
+	_look_away()
+	_check(_text(SaveFile.PATH) == was, "...nor from the title")
+	main.playing = true
+	await process_frame   # (only then is it looked at again)
+	_look_away()
+	_check(int(SaveFile.newest()["res"]["emas"]) == 5555 and _text(SaveFile.BACKUP) == was, "the player looks away: saved, and once however often it is said")
+	var kept := SaveFile.newest()   # what a browser's page kept, against the save there is
+	_check(SaveFile.worth_taking(JSON.stringify(kept)), "a kampung the page kept is taken when it is as new as the save")
+	kept["time"] = float(kept["time"]) - 30.0
+	_check(not SaveFile.worth_taking(JSON.stringify(kept)) and not SaveFile.worth_taking("") and not SaveFile.worth_taking("{\"v\": 2"), "...and not when it is older, or not whole")
 	main.ui.set_speed(1)
 	_wipe()
 	return true
+
+## All that is said when the window or the page is left, with no frame in between.
+func _look_away() -> void:
+	for what: int in [Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED]:
+		main.notification(what)
 
 ## After the game has started itself again (it does on the way to another kampung): the new scene, ready.
 func _again() -> void:

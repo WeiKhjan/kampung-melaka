@@ -304,7 +304,7 @@ async function pack(request, env, url, ctx) {
   const headers = {
     "content-type": "application/octet-stream",
     "content-length": String(m.size),
-    "cache-control": "public, max-age=3600",
+    "cache-control": "public, no-cache",
     // (the sum, for the list alone is the same for two builds of the same size)
     "etag": m.sum ? `"${m.sum}"` : "",
   };
@@ -340,13 +340,13 @@ export default {
       if (how === "gzip") packed = await stored("gz");   // (also when a build has no Brotli copy)
       if (!packed.ok) return packed;
       const etag = packed.headers.get("etag") || "";
-      if (has(request, etag)) return new Response(null, { status: 304, headers: { "cache-control": "public, max-age=3600", "etag": etag, "vary": "accept-encoding" } });
+      if (has(request, etag)) return new Response(null, { status: 304, headers: { "cache-control": "public, no-cache", "etag": etag, "vary": "accept-encoding" } });
       return new Response(request.method === "HEAD" ? null : packed.body, {
         encodeBody: "manual",   // the bytes are already compressed: pass them through untouched
         headers: {
           "content-type": "application/wasm",
           "content-encoding": how,
-          "cache-control": "public, max-age=3600",
+          "cache-control": "public, no-cache",
           "etag": etag,
           "vary": "accept-encoding",
         },

@@ -74,7 +74,7 @@ static func longboat() -> ArrayMesh:
 		b.box(w * 1.9, 0.016, 0.085, 0, 0.052, z - 0.012, PALE.darkened(0.06), MB.WOOD)
 	b.box(0.45, 0.01, 0.84, 0, -0.033, 0.01, MAT, MB.PANDAN)
 	for z: float in [-0.4, 0.42]:
-		b.box(0.45, 0.013, 0.02, 0, -0.034, z, MAT.darkened(0.3), MB.PANDAN)
+		b.box(0.456, 0.015, 0.026, 0, -0.035, z, MAT.darkened(0.3), MB.PANDAN)
 	b.box(0.34, 0.014, 0.26, 0, -0.012, -1.0, PALE, MB.WOOD)
 	# what lies about: a coil of rattan in the bow, a covered basket behind the steersman, a lantern on a cane
 	b.torus(0.05, 0.011, 0, 0.03, 1.22, ROPE, MB.ROPE, 9, 4)

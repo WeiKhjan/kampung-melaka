@@ -30,9 +30,19 @@ static func _sapling(b: MB, x: float, y: float, z: float, h: float, seed_: int, 
 		y += 0.05
 	b.cyl(0.006, 0.01, h, x, y, z, Color(0.4, 0.3, 0.18), MB.WOOD, 4)
 	var g := Color(0.17, 0.46, 0.13).lightened(0.05 * float(seed_ % 3))
-	b.sph(0.026 + h * 0.15, x, y + h * 0.8, z, g, MB.TURF, Vector3(1.0, 0.75, 1.0), 6, 4, 0.3, seed_)
+	var own := RandomNumberGenerator.new()
+	own.seed = seed_ + 71
+	var pal := [g.darkened(0.3), g, g.lightened(0.24)]
+	var r := 0.03 + h * 0.16
+	var top := Bodies.enter(b)
+	if top:
+		Bodies.sapling(b.bodies, x, y, z, h, seed_)
+	Props._mass(b, Vector3(x, y + h * 0.8, z), Vector3(r, r * 0.78, r), 8, r * 0.95, pal, y + h * 0.4, y + h * 1.3, own, 5)
 	if h > 0.14:
-		b.sph(0.02 + h * 0.11, x + 0.015, y + h * 1.06, z - 0.01, g.lightened(0.1), MB.TURF, Vector3(0.9, 0.9, 0.9), 6, 3, 0.3, seed_ + 3)
+		r = 0.022 + h * 0.12
+		Props._mass(b, Vector3(x + 0.015, y + h * 1.06, z - 0.01), Vector3(r, r, r), 6, r * 0.95, pal, y + h * 0.4, y + h * 1.3, own, 5)
+	if top:
+		Bodies.leave(b)
 
 ## Tree nursery, 2 x 2. Seedling trays under a shade roof at the back, two beds of young trees that get taller
 ## row by row, and bagged saplings by the gate ready to be carried out to the clearings.
@@ -402,7 +412,7 @@ static func _grill_pit(b: MB, lvl: int) -> void:
 		b.box(r.size.x - 0.04, 0.06, 0.08, c.x, y + 0.012, z, clay.darkened(0.2), mat)
 	b.box(r.size.x, 0.03, r.size.y, c.x, y + 0.068, c.y, clay.darkened(0.08), mat)
 	for s: float in [-1.0, 1.0]:
-		b.box(0.032, 0.07, r.size.y, c.x + s * (r.size.x * 0.5 - 0.016), y + 0.096, c.y, clay, mat)
+		b.box(0.032, 0.068, r.size.y, c.x + s * (r.size.x * 0.5 - 0.016), y + 0.098, c.y, clay, mat)
 		b.box(r.size.x - 0.06, 0.07, 0.032, c.x, y + 0.096, c.y + s * (r.size.y * 0.5 - 0.016), clay, mat)
 	b.box(r.size.x - 0.06, 0.02, r.size.y - 0.06, c.x, y + 0.098, c.y, Color(0.85, 0.2, 0.06), MB.FIRE)
 	var n := int(r.size.y * 37.0)
@@ -621,8 +631,8 @@ static func rumah_pelawat(b: MB, lvl: int) -> void:
 		b.roof(0.66, 0.2, 0.6, 2.3, ty + 0.12, 0.74, roof.darkened(0.04), false, 0.3, 0.05, 0.03, 0.04)
 		b.cyl(0.01, 0.014, 0.62, 2.3, ty + 0.2, 0.74, post, MB.WOOD, 5)
 		b.box(0.26, 0.09, 0.006, 2.44, ty + 0.7, 0.74, gold, MB.SILK)
-		b.box(0.26, 0.03, 0.007, 2.44, ty + 0.76, 0.74, red, MB.SILK)
+		b.box(0.264, 0.03, 0.012, 2.44, ty + 0.76, 0.74, red, MB.SILK)
 	else:
 		b.cyl(0.01, 0.014, 0.9, 2.86, 0.0, 2.08, post, MB.WOOD, 5)
 		b.box(0.2, 0.08, 0.006, 2.75, 0.8, 2.08, gold, MB.SILK)
-		b.box(0.2, 0.026, 0.007, 2.75, 0.855, 2.08, red, MB.SILK)
+		b.box(0.204, 0.026, 0.012, 2.75, 0.855, 2.08, red, MB.SILK)

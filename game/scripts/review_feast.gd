@@ -51,6 +51,10 @@ static func check(m: Node) -> void:
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
 	await _frames(m, 10)
+	if m.arg("only") == "ghost":
+		await _ghost(m, g, f)
+		print("FEAST all well" if bad.is_empty() else "FEAST %d wrong" % bad.size())
+		return
 	if m.arg("only") == "":   # (--only=tamil: the stories of the Tamil feasts alone, while working on them)
 		await _decor(m, g, f)
 		await _scenes(m, g, f)
@@ -60,6 +64,7 @@ static func check(m: Node) -> void:
 	await ReviewTamil.check(m, _ok)
 	_family(g)
 	_child(g)
+	await _ghost(m, g, f)
 	print("FEAST all well" if bad.is_empty() else "FEAST %d wrong: %s" % [bad.size(), ", ".join(bad)])
 
 ## The lamps before a house go with it.
@@ -263,3 +268,134 @@ static func _child(g: Game) -> void:
 	ks._refill()
 	var u := ks.unit("k")
 	_ok(u != null and ks.grown == (u.age != 0), "the new child of the story is not said to have grown up")
+
+## The Hungry Ghost feast: the glove puppets play, joss paper is fed to the fire and burns away, by the right people, and
+## nothing is left of either afterwards.
+static func _ghost(m: Node, g: Game, f: Festival) -> void:
+	var calm := g.peace   # (pirates would send everybody home)
+	g.set_peace(true)
+	var fires: int = g.haz.fires.size()
+	var stats := int(g.stats.get("fires", 0))
+	await _to(m, "ghost", 0.5)
+	var stage: PotehiShow.Stage = f.act("main") as PotehiShow.Stage
+	var homes: Array = f.acts.filter(func(a: Festival.Act) -> bool: return a is JossFire.Yard)
+	_ok(stage != null and not homes.is_empty(), "a puppet stage and %d households at their fires" % homes.size())
+	if stage == null or homes.is_empty():
+		return
+	var tour := false
+	for a: Festival.Act in f.acts:
+		tour = tour or (a.key == "show" and a.where() != Vector3.ZERO)
+	_ok(tour, "the camera's tour finds the fires too")
+	var first: Array = homes.map(func(a: JossFire.Yard) -> JossFire: return a.fire)
+	var from := {}
+	var till := {}
+	var turned := {}
+	for k in 420:   # 42 seconds of it
+		await _frames(m, 6)
+		if not is_instance_valid(stage.show):
+			break
+		for d: PotehiShow.Doll in stage.show.dolls.values():
+			if d.up > 0.5:
+				from[d.id] = minf(from.get(d.id, 9.0), d.x)
+				till[d.id] = maxf(till.get(d.id, -9.0), d.x)
+				turned[d.id] = maxf(turned.get(d.id, 0.0), absf(d.turn))
+	var walked := 0
+	for id: String in from:
+		walked += int(float(till[id]) - float(from[id]) > 0.1 and float(turned[id]) > 0.2)
+	_ok(walked >= 2, "%d puppets walk about on the stage and turn to each other, %d scenes so far: %s" % [walked, stage.show.told.size(), ", ".join(stage.show.told)])
+	var hands := 0
+	var front := 0
+	for p in stage.parts:
+		hands += int(p.anim == "ph_hands" and p.mode == Festival.AT)
+		for x: float in [0.4, 1.0, 1.5, 2.0, 2.6]:
+			front += int(p.mode == Festival.AT and p.u.pos.distance_to(stage.v.at(x, 2.12)) < 0.2)
+	_ok(hands == 2 and front == 0, "%d puppeteers under the stage, %d people on the stools in front" % [hands, front])
+	stage.show.begin("duel", "scholar", "general")
+	await _frames(m, 720)
+	var fell := stage.show.falls
+	stage.show.begin("fall")
+	await _frames(m, 720)
+	_ok(stage.show.blows >= 3 and stage.show.falls > fell, "a duel of %d blows, and %d falls" % [stage.show.blows, stage.show.falls])
+	var fed := 0
+	var gone := 0
+	var sticks := 0
+	var low := 9.0
+	var wrong: PackedStringArray = []
+	var on := 0
+	for a: JossFire.Yard in homes:
+		fed += a.fire.fed
+		gone += a.fire.burnt
+		sticks += a.fire.planted
+		low = minf(low, a.fire.heat)
+		on += int(g.occ.has(Vector2i(floori(a.fire.position.x), floori(a.fire.position.z))))
+		_burners(a, wrong)
+	_ok(fed >= 8 * homes.size() and gone >= fed - 5 * homes.size() and sticks >= 1 and low > 0.9, "%d sheets given by hand, %d of them burnt away, %d times joss sticks planted, the fires at %.2f" % [fed, gone, sticks, low])
+	_ok(wrong.is_empty(), "only the community whose custom it is burns and stirs, in its own dress %s" % ", ".join(wrong))
+	_ok(on == 0 and g.haz.fires.size() == fires and int(g.stats.get("fires", 0)) == stats, "no fire on a path or under a roof, and no house has caught")
+	# rain: an umbrella over a low fire
+	g.sky._peak = 0.6
+	g.sky.raining = true
+	g.sky.rain_left = 1e9
+	g.sky.rain_strength = 0.6
+	await _frames(m, 480)
+	var cover := 0
+	for p in homes[0].parts:
+		cover += int(p.anim == "joss_cover")
+	_ok(cover == 1 and homes[0].fire.heat > 0.3 and homes[0].fire.heat < 0.75, "in the rain it burns low, at %.2f, under an umbrella" % homes[0].fire.heat)
+	g.sky.raining = false
+	g.sky.rain_strength = 0.0
+	g.sky.rain_left = 0.0
+	g.sky.next_rain = 9999.0
+	# it is over
+	var people: Array = []
+	for a: Festival.Act in [stage] + homes:
+		for p in a.parts:
+			if p.extra == "":
+				people.append(p.u)
+	g.sky.t = 0.66
+	await _look(m)
+	var busy := {}   # (the evening's talk or a game of congkak may have asked them at once)
+	for a: Festival.Act in f.acts:
+		for p in a.parts:
+			busy[p.u] = true
+	var held := people.filter(func(u: Agents.Unit) -> bool: return u.director == f and not busy.has(u)).size()
+	await _frames(m, 1500)
+	var left := first.filter(func(x: Variant) -> bool: return is_instance_valid(x)).size()
+	var bare := 0
+	for a: JossFire.Yard in homes:
+		var t := Vector2i(floori(a.mid.x), floori(a.mid.z))
+		bare += int(g.terrain._hidden.has(t.y * Terrain.N + t.x))
+	_ok(people.size() >= 5 and held == 0 and left == 0 and bare == 0, "over: of %d villagers %d still held, %d fires left, %d patches without their grass" % [people.size(), held, left, bare])
+	# hardly anybody of the community is free, and everybody in the clothes of a trade; and the saving mode
+	var kinds := {}
+	for u in g.agents.folk:
+		if u.comm == "cina":
+			kinds[u] = u.kind
+			u.kind = "pemburu"
+	var saver := Prefs.low
+	Prefs.low = true
+	g.sky.t = 0.02   # (the next morning; the clock is not turned back within a day)
+	await _frames(m, 4)
+	await _to(m, "ghost", 0.5)
+	homes = f.acts.filter(func(a: Festival.Act) -> bool: return a is JossFire.Yard)
+	stage = f.act("main") as PotehiShow.Stage
+	await _frames(m, 1000)
+	wrong = []
+	var n := 0
+	fed = 0
+	for a: JossFire.Yard in homes:
+		_burners(a, wrong)
+		n += a.parts.size()
+		fed += a.fire.fed
+	_ok(n >= 1 and wrong.is_empty() and fed >= 2 and stage != null and stage.show.told.size() >= 1, "with few of them free, and saving: a smaller family of %d, nobody else's people %s, %d sheets, %d scenes" % [n, ", ".join(wrong), fed, stage.show.told.size() if stage != null else 0])
+	for u: Agents.Unit in kinds:
+		u.kind = kinds[u]
+	Prefs.low = saver
+	g.set_peace(calm)
+	f.stop_all(true)
+	await _frames(m, 4)
+
+static func _burners(a: JossFire.Yard, wrong: PackedStringArray) -> void:
+	for p in a.parts:
+		if p.anim in ["joss_feed", "joss_stir", "joss_cover", "joss_fold", "joss_pray"] and (p.u.comm != "cina" or not p.u.kind.begins_with("cina")):
+			wrong.append("%s: %s, %s" % [p.anim, p.u.comm, p.u.kind])
