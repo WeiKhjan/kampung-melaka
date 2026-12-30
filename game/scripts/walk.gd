@@ -225,6 +225,7 @@ func leave() -> void:
 	if mode == "walk" and g.court.is_sultan(u):
 		g.court.let_go()   # (he walks back to the Palace with his people)
 	if u != null and u.led:
+		g.stall.let_go()   # (whatever was going on at its counter: what is paid for is theirs)
 		_rise()
 		boat.quit(u)
 		u.led = false

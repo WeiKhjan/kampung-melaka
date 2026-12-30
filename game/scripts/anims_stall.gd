@@ -32,8 +32,8 @@ static func install() -> void:
 	Anim.register_item("st_pin", _pin, "r")
 	Anim.register("st_unroll", {"fn": _unroll, "len": LEN_UNROLL, "loop": false, "items": {"prop": "st_len", "prop2": "st_bolt"}, "face": "happy"})
 	Anim.register("st_measure", {"fn": _measure, "len": LEN_MEASURE, "loop": false, "items": {"prop": "st_strip", "prop2": "st_heap"}, "face": "focus"})
-	Anim.register("st_offer", {"fn": _offer, "len": LEN_OFFER, "loop": false, "face": "happy"})
-	Anim.register("st_tie", {"fn": _tie, "len": LEN_TIE, "loop": false, "items": {"prop": "st_tail"}, "face": "calm"})
+	Anim.register("st_offer", {"fn": _offer, "len": LEN_OFFER, "loop": false, "items": {"both": "st_hat"}, "face": "happy"})
+	Anim.register("st_tie", {"fn": _tie, "len": LEN_TIE, "loop": false, "items": {"prop": "st_tail", "prop2": "st_tail"}, "face": "calm"})
 	Anim.register("st_show", {"fn": _show, "len": LEN_SHOW, "loop": false, "face": "happy"})
 
 ## The name of a thing in the colours of a set in the colourway `variant` (made when it is first asked for).
@@ -99,8 +99,8 @@ static func _item(what: String, garb: String, v: int) -> ArrayMesh:
 				b.tube(PackedVector3Array([Vector3(-0.03, 0.033, 0.012), Vector3(0.036, 0.033, -0.004)]), 0.0026, _metal(garb), MB.GOLD if garb.ends_with("fine") else MB.WOOD, 4)
 				b.sph(0.0075, 0.038, 0.034, -0.005, _metal(garb).lightened(0.1), MB.GOLD if garb.ends_with("fine") else MB.WOOD, Vector3.ONE, 6, 4)
 		"tail":   # the loose end of the headcloth: hangs one unit down, stretched between the knot and the hand
-			b.box(0.026, 1.0, 0.009, 0, -1.0, 0, h, m, Vector3.ZERO, 0.06)
-			b.box(0.005, 1.0, 0.0102, 0.0095, -1.0, 0, h.lightened(0.3) if h.get_luminance() < 0.6 else h.darkened(0.25), m, Vector3.ZERO, 0.0)
+			b.box(0.042, 1.0, 0.009, 0, -1.0, 0, h, m, Vector3.ZERO, 0.06)
+			b.box(0.007, 1.0, 0.0102, 0.0145, -1.0, 0, h.lightened(0.3) if h.get_luminance() < 0.6 else h.darkened(0.25), m, Vector3.ZERO, 0.0)
 	b.pattern(0, 2.0)   # (held close: finer than on a house)
 	return b.build()
 
@@ -109,8 +109,8 @@ static func _metal(garb: String) -> Color:
 
 static func _pin() -> ArrayMesh:
 	var b := MB.new()
-	b.tube(PackedVector3Array([Vector3(0, -0.012, 0), Vector3(0, 0.07, 0)]), 0.0042, ModelsStall.BRASS, MB.GOLD, 5, 0.0025)
-	b.sph(0.011, 0, -0.016, 0, ModelsStall.BRASS.lightened(0.15), MB.GOLD, Vector3.ONE, 7, 5)
+	b.tube(PackedVector3Array([Vector3(0, -0.045, 0), Vector3(0, 0.07, 0)]), 0.0048, ModelsStall.BRASS, MB.GOLD, 5, 0.0025)
+	b.sph(0.014, 0, -0.05, 0, ModelsStall.BRASS.lightened(0.15), MB.GOLD, Vector3.ONE, 7, 5)
 	return b.build()
 
 # ---------- the keeper ----------
@@ -227,6 +227,7 @@ static func _tie(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 	var up := Anim.hill(c, 0.05, 0.55, 4.1, 4.55)
 	var pat := Anim.hill(c, 3.35, 3.6, 4.0, 4.3)
 	p[J.PROP_S] = NONE
+	p[J.PROP2_S] = NONE
 	if how in WOUND:
 		var wind := clampf((c - 0.6) / 1.6, 0.0, 1.0)
 		var w := wind * TAU * 2.0                             # twice round
@@ -247,19 +248,22 @@ static func _tie(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 		Anim.reach(p, L, lh.lerp(Vector3(0.115, 0.485 + 0.012 * sin(t * 11.0) * pat, 0.11), pat), up, HEAD, 0.7)
 		if c > 0.45 and c < 3.3:
 			var hand := orbit if knot < 0.5 else at + Vector3(-0.05 - 0.08 * pull, -0.02, 0.02)
-			AnimsWork._line(p, J.PROP_P, AnimsWork._at(p, r, Vector3(0.09, 0.47, 0.125), HEAD), AnimsWork._at(p, r, hand * Vector3(1.04, 1.0, 1.04), HEAD))
+			var held := AnimsWork._at(p, r, hand * Vector3(1.1, 1.0, 1.1), HEAD)
+			AnimsWork._line(p, J.PROP_P, AnimsWork._at(p, r, Vector3(0.09, 0.47, 0.14), HEAD), held)
+			AnimsWork._line(p, J.PROP2_P, held, held + Vector3(0.012 * sin(t * 5.0), -0.15 + 0.03 * knot, 0.03))   # (and what is left of it hangs from the hand)
 	elif how in ["knot", "bun", "braid"]:
 		var twist := Anim.hill(c, 0.6, 0.9, 1.7, 2.0)
 		var push := Anim.seg(c, 2.35, 2.85)
 		var fetch := Anim.hill(c, 1.75, 2.05, 2.05, 2.4)
 		p[J.CHEST] = Vector3(0.05, 0.08 * push * (1.0 - pat), 0)
-		p[J.HEAD] = Vector3(0.24 - 0.2 * pat, 0.16 * (1.0 - pat), 0.1)
-		var lh := Vector3(0.1, 0.475 + 0.012 * sin(t * 6.0) * twist, -0.06)
-		var rh := Vector3(-0.1, 0.475 - 0.012 * sin(t * 6.0) * twist, -0.06)
+		p[J.HEAD] = Vector3(0.12 - 0.08 * pat, 0.16 * (1.0 - pat), 0.1)
+		AnimsFest._spin(p, 1.15 * Anim.hill(c, 0.1, 0.7, 3.2, 3.7))   # (half round, so that one sees the knot)
+		var lh := Vector3(0.168, 0.45 + 0.02 * sin(t * 6.0) * twist, -0.05)   # (as far round as hands come past the hair)
+		var rh := Vector3(-0.172, 0.45 - 0.02 * sin(t * 6.0) * twist, -0.05)
 		rh = rh.lerp(Vector3(-0.09, 0.36, 0.16), fetch)       # the pin, from between the lips
-		rh = rh.lerp(Vector3(-0.17, 0.52, -0.03), Anim.seg(c, 2.05, 2.4)).lerp(Vector3(-0.115, 0.495, -0.06), push)
-		Anim.reach(p, R, rh.lerp(Vector3(-0.125, 0.47 + 0.01 * sin(t * 11.0) * pat, -0.02), pat), up, HEAD, 0.85)
-		Anim.reach(p, L, lh.lerp(Vector3(0.125, 0.45, 0.0), pat), up, HEAD, 0.85)
+		rh = rh.lerp(Vector3(-0.2, 0.49, -0.0), Anim.seg(c, 2.05, 2.4)).lerp(Vector3(-0.172, 0.475, -0.065), push)
+		Anim.reach(p, R, rh.lerp(Vector3(-0.17, 0.46 + 0.012 * sin(t * 11.0) * pat, -0.02), pat), up, HEAD, 0.85)
+		Anim.reach(p, L, lh.lerp(Vector3(0.168, 0.45, 0.0), pat), up, HEAD, 0.85)
 		p[J.ITEM_R] = Vector3(0.5, 0, -1.35)
 		r.show("r", "st_pin" if c > 1.95 and c < 2.85 else "")
 	else:   # a cap, a topknot: lowered on with both hands and set straight

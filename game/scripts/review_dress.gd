@@ -44,7 +44,9 @@ static func fill(b: Game.Bld, l: Array[int]) -> void:
 
 ## Its keeper behind the counter at once.
 static func keep(g: Game, b: Game.Bld) -> Agents.Unit:
+	var lies := b.stock.duplicate()
 	ReviewWood.staff(g, b)
+	b.stock = lies   # (staffed, but with the cloth it had)
 	g.agents.sync()
 	for u in g.agents.folk:
 		if u.work == b:
@@ -198,25 +200,522 @@ static func _wait(m: Node, secs: float, done: Callable, each := Callable(), pace
 	Engine.time_scale = 1.0
 	return done.call()
 
-static func check(m: Node) -> void:
-	print("DRESS begins")
-	_bad = 0
-	var g: Game = m.game
+## A sale without the walk to it: the set they wished for, and what changed: [set, gold, lengths of plain, dyed, fine].
+static func _sale(g: Game, b: Game.Bld, u: Agents.Unit) -> Array:
+	var gold := float(g.res["emas"])
+	var was: Array = D.STALL_GOODS.map(func(r: String) -> float: return g.stock_of(b, r))
+	g.stall._count()
+	var s := g.stall.wish(u, b)
+	if s != "":
+		g.stall.sell(b, u, s)
+	var out: Array = [s, roundi(float(g.res["emas"]) - gold)]
+	for k in 3:
+		out.append(roundi(g.stock_of(b, D.STALL_GOODS[k]) - float(was[k])))
+	return out
+
+static func _bare(g: Game) -> void:
+	for l: Array[Agents.Unit] in [g.agents.folk, g.agents.kin]:
+		for u in l:
+			g.agents.give_garb(u, "", true)
+	g.stall.days.clear()
+	g.stall._count()
+
+static func _still(g: Game, t: float) -> void:
 	_dry(g)
 	g.sky.speed = 0.0
+	g.sky.t = t
+
+static func check(m: Node) -> void:
+	_bad = 0
+	var g: Game = m.game
+	var st := g.stall
+	var a := g.agents
+	var was_lang := L.lang
+	_still(g, 0.3)
+	g.ship = {}
+	g.ship_cd = 1.0e6
+	for r: String in ["kain", "kain_celup"]:   # (the stock of the stall is what each part sets, not what the porters bring)
+		g.res[r] = 0.0
+
+	print("DRESS 1. the plan")
+	var e: Dictionary = D.B[ClothStall.ID]
+	_ok(e["cost"] == {"kayu": 80, "emas": 80, "tarah": 10} and e["unlock"] == 3 and e["workers"] == 1 and e["w"] == 2 and e["d"] == 2, "80 logs, 80 gold, 10 hewn timbers, Palace 3, one keeper, 2 x 2")
+	_ok(D.STALL_GOLD == [6, 10, 24] and D.FINE_FOR == 2 and D.DRESSED_HAPPY == 5.0 and D.DRESSED_WORTH == [0.4, 0.7, 1.0], "6, 10 and 24 gold; two dyed for one fine; 5 of happiness at most, by 0.4, 0.7 and 1")
+	_ok(not g.res.has("kain_halus") and not D.PRICE.has("kain_halus") and not D.WORKSHOP_GOODS.has("kain_halus"), "fine cloth lies in no store and has no price: it is the stall's alone")
+	var named := Cards.CARDS.has(ClothStall.ID) and BuildCard.FOR.has(ClothStall.ID) and Thumbs.ICONS.has("kain_halus") and Glyphs.has("garb")
+	for lang in 3:
+		L.lang = lang
+		for key: String in ["b_gerai_kain", "d_gerai_kain", "kain_halus", "tip_kain_halus", "tip_stall", "tip_dressed", "do_fetch_fine", "q_dress", "first_dress", "garb_bought", "meet_dress", "cant_cloth", "do_st_unroll", "do_st_measure", "do_st_offer", "do_st_tie", "do_st_show"]:
+			named = named and L.t(key) != key and L.t(key) != ""
+	L.lang = was_lang
+	_ok(named, "everything of it is named in three languages, with a card, a build card and icons")
+	_ok(st.joy() == 0.0 and st.share() == 0.0 and g.find(ClothStall.ID) == null, "no stall, nobody in bought clothes: nothing is added, nothing is taken away (%.1f)" % st.joy())
+	var beats := true
+	for an: String in ["st_unroll", "st_measure", "st_offer", "st_tie", "st_show"]:
+		beats = beats and Anim.ANIMS.has(an) and Life.SOUND.has(an) and (Life.SOUND[an] as Array).all(func(q: Array) -> bool: return Sfx.SOUNDS.has(q[1]))
+	_ok(beats, "the five beats are there, each with its sounds")
+
+	print("DRESS 2. an old save")
+	var old: Dictionary = JSON.parse_string(g.save_text())
+	_ok(not old.has("dress"), "a kampung in which nobody has bought anything is saved as it always was")
+	(old["stats"] as Dictionary).erase("dressed")
+	var n_blds := g.blds.size()
+	_ok(await ReviewCloth._reload(m, old) and g.blds.size() == n_blds and st.dressed() == 0 and st.days.is_empty(), "it loads: %d buildings, nobody in a set" % g.blds.size())
+	a = g.agents
+	_still(g, 0.3)
+	g.ship = {}
+	g.ship_cd = 1.0e6
+
+	print("DRESS 3. who buys, and what")
 	var b := put(g)
-	fill(b, [3, 3, 2])
+	_ok(b != null, "a stall stands in the kampung")
+	if b == null:
+		print("DRESS failed: %d" % _bad)
+		return
 	var k := keep(g, b)
-	g.sky.t = 0.51
+	_ok(k != null, "with a keeper")
+	var gold_ok := true
+	var own := true
+	var seen: PackedStringArray = []
+	for grade in 3:
+		for c: String in D.COMM:
+			for fem: bool in [false, true]:
+				var u: Agents.Unit = null
+				for x in st.grown():
+					if x.comm == c and x.fem == fem and x.garb == "":
+						u = x
+						break
+				if u == null:
+					continue
+				var l: Array[int] = [0, 0, 0]
+				l[grade] = 2
+				fill(b, l)
+				var s := _sale(g, b, u)
+				var paid := [Outfits.id(c, fem, grade), D.STALL_GOLD[grade], 0, 0, 0]
+				paid[2 + grade] = -1
+				gold_ok = gold_ok and s == paid
+				own = own and (s[0] == "" or str(s[0]).begins_with(c + ("_f_" if fem else "_m_"))) and u.garb == s[0] and st.since(u) == g.day
+				seen.append(str(s[0]))
+	print("    %d sales: %s" % [seen.size(), ", ".join(seen)])
+	_ok(gold_ok and seen.size() >= 15, "of the cloth there is: one length for one set, and 6, 10 or 24 gold to the treasury")
+	_ok(own, "always a set of their own community, for a woman or a man, and theirs from that day")
+	_bare(g)
+	fill(b, [0, 0, 0])
+	var some := st.grown()[0]
+	_ok(st.wish(some, b) == "" and st.want(b) == 0, "no cloth, no customer")
+	fill(b, [6, 6, 4])
+	var mix := {}
+	var one := some.comm
+	var sets := 0
+	for u in st.grown():
+		if u.comm == one and u.fem == some.fem and sets < 9:
+			fill(b, [6, 6, 4])
+			var s := _sale(g, b, u)
+			mix[s[0]] = int(mix.get(s[0], 0)) + 1
+			sets += 1
+	var counts: Array = mix.values()
+	_ok(sets >= 3 and mix.size() == 3 and int(counts.max()) - int(counts.min()) <= 1, "the least worn first, so the street is a mixed one: %s" % str(mix))
+	_ok(st.wish(some, b) == "", "whoever has one keeps it")
+	var none := true
+	var tried := {}
+	for l: Array in [a.folk, a.kin, a.heroes, a.pendekar if "pendekar" in a else [], a.clergy if "clergy" in a else [], a.visitors if "visitors" in a else []]:
+		for u: Agents.Unit in l:
+			if u.role in ["hero", "pendekar", "clergy", "visitor"] or u.age == 0:
+				tried[u.role if u.age > 0 else "child"] = true
+				none = none and st.wish(u, b) == "" and not ClothStall.buys(u) and st.offers(b, u).is_empty()
+	_ok(none and tried.size() >= 3, "heroes, warriors, clergy, visitors and children buy nothing (%s)" % ", ".join(tried.keys()))
+
+	print("DRESS 4. well dressed")
+	_bare(g)
+	var part: Array = []
+	for grade in 3:
+		for u in st.grown():
+			a.give_garb(u, Outfits.id(u.comm, u.fem, grade), true)
+		part.append(snappedf(st.joy(), 0.01))
+	_ok(part == [2.0, 3.5, 5.0], "all in plain, good or fine sets: %s of happiness" % str(part))
+	var half := st.grown()
+	for q in half.size():
+		if q % 2 == 0:
+			a.give_garb(half[q], "", true)
+	var j := st.joy()
+	_ok(j > 2.0 and j < 3.0, "half of them in fine sets: %.2f" % j)
+	_bare(g)
+	_ok(st.joy() == 0.0, "nobody: nothing, and never less")
+
+	var only: PackedStringArray = m.arg("part").split(",", false)   # (--part=5,10: only these of the parts that are played, while working on them)
+	print("DRESS 5. a customer, from the first look to the last turn")
+	if only.is_empty() or only.has("5"):
+		await _visits(m, b, k)
+
+	print("DRESS 6. fine cloth from the ships")
+	if only.is_empty() or only.has("6"):
+		await _ship(m, b)
+
+	print("DRESS 7. working dress and bought set; a word in the street")
+	if only.is_empty() or only.has("7"):
+		await _street(m, b)
+
+	print("DRESS 8. the day before a feast")
+	if only.is_empty() or only.has("8"):
+		await _eve(m, b)
+
+	print("DRESS 9. growing up")
+	_grown(g, b)
+
+	print("DRESS 10. the player's own villager")
+	if only.is_empty() or only.has("10"):
+		await _walk(m, b)
+
+	print("DRESS 11. the save")
+	wear(g, 0.5)
+	var pids := {}
+	for u in st.grown():
+		if u.garb != "":
+			pids[u.pid] = [u.garb, st.since(u)]
+	fill(b, [2, 3, 1])
+	var kept: Dictionary = JSON.parse_string(g.save_text())
+	var again := await ReviewCloth._reload(m, kept)
+	a = g.agents
+	var same := 0
+	for u in st.grown():
+		if pids.has(u.pid) and u.garb == pids[u.pid][0] and st.since(u) == int(pids[u.pid][1]):
+			same += 1
+	b = g.find(ClothStall.ID)
+	_ok(again and pids.size() > 3 and same == pids.size(), "saved and loaded: %d of %d own the same set since the same day" % [same, pids.size()])
+	_ok(b != null and int(g.stock_of(b, "kain")) == 2 and int(g.stock_of(b, "kain_celup")) == 3 and int(g.stock_of(b, "kain_halus")) == 1, "the stall stands with its cloth, the fine too (%s)" % str(b.stock if b != null else {}))
+
+	print("DRESS 12. in a short run there is none of it")
+	var was_run := g.run
+	g.run = Cabaran.new()
+	var off := not g.offered(ClothStall.ID) and g.can_build(ClothStall.ID) != "" and st.joy() == 0.0 and st.want(b) == 0 and st.wish(a.folk[0], b) == "" and st.offers(b, a.folk[0]).is_empty() and st.first_set(a.folk[0]).is_empty() and st.words(a.folk[0]) == ""
+	g.run = was_run
+	_ok(off, "not offered, not built, no customers, no happiness of it")
+	_ok(g.offered(ClothStall.ID), "in one's own kampung it is there")
+
+	print("DRESS 13. the auto-player")
+	while g.find(ClothStall.ID) != null:
+		g.demolish(g.find(ClothStall.ID))
+	for r: String in ["kayu", "emas", "tarah"]:
+		g.res[r] = 500.0
+	var up := Demo.try_build(g, ClothStall.ID)
+	for w in g.works.jobs.duplicate():
+		if w.b.id == ClothStall.ID:
+			g.works._drop(w)
+			g._stand(w.b, false)
+	b = g.find(ClothStall.ID)
+	Demo.plan_jobs(g, {})
+	_ok(up and b != null and b.workers == 1, "it finds room for the stall and sends a keeper")
+
+	g.sky.speed = 1.0
+	L.lang = was_lang
+	print("DRESS all well" if _bad == 0 else "DRESS failed: %d" % _bad)
+
+# ---------- the parts that are played ----------
+
+static func _visits(m: Node, b: Game.Bld, k: Agents.Unit) -> void:
+	var g: Game = m.game
+	var st := g.stall
+	_still(g, 0.51)
+	fill(b, [2, 2, 2])
+	g.selling.clear()
+	k = keep(g, b)
+	g.firsts.seen.erase("dress")
+	g.stats["dressed"] = 0
+	var notes: Array = []
+	var on_spot := func(text: String, _k: int, _w: Callable) -> void: notes.append(text)
+	g.spot.connect(on_spot)
+	g.agents.garb_pops = 0
+	var sold0 := b.sold
 	var l := near(g, b, 4)
-	print("DRESS keeper %s, %d customers near" % [k != null, l.size()])
-	var stages := {}
-	var last := {}
-	await _wait(m, 160.0, func() -> bool: return g.stall.dressed() >= 5, func(_dt: float) -> void:
+	var seen := {}        # stage -> anims of the customer
+	var keeps := {}       # what the keeper did
+	var order := {}       # Visit -> stages, one after the other
+	var least := [99.0]   # how near the keeper's hands ever came
+	var hid := [0, 0]     # [seen in the open while changing, came out in the set]
+	var most := [0]
+	var words := {}
+	await _wait(m, 260.0, func() -> bool: return order.values().filter(func(o: Array) -> bool: return o.has("home") and o.has("show")).size() >= 3, func(_dt: float) -> void:
+		most[0] = maxi(most[0], g.selling.at(b))
 		for v in g.selling.visits:
-			if v.b == b and last.get(v) != v.stage:
-				last[v] = v.stage
-				stages[v.stage] = true
-				print("    %s %s: %s %s" % [g.sky.t, v.u.nm, v.stage, v.garb]), 4.0)
-	print(stages.keys(), g.stall.dressed(), b.stock, b.sold)
-	print("DRESS all well" if _bad == 0 else "DRESS %d bad" % _bad)
+			if v.b != b:
+				continue
+			if not order.has(v):
+				order[v] = []
+			if (order[v] as Array).is_empty() or (order[v] as Array).back() != v.stage:
+				(order[v] as Array).append(v.stage)
+				if v.stage == "tie":
+					hid[1] += int(v.u.togs == v.garb and v.u.node.visible)
+			if v.u.state != "mk_at":
+				continue
+			if not seen.has(v.stage):
+				seen[v.stage] = {}
+			(seen[v.stage] as Dictionary)[v.u.anim] = true
+			hid[0] += int(v.stage == "in" and v.u.node.visible)
+			if g.selling._deal.get(b) == v and k.state == "work":
+				keeps[k.anim] = true
+				words[st.words(k)] = true
+				least[0] = minf(least[0], k.pos.distance_to(v.u.pos))
+			words[st.words(v.u)] = true)
+	g.spot.disconnect(on_spot)
+	var whole: Array = order.values().filter(func(o: Array) -> bool: return o.has("home") and o.has("show"))
+	print("    %d near at first, %d served, %d at the counter at most; the first went: %s" % [l.size(), whole.size(), most[0], " > ".join(whole[0]) if not whole.is_empty() else "nobody"])
+	_ok(whole.size() >= 3, "three customers served")
+	_ok(whole.all(func(o: Array) -> bool: return o.slice(o.find("step")) == ["step", "unroll", "measure", "offer", "away", "in", "out", "tie", "show", "home"]), "each: called over, the cloth thrown open, measured, handed over, behind the hanging cloths, out again, tied on, shown, home")
+	_ok(keeps.has("st_unroll") and keeps.has("st_measure") and keeps.has("st_offer"), "the keeper unrolls, measures and offers (%s)" % ", ".join(keeps.keys()))
+	_ok((seen.get("tie", {}) as Dictionary).has("st_tie") and (seen.get("show", {}) as Dictionary).has("st_show") and (seen.get("measure", {}) as Dictionary).has("mk_pay"), "the customer pays, ties it on themselves and turns round once")
+	_ok(float(least[0]) > 0.45, "the counter is always between them: the keeper never comes nearer than %.2f to a head" % float(least[0]))
+	_ok(hid[0] == 0 and hid[1] >= 3 and g.agents.garb_pops == 0, "nobody is seen changing (%d, %d), and they come out in the new set (%d)" % [hid[0], g.agents.garb_pops, hid[1]])
+	_ok(b.sold - sold0 >= 18.0 and int(g.stats["dressed"]) >= 3, "gold came in (%d), %d counted for the task" % [int(b.sold - sold0), int(g.stats["dressed"])])
+	_ok(notes.count(L.t("first_dress")) == 1, "one notice of the first set, not one for each (%d)" % notes.count(L.t("first_dress")))
+	var fits := true
+	for w: String in ["sell_stall_unroll", "sell_stall_measure", "sell_stall_offer", "buy_gerai_kain", "buy_stall_take", "buy_stall_show"]:
+		fits = fits and words.has(w)
+	for w: String in words:
+		fits = fits and (w == "" or (Says.has(w) and Says.tier_of(w) == "pair"))
+	_ok(fits, "what they say fits what they do: %s" % ", ".join(words.keys().filter(func(w: String) -> bool: return w != "")))
+	g.selling.clear()
+	var shown: Array = []
+	for n in [6, 3, 1, 0]:
+		fill(b, [n, 0, 0])
+		st.show(b)
+		var mi: MeshInstance3D = (b.node.get_meta(&"stall") as Array)[0]
+		shown.append(ReviewDress._tris(mi.mesh))
+	_ok(shown[0] > shown[1] and shown[1] > shown[2] and shown[2] > shown[3] and shown[3] == 0, "what lies and hangs there grows less with the stock (%s triangles)" % str(shown))
+
+static func _tris(mesh: Mesh) -> int:
+	return Sheet.tris(mesh)
+
+static func _ship(m: Node, b: Game.Bld) -> void:
+	var g: Game = m.game
+	var pel := g.find("pelabuhan")
+	_ok(pel != null, "a Harbour stands in this town")
+	if pel == null:
+		return
+	g.selling.clear()
+	_still(g, 0.3)
+	fill(b, [0, 1, 0])
+	keep(g, b)
+	ReviewCloth._ship_in(g)
+	await _wait(m, 12.0, func() -> bool: return false)
+	var went := g.agents.folk.any(func(u: Agents.Unit) -> bool: return u.work == b and u.state.begins_with("thread_"))
+	_ok(not went, "with one bolt of dyed cloth nobody sets out")
+	fill(b, [0, 4, 0])
+	for u in g.agents.folk:   # (nothing to buy with: the customers wait for another part)
+		if u.garb == "":
+			g.agents.give_garb(u, Outfits.id(u.comm, u.fem, 0), true)
+	for u in g.agents.kin:
+		if u.age == 2 and u.garb == "":
+			g.agents.give_garb(u, Outfits.id(u.comm, u.fem, 0), true)
+	ReviewCloth._ship_in(g)
+	var k := keep(g, b)
+	var at := {}
+	var packs := {}
+	var quay := [99.0]
+	var trips := [0]
+	var was := [""]
+	var home: bool = await _wait(m, 200.0, func() -> bool: return g.stock_of(b, "kain_halus") >= 1.0, func(_dt: float) -> void:
+		g.ship["t"] = minf(float(g.ship.get("t", 0.0)), 60.0)   # (she stays as long as it takes)
+		if k.state.begins_with("thread_"):
+			at[k.state] = true
+			packs[k.pack.get_slice("/", 0)] = true
+			quay[0] = minf(quay[0], k.pos.distance_to(g.agents._world(pel, ClothStall.QUAY.x, ClothStall.QUAY.y)))
+			trips[0] += int(was[0] == "")
+			was[0] = k.state
+		else:
+			was[0] = "")
+	_ok(home and int(g.stock_of(b, "kain_halus")) == 1 and int(g.stock_of(b, "kain_celup")) == 2, "to the jetty and home: two dyed fewer, one fine more (%s)" % str(b.stock))
+	_ok(at.size() == 4 and float(quay[0]) < 0.12 and packs.has("kain_celup") and packs.has("kain_halus"), "all the way to the trader (%.2f), out with %s" % [float(quay[0]), " and home with ".join(packs.keys())])
+	await _wait(m, 25.0, func() -> bool: return false, func(_dt: float) -> void:
+		g.ship["t"] = minf(float(g.ship.get("t", 0.0)), 60.0)
+		trips[0] += int(k.state == "thread_go" and was[0] == "")
+		was[0] = k.state if k.state.begins_with("thread_") else "")
+	_ok(trips[0] == 1, "once for a ship (%d)" % trips[0])
+	_ok(not g.res.has("kain_halus"), "none of it is in the stores")
+	g.ship = {}
+	g.ship_cd = 1.0e6
+	ReviewDress._bare(g)
+
+static func _street(m: Node, b: Game.Bld) -> void:
+	var g: Game = m.game
+	var a := g.agents
+	var fisher: Agents.Unit = null
+	for u in a.folk:
+		if u.work != null and u.work.id in ["jeti", "lombong", "pemburu"] and not u.led:
+			fisher = u
+			break
+	_ok(fisher != null, "somebody with a trade that has its working dress")
+	if fisher != null:
+		_still(g, 0.25)
+		fill(b, [2, 0, 0])
+		g.stall._count()
+		g.stall.sell(b, fisher, g.stall.wish(fisher, b))
+		a._change(fisher, true)
+		var day: String = fisher.togs
+		_still(g, 0.53)
+		a._change(fisher, true)
+		_ok(day == "" and fisher.togs == fisher.garb and fisher.garb != "", "working dress in working hours ('%s'), the bought set after work (%s)" % [day, fisher.togs])
+	g.selling.clear()
+	g.stall.praised = 0
+	var two := near(g, b, 2, func(x: Agents.Unit) -> bool: return x.role == "villager")
+	_ok(two.size() == 2, "two neighbours in the street")
+	if two.size() == 2:
+		for q in 2:
+			var d := g.door(b) + Vector2(2.0 + 0.8 * q, 1.5)
+			calm(g, two[q], a.clear_spot(d))
+		for x in two:   # (both have a set, so that neither goes to buy one)
+			a.give_garb(x, Outfits.id(x.comm, x.fem, 1), true)
+		g.stall._fresh.clear()
+		g.stall._fresh[two[0]] = g.stall._clock + ClothStall.FRESH
+		var said := {}
+		var again := [3.0]
+		await _wait(m, 24.0, func() -> bool: return g.stall.praised > 0 and g.stall.praise.is_empty(), func(dt: float) -> void:
+			again[0] -= dt
+			if again[0] < 0.0 and g.stall.praised == 0:   # (they had something else on their minds: together once more)
+				again[0] = 3.0
+				calm(g, two[1], a.clear_spot(two[0].pos + Vector2(0.7, 0.2)))
+			for e: Array in g.stall.praise:
+				said[g.stall.words(e[0])] = true
+				said[g.stall.words(e[1])] = true, 2.0)
+		_ok(g.stall.praised == 1 and said.has("sell_praise") and said.has("buy_praised"), "a neighbour who comes by says something nice, once (%d: %s)" % [g.stall.praised, ", ".join(said.keys())])
+
+static func _eve(m: Node, b: Game.Bld) -> void:
+	var g: Game = m.game
+	var st := g.stall
+	_bare(g)
+	var most := "melayu"
+	for c: String in D.COMM:
+		if int(g.comm.get(c, 0)) > int(g.comm.get(most, 0)):
+			most = c
+	var day := g.day
+	_ok(eve(g, most, 0.5), "a great feast of the %s comes" % most)
+	fill(b, [6, 6, 4])
+	keep(g, b)
+	_ok(st.want(b) == ClothStall.SPOTS.size(), "the day before it the stall would like %d customers, on another evening 3" % st.want(b))
+	var u: Agents.Unit = null
+	var other: Agents.Unit = null
+	for x in st.grown():
+		if x.comm == most and u == null:
+			u = x
+		elif x.comm != most and other == null:
+			other = x
+	for x: Agents.Unit in [u, other]:
+		if x != null:
+			g.agents.give_garb(x, Outfits.id(x.comm, x.fem, 1), true)
+			st.days[x.pid] = [x.garb, g.day - 10]
+	st._count()
+	var s := st.wish(u, b)
+	_ok(s != "" and Outfits.grade(s) >= 1 and SETS_OF(s) == most, "whoever has a set buys a new one for the feast of their people, as good or better (%s after %s)" % [s, u.garb])
+	_ok(other == null or st.wish(other, b) == "", "the other communities keep theirs")
+	st.days[u.pid] = [u.garb, g.day - 1]
+	fill(b, [6, 6, 0])
+	_ok(st.wish(u, b) == "", "nobody buys the same again the next day")
+	fill(b, [6, 6, 4])
+	st.sell(b, u, st.wish(u, b))
+	var mine := func(x: Agents.Unit) -> bool: return x.comm == most
+	near(g, b, 7, mine)
+	var top := [0]
+	var out := [0.0]
+	await _wait(m, 70.0, func() -> bool: return top[0] >= 4, func(_dt: float) -> void:
+		var n := 0
+		for v in g.selling.visits:
+			if v.b == b and v.u.state == "mk_at":
+				n += 1
+				var q := g.agents._local(b, v.u.pos)
+				out[0] = maxf(out[0], maxf(q.x, q.y))
+		top[0] = maxi(top[0], n))
+	_ok(top[0] >= 4, "%d at the stall at once" % top[0])
+	_ok(float(out[0]) <= 2.05, "all of them on the stall's own ground: the path before it stays free (%.2f of 2)" % float(out[0]))
+	g.day = day
+	g.fest.today = g.fest.on_day(g.day)
+	g.fest.tomorrow = g.fest.on_day(g.day + 1)
+	g.selling.clear()
+
+static func SETS_OF(s: String) -> String:
+	return str((Outfits.SETS[s] as Dictionary)["comm"]) if Outfits.has(s) else ""
+
+static func _grown(g: Game, b: Game.Bld) -> void:
+	var a := g.agents
+	for c: String in D.COMM:   # (a town of more people than are ever drawn: a few move away, so that whoever grows up is one of those one sees)
+		g.comm[c] = int(g.comm[c]) - 3
+		g.pop -= 3
+	g.recompute()
+	g.homeless = 0
+	for cloth: int in [2, 0]:
+		var kid: Agents.Unit = null
+		for x in a.kin:
+			if x.age == 0 and x.home != null and not x.gone:
+				kid = x
+				break
+		if kid == null:
+			_ok(cloth == 0, "a child in the kampung")
+			return
+		fill(b, [cloth, 0, 0])
+		g.pop_cap = maxi(g.pop_cap, g.pop + 2)
+		var pid := kid.pid
+		var gold := float(g.res["emas"])
+		var came: bool = g.hayat._grow_up(kid)
+		var u := a.by_pid(pid)
+		if cloth > 0:
+			_ok(came and u != null and u.garb == Outfits.id(u.comm, u.fem, 0) and g.stall.since(u) == g.day and int(g.stock_of(b, "kain")) == cloth - 1 and float(g.res["emas"]) == gold, "whoever grows up gets a first set (%s), a gift: one length, no gold" % (u.garb if u != null else "gone"))
+		else:
+			_ok(came and u != null and u.garb == "", "with no cloth there they grow up as ever")
+
+static func _walk(m: Node, b: Game.Bld) -> void:
+	var g: Game = m.game
+	var w: Walk = m.walk
+	var st := g.stall
+	_bare(g)
+	_still(g, 0.51)
+	fill(b, [3, 3, 2])
+	g.selling.clear()
+	var k := keep(g, b)
+	await _wait(m, 1.0, func() -> bool: return false)
+	var l := near(g, b, 1, func(x: Agents.Unit) -> bool: return x.role == "villager" and x.age == 1 and w.can_walk(x))
+	_ok(l.size() == 1, "somebody to walk as")
+	if l.is_empty():
+		return
+	var u := l[0]
+	w.open(u)
+	w.walk()
+	u.pos = g.door(b)
+	await _wait(m, 0.5, func() -> bool: return false, Callable(), 1.0)
+	_ok(w.mode == "walk" and w.near_place() == b, "at the stall's front")
+	w.meet.open_place(b)
+	var o := st.offers(b, u)
+	_ok(w.meet.view == "dress" and o.size() == 3 and o.all(func(e: Array) -> bool: return SETS_OF(e[0]) == u.comm), "the card shows three sets of their own people: %s" % str(o.map(func(e: Array) -> String: return e[0])))
+	var wide := true
+	for lang in 3:
+		L.lang = lang
+		w.meet._sig = ""
+		w.meet._draw()
+		w.meet.box.reset_size()
+		wide = wide and w.meet.box.size.x <= w.meet._wide() + 1.0
+	L.lang = 1
+	_ok(wide, "it keeps to its width in three languages (%.0f)" % w.meet.box.size.x)
+	# picked, and away again before paying: nothing is lost
+	var gold := b.sold
+	w.choose_set(b, str(o[1][0]))
+	await _wait(m, 40.0, func() -> bool: return st.mine != null and st.mine.stage == "unroll", Callable(), 3.0)
+	_ok(st.on_counter(b) == "kain_celup" and st.seen(b, 1) == 2, "the cloth on the counter is no longer on the pile")
+	w._rise()
+	_ok(w.act == "" and st.mine == null and b.sold == gold and int(g.stock_of(b, "kain_celup")) == 3 and u.garb == "" and u.node.visible, "they walk off before paying: the cloth is still there, no gold has moved")
+	await _wait(m, 4.0, func() -> bool: return false)
+	w.choose_set(b, str(o[2][0]))
+	var stages := {}
+	var took := [b.sold, g.stock_of(b, "kain_halus"), false]   # as it stood before they paid; then what the paying changed
+	await _wait(m, 90.0, func() -> bool: return w.act == "", func(_dt: float) -> void:
+		if st.mine != null:
+			stages[st.mine.stage] = true
+			if not took[2]:
+				took.assign([b.sold - (0.0 if not st.mine.paid else float(took[0])), g.stock_of(b, "kain_halus") - (0.0 if not st.mine.paid else float(took[1])), st.mine.paid]), 3.0)
+	_ok(w.act == "" and stages.has("tie") and stages.has("show") and u.led and u.node.visible, "picked again: measured, handed over, put on, shown (%s)" % ", ".join(stages.keys()))
+	_ok(u.garb == str(o[2][0]) and u.togs == u.garb and took == [24.0, -1.0, true], "they wear it (%s); one length of fine cloth, 24 gold to the treasury (%s)" % [u.togs, str(took)])
+	var line := ""
+	for e: Array in w.about(u):
+		if e[0] == "garb":
+			line = e[1]
+	_ok(line.contains(Outfits.name_of(u.garb)) and line.contains("day %d" % g.day), "their card: \"%s\"" % line)
+	_ok(Walk.face_key(u).contains(u.garb), "and the portrait is of them in it (%s)" % Walk.face_key(u))
+	w.leave()
+	w.close()
+	_ok(k != null and st.mine == null, "and the walk is over")

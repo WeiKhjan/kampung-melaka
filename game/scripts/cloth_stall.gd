@@ -221,11 +221,17 @@ func rise() -> bool:
 		return true
 	if mine.stage in ["offer", "away", "in", "out"] and g.blds.has(mine.b):
 		return false
+	let_go()
+	return true
+
+## Nobody plays them any more, or they walk off: nothing is taken for what was only looked at.
+func let_go() -> void:
+	if mine == null:
+		return
 	var v := mine
+	mine = null
 	v.u.beat = null
 	left(v)
-	mine = null
-	return true
 
 ## The visit is over: home, or, for the player's own, wherever the player goes.
 func _done(v: Market.Visit) -> void:
@@ -460,8 +466,8 @@ func serve(v: Market.Visit, dt: float) -> void:
 				v.got = true
 				m._hold(v, "mk_take", OFFER, " both=" + _item(v, "hat"))
 				if k != null and not k.walking:
-					_ask(v, k, "st_offer", OFFER * 0.5)
-			if v.t <= 0.0 and not _behind.has(v.b):
+					_ask(v, k, "st_offer", OFFER * 0.5, " both=none")
+			if v.t <= 0.0 and not _occupied(v.b):
 				_behind[v.b] = v
 				if m._deal.get(v.b) == v:
 					m._deal.erase(v.b)
@@ -488,7 +494,7 @@ func serve(v: Market.Visit, dt: float) -> void:
 					_behind.erase(v.b)
 				v.stage = "tie"
 				v.face = Vector2(1, 1)   # (to whoever is watching)
-				_put(v, "st_tie", TIE, " prop=" + _item(v, "tail"))
+				_put(v, "st_tie", TIE, " prop=%s prop2=%s" % [_item(v, "tail"), _item(v, "tail")])
 				g.firsts.moved("dress", func() -> Vector3: return u.node.position if is_instance_valid(u.node) else Vector3.INF)
 		"tie":
 			m._turn(v, dt)
@@ -516,6 +522,14 @@ func _next(b: Game.Bld) -> Market.Visit:
 		if v.b == b and v.u.state == "mk_at" and v.stage in ["look", "wait"]:
 			return v
 	return null
+
+## Is somebody behind the hanging cloths? (Whoever was called away from there is there no more.)
+func _occupied(b: Game.Bld) -> bool:
+	var w: Market.Visit = _behind.get(b)
+	if w != null and w != mine and g.selling.of(w.u) != w:
+		_behind.erase(b)
+		w = null
+	return w != null
 
 func _taken(v: Market.Visit, p: Vector2) -> bool:
 	var at := g.agents._world(v.b, p.x, p.y)
