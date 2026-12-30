@@ -522,8 +522,8 @@ func _ready() -> void:
 			await ReviewStock.check(self)
 			get_tree().quit()
 			return
-		if arg("check") == "homewater":   # every household's water jar (HomeWater)
-			await ReviewHomeWater.check(self)
+		if arg("check") in ["homewater", "onewell"]:   # every household's water jar (HomeWater); how many people one Well serves
+			await ReviewHomeWater.check(self, arg("check") == "onewell")
 			get_tree().quit()
 			return
 		if arg("check") == "wood":
