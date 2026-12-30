@@ -3129,8 +3129,10 @@ func save_game() -> String:
 ## The kampung as it stands, as the text of a save. Nothing is written.
 func save_text() -> String:
 	var bl: Array = []
+	var held := agents.hands_for_save() if agents != null else {}   # (nor is what people have in their arms: it counts as lying there, or in the stores)
+	var stores := with_goods(res, held.get(null, {}))
 	for b in blds:
-		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, moving.stock_for_save(b), snappedf(b.del_avg, 0.01)]   # (with what a sledge or a raft has taken from there: vehicles are not saved)
+		var e: Array = [b.id, b.lvl, b.i, b.j, b.variant & 15, snappedf(b.prog, 0.01), b.workers, b.res, with_goods(moving.stock_for_save(b), held.get(b, {})), snappedf(b.del_avg, 0.01)]   # (with what a sledge or a raft has taken from there: vehicles are not saved)
 		if b.turn > 0 or not b.pref.is_empty():
 			e.append(b.turn)
 		if not b.pref.is_empty():
@@ -3180,6 +3182,15 @@ func save_text() -> String:
 		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
 		armour.save_into(d)   # (a kampung without armour is saved as it always was)
 	return JSON.stringify(d)
+
+## These goods and those, in a new list (the first as it is when there is nothing to add).
+static func with_goods(a: Dictionary, more: Dictionary) -> Dictionary:
+	if more.is_empty():
+		return a
+	var out := a.duplicate()
+	for r: String in more:
+		out[r] = float(out.get(r, 0.0)) + float(more[r])
+	return out
 
 ## Reads the kampung kept on this device, or its backup when the file is damaged (SaveFile.trouble says so).
 func load_game() -> bool:

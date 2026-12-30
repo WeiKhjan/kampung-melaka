@@ -786,6 +786,38 @@ func to_save() -> Array:
 		out.append([u.comm, u.fem, u.variant, u.nm, u.hh, g.blds.find(u.work), g.blds.find(u.home), u.pin, u.pid, u.since, u.wed, u.kid, u.garb])
 	return out
 
+## What is in people's arms while the kampung is being saved (they start again with empty hands): {building: {good: amount}},
+## null = the town's stores. What is on its way to a workshop, a house jar or a building's own pile counts as there already, as
+## far as there is room; what is on its way to the stores as lying where it came from (as a sledge's load does:
+## Moving.stock_for_save); the rest as in the stores.
+func hands_for_save() -> Dictionary:
+	var out := {}
+	for l: Array[Unit] in [folk, kin, heroes]:
+		for u in l:
+			if u.loot <= 0.0 or u.gone:
+				continue
+			var r := u.cargo if u.cargo != "" else ("air" if u.wt != 0 else "daging")   # (as _drop_load has it)
+			if not D.RES.has(r):
+				continue
+			var to: Game.Bld = u.home if u.wt != 0 else u.dst
+			if to != null and g.blds.has(to) and not D.is_store(to.id):
+				var room := g.homewater.room(to) if u.wt != 0 or (r == "air" and g.homewater.is_home(to)) else g.stock_cap(to, r)
+				var got := clampf(room - g.stock_of(to, r) - float((out.get(to, {}) as Dictionary).get(r, 0.0)), 0.0, u.loot)
+				_lay(out, to, r, got)
+				_lay(out, u.src if to != u.src else null, r, u.loot - got)
+			else:
+				_lay(out, u.src, r, u.loot)
+	return out
+
+func _lay(out: Dictionary, b: Game.Bld, r: String, n: float) -> void:
+	if n <= 0.0:
+		return
+	if b != null and (not g.blds.has(b) or D.is_store(b.id)):
+		b = null
+	if not out.has(b):
+		out[b] = {}
+	out[b][r] = float(out[b].get(r, 0.0)) + n
+
 var _pid := 0
 
 ## A number nobody has had before.
