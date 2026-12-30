@@ -396,7 +396,7 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 					_core(b, Transform3D(Basis(Vector3.UP, 0.4 * s).scaled(Vector3.ONE * 0.74), Vector3(0, -0.245, z)), lk, size)
 		_:
 			_on_shoulder(b, lk, size)
-	b.pattern(0, FINE)
+	b.pattern(0, 1.0 if lk in ["kain", "kain_celup"] else FINE)   # (finer than that nobody sees the threads of folded cloth)
 	b.reset()
 	Props.lean = lean
 	var m := b.build()
