@@ -14,6 +14,7 @@ const KINDS := {
 	0: ["COL", "c8553c"], 3: ["WEAVE", "ccb580"], 23: ["COTTON", "ead9a8"], 24: ["STRIPE", "8a4a38"], 25: ["CHECK", "2f5488"], 26: ["SILK", "b8342c"],
 	27: ["HAIR", "211a1a"], 28: ["FUR", "a8703c"], 29: ["FEATHER", "c87838"], 30: ["SCALE", "6f9aa8"], 31: ["LEATHER", "7a4a2a"], 32: ["CLAY", "b8693f"],
 	33: ["BAMBOO", "c8b060"], 34: ["ROPE", "c2a468"], 35: ["SACK", "b0905c"], 36: ["NET", "b8a274"], 37: ["PEEL", "e08a28"], 38: ["IRON", "4a4c52"],
+	40: ["EARTH", "9a7a52"], 41: ["TURF", "6f9a4a"], 42: ["DRESSED", "b8b2a6"], 43: ["LIMEWASH", "3f9ea8"],
 }
 
 ## One kind on a ball the size of a head, a post and a panel; x along the row.
