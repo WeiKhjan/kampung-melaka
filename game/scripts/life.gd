@@ -337,8 +337,8 @@ const KEEPER := {
 	"masjid": ["idle 9", "doa 14", "talk 7.2 f40", "study 16 seat=floor f30", "idle 6"],
 	"tokong": ["sweep 9.6 f30", "incense 20 f180 prop=none", "idle 9", "talk 7.2 f40"],
 	"kuil": ["idle 6", "aarti 20 f150", "bell 9.6 f30", "talk 7.2 f40", "kolam_draw 16 f45"],
-	"kaamatan": ["weave 16 seat=floor f30", "idle 6 f20", "sweep 9.6 f30", "talk 7.2 f20"],
-	"gawai": ["sweep 9.6 f60", "weave 16 seat=floor f50", "idle 6 f40", "talk 7.2 f50"],
+	"kaamatan": ["winnow 10.8 f30", "idle 6 f20", "sweep 9.6 f30", "talk 7.2 f20"],
+	"gawai": ["sweep 9.6 f60", "winnow 10.8 f50", "idle 6 f40", "talk 7.2 f50"],
 }
 
 static func keeper(id: String) -> Array:
