@@ -91,7 +91,7 @@ class Embers extends Staged.Tale:
 		men = 2 if Prefs.low else 3
 		last = w0(men) + ON
 		length = last + 46.0
-		ends = 0.6
+		ends = 0.63
 		mid = v.mid3()
 		solid = [[PIT + Vector2(0, -0.6), 0.46], [PIT, 0.46], [PIT + Vector2(0, 0.6), 0.46], [MILK, 0.3]]
 		keep = [[PIT + Vector2(1.0, 0.6), 0.6], [MILK + Vector2(0.3, 0.8), 0.6], [PIT + Vector2(-1.1, 0.0), 0.7]]
@@ -262,7 +262,7 @@ class Embers extends Staged.Tale:
 		pile = put(Staged.Pile.new(list), PIT.x, PIT.y)
 		pile.fall = 0.2
 		fire = put(Staged.Fire.new(0.24, 0.52, ModelsTemple.mesh("stacked"), 11, 0.05, 0.17), PIT.x, PIT.y)
-		glow = _one("glow_bed", PIT.x, PIT.y, 0.012)
+		glow = _one("glow_bed", PIT.x, PIT.y, 0.0255)
 		# the heap of split wood they take from
 		var crew := 3 if Prefs.low else 4
 		var x0 := 1.58 - 0.4 * crew

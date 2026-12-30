@@ -140,6 +140,12 @@ static func _map(m: Node) -> void:
 				c = str(on[t]) if on[t] is String else ("o" if h < 0.6 else "x")
 			l += c
 		print("TEMPLE map ", l)
+	for k in range(int(a.stops[0][3] * 2.0) + 1, int(a._cum[-1] * 2.0)):
+		var l := "TEMPLE map at %.1f:" % (k * 0.5)
+		for id: String in ["water", "nuts", "shed"]:
+			var e: Array = a._cost(id, k * 0.5)
+			l += " %s %.1f %d" % [id, e[0], e[1]]
+		print(l)
 	print("TEMPLE map: %s, sides %s" % [str(a.stops), str(a.side)])
 
 # ---------- the check: --check=templeroad ----------

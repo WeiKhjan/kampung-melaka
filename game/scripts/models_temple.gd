@@ -150,7 +150,7 @@ static func shed(b: MB) -> void:
 		_rod(b, Vector3(-0.55, e[0], e[1]), Vector3(0.55, e[0], e[1]), 0.013, BAMBOO.darkened(0.1), MB.BAMBOO, 6)
 	for k in 5:   # the plaited leaves lie over one another from the front edge up
 		var t := k / 4.0
-		b.box(1.16 - 0.03 * (k % 2), 0.012, 0.19, 0, lerpf(0.808, 0.962, t), lerpf(0.29, -0.3, t), DRY.lerp(LEAFC, 0.55 - 0.12 * (k % 2)), MB.PANDAN, Vector3(0.256, 0, 0.008 * (k % 3 - 1)))
+		b.box(1.16 - 0.03 * (k % 2), 0.012, 0.19, 0, lerpf(0.808, 0.962, t), lerpf(0.29, -0.3, t), DRY.lerp(LEAFC, 0.55 - 0.12 * (k % 2)), MB.PANDAN, Vector3(0.2, 0, 0.008 * (k % 3 - 1)))
 	b.sway = 0.15
 	for k in 13:   # the ends of the leaflets hang over the edge
 		ModelsFest._blade(b, Vector3(-0.54 + 0.09 * k, 0.792, 0.385), Vector3(0.01 * sin(k * 2.0), -0.085 - 0.02 * (k % 3), 0.02), Vector3(1, 0, 0), 0.036, DRY.lerp(LEAFC, 0.3 + 0.2 * (k % 3)))
@@ -206,7 +206,12 @@ static func puddle(b: MB) -> void:   # wet ground, of radius 1
 ## walk begins (-z).
 static func pit(b: MB) -> void:
 	ModelsBorneo._ground(b, -0.5, -1.36, 0.5, 1.5, Color(0.5, 0.4, 0.3))
-	ModelsBorneo._ground(b, -BED.x - 0.03, -BED.y - 0.03, BED.x + 0.03, BED.y + 0.03, Color(0.3, 0.23, 0.18))
+	var burnt := PackedVector3Array()   # the bed itself, dark from other years
+	for k in 16:
+		var c := Vector2(cos(TAU * k / 16.0), sin(TAU * k / 16.0))
+		c /= pow(pow(absf(c.x), 7.0) + pow(absf(c.y), 7.0), 1.0 / 7.0)
+		burnt.append(Vector3(c.x * (BED.x + 0.03), 0.0235, c.y * (BED.y + 0.03)))
+	Models._w_poly(b, burnt, Color(0.3, 0.23, 0.18), MB.EARTH, Vector3.UP)
 	for k in 26:
 		var t := (k % 13 + 0.5) / 13.0
 		var s := -1.0 if k < 13 else 1.0

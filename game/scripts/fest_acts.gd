@@ -1021,7 +1021,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.0, 0.3, func() -> Festival.Act: return coconuts(f) if f.g.run != null or f.act("main") is March else null, "home"],
 				[0.46, 0.6, func() -> Festival.Act: return worship(f, "india", 10), "main"]]
 		"theemithi":
-			return [] if eve else [[0.33, 0.56, func() -> Festival.Act: return firewalk(f), "main"]] if f.g.run != null else [[0.3, 0.63, func() -> Festival.Act: return EmberWalk.walk(f), "main"]]
+			return [] if eve else [[0.33, 0.56, func() -> Festival.Act: return firewalk(f), "main"]] if f.g.run != null else [[0.3, 0.66, func() -> Festival.Act: return EmberWalk.walk(f), "main"]]
 		"deepavali":
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "india"), "main"],

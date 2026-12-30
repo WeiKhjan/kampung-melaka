@@ -289,7 +289,7 @@ const LINES := {
 	"f_theemithi_day": [
 		["炭火烧得通红。", "The embers are glowing red.", "Bara dah merah menyala."],
 		["别靠太近，很烫。", "Not too close. It is very hot.", "Jangan dekat sangat. Panas."],
-		["鼓声一停，大家都屏住气。", "When the drums stop, everyone holds their breath.", "Bila gendang berhenti, semua menahan nafas."],
+		["鼓声一停，大家都屏住气。", "The drums stop. We hold our breath.", "Bila gendang berhenti, semua menahan nafas."],
 		["走过去了，稳稳的。", "Across, and as steady as you like.", "Dah lepas. Tenang sahaja."],
 	],
 	"f_theemithi_guest": [

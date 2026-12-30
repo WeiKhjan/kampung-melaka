@@ -225,18 +225,19 @@ class Road extends ActMarch.Way:
 		var best := [0, n >> 1, n]
 		var least := 1e9
 		var gap_ := minf(1.8, go * 0.2)
+		var near_ := minf(1.0, go * 0.12)   # (the coconuts are the business of those in front, the others of those behind)
 		var one := (to - from) / n
 		for a in n + 1:                      # water
 			for b in n + 1:                  # nuts
 				var ab := (b - a) * one
-				if absf(ab) < gap_ or (sides["water"][a] == sides["nuts"][b] and ab > -6.6 and ab < -3.2):   # (the stone among those who wash feet)
+				if absf(ab) < near_ or (sides["water"][a] == sides["nuts"][b] and ab > -6.6 and ab < -3.2):   # (the stone among those who wash feet)
 					continue
 				var w: float = cost["water"][a] + cost["nuts"][b] * 1.3
 				if w >= least:
 					continue
 				for c in range(a + 1, n + 1):   # shed
 					var bc := (c - b) * one
-					if (c - a) * one < gap_ or absf(bc) < gap_ or absf(bc - 4.4) < 1.5:   # (nor the shed on the stone)
+					if (c - a) * one < gap_ or absf(bc) < near_ or absf(bc - 4.4) < 1.5:   # (nor the shed on the stone)
 						continue
 					var all := w + float(cost["shed"][c]) + 0.1 * absf((c - a) * one - go * 0.5)
 					if all < least:
@@ -251,8 +252,11 @@ class Road extends ActMarch.Way:
 	func _cost(name: String, at: float) -> Array:   # [how bad, on which side]
 		var best := [1e9, 1.0]
 		var h := ahead(at)
+		var on := 0.0   # where the road comes straight at the player the chariot stands before all who follow it
+		if name != "nuts":
+			on = 3.0 * smoothstep(0.7, 0.95, ahead(at - 2.7).dot(TO_US))
 		for sd: float in [1.0, -1.0]:
-			var cost := 1.4 if Vector2(h.y, -h.x).dot(TO_US) * sd > 0.05 else 0.0
+			var cost := on + (1.4 if Vector2(h.y, -h.x).dot(TO_US) * sd > 0.05 else 0.0)
 			for e: Array in NEEDS[name]:
 				var q := _by(at + float(e[0]), float(e[1]) * sd)
 				if not f.free_at(q):
