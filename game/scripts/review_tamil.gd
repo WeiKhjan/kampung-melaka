@@ -3,7 +3,7 @@ extends RefCounted
 ## Pictures of the stories of tamil_mornings.gd, moment by moment (tools, never in play), and their part of the check of
 ## the feasts (ReviewFeast).
 ##   --tamil=pot:0:8:12:3.4,pot:52:8:0.6   scene : first second : pictures : seconds between them [: zoom [: hour]]
-##   Each becomes one image, <shot>-<number>.png. --cols --cw --ch: how it is laid out; --rain=1: in the rain. --low=1: Saver.
+##   Each becomes one image, <shot>-<number>.png. --cols --cw --ch: how it is laid out; --rain=1: in the rain. --low=1: Saver. --cost=1: draw calls and time.
 
 ## scene -> [the feast, the hour, its class]
 const SCENES := {"pot": ["ponggal", 0.0], "birds": ["ponggal", 0.07], "cattle": ["ponggal", 0.2], "bhogi": ["ponggal:eve", 0.5], "kolam": ["ponggal:eve", 0.49],
@@ -109,6 +109,16 @@ static func strip(m: Node, spec: String, file: String) -> void:
 				if u.director == null and u.node.visible and u.pos.distance_to(Vector2(a.mid.x, a.mid.z)) < 1.1:
 					print("  passer-by: %s %s, %s, %s, off %s, role %s, look %s" % [u.kind, u.state, u.anim, str(u.pos - Vector2(a.mid.x, a.mid.z)), str(u.off), u.role, str(u.rite)])
 		print("TAMIL %s: clock %.1f, %d people, %d props, draw calls %d" % [one, tale.clock if tale != null else a.t, a.parts.size(), a.props.size(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		if m.arg("cost") != "":   # the same view without the things of the story, and what a step of it takes
+			for n3: Node3D in a.props:
+				n3.visible = false
+			for e in 3:
+				await RenderingServer.frame_post_draw
+			var bare := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			var from := Time.get_ticks_usec()
+			for e in 100:
+				a.tick(0.001)
+			print("TAMIL cost %s: without its things %d draw calls; a step %.3f ms" % [s[0], bare, (Time.get_ticks_usec() - from) / 100000.0])
 		out.save_png(file.trim_suffix(".png") + ("" if spec.split(",").size() == 1 else "-%d" % k) + ".png")
 		k += 1
 
