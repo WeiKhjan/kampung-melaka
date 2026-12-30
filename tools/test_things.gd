@@ -13,7 +13,8 @@ const NO_STUFF := ["padi", "padi_cut", "rice_bowl", "fly", "leaf_rice", "dough",
 	"sprout4", "sprout5", "sprout6", "sheaf", "chilli", "chilli_bush", "bits_grain", "bits_rice", "bits_chaff", "bits_chips", "bits_dust", "bits_dirt", "bits_coal",
 	"bits_earth", "ripple", "leaves", "packet", "page", "compress", "dacing_full", "joss", "chime", "sprig", "plate", "powder_bowl", "paper_stack", "paper", "powder",
 	"petal_basket", "offer_tray", "kolam_0", "kolam_0a", "kolam_0b", "kolam_0c", "kolam_1", "kolam_2", "kolam_3", "leaf_shade", "posy", "crab", "tipsy_cheeks",
-	"smoke_puff", "grill_bowl", "grill_clamp", "leaf_fish", "leaf_bare", "leaf_plated", "cs_tepak", "cs_water", "cs_dish", "incense", "tasbih", "chart", "tray"]
+	"smoke_puff", "grill_bowl", "grill_clamp", "leaf_fish", "leaf_bare", "leaf_plated", "cs_tepak", "cs_water", "cs_dish", "incense", "tasbih", "chart", "tray",
+	"comb_leaf0", "comb_leaf1", "comb_leaf2", "dye_swirl"]   # (a green leaf, its fibre combed out as far as it has been drawn; froth on the dye)
 # held things built by the files of the figures (chars.gd, court_figs.gd, models_sport.gd), not gone through yet
 const LENT_HELD := ["spear", "rod", "rod_cast", "fan", "lamp", "sabre", "load_wood", "load_meat", "load_ore", "sash_0_g", "sash_1_g", "sash_2_g", "ry_payung"]
 const PLAY := ["ladang", "semaian", "tukar", "wayang", "ikan_bakar", "akademi", "wakaf", "rumah_pelawat"]

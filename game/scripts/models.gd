@@ -122,6 +122,9 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"lihing": ModelsBorneo.lihing(b, lvl)
 		"kedai_tuak": ModelsTavern.build(b, lvl)   # tavern
 		"bangsal", "busut", "wood_half", "wood_beam", "wood_wedge", "busut_billet", "busut_skirt", "busut_coal": ModelsWood.build(b, id, lvl)   # the wood chain
+		"pondok_serat", "tenun", "celup", "cloth_loom", "cloth_web", "cloth_beam", "cloth_wheel", "cloth_hank0", "cloth_hank1", "cloth_hank2", "cloth_hank3", \
+		"cloth_hung0", "cloth_hung1", "cloth_hung2", "cloth_hung3", "cloth_hung4", "cloth_hung5", "cloth_hung6", "cloth_hung7": ModelsCloth.build(b, id, lvl)   # the cloth chain
+		"relau", "relau_hot", "relau_cold", "tukang_puputan", "tukang_arang": ModelsMetal.build(b, id, lvl)   # the metal chain
 		"gawai": ModelsBorneo.gawai(b, lvl)
 		"rumah_panjang": ModelsBorneo.rumah_panjang(b, lvl)
 		"masjid": _c_masjid(b)
@@ -5169,6 +5172,10 @@ static func _c_tukang(b: MB) -> void:
 	b.box(0.018, 0.1, 0.2, 1.74, 0.09, 0.82, W_STEEL, MB.GOLD, Vector3(0.5, 0, 0))
 	for k in 2:   # charcoal
 		Props.basket(b, 1.7 + 0.1 * k, 0, 0.3 + 0.2 * k, Color(0.16, 0.14, 0.14))
+	# bars of iron off the ships lean on the front post, tied with rattan: a keris is iron, and iron came from far away
+	for k in 4:
+		_w_bar(b, Vector3(x1 + 0.03 + 0.028 * k, 0.012, z1 + 0.2 + 0.012 * (k % 2)), Vector3(x1 - 0.03 + 0.016 * k, 0.5 + 0.03 * (k % 2), z1 + 0.01), 0.011, W_IRON.darkened(0.12 * (k % 2)), 4, -1.0, MB.IRON, true)
+	b.torus(0.032, 0.006, x1 + 0.016, 0.3, z1 + 0.085, BAMBOO.lightened(0.1), MB.ROPE, 7, 3, Vector3(0.4, 0, 0))
 	# rack of finished keris at the front of the yard
 	var rx := 0.52
 	var rz := 1.44
