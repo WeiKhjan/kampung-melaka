@@ -2266,15 +2266,18 @@ static var _skin: Skin   # every figure has the same joints, so they share the b
 ## added beside it when an animation asks for them. The node may be moved, turned and scaled freely.
 static var _shade_mesh: SphereMesh
 ## What casts a person's shadow (never seen itself): a squat ball standing on the ground between the feet.
-static func _shade() -> MeshInstance3D:
+static func shade_mesh() -> SphereMesh:
 	if _shade_mesh == null:
 		_shade_mesh = SphereMesh.new()
 		_shade_mesh.radius = 0.17
 		_shade_mesh.height = 0.36
 		_shade_mesh.radial_segments = 10
 		_shade_mesh.rings = 5
+	return _shade_mesh
+
+static func _shade() -> MeshInstance3D:
 	var sh := MeshInstance3D.new()
-	sh.mesh = _shade_mesh
+	sh.mesh = shade_mesh()
 	sh.position = Vector3(0, 0.17, 0)
 	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	return sh
@@ -2428,7 +2431,9 @@ static func make(kind: String, variant := 0, age := 1, garb := "", who := "") ->
 	# and it fell a body's width away from the feet with nothing joining the two (the owner: "the shadow can move
 	# closer"). A low rounded stand-in at the feet casts instead: a soft shadow that starts under them.
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(_shade())
+	var ball := _shade()
+	root.add_child(ball)
+	root.set_meta(&"shade", ball)   # (CrowdShade draws those of the whole kampung at once)
 	var s: float = m["scale"]
 	if age == 0:
 		s = 0.62

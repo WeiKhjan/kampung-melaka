@@ -334,6 +334,7 @@ const LINES := {
 		["Kotobian Tadau Kaamatan！", "Kotobian Tadau Kaamatan!", "Kotobian Tadau Kaamatan!"],
 		["锣声一响，就跳苏玛绍。", "When the gongs sound, we dance sumazau.", "Gong berbunyi, kita menari sumazau."],
 		["手臂张开，像鸟儿飞。", "Arms out, like a bird on the wind.", "Depakan tangan, macam burung terbang."],
+		["听，又醒了一面锣！", "Listen, there's another gong awake!", "Dengar, sebuah gong lagi dah bangun!"],
 		["今年的谷子，粒粒饱满。", "Every grain is full this year.", "Padi tahun ini berisi semuanya."],
 		["Aramaiti！大家一起来！", "Aramaiti! Everyone, all together!", "Aramaiti! Mari ramai-ramai!"],
 	],

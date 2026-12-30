@@ -371,6 +371,11 @@ const LINES := {
 		["今年谷仓要装满了。", "The granary will be full this year.", "Jelapang penuh tahun ini."],
 		["割稻累，可是心里甜。", "Hard work, harvest. But sweet.", "Menuai memang penat, tapi puas."],
 	],
+	"ears": [   # with the small knife in the palm (AnimsRice)
+		["稻子看不见小刀，就不怕。", "A hidden knife won't scare the rice.", "Padi tak nampak pisau, tak takut."],
+		["一根一根割，根根都见面。", "Ear by ear, I meet every one.", "Setangkai demi setangkai."],
+		["慢是慢，可是米粒不会掉。", "Slow, but hardly a grain is lost.", "Lambat, tapi jarang tercicir."],
+	],
 	# ---------- heroes, guards, visitors ----------
 	"to_hero": [
 		["看，是谁来了！", "Look who's here!", "Tengok siapa datang!"],

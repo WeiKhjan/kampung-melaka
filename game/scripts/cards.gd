@@ -510,6 +510,11 @@ const CARDS := {
 			"Hari Raya Aidilfitri marks the end of Ramadan, the month of fasting, and begins when the new moon is sighted. The morning opens with prayers at the mosque; then the young ask forgiveness of their elders with the words 'maaf zahir dan batin', and every house lays out ketupat, rendang and lemang for visitors.",
 			"Hari Raya Aidilfitri menandakan berakhirnya Ramadan, bulan berpuasa, dan bermula apabila anak bulan Syawal kelihatan. Pagi raya dimulakan dengan solat sunat di masjid; kemudian yang muda memohon ampun daripada yang tua dengan ucapan 'maaf zahir dan batin', dan setiap rumah menghidangkan ketupat, rendang dan lemang untuk tetamu.",
 		],
+		"era": [
+			"烟花棒和竹筒炮要到十九、二十世纪才成为开斋节的玩意；那时照亮夜晚的是油灯和火把，报信的是大鼓。天上的烟花是游戏的小小想象。",
+			"Sparklers and bamboo cannon came to Hari Raya only in the 19th and 20th centuries. In those days oil lamps and torches lit the night and the great drum carried the news; the fireworks in our sky are a small liberty.",
+			"Bunga api tangan dan meriam buluh hanya menjadi kebiasaan raya pada abad ke-19 dan ke-20. Pada zaman itu pelita dan jamung menerangi malam dan beduk membawa berita; bunga api di langit kita sekadar rekaan kecil.",
+		],
 	},
 	"cny": {
 		"group": "festival",
@@ -612,9 +617,9 @@ const CARDS := {
 		"group": "festival",
 		"title": ["马来婚礼", "A Malay Wedding", "Majlis Perkahwinan"],
 		"body": [
-			"在马来婚礼上，新郎新娘是「一日君王」（raja sehari）。新郎在弓邦鼓的鼓声中列队而来，前头有人高举「椰花杆」（bunga manggar）——一根根顶端缀满亮丽花穗的长杆。接着新人并坐在装饰华丽的礼台上，这叫「并坐礼」（bersanding），长辈上前洒香水为他们祝福。",
-			"At a Malay wedding the bride and groom are 'raja sehari', king and queen for a day. The groom arrives in procession to the beat of kompang drums, behind bearers carrying bunga manggar, tall poles of glittering palm blossom. The couple then sit in state on a decorated dais, the bersanding, while elders sprinkle them with scented water in blessing.",
-			"Dalam perkahwinan Melayu, pengantin ialah raja sehari. Pengantin lelaki tiba berarak diiringi paluan kompang, didahului pembawa bunga manggar yang tinggi dan berkilauan. Kedua-dua mempelai kemudian bersanding di atas pelamin yang dihias indah, sementara orang tua-tua merenjis air mawar sebagai tanda restu.",
+			"在马来婚礼上，新郎新娘是「一日君王」（raja sehari）。新郎在弓邦鼓的鼓声中列队而来，前头有人高举「椰花杆」（bunga manggar）——一根根顶端缀满亮丽花穗的长杆。接着新人并坐在装饰华丽的礼台上，这叫「并坐礼」（bersanding），长辈上前洒香水为他们祝福。今天有些人家不洒香水，只送上祝福的话。",
+			"At a Malay wedding the bride and groom are 'raja sehari', king and queen for a day. The groom arrives in procession to the beat of kompang drums, behind bearers carrying bunga manggar, tall poles of glittering palm blossom. The couple then sit in state on a decorated dais, the bersanding, while elders sprinkle them with scented water in blessing. Some families today leave out the sprinkling and give their good wishes in words.",
+			"Dalam perkahwinan Melayu, pengantin ialah raja sehari. Pengantin lelaki tiba berarak diiringi paluan kompang, didahului pembawa bunga manggar yang tinggi dan berkilauan. Kedua-dua mempelai kemudian bersanding di atas pelamin yang dihias indah, sementara orang tua-tua merenjis air mawar sebagai tanda restu. Sesetengah keluarga kini tidak merenjis dan memberi restu dengan kata-kata sahaja.",
 		],
 	},
 	"national": {
@@ -905,6 +910,11 @@ const CARDS := {
 			"马来粽（ketupat）是把米装进用两条嫩椰叶编成的小篓里煮熟的。米粒吸水膨胀，紧紧挤在叶篓里，凝成一块结实的饭糕，切开后配仁当或沙爹酱吃。开斋节前夕编叶篓，是一门在家里代代相传的手艺。",
 			"Ketupat is rice boiled inside a little basket woven from two strips of young coconut leaf. As the grains swell they press against the weave and set into a firm cake, which is cut open and eaten with rendang or satay sauce. Weaving the cases on the eve of Hari Raya is a skill handed down within the family.",
 			"Ketupat ialah nasi yang direbus di dalam sarung kecil yang dianyam daripada dua helai daun kelapa muda. Apabila beras mengembang, butirnya memadat di dalam anyaman menjadi nasi himpit yang pejal, lalu dibelah dan dimakan dengan rendang atau kuah kacang. Menganyam sarung ketupat pada malam raya ialah kemahiran yang diwarisi dalam keluarga.",
+		],
+		"era": [
+			"花生来自美洲，十六世纪以后才传到这里，沙爹也是后来的事；那时的马来粽是配用椰浆和香料煮的肉吃的。",
+			"Peanuts came from the Americas after 1500, and satay is later still; in those days ketupat was eaten with meat stewed in coconut milk and spices.",
+			"Kacang tanah datang dari benua Amerika selepas tahun 1500, dan satay lebih lewat lagi; pada zaman itu ketupat dimakan dengan daging yang dimasak bersama santan dan rempah.",
 		],
 	},
 	"lemang": {

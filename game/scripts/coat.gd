@@ -57,6 +57,13 @@ static func flat(b: MB, from: int, k := 1.0, wild := 0.0) -> void:
 static func _put(f: MB.Buf, i: int, q: Vector2) -> void:
 	f.uv[i] = Vector2(q.x, -q.y) if f.uv2[i].x == MB.FUR else q
 
+## The woodwork of a palace, a hall or a house of prayer since `from`: oiled and waxed, and lacquered where it is painted red.
+static func polish(b: MB, from := 0) -> void:
+	for i in range(from, b.solid.v.size()):
+		if b.solid.uv2[i].x == MB.WOOD:
+			var c := b.solid.c[i]
+			b.solid.uv2[i].x = MB.LACQUER if c.r > 1.9 * maxf(c.g, c.b) and c.r > 0.3 else MB.POLISH
+
 ## Makes what was added since `from` of another stuff.
 static func of(b: MB, from: int, kind: float) -> void:
 	for i in range(from, b.solid.v.size()):

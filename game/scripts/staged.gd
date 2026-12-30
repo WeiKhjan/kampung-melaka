@@ -461,8 +461,9 @@ class Tale extends FestActs.Scene:
 	var role := {}              # role -> Festival.Part
 	var solid: Array = []       # [place in the yard, radius]: what nobody walks through
 	var keep: Array = []        # [place, radius] that passers-by leave free besides (the side the player looks in from)
-	var tufts: Array = []       # places in the yard where the grass is cleared for as long as it lasts
+	var tufts: Array = []       # places in the yard where the high grass is cleared, and the lawn lies low, for as long as it lasts
 	var _swept: Array[Vector2i] = []
+	var _flat: Array[Vector2i] = []
 	var _beat := {}             # role -> [number of the beat, second at which it really began, or -1 while they walk]
 	var _said := {}
 	var _waited := 0.0
@@ -506,6 +507,9 @@ class Tale extends FestActs.Scene:
 	func start(snap: bool) -> void:
 		for q: Vector2 in tufts:
 			_swept.append_array(PotehiShow.sweep(f.g, [v.at(q.x, q.y)]))
+			_flat.append(Vector2i(v.at(q.x, q.y).floor()))
+		if f.g.terrain.turf != null:   # (after the sweep, which sets the lawn up again)
+			f.g.terrain.turf.lie(_flat, true)
 		for e: Array in solid + keep:
 			f.g.terrain.laid.append([v.at((e[0] as Vector2).x, (e[0] as Vector2).y), e[1], get_instance_id()])
 		for s: Kin.Scene in f.g.agents.kith.scenes.duplicate():   # children at a game just there pick up their things
@@ -726,6 +730,9 @@ class Tale extends FestActs.Scene:
 				(p.u.node.get_meta(&"rig") as Anim.Rig).cue = Vector3.ZERO
 				(p.u.node.get_meta(&"rig") as Anim.Rig).cue2 = Vector3.ZERO
 		PotehiShow.regrow(f.g, _swept)
+		if f.g.terrain.turf != null:
+			f.g.terrain.turf.lie(_flat, false)
+		_flat.clear()
 
 ## The way from the kampung to the morning sun, along the ground.
 static func sunward(h := 0.03) -> Vector2:

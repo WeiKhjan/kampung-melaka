@@ -509,6 +509,7 @@ const SOUND := {
 	"hide_count": [[0.92, "children_laugh", 0.4, 0.5]],
 	# at the cradle: the sling creaks, and once in a long while she hums (the lullaby's own gap keeps it rare)
 	"cradle": [[0.2, "creak", 0.15, 0.3], [0.5, "lullaby", 0.5, 0.15]],
+	"reap_ears": [[0.09, "rustle", 0.3], [0.34, "rustle", 0.3], [0.59, "rustle", 0.3]],   # the knife in the palm (AnimsRice)
 }
 
 # ---------- reading the beats ----------
@@ -697,6 +698,7 @@ const DOING := {
 	"leaf_meal": "do_shade", "leaf_drink": "do_shade", "hat_nap": "do_shade", "hat_doze": "do_shade", "lamp_light": "do_lamp", "jar_wash": "do_freshen", "lamp_walk": "do_lamp", "torch_walk": "do_round", "torch_look": "do_round",   # the hours of the day (DayLife)
 	"tale_tell": "do_tale", "tale_hear": "do_tale_hear", "tale_laugh": "do_tale_hear", "lap_hold": "do_tale_hear", "lap_sleep": "do_sleep",
 	"st_unroll": "do_st_unroll", "st_measure": "do_st_measure", "st_offer": "do_st_offer", "st_tie": "do_st_tie", "st_show": "do_st_show",   # at the cloth stall (ClothStall)
+	"reap_ears": "do_harvest",
 }
 
 static func doing(u: Agents.Unit) -> String:
