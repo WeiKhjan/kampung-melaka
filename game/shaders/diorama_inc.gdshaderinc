@@ -186,7 +186,7 @@ void fragment() {
 			float warp = 0.5, weft = 0.5;
 			if (bs > 0.0) {
 				weft = mix(0.5, vnoise(vec2(uv.x * 2.3 + 5.0, uv.y * 19.0)), bs);
-				if (rich) warp = mix(0.5, vnoise(vec2(uv.x * 21.0, uv.y * 1.9)), bs);
+				if (rich && px < 0.012) warp = mix(0.5, rows(uv.x * 21.0 + weft).x, bs);   // (a line of noise: half the price of a field of it)
 			}
 			float over = 0.5;
 			d = 1.0 + (warp - 0.5) * 0.2 + (weft - 0.5) * 0.24;
@@ -237,7 +237,7 @@ void fragment() {
 			g = vec2(-tw * 0.36 * ts) + vec2(sheen - 0.5, slub - 0.5) * vec2(0.24, 0.2);
 			rough = 0.42; spec = 0.45; shine = 0.07; rim = 0.3;
 		} else if (m == 27) { // hair, combed along v: many fine strands, and the soft band of light across the crown
-			float lock_ = vnoise(vec2(uv.x * 24.0, uv.y * 1.2));
+			float lock_ = rows(uv.x * 24.0 + uv.y * 0.6).x;
 			vec2 s = mix(vec2(0.5, 0.0), rows(uv.x * 64.0 + lock_ * 2.0), seen(56.0, px));
 			float fine = 0.5;
 			if (rich && px < 0.004) fine = mix(0.5, rows(uv.x * 170.0 + lock_ * 3.0).x, seen(130.0, px));
@@ -429,7 +429,7 @@ void fragment() {
 		vec3 a1 = dnoise(uv * vec2(6.0, 13.0));
 		float bs = seen(13.0, px);
 		float hairs = 0.5;
-		if (fine_detail > 0.5 && px < 0.011) hairs = mix(0.5, vnoise(uv * vec2(9.0, 54.0) + a1.x * 2.0), seen(54.0, px));
+		if (fine_detail > 0.5 && px < 0.011) hairs = mix(0.5, rows(uv.y * 54.0 + a1.x * 3.0).x, seen(54.0, px));
 		d = 0.97 + (0.09 * (a1.x - 0.5) + 0.1 * (hairs - 0.5)) * bs;
 		g = a1.yz * vec2(0.02, 0.045) * bs;
 		rough = 0.8;
