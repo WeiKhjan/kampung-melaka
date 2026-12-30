@@ -81,40 +81,40 @@ static func _item(id: String) -> ArrayMesh:
 	match id:
 		# walking sticks: the hand at the origin, the tip STICK below it
 		"cane":   # ...with a crook
-			b.tube(PackedVector3Array([Vector3(0, -STICK, 0), Vector3(0.003, -0.08, 0.002), Vector3(0, 0.0, 0), Vector3(0, 0.022, 0.006), Vector3(0, 0.026, 0.026)]), 0.0092, wood, MB.COL, 5)
+			b.tube(PackedVector3Array([Vector3(0, -STICK, 0), Vector3(0.003, -0.08, 0.002), Vector3(0, 0.0, 0), Vector3(0, 0.022, 0.006), Vector3(0, 0.026, 0.026)]), 0.0092, wood, MB.WOOD, 5)
 		"cane_branch":   # ...a branch as it grew: crooked, with the stub of a twig and a knot for the palm
 			var bark := Color(0.44, 0.34, 0.25)
-			b.tube(PackedVector3Array([Vector3(0, -STICK, 0), Vector3(0.006, -0.112, 0.003), Vector3(-0.004, -0.058, -0.003), Vector3(0.003, -0.012, 0.001), Vector3(0, 0.022, 0.004)]), 0.0074, bark, MB.COL, 5, 0.0102)
-			b.tube(PackedVector3Array([Vector3(-0.003, -0.05, -0.002), Vector3(-0.02, -0.03, -0.008)]), 0.0048, bark.darkened(0.1), MB.COL, 4, 0.003)
-			b.sph(0.0125, 0, 0.03, 0.005, bark.lightened(0.08), MB.COL, Vector3(1.0, 0.85, 1.1), 7, 4)
+			b.tube(PackedVector3Array([Vector3(0, -STICK, 0), Vector3(0.006, -0.112, 0.003), Vector3(-0.004, -0.058, -0.003), Vector3(0.003, -0.012, 0.001), Vector3(0, 0.022, 0.004)]), 0.0074, bark, MB.WOOD, 5, 0.0102)
+			b.tube(PackedVector3Array([Vector3(-0.003, -0.05, -0.002), Vector3(-0.02, -0.03, -0.008)]), 0.0048, bark.darkened(0.1), MB.WOOD, 4, 0.003)
+			b.sph(0.0125, 0, 0.03, 0.005, bark.lightened(0.08), MB.WOOD, Vector3(1.0, 0.85, 1.1), 7, 4)
 		"cane_bamboo":   # ...a staff of bamboo, a hand's breadth taller than the grip
 			var bam := Color(0.74, 0.69, 0.43)
-			b.cyl(0.0086, 0.0098, STICK + 0.066, 0, -STICK, 0, bam, MB.COL, 6)
+			b.cyl(0.0086, 0.0098, STICK + 0.066, 0, -STICK, 0, bam, MB.BAMBOO, 6)
 			for y: float in [-0.118, -0.066, -0.014, 0.038]:
-				b.torus(0.0092, 0.0026, 0, y, 0, bam.darkened(0.3), MB.COL, 7, 3)
+				b.torus(0.0092, 0.0026, 0, y, 0, bam.darkened(0.3), MB.ROPE, 7, 3)
 		"cane_fine":   # ...of dark carved wood, capped and shod with brass: the stick that goes with a fine set
 			var dark := Color(0.3, 0.17, 0.11)
-			b.cyl(0.0086, 0.0072, STICK + 0.004, 0, -STICK + 0.01, 0, dark, MB.COL, 6)
+			b.cyl(0.0086, 0.0072, STICK + 0.004, 0, -STICK + 0.01, 0, dark, MB.BAMBOO, 6)
 			for y: float in [-0.108, -0.084, -0.06]:   # (the carving: three raised bands)
-				b.torus(0.0084, 0.0022, 0, y, 0, dark.lightened(0.16), MB.COL, 7, 3)
+				b.torus(0.0084, 0.0022, 0, y, 0, dark.lightened(0.16), MB.ROPE, 7, 3)
 			b.cyl(0.008, 0.006, 0.022, 0, -STICK, 0, brass, MB.GOLD, 6)
 			b.torus(0.0092, 0.0024, 0, -0.016, 0, brass, MB.GOLD, 7, 3)
 			b.sph(0.0138, 0, 0.022, 0, brass, MB.GOLD, Vector3(1.0, 0.82, 1.0), 8, 5)
 		"cup":    # clay cup with something hot
-			b.lathe(PackedVector2Array([Vector2(0.002, -0.014), Vector2(0.017, -0.014), Vector2(0.025, 0.012), Vector2(0.026, 0.03), Vector2(0.022, 0.03), Vector2(0.02, 0.022), Vector2(0.002, 0.022)]), 0.012, 0, 0.018, Color(0.82, 0.5, 0.34), MB.COL, 8)
+			b.lathe(PackedVector2Array([Vector2(0.002, -0.014), Vector2(0.017, -0.014), Vector2(0.025, 0.012), Vector2(0.026, 0.03), Vector2(0.022, 0.03), Vector2(0.02, 0.022), Vector2(0.002, 0.022)]), 0.012, 0, 0.018, Color(0.82, 0.5, 0.34), MB.WOOD, 8)
 		"jug", "jug_l":   # brass pulling mug
 			var s := 1.0 if id == "jug" else -1.0
 			b.lathe(PackedVector2Array([Vector2(0.002, -0.026), Vector2(0.027, -0.026), Vector2(0.03, 0.0), Vector2(0.034, 0.034), Vector2(0.029, 0.034), Vector2(0.027, 0.018)]), s * 0.026, 0, 0.022, brass, MB.GOLD, 8)
 			b.tube(PackedVector3Array([Vector3(s * 0.004, 0.024, 0.012), Vector3(-s * 0.012, 0.012, 0.004), Vector3(-s * 0.012, -0.012, 0.004), Vector3(s * 0.002, -0.02, 0.012)]), 0.005, brass, MB.GOLD, 4)
 			b.cyl(0.029, 0.029, 0.002, s * 0.026, 0.02, 0.022, Color(0.86, 0.6, 0.38), MB.COL, 8)
 		"palm_fan":   # round fan plaited from a palm leaf
-			b.cyl(0.006, 0.0075, 0.13, 0, -0.045, 0, wood, MB.COL, 5)
+			b.cyl(0.006, 0.0075, 0.13, 0, -0.045, 0, wood, MB.WOOD, 5)
 			var out := PackedVector2Array()
 			for k in 11:
 				var a := lerpf(-2.35, 2.35, k / 10.0)
 				out.append(Vector2(sin(a) * 0.058, 0.128 + cos(a) * 0.062))
 			b.extrude(out, 0.006, 0, 0, 0, Color(0.88, 0.76, 0.44), MB.PANDAN)
-			b.tube(PackedVector3Array([Vector3(0, 0.07, 0), Vector3(0, 0.185, 0)]), 0.0055, Color(0.74, 0.28, 0.18), MB.COL, 4)
+			b.tube(PackedVector3Array([Vector3(0, 0.07, 0), Vector3(0, 0.185, 0)]), 0.0055, Color(0.74, 0.28, 0.18), MB.WOOD, 4)
 		"fly":
 			b.sph(0.0115, 0, 0, 0, Color(0.08, 0.08, 0.1), MB.COL, Vector3(0.85, 0.8, 1.3), 5, 4)
 			for s: float in [-1.0, 1.0]:
@@ -127,7 +127,7 @@ static func _item(id: String) -> ArrayMesh:
 				var z := 0.041 + 0.009 * cos(2.3 * k)
 				var tip := Vector3(x, y, z)
 				var stem := PackedVector3Array([Vector3(-x * 0.32, -0.07, 0.0), Vector3(x * 0.16, 0, 0), Vector3(x * 0.65, y * 0.8, z * 0.22), tip, tip + Vector3(x * 0.23, -0.022, 0.024)])
-				b.tube(stem, 0.004, Color(0.78, 0.69, 0.25), MB.COL, 5, 0.0015)
+				b.tube(stem, 0.004, Color(0.78, 0.69, 0.25), MB.BAMBOO, 5, 0.0015)
 				for j in 4:
 					var u := j / 3.0
 					var at := tip + Vector3(x * 0.23 * u + (0.003 if j % 2 else -0.003), -0.022 * u * u, 0.024 * u)
@@ -135,31 +135,31 @@ static func _item(id: String) -> ArrayMesh:
 					b.sph(0.006, at.x, at.y, at.z, hull, MB.COL, Vector3(0.9, 1.32, 1.13), 6, 4)
 		"water_pot":   # tempayan on a cloth ring
 			b.torus(0.045, 0.014, 0, 0.004, 0, Color(0.78, 0.26, 0.2), MB.CLOTH, 10, 4)
-			b.lathe(PackedVector2Array([Vector2(0.03, 0.005), Vector2(0.075, 0.035), Vector2(0.085, 0.07), Vector2(0.06, 0.108), Vector2(0.034, 0.122), Vector2(0.036, 0.135), Vector2(0.048, 0.146), Vector2(0.038, 0.142)]), 0, 0, 0, Color(0.72, 0.38, 0.24), MB.COL, 12)
-			b.lathe(PackedVector2Array([Vector2(0.0835, 0.056), Vector2(0.088, 0.064), Vector2(0.0835, 0.074)]), 0, 0, 0, Color(0.95, 0.84, 0.62), MB.COL, 12)
+			b.lathe(PackedVector2Array([Vector2(0.03, 0.005), Vector2(0.075, 0.035), Vector2(0.085, 0.07), Vector2(0.06, 0.108), Vector2(0.034, 0.122), Vector2(0.036, 0.135), Vector2(0.048, 0.146), Vector2(0.038, 0.142)]), 0, 0, 0, Color(0.72, 0.38, 0.24), MB.CLAY, 12)
+			b.lathe(PackedVector2Array([Vector2(0.0835, 0.056), Vector2(0.088, 0.064), Vector2(0.0835, 0.074)]), 0, 0, 0, Color(0.95, 0.84, 0.62), MB.CLAY, 12)
 		"head_basket":   # wide basket of fruit
 			b.torus(0.045, 0.014, 0, 0.004, 0, Color(0.2, 0.45, 0.6), MB.CLOTH, 10, 4)
 			b.lathe(PackedVector2Array([Vector2(0.06, 0.012), Vector2(0.115, 0.035), Vector2(0.13, 0.062), Vector2(0.12, 0.062)]), 0, 0, 0, cane, MB.WEAVE, 12)
 			for k in 8:
 				var a := TAU * k / 7.0
 				var q := 0.075 if k < 7 else 0.0
-				b.sph(0.036, cos(a) * q, 0.075 + (0.03 if k == 7 else 0.0), sin(a) * q, [Color(0.95, 0.74, 0.2), Color(0.85, 0.25, 0.18), Color(0.5, 0.68, 0.25)][k % 3], MB.COL, Vector3.ONE, 6, 4)
+				b.sph(0.036, cos(a) * q, 0.075 + (0.03 if k == 7 else 0.0), sin(a) * q, [Color(0.95, 0.74, 0.2), Color(0.85, 0.25, 0.18), Color(0.5, 0.68, 0.25)][k % 3], MB.PEEL, Vector3.ONE, 6, 4)
 		"pole_loads":   # kandar: a springy pole along z with a load at each end
-			b.tube(PackedVector3Array([Vector3(0, -0.028, -0.3), Vector3(0, 0.0, -0.14), Vector3(0, 0.0, 0.14), Vector3(0, -0.028, 0.3)]), 0.0105, cane.darkened(0.1), MB.COL, 5)
+			b.tube(PackedVector3Array([Vector3(0, -0.028, -0.3), Vector3(0, 0.0, -0.14), Vector3(0, 0.0, 0.14), Vector3(0, -0.028, 0.3)]), 0.0105, cane.darkened(0.1), MB.WOOD, 5)
 			for s: float in [-1.0, 1.0]:
 				var z := s * 0.285
 				for q in 3:
 					var a := TAU * q / 3.0
-					b.tube(PackedVector3Array([Vector3(0, -0.024, z), Vector3(cos(a) * 0.066, -0.175, z + sin(a) * 0.066)]), 0.003, wood, MB.COL, 3)
+					b.tube(PackedVector3Array([Vector3(0, -0.024, z), Vector3(cos(a) * 0.066, -0.175, z + sin(a) * 0.066)]), 0.003, wood, MB.WOOD, 3)
 				b.lathe(PackedVector2Array([Vector2(0.04, -0.24), Vector2(0.074, -0.172), Vector2(0.066, -0.172)]), 0, 0, z, cane, MB.WEAVE, 9)
 				for q in 4:
 					var a := TAU * q / 3.0
 					var rr := 0.032 if q < 3 else 0.0
-					b.sph(0.031, cos(a) * rr, -0.168 + (0.026 if q == 3 else 0.0), z + sin(a) * rr, Color(0.42, 0.66, 0.26) if s > 0.0 else Color(0.93, 0.72, 0.24), MB.COL, Vector3.ONE, 6, 3)
+					b.sph(0.031, cos(a) * rr, -0.168 + (0.026 if q == 3 else 0.0), z + sin(a) * rr, Color(0.42, 0.66, 0.26) if s > 0.0 else Color(0.93, 0.72, 0.24), MB.PEEL, Vector3.ONE, 6, 3)
 		"mat":   # sleeping mat with a bolster, head towards -z
 			b.box(0.34, 0.008, 0.72, 0, 0.0, -0.03, Color(0.86, 0.74, 0.46), MB.PANDAN)
 			for s: float in [-1.0, 1.0]:
-				b.box(0.02, 0.01, 0.72, s * 0.165, 0.0, -0.03, Color(0.72, 0.26, 0.2))
+				b.box(0.02, 0.01, 0.72, s * 0.165, 0.0, -0.03, Color(0.72, 0.26, 0.2), MB.WOOD)
 			b.tube(PackedVector3Array([Vector3(-0.12, 0.03, -0.27), Vector3(0.12, 0.03, -0.27)]), 0.034, Color(0.95, 0.9, 0.8), MB.CLOTH, 8)
 		"blanket":   # batik cloth over a sleeper lying on the back
 			var i0 := b.solid.v.size()
@@ -187,7 +187,7 @@ static func _item(id: String) -> ArrayMesh:
 				b.tube(PackedVector3Array([Vector3(-0.061, side * 0.009, side * 0.005), Vector3(0.08, side * 0.002, side * 0.001)]), 0.0045, wood, MB.WOOD, 5, 0.003)
 			b.sph(0.009, 0.08, 0, 0, MB.C("fff3d6"), MB.COL, Vector3.ONE, 6, 3)
 		"leaf_rice":   # banana leaf with rice, curry and greens
-			b.box(0.17, 0.005, 0.12, 0, 0.0, 0, Color(0.3, 0.6, 0.28))
+			b.box(0.17, 0.005, 0.12, 0, 0.0, 0, Color(0.3, 0.6, 0.28), MB.PANDAN)
 			b.box(0.17, 0.0065, 0.008, 0, 0.0, 0, Color(0.5, 0.74, 0.36))
 			b.sph(0.034, -0.02, 0.006, 0.0, Color(1.0, 0.98, 0.92), MB.COL, Vector3(1.1, 0.6, 1), 8, 4)
 			b.sph(0.02, 0.038, 0.005, 0.018, Color(0.88, 0.45, 0.12), MB.COL, Vector3(1.2, 0.45, 1), 7, 4)
@@ -221,6 +221,8 @@ static func _item(id: String) -> ArrayMesh:
 				b.cyl(0.01, 0.01, 0.0015, q.x, 0.0205, q.y, Color(0.82, 0.55, 0.26), MB.COL, 6)
 		"stream":   # pouring tea: one unit long, hanging from the origin
 			b.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, -0.35, 0), Vector3(0, -0.7, 0), Vector3(0, -1, 0)]), 0.0095, Color(1.0, 0.83, 0.62), MB.COL, 6, 0.007)
+	if not id in ["mat", "blanket"]:   # (small in the hand: the grain is as fine)
+		b.pattern(0, 2.0)
 	return b.build()
 
 # ---------- getting about ----------

@@ -36,7 +36,7 @@ static func _grass() -> ArrayMesh:
 		var lean := 0.035 + 0.02 * sin(k * 1.7)
 		var tip := Vector3(cos(a) * lean, 0.13 + 0.03 * cos(k * 2.1), sin(a) * lean)
 		Props.blade(b, Vector3(cos(a) * 0.006, -0.02, sin(a) * 0.006), tip, Vector3(-sin(a), 0, cos(a)) * 0.011, g.darkened(0.25), g.lightened(0.12 * (k % 3)), 0.6)
-	b.cyl(0.012, 0.012, 0.014, 0, -0.008, 0, Color(0.74, 0.63, 0.42), MB.COL, 5)
+	b.cyl(0.012, 0.012, 0.014, 0, -0.008, 0, Color(0.74, 0.63, 0.42), MB.ROPE, 5)
 	return b.build()
 
 ## A wooden bucket, carried between both hands by its rim.
@@ -44,8 +44,8 @@ static func _bucket() -> ArrayMesh:
 	var b := MB.new()
 	var wood := Color(0.52, 0.39, 0.26)
 	b.lathe(PackedVector2Array([Vector2(0.044, 0), Vector2(0.06, 0.09), Vector2(0.052, 0.09), Vector2(0.039, 0.014)]), 0, -0.072, 0, wood, MB.WOOD, 9, Vector3.ZERO, 0.25, false)
-	b.torus(0.058, 0.006, 0, 0.0, 0, wood.darkened(0.3), MB.COL, 9, 3)
-	b.torus(0.05, 0.006, 0, -0.045, 0, wood.darkened(0.3), MB.COL, 9, 3)
+	b.torus(0.058, 0.006, 0, 0.0, 0, wood.darkened(0.3), MB.ROPE, 9, 3)
+	b.torus(0.05, 0.006, 0, -0.045, 0, wood.darkened(0.3), MB.ROPE, 9, 3)
 	b.cyl(0.05, 0.05, 0.004, 0, 0.006, 0, Color(0.5, 0.66, 0.7), MB.GLAZE, 8)
 	return b.build()
 
@@ -59,7 +59,7 @@ static func _brush() -> ArrayMesh:
 ## The end of the nose rope, a turn of it round the hand.
 static func _rope() -> ArrayMesh:
 	var b := MB.new()
-	b.torus(0.022, 0.006, 0, -0.012, 0, Color(0.74, 0.63, 0.42), MB.COL, 8, 3, Vector3(PI * 0.5, 0, 0))
+	b.torus(0.022, 0.006, 0, -0.012, 0, Color(0.74, 0.63, 0.42), MB.ROPE, 8, 3, Vector3(PI * 0.5, 0, 0))
 	return b.build()
 
 ## Cut grass held out to its mouth; the other hand calls it, then lies on its brow. It pulls a mouthful every 3.2 s.

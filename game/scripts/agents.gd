@@ -41,6 +41,7 @@ class Unit:
 	var perch := 0.0          # height of the work spot (a jetty deck, a shop floor)
 	var face := Vector2.ZERO  # which way to look while working
 	var cargo := ""           # the kind of goods being carried
+	var wt := 0               # on a trip for the household's water: its stage (HomeWater)
 	var src: Game.Bld         # the site the load came from
 	var dst: Game.Bld          # where the goods in hand (or about to be picked up) are going
 	var want := 0.0            # amount to pick up at `src` while walking there (state "pickup")
@@ -172,6 +173,7 @@ class Unit:
 	var sip := 0.0            # seconds until the next cup is poured, or tried for
 	var cups := 0             # poured for them at this visit
 	var worn_t := 0
+	var ride: Object = null       # boats: waiting for the landing boat or in it, on the way across with their errand (BoatTrips)
 
 var g: Game
 var folk: Array[Unit] = []       # villagers (workers, hunters, idlers)
@@ -1032,6 +1034,8 @@ func _fields(from: Vector2, path: PackedVector2Array) -> PackedVector2Array:   #
 ## Advance along the path; true once the destination is reached. People turn before they set off, get going within
 ## a step or two and slow down before they stop; the cruising speed makes up for the time that takes.
 func step(u: Unit, dt: float) -> bool:
+	if dt <= 0.0:
+		return false   # (the game stands still: nobody arrives, and nothing is handed over)
 	if u.pi >= u.path.size():
 		u.vel = 0.0
 		return true
@@ -1217,6 +1221,8 @@ func _tick(dt: float) -> void:
 		if u.ill > 0.0:
 			ill += 1
 		if _held(u):
+			continue
+		if u.ride != null and g.boats.carries(u):   # boats: on the way across in the landing boat
 			continue
 		if u.ill > 0.0:
 			pass
@@ -1516,6 +1522,8 @@ func _heard(u: Unit) -> void:
 	for e: Array in l:
 		var p: float = e[0]
 		if (a < p and p <= r.ph) or (r.ph < a - 0.5 and (p > a or p <= r.ph)):
+			if e.size() > 3 and not sfx.chance(float(e[3])):
+				continue   # (a sound that comes only now and then)
 			sfx.play_at(e[1], u.node.position, float(e[2]) * 0.8)
 
 const NO_SOUND := []
@@ -1658,6 +1666,8 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		_greeting(u, dt)
 		return
 	var b := u.work
+	if u.wt != 0 and g.homewater.drive(u, dt):   # out for the household's water (HomeWater)
+		return
 	# whoever is carrying goods finishes the delivery first, even at dusk
 	if u.state == "haul":
 		if u.bear == "carry_pair" and g.moving.lead_step(u, dt):   # two with one pole: waiting for the other, lifting (Moving)
@@ -1896,6 +1906,8 @@ func _leisure(u: Unit, dt: float) -> void:
 				u.timer = randf_range(0.5, 2.0)
 		_:
 			if u.state == "idle" and u.timer <= 0.0:
+				if g.homewater.send(u):   # the house jar is low: off for water
+					return
 				if g.phase() == "evening":
 					if _go_out(u):
 						return
@@ -2078,6 +2090,10 @@ func _rouse(u: Unit) -> void:
 
 ## Leaving a job: anything in their arms goes straight into storage.
 func _quit(u: Unit) -> void:
+	if u.wt != 0:   # out for the household's water (HomeWater): that is not the job's, they finish the walk
+		u.work = null
+		u.foe = null
+		return
 	_drop_load(u)
 	u.work = null
 	u.foe = null
@@ -2090,6 +2106,8 @@ func _quit(u: Unit) -> void:
 		u.timer = 0.0
 
 func _drop_load(u: Unit) -> void:
+	if u.wt != 0:
+		g.homewater.let_go(u)   # (water for the house goes into its jar)
 	if u.loot > 0.0:
 		var r := u.cargo if u.cargo != "" else "daging"
 		g.dropoff(u.src if u.src != null and g.blds.has(u.src) else null, u.dst, r, u.loot, Vector3(u.pos.x, 1.0, u.pos.y))
@@ -2224,8 +2242,11 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 				var f := g.to_fetch(b)
 				if not f.is_empty() and job(u, g.piles.source(b, f[0], f[1]), b, f[0], f[1]):   # (from the maker's pile when it is near)
 					return
-			var why := "" if b.id == "perigi" else b.idle_reason if b.idle_reason in ["no_input", "stock_full", "store_full", "enough"] else ""
+			var why := ("guest" if g.homewater.drawing(b) else "") if b.id == "perigi" else b.idle_reason if b.idle_reason in ["no_input", "stock_full", "store_full", "enough"] else ""
 			if why != u.why:
+				if why == "guest":   # (broken off in the middle of a way round the shaft: that way is done with)
+					u.path = PackedVector2Array()
+					u.pi = 0
 				_routine(u, b, why)
 			_play(u, b, dt)
 		_:

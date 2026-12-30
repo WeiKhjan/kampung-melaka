@@ -37,7 +37,7 @@ const TIERS: Array[String] = ["hush", "ill", "scene", "feast", "news", "pair", "
 ## Nobody talks through these (Life.DOING: do_pray).
 const PRAYING: Array[String] = ["solat", "doa", "incense", "kneel_pray", "offer", "aarti", "chant", "bless", "miring", "bell"]
 ## What people are seen doing with their mouths open: somebody at this may be given a bubble (Walk).
-const ALOUD: Array[String] = ["talk", "haggle", "haggle_sell", "sell", "serve", "call_in", "shout", "guide_tell", "cheer", "laugh", "teach"]
+const ALOUD: Array[String] = ["talk", "haggle", "haggle_sell", "sell", "serve", "call_in", "shout", "guide_tell", "cheer", "laugh", "teach", "fetch_wait"]
 const PLACES := {"perigi": "at_well", "jeti": "at_jetty", "sawah": "at_field", "pasar": "at_market", "tukar": "at_market"}
 const NEAR_PLACE := 1.6           # tiles from the edge of such a place
 
@@ -54,7 +54,7 @@ static var _memo := {}            # serial -> [salt, language, words]: the card 
 
 ## The lines of a set ([] = there is no such set).
 static func lines(key: String) -> Array:
-	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, WaterPlay.WORDS, Talk.LINES]:
+	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, WaterPlay.WORDS, Talk.LINES, BoatTrips.WORDS]:
 		if t.has(key):
 			return t[key]
 	return []
@@ -65,7 +65,7 @@ static func has(key: String) -> bool:
 ## Every set there is, with the tier it is spoken in (for the check and the report).
 static func sets() -> Dictionary:
 	var out := {}
-	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, WaterPlay.WORDS, Talk.LINES]:
+	for t: Dictionary in [SaysFest.LINES, SaysLife.LINES, SaysWork.LINES, WaterPlay.WORDS, Talk.LINES, BoatTrips.WORDS]:
 		for k: String in t:
 			out[k] = tier_of(k)
 	return out
@@ -76,7 +76,7 @@ static func tier_of(k: String) -> String:
 		return "hush"
 	if k == "ill" or k.begins_with("hurt_"):
 		return "ill"
-	if k.begins_with("part_") or k.begins_with("sport_") or k.begins_with("night_") or k.begins_with("th_") or k.begins_with("water_") or k in ["fire", "flood", "wed_family", "wed_guest", "wed_child", "birth_family", "birth_guest"]:
+	if k.begins_with("part_") or k.begins_with("sport_") or k.begins_with("night_") or k.begins_with("th_") or k.begins_with("water_") or k.begins_with("boat_") or k in ["fire", "flood", "wed_family", "wed_guest", "wed_child", "birth_family", "birth_guest"]:
 		return "scene"
 	if k.begins_with("f_"):
 		return "feast"
@@ -84,7 +84,7 @@ static func tier_of(k: String) -> String:
 		return "news"
 	if k.begins_with("kid_to_") or k.begins_with("rite_") or k.begins_with("sell") or k.begins_with("buy") or k in ["parent_to_kid", "elder_to_kid", "young_to_elder", "elder_to_young", "spouse", "friend", "neighbour", "cross", "elder_to_elder", "help_thanks", "to_visitor", "to_guard", "to_hero"]:
 		return "pair"
-	if k.begins_with("job_") or k.begins_with("carry") or k.begins_with("play") or k.begins_with("hero") or k.begins_with("woe_") or (k.begins_with("at_") and not PLACES.values().has(k)) \
+	if k.begins_with("job_") or k.begins_with("fetch_") or k.begins_with("carry") or k.begins_with("play") or k.begins_with("hero") or k.begins_with("woe_") or (k.begins_with("at_") and not PLACES.values().has(k)) \
 			or k in ["work", "lack", "plenty", "no_tree", "idle", "to_work", "go_home", "shelter", "gaze", "school", "guard", "visitor", "guide", "outing"]:
 		return "doing"
 	if k.begins_with("hy_") or k in ["hungry", "homeless", "new", "grown", "wed", "tipsy", "child", "elder"]:
@@ -258,6 +258,8 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 			_add(sc, [topic, "part_watch" if watching and not topic.begins_with("night_") else ""])
 	if u.director != null and u.director == g.water:   # at play in the water, on the way there or home from it
 		_add(sc, g.water.words(u))
+	if u.director != null and u.director == g.boats:   # on the way to the landing boat, waiting for it, in it
+		_add(sc, g.boats.words(u))
 	if not sc.is_empty():
 		out.append(["scene", sc])
 	# the feast: the day, the day before, the morning after
@@ -438,6 +440,9 @@ static func doing(g: Game, u: Agents.Unit, spot := "", arg: Array = []) -> Array
 						if q.u == u:
 							return ["guide"] if p.guide == q else (["outing"] if p.local else ["visitor"])
 			return ["visitor"]
+	var fetching := g.homewater.saying(u)   # (for the jar at home: HomeWater)
+	if fetching != "":
+		return [fetching]
 	if u.cargo != "" or u.pack != "":
 		return ["carry_" + u.cargo, "carry"]
 	var b := u.work

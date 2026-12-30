@@ -44,20 +44,20 @@ static func _pit(b: MB) -> void:
 	b.quad(PIT_W, 0.1, 0, 0.012, -PIT_D * 0.5 + 0.05, Color(0.3, 0.215, 0.145))
 	for s: float in [-1.0, 1.0]:
 		b.quad(0.035, PIT_D - 0.1, s * (PIT_W * 0.5 - 0.0175), 0.012, 0.05, Color(0.22, 0.155, 0.105))
-		b.box(0.04, 0.016, PIT_D + 0.06, s * (PIT_W * 0.5 + 0.02), 0.0, 0, EARTH, MB.COL, Vector3.ZERO, 0.1)
-		b.box(PIT_W + 0.08, 0.016, 0.04, 0, 0.0, s * (PIT_D * 0.5 + 0.02), EARTH.darkened(0.06), MB.COL, Vector3.ZERO, 0.1)
+		b.box(0.04, 0.016, PIT_D + 0.06, s * (PIT_W * 0.5 + 0.02), 0.0, 0, EARTH, MB.EARTH, Vector3.ZERO, 0.1)
+		b.box(PIT_W + 0.08, 0.016, 0.04, 0, 0.0, s * (PIT_D * 0.5 + 0.02), EARTH.darkened(0.06), MB.EARTH, Vector3.ZERO, 0.1)
 
 ## The earth that came out, heaped beside the grave.
 static func _heap(b: MB) -> void:
-	b.sph(0.15, 0, -0.01, 0, EARTH, MB.COL, Vector3(1.0, 0.62, 0.85), 10, 5, 0.25, 7)
-	b.sph(0.08, 0.1, -0.005, 0.07, EARTH.darkened(0.08), MB.COL, Vector3(1.0, 0.6, 1.0), 8, 4, 0.25, 3)
+	b.sph(0.15, 0, -0.01, 0, EARTH, MB.EARTH, Vector3(1.0, 0.62, 0.85), 10, 5, 0.25, 7)
+	b.sph(0.08, 0.1, -0.005, 0.07, EARTH.darkened(0.08), MB.EARTH, Vector3(1.0, 0.6, 1.0), 8, 4, 0.25, 3)
 	for k in 5:
-		b.sph(0.022, cos(k * 1.9) * 0.17, 0.004, sin(k * 1.9) * 0.14, EARTH.lightened(0.06), MB.COL, Vector3(1, 0.6, 1), 5, 3)
+		b.sph(0.022, cos(k * 1.9) * 0.17, 0.004, sin(k * 1.9) * 0.14, EARTH.lightened(0.06), MB.EARTH, Vector3(1, 0.6, 1), 5, 3)
 
 ## The filled grave before its marker is set: fresh earth, a little higher than the ground.
 static func _mound(b: MB) -> void:
-	b.box(PIT_W + 0.04, 0.02, PIT_D + 0.04, 0, 0, 0, EARTH.darkened(0.05), MB.COL, Vector3.ZERO, 0.1)
-	b.sph(0.1, 0, 0.012, 0, EARTH, MB.COL, Vector3(1.15, 0.55, 2.6), 9, 4, 0.12, 5)
+	b.box(PIT_W + 0.04, 0.02, PIT_D + 0.04, 0, 0, 0, EARTH.darkened(0.05), MB.EARTH, Vector3.ZERO, 0.1)
+	b.sph(0.1, 0, 0.012, 0, EARTH, MB.EARTH, Vector3(1.15, 0.55, 2.6), 9, 4, 0.12, 5)
 
 ## Two ropes laid across the grave, on which a coffin is let down.
 static func _ropes(b: MB) -> void:
@@ -112,7 +112,7 @@ static func _ring(b: MB, r: float, y: float, n: int, s: float) -> void:
 ## A shallow basket of earth, carried in both hands (slot "both": centred between the hands).
 static func _basket(b: MB) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.03, -0.03), Vector2(0.06, -0.015), Vector2(0.072, 0.012), Vector2(0.066, 0.014)]), 0, 0, 0, Color(0.74, 0.6, 0.36), MB.WEAVE, 10)
-	b.sph(0.058, 0, 0.004, 0, EARTH, MB.COL, Vector3(1, 0.42, 1), 8, 4, 0.2, 2)
+	b.sph(0.058, 0, 0.004, 0, EARTH, MB.EARTH, Vector3(1, 0.42, 1), 8, 4, 0.2, 2)
 
 ## A handful of earth.
 static func _clod(b: MB) -> void:

@@ -816,6 +816,10 @@ func _tote(u: Agents.Unit) -> void:
 	var pk := ""
 	if act == "" and not boat.on and not e.is_empty() and e["kind"] == "fetch" and int(e["step"]) == 1 and g.bonds.is_me(u) and Cargo.USUAL.has(e["r"]):
 		pk = Cargo.take(e["r"], "gudang", float(e["n"]), u.fem, u.serial)
+	if pk == "" and (act == "" or u.walking) and not boat.on:
+		pk = g.homewater.tote(u)   # the household's vessel, filled at the Well, on its way to the house jar
+		if pk != "":
+			u.bear = Cargo.bear(pk)
 	if pk != u.pack:
 		u.pack = pk
 		u.pack_own = pk != ""
@@ -831,7 +835,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	var v := _joy_v
 	var way := Vector2(v.x + v.y, v.y - v.x) * 0.70711   # right on the screen is (+x, -z), down is (+x, +z)
 	if act != "":
-		if way.length() > 0.35 and act_t > 0.5 and play == null and (act != "water" or g.water.let_go(self)):   # (a game in hand is not walked away from by a slip of the thumb; out of the water one wades)
+		if way.length() > 0.35 and act_t > 0.5 and play == null and act != "ride" and (act != "water" or g.water.let_go(self)):   # (a game in hand is not walked away from by a slip of the thumb, nor a boat on the water; out of the water one wades)
 			_rise()
 		else:
 			if boat.on:
@@ -997,11 +1001,15 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 			g.felling.led(self, u, dt)
 		"water":   # play in the water (WaterPlay)
 			g.water.led(self, u, dt)
+		"ride":   # a passenger in the landing boat (BoatTrips)
+			g.boats.led(self, u, dt)
 
 ## Up again, on one's own feet.
 func _rise() -> void:
 	var u := who
 	if u == null:
+		return
+	if act == "ride" and not g.boats.rise(self):   # (out on the water: the boatman turns for the pier first)
 		return
 	var y := u.lift
 	if u.visit != null:
@@ -1024,6 +1032,8 @@ func _rise() -> void:
 		play.stop()
 		play = null
 	if not _deed.is_empty():
+		if _deed.get("do", "") in ["draw", "pour"] and is_instance_valid(u.node):
+			Chars.set_cue(u.node, Vector3.ZERO)
 		_deed = {}
 		_crew = null
 		_deed_b = null
@@ -1130,7 +1140,7 @@ func _begin_deed(b: Game.Bld, d: Dictionary, errand: bool) -> void:
 	u.walking = false
 	if not _deed_to.is_empty() and u.pos.distance_to(_deed_to[0]) > 0.06:
 		u.path = a.indoors(b, u.pos, _deed_to[0], true)
-		u.speed = D.WALK * 0.8
+		u.speed = D.WALK * (0.8 if u.pos.distance_to(_deed_to[0]) <= Front.NEAR else 1.0)   # (some way round the house, to the water jar: at their usual pace)
 		u.walking = true
 	if b.id == "kandang" and not errand:
 		PenBeast.invite(b, u, d.get("anim", ""))   # the pen's buffalo comes to whoever lends a hand with it
@@ -1153,6 +1163,8 @@ func _deed_place(u: Agents.Unit, b: Game.Bld, d: Dictionary) -> Array:
 			a._claim(u, b, pick)
 			var s: Array = l[pick]
 			return [a._world(b, s[0], s[1]), float(s[2]), a._dir(b, s[3]), s[4]]
+	elif d.get("do", "") == "pour":   # by their own house jar
+		return [g.homewater.pour_at(b), 0.0, g.homewater.pour_dir(b), ""]
 	elif d.has("at"):
 		var p: Array = d["at"]
 		var q := a._world(b, p[0], p[1])
@@ -1205,6 +1217,9 @@ func _deed_on(u: Agents.Unit, dt: float) -> void:
 				u.tipsy = maxi(u.tipsy, u.cups)
 		if _deed.has("sound"):
 			main.sfx.play_at(_deed["sound"], u.node.position, 0.7)
+		if _deed.get("do", "") in ["draw", "pour"]:   # which vessel is theirs (AnimsHomeWater)
+			Chars.set_cue(u.node, Vector3(g.homewater.kind_of(u), 0.03 if b.id == "perigi" and b.lvl >= 2 else 0.0, HomeWater.CUE[HomeWater.way(u, g.homewater.kind_of(u))]))
+			u.at = 0.0
 		if _deed.has("play") and play == null:   # one that is played, not watched
 			play = Play.make(_deed["play"])
 			play.begin(self, b)
@@ -1253,6 +1268,8 @@ func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
 	if float(d.get("joy", 0.0)) > 0.0:
 		ui._on_floater(u.node.position + Vector3(0, 0.75, 0), "", "smile")
 	match d.get("do", ""):
+		"draw": g.homewater.drawn(u, b)
+		"pour": g.homewater.poured(u)
 		"trade": ui.open_trade()
 		"about": meet.show_page(b.id)
 
@@ -1440,6 +1457,11 @@ func _do(what: String) -> void:
 		"boat":
 			meet.shut()
 			boat.board()
+		"ride":   # into the landing boat as a passenger
+			meet.shut()
+			g.boats.begin(self)
+		"ashore":
+			_rise()
 		"land":
 			boat.land()
 		"sail", "pole":
@@ -1559,6 +1581,8 @@ func _actions() -> void:
 			l.append(["cast", "ikan"])
 		if boat.can_board():
 			l.append(["boat", "boat"])
+		if g.boats.offer(self):   # the landing boat is in, or nearly: Ride
+			l.append(["ride", "sit"])
 		var cut := g.felling.offer(self)   # jungle at hand: Clear Land (a child gathers sticks)
 		if cut != "":
 			l.append([cut, "kayu"])
@@ -1567,6 +1591,8 @@ func _actions() -> void:
 	elif act == "deed" and play != null:
 		if play.button and not who.walking:
 			l.append(["done", "up"])
+	elif act == "ride":
+		l.append(["ashore", "walk"])
 	elif act == "work" or act == "deed" or act == "fell" or act == "water":
 		l.append(["stop", "up"])
 	elif act == "fish":
@@ -1597,7 +1623,7 @@ func _actions() -> void:
 			b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
 		elif e[0] == "cast" or e[0] == "pull":
 			b.icon = ui.tex_of("fd_kembung", 34, true)
-		elif e[0] == "boat" or e[0] == "sail" or e[0] == "pole":
+		elif e[0] == "boat" or e[0] == "sail" or e[0] == "pole" or e[0] == "ride":
 			b.icon = ui.tex_of("perahu~0", 34, true)
 		if e[0] == "place":   # the building's own picture
 			var at := here

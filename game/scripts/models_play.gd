@@ -23,14 +23,16 @@ static func build(b: MB, id: String, lvl: int) -> void:
 ## One young tree in its bag of earth (or straight in a bed when bag is false), h tall.
 static func _sapling(b: MB, x: float, y: float, z: float, h: float, seed_: int, bag := true) -> void:
 	if bag:
-		b.cyl(0.03, 0.036, 0.06, x, y, z, Color(0.2, 0.19, 0.18), MB.COL, 6)
-		b.cyl(0.028, 0.028, 0.006, x, y + 0.058, z, BED.darkened(0.15), MB.COL, 6)
+		var fine := b.mark()
+		b.cyl(0.03, 0.036, 0.06, x, y, z, Color(0.56, 0.44, 0.29), MB.SACK, 6)   # (sacking; earlier it looked like a bag of our time)
+		b.pattern(fine, 3.0)
+		b.cyl(0.028, 0.028, 0.006, x, y + 0.058, z, BED.darkened(0.15), MB.EARTH, 6)
 		y += 0.05
-	b.cyl(0.006, 0.01, h, x, y, z, Color(0.4, 0.3, 0.18), MB.COL, 4)
+	b.cyl(0.006, 0.01, h, x, y, z, Color(0.4, 0.3, 0.18), MB.WOOD, 4)
 	var g := Color(0.17, 0.46, 0.13).lightened(0.05 * float(seed_ % 3))
-	b.sph(0.026 + h * 0.15, x, y + h * 0.8, z, g, MB.COL, Vector3(1.0, 0.75, 1.0), 6, 4, 0.3, seed_)
+	b.sph(0.026 + h * 0.15, x, y + h * 0.8, z, g, MB.TURF, Vector3(1.0, 0.75, 1.0), 6, 4, 0.3, seed_)
 	if h > 0.14:
-		b.sph(0.02 + h * 0.11, x + 0.015, y + h * 1.06, z - 0.01, g.lightened(0.1), MB.COL, Vector3(0.9, 0.9, 0.9), 6, 3, 0.3, seed_ + 3)
+		b.sph(0.02 + h * 0.11, x + 0.015, y + h * 1.06, z - 0.01, g.lightened(0.1), MB.TURF, Vector3(0.9, 0.9, 0.9), 6, 3, 0.3, seed_ + 3)
 
 ## Tree nursery, 2 x 2. Seedling trays under a shade roof at the back, two beds of young trees that get taller
 ## row by row, and bagged saplings by the gate ready to be carried out to the clearings.
@@ -39,34 +41,34 @@ static func _sapling(b: MB, x: float, y: float, z: float, h: float, seed_: int, 
 static func semaian(b: MB, lvl: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 311 + lvl
-	b.quad(1.92, 1.92, 1.0, 0.01, 1.0, EARTH.lightened(0.06))
+	b.quad(1.92, 1.92, 1.0, 0.01, 1.0, EARTH.lightened(0.06), MB.EARTH)
 	# the shade house: bamboo posts, a lean-to roof of palm leaf (attap from level 2), split-bamboo benches with trays
 	var x0 := 0.14
 	var x1 := 1.3 if lvl < 3 else 1.4
 	for x: float in [x0, (x0 + x1) * 0.5, x1]:
-		b.cyl(0.02, 0.022, 0.54, x, 0, 0.14, BAMBOO.darkened(0.12), MB.COL, 5)
-		b.cyl(0.02, 0.022, 0.4, x, 0, 0.72, BAMBOO.darkened(0.12), MB.COL, 5)
+		b.cyl(0.02, 0.022, 0.54, x, 0, 0.14, BAMBOO.darkened(0.12), MB.BAMBOO, 5)
+		b.cyl(0.02, 0.022, 0.4, x, 0, 0.72, BAMBOO.darkened(0.12), MB.BAMBOO, 5)
 	var mid := (x0 + x1) * 0.5
 	b.box(x1 - x0 + 0.12, 0.025, 0.72, mid, 0.465, 0.43, (Color(0.5, 0.47, 0.25) if lvl == 1 else Models._th(1)), MB.THATCH, Vector3(0.24, 0, 0))
 	for k in 5:   # slats that let a little sun through
-		b.box(x1 - x0 + 0.16, 0.012, 0.02, mid, 0.495 - (k - 2) * 0.034, 0.43 + (k - 2) * 0.14, BAMBOO.darkened(0.2), MB.COL, Vector3(0.24, 0, 0))
-	b.box(x1 - x0 - 0.1, 0.02, 0.36, mid, 0.2, 0.42, BAMBOO, MB.COL)
+		b.box(x1 - x0 + 0.16, 0.012, 0.02, mid, 0.495 - (k - 2) * 0.034, 0.43 + (k - 2) * 0.14, BAMBOO.darkened(0.2), MB.BAMBOO, Vector3(0.24, 0, 0))
+	b.box(x1 - x0 - 0.1, 0.02, 0.36, mid, 0.2, 0.42, BAMBOO, MB.BAMBOO)
 	for x: float in [x0 + 0.1, x1 - 0.1]:
 		for z: float in [0.27, 0.57]:
-			b.cyl(0.012, 0.012, 0.2, x, 0, z, BAMBOO.darkened(0.25), MB.COL, 4)
+			b.cyl(0.012, 0.012, 0.2, x, 0, z, BAMBOO.darkened(0.25), MB.BAMBOO, 4)
 	var trays := int((x1 - x0 - 0.16) / 0.27)
 	for k in trays:
 		var tx := x0 + 0.2 + k * 0.27
 		b.box(0.22, 0.03, 0.3, tx, 0.21, 0.42, Color(0.36, 0.26, 0.17), MB.WOOD)
-		b.box(0.19, 0.012, 0.27, tx, 0.236, 0.42, BED.darkened(0.2), MB.COL)
+		b.box(0.19, 0.012, 0.27, tx, 0.236, 0.42, BED.darkened(0.2), MB.EARTH)
 		for i in 3:
 			for j in 4:   # seedlings just through the earth
-				b.sph(0.016 + 0.004 * ((i + j + k) % 3), tx - 0.06 + i * 0.06, 0.25, 0.31 + j * 0.07, Color(0.3, 0.6, 0.2), MB.COL, Vector3(1, 0.8, 1), 5, 3)
+				b.sph(0.016 + 0.004 * ((i + j + k) % 3), tx - 0.06 + i * 0.06, 0.25, 0.31 + j * 0.07, Color(0.3, 0.6, 0.2), MB.TURF, Vector3(1, 0.8, 1), 5, 3)
 	# two raised beds: the young trees stand in rows, taller toward the gate side
 	for r in 2:
 		var z := 1.12 + r * 0.4
-		b.box(1.2, 0.05, 0.24, 0.74, 0.008, z, BED, MB.COL)
-		b.box(1.14, 0.02, 0.18, 0.74, 0.05, z, BED.darkened(0.18), MB.COL)
+		b.box(1.2, 0.05, 0.24, 0.74, 0.008, z, BED, MB.EARTH)
+		b.box(1.14, 0.02, 0.18, 0.74, 0.05, z, BED.darkened(0.18), MB.EARTH)
 		for k in 7:
 			var h := (0.07 + 0.022 * k + 0.05 * r) * rng.randf_range(0.9, 1.1)
 			for s: float in [-0.045, 0.045]:
@@ -76,8 +78,8 @@ static func semaian(b: MB, lvl: int) -> void:
 		_sapling(b, 1.62 + (k % 3) * 0.1, 0.0, 0.92 + float(k / 3) * 0.11 + (k % 3) * 0.02, 0.2 + 0.05 * rng.randf(), k)
 	Props.basket(b, 1.44, 0.0, 1.76, LEAFC.lightened(0.15))
 	Props.tempayan(b, 0.22, 0.0, 1.78)
-	b.cyl(0.008, 0.008, 0.5, 1.84, 0.0, 1.72, Color(0.52, 0.38, 0.22), MB.COL, 4, Vector3(0.25, 0, 0.1))
-	b.box(0.09, 0.012, 0.07, 1.85, 0.02, 1.8, Color(0.4, 0.4, 0.42), MB.COL, Vector3(0.6, 0, 0))
+	b.cyl(0.008, 0.008, 0.5, 1.84, 0.0, 1.72, Color(0.52, 0.38, 0.22), MB.WOOD, 4, Vector3(0.25, 0, 0.1))
+	b.box(0.09, 0.012, 0.07, 1.85, 0.02, 1.8, Color(0.4, 0.4, 0.42), MB.IRON, Vector3(0.6, 0, 0))
 	if lvl >= 2:   # a young shade tree in the corner, grown from the nursery's own seed
 		ModelsTown._tree(b, 1.72, 0, 0.4, 0.7 + 0.2 * (lvl - 2), 0.3 + 0.06 * (lvl - 2), 57, 0.2, 14, 3)
 	# bamboo fence: back, both sides and the front, with a gap for the gate
@@ -85,16 +87,16 @@ static func semaian(b: MB, lvl: int) -> void:
 		var p0 := Vector3(q[0], 0, q[1])
 		var p1 := Vector3(q[2], 0, q[3])
 		for h: float in [0.08, 0.17]:
-			b.tube(PackedVector3Array([p0 + Vector3(0, h, 0), p1 + Vector3(0, h, 0)]), 0.01, BAMBOO, MB.COL, 4)
+			b.tube(PackedVector3Array([p0 + Vector3(0, h, 0), p1 + Vector3(0, h, 0)]), 0.01, BAMBOO, MB.BAMBOO, 4)
 		var n := int(ceil(p0.distance_to(p1) / 0.24))
 		for k in n + 1:
 			var p := p0.lerp(p1, float(k) / n)
-			b.cyl(0.011, 0.012, 0.22, p.x, 0, p.z, BAMBOO.darkened(0.1), MB.COL, 4)
+			b.cyl(0.011, 0.012, 0.22, p.x, 0, p.z, BAMBOO.darkened(0.1), MB.BAMBOO, 4)
 
 ## A chilli plant: a leafy crown on a short stem, with the fruit hanging red (a few still green) from under the leaves.
 static func _chilli_bush(b: MB, p: Vector3, h: float, fruit: int, rng: RandomNumberGenerator) -> void:
 	var tint := rng.randf() * 0.1
-	b.sph(0.066, p.x, p.y + h + 0.012, p.z, LEAFC.darkened(0.38), MB.COL, Vector3(1.0, 0.7, 1.0), 6, 3, 0.2, 3)
+	b.sph(0.066, p.x, p.y + h + 0.012, p.z, LEAFC.darkened(0.38), MB.TURF, Vector3(1.0, 0.7, 1.0), 6, 3, 0.2, 3)
 	b.sway = 0.18
 	var ph := rng.randf() * TAU
 	for k in 15:   # three rounds of leaves: drooping, spreading, upright
@@ -113,7 +115,7 @@ static func _chilli_bush(b: MB, p: Vector3, h: float, fruit: int, rng: RandomNum
 		var y := p.y + h - rng.randf_range(0.055, 0.075) + (0.045 if c % 3 == 0 else 0.0)
 		if Models.fruit_at(Vector3(p.x + cos(a) * rr, y - 0.062, p.z + sin(a) * rr), Vector3(0.25 * sin(a), 0, -0.25 * cos(a))):
 			continue   # (kept apart: it ripens with the work)
-		b.cyl(0.003, 0.0125, 0.062, p.x + cos(a) * rr, y, p.z + sin(a) * rr, col, MB.COL, 5, Vector3(PI + 0.25 * sin(a), 0, -0.25 * cos(a)))
+		b.cyl(0.003, 0.0125, 0.062, p.x + cos(a) * rr, y, p.z + sin(a) * rr, col, MB.PEEL, 5, Vector3(PI + 0.25 * sin(a), 0, -0.25 * cos(a)))
 
 ## Chilli farm, 2 x 2. Three raised beds of chilli bushes with clear paths between them for the pickers.
 # people: pickers walk the paths z 0.62 / 1.02 / 1.42 (x 0.2..1.5) and face -z to the bed behind; drying mats at
@@ -121,28 +123,28 @@ static func _chilli_bush(b: MB, p: Vector3, h: float, fruit: int, rng: RandomNum
 static func ladang(b: MB, lvl: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77 + lvl
-	b.quad(1.92, 1.92, 1.0, 0.01, 1.0, EARTH)
+	b.quad(1.92, 1.92, 1.0, 0.01, 1.0, EARTH, MB.EARTH)
 	for r in 3:
 		var z := 0.38 + r * 0.42
-		b.box(1.4, 0.05, 0.25, 0.82, 0.008, z, BED, MB.COL)
-		b.box(1.34, 0.02, 0.19, 0.82, 0.05, z, BED.darkened(0.18), MB.COL)
+		b.box(1.4, 0.05, 0.25, 0.82, 0.008, z, BED, MB.EARTH)
+		b.box(1.34, 0.02, 0.19, 0.82, 0.05, z, BED.darkened(0.18), MB.EARTH)
 		for k in 6:
 			var x := 0.2 + k * 0.248 + rng.randf_range(-0.02, 0.02)
 			var h := (0.07 + 0.02 * lvl) * rng.randf_range(0.85, 1.15)
-			b.cyl(0.008, 0.012, h, x, 0.06, z, Color(0.36, 0.3, 0.16), MB.COL, 4)
+			b.cyl(0.008, 0.012, h, x, 0.06, z, Color(0.36, 0.3, 0.16), MB.WOOD, 4)
 			if lvl >= 2:   # each bush tied to a bamboo stake
-				b.cyl(0.006, 0.007, h + 0.16, x + 0.04, 0.06, z - 0.03, BAMBOO, MB.COL, 4)
+				b.cyl(0.006, 0.007, h + 0.16, x + 0.04, 0.06, z - 0.03, BAMBOO, MB.BAMBOO, 4)
 			_chilli_bush(b, Vector3(x, 0.05, z), h, 5 + lvl, rng)
 	# chillies drying in the sun on pandan mats (on a bamboo rack from level 2)
 	var my := 0.014 if lvl == 1 else 0.2
 	for k in 1 + lvl:
 		var mz := 0.42 + k * (0.4 if lvl < 3 else 0.3)
 		b.box(0.3, 0.014, 0.26, 1.74, my, mz, Color(0.86, 0.73, 0.46), MB.PANDAN)
-		b.box(0.24, 0.016, 0.2, 1.74, my + 0.012, mz, CHILLI.darkened(0.1 * (k % 2)), MB.COL)
+		b.box(0.24, 0.016, 0.2, 1.74, my + 0.012, mz, CHILLI.darkened(0.1 * (k % 2)), MB.PEEL)
 		if lvl >= 2:
 			for sx: float in [-0.13, 0.13]:
 				for sz: float in [-0.11, 0.11]:
-					b.cyl(0.009, 0.009, my, 1.74 + sx, 0.0, mz + sz, BAMBOO.darkened(0.25), MB.COL, 4)
+					b.cyl(0.009, 0.009, my, 1.74 + sx, 0.0, mz + sz, BAMBOO.darkened(0.25), MB.BAMBOO, 4)
 	# baskets of the day's picking by the gate, a watering jar
 	Props.basket(b, 1.42, 0.0, 1.72, CHILLI)
 	Props.basket(b, 1.66, 0.0, 1.76, Color(0.5, 0.72, 0.2))
@@ -152,11 +154,11 @@ static func ladang(b: MB, lvl: int) -> void:
 		var p0 := Vector3(q[0], 0, q[1])
 		var p1 := Vector3(q[2], 0, q[3])
 		for h: float in [0.08, 0.17]:
-			b.tube(PackedVector3Array([p0 + Vector3(0, h, 0), p1 + Vector3(0, h, 0)]), 0.01, BAMBOO, MB.COL, 4)
+			b.tube(PackedVector3Array([p0 + Vector3(0, h, 0), p1 + Vector3(0, h, 0)]), 0.01, BAMBOO, MB.BAMBOO, 4)
 		var n := maxi(2, int(p0.distance_to(p1) / 0.38) + 1)
 		for k in n + 1:
 			var p := p0.lerp(p1, k / float(n))
-			b.cyl(0.013, 0.015, 0.23, p.x, 0.0, p.z, BAMBOO.darkened(0.3), MB.COL, 4)
+			b.cyl(0.013, 0.015, 0.23, p.x, 0.0, p.z, BAMBOO.darkened(0.3), MB.BAMBOO, 4)
 	if lvl == 1:
 		return
 	# --- level 2: gate posts with a string of drying chillies
@@ -164,7 +166,7 @@ static func ladang(b: MB, lvl: int) -> void:
 		b.cyl(0.018, 0.022, 0.62, x, 0.0, 1.95, Color(0.45, 0.3, 0.18), MB.WOOD, 5)
 	b.box(0.44, 0.03, 0.04, 1.025, 0.6, 1.95, Color(0.45, 0.3, 0.18), MB.WOOD)
 	for k in 7:
-		b.cyl(0.005, 0.012, 0.055, 0.9 + k * 0.042, 0.53 - 0.02 * sin(k * 0.52), 1.95, CHILLI, MB.COL, 4)
+		b.cyl(0.005, 0.012, 0.055, 0.9 + k * 0.042, 0.53 - 0.02 * sin(k * 0.52), 1.95, CHILLI, MB.PEEL, 4)
 	if lvl == 2:
 		return
 	# --- level 3: a field hut on stilts in the back corner, thatched, with a scarecrow's rattle line
@@ -175,18 +177,18 @@ static func ladang(b: MB, lvl: int) -> void:
 	b.roof(0.62, 0.24, 0.56, 1.69, 0.6, 0.25, Color(0.72, 0.6, 0.36), false, 0.25, 0.04, 0.03, 0.045, MB.THATCH, true, Color(0.62, 0.5, 0.3), 0.06)
 	b.tube(PackedVector3Array([Vector3(1.37, 0.885, 0.25), Vector3(1.69, 0.852, 0.25), Vector3(2.01, 0.885, 0.25)]), 0.026, Color(0.5, 0.4, 0.24), MB.THATCH, 5)
 	for z: float in [0.12, 0.36]:   # a rail to lean on
-		b.box(0.4, 0.014, 0.014, 1.71, 0.42, z, BAMBOO.darkened(0.2), MB.COL)
-	b.tube(PackedVector3Array([Vector3(1.52, 0.6, 0.36), Vector3(0.8, 0.5, 0.9), Vector3(0.08, 0.45, 1.5)]), 0.004, Color(0.6, 0.5, 0.3), MB.COL, 3)
-	b.cyl(0.012, 0.012, 0.5, 0.08, 0.0, 1.5, BAMBOO.darkened(0.3), MB.COL, 4)
+		b.box(0.4, 0.014, 0.014, 1.71, 0.42, z, BAMBOO.darkened(0.2), MB.BAMBOO)
+	b.tube(PackedVector3Array([Vector3(1.52, 0.6, 0.36), Vector3(0.8, 0.5, 0.9), Vector3(0.08, 0.45, 1.5)]), 0.004, Color(0.6, 0.5, 0.3), MB.ROPE, 3)
+	b.cyl(0.012, 0.012, 0.5, 0.08, 0.0, 1.5, BAMBOO.darkened(0.3), MB.BAMBOO, 4)
 	for k in 3:
-		b.box(0.04, 0.05, 0.006, 0.5 + k * 0.3, 0.46 + 0.02 * k, 1.12 - k * 0.22, [Color(0.9, 0.3, 0.2), Color(0.95, 0.85, 0.4), Color(0.3, 0.5, 0.75)][k], MB.CLOTH)
+		b.box(0.04, 0.05, 0.006, 0.5 + k * 0.3, 0.46 + 0.02 * k, 1.12 - k * 0.22, [Color(0.9, 0.3, 0.2), Color(0.95, 0.85, 0.4), Color(0.3, 0.5, 0.75)][k], MB.COTTON)
 
 ## Barter market, 2 x 2. An open stall on a plank floor: the counter with its scales along the front, and something
 ## of everything the kampung makes stacked round it, to be had for gold or for goods.
 # people: the trader stands behind the counter at z 0.84 (x 0.6..1.4) and faces +z; customers come to z 1.45.
 static func tukar(b: MB, lvl: int) -> void:
 	var wood := Color(0.5, 0.35, 0.22)
-	b.quad(1.92, 1.92, 1.0, 0.01, 1.0, EARTH.lightened(0.14))
+	b.quad(1.92, 1.92, 1.0, 0.01, 1.0, EARTH.lightened(0.14), MB.EARTH)
 	b.box(1.66, 0.07, 1.06, 1.0, 0.0, 0.72, wood.lightened(0.08), MB.WOOD)
 	for x: float in [0.22, 1.78]:
 		b.cyl(0.028, 0.032, 1.02, x, 0.0, 0.24, wood.darkened(0.2), MB.WOOD, 6)
@@ -195,25 +197,27 @@ static func tukar(b: MB, lvl: int) -> void:
 	# the awning over the customers: stripes of red and cream
 	for k in 8:
 		var x := 0.3 + k * 0.2
-		b.box(0.2, 0.014, 0.5, x, 0.76, 1.46, (Color(0.78, 0.2, 0.15) if k % 2 == 0 else Color(0.95, 0.9, 0.78)), MB.COL, Vector3(-0.3, 0, 0))
+		b.box(0.2, 0.014, 0.5, x, 0.76, 1.46, (Color(0.78, 0.2, 0.15) if k % 2 == 0 else Color(0.95, 0.9, 0.78)), MB.COTTON, Vector3(-0.3, 0, 0))
 	for x: float in [0.22, 1.78]:
-		b.cyl(0.014, 0.014, 0.72, x, 0.0, 1.7, BAMBOO.darkened(0.15), MB.COL, 5)
+		b.cyl(0.014, 0.014, 0.72, x, 0.0, 1.7, BAMBOO.darkened(0.15), MB.BAMBOO, 5)
 	# the counter, a cloth over it, and the scales (dacing): a post, a beam and two pans
 	b.box(1.2, 0.3, 0.26, 1.0, 0.07, 1.1, wood, MB.WOOD)
 	b.box(1.26, 0.02, 0.3, 1.0, 0.37, 1.1, wood.lightened(0.15), MB.WOOD)
-	b.box(0.5, 0.012, 0.31, 0.72, 0.39, 1.1, Color(0.2, 0.42, 0.5), MB.COL)
-	b.cyl(0.012, 0.016, 0.26, 1.0, 0.39, 1.1, Color(0.75, 0.6, 0.25), MB.COL, 5)
-	b.box(0.36, 0.012, 0.012, 1.0, 0.64, 1.1, Color(0.75, 0.6, 0.25), MB.COL, Vector3(0, 0, 0.08))
+	b.box(0.5, 0.012, 0.31, 0.72, 0.39, 1.1, Color(0.2, 0.42, 0.5), MB.CHECK)
+	b.cyl(0.012, 0.016, 0.26, 1.0, 0.39, 1.1, Color(0.75, 0.6, 0.25), MB.GOLD, 5)
+	b.box(0.36, 0.012, 0.012, 1.0, 0.64, 1.1, Color(0.75, 0.6, 0.25), MB.GOLD, Vector3(0, 0, 0.08))
 	for s: float in [-1.0, 1.0]:
-		b.cyl(0.003, 0.003, 0.13, 1.0 + s * 0.17, 0.5 + s * 0.014, 1.1, Color(0.3, 0.26, 0.2), MB.COL, 3)
-		b.cyl(0.06, 0.04, 0.014, 1.0 + s * 0.17, 0.49 + s * 0.014, 1.1, Color(0.8, 0.66, 0.3), MB.COL, 8)
-	b.sph(0.03, 0.83, 0.515, 1.1, Color(0.95, 0.92, 0.8), MB.COL, Vector3(1, 0.6, 1), 6, 4)   # rice in one pan
+		b.cyl(0.003, 0.003, 0.13, 1.0 + s * 0.17, 0.5 + s * 0.014, 1.1, Color(0.3, 0.26, 0.2), MB.ROPE, 3)
+		b.cyl(0.06, 0.04, 0.014, 1.0 + s * 0.17, 0.49 + s * 0.014, 1.1, Color(0.8, 0.66, 0.3), MB.GOLD, 8)
+	b.sph(0.03, 0.83, 0.515, 1.1, Color(0.95, 0.92, 0.8), MB.EARTH, Vector3(1, 0.6, 1), 6, 4)   # rice in one pan
 	for k in 3:   # tin ingots and a little pile of coins on the counter
-		b.box(0.09, 0.03, 0.045, 1.36, 0.39 + k * 0.03, 1.08 + 0.01 * k, Color(0.72, 0.74, 0.78), MB.COL)
-		b.cyl(0.022, 0.022, 0.008, 1.5, 0.39 + k * 0.009, 1.14, Color(0.95, 0.78, 0.25), MB.COL, 7)
+		b.box(0.09, 0.03, 0.045, 1.36, 0.39 + k * 0.03, 1.08 + 0.01 * k, Color(0.72, 0.74, 0.78), MB.GOLD)
+		b.cyl(0.022, 0.022, 0.008, 1.5, 0.39 + k * 0.009, 1.14, Color(0.95, 0.78, 0.25), MB.GOLD, 7)
 	# sacks of rice, baskets of fish, chilli and spice, a jar of rice wine
 	for k in 3:
-		b.sph(0.1, 0.36 + (k % 2) * 0.17, 0.07 + 0.07 * float(k / 2) + 0.06, 0.4 + 0.08 * k, Color(0.82, 0.74, 0.56).darkened(0.06 * k), MB.COL, Vector3(1.0, 0.75, 0.85), 7, 5, 0.12, k)
+		var fine := b.mark()
+		b.sph(0.1, 0.36 + (k % 2) * 0.17, 0.07 + 0.07 * float(k / 2) + 0.06, 0.4 + 0.08 * k, Color(0.82, 0.74, 0.56).darkened(0.06 * k), MB.SACK, Vector3(1.0, 0.75, 0.85), 7, 5, 0.12, k)
+		b.pattern(fine, 1.8)
 	Props.basket(b, 0.72, 0.07, 0.38, Color(0.7, 0.78, 0.85))
 	Props.basket(b, 0.95, 0.07, 0.34, CHILLI)
 	Props.basket(b, 1.18, 0.07, 0.38, Color(0.3, 0.2, 0.14))
@@ -225,15 +229,17 @@ static func tukar(b: MB, lvl: int) -> void:
 	if lvl >= 2:   # a second table of cloth and medicine, lanterns under the eaves
 		b.box(0.5, 0.26, 0.26, 1.5, 0.07, 0.7, wood, MB.WOOD)
 		for k in 3:
-			b.box(0.13, 0.03, 0.2, 1.36 + k * 0.14, 0.33, 0.7, [Color(0.75, 0.25, 0.3), Color(0.25, 0.45, 0.6), Color(0.9, 0.75, 0.3)][k], MB.COL)
+			var fine2 := b.mark()
+			b.box(0.13, 0.03, 0.2, 1.36 + k * 0.14, 0.33, 0.7, [Color(0.75, 0.25, 0.3), Color(0.25, 0.45, 0.6), Color(0.9, 0.75, 0.3)][k], [MB.CHECK, MB.STRIPE, MB.SILK][k])
+			b.pattern(fine2, 1.6)
 		for x: float in [0.5, 1.5]:
-			b.cyl(0.002, 0.002, 0.1, x, 0.78, 1.26, Color(0.2, 0.2, 0.2), MB.COL, 3)
-			b.sph(0.045, x, 0.74, 1.26, Color(0.9, 0.25, 0.15), MB.COL, Vector3(1, 1.15, 1), 7, 5)
+			b.cyl(0.002, 0.002, 0.1, x, 0.78, 1.26, Color(0.2, 0.2, 0.2), MB.ROPE, 3)
+			b.sph(0.045, x, 0.74, 1.26, Color(0.9, 0.25, 0.15), MB.SILK, Vector3(1, 1.15, 1), 7, 5)
 	if lvl >= 3:   # a carved signboard and a chest for the takings
 		b.box(0.9, 0.16, 0.03, 1.0, 0.9, 1.24, Color(0.35, 0.16, 0.12), MB.WOOD)
-		b.box(0.78, 0.09, 0.012, 1.0, 0.935, 1.262, Color(0.9, 0.74, 0.3), MB.COL)
+		b.box(0.78, 0.09, 0.012, 1.0, 0.935, 1.262, Color(0.9, 0.74, 0.3), MB.WOOD)
 		b.box(0.26, 0.14, 0.17, 0.42, 0.07, 0.86, Color(0.36, 0.22, 0.14), MB.WOOD)
-		b.box(0.22, 0.02, 0.13, 0.42, 0.21, 0.86, Color(0.95, 0.78, 0.25), MB.COL)
+		b.box(0.22, 0.02, 0.13, 0.42, 0.21, 0.86, Color(0.95, 0.78, 0.25), MB.GOLD)
 
 const DECK := 0.265                                          # where feet stand on a deck over the water
 const GRILL_TABLES := [Vector2(1.45, 1.42), Vector2(1.45, 2.32)]   # seaside grill: its low tables
@@ -258,14 +264,14 @@ static func _deck(b: MB, x0: float, x1: float, z0: float, z1: float, rail := tru
 
 ## A paper lantern on a string between two points.
 static func _lantern(b: MB, x: float, y: float, z: float, col := Color(0.92, 0.3, 0.16)) -> void:
-	b.cyl(0.002, 0.002, 0.07, x, y, z, Color(0.2, 0.2, 0.2), MB.COL, 3)
+	b.cyl(0.002, 0.002, 0.07, x, y, z, Color(0.2, 0.2, 0.2), MB.ROPE, 3)
 	b.sph(0.042, x, y - 0.035, z, col, MB.GLOW, Vector3(1, 1.2, 1), 7, 5)
 
 ## Seaside pavilion, 2 x 2 on the shore with its deck out over the water (+z). A wakaf: four posts and a roof at the
 ## end of the deck, benches under it, room at the rail for a line in the water.
 # people: benches at x 0.5 / 1.5 (z 2.0..2.45) facing each other; anglers at the end (z 2.8); the shore end is open.
 static func wakaf(b: MB, lvl: int) -> void:
-	b.quad(1.92, 0.95, 1.0, 0.01, 0.5, Color(0.86, 0.78, 0.56))   # sand
+	b.quad(1.92, 0.95, 1.0, 0.01, 0.5, Color(0.86, 0.78, 0.56), MB.EARTH)   # sand
 	for k in 5:
 		Models._w_blades(b, [0.14, 0.3, 1.72, 1.86, 1.6][k], 0, [0.3, 0.72, 0.25, 0.6, 0.8][k], 5, 0.16, k + 20)
 	_deck(b, 0.28, 1.72, 0.82, 2.95)
@@ -287,7 +293,7 @@ static func wakaf(b: MB, lvl: int) -> void:
 	ModelsTown._pelita(b, 0.3, 0.0, 0.62, 0.9)
 	Props.basket(b, 1.5, 0.265, 2.82, Color(0.72, 0.79, 0.85))
 	for x: float in [0.44, 1.56]:
-		Models._w_bar(b, Vector3(x, 0.27, 2.86), Vector3(x + (0.1 if x < 1.0 else -0.1), 1.0, 3.15), 0.006, BAMBOO.darkened(0.2), 4, 0.003, MB.COL)
+		Models._w_bar(b, Vector3(x, 0.27, 2.86), Vector3(x + (0.1 if x < 1.0 else -0.1), 1.0, 3.15), 0.006, BAMBOO.darkened(0.2), 4, 0.003, MB.BAMBOO)
 	if lvl >= 2:   # lanterns under the eaves, pots of flowers at the steps
 		for x: float in [0.44, 1.56]:
 			for z: float in [1.9, 2.78]:
@@ -297,7 +303,7 @@ static func wakaf(b: MB, lvl: int) -> void:
 	if lvl >= 3:   # a string of lanterns all the way down the deck, and a bench on the sand
 		for x: float in [0.3, 1.7]:
 			Models._w_bar(b, Vector3(x, 0.65, 0.96), Vector3(x, 0.95, 0.96), 0.012, post)
-			Models._w_bar(b, Vector3(x, 0.94, 0.96), Vector3(x + (0.06 if x < 1.0 else -0.06), 1.0, 1.82), 0.003, Color(0.2, 0.2, 0.2), 3, -1.0, MB.COL)
+			Models._w_bar(b, Vector3(x, 0.94, 0.96), Vector3(x + (0.06 if x < 1.0 else -0.06), 1.0, 1.82), 0.003, Color(0.2, 0.2, 0.2), 3, -1.0, MB.ROPE)
 			for k in 3:
 				_lantern(b, x + (0.015 if x < 1.0 else -0.015) * (k + 1), 0.95 + 0.012 * k, 1.14 + k * 0.22, [Color(0.92, 0.3, 0.16), Color(0.95, 0.75, 0.25)][k % 2])
 		ModelsTown._bench(b, 1.56, 0.0, 0.4, 0.5, 0.18, 0.16)
@@ -342,7 +348,7 @@ static func _grown(pts: Array, k: float) -> PackedVector2Array:
 static func wayang(b: MB, lvl: int) -> void:
 	var wood := Color(0.42, 0.29, 0.18)
 	var fl := WAYANG_FLOOR
-	b.quad(2.8, 1.72, 1.5, 0.008, 2.1, Color(0.8, 0.68, 0.46))   # trodden earth under the mats
+	b.quad(2.8, 1.72, 1.5, 0.008, 2.1, Color(0.8, 0.68, 0.46), MB.EARTH)   # trodden earth under the mats
 	# the stage: a floor of split bamboo on short posts, a low wall behind, the roof on four posts
 	for x: float in [0.42, 2.58]:
 		for z: float in [0.16, 1.0]:
@@ -359,14 +365,16 @@ static func wayang(b: MB, lvl: int) -> void:
 	var w := 1.7 + 0.1 * lvl
 	var y0 := fl + 0.12
 	var y1 := y0 + 0.92
-	b.box(w, y1 - y0, 0.012, 1.5, y0, z, Color(0.8, 0.74, 0.62), MB.COL, Vector3.ZERO, 0.0)   # the cloth: dark until the play lights it (WayangShow)
+	var fine_cloth := b.mark()
+	b.box(w, y1 - y0, 0.012, 1.5, y0, z, Color(0.8, 0.74, 0.62), MB.COTTON, Vector3.ZERO, 0.0)   # the cloth: dark until the play lights it (WayangShow)
+	b.pattern(fine_cloth, 0.5)
 	b.box(w + 0.1, 0.045, 0.05, 1.5, y1, z, wood.darkened(0.15), MB.CARVE if lvl >= 3 else MB.WOOD)
 	b.box(w + 0.1, 0.045, 0.05, 1.5, y0 - 0.045, z, wood.darkened(0.15), MB.WOOD)
 	for s: float in [-1.0, 1.0]:
 		b.box(0.045, y1 - y0 + 0.09, 0.05, 1.5 + s * (w * 0.5 + 0.03), y0 - 0.045, z, wood.darkened(0.15), MB.WOOD)
-	b.cyl(0.05, 0.05, w, 1.5 - w * 0.5, y0 - 0.11, z - 0.06, Color(0.62, 0.7, 0.36), MB.COL, 7, Vector3(0, 0, -PI * 0.5))   # the banana trunk the puppets are stuck in
+	b.cyl(0.05, 0.05, w, 1.5 - w * 0.5, y0 - 0.11, z - 0.06, Color(0.62, 0.7, 0.36), MB.PEEL, 7, Vector3(0, 0, -PI * 0.5))   # the banana trunk the puppets are stuck in
 	b.sph(0.05, 1.5, y0 + 0.62, z - 0.34, Color(1.0, 0.8, 0.4), MB.GLOW, Vector3(1, 1.2, 1), 6, 4)
-	Models._w_bar(b, Vector3(1.5, 1.6, z - 0.34), Vector3(1.5, y0 + 0.68, z - 0.34), 0.004, Color(0.2, 0.2, 0.2), 3, -1.0, MB.COL)
+	Models._w_bar(b, Vector3(1.5, 1.6, z - 0.34), Vector3(1.5, y0 + 0.68, z - 0.34), 0.004, Color(0.2, 0.2, 0.2), 3, -1.0, MB.ROPE)
 	# the puppets that are not in the play, stuck in the banana trunk at either end; the play itself is WayangShow
 	for k in 5:
 		var s := -1.0 if k % 2 == 0 else 1.0
@@ -401,7 +409,7 @@ static func wayang(b: MB, lvl: int) -> void:
 
 static func ikan_bakar(b: MB, lvl: int) -> void:
 	var wood := Color(0.46, 0.32, 0.2)
-	b.quad(1.92, 0.95, 1.0, 0.01, 0.5, Color(0.86, 0.78, 0.56))
+	b.quad(1.92, 0.95, 1.0, 0.01, 0.5, Color(0.86, 0.78, 0.56), MB.EARTH)
 	_deck(b, 0.12, 1.88, 0.92, 2.95, true, 1.72 if lvl < 3 else 1.62)
 	b.box(0.56, 0.1, 0.16, 0.78, 0.0, 0.76, Color(0.56, 0.42, 0.28), MB.WOOD)   # steps up from the sand
 	b.box(0.56, 0.18, 0.12, 0.78, 0.0, 0.88, Color(0.56, 0.42, 0.28), MB.WOOD)
@@ -413,8 +421,8 @@ static func ikan_bakar(b: MB, lvl: int) -> void:
 	_grill_pit(b, lvl)
 	# under the roof: the serving table (a board, limes and chillies, a bowl of sambal, banana leaves), baskets, a jar, a bench
 	b.box(0.5, 0.3, 0.3, 0.52, 0.0, 0.3, wood, MB.WOOD)
-	b.box(0.3, 0.012, 0.2, 0.46, 0.3, 0.3, Color(0.3, 0.55, 0.22), MB.COL)
-	b.cyl(0.045, 0.03, 0.03, 0.66, 0.3, 0.26, Color(0.7, 0.16, 0.1), MB.COL, 7)
+	b.box(0.3, 0.012, 0.2, 0.46, 0.3, 0.3, Color(0.3, 0.55, 0.22), MB.WEAVE)
+	b.cyl(0.045, 0.03, 0.03, 0.66, 0.3, 0.26, Color(0.7, 0.16, 0.1), MB.CLAY, 7)
 	ModelsTown._bench(b, 1.16, 0.0, 0.24, 0.5, 0.18, 0.16)
 	Props.basket(b, 1.54, 0.0, 0.26, Color(0.72, 0.79, 0.85))
 	Props.tempayan(b, 1.66, 0.0, 0.5)
@@ -422,7 +430,7 @@ static func ikan_bakar(b: MB, lvl: int) -> void:
 	for t: Vector2 in GRILL_TABLES:
 		b.cyl(0.2, 0.2, 0.02, t.x, 0.365, t.y, wood.lightened(0.12), MB.WOOD, 10)
 		b.cyl(0.03, 0.04, 0.1, t.x, 0.265, t.y, wood.darkened(0.15), MB.WOOD, 6)
-		b.cyl(0.09, 0.07, 0.01, t.x, 0.386, t.y, Color(0.3, 0.55, 0.22), MB.COL, 8)
+		b.cyl(0.09, 0.07, 0.01, t.x, 0.386, t.y, Color(0.3, 0.55, 0.22), MB.PEEL, 8)
 		Models._w_fish(b, t.x, 0.4, t.y, 0.13, Color(0.74, 0.55, 0.34), true)
 		for a: float in [0.0, PI * 0.5, PI, -PI * 0.5]:
 			b.box(0.2, 0.008, 0.2, t.x + sin(a) * 0.3, 0.266, t.y + cos(a) * 0.3, [Color(0.82, 0.7, 0.42), Color(0.7, 0.3, 0.24)][int(absf(a) > 1.0)], MB.PANDAN)
@@ -430,7 +438,7 @@ static func ikan_bakar(b: MB, lvl: int) -> void:
 	for x: float in [0.14, 1.86]:
 		Models._w_bar(b, Vector3(x, 0.65, 1.04), Vector3(x, 0.98, 1.04), 0.012, wood.darkened(0.2))
 		Models._w_bar(b, Vector3(x, 0.45, 2.86), Vector3(x, 0.98, 2.86), 0.012, wood.darkened(0.2))
-		Models._w_bar(b, Vector3(x, 0.97, 1.04), Vector3(x, 0.97, 2.86), 0.003, Color(0.2, 0.2, 0.2), 3, -1.0, MB.COL)
+		Models._w_bar(b, Vector3(x, 0.97, 1.04), Vector3(x, 0.97, 2.86), 0.003, Color(0.2, 0.2, 0.2), 3, -1.0, MB.ROPE)
 		for k in 2 + lvl * 2:
 			_lantern(b, x, 0.97, 1.2 + k * 1.5 / (1.0 + lvl * 2.0), [Color(0.92, 0.3, 0.16), Color(0.95, 0.75, 0.25), Color(0.3, 0.6, 0.55)][k % 3])
 	if lvl >= 2:   # a signboard of a fish, and a line across the front
@@ -447,7 +455,7 @@ static func _grill_pit(b: MB, lvl: int) -> void:
 	var c := r.get_center()
 	var clay: Color = [Color(0.66, 0.4, 0.27), Color(0.6, 0.56, 0.5), Color(0.66, 0.62, 0.56)][lvl - 1]
 	var mat := MB.PLASTER if lvl == 1 else MB.STONE
-	b.box(r.size.x + 0.1, 0.018, r.size.y + 0.1, c.x, y, c.y, Color(0.8, 0.72, 0.54), MB.COL)
+	b.box(r.size.x + 0.1, 0.018, r.size.y + 0.1, c.x, y, c.y, Color(0.8, 0.72, 0.54), MB.EARTH)
 	for z: float in [r.position.y + 0.1, c.y, r.end.y - 0.1]:
 		b.box(r.size.x - 0.04, 0.06, 0.08, c.x, y + 0.012, z, clay.darkened(0.2), mat)
 	b.box(r.size.x, 0.03, r.size.y, c.x, y + 0.068, c.y, clay.darkened(0.08), mat)
@@ -463,7 +471,7 @@ static func _grill_pit(b: MB, lvl: int) -> void:
 		var col := Color(0.22, 0.18, 0.16).lightened(0.065 * (k % 4)) if ash else Color(1.0, 0.26 + 0.06 * (k % 3), 0.06)
 		b.sph(0.022 + 0.005 * (k % 3), r.position.x + 0.055 + q.x * (r.size.x - 0.11), y + 0.122, r.position.y + 0.05 + q.y * (r.size.y - 0.1), col, MB.STONE if ash else MB.FIRE, Vector3(1.28, 0.7, 1.2), 5, 3, 0.3, k)
 	for x: float in [c.x - 0.075, c.x + 0.075]:
-		Models._w_bar(b, Vector3(x, y + 0.17, r.position.y), Vector3(x, y + 0.17, r.end.y), 0.006, Color(0.3, 0.27, 0.24), 4, -1.0, MB.COL)
+		Models._w_bar(b, Vector3(x, y + 0.17, r.position.y), Vector3(x, y + 0.17, r.end.y), 0.006, Color(0.3, 0.27, 0.24), 4, -1.0, MB.IRON)
 	# the fish; where the cooks stand there is room for the one each of them has in hand (AnimsGrill)
 	for z: float in ([1.94, 2.06, 2.47, 2.58] if lvl == 1 else ([2.12, 2.24, 2.47, 2.58] if lvl == 2 else [1.91, 2.01, 2.23, 2.33, 2.55, 2.65])):
 		var was := b.base
@@ -488,7 +496,7 @@ static func akademi(b: MB, lvl: int) -> void:
 	var wh := 0.6 + 0.04 * lvl
 	var brass := Color(0.86, 0.68, 0.28)
 	# swept yard
-	ModelsTown._pad(b, 0.08, 2.0, 2.92, 2.94, 0.015, Color(0.72, 0.6, 0.42) if lvl < 3 else Color(0.8, 0.74, 0.62), MB.COL if lvl < 3 else MB.STONE)
+	ModelsTown._pad(b, 0.08, 2.0, 2.92, 2.94, 0.015, Color(0.72, 0.6, 0.42) if lvl < 3 else Color(0.8, 0.74, 0.62), MB.EARTH if lvl < 3 else MB.STONE)
 	# the hall of books
 	Models._house(b, 1.1, 0.72, 1.8, 0.9, st, wh, 0.6 + 0.05 * lvl, wall, roof, false, 0.13, wmat, ModelsTown._ro(trim, lvl, {"ox": 0.3, "oz": 0.34, "dado": paint.darkened(0.1)}))
 	Models._door(b, 1.1, fy, 1.17, 0.24, 0.4, true, paint)
@@ -511,7 +519,7 @@ static func akademi(b: MB, lvl: int) -> void:
 	b.base = old
 	ModelsTown._pot(b, 0.3, fy, 1.3, 1.5, Color(0.3, 0.42, 0.5))
 	for k in 3:
-		b.cyl(0.011, 0.011, 0.16, 0.285 + 0.018 * k, fy + 0.09, 1.3 + 0.012 * (k % 2), Color(0.93, 0.88, 0.72), MB.COL, 5, Vector3(0.12 * (k - 1), 0, 0.1 * (k - 1)))
+		b.cyl(0.011, 0.011, 0.16, 0.285 + 0.018 * k, fy + 0.09, 1.3 + 0.012 * (k % 2), Color(0.93, 0.88, 0.72), MB.COTTON, 5, Vector3(0.12 * (k - 1), 0, 0.1 * (k - 1)))
 	ModelsTown._oil(b, 1.1, fy + 0.56, 1.5, 0.95)
 	# the star tower: a room at level 1, a storey more with each level, and on its flat top the armillary sphere
 	var tx := 2.5
@@ -553,9 +561,9 @@ static func akademi(b: MB, lvl: int) -> void:
 	b.box(0.5, 0.03, 0.34, 2.15, 0.2, 2.56, Models.WM, MB.WOOD)
 	for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		b.box(0.03, 0.2, 0.03, 2.15 + c.x * 0.22, 0, 2.56 + c.y * 0.14, post, MB.WOOD)
-	b.box(0.4, 0.004, 0.26, 2.15, 0.231, 2.56, Color(0.92, 0.86, 0.68), MB.COL, Vector3(0, 0.08, 0))
+	b.box(0.4, 0.004, 0.26, 2.15, 0.231, 2.56, Color(0.92, 0.86, 0.68), MB.COTTON, Vector3(0, 0.08, 0))
 	for k in 4:   # coast and courses on the chart
-		b.box(0.26 - 0.05 * k, 0.002, 0.008, 2.13 + 0.02 * k, 0.236, 2.48 + 0.045 * k, Color(0.3, 0.42, 0.6) if k % 2 == 0 else Color(0.6, 0.28, 0.2), MB.COL, Vector3(0, 0.08 + 0.25 * k, 0))
+		b.box(0.26 - 0.05 * k, 0.002, 0.008, 2.13 + 0.02 * k, 0.236, 2.48 + 0.045 * k, Color(0.3, 0.42, 0.6) if k % 2 == 0 else Color(0.6, 0.28, 0.2), MB.COTTON, Vector3(0, 0.08 + 0.25 * k, 0))
 	b.cyl(0.02, 0.02, 0.012, 2.33, 0.232, 2.47, brass, MB.GOLD, 8)   # a compass
 	b.cyl(0.09, 0.11, 0.26, 0.5, 0.015, 2.5, Models.STONEC, MB.STONE, 8)   # the sundial
 	b.cyl(0.13, 0.13, 0.02, 0.5, 0.275, 2.5, Color(0.9, 0.88, 0.8), MB.STONE, 12)
@@ -588,7 +596,7 @@ static func rumah_pelawat(b: MB, lvl: int) -> void:
 	var gold := Color(0.82, 0.65, 0.16)
 	var red := Color(0.72, 0.25, 0.17)
 	# the swept yard
-	ModelsTown._pad(b, 0.08, 2.0, 2.92, 2.94, 0.015, Color(0.74, 0.62, 0.44) if lvl < 3 else Color(0.8, 0.75, 0.64), MB.COL if lvl < 3 else MB.STONE)
+	ModelsTown._pad(b, 0.08, 2.0, 2.92, 2.94, 0.015, Color(0.74, 0.62, 0.44) if lvl < 3 else Color(0.8, 0.75, 0.64), MB.EARTH if lvl < 3 else MB.STONE)
 	# the guests' room
 	Models._house(b, 1.5, 0.74, 2.5, 0.94, st, wh, 0.62 + 0.07 * lvl, wall, roof, false, 0.13, wmat, ModelsTown._ro(trim, lvl, {"ox": 0.3, "oz": 0.34, "dado": paint.darkened(0.1)}))
 	Models._door(b, 1.5, fy, 1.21, 0.26, 0.4, true, paint)
@@ -613,9 +621,9 @@ static func rumah_pelawat(b: MB, lvl: int) -> void:
 	b.box(0.5, 0.02, 0.3, 1.05, fy + 0.11, 1.62, Models.WM, MB.WOOD)
 	for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		b.box(0.025, 0.11, 0.025, 1.05 + c.x * 0.22, fy, 1.62 + c.y * 0.12, post, MB.WOOD)
-	b.box(0.4, 0.004, 0.24, 1.05, fy + 0.131, 1.62, Color(0.93, 0.87, 0.7), MB.COL, Vector3(0, 0.06, 0))
-	b.box(0.16, 0.003, 0.1, 1.0, fy + 0.134, 1.6, Color(0.42, 0.62, 0.38), MB.COL, Vector3(0, 0.3, 0))    # the land
-	b.box(0.1, 0.003, 0.03, 1.14, fy + 0.134, 1.66, Color(0.4, 0.62, 0.78), MB.COL, Vector3(0, -0.5, 0))   # the river
+	b.box(0.4, 0.004, 0.24, 1.05, fy + 0.131, 1.62, Color(0.93, 0.87, 0.7), MB.COTTON, Vector3(0, 0.06, 0))
+	b.box(0.16, 0.003, 0.1, 1.0, fy + 0.134, 1.6, Color(0.42, 0.62, 0.38), MB.COTTON, Vector3(0, 0.3, 0))    # the land
+	b.box(0.1, 0.003, 0.03, 1.14, fy + 0.134, 1.66, Color(0.4, 0.62, 0.78), MB.COTTON, Vector3(0, -0.5, 0))   # the river
 	for x: float in [0.62, 1.48]:
 		ModelsTown._mat(b, x, fy, 1.62, 0.26, 0.3, paint if x < 1.0 else red)
 	# the guests' end of the verandah: mats, a water jar and cups, a hammock at the higher levels
@@ -627,8 +635,8 @@ static func rumah_pelawat(b: MB, lvl: int) -> void:
 	b.box(0.2, 0.02, 0.05, 0.42, fy + 0.2, 1.3, post, MB.WOOD)
 	for k in 4:
 		b.cyl(0.006, 0.007, 0.36, 0.34 + 0.05 * k, fy, 1.3, Models.WM.lightened(0.1 * (k % 2)), MB.WOOD, 4, Vector3(0.06 * (k - 1.5), 0, 0))
-	b.box(0.09, 0.05, 0.004, 0.39, fy + 0.31, 1.3, gold, MB.COL)
-	b.box(0.09, 0.05, 0.004, 0.49, fy + 0.3, 1.3, red, MB.COL)
+	b.box(0.09, 0.05, 0.004, 0.39, fy + 0.31, 1.3, gold, MB.SILK)
+	b.box(0.09, 0.05, 0.004, 0.49, fy + 0.3, 1.3, red, MB.SILK)
 	# the welcome arch over the way in: two posts, a carved beam, the pennants, a lantern each side from level 2
 	for sx: float in [-1.0, 1.0]:
 		b.cyl(0.028, 0.034, 0.74, 1.5 + sx * 0.42, 0.0, 2.84, post, MB.WOOD, 6)
@@ -638,18 +646,18 @@ static func rumah_pelawat(b: MB, lvl: int) -> void:
 	b.box(1.04, 0.06, 0.05, 1.5, 0.72, 2.84, post, MB.WOOD)
 	b.roof(1.16, 0.12, 0.2, 1.5, 0.78, 2.84, roof.darkened(0.08), false, 0.3, 0.04, 0.03, 0.03)
 	b.box(0.5, 0.11, 0.014, 1.5, 0.585, 2.845, paint, MB.WOOD)
-	b.box(0.44, 0.02, 0.016, 1.5, 0.66, 2.848, gold, MB.COL)
+	b.box(0.44, 0.02, 0.016, 1.5, 0.66, 2.848, gold, MB.WOOD)
 	for k in 5:   # the name of the place, as five brush strokes
-		b.box(0.05, 0.035, 0.018, 1.34 + 0.08 * k, 0.61, 2.85, Color(0.95, 0.9, 0.78), MB.COL, Vector3(0, 0, 0.3 * (k % 2) - 0.15))
+		b.box(0.05, 0.035, 0.018, 1.34 + 0.08 * k, 0.61, 2.85, Color(0.95, 0.9, 0.78), MB.WOOD, Vector3(0, 0, 0.3 * (k % 2) - 0.15))
 	for k in 7:
-		b.box(0.05, 0.07, 0.004, 1.11 + 0.13 * k, 0.635 - 0.015 * absf(k - 3.0), 2.875, gold if k % 2 == 0 else red, MB.COL, Vector3(0, 0, 0.12 * (k - 3)))
+		b.box(0.05, 0.07, 0.004, 1.11 + 0.13 * k, 0.635 - 0.015 * absf(k - 3.0), 2.875, gold if k % 2 == 0 else red, MB.SILK, Vector3(0, 0, 0.12 * (k - 3)))
 	# the board with the sights of the place painted on it
 	for sx: float in [-1.0, 1.0]:
 		b.cyl(0.016, 0.02, 0.5, 0.52 + sx * 0.24, 0.0, 2.52, post, MB.WOOD, 5)
-	b.box(0.56, 0.34, 0.02, 0.52, 0.2, 2.52, Color(0.93, 0.88, 0.72), MB.COL)
+	b.box(0.56, 0.34, 0.02, 0.52, 0.2, 2.52, Color(0.93, 0.88, 0.72), MB.COTTON)
 	b.box(0.62, 0.03, 0.06, 0.52, 0.54, 2.52, post, MB.WOOD)
-	b.box(0.3, 0.14, 0.004, 0.5, 0.24, 2.532, Color(0.44, 0.64, 0.4), MB.COL)
-	b.box(0.34, 0.03, 0.004, 0.52, 0.3, 2.534, Color(0.42, 0.64, 0.8), MB.COL, Vector3(0, 0, 0.5))
+	b.box(0.3, 0.14, 0.004, 0.5, 0.24, 2.532, Color(0.44, 0.64, 0.4), MB.COTTON)
+	b.box(0.34, 0.03, 0.004, 0.52, 0.3, 2.534, Color(0.42, 0.64, 0.8), MB.COTTON, Vector3(0, 0, 0.5))
 	for e: Array in [[0.36, 0.44], [0.5, 0.3], [0.64, 0.42], [0.7, 0.28], [0.34, 0.27]]:   # the stops, each a red dot
 		b.sph(0.014, e[0], e[1], 2.535, red, MB.COL, Vector3(1, 1, 0.3), 6, 3)
 	# the welcome table in the yard: young coconuts for whoever comes in off the boat, and logs to sit on
@@ -657,8 +665,8 @@ static func rumah_pelawat(b: MB, lvl: int) -> void:
 	for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		b.box(0.03, 0.17, 0.03, 2.3 + c.x * 0.19, 0, 2.5 + c.y * 0.12, post, MB.WOOD)
 	for e: Array in [[2.18, 2.46, 0], [2.3, 2.55, 1], [2.42, 2.47, 2]]:
-		b.sph(0.05, e[0], 0.2, e[1], Color(0.36, 0.6, 0.24).lightened(0.06 * e[2]), MB.COL, Vector3(1, 1.1, 1), 7, 5)
-		b.cyl(0.004, 0.004, 0.06, e[0] + 0.01, 0.28, e[1], Color(0.9, 0.84, 0.6), MB.COL, 3, Vector3(0.3, 0, 0.2))
+		b.sph(0.05, e[0], 0.2, e[1], Color(0.36, 0.6, 0.24).lightened(0.06 * e[2]), MB.PEEL, Vector3(1, 1.1, 1), 7, 5)
+		b.cyl(0.004, 0.004, 0.06, e[0] + 0.01, 0.28, e[1], Color(0.9, 0.84, 0.6), MB.ROPE, 3, Vector3(0.3, 0, 0.2))
 	for e: Array in [[2.72, 2.44, 0.3], [1.96, 2.72, -0.5]]:
 		b.cyl(0.05, 0.05, 0.34, e[0], 0.05, e[1], Models.WM.darkened(0.15), MB.WOOD, 7, Vector3(PI * 0.5, e[2], 0))
 	if lvl >= 2:   # a hammock slung between two verandah posts
@@ -670,9 +678,9 @@ static func rumah_pelawat(b: MB, lvl: int) -> void:
 			b.cyl(0.014, 0.016, 0.3, 2.3 + c.x * 0.22, ty - 0.18, 0.74 + c.y * 0.19, post, MB.WOOD, 5)
 		b.roof(0.66, 0.2, 0.6, 2.3, ty + 0.12, 0.74, roof.darkened(0.04), false, 0.3, 0.05, 0.03, 0.04)
 		b.cyl(0.01, 0.014, 0.62, 2.3, ty + 0.2, 0.74, post, MB.WOOD, 5)
-		b.box(0.26, 0.09, 0.006, 2.44, ty + 0.7, 0.74, gold, MB.COL)
-		b.box(0.26, 0.03, 0.007, 2.44, ty + 0.76, 0.74, red, MB.COL)
+		b.box(0.26, 0.09, 0.006, 2.44, ty + 0.7, 0.74, gold, MB.SILK)
+		b.box(0.26, 0.03, 0.007, 2.44, ty + 0.76, 0.74, red, MB.SILK)
 	else:
 		b.cyl(0.01, 0.014, 0.9, 2.86, 0.0, 2.08, post, MB.WOOD, 5)
-		b.box(0.2, 0.08, 0.006, 2.75, 0.8, 2.08, gold, MB.COL)
-		b.box(0.2, 0.026, 0.007, 2.75, 0.855, 2.08, red, MB.COL)
+		b.box(0.2, 0.08, 0.006, 2.75, 0.8, 2.08, gold, MB.SILK)
+		b.box(0.2, 0.026, 0.007, 2.75, 0.855, 2.08, red, MB.SILK)

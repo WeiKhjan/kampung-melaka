@@ -49,11 +49,11 @@ static func _item(id: String) -> ArrayMesh:
 			for e: Array in [[-0.07, 0.24, 0.0], [0.07, 0.24, 0.0], [0.0, 0.34, -0.3]]:
 				b.tube(PackedVector3Array([Vector3(e[0], 0.0, e[1]), Vector3(e[0] * 0.25, 0.36, 0.2)]), 0.006, wood, MB.WOOD, 4, -1.0, 0.3, false)
 			b.box(0.17, 0.008, 0.012, 0, 0.2, 0.205, wood.darkened(0.2), MB.WOOD, Vector3(-0.22, 0, 0))
-			b.box(0.16, 0.13, 0.006, 0, 0.27, 0.2, Color(0.95, 0.92, 0.84), MB.COL, Vector3(-0.22, 0, 0))
+			b.box(0.16, 0.13, 0.006, 0, 0.27, 0.2, Color(0.95, 0.92, 0.84), MB.COTTON, Vector3(-0.22, 0, 0))
 			# what is on the paper so far: a wash of green, a streak of blue, a dab of ochre
-			b.box(0.1, 0.035, 0.002, -0.015, 0.245, 0.195, Color(0.4, 0.6, 0.36), MB.COL, Vector3(-0.22, 0, 0))
-			b.box(0.07, 0.03, 0.002, 0.03, 0.29, 0.186, Color(0.5, 0.7, 0.82), MB.COL, Vector3(-0.22, 0, 0))
-			b.box(0.03, 0.02, 0.002, -0.04, 0.3, 0.184, Color(0.8, 0.62, 0.3), MB.COL, Vector3(-0.22, 0, 0))
+			b.box(0.1, 0.035, 0.002, -0.015, 0.245, 0.195, Color(0.4, 0.6, 0.36), MB.COTTON, Vector3(-0.22, 0, 0))
+			b.box(0.07, 0.03, 0.002, 0.03, 0.29, 0.186, Color(0.5, 0.7, 0.82), MB.COTTON, Vector3(-0.22, 0, 0))
+			b.box(0.03, 0.02, 0.002, -0.04, 0.3, 0.184, Color(0.8, 0.62, 0.3), MB.COTTON, Vector3(-0.22, 0, 0))
 		"posy":   # a handful of flowers, heads up
 			for k in 5:
 				var a := TAU * k / 5.0
@@ -61,14 +61,14 @@ static func _item(id: String) -> ArrayMesh:
 				b.sph(0.012, cos(a) * 0.016, 0.075, sin(a) * 0.016, [Color(0.95, 0.9, 0.86), Color(0.92, 0.5, 0.56), Color(0.96, 0.8, 0.32)][k % 3], MB.COL, Vector3(1, 0.7, 1), 6, 3)
 		"guide_flag":   # the guide's staff: a little pennant of the lodge's colours and a tassel
 			b.cyl(0.004, 0.005, 0.34, 0, -0.04, 0, wood, MB.WOOD, 5)
-			b.box(0.11, 0.06, 0.004, 0.058, 0.26, 0, Color(0.82, 0.65, 0.16), MB.COL)
-			b.box(0.11, 0.02, 0.005, 0.058, 0.28, 0, Color(0.72, 0.25, 0.17), MB.COL)
-			b.sph(0.009, 0, 0.305, 0, Color(0.72, 0.25, 0.17), MB.COL, Vector3.ONE, 6, 3)
+			b.box(0.11, 0.06, 0.004, 0.058, 0.26, 0, Color(0.82, 0.65, 0.16), MB.COTTON)
+			b.box(0.11, 0.02, 0.005, 0.058, 0.28, 0, Color(0.72, 0.25, 0.17), MB.COTTON)
+			b.sph(0.009, 0, 0.305, 0, Color(0.72, 0.25, 0.17), MB.WOOD, Vector3.ONE, 6, 3)
 		"tour_raft":   # a raft of lashed bamboo under whoever poles it
 			for k in 9:
-				b.cyl(0.026, 0.03, 0.92, -0.2 + k * 0.05, -0.03, -0.46, cane.darkened(0.07 * (k % 3)), MB.COL, 6, Vector3(PI * 0.5, 0, 0))
+				b.cyl(0.026, 0.03, 0.92, -0.2 + k * 0.05, -0.03, -0.46, cane.darkened(0.07 * (k % 3)), MB.BAMBOO, 6, Vector3(PI * 0.5, 0, 0))
 			for sz: float in [-0.32, 0.0, 0.32]:
-				b.cyl(0.014, 0.014, 0.5, 0.25, 0.0, sz, cane.darkened(0.25), MB.COL, 5, Vector3(0, 0, PI * 0.5))
+				b.cyl(0.014, 0.014, 0.5, 0.25, 0.0, sz, cane.darkened(0.25), MB.BAMBOO, 5, Vector3(0, 0, PI * 0.5))
 			b.box(0.22, 0.012, 0.2, 0, 0.012, -0.24, Color(0.8, 0.7, 0.42), MB.WEAVE)
 		"picnic_mat":   # a mat with the meal on it: banana leaves, a fish, rice in a basket, cups
 			b.box(0.36, 0.006, 0.34, 0, 0, 0.21, Color(0.8, 0.7, 0.42), MB.WEAVE)
@@ -79,15 +79,16 @@ static func _item(id: String) -> ArrayMesh:
 			b.lathe(PackedVector2Array([Vector2(0.022, 0), Vector2(0.034, 0.03), Vector2(0.0, 0.03)]), 0.08, 0.006, 0.26, cane, MB.WEAVE, 8)
 			b.sph(0.028, 0.08, 0.034, 0.26, Color(0.97, 0.96, 0.9), MB.COL, Vector3(1, 0.45, 1), 7, 3)
 			for sx: float in [-0.11, 0.02]:
-				b.cyl(0.011, 0.009, 0.022, sx, 0.006, 0.3, Color(0.86, 0.82, 0.72), MB.COL, 6)
+				b.cyl(0.011, 0.009, 0.022, sx, 0.006, 0.3, Color(0.86, 0.82, 0.72), MB.CLAY, 6)
 		"camp_fire":   # a small fire of driftwood in a ring of stones, in front of whoever sits at it
 			for k in 6:
 				var a := TAU * k / 6.0
-				b.sph(0.022, cos(a) * 0.07, 0.008, 0.3 + sin(a) * 0.07, Color(0.5, 0.48, 0.44).darkened(0.1 * (k % 2)), MB.COL, Vector3(1, 0.7, 1), 6, 3)
+				b.sph(0.022, cos(a) * 0.07, 0.008, 0.3 + sin(a) * 0.07, Color(0.5, 0.48, 0.44).darkened(0.1 * (k % 2)), MB.STONE, Vector3(1, 0.7, 1), 6, 3)
 			for k in 3:
 				b.cyl(0.008, 0.01, 0.12, 0, 0.012, 0.3, wood.darkened(0.3), MB.WOOD, 4, Vector3(PI * 0.5 - 0.2, k * 2.1, 0))
 			b.cyl(0.0, 0.03, 0.09, 0, 0.02, 0.3, Color(1.0, 0.62, 0.2), MB.GLOW, 6)
 			b.cyl(0.0, 0.016, 0.06, 0.012, 0.02, 0.292, Color(1.0, 0.86, 0.5), MB.GLOW, 5)
+	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 
 static func _breathe(p: PackedVector3Array, t: float) -> void:

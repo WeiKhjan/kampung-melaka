@@ -47,6 +47,10 @@ var _mark_t := 0.0            # seconds since the tree was marked
 var _card: Control              # the card and the shelf of the build menu last pointed at
 var _tab: Control
 var _misses := 0
+var _way := {}                 # where the hand slides (Laying.path)
+var _way_t := 0.0
+var _way_lit := false
+var _once := 0.0               # seconds the slide has been shown to somebody who tapped
 var _cleared_once := false   # land was opened while the woodcutters were being watched: that lesson is learnt
 var _busy: Array[Rect2] = []    # what the bubble must not lie on
 var _busy_t := 0.0
@@ -125,6 +129,9 @@ func _clear() -> void:
 	if hand != null and is_instance_valid(hand):
 		hand.queue_free()
 	_box = null
+	if _way_lit:
+		_way_lit = false
+		ui.lay.light(null, {})
 	hand = null
 	_key = ""
 	hint = {}
@@ -140,6 +147,9 @@ func _enter() -> void:
 	_stands = false
 	_mark_t = 0.0
 	_misses = 0
+	_once = 0.0
+	_way = {}
+	_way_t = 0.0
 	_open0 = int(g.stats.get("opened", 0))
 	_felled0 = g.cleared.duplicate()
 	if ui.rig != null:
@@ -199,7 +209,7 @@ func _done() -> bool:
 		"clear": return _cleared_once
 		"sawah": return g.count("sawah") > 0
 		"rumah": return g.count("rumah") > 1
-		"jalan": return g.count("jalan") > 0
+		"jalan": return g.count("jalan") > 0 and not ui.lay.on   # ("Done" belongs to it)
 		"speed": return ui.speed != 1
 		"walk": return ui.main.walk.mode == "follow" or ui.main.walk.mode == "walk"
 	return false
@@ -243,8 +253,8 @@ func _hint() -> Dictionary:
 	var open := ui.sheet.visible
 	var placing := not ui.placing.is_empty()
 	var s := STEPS[step]
-	if placing and ui.placing["move"] == null and ui.placing["id"] in ["jalan", "tebang"] and s != "clear" and not (s == "jalan" and g.count("jalan") == 0):
-		return _tap(_cross(), "tut_close")   # paths and marks go on one after another: when that step is over, the bar is put away
+	if ui.lay.on and s != "clear" and not (s == "jalan" and g.count("jalan") == 0):   # paths and marks go on one after another:
+		return _tap(ui.lay.done_btn, "tut_close") if step > STEPS.find("clear" if ui.lay.tool else "jalan") or ui.lay.did() else {}   # when that is over, the bar is put away
 	if g.quest_ok and g.run == null and g.quest < g.tasks().size():   # the chip has something to hand over: that first, and nothing beside it
 		if open or placing or _claim_t > 20.0:
 			return {}
@@ -289,15 +299,21 @@ func _hint() -> Dictionary:
 		"clear":
 			if int(g.stats.get("opened", 0)) > _open0 or g.built("balak") == 0:   # (the woodcutters come when their camp stands)
 				return {}
+			if ui.lay.tool:
+				if not ui.lay.did():
+					return _place("tebang")
+				if ui.lay.most() == 1 and _once < GuideHand.SLIDE:   # a tap will do: but it is worth seeing once that a slide does more
+					var h := _slide("tut_many")
+					if not h.is_empty() or _misses == 0:
+						return h
+				return _tap(ui.lay.done_btn, "tut_done")
 			var marked := _marked()
 			if marked.x < 0:
 				return _build("tebang")
-			if _mark_t < 5.0 and not open:   # first what happens to it, then the tool is put away
+			if _mark_t < 5.0 and not open:   # the tool is put away: what happens to it now
 				var h := _ring_at(_mid(marked) + Vector3(0, 0.6, 0), 34.0, "tut_marked")
 				if not h.is_empty():
 					return h
-			if placing:
-				return _tap(_cross(), "tut_close") if ui.placing["id"] == "tebang" else {}
 			return {}
 		"speed":
 			if not open and not placing and chip_wants() == "":
@@ -317,16 +333,36 @@ func _marked() -> Vector2i:
 		return t
 	return Vector2i(-1, -1)
 
-## The cross of the placing bar.
-func _cross() -> Control:
-	return ui.place_ok.get_parent().get_child(ui.place_extra.get_index() - 1) as Control
+## The hand slides over the trees or along the ground, and what it passes lights up; {} if nothing in sight will do.
+func _slide(key: String) -> Dictionary:
+	if ui.rig._has_goal or ui.rig._zoom_goal > 0.0:
+		return {}
+	if not _way.is_empty() and not ui.lay.fits(_way):
+		_way_t = 12.0 if ui.lay.moved(_way) else 0.0   # (the player looks round: not until the view rests)
+		_way = {}
+	if _way.is_empty():
+		_way_t -= 1.0
+		if _way_t > 0.0:   # (looked for at most every thirty pictures)
+			return {}
+		_way_t = 30.0
+		var camp := _camp()
+		if not ui.lay.tool:
+			_way = ui.lay.path(ui.rig.ground_at(_land().get_center()))
+		elif camp != null:
+			_way = ui.lay.path(camp.center(), D.CHOP_RANGE)
+		if _way.is_empty():
+			_misses += 1
+			return {}
+		_misses = 0
+	ui.lay.told()
+	return {"key": key, "kind": "slide", "at": _way["at"], "to": _way["to"], "asks": ui.placing["id"]}
 
 func _villager() -> Vector2:
 	var mid := _land().get_center()
 	var best := Vector2.INF
 	for u in g.agents.folk:
 		if u.node.visible:
-			var p := ui.rig.screen_of(Vector3(u.pos.x, 0.35, u.pos.y))
+			var p := ui.rig.screen_of(u.node.global_position + Vector3(0, 0.35, 0))   # (where they are seen, and where a tap finds them: the figure of somebody who walks comes a little after u.pos)
 			if p.distance_to(mid) < best.distance_to(mid):
 				best = p
 	return best if best != Vector2.INF and _land().grow(-16.0).has_point(best) else Vector2.INF
@@ -338,7 +374,7 @@ func _build(id: String) -> Dictionary:
 		return {}   # the chip asks for something else: the guide keeps quiet
 	if not ui.placing.is_empty():
 		if ui.placing["id"] != id or ui.placing["move"] != null:
-			return _tap(_cross(), "tut_close") if ui.placing["id"] == "tebang" and g.marked.size() > 0 else {}
+			return {}
 		return _place(id)
 	if ui.sheet.visible:
 		if ui.sheet_kind != "build":
@@ -362,10 +398,22 @@ func _build(id: String) -> Dictionary:
 				_tab = b
 				return _tap(b, L.t("tut_tab", [L.t("cat_" + cat)]), id)
 		return {}
+	if id == "tebang" and ui.quest_tool() and ui.quest_box.is_visible_in_tree():
+		return _tap(ui.quest_box, FIRST[id], id)   # the task itself opens the tool
 	return _tap(ui.bar.get_child(0), FIRST[id], id)
 
-## While it is being placed: a good spot on the land, then the tick.
+## While it is being placed: a good spot on the land, then "Build here". For trees and roads the sliding hand.
 func _place(id: String) -> Dictionary:
+	if ui.lay.on:
+		var h := _slide("tut_slide" if ui.lay.tool else "tut_lay")
+		if not h.is_empty() or not ui.lay.tool or _misses == 0:
+			return h
+		if not _brought and _camp() != null:   # no trees in sight to slide over: once, the view goes where the woodcutters are
+			_brought = true
+			_misses = 0
+			_way_t = 0.0
+			ui.rig.glide(_camp().center(), clampf(ui.rig.zoom, 10.0, 13.0))
+			return {}
 	var here := Vector2i(ui.placing["i"], ui.placing["j"])
 	if _first.x < -90:
 		_first = here
@@ -373,7 +421,7 @@ func _place(id: String) -> Dictionary:
 	if id != "balak" and id != "tebang":
 		return _tap(ui.place_ok, "tut_ok", id) if fine else {}
 	if id == "tebang":
-		fine = fine and g.terrain.has_trunk(here.x, here.y) and g.tree_stand(here, 0).x >= 0
+		fine = false   # (one tap on the tree shown does it)
 	if fine and (here == _spot or here != _first):   # on the spot shown, or on one the player chose
 		return _tap(ui.place_ok, "tut_tick", id)
 	var good := _spot.x >= 0 and _land().grow(-8.0).has_point(_screen(id, _spot))
@@ -460,7 +508,7 @@ func _tree() -> Vector2i:
 			if not land.has_point(sp):
 				continue
 			tries += 1
-			var got := ui._tool_tile(sp)   # (a tree in front of it may be the one a tap there picks: then that one, if it will do)
+			var got := ui.lay.pick(sp)   # (a tree in front of it may be the one a tap there picks: then that one, if it will do)
 			if got == t or cand.has(got):
 				_tree_p = p
 				return got
@@ -516,7 +564,8 @@ func tick(dt: float) -> void:
 			return
 		if s == "clear" and _marked().x >= 0:
 			_spot = _marked()
-			_mark_t += dt
+			_mark_t += dt if ui.placing.is_empty() else 0.0
+			_once += dt if _key == "tut_many" else 0.0
 		if s == "fell" and g.cleared.size() > _felled0.size():
 			for t: Vector2i in g.cleared:
 				if not _felled0.has(t):
@@ -547,7 +596,7 @@ func tick(dt: float) -> void:
 		_idle = 0.0
 		_t += dt
 		var limit := SHOW if s in ["look", "zoom", "tap"] else (SHORT if s in ["speed", "walk"] else (3.5 if s == "end" else (LONG * 2.0 if s in ["balak", "clear"] else LONG)))
-		if _t > limit and not (s == "clear" and _marked().x >= 0):
+		if _t > limit and not (s == "clear" and (_marked().x >= 0 or ui.lay.tool)):   # (with the tool in hand it is shown until it is done)
 			_next()
 			return
 	if s == "clear" and _marked().x >= 0:   # marked: the woodcutters are given their time
@@ -590,7 +639,7 @@ func _put(h: Dictionary, dt: float) -> void:
 		spot = at
 		var r: float = h.get("ring", 0.0)
 		_at = Rect2(spot - Vector2(r, r), Vector2(r, r) * 2.0)
-	if hand.kind != h["kind"]:
+	if hand.kind != h["kind"] or (h["kind"] == "slide" and hand.at.distance_to(spot) > 1.0):
 		hand.fresh()
 	hand.kind = h["kind"]
 	hand.at = spot
@@ -598,7 +647,14 @@ func _put(h: Dictionary, dt: float) -> void:
 	hand.box = _at if (at is Control or h.has("round") or h.has("ring")) else Rect2()
 	hand.round_spot = not (at is Control)
 	hand.plot = h.get("plot", PackedVector2Array())
+	hand.tiles = _way.get("ground", []) if h["kind"] == "slide" else []
 	hand.tick(dt)
+	if h["kind"] == "slide":
+		_way_lit = true
+		ui.lay.light(hand, _way)
+	elif _way_lit:
+		_way_lit = false
+		ui.lay.light(null, {})
 	_lay(dt)
 
 func _show(key: String) -> void:
@@ -658,7 +714,7 @@ func _lay(dt: float) -> void:
 	var keep := _at.grow(6.0)
 	if hand.kind == "tap":
 		keep = keep.merge(Rect2(hand.at + (Vector2(-40, -100) if hand.at.y > ui._vp.y - 84.0 else Vector2(-30, -10)), Vector2(90, 116)))
-	elif hand.kind == "drag":
+	elif hand.kind == "drag" or hand.kind == "slide":
 		keep = Rect2(hand.at, Vector2.ZERO).expand(hand.to).grow_individual(36, 16, 62, 104)
 	elif hand.kind == "pinch":
 		keep = Rect2(hand.at - Vector2(110, 190), Vector2(220, 380))

@@ -1,6 +1,6 @@
 class_name CamRig
 extends Node3D
-## Isometric orthographic camera with drag-to-pan, pinch / wheel zoom and tap detection.
+## Isometric orthographic camera with drag-to-pan (a finger, or any button of the mouse), pinch / wheel zoom and tap detection.
 
 signal tapped(screen_pos: Vector2)
 signal dragged()
@@ -25,8 +25,11 @@ var _press_pos := Vector2.ZERO
 var _press_time := 0
 var _moved := false
 var _pinch_d := 0.0
+var _mid := Vector2.ZERO       # between the two fingers
 var _down := false
 var enabled := true
+var two_move := false          # two fingers also move the view, not only zoom (Laying: there one finger marks)
+var _pull := 0                 # the mouse button that holds the map: right or middle (the left one taps and may be marking)
 var keys := true               # off while the keyboard walks somebody
 # Walking as a villager (WalkCam sets these three; at rest, as everywhere outside walk mode, the view is what it always was).
 const WALK_Y := 0.5            # height of the view direction beside the one who is walked
@@ -279,6 +282,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var k := _touches.values()
 			_pinch_d = (k[0] as Vector2).distance_to(k[1])
 			_moved = true
+			_mid = ((k[0] as Vector2) + k[1]) * 0.5
 	elif ev is InputEventScreenDrag:
 		_touches[ev.index] = ev.position
 		if _touches.size() == 2:
@@ -288,6 +292,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_zoom_by(_pinch_d / d)
 			_pinch_d = d
 			_moved = true
+			var mid: Vector2 = ((k[0] as Vector2) + k[1]) * 0.5
+			if two_move and mid != _mid:
+				_pan(mid - _mid)
+				dragged.emit()
+			_mid = mid
 	elif gesture(ev, true):
 		pass
 	elif ev is InputEventMouseButton:
@@ -301,8 +310,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if _down and not _moved and Luck.ms() - _press_time < 600:
 					tapped.emit(ev.position)
 				_down = false
+		elif ev.button_index == MOUSE_BUTTON_RIGHT or ev.button_index == MOUSE_BUTTON_MIDDLE:
+			if ev.pressed:
+				_pull = ev.button_index
+			elif _pull == ev.button_index:
+				_pull = 0
 	elif ev is InputEventMouseMotion:
-		if _down and _touches.size() < 2:
+		if _pull > 0:
+			_pan(ev.relative)
+			dragged.emit()
+		elif _down and _touches.size() < 2:
 			if not _moved and ev.position.distance_to(_press_pos) > 9.0:
 				_moved = true
 			if _moved:

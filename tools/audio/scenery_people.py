@@ -345,7 +345,7 @@ def amb_chat(rng):
 
 def amb_murmur(rng):
     """Two people talking quietly in the next room and another pair further in: low, unhurried, each waiting for the other."""
-    d = 14.5
+    d = 24.0
     low = dict(pace=4.5, life=0.7, breath=0.07)
     near = [person(rng, "woman", **low), person(rng, "man", **low)]
     far = [person(rng, "man", **low), person(rng, "woman", **low)]
@@ -355,17 +355,17 @@ def amb_murmur(rng):
 
 def amb_feast(rng):
     """A jolly gathering: four tables in high spirits, laughter passing round, cups and bowls, and the rest of the hall behind."""
-    d = 15.0
+    d = 24.0
 
     def folk(*kinds):
         return [person(rng, kind, 5.6, rng.uniform(0.85, 1.0), 1.5) for kind in kinds]
 
     st = tables(rng, d, [(folk("man", "woman", "man"), 1.0, -0.2, None, 0.1, 0.6), (folk("man", "man", "woman"), 0.75, 0.5, None, 0.8, 0.6),
                          (folk("woman", "woman"), 0.55, -0.7, 3500, 0.4, 0.5), (folk("man", "man"), 0.5, 0.75, 3000, 1.2, 0.5)], 0.3)
-    for j in range(4):
+    for j in range(6):
         y = k.laugh(rng, float(rng.choice([150.0, 175.0, 215.0, 240.0])))
-        st.put(bp(y, 120, 3500, 1) / c.active_rms(y) * 0.1, d * (j + rng.uniform(0.1, 0.9)) / 4, 0.55, rng.uniform(-0.7, 0.7), 0.4)
-    for _ in range(12):
+        st.put(bp(y, 120, 3500, 1) / c.active_rms(y) * 0.1, d * (j + rng.uniform(0.1, 0.9)) / 6, 0.55, rng.uniform(-0.7, 0.7), 0.4)
+    for _ in range(19):
         st.put(glass(rng), rng.uniform(0, d), rng.uniform(0.05, 0.11), rng.uniform(-0.8, 0.8), 0.4)
     out = st.mix(0.95, 16)
     hall = st.air(rng, 280, 1700) * drift(st.n, rng, 0.9, 0.6, 1.0)[:, None]
@@ -457,7 +457,7 @@ def hum_tune(rng, take):
     return c.room(y, 0.6, 0.15)
 
 
-@fx("lullaby", 2, gain=-14, gap=8000, spread=0.015, rms=-20, long=True)
+@fx("lullaby", 2, gain=-14, gap=70000, spread=0.015, rms=-20, long=True)
 def lullaby(rng, take):
     """A mother humming to a baby: long and short, long and short, rocking down to rest."""
     down = [[(1.5, 0.78), (1.25, 0.4), (1.5, 0.78), (1.25, 0.4), (1.125, 0.78), (1.0, 0.4), (1.125, 1.3)],

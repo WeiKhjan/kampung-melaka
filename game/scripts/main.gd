@@ -101,6 +101,11 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	if arg("bake") == "thumbs":   # build step: the interface's pictures, drawn once and shipped (Thumbs.bake)
+		# The land in the window is not drawn meanwhile: every page waits four pictures of it, and without a graphics
+		# card each of those took seconds. And the day stands still: every picture in the same afternoon light, however
+		# long the drawing takes (the windows of a picture drawn after dusk were lit, and the wind was that of its hour).
+		get_viewport().disable_3d = true
+		set_process(false)
 		var good: bool = await thumbs.bake()
 		get_tree().quit(0 if good else 1)
 		return
@@ -123,6 +128,10 @@ func _ready() -> void:
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(rig, sky, game, terrain)
+	if game.run == null:   # the small animals: not in a short run, as the rest of village life
+		small = SmallLife.new()
+		add_child(small)
+		small.setup(terrain, game, rig, sky, self)
 	year = Year.new()   # the land turns with the kampung's year: wet green, dry gold, flowers before a feast
 	add_child(year)
 	year.setup(game, sky, terrain, arg("year"))   # review: --year=wet,dry,bloom (0..1 each) holds it there
@@ -195,12 +204,16 @@ func _ready() -> void:
 		return
 	if arg("stock") != "":   # review: --stock=<pieces>: that many batches lying at every maker
 		ReviewStock.pose(self, arg("stock"))
+	if arg("homewater") != "":   # review: --homewater=<days>[,<wells kept>]: so much water in every house jar
+		ReviewHomeWater.pose(self, arg("homewater"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
 	if arg("pen") != "":   # review: --pen=<level>[,<what the buffalo does>]: the pens so, for a picture
 		ReviewPen.pose(self, arg("pen"))
 	if arg("wood") != "":   # review: --wood=<step>[,<pieces>]: the Carpenters' Shed and the Charcoal Mound staffed and kept at that step of a batch
 		ReviewWood.pose(self, arg("wood"))
+	if arg("boat") != "":   # review: --boat=<people>[,<state>[,<landing>]]: a party sent to a landing's boat, the camera on it
+		ReviewBoat.pose(self, arg("boat"))
 	if arg("moving") != "" and arg("moving") != "0":   # review: --moving=<scene>: a sledge, a raft, two with a pole ... set going, for a picture (ReviewMoving)
 		ReviewMoving.pose(self, arg("moving"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
@@ -503,6 +516,10 @@ func _ready() -> void:
 			await ReviewStock.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "homewater":   # every household's water jar (HomeWater)
+			await ReviewHomeWater.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "wood":
 			await ReviewWood.check(self)
 			get_tree().quit()
@@ -583,6 +600,10 @@ func _ready() -> void:
 			await ReviewSultan.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "boattrip":   # the boatman's boat at the landings (ReviewBoat)
+			await ReviewBoat.check(self)
+			get_tree().quit()
+			return
 		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture
 			ReviewSultan.stage(self, arg("sultan"))
 		if arg("stage") != "":   # review: a custom played under the camera, for a picture
@@ -637,6 +658,12 @@ func _ready() -> void:
 			await Review.check_sound(self)
 			get_tree().quit()
 			return
+		if arg("check") == "smalllife":
+			await ReviewSmall.check(self)
+			get_tree().quit()
+			return
+		if arg("small") != "":   # review: one kind of small animal out and under the camera, for a picture or a strip
+			await ReviewSmall.stage(self, arg("small"))
 		if arg("talk") != "":   # review: the words of the people in the picture held over their heads, in each language
 			await ReviewTalk.pose(self, arg("talk"))
 			return
@@ -704,6 +731,7 @@ var walk: Walk
 var outline: Outline          # the line round what is chosen
 var moments: Moments
 var year: Year
+var small: SmallLife          # doves, egrets, a kingfisher ...: the small animals (null in a short run)
 var _followed: Agents.Unit
 ## Review: keeps the camera on one villager — the first who works at the building id given by --follow (or "any").
 func _follow_now() -> void:
@@ -714,6 +742,10 @@ func _follow_now() -> void:
 		var c := game.works.crew()
 		if not c.is_empty():
 			_followed = c[mini(int(arg("nth", "0")), c.size() - 1)]
+	elif want == "water":   # whoever is out for the household's water (--nth=1: the second of them)
+		var out: Array = game.homewater.trips.keys()
+		if not out.is_empty() and (_followed == null or not out.has(_followed)):
+			_followed = out[mini(int(arg("nth", "0")), out.size() - 1)]
 	elif want == "foe":   # a raider or the tiger, once it is in a fight
 		if _followed == null or not is_instance_valid(_followed.node) or _followed.dead or not _followed.fighter:
 			for u: Agents.Unit in game.agents.foes:
@@ -1094,6 +1126,8 @@ func _process(dt: float) -> void:
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("SITE ", game.piles.report())
 			print("STATE ", Demo.state(self))
+			if game.homewater.on():
+				print("HOMES ", game.homewater.report())
 			print("STORY ", Demo.tale(self))
 			_bot = false
 			get_tree().quit()
@@ -1131,7 +1165,16 @@ func _on_tap(sp: Vector2) -> void:
 				else:
 					ui.toast(L.t("need_hunter"), 1)
 		return
+	var bt: BoatTrips.Boat = game.boats.pick(sp, rig) if walk.mode == "" else null   # the landing boat: who is aboard, where it is going
+	if bt != null and not ui.sheet.visible and (bt.state != "moor" or game.agents.pick_person(sp, rig) == null):
+		sfx.play("tap")
+		var c: Array = game.boats.card(bt)
+		ui.show_card(c[0], c[1], c[2])
+		return
 	var man := game.agents.pick_person(sp, rig)
+	if small != null and not ui.sheet.visible and small.tap(sp, man):   # an animal (and nobody nearer to the finger): its name in a small line
+		sfx.play("tap")
+		return
 	if man != null and not ui.sheet.visible:
 		sfx.play("tap")
 		walk.open(man)
