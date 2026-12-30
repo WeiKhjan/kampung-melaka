@@ -36,6 +36,8 @@ static func decor_mesh(kind: String, w: float, d: float) -> ArrayMesh:
 		var b := MB.new()
 		if kind == "founding":
 			_d_founding(b, w, d)
+		elif kind == "ponggal":
+			ModelsTamil.decor(b, w, d)
 		else:
 			_d_lantern(b, w, d)
 		_cache[key] = b.build()

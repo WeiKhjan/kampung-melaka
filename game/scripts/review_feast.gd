@@ -55,14 +55,21 @@ static func check(m: Node) -> void:
 		await _ghost(m, g, f)
 		print("FEAST all well" if bad.is_empty() else "FEAST %d wrong" % bad.size())
 		return
-	await _decor(m, g, f)
-	await _scenes(m, g, f)
-	await _flood(m, g, f)
-	await _grave(m, g, f)
-	await _banquet(m, g, f)
+	if m.arg("only") == "mat":
+		await _mat(m, g, f)
+		print("FEAST all well" if bad.is_empty() else "FEAST %d wrong" % bad.size())
+		return
+	if m.arg("only") == "":   # (--only=tamil: the stories of the Tamil feasts alone, while working on them)
+		await _decor(m, g, f)
+		await _scenes(m, g, f)
+		await _flood(m, g, f)
+		await _grave(m, g, f)
+		await _banquet(m, g, f)
+	await ReviewTamil.check(m, _ok)
 	_family(g)
 	_child(g)
 	await _ghost(m, g, f)
+	await _mat(m, g, f)
 	print("FEAST all well" if bad.is_empty() else "FEAST %d wrong: %s" % [bad.size(), ", ".join(bad)])
 
 ## The lamps before a house go with it.
@@ -282,6 +289,114 @@ static func _child(g: Game) -> void:
 	ks._refill()
 	var u := ks.unit("k")
 	_ok(u != null and ks.grown == (u.age != 0), "the new child of the story is not said to have grown up")
+
+## Another day, at this hour, with everybody on their marks.
+static func _day(m: Node, day: int, hour: float) -> void:
+	var g: Game = m.game
+	if hour < g.sky.t:   # (a clock that goes back means a new morning, and the game counts a day on by itself)
+		g.day = day - 1
+		g.sky.t = 0.001
+		await _frames(m, 3)
+	g.day = day
+	g.sky.t = hour
+	g.fest._slow = 0.0
+	await _frames(m, 2)
+	g.fest.snap_for = 3
+	await _frames(m, 8)
+	_ok(g.day == day, "day %d, %.2f" % [day, hour])
+
+## Gawai at the longhouse: the night of the long mat, the mat that lies there through the feast, the fire of the
+## evening, the morning it is rolled up; the thing that goes from hand to hand along the row.
+static func _mat(m: Node, g: Game, f: Festival) -> void:
+	f.stop_all(true)
+	f.forced = ""
+	var low := Prefs.low
+	Prefs.low = false
+	var eve := g.day + 1
+	while str(f.on_day(eve + 1).get("id", "")) != "gawai" and eve < g.day + 90:
+		eve += 1
+	await _day(m, eve, 0.45)
+	var a: LongMat.Eve = null   # (Kaamatan has its own evening on the same day)
+	for x: Festival.Act in f.acts:
+		a = x as LongMat.Eve if x is LongMat.Eve else a
+	var home := LongMat.house(f)
+	_ok(a != null and home != null and a.b == home, "on the eve of Gawai the night of the long mat is held at the longhouse")
+	if a == null or home == null:
+		Prefs.low = low
+		return
+	_ok(a.where() != Vector3.ZERO and a.topic == "mat" and a.role.size() >= 13, "the camera and the talk find it; %d people have a part" % a.role.size())
+	a.jump(LongMat.LAID + 0.5)
+	await _frames(m, 6)
+	var up := 0
+	for r: String in a.role:
+		var p := a.part(r)
+		up += int(p != null and absf(p.u.node.position.y - g.terrain.walk_y(p.u.pos.x, p.u.pos.y) - a.fy) < 0.05)
+	_ok(is_equal_approx(a.road.out, a.road.n) and up == a.role.size(), "%d mats lie end to end, and %d of %d stand on the floor of the gallery" % [int(a.road.out), up, a.role.size()])
+	a.jump(LongMat.TIP + 2.2)
+	await _frames(m, 6)
+	var down := 0
+	for j: MeshInstance3D in a.junk:
+		down += int(j.visible and j.position.y < a.deck_at(0.0, 0.0, 1.3).y - 0.3)
+	var threw := a.throws.filter(func(e: Array) -> bool: return e[0] != "U" and a.part(e[0]) != null).size()   # (in a small kampung a door may stay shut)
+	_ok(down == threw and down >= 2, "%d things out of the basket of greed lie on the ground, and the good pot is not among them" % down)
+	a.jump(LongMat.WALK - 2.0)
+	await _frames(m, 6)
+	_ok(a.plates.visible_instance_count == 7 and a.food.visible_instance_count == 35, "seven plates, with %d pinches on them" % a.food.visible_instance_count)
+	# the cup: from hand to hand, each in turn, without a leap
+	a.jump(LongMat.CUP - 0.4)
+	var here := a.row.filter(func(r: String) -> bool: return a.part(r) != null)   # (whoever is missing is passed over)
+	var seen: Array = []
+	var leap := 0.0
+	var far := 0.0
+	var was := Vector3.INF
+	var cup := a.pass_on_.runs.size() - 1
+	for step in 460:   # (23 seconds at the most)
+		if a.over or a.clock >= minf(a.pass_on_.over(cup) - 0.8, LongMat.DANCE):
+			break
+		await _frames(m, 3)
+		var who := a.pass_on_.holder(cup, a.clock)
+		if who != "" and (seen.is_empty() or seen[-1] != who):
+			seen.append(who)
+		if was != Vector3.INF:
+			leap = maxf(leap, was.distance_to(a.cup.position))
+		was = a.cup.position
+		if who != "":
+			far = maxf(far, was.distance_to(a.part(who).u.node.position + Vector3(0, 0.25, 0)))
+	_ok(seen == here and here.size() >= 5 and leap < 0.12 and far < 0.32, "one cup goes along the row: %s; never farther than %.2f from who has it, at most %.2f in a twentieth of a second" % [" ".join(seen), far, leap])
+	var toast := 0
+	for x: Festival.Act in f.acts:
+		for p in x.parts:
+			toast += int(p.anim == "tuak_toast" or p.anim == "doa")
+	_ok(toast == 0, "nobody drinks for show, and nobody lifts their palms in a prayer of others: %d" % toast)
+	# the day of the feast: the mat lies there, a fire in the evening and nothing in the sky
+	await _day(m, eve + 1, 0.3)
+	_ok(LongMat.Lying.there(f) != null, "through the feast the mat lies on the gallery")
+	await _day(m, eve + 1, 0.55)
+	var fire := f.act("bonfire") as HarvestFire.Round
+	_ok(fire != null and f.act("fw") == null and fire.solid.size() == 2, "in the evening people sit round a fire, and there are no fireworks")
+	if fire != null:
+		fire.jump(HarvestFire.LOGS[0] + 2.0)
+		await _frames(m, 4)
+		_ok(fire.fire.heat > 0.8, "it burns: %.2f" % fire.fire.heat)
+	# the morning after
+	await _day(m, eve + 2, 0.03)
+	var roll: LongMat.After = null
+	for x: Festival.Act in f.acts:
+		roll = x as LongMat.After if x is LongMat.After else roll
+	_ok(roll != null and LongMat.Lying.there(f) == null, "the morning after, the same mat is rolled up")
+	if roll != null:
+		roll.jump(24.0)
+		await _frames(m, 4)
+		_ok(roll.road.out < 0.01 and roll.cover.visible, "...all of it, and the gong is covered")
+	f.stop_all(true)
+	await _frames(m, 4)
+	_ok(LongMat.Lying.there(f) == null and home.mesh.mesh == Models.mesh(home.id, home.lvl, home.variant), "the gallery is as it was before")
+	# without a house to look into: on open ground
+	home.flip = not home.flip
+	var plain := LongMat.night(f) as LongMat.Eve
+	_ok(plain != null and plain.b == null and plain.keep.size() == 7, "a longhouse that turns its back: the same on open ground")
+	home.flip = not home.flip
+	Prefs.low = low
 
 ## The Hungry Ghost feast: the glove puppets play, joss paper is fed to the fire and burns away, by the right people, and
 ## nothing is left of either afterwards.

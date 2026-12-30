@@ -24,11 +24,11 @@ const WIDE := 214.0          # their bubble: a little wider than for small talk,
 const TURN := 0.95           # how far somebody seated turns (radians)
 
 ## What people do who can stop and turn to one another...
-const CALM: Array[String] = ["watch", "talk", "listen", "idle", "laugh", "clap", "greet", "wave", "point", "cheer", "sit", "eat", "fireworks_watch", "ph_watch"]
+const CALM: Array[String] = ["watch", "talk", "listen", "idle", "laugh", "clap", "greet", "wave", "point", "cheer", "sit", "eat", "fireworks_watch", "ph_watch", "mat_warm", "mat_dust"]
 ## ...those who go on with their work and only turn the head...
-const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard"]
+const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard", "tm_wait", "tm_warm", "tm_proud", "tm_eat", "tm_bite", "tm_kolam", "tm_drum", "row_pass", "mat_unroll", "mat_pat", "mat_fill", "mat_knees", "mat_gong", "gawai_gong"]
 ## ...and those who talk on the way.
-const WALKS: Array[String] = ["stroll", "walk", "lantern_walk", "banner_w", "kompang_walk", "gong_w", "drum_walk", "procession", "carry"]
+const WALKS: Array[String] = ["stroll", "walk", "lantern_walk", "banner_w", "kompang_walk", "gong_w", "drum_walk", "procession", "carry", "mat_drag", "mat_fold", "mat_pole"]
 
 var b: Bubbles
 var g: Game
@@ -231,6 +231,8 @@ func topics() -> Array:
 	if f.events != null:
 		var c := str(f.events.now.get("comm", ""))
 		for a: Festival.Act in f.acts:
+			if not a.over and a.topic == "mat_after":   # the mat is rolled up on the day after the feast
+				out.append(["gawai_after", ["iban"], "day", a])
 			if not a.over and a.topic in ["wedding", "birth"]:
 				out.append([a.topic + "_" + c, [c], "day", a])
 				out.append([a.topic, [c], "day", a])
@@ -274,11 +276,11 @@ static var _known := 0
 
 ## The thing itself, or one it carries.
 static func _is(n: Node3D, id: String) -> bool:
-	var many := ModelsStage._cache.size() + ModelsFest._cache.size()
+	var many := ModelsStage._cache.size() + ModelsFest._cache.size() + ModelsTamil._cache.size()
 	if many != _known:
 		_known = many
 		_names.clear()
-		for cache: Dictionary in [ModelsStage._cache, ModelsFest._cache]:
+		for cache: Dictionary in [ModelsStage._cache, ModelsFest._cache, ModelsTamil._cache]:
 			for k: Variant in cache:
 				_names[cache[k]] = str(k).get_slice(":", 0)
 	if n is MeshInstance3D and _names.get((n as MeshInstance3D).mesh, "") == id:

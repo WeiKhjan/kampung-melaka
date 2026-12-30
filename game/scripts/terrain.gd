@@ -3155,9 +3155,30 @@ func trunk_reach(i: int, j: int, d: Vector2, axe: float, body: float) -> float:
 		r = maxf(r, e[2][posmod(n + q, 24)] * k * cos(q * TAU / 24.0) + body)
 	return r
 
+## What a feast has set down on the open ground for a while, a pot on its fire or a pattern of powder: people go round
+## it as round a stone. [place, radius, whose]: Staged.Tale puts them in and takes them out.
+var laid: Array = []
+
+## Is this close to one of them? No place for a game or a stool then: those at the feast stand here.
+func by_laid(p: Vector2, r: float) -> bool:
+	for e: Array in laid:
+		if (e[0] as Vector2).distance_to(p) < r + float(e[1]):
+			return true
+	return false
+
+## Does the straight way from one point to another lead over one of them?
+func over_laid(from: Vector2, to: Vector2) -> bool:
+	for e: Array in laid:
+		if Geometry2D.get_closest_point_to_segment(e[0], from, to).distance_to(e[0]) < float(e[1]):
+			return true
+	return false
+
 ## Trunks, stones and bushes that stand within `r` of a point: [[place, radius, entry], ...].
 func bars(p: Vector2, r: float) -> Array:
 	var out: Array = []
+	for e: Array in laid:
+		if (e[0] as Vector2).distance_to(p) < r + float(e[1]):
+			out.append(e)
 	for j in range(floori(p.y - r - 0.5), floori(p.y + r + 0.5) + 1):
 		for i in range(floori(p.x - r - 0.5), floori(p.x + r + 0.5) + 1):
 			var key := j * N + i

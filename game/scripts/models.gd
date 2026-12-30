@@ -130,6 +130,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"gerai_kain": ModelsStall.build(b, lvl)   # the cloth stall
 		"gawai": ModelsBorneo.gawai(b, lvl)
 		"rumah_panjang": ModelsBorneo.rumah_panjang(b, lvl)
+		"rumah_panjang_feast": ModelsBorneo.rumah_panjang(b, lvl, true)   # its deck cleared for the long mat (LongMat)
 		"masjid": _c_masjid(b)
 		"tokong": _c_tokong(b)
 		"kuil": _c_kuil(b)

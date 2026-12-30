@@ -434,11 +434,15 @@ class Loop extends Scene:
 	var loop: Array = []
 	var walkers := 3
 	var gap := 6.0
-	var _st: Array = []         # [part, leg, wait]
+	var men := false
+	var late := false           # it has been going on for some time when one first looks: they are spread over the way
+	var _st: Array = []         # [part, the point reached last, seconds to stay there, on the way to the next]
 	func start(snap: bool) -> void:
 		super.start(snap)
 		for k in walkers:
-			var p := f.cast("own", comms, v.at(loop[0][0], loop[0][1]), 0 if k % 3 != 2 else 1)
+			var p := first(k)
+			if p == null:
+				p = f.cast("own", comms, v.at(loop[0][0], loop[0][1]), 0 if men or k % 3 != 2 else 1)
 			if p == null:
 				break
 			p.act = self
@@ -446,23 +450,45 @@ class Loop extends Scene:
 			parts.append(p)
 			var leg := 0
 			f.send(p, v.at(loop[0][0], loop[0][1] + k * 0.34), v)
-			if snap and k > 0:
-				leg = 1 + k % (loop.size() - 1)
-				p.u.pos = v.at(lerpf(loop[leg - 1][0], loop[leg][0], 0.5), lerpf(loop[leg - 1][1], loop[leg][1], 0.5))
+			if snap and late and k > 0:
+				leg = [0, 3, 5, 0][k % 4]
+				p.u.pos = v.at(loop[leg][0], loop[leg][1])
 				p.mode = Festival.MARCH
-			_st.append([p, leg, k * gap])
+			_st.append([p, leg, k * gap if leg == 0 else 2.0, false])
+	## Somebody particular for the k-th place, or null for one of the community.
+	func first(_k: int) -> Festival.Part:
+		return null
+	## The next stretch is empty and nobody stands at its end: one after another, never two abreast.
+	func clear_way(k: int) -> bool:
+		var e: Array = _st[k]
+		var n := loop.size()
+		for q in _st.size():
+			var o: Array = _st[q]
+			if q == k:
+				continue
+			if o[1] == e[1] and (o[3] or q < k):
+				return false
+			if not o[3] and o[1] == (int(e[1]) + 1) % n:
+				return false
+		return true
 	func tick(dt: float) -> void:
 		super.tick(dt)
-		for e: Array in _st:
+		for q in _st.size():
+			var e: Array = _st[q]
 			var p: Festival.Part = e[0]
 			if not parts.has(p) or p.mode == Festival.GO:
 				continue
 			p.mode = Festival.MARCH
 			p.dressed = true
-			if e[2] > 0.0:
+			if not e[3]:
 				e[2] = float(e[2]) - dt
-				p.u.anim = "doa" if e[1] == 0 else str(loop[e[1]][2])
-				continue
+				if float(e[2]) > 0.0 and e[1] != 0:
+					p.u.anim = str(loop[e[1]][2])
+					continue
+				if float(e[2]) > 0.0 or not clear_way(q):
+					p.u.anim = "doa" if e[1] == 0 else "idle"
+					continue
+				e[3] = true
 			var k: int = (int(e[1]) + 1) % loop.size()
 			var to := v.at(loop[k][0], loop[k][1])
 			var d := to - p.u.pos
@@ -472,6 +498,7 @@ class Loop extends Scene:
 				p.u.pos = to
 				e[1] = k
 				e[2] = float(loop[k][4]) if (loop[k] as Array).size() > 4 else 0.0
+				e[3] = false
 			else:
 				p.u.pos += d.normalized() * mv
 				p.u.node.rotation.y = lerp_angle(p.u.node.rotation.y, atan2(d.x, d.y), minf(1.0, dt * 6.0))
@@ -632,7 +659,7 @@ static func dance(f: Festival, v: Festival.Venue, kind: String, comms: Array, n 
 		"ngajat":
 			for q in n:
 				l.append(m(1.3 + (q % 3) * 0.7, 2.6 + (q / 3) * 0.62, 0.0, "ngajat", {"y": y, "fem": 0 if q < 2 or q % 2 == 0 else 1, "who": who}))
-			l.append_array(band(v, ["gong_beat", "sape", "drum_stand"], who, comms))
+			l.append_array(band(v, ["gong_beat", "gong_beat", "drum_stand"], who, comms))   # (gongs and a drum lead the ngajat; the sape is of the Orang Ulu)
 		"joget":
 			for q in n:
 				l.append(m(1.3 + (q / 2) * 0.66, 2.85, RIGHT if q % 2 == 0 else LEFT, "joget", {"y": y, "fem": q % 2, "who": who, "grp": "j%d" % (q / 2)}))
@@ -694,6 +721,8 @@ static func spill(f: Festival, comms: Array, mats: Array = []) -> Festival.Act:
 	var used: Array[Rect2] = []
 	var hv := f.hall()
 	used.append(Rect2(hv.o - Vector2(2, 2), Vector2(hv.w + 4, hv.d + 4)))
+	if f._venue.has("bonfire"):   # (nobody sits down to eat in the fire of the harvest evening)
+		used.append(Rect2(f._venue["bonfire"].o, Vector2(f._venue["bonfire"].w, f._venue["bonfire"].d)))
 	var list: Array = []
 	var left := mini(ceili(n / 7.0), SPILL_MATS)
 	var ak := 0
@@ -802,8 +831,8 @@ static func worship(f: Festival, comm: String, n := 14) -> Festival.Act:
 			l = [m(1.05, 1.42, BACK, "aarti", {"y": 0.15}), m(1.95, 1.42, BACK, "doa", {"y": 0.15, "own": true}), m(2.2, 2.75, BACK, "aarti", {"off": 3.0}), m(0.75, 2.85, BACK, "doa", {"own": true})]
 			l.append_array(crowd(f, b, n - 4, ["doa", "aarti", "listen", "doa", "talk"]))
 		"kadazan":
-			l = [m(1.2, 2.45, RIGHT, "doa", {"own": true, "y": 0.06}), m(1.55, 2.7, RIGHT + 0.4, "listen", {"own": true, "y": 0.06})]
-			l.append_array(crowd(f, b, n - 2, ["listen", "doa", "idle", "talk"]))
+			l = [m(1.2, 2.45, RIGHT, "listen", {"own": true, "seat": "floor", "y": 0.06}), m(1.55, 2.7, RIGHT + 0.4, "listen", {"own": true, "y": 0.06})]
+			l.append_array(crowd(f, b, n - 2, ["listen", "idle", "talk", "listen"]))
 		"iban":
 			l = [m(1.45, 2.55, LEFT, "miring", {"who": "@lemambang"}), m(1.95, 2.62, LEFT, "listen", {"seat": "floor", "own": true})]
 			l.append_array(crowd(f, b, n - 2, ["listen", "idle", "talk", "listen"]))
@@ -876,11 +905,11 @@ static func remember(f: Festival, c: String) -> Festival.Act:
 				m(1.32, 2.36, BACK, "doa", {"who": "kid", "own": true}), m(1.7, 2.62, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}}), m(2.3, 1.52, LEFT, "doa", {"who": "@sami", "own": true})]
 		"kadazan":   # cooked rice and a little jar of rice wine at the standing stones
 			things = [[ModelsRite.mesh("offer_kadazan"), 1.5, 1.12, 0.0, 0.0]]
-			l = [m(1.5, 1.5, BACK, "grave_tend", {"own": true}), m(1.22, 1.9, BACK, "doa", {"own": true, "fem": 1}), m(1.78, 1.95, BACK, "doa", {"own": true}),
-				m(1.5, 2.35, BACK, "doa", {"who": "kid", "own": true}), m(1.72, 1.16, LEFT, "chant", {"who": "@bobohizan", "own": true}), m(1.4, 2.72, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}})]
+			l = [m(1.5, 1.5, BACK, "grave_tend", {"own": true}), m(1.22, 1.9, BACK, "listen", {"own": true, "fem": 1, "seat": "floor"}), m(1.78, 1.95, BACK, "listen", {"own": true, "seat": "floor"}),
+				m(1.5, 2.35, BACK, "listen", {"who": "kid", "own": true, "seat": "floor"}), m(1.72, 1.16, LEFT, "chant", {"who": "@bobohizan", "own": true}), m(1.4, 2.72, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}})]
 		_:   # Iban: the plates of an offering laid out on the path between the huts
-			l = [m(1.5, 1.62, BACK, "miring", {"own": true}), m(1.2, 2.08, BACK, "doa", {"own": true, "fem": 1}), m(1.8, 2.12, BACK, "doa", {"own": true}),
-				m(1.5, 2.5, BACK, "doa", {"who": "kid", "own": true}), m(0.5, 1.72, BACK, "grave_tend", {"own": true}), m(1.74, 1.3, LEFT, "chant", {"who": "@lemambang", "own": true})]
+			l = [m(1.5, 1.62, BACK, "miring", {"own": true}), m(1.2, 2.08, BACK, "listen", {"own": true, "fem": 1, "seat": "floor"}), m(1.8, 2.12, BACK, "listen", {"own": true, "seat": "floor"}),
+				m(1.5, 2.5, BACK, "listen", {"who": "kid", "own": true, "seat": "floor"}), m(0.5, 1.72, BACK, "grave_tend", {"own": true}), m(1.74, 1.3, LEFT, "chant", {"who": "@lemambang", "own": true})]
 	var a := scene(f, v, [c], l, things)
 	if kind != "":
 		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, kind, aim, 0.07)
@@ -984,9 +1013,10 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 		"solstice":
 			return [] if eve else [[0.46, 0.62, func() -> Festival.Act: return open_houses(f, c, "tangyuan", 3, 5, kneading), "main"]]
 		"ponggal":
-			return [[0.48, 0.61, func() -> Festival.Act: return kolams(f, c, "kolam_draw"), "main"]] if eve else [[-0.03, 0.2, func() -> Festival.Act: return ponggal(f), "main"]]
+			return [[0.47, 0.61, func() -> Festival.Act: return TamilMornings.bhogi(f), "main"], [0.48, 0.61, func() -> Festival.Act: return TamilMornings.ponggal_eve(f), "home"]] if eve else [
+				[-0.03, 0.17, func() -> Festival.Act: return TamilMornings.ponggal(f), "main"], [0.05, 0.16, func() -> Festival.Act: return TamilMornings.birds(f), "home"], [0.17, 0.32, func() -> Festival.Act: return TamilMornings.cattle(f), "main"]]
 		"thaipusam":
-			return [[0.48, 0.61, func() -> Festival.Act: return kolams(f, c, "lamp_light"), "main"]] if eve else [[-0.02, 0.3, func() -> Festival.Act: return kavadi(f), "main"],
+			return [[0.47, 0.62, func() -> Festival.Act: return TamilMornings.lamps(f), "main"]] if eve else [[-0.02, 0.3, func() -> Festival.Act: return kavadi(f), "main"],
 				[0.0, 0.3, func() -> Festival.Act: return coconuts(f), "home"],
 				[0.46, 0.6, func() -> Festival.Act: return worship(f, "india", 10), "main"]]
 		"theemithi":
@@ -994,9 +1024,11 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 		"deepavali":
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "india"), "main"],
-					[0.47, 0.62, func() -> Festival.Act: return kolams(f, c, "both"), "main"]]
-			return [[-0.03, 0.1, func() -> Festival.Act: return worship(f, "india"), "main"],
-				[0.11, 0.46, func() -> Festival.Act: return open_houses(f, c, "feast_deepavali", 3, 7, elder_pairs(c, 2)), "main"],
+					[0.36, 0.47, func() -> Festival.Act: return TamilMornings.deepavali_kolams(f), "main"],
+					[0.47, 0.62, func() -> Festival.Act: return TamilMornings.lamps(f), "main"]]
+			return [[-0.03, 0.115, func() -> Festival.Act: return TamilMornings.oil(f), "main"],   # before the sun: oil for every head, the oldest first
+				[0.115, 0.165, func() -> Festival.Act: return worship(f, "india", 12), "main"],
+				[0.165, 0.46, func() -> Festival.Act: return open_houses(f, c, "feast_deepavali", 3, 7, TamilMornings.blessings(2)), "main"],
 				[0.24, 0.44, func() -> Festival.Act: return dance(f, f.hall(), "kolattam", c, 6), "show"],
 				[0.46, 0.64, func() -> Festival.Act: return dance(f, f.hall(), "kolattam", c, 8, 8), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
@@ -1006,25 +1038,23 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "kadazan"), "main"],
 					[0.47, 0.6, func() -> Festival.Act: return magavau(f), "main"]]
-			return [[-0.03, 0.08, func() -> Festival.Act: return worship(f, "kadazan"), "main"],
-				[0.09, 0.46, func() -> Festival.Act: return harvest_march(f), "main"],
+			return [[0.09, 0.46, func() -> Festival.Act: return harvest_march(f), "main"],
 				[0.2, 0.44, func() -> Festival.Act: return buffalo(f, c), "play"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_kaamatan", "feast_kaamatan"], c, 16), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
-				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["gong_beat", "drum_stand", "tuak_toast"])), "band"],
-				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "kaamatan"), "fw"]]
+				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["gong_beat", "drum_stand", "gong_beat"])), "band"],
+				[0.48, 0.645, func() -> Festival.Act: return HarvestFire.evening(f, "kadazan"), "bonfire"]]
 		"gawai":
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "iban"), "main"],
-					[0.47, 0.6, func() -> Festival.Act: return worship(f, "iban", 10), "main"]]
-			return [[-0.03, 0.08, func() -> Festival.Act: return worship(f, "iban"), "main"],
-				[0.09, 0.28, func() -> Festival.Act: return gallery(f), "home"],
+					[0.44, 0.65, func() -> Festival.Act: return LongMat.night(f), "main"]]
+			return [[0.09, 0.28, func() -> Festival.Act: return gallery(f), "home"],
 				[0.1, 0.45, func() -> Festival.Act: return dance(f, f.hall(), "ngajat", c, 6, 8), "main"],
 				[0.22, 0.44, func() -> Festival.Act: return roosters(f, c), "play"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_gawai", "feast_gawai"], c, 16), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
-				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["sape", "gong_beat", "tuak_toast"])), "band"],
-				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "gawai"), "fw"]]
+				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["gong_beat", "drum_stand", "gong_beat"])), "band"],
+				[0.48, 0.645, func() -> Festival.Act: return HarvestFire.evening(f, "iban"), "bonfire"]]
 		"haji":
 			return [] if eve else [[-0.03, 0.045, func() -> Festival.Act: return worship(f, "melayu"), "main"], [0.05, 0.2, func() -> Festival.Act: return sharing(f), "main"]]
 		"maulid":
@@ -1252,46 +1282,6 @@ static func kneading(a: Scene, _k: int) -> void:
 	a.marks.push_front(m(a.v.w * 0.5 - 0.85, a.v.d + 0.55, 0.4, "knead", {"fem": 1, "own": true}))
 	a.marks.push_front(m(a.v.w * 0.5 - 0.95, a.v.d + 1.0, 1.0, "knead", {"who": "kid", "own": true}))
 
-static func ponggal(f: Festival) -> Festival.Act:
-	var c := ["india"]
-	var hs := f.yards(c)
-	var list: Array = []
-	for k in mini(2, hs.size()):
-		var v := hs[k]
-		var x := v.w * 0.5
-		var z := v.d + 0.85
-		var a := scene(f, v, c, [m(x - 0.62, z - 0.1, RIGHT, "cheer", {"fem": 1, "own": true, "next": [["clap", 4.0], ["cheer", 3.0], ["doa", 6.0]]}), m(x + 0.05, z - 0.62, 0.0, "doa", {"own": true, "fem": 0}), m(x + 0.62, z - 0.2, LEFT, "clap", {"fem": 1, "own": true, "next": [["clap", 4.0], ["doa", 5.0], ["laugh", 3.0]]}),
-			m(x - 0.45, z + 0.5, 2.4, "cheer", {"who": "kid", "own": true}), m(x + 0.5, z + 0.45, -2.4, "clap", {"who": "kid", "own": true})], [[ModelsStage.mesh("ponggal"), x, z, 0.0]])
-		if k == 0:
-			_cattle(f, a, x + 1.35, z)
-		_boil(f, a, x, z)
-		list.append(a)
-	if list.is_empty():
-		var v := f.hall()
-		var a := scene(f, v, c, [m(1.4, 2.9, RIGHT, "cheer", {"own": true}), m(2.6, 2.9, LEFT, "doa", {"own": true})], [[ModelsStage.mesh("ponggal"), 2.0, 2.9, 0.0]])
-		_boil(f, a, 2.0, 2.9)
-		return a
-	return many(list)
-
-## The milk in the pot: it rises, trembling, stands over the rim, runs down the sides and sinks back.
-static func _boil(f: Festival, a: Scene, x: float, z: float) -> void:
-	var n := {"t": 4.0}
-	a.tick_cb = func(sc: Festival.Act, dt: float) -> void:
-		if not n.has("froth"):
-			var at: Vector2 = a.v.at(x, z)
-			n["froth"] = f.prop(sc, ModelsStage.mesh("ponggal_froth"), at, 0.0, 0.232, false)
-			n["runs"] = f.prop(sc, ModelsStage.mesh("ponggal_runs"), at, 0.0, 0.252, false)
-		n["t"] = float(n["t"]) + dt
-		var c := fposmod(float(n["t"]), 12.0) / 12.0
-		if not is_instance_valid(n["froth"]) or not is_instance_valid(n["runs"]):
-			return
-		var up := smoothstep(0.05, 0.5, c) * (1.0 - smoothstep(0.78, 0.98, c))
-		var down := smoothstep(0.44, 0.62, c) * (1.0 - smoothstep(0.86, 1.0, c))
-		var shake := sin(float(n["t"]) * 11.0) * 0.05 * up
-		n["froth"].scale = Vector3(0.9 + 0.13 * up - shake * 0.3, 0.12 + 0.95 * up + shake, 0.9 + 0.13 * up + shake * 0.3)
-		n["runs"].scale = Vector3(0.96 + 0.04 * down, maxf(0.02, down), 0.96 + 0.04 * down)
-		n["runs"].visible = down > 0.02
-
 ## A buffalo in garlands and a new blanket, stroked by its keeper.
 static func _cattle(f: Festival, a: Scene, x: float, z: float) -> void:
 	if not f.free_at(a.v.at(x, z)):
@@ -1313,25 +1303,6 @@ static func _cattle(f: Festival, a: Scene, x: float, z: float) -> void:
 		if not Agents.HEADLESS:
 			Chars.pose_animal(n, 0.0, q.t)
 
-static func kolams(f: Festival, c: Array, what: String) -> Festival.Act:
-	var hs := f.yards(c)
-	var list: Array = []
-	for k in mini(3, hs.size()):
-		var v := hs[k]
-		var x := v.w * 0.5
-		var l: Array = []
-		if what != "lamp_light":
-			l.append(m(x - 0.3, v.d + 0.5, 0.0, "kolam_draw", {"fem": 1, "own": true}))
-		if what != "kolam_draw":
-			l.append(m(x + 0.55, v.d + 0.5, 0.0, "lamp_light", {"fem": 1, "own": true}))
-		l.append(m(x - 1.02, v.d + 0.72, RIGHT, "watch", {"who": "kid", "own": true}))   # stand: beside the pattern, not before it
-		if what == "both":
-			l.append(m(x + 1.0, v.d + 1.2, LEFT, "sparkler", {"who": "kid", "own": true}))
-		list.append(scene(f, v, c, l))
-	var b := f.g.find("kuil")
-	if b != null:
-		list.append(scene(f, f.of(b), c, crowd(f, b, 5, ["aarti", "doa", "talk"])))
-	return many(list)
 
 static func kavadi(f: Festival) -> Festival.Act:
 	var c := ["india"]
@@ -1351,10 +1322,7 @@ static func kavadi(f: Festival) -> Festival.Act:
 	return a
 
 static func milk(f: Festival) -> Festival.Act:
-	var b := f.g.find("kuil")
-	if b == null:
-		return null
-	return scene(f, f.of(b), ["india"], [m(1.05, 1.42, BACK, "milk_step", {"y": 0.15, "fem": 1}), m(1.95, 1.42, BACK, "aarti", {"y": 0.15})] + crowd(f, b, 8, ["pot_walk", "doa", "kavadi_walk", "doa", "pot_walk", "talk"]))
+	return TamilMornings.milk(f)
 
 static func coconuts(f: Festival) -> Festival.Act:
 	var b := f.g.find("kuil")
@@ -1367,18 +1335,50 @@ static func coconuts(f: Festival) -> Festival.Act:
 				return scene(f, v, ["india"], [m(x, z - 0.32, 0.0, "coconut", {"fem": 0})], [[ModelsStage.mesh("coconut_stone"), x, z, 0.0]])
 	return null
 
+## Across the embers in thanks: the chief priest first, unhurried, with the decorated pot on his head, then men who have
+## promised it, one after another. No child goes in, and nothing of pain or trance is shown.
+class Embers extends Loop:
+	var priest: Festival.Part
+	func first(k: int) -> Festival.Part:
+		if k > 0:
+			return null
+		priest = f.cast("@sami", comms, v.at(loop[0][0], loop[0][1]))
+		if priest != null:
+			priest.speed = 0.8
+			priest.items = {"head": "paal_kudam"}
+		return priest
+	func start(snap: bool) -> void:
+		late = f.hour() > 0.36
+		super.start(snap)
+		if snap and late and priest != null:
+			_done()
+	func tick(dt: float) -> void:
+		super.tick(dt)
+		# he goes across once; then he stands at the far end by the milk and rings the bell for the others
+		if priest != null and not _st.is_empty() and _st[0][0] == priest and int(_st[0][1]) == 3 and _st[0][3]:
+			_done()
+	func _done() -> void:
+		var p := priest
+		_st.remove_at(0)
+		p.anim = "bell"
+		p.items = {}
+		Chars.set_item(p.u.node, "head", "")
+		p.face = v.rot
+		f.send(p, v.at(1.4, 0.5), v)
+
 static func firewalk(f: Festival) -> Festival.Act:
 	var c := ["india"]
 	var v := f.open_ground(4, 5, gate(f, "kuil"), "pit")
-	var a := Loop.new()
+	var a := Embers.new()
 	a.f = f
 	a.v = v
 	a.comms = c
 	a.things = [[ModelsFest.mesh("fire_pit"), 2.0, 2.4, 0.0]]
-	a.loop = [[2.0, 4.35, "doa", 0.7, 5.0], [2.0, 3.95, "walk", 0.6], [2.0, 0.82, "firewalk", 0.45], [2.0, 0.45, "milk_step", 0.4, 5.0], [3.3, 0.45, "stroll", 0.7], [3.35, 4.35, "stroll", 0.8]]
-	a.walkers = 3
-	a.gap = 9.0
-	a.marks = [m(1.4, 0.5, 0.0, "bell", {"who": "@sami"}), m(0.72, 3.4, RIGHT, "drum_stand", {"fem": 0}), m(0.72, 3.0, RIGHT, "drum_stand", {"fem": 0, "off": 0.3})]
+	a.loop = [[2.0, 4.35, "doa", 0.7, 5.0], [2.0, 3.95, "walk", 0.6], [2.0, 0.82, "firewalk", 0.4], [2.0, 0.45, "milk_step", 0.4, 5.0], [3.3, 0.45, "stroll", 0.7], [3.35, 4.35, "stroll", 0.8]]
+	a.walkers = 4
+	a.gap = 10.0
+	a.men = true
+	a.marks = [m(0.72, 3.4, RIGHT, "drum_stand", {"fem": 0}), m(0.72, 3.0, RIGHT, "drum_stand", {"fem": 0, "off": 0.3})]
 	for q in 9:
 		a.marks.append(m(0.62 - 0.32 * (q % 2), 0.8 + q * 0.24 if q < 8 else 4.2, RIGHT, ["doa", "watch", "doa"][q % 3], {"who": ["own", "own", "guest"][q % 3], "own": true}))
 	a.marks.append(m(3.75, 2.0, LEFT, "doa", {"who": "guest", "own": true}))
@@ -1422,9 +1422,9 @@ static func gallery(f: Festival) -> Festival.Act:
 	var v := f.of(b)
 	var y: float = [0.55, 0.55, 0.61, 0.65][b.lvl]
 	var l: Array = []
-	for q in 6:
-		l.append(m(0.55 + q * 0.44, 1.12, 0.0, "tuak_toast", {"y": y, "seat": "floor", "off": q * 0.8, "who": ["own", "own", "guest"][q % 3]}))
-	l.append(m(1.3, 1.45, 0.3, "tuak_toast", {"y": y, "fem": 1}))
+	for q in 6:   # one cup is poured for a guest at a time; the others talk, eat and look on
+		l.append(m(0.55 + q * 0.44, 1.12, 0.0, ["talk", "listen", "tuak_toast", "laugh", "listen", "talk"][q], {"y": y, "seat": "floor", "off": q * 0.8, "who": ["own", "own", "guest"][q % 3]}))
+	l.append(m(1.3, 1.45, 2.8, "greet", {"y": y, "fem": 1, "next": [["greet", 3.0], ["talk", 5.0], ["listen", 5.0]]}))
 	l.append_array(crowd(f, b, 4, ["wave", "talk", "greet", "laugh"], "guest"))
 	return scene(f, v, c, l)
 

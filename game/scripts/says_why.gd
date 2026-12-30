@@ -33,8 +33,8 @@ extends RefCounted
 ## to go over, like the rest of the talk.
 
 ## Names in "see" that nothing in the game bears yet:
-##   gawai_gong   the late gong on the eve of Gawai, the headman raising the cup of long life
-const TO_COME: Array[String] = ["gawai_gong"]
+##   (none: every custom that is explained is to be seen)
+const TO_COME: Array[String] = []
 
 const TALKS := {
 	# ---------- Hungry Ghost month ----------
@@ -398,25 +398,25 @@ const TALKS := {
 	],
 	# ---------- Ponggal ----------
 	"ponggal": [
-		{"id": "boil_over", "see": ["=ponggal"], "say": [
+		{"id": "boil_over", "see": ["=pot", "=hearth"], "say": [
 			["锅都溢出来了，不端开吗？", "The pot's boiling over! Shouldn't you lift it?", "Periuk dah melimpah! Tak nak angkat?"],
 			["就是要它溢！“Pongal”就是溢出来的意思。", "It's meant to! \"Pongal\" means boiling over.", "Memang kena melimpah! \"Pongal\" maksudnya melimpah."],
 			["溢出来有什么好？", "And why is that good?", "Apa eloknya melimpah?"],
 			["满到装不下，就盼今年样样都有余。", "Too full to hold. May the whole year be like that.", "Penuh sampai tak muat. Semoga rezeki setahun pun begitu."],
 		]},
-		{"id": "sun", "see": ["=ponggal"], "say": [
+		{"id": "sun", "see": ["=pot", "=hearth"], "say": [
 			["这锅甜米饭先给谁？", "Who gets the sweet rice first?", "Nasi manis ni untuk siapa dulu?"],
 			["先谢太阳。没有太阳，稻子不会熟。", "First we thank the sun. No sun, no ripe rice.", "Kami berterima kasih pada matahari. Tanpanya, padi tak masak."],
 			["雨水和土地呢？", "What about the rain and the earth?", "Hujan dan tanah macam mana?"],
 			["都谢过了。来，轮到你了！", "Thanked as well. Now it's your turn!", "Dah juga. Sekarang giliran awak!"],
 		]},
-		{"id": "cattle", "see": ["=cattle_dress"], "say": [
+		{"id": "cattle", "see": ["=trough", "tm_scrub", "tm_paint", "tm_tie"], "say": [
 			["水牛今天怎么戴着花？", "Why is the buffalo wearing flowers?", "Kenapa kerbau pakai kalungan bunga?"],
 			["它帮我们犁了一年的田。今天不干活，还要谢谢它。", "It pulled the plough all year. Today it rests, and we thank it.", "Setahun dia membajak sawah. Hari ini kami hargai dia pula."],
 			["它知道今天过节吗？", "Does it know it's a feast?", "Kerbau tu tahu ke hari ini perayaan?"],
 			["你看它，神气得很！", "Just look at that proud head. I'd say so!", "Tengoklah gayanya, megah sungguh!"],
 		]},
-		{"id": "kolam", "at": "eve", "see": ["kolam_draw"], "say": [
+		{"id": "kolam", "at": "eve", "see": ["tm_kolam"], "say": [
 			["为什么用米粉画？", "Why draw it in rice flour?", "Kenapa dilukis dengan tepung beras?"],
 			["蚂蚁和小鸟也能来吃。自己过节，也分它们一点。", "So the ants and the birds can eat. It's their feast as well.", "Supaya semut dan burung pun dapat makan. Rezeki dikongsi."],
 			["那图不就没了？", "But then the pattern's gone!", "Habis, hilanglah coraknya?"],
@@ -426,11 +426,41 @@ const TALKS := {
 			["旧锅还能用，为什么换新的？", "The old pot is fine. Why a new one?", "Periuk lama elok lagi. Kenapa guna yang baru?"],
 			["新的收成，新的开始，就用新锅煮第一顿。", "New rice, a fresh start. So the first of it goes in a new pot.", "Beras baru, permulaan baru. Jadi dimasak dalam periuk baru."],
 		]},
-		{"id": "sugar_cane", "see": ["=ponggal"], "say": [
+		{"id": "sugar_cane", "see": ["=pot", "=hearth"], "say": [
 			["旁边为什么放甘蔗和黄姜？", "Why the sugar cane and turmeric beside it?", "Kenapa letak tebu dan kunyit di sebelah?"],
 			["都是刚收成的。把田里的好东西摆出来，道声谢。", "They're fresh from the harvest. We set out the best of it to give thanks.", "Baru dituai. Hasil terbaik diletakkan, tanda syukur."],
 			["甘蔗等下可以吃吗？", "Can we chew the cane later?", "Tebu tu nanti boleh makan?"],
 			["可以，那是给你们留的。", "You may. It's kept for you.", "Boleh. Itu memang untuk kamu."],
+		]},
+		{"id": "bhogi", "at": "eve", "see": ["tm_torch", "tm_warm", "tm_drum", "=yard_gate"], "say": [
+			["好好的旧席子，怎么拿去烧？", "Why burn an old mat you could still sit on?", "Tikar lama tu elok lagi. Kenapa dibakar?"],
+			["今晚是 Bhogi，旧年的最后一晚。破的旧的送走，屋子也扫干净。", "It's Bhogi, the old year's last night. What is worn out goes, and the house is swept.", "Malam ni Bhogi, malam akhir tahun lama. Yang usang dilepaskan."],
+			["明早我们吃什么？", "What will we eat in the morning?", "Esok pagi kita makan apa?"],
+			["明天是新的月份、新的锅、新的米。", "Tomorrow there's a new month, a new pot and new rice.", "Esok bulan baru, periuk baru, beras baru."],
+		]},
+		{"id": "neem", "at": "eve", "see": ["=yard_gate", "tm_up"], "say": [
+			["门上为什么绑一把叶子？", "Why is a bunch of leaves tied over the gate?", "Kenapa seikat daun digantung di pintu pagar?"],
+			["是 neem 树的叶，老人家说能把不好的挡在外面。", "Neem leaves. The old folk say they keep harm from the door.", "Daun semambu. Kata orang tua, ia menghalang yang buruk."],
+			["闻起来苦苦的。", "It smells bitter.", "Baunya pahit."],
+			["就是要苦的守门，甜的留在锅里。", "Bitter at the gate, and sweet in the pot.", "Yang pahit jaga pintu, yang manis dalam periuk."],
+		]},
+		{"id": "waiting", "see": ["=pot", "=hearth"], "say": [
+			["大家围着锅，在等什么？", "What is everybody waiting for, round the pot?", "Semua orang keliling periuk ni tunggu apa?"],
+			["等牛奶自己升上来。急不得，火和心都要稳。", "For the milk to rise by itself. It can't be hurried.", "Tunggu susu naik sendiri. Tak boleh digesa."],
+			["我可以喊第一声吗？", "May I shout first?", "Boleh saya jerit dulu?"],
+			["一起喊，才热闹！", "We all shout together!", "Kita jerit sama-sama, baru meriah!"],
+		]},
+		{"id": "birds", "see": ["=bird_leaf", "tm_pinch"], "say": [
+			["饭团怎么放在地上给鸟吃？", "Why put rice out for the birds?", "Kenapa nasi diletak untuk burung?"],
+			["姐妹们一边放，一边为自己的兄弟许个愿。", "The sisters lay it out, and with each heap they wish their brothers well.", "Adik-beradik perempuan meletaknya sambil mendoakan saudara lelaki."],
+			["鸟吃光了，愿望就成了？", "And if the birds eat it all?", "Kalau burung makan habis?"],
+			["鸟吃饱了，我们就高兴。", "Then they're full, and we're glad.", "Burung kenyang, kami pun gembira."],
+		]},
+		{"id": "horns", "see": ["tm_paint", "tm_scrub", "=beast_garland"], "say": [
+			["牛角为什么涂颜色？", "Why are the horns painted?", "Kenapa tanduknya dicat?"],
+			["先洗干净，再打扮，像家里人过节穿新衣。", "Washed first, then dressed up, like one of the family in new clothes.", "Dimandikan dulu, lepas itu dihias, macam ahli keluarga berbaju baru."],
+			["它一动也不动，真乖。", "It stands so still. What a good beast.", "Diam saja dia. Baik betul."],
+			["等下有它爱吃的，它知道！", "There's something good to eat after, and it knows!", "Lepas ni ada makanan sedap, dia tahu!"],
 		]},
 	],
 	# ---------- Thaipusam ----------
@@ -445,7 +475,7 @@ const TALKS := {
 			["看起来很重。", "It looks heavy.", "Nampak berat."],
 			["重。可是心里有感谢，脚就走得动。", "It is. But a thankful heart keeps the feet going.", "Memang berat. Tapi hati yang bersyukur menguatkan langkah."],
 		]},
-		{"id": "milk", "see": ["pot_walk"], "say": [
+		{"id": "milk", "see": ["pot_walk", "tm_give_pot", "tm_pot"], "say": [
 			["他们头上顶的是什么？", "What is in the pots on their heads?", "Apa dalam belanga di atas kepala mereka?"],
 			["是牛奶，洁白干净，献给姆鲁甘神。", "Milk, white and pure, for Lord Murugan.", "Susu, putih dan suci, untuk Dewa Murugan."],
 			["这么远，怎么不会洒？", "Such a long way, and not a drop spilt.", "Jauh begini, tak tumpah pun."],
@@ -469,6 +499,11 @@ const TALKS := {
 		{"id": "yellow", "say": [
 			["今天为什么这么多人穿黄色？", "Why are so many in yellow today?", "Kenapa ramai pakai baju kuning hari ini?"],
 			["那是姆鲁甘神的颜色，走路还愿的人都爱穿。", "It is Lord Murugan's colour. Those who walk like to wear it.", "Itu warna Dewa Murugan. Yang menunaikan nazar suka memakainya."],
+		]},
+		{"id": "handed_over", "see": ["tm_give_pot", "tm_take_pot", "tm_pot"], "say": [
+			["他们走到门口，把牛奶交给谁？", "Whom do they give the milk to at the door?", "Di pintu, susu itu diserahkan kepada siapa?"],
+			["交给祭司，由他捧进去。许过的愿，到这里就还了。", "To the priest, who carries it in. With that the promise is kept.", "Kepada sami, yang membawanya masuk. Di sini nazar ditunaikan."],
+			["难怪他们脸上那么平静。", "No wonder their faces are so peaceful.", "Patutlah wajah mereka tenang."],
 		]},
 	],
 	# ---------- Theemithi ----------
@@ -496,6 +531,12 @@ const TALKS := {
 			["可以走近一点看吗？", "May we go nearer?", "Boleh kita dekat sikit?"],
 			["就站这里吧。炭火很烫，也别让他们分心。", "Let us stay here. It is very hot, and we must not disturb them.", "Di sini sajalah. Panas, dan jangan ganggu tumpuan mereka."],
 			["那我们安静地陪着。", "Then we'll keep them company quietly.", "Kalau begitu, kita temankan diam-diam."],
+		]},
+		{"id": "priest_first", "see": ["=fire_pit", "firewalk"], "say": [
+			["走在最前面的是谁？", "Who is it that goes first?", "Siapa yang berjalan paling depan?"],
+			["是庙里的大祭司，头上顶着装饰好的罐子。他先走，别人才跟着。", "The chief priest, a decorated pot on his head. The others go after him.", "Ketua sami, menjunjung belanga berhias. Yang lain mengikut selepasnya."],
+			["走完了，脚踩在什么里面？", "And what do they step into at the end?", "Di hujung sana, mereka pijak apa?"],
+			["牛奶，凉凉的。", "Milk, and it is cool.", "Susu, sejuk rasanya."],
 		]},
 	],
 	# ---------- Deepavali ----------
@@ -544,6 +585,30 @@ const TALKS := {
 			["Kol 是棍子，attam 是舞。跟着歌敲，一圈人就齐了。", "\"Kol\" is stick, \"attam\" is dance. Follow the song, and the ring keeps time.", "\"Kol\" kayu, \"attam\" tari. Ikut lagu, seluruh bulatan jadi serentak."],
 			["要是敲错了呢？", "And if somebody slips?", "Kalau tersilap?"],
 			["就“哎哟”一声，再来！", "Then it's \"ouch\", and on we go!", "\"Aduh\" sekali, sambung semula!"],
+		]},
+		{"id": "one_flame", "at": "eve", "see": ["tm_light", "tm_flame"], "say": [
+			["为什么不每家自己点火？", "Why doesn't each house strike its own light?", "Kenapa setiap rumah tak nyalakan api sendiri?"],
+			["一朵火苗，从第一盏传到最后一盏，又传到隔壁家。", "One flame goes from lamp to lamp, and on to the next house.", "Satu api dibawa dari pelita ke pelita, lepas itu ke rumah sebelah."],
+			["分出去，第一盏会变小吗？", "Does the first lamp grow dim from sharing?", "Pelita pertama jadi malap ke?"],
+			["不会。光越分越多。", "Not at all. Light only grows when you share it.", "Tidak. Cahaya, makin dikongsi makin banyak."],
+		]},
+		{"id": "dots_first", "at": "eve", "see": ["tm_kolam"], "say": [
+			["为什么先点那么多小点？", "Why so many little dots first?", "Kenapa buat titik-titik dulu?"],
+			["点是骨架，线绕着点走，一笔也不断，最后回到开头。", "The dots hold it. The line winds round them, unbroken, back to where it began.", "Titik jadi rangka. Garisnya melingkar tanpa putus, kembali ke mula."],
+			["不用画稿？", "With nothing to copy from?", "Tak tiru apa-apa?"],
+			["妈妈教我的，手记得。", "My mother taught me. The hand remembers.", "Emak yang ajar. Tangan saya ingat."],
+		]},
+		{"id": "eldest_first", "see": ["tm_oil", "tm_oiled", "=bath_house"], "say": [
+			["为什么由奶奶来抹油？", "Why is it Grandmother who puts on the oil?", "Kenapa nenek yang sapu minyak?"],
+			["最年长的抹给每一个人，那是她的祝福。从大到小，一个也不漏。", "She is the eldest: it is her blessing, from the oldest to the smallest.", "Dia yang paling tua. Itu restunya, dari yang tua sampai yang kecil."],
+			["最小的那个最不肯坐好！", "The smallest one won't sit still!", "Yang kecil sekali tu tak nak duduk diam!"],
+			["我小时候也是。", "Neither did I, at that age.", "Saya dulu pun begitu."],
+		]},
+		{"id": "touch_feet", "see": ["cs_pada", "cs_asirvad"], "say": [
+			["孩子为什么弯下腰碰长辈的脚？", "Why does the child bend to touch the elder's feet?", "Kenapa budak tu tunduk menyentuh kaki orang tua?"],
+			["那是敬重。长辈把手放在他头上，就是祝福。", "It's respect. The elder lays a hand on the head, and that is the blessing.", "Tanda hormat. Orang tua meletak tangan di kepalanya, itulah restu."],
+			["然后就有甜点？", "And then there are sweets?", "Lepas tu dapat manisan?"],
+			["被你发现了！", "You've found us out!", "Pandai awak teka!"],
 		]},
 	],
 	# ---------- Kaamatan ----------
@@ -599,6 +664,34 @@ const TALKS := {
 	],
 	# ---------- Gawai Dayak ----------
 	"gawai": [
+		{"id": "long_mat", "at": "eve", "see": ["mat_unroll", "mat_pat"], "say": [
+			["为什么要把席子一张接一张？", "Why join one mat to the next?", "Kenapa tikar disambung-sambung?"],
+			["每家门前都铺到，今晚全屋的人就坐在同一张席子上。", "So it runs past every door. Tonight the whole house sits on one mat.", "Supaya sampai ke setiap pintu. Malam ni seisi rumah duduk setikar."],
+		]},
+		{"id": "greed", "at": "eve", "who": "ka", "see": ["mat_drag"], "say": [
+			["他们为什么把破东西往篮子里丢？", "Why are they throwing old things into that basket?", "Kenapa barang buruk dibuang ke dalam bakul tu?"],
+			["连同贪心一起丢出去。心里还贪，节就过不好。", "That's greed, going out with them. A feast can't start with greed in the house.", "Tamak pun dibuang sekali. Kalau masih tamak, tak elok Gawai kita."],
+			["叔叔差点把好罐子也丢了！", "Uncle nearly threw in a good pot!", "Pak cik hampir buang periuk elok!"],
+			["高兴过了头。幸好婶婶看见。", "He got carried away. Lucky Auntie was watching.", "Terlebih seronok. Nasib baik mak cik nampak."],
+		]},
+		{"id": "plate_by_plate", "at": "eve", "who": "ka", "see": ["mat_fill"], "say": [
+			["他为什么一盘一盘慢慢放？", "Why does he fill the plates so slowly?", "Kenapa dia isi piring perlahan-lahan?"],
+			["招待谁都不能急。先敬看不见的，再请客人，最后才轮到我们。", "Nobody is served in a hurry. First those we can't see, then guests, then us.", "Melayan tak boleh gopoh. Dulu yang tak nampak, lalu tetamu, baru kita."],
+		]},
+		{"id": "seven", "at": "eve", "see": ["mat_fill"], "say": [
+			["为什么是七盘？", "Why seven plates?", "Kenapa tujuh piring?"],
+			["我们这里，过大节就摆七盘。别条河的人，数法也许不同。", "Here it is seven for a feast. Other rivers count in their own way.", "Di sini, tujuh untuk Gawai. Orang sungai lain ada kiraannya sendiri."],
+		]},
+		{"id": "one_cup", "at": "eve", "see": ["#mat_cup"], "say": [
+			["这么多人，怎么只有一个小杯？", "So many people, and just one little cup?", "Ramai begini, satu cawan kecil saja?"],
+			["这叫长寿水。一起沾过唇，心里的气就放下了。", "It's the water of long life. Share it, and old quarrels are laid down.", "Itu air panjang umur. Bila dikongsi, yang bermasam muka pun berbaik."],
+			["我也有份吗？", "Is there some for me?", "Saya pun dapat?"],
+			["有。你那杯是清水，祝福是一样的。", "There is. Yours is plain water, and the wish is the same.", "Dapat. Awak punya air kosong, doanya sama saja."],
+		]},
+		{"id": "one_dancer", "at": "eve", "see": ["ngajat"], "say": [
+			["怎么只有一个人跳？", "Why does only one of them dance?", "Kenapa seorang saja yang menari?"],
+			["这样大家才看得清他。下一个轮到你。", "So that we can all see him. Next, it's you.", "Supaya semua boleh tengok. Lepas ni giliran awak."],
+		]},
 		{"id": "miring", "at": "eve", "say": [
 			["今晚为什么要摆那么多小盘的食物？", "Why are so many little dishes set out tonight?", "Kenapa banyak piring kecil diatur malam ni?"],
 			["叫米令，献给神灵和祖先，谢谢他们照看今年的收成。", "It's miring, for the gods and our ancestors, in thanks for the harvest.", "Itu miring, untuk dewa dan nenek moyang, tanda syukur atas tuaian."],
@@ -649,6 +742,18 @@ const TALKS := {
 			["看稻子。哪间长屋的米进了仓，就轮到它请客。", "The rice does. When a longhouse has its rice in, it calls the guests.", "Padi yang tentukan. Bila padi dah disimpan, rumah itu menjemput tetamu."],
 			["那可以一间一间吃过去！", "Then one could eat from house to house!", "Bolehlah makan dari rumah ke rumah!"],
 			["你的肚子受得了就行。", "If your belly can bear it.", "Kalau perut awak tahan."],
+		]},
+	],
+	# ---------- the day after Gawai: the mat is rolled up ----------
+	"gawai_after": [
+		{"id": "rolled_up", "who": "ka", "say": [
+			["可以不要卷起来吗？", "Can't we leave the mat out?", "Tak boleh ke tikar ni dibiarkan?"],
+			["席子一卷，达雅节就过完了。明年再铺。", "Once it's rolled up, Gawai is over. We'll lay it again next year.", "Bila dah digulung, habislah Gawai. Tahun depan kita bentang lagi."],
+			["那我再坐一会儿。", "Then I'll sit on it a little longer.", "Kalau begitu, saya duduk sekejap lagi."],
+		]},
+		{"id": "gong_covered", "say": [
+			["锣为什么也盖起来了？", "Why is the gong covered as well?", "Kenapa gong pun ditutup?"],
+			["它也该歇一歇了。接下来，要想想田里的活。", "It has earned its rest. It's time to think of the fields again.", "Gong pun perlu berehat. Dah tiba masa kita ingat kerja ladang."],
 		]},
 	],
 	# ---------- the Harvest Fair ----------

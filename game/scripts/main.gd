@@ -771,8 +771,16 @@ func _ready() -> void:
 			await ReviewSultan.strip(self, arg("shot"))
 			get_tree().quit()
 			return
+		if arg("mat") != "":   # review: the night of the long mat, moment by moment (ReviewMat)
+			await ReviewMat.strip(self, arg("mat"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("courtstrip") != "":   # review: --courtstrip=<pictures>:<seconds between them>[:<turn of the view>]: a strip of what --court has set going
 			await ReviewCourt.strip(self, arg("courtstrip"), arg("shot"))
+			get_tree().quit()
+			return
+		if arg("tamil") != "":   # review: the stories of the Tamil mornings, moment by moment (ReviewTamil)
+			await ReviewTamil.strip(self, arg("tamil"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("outline") != "":

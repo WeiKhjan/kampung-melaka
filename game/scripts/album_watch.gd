@@ -327,7 +327,9 @@ func _scene(f: Festival, a: Festival.Act) -> void:
 		if line.is_empty() or not L.T.has(line[0]):
 			return
 		w = wish("arts", 1, line, see)
-	elif not f.today.is_empty() and a.key in ["main", "show"] and not topic in ["fire", "flood", "grave", "worship"]:
+	elif topic == "mat":   # (Gawai's eve is often the day of another feast)
+		w = wish("fest_eve", 3, ["al_fest_eve", "f:gawai"], see)
+	elif topic != "mat_after" and not f.today.is_empty() and a.key in ["main", "show"] and not topic in ["fire", "flood", "grave", "worship"]:
 		var id := str(f.today["id"])
 		if f.hour() < 0.4:
 			w = wish("fest", 3, ["al_fest", "f:" + id], see)

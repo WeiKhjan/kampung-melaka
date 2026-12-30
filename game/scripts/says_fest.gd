@@ -335,7 +335,7 @@ const LINES := {
 		["锣声一响，就跳苏玛绍。", "When the gongs sound, we dance sumazau.", "Gong berbunyi, kita menari sumazau."],
 		["手臂张开，像鸟儿飞。", "Arms out, like a bird on the wind.", "Depakan tangan, macam burung terbang."],
 		["今年的谷子，粒粒饱满。", "Every grain is full this year.", "Padi tahun ini berisi semuanya."],
-		["Aramaiti！干一杯！", "Aramaiti! Drink up!", "Aramaiti! Minum!"],
+		["Aramaiti！大家一起来！", "Aramaiti! Everyone, all together!", "Aramaiti! Mari ramai-ramai!"],
 	],
 	"f_kaamatan_guest": [
 		["锣声真好听。", "How sweet those gongs sound.", "Merdu sungguh bunyi gong."],
@@ -344,29 +344,44 @@ const LINES := {
 	],
 	"f_kaamatan_after": [
 		["锣挂回墙上了。", "The gongs hang on the wall again.", "Gong digantung semula di dinding."],
-		["跳了一夜，脚底板疼。", "Danced all night. Oh, my feet.", "Menari semalaman. Aduh, tapak kaki."],
+		["昨晚的火，还有一点余温。", "Last night's fire is still a little warm.", "Unggun api malam tadi masih hangat sikit."],
 	],
 	# ---------- Gawai Dayak ----------
 	"f_gawai_eve": [
 		["长廊的席子铺好了。", "The mats are laid along the ruai.", "Tikar dah dibentang di ruai."],
-		["米酒酿得正好。", "The tuak has come out just right.", "Tuak menjadi elok."],
+		["糯米饭蒸好了，满屋都是香。", "The sticky rice is done. Smell that!", "Pulut dah masak, harum satu rumah."],
 		["半夜敲锣，迎接达雅节。", "At midnight the gong brings in Gawai.", "Tengah malam gong dipalu sambut Gawai."],
 	],
 	"f_gawai_day": [
 		["Gayu guru, gerai nyamai！", "Gayu guru, gerai nyamai!", "Gayu guru, gerai nyamai!"],
-		["客人来了，先喝一杯。", "A guest! A cup first, then talk.", "Tetamu sampai! Minum dulu, baru berbual."],
+		["客人来了，请上长廊坐。", "A guest! Come up and sit on the ruai.", "Tetamu sampai! Naiklah, duduk di ruai."],
 		["看我跳雅吉舞。", "Watch me dance the ngajat.", "Tengok saya menari ngajat."],
-		["沙贝琴一响，心就软了。", "The sape plays and the heart goes soft.", "Sape berbunyi, hati pun lembut."],
+		["锣鼓一响，脚就痒了。", "Gongs and drum, and my feet won't keep still.", "Gong berbunyi, kaki pun nak menari."],
 		["Oo-ha！", "Oo-ha!", "Oo-ha!"],
 	],
 	"f_gawai_guest": [
-		["雅吉舞像大鸟张开翅膀。", "The ngajat is like a great bird opening its wings.", "Ngajat tu macam burung besar membuka sayap."],
+		["雅吉舞像林子里的大鸟张开翅膀。", "The ngajat is like an argus opening its wings.", "Ngajat tu macam burung ruai membuka sayap."],
 		["长廊上真热闹。", "What a merry crowd on the ruai.", "Meriah sungguh di ruai."],
 		["谢谢招待，我喝水就好。", "Thank you kindly. Water will do for me.", "Terima kasih. Air kosong pun cukup."],
 	],
 	"f_gawai_after": [
 		["席子卷起来晒一晒。", "Roll up the mats and air them.", "Gulung tikar, jemur sekejap."],
-		["头还有点晕，嘿嘿。", "My head's still a little light. Heh.", "Kepala masih ringan sikit. Hehe."],
+		["昨晚的锣声，还在耳边响。", "I can still hear last night's gongs.", "Bunyi gong malam tadi masih terngiang."],
+	],
+	# the night of the long mat, and the day it is rolled up; the fire on the harvest evening
+	"mat": [
+		["坐过来一点，还有位子。", "Move up, there's room for one more.", "Rapat sikit, masih ada tempat."],
+		["今晚全屋都坐在一张席子上。", "The whole house on one mat tonight.", "Malam ni seisi rumah setikar."],
+		["小心，膝盖收一收，让他们走过去。", "Knees in, let them walk by.", "Lipat lutut sikit, bagi mereka lalu."],
+	],
+	"mat_after": [
+		["卷紧一点，明年还要用。", "Roll it tight, we'll want it next year.", "Gulung ketat-ketat, tahun depan guna lagi."],
+		["哎，谁还坐在席子上？", "Now who is still sitting on it?", "Eh, siapa masih duduk atas tikar?"],
+	],
+	"harvest_fire": [
+		["来，手伸过来烤一烤。", "Come, hold your hands out to the fire.", "Mari, hangatkan tangan dekat api."],
+		["再讲一个故事吧！", "One more story, please!", "Cerita lagi satu, boleh?"],
+		["米进仓了，心也暖了。", "The rice is in, and all is well.", "Padi dah disimpan, hati pun senang."],
 	],
 	# ---------- the Harvest Fair (everybody's) ----------
 	"f_fair_eve": [
@@ -466,7 +481,7 @@ const LINES := {
 		["这道菜，我要再添。", "I'll have more of this one.", "Yang ini saya nak tambah."],
 		["慢慢吃，菜还多着。", "Eat slowly. There's plenty more.", "Makan perlahan. Lauk banyak lagi."],
 		["坐过来，这里还有位子。", "Sit here. There's room.", "Duduk sini. Ada tempat."],
-		["吃饱了，才撑得到看烟花。", "Eat up, or you won't last till the fireworks.", "Makan kenyang, baru larat tunggu bunga api."],
+		["吃饱了，晚上才有精神。", "Eat up, there's a long evening ahead.", "Makan kenyang, malam masih panjang."],
 	],
 	"part_watch": [
 		["跳得真好！", "How well they dance!", "Pandai sungguh mereka menari!"],
