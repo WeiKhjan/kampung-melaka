@@ -34,7 +34,7 @@ export GODOT=${GODOT:-godot}
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
 	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth"
 # tools/test_NAME.gd
-TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things"
+TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things nature"
 # visitors at each of the eleven places
 TOURS="tours-0 tours-1 tours-2 tours-3 tours-4 tours-5 tours-6 tours-7 tours-8 tours-9 tours-10"
 # the auto-player: 40 minutes of a new kampung, and the five short runs
@@ -62,7 +62,7 @@ LENGTHS="carry:290 eventcam:283 pen:227 homewater:216 repave:192 panels:191 fell
 	deeds:67 shore:63 smalllife:63 view:61 kisah:55 feel:54 garb:54 loading:48 games:47 fate:45 calendar:43 burial:39
 	notes:38 paddy:36 hallflag:35 hazard:33 sail:32 waves:32 finds:31 shops:31 year:31 feast:28 outline:27 goodslist:26
 	flags:25 front:25 yards:24 land:19
-	saves:93 surfaces:35 cabaran:29 models:25 boats:18 rendering:15 motion:14 buildings:12 font:11 sound:11 places:11 weather:9
+	saves:93 surfaces:35 cabaran:29 models:25 boats:18 rendering:15 motion:14 buildings:12 nature:12 font:11 sound:11 places:11 weather:9
 	tours-0:25 tours-1:25 tours-2:25 tours-3:25 tours-4:26 tours-5:25 tours-6:26 tours-7:23 tours-8:21 tours-9:19 tours-10:20
 	play:111 run-rimba:54 run-pelabuhan:53 run-gunung:47 run-sungai:42 run-pulau:41"
 
@@ -134,6 +134,7 @@ how() {
 		boats) ENGINE=(--script ../tools/test_boats.gd); ARGS+=(--site=6); WELL='boats: 0 failed' ;;
 		cabaran) ENGINE=(--script ../tools/test_cabaran.gd); ARGS=(); WELL='Cabaran checks finished with 0 failures$' ;;
 		surfaces) SCREEN=1; ENGINE=(--script ../tools/test_surfaces.gd); WELL='Surfaces checks finished with 0 failures$' ;;   # (what the shader draws can only be seen on a screen: a virtual one)
+		nature) ENGINE=(--script ../tools/test_nature.gd); WELL='Nature checks finished with 0 failures$' ;;
 		buildings) ENGINE=(--script ../tools/test_buildings.gd); WELL='Buildings checks finished with 0 failures$' ;;   # (what they are made of)
 		things) ENGINE=(--script ../tools/test_things.gd); WELL='Things checks finished with 0 failures$' ;;   # (goods, tools, decorations: what they are made of)
 		tours-*) ENGINE=(--script ../tools/test_tours.gd); ARGS+=(--site="${1#tours-}"); WELL='Tour checks finished with 0 failures$' ;;

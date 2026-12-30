@@ -475,10 +475,12 @@ static func _at(b: MB, o: Transform3D, pos: Vector3, rot := Vector3.ZERO, sc := 
 static func _fish(b: MB, o: Transform3D, pos: Vector3, rot: Vector3, k := 1.0, tint := 0) -> void:
 	_at(b, o, pos, rot, Vector3(k, k, k))
 	var c: Color = [SILVER, Color(0.9, 0.78, 0.62), Color(0.72, 0.84, 0.86)][tint % 3]
-	var fine := b.mark()
+	var from := b.mark()
 	b.sph(0.03, 0, 0, 0, c, MB.SCALE, Vector3(0.5, 0.9, 2.1), 7, 5)
+	Coat.lay(b, from, 3.5)
+	from = b.mark()
 	b.sph(0.026, 0, 0.012, -0.002, Color(0.3, 0.42, 0.56), MB.SCALE, Vector3(0.42, 0.5, 2.0), 6, 3)
-	b.pattern(fine, 2.6, true)
+	Coat.lay(b, from, 3.5)
 	_at(b, o, pos, rot, Vector3(k * 0.25, k, k))
 	b.cyl(0.036, 0.006, 0.05, 0, 0, -0.052, Color(0.42, 0.54, 0.66), MB.HAIR, 5, Vector3(-PI * 0.5, 0, 0))
 	b.sph(0.006, 0.05, 0.008, 0.04, Color(0.08, 0.08, 0.1), MB.COL, Vector3(1, 1, 1), 4, 3)
@@ -764,11 +766,15 @@ static func _haunch(b: MB, o: Transform3D) -> void:
 static func _cock(b: MB, o: Transform3D) -> void:
 	b.base = o
 	b.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, -0.04, 0)]), 0.005, Color(0.86, 0.7, 0.3), MB.COL, 4)
-	var fine := b.mark()
+	var from := b.mark()
 	b.sph(0.034, 0, -0.075, 0, Color(0.72, 0.3, 0.1), MB.FEATHER, Vector3(0.85, 1.3, 1.0), 6, 4)
+	Coat.lay(b, from, 3.5, Vector3.DOWN)
+	from = b.mark()
 	b.sph(0.02, 0, -0.118, 0.012, Color(0.95, 0.66, 0.16), MB.FEATHER, Vector3(0.9, 1.3, 0.9), 5, 3)
+	Coat.lay(b, from, 3.5, Vector3.DOWN)
+	from = b.mark()
 	b.sph(0.014, 0, -0.146, 0.018, Color(0.86, 0.3, 0.1), MB.FEATHER, Vector3.ONE, 5, 3)
-	b.pattern(fine, 2.6, false, true)
+	Coat.lay(b, from, 3.5, Vector3.DOWN)
 	b.sph(0.009, 0, -0.158, 0.03, RED, MB.COL, Vector3(0.5, 1.2, 1.3), 4, 3)
 	for k in 3:   # tail feathers, falling outward
 		b.tube(PackedVector3Array([Vector3(0, -0.05, -0.024), Vector3((k - 1) * 0.016, -0.03, -0.06), Vector3((k - 1) * 0.03, -0.07, -0.085)]), 0.008, Color(0.1, 0.3, 0.26) if k != 1 else Color(0.12, 0.16, 0.3), MB.FEATHER, 4, 0.003)
@@ -777,10 +783,12 @@ static func _cock(b: MB, o: Transform3D) -> void:
 static func _hen(b: MB, o: Transform3D, k: int) -> void:
 	b.base = o
 	var c: Color = [Color(0.96, 0.94, 0.88), Color(0.72, 0.42, 0.2), Color(0.3, 0.26, 0.24)][k % 3]
-	var fine := b.mark()
+	var from := b.mark()
 	b.sph(0.04, 0, 0.012, 0, c, MB.FEATHER, Vector3(0.85, 0.8, 1.15), 6, 4)
+	Coat.lay(b, from, 3.5)
+	from = b.mark()
 	b.sph(0.022, 0, 0.046, 0.034, c, MB.FEATHER, Vector3.ONE, 5, 4)
-	b.pattern(fine, 2.6, false, true)
+	Coat.lay(b, from, 3.5)
 	b.cyl(0.0, 0.007, 0.016, 0, 0.044, 0.054, Color(0.96, 0.74, 0.2), MB.COL, 4, Vector3(PI * 0.5, 0, 0))
 	b.sph(0.009, 0, 0.068, 0.034, RED, MB.COL, Vector3(0.5, 1.0, 1.4), 4, 3)
 	b.cyl(0.004, 0.024, 0.04, 0, 0.022, -0.046, c.darkened(0.15), MB.FEATHER, 4, Vector3(-0.9, 0, 0))

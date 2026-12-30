@@ -45,6 +45,9 @@ const EARTH := 40.0     # trodden earth, garden soil, sand, heaps of grain (39 i
 const TURF := 41.0      # short grass, grazed or trodden, and moss
 const DRESSED := 42.0   # stone worked with a chisel: gravestones, column bases, lions (STONE: cobbles)
 const LIMEWASH := 43.0  # painted stucco, limewash, mouldings; no grime at its foot (PLASTER: whole walls down to the ground)
+const BARK := 50.0      # bark of trees, ridges along v; on a sawn face (a disc) the year rings
+const PALM := 51.0      # the stem of a palm, with a ring for every fallen leaf
+const LEAFAGE := 52.0   # the crown of a tree behind its loose leaves
 const LEAF := 100.0     # this and above goes to the double-sided surface: keep it last
 
 class Buf:
