@@ -14,6 +14,8 @@ extends RefCounted
 ## preparing, visiting, eating, looking on, tidying up. Nothing here quotes scripture, imitates a prayer or a rite,
 ## or makes fun of anybody's observance; the days of remembrance (Qingming, the walk of Thaipusam, Theemithi, the
 ## Hungry Ghost month) are spoken of quietly. For a native reader of each community to go over, like talk.gd.
+##
+## These are the plain lines. WHY a thing is done is told in the small conversations of SaysWhy.
 
 ## The greeting of the day, in the tongue of those whose feast it is, whatever language the game is in.
 const GREET := {
@@ -104,8 +106,6 @@ const LINES := {
 		["给阿公阿婆拜年了吗？", "Have you greeted Ah Kong and Ah Ma?", "Dah ucap selamat pada Ah Kong, Ah Ma?"],
 		["红包拿好，别弄丢。", "Hold on to that red packet.", "Pegang elok-elok angpau tu."],
 		["舞狮来了，快让路！", "The lions are coming. Make way!", "Singa datang, beri laluan!"],
-		["今天不扫地，福气扫不得。", "No sweeping today, or the luck goes too.", "Hari ini jangan sapu, nanti tuah lari."],
-		["柑要成双地送。", "Oranges are given in pairs.", "Limau diberi sepasang-sepasang."],
 	],
 	"f_cny_guest": [
 		["新年好！我们来拜年了。", "A good new year! We've come to call.", "Selamat tahun baru! Kami datang ziarah."],
@@ -184,15 +184,16 @@ const LINES := {
 		["香烛都买齐了。", "The joss sticks and candles are bought.", "Colok dan lilin dah dibeli."],
 	],
 	"f_ghost_day": [
-		["最前面那一排，别坐。", "Don't sit in the front row.", "Jangan duduk di barisan depan."],
 		["天黑了，孩子别乱跑。", "It's dark. Children, stay close.", "Dah gelap. Budak-budak jangan merayau."],
 		["今晚的戏，演给大家看。", "Tonight's play is for everyone.", "Wayang malam ni untuk semua."],
 		["门前的香点上了。", "The joss is lit before the door.", "Colok dah dinyalakan di depan pintu."],
+		["一张一张放，慢慢来。", "One sheet at a time. No hurry.", "Sehelai demi sehelai, jangan gopoh."],
+		["孩子站后面一点，火热。", "Stand back a little, child. It's hot.", "Undur sikit, nak. Api panas."],
 	],
 	"f_ghost_guest": [
 		["布袋戏的小人儿真灵活。", "How nimble those little puppets are.", "Lincah sungguh boneka kecil tu."],
-		["前排空着，我们坐后面。", "The front stays empty. We sit behind.", "Depan dikosongkan. Kita di belakang."],
 		["今晚安安静静地看。", "We'll watch quietly tonight.", "Malam ni kita tengok diam-diam."],
+		["小人儿那一摔，真好笑。", "How that little puppet tumbled!", "Lucunya boneka tu jatuh!"],
 	],
 	"f_ghost_after": [
 		["纸灰扫干净了。", "The ashes are swept away.", "Abu kertas dah disapu."],
@@ -225,7 +226,6 @@ const LINES := {
 	],
 	"f_solstice_day": [
 		["汤圆要搓得圆圆的。", "Roll them nice and round.", "Gentel biar bulat-bulat."],
-		["吃了汤圆，又大一岁。", "Eat tangyuan and you're a year older.", "Makan tangyuan, umur tambah setahun."],
 		["红的白的，各吃一颗。", "One red and one white for everybody.", "Satu merah satu putih untuk semua."],
 		["你搓的那颗像石头！", "Yours looks like a pebble!", "Yang kamu gentel tu macam batu!"],
 	],
@@ -306,7 +306,6 @@ const LINES := {
 		["油灯摆成一排，真好看。", "A row of lamps. How pretty.", "Sebaris pelita. Cantik."],
 		["米粉图画到半夜也甘愿。", "I'd draw kolam till midnight, gladly.", "Lukis kolam sampai tengah malam pun rela."],
 		["甜点做了三大盘。", "Three trays of sweets are made.", "Tiga dulang manisan dah siap."],
-		["明早抹油冲凉，穿新衣。", "Oil bath at dawn, then new clothes.", "Mandi minyak waktu subuh, baju baru."],
 	],
 	"f_deepavali_day": [
 		["Deepavali Nalvazhthukkal！", "Deepavali Nalvazhthukkal!", "Deepavali Nalvazhthukkal!"],
@@ -336,7 +335,7 @@ const LINES := {
 		["锣声一响，就跳苏玛绍。", "When the gongs sound, we dance sumazau.", "Gong berbunyi, kita menari sumazau."],
 		["手臂张开，像鸟儿飞。", "Arms out, like a bird on the wind.", "Depakan tangan, macam burung terbang."],
 		["今年的谷子，粒粒饱满。", "Every grain is full this year.", "Padi tahun ini berisi semuanya."],
-		["Aramaiti！干一杯！", "Aramaiti! Drink up!", "Aramaiti! Minum!"],
+		["Aramaiti！大家一起来！", "Aramaiti! Everyone, all together!", "Aramaiti! Mari ramai-ramai!"],
 	],
 	"f_kaamatan_guest": [
 		["锣声真好听。", "How sweet those gongs sound.", "Merdu sungguh bunyi gong."],
@@ -345,29 +344,44 @@ const LINES := {
 	],
 	"f_kaamatan_after": [
 		["锣挂回墙上了。", "The gongs hang on the wall again.", "Gong digantung semula di dinding."],
-		["跳了一夜，脚底板疼。", "Danced all night. Oh, my feet.", "Menari semalaman. Aduh, tapak kaki."],
+		["昨晚的火，还有一点余温。", "Last night's fire is still a little warm.", "Unggun api malam tadi masih hangat sikit."],
 	],
 	# ---------- Gawai Dayak ----------
 	"f_gawai_eve": [
 		["长廊的席子铺好了。", "The mats are laid along the ruai.", "Tikar dah dibentang di ruai."],
-		["米酒酿得正好。", "The tuak has come out just right.", "Tuak menjadi elok."],
+		["糯米饭蒸好了，满屋都是香。", "The sticky rice is done. Smell that!", "Pulut dah masak, harum satu rumah."],
 		["半夜敲锣，迎接达雅节。", "At midnight the gong brings in Gawai.", "Tengah malam gong dipalu sambut Gawai."],
 	],
 	"f_gawai_day": [
 		["Gayu guru, gerai nyamai！", "Gayu guru, gerai nyamai!", "Gayu guru, gerai nyamai!"],
-		["客人来了，先喝一杯。", "A guest! A cup first, then talk.", "Tetamu sampai! Minum dulu, baru berbual."],
+		["客人来了，请上长廊坐。", "A guest! Come up and sit on the ruai.", "Tetamu sampai! Naiklah, duduk di ruai."],
 		["看我跳雅吉舞。", "Watch me dance the ngajat.", "Tengok saya menari ngajat."],
-		["沙贝琴一响，心就软了。", "The sape plays and the heart goes soft.", "Sape berbunyi, hati pun lembut."],
+		["锣鼓一响，脚就痒了。", "Gongs and drum, and my feet won't keep still.", "Gong berbunyi, kaki pun nak menari."],
 		["Oo-ha！", "Oo-ha!", "Oo-ha!"],
 	],
 	"f_gawai_guest": [
-		["雅吉舞像老鹰在飞。", "The ngajat is like a hawk in the air.", "Ngajat tu macam helang terbang."],
+		["雅吉舞像林子里的大鸟张开翅膀。", "The ngajat is like an argus opening its wings.", "Ngajat tu macam burung ruai membuka sayap."],
 		["长廊上真热闹。", "What a merry crowd on the ruai.", "Meriah sungguh di ruai."],
 		["谢谢招待，我喝水就好。", "Thank you kindly. Water will do for me.", "Terima kasih. Air kosong pun cukup."],
 	],
 	"f_gawai_after": [
 		["席子卷起来晒一晒。", "Roll up the mats and air them.", "Gulung tikar, jemur sekejap."],
-		["头还有点晕，嘿嘿。", "My head's still a little light. Heh.", "Kepala masih ringan sikit. Hehe."],
+		["昨晚的锣声，还在耳边响。", "I can still hear last night's gongs.", "Bunyi gong malam tadi masih terngiang."],
+	],
+	# the night of the long mat, and the day it is rolled up; the fire on the harvest evening
+	"mat": [
+		["坐过来一点，还有位子。", "Move up, there's room for one more.", "Rapat sikit, masih ada tempat."],
+		["今晚全屋都坐在一张席子上。", "The whole house on one mat tonight.", "Malam ni seisi rumah setikar."],
+		["小心，膝盖收一收，让他们走过去。", "Knees in, let them walk by.", "Lipat lutut sikit, bagi mereka lalu."],
+	],
+	"mat_after": [
+		["卷紧一点，明年还要用。", "Roll it tight, we'll want it next year.", "Gulung ketat-ketat, tahun depan guna lagi."],
+		["哎，谁还坐在席子上？", "Now who is still sitting on it?", "Eh, siapa masih duduk atas tikar?"],
+	],
+	"harvest_fire": [
+		["来，手伸过来烤一烤。", "Come, hold your hands out to the fire.", "Mari, hangatkan tangan dekat api."],
+		["再讲一个故事吧！", "One more story, please!", "Cerita lagi satu, boleh?"],
+		["米进仓了，心也暖了。", "The rice is in, and all is well.", "Padi dah disimpan, hati pun senang."],
 	],
 	# ---------- the Harvest Fair (everybody's) ----------
 	"f_fair_eve": [
@@ -467,7 +481,7 @@ const LINES := {
 		["这道菜，我要再添。", "I'll have more of this one.", "Yang ini saya nak tambah."],
 		["慢慢吃，菜还多着。", "Eat slowly. There's plenty more.", "Makan perlahan. Lauk banyak lagi."],
 		["坐过来，这里还有位子。", "Sit here. There's room.", "Duduk sini. Ada tempat."],
-		["吃饱了，才撑得到看烟花。", "Eat up, or you won't last till the fireworks.", "Makan kenyang, baru larat tunggu bunga api."],
+		["吃饱了，晚上才有精神。", "Eat up, there's a long evening ahead.", "Makan kenyang, malam masih panjang."],
 	],
 	"part_watch": [
 		["跳得真好！", "How well they dance!", "Pandai sungguh mereka menari!"],

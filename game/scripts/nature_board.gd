@@ -2,7 +2,7 @@ class_name NatureBoard
 extends RefCounted
 ## The animals, the plants, the rocks and the small things that lie on the land, one by one: for review sheets and for the
 ## check that none of them is only painted (tools/test_nature.gd).
-##   godot --path game -- --sheet="n:cat,hen,goat;n:palm,banana" --shot=out.png      (n:<name>[:<heading in half turns>])
+##   godot --path game -- --sheet="n:cat,hen,goat;n:palm,banana" --shot=out.png      (n:<name>[~<how finely, 0 to 2: Green.level>][:<heading in half turns>])
 ##   n:beasts   n:birds   n:small   n:trees   n:plants   n:rocks   n:beach   n:made            a whole group
 
 const GROUPS := {
@@ -111,7 +111,11 @@ static func items(it: String) -> Array:
 	var id := it.get_slice(":", 0)
 	var out := []
 	for one: String in GROUPS.get(id, [id]):
+		if one.contains("~"):
+			Green.level = int(one.get_slice("~", 1))
+			one = one.get_slice("~", 0)
 		var n := node(one)
+		Green.level = 1
 		n.scale *= float(BIG.get(one, 5.0 if one.begins_with("s_") else 1.0))
 		n.rotation.y = PI * (float(it.get_slice(":", 1)) if it.contains(":") else 0.45)
 		out.append([n, 1.0, 1.0, "n:" + one, "centre"])

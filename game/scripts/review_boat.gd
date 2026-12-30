@@ -583,6 +583,18 @@ static func _two(m: Node) -> void:
 	var got := 0
 	var walkers: Array = []
 	var goals: Array = []
+	var air := {}
+	var riding := {}
+	var in_air := func() -> bool:   # who is set ashore and keeps the height of the pier under the feet, wherever they go from there
+		for u: Agents.Unit in g.agents.folk:
+			if u.ride != null:
+				riding[u] = true
+			elif riding.erase(u) and u.lift > 0.05:
+				air[u] = true
+		return false
+	for b2: Game.Bld in [a, b]:   # (how high the boards of a pier lie is known once the player has walked as somebody: Solid)
+		while not Solid.of(b2).ready:
+			Solid.work()
 	for round_ in 12:   # (people are sent over until enough have crossed: not left to the day's comings and goings)
 		if tr.crossed >= 5:
 			break
@@ -606,7 +618,7 @@ static func _two(m: Node) -> void:
 			two += 1
 			walkers.append(u)
 			goals.append(dest)
-		await _until(m, 10.0, func() -> bool: return false)
+		await _until(m, 10.0, in_air)
 	var been := {}   # (once over they go about their day again, perhaps back across)
 	var arrived := func() -> int:
 		for k in walkers.size():
@@ -615,6 +627,7 @@ static func _two(m: Node) -> void:
 				been[u] = true
 		return been.size()
 	await _until(m, 200.0, func() -> bool:
+		in_air.call()
 		arrived.call()
 		return tr.crossed >= 5)
 	got = arrived.call()
@@ -626,6 +639,34 @@ static func _two(m: Node) -> void:
 		for u: Agents.Unit in l:
 			lost += int(u.director == tr and tr.of(u) == null)
 	_ok(lost == 0 and tr.shallow <= 0.0, "nobody is left on the water, and no boat left its water")
+	_ok(air.is_empty(), "whoever was taken across walks on by the ground, not at the height of the pier (%d of them)" % air.size())
+	# somebody who sits in the boat on the way across is busy: no crew, no feast and no player has them at the same time
+	var over: Array = []
+	var aboard := func() -> bool:
+		for bt: BoatTrips.Boat in tr.boats:
+			for e: BoatTrips.Mem in bt.mem:
+				if e.cross and e.st == "sit":
+					over.assign([e.u])
+					return true
+		return false
+	for round_ in 8:
+		for u: Agents.Unit in free_folk(g, 2, BoatTrips.at_pier(a, BoatTrips.FOOT)):
+			if u.age > 0 and u.role == "villager":
+				u.pos = g.agents.clear_spot(BoatTrips.at_pier(a, BoatTrips.FOOT) - BoatTrips.dir_pier(a, Vector2(0, 1)) * 1.2)
+				u.state = "stroll"
+				u.mate = null
+				g.agents.go(u, BoatTrips.at_pier(b, BoatTrips.FOOT) - BoatTrips.dir_pier(b, Vector2(0, 1)) * 1.6, true)
+		if await _until(m, 30.0, aboard):
+			break
+	_ok(not over.is_empty(), "somebody sits in the boat on the way across")
+	if not over.is_empty():
+		var u: Agents.Unit = over[0]
+		_ok(not g.fest.at_leisure(u) and not m.walk.can_walk(u), "meanwhile no feast calls them and the player cannot walk as them")
+		var p := g.fest.take(u)   # (somebody a feast cannot do without all the same: the boat lets go of them)
+		await _frames(m, 3)
+		_ok(p != null and u.director == g.fest and u.ride == null and tr.of(u) == null and not u.aboard and _dry(g, u), "called to a part that is theirs alone, they are out of the boat, on land, and in one pair of hands")
+		if p != null:
+			g.fest.let_go(p)
 	# rides for pleasure go on beside that: a party sent by hand rides to the other landing and back
 	tr.force = true
 	var r0: int = tr.rode[0] + tr.rode[1] + tr.rode[2]

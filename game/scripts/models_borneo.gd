@@ -622,7 +622,7 @@ static func kaamatan(b: MB, lvl: int) -> void:
 		_plate(b, ox - 0.06, ty, oz + 0.15, 0.05, 1)
 		Props.sheaf(b, ox + 0.36, 0.012, oz + 0.34)
 		Props.sheaf(b, ox + 0.2, 0.012, oz + 0.42)
-	# dancing place: a mat, later the springy bamboo lansaran floor
+	# dancing place: a mat, later a low floor of split bamboo (not the sprung lansaran, which is of the Murut)
 	var lx := 1.42
 	if lvl == 1:
 		_mat(b, lx, 0.014, 2.52, 0.95, 0.6, MATC, RED.darkened(0.1))
@@ -956,7 +956,9 @@ static func gawai(b: MB, lvl: int) -> void:
 # ---------- Iban: the longhouse ----------
 
 ## Rumah panjang: many families under one roof, raised high on ironwood posts.
-static func rumah_panjang(b: MB, lvl: int) -> void:
+## `feast`: the open deck cleared for the night of the long mat (LongMat): no rice out to dry, no baskets and jars on it,
+## the hand rail taken down and the woven cloths hung from the edge of the floor.
+static func rumah_panjang(b: MB, lvl: int, feast := false) -> void:
 	var x0: float = [0.35, 0.22, 0.16][lvl - 1]
 	var x1: float = [2.75, 3.42, 3.44][lvl - 1]
 	var doors: int = [3, 5, 5][lvl - 1]
@@ -1038,27 +1040,28 @@ static func rumah_panjang(b: MB, lvl: int) -> void:
 		for s: float in [-1.0, 1.0]:   # hornbills keep watch at both ends of the ridge
 			_ridge_bird(b, cx + s * (w * 0.5 - 0.2), ry - 0.035, rz, 0.0 if s > 0.0 else PI, 0.66, s)
 	# ---- tanju: rice drying in the sun, baskets, people's things
-	var nm: int = [2, 3, 3][lvl - 1]
+	var nm: int = [2, 3, 3][lvl - 1] if not feast else 0
 	for k in nm:
 		var mx := x0 + w * (k + 0.5) / nm + 0.06
 		_mat(b, mx, fy + 0.002, 1.3, w / nm * 0.6, 0.3, MATC, DEEP if k % 2 == 0 else BLACK)
 		b.cyl(0.07, 0.13, 0.02, mx, fy + 0.014, 1.3, RICE, MB.EARTH, 10)
-	Props.basket(b, x0 + 0.2, fy, 1.2, RICE)
-	Props.basket(b, x1 - 0.16, fy, 1.12, Color(0.55, 0.68, 0.28))
-	_tajau(b, x0 + 0.16, fy, 1.45, 0.62, EARTHJ, 1)
-	if lvl >= 2:
-		_tajau(b, x1 - 0.13, fy, 0.86, 0.72, EARTHJ, 1)
-		_tajau(b, x0 + 0.34, fy, 1.5, 0.52, Color(0.93, 0.94, 0.95), 2)
-	# rail with pua kumbu hung out over the edge
-	Models._h_rail(b, x0 + 0.04, zt - 0.03, x1 - 0.5, zt - 0.03, fy, 0.15, post if lvl < 3 else DEEP, Models.NOC, 0.56)
-	if lvl >= 2:
-		for k in (3 if lvl == 2 else 4):
-			_pua(b, 0.3, 0.42, x0 + 0.42 + (w - 1.2) * k / (2.0 if lvl == 2 else 3.0), fy + 0.18, zt + 0.004, k)
+	if not feast:
+		Props.basket(b, x0 + 0.2, fy, 1.2, RICE)
+		Props.basket(b, x1 - 0.16, fy, 1.12, Color(0.55, 0.68, 0.28))
+		_tajau(b, x0 + 0.16, fy, 1.45, 0.62, EARTHJ, 1)
+		if lvl >= 2:
+			_tajau(b, x1 - 0.13, fy, 0.86, 0.72, EARTHJ, 1)
+			_tajau(b, x0 + 0.34, fy, 1.5, 0.52, Color(0.93, 0.94, 0.95), 2)
+		# rail with pua kumbu hung out over the edge
+		Models._h_rail(b, x0 + 0.04, zt - 0.03, x1 - 0.5, zt - 0.03, fy, 0.15, post if lvl < 3 else DEEP, Models.NOC, 0.56)
+	if lvl >= 2 or feast:
+		for k in ([2, 3, 4][lvl - 1] as int):
+			_pua(b, 0.3, 0.42 if not feast else 0.3, x0 + 0.42 + (w - 1.2) * k / float([1, 2, 3][lvl - 1]), fy + 0.18 if not feast else fy + 0.012, zt + 0.004, k)
 	# ---- baskets, fish trap and lamps under the eaves
 	for i in doors:
 		var x := x0 + bw * (i + 0.5)
 		if lvl >= 2 or i == 1:
-			_lamp(b, x, ey - 0.02, zg + 0.08, 1.1 if lvl < 3 else 1.3)
+			_lamp(b, x, ey - 0.02 if not feast else ey + 0.1, zg + 0.08, 1.1 if lvl < 3 else 1.3)   # (over the heads of those who sit there)
 	b.sway = 0.1
 	b.lathe(PackedVector2Array([Vector2(0.045, 0), Vector2(0.055, 0.1), Vector2(0.03, 0.2)]), x0 + bw, ey - 0.27, zg + 0.05, Color(0.78, 0.6, 0.34), MB.WEAVE, 7)
 	b.cyl(0.055, 0.04, 0.08, x0 + bw * 2.0, ey - 0.16, zg + 0.05, Color(0.72, 0.5, 0.27), MB.WEAVE, 7)

@@ -325,6 +325,42 @@ func _evening() -> void:
 	print("SITBACK the event over: the programme goes on %s" % (show.log.size() > n1))
 	if show.log.size() == n1:
 		bad.append("the programme does not go on when the event is over")
+	# ---- an event close by, just as the picture goes dark for another one far off: it is the event that is seen ----
+	var other := Shots.Shot.new()
+	other.kind = "wide"
+	other.key = "far off"
+	other.zoom = 16.0
+	other.at = far if rig.target.distance_to(far) > 10.0 else home
+	rig.zoom = 8.0
+	show._later = []
+	show._phase = ""
+	show._go_to(other)
+	await _wait(0.2)
+	var dark := show._phase
+	var by := rig.target + Vector3(1.0, 0, 1.0)
+	show._event_at = -999.0
+	show.event(func() -> Vector3: return by, Moments.EVENT_ZOOM)
+	await _wait(2.0)
+	print("SITBACK an event close by while the picture goes dark (%s) for another: seen after it '%s', the dip %.2f" % [dark, show.now.kind, show._dim])
+	if dark != "out" or show.now.kind != "event" or show._dim > 0.0:
+		bad.append("an event close by is lost to the picture that was to come next")
+	# ---- a scene of a feast is known for one, and comes before a chat at the well ----
+	var hall := g.fest.hall()
+	var dance := FestActs.dance(g.fest, hall, "joget", Festival.ALL, 4) if hall != null else null
+	if dance != null:
+		g.fest.run(dance, "sitback")
+		for p: Festival.Part in dance.parts:   # (they are there already)
+			p.u.pos = p.goal
+			p.u.path = PackedVector2Array()
+		await _wait(0.5)
+	var scene: Shots.Shot = null
+	for s: Shots.Shot in show.shots.find():
+		if dance != null and s.act == dance:
+			scene = s
+	print("SITBACK a dance of %d before the hall: among the things to see as a scene %s" % [dance.parts.size() if dance != null else 0, "'%s', %s" % [scene.why, scene.rare] if scene != null else "not at all"])
+	if scene == null or scene.rare != "feast":
+		bad.append("a scene of a feast is not known for one")
+	g.fest.end("sitback")
 	# ---- the kampung's dice are not touched by choosing ----
 	seed(4711)
 	var want := randi()

@@ -333,7 +333,7 @@ static func tugu_helang(b: MB, v := 0) -> void:
 	b.base = old
 	if v > 0:   # lotus on the water
 		for q: Array in [[0.34, 0.7, 0.8], [1.6, 1.24, 1.0]]:
-			ModelsDecor._bloom(b, Vector3(q[0], wy + 0.03, q[1]), Vector3.UP, 0.1, Color(1.0, 0.85, 0.3), Color(0.96, 0.6, 0.72), 7, 0.44, 0.6)
+			Props.bloom(b, Vector3(q[0], wy + 0.03, q[1]), Vector3.UP, 0.1, Color(1.0, 0.85, 0.3), Color(0.96, 0.6, 0.72), 7, 0.44, 0.6)
 			Props.lily_pad(b, Vector3(float(q[0]) + 0.09, wy + 0.008, float(q[1]) + 0.03), Vector3.UP, 0.07, 0.0, q[2], Props._g("4f8f3e"))
 	if v == 1:   # tin balls on four stones of the kerb
 		for k in 4:

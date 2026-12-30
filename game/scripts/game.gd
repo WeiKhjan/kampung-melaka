@@ -1175,6 +1175,8 @@ func _resettle_folk(b: Bld) -> void:
 			if u.ill <= 0.0:
 				u.state = "idle"
 				u.timer = 0.3
+		if u.home == b and u.ill <= 0.0 and not u.led:   # on the way to its door, or on its steps
+			agents.rehouse(u)
 	var tiles: Array[Vector2i] = []
 	for dj in b.d():
 		for di in b.w():

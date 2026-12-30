@@ -150,13 +150,21 @@ void fragment() {
 
 #ifdef DIORAMA_LEAF
 	// foliage: dabs of light and dark leaves, sun glowing through
+	bool soft = UV2.y > 1.5;   // one of the many small leaves, blades and petals of a round plant (scripts/green.gd)
+	float dab;
+	if (soft) {
+		// It is lit as the body it grows on, whichever side of it is seen: the light rolls over the whole plant.
+		if (!FRONT_FACING) { n0 = -n0; up = -up; }
+		dab = smoothstep(0.1, 1.0, uv.y);
+		d = 0.95 + 0.09 * dab - 0.07 * (1.0 - smoothstep(0.0, 0.14 + px, abs(uv.x))) * seen(3.0, px);
+	} else {
 	float leaf_seen = seen(9.0, px);
 	vec3 a1 = dnoise(uv * vec2(9.0, 7.0));
 	float fine = 0.5;
 	if (fine_detail > 0.5 && px < 0.021) {
 		fine = mix(0.5, vnoise(uv * vec2(24.0, 17.0) + 3.7), seen(24.0, px));
 	}
-	float dab = smoothstep(0.35, 0.68, a1.x * 0.62 + fine * 0.38);
+	dab = smoothstep(0.35, 0.68, a1.x * 0.62 + fine * 0.38);
 	d = mix(0.92, mix(0.8, 1.1, dab), 0.35 + 0.65 * leaf_seen);
 	g = -a1.yz * 0.5 * leaf_seen;
 	// Single blades have a central vein and pairs of ribs sweeping up toward the tip.
@@ -166,13 +174,15 @@ void fragment() {
 		float rib = abs(fract(uv.y * 10.0 - across * 4.0) - 0.5);
 		d *= 1.0 + seen(10.0, px) * (0.32 * midrib + 0.1 * (1.0 - smoothstep(0.0, 0.18, rib)));
 	}
+	}
 	// the year: what is green deepens in the wet months and pales toward gold in the dry ones, the grass more than
 	// the crowns. Flowers and fruit keep their colours, and so does the rice (v_mat 101: its colour tells its growth).
 	float leafy = clamp((c.g - max(c.r, c.b)) * 7.0, 0.0, 1.0) * step(v_mat, 100.5);
 	c *= mix(vec3(1.0), vec3(0.8, 0.95, 0.9), season.x * leafy);
 	c = mix(c, c * vec3(1.24, 1.05, 0.7), season.y * leafy * mix(1.0, 0.42, smoothstep(0.2, 1.1, v_wp.y)));
 	float patchy = vnoise(v_wp.xz * 0.55 + v_wp.y * 0.3);
-	c *= mix(vec3(0.64, 0.83, 1.07), vec3(1.11, 1.04, 0.78), patchy * 0.65 + dab * 0.35);
+	vec3 patch_ = mix(vec3(0.64, 0.83, 1.07), vec3(1.11, 1.04, 0.78), patchy * 0.65 + dab * 0.35);
+	c *= soft ? mix(vec3(1.0), patch_, 0.12 + 0.6 * leafy) : patch_;   // (petals keep their colour clean)
 	c *= mix(0.9, 1.06, smoothstep(0.0, 1.7, v_wp.y));    // the crowns take the sun, the undergrowth stays in shade
 	rough = 0.62;
 	rim = 0.16;
@@ -180,6 +190,7 @@ void fragment() {
 	// Thin grass and reeds transmit much more light than the dense crowns above.
 	float blade = 1.0 - smoothstep(0.18, 0.48, v_wp.y);
 	em += c * vec3(0.38, 0.38, 0.19) * blade * day;
+	if (soft) em += c * vec3(0.17, 0.2, 0.1) * day * (1.0 - blade);   // light finds its way in between small leaves
 #else
 	int m = int(v_mat + 0.5);
 	if (m == 54) { coat = 0.55; m = 2; }   // polished wood: timber under oil and wax
@@ -995,6 +1006,9 @@ void fragment() {
 	rough = mix(rough, 0.42, wet * 0.6);
 	spec = mix(spec, 0.35, wet);
 	shine += wet * 0.06 * (1.0 - step(0.0002, bend));
+#ifdef DIORAMA_LEAF
+	if (soft) shine = 0.0;   // a cushion of wet blades is dark, no window is seen in it
+#endif
 
 	c *= d * 1.06;
 	// painted studio light: a soft window reflected in shiny things, and a light edge on round ones

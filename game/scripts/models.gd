@@ -130,6 +130,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"gerai_kain": ModelsStall.build(b, lvl)   # the cloth stall
 		"gawai": ModelsBorneo.gawai(b, lvl)
 		"rumah_panjang": ModelsBorneo.rumah_panjang(b, lvl)
+		"rumah_panjang_feast": ModelsBorneo.rumah_panjang(b, lvl, true)   # its deck cleared for the long mat (LongMat)
 		"masjid": _c_masjid(b)
 		"tokong": _c_tokong(b)
 		"kuil": _c_kuil(b)
@@ -1542,7 +1543,14 @@ static func _kebun(b: MB, rng: RandomNumberGenerator) -> void:
 		_w_poly(b, PackedVector3Array([p + Vector3(0, 0.03, 0), p + d + sd - drop * 0.4, p + d * 1.9 - drop, p + d - sd - drop * 0.4]), Color(0.36, 0.56, 0.22).lightened(0.25 * _w_h(k, 104)), MB.LEAF, Vector3.UP)
 	for k in 8:   # bougainvillea clusters
 		var u := _w_h(k, 105)
-		b.sph(0.045, 0.2 + 1.8 * u, 1.08, 0.3 + (k % 3) * 0.5, Color(0.9, 0.3, 0.55), MB.LEAF, Vector3(1.2, 0.7, 1.2), 5, 3, 0.4, k)
+		var own := RandomNumberGenerator.new()
+		own.seed = 40 + k
+		var top := Bodies.enter(b)
+		if top:
+			b.bodies.sph(0.045, 0.2 + 1.8 * u, 1.08, 0.3 + (k % 3) * 0.5, Color.WHITE, MB.LEAF, Vector3(1.2, 0.7, 1.2), 5, 3, 0.4, k)
+		Green.posy(b, Vector3(0.2 + 1.8 * u, 1.085, 0.3 + (k % 3) * 0.5), Vector3.UP, 0.05, 0.03, 7, Color(0.9, 0.3, 0.55), own, Color(0.98, 0.9, 0.7), 4)
+		if top:
+			Bodies.leave(b)
 	b.sway = 0.0
 	for k in 4:
 		_w_lantern(b, 0.28 + 0.42 + (k % 2) * 0.84, 1.05, 0.8 if k < 2 else 1.3, 0.04, [Color(1.0, 0.4, 0.2), Color(1.0, 0.72, 0.3)][k % 2])
@@ -2550,18 +2558,23 @@ static func _taman(b: MB, rng: RandomNumberGenerator) -> void:
 			_h_lantern(b, wx + s * 0.36, 0.68, wz + 0.3, 0.7, Color(1.0, 0.72, 0.3))
 		_h_payung(b, 1.74, 0.86, 0.95)
 
-## Single tall bloom with two leaves for flower beds.
+## A small full clump of flowers for the beds.
 static func _h_flower(b: MB, x: float, z: float, h: float, col: Color) -> void:
 	b.sway = 0.3
-	var a := x * 12.0 + z * 7.0
-	var d := Vector3(cos(a), 0, sin(a))
+	var own := RandomNumberGenerator.new()
+	own.seed = int(x * 517.0) * 31 + int(z * 517.0)
+	var top := Bodies.enter(b)
+	if top:
+		Bodies.bed_flower(b.bodies, x, z, h)
 	var root := Vector3(x, 0, z)
-	var tip := root + Vector3.UP * (h + 0.02) + d * 0.028
-	Props.stem(b, root, tip, 0.004)
-	for k in 5:
-		var dir := d.rotated(Vector3.UP, 2.4 * k)
-		Props.blade(b, root, root + dir * 0.076 + Vector3.UP * (0.055 + 0.014 * k), dir.cross(Vector3.UP) * 0.026, Props._g("396326"), Props._g("94b64b"), 0.6)
-	Props._flower(b, tip, (Vector3.UP + d * 0.5).normalized(), 0.061, col)
+	Green.cushion(b, root, 0.065, h * 0.95, 26, 0.0095, Props._g("396326"), Props._g("8fb64b"), own, 0.7)
+	for k in 3:
+		var d := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4 + x * 12.0 + z * 7.0)
+		var tip := root + d * 0.036 + Vector3.UP * (h + 0.022 - 0.022 * k)
+		Props.stem(b, root, tip, 0.0035)
+		Green.posy(b, tip, (Vector3.UP + d * 0.5).normalized(), 0.022, 0.021, 4, col, own)
+	if top:
+		Bodies.leave(b)
 	b.sway = 0.0
 
 ## Lamp post tile: village lamp, then twin arms on a stone base, then a gilded four-armed royal lamp.
@@ -2996,8 +3009,18 @@ static func _h_cannon(b: MB, x: float, z: float, ry: float) -> void:
 static func _h_topiary(b: MB, x: float, z: float) -> void:
 	b.cyl(0.085, 0.06, 0.12, x, 0, z, Color(0.14, 0.34, 0.62), MB.GLAZE, 7)
 	b.cyl(0.014, 0.018, 0.16, x, 0.11, z, WD, MB.WOOD, 4)
-	b.sph(0.12, x, 0.32, z, Color(0.24, 0.5, 0.24), MB.LEAF, Vector3.ONE, 7, 5, 0.2, 3)
-	b.sph(0.075, x, 0.47, z, Color(0.3, 0.58, 0.27), MB.LEAF, Vector3.ONE, 6, 4, 0.2, 5)
+	var own := RandomNumberGenerator.new()
+	own.seed = int(x * 517.0) * 31 + int(z * 517.0) + 3
+	var pal := [Color(0.13, 0.34, 0.17), Color(0.23, 0.5, 0.24), Color(0.42, 0.66, 0.32)]
+	b.sway = 0.1
+	var top := Bodies.enter(b)
+	if top:
+		Bodies.topiary(b.bodies, x, z)
+	Props._mass(b, Vector3(x, 0.32, z), Vector3.ONE * 0.12, 20, 0.066, pal, 0.18, 0.56, own, 7)
+	Props._mass(b, Vector3(x, 0.47, z), Vector3.ONE * 0.075, 11, 0.055, pal, 0.18, 0.56, own, 6)
+	if top:
+		Bodies.leave(b)
+	b.sway = 0.0
 
 # ---------- ships (bow toward +z) ----------
 
@@ -3495,14 +3518,19 @@ static func _w_gable(b: MB, w: float, h: float, d: float, x: float, y: float, z:
 static func _w_bud(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.028, 0) * s, Vector2(0.036, 0.03) * s, Vector2(0.014, 0.055) * s, Vector2(0.024, 0.08) * s, Vector2(0.003, 0.15) * s]), x, y, z, ROYAL, MB.GOLD, 6)
 
-## Tuft of grass: arched, rooted blades.
-static func _w_blades(b: MB, x: float, y: float, z: float, n: int, h: float, k: int, col := W_GRASS, spread := 0.05) -> void:
-	for i in n:
-		var a := TAU * _w_h(k * 7 + i, 1)
-		var o := Vector3(x + (_w_h(k + i * 3, 2) - 0.5) * 2.0 * spread, y, z + (_w_h(k + i * 5, 3) - 0.5) * 2.0 * spread)
-		var side := Vector3(cos(a), 0, sin(a)) * h * 0.105
-		var tip := o + Vector3(-sin(a) * h * 0.45, h * (0.7 + 0.5 * _w_h(k + i, 4)), cos(a) * h * 0.45)
-		Props.blade(b, o, tip, side, col.darkened(0.32), col.lightened(0.18 * _w_h(k + i, 5)), 0.76)
+## Tuft of grass: a soft little cushion. (splay: how far its blades lean out)
+static func _w_blades(b: MB, x: float, y: float, z: float, n: int, h: float, k: int, col := W_GRASS, spread := 0.05, splay := 0.8) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = k * 131 + 7
+	var still := b.sway
+	b.sway = maxf(still, 0.5)
+	var top := Bodies.enter(b)
+	if top:
+		Bodies.blades(b.bodies, x, y, z, n, h, k, spread)
+	Green.cushion(b, Vector3(x, y, z), spread * 0.95, h * 1.08, n * 4, maxf(0.0065, h * 0.055), col.darkened(0.36), col.lightened(0.14), own, splay)
+	if top:
+		Bodies.leave(b)
+	b.sway = still
 
 ## Flames: two nested teardrops.
 static func _w_flame(b: MB, x: float, y: float, z: float, s := 1.0) -> void:

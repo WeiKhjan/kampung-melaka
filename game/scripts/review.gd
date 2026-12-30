@@ -5149,6 +5149,10 @@ static func check_feel(m: Node) -> void:
 	ui.confirm_place()
 	b = g.occ.get(at)
 	ok.call("a house put down buzzes once", b != null and g.works.is_site(b) and Feel.buzzed == n + 1 and Feel.buzz_ms == Feel.BUZZ)
+	var plan := "%s%d/%d" % [b.id, b.lvl, b.variant]
+	Solid._all.erase(plan)   # (the first of its kind: nobody has walked up to one yet)
+	m.walk.stand(Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5), 0.0)
+	ok.call("and can be walked up to while it is being built", b.mesh == null and Solid._all.has(plan))
 	for step: String in ["finished", "raised"]:
 		if step == "raised":
 			g.pop = maxi(g.pop, 30)

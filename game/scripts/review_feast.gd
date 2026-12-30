@@ -51,13 +51,25 @@ static func check(m: Node) -> void:
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
 	await _frames(m, 10)
-	await _decor(m, g, f)
-	await _scenes(m, g, f)
-	await _flood(m, g, f)
-	await _grave(m, g, f)
-	await _banquet(m, g, f)
+	if m.arg("only") == "ghost":
+		await _ghost(m, g, f)
+		print("FEAST all well" if bad.is_empty() else "FEAST %d wrong" % bad.size())
+		return
+	if m.arg("only") == "mat":
+		await _mat(m, g, f)
+		print("FEAST all well" if bad.is_empty() else "FEAST %d wrong" % bad.size())
+		return
+	if m.arg("only") == "":   # (--only=tamil: the stories of the Tamil feasts alone, while working on them)
+		await _decor(m, g, f)
+		await _scenes(m, g, f)
+		await _flood(m, g, f)
+		await _grave(m, g, f)
+		await _banquet(m, g, f)
+	await ReviewTamil.check(m, _ok)
 	_family(g)
 	_child(g)
+	await _ghost(m, g, f)
+	await _mat(m, g, f)
 	print("FEAST all well" if bad.is_empty() else "FEAST %d wrong: %s" % [bad.size(), ", ".join(bad)])
 
 ## The lamps before a house go with it.
@@ -99,6 +111,22 @@ static func _scenes(m: Node, g: Game, f: Festival) -> void:
 	_ok(a != null, "a scene at the hall on the feast day")
 	if a == null:
 		return
+	var merry: Array[Festival.Part] = []
+	for p in a.parts:
+		if p.extra == "" and p.u.role == "villager" and merry.size() < 4:
+			merry.append(p)
+			p.u.pos = g.door(p.u.home if p.u.home != null else g.find("istana"))
+			p.u.tipsy = D.CUPS_MAX
+			p.u.tip_next = 1.0
+			f.send(p, p.goal, a.v)
+	var secs := 0.0
+	while secs < 90.0 and merry.any(func(p: Festival.Part) -> bool: return a.parts.has(p) and p.mode == Festival.GO):
+		g.sky.t = 0.4
+		secs += await Review._frame(m)
+	var there := merry.filter(func(p: Festival.Part) -> bool: return p.mode == Festival.AT).size()
+	_ok(merry.size() > 0 and there == merry.size(), "whoever comes to it from their cups gets there: %d of %d, in %d s" % [there, merry.size(), int(secs)])
+	for p in merry:
+		p.u.tipsy = 0
 	var n := a.parts.size()
 	var at := _elsewhere(g, hall)
 	_ok(at.x >= 0 and g.move(hall, at.x, at.y), "the hall is moved in the middle of it")
@@ -261,3 +289,242 @@ static func _child(g: Game) -> void:
 	ks._refill()
 	var u := ks.unit("k")
 	_ok(u != null and ks.grown == (u.age != 0), "the new child of the story is not said to have grown up")
+
+## Another day, at this hour, with everybody on their marks.
+static func _day(m: Node, day: int, hour: float) -> void:
+	var g: Game = m.game
+	if hour < g.sky.t:   # (a clock that goes back means a new morning, and the game counts a day on by itself)
+		g.day = day - 1
+		g.sky.t = 0.001
+		await _frames(m, 3)
+	g.day = day
+	g.sky.t = hour
+	g.fest._slow = 0.0
+	await _frames(m, 2)
+	g.fest.snap_for = 3
+	await _frames(m, 8)
+	_ok(g.day == day, "day %d, %.2f" % [day, hour])
+
+## Gawai at the longhouse: the night of the long mat, the mat that lies there through the feast, the fire of the
+## evening, the morning it is rolled up; the thing that goes from hand to hand along the row.
+static func _mat(m: Node, g: Game, f: Festival) -> void:
+	f.stop_all(true)
+	f.forced = ""
+	var low := Prefs.low
+	Prefs.low = false
+	var eve := g.day + 1
+	while str(f.on_day(eve + 1).get("id", "")) != "gawai" and eve < g.day + 90:
+		eve += 1
+	await _day(m, eve, 0.45)
+	var a: LongMat.Eve = null   # (Kaamatan has its own evening on the same day)
+	for x: Festival.Act in f.acts:
+		a = x as LongMat.Eve if x is LongMat.Eve else a
+	var home := LongMat.house(f)
+	_ok(a != null and home != null and a.b == home, "on the eve of Gawai the night of the long mat is held at the longhouse")
+	if a == null or home == null:
+		Prefs.low = low
+		return
+	_ok(a.where() != Vector3.ZERO and a.topic == "mat" and a.role.size() >= 13, "the camera and the talk find it; %d people have a part" % a.role.size())
+	a.jump(LongMat.LAID + 0.5)
+	await _frames(m, 6)
+	var up := 0
+	for r: String in a.role:
+		var p := a.part(r)
+		up += int(p != null and absf(p.u.node.position.y - g.terrain.walk_y(p.u.pos.x, p.u.pos.y) - a.fy) < 0.05)
+	_ok(is_equal_approx(a.road.out, a.road.n) and up == a.role.size(), "%d mats lie end to end, and %d of %d stand on the floor of the gallery" % [int(a.road.out), up, a.role.size()])
+	a.jump(LongMat.TIP + 2.2)
+	await _frames(m, 6)
+	var down := 0
+	for j: MeshInstance3D in a.junk:
+		down += int(j.visible and j.position.y < a.deck_at(0.0, 0.0, 1.3).y - 0.3)
+	var threw := a.throws.filter(func(e: Array) -> bool: return e[0] != "U" and a.part(e[0]) != null).size()   # (in a small kampung a door may stay shut)
+	_ok(down == threw and down >= 2, "%d things out of the basket of greed lie on the ground, and the good pot is not among them" % down)
+	a.jump(LongMat.WALK - 2.0)
+	await _frames(m, 6)
+	_ok(a.plates.visible_instance_count == 7 and a.food.visible_instance_count == 35, "seven plates, with %d pinches on them" % a.food.visible_instance_count)
+	# the cup: from hand to hand, each in turn, without a leap
+	a.jump(LongMat.CUP - 0.4)
+	var here := a.row.filter(func(r: String) -> bool: return a.part(r) != null)   # (whoever is missing is passed over)
+	var seen: Array = []
+	var leap := 0.0
+	var far := 0.0
+	var was := Vector3.INF
+	var cup := a.pass_on_.runs.size() - 1
+	for step in 460:   # (23 seconds at the most)
+		if a.over or a.clock >= minf(a.pass_on_.over(cup) - 0.8, LongMat.DANCE):
+			break
+		await _frames(m, 3)
+		var who := a.pass_on_.holder(cup, a.clock)
+		if who != "" and (seen.is_empty() or seen[-1] != who):
+			seen.append(who)
+		if was != Vector3.INF:
+			leap = maxf(leap, was.distance_to(a.cup.position))
+		was = a.cup.position
+		if who != "":
+			far = maxf(far, was.distance_to(a.part(who).u.node.position + Vector3(0, 0.25, 0)))
+	_ok(seen == here and here.size() >= 5 and leap < 0.12 and far < 0.32, "one cup goes along the row: %s; never farther than %.2f from who has it, at most %.2f in a twentieth of a second" % [" ".join(seen), far, leap])
+	var toast := 0
+	for x: Festival.Act in f.acts:
+		for p in x.parts:
+			toast += int(p.anim == "tuak_toast" or p.anim == "doa")
+	_ok(toast == 0, "nobody drinks for show, and nobody lifts their palms in a prayer of others: %d" % toast)
+	# the day of the feast: the mat lies there, a fire in the evening and nothing in the sky
+	await _day(m, eve + 1, 0.3)
+	_ok(LongMat.Lying.there(f) != null, "through the feast the mat lies on the gallery")
+	await _day(m, eve + 1, 0.55)
+	var fire := f.act("bonfire") as HarvestFire.Round
+	_ok(fire != null and f.act("fw") == null and fire.solid.size() == 2, "in the evening people sit round a fire, and there are no fireworks")
+	if fire != null:
+		fire.jump(HarvestFire.LOGS[0] + 2.0)
+		await _frames(m, 4)
+		_ok(fire.fire.heat > 0.8, "it burns: %.2f" % fire.fire.heat)
+	# the morning after
+	await _day(m, eve + 2, 0.03)
+	var roll: LongMat.After = null
+	for x: Festival.Act in f.acts:
+		roll = x as LongMat.After if x is LongMat.After else roll
+	_ok(roll != null and LongMat.Lying.there(f) == null, "the morning after, the same mat is rolled up")
+	if roll != null:
+		roll.jump(24.0)
+		await _frames(m, 4)
+		_ok(roll.road.out < 0.01 and roll.cover.visible, "...all of it, and the gong is covered")
+	f.stop_all(true)
+	await _frames(m, 4)
+	_ok(LongMat.Lying.there(f) == null and home.mesh.mesh == Models.mesh(home.id, home.lvl, home.variant), "the gallery is as it was before")
+	# without a house to look into: on open ground
+	home.flip = not home.flip
+	var plain := LongMat.night(f) as LongMat.Eve
+	_ok(plain != null and plain.b == null and plain.keep.size() == 7, "a longhouse that turns its back: the same on open ground")
+	home.flip = not home.flip
+	Prefs.low = low
+
+## The Hungry Ghost feast: the glove puppets play, joss paper is fed to the fire and burns away, by the right people, and
+## nothing is left of either afterwards.
+static func _ghost(m: Node, g: Game, f: Festival) -> void:
+	var calm := g.peace   # (pirates would send everybody home)
+	g.set_peace(true)
+	var fires: int = g.haz.fires.size()
+	var stats := int(g.stats.get("fires", 0))
+	await _to(m, "ghost", 0.5)
+	var stage: PotehiShow.Stage = f.act("main") as PotehiShow.Stage
+	var homes: Array = f.acts.filter(func(a: Festival.Act) -> bool: return a is JossFire.Yard)
+	_ok(stage != null and not homes.is_empty(), "a puppet stage and %d households at their fires" % homes.size())
+	if stage == null or homes.is_empty():
+		return
+	var tour := false
+	for a: Festival.Act in f.acts:
+		tour = tour or (a.key == "show" and a.where() != Vector3.ZERO)
+	_ok(tour, "the camera's tour finds the fires too")
+	var first: Array = homes.map(func(a: JossFire.Yard) -> JossFire: return a.fire)
+	var from := {}
+	var till := {}
+	var turned := {}
+	for k in 420:   # 42 seconds of it
+		await _frames(m, 6)
+		if not is_instance_valid(stage.show):
+			break
+		for d: PotehiShow.Doll in stage.show.dolls.values():
+			if d.up > 0.5:
+				from[d.id] = minf(from.get(d.id, 9.0), d.x)
+				till[d.id] = maxf(till.get(d.id, -9.0), d.x)
+				turned[d.id] = maxf(turned.get(d.id, 0.0), absf(d.turn))
+	var walked := 0
+	for id: String in from:
+		walked += int(float(till[id]) - float(from[id]) > 0.1 and float(turned[id]) > 0.2)
+	_ok(walked >= 2, "%d puppets walk about on the stage and turn to each other, %d scenes so far: %s" % [walked, stage.show.told.size(), ", ".join(stage.show.told)])
+	var hands := 0
+	var front := 0
+	for p in stage.parts:
+		hands += int(p.anim == "ph_hands" and p.mode == Festival.AT)
+		for x: float in [0.4, 1.0, 1.5, 2.0, 2.6]:
+			front += int(p.mode == Festival.AT and p.u.pos.distance_to(stage.v.at(x, 2.12)) < 0.2)
+	_ok(hands == 2 and front == 0, "%d puppeteers under the stage, %d people on the stools in front" % [hands, front])
+	stage.show.begin("duel", "scholar", "general")
+	await _frames(m, 720)
+	var fell := stage.show.falls
+	stage.show.begin("fall")
+	await _frames(m, 720)
+	_ok(stage.show.blows >= 3 and stage.show.falls > fell, "a duel of %d blows, and %d falls" % [stage.show.blows, stage.show.falls])
+	var fed := 0
+	var gone := 0
+	var sticks := 0
+	var low := 9.0
+	var wrong: PackedStringArray = []
+	var on := 0
+	for a: JossFire.Yard in homes:
+		fed += a.fire.fed
+		gone += a.fire.burnt
+		sticks += a.fire.planted
+		low = minf(low, a.fire.heat)
+		on += int(g.occ.has(Vector2i(floori(a.fire.position.x), floori(a.fire.position.z))))
+		_burners(a, wrong)
+	_ok(fed >= 8 * homes.size() and gone >= fed - 5 * homes.size() and sticks >= 1 and low > 0.9, "%d sheets given by hand, %d of them burnt away, %d times joss sticks planted, the fires at %.2f" % [fed, gone, sticks, low])
+	_ok(wrong.is_empty(), "only the community whose custom it is burns and stirs, in its own dress %s" % ", ".join(wrong))
+	_ok(on == 0 and g.haz.fires.size() == fires and int(g.stats.get("fires", 0)) == stats, "no fire on a path or under a roof, and no house has caught")
+	# rain: an umbrella over a low fire
+	g.sky._peak = 0.6
+	g.sky.raining = true
+	g.sky.rain_left = 1e9
+	g.sky.rain_strength = 0.6
+	await _frames(m, 480)
+	var cover := 0
+	for p in homes[0].parts:
+		cover += int(p.anim == "joss_cover")
+	_ok(cover == 1 and homes[0].fire.heat > 0.3 and homes[0].fire.heat < 0.75, "in the rain it burns low, at %.2f, under an umbrella" % homes[0].fire.heat)
+	g.sky.raining = false
+	g.sky.rain_strength = 0.0
+	g.sky.rain_left = 0.0
+	g.sky.next_rain = 9999.0
+	# it is over
+	var people: Array = []
+	for a: Festival.Act in [stage] + homes:
+		for p in a.parts:
+			if p.extra == "":
+				people.append(p.u)
+	g.sky.t = 0.66
+	await _look(m)
+	var busy := {}   # (the evening's talk or a game of congkak may have asked them at once)
+	for a: Festival.Act in f.acts:
+		for p in a.parts:
+			busy[p.u] = true
+	var held := people.filter(func(u: Agents.Unit) -> bool: return u.director == f and not busy.has(u)).size()
+	await _frames(m, 1500)
+	var left := first.filter(func(x: Variant) -> bool: return is_instance_valid(x)).size()
+	var bare := 0
+	for a: JossFire.Yard in homes:
+		var t := Vector2i(floori(a.mid.x), floori(a.mid.z))
+		bare += int(g.terrain._hidden.has(t.y * Terrain.N + t.x))
+	_ok(people.size() >= 5 and held == 0 and left == 0 and bare == 0, "over: of %d villagers %d still held, %d fires left, %d patches without their grass" % [people.size(), held, left, bare])
+	# hardly anybody of the community is free, and everybody in the clothes of a trade; and the saving mode
+	var kinds := {}
+	for u in g.agents.folk:
+		if u.comm == "cina":
+			kinds[u] = u.kind
+			u.kind = "pemburu"
+	var saver := Prefs.low
+	Prefs.low = true
+	g.sky.t = 0.02   # (the next morning; the clock is not turned back within a day)
+	await _frames(m, 4)
+	await _to(m, "ghost", 0.5)
+	homes = f.acts.filter(func(a: Festival.Act) -> bool: return a is JossFire.Yard)
+	stage = f.act("main") as PotehiShow.Stage
+	await _frames(m, 1000)
+	wrong = []
+	var n := 0
+	fed = 0
+	for a: JossFire.Yard in homes:
+		_burners(a, wrong)
+		n += a.parts.size()
+		fed += a.fire.fed
+	_ok(n >= 1 and wrong.is_empty() and fed >= 2 and stage != null and stage.show.told.size() >= 1, "with few of them free, and saving: a smaller family of %d, nobody else's people %s, %d sheets, %d scenes" % [n, ", ".join(wrong), fed, stage.show.told.size() if stage != null else 0])
+	for u: Agents.Unit in kinds:
+		u.kind = kinds[u]
+	Prefs.low = saver
+	g.set_peace(calm)
+	f.stop_all(true)
+	await _frames(m, 4)
+
+static func _burners(a: JossFire.Yard, wrong: PackedStringArray) -> void:
+	for p in a.parts:
+		if p.anim in ["joss_feed", "joss_stir", "joss_cover", "joss_fold", "joss_pray"] and (p.u.comm != "cina" or not p.u.kind.begins_with("cina")):
+			wrong.append("%s: %s, %s" % [p.anim, p.u.comm, p.u.kind])

@@ -404,9 +404,9 @@ const CARDS := {
 		"group": "building",
 		"title": ["达雅节庆场", "The Gawai Ground", "Laman Gawai"],
 		"body": [
-			"对砂拉越的伊班族来说，犀鸟（kenyalang）是人间与天界之间的信使。在最隆重的节庆之一「犀鸟节」（Gawai Kenyalang）上，人们把一只彩绘的木雕犀鸟竖在高高的柱子上，让它把长屋的心意带到天上。砂拉越至今仍被称为「犀鸟之乡」。",
-			"To the Iban of Sarawak the rhinoceros hornbill, kenyalang, is a messenger between people and the world above. For one of their grandest festivals, Gawai Kenyalang, a carved and painted hornbill is raised on a tall pole to carry the longhouse's wishes skyward. Sarawak is still called the Land of the Hornbills.",
-			"Bagi orang Iban di Sarawak, burung kenyalang ialah utusan antara manusia dengan alam atas. Dalam Gawai Kenyalang, antara perayaan mereka yang paling besar, sebuah ukiran kenyalang yang dicat indah dinaikkan ke atas tiang tinggi untuk membawa hajat rumah panjang ke langit. Sarawak masih digelar Bumi Kenyalang.",
+			"伊班族收完稻子，就在这里跳舞、招待客人。场上的小树「兰雅伊」（ranyai）挂着食物和饮料，跳舞的人绕着它走，取下一样，再把位子让给下一个。高处的木雕犀鸟（kenyalang）是伊班人十分看重的鸟；为它而办的「犀鸟节」是另一种更隆重的庆典，不属于收成。",
+			"When the rice is in, the Iban dance here and welcome their guests. Food and drink hang on the ranyai, a little tree; a dancer goes round it, takes something down and hands the turn to the next. The carved bird above is the kenyalang, the rhinoceros hornbill, which the Iban hold in high honour. The great festival named after it, Gawai Kenyalang, is a different one and not a harvest feast.",
+			"Selepas padi disimpan, orang Iban menari dan menyambut tetamu di sini. Makanan dan minuman digantung pada ranyai, sebatang pokok kecil; penari mengelilinginya, mengambil sesuatu, lalu memberi giliran kepada orang seterusnya. Ukiran di atas ialah kenyalang, burung yang sangat dimuliakan oleh orang Iban. Gawai Kenyalang yang memakai namanya ialah perayaan besar yang lain, bukan pesta menuai.",
 		],
 		"era": [
 			"十五世纪时，伊班族住在婆罗洲的大河两岸，离满剌加很远；游戏让马来西亚各族同住一个甘榜。",
@@ -421,6 +421,11 @@ const CARDS := {
 			"伊班族的长屋，就是整个村子同住一个屋檐下。每家有自己的房间（bilik），房门都朝向「鲁艾」（ruai）——一条贯穿全屋的有盖长廊，大家在这里干活、聊天、招待客人、举行庆典。屋外还有一道露天平台（tanju），用来晒稻谷。",
 			"An Iban longhouse is a whole village under one roof. Each family has its own room, the bilik, opening onto the ruai, a covered gallery running the full length of the house where people work, talk, receive guests and hold their festivals. Outside lies the tanju, an open deck for drying rice.",
 			"Rumah panjang Iban ialah sebuah kampung di bawah satu bumbung. Setiap keluarga mempunyai bilik sendiri yang pintunya menghadap ruai, iaitu serambi berbumbung sepanjang rumah, tempat orang bekerja, berbual, menyambut tetamu dan mengadakan gawai. Di luarnya terdapat tanju, pelantar terbuka untuk menjemur padi.",
+		],
+		"era": [
+			"十五世纪时，伊班人多半还住在更南边的河流；他们搬到拉让江一带，是后来几个世纪的事。这座长屋是为了让大家认识他们的生活。",
+			"In the 15th century most Iban still lived on rivers farther south; they moved to the Rajang in later centuries. The longhouse stands here so that you can come to know their way of life.",
+			"Pada abad ke-15 kebanyakan orang Iban masih tinggal di sungai-sungai yang lebih ke selatan; mereka berpindah ke Batang Rajang pada abad-abad kemudian. Rumah panjang ini ada di sini supaya anda mengenali cara hidup mereka.",
 		],
 	},
 	"tabib": {
@@ -565,9 +570,9 @@ const CARDS := {
 		"group": "festival",
 		"title": ["丰收节", "Pesta Kaamatan", "Pesta Kaamatan"],
 		"body": [
-			"丰收节（Pesta Kaamatan）是卡达山杜顺族庆祝稻米收成的节日。传说在一场大饥荒中，造物神基诺因安的女儿胡米诺顿甘愿牺牲自己，让稻米从她的身体里长出来。人们以「丰收皇后」（Unduk Ngadau）选美纪念她，并张开双臂像飞鸟一样跳起苏玛绍舞。",
-			"Pesta Kaamatan is the Kadazan-Dusun harvest festival. Legend says that in a time of famine Huminodun, daughter of the creator Kinoingan, gave up her life so that rice could grow from her body. She is remembered in the Unduk Ngadau pageant, and the people dance the sumazau with arms spread like soaring birds.",
-			"Pesta Kaamatan ialah perayaan menuai masyarakat Kadazan-Dusun. Menurut legenda, pada suatu musim kebuluran, Huminodun, puteri Kinoingan sang pencipta, mengorbankan dirinya supaya padi tumbuh daripada jasadnya. Pengorbanannya dikenang dalam pertandingan Unduk Ngadau, dan orang ramai menari sumazau dengan tangan terbuka seperti burung yang melayang.",
+			"丰收节（Pesta Kaamatan）是卡达山杜顺族庆祝稻米收成的节日。传说在一场大饥荒中，造物神基诺因安的女儿胡米诺顿甘愿牺牲自己，让稻米从她的身体里长出来。今天，庆典上还选出「丰收皇后」（Unduk Ngadau）来纪念她。大家随着锣声张开双臂像飞鸟一样跳起苏玛绍舞。",
+			"Pesta Kaamatan is the Kadazan-Dusun harvest festival. Legend says that in a time of famine Huminodun, daughter of the creator Kinoingan, gave up her life so that rice could grow from her body. To the sound of gongs people dance the sumazau with arms spread like soaring birds. Today she is also remembered in the Unduk Ngadau pageant.",
+			"Pesta Kaamatan ialah perayaan menuai masyarakat Kadazan-Dusun. Menurut legenda, pada suatu musim kebuluran, Huminodun, puteri Kinoingan sang pencipta, mengorbankan dirinya supaya padi tumbuh daripada jasadnya. Mengikut paluan gong, orang ramai menari sumazau dengan tangan terbuka seperti burung yang melayang. Pada masa kini pengorbanannya turut dikenang dalam pertandingan Unduk Ngadau.",
 		],
 		"era": [
 			"全州性的丰收节庆典是1960年才开始、每年五月举行的；收成的祭仪本身则古老得多。",
@@ -579,14 +584,14 @@ const CARDS := {
 		"group": "festival",
 		"title": ["达雅节", "Gawai Dayak", "Gawai Dayak"],
 		"body": [
-			"达雅节（Gawai Dayak）是砂拉越伊班族、比达友族等达雅各族在稻米收成后的感恩节庆。节日以「米令」（miring）祭礼揭开序幕，把食物供奉给神灵和祖先；接着是喝米酒、跳雅吉舞，长屋之间互相拜访。大家见面互道「Gayu guru, gerai nyamai」，意思是长命百岁、健康安乐。",
-			"Gawai Dayak is the thanksgiving of Sarawak's Iban, Bidayuh and other Dayak peoples at the end of the rice harvest. It opens with miring, offerings of food laid out for the gods and ancestors, and goes on with tuak rice wine, the ngajat dance and visits between longhouses. The greeting is 'Gayu guru, gerai nyamai': long life, health and comfort.",
-			"Gawai Dayak ialah perayaan kesyukuran kaum Iban, Bidayuh dan suku Dayak lain di Sarawak selepas musim menuai. Perayaan dibuka dengan miring, iaitu persembahan makanan untuk para dewa dan roh nenek moyang, lalu disambung dengan tuak, tarian ngajat dan kunjungan dari rumah panjang ke rumah panjang. Ucapannya 'Gayu guru, gerai nyamai': panjang umur, sihat dan senang.",
+			"达雅节（Gawai Dayak）是砂拉越伊班族、比达友族等达雅各族在稻米收成后的感恩节庆。前一晚，席子在长廊上一张接一张铺成一条；一只篮子拖过每家门前，大家把破旧的东西连同贪心丢进去；接着在一盘盘「米令」（miring）里放上食物，敬神灵和祖先；夜深时一声锣响，长寿水传过整排人，互祝平安。当天跳雅吉舞、招待客人；席子卷起来，节日就结束了。大家见面互道「Gayu guru, gerai nyamai」，意思是长命百岁、健康安乐。",
+			"Gawai Dayak is the thanksgiving of Sarawak's Iban, Bidayuh and other Dayak peoples at the end of the rice harvest. On the eve mats are joined into one along the gallery; a basket is dragged past every door, and worn-out things go into it together with greed; then plates of food, miring, are filled for the gods and ancestors; and late at night a gong sounds, and the water of long life goes along the row. On the day there is the ngajat dance and an open door for guests, and when the mat is rolled up, the feast is over. The greeting is 'Gayu guru, gerai nyamai': long life, health and comfort.",
+			"Gawai Dayak ialah perayaan kesyukuran kaum Iban, Bidayuh dan suku Dayak lain di Sarawak selepas musim menuai. Pada malam sebelumnya tikar disambung menjadi satu di sepanjang ruai; sebuah bakul diheret melalui setiap pintu, dan barang buruk dibuang ke dalamnya bersama sifat tamak; kemudian piring-piring miring diisi dengan makanan untuk para dewa dan nenek moyang; lewat malam gong berbunyi, dan air panjang umur berpindah tangan sepanjang barisan. Pada harinya ada tarian ngajat dan tetamu disambut; apabila tikar digulung, tamatlah perayaan. Ucapannya 'Gayu guru, gerai nyamai': panjang umur, sihat dan senang.",
 		],
 		"era": [
-			"达雅节自1965年起定在每年6月1日公开庆祝；在那之前，各座长屋早就各自举行丰收祭了。",
-			"Gawai Dayak has been a public festival on 1 June since 1965; each longhouse held its own harvest gawai long before.",
-			"Gawai Dayak disambut secara rasmi pada 1 Jun sejak tahun 1965; sebelum itu setiap rumah panjang mengadakan gawai menuainya sendiri.",
+			"达雅节自1965年起定在每年6月1日公开庆祝；在那之前，各座长屋早就各自举行丰收祭了。这里把几条河的习俗合在一个晚上，各地的做法不尽相同。",
+			"Gawai Dayak has been a public festival on 1 June since 1965; each longhouse held its own harvest gawai long before. The evening shown here brings customs of several rivers together; every house has its own way.",
+			"Gawai Dayak disambut secara rasmi pada 1 Jun sejak tahun 1965; sebelum itu setiap rumah panjang mengadakan gawai menuainya sendiri. Malam yang ditunjukkan di sini menghimpunkan adat beberapa batang sungai; setiap rumah ada caranya sendiri.",
 		],
 	},
 	"open_house": {
@@ -1242,9 +1247,9 @@ const CARDS := {
 		"group": "game",
 		"title": ["雅吉舞", "Ngajat", "Ngajat"],
 		"body": [
-			"雅吉舞（ngajat）是伊班族的舞蹈。男舞者头戴羽冠，手持盾牌和长刀，步伐缓慢而警觉，又忽然纵身一跃，像战士，也像展翅的犀鸟；女舞者则在一旁踏着细碎流畅的舞步。在「舂臼舞」（ngajat lesong）里，舞者还要用牙齿咬起一个沉重的木制舂米臼。",
-			"Ngajat is the dance of the Iban. A man in a feathered headdress, with shield and sword, moves in slow, watchful steps that suddenly break into leaps, like a warrior or a hornbill in flight; women dance with small, flowing steps beside him. In ngajat lesong a dancer lifts a heavy wooden rice mortar with his teeth.",
-			"Ngajat ialah tarian orang Iban. Penari lelaki yang bertopi bulu burung serta membawa perisai dan parang ilang melangkah perlahan dan berwaspada, kemudian tiba-tiba melompat, seperti pahlawan atau kenyalang yang terbang; penari wanita pula menari dengan langkah halus dan lembut di sisinya. Dalam ngajat lesong, penari mengangkat lesung kayu yang berat dengan giginya.",
+			"雅吉舞（ngajat）是伊班族的舞蹈。男舞者头戴羽冠，步伐缓慢而警觉，又忽然纵身一跃；据说舞步学的是林中的大鸟（burung ruai）和八哥。女舞者则在一旁踏着细碎流畅的舞步。在「舂臼舞」（ngajat lesong）里，舞者还要用牙齿咬起一个沉重的木制舂米臼。",
+			"Ngajat is the dance of the Iban. A man in a feathered headdress moves in slow, watchful steps that suddenly break into leaps; the steps are said to come from the great argus and the hill myna of the forest. Gongs and a drum lead him. Women dance with small, flowing steps beside him. In ngajat lesong a dancer lifts a heavy wooden rice mortar with his teeth.",
+			"Ngajat ialah tarian orang Iban. Penari lelaki yang bertopi bulu burung melangkah perlahan dan berwaspada, kemudian tiba-tiba melompat; langkahnya dikatakan meniru burung ruai dan burung tiong di rimba. Gong dan gendang mengiringinya. Penari wanita pula menari dengan langkah halus dan lembut di sisinya. Dalam ngajat lesong, penari mengangkat lesung kayu yang berat dengan giginya.",
 		],
 	},
 	# ───────────────────────── wildlife ─────────────────────────

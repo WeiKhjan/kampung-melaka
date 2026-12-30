@@ -342,7 +342,7 @@ func _make_meshes() -> void:
 static func _kertas(b: MB, rng: RandomNumberGenerator) -> void:
 	b.sway = 0.35
 	var pal := [Props._tone(Color.from_hsv(0.3, 0.68, 0.25)), Props._tone(Color.from_hsv(0.28, 0.6, 0.5)), Props._tone(Color.from_hsv(0.25, 0.55, 0.7))]
-	Props._mass(b, Vector3(0, 0.11, 0), Vector3(0.17, 0.12, 0.17), 14, 0.15, pal, 0.0, 0.3, rng, 5, true)
+	Props._mass(b, Vector3(0, 0.11, 0), Vector3(0.17, 0.12, 0.17), 14, 0.15, pal, 0.0, 0.3, rng, 5)
 	var turn := rng.randf() * TAU
 	for i in 5:
 		var a := turn + TAU * i / 5.0 + rng.randf_range(-0.3, 0.3)

@@ -900,7 +900,7 @@ func open_near(p: Vector2, r: float) -> Vector2:
 		if g.is_solid(s) or g.terrain.tile(s.x, s.y) == Terrain.JUNGLE:
 			continue
 		var at := g.terrain.clear_of(Vector2(t.x + 0.5, t.y + 0.5).lerp(q, 0.4), 0.3)   # stand
-		if _tile(at) != t and (g.occ.has(_tile(at)) or not g.terrain.bars(at, 0.2).is_empty()):
+		if _tile(at) != t and (g.occ.has(_tile(at)) or not g.terrain.bars(at, 0.2).is_empty()) or g.terrain.by_laid(at, 0.6):
 			continue
 		return at
 	return Vector2.INF
@@ -1152,6 +1152,8 @@ func _gait(u: Unit) -> String:
 
 ## tavern: the way home is not walked in one go. true = standing just now (see _tipsy_stop).
 func _tipsy_way(u: Unit, dt: float) -> bool:
+	if u.director == g.fest and g.run == null:
+		return false   # (called to a feast or a funeral: nobody plays the stop out there, they would stand for good)
 	if u.tip_t > 0.0:
 		return true
 	if u.role != "villager" or u.visit != null or u.pi >= u.path.size() - 1 or u.vel < 0.2:
@@ -1758,7 +1760,9 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		u.node.visible = true
 		_hunter(u, dt, b)
 		return
-	if night and _early(u):
+	# (who is still on the way to bed goes there first: _morning would set them before their door, or leave them standing
+	# in the middle of a step while others of the house are up. A Cabaran run goes as it always went.)
+	if night and _early(u) and (g.run != null or not u.state in ["home", "dusk", "enter"]):
 		_morning(u, dt)
 		return
 	if night:
@@ -2133,6 +2137,20 @@ func _rouse(u: Unit) -> void:
 	if u.state == "sleep" or u.state == "home":
 		u.state = "idle"
 		u.timer = 0.0
+		u.node.visible = true
+	elif g.run == null:   # (a Cabaran run goes as it always went)
+		rehouse(u)
+
+## Somebody at the door of a house that is no longer there, or no longer theirs, stands on the ground again and finds the
+## new way: from the old steps they would walk through the air to the new door.
+func rehouse(u: Unit) -> void:
+	if u.state in ["home", "dusk", "enter", "exit", "change"]:
+		u.state = "idle"
+		u.timer = 0.0
+		u.lift = 0.0
+		u.swap = false
+		u.path = PackedVector2Array()
+		u.pi = 0
 		u.node.visible = true
 
 ## Leaving a job: anything in their arms goes straight into storage.
