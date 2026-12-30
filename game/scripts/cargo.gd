@@ -836,10 +836,7 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 			for k in 2 + s:   # nasi bungkus
 				var a := 0.9 + k * 0.62
 				b.cyl(0.002, 0.03, 0.045, cos(a) * 0.074, 0.014, sin(a) * 0.074 + 0.004, LEAFC.lightened(0.1 * (k % 2)), MB.LEAF, 4, Vector3(0, a, 0))
-			for k in 2 + mini(s, 1):   # steam
-				var x := -0.03 + k * 0.035
-				var y := 0.03 + rr * 1.05
-				b.tube(PackedVector3Array([Vector3(x, y, -0.02), Vector3(x + 0.012, y + 0.022, -0.02), Vector3(x - 0.01, y + 0.045, -0.015), Vector3(x + 0.008, y + 0.07, -0.02)]), 0.0045, Color(0.97, 0.97, 0.95), MB.COL, 3, 0.002)
+			b.smoke(0, 0.026 + rr * 1.05, -0.012, Smoke.STEAM, 0.34, 0.9)
 		"tuak":   # a stoneware jar of rice wine, stoppered with cloth
 			b.torus(0.088, 0.013, 0, 0.013, 0, CANE.darkened(0.15), MB.WEAVE, 9, 4)   # on its ring of rattan
 			_jar(b, o, Vector3.ZERO, 0.86 + 0.12 * s, Color(0.42, 0.26, 0.16), true)

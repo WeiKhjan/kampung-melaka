@@ -28,6 +28,10 @@ static func install() -> void:
 	Anim.register_item("mk_cloth", _cloth, "both")
 	Anim.register_item("mk_pot", _pot, "both")
 	Anim.register_item("mk_leaf", _leaf, "both")
+	Anim.register_item("mk_bowl", _bowl, "l")
+	Anim.register_item("mk_scoop", _scoop, "r")
+	Anim.register("mk_weigh", {"fn": _weigh, "len": 8.0, "items": {"l": "mk_bowl", "r": "mk_scoop"}, "face": "focus"})
+	Anim.register("mk_tally", {"fn": _tally, "len": 6.0, "items": {"prop": "count_top", "prop2": "coin"}, "face": "focus"})
 	Anim.register("mk_browse", {"fn": _browse, "len": 7.0, "face": "focus"})
 	Anim.register("mk_pick", {"fn": _pick, "len": 5.4, "loop": false, "face": "focus"})
 	Anim.register("mk_pay", {"fn": _pay, "len": 3.4, "loop": false, "face": "happy"})
@@ -94,7 +98,47 @@ static func _leaf() -> ArrayMesh:   # rice and something with it, wrapped in a b
 	b.box(0.012, 0.037, 0.069, 0, -0.019, 0, Color(0.82, 0.72, 0.46), MB.ROPE, Vector3(0, 0.1, 0))
 	return b.build()
 
+static func _bowl() -> ArrayMesh:   # half a coconut shell of rice, held under
+	var b := MB.new()
+	b.lathe(PackedVector2Array([Vector2(0.012, -0.012), Vector2(0.034, 0.002), Vector2(0.041, 0.024), Vector2(0.036, 0.024)]), 0, 0, 0.012, Color(0.38, 0.25, 0.16), MB.WOOD, 10)
+	b.sph(0.036, 0, 0.022, 0.012, Color(0.95, 0.92, 0.82), MB.EARTH, Vector3(1, 0.4, 1), 8, 4)
+	return b.build()
+
+static func _scoop() -> ArrayMesh:   # a small ladle of shell on a stick
+	var b := MB.new()
+	b.tube(PackedVector3Array([Vector3(0, 0, -0.03), Vector3(0, 0.004, 0.05)]), 0.0045, Color(0.72, 0.56, 0.34), MB.BAMBOO, 5)
+	b.lathe(PackedVector2Array([Vector2(0.006, -0.012), Vector2(0.018, -0.002), Vector2(0.02, 0.008), Vector2(0.016, 0.008)]), 0, 0.004, 0.066, Color(0.42, 0.28, 0.18), MB.WOOD, 8)
+	return b.build()
+
 # ---------- how it is done ----------
+
+## At the scales on the counter: the near pan hangs before the right hand (ModelsMarket.PAN over the keeper's boards). A
+## scoop of rice out of the bowl, tipped into the pan, a look along the beam, a little more, and exactly right.
+static func _weigh(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var c := r.ph * 8.0
+	_stand(p, r, t)
+	var bowl := Vector3(0.05, 0.235, 0.135)
+	var pan := Vector3(-0.085, ModelsMarket.PAN - ModelsMarket.KEEP_Y + 0.06, 0.185)
+	var dip := maxf(Anim.hill(c, 0.2, 0.7, 0.9, 1.4), Anim.hill(c, 3.4, 3.8, 4.0, 4.5))
+	var pour := maxf(Anim.hill(c, 1.0, 1.6, 2.2, 2.7), Anim.hill(c, 4.2, 4.8, 5.3, 5.8))
+	var eye := maxf(Anim.hill(c, 2.4, 2.8, 3.2, 3.6), Anim.hill(c, 5.4, 5.9, 7.2, 7.7))
+	p[J.CHEST] = Vector3(0.06 + pour * 0.1, -pour * 0.12, 0)
+	p[J.HEAD] = Vector3(0.12 + dip * 0.12 - eye * 0.08, dip * 0.14 - pour * 0.16 - eye * 0.1, eye * 0.12)
+	Anim.hand(p, L, bowl, CHEST, 0.4)
+	Anim.hand(p, R, Vector3(-0.09, 0.24, 0.13).lerp(bowl + Vector3(-0.035, 0.055, -0.03), dip).lerp(pan, pour), CHEST, 0.4)
+	p[J.ITEM_R] = Vector3(0.35 * dip, 0.5 * dip, -1.1 * pour)
+	p[J.FACE] = Vector3(0.15, 0, -0.2 + eye * 0.4)
+	if c > 6.0 and c < 7.4:   # exactly right
+		p[J.HEAD].x += absf(sin((c - 6.0) * 6.0)) * 0.08
+		p[J.EXPR].x = 5.0
+
+## The day's takings, at the counter: the abacus and the book lie on it, and coins go from one pile to the other.
+static func _tally(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
+	AnimsWork._count(p, r, t, k)
+	var up := Vector3(0, ModelsMarket.TOP - ModelsMarket.KEEP_Y - 0.16, 0.02)
+	for j: int in [J.TGT_L, J.TGT_R, J.PROP_P, J.PROP2_P]:
+		p[j] += up
+	p[J.CHEST].x -= 0.08
 
 static func _stand(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
 	var s := 0.8 if r.skirt else 1.0

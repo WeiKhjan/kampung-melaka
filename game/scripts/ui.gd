@@ -283,9 +283,9 @@ func num(v: float) -> String:
 	if n >= 1000000:
 		return "%.1fM" % (floorf(n / 100000.0) / 10.0)   # (never more than there is)
 	if n >= 100000:
-		return "%.0fk" % (n / 1000.0)
+		return "%dk" % int(n / 1000.0)
 	if n >= 10000:
-		return "%.1fk" % (n / 1000.0)
+		return "%.1fk" % (floorf(n / 100.0) / 10.0)
 	return str(n)
 
 ## Makes any control answer a tap (not a swipe). With `scrolls` the press is also passed on, so that a list of
@@ -755,7 +755,7 @@ func rebuild() -> void:
 	root.theme = th
 	add_child(root)
 	var vs := root.get_viewport_rect().size
-	_wide = vs.x > vs.y
+	_wide = is_wide(vs)
 
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1144,9 +1144,14 @@ func _sides(s: Vector2) -> Vector2:
 			return Vector2(maxf(0.0, safe.position.x * k), maxf(0.0, (win.x - safe.end.x) * k))
 	return Vector2.ZERO
 
+## Is this screen laid out as a wide one? One that is nearly square (a folding phone turned on its side) has no room beside
+## things: it is laid out like an upright one.
+static func is_wide(s: Vector2) -> bool:
+	return s.x > s.y * 1.2
+
 func _layout() -> void:
 	var s := root.get_viewport_rect().size
-	if _vp != Vector2.ZERO and (s.x > s.y) != _wide:
+	if _vp != Vector2.ZERO and is_wide(s) != _wide:
 		_reflow()
 		return
 	_vp = s
@@ -1194,6 +1199,16 @@ func _layout() -> void:
 			_draw_sites()
 		elif cab_picking and (s.x > s.y) != _pick_wide:
 			rui.show_picker(_pick_back)
+
+## Does one of the chips, bars or notes of the game lie over this part of the picture? (What is said and shown over people's
+## heads keeps out from under them.)
+func under_chips(r: Rect2) -> bool:
+	for c: Node in hud.get_children():
+		var over: Array = [c] if c is PanelContainer or c == bar or c == btn_box else c.get_children()   # (the notes, the day's scores)
+		for p: Node in over:
+			if (p is PanelContainer or p is HBoxContainer) and (p as Control).is_visible_in_tree() and (p as Control).get_global_rect().intersects(r):
+				return true
+	return false
 
 ## A building's panel, the village and the menus sit at the side in landscape and at the bottom in portrait;
 ## the build menu is a strip along the bottom.
@@ -2202,8 +2217,15 @@ func _build_card(id: String, cw: float) -> PanelContainer:
 	top_row.add_child(cnt)
 	var nm := lbl(L.t("b_" + id), 17, INK)
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.clip_text = true
-	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if text_w(nm.text, 17) <= cw - 14.0:
+		nm.clip_text = true
+	else:   # a long name takes two lines, and the picture gives it the room: the card stays as high as the others
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nm.add_theme_font_size_override("font_size", 15)
+		nm.add_theme_constant_override("line_spacing", -3)
+		top_row.custom_minimum_size.y = 76.0
+		th.position = Vector2(-37, -47)
+		th.size = Vector2(74, 74)
 	v.add_child(nm)
 	var cr := flow(4, 0)
 	cr.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -3146,7 +3168,7 @@ func _residents(who: Array) -> Control:
 		grid.add_child(f)
 		var nm := lbl(L.t("c_" + c), F_M, INK)
 		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		nm.clip_text = true
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # ("Kadazan-Dusun" takes two lines where the columns beside it are wide)
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(nm)
 		for k in 3:
@@ -3718,7 +3740,18 @@ func _tile(glyph: String, word: String, state: String, kind: int, cb: Callable) 
 	b.custom_minimum_size = Vector2(0, 66)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_text = true
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.resized.connect(func() -> void:   # a long name, or a long word of another language, is written smaller rather than cut
+		var need := maxf(text_w(word, 17), text_w(state, 17))
+		b.add_theme_font_size_override("font_size", clampi(int(17.0 * word_room(b) / maxf(need, 1.0)), 13, 17)))
 	return b
+
+## How much room there is for the words of a button, beside its picture.
+static func word_room(b: Button) -> float:
+	var room := b.size.x - b.get_theme_stylebox("normal").get_minimum_size().x
+	if b.icon != null:
+		room -= minf(b.icon.get_width(), b.get_theme_constant("icon_max_width")) + b.get_theme_constant("h_separation")
+	return room
 
 ## One line of Settings: [icon + word: on/off] [a bar to drag]. Dragging the bar to the left end switches it off.
 func _vol_row(glyph: String, word: String, is_sound: bool) -> Control:

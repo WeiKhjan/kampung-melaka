@@ -402,7 +402,7 @@ static func _grill_pit(b: MB, lvl: int) -> void:
 		b.box(r.size.x - 0.04, 0.06, 0.08, c.x, y + 0.012, z, clay.darkened(0.2), mat)
 	b.box(r.size.x, 0.03, r.size.y, c.x, y + 0.068, c.y, clay.darkened(0.08), mat)
 	for s: float in [-1.0, 1.0]:
-		b.box(0.032, 0.07, r.size.y, c.x + s * (r.size.x * 0.5 - 0.016), y + 0.096, c.y, clay, mat)
+		b.box(0.032, 0.068, r.size.y, c.x + s * (r.size.x * 0.5 - 0.016), y + 0.098, c.y, clay, mat)
 		b.box(r.size.x - 0.06, 0.07, 0.032, c.x, y + 0.096, c.y + s * (r.size.y * 0.5 - 0.016), clay, mat)
 	b.box(r.size.x - 0.06, 0.02, r.size.y - 0.06, c.x, y + 0.098, c.y, Color(0.85, 0.2, 0.06), MB.FIRE)
 	var n := int(r.size.y * 37.0)
@@ -621,8 +621,8 @@ static func rumah_pelawat(b: MB, lvl: int) -> void:
 		b.roof(0.66, 0.2, 0.6, 2.3, ty + 0.12, 0.74, roof.darkened(0.04), false, 0.3, 0.05, 0.03, 0.04)
 		b.cyl(0.01, 0.014, 0.62, 2.3, ty + 0.2, 0.74, post, MB.WOOD, 5)
 		b.box(0.26, 0.09, 0.006, 2.44, ty + 0.7, 0.74, gold, MB.SILK)
-		b.box(0.26, 0.03, 0.007, 2.44, ty + 0.76, 0.74, red, MB.SILK)
+		b.box(0.264, 0.03, 0.012, 2.44, ty + 0.76, 0.74, red, MB.SILK)
 	else:
 		b.cyl(0.01, 0.014, 0.9, 2.86, 0.0, 2.08, post, MB.WOOD, 5)
 		b.box(0.2, 0.08, 0.006, 2.75, 0.8, 2.08, gold, MB.SILK)
-		b.box(0.2, 0.026, 0.007, 2.75, 0.855, 2.08, red, MB.SILK)
+		b.box(0.204, 0.026, 0.012, 2.75, 0.855, 2.08, red, MB.SILK)

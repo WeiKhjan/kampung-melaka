@@ -94,7 +94,8 @@ static func build(b: MB, id: String, lvl: int) -> void:
 # ---------- cloth ----------
 
 ## A sheet of cloth through rows of points, seen from both sides. `col` (u 0..1 across, v 0..1 along the rows) -> Color.
-static func sheet(b: MB, rows: Array, col: Callable, mat := MB.COTTON) -> void:
+## For a length hung over a rail at local y = 0, drop is the distance to its lower hem.
+static func sheet(b: MB, rows: Array, col: Callable, mat := MB.COTTON, drop := 0.0) -> void:
 	var s := b._buf(mat)
 	var m2 := Vector2(mat, 0)
 	var nr := rows.size()
@@ -121,8 +122,12 @@ static func sheet(b: MB, rows: Array, col: Callable, mat := MB.COTTON) -> void:
 				var c := b._shaded(col.call((j + 0.5) / (n - 1), (k + 0.5) / (nr - 1)), 1.0 if side > 0.0 else 0.9)
 				var i0 := s.v.size()
 				for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-					s.v.append(b.base * (rows[k + q.y][j + q.x] as Vector3))
+					var point: Vector3 = rows[k + q.y][j + q.x]
+					s.v.append(b.base * point)
 					s.n.append(nrm[k + q.y][j + q.x])
+					# Pin both faces over the rail. A shorter flap catches less wind.
+					if drop > 0.0:
+						c.a = 1.0 - b.sway * smoothstep(0.02, drop, -point.y)
 					s.c.append(c)
 					s.uv.append(Vector2(us[j + q.x], vs[k + q.y]))
 					s.uv2.append(m2)
@@ -167,7 +172,7 @@ static func hung(b: MB, k: int, w := 0.215, h := 0.31) -> void:
 			var ripple := 0.009 * sin(u * 13.0 + k * 1.7) * clampf(-y / h * 1.6, 0.0, 1.0)
 			row.append(Vector3((u - 0.5) * w, y, z + ripple))
 		rows.append(row)
-	sheet(b, rows, func(u: float, v: float) -> Color: return pattern(k, u, absf(v - 0.375) / 0.625))
+	sheet(b, rows, func(u: float, v: float) -> Color: return pattern(k, u, absf(v - 0.375) / 0.625), MB.COTTON, h)
 	b.sway = 0.0
 	for s: float in [-1.0, 1.0]:   # split-bamboo pegs
 		b.box(0.012, 0.045, 0.034, s * w * 0.36, -0.026, 0.0, RATTAN.lightened(0.2), MB.BAMBOO)
@@ -672,7 +677,7 @@ static func _length(b: MB, w: float, h: float, k: int) -> void:
 			var u := j / 8.0
 			row.append(Vector3((u - 0.5) * w, y, z + 0.006 * sin(u * 12.0 + k) * clampf(-y / h * 1.5, 0.0, 1.0)))
 		rows.append(row)
-	sheet(b, rows, func(u: float, _v: float) -> Color: return (Color(0.72, 0.2, 0.17) if k == 0 else Color(0.24, 0.38, 0.66)) if int(u * 8.0) in [1, 6] else PLAIN)
+	sheet(b, rows, func(u: float, _v: float) -> Color: return (Color(0.72, 0.2, 0.17) if k == 0 else Color(0.24, 0.38, 0.66)) if int(u * 8.0) in [1, 6] else PLAIN, MB.COTTON, h)
 	b.sway = 0.0
 
 ## A kapok: a straight green-grey trunk, branches in level whorls, few leaves, brown pods, some of them open and white.
@@ -770,7 +775,7 @@ static func _celup(b: MB, lvl: int) -> void:
 	basket(b, 0.1, 0, 1.24, 0.075, Color(0.26, 0.44, 0.3))
 	basket(b, 0.1, 0, 1.06, 0.065, Color(0.36, 0.14, 0.2))
 	for k in 4:
-		b.box(0.16, 0.012, 0.035, 0.74, 0.012 * k, 1.1 + 0.01 * k, Color(0.5, 0.26, 0.18).darkened(0.08 * (k % 2)), MB.WOOD, Vector3(0, 0.3 * k - 0.4, 0))
+		b.box(0.16, 0.012, 0.035, 0.74, 0.007 + 0.012 * k, 1.1 + 0.01 * k, Color(0.5, 0.26, 0.18).darkened(0.08 * (k % 2)), MB.WOOD, Vector3(0, 0.3 * k - 0.4, 0))
 	# ---- the lines (their cloths: ClothScene)
 	for l: Vector3 in LINES:
 		drying_line(b, l, lvl)

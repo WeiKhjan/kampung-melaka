@@ -1141,6 +1141,7 @@ static func check(m: Node) -> void:
 	var first_load := await _until(m, 400.0, func() -> bool: return g.stock_of(landing, "kayu") >= 10.0)
 	_ok(first_load and mv.rafts_sent == sent0, "the woodcutters lay their logs at the landing instead of walking to the stores (%.0f there)" % g.stock_of(landing, "kayu"))
 	landing.stock["kayu"] = maxf(g.stock_of(landing, "kayu"), LogRaft.LOGS - 10.0)   # (twenty lie there: their next load makes thirty)
+	r["most"] = g.stock_of(landing, "kayu")   # (counted from here: two loads may come in one after the other)
 	var formed := await _until(m, 900.0, func() -> bool: return mv.rafts_sent > sent0, PACE, func(_dt: float) -> void:
 		if mv.rafts_sent == sent0:
 			r["most"] = maxf(float(r["most"]), g.stock_of(landing, "kayu")))
@@ -1203,6 +1204,8 @@ static func check(m: Node) -> void:
 	await _run(m, 15.0)
 	_ok(man.director == null and man.work != null and man.work.id == "balak" and man.state != "led" and a.folk.has(man), "and is a woodcutter of his camp again (%s)" % man.state)
 	_ok(notes.count(L.t("first_raft")) == 1 and looks.size() == 1, "the first raft was told once, with one glance at it")
+	var asked: Callable = looks[0] if looks.size() == 1 else Callable()
+	_ok(asked.is_valid() and asked.call() == Vector3.INF, "the raft is gone, and whoever asks its notice where it is gets an answer from somebody who is still there: nowhere")
 	# two rafts at most; under a bridge; a landing below the stores
 	var spot2 := Vector2i(-1, -1)
 	var spot3 := Vector2i(-1, -1)

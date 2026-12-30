@@ -3,6 +3,10 @@ extends RefCounted
 ## Made by --audit=1 (see Review.audit): where a beat of a working routine really takes place at one level of a building, when the place
 ## in Life.WORK is taken, blocked or out of sight there. "<id>@<level>/<worker>/<beat>": (x, height, z); /g<n>: a guest, /keeper: the leader.
 const AT := {
+	"relau@3/3/1": Vector3(1.62, 0.000, 1.62),
+	"bangsal@3/1/1": Vector3(1.32, 0.035, 1.16),
+	"bangsal@3/2/0": Vector3(1.66, 0.035, 1.16),
+	"tenun@3/3/0": Vector3(0.90, 0.000, 2.12),
 	"menara@1/0/0": Vector3(0.42, 1.515, 0.56),
 	"menara@2/0/0": Vector3(0.42, 1.515, 0.56),
 	"menara@2/1/0": Vector3(0.60, 1.515, 0.42),
@@ -257,7 +261,7 @@ const AT := {
 	"tukang@2/2/1": Vector3(1.80, 0.000, 1.75),
 	"tukang@3/1/0": Vector3(1.85, 0.000, 1.80),
 	"tukang@3/2/0": Vector3(0.95, 0.015, 1.65),
-	"tukang@3/2/1": Vector3(1.00, 0.015, 1.70),
+	"tukang@3/2/1": Vector3(1.00, 0.060, 1.70),
 	"tukang@3/3/0": Vector3(1.35, 0.015, 1.90),
 	"tukang@3/3/3": Vector3(1.40, 0.006, 1.95),
 	"lihing@1/g0": Vector3(1.40, 0.028, 1.35),
@@ -318,7 +322,7 @@ const AT := {
 	"tabib@3/1/0": Vector3(0.22, 0.183, 1.88),
 	"tabib@3/1/2": Vector3(0.35, 0.000, 1.93),
 	"tabib@3/2/0": Vector3(1.30, 0.206, 1.95),
-	"tabib@3/2/2": Vector3(1.70, 0.168, 1.55),
+	"tabib@3/2/2": Vector3(1.70, 0.087, 1.55),
 	"warung@1/0/0": Vector3(1.06, 0.021, 1.36),
 	"warung@1/0/3": Vector3(1.05, 0.021, 1.37),
 	"warung@1/1/0": Vector3(1.84, 0.021, 1.60),
