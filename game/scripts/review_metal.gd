@@ -172,7 +172,7 @@ static func check(m: Node) -> void:
 	var smith_def: Dictionary = D.B["tukang"]
 
 	print("METAL 1. tin ore and the Smelting House")
-	_ok(D.WORKSHOP_GOODS.has("bijih") and D.RES[D.RES.size() - 1] == "bijih" and not D.PRICE.has("bijih") and not (D.B["chetti"]["sell"] as Dictionary).has("bijih"), "ore is a workshop good, the last of the goods, and is not traded: no price, not with the Chitty merchant")
+	_ok(D.WORKSHOP_GOODS.has("bijih") and D.RES[D.RES.find(Armour.SET) - 1] == "bijih" and not D.PRICE.has("bijih") and not (D.B["chetti"]["sell"] as Dictionary).has("bijih"), "ore is a workshop good, the last of the goods but hide armour, and is not traded: no price, not with the Chitty merchant")
 	var named := true
 	for key: String in ["bijih", "tip_bijih", "b_relau", "d_relau", "first_relau", "q_timah", "do_blow", "do_pour", "do_stack"]:
 		for lang in 3:
