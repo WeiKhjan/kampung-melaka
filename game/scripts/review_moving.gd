@@ -25,6 +25,10 @@ static func _ok(good: bool, what: String) -> void:
 	if not good:
 		_bad += 1
 
+## What people have in their arms that a save lays down at this building.
+static func _held(g: Game, b: Game.Bld, r: String) -> float:
+	return float((g.agents.hands_for_save().get(b, {}) as Dictionary).get(r, 0.0))
+
 static var _frames := 0
 static var _since := 0
 
@@ -986,12 +990,13 @@ static func check(m: Node) -> void:
 	var pile0 := g.stock_of(farm, "padi")
 	var rice0 := float(g.res["padi"])
 	var driver := s.driver
+	var armful := _held(g, farm, "padi")   # (what people carry counts as lying there too: Agents.hands_for_save)
 	var js: Dictionary = JSON.parse_string(g.save_text())
 	var in_save := -1.0
 	for e: Array in js["blds"]:
 		if e[0] == "sawah" and int(e[2]) == farm.i and int(e[3]) == farm.j:
 			in_save = float((e[8] as Dictionary).get("padi", 0.0))
-	_ok(loaded and on_board > 0.0 and is_equal_approx(in_save, pile0 + on_board), "a sledge with %.0f rice on board: in a save they lie on the field's pile (%.0f there, %.0f in the save)" % [on_board, pile0, in_save])
+	_ok(loaded and on_board > 0.0 and is_equal_approx(in_save, pile0 + on_board + armful), "a sledge with %.0f rice on board: in a save they lie on the field's pile (%.0f there, %.0f in people's arms, %.0f in the save)" % [on_board, pile0, armful, in_save])
 	var back := floorf(float(D.cost("kandang", 0).get("padi", 0.0)) * 0.5)   # (what pulling a pen down gives back)
 	g.demolish(pen)
 	mv._sync()
@@ -1168,11 +1173,12 @@ static func check(m: Node) -> void:
 			fr["dry"] = int(fr["dry"]) + 1
 	await _until(m, 120.0, func() -> bool: return f.state == LogRaft.FLOAT and f.floated > 1.5, 6.0, follow)
 	# in a save the logs lie at the landing
+	var logs_held := _held(g, landing, "kayu")
 	var js2: Dictionary = JSON.parse_string(g.save_text())
 	for e: Array in js2["blds"]:
 		if e[0] == Moving.LANDING and int(e[2]) == landing.i and int(e[3]) == landing.j:
 			fr["save"] = float((e[8] as Dictionary).get("kayu", 0.0))
-	_ok(f.state == LogRaft.FLOAT and is_equal_approx(float(fr["save"]), g.stock_of(landing, "kayu") + f.cargo()) and f.cargo() == LogRaft.LOGS, "the raft is on the river with %.0f logs; in a save they lie at the landing (%.0f)" % [f.cargo(), float(fr["save"])])
+	_ok(f.state == LogRaft.FLOAT and is_equal_approx(float(fr["save"]), g.stock_of(landing, "kayu") + f.cargo() + logs_held) and f.cargo() == LogRaft.LOGS, "the raft is on the river with %.0f logs; in a save they lie at the landing (with %.0f there and %.0f in people's arms %.0f)" % [f.cargo(), g.stock_of(landing, "kayu"), logs_held, float(fr["save"])])
 	# a sampan crossing right ahead
 	for u in a.folk:
 		if u.director == null and not u.led and u.age == 1 and u.role == "villager" and u.loot <= 0.0 and u != man and u.node.visible and u.state in ["idle", "work"]:
