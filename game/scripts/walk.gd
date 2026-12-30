@@ -405,6 +405,9 @@ func _draw_card() -> void:
 	if g.court.mine(u):   # the Sultan and his people have a card of their own
 		g.court.card(self)
 		return
+	if g.outing.mine(u):   # so have the ruler and those who go with them on a feast day (Outing)
+		g.outing.wave.card(self)
+		return
 	var full := mode == "card"
 	if full and Luck.ms() > _about_at:
 		_about_at = Luck.ms() + 500

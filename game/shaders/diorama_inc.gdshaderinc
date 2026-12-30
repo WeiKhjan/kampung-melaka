@@ -418,6 +418,28 @@ void fragment() {
 				g = vec2(-0.24 * x / (abs(x) + 0.06 + px * 14.0), 0.18 * (id - 0.5)) * edge * ls;
 			}
 			rough = 0.8; spec = 0.2; rim = 0.14;
+		} else if (m == 53) { // the bare skin of an elephant: folds that run across v, and a net of cracks between them where the dust lies
+			vec3 broad = dnoise(uv * vec2(2.3, 3.1) + 9.0);
+			float bs = seen(14.0, px), cs = seen(34.0, px);
+			d = 0.99 + (broad.x - 0.5) * 0.14;
+			g = broad.yz * vec2(0.04, 0.06);
+			if (bs > 0.0) {
+				vec3 w = dnoise(uv * vec2(4.6, 19.0) + vec2(broad.x * 1.8, broad.x * 3.4));
+				float way = (w.x - 0.5) / (0.35 + length(w.yz));   // (the slope keeps a fold equally narrow everywhere)
+				float fold = 1.0 - smoothstep(0.015, 0.1 + px * 9.0, abs(way));
+				d *= 1.0 + (0.018 - 0.1 * fold + 0.05 * smoothstep(0.06, 0.2, way)) * bs;
+				g += vec2(0.0, clamp(way, -0.2, 0.2) * 1.1) * bs;
+			}
+			if (cs > 0.0) {
+				vec3 a = dnoise(uv * vec2(23.0, 30.0) + broad.x * 2.0);
+				float way = (a.x - 0.5) / (0.4 + length(a.yz));
+				float crack = 1.0 - smoothstep(0.02, 0.13 + px * 22.0, abs(way));
+				d *= 1.0 + (0.03 - 0.1 * crack + (a.x - 0.5) * 0.08) * cs;
+				g += a.yz * 0.05 * cs;
+				if (rich) c = mix(c, c * vec3(1.12, 1.04, 0.94), (1.0 - crack) * a.x * 0.5 * cs);   // (dry earth on the high places)
+			}
+			c *= mix(vec3(0.95, 0.98, 1.03), vec3(1.05, 1.01, 0.95), broad.x);
+			rough = 0.86; spec = 0.22; rim = 0.2;
 		} else if (m == 34) { // rope, and bindings of rattan and cane: strands laid round one another
 			float rs = seen(30.0, px);
 			float t = (uv.x + uv.y) * 30.0;

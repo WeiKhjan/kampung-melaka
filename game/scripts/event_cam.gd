@@ -140,6 +140,10 @@ func _place() -> Vector3:
 static func _flat(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
 
+## The ruler's litter or elephant on a feast day: those who are by it, and they change as it goes (Outing).
+func _court() -> bool:
+	return g.outing.on() and _flat(g.outing.where()).distance_to(_flat(_p)) < 0.1
+
 func _foe(p: Vector3) -> bool:
 	return g.agents.has_foe() and g.agents.foe_at() == p
 
@@ -169,6 +173,12 @@ func _look() -> void:
 			for u: Agents.Unit in l:
 				if _fits(u) and u.foe != null and u.pos.distance_to(p) < NEAR:
 					who.append(u)
+		return
+	if _court():
+		who = []
+		for u: Agents.Unit in g.outing.cast():
+			if _fits(u):
+				who.append(u)
 		return
 	if not _cast.is_empty():
 		who = []
@@ -249,7 +259,7 @@ func _frame(dt: float) -> void:
 	if b != null and b.woe == "fire":
 		fire = b
 	var least := maxf(NEAREST if s.x > s.y else NEAREST_TALL, _least)
-	var only := _act == null and not _one and not _foe(_p) and _cast.is_empty()   # a place, not people: that is what the camera looks at
+	var only := _act == null and not _one and not _foe(_p) and _cast.is_empty() and not _court()   # a place, not people: that is what the camera looks at
 	var z := _ask
 	var box := Rect2()
 	var d := rig.dir()

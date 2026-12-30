@@ -121,6 +121,9 @@ func _scenes() -> void:
 			continue
 		if act.key == "main" or _todo.is_empty():
 			_want(func() -> Vector3: return act.where() if f.acts.has(act) and act.where() != Vector3.ZERO else Vector3.INF, EVENT_ZOOM)
+	if _todo.is_empty() and g.outing.calls():   # the ruler sets out, or the elephant goes to bathe
+		var st := g.outing.st
+		_want(func() -> Vector3: return g.outing.where() if g.outing.on_show() and (st == "wash") == (g.outing.st == "wash") else Vector3.INF, EVENT_ZOOM)
 	if _acts.size() > 40:
 		for k: Variant in _acts.keys():
 			if not f.acts.has(k):
