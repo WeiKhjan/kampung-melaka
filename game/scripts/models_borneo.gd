@@ -1058,7 +1058,7 @@ static func rumah_panjang(b: MB, lvl: int, feast := false) -> void:
 	for i in doors:
 		var x := x0 + bw * (i + 0.5)
 		if lvl >= 2 or i == 1:
-			_lamp(b, x, ey - 0.02, zg + 0.08, 1.1 if lvl < 3 else 1.3)
+			_lamp(b, x, ey - 0.02 if not feast else ey + 0.1, zg + 0.08, 1.1 if lvl < 3 else 1.3)   # (over the heads of those who sit there)
 	b.sway = 0.1
 	b.lathe(PackedVector2Array([Vector2(0.045, 0), Vector2(0.055, 0.1), Vector2(0.03, 0.2)]), x0 + bw, ey - 0.27, zg + 0.05, Color(0.78, 0.6, 0.34), MB.WEAVE, 7)
 	b.cyl(0.055, 0.04, 0.08, x0 + bw * 2.0, ey - 0.16, zg + 0.05, Color(0.72, 0.5, 0.27), MB.WEAVE, 7)

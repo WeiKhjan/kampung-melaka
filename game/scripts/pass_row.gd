@@ -24,9 +24,9 @@ extends RefCounted
 const GIVE := 0.8
 const LEAD := 16.0     # so long before it is due they are counted
 const UP := 0.7        # taking up and setting down
-const NEAR_Z := 0.142  # how far before the body it is held
-const LOW := 0.152     # how high, by somebody on the floor...
-const HIGH := 0.218    # ...and by somebody on their feet
+const NEAR_Z := 0.158  # how far before the body it is held
+const LOW := 0.178     # how high, by somebody on the floor...
+const HIGH := 0.232    # ...and by somebody on their feet
 
 class Run:
 	var node: Node3D
@@ -115,7 +115,7 @@ func _meet(a: Festival.Part, b: Festival.Part) -> Vector3:
 	var p := _front(a)
 	var q := _front(b)
 	var ahead := (a.u.node.transform.basis.z.normalized() + b.u.node.transform.basis.z.normalized()) * 0.5
-	return (p + q) * 0.5 + ahead * 0.012 + Vector3(0, 0.012, 0)
+	return (p + q) * 0.5 + ahead * 0.036 + Vector3(0, 0.006, 0)
 
 static func _arc(a: Vector3, b: Vector3, w: float, h := 0.012) -> Vector3:
 	return a.lerp(b, w) + Vector3(0, sin(PI * w) * h, 0)
@@ -143,13 +143,13 @@ func lead(c: float) -> void:
 		var rig: Anim.Rig = p.u.node.get_meta(&"rig")
 		if on.has(r):
 			var e: Array = on[r]
-			rig.cue = Vector3(e[0], e[2], e[3])
+			rig.cue = Vector3(0, e[0], float(e[2]) - float(e[3]))
 			rig.cue2 = p.u.node.transform.affine_inverse() * (e[1] as Vector3)
 		else:
 			rig.cue = Vector3.ZERO
 			rig.cue2 = Vector3(0, LOW if p.seat != "" else HIGH, NEAR_Z)
 		if eyes and seen.has(r):
-			Chars.look(p.u.node, seen[r][1])
+			Chars.look(p.u.node, (seen[r][1] as Vector3) + Vector3(0, 0.1, 0))   # (a little over it: the face stays to be seen)
 
 func _one(n: Run, c: float, on: Dictionary, seen: Dictionary, live: bool) -> void:
 	var last := n.who.size() - 1
@@ -193,7 +193,7 @@ func _one(n: Run, c: float, on: Dictionary, seen: Dictionary, live: bool) -> voi
 				var u := (c - b) / maxf(end - b, 0.01)
 				var m := _meet(p, to)
 				at = _arc(_front(p), m, smoothstep(0.0, 0.46, u)) if u < 0.5 else _arc(m, _front(to), smoothstep(0.54, 1.0, u))
-				_hold(on, p, n.who[q], 1.0 - smoothstep(0.55, 0.85, u), at, 0.0, 0.35 * Anim.hill(u, 0.3, 0.5, 0.6, 0.9))
+				_hold(on, p, n.who[q], 1.0 - smoothstep(0.55, 0.85, u), at, 0.0, 0.5 * Anim.hill(u, 0.3, 0.5, 0.6, 0.9))
 				_hold(on, to, n.who[q + 1], smoothstep(0.08, 0.42, u), at, 0.0, 0.0)
 				turn = lerp_angle(turn, to.u.node.rotation.y, smoothstep(0.4, 0.8, u))
 		else:

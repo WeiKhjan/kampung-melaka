@@ -35,13 +35,16 @@ static func install() -> void:
 static func _bend(p: PackedVector3Array, q: Vector3, side: float, down: float, most := 0.95) -> float:
 	return AnimsTamil._reach_for(p, q, side, down, most)
 
-## Somebody in a row, on their feet or on any seat. cue2: where the thing is. cue.x 0..1: how much their hands are on
-## it. cue.y 0..1: how far it is tipped to the mouth. cue.z 0..1: a bow of the head over it. With nothing to hold they
+## Somebody in a row, on their feet or on any seat. cue2: where the thing is. cue.y 0..1: how much their hands are on
+## it. cue.z up to 1: how far it is tipped to the mouth; down to -1: a bow of the head over it. (cue.x stays unread: a
+## Staged.Tale counts the seconds of the beat there by itself.) With nothing to hold they
 ## breathe, shift their weight and follow it with their eyes (Chars.look).
 static func _row(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	var sits := r.sit >= 0
 	var low := KNEES if sits else 0.0
-	var w := r.cue.x
+	var w := clampf(r.cue.y, 0.0, 1.0)
+	var tip := maxf(r.cue.z, 0.0)
+	var bow := maxf(-r.cue.z, 0.0)
 	var q := r.cue2
 	AnimsCore._stand(p, t * 0.7)
 	var a := atan2(q.x, maxf(q.z, 0.05))
@@ -54,7 +57,7 @@ static func _row(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 		p[J.HIPR].x += b * 0.42
 		p[J.CHEST].x += b * 0.58
 	elif sits:
-		p[J.CHEST].x += w * clampf((q.z - 0.13) * 2.4 + (0.13 - q.y) * 2.0, 0.0, 0.5)
+		p[J.CHEST].x += w * clampf((q.z - 0.16) * 2.2 + (0.13 - q.y) * 2.2, 0.0, 0.5)
 	# at rest: on the knees, or clasped
 	var rl := Vector3(0.075, 0.118, 0.1) if sits else Vector3(0.018, 0.19, 0.112)
 	var rr := Vector3(-0.07, 0.122, 0.098) if sits else Vector3(-0.016, 0.197, 0.116)
@@ -73,11 +76,11 @@ static func _row(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 	Anim.hand(p, R, rr.lerp(hr, w), ROOT, 0.35 + 0.15 * w)
 	p[J.HND_L].z = 0.4 * w
 	p[J.HND_R].z = 0.4 * w
-	p[J.CHEST].x -= 0.1 * r.cue.y
-	p[J.HEAD] = Vector3(0.12 * w * (1.0 - r.cue.y) - 0.2 * r.cue.y + 0.34 * r.cue.z, a * 0.4 * w, 0.0)
-	if r.cue.y > 0.45:
+	p[J.CHEST].x -= 0.1 * tip
+	p[J.HEAD] = Vector3(0.02 * w - 0.2 * tip + 0.16 * bow, a * 0.3 * w, 0.0)
+	if tip > 0.45:
 		p[J.EXPR].x = 3.0
-		p[J.FACE].x = 0.6 * r.cue.y
+		p[J.FACE].x = 0.6 * tip
 
 ## Kneeling behind a rolled mat and pushing it open, hand over hand. cue2: the middle of the roll; cue.x: seconds;
 ## cue.y 0..1: how fast it goes; cue.z: +1 she pushes it away, -1 she rolls it up towards her.
@@ -161,12 +164,12 @@ static func _dust(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 static func _fill(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	Anim.seat(p, Anim.CROSSED)
 	var q := r.cue2
-	p[J.CHEST] += Vector3(0.12 + clampf((q.z - 0.1) * 1.5 + (0.08 - q.y) * 1.2, 0.0, 0.62), clampf(q.x * 1.7, -0.5, 0.5), -clampf(q.x * 0.6, -0.16, 0.16))
+	p[J.CHEST] += Vector3(0.08 + clampf((q.z - 0.1) * 1.9 + (0.08 - q.y) * 1.3, 0.0, 0.42), clampf(q.x * 1.7, -0.5, 0.5), -clampf(q.x * 0.6, -0.16, 0.16))
 	p[J.HIPR].x = 0.06
 	Anim.hand(p, R, q + Vector3(0, 0.022, -0.02), ROOT, 0.4)
 	p[J.HND_R] = Vector3(0.75, 0, 0.12 * sin(t * 2.0) * r.cue.x)
 	Anim.hand(p, L, Vector3(0.088, 0.112, 0.085), Anim.HIPS, 0.5)
-	p[J.HEAD] = Vector3(0.16, -0.1 * q.x + 0.05 * sin(t * 0.6), 0.02 * sin(t * 0.9))
+	p[J.HEAD] = Vector3(-0.1, -0.1 * q.x + 0.05 * sin(t * 0.6), 0.02 * sin(t * 0.9))
 
 ## On the floor in the row. cue.x 0: at ease with crossed legs; 1: the knees drawn up to let somebody by, arms round them.
 static func _knees(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:

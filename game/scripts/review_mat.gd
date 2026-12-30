@@ -3,7 +3,8 @@ extends RefCounted
 ## Pictures of the night of the long mat, moment by moment (LongMat; tools, never in play).
 ##   --mat=eve:40:8:0.5:2.4   scene : first second : pictures : seconds between them [: zoom [: hour [: dx [: dz]]]], ...
 ##   scenes: eve, after (the morning it is rolled up), before (what the eve was before), ground (no longhouse), fire
-##   Each becomes one image, <shot>-<number>.png; --cols --cw --ch: how it is laid out; --rain=1, --turn=1, --level=2.
+##   Each becomes one image, <shot>-<number>.png; --cols --cw --ch: how it is laid out; --rain=1, --level=2, --low=1 (Saver),
+##   --natural=1 (nothing is jumped: they come walking and climb the ladder; the seconds count from the call).
 
 const STEP := 1.0 / 20.0
 const HOURS := {"eve": 0.5, "ground": 0.5, "after": 0.03, "before": 0.5, "fire": 0.54}
@@ -32,8 +33,12 @@ static func stage(m: Node, id: String, hour := -9.0) -> Festival.Act:
 	f._plan.clear()
 	g.sky.t = float(HOURS[id]) if hour < -8.0 else hour
 	f._slow = 0.0
+	for b in g.blds:   # (a house turned away from the camera is one the feast is not held at)
+		if b.id == "rumah_panjang":
+			b.flip = id == "ground"
 	run(m, 0.2)
-	f.snap_for = 3
+	var walk: bool = m.arg("natural") != ""
+	f.snap_for = 0 if walk else 3
 	var a := make(m, id)
 	f.run(a, "main")
 	run(m, 0.3)
@@ -45,6 +50,8 @@ static func strip(m: Node, spec: String, file: String) -> void:
 	g.set_process(false)
 	g.fest.set_process(false)
 	m.ui.visible = false
+	if m.arg("low") != "":
+		Prefs.low = true
 	m.walk.talk_layer.modulate.a = 0.0
 	if m.arg("level") != "":
 		for b in g.blds:
@@ -58,7 +65,7 @@ static func strip(m: Node, spec: String, file: String) -> void:
 		if m.arg("rain") != "":
 			g.sky.rain_strength = 1.0
 		var tale := a as Staged.Tale
-		if tale != null:
+		if tale != null and m.arg("natural") == "":
 			tale.jump(maxf(float(s[1]) - 2.0, 0.0))
 			run(m, minf(2.0, float(s[1])))
 		else:

@@ -197,6 +197,7 @@ class Gallery extends Staged.Tale:
 	var road: Road
 	var up := {}               # role -> second of the climb, -1 when they are up
 	var _next := 0.0
+	var glow: OmniLight3D
 	var _made := 0             # the level of the house as the story began
 	const CLIMB := 1.25
 	func measure() -> void:
@@ -231,11 +232,28 @@ class Gallery extends Staged.Tale:
 			if had != null:
 				had.queue_free()
 			LongMat.deck(b, true)
+			_aside(true)
 		road = Road.new(5 if b != null else 4, x0 + 0.05, x1 - 0.05)
 		put(road, 0, MAT_Z, fy)
 		var c := v.at((x0 + x1) * 0.5, 1.3)
 		mid = Vector3(c.x, 0, c.y)
+		if not Prefs.low and not Agents.HEADLESS:   # the lamps under the eaves light the mat and those who sit on it
+			glow = OmniLight3D.new()
+			glow.shadow_enabled = false
+			glow.light_color = Color(1.0, 0.7, 0.4)
+			glow.omni_range = 2.3
+			glow.omni_attenuation = 0.9
+			glow.light_energy = 0.0
+			put(glow, (x0 + x1) * 0.5, 1.75, fy + 0.95)
 		super.start(snap)
+	## What stands before the house by the side of the ladder is out of the way for so long.
+	func _aside(yes: bool) -> void:
+		var n := b.node.get_node_or_null("yard") as Node3D if b != null and is_instance_valid(b.node) else null
+		if n != null:
+			n.position.x = 0.1 if yes else ModelsShrine.YARD_LONG.x
+	func closing() -> void:
+		_aside(false)
+		super.closing()
 	func jump(c: float) -> void:
 		for r: String in role:
 			up[r] = -1
@@ -246,6 +264,7 @@ class Gallery extends Staged.Tale:
 	func _begin(r: String, p: Festival.Part, k: int, there := false) -> void:
 		var unseen := not p.u.node.visible
 		super._begin(r, p, k, there)
+		cue(r, Vector3.ZERO)   # (nothing of the beat before stays in the hands)
 		p.lift += fy
 		p.u.lift = p.lift
 		if there or unseen:
@@ -291,6 +310,8 @@ class Gallery extends Staged.Tale:
 				over = true
 				return
 			_climb(dt)
+		if glow != null and is_instance_valid(glow):
+			glow.light_energy = 0.85 * f.g.sky.night * (0.95 + 0.05 * sin(t * 7.3))
 		super.tick(dt)
 	func _go_along(_n: Festival.Venue) -> void:
 		over = true
@@ -327,6 +348,7 @@ class Eve extends Gallery:
 	var tree := Vector2.ZERO
 	var elder := Vector2.ZERO
 	var end := 0.0                 # x of the last place in the row
+	var kid_x := 0.0               # where the children watch: beside the plates, not before them
 	var plates: MultiMesh
 	var food: MultiMesh
 	var cloth: MeshInstance3D
@@ -354,7 +376,8 @@ class Eve extends Gallery:
 		row = ["H", "D1", "W", "U", "S"] if doors == 3 else ["H", "D1", "D2", "D3", "W", "U", "S"]
 		for k in row.size():
 			seat[row[k]] = lerpf(from, end, float(k) / (row.size() - 1)) + (0.05 if k == row.size() - 1 else (-0.02 if k == row.size() - 2 else 0.0))
-		tree = Vector2(lerpf(from, end, 0.62), 1.4)
+		tree = Vector2(lerpf(from, end, 0.62 if doors != 3 else 0.76), 1.4)
+		kid_x = x0 + (0.98 if doors != 3 else 0.88)
 		# the basket goes past the doors; at the uncle's it waits longer
 		var who: Array = ["D1", "U", "S"] if doors == 3 else ["D1", "D2", "U", "D3", "S"]
 		var move := (TIP - DRAG - 1.4 * (who.size() - 1) - 4.4) / (who.size() + 0.6)
@@ -381,7 +404,7 @@ class Eve extends Gallery:
 		var a0 := Vector2(x0 + 0.02, MAT_Z - 0.14)
 		score["A"] = [[0.0, "mat_unroll", {"to": a0, "a": FestActs.RIGHT}], [LAID, "mat_dust", {"a": 0.4}], [15.2, "row_pass", {"to": Vector2(end + 0.27, 0.86), "a": -0.5, "look": Vector3(x0 + 1.0, 0.2, 1.4)}],
 			[PLATES - 1.5, "row_pass", {"to": Vector2(end + 0.35, 1.14), "a": -0.75, "seat": "kneel"}], [WALK - 3.0, "mat_fold", {"to": Vector2(x1 - 0.3, OUT_Z), "a": FestActs.LEFT}],
-			[WALK + 14.0, "row_pass", {"to": Vector2(end + 0.33, 1.1), "a": -0.6, "seat": "floor"}], [DANCE + 4.0, "clap", {"seat": "floor", "a": -0.6}]]
+			[WALK + 14.0, "listen", {"to": Vector2(door(1).x + 0.05, 0.84), "a": 0.5}], [STROKE + 0.05, "row_pass", {"a": 0.7}], [CUP + 2.0, "listen", {"a": 0.0}], [DANCE + 4.0, "clap", {"a": 0.4}]]
 		score["B"] = [[0.0, "mat_unroll", {"to": a0 + Vector2(0, 0.3), "a": FestActs.RIGHT}], [LAID, "row_pass", {"a": 2.6}], [15.6, "mat_fold", {"to": Vector2(door(n - 1).x, 0.86), "a": FestActs.LEFT, "hide": b != null}],
 			[24.0, "mat_fold", {"to": Vector2(elder.x + 0.34, 1.42), "a": FestActs.LEFT, "speed": 1.15}], [28.6, "mat_pat", {"a": FestActs.LEFT, "aim": Vector3(elder.x + 0.15, 0.01, elder.y)}], [32.0, "listen", {"to": Vector2(seat["H"] + 0.2, 0.84), "a": 0.1}],
 			[WALK - 4.0, "walk", {"to": Vector2(x1 - 0.3, OUT_Z - 0.1), "a": FestActs.LEFT}], [WALK + 14.6, "listen", {"to": Vector2(door(n - 2).x + 0.1, 0.84), "a": 0.0}], [STROKE, "row_pass", {"a": 0.6}],
@@ -399,11 +422,11 @@ class Eve extends Gallery:
 		# the children at the cord
 		var b0 := x0 + 0.42
 		score["K1"] = [_in("K1", 0), [DRAG - 2.0, "mat_drag", {"to": Vector2(b0 + 0.52, 1.33), "a": FestActs.RIGHT}], [TIP - 1.2, "row_pass", {"to": Vector2(_tip_x() - 0.17, 1.42), "a": 0.65}], [TIP + 1.3, "mat_dust", {"a": 0.5}],
-			[TIP + 3.6, "row_pass", {"to": Vector2(end + 0.22, 1.42), "a": -1.0, "seat": "floor"}], [WALK - 3.4, "walk", {"to": Vector2(x1 - 0.2, HOME_Z + 0.04), "a": FestActs.LEFT}],
-			[WALK + 15.0, "clap", {"to": Vector2(end + 0.24, 1.4), "a": -0.5}], [STROKE + 0.15, "row_pass", {"a": 0.3}], [STROKE + 6.0, "row_pass", {"a": -0.5, "seat": "floor"}], [DANCE + 2.5, "clap", {"a": -0.8, "seat": "floor"}]]
+			[TIP + 3.6, "row_pass", {"to": Vector2(kid_x, 1.5), "a": -2.2, "seat": "floor"}], [WALK - 5.4, "walk", {"to": Vector2(x1 - 0.2, HOME_Z + 0.04), "a": FestActs.LEFT, "speed": 1.1}],
+			[WALK + 15.0, "clap", {"to": Vector2(kid_x, 1.5), "a": 0.9}], [STROKE + 0.15, "row_pass", {"a": 1.5}], [STROKE + 6.0, "row_pass", {"a": 1.2, "seat": "floor"}], [DANCE + 2.5, "clap", {"a": 1.5, "seat": "floor"}]]
 		score["K2"] = [_in("K2", 0), [DRAG - 1.6, "mat_drag", {"to": Vector2(b0 + 0.36, 1.53), "a": FestActs.LEFT}], [TIP - 1.0, "row_pass", {"to": Vector2(_tip_x() + 0.17, 1.42), "a": -0.65}], [TIP + 1.5, "mat_dust", {"a": 0.1}],
-			[TIP + 4.4, "row_pass", {"to": Vector2(end + 0.5, 1.4), "a": -1.0, "seat": "floor"}], [WALK - 3.0, "walk", {"to": Vector2(x1 - 0.12, HOME_Z), "a": FestActs.LEFT}],
-			[WALK + 15.8, "laugh", {"to": Vector2(end + 0.5, 1.36), "a": -0.8}], [STROKE + 0.3, "row_pass", {"a": 0.0}], [STROKE + 6.4, "row_pass", {"a": -0.6, "seat": "floor"}], [DANCE + 3.3, "clap", {"a": -0.8, "seat": "floor"}]]
+			[TIP + 4.4, "row_pass", {"to": Vector2(kid_x + 0.27, 1.52), "a": -2.5, "seat": "floor"}], [WALK - 5.0, "walk", {"to": Vector2(x1 - 0.12, HOME_Z), "a": FestActs.LEFT, "speed": 1.1}],
+			[WALK + 15.8, "laugh", {"to": Vector2(kid_x + 0.27, 1.5), "a": -1.0}], [STROKE + 0.3, "row_pass", {"a": 1.7}], [STROKE + 6.4, "row_pass", {"a": 0.2, "seat": "floor"}], [DANCE + 3.3, "clap", {"a": 1.4, "seat": "floor"}]]
 		# the families
 		for e: Array in throws:
 			var at := Vector2(e[3], 1.13)
@@ -444,8 +467,8 @@ class Eve extends Gallery:
 		var g1 := _gong_at() + Vector2(-0.2, 0.17)
 		score["G1"] = [_in("G1", n - 1), [PLATES - 3.0, "gawai_gong", {"to": g1, "a": 2.35}], [WALK - 1.6, "mat_pole", {"to": Vector2(x1 - 0.36, OUT_Z), "a": FestActs.LEFT}], [WALK + 13.0, "row_pass", {"to": g1, "a": 2.35}],
 			[GONG, "gawai_gong", {"a": 2.35}], [GONG + 7.0, "row_pass", {"a": 0.3}], [DANCE - 0.5, "gawai_gong", {"a": 2.35}]]
-		score["G2"] = [_in("G2", n - 1), [PLATES - 1.0, "listen", {"to": _gong_at() + Vector2(0.13, 0.22), "a": -1.2}], [WALK - 1.3, "mat_pole", {"to": Vector2(x1 - 0.1, OUT_Z - 0.04), "a": FestActs.LEFT}], [WALK + 14.4, "listen", {"to": _gong_at() + Vector2(0.13, 0.24), "a": -0.8}],
-			[STROKE + 0.1, "row_pass", {"a": -1.6}], [CUP, "listen", {"a": -0.8}], [DANCE + 2.0, "clap", {"a": -0.9}]]
+		score["G2"] = [_in("G2", n - 1), [PLATES - 1.0, "listen", {"to": _gong_at() + Vector2(-0.43, -0.05), "a": 0.5}], [WALK - 1.3, "mat_pole", {"to": Vector2(x1 - 0.1, OUT_Z - 0.04), "a": FestActs.LEFT}], [WALK + 14.4, "listen", {"to": _gong_at() + Vector2(-0.43, -0.05), "a": 0.5}],
+			[STROKE + 0.1, "row_pass", {"a": 1.3}], [CUP, "listen", {"a": 0.2}], [DANCE + 2.0, "clap", {"a": -0.4}]]
 
 	func _dancer(r: String, at: float) -> void:
 		var l: Array = (score[r] as Array).filter(func(e: Array) -> bool: return float(e[0]) < at or r != ("D3" if row.has("D3") else "D1"))
@@ -499,7 +522,7 @@ class Eve extends Gallery:
 		var does := {"H": "sip", "D1": "touch", "D2": "sip", "D3": "sip", "W": "touch", "U": "sip", "S": "sip"}
 		pass_on_.send(cup, CUP, {"from": "H", "to": "S", "hold": 1.0, "give": 0.85, "holds": {"H": 1.7, "U": 1.5, "S": 1.9, "D1": 0.8, "W": 0.8}, "does": does, "start": deck_at(float(seat["H"]) + 0.02, 0.03, 1.27), "stop": deck_at(float(seat["S"]) + 0.02, 0.03, 1.25)})
 		kids = PassRow.new(self, ["K1", "K2"])
-		kids.send(water, CUP + 1.5, {"all": "sip", "hold": 2.4, "give": 1.0, "start": deck_at(end + 0.2, 0.034, 1.24), "stop": deck_at(end + 0.62, 0.034, 1.24)})
+		kids.send(water, CUP + 1.5, {"all": "sip", "hold": 2.4, "give": 1.0, "start": deck_at(kid_x + 0.13, 0.034, 1.56), "stop": deck_at(kid_x + 0.33, 0.034, 1.57)})
 		if not Prefs.low:
 			var n := Node3D.new()
 			put(n, _tip_x(), 1.9)
@@ -520,7 +543,7 @@ class Eve extends Gallery:
 	## The place of a plate, in a half round before the elder; from the wall to the edge of the floor.
 	func _plate(k: int) -> Vector2:
 		var a := lerpf(-1.36, 1.2, k / 6.0)
-		return elder + Vector2(cos(a) * 0.225 + 0.012, sin(a) * 0.168)
+		return elder + Vector2(cos(a) * 0.185 + 0.012, sin(a) * 0.15)
 	func _bowl(k: int) -> Vector3:   # at his left hand
 		return deck_at(elder.x - 0.13 + 0.079 * k, 0.034 + (0.006 if elder.x - 0.13 + 0.079 * k > elder.x + 0.0 else 0.0), 1.17 if k < 4 else 1.165)
 
@@ -606,7 +629,7 @@ class Eve extends Gallery:
 				var p := part(r)
 				if p != null and p.anim == "row_pass":
 					aim(r, basket.transform * Vector3(-0.13 if r == "K1" else 0.13, 0.12, -0.03))
-					cue(r, Vector3(smoothstep(TIP - 0.9, TIP - 0.3, c) * (1.0 - smoothstep(TIP + 0.8, TIP + 1.2, c)), 0, 0))
+					cue(r, Vector3(0, smoothstep(TIP - 0.9, TIP - 0.3, c) * (1.0 - smoothstep(TIP + 0.8, TIP + 1.2, c)), 0))
 		once("thump", TIP + 0.95, func() -> void: noise("sack_drop", basket.position, 0.7))
 		once("glee", TIP + 1.6, func() -> void: noise("children_laugh", basket.position, 0.5))
 		if dust != null:
@@ -647,7 +670,7 @@ class Eve extends Gallery:
 		if there and c < t + 2.1:
 			var w := (1.0 - smoothstep(way[2], way[2] + 0.45, u))
 			aim(e[0], at if u < way[2] else free)
-			cue(e[0], Vector3(w, 0, 0))
+			cue(e[0], Vector3(0, w, 0))
 			if u > way[2] and u < way[3] + 0.4:
 				eyes(e[0], at)
 		once("in%d" % k, t + way[3], func() -> void: noise("rustle", at, 0.45))
@@ -675,7 +698,7 @@ class Eve extends Gallery:
 		pot.position = at
 		pot.rotation = Vector3(0, n.basis.get_euler().y, 0)
 		aim("U", at)
-		cue("U", Vector3(1.0 - smoothstep(5.5, 5.8, u), 0, 0.5 * Anim.hill(u, 3.0, 3.3, 3.6, 4.0)))
+		cue("U", Vector3(0, 1.0 - smoothstep(5.5, 5.8, u), -0.5 * Anim.hill(u, 3.0, 3.3, 3.6, 4.0)))
 		var w := part("W")
 		if w != null:
 			if u > 1.1 and u < 1.7 or u > 2.4 and u < 4.2:
@@ -729,7 +752,7 @@ class Eve extends Gallery:
 			var p := deck_at(finger.x, finger.y, finger.z)
 			aim("E", p)
 			cue("E", Vector3(1, 0, 0))
-			eyes("E", p)
+			eyes("E", p + Vector3(0, 0.12, 0))
 	func _plate_v(k: int) -> Vector3:
 		return Vector3(_plate(k).x, 0.0435, _plate(k).y)
 	func v_local(p: Vector3) -> Vector3:   # a point of the world in the places of the house, above its floor
@@ -769,6 +792,7 @@ class Eve extends Gallery:
 					led(r, (w[0] as Vector2).x, (w[0] as Vector2).y, w[1], dt)
 					spots.append(w[0])
 				k += 1
+		if c > WALK - 1.5 and c < WALK + 20.0:
 			for r: String in row:
 				if since(r, "mat_knees") < 0.0:
 					continue
@@ -940,7 +964,7 @@ class After extends Gallery:
 		cover.scale = Vector3(1, lerpf(0.35, 1.0, w), 1)
 		if since("C", "row_pass") >= 0.0:
 			aim("C", cover.position + Vector3(0, -0.05, 0) + Vector3(0, 0, 0.05).rotated(Vector3.UP, v.rot))
-			cue("C", Vector3(Anim.hill(c, 0.6, 1.2, 4.0, 4.8), 0, 0))
+			cue("C", Vector3(0, Anim.hill(c, 0.6, 1.2, 4.0, 4.8), 0))
 		# the child who sat down on it
 		var s := since("K1", "mat_tumble")
 		if s >= 0.0:
