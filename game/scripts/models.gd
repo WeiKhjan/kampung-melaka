@@ -5121,8 +5121,8 @@ static func _c_tukang(b: MB) -> void:
 		Props.basket(b, 1.7 + 0.1 * k, 0, 0.3 + 0.2 * k, Color(0.16, 0.14, 0.14))
 	# bars of iron off the ships lean on the front post, tied with rattan: a keris is iron, and iron came from far away
 	for k in 4:
-		_w_bar(b, Vector3(x1 + 0.03 + 0.028 * k, 0.012, z1 + 0.2 + 0.012 * (k % 2)), Vector3(x1 - 0.03 + 0.016 * k, 0.5 + 0.03 * (k % 2), z1 + 0.01), 0.011, W_IRON.darkened(0.12 * (k % 2)), 4, -1.0, MB.GOLD, true)
-	b.torus(0.032, 0.006, x1 + 0.016, 0.3, z1 + 0.085, BAMBOO.lightened(0.1), MB.COL, 7, 3, Vector3(0.4, 0, 0))
+		_w_bar(b, Vector3(x1 + 0.03 + 0.028 * k, 0.012, z1 + 0.2 + 0.012 * (k % 2)), Vector3(x1 - 0.03 + 0.016 * k, 0.5 + 0.03 * (k % 2), z1 + 0.01), 0.011, W_IRON.darkened(0.12 * (k % 2)), 4, -1.0, MB.IRON, true)
+	b.torus(0.032, 0.006, x1 + 0.016, 0.3, z1 + 0.085, BAMBOO.lightened(0.1), MB.ROPE, 7, 3, Vector3(0.4, 0, 0))
 	# rack of finished keris at the front of the yard
 	var rx := 0.52
 	var rz := 1.44

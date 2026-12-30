@@ -58,9 +58,9 @@ static func _item(id: String) -> ArrayMesh:
 		"plunger_r", "plunger_l":
 			ModelsMetal.plunger(b)
 		"long_ladle":   # an iron bowl on a long wooden shaft; held level, the bowl opens upward
-			b.tube(PackedVector3Array([Vector3(0, -0.1, 0), Vector3(0, 0.08, 0), Vector3(0, 0.2, 0)]), 0.0085, Color(0.55, 0.39, 0.23), MB.COL, 6)
-			b.tube(PackedVector3Array([Vector3(0, 0.19, 0), Vector3(0, LADLE - 0.024, 0)]), 0.006, ModelsMetal.IRON, MB.COL, 5)
-			b.lathe(PackedVector2Array([Vector2(0.004, -0.028), Vector2(0.03, -0.02), Vector2(0.042, 0.008), Vector2(0.042, 0.016), Vector2(0.036, 0.015)]), 0, LADLE, 0.002, ModelsMetal.IRON, MB.GOLD, 9, Vector3(-PI * 0.5, 0, 0))
+			b.tube(PackedVector3Array([Vector3(0, -0.1, 0), Vector3(0, 0.08, 0), Vector3(0, 0.2, 0)]), 0.0085, Color(0.55, 0.39, 0.23), MB.WOOD, 6)
+			b.tube(PackedVector3Array([Vector3(0, 0.19, 0), Vector3(0, LADLE - 0.024, 0)]), 0.006, ModelsMetal.IRON, MB.IRON, 5)
+			b.lathe(PackedVector2Array([Vector2(0.004, -0.028), Vector2(0.03, -0.02), Vector2(0.042, 0.008), Vector2(0.042, 0.016), Vector2(0.036, 0.015)]), 0, LADLE, 0.002, ModelsMetal.IRON, MB.IRON, 9, Vector3(-PI * 0.5, 0, 0))
 			b.cyl(0.036, 0.036, 0.002, 0, LADLE, -0.008, ModelsMetal.HOT, MB.FIRE, 9, Vector3(PI * 0.5, 0, 0))
 		"tin_block":   # between the two hands
 			ModelsMetal.block(b, 0, -0.007, 0)
@@ -70,13 +70,13 @@ static func _item(id: String) -> ArrayMesh:
 			ModelsMetal.furnace(b, 0, ModelsMetal.FIRE_Z, ModelsMetal.FURN_R, 0.0)
 			b.reset()
 		"pour_set":   # the basin, a little of the furnace behind it, and the moulds in their sand
-			b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.07, 0.03), Vector2(0.066, 0.045), Vector2(0.052, 0.045), Vector2(0.04, 0.02)]), BASIN.x, 0, BASIN.z, ModelsMetal.CLAY.darkened(0.12), MB.COL, 10)
+			b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.07, 0.03), Vector2(0.066, 0.045), Vector2(0.052, 0.045), Vector2(0.04, 0.02)]), BASIN.x, 0, BASIN.z, ModelsMetal.CLAY.darkened(0.12), MB.CLAY, 10)
 			b.cyl(0.05, 0.05, 0.003, BASIN.x, 0.036, BASIN.z, ModelsMetal.HOT, MB.FIRE, 10)
-			b.box(0.36, 0.014, 0.25, 0.0, 0.0, POUR_Z + 0.05, ModelsMetal.SAND, MB.COL, Vector3.ZERO, 0.1)
+			b.box(0.36, 0.014, 0.25, 0.0, 0.0, POUR_Z + 0.05, ModelsMetal.SAND, MB.EARTH, Vector3.ZERO, 0.1)
 			for k in 6:
 				ModelsMetal.mould(b, POUR_X[k % 3], POUR_Z + 0.1 * (k / 3))
 		"knock_set":   # the moulds, blocks set grey in them, and the board with the blocks that are out
-			b.box(0.25, 0.014, 0.36, 0.0, 0.0, KNOCK_Z + 0.1, ModelsMetal.SAND, MB.COL, Vector3.ZERO, 0.1)
+			b.box(0.25, 0.014, 0.36, 0.0, 0.0, KNOCK_Z + 0.1, ModelsMetal.SAND, MB.EARTH, Vector3.ZERO, 0.1)
 			for k in 6:
 				ModelsMetal.mould(b, KNOCK_X[k % 2], KNOCK_Z + 0.1 * (k / 2))
 				if k >= 2:
