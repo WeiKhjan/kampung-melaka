@@ -23,7 +23,7 @@ extends Node3D
 ## Off in the short runs (Cabaran). Its dice are its own: the kampung's luck is not touched.
 
 const DAWN := [0.955, 0.045]     # first light: the first come out, the last begin
-const NOON := [0.198, 0.292]     # the first sit down, the last
+const NOON := [0.198, 0.28]     # the first sit down, the last
 const PORCH := [0.19, 0.27]
 const LAMPS := [0.484, 0.558]    # somebody sets out with a light
 const FIRE := [0.516, 0.578]     # a fire is lit: not before, not after
@@ -321,8 +321,8 @@ func at_ease(u: Agents.Unit) -> bool:
 		return false
 	if not is_instance_valid(u.node) or not u.node.visible or u.gr > 0.0 or u.rite != "" or u.mate != null or u.afloat or u.aboard or u.pack != "" or u.cargo != "" or u.loot > 0.0 or u.ride != null or u.wt != 0:
 		return false
-	if g.homewater.on() and u.age != 0 and g.homewater.is_home(u.home) and g.homewater.days(u.home) < 1.0:
-		return false   # (their jar is low: that comes first)
+	if g.homewater.on() and u.age != 0 and g.homewater.is_home(u.home) and (g.homewater.wants(u.home) or g.homewater.days(u.home) < 1.2):
+		return false   # (their jar is to be filled: that comes first, or somebody would have to who has work to go to)
 	if u.role == "kin":
 		return u.state in ["idle", "go", "there", "play", "tag"]
 	return u.role == "villager" and g.agents._at_leisure(u) and u.visit == null and u.state in ["idle", "stroll", "chat", "rest", "gaze_go", "look_go"] and not g.selling.minds(u)
@@ -574,7 +574,7 @@ func _plan_dawn() -> void:
 			return
 		if _done.has("dawn%d" % b.uid) or now < float(DayLamps.MORNING[0]) + 0.008 + (float(DayLamps.MORNING[1]) + 0.012) * DayLamps.own(b, 1):   # (the smoke is up already)
 			continue
-		var who := _free_near(g.door(b), 5.0, func(u: Agents.Unit) -> bool: return u.home == b)
+		var who := _free_near(g.door(b), 5.0, func(u: Agents.Unit) -> bool: return u.home == b and u.work == null)   # (whoever has work goes to it, as ever)
 		if who.is_empty():
 			continue
 		_done["dawn%d" % b.uid] = true
@@ -729,6 +729,12 @@ func _sit_down(u: Agents.Unit, b: Game.Bld, s: Array) -> void:
 	walk_to(u, r.spot)
 	r.path = u.path.duplicate()
 	r.path.insert(0, from)
+	var far := 0.0
+	for k in range(1, r.path.size()):
+		far += r.path[k].distance_to(r.path[k - 1])
+	if far > 10.0:   # (a long way round: not worth it for a short rest)
+		u.path = PackedVector2Array()
+		return
 	u.path = PackedVector2Array()
 	u.pi = 0
 	var n := posmod(u.serial + g.day, 3)
@@ -778,6 +784,9 @@ func rest(u: Agents.Unit, _b: Game.Bld, dt: float) -> bool:
 					u.bt = 0.0
 					_rest.erase(u)
 					return false
+				if u.pos.distance_to(r.spot) > 0.3:   # something was in the way: never mind
+					_back(r)
+					return true
 				r.st = 1
 				r.t = 0.0
 				u.at = 0.0
@@ -946,12 +955,12 @@ func _plan_lamps() -> void:
 		_send_lamplighter(posts)
 	# the homes and all the other houses: somebody of the house, or whoever is about
 	var left: Array = g.blds.filter(func(b: Game.Bld) -> bool: return not path_lamp(b) and b.id != "unggun" and D.B[b.id].get("cat", "") != "" and not lamps.lit(b) and not _claim.has(b.uid))
-	left.sort_custom(func(x: Game.Bld, y: Game.Bld) -> bool: return DayLamps.due(x) < DayLamps.due(y))
+	left.sort_custom(func(x: Game.Bld, y: Game.Bld) -> bool: return lamps.due(x) < lamps.due(y))
 	var most := clampi(lamps.glow.size() / 5, 1, 3 if few() else 8)
 	for b: Game.Bld in left:
 		if out - keepers >= most:
 			return
-		if g.sky.t < DayLamps.due(b) - 0.036:   # (not all at the same moment)
+		if g.sky.t < lamps.due(b) - 0.036:   # (not all at the same moment)
 			continue
 		var who := _free_near(g.door(b), 11.0, func(u: Agents.Unit) -> bool: return u.age != 0)
 		if who.is_empty():
@@ -995,7 +1004,7 @@ func _light_step(b: Game.Bld, at: Vector2, look: Vector2) -> Step:
 func _send_lamplighter(posts: Array) -> void:
 	var first: Game.Bld = posts[0]
 	for b: Game.Bld in posts:
-		if DayLamps.due(b) < DayLamps.due(first):
+		if lamps.due(b) < lamps.due(first):
 			first = b
 	var c := first.center()
 	var who := _free_near(Vector2(c.x, c.z), 16.0, func(u: Agents.Unit) -> bool: return u.age != 0)

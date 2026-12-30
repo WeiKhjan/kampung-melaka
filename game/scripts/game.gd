@@ -3200,6 +3200,8 @@ func _load_from(d: Dictionary) -> bool:
 	if kid == "":   # a save from before kampungs could be told apart
 		kid = Shelf.new_id()
 	saved_at = float(d.get("time", 0.0))
+	if day_life != null:
+		day_life.clear()
 	works.clear()   # site
 	loading = true
 	res = {}

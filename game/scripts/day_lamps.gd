@@ -34,6 +34,7 @@ var g: Game
 var on := false
 var glow := {}         # uid -> [now, to]: how far its lamps are lit
 var at := {}           # uid -> the hour of the day it was lit this evening (checks)
+var _turn := {}        # uid -> its turn of an evening, 0 the first, 1 the last (one after another, in no order that shows)
 var _smoke := {}       # uid -> what is painted
 var _sig := 0
 var _t := 0.0
@@ -92,8 +93,8 @@ static func _lamp(b: Game.Bld) -> float:
 	return Look.LAMP.get(b.id, minf(1.0, float(ModelsDecor.CATALOGUE[b.id].get("glow", 0.0)) * 0.6) if decor else 0.5)
 
 ## By this hour its lamps are lit, whoever has come.
-static func due(b: Game.Bld) -> float:
-	return lerpf(DUE[0], DUE[1], own(b, 3))
+func due(b: Game.Bld) -> float:
+	return lerpf(DUE[0], DUE[1], float(_turn.get(b.uid, 1.0)))
 
 ## Are this building's lamps lit (or being lit)?
 func lit(b: Game.Bld) -> bool:
@@ -137,7 +138,7 @@ func tick(dt: float, runs: bool) -> void:
 	for b in g.blds:
 		var e: Array = glow.get(b.uid, [])
 		if not e.is_empty():
-			if _dark and t >= due(b) and float(e[1]) < 0.5:
+			if _dark and t + 0.06 * g.sky.rain_strength >= due(b) and float(e[1]) < 0.5:
 				light(b)
 			var was: float = e[0]
 			if was != float(e[1]):
@@ -189,6 +190,11 @@ func _survey() -> void:
 			glow[b.uid] = had.get(b.uid, [1.0, 1.0] if not _dark or g.sky.t > FIRST else [0.0, 0.0])
 			_shed(b, 1.0, true)
 			_shed(b, glow[b.uid][0])
+	var row: Array = g.blds.filter(func(b: Game.Bld) -> bool: return glow.has(b.uid))
+	row.sort_custom(func(x: Game.Bld, y: Game.Bld) -> bool: return own(x, 3) < own(y, 3))
+	_turn.clear()
+	for k in row.size():
+		_turn[row[k].uid] = float(k) / maxf(1.0, row.size() - 1.0)
 	for b in g.blds:
 		if glow.has(b.uid) or Fx.SMOKE.has(b.id):
 			_smoke[b.uid] = hearth(b, g.sky.t)
