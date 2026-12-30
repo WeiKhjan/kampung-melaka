@@ -15,6 +15,13 @@
 #   --twice           plays each one twice and tells whether both did the same. Not part of passing or failing
 #   --no-import       the game has been imported already
 #   --list [group]    the names, one to a line, and nothing else
+#   --shard=K/N       only share K of N of what is named: for N machines side by side, each with its own share (the
+#                     build's role play). Shared out by how long each check takes (LENGTHS below), so that the machines
+#                     end together. Every check named is in exactly one share, or nothing is played at all.
+#                     SHARD=K/N in the environment says the same. With --list: the names of that share
+#   --ran=DIR         plays nothing: looks at what was played into DIR and the folders in it. Every check named must have
+#                     been played exactly once, with this seed and pace, and must have passed (the build's proof that
+#                     its machines together played the whole list)
 #
 # Needs Godot 4.6.3 as "godot" or in $GODOT, node for the check "saves" and xvfb for "surfaces". Ends with 0 only if every check passed.
 # To pass, a check has to say itself that all is well at its end; an error in a script or a line that begins with "bad:"
@@ -27,7 +34,7 @@ export GODOT=${GODOT:-godot}
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
 	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal"
 # tools/test_NAME.gd
-TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things"
+TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things nature"
 # visitors at each of the eleven places
 TOURS="tours-0 tours-1 tours-2 tours-3 tours-4 tours-5 tours-6 tours-7 tours-8 tours-9 tours-10"
 # the auto-player: 40 minutes of a new kampung, and the five short runs
@@ -48,6 +55,67 @@ names() {
 	done | tr ' ' '\n'
 }
 
+# How long each takes on a machine of the build, in seconds, four of them side by side (the builds of 30 December 2026).
+# Only for sharing them out (--shard): nothing passes or fails by it. One that is not here yet counts as 90.
+LENGTHS="carry:290 eventcam:283 pen:227 homewater:216 repave:192 panels:191 fell:183 customs:177 talk:174 boattrip:130
+	wood:127 waterplay:127 sport:123 guide:120 buildcard:118 stock:108 life:105 wounded:96 wayang:75 sultan:74 update:70
+	deeds:67 shore:63 smalllife:63 view:61 kisah:55 feel:54 garb:54 loading:48 games:47 fate:45 calendar:43 burial:39
+	notes:38 paddy:36 hallflag:35 hazard:33 sail:32 waves:32 finds:31 shops:31 year:31 feast:28 outline:27 goodslist:26
+	flags:25 front:25 yards:24 land:19
+	saves:93 surfaces:35 cabaran:29 models:25 boats:18 rendering:15 motion:14 buildings:12 nature:12 font:11 sound:11 places:11 weather:9
+	tours-0:25 tours-1:25 tours-2:25 tours-3:25 tours-4:26 tours-5:25 tours-6:26 tours-7:23 tours-8:21 tours-9:19 tours-10:20
+	play:111 run-rimba:54 run-pelabuhan:53 run-gunung:47 run-sungai:42 run-pulau:41"
+
+# Share K of N of the names it reads, one to a line; the longest first. The longest of those left goes to the machine that
+# has the least so far: the same names always give the same shares, on every machine.
+share() {   # K, N
+	awk -v K="$1" -v N="$2" -v L="$LENGTHS" '
+		BEGIN { n = split(L, a, /[ \t\n]+/); for (i = 1; i <= n; i++) if (split(a[i], p, ":") == 2) len[p[1]] = p[2] }
+		NF { name[++c] = $1; w[c] = ($1 in len) ? len[$1] : 90 }
+		END {
+			for (i = 1; i <= c; i++) {
+				best = 0
+				for (j = 1; j <= c; j++) if (!(j in gone) && (!best || w[j] > w[best])) best = j
+				gone[best] = 1
+				m = 1
+				for (k = 2; k <= N; k++) if (load[k] + 0 < load[m] + 0) m = k
+				load[m] += w[best]
+				if (m == K) print name[best]
+			}
+		}'
+}
+
+# --ran: what was played into the folder $RAN and those in it. Ends with 0 only if every check named was played exactly
+# once, with this seed and pace, and passed.
+ran() {
+	local n files count name seed pace result took bad wrong="" total=0 tab; tab=$(printf '\t')
+	[ -d "$RAN" ] || { echo "check.sh: --ran=$RAN: there is no such folder" >&2; exit 2; }
+	for n in $NAMES; do
+		total=$((total + 1))
+		files=$(find "$RAN" -type f -name "$n.result" | sort)
+		count=$(printf '%s' "$files" | grep -c '')
+		bad=""
+		if [ "$count" = 0 ]; then bad="it was not played on any machine"
+		elif [ "$count" != 1 ]; then bad="it was played $count times: $(echo $files)"
+		else
+			IFS=$tab read -r name seed pace result took bad < "$files"
+			if [ "$name" != "$n" ] || [ "$seed" != "$SEED" ] || [ "$pace" != "$PACE" ]; then bad="it was played as \"$name\" with seed $seed and pace $pace"
+			elif [ "$result" != passed ]; then bad="${bad:-it $result}"
+			else bad=""; fi
+		fi
+		[ -z "$bad" ] && continue
+		wrong="$wrong  $n: $bad"$'\n'
+		[ -n "${GITHUB_ACTIONS:-}" ] && echo "::error title=$n (seed $SEED)::$bad"
+	done
+	if [ -n "$wrong" ]; then
+		echo "$(printf '%s' "$wrong" | grep -c '') of $total were not played once and well (seed $SEED, pace $PACE; looked in $RAN):"
+		printf '%s' "$wrong"
+		exit 1
+	fi
+	echo "all $total were played exactly once, with seed $SEED and pace $PACE, and passed (looked in $RAN)"
+	exit 0
+}
+
 # How one is started and how it ends: sets ENGINE (before --path), SCREEN (1: not without a screen), ARGS (after --), WELL (the line it must end with) and
 # WRONG (what must not be in its log).
 how() {
@@ -66,6 +134,7 @@ how() {
 		boats) ENGINE=(--script ../tools/test_boats.gd); ARGS+=(--site=6); WELL='boats: 0 failed' ;;
 		cabaran) ENGINE=(--script ../tools/test_cabaran.gd); ARGS=(); WELL='Cabaran checks finished with 0 failures$' ;;
 		surfaces) SCREEN=1; ENGINE=(--script ../tools/test_surfaces.gd); WELL='Surfaces checks finished with 0 failures$' ;;   # (what the shader draws can only be seen on a screen: a virtual one)
+		nature) ENGINE=(--script ../tools/test_nature.gd); WELL='Nature checks finished with 0 failures$' ;;
 		buildings) ENGINE=(--script ../tools/test_buildings.gd); WELL='Buildings checks finished with 0 failures$' ;;   # (what they are made of)
 		things) ENGINE=(--script ../tools/test_things.gd); WELL='Things checks finished with 0 failures$' ;;   # (goods, tools, decorations: what they are made of)
 		tours-*) ENGINE=(--script ../tools/test_tours.gd); ARGS+=(--site="${1#tours-}"); WELL='Tour checks finished with 0 failures$' ;;
@@ -137,7 +206,7 @@ one() {
 	[ -z "$bad" ] && echo "passed  $1  ($took s)$([ "$same" = - ] || echo "  $same")" || echo "FAILED  $1  ($took s)  $bad"
 }
 
-SEED=1 PACE=60 JOBS=4 LOGS="" TWICE=0 IMPORT=1 LIST=0 WHICH=()
+SEED=1 PACE=60 JOBS=4 LOGS="" TWICE=0 IMPORT=1 LIST=0 SHARD=${SHARD:-} RAN="" WHICH=()
 for a in "$@"; do
 	case $a in
 		--seed=*) SEED=${a#*=} ;;
@@ -147,6 +216,8 @@ for a in "$@"; do
 		--twice) TWICE=1 ;;
 		--no-import) IMPORT=0 ;;
 		--list) LIST=1 ;;
+		--shard=*) SHARD=${a#*=} ;;
+		--ran=*) RAN=${a#*=} ;;
 		-*) echo "check.sh: what is $a? (see the top of tools/check.sh)" >&2; exit 2 ;;
 		*) WHICH+=("$a") ;;
 	esac
@@ -156,10 +227,27 @@ NAMES=$(names "${WHICH[@]}")
 for n in $NAMES; do
 	case " $(echo $ALL) " in *" $n "*) ;; *) echo "check.sh: there is no check \"$n\" (tools/check.sh --list all)" >&2; exit 2 ;; esac
 done
-if [ $LIST = 1 ]; then echo "$NAMES"; exit 0; fi
+if [ -n "$SHARD" ]; then
+	K=${SHARD%%/*} N=${SHARD#*/}
+	if ! [[ "$SHARD" =~ ^[1-9][0-9]?/[1-9][0-9]?$ ]] || [ "$K" -gt "$N" ] || [ "$N" -gt 64 ]; then
+		echo "check.sh: --shard= wants which share of how many, as in --shard=2/4" >&2; exit 2
+	fi
+	# all the shares, laid side by side: each name once, none left out, none in two. Otherwise nothing is played.
+	whole=$(for k in $(seq 1 "$N"); do echo "$NAMES" | share "$k" "$N"; done | sort)
+	if [ "$whole" != "$(echo "$NAMES" | sort)" ] || [ -n "$(echo "$whole" | uniq -d)" ]; then
+		echo "check.sh: the $N shares are not the list, each check once: nothing is played." >&2
+		echo "  named twice or in two shares: $(echo $(echo "$whole" | uniq -d))" >&2
+		echo "  in no share: $(echo $(comm -23 <(echo "$NAMES" | sort -u) <(echo "$whole" | sort -u)))" >&2
+		exit 2
+	fi
+	NAMES=$(echo "$NAMES" | share "$K" "$N")
+fi
+if [ $LIST = 1 ]; then [ -n "$NAMES" ] && echo "$NAMES"; exit 0; fi
+if [ -z "$NAMES" ]; then echo "share $SHARD has none of these checks: nothing to play here"; exit 0; fi
 [ "$SEED" = random ] && SEED=$((RANDOM * 32768 + RANDOM + 1))
 case $SEED in ''|*[!0-9]*) echo "check.sh: --seed= wants a number, or random" >&2; exit 2 ;; esac
 case $PACE in real) ;; ''|0*|*[!0-9]*) echo "check.sh: --pace= wants pictures to the second, or real" >&2; exit 2 ;; esac
+[ -n "$RAN" ] && ran
 LOGS=${LOGS:-$(mktemp -d)}; mkdir -p "$LOGS"; LOGS=$(cd "$LOGS" && pwd)
 export SEED PACE LOGS TWICE
 if [ $IMPORT = 1 ]; then
@@ -167,6 +255,7 @@ if [ $IMPORT = 1 ]; then
 	if grep -E 'SCRIPT ERROR|Parse Error' "$LOGS/import.log"; then echo "the game could not be read"; exit 1; fi
 fi
 echo "luck: seed $SEED, pace: $PACE, logs: $LOGS"
+[ -n "$SHARD" ] && echo "share $SHARD: $(echo "$NAMES" | wc -l) checks: $(echo $NAMES)"
 for n in $NAMES; do rm -rf "$LOGS/$n".{log,result,second,diff} "$LOGS/failed/$n-seed$SEED.log"; done
 export -f one play how plain
 echo "$NAMES" | xargs -n 1 -P "$JOBS" bash -c 'one "$0"'

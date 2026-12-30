@@ -352,6 +352,72 @@ void fragment() {
 			}
 			g = culm ? slope.yx : slope;
 			rough = 0.42; spec = 0.45; shine = 0.1; rim = 0.24;
+		} else if (m == 50) { // bark: long ridges split by furrows, plates across them, lichen. A sawn face (a disc) shows its year rings
+			float bs = seen(26.0, px);
+			if (v_rim.x > 2.5) {
+				float r = length(uv), way = vnoise(uv * 9.0);
+				vec2 s = mix(vec2(0.5, 0.0), dnoise(vec2(r * 74.0 + way * 2.4, 0.5)).xy, seen(66.0, px));
+				float split = 1.0 - smoothstep(0.03, 0.12, abs(fract(atan(uv.y, uv.x) * 0.955 + 0.13 * way) - 0.5) + 0.02 / (r * 14.0 + 0.1));
+				d = 0.9 + 0.3 * s.x - 0.3 * split * smoothstep(0.01, 0.05, r) * bs;
+				c *= mix(vec3(0.94, 0.86, 0.76), vec3(1.04, 1.02, 0.98), smoothstep(0.0, 0.5, s.x * 0.5 + r * 5.0));
+			} else {
+				float way = vnoise(uv * vec2(5.0, 2.2) + 2.0);
+				d = 0.96;
+				if (bs > 0.0) {   // (from afar only the tint is left)
+					float bend = vnoise(uv * vec2(17.0, 6.0) + 7.0);
+					float x = uv.x * 13.0 + way * 3.4 + bend * 1.1;
+					float strip = floor(x), f = x - strip - 0.5;
+					float id = hash21(vec2(strip, 5.0));
+					float y = uv.y * (2.6 + 1.8 * id) + id * 7.0 + bend * 0.5 + f * (id - 0.5) * 0.9;   // (the cracks run askew)
+					float plate = fract(y) - 0.5;
+					float furrow = smoothstep(0.26, 0.5, abs(f));
+					float across = smoothstep(0.38, 0.5, abs(plate)) * smoothstep(0.25, 0.75, hash21(vec2(strip, floor(y + 0.5) + 3.0)));   // some are only begun
+					float fibre = 0.5;
+					if (rich && px < 0.012) fibre = mix(0.5, vnoise(vec2(uv.x * 58.0 + way * 6.0, uv.y * 9.0)), seen(58.0, px));
+					float lone = hash21(vec2(strip, floor(y)));
+					d = 0.96 + (fibre - 0.5) * 0.3 + (0.1 + (lone - 0.5) * 0.22 - 0.5 * max(furrow, across * 0.6)) * bs;
+					g = vec2(-f * 0.5 * furrow, -plate * 0.45 * across) * bs;
+					c *= mix(vec3(0.94, 0.97, 1.0), vec3(1.06, 1.0, 0.93), mix(0.5, lone, bs));
+				}
+				c = mix(c, c * vec3(0.8, 0.94, 0.72) + vec3(0.02, 0.035, 0.015), smoothstep(0.6, 0.85, way) * 0.7);   // lichen where the rain runs
+			}
+			rough = 0.92; spec = 0.14; rim = 0.12;
+		} else if (m == 51) { // the stem of a palm: a scar all round for every leaf it has dropped, with fine cracks between
+			float ps = seen(12.0, px);
+			float way = vnoise(vec2(uv.x * 7.0, uv.y * 3.0));
+			float t = uv.y * 12.0 + (way - 0.5) * 0.36;
+			float ring = floor(t), f = t - ring;
+			float id = hash21(vec2(ring, 9.0));
+			float scar = (1.0 - smoothstep(0.0, 0.17, f)) + smoothstep(0.93, 1.0, f);
+			float crack = 0.5;
+			if (rich && px < 0.012) crack = mix(0.5, vnoise(vec2(uv.x * 52.0 + id * 9.0, uv.y * 13.0)), seen(52.0, px));
+			d = 0.98 + (crack - 0.5) * 0.34 + (0.07 - 0.44 * scar + 0.1 * smoothstep(0.5, 0.92, f) + (id - 0.5) * 0.16) * ps;
+			g = vec2(0.0, (scar * 0.5 - 0.12) * ps);
+			c *= mix(vec3(0.93, 0.97, 1.0), vec3(1.05, 1.0, 0.94), way);
+			rough = 0.9; spec = 0.16; rim = 0.16;
+		} else if (m == 52) { // leafage: the crown behind the loose leaves, pointed leaves lapped over each other, their tips toward lower v
+			float ls = seen(25.0, px);
+			if (ls > 0.0) {   // (from afar only its colour is left)
+				vec2 q = uv * vec2(9.0, 7.0);
+				q.x += (vnoise(uv * 4.0) - 0.5) * 1.6;   // (no rows as on a fish)
+				float row = floor(q.y), fr = q.y - row;
+				float x = (fract(q.x + 0.5 * mod(row, 2.0)) - 0.5) * 2.0;
+				float tip = abs(x) * (0.55 + 0.4 * abs(x));
+				if (fr < tip) {
+					row -= 1.0; fr += 1.0;
+					x = (fract(q.x + 0.5 * mod(row, 2.0)) - 0.5) * 2.0;
+					tip = abs(x) * (0.55 + 0.4 * abs(x));
+				}
+				float id = hash21(vec2(floor(q.x + 0.5 * mod(row, 2.0)), row));
+				float edge = smoothstep(0.0, 0.04 + px * 16.0, fr - tip);   // (over a pixel or so, or it would flicker)
+				float under = smoothstep(0.55, 1.5, fr + abs(x) * 0.35);   // the dark where it comes out from below the next
+				float vein = 1.0 - smoothstep(0.03, 0.1 + px * 9.0, abs(x));
+				id = mix(0.5, id, edge);
+				d = 1.0 + (0.06 + mix(-0.1, 0.18 + (id - 0.5) * 0.34 - 0.46 * under + 0.14 * vein, edge)) * ls;
+				c *= mix(vec3(1.0), mix(vec3(0.88, 1.0, 0.98), vec3(1.14, 1.04, 0.86), id), ls);
+				g = vec2(-0.24 * x / (abs(x) + 0.06 + px * 14.0), 0.18 * (id - 0.5)) * edge * ls;
+			}
+			rough = 0.8; spec = 0.2; rim = 0.14;
 		} else if (m == 34) { // rope, and bindings of rattan and cane: strands laid round one another
 			float rs = seen(30.0, px);
 			float t = (uv.x + uv.y) * 30.0;
