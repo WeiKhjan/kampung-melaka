@@ -165,6 +165,9 @@ class Seen:
 	var out := {}             # day -> [out of doors late at night, those of them still in a scene]
 	var made := {}
 	var hands := {}           # kind of building -> seconds somebody was at work there (as production counts them)
+	var crew := {}            # the crews of the open places in working hours, in seconds: at work, ill, kept by a scene without being counted, anything else
+	var guests := {}          # who had a part in a scene of the evening: day -> {unit: true}
+	var late := [0, 0]        # of those: how many there were, how many of them were still out of doors at 0.70
 	var resting := [0, 0, 0]  # looks at an open place while some of its crew rest: how often, all of the crew who are there, all who are counted as at work
 	var days := 0
 	var crow := 0
@@ -228,6 +231,19 @@ static func _note(g: Game, s: Seen) -> void:
 				_wrong(g, s, sc.kind, x.u)
 			if x.here and sc.kind != "porch" and x.u.anim != "jar_wash" and g.is_solid(Vector2i(x.u.pos.floor())):   # (the jar stands under the eaves: HomeWater.pour_at)
 				_wrong(g, s, sc.kind, x.u)
+	if t > 0.02 and t < 0.48:
+		var dt := g.get_process_delta_time()
+		for u: Agents.Unit in g.agents.folk:
+			if u.work != null and not u.gone and u.work.id in GOODS:
+				var ill := u.ill > 0.0 or u.lying or u.state.begins_with("ill")
+				var how := "ill" if ill else ("scene" if u.director == d else ("work" if u.state in ["work", "log", "haul", "pickup"] else "other"))
+				s.crew[how] = float(s.crew.get(how, 0.0)) + dt
+	if t > 0.5 and t < 0.7:
+		for sc: DayLife.Scene in d.scenes:
+			for x: DayLife.Mem in sc.mem:
+				if not s.guests.has(g.day):
+					s.guests[g.day] = {}
+				s.guests[g.day][x.u] = true
 	var seen := {}
 	for u: Agents.Unit in d._rest:
 		if not seen.has(u.work) and u.work != null and u.state == "work":
@@ -259,6 +275,10 @@ static func _note(g: Game, s: Seen) -> void:
 		s.lit[g.day] = d.lamps.at.duplicate()
 	if t > 0.7 and t < 0.71 and not s.out.has(g.day):
 		s.out[g.day] = [_outside(g), _sitting(g).size()]
+		for u: Agents.Unit in s.guests.get(g.day, {}):
+			if not u.gone and is_instance_valid(u.node):
+				s.late[0] += 1
+				s.late[1] += int(u.node.visible)
 	if t > 0.22 and t < 0.3:
 		for b in g.blds:
 			if b.node != null and b.node.has_meta("kerbau"):
@@ -337,7 +357,13 @@ static func _two(m: Node, text: String) -> void:
 		out_on += on.out[d][0]
 	for d: int in off.out:
 		out_off += off.out[d][0]
-	_ok("late at night as many are home as ever (out of doors: %d with the scenes, %d without)" % [out_on, out_off], out_on <= out_off + 3)
+	# (Two evenings with other luck differ by ten people either way whatever is on, so what counts is whether those who
+	# sat by the fire or went round with a light are out later than everybody else.)
+	print("  out of doors late at night, two nights together: %d with the scenes, %d without" % [out_on, out_off])
+	var all_there := on.days * (g.agents.folk.size() + g.agents.kin.size())
+	_ok("whoever had a part in an evening is home as early as the rest (%d of %d still out, of everybody %d of %d)" % [on.late[1], on.late[0], out_on, all_there],
+		on.late[0] >= 20 and float(on.late[1]) / on.late[0] <= float(out_on) / all_there + 0.1)
+	print("  the crews of the open places, seconds in working hours, without: %s with: %s" % [_goods(off.crew), _goods(on.crew)])
 	# what is made
 	var ho := [0.0, 0.0, 0.0, 0.0]   # at the open places, everywhere: without, with
 	for k in 2:
@@ -358,7 +384,12 @@ static func _two(m: Node, text: String) -> void:
 		a += float(off.made.get(g.out_res(bl), 0.0)) / g.batch(bl)
 		b += float(on.made.get(g.out_res(bl), 0.0)) / g.batch(bl)
 	_ok("who rests is counted as at work, every moment of it (%d of %d, in %d looks)" % [on.resting[2], on.resting[1], on.resting[0]], on.resting[0] > 100 and on.resting[2] >= on.resting[1] * 0.99)
-	_ok("the open places were worked no less (%.0f s without, %.0f with)" % [ho[0], ho[1]], ho[1] >= ho[0] * 0.95)   # (somebody ill on another day is all that is between them)
+	var work := [0.0, 0.0]
+	for k in 2:
+		var c: Dictionary = [off, on][k].crew
+		work[k] = float(c.get("work", 0.0)) + float(c.get("ill", 0.0))
+	_ok("no scene takes anybody of the open places from work (%.0f s of %.0f)" % [on.crew.get("scene", 0.0), work[1]], work[1] > 5000.0 and float(on.crew.get("scene", 0.0)) < work[1] * 0.002)
+	_ok("and they were worked no less, but for who was ill (%.0f s without, %.0f with)" % work, work[1] >= work[0] * 0.96)   # (who falls ill is luck)
 	_ok("and made no less (%.1f batches without, %.1f with; %.0f s of rest)" % [a, b, g.day_life.tally["rest_secs"]], b >= a * 0.95 - 1.0)
 
 static func _goods(d: Dictionary) -> String:

@@ -111,6 +111,7 @@ class Scene:
 	var mid := Vector2.ZERO
 	var going := false
 	# the fire
+	var called: Array = []       # who is still to set out for it: [who, the step, the part]
 	var at: Game.Bld             # the Campfire it is told at (null: a fire of its own)
 	var things: Node3D
 	var flame: MeshInstance3D
@@ -144,6 +145,8 @@ class Cock:
 static var off := false      # a review with the hours as they were before (--dayrhythm=off)
 
 var _mist: MeshInstance3D
+var _hunt := {}        # the search for the ground of a fire, while it lasts
+var _sought := 0       # how many of them have been looked for this evening
 var _mist_sig := 0
 static var prof := [0, 0, 0, 0, 0]   # reviews: the longest step of the lamps, of the planning and of the people, all of them together, how many (microseconds)
 static var show := false     # reviews and checks: the cocks and the like though nobody looks on
@@ -232,6 +235,7 @@ func tick(dt: float) -> void:
 		why = shut()
 		_plan()
 		_haze()
+	_scout()
 	var t2 := Time.get_ticks_usec()
 	_people(dt)
 	var t3 := Time.get_ticks_usec()
@@ -274,6 +278,10 @@ func _haze() -> void:
 
 func _people(dt: float) -> void:
 	for sc: Scene in scenes.duplicate():
+		if not sc.called.is_empty():
+			var e: Array = sc.called.pop_front()
+			if not sc.going and why == "" and at_ease(e[0]):
+				_join(sc, e[0], [e[1]], "walk", e[2])
 		_run(sc, dt)
 	for u: Agents.Unit in _rest.keys():   # called away in the middle of it: a load to share, a foe, the evening
 		var r: Rest = _rest[u]
@@ -300,6 +308,8 @@ func clear() -> void:
 	_cocks.clear()
 	for d: Dictionary in [_rest, _rested, _owed, _nap, _done, _claim, _shade, _ground]:
 		d.clear()
+	_hunt = {}
+	_sought = 0
 	_shade_sig = -1
 	_day = -1
 	lamps.clear()
@@ -316,6 +326,8 @@ func _plan() -> void:
 		_done.clear()
 		_claim.clear()
 		_ground.clear()
+		_hunt = {}
+		_sought = 0
 	if why != "":
 		_stop_all()
 		return
@@ -1019,7 +1031,7 @@ func _plan_lamps() -> void:
 	var sent := 0
 	var most := clampi(lamps.glow.size() / 5, 1, 3 if few() else 8)
 	for b: Game.Bld in left:
-		if out - keepers >= most or sent >= 2:   # (the next ones a second later)
+		if out - keepers >= most or sent >= 1:   # (the next one a second later)
 			return
 		if g.sky.t < lamps.due(b) - 0.036:   # (not all at the same moment)
 			continue
@@ -1170,44 +1182,71 @@ func fire_ground(k: int) -> Array:
 			if free >= 5 and sits(c + seat_at(0)):
 				_ground[k] = c
 				return [c, b]
-	if _ground.has(k):
+	if _ground.has(k) and _fits(_ground[k]):
 		return [_ground[k], null]
+	if _hunt.is_empty() or int(_hunt.k) != k:
+		_seek(k)
+	_search(100000)
+	return [_ground[k], null] if _ground.has(k) else []
+
+## Is a ring of people free to sit round here: no plot, no path, nobody's wall?
+func _fits(c: Vector2) -> bool:
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			if g.occ.has(Vector2i(c.floor()) + Vector2i(x, y)):
+				return false
+	if not sits(c):
+		return false
+	for q in 9:
+		if not sits(c + seat_at(q)):
+			return false
+	return true
+
+## The search for the ground of the k-th fire: every tile about, the nearest first...
+func _seek(k: int) -> void:
+	var used: Vector2 = _ground.get(1 - k, Vector2.INF)
+	_ground.erase(k)
+	var row: Array = []
+	_hunt = {"k": k, "row": row, "at": 0, "s": 14.0, "best": Vector2.INF}
 	var near := _fire_near(k)
 	if near == Vector2.INF:
-		return []
-	var best := Vector2.INF
-	var s := 14.0
+		return
 	var o := Vector2i(near.floor())
-	var row: Array = []
 	for j in range(maxi(o.y - 11, 2), mini(o.y + 12, Terrain.N - 2)):
 		for i in range(maxi(o.x - 11, 2), mini(o.x + 12, Terrain.N - 2)):
 			var c := Vector2(i + 0.5, j + 0.5)
 			var d := c.distance_to(near) + 0.15 * absf(c.distance_to(near) - 3.0)
-			if d < s and c.distance_to(used) >= 8.0 and not g.occ.has(Vector2i(i, j)):
+			if d < 14.0 and c.distance_to(used) >= 8.0 and not g.occ.has(Vector2i(i, j)):
 				row.append([d, c])
 	row.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
-	for e: Array in row:   # the nearest first, until none that is left can be better
-		var d: float = e[0]
-		if d >= s:
-			break
-		var c: Vector2 = e[1]
-		var ok := true
-		for q: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
-			ok = ok and not g.occ.has(Vector2i(c.floor()) + q)   # no plot, no path, nobody's wall
-		if not ok or not sits(c):
-			continue
-		for q in 9:
-			ok = ok and sits(c + seat_at(q))
-		if not ok:
-			continue
-		d += g.fest.hidden(int(c.x), int(c.y)) * 5.0 + _behind_trees(c) * 4.0
-		if d < s:
-			s = d
-			best = c
-	if best == Vector2.INF:
-		return []
-	_ground[k] = best
-	return [best, null]
+
+## ...and so many of them looked at now, until none that is left can be better.
+func _search(n: int) -> void:
+	var row: Array = _hunt.row
+	var at: int = _hunt.at
+	while n > 0 and at < row.size() and float(row[at][0]) < float(_hunt.s):
+		var d: float = row[at][0]
+		var c: Vector2 = row[at][1]
+		at += 1
+		n -= 1
+		if _fits(c):
+			d += g.fest.hidden(int(c.x), int(c.y)) * 5.0 + _behind_trees(c) * 4.0
+			if d < float(_hunt.s):
+				_hunt.s = d
+				_hunt.best = c
+	_hunt.at = at
+	if at >= row.size() or float(row[at][0]) >= float(_hunt.s):
+		if _hunt.best != Vector2.INF:
+			_ground[int(_hunt.k)] = _hunt.best
+		_sought = int(_hunt.k) + 1
+		_hunt = {}
+
+## Before dusk, a few tiles at each step, so that the fire of the evening costs no moment of its own.
+func _scout() -> void:
+	if not _hunt.is_empty():
+		_search(6)
+	elif g.sky.t > 0.46 and g.sky.t < float(FIRE[0]) and _sought < _fires() and on() and why == "":
+		_seek(_sought)
 
 func _light_fire(k: int) -> void:
 	var gr := fire_ground(k)
@@ -1267,7 +1306,10 @@ func _light_fire(k: int) -> void:
 		if not sits(p):
 			continue
 		var s := _step(p, ("tale_tell 9999 clk=1" if q == 0 else "tale_hear 9999 clk=1"), mid)
-		_join(sc, u, [s], "walk", role)
+		if q == 0:
+			_join(sc, u, [s], "walk", role)
+		else:   # (called one after another, so no single step finds the way for all of them)
+			sc.called.append([u, s, role])
 	_build_fire(sc)
 	scenes.append(sc)
 	tally["fire"] += 1
