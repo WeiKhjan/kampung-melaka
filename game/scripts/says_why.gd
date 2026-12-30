@@ -735,7 +735,7 @@ const TALKS := {
 		]},
 		{"id": "belikan", "who": "gh", "say": [
 			["你们也弹沙贝琴吗？", "Do you play the sape here as well?", "Di sini pun orang main sape?"],
-			["那是上游肯雅人和加央人的琴。我们的叫 belikan，三根弦，性子急。", "That's the lute of the Kenyah and Kayan upriver. Ours is the belikan: three strings, and in a hurry.", "Sape itu milik orang Kenyah dan Kayan di hulu. Kami ada belikan, tiga tali, rentaknya pantas."],
+			["那是上游人家的琴。我们的叫 belikan，三根弦，性子急。", "No, that's from upriver. Ours is the belikan: three strings, always in a hurry.", "Sape itu dari hulu. Kami ada belikan, tiga tali, rentaknya pantas."],
 			["怎么很少听见？", "Why does one hear it so seldom?", "Kenapa jarang kedengaran?"],
 			["会弹的人不多了。晚上静下来，你再仔细听。", "Few can play it. Listen for it when the evening is quiet.", "Tak ramai yang pandai. Dengarlah bila malam dah sunyi."],
 		]},
@@ -751,7 +751,7 @@ const TALKS := {
 		]},
 		{"id": "second_cup", "who": "kh", "see": ["#gawai_guests"], "say": [
 			["喝了第二杯，大家笑什么？", "Why does everyone laugh at the second cup?", "Kenapa semua ketawa pada cawan kedua?"],
-			["第一杯还是客人，第二杯就是自己人了，高兴嘛。", "At the first you're a guest. At the second you're one of us, and we're glad.", "Cawan pertama, masih tetamu. Cawan kedua, dah macam saudara. Kami gembira."],
+			["第一杯还是客人，第二杯就是自己人了，高兴嘛。", "At the first you're a guest. At the second you're one of us, and we're glad.", "Cawan pertama, tetamu. Cawan kedua, dah macam saudara!"],
 			["我喝的是水，也算吗？", "Mine was water. Does that count?", "Saya punya air kosong. Kira juga?"],
 			["算！一口就够，喝什么都行。", "It does! One sip of anything will do.", "Kira! Seteguk pun cukup, minum apa saja."],
 		]},
@@ -763,7 +763,7 @@ const TALKS := {
 		]},
 		{"id": "argus_floor", "who": "kh", "see": ["ngajat_ruai"], "say": [
 			["他还没跳，怎么先用手扫地？", "Why does he brush the ground before he dances?", "Kenapa dia sapu tanah dulu sebelum menari?"],
-			["林子里的大鸟 ruai 起舞前，会先把自己的场子清干净。他学的就是它。", "The ruai, the great argus, clears its own floor before it dances. He is being that bird.", "Burung ruai membersihkan gelanggangnya dulu sebelum menari. Dia meniru burung itu."],
+			["林子里的大鸟 ruai 起舞前，会先把自己的场子清干净。他学的就是它。", "The ruai, the great argus, clears its own floor before it dances. He is being that bird.", "Burung ruai pun bersihkan gelanggangnya dulu. Dia meniru burung itu."],
 		]},
 		{"id": "frog_dance", "who": "gh", "see": ["ngajat_frog"], "say": [
 			["那孩子是在学青蛙吗？", "Is that child being a frog?", "Budak itu tiru katak ke?"],
