@@ -398,7 +398,7 @@ static func _streamer(b: MB, x: float, z: float, h: float, lean: Vector3, cols: 
 	for q in bands:
 		Models._h_card(b, w, ln / bands, 0, -ln * (q + 1) / bands, 0, cols[q % cols.size()], MB.COTTON)
 		if q % 2 == 0:
-			ModelsBorneo._dia(b, 0, -ln * (q + 0.5) / bands, 0.005, w * 0.6, ln / bands * 0.7, cols[(q + 1) % cols.size()])
+			ModelsBorneo._dia(b, 0, -ln * (q + 0.5) / bands, 0.005, w * 0.6, ln / bands * 0.7, cols[(q + 1) % cols.size()], MB.COTTON)
 	Models._h_tri(b, w, -0.1, 0, -ln, 0, cols[bands % cols.size()])
 	b.base = old
 	b.sway = 0.0

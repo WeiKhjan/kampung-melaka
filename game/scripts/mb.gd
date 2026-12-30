@@ -319,6 +319,7 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 	var un := ring(seg)
 	var c := minf(minf(rt * 0.22, h * 0.3), 0.016) if rt >= 0.028 and seg > 6 and mat < LEAF else 0.0
 	var rs := rt + slope * c   # where the side ends and the rim begins
+	var run := sqrt(1.0 + slope * slope) if mat >= EARTH and mat < LEAF else 1.0   # the flat rim of a pad of earth: measured along it
 	for s in seg + 1:
 		var ca := un[s].x
 		var sa := un[s].y
@@ -327,7 +328,7 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 		b.n.append(nn); b.n.append(nn)
 		b.c.append(dark); b.c.append(lite)
 		var u := circ * s / seg
-		b.uv.append(Vector2(u, 0) * gr); b.uv.append(Vector2(u, h - c) * gr)
+		b.uv.append(Vector2(u, 0) * gr); b.uv.append(Vector2(u, (h - c) * run) * gr)
 		b.uv2.append(m2); b.uv2.append(m2)
 	for s in seg:
 		var a0 := i0 + s * 2

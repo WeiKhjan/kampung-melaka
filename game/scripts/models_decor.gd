@@ -1142,7 +1142,7 @@ static func pasu(b: MB, variant := 0) -> void:
 			for a: float in [0.0, PI * 0.5]:   # gilt characters on the seen faces
 				var old := _in(b, 0.5, 0, 0.5, a)
 				ModelsBorneo._dia(b, 0, 0.17, 0.206, 0.13, 0.13, GOLD, MB.GOLD)
-				ModelsBorneo._dia(b, 0, 0.17, 0.211, 0.075, 0.075, Color(0.74, 0.12, 0.08))
+				ModelsBorneo._dia(b, 0, 0.17, 0.211, 0.075, 0.075, Color(0.74, 0.12, 0.08), MB.SILK)
 				b.base = old
 			b.cyl(0.19, 0.19, 0.004, 0.5, 0.285, 0.5, SOIL, MB.EARTH, 9)
 			b.cyl(0.02, 0.032, 0.18, 0.5, 0.28, 0.5, Props._g("7d6650"), MB.WOOD, 5)
