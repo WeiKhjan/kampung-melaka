@@ -219,11 +219,24 @@ static func raga_ball(b: MB, p: Vector3, r := 0.034) -> void:
 
 ## A round butt of plaited straw on three bamboo legs, its face to -x.
 static func _butt(b: MB, x: float, z: float) -> void:
-	for q: Vector3 in [Vector3(0.14, 0, 0), Vector3(-0.02, 0, 0.12), Vector3(-0.02, 0, -0.12)]:
+	for q: Vector3 in [Vector3(0.15, 0, 0), Vector3(-0.02, 0, 0.12), Vector3(-0.02, 0, -0.12)]:
 		Models._w_bar(b, Vector3(x + q.x, 0, z + q.z), Vector3(x + 0.03, BUTT_Y + 0.12, z), 0.011, Models.BAMBOO.darkened(0.2), 4, -1.0, MB.BAMBOO)
-	b.cyl(0.17, 0.17, 0.06, x, BUTT_Y, z, STRAW, MB.WEAVE, 12, Vector3(0, 0, PI * 0.5))
+	_boss(b, Vector3(x, BUTT_Y, z), 0.17, 0.092)
+	b.box(0.014, 0.3, 0.022, x + 0.04, BUTT_Y - 0.15, z, Models.BAMBOO.darkened(0.12), MB.BAMBOO)   # the splint it is tied to
+
+## The straw of a target: a thick coil bound with rattan at both rims, closed on every side, its painted face to -x.
+## Its front lies at p.x - 0.06 (see target).
+static func _boss(b: MB, p: Vector3, r: float, thick: float) -> void:
+	var side := Vector3(0, 0, PI * 0.5)
+	var front := p.x - 0.06
+	b.cyl(r - 0.006, r - 0.006, thick, front + thick, p.y, p.z, STRAW, MB.WEAVE, 14, side, 0.12)
+	for x: float in [front + 0.012, front + thick - 0.012]:
+		b.torus(r - 0.004, 0.012, x, p.y, p.z, STRAW.darkened(0.16), MB.ROPE, 14, 5, side)
+	for k in 2:   # the turns of the coil, front and back
+		b.torus(r * (0.78 - 0.4 * k), 0.006, front + thick, p.y, p.z, STRAW.darkened(0.1), MB.ROPE, 12, 3, side)
+	b.torus(r * 0.84, 0.005, front, p.y, p.z, STRAW.darkened(0.1), MB.ROPE, 14, 3, side)
 	for q in 2:
-		Models._w_disc(b, Vector3(x - 0.063 - q * 0.002, BUTT_Y, z), Vector3(-1, 0, 0), 0.115 - q * 0.07, [Models.RED, Models.LIME][q], MB.WEAVE, 10)
+		Models._w_disc(b, Vector3(front - 0.006 - q * 0.005, p.y, p.z), Vector3(-1, 0, 0), r * (0.68 - q * 0.41), [Models.RED, Models.LIME][q], MB.WEAVE, 12)
 
 ## A boar or a deer of bound straw, broadside to the line, on two stakes. Nobody shoots at a living thing here.
 static func _beast(b: MB, x: float, z: float, deer: bool) -> void:
@@ -251,8 +264,8 @@ static func _beast(b: MB, x: float, z: float, deer: bool) -> void:
 static func sasar(b: MB, lvl: int) -> void:
 	b.quad(2.92, 1.92, 1.5, 0.006, 1.0, GRASS.darkened(0.06), MB.TURF)
 	b.quad(0.5, 1.6, LINE_X - 0.02, 0.012, 1.1, TRACK, MB.EARTH)
-	for k in 3:
-		b.quad(1.5, 0.05, 1.45, 0.011, LANES[k] + 0.25, GRASS.lightened(0.08), MB.TURF)
+	for k in 3:   # (they begin where the trodden strip ends)
+		b.quad(2.2 - LINE_X - 0.23, 0.05, (2.43 + LINE_X) * 0.5, 0.012, LANES[k] + 0.25, GRASS.lightened(0.08), MB.TURF)
 	# the line: a rope pegged to the ground
 	Models._w_rope(b, Vector3(LINE_X + 0.17, 0.02, 0.36), Vector3(LINE_X + 0.17, 0.02, 1.86), 0.0, 0.009)
 	for z: float in [0.36, 1.86]:
@@ -267,8 +280,8 @@ static func sasar(b: MB, lvl: int) -> void:
 		_butt(b, BUTT_X, LANES[1])
 	_beast(b, BUTT_X, LANES[2], false)
 	if lvl >= 3:   # a far mark for the best of them, up on the bank
-		b.cyl(0.09, 0.09, 0.04, 2.78, 0.42, 0.34, STRAW, MB.WEAVE, 10, Vector3(0, 0, PI * 0.5))
-		Models._w_disc(b, Vector3(2.757, 0.42, 0.34), Vector3(-1, 0, 0), 0.05, Models.RED, MB.WEAVE, 8)
+		b.cyl(0.012, 0.014, 0.4, 2.81, 0.0, 0.34, Models.BAMBOO.darkened(0.2), MB.BAMBOO, 4)
+		_boss(b, Vector3(2.8, 0.42, 0.34), 0.092, 0.06)
 	# the rack at the back: bows unstrung, a sheaf of arrows, spears
 	var rx := 0.4
 	for x: float in [rx - 0.22, rx + 0.22]:
