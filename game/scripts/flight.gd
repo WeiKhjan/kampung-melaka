@@ -2,7 +2,15 @@ class_name Flight
 extends RefCounted
 ## Flight meshes face +Z in units of half wingspan. All parts share one surface.
 ## UV2.x is the distance from the hinge, UV2.y its fraction of the half span.
-enum Species { EGRET, HORNBILL, KITE, BUTTERFLY }
+enum Species { EGRET, HORNBILL, KITE, BUTTERFLY, DOVE, MUNIA, KINGFISHER, BAT, SWALLOW }
+# The small birds of the village and the water (SmallLife), in the kite's shape: back, head, flight feathers, bill, how long the bill, how long the tail
+const LOOKS := {
+	Species.DOVE: ["9c8676", "b9aaa6", "5b4c44", "6a5a55", 0.07, 0.62],
+	Species.MUNIA: ["94502a", "f0e8da", "6a3a1c", "9fb4c8", 0.06, 0.4],
+	Species.KINGFISHER: ["2f8fd0", "c9682c", "1f6fb4", "d8382c", 0.3, 0.3],
+	Species.BAT: ["3a2c2c", "3a2c2c", "2a2024", "3a2c2c", 0.03, 0.12],
+	Species.SWALLOW: ["1c2a66", "8a3b24", "141c44", "1a1a1a", 0.05, 0.8],
+}
 
 static func _point(b: MB, p: Vector3, n: Vector3, c: Color, wing: bool) -> void:
 	var f := b.solid
@@ -66,6 +74,12 @@ static func _bird(b: MB, species: int) -> void:
 	var head := ink if horn else white
 	var flight := Props._g("d9e2e5") if egret else (Props._g("343540") if horn else Props._g("502f24"))
 	var gold := Props._g("f5ad30")
+	var look: Array = LOOKS.get(species, [])
+	if not look.is_empty():
+		back = Props._g(look[0])
+		head = Props._g(look[1])
+		flight = Props._g(look[2])
+		gold = Props._g(look[3])
 	b.sph(0.118, 0, 0, -0.01, back, MB.COL, Vector3(1, 0.93, 2.32), 12, 7)
 	# Folded egret neck, white kite bib or full hornbill throat.
 	var skull := Vector3(0, 0.081, 0.36 if egret else 0.30)
@@ -78,18 +92,19 @@ static func _bird(b: MB, species: int) -> void:
 		b.tube(PackedVector3Array([bill, bill + Vector3(0, 0.01, 0.11), bill + Vector3(0, -0.01, 0.20), bill + Vector3(0, -0.068, 0.265)]), 0.062, gold, MB.COL, 9, 0.007)
 		b.tube(PackedVector3Array([bill + Vector3(0, 0.065, 0), bill + Vector3(0, 0.076, 0.088), bill + Vector3(0, 0.116, 0.142)]), 0.041, Props._g("ed5722"), MB.COL, 8, 0.018)
 	else:
-		var reach := 0.225 if egret else 0.086
+		var reach := 0.225 if egret else (0.086 if look.is_empty() else float(look[4]))
 		b.tube(PackedVector3Array([bill, bill + Vector3(0, 0, reach * 0.65), bill + Vector3(0, -0.033, reach)]), 0.022 if egret else 0.032, gold, MB.COL, 7, 0.003)
 	for s: float in [-1.0, 1.0]:
 		var x := s * (0.071 if horn else 0.059)
-		b.sph(0.017, x, skull.y + 0.012, skull.z + 0.026, gold, MB.COL, Vector3.ONE, 7, 4)
+		if look.is_empty():
+			b.sph(0.017, x, skull.y + 0.012, skull.z + 0.026, gold, MB.COL, Vector3.ONE, 7, 4)
 		b.sph(0.012, x + s * 0.009, skull.y + 0.012, skull.z + 0.028, Props._g("18141a"), MB.COL, Vector3.ONE, 6, 4)
 		if egret:
 			b.tube(PackedVector3Array([Vector3(s * 0.044, -0.065, -0.13), Vector3(s * 0.039, -0.095, -0.36), Vector3(s * 0.04, -0.1, -0.62)]), 0.012, ink, MB.COL, 5, 0.006)
 		_wing(b, s, back, flight, horn)
 	for i in 7:
 		var t := (i - 3) / 3.0
-		var length := 0.39 if egret else (0.71 if horn else 0.55)
+		var length := 0.39 if egret else (0.71 if horn else (0.55 if look.is_empty() else float(look[5])))
 		var end := Vector3(t * (0.085 if egret else 0.146), 0.015 - t * t * 0.027, -length + 0.047 * t * t)
 		_fan(b, Vector3(t * 0.026, 0, -0.12), end, 0.052, white if horn else back, white if horn else flight, false)
 

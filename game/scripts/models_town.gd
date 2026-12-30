@@ -42,13 +42,13 @@ static func _ro(trim: Color, lvl: int, more := {}) -> Dictionary:
 	return o
 
 ## Flat strip of ground a little above the grass.
-static func _pad(b: MB, x0: float, z0: float, x1: float, z1: float, y: float, col: Color, mat := MB.COL) -> void:
+static func _pad(b: MB, x0: float, z0: float, x1: float, z1: float, y: float, col: Color, mat := MB.EARTH) -> void:
 	b.box(x1 - x0, y, z1 - z0, (x0 + x1) * 0.5, 0, (z0 + z1) * 0.5, col, mat, Vector3.ZERO, 0.12)
 
 ## Woven mat with a coloured border.
 static func _mat(b: MB, x: float, y: float, z: float, w: float, d: float, col: Color, ry := 0.0) -> void:
 	var old := Models._h_in(b, x, y, z, ry)
-	b.quad(w, d, 0, 0.005, 0, col)
+	b.quad(w, d, 0, 0.005, 0, col, MB.PANDAN)
 	b.quad(w - 0.035, d - 0.035, 0, 0.009, 0, Color(0.87, 0.76, 0.52), MB.PANDAN)
 	b.base = old
 
@@ -86,7 +86,7 @@ static func _hall(b: MB, x0: float, z0: float, x1: float, z1: float, st: float, 
 static func _skirt(b: MB, x1: float, z1: float, w: float, d: float, h: float) -> void:
 	b.box(w - 0.04, h, d - 0.04, x1 - w * 0.5, 0, z1 - d * 0.5, LIME.lightened(0.15), MB.PLASTER, Vector3.ZERO, 0.08)
 	for k in int(w / 0.5):   # ventilation slots
-		Models._h_card(b, 0.16, 0.055, x1 - 0.27 - k * 0.55, h * 0.42, z1 - 0.012, Color(0.25, 0.2, 0.17))
+		Models._h_card(b, 0.16, 0.055, x1 - 0.27 - k * 0.55, h * 0.42, z1 - 0.012, Color(0.25, 0.2, 0.17), MB.IRON)
 
 ## Cloth awning falling toward +z in n coloured stripes, with a scalloped hem (which can glow with the lamps behind it).
 static func _sail(b: MB, x0: float, x1: float, zb: float, zf: float, yb: float, yf: float, n: int, c0: Color, c1: Color, sag := 0.05, lit := false, mat := MB.CLOTH) -> void:
@@ -108,14 +108,14 @@ static func _sail(b: MB, x0: float, x1: float, zb: float, zf: float, yb: float, 
 
 ## Hanging brass oil lamp; y is where it hangs from.
 static func _oil(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
-	b.box(0.007, 0.07 * s, 0.007, x, y - 0.07 * s, z, WD)
+	b.box(0.007, 0.07 * s, 0.007, x, y - 0.07 * s, z, WD, MB.WOOD)
 	b.cyl(0.012 * s, 0.045 * s, 0.03 * s, x, y - 0.09 * s, z, BRASS, MB.GOLD, 6)
 	b.lathe(PackedVector2Array([Vector2(0.018, 0) * s, Vector2(0.036, 0.025) * s, Vector2(0.026, 0.065) * s]), x, y - 0.155 * s, z, FLAME, MB.GLOW, 6, Vector3.ZERO, 0.0)
 	b.cyl(0.034 * s, 0.012 * s, 0.02 * s, x, y - 0.172 * s, z, BRASS, MB.GOLD, 6)
 
 ## Little oil lamp standing on a table or on the ground.
 static func _pelita(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
-	b.cyl(0.03 * s, 0.022 * s, 0.03 * s, x, y, z, CLAY, MB.COL, 5)
+	b.cyl(0.03 * s, 0.022 * s, 0.03 * s, x, y, z, CLAY, MB.CLAY, 5)
 	b.cyl(0.0, 0.02 * s, 0.06 * s, x, y + 0.03 * s, z, FLAME, MB.GLOW, 4, Vector3.ZERO, 0.0)
 
 ## Tall lamp post of the walkways: carved post, roofed lamp house. Shares its look with the street lamp.
@@ -172,7 +172,7 @@ static func _herbs(b: MB, p0: Vector3, p1: Vector3, n: int, s := 1.0) -> void:
 static func _cook(b: MB, x: float, y: float, z: float, s := 1.0, pot := Color(0.4, 0.25, 0.19), food := Color(0.95, 0.92, 0.82)) -> void:
 	for k in 3:
 		var a := TAU * k / 3.0 + 0.5
-		b.cyl(0.03 * s, 0.042 * s, 0.075 * s, x + cos(a) * 0.085 * s, y, z + sin(a) * 0.085 * s, STONEC.darkened(0.3), MB.COL, 5)
+		b.cyl(0.03 * s, 0.042 * s, 0.075 * s, x + cos(a) * 0.085 * s, y, z + sin(a) * 0.085 * s, STONEC.darkened(0.3), MB.DRESSED, 5)
 	b.lathe(PackedVector2Array([Vector2(0.06, 0) * s, Vector2(0.075, 0.03) * s, Vector2(0.02, 0.085) * s]), x, y + 0.005, z, Color(1.0, 0.5, 0.12), MB.FLAME, 6)
 	b.lathe(PackedVector2Array([Vector2(0.05, 0) * s, Vector2(0.112, 0.055) * s, Vector2(0.1, 0.12) * s, Vector2(0.115, 0.14) * s]), x, y + 0.07 * s, z, pot, MB.GLAZE, 9)
 	b.cyl(0.09 * s, 0.09 * s, 0.006, x, y + 0.208 * s, z, food, MB.COL, 8)
@@ -181,9 +181,9 @@ static func _cook(b: MB, x: float, y: float, z: float, s := 1.0, pot := Color(0.
 static func _bed(b: MB, x: float, y: float, z: float, ry: float, cloth: Color, net := true, frame := WM) -> void:
 	var old := Models._h_in(b, x, y, z, ry)
 	b.box(0.27, 0.075, 0.48, 0, 0, 0, frame, MB.WOOD)
-	b.box(0.25, 0.035, 0.46, 0, 0.075, 0, LINEN, MB.COL, Vector3.ZERO, 0.1)
+	b.box(0.25, 0.035, 0.46, 0, 0.075, 0, LINEN, MB.COTTON, Vector3.ZERO, 0.1)
 	b.box(0.255, 0.018, 0.2, 0, 0.104, 0.125, cloth, MB.CLOTH, Vector3.ZERO, 0.1)
-	b.sph(0.05, 0, 0.125, -0.16, Color(1.0, 0.98, 0.94), MB.COL, Vector3(1.9, 0.6, 0.9), 6, 4, 0.0, 0, 0.12)
+	b.sph(0.05, 0, 0.125, -0.16, Color(1.0, 0.98, 0.94), MB.COTTON, Vector3(1.9, 0.6, 0.9), 6, 4, 0.0, 0, 0.12)
 	if net:
 		# white netting gathered at a ring above the pillow, drawn back to the two head corners
 		var top := Vector3(0, 0.5, -0.24)
@@ -201,7 +201,7 @@ static func _tree(b: MB, x: float, y: float, z: float, h: float, r: float, seed_
 	var old := Models._h_in(b, x, y, z)
 	var rng := _rng(seed_)
 	var bark := Color(0.5, 0.41, 0.32)
-	b.lathe(PackedVector2Array([Vector2(0.1, 0), Vector2(0.055, h * 0.1), Vector2(0.045, h * 0.6)]), 0, -0.02, 0, bark, MB.COL, 6)
+	b.lathe(PackedVector2Array([Vector2(0.1, 0), Vector2(0.055, h * 0.1), Vector2(0.045, h * 0.6)]), 0, -0.02, 0, bark, MB.WOOD, 6)
 	var pal := [Color.from_hsv(hue + 0.05, 0.7, 0.26), Color.from_hsv(hue, 0.62, 0.52), Color.from_hsv(hue - 0.05, 0.58, 0.74)]
 	b.sway = 0.35
 	for i in blobs:
@@ -219,16 +219,16 @@ static func _kemboja(b: MB, x: float, y: float, z: float, h: float, seed_: int, 
 	var bark := Color(0.62, 0.56, 0.5)
 	var turn := rng.randf() * TAU
 	var fork := Vector3(0.03, h * 0.34, 0.02)
-	b.tube(PackedVector3Array([Vector3(0, -0.02, 0), fork]), 0.06, bark, MB.COL, 6, 0.045, 0.3, false)
+	b.tube(PackedVector3Array([Vector3(0, -0.02, 0), fork]), 0.06, bark, MB.WOOD, 6, 0.045, 0.3, false)
 	for i in 3:
 		var a := turn + TAU * i / 3.0
 		var d := Vector3(cos(a), 0, sin(a))
 		var m := fork + d * h * 0.2 + Vector3(0, h * 0.24, 0)
-		b.tube(PackedVector3Array([fork, m]), 0.04, bark, MB.COL, 5, 0.028, 0.3, false)
+		b.tube(PackedVector3Array([fork, m]), 0.04, bark, MB.WOOD, 5, 0.028, 0.3, false)
 		for s: float in [-0.7, 0.0, 0.7]:
 			var e := d.rotated(Vector3.UP, s)
 			var tip := m + e * h * 0.17 + Vector3(0, h * (0.27 if s == 0.0 else 0.16), 0)
-			b.tube(PackedVector3Array([m, tip]), 0.026, bark, MB.COL, 4, 0.018, 0.3, false)
+			b.tube(PackedVector3Array([m, tip]), 0.026, bark, MB.WOOD, 4, 0.018, 0.3, false)
 			b.sway = 0.3
 			for q in 7:
 				var l := Vector3(cos(TAU * q / 7.0), 0, sin(TAU * q / 7.0))
@@ -256,7 +256,7 @@ static func _plant(b: MB, fn: String, x: float, y: float, z: float, s: float, se
 ## Pair of sandals (selipar) left at the foot of the steps.
 static func _sandals(b: MB, x: float, z: float, col: Color, ry := 0.0) -> void:
 	for s: float in [-1.0, 1.0]:
-		b.box(0.028, 0.012, 0.07, x + s * 0.022, 0.005, z, col, MB.COL, Vector3(0, ry, 0))
+		b.box(0.028, 0.012, 0.07, x + s * 0.022, 0.005, z, col, MB.LEATHER, Vector3(0, ry, 0))
 
 ## Open book on a folding rest (rehal); the reader sits on its +x side when ry = 0.
 static func _rehal(b: MB, x: float, y: float, z: float, ry := 0.0) -> void:
@@ -288,7 +288,7 @@ static func _wall(b: MB, x0: float, z0: float, x1: float, z1: float, h := 0.2, c
 	var v := Vector2(x1 - x0, z1 - z0)
 	var old := Models._h_in(b, (x0 + x1) * 0.5, y, (z0 + z1) * 0.5, -atan2(v.y, v.x))
 	b.box(v.length(), h, 0.085, 0, 0, 0, Color(0.72, 0.7, 0.65), MB.STONE, Vector3.ZERO, 0.1)
-	b.box(v.length() + 0.02, 0.03, 0.115, 0, h, 0, cap, MB.PLASTER, Vector3.ZERO, 0.1)
+	b.box(v.length() + 0.02, 0.03, 0.115, 0, h, 0, cap, MB.LIMEWASH, Vector3.ZERO, 0.1)
 	b.base = old
 
 # ---------- tabib: the healer's house ----------
@@ -323,9 +323,9 @@ static func tabib(b: MB, lvl: int) -> void:
 	# the patient's couch and the mats
 	var old := Models._h_in(b, 0.96, fy, 1.4, PI * 0.5)
 	b.box(0.24, 0.085, 0.46, 0, 0, 0, WM, MB.WOOD)
-	b.box(0.22, 0.03, 0.44, 0, 0.085, 0, LINEN)
+	b.box(0.22, 0.03, 0.44, 0, 0.085, 0, LINEN, MB.COTTON)
 	b.box(0.225, 0.016, 0.18, 0, 0.108, 0.12, Color(0.3, 0.55, 0.5), MB.CLOTH)
-	b.box(0.16, 0.035, 0.08, 0, 0.115, -0.165, Color(1, 0.98, 0.94))
+	b.box(0.16, 0.035, 0.08, 0, 0.115, -0.165, Color(1, 0.98, 0.94), MB.COTTON)
 	b.base = old
 	_mat(b, 0.5, fy, 1.42, 0.34, 0.38, paint)
 	# medicine tray, bowl and a brass water ewer beside the healer
@@ -347,7 +347,7 @@ static func tabib(b: MB, lvl: int) -> void:
 	Props.lesung(b, 0.5, 0, 1.86)
 	# medicine garden in a raised bed: lemongrass, turmeric, pandan
 	var z0: float = [1.2, 1.2, 1.4][lvl - 1]   # (the sick-bay takes the back of it)
-	b.box(0.44, 0.07, 1.9 - z0, 1.7, 0, (1.9 + z0) * 0.5, Color(0.4, 0.28, 0.19), MB.COL)
+	b.box(0.44, 0.07, 1.9 - z0, 1.7, 0, (1.9 + z0) * 0.5, Color(0.4, 0.28, 0.19), MB.EARTH)
 	for z: float in [z0, 1.92]:
 		b.box(0.5, 0.09, 0.04, 1.7, 0, z, WM if lvl < 3 else STONEC, MB.WOOD if lvl < 3 else MB.STONE)
 	for x: float in [1.46, 1.94]:
@@ -382,9 +382,9 @@ static func tabib(b: MB, lvl: int) -> void:
 	for z: float in TABIB_COTS[lvl - 1]:
 		var was := Models._h_in(b, TABIB_COT_X, TABIB_COT_Y, z, PI * 0.5)
 		b.box(0.22, 0.075, 0.44, 0, 0, 0, WM, MB.WOOD)
-		b.box(0.2, 0.028, 0.42, 0, 0.075, 0, LINEN)
+		b.box(0.2, 0.028, 0.42, 0, 0.075, 0, LINEN, MB.COTTON)
 		b.box(0.205, 0.015, 0.17, 0, 0.097, 0.115, Color(0.3, 0.55, 0.5) if z < 1.0 else Color(0.62, 0.4, 0.3), MB.CLOTH)
-		b.box(0.15, 0.032, 0.075, 0, 0.103, -0.16, Color(1, 0.98, 0.94))
+		b.box(0.15, 0.032, 0.075, 0, 0.103, -0.16, Color(1, 0.98, 0.94), MB.COTTON)
 		b.base = was
 	if lvl == 2:
 		return
@@ -417,7 +417,7 @@ static func hospital(b: MB, lvl: int) -> void:
 		roof = TILEC
 	# court
 	if lvl >= 2:
-		_pad(b, 1.12, 1.3, 2.92, 2.94, 0.02, Color(0.72, 0.62, 0.45) if lvl == 2 else Color(0.68, 0.64, 0.57), MB.COL if lvl == 2 else MB.STONE)
+		_pad(b, 1.12, 1.3, 2.92, 2.94, 0.02, Color(0.72, 0.62, 0.45) if lvl == 2 else Color(0.68, 0.64, 0.57), MB.EARTH if lvl == 2 else MB.STONE)
 	# the long ward: lime-washed base, woven back wall, open front
 	var x0 := 0.2 if lvl == 1 else 0.14
 	var x1 := 2.8 if lvl == 1 else 2.86
@@ -477,7 +477,7 @@ static func hospital(b: MB, lvl: int) -> void:
 		_tree(b, 0.24, 0, 1.92, 1.0, 0.36, 5, 0.27, 20)
 		_bench(b, 1.95, 0, 2.02, 0.5, 0.16, 0.14)
 		for k in 4:
-			b.cyl(0.13, 0.14, 0.02, 1.51 + 0.05 * (k % 2), 0, 1.86 + k * 0.29, STONEC, MB.COL, 7)
+			b.cyl(0.13, 0.14, 0.02, 1.51 + 0.05 * (k % 2), 0, 1.86 + k * 0.29, STONEC, MB.DRESSED, 7)
 		_herbs(b, Vector3(1.3, st + h - 0.03, zf + 0.05), Vector3(1.75, st + h - 0.03, zf + 0.05), 4, 0.9)
 		return
 	# --- level 2: a second wing along the court, dispensary counter, shade tree
@@ -572,7 +572,7 @@ static func sekolah(b: MB, lvl: int) -> void:
 	for s: float in [-1.0, 1.0]:
 		b.box(0.022, 0.46, 0.022, s * 0.22, 0, 0, post, MB.WOOD)
 	b.box(0.46, 0.27, 0.02, 0, 0.17, 0, WM.darkened(0.15), MB.WOOD)
-	b.box(0.41, 0.225, 0.008, 0, 0.192, 0.01, Color(0.17, 0.22, 0.2))
+	b.box(0.41, 0.225, 0.008, 0, 0.192, 0.01, Color(0.17, 0.22, 0.2), MB.WOOD)
 	for k in 5:   # chalk marks: a drawing of a kite, and strokes
 		Models._h_card(b, 0.12 - 0.02 * (k % 3), 0.012, 0.08 - 0.01 * (k % 2), 0.225 + k * 0.036, 0.02, Color(0.95, 0.95, 0.9))
 	Models._w_poly(b, PackedVector3Array([Vector3(-0.1, 0.23, 0.02), Vector3(-0.05, 0.3, 0.02), Vector3(-0.1, 0.38, 0.02), Vector3(-0.15, 0.3, 0.02)]), Color(0.98, 0.82, 0.4), MB.COL, Vector3(0, 0, 1))
@@ -588,7 +588,7 @@ static func sekolah(b: MB, lvl: int) -> void:
 				_rehal(b, x - 0.08, st + 0.01, z)
 			else:
 				b.box(0.1, 0.012, 0.13, x - 0.08, st + 0.012, z, WM, MB.WOOD)
-				b.box(0.08, 0.004, 0.11, x - 0.08, st + 0.024, z, Color(0.2, 0.24, 0.24))
+				b.box(0.08, 0.004, 0.11, x - 0.08, st + 0.024, z, Color(0.2, 0.24, 0.24), MB.WOOD)
 	# rack of scrolls and palm-leaf books at the open right end
 	old = Models._h_in(b, 1.74, st, 0.74, PI * 0.5)
 	for s: float in [-1.0, 1.0]:
@@ -598,9 +598,9 @@ static func sekolah(b: MB, lvl: int) -> void:
 		for k in 6:
 			var c: Color = mats[(k * 2 + r) % 6]
 			if (k + r) % 2 == 0:
-				b.box(0.065, 0.05 + 0.03 * Models._w_h(k + r * 6, 2), 0.09, -0.24 + k * 0.095, 0.046 + r * 0.15, 0.01, c)
+				b.box(0.065, 0.05 + 0.03 * Models._w_h(k + r * 6, 2), 0.09, -0.24 + k * 0.095, 0.046 + r * 0.15, 0.01, c, MB.LEATHER)
 			else:
-				b.cyl(0.026, 0.026, 0.11, -0.24 + k * 0.095, 0.072 + r * 0.15, -0.045, Color(0.94, 0.86, 0.64), MB.COL, 6, Vector3(PI * 0.5, 0, 0))
+				b.cyl(0.026, 0.026, 0.11, -0.24 + k * 0.095, 0.072 + r * 0.15, -0.045, Color(0.94, 0.86, 0.64), MB.COTTON, 6, Vector3(PI * 0.5, 0, 0))
 	b.base = old
 	# drum that calls the pupils, hung in a frame
 	old = Models._h_in(b, 0.36, 0, 2.22, 0.35) if lvl < 3 else Models._h_in(b, 1.72, 0, 2.2, 0.1)
@@ -613,8 +613,8 @@ static func sekolah(b: MB, lvl: int) -> void:
 	# yard: spinning-top ring with two tops, congkak board on a bench, sandals by the steps
 	var rx := 1.36
 	var rz := 2.56
-	Models._w_disc(b, Vector3(rx, 0.02, rz), Vector3.UP, 0.3, Color(0.8, 0.67, 0.47), MB.COL, 18)
-	b.torus(0.3, 0.012, rx, 0.018, rz, RED if lvl > 1 else LIME, MB.COL, 18, 4)
+	Models._w_disc(b, Vector3(rx, 0.02, rz), Vector3.UP, 0.3, Color(0.8, 0.67, 0.47), MB.EARTH, 18)
+	b.torus(0.3, 0.012, rx, 0.018, rz, RED if lvl > 1 else LIME, MB.ROPE, 18, 4)
 	for q: Array in [[-0.07, 0.03, RED], [0.09, -0.08, INDIGO]]:   # gasing
 		b.lathe(PackedVector2Array([Vector2(0.004, 0), Vector2(0.05, 0.035), Vector2(0.052, 0.05), Vector2(0.012, 0.062), Vector2(0.01, 0.085)]), rx + q[0], 0.022, rz + q[1], q[2], MB.WOOD, 8)
 	var cz := 2.18 if lvl < 3 else 2.68
@@ -647,8 +647,8 @@ static func sekolah(b: MB, lvl: int) -> void:
 	old = Models._h_in(b, 0.62, st + 0.0, 1.76, 0.5)   # abacus
 	b.box(0.2, 0.012, 0.12, 0, 0.004, 0, Color(0.42, 0.22, 0.12), MB.WOOD)
 	for r in 3:
-		b.box(0.05 + 0.03 * r, 0.016, 0.022, -0.06 + 0.02 * r, 0.014, -0.035 + r * 0.035, [RED, ROYAL, TEAL][r])
-		b.box(0.04, 0.016, 0.022, 0.07, 0.014, -0.035 + r * 0.035, [RED, ROYAL, TEAL][r])
+		b.box(0.05 + 0.03 * r, 0.016, 0.022, -0.06 + 0.02 * r, 0.014, -0.035 + r * 0.035, [RED, ROYAL, TEAL][r], MB.WOOD)
+		b.box(0.04, 0.016, 0.022, 0.07, 0.014, -0.035 + r * 0.035, [RED, ROYAL, TEAL][r], MB.WOOD)
 	b.base = old
 	Props.fence(b, 1.94, 2.02, 1.94, 2.95, 0.18, WL)
 	Props.fence(b, 0.06, 2.95, 0.72, 2.95, 0.18, WL)
@@ -687,7 +687,7 @@ static func warung(b: MB, lvl: int) -> void:
 	var roof := Models._th(1)
 	# trodden earth, a stall floor on a low kerb
 	_pad(b, 0.05, 0.12, 1.95, 1.95, 0.012, Color(0.64, 0.49, 0.33))
-	b.box(1.46, 0.05, 0.86, 0.82, 0.01, 0.58, Color(0.8, 0.5, 0.36) if lvl >= 2 else EARTH, MB.BRICK if lvl >= 2 else MB.COL)
+	b.box(1.46, 0.05, 0.86, 0.82, 0.01, 0.58, Color(0.8, 0.5, 0.36) if lvl >= 2 else EARTH, MB.BRICK if lvl >= 2 else MB.EARTH)
 	var hb := 0.98
 	for x: float in [0.14, 0.82, 1.5]:
 		b.cyl(0.024, 0.028, hb, x, 0.05, 0.2, post, MB.WOOD, 5)
@@ -701,11 +701,11 @@ static func warung(b: MB, lvl: int) -> void:
 	var reach := 1.24 + 0.05 * lvl
 	_sail(b, 0.06, 1.58, 1.02, reach, 0.05 + hb - 0.03, 0.9, 8, ca, cb, 0.02, lvl >= 2)
 	# clay stove: big flat griddle and a row of curry pots over glowing coals
-	b.box(1.2, 0.27, 0.24, 0.82, 0.05, 1.02, Color(0.72, 0.42, 0.28), MB.BRICK if lvl >= 2 else MB.COL)
-	b.box(1.26, 0.03, 0.29, 0.82, 0.32, 1.02, STONEC if lvl < 3 else Color(0.3, 0.5, 0.52), MB.COL if lvl < 3 else MB.GLAZE)
+	b.box(1.2, 0.27, 0.24, 0.82, 0.05, 1.02, Color(0.72, 0.42, 0.28), MB.BRICK if lvl >= 2 else MB.CLAY)
+	b.box(1.26, 0.03, 0.29, 0.82, 0.32, 1.02, STONEC if lvl < 3 else Color(0.3, 0.5, 0.52), MB.DRESSED if lvl < 3 else MB.GLAZE)
 	for k in 4:
 		Models._h_card(b, 0.13, 0.12, 0.4 + k * 0.28, 0.1, 1.142, Color(1.0, 0.46, 0.12), MB.FIRE, 1.0, 0.0)
-	b.cyl(0.155, 0.14, 0.022, 0.44, 0.35, 1.02, Color(0.2, 0.19, 0.2), MB.COL, 12)
+	b.cyl(0.155, 0.14, 0.022, 0.44, 0.35, 1.02, Color(0.2, 0.19, 0.2), MB.IRON, 12)
 	for q: Vector2 in [Vector2(-0.06, 0.02), Vector2(0.06, -0.05), Vector2(0.05, 0.07)]:   # flatbreads on the griddle
 		b.cyl(0.045, 0.048, 0.01, 0.44 + q.x, 0.372, 1.02 + q.y, Color(0.96, 0.8, 0.48), MB.COL, 7)
 	var curry := [Color(0.9, 0.48, 0.1), Color(0.72, 0.2, 0.08), Color(0.94, 0.74, 0.24), Color(0.45, 0.28, 0.12)]
@@ -718,15 +718,15 @@ static func warung(b: MB, lvl: int) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.075, 0.05), Vector2(0.06, 0.15), Vector2(0.025, 0.2), Vector2(0.03, 0.23), Vector2(0.0, 0.27)]), 1.7, 0.312, 0.72, BRASS, MB.GOLD, 9)
 	b.tube(PackedVector3Array([Vector3(1.7, 0.4, 0.78), Vector3(1.71, 0.44, 0.86), Vector3(1.71, 0.53, 0.89)]), 0.013, BRASS, MB.GOLD, 4, 0.008)
 	for k in 5:
-		b.cyl(0.024, 0.017, 0.04, 1.62 + (k % 2) * 0.07, 0.312, 0.86 + (k >> 1) * 0.06, Color(0.86, 0.62, 0.42) if k % 2 == 0 else BRASS, MB.GOLD if k % 2 else MB.COL, 6)
-	b.box(0.17, 0.006, 0.15, 1.7, 0.312, 1.03, Color(0.3, 0.58, 0.26))
+		b.cyl(0.024, 0.017, 0.04, 1.62 + (k % 2) * 0.07, 0.312, 0.86 + (k >> 1) * 0.06, Color(0.86, 0.62, 0.42) if k % 2 == 0 else BRASS, MB.GOLD if k % 2 else MB.CLAY, 6)
+	b.box(0.17, 0.006, 0.15, 1.7, 0.312, 1.03, Color(0.3, 0.58, 0.26), MB.LEAF)
 	for k in 4:
 		b.cyl(0.058, 0.058, 0.012, 1.7 + 0.006 * (k % 2), 0.319 + k * 0.014, 1.03, Color(0.95, 0.8, 0.5).darkened(0.08 * (k % 2)), MB.COL, 8)
 	# lamps, bananas and herbs under the eave
 	for k in 2 + lvl:
 		_oil(b, lerpf(0.2, 1.44, k / (1.0 + lvl)), 0.05 + hb, 1.0, 1.15)
 	for k in 3:
-		b.lathe(PackedVector2Array([Vector2(0.012, 0), Vector2(0.045, 0.03), Vector2(0.03, 0.08), Vector2(0.01, 0.1)]), 1.53, 0.76 - k * 0.055, 0.98, Color(0.95, 0.8, 0.25), MB.COL, 5)
+		b.lathe(PackedVector2Array([Vector2(0.012, 0), Vector2(0.045, 0.03), Vector2(0.03, 0.08), Vector2(0.01, 0.1)]), 1.53, 0.76 - k * 0.055, 0.98, Color(0.95, 0.8, 0.25), MB.PEEL, 5)
 	Props.tempayan(b, 1.76, 0.012, 0.42, Color(0.24, 0.4, 0.5) if lvl == 3 else Color(0.5, 0.29, 0.18))
 	Props.firewood(b, 1.72, 0.012, 0.18, PI * 0.5)
 	# seats out front: mats, low tables with banana-leaf plates, cups and a lamp
@@ -735,9 +735,9 @@ static func warung(b: MB, lvl: int) -> void:
 	# (1.36, 0.06, 1.28) facing +z and flicks the bread onto it.
 	var gx := 0.98
 	var gz := 1.58
-	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.075, 0.04), Vector2(0.06, 0.17), Vector2(0.085, 0.25), Vector2(0.07, 0.262)]), gx, 0.012, gz, CLAY.darkened(0.05), MB.COL, 9)
+	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.075, 0.04), Vector2(0.06, 0.17), Vector2(0.085, 0.25), Vector2(0.07, 0.262)]), gx, 0.012, gz, CLAY.darkened(0.05), MB.CLAY, 9)
 	b.cyl(0.058, 0.058, 0.01, gx, 0.262, gz, Color(1.0, 0.46, 0.12), MB.FIRE, 8)
-	b.cyl(0.1, 0.092, 0.018, gx, 0.274, gz, Color(0.2, 0.19, 0.2), MB.COL, 12)
+	b.cyl(0.1, 0.092, 0.018, gx, 0.274, gz, Color(0.2, 0.19, 0.2), MB.IRON, 12)
 	b.cyl(0.05, 0.052, 0.008, gx - 0.02, 0.292, gz + 0.01, Color(0.96, 0.8, 0.48), MB.COL, 7)
 	for k in seats.size():
 		var x: float = seats[k][0]
@@ -746,7 +746,7 @@ static func warung(b: MB, lvl: int) -> void:
 		_mat(b, x, 0.012, z, ww, 0.6, [RED, INDIGO, LEAFG][k])
 		_bench(b, x, 0.02, z, 0.36 if lvl < 3 else 0.28, 0.24, 0.13, 0.0, WL)
 		for s: float in [-1.0, 1.0]:
-			b.box(0.12, 0.006, 0.09, x + s * 0.085, 0.151, z + s * 0.045, Color(0.32, 0.6, 0.28), MB.COL, Vector3(0, 0.3 * s, 0))
+			b.box(0.12, 0.006, 0.09, x + s * 0.085, 0.151, z + s * 0.045, Color(0.32, 0.6, 0.28), MB.LEAF, Vector3(0, 0.3 * s, 0))
 			b.cyl(0.036, 0.026, 0.018, x + s * 0.085, 0.157, z + s * 0.045, [Color(1.0, 0.97, 0.88), Color(0.93, 0.6, 0.16)][k % 2], MB.COL, 6)
 			b.cyl(0.018, 0.014, 0.032, x + s * 0.05, 0.151, z - s * 0.075, Color(0.88, 0.66, 0.46), MB.COL, 5)
 		_pelita(b, x, 0.15, z, 1.1)
@@ -790,12 +790,12 @@ static func warung(b: MB, lvl: int) -> void:
 static func _goods(b: MB, kind: String, y: float) -> void:
 	match kind:
 		"satay":   # charcoal trough with skewers, a stack of rice cakes, peanut sauce
-			b.box(0.42, 0.06, 0.13, -0.09, y, 0.03, Color(0.22, 0.2, 0.2))
+			b.box(0.42, 0.06, 0.13, -0.09, y, 0.03, Color(0.22, 0.2, 0.2), MB.IRON)
 			b.box(0.39, 0.008, 0.1, -0.09, y + 0.056, 0.03, Color(1.0, 0.4, 0.08), MB.FIRE)
 			for k in 7:
-				b.box(0.014, 0.014, 0.2, -0.26 + k * 0.057, y + 0.074, 0.05, WL)
+				b.box(0.014, 0.014, 0.2, -0.26 + k * 0.057, y + 0.074, 0.05, WL, MB.WOOD)
 				b.box(0.028, 0.022, 0.09, -0.26 + k * 0.057, y + 0.07, 0.02, Color(0.62, 0.3, 0.1))
-			b.box(0.13, 0.007, 0.16, 0.24, y, 0, Color(0.3, 0.58, 0.26))
+			b.box(0.13, 0.007, 0.16, 0.24, y, 0, Color(0.3, 0.58, 0.26), MB.LEAF)
 			for k in 4:
 				b.box(0.045, 0.04, 0.045, 0.21 + (k % 2) * 0.055, y + 0.007, -0.03 + (k >> 1) * 0.055, Color(0.66, 0.74, 0.42), MB.WEAVE)
 		"kuih":   # trays of sweets in every colour
@@ -817,9 +817,9 @@ static func _goods(b: MB, kind: String, y: float) -> void:
 				else:
 					for q in 7:
 						var a := TAU * q / 6.0
-						b.sph(0.034, x + (cos(a) * 0.055 if q < 6 else 0.0), y + 0.07 + 0.03 * int(q == 6), 0.02 + (sin(a) * 0.055 if q < 6 else 0.0), Color(0.85, 0.16, 0.16) if k == 1 else Color(0.36, 0.13, 0.26), MB.COL, Vector3.ONE, 5, 3)
+						b.sph(0.034, x + (cos(a) * 0.055 if q < 6 else 0.0), y + 0.07 + 0.03 * int(q == 6), 0.02 + (sin(a) * 0.055 if q < 6 else 0.0), Color(0.85, 0.16, 0.16) if k == 1 else Color(0.36, 0.13, 0.26), MB.PEEL, Vector3.ONE, 5, 3)
 			for k in 3:
-				b.lathe(PackedVector2Array([Vector2(0.015, 0), Vector2(0.05, 0.03), Vector2(0.034, 0.08), Vector2(0.01, 0.1)]), 0.33, y + 0.34 - k * 0.06, -0.06, Color(0.95, 0.8, 0.24), MB.COL, 5)
+				b.lathe(PackedVector2Array([Vector2(0.015, 0), Vector2(0.05, 0.03), Vector2(0.034, 0.08), Vector2(0.01, 0.1)]), 0.33, y + 0.34 - k * 0.06, -0.06, Color(0.95, 0.8, 0.24), MB.PEEL, 5)
 		"cloth":   # bolts of batik and a length hanging down the front
 			var pal := [Color(0.76, 0.18, 0.28), Color(0.17, 0.38, 0.66), Color(0.92, 0.66, 0.18), Color(0.18, 0.56, 0.45), Color(0.54, 0.24, 0.58)]
 			for k in 5:
@@ -842,7 +842,7 @@ static func _goods(b: MB, kind: String, y: float) -> void:
 				b.lathe(PackedVector2Array([Vector2(0.004, 0), Vector2(0.045, 0.03), Vector2(0.045, 0.045), Vector2(0.01, 0.055), Vector2(0.009, 0.08)]), -0.24 + k * 0.1, y, 0.05, [RED, INDIGO, LEAFG, TURMERIC][k], MB.WOOD, 7)
 			for k in 2:
 				b.cyl(0.05, 0.045, 0.06, 0.18 + k * 0.1, y, 0.05 - k * 0.1, [TEAL, RED][k], MB.WOOD, 8)
-				Models._w_disc(b, Vector3(0.18 + k * 0.1, y + 0.063, 0.05 - k * 0.1), Vector3.UP, 0.043, LINEN, MB.COL, 8)
+				Models._w_disc(b, Vector3(0.18 + k * 0.1, y + 0.063, 0.05 - k * 0.1), Vector3.UP, 0.043, LINEN, MB.COTTON, 8)
 
 const AWN := {"satay": [Color(0.8, 0.22, 0.14), Color(0.98, 0.88, 0.66)], "kuih": [Color(0.9, 0.42, 0.54), Color(0.99, 0.92, 0.82)], "fruit": [Color(0.3, 0.58, 0.28), Color(0.97, 0.9, 0.62)], "cloth": [Color(0.5, 0.24, 0.56), Color(0.96, 0.74, 0.3)],
 	"spice": [Color(0.92, 0.56, 0.12), Color(0.76, 0.2, 0.12)], "drink": [Color(0.96, 0.76, 0.26), Color(0.98, 0.94, 0.82)]}
@@ -889,7 +889,7 @@ static func pasar(b: MB, lvl: int) -> void:
 	_pad(b, 0.04, 0.04, 2.96, 2.96, 0.012, ground)
 	if lvl >= 2:   # trodden aisles laid with brick or stone
 		var pc := Color(0.74, 0.59, 0.41) if lvl == 2 else Color(0.74, 0.47, 0.34)
-		var pm := MB.COL if lvl == 2 else MB.BRICK
+		var pm := MB.EARTH if lvl == 2 else MB.BRICK
 		b.box(2.84, 0.006, 0.4, 1.5, 0.012, 1.0, pc, pm)
 		b.box(2.84, 0.006, 0.4, 1.5, 0.012, 2.16, pc, pm)
 		b.box(0.46, 0.006, 0.76, 1.5, 0.012, 1.58, pc, pm)
@@ -995,15 +995,15 @@ static func kubur(b: MB, lvl: int, variant: int) -> void:
 ## Carved grave marker (batu nisan) facing +z: shouldered slab (kind 0), rounded slab (1) or slender turned pillar (2).
 static func _nisan(b: MB, x: float, y: float, z: float, s: float, kind: int, col: Color, wrap := Color(-1, 0, 0)) -> void:
 	if kind == 2:
-		b.lathe(PackedVector2Array([Vector2(0.034, 0) * s, Vector2(0.03, 0.04) * s, Vector2(0.044, 0.16) * s, Vector2(0.03, 0.19) * s, Vector2(0.036, 0.215) * s, Vector2(0.0, 0.27) * s]), x, y, z, col, MB.PLASTER, 8, Vector3.ZERO, 0.12)
+		b.lathe(PackedVector2Array([Vector2(0.034, 0) * s, Vector2(0.03, 0.04) * s, Vector2(0.044, 0.16) * s, Vector2(0.03, 0.19) * s, Vector2(0.036, 0.215) * s, Vector2(0.0, 0.27) * s]), x, y, z, col, MB.DRESSED, 8, Vector3.ZERO, 0.12)
 	else:
-		b.box(0.092 * s, 0.035 * s, 0.052 * s, x, y, z, col.darkened(0.08), MB.COL)
-		b.extrude(PackedVector2Array([Vector2(-0.034, 0.03) * s, Vector2(0.034, 0.03) * s, Vector2(0.046, 0.16) * s, Vector2(-0.046, 0.16) * s]), 0.034 * s, x, y, z, col, MB.PLASTER, Vector3.ZERO, 0.1)
+		b.box(0.092 * s, 0.035 * s, 0.052 * s, x, y, z, col.darkened(0.08), MB.DRESSED)
+		b.extrude(PackedVector2Array([Vector2(-0.034, 0.03) * s, Vector2(0.034, 0.03) * s, Vector2(0.046, 0.16) * s, Vector2(-0.046, 0.16) * s]), 0.034 * s, x, y, z, col, MB.DRESSED, Vector3.ZERO, 0.1)
 		if kind == 0:   # wing-like shoulders under a pointed crown
-			b.box(0.122 * s, 0.026 * s, 0.04 * s, x, y + 0.155 * s, z, col, MB.COL)
-			b.extrude(PackedVector2Array([Vector2(-0.038, 0.18) * s, Vector2(0.038, 0.18) * s, Vector2(0.032, 0.215) * s, Vector2(0, 0.265) * s, Vector2(-0.032, 0.215) * s]), 0.034 * s, x, y, z, col, MB.COL)
+			b.box(0.122 * s, 0.026 * s, 0.04 * s, x, y + 0.155 * s, z, col, MB.DRESSED)
+			b.extrude(PackedVector2Array([Vector2(-0.038, 0.18) * s, Vector2(0.038, 0.18) * s, Vector2(0.032, 0.215) * s, Vector2(0, 0.265) * s, Vector2(-0.032, 0.215) * s]), 0.034 * s, x, y, z, col, MB.DRESSED)
 		else:
-			b.extrude(PackedVector2Array([Vector2(-0.046, 0.16) * s, Vector2(0.046, 0.16) * s, Vector2(0.04, 0.205) * s, Vector2(0.018, 0.232) * s, Vector2(-0.018, 0.232) * s, Vector2(-0.04, 0.205) * s]), 0.034 * s, x, y, z, col, MB.COL)
+			b.extrude(PackedVector2Array([Vector2(-0.046, 0.16) * s, Vector2(0.046, 0.16) * s, Vector2(0.04, 0.205) * s, Vector2(0.018, 0.232) * s, Vector2(-0.018, 0.232) * s, Vector2(-0.04, 0.205) * s]), 0.034 * s, x, y, z, col, MB.DRESSED)
 		Models._h_card(b, 0.055 * s, 0.09 * s, x, y + 0.055 * s, z + 0.0185 * s, col.darkened(0.16))
 		Models._h_card(b, 0.03 * s, 0.05 * s, x, y + 0.075 * s, z + 0.0225 * s, col.lightened(0.1))
 	if wrap.r >= 0.0:
@@ -1013,11 +1013,11 @@ static func _nisan(b: MB, x: float, y: float, z: float, s: float, kind: int, col
 static func _makam(b: MB, x: float, y: float, z: float, k: int, wrap := Color(-1, 0, 0), kerb := false) -> void:
 	var col: Color = [Color(0.93, 0.92, 0.87), Color(0.74, 0.75, 0.74), Color(0.86, 0.84, 0.78)][k % 3]
 	if kerb:
-		b.box(0.27, 0.05, 0.6, x, y, z, Color(0.93, 0.91, 0.85), MB.PLASTER, Vector3.ZERO, 0.1)
-		b.box(0.2, 0.03, 0.52, x, y + 0.03, z, Color(0.44, 0.33, 0.23))
+		b.box(0.27, 0.05, 0.6, x, y, z, Color(0.93, 0.91, 0.85), MB.DRESSED, Vector3.ZERO, 0.1)
+		b.box(0.2, 0.03, 0.52, x, y + 0.03, z, Color(0.44, 0.33, 0.23), MB.EARTH)
 	else:
-		b.box(0.24, 0.022, 0.56, x, y, z, Color(0.6, 0.48, 0.34))
-	b.sph(0.1, x, y + 0.035, z, Color(0.52, 0.39, 0.27) if not kerb else Color(0.42, 0.56, 0.28), MB.COL, Vector3(0.85, 0.45, 2.1), 8, 4)
+		b.box(0.24, 0.022, 0.56, x, y, z, Color(0.6, 0.48, 0.34), MB.EARTH)
+	b.sph(0.1, x, y + 0.035, z, Color(0.52, 0.39, 0.27) if not kerb else Color(0.42, 0.56, 0.28), MB.EARTH, Vector3(0.85, 0.45, 2.1), 8, 4)
 	_nisan(b, x, y + 0.02, z - 0.225, 1.12, k % 3, col, wrap)
 	_nisan(b, x, y + 0.02, z + 0.225, 0.82, k % 3, col, wrap)
 	_petals(b, x - 0.05, z - 0.11, x + 0.05, z + 0.12, y + 0.085, 3, [Color(1.0, 0.98, 0.92), Color(0.98, 0.62, 0.7), Color(1.0, 0.85, 0.4)][k % 3], k * 5)
@@ -1030,9 +1030,9 @@ static func _kubur_melayu(b: MB, lvl: int) -> void:
 	var white := Color(0.9, 0.88, 0.82)
 	var turn := Models.TURN
 	# mown grass, sandy path
-	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.46, 0.62, 0.32))
+	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.46, 0.62, 0.32), MB.TURF)
 	var pc := Color(0.74, 0.63, 0.44) if lvl < 3 else Color(0.7, 0.67, 0.6)
-	var pm := MB.COL if lvl < 3 else MB.STONE
+	var pm := MB.EARTH if lvl < 3 else MB.STONE
 	b.box(0.5, 0.014, 2.0, 1.5, 0.006, 1.96, pc, pm)
 	if lvl >= 2:
 		b.box(2.5, 0.013, 0.26, 1.5, 0.006, 1.52, pc, pm)
@@ -1070,7 +1070,7 @@ static func _kubur_melayu(b: MB, lvl: int) -> void:
 		b.box(0.13, gh, 0.13, x, 0, 2.93, white, MB.PLASTER, Vector3.ZERO, 0.08)
 		b.box(0.17, 0.035, 0.17, x, gh, 2.93, white, MB.PLASTER)
 		if lvl == 2:
-			b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.06, 0.03), Vector2(0.0, 0.11)]), x, gh + 0.035, 2.93, white, MB.COL, 8)
+			b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.06, 0.03), Vector2(0.0, 0.11)]), x, gh + 0.035, 2.93, white, MB.LIMEWASH, 8)
 	var r := _hall(b, 1.2, 0.28, 1.8, 0.82, 0.22, 0.44, _post(lvl), white if lvl == 2 else Color(0.9, 0.72, 0.4), 0.6)
 	if lvl == 2:
 		Models._w_pyr(b, 0.9, 0.38, 0.84, 1.5, r, 0.55, Models._th(1), MB.THATCH, 0.12, 0.35, 0.05)
@@ -1085,10 +1085,10 @@ static func _kubur_melayu(b: MB, lvl: int) -> void:
 		return
 	# --- level 3: an arched gateway (slender: a roof there would stand between the camera and the front row), lamps by the wakaf
 	b.box(0.6, 0.09, 0.03, 1.5, gh - 0.06, 2.93, Color(0.9, 0.82, 0.62), MB.CARVE)
-	b.tube(PackedVector3Array([Vector3(g0, gh + 0.04, 2.93), Vector3(1.28, gh + 0.2, 2.93), Vector3(1.5, gh + 0.27, 2.93), Vector3(1.72, gh + 0.2, 2.93), Vector3(g1, gh + 0.04, 2.93)]), 0.024, white, MB.COL, 5)
+	b.tube(PackedVector3Array([Vector3(g0, gh + 0.04, 2.93), Vector3(1.28, gh + 0.2, 2.93), Vector3(1.5, gh + 0.27, 2.93), Vector3(1.72, gh + 0.2, 2.93), Vector3(g1, gh + 0.04, 2.93)]), 0.024, white, MB.LIMEWASH, 5)
 	Models._w_bud(b, 1.5, gh + 0.28, 2.93, 0.9)
 	for x: float in [g0, g1]:
-		b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.06, 0.03), Vector2(0.0, 0.11)]), x, gh + 0.035, 2.93, white, MB.COL, 8)
+		b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.06, 0.03), Vector2(0.0, 0.11)]), x, gh + 0.035, 2.93, white, MB.LIMEWASH, 8)
 	for q: Array in Pusara.LANTERNS["kubur"]:
 		Props.stone_lantern(b, q[0], 0, q[1])
 	var nc := Pusara.corner(Pusara.near(turn), 0.34)   # low, in the corner the camera looks from
@@ -1100,10 +1100,10 @@ static func _low_fence(b: MB, x0: float, z0: float, x1: float, z1: float) -> voi
 	var ln := v.length()
 	var n := maxi(2, int(round(ln / 0.4)))
 	for i in n + 1:
-		b.cyl(0.017, 0.02, 0.2, lerpf(x0, x1, float(i) / n), 0, lerpf(z0, z1, float(i) / n), BAMBOO.darkened(0.25), MB.WOOD, 4)
+		b.cyl(0.017, 0.02, 0.2, lerpf(x0, x1, float(i) / n), 0, lerpf(z0, z1, float(i) / n), BAMBOO.darkened(0.25), MB.BAMBOO, 4)
 	var old := Models._h_in(b, (x0 + x1) * 0.5, 0, (z0 + z1) * 0.5, -atan2(v.y, v.x))
 	for h: float in [0.08, 0.15]:
-		b.box(ln, 0.02, 0.016, 0, h, 0, BAMBOO, MB.WOOD)
+		b.box(ln, 0.02, 0.016, 0, h, 0, BAMBOO, MB.BAMBOO)
 	b.base = old
 
 ## Height of the hillside at (x, z).
@@ -1125,7 +1125,7 @@ static func _hill(b: MB) -> void:
 			s.v.append(b.base * Vector3(x, _hy(x, z), z))
 			s.n.append(Vector3(_hy(x - 0.06, z) - _hy(x + 0.06, z), 0.12, _hy(x, z - 0.06) - _hy(x, z + 0.06)).normalized())
 			var c := Color(0.42, 0.58, 0.29).lerp(Color(0.54, 0.68, 0.36), Models._w_h(ix * 31 + iz, 9))
-			s.c.append(Color(c.r, c.g, c.b, 1.0)); s.uv.append(Vector2(x, z)); s.uv2.append(Vector2(MB.COL, 0))
+			s.c.append(Color(c.r, c.g, c.b, 1.0)); s.uv.append(Vector2(x, z)); s.uv2.append(Vector2(MB.TURF, 0))
 	for iz in nz:
 		for ix in nx:
 			var a := i0 + iz * (nx + 1) + ix
@@ -1137,7 +1137,7 @@ static func _omega(b: MB, x: float, y: float, z: float, s: float, k: int, rich: 
 	var old := b.base
 	b.base = old * Transform3D(Basis.from_scale(Vector3(s, s, s)), Vector3(x, y, z))
 	var wall: Color = [Color(0.82, 0.78, 0.7), Color(0.74, 0.74, 0.7), Color(0.83, 0.74, 0.63)][k % 3]
-	b.sph(0.2, 0, 0.0, -0.21, Color(0.42, 0.6, 0.3), MB.COL, Vector3(1.25, 1.1, 0.62), 10, 6)
+	b.sph(0.2, 0, 0.0, -0.21, Color(0.42, 0.6, 0.3), MB.TURF, Vector3(1.25, 1.1, 0.62), 10, 6)
 	Models._w_disc(b, Vector3(0, 0.022, 0.16), Vector3.UP, 0.33, Color(0.84, 0.78, 0.68) if not rich else Color(0.82, 0.56, 0.42), MB.STONE if not rich else MB.BRICK, 14)
 	# wall: rises to the back, sweeps down and curls outward at the ends
 	var rows := []
@@ -1153,20 +1153,20 @@ static func _omega(b: MB, x: float, y: float, z: float, s: float, k: int, rich: 
 		rows.append(PackedVector3Array([c - o * 0.03, c - o * 0.03 + Vector3(0, h, 0), c - o * 0.044 + Vector3(0, h, 0), c - o * 0.044 + Vector3(0, h + 0.025, 0), c + o * 0.044 + Vector3(0, h + 0.025, 0), c + o * 0.044 + Vector3(0, h, 0), c + o * 0.03 + Vector3(0, 0, 0)]))
 	_ribbon(b, rows, wall)
 	for e: float in [-1.0, 1.0]:   # drum stones that end the wall
-		b.cyl(0.05, 0.055, 0.13, e * 0.36, 0, 0.3, wall, MB.COL, 8)
-		b.sph(0.04, e * 0.36, 0.15, 0.3, wall if not rich else ROYAL, MB.COL if not rich else MB.GOLD, Vector3.ONE, 6, 4)
+		b.cyl(0.05, 0.055, 0.13, e * 0.36, 0, 0.3, wall, MB.LIMEWASH, 8)
+		b.sph(0.04, e * 0.36, 0.15, 0.3, wall if not rich else ROYAL, MB.LIMEWASH if not rich else MB.GOLD, Vector3.ONE, 6, 4)
 	# tablet with red and gold strokes, flanked by scrolls
-	b.box(0.3, 0.05, 0.1, 0, 0, -0.07, wall.darkened(0.12), MB.COL)
-	b.extrude(PackedVector2Array([Vector2(-0.08, 0), Vector2(0.08, 0), Vector2(0.08, 0.2), Vector2(0.045, 0.245), Vector2(-0.045, 0.245), Vector2(-0.08, 0.2)]), 0.045, 0, 0.05, -0.07, Color(0.62, 0.63, 0.62), MB.COL)
+	b.box(0.3, 0.05, 0.1, 0, 0, -0.07, wall.darkened(0.12), MB.DRESSED)
+	b.extrude(PackedVector2Array([Vector2(-0.08, 0), Vector2(0.08, 0), Vector2(0.08, 0.2), Vector2(0.045, 0.245), Vector2(-0.045, 0.245), Vector2(-0.08, 0.2)]), 0.045, 0, 0.05, -0.07, Color(0.62, 0.63, 0.62), MB.DRESSED)
 	Models._h_card(b, 0.115, 0.185, 0, 0.065, -0.045, Color(0.72, 0.14, 0.12))
 	for q in 2:
 		Models._h_glyph(b, 0, 0.075 + q * 0.085, -0.041, k + q, ROYAL, MB.GOLD, 0.72)
 	for e: float in [-1.0, 1.0]:
-		b.box(0.05, 0.17, 0.035, e * 0.115, 0.05, -0.065, wall, MB.COL)
+		b.box(0.05, 0.17, 0.035, e * 0.115, 0.05, -0.065, wall, MB.LIMEWASH)
 		if rich:
 			Models._h_card(b, 0.03, 0.12, e * 0.115, 0.07, -0.045, ROYAL, MB.GOLD)
 	# offering ledge: three cups, oranges, joss sticks in an urn
-	b.box(0.34, 0.07, 0.11, 0, 0.02, 0.08, wall.darkened(0.05), MB.COL)
+	b.box(0.34, 0.07, 0.11, 0, 0.02, 0.08, wall.darkened(0.05), MB.LIMEWASH)
 	for q in 3:
 		b.cyl(0.014, 0.01, 0.018, -0.035 + q * 0.035, 0.09, 0.115, Color(0.95, 0.96, 0.97), MB.COL, 5)
 	for e: float in [-1.0, 1.0]:
@@ -1189,17 +1189,17 @@ static func _ribbon(b: MB, rows: Array, col: Color) -> void:
 			var n := ((p[2] as Vector3) - (p[0] as Vector3)).cross((p[3] as Vector3) - (p[1] as Vector3)).normalized()
 			if n.dot((p[0] + p[2]) * 0.5 - mid) < 0.0:
 				n = -n
-			Models._w_poly(b, PackedVector3Array([p[0], p[1], p[2], p[3]]), col.darkened(0.0 if j in [2, 3, 4] else 0.06), MB.COL, n)
+			Models._w_poly(b, PackedVector3Array([p[0], p[1], p[2], p[3]]), col.darkened(0.0 if j in [2, 3, 4] else 0.06), MB.LIMEWASH, n)
 	for e in 2:
 		var r: PackedVector3Array = rows[0 if e == 0 else rows.size() - 1]
-		Models._w_poly(b, PackedVector3Array([r[0], r[1], r[5], r[6]]), col, MB.COL, Vector3(-1 if e == 0 else 1, 0, 1).normalized())
+		Models._w_poly(b, PackedVector3Array([r[0], r[1], r[5], r[6]]), col, MB.LIMEWASH, Vector3(-1 if e == 0 else 1, 0, 1).normalized())
 
 ## Pine with flat cloud-like pads of needles.
 static func _pine(b: MB, x: float, y: float, z: float, h: float, seed_: int, lean := 0.08) -> void:
 	var old := Models._h_in(b, x, y, z)
 	var rng := _rng(seed_)
 	var bark := Color(0.46, 0.32, 0.24)
-	b.tube(PackedVector3Array([Vector3(0, -0.03, 0), Vector3(lean, h * 0.35, 0.02), Vector3(-lean * 0.4, h * 0.7, 0), Vector3(lean * 0.4, h * 0.92, 0)]), 0.055, bark, MB.COL, 6, 0.022, 0.3, false)
+	b.tube(PackedVector3Array([Vector3(0, -0.03, 0), Vector3(lean, h * 0.35, 0.02), Vector3(-lean * 0.4, h * 0.7, 0), Vector3(lean * 0.4, h * 0.92, 0)]), 0.055, bark, MB.WOOD, 6, 0.022, 0.3, false)
 	var pal := [Color(0.08, 0.22, 0.14), Color(0.17, 0.38, 0.22), Color(0.36, 0.56, 0.28)]
 	b.sway = 0.2
 	for q: Array in [[0.2, 0.5, 0.1, 0.2], [-0.17, 0.62, 0.06, 0.2], [0.12, 0.76, -0.1, 0.19], [0.0, 0.95, 0.0, 0.17]]:
@@ -1209,7 +1209,7 @@ static func _pine(b: MB, x: float, y: float, z: float, h: float, seed_: int, lea
 
 static func _cypress(b: MB, x: float, y: float, z: float, h: float, seed_: int) -> void:
 	var old := Models._h_in(b, x, y, z)
-	b.cyl(0.025, 0.03, h * 0.14, 0, -0.02, 0, Color(0.46, 0.32, 0.24), MB.COL, 5)
+	b.cyl(0.025, 0.03, h * 0.14, 0, -0.02, 0, Color(0.46, 0.32, 0.24), MB.WOOD, 5)
 	b.sway = 0.2
 	Props._mass(b, Vector3(0, h * 0.2, 0), Vector3(h * 0.2, h * 0.8, h * 0.2), 36, h * 0.13, [Color(0.08, 0.24, 0.13), Color(0.18, 0.42, 0.22), Color(0.4, 0.6, 0.3)], h * 0.1, h, _rng(seed_), 7)
 	b.sway = 0.0
@@ -1223,10 +1223,10 @@ static func _kubur_cina(b: MB, lvl: int) -> void:
 	# Paper-burning urn (2.42, 0, 2.62), earth god's house (0.98, 0, 2.62). Rest pavilion (level 3) (1.5, 0.56, 0.42).
 	var turn := Models.TURN
 	_hill(b)
-	b.quad(3.0, 0.42, 1.5, 0.004, 2.79, Color(0.48, 0.63, 0.32))
+	b.quad(3.0, 0.42, 1.5, 0.004, 2.79, Color(0.48, 0.63, 0.32), MB.TURF)
 	# stepped path
 	var pc: Color = [Color(0.72, 0.61, 0.43), Color(0.66, 0.64, 0.59), Color(0.72, 0.68, 0.61)][lvl - 1]
-	var pm := MB.COL if lvl == 1 else MB.STONE
+	var pm := MB.EARTH if lvl == 1 else MB.STONE
 	b.box(0.44, 0.02, 0.62, 1.5, 0.004, 2.64, pc, pm)
 	for q: Array in Pusara.STEPS:
 		b.box(0.44, 0.13, q[1], 1.5, q[2] - 0.125 + 0.01, q[0], pc, pm)
@@ -1236,12 +1236,12 @@ static func _kubur_cina(b: MB, lvl: int) -> void:
 	var sx := 0.98
 	var sz := 2.62
 	b.box(0.3, 0.07, 0.28, sx, 0, sz, STONEC, MB.STONE)
-	b.box(0.22, 0.2, 0.17, sx, 0.07, sz - 0.03, Color(0.74, 0.2, 0.15), MB.BRICK if lvl > 1 else MB.COL)
+	b.box(0.22, 0.2, 0.17, sx, 0.07, sz - 0.03, Color(0.74, 0.2, 0.15), MB.BRICK if lvl > 1 else MB.LIMEWASH)
 	Models._h_card(b, 0.12, 0.13, sx, 0.08, sz + 0.058, LAMPC, MB.GLOW)
 	b.roof(0.34, 0.1, 0.32, sx, 0.27, sz - 0.02, TILEC if lvl < 3 else Color(0.2, 0.46, 0.36), false, 0.3, 0.06, 0.02, 0.025, MB.TILE, true, LIME, 0.05)
 	b.cyl(0.026, 0.018, 0.035, sx, 0.07, sz + 0.1, BRASS, MB.GOLD, 6)
 	# paper-burning urn
-	b.lathe(PackedVector2Array([Vector2(0.09, 0), Vector2(0.06, 0.05), Vector2(0.115, 0.13), Vector2(0.1, 0.2), Vector2(0.12, 0.22)]), 2.42, 0, 2.62, Color(0.5, 0.42, 0.34), MB.GOLD if lvl > 1 else MB.COL, 10)
+	b.lathe(PackedVector2Array([Vector2(0.09, 0), Vector2(0.06, 0.05), Vector2(0.115, 0.13), Vector2(0.1, 0.2), Vector2(0.12, 0.22)]), 2.42, 0, 2.62, Color(0.5, 0.42, 0.34), MB.GOLD if lvl > 1 else MB.CLAY, 10)
 	Models._w_flame(b, 2.42, 0.2, 2.62, 0.62)
 	# a pine and cypresses: in the corners the camera looks toward, so that no tree stands before a grave
 	var cs := Pusara.corners(turn, "kubur_cina")
@@ -1270,24 +1270,24 @@ static func _kubur_cina(b: MB, lvl: int) -> void:
 	_wall(b, 2.93, 2.3, 2.93, 2.93, 0.17, TILEC)
 	_wall(b, 0.07, 2.3, 0.07, 2.93, 0.17, TILEC)
 	for x: float in [g0, g1]:
-		b.box(0.12, 0.5 if lvl == 2 else 0.68, 0.12, x, 0, 2.93, white if lvl == 2 else RED, MB.PLASTER if lvl == 2 else MB.COL, Vector3.ZERO, 0.1)
+		b.box(0.12, 0.5 if lvl == 2 else 0.68, 0.12, x, 0, 2.93, white if lvl == 2 else RED, MB.PLASTER if lvl == 2 else MB.LIMEWASH, Vector3.ZERO, 0.1)
 		if lvl == 2:
 			b.cyl(0.02, 0.13, 0.09, x, 0.5, 2.93, TILEC, MB.TILE, 4, Vector3(0, PI * 0.25, 0))
 	if lvl == 2:
 		return
 	# --- level 3: memorial arch (low: its roof must not stand between the camera and the lower row), rest pavilion at the
 	# top of the path, stone lamps
-	b.box(1.04, 0.06, 0.09, 1.5, 0.68, 2.93, RED)
-	b.box(0.5, 0.11, 0.03, 1.5, 0.56, 2.93, Color(0.2, 0.34, 0.5))
+	b.box(1.04, 0.06, 0.09, 1.5, 0.68, 2.93, RED, MB.WOOD)
+	b.box(0.5, 0.11, 0.03, 1.5, 0.56, 2.93, Color(0.2, 0.34, 0.5), MB.WOOD)
 	for k in 3:
 		Models._h_glyph(b, 1.36 + k * 0.14, 0.575, 2.949, k, ROYAL, MB.GOLD, 0.8)
 	b.roof(1.2, 0.14, 0.3, 1.5, 0.74, 2.93, Color(0.22, 0.46, 0.36), false, 0.35, 0.08, 0.04, 0.035, MB.TILE, true, white, 0.06)
-	b.tube(PackedVector3Array([Vector3(0.88, 0.98, 2.93), Vector3(1.16, 0.9, 2.93), Vector3(1.84, 0.9, 2.93), Vector3(2.12, 0.98, 2.93)]), 0.022, white, MB.COL, 5)
+	b.tube(PackedVector3Array([Vector3(0.88, 0.98, 2.93), Vector3(1.16, 0.9, 2.93), Vector3(1.84, 0.9, 2.93), Vector3(2.12, 0.98, 2.93)]), 0.022, white, MB.LIMEWASH, 5)
 	var py := 0.5
 	b.box(0.56, 0.2, 0.54, 1.5, py - 0.14, 0.42, STONEC, MB.STONE)
 	for q: Vector2 in [Vector2(-0.21, -0.2), Vector2(0.21, -0.2), Vector2(-0.21, 0.2), Vector2(0.21, 0.2)]:
 		Models._h_col(b, 1.5 + q.x, py + 0.06, 0.42 + q.y, 0.42, RED, 0.022, ROYAL, MB.GOLD)
-	b.box(0.5, 0.05, 0.48, 1.5, py + 0.48, 0.42, Color(0.2, 0.4, 0.5))
+	b.box(0.5, 0.05, 0.48, 1.5, py + 0.48, 0.42, Color(0.2, 0.4, 0.5), MB.WOOD)
 	Models._w_pyr(b, 0.78, 0.32, 0.76, 1.5, py + 0.52, 0.42, Color(0.24, 0.5, 0.38), MB.TILE, 0.0, 0.5, 0.11, 0.035)
 	Models._w_bud(b, 1.5, py + 0.83, 0.42, 1.2)
 	for q: Array in Pusara.LANTERNS["kubur_cina"]:
