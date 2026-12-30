@@ -216,6 +216,8 @@ func _ready() -> void:
 		ReviewCloth.pose(self, arg("cloth"))
 	if arg("boat") != "":   # review: --boat=<people>[,<state>[,<landing>]]: a party sent to a landing's boat, the camera on it
 		ReviewBoat.pose(self, arg("boat"))
+	if arg("lighters") != "":   # review: --lighters=<from>[,<camera on>[,<merchant>]]: a trading ship at anchor and the boats that serve her
+		ReviewRivers.pose(self, arg("lighters"))
 	if arg("metal") != "":   # review: --metal=<step>[,<pieces>]: the Smelting House staffed and kept at that step of a batch, the smithy with charcoal
 		ReviewMetal.pose(self, arg("metal"))
 	if arg("moving") != "" and arg("moving") != "0":   # review: --moving=<scene>: a sledge, a raft, two with a pole ... set going, for a picture (ReviewMoving)
@@ -618,6 +620,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "boattrip":   # the boatman's boat at the landings (ReviewBoat)
 			await ReviewBoat.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "rivers":   # longboats on the rivers of Borneo, lighters at the Harbour (ReviewRivers)
+			await ReviewRivers.check(self)
 			get_tree().quit()
 			return
 		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture

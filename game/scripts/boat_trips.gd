@@ -374,18 +374,22 @@ func _make(bt: Boat) -> void:
 	add_child(bt.man)
 	if bt.long:
 		_man_longboat(bt)
-	bt.wake = MeshInstance3D.new()
-	bt.wake.mesh = ImmediateMesh.new()
-	bt.wake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bt.wake = make_wake()
+	add_child(bt.wake)
+	_lay(bt)
+
+static func make_wake() -> MeshInstance3D:
+	var w := MeshInstance3D.new()
+	w.mesh = ImmediateMesh.new()
+	w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.render_priority = 2
-	bt.wake.material_override = m
-	add_child(bt.wake)
-	_lay(bt)
+	w.material_override = m
+	return w
 
 ## Puts a boat at its berth, as the landing stands now.
 func _lay(bt: Boat) -> void:
@@ -469,11 +473,14 @@ func _keep_off(bt: Boat) -> Array:
 			off.append([Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5), 3.0])
 	off.append_array(land_off(g.terrain))
 	var pel := g.find("pelabuhan")
-	if pel != null:   # the way a ship comes in by (Agents._ship_in)
+	if pel != null:   # the way a ship comes in by (Agents.ship_arrive), where she lies at anchor and the lighters row
 		var to := Vector2(pel.i + 1.5, pel.j + 5.6)
 		var from := Vector2(minf(to.x + 9.0, Terrain.N - 2.0), Terrain.SEA_Z + 3.6)
 		for k in 9:
 			off.append([from.lerp(to, k / 8.0), 2.2])
+		if Lighters.room(g, pel):
+			off.append([Rect2(pel.i - 2.2, pel.j + 4.0, 5.8, 8.0)])
+			off.append([Rect2(pel.i, pel.j + 4.0, 11.0, 8.0)])
 	if g.tours != null and not g.tours.route.is_empty():
 		var rt: Dictionary = g.tours.route
 		for key: String in ["gate", "boat"]:
@@ -1697,7 +1704,7 @@ func _ashore(_bt: Boat, m: Mem) -> void:
 
 func _draw(bt: Boat, dt: float) -> void:
 	var afloat := bt.state in ["cast", "out", "turn", "back", "in"]
-	var still := Transform3D(Basis(Vector3.UP, bt.yaw), Vector3(bt.pos.x, water_y() - 0.012, bt.pos.y))
+	var still := Transform3D(Basis(Vector3.UP, bt.yaw), Vector3(bt.pos.x, water_y() + (0.026 if bt.long else -0.012), bt.pos.y))
 	var lie := Terrain.moored_pose(_clock * (0.8 if afloat else 1.0) + bt.pier.uid, still)
 	var load := 0
 	for m: Mem in bt.mem:
@@ -1747,7 +1754,7 @@ func _paddlers(bt: Boat, dt: float, man: String) -> void:
 	bt.beat += dt * clampf(0.62 + bt.vel * 0.5, 0.72, 1.35)
 	var up := posmod(roundi(bt.beat / AnimsBoats.STROKE), 4) == 0
 	var strikes := floorf(bt.beat / AnimsBoats.STROKE - 0.1) > floorf(was / AnimsBoats.STROKE - 0.1)
-	var seen := bt.eye.is_on_screen()
+	var seen := bt.eye.is_on_screen() or Lighters.watched
 	var zoom: float = main.rig.zoom if main != null and main.get("rig") != null else 0.0
 	var lod := 2 if zoom > 26.0 else (1 if zoom > 14.0 else 0)
 	for e: Array in bt.crew:
@@ -1778,19 +1785,21 @@ func _foam(bt: Boat) -> void:
 		bt.trail.append([stern, Vector2(f.y, -f.x), _clock, clampf(bt.vel / 1.6, 0.25, 1.0)])
 	while not bt.trail.is_empty() and _clock - float(bt.trail[0][2]) > lasts:
 		bt.trail.pop_front()
-	var im := bt.wake.mesh as ImmediateMesh
+	draw_foam(bt.wake.mesh as ImmediateMesh, bt.trail, bt.drops, _clock, lasts, water_y() + 0.018)
+
+## Draws the wake of a boat, and the rings its paddles or oars left (the lighters at the Harbour have the same).
+static func draw_foam(im: ImmediateMesh, trail: Array, drops: Array, clock: float, lasts: float, y: float) -> void:
 	im.clear_surfaces()
-	var y := water_y() + 0.018
-	while not bt.drops.is_empty() and _clock - float(bt.drops[0][1]) > 1.1:
-		bt.drops.pop_front()
-	if not bt.drops.is_empty():
-		_rings(im, bt.drops, y)
-	if bt.trail.size() < 3:
+	while not drops.is_empty() and clock - float(drops[0][1]) > 1.1:
+		drops.pop_front()
+	if not drops.is_empty():
+		_rings(im, drops, clock, y)
+	if trail.size() < 3:
 		return
 	for side: float in [-1.0, 1.0]:
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for e: Array in bt.trail:
-			var old := (_clock - float(e[2])) / lasts
+		for e: Array in trail:
+			var old := (clock - float(e[2])) / lasts
 			var o: Vector2 = (e[1] as Vector2) * side
 			var p: Vector2 = e[0] + o * (0.12 + old * 0.36)
 			var q := p + o * (0.05 + 0.09 * old)
@@ -1799,12 +1808,12 @@ func _foam(bt: Boat) -> void:
 			im.surface_add_vertex(Vector3(q.x, y, q.y))
 		im.surface_end()
 
-## The rings where the blades of the paddles (or of a lighter's oars) went into the water: they widen and fade.
-func _rings(im: ImmediateMesh, drops: Array, y: float) -> void:
+## The rings where the blades of the paddles went into the water: they widen and fade.
+static func _rings(im: ImmediateMesh, drops: Array, clock: float, y: float) -> void:
 	const SIDES := 9
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for e: Array in drops:
-		var old := clampf((_clock - float(e[1])) / 1.1, 0.0, 1.0)
+		var old := clampf((clock - float(e[1])) / 1.1, 0.0, 1.0)
 		var c: Vector2 = e[0]
 		var r0 := 0.02 + 0.1 * sqrt(old)
 		var r1 := r0 + 0.028 * (1.0 - 0.5 * old)

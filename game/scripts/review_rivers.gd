@@ -1,6 +1,51 @@
 class_name ReviewRivers
 extends RefCounted
-## Longboats on the rivers of Borneo, lighters at the Harbour.
+## Longboats on the rivers of Borneo (BoatTrips) and the lighters at the Harbour (Lighters), as they are seen and checked.
+##   --lighters=<from: ming ryukyu gujarat keling arab>[,<what the camera is on: pier ship boat both>[,<merchant 0/1>[,<deals 0/1>]]]
+##       a ship of that country comes in now. For a picture: --mfilm=<come|work1|row1|work2|row2|work3|out|clear>+<seconds>:...
+##       (ReviewMoving.film). A longboat: --site=4 --boat=4 (ReviewBoat), --mfilm=<board|out|turn|...>
+##   --check=rivers [--part=long|lighters]
+
+static func pose(m: Node, a: String) -> void:
+	if a == "off":   # (none all through: to lay a game beside one with them)
+		Lighters.off = true
+		return
+	var g: Game = m.game
+	var p := a.split(",")
+	var from := p[0] if Story.ORIGIN.has(p[0]) else "ming"
+	var on := p[1] if p.size() > 1 else "both"
+	Lighters.merchant = int(p[2]) if p.size() > 2 else 1
+	Lighters.watched = true
+	var pel := g.find("pelabuhan")
+	if pel == null:
+		pel = ReviewBoat._put(m, "pelabuhan")
+	if pel == null:
+		print("LIGHTERS no harbour")
+		return
+	come(g, from)
+	print("LIGHTERS a ship from %s; the harbour at %d,%d, level %d; room off shore: %s" % [from, pel.i, pel.j, pel.lvl, Lighters.room(g, pel)])
+	if p.size() > 3 and p[3] == "1":
+		for d: Dictionary in g.ship["deals"]:
+			d["done"] = true
+	var ag := g.agents
+	ReviewMoving._phase = func() -> String:
+		if ag._lighters == null:
+			return "none"
+		return ag._lighters.phase + (str(ag._lighters.visits) if ag._lighters.phase in ["work", "row"] else "")
+	ReviewMoving._subject = func() -> Vector3:
+		g.sky.next_rain = 99999.0
+		var o := Vector3(pel.i, 0, pel.j)
+		var l := ag._lighters
+		if l != null and on.begins_with("boat"):
+			var c: Lighters.Craft = l.boats[mini(int(on.substr(4)), l.boats.size() - 1)]
+			return o + Vector3(c.pos.x, 0.2, c.pos.y)
+		return o + {"pier": Vector3(1.5, 0.2, 4.4), "ship": Vector3(0.1, 0.3, 8.0), "house": Vector3(1.4, 0.2, 2.6)}.get(on, Vector3(0.9, 0.2, 6.2))
+
+## A ship comes in now, whatever the hour.
+static func come(g: Game, from: String) -> void:
+	var kind: String = Story.ORIGIN[from]["kind"]
+	g.ship = {"kind": kind, "from": from, "t": 0.0, "docked": false, "deals": g.make_deals(kind)}
+	g.agents.ship_arrive(kind, g.find("pelabuhan"))
 
 ## A plot for a landing whose boat has a good round: the longest one there is (not beside a bridge or in a pond).
 static func landing_plot(g: Game) -> Vector2i:
@@ -50,3 +95,421 @@ static func landing_plot(g: Game) -> Vector2i:
 			best = e[1]
 	probe.free()
 	return best
+
+# ---------- the check ----------
+
+static var bad: Array[String] = []
+
+static func _ok(yes: bool, what: String) -> void:
+	print("RIVERS %s %s" % ["ok  " if yes else "BAD ", what])
+	if not yes:
+		bad.append(what)
+
+## --check=rivers: the longboat lies at the landings of its three rivers and nowhere else, its crew dips on one beat, a
+## party gets in, sits and gets out, two boats that meet pass each other; and at the Harbour the lighters come with a ship
+## and go with her, never more than two, with a merchant among the goods, while her trade is to the unit and to the second
+## what it is without them. Saves made in the middle of either load well. In a run of Cabaran there are no lighters.
+static func check(m: Node) -> void:
+	bad.clear()
+	ReviewBoat.bad.clear()
+	var part: String = m.arg("part")
+	m.game.sky.raining = false
+	await ReviewBoat._frames(m, 10)
+	if part in ["", "lighters"]:   # (first, in the big town the check was started with)
+		await _trade(m)
+		await _visit(m)
+		await _no_room(m)
+	if part in ["", "long"]:
+		_where()
+		for id: String in BoatTrips.RIVERS:
+			await _river(m, id)
+	Engine.time_scale = 1.0
+	Lighters.off = false
+	Lighters.merchant = -1
+	Lighters.watched = false
+	for s: String in ReviewBoat.bad:
+		bad.append(s)
+	print("RIVERS all well" if bad.is_empty() else "RIVERS %d wrong: %s" % [bad.size(), ", ".join(bad)])
+
+# ---------- the Harbour ----------
+
+## The kampung as a save holds it is put in the place of the one that stands (no time has passed in between).
+static func _again(m: Node, text: String) -> void:
+	var g: Game = m.game
+	g.fest.stop_all(true)
+	for b in g.blds:
+		if b.node:
+			b.node.queue_free()
+	g.blds.clear()
+	g.piers.clear()
+	g.occ.clear()
+	g.agents.clear_all()
+	g.agents.folk.clear()
+	var d: Dictionary = JSON.parse_string(text)
+	d["time"] = Luck.date()
+	_ok(g._load_from(d), "the save is read")
+
+## One ship from her coming until the next has been told her hour: what she offered, what was struck, when she lay in and
+## when she left, and what the stores held all along. The rest of the kampung stands still meanwhile, so that every
+## difference there is would be the ship's.
+static func _ledger(m: Node, text: String, off: bool) -> Dictionary:
+	const STEP := 0.05
+	var g: Game = m.game
+	Lighters.off = off
+	_again(m, text)
+	g.set_process(false)
+	seed(6262)
+	g.ship_cd = 0.5
+	var out := {"stores": [], "struck": [], "lit": 0, "boats": 0}
+	var was := {}
+	var docked := false
+	for n in 3000:
+		var t := n * STEP
+		g._ship_tick(STEP)
+		g.agents._ship(STEP)
+		if g.agents._lighters != null:
+			out["lit"] = 1
+			out["boats"] = maxi(out["boats"], g.agents._lighters.landed + g.agents._lighters.shipped_out)
+		if was.is_empty() and not g.ship.is_empty():
+			out["came"] = snappedf(t, 0.001)
+			out["from"] = g.ship["from"]
+			out["deals"] = JSON.stringify(g.ship["deals"])
+			was = g.ship
+		if not docked and not was.is_empty() and was["docked"]:
+			docked = true
+			out["in"] = snappedf(t, 0.001)
+		for k in 2:
+			if docked and not g.ship.is_empty() and (out["struck"] as Array).size() == k and float(g.ship["t"]) > 20.0 + 18.0 * k:
+				(out["struck"] as Array).append(g.do_deal(k))
+		if n % 40 == 0:
+			(out["stores"] as Array).append(JSON.stringify(g.res))
+			await m.get_tree().process_frame
+		if docked and g.ship.is_empty() and not out.has("left"):
+			out["left"] = snappedf(t, 0.001)
+			out["next"] = g.ship_cd
+		if out.has("left") and g.agents.ship_node == null and g.agents._lighters == null:
+			break
+	out["last"] = JSON.stringify(g.res)
+	out["trades"] = g.stats["trades"]
+	out["die"] = randi()
+	g.set_process(true)
+	return out
+
+static func _trade(m: Node) -> void:
+	var g: Game = m.game
+	for r: String in g.res:   # (goods to trade with)
+		g.res[r] = maxf(float(g.res[r]), 150.0)
+	var text := g.save_text()
+	var none := await _ledger(m, text, true)
+	var same := await _ledger(m, text, true)
+	var lit := await _ledger(m, text, false)
+	for k: String in ["came", "in", "left", "next", "from", "struck", "trades", "last", "die"]:
+		print("RIVERS   %-7s %s | %s | %s" % [k, str(none.get(k)).left(150), str(same.get(k)).left(150), str(lit.get(k)).left(150)])
+	_ok(none["lit"] == 0 and same["lit"] == 0 and lit["lit"] == 1 and int(lit["boats"]) >= 10, "the same ship three times: twice at the quay, once at anchor with her lighters, who moved %d pieces" % lit["boats"])
+	_ok(none.has("left") and (none["struck"] as Array) == [true, true], "she came, traded twice and left")
+	for d: Dictionary in [none, same, lit]:   # (the boats are gone some seconds after her: only what was written until she left is laid side by side)
+		d.erase("lit")
+		d.erase("boats")
+		d["stores"] = (d["stores"] as Array).slice(0, int(float(d["left"]) / 2.0))
+	_ok(none == same, "the two that lay at the quay are one like the other: the same luck plays the same ship")
+	_ok(none == lit, "and the one with lighters is like them to the unit and the second: her hours, her deals, every store at %d moments, the hour of the next ship, the next die thrown" % (lit["stores"] as Array).size())
+
+## One ship with her lighters, looked at all the while.
+static func _visit(m: Node) -> void:
+	var g: Game = m.game
+	var ag := g.agents
+	Lighters.off = false
+	Lighters.merchant = 1
+	Lighters.watched = true   # (everybody is posed, though nothing is drawn)
+	Engine.time_scale = 3.0
+	await ReviewBoat._until(m, 60.0, func() -> bool: return ag._lighters == null and ag.ship_node == null)
+	_ok(ag._lighters == null and ag.ship_node == null, "no ship, no lighters")
+	come(g, "gujarat")
+	var l := ag._lighters
+	_ok(l != null and l.boats.size() == 2, "a ship comes, and two lighters behind her")
+	if l == null:
+		return
+	var v := {"most": 0, "in": [], "out": [], "struck": false, "early": 0, "bank": -9.0, "sent": 0, "chest": 0, "wave": 0, "st": {}, "late": 0, "load": 0}
+	var pel := g.find("pelabuhan")
+	var done := await ReviewBoat._until(m, 160.0, func() -> bool:
+		var now := ag._lighters   # (not kept from outside: it is freed when all is done)
+		if now == null:
+			return true
+		for k: String in ["landed", "shipped_out", "apart", "sailed", "hands_off"]:
+			v[k] = now.get(k)
+		var n := 0
+		for c: Lighters.Craft in now.boats:
+			if not c.gone:
+				n += 1
+				v["bank"] = maxf(v["bank"], Terrain.water_dist(pel.i + c.pos.x, pel.j + c.pos.y))
+				v["load"] = maxi(v["load"], c.load.size())
+				for e: Array in c.load:
+					v["sent"] += int(str(e[0]) in (g.ship["deals"][0]["give"] if not g.ship.is_empty() else {}))
+				v["late"] += int(g.ship.is_empty() and ag.ship_node == null)
+		v["most"] = maxi(v["most"], n)
+		v["st"][now.guest.st] = true
+		v["wave"] += int(now.guest.st in ["aboard", "deck"] and now.waving())
+		for q: Array in [["in", now.pier_in.size()], ["out", now.pier_out.size()]]:
+			var was: Array = v[q[0]]
+			if was.is_empty() or int(was[-1]) != int(q[1]):
+				was.append(q[1])
+		if not v["struck"] and float(g.ship.get("t", 0.0)) > 14.0:
+			v["struck"] = g.do_deal(0)
+		return false)
+	_ok(done and ag._lighters == null and ag.ship_node == null, "she has sailed, and boats, porters and goods are gone after her")
+	_ok(int(v["most"]) == 2 and int(v["late"]) == 0, "at most %d boats at once, and none on the water when she is out of sight (%d)" % [v["most"], v["late"]])
+	_ok(int(v["landed"]) >= 6 and int(v["shipped_out"]) >= 5, "%d pieces landed on the jetty, %d put aboard her, up to %d in a boat" % [v["landed"], v["shipped_out"], v["load"]])
+	var ups := [0, 0]
+	var downs := [0, 0]
+	for q in 2:
+		var row: Array = v[["in", "out"][q]]
+		for k in range(1, row.size()):
+			ups[q] += int(row[k] > row[k - 1])
+			downs[q] += int(row[k] < row[k - 1])
+	_ok(ups.min() >= 3 and downs.min() >= 3, "the stacks at the pier head grow and shrink: landed %s, to be shipped %s" % [str(v["in"]), str(v["out"])])
+	_ok(v["struck"] and int(v["sent"]) > 0, "what was sold her in the first deal went out to her in a boat")
+	_ok(float(v["apart"]) > 1.0 and float(v["bank"]) < -0.4, "the two passed each other %.2f apart, and never came nearer the shore than %.2f" % [v["apart"], -float(v["bank"])])
+	_ok(v["sailed"] and (v["st"] as Dictionary).has("aboard") and (v["st"] as Dictionary).has("deck") and int(v["wave"]) > 0, "a merchant with a chest went out to her in a lighter, waved, and sailed with her (%s)" % ", ".join((v["st"] as Dictionary).keys()))
+	_ok(float(v["hands_off"]) > 0.0 and float(v["hands_off"]) < 0.24, "hands on the goods: never more than %.2f from the middle of what they pass" % v["hands_off"])
+	Lighters.watched = false
+	# saved while the boats are between ship and shore
+	come(g, "ming")
+	var mid := await ReviewBoat._until(m, 90.0, func() -> bool: return ag._lighters != null and ag._lighters.phase == "row" and ag._lighters.pt > 3.0)
+	var folk0 := ag.folk.size() + ag.kin.size()
+	await ReviewBoat._reload(m)
+	ag = m.game.agents
+	await ReviewBoat._frames(m, 20)
+	_ok(mid and ag._lighters == null and ag.ship_node == null and ag.folk.size() + ag.kin.size() == folk0, "saved with the goods half way and loaded: all %d people are there, no boat left lying about" % folk0)
+	come(m.game, "ming")
+	_ok(ag._lighters != null, "and the next ship has her lighters again")
+
+## Where or when there are none: the harbour pulled down under her, a phone that saves power, no room, Cabaran.
+static func _no_room(m: Node) -> void:
+	var g: Game = m.game
+	var ag := g.agents
+	var pel := g.find("pelabuhan")
+	await ReviewBoat._until(m, 90.0, func() -> bool: return ag._lighters != null and ag._lighters.phase == "work" and ag._lighters.pt > 2.0)
+	g.demolish(pel)
+	var gone := await ReviewBoat._until(m, 60.0, func() -> bool: return ag._lighters == null and ag.ship_node == null)
+	_ok(gone and g.find("pelabuhan") == null, "the harbour pulled down in the middle of it: she sails, the boats row off, nobody is left behind")
+	pel = ReviewBoat._put(m, "pelabuhan", Vector2i(pel.i, pel.j))
+	_ok(pel != null and Lighters.room(g, pel), "a harbour again, with room off its pier")
+	if pel == null:
+		return
+	var low := Prefs.low
+	Prefs.low = true
+	come(g, "arab")
+	_ok(ag._lighters != null and ag._lighters.boats.size() == 1, "with the power saved there is one lighter")
+	Prefs.low = low
+	await ReviewBoat._until(m, 40.0, func() -> bool: return ag._lighters != null and ag._lighters.phase == "work")
+	g.run = Cabaran.new()
+	var none := not Lighters.room(g, pel)
+	g.run = null
+	_ok(none, "in a run of Cabaran there is none: she lies at the quay")
+	ag.ship_leave()
+	g.ship = {}
+	Lighters.off = true
+	come(g, "ming")
+	_ok(ag._lighters == null and ag.ship_to.z < pel.j + 7.0, "with no room she lies at the quay as before (%.1f off the harbour)" % (ag.ship_to.z - pel.j))
+	Lighters.off = false
+	ag.ship_leave()
+	g.ship = {}
+
+# ---------- the rivers ----------
+
+static func _where() -> void:
+	var was := Terrain.site_id
+	var l: Array = []
+	for k in Terrain.SITES.size():
+		if str((Terrain.SITES[k] as Dictionary)["id"]) in BoatTrips.RIVERS:
+			l.append(Terrain.SITES[k]["id"])
+	_ok(l.size() == 3 and l.has("rajang") and l.has("niah") and l.has("kinabatangan") and BoatTrips.RIVERS.size() == 3, "of %d places three have the longboat: %s" % [Terrain.SITES.size(), ", ".join(l)])
+	# off how many of the shores there is water enough for a ship at anchor
+	var wild := Terrain.wild_on
+	Terrain.wild_on = false
+	var with := 0
+	var line := ""
+	for k in Terrain.SITES.size():
+		Terrain.use_site(k)
+		var n := 0
+		var of := 0
+		var t := Terrain.new()
+		for i in range(0, Terrain.N - 3):
+			for j in range(int(Terrain.SEA_Z) - 4, int(Terrain.SEA_Z)):   # (as Game.can_place has it for a harbour)
+				if t.near_water(i, j, 3, 3) == Vector2i(0, 1) and t.buildable(i, j) and t.buildable(i + 2, j) and t.buildable(i, j + 2) and t.buildable(i + 2, j + 2):
+					of += 1
+					n += int(Lighters.deep(i, j))
+		t.free()
+		with += int(n > 0)
+		line += " %s %d of %d," % [Terrain.SITES[k]["id"], n, of]
+	Terrain.wild_on = wild
+	Terrain.use_site(was)
+	print("RIVERS   plots on the shore with room for a ship at anchor:%s" % line)
+	_ok(with >= 1, "at %d places a ship can lie at anchor off the harbour" % with)
+
+## The blades of a crew over one stroke, posed as they are in the game: how far apart in height at any moment those of
+## one side and the other are, how deep the shallowest of them goes, and how much their backs swing.
+static func _strokes(tr: BoatTrips, bt: BoatTrips.Boat) -> Dictionary:
+	var out := {"apart": 0.0, "deep": -9.0, "high": 9.0, "lean": 0.0, "lean_apart": 0.0}
+	var low := {}
+	var top := {}
+	var swing := {}
+	for k in 41:
+		var c := AnimsBoats.STROKE * k / 20.0
+		var ys: Array = []
+		var leans: Array = []
+		for e: Array in bt.crew:
+			var n: Node3D = e[0]
+			Chars.pose_lod(n, "long_paddle_" + ("l" if float(e[1]) > 0.0 else "r"), c, 0)
+			if k <= 20:   # (until the pose has eased in)
+				continue
+			var r: Anim.Rig = n.get_meta(&"rig")
+			var q := r.ids.find("boat_paddle")
+			if q < 0:
+				return {}
+			var tip: Vector3 = n.transform * ((r.nodes[q] as Node3D).transform * Vector3(0, -AnimsBoats.TIP, 0))
+			var y := tip.y - tr.water_y()
+			ys.append(y)
+			low[n] = minf(low.get(n, 9.0), y)
+			top[n] = maxf(top.get(n, -9.0), y)
+			var head := (r.skel.global_transform.affine_inverse() * n.global_transform).basis * r.skel.get_bone_global_pose(Anim.B.HEAD).origin
+			leans.append(head.z)
+			swing[n] = [minf((swing.get(n, [9.0, -9.0]) as Array)[0], head.z), maxf((swing.get(n, [9.0, -9.0]) as Array)[1], head.z)]
+		if ys.size() > 1:
+			out["apart"] = maxf(out["apart"], float(ys.max()) - float(ys.min()))
+			out["lean_apart"] = maxf(out["lean_apart"], float(leans.max()) - float(leans.min()))
+	for n: Node3D in low:
+		out["deep"] = maxf(out["deep"], low[n])
+		out["high"] = minf(out["high"], top[n])
+	var least := 9.0
+	for n: Node3D in swing:
+		least = minf(least, swing[n][1] - swing[n][0])
+	out["lean"] = least
+	return out
+
+static func _river(m: Node, id: String) -> void:
+	var site := -1
+	for k in Terrain.SITES.size():
+		if Terrain.SITES[k]["id"] == id:
+			site = k
+	Engine.time_scale = 1.0
+	await m.found(site)
+	await ReviewBoat._frames(m, 4)
+	Demo.run(m, "town")
+	m.game.loading = false
+	var g: Game = m.game
+	g.sky.t = 0.3
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	await ReviewBoat._frames(m, 20)
+	Engine.time_scale = 8.0
+	var tr: BoatTrips = g.boats
+	tr.main = m
+	if g.piers.is_empty():
+		ReviewBoat._put(m, "pangkalan", landing_plot(g))
+	if g.piers.is_empty():
+		_ok(false, "%s: no landing" % id)
+		return
+	await ReviewBoat._frames(m, 10)
+	tr.force = true
+	tr._sync()
+	var bt: BoatTrips.Boat = null
+	for b: BoatTrips.Boat in tr.boats:
+		tr._plan(b)
+		if bt == null and not b.rounds.is_empty() and not g.works.is_site(b.pier):
+			bt = b
+	_ok(tr.boats.size() > 0 and tr.boats.all(func(b: BoatTrips.Boat) -> bool: return b.long and b.crew.size() == 6), "%s: at all %d landings lies a longboat with three pairs at the paddles" % [id, tr.boats.size()])
+	if bt == null:
+		_ok(false, "%s: none of its boats has a round" % id)
+		return
+	var st := _strokes(tr, bt)
+	_ok(not st.is_empty() and float(st["apart"]) < 0.02 and float(st["deep"]) < -0.02 and float(st["high"]) > 0.02 and float(st["lean"]) > 0.03 and float(st["lean_apart"]) < 0.02,
+		"%s: all six blades dip together (never more than %.3f apart in height), %.3f under the water and %.3f clear of it; the backs swing %.3f, never %.3f apart" % [id, st.get("apart", 9.0), -float(st.get("deep", 9.0)), st.get("high", 0.0), st.get("lean", 0.0), st.get("lean_apart", 9.0)])
+	# a party gets in, sits two by two, and gets out
+	await ReviewBoat._until(m, 200.0, func() -> bool: return bt.state == "moor" and bt.mem.is_empty())
+	var who := ReviewBoat.free_folk(g, 4, BoatTrips.at_pier(bt.pier, BoatTrips.FOOT))
+	for u: Agents.Unit in who:
+		u.pos = g.agents.clear_spot(BoatTrips.at_pier(bt.pier, BoatTrips.FOOT) - BoatTrips.dir_pier(bt.pier, Vector2(0, 1)) * (1.0 + 0.5 * who.find(u)))
+		u.path = PackedVector2Array()
+	tr.send(bt.pier, who)
+	var v := {"sat": {}, "st": {}, "seats": {}, "beat": 0.0, "off": 0, "out": false}
+	var home := await ReviewBoat._until(m, 260.0, func() -> bool:
+		for e: BoatTrips.Mem in bt.mem:
+			v["st"][e.st] = true
+			if e.st == "sit" and who.has(e.u):
+				v["sat"][e.u] = true
+				if bt.state == "out":
+					v["out"] = true
+					v["seats"][e.k] = true
+					v["off"] += int(e.u.pos.distance_to(bt.pos) > 0.6)
+		if v["out"] and BoatTrips.stroke_of(bt, 1.0) != BoatTrips.stroke_of(bt, -1.0) and bt.state in ["out", "back"]:
+			v["off"] += 1
+		return v["out"] and bt.state == "moor" and not bt.mem.any(func(e: BoatTrips.Mem) -> bool: return who.has(e.u)))
+	var dry := who.all(func(u: Agents.Unit) -> bool: return ReviewBoat._dry(g, u) and u.director == null and u.seat == "")
+	_ok(home and dry and (v["sat"] as Dictionary).size() == who.size() and (v["seats"] as Dictionary).size() == who.size() and int(v["off"]) == 0, "%s: %d got in, sat down each in a seat of their own, and stepped ashore again (%s)" % [id, (v["sat"] as Dictionary).size(), ", ".join((v["st"] as Dictionary).keys())])
+	_ok(tr.shallow <= 0.0 and tr.astray == 0 and tr.on_shift == 0, "%s: the boat kept to the water, and no worker on shift was taken" % id)
+	if id == "kinabatangan":
+		await _meet(m)
+	if id == "rajang":   # saved while they are out
+		tr.send(bt.pier, ReviewBoat.free_folk(g, 3, bt.berth))
+		var out := await ReviewBoat._until(m, 150.0, func() -> bool: return bt.state == "out" and bt.s > 1.0)
+		var folk0 := g.agents.folk.size() + g.agents.kin.size()
+		await ReviewBoat._reload(m)
+		g = m.game
+		var wet := 0
+		for l: Array in [g.agents.folk, g.agents.kin]:
+			for u: Agents.Unit in l:
+				wet += int(not ReviewBoat._dry(g, u) or u.director == g.boats)
+		await ReviewBoat._frames(m, 20)
+		_ok(out and wet == 0 and g.agents.folk.size() + g.agents.kin.size() == folk0 and g.boats.boats.all(func(b: BoatTrips.Boat) -> bool: return b.long and b.state == "moor"), "%s: saved with a party out on the river and loaded: all %d are there and on land, the longboat at its pier" % [id, folk0])
+
+## Two landings with a lane between them: both boats set out at once and meet half way.
+static func _meet(m: Node) -> void:
+	var g: Game = m.game
+	var tr: BoatTrips = g.boats
+	var pair: Array = []
+	var short := 1e9
+	for a: BoatTrips.Boat in tr.boats:
+		for b: BoatTrips.Boat in tr.boats:
+			if a.pier.uid < b.pier.uid and a.lanes.has(b.pier.uid) and b.lanes.has(a.pier.uid):
+				var far := BoatTrips._length(a.lanes[b.pier.uid])
+				if far > 4.0 and far < short:
+					short = far
+					pair = [a, b]
+	_ok(not pair.is_empty(), "two landings with a lane between them, %.1f tiles" % short)
+	if pair.is_empty():
+		return
+	await ReviewBoat._until(m, 200.0, func() -> bool: return pair.all(func(b: BoatTrips.Boat) -> bool: return b.state == "moor" and b.mem.is_empty()))
+	tr.stuck_most = 0.0
+	tr.crossed = 0
+	tr.waited_most = 0.0
+	var walkers: Array = []
+	for k in 2:   # people whose way leads over, from either side at once
+		var a: BoatTrips.Boat = pair[k]
+		var b: BoatTrips.Boat = pair[1 - k]
+		var foot := BoatTrips.at_pier(a.pier, BoatTrips.FOOT)
+		var n := 0
+		for u: Agents.Unit in ReviewBoat.free_folk(g, 6, foot):
+			if u.age != 1 or u.role != "villager" or walkers.has(u) or n >= 2:
+				continue
+			u.pos = g.agents.clear_spot(foot - BoatTrips.dir_pier(a.pier, Vector2(0, 1)) * 0.8)
+			u.state = "stroll"
+			u.mate = null
+			g.agents.go(u, BoatTrips.at_pier(b.pier, BoatTrips.FOOT) - BoatTrips.dir_pier(b.pier, Vector2(0, 1)) * 1.6, true)
+			walkers.append(u)
+			n += 1
+	var v := {"near": 99.0, "both": 0, "out": {}}
+	var over := await ReviewBoat._until(m, 200.0, func() -> bool:
+		var a: BoatTrips.Boat = pair[0]
+		var b: BoatTrips.Boat = pair[1]
+		for q: BoatTrips.Boat in pair:
+			if q.state == "out":
+				v["out"][q] = true
+		if a.state in ["out", "back"] and b.state in ["out", "back"]:
+			v["both"] += 1
+			v["near"] = minf(v["near"], a.pos.distance_to(b.pos))
+		return tr.crossed >= 3 and pair.all(func(q: BoatTrips.Boat) -> bool: return q.state == "moor"))
+	print("RIVERS   crossed %d, the longest wait %.1f s, on their own sampan %d; both boats out for %d pictures, nearest %.2f; held up %.1f s" % [tr.crossed, tr.waited_most, tr.own_way, v["both"], v["near"], tr.stuck_most])
+	_ok(over and (v["out"] as Dictionary).size() == 2 and int(v["both"]) > 0 and float(v["near"]) < 3.0, "two longboats set out towards each other and met (%.2f apart at the nearest)" % float(v["near"]))
+	_ok(float(v["near"]) > 0.6 and tr.stuck_most < 30.0, "they passed side by side, and neither waited for the other for good (%.1f s)" % tr.stuck_most)
+	_ok(tr.waited_most <= BoatTrips.WAIT_MOST, "nobody waited longer than %.0f s for a boat across (%.1f)" % [BoatTrips.WAIT_MOST, tr.waited_most])

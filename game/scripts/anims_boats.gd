@@ -51,8 +51,8 @@ static func _low(p: PackedVector3Array) -> void:
 static func stroke(c: float) -> PackedVector3Array:
 	var dip := Anim.hill(c, 0.0, 0.12, 0.46, 0.56)
 	var s := cos((c - 0.06) / 0.44 * PI) if c >= 0.06 and c <= 0.5 else -cos((fposmod(c - 0.5, 1.0)) / 0.56 * PI)   # 1 far forward, -1 drawn back
-	var low := Vector3(-0.188, 0.208 + 0.045 * (1.0 - dip), 0.1 + 0.1 * s)
-	var up := Vector3(-0.088 + 0.04 * (1.0 - dip), 0.372 - 0.025 * (1.0 - dip), 0.13 + 0.035 * s)
+	var low := Vector3(-0.188, 0.194 + 0.055 * (1.0 - dip), 0.1 + 0.1 * s)
+	var up := Vector3(-0.088 + 0.04 * (1.0 - dip), 0.36 - 0.015 * (1.0 - dip), 0.13 + 0.035 * s)
 	return PackedVector3Array([low, up])
 
 static func _uni(r: Anim.Rig, t: float, ln: float) -> float:
@@ -117,7 +117,7 @@ static func oar(cue: Vector3) -> Vector2:
 	var dip := Anim.hill(c, 0.02, 0.12, 0.44, 0.54)
 	var s := cos((c - 0.07) / 0.43 * PI) if c >= 0.07 and c <= 0.5 else -cos(fposmod(c - 0.5, 1.0) / 0.57 * PI)
 	var sweep := lerpf(0.05, 0.1 + 0.32 * s, cue.y)
-	var down := lerpf(0.1, 0.09 + 0.25 * dip, cue.y)
+	var down := lerpf(0.1, 0.1 + 0.36 * dip, cue.y)
 	return Vector2(lerpf(sweep, -1.46, cue.z), lerpf(down, -0.02, cue.z))
 
 ## The way the blade points, for an oar over the puller's right side, in the puller's frame.

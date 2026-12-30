@@ -200,6 +200,7 @@ var kin: Array[Unit] = []        # children and old people: they live here, but 
 var shots: Array = []            # projectiles
 var ship_node: Node3D
 var _crew: DockCrew
+var _lighters: Lighters     # she lies at anchor, and two boats row her goods to the jetty
 var _pier: Transform3D
 var ship_state := ""
 var ship_t := 0.0
@@ -3682,25 +3683,42 @@ func ship_arrive(kind: String, pel: Game.Bld) -> void:
 	_pier = Transform3D(Basis(Vector3.UP, pel.rot), Vector3(corner.x, 0, corner.y))
 	ship_to = Vector3(pel.i + 1.5, -0.12, pel.j + 5.6)
 	ship_from = Vector3(minf(ship_to.x + 9.0, Terrain.N - 2.0), -0.12, Terrain.SEA_Z + 3.6)
+	if Lighters.room(g, pel):
+		ship_to = Vector3(pel.i + Lighters.WEST, -0.12, pel.j + Lighters.AWAY)
+		ship_from = Vector3(minf(ship_to.x + 9.0, Terrain.N - 2.0), -0.12, ship_to.z)
 	ship_node.position = ship_from
 	ship_node.rotation.y = -PI * 0.5
 	ship_node.scale = Vector3(0.3, 0.3, 0.3)
 	add_child(ship_node)
 	ship_state = "in"
 	ship_t = 0.0
+	if Lighters.room(g, pel):
+		_lighters = Lighters.new()
+		add_child(_lighters)
+		_lighters.setup(self, kind, pel)
 
 func _clear_crew() -> void:
 	if _crew:
 		_crew.queue_free()
 		_crew = null
+	if _lighters:
+		_lighters.queue_free()
+		_lighters = null
 
 func ship_leave() -> void:
-	_clear_crew()
+	if _lighters:
+		_lighters.leave()   # (they row off before her, and are gone when the last goods are off the pier)
+	else:
+		_clear_crew()
 	if ship_node:
 		ship_t = clampf(9.0 - ship_t, 0.0, 9.0) if ship_state == "in" else 0.0   # (on her way in still: she turns round where she is)
 		ship_state = "out"
 
 func _ship(dt: float) -> void:
+	if _lighters:
+		_lighters.tick(dt)
+		if _lighters.done():
+			_clear_crew()
 	if ship_node == null:
 		return
 	ship_t += dt
@@ -3710,9 +3728,11 @@ func _ship(dt: float) -> void:
 			var t := smoothstep(0.0, 1.0, minf(1.0, ship_t / 9.0))
 			ship_node.position = ship_from.lerp(ship_to, t) + Vector3(0, bob, 0)
 			ship_node.scale = Vector3.ONE * lerpf(0.3, 1.0, minf(1.0, ship_t / 2.5))
+			if _lighters:
+				ship_node.rotation.y = Lighters.heading("in", ship_t)
 			if ship_t >= 9.0:
 				ship_state = "docked"
-				if not HEADLESS:
+				if not HEADLESS and _lighters == null:
 					_crew = DockCrew.new()
 					add_child(_crew)
 					_crew.transform = _pier
@@ -3726,6 +3746,8 @@ func _ship(dt: float) -> void:
 		"out":
 			var t := smoothstep(0.0, 1.0, minf(1.0, ship_t / 9.0))
 			ship_node.position = ship_to.lerp(ship_from, t) + Vector3(0, bob, 0)
+			if _lighters:
+				ship_node.rotation.y = rotate_toward(ship_node.rotation.y, Lighters.heading("out", ship_t), dt * 1.2)
 			ship_node.scale = Vector3.ONE * lerpf(1.0, 0.3, clampf((ship_t - 6.5) / 2.5, 0.0, 1.0))
 			if ship_t >= 9.0:
 				ship_node.queue_free()

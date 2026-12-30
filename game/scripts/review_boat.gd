@@ -88,6 +88,7 @@ static func pose(m: Node, a: String) -> void:
 	var pier: Game.Bld = g.piers[clampi(int(p[2]) if p.size() > 2 else 0, 0, g.piers.size() - 1)]
 	g.boats.main = m
 	g.boats.force = true
+	Lighters.watched = true
 	g.boats._sync()
 	var bt: BoatTrips.Boat = g.boats.boat_of(pier)
 	if bt == null:

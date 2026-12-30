@@ -1,7 +1,7 @@
 class_name ModelsBoats
 extends RefCounted
 ## The longboat of the Borneo rivers (BoatTrips), and what goes with the lighters at the Harbour (Lighters): the broad
-## boat, its oars, the bales, jars, chests and goods it carries, and the mat they are slung in under a pole. Each mesh
+## boat, its oars, and the bales, jars, chests and goods it carries. Each mesh
 ## is built in code once and shared. All boats point along +z; the water lies at y 0 of a boat afloat.
 
 const DUG := Color(0.4, 0.27, 0.17)       # a trunk hollowed out, darkened by oil and water
@@ -74,13 +74,13 @@ static func longboat() -> ArrayMesh:
 
 const LIGHTER := 2.06
 const LIGHTER_W := 0.41
-const FLOOR := 0.0
+const FLOOR := 0.045        # (above the water even with a load)
 const THOLES := [0.72, 0.3]        # where the two pairs of rowers sit
 const ROW_X := 0.2
 
 static func _broad_at(t: float) -> Array:
 	var e := absf(t * 2.0 - 1.0)
-	return [LIGHTER_W * pow(maxf(0.0, 1.0 - pow(e, 4.0)), 0.5) * (1.0 if t < 0.5 else 1.0 - 0.1 * (t - 0.5) * 2.0) + 0.03, -0.1 + 0.16 * pow(e, 3.6), 0.185 + 0.11 * pow(e, 3.0), FLOOR + 0.12 * pow(e, 5.0)]
+	return [LIGHTER_W * pow(maxf(0.0, 1.0 - pow(e, 4.0)), 0.5) * (1.0 if t < 0.5 else 1.0 - 0.1 * (t - 0.5) * 2.0) + 0.03, -0.1 + 0.16 * pow(e, 3.6), 0.185 + 0.11 * pow(e, 3.0), FLOOR + 0.09 * pow(e, 5.0)]
 
 ## A broad open boat of planks, blunt at both ends: benches forward, the hold aft of them, boards for the steersman.
 ## v 0 or 1: the colour of its upper strake.
@@ -124,6 +124,10 @@ static func lighter(v := 0) -> ArrayMesh:
 			b.sph(0.034, s * (w + 0.02), 0.1, z, ROPE.darkened(0.15), MB.ROPE, Vector3(0.75, 1.5, 0.75), 7, 5)
 			Models._w_bar(b, Vector3(s * (w + 0.018), 0.14, z), Vector3(s * w, 0.2, z), 0.005, ROPE, 4, -1.0, MB.ROPE)
 	b.torus(0.06, 0.013, 0.16, FLOOR + 0.04, 0.96, ROPE, MB.ROPE, 9, 4)
+	# a lantern on a cane at the stern
+	Models._w_bar(b, Vector3(0.2, 0.2, -0.96), Vector3(0.2, 0.62, -1.0), 0.009, CANE, 5, -1.0, MB.BAMBOO)
+	Models._w_bar(b, Vector3(0.2, 0.62, -1.0), Vector3(0.2, 0.62, -1.09), 0.006, CANE, 4, -1.0, MB.BAMBOO)
+	Models._w_lantern(b, 0.2, 0.62, -1.09, 0.034, Color(1.0, 0.72, 0.3))
 	_meshes[key] = b.build()
 	return _meshes[key]
 
@@ -144,11 +148,14 @@ static func oar() -> ArrayMesh:
 
 ## A piece of freight standing on its foot, about 0.2 wide: "bale" (0 to 3: whose cloth), "ming" (jars of porcelain in
 ## straw), "chest", "basket" (food for the ship), or a good of the kampung as people carry it.
-static func piece(id: String) -> ArrayMesh:
-	var key := "piece:" + id
+## (`arms`: as it lies in the arms of somebody, for the slot "both" of a figure.)
+static func piece(id: String, arms := false) -> ArrayMesh:
+	var key := "piece:" + id + ("*" if arms else "")
 	if _meshes.has(key):
 		return _meshes[key]
 	var b := MB.new()
+	var foot := Vector3(0, -0.05, 0.03) if arms else Vector3.ZERO
+	b.at(foot.x, foot.y, foot.z)
 	var kind := id.get_slice(":", 0)
 	var v := int(id.get_slice(":", 1)) if id.contains(":") else 0
 	match kind:
@@ -176,7 +183,7 @@ static func piece(id: String) -> ArrayMesh:
 		_:
 			var lean := Props.lean
 			Props.lean = 2
-			Cargo._core(b, Transform3D(Basis().scaled(Vector3.ONE * 1.35), Vector3.ZERO), Cargo.look(kind, "gudang"), 1)
+			Cargo._core(b, Transform3D(Basis().scaled(Vector3.ONE * 1.35), foot), Cargo.look(kind, "gudang"), 1)
 			Props.lean = lean
 	_meshes[key] = ModelsMoving._built(b)
 	return _meshes[key]
@@ -185,18 +192,9 @@ static func piece(id: String) -> ArrayMesh:
 static func high(id: String) -> float:
 	return clampf(piece(id).get_aabb().end.y, 0.06, 0.3)
 
-## The mat a piece hangs in under the carrying pole (the pole at the origin): four corners, two ropes.
-static func slung() -> ArrayMesh:
-	if _meshes.has("slung"):
-		return _meshes["slung"]
-	var b := MB.new()
-	b.box(0.25, 0.012, 0.25, 0, SLUNG - 0.012, 0, CANE.darkened(0.2), MB.PANDAN)
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			b.tube(PackedVector3Array([Vector3(sx * 0.118, SLUNG, sz * 0.118), Vector3(0, 0.0, sz * 0.05)]), 0.004, ROPE, MB.ROPE, 4)
-	for sz: float in [-1.0, 1.0]:
-		b.torus(0.015, 0.005, 0, 0, sz * 0.05, ROPE, MB.ROPE, 7, 3, Vector3(PI * 0.5, 0, 0))
-	_meshes["slung"] = b.build()
-	return _meshes["slung"]
-
-const SLUNG := -0.262
+## The name under which somebody holds such a piece in both arms (Chars.set_item, slot "both").
+static func held(id: String) -> String:
+	var name := "lh:" + id
+	if not Anim.ITEMS.has(name):
+		Anim.register_item(name, piece.bind(id, true), "both")
+	return name
