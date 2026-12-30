@@ -27,7 +27,7 @@ const FLAME := Color(1.0, 0.62, 0.16)
 const LEAFC := Color(0.24, 0.52, 0.2)
 const TIN := Color(0.4, 0.43, 0.48)
 
-const FINE := {"bier": 2.4, "wau": 2.2, "wau_fly": 2.2, "cai_qing": 2.0, "kavadi": 1.6}   # small things looked at closely: their cloth is as fine
+const FINE := {"cai_qing": 2.0, "kavadi": 1.6}   # small things looked at closely: their cloth is as fine
 
 static var _cache := {}
 

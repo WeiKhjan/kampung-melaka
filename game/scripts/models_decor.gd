@@ -1471,7 +1471,6 @@ static func wau(b: MB, variant := 0) -> void:
 	b.base = b.base * Transform3D(Basis(Vector3.RIGHT, -0.21), Vector3(0, 0.0, 0.17))
 	b.sway = 0.05
 	var o := Vector2(0, 0.92)
-	var kite := b.mark()
 	# wing: a pointed almond drawn in three nested layers of cut paper
 	var pts := PackedVector2Array()
 	for q in 13:
@@ -1526,7 +1525,6 @@ static func wau(b: MB, variant := 0) -> void:
 	for s: float in [-1.0, 1.0]:
 		_tassel(b, s * 0.5, 1.02 if variant != 2 else 0.88, lite)
 	b.sway = 0.0
-	b.pattern(kite, 2.2)
 	b.base = old
 
 static func _tassel(b: MB, x: float, y: float, col: Color) -> void:
@@ -1597,12 +1595,14 @@ static func gerai(b: MB, variant := 0) -> void:
 			for q: Vector2 in [Vector2(0.1, 0.28), Vector2(0.9, 0.28), Vector2(0.1, 0.78), Vector2(0.9, 0.78)]:
 				_bar(b, Vector3(q.x, 0.33, q.y), Vector3(q.x, 0.86 if q.y > 0.5 else 1.0, q.y), 0.013, BAMBOO.darkened(0.1), 5, MB.BAMBOO)
 			b.sway = 0.1
+			var awning := b.mark()
 			for k in 8:
 				var x := 0.03 + 0.1175 * k
 				var c := Color(0.92, 0.88, 0.76) if k % 2 else Color(0.86, 0.3, 0.12)
 				for face: float in [1.0, -1.0]:   # (cloth is seen from below too)
 					Models._w_poly(b, PackedVector3Array([Vector3(x, 1.01, 0.22), Vector3(x + 0.1175, 1.01, 0.22), Vector3(x + 0.1175, 0.86, 0.86), Vector3(x, 0.86, 0.86)]), c, MB.COTTON, Vector3(0, face, 0.25 * face).normalized())
 					Models._w_poly(b, PackedVector3Array([Vector3(x, 0.86, 0.86), Vector3(x + 0.1175, 0.86, 0.86), Vector3(x + 0.059, 0.78, 0.865)]), c, MB.COTTON, Vector3(0, 0, face))
+			b.pattern(awning, 0.5)
 			b.sway = 0.0
 			for k in 5:   # bananas
 				b.tube(PackedVector3Array([Vector3(0.9, 0.8, 0.84), Vector3(0.88 + 0.018 * k, 0.72, 0.87), Vector3(0.87 + 0.02 * k, 0.66, 0.85)]), 0.014, Color(0.95, 0.76, 0.15), MB.PEEL, 4, 0.006)
@@ -2369,7 +2369,7 @@ static func _pentas_screen(b: MB, st: float) -> void:
 			hill.append(Vector3(clampf(float(q[0]) + (t - 0.5) * float(q[1]) * 1.6, 0.21, 1.79), st + 0.05 + float(q[2]) * sin(t * PI), z))
 		Models._w_poly(b, hill, q[3], MB.COTTON, Vector3.BACK)
 		z += 0.003
-	b.pattern(first, 2.0)
+	b.pattern(first, 0.5)
 
 static func pentas_kecil(b: MB, _variant := 0) -> void:
 	var st := 0.2

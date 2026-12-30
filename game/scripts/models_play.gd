@@ -367,7 +367,7 @@ static func wayang(b: MB, lvl: int) -> void:
 	var y1 := y0 + 0.92
 	var fine_cloth := b.mark()
 	b.box(w, y1 - y0, 0.012, 1.5, y0, z, Color(0.8, 0.74, 0.62), MB.COTTON, Vector3.ZERO, 0.0)   # the cloth: dark until the play lights it (WayangShow)
-	b.pattern(fine_cloth, 2.2)
+	b.pattern(fine_cloth, 0.5)
 	b.box(w + 0.1, 0.045, 0.05, 1.5, y1, z, wood.darkened(0.15), MB.CARVE if lvl >= 3 else MB.WOOD)
 	b.box(w + 0.1, 0.045, 0.05, 1.5, y0 - 0.045, z, wood.darkened(0.15), MB.WOOD)
 	for s: float in [-1.0, 1.0]:

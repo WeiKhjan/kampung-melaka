@@ -13,6 +13,15 @@ const LENT := {                # until the mats, banners, ground, logs, fires an
 	"feast feast_raya": 0.4, "feast feast_cny": 0.4, "feast feast_deepavali": 0.5, "feast feast_kaamatan": 0.4, "feast feast_gawai": 0.4,
 	"feast fire_pit": 0.45, "feast offer_qingming": 0.41, "feast offer_ziarah": 0.43, "feast sepak_raga": 0.95, "feast congkak": 0.44, "feast decor gawai": 0.29,
 }
+# what people hold that is of no stuff: food and flour, water and smoke, paper, petals, green shoots, incense, a fly, crumbs in the air
+const NO_STUFF := ["padi", "padi_cut", "rice_bowl", "fly", "leaf_rice", "dough", "dough_disc", "roti_fold", "stream", "seedling", "sprout1", "sprout2", "sprout3",
+	"sprout4", "sprout5", "sprout6", "sheaf", "chilli", "chilli_bush", "bits_grain", "bits_rice", "bits_chaff", "bits_chips", "bits_dust", "bits_dirt", "bits_coal",
+	"bits_earth", "ripple", "leaves", "packet", "page", "compress", "dacing_full", "joss", "chime", "sprig", "plate", "powder_bowl", "paper_stack", "paper", "powder",
+	"petal_basket", "offer_tray", "kolam_0", "kolam_0a", "kolam_0b", "kolam_0c", "kolam_1", "kolam_2", "kolam_3", "leaf_shade", "posy", "crab", "tipsy_cheeks",
+	"smoke_puff", "grill_bowl", "grill_clamp", "leaf_fish", "leaf_bare", "leaf_plated", "cs_tepak", "cs_water", "cs_dish", "incense", "tasbih", "chart", "tray"]
+# held things built by the files of the figures and the buildings (chars.gd, court_figs.gd, models_wood.gd, models_sport.gd)
+const LENT_HELD := ["spear", "rod", "rod_cast", "fan", "lamp", "sabre", "load_wood", "load_meat", "load_ore", "ry_payung", "billet", "split_log0", "split_log1",
+	"split_log2", "split_log3", "dress_timber", "billets0", "billets1", "billets2", "billets3", "billets4", "mound_face", "raga_free", "congkak", "bow_0", "bow_1", "sash_0_g", "sash_1_g", "sash_2_g"]
 const PLAY := ["ladang", "semaian", "tukar", "wayang", "ikan_bakar", "akademi", "wakaf", "rumah_pelawat"]
 const SHRINES := ["datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong"]      # (looked at by test_buildings.gd)
 const YARD := ["basket", "empty", "sack", "jar", "crate", "barrel", "tempayan", "pelita", "serkap", "lesung", "sheaf", "cloth_bolts", "plant_pot",
@@ -57,6 +66,10 @@ func _run() -> void:
 	for k: Dictionary in Finds.KINDS:
 		if not (k["art"] as Array).is_empty() and str(k["art"][0]) != "fish":
 			_look("find", str(k["id"]), FindArt._mesh(k), str(k["art"][0]))
+	Anim.ready()
+	for id: String in Anim.ITEMS:
+		if not id in NO_STUFF and not id in LENT_HELD:
+			_look("held", id, Anim.item(id))
 	print("%d things looked at; the most plain paint: %s, %.1f %%" % [n, which, most * 100.0])
 	print("Things checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)
