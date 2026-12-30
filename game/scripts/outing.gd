@@ -23,13 +23,14 @@ const QUIET := ["sultan", "qingming", "ghost"]      # the birthday has a day of 
 const START := -0.015            # the hour they get ready at the earliest: first light ...
 const LATE := 0.2                # ... and at the latest: later than that they stay at home for the day
 const HOME_BY := 0.44            # from here on nothing new is begun: no bath, no way to the feast
+const BATH_BY := 0.51            # the latest hour for the elephant to come to the water
 const NIGHT := 0.6               # whoever is still out then is home at once
-const STAY := 28.0               # seconds the ruler stays at the feast
-const BATH := 44.0               # seconds the elephant is in the water
+const STAY := 24.0               # seconds the ruler stays at the feast
 const LONGEST := 36.0            # tiles: a longer way than this is not gone
 const FAR := 24.0                # ... and if the hall is nearer than so far a feast, they go there: the day is to be long enough for the bath
 
 const PACE := {"litter": 0.27, "gajah": 0.34}      # tiles a second: unhurried
+const BARE := 0.4                # ... the elephant without its load, to the water
 const HURRY := 0.42              # ... going home because there is trouble
 const EASE := 0.16               # how gently they set off and stop (tiles a second, each second)
 const TURN := 0.42               # radians a second, turning on the spot
@@ -40,7 +41,7 @@ const STEPS_AT := 0.73           # the foot of the steps, from the middle line o
 
 const ASIDE := {"litter": 0.6, "gajah": 0.62}       # how far from their middle line people stand aside
 const ASIDE_FOOT := 0.45         # ... and from those who walk behind
-const ASIDE_AHEAD := 2.3         # they begin to so many tiles before it comes
+const ASIDE_AHEAD := 3.0         # they begin to so many tiles before it comes
 const ASIDE_PACE := 0.6          # tiles a second
 const KIDS := 4                  # children at the water (Saver: 2)
 const KID_FAR := 24.0             # tiles: from no further than this
@@ -210,6 +211,13 @@ var _bath := 0
 var _shown := ""                 # what the camera has been called to today (Moments)
 var _y := {}                     # map place -> height of the ground (this frame)
 var _from_save := 0
+var _gr: AStarGrid2D             # the map as they may walk it: whose, and of when (grid_for)
+var _gr_of := ""
+var _gr_day := -1
+var _gr_n := 0
+var _gr_row := 0                 # how many rows of it are drawn (each is gone over twice)
+var _shut := PackedByteArray()
+var _want: Array = []            # today's choice, while the way is being looked for
 var _rng := RandomNumberGenerator.new()
 static var _mesh := {}
 
@@ -334,6 +342,7 @@ func tick(dt: float) -> void:
 		if kind == "":
 			done = 0
 		why = ""
+		_want = []
 		_shown = ""
 	if kind == "":
 		if not shoved.is_empty():
@@ -387,19 +396,26 @@ func _try() -> void:
 		done = 3
 	if why != "":
 		return
-	var want: Array = []
-	if forced != "" and may.has(forced):
-		want = [forced]
-	elif may.has("gajah") and last != "gajah":
-		want = ["gajah", "litter"]
-	else:
-		want = ["litter"]
-	for k: String in want:
-		if _plan(k):
-			_begin(k)
-			return
-	done = 3
-	why = "way"
+	if _want.is_empty():
+		if forced != "" and may.has(forced):
+			_want = [forced]
+		elif may.has("gajah") and last != "gajah":
+			_want = ["gajah", "litter"]
+		else:
+			_want = ["litter"]
+	var k: String = _want[0]
+	if not _draw_grid(k, 6):   # (a few rows at a time)
+		_look = 0.0
+		return
+	if _plan(k):
+		_want = []
+		_begin(k)
+		return
+	_want.pop_front()
+	_look = 0.0
+	if _want.is_empty():
+		done = 3
+		why = "way"
 
 # ---------- the way ----------
 
@@ -418,50 +434,70 @@ func _ground(p: Vector2) -> float:
 ## The map as they may walk it: over open ground and roads, not through the forest or by sampan; the elephant over no
 ## bridge either, and through no lane that has walls on both sides. The roads are the cheapest, so they keep to them.
 func grid_for(k: String) -> AStarGrid2D:
+	while not _draw_grid(k, Terrain.N):
+		pass
+	return _gr
+
+## Draws so many rows of it more; true when it is done. (All at once it would hold up the picture on a phone: _try.)
+func _draw_grid(k: String, rows: int) -> bool:
+	if _gr == null or _gr_of != k or _gr_day != g.day or _gr_n != g.blds.size():
+		_gr = AStarGrid2D.new()
+		_gr.region = g.grid.region
+		_gr.cell_size = g.grid.cell_size
+		_gr.offset = g.grid.offset
+		_gr.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		_gr.update()
+		_gr_of = k
+		_gr_day = g.day
+		_gr_n = g.blds.size()
+		_gr_row = 0
+		_shut = PackedByteArray()
+		_shut.resize(Terrain.N * Terrain.N)
 	var big := k == "gajah"
-	var out := AStarGrid2D.new()
-	out.region = g.grid.region
-	out.cell_size = g.grid.cell_size
-	out.offset = g.grid.offset
-	out.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	out.update()
-	var shut := PackedByteArray()
-	shut.resize(Terrain.N * Terrain.N)
+	while rows > 0 and _gr_row < Terrain.N * 2:
+		if _gr_row < Terrain.N:
+			_shut_row(_gr_row, big)
+		else:
+			_weigh_row(_gr_row - Terrain.N, big)
+		_gr_row += 1
+		rows -= 1
+	return _gr_row >= Terrain.N * 2
+
+func _shut_row(j: int, big: bool) -> void:
 	var tr := g.terrain
-	for j in Terrain.N:
-		for i in Terrain.N:
-			var q := Vector2i(i, j)
-			var what := tr.tile(i, j)
-			var over := tr.bridge.has(q)
-			if g.grid.is_point_solid(q) or tr.ferry.has(q) or what == Terrain.JUNGLE or (what == Terrain.WATER and not over) or (over and big) or not tr.walkable(i, j) or tr.is_tree(i, j):
-				shut[j * Terrain.N + i] = 1
-			elif g.occ.has(q) and not (g.occ[q].id in ["jalan", "laluan"]) and not over:
-				shut[j * Terrain.N + i] = 1   # (fields, yards and gardens are walked round)
-	for j in Terrain.N:
-		for i in Terrain.N:
-			var q := Vector2i(i, j)
-			var n := j * Terrain.N + i
-			if shut[n] == 1 or i == 0 or j == 0 or i == Terrain.N - 1 or j == Terrain.N - 1:
-				out.set_point_solid(q)
-				continue
-			var tight := 0
-			var y := tr.height(i + 0.5, j + 0.5)
-			var steep := 0.0
-			for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
-				var x0 := shut[n - d.x - d.y * Terrain.N]
-				var x1 := shut[n + d.x + d.y * Terrain.N]
-				tight += x0 + x1
-				if x0 + x1 == 2:
-					tight += 4
-				for w: int in [-1, 1]:
-					if shut[n + w * (d.x + d.y * Terrain.N)] == 0:
-						steep = maxf(steep, absf(tr.height(i + 0.5 + d.x * w, j + 0.5 + d.y * w) - y))
-			if steep > 0.4 or (big and tight >= 6):
-				out.set_point_solid(q)
-				continue
-			var road := g.road_at(q) != null
-			out.set_point_weight_scale(q, (1.0 if road else 2.4) + tight * 0.35)
-	return out
+	for i in Terrain.N:
+		var q := Vector2i(i, j)
+		var what := tr.tile(i, j)
+		var over := tr.bridge.has(q)
+		if g.grid.is_point_solid(q) or tr.ferry.has(q) or what == Terrain.JUNGLE or (what == Terrain.WATER and not over) or (over and big) or not tr.walkable(i, j) or tr.is_tree(i, j):
+			_shut[j * Terrain.N + i] = 1
+		elif g.occ.has(q) and not (g.occ[q].id in ["jalan", "laluan"]) and not over:
+			_shut[j * Terrain.N + i] = 1   # (fields, yards and gardens are walked round)
+
+func _weigh_row(j: int, big: bool) -> void:
+	var tr := g.terrain
+	for i in Terrain.N:
+		var q := Vector2i(i, j)
+		var n := j * Terrain.N + i
+		if _shut[n] == 1 or i == 0 or j == 0 or i == Terrain.N - 1 or j == Terrain.N - 1:
+			_gr.set_point_solid(q)
+			continue
+		var tight := 0
+		var y := tr.height(i + 0.5, j + 0.5)
+		var steep := 0.0
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+			var x0 := _shut[n - d.x - d.y * Terrain.N]
+			var x1 := _shut[n + d.x + d.y * Terrain.N]
+			tight += x0 + x1
+			if x0 + x1 == 2:
+				tight += 4
+			for w: int in [-1, 1]:
+				if _shut[n + w * (d.x + d.y * Terrain.N)] == 0:
+					steep = maxf(steep, absf(tr.height(i + 0.5 + d.x * w, j + 0.5 + d.y * w) - y))
+		if steep > 0.4 or (big and tight >= 6):
+			_gr.set_point_solid(q)
+			continue
+		_gr.set_point_weight_scale(q, (1.0 if g.road_at(q) != null else 2.4) + tight * 0.35)
 
 static func _open(gr: AStarGrid2D, q: Vector2i, r := 1) -> bool:
 	for j in range(-r, r + 1):
@@ -598,13 +634,11 @@ func _plan(k: String) -> bool:
 			var p := Vector2(i + 0.5, j + 0.5)
 			if n < 0 or n > 14 or p.distance_to(fore) < 1.5:
 				continue
-			var w := minf(f.hidden(i, j), 2.5) + (back.x - p.x + back.y - p.y) * 0.25 - n * 0.15 + (0.5 if _open(gr, q) else 0.0)
+			var w := minf(f.hidden(i, j), 2.5) + (back.x - p.x + back.y - p.y) * 0.25 - n * 0.3 + (0.5 if _open(gr, q) else 0.0)
 			if w > bs:
 				bs = w
 				lair = p
 	water = Vector2.INF
-	if k == "gajah":
-		_find_water(gr, dist)
 	return true
 
 func _longer(gr: AStarGrid2D, dist: PackedInt32Array) -> void:
@@ -623,7 +657,7 @@ func _longer(gr: AStarGrid2D, dist: PackedInt32Array) -> void:
 			continue
 		var one := gr.get_id_path(_tile(fore), q)
 		var two := gr.get_id_path(q, _tile(goal))
-		if one.size() < 3 or two.size() < 3 or one.size() + two.size() > 22:
+		if one.size() < 3 or two.size() < 3 or one.size() + two.size() > 19:
 			continue
 		var twice := 0   # not there and back by the same road
 		for k in two:
@@ -822,6 +856,8 @@ func clear() -> void:
 	told = false
 	forced = ""
 	why = ""
+	_gr = null
+	_want = []
 	_from_save = 0
 	_shown = ""
 
@@ -862,7 +898,11 @@ func _go(what: String) -> void:
 			_set_line(l)
 		"away", "wash_back":
 			done = 3   # (the ruler is home: the rest of it need not be made up for)
-			_set_line(_way(grid_for(kind), P if what == "away" else water, lair))
+			_no_posts()
+			var l := _way(grid_for(kind), P if what == "away" else water, lair)
+			if what == "wash_back" and l.size() > 1:
+				l.insert(0, P)
+			_set_line(l)
 			if line.size() < 2:
 				put_away()
 				done = 3
@@ -870,7 +910,7 @@ func _go(what: String) -> void:
 			_to_stay()
 		"wash_go":
 			var l := _way(grid_for(kind), lair, water)
-			if l.size() < 2:
+			if l.size() < 2 or g.fest.hour() + length(l) / BARE / DaySky.DAY_LEN > BATH_BY:   # (it is to be seen there by daylight)
 				put_away()
 				return
 			var into := water + water_in * _wade()
@@ -883,11 +923,12 @@ func _go(what: String) -> void:
 
 ## How far into the water it goes: until it stands in it to the knees.
 func _wade() -> float:
-	for k in range(6, 20):
+	for k in range(10, 24):   # (its hind feet as well, so that it can lie down in it)
 		var p := water + water_in * (k * 0.1)
-		if g.terrain.height(p.x, p.y) < -0.36:
+		var b := p - water_in * 0.5
+		if g.terrain.height(p.x, p.y) < -0.36 and g.terrain.height(b.x, b.y) < -0.3:
 			return k * 0.1
-	return 1.6
+	return 1.9
 
 func _to_stay() -> void:
 	st = "stay"
@@ -895,6 +936,8 @@ func _to_stay() -> void:
 	part = 0
 	done = 2
 	var gr := grid_for(kind)
+	if kind == "gajah":   # (there is time to look for a bank now)
+		_find_water(gr, _flood(gr, _tile(lair)))
 	# a little way before the litter or the elephant, and to the side the feast is on
 	post = P + Vector2(sin(H), cos(H)) * 1.7
 	for r: float in [1.55, 1.8, 1.3]:
@@ -948,9 +991,8 @@ func _act(dt: float) -> void:
 				_go("board")
 		"back":
 			if _travel(dt, float(PACE[kind]) if not hurry else HURRY):
-				if hurry:
-					put_away()
-					done = 3
+				if hurry:   # (round behind the Palace at once)
+					_go("away")
 				else:
 					_go("home")
 		"home":
@@ -963,12 +1005,12 @@ func _act(dt: float) -> void:
 				else:
 					put_away()
 		"wash_go":
-			if _travel(dt, float(PACE[kind])):
+			if _travel(dt, BARE):
 				_go("wash")
 		"wash":
 			_wash(dt)
 		"wash_back":
-			if _travel(dt, float(PACE[kind]) if not hurry else HURRY):
+			if _travel(dt, BARE if not hurry else HURRY):
 				put_away()
 
 ## Trouble, or night: whoever rides is taken home at a brisker step, whoever is on foot goes in at once.
@@ -992,8 +1034,9 @@ func _run_home(foe: bool) -> void:
 		return
 	l[0] = P
 	_no_posts()
-	if not riding and ruler != null and not st.begins_with("wash"):   # he and his people walk back by the same road
+	if not riding and ruler != null:   # he and his people walk back by the same road, before the others
 		k_ride = 0.0
+		_walker("ruler").ahead = 1.15
 	if beast != null:
 		beast.down_to = 0.0
 		beast.trunk_do("hang")
@@ -1038,6 +1081,11 @@ func _dir(d: float) -> Vector2:
 
 ## One step along the line; first it turns to face it. True: there.
 func _travel(dt: float, top: float) -> bool:
+	if hurry and not _is_up():   # (called home while it stood on the ground)
+		_up(dt)
+		if beast != null:
+			_step(0.0, 0.0, dt)
+		return false
 	if turning:
 		var left := angle_difference(H, a.yaw(_dir(0.0)))
 		var up_ := kind != "litter" or up >= 1.0
@@ -1078,6 +1126,7 @@ func _still_open() -> bool:
 			ok = false
 	if ok:
 		return true
+	_gr = null   # (the map has changed)
 	var gr := grid_for(kind)
 	var l := _way(gr, P, line[line.size() - 1])
 	if l.size() > 1:
@@ -1465,6 +1514,13 @@ func _keeper(w: Walker) -> void:
 		w.still = "ut_steady" if set_down else ("ry_stand" if st.begins_with("wash") else "ut_keeper")
 	w.ahead = 0.42 if set_down else 0.25
 	w.side = 0.82 if set_down else 0.66
+	if st.begins_with("wash"):   # on foot one stays on dry ground, by the bank
+		w.post = Vector2.INF
+		var q := _slot(w)
+		if Terrain.water_dist(q.x, q.y) < 0.25:
+			w.post = water + water_in.orthogonal() * 0.8 - water_in * 0.15
+			if not g.fest.free_at(w.post):
+				w.post = water - water_in.orthogonal() * 0.8 - water_in * 0.15
 
 func _put_on(u: Agents.Unit, tr: Transform3D) -> void:
 	u.pos = Vector2(tr.origin.x, tr.origin.z)
@@ -1648,7 +1704,7 @@ func _rings() -> Array[Vector3]:
 				out.append(Vector3(p.x, p.y, ASIDE_FOOT))
 			else:
 				_ring_body(out, p, _dir(d), body, beside)
-			d += 0.35
+			d += 0.45
 		_ring_heralds(out)
 	else:
 		if turning and v <= 0.0 and st in ["go", "back"]:   # it turns about: so far its head and its tail reach
@@ -1715,11 +1771,12 @@ func _step_aside(u: Agents.Unit, rings: Array[Vector3], dt: float) -> void:
 func _off(p: Vector2, rings: Array[Vector3], old: Vector2) -> Vector2:
 	var best := old
 	var bs := 1e9
+	var stay := 0.8 if old.length() < 0.2 else 2.4   # (nobody who has stepped aside crosses to the other side before them)
 	for k in 16:
 		var d := Vector2.from_angle(k * TAU / 16.0)
 		for n in range(1, 15):
 			var o := d * (n * 0.1)
-			var w := o.length() + o.distance_to(old) * 0.8
+			var w := o.length() + o.distance_to(old) * stay
 			if w >= bs:
 				break
 			if _clear(p + o, rings):

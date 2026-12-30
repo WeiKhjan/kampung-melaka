@@ -83,6 +83,7 @@ var _side := 0.0
 var _yaw := 0.0
 var _nod := 0.0
 var _pitch := 0.0
+var _sag := 0.0                          # how much lower it goes where the ground falls away under a foot
 var _rise := 0.0
 var _from: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var _last: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
@@ -207,6 +208,21 @@ func pose(dt: float, low := false) -> void:
 	var tb := Basis.from_euler(Vector3(pitch, 0.018 * go * sin(a + 2.0), bank))
 	var piv := Vector3(0, HIP, 0)
 	var org := Vector3(0.014 * go * sin(a + 0.4) + 0.012 * shift, HIP - 0.017 - 0.006 * go * (1.0 - cos(a * 2.0)) + _rise - (drop_f + drop_b) * 0.5, -0.02 * df)
+	var sag := 0.0
+	if floor_at.is_valid() and not _fresh and down <= 0.0:
+		for k in 4:
+			if _air[k] == 1 and mv > 0.05:
+				continue
+			var at := BACK if k >= 2 else FRONT
+			var hip := tb * Vector3(at.x * (-1.0 if k % 2 == 0 else 1.0), 0, at.y) + org
+			var rel := (plant[k] - pos) / BIG
+			var off := Vector2(rel.dot(right) - hip.x, rel.dot(fwd) - hip.z).length()
+			var long := (UPPER + LOWER) * 1.045
+			var high := float(floor_at.call(plant[k])) / BIG + ANKLE + sqrt(maxf(long * long - off * off, 0.0))
+			sag = maxf(sag, hip.y - high)
+	sag = minf(sag, 0.09)
+	_sag = move_toward(_sag, sag, dt * (0.5 if sag > _sag else 0.12))
+	org.y -= _sag
 	body_at = Transform3D(tb * Basis.from_scale(Vector3(1.0 + breath * 0.008, 1.0 + breath * 0.004, 1.0)), org) * Transform3D(Basis.IDENTITY, -piv)
 	var stiff := Transform3D(tb, org) * Transform3D(Basis.IDENTITY, -piv)   # (without the breath, for whatever hangs on it)
 	_whole(BODY, body_at, rest(BODY))

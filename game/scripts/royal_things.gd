@@ -83,7 +83,7 @@ static func litter() -> ArrayMesh:
 	b.extrude(back, 0.018, 0, -0.004, -0.24, gold, MB.GOLD)
 	b.extrude(field, 0.025, 0, -0.004, -0.24, Color(0.62, 0.11, 0.12), MB.CARVE)
 	# the canopy
-	var top := 0.56
+	var top := 0.70   # (clear of the crest of the headcloth)
 	for s: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			b.tube(pts([Vector3(s * 0.172, -0.01, z * 0.238), Vector3(s * 0.172, top + 0.012, z * 0.238)]), 0.0072, gold, MB.GOLD, 7)
@@ -182,14 +182,24 @@ const STEPS := 4
 const STEP_UP := 0.165
 const STEP_ON := 0.085
 
-## On somebody's shoulder it lies along the way they go.
+## On somebody's shoulder it is folded flat, and hangs from it by one of its sides.
 static func steps_carried() -> ArrayMesh:
-	return steps(Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0, PI * 0.5)), Vector3(0.09, 0.03, -0.24)))
-
-static func steps(at := Transform3D.IDENTITY) -> ArrayMesh:
 	var b := MB.new()
 	b.grain = 1.6
-	b.base = at
+	var wood := Color(0.52, 0.3, 0.16)
+	for k in 2:
+		var y := 0.02 - 0.2 * k
+		b.tube(pts([Vector3(-0.035, y, -0.36), Vector3(-0.035, y, 0.34)]), 0.0125, wood.darkened(0.12), MB.WOOD, 7)
+		b.box(0.02, 0.022, 0.64, -0.06, y - 0.011, -0.01, wood, MB.WOOD)
+	for k in STEPS:
+		var z := -0.27 + 0.175 * k
+		b.box(0.018, 0.18, STEP_ON, -0.042, -0.17, z, wood.lightened(0.1), MB.WOOD)
+		b.box(0.004, 0.12, STEP_ON - 0.014, -0.0535, -0.14, z, Color(0.66, 0.14, 0.15), MB.SILK)
+	return b.build()
+
+static func steps() -> ArrayMesh:
+	var b := MB.new()
+	b.grain = 1.6
 	var wood := Color(0.52, 0.3, 0.16)
 	for k in STEPS:
 		var y := STEP_UP * (k + 1)

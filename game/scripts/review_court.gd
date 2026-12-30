@@ -112,7 +112,7 @@ static func _set_out(m: Node, kind: String, id := FEAST, t := 0.1) -> bool:
 	_day(g, id, t)
 	g.outing.forced = kind
 	g.outing._look = 0.0
-	_run(m, 0.1)
+	_run(m, 1.6)
 	return g.outing.kind == kind
 
 ## --court=gajah:mount:5 : until the elephant is being mounted, and five seconds more.
@@ -124,7 +124,7 @@ static func stage(m: Node, spec: String) -> void:
 	g.sky.speed = 0.0
 	g.sky.t = 0.2
 	Outing.ALWAYS = true
-	for k in 900:   # (the big town begins with everybody at the Palace door: they go to their work first)
+	for k in 400:   # (the big town begins with everybody at the Palace door: they go to their work first)
 		g.agents.tick(0.1)
 	var ist := g.find("istana")
 	ist.lvl = maxi(ist.lvl, 5)
@@ -148,10 +148,14 @@ static func _look(m: Node) -> void:
 	m.rig.target = Vector3(o.P.x + float(m.arg("dx", "0")), 0, o.P.y + float(m.arg("dz", "0")))
 	m.rig.refresh()
 
-## Several moments side by side.
+## Several moments side by side: so many, so many seconds apart; or named ones, "mount:4,go:20:3.2" (the part of the outing,
+## the seconds into it, how near).
 static func strip(m: Node, spec: String, file: String) -> void:
-	var n := int(spec.get_slice(":", 0))
+	var named: PackedStringArray = spec.split(",") if not spec.get_slice(":", 0).is_valid_int() else PackedStringArray()
+	var n := int(spec.get_slice(":", 0)) if named.is_empty() else named.size()
 	var every := float(spec.get_slice(":", 1))
+	var o: Outing = m.game.outing
+	var since := [o.st, 0.0]   # the part of the outing, and how long it has been that
 	var cols := mini(n, int(m.arg("cols", "4")))
 	var cell := Vector2i(int(m.arg("cw", "420")), int(m.arg("ch", "380")))
 	var out := Image.create(cell.x * cols, cell.y * ceili(float(n) / cols), false, Image.FORMAT_RGB8)
@@ -159,8 +163,20 @@ static func strip(m: Node, spec: String, file: String) -> void:
 	var fixed: Vector3 = m.rig.target
 	for k in n:
 		RenderingServer.render_loop_enabled = false   # (nothing is drawn while the seconds go by)
-		_run(m, every if k > 0 else 0.1)
+		if named.is_empty():
+			_run(m, every if k > 0 else 0.1)
+		else:
+			var it := named[k].split(":")
+			_run(m, 400.0, func() -> bool: return o.kind == "" or (o.st == it[0] and since[1] >= float(it[1])), func() -> void:
+				since[1] = since[1] + STEP if since[0] == o.st else 0.0
+				since[0] = o.st
+				alone = not o.st.begins_with("wash") and (o.st != it[0] or since[1] < float(it[1]) - 10.0))   # (the kampung joins in for the last seconds: it is quicker)
+			alone = false
+			_run(m, 0.1)
 		_look(m)
+		if not named.is_empty() and named[k].get_slice_count(":") > 2:
+			m.rig.zoom = float(named[k].get_slice(":", 2))
+			m.rig.refresh()
 		if m.arg("fixed") != "":
 			m.rig.target = fixed
 			m.rig.refresh()
@@ -270,7 +286,7 @@ static func check(m: Node) -> void:
 		ist.lvl = lvl
 		o.clear()
 		_day(g, FEAST, 0.1)
-		_run(m, 0.1)
+		_run(m, 1.6)
 		here.append(o.kind)
 	_ok(here == ["", "", "", "litter", "gajah"], "on a feast day at the levels 1 to 5: %s" % str(here))
 	ist.lvl = 5
@@ -279,7 +295,7 @@ static func check(m: Node) -> void:
 	for k in 5:
 		_day(g, FEAST, 0.1)
 		o._look = 0.0
-		_run(m, 0.1)
+		_run(m, 1.6)
 		turns.append(o.kind)
 		o.put_away()
 		o.day = -1
@@ -288,7 +304,7 @@ static func check(m: Node) -> void:
 	for id: String in ["", "sultan", "qingming", "ghost", "raya", "cny", "deepavali", "fair", "gawai"]:
 		o.clear()
 		_day(g, id, 0.1)
-		_run(m, 0.1)
+		_run(m, 1.6)
 		days[id] = o.kind != ""
 	_ok(not days[""] and not days["sultan"] and not days["qingming"] and not days["ghost"] and days["raya"] and days["cny"] and days["deepavali"] and days["fair"] and days["gawai"], "no common day, not the birthday, no day of the dead; the feasts: %s" % str(days))
 	o.clear()
@@ -298,7 +314,8 @@ static func check(m: Node) -> void:
 	g.run = Cabaran.new()
 	o.clear()
 	_day(g, FEAST, 0.1)
-	_run(m, 1.0)
+	for k in 40:
+		o.tick(STEP)
 	var off := o.kind == "" and o.wave.list.is_empty() and _left(o) == 1
 	g.run = null
 	_ok(off, "in a Cabaran run there is none of it")
@@ -323,6 +340,24 @@ static func check(m: Node) -> void:
 	for e: Array in [[0, "bendahara"], [1, "bendahara"], [2, "bendahara"]]:
 		story = story and str(Cards.CARDS["istana"]["body"][e[0]]).contains(e[1])
 	_ok(story, "the Palace card tells of the bendahara and his litter")
+
+	# ---- how long the looking for a way takes ----
+	ist.lvl = 5
+	_day(g, FEAST, 0.1)
+	var took := [0, 0, 0, Time.get_ticks_usec()]
+	for k in 4:
+		o._gr = null
+		var kind := "gajah" if k % 2 == 0 else "litter"
+		o.grid_for(kind)
+		took[0] += Time.get_ticks_usec() - int(took[3])
+		took[3] = Time.get_ticks_usec()
+		o._plan(kind)
+		took[1] += Time.get_ticks_usec() - int(took[3])
+		took[3] = Time.get_ticks_usec()
+		o._find_water(o.grid_for(kind), Outing._flood(o.grid_for(kind), Outing._tile(o.lair)))
+		took[2] += Time.get_ticks_usec() - int(took[3])
+		took[3] = Time.get_ticks_usec()
+	print("TIMING the map for a way %.0f ms (over some twenty pictures), the way %.0f ms, the water %.0f ms" % [took[0] / 4000.0, took[1] / 4000.0, took[2] / 4000.0])
 
 	# ---- the litter ----
 	var set_out := _set_out(m, "litter")
@@ -417,31 +452,32 @@ static func check(m: Node) -> void:
 			"raid": a.raid = {"n": 1, "killed": 0, "stolen": 0, "gone": 0, "t": 0.0, "land": Vector2(30, 60), "spawned": false, "who": "lanun", "fired": false}
 			"tiger": g.tiger_cd = 5.0
 			"family": g.fest.events.now = {"kind": "wedding"}
-		for k in 40:
+		for k in 60:
 			o.tick(STEP)
 		first.append("%s: %s" % [what, o.why if o.kind == "" else "BAD"])
 		a.raid = {}
 		g.tiger_cd = -1.0
 		g.fest.events.now = ev
 	_ok(not str(first).contains("BAD") and first.size() == 3, "they stay at home for as long as there is something else: %s" % str(first))
-	for k in 40:
+	for k in 60:
 		o.tick(STEP)
 	_ok(o.kind != "", "and set out when it is over (%s)" % o.kind)
 
 	# ---- a raid on the way ----
 	alone = true
-	for kind: String in ["litter", "gajah"]:
+	for e: Array in [["litter", "go"], ["litter", "stay"], ["gajah", "go"], ["gajah", "stay"]]:
+		var kind := str(e[0])
 		_set_out(m, kind)
-		_run(m, 300.0, func() -> bool: return o.st == "go" and o.s > 9.0)
+		_run(m, 300.0, func() -> bool: return o.st == e[1] and (o.s > 9.0 or e[1] == "stay") and o.clock > 6.0)
 		var was := o.s
 		a.raid = {"n": 1, "killed": 0, "stolen": 0, "gone": 0, "t": 0.0, "land": Vector2(30, 60), "spawned": false, "who": "lanun", "fired": false}
 		var n := 0
-		for k in int(120.0 / STEP):
+		for k in int(160.0 / STEP):
 			o.tick(STEP)
 			n = k
 			if o.kind == "":
 				break
-		_ok(o.kind == "" and o.done == 3 and o.wave.bows.is_empty() and o.shoved.size() >= 0 and n * STEP < 60.0, "a raid when the %s had gone %.0f tiles: home in %.0f s, and nothing is owed" % [kind, was, n * STEP])
+		_ok(o.kind == "" and o.done == 3 and o.wave.bows.is_empty() and o.wave.list.is_empty() and n * STEP < 130.0, "a raid when the %s was out (%s, %.0f tiles of the way): home in %.0f s, and nothing is owed" % [kind, e[1], was, n * STEP])
 		a.raid = {}
 
 	# ---- saved in the middle ----
@@ -451,12 +487,12 @@ static func check(m: Node) -> void:
 		var d1: Dictionary = JSON.parse_string(JSON.stringify(o.save()))
 		o.load_from(d1)
 		var away := o.kind == "" and o.wave.list.is_empty()
-		_run(m, 1.2)
+		_run(m, 2.6)
 		var back1 := o.kind == kind and o.st == "mount" and o.P.distance_to(o.fore) < 0.1
 		_run(m, 300.0, func() -> bool: return o.st == "stay")
 		var d2: Dictionary = JSON.parse_string(JSON.stringify(o.save()))
 		o.load_from(d2)
-		_run(m, 1.2)
+		_run(m, 2.6)
 		var back2 := o.kind == kind and o.st == "stay" and o.P.distance_to(o.goal) < 0.1 and o.ruler.node.visible
 		var t3 := _run(m, 100.0, func() -> bool: return o.st == "back")
 		_ok(away and back1 and back2 and o.st == "back", "the %s saved on the way: before the Palace again (%s); saved at the feast: there (%s), and from there home (%.0f s)" % [kind, back1, back2, t3])
