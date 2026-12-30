@@ -246,24 +246,30 @@ func claimed(b: Game.Bld, but: Sledge) -> bool:
 func holds(b: Game.Bld) -> bool:
 	if sledges.is_empty() or g.hungry or not g.piles.on() or g.piles._asked.has(b.uid):
 		return false   # (nor when the player has asked for the pile to be brought in: then it is, at once)
+	# (every worker at every site asks this in every step: whether a sledge has to do with the site at all comes first,
+	# whether the stores want the good, for which the whole town is gone through, last)
+	var out := false
+	for s in sledges:
+		if s.src == b and s.state != Sledge.PARKED and s.state <= Sledge.UNLOAD:
+			out = true
+	if not out and not served.has(b.uid):
+		return false
 	var q := g.piles.unit(b)
 	var r := g.piles.good(b)
-	if q <= 0.0 or g.piles.wanted(r):
+	if q <= 0.0:
 		return false
 	var have := g.stock_of(b, r)
 	if have >= SiteStock.room_max * q - 0.01:
 		return false
 	if r != "emas" and g.cap - float(g.res[r]) < Sledge.FAR_MIN * q:
 		return false   # (the stores have no room for a sledge load: it would not come)
-	for s in sledges:
-		if s.src == b and s.state != Sledge.PARKED and s.state <= Sledge.UNLOAD:
-			return true
-	if have >= (SiteStock.room_max - 1) * q - 0.01:
-		return false   # (all but full, and it has not set out yet)
-	if served.has(b.uid):
+	if not out:
+		if have >= (SiteStock.room_max - 1) * q - 0.01:
+			return false   # (all but full, and it has not set out yet)
 		var s: Sledge = served[b.uid]
-		return is_instance_valid(s) and s.soon() and s._gate_free()
-	return false
+		if not (is_instance_valid(s) and s.soon() and s._gate_free()):
+			return false
+	return not g.piles.wanted(r)
 
 ## The first sledge trip, the first raft: told once, with a glance at it (Firsts keeps what has been seen).
 func first(what: String, where: Callable) -> void:
