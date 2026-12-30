@@ -203,8 +203,9 @@ class Road extends ActMarch.Way:
 	func _by(s: float, left: float) -> Vector2:
 		var h := ahead(maxf(s, 0.1))
 		return spot(s) + Vector2(h.y, -h.x) * left
-	## What needs room at each of the three stops on the way: [so far before the head, so far to the side].
-	const NEEDS := {"water": [[-2.9, 0.1], [-3.55, 0.1], [-4.48, 0.4], [-4.88, 0.4], [-5.28, 0.4]], "nuts": [[0.45, 0.45], [0.8, 0.45], [1.2, 0.45], [0.8, 0.85], [0.5, 0.85], [1.1, 0.85]],
+	## What needs room at each of the three stops on the way: [so far before the head, so far to the side,
+	## how much it matters that it is seen].
+	const NEEDS := {"water": [[-2.9, 0.1], [-3.55, 0.1], [-4.48, 0.4], [-4.88, 0.4], [-5.28, 0.4]], "nuts": [[0.45, 0.45, 2.5], [0.8, 0.45, 4.0], [1.15, 0.45, 2.5], [0.8, 0.85], [0.5, 0.85], [1.1, 0.85]],
 		"shed": [[-3.15, 0.95], [-3.6, 0.95], [-4.05, 0.95], [-2.8, 0.4], [-1.4, 0.55], [-4.4, 0.45]]}
 	## Where to stop, for all three at once: where there is room beside the road and where it can be seen, not all in one
 	## heap; and on which side: rather on the far one, so that the player looks into their faces. The feet are washed before
@@ -263,7 +264,7 @@ class Road extends ActMarch.Way:
 					cost += 5.0
 				elif not f.g.terrain.bars(q, 0.16).is_empty():
 					cost += 1.5
-				cost += _behind(q) * 1.2
+				cost += _behind(q) * (float(e[2]) if e.size() > 2 else 1.2)
 				cost += _behind(_by(at + float(e[0]), 0.0)) * 0.8
 			if cost < float(best[0]):
 				best = [cost, sd]
