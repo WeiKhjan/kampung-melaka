@@ -12,6 +12,8 @@ extends RefCounted
 ##   news      what happened while the player was away, for the welcome-back card
 ## Everything here is extra: a save without it loads as before, and nothing here can make the kampung fail.
 
+signal noted(e: Array)   # a line has been written into the chronicle (AlbumWatch)
+
 const LOG_MAX := 240
 
 ## Where ships come from: the model they sail in, and the treasures they may leave.
@@ -259,6 +261,7 @@ func note(kind: String, args: Array = []) -> void:
 		log.pop_front()
 	if not quiet:
 		fresh += 1
+		noted.emit(e)
 
 ## Something that is written down only the first time it happens.
 func once(mark: String, kind: String, args: Array = []) -> bool:

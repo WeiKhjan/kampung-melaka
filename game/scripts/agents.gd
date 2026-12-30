@@ -1559,7 +1559,7 @@ func _animate(u: Unit, dt: float) -> void:
 			up = maxf(up, _boards(u))   # on the way to a place behind the screen of the shadow play, or away from it
 		if u.sl != up:
 			u.sl = move_toward(u.sl, up, dt * 1.6)
-		if not HEADLESS and u.node.visible and u.seen:   # nobody poses out of the picture
+		if not HEADLESS and u.node.visible and (u.seen or Anim.in_photo(u.node.position)):   # nobody poses out of the picture
 			if g.sky.raining and (u.anim == "walk" or u.anim == "stroll") and u.role != "clergy" and u.role != "lanun" and not (u.state in BEATING):
 				u.anim = "rain_walk"
 			if g.haz.level > 0.0 and (u.anim == "walk" or u.anim == "stroll" or u.anim == "rain_walk") and g.haz.under_at(u.pos):

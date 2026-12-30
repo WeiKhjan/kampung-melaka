@@ -95,6 +95,7 @@ var works := Works.new(self)     # what is being built (see Works)  # site
 var piles := SiteStock.new(self)  # the goods lying at the work sites, and what asks for them (see SiteStock)
 var homewater := HomeWater.new(self)  # every household's water jar, and who goes to fill it (see HomeWater)
 var ways := Ways.new(self)       # the better way of working: beams for logs, and what the later chains bring (see Ways)
+var album := Album.new(self)     # small photographs of its special moments, which the game keeps by itself (Album, AlbumWatch)
 var firsts := Firsts.new(self)   # the first beam, the first charcoal, the first block of tin: a note and a glance, once (see Firsts)
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
 var tours: Tours                 # the visitors who come to walk the route of the place (see Tours)
@@ -316,6 +317,7 @@ func new_game() -> void:
 	armed = 0
 	welcomed = {}
 	firsts.clear()
+	album.clear()
 	sick = 0
 	day = 1
 	won = false
@@ -3090,6 +3092,8 @@ func save_game() -> String:
 	if bad and not _save_failed:
 		toast.emit(L.t("save_failed"), 1)
 	_save_failed = bad
+	if not bad:
+		album.saved()
 	return text
 
 ## The kampung as it stands, as the text of a save. Nothing is written.
@@ -3119,6 +3123,8 @@ func save_text() -> String:
 		"blds": bl, "t": sky.t, "time": Luck.date(), "won": won, "lang": L.lang}
 	if not firsts.seen.is_empty():   # (a kampung without the wood chain is saved as it always was)
 		d["firsts"] = firsts.to_save()
+	if run == null and not album.empty():
+		d["album"] = album.to_save()
 	var mid: Array = []   # workshops whose batch under way was begun the better way (Ways): it is finished that way
 	for b in blds:
 		if b.better and b.prog > 0.0:
@@ -3244,6 +3250,7 @@ func _load_from(d: Dictionary) -> bool:
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
 	firsts.load_from(d.get("firsts"))
+	album.load_from(d.get("album") if run == null else null)
 	sky.t = float(d.get("t", 0.36))
 	var gone := maxf(0.0, Luck.date() - float(d.get("time", 0.0))) if d.has("time") and run == null else 0.0   # (a run's clock stands still while the player is away)
 	var away := minf(gone, 4.0 * 3600.0)
@@ -3402,6 +3409,8 @@ func _resettle(id: String, at: Vector2i) -> Vector2i:
 
 func reset_game() -> void:
 	SaveFile.clear()
+	if not SAVE_OFF and SaveFile.slot == "":
+		Album.forget(kid)   # (unless it has been put on the shelf: then its pictures wait with it)
 	fest.restart()  # fest
 	agents.clear_all()
 	new_game()

@@ -235,6 +235,8 @@ const CHOICES := [
 		]},
 ]
 
+signal sixty(u: Agents.Unit)   # somebody is sixty this morning (AlbumWatch)
+
 var g: Game
 var lives := {}              # a person's number (as text, as a save keeps it) -> their life, see life()
 var _cool := {}              # "who:what" -> the clock time before which it does not count again
@@ -1162,6 +1164,7 @@ func _ages() -> void:
 		elif u.role == "villager" and u.age == 1 and y >= OLD_AT and not bool(life(u)["aged"]):
 			life(u)["aged"] = true
 			mile(u, "old")
+			sixty.emit(u)
 
 ## A child of the house is of age: the same person, with all that their childhood made of them, is one of the
 ## villagers from today, if there is a bed for one more.
