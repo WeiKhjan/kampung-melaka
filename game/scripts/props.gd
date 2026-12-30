@@ -1155,9 +1155,9 @@ static func banner(b: MB, x: float, z: float, h: float, col: Color) -> void:
 # ---------- yard and shop pieces ----------
 
 ## Big glazed water jar (tempayan) with a coconut-shell dipper on its lid.
-static func tempayan(b: MB, x: float, y: float, z: float, col := Color(0.5, 0.29, 0.18)) -> void:
-	b.lathe(PackedVector2Array([Vector2(0.062, 0), Vector2(0.069, 0.012), Vector2(0.1, 0.046), Vector2(0.118, 0.1), Vector2(0.119, 0.143), Vector2(0.108, 0.177), Vector2(0.074, 0.209), Vector2(0.07, 0.226), Vector2(0.085, 0.236), Vector2(0.084, 0.245)]), x, y, z, col, MB.GLAZE, 14, Vector3.ZERO, 0.4, false)
-	b.torus(0.109, 0.004, x, y + 0.172, z, col.lightened(0.24), MB.GLAZE, 16, 4)
+static func tempayan(b: MB, x: float, y: float, z: float, col := Color(0.5, 0.29, 0.18), mat := MB.GLAZE) -> void:
+	b.lathe(PackedVector2Array([Vector2(0.062, 0), Vector2(0.069, 0.012), Vector2(0.1, 0.046), Vector2(0.118, 0.1), Vector2(0.119, 0.143), Vector2(0.108, 0.177), Vector2(0.074, 0.209), Vector2(0.07, 0.226), Vector2(0.085, 0.236), Vector2(0.084, 0.245)]), x, y, z, col, mat, 14, Vector3.ZERO, 0.4, false)
+	b.torus(0.109, 0.004, x, y + 0.172, z, col.lightened(0.24), mat, 16, 4)
 	b.cyl(0.079, 0.083, 0.012, x, y + 0.245, z, MB.C("b8874f"), MB.WOOD, 14)
 	b.lathe(PackedVector2Array([Vector2(0.013, 0), Vector2(0.033, 0.013), Vector2(0.036, 0.029), Vector2(0.03, 0.029), Vector2(0.019, 0.01)]), x - 0.017, y + 0.257, z, MB.C("603b25"), MB.WOOD, 9, Vector3.ZERO, 0.25, false)
 	b.tube(PackedVector3Array([Vector3(x + 0.013, y + 0.277, z), Vector3(x + 0.115, y + 0.262, z + 0.035)]), 0.006, MB.C("c09055"), MB.WOOD, 6, 0.009)

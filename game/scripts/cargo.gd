@@ -361,9 +361,9 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 	match w:
 		0:
 			if lk == "buyung":   # in the arms a round-bottomed pot sits in its rattan stand: that is what the hands hold
-				b.torus(0.085, 0.014, 0, -0.031, 0.014, CANE, MB.WEAVE, 10, 4)
+				b.torus(0.085, 0.014, 0, -0.031, 0.014, CANE, MB.ROPE, 10, 4)
 			elif lk == "buluh":   # and tubes lie on a strip of bark cloth
-				b.box(0.21, 0.012, 0.15, 0, -0.045, 0.014, Color(0.62, 0.47, 0.3), MB.CLOTH)
+				b.box(0.21, 0.012, 0.15, 0, -0.045, 0.014, Color(0.62, 0.47, 0.3), MB.COTTON)
 			_core(b, Transform3D(Basis(), Vector3(0, -0.045, 0.014)), lk, size)
 		1:   # on a ring of cloth
 			b.torus(0.045, 0.014, 0, 0.004, 0, _ring_col(lk), MB.CHECK, 9, 4)
