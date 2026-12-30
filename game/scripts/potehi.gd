@@ -181,7 +181,7 @@ func _compose() -> void:
 		if hero == "lady" or _r.randf() < 0.35:
 			bag.append("dance")
 		var ep: String = bag[_r.randi() % bag.size()]
-		while ep == _was:
+		while ep == _was or (told.size() > 1 and ep == told[-2]):
 			ep = bag[_r.randi() % bag.size()]
 		_was = ep
 		told.append(ep)
