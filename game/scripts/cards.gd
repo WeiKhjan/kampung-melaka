@@ -294,6 +294,20 @@ const CARDS := {
 			"Wang timah berbentuk haiwan (buaya, kura-kura, ayam jantan) kebanyakannya dari abad-abad kemudian, maka jongkong di sini hanya berbentuk empat segi yang ringkas.",
 		],
 	},
+	"zirah": {
+		"group": "building",
+		"title": ["水牛皮的护甲", "Armour of Buffalo Hide", "Baju Zirah Kulit Kerbau"],
+		"body": [
+			"1521 年，麦哲伦船队的人在吕宋以北遇到一群从文莱流落来的人，他们穿着用水牛皮（也有人译作牛角）做的胸甲；第二年在帝汶附近，又见到人把皮块护在胸前、背后和两侧。这间作坊就照这些记载来做：牛皮绷在架上刮净，里面垫木棉，外面用藤条穿上几片牛角，再配一面藤编的圆盾。皮子来自甘榜自己的水牛和打猎所得。",
+			"In 1521 men of Magellan's fleet met exiles from Brunei north of Luzon who wore cuirasses of buffalo hide (some translate it as horn); a year later, near Timor, they saw pieces of hide worn over the chest, the back and the sides. The shed works from those lines: a hide is scraped on its frame, padded inside with kapok, and a few plates of horn are laced on with rattan. A round shield of coiled rattan goes with it. The hides come from the kampung's own buffaloes and from the hunt.",
+			"Pada tahun 1521 orang armada Magellan bertemu sekumpulan orang buangan dari Brunei di utara Luzon yang memakai baju pelindung daripada kulit kerbau (ada yang menterjemahkannya sebagai tanduk); setahun kemudian, dekat Timor, mereka melihat kepingan kulit dipakai di dada, belakang dan sisi. Bangsal ini berpandukan catatan itu: kulit dikikis pada bingkainya, dialas kekabu di dalam, lalu beberapa keping tanduk dijahit padanya dengan rotan. Pasangannya perisai bulat daripada rotan. Kulitnya datang dari kerbau kampung sendiri dan hasil buruan.",
+		],
+		"era": [
+			"在满剌加，穿护甲的人很少。1511 年城破时的战利品里有“缀着甲片的衣服”，但没有人写下它们的样子，所以从海上来的那件甲衣只画成深色布上钉着小铁片，是想象出来的。",
+			"Very few people in Melaka wore armour. Dresses \"plated with armour\" were among the spoils of 1511, but nobody wrote down what they looked like: the coat from across the sea, small iron plates on dark cloth, is therefore imagined.",
+			"Amat sedikit orang Melaka memakai zirah. Antara rampasan tahun 1511 ada pakaian \"berlapis zirah\", tetapi tiada siapa mencatat rupanya: maka baju dari seberang laut itu, kepingan besi kecil pada kain gelap, hanyalah bayangan kami.",
+		],
+	},
 	"tukang": {
 		"group": "building",
 		"title": ["铸剑铺", "The Keris Forge", "Bengkel Pandai Besi"],

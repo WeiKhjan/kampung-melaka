@@ -176,7 +176,7 @@ static func shed(g: Game) -> Game.Bld:
 	return null
 
 ## Is this warrior free to go: on their feet, nothing at hand but watch and drill, nobody attacking, and it is day?
-static func free(a: Agents, u: Agents.Unit) -> bool:
+static func may_go(a: Agents, u: Agents.Unit) -> bool:
 	return a.foes.is_empty() and u.gr <= 0.0 and u.director == null and not u.held and u.rest == null and u.state in ["idle", "walk", "watch", "drill", "return"]
 
 static func begin(a: Agents, u: Agents.Unit, b: Game.Bld) -> Fit:

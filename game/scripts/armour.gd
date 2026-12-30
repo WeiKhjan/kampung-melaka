@@ -144,7 +144,7 @@ func tick(_dt: float) -> void:
 	var b := ArmourScene.shed(g)
 	if b == null or not a.foes.is_empty():
 		put_on(u)
-	elif g.sky.night < 0.3 and ArmourScene.free(a, u):
+	elif g.sky.night < 0.3 and ArmourScene.may_go(a, u):
 		fit = ArmourScene.begin(a, u, b)
 
 ## Armour day leads this warrior's steps (Agents._guard). Raiders, or nobody at the shed for long: they take the set and go.

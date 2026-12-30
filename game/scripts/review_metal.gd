@@ -152,7 +152,7 @@ static func check(m: Node) -> void:
 	var a := g.agents
 	var was_lang := L.lang
 	_calm(g)
-	for id: String in Demo.FIRST_WOOD + Demo.FIRST_CLOTH + Demo.FIRST_METAL:   # first a kampung without any of the chains' workshops, as every kampung was
+	for id: String in Demo.FIRST_WOOD + Demo.FIRST_CLOTH + Demo.FIRST_METAL + Demo.FIRST_ARMOUR:   # first a kampung without any of the chains' workshops, as every kampung was
 		while g.find(id) != null:
 			g.demolish(g.find(id))
 	for r: String in D.WORKSHOP_GOODS:
