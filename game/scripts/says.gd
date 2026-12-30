@@ -183,7 +183,7 @@ static func _spot(g: Game, u: Agents.Unit) -> String:
 	return str((l[u.place] as Array)[5]) if u.place < l.size() and (l[u.place] as Array).size() > 5 else ""
 
 static func _free(u: Agents.Unit) -> bool:   # not at work, nor on the way there, nor under a load
-	return not (u.state in ["work", "to_work", "work_walk", "to_tree", "pickup", "haul", "fetch", "bring", "chop", "planting", "to_plant", "hunt", "butcher"]) and u.cargo == "" and u.pack == ""
+	return not (u.state in ["work", "to_work", "work_walk", "to_tree", "pickup", "haul", "fetch", "bring", "chop", "planting", "to_plant", "hunt", "butcher", "thread_go", "thread_quay", "thread_off", "thread_home"]) and u.cargo == "" and u.pack == ""
 
 static func _first(keys: Array) -> String:   # the first of these sets that there is
 	for k: String in keys:

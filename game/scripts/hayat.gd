@@ -25,7 +25,7 @@ const GREET_AGAIN := 40.0    # seconds before a second greeting of the same pers
 const WATCH_NEAR := 1.8      # how near the door of a workplace a child must stand to be watching the work
 
 ## Which workplaces make a trade.
-const GROUPS := {"sea": ["jeti"], "land": ["sawah", "kebun", "ladang", "kandang"], "craft": ["tukang", "lombong", "balak", "bangsal", "busut"]}
+const GROUPS := {"sea": ["jeti"], "land": ["sawah", "kebun", "ladang", "kandang"], "craft": ["tukang", "lombong", "balak", "bangsal", "busut", "pondok_serat", "tenun", "celup", "relau"]}
 ## Marks of something left undone. An elder may yet put them right.
 # The years of a life. Everybody has a day they were born (people who were here before their years were counted are
 # given one that suits them), and from it: a child of the house joins the villagers, the grown grow old, and
@@ -1249,8 +1249,8 @@ func tick(dt: float) -> void:
 	var a := g.agents
 	if a == null:
 		return
-	for u in a.folk:   # the old look their years (made again when nobody has them by the hand)
-		if u.age == 1 and not u.gone and not u.led and u.director == null and lives.has(str(u.pid)) and bool(lives[str(u.pid)]["aged"]):
+	for u in a.folk:   # the old look their years (made again when nobody has them by the hand, and not in the middle of a custom or a bow: when that is over)
+		if u.age == 1 and not u.gone and not u.led and u.director == null and u.rite == "" and lives.has(str(u.pid)) and bool(lives[str(u.pid)]["aged"]):
 			u.age = 2
 			a.relook(u)
 	if _due.is_empty():

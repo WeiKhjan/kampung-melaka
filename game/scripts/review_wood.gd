@@ -30,7 +30,7 @@ static func staff(g: Game, b: Game.Bld) -> void:
 		if g.free_pop <= 0:
 			var from: Game.Bld = null
 			for o in g.blds:
-				if o.workers > 0 and D.B[o.id].get("chain", "") != "wood" and (from == null or o.workers > from.workers):
+				if o != b and o.workers > 0 and D.B[o.id].get("chain", "") != "wood" and (from == null or o.workers > from.workers):
 					from = o
 			if from == null:
 				break
@@ -153,7 +153,7 @@ static func check(m: Node) -> void:
 	g.sky.speed = 0.0
 	# the big town has the two workshops: first a kampung without them, as every kampung was
 	var had := 0
-	for id: String in Demo.FIRST_WOOD:
+	for id: String in Demo.FIRST_WOOD + Demo.FIRST_CLOTH + Demo.FIRST_METAL:   # (the Smelting House too: it burns charcoal)
 		while g.find(id) != null:
 			had += 1
 			g.demolish(g.find(id))
@@ -168,7 +168,8 @@ static func check(m: Node) -> void:
 	var res0: Dictionary = g.res.duplicate()
 
 	print("WOOD 1. two goods, known only once they are real")
-	_ok(D.WORKSHOP_GOODS == (["tarah", "arang"] as Array[String]) and D.RES.slice(D.RES.size() - 2) == ["tarah", "arang"], "tarah and arang are the workshop goods, at the end of the goods")
+	_ok(D.WORKSHOP_GOODS.slice(0, 2) == (["tarah", "arang"] as Array[String]) and D.RES.slice(D.RES.size() - D.WORKSHOP_GOODS.size(), D.RES.size() - D.WORKSHOP_GOODS.size() + 2) == ["tarah", "arang"],
+		"tarah and arang are the first of the workshop goods, which stand at the end of the goods")
 	var named := true
 	for r: String in D.WORKSHOP_GOODS:
 		for lang in 3:
@@ -341,7 +342,9 @@ static func check(m: Node) -> void:
 			_ok(is_same(g.recipe(mine), D.B["lombong"]) and g.ways.lacking(mine) == (["relau_stand_in"] as Array[String]), "a mine works as it always did while the building its better way needs does not stand")
 		smith.stock.erase("arang")
 		g.ways.table = D.BETTER
-		_ok(not (Chain.steps("tukang", g)[0] as Array).has("/arang") and Chain.lack(g, smith).is_empty(), "as the game is today the smithy's card knows nothing of charcoal")
+		var now: Array = Chain.steps("tukang", g)[0]
+		_ok(now.find("/arang") == now.find("kayu") + 1 and Chain.lack(g, smith).get("marks") == ["arang"] and float(g.recipe(smith)["cycle"]) == float(plain["cycle"]) and float(D.BETTER["tukang"]["cycle"]) * 1.5 == float(plain["cycle"]),
+			"as the game is now (the metal chain) that is the smithy's own way: charcoal beside the timber on its card, a third faster with it, as ever without")
 	else:
 		print("  (no smithy in this town)")
 
@@ -608,8 +611,8 @@ static func _cards(m: Node, shed: Game.Bld, mound: Game.Bld) -> void:
 		b.prog = prog0
 		b.idle_reason = g.idle_reason(b)
 		_ok(Chain.lack(g, b).is_empty(), "  fed again, it says nothing")
-	_ok((Chain.steps("bangsal", g)[2] as Array)[0] == "cheaper" and Chain.better(null, "build") == {"kayu": "tarah"} and Chain.users("tarah")[1] == [] and Chain.users("arang")[1] == [],
-		"beams are for the builders (\"%s\"); no workshop asks for either good yet, and one whose better way does will be named by itself" % Chain.word("cheaper"))
+	_ok((Chain.steps("bangsal", g)[2] as Array)[0] == "cheaper" and Chain.better(null, "build") == {"kayu": "tarah"} and Chain.users("tarah")[1] == [] and Chain.users("arang")[1] == ["tukang", "relau"],
+		"beams are for the builders (\"%s\") and no workshop asks for them; charcoal is named for the smithy, whose better way burns it, and for the Smelting House" % Chain.word("cheaper"))
 	# in the stores: the second part, and the tips
 	g.res["tarah"] = 12.0
 	g.res["arang"] = 8.0
@@ -712,7 +715,7 @@ static func _firsts(m: Node, shed: Game.Bld, mound: Game.Bld, notes: Array) -> v
 	mo.on = was_on
 	Prefs.auto_cam = was_auto
 	# the task: last of all, so nothing waits for it
-	var q: Array = D.QUESTS[D.QUESTS.size() - 1]
+	var q: Array = D.QUESTS[D.QUESTS.size() - 2]   # (after it only the task of the metal chain)
 	var named := true
 	var was_lang := L.lang
 	for lang in 3:
@@ -720,8 +723,8 @@ static func _firsts(m: Node, shed: Game.Bld, mound: Game.Bld, notes: Array) -> v
 		named = named and L.t("q_tarah") != "q_tarah" and L.t("first_tarah") != "first_tarah" and L.t("first_arang") != "first_arang"
 	L.lang = was_lang
 	var at_q := g.quest
-	g.quest = D.QUESTS.size() - 1
+	g.quest = D.QUESTS.size() - 2
 	var prog := g.quest_progress()
 	g.quest = at_q
-	_ok(q[0] == "q_tarah" and named and prog == [1, 1] and float((q[4] as Dictionary).get("emas", 0)) <= 50.0 and (q[4] as Dictionary).size() == 1, "the task \"%s\" comes after all the others, is done by the first beam, and gives %s" % [L.t("q_tarah"), str(q[4])])
-	_ok(g._quest_from({"quest": 99, "qid": ""}) == D.QUESTS.size() and g._quest_from({"quest": 3, "qid": "q_fest30"}) == D.QUESTS.size() - 2, "a kampung that had done every task stays done; one in the middle stays where it was")
+	_ok(q[0] == "q_tarah" and D.QUESTS[D.QUESTS.size() - 1][0] == "q_timah" and D.QUESTS[D.QUESTS.size() - 3][0] == "q_fest30" and named and prog == [1, 1] and float((q[4] as Dictionary).get("emas", 0)) <= 50.0 and (q[4] as Dictionary).size() == 1, "the task \"%s\" comes after all the others of the kampung (only the chains' tasks follow), is done by the first beam, and gives %s" % [L.t("q_tarah"), str(q[4])])
+	_ok(g._quest_from({"quest": 99, "qid": ""}) == D.QUESTS.size() and g._quest_from({"quest": 3, "qid": "q_fest30"}) == D.QUESTS.size() - 3, "a kampung that had done every task stays done; one in the middle stays where it was")

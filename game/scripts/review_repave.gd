@@ -320,6 +320,9 @@ static func _day(m: Node) -> Dictionary:
 		if g.day > day0 and g.sky.t >= 0.3 and g.sky.t < 0.5:
 			break
 	Engine.time_scale = pace
+	# The picture that has begun is still played at the day's own pace, a fifth of a second of the game, whatever the pace
+	# is set to now: a load that is set down in it belongs to this day, and not to what is counted after it.
+	await m.get_tree().process_frame
 	var solid := 0
 	for u: Agents.Unit in g.agents.folk:
 		if g.grid.is_point_solid(Vector2i(int(floor(u.pos.x)), int(floor(u.pos.y)))) and u.state in ["walk", "to_work", "idle"]:

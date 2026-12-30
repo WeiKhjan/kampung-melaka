@@ -952,6 +952,10 @@ static func check(m: Node) -> void:
 	_ok("none of these changes was where the player could see it (%d seen)" % a.garb_pops, a.garb_pops == 0)
 
 	# never before the player's eyes: the camera close to her as the day's work ends
+	# (This check steps the villagers by hand, and the customs have no clock in it: one that a passer-by's greeting
+	# began for her now (Customs.meet) would never end, and nobody changes in the middle of one. So none begins.)
+	g.customs.off = true
+	g.customs.stop_all()
 	g.sky.t = 0.3
 	_run(g, 3.0)
 	var start: Vector2 = a.open_near(g.door(x.home), 5.0)

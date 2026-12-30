@@ -635,6 +635,54 @@ static func check(m: Node) -> void:
 		w.survey()
 	_ok("nobody is left in our hands", w.groups.is_empty() and a.folk.all(func(u: Agents.Unit) -> bool: return u.director != w) and a.kin.all(func(u: Agents.Unit) -> bool: return u.director != w))
 
+	# one of a party is no more in the middle of it (a child of a house that is taken down, as Kin lets them go): the
+	# others are given their new parts at half time as always, and go home when their time is up
+	print("one of a party is no more")
+	if not w.places.is_empty():
+		_calm(g)
+		g.sky.t = 0.45
+		g.sky.apply(0.0)
+		w.force = true
+		var pl: WaterPlay.Place = w.place_of(want[0]) if w.place_of(want[0]) != null else w.places[0]
+		var who := _people(g, pl, "kka")
+		var gr := w.spawn(pl.kind, who)
+		_ok("a party of three at the %s" % pl.kind, gr != null and who.size() == 3 and (who[0] as Agents.Unit).role == "kin")
+		if gr != null and who.size() == 3:
+			var t := 0.0
+			while t < 40.0 and not gr.mem.all(func(mm: WaterPlay.Mem) -> bool: return mm.here):   # all three down at the water
+				_run(g, 0.05)
+				t += 0.05
+			var whole := not gr.swapped and gr.mem.all(func(mm: WaterPlay.Mem) -> bool: return mm.here and not mm.gone)
+			var lost: Agents.Unit = who[0]
+			a.kith._leave_scene(lost)
+			lost.gone = true
+			a.kin.erase(lost)
+			lost.node.free()
+			_run(g, 0.5)
+			whole = whole and not gr.swapped
+			while t < 90.0 and w.groups.has(gr) and not gr.swapped:
+				_run(g, 0.05)
+				t += 0.05
+			_run(g, 1.0)
+			var parts: PackedStringArray = []
+			var gone := 0
+			for mm: WaterPlay.Mem in gr.mem:
+				if mm.gone:
+					gone += 1
+				else:
+					parts.append(mm.role)
+			_ok("a child of it is no more: at half time (%.0f s) the other two are given their new parts (%s)" % [t, ", ".join(parts)], whole and gr.swapped and gone == 1 and parts.size() == 2 and not parts.has(""))
+			while t < 150.0 and w.groups.has(gr):
+				_run(g, 0.05)
+				t += 0.05
+			var home := true
+			for u: Agents.Unit in who:
+				if u != lost:
+					home = home and u.director == null and WaterPlay._wd(u.pos) > 0.1 and absf(u.lift) < 0.001 and u.state != "led"
+			_ok("and are out of the water and back in their day when their time is up (%.0f s)" % t, home and not w.groups.has(gr) and t < 149.0)
+		w.clear()
+		w.survey()
+
 	print("the motions")
 	var missing: PackedStringArray = []
 	for an: String in WaterPlay.MINE:

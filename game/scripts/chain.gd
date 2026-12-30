@@ -113,10 +113,20 @@ static func t(key: String, args: Array = []) -> String:
 static func met(g: Game, r: String) -> bool:
 	if float(g.res.get(r, 0.0)) > 0.0:
 		return true
-	for id: String in D.makers(r):
-		if g.built(id) > 0:
+	if not _from.has(r):
+		var l: Array = []
+		for id: String in D.makers(r):
+			var way: Dictionary = D.BETTER.get(id, {})
+			if (way.get("out", {}) as Dictionary).has(r) and not (D.B[id].get("out", {}) as Dictionary).has(r):   # made there the better way only (ore): once what that way needs stands
+				id = str(way.get("manned", way.get("needs", id)))
+			l.append(id)
+		_from[r] = l
+	for id: String in _from[r]:
+		if not g.ways.kind(id).is_empty():
 			return true
 	return false
+
+static var _from := {}   # good -> the kinds of building whose standing makes it known
 
 ## What the better way of working (Ways, D.BETTER) puts in place of the usual goods at a workshop, or with the
 ## builders ("build"): {the usual good: the better one}. Empty for nearly all of them.
@@ -138,9 +148,12 @@ static func _goods(g: Game, id: String, keys: Array) -> Array:
 				either = key == "any"
 	return out
 
-static func _makes(id: String) -> String:
+static func _makes(id: String, g: Game = null) -> String:
 	if id == "pemburu":   # (hunters bring meat without an "out" of their own)
 		return "daging"
+	if g != null and g.ways.open_at(id):   # what it makes the better way, while that is how it works (a mine's ore)
+		for r: String in g.ways.of(id).get("out", {}):
+			return r
 	for r: String in D.B[id].get("out", {}):
 		return r
 	return ""
@@ -215,7 +228,7 @@ static func steps(id: String, g: Game = null) -> Array:
 			need.insert(need.find(r) + 1, "/" + str(alt[r]))
 	if not need.is_empty():
 		out.append(need)
-	var r := _makes(id)
+	var r := _makes(id, g)
 	if r != "":
 		out.append([r])
 		var shops: Array = users(r)[0]

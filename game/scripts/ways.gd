@@ -18,6 +18,11 @@ extends RefCounted
 var g: Game
 var table: Dictionary = D.BETTER   # (the check "wood" puts the later chains' ways here to try them)
 var _both := {}                     # id -> the recipe of D.B with the better way worked into it
+var _kinds := {}                    # id -> the buildings of that kind, for as long as g.blds stays as it is
+var _kinds_of := 0
+var _looked := -1                   # the picture in which that was last looked at
+var _town: Array = []               # the buildings at that time, held here so that a new one never passes for one that is gone
+static var _holds := {}             # good -> the kinds of building it can lie at
 
 func _init(game: Game) -> void:
 	g = game
@@ -73,8 +78,81 @@ func pay(cost: Dictionary) -> Dictionary:
 
 ## Has this workshop a better way that could be worked now: a rule in force, and the building it needs standing?
 func open(b: Game.Bld) -> bool:
-	var w := of(b.id)
-	return not w.is_empty() and (not w.has("needs") or g.built(str(w["needs"])) > 0)
+	return open_at(b.id)
+
+## The same for a kind of workshop: every one of a kind is on the same way.
+func open_at(id: String) -> bool:
+	var w := of(id)
+	if w.is_empty():
+		return false
+	if w.has("needs") and kind(str(w["needs"])).is_empty():
+		return false
+	if w.has("manned") and not manned(str(w["manned"])):
+		return false
+	for r: String in w.get("swap", {}):   # a good the kampung has never met is not asked for: nothing changes there
+		if not g.good_known(str(w["swap"][r][0])):
+			return false
+	for r: String in w.get("ahead", {}):
+		if about(r) >= float(w["ahead"][r]) - 0.01:
+			return false
+	return true
+
+## The buildings of one kind that stand. Asked many times a step (every worker of a mine or a smithy asks how they
+## work just now), so the town is gone through only when a building has come or gone.
+func kind(id: String) -> Array:
+	var f := Engine.get_process_frames()
+	if f != _looked or g.blds.size() != _town.size() or (not _town.is_empty() and not is_same(_town.back(), g.blds.back())):
+		_looked = f   # (within one picture the number and the newest of them tell; from one to the next, all of them)
+		var h := g.blds.hash()
+		if h != _kinds_of:
+			_kinds_of = h
+			_town = g.blds.duplicate()
+			_kinds.clear()
+	if not _kinds.has(id):
+		var l: Array = []
+		for b in g.blds:
+			if b.id == id:
+				l.append(b)
+		_kinds[id] = l
+	return _kinds[id]
+
+## Is one of these at work: standing (not a building site), with hands, and neither alight, flooded nor being mended?
+func manned(id: String) -> bool:
+	for b: Game.Bld in kind(id):
+		if b.workers > 0 and b.woe == "" and not g.works.is_site(b):
+			return true
+	return false
+
+## How much of a good lies about in the kampung: in the stores, on the piles and in the workshops.
+func about(r: String) -> float:
+	if not _holds.has(r):
+		var l: Array = []
+		for id: String in D.B:
+			var def: Dictionary = D.B[id]
+			for where: Dictionary in [def.get("in", {}), def.get("any", {}), def.get("out", {}), D.BETTER.get(id, {}).get("out", {})]:
+				if where.has(r) and not l.has(id):
+					l.append(id)
+		_holds[r] = l
+	var n := float(g.res.get(r, 0.0))
+	for id: String in _holds[r]:
+		for b: Game.Bld in kind(id):
+			n += float(b.stock.get(r, 0.0))
+	return n
+
+## A workshop that makes one good the usual way and another the better way (a mine: tin, or ore) has just changed
+## from one to the other: what still lies there of the other good is brought into the stores, so that nothing is
+## left behind on a pile nobody carries from. Called once a step for such a workshop (Game._step).
+func settle(b: Game.Bld) -> void:
+	if b.stock.is_empty() or not table.has(b.id) or not (table[b.id] as Dictionary).has("out"):
+		return
+	var now := g.out_res(b)
+	for r: String in [D.B[b.id]["out"].keys()[0], (table[b.id]["out"] as Dictionary).keys()[0]]:
+		if r != now and b.stock.has(r):
+			var n := float(b.stock[r])
+			b.stock.erase(r)
+			if n >= 1.0:
+				g.add(r, n, b.center() + Vector3(0, 1.2, 0))
+			g.piles.show(b)
 
 ## The better ingredients of a workshop, and those they stand for: {good: units a batch}, so that the carriers keep
 ## both at hand. Empty for nearly every building.
@@ -132,7 +210,7 @@ func _at_hand(b: Game.Bld) -> bool:
 ## The recipe this workshop works by now: D.B's own entry (the very same Dictionary), or the better one. A batch
 ## under way keeps the way it was begun with; between batches the better way is taken when its goods are at hand.
 func recipe(b: Game.Bld) -> Dictionary:
-	if not table.has(b.id):
+	if not table.has(b.id) or not on():
 		return D.B[b.id]
 	if not open(b):
 		return D.B[b.id]
@@ -160,6 +238,9 @@ func lacking(b: Game.Bld) -> Array[String]:
 		return out
 	if w.has("needs") and g.built(str(w["needs"])) == 0:
 		out.append(str(w["needs"]))
+		return out
+	if w.has("manned") and not manned(str(w["manned"])):
+		out.append(str(w["manned"]))
 		return out
 	var a := alts(b)
 	var swap: Dictionary = w.get("swap", {})
