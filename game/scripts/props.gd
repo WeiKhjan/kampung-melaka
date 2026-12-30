@@ -68,7 +68,7 @@ static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal
 			f.v.append(b.base * p); f.n.append((b.base.basis * (d / rad)).normalized())
 			var kk := _r(rng, 0.42, 0.68)
 			f.c.append(Color(cc.r * kk, cc.g * kk, cc.b * kk, 1.0 - b.sway * 0.7))
-			f.uv.append(Vector2.ZERO); f.uv2.append(Vector2(MB.FEATHER, 0))
+			f.uv.append(Vector2.ZERO); f.uv2.append(Vector2(MB.LEAFAGE, 0))
 	for ri in 2:
 		for s in seg:
 			var a0 := i0 + ri * seg + s
@@ -81,7 +81,7 @@ static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal
 			else:
 				b._face(f, a0, b0, b1)
 				b._face(f, a0, b1, a1)
-	Coat.flat(b, from, 0.36 / maxf(size * 2.4, 0.2), 0.07)   # behind the leaves more leaves, lapped like feathers and as large as they are
+	Coat.flat(b, from, 0.7 / maxf(size * 2.4, 0.2), 0.07)   # behind the leaves more leaves, lapped, and nearly as large as they are
 	# leaf cards spiralling down from the top
 	var ph := _r(rng, 0, TAU)
 	for k in leaves:

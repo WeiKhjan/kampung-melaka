@@ -373,6 +373,25 @@ void fragment() {
 			g = vec2(0.0, (scar * 0.5 - 0.12) * ps);
 			c *= mix(vec3(0.93, 0.97, 1.0), vec3(1.05, 1.0, 0.94), way);
 			rough = 0.9; spec = 0.16; rim = 0.16;
+		} else if (m == 52) { // leafage: the crown behind the loose leaves, pointed leaves lapped over each other, their tips toward lower v
+			vec2 q = uv * vec2(9.0, 7.0);
+			float ls = seen(13.0, px);
+			q.x += (vnoise(uv * 4.0) - 0.5) * 1.6;   // (no rows as on a fish)
+			float row = floor(q.y), fr = q.y - row;
+			float x = (fract(q.x + 0.5 * mod(row, 2.0)) - 0.5) * 2.0;
+			float tip = abs(x) * (0.55 + 0.4 * abs(x));
+			if (fr < tip) {
+				row -= 1.0; fr += 1.0;
+				x = (fract(q.x + 0.5 * mod(row, 2.0)) - 0.5) * 2.0;
+				tip = abs(x) * (0.55 + 0.4 * abs(x));
+			}
+			float id = hash21(vec2(floor(q.x + 0.5 * mod(row, 2.0)), row));
+			float under = smoothstep(0.55, 1.5, fr + abs(x) * 0.35);   // the dark where it comes out from below the next
+			float vein = 1.0 - smoothstep(0.03, 0.1 + px * 9.0, abs(x));
+			d = 1.0 + (0.12 + (id - 0.5) * 0.34 - 0.5 * under + 0.14 * vein + 0.1 * (1.0 - smoothstep(0.0, 0.16, fr - tip))) * ls;
+			c *= mix(vec3(1.0), mix(vec3(0.88, 1.0, 0.98), vec3(1.14, 1.04, 0.86), id), ls);
+			g = vec2(-sign(x) * 0.22, 0.18 * (id - 0.5)) * ls;
+			rough = 0.8; spec = 0.2; rim = 0.14;
 		} else if (m == 34) { // rope, and bindings of rattan and cane: strands laid round one another
 			float rs = seen(30.0, px);
 			float t = (uv.x + uv.y) * 30.0;

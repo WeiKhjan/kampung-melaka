@@ -40,11 +40,12 @@ for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/c
 | IRON | 38 | hoes, anvils, pots of iron, nails, hinges, cannon | bright blades (GOLD) |
 | BARK | 50 | trunks, buttresses, boughs, roots; the sawn face of a trunk (the cap of a `lathe`): year rings | sawn timber (WOOD) |
 | PALM | 51 | the stem of a coconut or an areca palm: a ring for every fallen leaf | other trees (BARK) |
+| LEAFAGE | 52 | the crown of a tree, a bush or a hedge behind its loose leaves: pointed leaves lapped over each other | single leaves (LEAF) |
 | SKIN | 19 | faces and hands: no grain on them | everything else |
 
 STONE 4, TILE 5, GLOW 6, FIRE 7, PADDY 10, PLASTER 11, BRICK 12, SHINGLE 13, CARVE 14, FLAME 18, CRAG 20 are as they were.
 LEAF (100, and 101 for the rice) goes to the double-sided surface and stays the last. The ids 21 and 22 are left free.
-New kinds go after 51; ids are never changed.
+New kinds go after 52; ids are never changed.
 
 ## Which way it runs
 
@@ -54,6 +55,7 @@ New kinds go after 51; ids are never changed.
 - STRIPE runs along v. CLAY has its rings round the axis of a `lathe` or `cyl`.
 - BAMBOO on something round is one culm along v; on something flat it is split culms side by side, running along u.
 - BARK runs along v, PALM has its rings across it (12 to a unit; give each piece of a stem a whole number of them).
+- LEAFAGE spreads from the top down (`Coat.flat`), its leaves 9 across and 7 along to a unit.
 - ROPE is the same both ways.
 - A ball (`sph`) has its poles above and below. On an animal the coat runs from the nose to the tail:
   `Coat.lay(b, from)` after the ball puts it so, and `Coat.flat(b, from)` lays a pattern on top of a rough lump.
