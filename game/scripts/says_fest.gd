@@ -481,7 +481,7 @@ const LINES := {
 		["这道菜，我要再添。", "I'll have more of this one.", "Yang ini saya nak tambah."],
 		["慢慢吃，菜还多着。", "Eat slowly. There's plenty more.", "Makan perlahan. Lauk banyak lagi."],
 		["坐过来，这里还有位子。", "Sit here. There's room.", "Duduk sini. Ada tempat."],
-		["吃饱了，才撑得到看烟花。", "Eat up, or you won't last till the fireworks.", "Makan kenyang, baru larat tunggu bunga api."],
+		["吃饱了，晚上才有精神。", "Eat up, there's a long evening ahead.", "Makan kenyang, malam masih panjang."],
 	],
 	"part_watch": [
 		["跳得真好！", "How well they dance!", "Pandai sungguh mereka menari!"],

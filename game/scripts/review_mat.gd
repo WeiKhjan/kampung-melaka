@@ -81,6 +81,13 @@ static func strip(m: Node, spec: String, file: String) -> void:
 			m.rig.target = Vector3(a.mid.x + (float(s[6]) if s.size() > 6 else 0.0), 0, a.mid.z + (float(s[7]) if s.size() > 7 else 0.0))
 			m.rig._has_goal = false
 			m.rig.zoom = float(s[4]) if s.size() > 4 and s[4] != "" else 3.2
+			if m.arg("event") != "":   # (as the camera of an event frames it)
+				m.moments.eye.go(a.where, 6.0)
+				for e in 40:
+					m.moments.eye.tick(0.1)
+				m.rig.target = m.rig._goal
+				m.rig.zoom = m.moments.eye._zoom
+				m.rig._has_goal = false
 			m.rig.refresh()
 			for e in 2 if q > 0 else 8:
 				await RenderingServer.frame_post_draw
