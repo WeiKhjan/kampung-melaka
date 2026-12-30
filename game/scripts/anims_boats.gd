@@ -22,7 +22,7 @@ const PULL := 2.1         # ...and of the oars
 const TIP := 0.29         # from the grip of the paddle to the end of its blade (ModelsStage.boat_paddle)
 
 static func install() -> void:
-	AnimsStage.install()   # (the paddle is made there)
+	Anim.register_item("boat_paddle", ModelsStage.mesh.bind("boat_paddle"), "r")   # (as in AnimsStage, which comes only with a festival)
 	for s in 2:
 		var side: String = ["r", "l"][s]
 		var it := {side: "boat_paddle"}
