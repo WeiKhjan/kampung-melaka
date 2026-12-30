@@ -1521,7 +1521,7 @@ func mark_ferry() -> void:
 			if ferry.has(c) or water_dist(p.x, p.y) > -0.25:
 				continue
 			var lean := 0.03 * sin(t.x * 1.7 + t.y * 2.3)
-			b.tube(PackedVector3Array([Vector3(p.x, WATER_Y - 0.3, p.y), Vector3(p.x + lean, 0.3, p.y - lean)]), 0.014, cane, MB.COL, 5)
+			b.tube(PackedVector3Array([Vector3(p.x, WATER_Y - 0.3, p.y), Vector3(p.x + lean, 0.3, p.y - lean)]), 0.014, cane, MB.BAMBOO, 5)
 			b.box(0.012, 0.07, 0.13, p.x + lean, 0.26, p.y - lean + 0.07, [Color(0.86, 0.2, 0.16), Color(0.95, 0.8, 0.25), Color(0.9, 0.9, 0.86)][(t.x + t.y) % 3], MB.COL)
 			break
 	_lane_marks = b.instance()
@@ -1559,7 +1559,9 @@ func _build_bridges() -> void:
 		for k in n:
 			var x := x0 + ln * (k + 0.5) / n
 			var tilt := atan2(deck.call(x + 0.06) - deck.call(x - 0.06), 0.12)
-			b.box(ln / n * 0.9, 0.035, 0.82 + rng.randf_range(0.0, 0.05), x, deck.call(x) - 0.018, z + rng.randf_range(-0.012, 0.012), wood.darkened(rng.randf_range(0.0, 0.25)), MB.COL, Vector3(0, 0, tilt), 0.3)
+			var from := b.mark()
+			b.box(ln / n * 0.9, 0.035, 0.82 + rng.randf_range(0.0, 0.05), x, deck.call(x) - 0.018, z + rng.randf_range(-0.012, 0.012), wood.darkened(rng.randf_range(0.0, 0.25)), MB.WOOD, Vector3(0, 0, tilt), 0.3)
+			b.pattern(from, 1.0, true)   # the grain runs along the plank
 		var np := maxi(5, int(round(ln / 0.95)))
 		for s: float in [-0.4, 0.4]:
 			var beam := PackedVector3Array()
@@ -1569,45 +1571,45 @@ func _build_bridges() -> void:
 				var y: float = deck.call(x)
 				beam.append(Vector3(x, y - 0.06, z + s * 0.86))
 				rail.append(Vector3(x, y + 0.31, z + s))
-				b.box(0.05, 0.4, 0.05, x, y - 0.04, z + s, dark, MB.COL)
-				b.hip(0.085, 0.04, 0.085, x, y + 0.36, z + s, dark.lightened(0.15), 0.0, false, MB.COL)
-			b.tube(beam, 0.04, dark, MB.COL, 4, -1.0, 0.3)
-			b.tube(rail, 0.02, wood.lightened(0.08), MB.COL, 4, -1.0, 0.3)
+				b.box(0.05, 0.4, 0.05, x, y - 0.04, z + s, dark, MB.WOOD)
+				b.hip(0.085, 0.04, 0.085, x, y + 0.36, z + s, dark.lightened(0.15), 0.0, false, MB.WOOD)
+			b.tube(beam, 0.04, dark, MB.WOOD, 4, -1.0, 0.3)
+			b.tube(rail, 0.02, wood.lightened(0.08), MB.WOOD, 4, -1.0, 0.3)
 			for k in np - 1:
 				var p0 := rail[k]
 				var p1 := rail[k + 1]
-				b.tube(PackedVector3Array([p0 + Vector3(0, -0.04, 0), p1 + Vector3(0, -0.27, 0)]), 0.011, wood, MB.COL, 3, -1.0, 0.3, false)
-				b.tube(PackedVector3Array([p0 + Vector3(0, -0.27, 0), p1 + Vector3(0, -0.04, 0)]), 0.011, wood, MB.COL, 3, -1.0, 0.3, false)
+				b.tube(PackedVector3Array([p0 + Vector3(0, -0.04, 0), p1 + Vector3(0, -0.27, 0)]), 0.011, wood, MB.WOOD, 3, -1.0, 0.3, false)
+				b.tube(PackedVector3Array([p0 + Vector3(0, -0.27, 0), p1 + Vector3(0, -0.04, 0)]), 0.011, wood, MB.WOOD, 3, -1.0, 0.3, false)
 			# piles standing in the river
 			for px: float in [x0 + ln * 0.3, x0 + ln * 0.7]:
-				b.cyl(0.042, 0.055, 0.78, px, -0.65, z + s * 0.92, dark.darkened(0.15), MB.COL, 6)
+				b.cyl(0.042, 0.055, 0.78, px, -0.65, z + s * 0.92, dark.darkened(0.15), MB.WOOD, 6)
 			# lanterns on the end posts
 			for px: float in [x0 + 0.06, x1 - 0.06]:
 				if (s > 0.0) == (px > x0 + 1.0):
 					_bridge_lantern(b, px, deck.call(px) + 0.38, z + s, dark)
 		for px: float in [x0 + ln * 0.3, x0 + ln * 0.7]:
-			b.box(0.05, 0.05, 0.86, px, -0.02, z, dark, MB.COL)
+			b.box(0.05, 0.05, 0.86, px, -0.02, z, dark, MB.WOOD)
 		if row == 0:
 			# little thatched shelter over the middle of the span
 			var cx := (x0 + x1) * 0.5
 			for sx: float in [-0.42, 0.42]:
 				for s: float in [-0.4, 0.4]:
-					b.cyl(0.022, 0.028, 0.95, cx + sx, 0.08, z + s, dark, MB.COL, 5)
-				b.box(0.035, 0.04, 0.9, cx + sx, 0.98, z, dark, MB.COL)
+					b.cyl(0.022, 0.028, 0.95, cx + sx, 0.08, z + s, dark, MB.WOOD, 5)
+				b.box(0.035, 0.04, 0.9, cx + sx, 0.98, z, dark, MB.WOOD)
 			for s: float in [-0.4, 0.4]:
-				b.box(0.95, 0.04, 0.035, cx, 0.98, z + s, dark, MB.COL)
+				b.box(0.95, 0.04, 0.035, cx, 0.98, z + s, dark, MB.WOOD)
 			b.roof(1.24, 0.4, 1.16, cx, 0.99, z, MB.C("a08a5a"), false, 0.4, 0.12, 0.05, 0.045)
-			b.box(1.1, 0.03, 0.05, cx, 1.375, z, dark, MB.COL)
+			b.box(1.1, 0.03, 0.05, cx, 1.375, z, dark, MB.WOOD)
 			for sx: float in [-0.62, 0.62]:   # crossed finials (silang gunting)
 				for s: float in [-1.0, 1.0]:
-					b.box(0.025, 0.24, 0.03, cx + sx, 1.45, z, dark, MB.COL, Vector3(s * 0.5, 0, 0))
+					b.box(0.025, 0.24, 0.03, cx + sx, 1.45, z, dark, MB.WOOD, Vector3(s * 0.5, 0, 0))
 			_bridge_lantern(b, cx + 0.42, 0.72, z + 0.46, dark)
 		add_child(b.instance())
 
 func _bridge_lantern(b: MB, x: float, y: float, z: float, frame: Color) -> void:
-	b.box(0.13, 0.02, 0.13, x, y, z, frame)
+	b.box(0.13, 0.02, 0.13, x, y, z, frame, MB.WOOD)
 	b.cyl(0.07, 0.05, 0.13, x, y + 0.02, z, MB.C("ffbe5c"), MB.GLOW, 6, Vector3.ZERO, 0.0)
-	b.hip(0.2, 0.08, 0.2, x, y + 0.15, z, frame, 0.0, false, MB.COL)
+	b.hip(0.2, 0.08, 0.2, x, y + 0.15, z, frame, 0.0, false, MB.WOOD)
 
 # ---------- plants ----------
 
@@ -1709,9 +1711,9 @@ func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> vo
 			for i in 2 + variant:
 				var a := rng.randf_range(0.0, TAU)
 				var p := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.05, 0.22)
-				b.sph(0.062, p.x, 0.03, p.z, Props._g("8a6a44").lerp(Props._g("6b5136"), rng.randf()), MB.COL, Vector3(1.25, 0.62, 0.9), 6, 4, 0.3, i + 3, 0.4)
-				b.sph(0.034, p.x + 0.015, 0.05, p.z, Props._g("c9ad7c"), MB.COL, Vector3(1.2, 0.5, 0.85), 5, 3)   # the pale fibre inside
-			b.tube(PackedVector3Array([Vector3(-0.3, 0.015, 0.12), Vector3(-0.05, 0.03, 0.2), Vector3(0.24, 0.02, 0.24)]), 0.02, Props._g("9c9080"), MB.COL, 4, 0.008, 0.3)
+				b.sph(0.062, p.x, 0.03, p.z, Props._g("8a6a44").lerp(Props._g("6b5136"), rng.randf()), MB.HAIR, Vector3(1.25, 0.62, 0.9), 6, 4, 0.3, i + 3, 0.4)
+				b.sph(0.034, p.x + 0.015, 0.05, p.z, Props._g("c9ad7c"), MB.HAIR, Vector3(1.2, 0.5, 0.85), 5, 3)   # the pale fibre inside
+			b.tube(PackedVector3Array([Vector3(-0.3, 0.015, 0.12), Vector3(-0.05, 0.03, 0.2), Vector3(0.24, 0.02, 0.24)]), 0.02, Props._g("9c9080"), MB.BARK, 4, 0.008, 0.3)
 		"pebbles":
 			for i in 5:
 				var s := rng.randf_range(0.018, 0.05)
@@ -1722,7 +1724,7 @@ func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> vo
 				var x := -0.2 + i * 0.055
 				for sg: float in [-1.0, 1.0]:
 					Props._leaf(b, Vector3(x, 0.022, 0), Vector3(x + 0.09, 0.012, sg * (0.15 - absf(i - 4) * 0.022)), Vector3(0.012, 0, 0), Vector3.UP, Props._g("8a7340"), Props._g("b39a5c"), 0.3)
-			b.cyl(0.006, 0.01, 0.56, p0.x, p0.y, 0, Props._g("8d7447"), MB.COL, 3, Vector3(0, 0, -PI * 0.5))
+			b.cyl(0.006, 0.01, 0.56, p0.x, p0.y, 0, Props._g("8d7447"), MB.BARK, 3, Vector3(0, 0, -PI * 0.5))
 
 ## First entry of a [cumulative chance, kind] table that covers r ("" when none does).
 static func _pick(table: Array, r: float) -> String:
@@ -2449,7 +2451,7 @@ func _build_terraces(b: MB, rng: RandomNumberGenerator) -> void:
 	b.at(TERRACE[0], float(TERRACE[3]) * TERRACE[4], 0.6, 0.2, 0.95)
 	for s: float in [-0.3, 0.3]:
 		for q: float in [-0.25, 0.25]:
-			b.cyl(0.025, 0.03, 0.62, s, 0, q, Props._g("6e4f34"), MB.COL, 5)
+			b.cyl(0.025, 0.03, 0.62, s, 0, q, Props._g("6e4f34"), MB.WOOD, 5)
 	b.box(0.7, 0.04, 0.6, 0, 0.2, 0, Props._g("a97f50"), MB.WOOD)
 	b.roof(0.98, 0.36, 0.92, 0, 0.6, 0, MB.C("a08a5a"), false, 0.35, 0.08, 0.04, 0.04)
 	b.reset()
@@ -2524,8 +2526,8 @@ func _skerries(b: MB, rng: RandomNumberGenerator, list: Array, col: Color) -> vo
 
 func _drift_log(b: MB, x: float, z: float) -> void:
 	x *= K
-	b.tube(PackedVector3Array([Vector3(x, -0.12, z), Vector3(x + 0.8, 0.02, z + 0.2), Vector3(x + 1.7, 0.16, z + 0.1)]), 0.11, Props._g("77583c"), MB.COL, 6, 0.06, 0.4)
-	b.tube(PackedVector3Array([Vector3(x + 0.9, 0.0, z + 0.2), Vector3(x + 1.2, 0.3, z - 0.1)]), 0.04, Props._g("77583c"), MB.COL, 4, 0.02, 0.4)
+	b.tube(PackedVector3Array([Vector3(x, -0.12, z), Vector3(x + 0.8, 0.02, z + 0.2), Vector3(x + 1.7, 0.16, z + 0.1)]), 0.11, Props._g("77583c"), MB.BARK, 6, 0.06, 0.4)
+	b.tube(PackedVector3Array([Vector3(x + 0.9, 0.0, z + 0.2), Vector3(x + 1.2, 0.3, z - 0.1)]), 0.04, Props._g("77583c"), MB.BARK, 4, 0.02, 0.4)
 
 # ---------- Taman Negara ----------
 
@@ -2655,8 +2657,8 @@ func _landmarks_kinabatangan() -> void:
 		for k in 6:
 			var a := TAU * k / 6.0
 			var p := at + Vector2(cos(a), sin(a) * 0.6) * 0.42
-			b.cyl(0.012, 0.016, 0.62, p.x, WATER_Y - 0.22, p.y, cane.darkened(rng.randf() * 0.2), MB.COL, 4)
-		b.torus(0.42, 0.008, at.x, WATER_Y + 0.2, at.y, cane, MB.COL, 10, 3, Vector3.ZERO, TAU, 0.2)
+			b.cyl(0.012, 0.016, 0.62, p.x, WATER_Y - 0.22, p.y, cane.darkened(rng.randf() * 0.2), MB.BAMBOO, 4)
+		b.torus(0.42, 0.008, at.x, WATER_Y + 0.2, at.y, cane, MB.BAMBOO, 10, 3, Vector3.ZERO, TAU, 0.2)
 	for p: Array in [[16.6, 16.4, 0.5], [31.4, 21.0, -0.5], [20.6, 32.3, 1.3], [36.4, 27.0, 0.3], [11.8, 36.0, -0.2]]:
 		if water_dist(p[0] * K, p[1] * K) > -0.25:
 			continue
@@ -2686,8 +2688,8 @@ func _landmarks_cameron() -> void:
 			continue
 		for k in 3:
 			var at := Vector2(p[0], p[1]) * K + Vector2(0.22 * k, 0.12 * (k % 2))
-			b.cyl(0.085, 0.06, 0.13, at.x, _look_h(at.x, at.y), at.y, Props._g("c4a060").darkened(0.08 * k), MB.COL, 8)
-			b.cyl(0.075, 0.075, 0.03, at.x, _look_h(at.x, at.y) + 0.12, at.y, Props._g("4f8a3a"), MB.COL, 8)
+			b.cyl(0.085, 0.06, 0.13, at.x, _look_h(at.x, at.y), at.y, Props._g("c4a060").darkened(0.08 * k), MB.WEAVE, 8)
+			b.cyl(0.075, 0.075, 0.03, at.x, _look_h(at.x, at.y) + 0.12, at.y, Props._g("4f8a3a"), MB.LEAF, 8)
 	_skerries(b, rng, [[12.0, 42.0 + 3.4, 0.45], [12.8, 42.0 + 3.9, 0.28], [41.0, 42.0 + 3.0, 0.4]], Props._g("7d7a72"))
 	_drift_log(b, 24.6, SEA_Z + 2.2 * K)
 	add_child(b.instance())
@@ -2773,8 +2775,8 @@ func _landmarks_chini() -> void:
 		for k in 6:
 			var a := TAU * k / 6.0
 			var p := at + Vector2(cos(a), sin(a) * 0.6) * 0.42
-			b.cyl(0.012, 0.016, 0.62, p.x, WATER_Y - 0.22, p.y, cane.darkened(rng.randf() * 0.2), MB.COL, 4)
-		b.torus(0.42, 0.008, at.x, WATER_Y + 0.2, at.y, cane, MB.COL, 10, 3, Vector3.ZERO, TAU, 0.2)
+			b.cyl(0.012, 0.016, 0.62, p.x, WATER_Y - 0.22, p.y, cane.darkened(rng.randf() * 0.2), MB.BAMBOO, 4)
+		b.torus(0.42, 0.008, at.x, WATER_Y + 0.2, at.y, cane, MB.BAMBOO, 10, 3, Vector3.ZERO, TAU, 0.2)
 	for p: Array in [[26.6, 18.6, 0.5], [34.6, 23.6, -0.5], [36.0, 28.2, 1.3], [31.0, 23.4, 0.3], [24.4, 23.6, -0.2]]:
 		if water_dist(p[0] * K, p[1] * K) > -0.3:
 			continue
@@ -2926,9 +2928,9 @@ func _build_slab_dressing() -> void:
 		for q in 5:
 			var t := q / 4.0
 			pts.append(Vector3(N + 0.012 + 0.03 * sin(t * 7.0 + k), -0.08 - ln * t, z + drift * t + sin(t * 6.0 + k) * 0.08))
-		b.tube(pts, rng.randf_range(0.03, 0.06) if k < big else 0.022, Props._g("8a6a48").darkened(rng.randf() * 0.25), MB.COL, 4, 0.006, 0.4, false)
+		b.tube(pts, rng.randf_range(0.03, 0.06) if k < big else 0.022, Props._g("8a6a48").darkened(rng.randf() * 0.25), MB.BARK, 4, 0.006, 0.4, false)
 		if k < big:
-			b.tube(PackedVector3Array([pts[2], pts[2] + Vector3(0.01, -0.22, 0.2 * signf(drift)), pts[2] + Vector3(0, -0.4, 0.26 * signf(drift))]), 0.018, Props._g("8a6a48"), MB.COL, 3, 0.005, 0.4, false)
+			b.tube(PackedVector3Array([pts[2], pts[2] + Vector3(0.01, -0.22, 0.2 * signf(drift)), pts[2] + Vector3(0, -0.4, 0.26 * signf(drift))]), 0.018, Props._g("8a6a48"), MB.BARK, 3, 0.005, 0.4, false)
 	# a forgotten blue-and-white jar and some coins, waiting for an archaeologist
 	b.lathe(PackedVector2Array([Vector2(0.1, 0), Vector2(0.2, 0.14), Vector2(0.19, 0.28), Vector2(0.08, 0.38), Vector2(0.11, 0.44)]), N - 0.05, -1.5, N * 0.46, Props._g("4f7fc0"), MB.GLAZE, 10, Vector3(0.5, 0, -0.3))
 	b.torus(0.197, 0.012, N - 0.01, -1.3, N * 0.46 + 0.12, Props._g("eef2ee"), MB.GLAZE, 12, 4, Vector3(0.5, 0, -0.3))

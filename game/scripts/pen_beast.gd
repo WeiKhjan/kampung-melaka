@@ -1511,7 +1511,7 @@ func _show_rope(n: Node3D) -> void:
 	if rope == null:
 		rope = MeshInstance3D.new()
 		var m := MB.new()
-		m.cyl(0.004, 0.004, 1.0, 0, 0, 0, Models.W_ROPE, MB.COL, 4, Vector3(PI * 0.5, 0, 0))
+		m.cyl(0.004, 0.004, 1.0, 0, 0, 0, Models.W_ROPE, MB.ROPE, 4, Vector3(PI * 0.5, 0, 0))
 		rope.mesh = m.build()
 		rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(rope)

@@ -71,13 +71,13 @@ static func _tassel() -> ArrayMesh:
 
 static func _lamp() -> ArrayMesh:
 	var b := MB.new()
-	b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.057, 0.019), Vector2(0.063, 0.036), Vector2(0.054, 0.036), Vector2(0.036, 0.02)]), 0, 0, 0, Color(0.72, 0.24, 0.09), MB.COL, 14)
+	b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.057, 0.019), Vector2(0.063, 0.036), Vector2(0.054, 0.036), Vector2(0.036, 0.02)]), 0, 0, 0, Color(0.72, 0.24, 0.09), MB.CLAY, 14)
 	b.torus(0.061, 0.004, 0, 0.036, 0, GOLD, MB.GOLD)
 	b.cyl(0.055, 0.05, 0.005, 0, 0.024, 0, Color(0.94, 0.49, 0.07), MB.GLAZE, 14)
 	for i in 12:
 		var a := i * TAU / 12
 		b.sph(0.006, sin(a) * 0.056, 0.021, cos(a) * 0.056, GOLD, MB.GOLD, Vector3.ONE, 5, 3)
-	b.tube(PackedVector3Array([Vector3(0, 0.027, 0.025), Vector3(0, 0.045, 0.058)]), 0.006, Color(0.37, 0.16, 0.05))
+	b.tube(PackedVector3Array([Vector3(0, 0.027, 0.025), Vector3(0, 0.045, 0.058)]), 0.006, Color(0.37, 0.16, 0.05), MB.CLAY)
 	return b.build()
 
 static func _wick() -> ArrayMesh:

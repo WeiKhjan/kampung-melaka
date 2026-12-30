@@ -1522,6 +1522,8 @@ func _heard(u: Unit) -> void:
 	for e: Array in l:
 		var p: float = e[0]
 		if (a < p and p <= r.ph) or (r.ph < a - 0.5 and (p > a or p <= r.ph)):
+			if e.size() > 3 and not sfx.chance(float(e[3])):
+				continue   # (a sound that comes only now and then)
 			sfx.play_at(e[1], u.node.position, float(e[2]) * 0.8)
 
 const NO_SOUND := []
