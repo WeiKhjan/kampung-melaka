@@ -100,10 +100,10 @@ static func _waits(t: Dictionary) -> bool:
 			return false
 	return true
 
-## The meshes there are: the makers of ModelsStage and ModelsFest by name.
+## The meshes there are: the makers of ModelsStage, ModelsFest and ModelsRaya by name.
 static func _made() -> Dictionary:
 	var out := {}
-	for s: Script in [ModelsStage as Script, ModelsFest as Script]:
+	for s: Script in [ModelsStage as Script, ModelsFest as Script, ModelsRaya as Script]:
 		for f: Dictionary in s.get_script_method_list():
 			out[f["name"]] = true
 			out[str(f["name"]).trim_prefix("_")] = true

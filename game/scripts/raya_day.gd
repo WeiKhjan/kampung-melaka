@@ -256,6 +256,13 @@ static func doors(f: Festival, near: Vector2) -> Array[Game.Bld]:
 		out.push_front(out.pop_at(best))
 	return out
 
+## Of which people somebody is who lives there.
+static func _lives(f: Festival, b: Game.Bld) -> String:
+	for u: Agents.Unit in f.g.agents.folk:
+		if u.home == b:
+			return u.comm
+	return "melayu"
+
 static func shares(f: Festival) -> Festival.Act:
 	var g := ground(f)
 	var a := Shares.new()
@@ -305,7 +312,7 @@ static func shares(f: Festival) -> Festival.Act:
 			[t + 3.4, "tm_offer", {"to": stand, "a": RayaNights.toward(stand, door), "it": {"both": "ry_basket_full" if k > 0 else "ry_parcel"}, "walk": "carry", "speed": 1.2, "aim": RayaNights.v3(stand + way * 0.2, 0.26), "drop": 1.5}],
 			[t + 7.0, "talk", {"to": back, "a": RayaNights.toward(back, a.at(0, 0.3))}]])
 		if k == 0:   # the door that comes first: somebody old, alone
-			a.marks.append(RayaNights.who("alone", door, stand, "wait", {"old": true, "fem": 1}))
+			a.marks.append(RayaNights.who("alone", door, stand, "wait", {"who": "elder", "comm": [_lives(f, b)]}))
 			var there := t   # (900 s: until whoever brings it stands before the door, see stage)
 			a.score["alone"] = [[0.0, "wait", {"to": door, "a": RayaNights.toward(door, stand)}], [there + 900.0, "ry_receive", {"aim": RayaNights.v3(door - way * 0.16, 0.26)}], [there + 909.0, "wave", {"it": {"l": ""}}], [there + 914.0, "wait"]]
 			a.doors = [door, stand]
@@ -362,13 +369,16 @@ static func soup(f: Festival) -> Festival.Act:
 	var cl: Array = [[0.0, "tm_stir", {"aim": RayaNights.v3(KAWAH, 0.13)}]]
 	var ml: Array = [[0.0, "tm_wait", {"a": RayaNights.toward(maid, KAWAH)}]]
 	var n := 4 if Prefs.low else 5
+	var come: Array = GUESTS.filter(func(e: Array) -> bool: return e[0] == "melayu" or not f.homes([e[0]]).is_empty())   # of the peoples that live here
+	while come.size() < n:
+		come.append(["melayu", come.size() % 2])
 	for k in n:
-		var e: Array = GUESTS[k]
+		var e: Array = come[k]
 		var seat := Vector2(0.42, 2.26 + 0.33 * k)
 		var r := "g%d" % k
 		var t := 4.0 + k * DISH
 		var veg: bool = e[0] == "india"
-		a.marks.append(RayaNights.who(r, seat, KAWAH, "sit_floor", {"who": "own" if k == 0 else "any", "comm": [e[0]], "fem": e[1]} if k > 0 else {"fem": 0, "old": true}))
+		a.marks.append(RayaNights.who(r, seat, KAWAH, "sit_floor", {"comm": [e[0]], "fem": e[1]} if e[0] != "melayu" else {"fem": e[1], "old": k == 0}))
 		cl.append([t, "ry_scoop", {"aim": RayaNights.v3(KAWAH, 0.13), "at2": KAWAH + Vector2(-0.26, -0.06)}] if not veg else [t, "tm_stir", {"aim": RayaNights.v3(KAWAH, 0.13)}])
 		cl.append([t + 3.0, "tm_stir", {"aim": RayaNights.v3(KAWAH, 0.13)}])
 		var by := seat + Vector2(0.4, -0.06)

@@ -66,7 +66,7 @@ class Kampung extends Staged.Tale:
 	func _ours() -> void:
 		var taken := {}
 		for k: Dictionary in todo:
-			if k.get("who", "own") != "own" or k.has("u"):
+			if k.get("who", "own") != "own" or k.has("u") or k.has("comm"):
 				continue
 			var old: bool = k.get("old", false)
 			var best: Agents.Unit = null
