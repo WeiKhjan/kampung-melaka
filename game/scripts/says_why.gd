@@ -1,0 +1,827 @@
+class_name SaysWhy
+extends RefCounted
+## The small conversations that explain a feast: somebody asks why a thing is done, one of those whose feast it is
+## answers, and now and then there is one more turn. FestTalk plays them near the thing they are about; this is only
+## the words. docs/FEST_TALK.md tells where each custom was read up.
+##
+## Adding or changing one (this table is the only place):
+##   A talk hangs on what is to be seen by the names in its "see". Whoever renames an animation or a mesh, splits a
+##   mesh into stages or replaces a scene, puts the new names here (all the stages at which it may be spoken), and the
+##   talk goes on as before; --check=talk says which name no longer exists. For a new scene, write a talk with
+##   "see": ["the_animation"] or ["=the_mesh"] under the feast's id. The two who say it must be
+##   doing something one can talk at: an animation new to the game goes into CALM, BUSY or WALKS in FestTalk as well,
+##   or its people stay silent. Festival.about(act, ...) and Act.key work too: "see": ["#key"]. Explain only what is there to be seen or is known by everybody of that
+##   feast. A talk about a scene still to be built may wait under a name listed in TO_COME: it is silent until
+##   something of that name is there; then take the name off the list.
+##   Besides the feasts of Festival.CAL there are "wedding" and "birth", for anybody's, and "wedding_<community>".
+##
+## A talk is  {"id"    its name within the feast
+##             "at"    "day" (left out) or "eve": the afternoon and evening before
+##             "see"   what must be near, any one of these: what somebody is doing (an animation), "=mesh" for a
+##                     thing set out in the scene, "#key" for a scene by its key or topic,
+##                     "@id" for a building, "@decor" for a house dressed for the feast.
+##                     Left out: it can be spoken anywhere on that day
+##             "who"   the two who speak, the one who begins first: "k" a child, "g" a neighbour of another
+##                     community, "h" somebody whose feast it is, "a" anybody. Left out: "ah"
+##             "night" true: only once the lamps are lit
+##             "soft"  true: quiet enough for a burial ground (no exclamation, no joke)
+##             "say"   two to four lines [中文, English, Bahasa Melayu], the two speaking in turn}
+##
+## A line is at most three rows of the bubble. Each language says it in its own way, not word for word. They tell what
+## people do and what it means to them; nothing here quotes scripture, imitates a prayer or judges anybody. What is a
+## tale is called a tale, and what differs from house to house is said softly. For a native reader of each community
+## to go over, like the rest of the talk.
+
+## Names in "see" that nothing in the game bears yet:
+##   gawai_gong   the late gong on the eve of Gawai, the headman raising the cup of long life
+const TO_COME: Array[String] = ["gawai_gong"]
+
+const TALKS := {
+	# ---------- Hungry Ghost month ----------
+	"ghost": [
+		{"id": "front_row", "see": ["=puppet_booth"], "say": [
+			["最前面那一排，怎么没有人坐？", "Why does nobody sit in the front row?", "Kenapa barisan depan tu tak ada orang duduk?"],
+			["那是留给“好兄弟”的，就是没有家人惦记的游魂。", "It is kept for the \"good brothers\", wandering spirits with no family.", "Itu untuk \"saudara baik\", roh merantau yang tiada keluarga."],
+			["原来他们也来看戏。", "So they come to see the play as well.", "Rupanya mereka pun datang menonton."],
+			["我们是这么相信的。请他们看一出戏，是一份好心。", "So we believe. To invite them is a small kindness.", "Itu kepercayaan kami. Menjemput mereka tanda ihsan."],
+		]},
+		{"id": "good_brothers", "say": [
+			["为什么叫他们“好兄弟”？", "Why do you call them \"good brothers\"?", "Kenapa dipanggil \"saudara baik\"?"],
+			["叫得客气，是尊重。没有人惦记的，我们来惦记。", "It is a polite name. Nobody else remembers them, so we do.", "Itu panggilan hormat. Tiada orang mengenang mereka, jadi kami kenang."],
+		]},
+		{"id": "joss_paper", "see": ["paper_burn", "joss_feed", "joss_stir", "joss_fold"], "say": [
+			["为什么要烧这些纸？", "Why is the paper burnt?", "Kenapa kertas ni dibakar?"],
+			["烧给祖先，也烧给没有子孙的，愿他们那边什么都不缺。", "For our forebears, and for those with no children, so they want for nothing.", "Untuk nenek moyang, dan yang tiada waris, supaya cukup serba-serbi."],
+			["连不认识的也烧？", "Even for people you never knew?", "Untuk yang tak dikenali pun?"],
+			["嗯。谁都该有人记得。", "Yes. Everybody should be remembered by someone.", "Ya. Setiap orang patut ada yang mengingati."],
+		]},
+		{"id": "food", "see": ["=ghost_table"], "say": [
+			["门口摆了饭菜，是请谁吃的？", "Who is the food at the door for?", "Makanan di depan pintu tu untuk siapa?"],
+			["请过路的“好兄弟”，让他们也吃顿饱饭。", "For the \"good brothers\" passing by, so they too have a full meal.", "Untuk \"saudara baik\" yang lalu, supaya mereka pun makan kenyang."],
+			["那过后呢？", "And afterwards?", "Lepas tu?"],
+			["拜过以后，很多人家会分着吃，不浪费。", "Many families share it out after. Nothing is wasted.", "Selepas itu, banyak keluarga makan bersama. Tak membazir."],
+		]},
+		{"id": "month", "say": [
+			["今天是什么日子？路上静静的。", "What day is it? The road is so quiet.", "Hari ini hari apa? Senyap saja jalan."],
+			["七月十五。老人家说，这个月先人和游魂都会回来走走。", "Our old folk say the departed come back to visit in this month.", "Kata orang tua, bulan ini roh orang yang dah pergi pulang menjenguk."],
+			["所以你们准备了这么多。", "So that is why you prepare so much.", "Patutlah banyak persiapan kamu."],
+			["自家的、别家的，这个月都记在心里。", "Our own and other people's, we keep them all in mind.", "Yang saudara, yang bukan, semua kami ingat."],
+		]},
+		{"id": "for_whom", "see": ["=puppet_booth"], "say": [
+			["这出戏是演给谁看的？", "Who is the play for?", "Wayang ni untuk siapa?"],
+			["先请看不见的客人，再请你我。来，坐后面。", "First for guests we cannot see, then for you and me. Come, sit behind.", "Tetamu yang tak nampak dulu, baru kita. Mari duduk di belakang."],
+			["坐后面也看得很清楚。", "One sees just as well from here.", "Dari belakang pun jelas."],
+		]},
+		{"id": "incense", "see": ["incense", "joss_pray", "=ghost_table"], "say": [
+			["门前为什么要插香？", "Why are joss sticks set before the door?", "Kenapa colok dicucuk di depan pintu?"],
+			["点一支香，是打个招呼，表示敬意。", "It is a way of greeting them, with respect.", "Itu cara kami menyapa mereka dengan hormat."],
+		]},
+	],
+	# ---------- Hari Raya Aidilfitri ----------
+	"raya": [
+		{"id": "ketupat", "at": "eve", "see": ["ketupat_weave"], "say": [
+			["叶子为什么要这样交叉地编？", "Why are the leaves crossed over and under like that?", "Kenapa daunnya dianyam bersilang-silang?"],
+			["老人家说，像我们的过错，你缠我，我缠你。", "The old folk say it's like our mistakes, all tangled together.", "Kata orang tua, macam salah silap kita, berselirat."],
+			["那里面的白米饭呢？", "And the white rice inside?", "Nasi putih di dalamnya pula?"],
+			["那是互相原谅以后的心，干干净净。", "That's the heart after forgiving one another. Clean again.", "Itulah hati selepas bermaafan. Putih bersih."],
+		]},
+		{"id": "lamps", "night": true, "at": "eve", "say": [
+			["为什么家家都点油灯？", "Why does every house light oil lamps?", "Kenapa semua rumah pasang pelita?"],
+			["斋月最后几晚，老一辈就爱把院子点亮，迎接开斋节。", "In the last nights of Ramadan our elders lit up the yard to welcome Raya.", "Akhir Ramadan, orang dulu suka terangkan halaman menyambut raya."],
+			["整个甘榜都亮了！", "The whole kampung is glowing!", "Terang sekampung!"],
+			["客人也不怕找不到门。", "And no guest can miss the door.", "Tetamu pun tak sesat cari pintu."],
+		]},
+		{"id": "cannon", "at": "eve", "see": ["cannon", "=meriam_buluh"], "say": [
+			["这竹筒炮，吓了我一跳！", "That bamboo cannon made me jump!", "Terkejut saya dengar meriam buluh tu!"],
+			["那是竹筒炮。孩子们盼了一整年，就为今晚响这几声。", "The children wait all year for this night. One bang means: Raya tomorrow!", "Setahun budak-budak tunggu malam ni. Dentum saja, esok raya!"],
+		]},
+		{"id": "lemang", "at": "eve", "see": ["=lemang"], "say": [
+			["竹筒里煮的是什么？", "What's cooking in the bamboo?", "Apa yang dimasak dalam buluh tu?"],
+			["糯米和椰浆，里头垫了香蕉叶，慢慢烤。", "Sticky rice and coconut milk, lined with banana leaf. Slow over the fire.", "Pulut dan santan, beralas daun pisang. Bakar perlahan-lahan."],
+			["要烤多久？", "How long does it take?", "Lama ke baru masak?"],
+			["急不得。转得勤，才熟得匀。来，你也来转！", "No rushing. Keep turning them. Here, you turn too!", "Jangan gopoh. Kena rajin pusing. Mari, tolong pusingkan!"],
+		]},
+		{"id": "forgive", "say": [
+			["为什么见了面，先请对方原谅？", "Why do you ask forgiveness when you meet?", "Kenapa bila berjumpa, minta maaf dulu?"],
+			["一年里难免说错话。今天说开了，心就轻了。", "A year is long, and we all say wrong things. Today we let them go.", "Setahun ni tentu ada tersilap kata. Hari ini kita lepaskan semuanya."],
+			["那我也要请你原谅。", "Then forgive me my faults too.", "Kalau begitu, maafkan saya juga."],
+			["我也是。好啦，吃糕点！", "And you mine. Now, have some kuih!", "Saya pun sama. Dah, jom makan kuih!"],
+		]},
+		{"id": "open_house", "who": "gh", "say": [
+			["谁都可以上你家吃饭吗？", "May just anybody come up and eat?", "Siapa-siapa pun boleh naik makan?"],
+			["来的都是客。过节要把门打开，旧朋新友都坐一坐。", "Whoever comes is a guest. At Raya the door stands open.", "Yang datang semuanya tetamu. Hari raya, pintu dibuka luas."],
+			["那我就不客气了。", "Then I won't be shy.", "Kalau begitu, saya tak segan-segan."],
+			["别客气，这才第一盘！", "Good. That's only your first plate!", "Jangan segan. Ini baru pinggan pertama!"],
+		]},
+		{"id": "elders", "see": ["salam_elder", "salam_receive"], "say": [
+			["为什么要先给长辈请安？", "Why do they greet the elders first?", "Kenapa bersalam dengan orang tua dulu?"],
+			["他们把我们带大。先谢过他们，再去玩。", "They raised us. First we thank them, then we play.", "Merekalah yang membesarkan kita. Hormat dulu, baru main."],
+		]},
+		{"id": "fasting", "say": [
+			["为什么叫“开斋节”？", "What is the feast for?", "Raya ni meraikan apa?"],
+			["我们白天不吃不喝，守了一整个月，今天圆满了。", "For a month we fasted from dawn to dusk. Today we give thanks.", "Sebulan kami berpuasa siang hari. Hari ini kami bersyukur."],
+			["一整个月！不饿吗？", "A whole month! Weren't you hungry?", "Sebulan! Tak lapar?"],
+			["饿啊。饿过，才懂得别人挨饿的苦。", "Oh yes. That's how one learns what hunger is to others.", "Laparlah. Baru kita faham susahnya orang yang lapar."],
+		]},
+		{"id": "graves", "soft": true, "see": ["grave_pray", "grave_tend", "strew"], "say": [
+			["开斋节早上，为什么来墓地？", "Why come to the graves on Raya morning?", "Kenapa ke kubur pada pagi raya?"],
+			["过节了，也来看看走了的亲人，为他们祈祷。", "On a feast day we visit those who have gone, and pray for them.", "Hari raya, kita ziarah dan doakan mereka yang telah pergi."],
+			["他们也还是一家人。", "They are still family.", "Mereka tetap keluarga."],
+		]},
+	],
+	# ---------- Hari Raya Haji ----------
+	"haji": [
+		{"id": "shares", "see": ["=meat_share"], "say": [
+			["这些肉是分给谁的？", "Who is all this meat for?", "Daging ni untuk siapa?"],
+			["自己家、亲友邻居，还有日子难过的人，都有份。", "For the family, for friends and neighbours, and for those in need.", "Untuk keluarga, saudara dan jiran, dan orang yang susah."],
+			["不吃牛肉的邻居呢？", "And neighbours who eat no beef?", "Jiran yang tak makan daging lembu?"],
+			["送他们别的，青菜糕点都好。过节不漏掉谁。", "They get something else from us. Nobody is left out.", "Kami hantar benda lain. Tak ada yang tertinggal."],
+		]},
+		{"id": "ibrahim", "say": [
+			["为什么今天要宰牲分肉？", "Why is there a sacrifice today?", "Kenapa hari ini ada korban?"],
+			["记念先知易卜拉欣，他连最心爱的也肯献出来。", "We remember the Prophet Ibrahim, ready to give up what he loved most.", "Mengenang Nabi Ibrahim yang rela menyerahkan yang paling disayangi."],
+			["所以你们也学着舍得。", "So you learn to give, too.", "Jadi kamu pun belajar memberi."],
+			["对，分了出去，才算过节。", "Yes. It's no feast until it's shared.", "Ya. Bila dikongsi, barulah raya."],
+		]},
+		{"id": "mecca", "say": [
+			["“哈芝”是什么意思？", "What does \"Haji\" mean?", "Apa maksud \"Haji\"?"],
+			["是去麦加朝圣。这时候各地的人都到了那里，我们在家一起过节。", "The journey to Mecca. The pilgrims are there, and we feast at home.", "Perjalanan ke Mekah. Mereka di sana sekarang, kita beraya di sini."],
+			["那条路一定很远。", "It must be a long way.", "Tentu jauh perjalanannya."],
+			["坐船要好几个月。愿他们平安回来。", "Months by ship. May they come home safe.", "Berbulan-bulan naik kapal. Semoga selamat pulang."],
+		]},
+		{"id": "first", "see": ["=meat_share"], "say": [
+			["为什么先送去那一家？", "Why does that house get its share first?", "Kenapa rumah tu dihantar dulu?"],
+			["他们今年过得不容易。最需要的，先送到。", "They've had a hard year. Those who need it most come first.", "Tahun ni susah bagi mereka. Yang paling perlu, kita dahulukan."],
+		]},
+	],
+	# ---------- Maulidur Rasul ----------
+	"maulid": [
+		{"id": "why_walk", "night": true, "say": [
+			["今晚为什么打着鼓游村？", "Why the walk with drums tonight?", "Kenapa berarak dengan kompang malam ni?"],
+			["今天记念先知穆罕默德诞生，我们一路走，一路唱颂他。", "It's the birth of the Prophet Muhammad. We walk and sing his praise.", "Hari lahir Nabi Muhammad. Kami berarak sambil berselawat."],
+			["我也可以跟着走吗？", "May I walk along?", "Boleh saya ikut?"],
+			["来吧，跟着走，站路边看，都欢迎。", "Come along, or watch from the side. You're welcome either way.", "Marilah. Nak ikut boleh, nak tengok pun boleh."],
+		]},
+		{"id": "kompang", "see": ["kompang_walk", "kompang"], "say": [
+			["这么多手鼓，怎么不会乱？", "So many drums. How do you keep together?", "Banyak kompang, macam mana tak berterabur?"],
+			["你打的，正好填进我空着的那一拍。", "Your beat falls into the gap in mine.", "Pukulan awak mengisi ruang kosong pukulan saya."],
+			["那一个人就打不成了。", "Then nobody can play it alone.", "Jadi seorang diri tak menjadilah."],
+			["对，要大家一起，才好听。", "Quite so. It takes all of us.", "Betul. Kena ramai-ramai, baru sedap."],
+		]},
+		{"id": "manggar", "see": ["banner_w"], "say": [
+			["那根花花的长杆是什么？", "What's that tall pole all in flowers?", "Tiang berbunga-bunga tu apa?"],
+			["叫“bunga manggar”，学椰子花的样子，有喜庆就举出来。", "Bunga manggar, made like coconut blossom. It goes with every happy day.", "Bunga manggar, macam mayang kelapa. Dibawa bila ada keraian."],
+		]},
+		{"id": "supper", "say": [
+			["走完了做什么？", "And after the walk?", "Habis berarak, buat apa?"],
+			["一起吃饭，听老人家讲先知怎样好好待人。", "We eat together, and hear how kindly the Prophet treated people.", "Makan bersama, dengar kisah Nabi yang baik dengan semua orang."],
+			["那我走快一点！", "Then I'll walk faster!", "Kalau begitu saya jalan laju sikit!"],
+			["慢慢走，饭跑不掉。", "Slowly now. The rice won't run away.", "Perlahan-lahan. Nasi tak lari ke mana."],
+		]},
+	],
+	# ---------- Chinese New Year ----------
+	"cny": [
+		{"id": "reunion", "at": "eve", "say": [
+			["为什么今晚大家一定要回家？", "Why must everyone be home tonight?", "Kenapa malam ni semua mesti balik?"],
+			["旧年最后一顿饭，要一家人一起吃，叫团圆饭。", "The last meal of the old year is for the whole family together.", "Makan malam terakhir tahun lama mesti dengan seisi keluarga."],
+			["那条鱼怎么没吃完？", "You haven't finished the fish.", "Kenapa ikan tu tak dihabiskan?"],
+			["故意的！“鱼”和“余”同音，留一点，年年有余。", "On purpose! In Chinese, \"fish\" sounds like \"some left over\".", "Sengaja! Dalam bahasa Cina, bunyi \"ikan\" macam \"ada lebih\"."],
+		]},
+		{"id": "clean", "at": "eve", "say": [
+			["屋子够干净了，还要扫？", "The house is clean already. Still sweeping?", "Rumah dah bersih. Masih nak sapu?"],
+			["旧的灰尘扫出去，新年才好进来。明天就不能扫了。", "Out goes the old dust, in comes the new year. No sweeping tomorrow!", "Buang habuk lama, beri ruang tahun baru. Esok tak boleh sapu dah."],
+			["那我今天多扫一点，明天睡晚一点！", "I'll sweep twice today and sleep late tomorrow!", "Saya sapu lebih hari ini, esok bangun lambat!"],
+		]},
+		{"id": "sit_up", "at": "eve", "say": [
+			["今晚为什么不睡觉？", "Why does nobody go to bed tonight?", "Kenapa malam ni tak tidur?"],
+			["叫守岁。陪旧年走完，再一起等新年来。", "We keep the old year company, and wait for the new one together.", "Kami temankan tahun lama, lalu tunggu tahun baru sama-sama."],
+			["我一定撑得住！", "I'll stay awake, you'll see!", "Saya mesti boleh berjaga!"],
+			["你去年也这么说，糕还没吃完就睡着了。", "You said so last year, and fell asleep over your cake.", "Tahun lepas pun cakap begitu. Kuih belum habis, dah tertidur."],
+		]},
+		{"id": "no_sweeping", "say": [
+			["满地红纸，怎么不扫一扫？", "Red paper everywhere. Shall I sweep it?", "Kertas merah bersepah. Nak saya sapu?"],
+			["今天别扫！怕把刚进门的福气也扫出去。", "Not today! You'd sweep out the luck that has just come in.", "Jangan hari ini! Nanti tuah yang baru masuk tersapu sekali."],
+			["那什么时候才扫？", "When, then?", "Habis, bila nak sapu?"],
+			["过几天。今天就让扫把也放假。", "In a few days. Even the broom has a holiday.", "Beberapa hari lagi. Penyapu pun nak cuti."],
+		]},
+		{"id": "oranges", "say": [
+			["柑为什么要送两个？", "Why are the oranges always given in twos?", "Kenapa limau diberi dua biji?"],
+			["好事成双嘛。用广东话说，“柑”听起来又像“金”。", "Good things come in twos. In Cantonese it sounds like \"gold\", too.", "Yang baik biar berdua. Dalam Kantonis, bunyinya macam \"emas\"."],
+			["那你送了我两块金！", "Then you've given me two lumps of gold!", "Wah, awak beri saya dua ketul emas!"],
+			["对，还是能吃的金。", "Yes, and you can eat them.", "Ya, emas yang boleh dimakan."],
+		]},
+		{"id": "ang_pow", "see": ["ang_pow", "ang_pow_take"], "say": [
+			["红包里装的是什么？", "What is in the red packet?", "Apa dalam sampul merah tu?"],
+			["是长辈的祝福，愿小的平安长大。多少不要紧。", "An elder's good wishes for the young ones. How much is no matter.", "Doa orang tua supaya anak muda selamat. Banyak sikit tak penting."],
+			["可以现在打开吗？", "May it be opened now?", "Boleh buka sekarang?"],
+			["先说谢谢，回家再开，这才有礼貌。", "Say thank you, and open it at home. That's good manners.", "Ucap terima kasih, buka di rumah. Itu baru sopan."],
+		]},
+		{"id": "nian", "say": [
+			["过年为什么要放鞭炮、贴红纸？", "Why the crackers, and all the red?", "Kenapa main mercun dan pasang kertas merah?"],
+			["故事说，有只叫“年”的怪兽，最怕响声和红色。", "In the old tale a beast called Nian fears loud noise and red.", "Dalam cerita lama, raksasa Nian takut bunyi kuat dan warna merah."],
+			["它今年会来吗？", "Will it come this year?", "Tahun ni dia datang tak?"],
+			["这么响，它哪里敢来！", "With this racket? It wouldn't dare!", "Bising begini? Mana dia berani!"],
+		]},
+		{"id": "greens", "see": ["drum_lion", "=cai_qing", "=lion_drum"], "say": [
+			["狮子怎么会吃青菜？", "Since when do lions eat greens?", "Sejak bila singa makan sayur?"],
+			["这叫采青。“生菜”像“生财”，它一吐，大家都有福。", "Its Chinese name sounds like \"making wealth\". The lion tosses it out to share.", "Nama Cinanya macam \"murah rezeki\". Daun ditabur, tuah dikongsi."],
+			["那我站近一点！", "I'll stand closer, then!", "Kalau begitu saya berdiri dekat sikit!"],
+		]},
+		{"id": "big_head", "see": ["buddha_tease", "buddha_w"], "say": [
+			["那个笑眯眯的大头是谁？", "Who's that with the big smiling head?", "Siapa yang kepala besar tersengih tu?"],
+			["是大头佛。他拿扇子逗狮子，带它去找青菜。", "The Big-Head. With his fan he teases the lion along to the greens.", "Si Kepala Besar. Dengan kipas, dia mengusik singa sampai ke sayur."],
+			["狮子会生气吗？", "Doesn't the lion mind?", "Singa tu tak marah?"],
+			["不会，他们是老朋友！", "Not at all. They're old friends!", "Tak, mereka kawan lama!"],
+		]},
+		{"id": "nian_gao", "say": [
+			["过年为什么吃年糕？", "Why nian gao at New Year?", "Kenapa makan kuih bakul masa tahun baru?"],
+			["“年糕”就是“年高”，愿日子一年比一年高。", "The name sounds like \"higher each year\". We wish it for everyone.", "Bunyi namanya macam \"makin tinggi tiap tahun\". Itulah harapannya."],
+			["我吃两块，会长高吗？", "If I eat two, will I grow taller?", "Kalau makan dua, saya jadi tinggi?"],
+			["会先长肚子。", "Rounder first, I think.", "Perut dulu yang besar."],
+		]},
+	],
+	# ---------- Chap Goh Mei ----------
+	"chapgoh": [
+		{"id": "name", "say": [
+			["“Chap Goh Mei”是什么意思？", "What does \"Chap Goh Mei\" mean?", "Apa maksud \"Chap Goh Mei\"?"],
+			["福建话，“十五夜”。新年第一个月圆的晚上。", "It's Hokkien: the fifteenth night, the first full moon of the year.", "Bahasa Hokkien: malam kelima belas, bulan penuh pertama tahun baru."],
+			["那新年就过完了？", "So the New Year ends tonight?", "Jadi tahun baru habis malam ni?"],
+			["是啊，所以今晚要玩个够！", "Yes. So tonight we make the most of it!", "Ya. Sebab itu malam ni kita puas-puaskan!"],
+		]},
+		{"id": "toss", "see": ["throw_fruit"], "say": [
+			["她们为什么把柑抛进水里？", "Why do they throw oranges in the water?", "Kenapa mereka campak limau ke air?"],
+			["许个愿，盼一段好姻缘。我们这边海边的人爱这么玩。", "A wish for a good match. It's a way we have here by the sea.", "Berhajat dapat jodoh yang baik. Begitulah adat orang tepi laut di sini."],
+			["那柑会漂到谁那里？", "And who gets the orange?", "Limau tu hanyut ke siapa?"],
+			["这就看缘分了。", "Ah, that's for fate to say.", "Itu terserah pada jodoh."],
+		]},
+		{"id": "one_night", "night": true, "say": [
+			["今晚怎么这么多人出来走？", "Why is everybody out walking tonight?", "Kenapa ramai orang keluar malam ni?"],
+			["听说从前姑娘很少出门，就盼这一晚出来看灯。", "They say girls once seldom went out. This was their night.", "Katanya dulu anak dara jarang keluar. Malam inilah yang dinanti."],
+			["难怪大家都笑得这么甜。", "No wonder everyone is smiling.", "Patutlah semua tersenyum manis."],
+		]},
+		{"id": "lanterns", "night": true, "say": [
+			["为什么今晚又提灯笼？", "Why carry lanterns tonight?", "Kenapa bawa tanglung malam ni?"],
+			["今晚也叫元宵。月亮圆了，灯也点亮，一起送新年。", "The moon is full, so we light ours too, and see the New Year out.", "Bulan dah penuh, tanglung pun menyala. Penutup tahun baru."],
+		]},
+	],
+	# ---------- Qingming ----------
+	"qingming": [
+		{"id": "sweep", "soft": true, "see": ["@kubur_cina"], "say": [
+			["为什么每年都要来扫墓？", "Why do we sweep the graves every year?", "Kenapa tiap tahun kita bersihkan kubur?"],
+			["来看看祖先，把他们的地方打扫干净。没有他们，就没有我们。", "To visit our forebears and tidy their place. Without them, we'd not be here.", "Menziarahi nenek moyang, mengemas tempat mereka. Dari merekalah kita ada."],
+		]},
+		{"id": "paper", "soft": true, "see": ["@kubur_cina"], "say": [
+			["墓上为什么压着纸？", "Why is there paper laid on the grave?", "Kenapa ada kertas di atas kubur?"],
+			["让人一看就知道，这家的子孙来过了。", "It shows that the children of this family have come.", "Tandanya anak cucu keluarga ini sudah datang."],
+			["那我来放一张。", "May I lay one too?", "Biar saya letak sehelai."],
+			["好。用小石头压着，风才吹不走。", "Yes. Put a little stone on it, for the wind.", "Baik. Tindih dengan batu kecil, supaya tak diterbangkan angin."],
+		]},
+		{"id": "tea", "soft": true, "see": ["@kubur_cina"], "say": [
+			["为什么给他们倒茶？", "Why do you pour them tea?", "Kenapa tuangkan teh untuk mereka?"],
+			["他们在的时候，我们也这样倒茶。现在也一样。", "We poured it for them when they lived. We still do.", "Semasa hayat mereka pun begitu. Sekarang pun sama."],
+			["那些糕点呢？", "And the cakes?", "Kuih-kuih tu pula?"],
+			["拜过了，一家人坐下来分着吃，像从前一样。", "Afterwards the family sits and shares them, as we used to.", "Selepas itu kami duduk makan bersama, macam dulu."],
+		]},
+		{"id": "together", "soft": true, "say": [
+			["今天你们家来了好多人。", "So many of your family are here today.", "Ramai keluarga kamu datang hari ini."],
+			["远的近的都约好回来。看祖先，兄弟姐妹也见个面。", "They come from near and far. We visit our elders, and see one another too.", "Yang jauh pun pulang. Dapat ziarah, dapat jumpa adik-beradik."],
+		]},
+		{"id": "stories", "soft": true, "say": [
+			["你还记得他们的样子吗？", "Do you still remember their faces?", "Masih ingat wajah mereka?"],
+			["记得。在这里讲讲他们的事，孩子也就认识他们了。", "I do. We tell their stories here, and so the children know them.", "Ingat. Di sini kami bercerita tentang mereka, supaya anak-anak kenal."],
+		]},
+		{"id": "season", "soft": true, "say": [
+			["为什么选在这个时候？", "Why at this time of year?", "Kenapa pada waktu begini?"],
+			["老家那边正是春天，草长高了，该来打理了。", "In the old country it is spring. The grass is high and wants clearing.", "Di negeri asal kami, musim bunga. Rumput dah tinggi, perlu dibersihkan."],
+			["这里的草也长得快。", "It grows fast here as well.", "Di sini pun cepat rumput tumbuh."],
+		]},
+	],
+	# ---------- Duanwu ----------
+	"duanwu": [
+		{"id": "dumplings", "say": [
+			["今天为什么吃粽子？", "Why rice dumplings today?", "Kenapa makan kuih chang hari ini?"],
+			["传说诗人屈原投了江，大家往水里丢米饭，让鱼别伤他。", "The poet Qu Yuan drowned, they say, and people fed the fish rice.", "Kisahnya, bila penyair Qu Yuan lemas, orang beri nasi pada ikan demi dia."],
+			["后来米饭就包进叶子里了。", "So the fish would leave him be?", "Lama-lama nasi tu dibalut daun."],
+			["对。吃一口，就想起他。", "Yes. Later it was wrapped in leaves, and with every bite we think of him.", "Ya. Setiap suap, kami teringat dia."],
+		]},
+		{"id": "boats", "say": [
+			["为什么要划龙舟？", "Why the dragon boats?", "Kenapa berlumba perahu naga?"],
+			["传说大家划船去找屈原。也有人说，更早以前就有了。", "Some say boats raced to find Qu Yuan. Some say the races are older still.", "Katanya, orang berdayung mencari Qu Yuan. Mungkin lebih lama lagi."],
+			["不管怎样，快划吧！", "Either way, row!", "Tak kisahlah, dayung!"],
+		]},
+		{"id": "drum", "say": [
+			["船上的鼓是助兴的吗？", "Is the drum in the boat just for fun?", "Gendang dalam perahu tu untuk suka-suka?"],
+			["不只助兴。大家听着鼓划，桨才会齐。", "It keeps the paddles together. One beat, one stroke.", "Bukan. Ikut gendanglah dayung jadi serentak."],
+			["要是乱了呢？", "And if you miss the beat?", "Kalau tersilap rentak?"],
+			["那就原地打转，给全村笑！", "Then we go round in circles, and the kampung laughs!", "Berpusing-pusinglah kami, satu kampung ketawa!"],
+		]},
+		{"id": "herbs", "say": [
+			["为什么有人在门上挂草？", "Why hang herbs over the door?", "Kenapa ada orang gantung daun di pintu?"],
+			["是艾草。五月天热虫多，老人家用它赶虫、防病。", "It's mugwort. In this hot month it keeps off insects and illness.", "Daun mugwort. Waktu panas begini, dia menghalau serangga."],
+		]},
+		{"id": "leaves", "see": ["=bakchang"], "say": [
+			["为什么用竹叶包？", "Why wrap them in bamboo leaves?", "Kenapa dibalut daun buluh?"],
+			["煮久了，叶子的香味都跑进饭里。带上船也方便。", "They boil for ages, and the leaf scents the rice. Handy in a boat, too.", "Lama direbus, wangi daun masuk ke nasi. Senang juga dibawa naik perahu."],
+			["我知道，我已经吃了三个。", "I know. I've had three.", "Saya tahu. Dah makan tiga."],
+		]},
+		{"id": "family", "see": ["=bakchang"], "say": [
+			["你包得真快，谁教的？", "How fast you wrap them! Who taught you?", "Cepatnya awak membalut! Siapa ajar?"],
+			["奶奶教妈妈，妈妈教我。各家有各家的味道。", "Grandmother taught Mother, and Mother me. Each house has its way.", "Nenek ajar mak, mak ajar saya. Setiap rumah lain rasanya."],
+			["那谁家的最好吃？", "And whose are the best?", "Rumah siapa paling sedap?"],
+			["这个……可不能乱说！", "Ah. That I had better not say!", "Yang itu... tak berani saya jawab!"],
+		]},
+	],
+	# ---------- Mid-Autumn ----------
+	"autumn": [
+		{"id": "round", "say": [
+			["月饼为什么是圆的？", "Why are mooncakes round?", "Kenapa kuih bulan bulat?"],
+			["月亮圆，饼也圆，就是一家人团圆。", "Round like the moon, and like a family all together.", "Bulat macam bulan, macam keluarga yang lengkap berkumpul."],
+			["那为什么又切开？", "Then why cut it up?", "Kalau begitu, kenapa dipotong?"],
+			["一人一块，大家都分到。", "So that everybody has a part of it.", "Supaya semua dapat merasa."],
+		]},
+		{"id": "moon_lady", "night": true, "say": [
+			["月亮上真的有人吗？", "Is there really somebody on the moon?", "Betul ke ada orang di bulan?"],
+			["故事说，有位仙子住在月宫里，还有一只玉兔陪她。", "The tale says a lady called Chang'e lives there, with a jade rabbit.", "Kisahnya, puteri bernama Chang'e tinggal di sana dengan arnab jed."],
+			["她不寂寞吗？", "Isn't she lonely?", "Dia tak sunyi ke?"],
+			["所以今晚大家都抬头看她呀。", "That's why we all look up tonight.", "Sebab itulah malam ni semua mendongak."],
+		]},
+		{"id": "lanterns", "see": ["lantern_walk"], "say": [
+			["孩子们为什么提灯笼？", "Why do the children carry lanterns?", "Kenapa budak-budak bawa tanglung?"],
+			["月亮最亮的晚上，大人赏月，孩子提灯跟月亮比亮。", "The grown-ups admire the moon. The children try to outshine it.", "Orang dewasa pandang bulan. Budak-budak nak lawan terangnya."],
+			["谁赢了？", "And who wins?", "Siapa menang?"],
+			["月亮。不过灯笼离我们近！", "The moon. But the lanterns are nearer!", "Bulan. Tapi tanglung lebih dekat!"],
+		]},
+		{"id": "harvest", "say": [
+			["为什么是今晚，不是别的晚上？", "Why tonight, and no other night?", "Kenapa malam ni, bukan malam lain?"],
+			["八月十五的月亮圆，秋天也收成了，正好道声谢。", "The autumn moon is full and the harvest is in. A good night for thanks.", "Bulan penuh, tuaian pun dah siap. Eloklah kita bersyukur."],
+		]},
+		{"id": "far_away", "night": true, "say": [
+			["有家人不在，怎么团圆？", "How can it be a reunion with someone far away?", "Kalau ada yang jauh, macam mana nak berkumpul?"],
+			["你抬头看，他看的也是同一个月亮。", "Look up. It's the same moon they are looking at.", "Dongaklah. Bulan yang sama juga dia pandang."],
+			["那我也给他留一块饼。", "Then I'll keep a piece for them.", "Saya simpankan sepotong untuk dia."],
+		]},
+		{"id": "tea", "see": ["=mooncake"], "say": [
+			["吃月饼为什么要配茶？", "Why tea with the mooncake?", "Kenapa makan kuih bulan dengan teh?"],
+			["月饼甜。喝口茶，嘴里清清的，才能再吃一块。", "It's very sweet. A sip of tea, and there's room for another piece.", "Kuihnya manis. Hirup teh, baru boleh makan sepotong lagi."],
+			["你只是想再吃一块吧？", "You only want another piece!", "Awak saja nak makan lagi, kan?"],
+			["被你看穿了！", "You've caught me!", "Alamak, dah tahu!"],
+		]},
+	],
+	# ---------- Winter Solstice ----------
+	"solstice": [
+		{"id": "round", "say": [
+			["今天为什么吃汤圆？", "Why tangyuan today?", "Kenapa makan tangyuan hari ini?"],
+			["圆圆的，名字也像“团圆”。一家人围着搓，就团圆了。", "Round, and the name sounds like \"reunion\". So we all roll them together.", "Bulat, bunyi namanya macam \"berkumpul\". Jadi kita gentel sama-sama."],
+		]},
+		{"id": "older", "say": [
+			["吃了真的大一岁？", "Does eating them make me a year older?", "Betul ke makan ni umur tambah setahun?"],
+			["古时候，有人把冬至当作一年的开头，就这么说下来了。", "Long ago the solstice was counted as the start of a year. The saying stayed.", "Dulu hari ini dikira permulaan tahun. Kata-kata itu kekal."],
+			["那我不吃，就不会老！", "Then if I don't, I'll never grow old!", "Kalau tak makan, tak tualah saya!"],
+			["好啊，你那碗给我。", "Very well. I'll have your bowl.", "Baiklah, mangkuk awak bagi saya."],
+		]},
+		{"id": "longest_night", "say": [
+			["冬至是什么日子？", "What is the solstice?", "Dongzhi ni hari apa?"],
+			["在北方，今天夜最长。过了今天，白天又慢慢变长。", "In the north it's the longest night. From now on the days grow again.", "Di utara, malam ini paling panjang. Lepas ini siang makin panjang."],
+			["我们这里天天都一样长。", "Here the days are always the same.", "Di sini siang malam sama saja."],
+			["是啊，不过汤圆照样要吃！", "So they are. We eat the tangyuan all the same!", "Betul, tapi tangyuan tetap kena makan!"],
+		]},
+		{"id": "first_bowl", "see": ["=tangyuan"], "say": [
+			["第一碗端去哪里？", "Where does the first bowl go?", "Mangkuk pertama tu nak dibawa ke mana?"],
+			["先敬祖先，再一家人坐下来吃。", "To our ancestors first. Then we all sit down to eat.", "Untuk nenek moyang dulu. Lepas itu baru kami makan."],
+		]},
+		{"id": "colours", "see": ["knead", "=tangyuan"], "say": [
+			["为什么有红的，有白的？", "Why are some red and some white?", "Kenapa ada merah, ada putih?"],
+			["红色喜气，配着白的好看。孩子都先抢红的。", "Red is for joy, and pretty with white. The children grab the red ones.", "Merah tanda gembira. Budak-budak selalu berebut yang merah."],
+			["你小时候也抢吗？", "Did you, when you were small?", "Masa kecil awak pun berebut?"],
+			["我现在也抢！", "I still do!", "Sekarang pun masih!"],
+		]},
+	],
+	# ---------- Ponggal ----------
+	"ponggal": [
+		{"id": "boil_over", "see": ["=ponggal"], "say": [
+			["锅都溢出来了，不端开吗？", "The pot's boiling over! Shouldn't you lift it?", "Periuk dah melimpah! Tak nak angkat?"],
+			["就是要它溢！“Pongal”就是溢出来的意思。", "It's meant to! \"Pongal\" means boiling over.", "Memang kena melimpah! \"Pongal\" maksudnya melimpah."],
+			["溢出来有什么好？", "And why is that good?", "Apa eloknya melimpah?"],
+			["满到装不下，就盼今年样样都有余。", "Too full to hold. May the whole year be like that.", "Penuh sampai tak muat. Semoga rezeki setahun pun begitu."],
+		]},
+		{"id": "sun", "see": ["=ponggal"], "say": [
+			["这锅甜米饭先给谁？", "Who gets the sweet rice first?", "Nasi manis ni untuk siapa dulu?"],
+			["先谢太阳。没有太阳，稻子不会熟。", "First we thank the sun. No sun, no ripe rice.", "Kami berterima kasih pada matahari. Tanpanya, padi tak masak."],
+			["雨水和土地呢？", "What about the rain and the earth?", "Hujan dan tanah macam mana?"],
+			["都谢过了。来，轮到你了！", "Thanked as well. Now it's your turn!", "Dah juga. Sekarang giliran awak!"],
+		]},
+		{"id": "cattle", "see": ["=cattle_dress"], "say": [
+			["水牛今天怎么戴着花？", "Why is the buffalo wearing flowers?", "Kenapa kerbau pakai kalungan bunga?"],
+			["它帮我们犁了一年的田。今天不干活，还要谢谢它。", "It pulled the plough all year. Today it rests, and we thank it.", "Setahun dia membajak sawah. Hari ini kami hargai dia pula."],
+			["它知道今天过节吗？", "Does it know it's a feast?", "Kerbau tu tahu ke hari ini perayaan?"],
+			["你看它，神气得很！", "Just look at that proud head. I'd say so!", "Tengoklah gayanya, megah sungguh!"],
+		]},
+		{"id": "kolam", "at": "eve", "see": ["kolam_draw"], "say": [
+			["为什么用米粉画？", "Why draw it in rice flour?", "Kenapa dilukis dengan tepung beras?"],
+			["蚂蚁和小鸟也能来吃。自己过节，也分它们一点。", "So the ants and the birds can eat. It's their feast as well.", "Supaya semut dan burung pun dapat makan. Rezeki dikongsi."],
+			["那图不就没了？", "But then the pattern's gone!", "Habis, hilanglah coraknya?"],
+			["没了，明早再画新的。", "Then I draw a new one in the morning.", "Kalau hilang, esok pagi saya lukis yang baru."],
+		]},
+		{"id": "new_pot", "say": [
+			["旧锅还能用，为什么换新的？", "The old pot is fine. Why a new one?", "Periuk lama elok lagi. Kenapa guna yang baru?"],
+			["新的收成，新的开始，就用新锅煮第一顿。", "New rice, a fresh start. So the first of it goes in a new pot.", "Beras baru, permulaan baru. Jadi dimasak dalam periuk baru."],
+		]},
+		{"id": "sugar_cane", "see": ["=ponggal"], "say": [
+			["旁边为什么放甘蔗和黄姜？", "Why the sugar cane and turmeric beside it?", "Kenapa letak tebu dan kunyit di sebelah?"],
+			["都是刚收成的。把田里的好东西摆出来，道声谢。", "They're fresh from the harvest. We set out the best of it to give thanks.", "Baru dituai. Hasil terbaik diletakkan, tanda syukur."],
+			["甘蔗等下可以吃吗？", "Can we chew the cane later?", "Tebu tu nanti boleh makan?"],
+			["可以，那是给你们留的。", "You may. It's kept for you.", "Boleh. Itu memang untuk kamu."],
+		]},
+	],
+	# ---------- Thaipusam ----------
+	"thaipusam": [
+		{"id": "lamps", "night": true, "at": "eve", "say": [
+			["今晚为什么家家点灯？", "Why is there a lamp at every door tonight?", "Kenapa setiap pintu ada pelita malam ni?"],
+			["明天要走去庙里还愿。点了灯，心也静下来。", "Tomorrow we walk to the temple. A lamp helps the heart grow quiet.", "Esok kami berjalan ke kuil. Bila pelita menyala, hati pun tenang."],
+		]},
+		{"id": "kavadi", "see": ["kavadi_walk"], "say": [
+			["他肩上扛的是什么？", "What is he carrying on his shoulders?", "Apa yang dipikulnya tu?"],
+			["是卡瓦第，意思是担子。许过愿的人扛着它，向姆鲁甘神道谢。", "A kavadi, a \"burden\". He vowed to carry it, in thanks to Lord Murugan.", "Kavadi, maksudnya beban. Dia menunaikan nazar kepada Dewa Murugan."],
+			["看起来很重。", "It looks heavy.", "Nampak berat."],
+			["重。可是心里有感谢，脚就走得动。", "It is. But a thankful heart keeps the feet going.", "Memang berat. Tapi hati yang bersyukur menguatkan langkah."],
+		]},
+		{"id": "milk", "see": ["pot_walk"], "say": [
+			["他们头上顶的是什么？", "What is in the pots on their heads?", "Apa dalam belanga di atas kepala mereka?"],
+			["是牛奶，洁白干净，献给姆鲁甘神。", "Milk, white and pure, for Lord Murugan.", "Susu, putih dan suci, untuk Dewa Murugan."],
+			["这么远，怎么不会洒？", "Such a long way, and not a drop spilt.", "Jauh begini, tak tumpah pun."],
+			["走得慢，心也静，就稳了。", "Walk slowly, with a quiet mind, and it stays.", "Jalan perlahan, hati tenang, tak tumpahlah."],
+		]},
+		{"id": "coconuts", "see": ["coconut", "=coconut_stone"], "say": [
+			["为什么要把椰子摔开？", "Why are the coconuts broken?", "Kenapa kelapa dipecahkan?"],
+			["老人家说，硬壳像人的骄傲。摔开了，里面是干净的白。", "The old folk say the hard shell is our pride. Break it, and inside it is white.", "Kata orang, tempurung itu ego kita. Di dalamnya putih bersih."],
+			["我会记住的。", "I shall remember that.", "Saya akan ingat."],
+		]},
+		{"id": "fasting", "say": [
+			["走这段路，要准备很久吗？", "Does it take long to prepare for the walk?", "Lama tak persiapan untuk berjalan ni?"],
+			["好几个星期。只吃素，早起祈祷，先把心收好。", "Weeks. Plain food without meat, and prayer, until the heart is ready.", "Berminggu-minggu. Tak makan daging, berdoa, dan sediakan hati."],
+		]},
+		{"id": "barefoot", "see": ["kavadi_walk", "pot_walk"], "say": [
+			["他们怎么都不穿鞋？", "Why do they all go barefoot?", "Kenapa semua berkaki ayam?"],
+			["表示谦卑。家里人也陪着走，累了就扶一把。", "To be humble. The family walks beside them, to lend an arm.", "Tanda rendah hati. Keluarga berjalan sama, boleh papah bila penat."],
+			["我去端点水来。", "I'll fetch them some water.", "Biar saya ambilkan air."],
+			["谢谢你，那最好不过了。", "Thank you. Nothing could be better.", "Terima kasih. Itu yang terbaik."],
+		]},
+		{"id": "yellow", "say": [
+			["今天为什么这么多人穿黄色？", "Why are so many in yellow today?", "Kenapa ramai pakai baju kuning hari ini?"],
+			["那是姆鲁甘神的颜色，走路还愿的人都爱穿。", "It is Lord Murugan's colour. Those who walk like to wear it.", "Itu warna Dewa Murugan. Yang menunaikan nazar suka memakainya."],
+		]},
+	],
+	# ---------- Theemithi ----------
+	"theemithi": [
+		{"id": "why_fire", "see": ["=fire_pit", "firewalk"], "say": [
+			["他们为什么要走过炭火？", "Why do they walk over the embers?", "Kenapa mereka berjalan di atas bara?"],
+			["有人还愿，有人道谢，把自己交托给女神。", "Some made a vow, some give thanks. They put their trust in the goddess.", "Ada yang bernazar, ada yang bersyukur. Mereka berserah kepada dewi."],
+			["他们不怕吗？", "Are they not afraid?", "Mereka tak takut?"],
+			["怕也走。心里信得过她。", "Perhaps. They walk all the same, because they trust her.", "Mungkin takut. Tapi mereka percaya, jadi mereka berjalan."],
+		]},
+		{"id": "draupadi", "say": [
+			["这个节是记念谁的？", "Whom does this day honour?", "Hari ini memuliakan siapa?"],
+			["女神德劳帕蒂。故事里，她走过火，证明自己清白。", "Draupadi. In the old story she walked through fire to show she was true.", "Dewi Draupadi. Kisahnya, dia merentas api untuk membuktikan kesuciannya."],
+			["所以大家走她走过的路。", "So they walk as she walked.", "Jadi mereka mengikut langkahnya."],
+		]},
+		{"id": "prepare", "say": [
+			["他们事先练习过吗？", "Do they practise beforehand?", "Mereka berlatih dulu ke?"],
+			["不是练习。是斋戒祈祷好些日子，把心准备好。", "Not practise. They fast and pray for many days, to make the heart ready.", "Bukan berlatih. Berhari-hari mereka berpuasa dan berdoa."],
+		]},
+		{"id": "no_running", "see": ["=fire_pit", "firewalk"], "say": [
+			["他们走得真稳，怎么不跑过去？", "How steadily they go. Why does nobody run?", "Tenang sungguh. Kenapa tak ada yang berlari?"],
+			["心定了，就不用跑。一步一步，心里只想着女神。", "A quiet heart does not hurry. Step by step, with the goddess in mind.", "Bila hati tetap, tak perlu berlari. Selangkah demi selangkah."],
+		]},
+		{"id": "stand_back", "see": ["=fire_pit"], "say": [
+			["可以走近一点看吗？", "May we go nearer?", "Boleh kita dekat sikit?"],
+			["就站这里吧。炭火很烫，也别让他们分心。", "Let us stay here. It is very hot, and we must not disturb them.", "Di sini sajalah. Panas, dan jangan ganggu tumpuan mereka."],
+			["那我们安静地陪着。", "Then we'll keep them company quietly.", "Kalau begitu, kita temankan diam-diam."],
+		]},
+	],
+	# ---------- Deepavali ----------
+	"deepavali": [
+		{"id": "oil_bath", "at": "eve", "say": [
+			["明天天没亮就冲凉，不冷吗？", "A bath before dawn tomorrow! Won't you be cold?", "Esok mandi sebelum subuh? Tak sejuk?"],
+			["先抹芝麻油，再冲干净，像把旧的都洗掉，重新开始。", "Sesame oil first, then water. The old is washed off, and we begin afresh.", "Sapu minyak bijan, lepas itu mandi. Yang lama pergi, kita mula baru."],
+			["那你明天一定亮晶晶的。", "You'll shine like a lamp, then.", "Berkilatlah awak esok."],
+			["比油灯还亮！", "Brighter than the lamps!", "Lebih terang daripada pelita!"],
+		]},
+		{"id": "forebears", "at": "eve", "soft": true, "say": [
+			["过节前，为什么先拜祖先？", "Why remember the forebears before the feast?", "Kenapa ingat nenek moyang sebelum perayaan?"],
+			["好日子先告诉他们，再摆上他们爱吃的菜。", "We share the good day with them first, and set out food they loved.", "Hari baik ini kami kongsi dengan mereka dulu, dengan lauk kegemaran."],
+		]},
+		{"id": "row_of_lamps", "say": [
+			["“Deepavali”是什么意思？", "What does \"Deepavali\" mean?", "Apa maksud \"Deepavali\"?"],
+			["一排灯。光明胜过黑暗，我们就点灯记住它。", "A row of lamps. Light won over darkness, and we light them to remember.", "Barisan pelita. Cahaya menewaskan gelap, jadi kami nyalakan pelita."],
+			["一盏不够吗？", "Isn't one enough?", "Satu tak cukup?"],
+			["一盏照亮一间屋，一排照亮一条路。", "One lights a room. A row lights the whole road.", "Satu menerangi bilik. Sebaris menerangi jalan."],
+		]},
+		{"id": "narakasura", "say": [
+			["故事里，是谁打败了谁？", "Who beat whom, in the story?", "Dalam cerita tu, siapa kalahkan siapa?"],
+			["黑天神打败了恶王纳拉卡苏拉。恶王临终求大家，每年点灯记住这天。", "Lord Krishna beat Narakasura, who asked to be recalled with light.", "Dewa Krishna menewaskan Narakasura. Dia minta pelita dipasang."],
+			["坏人也想要光。", "Even he wanted light, in the end.", "Akhirnya dia pun mahukan cahaya."],
+		]},
+		{"id": "kolam", "see": ["@decor"], "say": [
+			["门口为什么画这么大的图？", "Why such a big pattern at the door?", "Kenapa lukis corak besar di pintu?"],
+			["这叫古拉姆，欢迎客人，也欢迎福气进门。", "A kolam. It welcomes guests, and good fortune with them.", "Ini kolam. Mengalu-alukan tetamu, dan tuah sekali."],
+			["哎呀，我踩到了！", "Oh dear, I've stepped on it!", "Alamak, terpijak!"],
+			["不要紧，有客人来才会踩到。", "Never mind. It means a guest has come.", "Tak apa. Tandanya ada tetamu datang."],
+		]},
+		{"id": "murukku", "say": [
+			["“姆鲁古”，这名字真好玩。", "\"Murukku\". What a funny name.", "\"Muruku\". Lucu namanya."],
+			["是淡米尔话的“扭”，你看它弯弯扭扭的。", "It's Tamil for \"twisted\". Just look at it.", "Dalam bahasa Tamil maksudnya \"berpintal\". Tengoklah rupanya."],
+			["这个怎么特别歪？", "This one's very twisted.", "Yang ni terlebih pintal."],
+			["那是我做的。快吃掉，别让人看见！", "I made that one. Eat it before anyone sees!", "Itu saya yang buat. Makan cepat, nanti orang nampak!"],
+		]},
+		{"id": "sharing", "who": "gh", "say": [
+			["送这么多甜点来，怎么好意思！", "All these sweets for us? You shouldn't have!", "Banyaknya manisan! Susah-susah saja!"],
+			["过节的甜，要分给邻居才算甜。", "Feast-day sweets are only sweet when shared.", "Manisan perayaan, bila dikongsi baru terasa manis."],
+			["那盘子我怎么还？", "How shall I return the tray?", "Dulang ni macam mana nak pulangkan?"],
+			["等你们过节，装满了再还！", "Full, when it's your feast!", "Penuh, masa perayaan kamu nanti!"],
+		]},
+		{"id": "kolattam", "see": ["kolattam"], "say": [
+			["棍子敲来敲去，怎么不会打到手？", "How do they never hit their fingers?", "Macam mana kayu tu tak kena jari?"],
+			["Kol 是棍子，attam 是舞。跟着歌敲，一圈人就齐了。", "\"Kol\" is stick, \"attam\" is dance. Follow the song, and the ring keeps time.", "\"Kol\" kayu, \"attam\" tari. Ikut lagu, seluruh bulatan jadi serentak."],
+			["要是敲错了呢？", "And if somebody slips?", "Kalau tersilap?"],
+			["就“哎哟”一声，再来！", "Then it's \"ouch\", and on we go!", "\"Aduh\" sekali, sambung semula!"],
+		]},
+	],
+	# ---------- Kaamatan ----------
+	"kaamatan": [
+		{"id": "magavau", "at": "eve", "say": [
+			["今晚他们排着队去田里，找什么呢？", "They go to the field in a line tonight. What do they seek?", "Malam ni mereka beratur ke sawah. Apa yang dicari?"],
+			["找米的灵魂。收割时散落的，要请它回家。", "The rice spirit. Some was scattered at harvest, and is called home.", "Semangat padi. Yang tercicir semasa menuai dijemput pulang."],
+			["请回来以后呢？", "And when it is home?", "Bila dah pulang?"],
+			["有人疼它，来年的稻子才长得好。", "Cared for, it will bless next year's rice.", "Bila dijaga, padi tahun depan menjadi."],
+		]},
+		{"id": "bobohizan", "say": [
+			["波波希赞是什么人？", "Who is the bobohizan?", "Siapa bobohizan tu?"],
+			["是我们的女祭司。她记得古老的祷词，懂得请米的灵魂。", "Our priestess. She knows the old chants, and how to call the rice spirit.", "Pendeta wanita kami. Dia tahu cara menjemput semangat padi."],
+			["我也能学吗？", "Could I learn it?", "Boleh saya belajar?"],
+			["要跟老人家学好多年，慢慢来。", "It takes many years beside an elder. One word at a time.", "Bertahun-tahun belajar dengan orang tua. Perlahan-lahan."],
+		]},
+		{"id": "huminodun", "say": [
+			["掉了一粒米，你也捡起来？", "You pick up a single grain?", "Sebutir beras pun dikutip?"],
+			["传说闹饥荒时，胡米诺顿舍了自己，大地才长出稻子。", "In a famine, the legend says, Huminodun gave her life, and rice grew.", "Legendanya, Huminodun berkorban semasa lapar. Tumbuhlah padi."],
+			["所以一粒也不浪费。", "So not a grain is wasted.", "Jadi sebutir pun tak dibazirkan."],
+			["对，每一粒都有她的心意。", "Not one. Her love is in every grain.", "Ya. Setiap butir ada kasihnya."],
+		]},
+		{"id": "sumazau", "see": ["sumazau"], "say": [
+			["跳舞时手为什么这样张开？", "Why do the dancers hold their arms out so?", "Kenapa penari mendepakan tangan begitu?"],
+			["像老鹰在熟了的稻田上，慢慢地飞。", "Like an eagle gliding over the ripe fields.", "Macam helang melayang di atas sawah yang masak."],
+			["那我这样像不像？", "Like this?", "Macam ni?"],
+			["嗯……像一只小鸡。再试试！", "Hm. More like a chick. Try again!", "Hmm, macam anak ayam. Cuba lagi!"],
+		]},
+		{"id": "rice_wine", "who": "gh", "say": [
+			["为什么用米酒请客？", "Why are guests offered rice wine?", "Kenapa tetamu dijamu lihing?"],
+			["是自家的米酿的，请你尝尝我们的收成。", "It's made from our own rice. We share the harvest with you.", "Dibuat daripada beras kami sendiri. Kami kongsi hasil tuaian."],
+			["我喝水就好。", "Water will do for me.", "Saya minum air kosong saja."],
+			["好，水也有，心意一样。", "Water it is. The welcome is the same.", "Boleh. Air pun ada, mesranya sama."],
+		]},
+		{"id": "one_line", "at": "eve", "see": ["magavau", "magavau_lead"], "say": [
+			["他们为什么手搭着前面的人？", "Why do they hold on to the one in front?", "Kenapa mereka pegang orang di depan?"],
+			["免得有人在路上走散了。这条线不能断。", "So that nobody is lost on the way. The line must not break.", "Supaya tiada yang tertinggal. Barisan ni tak boleh putus."],
+		]},
+		{"id": "gongs", "see": ["gong_beat", "gong_w"], "say": [
+			["锣声怎么敲个不停？", "Do the gongs never stop?", "Gong ni tak henti-henti ke?"],
+			["锣声传得远，隔着山也听得见，是在叫大家来。", "A gong carries over the hills. It is calling everyone to come.", "Bunyi gong sampai ke balik bukit. Dia memanggil semua datang."],
+		]},
+		{"id": "buffalo", "say": [
+			["水牛怎么也来过节？", "Even the buffalo has come to the feast?", "Kerbau pun datang berpesta?"],
+			["没有它犁田，哪来的米？今天也有它的份。", "Who ploughed the field? No buffalo, no rice.", "Siapa yang membajak sawah? Tanpa kerbau, tiadalah beras."],
+		]},
+		{"id": "greeting", "who": "gh", "say": [
+			["“Kotobian Tadau Kaamatan”是什么意思？", "What does \"Kotobian Tadau Kaamatan\" mean?", "Apa maksud \"Kotobian Tadau Kaamatan\"?"],
+			["就是“丰收节快乐”。慢慢念，念错也没关系。", "\"Happy Harvest Festival.\" Say it slowly, and never mind mistakes.", "\"Selamat Hari Kaamatan.\" Sebut perlahan-lahan, salah pun tak apa."],
+			["Ko-to-bi-an，对吗？", "Ko-to-bi-an... like that?", "Ko-to-bi-an... betul ke?"],
+			["对了！说得真好，来吃饭！", "That's it! Well said. Now come and eat!", "Betul! Pandai pun. Mari makan!"],
+		]},
+	],
+	# ---------- Gawai Dayak ----------
+	"gawai": [
+		{"id": "miring", "at": "eve", "say": [
+			["今晚为什么要摆那么多小盘的食物？", "Why are so many little dishes set out tonight?", "Kenapa banyak piring kecil diatur malam ni?"],
+			["叫米令，献给神灵和祖先，谢谢他们照看今年的收成。", "It's miring, for the gods and our ancestors, in thanks for the harvest.", "Itu miring, untuk dewa dan nenek moyang, tanda syukur atas tuaian."],
+		]},
+		{"id": "late_gong", "at": "eve", "see": ["gawai_gong"], "say": [
+			["夜这么深，怎么敲起锣来？", "A gong, so late at night?", "Dah lewat malam, kenapa palu gong?"],
+			["达雅节到了！大家举杯，互相祝愿长寿。", "It's Gawai! We all raise a cup, and wish each other long life.", "Gawai dah tiba! Semua angkat cawan, doakan panjang umur."],
+			["我举一杯水，可以吗？", "May mine be water?", "Boleh saya angkat air kosong?"],
+			["当然可以，心意到了就好。", "Of course. It's the wish that counts.", "Tentu boleh. Yang penting niatnya."],
+		]},
+		{"id": "greeting", "who": "gh", "say": [
+			["“Gayu guru, gerai nyamai”是什么意思？", "What does \"Gayu guru, gerai nyamai\" mean?", "Apa maksud \"Gayu guru, gerai nyamai\"?"],
+			["祝你长寿、健康、日子舒服。", "Long life, good health and an easy heart to you.", "Panjang umur, sihat, hidup senang."],
+			["那你也一样，gayu guru！", "And gayu guru to you, too!", "Awak pun, gayu guru!"],
+		]},
+		{"id": "first_cup", "who": "gh", "say": [
+			["我才进门，就递我一杯？", "A cup, and I'm hardly through the door?", "Baru masuk, dah dihulur cawan?"],
+			["这是给客人洗尘的规矩，先润润喉再聊天。", "That's how we welcome a guest. Wet your throat, then talk.", "Begitulah kami menyambut tetamu. Basahkan tekak dulu."],
+			["我不喝酒的。", "I don't take wine.", "Saya tak minum tuak."],
+			["那就喝水，一样欢迎！", "Then water. You're just as welcome!", "Air kosong pun ada. Sama juga mesranya!"],
+		]},
+		{"id": "ngajat", "see": ["ngajat"], "say": [
+			["跳雅吉舞的人在学什么？", "What is the ngajat dancer showing?", "Penari ngajat tu menggayakan apa?"],
+			["听说是学林子里的大鸟，慢慢张开翅膀。", "The great argus of the forest, they say, slowly opening its wings.", "Katanya burung ruai di rimba, membuka sayapnya perlahan-lahan."],
+			["头上的羽毛真好看。", "What fine feathers on his head.", "Cantik bulu di kepalanya."],
+			["那是犀鸟的羽毛，我们很看重它。", "Hornbill feathers. We think highly of that bird.", "Bulu kenyalang. Burung itu kami muliakan."],
+		]},
+		{"id": "rice_spirit", "say": [
+			["稻子收完了，为什么还要谢它？", "The rice is in. Why thank it still?", "Padi dah dituai. Kenapa berterima kasih lagi?"],
+			["我们相信稻子也有灵魂。待它好，它明年才肯来。", "We believe rice has a spirit. Treat it well, and it comes again.", "Kami percaya padi ada semangat. Bila dilayan baik, ia datang lagi."],
+		]},
+		{"id": "ruai", "see": ["@rumah_panjang"], "say": [
+			["这么长的长廊，是谁家的？", "Whose is this long gallery?", "Ruai panjang ni milik siapa?"],
+			["是大家的。门里是各家，门外的长廊全屋人共用。", "Everyone's. Behind each door is a family. The ruai belongs to all of us.", "Milik semua. Di balik pintu, bilik masing-masing. Ruai dikongsi."],
+			["难怪过节这么热闹！", "No wonder the feasts are so merry!", "Patutlah Gawai meriah!"],
+		]},
+		{"id": "taboh", "see": ["ngajat"], "say": [
+			["他们怎么知道什么时候踏脚？", "How do they know when to step?", "Macam mana mereka tahu bila nak melangkah?"],
+			["听 taboh，大锣、小锣和鼓一起敲。锣慢，脚也慢。", "They listen to the taboh, gongs and drum together. Slow gong, slow foot.", "Ikut taboh, gong dan gendang. Gong perlahan, kaki pun perlahan."],
+			["我的脚自己动起来了！", "My feet have started by themselves!", "Kaki saya dah bergerak sendiri!"],
+		]},
+		{"id": "sape", "see": ["sape"], "say": [
+			["这是你们伊班人的琴吗？", "Is that an Iban instrument?", "Itu alat muzik Iban ke?"],
+			["不是，沙贝琴是上游肯雅人和加央人的。过节一起听，更好听。", "No, the sape is from the Kenyah and Kayan upriver. We love it too.", "Bukan, sape milik orang Kenyah dan Kayan di hulu. Kami pun suka."],
+		]},
+		{"id": "when", "say": [
+			["哪一天过节，是谁定的？", "Who decides the day of the feast?", "Siapa yang tentukan hari Gawai?"],
+			["看稻子。哪间长屋的米进了仓，就轮到它请客。", "The rice does. When a longhouse has its rice in, it calls the guests.", "Padi yang tentukan. Bila padi dah disimpan, rumah itu menjemput tetamu."],
+			["那可以一间一间吃过去！", "Then one could eat from house to house!", "Bolehlah makan dari rumah ke rumah!"],
+			["你的肚子受得了就行。", "If your belly can bear it.", "Kalau perut awak tahan."],
+		]},
+	],
+	# ---------- the Harvest Fair ----------
+	"fair": [
+		{"id": "after_harvest", "who": "aa", "say": [
+			["为什么收成以后才办市集？", "Why is the fair after the harvest?", "Kenapa pesta ni selepas menuai?"],
+			["谷仓满了，手也闲了，正好拿多的换缺的。", "The barns are full and hands are free. We trade what we can spare.", "Jelapang penuh, tangan lapang. Boleh tukar yang lebih dengan yang kurang."],
+		]},
+		{"id": "price", "who": "aa", "see": ["=stall"], "say": [
+			["瓜果这么好，怎么不卖贵一点？", "Such fine fruit. Why not ask more for it?", "Buah elok begini, kenapa tak jual mahal sikit?"],
+			["邻居吃了说好，明年还来找我，那才值钱。", "If a neighbour likes it, they'll be back next year. That's worth more.", "Kalau jiran puas hati, tahun depan datang lagi. Itu lebih berharga."],
+			["那我先吃一个，再告诉你好不好。", "Let me eat one, and I'll tell you if it's good.", "Biar saya makan satu dulu, baru saya beritahu."],
+			["又来了！去年你也是这样！", "Again? You did that last year!", "Lagi? Tahun lepas pun begitu!"],
+		]},
+		{"id": "everybody", "who": "aa", "say": [
+			["今天怎么什么人都来了？", "Everyone in the world seems to be here!", "Macam-macam orang datang hari ini!"],
+			["山里的带藤，海边的带鱼。缺什么，这里都碰得到。", "Rattan from the hills, fish from the shore. We all find what we need.", "Orang bukit bawa rotan, orang laut bawa ikan. Semua ada di sini."],
+		]},
+		{"id": "tops", "who": "aa", "say": [
+			["为什么收成了就爱比陀螺？", "Why spin tops at harvest time?", "Kenapa main gasing lepas menuai?"],
+			["田里没活了，晒谷的空地正好用来玩。", "The field work is done, and there's dry open ground to play on.", "Kerja sawah dah habis, tanah lapang pun kering. Eloklah bermain."],
+			["谁转得最久？", "And who spins the longest?", "Siapa pusing paling lama?"],
+			["听说是你隔壁那个老人家！", "Your old neighbour, they say!", "Katanya orang tua sebelah rumah awak tu!"],
+		]},
+	],
+	# ---------- the Sultan's Birthday ----------
+	"sultan": [
+		{"id": "yellow", "who": "aa", "say": [
+			["为什么只有苏丹打黄伞？", "Why does only the Sultan have a yellow parasol?", "Kenapa hanya Sultan ada payung kuning?"],
+			["黄色是王家的颜色，别人不能随便穿出来。", "Yellow is the royal colour. The rest of us don't wear it in public.", "Kuning warna diraja. Orang lain tak boleh memakainya sesuka hati."],
+			["幸好我今天穿别的颜色。", "A good thing I'm not in yellow today.", "Nasib baik saya tak pakai kuning hari ini."],
+		]},
+		{"id": "daulat", "who": "aa", "say": [
+			["“Daulat Tuanku”是什么意思？", "What does \"Daulat Tuanku\" mean?", "Apa maksud \"Daulat Tuanku\"?"],
+			["愿君主福泽长存。大家齐声喊，是祝福，也是敬意。", "Long live the king, and his blessing on us. We call it out in his honour.", "Semoga raja diberkati dan berpanjangan. Kita seru tanda hormat."],
+			["那我喊大声一点！", "Then I'll shout louder!", "Kalau begitu saya seru kuat-kuat!"],
+		]},
+		{"id": "sembah", "who": "aa", "say": [
+			["见君主时，手为什么举到额头？", "Why raise the hands to the brow before the Sultan?", "Kenapa tangan diangkat ke dahi di depan Sultan?"],
+			["这叫 sembah，是见君主的礼。双手合好，头低下来。", "That's the sembah, the greeting for a ruler. Palms together, head bowed.", "Itu sembah, cara menghadap raja. Tangan dirapat, kepala tunduk."],
+		]},
+		{"id": "nobat", "who": "aa", "say": [
+			["听说君主有自己的乐队？", "Is it true the Sultan has his own players?", "Betul ke Sultan ada pemuzik sendiri?"],
+			["叫诺巴，有鼓有笛。一听到，就知道君主驾到。", "The nobat, with drums and pipes. When it sounds, the ruler is there.", "Nobat, ada gendang dan serunai. Bila berbunyi, raja ada di situ."],
+			["别人不能奏吗？", "May nobody else play it?", "Orang lain tak boleh main?"],
+			["不能，那是君主才有的。", "No. It belongs to the ruler alone.", "Tak boleh. Itu hak raja sahaja."],
+		]},
+		{"id": "silat", "who": "aa", "say": [
+			["君主生日，为什么要看武术？", "Why silat on the Sultan's birthday?", "Kenapa ada silat pada hari jadi Sultan?"],
+			["那是祖辈传下来的功夫，献给君主，也让大家安心。", "It's the art our elders handed down. We show it in his honour.", "Itu ilmu warisan orang tua. Dipersembahkan sebagai tanda hormat."],
+			["看起来像跳舞。", "It looks like a dance.", "Nampak macam menari."],
+			["像吧？可别站太近！", "Doesn't it? But don't stand too close!", "Kan? Tapi jangan berdiri dekat sangat!"],
+		]},
+		{"id": "our_day", "who": "aa", "say": [
+			["君主生日，怎么全村都过节？", "It's his birthday. Why do we all have a feast?", "Hari jadi baginda, kenapa sekampung berpesta?"],
+			["苏丹守着大家的平安。苏丹安康，甘榜也安心。", "He keeps the peace for all of us. If he is well, we rest easy.", "Baginda menjaga keamanan kita. Baginda sihat, kita pun tenang."],
+		]},
+	],
+	# ---------- Sports Day ----------
+	"sukan": [
+		{"id": "mixed_teams", "who": "aa", "say": [
+			["为什么把各族的人编在一队？", "Why mix the communities in every team?", "Kenapa setiap pasukan campur semua kaum?"],
+			["拉起绳子来，谁还分你我？一条绳，一条心。", "Once you pull on one rope, there's no yours and mine.", "Bila tarik tali yang sama, tiada lagi awak dan saya."],
+		]},
+		{"id": "rattan_ball", "who": "aa", "say": [
+			["踢的球为什么用藤编？", "Why is the ball woven from rattan?", "Kenapa bola tu dianyam daripada rotan?"],
+			["藤又轻又弹，踢在脚上也不太疼。", "Rattan is light and springy, and kind to the foot.", "Rotan ringan dan melantun, tak sakit sangat kaki."],
+			["可以用手吗？", "May I use my hands?", "Boleh guna tangan?"],
+			["不行！用脚、用膝盖、用头，就看谁不让它落地。", "No! Feet, knees and head. The thing is to keep it up.", "Tak boleh! Kaki, lutut, kepala. Jangan bagi jatuh."],
+		]},
+		{"id": "garland", "who": "aa", "say": [
+			["赢的人为什么戴花环？", "Why a garland for the winner?", "Kenapa pemenang dikalungkan bunga?"],
+			["钱会花完。戴过花环，全村都记得你。", "Money gets spent. A garland, the whole kampung remembers.", "Duit habis dibelanjakan. Kalungan bunga, sekampung ingat."],
+		]},
+		{"id": "shake_hands", "who": "aa", "say": [
+			["输了还要跟对手拉拉手？", "You lost, and still you clasp hands?", "Dah kalah, masih bersalam dengan lawan?"],
+			["要啊。今天是对手，明天还要一起下田。", "Of course. Today we compete. Tomorrow we work the same field.", "Mestilah. Hari ini lawan, esok turun sawah bersama."],
+			["说得对。明年我再赢你！", "True. But next year I'll beat you!", "Betul. Tahun depan saya menang pula!"],
+		]},
+		{"id": "tug", "who": "aa", "say": [
+			["拔河有什么窍门？", "What's the trick to a tug-of-war?", "Apa rahsia tarik tambang?"],
+			["别各拉各的。脚站稳，听人喊，一起用力。", "Don't each pull alone. Plant your feet, hear the call, pull as one.", "Jangan tarik ikut suka. Pasang kaki, dengar laungan, tarik serentak."],
+			["那喊的人很重要！", "So the one who calls matters most!", "Jadi tukang laung tu penting!"],
+			["对，所以找了嗓门最大的你。", "Yes. That's why we picked you. You're the loudest.", "Ya. Sebab itu kami pilih awak. Suara paling kuat."],
+		]},
+		{"id": "why_games", "who": "aa", "say": [
+			["为什么每年都要办运动会？", "Why do we hold games every year?", "Kenapa tiap tahun ada sukan?"],
+			["平时各忙各的。一起跑、一起喊，就都认识了。", "Other days we're all busy. Run and shout together, and you make friends.", "Hari biasa semua sibuk. Bila berlari dan bersorak bersama, jadi kawan."],
+		]},
+	],
+	# ---------- Founding Day ----------
+	"founding": [
+		{"id": "why", "who": "aa", "say": [
+			["开村日是记念什么？", "What do we remember on Founding Day?", "Apa yang diperingati pada Hari Kampung?"],
+			["第一批人在这里上岸，搭起第一间屋子的日子。", "The day the first people came ashore and put up the first house.", "Hari orang pertama mendarat dan mendirikan rumah pertama."],
+			["那时候只有几个人？", "Were there only a few of them?", "Waktu tu cuma beberapa orang?"],
+			["几个人，一点米，还有很大的胆子。", "A handful of people, a little rice, and a great deal of courage.", "Beberapa orang, beras sedikit, dan hati yang berani."],
+		]},
+		{"id": "lantern_walk", "night": true, "at": "eve", "who": "aa", "say": [
+			["今晚为什么提灯走一圈？", "Why walk round with lanterns tonight?", "Kenapa berjalan keliling bawa tanglung malam ni?"],
+			["让孩子看看，村子是怎样一家一家亮起来的。", "So the children see how the kampung lit up, house by house.", "Supaya anak-anak nampak kampung ni jadi terang, rumah demi rumah."],
+		]},
+		{"id": "long_table", "who": "aa", "say": [
+			["为什么要全村坐一张长桌？", "Why one long table for everybody?", "Kenapa semua duduk di satu meja panjang?"],
+			["当年人少，一锅饭分着吃。现在人多了，还是一起吃。", "Once we were few and shared one pot. We are many now, and share still.", "Dulu orang sikit, seperiuk nasi dikongsi. Sekarang ramai, tetap makan sama."],
+		]},
+		{"id": "every_dish", "who": "aa", "see": ["=long_feast"], "say": [
+			["菜为什么分开摆？", "Why are the dishes set apart?", "Kenapa lauk diasing-asingkan?"],
+			["有人不吃猪肉，有人不吃牛肉，有人吃素。摆清楚，人人都吃得安心。", "Some eat no pork, some no beef, some no meat. So all can eat at ease.", "Ada tak makan babi, ada tak makan lembu. Begini semua boleh makan."],
+			["想得真周到。", "How thoughtful.", "Telitinya."],
+			["住在一起久了，自然就记得。", "Live side by side long enough, and one remembers.", "Dah lama berjiran, ingatlah."],
+		]},
+		{"id": "banners", "who": "aa", "say": [
+			["每一族的旗子，为什么走在一起？", "Why do all the banners go together?", "Kenapa semua panji berarak bersama?"],
+			["村子是大家一起盖的，少了谁都不行。", "We all built this kampung. It wouldn't stand without any of us.", "Kampung ni dibina bersama. Kurang seorang pun tak jadi."],
+		]},
+		{"id": "dances", "who": "aa", "say": [
+			["一天里跳这么多种舞？", "So many dances in one day!", "Banyaknya tarian dalam sehari!"],
+			["你学我的，我学你的，学久了就都是我们的。", "You learn mine, I learn yours. After a while they're all ours.", "Awak belajar tarian saya, saya belajar tarian awak. Lama-lama jadi milik kita."],
+			["那你教我一步。", "Then teach me a step.", "Kalau begitu, ajar saya selangkah."],
+			["来，先别踩到我的脚！", "Come on. First, not on my toes!", "Mari. Yang pertama, jangan pijak kaki saya!"],
+		]},
+	],
+	# ---------- a wedding: by whose it is ----------
+	"wedding_melayu": [
+		{"id": "king_for_a_day", "see": ["=pelamin"], "say": [
+			["新人为什么坐得像君王？", "Why do the two sit up there like a king and queen?", "Kenapa pengantin duduk macam raja?"],
+			["结婚这一天，人人都让他们做一天的王，叫 raja sehari。", "On their wedding day they are \"raja sehari\", king and queen for a day.", "Hari ini mereka raja sehari. Semua orang meraikan mereka."],
+			["那明天呢？", "And tomorrow?", "Esok pula?"],
+			["明天就要自己洗碗啦！", "Tomorrow they wash their own bowls!", "Esok basuh pinggan sendirilah!"],
+		]},
+		{"id": "blessing", "see": ["bless"], "say": [
+			["客人为什么一个一个上前？", "Why do the guests go up one by one?", "Kenapa tetamu naik seorang demi seorang?"],
+			["每人送新人一份祝福。各家做法不同，心意都一样。", "Each brings the couple a blessing. Families do it in their own ways.", "Setiap orang memberi restu. Cara lain-lain, niatnya sama."],
+		]},
+	],
+	"wedding_cina": [
+		{"id": "tea", "say": [
+			["新人为什么给长辈敬茶？", "Why do the couple serve tea to the elders?", "Kenapa pengantin hidangkan teh kepada orang tua?"],
+			["谢谢他们养大自己。喝了这杯茶，就是一家人了。", "To say thank you for bringing them up. After the tea, all are one family.", "Tanda terima kasih kerana dibesarkan. Lepas minum, jadilah sekeluarga."],
+		]},
+		{"id": "red", "say": [
+			["怎么到处都是红色？", "Why is everything red?", "Kenapa semuanya merah?"],
+			["红色是喜气。东西也一对一对地摆，好事成双。", "Red is the colour of joy. And things come in pairs, like the couple.", "Merah warna gembira. Barang pun berpasangan, macam pengantin."],
+		]},
+	],
+	"wedding_india": [
+		{"id": "garlands", "see": ["garland_give"], "say": [
+			["他们为什么互相戴花环？", "Why do they garland each other?", "Kenapa mereka saling mengalungkan bunga?"],
+			["你给我戴，我给你戴，就是说：我愿意跟你过日子。", "Each one is saying: I take you, gladly.", "Maknanya: saya terima awak dengan senang hati."],
+		]},
+	],
+	"wedding": [
+		{"id": "everyone_helps", "say": [
+			["怎么全村都来帮忙？", "Has the whole kampung come to help?", "Satu kampung datang menolong?"],
+			["叫 gotong-royong。今天你帮我，明天我帮你，再大的喜事也不累。", "Gotong-royong. You help me today, I help you tomorrow. It's lighter so.", "Gotong-royong. Hari ini awak tolong saya, esok saya tolong awak."],
+			["那我帮忙吃！", "I'll help with the eating!", "Saya tolong makan!"],
+			["这个你最会了。", "You're best of all at that.", "Yang itu memang awak pandai."],
+		]},
+	],
+	# ---------- a new baby ----------
+	"birth": [
+		{"id": "cradle", "say": [
+			["摇篮为什么要一直摇？", "Why keep the cradle rocking?", "Kenapa buaian kena dihayun selalu?"],
+			["摇一摇，唱几句，娃娃就觉得还在妈妈怀里。", "Rock a little, sing a little, and the baby feels held.", "Hayun sikit, nyanyi sikit, rasa macam dalam dakapan ibu."],
+			["唱得我也想睡了。", "It's making me sleepy too.", "Saya pun jadi mengantuk."],
+		]},
+		{"id": "gifts", "say": [
+			["大家怎么都带东西来？", "Why does everyone bring something?", "Kenapa semua orang bawa buah tangan?"],
+			["添了娃娃，家里忙。邻居帮一点，做妈妈的就能多歇歇。", "A new baby keeps a house busy. With a little help, the mother can rest.", "Ada bayi, rumah sibuk. Jiran tolong sikit, dapatlah ibunya berehat."],
+		]},
+	],
+}
+
+static func of(key: String) -> Array:
+	return TALKS.get(key, [])

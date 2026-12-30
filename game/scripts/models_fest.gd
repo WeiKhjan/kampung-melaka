@@ -38,7 +38,7 @@ static func mesh(id: String) -> ArrayMesh:
 		Callable(ModelsFest, id).call(b)
 		if FINE.has(id):
 			b.pattern(0, FINE[id])
-		_cache[id] = b.build()
+		_cache[id] = JossFire.lit(id, b.build())
 	return _cache[id]
 
 ## Mesh of a decoration set for a footprint (cached).
@@ -788,8 +788,6 @@ static func fire_pit(b: MB) -> void:
 		var hot := k % 2 == 0
 		var c := Color(0.95, 0.2 + 0.24 * _h(k, 3), 0.03) if hot else Color(0.16, 0.12, 0.12)
 		b.sph(0.034 + 0.022 * _h(k, 4), x, 0.034, z, c * (0.75 if hot else 1.0), MB.FIRE if hot else MB.EARTH, Vector3(1.3, 0.6, 1.0), 4, 3, 0.5, k)
-	for k in 5:   # low tongues of flame
-		_flame(b, (_h(k, 7) - 0.5) * 0.46, 0.04, 0.12 + (k - 2) * 0.4, 1.5)
 	for z: float in [-0.4, 0.6]:
 		b.smoke(0.05, 0.05, z, Smoke.HEARTH, 0.6, 0.45)   # (thin: it has burnt down to embers)
 	for k in 24:   # stone kerb

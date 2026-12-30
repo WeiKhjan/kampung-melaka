@@ -30,9 +30,19 @@ static func _sapling(b: MB, x: float, y: float, z: float, h: float, seed_: int, 
 		y += 0.05
 	b.cyl(0.006, 0.01, h, x, y, z, Color(0.4, 0.3, 0.18), MB.WOOD, 4)
 	var g := Color(0.17, 0.46, 0.13).lightened(0.05 * float(seed_ % 3))
-	b.sph(0.026 + h * 0.15, x, y + h * 0.8, z, g, MB.TURF, Vector3(1.0, 0.75, 1.0), 6, 4, 0.3, seed_)
+	var own := RandomNumberGenerator.new()
+	own.seed = seed_ + 71
+	var pal := [g.darkened(0.3), g, g.lightened(0.24)]
+	var r := 0.03 + h * 0.16
+	var top := Bodies.enter(b)
+	if top:
+		Bodies.sapling(b.bodies, x, y, z, h, seed_)
+	Props._mass(b, Vector3(x, y + h * 0.8, z), Vector3(r, r * 0.78, r), 8, r * 0.95, pal, y + h * 0.4, y + h * 1.3, own, 5)
 	if h > 0.14:
-		b.sph(0.02 + h * 0.11, x + 0.015, y + h * 1.06, z - 0.01, g.lightened(0.1), MB.TURF, Vector3(0.9, 0.9, 0.9), 6, 3, 0.3, seed_ + 3)
+		r = 0.022 + h * 0.12
+		Props._mass(b, Vector3(x + 0.015, y + h * 1.06, z - 0.01), Vector3(r, r, r), 6, r * 0.95, pal, y + h * 0.4, y + h * 1.3, own, 5)
+	if top:
+		Bodies.leave(b)
 
 ## Tree nursery, 2 x 2. Seedling trays under a shade roof at the back, two beds of young trees that get taller
 ## row by row, and bagged saplings by the gate ready to be carried out to the clearings.

@@ -62,6 +62,8 @@ class Buf:
 var solid := Buf.new()
 var fire := Buf.new()     # FIRE and FLAME, when split_fire: a surface of its own, so that one building's fires can go out
 var split_fire := false
+var bodies: MB = null     # the plain forms of the plants of a building, for the map of its ways, and where in the
+var cuts := PackedInt32Array()   # indices each belongs (Bodies)
 var _lamps := PackedInt32Array()   # start of each glowing primitive in the solid buffer
 var leaf := Buf.new()
 var base := Transform3D.IDENTITY
@@ -929,10 +931,12 @@ func build() -> ArrayMesh:
 			lights.append([bounds.get_center(), bounds.get_longest_axis_size(), solid.c[start]])
 		mesh.set_meta(&"lights", lights)
 		_lamps.clear()
+	var kinds := PackedInt32Array()   # what each surface is: solid, leaf, fire
 	for pair in [[solid, mat_solid], [leaf, mat_leaf], [fire, mat_fire]]:
 		var b: Buf = pair[0]
 		if b.v.is_empty():
 			continue
+		kinds.append(0 if b == solid else (1 if b == leaf else 2))
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = b.v
@@ -943,6 +947,10 @@ func build() -> ArrayMesh:
 		arr[Mesh.ARRAY_INDEX] = b.idx
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, pair[1])
+	if bodies != null:
+		mesh.set_meta(&"bodies", [kinds, cuts, bodies.solid.v, bodies.solid.idx, bodies.leaf.v, bodies.leaf.idx])
+		bodies = null
+		cuts = PackedInt32Array()
 	if not _smokes.is_empty():
 		mesh.set_meta(&"smoke", _smokes)
 		if not split_fire:   # (not a building)

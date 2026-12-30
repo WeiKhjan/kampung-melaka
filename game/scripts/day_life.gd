@@ -1322,6 +1322,7 @@ func _build_fire(sc: Scene) -> void:
 	if sc.at == null:
 		_put(sc.things, _mesh("bed"))
 		sc.flame = _put(sc.things, _mesh("flames"))
+		sc.flame.position.y = 0.03
 		sc.flame.scale = Vector3.ONE * 0.01
 		if not few():
 			var smoke := _put(sc.things, Smoke.wisp(Smoke.HEARTH))
@@ -1390,7 +1391,7 @@ func _burn(sc: Scene, dt: float) -> void:
 	sc.burn = move_toward(sc.burn, want, dt * (0.4 if want > 0.0 else 0.7))
 	var beat := 0.88 + 0.08 * sin(_clock * 9.0) + 0.06 * sin(_clock * 23.0 + 1.3)
 	if is_instance_valid(sc.flame):
-		sc.flame.scale = Vector3(0.45 + 0.55 * sc.burn, maxf(0.01, sc.burn * (0.9 + 0.1 * beat)), 0.45 + 0.55 * sc.burn) if sc.burn > 0.01 else Vector3.ONE * 0.01
+		sc.flame.scale = Vector3.ONE * maxf(0.01, pow(maxf(sc.burn, 0.0), 0.6))   # (its shader does the licking)
 		sc.flame.visible = sc.burn > 0.01
 	if is_instance_valid(sc.light):
 		sc.light.light_energy = 2.7 * sc.burn * beat
@@ -1530,10 +1531,8 @@ static func _mesh(id: String) -> Mesh:
 				b.tube(PackedVector3Array([Vector3(cos(a) * 0.15, 0.02, sin(a) * 0.15), Vector3(cos(a) * 0.01, 0.1, sin(a) * 0.01)]), 0.018, Color(0.26, 0.17, 0.11), MB.BARK, 6)
 			b.sph(0.075, 0, 0.014, 0, Color(1.0, 0.36, 0.08), MB.GLOW, Vector3(1.2, 0.28, 1.2), 9, 4)
 		"flames":
-			b.cyl(0.0, 0.075, 0.26, 0, 0.03, 0, Color(1.0, 0.5, 0.12), MB.FIRE, 8)
-			b.cyl(0.0, 0.045, 0.19, 0.045, 0.04, 0.02, Color(1.0, 0.62, 0.18), MB.FIRE, 7, Vector3(0, 0, -0.18))
-			b.cyl(0.0, 0.04, 0.17, -0.045, 0.04, -0.01, Color(1.0, 0.56, 0.16), MB.FIRE, 7, Vector3(0.1, 0, 0.2))
-			b.cyl(0.0, 0.04, 0.16, 0.0, 0.05, 0.02, Color(1.0, 0.88, 0.45), MB.GLOW, 6)
+			_meshes[id] = JossFire.flames(7, 0.12, 0.3)
+			return _meshes[id]
 		"spark":
 			var q := QuadMesh.new()
 			q.size = Vector2(0.016, 0.016)

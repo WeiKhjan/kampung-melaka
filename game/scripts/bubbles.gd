@@ -21,11 +21,13 @@ var quiet := {}              # serial -> the clock time until which they have no
 var last := {}               # serial -> what they said last
 var due: Array = []          # answers still to come: [who answers, whom, at what clock time]
 var said := 0                # how many bubbles have been shown (for the checks)
+var why: FestTalk            # the small conversations that explain a feast
 var _t := 0.0
 
 func _init(walk: Walk) -> void:
 	w = walk
 	g = walk.g
+	why = FestTalk.new(self)
 	g.finished.connect(func(b: Game.Bld) -> void: Says.built(g, b))
 
 ## The words showing now (for the checks).
@@ -46,9 +48,11 @@ func clear() -> void:
 		(e[1] as Control).queue_free()
 	says.clear()
 	due.clear()
+	why.stop()
 
 func frame(dt: float) -> void:
 	var s := w.root.get_viewport_rect().size
+	why.frame(dt)
 	for e: Array in says.duplicate():
 		e[2] = float(e[2]) - dt
 		var u: Agents.Unit = e[0]
@@ -69,20 +73,22 @@ func frame(dt: float) -> void:
 	w.talk_layer.visible = ui.title == null and w.main.playing and ui.placing.is_empty() and not ui.sheet.visible
 	if not w.talk_layer.visible or w.rig.zoom > ZOOM:
 		due.clear()
+		why.stop()
 		return
+	why.seek(LOOK)
 	var now := Luck.ms() / 1000.0
 	for d: Array in due.duplicate():   # somebody greeted is answering
 		if now < float(d[2]):
 			continue
 		due.erase(d)
 		var m: Agents.Unit = d[0]
-		if says.size() <= MAX and _can(m, s) and not has(m) and not g.court.minds(m):
+		if says.size() <= MAX and _can(m, s) and not has(m) and not why.holds(m) and not g.court.minds(m):
 			var back := Says.reply(g, m, d[1])
 			if showing().has(back) and now < float(d[2]) + 2.0:   # (the same words are over a head: in a moment)
 				due.append([m, d[1], now + 0.4])
 			elif not showing().has(back):
 				say(m, back, 2.0)
-	if says.size() >= MAX:
+	if _full():
 		return
 	var hint := {"help": w._job} if w.act == "work" and w._job != null else {}
 	var lists: Array = [w.a.folk, w.a.kin, w.a.heroes, w.a.guards]
@@ -96,9 +102,9 @@ func frame(dt: float) -> void:
 	var slot := int(now / SLOT)
 	for l: Array in lists:
 		for u: Agents.Unit in l:
-			if says.size() >= MAX:
+			if _full():
 				return
-			if u == w.who or u == w.meet.m or g.court.minds(u) or now < float(quiet.get(u.serial, 0.0)):
+			if why.holds(u) or u == w.who or u == w.meet.m or g.court.minds(u) or now < float(quiet.get(u.serial, 0.0)):
 				continue
 			var hail := u.gr > 0.6 and u.gm != null and Says.begins(g, u, u.gm)
 			var talks := u.anim == "talk" or (Says.ALOUD.has(u.anim) and (u.serial + slot) % 3 == 0)
@@ -134,14 +140,24 @@ func _can(u: Agents.Unit, s: Vector2) -> bool:   # there to be seen, and well in
 	return at.x >= 40.0 and at.x <= s.x - 40.0 and at.y >= w.ui._top_bottom + 40.0 and at.y <= s.y - 120.0 \
 			and not w.ui.under_chips(Rect2(clampf(at.x - WIDE * 0.5, 4.0, s.x - WIDE - 4.0), at.y - 30.0, WIDE, 30.0))   # (nor under a chip)
 
+## While something is being explained only one more may speak, and not beside it.
+func _full() -> bool:
+	var other := 0
+	for e: Array in says:
+		other += 0 if why.holds(e[0]) else 1
+	return other >= (MAX if why.on.is_empty() else 1)
+
 func _crowded(u: Agents.Unit) -> bool:
+	for v: Agents.Unit in why.on.get("two", []):
+		if v.pos.distance_squared_to(u.pos) < 9.0:
+			return true
 	for e: Array in says:
 		if (e[0] as Agents.Unit).pos.distance_squared_to(u.pos) < 2.2:
 			return true
 	return false
 
-## Put words over somebody's head for so many seconds.
-func say(u: Agents.Unit, text: String, secs: float) -> void:
+## Put words over somebody's head for so many seconds, wrapped at this width.
+func say(u: Agents.Unit, text: String, secs: float, wide := WIDE) -> void:
 	if text == "":
 		return
 	var ui := w.ui
@@ -149,7 +165,7 @@ func say(u: Agents.Unit, text: String, secs: float) -> void:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_theme_stylebox_override("panel", ui.sbox(Color(UI.CREAM, 0.94), 10, Color(UI.TEAK, 0.7), 1, 5))
 	var lb := ui.lbl(text, 15, UI.INK, true)
-	lb.custom_minimum_size = Vector2(minf(WIDE, ui.text_w(text, 15) + 4.0), 0)
+	lb.custom_minimum_size = Vector2(minf(wide, ui.text_w(text, 15) + 4.0), 0)
 	p.add_child(lb)
 	p.modulate.a = 0.0
 	w.talk_layer.add_child(p)
