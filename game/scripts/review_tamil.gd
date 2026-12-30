@@ -3,7 +3,7 @@ extends RefCounted
 ## Pictures of the stories of tamil_mornings.gd, moment by moment (tools, never in play), and their part of the check of
 ## the feasts (ReviewFeast).
 ##   --tamil=pot:0:8:12:3.4,pot:52:8:0.6   scene : first second : pictures : seconds between them [: zoom [: hour]]
-##   Each becomes one image, <shot>-<number>.png. --cols --cw --ch: how it is laid out; --rain=1: in the rain.
+##   Each becomes one image, <shot>-<number>.png. --cols --cw --ch: how it is laid out; --rain=1: in the rain. --low=1: Saver.
 
 ## scene -> [the feast, the hour, its class]
 const SCENES := {"pot": ["ponggal", 0.0], "birds": ["ponggal", 0.07], "cattle": ["ponggal", 0.2], "bhogi": ["ponggal:eve", 0.5], "kolam": ["ponggal:eve", 0.49],
@@ -58,6 +58,9 @@ static func strip(m: Node, spec: String, file: String) -> void:
 	g.set_process(false)
 	g.fest.set_process(false)
 	m.ui.visible = false
+	if m.arg("low") != "":
+		Prefs.low = true
+		m.apply_quality()
 	if m.arg("says") == "":
 		m.walk.talk_layer.modulate.a = 0.0
 	var k := 0

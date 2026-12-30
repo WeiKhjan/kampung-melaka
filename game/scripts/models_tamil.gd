@@ -189,9 +189,17 @@ static func ponggal_food(b: MB) -> void:
 		b.sph(0.0075, -0.02 + 0.02 * cos(k * 1.7), 0.038, 0.016 * sin(k * 1.7), [Color(0.6, 0.3, 0.14), Color(0.93, 0.87, 0.7)][k % 2], MB.PEEL, Vector3.ONE, 5, 3)
 	b.tube(_v([Vector3(0.05, 0.018, -0.03), Vector3(0.066, 0.02, 0.0), Vector3(0.054, 0.018, 0.034)]), 0.0125, Color(0.98, 0.84, 0.25), MB.PEEL, 7, 0.009)
 
-static func cut_canes(b: MB) -> void:
-	for k in 2:
-		_rod(b, Vector3(-0.09, 0.015, 0.024 * k), Vector3(0.1, 0.015, 0.024 * k + 0.012), 0.0125, [CANE_A, CANE_B][k], MB.BAMBOO, 7)
+static func cut_canes(b: MB) -> void:   # a few short lengths laid down on a leaf, no two the same way
+	leaf_plate(b)
+	for k in 5:
+		var a := [0.1, -0.22, 0.38, -0.05, 0.55][k] as float
+		var y: float = [0.014, 0.014, 0.014, 0.036, 0.037][k]
+		var at := Vector3([-0.01, 0.01, 0.0, 0.0, 0.01][k], y, [-0.035, 0.0, 0.035, -0.016, 0.02][k])
+		var way: Vector3 = Vector3(cos(a), 0, sin(a)) * [0.085, 0.075, 0.08, 0.07, 0.078][k]
+		_rod(b, at - way, at + way, 0.0115, [CANE_A, CANE_B][k % 2], MB.BAMBOO, 7)
+		b.torus(0.0118, 0.0022, at.x + way.x * 0.2, at.y, at.z + way.z * 0.2, CANE_B.darkened(0.3), MB.BAMBOO, 7, 3, Vector3(0, -a, PI * 0.5))
+		for e: float in [-1.0, 1.0]:   # the cut is pale and wet
+			_rod(b, at + way * e, at + way * (e * 1.01), 0.0095, Color(0.93, 0.9, 0.7), MB.PEEL, 6)
 
 # ---------- Bhogi: the heap on the eve ----------
 
