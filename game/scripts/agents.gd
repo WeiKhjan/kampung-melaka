@@ -1721,7 +1721,9 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		u.node.visible = true
 		_hunter(u, dt, b)
 		return
-	if night and _early(u):
+	# (who is still on the way to bed goes there first: _morning would set them before their door, or leave them standing
+	# in the middle of a step while others of the house are up. A Cabaran run goes as it always went.)
+	if night and _early(u) and (g.run != null or not u.state in ["home", "dusk", "enter"]):
 		_morning(u, dt)
 		return
 	if night:
