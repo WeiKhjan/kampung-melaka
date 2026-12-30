@@ -1135,7 +1135,7 @@ func _egrets(band: Band, dt: float) -> void:
 			_note(band, ["stand", "peck", "step"][c.n], 0.0)
 		if plough == null:
 			for kb: Variant in _kerbau:   # the buffalo comes to stand where it is: a flap to the other end of its bund
-				if not is_instance_valid(kb) or (kb as Kerbau).where().distance_to(Vector2(c.pos.x, c.pos.z)) > 0.34:
+				if not is_instance_valid(kb) or (kb as Kerbau).b.node == null or (kb as Kerbau).where().distance_to(Vector2(c.pos.x, c.pos.z)) > 0.34:   # (b.node == null: its field was taken away in this very frame)
 					continue
 				var w: Vector2 = (kb as Kerbau).where()
 				var far := a if _flat(a).distance_to(w) > _flat(e).distance_to(w) else e
