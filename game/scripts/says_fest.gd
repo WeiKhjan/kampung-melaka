@@ -187,10 +187,13 @@ const LINES := {
 		["天黑了，孩子别乱跑。", "It's dark. Children, stay close.", "Dah gelap. Budak-budak jangan merayau."],
 		["今晚的戏，演给大家看。", "Tonight's play is for everyone.", "Wayang malam ni untuk semua."],
 		["门前的香点上了。", "The joss is lit before the door.", "Colok dah dinyalakan di depan pintu."],
+		["一张一张放，慢慢来。", "One sheet at a time. No hurry.", "Sehelai demi sehelai, jangan gopoh."],
+		["孩子站后面一点，火热。", "Stand back a little, child. It's hot.", "Undur sikit, nak. Api panas."],
 	],
 	"f_ghost_guest": [
 		["布袋戏的小人儿真灵活。", "How nimble those little puppets are.", "Lincah sungguh boneka kecil tu."],
 		["今晚安安静静地看。", "We'll watch quietly tonight.", "Malam ni kita tengok diam-diam."],
+		["小人儿那一摔，真好笑。", "How that little puppet tumbled!", "Lucunya boneka tu jatuh!"],
 	],
 	"f_ghost_after": [
 		["纸灰扫干净了。", "The ashes are swept away.", "Abu kertas dah disapu."],
