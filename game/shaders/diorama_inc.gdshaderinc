@@ -1011,7 +1011,7 @@ void fragment() {
 	}
 	// The clear coat lies smooth over the grain below: it hardly follows the pattern, and shows a small sharp light, the sky
 	// where it turns away from the eye, the sun, and after dark the lamps near by.
-	if (coat > 0.01) {
+	if (coat * fine_detail > 0.01) {   // (none of it on Saver)
 		vec3 nc = n0 * 3.0 + n;
 		if (rough > 0.2) nc.xy += dnoise(uv * 5.0).yz * 0.16;   // laid on by hand: never dead flat
 		nc = normalize(nc);
