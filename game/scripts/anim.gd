@@ -159,6 +159,7 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsFight.install(),
 	func() -> void: AnimsVariety.install(),
 	func() -> void: AnimsCustoms.install(),
+	func() -> void: AnimsMat.install(),   # the night of the long mat, and a thing that goes along a row (PassRow)
 	func() -> void: AnimsMoving.install(),   # the sling, the sledge, the raft
 	func() -> void: AnimsCourt.install(),
 	func() -> void: AnimsWood.install(),   # the wood chain

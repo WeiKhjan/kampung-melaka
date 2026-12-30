@@ -866,7 +866,7 @@ func open_near(p: Vector2, r: float) -> Vector2:
 		if g.is_solid(s) or g.terrain.tile(s.x, s.y) == Terrain.JUNGLE:
 			continue
 		var at := g.terrain.clear_of(Vector2(t.x + 0.5, t.y + 0.5).lerp(q, 0.4), 0.3)   # stand
-		if _tile(at) != t and (g.occ.has(_tile(at)) or not g.terrain.bars(at, 0.2).is_empty()):
+		if _tile(at) != t and (g.occ.has(_tile(at)) or not g.terrain.bars(at, 0.2).is_empty()) or g.terrain.by_laid(at, 0.6):
 			continue
 		return at
 	return Vector2.INF
