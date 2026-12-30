@@ -362,21 +362,24 @@ void fragment() {
 				c *= mix(vec3(0.94, 0.86, 0.76), vec3(1.04, 1.02, 0.98), smoothstep(0.0, 0.5, s.x * 0.5 + r * 5.0));
 			} else {
 				float way = vnoise(uv * vec2(5.0, 2.2) + 2.0);
-				float bend = vnoise(uv * vec2(17.0, 6.0) + 7.0);
-				float x = uv.x * 13.0 + way * 3.4 + bend * 1.1;
-				float strip = floor(x), f = x - strip - 0.5;
-				float id = hash21(vec2(strip, 5.0));
-				float y = uv.y * (2.6 + 1.8 * id) + id * 7.0 + bend * 0.5 + f * (id - 0.5) * 0.9;   // (the cracks run askew)
-				float plate = fract(y) - 0.5;
-				float furrow = smoothstep(0.26, 0.5, abs(f));
-				float across = smoothstep(0.38, 0.5, abs(plate)) * smoothstep(0.25, 0.75, hash21(vec2(strip, floor(y + 0.5) + 3.0)));   // some are only begun
-				float fibre = 0.5;
-				if (rich && px < 0.012) fibre = mix(0.5, vnoise(vec2(uv.x * 58.0 + way * 6.0, uv.y * 9.0)), seen(58.0, px));
-				float lone = hash21(vec2(strip, floor(y)));
-				d = 0.96 + (fibre - 0.5) * 0.3 + (0.1 + (lone - 0.5) * 0.22 - 0.5 * max(furrow, across * 0.6)) * bs;
-				g = vec2(-f * 0.5 * furrow, -plate * 0.45 * across) * bs;
+				d = 0.96;
+				if (bs > 0.0) {   // (from afar only the tint is left)
+					float bend = vnoise(uv * vec2(17.0, 6.0) + 7.0);
+					float x = uv.x * 13.0 + way * 3.4 + bend * 1.1;
+					float strip = floor(x), f = x - strip - 0.5;
+					float id = hash21(vec2(strip, 5.0));
+					float y = uv.y * (2.6 + 1.8 * id) + id * 7.0 + bend * 0.5 + f * (id - 0.5) * 0.9;   // (the cracks run askew)
+					float plate = fract(y) - 0.5;
+					float furrow = smoothstep(0.26, 0.5, abs(f));
+					float across = smoothstep(0.38, 0.5, abs(plate)) * smoothstep(0.25, 0.75, hash21(vec2(strip, floor(y + 0.5) + 3.0)));   // some are only begun
+					float fibre = 0.5;
+					if (rich && px < 0.012) fibre = mix(0.5, vnoise(vec2(uv.x * 58.0 + way * 6.0, uv.y * 9.0)), seen(58.0, px));
+					float lone = hash21(vec2(strip, floor(y)));
+					d = 0.96 + (fibre - 0.5) * 0.3 + (0.1 + (lone - 0.5) * 0.22 - 0.5 * max(furrow, across * 0.6)) * bs;
+					g = vec2(-f * 0.5 * furrow, -plate * 0.45 * across) * bs;
+					c *= mix(vec3(0.94, 0.97, 1.0), vec3(1.06, 1.0, 0.93), mix(0.5, lone, bs));
+				}
 				c = mix(c, c * vec3(0.8, 0.94, 0.72) + vec3(0.02, 0.035, 0.015), smoothstep(0.6, 0.85, way) * 0.7);   // lichen where the rain runs
-				c *= mix(vec3(0.94, 0.97, 1.0), vec3(1.06, 1.0, 0.93), lone);
 			}
 			rough = 0.92; spec = 0.14; rim = 0.12;
 		} else if (m == 51) { // the stem of a palm: a scar all round for every leaf it has dropped, with fine cracks between
