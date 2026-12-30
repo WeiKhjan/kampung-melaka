@@ -28,7 +28,14 @@ static func make(f: Festival, id: String) -> Festival.Act:
 static func stage(m: Node, id: String, hour := -9.0) -> Festival.Act:
 	var g: Game = m.game
 	var f: Festival = g.fest
+	var before: Array = []
+	for old in f.acts:
+		before.append_array(old.parts.map(func(p: Festival.Part) -> Agents.Unit: return p.u))
 	f.stop_all(true)
+	for u: Agents.Unit in before:   # nobody walks home between two scenes here: they are put there
+		if is_instance_valid(u.node) and u.role == "villager" and u.home != null and not u.gone:
+			u.pos = g.door(u.home)
+			g.agents._place(u)
 	Staged.Remains.sweep(m.get_tree())
 	f.today = {}
 	f._venue.clear()
@@ -60,6 +67,8 @@ static func strip(m: Node, spec: String, file: String) -> void:
 	g.set_process(false)
 	g.fest.set_process(false)
 	m.ui.visible = false
+	if m.arg("old") != "":   # the short scenes of a Cabaran run, to compare with
+		g.run = Cabaran.from_save({"id": "rimba"})
 	if m.arg("low") != "":
 		Prefs.low = true
 		m.apply_quality()
@@ -123,6 +132,18 @@ static func tell(g: Game, tale: Staged.Tale) -> void:
 		var p: Festival.Part = tale.role[r]
 		var l := g.fest._local(tale.v, p.u.pos)
 		print("   %s %s%s age %d mode %d %s seat '%s' at %.2f,%.2f lift %.2f %s %s" % [r, p.u.kind, " extra " + p.extra if p.extra != "" else "", p.u.age, p.mode, p.anim, p.seat, l.x, l.y, p.u.lift, (p.u.node.get_meta(&"rig") as Anim.Rig).dress_g + ("" if p.u.node.visible else " UNSEEN"), str(p.items)])
+	for e: Array in strangers(g, tale, 1.6):
+		var u: Agents.Unit = e[0]
+		print("   -- %s of nobody's: %s at %.2f,%.2f" % [u.kind, u.state, e[1].x, e[1].y])
+
+## Who else stands about there: [unit, place in the yard].
+static func strangers(g: Game, tale: Staged.Tale, r: float) -> Array:
+	var out: Array = []
+	for u: Agents.Unit in g.agents.folk:
+		var l := g.fest._local(tale.v, u.pos)
+		if u.node.visible and l.distance_to(Vector2(2.0, 3.0)) < r and not tale.parts.any(func(p: Festival.Part) -> bool: return p.u == u):
+			out.append([u, l])
+	return out
 
 # ---------- the check ----------
 
@@ -181,9 +202,9 @@ static func _scene(m: Node, id: String) -> void:
 			var woman: Agents.Unit = Weddings.two(f)[1]
 			var there := a.parts.map(func(p: Festival.Part) -> Agents.Unit: return p.u)
 			_ok(man != null and there.has(man) and (woman == null or not there.has(woman)), "%s: he comes to her: the groom walks in it, the bride does not" % id)
-			var from := (a as Weddings.Party).line[0] as Vector2
-			var her := f.events.house(str(f.events.now["home"]))
-			_ok(her == null or from.distance_to(g.door(her)) > 1.0 or f.homes([str(f.events.now["comm"])]).size() < 2, "...and it sets out from another door than hers")
+			var party := a as Weddings.Party
+			var way := party.line[0].distance_to(party.line[party.line.size() - 1])
+			_ok((party.his != null and party.his != party.hers) or f.homes([str(f.events.now["comm"])]).size() < 2, "...and it sets out from another house than hers, %.0f steps from the square" % way)
 		return
 	# every guest of a row goes up once, alone, and goes away with a gift
 	var up := {}

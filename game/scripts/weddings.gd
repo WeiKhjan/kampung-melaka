@@ -230,7 +230,8 @@ static func party(f: Festival) -> Festival.Act:
 	var c: String = f.events.now["comm"]
 	var u: Agents.Unit = two(f)[0]
 	var his: Game.Bld = u.home if u != null else null
-	var hers := f.events.house(str(f.events.now["home"]))
+	var bride: Agents.Unit = two(f)[1]
+	var hers := bride.home if bride != null and bride.home != null else f.events.house(str(f.events.now["home"]))
 	if his == null or his == hers or not f.g.blds.has(his):   # (they live under one roof: he sets out from a friend's)
 		his = null
 		for b in f.homes([c]):
@@ -257,6 +258,8 @@ static func party(f: Festival) -> Festival.Act:
 	a.f = f
 	a.comms = [c]
 	a.rows = rows
+	a.his = his
+	a.hers = hers
 	a.pace = 0.34
 	a.garb = str(me.get("garb", ""))
 	a.groom = me.get("u")
@@ -266,6 +269,8 @@ static func party(f: Festival) -> Festival.Act:
 class Party extends FestActs.March:
 	var garb := ""
 	var groom: Agents.Unit
+	var his: Game.Bld      # the house he sets out from, and hers
+	var hers: Game.Bld
 	func start(snap: bool) -> void:
 		super.start(snap)
 		if groom != null and garb != "" and is_instance_valid(groom.node) and groom.director == f:
