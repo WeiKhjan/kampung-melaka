@@ -24,7 +24,7 @@ const WIDE := 214.0          # their bubble: a little wider than for small talk,
 const TURN := 0.95           # how far somebody seated turns (radians)
 
 ## What people do who can stop and turn to one another...
-const CALM: Array[String] = ["watch", "talk", "listen", "idle", "laugh", "clap", "greet", "wave", "point", "cheer", "sit", "eat", "fireworks_watch", "ph_watch", "mat_warm", "mat_dust"]
+const CALM: Array[String] = ["watch", "talk", "listen", "idle", "laugh", "clap", "greet", "wave", "point", "cheer", "sit", "eat", "fireworks_watch", "ph_watch", "mat_warm", "mat_dust", "hd_queue", "hd_gift"]
 ## ...those who go on with their work and only turn the head...
 const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard", "tm_wait", "tm_warm", "tm_proud", "tm_eat", "tm_bite", "tm_kolam", "tm_drum", "row_pass", "mat_unroll", "mat_pat", "mat_fill", "mat_knees", "mat_gong", "gawai_gong"]
 ## ...and those who talk on the way.
@@ -236,6 +236,8 @@ func topics() -> Array:
 			if not a.over and a.topic in ["wedding", "birth"]:
 				out.append([a.topic + "_" + c, [c], "day", a])
 				out.append([a.topic, [c], "day", a])
+			elif not a.over and a.topic in ["henna", "bangles"]:   # the evening before a wedding; before a child
+				out.append([{"henna": "wedding_eve", "bangles": "birth_bangles"}[a.topic], a.comms, "day", a])
 	return out
 
 ## Where what a talk is about can be seen just now: [[the middle, how near one must be], ...].
@@ -276,11 +278,11 @@ static var _known := 0
 
 ## The thing itself, or one it carries.
 static func _is(n: Node3D, id: String) -> bool:
-	var many := ModelsStage._cache.size() + ModelsFest._cache.size() + ModelsTamil._cache.size()
+	var many := ModelsStage._cache.size() + ModelsFest._cache.size() + ModelsTamil._cache.size() + ModelsHands._cache.size()
 	if many != _known:
 		_known = many
 		_names.clear()
-		for cache: Dictionary in [ModelsStage._cache, ModelsFest._cache, ModelsTamil._cache]:
+		for cache: Dictionary in [ModelsStage._cache, ModelsFest._cache, ModelsTamil._cache, ModelsHands._cache]:
 			for k: Variant in cache:
 				_names[cache[k]] = str(k).get_slice(":", 0)
 	if n is MeshInstance3D and _names.get((n as MeshInstance3D).mesh, "") == id:

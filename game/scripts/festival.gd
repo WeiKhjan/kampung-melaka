@@ -583,6 +583,7 @@ func _new_day() -> void:
 	threads.new_day()
 	nights.new_day()
 	g.kisah.plan_day()   # ...and the scene of the chapter that is open takes what hours are left
+	Weddings.new_day(self)   # the evening before a wedding, and the bangles: only where the day is still free
 	g.changed.emit()
 
 func hint() -> String:
