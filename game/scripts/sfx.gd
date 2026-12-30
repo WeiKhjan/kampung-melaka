@@ -106,7 +106,7 @@ extends Node
 ##       chatter (two people meeting), haggle (a buyer and a seller), hum_tune, lullaby
 ##   town and ceremony: drum_call, gong_big, gong_small, gong_phrase, bell_temple, beduk, handbell, shop_bell,
 ##       conch, ship_horn_conch, wood_fish, clapper, silat_drum, hand_drum, lion_drum_hit, cymbal_crash,
-##       kompang_roll, sape_phrase, top_spin, swat, coin_tin, coin_count, abacus, scales, mortar, drawer, cloth,
+##       kompang_roll, sape_phrase, belikan_phrase, top_spin, swat, coin_tin, coin_count, abacus, scales, mortar, drawer, cloth,
 ##       stamp, bowstring, fletch, chalk, spoon_stir, plates, ox_bell, congkak, bucket, flag_flap, kite_hum
 ##   fire and weather: firework_launch, firework_burst_small, firework_burst_big, firework_crackle,
 ##       firecracker_string, bamboo_cannon, fountain_fizz, ember_hiss, thunder, wave_wash, leaf_gust, fish_jump,
@@ -148,6 +148,7 @@ const SOUNDS := {
 	"bamboo_cannon": [2, 1, 1, -3.0, 1000, 0.04],
 	"beduk": [1, 1, 1, -3.0, 6000, 0.00],
 	"bee_pass": [2, 1, 1, -14.0, 2500, 0.06],
+	"belikan_phrase": [2, 1, 1, -8.0, 5000, 0.00],
 	"bell_temple": [1, 1, 1, -6.0, 3000, 0.00],
 	"bellows": [2, 1, 1, -9.0, 700, 0.04],
 	"bird_lone": [3, 1, 1, -12.0, 2500, 0.03],
@@ -834,6 +835,13 @@ func music_id() -> String:
 	if _held != "":
 		return _held
 	return _auto_id if auto_music else ""
+
+## How many seconds into its piece that track is, as it is heard; -1 when it does not play. (Taboh: hands that keep time.)
+func at_second(id: String) -> float:
+	for tr in _tracks:
+		if tr.id == id and tr.state == 2 and tr.vol > 0.05 and tr.p.playing:
+			return tr.p.get_playback_position() + AudioServer.get_time_since_last_mix()
+	return -1.0
 
 func _music_file(id: String) -> String:
 	return (id if id.begins_with("fest_") else "music_" + id) + ".ogg"
