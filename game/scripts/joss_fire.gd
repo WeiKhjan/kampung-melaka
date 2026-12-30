@@ -267,7 +267,6 @@ func _init(game: Game, kind: String, number: int, sticks_at: Vector3) -> void:
 	_joss = _many(thing("sticks"), STICKS, false)
 	for k in STICKS:
 		_joss.set_instance_transform(k, Transform3D(Basis(Vector3.UP, k * 1.9), sticks_at + Vector3(stick_x(k), 0, 0.012 * sin(k * 2.6))))
-	_joss.visible_instance_count = 0
 	_mat = blaze()
 	_mat.set_shader_parameter("heat", 0.0)
 	var f := _put(flames(9, 0.125, 0.27, 4 if Prefs.low else 12, 3 if Prefs.low else 9))
@@ -312,9 +311,7 @@ func _many(m: Mesh, n: int, custom: bool) -> MultiMesh:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-1.6, -0.1, -0.8), Vector3(2.4, 1.0, 1.6))
 	add_child(mi)
-	for k in n if custom else 0:
-		mm.set_instance_transform(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001), Vector3.ZERO))
-		mm.set_instance_custom_data(k, Color(0, 0, 0, 0))
+	mm.visible_instance_count = 0
 	return mm
 
 ## A sheet leaves a hand (`from` in the world) for the embers.
@@ -355,17 +352,16 @@ func tick(dt: float) -> void:
 			burnt += 1
 	if Agents.HEADLESS:
 		return
-	for k in SHEETS:
-		if k >= sheets.size():
-			_papers.set_instance_transform(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001), Vector3.ZERO))
-			continue
+	if _papers.visible_instance_count != sheets.size():
+		_papers.visible_instance_count = sheets.size()
+	for k in sheets.size():
 		var e: Array = sheets[k]
 		var c := minf(float(e[0]) / FLY, 1.0)
 		var p: Vector3 = (e[1] as Vector3).lerp(e[2], c * c * (1.4 - 0.4 * c))
 		p.y += sin(c * PI) * 0.035
-		p.x += sin(c * 7.0 + float(e[4]) * 9.0) * 0.014 * (1.0 - c)
+		p.x += sin(c * 7.0 + float(e[4]) * 9.0) * 0.016 * sin(c * PI)
 		var on := clampf((float(e[0]) - FLY - 0.05) / (BURN - 0.1), 0.0, 1.0)
-		var tilt := Vector3(lerpf(1.25, 0.28 * sin(float(e[4]) * 20.0), c), float(e[3]) * c, lerpf(0.0, 0.3 * cos(float(e[4]) * 31.0), c) + sin(c * 9.0) * 0.5 * (1.0 - c))
+		var tilt := Vector3(lerpf(1.25, 0.28 * sin(float(e[4]) * 20.0), c), float(e[3]) * smoothstep(0.0, 1.0, c), lerpf(0.0, 0.3 * cos(float(e[4]) * 31.0), c) + sin(c * 9.0) * 0.5 * (1.0 - c))
 		p.y += on * on * 0.018
 		_papers.set_instance_transform(k, Transform3D(Basis.from_euler(tilt), p))
 		_papers.set_instance_custom_data(k, Color(on, e[4], 1.0 if e[5] else 0.0, 0.0))

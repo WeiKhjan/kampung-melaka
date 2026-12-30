@@ -68,12 +68,13 @@ void fragment() {
 	if (kind < 0.5) {
 		float n = vnoise(vec2(q.x * 1.3 + s, q.y * 2.0 - TIME * 2.3));
 		float n2 = vnoise(vec2(q.x * 3.2 - s, q.y * 4.6 - TIME * 4.4));
-		q.x += (n - 0.5) * 1.15 * q.y;
+		// Let the fast eddies peel from the slower column near the tip.
+		q.x += ((n - 0.5) * 1.25 + (n2 - 0.5) * q.y * 0.72) * q.y;
 		float body = pow(max(1.0 - q.y, 0.0), 0.8) * (0.5 + 0.5 * smoothstep(0.0, 0.2, q.y)) * 0.92;
 		float d = body - abs(q.x) + (n2 - 0.5) * 0.8 * smoothstep(0.05, 0.6, q.y);
 		float a = smoothstep(0.0, 0.22, d);
 		vec3 c = mix(vec3(1.0, 0.2, 0.03), vec3(1.0, 0.56, 0.09), smoothstep(0.08, 0.42, d));
-		c = mix(c, vec3(1.0, 0.86, 0.42), smoothstep(0.42, 0.85, d) * (1.0 - smoothstep(0.2, 0.75, q.y)));
+		c = mix(c, vec3(1.0, 0.91, 0.58), smoothstep(0.35, 0.74, d + (n - 0.5) * 0.21) * (1.0 - smoothstep(0.16, 0.64, q.y)));
 		ALBEDO = c * mix(1.35, 1.75, night_glow);
 		ALPHA = a * look * (0.86 - 0.4 * q.y) * smoothstep(0.0, 0.05, UV.y);
 	} else if (kind > 2.5) {
