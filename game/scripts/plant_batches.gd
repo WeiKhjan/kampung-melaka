@@ -89,6 +89,10 @@ func add(mm: MultiMesh, far_mesh: Mesh, xs: Array, tints: Array) -> void:
 		if not cell.groups.has(batch):
 			cell.groups[batch] = PackedInt32Array()
 		cell.groups[batch].append(i)
+	for i in xs.size():   # one that is not there yet takes no room in the draw
+		if (xs[i] as Transform3D).basis.x == Vector3.ZERO:
+			batch.show(i, false)
+	mm.visible_instance_count = batch.count
 
 ## The selection outline needs the current transform even when the plant has no GPU slot.
 func plant_transform(mm: MultiMesh, i: int) -> Transform3D:
@@ -106,6 +110,13 @@ func move(mm: MultiMesh, i: int, xf: Transform3D) -> void:
 		mm.visible_instance_count = batch.count
 	elif shown:
 		mm.set_instance_transform(batch.slot[i], xf)
+
+## A patch of turf on ground that has become another (Turf.refresh).
+func tint(mm: MultiMesh, i: int, c: Color) -> void:
+	var batch: Batch = _batches[mm]
+	batch.colors[i] = c
+	if batch.slot[i] >= 0:
+		mm.set_instance_color(batch.slot[i], c)
 
 func update(cam: Camera3D, sun: DirectionalLight3D, floor_y: float) -> void:
 	if not cam or cam.projection != Camera3D.PROJECTION_ORTHOGONAL or not sun or sun.global_basis.z.y <= 0.0:

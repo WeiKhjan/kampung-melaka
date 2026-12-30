@@ -59,14 +59,17 @@ static func _leaf(b: MB, p: Vector3, tip: Vector3, side: Vector3, n: Vector3, c0
 	b._face(f, i0, i0 + 1, i0 + 2)
 	b._face(f, i0, i0 + 2, i0 + 3)
 
-## Leaf mass: a lumpy dark core wrapped in overlapping leaf cards. y_lo..y_hi is the whole crown's height range,
-## so that several masses shade together from a dark underside to a sunlit top.
-static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal: Array, y_lo: float, y_hi: float, rng: RandomNumberGenerator, seg := 7, shrub := false) -> void:
+## Leaf mass: a lumpy dark core under billows of small leaves (Green.body). y_lo..y_hi is the whole crown's height range,
+## so that several masses shade together from a dark underside to a sunlit top. Returns the seats for flowers on it.
+static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal: Array, y_lo: float, y_hi: float, rng: RandomNumberGenerator, seg := 7) -> Array:
+	if Green._lod() < 1:
+		seg = mini(seg, 5 + Green._lod())
 	var dark: Color = pal[0]
 	var mid: Color = pal[1]
 	var lite: Color = pal[2]
 	var tone := func(y: float, up: float) -> Color:
 		var t := clampf((y - y_lo) / maxf(y_hi - y_lo, 0.01), 0.0, 1.0) * 0.55 + (up * 0.5 + 0.5) * 0.45
+		t = 0.16 + 0.84 * t
 		return dark.lerp(mid, smoothstep(0.1, 0.55, t)).lerp(lite, smoothstep(0.55, 1.0, t))
 	# core: pole and two rings; the underside is never seen
 	var f := b.solid
@@ -79,10 +82,10 @@ static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal
 			var y: float = lat[ri]
 			var hr := sqrt(maxf(0.0, 1.0 - y * y)) if ri > 0 else 0.0
 			var d := Vector3(cos(a) * hr, y, sin(a) * hr)
-			var p := c + d * rad * (0.9 if ri == 0 else _r(rng, 0.8, 0.98))
+			var p := c + d * rad * (0.74 if ri == 0 else _r(rng, 0.62, 0.74))
 			var cc: Color = tone.call(p.y, d.y)
 			f.v.append(b.base * p); f.n.append((b.base.basis * (d / rad)).normalized())
-			var kk := _r(rng, 0.42, 0.68)
+			var kk := _r(rng, 0.56, 0.76)
 			f.c.append(Color(cc.r * kk, cc.g * kk, cc.b * kk, 1.0 - b.sway * 0.7))
 			f.uv.append(Vector2.ZERO); f.uv2.append(Vector2(MB.LEAFAGE, 0))
 	for ri in 2:
@@ -97,41 +100,8 @@ static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal
 			else:
 				b._face(f, a0, b0, b1)
 				b._face(f, a0, b1, a1)
-	Coat.flat(b, from, 0.7 / maxf(size * 2.4, 0.2), 0.07)   # behind the leaves more leaves, lapped, and nearly as large as they are
-	# leaf cards spiralling down from the top
-	var ph := _r(rng, 0, TAU)
-	for k in leaves:
-		var y := 1.0 - pow((k + 0.5) / leaves, 1.15) * 1.3
-		var a := ph + k * 2.39996 + _r(rng, -0.25, 0.25)
-		var hr := sqrt(1.0 - y * y)
-		var d := Vector3(cos(a) * hr, y, sin(a) * hr)
-		var n := (d / rad).normalized()
-		var down := Vector3(cos(a), 0, sin(a)).lerp(Vector3.DOWN, 0.55 - y * 0.35)
-		down = (down - n * n.dot(down)).normalized().rotated(n, _r(rng, -0.8, 0.8))
-		var sz := size * _r(rng, 0.8, 1.25)
-		var p := c + d * rad * 0.96
-		var cc: Color = _vary(tone.call(p.y, d.y), rng, 0.17)
-		var lift := _r(rng, 0.1, 0.42)
-		if k % lean > 0:
-			continue
-		sz *= 1.0 + (lean - 1) * 0.34
-		if shrub and lean == 1:
-			# Plump, slightly folded leaves on low shrubs seen up close.
-			var root := p - down * sz * 0.5
-			var axis := down + n * lift
-			var across := n.cross(down)
-			var j := b.leaf.v.size()
-			_plant_vertex(b, root + axis * sz * 0.46 + n * sz * 0.10, n, cc, b.sway, Vector2.ZERO)
-			for q in 8:
-				var angle := q * PI * 0.25
-				var t := 0.5 - 0.5 * cos(angle)
-				var w := sin(angle) * (0.40 - t * 0.17)
-				var col := cc.darkened(0.35 - 0.3 * t)
-				_plant_vertex(b, root + (axis * t + across * w) * sz, n + across * w + down * (t - 0.5), col, b.sway, Vector2(w, t - 0.46) * sz)
-			for q in 8:
-				b._face(b.leaf, j, j + 1 + q, j + 1 + (q + 1) % 8)
-			continue
-		_leaf(b, p - down * sz * 0.45, p + down * sz * 0.6 + n * sz * lift / (1.0 + (lean - 1) * 0.34), n.cross(down) * sz * 0.31, n.lerp(Vector3.UP, 0.2), Color(cc.r * 0.66, cc.g * 0.68, cc.b * 0.7), cc.lightened(0.05))
+	Coat.flat(b, from, 1.1 / maxf(size * 2.4, 0.2), 0.07)   # behind the leaves more leaves, lapped, and nearly as large as they are
+	return Green.body(b, c, rad, leaves, size, tone, Green._own(rng))
 
 ## Feathered palm frond: an arched midrib with drooping leaflets on both sides.
 static func _feather(b: MB, o: Vector3, ry: float, length: float, rise: float, droop: float, wid: float, pairs: int, c0: Color, c1: Color, hang := 0.45, rib := true) -> void:
@@ -140,19 +110,20 @@ static func _feather(b: MB, o: Vector3, ry: float, length: float, rise: float, d
 	var at := func(t: float) -> Vector3:
 		return o + fwd * length * (t - 0.18 * t * t * droop) + Vector3.UP * length * (rise * t - droop * t * t)
 	var n0 := Vector3.UP
-	for k in range(0, pairs, lean):
-		var t := 0.14 + 0.86 * float(k) / pairs
+	var n := maxi(3, int(pairs * [0.75, 1.35, 1.7, 2.3][Green._lod() + 1]))   # many narrow leaflets instead of a few broad ones
+	for k in n:
+		var t := 0.12 + 0.88 * float(k) / n
 		var p: Vector3 = at.call(t)
 		var q: Vector3 = at.call(minf(t + 0.1, 1.0))
 		var ax := (q - p).normalized()
 		n0 = side.cross(ax)
 		if n0.y < 0.0:
 			n0 = -n0
-		var w := wid * (0.45 + 0.55 * sin(minf(1.0, t * 1.1 + 0.18) * PI))
+		var w := wid * (0.45 + 0.55 * sin(minf(1.0, t * 1.1 + 0.18) * PI)) * (1.06 if k % 2 else 0.92)
 		var cc := c0.lerp(c1, t)
 		for s: float in [-1.0, 1.0]:
 			var out := (side * s + ax * 0.75 - n0 * hang).normalized()
-			_leaf(b, p, p + out * w, ax * length * 0.62 * lean / pairs, (n0 + side * s * 0.35 + fwd * 0.2).normalized(), cc.darkened(0.12), cc.lightened(0.04), 0.35)
+			Green.leaf(b, p, p + out * w, ax * minf(length * 0.46 / n, w * 0.3), (n0 + side * s * 0.4 + fwd * 0.15).normalized(), Color(cc.r * 0.72, cc.g * 0.76, cc.b * 0.8), cc.lightened(0.07))
 	if not rib:
 		return
 	# midrib with a pointed end leaflet
@@ -285,23 +256,10 @@ static func bloom(b: MB, p: Vector3, n: Vector3, r: float, inner: Color, outer: 
 		petal(b, p, d * reach + n * r * (cup + 0.075 * cos(k * 2.4)), n.cross(d) * r * wide, n, inner, outer)
 
 static func _flower(b: MB, p: Vector3, n: Vector3, r: float, col: Color, heart := Color(0.95, 0.62, 0.08), petals := 5) -> void:
-	bloom(b, p, n, r, col.darkened(0.55), col, petals, 0.51)
-	if lean > 1:
-		return
-	var end := p + n * r * 0.12
-	if r >= 0.06:
-		end += (n + n.cross(Vector3.RIGHT) * 0.3) * r * 0.52
-		b.tube(PackedVector3Array([p, end]), r * 0.075, heart, MB.LEAF, 5, r * 0.047)
-	# Small pollen dome facing the same way as the flower.
-	var j := b.leaf.v.size()
-	var u := n.cross(Vector3.RIGHT if absf(n.x) < 0.9 else Vector3.FORWARD).normalized()
-	var radius := r * (0.14 if r >= 0.06 else 0.225)
-	_plant_vertex(b, end + n * radius, n, heart.lightened(0.18), b.sway, Vector2.ZERO)
-	for k in 10:
-		var d := u.rotated(n, TAU * k / 10.0)
-		_plant_vertex(b, end + (d - n * 0.36) * radius, n + d * 1.5, heart.darkened(0.14), b.sway, Vector2(d.x, d.z) * radius)
-	for k in 10:
-		b._face(b.leaf, j, j + k + 1, j + (k + 1) % 10 + 1)
+	Green.blossom(b, p, n, r, col, heart, petals)
+	if r >= 0.06 and lean == 1:   # the long stamen of a hibiscus
+		n = n.normalized()
+		b.tube(PackedVector3Array([p, p + (n * 0.75 + n.cross(Vector3.RIGHT) * 0.2) * r]), r * 0.07, heart, MB.LEAF, 4, r * 0.05)
 
 ## Two fine strips keep a stem visible from any camera direction.
 static func stem(b: MB, root: Vector3, p: Vector3, width: float) -> void:
@@ -466,25 +424,22 @@ static func bamboo(b: MB, rng: RandomNumberGenerator) -> void:
 				_leaf(b, p, p + d * _r(rng, 0.3, 0.46), Vector3(-sin(la), 0, cos(la)) * 0.04, Vector3(d.x * 0.3, 1.0, d.z * 0.3), cc.darkened(0.25), cc, 0.35)
 	b.sway = 0.0
 
-## Low leafy shrub; with a flower colour it becomes a hibiscus in bloom.
+## Low leafy shrub; with a flower colour it stands in bloom.
 static func bush(b: MB, rng: RandomNumberGenerator, flower := Color(-1, 0, 0)) -> void:
 	b.sway = 0.3
 	var hh := _r(rng, 0.24, 0.31)
-	var pal := [_tone(Color.from_hsv(hh + 0.04, 0.7, 0.24)), _tone(Color.from_hsv(hh, 0.62, 0.5)), _tone(Color.from_hsv(hh - 0.04, 0.56, 0.74))]
+	var pal := [_tone(Color.from_hsv(hh + 0.04, 0.66, 0.3)), _tone(Color.from_hsv(hh, 0.6, 0.56)), _tone(Color.from_hsv(hh - 0.04, 0.54, 0.8))]
 	var turn := _r(rng, 0, TAU)
+	var seats: Array = []
 	for i in 2:
 		var a := turn + PI * i
-		var cr := 0.23 if i == 0 else 0.17
-		_mass(b, Vector3(cos(a) * 0.1, cr * 0.62, sin(a) * 0.1), Vector3(cr, cr * 0.86, cr), 22 if i == 0 else 15, 0.17, pal, 0.0, 0.42, rng, 5, true)
+		var cr := 0.24 if i == 0 else 0.18
+		var on := _mass(b, Vector3(cos(a) * 0.1, cr * 0.62, sin(a) * 0.1), Vector3(cr, cr * 0.86, cr), 30 if i == 0 else 20, 0.15, pal, 0.0, 0.42, rng, 6)
+		seats.append_array(on.slice(0, 5 if i == 0 else 4))
 	if flower.r >= 0.0:
-		for i in 5:
-			var a := turn + TAU * i / 5.0 + _r(rng, -0.3, 0.3)
-			var n := Vector3(cos(a), _r(rng, 0.5, 1.1), sin(a)).normalized()
-			var sprig := Vector3(0, 0.12, 0) + Vector3(cos(turn), 0, sin(turn)) * (0.07 if i == 0 else 0.0)
-			var p := sprig + n * Vector3(0.26, 0.29, 0.26)
-			if lean == 1:
-				stem(b, sprig, p, 0.006)
-			_flower(b, p, n, 0.075, flower)
+		var own := Green._own(rng)
+		for k in seats.size():
+			Green.posy(b, seats[k][0], seats[k][1], 0.045, 0.034, 3 + own.randi() % 4, flower, own)
 	b.sway = 0.0
 
 ## Bird's-nest / tree fern rosette of feathered fronds.
@@ -492,6 +447,9 @@ static func fern(b: MB, rng: RandomNumberGenerator) -> void:
 	b.sway = 0.6
 	for i in 7:
 		_feather(b, Vector3(0, 0.02, 0), TAU * i / 7.0 + _r(rng, -0.2, 0.2), _r(rng, 0.38, 0.58), _r(rng, 0.8, 1.2), _r(rng, 0.9, 1.15), 0.15, 5, _vary(_g("3f7c2c"), rng), _vary(_g("92bd48"), rng), 0.15, false)
+	var own := Green._own(rng)
+	for i in 5:   # the young ones in the heart, still rolled upright
+		_feather(b, Vector3(0, 0.03, 0), TAU * i / 5.0 + own.randf_range(-0.3, 0.3), own.randf_range(0.24, 0.32), 1.5, 0.8, 0.09, 5, _g("6f9c3c"), _g("b4d264"), 0.1, false)
 	b.sway = 0.0
 
 ## Faceted boulder with a mossy crown.
@@ -499,44 +457,41 @@ static func rock(b: MB, rng: RandomNumberGenerator, s := 0.3) -> void:
 	var g := _tone(Color.from_hsv(_r(rng, 0.07, 0.11), 0.16, _r(rng, 0.58, 0.68)))
 	_boulder(b, 0, -s * 0.2, 0, Vector3(s * _r(rng, 0.9, 1.3), s * _r(rng, 0.95, 1.2), s * _r(rng, 0.9, 1.2)), g, rng, 0.55)
 
-## A few curved blades of grass.
+## A soft cushion of grass, with a few smaller ones leaning against it.
 static func grass_tuft(b: MB, rng: RandomNumberGenerator) -> void:
 	b.sway = 0.8
-	for i in 7:
-		var a := TAU * i / 7.0 + _r(rng, -0.4, 0.4)
-		var d := Vector3(cos(a), 0, sin(a))
-		var o := d * _r(rng, 0.02, 0.09)
-		var tip := o + d * _r(rng, 0.07, 0.17) + Vector3.UP * _r(rng, 0.11, 0.23)
-		var side := Vector3(-d.z, 0, d.x)
-		var col := _vary(_g("b9d468"), rng, 0.12)
-		blade(b, o, tip, side * (0.016 if lean == 1 else 0.021), _g("688639"), col, b.sway)
-		if lean == 1 and i % 2 == 0:
-			# Outlying blades break up the hard edge of each tuft at town scale.
-			var root := o + d * 0.091
-			blade(b, root, root + (tip - o) * 0.68 + side * 0.07, (side - d) * 0.010, _g("61813b"), col, b.sway)
+	var own := Green._own(rng)
+	Green.cushion(b, Vector3.ZERO, 0.1, _r(rng, 0.16, 0.21), 58, 0.0078, _g("4c7430"), _g("a6ca5e"), own, 0.95)
+	var turn := _r(rng, 0, TAU)
+	for i in 3:
+		var a := turn + TAU * i / 3.0 + _r(rng, -0.4, 0.4)
+		Green.cushion(b, Vector3(cos(a), 0, sin(a)) * _r(rng, 0.12, 0.17), 0.075, _r(rng, 0.08, 0.13), 27, 0.0072, _g("4c7430"), _g("98c056"), own, 1.15)
 	b.sway = 0.0
 
-## Meadow flowers standing in a little grass.
+## Meadow flowers: a full little clump of them over a cushion of leaves.
 static func wildflower(b: MB, rng: RandomNumberGenerator, col := Color(-1, 0, 0)) -> void:
 	var c := col if col.r >= 0.0 else _g("f6e9d2")
-	b.sway = 0.32
-	for i in 3:
-		var a := TAU * i / 3.0 + _r(rng, -0.6, 0.6)
-		var p := Vector3(cos(a) * _r(rng, 0.07, 0.19), _r(rng, 0.13, 0.23), sin(a) * _r(rng, 0.07, 0.19))
-		var root := Vector3(p.x * 0.6, 0, p.z * 0.6)
+	b.sway = 0.45
+	var own := Green._own(rng)
+	Green.cushion(b, Vector3.ZERO, 0.13, 0.13, 48, 0.0085, _g("4c7430"), _g("98c056"), own, 1.05)
+	var n := 17 if lean == 1 else 6
+	var turn := _r(rng, 0, TAU)
+	for i in n:
+		var s := sqrt((i + 0.4) / n)
+		var a := turn + i * 2.39996 + own.randf_range(-0.3, 0.3)
 		var d := Vector3(cos(a), 0, sin(a))
-		stem(b, root, p, 0.003)
-		blade(b, root, root + d * 0.065 + Vector3.UP * 0.072, d.cross(Vector3.UP) * 0.014, _g("49782e"), _g("96ba49"), 0.6)
-		_flower(b, p, (Vector3.UP + d * 0.43).normalized(), 0.059 + 0.009 * sin(a), c)
+		var p := d * 0.15 * s + Vector3.UP * (0.175 - 0.085 * s * s + own.randf_range(-0.02, 0.025))
+		if lean == 1:
+			stem(b, d * 0.05 * s, p, 0.0022)
+		Green.blossom(b, p, (Vector3.UP + d * s * 0.6).normalized(), own.randf_range(0.023, 0.033) * (1.0 if lean == 1 else 1.3), Green.tinted(c, own), _g("f2b838"))
+	b.sway = 0.0
 
 ## Reeds and cattails for the river bank.
 static func reeds(b: MB, rng: RandomNumberGenerator) -> void:
 	b.sway = 0.75
-	for i in 14:
-		var a := TAU * i / 14.0 + _r(rng, -0.3, 0.3)
-		var d := Vector3(cos(a), 0, sin(a))
-		var o := d * _r(rng, 0.02, 0.16)
-		blade(b, o, o + d * _r(rng, 0.06, 0.24) + Vector3.UP * _r(rng, 0.36, 0.68), Vector3(-d.z, 0, d.x) * 0.014, _g("5f8c38"), _vary(_g("b4cc62"), rng), b.sway)
+	var own := Green._own(rng)
+	Green.cushion(b, Vector3.ZERO, 0.15, 0.68, 40, 0.0095, _g("4f7a30"), _g("b4cc62"), own, 0.32)
+	Green.cushion(b, Vector3.ZERO, 0.17, 0.22, 26, 0.009, _g("4f7a30"), _g("a3c258"), own, 0.7)
 	b.sway = 0.4
 	for i in 3:
 		var a := TAU * i / 3.0 + 0.4
@@ -1305,9 +1260,12 @@ static func plant_pot(b: MB, x: float, y: float, z: float, pot := Color(0.72, 0.
 	b.cyl(0.07, 0.048, 0.1, x, y, z, pot, MB.CLAY, 7)
 	b.pattern(fine, 1.6)
 	b.sway = 0.2
-	b.sph(0.1, x, y + 0.17, z, MB.C("4f8f3e"), MB.TURF, Vector3(1, 0.95, 1), 6, 4, 0.4, 2)
-	for k in 3:
-		b.sph(0.03, x + [0.06, -0.03, 0.03][k], y + [0.22, 0.25, 0.17][k], z + [0.03, 0.05, 0.09][k], [MB.C("e8364a"), MB.C("ff8fb0"), MB.C("e8364a")][k], MB.FEATHER, Vector3.ONE, 4, 3)
+	var own := RandomNumberGenerator.new()
+	own.seed = int(x * 517.0) * 31 + int(z * 517.0) + 5
+	var seats := _mass(b, Vector3(x, y + 0.17, z), Vector3(0.1, 0.095, 0.1), 13, 0.085, [_g("2f6428"), _g("4f8f3e"), _g("86bb52")], y + 0.05, y + 0.28, own, 6)
+	for k in 4:
+		var s: Array = seats[k]
+		Green.posy(b, s[0], s[1], 0.02, 0.017, 3, [MB.C("e8364a"), MB.C("ff8fb0")][k % 2], own)
 	b.sway = 0.0
 
 ## Domed rattan birdcage hanging from (x, y, z).
@@ -1509,7 +1467,7 @@ static func tea(b: MB, rng: RandomNumberGenerator) -> void:
 	var pal := [_tone(_g("2c5a2a")), _tone(_g("3f7a34")), _tone(_g("7fae48"))]
 	for i in 2:
 		var cx := -0.15 + 0.3 * i + _r(rng, -0.03, 0.03)
-		_mass(b, Vector3(cx, 0.1, _r(rng, -0.02, 0.02)), Vector3(0.2, 0.105, 0.15), 15, 0.13, pal, 0.0, 0.3, rng, 5, true)
+		_mass(b, Vector3(cx, 0.1, _r(rng, -0.02, 0.02)), Vector3(0.2, 0.105, 0.15), 18, 0.12, pal, 0.0, 0.3, rng, 5)
 	b.sway = 0.0
 
 ## A green turtle hauled out on the sand.

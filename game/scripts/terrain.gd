@@ -911,6 +911,7 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 			break
 	return Vector2(t.x + 0.5, t.y + 0.5)
 
+var turf: Turf          # the short grass of the lawns, seen from close by
 signal built            # the land stands (at once, unless a loading screen is drawn between its pieces)
 var whole := false
 
@@ -938,6 +939,7 @@ func _ready() -> void:
 	_build_bridges()
 	await Loading.step("trees")
 	await _build_plants()
+	turf = Turf.new(self)
 	RenderingServer.frame_pre_draw.connect(_cull_plants)
 	_index_plants()   # stand
 	await Loading.step("sights")
@@ -1188,6 +1190,8 @@ func _build_ground() -> void:
 func _repaint(keys: Array) -> void:
 	if _ground.is_empty() or keys.is_empty():
 		return
+	if turf != null:
+		turf.refresh(keys)
 	var whole := keys.size() > 6
 	var cnt := CHUNK * RES + 1
 	var step := 1.0 / RES
@@ -1670,20 +1674,17 @@ func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> vo
 		"paddy": Props.paddy_tuft(b, rng)
 		"clump":   # a waist-high clump of lalang
 			b.sway = 0.85
-			for i in 16:
-				var a := TAU * i / 16.0 + rng.randf_range(-0.3, 0.3)
-				var d := Vector3(cos(a), 0, sin(a))
-				var o := d * rng.randf_range(0.0, 0.09)
-				var tip := o + d * rng.randf_range(0.05, 0.17) + Vector3.UP * rng.randf_range(0.16, 0.31)
-				var tint := Props._g("b6b75e").lerp(Props._g("96ad4b"), rng.randf())
-				if i % 7 == 0 and Props.lean == 1:  # silky seed heads above the blades
-					var head := tip + Vector3.UP * 0.11
-					Props.stem(b, o, head, 0.005)
-					var end := head + d * 0.065 + Vector3.UP * 0.10
-					for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
-						Props._leaf(b, head - Vector3.UP * 0.025, end, axis * 0.021, Vector3.UP, tint, Props._g("fff0bd"))
-				else:
-					Props.blade(b, o, tip, Vector3(-d.z, 0, d.x) * 0.018, Props._g("617f32"), tint, b.sway)
+			var own := Green._own(rng)
+			var low := Props._g("5a7a30")
+			Green.cushion(b, Vector3.ZERO, 0.1, 0.3, 46, 0.009, low, Props._g("a4bb56"), own, 0.6)
+			for i in 3:
+				var a := TAU * i / 3.0 + rng.randf_range(-0.5, 0.5)
+				Green.cushion(b, Vector3(cos(a), 0, sin(a)) * 0.13, 0.07, 0.15, 16, 0.0085, low, Props._g("9cb04c"), own, 0.9)
+			if Props.lean == 1:
+				for i in 4:   # silky seed heads above the blades
+					var a := i * 2.4 + rng.randf_range(-0.3, 0.3)
+					var d := Vector3(cos(a), 0, sin(a))
+					Green.plume(b, d * 0.03, d * rng.randf_range(0.07, 0.15) + Vector3.UP * rng.randf_range(0.31, 0.4), Props._g("c9bd84"), Props._g("fff0cd"))
 			b.sway = 0.0
 		"vine":   # tapak kuda, the beach morning glory: runners over the sand, round leaves in pairs, a few pink trumpets
 			b.sway = 0.12
@@ -1774,15 +1775,19 @@ var _small_far := false
 static func heavy_kind(kname: String) -> bool:
 	return KINDS[kname].size() > 2 or kname in UNDERGROWTH or kname in ["fern", "mangrove", "nipah"]
 
-var _woods := {}          # MultiMesh -> [full mesh, mesh for the far view or null, has a window in it]
+## Kinds that are drawn from more and smaller leaves when the view is close (Green.level 2).
+const SOFT := ["rain", "rain2", "tall", "canopy", "mangrove", "fern", "bush", "flower", "reeds", "wild", "tuft", "clump", "tea", "palm"]
+const NEAR := 10.0         # zoom from which they are, coming closer (Saver: only at arm's length)
+var _woods := {}          # MultiMesh -> [full mesh, mesh for the far view or null, has a window in it, mesh for the close view or null]
 var _names := {}          # MultiMesh -> kind of plant (for --weigh)
 var _far := false
+var _near := false
 var _see := {}         # mesh -> its copy in the windowed materials (MB.mat_*_see)
 
 func _dress(mm: MultiMesh) -> void:
 	var e: Array = _woods[mm]
 	var simple: bool = _far or (_small_far and _names[mm] in UNDERGROWTH)
-	var m: ArrayMesh = e[1] if simple and e[1] != null else e[0]
+	var m: ArrayMesh = e[1] if simple and e[1] != null else (e[3] if _near and e[3] != null else e[0])
 	if e[2]:
 		m = see_mesh(m)
 	if mm.mesh != m:
@@ -2052,6 +2057,7 @@ func _build_plants() -> void:
 	rng = own
 	for kname: String in KINDS:
 		await Loading.step("trees")
+		Green.level = 0
 		for vi in int(KINDS[kname][0]):
 			var l: Array = (lists[kname] as Array)[vi]
 			if l.is_empty():
@@ -2066,8 +2072,17 @@ func _build_plants() -> void:
 				tints.append(e[1])
 			var mesh := b.build()
 			var far_mesh: ArrayMesh = null
+			var near_mesh: ArrayMesh = null
+			var after := rng.state
+			if kname in SOFT:   # the same plant with more and smaller leaves
+				rng.state = luck
+				var nb := MB.new()
+				Green.level = 2
+				_grow(kname, vi, nb, rng)
+				Green.level = 0
+				rng.state = after
+				near_mesh = nb.build()
 			if heavy_kind(kname):   # same placement, simpler leaves and petals
-				var after := rng.state
 				rng.state = luck
 				var fb := MB.new()
 				Props.lean = 2
@@ -2080,7 +2095,7 @@ func _build_plants() -> void:
 			_plants.add(mm, far_mesh, xs, tints)
 			if kname in LITTER:
 				_litter.append(mi)
-			_woods[mm] = [mesh, far_mesh, false]
+			_woods[mm] = [mesh, far_mesh, false, near_mesh]
 			_names[mm] = kname
 			# The tile keeps a stable index even as the visible part of the batch changes.
 			for q in l.size():
@@ -2088,6 +2103,7 @@ func _build_plants() -> void:
 				if not tufts.has(key):
 					tufts[key] = []
 				(tufts[key] as Array).append([mm, q, xs[q]])
+		Green.level = 1
 	if not collars.is_empty():
 		var q := PlaneMesh.new()
 		q.size = Vector2(1.05, 1.05)
@@ -2888,17 +2904,20 @@ func _process(dt: float) -> void:
 		var far := zoom > (FAR - 1.0 if _far else FAR + 1.0)
 		var threshold := 12.0 if Prefs.low else 22.0
 		var small_far := zoom > threshold + (-1.0 if _small_far else 1.0)
-		if far != _far or small_far != _small_far:
+		var near := zoom < (5.5 if Prefs.low else NEAR) + (0.5 if _near else -0.5)
+		if far != _far or small_far != _small_far or near != _near:
 			_small_far = small_far
+			_near = near
 			_far = far
 			get_viewport().mesh_lod_threshold = 3.0 if far else 1.0   # people wear their simplest meshes from here
 			for mm: MultiMesh in _woods:
 				_dress(mm)
 			_redress_picked()
-		var near := zoom < LITTER_FAR
-		if near != _litter[0].visible:
+		turf.seen_from(zoom)
+		var litter := zoom < LITTER_FAR
+		if litter != _litter[0].visible:
 			for mi in _litter:
-				mi.visible = near
+				mi.visible = litter
 	if not _moorings.is_empty():
 		_swell += dt
 		for i in _moorings.size():

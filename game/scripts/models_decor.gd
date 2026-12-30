@@ -219,22 +219,29 @@ static func _run(b: MB, v: int, x0: float, x1: float) -> void:
 			b.box(ln, 0.275, 0.17, xc, 0, 0, (pal[0] as Color).lerp(pal[1], 0.35), MB.TURF, Vector3.ZERO, 0.45)
 			b.quad(ln, 0.17, xc, 0.279, 0, (pal[1] as Color).darkened(0.12), MB.TURF)
 			b.sway = 0.12
-			var n := int(round(ln / 0.072))
-			for k in n:
-				var x := x0 + (k + 0.5) * ln / n
-				for q in 6:   # two on each face, two rows on top
-					var h := Models._w_h(k * 6 + q + int(x0 * 40.0) + 60, 41)
-					var side := [1.0, 1.0, -1.0, -1.0, 0.0, 0.0][q] as float
-					var y := [0.09, 0.2, 0.09, 0.2, 0.285, 0.285][q] as float + 0.05 * (h - 0.5) * (1.0 if q < 4 else 0.2)
-					var nn := Vector3(0, 0.35, side).normalized() if q < 4 else Vector3.UP
-					var p := Vector3(x + 0.04 * (h - 0.5), y, 0.088 * side + (0.05 * (2 * q - 9) if q > 3 else 0.0))
-					var up := Vector3(0.5 * (h - 0.5), -0.7, side * 0.55) if q < 4 else Vector3(cos(h * 6.0), 0.12, sin(h * 6.0))
-					var cc: Color = (pal[1] as Color).lerp(pal[2], h * 0.7 + (0.3 if q in [1, 3, 4, 5] else -0.1))
-					Props._leaf(b, p - up * 0.05, p + up * 0.075 + nn * 0.012, nn.cross(up).normalized() * 0.042, nn, cc.darkened(0.3), cc)
+			_clipped(b, x0, ln, pal, int(x0 * 40.0) + 60)
 			for k in 2:
 				var x := x0 + ln * (0.3 + 0.45 * k)
 				_raya(b, Vector3(x, 0.24 + 0.05 * k, 0.1 - 0.08 * k), Vector3(0.35, 0.7, 0.7).normalized(), 0.05)
 			b.sway = 0.0
+
+## The leaves of a hedge from x0 on, `ln` long: small ones all over its sides and its rounded top, a few standing out.
+static func _clipped(b: MB, x0: float, ln: float, pal: Array, seed_: int) -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = seed_
+	var n := int(round(ln * 250.0))
+	for k in n:
+		var x := x0 + (k + own.randf()) * ln / n
+		var a := (fposmod(k * 0.618, 1.0) - 0.5) * 2.0   # round from the foot of one side over the top to the other
+		var y := 0.295 - 0.24 * pow(absf(a), 2.4) * 1.05
+		var out := Vector3(own.randf_range(-0.25, 0.25), 1.0 - 1.1 * absf(a), a * 1.3).normalized()
+		var p := Vector3(x, y, 0.098 * clampf(a * 1.75, -1.0, 1.0)) + out * own.randf_range(-0.008, 0.014)
+		var down := Vector3(own.randf_range(-0.9, 0.9), -0.65 * absf(a), signf(a) * (0.75 - 0.5 * absf(a)))
+		var axis := (down - out * out.dot(down)).normalized() + out * own.randf_range(0.1, 0.55)
+		var sz := own.randf_range(0.038, 0.06)
+		var t := clampf(y / 0.3 * 0.7 + out.y * 0.3, 0.0, 1.0)
+		var cc := Green.tinted((pal[0] as Color).lerp(pal[1], smoothstep(0.0, 0.5, t)).lerp(pal[2], smoothstep(0.5, 1.0, t) * 0.85), own, 0.16)
+		Green.leaf(b, p - axis * sz * 0.4, p + axis * sz * 0.6, out.cross(axis).normalized() * sz * 0.33, out, cc.darkened(0.3), cc)
 
 ## Post, pier or clipped ball that stands at the middle, the ends and the shared edges of a fence.
 static func _stake(b: MB, v: int, x: float, big: bool) -> void:
@@ -527,11 +534,14 @@ static func bunga(b: MB, variant := 0) -> void:
 					if i == 3 and j == 3:
 						continue
 					var p := Vector3(0.2 + 0.2 * i, 0.09, 0.2 + 0.2 * j) + Vector3(rng.randf_range(-0.02, 0.02), 0, rng.randf_range(-0.02, 0.02))
-					b.sph(0.085, p.x, p.y + 0.05, p.z, Props._g("44762f").darkened(0.1 * rng.randf()), MB.TURF, Vector3(1, 0.8, 1), 5, 2, 0.3, i * 4 + j, 0.5)
+					Props._mass(b, p + Vector3.UP * 0.045, Vector3(0.085, 0.065, 0.085), 9, 0.075, [Props._g("335f26"), Props._g("4c8234"), Props._g("7fae4a")], 0.06, 0.22, rng, 5)
 					var c: Color = [Color(0.98, 0.5, 0.05), Color(1.0, 0.74, 0.1), Color(0.95, 0.36, 0.04)][(i + j) % 3]
-					for q in 3 if (i + j) % 3 == 0 else 2:
+					for q in 3 if (i + j) % 3 == 0 else 2:   # a full round head: two frills, one in the other
 						var a := q * 2.3 + i + j * 1.7
-						b.cyl(0.03, 0.045, 0.036, p.x + cos(a) * 0.052, p.y + 0.105 + 0.015 * q, p.z + sin(a) * 0.052, c, MB.FEATHER, 4, Vector3(0, a, 0), 0.35)
+						var d := Vector3(cos(a), 0, sin(a))
+						var at := p + d * 0.05 + Vector3.UP * (0.112 + 0.013 * q)
+						for ring in 2:
+							Green.blossom(b, at + Vector3.UP * 0.011 * ring, (Vector3.UP + d * 0.4).normalized(), 0.037 - 0.013 * ring, c.lightened(0.1 * ring), c.darkened(0.08), 7 - ring)
 			b.sway = 0.0
 			Props.basket(b, 0.8, 0.075, 0.8, Color(0.98, 0.56, 0.06))
 		4:   # torch ginger and heliconia among great leaves
