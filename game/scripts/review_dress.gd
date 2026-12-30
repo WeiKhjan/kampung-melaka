@@ -179,6 +179,8 @@ static func street(m: Node, pick: Array[Agents.Unit]) -> void:
 		m.rig.target = Vector3(mid.x, ist.center().y + 0.4 if ist != null else 0.4, mid.y)
 		m.rig.refresh()
 
+static var _aim := Vector3.INF   # where the camera looked for the first picture: the next one is taken from the same place
+
 ## One picture of these people where they stand, the others out of sight: a second to settle undrawn, then a few drawn frames.
 static func _picture(m: Node, file: String, pick: Array[Agents.Unit]) -> void:
 	for q in 20:
@@ -193,7 +195,9 @@ static func _picture(m: Node, file: String, pick: Array[Agents.Unit]) -> void:
 			u.node.visible = false
 			hid.append(u)
 	m.ui.visible = false
-	m.rig.target = mid + Vector3(0.0, 0.3, 0.0)
+	if _aim == Vector3.INF:
+		_aim = mid + Vector3(0.0, 0.3, 0.0)
+	m.rig.target = _aim
 	m.rig.refresh()
 	RenderingServer.render_loop_enabled = true
 	for q in 4:
@@ -226,8 +230,11 @@ static func pose(m: Node, how: String) -> void:
 			var u := g.agents.by_pid(p)
 			if u != null:
 				there.append(u)
-		print("WEEK %d of %d still here" % [there.size(), pids.size()])
-		g.sky.t = 0.45
+		print("WEEK %d of %d still here, %d of them in a bought set" % [there.size(), pids.size(), there.filter(func(u: Agents.Unit) -> bool: return g.stall.days.has(u.pid)).size()])
+		while g.sky.t > 0.9 or g.sky.t < 0.45:   # (at midnight they are in bed: on to the afternoon, as on the first day)
+			Engine.time_scale = 6.0
+			await Review._frame(m)
+		Engine.time_scale = 1.0
 		g.sky.speed = 0.0
 		_dry(g)
 		for u in there:
