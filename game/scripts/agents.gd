@@ -244,6 +244,8 @@ func _ready() -> void:
 	b.cyl(0.008, 0.008, 0.5, 0, 0, -0.25, Color(0.55, 0.42, 0.28), MB.WOOD, 4, Vector3(PI * 0.5, 0, 0))
 	b.cyl(0.0, 0.02, 0.08, 0, 0, 0.25, Color(0.82, 0.84, 0.88), MB.COL, 4, Vector3(PI * 0.5, 0, 0))
 	_shot_mesh = b.build()
+	if not HEADLESS:
+		add_child(CrowdShade.new(self))
 
 func has_foe() -> bool:
 	return not foes.is_empty() or not raid.is_empty()
