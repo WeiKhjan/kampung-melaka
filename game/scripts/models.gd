@@ -1534,7 +1534,9 @@ static func _kebun(b: MB, rng: RandomNumberGenerator) -> void:
 		_w_poly(b, PackedVector3Array([p + Vector3(0, 0.03, 0), p + d + sd - drop * 0.4, p + d * 1.9 - drop, p + d - sd - drop * 0.4]), Color(0.36, 0.56, 0.22).lightened(0.25 * _w_h(k, 104)), MB.LEAF, Vector3.UP)
 	for k in 8:   # bougainvillea clusters
 		var u := _w_h(k, 105)
-		b.sph(0.045, 0.2 + 1.8 * u, 1.08, 0.3 + (k % 3) * 0.5, Color(0.9, 0.3, 0.55), MB.LEAF, Vector3(1.2, 0.7, 1.2), 5, 3, 0.4, k)
+		var own := RandomNumberGenerator.new()
+		own.seed = 40 + k
+		Green.posy(b, Vector3(0.2 + 1.8 * u, 1.085, 0.3 + (k % 3) * 0.5), Vector3.UP, 0.05, 0.03, 7, Color(0.9, 0.3, 0.55), own, Color(0.98, 0.9, 0.7), 4)
 	b.sway = 0.0
 	for k in 4:
 		_w_lantern(b, 0.28 + 0.42 + (k % 2) * 0.84, 1.05, 0.8 if k < 2 else 1.3, 0.04, [Color(1.0, 0.4, 0.2), Color(1.0, 0.72, 0.3)][k % 2])

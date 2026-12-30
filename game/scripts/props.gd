@@ -174,13 +174,13 @@ static func _boulder(b: MB, x: float, y: float, z: float, rad: Vector3, col: Col
 
 ## Thin, double-sided plant surfaces. UVs in tile units keep the leaf shader's
 ## brushwork small on a tree but subtle on something as small as a petal.
-static func _plant_vertex(b: MB, p: Vector3, n: Vector3, c: Color, flex: float, uv: Vector2) -> void:
+static func _plant_vertex(b: MB, p: Vector3, n: Vector3, c: Color, flex: float, uv: Vector2, kind := Vector2(MB.LEAF, 0)) -> void:
 	var f := b.leaf
 	f.v.append(b.base * p)
 	f.n.append((b.base.basis * n).normalized())
 	f.c.append(Color(c.r, c.g, c.b, 1.0 - flex))
 	f.uv.append(uv)
-	f.uv2.append(Vector2(MB.LEAF, 0))
+	f.uv2.append(kind)
 
 ## Arch out of a fixed root, with a slight twist and the most wind response at the tip.
 static func blade(b: MB, root: Vector3, tip: Vector3, side: Vector3, low: Color, high: Color, flex: float) -> void:
@@ -222,7 +222,7 @@ static func petal(b: MB, p: Vector3, delta: Vector3, side: Vector3, normal: Vect
 	var w := side.length()
 	var axis := side.normalized()
 	var length := delta.length()
-	_plant_vertex(b, p + delta * 0.56 - n * w * 0.25, n, inner.lerp(outer, 0.58), b.sway, Vector2(0, length * 0.56))
+	_plant_vertex(b, p + delta * 0.56 - n * w * 0.25, n, inner.lerp(outer, 0.58), b.sway, Vector2(0, 0.56), Green.SOFT)
 	for k in samples:
 		var a := TAU * k / samples
 		var t := 0.5 - 0.5 * cos(a)
@@ -230,7 +230,7 @@ static func petal(b: MB, p: Vector3, delta: Vector3, side: Vector3, normal: Vect
 		var edge := p + delta * t + side * u + n * w * (0.23 * u * u + 0.15 * u)
 		var nn := n - axis * (0.55 * u + 0.1) - delta.normalized() * (t - 0.5) * 0.55
 		var col := inner.lerp(outer, smoothstep(0.0, 0.84, t)).lightened(0.045 * t)
-		_plant_vertex(b, edge, nn, col, b.sway, Vector2(w * u, length * t))
+		_plant_vertex(b, edge, nn, col, b.sway, Vector2(u, t), Green.SOFT)
 	for k in samples:
 		b._face(f, j, j + 1 + k, j + 1 + (k + 1) % samples)
 
@@ -474,7 +474,7 @@ static func wildflower(b: MB, rng: RandomNumberGenerator, col := Color(-1, 0, 0)
 	b.sway = 0.45
 	var own := Green._own(rng)
 	Green.cushion(b, Vector3.ZERO, 0.13, 0.13, 48, 0.0085, _g("4c7430"), _g("98c056"), own, 1.05)
-	var n := 17 if lean == 1 else 6
+	var n: int = [6, 11, 12, 17][Green._lod() + 1]
 	var turn := _r(rng, 0, TAU)
 	for i in n:
 		var s := sqrt((i + 0.4) / n)
@@ -483,7 +483,7 @@ static func wildflower(b: MB, rng: RandomNumberGenerator, col := Color(-1, 0, 0)
 		var p := d * 0.15 * s + Vector3.UP * (0.175 - 0.085 * s * s + own.randf_range(-0.02, 0.025))
 		if lean == 1:
 			stem(b, d * 0.05 * s, p, 0.0022)
-		Green.blossom(b, p, (Vector3.UP + d * s * 0.6).normalized(), own.randf_range(0.023, 0.033) * (1.0 if lean == 1 else 1.3), Green.tinted(c, own), _g("f2b838"))
+		Green.blossom(b, p, (Vector3.UP + d * s * 0.6).normalized(), own.randf_range(0.023, 0.033) * [1.4, 1.2, 1.15, 1.0][Green._lod() + 1], Green.tinted(c, own), _g("f2b838"))
 	b.sway = 0.0
 
 ## Reeds and cattails for the river bank.

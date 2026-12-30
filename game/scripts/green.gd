@@ -75,7 +75,7 @@ static func body(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, tone
 	if lod == 2 and r > 0.3:   # (a tree: its leaves are never as near as those of a bush, and there are whole woods of them)
 		dens = 5.4
 		small = 0.56
-	var slim := 0.4 if lod < 1 else (0.25 if r > 0.3 else 0.32)   # (the leaves of a tree are long, those of a bush round)
+	var slim := 0.4 if lod < 1 else (0.25 if r > 0.24 else 0.32)   # (the leaves of a tree are long, those of a bush round)
 	var n := int(leaves * dens)
 	var billows := clampi(int(5.0 + r * 9.0), 5, 9)
 	var play: float = [0.4, 0.65, 1.0, 1.0][lod + 1]   # how much one leaf differs from the next: the larger they are, the less
