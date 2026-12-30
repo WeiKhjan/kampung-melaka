@@ -427,7 +427,7 @@ static func _mesh(kind: Dictionary) -> Mesh:
 		"pod":
 			for i in 3:
 				var z := (i - 1) * 0.035
-				b.tube(PackedVector3Array([Vector3(-0.1, 0.012, z), Vector3(-0.03, 0.02, z + 0.012), Vector3(0.04, 0.016, z - 0.008), Vector3(0.1, 0.012, z + 0.006)]), 0.011, c1 if i != 1 else c2, MB.WOOD, 5)
+				b.tube(PackedVector3Array([Vector3(-0.1, 0.012, z), Vector3(-0.03, 0.02, z + 0.012), Vector3(0.04, 0.016, z - 0.008), Vector3(0.1, 0.012, z + 0.006)]), 0.011, c1 if i != 1 else c2, MB.PEEL, 5)
 		"curl":
 			for i in 3:
 				var x := (i - 1) * 0.05
@@ -448,7 +448,7 @@ static func _mesh(kind: Dictionary) -> Mesh:
 			for i in 7:
 				b.frond(0.2 + 0.05 * (i % 3), 0.045 if broad else 0.014, 0.5, 0, 0, 0, i * TAU / 7.0, 0.95 + 0.15 * (i % 2), c1 if i % 2 == 0 else c2)
 		"root":
-			b.sph(0.03, 0, 0.012, 0, c1, MB.WOOD, Vector3(1.5, 0.7, 0.9), 7, 4, 0.2, 5)
+			b.sph(0.03, 0, 0.012, 0, c1, MB.BARK, Vector3(1.5, 0.7, 0.9), 7, 4, 0.2, 5)
 			for i in 4:
 				b.frond(0.2, 0.05, 0.4, 0, 0.01, 0, i * TAU / 4.0 + 0.4, 1.1, c2)
 		"leaf":

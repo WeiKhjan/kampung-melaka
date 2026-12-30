@@ -187,6 +187,7 @@ var _air_mid := Vector3.ZERO    # the middle of what flies round over the kampun
 var _seen_t := 0.11   # (not in the frame in which the people are looked for)
 var _kerbau: Array = []         # the buffaloes, looked up every second
 var _kerbau_t := 0.0
+var _count := -1                # how many buildings there were at the last look
 var _rare := {}                 # kind -> whether this is one of its nights
 var _hour_was := ""
 var _tag: Control
@@ -304,6 +305,9 @@ func _process(dt: float) -> void:
 		_scan_people()
 		_told("people", us)
 	_survey_t -= dt
+	if game != null and game.blds.size() != _count:   # something was built or pulled down: who sat on it is told at once
+		_count = game.blds.size()
+		_survey_t = 0.0
 	if _survey_t <= 0.0:
 		_survey_t = 6.0
 		var t0 := Time.get_ticks_usec()
@@ -467,7 +471,7 @@ func _scan_people() -> void:
 		return
 	for l: Array in game.agents._everyone:
 		for u: Agents.Unit in l:
-			if u.gone or u.dead or u.node == null or not u.node.visible:
+			if u.gone or u.dead or u.node == null or not is_instance_valid(u.node) or not u.node.visible:
 				continue
 			var c := Vector2i(floori(u.pos.x * 0.5), floori(u.pos.y * 0.5))
 			if not _cells.has(c):
@@ -667,7 +671,7 @@ func _survey() -> void:
 	var sig := n
 	if game != null:
 		for b in game.blds:
-			sig = (sig * 31 + b.i * 7 + b.j * 13 + b.lvl + int(b.rot * 10.0)) % 1000003
+			sig = (sig * 31 + b.i * 7 + b.j * 13 + b.lvl + int(b.rot * 10.0) + b.uid * 3) % 1000003
 	if sig != _blds or first:
 		_blds = sig
 		_survey_built()
@@ -738,7 +742,7 @@ func _survey_built() -> void:
 	var hovers: Array = _hovers.duplicate()
 	if game != null:
 		for b in game.blds:
-			if b.node == null or not is_instance_valid(b.node):
+			if not stands(b):
 				continue
 			if b.id in ["rumah", "rumah_panjang", "gudang"] and roofs.size() < 14:
 				var pts := _roof(b)
@@ -765,7 +769,14 @@ func _survey_built() -> void:
 					var q := door + Vector2.from_angle(k * 1.3 + b.i * 0.7) * (0.9 + 0.35 * k)
 					if free_at(q) and not game.occ.has(Vector2i(floori(q.x), floori(q.y))) and _clear(door, q):
 						yards.append([Vector3(q.x, ground_y(q), q.y), Vector3(door.x, ground_y(door), door.y)])
-	(bands["ibu_ayam"] as Band).spots = yards
+	var hens: Band = bands["ibu_ayam"]
+	var yard: Variant = hens.spots[hens.at] if hens.at >= 0 and hens.at < hens.spots.size() else null
+	hens.spots = yards
+	if yard != null:   # (the yard she is in keeps its number; or it has gone with its house, and she with it)
+		hens.at = yards.size()
+		for k in yards.size():
+			if (yards[k][0] as Vector3).distance_to((yard as Array)[0]) < 0.05:
+				hens.at = k
 	(bands["pepatung"] as Band).spots = hovers
 	for e: Array in [["tekukur", roofs], ["bangau", fields], ["layang", roofs], ["pipit", rice]]:
 		var band: Band = bands[e[0]]
@@ -1059,6 +1070,9 @@ func _egrets(band: Band, dt: float) -> void:
 		return
 	var b: Game.Bld = band.spots[band.at][0]
 	var run: PackedVector3Array = band.spots[band.at][1]
+	if not stands(b):   # the field has been pulled down under them: up and off to another
+		_flush(band, "moved")
+		return
 	band.wait -= dt
 	band.t += dt
 	var plough: Kerbau = null
@@ -1067,8 +1081,9 @@ func _egrets(band: Band, dt: float) -> void:
 			_kerbau_t = clock
 			_kerbau = get_tree().get_nodes_in_group("kerbau")
 		for kb: Variant in _kerbau:
-			if is_instance_valid(kb) and (kb as Kerbau).b == b and (kb as Kerbau).pulling():
-				plough = kb
+			var ox := _buffalo(kb)
+			if ox != null and ox.b == b and ox.pulling():
+				plough = ox
 	var scare := false
 	if plough == null and band.t > 10.0:
 		for c in band.all:
@@ -1135,9 +1150,10 @@ func _egrets(band: Band, dt: float) -> void:
 			_note(band, ["stand", "peck", "step"][c.n], 0.0)
 		if plough == null:
 			for kb: Variant in _kerbau:   # the buffalo comes to stand where it is: a flap to the other end of its bund
-				if not is_instance_valid(kb) or (kb as Kerbau).b.node == null or (kb as Kerbau).where().distance_to(Vector2(c.pos.x, c.pos.z)) > 0.34:   # (b.node == null: its field was taken away in this very frame)
+				var ox := _buffalo(kb)
+				if ox == null or ox.where().distance_to(Vector2(c.pos.x, c.pos.z)) > 0.34:
 					continue
-				var w: Vector2 = (kb as Kerbau).where()
+				var w: Vector2 = ox.where()
 				var far := a if _flat(a).distance_to(w) > _flat(e).distance_to(w) else e
 				if _flat(far).distance_to(w) > 0.45:
 					c.aux = far
@@ -2022,11 +2038,22 @@ func _ducks(band: Band, dt: float) -> void:
 				_note(band, "preen", 0.0)
 			_show(band, c, 1, _xf_at(c, grow * DUCK, 0.0, absf(sin(clock * 9.0 + c.ph * 6.0)) * 0.008 if not there else 0.0, preen))
 
+## Does a building still stand (it may have been pulled down a moment ago, with its node not yet gone)?
+func stands(b: Game.Bld) -> bool:
+	return b != null and b.node != null and is_instance_valid(b.node) and not b.node.is_queued_for_deletion()
+
+## A buffalo that is still there, on a building that still stands (null: it has gone, or goes with its field or pen
+## at the end of this frame).
+func _buffalo(kb: Variant) -> Kerbau:
+	if kb == null or not is_instance_valid(kb) or not (kb is Kerbau) or (kb as Kerbau).is_queued_for_deletion():
+		return null
+	return kb if stands((kb as Kerbau).b) else null
+
 # ---------- in the ripe rice ----------
 
 ## Is the rice of a field gold and still standing?
 func _ripe(b: Game.Bld) -> bool:
-	return b != null and b.node != null and is_instance_valid(b.node) and b.prog > Game.RICE_GOLD - 0.12 and b.prog < 0.95
+	return stands(b) and b.prog > Game.RICE_GOLD - 0.12 and b.prog < 0.95
 
 ## Which of the fields stand ripe now.
 func _ripe_fields(band: Band) -> PackedInt32Array:
@@ -3168,7 +3195,7 @@ func pick(sp: Vector2, radius := 34.0) -> Array:
 				best = [id, p]
 	if game != null and game.agents != null and game.agents.kith != null:
 		for pet: Kin.Pet in game.agents.kith.pets:
-			if pet.node != null and pet.node.visible:
+			if pet.node != null and is_instance_valid(pet.node) and pet.node.visible:
 				var d := rig.screen_of(pet.node.position + Vector3(0, 0.08, 0)).distance_to(sp)
 				if d < bd:
 					bd = d
@@ -3200,7 +3227,7 @@ func tap(sp: Vector2, man: Agents.Unit = null) -> bool:
 	var hit := pick(sp)
 	if hit.is_empty():
 		return false
-	if man != null and man.node != null:   # somebody is under the finger as well: whoever is nearer to it
+	if man != null and man.node != null and is_instance_valid(man.node):   # somebody is under the finger as well: whoever is nearer to it
 		var base := man.node.global_position
 		var near := Geometry2D.get_closest_point_to_segment(sp, rig.screen_of(base), rig.screen_of(base + Vector3.UP * 0.6))
 		if near.distance_to(sp) <= rig.screen_of(hit[1]).distance_to(sp):

@@ -130,6 +130,10 @@ static func task(g: Game, u: Agents.Unit) -> Array:
 				return ["fetch:%s:%s" % [u.cargo, _pic(u.dst)], ["walk", u.cargo], ""]
 		"fetch", "butcher", "hunt":
 			return ["hunt", ["target", "daging"], ""]
+		"thread_go", "thread_quay":   # a weaver on the way to a ship for thread
+			return ["thread", ["walk", "pelabuhan"], ""]
+		"thread_off", "thread_home":
+			return ["thread:home", ["walk", _pic(b)], ""]
 		"to_tree", "chop":
 			return ["fell", ["tree", "kayu"], ""]
 		"to_plant", "planting":
@@ -137,7 +141,7 @@ static func task(g: Game, u: Agents.Unit) -> Array:
 		"work":
 			if b == null or not g.blds.has(b) or b.woe != "" or b.idle_reason in ["no_input", "stock_full", "store_full", "no_tree"]:
 				return []   # (standing idle: the workshop's own bubble says what it waits for)
-			return ["work:" + b.id, [made(b.id)], ""]
+			return ["work:" + b.id, [g.out_res(b) if MetalScene.AT.has(b.id) else made(b.id)], ""]   # (a mine: tin, or ore for the Smelting House)
 		"to_work", "work_walk":
 			if b != null:
 				return ["go:" + b.id, ["walk", _pic(b)], ""]
