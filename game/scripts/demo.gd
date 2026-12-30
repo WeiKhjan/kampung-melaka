@@ -158,6 +158,7 @@ static func run(m: Node, kind: String) -> void:
 		g.troops = 3 if kind == "town" else 6
 		for r: String in D.WORKSHOP_GOODS:   # a town that has stood for years saw its first beam long ago (Firsts), should the
 			g.firsts.seen[r] = true            # workshops be placed in it (--placed=bangsal,busut): no note in the middle of a picture
+		g.firsts.seen["relau"] = true
 		# paths from every work site to where its goods go
 		g.recompute()
 		for b in g.blds.duplicate():
@@ -1363,6 +1364,8 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 		first.erase("kedai")
 		first.erase("sinseh")
 	first.append_array(FIRST_WOOD)   # (they stand only in one's own kampung)
+	first.append_array(FIRST_CLOTH)
+	first.append_array(FIRST_METAL)
 	for id: String in first:
 		for b in g.blds:
 			if id == "perigi" and (float(g.res["air"]) >= 100.0 or g.count("warung") + g.count("lihing") + g.count("sinseh") + g.count("tukang") + g.count("kedai") == 0):
@@ -1382,6 +1385,8 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	rest = care
 	rest.append_array(["warung", "ladang", "tukang", "sekolah", "hospital", "pasar", "tabib", "sinseh", "lihing", "chetti"])
 	rest.append_array(FIRST_WOOD)
+	rest.append_array(FIRST_CLOTH)
+	rest.append_array(FIRST_METAL)
 	for id: String in rest:
 		for b in g.blds:
 			if b.id != id:
@@ -1544,6 +1549,8 @@ static func put_near(g: Game, id: String, at: Vector2i, lvl := 1) -> Game.Bld:
 ## (They are not part of the ready-made towns of --demo: four more pairs of hands there are four more villagers, and
 ## every check that looks for somebody in particular in that town would meet other people.)
 const FIRST_WOOD: Array[String] = ["bangsal", "busut"]
+const FIRST_CLOTH: Array[String] = ["pondok_serat", "tenun", "celup"]   # (in this order: each works with what the one before it makes)
+const FIRST_METAL: Array[String] = ["relau"]   # (after the mound: it burns charcoal)
 const WOOD_SPARE := 150.0
 
 static func try_build(g: Game, id: String, near := Vector2(-1, -1)) -> bool:
@@ -1815,6 +1822,13 @@ static func bot(m: Node, dt: float) -> void:
 		wish.push_front("bangsal")   # a beam does the work of two logs; the mound once timber can be spared for it
 		if float(g.res["kayu"]) >= WOOD_SPARE:
 			wish.append("busut")
+		if g.count("bangsal") > 0:   # then the cloth chain, one after another: fibre, the loom, the dye jars (each when its price can be spared)
+			for id: String in FIRST_CLOTH:
+				if g.count(id) == 0:
+					wish.append(id)
+					break
+		if g.count("busut") > 0 and g.count("lombong") > 0:   # the metal chain: a Smelting House once there is a mine to send ore and a mound to fire it
+			wish.append_array(FIRST_METAL)
 	if g.pop >= 12 and not hungry_soon and not bare:
 		for id: String in wish:
 			# (in the second chapter a new shop need not wait for idle hands: plan_jobs gives every shop its first pair)

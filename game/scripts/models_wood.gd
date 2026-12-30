@@ -545,7 +545,7 @@ static func _coal_heap(b: MB) -> void:
 		var a := Models._w_h(k, 51) * TAU
 		var r := 0.05 + 0.15 * Models._w_h(k, 52)
 		var s := 0.03 + 0.022 * Models._w_h(k, 53)
-		b.box(s * 1.3, s, s, cos(a) * r, 0.02 + 0.05 * (1.0 - r / 0.2), sin(a) * r * 0.8, COAL.lightened(0.05 * (k % 3)), MB.CRAG, Vector3(a, a * 2.0, 0.4))
+		b.box(s * 1.3, s, s, cos(a) * r, 0.02 + 0.05 * (1.0 - r / 0.2), sin(a) * r * 0.8, COAL.lightened(0.05 * (k % 3)), MB.WOOD, Vector3(a, a * 2.0, 0.4))
 	for k in 5:
 		var a := k * 1.3 + 0.4
 		Models._w_bar(b, Vector3(cos(a) * 0.04, 0.07, sin(a) * 0.04), Vector3(cos(a) * 0.2, 0.03, sin(a) * 0.16), 0.014, COAL.lightened(0.04), 5, -1.0, MB.COL, true)
