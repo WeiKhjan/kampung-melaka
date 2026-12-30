@@ -74,6 +74,7 @@ how() {
 		wayang) ARGS+=(--demo=city --placed=wayang --check=wayang); WELL="^WAYANG all well" ;;   # the big town has no shadow-play stage: one is placed
 		shore) ARGS+=(--demo=city --placed=wakaf,ikan_bakar --check=shore); WELL="^SHORE all well" ;;   # the two places on the shore as well
 		boattrip) ARGS+=(--demo=town --check=boattrip); WELL="^BOATTRIP all well" ;;   # a kampung of some fifty people, as most are
+		market|barter) ARGS+=(--demo=city --placed=tukar@2 --check="$1"); WELL="^MARKET all well" ;;   # nor a Barter Market: who comes and who keeps it; its prices
 		*) ARGS+=(--demo=city --check="$1"); WELL="^$up all well" ;;
 	esac
 	case "${ARGS[*]}" in *--check=*) ARGS+=(--shot="$LOGS/$1.png" --wait=2) ;; esac

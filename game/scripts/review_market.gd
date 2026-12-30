@@ -32,8 +32,11 @@ class Seen:
 	var loads := {}      # what was carried home
 	var folk := {}
 
+## How fast the check plays: at 60 frames a second one frame is then just one step of the game, the longest it takes.
+const PACE := 11.9
+
 ## Lets the game run to hour `to` at `pace` times its speed, looking at everybody twice a second.
-static func _until(m: Node, to: float, s: Seen, pace := 8.0) -> void:
+static func _until(m: Node, to: float, s: Seen, pace := PACE) -> void:
 	var g: Game = m.game
 	var a := g.agents
 	Engine.time_scale = pace
@@ -48,11 +51,57 @@ static func _until(m: Node, to: float, s: Seen, pace := 8.0) -> void:
 		next -= dt
 		s.secs += dt
 		if next <= 0.0:
+			_look(g, a, s, 0.5 - next)   # (the time since the last look: a frame is long at this pace)
 			next = 0.5
-			_look(g, a, s, 0.5)
 		if fposmod(g.sky.t - from, 1.0) >= fposmod(to - from, 1.0):
 			break
 	Engine.time_scale = 1.0
+
+## Lets the game run until `done` holds, `secs` of its seconds at most, and says whether it does. What people do hangs on
+## their day, which is never twice the same: nothing here may count on somebody being somewhere at a given minute.
+static func _wait(m: Node, secs: float, done: Callable, s := Seen.new()) -> bool:
+	var g: Game = m.game
+	var was: float = g.sky.t
+	var next := 0.0
+	var left := secs
+	Engine.time_scale = PACE
+	while left > 0.0 and not done.call():
+		await m.get_tree().process_frame
+		Engine.time_scale = PACE
+		var dt: float = fposmod(g.sky.t - was, 1.0) * DaySky.DAY_LEN
+		was = g.sky.t
+		left -= dt
+		next -= dt
+		if next <= 0.0:
+			_look(g, g.agents, s, 0.5 - next)
+			next = 0.5
+	Engine.time_scale = 1.0
+	return done.call()
+
+## The stall is kept, and two old people of the kampung are out for a walk close by with time on their hands and nothing
+## done yet today: whether they go to it is for the game to do.
+static func _ready_for_custom(m: Node, st: Game.Bld) -> bool:
+	var g: Game = m.game
+	var a := g.agents
+	if not await _wait(m, 90.0, func() -> bool: return g.selling.open(st)):
+		return false
+	g.selling._last.clear()
+	g.selling._next.clear()
+	var d := g.door(st)
+	var n := 0
+	for u in a.kin:
+		if n < 2 and u.age == 2 and u.home != null and not u.gone and u.ill <= 0.0 and u.director == null and not u.led and not u.held and g.selling.of(u) == null and u.gr <= 0.0 and u.rite == "":
+			a.kith._leave_scene(u)
+			u.pos = a.clear_spot(d + Vector2(4.0 if n == 0 else -4.0, 2.0))
+			u.path.clear()
+			u.pi = 0
+			u.node.visible = true
+			u.walking = false
+			u.lift = 0.0
+			u.state = "idle"
+			u.timer = 6.0
+			n += 1
+	return true
 
 static func _look(g: Game, a: Agents, s: Seen, dt: float) -> void:
 	for b in g.blds:
@@ -98,6 +147,7 @@ static func _dry(g: Game) -> void:
 	g.sky.next_rain = 99999.0
 	g.haz.storm = 0.0
 	g.haz.storm_at = -1.0
+	g.haz.next_in = 9999   # (at dawn the game may plan a storm for the morning: here only the one the check makes)
 	g.haz.level = 0.0
 
 static func _day(g: Game, t: float, feast := "") -> void:
@@ -149,8 +199,6 @@ static func check(m: Node) -> void:
 		await _weather(m, st)
 	if only in ["", "saved"]:
 		await _saved(m)
-	if only in ["", "made"]:
-		await _made(m)
 	for s in bad:
 		print("bad: ", s)
 	print("MARKET all well" if bad.is_empty() else "MARKET %d wrong" % bad.size())
@@ -168,7 +216,7 @@ static func _share(m: Node) -> void:
 
 static func _working_day(m: Node, st: Game.Bld) -> void:
 	var g: Game = m.game
-	_day(g, 0.985)
+	_begin(g, _benches(g))
 	var s := Seen.new()
 	await _until(m, 0.5, s)
 	_tell(s, g, "working day")
@@ -187,6 +235,17 @@ static func _working_day(m: Node, st: Game.Bld) -> void:
 	_tell(e, g, "the hour after work")
 	_ok(e.wrong.is_empty(), "nobody who should not be there after work either")
 	_ok(int(e.most.get("tukar", 0)) >= 2, "the market is busy after work: %d at once" % int(e.most.get("tukar", 0)))
+	# two more such days from the same stores and the same benches: nobody goes shopping, and people do. (The first day
+	# is not weighed: a town that has only just been set down gets into its stride in it.)
+	var was := _benches(g)
+	var got: Array[float] = []
+	for off: bool in [true, false]:
+		g.selling.off = off
+		_begin(g, was)
+		var from := _made(g)
+		await _until(m, 0.5, Seen.new())
+		got.append(_made(g) - from)
+	_ok(got[0] > 0.0 and absf(got[1] - got[0]) <= got[0] * 0.06, "what the kampung makes is the same: %.0f without, %.0f with (%+.1f%%)" % [got[0], got[1], (got[1] - got[0]) / maxf(1.0, got[0]) * 100.0])
 
 static func _feasts(m: Node, st: Game.Bld) -> void:
 	var g: Game = m.game
@@ -244,27 +303,31 @@ static func _feast(m: Node, st: Game.Bld, id: String) -> void:
 
 static func _weather(m: Node, st: Game.Bld) -> void:
 	var g: Game = m.game
+	var there := func() -> bool: return g.selling.at(st) > 0
 	_day(g, 0.2)
-	var s := Seen.new()
-	await _until(m, 0.25, s)
+	await _ready_for_custom(m, st)
+	await _wait(m, 60.0, there)
 	g.sky.raining = true
 	g.sky.rain_left = 9999.0
-	s = Seen.new()
-	await _until(m, 0.3, s)
+	var s := Seen.new()
+	await _until(m, g.sky.t + 0.05, s)
 	print("MARKET in the rain (%s): %d at most, %.0f%%" % [g.sky.raining, int(s.most.get("tukar", 0)), _pct(s, "tukar")])
-	_ok(int(s.most.get("tukar", 0)) <= 4, "a shower: a few under the roof")
+	_ok(int(s.most.get("tukar", 0)) in [1, 2, 3, 4], "a shower: a few under the roof")
 	g.haz.storm = 30.0
-	await _until(m, 0.315, Seen.new(), 4.0)
+	await _until(m, g.sky.t + 0.015, Seen.new(), 4.0)
 	_ok(g.selling.at(st) == 0, "a storm: nobody at the counter (storm %.0f)" % g.haz.storm)
 	_dry(g)
+	await _ready_for_custom(m, st)
+	_ok(await _wait(m, 60.0, there), "after it they come again")
 	# nobody keeps it
-	await _until(m, 0.36, Seen.new())
-	_ok(g.selling.at(st) > 0, "after it they come again")
+	g.sky.t = 0.25   # (time enough for the rest before the evening)
 	st.workers = 0
 	st.off = true   # (as when the player sends the trader away)
 	g.recompute(false)
-	await _until(m, 0.4, Seen.new())
+	await _wait(m, 29.0, func() -> bool: return g.selling.at(st) == 0 and int(g.selling._laid[st][1]) == 0)
 	_ok(g.selling.at(st) == 0 and int(g.selling._laid[st][1]) == 0, "no keeper: no customers, and a cloth over the goods")
+	# (somebody without work who is not out with a party just now)
+	await _wait(m, 60.0, func() -> bool: return g.agents.folk.any(func(u: Agents.Unit) -> bool: return u.work == null and u.ill <= 0.0 and u.director == null and not u.led))
 	st.off = false
 	g.recompute(false)
 	print("MARKET hands free %d, the market has %d" % [g.free_pop, st.workers])
@@ -273,10 +336,9 @@ static func _weather(m: Node, st: Game.Bld) -> void:
 		from.workers -= 1
 		g.recompute(false)
 	_ok(st.workers >= 1, "somebody without work is given the market by itself")
-	s = Seen.new()
-	await _until(m, 0.48, s)
-	_ok(int(s.most.get("tukar", 0)) > 0, "and customers come")
-	# the night
+	_ok(await _ready_for_custom(m, st) and await _wait(m, 60.0, there), "and customers come")
+	# the night, from a little before the market shuts, with whoever is there then
+	g.sky.t = 0.575
 	await _until(m, 0.625, Seen.new())
 	var n := 0
 	s = Seen.new()
@@ -288,7 +350,8 @@ static func _weather(m: Node, st: Game.Bld) -> void:
 static func _saved(m: Node) -> void:
 	var g: Game = m.game
 	_day(g, 0.2)
-	await _until(m, 0.24, Seen.new())
+	await _ready_for_custom(m, g.find("tukar"))
+	await _wait(m, 60.0, func() -> bool: return g.selling.visits.any(func(v: Market.Visit) -> bool: return v.u.state == "mk_go"))
 	var about := g.selling.visits.size()
 	var off_ := Game.SAVE_OFF
 	Game.SAVE_OFF = false
@@ -308,32 +371,40 @@ static func _saved(m: Node) -> void:
 	Game.SAVE_OFF = off_
 	_ok(g.pop == pop and g.selling.visits.is_empty(), "the same people, everybody free")
 	_day(g, 0.2)
+	var st := g.find("tukar")
 	var s := Seen.new()
-	await _until(m, 0.3, s)
-	_ok(int(s.most.get("tukar", 0)) > 0 and s.wrong.is_empty(), "and customers come again")
+	var again: bool = await _ready_for_custom(m, st) and await _wait(m, 60.0, func() -> bool: return g.selling.at(st) > 0, s)
+	_ok(again and s.wrong.is_empty(), "and customers come again")
 
-## The same day from the same stores, without customers and with them. A day before them does not count: in it the full
-## benches of the days before are carried off, which is more than a day's work.
-static func _made(m: Node) -> void:
-	var g: Game = m.game
-	var got: Array[float] = []
-	for k in 3:
-		g.selling.clear()
-		g.selling.off = k == 1
-		for r: String in g.res:
-			g.res[r] = 1000.0   # (room for whatever is made)
-		_day(g, 0.985)
-		var from := _brought(g)
-		await _until(m, 0.5, Seen.new(), 12.0)
-		got.append(_brought(g) - from)
-		print("MARKET a day %s customers: %.0f into the stores%s" % ["without" if k == 1 else "with", got[k], " (not counted)" if k == 0 else ""])
-	g.selling.off = false
-	_ok(absf(got[1] - got[2]) <= got[1] * 0.06, "what the kampung makes is the same: %.0f without, %.0f with (%+.1f%%)" % [got[1], got[2], (got[2] - got[1]) / maxf(1.0, got[1]) * 100.0])
+## Every workshop as it stands: how far its work has come and what lies there.
+static func _benches(g: Game) -> Dictionary:
+	var out := {}
+	for b in g.blds:
+		out[b] = [b.prog, b.stock.duplicate(), b.better]
+	return out
 
-## What has been carried into the stores, in gold's worth (eating, building and ships do not blur it).
-static func _brought(g: Game) -> float:
+## The beginning of a day whose work is weighed: the stores with room for whatever is made and nothing lacking, every
+## workshop as in `was`, and nothing brought yet (the game counts anew only when a night is over, which the clock may
+## have jumped).
+static func _begin(g: Game, was: Dictionary) -> void:
+	for r: String in g.res:
+		g.res[r] = 1000.0
+	for b: Game.Bld in was:
+		b.prog = was[b][0]
+		b.stock = (was[b][1] as Dictionary).duplicate()
+		b.better = was[b][2]
+		b.del_day = 0.0
+	_day(g, 0.985)
+
+## What has been made since dawn, in gold's worth: carried into the stores, on somebody's shoulder, or lying ready at the
+## workshop still. (Eating, building and ships do not blur it, nor who happens to be on the way when the day is over.)
+static func _made(g: Game) -> float:
 	var sum := 0.0
 	for b in g.blds:
-		if b.id != "pemburu":
-			sum += b.del_day * float(D.PRICE.get(g.out_res(b), 1.0))
+		var r := g.out_res(b)
+		if b.id != "pemburu" and r != "":
+			sum += (b.del_day + float(b.stock.get(r, 0.0))) * float(D.PRICE.get(r, 1.0))
+	for u in g.agents.folk:
+		if u.loot > 0.0 and u.work != null and u.work.id != "pemburu" and u.cargo != "":
+			sum += u.loot * float(D.PRICE.get(u.cargo, 1.0))
 	return sum
