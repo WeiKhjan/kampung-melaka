@@ -41,7 +41,7 @@ static func shade(f: Festival, v: Festival.Venue) -> float:
 		for k in range(1, 7):
 			for by: Vector2i in [Vector2i(k, k), Vector2i(k + 1, k), Vector2i(k, k + 1)]:
 				var b: Game.Bld = f.g.occ.get(at + by)
-				if b != null and is_instance_valid(b.mesh) and b.mesh.mesh != null and b.mesh.mesh.get_aabb().end.y > k * 1.06:
+				if b != null and is_instance_valid(b.mesh) and b.mesh.mesh != null and b.mesh.mesh.get_aabb().end.y > k * 0.7:   # (seen from close by, the camera looks in low)
 					h += 1.0 if by.x == by.y else 0.5
 	return h
 
