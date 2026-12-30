@@ -114,6 +114,8 @@ static func task(g: Game, u: Agents.Unit) -> Array:
 				return ["watch", ["eye"], ""]
 			"drill":
 				return ["drill", ["keris"], ""]
+			"fit":   # armour day at the shed
+				return ["fit", ["baju_kulit"], ""]
 		return []
 	if u.wt != 0:   # fetching water for their own house (HomeWater): anybody of the household, the old too
 		return g.homewater.task(u)

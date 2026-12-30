@@ -23,6 +23,7 @@ const WORDS := {
 	"room": ["build", "可以盖房", "Room to build", "Ruang membina"],
 	"fields": ["padi", "田园", "Fields", "Sawah"],
 	"ships": ["trade", "商船", "Ships", "Kapal dagang"],
+	"armour": ["shield", "武士护身", "Protects a warrior", "Melindungi pendekar"],
 	"cheaper": ["build", "盖房更省", "Cheaper building", "Binaan lebih murah"],
 	"beds": ["bed", "床位", "Beds", "Katil"],
 	"homes": ["home", "家家户户", "Homes", "Rumah"],   # every household's water jar (HomeWater)
@@ -68,6 +69,7 @@ const SAYS := {
 	"keris": ["arms"],
 	"emas": ["training"],
 	"air": ["fields"],
+	"baju_kulit": ["armour"],
 	"tarah": ["cheaper"],   # hewn timber: one beam pays for two of timber in any cost
 }
 ## Buildings whose keys in data.gd do not say what goes in and what comes of it.
@@ -221,7 +223,10 @@ static func steps(id: String, g: Game = null) -> Array:
 	if D.is_decor(id) or def["cat"] == "decor":
 		return []
 	if OWN.has(id):
-		return (OWN[id] as Array).duplicate(true)
+		var own := (OWN[id] as Array).duplicate(true)
+		if id == "gelanggang" and g != null and g.good_known(Armour.SET):   # armour, once the kampung makes it
+			(own[0] as Array).append(Armour.SET)
+		return own
 	var out: Array = []
 	var need := _goods(g, id, ["in", "any", "keep", "pour", "grill", "sell"])
 	var alt := better(g, id)

@@ -142,7 +142,7 @@ static func land(a: Agents, u: Agents.Unit) -> void:
 		f.cd = minf(f.cd, 0.25)   # ...and he is quick to answer
 		var mid := (u.pos + f.pos) * 0.5 + u.lunge * 0.5
 		Fx.hit(a, Vector3(mid.x, a.ground_y(mid) + 0.3, mid.y), Vector3(0, 1, 0), true, Color(1.0, 0.9, 0.55))
-		a.g.sound.emit("clang", Vector3(mid.x, 0.4, mid.y))
+		a.g.sound.emit("clang" if f.gear == 0 else "mallet", Vector3(mid.x, 0.4, mid.y))   # (a shield is wood and rattan)
 		return
 	seen["landed"] += 1
 	seen["heavy"] += 1 if heavy else 0

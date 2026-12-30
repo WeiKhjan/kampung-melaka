@@ -218,6 +218,8 @@ func _ready() -> void:
 		ReviewBoat.pose(self, arg("boat"))
 	if arg("metal") != "":   # review: --metal=<step>[,<pieces>]: the Smelting House staffed and kept at that step of a batch, the smithy with charcoal
 		ReviewMetal.pose(self, arg("metal"))
+	if arg("armour") != "":   # review: --armour=<scene>[,<sets>[,<coats>]]: the Armourer's Shed at work, a fitting, the watch, a fight in armour, for a picture
+		ReviewArmour.pose(self, arg("armour"))
 	if arg("moving") != "" and arg("moving") != "0":   # review: --moving=<scene>: a sledge, a raft, two with a pole ... set going, for a picture (ReviewMoving)
 		ReviewMoving.pose(self, arg("moving"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
@@ -520,8 +522,8 @@ func _ready() -> void:
 			await ReviewStock.check(self)
 			get_tree().quit()
 			return
-		if arg("check") == "homewater":   # every household's water jar (HomeWater)
-			await ReviewHomeWater.check(self)
+		if arg("check") in ["homewater", "onewell"]:   # every household's water jar (HomeWater); how many people one Well serves
+			await ReviewHomeWater.check(self, arg("check") == "onewell")
 			get_tree().quit()
 			return
 		if arg("check") == "wood":
@@ -534,6 +536,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "metal":
 			await ReviewMetal.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "armour":
+			await ReviewArmour.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "moving":
@@ -688,8 +694,8 @@ func _ready() -> void:
 			await ReviewDay.hours(self, arg("dayhours"), arg("shot") if arg("shot") != "-" else "")
 			get_tree().quit()
 			return
-		if arg("check") == "sitback":
-			await ReviewSitback.check(self)
+		if arg("check") in ["sitback", "sitnight"]:   # the first and the second half of it
+			await ReviewSitback.check(self, arg("check") == "sitnight")
 			get_tree().quit()
 			return
 		if arg("sitback") != "":   # review: one frame of every picture of a programme of sitting back, side by side

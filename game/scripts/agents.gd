@@ -48,6 +48,8 @@ class Unit:
 	var tree := Vector2i(-1, -1)
 	var mend_t := 0.0   # wounded warrior without a bed: until the next look for one
 	var hurt := 0       # ...the sign of the wound worn meanwhile (AnimsHurt: a sling, a band round the head; 0 = none)
+	var gear := 0       # a warrior: 0 in cloth, 1 in hide armour, 2 in a coat from across the sea (Armour)
+	var turned := false # ...whose coat has turned the blow it turns in each fight
 	var rest: Wounded.Seen   # ...and where the picture of them waits, walks and gets up (Wounded); null = nothing of it
 	var tip_t := 0.0    # tavern: seconds left of a stop on the way home (a song, a stumble, a moment at the roadside)
 	var tip_act := ""
@@ -649,11 +651,12 @@ func sync() -> void:
 		u.node.queue_free()
 	for k in guards.size():
 		Chars.set_item(guards[k].node, "r", "" if k < g.armed else "staff")   # a keris once there is one for them
+	g.armour.settle(self)   # who wears what
 	for u in guards:
 		u.work = gel
 		u.hp_max = 55.0 * (1.0 + g.hero_bonus("laksamana"))
 		# a keris in the hand and the blessing of the Gawai ground make them hit harder
-		u.atk = 7.0 * (1.0 + g.hero_bonus("awang")) * (1.0 + g.effect("guard")) * (1.0 + D.KERIS_ATK * g.armed / maxf(1.0, float(g.troops)))
+		u.atk = 7.0 * (1.0 + g.hero_bonus("awang")) * (1.0 + g.effect("guard")) * (1.0 + D.KERIS_ATK * g.armed / maxf(1.0, float(g.troops))) * (1.0 + float(D.ARMOUR_ATK[u.gear]))
 		u.hp = minf(u.hp_max, maxf(u.hp, u.hp_max * 0.5))
 	# heroes
 	for h: String in D.HERO_ORDER:
@@ -1277,6 +1280,7 @@ func _tick(dt: float) -> void:
 		if _held(u):
 			continue
 		_guard(u, dt)
+		ArmourScene.hold(self, u)   # what they wear, and where the shield is
 		if u.rest != null or u.state == "recover":
 			Wounded.after(self, u, dt)   # the wounded, seen: waiting at the arena, on the way to a bed, well again
 		_animate(u, dt)
@@ -1541,7 +1545,7 @@ func _animate(u: Unit, dt: float) -> void:
 			u.at += dt   # (held still on a blow: the pose waits too)
 		if not u.animal and not u.lying:
 			if u.parry > 0.0:
-				u.anim = "parry"
+				u.anim = "parry" if u.gear == 0 else "parry_shield"
 			elif u.reel > 0.0:
 				u.anim = "flinch"
 			elif u.swing >= 0.0:
@@ -3031,6 +3035,8 @@ func _die(u: Unit) -> void:
 		"pendekar", "hero":
 			# struck down, not killed: to a sick-bed for days (see _wounded)
 			u.dead = false
+			if g.armour.takes_blow(self, u):   # ... unless what they wear takes the blow
+				return
 			u.hp = u.hp_max * 0.1
 			u.foe = null
 			_wounded(u, true)
@@ -3369,6 +3375,8 @@ func _victim(f: Unit, defs: Array[Unit]) -> Unit:
 	return null
 
 func _guard(u: Unit, dt: float) -> void:
+	if g.armour.leads(self, u, dt):   # being fitted at the Armourer's Shed
+		return
 	_fighter(u, dt, "silat")
 
 func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
