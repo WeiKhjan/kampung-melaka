@@ -131,7 +131,8 @@ func _can(u: Agents.Unit, s: Vector2) -> bool:   # there to be seen, and well in
 	if u == null or u.gone or not is_instance_valid(u.node) or not u.node.visible:
 		return false
 	var at := w.rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
-	return at.x >= 40.0 and at.x <= s.x - 40.0 and at.y >= w.ui._top_bottom + 40.0 and at.y <= s.y - 120.0
+	return at.x >= 40.0 and at.x <= s.x - 40.0 and at.y >= w.ui._top_bottom + 40.0 and at.y <= s.y - 120.0 \
+			and not w.ui.under_chips(Rect2(clampf(at.x - WIDE * 0.5, 4.0, s.x - WIDE - 4.0), at.y - 30.0, WIDE, 30.0))   # (nor under a chip)
 
 func _crowded(u: Agents.Unit) -> bool:
 	for e: Array in says:

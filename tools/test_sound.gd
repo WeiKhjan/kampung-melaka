@@ -434,6 +434,8 @@ func _mixer(tell: bool) -> Array:
 			strokes += 1
 			faint = minf(faint, float(sfx.heard[k][3]))
 	_check(strokes >= 4 and faint > 0.1, "close to the smithy the hammer should be heard, and clearly (%d strokes, the faintest %.3f)" % [strokes, faint])
+	rig.zoom = Terrain.N * 0.9
+	await _play(0.3)             # (the kampung is looked over four times a second; here the view jumps, in the game it glides)
 	mark = sfx.heard.size()
 	await _go("the smithy, from afar", 35.0, 31.0, Terrain.N * 0.9, 20.0)
 	var still := 0

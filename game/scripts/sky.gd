@@ -78,6 +78,7 @@ var _low := -1
 
 var backdrop: MeshInstance3D
 var cloud_noise: ImageTexture
+static var noise: ImageTexture        # the same, for what has no sky at hand (Smoke)
 var _back_mat: ShaderMaterial
 var dawn := 0.0              # 0..1 how much this is the misty hour after sunrise (Fx reads it)
 var gold := 0.0              # 0..1 low golden sun, morning or evening
@@ -179,6 +180,9 @@ func _make_backdrop() -> void:
 	var im := fn.get_seamless_image(128, 128)
 	im.generate_mipmaps()
 	cloud_noise = ImageTexture.create_from_image(im)
+	noise = cloud_noise
+	if Smoke.mat != null:
+		Smoke.mat.set_shader_parameter("noise_tex", noise)
 	_back_mat.set_shader_parameter("noise_tex", cloud_noise)
 	var q := QuadMesh.new()
 	q.material = _back_mat

@@ -65,6 +65,7 @@ var split_fire := false
 var _lamps := PackedInt32Array()   # start of each glowing primitive in the solid buffer
 var leaf := Buf.new()
 var base := Transform3D.IDENTITY
+var _smokes: Array = []  # where it smokes: [place, kind, size, strength, ahead], see smoke()
 var _walls: Array = []   # large upright boxes of this mesh, see _join
 var grain := 1.0   # how fine the kinds from COTTON on are drawn on a lathe, tube, torus or cyl (figures: 1.6, as Chars.Loft)
 var sway := 0.0  # 0..1 wind sway baked into vertex alpha for following primitives
@@ -349,7 +350,16 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 				var a0 := i0 + s * 2 + 1
 				b.idx.append(a0); b.idx.append(e0 + s + 1); b.idx.append(e0 + s); b.idx.append(a0); b.idx.append(a0 + 2); b.idx.append(e0 + s + 1)
 		_cap(b, t, un, rc, h, nt, lite, Vector2(mat, edge_code(3, rt, 0.0) if c == 0.0 and mat < LEAF else 0.0))
+	if backs and rb >= BACK_FROM and _lies(t) and mat < LEAF:
+		_cap(b, t, un, rb, 0.0, -t.basis.y.normalized(), dark, Vector2(mat, edge_code(3, rb, 0.0)), true)
 	return self
+
+## Is this round thing laid on its side, or tilted so far that its underside shows? One that stands on something has no
+## bottom, to save triangles; one that lies would let the sight through from behind (a straw butt, a barrel, a jar).
+const BACK_FROM := 0.016
+var backs := true            # off while something is made that brings a back of its own (a shield, ring upon ring)
+static func _lies(t: Transform3D) -> bool:
+	return t.basis.y.normalized().y < 0.9
 
 ## Walls are often put together from several boxes standing flush: where one goes on in the plane of another, the bevel
 ## between them is taken back, so that they read as one surface.
@@ -391,13 +401,13 @@ func _join() -> void:
 			for k: int in [i + 2, i + 5, j + 3]:
 				solid.v[k] = foot + up
 
-func _cap(b: Buf, t: Transform3D, un: PackedVector2Array, r: float, h: float, nn: Vector3, col: Color, m2: Vector2) -> void:
+func _cap(b: Buf, t: Transform3D, un: PackedVector2Array, r: float, h: float, nn: Vector3, col: Color, m2: Vector2, under := false) -> void:
 	var c0 := b.v.size()
 	b.v.append(t * Vector3(0, h, 0)); b.n.append(nn); b.c.append(col); b.uv.append(Vector2.ZERO); b.uv2.append(m2)
 	for q in un:
 		b.v.append(t * Vector3(q.x * r, h, q.y * r)); b.n.append(nn); b.c.append(col); b.uv.append(q * r); b.uv2.append(m2)
 	for s in un.size() - 1:
-		b.idx.append(c0); b.idx.append(c0 + 1 + s); b.idx.append(c0 + 2 + s)
+		b.idx.append(c0); b.idx.append(c0 + (2 if under else 1) + s); b.idx.append(c0 + (1 if under else 2) + s)
 
 ## Ellipsoid centred at (x,y,z). rough > 0 displaces vertices for rocks and foliage clumps.
 func sph(r: float, x: float, y: float, z: float, col: Color, mat := COL, sc := Vector3.ONE, seg := 10, rings := 6, rough := 0.0, seed_ := 0, shade := 0.3) -> MB:
@@ -565,6 +575,12 @@ func quad(w: float, d: float, x: float, y: float, z: float, col: Color, mat := C
 
 # ---------- richer primitives ----------
 
+## Here it smokes or steams (a kind of Smoke). Nothing is laid into the mesh: a building's smoke is hung on it by Fx, a small
+## thing's (a joss stick in the hand, a pot) goes with it as a surface of its own.
+func smoke(x: float, y: float, z: float, kind: int, size := 1.0, strong := 1.0, ahead := 0.0) -> MB:
+	_smokes.append([base * Vector3(x, y, z), kind, size * base.basis.y.length(), strong, ahead])
+	return self
+
 ## Adds one triangle between existing vertices, wound so that it faces the way their normals point.
 func _face(b: Buf, ia: int, ib: int, ic: int) -> void:
 	var g := (b.v[ic] - b.v[ia]).cross(b.v[ib] - b.v[ia])
@@ -627,6 +643,8 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 	var rt := profile[n - 1].x
 	if rt > 0.004:
 		_cap(b, t, un, rt, y1, t.basis.y.normalized(), _shaded(col, 1.0), Vector2(mat, edge_code(3, rt, 0.0) if mat < LEAF else 0.0))
+	if backs and profile[0].x >= BACK_FROM and _lies(t) and mat < LEAF:
+		_cap(b, t, un, profile[0].x, y0, -t.basis.y.normalized(), _shaded(col, 1.0 - shade), Vector2(mat, edge_code(3, profile[0].x, 0.0)), true)
 	return self
 
 ## Round bar swept along a list of points: ropes, railings, branches, curved beams, tusks.
@@ -925,6 +943,11 @@ func build() -> ArrayMesh:
 		arr[Mesh.ARRAY_INDEX] = b.idx
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, pair[1])
+	if not _smokes.is_empty():
+		mesh.set_meta(&"smoke", _smokes)
+		if not split_fire:   # (not a building)
+			Smoke.add_to(mesh, _smokes, false)
+		_smokes = []
 	solid = Buf.new()
 	leaf = Buf.new()
 	fire = Buf.new()

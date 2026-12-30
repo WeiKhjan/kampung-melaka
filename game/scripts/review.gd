@@ -2952,6 +2952,18 @@ static func check_market(m: Node) -> void:
 	if g.market_trade("emas", "padi", 500.0) != 0 or g.res["emas"] != before:
 		print("bad: a blocked trade took the gold")
 		bad += 1
+	# nor does a ship take gold for what the stores have no room for
+	var ship_was: Dictionary = g.ship
+	g.ship = {"kind": "junk", "from": "ming", "t": 20.0, "docked": true, "deals": [{"give": {"emas": 45}, "get": {"padi": 100}, "done": false}]}
+	g.res["emas"] = 500.0
+	if g.do_deal(0) or g.res["emas"] != 500.0 or g.res["padi"] != 240.0 or g.deal_block(0) != "mk_full":
+		print("bad: a ship was paid for rice there was no room for")
+		bad += 1
+	g.res["padi"] = 100.0
+	if not g.do_deal(0) or g.res["emas"] != 455.0 or g.res["padi"] != 200.0:
+		print("bad: a deal there was room for was not done")
+		bad += 1
+	g.ship = ship_was
 	for s: Array in stops:
 		if str(s[1]) != str(s[2]):
 			print("bad: %s gave %s, wanted %s" % s)
