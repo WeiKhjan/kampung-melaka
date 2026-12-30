@@ -1436,7 +1436,7 @@ func _jump(pl: Place, m: Mem, dt: float) -> void:
 				m.n += 1
 				ring(u.pos, 1.5, true)
 				ring(u.pos, 1.0, false, 0.0, 0.25)
-				_sound("net_splash", u.pos, 0.6)
+				_sound("splash_leap", u.pos, 0.6)   # off the rock and in: the splash of a leap
 		4:   # under for a moment, and up
 			u.anim = "come_up"
 			_turn(u, CAM, dt)

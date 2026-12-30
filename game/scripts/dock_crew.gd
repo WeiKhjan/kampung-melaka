@@ -26,7 +26,7 @@ func setup() -> void:
 	var b := MB.new()
 	b.tube(PackedVector3Array([Vector3(0, 0, -0.54), Vector3(0, 0, 0.54)]), 0.013, Chars.CANE, MB.WOOD, 8)
 	for z: float in [-0.49, -0.25, 0.0, 0.25, 0.49]:
-		b.torus(0.013, 0.002, 0, 0, z, Chars.TIMBER, MB.COL, 8, 3, Vector3(PI * 0.5, 0, 0))
+		b.torus(0.013, 0.002, 0, 0, z, Chars.TIMBER, MB.WOOD, 8, 3, Vector3(PI * 0.5, 0, 0))
 	pole = b.instance()
 	add_child(pole)
 	crate = _cargo()
@@ -71,10 +71,10 @@ static func _cargo() -> MeshInstance3D:
 		var z := side * 0.078
 		b.box(0.19, 0.178, 0.012, 0, -0.277, z, rope)
 		# A V sling from each binding to the bamboo pole.
-		b.tube(PackedVector3Array([Vector3(-0.09, -0.102, z), Vector3(-0.012, 0.01, z), Vector3(0.012, 0.01, z), Vector3(0.09, -0.102, z)]), 0.005, Chars.CANE.darkened(0.28), MB.COL, 5)
-		b.torus(0.015, 0.005, 0, 0, z, rope, MB.COL, 7, 4, Vector3(PI * 0.5, 0, 0))
+		b.tube(PackedVector3Array([Vector3(-0.09, -0.102, z), Vector3(-0.012, 0.01, z), Vector3(0.012, 0.01, z), Vector3(0.09, -0.102, z)]), 0.005, Chars.CANE.darkened(0.28), MB.ROPE, 5)
+		b.torus(0.015, 0.005, 0, 0, z, rope, MB.ROPE, 7, 4, Vector3(PI * 0.5, 0, 0))
 		b.box(0.19, 0.012, 0.238, 0, -0.19 + side * 0.052, 0, rope)
 		var diamond := Vector3(PI * 0.25, 0, 0)
-		b.box(0.005, 0.056, 0.056, side * 0.092, -0.215, 0, Chars.JASMINE, MB.COL, diamond)
-		b.box(0.006, 0.031, 0.031, side * 0.094, -0.2025, 0, MB.C("ad3b25"), MB.COL, diamond)
+		b.box(0.005, 0.056, 0.056, side * 0.092, -0.215, 0, Chars.JASMINE, MB.COTTON, diamond)
+		b.box(0.006, 0.031, 0.031, side * 0.094, -0.2025, 0, MB.C("ad3b25"), MB.COTTON, diamond)
 	return b.instance()

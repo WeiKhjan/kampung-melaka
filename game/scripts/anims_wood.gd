@@ -58,28 +58,28 @@ static func _item(id: String) -> ArrayMesh:
 	var iron := Color(0.4, 0.42, 0.47)
 	match id:
 		"maul":   # a head of root wood on a long handle, its faces toward +z and -z
-			b.tube(PackedVector3Array([Vector3(0, -0.13, 0), Vector3(0, 0.03, 0.003), Vector3(0, 0.19, 0)]), 0.0105, wood.lightened(0.12), MB.COL, 6)
+			b.tube(PackedVector3Array([Vector3(0, -0.13, 0), Vector3(0, 0.03, 0.003), Vector3(0, 0.19, 0)]), 0.0105, wood.lightened(0.12), MB.WOOD, 6)
 			b.lathe(PackedVector2Array([Vector2(0.034, -0.056), Vector2(0.041, -0.045), Vector2(0.041, 0.045), Vector2(0.034, 0.056)]), 0, 0.19, 0, hard.lightened(0.14), MB.WOOD, 9, Vector3(PI * 0.5, 0, 0))
 			for s: float in [-1.0, 1.0]:   # a rattan ring keeps each face from splitting
-				b.torus(0.041, 0.004, 0, 0.19, s * 0.042, ModelsWood.RATTAN, MB.COL, 8, 3, Vector3(PI * 0.5, 0, 0))
+				b.torus(0.041, 0.004, 0, 0.19, s * 0.042, ModelsWood.RATTAN, MB.ROPE, 8, 3, Vector3(PI * 0.5, 0, 0))
 		"adze":   # beliung: the blade lashed across the foot of a knee-shaped haft, its edge toward +z
-			b.tube(PackedVector3Array([Vector3(0, -0.06, 0), Vector3(0, 0.05, 0.002), Vector3(0, 0.125, 0)]), 0.0098, wood.lightened(0.15), MB.COL, 6)
+			b.tube(PackedVector3Array([Vector3(0, -0.06, 0), Vector3(0, 0.05, 0.002), Vector3(0, 0.125, 0)]), 0.0098, wood.lightened(0.15), MB.WOOD, 6)
 			b.box(0.024, 0.026, 0.05, 0, 0.115, 0.012, wood, MB.WOOD)
 			b.extrude(PackedVector2Array([Vector2(0.0, 0.136), Vector2(0.035, 0.14), Vector2(0.078, 0.118), Vector2(0.035, 0.127), Vector2(0.0, 0.125)]), 0.046, 0, 0, 0, iron.lightened(0.18), MB.GOLD, Vector3(0, -PI * 0.5, 0))
-			b.torus(0.019, 0.005, 0, 0.128, 0.012, ModelsWood.RATTAN, MB.COL, 6, 3, Vector3(0, 0, PI * 0.5))
+			b.torus(0.019, 0.005, 0, 0.128, 0.012, ModelsWood.RATTAN, MB.ROPE, 6, 3, Vector3(0, 0, PI * 0.5))
 		"peg":   # held between finger and thumb, its point toward +z
-			b.tube(PackedVector3Array([Vector3(0, 0, -0.022), Vector3(0, 0, 0.03)]), 0.0075, ModelsWood.PALE, MB.COL, 5, 0.004)
+			b.tube(PackedVector3Array([Vector3(0, 0, -0.022), Vector3(0, 0, 0.03)]), 0.0075, ModelsWood.PALE, MB.WOOD, 5, 0.004)
 		"earth_paddle":   # a flat board on a handle, for beating the earth down
-			b.tube(PackedVector3Array([Vector3(0, -0.08, 0), Vector3(0, 0.11, 0)]), 0.0098, wood.lightened(0.12), MB.COL, 6)
+			b.tube(PackedVector3Array([Vector3(0, -0.08, 0), Vector3(0, 0.11, 0)]), 0.0098, wood.lightened(0.12), MB.WOOD, 6)
 			b.box(0.075, 0.11, 0.014, 0, 0.1, 0, wood, MB.WOOD)
 		"poke_pole":   # a long pole, charred at the tip
-			b.tube(PackedVector3Array([Vector3(0, -0.13, 0), Vector3(0, 0.1, 0.002), Vector3(0, 0.3, 0)]), 0.0085, Models.BAMBOO.darkened(0.1), MB.COL, 6, 0.006)
+			b.tube(PackedVector3Array([Vector3(0, -0.13, 0), Vector3(0, 0.1, 0.002), Vector3(0, 0.3, 0)]), 0.0085, Models.BAMBOO.darkened(0.1), MB.BAMBOO, 6, 0.006)
 			b.tube(PackedVector3Array([Vector3(0, 0.25, 0), Vector3(0, 0.31, 0)]), 0.0072, ModelsWood.SOOT, MB.COL, 5, 0.004)
 		"coal_rake":   # wooden teeth in a cross bar on a long handle; the teeth toward +z
-			b.tube(PackedVector3Array([Vector3(0, -0.12, 0), Vector3(0, 0.1, 0.002), Vector3(0, 0.3, 0)]), 0.009, wood.lightened(0.12), MB.COL, 6)
+			b.tube(PackedVector3Array([Vector3(0, -0.12, 0), Vector3(0, 0.1, 0.002), Vector3(0, 0.3, 0)]), 0.009, wood.lightened(0.12), MB.WOOD, 6)
 			b.box(0.13, 0.02, 0.022, 0, 0.29, 0, wood.darkened(0.08), MB.WOOD)
 			for k in 5:
-				b.tube(PackedVector3Array([Vector3((k - 2) * 0.028, 0.3, 0.004), Vector3((k - 2) * 0.028, 0.3, 0.05)]), 0.0056, hard, MB.COL, 4, 0.003)
+				b.tube(PackedVector3Array([Vector3((k - 2) * 0.028, 0.3, 0.004), Vector3((k - 2) * 0.028, 0.3, 0.05)]), 0.0056, hard, MB.WOOD, 4, 0.003)
 		"billet":   # held upright between the hands
 			Models._w_log(b, Vector3(0, -0.12, 0), Vector3(0, 0.12, 0), 0.03, ModelsWood.BARK.lightened(0.06), ModelsWood.PALE2, true)
 		"split_log0", "split_log1", "split_log2", "split_log3":   # the log across, opened so far, the wedges in it
@@ -90,15 +90,15 @@ static func _item(id: String) -> ArrayMesh:
 			var old := b.base
 			b.base = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0, ModelsWood.LOG_R, 0.07 + 0.3))
 			ModelsWood.half(b, 0.6, ModelsWood.LOG_R)
-			b.box(0.3, 0.008, 0.13, -0.14, -0.006, 0, ModelsWood.PALE.lightened(0.07), MB.COL)
+			b.box(0.3, 0.008, 0.13, -0.14, -0.006, 0, ModelsWood.PALE.lightened(0.07), MB.WOOD)
 			b.base = old
 			ModelsWood.chips(b, 0.0, 0.2, 9, 0.2, 60)
 		"peg_post":   # an upright with a rail tenoned through it at chest height; the post stands at the origin
-			b.box(0.05, 0.5, 0.045, 0, 0, 0, ModelsWood.PALE.darkened(0.05), MB.COL, Vector3.ZERO, 0.3)
-			b.box(0.34, 0.05, 0.036, 0.1, 0.245, 0, ModelsWood.PALE.lightened(0.04), MB.COL, Vector3.ZERO, 0.3)
-			b.box(0.34, 0.05, 0.036, 0.1, 0.06, 0, ModelsWood.PALE.lightened(0.04), MB.COL, Vector3.ZERO, 0.3)
-			b.box(0.05, 0.5, 0.045, 0.24, 0, 0, ModelsWood.PALE.darkened(0.08), MB.COL, Vector3.ZERO, 0.3)
-			b.torus(0.036, 0.006, 0.24, 0.27, 0, ModelsWood.RATTAN, MB.COL, 7, 3, Vector3(0, 0, PI * 0.5))
+			b.box(0.05, 0.5, 0.045, 0, 0, 0, ModelsWood.PALE.darkened(0.05), MB.WOOD, Vector3.ZERO, 0.3)
+			b.box(0.34, 0.05, 0.036, 0.1, 0.245, 0, ModelsWood.PALE.lightened(0.04), MB.WOOD, Vector3.ZERO, 0.3)
+			b.box(0.34, 0.05, 0.036, 0.1, 0.06, 0, ModelsWood.PALE.lightened(0.04), MB.WOOD, Vector3.ZERO, 0.3)
+			b.box(0.05, 0.5, 0.045, 0.24, 0, 0, ModelsWood.PALE.darkened(0.08), MB.WOOD, Vector3.ZERO, 0.3)
+			b.torus(0.036, 0.006, 0.24, 0.27, 0, ModelsWood.RATTAN, MB.ROPE, 7, 3, Vector3(0, 0, PI * 0.5))
 		"billets0", "billets1", "billets2", "billets3", "billets4":   # billets stood against the mound, and the armful beside
 			var n := int(id.right(1))
 			for k in n:
@@ -111,12 +111,12 @@ static func _item(id: String) -> ArrayMesh:
 			b.reset()
 		"coal_basket":   # at the left of the feet
 			b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.095, 0.07), Vector2(0.09, 0.12)]), 0, 0, 0, ModelsWood.RATTAN.darkened(0.15), MB.WEAVE, 9)
-			b.torus(0.09, 0.008, 0, 0.12, 0, ModelsWood.RATTAN, MB.COL, 9, 3)
-			b.sph(0.08, 0, 0.085, 0, ModelsWood.COAL, MB.COL, Vector3(1, 0.5, 1), 8, 4, 0.3, 3)
+			b.torus(0.09, 0.008, 0, 0.12, 0, ModelsWood.RATTAN, MB.ROPE, 9, 3)
+			b.sph(0.08, 0, 0.085, 0, ModelsWood.COAL, MB.STONE, Vector3(1, 0.5, 1), 8, 4, 0.3, 3)
 			for k in 5:
-				b.box(0.03, 0.022, 0.026, cos(k * 1.3) * 0.045, 0.11, sin(k * 1.3) * 0.045, ModelsWood.COAL.lightened(0.05), MB.COL, Vector3(0.4, k * 0.9, 0.3))
+				b.box(0.03, 0.022, 0.026, cos(k * 1.3) * 0.045, 0.11, sin(k * 1.3) * 0.045, ModelsWood.COAL.lightened(0.05), MB.STONE, Vector3(0.4, k * 0.9, 0.3))
 		"rattan_strand":   # hangs one unit down (stretched between the joint and the hand)
-			b.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, -1, 0)]), 0.0042, ModelsWood.RATTAN, MB.COL, 4, -1.0, 0.2, false)
+			b.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, -1, 0)]), 0.0042, ModelsWood.RATTAN, MB.ROPE, 4, -1.0, 0.2, false)
 		"smoke_puff":   # soft grey puffs, one above the other
 			for k in 5:
 				b.sph(0.026 - 0.003 * k, [0.0, 0.02, -0.016, 0.01, -0.006][k], 0.02 * k, [0.0, 0.012, -0.008, 0.016, 0.0][k], Color(0.6, 0.585, 0.57).lightened(0.05 * k), MB.COL, Vector3(1.15, 0.8, 1.15), 7, 5, 0.12, k, 0.05)
@@ -124,6 +124,7 @@ static func _item(id: String) -> ArrayMesh:
 			AnimsWork._bits(b, ModelsWood.COAL.lightened(0.04), 9, 0.2, Vector3(1.2, 0.8, 1))
 		"bits_earth":
 			AnimsWork._bits(b, ModelsWood.FRESH.lightened(0.08), 8, 0.15, Vector3(1, 0.7, 1))
+	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 
 ## The log of split_log, lying along x at the origin: `gap` 0 whole (only the wedges started) .. 1 fallen apart.
