@@ -352,13 +352,14 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 				var a0 := i0 + s * 2 + 1
 				b.idx.append(a0); b.idx.append(e0 + s + 1); b.idx.append(e0 + s); b.idx.append(a0); b.idx.append(a0 + 2); b.idx.append(e0 + s + 1)
 		_cap(b, t, un, rc, h, nt, lite, Vector2(mat, edge_code(3, rt, 0.0) if c == 0.0 and mat < LEAF else 0.0))
-	if rb >= BACK_FROM and _lies(t) and mat < LEAF:
+	if backs and rb >= BACK_FROM and _lies(t) and mat < LEAF:
 		_cap(b, t, un, rb, 0.0, -t.basis.y.normalized(), dark, Vector2(mat, edge_code(3, rb, 0.0)), true)
 	return self
 
 ## Is this round thing laid on its side, or tilted so far that its underside shows? One that stands on something has no
 ## bottom, to save triangles; one that lies would let the sight through from behind (a straw butt, a barrel, a jar).
 const BACK_FROM := 0.016
+var backs := true            # off while something is made that brings a back of its own (a shield, ring upon ring)
 static func _lies(t: Transform3D) -> bool:
 	return t.basis.y.normalized().y < 0.9
 
@@ -644,7 +645,7 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 	var rt := profile[n - 1].x
 	if rt > 0.004:
 		_cap(b, t, un, rt, y1, t.basis.y.normalized(), _shaded(col, 1.0), Vector2(mat, edge_code(3, rt, 0.0) if mat < LEAF else 0.0))
-	if profile[0].x >= BACK_FROM and _lies(t) and mat < LEAF:
+	if backs and profile[0].x >= BACK_FROM and _lies(t) and mat < LEAF:
 		_cap(b, t, un, profile[0].x, y0, -t.basis.y.normalized(), _shaded(col, 1.0 - shade), Vector2(mat, edge_code(3, profile[0].x, 0.0)), true)
 	return self
 

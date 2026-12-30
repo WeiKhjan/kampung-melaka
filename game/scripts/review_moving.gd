@@ -1139,6 +1139,7 @@ static func check(m: Node) -> void:
 	var first_load := await _until(m, 400.0, func() -> bool: return g.stock_of(landing, "kayu") >= 10.0)
 	_ok(first_load and mv.rafts_sent == sent0, "the woodcutters lay their logs at the landing instead of walking to the stores (%.0f there)" % g.stock_of(landing, "kayu"))
 	landing.stock["kayu"] = maxf(g.stock_of(landing, "kayu"), LogRaft.LOGS - 10.0)   # (twenty lie there: their next load makes thirty)
+	r["most"] = g.stock_of(landing, "kayu")   # (counted from here: two loads may come in one after the other)
 	var formed := await _until(m, 900.0, func() -> bool: return mv.rafts_sent > sent0, PACE, func(_dt: float) -> void:
 		if mv.rafts_sent == sent0:
 			r["most"] = maxf(float(r["most"]), g.stock_of(landing, "kayu")))
