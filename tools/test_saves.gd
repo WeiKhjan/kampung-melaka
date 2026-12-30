@@ -345,10 +345,27 @@ func _paused() -> bool:
 	Loading.busy = true
 	await _twenty()
 	_check(_text(SaveFile.PATH) == was, "never while a kampung is being put together")
+	_look_away()
+	_check(_text(SaveFile.PATH) == was, "...nor when the player looks away meanwhile")
 	Loading.busy = false
+	await process_frame   # (the save that was due)
+	was = _text(SaveFile.PATH)
+	main.game.res["emas"] = 5555.0
+	main.playing = false
+	_look_away()
+	_check(_text(SaveFile.PATH) == was, "...nor from the title")
+	main.playing = true
+	await process_frame   # (only then is it looked at again)
+	_look_away()
+	_check(int(SaveFile.newest()["res"]["emas"]) == 5555 and _text(SaveFile.BACKUP) == was, "the player looks away: saved, and once however often it is said")
 	main.ui.set_speed(1)
 	_wipe()
 	return true
+
+## All that is said when the window or the page is left, with no frame in between.
+func _look_away() -> void:
+	for what: int in [Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED]:
+		main.notification(what)
 
 ## After the game has started itself again (it does on the way to another kampung): the new scene, ready.
 func _again() -> void:

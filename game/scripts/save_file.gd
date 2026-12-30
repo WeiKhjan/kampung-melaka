@@ -71,7 +71,13 @@ static func write(text: String) -> bool:
 	var dir := DirAccess.open("user://")
 	if dir == null or (dir.file_exists(at(PATH)) and dir.rename(at(PATH), at(BACKUP)) != OK):
 		return false
-	return dir.rename(at(FRESH), at(PATH)) == OK   # (stopped between the two renames, the backup is there to load)
+	if dir.rename(at(FRESH), at(PATH)) != OK:   # (stopped between the two renames, the backup is there to load)
+		return false
+	if page_left:
+		leave_in_page(text)
+	else:
+		_drop_in_page()
+	return true
 
 ## Another kampung takes the place of this one, so the backup must not be the old one's.
 static func replace(text: String) -> bool:
@@ -89,3 +95,61 @@ static func clear() -> void:
 	for p: String in [at(BACKUP), at(PATH), at(FRESH)]:
 		if FileAccess.file_exists(p):
 			DirAccess.open("user://").remove(p)
+	_drop_in_page()
+
+# --- a browser's page that is left ---
+# In a browser the engine brings what was written here to the browser's store with its next frame (also after
+# JavaScriptBridge.force_fs_sync), and a page that is hidden, reloaded or closed gets no next frame. So the last save is
+# handed to the page itself, in two ways, for each fails where the other holds: localStorage is written at once, but
+# reaches the disk only seconds later (a phone's browser swiped away right after it was hidden); the store is on the
+# disk in no time, but a page that is going does not get so far. What lies in localStorage is taken from there when the
+# game starts; it lies there only as long as nothing was saved after it.
+
+## True in a browser that keeps files. (Without its store nothing may touch the saves that are perhaps there.)
+static func in_page() -> bool:
+	return OS.has_feature("web") and OS.is_userfs_persistent()
+
+## The page is hidden or going. One frame may still come then, and with it a save that was due: that one is left too.
+static var page_left := false
+
+static func leave_in_page(text: String) -> void:
+	if in_page():
+		JavaScriptBridge.eval(LEAVE % [JSON.stringify(text), at(PATH).get_file(), JSON.stringify(ProjectSettings.globalize_path(at(PATH)))], true)
+
+## The store as the engine keeps it: /userfs, a file under its path. Only a file that is there already is written again
+## (one without its folder would keep the engine from reading any).
+const LEAVE := """(function (text, name, path) {
+	try { localStorage.setItem('km_' + name, text); } catch (e) {}
+	try {
+		const q = indexedDB.open('/userfs');
+		q.onupgradeneeded = () => q.transaction.abort();
+		q.onsuccess = () => {
+			const db = q.result;
+			try {
+				const t = db.transaction('FILE_DATA', 'readwrite');
+				const files = t.objectStore('FILE_DATA');
+				files.get(path).onsuccess = (e) => {
+					const was = e.target.result;
+					if (was) files.put({ timestamp: new Date(), mode: was.mode, contents: new TextEncoder().encode(text) }, path);
+				};
+				t.oncomplete = t.onabort = () => db.close();
+			} catch (e) { db.close(); }
+		};
+	} catch (e) {}
+})(%s, '%s', %s)"""
+
+static func _drop_in_page() -> void:
+	if in_page():
+		JavaScriptBridge.eval("try { localStorage.removeItem('km_%s'); } catch (e) {}" % at(PATH).get_file(), true)
+
+static func take_from_page() -> void:
+	if not in_page():
+		return
+	var was := slot
+	for s: String in ["", "run"]:
+		slot = s
+		var text := str(JavaScriptBridge.eval("(function () { try { return localStorage.getItem('km_%s') || ''; } catch (e) { return ''; } })()" % at(PATH).get_file(), true))
+		var j := JSON.new()
+		if text != "" and j.parse(text) == OK and sound(j.data):
+			write(text)
+	slot = was
