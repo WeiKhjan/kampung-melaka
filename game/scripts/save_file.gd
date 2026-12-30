@@ -149,7 +149,14 @@ static func take_from_page() -> void:
 	for s: String in ["", "run"]:
 		slot = s
 		var text := str(JavaScriptBridge.eval("(function () { try { return localStorage.getItem('km_%s') || ''; } catch (e) { return ''; } })()" % at(PATH).get_file(), true))
-		var j := JSON.new()
-		if text != "" and j.parse(text) == OK and sound(j.data):
+		if worth_taking(text):
 			write(text)
 	slot = was
+
+## What the page kept is taken when it is whole and not older than the save there is. (That it was cleared away reaches the
+## disk late as well: a browser killed just then would bring back an older kampung.)
+static func worth_taking(text: String) -> bool:
+	var j := JSON.new()
+	if text == "" or j.parse(text) != OK or not sound(j.data):
+		return false
+	return float((j.data as Dictionary).get("time", 0.0)) >= float(newest().get("time", 0.0))

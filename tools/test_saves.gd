@@ -358,6 +358,10 @@ func _paused() -> bool:
 	await process_frame   # (only then is it looked at again)
 	_look_away()
 	_check(int(SaveFile.newest()["res"]["emas"]) == 5555 and _text(SaveFile.BACKUP) == was, "the player looks away: saved, and once however often it is said")
+	var kept := SaveFile.newest()   # what a browser's page kept, against the save there is
+	_check(SaveFile.worth_taking(JSON.stringify(kept)), "a kampung the page kept is taken when it is as new as the save")
+	kept["time"] = float(kept["time"]) - 30.0
+	_check(not SaveFile.worth_taking(JSON.stringify(kept)) and not SaveFile.worth_taking("") and not SaveFile.worth_taking("{\"v\": 2"), "...and not when it is older, or not whole")
 	main.ui.set_speed(1)
 	_wipe()
 	return true
