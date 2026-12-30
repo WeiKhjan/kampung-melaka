@@ -956,7 +956,7 @@ func go(u: Unit, dest: Vector2, exact := false) -> void:
 		for k in range(1, pts.size() - 1):
 			var d := (pts[k + 1] - pts[k - 1]).normalized()
 			u.path.append(pts[k] + Vector2(-d.y, d.x) * ((0.15 if not u.animal else 0.0) + (0.0 if u.tipsy <= 0 else (0.15 if k % 2 == 0 else -0.24))) +   # (the tipsy weave a little)
-				Vector2(randf_range(-0.06, 0.06), randf_range(-0.06, 0.06)))
+				Vector2(_sway(), _sway()))
 	for k in (0 if u.animal else u.path.size()):   # stand: past the steps and eaves of the houses along the lane
 		u.path[k] = clear_spot(clear_spot(u.path[k], 5, 4), 2, 7)
 	u.path.append(dest)
@@ -980,6 +980,11 @@ func go(u: Unit, dest: Vector2, exact := false) -> void:
 		return
 	u.path = _straighter(u.pos, g.terrain.bend(u.pos, u.path))
 	u.path = _fields(u.pos, u.path)
+
+## How far off the line somebody walks. (Whoever walks only for show has a die of their own: the kampung's luck is not touched, DayLife.)
+var show_dice: RandomNumberGenerator = null
+func _sway() -> float:
+	return randf_range(-0.06, 0.06) if show_dice == null else show_dice.randf_range(-0.06, 0.06)
 
 ## The same way without its loops: going round one bush after another can lead back and forth, and the lane runs by the middle of
 ## every tile. Cut across wherever a body fits through.
@@ -1550,7 +1555,7 @@ func _animate(u: Unit, dt: float) -> void:
 		Chars.pose_animal(u.node, moving, u.at)
 		u.afloat = not g.terrain.ferry.is_empty() and _afloat(u)   # boats: a beast swims across
 	else:
-		var up := 0.0 if u.aboard else _floor(u) if (u.director == null or u.director == g.works) and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
+		var up := 0.0 if u.aboard else _floor(u) if (u.director == null or u.director == g.works or (u.director == g.day_life and u.lift == 0.0)) and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
 		if u.shrink != 1.0 and not (u.state == "enter" or u.state == "exit"):
 			_shrink(u, 1.0)   # called away in the doorway
 		if u.state == "enter" or u.state == "exit":
@@ -2234,7 +2239,7 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 		"work":
 			b.active += 1
 			b.eff += _pace(u) * float(ROAMING.get(b.id, 1.0))
-			if _take_load(u, b):
+			if not g.day_life.spared(u, b) and _take_load(u, b):
 				return
 			if b.id == "tenun" and ClothScene.sets_off(self, u, b):   # a ship is in: down to the jetty for bright thread
 				return
@@ -2250,6 +2255,8 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 					u.path = PackedVector2Array()
 					u.pi = 0
 				_routine(u, b, why)
+			if g.day_life.rest(u, b, dt):   # at noon, in the shade, a few of the crew at a time (counted as at work above: it costs nothing)
+				return
 			_play(u, b, dt)
 		"thread_go", "thread_quay", "thread_off", "thread_home":
 			ClothScene.errand(self, u, b, dt)
@@ -2450,7 +2457,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 			if step(u, dt):
 				if g.logs.lying.has(u.tree):
 					u.state = "log"
-					u.timer = g.logs.work(u.tree, b) / (g.work_mult() * _pace(u))
+					u.timer = g.day_life.log_secs(u, b, g.logs.work(u.tree, b) / (g.work_mult() * _pace(u)))
 					u.beat = null
 					u.face = g.logs.place(u.tree) - u.pos
 				else:
@@ -2460,7 +2467,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 			b.active += 1
 			b.eff += _pace(u)
 			_face(u, u.face, dt)
-			u.anim = "saw_log" if g.logs.work(u.tree, b) > LyingLogs.SAWING else "squat"
+			u.anim = g.day_life.by_logs(u, "saw_log" if g.logs.work(u.tree, b) > LyingLogs.SAWING else "squat")
 			if u.timer <= 0.0:
 				if not g.logs.take(u.tree):
 					u.state = "idle"

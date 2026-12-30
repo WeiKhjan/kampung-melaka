@@ -7,6 +7,7 @@ render_mode cull_back, diffuse_burley;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D path_map : repeat_disable, filter_linear, hint_default_black;
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;
+uniform sampler2D dusk_map : repeat_disable, filter_linear, hint_default_white;   // how much of the lamplight is lit already (scripts/day_lamps.gd)
 global uniform float night_glow;
 global uniform float wetness;
 global uniform vec3 sky_reflection;
@@ -296,7 +297,8 @@ void fragment() {
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(bump.x, 0.0, bump.y) * -0.55);
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 		// lamplight lying on the ground, uneven like light through lattice
-		float lamp = land.g * land.g * (1.3 - 0.3 * land.g) * (0.75 + 0.5 * mid.r);
+		float alight = night_glow > 0.01 ? land.g * textureLod(dusk_map, muv, 0.0).r : 0.0;
+		float lamp = alight * alight * (1.3 - 0.3 * alight) * (0.75 + 0.5 * mid.r);
 		EMISSION = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.35) * lamp_col * lamp * night_glow * (1.5 + puddle);
 		// Shallow pools pick up the changing sky, especially at the low street-level angle.
 		EMISSION += sky_reflection * puddle * (0.07 + 0.22 * (1.0 - abs(INV_VIEW_MATRIX[2].y)));

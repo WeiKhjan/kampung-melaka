@@ -680,6 +680,10 @@ func _ready() -> void:
 			return
 		if arg("small") != "":   # review: one kind of small animal out and under the camera, for a picture or a strip
 			await ReviewSmall.stage(self, arg("small"))
+		if arg("dayhours") != "":   # review: the same place at several hours of the day (ReviewDay.hours)
+			await ReviewDay.hours(self, arg("dayhours"), arg("shot") if arg("shot") != "-" else "")
+			get_tree().quit()
+			return
 		if arg("check") == "sitback":
 			await ReviewSitback.check(self)
 			get_tree().quit()

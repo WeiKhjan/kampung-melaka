@@ -1701,4 +1701,11 @@ const T := {
 	"sit_back": ["坐下看", "Sit back", "Tonton"],
 	"sit_auto": ["闲时自动观赏", "Sit back by itself", "Tonton sendiri"],
 	"sit_tip": ["点眼睛图标，随时坐下来看（可在设置里关闭）", "Tap the eye to sit back any time (see Settings)", "Ketik mata untuk duduk menonton bila-bila masa (lihat Tetapan)"],
+	# --- the hours of the day (DayLife): what people are at ---
+	"do_shade": ["树荫下歇晌", "Resting in the shade", "Berehat di tempat redup"],
+	"do_freshen": ["洗脸", "Washing at the jar", "Membasuh muka"],
+	"do_tale": ["火边讲故事", "Telling a story by the fire", "Bercerita di tepi api"],
+	"do_tale_hear": ["火边听故事", "Listening to a story by the fire", "Mendengar cerita di tepi api"],
+	"do_embers": ["火边闲坐", "Sitting by the embers", "Duduk di tepi bara"],
+	"do_round": ["巡夜", "Walking the night round", "Meronda malam"],
 }

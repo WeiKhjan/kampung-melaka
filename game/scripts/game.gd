@@ -120,6 +120,7 @@ var hayat: Hayat              # everybody's road through life: their crossroads,
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
 var water: WaterPlay          # play in the water of a free afternoon: at the pool, on the beach, in a shallow of the river
+var day_life: DayLife         # first light, the rest at noon, lamps lit one by one, the fire of an evening
 var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
 var logs: LyingLogs           # the logs of felled trees, until the woodcutters have carried them off
 var repave: Repave            # rearranging the town: the paths taken up and kept, until they are laid again
@@ -270,6 +271,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
 	water = WaterPlay.open(self)
+	day_life = DayLife.open(self)   # what each hour of the day looks like
 	boats = BoatTrips.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
@@ -341,6 +343,7 @@ func new_game() -> void:
 	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
 	felling.reset()
 	water.clear()
+	day_life.clear()
 	moving.clear()
 	logs.clear()
 	plan_q.clear()
@@ -848,6 +851,7 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 		_pool_material = ShaderMaterial.new()
 		_pool_material.shader = load("res://shaders/pool.gdshader")
 		_pool_material.render_priority = 1
+		DayLamps.bind(_pool_material)
 	var verts := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
@@ -863,7 +867,7 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			verts.append(at + Vector3(q.x, 0, q.y) * glow if floor_light else at)
 			uv.append(q)
-			uv2.append(Vector2(radius, 0))
+			uv2.append(Vector2(radius, glow if floor_light else 0.0))
 			cols.append(tint)
 		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 	var arrays := []
@@ -2734,6 +2738,7 @@ func _process(dt: float) -> void:
 		works.tick(h)   # site
 		piles.tick(h)
 		homewater.tick(h)
+		day_life.tick(h)
 		tours.tick(h)
 	_tick_plan(dt)
 	repave.tick(dt)
