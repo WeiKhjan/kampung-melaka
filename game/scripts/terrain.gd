@@ -1769,7 +1769,9 @@ static func _open_view(x: float, z: float) -> int:
 
 ## Small details disappear sooner than tree crowns, especially at Saver resolution.
 const UNDERGROWTH := ["tuft", "clump", "reeds", "paddy", "wild", "bush", "flower", "lotus"]
+const BLADES := ["tuft", "clump", "wild", "reeds"]   # the Saver draws fewer dots: these have few and broad blades sooner there
 var _small_far := false
+var _broad := false
 
 ## Plants with enough leaves for the lighter mesh to matter.
 static func heavy_kind(kname: String) -> bool:
@@ -1786,7 +1788,7 @@ var _see := {}         # mesh -> its copy in the windowed materials (MB.mat_*_se
 
 func _dress(mm: MultiMesh) -> void:
 	var e: Array = _woods[mm]
-	var simple: bool = _far or (_small_far and _names[mm] in UNDERGROWTH)
+	var simple: bool = _far or (_small_far and _names[mm] in UNDERGROWTH) or (_broad and _names[mm] in BLADES)
 	var m: ArrayMesh = e[1] if simple and e[1] != null else (e[3] if _near and e[3] != null else e[0])
 	if e[2]:
 		m = see_mesh(m)
@@ -2905,7 +2907,9 @@ func _process(dt: float) -> void:
 		var threshold := 12.0 if Prefs.low else 22.0
 		var small_far := zoom > threshold + (-1.0 if _small_far else 1.0)
 		var near := zoom < (5.5 if Prefs.low else NEAR) + (0.5 if _near else -0.5)
-		if far != _far or small_far != _small_far or near != _near:
+		var broad := Prefs.low and zoom > 7.0 + (-0.5 if _broad else 0.5)
+		if far != _far or small_far != _small_far or near != _near or broad != _broad:
+			_broad = broad
 			_small_far = small_far
 			_near = near
 			_far = far

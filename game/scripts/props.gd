@@ -64,6 +64,7 @@ static func _leaf(b: MB, p: Vector3, tip: Vector3, side: Vector3, n: Vector3, c0
 static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal: Array, y_lo: float, y_hi: float, rng: RandomNumberGenerator, seg := 7) -> Array:
 	if Green._lod() < 1:
 		seg = mini(seg, 5 + Green._lod())
+	var own := Green._own(rng)   # (a plant takes the same luck at every level of detail, so that it keeps its shape)
 	var dark: Color = pal[0]
 	var mid: Color = pal[1]
 	var lite: Color = pal[2]
@@ -82,10 +83,10 @@ static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal
 			var y: float = lat[ri]
 			var hr := sqrt(maxf(0.0, 1.0 - y * y)) if ri > 0 else 0.0
 			var d := Vector3(cos(a) * hr, y, sin(a) * hr)
-			var p := c + d * rad * (0.74 if ri == 0 else _r(rng, 0.62, 0.74))
+			var p := c + d * rad * (0.74 if ri == 0 else _r(own, 0.62, 0.74))
 			var cc: Color = tone.call(p.y, d.y)
 			f.v.append(b.base * p); f.n.append((b.base.basis * (d / rad)).normalized())
-			var kk := _r(rng, 0.56, 0.76)
+			var kk := _r(own, 0.56, 0.76)
 			f.c.append(Color(cc.r * kk, cc.g * kk, cc.b * kk, 1.0 - b.sway * 0.7))
 			f.uv.append(Vector2.ZERO); f.uv2.append(Vector2(MB.LEAFAGE, 0))
 	for ri in 2:
@@ -101,7 +102,7 @@ static func _mass(b: MB, c: Vector3, rad: Vector3, leaves: int, size: float, pal
 				b._face(f, a0, b0, b1)
 				b._face(f, a0, b1, a1)
 	Coat.flat(b, from, 1.1 / maxf(size * 2.4, 0.2), 0.07)   # behind the leaves more leaves, lapped, and nearly as large as they are
-	return Green.body(b, c, rad, leaves, size, tone, Green._own(rng))
+	return Green.body(b, c, rad, leaves, size, tone, own)
 
 ## Feathered palm frond: an arched midrib with drooping leaflets on both sides.
 static func _feather(b: MB, o: Vector3, ry: float, length: float, rise: float, droop: float, wid: float, pairs: int, c0: Color, c1: Color, hang := 0.45, rib := true) -> void:
