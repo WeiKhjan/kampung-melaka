@@ -41,6 +41,8 @@ const SACK := 35.0      # coarse open weave: sacking, coir
 const NET := 36.0       # knotted net, painted dark behind
 const PEEL := 37.0      # waxy skin of fruit and vegetables
 const IRON := 38.0      # forged iron with hammer marks (GOLD: burnished metal, bright blades)
+const BARK := 50.0      # bark of trees, ridges along v; on a sawn face (a disc) the year rings
+const PALM := 51.0      # the stem of a palm, with a ring for every fallen leaf
 const LEAF := 100.0     # this and above goes to the double-sided surface: keep it last
 
 class Buf:

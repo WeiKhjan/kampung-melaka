@@ -11,6 +11,7 @@ extends RefCounted
 ##   g:<kind>:<look>:<way>:<size>[:anim[:time[:heading[:outfit set[:variant[:age]]]]]]   somebody with goods (Cargo): every good, in the arms, on the head, on a pole, on the shoulder
 ##   k:<anim>[:time[:x:z]]   the mamak cook at work in the stall, standing at x, z of its footprint
 ##   d:<decor id>[#variant[/mask]]   d:all:<group>   d:scene:garden   d:scene:joins:<v>   d:scene:paths:<v>   (decoration catalogue, see ModelsDecor)
+##   n:<name or group>[:heading]   (animals, plants, rocks, things on the beach: NatureBoard.GROUPS)
 ##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)   x:surfaces[:23+24] (the sample board of the surface kinds)
 ## --parts also prints the triangles of every child node (body, limbs, head...). --pack=0.5 stands people closer together; --rows=3.6 sets how far apart the rows are, whatever --pack says.
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
@@ -301,6 +302,8 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 				# --- festival kit: end ---
 				"d":   # d:<id>[#variant][/mask]   d:all:<group>   d:scene:<name>
 					items.append_array(_decor(it))
+				"n":   # an animal, a plant, a rock of the land, or a group of them (NatureBoard)
+					items.append_array(NatureBoard.items(it))
 				"m":
 					items.append([_swatches(), 21.0, 1.0, "m:all", "line"])
 				"x":
