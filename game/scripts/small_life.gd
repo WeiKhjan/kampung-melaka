@@ -140,6 +140,7 @@ class Band:
 	var stir := 0.0        # seconds left in which it is worth looking at
 	var what := ""         # ...and what it is doing then
 	var did := {}          # what it has been seen to do, and how often (checks)
+	var pushed := 0        # (review) how often one of it was moved out from under somebody
 	var lag := 0.0         # time not yet lived through (out of the picture it moves in longer steps)
 	var seen := true       # in the picture?
 	var ok := true         # is its place still good? (asked every little while)
@@ -301,7 +302,7 @@ func _process(dt: float) -> void:
 	clock += dt
 	_scan_t -= dt
 	if _scan_t <= 0.0:
-		_scan_t = 0.25
+		_scan_t = 0.1   # (often: somebody set down by a scene is known before a crab can be seen in them)
 		_scan_people()
 		_told("people", us)
 	_survey_t -= dt
@@ -370,6 +371,8 @@ func _process(dt: float) -> void:
 			"kelawar": _bats(band, step)
 			"layang": _swallows(band, step)
 			"enggang": _hornbills(band, step)
+		if id in GROUND:
+			_make_way(band)
 		if profile:
 			_told(id, t0)
 		for mi in band.mms:
@@ -498,11 +501,12 @@ func _scan_people() -> void:
 			keep_out.append([mid, minf(r, 6.0) + 1.5])
 
 ## The nearest of the people within r of a point (null: nobody). moving: only those on the move.
-func person_near(p: Vector2, r: float, moving := false) -> Agents.Unit:
+func person_near(p: Vector2, r: float, moving := false, slack := 0.0) -> Agents.Unit:
 	var best: Agents.Unit = null
 	var bd := r * r
-	var c0 := Vector2i(floori((p.x - r) * 0.5), floori((p.y - r) * 0.5))
-	var c1 := Vector2i(floori((p.x + r) * 0.5), floori((p.y + r) * 0.5))
+	# (slack: people are sorted into their squares only now and then; one who has walked on since is still found)
+	var c0 := Vector2i(floori((p.x - r - slack) * 0.5), floori((p.y - r - slack) * 0.5))
+	var c1 := Vector2i(floori((p.x + r + slack) * 0.5), floori((p.y + r + slack) * 0.5))
 	for cy in range(c0.y, c1.y + 1):
 		for cx in range(c0.x, c1.x + 1):
 			var l: Variant = _cells.get(Vector2i(cx, cy))
@@ -514,6 +518,48 @@ func person_near(p: Vector2, r: float, moving := false) -> Agents.Unit:
 					bd = d
 					best = u
 	return best
+
+const BODY := 0.115       # as near as this to the middle of a person is inside them
+const BODY_OUT := 0.135   # ...and this far is beside them
+## Kinds that go on the ground, the bank, the mud or the water among people's feet.
+const GROUND := ["bangau", "ibu_ayam", "itik", "kera", "pelanduk", "memerang", "biawak", "ketam", "belacak", "penyu", "pucung"]
+## What one of them is doing while it is off the ground (a flap, a leap, a dive): nobody stands in its way then.
+const ALOFT := ["up", "fly", "hop", "flit", "dart", "off", "leap", "dive", "skim", "hover", "plop", "out", "skip"]
+
+## Whoever stands right on a point (null: nobody).
+func _body_at(p: Vector2) -> Agents.Unit:
+	return person_near(p, BODY, false, 0.7)
+
+## Nobody small is ever drawn inside a person. One that somebody has come to stand on (set down there by a scene, or
+## walking faster than it gives way) is out from under them in the same step: beside them, on the side that is free
+## and on its own side of the water's edge. What it does about them after that is its own affair.
+func _make_way(band: Band) -> void:
+	if band.state == "up" or band.state == "away":
+		return
+	for c in band.all:
+		if c.pose < 0 or c.state in ALOFT:
+			continue
+		var p := _flat(c.pos)
+		var who := _body_at(p)
+		if who == null:
+			continue
+		var away := p - who.pos
+		away = away.normalized() if away.length_squared() > 0.000001 else Vector2.from_angle(c.ph * TAU)
+		var wet := Terrain.water_dist(p.x, p.y) < 0.03
+		var q := who.pos + away * BODY_OUT
+		for turn: float in [0.0, 1.0, -1.0, 2.0, -2.0, PI]:
+			var t := who.pos + away.rotated(turn) * BODY_OUT
+			if (Terrain.water_dist(t.x, t.y) < 0.03) == wet and terrain.bars(t, 0.03).is_empty() and _body_at(t) == null \
+					and (game == null or not game.grid.is_point_solid(Vector2i(floori(t.x), floori(t.y)))):
+				q = t
+				break
+		var d := Vector3(q.x - c.pos.x, 0, q.y - c.pos.z)
+		c.pos += d
+		var mm := band.mms[c.pose].multimesh
+		var xf := mm.get_instance_transform(c.k)
+		xf.origin += d
+		mm.set_instance_transform(c.k, xf)
+		band.pushed += 1
 
 ## Inside a feast's scene?
 func in_scene(p: Vector2) -> bool:
@@ -2721,6 +2767,18 @@ func _crabs(band: Band, dt: float) -> void:
 		if stir:
 			c.state = "dash"
 			_note(band, "hole", 3.0)
+		if c.state == "dash":   # somebody stands on its hole: it digs in where it is, or a little way off from them
+			var on_hole := person_near(_flat(c.home), 0.3, false, 0.7)
+			if on_hole != null:
+				var away := _flat(c.pos) - on_hole.pos
+				away = away.normalized() if away.length_squared() > 0.000001 else Vector2.from_angle(c.ph * TAU)
+				var q := _flat(c.pos) if _flat(c.pos).distance_to(on_hole.pos) > 0.4 else on_hole.pos + away * 0.5
+				for turn: float in [0.0, 0.8, -0.8, 1.6, -1.6, PI]:
+					var t := on_hole.pos + (q - on_hole.pos).rotated(turn)
+					if free_at(t) and person_near(t, 0.3, false, 0.7) == null:
+						q = t
+						break
+				c.home = Vector3(q.x, ground_y(q), q.y)
 		match c.state:
 			"down":
 				down += 1

@@ -660,6 +660,7 @@ const DOING := {
 	"pen_feed": "do_feed", "pen_rest": "do_rest", "pen_pat": "do_buffalo", "pen_wash": "do_buffalo", "pen_lead": "do_buffalo",   # the pen's buffalo
 	"hurt_sit": "do_hurt_wait", "hurt_drink": "do_hurt_wait", "hurt_hail": "do_hurt_wait", "hurt_doze": "do_hurt_wait", "hurt_lie": "do_hurt_wait",
 	"hurt_walk": "do_hurt_walk", "hurt_well": "do_stretch",   # wounded warriors (Wounded)
+	"mk_browse": "do_shop", "mk_pick": "do_shop", "mk_pay": "do_shop", "mk_give": "do_shop", "mk_take": "do_shop",   # at the counter (Market)
 }
 
 static func doing(u: Agents.Unit) -> String:
@@ -681,5 +682,7 @@ static func doing(u: Agents.Unit) -> String:
 		"home": return "do_home" if u.tipsy <= 0 else "do_sway"   # tavern
 		"hunt": return "do_hunt"
 		"gaze": return "do_gaze"
+		"mk_go": return "do_shop"
+		"mk_home": return "do_home"
 		"school": return "do_learn"
 	return DOING.get(u.anim, "do_look")

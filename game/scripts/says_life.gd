@@ -186,6 +186,23 @@ const LINES := {
 	"sell_tukar": [
 		["锡换布，公道得很。", "Tin for cloth. A fair trade.", "Timah tukar kain. Adil."],
 		["秤在这里，你自己看。", "There are the scales. See for yourself.", "Dacing di sini. Tengok sendiri."],
+		["今早刚摘的，拿一个闻闻。", "Picked this morning. Smell one.", "Baru dipetik pagi tadi. Cuba bau."],
+		["鱼也可以换米，坐下慢慢说。", "Fish for rice is fine too. No hurry.", "Ikan tukar beras pun boleh. Tak payah tergesa."],
+	],
+	"buy_tukar": [
+		["这条鱼换你一包米，好不好？", "This fish for a bag of your rice?", "Ikan ini tukar beras sebeg, boleh?"],
+		["这布的颜色真好。", "What a good colour this cloth is.", "Cantik warna kain ni."],
+		["芒果香得很，给我几个。", "These mangoes smell lovely. A few, please.", "Wangi mangga ni. Bagi saya beberapa biji."],
+		["再加一点，就成交。", "A little more, and it's a deal.", "Tambah sikit, jadilah."],
+	],
+	"market_kid": [
+		["那只鸡在看我！", "That hen is looking at me!", "Ayam tu tengok saya!"],
+		["可以买糕吗？", "Can we get some kuih?", "Boleh beli kuih?"],
+	],
+	"market_home": [
+		["今天的市集东西真多。", "So much at the market today.", "Banyak barang di pasar hari ni."],
+		["买到了，回家煮饭。", "Got it. Home to cook.", "Dah dapat. Balik memasak."],
+		["换得好，家里一定高兴。", "A good swap. They'll be pleased at home.", "Tukaran yang baik. Orang rumah mesti suka."],
 	],
 	"sell_sinseh": [
 		["这帖药苦是苦，可是有效。", "Bitter, but it works.", "Pahit, tapi mujarab."],

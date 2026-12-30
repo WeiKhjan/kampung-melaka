@@ -165,6 +165,7 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsMetal.install(),   # the metal chain
 	func() -> void: AnimsGrill.install(),
 	func() -> void: AnimsHomeWater.install(),
+	func() -> void: AnimsMarket.install(),   # at the counter
 ]
 
 static var ANIMS := {}      # name -> spec
