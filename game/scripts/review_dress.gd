@@ -7,6 +7,8 @@ extends RefCounted
 ##                       "eve": the day before the feast of the largest community; "ship": the keeper on the way back
 ##   --stall=worn,<0..1> that share of the grown people in bought sets, as after some days with a stall ("worn,0": none);
 ##                       "worn,0.8,18": and 18 of them stood about before the palace
+##   --stall=week,7,18   seven whole days with loom, Dye Yard and stall at work, then 18 people of the first day before
+##                       the palace; and <picture>_day1.png: the same people there before it all (--wait=900 --steady=20)
 ##   --stall=panel       the panel of the stall; --stall=who: the card of somebody in a bought set;
 ##                       --stall=card: a villager one walks as, at the stall, with the sets on offer
 ##   --check=dress       everything above as rules (see the parts below)
@@ -24,8 +26,8 @@ static func _ok(good: bool, what: String) -> void:
 # ---------- the scene ----------
 
 ## The stall, standing at once: the one there is, or a new one on the nearest free ground to the palace.
-static func put(g: Game, near := 5.0) -> Game.Bld:
-	var b := g.find(ClothStall.ID)
+static func put(g: Game, near := 5.0, id := ClothStall.ID) -> Game.Bld:
+	var b := g.find(id)
 	if b != null:
 		return b
 	var home: Vector3 = g.find("istana").center() if g.find("istana") != null else Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
@@ -34,10 +36,10 @@ static func put(g: Game, near := 5.0) -> Game.Bld:
 	for i in range(2, Terrain.N - 4):
 		for j in range(2, Terrain.N - 5):
 			var d := Vector2(i + 1 - home.x, j + 1 - home.z).length()
-			if d < far and d > near and g.can_place(ClothStall.ID, i, j) == "" and g.can_place(ClothStall.ID, i, j + 2) == "":
+			if d < far and d > near and g.can_place(id, i, j) == "" and g.can_place(id, i, j + 2) == "":
 				far = d
 				best = Vector2i(i, j)
-	return ReviewWood.built(g, ClothStall.ID, best) if best.x >= 0 else null
+	return ReviewWood.built(g, id, best) if best.x >= 0 else null
 
 static func fill(b: Game.Bld, l: Array[int]) -> void:
 	for k in 3:
@@ -119,21 +121,55 @@ static func wear(g: Game, part: float) -> void:
 	for k in l.size():
 		var u := l[k]
 		if fposmod(k * 0.618, 1.0) < part:
-			g.agents.give_garb(u, Outfits.id(u.comm, u.fem, [0, 1, 0, 2, 1][k % 5]), true)
+			g.agents.give_garb(u, Outfits.id(u.comm, u.fem, 0 if k % 6 == 0 and Outfits.as_plain(g.agents._own_kind(u), u.variant, u.age) else [1, 2, 1][k % 3]), true)
 			g.stall.days[u.pid] = [u.garb, maxi(1, g.day - k % 7)]
+
+## The cloth chain of a town, standing and staffed: fibre, loom, Dye Yard and stall. (`stall` false: all but the stall.)
+static func works(g: Game, stall := true) -> Game.Bld:
+	for id: String in ["pondok_serat", "tenun", "celup"]:
+		var w := put(g, 5.0, id)
+		if w != null:
+			ReviewCloth.staff(g, w)
+			w.stock.clear()   # (they begin with nothing)
+	var b: Game.Bld = null
+	if stall:
+		b = put(g)
+		keep(g, b)
+	return b
+
+## The town lives on for so many days, by itself. `short`: of every day only from the afternoon to the end of the
+## evening's trade (a check has no time for more); the workshops then make about a quarter of what they make in a whole one.
+static func days(m: Node, n: float, short := false, pace := 18.0) -> void:
+	var g: Game = m.game
+	var till := g.day + int(n)
+	var each := g.day
+	while g.day < till:
+		Engine.time_scale = pace
+		await Review._frame(m)
+		if short and g.sky.t > D.SLEEP_AT and g.sky.t < 0.98:
+			g.sky.t = 0.98
+		elif short and g.sky.t > 0.02 and g.sky.t < 0.36:
+			g.sky.t = 0.36
+		if g.day != each:
+			each = g.day
+			print("    day %d: %s sets, stock %s, dyed %d plain %d in the stores, %d fine fetched" % [each, str(g.stall.grades()), str(g.find(ClothStall.ID).stock) if g.find(ClothStall.ID) != null else "-", int(g.res["kain_celup"]), int(g.res["kain"]), g.stall.swaps])
+	Engine.time_scale = 1.0
 
 ## So many grown people of all five communities, women and men by turns, stood about before the palace: always the
 ## same ones at the same places, so that two pictures can be laid side by side.
-static func street(m: Node, n: int) -> void:
-	var g: Game = m.game
-	var ist := g.find("istana")
-	var mid := g.door(ist) + Vector2(1.2, 2.6) if ist != null else Vector2(Terrain.N, Terrain.N) * 0.5
+static func street_folk(g: Game, n: int) -> Array[Agents.Unit]:
 	var pick: Array[Agents.Unit] = []
 	for q in n:
 		for u in g.stall.grown():
 			if u.comm == D.COMM[q % 5] and u.fem == ((q / 5 + q) % 2 == 0) and not u in pick and not u.led and u.director == null:
 				pick.append(u)
 				break
+	return pick
+
+static func street(m: Node, pick: Array[Agents.Unit]) -> void:
+	var g: Game = m.game
+	var ist := g.find("istana")
+	var mid := g.door(ist) + Vector2(1.2, 2.6) if ist != null else Vector2(Terrain.N, Terrain.N) * 0.5
 	for q in pick.size():
 		var row := q / 6
 		calm(g, pick[q], g.agents.clear_spot(mid + Vector2(-2.6 + (q % 6) * 1.0 + 0.4 * (row % 2) + 0.15 * sin(q * 2.3), -1.3 + row * 1.05 + 0.2 * cos(q * 1.7))))
@@ -149,10 +185,39 @@ static func pose(m: Node, how: String) -> void:
 	var step := w[0].get_slice(":", 0)
 	var upto := float(w[0].get_slice(":", 1)) if w[0].contains(":") else 0.5
 	_dry(g)
+	if step in ["week", "week0"]:   # so many days as the town lives them, with a stall or ("week0") without one; then the street
+		var who := street_folk(g, int(w[2]) if w.size() > 2 else 18)
+		var pids: Array = who.map(func(u: Agents.Unit) -> int: return u.pid)
+		works(g, step == "week")
+		if step == "week":   # the same people at the same places on the first day: <picture>_day1.png
+			_dry(g)
+			g.sky.t = 0.45
+			street(m, who)
+			RenderingServer.render_loop_enabled = true
+			for q in 30:
+				await Review._frame(m)
+			await RenderingServer.frame_post_draw
+			m.get_viewport().get_texture().get_image().save_png(m.arg("shot").get_basename() + "_day1.png")
+			RenderingServer.render_loop_enabled = false
+		await days(m, float(w[1]) if w.size() > 1 else 7.0, false, 6.0)
+		print("WEEK day %d, sets plain/good/fine %s of %d grown, well dressed %.1f" % [g.day, str(g.stall.grades()), g.stall.grown().size(), g.stall.joy()])
+		var there: Array[Agents.Unit] = []
+		for p: int in pids:
+			var u := g.agents.by_pid(p)
+			if u != null:
+				there.append(u)
+		print("WEEK %d of %d still here" % [there.size(), pids.size()])
+		g.sky.t = 0.45
+		g.sky.speed = 0.0
+		_dry(g)
+		for u in there:
+			g.agents._change(u, true)
+		street(m, there)
+		return
 	if step == "worn":
 		wear(g, float(w[1]) if w.size() > 1 else 0.75)
 		if w.size() > 2:
-			street(m, int(w[2]))
+			street(m, street_folk(g, int(w[2])))
 		return
 	var b := put(g)
 	if b == null:
@@ -311,14 +376,22 @@ static func check(m: Node) -> void:
 	var gold_ok := true
 	var own := true
 	var seen: PackedStringArray = []
+	var plainly := func(x: Agents.Unit) -> bool: return Outfits.as_plain(a._own_kind(x), x.variant, x.age)
+	var kept_ := 0
 	for grade in 3:
 		for c: String in D.COMM:
 			for fem: bool in [false, true]:
 				var u: Agents.Unit = null
 				for x in st.grown():
-					if x.comm == c and x.fem == fem and x.garb == "":
+					if x.comm == c and x.fem == fem and x.garb == "" and (grade > 0 or plainly.call(x)):
 						u = x
 						break
+				if grade == 0:   # those who go about in something handsomer do not take plain cloth for it
+					fill(b, [2, 0, 0])
+					for x in st.grown():
+						if x.comm == c and x.fem == fem and x.garb == "" and not plainly.call(x):
+							kept_ += 1
+							own = own and st.wish(x, b) == ""
 				if u == null:
 					continue
 				var l: Array[int] = [0, 0, 0]
@@ -331,8 +404,9 @@ static func check(m: Node) -> void:
 				own = own and (s[0] == "" or str(s[0]).begins_with(c + ("_f_" if fem else "_m_"))) and u.garb == s[0] and st.since(u) == g.day
 				seen.append(str(s[0]))
 	print("    %d sales: %s" % [seen.size(), ", ".join(seen)])
-	_ok(gold_ok and seen.size() >= 15, "of the cloth there is: one length for one set, and 6, 10 or 24 gold to the treasury")
+	_ok(gold_ok and seen.size() >= 20 and seen.has("melayu_m_plain"), "of the cloth there is: one length for one set, and 6, 10 or 24 gold to the treasury")
 	_ok(own, "always a set of their own community, for a woman or a man, and theirs from that day")
+	_ok(kept_ >= 40, "plain cloth goes only to those who dress as plainly today; %d in something handsomer leave it" % kept_)
 	_bare(g)
 	fill(b, [0, 0, 0])
 	var some := st.grown()[0]
@@ -348,8 +422,25 @@ static func check(m: Node) -> void:
 			mix[s[0]] = int(mix.get(s[0], 0)) + 1
 			sets += 1
 	var counts: Array = mix.values()
-	_ok(sets >= 3 and mix.size() == 3 and int(counts.max()) - int(counts.min()) <= 1, "the least worn first, so the street is a mixed one: %s" % str(mix))
-	_ok(st.wish(some, b) == "", "whoever has one keeps it")
+	_ok(sets >= 3 and mix.size() == 2 and int(counts.max()) - int(counts.min()) <= 1, "dyed and fine first, and of them the least worn, so the street is a mixed one: %s" % str(mix))
+	_ok(some.garb != "" and st.wish(some, b) == "", "whoever has a good or a fine one keeps it")
+	for u: Agents.Unit in [some]:
+		a.give_garb(u, Outfits.id(u.comm, u.fem, 0), true)
+		st.days[u.pid] = [u.garb, g.day - 1]
+		fill(b, [6, 1, 0])
+		var up_ := Outfits.grade(st.wish(u, b))
+		fill(b, [6, 0, 0])
+		_ok(up_ == 1 and st.wish(u, b) == "", "whoever has a plain one changes it for a good one as soon as there is dyed cloth, and not for another plain one")
+		var was_me: int = g.bonds.me
+		g.bonds.me = u.pid
+		fill(b, [6, 1, 0])
+		_ok(st.wish(u, b) == "", "but what the player chose for their own villager stays")
+		g.bonds.me = was_me
+	var trims := true
+	for s: String in Outfits.SETS:
+		for hex: String in (Outfits.SETS[s] as Dictionary).get("trim", []):
+			trims = trims and not ReviewGarb._yellow(MB.C(hex))
+	_ok(trims, "a plain set has one quiet colour at its border or sash, and never the ruler's yellow")
 	var none := true
 	var tried := {}
 	for l: Array in [a.folk, a.kin, a.heroes, a.pendekar if "pendekar" in a else [], a.clergy if "clergy" in a else [], a.visitors if "visitors" in a else []]:
@@ -426,7 +517,11 @@ static func check(m: Node) -> void:
 	_ok(off, "not offered, not built, no customers, no happiness of it")
 	_ok(g.offered(ClothStall.ID), "in one's own kampung it is there")
 
-	print("DRESS 13. the auto-player")
+	if only.is_empty() or only.has("week"):
+		print("DRESS 13. a week in this town, with a Dye Yard at work")
+		await _week(m)
+
+	print("DRESS 14. the auto-player")
 	while g.find(ClothStall.ID) != null:
 		g.demolish(g.find(ClothStall.ID))
 	for r: String in ["kayu", "emas", "tarah"]:
@@ -580,7 +675,7 @@ static func _street(m: Node, b: Game.Bld) -> void:
 	_ok(fisher != null, "somebody with a trade that has its working dress")
 	if fisher != null:
 		_still(g, 0.25)
-		fill(b, [2, 0, 0])
+		fill(b, [0, 2, 0])
 		g.stall._count()
 		g.stall.sell(b, fisher, g.stall.wish(fisher, b))
 		a._change(fisher, true)
@@ -663,6 +758,25 @@ static func _eve(m: Node, b: Game.Bld) -> void:
 	g.fest.today = g.fest.on_day(g.day)
 	g.fest.tomorrow = g.fest.on_day(g.day + 1)
 	g.selling.clear()
+
+static func _week(m: Node) -> void:
+	var g: Game = m.game
+	_bare(g)
+	g.selling.clear()
+	g.sky.speed = 1.0
+	g.sky.t = 0.36
+	for r: String in ["kain", "kain_celup"]:
+		g.res[r] = 0.0
+	var b := works(g)
+	_ok(b != null and g.find("celup") != null and g.find("tenun") != null, "loom, Dye Yard and stall stand and are staffed")
+	fill(b, [0, 0, 0])
+	await days(m, 7, true)
+	var n := g.stall.grades()
+	var all := n[0] + n[1] + n[2]
+	print("    after a week: %d of %d grown people in bought sets: plain %d%%, good %d%%, fine %d%%; happiness +%.1f" % [all, g.stall.grown().size(), roundi(100.0 * n[0] / maxi(1, all)), roundi(100.0 * n[1] / maxi(1, all)), roundi(100.0 * n[2] / maxi(1, all)), g.stall.joy()])
+	_ok(all >= 10, "many have been there (%d)" % all)
+	_ok(n[0] * 2 < all, "plain sets are not the majority while a Dye Yard works (%d of %d)" % [n[0], all])
+	g.sky.speed = 0.0
 
 static func SETS_OF(s: String) -> String:
 	return str((Outfits.SETS[s] as Dictionary)["comm"]) if Outfits.has(s) else ""

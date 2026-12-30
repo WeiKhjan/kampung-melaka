@@ -7,10 +7,10 @@ extends RefCounted
 ## home with one of fine. Nothing is asked of the player for that.
 ##
 ## After work (and by day whoever has nothing to do) grown people come and buy a set of clothes: one length of cloth, one
-## set of their own community (Outfits), and the gold goes to the treasury. They are the market's customers: Market
+## set of their own community (Outfits), the dyed and the fine cloth first, and the gold goes to the treasury. They are the market's customers: Market
 ## finds them, sends them and takes them home; what is said and done at this counter is here (serve). They step behind
 ## the hanging cloths to put it on, so nobody sees them change, wind on the headcloth outside and turn round once.
-## They keep it. Before the feast of their own people they come for a new one.
+## They keep it, but a plain one is changed for a better when there is dyed cloth again. Before the feast of their own people they come for a new one.
 ##
 ## How many are well dressed gives the kampung a little happiness (joy: 0 to D.DRESSED_HAPPY, never less than nothing).
 ## A kampung without a stall hears nothing of all this. Off in the short runs (Cabaran). In the save there are only the
@@ -131,29 +131,43 @@ func _count() -> void:
 		if u.garb != "":
 			_worn[u.garb] = int(_worn.get(u.garb, 0)) + 1
 
-## The set they would take home today ("" = they are not in need of one): of their own people, out of the cloth that is
-## there, whichever the fewest in the kampung wear, so that the street is a mixed one. Whoever has one keeps it, but for
-## the eve of their feast: then it is one as good or better.
+## The set they would take home today ("" = they are not in need of one): of their own people, of the cloth that is there.
+## Dyed and fine cloth go first, and of the two whichever the fewest wear, so that the street is a mixed one. Undyed cloth
+## is for those who go about as plainly today (Outfits.as_plain): nobody gives up a handsomer dress for it. Whoever has
+## a set keeps it, but for two things: a plain one is changed for a dyed or a fine one as soon as there is one, and on
+## the eve of their feast people take a new one as good or better.
 func wish(u: Agents.Unit, b: Game.Bld) -> String:
 	if not on() or not buys(u):
 		return ""
-	var from := 0
-	if u.garb != "":
-		if not eve(u):
-			return ""
-		from = Outfits.grade(u.garb)
+	var has_ := Outfits.grade(u.garb)   # (-1: none yet)
+	var feast := has_ >= 0 and eve(u)
+	if has_ > 0 and not feast:
+		return ""
+	if has_ == 0 and not feast and (since(u) >= g.day or g.bonds.is_me(u)):   # (not on the same day; and what the player chose for their own villager stays)
+		return ""
 	var best := ""
 	var few := 1 << 20
-	for grade in range(2, from - 1, -1):   # (of two that are worn equally often the better)
-		if spare(b, grade) <= 0:
-			continue
-		if u.garb != "" and grade == from and since(u) > 0 and g.day - since(u) < NEW_AFTER:
+	for grade in range(2, maxi(0, has_ - 1), -1):   # (of two that are worn equally often the better)
+		if spare(b, grade) <= 0 or (grade == has_ and _lately(u)):
 			continue
 		var s := Outfits.id(u.comm, u.fem, grade)
 		if Outfits.has(s) and int(_worn.get(s, 0)) < few:
 			few = int(_worn.get(s, 0))
 			best = s
+	if best == "" and spare(b, 0) > 0 and ((has_ < 0 and Outfits.as_plain(g.agents._own_kind(u), u.variant, u.age)) or (feast and has_ == 0 and not _lately(u))):
+		best = Outfits.id(u.comm, u.fem, 0)
 	return best
+
+func _lately(u: Agents.Unit) -> bool:
+	return since(u) > 0 and g.day - since(u) < NEW_AFTER
+
+## How many own a set of each grade: [plain, good, fine].
+func grades() -> Array[int]:
+	var out: Array[int] = [0, 0, 0]
+	for u in grown():
+		if u.garb != "":
+			out[Outfits.grade(u.garb)] += 1
+	return out
 
 ## How many customers the stall would like at this hour (Market.want).
 func want(b: Game.Bld) -> int:
@@ -302,9 +316,9 @@ func first_set(u: Agents.Unit) -> Array:
 	_count()
 	var best := ""
 	var few := 1 << 20
-	for grade in 3:   # (a first set is a plain one, as long as others are not worn less)
+	for grade: int in [1, 2, 0]:   # (dyed or fine, whichever is worn less; a plain one only if there is nothing else: it is a present)
 		var s := Outfits.id(u.comm, u.fem, grade)
-		if spare(b, grade) > 0 and int(_worn.get(s, 0)) < few:
+		if spare(b, grade) > 0 and int(_worn.get(s, 0)) < few and (grade > 0 or best == ""):
 			few = int(_worn.get(s, 0))
 			best = s
 	if best == "" or not sell(b, null, best, true):
