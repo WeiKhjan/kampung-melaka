@@ -7,7 +7,7 @@ extends RefCounted
 
 ## scene -> [the feast, the hour, its class]
 const SCENES := {"pan": ["raya:eve", 0.2], "ketupat": ["raya:eve", 0.23], "lemang": ["raya:eve", 0.19], "likur3": ["", 0.475], "likur2": ["", 0.475], "moon": ["raya:eve", 0.468], "drum": ["raya:eve", 0.5],
-	"arch": ["raya:eve", 0.52], "rounds": ["raya:eve", 0.625], "pardon": ["raya", 0.09], "shares": ["haji", 0.06], "soup": ["haji", 0.23], "was_eve": ["raya:eve", 0.5]}
+	"arch": ["raya:eve", 0.52], "rounds": ["raya:eve", 0.625], "pardon": ["raya", 0.09], "shares": ["haji", 0.06], "soup": ["haji", 0.23]}
 const STEP := 1.0 / 20.0
 
 static func make(f: Festival, id: String) -> Festival.Act:
@@ -24,7 +24,6 @@ static func make(f: Festival, id: String) -> Festival.Act:
 		"pardon": return RayaDay.pardon(f)
 		"shares": return RayaDay.shares(f)
 		"soup": return RayaDay.soup(f)
-		"was_eve": return FestActs.raya_eve(f)      # (what stood here before, and still does in a run: to compare)
 	return null
 
 static func stage(m: Node, id: String, hour := -9.0) -> Festival.Act:
@@ -115,8 +114,8 @@ static func strip(m: Node, spec: String, file: String) -> void:
 		print("RAYA %s: clock %.1f, %d people, %d props, draw calls %d" % [one, tale.clock if tale != null else a.t, a.parts.size(), a.props.size(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		if m.arg("bare") != "":   # --bare=1: and how many the same view has without its people and things
 			var all := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
-			for n: Node3D in a.props:
-				n.visible = false
+			for thing: Node3D in a.props:
+				thing.visible = false
 			for p: Festival.Part in a.parts:
 				p.u.node.visible = false
 			for e in 3:
@@ -182,7 +181,7 @@ static func check(m: Node) -> void:
 	for k in 8:
 		await m.get_tree().process_frame
 	_ok(g.run == null and RayaNights.yards(f).size() >= 2 and g.find("masjid") != null, "a kampung with a mosque and %d Malay yards" % RayaNights.yards(f).size())
-	for part: Callable in [_hours, _lamps, _eve, _day, _haji, _saver, _run_as_ever]:
+	for part: Callable in [_hours, _lamps, _eve, _day, _haji, _saver, _talks, _run_as_ever]:
 		if m.arg("only") == "" or m.arg("only") == part.get_method().trim_prefix("_"):   # --only=eve: a part of it, while building
 			part.call(m)
 	f.stop_all(true)
@@ -306,7 +305,7 @@ static func _eve(m: Node) -> void:
 	if round_ != null:
 		for r: String in round_.role:
 			men += int(r.begins_with("m"))
-	_ok(more and men > (5 if Prefs.low else 7) and int(many[-1]) == men, "from house to house, and who lives there gets up and goes along: %s round the mat, %d at the last" % [str(many), men])
+	_ok(more and men > (5 if Prefs.low else 6) and int(many[-1]) == men, "from house to house, and who lives there gets up and goes along: %s round the mat, %d at the last" % [str(many), men])
 	f.stop_all(true)
 
 ## How far a stick is lifted off the skin at this second of the phrase (0: on it, 1: behind the shoulder), read from the
@@ -413,6 +412,40 @@ static func _saver(m: Node) -> void:
 	_ok(end != null and is_equal_approx(end.packs.total, 6.0) and end.pan._steam == null, "and the pan still gives its six parcels, without steam")
 	f.stop_all(true)
 	Prefs.low = was
+
+## Somebody who looks on all the while hears why it is done, and mostly to the end of the answer.
+static func _talks(m: Node) -> void:
+	var f: Festival = m.game.fest
+	var why: FestTalk = m.walk.bubbles.why
+	var said: PackedStringArray = []
+	var mute: PackedStringArray = []
+	var all := 0
+	var cut := 0
+	for id: String in ["pan", "ketupat", "moon", "drum", "arch", "rounds", "pardon", "shares", "soup"]:
+		var heard := {}
+		var own := [why.played, why.broken]
+		why.told.clear()
+		_play(m, id, func(a: Staged.Tale, _c: float) -> void:
+			m.rig.target = a.mid
+			m.rig._has_goal = false
+			m.rig.zoom = 4.5
+			m.rig.refresh()
+			var on_ := str(why.on.get("key", ""))
+			var broke := why.broken
+			m.walk.bubbles.frame(TICK)
+			if why.broken > broke:
+				heard[on_ + "(cut)"] = true
+			if not why.on.is_empty():
+				heard[str(why.on["key"])] = true)
+		m.walk.bubbles.clear()
+		all += why.played - int(own[0])
+		cut += why.broken - int(own[1])
+		said.append("%s %d, %d cut short (%s)" % [id, why.played - int(own[0]), why.broken - int(own[1]), " ".join(heard.keys())])
+		if heard.is_empty():
+			mute.append(id)
+	_ok(mute.is_empty(), "at every story somebody says why: %s" % "; ".join(said))
+	_ok(cut * 3 <= all, "%d talks, %d of them cut short by what the two had to do next" % [all, cut])
+	f.stop_all(true)
 
 static func _cast(a: Festival.Act) -> int:
 	return (a as Staged.Tale).marks.size() if a is Staged.Tale else 0

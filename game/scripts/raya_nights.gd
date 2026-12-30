@@ -1054,7 +1054,7 @@ static func rounds(f: Festival) -> Festival.Act:
 		for q: Vector2 in YARD:
 			a.tufts.append(f._local(a.v, (e[0] as Festival.Venue).at(q.x, q.y)))
 	var low := Prefs.low
-	var n := 5 if low else 7
+	var n := 5 if low else 6
 	var seats: Array = []
 	for k in 8:   # round three sides of the mat; the side the player looks in from stays open
 		seats.append([Vector2(0.66 + 0.34 * k, 2.48), 0.0] if k < 3 else ([Vector2(0.46, 2.78 + 0.32 * (k - 3)), PI * 0.5] if k < 5 else [Vector2(1.54, 2.74 + 0.3 * (k - 5)), -PI * 0.5]))
@@ -1105,7 +1105,11 @@ static func rounds(f: Festival) -> Festival.Act:
 		var tray := Vector2(1.95, 3.35)
 		a.marks.append(who("host", tray, Vector2(1, 2.9), "idle", {"fem": 1}))
 		var t: float = a.stops[0][1]
-		a.score["host"] = [[0.0, "tm_offer", {"to": tray, "a": toward(tray, Vector2(1, 2.9)), "aim": v3(tray + Vector2(-0.12, -0.12), 0.24), "it": {"both": "ry_cups"}}], [t + 6.0, "tm_lay", {"to": Vector2(1.3, 3.3), "a": -2.6, "aim": Vector3(1.12, 0.03, 2.98), "it": {"both": "ry_cups"}, "drop": 99.0}], [t + 10.0, "listen", {"to": tray, "a": toward(tray, Vector2(1, 2.9))}], [a.stops[0][2] + 1.0, "wave", {"a": toward(tray, Vector2(1.0, 3.8))}], [a.stops[0][2] + 6.0, "wait", {"to": Vector2(1.0, 0.6), "hide": true}]]
+		a.score["host"] = [[0.0, "tm_offer", {"to": tray, "a": toward(tray, Vector2(1, 2.9)), "aim": v3(tray + Vector2(-0.12, -0.12), 0.24), "it": {"both": "ry_cups"}}], [t + 6.0, "tm_lay", {"to": Vector2(1.3, 3.3), "a": -2.6, "aim": Vector3(1.12, 0.03, 2.98), "it": {"both": "ry_cups"}, "drop": 99.0}], [t + 10.0, "listen", {"to": tray, "a": toward(tray, Vector2(1, 2.9))}], [a.stops[0][2] + 1.0, "wave", {"a": toward(tray, Vector2(1.0, 3.8))}], [a.stops[0][2] + 7.0, "listen", {"a": -0.9}]]
+		# her daughter beside her, who looks after them
+		var by := tray + Vector2(-0.3, 0.22)
+		a.marks.append(who("girl", by, Vector2(1, 2.9), "tm_wait", {"who": "kid", "fem": 1}))
+		a.score["girl"] = [[0.0, "tm_wait", {"a": toward(by, Vector2(1, 2.9)), "k": 0.2}], [a.stops[0][2] + 2.0, "wave", {"a": toward(by, Vector2(1.0, 3.8))}], [a.stops[0][2] + 7.0, "tm_wait", {"a": 0.9, "k": 0.2}]]
 	return a
 
 # ---------- when ----------

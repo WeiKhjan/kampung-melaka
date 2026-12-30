@@ -123,7 +123,7 @@ const TALKS := {
 			["这面大鼓怎么敲了这么久？", "Why does the great drum go on so long?", "Kenapa beduk dipukul lama sangat?"],
 			["有人没看到月亮。听见鼓声，就知道明天过节了。", "Not everyone could see the moon. The drum tells them: tomorrow is Raya.", "Bukan semua nampak bulan. Dengar bunyi beduk, tahulah esok raya."],
 		]},
-		{"id": "rounds", "at": "eve", "night": true, "see": ["ry_murmur", "ry_sip", "torch_walk"], "say": [
+		{"id": "rounds", "at": "eve", "night": true, "see": ["ry_murmur", "ry_sip", "torch_walk", "=mat_big"], "say": [
 			["他们为什么一家一家地走？", "Why do they go from house to house?", "Kenapa mereka pergi dari rumah ke rumah?"],
 			["这样每一家都有人来，没有谁是一个人迎接节日的。", "So that every house has company, and nobody meets the feast alone.", "Supaya setiap rumah ada tetamu. Tak ada yang menyambut raya seorang diri."],
 		]},
