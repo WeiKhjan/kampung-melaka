@@ -528,6 +528,27 @@ static func check(m: Node) -> void:
 	var mo: Moments = m.moments
 	o._shown = ""
 	_ok(o.on_show() and o.calls() and not o.calls(), "the camera is called to it once")
+	var was := [mo.on, Prefs.auto_cam, mo._todo, mo._still]   # with the camera at something else (a funeral, a birth) it waits; let go, it is called
+	mo.on = true
+	Prefs.auto_cam = true
+	mo.eye.let_go()
+	mo._todo = []
+	mo._scenes()   # (whatever feast there is has been seen)
+	mo._todo = []
+	o._shown = ""
+	mo.eye.go(func() -> Vector3: return Vector3(6, 0, 6), Moments.EVENT_ZOOM)
+	mo.tick(0.05)
+	var kept: bool = mo.eye.on and mo._todo.is_empty() and o._shown == ""
+	mo.eye.let_go()
+	mo.tick(0.05)
+	kept = kept and not mo.eye.on and mo._todo.is_empty()   # (not in the same breath either)
+	mo._still = Moments.REST + 0.1
+	mo._scenes()
+	_ok(kept and mo._todo.size() == 3 and (mo._todo[0] as Callable).call() == o.where(), "it takes the camera from nothing else, and is shown a little after that is over")
+	mo.on = was[0]
+	Prefs.auto_cam = was[1]
+	mo._todo = was[2]
+	mo._still = was[3]
 	var shot: Shots.Shot = null
 	for x: Shots.Shot in mo.show.shots.find():
 		if x.rare == "court":
