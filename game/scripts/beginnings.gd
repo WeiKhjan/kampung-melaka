@@ -101,6 +101,8 @@ static func patch(f: Festival, key: String, away := Vector2.INF) -> Vector2:
 			s += (0.6 if wood else 0.16) * f.hidden(floori(q.x) - 1 + n % 3, floori(q.y) - 1 + n / 3)
 		if wood:
 			s -= 0.5 * minf(trees(f, q), 8.0)
+			for n in 9:        # nothing with a roof just before them
+				s += 1.5 * float(f.g.occ.has(Vector2i(floori(q.x) - 2 + n, floori(q.y) + 2)) and n < 5) + 1.5 * float(f.g.occ.has(Vector2i(floori(q.x) + 2, floori(q.y) - 6 + n)) and n > 3)
 		return s + (40.0 if away != Vector2.INF and maxf(absf(q.x - away.x), absf(q.y - away.y)) < 3.0 else 0.0))
 	f._venue[k] = at
 	return at
@@ -274,7 +276,7 @@ class Bath extends ActMarch.Way:
 		var joins := func(n: int, x: float) -> float: return leaves(rv) + 0.8 + (n * gap - x) / pace
 		score["GM"] = [[0.0, "bb_child", inn], [when(rv, 0.6), "bb_child", {"to": gm, "a": face, "speed": 0.5}], [when(rv, LOW + 1.6), "bb_child", {"a": face, "it": {"r": "bb_shell"}}], [when(rv, UP + 0.6), "bb_child", {"a": face}], [up, "bb_child", inn]]
 		score["GF"] = [[0.0, "line_walk", inn], [when(rv, 0.2), "hd_act", {"to": gf, "a": face, "speed": 0.6}], [when(rv, LOW - 1.0), "watch", {"a": to.call(gf, gm + g_ * 0.1)}], [when(rv, POURS[1] - 1.2), "laugh"], [when(rv, POURS[2]), "watch"], [when(rv, WRAP + 1.6), "laugh"], [when(rv, 45.0), "wave"], [joins.call(file.size() - 1, -0.2), "line_walk", inn]]   # (he comes out when they have gone by, and is the last)
-		score["MO"] = [[0.0, "line_walk", inn], [when(rv, 0.8), "hd_both", {"to": mo, "a": to.call(mo, gm + g_ * 0.12)}], [when(rv, LOW + 0.5), "hd_both", {"it": {"both": "hd_pua_folded"}}], [when(rv, UP + 1.2), "hd_both", {"to": near, "a": to.call(near, gm + g_ * 0.12), "it": {"both": "hd_pua_folded"}}], [when(rv, WRAP + 0.5), "hd_both"], [when(rv, WRAP + 2.8), "laugh", {"to": mo}], [up - 0.5, "line_walk", inn]]
+		score["MO"] = [[0.0, "line_walk", inn], [when(rv, 0.8), "hd_both", {"to": mo, "a": to.call(mo, gm + g_ * 0.12)}], [when(rv, LOW + 0.5), "hd_both", {"it": {"both": "hd_pua_folded"}}], [when(rv, UP + 1.2), "hd_both", {"to": near, "a": to.call(near, gm + g_ * 0.12), "it": {"both": "hd_pua_folded"}}], [when(rv, WRAP + 0.5), "hd_both"], [when(rv, WRAP + 2.8), "laugh", {"to": gm - q * 0.46 + t * 0.28}], [up + 0.3, "line_walk", inn]]
 		var fa := gm - q * 0.3 - t * 0.44
 		var n_ := gm - q * 0.66 - t * 0.64
 		var fl := gm - q * 0.76 + t * 0.44
