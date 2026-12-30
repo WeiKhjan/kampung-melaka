@@ -335,13 +335,13 @@ static func check(m: Node) -> void:
 	g.firsts.made(house, "timah", 6.0)
 	_ok(none and still_none and looks.size() == 1 and ((looks[0] as Callable).call() as Vector3).distance_to(house.center()) < 0.01, "another block: nothing; tin or ore from the mine: nothing; the first block of a kampung: the camera is asked to the house, once")
 	g.firsts.glance.disconnect(on_glance)
-	var q: Array = D.QUESTS[D.QUESTS.size() - 1]
+	var q: Array = D.QUESTS[D.QUESTS.size() - 2]   # (after it only the task of the armour)
 	var at_q := g.quest
-	g.quest = D.QUESTS.size() - 1
+	g.quest = D.QUESTS.size() - 2
 	var prog := g.quest_progress()
 	g.quest = at_q
-	_ok(q[0] == "q_timah" and prog == [1, 1] and float((q[4] as Dictionary).get("emas", 0)) <= 50.0 and (q[4] as Dictionary).size() == 1, "the task \"%s\" comes after all the others, is done by the first block, and gives %s" % [L.t("q_timah"), str(q[4])])
-	_ok(g._quest_from({"quest": 99, "qid": ""}) == D.QUESTS.size() and g._quest_from({"quest": 3, "qid": "q_tarah"}) == D.QUESTS.size() - 2, "a kampung that had done every task stays done; one at the task before it stays there")
+	_ok(q[0] == "q_timah" and D.QUESTS[D.QUESTS.size() - 1][0] == "q_zirah" and prog == [1, 1] and float((q[4] as Dictionary).get("emas", 0)) <= 50.0 and (q[4] as Dictionary).size() == 1, "the task \"%s\" comes after all the others but the armour's, is done by the first block, and gives %s" % [L.t("q_timah"), str(q[4])])
+	_ok(g._quest_from({"quest": 99, "qid": ""}) == D.QUESTS.size() and g._quest_from({"quest": 3, "qid": "q_tarah"}) == D.QUESTS.size() - 3, "a kampung that had done every task stays done; one at the task before it stays there")
 
 	print("METAL 5. no charcoal: the house waits, the mine goes back to tin")
 	g.res["arang"] = 0.0
