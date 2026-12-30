@@ -831,7 +831,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	var v := _joy_v
 	var way := Vector2(v.x + v.y, v.y - v.x) * 0.70711   # right on the screen is (+x, -z), down is (+x, +z)
 	if act != "":
-		if way.length() > 0.35 and act_t > 0.5 and play == null and (act != "water" or g.water.let_go(self)):   # (a game in hand is not walked away from by a slip of the thumb; out of the water one wades)
+		if way.length() > 0.35 and act_t > 0.5 and play == null and act != "ride" and (act != "water" or g.water.let_go(self)):   # (a game in hand is not walked away from by a slip of the thumb, nor a boat on the water; out of the water one wades)
 			_rise()
 		else:
 			if boat.on:
@@ -997,11 +997,15 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 			g.felling.led(self, u, dt)
 		"water":   # play in the water (WaterPlay)
 			g.water.led(self, u, dt)
+		"ride":   # a passenger in the landing boat (BoatTrips)
+			g.boats.led(self, u, dt)
 
 ## Up again, on one's own feet.
 func _rise() -> void:
 	var u := who
 	if u == null:
+		return
+	if act == "ride" and not g.boats.rise(self):   # (out on the water: the boatman turns for the pier first)
 		return
 	var y := u.lift
 	if u.visit != null:
@@ -1440,6 +1444,11 @@ func _do(what: String) -> void:
 		"boat":
 			meet.shut()
 			boat.board()
+		"ride":   # into the landing boat as a passenger
+			meet.shut()
+			g.boats.begin(self)
+		"ashore":
+			_rise()
 		"land":
 			boat.land()
 		"sail", "pole":
@@ -1559,6 +1568,8 @@ func _actions() -> void:
 			l.append(["cast", "ikan"])
 		if boat.can_board():
 			l.append(["boat", "boat"])
+		if g.boats.offer(self):   # the landing boat is in, or nearly: Ride
+			l.append(["ride", "sit"])
 		var cut := g.felling.offer(self)   # jungle at hand: Clear Land (a child gathers sticks)
 		if cut != "":
 			l.append([cut, "kayu"])
@@ -1567,6 +1578,8 @@ func _actions() -> void:
 	elif act == "deed" and play != null:
 		if play.button and not who.walking:
 			l.append(["done", "up"])
+	elif act == "ride":
+		l.append(["ashore", "walk"])
 	elif act == "work" or act == "deed" or act == "fell" or act == "water":
 		l.append(["stop", "up"])
 	elif act == "fish":
@@ -1597,7 +1610,7 @@ func _actions() -> void:
 			b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
 		elif e[0] == "cast" or e[0] == "pull":
 			b.icon = ui.tex_of("fd_kembung", 34, true)
-		elif e[0] == "boat" or e[0] == "sail" or e[0] == "pole":
+		elif e[0] == "boat" or e[0] == "sail" or e[0] == "pole" or e[0] == "ride":
 			b.icon = ui.tex_of("perahu~0", 34, true)
 		if e[0] == "place":   # the building's own picture
 			var at := here

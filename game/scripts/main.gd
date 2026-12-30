@@ -123,6 +123,10 @@ func _ready() -> void:
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(rig, sky, game, terrain)
+	if game.run == null:   # the small animals: not in a short run, as the rest of village life
+		small = SmallLife.new()
+		add_child(small)
+		small.setup(terrain, game, rig, sky, self)
 	year = Year.new()   # the land turns with the kampung's year: wet green, dry gold, flowers before a feast
 	add_child(year)
 	year.setup(game, sky, terrain, arg("year"))   # review: --year=wet,dry,bloom (0..1 each) holds it there
@@ -201,6 +205,8 @@ func _ready() -> void:
 		ReviewPen.pose(self, arg("pen"))
 	if arg("wood") != "":   # review: --wood=<step>[,<pieces>]: the Carpenters' Shed and the Charcoal Mound staffed and kept at that step of a batch
 		ReviewWood.pose(self, arg("wood"))
+	if arg("boat") != "":   # review: --boat=<people>[,<state>[,<landing>]]: a party sent to a landing's boat, the camera on it
+		ReviewBoat.pose(self, arg("boat"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
 		ReviewGrill.pose(self, arg("grill"))
 	if arg("water") != "":   # review: --water=<place>:<parts>[:<ages>]: a party at play in the water, for a picture (ReviewWater)
@@ -577,6 +583,10 @@ func _ready() -> void:
 			await ReviewSultan.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "boattrip":   # the boatman's boat at the landings (ReviewBoat)
+			await ReviewBoat.check(self)
+			get_tree().quit()
+			return
 		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture
 			ReviewSultan.stage(self, arg("sultan"))
 		if arg("stage") != "":   # review: a custom played under the camera, for a picture
@@ -631,6 +641,12 @@ func _ready() -> void:
 			await Review.check_sound(self)
 			get_tree().quit()
 			return
+		if arg("check") == "smalllife":
+			await ReviewSmall.check(self)
+			get_tree().quit()
+			return
+		if arg("small") != "":   # review: one kind of small animal out and under the camera, for a picture or a strip
+			await ReviewSmall.stage(self, arg("small"))
 		if arg("talk") != "":   # review: the words of the people in the picture held over their heads, in each language
 			await ReviewTalk.pose(self, arg("talk"))
 			return
@@ -694,6 +710,7 @@ var walk: Walk
 var outline: Outline          # the line round what is chosen
 var moments: Moments
 var year: Year
+var small: SmallLife          # doves, egrets, a kingfisher ...: the small animals (null in a short run)
 var _followed: Agents.Unit
 ## Review: keeps the camera on one villager — the first who works at the building id given by --follow (or "any").
 func _follow_now() -> void:
@@ -1121,7 +1138,16 @@ func _on_tap(sp: Vector2) -> void:
 				else:
 					ui.toast(L.t("need_hunter"), 1)
 		return
+	var bt: BoatTrips.Boat = game.boats.pick(sp, rig) if walk.mode == "" else null   # the landing boat: who is aboard, where it is going
+	if bt != null and not ui.sheet.visible and (bt.state != "moor" or game.agents.pick_person(sp, rig) == null):
+		sfx.play("tap")
+		var c: Array = game.boats.card(bt)
+		ui.show_card(c[0], c[1], c[2])
+		return
 	var man := game.agents.pick_person(sp, rig)
+	if small != null and not ui.sheet.visible and small.tap(sp, man):   # an animal (and nobody nearer to the finger): its name in a small line
+		sfx.play("tap")
+		return
 	if man != null and not ui.sheet.visible:
 		sfx.play("tap")
 		walk.open(man)
