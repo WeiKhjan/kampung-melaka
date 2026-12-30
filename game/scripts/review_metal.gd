@@ -386,6 +386,10 @@ static func check(m: Node) -> void:
 	_ok(house.workers == 0 and is_same(g.recipe(mine), mine_def) and g.out_res(mine) == "timah", "nobody at the house: the mine casts tin")
 	var ore0 := float(g.res["bijih"])
 	await ReviewWood._run(m, 1.0, Callable(), 1.0)
+	for k in 60:   # (one of the miners may have it on the pole already: until they have brought it in)
+		if not a.folk.any(func(u: Agents.Unit) -> bool: return u.loot > 0.0 and u.cargo == "bijih"):
+			break
+		await ReviewWood._run(m, 1.0, Callable(), 1.0)
 	pile = SiteStock.of(mine)
 	_ok(not mine.stock.has("bijih") and float(g.res["bijih"]) >= ore0 + 11.0 - 0.01 and (pile == null or str(pile.get_meta("lk")) == "timah"), "the ore that lay at the mine is brought into the stores (%d there), its pile is tin again" % int(g.res["bijih"]))
 	_staff(g, house)
