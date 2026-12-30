@@ -361,6 +361,7 @@ const BUILDING_SOUNDS := {
 	"pondok_serat": {"shots": ["rustle", "rustle", "creak", "hum_tune"], "every": [5.0, 11.0], "when": "work", "gain": 0.7, "idle": IDLE},
 	"tenun": {"shots": ["cloth", "cloth", "creak", "hum_tune", "chatter"], "every": [5.0, 11.0], "when": "work", "gain": 0.7, "idle": IDLE},
 	"celup": {"loop": "amb_bubble", "shots": ["pour_water", "cloth", "water_plop", "hum_tune"], "every": [5.0, 11.0], "when": "work", "gain": 0.6, "idle": IDLE},
+	"gerai_kain": {"shots": ["cloth", "cloth", "chatter", "haggle", "hum_tune"], "every": [6.0, 13.0], "when": "work", "gain": 0.6, "idle": IDLE},
 	"lihing": {"loop": "amb_bubble", "shots": ["pour_water", "laugh", "cup", "hum_tune"], "every": [5.0, 11.0], "when": "work", "gain": 0.8, "idle": IDLE,
 		"guests": {"loop": ["amb_bubble", "amb_chat"], "shots": ["cup", "cup", "laugh", "pour_water"], "every": [3.0, 7.0], "gain": 0.8}},
 	"sinseh": {"loop": "amb_bubble", "shots": ["mortar", "mortar", "drawer", "pour_water", "scales"], "every": [4.0, 9.0], "when": "work", "gain": 0.8, "idle": IDLE},

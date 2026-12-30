@@ -77,7 +77,7 @@ const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["akademi", "rumah_pelawat", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "celup", "tenun", "pondok_serat", "busut", "bangsal", "relau", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["akademi", "rumah_pelawat", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "gerai_kain", "celup", "tenun", "pondok_serat", "busut", "bangsal", "relau", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
 
 # The buildings. What the player's villager can do at each comes from deeds.gd by itself; "kind" (one of Deeds.KINDS) says which sort of
 # place it is where the other keys do not tell, for instance "kind": "guide" for a tourist centre. See docs/ROLEPLAY.md.
@@ -223,6 +223,9 @@ const B := {
 	"pandong": {"w": 1, "d": 1, "cat": "decor", "grp": "monument", "max": 1, "cost": {"kayu": 40, "emas": 40}, "unlock": 2, "beauty": 3.0, "lim": [0, 1]},
 	# moving goods: the Log Landing on a river bank, where the woodcutters stack logs for a raft (see Moving). No workers of its own.
 	"pangkalan_balak": {"w": 1, "d": 1, "cat": "trade", "max": 1, "cost": {"kayu": 30}, "unlock": 2, "water": true, "chain": "move", "lim": [0, 1]},
+	# the cloth stall: one keeper sells the cloth of the kampung by the length, a set of clothes at a time (see ClothStall).
+	# It opens in the late morning for whoever is free, and is busiest after work.
+	"gerai_kain": {"w": 2, "d": 2, "cat": "trade", "max": 1, "cost": {"kayu": 80, "emas": 80, "tarah": 10}, "unlock": 3, "workers": 1, "keep": {"kain": 6, "kain_celup": 6}, "shift": [0.16, SLEEP_AT], "chain": "cloth", "kind": "shop", "lim": [-2, 1]},
 }
 ## Where each community lays its dead to rest.
 const GRAVE_OF := {"melayu": "kubur", "cina": "kubur_cina", "india": "kubur_india", "kadazan": "kubur_kadazan", "iban": "kubur_iban"}
@@ -246,7 +249,8 @@ const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perig
 	"bangsal", "busut",   # the wood chain
 	"pondok_serat", "tenun", "celup",   # the cloth chain
 	"relau",   # the metal chain
-	"pangkalan_balak"]   # moving goods
+	"pangkalan_balak",   # moving goods
+	"gerai_kain"]   # the cloth stall
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]
@@ -401,6 +405,16 @@ const PRICE := {"rempah": 3.2, "timah": 3.0, "daging": 1.1, "ikan": 0.8, "padi":
 	"tarah": 1.0, "arang": 1.2,   # (four logs, 1.8 of gold, make three beams, 3.0; six logs, 2.7, make four charcoal, 4.8)
 	"serat": 0.7, "kain": 5.0, "kain_celup": 7.5}   # (six fibre, 4.2, make two cloths, 10.0; two cloths and a log, 10.45, make two dyed, 15.0)
 
+# ---- the cloth stall ----
+## What it sells, by the grade of the set that is made of it (Outfits.GRADES): plain, dyed and fine cloth, and what one length
+## costs whoever buys it. Fine cloth is no good of the stores (it is not in RES): it lies at a Cloth Stall and nowhere else.
+const STALL_GOODS: Array[String] = ["kain", "kain_celup", "kain_halus"]
+const STALL_GOLD: Array[int] = [6, 10, 24]
+const FINE_ROOM := 4        # lengths of fine cloth a stall has room for
+const FINE_FOR := 2         # bolts of dyed cloth that a ship's trader gives one bolt of it for
+const DRESSED_HAPPY := 5.0  # happiness when every grown-up owns a fine set ...
+const DRESSED_WORTH: Array[float] = [0.4, 0.7, 1.0]   # ... and what a plain, a good and a fine one count
+
 # ---- the better way: raw still works, refined is better ----
 ## A workshop, or the builders ("build": every cost of a building, a raising, a path or a mending), may know a better
 ## way of working. It is taken whenever what it asks for is at hand, and silently left for the usual way when not:
@@ -510,6 +524,7 @@ const QUESTS := [
 	# ---- after everything else, and only if one likes: the wood chain ----
 	["q_tarah", "stat", "hewn", 1, {"emas": 40}],
 	["q_timah", "stat", "cast", 1, {"emas": 40}],   # the metal chain: the first block from a Smelting House
+	["q_dress", "stat", "dressed", 10, {"emas": 60}],   # the cloth stall: ten people in a set of their own
 ]
 
 static func is_decor(id: String) -> bool:

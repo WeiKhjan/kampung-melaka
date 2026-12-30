@@ -126,6 +126,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"cloth_hung0", "cloth_hung1", "cloth_hung2", "cloth_hung3", "cloth_hung4", "cloth_hung5", "cloth_hung6", "cloth_hung7": ModelsCloth.build(b, id, lvl)   # the cloth chain
 		"relau", "relau_hot", "relau_cold", "tukang_puputan", "tukang_arang": ModelsMetal.build(b, id, lvl)   # the metal chain
 		"pangkalan_balak": ModelsMoving.landing(b)   # the Log Landing (Moving)
+		"gerai_kain": ModelsStall.build(b, lvl)   # the cloth stall
 		"gawai": ModelsBorneo.gawai(b, lvl)
 		"rumah_panjang": ModelsBorneo.rumah_panjang(b, lvl)
 		"masjid": _c_masjid(b)

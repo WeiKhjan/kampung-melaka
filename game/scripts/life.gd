@@ -221,6 +221,11 @@ const WORK := {
 		["pan 8 0.41,1.7 f270 prop=none at=blow", "wipe_brow 2.4 f40 at=blow", "idle 2 1.3,1.12 f200 go=carry load=cargo_arang at=pour", "wipe_brow 2.4 0.8,1.1 f60 at=pour"],
 		["idle 2 0.5,1.95 f200 go=carry load=cargo_bijih at=blow", "sweep 6.4 1.6,1.15 f70 at=blow", "count 6 1.8,1.72 f300 prop=none at=pour"],
 	],
+	# The Cloth Stall: cloth thrown open, measured, folded and shown between two customers (ClothStall.KEEPER is the first
+	# place); the headcloths on their blocks behind are put to rights, the money is weighed.
+	"gerai_kain": [
+		["st_unroll 3.4 0.9,0.68 f0", "st_measure 4.8 f0", "count 6 1.2,0.68 f0 prop=none", "show_cloth 3.8 0.9,0.68 f20", "st_unroll 3.4 f0", "st_measure 4.8 f0", "talk 4.8 1.3,0.68 f30", "idle 3 0.9,0.68 f40"],
+	],
 	"lihing": [
 		["pound 15.6 0.95,1.72 f90 clk=1", "winnow 8.1 f50", "stir 12 0.85,1.7 f60", "brew 16 0.75,1.8 f50", "idle 3"],
 		["pound2 7.8 1.34,1.72 f-90 need=pound clk=1", "winnow 10.8 1.55,1.8 f45", "brew 8 1.62,1.6 f60", "wipe_brow 3.6"],
@@ -433,6 +438,13 @@ const SOUND := {
 	"stir_dye": [[0.1, "stir_pot", 0.5], [0.6, "water_plop", 0.35]],
 	"lift_dye": [[0.09, "water_draw", 0.6], [0.25, "pour_water", 0.45], [0.38, "water_plop", 0.5], [0.5, "water_plop", 0.4], [0.62, "water_plop", 0.3]],
 	"hang_dyed": [[0.31, "cloth", 0.7], [0.43, "tap", 0.3], [0.53, "tap", 0.3], [0.68, "cloth", 0.4]],
+	# the cloth stall: the bolt that runs out along the boards, a hand over the cloth; the cloth along the arm, three times;
+	# the headcloth wound and pulled tight; a sleeve patted
+	"st_unroll": [[0.2, "fletch", 0.5], [0.3, "cloth", 0.7], [0.52, "rustle", 0.3], [0.7, "rustle", 0.3]],
+	"st_measure": [[0.1, "cloth", 0.4], [0.39, "cloth", 0.4], [0.68, "cloth", 0.4], [0.92, "tap", 0.2]],
+	"st_offer": [[0.25, "cloth", 0.25]],
+	"st_tie": [[0.2, "cloth", 0.4], [0.35, "cloth", 0.4], [0.66, "rustle", 0.4]],
+	"st_show": [[0.15, "footsteps", 0.2], [0.35, "footsteps", 0.2], [0.55, "footsteps", 0.2], [0.76, "cloth", 0.3], [0.86, "cloth", 0.3]],
 	"wash": [[0.08, "water_draw", 0.4], [0.42, "pour_water", 0.5], [0.84, "cloth", 0.6]],
 	"hang": [[0.27, "cloth", 0.7]],
 	"draw_water": [[0.16, "water_draw", 0.7], [0.74, "pour_water", 0.7]],
@@ -661,6 +673,7 @@ const DOING := {
 	"hurt_sit": "do_hurt_wait", "hurt_drink": "do_hurt_wait", "hurt_hail": "do_hurt_wait", "hurt_doze": "do_hurt_wait", "hurt_lie": "do_hurt_wait",
 	"hurt_walk": "do_hurt_walk", "hurt_well": "do_stretch",   # wounded warriors (Wounded)
 	"mk_browse": "do_shop", "mk_pick": "do_shop", "mk_pay": "do_shop", "mk_give": "do_shop", "mk_take": "do_shop",   # at the counter (Market)
+	"st_unroll": "do_st_unroll", "st_measure": "do_st_measure", "st_offer": "do_st_offer", "st_tie": "do_st_tie", "st_show": "do_st_show",   # at the cloth stall (ClothStall)
 }
 
 static func doing(u: Agents.Unit) -> String:
@@ -678,7 +691,7 @@ static func doing(u: Agents.Unit) -> String:
 		return "do_rest"
 	match u.state:
 		"to_work", "work_walk", "to_tree", "to_log", "pickup": return "do_to_work"
-		"thread_go", "thread_quay", "thread_off", "thread_home": return "do_fetch_thread"
+		"thread_go", "thread_quay", "thread_off", "thread_home": return "do_fetch_fine" if u.work != null and u.work.id == ClothStall.ID else "do_fetch_thread"
 		"home": return "do_home" if u.tipsy <= 0 else "do_sway"   # tavern
 		"hunt": return "do_hunt"
 		"gaze": return "do_gaze"
