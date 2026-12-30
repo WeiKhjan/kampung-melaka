@@ -92,11 +92,13 @@ static func _strip(m: Node, len_: float, clear := 0.0, street := false) -> Vecto
 	return best
 
 ## Somebody of the kampung brought to a place to stand there: of this people and age if there is one.
-static func _bring(g: Game, comm: String, age: int, at: Vector2, taken: Array) -> Agents.Unit:
+## `unarmed`: not one who bears arms at their work (a hunter with his spear grounds it, as the guards do, whatever his
+## people: Court._rite_of), so that the bow looked at is the bow of their people.
+static func _bring(g: Game, comm: String, age: int, at: Vector2, taken: Array, unarmed := false) -> Agents.Unit:
 	var u: Agents.Unit = null
 	for want_comm: bool in [true, false]:
 		for o: Agents.Unit in (g.agents.folk if age == 1 else g.agents.kin):
-			if u == null and o.age == age and (o.comm == comm or not want_comm) and not taken.has(o) and ReviewCustoms._usable(o) and o.pid > 0:
+			if u == null and o.age == age and (o.comm == comm or not want_comm) and not taken.has(o) and ReviewCustoms._usable(o) and o.pid > 0 and not (unarmed and o.kind == "pemburu"):
 				u = o
 	if u == null:
 		return null
@@ -314,7 +316,7 @@ static func check(m: Node) -> void:
 	var crowd: Array = []   # [unit, what is expected]
 	var k := 0
 	for comm: String in D.COMM:
-		var u := _bring(g, comm, 1, where + Vector2(2.6 + k * 0.6, 0.8 if k % 2 == 0 else -0.8), taken)
+		var u := _bring(g, comm, 1, where + Vector2(2.6 + k * 0.6, 0.8 if k % 2 == 0 else -0.8), taken, true)
 		if u != null:
 			crowd.append([u, comm])
 		k += 1

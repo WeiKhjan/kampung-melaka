@@ -857,7 +857,8 @@ func _cast(gr: Group, parts: Array = []) -> void:
 		m.st = 0
 		m.t = 0.0
 		m.n = 0
-		Chars.set_cue(m.u.node, Vector3.ZERO)
+		if not m.gone:   # (whoever has left was tidied as they went, and may be no more: a child of a house that was taken down)
+			Chars.set_cue(m.u.node, Vector3.ZERO)
 	var left: Array = []
 	for m: Mem in gr.mem:
 		if not m.gone and not m.away:

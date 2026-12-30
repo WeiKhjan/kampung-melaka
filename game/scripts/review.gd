@@ -4025,7 +4025,7 @@ static func check_fate(m: Node) -> void:
 	heard.clear()
 	hy._ages()
 	t0 = 0.0
-	while t0 < 4.0:
+	while t0 < 4.0 or (old.age != 2 and old.rite != "" and t0 < 40.0):   # (in the middle of a custom or a bow: they look it when that is over)
 		t0 += await _frame(m)
 	print("FATE %s at sixty: age %d, a %s; heard %s" % [a.name_of(old), old.age, hy.stage(old), heard])
 	if old.age != 2 or hy.stage(old) != "elder" or heard.is_empty() or not is_instance_valid(old.node):
@@ -5196,6 +5196,10 @@ static func check_feel(m: Node) -> void:
 	await calm.call()
 	ok.call("nothing is left in the air", f._pips.is_empty())
 	var u: Agents.Unit = g.agents.folk[0]
+	for c: Agents.Unit in g.agents.folk:   # the first of them who can be walked as: not one who lies ill, plays in the water or has a part in a feast just now
+		if m.walk.can_walk(c):
+			u = c
+			break
 	m.walk.open(u)
 	m.walk.walk()
 	g.sky.t = 0.2
