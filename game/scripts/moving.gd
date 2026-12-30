@@ -42,6 +42,7 @@ const RIDES := {
 	"serat": {"back": true},
 	"kain": {"back": true, "sling": true},
 	"kain_celup": {"back": true, "sling": true},
+	"baju_kulit": {},   # one set at a time, held before the chest
 }
 
 const SLING_BATCHES := 4    # what two carry with one pole (each as much as alone)

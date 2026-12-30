@@ -221,6 +221,15 @@ const WORK := {
 		["pan 8 0.41,1.7 f270 prop=none at=blow", "wipe_brow 2.4 f40 at=blow", "idle 2 1.3,1.12 f200 go=carry load=cargo_arang at=pour", "wipe_brow 2.4 0.8,1.1 f60 at=pour"],
 		["idle 2 0.5,1.95 f200 go=carry load=cargo_bijih at=blow", "sweep 6.4 1.6,1.15 f70 at=blow", "count 6 1.8,1.72 f300 prop=none at=pour"],
 	],
+	# The Armourer's Shed. A hide is scraped, the plates are laced on, the cuirass is fitted on its post; meanwhile the
+	# other laces or scrapes, so that the two never want the same place. The places are ModelsArmour's (SCRAPE_AT, LACE_AT,
+	# FIT_AT); the frame, the post and the cuirass on it are the shed's own (ArmourScene).
+	"zirah": [
+		["scrape_hide 12 0.38,1.6 f120 prop=none at=scrape", "lace_plates 12.8 1.66,0.98 f45 at=lace", "fit_cuirass 14 1.15,1.42 f90 prop=none prop2=none at=fit"],
+		["lace_plates 12.8 1.66,0.98 f45 at=scrape", "scrape_hide 12 0.38,1.6 f120 prop=none at=lace", "lace_plates 12.8 1.66,0.98 f45 at=fit"],
+		["sweep 6.4 0.8,1.95 f60", "wipe_brow 2.4", "talk 4.8 f150"],
+		["lace_plates 12.8 1.92,1.9 f45", "yawn_stretch 6 f45", "idle 2.5 1.9,0.75 f300 go=carry load=cargo_tarah"],
+	],
 	"lihing": [
 		["pound 15.6 0.95,1.72 f90 clk=1", "winnow 8.1 f50", "stir 12 0.85,1.7 f60", "brew 16 0.75,1.8 f50", "idle 3"],
 		["pound2 7.8 1.34,1.72 f-90 need=pound clk=1", "winnow 10.8 1.55,1.8 f45", "brew 8 1.62,1.6 f60", "wipe_brow 3.6"],
@@ -394,6 +403,10 @@ const SOUND := {
 	"pan": [[0.05, "pan_wash", 0.7], [0.25, "pan_wash", 0.7], [0.52, "ore_drop", 0.4]],
 	"smelt": [[0.12, "bellows", 0.8], [0.62, "bellows", 0.8]],
 	"cast_tin": [[0.45, "ember_hiss", 0.5]],
+	"scrape_hide": [[0.09, "fletch", 0.7], [0.34, "fletch", 0.7], [0.59, "fletch", 0.7]],   # the knife bites and goes down the hide
+	"lace_plates": [[0.36, "creak", 0.35], [0.66, "creak", 0.25]],   # rattan drawn tight
+	"fit_cuirass": [[0.089, "tap", 0.8], [0.16, "tap", 0.8], [0.231, "tap", 0.8], [0.389, "tap", 0.7], [0.46, "tap", 0.7], [0.6, "creak", 0.25]],
+	"tie_armour": [[0.26, "creak", 0.35], [0.76, "creak", 0.35]],
 	"blow_bellows": [[0.02, "bellows", 0.8], [0.52, "bellows", 0.8]],
 	"pour_tin": [[0.5, "ember_hiss", 0.6]],
 	"stack_tin": [[0.18, "tap", 0.6], [0.275, "tap", 0.6], [0.72, "clang", 0.3]],
@@ -593,6 +606,7 @@ const STAGES := {
 	"tenun": [[0.2, "yarn"], [1.0, "weave"]],
 	"celup": [[0.22, "stir"], [0.6, "lift"], [1.0, "hang"]],
 	"relau": [[0.55, "blow"], [1.0, "pour"]],
+	"zirah": [[0.4, "scrape"], [0.75, "lace"], [1.0, "fit"]],
 }
 
 ## The step a building's batch is at: for a field, its season.
@@ -642,7 +656,7 @@ const DOING := {
 	"peel_bark": "do_peel_bark", "beat_bark": "do_beat_bark", "comb_fibre": "do_comb_fibre", "twist_yarn": "do_twist_yarn", "spin_wheel": "do_spin_wheel", "weave_strap": "do_weave_strap",
 	"stir_dye": "do_stir_dye", "lift_dye": "do_lift_dye", "hang_dyed": "do_hang_dyed",
 	"water_plants": "do_water", "pick": "do_pick", "feed": "do_feed", "chop": "do_chop", "fell": "do_chop", "split_wood": "do_split", "saw_log": "do_saw", "net_cast": "do_net",
-	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "blow_bellows": "do_blow", "pour_tin": "do_pour", "stack_tin": "do_stack", "forge": "do_forge", "polish": "do_polish",
+	"net_mend": "do_mend", "fish": "do_fish", "mine": "do_mine", "pan": "do_pan", "smelt": "do_smelt", "cast_tin": "do_cast", "blow_bellows": "do_blow", "pour_tin": "do_pour", "stack_tin": "do_stack", "scrape_hide": "do_scrape_hide", "lace_plates": "do_lace", "fit_cuirass": "do_fit", "offer_cuirass": "do_tie_armour", "tie_armour": "do_tie_armour", "be_fitted": "do_fitted", "forge": "do_forge", "polish": "do_polish",
 	"weave": "do_weave", "batik": "do_weave", "carve": "do_carve", "pot": "do_pot", "grind": "do_grind", "pestle": "do_grind", "stir": "do_cook", "chop_food": "do_cook", "serve": "do_serve",
 	"sell": "do_sell", "haggle_sell": "do_sell", "count": "do_count", "brew": "do_brew", "sweep": "do_sweep", "wash": "do_wash", "hang": "do_hang", "draw_water": "do_water",
 	"grill_turn": "do_cook", "grill_baste": "do_cook", "grill_plate": "do_cook", "grill_fan": "do_fire", "grill_serve": "do_serve",
@@ -661,6 +675,8 @@ const DOING := {
 	"hurt_sit": "do_hurt_wait", "hurt_drink": "do_hurt_wait", "hurt_hail": "do_hurt_wait", "hurt_doze": "do_hurt_wait", "hurt_lie": "do_hurt_wait",
 	"hurt_walk": "do_hurt_walk", "hurt_well": "do_stretch",   # wounded warriors (Wounded)
 	"mk_browse": "do_shop", "mk_pick": "do_shop", "mk_pay": "do_shop", "mk_give": "do_shop", "mk_take": "do_shop",   # at the counter (Market)
+	"leaf_meal": "do_shade", "leaf_drink": "do_shade", "hat_nap": "do_shade", "hat_doze": "do_shade", "lamp_light": "do_lamp", "jar_wash": "do_freshen", "lamp_walk": "do_lamp", "torch_walk": "do_round", "torch_look": "do_round",   # the hours of the day (DayLife)
+	"tale_tell": "do_tale", "tale_hear": "do_tale_hear", "tale_laugh": "do_tale_hear", "lap_hold": "do_tale_hear", "lap_sleep": "do_sleep",
 }
 
 static func doing(u: Agents.Unit) -> String:
@@ -672,6 +688,8 @@ static func doing(u: Agents.Unit) -> String:
 		return "do_boat"
 	if u.director is WaterPlay or (u.led and u.state == "led" and WaterPlay.MINE.has(u.anim)):
 		return "do_splash"
+	if u.director is DayLife:
+		return (u.director as DayLife).doing(u)
 	if u.walking:
 		return "do_work"
 	if u.led and u.seat != "" and u.anim != "eat":

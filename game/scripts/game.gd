@@ -121,6 +121,7 @@ var hayat: Hayat              # everybody's road through life: their crossroads,
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
 var water: WaterPlay          # play in the water of a free afternoon: at the pool, on the beach, in a shallow of the river
+var day_life: DayLife         # first light, the rest at noon, lamps lit one by one, the fire of an evening
 var felling: Felling          # how a tree comes down, for the woodcutters and for the player's own villager
 var logs: LyingLogs           # the logs of felled trees, until the woodcutters have carried them off
 var repave: Repave            # rearranging the town: the paths taken up and kept, until they are laid again
@@ -147,6 +148,7 @@ var stats := {"hunts": 0, "tigers": 0, "trades": 0, "raids": 0, "upgrades": 0, "
 var comm := {}                # villagers by community: {community id: count}; the counts add up to pop
 var tcomm := {}               # how many of each community are warriors
 var armed := 0                # warriors who carry a keris
+var armour := Armour.new(self)   # hide armour and plated coats: how many are worn, who wears them, how they are put on
 var needs := {}               # the six needs (D.NEEDS), each 0..1; refreshed a few times a second
 var happy := 50.0             # happiness, 0..100
 var harmony := 0              # how many communities have their place of worship standing
@@ -271,6 +273,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
 	water = WaterPlay.open(self)
+	day_life = DayLife.open(self)   # what each hour of the day looks like
 	boats = BoatTrips.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
@@ -315,6 +318,7 @@ func new_game() -> void:
 	comm = {founder(): pop}
 	tcomm = {}
 	armed = 0
+	armour.clear()
 	welcomed = {}
 	firsts.clear()
 	album.clear()
@@ -343,6 +347,7 @@ func new_game() -> void:
 	# what else belonged to the kampung before this one: its trees half down, its weather, its scholars, whoever was on the way
 	felling.reset()
 	water.clear()
+	day_life.clear()
 	moving.clear()
 	logs.clear()
 	plan_q.clear()
@@ -436,7 +441,7 @@ const DOOR_SWING := 1.9     # radians a leaf turns from shut to open
 
 ## How far a building's lamps and windows throw their light at night (0: it has none).
 const GLOW := {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
-	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "pondok_serat": 1.4, "tenun": 1.9, "celup": 1.6, "relau": 2.0, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
+	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "pondok_serat": 1.4, "tenun": 1.9, "celup": 1.6, "relau": 2.0, "zirah": 1.8, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
 	"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}
 
 static func glow_of(id: String) -> float:
@@ -850,6 +855,7 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 		_pool_material = ShaderMaterial.new()
 		_pool_material.shader = load("res://shaders/pool.gdshader")
 		_pool_material.render_priority = 1
+		DayLamps.bind(_pool_material)
 	var verts := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
@@ -865,7 +871,7 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			verts.append(at + Vector3(q.x, 0, q.y) * glow if floor_light else at)
 			uv.append(q)
-			uv2.append(Vector2(radius, 0))
+			uv2.append(Vector2(radius, glow if floor_light else 0.0))
 			cols.append(tint)
 		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 	var arrays := []
@@ -2505,6 +2511,7 @@ func make_deals(kind: String) -> Array:
 	var br := "kayu" if float(res["kayu"]) <= float(res["padi"]) else "padi"   # they bring what the kampung is short of
 	var bq := 50 + 50 * pel.lvl
 	deals.append({"give": {"emas": int(round(bq * float(RATES[br]) * 2.2))}, "get": {br: bq}, "done": false})
+	armour.offer(deals)   # now and then a coat from across the sea
 	return deals
 
 # ---------- the barter market ----------
@@ -2710,8 +2717,11 @@ func do_deal(k: int) -> bool:
 		return false
 	pay(deal["give"])
 	var pel := find("pelabuhan")
-	for r: String in deal["get"]:
-		add(r, float(deal["get"][r]), pel.center() + Vector3(0, 1.2, 1.5))
+	if deal["get"].has(Armour.COAT):
+		armour.bought(pel)   # (no good of the stores: it goes straight to a warrior)
+	else:
+		for r: String in deal["get"]:
+			add(r, float(deal["get"][r]), pel.center() + Vector3(0, 1.2, 1.5))
 	gathered.emit(pel.center() + Vector3(0, 1.2, 1.5), deal["get"], pel)
 	deal["done"] = true
 	stats["trades"] = int(stats["trades"]) + 1
@@ -2736,6 +2746,7 @@ func _process(dt: float) -> void:
 		works.tick(h)   # site
 		piles.tick(h)
 		homewater.tick(h)
+		day_life.tick(h)
 		tours.tick(h)
 	_tick_plan(dt)
 	repave.tick(dt)
@@ -2808,6 +2819,8 @@ func _step(dt: float) -> void:
 			if b.id == "lombong":
 				ways.settle(b)   # tin or ore: what lies there of the other is brought in when the work changes
 			MetalScene.update(self, b, dt)   # the furnace that breathes with the bellows, the blocks in their moulds
+		elif b.id == "zirah" and run == null:
+			ArmourScene.update(self, b, dt)   # the hide that is scraped clean, the cuirass on its post
 	# tax
 	_tax_acc += tax_rate() / 60.0 * dt
 	_tax_t += dt
@@ -2873,6 +2886,7 @@ func _step(dt: float) -> void:
 		_need_t = 0.0
 		_refresh_needs()
 		_arm_guards()
+		armour.tick(0.5)
 	_sick_t += dt
 	if _sick_t >= D.SICK_CHECK:
 		_sick_t = 0.0
@@ -3144,6 +3158,7 @@ func save_text() -> String:
 		if agents != null and agents.wounded() > 0:
 			d["hurt"] = Wounded.to_save(agents)   # (never in a short run: its fights stay as they were)
 		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
+		armour.save_into(d)   # (a kampung without armour is saved as it always was)
 	return JSON.stringify(d)
 
 ## Reads the kampung kept on this device, or its backup when the file is damaged (SaveFile.trouble says so).
@@ -3201,6 +3216,8 @@ func _load_from(d: Dictionary) -> bool:
 	if kid == "":   # a save from before kampungs could be told apart
 		kid = Shelf.new_id()
 	saved_at = float(d.get("time", 0.0))
+	if day_life != null:
+		day_life.clear()
 	works.clear()   # site
 	loading = true
 	res = {}
@@ -3223,6 +3240,7 @@ func _load_from(d: Dictionary) -> bool:
 	else:
 		comm = {"melayu": pop}   # a save from before the communities: everyone is Malay
 	armed = int(d.get("armed", 0))
+	armour.load_from(d)
 	peace = bool(d.get("peace", false))   # (a kampung from before there was a choice stays as it was)
 	santai = bool(d.get("santai", false))
 	orders.load_from(d.get("orders", []))
@@ -3526,6 +3544,7 @@ func _fit_comm() -> void:
 		tcomm[big] = int(tcomm[big]) - 1
 		tt -= 1
 	armed = clampi(armed, 0, troops)
+	armour.fit_count()
 
 ## Tell the player, once, when a community becomes welcome (something of theirs has been built).
 func _greet_communities() -> void:
@@ -3558,7 +3577,7 @@ func ubat() -> float:
 
 ## How well the kampung is defended, in warriors' worth, against D.THREAT.
 func defence() -> float:
-	var n := float(troops) + D.KERIS_ATK * armed
+	var n := float(troops) + D.KERIS_ATK * armed + D.ARMOUR_GUARD * armour.count()
 	for b in blds:
 		if b.id == "menara" and b.workers > 0:   # a tower with nobody on it guards nothing
 			n += 0.5 + 0.5 * b.lvl
@@ -3822,6 +3841,7 @@ func info_rows(b: Bld) -> Array:
 	if def.has("troops"):
 		out.append(_row("shield", "%d/%d" % [troops, troop_cap], "", "tip_troops"))
 		out.append(_row("keris", "%d/%d" % [armed, troops], "", "tip_armed"))
+		out.append_array(armour.rows())
 		if agents != null and agents.wounded() > 0:   # how many are fit and how many are not; who waits for a bed is said below (Chain.lack)
 			out.append(_row("ok", L.t("st_fit", [agents.guards.size() - agents.wounded_guards()]), "good", "tip_fit"))
 			out.append(_row("health", L.t("st_wounded", [agents.wounded()]), "warn", "tip_wounded"))

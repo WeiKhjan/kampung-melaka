@@ -64,9 +64,10 @@ const SPOT := {
 	"tenun": [1.72, 1.5, 0.0, 0.12],       # folded cloth on a low bench before the steps (ModelsCloth.HOUSE_PILE)
 	"celup": [1.64, 0.62, 0.0, 0.12],       # the same, in colours (ModelsCloth.YARD_PILE)
 	"relau": [1.84, 1.3, 0.0, 0.0],       # the bundles of ten, beside the board where they are tied (ModelsMetal.PILE)
+	"zirah": [1.82, 0.5, 0.0, 0.0],       # cuirasses set down at the right-hand edge, behind the lacer (ModelsArmour.PILE)
 }
 ## How many pieces stand in the front row (the rest behind): two by two on a narrow plot, clear of the door.
-const ROW := {"perigi": 3, "sawah": 3, "kebun": 3, "busut": 1, "relau": 1}
+const ROW := {"perigi": 3, "sawah": 3, "kebun": 3, "busut": 1, "relau": 1, "zirah": 1}
 
 static var load_max := LOAD
 static var near := NEAR

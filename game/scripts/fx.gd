@@ -123,6 +123,13 @@ func _process(dt: float) -> void:
 	_smoke_mat().set_shader_parameter("tint", Vector3(lit.r, lit.g, lit.b) * 0.95)
 	for key: String in ["amount", "tint"]:
 		_sea_smoke_mat().set_shader_parameter(key, _smoke_mat().get_shader_parameter(key))
+	if game.day_life != null and game.day_life.lamps.on:   # one kitchen after another, and none by night
+		_smoke_mat().set_shader_parameter("amount", DayLamps.SMOKE * (1.0 - wet * 0.5))
+		_smoke_mat().set_shader_parameter("rise", 1.7 + 0.9 * sky.dawn)   # (cool air: it stands taller)
+		_smoke_mat().set_shader_parameter("plump", 1.0 + 0.45 * sky.dawn)
+	else:
+		_smoke_mat().set_shader_parameter("rise", 1.7)
+		_smoke_mat().set_shader_parameter("plump", 1.0)
 	# The same warm rim catches the river banks and the gaps in the canopy.
 	var mist_light := sky.env.fog_light_color.lerp(lit, 0.65).lightened(0.16 * day)
 	_mist.set_shader_parameter("tint", Vector3(mist_light.r, mist_light.g, mist_light.b))
@@ -449,12 +456,15 @@ static func _smoke_mat() -> ShaderMaterial:
 	if _smoke == null:
 		_smoke = ShaderMaterial.new()
 		_smoke.shader = load("res://shaders/fx_smoke.gdshader")
+		_smoke.set_shader_parameter("own", 1.0)   # (each kitchen has its own hour: DayLamps)
+		DayLamps.bind(_smoke)
 	return _smoke
 
 static func _sea_smoke_mat() -> ShaderMaterial:
 	if _sea_smoke == null:
 		_sea_smoke = _smoke_mat().duplicate()
 		_sea_smoke.set_shader_parameter("ahead", 1.0)
+		_sea_smoke.set_shader_parameter("own", 0.0)
 	return _sea_smoke
 
 static func _smoke_column() -> ArrayMesh:
@@ -464,7 +474,7 @@ static func _smoke_column() -> ArrayMesh:
 		for k in 9:
 			at.append(Vector3.ZERO)
 			sz.append(0.3 + 0.06 * (k % 3))
-		_column = _puffs(at, sz, _smoke_mat(), AABB(Vector3(-0.6, -0.3, -1.2), Vector3(2.4, 2.6, 1.8)))
+		_column = _puffs(at, sz, _smoke_mat(), AABB(Vector3(-0.8, -0.4, -1.4), Vector3(2.8, 3.8, 2.2)))
 	return _column
 
 static func _swarm(mesh: Mesh, n: int) -> MultiMeshInstance3D:

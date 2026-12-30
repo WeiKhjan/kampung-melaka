@@ -1,6 +1,7 @@
 class_name ReviewHomeWater
 extends RefCounted
-## --check=homewater (with --demo=city): every household's water jar (HomeWater).
+## --check=homewater (with --demo=city): every household's water jar (HomeWater); its last part, f, is --check=onewell, on its
+## own because it takes as long as all the others together.
 ##   0. whoever is out for water says so, over their head in pictures and in words, at every stage; an old person's stick
 ##      is out of the hand while the hands are full; the pot is on the head only where nothing on the head is in its way;
 ##      whoever pours stands before the house as the camera sees it, whichever way the house is turned;
@@ -19,7 +20,7 @@ extends RefCounted
 ##      (the jars hold as much after five days as before); in one of 60 it does not: homes go short, the workshops do not.
 ## --homewater=<days>[,<wells kept>]  review: so many days of water in every jar (for pictures).
 ## --homewater=<draw|wait|out|back|pour|feet>[:<vessel>[:<which Well>]]  review: that scene of a trip, set up for a picture.
-## Ends with "HOMEWATER all well".
+## Ends with "HOMEWATER all well", or "ONEWELL all well".
 
 static var _bad := 0
 static var _still := true   # nothing else happens in the kampung while it is looked at: no rain, raid, tiger or feast
@@ -142,7 +143,7 @@ static func _staff(g: Game, n: int) -> void:
 			g.assign(b, 1)
 	g.agents.sync()
 
-static func check(m: Node) -> void:
+static func check(m: Node, supply := false) -> void:
 	var g: Game = m.game
 	var a := g.agents
 	var w := g.homewater
@@ -152,11 +153,14 @@ static func check(m: Node) -> void:
 	print("water: %d people in %d homes, %d Wells, the stores hold %d water; a day is %d s" % [g.pop, _homes(g).size(), _wells(g).size(), int(g.res["air"]), int(DaySky.DAY_LEN)])
 	_ok(w.on() and HomeWater.used, "households use water in the kampung")
 	var only: String = m.arg("part")   # (while working on it: --part=fetch,calm)
-	var parts := {"look": _look, "party": _party, "use": _use, "fetch": _fetch, "short": _short, "calm": _festival, "save": _save, "supply": _supply}
+	var parts := {"look": _look, "party": _party, "use": _use, "fetch": _fetch, "short": _short, "calm": _festival, "save": _save}
+	if supply:
+		parts = {"supply": _supply}
 	for k: String in parts:
 		if only == "" or k in only.split(","):
 			await (parts[k] as Callable).call(m)
-	print("HOMEWATER all well" if _bad == 0 else "HOMEWATER: %d things are wrong" % _bad)
+	var up := "ONEWELL" if supply else "HOMEWATER"
+	print(up + (" all well" if _bad == 0 else ": %d things are wrong" % _bad))
 
 # ---------- 0. what is seen and said of it ----------
 
