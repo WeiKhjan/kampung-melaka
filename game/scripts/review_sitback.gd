@@ -1,8 +1,9 @@
 class_name ReviewSitback
 extends RefCounted
-## --check=sitback: sitting back (Moments, Programme, Shots), as a player meets it. Best with --demo=city.
+## --check=sitback and --check=sitnight: sitting back (Moments, Programme, Shots), as a player meets it. Best with --demo=city.
+## Two checks of about the same length, so that neither comes near its time limit on a slow machine; together:
 ##   the way in is found by pressing what the main screen offers; the programme begins, with a line of words;
-##   ten minutes of it: at least four kinds of picture, never two of a kind running, near, middle and far in turn,
+##   ten minutes of it, five in each: at least four kinds of picture, never two of a kind running, near, middle and far in turn,
 ##   none shorter than 8 or longer than 30 seconds, nothing shown that is hidden, no place twice within three minutes,
 ##   the line fits a phone in all three languages and names what is shown;
 ##   a touch gives the screen back as it was, the camera too, and a drag leaves the view where the player took it;
@@ -26,11 +27,16 @@ var ui: UI
 var rig: CamRig
 var bad := PackedStringArray()
 var _pulse := 60.0
+var home := Vector3.ZERO   # where the player's view was left
 
-static func check(main: Node) -> void:
+static func check(main: Node, second := false) -> void:
 	var r := ReviewSitback.new()
 	r._begin(main)
-	await r._all()
+	if second:
+		await r._night()
+	else:
+		await r._evening()
+	r._end("SITNIGHT" if second else "SITBACK")
 
 func _begin(main: Node) -> void:
 	m = main
@@ -198,13 +204,19 @@ func _rules(l: Array, what: String) -> void:
 const TEXTS := ["tv_is", "tv_pair", "tv_group", "tv_at", "tv_day", "tv_fields", "tv_dawn", "tv_dusk", "tv_glim", "tv_rain", "tv_asleep", "tv_cross", "tv_carry", "tv_buffalo",
 	"tv_plough", "tv_stay", "tv_go", "sit_back", "sit_auto", "sit_tip"]
 
-func _all() -> void:
+func _town(hour: float) -> void:
 	_calm()
 	Prefs.sit_back = true
 	Prefs.told_sit = false
 	g.sky.raining = false
 	g.sky.next_rain = 99999.0
-	g.sky.t = float(m.arg("t", "0.38"))   # the afternoon: dusk, the night and the next morning all fall within the ten minutes
+	g.sky.t = float(m.arg("t", str(hour)))
+	home = g.find("istana").center() + Vector3(3.0, 0, 2.0)
+
+## --check=sitback: the words, the button, the way in, five minutes on a wide screen from the afternoon into the night,
+## "stay here", an event, and the kampung's dice.
+func _evening() -> void:
+	_town(0.38)
 	# ---- the words ----
 	for key: String in TEXTS:
 		if not L.T.has(key) or (L.T[key] as Array).size() != 3 or (L.T[key] as Array).has(""):
@@ -238,8 +250,6 @@ func _all() -> void:
 	ui.rebuild()
 	await _wait(3.0)   # (the town goes to its work)
 	# ---- the way in: found by pressing what the main screen offers ----
-	var ist := g.find("istana")
-	var home := ist.center() + Vector3(3.0, 0, 2.0)
 	rig.focus(home, 9.5)
 	rig.target = home
 	await _wait(0.5)
@@ -267,32 +277,12 @@ func _all() -> void:
 	print("SITBACK begins: a picture up %s, line '%s'" % [show.now != null, ui.tour_cap.text])
 	if show.now == null or ui.tour_cap.text == "" or not ui.tour_cap.visible:
 		bad.append("the programme does not begin")
-	# ---- ten minutes of it: half on a wide screen, half on a phone held upright; towards the end a shower comes ----
-	var secs := float(m.arg("secs", "600"))
+	# ---- five minutes of it on a wide screen, dusk and the first of the night among them ----
+	var secs := float(m.arg("secs", "300"))
 	_pulse = float(m.arg("pulse", "60"))
-	await _run(secs * 0.5)
-	m.get_window().size = Vector2i(390, 844)
-	await _run(secs * 0.3)
-	print("SITBACK after %.0f s: day %d, hour %.2f, the sky's night %.2f" % [secs * 0.8, g.day, g.sky.t, g.sky.night])
-	g.sky.next_rain = 0.5
-	await _run(secs * 0.2)
-	var l: Array = show.log.duplicate()   # (from the first picture on)
-	_print(l)
-	_rules(l, "ten minutes")
-	var kinds := {}
-	var tags := {"night": 0, "rain": 0}
-	for e: Dictionary in l:
-		if e["kind"] != "event":
-			kinds[e["kind"]] = true
-		if tags.has(e["tag"]):
-			tags[e["tag"]] += 1
-	if kinds.size() < 4:
-		bad.append("only %d kinds of picture in ten minutes" % kinds.size())
-	print("SITBACK pictures only the night gives: %d, only the rain: %d" % [tags["night"], tags["rain"]])
-	if secs >= 600.0 and (tags["night"] == 0 or tags["rain"] == 0):
-		bad.append("night or rain has no picture of its own")
-	g.sky.raining = false
-	g.sky.next_rain = 99999.0
+	await _run(secs)
+	print("SITBACK after %.0f s: day %d, hour %.2f, the sky's night %.2f" % [secs, g.day, g.sky.t, g.sky.night])
+	_programme(["night"] if secs >= 300.0 else [], "five minutes, wide")
 	# ---- "stay here" holds the picture past its time; pressed again, the programme goes on ----
 	var n0 := show.log.size()
 	ui._press(ui.tour_btn)
@@ -308,6 +298,7 @@ func _all() -> void:
 	var told := []
 	var hear := func(what: String, _line: String, _at: Vector3) -> void: told.append(what)
 	mo.special.connect(hear)
+	var ist := g.find("istana")
 	var far := Vector3(clampf(ist.center().x + 14.0, 4.0, Terrain.N - 4.0), 0, clampf(ist.center().z + 12.0, 4.0, Terrain.N - 4.0))
 	if rig.target.distance_to(far) < 10.0:
 		far = Vector3(clampf(ist.center().x - 14.0, 4.0, Terrain.N - 4.0), 0, clampf(ist.center().z - 12.0, 4.0, Terrain.N - 4.0))
@@ -346,6 +337,33 @@ func _all() -> void:
 	print("SITBACK choosing among %d things to see ('%s' it would be) leaves the dice alone: %s" % [c.size(), pick.key if pick != null else "", want == got])
 	if want != got or c.size() < 8:
 		bad.append("choosing a picture throws the kampung's dice, or finds hardly anything (%d)" % c.size())
+
+## --check=sitnight: five more minutes, on a phone held upright, from the night into the next morning with a shower towards
+## the end; then the ways out of it (a tap, a drag, its button), and how it begins by itself.
+func _night() -> void:
+	_town(0.75)
+	m.get_window().size = Vector2i(1280, 720)
+	await _wait(3.0)   # (the town goes to its evening)
+	rig.focus(home, 9.5)
+	rig.target = home
+	await _wait(0.5)
+	ui._press(ui.sit_btn)
+	await _wait(0.4)
+	if not mo.touring:
+		bad.append("the button of sitting back does not begin it")
+		ui.set_hidden(true)
+		mo.start_tour()
+	await _wait(2.5)
+	m.get_window().size = Vector2i(390, 844)
+	var secs := float(m.arg("secs", "300"))
+	_pulse = float(m.arg("pulse", "60"))
+	await _run(secs * 0.6)
+	print("SITBACK after %.0f s: day %d, hour %.2f, the sky's night %.2f" % [secs * 0.6, g.day, g.sky.t, g.sky.night])
+	g.sky.next_rain = 0.5
+	await _run(secs * 0.4)
+	_programme(["night", "rain"] if secs >= 300.0 else [], "five minutes, on a phone")
+	g.sky.raining = false
+	g.sky.next_rain = 99999.0
 	# ---- a touch gives everything back ----
 	var size := rig.vp_size()
 	var speed_was := ui.speed
@@ -438,9 +456,31 @@ func _all() -> void:
 	print("SITBACK back to playing by its button: sat back %s, and back %s" % [sat, not mo.touring and not ui.hidden])
 	if not sat or mo.touring or ui.hidden:
 		bad.append("the button for it does not lead back to playing")
+
+## What was shown since sitting back began: every picture printed, the rules asked of it, at least four kinds, and pictures
+## that only these hours or this weather give.
+func _programme(only: Array, what: String) -> void:
+	var l: Array = show.log.duplicate()   # (from the first picture on)
+	_print(l)
+	_rules(l, what)
+	var kinds := {}
+	var tags := {"night": 0, "rain": 0}
+	for e: Dictionary in l:
+		if e["kind"] != "event":
+			kinds[e["kind"]] = true
+		if tags.has(e["tag"]):
+			tags[e["tag"]] += 1
+	if kinds.size() < 4:
+		bad.append("only %d kinds of picture in %s" % [kinds.size(), what])
+	print("SITBACK pictures only the night gives: %d, only the rain: %d" % [tags["night"], tags["rain"]])
+	for t: String in only:
+		if tags[t] == 0:
+			bad.append("%s: no picture that only the %s gives" % [what, t])
+
+func _end(name: String) -> void:
 	for b: String in bad:
 		print("bad: ", b)
-	print("SITBACK %s" % ("all well" if bad.is_empty() else "%d things wrong" % bad.size()))
+	print("%s %s" % [name, "all well" if bad.is_empty() else "%d things wrong" % bad.size()])
 
 func _mouse(at: Vector2, down: bool) -> void:
 	var ev := InputEventMouseButton.new()

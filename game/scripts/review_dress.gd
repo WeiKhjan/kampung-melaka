@@ -138,7 +138,7 @@ static func works(g: Game, stall := true) -> Game.Bld:
 	return b
 
 ## The town lives on for so many days, by itself. `short`: of every day only from the afternoon to the end of the
-## evening's trade (a check has no time for more); the workshops then make about a quarter of what they make in a whole one.
+## evening's trade (a check has no time for more); the workshops then make about a sixth of what they make in a whole one.
 static func days(m: Node, n: float, short := false, pace := 18.0) -> void:
 	var g: Game = m.game
 	var till := g.day + int(n)
@@ -148,8 +148,8 @@ static func days(m: Node, n: float, short := false, pace := 18.0) -> void:
 		await Review._frame(m)
 		if short and g.sky.t > D.SLEEP_AT and g.sky.t < 0.98:
 			g.sky.t = 0.98
-		elif short and g.sky.t > 0.02 and g.sky.t < 0.36:
-			g.sky.t = 0.36
+		elif short and g.sky.t > 0.02 and g.sky.t < 0.42:
+			g.sky.t = 0.42
 		if g.day != each:
 			each = g.day
 			print("    day %d: %s sets, stock %s, dyed %d plain %d in the stores, %d fine fetched" % [each, str(g.stall.grades()), str(g.find(ClothStall.ID).stock) if g.find(ClothStall.ID) != null else "-", int(g.res["kain_celup"]), int(g.res["kain"]), g.stall.swaps])
@@ -794,9 +794,9 @@ static func _week(m: Node) -> void:
 	_bare(g)
 	g.selling.clear()
 	g.sky.speed = 1.0
-	g.sky.t = 0.36
-	for r: String in ["kain", "kain_celup"]:
-		g.res[r] = 0.0
+	g.sky.t = 0.42
+	g.res["kain"] = 12.0   # (plain cloth is there to be bought from the first evening; dyed cloth only as the Dye Yard makes it)
+	g.res["kain_celup"] = 0.0
 	var b := works(g)
 	_ok(b != null and g.find("celup") != null and g.find("tenun") != null, "loom, Dye Yard and stall stand and are staffed")
 	fill(b, [0, 0, 0])

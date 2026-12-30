@@ -524,8 +524,8 @@ func _ready() -> void:
 			await ReviewStock.check(self)
 			get_tree().quit()
 			return
-		if arg("check") == "homewater":   # every household's water jar (HomeWater)
-			await ReviewHomeWater.check(self)
+		if arg("check") in ["homewater", "onewell"]:   # every household's water jar (HomeWater); how many people one Well serves
+			await ReviewHomeWater.check(self, arg("check") == "onewell")
 			get_tree().quit()
 			return
 		if arg("check") == "wood":
@@ -692,8 +692,8 @@ func _ready() -> void:
 			return
 		if arg("small") != "":   # review: one kind of small animal out and under the camera, for a picture or a strip
 			await ReviewSmall.stage(self, arg("small"))
-		if arg("check") == "sitback":
-			await ReviewSitback.check(self)
+		if arg("check") in ["sitback", "sitnight"]:   # the first and the second half of it
+			await ReviewSitback.check(self, arg("check") == "sitnight")
 			get_tree().quit()
 			return
 		if arg("sitback") != "":   # review: one frame of every picture of a programme of sitting back, side by side
