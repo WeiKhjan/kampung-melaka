@@ -362,7 +362,7 @@ func _villager() -> Vector2:
 	var best := Vector2.INF
 	for u in g.agents.folk:
 		if u.node.visible:
-			var p := ui.rig.screen_of(Vector3(u.pos.x, 0.35, u.pos.y))
+			var p := ui.rig.screen_of(u.node.global_position + Vector3(0, 0.35, 0))   # (where they are seen, and where a tap finds them: the figure of somebody who walks comes a little after u.pos)
 			if p.distance_to(mid) < best.distance_to(mid):
 				best = p
 	return best if best != Vector2.INF and _land().grow(-16.0).has_point(best) else Vector2.INF
