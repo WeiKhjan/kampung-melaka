@@ -41,11 +41,40 @@ const FULL := 21.0
 const BIN := 30.0
 
 static func evening(f: Festival) -> Festival.Act:
+	if f.g.run != null:   # (none of it in a Cabaran, where every hand is counted)
+		return null
 	var a := Evening.new()
 	a.comms = KADAZAN
 	a.dress = "kadazan"
 	a.lay_out(f)
 	return Festival.about(a, "rice_home")
+
+## The middle of the best n by n tiles of open ground round a place: free, to be seen, and beside the paths rather than
+## on them, since everybody else goes home along those. `cost`: what else counts (a place -> what it costs).
+static func clear(f: Festival, near: Vector2, n: int, cost: Callable) -> Vector2:
+	var best := near
+	var least := 1e9
+	for j in range(maxi(1, int(near.y) - 9), mini(Terrain.N - n, int(near.y) + 7)):
+		for i in range(maxi(1, int(near.x) - 9), mini(Terrain.N - n, int(near.x) + 7)):
+			var c := Vector2(i + n * 0.5, j + n * 0.5)
+			var s: float = cost.call(c)
+			for q in n * n:
+				if s >= least:
+					break
+				@warning_ignore("integer_division")
+				var t := Vector2i(i + q % n, j + q / n)
+				if not f.free_at(Vector2(t.x + 0.5, t.y + 0.5)):
+					s += 8.0
+					continue
+				s += f.hidden(t.x, t.y) * 7.0 / (n * n) + (0.8 if f.g.occ.has(t) else 0.0)
+				for k in range(1, 4):   # (the mill at the edge of a rice field)
+					var by := t + Vector2i(k, k)
+					if f.g.occ.has(by) and f.g.occ[by].id == "sawah":
+						s += 1.1 / k
+			if s < least:
+				least = s
+				best = c
+	return best
 
 static func toward(a: Vector2, b: Vector2) -> float:
 	return atan2(b.x - a.x, b.y - a.y)
@@ -108,6 +137,7 @@ class Evening extends ActMarch.Way:
 		fore = 1.0 if (spot(stop("field")[3]) - field).dot(U) >= 0.0 else -1.0
 		eye = {"home": yard + D * 0.05, "field": field - D * 0.1, "bin": yard + D * 0.15}
 		solid = [[field, 0.5], [bin_at, 0.24], [gong_at, 0.2]]
+		tufts = [yard, bin_at, yard + D * 0.8, yard + D * 0.5 + U, yard + D * 0.5 - U, field, field + D * 0.7, field + U * 0.7, field - U * 0.7]
 		keep = [[field + D * 0.8, 0.7], [yard + D * 0.9, 0.6], [yard, 0.8]]
 		for s: float in [fore, -fore]:
 			fallen.append_array([field + U * s * 0.66 - D * 0.12, field + U * s * 0.76 + D * 0.24, field + U * s * 0.5 + D * 0.52])
@@ -122,7 +152,7 @@ class Evening extends ActMarch.Way:
 		var by := f.g.door(b) if b != null else f.hall_gate()
 		if b != null:
 			by = by.lerp(f.of(b).at(1.5, 1.5), 0.3)
-		field = _clear(by, func(q: Vector2) -> float: return q.distance_to(by))
+		field = RiceHome.clear(f, by, 3, func(q: Vector2) -> float: return q.distance_to(by))
 		var home := f.hall_gate()
 		var near := 1e9
 		for h in f.homes(KADAZAN):
@@ -131,33 +161,10 @@ class Evening extends ActMarch.Way:
 				near = q.distance_to(field)
 				home = q
 		var from := field.lerp(home, minf(1.0, 4.8 / maxf(home.distance_to(field), 0.1)))
-		yard = _clear(from, func(q: Vector2) -> float:
+		yard = RiceHome.clear(f, from, 3, func(q: Vector2) -> float:
 			var d := q.distance_to(field)
 			var cost := q.distance_to(from) * 0.6 + maxf(0.0, 4.0 - d) * 6.0 + maxf(0.0, d - 5.6) * 2.0
 			return cost + (30.0 if maxf(absf(q.x - field.x), absf(q.y - field.y)) < 3.0 else 0.0))
-
-	## The middle of the best three by three tiles of open ground round a place: free, to be seen, and beside the paths
-	## rather than on them, since everybody else goes home along those at this hour. `cost`: what else counts.
-	func _clear(near: Vector2, cost: Callable) -> Vector2:
-		var best := near
-		var least := 1e9
-		for j in range(maxi(2, int(near.y) - 7), mini(Terrain.N - 2, int(near.y) + 8)):
-			for i in range(maxi(2, int(near.x) - 7), mini(Terrain.N - 2, int(near.x) + 8)):
-				var c := Vector2(i + 0.5, j + 0.5)
-				var s: float = cost.call(c)
-				for q in 9:
-					if s >= least:
-						break
-					@warning_ignore("integer_division")
-					var t := Vector2i(i - 1 + q % 3, j - 1 + q / 3)
-					if not f.free_at(Vector2(t.x + 0.5, t.y + 0.5)):
-						s += 6.0 if q % 2 == 0 and q != 4 else 9.0
-						continue
-					s += f.hidden(t.x, t.y) * 0.8 + (0.8 if f.g.occ.has(t) else 0.0)
-				if s < least:
-					least = s
-					best = c
-		return best
 
 	# ---------- who does what ----------
 	func _score() -> void:
@@ -245,7 +252,7 @@ class Evening extends ActMarch.Way:
 	func build() -> void:
 		var turn := PI * 0.25
 		put(_one("corner"), field.x, field.y).rotation.y = turn
-		var sp := field + D * 0.13
+		var sp := field + U * fore * -0.3 + D * 0.02
 		put(_one("split"), sp.x, sp.y)
 		stalks = _lot("ear", 7)
 		ears = _lot("ear", 6)

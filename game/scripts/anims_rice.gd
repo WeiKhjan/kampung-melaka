@@ -25,7 +25,42 @@ static func install() -> void:
 	Anim.register("rice_cut", {"fn": _cut, "len": 2.6, "items": {"r": "rice_knife"}, "face": "focus"})
 	Anim.register("rice_tie", {"fn": _cut, "len": 2.6, "face": "calm"})
 	Anim.register("rice_glean", {"fn": _glean, "len": 3.0, "face": "calm"})
+	Anim.register("reap_ears", {"fn": _reap, "len": 9.6, "items": {"r": "rice_knife", "l": "padi_cut"}, "face": "focus"})
+	Anim.register("rice_fly", {"fn": _fly, "len": 1.6, "face": "happy"})
+	Anim.register("rice_sip", {"fn": _sip, "len": 4.0, "face": "calm"})
+	Anim.register("mipulos", {"fn": _mipulos, "len": 4.0, "lying": true, "face": "focus"})
 	Anim.register("one_gong", {"fn": _one_gong, "len": 2.0, "items": {"r": "gong_mallet"}, "face": "calm"})
+
+## How the people of a community harvest their rice: ear by ear with the knife in the palm, or with the sickle.
+static func harvest_of(comm: String) -> String:
+	return "reap_ears" if comm == "kadazan" else "harvest"
+
+## Ear by ear: the left hand steadies the stalks, the right goes to one, closes round it with the knife hidden in the
+## palm, and gives the ear to the left. After three of them a look at the ears, a grain rubbed between the fingers, a nod.
+static func _reap(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	var c := r.ph * 9.6
+	var look := Anim.hill(c, 7.1, 7.8, 8.9, 9.6)
+	var n := int(c / 2.4)
+	var u := c - n * 2.4 if n < 3 else 2.4
+	var to := smoothstep(0.1, 0.7, u) * (1.0 - smoothstep(1.15, 1.8, u))
+	var snip := Anim.hill(u, 0.75, 0.92, 1.0, 1.2)
+	var side := [0.02, -0.035, 0.05, 0.0][n] as float
+	AnimsCore._stand(p, _t * 0.6)
+	p[J.FOOT_L] = Vector3(0.01, 0, 0.03)
+	p[J.FOOT_R] = Vector3(-0.012, 0, -0.022)
+	p[J.HIPR].x += 0.12 * (1.0 - look)
+	p[J.HIPS] = Vector3(0, -0.012, -0.012 * (1.0 - look))
+	p[J.CHEST] += Vector3(0.24 * (1.0 - look) + 0.06 * to, side * 1.6 * to + 0.05 * look, 0)
+	p[J.HEAD] = Vector3(0.04 + 0.07 * look + 0.05 * look * sin(clampf(c - 8.2, 0.0, 0.6) * TAU / 0.6), 0.1 * look, 0.1 * look)
+	Anim.hand(p, L, Vector3(0.058, 0.196, 0.152).lerp(Vector3(0.035, 0.29, 0.15), look), ROOT, 0.35)
+	p[J.ITEM_L] = Vector3(0.12, 0, -0.1 + 0.2 * look)
+	var rest := Vector3(-0.02, 0.216, 0.142)
+	var ear := Vector3(-0.03 + side, 0.2, 0.225 - 0.02 * snip)
+	var rub := Vector3(0.012 + 0.006 * sin(c * 14.0), 0.318, 0.166)
+	Anim.hand(p, R, rest.lerp(ear, to).lerp(rub, look), ROOT, 0.4)
+	p[J.HND_R] = Vector3(0.35 + 0.35 * snip, 0, -0.25 * to)
+	if look > 0.5:
+		p[J.EXPR].x = 1.0
 
 # ---------- in file ----------
 
@@ -137,3 +172,102 @@ static func _one_gong(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -
 	Anim.hand(p, L, Vector3(0.05, 0.185, 0.105).lerp(q + Vector3(0.03, 0.03, -0.012), still), ROOT, 0.5)
 	p[J.HND_L] = Vector3(-1.0 * still, 0, 0)
 	p[J.HEAD] = Vector3(0.05 + 0.05 * hit, 0.1, 0.03 * sin(t * 0.8))
+
+# ---------- the dance ----------
+
+## Sumazau, led by the clock of the story, so that rows of dancers open their arms as one. cue.x 0..1: how far the arms
+## are open; cue.y: beats of 0.8 s, one small step to each; cue.z 0..1: one hand beside the mouth, for the call.
+## Men spread wide and roll their shoulders; women keep their elbows lower and their hands softer.
+static func _fly(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	var fly := smoothstep(0.0, 1.0, r.cue.x)
+	var cry := smoothstep(0.0, 1.0, r.cue.z)
+	var a := r.cue.y * PI
+	var s := sin(a)
+	var man := 0.0 if r.female else 1.0
+	var b := 0.5 - 0.5 * cos(a * 2.0)
+	p[J.HIPS] = Vector3(s * (0.012 + man * 0.004), -0.007 - b * 0.006 - man * 0.004 + 0.012 * fly, 0)
+	p[J.HIPR] = Vector3(0, s * 0.05, s * 0.045)
+	p[J.CHEST] = Vector3(0.02 - fly * 0.05 - cry * 0.1, -s * 0.05, -s * (0.07 + fly * 0.05))
+	p[J.HEAD] = Vector3(0.03 - fly * 0.05 - cry * 0.22, 0, s * 0.06)
+	var hl := maxf(0.0, -s)
+	var hr := maxf(0.0, s)
+	p[J.FOOT_L] = Vector3(0.002 + man * 0.01, hl * 0.014, 0)
+	p[J.LEG_L] = Vector3(maxf(hl * 0.6, 0.45 * fly), 0.15 + man * 0.15, 0.1 + man * 0.12)
+	p[J.FOOT_R] = Vector3(-0.002 - man * 0.01, hr * 0.014, 0)
+	p[J.LEG_R] = Vector3(maxf(hr * 0.6, 0.45 * fly), 0.15 + man * 0.15, 0.1 + man * 0.12)
+	var wave := sin(a - 0.5)
+	var late := sin(a - 1.7)
+	var swing := s * 0.4 * (1.0 - fly)
+	p[J.ARM_L] = Vector3(swing + 0.1, 0, 0.2 + fly * 0.9)
+	p[J.ARM_R] = Vector3(-swing + 0.1, 0, 0.2 + fly * 0.9)
+	p[J.ELB_L].x = 0.25
+	p[J.ELB_R].x = 0.25
+	var el := -0.02 + man * 0.2 + wave * 0.2
+	var ln := 0.172 + man * 0.018
+	Anim.reach(p, L, Vector3(0.093 + cos(el - s * 0.1) * ln, 0.288 + sin(el - s * 0.1) * ln, 0.035), fly, CHEST, 0.0)
+	Anim.reach(p, R, Vector3(-0.093 - cos(el + s * 0.1) * ln, 0.288 + sin(el + s * 0.1) * ln, 0.035), fly, CHEST, 0.0)
+	p[J.HND_L] = Vector3(0, 0, late * 0.75 * fly - 0.1)
+	p[J.HND_R] = Vector3(0, 0, late * 0.75 * fly - 0.1)
+	p[J.FACE] = Vector3(0.0, 0, 0.2)
+	p[J.EXPR].x = 1.0
+	if cry > 0.0:
+		Anim.reach(p, R, Vector3(-0.085, 0.365, 0.12), cry, HEAD, 0.6)
+		p[J.HND_R] = Vector3(0, 0.6 * cry, 0)
+		p[J.EXPR].x = 3.0
+		p[J.FACE] = Vector3(0, cry, 0.6 * cry)
+
+# ---------- round the jar ----------
+
+## Sitting before the jar with a straw to it. cue2: the end of the straw; cue.y 0..1: leaning to it, lips to the straw,
+## one hand steadying it, the other on the knee; cue.z: the open palm turned to the next one, -1 at the right, +1 at the left.
+static func _sip(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	AnimsCore._stand(p, t * 0.7)
+	var w := smoothstep(0.0, 1.0, r.cue.y)
+	var q := r.cue2
+	var a := atan2(q.x, maxf(q.z, 0.05))
+	var b := asin(clampf((Vector2(q.x, q.z).length() - 0.17) / 0.24, -0.1, 0.9)) * w
+	p[J.CHEST] += Vector3(0.05 + b, a * 0.5 * w, 0)
+	p[J.HEAD] = Vector3(-0.35 * b + 0.05 * w, a * 0.5 * w, 0)
+	var lady := r.skirt and r.female
+	var rl := Vector3(0.026, 0.112, 0.115) if lady else Vector3(0.075, 0.118, 0.1)
+	var rr := Vector3(-0.022, 0.12, 0.12) if lady else Vector3(-0.07, 0.122, 0.098)
+	Anim.hand(p, L, rl, ROOT, 0.35)
+	Anim.hand(p, R, rr.lerp(q + Vector3(-0.012, 0.012, 0.03), w), ROOT, 0.4)
+	var z := r.cue.z
+	if absf(z) > 0.01:
+		var side := L if z > 0.0 else R
+		var s := signf(z)
+		Anim.reach(p, side, Vector3(s * 0.2, 0.2, 0.12), absf(z), ROOT, 0.35)
+		p[J.HND_L if side == L else J.HND_R] = Vector3(0, 0, -s * 1.1 * absf(z))
+		p[J.HEAD].y += s * 0.5 * absf(z)
+		p[J.CHEST].y += s * 0.2 * absf(z)
+		p[J.EXPR].x = 5.0
+	if w > 0.6:
+		p[J.EXPR].x = 3.0
+		p[J.FACE].x = 0.5 * w
+
+# ---------- a game of strength ----------
+
+## Arm against arm (mipulos), two lying on their bellies face to face, an elbow each on the mat. cue2: where the hands
+## are locked together; cue.y 0..1: how hard it is; cue.z 0..1: it is decided, and both laugh.
+static func _mipulos(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var hard := r.cue.y
+	var joy := smoothstep(0.0, 1.0, r.cue.z)
+	var q := r.cue2
+	var s := sin(t * 21.0 + r.rnd(2) * 6.0) * 0.006 * hard
+	p[J.HIPS] = Vector3(0.0, 0.074 - Anim.HIP, -0.225)
+	p[J.HIPR] = Vector3(PI * 0.5 - 0.1, 0.0, 0.05 * sin(t * 1.3) * hard)
+	p[J.CHEST] = Vector3(-0.42 + 0.05 * sin(t * 9.0) * joy, 0.12 * q.x * 6.0 * hard, 0.0)
+	p[J.HEAD] = Vector3(-0.62 - 0.12 * joy, 0.0, 0.1 * sin(t * 1.9) * hard + 0.12 * sin(t * 7.0) * joy)
+	Anim.hand(p, R, q + Vector3(0.004, s, -0.008), ROOT, 0.75)
+	Anim.hand(p, L, Vector3(0.12, 0.022, -0.02), ROOT, 0.7)
+	p[J.LEG_L] = Vector3(0.9, 0.2, 0.0)
+	p[J.LEG_R] = Vector3(0.9, 0.2, 0.0)
+	p[J.FOOT_L] = Vector3(0.01, 0.02 * maxf(0.0, sin(t * 6.0)) * hard, 0)
+	p[J.FOOT_R] = Vector3(-0.01, 0.02 * maxf(0.0, -sin(t * 6.0)) * hard, 0)
+	if joy > 0.4:
+		p[J.EXPR].x = 5.0
+		p[J.FACE] = Vector3(0.7, 0.8, 0.5)
+	else:
+		p[J.EXPR].x = 0.0
+		p[J.FACE] = Vector3(0.25 * hard, 0.15 * hard, -0.4 * hard)

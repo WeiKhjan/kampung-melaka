@@ -22,7 +22,7 @@ const LID_Y := 0.302
 const SEVEN: Array[Vector2] = [Vector2(-0.165, 0.02), Vector2(-0.11, -0.03), Vector2(-0.055, 0.03), Vector2(0.0, -0.02), Vector2(0.055, 0.035), Vector2(0.11, -0.025), Vector2(0.165, 0.025)]
 const GONGS := 6
 const GONG_GAP := 0.34
-const GONG_BAR := 0.5
+const GONG_BAR := 0.42
 
 static var _cache := {}
 
@@ -76,13 +76,13 @@ static func split(b: MB) -> void:
 
 ## The upper part of a ripe stalk, from where it is cut: straw, and an ear that hangs over to +z.
 static func ear(b: MB) -> void:
-	b.tube(_v([Vector3(0, -0.012, 0), Vector3(0, 0.06, 0.002), Vector3(0, 0.115, 0.012)]), 0.0055, STRAW, MB.THATCH, 4, 0.004)
-	b.tube(_v([Vector3(0, 0.11, 0.01), Vector3(0, 0.142, 0.03), Vector3(0, 0.146, 0.056), Vector3(0, 0.12, 0.082), Vector3(0, 0.082, 0.092)]), 0.0125, GOLDEN, MB.THATCH, 5, 0.004)
+	b.tube(_v([Vector3(0, -0.012, 0), Vector3(0, 0.06, 0.002), Vector3(0, 0.115, 0.012)]), 0.0068, STRAW, MB.THATCH, 4, 0.005)
+	b.tube(_v([Vector3(0, 0.108, 0.01), Vector3(0, 0.148, 0.034), Vector3(0, 0.153, 0.066), Vector3(0, 0.122, 0.096), Vector3(0, 0.074, 0.106)]), 0.0165, GOLDEN, MB.THATCH, 5, 0.005)
 	for k in 7:   # grains that stand off it
 		var t := k / 6.0
-		var c := Vector3(0, 0.143 - 0.06 * t * t, 0.034 + 0.056 * t)
+		var c := Vector3(0, 0.151 - 0.066 * t * t, 0.036 + 0.066 * t)
 		var s := 1.0 if k % 2 == 0 else -1.0
-		b.sph(0.0085, c.x + s * 0.0105, c.y - 0.004, c.z, GOLDEN.lightened(0.1 * (k % 3)), MB.THATCH, Vector3(0.75, 1.3, 0.8), 5, 3)
+		b.sph(0.0115, c.x + s * 0.0135, c.y - 0.004, c.z, GOLDEN.lightened(0.1 * (k % 3)), MB.THATCH, Vector3(0.75, 1.3, 0.8), 5, 3)
 
 ## The knife that lies in the palm (linggaman): a short bar of wood across the hand, a small blade set in its edge.
 static func knife(b: MB) -> void:
@@ -150,3 +150,88 @@ static func lamp_stand(b: MB) -> void:
 		b.tube(_v([Vector3(cos(a) * 0.075, 0, sin(a) * 0.075), Vector3(cos(a) * 0.012, 0.25, sin(a) * 0.012), Vector3(-cos(a) * 0.032, 0.335, -sin(a) * 0.032)]), 0.0085, BAMBOO.darkened(0.1), MB.BAMBOO, 5, 0.0065)
 	b.torus(0.017, 0.005, 0, 0.255, 0, CANE.darkened(0.3), MB.ROPE, 8, 3)
 	b.lathe(PackedVector2Array([Vector2(0.001, 0.332), Vector2(0.03, 0.336), Vector2(0.044, 0.358), Vector2(0.04, 0.36), Vector2(0.001, 0.35)]), 0, 0, 0, Color(0.66, 0.38, 0.24), MB.CLAY, 11)
+
+# ---------- the six gongs ----------
+
+## The frame they hang from: its middle at the origin, the bar GONG_BAR up; the players stand behind it.
+static func gong_frame(b: MB) -> void:
+	var h := (GONGS * GONG_GAP + 0.1) * 0.5
+	for x: float in [-h, 0.0, h]:
+		b.cyl(0.016, 0.02, GONG_BAR + 0.03, x, 0, 0, ModelsBorneo.BELIAN, MB.WOOD, 7)
+		b.box(0.04, 0.026, 0.24, x, 0, 0, ModelsBorneo.BELIAN.darkened(0.15), MB.WOOD)
+		b.torus(0.021, 0.006, x, GONG_BAR - 0.006, 0, RED, MB.ROPE, 9, 3)
+	_rod(b, Vector3(-h - 0.07, GONG_BAR + 0.012, 0), Vector3(h + 0.07, GONG_BAR + 0.012, 0), 0.017, BAMBOO, MB.BAMBOO, 8)
+	for s: float in [-1.0, 1.0]:   # the ends of the bar bound with cloth in three colours
+		for k in 3:
+			b.cyl(0.0185, 0.0185, 0.018, s * (h + 0.022 + 0.018 * k), GONG_BAR + 0.012, 0, [RED, ModelsBorneo.GOLD, DARK][k], MB.COTTON, 8, Vector3(0, 0, -PI * 0.5))
+
+static func _rod(b: MB, a: Vector3, c: Vector3, r: float, col: Color, mat := MB.WOOD, seg := 6) -> void:
+	b.tube(_v([a, c]), r, col, mat, seg)
+
+## One of them, of full size, hung from the origin: its boss to -z, where the player stands, its hollow side to +z.
+const GONG_R := 0.135
+const GONG_C := -0.19         # the middle of it, below the bar
+static func gong(b: MB) -> void:
+	var bronze := ModelsMat.BRONZE
+	for s: float in [-1.0, 1.0]:
+		_rod(b, Vector3(s * 0.05, 0.01, 0), Vector3(s * 0.066, GONG_C + GONG_R * 0.86, 0), 0.005, RED, MB.ROPE, 5)
+	# the face with its boss, towards the player
+	b.lathe(PackedVector2Array([Vector2(GONG_R * 0.94, -0.034), Vector2(GONG_R, 0.0), Vector2(GONG_R * 0.94, 0.014), Vector2(GONG_R * 0.36, 0.018), Vector2(GONG_R * 0.28, 0.042), Vector2(0.002, 0.05)]), 0, GONG_C, 0, bronze, MB.GOLD, 20, Vector3(-PI * 0.5, 0, 0), 0.05)
+	# from behind: the rim, the inside of it, and the hollow of the boss
+	b.torus(GONG_R * 0.95, 0.009, 0, GONG_C, 0.033, bronze.lightened(0.12), MB.GOLD, 20, 4, Vector3(PI * 0.5, 0, 0))
+	Models._w_disc(b, Vector3(0, GONG_C, 0.012), Vector3(0, 0, 1), GONG_R * 0.93, bronze.darkened(0.16), MB.GOLD, 20)
+	b.torus(GONG_R * 0.62, 0.0035, 0, GONG_C, 0.013, bronze.darkened(0.35), MB.GOLD, 18, 3, Vector3(PI * 0.5, 0, 0))
+	Models._w_disc(b, Vector3(0, GONG_C, 0.0145), Vector3(0, 0, 1), GONG_R * 0.32, bronze.darkened(0.5), MB.GOLD, 14)
+	b.torus(GONG_R * 0.32, 0.006, 0, GONG_C, 0.014, bronze.lightened(0.05), MB.GOLD, 14, 4, Vector3(PI * 0.5, 0, 0))
+
+## How large gong k is (0 the smallest), and where it hangs along the bar: the deepest at the left hand of the row.
+static func gong_size(k: int) -> float:
+	return lerpf(0.72, 1.12, k / 5.0)
+static func gong_x(k: int) -> float:
+	return (2.5 - k) * GONG_GAP
+
+# ---------- the one jar ----------
+
+const JAR := 1.04
+const JAR_TOP := 0.292 * JAR
+const STRAW_R := 0.235        # how far from the middle of the jar the mouth end of a straw is...
+const STRAW_Y := 0.332        # ... and how high
+const SEATS: Array[float] = [-2.62, -1.57, -0.34]     # where the three sit round it: angle from +x towards +z
+
+static func jar(b: MB) -> void:
+	ModelsBorneo._tajau(b, 0, 0.012, 0, JAR, Color(0.42, 0.25, 0.14), 0, true)
+	for a: float in SEATS:   # straws of thin bamboo, bent over the rim to each of them
+		var o := Vector3(cos(a), 0, sin(a))
+		b.tube(_v([Vector3(0, 0.16, 0) - o * 0.02, Vector3(0, JAR_TOP + 0.02, 0) + o * 0.035, Vector3(0, STRAW_Y + 0.05, 0) + o * 0.1, Vector3(0, STRAW_Y + 0.035, 0) + o * 0.18, Vector3(0, STRAW_Y, 0) + o * STRAW_R]), 0.0062, BAMBOO.lightened(0.1), MB.BAMBOO, 5, 0.0052)
+
+## The mat the guests sit on, a half round behind the jar.
+static func jar_mat(b: MB) -> void:
+	ModelsBorneo._mat(b, 0, 0.004, -0.26, 1.36, 0.86, Color(0.84, 0.69, 0.44), RED.darkened(0.1))
+	for k in 5:
+		ModelsMat._gem(b, -0.46 + 0.23 * k, -0.26, 0.07, 0.11, 0.0212, RED.darkened(0.2))
+
+static func gourd(b: MB) -> void:   # a bottle gourd of water, lying in two hands; its neck to +z
+	b.lathe(PackedVector2Array([Vector2(0.001, -0.066), Vector2(0.036, -0.056), Vector2(0.052, -0.02), Vector2(0.04, 0.014), Vector2(0.02, 0.036), Vector2(0.024, 0.058), Vector2(0.014, 0.082), Vector2(0.011, 0.082), Vector2(0.001, 0.07)]), 0, 0, 0, Color(0.8, 0.56, 0.24), MB.PEEL, 12, Vector3(PI * 0.5, 0, 0))
+	b.torus(0.0205, 0.004, 0, 0, 0.036, DARK.lightened(0.1), MB.ROPE, 9, 3, Vector3(PI * 0.5, 0, 0))
+
+static func stream(b: MB) -> void:   # water that falls, 1 long down from the origin
+	b.cyl(0.005, 0.0075, 1.0, 0, -1.0, 0, Color(0.72, 0.86, 0.92), MB.GLAZE, 6)
+
+static func leaf(b: MB) -> void:   # laid over the rim
+	for s: float in [-1.0, 1.0]:
+		Models._w_poly(b, _v([Vector3(0, 0.004, -0.055), Vector3(s * 0.022, 0.0, -0.01), Vector3(s * 0.012, 0.002, 0.045), Vector3(0, 0.0, 0.075)]), Color(0.34, 0.6, 0.24).darkened(0.08 if s > 0.0 else 0.0), MB.PEEL, Vector3.UP)
+
+static func fruit(b: MB) -> void:   # a plate of bananas and rambutans, for whoever does not drink of the jar
+	b.lathe(PackedVector2Array([Vector2(0.001, 0.006), Vector2(0.07, 0.006), Vector2(0.092, 0.024), Vector2(0.086, 0.024), Vector2(0.001, 0.012)]), 0, 0, 0, CANE, MB.WEAVE, 14)
+	for k in 4:
+		var x := -0.045 + 0.022 * k
+		b.tube(_v([Vector3(x, 0.024, -0.045), Vector3(x + 0.004, 0.036, -0.01), Vector3(x, 0.03, 0.032)]), 0.011, Color(0.95, 0.78, 0.2), MB.PEEL, 6, 0.006)
+	for k in 5:
+		b.sph(0.016, 0.038 + 0.02 * (k % 2), 0.03 + 0.018 * float(k > 3), -0.036 + 0.021 * k, Color(0.82, 0.18, 0.14), MB.PEEL, Vector3.ONE, 7, 5)
+
+# ---------- arm against arm ----------
+
+static func arm_mat(b: MB) -> void:   # long along x: two lie on it, face to face
+	ModelsBorneo._mat(b, 0, 0.004, 0, 1.3, 0.42, Color(0.8, 0.64, 0.38), DARK.lightened(0.12))
+	for k in 5:
+		ModelsMat._gem(b, -0.4 + 0.2 * k, 0, 0.06, 0.09, 0.0212, RED.darkened(0.25))

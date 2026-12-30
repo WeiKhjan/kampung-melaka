@@ -7,12 +7,16 @@ extends RefCounted
 ##   --natural=1 (nothing is jumped: they come walking; the seconds count from the call), --event=1 (as the camera frames it).
 
 const STEP := 1.0 / 20.0
-const HOURS := {"home": 0.445}
+const HOURS := {"home": 0.445, "dance": 0.3, "gongs": 0.25, "jar": 0.48, "arms": 0.25}
 
 static func make(m: Node, id: String) -> Festival.Act:
 	var f: Festival = m.game.fest
 	match id:
 		"home": return RiceHome.evening(f)
+		"gongs": return RiceFeast.gongs(f)
+		"jar": return RiceFeast.jar(f)
+		"arms": return RiceFeast.arms(f)
+		"dance": return FestActs.dance(f, f.hall(), "sumazau", ["kadazan"], 8, 9)
 	return null
 
 static func run(m: Node, secs: float) -> void:
@@ -85,6 +89,11 @@ static func strip(m: Node, spec: String, file: String) -> void:
 		for q in n:
 			if q > 0:
 				run(m, float(s[3]))
+			if m.arg("cues") != "" and tale != null:   # what each figure is told
+				for r: String in tale.role:
+					var p := tale.part(r)
+					if p != null:
+						print("RICE %s %.1f %s %s %s" % [r, tale.clock, p.anim, p.u.anim, str((p.u.node.get_meta(&"rig") as Anim.Rig).cue)])
 			m.rig.target = Vector3(a.mid.x + (float(s[6]) if s.size() > 6 else 0.0), 0, a.mid.z + (float(s[7]) if s.size() > 7 else 0.0))
 			m.rig._has_goal = false
 			m.rig.zoom = float(s[4]) if s.size() > 4 and s[4] != "" else 3.2
