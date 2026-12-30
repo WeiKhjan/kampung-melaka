@@ -319,8 +319,8 @@ class Jar extends Yard:
 		var q := at(u, d)
 		return Vector3(q.x, y, q.y)
 	func build() -> void:
-		one("jar_mat", 0, 0)
-		one("jar", 0, 0, 0.012)
+		one("jar_mat", 0, 0, 0.014)
+		one("jar", 0, 0, 0.022)
 		gourd = one("gourd", -0.62, 0.52)
 		water = one("stream", 0, 0)
 		leaf = one("leaf", 0, 0)
@@ -410,7 +410,7 @@ class Arms extends Yard:
 		var m := v.at(c.x, c.y)
 		mid = Vector3(m.x, 0, m.y)
 	func build() -> void:
-		one("arm_mat", 0, Z)
+		one("arm_mat", 0, Z, 0.014)
 	## How far the hands are down, -1 (to the left of the player) .. 1; and how hard it goes.
 	func lean(u: float, n: int) -> float:
 		var win := WON[n % WON.size()]

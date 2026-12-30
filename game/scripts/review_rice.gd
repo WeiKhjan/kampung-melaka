@@ -2,7 +2,7 @@ class_name ReviewRice
 extends RefCounted
 ## Pictures of Kaamatan, moment by moment (RiceHome, RiceFeast; tools, never in play).
 ##   --rice=home:52:8:2:2.4   scene : first second : pictures : seconds between them [: zoom [: hour [: dx [: dz]]]], ...
-##   scenes: home (the eve). The first second may be a stop of the march and a second there: field+12, bin-3.
+##   scenes: home (the eve), gongs, jar, arms (the day), dance (the plain sumazau at the hall). The first second may be a stop of the march and a second there: field+12, bin-3.
 ##   --rice=ears:0:4:2.4:1.6 : somebody of the community at the ripe field, with the knife in the palm.
 ##   Each becomes one image, <shot>-<number>.png; --cols --cw --ch: how it is laid out; --rain=1, --low=1 (Saver),
 ##   --natural=1 (nothing is jumped: they come walking; the seconds count from the call), --event=1 (as the camera frames it).
