@@ -68,7 +68,7 @@ The game already knew one rule: Muslims do not work where rice wine is made or p
 - **Rice wine and betel in Sabah.** Tapai and lihing as hospitality are described mostly around Kaamatan [19]; betel
   (*moginggat*) as a social habit of older Dusun women [21]. Both are shown as an offer at the door, not as a ritual.
 
-## Before the ruler (the Sultan's Birthday only)
+## Before the ruler
 
 On one day of the year the Sultan walks through the kampung, and the player may walk as him (`court.gd`). Nobody
 is made to bow by a rule of the game: it is a treat, and it is never part of a Cabaran run. What people do then:
@@ -83,7 +83,10 @@ is made to bow by a rule of the game: it is a treat, and it is never part of a C
 | An elder | The same bow as their people's, slower and not as deep. A walking stick is put by where the bow wants both hands; an old Kadazan-Dusun or Iban who has one bows leaning on it. | `ry_stick` |
 | Warriors and guards | The weapon grounded, the head bowed; they do not leave their watch. | `ry_guard` |
 
-- The sembah is kept for this one day and this one person: in the lane, on every other day, nobody makes it.
+- The sembah is kept for this one person: on this day, and where he passes on a feast day in the litter or on the
+  royal elephant (`outing.gd`; the same bows, and the people step aside first). In the lane, otherwise, nobody makes it.
+- White over the ruler and yellow over the family are the umbrellas of a feast day's outing; no villager carries either.
+  The ruler, the family and those who serve them have no names, and nothing comical happens to them.
 - The bows of the other four communities are the everyday greetings of this page made deeper and held longer. They are
   a choice of the game: no source was found for how each community of a 15th-century port greeted the ruler in the
   street, and none is claimed. Nothing here is a rite of any faith; nobody prostrates.

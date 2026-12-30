@@ -5,14 +5,17 @@ extends RefCounted
 ## yellow umbrella of the family; the one who guides the elephant, astride its neck with the knees behind the ears; the
 ## keeper on foot with the steps on the shoulder.
 ##
-## The bearers are led from outside (Chars.set_cue): x = 0 crouching under the poles on the ground .. 1 standing with them.
+## The bearers are led from outside (Chars.set_cue): x = 0 crouching under the poles on the ground .. 1 standing with
+## them; z > 0: y is the round of their legs, the same for all four, whatever way each of them has gone in a bend.
 
 const J := Anim.J
 const L := Anim.L
 const R := Anim.R
 const BOTH := Anim.BOTH
 const CHEST := Anim.CHEST
-const STEP := 0.4          # tiles a bearer covers in one round of two steps, at their size (small gliding steps)
+const TREAD := 0.056       # half a step of a bearer, and the part of the round a foot is on the ground
+const GROUND := 0.62
+const STEP := 2.0 * TREAD / GROUND * 1.05   # tiles the litter goes in one round of two steps of theirs (a bentara is 1.05)
 const POLE := 0.338        # the pole over the ground, on the shoulder of a bearer who stands (their own measure)
 const LOW := 0.215         # ... and while they crouch under it
 
@@ -37,8 +40,11 @@ static func pole(up: float, ph := 0.0, go := 0.0) -> float:
 
 ## The pole on the right shoulder: small gliding steps, the back straight, a hand laid on the pole.
 static func _bear(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> void:
-	AnimsFest._same_foot(r, k)
-	var a := AnimsFest._tread(p, r, 0.05, 0.014, 0.66)
+	if r.cue.z > 0.0:
+		r.ph = r.cue.y
+	else:
+		AnimsFest._same_foot(r, k)
+	var a := AnimsFest._tread(p, r, TREAD, 0.016, GROUND)
 	var q := clampf(r.vel / 0.1, 0.0, 1.0)
 	var s := sin(a)
 	var low := 1.0 - clampf(r.cue.x, 0.0, 1.0)

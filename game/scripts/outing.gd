@@ -20,15 +20,16 @@ const ELEPHANT_FROM := 5
 const NO_COURT := ["rajang", "kinabatangan", "niah"]
 const NO_ELEPHANT := ["kinabalu"]
 const QUIET := ["sultan", "qingming", "ghost"]      # the birthday has a day of its own (Court); the dead are left in peace
-const START := 0.05              # the hour they set out at the earliest ...
+const START := -0.015            # the hour they get ready at the earliest: first light ...
 const LATE := 0.2                # ... and at the latest: later than that they stay at home for the day
-const HOME_BY := 0.47            # from here on nothing new is begun
+const HOME_BY := 0.44            # from here on nothing new is begun: no bath, no way to the feast
 const NIGHT := 0.6               # whoever is still out then is home at once
-const STAY := 42.0               # seconds the ruler stays at the feast
+const STAY := 28.0               # seconds the ruler stays at the feast
 const BATH := 44.0               # seconds the elephant is in the water
-const LONGEST := 40.0            # tiles: a longer way than this is not gone
+const LONGEST := 36.0            # tiles: a longer way than this is not gone
+const FAR := 24.0                # ... and if the hall is nearer than so far a feast, they go there: the day is to be long enough for the bath
 
-const PACE := 0.27               # tiles a second, the litter and the elephant: unhurried
+const PACE := {"litter": 0.27, "gajah": 0.34}      # tiles a second: unhurried
 const HURRY := 0.42              # ... going home because there is trouble
 const EASE := 0.16               # how gently they set off and stop (tiles a second, each second)
 const TURN := 0.42               # radians a second, turning on the spot
@@ -37,12 +38,12 @@ const FRONT := {"litter": 0.56, "gajah": 0.32}      # the points of the two that
 const REAR := {"litter": 0.56, "gajah": 0.36}
 const STEPS_AT := 0.73           # the foot of the steps, from the middle line of the elephant to its left
 
-const ASIDE := {"litter": 0.62, "gajah": 0.64}      # how far from their middle line people stand aside
-const ASIDE_FOOT := 0.42         # ... and from those who walk before and behind
-const ASIDE_AHEAD := 1.9         # they begin to so many tiles before it comes
-const ASIDE_PACE := 0.5          # tiles a second
+const ASIDE := {"litter": 0.6, "gajah": 0.62}       # how far from their middle line people stand aside
+const ASIDE_FOOT := 0.45         # ... and from those who walk behind
+const ASIDE_AHEAD := 2.3         # they begin to so many tiles before it comes
+const ASIDE_PACE := 0.6          # tiles a second
 const KIDS := 4                  # children at the water (Saver: 2)
-const KID_FAR := 16.0
+const KID_FAR := 24.0             # tiles: from no further than this
 
 static var ALWAYS := false       # checks: people make way and the elephant is posed although nothing is drawn
 
@@ -375,7 +376,7 @@ func _try() -> void:
 	var h := f.hour()
 	if h < START:
 		return
-	if h > (LATE if _from_save < 2 else HOME_BY - 0.1):
+	if h > (LATE if _from_save < 2 else HOME_BY):
 		done = 3
 		why = "late" if why == "" else why
 		return
@@ -512,7 +513,9 @@ func _best(gr: AStarGrid2D, near: Vector2, r: int, dist: PackedInt32Array, cost:
 
 ## A smooth line through the middles of the tiles from one place to another, along the roads.
 func _way(gr: AStarGrid2D, from: Vector2, to: Vector2) -> PackedVector2Array:
-	var ids := gr.get_id_path(_tile(from), _tile(to))
+	return _smooth(gr.get_id_path(_tile(from), _tile(to)), from, to)
+
+static func _smooth(ids: Array[Vector2i], from: Vector2, to: Vector2) -> PackedVector2Array:
 	var raw := PackedVector2Array()
 	for q in ids:
 		raw.append(Vector2(q.x + 0.5, q.y + 0.5))
@@ -573,13 +576,13 @@ func _plan(k: String) -> bool:
 		var l := _way(gr, fore, spot)
 		if l.is_empty() or length(l) > LONGEST:
 			continue
-		if way.is_empty() or length(way) < 5.0:
+		if way.is_empty() or length(way) < 5.0 or (length(way) > FAR and length(l) < length(way) and length(l) > 7.0):
 			way = l
 			goal = spot
 			post_face = (mid - spot).normalized() if mid.distance_to(spot) > 0.5 else Vector2(0, 1)
 	if way.is_empty():
 		return false
-	if length(way) < 9.0:   # next door: they go round by the main road, so that the kampung sees them
+	if length(way) < 13.0:   # close by: they go round by the main road, so that the kampung sees them
 		_longer(gr, dist)
 	# from where the litter and the elephant come: near the forecourt, out of the camera's sight
 	var c2 := ist.center()
@@ -593,9 +596,9 @@ func _plan(k: String) -> bool:
 				continue
 			var n := dist[j * Terrain.N + i]
 			var p := Vector2(i + 0.5, j + 0.5)
-			if n < 0 or n > 26 or p.distance_to(fore) < 1.5:
+			if n < 0 or n > 14 or p.distance_to(fore) < 1.5:
 				continue
-			var w := minf(f.hidden(i, j), 2.5) + (back.x - p.x + back.y - p.y) * 0.25 - n * 0.04 + (0.5 if _open(gr, q) else 0.0)
+			var w := minf(f.hidden(i, j), 2.5) + (back.x - p.x + back.y - p.y) * 0.25 - n * 0.15 + (0.5 if _open(gr, q) else 0.0)
 			if w > bs:
 				bs = w
 				lair = p
@@ -606,33 +609,33 @@ func _plan(k: String) -> bool:
 
 func _longer(gr: AStarGrid2D, dist: PackedInt32Array) -> void:
 	var best := way
-	var most := 16.0
+	var bs := -1e9
 	var n := 0
 	for b in g.blds:
 		if b.id != "jalan":
 			continue
 		var q := Vector2i(b.i, b.j)
 		var steps := dist[q.y * Terrain.N + q.x]
-		if steps < 4 or steps > 10 or gr.is_point_solid(q):
+		if steps < 5 or steps > 15 or gr.is_point_solid(q):
 			continue
 		n += 1
-		if n % 5 != 0:   # (a few of them are enough)
+		if n % 4 != 0 or n > 200:   # (some of them are enough)
 			continue
-		var p := Vector2(q) + Vector2(0.5, 0.5)
-		var one := _way(gr, fore, p)
-		var two := _way(gr, p, goal)
-		if one.size() < 2 or two.size() < 2:
+		var one := gr.get_id_path(_tile(fore), q)
+		var two := gr.get_id_path(q, _tile(goal))
+		if one.size() < 3 or two.size() < 3 or one.size() + two.size() > 22:
 			continue
-		# not there and back by the same road
-		var t0 := one[one.size() - 1] - one[one.size() - 2]
-		var t1 := two[1] - two[0]
-		if t0.normalized().dot(t1.normalized()) < 0.5:
-			continue
-		var ln := length(one) + length(two)
-		if ln < most and ln > length(best):
-			best = one
-			best.append_array(two.slice(1))
-	way = best
+		var twice := 0   # not there and back by the same road
+		for k in two:
+			twice += int(one.has(k))
+		var w := float(one.size() + two.size()) - twice * 6.0
+		if twice <= 2 and w > bs:
+			bs = w
+			var ids := one.slice(0, one.size() - 1)
+			ids.append_array(two)
+			best = _smooth(ids, fore, goal)
+	if length(best) > length(way):
+		way = best
 
 ## A shallow bank with room beside it: [the last dry spot, the way in].
 func _find_water(gr: AStarGrid2D, dist: PackedInt32Array) -> void:
@@ -766,6 +769,8 @@ func _add(what: String, variant: int, part_: String, ahead: float, side: float, 
 	w.u.state = "court"
 	if part_ == "guide":
 		guide = w.u
+	elif part_.begins_with("bear"):
+		Chars.set_seed(w.u.node, Court.SERIAL)   # (the four are renewed in the same picture, also from afar)
 	walkers.append(w)
 
 func _walker(part_: String) -> Walker:
@@ -810,6 +815,7 @@ func clear() -> void:
 		put_away()
 	_put_back()
 	wave.clear()
+	_look = 0.0
 	last = ""
 	day = -1
 	done = 0
@@ -855,6 +861,7 @@ func _go(what: String) -> void:
 			l.reverse()
 			_set_line(l)
 		"away", "wash_back":
+			done = 3   # (the ruler is home: the rest of it need not be made up for)
 			_set_line(_way(grid_for(kind), P if what == "away" else water, lair))
 			if line.size() < 2:
 				put_away()
@@ -924,7 +931,7 @@ func _no_posts() -> void:
 func _act(dt: float) -> void:
 	match st:
 		"come":
-			if _travel(dt, PACE):
+			if _travel(dt, float(PACE[kind])):
 				_go("mount")
 		"mount", "board":
 			_mount(dt)
@@ -932,7 +939,7 @@ func _act(dt: float) -> void:
 			if not told and s > 1.0:
 				told = true
 				g.toast.emit(t("note_" + kind), 0)
-			if _travel(dt, PACE):
+			if _travel(dt, float(PACE[kind])):
 				_go("land")
 		"land":
 			_alight(dt)
@@ -940,7 +947,7 @@ func _act(dt: float) -> void:
 			if clock > STAY:
 				_go("board")
 		"back":
-			if _travel(dt, PACE if not hurry else HURRY):
+			if _travel(dt, float(PACE[kind]) if not hurry else HURRY):
 				if hurry:
 					put_away()
 					done = 3
@@ -949,19 +956,19 @@ func _act(dt: float) -> void:
 		"home":
 			_alight(dt)
 		"away":
-			if _travel(dt, PACE if not hurry else HURRY):
-				if kind == "gajah" and not hurry and water != Vector2.INF and g.fest.hour() < HOME_BY - 0.12 and not g.sky.raining and yields() == "":
+			if _travel(dt, float(PACE[kind]) if not hurry else HURRY):
+				if kind == "gajah" and not hurry and water != Vector2.INF and g.fest.hour() < HOME_BY and not g.sky.raining and yields() == "":
 					_strip()
 					_go("wash_go")
 				else:
 					put_away()
 		"wash_go":
-			if _travel(dt, PACE):
+			if _travel(dt, float(PACE[kind])):
 				_go("wash")
 		"wash":
 			_wash(dt)
 		"wash_back":
-			if _travel(dt, PACE if not hurry else HURRY):
+			if _travel(dt, float(PACE[kind]) if not hurry else HURRY):
 				put_away()
 
 ## Trouble, or night: whoever rides is taken home at a brisker step, whoever is on foot goes in at once.
@@ -1341,8 +1348,8 @@ func _people(dt: float) -> void:
 			var sp := minf(top, maxf(v * 1.02, 0.12) + far * 1.3)
 			if w.part in ["ruler", "white", "kin", "yellow"] and w.post != Vector2.INF:
 				sp = minf(sp, 0.4)
-			var q := u.pos + d / far * minf(far, sp * dt)
-			q += _round(q, w)
+			var by := _around(u.pos, to, w) - u.pos   # (round the litter or the elephant, not through it)
+			var q := u.pos + by.limit_length(sp * dt)
 			var gone := q - u.pos
 			u.pos = q
 			if far > 0.05 and gone.length_squared() > 0.000001:
@@ -1366,28 +1373,46 @@ func _people(dt: float) -> void:
 		u.at += dt
 		if u.sl != u.lift:
 			u.sl = move_toward(u.sl, u.lift, dt)
-		if u.node.visible and u.seen and not Agents.HEADLESS:
-			Chars.pose(u.node, u.anim, u.at)
+		if u.node.visible and (ALWAYS or (u.seen and not Agents.HEADLESS)):
+			Chars.pose_lod(u.node, u.anim, u.at, 0 if ALWAYS else -1)
 		a._place(u)
 		u.node.position.y = _ground(u.pos)
 	for w in walkers:   # (nobody is seen before they have come out)
 		if w.out and not w.u.node.visible:
 			w.u.node.visible = true
 
-## They walk round the litter and the elephant, not through them.
-func _round(p: Vector2, w: Walker) -> Vector2:
+## They walk round the litter and the elephant, not through them: where to go next on the way to a place.
+func _around(p: Vector2, to: Vector2, w: Walker) -> Vector2:
+	if w.part == "ruler" and kind == "litter":   # (he gets in and out in front, where it is open)
+		return to
+	var box := Vector2(0.44, 0.94) if kind == "litter" else Vector2(0.45, 0.92)
 	var f := Vector2(sin(H), cos(H))
-	var half := 0.74 if kind == "litter" else 0.72
-	var r := 0.44 if kind == "litter" else 0.46
-	var d := p - P
-	var y := d.dot(f)
-	var x := d.dot(Vector2(f.y, -f.x))
-	if absf(y) > half + 0.2 or absf(x) > r:
-		return Vector2.ZERO
-	if w.part == "ruler" and kind == "litter" and y > 0.2:
-		return Vector2.ZERO
-	var sd := signf(x) if absf(x) > 0.02 else 1.0
-	return Vector2(f.y, -f.x) * (sd * r - x) * 0.25
+	var l := Vector2(f.y, -f.x)
+	var a0 := Vector2((p - P).dot(l), (p - P).dot(f))
+	var b0 := Vector2((to - P).dot(l), (to - P).dot(f))
+	if not _crosses(a0, b0, box):
+		return to
+	var best := to
+	var bd := 1e9
+	for c: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var q := (box + Vector2(0.06, 0.06)) * c
+		if _crosses(a0, q, box) or a0.distance_to(q) < 0.03:
+			continue
+		var n := a0.distance_to(q) + q.distance_to(b0) + (1.0 if _crosses(q, b0, box) else 0.0)
+		if n < bd:
+			bd = n
+			best = P + l * q.x + f * q.y
+	return best
+
+## Does the way from one place to another lead through this box about the middle? (Not if one of them is in it.)
+static func _crosses(p: Vector2, q: Vector2, box: Vector2) -> bool:
+	if (absf(p.x) < box.x and absf(p.y) < box.y) or (absf(q.x) < box.x and absf(q.y) < box.y):
+		return false
+	for k in range(1, 12):
+		var c := p.lerp(q, k / 12.0)
+		if absf(c.x) < box.x and absf(c.y) < box.y:
+			return true
+	return false
 
 func _bearer(w: Walker, dt: float) -> void:
 	var u := w.u
@@ -1404,13 +1429,10 @@ func _bearer(w: Walker, dt: float) -> void:
 		w.wait = move_toward(w.wait, 0.0, dt / 1.2)
 	u.node.rotation = Vector3(0, H, 0)
 	u.anim = w.go if w.wait < 0.5 else "ry_stand"
-	Chars.set_cue(u.node, Vector3(up, 0, 1))
+	Chars.set_cue(u.node, Vector3(up, _phase, 1))   # (all on the same foot, whatever each of them has walked)
 	u.at += dt
-	if u.node.visible and u.seen and not Agents.HEADLESS:
-		var r: Anim.Rig = u.node.get_meta(&"rig")
-		if w.wait < 0.5:
-			r.ph = _phase          # all on the same foot, whatever each of them has walked
-		Chars.pose(u.node, u.anim, u.at)
+	if u.node.visible and (ALWAYS or (u.seen and not Agents.HEADLESS)):
+		Chars.pose_lod(u.node, u.anim, u.at, 0 if ALWAYS else -1)
 	a._place(u)
 	u.node.position.y = _ground(u.pos)
 
@@ -1451,8 +1473,8 @@ func _put_on(u: Agents.Unit, tr: Transform3D) -> void:
 
 func _pose(u: Agents.Unit, dt: float) -> void:
 	u.at += dt
-	if u.node.visible and u.seen and not Agents.HEADLESS:
-		Chars.pose(u.node, u.anim, u.at)
+	if u.node.visible and (ALWAYS or (u.seen and not Agents.HEADLESS)):
+		Chars.pose_lod(u.node, u.anim, u.at, 0 if ALWAYS else -1)
 
 ## The litter, the elephant and what is on it, where they are now.
 func _carry(dt: float) -> void:
@@ -1505,7 +1527,7 @@ func _wash(dt: float) -> void:
 		drops = Drops.new()
 		add_child(drops)
 	var now: Array = BATHING[mini(_bath, BATHING.size() - 1)]
-	if clock == dt or part == 0:
+	if part == 0:
 		part = 1
 		clock = 0.0
 	var what := str(now[0])
@@ -1534,7 +1556,7 @@ func _wash(dt: float) -> void:
 
 ## The children who come to look: whoever is free and not far. They stay on the dry side, a few steps off.
 func _children(dt: float) -> void:
-	if st == "wash_go" and kids.is_empty() and total() - s < 7.0 and part == 0:
+	if st == "wash_go" and kids.is_empty() and total() - s < 11.0 and part == 0:
 		part = 1
 		_call_kids()
 	for e: Array in kids.duplicate():
@@ -1558,9 +1580,12 @@ func _children(dt: float) -> void:
 func _call_kids() -> void:
 	var into := water + water_in * _wade()
 	var l: Array = []
+	var was := wave.state
+	wave.state = "walk"   # (from their games as well: an elephant in the water is better)
 	for u: Agents.Unit in a.kin:
 		if u.age == 0 and u.pos.distance_to(water) < KID_FAR and u.pack == "" and u.seat == "" and wave._free(u):
 			l.append(u)
+	wave.state = was
 	l.sort_custom(func(x: Agents.Unit, y: Agents.Unit) -> bool:
 		var dx := x.pos.distance_squared_to(water)
 		var dy := y.pos.distance_squared_to(water)
@@ -1573,6 +1598,9 @@ func _call_kids() -> void:
 			spots.append(p)
 	for k in mini(mini(l.size(), spots.size()), 2 if Prefs.low else KIDS):
 		var u: Agents.Unit = l[k]
+		if wave.bows.has(u):
+			wave._release(wave.bows[u], true)
+		a.kith._leave_scene(u)
 		u.director = self   # (Agents lets go of them at its next step: then they set out)
 		kids.append([u, spots[k], false])
 
@@ -1591,36 +1619,71 @@ func _free_kids() -> void:
 func _make_way(dt: float) -> void:
 	if Agents.HEADLESS and not ALWAYS:
 		return
-	var pts := PackedVector2Array()
-	var rad := PackedFloat32Array()
-	if kind != "":
-		var from := s - 0.9
-		var to := s + 0.9 + (ASIDE_AHEAD if v > 0.02 or st in ["go", "back", "come", "away", "wash_go", "wash_back"] else 0.0)
-		if turning or not st in ["go", "back", "come", "away", "wash_go", "wash_back"]:
-			var f := Vector2(sin(H), cos(H))
-			for k in range(-3, 4):
-				pts.append(P + f * k * 0.3)
-				rad.append(float(ASIDE[kind]))
-		else:
-			var d := from
-			while d <= to:
-				pts.append(at(d))
-				rad.append(float(ASIDE[kind]))
-				d += 0.3
-		for w in walkers:
-			if w.out and not w.part.begins_with("bear") and w.u.node.visible and w.u.pos.distance_to(P) > 0.6:
-				pts.append(w.u.pos)
-				rad.append(ASIDE_FOOT if w.moving else 0.3)
+	var rings := _rings()
 	for l: Array[Agents.Unit] in a._everyone:
 		if is_same(l, wave.list):
 			continue
 		for u: Agents.Unit in l:
-			_step_aside(u, pts, rad, dt)
+			_step_aside(u, rings, dt)
 	for u: Variant in shoved.keys():
 		if not is_instance_valid(u) or (u as Agents.Unit).gone:
 			shoved.erase(u)
 
-func _step_aside(u: Agents.Unit, pts: PackedVector2Array, rad: PackedFloat32Array, dt: float) -> void:
+## The room they need, now and on the next tiles of the way: [x, y, radius], one after another.
+func _rings() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if kind == "":
+		return out
+	var body := float(ASIDE[kind])
+	var beside: Array[Walker] = []
+	for w in walkers:
+		if w.out and not w.part.begins_with("bear") and w.side > 0.45 and w.post == Vector2.INF and not (w.part == "guide" and astride):
+			beside.append(w)
+	var going := not turning and st in ["go", "back", "come", "away", "wash_go", "wash_back"]
+	if going:
+		var d := s - 2.6
+		while d <= s + ASIDE_AHEAD:
+			var p := at(d)
+			if d < s:   # those who walk behind
+				out.append(Vector3(p.x, p.y, ASIDE_FOOT))
+			else:
+				_ring_body(out, p, _dir(d), body, beside)
+			d += 0.35
+		_ring_heralds(out)
+	else:
+		if turning and v <= 0.0 and st in ["go", "back"]:   # it turns about: so far its head and its tail reach
+			out.append(Vector3(P.x, P.y, 1.08))
+		_ring_body(out, P, Vector2(sin(H), cos(H)), body, beside)
+	for w in walkers:
+		if w.out and not w.part.begins_with("bear") and w.u.node.visible and w.u != guide and (w.u != ruler or (not riding and k_ride <= 0.0)):
+			out.append(Vector3(w.u.pos.x, w.u.pos.y, 0.38 if w.moving else 0.3))
+	return out
+
+func _ring_body(out: Array[Vector3], p: Vector2, f: Vector2, r: float, beside: Array[Walker]) -> void:
+	for k: float in [-0.45, 0.1, 0.62]:
+		out.append(Vector3(p.x + f.x * k, p.y + f.y * k, r))
+	for w in beside:
+		var q := p + f * w.ahead + Vector2(f.y, -f.x) * w.side
+		out.append(Vector3(q.x, q.y, 0.4))
+
+## The heralds before them, a little further on.
+func _ring_heralds(out: Array[Vector3]) -> void:
+	for w in walkers:
+		if w.ahead > 1.0 and w.out:
+			for k: float in [0.4, 0.8]:
+				var c := at(s + w.ahead + k)
+				var d := _dir(s + w.ahead + k)
+				out.append(Vector3(c.x + d.y * w.side, c.y - d.x * w.side, 0.4))
+
+static func _clear(p: Vector2, rings: Array[Vector3]) -> bool:
+	for c in rings:
+		var x := p.x - c.x
+		var y := p.y - c.y
+		if x * x + y * y < c.z * c.z:
+			return false
+	return true
+
+func _step_aside(u: Agents.Unit, rings: Array[Vector3], dt: float) -> void:
 	if u.node == null or not is_instance_valid(u.node):
 		return
 	var was: Array = shoved.get(u, [])
@@ -1631,41 +1694,40 @@ func _step_aside(u: Agents.Unit, pts: PackedVector2Array, rad: PackedFloat32Arra
 	if not was.is_empty() and base.is_equal_approx(was[0]):
 		base -= Vector3((was[1] as Vector2).x, 0, (was[1] as Vector2).y)   # (nobody has placed them since: not twice)
 	var old: Vector2 = was[1] if not was.is_empty() else Vector2.ZERO
+	var want: Vector2 = was[2] if not was.is_empty() else Vector2.ZERO
+	var next := float(was[3]) - dt if not was.is_empty() else 0.0
 	var p := Vector2(base.x, base.z)
-	var want := Vector2.ZERO
-	if not far:
-		var near := -1
-		var bd := 1e9
-		for k in pts.size():
-			var q := pts[k].distance_to(p) - rad[k]
-			if q < bd:
-				bd = q
-				near = k
-		if near >= 0 and bd < 0.0:
-			want = _off(p, near, pts, rad, old)
+	if far or _clear(p, rings):
+		want = Vector2.ZERO
+	elif (want == Vector2.ZERO or not _clear(p + want, rings)) and next <= 0.0:
+		want = _off(p, rings, old)
+		next = 0.25   # (looked for a few times a second, not in every picture)
 	var now := old.move_toward(want, ASIDE_PACE * dt)
-	if now == Vector2.ZERO:
+	if now == Vector2.ZERO and want == Vector2.ZERO:
 		if not was.is_empty():
 			shoved.erase(u)
 			u.node.position = base
 		return
 	u.node.position = base + Vector3(now.x, 0, now.y)
-	shoved[u] = [u.node.position, now]
+	shoved[u] = [u.node.position, now, want, next]
 
-## How far somebody has to go to be clear of the way: square to it, to the side they stand on, or the other where a wall is.
-func _off(p: Vector2, k: int, pts: PackedVector2Array, rad: PackedFloat32Array, old: Vector2) -> Vector2:
-	var along := Vector2(sin(H), cos(H))
-	if k + 1 < pts.size() and pts[k + 1].distance_to(pts[k]) < 0.4:
-		along = (pts[k + 1] - pts[k]).normalized()
-	elif k > 0 and pts[k].distance_to(pts[k - 1]) < 0.4:
-		along = (pts[k] - pts[k - 1]).normalized()
-	var nrm := Vector2(along.y, -along.x)
-	var lat := (p - pts[k]).dot(nrm)
-	var sd := signf(old.dot(nrm)) if old.length_squared() > 0.0025 else (signf(lat) if absf(lat) > 0.04 else 1.0)
-	var out := nrm * (sd * rad[k] - lat)
-	if old.length_squared() <= 0.0025 and not g.fest.free_at(p + out) and g.fest.free_at(p + nrm * (-sd * rad[k] - lat)):
-		out = nrm * (-sd * rad[k] - lat)
-	return out
+## The shortest way out of the room they need, on free ground, rather to the side one has already gone to.
+func _off(p: Vector2, rings: Array[Vector3], old: Vector2) -> Vector2:
+	var best := old
+	var bs := 1e9
+	for k in 16:
+		var d := Vector2.from_angle(k * TAU / 16.0)
+		for n in range(1, 15):
+			var o := d * (n * 0.1)
+			var w := o.length() + o.distance_to(old) * 0.8
+			if w >= bs:
+				break
+			if _clear(p + o, rings):
+				if g.fest.free_at(p + o):
+					bs = w
+					best = o
+				break
+	return best
 
 ## Everybody is where they really are again.
 func _put_back() -> void:
