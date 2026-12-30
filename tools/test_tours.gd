@@ -195,7 +195,15 @@ func _lodge(g: Game, t: Tours, id: String) -> void:
 	_check(astray == "", "%s: led parties keep to land and water too" % id if astray == "" else astray)
 	_check(b.sold >= 10.0 and t.guided >= 4, "%s: the visitors pay (%d gold from %d visitors)" % [id, int(b.sold), t.guided])
 	_check(t.guides_out() <= b.workers, "%s: no more parties led than there are guides" % id)
-	# the evening: a led party stays
+	# the evening: a led party stays. It is a party on its round that the lodge keeps (one that has seen everything
+	# and is on its way down to the boat goes home). On a large land a round takes nearly as long as the day above, and
+	# by luck every guide may be bringing a party back just now: then the day goes on until the next one is met
+	var late := 0
+	while late < 3000 and not _on_round(t):
+		t.tick(0.1)
+		late += 1
+		g.sky.raining = false
+		g.sky.night = 0.0
 	var before := b.sold
 	g.sky.t = 0.5
 	g.sky.night = 0.5
@@ -285,6 +293,13 @@ func _lodge(g: Game, t: Tours, id: String) -> void:
 	_check(t.guides_out() == 0, "%s: without a lodge nobody is led (%d guides out)" % [id, t.guides_out()])
 	_check(t.parties.is_empty(), "%s: by night everybody has gone home (%d parties left)" % [id, t.parties.size()])
 	print("%s: lodge at %s, %d parties led, %d gold, %d stayed the night, %d outings" % [id, at, led, int(b.sold), t.stayed, t.outings])
+
+## Is a party with a guide still on its round (not yet on its way back to the boat)?
+func _on_round(t: Tours) -> bool:
+	for p: Tours.Party in t.parties:
+		if p.guide != null and not p.stay and p.at < p.plan.size():
+			return true
+	return false
 
 func _astray(g: Game, p: Tours.Party, was: String) -> String:
 	if was != "":

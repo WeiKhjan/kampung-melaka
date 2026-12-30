@@ -42,6 +42,12 @@ static func check(m: Node) -> PackedStringArray:
 			a._drop_load(u)
 			u.state = "idle"
 			u.timer = 0.0
+	# ...and no load waiting on the camp's own pile: with the stores kept low below, one of the four would carry that
+	# home before anything else (Agents._from_pile) and come to the plot from the stores, and PLOT is the time of four
+	var lies := g.stock_of(camp, g.piles.good(camp))
+	if lies >= g.piles.unit(camp) - 0.01:
+		g.pickup(camp, g.piles.good(camp), lies)
+	print("FELL the camp: %d woodcutters, %.0f wood on its pile put by" % [camp.workers, lies if lies >= g.piles.unit(camp) - 0.01 else 0.0])
 	var near: Array = []
 	for j in Terrain.N:
 		for i in Terrain.N:
