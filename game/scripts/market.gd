@@ -38,7 +38,7 @@ const SPOTS := {
 	"kedai": [[1.9, 1.45, -90.0], [1.9, 2.1, -90.0], [1.9, 0.8, -90.0]],
 	"gerai_kain": ClothStall.SPOTS,
 }
-const KEEP_AT := {"tukar": 0.84}   # the keeper comes along the counter (this z) to whoever is buying
+const KEEP_AT := {"tukar": Vector2(0.79, ModelsMarket.KEEP_Y)}   # the keeper comes along the counter (this z, standing this high) to whoever is buying
 
 class Visit:
 	var b: Game.Bld
@@ -490,8 +490,9 @@ func _answer(v: Visit, k: Agents.Unit, anim: String, secs: float, more := "") ->
 	var from := a._local(v.b, k.pos)
 	var line := "%s %.1f" % [anim, secs]
 	if KEEP_AT.has(v.b.id):
-		from = Vector2(snappedf(clampf(to.x, 0.72, 1.28), 0.02), KEEP_AT[v.b.id])
-		line += " %.2f,%.2f" % [from.x, from.y]
+		var keep: Vector2 = KEEP_AT[v.b.id]
+		from = Vector2(snappedf(clampf(to.x, 0.72, 1.28), 0.02), keep.x)
+		line += " %.2f,%.2f,%.2f" % [from.x, from.y, keep.y]
 	line += " f%d" % (roundi(rad_to_deg(atan2(to.x - from.x, to.y - from.y)) / 5.0) * 5)
 	a._start_beat(k, v.b, Life.chore([line + more], 0))
 

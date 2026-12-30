@@ -149,6 +149,7 @@ static func rumah_api(b: MB, v := 0) -> void:
 		ModelsDecor._bar(b, Vector3(1.0 + cos(a) * 0.145, ty + 0.13, 1.0 + sin(a) * 0.145), Vector3(1.0 + cos(a) * 0.185, ty + 0.27, 1.0 + sin(a) * 0.185), 0.011, iron, 3, im)
 	b.torus(0.172, 0.013, 1.0, ty + 0.235, 1.0, trim if v > 0 else iron, MB.GOLD if v > 0 else MB.IRON, 12, 4)
 	Models._w_flame(b, 1.0, ty + 0.2, 1.0, 1.35 + 0.12 * v)
+	b.smoke(1.0, ty + 0.42, 1.0, Smoke.HEARTH, 0.5, 0.6)
 	for k in 5:   # tongues licking up round it
 		var a := TAU * k / 5.0 + 0.5
 		b.lathe(ModelsDecor._pts([0.03, 0, 0.044, 0.05, 0.0, 0.16 + 0.03 * (k % 2)]), 1.0 + cos(a) * 0.095, ty + 0.2, 1.0 + sin(a) * 0.095, Color(1.0, 0.55 + 0.12 * (k % 2), 0.14), MB.FLAME, 4)

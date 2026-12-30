@@ -218,7 +218,7 @@ func _push(dt: float) -> void:
 		man.vel = 0.0
 		man.node.rotation.y = lerp_angle(man.node.rotation.y, H, 1.0 - exp(-dt * 6.0))
 		if st > 1.5 / _fast():
-			m.first("raft", func() -> Vector3: return Vector3(P.x, 0.0, P.y) if not done and state <= MOOR else Vector3.INF)
+			m.first("raft", self, func() -> Vector3: return Vector3(P.x, 0.0, P.y) if not done and state <= MOOR else Vector3.INF)
 			_enter(FLOAT)
 
 func _float(dt: float) -> void:

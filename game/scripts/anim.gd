@@ -238,6 +238,7 @@ class Rig extends RefCounted:
 	var sit := -1          # seat given by Chars.set_seat (CROSSED .. LEGS_OUT), -1 = on its feet
 	var cue2 := Vector3.ZERO  # a second point for two people who act together (Customs): the bowed head, the feet
 	var cue := Vector3.ZERO   # for animations led from outside (Chars.set_cue): "angle" reads a bite, the pull, the catch held up
+	var tidy := false      # at a counter: the hoe or the basket they came with is put by
 	var bowl := false      # holds a rice bowl and chopsticks at mealtimes
 	var hurt := 0          # the sign of a wound worn (AnimsHurt): with a sling the left arm lies in it whatever is played
 	var armed := false     # own item stays sheathed except for fighting

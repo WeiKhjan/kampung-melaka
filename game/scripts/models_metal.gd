@@ -128,6 +128,7 @@ static func plunger(b: MB) -> void:
 static func furnace(b: MB, x: float, z: float, r: float, tap: float, seg := 12) -> void:
 	b.lathe(PackedVector2Array([Vector2(r * 1.06, 0), Vector2(r, 0.05), Vector2(r * 0.97, 0.14), Vector2(r * 0.84, 0.25), Vector2(r * 0.68, FIRE_Y), Vector2(r * 0.52, FIRE_Y), Vector2(r * 0.5, FIRE_Y - 0.05)]), x, 0, z, CLAY, MB.CLAY, seg)
 	b.torus(r * 0.6, 0.012, x, FIRE_Y - 0.004, z, BAKED, MB.CLAY, seg, 4)   # the rim, burnt dark
+	b.smoke(x, FIRE_Y - 0.03, z, Smoke.FURNACE, 4.2 * r)
 	b.cyl(r * 0.5, r * 0.5, 0.004, x, FIRE_Y - 0.05, z, Color(0.95, 0.34, 0.08), MB.FIRE, 10)   # the bed of coals, deep in the mouth
 	for k in 7:
 		var a := k * 2.4
@@ -294,7 +295,7 @@ static func _relau(b: MB, lvl: int) -> void:
 		b.tube(PackedVector3Array([Vector3(FURN.x + 0.14, 0.06, FURN.z - 0.04), Vector3(FURN.x + 0.28, 0.06, FURN.z - 0.09)]), 0.02, CLAY.darkened(0.06), MB.CLAY, 6)
 	casting_floor(b)
 	if lvl >= 2:   # more moulds: a second bed, filled when the first is full
-		b.box(0.14, 0.012, 0.36, 1.68, 0.0, 1.84, SAND, MB.EARTH, Vector3.ZERO, 0.1)
+		b.box(0.14, 0.018, 0.36, 1.68, 0.0, 1.84, SAND, MB.EARTH, Vector3.ZERO, 0.1)
 		for k in 2 + (lvl - 2):
 			mould(b, 1.68, 1.74 + 0.1 * k)
 	old = Models._h_in(b, TROUGH.x, 0, TROUGH.z, -PI * 0.5)   # (along z, its spout at the back)

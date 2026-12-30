@@ -9,6 +9,10 @@ const LEAST_CHIP := 38.0  # a face, a chip or a picture that answers a tap (a li
 ## finger, or a word cut in a button. `edge` is what nothing may stick out of. Returns one line for each.
 static func inside(on: Control, edge: Rect2) -> PackedStringArray:
 	var bad := PackedStringArray()
+	var names := {}   # of the buildings, the communities and the heroes: these are read whole, or a player cannot tell two of them apart
+	for k: String in L.T:
+		if k.begins_with("b_") or k.begins_with("c_") or k.begins_with("h_"):
+			names[L.t(k)] = true
 	for c: Control in on.find_children("*", "Control", true, false):
 		if not c.is_visible_in_tree() or c.is_queued_for_deletion() or c is ScrollBar:
 			continue
@@ -24,6 +28,11 @@ static func inside(on: Control, edge: Rect2) -> PackedStringArray:
 		if c is Label and (c as Label).text != "" and (c as Label).autowrap_mode == TextServer.AUTOWRAP_OFF and not (c as Label).clip_text and (c as Label).text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING:
 			if c.get_minimum_size().x > r.size.x + 1.0:
 				bad.append("%s is cut: %d in %d" % [word, c.get_minimum_size().x, r.size.x])
+		var room := UI.word_room(c) if c is Button and (c as Button).clip_text else (r.size.x if c is Label and (c as Label).clip_text and names.has((c as Label).text) else INF)
+		for line: String in ("" if room == INF else str(c.get("text"))).split("\n", false):
+			var need := c.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x
+			if need > room + 1.5:
+				bad.append("%s is cut: “%s” needs %d and has %d" % [word, line, need, room])
 	return bad
 
 static func _slides_sideways(c: Control, on: Control) -> bool:
@@ -279,6 +288,19 @@ static func steps(m: Node, who: Agents.Unit, rec: Dictionary) -> PackedStringArr
 			g.run = null
 	ui.notch = Vector2.ZERO
 	L.lang = 1
+	# ---- a folding phone on its side, nearly square: the bars of the game keep to the screen and off each other ----
+	m.get_window().size = Vector2i(1172, 1078)
+	ui.rebuild()
+	ui._vp = Vector2.ZERO
+	ui._leave_title()
+	await _wait(m, 4)
+	if ui.top.get_global_rect().intersects(ui.btn_box.get_global_rect()):
+		bad.append("on a folding phone the figures lie over the buttons at the top")
+	ui.start_place("bunga")   # (a decoration: the widest bar)
+	await _wait(m, 4)
+	if not ui.root.get_viewport_rect().grow(1.0).encloses(ui.place_bar.get_global_rect()):
+		bad.append("on a folding phone the bar for placing is off the screen: %s of %s" % [ui.place_bar.get_global_rect(), ui.root.get_viewport_rect().size])
+	ui.cancel_place()
 	m.get_window().size = up
 	ui.rebuild()
 	ui._vp = Vector2.ZERO

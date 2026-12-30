@@ -778,7 +778,7 @@ func _make_node(b: Bld) -> void:
 		cm.render_priority = -1
 		pm.material = cm
 		cs.mesh = pm
-		cs.position = Vector3(plan.x * 0.5, 0.012, plan.y * 0.5)
+		cs.position = Vector3(plan.x * 0.5, CONTACT_Y, plan.y * 0.5)
 		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(cs)
 	var glow := glow_of(b.id)
@@ -845,12 +845,18 @@ func yards() -> void:
 		m.mesh = Models.mesh(id)
 		m.position = Vector3(at.x, 0, at.y)
 		b.node.add_child(m)
+		Smoke.hang(m, m.mesh, false)
 
 ## The community whose piece stands beside this house ("" for none).
 func yard_of(b: Bld) -> String:
 	var n: Node = b.node.get_node_or_null("yard") if b.node != null else null
 	return str(n.get_meta("id")).trim_prefix("sisi_") if n != null else ""
 
+## The soft shade under a building lies on the grass, beneath every floor a building brings (theirs begin at 0.004), and the light
+## of its lamps between two heights nobody lays a floor at. In one plane with a floor the two flicker as the view moves
+## (tools/test_buildings.gd looks at it).
+const CONTACT_Y := 0.002
+const POOL_Y := 0.033
 static var _contact: Shader
 static func _contact_shader() -> Shader:
 	if _contact == null:
@@ -875,7 +881,7 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 	var lights: Array = model.get_meta(&"lights", [])
 	for i in range(-1, lights.size()):
 		var floor_light := i == -1
-		var at: Vector3 = Vector3(plan.x * 0.5, 0.03, plan.y * 0.5) if floor_light else lights[i][0]
+		var at: Vector3 = Vector3(plan.x * 0.5, POOL_Y, plan.y * 0.5) if floor_light else lights[i][0]
 		var radius := 0.0 if floor_light else clampf(0.21 + lights[i][1] * 1.45, 0.22, 0.68)
 		var tint: Color = Color.WHITE if floor_light else lights[i][2]
 		var base := verts.size()
@@ -1410,9 +1416,10 @@ func food_net() -> float:
 		var def: Dictionary = D.B[b.id]
 		if b.workers <= 0:
 			continue
-		if b.id == "pemburu" or out_res(b) in D.FOOD:
+		var makes := out_res(b)
+		if b.id == "pemburu" or makes in D.FOOD:
 			n += day_rate(b)
-		elif out_res(b) == "makanan":
+		elif makes == "makanan":
 			n += day_rate(b) * D.MEAL_FEEDS
 		if def.has("in") and (b.prog > 0.0 or has_inputs(b)):   # food used up as an ingredient
 			var per := day_rate(b) / maxf(1.0, batch(b))
@@ -1432,6 +1439,34 @@ func food_days() -> float:
 	if n >= 0.0:
 		return 99.0
 	return food() / (-n * DaySky.DAY_LEN / 60.0)
+
+## food_days() >= days, for what is asked many times a step (SiteStock.wanted: every worker beside a pile). Most of the
+## time the stores would last that long even if nothing at all were brought in: that is soon said (only the kitchens
+## that use food up are gone through), and only when it is not so, the whole town is.
+func food_lasts(days: float) -> bool:
+	var most := pop * D.EAT * rule("eat")   # what is eaten and used up at the most
+	for id: String in _kitchens():
+		for b: Bld in ways.kind(id):
+			if b.workers > 0:
+				most += day_rate(b) / maxf(1.0, batch(b)) * float(_uses_food[id])
+	if food() > days * most * DaySky.DAY_LEN / 60.0 * 1.001:
+		return true
+	return food_days() >= days
+
+static var _uses_food := {}   # the workshops that use up food -> how much of it for one batch at the most
+static func _kitchens() -> Dictionary:
+	if _uses_food.is_empty():
+		for id: String in D.B:
+			var n := 0.0
+			var alt := 0.0
+			if D.B[id].has("in"):
+				for r: String in D.B[id]["in"]:
+					n += float(D.B[id]["in"][r]) if r in D.FOOD else 0.0
+				for r: String in D.B[id].get("any", {}):
+					alt = maxf(alt, float(D.B[id]["any"][r]) if r in D.FOOD else 0.0)
+			if n + alt > 0.0:
+				_uses_food[id] = n + alt
+	return _uses_food
 
 # ---------- roads and delivery ----------
 # Goods wait at the work site (up to D.STOCK_BATCHES batches) until one of its own workers carries a batch to the

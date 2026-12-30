@@ -775,7 +775,7 @@ static func _celup(b: MB, lvl: int) -> void:
 	basket(b, 0.1, 0, 1.24, 0.075, Color(0.26, 0.44, 0.3))
 	basket(b, 0.1, 0, 1.06, 0.065, Color(0.36, 0.14, 0.2))
 	for k in 4:
-		b.box(0.16, 0.012, 0.035, 0.74, 0.012 * k, 1.1 + 0.01 * k, Color(0.5, 0.26, 0.18).darkened(0.08 * (k % 2)), MB.WOOD, Vector3(0, 0.3 * k - 0.4, 0))
+		b.box(0.16, 0.012, 0.035, 0.74, 0.007 + 0.012 * k, 1.1 + 0.01 * k, Color(0.5, 0.26, 0.18).darkened(0.08 * (k % 2)), MB.WOOD, Vector3(0, 0.3 * k - 0.4, 0))
 	# ---- the lines (their cloths: ClothScene)
 	for l: Vector3 in LINES:
 		drying_line(b, l, lvl)

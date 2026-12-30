@@ -529,7 +529,7 @@ static func _rest(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
 		Anim.hand(p, BOTH, Vector3(0.055, 0.155, 0.1), CHEST, 0.3)
 		p[J.ITEM_R] = Vector3(0.9, 0.4, 0.5)
 		return
-	match r.rest:
+	match r.rest if not r.tidy else "idle":
 		"staff":   # leaning on the shaft
 			Anim.hand(p, R, Vector3(-0.152, 0.176, 0.055), ROOT, 0.25)
 			if r.own == "hoe":

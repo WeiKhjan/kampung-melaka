@@ -256,7 +256,7 @@ static func _stake(b: MB, v: int, x: float, big: bool) -> void:
 			Models._h_loft(b, 0.075, 0.075, 0.075, 0.075, 0.018, x, 0.33, 0, WL, MB.WOOD)
 			Models._h_loft(b, 0.075, 0.075, 0.0, 0.0, 0.07, x, 0.348, 0, WL, MB.WOOD)
 		2:
-			b.box(0.18, 0.33, 0.18, x, 0, 0, BRICKC.lightened(0.05), MB.BRICK, Vector3.ZERO, 0.1)
+			b.box(0.184, 0.33, 0.184, x, 0, 0, BRICKC.lightened(0.05), MB.BRICK, Vector3.ZERO, 0.1)
 			b.box(0.225, 0.035, 0.225, x, 0.33, 0, LIME, MB.PLASTER)
 			if big:
 				b.lathe(_pts([0.05, 0, 0.035, 0.025, 0.06, 0.07, 0.0, 0.13]), x, 0.365, 0, LIME.darkened(0.04), MB.LIMEWASH, 7)
@@ -326,8 +326,8 @@ static func gate(b: MB, variant: int, mask := 0) -> void:
 				b.box(0.15, 0.78, 0.17, s * (hw + 0.03), 0, 0, BRICKC, MB.BRICK, Vector3.ZERO, 0.1)
 				b.box(0.19, 0.07, 0.21, s * (hw + 0.03), 0, 0, GRANITE, MB.STONE)
 				b.box(0.19, 0.04, 0.21, s * (hw + 0.03), 0.6, 0, LIME, MB.PLASTER)
-			b.box(0.86, 0.11, 0.17, 0, 0.74, 0, LIME, MB.PLASTER, Vector3.ZERO, 0.1)
-			Models._h_card(b, 0.5, 0.075, 0, 0.757, 0.088, Color(0.12, 0.44, 0.48), MB.CARVE, 1.4)
+			b.box(0.86, 0.11, 0.18, 0, 0.74, 0, LIME, MB.PLASTER, Vector3.ZERO, 0.1)
+			Models._h_card(b, 0.5, 0.075, 0, 0.757, 0.095, Color(0.12, 0.44, 0.48), MB.CARVE, 1.4)
 			b.roof(0.98, 0.22, 0.5, 0, 0.85, 0, Color(0.76, 0.36, 0.24), false, 0.3, 0.05, 0.03, 0.04, MB.TILE, true, LIME, 0.06)
 			b.tube(PackedVector3Array([Vector3(-0.49, 1.16, 0), Vector3(-0.25, 1.085, 0), Vector3(0.25, 1.085, 0), Vector3(0.49, 1.16, 0)]), 0.028, LIME, MB.LIMEWASH, 5)
 		_:   # posts and thatch grown over with jasmine
@@ -452,7 +452,7 @@ static func laluan(b: MB, variant: int, mask: int) -> void:
 					Models._w_poly(b, PackedVector3Array([o + u * 0.2, o + u * 0.27, o + w * 0.27, o + w * 0.2]), Color(0.6, 0.28, 0.2) if q % 2 else Color(0.14, 0.42, 0.44), MB.GLAZE, Vector3.UP)
 					Models._w_poly(b, PackedVector3Array([o, o + u * 0.1, o + w * 0.1]), Color(0.6, 0.28, 0.2), MB.GLAZE, Vector3.UP)
 				if not mask & (1 << k):   # stone kerb on the open sides
-					b.box(0.07, 0.05, 1.0, 0.465, 0, 0, STONEC, MB.PLASTER)
+					b.box(0.074, 0.05, 1.006, 0.466, 0, 0, STONEC, MB.PLASTER)
 				b.base = old
 	b.reset()
 
@@ -1359,7 +1359,7 @@ static func bangku(b: MB, variant := 0) -> void:
 			b.cyl(0.3, 0.3, 0.004, 0.5, 0.11, 0.5, SOIL, MB.EARTH, 10)
 			for k in 8:
 				var a := TAU * (k + 0.5) / 8.0
-				b.box(0.29, 0.028, 0.15, 0.5 + cos(a) * 0.37, 0.145, 0.5 + sin(a) * 0.37, WL.lerp(WM, 0.3 * (k % 2)), MB.WOOD, Vector3(0, PI * 0.5 - a, 0))
+				b.box(0.29, 0.028, 0.15, 0.5 + cos(a) * 0.37, 0.145 - 0.004 * (k % 2), 0.5 + sin(a) * 0.37, WL.lerp(WM, 0.3 * (k % 2)), MB.WOOD, Vector3(0, PI * 0.5 - a, 0))
 			b.tube(PackedVector3Array([Vector3(0.5, 0.1, 0.5), Vector3(0.48, 0.4, 0.51), Vector3(0.52, 0.72, 0.48)]), 0.05, Props._g("8a7460"), MB.WOOD, 6, 0.03, 0.4, false)
 			b.sway = 0.25
 			for q: Array in [[0.0, 1.06, 0.0, 0.29], [0.2, 0.86, 0.12, 0.22], [-0.1, 0.84, 0.2, 0.22], [-0.2, 0.88, -0.08, 0.22]]:   # bungur in mauve bloom
