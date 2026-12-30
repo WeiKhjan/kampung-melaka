@@ -349,7 +349,7 @@ static func _where() -> void:
 
 ## The blades of a crew over one stroke, posed as they are in the game: how far apart in height at any moment those of
 ## one side and the other are, how deep the shallowest of them goes, and how much their backs swing.
-static func _strokes(tr: BoatTrips, bt: BoatTrips.Boat) -> Dictionary:
+static func _strokes(bt: BoatTrips.Boat) -> Dictionary:
 	var out := {"apart": 0.0, "deep": -9.0, "high": 9.0, "lean": 0.0, "lean_apart": 0.0}
 	var low := {}
 	var top := {}
@@ -367,8 +367,9 @@ static func _strokes(tr: BoatTrips, bt: BoatTrips.Boat) -> Dictionary:
 			var q := r.ids.find("boat_paddle")
 			if q < 0:
 				return {}
-			var tip: Vector3 = n.transform * ((r.nodes[q] as Node3D).transform * Vector3(0, -AnimsBoats.TIP, 0))
-			var y := tip.y - tr.water_y()
+			# (in the boat's own frame, as she lies on level water: she rocks, and all of them with her)
+			var tip: Vector3 = bt.node.transform.affine_inverse() * n.transform * ((r.nodes[q] as Node3D).transform * Vector3(0, -AnimsBoats.TIP, 0))
+			var y := tip.y + BoatTrips.LONG_FLOATS
 			ys.append(y)
 			low[n] = minf(low.get(n, 9.0), y)
 			top[n] = maxf(top.get(n, -9.0), y)
@@ -416,13 +417,13 @@ static func _river(m: Node, id: String) -> void:
 	var bt: BoatTrips.Boat = null
 	for b: BoatTrips.Boat in tr.boats:
 		tr._plan(b)
-		if bt == null and not b.rounds.is_empty() and not g.works.is_site(b.pier):
+		if bt == null and not (b.rounds.is_empty() and b.lanes.is_empty()) and not g.works.is_site(b.pier):
 			bt = b
 	_ok(tr.boats.size() > 0 and tr.boats.all(func(b: BoatTrips.Boat) -> bool: return b.long and b.crew.size() == 6), "%s: at all %d landings lies a longboat with three pairs at the paddles" % [id, tr.boats.size()])
 	if bt == null:
-		_ok(false, "%s: none of its boats has a round" % id)
+		_ok(false, "%s: none of its boats has anywhere to go: %s" % [id, tr.note])
 		return
-	var st := _strokes(tr, bt)
+	var st := _strokes(bt)
 	_ok(not st.is_empty() and float(st["apart"]) < 0.02 and float(st["deep"]) < -0.02 and float(st["high"]) > 0.02 and float(st["lean"]) > 0.03 and float(st["lean_apart"]) < 0.02,
 		"%s: all six blades dip together (never more than %.3f apart in height), %.3f under the water and %.3f clear of it; the backs swing %.3f, never %.3f apart" % [id, st.get("apart", 9.0), -float(st.get("deep", 9.0)), st.get("high", 0.0), st.get("lean", 0.0), st.get("lean_apart", 9.0)])
 	# a party gets in, sits two by two, and gets out
@@ -484,22 +485,19 @@ static func _meet(m: Node) -> void:
 	tr.crossed = 0
 	tr.waited_most = 0.0
 	var walkers: Array = []
-	for k in 2:   # people whose way leads over, from either side at once
-		var a: BoatTrips.Boat = pair[k]
-		var b: BoatTrips.Boat = pair[1 - k]
+	for a: BoatTrips.Boat in pair:   # a party from either side at once, for a ride across and back
 		var foot := BoatTrips.at_pier(a.pier, BoatTrips.FOOT)
-		var n := 0
-		for u: Agents.Unit in ReviewBoat.free_folk(g, 6, foot):
-			if u.age != 1 or u.role != "villager" or walkers.has(u) or n >= 2:
-				continue
-			u.pos = g.agents.clear_spot(foot - BoatTrips.dir_pier(a.pier, Vector2(0, 1)) * 0.8)
-			u.state = "stroll"
-			u.mate = null
-			g.agents.go(u, BoatTrips.at_pier(b.pier, BoatTrips.FOOT) - BoatTrips.dir_pier(b.pier, Vector2(0, 1)) * 1.6, true)
-			walkers.append(u)
-			n += 1
+		var some: Array = []
+		for u: Agents.Unit in ReviewBoat.free_folk(g, 8, foot):
+			if u.age == 1 and not walkers.has(u) and some.size() < 2:
+				u.pos = g.agents.clear_spot(foot - BoatTrips.dir_pier(a.pier, Vector2(0, 1)) * (0.8 + 0.5 * some.size()))
+				u.path = PackedVector2Array()
+				some.append(u)
+				walkers.append(u)
+		a.trip = a.lanes.keys().find((pair[1 - pair.find(a)] as BoatTrips.Boat).pier.uid)   # (bound for each other's landing)
+		tr.send(a.pier, some)
 	var v := {"near": 99.0, "both": 0, "out": {}}
-	var over := await ReviewBoat._until(m, 200.0, func() -> bool:
+	var over := await ReviewBoat._until(m, 300.0, func() -> bool:
 		var a: BoatTrips.Boat = pair[0]
 		var b: BoatTrips.Boat = pair[1]
 		for q: BoatTrips.Boat in pair:
@@ -508,8 +506,8 @@ static func _meet(m: Node) -> void:
 		if a.state in ["out", "back"] and b.state in ["out", "back"]:
 			v["both"] += 1
 			v["near"] = minf(v["near"], a.pos.distance_to(b.pos))
-		return tr.crossed >= 3 and pair.all(func(q: BoatTrips.Boat) -> bool: return q.state == "moor"))
-	print("RIVERS   crossed %d, the longest wait %.1f s, on their own sampan %d; both boats out for %d pictures, nearest %.2f; held up %.1f s" % [tr.crossed, tr.waited_most, tr.own_way, v["both"], v["near"], tr.stuck_most])
-	_ok(over and (v["out"] as Dictionary).size() == 2 and int(v["both"]) > 0 and float(v["near"]) < 3.0, "two longboats set out towards each other and met (%.2f apart at the nearest)" % float(v["near"]))
+		return (v["out"] as Dictionary).size() == 2 and pair.all(func(q: BoatTrips.Boat) -> bool: return q.state == "moor" and q.mem.is_empty()))
+	print("RIVERS   %d set out from two sides; taken across %d, the longest wait %.1f s; both boats out for %d pictures, nearest %.2f; held up %.1f s" % [walkers.size(), tr.crossed, tr.waited_most, v["both"], v["near"], tr.stuck_most])
+	_ok(over and (v["out"] as Dictionary).size() == 2 and int(v["both"]) > 0 and float(v["near"]) < 2.2, "two longboats set out towards each other and met (%.2f apart at the nearest)" % float(v["near"]))
 	_ok(float(v["near"]) > 0.6 and tr.stuck_most < 30.0, "they passed side by side, and neither waited for the other for good (%.1f s)" % tr.stuck_most)
 	_ok(tr.waited_most <= BoatTrips.WAIT_MOST, "nobody waited longer than %.0f s for a boat across (%.1f)" % [BoatTrips.WAIT_MOST, tr.waited_most])

@@ -64,6 +64,7 @@ const MAN := Vector3(0.0, -0.005, -0.86)
 ## The same in the longboat (ModelsBoats.longboat).
 const LONG_SIT := [Vector3(0.13, -0.032, 0.28), Vector3(-0.13, -0.032, 0.17), Vector3(0.13, -0.032, -0.12), Vector3(-0.13, -0.032, -0.23)]
 const LONG_MAN := Vector3(0.0, 0.0, -1.0)
+const LONG_FLOATS := 0.026     # its floor above the water
 const LONG_BERTH := 0.4       # it lies so much further out, clear of the bank with its stern
 const LONG_TURN := 1.3         # ...and turns round on the spot only where the bank is so far away
 const RIVERS := {   # where the longboats are, and who paddles them: [kind, variant], the bow pair first
@@ -1704,7 +1705,7 @@ func _ashore(_bt: Boat, m: Mem) -> void:
 
 func _draw(bt: Boat, dt: float) -> void:
 	var afloat := bt.state in ["cast", "out", "turn", "back", "in"]
-	var still := Transform3D(Basis(Vector3.UP, bt.yaw), Vector3(bt.pos.x, water_y() + (0.026 if bt.long else -0.012), bt.pos.y))
+	var still := Transform3D(Basis(Vector3.UP, bt.yaw), Vector3(bt.pos.x, water_y() + (LONG_FLOATS if bt.long else -0.012), bt.pos.y))
 	var lie := Terrain.moored_pose(_clock * (0.8 if afloat else 1.0) + bt.pier.uid, still)
 	var load := 0
 	for m: Mem in bt.mem:

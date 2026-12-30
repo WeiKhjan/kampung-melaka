@@ -462,6 +462,7 @@ func _plan(c: Craft, final: bool) -> void:
 		c.jobs.append([tt, "guest"])
 		tt += 3.6
 	if not final:
+		tt += 0.7   # (the last piece is down before anybody turns to the next stack)
 		for k in EACH:
 			c.jobs.append([tt, "in", k])
 			tt += BEAT
@@ -553,11 +554,11 @@ func _work(h: Hand, on: Transform3D, dt: float, idle: String, seen: bool, lod: i
 	if busy:
 		var q := on.affine_inverse() * h.piece
 		var d := Vector2(q.x - h.base.x, q.z - h.base.z)
-		var more := clampf(d.length() - 0.24, 0.0, 0.32)
+		var more := clampf(d.length() - 0.24, 0.0, 0.32 if h != hand else 0.6)   # (in a boat and at a rail there is less room to step)
 		want = h.base + Vector3(d.normalized().x, 0, d.normalized().y) * more
 		turn = atan2(q.x - h.pos.x, q.z - h.pos.z)
 	var gap := Vector2(want.x - h.pos.x, want.z - h.pos.z).length()
-	h.pos = h.pos.move_toward(want, dt * (0.95 if busy else 0.6))
+	h.pos = h.pos.move_toward(want, dt * ((0.95 if h != hand else 1.3) if busy else 0.6))
 	if gap > 0.12 and not busy:
 		turn = atan2(want.x - h.pos.x, want.z - h.pos.z)
 	h.node.position = h.pos
