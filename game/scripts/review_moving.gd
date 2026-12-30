@@ -1201,6 +1201,8 @@ static func check(m: Node) -> void:
 	await _run(m, 15.0)
 	_ok(man.director == null and man.work != null and man.work.id == "balak" and man.state != "led" and a.folk.has(man), "and is a woodcutter of his camp again (%s)" % man.state)
 	_ok(notes.count(L.t("first_raft")) == 1 and looks.size() == 1, "the first raft was told once, with one glance at it")
+	var asked: Callable = looks[0] if looks.size() == 1 else Callable()
+	_ok(asked.is_valid() and asked.call() == Vector3.INF, "the raft is gone, and whoever asks its notice where it is gets an answer from somebody who is still there: nowhere")
 	# two rafts at most; under a bridge; a landing below the stores
 	var spot2 := Vector2i(-1, -1)
 	var spot3 := Vector2i(-1, -1)
