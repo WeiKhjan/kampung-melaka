@@ -471,7 +471,11 @@ func _draw_card() -> void:
 				var r := ui.hbox(6)
 				col.add_child(r)
 				r.add_child(ui.icon(e[0], 18))
-				r.add_child(ui.lbl_clip(e[1], 15, UI.TEAK, wide - 26.0))
+				var what := ui.lbl(e[1], 15, UI.TEAK)
+				if ui.text_w(e[1], 15) > wide - 26.0:   # (whom they live with can be a long line: it goes on below)
+					what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					what.custom_minimum_size = Vector2(wide - 26.0, 0)
+				r.add_child(what)
 			var row := ui.hbox(6)
 			col.add_child(row)
 			var l: Array = [ui.ibtn("eye", follow, 2, L.t("follow"))]
@@ -545,8 +549,8 @@ func _life_rows(col: VBoxContainer, u: Agents.Unit) -> void:
 	foot.add_child(left)
 	var x := ui.btn(L.t("hy_drop"), func() -> void:
 		hy.drop(u)
-		_key = "", 1, 14)
-	x.custom_minimum_size = Vector2(0, 34)
+		_key = "", 1, 15)
+	x.custom_minimum_size = Vector2(0, UI.TOUCH)
 	foot.add_child(x)
 
 ## Where somebody is to be found just now: "Kesuma · Working · Paddy Field".

@@ -358,8 +358,11 @@ func _man_longboat(bt: Boat) -> void:
 	for k in rows.size() * 2:
 		var n := Chars.make(who[k][0], who[k][1])
 		Chars.set_seed(n, 11 + bt.pier.uid + k)
+		var side := 1.0 if k % 2 == 0 else -1.0
+		var z := float(rows[k >> 1])
+		Chars.set_cue(n, ModelsBoats.footing(z + side * ModelsBoats.PAIR_Z))
 		add_child(n)
-		bt.crew.append([n, 1.0 if k % 2 == 0 else -1.0, float(rows[k >> 1])])
+		bt.crew.append([n, side, z])
 	bt.eye = VisibleOnScreenNotifier3D.new()
 	bt.eye.aabb = AABB(Vector3(-0.7, -0.2, -1.6), Vector3(1.4, 1.1, 3.2))
 	bt.node.add_child(bt.eye)
@@ -1771,7 +1774,7 @@ func _paddlers(bt: Boat, dt: float, man: String) -> void:
 		n.visible = bt.man.visible
 		if not n.visible:
 			continue
-		n.transform = bt.node.transform * Transform3D(Basis(), Vector3(side * ModelsBoats.PAIR_X, -0.062, float(e[2]) + side * ModelsBoats.PAIR_Z))
+		n.transform = bt.node.transform * Transform3D(Basis(), Vector3(side * ModelsBoats.PAIR_X, ModelsBoats.PADDLER_Y, float(e[2]) + side * ModelsBoats.PAIR_Z))
 		if strikes and way != 0 and seen:
 			bt.drops.append([bt.pos + Vector2(n.transform.basis.z.x, n.transform.basis.z.z) * (float(e[2]) + (0.2 if way > 0 else 0.0)) + Vector2(n.transform.basis.x.x, n.transform.basis.x.z) * side * 0.42, _clock])
 		if not Agents.HEADLESS and seen:

@@ -10,6 +10,7 @@ extends RefCounted
 ##               at once; no random number is drawn
 ##   the town    played for a while with the view close: bubbles come up, of the right kind, on an ordinary day, at a
 ##               feast and at a funeral
+##   the why     the small conversations that explain a feast (ReviewWhy)
 ## Ends with "TALK all well". With a window, --talk=<n> holds the words of the n people nearest the middle of the
 ## picture over their heads, as the chooser gives them, for a picture (pose()).
 
@@ -89,8 +90,8 @@ const LATER_EN: Array[String] = ["ok", "okay", "phone", "coffee", "tomato", "tom
 const LATER_MS: Array[String] = ["ok", "okey", "telefon", "kopi", "tomato", "papan", "kereta", "pedati", "gergaji", "sekolah", "jam", "minit", "baldi", "cikgu"]
 const LATER_ZH: Array[String] = ["咖啡", "番茄", "电话", "锯", "马车", "学校", "分钟", "木板"]
 
-static func _rows(font: Font, s: String) -> int:
-	var h := font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, Bubbles.WIDE, 15).y
+static func _rows(font: Font, s: String, wide := Bubbles.WIDE) -> int:
+	var h := font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, wide, 15).y
 	return roundi(h / font.get_height(15))
 
 static func _later(s: String, lang: int) -> String:
@@ -781,6 +782,11 @@ static func _key_of(text: String) -> Array:   # the sets a line is in, in the la
 		for e: Array in Says.lines(k):
 			if str(e[L.lang]) == text or (str(e[L.lang]).contains("%s") and text.begins_with(str(e[L.lang]).get_slice("%s", 0)) and text.ends_with(str(e[L.lang]).get_slice("%s", 1))):
 				out.append(k)
+	for k: String in SaysWhy.TALKS:   # (and the small conversations that explain a feast)
+		for t: Dictionary in SaysWhy.of(k):
+			for e: Array in t["say"]:
+				if str(e[L.lang]) == text:
+					out.append("why_" + k)
 	return out
 
 ## Plays on for so many pictures with the view kept where people are, and writes down what comes up over heads:
@@ -878,7 +884,7 @@ static func _town(m: Node) -> void:
 	var festive := 0
 	for e: Array in heard:
 		for k: String in _key_of(str(e[0])):
-			if k.begins_with("f_raya") or k.begins_with("part_"):
+			if k.begins_with("f_raya") or k == "why_raya" or k.begins_with("part_"):
 				festive += 1
 				break
 		festive += int(str(e[0]) == "Selamat Hari Raya!")
@@ -987,6 +993,9 @@ static func _family(m: Node) -> Array:
 ## <whom>: a tier of Says (those whose nearest tier it is come first), "family" (a child and its parent are brought
 ## together) or "visitor" (the view goes to a party of visitors). --talk=<n>,<whom>,rain: in a shower.
 static func pose(m: Node, spec: String) -> void:
+	if spec.begins_with("why"):
+		await ReviewWhy.pose(m, spec)
+		return
 	var g: Game = m.game
 	var bub: Bubbles = m.walk.bubbles
 	var n := maxi(int(spec.get_slice(",", 0)), 1)
@@ -1147,9 +1156,16 @@ static func check(m: Node) -> void:
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
 	await _frames(m, 10)
+	if m.arg("only") == "why":   # (while writing them: the talks of the feasts alone; not a whole check)
+		ReviewWhy.words(m, _ok)
+		await ReviewWhy.playing(m, _ok)
+		print("TALK why alone: %d wrong" % _bad)
+		return
 	_words(m)
+	ReviewWhy.words(m, _ok)
 	await _moments(m)
 	await _town(m)
+	await ReviewWhy.playing(m, _ok)
 	_bad += await ReviewDoing.check(m)   # the small pictures over heads: what people are doing
 	L.lang = was
 	print("TALK all well" if _bad == 0 else "TALK %d wrong" % _bad)

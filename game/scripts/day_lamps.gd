@@ -6,7 +6,7 @@ extends RefCounted
 ## that house's lamps are lit yet. Two small pictures of the land carry it to the drawing, so that no house needs a
 ## material of its own and nothing is drawn that was not drawn before:
 ##   lit_tex    four dots to a tile. R: are the lamps of the building that stands here lit (0..1); G: how much its
-##              kitchen smokes. Read by the windows and lanterns, the glow in the air before them and the smoke
+##              kitchen (or its incense, its furnace) smokes. Read by the windows and lanterns, the glow in the air before them and the smoke
 ##   dusk_tex   one dot to a tile: how much of the lamplight that lies here at night is there already
 ## Both are white wherever nothing has been painted: a short run and a review with the scenes off look as they always did.
 ##
@@ -18,6 +18,7 @@ const FADE := 1.5             # seconds from the match to the full light
 const OUT := [0.40, 0.44]     # the lamps go out between these two, unseen: nothing glows at that hour
 const FIRST := 0.482          # the first lamp may be lit...
 const DUE := [0.512, 0.562]   # ...and each is lit by an hour of its own between these two, whoever has or has not come
+const LATE := ["warung", "gerai", "ikan_bakar", "kedai_tuak"]   # they cook by lamplight as well
 const SMOKE := 0.95           # how thick the smoke of a kitchen is at its fullest (Fx)
 # a kitchen's day: the fire is kindled at an hour of the house's own, smokes well while it catches, and smoulders on
 const MORNING := [0.952, 0.062]   # the first, and how long after it the last
@@ -36,6 +37,9 @@ var glow := {}         # uid -> [now, to]: how far its lamps are lit
 var at := {}           # uid -> the hour of the day it was lit this evening (checks)
 var _turn := {}        # uid -> its turn of an evening, 0 the first, 1 the last (one after another, in no order that shows)
 var _smoke := {}       # uid -> what is painted
+var _burns := {}       # uid -> true: only incense; false: a kitchen, a furnace. Those that smoke
+var _feast := false    # a feast is kept today: more is cooked, more incense burnt
+var _feast_day := -1
 var _sig := 0
 var _t := 0.0
 var _all := PackedFloat32Array()    # lamplight on each tile with every lamp lit...
@@ -120,6 +124,9 @@ func tick(dt: float, runs: bool) -> void:
 	var step := 0.12 - _t
 	_t = 0.12
 	var t := g.sky.t
+	if _feast_day != g.day:
+		_feast_day = g.day
+		_feast = g.fest != null and not g.fest.on_day(g.day).is_empty()
 	var sig := g.blds.size()
 	for b in g.blds:
 		sig = (sig * 31 + b.uid * 7 + b.i * 41 + b.j * 1291 + b.lvl) & 0xffffffff
@@ -159,7 +166,7 @@ func tick(dt: float, runs: bool) -> void:
 				_shed(b, float(e[0]) - was)
 				_paint(b)
 				changed = true
-		if Fx.SMOKE.has(b.id):
+		if _burns.has(b.uid):
 			var h := hearth(b, t)
 			if absf(h - float(_smoke.get(b.uid, -1.0))) > 0.02 or (h == 0.0 and float(_smoke.get(b.uid, 1.0)) != 0.0):
 				_smoke[b.uid] = h
@@ -173,12 +180,19 @@ func tick(dt: float, runs: bool) -> void:
 		lit_tex.update(_lit_im)
 		dusk_tex.update(_dusk_im)
 
+## How near it is to a meal (0..1): fires are made up for breakfast and supper.
+static func meal(t: float) -> float:
+	return maxf(1.0 - smoothstep(0.03, 0.12, minf(absf(t - 0.04), 1.0 - t)), 1.0 - smoothstep(0.03, 0.14, absf(t - 0.52)))
+
 ## How much this kitchen smokes at an hour (a share of SMOKE). The homes one after another; whatever cooks or burns
-## for a living as it always did.
+## for a living all day, more at meals and on a feast day, next to nothing by night; incense by hours of its own.
 func hearth(b: Game.Bld, t: float) -> float:
 	if b.id != "rumah" and b.id != "rumah_panjang":
-		var meal := maxf(1.0 - smoothstep(0.03, 0.12, minf(absf(t - 0.04), 1.0 - t)), 1.0 - smoothstep(0.03, 0.14, absf(t - 0.52)))
-		return lerpf(0.17, 0.5, meal) / SMOKE   # (Fx: the same as ever)
+		var night := smoothstep(0.6, 0.68, t) * (1.0 - smoothstep(0.93, 0.98, t))
+		var more := 0.25 if _feast else 0.0
+		if _burns.get(b.uid, false):   # incense: most of it morning and evening, a stick or two through the night
+			return minf(1.0, lerpf(lerpf(0.85, 1.0, meal(t)), 0.8, night) + more)
+		return minf(1.0, lerpf(lerpf(0.8, 1.0, meal(t)), 0.6 if b.id in LATE else 0.15, night) + more)
 	if b.res <= 0:
 		return 0.0
 	var a := (t if t > 0.5 else t + 1.0) - (float(MORNING[0]) + float(MORNING[1]) * own(b, 1))
@@ -208,9 +222,13 @@ func _survey() -> void:
 	_turn.clear()
 	for k in row.size():
 		_turn[row[k].uid] = float(k) / maxf(1.0, row.size() - 1.0)
+	_burns.clear()
 	for b in g.blds:
-		if glow.has(b.uid) or Fx.SMOKE.has(b.id):
-			_smoke[b.uid] = hearth(b, g.sky.t)
+		var model: Mesh = b.mesh.mesh if b.mesh != null else null
+		if Fx.SMOKE.has(b.id) or model != null and model.has_meta(&"smoke"):
+			_burns[b.uid] = not Fx.SMOKE.has(b.id) and Smoke.prays(model)
+		if glow.has(b.uid) or _burns.has(b.uid):
+			_smoke[b.uid] = hearth(b, g.sky.t) if _burns.has(b.uid) else 0.0
 			_fill(b)
 	_dirty = true
 

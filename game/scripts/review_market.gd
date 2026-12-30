@@ -149,6 +149,7 @@ static func _dry(g: Game) -> void:
 	g.haz.storm_at = -1.0
 	g.haz.next_in = 9999   # (at dawn the game may plan a storm for the morning: here only the one the check makes)
 	g.haz.level = 0.0
+	g._sick_t = -1.0e6   # (nor does anybody fall ill: a trader in the sick-bed keeps no market)
 
 static func _day(g: Game, t: float, feast := "") -> void:
 	g.fest.stop_all()
@@ -287,6 +288,11 @@ static func _feast(m: Node, st: Game.Bld, id: String) -> void:
 	var hrs: Array = Festival.entry(id)["off"]
 	var s := Seen.new()
 	await _until(m, 0.03, s)
+	for u in g.agents.folk:   # (a trader who lives at the other end of the town is still on the way: they are there now)
+		if u.work == st and u.state == "to_work":
+			u.pos = g.door(st)
+			u.path.clear()
+			u.pi = 0
 	var shut := 0
 	var looks := 0
 	var here := 0

@@ -53,6 +53,7 @@ static func _candles(b: MB) -> void:
 		var tip := Vector3((k - 1) * 0.02, 0.15, 0.004 * (k % 2))
 		b.tube(_v([Vector3((k - 1) * 0.007, 0.04, 0), tip]), 0.0028, Color(0.62, 0.16, 0.1), MB.COL, 3)
 		b.sph(0.0042, tip.x, tip.y, tip.z, Color(1.0, 0.5, 0.2), MB.GLOW, Vector3.ONE, 4, 3)
+	b.smoke(0, 0.15, 0.002, Smoke.INCENSE, 0.42, 0.8)
 
 ## What a Hindu family sets down for its dead: a banana leaf with balls of rice, flowers and a coconut, a little lamp.
 static func _offer_india(b: MB) -> void:

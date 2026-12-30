@@ -36,6 +36,7 @@ static func _lite(b: MB, f: Callable, k := LITE) -> void:
 ## Copies everything built in m into b, moved by t.
 static func _merge(b: MB, m: MB, t: Transform3D) -> void:
 	var x := b.base * t
+	var had := [b.solid.idx.size(), b.leaf.idx.size()]
 	for pair: Array in [[b.solid, m.solid], [b.leaf, m.leaf], [b.fire, m.fire]]:
 		var d: MB.Buf = pair[0]
 		var s: MB.Buf = pair[1]
@@ -48,6 +49,7 @@ static func _merge(b: MB, m: MB, t: Transform3D) -> void:
 		d.uv2.append_array(s.uv2)
 		for i in s.idx:
 			d.idx.append(i0 + i)
+	Bodies.merge(b, m, x, had[0], had[1])
 
 ## Curved patch p = f(u, v), u and v in 0..1, lit as seen from the side away from mid; c(u, v) gives its colour.
 static func _surf(b: MB, nu: int, nv: int, f: Callable, c: Callable, mid: Vector3, mat := MB.LEATHER) -> void:
@@ -630,7 +632,7 @@ static func _naga(b: MB, v: int) -> void:
 	var st := 0.2
 	# platform
 	for q: Vector2 in [Vector2(0.16, 0.16), Vector2(1.84, 0.16), Vector2(0.16, 1.84), Vector2(1.84, 1.84)]:
-		b.box(0.16, 0.12, 0.16, q.x, 0, q.y, ModelsDecor.STONEC, MB.STONE)
+		b.box(0.16, 0.08, 0.16, q.x, 0, q.y, ModelsDecor.STONEC, MB.STONE)
 	b.box(1.84, 0.09, 1.84, 1.0, 0.08, 1.0, wood.darkened(0.15), MB.WOOD)
 	Models._w_planks(b, 0.04, 1.96, 0.04, 1.96, st + 0.005, 8, true, [Color(0.54, 0.44, 0.32), ModelsDecor.WM, Color(0.58, 0.36, 0.22)][v], 0.04, 0.02 if v == 0 else 0.0)
 	for a: float in [0.0, PI * 0.5]:

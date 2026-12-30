@@ -74,6 +74,7 @@ static func build(b: MB, lvl: int) -> void:
 	if lvl == 3:
 		b.cyl(0.1, 0.12, 0.2, 2.7, 0.012, 0.3, CLAY, MB.BRICK, 9)
 		Models._h_card(b, 0.1, 0.09, 2.7, 0.03, 0.425, Color(1.0, 0.46, 0.12), MB.FIRE, 1.0, 0.0)
+		b.smoke(2.66, 0.2, 0.38, Smoke.STEAM, 0.7, 0.8)
 		b.lathe(PackedVector2Array([Vector2(0.07, 0), Vector2(0.115, 0.06), Vector2(0.1, 0.13), Vector2(0.05, 0.18), Vector2(0.03, 0.27), Vector2(0.0, 0.28)]), 2.7, 0.21, 0.3, Color(0.8, 0.46, 0.24), MB.GOLD, 10)
 		b.tube(PackedVector3Array([Vector3(2.7, 0.46, 0.3), Vector3(2.8, 0.45, 0.33), Vector3(2.88, 0.3, 0.38), Vector3(2.88, 0.2, 0.4)]), 0.016, Color(0.8, 0.46, 0.24), MB.GOLD, 5, 0.01)
 		ModelsBorneo._tajau(b, 2.88, 0.012, 0.42, 0.55, JARB, 0)

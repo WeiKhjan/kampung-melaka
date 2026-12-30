@@ -447,8 +447,22 @@ body {
 		requestAnimationFrame(() => requestAnimationFrame(resolve));
 	});
 
+	// Is everything here? The sizes this page knows cannot always say. A browser that keeps the game for the next visit
+	// (index.service.worker.js) starts the kept one once more under the page of a new version, and the two are not
+	// equally large: the bar then stood at 99 % for as long as the game took to open.
+	let packed = false;
+	let compiled = false;
+	function here() {
+		if (packed && compiled) {
+			loaded = true;
+			go_on();
+		}
+	}
+
 	const make = Godot;
 	window.Godot = (options) => make(options).then((module) => {
+		compiled = true;
+		here();
 		const initFS = module['initFS'];
 		module['initFS'] = (paths) => readSaves(initFS, paths).then((r) => drawn().then(() => r)).catch((err) => {
 			fail('engine', err);
@@ -471,7 +485,14 @@ body {
 	}, 1000);
 
 	go_on();
-	new Engine(CONFIG).startGame({
+	const game = new Engine(CONFIG);
+	const fetchPack = game.preloadFile;
+	game.preloadFile = (...what) => fetchPack.apply(game, what).then((r) => {
+		packed = true;
+		here();
+		return r;
+	});
+	game.startGame({
 		'onProgress': (current, total) => {
 			still = 0;
 			if (current > 0 && total > 0) {
@@ -481,7 +502,7 @@ body {
 				bar.removeAttribute('value');
 				bar.removeAttribute('max');
 			}
-			loaded = total > 0 && current >= total;
+			loaded = loaded || (total > 0 && current >= total);
 			go_on();
 		},
 	}).then(() => {

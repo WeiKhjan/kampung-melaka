@@ -264,8 +264,8 @@ func _call(home: Game.Bld) -> void:
 			if early:
 				if u.work == null or u.work.id in ["perigi", "pemburu"] or not (u.state in ["idle", "chore", "to_work"]) or a._at_leisure(u):
 					continue
-			elif not (u.state in ["idle", "stroll", "ev_walk"]) or not a._at_leisure(u):
-				continue
+			elif not (u.state in ["idle", "stroll", "ev_walk"]) or not a._at_leisure(u) or (u.work != null and g.on_shift(u.work) and not a.on_holiday(u)):
+				continue   # (the evening is not free for everybody: the keepers of a food stall, a tavern or the night market are at work then)
 			if send(u, true):
 				return
 

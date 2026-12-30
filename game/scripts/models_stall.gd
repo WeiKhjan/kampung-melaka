@@ -45,7 +45,7 @@ static func build(b: MB, _lvl: int) -> void:
 	b.box(0.014, 0.84, 0.74, 0.62, 0, 0.52, wall, MB.WEAVE)
 	b.box(0.014, 0.74, 0.44, 0.045, 0, 0.36, wall, MB.WEAVE)
 	for y: float in [0.28, 0.82]:
-		Models._w_bar(b, Vector3(0.62, y, 0.14), Vector3(0.62, y, 0.9), 0.009, ModelsCloth.BAMBOO, 5, -1.0, MB.BAMBOO)
+		Models._w_bar(b, Vector3(0.62, y, 0.14), Vector3(0.62, y, 0.9), 0.012, ModelsCloth.BAMBOO, 5, -1.0, MB.BAMBOO)
 	Models._w_bar(b, Vector3(0.62, 0.0, 0.89), Vector3(0.62, 0.97, 0.89), 0.018, post, 6)
 	Models._w_bar(b, Vector3(0.14, 0.86, 0.92), Vector3(0.66, 0.86, 0.92), 0.011, ModelsCloth.BAMBOO, 6, -1.0, MB.BAMBOO, true)
 	for k in 2:   # the hanging cloths before it: these are the stall's own and stay
@@ -107,7 +107,7 @@ static func curtain(b: MB, k: int) -> void:
 			return ModelsCloth.INDIGO2 if k == 0 else Color(0.42, 0.09, 0.1)
 		if k == 0:
 			return ModelsCloth.PLAIN if int(u * 12.0) % 4 == 1 else ModelsCloth.INDIGO.lightened(0.06)
-		return ModelsCloth.PLAIN2 if int(u * 12.0) % 4 == 2 else ModelsCloth.MENGKUDU.darkened(0.18))
+		return ModelsCloth.PLAIN2 if int(u * 12.0) % 4 == 2 else ModelsCloth.MENGKUDU.darkened(0.18), MB.COTTON, h)
 	b.sway = 0.0
 
 ## A small balance on a foot, brass pans on cords, a block of tin in one of them.
@@ -197,30 +197,47 @@ static func fold(b: MB, o: Transform3D, grade: int, k: int, w := 0.18) -> void:
 		b.cyl(0.009, 0.009, w, -w * 0.5, 0.0105 + q * 0.0175, 0.061, c.lightened(0.07), m, 7, Vector3(0, 0, -PI * 0.5), 0.1)
 	for s: float in ([-0.34, 0.34] if grade < 2 else [-0.38, -0.3, 0.3, 0.38]):
 		b.box(0.013 if grade < 2 else 0.007, 0.0385, 0.1425, s * w, 0.001, 0.001, e, m, Vector3.ZERO, 0.0)
+	if grade == 2:
+		for i in 5:
+			var mid := Vector3((i - 2) * w * 0.1, 0.028, 0.0705)
+			var x := Vector3.RIGHT * w * 0.043
+			var y := Vector3.UP * (0.006 if i % 2 == 0 else 0.0035)
+			Models._w_poly(b, PackedVector3Array([mid + x, mid + y, mid - x, mid - y]), e, m, Vector3.BACK)
 
 ## One length hung over the rail at the origin (along x), the long side before it.
 static func length(b: MB, grade: int, k: int, w := 0.112, h := 0.42) -> void:
 	var c := colour(grade, k)
 	var e := trim(grade, k)
 	var rows: Array = []
-	for r in 10:
-		var y: float = [-h * 0.45, -h * 0.2, -0.02, 0.012, -0.015, -h * 0.2, -h * 0.4, -h * 0.6, -h * 0.8, -h][r]
-		var z: float = [-0.018, -0.016, -0.012, 0.0, 0.012, 0.016, 0.018, 0.02, 0.021, 0.023][r]
+	# Narrow picks at the hem of the silk for the woven border.
+	var drops := [-h * 0.45, -h * 0.2, -0.02, 0.012, -0.015, -h * 0.2, -h * 0.4, -h * 0.6]
+	for f: float in ([0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.92, 0.96, 1.0] if grade == 2 else [0.8, 1.0]):
+		drops.append(-h * f)
+	for r in drops.size():
+		var y: float = drops[r]
+		var z: float = [-0.018, -0.016, -0.012, 0.0, 0.012][r] if r < 5 else 0.014 - 0.009 * y / h
 		var row := PackedVector3Array()
 		for j in 9:
 			var u := j / 8.0
-			row.append(Vector3((u - 0.5) * w, y, z + 0.007 * sin(u * 12.0 + k * 1.7 + grade) * clampf(-y / h * 1.6, 0.0, 1.0)))
+			var ripple := sin(u * 12.0 + k * 1.7 + grade) * clampf(-y / h, 0.0, 1.0)
+			row.append(Vector3((u - 0.5) * w, y + 0.005 * ripple, z + 0.011 * ripple))
 		rows.append(row)
 	b.sway = 0.35
 	ModelsCloth.sheet(b, rows, func(u: float, v: float) -> Color:
 		var j := int(u * 8.0)
+		if grade == 2:
+			var r := int(v * (rows.size() - 1))
+			var d := absf(j - 3.5) + absf(r - 11.5)
+			if r == 8 or r == 15 or d == 3.0 or d == 1.0:
+				return e
+			if r >= 9:
+				return c.darkened(0.26)
+			return c.lerp(e, 0.23) if j in [0, 7] else c
 		if v > 0.88:
 			return e
-		if grade == 2:
-			return e if v > 0.78 and v < 0.83 else (c.lightened(0.12) if j % 3 == 1 else c)
 		if grade == 1:
 			return e if (j in [1, 6] and k % 2 == 0) or (v > 0.72 and v < 0.8) else c
-		return e if j in [1, 6] else c, MB.SILK if grade == 2 else MB.COTTON)
+		return e if j in [1, 6] else c, MB.SILK if grade == 2 else MB.COTTON, h)
 	b.sway = 0.0
 
 ## The picture of fine cloth for the panels: a folded length, and one end thrown over it.

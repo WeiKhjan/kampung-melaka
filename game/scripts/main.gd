@@ -66,6 +66,7 @@ func _ready() -> void:
 		return
 	# the land comes first: the place in the save (or --site=N), so the saved buildings find their ground
 	Game.SAVE_OFF = arg("fresh") != ""
+	SaveFile.take_from_page()
 	if arg("seed") != "":   # checks: the same luck every time
 		Luck.begin(int(arg("seed")))
 	Piala.load_all()
@@ -116,6 +117,7 @@ func _ready() -> void:
 	sfx.game = game   # each building has its own voice when zoomed in
 	add_child(game)
 	game.setup(terrain, sky)
+	_hear_page()
 	if SaveFile.slot == "run" and game.run == null and arg("run") == "":   # the run could not be read. Not a new kampung in the run's files: home
 		SaveFile.slot = ""
 		Game.SAVE_OFF = true
@@ -1256,6 +1258,8 @@ func _on_tap(sp: Vector2) -> void:
 		return
 	if man != null and not ui.sheet.visible:
 		sfx.play("tap")
+		if walk.bubbles.why.hurry(man):   # (they are in the middle of explaining something: the next line at once)
+			return
 		walk.open(man)
 		return
 	if walk.mode != "":
@@ -1307,14 +1311,47 @@ func _notification(what: int) -> void:
 		game.save_game()
 		get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		if playing:
-			game.save_game()
+		_save_leaving()
 		if what == NOTIFICATION_APPLICATION_PAUSED:
 			Diag.note("paused, window %s" % [get_window().size])
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		Diag.note("resumed, window %s" % [get_window().size])
 		_wake()
 		_probe()
+
+## The player looks away: the kampung is saved, once. A browser says it up to three times when its page is left (focus
+## gone, hidden, left) with no frame in between, so nothing can have changed since the first.
+var _away_frame := -1
+var _away_text := ""   # what was written then ("": nothing)
+func _save_leaving() -> void:
+	if _away_frame == Engine.get_process_frames():
+		return
+	_away_frame = Engine.get_process_frames()
+	_away_text = game.save_game() if playing and game != null and not Loading.busy else ""
+
+## In a browser the page says when it is left: hidden (also when a phone goes to another app), reloaded or closed.
+var _page_told: JavaScriptObject   # kept alive for the page
+func _hear_page() -> void:
+	if not SaveFile.in_page():
+		return
+	_page_told = JavaScriptBridge.create_callback(_page_left)
+	JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _page_told)
+	JavaScriptBridge.get_interface("window").addEventListener("pagehide", _page_told)
+
+func _page_left(args: Array) -> void:
+	SaveFile.page_left = str(args[0].type) == "pagehide" or str(JavaScriptBridge.get_interface("document").visibilityState) == "hidden"
+	if not SaveFile.page_left:
+		return   # (it came back)
+	_save_leaving()
+	if _away_text != "":
+		SaveFile.leave_in_page(_away_text)
+		_away_text = ""
+
+func _exit_tree() -> void:
+	if _page_told != null:   # (the game starts again: the page must not call one that is gone)
+		JavaScriptBridge.get_interface("document").removeEventListener("visibilitychange", _page_told)
+		JavaScriptBridge.get_interface("window").removeEventListener("pagehide", _page_told)
+		_page_told = null
 
 ## Back from another app. On the owner's phone the screen came back as noise (and turned to portrait). The cause is not
 ## known: this is a precaution, not a proven cure. The drawing surfaces of the main view are made afresh (changing the

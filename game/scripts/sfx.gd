@@ -515,6 +515,7 @@ var sitting_back := false         # TV mode: the watcher has sat back (also read
 var web_sample_budget := 560.0    # seconds of music and beds the web build may decode into memory (see WEB above, and web_budget)
 
 var _rng := Luck.dice()            # its own luck: how soon a sound has been read must not change the kampung's
+var _bed_rng := _dice_beside(_rng)   # and the beds' own: one begins when its file has been read, and that must not change which one-shots follow
 var _cache := {}                  # file -> AudioStream (null when missing)
 var _last := {}                   # name -> ticks of the last play
 var _last_take := {}
@@ -905,7 +906,19 @@ func _music_step(dt: float) -> void:
 				tr.p.queue_free()
 				_tracks.remove_at(i)
 				continue
-		tr.p.volume_db = linear_to_db(maxf(1.0e-4, sin(tr.vol * PI * 0.5) * gain)) + MUSIC_DB + tr.db
+		_loud(tr.p, linear_to_db(maxf(1.0e-4, sin(tr.vol * PI * 0.5) * gain)) + MUSIC_DB + tr.db)
+
+const SAME_DB := 0.02          # a loop this near to as loud as it should be is left alone
+var set_loud := 0              # how often a sounding loop was made louder or softer (checks)
+
+## Makes a sounding loop as loud as it should be; one that is so already is left alone. Every setting, also of the
+## same loudness, gives the engine a new list of loudnesses and throws the old one away two pictures later, whether or
+## not the thread that mixes the sound is still reading it: set in every picture, a machine with too much to do could
+## lose the whole game over it (it once ended the check "sound" like that).
+func _loud(p: AudioStreamPlayer, db: float) -> void:
+	if absf(p.volume_db - db) > SAME_DB:
+		p.volume_db = db
+		set_loud += 1
 
 ## How far the reading of a file has got. (At a check's own pace it is waited for: otherwise the machine's would decide.)
 static func _arrived(path: String) -> int:
@@ -1342,6 +1355,12 @@ func mix() -> Dictionary:
 	return {"beds": beds, "music": music, "shots": shots, "ui": ui, "bed_voices": beds.size(), "music_voices": music.size(),
 		"voices": beds.size() + music.size() + shots + ui, "start": _start_peak}
 
+## A second die that goes with the first (the kampung's own count of dice stays as it is).
+static func _dice_beside(first: RandomNumberGenerator) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([first.seed, "beds"])
+	return r
+
 func _layer_step(dt: float) -> void:
 	var amb := AMB_DB + linear_to_db(maxf(1.0e-4, vol_world * lerpf(1.0, SIT_BEDS, _sit)))
 	var sounding := 0
@@ -1380,9 +1399,9 @@ func _layer_step(dt: float) -> void:
 				sounding += 1
 				l.w = minf(l.w, 0.004)   # from next to nothing, however long the frame was: a bed never begins with a step
 				l.p.volume_db = linear_to_db(l.w) + amb + l.db
-				l.p.play(_rng.randf() * l.p.stream.get_length())   # beds never start from the same place twice
+				l.p.play(_bed_rng.randf() * l.p.stream.get_length())   # beds never start from the same place twice
 				_start_peak = maxf(_start_peak, db_to_linear(l.p.volume_db))
-			l.p.volume_db = linear_to_db(l.w) + amb + l.db
+			_loud(l.p, linear_to_db(l.w) + amb + l.db)
 		elif l.p.playing:
 			l.p.stop()
 			sounding -= 1

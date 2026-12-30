@@ -977,7 +977,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			return [] if eve else [[0.08, 0.3, func() -> Festival.Act: return boats(f), "main"],
 				[0.02, 0.44, func() -> Festival.Act: return open_houses(f, c, "bakchang", 2, 3), "home"]]
 		"ghost":
-			return [] if eve else [[0.46, 0.63, func() -> Festival.Act: return puppets(f), "main"], [0.47, 0.6, func() -> Festival.Act: return offerings(f), "home"]]
+			return [] if eve else [[0.46, 0.63, func() -> Festival.Act: return puppets(f), "main"], [0.47, 0.63, func() -> Festival.Act: return offerings(f), "show"]]
 		"autumn":
 			return [] if eve else [[0.47, 0.63, func() -> Festival.Act: return lantern_walk(f, "cina", [_home(f, c), gate(f, "tokong"), f.hall_gate(), gate(f, "istana"), _home(f, c, 1)], 10), "main"],
 				[0.46, 0.63, func() -> Festival.Act: return open_houses(f, c, "mooncake", 2, 5), "home"]]
@@ -1242,29 +1242,11 @@ static func boats(f: Festival) -> Festival.Act:
 	return a
 
 static func puppets(f: Festival) -> Festival.Act:
-	var c := ["cina"]
 	var near := gate(f, "tokong") if f.g.find("tokong") != null else f._heart()
-	var v := f.open_ground(3, 4, near, "opera")
-	var l: Array = []
-	# the front row is left empty for those who cannot be seen
-	for q in 9:
-		l.append(m(0.55 + (q % 5) * 0.48 + (0.2 if q > 4 else 0.0), 2.6 + (q / 5) * 0.5, BACK, "watch", {"who": ["own", "own", "guest", "own", "any"][q % 5], "seat": "stool" if q < 5 else "", "own": true}))
-	l.append(m(0.4, 0.95, RIGHT * 0.6, "erhu", {"seat": "stool"}))
-	l.append(m(2.75, 1.0, -RIGHT * 0.6, "gong_beat"))
-	var things: Array = [[ModelsStage.mesh("puppet_booth"), 1.5, 0.55, 0.0], [stool(), 0.4, 0.95, RIGHT * 0.6]]
-	for q in 5:
-		things.append([stool(), 0.55 + q * 0.48, 2.05, 0.0])
-		things.append([stool(), 0.55 + q * 0.48, 2.6, 0.0])
-	return scene(f, v, c, l, things)
+	return PotehiShow.play(f, f.open_ground(3, 4, near, "opera"))
 
 static func offerings(f: Festival) -> Festival.Act:
-	var hs := f.yards(["cina"])
-	var list: Array = []
-	for k in mini(3, hs.size()):
-		var v := hs[k]
-		var x := v.w * 0.5
-		list.append(scene(f, v, ["cina"], [m(x - 0.2, v.d + 0.45, 0.0, "incense", {"it": {"prop": "none", "prop2": "none"}}), m(x + 0.95, v.d + 1.05, BACK, "paper_burn"), m(x + 0.25, v.d + 0.45, 0.0, "doa", {"own": true})], [[ModelsStage.mesh("ghost_table"), x, v.d + 0.95, 0.0]]))
-	return many(list)
+	return JossFire.yards(f)
 
 static func kneading(a: Scene, _k: int) -> void:
 	a.marks.push_front(m(a.v.w * 0.5 - 0.85, a.v.d + 0.55, 0.4, "knead", {"fem": 1, "own": true}))
@@ -1282,11 +1264,33 @@ static func ponggal(f: Festival) -> Festival.Act:
 			m(x - 0.45, z + 0.5, 2.4, "cheer", {"who": "kid", "own": true}), m(x + 0.5, z + 0.45, -2.4, "clap", {"who": "kid", "own": true})], [[ModelsStage.mesh("ponggal"), x, z, 0.0]])
 		if k == 0:
 			_cattle(f, a, x + 1.35, z)
+		_boil(f, a, x, z)
 		list.append(a)
 	if list.is_empty():
 		var v := f.hall()
-		return scene(f, v, c, [m(1.4, 2.9, RIGHT, "cheer", {"own": true}), m(2.6, 2.9, LEFT, "doa", {"own": true})], [[ModelsStage.mesh("ponggal"), 2.0, 2.9, 0.0]])
+		var a := scene(f, v, c, [m(1.4, 2.9, RIGHT, "cheer", {"own": true}), m(2.6, 2.9, LEFT, "doa", {"own": true})], [[ModelsStage.mesh("ponggal"), 2.0, 2.9, 0.0]])
+		_boil(f, a, 2.0, 2.9)
+		return a
 	return many(list)
+
+## The milk in the pot: it rises, trembling, stands over the rim, runs down the sides and sinks back.
+static func _boil(f: Festival, a: Scene, x: float, z: float) -> void:
+	var n := {"t": 4.0}
+	a.tick_cb = func(sc: Festival.Act, dt: float) -> void:
+		if not n.has("froth"):
+			var at: Vector2 = a.v.at(x, z)
+			n["froth"] = f.prop(sc, ModelsStage.mesh("ponggal_froth"), at, 0.0, 0.232, false)
+			n["runs"] = f.prop(sc, ModelsStage.mesh("ponggal_runs"), at, 0.0, 0.252, false)
+		n["t"] = float(n["t"]) + dt
+		var c := fposmod(float(n["t"]), 12.0) / 12.0
+		if not is_instance_valid(n["froth"]) or not is_instance_valid(n["runs"]):
+			return
+		var up := smoothstep(0.05, 0.5, c) * (1.0 - smoothstep(0.78, 0.98, c))
+		var down := smoothstep(0.44, 0.62, c) * (1.0 - smoothstep(0.86, 1.0, c))
+		var shake := sin(float(n["t"]) * 11.0) * 0.05 * up
+		n["froth"].scale = Vector3(0.9 + 0.13 * up - shake * 0.3, 0.12 + 0.95 * up + shake, 0.9 + 0.13 * up + shake * 0.3)
+		n["runs"].scale = Vector3(0.96 + 0.04 * down, maxf(0.02, down), 0.96 + 0.04 * down)
+		n["runs"].visible = down > 0.02
 
 ## A buffalo in garlands and a new blanket, stroked by its keeper.
 static func _cattle(f: Festival, a: Scene, x: float, z: float) -> void:

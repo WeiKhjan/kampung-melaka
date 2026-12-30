@@ -79,21 +79,20 @@ static func work(ms := 3.0) -> void:
 		var line := _later if _busy.is_empty() else _busy
 		var g := line[0]
 		if g.tri >= g.ix.size():
-			if g.surf >= g.mesh.get_surface_count():
+			var part: Array = []
+			while part.is_empty() and g.surf < g.mesh.get_surface_count():
+				part = Bodies.surface(g.mesh, g.surf)   # (its plants as the game takes them, not as they are drawn)
+				g.surf += 1
+			if part.is_empty():
 				g.ready = true
 				g.vs = PackedVector3Array()
 				g.ix = PackedInt32Array()
 				line.remove_at(0)
 				_ways(g)   # the slowest part, in one piece: no more than one building of it in a frame
 				return
-			var arr := g.mesh.surface_get_arrays(g.surf)
-			g.surf += 1
-			g.vs = arr[Mesh.ARRAY_VERTEX]
+			g.vs = part[0]
+			g.ix = part[1]
 			g.tri = 0
-			if arr[Mesh.ARRAY_INDEX] != null and not (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
-				g.ix = arr[Mesh.ARRAY_INDEX]
-			else:
-				g.ix = PackedInt32Array(range(g.vs.size()))
 			continue
 		# most triangles are smaller than a cell: one mark in the middle is enough for them
 		var vs := g.vs
