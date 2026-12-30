@@ -424,9 +424,9 @@ static func _embers(m: Node) -> void:
 ## Whoever opens the game in the middle finds it as it would be then.
 static func _leaps(m: Node) -> void:
 	var a := stage(m, "road") as TempleRoad.Road
-	a.jump(a.when("shed", 8.0))
+	a.jump(a.leaves("nuts") - 2.0)
 	run(m, 1.0)
-	_ok(a.broken == a.nuts.size() and a.swept == a.nuts.size() and a.part("K1") != null and a.part("K1").u.pos.distance_to(a._at("K1", "shed")) < 0.2, "opened at the shed: the coconuts are swept up, the kavadi stands there")
+	_ok(a.broken == a.nuts.size() and a.swept == a.nuts.size() and a.part("K1") != null and a.part("K1").u.pos.distance_to(a._at("K1", "nuts")) < 0.2, "opened on the way: the coconuts are swept up, the kavadi stands there")
 	var b := stage(m, "ember") as EmberWalk.Embers
 	b.jump(b.w0(1) + 2.0)
 	run(m, 1.0)

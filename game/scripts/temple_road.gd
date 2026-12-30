@@ -120,9 +120,9 @@ class Road extends ActMarch.Way:
 		# at the end they halt where they can be seen, before the gate or a few steps off it; the pots go on to the door
 		var halt := whole
 		var least := 1e9
-		for k in 17 if whole - tail > 8.0 else 1:
-			var c := k * 0.25 * 0.35
-			for e: Array in [[-3.25, 0.0], [-3.92, 0.0], [-3.25, 0.4], [-2.2, 0.0], [-1.2, 0.0], [-4.5, 0.0]]:
+		for k in clampi(int((whole - tail - 8.0) / 0.25) + 1, 1, 17):
+			var c := k * 0.25 * 0.25
+			for e: Array in [[-3.25, 0.0], [-2.95, 0.0], [-3.92, 0.0], [-3.25, 0.4], [-3.25, -0.4], [-2.2, 0.0], [-1.2, 0.0]]:
 				var q := _by(whole - k * 0.25 + float(e[0]), float(e[1]))
 				c += _behind(q) + (0.0 if f.free_at(q) else 1.0)
 			if c < least:
@@ -140,10 +140,13 @@ class Road extends ActMarch.Way:
 		line = PackedVector2Array()
 		_cum = PackedFloat32Array()
 		begin("home", _cut(way, 0.0, tail), HOME)
-		leg("water", _cut(way, tail, s_water), WATER)
-		leg("nuts", _cut(way, s_water, s_nuts), NUTS)
-		leg("shed", _cut(way, s_nuts, s_shed), SHED)
-		leg("temple", _cut(way, s_shed, whole), DOOR)
+		var three := [[s_water, "water", WATER], [s_nuts, "nuts", NUTS], [s_shed, "shed", SHED]]
+		three.sort()
+		var last_ := tail
+		for e: Array in three:
+			leg(e[1], _cut(way, last_, e[0]), e[2])
+			last_ = e[0]
+		leg("temple", _cut(way, last_, whole), DOOR)
 		ends = -0.02 + (float(stops[-1][2]) + 12.0) / DaySky.DAY_LEN
 		var st := float(stop("nuts")[3])
 		eye = {"home": spot(tail - 2.4), "water": _by(s_water - 3.9, 0.0), "nuts": _by(st + 0.45, 0.2 * float(side["nuts"])), "shed": _by(s_shed - 3.2, 0.3 * float(side["shed"])), "temple": spot(whole - 2.9)}
@@ -203,10 +206,11 @@ class Road extends ActMarch.Way:
 	## What needs room at each of the three stops on the way: [so far before the head, so far to the side].
 	const NEEDS := {"water": [[-2.9, 0.1], [-3.55, 0.1], [-4.48, 0.4], [-4.88, 0.4], [-5.28, 0.4]], "nuts": [[0.45, 0.45], [0.8, 0.45], [1.2, 0.45], [0.8, 0.85], [0.5, 0.85], [1.1, 0.85]],
 		"shed": [[-3.15, 0.95], [-3.6, 0.95], [-4.05, 0.95], [-2.8, 0.4], [-1.4, 0.55], [-4.4, 0.45]]}
-	## Where to stop, for all three at once: where there is room beside the road and where it can be seen, one after the
-	## other, not all in one heap; and on which side: rather on the far one, so that the player looks into their faces.
+	## Where to stop, for all three at once: where there is room beside the road and where it can be seen, not all in one
+	## heap; and on which side: rather on the far one, so that the player looks into their faces. The feet are washed before
+	## the shed; the coconuts are broken wherever on the way there is a good place for it.
 	func _choose(from: float, to: float, go: float) -> PackedFloat32Array:
-		var n := maxi(int((to - from) / 0.25), 8)
+		var n := clampi(int((to - from) / 0.25), 8, 40)
 		var cost := {}
 		var sides := {}
 		for name: String in NEEDS:
@@ -218,21 +222,25 @@ class Road extends ActMarch.Way:
 				m.append(e[1])
 			cost[name] = l
 			sides[name] = m
-		var best := [0, 0, 0]
+		var best := [0, n >> 1, n]
 		var least := 1e9
 		var gap_ := minf(1.8, go * 0.2)
-		for a in n + 1:
-			for b in range(a + 1, n + 1):
-				var ab := (b - a) * (to - from) / n
-				if ab < gap_:
+		var one := (to - from) / n
+		for a in n + 1:                      # water
+			for b in n + 1:                  # nuts
+				var ab := (b - a) * one
+				if absf(ab) < gap_ or (sides["water"][a] == sides["nuts"][b] and ab > -6.6 and ab < -3.2):   # (the stone among those who wash feet)
 					continue
-				for c in range(b + 1, n + 1):
-					var bc := (c - b) * (to - from) / n
-					if bc < gap_ or absf(bc - 4.4) < 1.5:   # (the shed is not to stand on the stone)
+				var w: float = cost["water"][a] + cost["nuts"][b] * 1.3
+				if w >= least:
+					continue
+				for c in range(a + 1, n + 1):   # shed
+					var bc := (c - b) * one
+					if (c - a) * one < gap_ or absf(bc) < gap_ or absf(bc - 4.4) < 1.5:   # (nor the shed on the stone)
 						continue
-					var w: float = cost["water"][a] + cost["nuts"][b] + cost["shed"][c] + 0.15 * absf(ab - bc)
-					if w < least:
-						least = w
+					var all := w + float(cost["shed"][c]) + 0.1 * absf((c - a) * one - go * 0.5)
+					if all < least:
+						least = all
 						best = [a, b, c]
 		var out := PackedFloat32Array()
 		for k in 3:
@@ -299,12 +307,15 @@ class Road extends ActMarch.Way:
 	# ---------- who does what ----------
 	func _score() -> void:
 		var inn := {"file": true}
-		score["priest"] = [[0.0, "bell", inn], [HOME, "stroll", {"file": true, "it": {"r": "hand_bell"}}], [when("water", 0.2), "talk", inn], [leaves("water"), "stroll", {"file": true, "it": {"r": "hand_bell"}}],
-			[when("nuts", 0.2), "bell", inn], [leaves("nuts"), "stroll", {"file": true, "it": {"r": "hand_bell"}}], [when("shed", 0.2), "listen", inn], [leaves("shed"), "stroll", {"file": true, "it": {"r": "hand_bell"}}], [when("temple", 0.2), "bell", {"file": true}]]
-		for r: String in ["D1", "D2"]:
-			if beside.has(r):
-				score[r] = [[0.0, "drum_stand", inn], [HOME, "drum_walk", inn], [when("water", 0.2), "drum_stand", inn], [leaves("water"), "drum_walk", inn], [when("nuts", 0.2), "drum_stand", inn], [leaves("nuts"), "drum_walk", inn],
-					[when("shed", 0.2), "drum_stand", inn], [leaves("shed"), "drum_walk", inn], [when("temple", 0.2), "drum_stand", inn]]
+		var bell := {"file": true, "it": {"r": "hand_bell"}}
+		for r: String in ["priest", "D1", "D2"]:
+			if r == "priest" or beside.has(r):
+				var l: Array = [[0.0, "bell" if r == "priest" else "drum_stand", inn], [HOME, "stroll" if r == "priest" else "drum_walk", bell if r == "priest" else inn]]
+				for n: String in ["water", "nuts", "shed", "temple"]:
+					l.append([when(n, 0.2), {"water": "talk", "nuts": "bell", "shed": "listen", "temple": "bell"}[n] if r == "priest" else "drum_stand", inn])
+					if n != "temple":
+						l.append([leaves(n), "stroll" if r == "priest" else "drum_walk", bell if r == "priest" else inn])
+				score[r] = l
 		for r: String in ["P1", "P2", "P3", "P4"]:
 			if beside.has(r):
 				score[r] = [[0.0, "road_pull", inn]]
@@ -322,9 +333,20 @@ class Road extends ActMarch.Way:
 				score[r] = (score[r] as Array) if score.has(r) else l
 		if beside.has("C"):   # the child comes for a drink too
 			_child()
+		for r: String in score:   # (the stops are not in the same order on every road)
+			_in_order(score[r])
 		for r: String in ["priest", "P1", "P2", "K1", "N1", "W1", "M1", "D1", "W2", "N2", "M2", "S1", "S2", "P3", "P4", "K2", "N3", "D2", "M3", "C", "G"]:
 			if score.has(r):
 				marks.append(stand(r, _who(r)))
+
+	static func _in_order(l: Array) -> void:
+		for k in range(1, l.size()):
+			var e: Array = l[k]
+			var i := k
+			while i > 0 and float(l[i - 1][0]) > float(e[0]):
+				l[i] = l[i - 1]
+				i -= 1
+			l[i] = e
 
 	func _who(r: String) -> Dictionary:
 		var near := neighbours()
@@ -369,7 +391,7 @@ class Road extends ActMarch.Way:
 				var from := _near(e[1], w, 0.3, 0.66)
 				var hold_ := from + (_at(e[1], w) - from).normalized() * 0.14
 				l.append([0.0, "tm_offer", {"to": from, "a": _toward(from, _at(e[1], w)), "aim": Vector3(hold_.x, 0.215, hold_.y), "it": {"both": "tm_brass"}}])
-			l.append([when(w, float(e[2]) - 1.5), "road_wash", o.merged({"it": {"both": "tm_brass"}, "walk": "carry"})])
+			l.append([when(w, float(e[2]) - 1.3), "road_wash", o.merged({"it": {"both": "tm_brass"}, "walk": "carry"})])
 			l.append([when(w, float(e[3])), "cs_nod", {}])
 			score[e[0]] = l
 		_far("temple")
@@ -380,6 +402,8 @@ class Road extends ActMarch.Way:
 				l.append([leaves(w) - 1.6, "wave", {"to": _near(last_, w, 0.3, 0.56), "a": _way(when(w, 1.0))}])   # out of their way
 				l.append([leaves(w) + 11.0, "stroll", {"file": true}])
 				for n: String in ["nuts", "shed", "temple"]:
+					if when(n, 0.0) < when(w, 0.0):
+						continue
 					l.append([when(n, 0.4), "listen" if r == "W1" else "talk", {"file": true}])
 					if n != "temple":
 						l.append([leaves(n) + 0.5, "stroll", {"file": true}])
@@ -429,7 +453,7 @@ class Road extends ActMarch.Way:
 		var begin_ := {"N1": 3.4, "N2": 4.4, "N3": 2.6}
 		for r: String in spots:
 			var counter: Vector2 = shed_at + (_by(float(stop(n)[3]) - 3.6, 0.0) - shed_at).normalized() * 0.34 + ahead(float(stop(n)[3]) - 3.6) * float({"N1": 0.2, "N2": -0.24, "N3": 0.42}[r])
-			var l: Array = [[0.0, "talk", {"to": counter, "a": _toward(shed_at, _by(float(stop(n)[3]) - 3.6, 0.0))}], [leaves("nuts"), "wave", {}], [when(n, -4.0), "row_pass", {}]]
+			var l: Array = [[0.0, "talk", {"to": counter, "a": _toward(shed_at, _by(float(stop(n)[3]) - 3.6, 0.0))}], [_before(n), "wave", {}], [when(n, -4.0), "row_pass", {}]]
 			var t: float = begin_[r]
 			var row_roles: Array = [r]
 			for e: Array in spots[r]:
@@ -456,6 +480,9 @@ class Road extends ActMarch.Way:
 				elif float(score[r][-2][0]) > c + 0.5:
 					score[r].insert(score[r].size() - 2, [c, "road_bear" if r.begins_with("K") else "road_pot", {"file": true}])
 				score[r].append([leaves(n), "kavadi_walk" if r.begins_with("K") else "pot_walk", {"file": true}])
+
+	func _before(name: String) -> float:   # when they set out from the stop before this one
+		return float(stops[stops.find(stop(name)) - 1][2])
 
 	func _child() -> void:
 		var l: Array = score["C"]
@@ -778,9 +805,12 @@ class Road extends ActMarch.Way:
 		var ff := f
 		var kk := key
 		var till := until
+		var there := Vector2(chariot.position.x, chariot.position.z)
 		(func() -> void:
 			if not ff.acts.is_empty():
 				var n := TamilMornings.milk(ff, who)
 				if n != null:
 					n.until = till
+					var l := n as Staged.Tale
+					l.solid.append([(there - l.v.at(0.0, 0.0)).rotated(l.v.rot), 0.46])   # round the chariot, not through it
 					ff.run(n, kk)).call_deferred()
