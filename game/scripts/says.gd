@@ -89,7 +89,7 @@ static func tier_of(k: String) -> String:
 		return "doing"
 	if k.begins_with("hy_") or k in ["hungry", "homeless", "new", "grown", "wed", "tipsy", "child", "elder"]:
 		return "self"
-	if k.begins_with("at_") or k in ["rain", "storm", "morning", "evening", "night", "harvest"]:
+	if k.begins_with("at_") or k in ["rain", "storm", "morning", "evening", "night", "harvest", "ears"]:
 		return "place"
 	return "general"
 
@@ -477,7 +477,7 @@ static func doing(g: Game, u: Agents.Unit, spot := "", arg: Array = []) -> Array
 				return ["no_tree"]
 		var l: Array = [_first(["job_" + b.id, "work"])]
 		if b.id == "sawah" and Life.season(b.prog) == "ripe":
-			l.append("harvest")
+			l.append("harvest" if u.anim != "reap_ears" else "ears")
 		return l
 	if g.agents.kith != null and g.agents.kith._of.has(u):
 		var what: String = (g.agents.kith._of[u] as Kin.Scene).what

@@ -50,17 +50,17 @@ static func litter() -> ArrayMesh:
 	var wood := LACQUER
 	for s: float in [-1.0, 1.0]:
 		var x := s * POLE_X
-		b.tube(pts([Vector3(x, 0, -0.78), Vector3(x, 0, 0.78)]), 0.0165, wood.lightened(0.05), MB.GLAZE, 9)
+		b.tube(pts([Vector3(x, 0, -0.78), Vector3(x, 0, 0.78)]), 0.0165, wood.lightened(0.05), MB.LACQUER, 9)
 		for z: float in [-1.0, 1.0]:   # gilt ends like a bud
 			b.lathe(PackedVector2Array([Vector2(0.0175, 0), Vector2(0.022, 0.014), Vector2(0.0125, 0.03), Vector2(0.02, 0.05), Vector2(0.002, 0.082)]), x, 0, z * 0.775, gold, MB.GOLD, 9, Vector3(PI * 0.5 * z, 0, 0))
 			b.cyl(0.021, 0.021, 0.075, x, 0, z * BEAR_Z - 0.0375 * z, VELVET, MB.SILK, 9, Vector3(PI * 0.5 * z, 0, 0))   # padded where it lies on a shoulder
-		b.box(0.022, 0.045, 0.52, s * 0.178, -0.052, 0, wood, MB.GLAZE)
+		b.box(0.022, 0.045, 0.52, s * 0.178, -0.052, 0, wood, MB.LACQUER)
 		b.box(0.006, 0.026, 0.46, s * 0.1905, -0.043, 0, gold, MB.CARVE)
 	for z: float in [-1.0, 1.0]:
-		b.box(0.36, 0.045, 0.022, 0, -0.052, z * 0.25, wood, MB.GLAZE)
+		b.box(0.36, 0.045, 0.022, 0, -0.052, z * 0.25, wood, MB.LACQUER)
 		b.box(0.3, 0.026, 0.006, 0, -0.043, z * 0.2625, gold, MB.CARVE)
 		for s: float in [-1.0, 1.0]:   # its four feet
-			b.lathe(PackedVector2Array([Vector2(0.012, 0), Vector2(0.021, 0.018), Vector2(0.013, 0.05), Vector2(0.019, 0.11), Vector2(0.016, FOOT - 0.045)]), s * 0.165, -FOOT, z * 0.235, wood, MB.GLAZE, 9)
+			b.lathe(PackedVector2Array([Vector2(0.012, 0), Vector2(0.021, 0.018), Vector2(0.013, 0.05), Vector2(0.019, 0.11), Vector2(0.016, FOOT - 0.045)]), s * 0.165, -FOOT, z * 0.235, wood, MB.LACQUER, 9)
 			b.sph(0.016, s * 0.165, -FOOT + 0.014, z * 0.235, gold, MB.GOLD, Vector3(1.2, 0.8, 1.2), 8, 5)
 	b.box(0.36, 0.014, 0.5, 0, -0.018, 0, wood.lightened(0.1), MB.WOOD)
 	b.box(0.33, 0.004, 0.44, 0, -0.004, 0, Color(0.86, 0.72, 0.4), MB.PANDAN)
@@ -87,7 +87,7 @@ static func litter() -> ArrayMesh:
 	for s: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			b.tube(pts([Vector3(s * 0.172, -0.01, z * 0.238), Vector3(s * 0.172, top + 0.012, z * 0.238)]), 0.0072, gold, MB.GOLD, 7)
-			b.sph(0.0125, s * 0.172, 0.13, z * 0.238, wood, MB.GLAZE, Vector3(1, 1.4, 1), 8, 5)
+			b.sph(0.0125, s * 0.172, 0.13, z * 0.238, wood, MB.LACQUER, Vector3(1, 1.4, 1), 8, 5)
 	_canopy(b, top)
 	return b.build()
 
@@ -164,13 +164,13 @@ static func howdah(b: MB) -> void:
 		for i in 13:
 			var a := lerpf(-1.05, 1.05, i / 12.0)
 			q.append(Vector3(sin(a) * 0.245, cos(a) * 0.29 - 0.275, z))
-		b.tube(pts(q), 0.019, wood, MB.GLAZE, 8)
+		b.tube(pts(q), 0.019, wood, MB.LACQUER, 8)
 		for i in [0, 12]:
 			var p: Vector3 = q[i]
 			b.sph(0.024, p.x, p.y, p.z, gold, MB.GOLD, Vector3.ONE, 8, 6)
 	for s: float in [-1.0, 1.0]:       # rolled mats under it, so that nothing rests on the bone
 		b.cyl(0.036, 0.036, 0.4, s * 0.108, -0.028, 0.2, Color(0.72, 0.58, 0.34), MB.SACK, 10, Vector3(-PI * 0.5, 0, 0))
-	b.box(0.35, 0.022, 0.42, 0, 0.012, 0, wood, MB.GLAZE)
+	b.box(0.35, 0.022, 0.42, 0, 0.012, 0, wood, MB.LACQUER)
 	for s: float in [-1.0, 1.0]:
 		b.box(0.006, 0.02, 0.4, s * 0.1765, 0.013, 0, gold, MB.CARVE)
 	b.box(0.33, 0.02, 0.006, 0, 0.013, 0.2115, gold, MB.CARVE)

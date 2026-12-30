@@ -883,7 +883,8 @@ static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 		var floor_light := i == -1
 		var at: Vector3 = Vector3(plan.x * 0.5, POOL_Y, plan.y * 0.5) if floor_light else lights[i][0]
 		var radius := 0.0 if floor_light else clampf(0.21 + lights[i][1] * 1.45, 0.22, 0.68)
-		var tint: Color = Color.WHITE if floor_light else lights[i][2]
+		# where many lamps hang together their halos add up: each a little fainter, or the goods beneath drown in white
+		var tint: Color = Color.WHITE if floor_light else (lights[i][2] as Color) * clampf(sqrt(9.0 / lights.size()), 0.45, 1.0)
 		var base := verts.size()
 		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			verts.append(at + Vector3(q.x, 0, q.y) * glow if floor_light else at)
@@ -1174,6 +1175,8 @@ func _resettle_folk(b: Bld) -> void:
 			if u.ill <= 0.0:
 				u.state = "idle"
 				u.timer = 0.3
+		if u.home == b and u.ill <= 0.0 and not u.led:   # on the way to its door, or on its steps
+			agents.rehouse(u)
 	var tiles: Array[Vector2i] = []
 	for dj in b.d():
 		for di in b.w():

@@ -140,7 +140,6 @@ class Day extends GuestRow.Visits:
 	var focus := Vector2.INF    # what the camera looks at, in a yard
 	var _worn: Array = []       # [unit] who have been given fine clothes for it
 	var _rain: Array = []
-	var _flat: Array[Vector2i] = []
 	func _init() -> void:
 		patience = 16.0
 		length = 122.0
@@ -154,16 +153,7 @@ class Day extends GuestRow.Visits:
 		var kept := Weddings.kept(f, todo.filter(func(k: Dictionary) -> bool: return k.has("u")).map(func(k: Dictionary) -> Agents.Unit: return k["u"]))
 		super._ours()
 		Weddings.set_free(kept)
-	func start(snap: bool) -> void:
-		super.start(snap)
-		for q: Vector2 in tufts:
-			_flat.append(Vector2i(v.at(q.x, q.y).floor()))
-		if f.g.terrain.turf != null:
-			f.g.terrain.turf.lie(_flat, true)
 	func closing() -> void:
-		if f.g.terrain.turf != null:
-			f.g.terrain.turf.lie(_flat, false)
-		_flat.clear()
 		for u: Agents.Unit in _worn:
 			if is_instance_valid(u.node):
 				Chars.redress(u.node, u.kind, u.variant, u.togs, f.g.agents._own_kind(u))

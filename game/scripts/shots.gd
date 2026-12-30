@@ -323,6 +323,11 @@ func _groups(out: Array[Shot], folk: Array, rain: bool) -> void:
 		if not knots.has(r):
 			knots[r] = []
 		(knots[r] as Array).append(p[i])
+	var part := {}   # who has a part in a scene -> that scene (Unit.director is the Festival, whichever scene it is)
+	if g.fest != null:
+		for x: Festival.Act in g.fest.acts:
+			for q: Festival.Part in x.parts:
+				part[q.u] = x
 	for k: int in knots:
 		var who: Array = knots[k]
 		if who.size() < 3:
@@ -332,8 +337,8 @@ func _groups(out: Array[Shot], folk: Array, rain: bool) -> void:
 		var tune := false
 		var does := {}
 		for u: Agents.Unit in who:
-			if u.director is Festival.Act:
-				act = u.director
+			if part.has(u):
+				act = part[u]
 			rite = rite or u.rite != ""
 			tune = tune or u.song or u.clocked
 			var d := Life.doing(u)
@@ -349,7 +354,7 @@ func _groups(out: Array[Shot], folk: Array, rain: bool) -> void:
 		if act != null or not DULL.has(doing):
 			var same: Array = []
 			for u: Agents.Unit in who:
-				if Life.doing(u) == doing or (act != null and u.director == act):
+				if Life.doing(u) == doing or (act != null and part.get(u) == act):
 					same.append(u)
 			if same.size() >= 3:
 				who = same

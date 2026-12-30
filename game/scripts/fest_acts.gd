@@ -721,8 +721,9 @@ static func spill(f: Festival, comms: Array, mats: Array = []) -> Festival.Act:
 	var used: Array[Rect2] = []
 	var hv := f.hall()
 	used.append(Rect2(hv.o - Vector2(2, 2), Vector2(hv.w + 4, hv.d + 4)))
-	if f._venue.has("bonfire"):   # (nobody sits down to eat in the fire of the harvest evening)
-		used.append(Rect2(f._venue["bonfire"].o, Vector2(f._venue["bonfire"].w, f._venue["bonfire"].d)))
+	for own: String in ["bonfire", "rice_jar"]:   # (nobody sits down to eat in the fire of the harvest evening, nor in the ring round the jar)
+		if f._venue.has(own):
+			used.append(Rect2(f._venue[own].o, Vector2(f._venue[own].w, f._venue[own].d)))
 	var list: Array = []
 	var left := mini(ceili(n / 7.0), SPILL_MATS)
 	var ak := 0
@@ -1037,13 +1038,14 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 		"kaamatan":
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "kadazan"), "main"],
-					[0.47, 0.6, func() -> Festival.Act: return magavau(f), "main"]]
+					[0.44, 0.65, func() -> Festival.Act: return RiceHome.evening(f), "main"]]
 			return [[0.09, 0.46, func() -> Festival.Act: return harvest_march(f), "main"],
-				[0.2, 0.44, func() -> Festival.Act: return buffalo(f, c), "play"],
+				[0.2, 0.44, func() -> Festival.Act: return RiceFeast.arms(f), "play"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_kaamatan", "feast_kaamatan"], c, 16), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
 				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["gong_beat", "drum_stand", "gong_beat"])), "band"],
-				[0.48, 0.645, func() -> Festival.Act: return HarvestFire.evening(f, "kadazan"), "bonfire"]]
+				[0.48, 0.645, func() -> Festival.Act: return HarvestFire.evening(f, "kadazan"), "bonfire"],
+				[0.482, 0.64, func() -> Festival.Act: return RiceFeast.jar(f), "jar"]]
 		"gawai":
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "iban"), "main"],
@@ -1385,33 +1387,17 @@ static func firewalk(f: Festival) -> Festival.Act:
 	a.marks.append(m(3.75, 2.5, LEFT, "watch", {"who": "any", "own": true}))
 	return a
 
-static func magavau(f: Festival) -> Festival.Act:
-	var b := f.g.find("sawah")
-	var to := f.g.door(b) if b != null else f.hall_gate()
-	var c := ["kadazan"]
-	var rows: Array = [r(0.0, 0.0, "magavau_lead", "", {"who": "@bobohizan"})]
-	for k in 7:
-		rows.append(r(0.3 * (k + 1), 0.0, "magavau", ""))
-	return march(f, [_home(f, c), to, gate(f, "kaamatan")], c, rows, 0.13)
-
 static func harvest_march(f: Festival) -> Festival.Act:
 	var c := ["kadazan"]
 	if f.hour() > 0.34:
-		return dance(f, f.hall(), "sumazau", c, 8, 9)
+		return RiceFeast.gongs(f)
 	var a := march(f, [gate(f, "kaamatan"), gate(f, "istana"), f.hall_gate()], c, [
-		r(0.0, 0.0, "stroll", "chant", {"who": "@bobohizan"}), r(0.5, 0.22, "gong_w", "gong_beat", {"fem": 0}), r(0.5, -0.22, "drum_walk", "drum_stand", {"fem": 0}),
+		r(0.0, 0.0, "stroll", "watch", {"who": "@bobohizan"}), r(0.5, 0.22, "gong_w", "gong_beat", {"fem": 0}), r(0.5, -0.22, "drum_walk", "drum_stand", {"fem": 0}),
 		r(1.05, 0.0, "carry", "", {"fem": 1, "it": {"both": "offer_tray"}}), r(1.45, -0.2, "stroll", "wave", {"fem": 1}), r(1.45, 0.2, "stroll", "wave", {"fem": 1}),
 		r(1.9, 0.2, "banner_w", "", {"it": {"r": "banner_3"}}), r(1.9, -0.2, "stroll", "cheer"), r(2.3, 0.15, "walk", "cheer", {"who": "kid"}), r(2.45, -0.15, "walk", "cheer", {"who": "kid"}), r(2.8, 0.0, "stroll", "clap"), r(3.1, 0.2, "stroll", "clap")], 0.36)
 	a.until = 0.46
-	a.then = func() -> Festival.Act: return dance(f, f.hall(), "sumazau", c, 8, 9)
+	a.then = func() -> Festival.Act: return RiceFeast.gongs(f)
 	a.then_key = "main"
-	return a
-
-## Showing off a buffalo in ribbons, and arm-wrestling beside it.
-static func buffalo(f: Festival, c: Array) -> Festival.Act:
-	var v := f.open_ground(3, 3, f.hall_gate() + Vector2(2, 2), "green")
-	var a := scene(f, v, c, [m(0.7, 2.0, RIGHT, "laugh", {"seat": "floor", "own": true, "fem": 0}), m(1.2, 2.0, LEFT, "talk", {"seat": "floor", "own": true, "fem": 0}), m(0.95, 1.55, 0.0, "cheer", {"own": true, "next": [["cheer", 4.0], ["clap", 4.0]]}), m(2.5, 2.4, BACK, "watch", {"who": "kid", "own": true})])
-	_cattle(f, a, 1.9, 1.5)
 	return a
 
 static func gallery(f: Festival) -> Festival.Act:

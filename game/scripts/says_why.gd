@@ -632,7 +632,7 @@ const TALKS := {
 			["所以一粒也不浪费。", "So not a grain is wasted.", "Jadi sebutir pun tak dibazirkan."],
 			["对，每一粒都有她的心意。", "Not one. Her love is in every grain.", "Ya. Setiap butir ada kasihnya."],
 		]},
-		{"id": "sumazau", "see": ["sumazau"], "say": [
+		{"id": "sumazau", "see": ["sumazau", "rice_fly"], "say": [
 			["跳舞时手为什么这样张开？", "Why do the dancers hold their arms out so?", "Kenapa penari mendepakan tangan begitu?"],
 			["像老鹰在熟了的稻田上，慢慢地飞。", "Like an eagle gliding over the ripe fields.", "Macam helang melayang di atas sawah yang masak."],
 			["那我这样像不像？", "Like this?", "Macam ni?"],
@@ -644,17 +644,40 @@ const TALKS := {
 			["我喝水就好。", "Water will do for me.", "Saya minum air kosong saja."],
 			["好，水也有，心意一样。", "Water it is. The welcome is the same.", "Boleh. Air pun ada, mesranya sama."],
 		]},
-		{"id": "one_line", "at": "eve", "see": ["magavau", "magavau_lead"], "say": [
+		{"id": "one_line", "at": "eve", "see": ["line_walk", "line_light", "line_bear"], "say": [
 			["他们为什么手搭着前面的人？", "Why do they hold on to the one in front?", "Kenapa mereka pegang orang di depan?"],
 			["免得有人在路上走散了。这条线不能断。", "So that nobody is lost on the way. The line must not break.", "Supaya tiada yang tertinggal. Barisan ni tak boleh putus."],
 		]},
-		{"id": "gongs", "see": ["gong_beat", "gong_w"], "say": [
+		{"id": "gongs", "see": ["gong_beat", "gong_w", "one_gong"], "say": [
 			["锣声怎么敲个不停？", "Do the gongs never stop?", "Gong ni tak henti-henti ke?"],
 			["锣声传得远，隔着山也听得见，是在叫大家来。", "A gong carries over the hills. It is calling everyone to come.", "Bunyi gong sampai ke balik bukit. Dia memanggil semua datang."],
 		]},
 		{"id": "buffalo", "say": [
 			["水牛怎么也来过节？", "Even the buffalo has come to the feast?", "Kerbau pun datang berpesta?"],
 			["没有它犁田，哪来的米？今天也有它的份。", "Who ploughed the field? No buffalo, no rice.", "Siapa yang membajak sawah? Tanpa kerbau, tiadalah beras."],
+		]},
+		{"id": "seven_ears", "at": "eve", "see": ["#rice_home"], "say": [
+			["为什么要留下七根稻子？", "Why keep seven stalks of rice?", "Kenapa simpan tujuh tangkai padi?"],
+			["田里最好的，留作明年的种子，就睡在米上面。", "They are next year's seed. The best of the field sleeps on top of the rice.", "Itu benih tahun depan. Yang terbaik tidur di atas beras."],
+		]},
+		{"id": "one_word", "see": ["one_gong"], "say": [
+			["一首歌，要这么多面锣？", "So many gongs for one tune?", "Satu lagu, banyaknya gong?"],
+			["一面锣只会说一个字。六面一起，才是一首歌。", "Each has only one little word to say. The song is all of them together.", "Satu gong, satu kata saja. Semua bersama, barulah jadi lagu."],
+		]},
+		{"id": "the_call", "see": ["rice_fly"], "say": [
+			["刚才是谁在喊？", "Who was that calling out?", "Siapa yang berseru tadi?"],
+			["一个人喊一声，大家就把手张开，一起飞。", "One of us calls, and then we all open our arms and fly.", "Seorang berseru, lalu semua mendepakan tangan dan terbang."],
+			["下次让我来喊！", "Next time, let me!", "Lain kali biar saya!"],
+		]},
+		{"id": "one_jar", "see": ["#rice_jar"], "say": [
+			["这么多人，只有一个缸？", "Only one jar, for so many?", "Ramai begini, satu tempayan saja?"],
+			["一个缸，大家才会坐在一起。喝一口，就请下一位。", "One jar, so we all sit together. A sip, and then it's the next one's turn.", "Satu tempayan, baru kita duduk bersama. Seteguk, lalu jemput yang lain."],
+			["那我呢？", "And what about me?", "Saya pula?"],
+			["你吃水果，喝清水。坐过来吧！", "Fruit and cool water for you. Come, sit with us!", "Buah dan air sejuk untuk awak. Mari duduk!"],
+		]},
+		{"id": "arm_game", "see": ["#mipulos"], "say": [
+			["谁的力气大？", "Which of them is stronger?", "Siapa lebih kuat?"],
+			["今天是他，明天是另一个。赢的人要把对方拉起来。", "Today this one, tomorrow the other. Whoever wins helps the other up.", "Hari ni dia, esok yang seorang lagi. Yang menang tolong yang kalah bangun."],
 		]},
 		{"id": "greeting", "who": "gh", "say": [
 			["“Kotobian Tadau Kaamatan”是什么意思？", "What does \"Kotobian Tadau Kaamatan\" mean?", "Apa maksud \"Kotobian Tadau Kaamatan\"?"],

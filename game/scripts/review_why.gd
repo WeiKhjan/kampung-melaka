@@ -181,7 +181,8 @@ static func playing(m: Node, ok: Callable) -> void:
 	all.append_array(["wedding:melayu", "wedding:cina", "wedding:india", "wedding:iban", "wedding:kadazan", "birth:melayu", "birth:india", "birth:kadazan"])
 	for id: String in all:
 		var here := {}
-		for q: Array in [[id, 0.02], [id, 0.13], [id, 0.24], [id, 0.33], [id, 0.5], [id + ":eve", 0.5]] if not id.contains(":") else [[id, 0.25], [id, 0.5]]:
+		# (0.4: the gongs and the dance of Kaamatan are of the afternoon)
+		for q: Array in [[id, 0.02], [id, 0.13], [id, 0.24], [id, 0.33], [id, 0.5], [id + ":eve", 0.5]] + ([[id, 0.4]] if id == "kaamatan" else []) if not id.contains(":") else [[id, 0.25], [id, 0.5]]:
 			await stage(m, q[0], q[1])
 			for a: Festival.Act in f.acts.duplicate():   # (what follows on it, as the dance on the Sultan's walk)
 				var then: Variant = a.get("then")
