@@ -475,7 +475,7 @@ static func _basket(b: MB, r0: float, r1: float, h: float, col: Color) -> void:
 
 ## A piece of banana leaf to lay things on.
 static func _banana_leaf(b: MB) -> void:
-	b.frond(0.21, 0.185, 0.03, -0.105, 0.01, 0, PI * 0.5, 0.0, LEAFC, LEAFC.lightened(0.12), true, 0.06)
+	b.frond(0.232, 0.195, 0.012, -0.116, 0.008, 0, PI * 0.5, 0.0, LEAFC, LEAFC.lightened(0.12), true, 0.06)
 
 static func _tray(b: MB, r: float, col: Color, mat := MB.WEAVE) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 0.85, 0.0), Vector2(r, 0.016), Vector2(r - 0.008, 0.02), Vector2(r * 0.8, 0.008), Vector2(0.0, 0.008)]), 0, 0, 0, col, mat, 11)
