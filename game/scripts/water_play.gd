@@ -673,7 +673,7 @@ func _process(dt: float) -> void:
 	# the clock the surf is drawn by (TIME in shaders/shore.gdshaderinc): it began with the engine and goes at the game's pace
 	if _wt_from < 0.0:
 		_wt_from = 0.0
-		_wt = Time.get_ticks_msec() / 1000.0
+		_wt = Luck.ms() / 1000.0   # (in a check: counted in pictures, so that the same luck gives the same evening twice)
 	_wt = fmod(_wt + dt, 3600.0)
 	if g == null or g.loading or main == null or not main.get("playing"):
 		return

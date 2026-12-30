@@ -25,6 +25,7 @@ var show: Programme
 var ui: UI
 var rig: CamRig
 var bad := PackedStringArray()
+var _pulse := 60.0
 
 static func check(main: Node) -> void:
 	var r := ReviewSitback.new()
@@ -109,12 +110,22 @@ func _run(secs: float, tall := false) -> Array:
 	var from := show.log.size()
 	var looked := from - 1
 	var t := 0.0
+	var beat := 0
 	while t < secs:
 		await m.get_tree().process_frame
 		t += minf(m.get_process_delta_time() / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016
 		if not mo.touring:
 			bad.append("sitting back ended by itself after %.0f s" % t)
 			break
+		if int(t / _pulse) != beat:   # the kampung itself, so that two runs can be told apart
+			beat = int(t / _pulse)
+			var sum := 0.0
+			var walking := 0
+			for u: Agents.Unit in a.folk:
+				sum += u.pos.x * 3.0 + u.pos.y
+				walking += 1 if u.walking else 0
+			print("SITBACK the kampung after %.0f s of this part: hour %.4f, %d on their way, where they all are %.2f, dice thrown %d, the picture '%s' for %.1f s, camera %.2f %.2f" % [t, g.sky.t, walking, sum, Luck._n,
+				show.now.key if show.now != null else "", show.t, rig.target.x, rig.target.z])
 		var k := show.log.size() - 1
 		if k > looked and show.now != null and show.t > 5.0 and show._phase == "":
 			looked = k
@@ -237,6 +248,7 @@ func _all() -> void:
 		bad.append("the programme does not begin")
 	# ---- ten minutes of it: half on a wide screen, half on a phone held upright; towards the end a shower comes ----
 	var secs := float(m.arg("secs", "600"))
+	_pulse = float(m.arg("pulse", "60"))
 	await _run(secs * 0.5)
 	m.get_window().size = Vector2i(390, 844)
 	await _run(secs * 0.3)
