@@ -48,7 +48,7 @@ static func mesh(id: String) -> Mesh:
 		"heron": _wader(b, false, Color(0.63, 0.67, 0.74), Color(0.42, 0.47, 0.56), Color(0.93, 0.74, 0.25), Color(0.55, 0.5, 0.36), 0.95, Color(0.93, 0.93, 0.92))
 		"heron_strike": _wader(b, true, Color(0.63, 0.67, 0.74), Color(0.42, 0.47, 0.56), Color(0.93, 0.74, 0.25), Color(0.55, 0.5, 0.36), 0.95, Color(0.93, 0.93, 0.92))
 		"heron_fly": m = Flight.mesh(Flight.Species.EGRET, 0.24, wing())
-		"bat": m = Flight.mesh(Flight.Species.BAT, 0.1, wing())
+		"bat": m = Flight.mesh(Flight.Species.BAT, 0.14, wing())
 		"swallow": _percher(b, 1.15, Color(0.12, 0.17, 0.42), Color(0.95, 0.93, 0.88), Color(0.1, 0.13, 0.34), Color(0.12, 0.1, 0.1), 0.008, 0.075, Color(0.09, 0.12, 0.3))
 		"swallow_fly": m = Flight.mesh(Flight.Species.SWALLOW, 0.085, wing())
 		"hornbill_fly": m = Flight.mesh(Flight.Species.HORNBILL, 0.46, wing())
@@ -416,6 +416,6 @@ static func glow() -> StandardMaterial3D:
 
 static func _glow_mesh() -> Mesh:
 	var q := QuadMesh.new()
-	q.size = Vector2(0.13, 0.13)
+	q.size = Vector2(0.15, 0.15)
 	q.material = glow()
 	return q

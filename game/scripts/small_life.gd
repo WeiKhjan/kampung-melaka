@@ -162,7 +162,8 @@ var low := false
 var cost_last := 0              # time spent here in the last frame, in microseconds (checks)
 var cost_us := 0                # time spent here, all told, and in how many frames (checks)
 var frames := 0
-var prof := {}                  # kind -> time spent on it (checks: only while `profile` is on)
+var prof := {}
+var worst := {}        # (review) the longest each part took in one frame
 var profile := false
 var cast_at := ""               # the hour and weather the cast was last chosen for
 var hold := PackedStringArray() # review: only these are out, whatever the hour (empty: the usual choice)
@@ -183,7 +184,7 @@ var _roofs := {}                # mesh -> where birds can sit on it, in its own 
 var _edges: Array = []          # the forest's edge: [at the edge, hidden among the trees]
 var _hovers: Array = []         # where dragonflies hang over the water's edge
 var _air_mid := Vector3.ZERO    # the middle of what flies round over the kampung
-var _seen_t := 0.0
+var _seen_t := 0.11   # (not in the frame in which the people are looked for)
 var _kerbau: Array = []         # the buffaloes, looked up every second
 var _kerbau_t := 0.0
 var _rare := {}                 # kind -> whether this is one of its nights
@@ -208,6 +209,7 @@ func setup(terrain_: Terrain, game_: Game, rig_: CamRig, sky_: DaySky, main_: No
 		var band := Band.new()
 		band.id = id
 		band.def = KINDS[id]
+		band.lag = COARSE * bands.size() / KINDS.size()   # (each a little after the other, not all of them in one frame)
 		bands[id] = band
 	_make_rings()
 	_begin()
@@ -300,10 +302,13 @@ func _process(dt: float) -> void:
 	if _scan_t <= 0.0:
 		_scan_t = 0.25
 		_scan_people()
+		_told("people", us)
 	_survey_t -= dt
 	if _survey_t <= 0.0:
 		_survey_t = 6.0
+		var t0 := Time.get_ticks_usec()
 		_survey()
+		_told("survey", t0)
 	_cast_t -= dt
 	if hour() != _hour_was:   # a new hour: is this one of the nights of those that come rarely?
 		_hour_was = hour()
@@ -314,7 +319,9 @@ func _process(dt: float) -> void:
 	if _cast_t <= 0.0 or now != cast_at:
 		_cast_t = RECAST
 		cast_at = now
+		var t0 := Time.get_ticks_usec()
 		_cast()
+		_told("cast", t0)
 	var near := rig == null or rig.zoom < FAR
 	_seen_t -= dt
 	var look := _seen_t <= 0.0
@@ -360,7 +367,7 @@ func _process(dt: float) -> void:
 			"layang": _swallows(band, step)
 			"enggang": _hornbills(band, step)
 		if profile:
-			prof[id] = int(prof.get(id, 0)) + Time.get_ticks_usec() - t0
+			_told(id, t0)
 		for mi in band.mms:
 			mi.visible = near
 	_run_rings(dt)
@@ -370,6 +377,13 @@ func _process(dt: float) -> void:
 	frames += 1
 
 const COARSE := 0.2   # seconds between two steps of a kind that nobody can see
+
+## (review) Adds what one part took since t0 to the tally, and keeps the longest it ever took.
+func _told(what: String, t0: int) -> void:
+	if profile:
+		var d := Time.get_ticks_usec() - t0
+		prof[what] = int(prof.get(what, 0)) + d
+		worst[what] = maxi(int(worst.get(what, 0)), d)
 
 ## Is any of a band in the picture (or a little outside it)?
 func _in_view(band: Band) -> bool:
@@ -1347,7 +1361,7 @@ func _top(band: Band, k: int) -> Vector3:
 ## Kelip-kelip: at night the fireflies of a riverside tree flash together, all the trees in one time; now and then
 ## the trees answer one another for a while. They go dark when people come close, and light up again when it is quiet.
 func _kelip(band: Band, dt: float) -> void:
-	const EACH := 34
+	const EACH := 46
 	if band.props.is_empty():
 		var n := mini(count_of("kelip"), band.spots.size())
 		for k in n:
@@ -2576,7 +2590,7 @@ func _monitor(band: Band, dt: float) -> void:
 				return
 	var wet := _settle(c)
 	var wag := 0.12 * sin(clock * 5.0) if band.state in ["emerge", "amble", "slide"] else 0.03 * sin(clock * 0.7)
-	_show(band, c, 0, Transform3D(Basis(Vector3.UP, c.yaw + wag), c.pos - Vector3(0, 0.03 if wet else 0.0, 0)))
+	_show(band, c, 0, Transform3D(Basis(Vector3.UP, c.yaw + wag).scaled(Vector3.ONE * 1.4), c.pos - Vector3(0, 0.04 if wet else 0.0, 0)))   # (a big lizard: as long as a child is tall)
 
 ## Ghost crabs on the beach: each has its hole; it comes up, stands, waves a claw, runs sideways a little way and
 ## back; at the least stir it is down its hole, and up again when all is quiet.
