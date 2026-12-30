@@ -14,6 +14,7 @@ extends RefCounted
 ## Everything here runs on the clock of the player, not of the game.
 
 const QUIET := 2.5          # seconds after the player's last touch of the map before the camera moves by itself
+const REST := 4.0           # seconds the camera is left alone after one event before the court of a feast day may call it
 const WAIT := 20.0          # how long a scene waits for that before it is let go
 const EVENT_ZOOM := 6.5     # how close the camera goes to a scene where nobody is yet (once they are: EventCam)...
 const DRAMA_ZOOM := 7.2     # ...and to a fire or a flood
@@ -51,6 +52,7 @@ var _touch := 99.0          # seconds since the player last moved the view
 var _acts := {}             # festival scenes already shown
 var _todo: Array = []       # [where (Callable), zoom, seconds waited]: the scene the camera is about to go to
 var _diary_t := 0.0
+var _still := 99.0          # seconds since the camera was last at an event
 
 func setup(m: Node) -> void:
 	main = m
@@ -100,6 +102,7 @@ func tick(dt: float) -> void:
 	if _diary_t <= 0.0:
 		_diary_t = 1.5
 		_write()
+	_still = 0.0 if eye.on else _still + dt
 	_scenes()
 	_go(dt)
 	eye.tick(dt)
@@ -121,6 +124,9 @@ func _scenes() -> void:
 			continue
 		if act.key == "main" or _todo.is_empty():
 			_want(func() -> Vector3: return act.where() if f.acts.has(act) and act.where() != Vector3.ZERO else Vector3.INF, EVENT_ZOOM)
+	if _todo.is_empty() and (touring or _still > REST) and g.outing.calls():   # the ruler sets out, or the elephant goes to bathe (it takes the camera from nothing else)
+		var st := g.outing.st
+		_want(func() -> Vector3: return g.outing.where() if g.outing.on_show() and (st == "wash") == (g.outing.st == "wash") else Vector3.INF, EVENT_ZOOM)
 	if _acts.size() > 40:
 		for k: Variant in _acts.keys():
 			if not f.acts.has(k):

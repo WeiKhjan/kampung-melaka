@@ -686,6 +686,8 @@ func say(u: Agents.Unit, key: String, always := false) -> void:
 ## Somebody whose mind is on the Sultan just now: bowing, thanking, called before the seat, or so near that he is
 ## what they look at. No small talk from them and no picture of their work over their head (Bubbles, Doing).
 func minds(u: Agents.Unit) -> bool:
+	if g.outing != null and g.outing.wave != self and g.outing.minds(u):   # (or on the litter or the elephant of a feast day)
+		return true
 	if sultan == null or u == null:
 		return false
 	return bows.has(u) or u.director == self or u.rite.begins_with("ry_") or (state != "leave" and u.pos.distance_squared_to(sultan.pos) < NOTICE * NOTICE)

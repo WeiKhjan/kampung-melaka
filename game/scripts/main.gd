@@ -644,6 +644,12 @@ func _ready() -> void:
 			return
 		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture
 			ReviewSultan.stage(self, arg("sultan"))
+		if arg("court") != "":   # review: --court=<gajah|litter>:<part of the outing>[:<seconds into it>[:<hour>]]: the court out on a feast day, for a picture
+			ReviewCourt.stage(self, arg("court"))
+		if arg("check") == "court":
+			await ReviewCourt.check(self)
+			get_tree().quit()
+			return
 		if arg("stage") != "":   # review: a custom played under the camera, for a picture
 			ReviewCustoms.stage(self, arg("stage"))
 		if arg("check") == "feast":
@@ -761,6 +767,10 @@ func _ready() -> void:
 			return
 		if arg("sultan") == "strip":   # review: the wave of bows as he walks by, nine moments in one picture
 			await ReviewSultan.strip(self, arg("shot"))
+			get_tree().quit()
+			return
+		if arg("courtstrip") != "":   # review: --courtstrip=<pictures>:<seconds between them>[:<turn of the view>]: a strip of what --court has set going
+			await ReviewCourt.strip(self, arg("courtstrip"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("outline") != "":

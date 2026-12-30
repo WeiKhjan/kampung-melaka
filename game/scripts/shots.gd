@@ -515,6 +515,13 @@ func _journeys(out: Array[Shot], folk: Array) -> void:
 		if s != null:
 			s.who = [u]
 			out.append(s)
+	if g.outing.on_show():   # the litter or the royal elephant on a feast day
+		var c := _new("journey", MIDDLE, g.outing.where(), JOURNEY_ZOOM, "court " + ("bath" if g.outing.st == "wash" else ""), 8.5, "the court goes out")
+		c.who = g.outing.cast()
+		c.thing = g.outing.body()
+		c.words = g.outing.words
+		c.rare = "court"
+		out.append(c)
 	for b in g.blds:   # the buffalo, when it is about
 		if b.node == null or not b.node.has_meta("kerbau"):
 			continue

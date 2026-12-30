@@ -48,6 +48,7 @@ const LIMEWASH := 43.0  # painted stucco, limewash, mouldings; no grime at its f
 const BARK := 50.0      # bark of trees, ridges along v; on a sawn face (a disc) the year rings
 const PALM := 51.0      # the stem of a palm, with a ring for every fallen leaf
 const LEAFAGE := 52.0   # the crown of a tree behind its loose leaves
+const HIDE := 53.0      # the bare, folded skin of an elephant: creases across v, a net of fine cracks between them
 const LEAF := 100.0     # this and above goes to the double-sided surface: keep it last
 
 class Buf:

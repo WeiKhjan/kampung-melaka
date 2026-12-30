@@ -15,9 +15,9 @@ const CARDS := {
 		"group": "building",
 		"title": ["王宫", "The Palace", "Istana"],
 		"body": [
-			"《马来纪年》记载，苏丹曼苏尔沙的王宫用雕花木料建成，屋顶层层叠叠共七重，见者无不称奇。王宫的中心是敞开的朝堂（balai），使节与大臣按品级依次入座。今天马六甲的木造王宫博物馆，就是依照书中的描述重建的。",
-			"According to the Malay Annals, Sultan Mansur Shah's palace rose in seven tiers of carved timber and was the wonder of all who saw it. Its heart was the balai, the open audience hall where envoys and chiefs sat in strict order of rank. The wooden replica in Melaka today was built from that description.",
-			"Menurut Sejarah Melayu, istana Sultan Mansur Shah dibina daripada kayu berukir dengan bumbung tujuh tingkat, sehingga hairan sesiapa yang memandangnya. Nadinya ialah balai, tempat utusan dan pembesar menghadap serta duduk mengikut pangkat masing-masing. Replika kayu di Melaka hari ini dibina berpandukan gambaran itu.",
+			"《马来纪年》记载，苏丹曼苏尔沙的王宫用雕花木料建成，屋顶层层叠叠共七重，见者无不称奇。王宫的中心是敞开的朝堂（balai），使节与大臣按品级依次入座。今天马六甲的木造王宫博物馆，就是依照书中的描述重建的。书里还有一则小故事：有人送给宰相（bendahara）一乘轿子，他用黄布包好，挂在家中墙上，从不乘坐。他说，若是坐着轿子出门，前后又有人簇拥，自己与君主还有什么分别？",
+			"According to the Malay Annals, Sultan Mansur Shah's palace rose in seven tiers of carved timber and was the wonder of all who saw it. Its heart was the balai, the open audience hall where envoys and chiefs sat in strict order of rank. The wooden replica in Melaka today was built from that description. The same book tells a small story: the bendahara, the chief minister, was once given a litter. He wrapped it in yellow cloth and hung it on his wall, for if he were carried in it with people walking before and behind him, he said, what would set him apart from the ruler?",
+			"Menurut Sejarah Melayu, istana Sultan Mansur Shah dibina daripada kayu berukir dengan bumbung tujuh tingkat, sehingga hairan sesiapa yang memandangnya. Nadinya ialah balai, tempat utusan dan pembesar menghadap serta duduk mengikut pangkat masing-masing. Replika kayu di Melaka hari ini dibina berpandukan gambaran itu. Dalam kitab yang sama ada satu cerita kecil: bendahara pernah dihadiahi sebuah usungan. Dibalutnya dengan kain kuning lalu digantungnya di dinding rumah, kerana jika dia diusung dengan orang berjalan di hadapan dan di belakang, katanya, apalah bezanya dengan raja?",
 		],
 	},
 	"rumah": {

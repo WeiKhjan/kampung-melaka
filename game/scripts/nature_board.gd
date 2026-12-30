@@ -6,7 +6,7 @@ extends RefCounted
 ##   n:beasts   n:birds   n:small   n:trees   n:plants   n:rocks   n:beach   n:made            a whole group
 
 const GROUPS := {
-	"beasts": ["kerbau", "harimau", "rusa", "kancil", "cat", "cat1", "cat2", "goat", "goat1", "turtle"],
+	"beasts": ["kerbau", "harimau", "rusa", "kancil", "cat", "cat1", "cat2", "goat", "goat1", "turtle", "gajah"],
 	"birds": ["ayam", "hen", "cock", "chick", "egret", "egret_peck", "duck", "duck1", "hornbill", "fish", "fish_hung", "fish_dry"],
 	"small": ["s_dove", "s_egret", "s_heron", "s_kingfisher", "s_munia", "s_swallow", "s_hen", "s_chick", "s_duck_stand", "s_macaque_sit", "s_macaque_walk",
 		"s_squirrel", "s_mousedeer", "s_otter_land", "s_monitor", "s_mudskipper", "s_turtle"],   # (SmallArt)
@@ -56,6 +56,10 @@ static func node(id: String) -> Node3D:
 		for k in 30:
 			Cat.pose(c, 0.3 if id == "cat1" else 0.0, k * 0.03)
 		return c
+	if id == "gajah":   # (bare, as it goes to bathe)
+		var e := Elephant.new()
+		e.dressed(false)
+		return e.root
 	if id.begins_with("s_"):
 		var m := MeshInstance3D.new()
 		m.mesh = SmallArt.mesh(id.substr(2))

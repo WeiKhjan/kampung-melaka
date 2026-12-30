@@ -67,6 +67,8 @@ const COSTUMES := {
 	# Yellow is his alone. bentara: 0 the herald with the spear, 1 the herald with the betel box, 2 the umbrella bearer
 	"sultan": {"court": "sultan", "cut": "sarong", "top": ["f5c31c"], "bottom": ["8a1c2c"], "cloth": ["a8182c"], "hat": "court", "item": "", "rest": "proud", "gold": true, "scale": 1.14},
 	"bentara": {"court": "bentara", "cut": "sarong", "top": ["7a1f2a", "1f5c50", "efe6cf"], "bottom": ["2c3a5c", "5a2c30", "34405e"], "cloth": ["1c6650", "8a2a2a", "b8a078"], "hat": "court", "item": "", "rest": "proud", "scale": 1.05},
+	# one of the ruler's family, out with them on a feast day (Outing): green and wine red, never yellow
+	"kerabat": {"court": "kerabat", "cut": "sarong", "top": ["1f6a50"], "bottom": ["4a2550"], "cloth": ["8c2338"], "hat": "court", "item": "", "rest": "proud", "gold": true, "scale": 1.08},
 	# the men of the fire watch (Rescue)
 	"bomba": {"cut": "baju", "top": ["d0552a", "d0552a", "c8482a"], "bottom": ["3f3630", "45382c", "3a3432"], "cloth": ["f0c232", "f0c232", "f4ead0"], "hat": "semutar", "item": "", "rest": "ready", "rolled": true},
 	# the communities. folk: worker (farms like the others), miner, elder. sleeve, item and rest may differ by variant.

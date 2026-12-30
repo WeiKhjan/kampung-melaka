@@ -46,11 +46,12 @@ for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/c
 | BARK | 50 | trunks, buttresses, boughs, roots; the sawn face of a trunk (the cap of a `lathe`): year rings | sawn timber (WOOD) |
 | PALM | 51 | the stem of a coconut or an areca palm: a ring for every fallen leaf | other trees (BARK) |
 | LEAFAGE | 52 | the crown of a tree, a bush or a hedge behind its loose leaves: pointed leaves lapped over each other | single leaves (LEAF) |
+| HIDE | 53 | the bare, folded skin of an elephant: creases round the body and a net of fine cracks between them | anything with hair on it (FUR), tanned skin (LEATHER) |
 | SKIN | 19 | faces and hands: no grain on them | everything else |
 
 STONE 4, TILE 5, GLOW 6, FIRE 7, PADDY 10, PLASTER 11, BRICK 12, SHINGLE 13, CARVE 14, FLAME 18, CRAG 20 are as they were.
 LEAF (100, and 101 for the rice) goes to the double-sided surface and stays the last. The ids 21 and 22 are left free.
-New kinds go after 52; ids are never changed (39 and 44 to 49 are left free).
+New kinds go after 53; ids are never changed (39 and 44 to 49 are left free).
 
 ## Which way it runs
 
@@ -61,6 +62,7 @@ New kinds go after 52; ids are never changed (39 and 44 to 49 are left free).
 - BAMBOO on something round is one culm along v; on something flat it is split culms side by side, running along u.
 - BARK runs along v, PALM has its rings across it (12 to a unit; give each piece of a stem a whole number of them).
 - LEAFAGE spreads from the top down (`Coat.flat`), its leaves 9 across and 7 along to a unit.
+- HIDE has its folds across v: on a leg, a trunk or a body lofted from end to end they go round it.
 - ROPE is the same both ways.
 - A ball (`sph`) has its poles above and below. On an animal the coat runs from the nose to the tail:
   `Coat.lay(b, from)` after the ball puts it so, and `Coat.flat(b, from)` lays a pattern on top of a rough lump.
@@ -71,7 +73,7 @@ When it runs wrong: `var from := b.mark()`, the primitives, then `b.pattern(from
 ## How large it is
 
 Patterns are drawn in units of the world (a tile is 1): about 118 threads of COTTON to a unit, 100 pebbles of LEATHER,
-62 hairs of FUR side by side, 22 feathers, 40 hammer marks, 5 nodes of a round BAMBOO, 30 strands of ROPE. That suits a house, an awning, a jar.
+62 hairs of FUR side by side, 22 feathers, 40 hammer marks, 5 nodes of a round BAMBOO, 30 strands of ROPE, 24 cracks of HIDE. That suits a house, an awning, a jar.
 People are drawn at 1.6 times that (`Loft.us`). `MB.grain` does the same for the lathes, tubes, tori and
 cylinders of one builder (kinds from COTTON on); figures set it to 1.6. For something small in the hand make it finer: `b.pattern(from, 2.0)`.
 As a rule a thing should show six to twenty repeats across, no more: finer than that is lost on a phone, coarser looks

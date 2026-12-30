@@ -300,6 +300,8 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 					var b := MB.new()
 					_thing(b, it)
 					items.append([b.instance(), 0.3, 0.3, "t:" + it, "centre"])
+				"e":   # e:<what>[:<doing>[:<seconds>[:<heading>]]]   the royal elephant and the litter (ReviewCourt)
+					items.append(ReviewCourt.piece(it))
 				# --- festival kit: begin ---
 				"w":
 					items.append([_fw_item(it), 1.6, 1.6, "w:" + it, "centre"])

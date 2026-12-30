@@ -36,12 +36,14 @@ static func _sash_ends(b: MB, col: Color, tip: Color, mat: float, long: float) -
 static func body(b: MB, cs: Dictionary, variant: int, top: Color, bot: Color, cloth: Color, _skin: Color) -> void:
 	if cs["court"] == "sultan":
 		_sultan(b, top, bot, cloth)
+	elif cs["court"] == "kerabat":   # one of the ruler's family: the same cut in other colours
+		_sultan(b, top, bot, cloth, top.lerp(Chars.GOLD, 0.35))
 	else:
 		_bentara(b, variant % 3, top, bot, cloth)
 
 ## The ruler: a silk wrap to the calf with a gold hem and its head panel, the yellow coat to the thigh worked with
 ## gold thread, a chain of gold on the breast, the broad sash with its buckle and the keris in it.
-static func _sultan(b: MB, top: Color, bot: Color, cloth: Color) -> void:
+static func _sultan(b: MB, top: Color, bot: Color, cloth: Color, trim := YELLOW_DEEP) -> void:
 	var gold := Chars.GOLD
 	var sl := Chars._skirt(b, bot, MB.SONGKET, 0.046, 0.097)
 	Chars._belt(b, sl, 0.05, 0.062, gold, 0.004, MB.GOLD)
@@ -52,7 +54,7 @@ static func _sultan(b: MB, top: Color, bot: Color, cloth: Color) -> void:
 	cl.skin(b, 13, 7, top, MB.SONGKET)
 	Chars._belt(b, cl, 0.117, 0.129, gold, 0.004, MB.GOLD)
 	cl.shell(b, 0.0, TAU, cl.uy(0.297), cl.uy(0.313), 0.007, 12, 1, gold, MB.GOLD)
-	Chars._placket(b, cl, 0.13, 0.3, YELLOW_DEEP, 0.016, gold.lightened(0.35), 3)
+	Chars._placket(b, cl, 0.13, 0.3, trim, 0.016, gold.lightened(0.35), 3)
 	# the chain of office: three rows of gold on the breast, a red stone in the middle
 	for k in 3:
 		Chars._beads(b, cl, 0.288 - k * 0.004, 0.028 + k * 0.016, [gold, gold.lightened(0.25)], 9 + k * 2, 0.0068, 0.0065, MB.GOLD)
@@ -144,25 +146,25 @@ static func _pts(l: Array) -> PackedVector3Array:
 
 ## The state umbrella (payung ubur-ubur): a long red staff, a wide yellow canopy with a hanging border of gold and
 ## tassels, a gold finial. The grip is at the origin, the staff along +y.
-static func umbrella() -> ArrayMesh:
+## (up: how long the staff is above the grip; lined: what the inside and the tassels are made of.)
+static func umbrella(cloth := YELLOW, deep := YELLOW_DEEP, r := UMBRELLA_R, up := UMBRELLA_UP, lined := MB.COL) -> ArrayMesh:
 	var b := MB.new()
 	var gold := Chars.GOLD
-	b.tube(_pts([Vector3(0, -0.2, 0), Vector3(0, UMBRELLA_UP + 0.1, 0)]), 0.0095, Color(0.62, 0.16, 0.12), MB.GLAZE, 6)
+	b.tube(_pts([Vector3(0, -0.2, 0), Vector3(0, up + 0.1, 0)]), 0.0095, Color(0.62, 0.16, 0.12), MB.GLAZE, 6)
 	for y: float in [-0.19, 0.06, 0.3, 0.56]:
 		b.torus(0.0105, 0.004, 0, y, 0, gold, MB.GOLD, 7, 3)
-	var r := UMBRELLA_R
-	var y0 := UMBRELLA_UP
+	var y0 := up
 	# Shallow flutes between the sewn panels. Keep the rim on the same spokes as the scallops below.
 	var panels := 12
 	var start := b.solid.v.size()
-	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.93, 0.034), Vector2(r * 0.6, 0.094), Vector2(r * 0.2, 0.13), Vector2(0.004, 0.14)]), 0, y0, 0, YELLOW, MB.SONGKET, panels * 2, Vector3.ZERO, 0.25, false)
+	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.93, 0.034), Vector2(r * 0.6, 0.094), Vector2(r * 0.2, 0.13), Vector2(0.004, 0.14)]), 0, y0, 0, cloth, MB.SONGKET, panels * 2, Vector3.ZERO, 0.25, false)
 	for i in range(start, b.solid.v.size()):
 		if (i - start) % (panels * 2 + 1) % 2 == 1:
 			var h := b.solid.v[i].y - y0
 			b.solid.v[i].y += 0.012 * sin(PI * h / 0.14)
 		else:
 			b.solid.c[i] = b.solid.c[i].darkened(0.12)
-	b.lathe(PackedVector2Array([Vector2(0.004, 0.126), Vector2(r * 0.2, 0.116), Vector2(r * 0.6, 0.08), Vector2(r * 0.93, 0.022), Vector2(r, 0.0)]), 0, y0, 0, YELLOW_DEEP.darkened(0.12), MB.COL, panels * 2, Vector3.ZERO, 0.25, false)
+	b.lathe(PackedVector2Array([Vector2(0.004, 0.126), Vector2(r * 0.2, 0.116), Vector2(r * 0.6, 0.08), Vector2(r * 0.93, 0.022), Vector2(r, 0.0)]), 0, y0, 0, deep.darkened(0.12), lined, panels * 2, Vector3.ZERO, 0.25, false)
 	b.torus(r + 0.002, 0.006, 0, y0 + 0.002, 0, gold, MB.GOLD, panels * 2, 4)
 	# Two-sided hanging cloth with a gold hem. A tassel hangs from the low point of each scallop.
 	for k in panels:
@@ -176,12 +178,12 @@ static func umbrella() -> ArrayMesh:
 			var h := Vector3(cos(v) * (r + 0.003), y0, sin(v) * (r + 0.003))
 			var lo := l - Vector3.UP * (0.057 - 0.006 * j * j)
 			var hi := h - Vector3.UP * (0.057 - 0.006 * (j + 1) * (j + 1))
-			Models._w_poly(b, _pts([l, h, hi, lo]), YELLOW_DEEP, MB.SONGKET, radial)
-			Models._w_poly(b, _pts([l, h, hi, lo]), YELLOW_DEEP.darkened(0.23), MB.COL, -radial)
+			Models._w_poly(b, _pts([l, h, hi, lo]), deep, MB.SONGKET, radial)
+			Models._w_poly(b, _pts([l, h, hi, lo]), deep.darkened(0.23), lined, -radial)
 			Models._w_poly(b, _pts([lo, hi, hi - Vector3.UP * 0.008, lo - Vector3.UP * 0.008]), gold, MB.GOLD, radial)
 		b.sph(0.009, tip.x, tip.y, tip.z, gold, MB.GOLD, Vector3.ONE, 5, 3)
 		start = b.solid.v.size()
-		b.lathe(PackedVector2Array([Vector2(0.001, -0.048), Vector2(0.011, -0.046), Vector2(0.006, -0.018), Vector2(0.003, 0)]), tip.x, tip.y, tip.z, RUBY if k % 2 else gold, MB.COL, 5)
+		b.lathe(PackedVector2Array([Vector2(0.001, -0.048), Vector2(0.011, -0.046), Vector2(0.006, -0.018), Vector2(0.003, 0)]), tip.x, tip.y, tip.z, RUBY if k % 2 else gold, lined, 5)
 		for i in range(start, b.solid.v.size()):
 			b.solid.c[i].a = 1.0 - 0.22 * smoothstep(0.007, 0.048, tip.y - b.solid.v[i].y)
 	for k in panels:   # the ribs, seen from below
