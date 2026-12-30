@@ -331,6 +331,17 @@ static func _live(m: Node) -> void:
 		await ReviewTalk._frames(m, 3)
 		_ok(not may and dg._of(who) == null, "somebody who speaks has no pill: it gives way to the bubble")
 		bub.clear()
+		_reset(dg)   # a chip of the game over their head
+		var q: Control = m.ui.quest_box
+		var was := [q.visible, q.position]
+		q.visible = false
+		var free_: Array = [dg.may(who, size), bub._can(who, size)]
+		q.visible = true
+		q.position = m.rig.screen_of(who.node.position + Vector3(0, 0.9, 0)) - q.size * 0.5
+		var under: Array = [dg.may(who, size), bub._can(who, size)]
+		q.visible = was[0]
+		q.position = was[1]
+		_ok(free_ == [true, true] and under == [false, false], "nothing comes up over a head that is under a chip of the game (free %s, under one %s)" % [free_, under])
 	# whoever the player is with keeps theirs
 	var mine: Agents.Unit = null
 	for u in a.folk:

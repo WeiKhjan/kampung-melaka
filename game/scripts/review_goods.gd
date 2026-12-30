@@ -41,6 +41,9 @@ static func check(m: Node) -> void:
 	m.get_window().size = Vector2i(390, 844)
 	ui.rebuild()
 	await _wait(m, 4)
+	# ---- a short number never says more than there is ----
+	var said: Array = [9999.6, 10960.0, 99999.0, 100999.0, 999999.0, 1999999.0].map(ui.num)
+	ok.call("9999, 10960, 99999 ... are written %s" % ", ".join(said), said == ["9999", "10.9k", "99.9k", "100k", "999k", "1.9M"])
 	# ---- as the game is ----
 	var plain: Array = D.RES.filter(func(r: String) -> bool: return not D.WORKSHOP_GOODS.has(r))
 	ok.call("every good that is no workshop good is known", plain.all(g.good_known))
