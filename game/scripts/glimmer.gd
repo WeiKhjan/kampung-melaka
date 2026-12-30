@@ -20,6 +20,9 @@ const MOON := 0.4                   # how bright the moon's path is
 const MOON_WIDE := 2.4
 const SPOT_MIN := 0.2               # how much light must lie before a place on the bank for it to be worth coming to
 const CHECK := 2.0                  # seconds between looks at whether the lights have changed
+const LAMPS := 12                   # single lamps of one house that have a light of their own on the water...
+const LONG := 2.4                   # ...and how far it runs, tiles
+const LAMP_POWER := 0.34
 const WARM := Color(1.0, 0.72, 0.36)
 ## The colour of some lights (the rest are lamp-warm): green on the mosque, red lanterns, the white of the harbour.
 const TINT := {"masjid": Color(0.62, 1.0, 0.74), "tokong": Color(1.0, 0.34, 0.2), "kuil": Color(1.0, 0.82, 0.3), "istana": Color(1.0, 0.84, 0.48),
@@ -101,14 +104,16 @@ func paint() -> void:
 					acc[o + 2] += c.b * k
 				w += 1.0 / PX
 			s += 1.0 / PX
+	var seen := acc.duplicate()   # what is drawn; `acc` alone says where people come to look (_find_spots)
+	_single(seen, n, v, pe)
 	if _moon.is_empty():
 		_moon = _moon_path(n, v, pe)
 	var data := PackedByteArray()
 	data.resize(n * n * 4)
 	for i in n * n:
-		data[i * 4] = int(minf(acc[i * 3], 1.0) * 255.0)
-		data[i * 4 + 1] = int(minf(acc[i * 3 + 1], 1.0) * 255.0)
-		data[i * 4 + 2] = int(minf(acc[i * 3 + 2], 1.0) * 255.0)
+		data[i * 4] = int(minf(seen[i * 3], 1.0) * 255.0)
+		data[i * 4 + 1] = int(minf(seen[i * 3 + 1], 1.0) * 255.0)
+		data[i * 4 + 2] = int(minf(seen[i * 3 + 2], 1.0) * 255.0)
 		data[i * 4 + 3] = int(_moon[i] * 255.0)
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, data)
 	if tex == null:
@@ -122,6 +127,47 @@ func paint() -> void:
 	_find_spots(acc, n)
 	if "--look=1" in OS.get_cmdline_user_args():
 		print("GLIM ", lights, " lights, ", spots.size(), " places on the bank, the brightest at ", best())
+
+## Every single lamp of the houses at the water and of the bridges has a narrow light of its own as well, there where the
+## water shows it: the higher it hangs, the further out. (The lamps on a jetty stand well before the middle of its house.)
+func _single(to: PackedFloat32Array, n: int, v: Vector2, pe: Vector2) -> void:
+	for b in g.blds:
+		if Game.glow_of(b.id) <= 0.0 or b.mesh == null or not is_instance_valid(b.mesh) or b.mesh.mesh == null:
+			continue
+		var done := 0
+		for l: Array in b.mesh.mesh.get_meta(&"lights", []):
+			if done < LAMPS and _lamp(to, n, v, pe, b.mesh.global_transform * (l[0] as Vector3), (l[2] as Color).lerp(WARM, 0.5)):
+				done += 1
+	if g.terrain != null:
+		for at: Vector3 in g.terrain.bridge_lamps:
+			_lamp(to, n, v, pe, at, WARM)
+
+func _lamp(to: PackedFloat32Array, n: int, v: Vector2, pe: Vector2, at: Vector3, c: Color) -> bool:
+	var far := maxf(at.y, 0.2) * Vector2(CamRig.DIR.x, CamRig.DIR.z).length() / 0.85   # (the view is steeper from afar, flatter close by: in between)
+	var p0 := Vector2(at.x, at.z)
+	if not _over_water(p0 + v * far) and not _over_water(p0 + v * (far + 0.8)):
+		return false
+	var s := far * 0.7
+	while s < far + LONG:
+		var half := 0.13 + 0.05 * absf(s - far)
+		var along := smoothstep(far * 0.7, far, s) * (1.0 - smoothstep(far, far + LONG, s)) * LAMP_POWER
+		var w := -half * 2.0
+		while w <= half * 2.0:
+			var p := p0 + v * s + pe * w
+			var x := int(p.x * PX)
+			var z := int(p.y * PX)
+			if x >= 0 and z >= 0 and x < n and z < n:
+				var k := along * exp(-w * w / (half * half))
+				var o := (z * n + x) * 3
+				to[o] = maxf(to[o], c.r * k)
+				to[o + 1] = maxf(to[o + 1], c.g * k)
+				to[o + 2] = maxf(to[o + 2], c.b * k)
+			w += 0.5 / PX
+		s += 0.5 / PX
+	return true
+
+func _over_water(p: Vector2) -> bool:
+	return p.y >= Terrain.SEA_Z or (g.terrain != null and g.terrain.tile(floori(p.x), floori(p.y)) == Terrain.WATER)
 
 ## The moon's path: one pale band across the open sea, running toward the viewer like the columns of the lamps.
 func _moon_path(n: int, v: Vector2, pe: Vector2) -> PackedFloat32Array:

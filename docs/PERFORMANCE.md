@@ -22,6 +22,29 @@ Representative frames from the merged cinematic build (`ec6e89a`) and this revis
 
 At island scale almost every plant is visible. The savings there come from fewer draw calls. The close views also skip substantial geometry. In a separate check, the renderer drew the same frozen instant twice, first with culling enabled and then with all standing plants submitted. All nine pairs matched pixel for pixel on this renderer.
 
+## Light on water, glaze and wet stone
+
+What the mirror in the water (`still_water.gd`), the clear coat, the film of water after rain and the lamps in damp air cost, and what pays for them. The big demo town, seed 835, 896 × 504, llvmpipe; work of the processor for one picture, the best of three. Other programs were running: differences under a tenth mean nothing.
+
+| View | Draw calls before | after | Primitives before | after | Work before, ms | after, ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Town square | 801 | 693 | 1,933,211 | 1,936,331 | 2,293 | 2,323 |
+| Town close-up | 389 | 356 | 1,105,675 | 1,117,795 | 1,350 | 1,167 |
+| Lamps at night | 924 | 813 | 2,395,097 | 2,396,057 | 3,387 | 2,700 |
+| River | 368 | 351 | 1,158,348 | 1,172,508 | 1,847 | 1,657 |
+| Harbour, close | 185 | 185 | 491,355 | 507,555 | 907 | 920 |
+| Town after rain | 452 | 401 | 1,115,447 | 1,125,527 | 1,393 | 1,607 |
+| Rain at night | 626 | 580 | 1,391,020 | 1,409,987 | 1,927 | 1,803 |
+| Whole island | 1,279 | 1,143 | 2,500,799 | 2,500,799 | 3,217 | 3,030 |
+
+- **The shadows of all people are one draw** (`crowd_shade.gd`). Each figure casts its shadow with an unseen ball; they were a hundred draws of the same ball.
+- **The mirror** draws nothing twice: a spot of still water looks up its own column of the picture. A spot of water reads the depth at most 15 times and the picture 4 times. With the same water without it, in one run at 1280 × 720: +4 % work at the harbour, +5 % at the bridge. A second, mirrored picture of a quarter the size was measured beside it: +10 % and +16 %, and 184 and 280 draw calls more (218 to 402, 285 to 565). It needs a copy of the picture and its depth, which phones have to write out in the middle of a frame, so the water wears that shader only with water at 8 or more of 81 places of the screen, nearer than zoom 30, never on Saver; it goes when the picture has to be drawn coarser to keep up, and after the second time it stays away.
+- **The clear coat** is one more branch, with no texture read. `test_surfaces.gd --against` with the older shader in the town: +1.4 %, +1.6 % and -2.1 % at zoom 3, 8 and 16.
+- **After rain** the ground works out one reflection more; no texture read.
+- **Lamps in damp air** use the cards that were there, up to 1.8 times as wide in heavy rain. In dry air they are a tenth wider.
+
+No phone was measured.
+
 ## Ground updates
 
 Footsteps and tree cover now reuse the building data. Only changes to the road layout or level trigger a new road texture. Unchanged land pixels skip the cubic resize and texture upload.

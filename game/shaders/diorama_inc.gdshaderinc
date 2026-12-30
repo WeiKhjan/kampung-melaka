@@ -11,6 +11,7 @@ uniform float fire_on = 1.0;   // 0 in MB.mat_cold, which Fx puts on the fire su
 global uniform float wind_power;
 global uniform float wetness;
 global uniform float fine_detail;   // 0 in the Saver setting: skips the weathering that costs extra noise
+global uniform vec3 sky_reflection;   // the colour of the air at this hour (DaySky): what smooth things show of the sky
 global uniform vec4 season;        // the year (scripts/year.gd): x wet months, y dry months, z flowers out for a feast
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;   // G = lamplight (scripts/look.gd)
 uniform sampler2D dusk_map : repeat_disable, filter_linear, hint_default_white;    // how much of that lamplight is lit already (scripts/day_lamps.gd)
@@ -144,6 +145,7 @@ void fragment() {
 	float spec = 0.25;
 	float shine = 0.0;       // strength of the painted studio-light reflection
 	float rim = 0.1;         // soft light edge on round shapes
+	float coat = 0.0;        // a thin clear layer over the stuff: glaze, lacquer, polish, the water that stands on it after rain
 	vec3 em = vec3(0.0);
 
 #ifdef DIORAMA_LEAF
@@ -191,6 +193,7 @@ void fragment() {
 	if (soft) em += c * vec3(0.17, 0.2, 0.1) * day * (1.0 - blade);   // light finds its way in between small leaves
 #else
 	int m = int(v_mat + 0.5);
+	if (m == 54) { coat = 0.55; m = 2; }   // polished wood: timber under oil and wax
 	if (m > 22) {
 		// ---------- the fine surfaces (docs/SURFACES.md): what people wear, carry, keep and eat ----------
 		// Each has a structure seen close, a broader unevenness that is left when the structure has faded, and the same
@@ -569,6 +572,20 @@ void fragment() {
 			}
 			g = vec2(a1.y * 0.05, a1.z * 0.05 + (brush - 0.5) * 0.12);
 			rough = 0.88; spec = 0.18;
+		} else if (m == 55) { // lacquer: many thin coats rubbed smooth over wood; the grain still shows, and old lacquer has a net of hair cracks
+			float broad = vnoise(uv * vec2(3.0, 7.0) + 5.0);
+			float gs = seen(24.0, px);
+			vec2 s = mix(vec2(0.5, 0.0), rows(uv.y * 30.0 + broad * 3.0), gs);
+			d = 0.95 + (broad - 0.5) * 0.2 + (s.x - 0.5) * 0.22;
+			g = vec2(0.0, s.y * 0.05);
+			if (rich && px < 0.012) {
+				vec3 k = dnoise(uv * vec2(17.0, 14.0) + broad * 2.0);
+				float crack = 1.0 - smoothstep(0.02, 0.08 + px * 14.0, abs(k.x - 0.5) / (0.3 + length(k.yz)));
+				d *= 1.0 + (0.03 - 0.2 * crack * smoothstep(0.4, 0.6, broad)) * seen(20.0, px);
+			}
+			c *= mix(vec3(0.92, 0.94, 1.0), vec3(1.05, 1.0, 0.96), broad);
+			rough = 0.5; spec = 0.35; rim = 0.24;
+			coat = 0.8;
 		} else { // 38 forged iron: nearly black, small shallow dishes left by the hammer, a dull light, a little rust in the hollows
 			float hs = seen(42.0, px);
 			float scale = rich ? mix(0.5, vnoise(uv * 62.0 + 5.0), seen(62.0, px)) : 0.5;
@@ -663,7 +680,7 @@ void fragment() {
 		float gs = seen(23.0, px);
 		float grain = 0.5, fine = 0.5;
 		if (gs > 0.0) grain = mix(0.5, vnoise(vec2(q.x * 4.0 + id * 20.0, q.y * 46.0 + knot * 3.0)), gs);
-		if (fine_detail > 0.5 && px < 0.009) fine = mix(0.5, vnoise(vec2(q.x * 11.0, q.y * 120.0)), seen(60.0, px));
+		if (fine_detail > 0.5 && px < 0.009 && coat < 0.01) fine = mix(0.5, vnoise(vec2(q.x * 11.0, q.y * 120.0)), seen(60.0, px));
 		d = mix(0.89, 0.92 + (id - 0.5) * 0.3, ps) + (grain - 0.5) * 0.36 + (fine - 0.5) * 0.16;
 		d *= 1.0 - 0.45 * smoothstep(0.1, 0.9, knot);
 		c *= mix(vec3(1.07, 0.99, 0.9), vec3(0.95, 1.0, 1.05), mix(0.5, fract(id * 7.3), ps));
@@ -936,7 +953,8 @@ void fragment() {
 			ink = max(ink, 1.0 - smoothstep(0.04, 0.04 + w, abs(abs(fb - 0.5) - 0.42)));  // border lines
 			c = mix(c, mix(vec3(0.1, 0.2, 0.52), vec3(0.24, 0.38, 0.72), pool), ink * white * 0.86 * seen(6.0, px));
 		}
-		rough = 0.12; spec = 0.6; shine = 0.55; rim = 0.3;
+		rough = 0.12; spec = 0.6; shine = 0.38; rim = 0.3;
+		coat = 1.0;
 	}
 #endif
 
@@ -978,6 +996,11 @@ void fragment() {
 	float wet = wetness * smoothstep(-0.1, 0.6, up);
 #ifndef DIORAMA_LEAF
 	if (m == 19) wet *= 0.25;
+	// the water stands on stone, tile, wood, metal and glaze; cloth, thatch, mats, hair, rope and earth drink it
+	if (wet > 0.01 && m != 1 && m != 3 && m != 9 && m != 15 && m != 16 && m != 19 && m != 40 && m != 41 && (m < 23 || m > 29) && (m < 34 || m > 36))
+		coat = max(coat, wet * 0.7);
+#else
+	coat = 0.5 * wet * seen(16.0, px);   // leaves after rain
 #endif
 	c *= mix(1.0, 0.62, wet);
 	rough = mix(rough, 0.42, wet * 0.6);
@@ -994,8 +1017,32 @@ void fragment() {
 		vec3 r = reflect(-VIEW, n);
 		float box_ = smoothstep(0.62, 0.95, dot(r, vec3(-0.41, 0.82, 0.4)));
 		float ground_ = 1.0 - smoothstep(-0.7, 0.2, r.y);
-		em += mix(vec3(1.0, 0.98, 0.93), c * 1.7, clamp(metal * 2.6, 0.0, 1.0)) * (box_ - ground_ * 0.12) * shine * day;
+		float metallic = clamp(metal * 2.6, 0.0, 1.0);
+		em += mix(vec3(1.0, 0.98, 0.93), c * 1.7, metallic) * (box_ - ground_ * 0.12) * shine * day;
 		em = max(em, vec3(0.0));
+		// metal takes its colours from about it: the air of the hour above, the warm ground below
+		if (metal > 0.0) em += c * mix(vec3(0.34, 0.25, 0.13) * day, sky_reflection * 0.9, smoothstep(-0.25, 0.5, dot(r, up_v))) * metallic * shine * 0.3;
+	}
+	// The clear coat lies smooth over the grain below: it hardly follows the pattern, and shows a small sharp light, the sky
+	// where it turns away from the eye, the sun, and after dark the lamps near by.
+	if (coat * fine_detail > 0.01) {   // (none of it on Saver)
+		vec3 nc = n0 * 3.0 + n;
+#ifndef DIORAMA_LEAF
+		if (m == 55) nc.xy += dnoise(uv * 5.0).yz * 0.16;   // laid on by hand: never dead flat
+#endif
+		nc = normalize(nc);
+		vec3 r = reflect(-VIEW, nc);
+		float turn = 1.0 - clamp(dot(nc, VIEW), 0.0, 1.0);
+		float sky_ = smoothstep(-0.1, 0.55, dot(r, up_v));
+		float window = 0.6 * smoothstep(0.93, 0.985, dot(r, vec3(-0.41, 0.82, 0.4)));
+		// and a tall one on the shoulder of a jar, where one looks for it (seen from above, the first lies under the lid)
+		window += 0.85 * smoothstep(0.17, 0.03, abs(nc.x + 0.36)) * smoothstep(-0.62, -0.12, nc.y) * smoothstep(0.24, -0.08, nc.y) * smoothstep(0.0002, 0.004, bend);
+		vec3 key = mat3(VIEW_MATRIX) * sun_key.xyz;
+		float glint = pow(max(dot(r, key), 0.0), 160.0) * sun_key.w;
+		float veil = 0.07 + 0.7 * turn * turn * turn;
+		c *= 1.0 - 0.16 * coat;                                   // seen through it the stuff is deeper in colour
+		em += (sky_reflection * veil * sky_ + vec3(1.0, 0.98, 0.93) * window * 0.62 * day + vec3(1.0, 0.86, 0.62) * glint * 0.9
+			+ vec3(1.0, 0.62, 0.28) * v_lamp * smoothstep(0.35, 0.0, abs(dot(r, up_v) - 0.12)) * (0.12 + veil)) * coat;
 	}
 	float edge = 1.0 - facing;
 	em += (c * 0.8 + 0.05) * edge * edge * edge * rim * (0.4 + 0.6 * up) * (0.35 + 0.65 * day) * step(0.0002, bend);

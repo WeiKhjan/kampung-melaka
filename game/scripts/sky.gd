@@ -375,10 +375,10 @@ func apply(dt: float) -> void:
 	# Amber sunlight, skylight in the shade. Cloud cover cools both and closes the contrast.
 	var low_sun := gold * swap * (1.0 - gloom)
 	sun.light_color = sun.light_color.lerp(Color(1.0, 0.70, 0.41), low_sun * 0.52)
-	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.52, 0.72, 0.84), 0.52 * (1.0 - night) * (1.0 - gloom))
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.52, 0.72, 0.84), (0.52 - 0.16 * noon) * (1.0 - night) * (1.0 - gloom))
 	var air := (a[5] as Color).lerp(b[5], f)
 	air = air.lerp(Color(0.57, 0.75, 0.84), 0.46 * (1.0 - night) * (1.0 - gold))
-	air = air.lerp(Color(1.0, 0.63, 0.47), low_sun * 0.35)
+	air = air.lerp(Color(1.0, 0.63, 0.47).lerp(Color(1.0, 0.85, 0.72), dawn), low_sun * (0.35 + 0.25 * dawn))   # (rose at dawn, amber in the evening)
 	air = air.lerp(Color(0.46, 0.55, 0.61) * lerpf(1.0, 0.32, night), gloom)
 	air = air.lerp(Color(0.24, 0.32, 0.41) * lerpf(1.0, 0.4, night), squall)
 	air = air.lerp(Color(0.74, 0.82, 1.0), _flash * 0.46)
@@ -433,8 +433,8 @@ func apply(dt: float) -> void:
 	var strength := (1.0 - gloom) * swap * (1.0 - night) if day else 0.0
 	RenderingServer.global_shader_parameter_set("sun_key", Vector4(key.x, key.y, key.z, strength))
 	env.glow_enabled = not Prefs.low or night > 0.2   # Saver: bloom only when there are lamps to bloom
-	env.glow_hdr_threshold = lerpf(0.96 - 0.09 * low_sun, 0.75, night)
-	env.glow_intensity = lerpf(lerpf(0.38, 0.64, low_sun), 1.12, night)
+	env.glow_hdr_threshold = lerpf(0.97 - 0.05 * low_sun, 0.84, night)   # flames and lamps, not white walls and pale roofs
+	env.glow_intensity = lerpf(lerpf(0.36, 0.5, low_sun), 1.05, night)
 	# grade (post.gdshader). The Saver setting has no post pass: the environment carries a plain version of it.
 	var fresh := smoothstep(0.0, 0.5, wet) * (1.0 - gloom)   # washed and glowing after a shower
 	fresh = maxf(fresh, 0.5 * months.x * (1.0 - gloom))       # the wet months keep some of that all day
@@ -445,6 +445,7 @@ func apply(dt: float) -> void:
 	post_mat.set_shader_parameter("gloom", gloom)
 	post_mat.set_shader_parameter("fresh", fresh)
 	post_mat.set_shader_parameter("gold", low_sun)
+	post_mat.set_shader_parameter("noon", noon)
 	post_mat.set_shader_parameter("haze_col", sun.light_color.lerp(air, 0.4))
 	RenderingServer.global_shader_parameter_set("wetness", wet)
 	flies.emitting = night > 0.75 and not raining

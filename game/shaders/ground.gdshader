@@ -10,6 +10,7 @@ uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;
 uniform sampler2D dusk_map : repeat_disable, filter_linear, hint_default_white;   // how much of the lamplight is lit already (scripts/day_lamps.gd)
 global uniform float night_glow;
 global uniform float wetness;
+global uniform vec4 sun_key;   // xyz towards the sun, w unobscured daylight
 global uniform vec3 sky_reflection;
 global uniform float fine_detail;
 uniform float map_size = 48.0;     // tiles along one side of the land, set by Look
@@ -144,6 +145,7 @@ void fragment() {
 		c = mix(c, dirt, worn * dry * 0.92);
 		bump *= 1.0 - 0.5 * worn;
 
+		float paved = 0.0;
 		// roads: trodden earth with cobbles; dressed flags with grass in the joints; red brick between stone kerbs
 		if (path.r > 0.12) {
 			float lv = path.g * 3.0 + (mid.r - 0.5) * 0.3;
@@ -206,6 +208,7 @@ void fragment() {
 			pb *= paving_detail * mix(1.0, 0.6, wear);
 			c = mix(c, pc, on);
 			bump = mix(bump, pb, on);
+			paved = on;
 			rough = mix(rough, 0.82, on);
 			spec = mix(spec, 0.2, on);
 		}
@@ -296,10 +299,24 @@ void fragment() {
 		}
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(bump.x, 0.0, bump.y) * -0.55);
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+		// after rain a film of water stands on the stones and the trodden ground: it shows the pale sky, and the sun in a sharp light
+		float film = wetness * fine_detail * (1.0 - UV.y) * step(0.0, wd);
+		vec3 shone = vec3(0.0);
+		if (film > 0.01) {
+			vec3 eye = INV_VIEW_MATRIX[2].xyz;
+			vec3 nf = normalize(vec3(nw.x, nw.y * 1.6, nw.z));
+			vec3 r = reflect(-eye, nf);
+			float lies = mix(0.12, 1.0, max(paved, puddle)) * film * (0.45 + 0.85 * smoothstep(0.38, 0.62, mid.r));   // it gathers here and there
+			float turn = 1.0 - clamp(dot(nf, eye), 0.0, 1.0);
+			shone = sky_reflection * (0.3 + 1.1 * turn * turn) * smoothstep(0.1, 0.7, r.y) * lies;
+			c *= 1.0 - 0.2 * lies;
+			shone += vec3(1.0, 0.86, 0.62) * pow(max(dot(r, sun_key.xyz), 0.0), 36.0) * sun_key.w * 0.8 * lies;
+		}
 		// lamplight lying on the ground, uneven like light through lattice
 		float alight = night_glow > 0.01 ? land.g * textureLod(dusk_map, muv, 0.0).r : 0.0;
 		float lamp = alight * alight * (1.3 - 0.3 * alight) * (0.75 + 0.5 * mid.r);
 		EMISSION = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.35) * lamp_col * lamp * night_glow * (1.5 + puddle);
+		EMISSION += shone;
 		// Shallow pools pick up the changing sky, especially at the low street-level angle.
 		EMISSION += sky_reflection * puddle * (0.07 + 0.22 * (1.0 - abs(INV_VIEW_MATRIX[2].y)));
 		EMISSION += sky_reflection * sheet * 0.05 + vec3(0.3, 0.38, 0.5) * surf_w * night_glow;   // the sheet takes the sky, the foam the moon
