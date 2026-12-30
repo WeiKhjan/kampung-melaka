@@ -561,7 +561,7 @@ func sync() -> void:
 				if g.hayat.trade_fits(idle[q], b.id):   # the trade they chose for themselves
 					sc -= 5e4
 				if not b.pref.is_empty():   # whose work the player says it is; and of those, somebody who is not keeping a feast
-					sc += (1e7 if not b.pref.has(idle[q].comm) else 0.0) + (3e5 if on_holiday(idle[q]) else 0.0)
+					sc += (1e7 if not b.pref.has(idle[q].comm) else 0.0) + (3e5 if on_feast(idle[q]) else 0.0)
 				if sc < best:
 					best = sc
 					pick = q
@@ -576,7 +576,7 @@ func sync() -> void:
 		if own == "" or u.comm == own or not u.work.pref.is_empty():
 			continue
 		for q in idle.size():
-			if idle[q].comm == own and D.may_work(idle[q].comm, u.work.id):
+			if idle[q].comm == own and D.may_work(idle[q].comm, u.work.id) and (g.run != null or not on_feast(idle[q])):   # (not in the middle of their feast)
 				var v: Unit = idle[q]
 				var b := u.work
 				_quit(u)
@@ -1433,7 +1433,7 @@ func _rice(dt: float) -> void:
 			_parted[b] = who
 			g.part_rice(b, who)
 
-const STEADY := ["work", "ev_at", "ill_at", "post", "chore", "chop", "log", "yard", "sleep", "play", "tag", "school", "led", "lodge"]
+const STEADY := ["work", "ev_at", "ill_at", "post", "chore", "chop", "log", "yard", "sleep", "play", "tag", "school", "led", "lodge", "mk_at"]
 const GAZE_DARK := 0.3      # how dark it must be before anybody goes to look at the lights on the water (DaySky.night)
 const GAZE_ODDS := 0.3      # how often somebody with nothing to do then does
 const GAZE_FAR := 10.0      # how far they will walk for it, tiles
@@ -1649,7 +1649,7 @@ func _ferry_item() -> String:
 	return "ferry_boat"
 
 const SEATED := ["ev_at", "ill_at", "led"]
-const BEATING := ["work", "yard", "lodge", "chore", "post", "chop", "play", "school", "led"]   # states in which a beat (see Life) is being played
+const BEATING := ["work", "yard", "lodge", "chore", "post", "chop", "play", "school", "led", "mk_go", "mk_at", "mk_home"]   # states in which a beat (see Life) is being played
 
 # ---------- villagers: work by day, home at night ----------
 
@@ -1858,7 +1858,7 @@ func _sheltering(u: Unit, dt: float) -> void:
 ## the great hall's square, their place of worship, the garden — and then home. By day those without work run
 ## errands for the workshops, and otherwise stroll, chat and rest.
 func _leisure(u: Unit, dt: float) -> void:
-	if not (u.state in ["idle", "stroll", "chat", "rest", "ev_walk", "ev_at", "ev_out", "chore", "shelter", "gaze_go", "gaze", "look_go", "look"]):
+	if not (u.state in ["idle", "stroll", "chat", "rest", "ev_walk", "ev_at", "ev_out", "chore", "shelter", "gaze_go", "gaze", "look_go", "look", "mk_go", "mk_at", "mk_home"]):
 		u.state = "idle"
 		u.timer = randf_range(0.0, 2.5)
 		u.lift = 0.0
@@ -2660,6 +2660,8 @@ func _idler(u: Unit, dt: float) -> void:
 					go(u, apart(u, g.door(b) + Vector2(randf_range(-0.7, 0.7), randf_range(-0.3, 0.7))))
 		"look_go", "look":
 			crowd.step(u, dt)
+		"mk_go", "mk_at", "mk_home":   # at market, there or back
+			g.selling.step(u, dt)
 		"stroll":
 			u.anim = "walk"
 			if u.mate == null and u.serial % 4 == Engine.get_process_frames() % 4 and crowd.near(u) != null and crowd.call_over(u):
@@ -4532,6 +4534,10 @@ func _ill(u: Unit, dt: float) -> void:
 
 ## True while a villager's community keeps its feast: they do not go to work, and spend the day as in their free time.
 func on_holiday(u: Unit) -> bool:
+	return on_feast(u) and not g.selling.minds(u)
+
+## The same, also for the one who keeps a market or a shop open meanwhile (Market).
+func on_feast(u: Unit) -> bool:
 	return g.fest != null and g.fest.off_work(u)
 
 # ---------- the tavern ----------  # tavern
@@ -4542,7 +4548,7 @@ func on_holiday(u: Unit) -> bool:
 func _dedicate(idle: Array[Unit]) -> void:
 	for u in folk.duplicate():
 		var b: Game.Bld = u.work
-		if b == null or b.pref.is_empty() or (b.pref.has(u.comm) and not on_holiday(u)):
+		if b == null or b.pref.is_empty() or (b.pref.has(u.comm) and not on_feast(u)):
 			continue
 		var v: Unit = null
 		for q in idle:
@@ -4567,7 +4573,7 @@ func _dedicate(idle: Array[Unit]) -> void:
 			_hire(u, other)
 
 func _suits(q: Unit, b: Game.Bld) -> bool:
-	return b.pref.has(q.comm) and D.may_work(q.comm, b.id) and q.ill <= 0.0 and not on_holiday(q)
+	return b.pref.has(q.comm) and D.may_work(q.comm, b.id) and q.ill <= 0.0 and not on_feast(q)
 
 ## Somebody to keep the tavern or the brewery: an idle villager of a community that drinks, or one from another job, whose place an idle villager takes.
 func _hosts(need: Dictionary, idle: Array[Unit]) -> void:

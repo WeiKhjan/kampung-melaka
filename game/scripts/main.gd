@@ -402,7 +402,7 @@ func _ready() -> void:
 			await Review.check_shore(self)
 			get_tree().quit()
 			return
-		if arg("check") == "market":
+		if arg("check") == "barter":
 			await Review.check_market(self)
 			get_tree().quit()
 			return
@@ -600,6 +600,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "customs":
 			await ReviewCustoms.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "market":
+			await ReviewMarket.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "sultan":

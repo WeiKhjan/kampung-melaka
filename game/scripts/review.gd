@@ -2905,7 +2905,7 @@ static func check_shore(m: Node) -> void:
 		bad += 1
 	print("SHORE all well" if bad == 0 else "SHORE %d wrong" % bad)
 
-## --check=market: gold buys goods, goods sell for gold, goods swap for goods; never at a profit, never past what
+## --check=barter: gold buys goods, goods sell for gold, goods swap for goods; never at a profit, never past what
 ## the stores hold, and not without a trader (run with --placed=tukar).
 static func check_market(m: Node) -> void:
 	var g: Game = m.game

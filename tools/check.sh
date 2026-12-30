@@ -32,7 +32,7 @@ export GODOT=${GODOT:-godot}
 
 # --check=NAME in the game, one after the other as a player would do it. The long ones first, so that none is left alone at the end.
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
-	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal"
+	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal market barter"
 # tools/test_NAME.gd
 TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things nature"
 # visitors at each of the eleven places
@@ -57,9 +57,9 @@ names() {
 
 # How long each takes on a machine of the build, in seconds, four of them side by side (the builds of 30 December 2026).
 # Only for sharing them out (--shard): nothing passes or fails by it. One that is not here yet counts as 90.
-LENGTHS="carry:290 eventcam:283 pen:227 homewater:216 repave:192 panels:191 fell:183 customs:177 talk:174 boattrip:130
+LENGTHS="carry:290 eventcam:283 market:240 pen:227 homewater:216 repave:192 panels:191 fell:183 customs:177 talk:174 boattrip:130
 	wood:127 waterplay:127 sport:123 guide:120 buildcard:118 stock:108 life:105 wounded:96 wayang:75 sultan:74 update:70
-	deeds:67 shore:63 smalllife:63 view:61 kisah:55 feel:54 garb:54 loading:48 games:47 fate:45 calendar:43 burial:39
+	deeds:67 shore:63 smalllife:63 view:61 kisah:55 feel:54 garb:54 loading:48 games:47 fate:45 barter:43 calendar:43 burial:39
 	notes:38 paddy:36 hallflag:35 hazard:33 sail:32 waves:32 finds:31 shops:31 year:31 feast:28 outline:27 goodslist:26
 	flags:25 front:25 yards:24 land:19
 	saves:93 surfaces:35 cabaran:29 models:25 boats:18 rendering:15 motion:14 buildings:12 nature:12 font:11 sound:11 places:11 weather:9
@@ -144,6 +144,7 @@ how() {
 		wayang) ARGS+=(--demo=city --placed=wayang --check=wayang); WELL="^WAYANG all well" ;;   # the big town has no shadow-play stage: one is placed
 		shore) ARGS+=(--demo=city --placed=wakaf,ikan_bakar --check=shore); WELL="^SHORE all well" ;;   # the two places on the shore as well
 		boattrip) ARGS+=(--demo=town --check=boattrip); WELL="^BOATTRIP all well" ;;   # a kampung of some fifty people, as most are
+		market|barter) ARGS+=(--demo=city --placed=tukar@2 --check="$1"); WELL="^MARKET all well" ;;   # nor a Barter Market: who comes and who keeps it; its prices
 		*) ARGS+=(--demo=city --check="$1"); WELL="^$up all well" ;;
 	esac
 	case "${ARGS[*]}" in *--check=*) ARGS+=(--shot="$LOGS/$1.png" --wait=2) ;; esac
