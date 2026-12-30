@@ -226,6 +226,27 @@ const LINES := {
 		["慢慢走，水别洒了。", "Slowly, or the water slops.", "Perlahan, nanti air tumpah."],
 		["井水来了，谁要？", "Well water! Who wants it?", "Air perigi! Siapa nak?"],
 	],
+	# water for the jar at home (HomeWater): off for it, waiting a turn, drawing, on the way back, at the jar
+	"fetch_go": [
+		["家里的水缸快空了。", "The jar at home is nearly dry.", "Tempayan di rumah hampir kering."],
+		["打水去，一会儿就回来。", "Off for water. Back soon!", "Nak ambil air. Sekejap saja!"],
+	],
+	"fetch_wait": [
+		["不急，你先打。", "No hurry, you draw first.", "Tak apa, awak dulu."],
+		["今天来打水的人真多。", "So many of us at the well today.", "Ramai yang ambil air hari ini."],
+	],
+	"fetch_draw": [
+		["这井水真清凉！", "How cool and clear it is!", "Sejuk dan jernih airnya!"],
+		["再拉一次就满了。", "One more haul and it's full.", "Tarik sekali lagi, penuhlah."],
+	],
+	"fetch_home": [
+		["带水回家，慢慢走。", "Water for home. Slowly does it.", "Air untuk rumah. Jangan tumpah!"],
+		["有了这些水，家里就放心了。", "That's the house seen to.", "Cukuplah air untuk seisi rumah."],
+	],
+	"fetch_pour": [
+		["水缸又有水了。", "There's water in the jar again.", "Tempayan dah berisi semula."],
+		["洗洗脚，再上楼。", "Wash your feet, then go up.", "Basuh kaki dulu, baru naik."],
+	],
 	"carry_daging": [["今晚有肉吃了。", "Meat for the pot tonight.", "Malam ni ada daging."]],
 	"carry_rempah": [["这筐香料，香了一路。", "This basket scents the whole path.", "Bakul rempah ni wangi sepanjang jalan."]],
 	"carry_timah": [["锡块小小的，重得很。", "Small, tin, but oh so heavy.", "Timah ni kecil, tapi berat."]],

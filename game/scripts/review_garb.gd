@@ -23,6 +23,7 @@ static func _frames(m: Node, n: int) -> void:
 static func _run(g: Game, secs: float) -> void:
 	for k in int(ceil(secs / 0.05)):
 		g.agents.tick(0.05)
+		g.customs.tick(0.05)   # (as the game does: a greeting that is under way comes to its end)
 
 static func _rig(u: Agents.Unit) -> Anim.Rig:
 	return u.node.get_meta(&"rig")
@@ -974,6 +975,7 @@ static func check(m: Node) -> void:
 		_camera(m, x.pos, 5.0)   # the camera goes with her
 		var w := a.watched(x)
 		a.tick(0.05)
+		g.customs.tick(0.05)
 		g.sky.t = 0.51           # (the evening stands still for as long as she needs)
 		secs += 0.05
 		states[x.state] = true

@@ -16,7 +16,7 @@ const WAYS := ["arms", "head", "pole", "shoulder"]
 const SLOT := ["both", "head", "shoulder", "shoulder"]
 const BEAR := ["carry", "carry_head", "carry_pole", "carry_log"]
 const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air", "tarah", "arang", "serat", "kain", "kain_celup"]
-const LOOKS := {"padi_sheaf": "padi", "kayu_split": "kayu", "venison": "daging", "fowl": "daging", "ayam": "daging"}
+const LOOKS := {"padi_sheaf": "padi", "kayu_split": "kayu", "venison": "daging", "fowl": "daging", "ayam": "daging", "buyung": "air", "buluh": "air"}   # (the last two: a household's own water vessels, HomeWater)
 ## A usual load of each good (one batch of a first-level producer): under three quarters of it is small, from one and a half big.
 const USUAL := {"padi": 20.0, "ikan": 14.0, "daging": 11.0, "kayu": 10.0, "rempah": 10.0, "timah": 7.0, "emas": 32.0, "cili": 4.0,
 	"makanan": 8.0, "tuak": 5.0, "keris": 1.0, "ubat": 4.0, "air": 12.0, "tarah": 3.0, "arang": 4.0,
@@ -69,6 +69,10 @@ static func way(lk: String, fem: bool, serial: int, own := false) -> int:
 			return 2
 		"air":
 			return 1
+		"buyung":   # the household's water pot: on her head, or two on his pole
+			return 1 if fem else 2
+		"buluh":    # bamboo water tubes over the shoulder
+			return 3
 		"ikan":
 			if own:   # home from the jetty: the catch strung on the rod, or in a basket on her head
 				return 1 if fem else 2
@@ -358,6 +362,10 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 	Props.lean = 2   # (small things in the hand: round enough with the sides they are given)
 	match w:
 		0:
+			if lk == "buyung":   # in the arms a round-bottomed pot sits in its rattan stand: that is what the hands hold
+				b.torus(0.085, 0.014, 0, -0.031, 0.014, CANE, MB.WEAVE, 10, 4)
+			elif lk == "buluh":   # and tubes lie on a strip of bark cloth
+				b.box(0.21, 0.012, 0.15, 0, -0.045, 0.014, Color(0.62, 0.47, 0.3), MB.CLOTH)
 			_core(b, Transform3D(Basis(), Vector3(0, -0.045, 0.014)), lk, size)
 		1:   # on a ring of cloth
 			b.torus(0.045, 0.014, 0, 0.004, 0, _ring_col(lk), MB.CLOTH, 9, 4)
@@ -419,6 +427,11 @@ static func _on_shoulder(b: MB, lk: String, size: int) -> void:
 				k += 1
 			b.torus(0.036 + 0.012 * size, 0.005, 0.004, 0.03, 0.17, CANE, MB.COL, 7, 3, Vector3(PI * 0.5, 0, 0))   # a turn of rattan keeps them together
 			b.torus(0.036 + 0.012 * size, 0.005, 0.004, 0.03, -0.2, CANE, MB.COL, 7, 3, Vector3(PI * 0.5, 0, 0))
+		"buluh":   # the tubes along the shoulder as a log lies there, the mouths forward and a little up, the hand on them
+			var k := 0.94 + 0.06 * size
+			b.base = Transform3D(Basis.from_euler(Vector3(PI * 0.5 - 0.1, 0, 0)).scaled_local(Vector3(k, k, k)), Vector3(0, 0.018, -0.07))
+			AnimsHomeWater.tubes(b, 2 + mini(size, 1))
+			b.reset()
 		"kayu_split":   # a long faggot of split wood
 			var n := 3 + size * 2
 			for k in n:
@@ -663,6 +676,14 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 			b.cyl(0.076, 0.076, 0.006, 0, 0.166, 0, Color(0.36, 0.7, 0.86), MB.GLAZE, 9)
 			b.sph(0.02, 0.03, 0.172, 0.01, Color(0.86, 0.95, 1.0), MB.GLAZE, Vector3(1, 0.3, 1), 5, 3)
 			b.torus(0.105, 0.006, 0, 0.09, 0, CLAY.lightened(0.25), MB.COL, 10, 3)
+		"buyung":   # a household's water pot (nearly the same empty or full: it has a narrow neck)
+			var k := 0.92 + 0.07 * s
+			_at(b, o, Vector3.ZERO, Vector3.ZERO, Vector3(k, k, k))
+			AnimsHomeWater.pot(b)
+		"buluh":   # bamboo water tubes, lying across
+			var k := 0.94 + 0.06 * s
+			_at(b, o, Vector3(-0.5 * AnimsHomeWater.TUBE_L * k, 0.046, 0), Vector3(0, 0, -PI * 0.5), Vector3(k, k, k))
+			AnimsHomeWater.tubes(b, 2 + mini(s, 1))
 		"keris":   # blades on songket
 			b.box(0.21, 0.014, 0.15, 0, 0, 0, WOOD, MB.WOOD)
 			b.box(0.19, 0.022, 0.13, 0, 0.012, 0, Color(0.7, 0.14, 0.2), MB.SONGKET)

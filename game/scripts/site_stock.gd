@@ -182,8 +182,12 @@ func load_of(b: Game.Bld) -> float:
 		return q if have >= q - 0.01 else 0.0
 	var r := good(b)
 	var why := ""
+	# plenty of water in the stores (the Well's "enough"): what lies at the Well stays there, for the homes that draw at it
+	var plenty: bool = r == "air" and g.homewater.on() and float(g.res[r]) >= float(D.B[b.id].get("enough", 1e9))
 	if _asked.has(b.uid):
 		why = "asked"
+	elif plenty:
+		why = ""
 	elif wanted(r):
 		why = "store"
 	elif have >= near * q - 0.01:
@@ -258,23 +262,26 @@ func source(b: Game.Bld, r: String, n: float) -> Game.Bld:
 	return best
 
 ## Goods have been taken up at a site (Game.pickup): the reason is counted and done with.
-func took(b: Game.Bld, r: String, n: float) -> void:
+func took(b: Game.Bld, r: String, n: float, told := "") -> void:
 	if n <= 0.0 or r != good(b) or not has_pile(b.id):
 		return
 	# why: what load_of said a moment ago (the site's own worker loads at once); or somebody has walked here for it:
 	# for a workshop that is short of it, or for the stores because the pile was full (Agents._errand)
 	var why := "none"
-	var said: Array = _why.get(b.uid, [])
-	_why.erase(b.uid)
-	if not said.is_empty() and float(said[1]) == clock:
-		why = said[0]
-	elif g.agents != null:
-		for u in g.agents.folk:
-			if u.state == "pickup" and u.src == b and u.cargo == r and u.dst != null:
-				why = "short" if not D.is_store(u.dst.id) else (str(said[0]) if not said.is_empty() else "full")
-				if u.pos.distance_to(g.door(b)) < 0.8:
-					break
-	_asked.erase(b.uid)
+	if told != "":
+		why = told   # (a household at the Well for its jar: "short", as a workshop is; what the keeper was told stands)
+	else:
+		var said: Array = _why.get(b.uid, [])
+		_why.erase(b.uid)
+		if not said.is_empty() and float(said[1]) == clock:
+			why = said[0]
+		elif g.agents != null:
+			for u in g.agents.folk:
+				if u.state == "pickup" and u.src == b and u.cargo == r and u.dst != null:
+					why = "short" if not D.is_store(u.dst.id) else (str(said[0]) if not said.is_empty() else "full")
+					if u.pos.distance_to(g.door(b)) < 0.8:
+						break
+		_asked.erase(b.uid)
 	if why == "none" and r == "emas":
 		why = "store"   # the Chitty merchant's takings: the treasury always asks
 	carried[why] = int(carried.get(why, 0)) + 1
