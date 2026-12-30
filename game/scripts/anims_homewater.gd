@@ -57,10 +57,10 @@ const FEET_LEN := 4.2
 
 ## One water pot standing on the origin of the builder's frame.
 static func pot(b: MB) -> void:
-	b.lathe(PackedVector2Array([Vector2(0.04, 0.0), Vector2(0.074, 0.028), Vector2(0.086, 0.066), Vector2(0.07, 0.104), Vector2(0.043, 0.124), Vector2(0.038, 0.14), Vector2(0.054, POT_H), Vector2(0.044, POT_H), Vector2(0.032, 0.14)]), 0, 0, 0, CLAY, MB.COL, 11)
-	b.torus(0.086, 0.004, 0, 0.066, 0, CLAY.lightened(0.38), MB.COL, 11, 3)   # the paddle-marked band round the belly
+	b.lathe(PackedVector2Array([Vector2(0.04, 0.0), Vector2(0.074, 0.028), Vector2(0.086, 0.066), Vector2(0.07, 0.104), Vector2(0.043, 0.124), Vector2(0.038, 0.14), Vector2(0.054, POT_H), Vector2(0.044, POT_H), Vector2(0.032, 0.14)]), 0, 0, 0, CLAY, MB.CLAY, 11)
+	b.torus(0.086, 0.004, 0, 0.066, 0, CLAY.lightened(0.38), MB.CLAY, 11, 3)   # the paddle-marked band round the belly
 	b.cyl(0.04, 0.04, 0.003, 0, POT_H - 0.006, 0, CLAY.darkened(0.62), MB.COL, 8)   # the dark of the mouth
-	b.torus(0.041, 0.005, 0, 0.127, 0, Color(0.74, 0.6, 0.34), MB.WEAVE, 9, 3)   # a rattan ring at the neck, to lift it by
+	b.torus(0.041, 0.005, 0, 0.127, 0, Color(0.74, 0.6, 0.34), MB.ROPE, 9, 3)   # a rattan ring at the neck, to lift it by
 
 ## Bamboo tubes tied in a bundle, lying along +y from the origin (the mouths at the far end).
 static func tubes(b: MB, n := 3) -> void:
@@ -70,13 +70,13 @@ static func tubes(b: MB, n := 3) -> void:
 		var x := cos(a) * 0.024 if n > 1 else 0.0
 		var z := sin(a) * 0.024 if n > 1 else 0.0
 		var ln := TUBE_L - 0.022 * (k % 2)
-		b.cyl(0.021, 0.022, ln, x, 0, z, BAMBOO.darkened(0.06 * k), MB.COL, 7)
+		b.cyl(0.021, 0.022, ln, x, 0, z, BAMBOO.darkened(0.06 * k), MB.BAMBOO, 7)
 		b.cyl(0.016, 0.016, 0.004, x, ln - 0.003, z, Color(0.2, 0.28, 0.3), MB.COL, 6)   # the dark of the mouth
 		for q: float in [0.012, 0.5 * ln]:   # the nodes of the cane
-			b.torus(0.022, 0.004, x, q, z, BAMBOO.darkened(0.3), MB.COL, 7, 3)
+			b.torus(0.022, 0.004, x, q, z, BAMBOO.darkened(0.3), MB.BAMBOO, 7, 3)
 	if n > 1:
 		for q: float in [0.06, 0.2]:
-			b.torus(0.047, 0.005, 0, q, 0, Color(0.5, 0.36, 0.2), MB.WEAVE, 8, 3)   # rattan ties
+			b.torus(0.047, 0.005, 0, q, 0, Color(0.5, 0.36, 0.2), MB.ROPE, 8, 3)   # rattan ties
 	b.base = o
 
 static func _item(id: String) -> ArrayMesh:
@@ -91,7 +91,7 @@ static func _item(id: String) -> ArrayMesh:
 			b.base = Transform3D(Basis(), Vector3(0.12, 0, -0.15))
 			pot(b)
 			b.reset()
-			b.tube(PackedVector3Array([Vector3(0.2, 0.012, -0.42), Vector3(0.215, 0.014, -0.1), Vector3(0.2, 0.012, 0.2)]), 0.0105, Cargo.CANE.darkened(0.1), MB.COL, 5)
+			b.tube(PackedVector3Array([Vector3(0.2, 0.012, -0.42), Vector3(0.215, 0.014, -0.1), Vector3(0.2, 0.012, 0.2)]), 0.0105, Cargo.CANE.darkened(0.1), MB.BAMBOO, 5)
 		"wv_tubes":   # leaning on the Well's rim, the mouths up
 			b.base = Transform3D(Basis.from_euler(Vector3(0.5, 0.0, 0.42)), Vector3(0.075, 0, -0.085))
 			tubes(b)
@@ -100,10 +100,11 @@ static func _item(id: String) -> ArrayMesh:
 			b.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, -0.3, 0.012), Vector3(0, -1.0, 0.016)]), 0.015, WATER.lightened(0.35), MB.GLAZE, 6, 0.011)
 			b.tube(PackedVector3Array([Vector3(0.004, -0.05, 0.004), Vector3(0.004, -1.0, 0.02)]), 0.006, Color(1, 1, 1), MB.GLAZE, 4, 0.005)   # the light on it
 		"wv_ladle":   # half a coconut shell on a stick
-			b.tube(PackedVector3Array([Vector3(0, -0.01, 0), Vector3(0, 0.03, 0.05), Vector3(0, 0.036, 0.1)]), 0.006, Cargo.WOOD, MB.COL, 5)
-			b.sph(0.03, 0, 0.03, 0.118, Color(0.36, 0.25, 0.16), MB.COL, Vector3(1, 0.7, 1), 8, 5)
+			b.tube(PackedVector3Array([Vector3(0, -0.01, 0), Vector3(0, 0.03, 0.05), Vector3(0, 0.036, 0.1)]), 0.006, Cargo.WOOD, MB.WOOD, 5)
+			b.sph(0.03, 0, 0.03, 0.118, Color(0.36, 0.25, 0.16), MB.WOOD, Vector3(1, 0.7, 1), 8, 5)
 			b.cyl(0.024, 0.024, 0.003, 0, 0.04, 0.118, WATER, MB.GLAZE, 8)
 	Props.lean = lean
+	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 
 ## SPARE as whoever pours sees it: x to their left, z before them.
@@ -119,12 +120,13 @@ static func spare_seen() -> Vector2:
 ## water seen standing lower and lower. Beside it what of the household's carrying vessels is not out: `pots` of
 ## them (or, `bamboo`, their tubes), and the `pole`.
 static func jar(b: MB, level: int, pots: int, bamboo: bool, pole: bool, col := Color(0.5, 0.29, 0.18), from := 0) -> void:
+	var mat := MB.GLAZE if col.b > col.r else MB.CLAY   # (the blue ones are glazed, the brown ones plain fired clay)
 	if level >= 4:
-		Props.tempayan(b, 0, 0, 0, col)
+		Props.tempayan(b, 0, 0, 0, col, mat)
 	else:
 		b.lathe(PackedVector2Array([Vector2(0.062, 0), Vector2(0.069, 0.012), Vector2(0.1, 0.046), Vector2(0.118, 0.1), Vector2(0.119, 0.143), Vector2(0.108, 0.177), Vector2(0.074, 0.209), Vector2(0.07, 0.226), Vector2(0.085, 0.236), Vector2(0.084, JAR_H),
-			Vector2(0.066, JAR_H), Vector2(0.062, 0.226)]), 0, 0, 0, col, MB.GLAZE, 14, Vector3.ZERO, 0.4, false)
-		b.torus(0.109, 0.004, 0, 0.172, 0, col.lightened(0.24), MB.GLAZE, 16, 4)
+			Vector2(0.066, JAR_H), Vector2(0.062, 0.226)]), 0, 0, 0, col, mat, 14, Vector3.ZERO, 0.4, false)
+		b.torus(0.109, 0.004, 0, 0.172, 0, col.lightened(0.24), mat, 16, 4)
 		# what is in it: the water, lower and lower; a dry jar is dark to the bottom
 		var y: float = [0.214, 0.2, 0.214, 0.228][level]
 		b.cyl(0.064, 0.064, 0.003, 0, y, 0, Color(0.12, 0.09, 0.07) if level == 0 else [WATER.darkened(0.5), WATER.darkened(0.5), WATER.darkened(0.25), WATER.lightened(0.15)][level], MB.COL, 12)
@@ -135,11 +137,12 @@ static func jar(b: MB, level: int, pots: int, bamboo: bool, pole: bool, col := C
 		# the ladle: hooked over the rim while there is water; lying on the ground by a dry jar
 		if level > 0:
 			# (outside the rim, on the far side: the mouth is open to whoever pours and to whoever looks)
-			b.lathe(PackedVector2Array([Vector2(0.013, 0), Vector2(0.033, 0.013), Vector2(0.036, 0.029), Vector2(0.03, 0.029), Vector2(0.019, 0.01)]), 0.1, JAR_H - 0.052, -0.07, MB.C("603b25"), MB.COL, 9, Vector3.ZERO, 0.25, false)
+			b.lathe(PackedVector2Array([Vector2(0.013, 0), Vector2(0.033, 0.013), Vector2(0.036, 0.029), Vector2(0.03, 0.029), Vector2(0.019, 0.01)]), 0.1, JAR_H - 0.052, -0.07, MB.C("603b25"), MB.WOOD, 9, Vector3.ZERO, 0.25, false)
 			b.tube(PackedVector3Array([Vector3(0.1, JAR_H - 0.03, -0.07), Vector3(0.088, JAR_H + 0.004, -0.062), Vector3(0.062, JAR_H + 0.006, -0.044)]), 0.006, MB.C("c09055"), MB.WOOD, 6, 0.009)
 		else:
-			b.lathe(PackedVector2Array([Vector2(0.013, 0.029), Vector2(0.033, 0.016), Vector2(0.036, 0.0), Vector2(0.03, 0.0), Vector2(0.019, 0.019)]), -0.16, 0, 0.1, MB.C("603b25"), MB.COL, 9, Vector3.ZERO, 0.25, false)
+			b.lathe(PackedVector2Array([Vector2(0.013, 0.029), Vector2(0.033, 0.016), Vector2(0.036, 0.0), Vector2(0.03, 0.0), Vector2(0.019, 0.019)]), -0.16, 0, 0.1, MB.C("603b25"), MB.WOOD, 9, Vector3.ZERO, 0.25, false)
 			b.tube(PackedVector3Array([Vector3(-0.15, 0.012, 0.11), Vector3(-0.07, 0.008, 0.17)]), 0.006, MB.C("c09055"), MB.WOOD, 6, 0.009)
+	var fine := b.mark()
 	# the household's carrying vessels, waiting for the next trip (where water_pour sets a vessel down: SPARE)
 	if bamboo:
 		if pots > 0:   # the tubes leant on the jar
@@ -151,7 +154,8 @@ static func jar(b: MB, level: int, pots: int, bamboo: bool, pole: bool, col := C
 			pot(b)
 	b.reset()
 	if pole:
-		b.tube(PackedVector3Array([Vector3(0.17, 0.012, -0.3), Vector3(0.2, 0.014, -0.08), Vector3(0.21, 0.012, 0.14)]), 0.0105, Cargo.CANE.darkened(0.1), MB.COL, 5)
+		b.tube(PackedVector3Array([Vector3(0.17, 0.012, -0.3), Vector3(0.2, 0.014, -0.08), Vector3(0.21, 0.012, 0.14)]), 0.0105, Cargo.CANE.darkened(0.1), MB.BAMBOO, 5)
+	b.pattern(fine, 2.0)
 
 # ---------- at the Well ----------
 
