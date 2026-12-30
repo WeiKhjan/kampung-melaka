@@ -622,7 +622,20 @@ static func _two(m: Node) -> void:
 	# rides for pleasure go on beside that: a party sent by hand rides to the other landing and back
 	tr.force = true
 	var r0: int = tr.rode[0] + tr.rode[1] + tr.rode[2]
-	tr.send(a, free_folk(g, 3, ba.berth))
-	var round_done := await _until(m, 240.0, func() -> bool: return tr.rode[0] + tr.rode[1] + tr.rode[2] > r0 and ba.state == "moor")
-	_ok(round_done, "a party for pleasure rode to the other landing and back")
+	var party := free_folk(g, 3, ba.berth)
+	var dbg := "shut '%s', the boat %s at_dest %s with %d, room %d; party:" % [tr.shut(), ba.state, str(ba.at_dest), ba.mem.size(), tr._room(ba)]
+	for u: Agents.Unit in party:
+		dbg += " %s age %d %.1f off, walk %.0f s;" % [u.state, u.age, u.pos.distance_to(ba.berth), g.path_time(u.pos, BoatTrips.at_pier(a, BoatTrips.FOOT))]
+	tr.send(a, party)
+	dbg += " joined %d" % ba.mem.size()
+	var log := {"t": "", "s": ""}
+	var round_done := await _until(m, 240.0, func() -> bool:
+		var now := "%s%s %d" % [ba.state, "@" if ba.at_dest else "", ba.mem.size()]
+		if now != str(log["t"]):   # (what the boat did, for the line below should it not come home)
+			log["t"] = now
+			log["s"] += " | %.0f s %s" % [g.agents.clock, now]
+		return tr.rode[0] + tr.rode[1] + tr.rode[2] > r0 and ba.state == "moor")
+	var stood := tr.stuck_most
+	_ok(round_done, "a party for pleasure rode to the other landing and back%s" % ("" if round_done else " (%s%s)" % [dbg, str(log["s"])]))
+	_ok(stood < 30.0, "no boat lies waiting for another that waits for it (the longest any boat had something in its way: %.1f s)" % stood)
 	tr.force = false
