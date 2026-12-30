@@ -577,6 +577,7 @@ func _new_day() -> void:
 	if not tomorrow.is_empty():
 		for p: Array in FestActs.plan(self, tomorrow["id"], true):
 			_plan.append([p[0], p[1], p[2], p[3] if p.size() > 3 else "", null, false])
+	LongMat.new_day(self)   # the mat of Gawai lies till the morning after
 	events.new_day()
 	g.kisah.plan_evening()   # the last evening of the kampung's own story has the evening before any show
 	threads.new_day()
@@ -1282,6 +1283,8 @@ func _decorate(id: String) -> void:
 	for b in list:
 		if b.id != "balai" and b.id != "istana" and _built_up(b):
 			continue   # stand: a neighbour's floor lies right before the steps
+		if b.id == "rumah_panjang" and kind == "gawai":
+			continue   # nothing tall before its gallery: the feast is held there (LongMat), and it hangs its own cloths out
 		var piv := Node3D.new()
 		piv.position = Vector3(b.i + b.w() * 0.5, 0, b.j + b.d() * 0.5)
 		piv.rotation.y = b.rot

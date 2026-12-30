@@ -310,7 +310,7 @@ func wedding() -> Festival.Act:
 		_:   # the couple sit on gongs before woven cloths
 			things = [[ModelsStage.mesh("gong_seat"), 2.0, 2.6, 0.0, y]]
 			l = [m.call(1.8, 2.61, 0.0, "sit_bench", {"y": y, "fem": 0, "own": true}), m.call(2.2, 2.61, 0.0, "sit_bench", {"y": y, "fem": 1, "own": true}), m.call(2.75, 2.8, FestActs.LEFT, "bless", {"who": "@bobohizan" if c == "kadazan" else "@lemambang", "y": y}), m.call(1.3, 2.9, FestActs.RIGHT, "sumazau" if c == "kadazan" else "ngajat", {"y": y})]
-	var music: Array = {"melayu": ["rebana_sit", "flute", "rebana_sit"], "cina": ["erhu", "flute"], "india": ["drum_stand", "flute"], "kadazan": ["gong_beat", "drum_stand"], "iban": ["sape", "gong_beat"]}[c]
+	var music: Array = {"melayu": ["rebana_sit", "flute", "rebana_sit"], "cina": ["erhu", "flute"], "india": ["drum_stand", "flute"], "kadazan": ["gong_beat", "drum_stand"], "iban": ["gong_beat", "drum_stand"]}[c]
 	l.append_array(FestActs.band(v, music, "own", [c]))
 	for k in 6:   # the guests in front, from every community
 		l.append(m.call(1.15 + (k % 3) * 0.85, 3.5 + (k / 3) * 0.42, FestActs.BACK, "watch", {"who": ["guest", "own"][k % 2], "own": true, "y": y if k < 3 else 0.0, "next": [["watch", 6.0], ["clap", 4.0], ["talk", 4.0], ["cheer", 3.0]]}))

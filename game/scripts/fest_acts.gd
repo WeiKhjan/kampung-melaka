@@ -659,7 +659,7 @@ static func dance(f: Festival, v: Festival.Venue, kind: String, comms: Array, n 
 		"ngajat":
 			for q in n:
 				l.append(m(1.3 + (q % 3) * 0.7, 2.6 + (q / 3) * 0.62, 0.0, "ngajat", {"y": y, "fem": 0 if q < 2 or q % 2 == 0 else 1, "who": who}))
-			l.append_array(band(v, ["gong_beat", "sape", "drum_stand"], who, comms))
+			l.append_array(band(v, ["gong_beat", "gong_beat", "drum_stand"], who, comms))   # (gongs and a drum lead the ngajat; the sape is of the Orang Ulu)
 		"joget":
 			for q in n:
 				l.append(m(1.3 + (q / 2) * 0.66, 2.85, RIGHT if q % 2 == 0 else LEFT, "joget", {"y": y, "fem": q % 2, "who": who, "grp": "j%d" % (q / 2)}))
@@ -721,6 +721,8 @@ static func spill(f: Festival, comms: Array, mats: Array = []) -> Festival.Act:
 	var used: Array[Rect2] = []
 	var hv := f.hall()
 	used.append(Rect2(hv.o - Vector2(2, 2), Vector2(hv.w + 4, hv.d + 4)))
+	if f._venue.has("bonfire"):   # (nobody sits down to eat in the fire of the harvest evening)
+		used.append(Rect2(f._venue["bonfire"].o, Vector2(f._venue["bonfire"].w, f._venue["bonfire"].d)))
 	var list: Array = []
 	var left := mini(ceili(n / 7.0), SPILL_MATS)
 	var ak := 0
@@ -829,8 +831,8 @@ static func worship(f: Festival, comm: String, n := 14) -> Festival.Act:
 			l = [m(1.05, 1.42, BACK, "aarti", {"y": 0.15}), m(1.95, 1.42, BACK, "doa", {"y": 0.15, "own": true}), m(2.2, 2.75, BACK, "aarti", {"off": 3.0}), m(0.75, 2.85, BACK, "doa", {"own": true})]
 			l.append_array(crowd(f, b, n - 4, ["doa", "aarti", "listen", "doa", "talk"]))
 		"kadazan":
-			l = [m(1.2, 2.45, RIGHT, "doa", {"own": true, "y": 0.06}), m(1.55, 2.7, RIGHT + 0.4, "listen", {"own": true, "y": 0.06})]
-			l.append_array(crowd(f, b, n - 2, ["listen", "doa", "idle", "talk"]))
+			l = [m(1.2, 2.45, RIGHT, "listen", {"own": true, "seat": "floor", "y": 0.06}), m(1.55, 2.7, RIGHT + 0.4, "listen", {"own": true, "y": 0.06})]
+			l.append_array(crowd(f, b, n - 2, ["listen", "idle", "talk", "listen"]))
 		"iban":
 			l = [m(1.45, 2.55, LEFT, "miring", {"who": "@lemambang"}), m(1.95, 2.62, LEFT, "listen", {"seat": "floor", "own": true})]
 			l.append_array(crowd(f, b, n - 2, ["listen", "idle", "talk", "listen"]))
@@ -903,11 +905,11 @@ static func remember(f: Festival, c: String) -> Festival.Act:
 				m(1.32, 2.36, BACK, "doa", {"who": "kid", "own": true}), m(1.7, 2.62, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}}), m(2.3, 1.52, LEFT, "doa", {"who": "@sami", "own": true})]
 		"kadazan":   # cooked rice and a little jar of rice wine at the standing stones
 			things = [[ModelsRite.mesh("offer_kadazan"), 1.5, 1.12, 0.0, 0.0]]
-			l = [m(1.5, 1.5, BACK, "grave_tend", {"own": true}), m(1.22, 1.9, BACK, "doa", {"own": true, "fem": 1}), m(1.78, 1.95, BACK, "doa", {"own": true}),
-				m(1.5, 2.35, BACK, "doa", {"who": "kid", "own": true}), m(1.72, 1.16, LEFT, "chant", {"who": "@bobohizan", "own": true}), m(1.4, 2.72, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}})]
+			l = [m(1.5, 1.5, BACK, "grave_tend", {"own": true}), m(1.22, 1.9, BACK, "listen", {"own": true, "fem": 1, "seat": "floor"}), m(1.78, 1.95, BACK, "listen", {"own": true, "seat": "floor"}),
+				m(1.5, 2.35, BACK, "listen", {"who": "kid", "own": true, "seat": "floor"}), m(1.72, 1.16, LEFT, "chant", {"who": "@bobohizan", "own": true}), m(1.4, 2.72, BACK, "carry", {"own": true, "it": {"both": "offer_tray"}})]
 		_:   # Iban: the plates of an offering laid out on the path between the huts
-			l = [m(1.5, 1.62, BACK, "miring", {"own": true}), m(1.2, 2.08, BACK, "doa", {"own": true, "fem": 1}), m(1.8, 2.12, BACK, "doa", {"own": true}),
-				m(1.5, 2.5, BACK, "doa", {"who": "kid", "own": true}), m(0.5, 1.72, BACK, "grave_tend", {"own": true}), m(1.74, 1.3, LEFT, "chant", {"who": "@lemambang", "own": true})]
+			l = [m(1.5, 1.62, BACK, "miring", {"own": true}), m(1.2, 2.08, BACK, "listen", {"own": true, "fem": 1, "seat": "floor"}), m(1.8, 2.12, BACK, "listen", {"own": true, "seat": "floor"}),
+				m(1.5, 2.5, BACK, "listen", {"who": "kid", "own": true, "seat": "floor"}), m(0.5, 1.72, BACK, "grave_tend", {"own": true}), m(1.74, 1.3, LEFT, "chant", {"who": "@lemambang", "own": true})]
 	var a := scene(f, v, [c], l, things)
 	if kind != "":
 		a.tick_cb = func(x: Festival.Act, dt: float) -> void: f.strew.lead(x, dt, kind, aim, 0.07)
@@ -1036,25 +1038,23 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "kadazan"), "main"],
 					[0.47, 0.6, func() -> Festival.Act: return magavau(f), "main"]]
-			return [[-0.03, 0.08, func() -> Festival.Act: return worship(f, "kadazan"), "main"],
-				[0.09, 0.46, func() -> Festival.Act: return harvest_march(f), "main"],
+			return [[0.09, 0.46, func() -> Festival.Act: return harvest_march(f), "main"],
 				[0.2, 0.44, func() -> Festival.Act: return buffalo(f, c), "play"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_kaamatan", "feast_kaamatan"], c, 16), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
-				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["gong_beat", "drum_stand", "tuak_toast"])), "band"],
-				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "kaamatan"), "fw"]]
+				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["gong_beat", "drum_stand", "gong_beat"])), "band"],
+				[0.48, 0.645, func() -> Festival.Act: return HarvestFire.evening(f, "kadazan"), "bonfire"]]
 		"gawai":
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "iban"), "main"],
-					[0.47, 0.6, func() -> Festival.Act: return worship(f, "iban", 10), "main"]]
-			return [[-0.03, 0.08, func() -> Festival.Act: return worship(f, "iban"), "main"],
-				[0.09, 0.28, func() -> Festival.Act: return gallery(f), "home"],
+					[0.44, 0.65, func() -> Festival.Act: return LongMat.night(f), "main"]]
+			return [[0.09, 0.28, func() -> Festival.Act: return gallery(f), "home"],
 				[0.1, 0.45, func() -> Festival.Act: return dance(f, f.hall(), "ngajat", c, 6, 8), "main"],
 				[0.22, 0.44, func() -> Festival.Act: return roosters(f, c), "play"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_gawai", "feast_gawai"], c, 16), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
-				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["sape", "gong_beat", "tuak_toast"])), "band"],
-				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "gawai"), "fw"]]
+				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["gong_beat", "drum_stand", "gong_beat"])), "band"],
+				[0.48, 0.645, func() -> Festival.Act: return HarvestFire.evening(f, "iban"), "bonfire"]]
 		"haji":
 			return [] if eve else [[-0.03, 0.045, func() -> Festival.Act: return worship(f, "melayu"), "main"], [0.05, 0.2, func() -> Festival.Act: return sharing(f), "main"]]
 		"maulid":
@@ -1422,9 +1422,9 @@ static func gallery(f: Festival) -> Festival.Act:
 	var v := f.of(b)
 	var y: float = [0.55, 0.55, 0.61, 0.65][b.lvl]
 	var l: Array = []
-	for q in 6:
-		l.append(m(0.55 + q * 0.44, 1.12, 0.0, "tuak_toast", {"y": y, "seat": "floor", "off": q * 0.8, "who": ["own", "own", "guest"][q % 3]}))
-	l.append(m(1.3, 1.45, 0.3, "tuak_toast", {"y": y, "fem": 1}))
+	for q in 6:   # one cup is poured for a guest at a time; the others talk, eat and look on
+		l.append(m(0.55 + q * 0.44, 1.12, 0.0, ["talk", "listen", "tuak_toast", "laugh", "listen", "talk"][q], {"y": y, "seat": "floor", "off": q * 0.8, "who": ["own", "own", "guest"][q % 3]}))
+	l.append(m(1.3, 1.45, 2.8, "greet", {"y": y, "fem": 1, "next": [["greet", 3.0], ["talk", 5.0], ["listen", 5.0]]}))
 	l.append_array(crowd(f, b, 4, ["wave", "talk", "greet", "laugh"], "guest"))
 	return scene(f, v, c, l)
 
