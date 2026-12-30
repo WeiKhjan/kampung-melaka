@@ -280,7 +280,7 @@ func _init(game: Game, kind: String, number: int, sticks_at: Vector3) -> void:
 	_smoke.set_shader_parameter("speed", 0.17)
 	var at := PackedVector3Array()
 	var sizes := PackedFloat32Array()
-	for k in 7:
+	for k in 12:
 		at.append(Vector3(0.03 * sin(k * 2.0), 0.26, 0.03 * cos(k * 2.0)))
 		sizes.append(0.15)
 	for k in 5:   # and a thread from the joss sticks
@@ -380,7 +380,7 @@ func tick(dt: float) -> void:
 	_mat.set_shader_parameter("flare", flare * minf(1.0, heat * 2.0))
 	_mat.set_shader_parameter("loose", 1.0 - 0.7 * clampf(rain * 2.0, 0.0, 1.0))
 	if _smoke != null:
-		_smoke.set_shader_parameter("amount", (0.36 + 0.18 * flare) * minf(1.0, heat * 1.5 + (0.35 if leaving >= 0.0 and leaving < 14.0 else 0.0)))
+		_smoke.set_shader_parameter("amount", (0.44 + 0.2 * flare) * minf(1.0, heat * 1.5 + (0.35 if leaving >= 0.0 and leaving < 14.0 else 0.0)))
 		var c := lerpf(0.86, 0.36, night)
 		_smoke.set_shader_parameter("tint", Vector3(c, c * 0.98, c * (0.96 + 0.1 * night)))
 	if _light != null:
@@ -400,8 +400,8 @@ func _process(dt: float) -> void:   # (left alone: nobody else moves it any more
 
 const FIRE := Vector2(1.55, 3.3)     # in the coordinates of a yard (Festival.yards: free ground x -0.5..2.5, z 2..4)
 const TABLE := Vector2(0.2, 2.6)
-const PRAY := Vector2(0.2, 3.08)
-const SEAT := Vector2(0.72, 3.46)    # who folds
+const PRAY := Vector2(-0.12, 2.98)
+const SEAT := Vector2(0.82, 3.52)    # who folds
 const AWAY := 0.35                   # from the middle of the fire to whoever feeds it
 
 class Yard extends FestActs.Scene:
@@ -540,7 +540,7 @@ static func yards(f: Festival) -> Festival.Act:
 		return s
 	hs.sort_custom(func(a: Festival.Venue, b: Festival.Venue) -> bool: return hid.call(a) < hid.call(b))
 	for k in mini(2 if Prefs.low else 3, hs.size()):
-		if k > 0 and hid.call(hs[k]) > 1.6:
+		if k > 0 and hid.call(hs[k]) > 1.0:
 			break   # (behind a tower nobody would see it)
 		var l: Array = []
 		var a := Vector2(FIRE.x - AWAY, FIRE.y)
@@ -558,7 +558,7 @@ static func yards(f: Festival) -> Festival.Act:
 		if k != 1:
 			l.append(FestActs.m(SEAT.x, SEAT.y, 0.55, "joss_fold", {"who": "own", "fem": 1}))
 		if k == 0 and not Prefs.low:
-			l.append(FestActs.m(-0.32, 3.42, FestActs.RIGHT * 0.95, "joss_regard", {"who": "guest", "own": true}))
+			l.append(FestActs.m(-0.42, 3.55, FestActs.RIGHT * 0.95, "joss_regard", {"who": "guest", "own": true}))
 		var things: Array = [[ModelsStage.mesh("ghost_table"), TABLE.x, TABLE.y, 0.0]]
 		if k == 0:
 			things.append([FestActs.stool(), FIRE.x - 0.02, FIRE.y - AWAY, 0.0])
