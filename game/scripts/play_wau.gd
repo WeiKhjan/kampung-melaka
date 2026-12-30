@@ -129,8 +129,8 @@ static func _flower(k: int) -> ArrayMesh:
 			for side: float in [1.0, -1.0]:
 				for q in 5:
 					var a := TAU * q / 5.0 + 0.3
-					Models._w_disc(mb, Vector3(cos(a) * 0.115, sin(a) * 0.115, 0.004 * side), Vector3(0, 0, side), 0.1, c, MB.COL, 7)
-				Models._w_disc(mb, Vector3(0, 0, 0.008 * side), Vector3(0, 0, side), 0.065, Color(1.0, 0.96, 0.82), MB.COL, 7)
+					Models._w_disc(mb, Vector3(cos(a) * 0.115, sin(a) * 0.115, 0.004 * side), Vector3(0, 0, side), 0.1, c, MB.COTTON, 7)
+				Models._w_disc(mb, Vector3(0, 0, 0.008 * side), Vector3(0, 0, side), 0.065, Color(1.0, 0.96, 0.82), MB.COTTON, 7)
 			_flowers.append(mb.build())
 	return _flowers[k]
 

@@ -638,7 +638,7 @@ func _cat_ways(p: Pet, dt: float) -> bool:
 	if p.tag != null:
 		p.tag_t -= dt
 		var u := p.tag
-		if p.tag_t <= 0.0 or not u.node.visible or u.gone or u.pos.distance_to(p.home) > 4.5 or u.pos.distance_to(p.pos) > 2.5:
+		if p.tag_t <= 0.0 or u.gone or u.dead or u.node == null or not is_instance_valid(u.node) or not u.node.visible or u.pos.distance_to(p.home) > 4.5 or u.pos.distance_to(p.pos) > 2.5:
 			p.tag = null
 			p.to = p.home   # enough: back to its own door
 			p.speed = 0.5

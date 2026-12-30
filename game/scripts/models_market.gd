@@ -176,8 +176,8 @@ static func _fresh(b: MB, left: int) -> void:
 					b.sph(s, x, 0.016 + s * 0.6, z, c[(k + row * 2) % 3], MB.PEEL, Vector3(1, 0.85, 1.12), 6, 4, 0.3 if t == 1 else 0.05, k + row)
 	b.base = old
 	# the catch on a banana leaf at the left end of the counter, a heap of limes and a pumpkin at the right
-	b.box(0.3, 0.006, 0.2, 0.64, TOP, 1.08, Color(0.28, 0.54, 0.22), MB.COL, Vector3(0, 0.08, 0))
-	b.box(0.3, 0.004, 0.012, 0.64, TOP + 0.005, 1.08, Color(0.6, 0.74, 0.4), MB.COL, Vector3(0, 0.08, 0))
+	b.box(0.3, 0.006, 0.2, 0.64, TOP, 1.08, Color(0.28, 0.54, 0.22), MB.PEEL, Vector3(0, 0.08, 0))
+	b.box(0.3, 0.004, 0.012, 0.64, TOP + 0.005, 1.08, Color(0.6, 0.74, 0.4), MB.PEEL, Vector3(0, 0.08, 0))
 	for k in left * 2:
 		Models._w_fish(b, 0.53 + k * 0.045, TOP + 0.008, 0.99 + 0.012 * (k % 2), 0.17, Color(0.74, 0.82, 0.88) if k % 3 != 1 else Color(0.9, 0.56, 0.44), true)
 	for k in [0, 3, 6, 10][left]:

@@ -1305,15 +1305,26 @@ static func _pemburu(b: MB) -> void:
 ## A hen (or a cock: taller comb, sickle tail): breast, folded wings, a fan of tail feathers, comb and wattles, toes.
 static func _hen(b: MB, x: float, z: float, ry: float, col: Color, cock := false) -> void:
 	b.at(x, 0, z, ry, 1.12 if cock else 1.0)
+	var from := 0
 	var dark := col.darkened(0.28)
 	var horn := Color(0.93, 0.7, 0.22)
-	b.sph(0.052, 0, 0.088, -0.004, col, MB.COL, Vector3(0.78, 0.82, 1.18), 7, 5)
-	b.sph(0.036, 0, 0.082, 0.034, col.lightened(0.12), MB.COL, Vector3(0.8, 0.9, 1.0), 6, 4)        # breast
+	from = b.mark()
+	b.sph(0.052, 0, 0.088, -0.004, col, MB.FEATHER, Vector3(0.78, 0.82, 1.18), 7, 5)
+	Coat.lay(b, from, 2.4)
+	from = b.mark()
+	b.sph(0.036, 0, 0.082, 0.034, col.lightened(0.12), MB.FEATHER, Vector3(0.8, 0.9, 1.0), 6, 4)        # breast
+	Coat.lay(b, from, 2.4)
 	for sx: float in [-1.0, 1.0]:
-		b.sph(0.04, sx * 0.034, 0.094, -0.014, dark, MB.COL, Vector3(0.32, 0.62, 1.15), 6, 4)          # wing
+		from = b.mark()
+		b.sph(0.04, sx * 0.034, 0.094, -0.014, dark, MB.FEATHER, Vector3(0.32, 0.62, 1.15), 6, 4)          # wing
+		Coat.lay(b, from, 2.4)
 		_w_poly(b, PackedVector3Array([Vector3(sx * 0.036, 0.1, -0.05), Vector3(sx * 0.03, 0.082, -0.085), Vector3(sx * 0.034, 0.068, -0.04)]), dark.darkened(0.15), MB.LEAF, Vector3(sx, 0.2, 0))
-	b.tube(PackedVector3Array([Vector3(0, 0.105, 0.03), Vector3(0, 0.135, 0.046), Vector3(0, 0.152, 0.052)]), 0.024, col.lightened(0.06), MB.COL, 5, 0.017, 0.2, false)
-	b.sph(0.023, 0, 0.158, 0.056, col.lightened(0.06), MB.COL, Vector3(0.9, 0.95, 1.08), 6, 4)
+	from = b.mark()
+	b.tube(PackedVector3Array([Vector3(0, 0.105, 0.03), Vector3(0, 0.135, 0.046), Vector3(0, 0.152, 0.052)]), 0.024, col.lightened(0.06), MB.FEATHER, 5, 0.017, 0.2, false)
+	b.pattern(from, 2.4)
+	from = b.mark()
+	b.sph(0.023, 0, 0.158, 0.056, col.lightened(0.06), MB.FEATHER, Vector3(0.9, 0.95, 1.08), 6, 4)
+	Coat.lay(b, from, 2.4)
 	# tail: feathers fanned out behind
 	for k in 5 if cock else 3:
 		var f := (k - (2.0 if cock else 1.0)) * 0.35
@@ -1337,9 +1348,14 @@ static func _hen(b: MB, x: float, z: float, ry: float, col: Color, cock := false
 ## A chick: down, a head, a beak.
 static func _chick(b: MB, x: float, z: float, ry: float) -> void:
 	b.at(x, 0, z, ry)
+	var from := 0
 	var c := Color(0.98, 0.86, 0.35)
-	b.sph(0.021, 0, 0.026, 0, c, MB.COL, Vector3(0.9, 0.95, 1.15), 5, 3)
-	b.sph(0.014, 0, 0.048, 0.016, c.lightened(0.1), MB.COL, Vector3.ONE, 5, 3)
+	from = b.mark()
+	b.sph(0.021, 0, 0.026, 0, c, MB.FUR, Vector3(0.9, 0.95, 1.15), 5, 3)
+	Coat.lay(b, from, 5.0)
+	from = b.mark()
+	b.sph(0.014, 0, 0.048, 0.016, c.lightened(0.1), MB.FUR, Vector3.ONE, 5, 3)
+	Coat.lay(b, from, 5.0)
 	_w_bar(b, Vector3(0, 0.047, 0.027), Vector3(0, 0.044, 0.04), 0.004, Color(0.95, 0.6, 0.2), 3, 0.001, MB.COL)
 	for sx: float in [-1.0, 1.0]:
 		b.sph(0.003, sx * 0.011, 0.052, 0.024, Color(0.07, 0.05, 0.03), MB.COL, Vector3.ONE, 4, 2)
@@ -3647,12 +3663,13 @@ static func _w_fish(b: MB, x: float, y: float, z: float, s := 0.12, col := Color
 	var len := 0.78 * s
 	var back := col.darkened(0.38).lerp(Color(0.2, 0.26, 0.3), 0.35 * (1.0 - dry))
 	var belly := col.lightened(0.5 - 0.2 * dry)
-	var buf := b._buf(MB.COL)
+	var buf := b._buf(MB.SCALE)
 	var i0 := buf.v.size()
 	var seg := 6
+	var fine := (0.62 + 0.2 * dry) / s   # about seven scales from back to belly, however large the fish
 	for row: Array in FISH_BODY:
-		for q in seg:
-			var a := TAU * q / seg
+		for q in seg + 1:   # (from the belly round to the belly: the scales are cut there)
+			var a := TAU * (float(q) / seg - 0.5)
 			var h: float = row[1]
 			var w: float = float(row[2]) * thin
 			var pos := o + al * (tail + float(row[0]) * len) + up * (cos(a) * h * s) + out * (sin(a) * w * s)
@@ -3662,13 +3679,12 @@ static func _w_fish(b: MB, x: float, y: float, z: float, s := 0.12, col := Color
 			if float(row[0]) > 0.8:   # the head, a shade darker
 				c = c.darkened(0.12)
 			buf.v.append(b.base * pos); buf.n.append((b.base.basis * nn).normalized()); buf.c.append(b._shaded(c, 1.0))
-			buf.uv.append(Vector2(float(row[0]), float(q) / seg)); buf.uv2.append(Vector2(MB.COL, 0))
+			buf.uv.append(Vector2(a * 0.1, float(row[0]) * 0.78) * s * fine); buf.uv2.append(Vector2(MB.SCALE, 0))
 	for r in FISH_BODY.size() - 1:
 		for q in seg:
-			var a0 := i0 + r * seg + q
-			var a1 := i0 + r * seg + (q + 1) % seg
-			b._face(buf, a0, a1, a1 + seg)
-			b._face(buf, a0, a1 + seg, a0 + seg)
+			var a0 := i0 + r * (seg + 1) + q
+			b._face(buf, a0, a0 + 1, a0 + seg + 2)
+			b._face(buf, a0, a0 + seg + 2, a0 + seg + 1)
 	var fin := col.darkened(0.3).lerp(Color(0.45, 0.38, 0.28), 0.5 * dry)
 	var at := func(t: float, h: float, side := 0.0) -> Vector3:   # a point of its outline: along the body, above its middle
 		return o + al * (tail + t * len) + up * (h * s) + out * (side * s)
@@ -3732,28 +3748,44 @@ static func _w_pennant(b: MB, x: float, y: float, z: float, dir: Vector3, ln: fl
 ## White egret; pecking bends the neck to the ground.
 static func _w_egret(b: MB, x: float, y: float, z: float, ry: float, peck := false, s := 1.0) -> void:
 	b.at(x, y, z, ry, s)
+	var from := 0
 	var w := Color(0.98, 0.98, 0.95)
 	for sx: float in [-0.015, 0.015]:
 		_w_bar(b, Vector3(sx, 0, 0), Vector3(sx, 0.12, -0.01), 0.005, Color(0.25, 0.23, 0.2), 3, -1.0, MB.COL)
-	b.sph(0.045, 0, 0.145, -0.01, w, MB.COL, Vector3(0.75, 0.8, 1.5), 6, 4)
+	from = b.mark()
+	b.sph(0.045, 0, 0.145, -0.01, w, MB.FEATHER, Vector3(0.75, 0.8, 1.5), 6, 4)
+	Coat.lay(b, from, 2.4)
 	var skull := Vector3(0, 0.05, 0.14) if peck else Vector3(0, 0.285, 0.075)
-	b.sph(0.020, skull.x, skull.y, skull.z, w, MB.COL, Vector3(0.87, 1, 1.13), 8, 5)
+	from = b.mark()
+	b.sph(0.020, skull.x, skull.y, skull.z, w, MB.FEATHER, Vector3(0.87, 1, 1.13), 8, 5)
+	Coat.lay(b, from, 3.8)   # (small feathers on the head and the neck)
 	for side: float in [-1.0, 1.0]:
 		b.sph(0.004, side * 0.016, skull.y + 0.004, skull.z + 0.006, Color(0.06, 0.045, 0.02), MB.COL, Vector3.ONE, 5, 3)
-		b.sph(0.023, side * 0.023, 0.15, -0.022, Color(0.86, 0.89, 0.92), MB.COL, Vector3(0.67, 1.1, 2.5), 8, 5)
+		from = b.mark()
+		b.sph(0.023, side * 0.023, 0.15, -0.022, Color(0.86, 0.89, 0.92), MB.FEATHER, Vector3(0.67, 1.1, 2.5), 8, 5)
+		Coat.lay(b, from, 2.4)
 	if peck:
-		b.tube(PackedVector3Array([Vector3(0, 0.15, 0.04), Vector3(0, 0.17, 0.09), Vector3(0, 0.1, 0.13), Vector3(0, 0.05, 0.14)]), 0.014, w, MB.COL, 4, 0.012)
+		from = b.mark()
+		b.tube(PackedVector3Array([Vector3(0, 0.15, 0.04), Vector3(0, 0.17, 0.09), Vector3(0, 0.1, 0.13), Vector3(0, 0.05, 0.14)]), 0.014, w, MB.FEATHER, 4, 0.012)
+		b.pattern(from, 3.8)
 		_w_bar(b, Vector3(0, 0.05, 0.14), Vector3(0, 0.0, 0.16), 0.009, Color(0.95, 0.72, 0.2), 3, 0.001, MB.COL)
 	else:
-		b.tube(PackedVector3Array([Vector3(0, 0.15, 0.04), Vector3(0, 0.2, 0.075), Vector3(0, 0.25, 0.05), Vector3(0, 0.285, 0.075)]), 0.014, w, MB.COL, 4, 0.013)
+		from = b.mark()
+		b.tube(PackedVector3Array([Vector3(0, 0.15, 0.04), Vector3(0, 0.2, 0.075), Vector3(0, 0.25, 0.05), Vector3(0, 0.285, 0.075)]), 0.014, w, MB.FEATHER, 4, 0.013)
+		b.pattern(from, 3.8)
 		_w_bar(b, Vector3(0, 0.285, 0.075), Vector3(0, 0.275, 0.14), 0.009, Color(0.95, 0.72, 0.2), 3, 0.001, MB.COL)
 	b.reset()
 
 ## Duck paddling (y = water level).
 static func _w_duck(b: MB, x: float, y: float, z: float, ry: float, col: Color, head := Color(0.12, 0.4, 0.26)) -> void:
 	b.at(x, y, z, ry)
-	b.sph(0.05, 0, 0.018, 0, col, MB.COL, Vector3(0.8, 0.7, 1.35), 6, 4)
-	b.sph(0.027, 0, 0.075, 0.05, head, MB.COL, Vector3.ONE, 5, 3)
+	var from := 0
+	from = b.mark()
+	b.sph(0.05, 0, 0.018, 0, col, MB.FEATHER, Vector3(0.8, 0.7, 1.35), 6, 4)
+	Coat.lay(b, from, 2.4)
+	from = b.mark()
+	b.sph(0.027, 0, 0.075, 0.05, head, MB.FEATHER, Vector3.ONE, 5, 3)
+	Coat.lay(b, from, 3.8)
 	b.box(0.018, 0.01, 0.03, 0, 0.066, 0.083, Color(0.95, 0.66, 0.15))
 	b.reset()
 
@@ -3761,29 +3793,50 @@ static func _w_duck(b: MB, x: float, y: float, z: float, ry: float, col: Color, 
 ## horns swept back, a beard, a bell on a cord and its tail in the air.
 static func _w_goat(b: MB, x: float, z: float, ry: float, col: Color, s := 1.0) -> void:
 	b.at(x, 0, z, ry, s)
+	var from := 0
 	var dark := col.darkened(0.3)
 	var horn := Color(0.36, 0.31, 0.26)
-	b.sph(0.088, 0, 0.212, 0.05, col, MB.COL, Vector3(0.8, 0.95, 1.0), 7, 5)                       # chest
-	b.sph(0.092, 0, 0.2, -0.01, col, MB.COL, Vector3(0.84, 0.86, 1.3), 7, 5)                       # barrel
-	b.sph(0.08, 0, 0.212, -0.085, col.darkened(0.08), MB.COL, Vector3(0.8, 0.88, 1.0), 7, 5)       # rump
-	b.sph(0.07, 0, 0.262, -0.02, dark.lerp(col, 0.45), MB.COL, Vector3(0.62, 0.35, 1.5), 6, 4)     # the darker stripe down its back
-	b.tube(PackedVector3Array([Vector3(0, 0.235, 0.1), Vector3(0, 0.3, 0.15), Vector3(0, 0.345, 0.172)]), 0.046, col, MB.COL, 6, 0.033, 0.2, false)
-	b.sph(0.043, 0, 0.356, 0.182, col.lightened(0.04), MB.COL, Vector3(0.84, 0.9, 1.05), 7, 5)     # skull
-	b.tube(PackedVector3Array([Vector3(0, 0.352, 0.2), Vector3(0, 0.338, 0.245), Vector3(0, 0.328, 0.272)]), 0.033, col.lightened(0.14), MB.COL, 6, 0.019, 0.2, true)
+	from = b.mark()
+	b.sph(0.088, 0, 0.212, 0.05, col, MB.FUR, Vector3(0.8, 0.95, 1.0), 7, 5)                       # chest
+	Coat.lay(b, from, 2.0)
+	from = b.mark()
+	b.sph(0.092, 0, 0.2, -0.01, col, MB.FUR, Vector3(0.84, 0.86, 1.3), 7, 5)                       # barrel
+	Coat.lay(b, from, 2.0)
+	from = b.mark()
+	b.sph(0.08, 0, 0.212, -0.085, col.darkened(0.08), MB.FUR, Vector3(0.8, 0.88, 1.0), 7, 5)       # rump
+	Coat.lay(b, from, 2.0)
+	from = b.mark()
+	b.sph(0.07, 0, 0.262, -0.02, dark.lerp(col, 0.45), MB.FUR, Vector3(0.62, 0.35, 1.5), 6, 4)     # the darker stripe down its back
+	Coat.lay(b, from, 2.0)
+	from = b.mark()
+	b.tube(PackedVector3Array([Vector3(0, 0.235, 0.1), Vector3(0, 0.3, 0.15), Vector3(0, 0.345, 0.172)]), 0.046, col, MB.FUR, 6, 0.033, 0.2, false)
+	b.pattern(from, 2.0, false, true)
+	from = b.mark()
+	b.sph(0.043, 0, 0.356, 0.182, col.lightened(0.04), MB.FUR, Vector3(0.84, 0.9, 1.05), 7, 5)     # skull
+	Coat.lay(b, from, 2.0)
+	from = b.mark()
+	b.tube(PackedVector3Array([Vector3(0, 0.352, 0.2), Vector3(0, 0.338, 0.245), Vector3(0, 0.328, 0.272)]), 0.033, col.lightened(0.14), MB.FUR, 6, 0.019, 0.2, true)
+	b.pattern(from, 2.0, false, true)
 	b.sph(0.011, 0, 0.33, 0.274, Color(0.2, 0.16, 0.14), MB.COL, Vector3(1.3, 0.8, 0.7), 5, 3)     # nose
 	for sx: float in [-1.0, 1.0]:
 		b.sph(0.0065, sx * 0.031, 0.366, 0.205, Color(0.1, 0.07, 0.04), MB.COL, Vector3.ONE, 5, 3)
 		# front leg with a knee, hind leg with a hock; dark hooves
-		b.tube(PackedVector3Array([Vector3(sx * 0.045, 0.18, 0.072), Vector3(sx * 0.045, 0.092, 0.08), Vector3(sx * 0.045, 0.02, 0.07)]), 0.021, col.darkened(0.06), MB.COL, 5, 0.012, 0.2, false)
-		b.tube(PackedVector3Array([Vector3(sx * 0.045, 0.19, -0.09), Vector3(sx * 0.045, 0.105, -0.112), Vector3(sx * 0.045, 0.02, -0.09)]), 0.026, col.darkened(0.12), MB.COL, 5, 0.012, 0.2, false)
+		from = b.mark()
+		b.tube(PackedVector3Array([Vector3(sx * 0.045, 0.18, 0.072), Vector3(sx * 0.045, 0.092, 0.08), Vector3(sx * 0.045, 0.02, 0.07)]), 0.021, col.darkened(0.06), MB.FUR, 5, 0.012, 0.2, false)
+		b.pattern(from, 2.0)
+		from = b.mark()
+		b.tube(PackedVector3Array([Vector3(sx * 0.045, 0.19, -0.09), Vector3(sx * 0.045, 0.105, -0.112), Vector3(sx * 0.045, 0.02, -0.09)]), 0.026, col.darkened(0.12), MB.FUR, 5, 0.012, 0.2, false)
+		b.pattern(from, 2.0)
 		for hz: float in [0.07, -0.09]:
-			b.cyl(0.012, 0.016, 0.022, sx * 0.045, 0, hz + 0.003, Color(0.17, 0.14, 0.12), MB.COL, 5)
-		b.tube(PackedVector3Array([Vector3(sx * 0.018, 0.388, 0.168), Vector3(sx * 0.03, 0.432, 0.15), Vector3(sx * 0.042, 0.448, 0.112), Vector3(sx * 0.05, 0.436, 0.082)]), 0.012, horn, MB.COL, 4, 0.003, 0.2, true)
+			b.cyl(0.012, 0.016, 0.022, sx * 0.045, 0, hz + 0.003, Color(0.17, 0.14, 0.12), MB.CLAY, 5)
+		b.tube(PackedVector3Array([Vector3(sx * 0.018, 0.388, 0.168), Vector3(sx * 0.03, 0.432, 0.15), Vector3(sx * 0.042, 0.448, 0.112), Vector3(sx * 0.05, 0.436, 0.082)]), 0.012, horn, MB.CLAY, 4, 0.003, 0.2, true)
 		_w_poly(b, PackedVector3Array([Vector3(sx * 0.03, 0.368, 0.166), Vector3(sx * 0.078, 0.36, 0.15), Vector3(sx * 0.1, 0.326, 0.156), Vector3(sx * 0.066, 0.336, 0.172)]), dark.lerp(col, 0.3), MB.LEAF, Vector3(sx * 0.3, 1, 0.5))
-	_w_bar(b, Vector3(0, 0.322, 0.232), Vector3(0, 0.262, 0.226), 0.013, LIME, 4, 0.002, MB.COL)   # beard
-	b.torus(0.036, 0.0045, 0, 0.286, 0.142, Color(0.62, 0.2, 0.16), MB.COL, 8, 3, Vector3(0.9, 0, 0))
+	_w_bar(b, Vector3(0, 0.322, 0.232), Vector3(0, 0.262, 0.226), 0.013, LIME, 4, 0.002, MB.HAIR)   # beard
+	b.torus(0.036, 0.0045, 0, 0.286, 0.142, Color(0.62, 0.2, 0.16), MB.ROPE, 8, 3, Vector3(0.9, 0, 0))
 	b.sph(0.012, 0, 0.243, 0.158, Color(0.86, 0.66, 0.24), MB.GOLD, Vector3(1, 1.1, 1), 5, 3)      # bell
-	b.tube(PackedVector3Array([Vector3(0, 0.25, -0.15), Vector3(0, 0.285, -0.175), Vector3(0, 0.31, -0.168)]), 0.013, dark, MB.COL, 4, 0.005, 0.2, true)
+	from = b.mark()
+	b.tube(PackedVector3Array([Vector3(0, 0.25, -0.15), Vector3(0, 0.285, -0.175), Vector3(0, 0.31, -0.168)]), 0.013, dark, MB.FUR, 4, 0.005, 0.2, true)
+	b.pattern(from, 2.0)
 	b.reset()
 
 

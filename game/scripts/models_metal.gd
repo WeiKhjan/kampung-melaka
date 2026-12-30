@@ -167,7 +167,7 @@ static func fill(b: MB, hot: bool) -> void:
 ## One block of tin, a plain tapered square, its broad face down on y = 0.
 static func block(b: MB, x: float, y: float, z: float, ry := 0.0, s := 1.0, tone := 0.0) -> void:
 	var old := Models._h_in(b, x, y, z, ry)
-	b.extrude(PackedVector2Array([Vector2(-0.03, 0) * s, Vector2(0.03, 0) * s, Vector2(0.024, 0.014) * s, Vector2(-0.024, 0.014) * s]), 0.058 * s, 0, 0, 0, TIN.darkened(tone), MB.GOLD)
+	b.extrude(PackedVector2Array([Vector2(-0.03, 0) * s, Vector2(0.03, 0) * s, Vector2(0.024, 0.014) * s, Vector2(-0.024, 0.014) * s]), 0.058 * s, 0, 0, 0, TIN.darkened(0.1 + tone), MB.GOLD)
 	b.base = old
 
 ## Ten blocks tied with rattan: two columns of five, standing on y = 0 at (x, z).
@@ -184,7 +184,7 @@ static func bundle(b: MB, x: float, y: float, z: float, ry := 0.0, s := 1.0) -> 
 static func coal_basket(b: MB, x: float, z: float, s := 1.0) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.06, 0) * s, Vector2(0.095 * s, 0.07 * s), Vector2(0.09 * s, 0.12 * s)]), x, 0, z, RATTAN.darkened(0.2), MB.WEAVE, 9)
 	b.torus(0.09 * s, 0.008 * s, x, 0.12 * s, z, RATTAN.darkened(0.05), MB.ROPE, 9, 3)
-	b.sph(0.082 * s, x, 0.1 * s, z, COAL, MB.CRAG, Vector3(1, 0.55, 1), 8, 4, 0.3, 3)
+	b.sph(0.082 * s, x, 0.1 * s, z, COAL, MB.WOOD, Vector3(1, 0.55, 1), 8, 4, 0.3, 3)
 	for k in 7:
 		b.box(0.034 * s, 0.024 * s, 0.03 * s, x + cos(k * 1.3) * 0.045 * s, (0.125 + 0.012 * (k % 2)) * s, z + sin(k * 1.3) * 0.045 * s, COAL.lightened(0.06 + 0.04 * (k % 3)), MB.WOOD, Vector3(0.4, k * 0.9, 0.3))
 
@@ -192,7 +192,7 @@ static func coal_basket(b: MB, x: float, z: float, s := 1.0) -> void:
 static func ore_basket(b: MB, x: float, z: float, s := 1.0) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.055, 0) * s, Vector2(0.09 * s, 0.08 * s), Vector2(0.088 * s, 0.11 * s)]), x, 0, z, RATTAN.darkened(0.08), MB.WEAVE, 9)
 	b.torus(0.088 * s, 0.008 * s, x, 0.11 * s, z, RATTAN.darkened(0.3), MB.ROPE, 9, 3)
-	b.sph(0.08 * s, x, 0.1 * s, z, ORE, MB.CRAG, Vector3(1, 0.5, 1), 8, 4, 0.3, 5)
+	b.sph(0.08 * s, x, 0.1 * s, z, ORE, MB.EARTH, Vector3(1, 0.5, 1), 8, 4, 0.3, 5)
 	for k in 6:
 		b.sph(0.02 * s, x + cos(k * 2.4) * 0.04 * s, 0.128 * s, z + sin(k * 2.4) * 0.04 * s, ORE.lightened(0.07 * (k % 3)), MB.CRAG, Vector3(1.1, 0.8, 1), 5, 3, 0.3, k)
 	for k in 3:
@@ -301,7 +301,7 @@ static func _relau(b: MB, lvl: int) -> void:
 	trough(b, 0, 0, TROUGH_LEN)
 	b.base = old
 	# a heap of ore at the trough's end, waiting to be washed, and the washing tray leaning on it
-	b.sph(0.14, 0.24, 0.0, 1.97, ORE.lightened(0.04), MB.CRAG, Vector3(1, 0.45, 0.9), 8, 4, 0.4, 2)
+	b.sph(0.14, 0.24, 0.0, 1.97, ORE.lightened(0.04), MB.EARTH, Vector3(1, 0.45, 0.9), 8, 4, 0.4, 2)
 	for k in 5:
 		b.sph(0.03, 0.16 + 0.05 * k, 0.03, 1.95 + 0.04 * (k % 2), ORE.lightened(0.05 * (k % 3)), MB.CRAG, Vector3(1.1, 0.7, 1), 5, 3, 0.4, k)
 	b.lathe(PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.06, 0.008), Vector2(0.11, 0.034), Vector2(0.1, 0.034), Vector2(0.05, 0.014)]), 0.42, 0.03, 1.97, WL, MB.WOOD, 12, Vector3(0, 0, -1.0))

@@ -90,6 +90,8 @@ static func _item(id: String) -> ArrayMesh:
 				var a := k * TAU / 6.0
 				var q := 0.04 if k else 0.0
 				b.tube(PackedVector3Array([Vector3(cos(a) * q, 0, sin(a) * q), Vector3(cos(a) * q * 1.2, 0.045, sin(a) * q * 1.2), Vector3(cos(a) * q * 0.4, 0.1 if k else 0.135, sin(a) * q * 0.4)]), 0.026, Color(1.0, 0.6, 0.15) if k else Color(1.0, 0.85, 0.4), MB.FIRE, 5, 0.002)
+	if id in ["plunger_r", "plunger_l", "long_ladle", "tin_block"]:   # (held close: its pattern is finer than on a house)
+		b.pattern(0, 2.0)
 	return b.build()
 
 ## The turn of a shaft that points along `d`, the bowl at its end kept open to the sky and then rolled over by `tip`

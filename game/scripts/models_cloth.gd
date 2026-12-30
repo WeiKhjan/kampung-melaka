@@ -176,7 +176,7 @@ static func hung(b: MB, k: int, w := 0.215, h := 0.31) -> void:
 static func folded(b: MB, o: Transform3D, n: int, dyed: bool, from := 0) -> void:
 	b.base = o
 	for k in n:
-		var c := (pattern(k * 3 + from, 0.62, 0.5) if dyed else (PLAIN if (k + from) % 2 == 0 else PLAIN.lerp(PLAIN2, 0.45)))
+		var c := (pattern(k * 3 + from, 0.62, 0.5) if dyed else (PLAIN if (k + from) % 2 == 0 else PLAIN.lerp(PLAIN2, 0.45)).darkened(0.12))   # (as white as that the sun would drown its threads)
 		if dyed:
 			c = [INDIGO, SAPPAN, BROWN, Color(0.24, 0.48, 0.78), MENGKUDU][(k + from) % 5]
 		var y := 0.003 + k * 0.034
@@ -209,7 +209,7 @@ static func tress(b: MB, half: float, r: float, k := 0, n := 7) -> void:   # (n 
 		var s := sin(a + k) * q
 		var ln := half * (1.0 - 0.09 * ((j * 2 + k) % 3))
 		b.tube(PackedVector3Array([Vector3(-ln, s * 1.7 - 0.006, c * 1.7), Vector3(-ln * 0.45, s * 1.25, c * 1.25), Vector3(0, s * 0.75, c * 0.75), Vector3(ln * 0.45, s * 1.25, c * 1.25), Vector3(ln, s * 1.7 - 0.006, c * 1.7)]),
-			r * 0.44, FIBRE.lerp(FIBRE2, 0.35 * ((j + k) % 3)), MB.FUR, 4, -1.0, 0.2, false)
+			r * 0.44, FIBRE.lerp(FIBRE2, 0.35 * ((j + k) % 3)).darkened(0.12), MB.HAIR, 4, -1.0, 0.2, false)
 	b.torus(r * 0.98, r * 0.2, 0, 0, 0, Color(0.62, 0.42, 0.22), MB.ROPE, 7, 3, Vector3(0, 0, PI * 0.5))
 
 ## Hanks of cotton thread off the ship on the frame `o`: twisted, bright, in a small heap.
@@ -232,7 +232,7 @@ static func skein(b: MB, p: Vector3, ln: float, c: Color) -> void:
 	for j in 4:
 		var x := p.x + (j - 1.5) * 0.013
 		b.tube(PackedVector3Array([Vector3(x, p.y - ln, p.z + 0.012), Vector3(x * 1.0, p.y - ln * 0.5, p.z + 0.021), Vector3(x, p.y + 0.006, p.z + 0.014), Vector3(x, p.y + 0.012, p.z), Vector3(x, p.y + 0.004, p.z - 0.014), Vector3(x, p.y - ln * 0.5, p.z - 0.018), Vector3(x, p.y - ln, p.z + 0.004)]),
-			0.0085, c.darkened(0.1 * (j % 2)), MB.FUR, 4, -1.0, 0.2, false)
+			0.0085, c.darkened(0.1 * (j % 2)), MB.HAIR, 4, -1.0, 0.2, false)
 	b.box(0.058, 0.014, 0.05, p.x, p.y - ln * 0.42, p.z, c.darkened(0.35), MB.COTTON)
 
 ## A coil of cord lying flat on the ground at (x, y, z).
@@ -306,7 +306,7 @@ static func strap(b: MB) -> void:
 		var c := Vector3(cos(a) * 0.132, BREAST.y - 0.004, BREAST.z - 0.02 - sin(a) * 0.215)
 		var h := 0.012 + 0.024 * sin(a)
 		rows.append(PackedVector3Array([c - Vector3(0, h, 0), c, c + Vector3(0, h, 0)]))
-	sheet(b, rows, func(_u: float, v: float) -> Color: return Color(0.66, 0.2, 0.16) if int(v * 24.0) % 3 != 0 else Color(0.93, 0.8, 0.5))
+	sheet(b, rows, func(_u: float, v: float) -> Color: return Color(0.66, 0.2, 0.16) if int(v * 24.0) % 3 != 0 else Color(0.93, 0.8, 0.5), MB.PANDAN)
 
 # The spinning wheel, in the frame of whoever spins: the wheel's hub, the crank, the spindle's tip.
 const HUB := Vector3(-0.088, 0.142, 0.215)
@@ -337,7 +337,7 @@ static func wheel_stand(b: MB) -> void:
 		b.box(0.018, HUB.y + 0.004, 0.011, HUB.x, 0.012, HUB.z + s * 0.03, WM, MB.WOOD)
 	for s: float in [-1.0, 1.0]:
 		b.box(0.014, 0.09, 0.01, SPINDLE.x - 0.016 + s * 0.026, 0.016, HUB.z, WL, MB.WOOD)
-	b.tube(PackedVector3Array([SPINDLE + Vector3(-0.055, 0, 0.012), SPINDLE + Vector3(0.028, 0, 0.004)]), 0.0042, Color(0.5, 0.52, 0.56), MB.GOLD, 5, 0.002)
+	b.tube(PackedVector3Array([SPINDLE + Vector3(-0.055, 0, 0.012), SPINDLE + Vector3(0.028, 0, 0.004)]), 0.0042, Color(0.5, 0.52, 0.56), MB.IRON, 5, 0.002)
 	b.cyl(0.019, 0.006, 0.036, SPINDLE.x - 0.006, SPINDLE.y, SPINDLE.z + 0.008, PLAIN, MB.COTTON, 8, Vector3(0, 0, -PI * 0.5), 0.1)   # the thread wound on
 	for s: float in [-1.0, 1.0]:   # the belt
 		b.tube(PackedVector3Array([HUB + Vector3(0, s * WHEEL_R, 0), Vector3(SPINDLE.x - 0.034, SPINDLE.y + s * 0.008, HUB.z)]), 0.003, Color(0.93, 0.88, 0.74), MB.ROPE, 3)
@@ -351,7 +351,7 @@ static func icon(b: MB, r: String) -> void:
 				var a := TAU * j / 12.0
 				var q := 0.0 if j == 12 else 1.0
 				b.tube(PackedVector3Array([Vector3(cos(a) * 0.3 * q, 0.0, sin(a) * 0.22 * q), Vector3(cos(a) * 0.2 * q, 0.24, sin(a) * 0.15 * q), Vector3(cos(a) * 0.09 * q, 0.5, sin(a) * 0.08 * q), Vector3(cos(a) * 0.17 * q, 0.72, sin(a) * 0.12 * q), Vector3(cos(a) * 0.27 * q, 0.86 - 0.05 * (j % 3), sin(a) * 0.18 * q)]),
-					0.052, FIBRE.lerp(FIBRE2, 0.4 * (j % 3)), MB.FUR, 5, 0.034)
+					0.052, FIBRE.lerp(FIBRE2, 0.4 * (j % 3)), MB.HAIR, 5, 0.034)
 			b.torus(0.125, 0.042, 0, 0.5, 0, Color(0.58, 0.34, 0.16), MB.ROPE, 12, 5)
 			b.torus(0.13, 0.03, 0, 0.44, 0, Color(0.66, 0.42, 0.22), MB.ROPE, 12, 5)
 		"kain", "kain_celup":   # three cloths folded and stacked
@@ -405,7 +405,7 @@ const COMB_Y := 0.2                            # where the leaf passes under the
 static func comb_block(b: MB) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.055, 0), Vector2(0.045, 0.05), Vector2(0.045, COMB_Y - 0.006)]), 0, 0, 0, BARK.lightened(0.1), MB.WOOD, 8)
 	b.box(0.17, 0.02, 0.062, 0, COMB_Y - 0.016, 0, WL.lightened(0.1), MB.WOOD)
-	b.box(0.15, 0.036, 0.007, 0, COMB_Y + 0.008, 0, Color(0.6, 0.6, 0.62), MB.GOLD)                      # the blade, edge down
+	b.box(0.15, 0.036, 0.007, 0, COMB_Y + 0.008, 0, Color(0.6, 0.6, 0.62), MB.IRON)                      # the blade, edge down
 	b.box(0.17, 0.018, 0.018, 0, COMB_Y + 0.042, 0, HARD.lightened(0.12), MB.WOOD)
 	b.tube(PackedVector3Array([Vector3(0.0, COMB_Y + 0.055, 0.0), Vector3(-0.1, COMB_Y + 0.09, 0.02), Vector3(-0.2, COMB_Y + 0.02, 0.03), Vector3(-0.21, 0.0, 0.03)]), 0.0085, BAMBOO, MB.BAMBOO, 5)
 	for k in 5:   # what is scraped away: a small green heap before the block
@@ -425,7 +425,7 @@ static func strands(b: MB, p: Vector3, ln: float, k: int, w := 0.05) -> void:
 		var x := p.x + (j - 2) * w * 0.2
 		var d := ln * (1.0 - 0.1 * ((j * 2 + k) % 3))
 		b.tube(PackedVector3Array([Vector3(x * 1.0 + (j - 2) * 0.004, p.y - d, p.z + 0.02), Vector3(x, p.y - d * 0.4, p.z + 0.016), Vector3(x, p.y + 0.008, p.z), Vector3(x, p.y - d * 0.4, p.z - 0.016), Vector3(x + (j - 2) * 0.003, p.y - d * 0.85, p.z - 0.018)]),
-			0.0078, FIBRE.lerp(FIBRE2, 0.32 * ((j + k) % 3)), MB.FUR, 4, 0.005, 0.2, false)
+			0.0078, FIBRE.lerp(FIBRE2, 0.32 * ((j + k) % 3)).darkened(0.12), MB.HAIR, 4, 0.005, 0.2, false)
 
 ## The trough: a dug-out length of trunk full of water, strips of bark soaking in it, their ends over the rim. Along x.
 static func trough(b: MB, ln := 0.62) -> void:
@@ -652,7 +652,7 @@ static func basket(b: MB, x: float, y: float, z: float, r: float, fill: Color) -
 	b.lathe(PackedVector2Array([Vector2(r * 0.72, 0), Vector2(r * 1.02, r * 0.7), Vector2(r, r * 1.15)]), x, y, z, RATTAN.darkened(0.1), MB.WEAVE, 9)
 	b.torus(r, 0.008, x, y + r * 1.15, z, RATTAN, MB.ROPE, 10, 3)
 	for k in 5:
-		b.sph(r * 0.5, x + cos(k * 1.26) * r * 0.45, y + r * 1.12, z + sin(k * 1.26) * r * 0.45, fill.darkened(0.06 * (k % 2)), MB.FUR, Vector3(1, 0.75, 1), 7, 4)
+		b.sph(r * 0.5, x + cos(k * 1.26) * r * 0.45, y + r * 1.12, z + sin(k * 1.26) * r * 0.45, fill.darkened(0.06 * (k % 2)), MB.HAIR, Vector3(1, 0.75, 1), 7, 4)
 
 static func bench(b: MB, x: float, z: float, w: float, d: float, h: float) -> void:
 	b.box(w, 0.022, d, x, h - 0.022, z, WL, MB.WOOD)
@@ -701,11 +701,12 @@ static func _kapok(b: MB, x: float, z: float, h: float) -> void:
 
 # ---------- the Dye Yard ----------
 
-## A big jar standing at the origin, open, dye up to a hand's breadth below the rim.
-static func dye_jar(b: MB, dye: Color, clay := CLAY, s := 1.0) -> void:
+## A big jar standing at the origin, open, dye up to a hand's breadth below the rim: burnt
+## clay, the indigo's a glazed one off the ship.
+static func dye_jar(b: MB, dye: Color, clay := CLAY, s := 1.0, mat_ := MB.CLAY) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.07, 0), Vector2(0.1, 0.03), Vector2(0.138, 0.1), Vector2(0.14, 0.16), Vector2(0.118, 0.215), Vector2(0.112, 0.235), Vector2(0.124, JAR_H), Vector2(0.112, JAR_H + 0.004), Vector2(JAR_R, JAR_H - 0.01), Vector2(JAR_R + 0.004, 0.2)]) if s == 1.0 else
-		PackedVector2Array([Vector2(0.07, 0) * s, Vector2(0.138, 0.1) * s, Vector2(0.118, 0.215) * s, Vector2(0.124, JAR_H) * s, Vector2(JAR_R, JAR_H - 0.01) * s, Vector2(JAR_R + 0.004, 0.2) * s]), 0, 0, 0, clay, MB.GLAZE, 14, Vector3.ZERO, 0.35, false)
-	b.torus(0.128 * s, 0.006, 0, 0.19 * s, 0, clay.lightened(0.2), MB.GLAZE, 14, 3)
+		PackedVector2Array([Vector2(0.07, 0) * s, Vector2(0.138, 0.1) * s, Vector2(0.118, 0.215) * s, Vector2(0.124, JAR_H) * s, Vector2(JAR_R, JAR_H - 0.01) * s, Vector2(JAR_R + 0.004, 0.2) * s]), 0, 0, 0, clay, mat_, 14, Vector3.ZERO, 0.35, false)
+	b.torus(0.128 * s, 0.006, 0, 0.19 * s, 0, clay.lightened(0.2), mat_, 14, 3)
 	Models._w_disc(b, Vector3(0, 0.222 * s, 0), Vector3.UP, JAR_R * s, dye, MB.GLAZE, 14)
 	# where it has run over the rim
 	for k in 3:
@@ -750,7 +751,7 @@ static func _celup(b: MB, lvl: int) -> void:
 		Props.tempayan(b, 0.5 + 0.4 * k, 0, 0.3, CLAY.darkened(0.1 * k))
 	# ---- the indigo jar in the yard, the basket its cloths go into
 	b.at(VAT.x, 0, VAT.z)
-	dye_jar(b, Color(0.3, 0.42, 0.2), Color(0.3, 0.27, 0.27))
+	dye_jar(b, Color(0.3, 0.42, 0.2), Color(0.3, 0.27, 0.27), 1.0, MB.GLAZE)
 	for k in 5:   # the coppery froth
 		b.sph(0.018, 0.05 * cos(k * 1.4), 0.224, 0.05 * sin(k * 1.4), Color(0.36, 0.34, 0.62), MB.GLAZE, Vector3(1, 0.4, 1), 6, 3)
 	b.at(VAT.x + 0.3, 0, VAT.z - 0.12)

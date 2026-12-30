@@ -50,7 +50,7 @@ static func _merge(b: MB, m: MB, t: Transform3D) -> void:
 			d.idx.append(i0 + i)
 
 ## Curved patch p = f(u, v), u and v in 0..1, lit as seen from the side away from mid; c(u, v) gives its colour.
-static func _surf(b: MB, nu: int, nv: int, f: Callable, c: Callable, mid: Vector3, mat := MB.COL) -> void:
+static func _surf(b: MB, nu: int, nv: int, f: Callable, c: Callable, mid: Vector3, mat := MB.LEATHER) -> void:
 	var s := b._buf(mat)
 	var i0 := s.v.size()
 	for iu in nu + 1:
@@ -65,7 +65,7 @@ static func _surf(b: MB, nu: int, nv: int, f: Callable, c: Callable, mid: Vector
 			if n.dot(p - mid) < 0.0:
 				n = -n
 			s.v.append(b.base * p); s.n.append((b.base.basis * n).normalized())
-			s.c.append(b._shaded(c.call(u, w), 1.0)); s.uv.append(Vector2(u, w)); s.uv2.append(Vector2(mat, 0))
+			s.c.append(b._shaded(c.call(u, w), 1.0)); s.uv.append(Vector2(u * 0.36, w * 0.42)); s.uv2.append(Vector2(mat, 0))
 	for iu in nu:
 		for iv in nv:
 			var a := i0 + iu * (nv + 1) + iv
@@ -155,7 +155,7 @@ static func _rafflesia(b: MB, warts: int, fine := true) -> void:
 			for e in 5:
 				var g := TAU * e / 5.0
 				pts.append(p + nn * 0.006 + tu * cos(g) * r + tv * sin(g) * r * 1.25)
-			Models._w_poly(b, pts, WART, MB.COL, nn)
+			Models._w_poly(b, pts, WART, MB.LEATHER, nn)
 	# the bowl: swollen wall, dark diaphragm with a pale inner edge, black depth with the spiked disc in it
 	var seg := 18 if fine else 10
 	var wall := FLESH.darkened(0.12)
@@ -164,7 +164,7 @@ static func _rafflesia(b: MB, warts: int, fine := true) -> void:
 	_ringface(b, 0.2, 0.168, 0.125, 0.182, seg, FLESH.darkened(0.5), FLESH.darkened(0.66))
 	_ringface(b, 0.127, 0.183, 0.104, 0.166, seg, WART.darkened(0.1), FLESH.darkened(0.3))
 	_ringface(b, 0.104, 0.166, 0.15, 0.05, seg, Color(0.24, 0.03, 0.02), Color(0.07, 0.01, 0.01))
-	b.cyl(0.03, 0.15, 0.035, 0, 0.045, 0, Color(0.3, 0.05, 0.02), MB.COL, 8)
+	b.cyl(0.03, 0.15, 0.035, 0, 0.045, 0, Color(0.3, 0.05, 0.02), MB.LEATHER, 8)
 	for k in 7 if fine else 0:
 		var a := TAU * k / 6.0
 		var r := 0.062 if k < 6 else 0.0
@@ -173,7 +173,7 @@ static func _rafflesia(b: MB, warts: int, fine := true) -> void:
 		for k in 11:   # pale blots on the diaphragm
 			var a := TAU * k / 11.0
 			var d := Vector3(cos(a), 0, sin(a))
-			Models._w_disc(b, d * 0.163 + Vector3(0, 0.1795, 0), Vector3(0, 1, 0) + d * 0.18, 0.012, WART.darkened(0.12), MB.COL, 5)
+			Models._w_disc(b, d * 0.163 + Vector3(0, 0.1795, 0), Vector3(0, 1, 0) + d * 0.18, 0.012, WART.darkened(0.12), MB.LEATHER, 5)
 
 ## Ring between two circles of the given radius and height, facing up and inward, or outward for a wall.
 static func _ringface(b: MB, r0: float, y0: float, r1: float, y1: float, seg: int, c0: Color, c1: Color, wall := false) -> void:
@@ -189,7 +189,7 @@ static func _ringface(b: MB, r0: float, y0: float, r1: float, y1: float, seg: in
 			var r := r0 if e == 0 else r1
 			s.v.append(b.base * Vector3(cos(a) * r, y0 if e == 0 else y1, sin(a) * r))
 			s.n.append((b.base.basis * Vector3(cos(a) * n.x, n.y, sin(a) * n.x)).normalized())
-			s.c.append(b._shaded(c0 if e == 0 else c1, 1.0)); s.uv.append(Vector2(a, e)); s.uv2.append(Vector2(MB.COL, 0))
+			s.c.append(b._shaded(c0 if e == 0 else c1, 1.0)); s.uv.append(Vector2(a * 0.18, e * 0.07)); s.uv2.append(Vector2(MB.LEATHER, 0))
 	for k in seg:
 		var a := i0 + k * 2
 		b._face(s, a, a + 1, a + 3)
@@ -199,8 +199,8 @@ static func _ringface(b: MB, r0: float, y0: float, r1: float, y1: float, seg: in
 static func _bud(b: MB, x: float, y: float, z: float, r: float, k := 0) -> void:
 	var old := _lean(b, Vector3(x, y, z), k * 1.1, 0.2, r)
 	var dark := Color(0.34, 0.07, 0.04)
-	b.cyl(0.95, 1.1, 0.4, 0, -0.15, 0, Color(0.2, 0.12, 0.08), MB.COL, 7)
-	b.sph(0.95, 0, 0.72, 0, dark.darkened(0.2), MB.COL, Vector3(1, 0.9, 1), 8, 4, 0.02)
+	b.cyl(0.95, 1.1, 0.4, 0, -0.15, 0, Color(0.2, 0.12, 0.08), MB.LEATHER, 7)
+	b.sph(0.95, 0, 0.72, 0, dark.darkened(0.2), MB.LEATHER, Vector3(1, 0.9, 1), 8, 4, 0.02)
 	for ring in 2:
 		for q in 5:
 			var a := TAU * (q + 0.5 * ring) / 5.0
@@ -223,12 +223,12 @@ static func _garden(b: MB, v: int) -> void:
 	var rng := ModelsDecor._rng(811 + v)
 	_kerb(b, v, 0.13)
 	# dark soil heaped in the middle, moss, fallen leaves
-	Models._h_loft(b, 1.72, 1.72, 1.0, 1.0, 0.1, 1.0, 0.09, 1.0, ModelsDecor.SOIL, MB.COL, 0.0, 0.0, 0.0, 0.12)
-	b.quad(1.0, 1.0, 1.0, 0.19, 1.0, ModelsDecor.SOIL)
+	Models._h_loft(b, 1.72, 1.72, 1.0, 1.0, 0.1, 1.0, 0.09, 1.0, ModelsDecor.SOIL, MB.EARTH, 0.0, 0.0, 0.0, 0.12)
+	b.quad(1.0, 1.0, 1.0, 0.19, 1.0, ModelsDecor.SOIL, MB.EARTH)
 	for q: Array in [[0.66, 0.68, 0.26, 0.193, 1], [1.34, 0.62, 0.2, 0.192, 2], [0.62, 1.36, 0.19, 0.192, 3], [1.4, 1.42, 0.16, 0.191, 5]]:
-		ModelsDecor._patch(b, q[0], q[3], q[1], q[2], MOSS, MB.COL, 12, 0.35, q[4])
+		ModelsDecor._patch(b, q[0], q[3], q[1], q[2], MOSS, MB.TURF, 12, 0.35, q[4])
 	for q: Array in [[0.4, 0.105, 1.62, 0.1], [1.72, 0.09, 1.5, 0.09], [1.6, 0.1, 0.36, 0.12], [1.2, 0.1, 1.74, 0.1]]:
-		b.sph(q[3], q[0], q[1], q[2], MOSS.lightened(0.06), MB.COL, Vector3(1.4, 0.42, 1.1), 7, 4, 0.1, 3)
+		b.sph(q[3], q[0], q[1], q[2], MOSS.lightened(0.06), MB.TURF, Vector3(1.4, 0.42, 1.1), 7, 4, 0.1, 3)
 	for k in 9:
 		var a := k * 2.4 + 0.5
 		var p := Vector3(1.0 + cos(a) * 0.76, 0.14, 1.0 + sin(a) * 0.76)
@@ -248,7 +248,7 @@ static func _garden(b: MB, v: int) -> void:
 	_pitchers(b, 1.6, 0.13, 0.42)
 	var old := b.base
 	# the flower
-	b.sph(0.4, 1.1, 0.19, 1.12, ModelsDecor.SOIL.lightened(0.04), MB.COL, Vector3(1.1, 0.3, 1.1), 12, 4, 0.03)
+	b.sph(0.4, 1.1, 0.19, 1.12, ModelsDecor.SOIL.lightened(0.04), MB.EARTH, Vector3(1.1, 0.3, 1.1), 12, 4, 0.03)
 	old = _lean(b, Vector3(1.12, 0.285, 1.12), 0.35, 0.2, 1.06)
 	_rafflesia(b, 9)
 	b.base = old
@@ -338,13 +338,13 @@ static func _tiger(look: float) -> MB:
 	var ink := Chars.INK
 	var up := 0.055
 	var bl := Chars.Loft.new([[0.285 + up, -0.375, 0.004, 0.004], [0.275 + up, -0.355, 0.06, 0.06], [0.262 + up, -0.28, 0.1, 0.103], [0.25 + up, -0.13, 0.092, 0.093], [0.25 + up, 0.03, 0.1, 0.102], [0.268 + up, 0.17, 0.118, 0.124], [0.3 + up, 0.265, 0.092, 0.1], [0.33 + up, 0.31, 0.05, 0.05], [0.335 + up, 0.32, 0.004, 0.004]])
-	bl.skin(m, 12, 10, FUR, MB.COL, PALE)
+	bl.skin(m, 12, 10, FUR, MB.FUR, PALE)
 	for j in 9:
 		for s: float in [-1.0, 1.0]:
-			bl.band(m, 0.15 + j * 0.078, PI * 0.5 + s * 0.04, PI * 0.5 + s * (1.6 + 0.25 * (j % 2)), 0.032 if j % 2 == 0 else 0.022, ink, 0.0045, 0.12, MB.COL, 4, 0.035)
+			bl.band(m, 0.15 + j * 0.078, PI * 0.5 + s * 0.04, PI * 0.5 + s * (1.6 + 0.25 * (j % 2)), 0.032 if j % 2 == 0 else 0.022, ink, 0.0045, 0.12, MB.FUR, 4, 0.035)
 	for s: float in [-1.0, 1.0]:   # haunch and shoulder
-		Chars._ball(m, 0.08, s * 0.058, 0.285, -0.255, FUR, MB.COL, Vector3(0.72, 1.2, 1.0), 8, 5)
-		Chars._ball(m, 0.076, s * 0.066, 0.29, 0.19, FUR, MB.COL, Vector3(0.72, 1.2, 0.95), 8, 5)
+		Chars._ball(m, 0.08, s * 0.058, 0.285, -0.255, FUR, MB.FUR, Vector3(0.72, 1.2, 1.0), 8, 5)
+		Chars._ball(m, 0.076, s * 0.066, 0.29, 0.19, FUR, MB.FUR, Vector3(0.72, 1.2, 0.95), 8, 5)
 	# legs in stride: [x, points (y, z) from hip to ankle, radii]
 	for q: Array in [
 		[0.074, [0.28, 0.19, 0.2, 0.215, 0.12, 0.27, 0.03, 0.3], [0.05, 0.05, 0.039, 0.033]],
@@ -355,15 +355,15 @@ static func _tiger(look: float) -> MB:
 		var pts: Array = []
 		for k in 4:
 			pts.append(Vector3(q[0], y[k * 2], y[k * 2 + 1]))
-		Chars._limb(m, pts, q[2], FUR, MB.COL, 7)
+		Chars._limb(m, pts, q[2], FUR, MB.FUR, 7)
 		for j in 3:   # rings
 			var k := 1 if j < 2 else 2
 			var a: Vector3 = (pts[k] as Vector3).lerp(pts[k + 1], [0.1, 0.65, 0.35][j])
 			var c: Vector3 = (pts[k] as Vector3).lerp(pts[k + 1], [0.3, 0.83, 0.52][j])
 			var r := lerpf(q[2][k], q[2][k + 1], [0.2, 0.74, 0.43][j]) + 0.0035
-			Chars._limb(m, [a, c], [r, r - 0.001], ink, MB.COL, 7)
+			Chars._limb(m, [a, c], [r, r - 0.001], ink, MB.FUR, 7)
 		var foot: Vector3 = pts[3]
-		Chars._ball(m, 0.042, foot.x, 0.022, foot.z + 0.014, PALE, MB.COL, Vector3(0.98, 0.58, 1.22), 8, 4)
+		Chars._ball(m, 0.042, foot.x, 0.022, foot.z + 0.014, PALE, MB.FUR, Vector3(0.98, 0.58, 1.22), 8, 4)
 	# tail: out, down and up in a hook
 	var tp := []
 	var tr := []
@@ -380,27 +380,27 @@ static func _tiger(look: float) -> MB:
 		tp.append(path.sample_baked(path.get_baked_length() * w))
 		tr.append(0.027 - 0.006 * w if k < 16 else 0.004)
 		tc.append(ink if k % 4 >= 2 or k > 13 else FUR)
-	_rope(m, tp, tr, tc, Vector3.RIGHT, MB.COL, 8)
+	_rope(m, tp, tr, tc, Vector3.RIGHT, MB.FUR, 8)
 	# head, as on the living tiger
 	var h := MB.new()
 	h.base = m.base
 	var hl := Chars.Loft.new([[-0.02, -0.03, 0.07, 0.07], [0.02, 0.01, 0.112, 0.102], [0.036, 0.07, 0.13, 0.115], [0.034, 0.13, 0.12, 0.104], [0.014, 0.18, 0.082, 0.072], [0.0, 0.215, 0.06, 0.05], [-0.004, 0.238, 0.034, 0.028], [-0.004, 0.244, 0.002, 0.002]])
-	hl.skin(h, 13, 9, FUR, MB.COL, PALE)
+	hl.skin(h, 13, 9, FUR, MB.FUR, PALE)
 	for s: float in [-1.0, 1.0]:
-		Chars._ball(h, 0.042, s * 0.09, 0.136, 0.05, FUR, MB.COL, Vector3(1, 1.1, 0.5), 8, 5)
+		Chars._ball(h, 0.042, s * 0.09, 0.136, 0.05, FUR, MB.FUR, Vector3(1, 1.1, 0.5), 8, 5)
 		Chars._ball(h, 0.026, s * 0.091, 0.137, 0.065, Color(0.3, 0.12, 0.08), MB.COL, Vector3(1, 1.1, 0.4), 6, 4)
-		Chars._ball(h, 0.034, s * 0.03, -0.012, 0.212, PALE, MB.COL, Vector3(1, 0.8, 1), 8, 5)
+		Chars._ball(h, 0.034, s * 0.03, -0.012, 0.212, PALE, MB.FUR, Vector3(1, 0.8, 1), 8, 5)
 		hl.dot(h, 0.52, PI * 0.5 + s * 0.52, 0.026, 0.017, PALE, 0.0035, 7)
 		hl.dot(h, 0.45, PI * 0.5 + s * 1.62, 0.04, 0.036, PALE, 0.0035, 8)
 		for j in 3:
-			hl.band(h, 0.27 + j * 0.095, PI * 0.5 + s * (1.02 + j * 0.03), PI * 0.5 + s * (1.75 - j * 0.12), 0.0165, ink, 0.006, 0.1, MB.COL, 4)
+			hl.band(h, 0.27 + j * 0.095, PI * 0.5 + s * (1.02 + j * 0.03), PI * 0.5 + s * (1.75 - j * 0.12), 0.0165, ink, 0.006, 0.1, MB.FUR, 4)
 	for j in 3:
-		hl.band(h, 0.44 + j * 0.055, PI * 0.5 - 0.42 + j * 0.09, PI * 0.5 + 0.42 - j * 0.09, 0.0135, ink, 0.005, 0.2, MB.COL, 4)
+		hl.band(h, 0.44 + j * 0.055, PI * 0.5 - 0.42 + j * 0.09, PI * 0.5 + 0.42 - j * 0.09, 0.0135, ink, 0.005, 0.2, MB.FUR, 4)
 	for j in 2:
-		hl.band(h, 0.2 + j * 0.1, PI * 0.5 - 0.6, PI * 0.5 + 0.6, 0.019, ink, 0.006, 0.1, MB.COL, 4)
+		hl.band(h, 0.2 + j * 0.1, PI * 0.5 - 0.6, PI * 0.5 + 0.6, 0.019, ink, 0.006, 0.1, MB.FUR, 4)
 	Chars._eyes(h, hl, 0.585, 0.62, 0.0175, ink, Color(1.0, 0.8, 0.26))
 	Chars._ball(h, 0.021, 0, 0.012, 0.239, Color(0.72, 0.22, 0.2), MB.GLAZE, Vector3(1.2, 0.75, 0.6), 7, 4)
-	Chars._ball(h, 0.026, 0, -0.042, 0.194, PALE, MB.COL, Vector3(1.1, 0.6, 1), 7, 4)
+	Chars._ball(h, 0.026, 0, -0.042, 0.194, PALE, MB.FUR, Vector3(1.1, 0.6, 1), 7, 4)
 	var out := MB.new()
 	var big := Transform3D(Basis.from_scale(Vector3.ONE / LITE), Vector3.ZERO)
 	_merge(out, m, big)
@@ -451,7 +451,7 @@ static func _harimau(b: MB, v: int) -> void:
 			y = 0.17 + 0.06 * (v - 1)
 			b.box(1.88, 0.035, 1.88, 1.0, y - 0.005, 1.0, t, MB.GOLD, Vector3.ZERO, 0.0)
 			y += 0.03
-			b.quad(1.8, 1.8, 1.0, y + 0.001, 1.0, MOSS.darkened(0.12))
+			b.quad(1.8, 1.8, 1.0, y + 0.001, 1.0, MOSS.darkened(0.12), MB.TURF)
 			if v == 2:
 				for a: float in [0.0, PI * 0.5]:
 					var o := ModelsDecor._in(b, 1.0, 0.075, 1.0, a)
@@ -609,7 +609,7 @@ static func _gong(b: MB, x: float, y: float, z: float, ry: float) -> void:
 	b.lathe(ModelsDecor._pts([0.15, 0, 0.155, 0.045, 0.06, 0.05, 0.0, 0.09]), 0, 0.28, -0.03, Color(0.84, 0.56, 0.22), MB.GOLD, 14, Vector3(PI * 0.5, 0, 0), 0.0)
 	b.torus(0.108, 0.005, 0, 0.28, 0.024, Color(0.55, 0.33, 0.14), MB.GOLD, 12, 3, Vector3(PI * 0.5, 0, 0))
 	for s: float in [-1.0, 1.0]:
-		ModelsDecor._bar(b, Vector3(s * 0.07, 0.49, 0), Vector3(s * 0.07, 0.41, 0), 0.008, ModelsDecor.RED, 4, MB.COL)
+		ModelsDecor._bar(b, Vector3(s * 0.07, 0.49, 0), Vector3(s * 0.07, 0.41, 0), 0.008, ModelsDecor.RED, 4, MB.ROPE)
 	b.base = old
 
 ## Hipped roof with sagging slopes and lifted corners, w x d at the eaves, its ridge ln long.
@@ -619,7 +619,7 @@ static func _hiproof(b: MB, w: float, d: float, ln: float, h: float, y: float, c
 ## Small glazed jar with a cloth or wooden cover.
 static func _urn(b: MB, x: float, y: float, z: float, s: float, col: Color, cap: Color) -> void:
 	b.lathe(ModelsDecor._pts([0.06 * s, 0, 0.115 * s, 0.14 * s, 0.106 * s, 0.21 * s, 0.062 * s, 0.26 * s, 0.07 * s, 0.29 * s]), x, y, z, col, MB.GLAZE, 8)
-	b.lathe(ModelsDecor._pts([0.095 * s, 0.24 * s, 0.074 * s, 0.3 * s, 0.0, 0.32 * s]), x, y, z, cap, MB.COL, 7)
+	b.lathe(ModelsDecor._pts([0.095 * s, 0.24 * s, 0.074 * s, 0.3 * s, 0.0, 0.32 * s]), x, y, z, cap, MB.GLAZE, 7)
 
 static func tempayan_naga(b: MB, v := 0) -> void:
 	_lite(b, _naga.bind(v), 0.42)

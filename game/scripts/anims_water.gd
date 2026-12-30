@@ -61,14 +61,14 @@ static func _item(id: String) -> ArrayMesh:
 		"bamboo_tube":   # a length of thick bamboo to carry water in: held near its foot, the open mouth at +y
 			b.cyl(0.021, 0.023, 0.3, 0, -0.06, 0, BAMBOO, MB.WOOD, 8)
 			for y: float in [-0.06, 0.05, 0.16, 0.24]:
-				b.torus(0.022, 0.003, 0, y, 0, BAMBOO.darkened(0.3), MB.COL, 8, 3)
+				b.torus(0.022, 0.003, 0, y, 0, BAMBOO.darkened(0.3), MB.ROPE, 8, 3)
 			b.cyl(0.017, 0.017, 0.004, 0, 0.238, 0, WATER.darkened(0.25), MB.GLAZE, 8)
 		"sand_heap":   # a heap of wet sand before whoever kneels at it, a twig in it with a leaf for a flag
 			var wet := SAND.darkened(0.3)
-			b.lathe(PackedVector2Array([Vector2(0.1, 0.0), Vector2(0.075, 0.03), Vector2(0.04, 0.062), Vector2(0.0, 0.074)]), 0, 0, 0.22, wet, MB.COL, 9)
-			b.lathe(PackedVector2Array([Vector2(0.05, 0.0), Vector2(0.03, 0.025), Vector2(0.0, 0.034)]), 0.11, 0, 0.27, wet.lightened(0.05), MB.COL, 7)
+			b.lathe(PackedVector2Array([Vector2(0.1, 0.0), Vector2(0.075, 0.03), Vector2(0.04, 0.062), Vector2(0.0, 0.074)]), 0, 0, 0.22, wet, MB.EARTH, 9)
+			b.lathe(PackedVector2Array([Vector2(0.05, 0.0), Vector2(0.03, 0.025), Vector2(0.0, 0.034)]), 0.11, 0, 0.27, wet.lightened(0.05), MB.EARTH, 7)
 			for k in 3:   # where the hands have dug
-				b.cyl(0.03, 0.022, 0.004, -0.1 + k * 0.035, 0.0, 0.1 + k * 0.02, wet.darkened(0.22), MB.COL, 7)
+				b.cyl(0.03, 0.022, 0.004, -0.1 + k * 0.035, 0.0, 0.1 + k * 0.02, wet.darkened(0.22), MB.EARTH, 7)
 			b.cyl(0.003, 0.004, 0.1, 0, 0.066, 0.22, wood, MB.WOOD, 4)
 			b.frond(0.085, 0.045, 0.012, 0, 0.158, 0.22, -PI * 0.5, 0.1, LEAF, LEAF.lightened(0.15))
 		"crab":   # a little shore crab, its middle at the origin on the sand
@@ -83,9 +83,10 @@ static func _item(id: String) -> ArrayMesh:
 		"husk_boat":   # half a coconut husk for a hull, a twig for a mast, a leaf for a sail; the origin at the water line
 			var husk := Color(0.5, 0.36, 0.22)
 			b.sph(0.03, 0, 0.004, 0, husk, MB.THATCH, Vector3(0.8, 0.55, 1.45), 8, 5)
-			b.cyl(0.024, 0.024, 0.003, 0, 0.012, 0, husk.lightened(0.25), MB.COL, 8)
+			b.cyl(0.024, 0.024, 0.003, 0, 0.012, 0, husk.lightened(0.25), MB.ROPE, 8)
 			b.cyl(0.002, 0.003, 0.085, 0, 0.012, 0.004, wood, MB.WOOD, 4)
 			b.box(0.003, 0.058, 0.05, 0.0, 0.03, -0.012, LEAF.lightened(0.1), MB.LEAF, Vector3(0, 0.25, 0))
+	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 
 static var _things := {}

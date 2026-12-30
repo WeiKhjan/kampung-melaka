@@ -54,6 +54,7 @@ const ITEMS := {"terap_log": "prop", "bark_strip": "prop2", "bark_tail0": "l", "
 	"cool_cloth0": "prop2", "cool_cloth1": "prop2", "cool_cloth2": "prop2", "cool_cloth3": "prop2", "cool_cloth4": "prop2", "cool_cloth5": "prop2", "cool_cloth6": "prop2",
 	"dye_line": "prop", "dyed0": "prop2", "dyed1": "prop2", "dyed2": "prop2", "dyed3": "prop2",
 	"dye_basket": "prop", "dyed_bundle0": "both", "dyed_bundle1": "both", "dyed_bundle2": "both", "dyed_bundle3": "both"}
+const SMALL := ["bark_strip", "bark_tail", "bark_mallet", "comb_leaf", "fibre_tress", "fibre_tuft", "spindle", "wheel_held", "loom_strap", "loom_sword", "boat_shuttle", "dye_pole"]
 ## The cloths that hang_dyed hangs, one after another (ModelsCloth.pattern).
 const HANGS := [0, 1, 7, 2]
 
@@ -124,21 +125,21 @@ static func _item(id: String) -> ArrayMesh:
 			var whole := 0.42
 			for j in 6:
 				var x := (j - 2.5) * 0.0085
-				b.tube(PackedVector3Array([Vector3(x * 0.5, 0, 0.0), Vector3(x * 1.3, 0.003 * sin(j * 2.0), pale * 0.5), Vector3(x, 0, pale)]), 0.0052, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.FUR, 4, -1.0, 0.1, false)
+				b.tube(PackedVector3Array([Vector3(x * 0.5, 0, 0.0), Vector3(x * 1.3, 0.003 * sin(j * 2.0), pale * 0.5), Vector3(x, 0, pale)]), 0.0052, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.HAIR, 4, -1.0, 0.1, false)
 			for j in 5:   # loose ends behind the hand
-				b.tube(PackedVector3Array([Vector3((j - 2) * 0.004, 0, 0.0), Vector3((j - 2) * 0.01, -0.02, -0.02), Vector3((j - 2) * 0.012, -0.05 - 0.1 * pale, -0.02)]), 0.005, ModelsCloth.FIBRE, MB.FUR, 4, 0.003, 0.1, false)
+				b.tube(PackedVector3Array([Vector3((j - 2) * 0.004, 0, 0.0), Vector3((j - 2) * 0.01, -0.02, -0.02), Vector3((j - 2) * 0.012, -0.05 - 0.1 * pale, -0.02)]), 0.005, ModelsCloth.FIBRE, MB.HAIR, 4, 0.003, 0.1, false)
 			var rest := whole - pale
 			b.extrude(PackedVector2Array([Vector2(-0.022, 0), Vector2(0.022, 0), Vector2(0.026, rest * 0.5), Vector2(0.004, rest), Vector2(-0.004, rest), Vector2(-0.026, rest * 0.5)]), 0.006, 0, 0.0, pale, ModelsCloth.LEAFC, MB.COL, Vector3(PI * 0.5, 0, 0))
 			b.box(0.006, 0.004, rest * 0.95, 0, 0.004, pale + rest * 0.47, ModelsCloth.LEAFC.lightened(0.3), MB.COL)
 		"fibre_tress":   # hangs from the hand
 			for j in 8:
 				var a := j * 0.8
-				b.tube(PackedVector3Array([Vector3(0, 0.03, 0), Vector3(cos(a) * 0.008, 0.0, sin(a) * 0.008), Vector3(cos(a) * 0.02, -0.09, sin(a) * 0.018), Vector3(cos(a) * 0.026, -0.17 - 0.012 * (j % 3), sin(a) * 0.022)]), 0.0075, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.FUR, 4, 0.004, 0.15, false)
+				b.tube(PackedVector3Array([Vector3(0, 0.03, 0), Vector3(cos(a) * 0.008, 0.0, sin(a) * 0.008), Vector3(cos(a) * 0.02, -0.09, sin(a) * 0.018), Vector3(cos(a) * 0.026, -0.17 - 0.012 * (j % 3), sin(a) * 0.022)]), 0.0075, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.HAIR, 4, 0.004, 0.15, false)
 		"fibre_tuft":   # a big loose handful, held up
 			for j in 12:
 				var a := j * 0.55
 				var q := 1.0 if j % 2 == 0 else 0.55
-				b.tube(PackedVector3Array([Vector3(0, -0.025, 0), Vector3(cos(a) * 0.022 * q, 0.02, sin(a) * 0.022 * q), Vector3(cos(a) * 0.05 * q, 0.07 + 0.02 * (j % 3), sin(a) * 0.045 * q), Vector3(cos(a) * 0.075 * q, 0.09 - 0.04 * (j % 2), sin(a) * 0.06 * q)]), 0.016, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.FUR, 5, 0.007, 0.15, false)
+				b.tube(PackedVector3Array([Vector3(0, -0.025, 0), Vector3(cos(a) * 0.022 * q, 0.02, sin(a) * 0.022 * q), Vector3(cos(a) * 0.05 * q, 0.07 + 0.02 * (j % 3), sin(a) * 0.045 * q), Vector3(cos(a) * 0.075 * q, 0.09 - 0.04 * (j % 2), sin(a) * 0.06 * q)]), 0.016, ModelsCloth.FIBRE.lerp(ModelsCloth.FIBRE2, 0.3 * (j % 3)), MB.HAIR, 5, 0.007, 0.15, false)
 		"rolag":   # a soft roll of cotton in the fingers
 			b.sph(0.024, 0, 0.002, 0.004, Color(1.0, 0.98, 0.94), MB.COTTON, Vector3(0.8, 1.5, 0.8), 7, 5, 0.2, 3)
 		"yarn_line":   # hangs one unit down
@@ -173,7 +174,7 @@ static func _item(id: String) -> ArrayMesh:
 		"dye_jar":
 			ModelsCloth.dye_jar(b, ModelsCloth.SAPPAN.darkened(0.1))
 		"dye_jar_blue":
-			ModelsCloth.dye_jar(b, Color(0.3, 0.42, 0.2), Color(0.3, 0.27, 0.27))
+			ModelsCloth.dye_jar(b, Color(0.3, 0.42, 0.2), Color(0.3, 0.27, 0.27), 1.0, MB.GLAZE)
 			b.at(0.3, 0, -0.12)
 			ModelsCloth.basket_of_cloth(b)
 			b.reset()
@@ -207,6 +208,8 @@ static func _item(id: String) -> ArrayMesh:
 					row.append(Vector3(u * 0.075, 0.012 - k * 0.032 - 0.022 * (1.0 - u * u) * (1.0 - k * 0.15), 0.012 + 0.008 * sin(j * 1.9 + k * 0.7)))
 				rows.append(row)
 			ModelsCloth.sheet(b, rows, func(u: float, v: float) -> Color: return ModelsCloth.pattern(HANGS[n], u, v))
+	if id in SMALL or id.left(-1) in SMALL:   # (held close: its pattern is finer than on a house)
+		b.pattern(0, 2.0)
 	return b.build()
 
 ## From the crank the hub lies this far on (the crank stands toward the spinner).

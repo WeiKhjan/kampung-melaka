@@ -90,7 +90,7 @@ static func _pot() -> ArrayMesh:   # a cooking pot of red clay, its lid on
 
 static func _leaf() -> ArrayMesh:   # rice and something with it, wrapped in a banana leaf and tied
 	var b := MB.new()
-	b.box(0.092, 0.034, 0.066, 0, -0.018, 0, Color(0.27, 0.5, 0.2), MB.COL, Vector3(0, 0.1, 0))
+	b.box(0.092, 0.034, 0.066, 0, -0.018, 0, Color(0.27, 0.5, 0.2), MB.PEEL, Vector3(0, 0.1, 0))
 	b.box(0.012, 0.037, 0.069, 0, -0.019, 0, Color(0.82, 0.72, 0.46), MB.ROPE, Vector3(0, 0.1, 0))
 	return b.build()
 
