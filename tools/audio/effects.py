@@ -922,6 +922,24 @@ def sape_phrase(rng, take):
     return c.room(out, 1.4, 0.3)[: secs(8 * beat + 2.5)]
 
 
+@fx("belikan_phrase", 2, gain=-8, gap=5000, long=True, spread=0.0)
+def belikan_phrase(rng, take):
+    """The Iban lute: quick, every note struck again on its way, the two lower strings thrown in between."""
+    sc_hz = lambda d, o: 311.1 * 2 ** (({1: 0, 2: 226, 3: 392, 5: 702, 6: 951}[d] + 1200 * o) / 1200)
+    beat = 60.0 / 132
+    tune = [[(6, 0), (6, 0), (5, 0), (6, 0), (5, 0), (3, 0), (2, 0), (3, 0), (5, 0), (5, 0), (3, 0), (2, 0), (1, 0)],
+            [(3, 0), (3, 0), (5, 0), (3, 0), (2, 0), (1, 0), (2, 0), (2, 0), (3, 0), (2, 0), (1, 0), (6, -1), (1, 0)]][take]
+    out = buf(7 * beat + 1.2)
+    for j, (d, o) in enumerate(tune):
+        at = j * beat / 2 + 0.01 + (rng.normal(0, 0.005) if j else 0.0)
+        add(out, I.pluck(sc_hz(d, o), 1.4 if j == 12 else 0.6, "belikan", 0.85 if j % 2 == 0 else 0.65, j % 3), at, 0.8)
+        if j % 4 == 0:
+            add(out, I.pluck(sc_hz(1, -1), 0.9, "belikan", 0.6, 3), at + 0.004, 0.45)
+        elif j % 4 == 2:
+            add(out, I.pluck(sc_hz(5, -1), 0.7, "belikan", 0.5, 4), at + 0.004, 0.4)
+    return c.room(out, 0.8, 0.18)
+
+
 @fx("cloth", 2, gain=-13, gap=1200, long=True)
 def cloth(rng, take):
     out = buf(1.0)

@@ -69,6 +69,11 @@ Sources are pages read for this in December 2026, most of them as extracts of a 
 | | Each longhouse feasted when its own rice was in (one date for all is of 1965) | [Gawai Dayak](https://en.wikipedia.org/wiki/Gawai_Dayak) |
 | | The ngajat follows the argus and is danced to the taboh, gongs and drum | [Ngajat](https://en.wikipedia.org/wiki/Ngajat); [Iban culture](https://en.wikipedia.org/wiki/Iban_culture) |
 | | The sape belongs to the Orang Ulu (Kenyah, Kayan), not to the Iban | [Orang Ulu](https://en.wikipedia.org/wiki/Orang_Ulu) |
+| | The taboh is a set of four: the row of small gongs (engkerumong), the great gong (tawak), the middle one (bebendai) and a drum; each has its own few strokes | [UNIMAS, Pengamalan muzik tradisional taboh](https://ir.unimas.my/13744/1/PENGAMALAN%20MUZIK%20TRADISIONAL%20TABOH.pdf); [Iban culture](https://en.wikipedia.org/wiki/Iban_culture) |
+| | The belikan, the lute of the Iban: three strings, brisk, few play it now | [Bernama](https://www.bernama.com/en/general/news.php?id=2645131); [Borneo Post](https://www.theborneopost.com/2022/08/28/bringing-back-a-near-forgotten-art/) |
+| | One dancer at a time round the ranyai; the argus, a comic frog; women with a woven cloth | [e-borneo](http://www.e-borneo.com/insideborneo/leisure0204.shtml); [AJAC](https://ajaclibrary.wu.ac.th/index.php/ajac/article/download/12/5); [Ngajat](https://en.wikipedia.org/wiki/Ngajat) |
+| | Guests met at the head of the ladder with a small cup, one after another | [Gawai Dayak](https://en.wikipedia.org/wiki/Gawai_Dayak); [Going Places](https://goingplaces.malaysiaairlines.com/rites-and-rituals-hari-gawai/) |
+| | The rice parcel off the tree as the sign of who is next, "at the second cup you're one of us", the frog danced by a child, the exact notes and strokes of the music | (the game's own) |
 | The Sultan's birthday | Yellow is the royal colour; *Daulat Tuanku*; the sembah; the nobat is the ruler's alone | Sejarah Melayu, ch. 11; Undang-Undang Melaka (Wikipedia); [JKKN 1342](https://pemetaanbudaya.jkkn.gov.my/en/senibudaya/detail/1342), [988](https://pemetaanbudaya.jkkn.gov.my/en/senibudaya/detail/988) |
 | Harvest fair, sports day, Founding Day | The kampung's own days: good sense, no custom claimed | (the game's own) |
 | Malay weddings | The sash across the way and the little packet; the fan as the last gate; an egg on a paper flower for each guest; the evening of henna, a dab from each. The candle dance is told of the north. **Not every family scatters petals and rice**: a talk and the card say so | [BiblioAsia](https://biblioasia.nlb.gov.sg/vol-17/issue-2/jul-sep-2021/malay-weddings); [Skeat, Malay Magic (1900)](https://www.gutenberg.org/files/47873/47873-h/47873-h.htm); [Inai](https://en.wikipedia.org/wiki/Inai_(dance)); [Akses Malaysia on the "toll"](https://www.aksesmalaysia.my/adat-tebus-pelamin-hendak-kahwin-pun-kena-bayar-tol/) |
@@ -95,6 +100,9 @@ Sources are pages read for this in December 2026, most of them as extracts of a 
   "so that the rice is not afraid" with you, or is that told by others? Which everyday dress would they have worn?
 - **Iban:** May the plates of the miring be shown being filled, and is seven right for your river? Who drags the basket,
   children or grown men? Is it right to say "the gods and our ancestors" of the miring? Is the argus the bird you would name?
+  Who plays the engkerumong where you come from, women, men or both, and which instrument comes in first? May a child
+  dance the frog, and may a dancer take a rice parcel off the ranyai and give it to the next? Is water poured over a
+  guest's feet at your ladder (we do not show it)? Does our tune sound like a feast to you, or like something else?
 - **Weddings and children** (`weddings.gd`, `first_days.gd`). *Malay:* are the talk and the card enough for families who
   do not scatter petals and rice, and who keep no cradle day? *Tamil:* is it well that the tying of the thali is seen from
   behind only? Three rounds of the fire, or seven steps? May the guests at the bangle day be given food to take home?
