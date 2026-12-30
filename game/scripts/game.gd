@@ -2723,11 +2723,21 @@ func market_trade(from: String, to: String, n: float) -> int:
 	changed.emit()
 	return got
 
+## Why this deal with the ship cannot be done right now: "" when it can, otherwise the key of the line to show.
+func deal_block(k: int) -> String:
+	var deal: Dictionary = (ship["deals"] as Array)[k]
+	if not afford(deal["give"]):
+		return "not_enough"
+	for r: String in deal["get"]:   # (as at the market: nothing is paid for that the stores cannot take)
+		if res.has(r) and r != "emas" and float(res[r]) + float(deal["get"][r]) > cap:
+			return "mk_full"
+	return ""
+
 func do_deal(k: int) -> bool:
 	if ship.is_empty() or not ship.get("docked", false):
 		return false
 	var deal: Dictionary = (ship["deals"] as Array)[k]
-	if deal["done"] or not afford(deal["give"]):
+	if deal["done"] or deal_block(k) != "":
 		return false
 	pay(deal["give"])
 	var pel := find("pelabuhan")
@@ -3144,7 +3154,7 @@ func save_text() -> String:
 	for k in blds.size():
 		if blds[k].off:
 			off.append([blds[k].i, blds[k].j])
-	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": res, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
+	var d := {"v": 2, "kid": kid, "off": off, "n": Terrain.N, "site": Terrain.site_id, "res": stores, "pop": pop, "troops": troops, "heroes": heroes, "quest": quest, "qid": tasks()[quest][0] if quest < tasks().size() else "", "stats": stats, "day": day,
 		"comm": comm, "tcomm": tcomm, "armed": armed, "welcomed": welcomed.keys(), "meal_share": meal_share,
 		"peace": peace, "santai": santai, "story": story.save(), "hayat": hayat.save(), "customs": customs.save(), "court": court.save(), "outing": outing.save(), "kisah": kisah.save(), "finds": finds.save(), "orders": orders.to_save(), "bonds": bonds.to_save(),
 		"cleared": cl, "opened": terrain.opened_tiles(), "marked": marked.keys().map(func(t: Vector2i) -> int: return t.y * Terrain.N + t.x), "wild": Terrain.wild_on, "fest": fest.save(), "sport": sports.save(),  # fest

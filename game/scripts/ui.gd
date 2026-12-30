@@ -3269,17 +3269,18 @@ func open_trade() -> void:
 		rw.add_child(cost_row(deal["get"], false, 20))
 		rw.add_child(spacer())
 		var db := ibtn("check", func() -> void:
+			var no := g.deal_block(k)
 			if g.do_deal(k):
 				main.sfx.play("coin")
 			else:
-				toast(L.t("not_enough"), 1), 2, L.t("deal"), 22)
+				toast(L.t(no if no != "" else "not_enough"), 1), 2, L.t("deal"), 22)
 		db.custom_minimum_size = Vector2(104, TOUCH + 2.0)
 		rw.add_child(db)
 		updaters.append(func() -> void:
 			if not is_instance_valid(db):
 				return
 			db.disabled = deal["done"]
-			db.modulate = Color(1, 1, 1, 1.0 if (deal["done"] or g.afford(deal["give"])) else 0.62)
+			db.modulate = Color(1, 1, 1, 1.0 if (deal["done"] or g.deal_block(k) == "") else 0.62)
 			db.text = L.t("sold_out") if deal["done"] else L.t("deal"))
 
 # ----- the barter market -----
