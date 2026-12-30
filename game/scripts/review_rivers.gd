@@ -53,6 +53,7 @@ static func pose_raft(m: Node) -> void:
 	ReviewMoving._subject = func() -> Vector3:
 		g.sky.next_rain = 99999.0
 		return Vector3(r.sail.pos.x, 0.2, r.sail.pos.y) if r.sail != null else Vector3(15, 0, 25)
+	await ReviewBoat._frames(m, 30)   # (until every boat lies where it belongs)
 	var ok := await r.start(true)
 	print("RAFT %s; market %s; %s" % [ok, r.market().id if r.market() != null else "none", r._none])
 	if not ok:
@@ -506,10 +507,12 @@ static func _meet(m: Node) -> void:
 	tr.crossed = 0
 	tr.waited_most = 0.0
 	var walkers: Array = []
+	var grown := func() -> int: return ReviewBoat.free_folk(g, 99, pair[0].berth).filter(func(u: Agents.Unit) -> bool: return u.age == 1).size()
+	await ReviewBoat._until(m, 90.0, func() -> bool: return grown.call() >= 4)   # (two parties of two, both with time to spare)
 	for a: BoatTrips.Boat in pair:   # a party from either side at once, for a ride across and back
 		var foot := BoatTrips.at_pier(a.pier, BoatTrips.FOOT)
 		var some: Array = []
-		for u: Agents.Unit in ReviewBoat.free_folk(g, 8, foot):
+		for u: Agents.Unit in ReviewBoat.free_folk(g, 99, foot):
 			if u.age == 1 and not walkers.has(u) and some.size() < 2:
 				u.pos = g.agents.clear_spot(foot - BoatTrips.dir_pier(a.pier, Vector2(0, 1)) * (0.8 + 0.5 * some.size()))
 				u.path = PackedVector2Array()
@@ -528,6 +531,7 @@ static func _meet(m: Node) -> void:
 			v["both"] += 1
 			v["near"] = minf(v["near"], a.pos.distance_to(b.pos))
 		return (v["out"] as Dictionary).size() == 2 and pair.all(func(q: BoatTrips.Boat) -> bool: return q.state == "moor" and q.mem.is_empty()))
+	_ok(walkers.size() == 4, "two parties of two at the landings on either side")
 	print("RIVERS   %d set out from two sides; taken across %d, the longest wait %.1f s; both boats out for %d pictures, nearest %.2f; held up %.1f s" % [walkers.size(), tr.crossed, tr.waited_most, v["both"], v["near"], tr.stuck_most])
 	_ok(over and (v["out"] as Dictionary).size() == 2 and int(v["both"]) > 0 and float(v["near"]) < 2.2, "two longboats set out towards each other and met (%.2f apart at the nearest)" % float(v["near"]))
 	_ok(float(v["near"]) > 0.6 and tr.stuck_most < 30.0, "they passed side by side, and neither waited for the other for good (%.1f s)" % tr.stuck_most)
@@ -560,10 +564,18 @@ static func _raft_way(g: Game, id: String) -> void:
 		wd = maxf(wd, Terrain.water_dist(q.x, q.y))
 		for sn: Vector3 in g.terrain.snags + g.terrain.stones:
 			rock = minf(rock, q.distance_to(Vector2(sn.x, sn.y)) - sn.z)
-		for o in r.visitors_boat():
-			boat = minf(boat, minf(q.distance_to(o), (p["berth"] as Vector2).distance_to(o)))
+		boat = minf(boat, _gap(r, q, BoatTrips._along(way, s)[1]))
 		s += 0.1
-	_ok(up <= 0.0 and wd < -0.35 and rock > 0.3 and boat > 0.75, "%s: a way of %.0f tiles for the market raft, all of it down the river, %.2f from any bank, %.2f from any rock and %.2f from the visitors' boat; it puts in %.1f from the market" % [id, BoatTrips._length(way), -wd, rock, boat, (p["bank"] as Vector2).distance_to(g.door(r.market()))])
+	boat = minf(boat, _gap(r, p["berth"], BoatTrips._along(way, p["stop"])[1]))
+	_ok(up <= 0.0 and wd < -0.35 and rock > 0.3 and boat > 0.1, "%s: a way of %.0f tiles for the market raft, all of it down the river, %.2f from any bank, %.2f from any rock and %.2f from the visitors' boat; it puts in %.1f from the market" % [id, BoatTrips._length(way), -wd, rock, boat, (p["bank"] as Vector2).distance_to(g.door(r.market()))])
+
+## Water between the raft lying there, from end to end, and the visitors' boat (half as wide as 0.45 and 0.35).
+static func _gap(r: MarketRaft, at: Vector2, along: Vector2) -> float:
+	var out := 9.0
+	for o in r.visitors_boat():
+		var a := along * ModelsBoats.RAFT * 0.5
+		out = minf(out, Geometry2D.get_closest_point_to_segment(o, at - a, at + a).distance_to(o) - 0.8)
+	return out
 
 ## One market evening on the Rajang.
 static func _raft(m: Node) -> void:
@@ -621,5 +633,20 @@ static func _raft(m: Node) -> void:
 	g.sky.t = 0.48
 	await ReviewBoat._until(m, 20.0, func() -> bool: return r.sail != null and r.sail.s > 3.0)
 	var on := r.sail != null
+	if on and m.walk != null and m.walk.boat != null:   # the player ties up just where it means to put in
+		var own: Boating = m.walk.boat
+		var lay := own.pos
+		var free := r.berth_free(r.sail)
+		var far := lay.distance_to(r.sail.berth)
+		v["st"] = {}
+		await ReviewBoat._until(m, 60.0, func() -> bool:
+			if r.sail != null:
+				own.pos = r.sail.berth
+				v["st"][r.sail.state] = true
+			return r.sail == null or r.sail.state != "down")
+		_ok(free and far > 1.1 and r.sail != null and r.sail.state == "on" and not v["st"].has("in"), "its berth is %.2f from the player's sampan; and when that is tied up right there, the raft drifts by (%s)" % [far, ", ".join((v["st"] as Dictionary).keys())])
+		own.pos = lay
+	else:
+		_ok(false, "the player's sampan is there to be tied up in its way")
 	await ReviewBoat._reload(m)
 	_ok(on and m.game.market_raft.stack.is_empty() and m.game.market_raft.sail == null, "saved with a raft on the river and loaded: all is well (%s, %s, %d)" % [on, r._none, m.game.market_raft.stack.size()])

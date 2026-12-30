@@ -13,7 +13,7 @@ const BEFORE := 0.36           # ...and from then on it may lie at the far bank,
 const UNTIL := 0.535
 const CLEARED := 0.66          # by then what stood on the bank has been fetched
 const SPEED := 0.8
-const WIDE := 0.5              # water it keeps on either side (Terrain.water_dist)
+const WIDE := 0.55             # water it keeps on either side (Terrain.water_dist)
 const LAND := 3.4              # so far off its way at the most lies the bank it puts in at
 const NEAR := 15.0             # ...and so far from the market, as the crow flies
 const EDGE := 2.0              # a way that begins nearer than this to the edge of the map comes from beyond it
@@ -114,7 +114,7 @@ func tick(dt: float) -> void:
 	_slow -= dt
 	if sail != null:
 		_go(dt)
-	elif _slow <= 0.0 and not _looking:
+	elif _slow <= 0.0 and not _looking and clock > 2.0:   # (not before all the boats lie where they belong)
 		_slow = 1.0 if g.sky.t >= FROM else 4.0   # (a look at the river takes some milliseconds)
 		if not stack.is_empty() and g.sky.t > CLEARED:
 			_clear_stack()
@@ -129,7 +129,7 @@ func start(now := false) -> bool:
 	if m == null:
 		_none = "no market"
 		return false
-	var key := [g.day, m.uid, m.i, m.j, g.blds.size(), Terrain.site_id]
+	var key := [g.day, m.uid, m.i, m.j, g.blds.size(), Terrain.site_id, visitors_boat(), g.moving.rowboat()]
 	if _plan_for != key:
 		_looking = true
 		_plan = await plan(m)
@@ -328,7 +328,7 @@ func plan(m: Game.Bld) -> Dictionary:
 
 ## From a point of the way straight out to the bank: where the raft lies, and where one stands ashore.
 func _bank(p: Vector2, out: Vector2, along: Vector2) -> Dictionary:
-	var berth := p
+	var berth := Vector2.INF
 	var r := 0.0
 	while r < LAND:
 		var q := p + out * r
@@ -337,6 +337,8 @@ func _bank(p: Vector2, out: Vector2, along: Vector2) -> Dictionary:
 			berth = q
 		var wd := Terrain.water_dist(q.x, q.y)
 		if wd > 0.12:
+			if berth == Vector2.INF:
+				return {"no": "no room to lie, for rocks or boats"}
 			var t := Vector2i(floori(q.x), floori(q.y))
 			for br: Vector2i in g.terrain.bridge:   # (not with its nose under a bridge)
 				if (Vector2(br) + Vector2(0.5, 0.5)).distance_to(berth) < 2.4:
@@ -373,9 +375,8 @@ func _keep_off() -> void:
 		for bt: BoatTrips.Boat in g.boats.boats:
 			for k in 3:
 				_bar(bt.berth + BoatTrips._fwd(bt.berth_yaw) * (k - 1) * 0.8, 0.95)
-	var v := visitors_boat()
-	for p in v:
-		_bar(p, 0.95)
+	for p in visitors_boat():   # (it lies athwart the stream, and the raft is long)
+		_bar(p, 1.05)
 	for b in g.blds:
 		if b.id in Solid.ON_WATER or b.id in Solid.DECKS or b.id == Moving.LANDING:
 			var r := Rect2(b.cut).grow(0.55)
@@ -396,6 +397,12 @@ func _bar(p: Vector2, r: float) -> void:
 
 func _open(p: Vector2) -> bool:
 	return not _shut.has(Vector2i(roundi(p.x * 2.0), roundi(p.y * 2.0)))
+
+## Is there still room where it means to put in?
+func berth_free(l: Sail) -> bool:
+	_keep_off()
+	var along: Vector2 = BoatTrips._along(l.way, l.stop)[1]
+	return _open(l.berth) and _open(l.berth + along * 0.8) and _open(l.berth - along * 0.8)
 
 # ---------- on the way ----------
 
@@ -441,7 +448,7 @@ func _go(dt: float) -> void:
 					_end()
 					return
 				l.s = l.stop
-				_enter("in")
+				_enter("in" if berth_free(l) else "on")   # (somebody has moored there meanwhile: it drifts by)
 		"in":
 			l.vel = 0.2
 			l.pos = l.pos.move_toward(_from().lerp(l.berth, smoothstep(0.0, 1.0, l.t / 3.6)), dt * 0.8)
