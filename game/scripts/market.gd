@@ -10,7 +10,7 @@ extends RefCounted
 ## It also sees that a place that sells has somebody in it on a feast day (minds), and what lies in the market's trays.
 ## Not in the short runs (Cabaran): there only the trays are filled. Nothing of it is saved.
 
-const SELLS: Array[String] = ["tukar", "kedai", "pasar", "warung", "ikan_bakar"]
+const SELLS: Array[String] = ["tukar", "kedai", "pasar", "warung", "ikan_bakar", "gerai_kain"]
 const TILL := 0.585        # the Barter Market keeps open this long: the hour after work, before it grows dark
 const LOOK := 0.5          # seconds between looks at who is wanted where
 const GOING := 0.555       # nobody sets out for a market after this
@@ -27,6 +27,7 @@ const BUY := {
 	"pasar": ["fruit", "cloth", "sweets", "pot"],
 	"warung": ["leaf"],
 	"ikan_bakar": ["leaf"],
+	"gerai_kain": [""],        # (a set of clothes, and they go home in it: ClothStall)
 }
 const SWAP: Array[String] = ["ikan", "ayam", "cili", "padi"]   # what somebody brings to the Barter Market to swap
 ## Where customers stand, in the building's own frame [x, z, facing in degrees], the best first: at the two sides of the
@@ -35,6 +36,7 @@ const SWAP: Array[String] = ["ikan", "ayam", "cili", "padi"]   # what somebody b
 const SPOTS := {
 	"tukar": [[0.48, 1.62, 165.0], [1.5, 1.62, 195.0], [2.03, 1.0, -90.0], [-0.03, 1.0, 90.0], [1.0, 1.72, 180.0]],
 	"kedai": [[1.9, 1.45, -90.0], [1.9, 2.1, -90.0], [1.9, 0.8, -90.0]],
+	"gerai_kain": ClothStall.SPOTS,
 }
 const KEEP_AT := {"tukar": 0.84}   # the keeper comes along the counter (this z) to whoever is buying
 
@@ -55,6 +57,11 @@ class Visit:
 	var gone := 0.0            # seconds for which nobody has kept the place
 	var lead: Visit            # a child comes along with this one
 	var beat: Life.Beat
+	# at the cloth stall (ClothStall): the set, what it is made of, and whether it has been paid for
+	var garb := ""
+	var good := ""
+	var paid := false
+	var way: Array[Vector2] = []   # round behind the hanging cloths and out again
 
 var g: Game
 var visits: Array[Visit] = []
@@ -124,6 +131,8 @@ func _wild() -> bool:
 ## How many customers a place would like at this hour.
 func want(b: Game.Bld) -> int:
 	var t: float = g.sky.t
+	if b.id == ClothStall.ID:
+		return 0 if _wild() or not open(b) else g.stall.want(b)
 	if _wild() or not open(b) or (t > GOING and t < D.WAKE_AT) or (b.id != "tukar" and g.phase() != "work"):
 		return 0
 	if g.sky.raining:
@@ -151,6 +160,8 @@ func _let_go() -> void:
 func _end(v: Visit) -> void:
 	visits.erase(v)
 	_of.erase(v.u)
+	if v.b.id == ClothStall.ID:
+		g.stall.left(v)
 	if _deal.get(v.b) == v:
 		_deal.erase(v.b)
 	if v.place >= 0 and v.u.visit == v.b:
@@ -181,10 +192,10 @@ func _call(b: Game.Bld) -> void:
 		if v.lead == null and v.stage != "home":
 			all += 1
 			first += int(v.b.id == "tukar")
-			here += int(v.b == b and not (v.stage in ["pay", "take", "chat"]))   # (whoever is about to leave makes room for the next)
+			here += int(v.b == b and not (v.stage in ["pay", "take", "chat"] or v.stage in ClothStall.AFTER))   # (whoever is about to leave makes room for the next)
 	if here >= n or all >= mini(4 if Prefs.low else 10, maxi(2, g.pop / 6)):
 		return
-	if first == 0 and b.id != "tukar" and here > 0 and _market_waits():
+	if first == 0 and b.id != "tukar" and b.id != ClothStall.ID and here > 0 and _market_waits():
 		return
 	var u := _whom(b)
 	if u == null:
@@ -209,11 +220,14 @@ func _whom(b: Game.Bld) -> Agents.Unit:
 		if u.work == null:
 			idle += 1
 			out += int(_of.has(u))
+	var stall := b.id == ClothStall.ID
 	var best: Agents.Unit = null
 	var bs := 1e9
 	for l: Array[Agents.Unit] in [a.folk, a.kin]:
 		for u in l:
 			if not at_hand(u) or (u.age == 0) or (u.role == "villager" and u.work == null and out * 2 >= idle and idle > 1):
+				continue
+			if stall and g.stall.wish(u, b) == "":
 				continue
 			var d := u.pos.distance_to(c)
 			if d > (FAR_OLD if u.age == 2 else FAR) * (0.5 if g.sky.raining else 1.0):
@@ -260,7 +274,7 @@ func _send(u: Agents.Unit, b: Game.Bld) -> bool:
 		return false
 	_begin(v)
 	came += 1
-	if u.age > 0 and v.k >= 0 and _rng.randf() < 0.4:   # a child of the house comes along
+	if u.age > 0 and v.k >= 0 and v.b.id != ClothStall.ID and _rng.randf() < 0.4:   # a child of the house comes along
 		for m in g.agents.kin:
 			if m.age == 0 and m.home == u.home and m.pos.distance_squared_to(u.pos) < 49.0 and at_hand(m):
 				var w := Visit.new()
@@ -350,6 +364,8 @@ func _hold(v: Visit, anim := "idle", secs := 4.0, more := "") -> void:
 	v.u.walking = false
 
 func _goods(v: Visit) -> String:
+	if v.buy == "":
+		return ""   # (they wear it)
 	if BASKET.has(v.buy):
 		return " l=mk_" + v.buy
 	match v.buy:
@@ -370,7 +386,7 @@ func _gait(v: Visit, a: String) -> String:
 		return Cargo.anim(a, _pack(v))
 	if v.swap != "" and not v.got:
 		return Cargo.anim(a, v.swap)
-	if v.got and not BASKET.has(v.buy):
+	if v.got and v.buy != "" and not BASKET.has(v.buy):
 		return Cargo.anim(a, Cargo.pack("padi", 0, 0))   # (in both arms, like a small load)
 	return "rain_walk" if a == "walk" and g.sky.raining else a
 
@@ -391,6 +407,9 @@ func step(u: Agents.Unit, dt: float) -> void:
 		if _wild() or v.gone > (0.0 if not g.blds.has(v.b) or not g.on_shift(v.b) else 9.0):
 			_go_home(v)   # shut for the night, or nobody has kept it for a while
 			return
+	if v.b.id == ClothStall.ID and v.stage != "go" and v.stage != "home":
+		g.stall.serve(v, dt)
+		return
 	match v.stage:
 		"go":
 			u.anim = _gait(v, "walk")
@@ -582,6 +601,8 @@ func _go_home(v: Visit) -> void:
 	var a := g.agents
 	if _deal.get(v.b) == v:
 		_deal.erase(v.b)
+	if v.b.id == ClothStall.ID:
+		g.stall.left(v)
 	if v.place >= 0:
 		a._leave_place(u)
 	v.stage = "home"
@@ -613,7 +634,7 @@ func _homeward(v: Visit, dt: float) -> void:
 			return
 	# before their own door: it is put down inside
 	v.t -= dt
-	u.anim = _gait(v, "set_down") if v.got and v.lead == null else "idle"
+	u.anim = _gait(v, "set_down") if v.got and v.lead == null and v.buy != "" else "idle"
 	if v.got and g.agents.has_door(u.home):
 		g.agents.hold_door(u.home, 0.8)
 	if v.t <= 0.0:

@@ -25,7 +25,7 @@ const LOOKS := {"padi_sheaf": "padi", "kayu_split": "kayu", "venison": "daging",
 ## A usual load of each good (one batch of a first-level producer): under three quarters of it is small, from one and a half big.
 const USUAL := {"padi": 20.0, "ikan": 14.0, "daging": 11.0, "kayu": 10.0, "rempah": 10.0, "timah": 7.0, "emas": 32.0, "cili": 4.0,
 	"makanan": 8.0, "tuak": 5.0, "keris": 1.0, "ubat": 4.0, "air": 12.0, "tarah": 3.0, "arang": 4.0,
-	"serat": 6.0, "kain": 2.0, "kain_celup": 2.0, "bijih": 11.0, "hanks": 6.0, "baju_kulit": 1.0}   # (hanks: ship thread a weaver brings home, no good of the stores)
+	"serat": 6.0, "kain": 2.0, "kain_celup": 2.0, "bijih": 11.0, "hanks": 6.0, "baju_kulit": 1.0, "kain_halus": 1.0}   # (hanks: ship thread a weaver brings home, kain_halus: fine cloth for the stall; no goods of the stores)
 
 const CANE := Color(0.82, 0.66, 0.4)
 const WOOD := Color(0.5, 0.33, 0.19)
@@ -485,7 +485,7 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 			_on_back(b, lk, size, w == 5)
 		_:
 			_on_shoulder(b, lk, size)
-	b.pattern(0, 1.0 if lk in ["kain", "kain_celup"] else FINE)   # (finer than that nobody sees the threads of folded cloth)
+	b.pattern(0, 1.0 if lk in ["kain", "kain_celup", "kain_halus"] else FINE)   # (finer than that nobody sees the threads of folded cloth)
 	b.reset()
 	Props.lean = lean
 	var m := b.build()
@@ -730,6 +730,12 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 		"kain_celup":   # the same in blue, red and brown
 			ModelsCloth.folded(b, o, 2 + s, true)
 			b.base = o
+		"kain_halus":   # one bolt of fine cloth: a thick bright roll, an end of it falling open
+			ModelsStall.fold(b, o, 2, 0, 0.2)
+			b.base = o
+			b.cyl(0.034, 0.034, 0.2, -0.1, 0.071, -0.006, ModelsStall.FINE[0], MB.SILK, 12, Vector3(0, 0, -PI * 0.5), 0.1)
+			for x: float in [-0.084, -0.07, 0.062, 0.076]:
+				b.cyl(0.0347, 0.0347, 0.007, x, 0.071, -0.006, ModelsStall.FINE2[0], MB.SILK, 12, Vector3(0, 0, -PI * 0.5), 0.0)
 		"kayu_split":   # split firewood lashed with rattan
 			var n := 4 + s * 2
 			var rr := 0.03 + s * 0.008

@@ -26,11 +26,11 @@ extends RefCounted
 ##   card    "tale": a page for the kampung's book, if there is one left to tell
 ##   play    "wau", "congkak": it is played with one's own hands (Play) instead of watched; secs is then only the longest it may last
 ##   do      "serve": a meal or a cup from the place's own shelves; "trade": opens the ship's bargains; "about": the culture card;
-##           "crew": a talk with whoever works there; "draw" / "pour": water for one's own house jar (HomeWater)
+##           "dress": the sets of clothes of the cloth stall; "crew": a talk with whoever works there; "draw" / "pour": water for one's own house jar (HomeWater)
 
 ## Conditions. The ones in HIDE are about who one is: the deed is then not shown at all. The others show it greyed out, with the reason.
-const WHEN := ["work", "crew", "day", "evening", "ship", "dry", "lvl2", "lvl3", "drinks", "adult", "child", "own", "jar", "water"]
-const HIDE := ["drinks", "adult", "child", "own", "jar", "water"]   # (jar: their own house jar has room and there is water here; water: home with a full vessel)
+const WHEN := ["work", "crew", "day", "evening", "ship", "dry", "lvl2", "lvl3", "drinks", "adult", "child", "own", "jar", "water", "dresses", "cloth"]
+const HIDE := ["drinks", "adult", "child", "own", "jar", "water", "dresses"]   # (jar: their own house jar has room and there is water here; water: home with a full vessel)
 
 const MOST := 8             # deeds shown for one building
 const DRESS := ["jalan", "laluan", "pagar", "gate"]   # ground and borders: nothing to do there
@@ -346,6 +346,11 @@ const AT := {
 			["“身体很好，就是晚上要早点睡。”", "“You are in good health. Only go to bed earlier.”", "“Badan sihat. Cuma tidurlah awal sedikit.”"]]},
 		{"id": "drawers", "icon": "ubat", "name": ["认认药材", "Learn the herbs", "Kenali ubat-ubatan"], "anim": "point", "secs": 7, "sound": "drawer", "say": [
 			["上百个小抽屉，每个味道都不同。", "A hundred little drawers, and no two smell alike.", "Beratus laci kecil, setiap satu lain baunya."]]},
+	],
+	"gerai_kain": [   # (in place of the haggling of every shop: a set of clothes of one's own, ClothStall)
+		{"id": "buy", "icon": "garb", "name": ["挑一套新衣", "Choose new clothes", "Pilih baju baharu"], "anim": "mk_browse", "when": ["dresses", "work", "cloth"], "do": "dress", "say": []},
+		{"id": "feel", "icon": "kain", "name": ["摸摸布料", "Feel the cloth", "Rasa kainnya"], "anim": "mk_browse", "secs": 7, "at": [1.3, 1.44, 180], "when": ["work"], "say": [
+			["素布结实，染布鲜艳，细布滑得像水。", "The plain is stout, the dyed is bright, and the fine runs through your fingers like water.", "Yang polos tahan lasak, yang dicelup terang, yang halus licin bagai air."]]},
 	],
 	"kedai": [
 		{"id": "kuih", "icon": "makanan", "name": ["尝块娘惹糕", "Try a Nyonya cake", "Rasa kuih Nyonya"], "anim": "eat", "secs": 7, "when": ["work"], "pay": {"emas": 2}, "joy": 0.2, "say": [
@@ -668,6 +673,8 @@ static func holds(g: Game, b: Game.Bld, u: Agents.Unit, w: String) -> bool:
 		"own": return u.home == b
 		"jar": return g.homewater.may_draw(u, b)
 		"water": return g.homewater.may_pour(u, b)
+		"dresses": return g.stall.on() and ClothStall.buys(u)   # (one of those who buy their clothes)
+		"cloth": return not g.stall.offers(b, u).is_empty()
 	push_error("deeds: unknown condition %s" % w)
 	return false
 
@@ -701,7 +708,7 @@ static func faults(id: String, l: Array) -> PackedStringArray:
 			bad.append(at + "no picture " + str(d.get("icon")))
 		if d.has("sound") and not Sfx.SOUNDS.has(d["sound"]):
 			bad.append(at + "no sound " + str(d["sound"]))
-		if d.has("do") and not (d["do"] in ["serve", "trade", "about", "crew", "draw", "pour"]):
+		if d.has("do") and not (d["do"] in ["serve", "trade", "about", "crew", "draw", "pour", "dress"]):
 			bad.append(at + "cannot do " + str(d["do"]))
 		if d.has("play") and not (d["play"] in Play.KINDS):
 			bad.append(at + "no such game " + str(d["play"]))
@@ -712,7 +719,7 @@ static func faults(id: String, l: Array) -> PackedStringArray:
 			for r: String in d.get(k, {}):
 				if not D.RES.has(r):
 					bad.append(at + "no such good " + r)
-		if (d.get("say", []) as Array).is_empty() and not (d.get("do", "") in ["about", "crew"]):
+		if (d.get("say", []) as Array).is_empty() and not (d.get("do", "") in ["about", "crew", "dress"]):
 			bad.append(at + "nothing to say")
 		for t: Array in [d.get("name", [])] + (d.get("say", []) as Array):
 			if t.size() != 3 or t.has(""):

@@ -317,7 +317,10 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 		_add(pr, [_first(["buy_" + u.visit.id, "buy"])])
 	elif u.state == "work" and u.work != null and u.anim in ["sell", "haggle_sell", "serve", "call_in"]:
 		_add(pr, [_first(["sell_" + u.work.id, "sell"])])
-	if u.state in ["mk_at", "mk_home"] and g.selling.of(u) != null:   # (at market, and on the way home from it)
+	var cloth := g.stall.words(u)   # (at the cloth stall: what fits the moment, and a kind word in the street)
+	if cloth != "":
+		_add(pr, [cloth])
+	elif u.state in ["mk_at", "mk_home"] and g.selling.of(u) != null:   # (at market, and on the way home from it)
 		if u.age == 0:
 			_add(pr, ["market_kid"])
 		elif u.state == "mk_at":

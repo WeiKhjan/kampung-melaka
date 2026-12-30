@@ -185,6 +185,13 @@ const LINES := {
 		["十块一捆，用藤条扎好。", "Ten blocks to a bundle, tied with rattan.", "Sepuluh jongkong seberkas, diikat rotan."],
 		["倒锡水手要稳，别溅出来。", "A steady hand when you pour, or it spits.", "Tuang timah biar tenang, nanti terpercik."],
 	],
+	# (the cloth stall, between two customers)
+	"job_gerai_kain": [
+		["叠得整齐，才好卖。", "Cloth sells better when it is folded straight.", "Kain dilipat kemas, barulah laku."],
+		["船来了，就去码头换细布。", "When a ship comes in I go down for fine cloth.", "Bila kapal sampai, saya ke jeti cari kain halus."],
+		["每个人都有适合自己的颜色。", "There is a colour for everybody.", "Setiap orang ada warnanya sendiri."],
+		["头巾要放在木墩上，才不走样。", "On its block a headcloth keeps its shape.", "Atas bongkah, destar kekal bentuknya."],
+	],
 	# (any trade that has no words of its own yet)
 	"work": [
 		["今天的活儿不少。", "Plenty to do today.", "Banyak kerja hari ini."],

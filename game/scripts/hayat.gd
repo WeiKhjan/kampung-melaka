@@ -25,7 +25,7 @@ const GREET_AGAIN := 40.0    # seconds before a second greeting of the same pers
 const WATCH_NEAR := 1.8      # how near the door of a workplace a child must stand to be watching the work
 
 ## Which workplaces make a trade.
-const GROUPS := {"sea": ["jeti"], "land": ["sawah", "kebun", "ladang", "kandang"], "craft": ["tukang", "lombong", "balak", "bangsal", "busut", "pondok_serat", "tenun", "celup", "relau", "zirah"]}
+const GROUPS := {"sea": ["jeti"], "land": ["sawah", "kebun", "ladang", "kandang"], "craft": ["tukang", "lombong", "balak", "bangsal", "busut", "pondok_serat", "tenun", "celup", "relau", "zirah", "gerai_kain"]}
 ## Marks of something left undone. An elder may yet put them right.
 # The years of a life. Everybody has a day they were born (people who were here before their years were counted are
 # given one that suits them), and from it: a child of the house joins the villagers, the grown grow old, and
@@ -1180,7 +1180,7 @@ func _grow_up(u: Agents.Unit) -> bool:
 	if not a.saved_folk.has(c):
 		a.saved_folk[c] = []
 	# as a save would hand them over: [woman, look, name, household, job, house, favourite, number, since, married to, child of]
-	(a.saved_folk[c] as Array).push_front([u.fem, u.variant, u.nm, 0, -1, -1, u.pin, u.pid, maxi(1, born(u)), 0, parent.pid if parent != null else -1])
+	(a.saved_folk[c] as Array).push_front([u.fem, u.variant, u.nm, 0, -1, -1, u.pin, u.pid, maxi(1, born(u)), 0, parent.pid if parent != null else -1] + g.stall.first_set(u))   # (and their first set of clothes, if there is a stall)
 	var home := u.home
 	a.kith._leave_scene(u)
 	u.gone = true

@@ -117,6 +117,7 @@ var story: Story              # the kampung's name, chronicle, book, treasures a
 var court: Court              # the Sultan in the kampung on his birthday, and walking as him (never in a Cabaran run)
 var customs: Customs          # everyday manners between two people: who greets whom how (not in the save, but for what has been seen)
 var selling: Market           # who goes shopping, and who keeps the shops on a feast day (not in the save)
+var stall: ClothStall         # the cloth stall: who buys a set of clothes there, and what it does for the kampung (not in the save)
 var hayat: Hayat              # everybody's road through life: their crossroads, what they took on, what came of it
 var kisah: Kisah              # the kampung's own story in six chapters, with a beginning and an end
 var finds: Finds              # what the player has caught and found with their own hands, and what lies about today
@@ -257,6 +258,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	hayat = Hayat.new(self)
 	customs = Customs.new(self)
 	selling = Market.new(self)
+	stall = ClothStall.new(self)
 	court = Court.new()
 	court.setup(self)
 	add_child(court)
@@ -341,6 +343,7 @@ func new_game() -> void:
 	homewater.clear()
 	customs.clear()
 	selling.clear()
+	stall.clear()
 	court.clear()
 	kisah.clear()
 	finds.clear()
@@ -441,7 +444,7 @@ const DOOR_SWING := 1.9     # radians a leaf turns from shut to open
 
 ## How far a building's lamps and windows throw their light at night (0: it has none).
 const GLOW := {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
-	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "pondok_serat": 1.4, "tenun": 1.9, "celup": 1.6, "relau": 2.0, "zirah": 1.8, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
+	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "pondok_serat": 1.4, "tenun": 1.9, "celup": 1.6, "relau": 2.0, "zirah": 1.8, "gerai_kain": 1.6, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
 	"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}
 
 static func glow_of(id: String) -> float:
@@ -1069,7 +1072,10 @@ func demolish(b: Bld) -> void:
 		add(k, floor(float(back[k]) * 0.5))
 	for r: String in b.stock:
 		if float(b.stock[r]) >= 1.0:
-			add(r, float(b.stock[r]))   # what was kept at the building is salvaged
+			if r == "kain_halus":   # (no good of the stores: it goes back for what it was got for)
+				add("kain_celup", float(b.stock[r]) * D.FINE_FOR)
+			else:
+				add(r, float(b.stock[r]))   # what was kept at the building is salvaged
 	_unseat(b)
 	_remove_node(b)
 	blds.erase(b)
@@ -2742,6 +2748,7 @@ func _process(dt: float) -> void:
 		moving.tick(h)
 		customs.tick(h)
 		selling.tick(h)
+		stall.tick(h)
 		court.tick(h)
 		works.tick(h)   # site
 		piles.tick(h)
@@ -3147,6 +3154,8 @@ func save_text() -> String:
 		d["better"] = mid
 	if guide != "":
 		d["guide"] = guide
+	if run == null and not stall.days.is_empty():   # (nobody has bought a set of clothes: the save is as it always was)
+		d["dress"] = stall.to_save()
 	if not logs.lying.is_empty():
 		d["logs"] = logs.to_save()
 	if repave.up():
@@ -3264,7 +3273,9 @@ func _load_from(d: Dictionary) -> bool:
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
 	customs.load_from(d.get("customs"))
 	selling.clear()
+	stall.clear()
 	court.load_from(d.get("court"))
+	stall.load_from(d.get("dress"))
 	kisah.load_from(d.get("kisah", {}) if typeof(d.get("kisah")) == TYPE_DICTIONARY else {})
 	finds.load_from(d.get("finds"))
 	firsts.load_from(d.get("firsts"))
@@ -3317,7 +3328,7 @@ func _load_from(d: Dictionary) -> bool:
 			b.res = int(e[7])
 			if typeof(e[8]) == TYPE_DICTIONARY:
 				for r: String in e[8]:
-					if D.RES.has(r) and float(e[8][r]) > 0.0:
+					if (D.RES.has(r) or (r == "kain_halus" and b.id == ClothStall.ID)) and float(e[8][r]) > 0.0:
 						b.stock[r] = float(e[8][r])
 			b.del_avg = float(e[9])
 			if e.size() > 11 and typeof(e[11]) == TYPE_ARRAY:
@@ -3645,7 +3656,7 @@ func _refresh_needs() -> void:
 	var h := 50.0 * m / D.HAPPY_BASE if m < D.HAPPY_BASE else 50.0 + 50.0 * (m - D.HAPPY_BASE) / (1.0 - D.HAPPY_BASE)
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
-	happy = minf(happy + orders.joy() + bonds.joy() + water.joy() + story.lift() + court.joy(), 100.0)   # (the durian season cheers everybody)
+	happy = minf(happy + orders.joy() + bonds.joy() + water.joy() + story.lift() + court.joy() + stall.joy(), 100.0)   # (the durian season cheers everybody)
 	happy = maxf(happy - homewater.dip(), 0.0)   # (homes short of water: a little, never more than HomeWater.DIP)
 	if day <= spirit_day:
 		happy = minf(happy + D.SPIRIT_HAPPY, 100.0)   # they stood by one another when it mattered
@@ -3874,7 +3885,9 @@ func info_rows(b: Bld) -> Array:
 		if not good_known(k):
 			continue
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(any[k])], "bad" if _any_pick(b) == "" else "", "tip_any"))
-	for k: String in def.get("keep", {}):
+	if b.id == ClothStall.ID:
+		out.append_array(stall.rows(b))
+	for k: String in (def.get("keep", {}) if b.id != ClothStall.ID else {}):
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(round(stock_cap(b, k)))], "warn" if stock_of(b, k) < 1.0 else "", "tip_keep"))
 	for k: String in def.get("pour", {}):   # tavern
 		out.append(_row(k, "%d/%d" % [int(stock_of(b, k)), int(round(stock_cap(b, k)))], "bad" if stock_of(b, k) < 1.0 else "", "tip_pour"))
@@ -3884,7 +3897,7 @@ func info_rows(b: Bld) -> Array:
 			if not good_known(k):
 				continue
 			out.append(_row(k, "×%d" % int(stock_of(b, k)), "", "tip_sell_abroad" if abroad else "tip_sell"))
-	if int(b.sold) > 0 and (b.id == "warung" or def.has("pour") or def.has("grill") or (def.has("sell") and not def.get("abroad", false))):
+	if int(b.sold) > 0 and (b.id == "warung" or b.id == ClothStall.ID or def.has("pour") or def.has("grill") or (def.has("sell") and not def.get("abroad", false))):
 		out.append(_row("coin", "+%d" % int(b.sold), "", "tip_sold"))
 	if b.id == Tours.LODGE and tours != null:   # the guides out with visitors, what the visitors paid today, who stays the night
 		out.append(_row("people", "%d/%d" % [tours.guides_out(), b.workers], "warn" if b.workers == 0 else "", "tip_guides"))

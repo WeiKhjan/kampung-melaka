@@ -220,6 +220,8 @@ func _ready() -> void:
 		ReviewCloth.pose(self, arg("cloth"))
 	if arg("boat") != "":   # review: --boat=<people>[,<state>[,<landing>]]: a party sent to a landing's boat, the camera on it
 		ReviewBoat.pose(self, arg("boat"))
+	if arg("stall") != "":   # review: --stall=<step>[,<plain>,<dyed>,<fine>]: the cloth stall with a customer held at that step (ReviewDress)
+		ReviewDress.pose(self, arg("stall"))
 	if arg("metal") != "":   # review: --metal=<step>[,<pieces>]: the Smelting House staffed and kept at that step of a batch, the smithy with charcoal
 		ReviewMetal.pose(self, arg("metal"))
 	if arg("armour") != "":   # review: --armour=<scene>[,<sets>[,<coats>]]: the Armourer's Shed at work, a fitting, the watch, a fight in armour, for a picture
@@ -646,6 +648,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "garb":
 			await ReviewGarb.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "dress":   # the cloth stall (ClothStall)
+			await ReviewDress.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "waterplay":

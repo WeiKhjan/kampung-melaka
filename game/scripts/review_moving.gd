@@ -642,8 +642,14 @@ static func check(m: Node) -> void:
 	_ok(named and L.t("b_pangkalan_balak") == "Log Landing", "the Log Landing, the notes and the chips are worded in three languages: %s" % Chain.text(Moving.LANDING))
 	L.lang = was_lang
 	var def: Dictionary = D.B[Moving.LANDING]
-	_ok(D.cost(Moving.LANDING, 0) == {"kayu": 30} and D.slots(Moving.LANDING, 1) == 0 and def.get("water", false) and D.max_lvl(Moving.LANDING) == 1 and D.ORDER[D.ORDER.size() - 2] == Moving.LANDING and D.ORDER[D.ORDER.size() - 1] == "zirah"
-		and D.B.keys()[D.B.size() - 1] == Moving.LANDING, "it costs 30 logs, has no workers and one level, stands by the water, and is the last in the lists (in the order of building only the Armourer's Shed comes after it)")
+	# It was the 106th in the order of building, right after the Smelting House, when it was made. New buildings go to the
+	# end of that order; in the table they may stand anywhere, but whatever is older than the landing stands before it.
+	var nth := D.ORDER.find(Moving.LANDING)
+	var keys: Array = D.B.keys()
+	var older: Array = ["istana"] + D.ORDER.slice(0, 105)
+	var before: bool = nth == 105 and D.ORDER[nth - 1] == "relau" and older.all(func(id: String) -> bool: return keys.has(id) and keys.find(id) < keys.find(Moving.LANDING))
+	_ok(D.cost(Moving.LANDING, 0) == {"kayu": 30} and D.slots(Moving.LANDING, 1) == 0 and def.get("water", false) and D.max_lvl(Moving.LANDING) == 1 and before,
+		"it costs 30 logs, has no workers and one level, stands by the water, and comes after all %d buildings that are older in both lists (since then: %s)" % [older.size(), ", ".join(D.ORDER.slice(nth + 1))])
 	_ok(Moving.MAX_SLEDGES == 4 and Moving.MAX_RAFTS == 2 and Sledge.BATCHES == 6 and int(LogRaft.LOGS) == 30 and Moving.SLING_BATCHES == 4 and Moving.LANE_BATCHES == 4 and Moving.SLEDGE_LEVEL == 2,
 		"four sledges and two rafts at most; a sledge takes 6 batches, a raft 30 logs, two with a pole 4 batches, a loaded sampan 4")
 
