@@ -42,9 +42,11 @@ static func _along(g: Vector3, t: Vector3) -> Vector3:
 	return Vector3(atan2(u.z, u.y), 0, -asin(clampf(u.x, -1.0, 1.0)))
 
 ## Low on a thwart, the legs bent before one.
-static func _low(p: PackedVector3Array) -> void:
+static func _low(p: PackedVector3Array, footing: Vector3) -> void:
 	p[J.HIPS] = Vector3(0, -0.006, -0.012)
-	Anim.foot(p, BOTH, Vector3(0.004, 0.0, 0.082), 0.0, 0.12, 0.22)
+	var inward := footing.x
+	Anim.foot(p, R, Vector3(inward, footing.y, 0.06), footing.z, -0.16, -0.22)
+	Anim.foot(p, L, Vector3(inward * 0.5, footing.y, 0.06), footing.z, 0.08, 0.1)
 
 ## The paddle where it is in the stroke, for one whose paddle is on the right: [the lower hand, the upper hand], c 0..1.
 ## In at 0.02 to 0.12, drawn back until 0.46, out by 0.56, and forward again above the water.
@@ -64,11 +66,17 @@ static func _long(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float, left:
 		c = fposmod(0.52 - c, 1.0)
 	var at := stroke(c)
 	var s := (at[0].z - 0.1) / 0.1
-	_low(p)
+	_low(p, r.cue)
 	p[J.HIPS].z += 0.012 * s
 	p[J.HIPR] = Vector3(0.08 + 0.08 * s, 0.05 * s, 0)
 	p[J.CHEST] = Vector3(0.14 + 0.2 * s, -0.14 * s, 0.07)
-	p[J.HEAD] = Vector3(-0.14 - 0.17 * s, 0.08 * s, -0.04)
+	# Keep the blades in unison. The people look towards the bank on different recoveries.
+	var cycle := fposmod(t / r.tempo / STROKE + r.seed % 5, 5.0)
+	var glance := Anim.hill(cycle, 0.45, 0.76, 1.04, 1.39)
+	var effort := Anim.hill(c, 0.06, 0.21, 0.36, 0.55)
+	p[J.HEAD] = Vector3(-0.14 - 0.17 * s + 0.065 * effort, 0.08 * s - 0.34 * glance, -0.04 - 0.06 * glance)
+	p[J.FACE].z += 0.35 * glance - 0.18 * effort
+	p[J.FACE].y += 0.15 * effort
 	Anim.hand(p, R, at[0], ROOT, 0.35)
 	Anim.hand(p, L, at[1], ROOT, 0.35)
 	p[J.ITEM_R] = _along(at[0], at[1])
@@ -77,7 +85,7 @@ static func _long(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float, left:
 
 static func _rest(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float, left: bool) -> void:
 	var a := sin(t * TAU / 8.0 + float(r.seed % 7))
-	_low(p)
+	_low(p, r.cue)
 	p[J.CHEST] = Vector3(0.1 + 0.02 * sin(t * 1.5), 0.08 * a, 0)
 	p[J.HEAD] = Vector3(-0.04, 0.4 * a, 0)
 	var g := Vector3(-0.125, 0.165, 0.09)   # laid along the side, the blade forward, clear of the water
@@ -134,7 +142,8 @@ static func _row(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float, other:
 	Anim.foot(p, BOTH, Vector3(0.002, 0.012, 0.09), -0.1, 0.08, 0.1)
 	p[J.HIPR] = Vector3(0.1 * s, 0, 0)
 	p[J.CHEST] = Vector3(lerpf(0.06, 0.1 + 0.36 * s, on), 0.05 * s, 0)
-	p[J.HEAD] = Vector3(lerpf(0.0, -0.06 - 0.24 * s, on), (1.0 - on) * 0.4 * sin(t * 0.7 + r.seed), 0)
+	var look := Anim.hill(fposmod(t + r.seed % 8, 8.0), 0.3, 1.05, 1.48, 2.04)
+	p[J.HEAD] = Vector3(lerpf(0.0, -0.06 - 0.24 * s, on), (1.0 - on) * 0.4 * sin(t * 0.7 + r.seed) - 0.28 * look * on, 0.05 * look)
 	var out := THOLE - d * (INBOARD - 0.135)
 	var end := THOLE - d * (INBOARD - 0.025)
 	Anim.hand(p, R, out.lerp(Vector3(-0.055, 0.15, 0.1), 1.0 - on), ROOT, 0.35)

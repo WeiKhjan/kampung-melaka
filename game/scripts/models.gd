@@ -2994,7 +2994,7 @@ static func _h_topiary(b: MB, x: float, z: float) -> void:
 
 ## Ship's hull lofted through stations [z, half width, keel y, rail y, deck y] from stern to bow.
 ## bands = [[height fraction, colour], ...] paints the planking from the waterline up.
-static func _hull(b: MB, st: Array, bands: Array, rail: Color, deck: Color, rail_r := 0.022) -> void:
+static func _hull(b: MB, st: Array, bands: Array, rail: Color, deck: Color, rail_r := 0.022, keel_fraction := 0.42) -> void:
 	var fr := [0.0]
 	var cols := []
 	for q: Array in bands:
@@ -3010,7 +3010,7 @@ static func _hull(b: MB, st: Array, bands: Array, rail: Color, deck: Color, rail
 		for f: float in fr:
 			var row := PackedVector3Array()
 			for s: Array in st:
-				row.append(Vector3(sx * float(s[1]) * lerpf(0.42, 1.0, pow(f, 0.55)), lerpf(s[2], s[3], f), s[0]))
+				row.append(Vector3(sx * float(s[1]) * lerpf(keel_fraction, 1.0, pow(f, 0.55)), lerpf(s[2], s[3], f), s[0]))
 			rows.append(row)
 		_w_skin(b, rows, cols, MB.WOOD, axis0, axis1)
 		var top := PackedVector3Array()

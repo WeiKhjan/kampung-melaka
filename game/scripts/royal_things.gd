@@ -110,16 +110,21 @@ static func _canopy(b: MB, y0: float) -> void:
 			var quad := pts([ring.call(k, c), ring.call(k, c + 1), ring.call(k + 1, c + 1), ring.call(k + 1, c)])
 			var nn := (quad[1] - quad[0]).cross(quad[3] - quad[0]).normalized()
 			nn = nn if nn.y > 0.0 else -nn
-			Models._w_poly(b, quad, yel, MB.SONGKET if k == 0 else MB.SILK, nn)
+			var silk := yel.lerp(deep, 0.85 if k == 0 or k == 4 else 0.12 * (k % 2))
+			Models._w_poly(b, quad, silk, MB.SONGKET if k == 0 else MB.SILK, nn)
 			if k < 3:
 				Models._w_poly(b, quad, deep.darkened(0.2), MB.COL, -nn)
-		for k in prof.size() - 1:   # the ridges
-			b.tube(pts([ring.call(k, c), ring.call(k + 1, c)]), 0.0052, gold, MB.GOLD, 5)
+		# One continuous cord along each ridge and each scalloped edge.
+		var ridge := PackedVector3Array()
+		for k in prof.size():
+			ridge.append(ring.call(k, c))
+		b.tube(ridge, 0.0052, gold, MB.GOLD, 5)
 		# the hem: scallops of silk with a gold edge
 		var a: Vector3 = ring.call(0, c)
 		var d: Vector3 = ring.call(0, c + 1)
 		var n := 6 if c % 2 == 0 else 5
 		b.tube(pts([a, d]), 0.006, gold, MB.GOLD, 5)
+		var hem := PackedVector3Array()
 		for i in n:
 			var last := Vector3.ZERO
 			for j in 5:
@@ -131,9 +136,19 @@ static func _canopy(b: MB, y0: float) -> void:
 					var q := pts([pp, p, low, last])
 					Models._w_poly(b, q, yel.lerp(deep, 0.35), MB.SILK, out)
 					Models._w_poly(b, q, deep.darkened(0.15), MB.SILK, -out)
-					b.tube(pts([last, low]), 0.0036, gold, MB.GOLD, 4)
+				if j > 0 or i == 0:
+					hem.append(low)
+				if j == 2:
+					var mid := p + out * 0.001 - Vector3.UP * 0.027
+					var side := (d - a).normalized() * 0.011
+					var up := Vector3.UP * 0.016
+					Models._w_poly(b, pts([mid + up, mid + side, mid - up, mid - side]), LACQUER, MB.SILK, out)
 				last = low
-		b.lathe(PackedVector2Array([Vector2(0.002, -0.075), Vector2(0.013, -0.07), Vector2(0.007, -0.03), Vector2(0.004, 0)]), a.x, a.y - 0.004, a.z, Color(0.76, 0.14, 0.14), MB.HAIR, 7)
+		b.tube(hem, 0.0036, gold, MB.GOLD, 4)
+		var first := b.solid.v.size()
+		b.lathe(PackedVector2Array([Vector2(0.002, -0.084), Vector2(0.014, -0.079), Vector2(0.006, -0.035), Vector2(0.004, 0)]), a.x, a.y - 0.004, a.z, Color(0.76, 0.14, 0.14), MB.HAIR, 7)
+		for v in range(first, b.solid.v.size()):
+			b.solid.c[v].a = 1.0 - 0.2 * smoothstep(0.015, 0.08, a.y - b.solid.v[v].y)
 		b.sph(0.0085, a.x, a.y - 0.004, a.z, gold, MB.GOLD, Vector3.ONE, 7, 5)
 	b.lathe(PackedVector2Array([Vector2(0.016, 0.104), Vector2(0.021, 0.119), Vector2(0.01, 0.133), Vector2(0.015, 0.149), Vector2(0.002, 0.184)]), 0, y0, 0, gold, MB.GOLD, 9)
 

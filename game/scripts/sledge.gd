@@ -700,7 +700,7 @@ func _put_to(dt: float) -> void:
 			_drv_face(P - driver.pos, dt)
 			if st > 2.4 / maxf(pace_mul, 1.0):
 				trips += 1
-				m.first("sledge", func() -> Vector3: return Vector3(P.x, 0.0, P.y) if state != PARKED else Vector3.INF)
+				m.first("sledge", self, func() -> Vector3: return Vector3(P.x, 0.0, P.y) if state != PARKED else Vector3.INF)
 				stop = _berth(BERTH)
 				_enter(OUT)
 

@@ -106,10 +106,21 @@ static func _dove(b: MB) -> void:
 static func _kingfisher(b: MB, fish: bool) -> void:
 	b.grain = 5.0
 	_percher(b, 1.15, Color(0.16, 0.5, 0.85), Color(0.9, 0.5, 0.18), Color(0.14, 0.44, 0.8), Color(0.86, 0.2, 0.16), 0.034, 0.022, Color(0.1, 0.36, 0.72), 1.3)
-	_coat(b, MB.FEATHER, 5.0, 0.0125, 0, 0.068, 0.046, Color(0.97, 0.96, 0.92), Vector3(1.0, 0.75, 0.8), 6, 4)
+	var white := Color(0.97, 0.96, 0.92)
+	_coat(b, MB.FEATHER, 7.0, 0.014, 0, 0.063, 0.051, white, Vector3(1.1, 0.86, 0.8), 7, 4)
+	for sx: float in [-1.0, 1.0]:
+		_coat(b, MB.FEATHER, 7.0, 0.008, sx * 0.02, 0.074, 0.035, white, Vector3(0.55, 0.85, 1.6), 6, 4)
+		b.sph(0.0016, sx * 0.021, 0.0865, 0.051, white, MB.COL, Vector3.ONE, 4, 3)
+		Models._w_bar(b, Vector3(sx * 0.01, 0.002, 0), Vector3(sx * 0.014, 0.001, 0.019), 0.003, Color(0.84, 0.33, 0.16), 4, 0.0015, MB.COL)
 	if fish:
 		b.sph(0.011, 0.0, 0.07, 0.092, Color(0.82, 0.87, 0.92), MB.COL, Vector3(2.3, 0.75, 0.5), 7, 4)   # a small silver fish held crosswise
-		b.sph(0.007, -0.03, 0.07, 0.092, Color(0.6, 0.68, 0.74), MB.COL, Vector3(0.6, 1.3, 0.3), 5, 3)
+		var root := Vector3(-0.019, 0.07, 0.092)
+		var fork := root - Vector3.RIGHT * 0.012
+		for side: float in [-1.0, 1.0]:
+			b.sph(0.002, 0.017, 0.072, 0.092 + side * 0.004, Color(0.11, 0.14, 0.18), MB.COL, Vector3.ONE, 4, 3)
+			for tip: float in [-1.0, 1.0]:
+				var fin := fork + Vector3(-0.006, tip * 0.011, 0)
+				Models._w_poly(b, PackedVector3Array([root, fin, fork]), Color(0.36, 0.56, 0.63), MB.COL, Vector3.BACK * side)
 
 ## Egret or heron on its long legs: upright with the neck in an S, or bent down with the bill at the ground.
 static func _wader(b: MB, peck: bool, body: Color, wingc: Color, bill: Color, leg: Color, s: float, neck := Color(-1, 0, 0)) -> void:
@@ -283,7 +294,7 @@ static func _otter(b: MB, swim: bool) -> void:
 	var pale := Color(0.8, 0.72, 0.62)
 	var y := 0.0 if swim else 0.05   # (swimming: the back awash, the head well up)
 	_coat(b, MB.FUR, 3.0, 0.045, 0, y, 0, c, Vector3(0.8, 0.62, 2.3), 9, 6)
-	b.tube(PackedVector3Array([Vector3(0, y, -0.09), Vector3(0, y - 0.005, -0.17), Vector3(0, y - (0.012 if swim else 0.03), -0.25)]), 0.022, c, MB.FUR, 6, 0.006)
+	b.tube(PackedVector3Array([Vector3(0, y, -0.068), Vector3(0, y - 0.005, -0.17), Vector3(0, y - (0.012 if swim else 0.03), -0.25)]), 0.02, c, MB.FUR, 6, 0.004)
 	var head := Vector3(0, y + (0.042 if swim else 0.03), 0.1)
 	if swim:   # the neck up out of the water, pale underneath
 		var from := b.mark()
@@ -293,13 +304,19 @@ static func _otter(b: MB, swim: bool) -> void:
 	_coat(b, MB.FUR, 3.0, 0.034, head.x, head.y, head.z, c, Vector3(1.0, 0.82, 1.15), 8, 5)
 	_coat(b, MB.FUR, 3.0, 0.02, 0, head.y - 0.008, head.z + 0.024, pale, Vector3(1.15, 0.7, 0.9), 7, 4)
 	b.sph(0.006, 0, head.y - 0.002, head.z + 0.041, Color(0.1, 0.07, 0.06), MB.COL, Vector3.ONE, 4, 3)
+	if not swim:
+		_coat(b, MB.FUR, 3.0, 0.03, 0, 0.04, 0.03, pale, Vector3(0.6, 0.5, 1.6), 6, 4)
 	for sx: float in [-1.0, 1.0]:
-		b.sph(0.0045, sx * 0.017, head.y + 0.012, head.z + 0.02, Color(0.05, 0.04, 0.04), MB.COL, Vector3.ONE, 4, 3)
+		b.sph(0.005, sx * 0.019, head.y + 0.012, head.z + 0.025, Color(0.05, 0.04, 0.04), MB.GLAZE, Vector3.ONE, 5, 3)
+		for k: float in [-1.0, 1.0]:
+			var p := head + Vector3(sx * 0.013, -0.008, 0.036)
+			Models._w_bar(b, p, p + Vector3(sx * 0.024, 0.006 * k, -0.004), 0.0012, pale, 3, 0.00035, MB.COL)
 		b.sph(0.007, sx * 0.028, head.y + 0.014, head.z - 0.008, c.darkened(0.1), MB.COL, Vector3(0.6, 1, 1), 4, 3)
 		if not swim:
-			_coat(b, MB.FUR, 3.0, 0.03, 0, 0.04, 0.03, pale, Vector3(0.6, 0.5, 1.6), 6, 4)
 			for sz: float in [-1.0, 1.0]:
-				Models._w_bar(b, Vector3(sx * 0.028, 0.04, sz * 0.06), Vector3(sx * 0.038, 0.0, sz * 0.062 + 0.012), 0.012, c.darkened(0.1), 4, 0.009, MB.FUR)
+				var paw := Vector3(sx * 0.034, 0.007, sz * 0.062 + 0.012)
+				Models._w_bar(b, Vector3(sx * 0.018, 0.05, sz * 0.052), paw, 0.016, c.darkened(0.1), 5, 0.009, MB.FUR)
+				b.sph(0.01, paw.x, paw.y, paw.z + 0.006, c.darkened(0.25), MB.FUR, Vector3(1.12, 0.75, 1.64), 5, 3)
 
 ## Biawak, the water monitor: a long flat lizard with a tail longer than its body, splayed legs, a narrow head; dark,
 ## with rows of pale spots.
@@ -361,22 +378,67 @@ static func _mudskipper(b: MB, fin: bool) -> void:
 	else:
 		b.box(0.003, 0.008, 0.06, 0, 0.044, -0.012, Color(0.3, 0.45, 0.62))
 
+## One shield of the carapace. Neighbours share the same edge on the dome, with a pale seam
+## between their raised centres. Positions in plan are fractions of the half width and length.
+static func _scute(b: MB, rim: PackedVector2Array, col: Color) -> void:
+	var mid := Vector2.ZERO
+	for p in rim:
+		mid += p
+	mid /= rim.size()
+	var start := b.solid.v.size()
+	var n := rim.size()
+	for i in 2 * n + 1:
+		var p := rim[i % n].lerp(mid, 0.0 if i < n else (0.11 if i < 2 * n else 1.0))
+		var rise := 0.054 * (1.0 - p.length_squared()) + (0.0 if i < n else 0.004)
+		b.solid.v.append(Vector3(0.12 * p.x, 0.032 + rise, 0.154 * p.y))
+		b.solid.n.append(Vector3(0.9 * p.x, 1, 0.7 * p.y).normalized())
+		b.solid.c.append(Color(0.79, 0.7, 0.41) if i < n else (col if i == 2 * n else col.darkened(0.2)))
+		b.solid.uv.append(p * 0.2)
+		b.solid.uv2.append(Vector2(MB.LEATHER, 0))
+	for i in n:
+		var a := start + i
+		var d := start + (i + 1) % n
+		b._face(b.solid, a, d, a + n)
+		b._face(b.solid, a + n, d, d + n)
+		b._face(b.solid, a + n, d + n, start + 2 * n)
+
 ## Penyu agar, the green turtle: a broad olive shell with a paler rim, four flippers, the front ones long; a blunt head.
 static func _turtle(b: MB) -> void:
 	b.grain = 1.4
 	var shell := Color(0.36, 0.42, 0.26)
 	var skin := Color(0.56, 0.58, 0.4)
-	_coat(b, MB.SCALE, 1.0, 0.13, 0, 0.03, 0, shell, Vector3(0.9, 0.42, 1.15), 12, 7)
-	_coat(b, MB.LEATHER, 1.4, 0.135, 0, 0.022, 0, Color(0.6, 0.6, 0.4), Vector3(0.93, 0.2, 1.17), 12, 5)
+	_coat(b, MB.LEATHER, 1.4, 0.135, 0, 0.022, 0, Color(0.66, 0.59, 0.37), Vector3(0.93, 0.2, 1.17), 12, 5)
+	# Five central shields and four on each side, staggered along the spine.
+	var waist := PackedVector2Array([Vector2(0.12, -0.98), Vector2(0.21, -0.64), Vector2(0.25, -0.21),
+		Vector2(0.25, 0.21), Vector2(0.21, 0.64), Vector2(0.12, 0.98)])
+	var tip := PackedVector2Array([Vector2(0.34, -0.94), Vector2(0.4, -0.43), Vector2(0.42, 0),
+		Vector2(0.4, 0.43), Vector2(0.34, 0.94)])
+	var across := Vector2(-1, 1)
 	for k in 5:
-		_coat(b, MB.SCALE, 1.4, 0.034, 0, 0.074 - 0.012 * absf(k - 2.0), 0.09 - k * 0.045, shell.darkened(0.18), Vector3(1.0, 0.25, 0.6), 6, 3)
+		var a := waist[k]
+		var d := waist[k + 1]
+		_scute(b, PackedVector2Array([a, tip[k], d, d * across, tip[k] * across, a * across]), shell.darkened(0.1 * (k % 2)))
 	for sx: float in [-1.0, 1.0]:
+		var side := Vector2(sx, 1)
 		for k in 4:
-			b.sph(0.028, sx * 0.065, 0.062 - 0.01 * absf(k - 1.5), 0.07 - k * 0.046, shell.lightened(0.1), MB.COL, Vector3(0.9, 0.25, 0.7), 6, 3)
-		_coat(b, MB.LEATHER, 1.4, 0.05, sx * 0.14, 0.014, 0.085, skin, Vector3(1.45, 0.22, 0.6), 7, 4)        # front flipper
-		_coat(b, MB.LEATHER, 1.4, 0.04, sx * 0.2, 0.012, 0.05, skin, Vector3(1.2, 0.2, 0.55), 6, 4)
-		_coat(b, MB.LEATHER, 1.4, 0.036, sx * 0.095, 0.012, -0.135, skin, Vector3(0.8, 0.22, 1.1), 6, 4)               # hind flipper
-		b.sph(0.005, sx * 0.022, 0.05, 0.2, Color(0.05, 0.04, 0.04), MB.COL, Vector3.ONE, 4, 3)
+			var rim := PackedVector2Array([tip[k] * side, waist[k + 1] * side, tip[k + 1] * side])
+			for j in 3:
+				if (k == 0 and j == 2) or (k == 3 and j == 0):
+					continue   # the first and last central shields meet the rim
+				var a := (k - 1.0 - j * 0.5) * 0.61
+				rim.append(Vector2(sx * cos(a), sin(a)))
+			_scute(b, rim, shell.lerp(Color(0.56, 0.39, 0.21), 0.22 + 0.24 * (k % 2)))
+		# Sweep each paddle back from the shoulder to a tapered tip.
+		var first := b.solid.v.size()
+		_coat(b, MB.LEATHER, 1.4, 0.05, sx * 0.152, 0.011, 0.09, skin, Vector3(1.79, 0.22, 0.68), 10, 5)
+		for i in range(first, b.solid.v.size()):
+			var u := (sx * b.solid.v[i].x - 0.063) / 0.179
+			b.solid.v[i].z -= 0.073 * u * u
+			b.solid.n[i].x += sx * 0.816 * u * b.solid.n[i].z
+			b.solid.n[i] = b.solid.n[i].normalized()
+			b.solid.c[i] = b.solid.c[i].darkened(0.32 * u)
+		_coat(b, MB.LEATHER, 1.4, 0.036, sx * 0.087, 0.008, -0.129, skin, Vector3(0.8, 0.22, 1.1), 6, 4)               # hind flipper
+		b.sph(0.006, sx * 0.024, 0.05, 0.205, Color(0.05, 0.04, 0.04), MB.GLAZE, Vector3.ONE, 5, 3)
 	b.tube(PackedVector3Array([Vector3(0, 0.03, 0.13), Vector3(0, 0.036, 0.175)]), 0.028, skin, MB.LEATHER, 6, 0.026)
 	_coat(b, MB.LEATHER, 1.4, 0.034, 0, 0.04, 0.195, skin.darkened(0.08), Vector3(0.85, 0.75, 1.1), 8, 5)
 	b.sph(0.012, 0, 0.022, -0.16, skin, MB.COL, Vector3(0.7, 0.5, 1.5), 4, 3)

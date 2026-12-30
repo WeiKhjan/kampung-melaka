@@ -170,7 +170,7 @@ func wanted(r: String) -> bool:
 		return true   # the treasury always does
 	if float(g.res.get(r, 0.0)) < low(r):
 		return true
-	return (r in D.FOOD or r == "makanan") and (g.hungry or g.food_days() < FOOD_DAYS)
+	return (r in D.FOOD or r == "makanan") and (g.hungry or not g.food_lasts(FOOD_DAYS))
 
 ## What goes from this site in one walk now (0: nothing asks, or there is no whole batch).
 func load_of(b: Game.Bld) -> float:
@@ -178,11 +178,13 @@ func load_of(b: Game.Bld) -> float:
 	if q <= 0.0:
 		return 0.0
 	# a warung keeps some meals on the counter for its guests ("counter" in data.gd)
-	var have := g.stock_of(b, good(b)) - float(D.B[b.id].get("counter", 0.0)) * D.level_mult(b.lvl)
+	var r := good(b)
+	var have := g.stock_of(b, r) - float(D.B[b.id].get("counter", 0.0)) * D.level_mult(b.lvl)
 	if not on():
 		_why[b.uid] = ["push", clock]
 		return q if have >= q - 0.01 else 0.0
-	var r := good(b)
+	if have < q - 0.01 and not _asked.has(b.uid):
+		return 0.0   # no whole batch yet: nobody need go through the town for whether the stores want it (`wanted`)
 	var why := ""
 	# plenty of water in the stores (the Well's "enough"): what lies at the Well stays there, for the homes that draw at it
 	var plenty: bool = r == "air" and g.homewater.on() and float(g.res[r]) >= float(D.B[b.id].get("enough", 1e9))
