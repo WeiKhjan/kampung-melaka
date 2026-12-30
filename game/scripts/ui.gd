@@ -1082,7 +1082,8 @@ func _build_top() -> void:
 	speed_btn = ibtn("speed1", func() -> void: set_speed(maxi(1, _last_speed) % 3 + 1), 1)
 	btn_box.add_child(speed_btn)
 	set_speed(speed)
-	sit_btn = ibtn("eye", func() -> void: sit_back(), 1, L.t("sit_back") if _wide else "")   # sitting back; where there is room, with its word
+	sit_btn = ibtn("eye", func() -> void: sit_back(), 1)   # sitting back. No word on it: every bit of width here is room a note has (Notes._room)
+	sit_btn.tooltip_text = L.t("sit_back")
 	btn_box.add_child(sit_btn)
 	btn_box.add_child(ibtn("menu", open_settings, 1))
 

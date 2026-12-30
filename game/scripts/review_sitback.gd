@@ -214,7 +214,28 @@ func _all() -> void:
 			for c in w.length():
 				if w.unicode_at(c) > 32 and not ui.font.has_char(w.unicode_at(c)):
 					bad.append("no '%s' in the font, for: %s" % [w[c], w])
+	# ---- the button: whole on every screen, and no wider than the others, so that the notes keep the room they had ----
+	var spoke := L.lang
+	for sh: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1280, 720)]:
+		m.get_window().size = sh
+		for lang in 3:
+			L.lang = lang
+			ui.rebuild()
+			await _wait(0.3)
+			var at := "%dx%d in %s" % [sh.x, sh.y, L.NAMES[lang]]
+			var b := ui.sit_btn
+			var room := ui.btn_box.position.x - ui.top.get_rect().end.x - 16.0   # (as Notes._room has it)
+			if lang == 1:
+				print("SITBACK the button, %s: %.0f wide (pause %.0f), a note has %.0f beside the buttons" % [at, b.size.x, ui.pause_btn.size.x, room])
+			if not b.is_visible_in_tree() or b.get_global_rect().position.x < 0.0 or b.get_global_rect().end.x > ui._vp.x or b.size.x < UI.TOUCH - 0.5 or b.size.y < UI.TOUCH - 0.5:
+				bad.append("the button of sitting back is not whole on the screen, " + at)
+			if b.tooltip_text != L.t("sit_back"):
+				bad.append("the button of sitting back does not tell its word, " + at)
+			if b.size.x > ui.pause_btn.size.x + 0.5:
+				bad.append("the button of sitting back is wider than the others and takes room from the notes (%.0f, pause %.0f), %s" % [b.size.x, ui.pause_btn.size.x, at])
+	L.lang = spoke
 	m.get_window().size = Vector2i(1280, 720)
+	ui.rebuild()
 	await _wait(3.0)   # (the town goes to its work)
 	# ---- the way in: found by pressing what the main screen offers ----
 	var ist := g.find("istana")
@@ -229,7 +250,7 @@ func _all() -> void:
 		ui._press(c)
 		await _wait(0.4)
 		if mo.touring:
-			found = (c as Button).text
+			found = (c as Button).tooltip_text   # (its word; not written on it: the notes have that room)
 			if c != ui.sit_btn:
 				bad.append("another button than the one for it begins sitting back")
 			break
