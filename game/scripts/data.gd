@@ -4,10 +4,11 @@ extends RefCounted
 
 const RES := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air",   # (air = water, from the well)
 	"tarah", "arang",   # hewn timber and charcoal (the wood chain)
-	"serat", "kain", "kain_celup"]   # fibre, plain cloth and dyed cloth (the cloth chain)
+	"serat", "kain", "kain_celup",   # fibre, plain cloth and dyed cloth (the cloth chain)
+	"bijih"]            # tin ore (the metal chain): like water it has no price and only moves inside the kampung
 ## Goods made by the workshops of the product chains. Each is in RES too, at its end. The player meets one only
 ## once it is known (Game.good_known).
-const WORKSHOP_GOODS: Array[String] = ["tarah", "arang", "serat", "kain", "kain_celup"]
+const WORKSHOP_GOODS: Array[String] = ["tarah", "arang", "serat", "kain", "kain_celup", "bijih"]
 const FOOD := ["padi", "ikan", "daging"]   # raw food: always feeds everyone
 const MEAL_FEEDS := 2.0     # one cooked meal (makanan) feeds as much as this many units of raw food, and is eaten first
 const MAX_LVL := 3
@@ -76,7 +77,7 @@ const TIN_TRAIN := 10
 # tin needed for a level-3 upgrade
 const TIN3 := {"gelanggang": 30, "menara": 15, "kedai": 30, "pelabuhan": 40, "gudang": 20, "tukang": 30, "hospital": 30, "balai": 40, "masjid": 20, "tokong": 20, "kuil": 20}
 # who loses a worker first when there are too few villagers (food producers last)
-const SHED := ["akademi", "rumah_pelawat", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "celup", "tenun", "pondok_serat", "busut", "bangsal", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
+const SHED := ["akademi", "rumah_pelawat", "wayang", "kedai_tuak", "ikan_bakar", "chetti", "pasar", "sekolah", "kedai", "celup", "tenun", "pondok_serat", "busut", "bangsal", "relau", "tukang", "lihing", "sinseh", "hospital", "tabib", "warung", "perigi", "kebun", "ladang", "lombong", "balak", "semaian", "tukar", "pemburu", "kandang", "jeti", "sawah"]
 
 # The buildings. What the player's villager can do at each comes from deeds.gd by itself; "kind" (one of Deeds.KINDS) says which sort of
 # place it is where the other keys do not tell, for instance "kind": "guide" for a tourist centre. See docs/ROLEPLAY.md.
@@ -131,6 +132,9 @@ const B := {
 	"pondok_serat": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 25}, "unlock": 2, "workers": 2, "cycle": 24.0, "out": {"serat": 6}, "enough": 80, "chain": "cloth", "lim": [-1, 1]},
 	"tenun": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 70, "emas": 40}, "unlock": 2, "workers": 2, "cycle": 30.0, "in": {"serat": 6}, "out": {"kain": 2}, "enough": 40, "chain": "cloth", "lim": [-1, 1]},
 	"celup": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 60, "emas": 50}, "unlock": 3, "workers": 2, "cycle": 24.0, "in": {"kain": 2, "kayu": 1, "air": 2}, "out": {"kain_celup": 2}, "enough": 40, "chain": "cloth", "lim": [-2, 1]},
+	# the metal chain: the Smelting House washes the mine's ore, smelts it with charcoal over the twin piston bellows and
+	# casts it into small blocks, tied with rattan in tens (the account of 1433). The mine alone goes on as it always did.
+	"relau": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 90, "emas": 60}, "unlock": 3, "workers": 2, "cycle": 12.0, "in": {"bijih": 6, "arang": 1}, "out": {"timah": 6}, "chain": "metal", "lim": [-2, 1]},
 	"lihing": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 70, "padi": 40}, "unlock": 2, "workers": 2, "cycle": 22.0, "in": {"padi": 6, "air": 2}, "out": {"tuak": 5}, "enough": 80, "comm": "kadazan", "serve": {"fun": [0, 4, 5, 6]}, "lim": [-1, 1]},
 	"sinseh": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 110, "emas": 90}, "unlock": 3, "workers": 2, "cycle": 22.0, "in": {"rempah": 4, "air": 1}, "out": {"ubat": 4}, "enough": 40, "comm": "cina", "lim": [-2, 1]},
 	"chetti": {"w": 2, "d": 2, "cat": "trade", "cost": {"kayu": 180, "emas": 200}, "unlock": 5, "unique": true, "workers": 1, "cycle": 16.0, "in": {}, "sell": {"keris": 1, "tuak": 5, "ubat": 4, "rempah": 6}, "abroad": true, "out": {"emas": 30}, "comm": "india"},
@@ -238,7 +242,8 @@ const ORDER := ["rumah", "jalan", "tebang", "balak", "semaian", "gudang", "perig
 	"datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong",   # decorations
 	"padang", "sepak_raga", "sasar", "tepian",   # sports
 	"bangsal", "busut",   # the wood chain
-	"pondok_serat", "tenun", "celup"]   # the cloth chain
+	"pondok_serat", "tenun", "celup",   # the cloth chain
+	"relau"]   # the metal chain
 
 # ---- decorations ----
 const DECOR_GROUPS := ["border", "garden", "street", "monument"]
@@ -402,16 +407,22 @@ const PRICE := {"rempah": 3.2, "timah": 3.0, "daging": 1.1, "ikan": 0.8, "padi":
 ##   out    {good: n}   what a batch gives this way, in place of "out"
 ##   cycle  the seconds a batch takes this way
 ##   needs  a building that must stand for it
+##   manned a building that must stand, have somebody at work in it and be whole (not alight, flooded or being mended)
+##   ahead  {good: n}   it is left for the usual way while so much of what it makes lies unused in the kampung
 ## Hewn timber goes twice as far as logs in anything that is built, and the builders keep 20 beams back for what
-## only beams will do. The ways the later chains bring are written under LATER and are not in force.
+## only beams will do. A smithy with charcoal burns two of it in place of three logs and forges a third faster. A mine
+## sends ore to a Smelting House that is at work, eleven a batch for its seven of tin, and the house makes a block of
+## every one: but only while the ore is being used. When ORE_AHEAD of it lies about unsmelted (no charcoal, say), or
+## the house stands empty or burns, the mine casts its own tin again as it always did: no kampung is ever left
+## without tin by this. Weavers with a Harbour get cotton thread
+## off the ships and make three cloths of a batch, not two.
+const ORE_AHEAD := 44.0
 const BETTER := {
 	"build": {"swap": {"kayu": ["tarah", 0.5]}, "keep": {"tarah": 20.0}},
+	"tukang": {"swap": {"kayu": ["arang", 2.0 / 3.0]}, "cycle": 20.0},
+	"lombong": {"out": {"bijih": 11}, "manned": "relau", "ahead": {"bijih": ORE_AHEAD}},
 	"tenun": {"out": {"kain": 3}, "needs": "pelabuhan"},   # cotton thread off the ships, which the weavers fetch: three cloths, not two
 }
-## Not in force yet (the metal chain switches each on with its own goods; the check "wood" plays them
-## with goods that exist, to see that the rule can say them):
-##   "tukang": {"swap": {"kayu": ["arang", 2.0 / 3.0]}, "cycle": 20.0}    two charcoal for the three logs, a third faster
-##   "lombong": {"out": {"bijih": 11}, "needs": "relau"}                   ore for the Smelting House, not tin
 
 # Requirements to raise the palace to level index+1
 const ISTANA := [
@@ -495,6 +506,7 @@ const QUESTS := [
 	["q_fest30", "stat", "fests", 30, {"emas": 1500}],
 	# ---- after everything else, and only if one likes: the wood chain ----
 	["q_tarah", "stat", "hewn", 1, {"emas": 40}],
+	["q_timah", "stat", "cast", 1, {"emas": 40}],   # the metal chain: the first block from a Smelting House
 ]
 
 static func is_decor(id: String) -> bool:
@@ -527,6 +539,8 @@ static func makers(r: String) -> Array:
 	var out: Array = []
 	for id: String in ORDER:
 		if B.has(id) and ((B[id].get("out", {}) as Dictionary).has(r) or (r == "daging" and id == "pemburu")):
+			out.append(id)
+		elif (BETTER.get(id, {}).get("out", {}) as Dictionary).has(r):   # (made there the better way only: ore at the mine)
 			out.append(id)
 	return out
 

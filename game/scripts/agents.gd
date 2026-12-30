@@ -1034,6 +1034,8 @@ func _fields(from: Vector2, path: PackedVector2Array) -> PackedVector2Array:   #
 ## Advance along the path; true once the destination is reached. People turn before they set off, get going within
 ## a step or two and slow down before they stop; the cruising speed makes up for the time that takes.
 func step(u: Unit, dt: float) -> bool:
+	if dt <= 0.0:
+		return false   # (the game stands still: nobody arrives, and nothing is handed over)
 	if u.pi >= u.path.size():
 		u.vel = 0.0
 		return true
@@ -2230,7 +2232,10 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 				if not f.is_empty() and job(u, g.piles.source(b, f[0], f[1]), b, f[0], f[1]):   # (from the maker's pile when it is near)
 					return
 			var why := ("guest" if g.homewater.drawing(b) else "") if b.id == "perigi" else b.idle_reason if b.idle_reason in ["no_input", "stock_full", "store_full", "enough"] else ""
-			if why != u.why:
+			if why != u.why or (why == "" and MetalScene.AT.has(b.id) and u.beats != _work(u, b)):   # (the smithy has gone over to charcoal, the mine to ore)
+				if why == "guest" and why != u.why:   # (broken off in the middle of a way round the shaft: that way is done with)
+					u.path = PackedVector2Array()
+					u.pi = 0
 				_routine(u, b, why)
 			_play(u, b, dt)
 		"thread_go", "thread_quay", "thread_off", "thread_home":
@@ -2248,9 +2253,13 @@ const ROAMING := {"sawah": 0.95, "kebun": 0.975, "kandang": 0.98, "lombong": 0.9
 ## Take up the routine for this place and this state of affairs, where it was left off.
 func _routine(u: Unit, b: Game.Bld, why: String) -> void:
 	u.why = why
-	u.beats = Life.work(b.id, b.lvl, u.slot) if why == "" else Life.idle("stock_full" if why == "store_full" else why, u.slot)
+	u.beats = _work(u, b) if why == "" else Life.idle("stock_full" if why == "store_full" else why, u.slot)
 	u.bk = (u.serial + u.bout) % u.beats.size() - 1
 	_next_beat(u, b)
+
+## The working routine of this place as it works just now: its usual one, or that of its better way (MetalScene.other).
+func _work(u: Unit, b: Game.Bld) -> Array:
+	return Life.work(b.id, b.lvl, u.slot, MetalScene.AT.has(b.id) and MetalScene.other(g, b))
 
 ## On to the next beat that can be done now.
 func _next_beat(u: Unit, b: Game.Bld) -> void:

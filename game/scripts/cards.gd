@@ -280,6 +280,20 @@ const CARDS := {
 			"Daun tarum direndam berhari-hari di dalam tempayan dan dicampur kapur daripada kulit siput yang dibakar, tetapi airnya bukan biru, sebaliknya hijau kekuningan. Kain yang diangkat pun hijau; sebaik terkena udara, ia bertukar biru di depan mata. Semakin kerap dicelup, semakin tua warnanya, hingga hampir hitam. Warna merah datang daripada kayu sepang dan akar mengkudu, warna perang daripada kulit bakau dan kulit manggis. Kunyit memberi warna kuning, tetapi berpakaian serba kuning hanya untuk raja.",
 		],
 	},
+	"relau": {
+		"group": "building",
+		"title": ["炼锡坊", "The Smelting House", "Rumah Relau"],
+		"body": [
+			"1433 年，随郑和船队到过满剌加的马欢写道：这里的人在山溪里淘洗锡砂，放进炉里熔炼，铸成斗状的小锡块，每块约重一斤多；十块用藤条扎成一小捆，四十块扎成一大捆，买卖东西都用这种锡块。炉子旁边立着两个竖筒风箱，一人坐在高处，左右手轮流往下推活塞，炉火就一口一口地亮起来。",
+			"In 1433 Ma Huan, who came to Melaka with Zheng He's fleet, wrote that the people washed tin ore in the hill streams, smelted it in a furnace and cast it into small blocks shaped like a measure, each a little over a pound. Ten blocks were tied with rattan into a small bundle and forty into a large one, and all buying and selling was done with them. Beside the furnace stood two upright bellows; a man on a high seat pushed the pistons down by turns, and the fire brightened with every stroke.",
+			"Pada tahun 1433 Ma Huan, yang singgah di Melaka bersama armada Zheng He, mencatat bahawa penduduknya mendulang bijih timah di anak sungai bukit, meleburnya di dalam relau dan menuangnya menjadi jongkong kecil berbentuk seperti sukatan, setiap satu lebih sedikit daripada sekati. Sepuluh jongkong diikat dengan rotan menjadi seberkas kecil dan empat puluh menjadi seberkas besar, dan segala jual beli memakai jongkong itu. Di sisi relau berdiri dua puputan tegak; seorang yang duduk di tempat tinggi menolak ombohnya silih berganti, dan api pun marak pada setiap hembusan.",
+		],
+		"era": [
+			"动物形状的锡币（鳄鱼、乌龟、公鸡）多半是后来几百年的东西，所以这里的锡块只是朴素的小方块。",
+			"The tin money in the shape of animals (crocodile, tortoise, cockerel) is mostly of later centuries, so the blocks here are plain tapered squares.",
+			"Wang timah berbentuk haiwan (buaya, kura-kura, ayam jantan) kebanyakannya dari abad-abad kemudian, maka jongkong di sini hanya berbentuk empat segi yang ringkas.",
+		],
+	},
 	"tukang": {
 		"group": "building",
 		"title": ["铸剑铺", "The Keris Forge", "Bengkel Pandai Besi"],

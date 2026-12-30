@@ -24,7 +24,7 @@ const BUILDING_FILL := 0.9   # share of its cell a building fills
 const ICON_FILL := 0.84
 const PEOPLE_FILL := 0.9     # villagers and warriors
 const HERO_FILL := 0.95      # hero portraits (raise or lower to taste)
-const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit", "air", "tarah", "arang", "serat", "kain", "kain_celup"]
+const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit", "air", "tarah", "arang", "serat", "kain", "kain_celup", "bijih"]
 const SHIPS := ["junk", "dhow"]
 
 var tex := {}                # key -> AtlasTexture (its atlas is the placeholder until the picture is ready)
@@ -652,6 +652,18 @@ func _icon_mesh(key: String) -> Mesh:
 			b.box(0.1, 0.08, 0.1, 0.16, 0.0, 0.46, coal.lightened(0.14), MB.COL, Vector3(0, 0.2, 0))
 		"serat", "kain", "kain_celup":
 			ModelsCloth.icon(b, key)
+		"bijih":
+			# a washing tray (dulang) heaped with brown tin ore, bright grains glinting in it: no basket, that is charcoal
+			var ore := Color(0.36, 0.25, 0.2)
+			b.lathe(PackedVector2Array([Vector2(0.02, 0.1), Vector2(0.3, 0.14), Vector2(0.52, 0.3), Vector2(0.5, 0.34), Vector2(0.44, 0.3), Vector2(0.2, 0.2)]), 0, 0, 0, Color(0.74, 0.52, 0.3), MB.WOOD, 16)
+			b.sph(0.36, 0, 0.27, 0, ore, MB.STONE, Vector3(1, 0.52, 1), 10, 5)
+			for k in 10:
+				var a := k * 2.4
+				var q := 0.07 + 0.19 * float(k % 3) / 2.0
+				b.sph(0.075, cos(a) * q, 0.37 + 0.08 * (1.0 - float(k % 3) / 2.0), sin(a) * q, ore.lightened(0.07 * (k % 3)), MB.STONE, Vector3(1.1, 0.8, 1.0), 6, 4, 0.3, k)
+			for k in 5:
+				var a := 0.6 + k * 1.3
+				b.sph(0.045, cos(a) * 0.17, 0.45, sin(a) * 0.17, Color(0.93, 0.95, 1.0), MB.GOLD, Vector3.ONE, 5, 4)
 		"rempah":
 			b.cyl(0.36, 0.26, 0.26, 0, 0, 0, Color(0.72, 0.58, 0.36), MB.WEAVE, 12)
 			b.sph(0.33, 0, 0.26, 0, Color(0.16, 0.12, 0.1), MB.COL, Vector3(1, 0.35, 1), 10, 5)

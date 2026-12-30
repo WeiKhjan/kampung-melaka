@@ -172,6 +172,13 @@ const LINES := {
 		["我这双手，洗也洗不白了。", "My hands will be blue for a month.", "Tangan saya biru sampai bulan depan."],
 		["加一点贝壳灰，颜色才牢。", "A little shell lime wakes the blue.", "Sedikit kapur, naiklah birunya."],
 	],
+	# (the Smelting House of the metal chain: ore washed, the twin bellows, blocks tied in tens)
+	"job_relau": [
+		["风箱一下一下，炉火就旺。", "Stroke by stroke, the bellows wake the fire.", "Hembus demi hembus, api pun marak."],
+		["矿砂淘得净，锡才亮。", "Wash the ore clean and the tin runs bright.", "Bijih dibasuh bersih, timah pun berkilat."],
+		["十块一捆，用藤条扎好。", "Ten blocks to a bundle, tied with rattan.", "Sepuluh jongkong seberkas, diikat rotan."],
+		["倒锡水手要稳，别溅出来。", "A steady hand when you pour, or it spits.", "Tuang timah biar tenang, nanti terpercik."],
+	],
 	# (any trade that has no words of its own yet)
 	"work": [
 		["今天的活儿不少。", "Plenty to do today.", "Banyak kerja hari ini."],
@@ -256,6 +263,7 @@ const LINES := {
 	"carry_ubat": [["这包药，送医馆去。", "Medicine for the healer's.", "Ubat untuk rumah tabib."]],
 	"carry_keris": [["新打的剑，小心端着。", "A new keris. I carry it with care.", "Keris baru. Bawa elok-elok."]],
 	"carry_tarah": [["梁木长，转弯要慢。", "A long beam. Slow at the corners.", "Alang panjang. Perlahan di selekoh."]],
+	"carry_bijih": [["两筐矿砂，送去炼锡坊。", "Two baskets of ore for the Smelting House.", "Dua bakul bijih untuk Rumah Relau."]],
 	"carry_arang": [["一担炭，一身黑。", "A load of charcoal, and I'm black all over.", "Sepikul arang, hitam satu badan."]],
 	"carry_serat": [["一大捆纤维，轻得很。", "A great bundle of fibre, light as air.", "Seberkas serat, ringan sahaja."]],
 	"carry_kain": [["新织的布，可别弄脏。", "Fresh off the loom. Clean hands only.", "Kain baru siap tenun. Jangan kotor."]],

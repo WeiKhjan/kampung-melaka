@@ -34,9 +34,9 @@ static func india(b: MB, lvl: int) -> void:
 	# stand in two rows across the ground, on beds of stone at z 1.8 and z 2.44 (Pusara): a niche is set there for each one who is
 	# laid to rest, and the beds are bare until then. Families stand on the court, on the path and on the grass between the rows.
 	var turn := Models.TURN
-	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.5, 0.62, 0.34))
+	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.5, 0.62, 0.34), MB.TURF)
 	var pc := SAND if lvl < 3 else Color(0.74, 0.7, 0.63)
-	var pm := MB.COL if lvl < 3 else MB.STONE
+	var pm := MB.EARTH if lvl < 3 else MB.STONE
 	b.box(0.5, 0.014, 1.55, 1.5, 0.006, 2.18, pc, pm)
 	b.box(0.94, 0.013, 0.36, 1.5, 0.006, 1.56, pc, pm)
 	for z: float in [1.8, 2.44]:   # the beds of the niches
@@ -52,13 +52,13 @@ static func india(b: MB, lvl: int) -> void:
 			b.cyl(0.034, 0.04, 0.6, x, 0.12, z, pil, MB.WOOD if lvl == 1 else MB.PLASTER, 8)
 			if lvl >= 2:
 				b.box(0.11, 0.03, 0.11, x, 0.69, z, pil, MB.PLASTER)
-				b.cyl(0.042, 0.042, 0.05, x, 0.2, z, Color(0.8, 0.2, 0.16), MB.COL, 8)
+				b.cyl(0.042, 0.042, 0.05, x, 0.2, z, Color(0.8, 0.2, 0.16), MB.LIMEWASH, 8)
 	if lvl == 1:
 		b.roof(1.55, 0.36, 1.2, 1.5, 0.72, 0.8, Models._th(1), false, 0.3, 0.05, 0.04, 0.04, MB.THATCH)
 	else:
 		b.box(1.36, 0.06, 1.02, 1.5, 0.72, 0.8, WHITE, MB.PLASTER)
 		for k in 7:   # the red and white bands of a temple wall, on the cornice
-			b.box(0.1, 0.062, 1.03, 0.9 + k * 0.2, 0.72, 0.8, Color(0.8, 0.2, 0.16), MB.COL)
+			b.box(0.1, 0.062, 1.03, 0.9 + k * 0.2, 0.72, 0.8, Color(0.8, 0.2, 0.16), MB.LIMEWASH)
 		b.roof(1.6, 0.3, 1.24, 1.5, 0.78, 0.8, ModelsTown.TILEC, false, 0.25, 0.04, 0.05, 0.04, MB.TILE, true, WHITE, 0.05)
 		if lvl == 3:
 			for x: float in [1.1, 1.5, 1.9]:   # brass finials along the ridge
@@ -73,7 +73,7 @@ static func india(b: MB, lvl: int) -> void:
 	b.cyl(0.29, 0.31, 0.1, tx, 0, 0.5, WHITE if lvl > 1 else STONE, MB.PLASTER if lvl > 1 else MB.STONE, 12)
 	ModelsTown._tree(b, tx, 0.08, 0.5, 1.35 + 0.1 * lvl, 0.5, 31, 0.29, 30, 5)
 	b.box(0.17, 0.2, 0.17, ox, 0, 0.5, WHITE if lvl > 1 else STONE, MB.PLASTER)
-	b.box(0.21, 0.03, 0.21, ox, 0.2, 0.5, Color(0.8, 0.2, 0.16) if lvl > 1 else STONE.darkened(0.1), MB.COL)
+	b.box(0.21, 0.03, 0.21, ox, 0.2, 0.5, Color(0.8, 0.2, 0.16) if lvl > 1 else STONE.darkened(0.1), MB.LIMEWASH)
 	ModelsTown._plant(b, "wildflower", ox, 0.22, 0.5, 0.7, 5)
 	Props.tempayan(b, ox - 0.14, 0, 1.02, Color(0.5, 0.3, 0.2))
 	for k in 3:
@@ -92,7 +92,7 @@ static func india(b: MB, lvl: int) -> void:
 	var gh := 0.56 if lvl == 2 else 0.84
 	for x: float in [g0, g1]:
 		b.box(0.13, gh, 0.13, x, 0, 2.93, WHITE, MB.PLASTER, Vector3.ZERO, 0.08)
-		b.box(0.17, 0.035, 0.17, x, gh, 2.93, Color(0.8, 0.2, 0.16), MB.COL)
+		b.box(0.17, 0.035, 0.17, x, gh, 2.93, Color(0.8, 0.2, 0.16), MB.LIMEWASH)
 		ModelsFest._diya(b, x, gh + 0.035, 2.93, 1.1)
 	if lvl == 2:
 		return
@@ -106,8 +106,8 @@ static func india(b: MB, lvl: int) -> void:
 
 ## A standing stone, a little rough, a little leaning.
 static func _menhir(b: MB, x: float, z: float, h: float, seed_: int) -> void:
-	b.sph(h * 0.5, x, h * 0.42, z, Color(0.6, 0.6, 0.57), MB.COL, Vector3(0.42, 1.0, 0.3), 7, 5, 0.035, seed_)
-	b.sph(0.1, x, 0.0, z, Color(0.4, 0.52, 0.3), MB.COL, Vector3(1.5, 0.3, 1.3), 7, 3)
+	b.sph(h * 0.5, x, h * 0.42, z, Color(0.6, 0.6, 0.57), MB.DRESSED, Vector3(0.42, 1.0, 0.3), 7, 5, 0.035, seed_)
+	b.sph(0.1, x, 0.0, z, Color(0.4, 0.52, 0.3), MB.TURF, Vector3(1.5, 0.3, 1.3), 7, 3)
 
 static func kadazan(b: MB, lvl: int) -> void:
 	# people: the path runs from the gate to the standing stones (1.5, 0, 0.42); what is brought is set down on the slab before them
@@ -115,9 +115,9 @@ static func kadazan(b: MB, lvl: int) -> void:
 	# have always been there, the other six places are grass until somebody is laid to rest. Families stand on the path and on the
 	# grass at z 0.68, 1.68 and 2.66.
 	var turn := Models.TURN
-	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.44, 0.62, 0.32))
+	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.44, 0.62, 0.32), MB.TURF)
 	var pc := Color(0.66, 0.54, 0.38) if lvl < 3 else Color(0.68, 0.66, 0.6)
-	b.box(0.46, 0.014, 2.3, 1.5, 0.006, 1.8, pc, MB.COL if lvl < 3 else MB.STONE)
+	b.box(0.46, 0.014, 2.3, 1.5, 0.006, 1.8, pc, MB.EARTH if lvl < 3 else MB.STONE)
 	# the old jars, each under its little roof
 	var old: Array = Pusara.OLD["kubur_kadazan"]
 	for k in old.size():
@@ -155,8 +155,8 @@ static func kadazan(b: MB, lvl: int) -> void:
 		ModelsTown._low_fence(b, q[0], q[1], q[2], q[3])
 	var gh := 0.5 + 0.14 * lvl
 	for x: float in [g0, g1]:
-		b.cyl(0.03, 0.036, gh, x, 0, 2.92, ModelsTown.BAMBOO, MB.COL, 7)
-	b.cyl(0.024, 0.024, 1.0, 1.5, gh - 0.06, 2.92, ModelsTown.BAMBOO, MB.COL, 7, Vector3(0, 0, PI * 0.5))
+		b.cyl(0.03, 0.036, gh, x, 0, 2.92, ModelsTown.BAMBOO, MB.BAMBOO, 7)
+	b.cyl(0.024, 0.024, 1.0, 1.5, gh - 0.06, 2.92, ModelsTown.BAMBOO, MB.BAMBOO, 7, Vector3(0, 0, PI * 0.5))
 	for k in 5:   # strips of young palm leaf hung from the bar
 		b.box(0.018, 0.14, 0.004, 1.2 + k * 0.15, gh - 0.21, 2.92, Color(0.84, 0.82, 0.5), MB.COL)
 	if lvl == 1:
@@ -184,15 +184,15 @@ static func kadazan(b: MB, lvl: int) -> void:
 static func _carved(b: MB, x: float, z: float, h: float, r: float) -> void:
 	b.cyl(r * 0.85, r, h, x, 0, z, Color(0.36, 0.22, 0.14), MB.WOOD, 8)
 	for k in int(h / 0.16):
-		b.cyl(r * 1.08, r * 1.08, 0.022, x, 0.1 + k * 0.16, z, [Color(0.8, 0.16, 0.12), Color(0.95, 0.92, 0.85), Color(0.12, 0.1, 0.1)][k % 3], MB.COL, 8)
+		b.cyl(r * 1.08, r * 1.08, 0.022, x, 0.1 + k * 0.16, z, [Color(0.8, 0.16, 0.12), Color(0.95, 0.92, 0.85), Color(0.12, 0.1, 0.1)][k % 3], MB.WOOD, 8)
 
 static func iban(b: MB, lvl: int) -> void:
 	# people: the path runs in from the gate to z 0.9. The huts (sungkup) stand in two rows across the clearing (Pusara), at z 1.14 and
 	# z 2.2: the two outer ones of the back row have always been there, the other six places are bare until somebody is laid to rest.
 	# Families stand on the path and on the ground at z 0.68, 1.68 and 2.66.
 	var turn := Models.TURN
-	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.36, 0.52, 0.28))
-	b.box(0.44, 0.014, 2.2, 1.5, 0.006, 1.85, Color(0.52, 0.42, 0.3))
+	b.quad(2.9, 2.9, 1.5, 0.008, 1.5, Color(0.36, 0.52, 0.28), MB.TURF)
+	b.box(0.44, 0.014, 2.2, 1.5, 0.006, 1.85, Color(0.52, 0.42, 0.3), MB.EARTH)
 	# the old huts over the graves, each with its jar
 	var old: Array = Pusara.OLD["kubur_iban"]
 	for k in old.size():

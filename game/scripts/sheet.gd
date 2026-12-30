@@ -11,7 +11,7 @@ extends RefCounted
 ##   g:<kind>:<look>:<way>:<size>[:anim[:time[:heading[:outfit set[:variant[:age]]]]]]   somebody with goods (Cargo): every good, in the arms, on the head, on a pole, on the shoulder
 ##   k:<anim>[:time[:x:z]]   the mamak cook at work in the stall, standing at x, z of its footprint
 ##   d:<decor id>[#variant[/mask]]   d:all:<group>   d:scene:garden   d:scene:joins:<v>   d:scene:paths:<v>   (decoration catalogue, see ModelsDecor)
-##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)
+##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)   x:surfaces[:23+24] (the sample board of the surface kinds)
 ## --parts also prints the triangles of every child node (body, limbs, head...). --pack=0.5 stands people closer together; --rows=3.6 sets how far apart the rows are, whatever --pack says.
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
 
@@ -304,7 +304,11 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 				"m":
 					items.append([_swatches(), 21.0, 1.0, "m:all", "line"])
 				"x":
-					items.append([_prims(), 6.2, 1.2, "x:prims", "line"])
+					if it.begins_with("surfaces"):   # the sample board of the surface kinds (Surfaces)
+						var which := Array(it.get_slice(":", 1).split("+", false)).map(func(k: String) -> int: return int(k)) if it.contains(":") else []
+						items.append([Surfaces.board(which), Surfaces.size(which.size() if not which.is_empty() else Surfaces.KINDS.size()).x, 1.2, "x:" + it, "line"])
+					else:
+						items.append([_prims(), 6.2, 1.2, "x:prims", "line"])
 		var x := 0.0
 		var depth := 0.0
 		for it: Array in items:
@@ -339,6 +343,10 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 	g.quad(120, 120, 0, -0.01, 0, Color(0.36, 0.55, 0.27))
 	var gi := g.instance(false)
 	root.add_child(gi)
+	if spec.begins_with("x:surfaces"):   # framed closely: its things are small
+		var n := spec.count("+") + 1 if spec.count(":") > 1 else Surfaces.KINDS.size()
+		var sz := Surfaces.size(n)
+		return [right * (sz.x * 0.5 - 0.08) + down * (sz.y * 0.5 - 0.72), maxf(sz.x / aspect, sz.y * 0.56 - 0.12) * 1.04]
 	var centre := right * (max_w * 0.5) + down * (row_off * 0.5 - 2.4)
 	return [centre, maxf(max_w / aspect, row_off * 0.6 + 1.5) * 1.06]
 

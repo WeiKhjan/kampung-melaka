@@ -3,6 +3,7 @@ extends RefCounted
 ## --check=homewater (with --demo=city): every household's water jar (HomeWater).
 ##   0. whoever is out for water says so, over their head in pictures and in words, at every stage; an old person's stick
 ##      is out of the hand while the hands are full; the pot is on the head only where nothing on the head is in its way;
+##      whoever pours stands before the house as the camera sees it, whichever way the house is turned;
 ##   a. a jar goes down by the number of people who live in the house, and by nothing else;
 ##   b. when it runs low somebody of the household who is free fetches water at the nearest place that has some: at a
 ##      Well what the jar gains is what left the Well, at a store what left the town's stores; the stores' last water
@@ -179,6 +180,7 @@ static func _look(m: Node) -> void:
 			old = u
 		elif u.age == 1 and u.role == "villager" and one == null:
 			one = u
+	_places(g)
 	_ok(old != null and one != null, "an old person with a walking stick, and a grown one, are there to send")
 	if old == null or one == null:
 		return
@@ -241,6 +243,43 @@ static func _look(m: Node) -> void:
 	print("    in the arms: %s" % ", ".join(high))
 	_ok(flat.size() >= 10 and high.size() >= 1 and Cargo.bear(Cargo.pack("buyung", 0, 2)) == "carry", "a pot goes on the head over %d of the women's dresses; over the other %d, with the hair dressed high, it is borne in both arms" % [flat.size(), high.size()])
 	HomeWater.hold = false
+
+## Where the jar stands and whoever pours, at every home and whichever way it might be turned: before the house as the
+## camera sees it, outside the plot, the jar inside it and before them, the face to be seen. (Where another plot, a tree
+## or water comes right up to the house on that side it is by the steps as before.)
+static func _places(g: Game) -> void:
+	var w := g.homewater
+	var bad: PackedStringArray = []
+	var before := 0
+	var shut := 0
+	for b in _homes(g):
+		var was := [b.turn, b.rot]
+		for k in 4:
+			b.turn = k
+			b.rot = k * PI * 0.5
+			var p := w.spot(b)
+			var at := w.pour_at(b)
+			var face := w.pour_dir(b)
+			var jar := g.agents._world(b, p[0].x, p[0].y)
+			var plot := Rect2(b.i, b.j, b.w(), b.d())
+			var who := "%s at %d,%d turned %d" % [b.id, b.i, b.j, k]
+			if (jar - at).normalized().dot(face) < 0.99 or absf(jar.distance_to(at) - AnimsHomeWater.POUR_Z) > 0.02:
+				bad.append(who + ": the jar is not before whoever pours")
+			if not plot.has_point(jar):
+				bad.append(who + ": the jar stands outside the plot")
+			if not p[2]:
+				shut += 1
+				continue
+			before += 1
+			if Walk._enter(plot, at, Front.CAM) >= 0.0 or plot.has_point(at):
+				bad.append(who + ": the house is between them and us")
+			if absf(rad_to_deg(Front.CAM.angle_to(face))) > 70.0:
+				bad.append(who + ": seen from behind")
+			if g.grid.is_point_solid(Vector2i(at.floor())):
+				bad.append(who + ": nobody can stand there")
+		b.turn = was[0]
+		b.rot = was[1]
+	_ok(bad.is_empty() and before > shut, "%d homes, each turned four ways: whoever pours stands before the house as we see it, the jar before them (%d; by the steps for want of room %d)%s" % [_homes(g).size(), before, shut, "" if bad.is_empty() else "; WRONG " + "; ".join(bad.slice(0, 6))])
 
 # ---------- the play in the water (WaterPlay): neither takes the other's people ----------
 

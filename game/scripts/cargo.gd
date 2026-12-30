@@ -15,12 +15,12 @@ extends RefCounted
 const WAYS := ["arms", "head", "pole", "shoulder"]
 const SLOT := ["both", "head", "shoulder", "shoulder"]
 const BEAR := ["carry", "carry_head", "carry_pole", "carry_log"]
-const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air", "tarah", "arang", "serat", "kain", "kain_celup"]
-const LOOKS := {"padi_sheaf": "padi", "kayu_split": "kayu", "venison": "daging", "fowl": "daging", "ayam": "daging", "buyung": "air", "buluh": "air"}   # (the last two: a household's own water vessels, HomeWater)
+const GOODS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "air", "tarah", "arang", "serat", "kain", "kain_celup", "bijih"]
+const LOOKS := {"padi_sheaf": "padi", "kayu_split": "kayu", "venison": "daging", "fowl": "daging", "ayam": "daging", "buyung": "air", "buluh": "air", "timah_ikat": "timah"}   # (the last two: a household's own water vessels, HomeWater)
 ## A usual load of each good (one batch of a first-level producer): under three quarters of it is small, from one and a half big.
 const USUAL := {"padi": 20.0, "ikan": 14.0, "daging": 11.0, "kayu": 10.0, "rempah": 10.0, "timah": 7.0, "emas": 32.0, "cili": 4.0,
 	"makanan": 8.0, "tuak": 5.0, "keris": 1.0, "ubat": 4.0, "air": 12.0, "tarah": 3.0, "arang": 4.0,
-	"serat": 6.0, "kain": 2.0, "kain_celup": 2.0, "hanks": 6.0}   # (hanks: ship thread a weaver brings home, no good of the stores)
+	"serat": 6.0, "kain": 2.0, "kain_celup": 2.0, "bijih": 11.0, "hanks": 6.0}   # (hanks: ship thread a weaver brings home, no good of the stores)
 
 const CANE := Color(0.82, 0.66, 0.4)
 const WOOD := Color(0.5, 0.33, 0.19)
@@ -34,6 +34,8 @@ const MEAT := Color(0.78, 0.2, 0.18)
 const RED := Color(0.88, 0.13, 0.1)
 const HEWN := Color(0.93, 0.78, 0.52)    # fresh-cut wood, the bark and sapwood gone
 const COAL := Color(0.13, 0.12, 0.13)
+const ORE := Color(0.41, 0.28, 0.21)     # tin ore washed clean: heavy black sand and grit, a grain glinting here and there
+const TIN := Color(0.78, 0.81, 0.86)
 
 static var _packs := {}      # pack -> [item id, slot, way index, size]
 static var _meshes := {}
@@ -50,6 +52,8 @@ static func look(r: String, src := "") -> String:
 			return "kayu_split" if D.is_store(src) else "kayu"
 		"daging":
 			return "daging"   # (the pen's too: it keeps one buffalo, and no hens to carry off in baskets)
+		"timah":   # from the Smelting House the blocks come tied in tens with rattan
+			return "timah_ikat" if src == "relau" else "timah"
 	return r if USUAL.has(r) else "padi"
 
 static func good(lk: String) -> String:
@@ -73,6 +77,8 @@ static func way(lk: String, fem: bool, serial: int, own := false) -> int:
 			return 1 if fem else 2
 		"buluh":    # bamboo water tubes over the shoulder
 			return 3
+		"bijih":   # ore is heavy: always a pair of baskets on a shoulder pole
+			return 2
 		"ikan":
 			if own:   # home from the jetty: the catch strung on the rod, or in a basket on her head
 				return 1 if fem else 2
@@ -635,6 +641,36 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 				for k in n:
 					_at(b, o, Vector3((k - (n - 1) * 0.5) * 0.062, 0.014 + q * 0.03, 0.0), Vector3(0, PI * 0.5 * (q % 2), 0))
 					b.extrude(PackedVector2Array([Vector2(-0.028, 0), Vector2(0.028, 0), Vector2(0.021, 0.028), Vector2(-0.021, 0.028)]), 0.11 if q % 2 == 0 else 0.1, 0, 0, 0, Color(0.78, 0.81, 0.86), MB.GOLD)
+		"timah_ikat":   # blocks from the Smelting House: plain tapered squares, ten to a bundle, bound with rattan, on a woven tray
+			b.box(0.2, 0.014, 0.15, 0, 0, 0, CANE.darkened(0.06), MB.WEAVE)
+			b.box(0.21, 0.008, 0.16, 0, 0, 0, CANE.darkened(0.3), MB.COL)
+			var n := [1, 2, 3][s] as int
+			for q in n:
+				var bx := (q - (n - 1) * 0.5) * 0.086 if q < 2 else 0.0
+				var by := 0.014 if q < 2 else 0.076
+				for k in 10:   # two columns of five
+					var col := k % 2
+					var row := k / 2
+					_at(b, o, Vector3(bx, by + row * 0.0118, (col - 0.5) * 0.058), Vector3(0, 0.06 * sin(k * 1.9), 0))
+					b.extrude(PackedVector2Array([Vector2(-0.026, 0), Vector2(0.026, 0), Vector2(0.021, 0.011), Vector2(-0.021, 0.011)]), 0.05, 0, 0, 0, TIN.darkened(0.05 * (k % 3)), MB.GOLD)
+				_at(b, o, Vector3(bx, by, 0.0))
+				for z: float in [-0.03, 0.03]:   # two turns of rattan round each column, and one round the lot
+					b.box(0.062, 0.064, 0.006, 0, -0.002, z, CANE, MB.COL)
+				b.box(0.008, 0.066, 0.118, 0, -0.003, 0, CANE.darkened(0.12), MB.COL)
+			b.base = o
+		"bijih":   # a carrying basket of mengkuang leaf heaped with dark ore
+			_basket(b, 0.065, 0.1, 0.056 + 0.006 * s, Color(0.66, 0.62, 0.36))
+			b.sph(0.088, 0, 0.049 + 0.006 * s, 0, ORE, MB.STONE, Vector3(1, 0.42 + 0.1 * s, 1), 8, 4)
+			var n := 7 + s * 3
+			for k in n:
+				var a := k * 2.4
+				var q := 0.018 + 0.05 * float(k % 3) / 2.0
+				var y := 0.066 + 0.009 * s + 0.018 * (1.0 - float(k % 3) / 2.0) * (1.0 + 0.5 * s)
+				b.sph(0.017 + 0.004 * (k % 2), cos(a) * q, y, sin(a) * q, ORE.lightened(0.06 * (k % 3)), MB.STONE, Vector3(1.1, 0.8, 1.0), 5, 3, 0.3, k)
+			for k in 3 + s:   # the glint of the tin in it
+				var a := 0.9 + k * 1.7
+				b.sph(0.0075, cos(a) * 0.04, 0.088 + 0.012 * s, sin(a) * 0.04, Color(0.93, 0.95, 1.0), MB.GOLD, Vector3.ONE, 4, 3)
+			b.base = o
 		"emas":   # a small open chest, coins to the brim
 			var k := 0.86 + 0.12 * s
 			_at(b, o, Vector3.ZERO, Vector3.ZERO, Vector3(k, k, k))
