@@ -41,6 +41,7 @@ const FRONT := 0.63              # from its middle to a worker who stands before
 const REAR := 0.25               # from its middle back to its rump
 const FORE := 0.345              # ... and forward to its brow
 const CLEAR := 0.24              # nobody is shown nearer its middle line than this
+const POOR := -0.2               # a place for a beat that scores less is not worth its walk (_begin)
 const REACH := 0.52              # from its middle to its muzzle, head level
 
 ## Beats that are done with the animal, and what the worker does instead while it is not free for them.
@@ -1108,7 +1109,7 @@ func _begin(u: Agents.Unit, what: String, goes_on: bool, coming: Life.Beat = nul
 	var rot := b.node.rotation.y
 	var cands: Array = []   # [score, where it stands, how it faces, the worker's side of it, where the worker is seen]
 	for strict: bool in [true, false]:   # (for somebody who came to lend a hand, the workers make room if they must)
-		if not strict and (u != guest or not cands.is_empty()):
+		if not strict and (u != guest or cands.any(func(x: Array) -> bool: return float(x[0]) >= POOR)):
 			break
 		_candidates(cands, u, p, what, on, rot, strict)
 	cands.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
@@ -1130,7 +1131,7 @@ func _begin(u: Agents.Unit, what: String, goes_on: bool, coming: Life.Beat = nul
 		if not pick.is_empty():
 			break
 		clear = false
-	if pick.is_empty() or float(pick[0]) < -0.2:
+	if pick.is_empty() or (float(pick[0]) < POOR and u != guest):   # (somebody who came for it alone is not left standing: any place will do)
 		if DBG:
 			print("PEN %.0f: no good place for %s with the worker at %s (%d places tried), it is at %s doing %s" % [clock, what, p, cands.size(), at, doing])
 		return false
