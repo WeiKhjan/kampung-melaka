@@ -226,6 +226,7 @@ static func _day(m: Node) -> void:
 	var t := 0.0
 	var wrong := 0
 	var was := {}
+	var slung := {}     # serial -> this haul is one of two with a pole
 	while t < 900.0 and g.phase() == "work":
 		var dt := await Review._frame(m)
 		t += dt
@@ -240,7 +241,23 @@ static func _day(m: Node) -> void:
 				stood.erase(u.serial)
 			var shown := _shown(u)
 			var hauling := u.state == "haul" or (u.state == "bring" and u.loot > 0.0)
-			if hauling:
+			var pr: Moving.Pair = g.moving.pair_of(u)   # two with one pole (Moving): the load hangs between them, in nobody's hand
+			if hauling and pr != null:
+				if pr.lead != u or pr.r != u.cargo or pr.n <= 0.0 or pr.rear == null or pr.rear.state != "pair" or u.bear != "carry_pair" or shown != "" or not Moving.rides(u.cargo, "sling"):
+					wrong += 1
+					if wrong <= 5:
+						_fail("%s and %s carry %s on one pole, and it is not so (%s on the pole, borne as %s, %s in hand)" % [a.name_of(u), a.name_of(pr.rear) if pr.rear != null else "nobody", u.cargo, pr.r, u.bear, shown if shown != "" else "nothing"])
+				if not was.has(u.serial):
+					was[u.serial] = true
+					slung[u.serial] = true
+					hauls += 1
+					var from := u.src.id if u.src != null else "?"
+					if not by.has(from):
+						by[from] = {}
+					by[from][u.cargo] = int(by[from].get(u.cargo, 0)) + 1
+					ways["sling"] = int(ways.get("sling", 0)) + 1
+				late.erase(u.serial)
+			elif hauling:
 				if u.pack == "" or shown != u.pack:
 					wrong += 1
 					if wrong <= 5:
@@ -265,9 +282,10 @@ static func _day(m: Node) -> void:
 					ways[u.pack.get_slice("/", 1)] = int(ways.get(u.pack.get_slice("/", 1), 0)) + 1
 				late.erase(u.serial)
 			else:
-				if was.has(u.serial) and u.state == "idle" and u.pause > 0.05 and shown == "":
+				if was.has(u.serial) and u.state == "idle" and u.pause > 0.05 and shown == "" and not slung.has(u.serial):
 					_fail("%s sets down with nothing in hand" % a.name_of(u))
 				was.erase(u.serial)
+				slung.erase(u.serial)
 				if shown != "" and not (u.pack_own and u.led):
 					late[u.serial] = float(late.get(u.serial, 0.0)) + dt
 					if float(late[u.serial]) > 0.9 and float(late[u.serial]) - dt <= 0.9:
