@@ -216,7 +216,7 @@ static func _macaque_head(b: MB, head: Vector3, fur: Color, face: Color) -> void
 
 ## Tupai: small, brown above and orange below with a cream and a black stripe along the side; the tail a bush as long as the body.
 static func _squirrel(b: MB) -> void:
-	var c := Color(0.45, 0.36, 0.24)
+	var c := Color(0.64, 0.43, 0.22)   # (a warm brown that stands out from the bark)
 	b.sph(0.03, 0, 0.03, 0, c, MB.COL, Vector3(0.8, 0.75, 1.7), 8, 5)
 	b.sph(0.022, 0, 0.022, 0.0, Color(0.85, 0.5, 0.22), MB.COL, Vector3(0.78, 0.6, 1.65), 7, 4)
 	for sx: float in [-1.0, 1.0]:
@@ -227,7 +227,7 @@ static func _squirrel(b: MB) -> void:
 		Models._w_bar(b, Vector3(sx * 0.016, 0.02, 0.035), Vector3(sx * 0.028, 0.0, 0.055), 0.006, c, 4, 0.004, MB.COL)
 		Models._w_bar(b, Vector3(sx * 0.018, 0.02, -0.03), Vector3(sx * 0.03, 0.0, -0.045), 0.007, c, 4, 0.004, MB.COL)
 	b.sph(0.02, 0, 0.044, 0.058, c, MB.COL, Vector3(0.85, 0.85, 1.15), 7, 5)
-	b.tube(PackedVector3Array([Vector3(0, 0.03, -0.045), Vector3(0, 0.05, -0.09), Vector3(0, 0.09, -0.12), Vector3(0, 0.125, -0.105)]), 0.012, c.darkened(0.12), MB.COL, 6, 0.024)
+	b.tube(PackedVector3Array([Vector3(0, 0.03, -0.045), Vector3(0, 0.05, -0.09), Vector3(0, 0.09, -0.12), Vector3(0, 0.125, -0.105)]), 0.014, c.lightened(0.12), MB.COL, 6, 0.034)   # a bushy tail
 
 ## Pelanduk, the mousedeer: no bigger than a cat, a round back that is highest over the hind legs, legs like pencils,
 ## a pointed face, white lines down the throat.

@@ -1426,6 +1426,50 @@ func _kelip(band: Band, dt: float) -> void:
 
 # ---------- the land, looked over once ----------
 
+var _crown := {}   # mesh of a tree -> [how high its leaves begin, how far they reach from the trunk down there]
+
+## How high above its foot the trunk of a tile's tree stands in plain view: up to where its own crown comes between
+## it and an eye that looks down from the side (0: not known).
+func _bare(key: int) -> float:
+	var e: Array = terrain._timber.get(key, [])
+	if e.size() < 5:
+		return 0.0
+	var mm: MultiMesh = (e[4] as Array)[0]
+	var m: Mesh = terrain._woods[mm][0] if terrain._woods.has(mm) else mm.mesh   # (the whole tree, not its far view)
+	if not _crown.has(m):
+		var ys := PackedFloat32Array()
+		var leaves: Array[PackedVector3Array] = []
+		for q in m.get_surface_count():
+			if m.surface_get_material(q) in [MB.mat_leaf, MB.mat_leaf_see]:
+				var v: PackedVector3Array = m.surface_get_arrays(q)[Mesh.ARRAY_VERTEX]
+				leaves.append(v)
+				for p in v:
+					ys.append(p.y)
+		var low := 0.0
+		var reach := 0.0
+		if ys.size() >= 20:
+			ys.sort()
+			@warning_ignore("integer_division")
+			low = ys[ys.size() / 20]   # (one sprig that hangs lower is not the crown)
+			var mid: Vector2 = terrain._girth[m][0] if terrain._girth.has(m) else Vector2.ZERO
+			for v in leaves:
+				for p in v:
+					if p.y < low + (ys[-1] - low) * 0.35:
+						reach = maxf(reach, Vector2(p.x, p.z).distance_to(mid))
+		_crown[m] = [low, reach]
+	var k := (e[3] as Transform3D).basis.get_scale().x
+	return maxf(0.0, (float(_crown[m][0]) - float(_crown[m][1]) * 0.5) * k)
+
+## Does no tree stand between a tile and the eye (which looks from the side of rising x and z)?
+func _open_front(t: Vector2i) -> bool:
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 2)]:
+		var q := t + d
+		if q.x >= Terrain.N or q.y >= Terrain.N:
+			continue
+		if terrain.tall_plant(q.x, q.y):
+			return false
+	return true
+
 ## No tree over a tile, nor over the tiles beside it?
 func _open_sky(t: Vector2i) -> bool:
 	for dj in range(-1, 2):
@@ -1460,6 +1504,7 @@ func _survey_land() -> void:
 	var trunks: Array = []    # [foot, radius, how high the bare trunk goes, tile]
 	var banks: Array = []     # [on the bank, in the water, along the bank]
 	var sunny := 0            # how many of them lie under the open sky (these come first)
+	var clear := 0            # how many of the trunks stand in plain view (these come first)
 	var wades: Array = []     # [in the shallows, facing the water]
 	var sands: Array = []     # on the beach
 	var muds: Array = []      # [at the water's edge, in the water]
@@ -1537,7 +1582,7 @@ func _survey_land() -> void:
 			var h := p + g * (-f + 0.9)
 			if h.x > 1.0 and h.y > 1.0 and h.x < Terrain.N - 1.0 and h.y < Terrain.N - 1.0 and terrain.tile(floori(h.x), floori(h.y)) == Terrain.JUNGLE and Terrain.water_dist(h.x, h.y) > 0.3 and Terrain.forest(h.x, h.y) > 0.2:
 				edges.append([Vector3(p.x, ground_y(p), p.y), Vector3(h.x, ground_y(h), h.y)])
-		elif f > 0.0 and f < 1.3 and trunks.size() < 30 and not seen.has(t) and terrain.has_trunk(t.x, t.y):
+		elif f > 0.0 and f < 1.3 and trunks.size() < 60 and not seen.has(t) and terrain.has_trunk(t.x, t.y):
 			seen[t] = true
 			var crowns := terrain._measure_crowns(t.y * Terrain.N + t.x)
 			if crowns.is_empty():
@@ -1546,7 +1591,13 @@ func _survey_land() -> void:
 			var foot := float(crowns[0][3])
 			var top := float(crowns[0][2])
 			var at: Vector2 = tr[0]
-			trunks.append([Vector3(at.x, foot, at.y), clampf(float(tr[1]), 0.04, 0.2), clampf((top - foot) * 0.4, 0.5, 1.2), t])
+			var bare := _bare(t.y * Terrain.N + t.x)   # (how much of the trunk the eye sees under its own crown)
+			var e := [Vector3(at.x, foot, at.y), clampf(float(tr[1]), 0.04, 0.2), clampf(bare if bare > 0.0 else (top - foot) * 0.4, 0.35, 1.2), t]
+			if _open_front(t) and bare >= 0.35:
+				trunks.push_front(e)   # (no tree between it and the eye: before those behind other crowns)
+				clear += 1
+			else:
+				trunks.append(e)
 	# the otters' way along the river: from each place in it, the others that can be swum to in a straight line
 	for i in runs.size():
 		var a: Vector3 = runs[i][0]
@@ -1586,7 +1637,7 @@ func _survey_land() -> void:
 	_hovers = hovers
 	(bands["kera"] as Band).spots = edges
 	(bands["pelanduk"] as Band).spots = edges
-	(bands["tupai"] as Band).spots = trunks
+	(bands["tupai"] as Band).spots = trunks.slice(0, clear) if clear >= 2 else trunks
 	(bands["biawak"] as Band).spots = banks.slice(0, sunny) if sunny >= 3 else banks
 	(bands["pucung"] as Band).spots = wades
 	(bands["ketam"] as Band).spots = crabs
@@ -2274,7 +2325,7 @@ func _squirrels(band: Band, dt: float) -> void:
 			c.state = "sit"
 			c.wait = 0.2 + c.ph
 	var cam := Vector3(1, 0, 1) if rig == null else rig.dir()
-	var front := atan2(-cam.z, -cam.x)   # the side of a trunk that the picture shows
+	var front := atan2(cam.z, cam.x)   # the side of a trunk that the picture shows (the eye is on the side of rising x and z)
 	var left := 0
 	for c in band.all:
 		if c.state == "away":
@@ -2325,7 +2376,7 @@ func _squirrels(band: Band, dt: float) -> void:
 		var flick := 0.25 * sin(clock * 16.0) if c.state == "sit" and fmod(clock + c.ph * 7.0, 3.0) < 0.5 else 0.0
 		var bs := Basis(n.cross(up), n, up) * Basis(Vector3.UP, flick)
 		c.pos = foot + n * (float(e[1]) + 0.014) + Vector3(0, c.aux.y, 0)
-		_show(band, c, 0, Transform3D(bs.scaled(Vector3(1.3, 1.3, 1.3)), c.pos))
+		_show(band, c, 0, Transform3D(bs.scaled(Vector3(1.6, 1.6, 1.6)), c.pos))
 	if left == 0:
 		band.state = "away"
 
