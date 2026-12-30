@@ -41,7 +41,7 @@ vec4 mirror(vec3 from, vec2 uv0, vec2 aside, mat4 view, mat4 proj, mat4 inv) {
 	float along = ray.y * proj[1][1] * 0.5;                  // up the screen, for each unit the ray goes
 	uv0.x += aside.x * proj[0][0] * 0.5;
 	float was = 0.0, h = 0.07;         // height of the ray over the water: small steps first, then longer ones
-	for (int i = 0; i < 12; i++) {
+	for (int i = 0; i < 9; i++) {
 		float t = h / up.y;
 		float v = uv0.y + along * t;
 		if (v > 1.0) break;                                  // out of the picture
@@ -69,7 +69,7 @@ vec4 mirror(vec3 from, vec2 uv0, vec2 aside, mat4 view, mat4 proj, mat4 inv) {
 			}
 		}
 		was = t;
-		h *= 1.42;
+		h *= 1.56;
 	}
 	return vec4(0.0);
 }
