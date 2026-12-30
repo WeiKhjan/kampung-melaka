@@ -164,7 +164,7 @@ static func playing(m: Node, ok: Callable) -> void:
 	for e: Dictionary in Festival.CAL:
 		var id := str(e["id"])
 		var here := {}
-		for q: Array in [[id, 0.13], [id, 0.24], [id, 0.33], [id, 0.5], [id + ":eve", 0.4], [id + ":eve", 0.5]]:
+		for q: Array in [[id, 0.02], [id, 0.13], [id, 0.24], [id, 0.33], [id, 0.5], [id + ":eve", 0.4], [id + ":eve", 0.5]]:
 			await stage(m, q[0], q[1])
 			for a: Festival.Act in f.acts.duplicate():   # (what follows on it, as the dance on the Sultan's walk)
 				var then: Variant = a.get("then")
@@ -204,14 +204,19 @@ static func playing(m: Node, ok: Callable) -> void:
 						wrong.append("%s (%d of %d lines)" % [d["key"], l.size(), say.size()])
 					if say.size() >= 3 and a_talk.is_empty() and d["two"][0].director != null and d["two"][1].director != null:
 						a_talk = {"feast": q[0], "hour": q[1], "at": at}
-		seen[id] = here.size()
+		seen[id] = here
 		if here.is_empty():
 			dumb.append(id)
 	L.lang = was
 	var each: PackedStringArray = []
+	var mute: PackedStringArray = []
 	for id: String in seen:
-		each.append("%s %d" % [id, int(seen[id])])
+		each.append("%s %d" % [id, seen[id].size()])
+		for t: Dictionary in SaysWhy.of(id):
+			if not seen[id].has("%s/%s" % [id, t["id"]]):
+				mute.append("%s/%s" % [id, t["id"]])
 	print("TALK why played: %d talks at the scenes of the feasts: %s" % [total, ", ".join(each)])
+	print("TALK why not come to in the staging: %s" % ", ".join(mute))
 	ok.call(dumb.is_empty(), "at every feast as the calendar plays it somebody explains something" + ("" if dumb.is_empty() else "; nobody at: " + ", ".join(dumb)))
 	ok.call(total > 0 and wrong.is_empty(), "every talk goes to its end, line after line, in turn, each for its full time" + ("" if wrong.is_empty() else ": " + ", ".join(wrong.slice(0, 8))))
 	ok.call(again == 0, "none comes a second time before all of its place have been heard")
@@ -297,6 +302,7 @@ static func pose(m: Node, spec: String) -> void:
 	f.snap_for = 3
 	await ReviewTalk._frames(m, 8)
 	var d := {}
+	var others := {}
 	var spots: Array = [m.rig.target]
 	for a: Festival.Act in f.acts:
 		spots.append(a.where())
@@ -312,11 +318,12 @@ static func pose(m: Node, spec: String) -> void:
 			if d.is_empty() or want == "" or str(d["talk"]["id"]) == want:
 				break
 			why.told[d["key"]] = [g.day, Luck.ms() / 1000.0, 1]
+			others[d["talk"]["id"]] = true
 			d = {}
 		if not d.is_empty():
 			break
 	if d.is_empty():
-		print("bad: nobody here can say %s" % spec)
+		print("bad: nobody here can say %s; what they can: %s" % [spec, ", ".join(others.keys())])
 		m.get_tree().quit()
 		return
 	var mid: Vector2 = (d["two"][0].pos + d["two"][1].pos) * 0.5
@@ -330,6 +337,14 @@ static func pose(m: Node, spec: String) -> void:
 		for k in 100:   # (time to turn to one another, and to the line that was asked for)
 			if int(why.on.get("k", 9)) < line:
 				why.on["left"] = 0.0
+				for e: Array in why.b.says:   # (the line before has gone by then)
+					e[2] = 0.0
+			elif not why.on.is_empty():   # (it stays up until the picture is taken, however slow this machine draws)
+				why.on["left"] = 5.0
+				for e: Array in why.b.says:
+					if why.holds(e[0]):
+						e[2] = 5.0
+						e[3] = 6.0
 			await m.get_tree().process_frame
 			if k > 40 and int(why.on.get("k", 9)) >= line and float(why.on.get("shown", 9.0)) > 0.7:
 				break

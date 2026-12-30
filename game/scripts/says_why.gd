@@ -33,7 +33,8 @@ extends RefCounted
 
 ## Names in "see" that nothing in the game bears yet:
 ##   gawai_gong   the late gong on the eve of Gawai, the headman raising the cup of long life
-const TO_COME: Array[String] = ["gawai_gong"]
+##   joss_...     the households at their burning paper in the seventh month, fold by fold (beside "paper_burn")
+const TO_COME: Array[String] = ["gawai_gong", "joss_feed", "joss_stir", "joss_fold", "joss_pray"]
 
 const TALKS := {
 	# ---------- Hungry Ghost month ----------
@@ -48,7 +49,7 @@ const TALKS := {
 			["为什么叫他们“好兄弟”？", "Why do you call them \"good brothers\"?", "Kenapa dipanggil \"saudara baik\"?"],
 			["叫得客气，是尊重。没有人惦记的，我们来惦记。", "It is a polite name. Nobody else remembers them, so we do.", "Itu panggilan hormat. Tiada orang mengenang mereka, jadi kami kenang."],
 		]},
-		{"id": "joss_paper", "see": ["paper_burn"], "say": [
+		{"id": "joss_paper", "see": ["paper_burn", "joss_feed", "joss_stir", "joss_fold"], "say": [
 			["为什么要烧这些纸？", "Why is the paper burnt?", "Kenapa kertas ni dibakar?"],
 			["烧给祖先，也烧给没有子孙的，愿他们那边什么都不缺。", "For our forebears, and for those with no children, so they want for nothing.", "Untuk nenek moyang, dan yang tiada waris, supaya cukup serba-serbi."],
 			["连不认识的也烧？", "Even for people you never knew?", "Untuk yang tak dikenali pun?"],
@@ -71,7 +72,7 @@ const TALKS := {
 			["先请看不见的客人，再请你我。来，坐后面。", "First for guests we cannot see, then for you and me. Come, sit behind.", "Tetamu yang tak nampak dulu, baru kita. Mari duduk di belakang."],
 			["坐后面也看得很清楚。", "One sees just as well from here.", "Dari belakang pun jelas."],
 		]},
-		{"id": "incense", "see": ["incense", "=ghost_table"], "say": [
+		{"id": "incense", "see": ["incense", "joss_pray", "=ghost_table"], "say": [
 			["门前为什么要插香？", "Why are joss sticks set before the door?", "Kenapa colok dicucuk di depan pintu?"],
 			["点一支香，是打个招呼，表示敬意。", "It is a way of greeting them, with respect.", "Itu cara kami menyapa mereka dengan hormat."],
 		]},
@@ -184,7 +185,7 @@ const TALKS := {
 			["为什么今晚大家一定要回家？", "Why must everyone be home tonight?", "Kenapa malam ni semua mesti balik?"],
 			["旧年最后一顿饭，要一家人一起吃，叫团圆饭。", "The last meal of the old year is for the whole family together.", "Makan malam terakhir tahun lama mesti dengan seisi keluarga."],
 			["那条鱼怎么没吃完？", "You haven't finished the fish.", "Kenapa ikan tu tak dihabiskan?"],
-			["故意的！“鱼”和“余”同音，留一点，年年有余。", "On purpose! \"Fish\" sounds like \"plenty left over\".", "Sengaja! Bunyi \"ikan\" sama dengan \"lebih\". Biar ada lebih tiap tahun."],
+			["故意的！“鱼”和“余”同音，留一点，年年有余。", "On purpose! In Chinese, \"fish\" sounds like \"some left over\".", "Sengaja! Dalam bahasa Cina, bunyi \"ikan\" macam \"ada lebih\"."],
 		]},
 		{"id": "clean", "at": "eve", "say": [
 			["屋子够干净了，还要扫？", "The house is clean already. Still sweeping?", "Rumah dah bersih. Masih nak sapu?"],
@@ -223,10 +224,10 @@ const TALKS := {
 		]},
 		{"id": "greens", "see": ["drum_lion", "=cai_qing", "=lion_drum"], "say": [
 			["狮子怎么会吃青菜？", "Since when do lions eat greens?", "Sejak bila singa makan sayur?"],
-			["这叫采青。“生菜”听起来像“生财”，它一吐，福气就分给大家。", "\"Lettuce\" sounds like \"making wealth\". The lion tosses it out to share.", "\"Salad\" berbunyi macam \"murah rezeki\". Daun ditabur, tuah dikongsi."],
+			["这叫采青。“生菜”像“生财”，它一吐，大家都有福。", "Its Chinese name sounds like \"making wealth\". The lion tosses it out to share.", "Nama Cinanya macam \"murah rezeki\". Daun ditabur, tuah dikongsi."],
 			["那我站近一点！", "I'll stand closer, then!", "Kalau begitu saya berdiri dekat sikit!"],
 		]},
-		{"id": "big_head", "see": ["buddha_tease"], "say": [
+		{"id": "big_head", "see": ["buddha_tease", "buddha_w"], "say": [
 			["那个笑眯眯的大头是谁？", "Who's that with the big smiling head?", "Siapa yang kepala besar tersengih tu?"],
 			["是大头佛。他拿扇子逗狮子，带它去找青菜。", "The Big-Head. With his fan he teases the lion along to the greens.", "Si Kepala Besar. Dengan kipas, dia mengusik singa sampai ke sayur."],
 			["狮子会生气吗？", "Doesn't the lion mind?", "Singa tu tak marah?"],
@@ -281,7 +282,7 @@ const TALKS := {
 			["那些糕点呢？", "And the cakes?", "Kuih-kuih tu pula?"],
 			["拜过了，一家人坐下来分着吃，像从前一样。", "Afterwards the family sits and shares them, as we used to.", "Selepas itu kami duduk makan bersama, macam dulu."],
 		]},
-		{"id": "together", "soft": true, "who": "gh", "say": [
+		{"id": "together", "soft": true, "say": [
 			["今天你们家来了好多人。", "So many of your family are here today.", "Ramai keluarga kamu datang hari ini."],
 			["远的近的都约好回来。看祖先，兄弟姐妹也见个面。", "They come from near and far. We visit our elders, and see one another too.", "Yang jauh pun pulang. Dapat ziarah, dapat jumpa adik-beradik."],
 		]},
@@ -675,8 +676,8 @@ const TALKS := {
 	],
 	# ---------- the Sultan's Birthday ----------
 	"sultan": [
-		{"id": "yellow", "who": "aa", "see": ["procession"], "say": [
-			["为什么只有那边撑黄伞？", "Why is the yellow parasol only over there?", "Kenapa payung kuning di sana saja?"],
+		{"id": "yellow", "who": "aa", "say": [
+			["为什么只有苏丹打黄伞？", "Why does only the Sultan have a yellow parasol?", "Kenapa hanya Sultan ada payung kuning?"],
 			["黄色是王家的颜色，别人不能随便穿出来。", "Yellow is the royal colour. The rest of us don't wear it in public.", "Kuning warna diraja. Orang lain tak boleh memakainya sesuka hati."],
 			["幸好我今天穿别的颜色。", "A good thing I'm not in yellow today.", "Nasib baik saya tak pakai kuning hari ini."],
 		]},
@@ -703,7 +704,7 @@ const TALKS := {
 		]},
 		{"id": "our_day", "who": "aa", "say": [
 			["君主生日，怎么全村都过节？", "It's his birthday. Why do we all have a feast?", "Hari jadi baginda, kenapa sekampung berpesta?"],
-			["他管的是大家的平安。他好，甘榜也安心。", "He keeps the peace for all of us. If he is well, we rest easy.", "Baginda menjaga keamanan kita. Baginda sihat, kita pun tenang."],
+			["苏丹守着大家的平安。苏丹安康，甘榜也安心。", "He keeps the peace for all of us. If he is well, we rest easy.", "Baginda menjaga keamanan kita. Baginda sihat, kita pun tenang."],
 		]},
 	],
 	# ---------- Sports Day ----------
