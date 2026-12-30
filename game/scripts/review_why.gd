@@ -103,7 +103,7 @@ static func _waits(t: Dictionary) -> bool:
 ## The meshes there are: the makers of ModelsStage and ModelsFest by name.
 static func _made() -> Dictionary:
 	var out := {}
-	for s: Script in [ModelsStage as Script, ModelsFest as Script]:
+	for s: Script in [ModelsStage as Script, ModelsFest as Script, ModelsTamil as Script]:
 		for f: Dictionary in s.get_script_method_list():
 			out[f["name"]] = true
 			out[str(f["name"]).trim_prefix("_")] = true
@@ -163,6 +163,9 @@ static func playing(m: Node, ok: Callable) -> void:
 	var g: Game = m.game
 	var f: Festival = g.fest
 	var why: FestTalk = m.walk.bubbles.why
+	f.events.forced = ""   # (the funeral of the part before is over, and its house speaks again)
+	f.events.now = {}
+	f.events.mourn.clear()
 	var was := L.lang
 	var dumb: PackedStringArray = []
 	var wrong: PackedStringArray = []

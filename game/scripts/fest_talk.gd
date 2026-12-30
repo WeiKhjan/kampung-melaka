@@ -26,7 +26,7 @@ const TURN := 0.95           # how far somebody seated turns (radians)
 ## What people do who can stop and turn to one another...
 const CALM: Array[String] = ["watch", "talk", "listen", "idle", "laugh", "clap", "greet", "wave", "point", "cheer", "sit", "eat", "fireworks_watch", "ph_watch"]
 ## ...those who go on with their work and only turn the head...
-const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard"]
+const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard", "tm_wait", "tm_warm", "tm_proud", "tm_eat", "tm_bite", "tm_kolam", "tm_drum"]
 ## ...and those who talk on the way.
 const WALKS: Array[String] = ["stroll", "walk", "lantern_walk", "banner_w", "kompang_walk", "gong_w", "drum_walk", "procession", "carry"]
 
@@ -274,11 +274,11 @@ static var _known := 0
 
 ## The thing itself, or one it carries.
 static func _is(n: Node3D, id: String) -> bool:
-	var many := ModelsStage._cache.size() + ModelsFest._cache.size()
+	var many := ModelsStage._cache.size() + ModelsFest._cache.size() + ModelsTamil._cache.size()
 	if many != _known:
 		_known = many
 		_names.clear()
-		for cache: Dictionary in [ModelsStage._cache, ModelsFest._cache]:
+		for cache: Dictionary in [ModelsStage._cache, ModelsFest._cache, ModelsTamil._cache]:
 			for k: Variant in cache:
 				_names[cache[k]] = str(k).get_slice(":", 0)
 	if n is MeshInstance3D and _names.get((n as MeshInstance3D).mesh, "") == id:

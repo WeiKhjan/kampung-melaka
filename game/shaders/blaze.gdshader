@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, world_vertex_coords, fog_disabled;
 // A small open fire in one draw (scripts/joss_fire.gd): tongues of flame that lick, part and tear off, sparks that whirl
 // up in the draught, and scraps of burnt paper that rise turning, lose their glow and sail away. Every vertex sits at the
-// foot of its piece; UV is the corner, UV2 = (its number 0..1, 0 flame / 1 spark / 2 scrap), COLOR.rg = half its size.
+// foot of its piece; UV is the corner, UV2 = (its number 0..1, 0 flame / 1 spark / 2 scrap / 3 the round of light
+// it lays on the ground by night), COLOR.rg = half its size.
 global uniform float wind_power;
 global uniform float night_glow;
 uniform float heat = 1.0;      // 0 out .. 1 burning well
@@ -37,6 +38,10 @@ void vertex() {
 		look = heat > 0.03 ? 1.0 : 0.0;
 		age = 0.0;
 		if (look == 0.0) p = VERTEX;
+	} else if (kind > 2.5) {
+		p += vec3(UV.x * 2.0 - 1.0, 0.0, UV.y * 2.0 - 1.0) * half_size.x;
+		look = night_glow * heat * (0.86 + 0.14 * vnoise(vec2(TIME * 2.7 + s, s)));
+		if (look < 0.01) p = VERTEX;
 	} else {
 		bool spark = kind < 1.5;
 		float rate = spark ? 0.62 + 0.3 * hash11(s) : 0.17 + 0.07 * hash11(s);
@@ -71,6 +76,10 @@ void fragment() {
 		c = mix(c, vec3(1.0, 0.86, 0.42), smoothstep(0.42, 0.85, d) * (1.0 - smoothstep(0.2, 0.75, q.y)));
 		ALBEDO = c * mix(1.35, 1.75, night_glow);
 		ALPHA = a * look * (0.86 - 0.4 * q.y) * smoothstep(0.0, 0.05, UV.y);
+	} else if (kind > 2.5) {
+		float r = 1.0 - min(length(UV * 2.0 - 1.0), 1.0);
+		ALBEDO = vec3(1.0, 0.6, 0.24);
+		ALPHA = r * r * look * 0.5;
 	} else {
 		float r = length(UV * 2.0 - 1.0);
 		if (kind < 1.5) {

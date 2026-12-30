@@ -775,6 +775,10 @@ func _ready() -> void:
 			await ReviewCourt.strip(self, arg("courtstrip"), arg("shot"))
 			get_tree().quit()
 			return
+		if arg("tamil") != "":   # review: the stories of the Tamil mornings, moment by moment (ReviewTamil)
+			await ReviewTamil.strip(self, arg("tamil"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("outline") != "":
 			await ReviewOutline.pictures(self, arg("outline"))
 			get_tree().quit()
