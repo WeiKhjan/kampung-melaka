@@ -24,7 +24,7 @@ many places". A reader from each community should still look over its texts.
 | Thaipusam | roots.gov.sg, Infopedia SIP_760 | The collection's text. |
 | Theemithi | roots.gov.sg, Infopedia SIP_762, BiblioAsia 18-3 | The collection's text. Infopedia tells of the trough of milk at the end and of the chief priest who crosses first. |
 | Deepavali | Infopedia SIP_559, Time Out Kuala Lumpur | The collection's text. |
-| Kaamatan | Wikipedia (Kaamatan), Malay Mail 2025/05/31 | Huminodun is a daughter in most tellings, a wife in some; the rice spirit's name is spelt in several ways. |
+| Kaamatan | Wikipedia (Kaamatan), Malay Mail 2025/05/31 | Huminodun is a daughter in most tellings, a wife in some; the rice spirit's name is spelt in several ways. The eve in the game follows what is told of Penampang (seven stalks, the rice bin); other districts have other ways, and the sources for each are in FEST_TALK.md. |
 | Gawai Dayak | Wikipedia (Gawai Dayak), Borneo Post 2023/07/09 | The offering (*miring*) is often on the eve. The evening in the game joins customs of several rivers, and the page says so; the number of plates and who drags the basket differ from house to house. |
 | Harvest Fair, Sports Day, Founding Day | the game's own days | Said to be the kampung's own; nothing real is claimed but the two dates of 31 August and 16 September. |
 | Malay wedding | roots.gov.sg (Malay Weddings), Infopedia SIP_73, BiblioAsia 17-2 | |

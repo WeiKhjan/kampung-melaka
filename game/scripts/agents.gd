@@ -2420,6 +2420,8 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 		return
 	u.lift = u.perch_y
 	u.anim = q.anim if b.id != "kandang" else ("walk" if PenBeast.walking_back(u, b) else PenBeast.shown(u, b, q.anim))   # with the pen's buffalo, or a chore without it
+	if q.anim == "harvest" and q.at == "ripe":   # with the sickle, or ear by ear with the knife in the palm
+		u.anim = AnimsRice.harvest_of(u.comm)
 	if q.turn or u.face != Vector2.ZERO:
 		_face(u, u.face, dt)
 	u.bt -= dt
