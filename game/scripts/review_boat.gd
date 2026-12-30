@@ -578,7 +578,9 @@ static func _two(m: Node) -> void:
 	var got := 0
 	var walkers: Array = []
 	var goals: Array = []
-	for round_ in 4:
+	for round_ in 12:   # (people are sent over until enough have crossed: not left to the day's comings and goings)
+		if tr.crossed >= 5:
+			break
 		var from := a if round_ % 2 == 0 else b
 		var to := b if round_ % 2 == 0 else a
 		var dest := BoatTrips.at_pier(to, BoatTrips.FOOT) - BoatTrips.dir_pier(to, Vector2(0, 1)) * 1.6
@@ -611,7 +613,7 @@ static func _two(m: Node) -> void:
 		arrived.call()
 		return tr.crossed >= 5)
 	got = arrived.call()
-	print("BOATTRIP across (the kampung's own comings and goings, and %d people sent over by hand, %d of whom were seen at their goal before they went about their day again): %d taken across by the boatman, %d went on by their own sampan; the longest wait %.1f s" % [sent, got, tr.crossed, tr.own_way, tr.waited_most])
+	print("BOATTRIP across (the kampung's own comings and goings, and %d people sent over by hand until enough had crossed): %d taken across by the boatman, %d went on by their own sampan; the longest wait %.1f s" % [sent, tr.crossed, tr.own_way, tr.waited_most])
 	_ok(tr.crossed >= 4 and tr.astray == 0, "%d were taken across in the boatman's boat and set ashore on the pier they were bound for" % tr.crossed)
 	_ok(tr.waited_most <= BoatTrips.WAIT_MOST, "nobody waited longer than %.0f s (%.1f)" % [BoatTrips.WAIT_MOST, tr.waited_most])
 	var lost := 0   # in a boat that does not know of them, or told off for a boat that has gone
@@ -622,19 +624,27 @@ static func _two(m: Node) -> void:
 	# rides for pleasure go on beside that: a party sent by hand rides to the other landing and back
 	tr.force = true
 	var r0: int = tr.rode[0] + tr.rode[1] + tr.rode[2]
+	await _until(m, 120.0, func() -> bool: return ba.state == "moor" and tr._room(ba) >= 3)   # (the boat in, and room in it)
 	var party := free_folk(g, 3, ba.berth)
+	for u: Agents.Unit in party:   # (they stand by the landing: nobody has to come from another bank)
+		u.pos = g.agents.clear_spot(BoatTrips.at_pier(a, BoatTrips.FOOT) - BoatTrips.dir_pier(a, Vector2(0, 1)) * (1.0 + 0.5 * party.find(u)))
+		u.path = PackedVector2Array()
 	var dbg := "shut '%s', the boat %s at_dest %s with %d, room %d; party:" % [tr.shut(), ba.state, str(ba.at_dest), ba.mem.size(), tr._room(ba)]
 	for u: Agents.Unit in party:
 		dbg += " %s age %d %.1f off, walk %.0f s;" % [u.state, u.age, u.pos.distance_to(ba.berth), g.path_time(u.pos, BoatTrips.at_pier(a, BoatTrips.FOOT))]
 	tr.send(a, party)
-	dbg += " joined %d" % ba.mem.size()
+	var joined := 0
+	for u: Agents.Unit in party:
+		joined += int(tr.of(u) != null)
+	dbg += " joined %d" % joined
+	_ok(party.size() >= 2 and joined == party.size(), "%d people by the landing are sent for a ride across, and all set out for the boat" % party.size())
 	var log := {"t": "", "s": ""}
 	var round_done := await _until(m, 240.0, func() -> bool:
 		var now := "%s%s %d" % [ba.state, "@" if ba.at_dest else "", ba.mem.size()]
 		if now != str(log["t"]):   # (what the boat did, for the line below should it not come home)
 			log["t"] = now
 			log["s"] += " | %.0f s %s" % [g.agents.clock, now]
-		return tr.rode[0] + tr.rode[1] + tr.rode[2] > r0 and ba.state == "moor")
+		return tr.rode[0] + tr.rode[1] + tr.rode[2] >= r0 + joined and ba.state == "moor")
 	var stood := tr.stuck_most
 	_ok(round_done, "a party for pleasure rode to the other landing and back%s" % ("" if round_done else " (%s%s)" % [dbg, str(log["s"])]))
 	_ok(stood < 30.0, "no boat lies waiting for another that waits for it (the longest any boat had something in its way: %.1f s)" % stood)
