@@ -17,6 +17,7 @@ extends RefCounted
 ##   "give"        seconds a hand-over takes (default 0.8)
 ##   "start", "stop"  points of the yard (Vector3) it is taken up from, and set down at. Without them it begins and
 ##                 ends in somebody's hands
+##   "ready"       from this second on it stands at its start and can be seen (default: from the beginning)
 ##   "by": true    `second` is when it has arrived, however many hands it goes through, and not when it sets out
 ## Several things may be on their way at once, a few people apart. Whoever is missing (a small kampung) is passed over.
 ## holder(c) says who has it, over(k) when it is through; every picture follows from the second alone (Tale.jump).
@@ -128,7 +129,7 @@ func lead(c: float) -> void:
 		if not n.known and c > n.t0 - (LEAD if n.o.get("by", false) else 0.0):
 			_plan(n)
 		if c < n.t0:
-			n.node.visible = n.o.has("start")
+			n.node.visible = n.o.has("start") and c >= float(n.o.get("ready", -1.0))
 			if n.o.has("start"):
 				n.node.position = n.o["start"]
 			continue

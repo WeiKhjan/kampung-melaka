@@ -13,6 +13,7 @@ static func make(m: Node, id: String) -> Festival.Act:
 	var f: Festival = m.game.fest
 	match id:
 		"eve", "ground": return LongMat.night(f)
+		"fire": return HarvestFire.evening(f, "iban")
 		"after": return LongMat.morning(f)
 		"before": return FestActs.worship(f, "iban", 10)
 	return null

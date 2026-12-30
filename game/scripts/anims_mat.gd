@@ -27,8 +27,10 @@ static func install() -> void:
 	Anim.register("mat_pole", {"fn": _pole, "len": 1.2, "stride": 0.17, "rate_max": 1.7, "pace": 0.2, "face": "calm"})
 	Anim.register("mat_fold", {"fn": _fold, "len": 1.4, "stride": 0.16, "rate_max": 1.6, "pace": 0.2, "items": {"both": "mat_folded"}, "face": "calm"})
 	Anim.register("gawai_gong", {"fn": _gong, "len": 2.6, "items": {"r": "gong_mallet"}, "face": "calm"})
+	Anim.register("mat_gong", {"fn": _gong, "len": 2.6, "items": {"r": "gong_mallet"}, "face": "calm"})   # (the same, before midnight and to the dance)
 	Anim.register("mat_rise", {"fn": _rise, "len": 3.0, "face": "happy"})
 	Anim.register("mat_invite", {"fn": _invite, "len": 3.0, "face": "happy"})
+	Anim.register("mat_warm", {"fn": AnimsTamil._warm, "len": 8.0, "face": "happy"})   # (hands held out to a fire, turned, rubbed)
 	Anim.register("mat_tumble", {"fn": _tumble, "len": 2.0, "lying": true, "face": "laugh"})
 
 ## Bends hips and back so far that the shoulders can reach q. `down`: how much lower the shoulders are than standing.

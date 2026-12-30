@@ -227,3 +227,24 @@ static func ranyai(b: MB) -> void:   # the little tree the first dance goes roun
 	for k in 7:
 		b.frond(0.13, 0.032, 0.45, 0, h, 0, TAU * k / 7.0, 0.8, Color(0.45, 0.62, 0.25), Color(0.85, 0.78, 0.3))
 	b.sway = 0.0
+
+# ---------- the fire of the harvest evening (HarvestFire) ----------
+
+static func pyre(b: MB) -> void:   # split wood laid like a tent over a cross of thicker pieces
+	for k in 9:
+		var a := TAU * k / 9.0 + 0.1 * sin(k * 2.3)
+		_rod(b, Vector3(cos(a) * 0.2, 0.0, sin(a) * 0.2), Vector3(-cos(a) * 0.02, 0.24 + 0.02 * (k % 3), -sin(a) * 0.02), 0.017, Color(0.4, 0.27, 0.18).darkened(0.1 * (k % 3)), MB.WOOD, 6, 0.012)
+
+static func woodpile(b: MB) -> void:   # what is still to be burnt
+	for row in 3:
+		for k in 4 - row:
+			var x := (k - (3 - row) * 0.5) * 0.062
+			_rod(b, Vector3(x, 0.03 + row * 0.052, -0.15 + 0.012 * ((k + row) % 3)), Vector3(x + 0.004, 0.03 + row * 0.052, 0.15), 0.028, Color(0.46, 0.32, 0.21).darkened(0.07 * ((k + row) % 3)), MB.WOOD, 7, 0.026)
+
+static func billet(b: MB) -> void:   # one log, held across the body
+	_rod(b, Vector3(-0.12, 0, 0), Vector3(0.12, 0.004, 0), 0.024, Color(0.46, 0.32, 0.21), MB.WOOD, 7, 0.021)
+
+static func brand(b: MB) -> void:   # a stick alight at one end
+	_rod(b, Vector3(-0.09, 0, 0), Vector3(0.1, 0.0, 0.03), 0.011, Color(0.36, 0.24, 0.16), MB.WOOD, 6, 0.013)
+	b.sph(0.017, 0.105, 0.002, 0.032, Color(1.0, 0.45, 0.08), MB.GLOW, Vector3.ONE, 7, 4)
+	b.cyl(0.0, 0.018, 0.07, 0.105, 0.0, 0.032, Staged.FLAME, MB.FIRE, 6)

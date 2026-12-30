@@ -577,6 +577,7 @@ func _new_day() -> void:
 	if not tomorrow.is_empty():
 		for p: Array in FestActs.plan(self, tomorrow["id"], true):
 			_plan.append([p[0], p[1], p[2], p[3] if p.size() > 3 else "", null, false])
+	LongMat.new_day(self)   # the mat of Gawai lies till the morning after
 	events.new_day()
 	g.kisah.plan_evening()   # the last evening of the kampung's own story has the evening before any show
 	threads.new_day()

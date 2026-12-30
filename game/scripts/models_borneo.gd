@@ -619,7 +619,7 @@ static func kaamatan(b: MB, lvl: int) -> void:
 		_plate(b, ox - 0.06, ty, oz + 0.15, 0.05, 1)
 		Props.sheaf(b, ox + 0.36, 0.012, oz + 0.34)
 		Props.sheaf(b, ox + 0.2, 0.012, oz + 0.42)
-	# dancing place: a mat, later the springy bamboo lansaran floor
+	# dancing place: a mat, later a low floor of split bamboo (not the sprung lansaran, which is of the Murut)
 	var lx := 1.42
 	if lvl == 1:
 		_mat(b, lx, 0.014, 2.52, 0.95, 0.6, MATC, RED.darkened(0.1))

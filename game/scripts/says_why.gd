@@ -33,9 +33,8 @@ extends RefCounted
 ## to go over, like the rest of the talk.
 
 ## Names in "see" that nothing in the game bears yet:
-##   gawai_gong   the late gong on the eve of Gawai, the headman raising the cup of long life
 ##   joss_...     the households at their burning paper in the seventh month, fold by fold (beside "paper_burn")
-const TO_COME: Array[String] = ["gawai_gong", "joss_feed", "joss_stir", "joss_fold", "joss_pray"]
+const TO_COME: Array[String] = ["joss_feed", "joss_stir", "joss_fold", "joss_pray"]
 
 const TALKS := {
 	# ---------- Hungry Ghost month ----------
@@ -600,6 +599,34 @@ const TALKS := {
 	],
 	# ---------- Gawai Dayak ----------
 	"gawai": [
+		{"id": "long_mat", "at": "eve", "see": ["mat_unroll", "mat_pat"], "say": [
+			["为什么要把席子一张接一张？", "Why join one mat to the next?", "Kenapa tikar disambung-sambung?"],
+			["每家门前都铺到，今晚全屋的人就坐在同一张席子上。", "So it runs past every door. Tonight the whole house sits on one mat.", "Supaya sampai ke setiap pintu. Malam ni seisi rumah duduk setikar."],
+		]},
+		{"id": "greed", "at": "eve", "who": "ka", "see": ["mat_drag"], "say": [
+			["他们为什么把破东西往篮子里丢？", "Why are they throwing old things into that basket?", "Kenapa barang buruk dibuang ke dalam bakul tu?"],
+			["连同贪心一起丢出去。心里还贪，节就过不好。", "That's greed, going out with them. A feast can't start with greed in the house.", "Tamak pun dibuang sekali. Kalau masih tamak, tak elok Gawai kita."],
+			["叔叔差点把好罐子也丢了！", "Uncle nearly threw in a good pot!", "Pak cik hampir buang periuk elok!"],
+			["高兴过了头。幸好婶婶看见。", "He got carried away. Lucky Auntie was watching.", "Terlebih seronok. Nasib baik mak cik nampak."],
+		]},
+		{"id": "plate_by_plate", "at": "eve", "who": "ka", "see": ["mat_fill"], "say": [
+			["他为什么一盘一盘慢慢放？", "Why does he fill the plates so slowly?", "Kenapa dia isi piring perlahan-lahan?"],
+			["招待谁都不能急。先敬看不见的，再请客人，最后才轮到我们。", "Nobody is served in a hurry. First those we can't see, then guests, then us.", "Melayan tak boleh gopoh. Dulu yang tak nampak, lalu tetamu, baru kita."],
+		]},
+		{"id": "seven", "at": "eve", "see": ["mat_fill"], "say": [
+			["为什么是七盘？", "Why seven plates?", "Kenapa tujuh piring?"],
+			["我们这里，过大节就摆七盘。别条河的人，数法也许不同。", "Here it is seven for a feast. Other rivers count in their own way.", "Di sini, tujuh untuk Gawai. Orang sungai lain ada kiraannya sendiri."],
+		]},
+		{"id": "one_cup", "at": "eve", "see": ["#mat_cup"], "say": [
+			["这么多人，怎么只有一个小杯？", "So many people, and just one little cup?", "Ramai begini, satu cawan kecil saja?"],
+			["这叫长寿水。一起沾过唇，心里的气就放下了。", "It's the water of long life. Share it, and old quarrels are laid down.", "Itu air panjang umur. Bila dikongsi, yang bermasam muka pun berbaik."],
+			["我也有份吗？", "Is there some for me?", "Saya pun dapat?"],
+			["有。你那杯是清水，祝福是一样的。", "There is. Yours is plain water, and the wish is the same.", "Dapat. Awak punya air kosong, doanya sama saja."],
+		]},
+		{"id": "one_dancer", "at": "eve", "see": ["ngajat"], "say": [
+			["怎么只有一个人跳？", "Why does only one of them dance?", "Kenapa seorang saja yang menari?"],
+			["这样大家才看得清他。下一个轮到你。", "So that we can all see him. Next, it's you.", "Supaya semua boleh tengok. Lepas ni giliran awak."],
+		]},
 		{"id": "miring", "at": "eve", "say": [
 			["今晚为什么要摆那么多小盘的食物？", "Why are so many little dishes set out tonight?", "Kenapa banyak piring kecil diatur malam ni?"],
 			["叫米令，献给神灵和祖先，谢谢他们照看今年的收成。", "It's miring, for the gods and our ancestors, in thanks for the harvest.", "Itu miring, untuk dewa dan nenek moyang, tanda syukur atas tuaian."],
@@ -650,6 +677,18 @@ const TALKS := {
 			["看稻子。哪间长屋的米进了仓，就轮到它请客。", "The rice does. When a longhouse has its rice in, it calls the guests.", "Padi yang tentukan. Bila padi dah disimpan, rumah itu menjemput tetamu."],
 			["那可以一间一间吃过去！", "Then one could eat from house to house!", "Bolehlah makan dari rumah ke rumah!"],
 			["你的肚子受得了就行。", "If your belly can bear it.", "Kalau perut awak tahan."],
+		]},
+	],
+	# ---------- the day after Gawai: the mat is rolled up ----------
+	"gawai_after": [
+		{"id": "rolled_up", "who": "ka", "say": [
+			["可以不要卷起来吗？", "Can't we leave the mat out?", "Tak boleh ke tikar ni dibiarkan?"],
+			["席子一卷，达雅节就过完了。明年再铺。", "Once it's rolled up, Gawai is over. We'll lay it again next year.", "Bila dah digulung, habislah Gawai. Tahun depan kita bentang lagi."],
+			["那我再坐一会儿。", "Then I'll sit on it a little longer.", "Kalau begitu, saya duduk sekejap lagi."],
+		]},
+		{"id": "gong_covered", "say": [
+			["锣为什么也盖起来了？", "Why is the gong covered as well?", "Kenapa gong pun ditutup?"],
+			["它也该歇一歇了。接下来，要想想田里的活。", "It has earned its rest. It's time to think of the fields again.", "Gong pun perlu berehat. Dah tiba masa kita ingat kerja ladang."],
 		]},
 	],
 	# ---------- the Harvest Fair ----------

@@ -74,6 +74,9 @@ static func _place(f: Festival, a: Gallery) -> void:
 	a.comms = IBAN
 	a.dress = "iban"
 	a.v = f.of(b) if b != null else f.open_ground(4, 3, f.hall_gate() + Vector2(0, 2), "longmat")
+	if b == null:   # nobody of the kampung walks over the mats
+		for k in 7:
+			a.keep.append([Vector2(0.35 + 0.45 * k, MAT_Z - 0.05), 0.42])
 	a.measure()
 
 ## From Festival, as every day begins: through the day of the feast the mat lies there, and the morning after it is
@@ -465,8 +468,8 @@ class Eve extends Gallery:
 		score["E"] = e
 		# the gong
 		var g1 := _gong_at() + Vector2(-0.2, 0.17)
-		score["G1"] = [_in("G1", n - 1), [PLATES - 3.0, "gawai_gong", {"to": g1, "a": 2.35}], [WALK - 1.6, "mat_pole", {"to": Vector2(x1 - 0.36, OUT_Z), "a": FestActs.LEFT}], [WALK + 13.0, "row_pass", {"to": g1, "a": 2.35}],
-			[GONG, "gawai_gong", {"a": 2.35}], [GONG + 7.0, "row_pass", {"a": 0.3}], [DANCE - 0.5, "gawai_gong", {"a": 2.35}]]
+		score["G1"] = [_in("G1", n - 1), [PLATES - 3.0, "mat_gong", {"to": g1, "a": 2.35}], [WALK - 1.6, "mat_pole", {"to": Vector2(x1 - 0.36, OUT_Z), "a": FestActs.LEFT}], [WALK + 13.0, "row_pass", {"to": g1, "a": 2.35}],
+			[GONG, "gawai_gong", {"a": 2.35}], [GONG + 7.0, "row_pass", {"a": 0.3}], [DANCE - 0.5, "mat_gong", {"a": 2.35}]]
 		score["G2"] = [_in("G2", n - 1), [PLATES - 1.0, "listen", {"to": _gong_at() + Vector2(-0.43, -0.05), "a": 0.5}], [WALK - 1.3, "mat_pole", {"to": Vector2(x1 - 0.1, OUT_Z - 0.04), "a": FestActs.LEFT}], [WALK + 14.4, "listen", {"to": _gong_at() + Vector2(-0.43, -0.05), "a": 0.5}],
 			[STROKE + 0.1, "row_pass", {"a": 1.3}], [CUP, "listen", {"a": 0.2}], [DANCE + 2.0, "clap", {"a": -0.4}]]
 
@@ -516,13 +519,13 @@ class Eve extends Gallery:
 		# what goes along the row: five bowls from the far end to the elder, later one cup the other way
 		pass_on_ = PassRow.new(self, ["E"] + row + ["A"])
 		for k in 5:
-			var way := {"by": true, "from": "A", "to": "E", "hold": 0.22, "give": 0.62, "start": deck_at(end + 0.2 + 0.082 * (k % 3), 0.034, 1.3 + 0.08 * (k / 3)), "stop": _bowl(k)}
+			var way := {"by": true, "ready": PLATES - 5.0 + 0.4 * k, "from": "A", "to": "E", "hold": 0.22, "give": 0.62, "start": deck_at(end + 0.2 + 0.082 * (k % 3), 0.034, 1.3 + 0.08 * (k / 3)), "stop": _bowl(k)}
 			var one := put(_one("food_bowl:%d" % k), 0, 0)
 			pass_on_.send(one, FIRST + ROUND * k + 0.1, way)
 		var does := {"H": "sip", "D1": "touch", "D2": "sip", "D3": "sip", "W": "touch", "U": "sip", "S": "sip"}
-		pass_on_.send(cup, CUP, {"from": "H", "to": "S", "hold": 1.0, "give": 0.85, "holds": {"H": 1.7, "U": 1.5, "S": 1.9, "D1": 0.8, "W": 0.8}, "does": does, "start": deck_at(float(seat["H"]) + 0.02, 0.03, 1.27), "stop": deck_at(float(seat["S"]) + 0.02, 0.03, 1.25)})
+		pass_on_.send(cup, CUP, {"from": "H", "to": "S", "hold": 1.0, "give": 0.85, "holds": {"H": 1.7, "U": 1.5, "S": 1.9, "D1": 0.8, "W": 0.8}, "does": does, "ready": STROKE + 3.0, "start": deck_at(float(seat["H"]) + 0.02, 0.03, 1.27), "stop": deck_at(float(seat["S"]) + 0.02, 0.03, 1.25)})
 		kids = PassRow.new(self, ["K1", "K2"])
-		kids.send(water, CUP + 1.5, {"all": "sip", "hold": 2.4, "give": 1.0, "start": deck_at(kid_x + 0.13, 0.034, 1.56), "stop": deck_at(kid_x + 0.33, 0.034, 1.57)})
+		kids.send(water, CUP + 1.5, {"all": "sip", "hold": 2.4, "give": 1.0, "ready": STROKE + 4.0, "start": deck_at(kid_x + 0.13, 0.034, 1.56), "stop": deck_at(kid_x + 0.33, 0.034, 1.57)})
 		if not Prefs.low:
 			var n := Node3D.new()
 			put(n, _tip_x(), 1.9)
@@ -550,6 +553,7 @@ class Eve extends Gallery:
 	func stage(c: float, dt: float) -> void:
 		if road == null or not is_instance_valid(road):
 			return
+		topic = "mat_cup" if c > CUP - 1.0 and c < DANCE else "mat"   # (what is talked of: SaysWhy)
 		_mats(c, dt)
 		_greed(c, dt)
 		_seven(c)
@@ -827,10 +831,10 @@ class Eve extends Gallery:
 	# ---------- the gong ----------
 
 	func _midnight(c: float, dt: float) -> void:
-		var s := since("G1", "gawai_gong")
+		var s := maxf(since("G1", "gawai_gong"), since("G1", "mat_gong"))
 		var amp := 0.0
 		if s >= 0.0:
-			var big := c >= GONG - 0.05 and c < GONG + 7.0
+			var big := since("G1", "gawai_gong") >= 0.0
 			var boss := gong.transform * Vector3(0, -ModelsMat.GONG_CORD - ModelsMat.GONG_R, 0.05)
 			aim("G1", boss)
 			cue("G1", Vector3(s, 0, 1.0 if big else 0.0))
