@@ -136,7 +136,7 @@ static func _bowl(b: MB, x: float, y: float, z: float, r: float, col: Color, mat
 		b.sph(r * 0.86, x, y + r * 0.72, z, fill, MB.EARTH, Vector3(1, heap, 1), 7, 4, 0.22, int(x * 97.0))
 		b.pattern(fine, 2.0)
 	else:
-		_disc(b, x, y + r * 0.76, z, r * 0.88, fill, MB.COL, 9)
+		_disc(b, x, y + r * 0.75 + 0.002, z, r * 0.88, fill, MB.COL, 9)
 
 ## Flat dish.
 static func _dish(b: MB, x: float, y: float, z: float, r: float, col := BRASS, mat := MB.GOLD) -> void:
@@ -518,7 +518,7 @@ static func feast_raya(b: MB) -> void:
 	# rendang and curries
 	_pot(b, 0.29, y, -0.13, 1.15, CLAY, MB.CLAY, Color(0.36, 0.17, 0.07))
 	b.sph(0.045, 0.29, y + 0.112, -0.13, Color(0.42, 0.2, 0.08), MB.PEEL, Vector3(1, 0.4, 1), 6, 3, 0.5, 3)
-	_bowl(b, 0.42, y + 0.003, 0.0, 0.06, Color(0.93, 0.93, 0.92), MB.GLAZE, Color(0.95, 0.68, 0.16))
+	_bowl(b, 0.42, y, 0.0, 0.06, Color(0.93, 0.93, 0.92), MB.GLAZE, Color(0.95, 0.68, 0.16))
 	_bowl(b, 0.29, y, 0.04, 0.05, Color(0.93, 0.93, 0.92), MB.GLAZE, Color(0.75, 0.13, 0.06))
 	# kuih in many colours
 	_dish(b, 0.15, y, 0.19, 0.085)

@@ -2631,7 +2631,8 @@ static func _h_jalan(b: MB, lvl: int) -> void:
 			var z: float = gz + jit.call(k + 20, 0.09) - 0.045
 			var r: float = (0.085 if lvl == 1 else 0.125) + jit.call(k + 40, 0.025)
 			var col := Color(0.72, 0.66, 0.55) if lvl == 1 else Color(0.8, 0.74, 0.62)
-			b.cyl(r * 0.9, r, 0.03 if lvl == 1 else 0.036, x, 0.0, z, col.darkened(jit.call(k + 60, 0.22)), MB.DRESSED, 5 + k % 2, Vector3(0, jit.call(k + 80, TAU), 0), 0.3)
+			# (paving stones that touch lie a little higher or lower than each other: level, their edges would flicker)
+			b.cyl(r * 0.9, r, 0.03 if lvl == 1 else 0.033 + (k * 3 % 7) * 0.0012, x, 0.0, z, col.darkened(jit.call(k + 60, 0.22)), MB.DRESSED, 5 + k % 2, Vector3(0, jit.call(k + 80, TAU), 0), 0.3)
 		return
 	b.box(0.84, 0.034, 0.84, 0.5, 0.0, 0.5, Color(0.72, 0.38, 0.27), MB.BRICK, Vector3.ZERO, 0.0)
 	for k in 28:   # kerb

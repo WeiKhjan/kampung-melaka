@@ -190,16 +190,16 @@ const WORK := {
 	"busut": [
 		["stack_billets 6.9 0.32,1.34 f121 prop=none at=stack", "tend_mound 8 0.32,1.25 f115 prop=none at=tend", "draw_charcoal 6.4 0.7,1.64 f90 prop=none at=draw"],
 		["stack_billets 6.9 1.65,1.45 f230 prop=none at=stack", "tend_mound 8 1.58,1.44 f227 prop=none at=tend", "wipe_brow 2.4 f140 at=tend", "water_plants 5.2 1.45,1.35 f304 at=draw", "wipe_brow 2.4 f120 at=draw"],
-		["idle 2 0.5,1.74 f150 go=carry load=cargo_kayu at=stack", "tend_mound 8 1.33,1.62 f204 prop=none at=tend", "drink 4.2 1.52,0.76 f40 at=draw", "idle 3 f60 at=draw"],
-		["idle 2 0.44,1.02 f100 go=carry load=cargo_kayu at=stack", "sit_floor 8 1.2,0.8 f30 at=tend", "idle 2 1.6,1.7 f100 go=carry load=cargo_arang at=draw", "wipe_brow 2.4 f60 at=draw"],
+		["idle 2 0.5,1.74 f150 go=carry load=cargo_kayu at=stack", "tend_mound 8 1.33,1.62 f204 prop=none at=tend", "drink 4.2 1.66,0.62 f40 at=draw", "idle 3 f60 at=draw"],
+		["idle 2 0.44,1.02 f100 go=carry load=cargo_kayu at=stack", "sit_floor 8 1.5,0.62 f30 at=tend", "idle 2 1.6,1.7 f100 go=carry load=cargo_arang at=draw", "wipe_brow 2.4 f60 at=draw"],
 	],
 	# The Fibre Shelter: bark is peeled off a length of terap (the first half of a batch) and beaten flat (the second),
 	# while a workmate combs leaf fibre clean under a blade. The places are ModelsCloth's (AT_PEEL, AT_BEAT, AT_COMB).
 	"pondok_serat": [
 		["peel_bark 13 0.36,1.16 f90 prop=none at=peel", "beat_bark 9.6 0.62,1.56 f0 prop=none at=beat", "wipe_brow 2.4 f50 at=beat"],
-		["comb_fibre 12.8 1.52,1.08 f0 prop=none", "drink 4.2 1.18,1.42 f40", "comb_fibre 12.8 1.52,1.08 f0 prop=none", "check_padi 3.8 1.2,1.4 f50 prop=none"],
+		["comb_fibre 12.8 1.52,1.08 f0 prop=none", "drink 4.2 1.18,1.42,0.05 f40", "comb_fibre 12.8 1.52,1.08 f0 prop=none", "check_padi 3.8 1.2,1.4,0.055 f50 prop=none"],
 		["twist_yarn 12.8 0.72,0.62,0.05 f40", "idle 2.5 1.1,1.5 f60 go=carry load=cargo_serat", "talk 4.8 f30"],
-		["sweep 6.4 1.0,1.52 f60", "sit_floor 9 0.5,0.62,0.05 f30", "idle 2.5 1.2,0.86 f60 go=carry load=cargo_serat"],
+		["sweep 6.4 1.0,1.52 f60", "sit_floor 9 0.5,0.62,0.05 f30", "idle 2.5 1.1,1.6 f60 go=carry load=cargo_serat"],
 	],
 	# The Weaving House: all of it on the open verandah (floor 0.3). Fibre is rolled and spun into yarn; then the cloth is
 	# woven on a loom tied to a post of the house and to the weaver's back (ModelsCloth.AT_WEAVE, AT_SPIN, AT_TWIST).
@@ -224,7 +224,7 @@ const WORK := {
 	"relau": [
 		["blow_bellows 12 0.725,1.304,0.12 f110 prop=none at=blow", "pour_tin 10.8 1.14,1.79 f90 prop=none at=pour"],
 		["stack_tin 12 1.22,1.84 f90 prop=none at=blow", "pan 8 0.41,1.35 f270 prop=none at=pour"],
-		["pan 8 0.41,1.7 f270 prop=none at=blow", "wipe_brow 2.4 f40 at=blow", "idle 2 1.3,1.12 f200 go=carry load=cargo_arang at=pour", "wipe_brow 2.4 0.8,1.1 f60 at=pour"],
+		["pan 8 0.41,1.7 f270 prop=none at=blow", "wipe_brow 2.4 f40 at=blow", "idle 2 1.45,1.5 f240 go=carry load=cargo_arang at=pour", "wipe_brow 2.4 1.5,1.62 f240 at=pour"],
 		["idle 2 0.5,1.95 f200 go=carry load=cargo_bijih at=blow", "sweep 6.4 1.6,1.15 f70 at=blow", "count 6 1.8,1.72 f300 prop=none at=pour"],
 	],
 	# The Armourer's Shed. A hide is scraped, the plates are laced on, the cuirass is fitted on its post; meanwhile the
