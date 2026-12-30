@@ -52,12 +52,24 @@ static func check(m: Node) -> void:
 		if not code.contains("season."):
 			print("bad: ", path, " does not read the year")
 			bad += 1
+	# The shader turns what is green up to a limit, step(v_mat, limit), and the rice is marked just above it. The limit is
+	# read from the shader itself: every kind of surface has to lie below it, leaves (MB.LEAF, the last kind) too, and
+	# the rice alone above it.
+	var ink := FileAccess.get_file_as_string("res://shaders/diorama_inc.gdshaderinc")
+	var line := RegEx.create_from_string("(?m)^\\s*float leafy = .* \\* step\\(v_mat, ([0-9.]+)\\);").search_all(ink)
+	var limit := float(line[0].get_string(1)) if line.size() == 1 else -1.0
+	for l: String in ink.split("\n"):   # nothing takes a colour from the year past that limit
+		if (l.contains("season.x") or l.contains("season.y")) and not l.strip_edges().begins_with("//") and not l.contains("leafy"):
+			limit = -1.0
+	if MB.LEAF >= limit:
+		print("bad: the leaves would not turn with the year, or the shader has no one limit for it: %.1f" % limit)
+		bad += 1
 	var rice := Models.mesh("rice")
-	var marked := true
+	var marked := rice.get_surface_count() > 0
 	for s in rice.get_surface_count():
 		for uv: Vector2 in rice.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV2]:
-			marked = marked and uv.x > MB.LEAF + 0.5
-	if not marked or not FileAccess.get_file_as_string("res://shaders/diorama_inc.gdshaderinc").contains("step(v_mat, 21.5)"):
+			marked = marked and uv.x > MB.LEAF + 0.5 and uv.x > limit
+	if not marked or limit < 0.0:
 		print("bad: the rice would change colour with the time of year: its colour must tell its growth only")
 		bad += 1
 

@@ -24,7 +24,24 @@ const GLAZE := 17.0     # glossy glazed ceramic
 const FLAME := 18.0     # a free-standing flame: drawn like FIRE, and not drawn at all while the building's fire is out
 const SKIN := 19.0      # soft reflected light on faces, no painted grain
 const CRAG := 20.0     # weathered bedrock and boulders
-const LEAF := 21.0     # routed to the double-sided surface, keep last
+# The fine surfaces: what each is for, and how large its pattern is, stands in docs/SURFACES.md (21 and 22 are left free)
+const COTTON := 23.0    # plain handwoven cloth: warp, weft and slubs (cotton, bark cloth)
+const STRIPE := 24.0    # the same with stripes along v, in tones of its own colour (lurik)
+const CHECK := 25.0     # the same with checks (kain pelikat)
+const SILK := 26.0      # plain silk: a close twill with a lustre
+const HAIR := 27.0      # combed hair, strands along v
+const FUR := 28.0       # short hair of animals, lying along v
+const FEATHER := 29.0   # lapped feathers, tips toward lower v
+const SCALE := 30.0     # lapped scales (fish, naga), tips toward lower v
+const LEATHER := 31.0   # tanned leather; pale colours are a scraped drum skin
+const CLAY := 32.0      # unglazed earthenware with the rings of the wheel (GLAZE: glazed ware)
+const BAMBOO := 33.0    # round: a culm with nodes along v; flat: split culms side by side along u. Cane too
+const ROPE := 34.0      # twisted strands: rope, rattan and cane bindings
+const SACK := 35.0      # coarse open weave: sacking, coir
+const NET := 36.0       # knotted net, painted dark behind
+const PEEL := 37.0      # waxy skin of fruit and vegetables
+const IRON := 38.0      # forged iron with hammer marks (GOLD: burnished metal, bright blades)
+const LEAF := 100.0     # this and above goes to the double-sided surface: keep it last
 
 class Buf:
 	var v := PackedVector3Array()
@@ -41,6 +58,7 @@ var _lamps := PackedInt32Array()   # start of each glowing primitive in the soli
 var leaf := Buf.new()
 var base := Transform3D.IDENTITY
 var _walls: Array = []   # large upright boxes of this mesh, see _join
+var grain := 1.0   # how fine the kinds from COTTON on are drawn on a lathe, tube, torus or cyl (figures: 1.6, as Chars.Loft)
 var sway := 0.0  # 0..1 wind sway baked into vertex alpha for following primitives
 
 static var mat_solid: ShaderMaterial
@@ -77,6 +95,35 @@ func at(x := 0.0, y := 0.0, z := 0.0, ry := 0.0, s := 1.0) -> MB:
 func reset() -> MB:
 	base = Transform3D.IDENTITY
 	sway = 0.0
+	return self
+
+## Where the pattern of the next primitives begins, for pattern().
+func mark() -> int:
+	return solid.v.size()
+
+## Changes the pattern on everything solid added since mark(): k times as fine (patterns are drawn at the size they have on
+## a house: on something small in the hand 1.5 to 3 suits), turned = running the other way (u and v exchanged),
+## back = pointing the other way along v (feathers, scales).
+func pattern(from: int, k := 1.0, turned := false, back := false) -> MB:
+	for i in range(from, solid.v.size()):
+		var q := solid.uv[i] * k
+		var e := solid.uv2[i].y
+		if e < 0.0 and (k != 1.0 or turned or back):   # the size of the face travels with it, or its rims would land inside it
+			var n := int(-e)
+			var kind := n / 4194304
+			var a := (n / 2048) % 2048
+			var b := n % 2048
+			if back and not (a == EDGE_NONE and b == EDGE_NONE):
+				kind = 0   # (a face numbered backwards has no rims)
+			var r := sqrt(k)
+			a = a if a == EDGE_NONE else mini(int(a * r + 0.5), EDGE_NONE)
+			b = b if b == EDGE_NONE else mini(int(b * r + 0.5), EDGE_NONE)
+			if turned and kind == 2:
+				kind = 0   # (a strip has its rims along one axis only)
+			solid.uv2[i].y = 0.0 if kind == 0 else -float((kind * 2048 + (b if turned and kind == 1 else a)) * 2048 + (a if turned and kind == 1 else b))
+		if turned:
+			q = Vector2(q.y, q.x)
+		solid.uv[i] = Vector2(q.x, -q.y) if back else q
 	return self
 
 func _buf(mat: float) -> Buf:
@@ -252,6 +299,7 @@ func box(w: float, h: float, d: float, x: float, y: float, z: float, col: Color,
 
 ## Cylinder / cone anchored at its bottom centre (rt = top radius, rb = bottom radius). Thick ones have a rounded rim.
 func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Color, mat := COL, seg := 8, rot := Vector3.ZERO, shade := 0.22) -> MB:
+	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var rm := maxf(rt, rb)
@@ -275,7 +323,7 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 		b.n.append(nn); b.n.append(nn)
 		b.c.append(dark); b.c.append(lite)
 		var u := circ * s / seg
-		b.uv.append(Vector2(u, 0)); b.uv.append(Vector2(u, h - c))
+		b.uv.append(Vector2(u, 0) * gr); b.uv.append(Vector2(u, h - c) * gr)
 		b.uv2.append(m2); b.uv2.append(m2)
 	for s in seg:
 		var a0 := i0 + s * 2
@@ -287,7 +335,7 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 			var e0 := b.v.size()
 			for s in seg + 1:
 				b.v.append(t * Vector3(un[s].x * rc, h, un[s].y * rc)); b.n.append(nt); b.c.append(lite)
-				b.uv.append(Vector2(circ * s / seg, h)); b.uv2.append(m2)
+				b.uv.append(Vector2(circ * s / seg, h) * gr); b.uv2.append(m2)
 			for s in seg:
 				var a0 := i0 + s * 2 + 1
 				b.idx.append(a0); b.idx.append(e0 + s + 1); b.idx.append(e0 + s); b.idx.append(a0); b.idx.append(a0 + 2); b.idx.append(e0 + s + 1)
@@ -523,6 +571,7 @@ func _shaded(col: Color, k: float) -> Color:
 ## For jars, turned posts, finials, domes, lanterns, drums, tree trunks with a flare.
 ## Set refine to false for a finished silhouette whose exact rings matter, such as the inside of a jar.
 func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color, mat := COL, seg := 10, rot := Vector3.ZERO, shade := 0.25, refine := true) -> MB:
+	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var m2 := Vector2(mat, 0)
@@ -559,7 +608,7 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 			b.v.append(t * Vector3(un[s].x * p.x, p.y, un[s].y * p.x))
 			b.n.append((t.basis * Vector3(un[s].x * nr.x, nr.y, un[s].y * nr.x)).normalized())
 			b.c.append(cc)
-			b.uv.append(Vector2(TAU * rmax * s / seg, run)); b.uv2.append(m2)
+			b.uv.append(Vector2(TAU * rmax * s / seg, run) * gr); b.uv2.append(m2)
 	var w := seg + 1
 	for k in n - 1:
 		for s in seg:
@@ -574,6 +623,7 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 ## Round bar swept along a list of points: ropes, railings, branches, curved beams, tusks.
 ## r1 < 0 keeps the radius constant; otherwise it tapers from r0 to r1.
 func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, r1 := -1.0, shade := 0.2, caps := true) -> MB:
+	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var m2 := Vector2(mat, 0)
 	if mat < LEAF:
@@ -601,7 +651,7 @@ func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, 
 			b.v.append(base * (pts[k] + o * r))
 			b.n.append((base.basis * o).normalized())
 			b.c.append(_shaded(col, 1.0 - shade * (0.5 - o.y * 0.5)))
-			b.uv.append(Vector2(TAU * r0 * s / seg, run)); b.uv2.append(m2)
+			b.uv.append(Vector2(TAU * r0 * s / seg, run) * gr); b.uv2.append(m2)
 	var w := seg + 1
 	for k in n - 1:
 		for s in seg:
@@ -622,6 +672,7 @@ func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, 
 
 ## Ring lying flat (axis = y) centred at (x,y,z): well rims, wheels, wreaths, hoops. arc < TAU gives an arch piece.
 func torus(big_r: float, r: float, x: float, y: float, z: float, col: Color, mat := COL, seg := 14, sides := 6, rot := Vector3.ZERO, arc := TAU, shade := 0.22) -> MB:
+	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var m2 := Vector2(mat, 0)
@@ -638,7 +689,7 @@ func torus(big_r: float, r: float, x: float, y: float, z: float, col: Color, mat
 			b.v.append(t * (c * big_r + o * r))
 			b.n.append((t.basis * o).normalized())
 			b.c.append(_shaded(col, 1.0 - shade * (0.5 - sin(ph) * 0.5)))
-			b.uv.append(Vector2(arc * big_r * k / seg, TAU * r * s / sides)); b.uv2.append(m2)
+			b.uv.append(Vector2(arc * big_r * k / seg, TAU * r * s / sides) * gr); b.uv2.append(m2)
 	var w := sides + 1
 	for k in seg:
 		for s in sides:

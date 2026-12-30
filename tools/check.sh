@@ -16,7 +16,7 @@
 #   --no-import       the game has been imported already
 #   --list [group]    the names, one to a line, and nothing else
 #
-# Needs Godot 4.6.3 as "godot" or in $GODOT, and node for the check "saves". Ends with 0 only if every check passed.
+# Needs Godot 4.6.3 as "godot" or in $GODOT, node for the check "saves" and xvfb for "surfaces". Ends with 0 only if every check passed.
 # To pass, a check has to say itself that all is well at its end; an error in a script or a line that begins with "bad:"
 # fails it whatever it says. Nothing is skipped, and nothing is tried a second time to make it pass.
 set -u
@@ -25,9 +25,9 @@ export GODOT=${GODOT:-godot}
 
 # --check=NAME in the game, one after the other as a player would do it. The long ones first, so that none is left alone at the end.
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
-	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip sitback"
+	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife sitback"
 # tools/test_NAME.gd
-TESTS="font sound models motion weather rendering saves places boats cabaran"
+TESTS="font sound models motion weather rendering saves places boats cabaran surfaces"
 # visitors at each of the eleven places
 TOURS="tours-0 tours-1 tours-2 tours-3 tours-4 tours-5 tours-6 tours-7 tours-8 tours-9 tours-10"
 # the auto-player: 40 minutes of a new kampung, and the five short runs
@@ -48,10 +48,10 @@ names() {
 	done | tr ' ' '\n'
 }
 
-# How one is started and how it ends: sets ENGINE (before --path), ARGS (after --), WELL (the line it must end with) and
+# How one is started and how it ends: sets ENGINE (before --path), SCREEN (1: not without a screen), ARGS (after --), WELL (the line it must end with) and
 # WRONG (what must not be in its log).
 how() {
-	ENGINE=() ARGS=(--fresh) WELL="" LIMIT=900 WRONG='SCRIPT ERROR|SHADER ERROR|Parse Error|^bad:' STEP=$PACE
+	SCREEN=0 ENGINE=() ARGS=(--fresh) WELL="" LIMIT=900 WRONG='SCRIPT ERROR|SHADER ERROR|Parse Error|^bad:' STEP=$PACE
 	local up; up=$(echo "$1" | tr '[:lower:]' '[:upper:]')
 	case $1 in
 		font) ENGINE=(--script ../tools/test_font.gd); WELL='Font checks finished with 0 failures$' ;;
@@ -65,6 +65,7 @@ how() {
 		places) ENGINE=(--script ../tools/test_places.gd); ARGS=(); WELL='Place checks finished with 0 failures$' ;;
 		boats) ENGINE=(--script ../tools/test_boats.gd); ARGS+=(--site=6); WELL='boats: 0 failed' ;;
 		cabaran) ENGINE=(--script ../tools/test_cabaran.gd); ARGS=(); WELL='Cabaran checks finished with 0 failures$' ;;
+		surfaces) SCREEN=1; ENGINE=(--script ../tools/test_surfaces.gd); WELL='Surfaces checks finished with 0 failures$' ;;   # (what the shader draws can only be seen on a screen: a virtual one)
 		tours-*) ENGINE=(--script ../tools/test_tours.gd); ARGS+=(--site="${1#tours-}"); WELL='Tour checks finished with 0 failures$' ;;
 		play) ARGS+=(--bot=2400 --speed=20); WELL='done q_ist2' ;;
 		run-*) ARGS+=(--run="${1#run-}" --bot=2300 --speed=20); WELL="^RUN ${1#run-} " ;;
@@ -92,7 +93,12 @@ play() {   # name, log
 	if [ "$PACE" != real ]; then
 		ENGINE=(--fixed-fps "$STEP" ${ENGINE[@]+"${ENGINE[@]}"}); ARGS+=(--steady="$STEP")
 	fi
-	XDG_DATA_HOME="$home" timeout "$LIMIT" "$GODOT" --headless --path game --audio-driver Dummy ${ENGINE[@]+"${ENGINE[@]}"} -- \
+	local on=("$GODOT" --headless)
+	if [ "$SCREEN" = 1 ]; then
+		on=(xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --resolution 640x360)
+		export LIBGL_ALWAYS_SOFTWARE=1
+	fi
+	XDG_DATA_HOME="$home" timeout "$LIMIT" "${on[@]}" --path game --audio-driver Dummy ${ENGINE[@]+"${ENGINE[@]}"} -- \
 		${ARGS[@]+"${ARGS[@]}"} --seed="$SEED" > "$2" 2>&1
 	rc=$?
 	[ -n "$server" ] && kill "$server"
