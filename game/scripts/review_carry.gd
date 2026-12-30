@@ -196,7 +196,7 @@ static func _shown(u: Agents.Unit) -> String:
 	var rig: Anim.Rig = u.node.get_meta(&"rig")
 	if u.beat != null and u.beat.load.begins_with("cargo_") and u.state in Agents.BEATING:
 		return ""   # (a tray taken across the yard at work: part of the beat, not a haul)
-	for k: int in [2, 3, 5]:
+	for k: int in [2, 3, 5, 4]:   # (both hands, the head, the shoulder; and the back: the baskets of Kadazan-Dusun and Iban carriers)
 		if rig.fixed[k].begins_with("cg:"):
 			return rig.fixed[k].substr(3)
 	return ""
