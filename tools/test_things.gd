@@ -88,7 +88,8 @@ func _run() -> void:
 	_look("boats", "oar", ModelsBoats.oar())
 	for v in 2:
 		_look("boats", "lighter", ModelsBoats.lighter(v), str(v))
-	var wares := {"basket": true}
+	_look("boats", "bamboo raft", ModelsBoats.bamboo_raft())
+	var wares := {"basket": true, "jar": true, "jar:1": true}
 	for l: Array in Lighters.WARES.values():
 		for id: String in l:
 			wares[id] = true

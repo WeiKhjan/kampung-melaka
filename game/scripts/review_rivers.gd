@@ -48,7 +48,7 @@ static func pose_raft(m: Node) -> void:
 	var r := g.market_raft
 	if r.market() == null:
 		ReviewBoat._put(m, "tukar")
-	var ok := r.start(true)
+	var ok := await r.start(true)
 	print("RAFT %s; market %s; %s" % [ok, r.market().id if r.market() != null else "none", r._none])
 	if not ok:
 		print("RAFT ", "\n     ".join(r.note))
@@ -140,7 +140,7 @@ static func check(m: Node) -> void:
 		await _no_room(m)
 	if part in ["", "long", "raft"]:
 		_where()
-		for id: String in BoatTrips.RIVERS if part != "raft" else {"rajang": []}:
+		for id: String in BoatTrips.RIVERS:
 			await _river(m, id)
 	Engine.time_scale = 1.0
 	Lighters.off = false
@@ -470,7 +470,7 @@ static func _river(m: Node, id: String) -> void:
 	_ok(tr.shallow <= 0.0 and tr.astray == 0 and tr.on_shift == 0, "%s: the boat kept to the water, and no worker on shift was taken" % id)
 	if id == "kinabatangan":
 		await _meet(m)
-	_raft_way(g, id)
+	await _raft_way(g, id)
 	if id == "rajang":   # saved while they are out
 		tr.send(bt.pier, ReviewBoat.free_folk(g, 3, bt.berth))
 		var out := await ReviewBoat._until(m, 150.0, func() -> bool: return bt.state == "out" and bt.s > 1.0)
@@ -543,7 +543,7 @@ static func _raft_way(g: Game, id: String) -> void:
 	if r.market() == null:
 		print("RIVERS   %s: no ground for a market" % id)
 		return
-	var p := r.plan(r.market())
+	var p := await r.plan(r.market())
 	if p.is_empty():
 		print("RIVERS   %s: no market raft here: %s" % [id, r._none])
 		return

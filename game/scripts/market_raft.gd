@@ -58,6 +58,11 @@ var eye := VisibleOnScreenNotifier3D.new()
 var force := false             # pictures and checks: now, whatever the hour
 var _day := -1
 var _seen_at := Vector2.INF
+var _looking := false
+var _plan := {}                # the way as it was found, and for what: it is looked for once a day
+var _plan_for := []
+var _tight := {}
+var _shut := {}                # half tiles a raft keeps out of (_keep_off)
 var _slow := 0.0
 var note: Array[String] = []   # why not here (checks)
 var _none := ""                # why there is no way (checks)
@@ -88,8 +93,15 @@ func market() -> Game.Bld:
 				return b
 	return null
 
+## The maps with a river to come down: those of the log rafts, and the Kinabatangan with its many arms.
+static func river() -> bool:
+	return Moving.river_map() or _arms()
+
+static func _arms() -> bool:
+	return str(Terrain.site()["id"]) == "kinabatangan"
+
 func shut() -> bool:
-	return off or g.run != null or not Moving.river_map() or g.sky.raining or g.sky.heavy or g.agents.has_foe() or (g.haz != null and (g.haz.storm > 0.0 or g.haz.level > 0.0))
+	return off or g.run != null or not river() or g.sky.raining or g.sky.heavy or g.agents.has_foe() or (g.haz != null and (g.haz.storm > 0.0 or g.haz.level > 0.0))
 
 func _process(dt: float) -> void:
 	var main := g.get_parent()
@@ -102,13 +114,13 @@ func tick(dt: float) -> void:
 	_slow -= dt
 	if sail != null:
 		_go(dt)
-	elif _slow <= 0.0:
+	elif _slow <= 0.0 and not _looking:
 		_slow = 1.0 if g.sky.t >= FROM else 4.0   # (a look at the river takes some milliseconds)
 		if not stack.is_empty() and g.sky.t > CLEARED:
 			_clear_stack()
 		if (force or (g.sky.t >= BEFORE and g.sky.t < UNTIL and g.day != _day and g.day % 2 == 0)) and not shut():
 			_day = g.day
-			start()
+			start()   # (it looks at the river over some pictures)
 
 ## A raft comes into sight now, if there is a market and a way to it.
 func start(now := false) -> bool:
@@ -117,8 +129,14 @@ func start(now := false) -> bool:
 	if m == null:
 		_none = "no market"
 		return false
-	var p := plan(m)
-	if p.is_empty():
+	var key := [g.day, m.uid, m.i, m.j, g.blds.size(), Terrain.site_id]
+	if _plan_for != key:
+		_looking = true
+		_plan = await plan(m)
+		_plan_for = key
+		_looking = false
+	var p := _plan
+	if p.is_empty() or sail != null or not g.blds.has(m):
 		return false
 	# Where the river comes in from beyond the map a raft comes with it. Where a fall or stones bar it, the raft lies at the
 	# far bank below them from the afternoon on: it is there when one looks that way again, never before one's eyes.
@@ -212,45 +230,52 @@ func _end() -> void:
 ## time and never back: each step goes down, and at the most as far to the side.
 func plan(m: Game.Bld) -> Dictionary:
 	const H := 0.5
+	note.clear()
 	var door := g.door(m)
 	var n := int(Terrain.N / H)
 	var last := int((Terrain.SEA_Z + 3.5) / H)
-	var shut_ := _keep_off()
-	var rocks: Array = g.terrain.snags + g.terrain.stones
-	var over := signf(Terrain.river_x(door.y) - door.x)   # (the far bank lies to this side)
+	_keep_off()
+	var over := 0.0 if _arms() else signf(Terrain.river_x(door.y) - door.x)   # (the far bank lies to this side)
 	var rows: Array = []      # per row {column: [cost, the column it came from]}
 	var first := -1
 	for j in range(1, last + 1):
 		var z := j * H
 		var was: Dictionary = rows[-1] if not rows.is_empty() else {}
 		var row := {}
-		var mid := Terrain.river_x(z)
-		for i in range(maxi(1, int((mid - 9.0) / H)), mini(n, int((mid + 9.0) / H))):
+		var mid := Terrain.river_x(z) if not _arms() else door.x
+		if j % (6 if not _arms() else 2) == 0:   # (a few rows to a picture)
+			await get_tree().process_frame
+		for i in range(maxi(1, int((mid - 9.0) / H)) if not _arms() else 2, mini(n, int((mid + 9.0) / H)) if not _arms() else n - 2):
 			var x := i * H
-			var wd := Terrain.water_dist(x, z)
-			if wd > -WIDE or not _open(Vector2(x, z), shut_):
+			if _shut.has(Vector2i(i, j)):
 				continue
-			var here := 0.7 * clampf(1.4 + wd, 0.0, 1.0) + 0.02 * absf(x - mid)
-			for sn: Vector3 in rocks:   # (past a rock with a little more room than it needs, where there is some)
-				here += 1.2 * clampf(1.0 - (Vector2(sn.x, sn.y).distance_to(Vector2(x, z)) - sn.z - 0.5) / 0.6, 0.0, 1.0)
+			var wd := Terrain.water_dist(x, z)
+			if wd > -WIDE:
+				continue
+			var here := 0.7 * clampf(1.4 + wd, 0.0, 1.0) + absf(x - mid) * (0.02 if not _arms() else (0.05 if z < door.y + 3.0 else 0.0))
+			here += float(_tight.get(Vector2i(i, j), 0.0))   # (past a rock with a little more room than it needs, where there is some)
 			if was.is_empty():
 				row[i] = [here, -1]
 				continue
 			var best := 1e9
 			var by := -1
 			for di: int in [0, -1, 1, -2, 2]:
-				if was.has(i + di) and _open(Vector2(x + di * 0.5 * H, z - H * 0.5), shut_):
+				if was.has(i + di) and (absi(di) < 2 or not _shut.has(Vector2i(i + di / 2, j))):
 					var c: float = float(was[i + di][0]) + here + [0.0, 0.25, 0.8][absi(di)]
 					if c < best:
 						best = c
 						by = i + di
 			if by >= 0:
-				if z < door.y - 9.0:   # as long as it is well above the market, by the far bank
+				if _arms():
+					pass
+				elif z < door.y - 9.0:   # as long as it is well above the market, by the far bank
 					best += 0.12 * maxf(0.0, 1.5 - over * (x - mid))
 				elif z < door.y + 4.0 and z < Terrain.SEA_Z - 3.0:   # then over, and along the near one
 					best += 0.12 * maxf(0.0, 3.0 + over * (x - mid)) + 0.1 * maxf(0.0, -wd - 1.1)
 				row[i] = [best, by]
 		if row.is_empty():   # a fall, or a place too narrow: the way begins below it
+			if not rows.is_empty():
+				note.append("barred at %.1f, the river %.1f, %d ways so far" % [z, mid, (rows[-1] as Dictionary).size()])
 			rows.clear()
 			first = -1
 			continue
@@ -276,9 +301,9 @@ func plan(m: Game.Bld) -> Dictionary:
 		pts = q
 	# where to put in: the bank on the market's side, as near as may be
 	var best_ := 1e9
-	note.clear()
 	var out := {}
 	var s := 7.0
+	var tried := 0
 	var long := BoatTrips._length(pts)
 	while s < long - 6.0:
 		var e := BoatTrips._along(pts, s)
@@ -286,7 +311,7 @@ func plan(m: Game.Bld) -> Dictionary:
 		if absf(p.y - door.y) < NEAR and p.y < Terrain.SEA_Z - 2.0:
 			var a := Vector2((e[1] as Vector2).y, -(e[1] as Vector2).x)
 			a *= 1.0 if a.dot(door - p) > 0.0 else -1.0
-			var f := _bank(p, a, e[1], shut_)
+			var f := _bank(p, a, e[1])
 			if f.has("no"):
 				note.append("%s: %s" % [p, f["no"]])
 			elif not f.is_empty():
@@ -294,18 +319,21 @@ func plan(m: Game.Bld) -> Dictionary:
 				if far < NEAR and far < best_ and g.path_time(f["bank"], door) < 40.0:
 					best_ = far
 					out = {"way": pts, "stop": s, "berth": f["berth"], "bank": f["bank"]}
-		s += 0.5
+		s += 0.75
+		tried += 1
+		if tried % 3 == 0:
+			await get_tree().process_frame
 	_none = "" if not out.is_empty() else "no bank by the market to put in at"
 	return out
 
 ## From a point of the way straight out to the bank: where the raft lies, and where one stands ashore.
-func _bank(p: Vector2, out: Vector2, along: Vector2, shut_: Array) -> Dictionary:
+func _bank(p: Vector2, out: Vector2, along: Vector2) -> Dictionary:
 	var berth := p
 	var r := 0.0
 	while r < LAND:
 		var q := p + out * r
 		var ends := maxf(Terrain.water_dist(q.x + along.x * 0.8, q.y + along.y * 0.8), Terrain.water_dist(q.x - along.x * 0.8, q.y - along.y * 0.8))
-		if maxf(ends, Terrain.water_dist(q.x, q.y)) < -0.46 and _open(q, shut_):
+		if maxf(ends, Terrain.water_dist(q.x, q.y)) < -0.46 and _open(q) and _open(q + along * 0.8) and _open(q - along * 0.8):
 			berth = q
 		var wd := Terrain.water_dist(q.x, q.y)
 		if wd > 0.12:
@@ -316,38 +344,46 @@ func _bank(p: Vector2, out: Vector2, along: Vector2, shut_: Array) -> Dictionary
 			if q.distance_to(berth) > 1.15 or g.occ.has(t) or g.terrain.ferry.has(t) or g.grid.is_point_solid(t):
 				return {"no": "%s %.2f from the berth, taken %s" % [q, q.distance_to(berth), g.occ.has(t)]}
 			return {"berth": berth, "bank": q}
-		r += 0.05
+		r += 0.08
 	return {"no": "no bank within reach"}
 
-## What a raft keeps clear of: rocks, piers, jetties, moored boats and the player's own. [middle, how far], or [Rect2].
-func _keep_off() -> Array:
-	var l: Array = []
+## The half tiles a raft keeps out of: rocks, piers, jetties, moored boats and the player's own; and those where it is tight.
+func _keep_off() -> void:
+	_shut.clear()
+	_tight.clear()
 	for sn: Vector3 in g.terrain.snags:
-		l.append([Vector2(sn.x, sn.y), sn.z + 0.65])
+		_bar(Vector2(sn.x, sn.y), sn.z + 0.65)
 	for sn: Vector3 in g.terrain.stones:
-		l.append([Vector2(sn.x, sn.y), sn.z + 0.58])
-	for b in g.blds:
-		if b.id in Solid.ON_WATER or b.id in Solid.DECKS or b.id == Moving.LANDING:
-			l.append([Rect2(b.cut).grow(0.55)])
+		_bar(Vector2(sn.x, sn.y), sn.z + 0.58)
 	for b: Transform3D in g.terrain._berths:   # (moored sampans, and the player's own)
-		l.append([Vector2(b.origin.x, b.origin.z), 1.15])
+		_bar(Vector2(b.origin.x, b.origin.z), 1.15)
 	var own := g.moving.rowboat()
 	if own != Vector2.INF:
-		l.append([own, 1.25])
+		_bar(own, 1.25)
 	if g.boats != null:
 		for bt: BoatTrips.Boat in g.boats.boats:
 			for k in 3:
-				l.append([bt.berth + BoatTrips._fwd(bt.berth_yaw) * (k - 1) * 0.8, 0.95])
-	return l
+				_bar(bt.berth + BoatTrips._fwd(bt.berth_yaw) * (k - 1) * 0.8, 0.95)
+	for b in g.blds:
+		if b.id in Solid.ON_WATER or b.id in Solid.DECKS or b.id == Moving.LANDING:
+			var r := Rect2(b.cut).grow(0.55)
+			for j in range(ceili(r.position.y * 2.0), floori(r.end.y * 2.0) + 1):
+				for i in range(ceili(r.position.x * 2.0), floori(r.end.x * 2.0) + 1):
+					_shut[Vector2i(i, j)] = true
 
-static func _open(p: Vector2, shut_: Array) -> bool:
-	for e: Array in shut_:
-		if e.size() == 1:
-			if (e[0] as Rect2).has_point(p):
-				return false
-		elif p.distance_squared_to(e[0]) < float(e[1]) * float(e[1]):
-			return false
-	return true
+func _bar(p: Vector2, r: float) -> void:
+	var far := r + 0.6
+	for j in range(ceili((p.y - far) * 2.0), floori((p.y + far) * 2.0) + 1):
+		for i in range(ceili((p.x - far) * 2.0), floori((p.x + far) * 2.0) + 1):
+			var d := Vector2(i, j).distance_to(p * 2.0) * 0.5
+			var t := Vector2i(i, j)
+			if d < r:
+				_shut[t] = true
+			elif d < far:
+				_tight[t] = maxf(_tight.get(t, 0.0), 1.2 * (far - d) / 0.6)
+
+func _open(p: Vector2) -> bool:
+	return not _shut.has(Vector2i(roundi(p.x * 2.0), roundi(p.y * 2.0)))
 
 # ---------- on the way ----------
 
