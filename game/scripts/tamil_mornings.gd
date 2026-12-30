@@ -24,6 +24,8 @@ const POT_SIGN := [[Vector2(0, 0.07), 0.13, CLAY], [Vector2(-0.07, 0.07), 0.11, 
 
 ## The yards of the families whose feast it is: the first as Festival gives it, the others by how well they are seen.
 static func yards(f: Festival) -> Array[Festival.Venue]:
+	if f.g.run != null:   # (none of it in a Cabaran, where every hand is counted)
+		return []
 	var hs: Array[Festival.Venue] = f.yards(INDIA).duplicate()
 	if hs.size() < 3:
 		return hs
@@ -1017,7 +1019,7 @@ class Milk extends Staged.Tale:
 ## done with it inside is not shown: the bell is heard.
 static func milk(f: Festival) -> Festival.Act:
 	var b := f.g.find("kuil")
-	if b == null:
+	if b == null or f.g.run != null:
 		return null
 	var a := Milk.new()
 	a.f = f
