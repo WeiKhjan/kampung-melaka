@@ -27,7 +27,7 @@ export GODOT=${GODOT:-godot}
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
 	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal"
 # tools/test_NAME.gd
-TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings"
+TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things"
 # visitors at each of the eleven places
 TOURS="tours-0 tours-1 tours-2 tours-3 tours-4 tours-5 tours-6 tours-7 tours-8 tours-9 tours-10"
 # the auto-player: 40 minutes of a new kampung, and the five short runs
@@ -67,6 +67,7 @@ how() {
 		cabaran) ENGINE=(--script ../tools/test_cabaran.gd); ARGS=(); WELL='Cabaran checks finished with 0 failures$' ;;
 		surfaces) SCREEN=1; ENGINE=(--script ../tools/test_surfaces.gd); WELL='Surfaces checks finished with 0 failures$' ;;   # (what the shader draws can only be seen on a screen: a virtual one)
 		buildings) ENGINE=(--script ../tools/test_buildings.gd); WELL='Buildings checks finished with 0 failures$' ;;   # (what they are made of)
+		things) ENGINE=(--script ../tools/test_things.gd); WELL='Things checks finished with 0 failures$' ;;   # (goods, tools, decorations: what they are made of)
 		tours-*) ENGINE=(--script ../tools/test_tours.gd); ARGS+=(--site="${1#tours-}"); WELL='Tour checks finished with 0 failures$' ;;
 		play) ARGS+=(--bot=2400 --speed=20); WELL='done q_ist2' ;;
 		run-*) ARGS+=(--run="${1#run-}" --bot=2300 --speed=20); WELL="^RUN ${1#run-} " ;;

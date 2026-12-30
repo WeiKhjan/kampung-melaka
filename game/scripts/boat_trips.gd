@@ -166,6 +166,7 @@ class Boat:
 	var gather := 0.0          # seconds since the first of a party stood at the pier
 	var trip := 0
 	var hurry := false
+	var stuck := 0.0          # seconds it has waited for something in its way
 	var planned := -1
 	var trips := 0
 
@@ -175,6 +176,7 @@ var boats: Array = []          # Boat
 var rng := RandomNumberGenerator.new()
 var _sig_n := -1               # how many buildings there were when _sig_w was made
 var _sig_w := 0
+var stuck_most := 0.0          # for the check: the longest a boat had something in its way
 var astray := 0                # for the check: people set ashore anywhere but on the pier they were bound for
 var force := false             # checks and pictures: parties are sent by hand only (send)
 var eager := false             # checks: everybody feels like it
@@ -1515,8 +1517,14 @@ func _sail(bt: Boat, dt: float, _why: String) -> void:
 			return
 	var left := bt.s if back else bt.far - bt.s
 	var want := pace * (clampf(left / 0.9 + 0.25, 0.25, 1.0) if not (back and bt.leg + 1 < bt.legs.size()) else 1.0)
+	# Something in the way: wait for it. But two boats that wait for each other would lie there for good, so after
+	# a few seconds (not the same for both) a boat goes on, slowly, and they pass side by side.
 	if _blocked(bt):
-		want = 0.0
+		bt.stuck += dt
+		stuck_most = maxf(stuck_most, bt.stuck)
+		want = 0.0 if bt.stuck < 4.0 + 3.0 * (bt.pier.uid % 3) else minf(want, 0.45)
+	else:
+		bt.stuck = maxf(0.0, bt.stuck - dt * 4.0)
 	bt.vel = move_toward(bt.vel, want, dt * 0.9)
 	bt.s = clampf(bt.s + (-bt.vel if back else bt.vel) * dt, 0.0, bt.far)
 	var e := _along(bt.way, bt.s)
