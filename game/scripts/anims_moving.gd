@@ -67,7 +67,7 @@ static func _sling_down(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float
 ## A light switch of rattan: held at its thick end, the thin end up.
 static func _switch() -> ArrayMesh:
 	var b := MB.new()
-	b.tube(PackedVector3Array([Vector3(0, -0.03, 0), Vector3(0, 0.1, 0), Vector3(0.004, 0.22, 0), Vector3(0.016, 0.31, 0)]), 0.0048, Color(0.74, 0.6, 0.36), MB.COL, 4, 0.0018)
+	b.tube(PackedVector3Array([Vector3(0, -0.03, 0), Vector3(0, 0.1, 0), Vector3(0.004, 0.22, 0), Vector3(0.016, 0.31, 0)]), 0.0048, Color(0.74, 0.6, 0.36), MB.BAMBOO, 4, 0.0018)
 	return b.build()
 
 ## The animal goes on the driver's left (they walk at its right shoulder).
@@ -176,9 +176,9 @@ static func _drag(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> v
 ## The raftsman's pole: longer than a sampan's, held a third of the way up.
 static func _raft_pole() -> ArrayMesh:
 	var b := MB.new()
-	b.tube(PackedVector3Array([Vector3(0, -0.36, 0), Vector3(0, 0.0, 0), Vector3(0, 0.5, 0)]), 0.0075, Color(0.74, 0.64, 0.4), MB.COL, 5, 0.006)
+	b.tube(PackedVector3Array([Vector3(0, -0.36, 0), Vector3(0, 0.0, 0), Vector3(0, 0.5, 0)]), 0.0075, Color(0.74, 0.64, 0.4), MB.BAMBOO, 5, 0.006)
 	for y: float in [-0.2, 0.05, 0.3]:
-		b.torus(0.0078, 0.002, 0, y, 0, Color(0.5, 0.42, 0.26), MB.COL, 5, 3)
+		b.torus(0.0078, 0.002, 0, y, 0, Color(0.5, 0.42, 0.26), MB.BAMBOO, 5, 3)
 	return b.build()
 
 ## Kneeling at the water's edge: reaching down and forward with both hands, a turn of rattan round, pulled tight.

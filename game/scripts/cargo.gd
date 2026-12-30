@@ -509,25 +509,25 @@ static func _on_back(b: MB, lk: String, size: int, straps: bool) -> void:
 		b.cyl(r0 * 0.96, r0 * 0.9, 0.016, 0, 0.008, 0, WOOD, MB.WOOD, 9)
 		b.lathe(PackedVector2Array([Vector2(r0, 0.016), Vector2(r1, (rim - foot) * 0.5), Vector2(r1, rim - foot), Vector2(r1 - 0.009, rim - foot)]), 0, 0, 0, cane, MB.WEAVE, 10)
 		for q in 3:
-			b.torus(lerpf(r0, r1, 0.3 + 0.35 * q) + 0.002, 0.005, 0, 0.03 + (rim - foot - 0.03) * q / 2.0, 0, Color(0.3, 0.19, 0.12), MB.COL, 10, 3)
+			b.torus(lerpf(r0, r1, 0.3 + 0.35 * q) + 0.002, 0.005, 0, 0.03 + (rim - foot - 0.03) * q / 2.0, 0, Color(0.3, 0.19, 0.12), MB.ROPE, 10, 3)
 	else:   # the cone: four ribs run up it, a hoop at the mouth
 		b.lathe(PackedVector2Array([Vector2(r0 * 0.6, 0.0), Vector2(r0, 0.012), Vector2(lerpf(r0, r1, 0.62), (rim - foot) * 0.5), Vector2(r1, rim - foot), Vector2(r1 - 0.009, rim - foot)]), 0, 0, 0, cane, MB.WEAVE, 10)
 		for q in 4:
 			var a := TAU * q / 4.0 + 0.78
-			b.tube(PackedVector3Array([Vector3(cos(a) * r0, 0.0, sin(a) * r0), Vector3(cos(a) * (r1 + 0.003), rim - foot, sin(a) * (r1 + 0.003))]), 0.0045, cane.darkened(0.3), MB.COL, 3)
-		b.torus(r1 - 0.002, 0.007, 0, rim - foot, 0, cane.darkened(0.3), MB.COL, 10, 3)
+			b.tube(PackedVector3Array([Vector3(cos(a) * r0, 0.0, sin(a) * r0), Vector3(cos(a) * (r1 + 0.003), rim - foot, sin(a) * (r1 + 0.003))]), 0.0045, cane.darkened(0.3), MB.BAMBOO, 3)
+		b.torus(r1 - 0.002, 0.007, 0, rim - foot, 0, cane.darkened(0.3), MB.ROPE, 10, 3)
 	# what is in it, up to the brim and over
 	_core(b, Transform3D(Basis().scaled(Vector3.ONE * (r1 - 0.012) / 0.1), Vector3(0, rim - 0.034 - (0.02 if lk == "padi_sheaf" else 0.0), z)), lk, 0 if lk == "padi" else size)
 	b.base = Transform3D.IDENTITY
 	var strap := Color(0.36, 0.24, 0.15) if straps else Color(0.84, 0.76, 0.58)
 	if straps:   # over each shoulder and down the chest to the basket's foot, a band across the chest between them
 		for s: float in [-1.0, 1.0]:
-			b.tube(PackedVector3Array([Vector3(s * 0.05, rim - 0.03, z + r1 * 0.7), Vector3(s * 0.058, 0.092, 0.035), Vector3(s * 0.062, 0.07, 0.132), Vector3(s * 0.07, -0.01, 0.15), Vector3(s * 0.094, -0.07, 0.07), Vector3(s * 0.06, foot + 0.03, z + r0)]), 0.0065, strap, MB.COL, 4)
-		b.tube(PackedVector3Array([Vector3(-0.064, 0.03, 0.146), Vector3(0.064, 0.03, 0.146)]), 0.005, strap.lightened(0.15), MB.COL, 3)
+			b.tube(PackedVector3Array([Vector3(s * 0.05, rim - 0.03, z + r1 * 0.7), Vector3(s * 0.058, 0.092, 0.035), Vector3(s * 0.062, 0.07, 0.132), Vector3(s * 0.07, -0.01, 0.15), Vector3(s * 0.094, -0.07, 0.07), Vector3(s * 0.06, foot + 0.03, z + r0)]), 0.0065, strap, MB.LEATHER, 4)
+		b.tube(PackedVector3Array([Vector3(-0.064, 0.03, 0.146), Vector3(0.064, 0.03, 0.146)]), 0.005, strap.lightened(0.15), MB.LEATHER, 3)
 	else:   # the band of bark cloth from the basket's shoulders up over the crown to the brow
-		b.tube(PackedVector3Array([Vector3(-0.07, rim - 0.05, z + 0.03), Vector3(-0.078, 0.2, 0.02), Vector3(-0.07, 0.262, 0.1), Vector3(0, 0.268, 0.135), Vector3(0.07, 0.262, 0.1), Vector3(0.078, 0.2, 0.02), Vector3(0.07, rim - 0.05, z + 0.03)]), 0.0085, strap, MB.CLOTH, 4)
+		b.tube(PackedVector3Array([Vector3(-0.07, rim - 0.05, z + 0.03), Vector3(-0.078, 0.2, 0.02), Vector3(-0.07, 0.262, 0.1), Vector3(0, 0.268, 0.135), Vector3(0.07, 0.262, 0.1), Vector3(0.078, 0.2, 0.02), Vector3(0.07, rim - 0.05, z + 0.03)]), 0.0085, strap, MB.COTTON, 4)
 		for s: float in [-1.0, 1.0]:   # and a cord under each arm, to keep it from swinging
-			b.tube(PackedVector3Array([Vector3(s * 0.06, foot + 0.05, z + r0 + 0.01), Vector3(s * 0.1, -0.03, 0.03), Vector3(s * 0.07, 0.02, 0.13)]), 0.004, strap.darkened(0.2), MB.COL, 3)
+			b.tube(PackedVector3Array([Vector3(s * 0.06, foot + 0.05, z + r0 + 0.01), Vector3(s * 0.1, -0.03, 0.03), Vector3(s * 0.07, 0.02, 0.13)]), 0.004, strap.darkened(0.2), MB.ROPE, 3)
 
 const HANGS := ["ikan", "venison", "fowl", "padi_sheaf"]
 

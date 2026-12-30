@@ -26,8 +26,10 @@ extends Node3D
 ## How each good may travel. back: on the back, with those who carry so (Cargo.BACK_WAY). sling: two with one pole, when
 ## there is more than one can carry and a second pair of hands. sledge: heavy enough to be worth the sledge's while between
 ## a pile and the stores (it takes over ANY good of a site that is "too far"). raft: floated.
-## For the builders of the later chains: tin ore "bijih" and tin bundles want sledge and sling, bales of cloth the sling,
-## fibre "serat" and cloth "kain" the back. Add the line; nothing else needs touching.
+## Across a ferry lane EVERY good rides in the loaded sampan (LANE_BATCHES): that needs no line here.
+## The two chains: ore is loose and heavy (a basket on the back, the sledge; nothing to hang from a pole); tin, raw or
+## cast and tied, is the heaviest thing there is (two with a pole, the sledge); fibre is light and bulky (the back);
+## cloth, plain or dyed, goes on the back or, when a bale of it lies ready, between two.
 const RIDES := {
 	"padi": {"back": true, "sledge": true},
 	"kayu": {"sledge": true, "raft": true},
@@ -35,6 +37,11 @@ const RIDES := {
 	"arang": {"back": true, "sledge": true},
 	"cili": {"back": true},
 	"rempah": {"back": true},
+	"bijih": {"back": true, "sledge": true},
+	"timah": {"sling": true, "sledge": true},
+	"serat": {"back": true},
+	"kain": {"back": true, "sling": true},
+	"kain_celup": {"back": true, "sling": true},
 }
 
 const SLING_BATCHES := 4    # what two carry with one pole (each as much as alone)
