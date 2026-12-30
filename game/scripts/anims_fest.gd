@@ -156,6 +156,7 @@ static func _item(id: String) -> ArrayMesh:
 				_rod(b, Vector3(x * 0.6, -0.035, 0), Vector3(x, 0.03, 0), 0.0038, RED, MB.COL, 4)
 				_rod(b, Vector3(x, 0.03, 0), Vector3(x * 1.7, 0.135, 0), 0.0042, Color(0.8, 0.62, 0.34), MB.BAMBOO, 4)
 				b.sph(0.0068, x * 1.7, 0.137, 0, EMBER, MB.FIRE, Vector3.ONE, 5, 3)
+			b.smoke(0, 0.14, 0, Smoke.INCENSE, 0.36, 0.9)
 		"censer":   # three-legged bronze pot on a low stand
 			var bronze := Color(0.62, 0.46, 0.22)
 			b.box(0.2, 0.02, 0.13, 0, 0.1, 0, Color(0.55, 0.14, 0.1), MB.WOOD)
@@ -175,6 +176,7 @@ static func _item(id: String) -> ArrayMesh:
 				var x := (k - 1) * 0.012
 				_rod(b, Vector3(x, 0.0, 0), Vector3(x * 1.6, 0.1, 0.0), 0.004, Color(0.8, 0.62, 0.34), MB.BAMBOO, 4)
 				b.sph(0.0066, x * 1.6, 0.102, 0, EMBER, MB.FIRE, Vector3.ONE, 5, 3)
+			b.smoke(0, 0.105, 0, Smoke.INCENSE, 0.4, 0.9)
 		"cushion":   # round kneeling cushion, for the knees and the hands
 			b.lathe(PackedVector2Array([Vector2(0.002, 0), Vector2(0.115, 0.0), Vector2(0.125, 0.012), Vector2(0.11, 0.022), Vector2(0.002, 0.024)]), 0, 0, 0.0, Color(0.95, 0.72, 0.2), MB.SONGKET, 14)
 			b.torus(0.122, 0.006, 0, 0.012, 0.0, RED, MB.ROPE, 14, 4)
@@ -406,6 +408,7 @@ static func _item(id: String) -> ArrayMesh:
 				var a := k * 2.4
 				b.sph(0.0095, -0.03 + cos(a) * 0.012 * sqrt(float(k)), 0.038 - k * 0.0012, 0.024 + sin(a) * 0.012 * sqrt(float(k)), [Color(0.93, 0.35, 0.45), Color(0.99, 0.97, 0.9)][k % 2], MB.FEATHER, Vector3(1, 0.5, 1), 5, 3)
 		"brazier":   # iron basin of fire on three legs
+			b.smoke(0, 0.1, 0, Smoke.HEARTH, 0.4)
 			var iron := Color(0.26, 0.23, 0.22)
 			for k in 3:
 				var a := TAU * k / 3.0 + 0.4

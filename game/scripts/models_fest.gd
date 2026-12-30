@@ -297,7 +297,7 @@ static func kolam_at(b: MB, x: float, y: float, z: float, r: float) -> void:
 			p.append(Vector3(v.x, 0.0, v.y))
 		Models._w_poly(b, p, cols[k % 2 * 2], MB.EARTH, Vector3.UP)
 		var o := Vector2(1, 0).rotated(a + PI / 8.0) * r
-		Models._w_poly(b, _v([Vector3(o.x * 0.34, 0, o.y * 0.34), Vector3(o.x * 0.55 - o.y * 0.12, 0, o.y * 0.55 + o.x * 0.12), Vector3(o.x * 0.72, 0, o.y * 0.72), Vector3(o.x * 0.55 + o.y * 0.12, 0, o.y * 0.55 - o.x * 0.12)]), cols[1 if k % 2 else 4], MB.EARTH, Vector3.UP)
+		Models._w_poly(b, _v([Vector3(o.x * 0.34, 0.0012, o.y * 0.34), Vector3(o.x * 0.55 - o.y * 0.12, 0.0012, o.y * 0.55 + o.x * 0.12), Vector3(o.x * 0.72, 0.0012, o.y * 0.72), Vector3(o.x * 0.55 + o.y * 0.12, 0.0012, o.y * 0.55 - o.x * 0.12)]), cols[1 if k % 2 else 4], MB.EARTH, Vector3.UP)
 	_disc(b, 0, 0.002, 0, r * 0.27, cols[3], MB.EARTH, 8)
 	_disc(b, 0, 0.004, 0, r * 0.14, cols[1], MB.EARTH, 8)
 	var ring := PackedVector2Array()   # one unbroken white line looping round the petals
@@ -518,7 +518,7 @@ static func feast_raya(b: MB) -> void:
 	# rendang and curries
 	_pot(b, 0.29, y, -0.13, 1.15, CLAY, MB.CLAY, Color(0.36, 0.17, 0.07))
 	b.sph(0.045, 0.29, y + 0.112, -0.13, Color(0.42, 0.2, 0.08), MB.PEEL, Vector3(1, 0.4, 1), 6, 3, 0.5, 3)
-	_bowl(b, 0.42, y, 0.0, 0.06, Color(0.93, 0.93, 0.92), MB.GLAZE, Color(0.95, 0.68, 0.16))
+	_bowl(b, 0.42, y + 0.003, 0.0, 0.06, Color(0.93, 0.93, 0.92), MB.GLAZE, Color(0.95, 0.68, 0.16))
 	_bowl(b, 0.29, y, 0.04, 0.05, Color(0.93, 0.93, 0.92), MB.GLAZE, Color(0.75, 0.13, 0.06))
 	# kuih in many colours
 	_dish(b, 0.15, y, 0.19, 0.085)
@@ -673,6 +673,7 @@ static func feast_gawai(b: MB) -> void:
 	b.cyl(0.13, 0.14, 0.012, -0.36, 0.012, -0.2, Color(0.2, 0.17, 0.16), MB.EARTH, 9)
 	for k in 5:
 		b.sph(0.024, -0.45 + k * 0.045, 0.03, -0.2 + 0.03 * (k % 2), Color(0.95, 0.26, 0.05) if k % 2 else Color(0.2, 0.16, 0.15), MB.FIRE if k % 2 else MB.WOOD, Vector3(1.2, 0.7, 1), 5, 3, 0.3, k)
+	b.smoke(-0.38, 0.05, -0.2, Smoke.HEARTH, 0.36, 0.7)
 	for s: float in [-1.0, 1.0]:
 		_bar(b, Vector3(-0.36 + s * 0.15, 0.01, -0.29), Vector3(-0.36 + s * 0.15, 0.21, -0.29), 0.012, TIMBER)
 	_bar(b, Vector3(-0.54, 0.2, -0.29), Vector3(-0.18, 0.2, -0.29), 0.012, TIMBER)
@@ -680,7 +681,7 @@ static func feast_gawai(b: MB) -> void:
 		var p := Vector3(-0.465 + k * 0.07, 0.035, -0.15)
 		var t := p + Vector3(0, 0.25, -0.19)
 		_bar(b, p, t, 0.027, GREENB.darkened(0.08 * (k % 2)), MB.BAMBOO, 7)
-		_bar(b, p, p.lerp(t, 0.22), 0.028, Color(0.3, 0.26, 0.17), MB.BAMBOO, 7)
+		_bar(b, p, p.lerp(t, 0.22), 0.031, Color(0.3, 0.26, 0.17), MB.BAMBOO, 7)
 		for q in 3:
 			_blade(b, t, Vector3((q - 1) * 0.045, 0.055, -0.02), Vector3(0.8, 0, -0.6), 0.02, LEAFC.lightened(0.1 * q), Vector3(1, 1, 1))
 	# one tube split open: chicken in tapioca leaves
@@ -789,6 +790,8 @@ static func fire_pit(b: MB) -> void:
 		b.sph(0.034 + 0.022 * _h(k, 4), x, 0.034, z, c * (0.75 if hot else 1.0), MB.FIRE if hot else MB.EARTH, Vector3(1.3, 0.6, 1.0), 4, 3, 0.5, k)
 	for k in 5:   # low tongues of flame
 		_flame(b, (_h(k, 7) - 0.5) * 0.46, 0.04, 0.12 + (k - 2) * 0.4, 1.5)
+	for z: float in [-0.4, 0.6]:
+		b.smoke(0.05, 0.05, z, Smoke.HEARTH, 0.6, 0.45)   # (thin: it has burnt down to embers)
 	for k in 24:   # stone kerb
 		var t := (k % 12 + 0.5) / 12.0
 		var s := -1.0 if k < 12 else 1.0
@@ -876,7 +879,7 @@ static func wayang(b: MB) -> void:
 			glow.append(Vector3(cos(a) * float(r[0]) * 1.25, sy + sh * 0.56 + sin(a) * float(r[0]) * 0.86, zf + 0.004 * (4.0 - float(r[0]) * 10.0)))
 		Models._w_poly(b, glow, r[1], MB.GLOW, Vector3(0, 0, 1))
 	b.box(sw + 0.06, 0.05, 0.03, 0, sy - 0.05, zf + 0.01, RED.darkened(0.3), MB.WOOD)
-	b.box(sw + 0.06, 0.04, 0.03, 0, sy + sh, zf + 0.01, RED.darkened(0.3), MB.WOOD)
+	b.box(sw + 0.02, 0.04, 0.03, 0, sy + sh, zf + 0.01, RED.darkened(0.3), MB.WOOD)
 	for s: float in [-1.0, 1.0]:
 		b.box(0.045, sh + 0.06, 0.03, s * (sw * 0.5 + 0.01), sy - 0.03, zf + 0.01, RED.darkened(0.3), MB.WOOD)
 		b.box(0.05, 0.05, 0.034, s * (sw * 0.5 + 0.01), sy + sh, zf + 0.012, GOLD, MB.GOLD)
@@ -940,7 +943,7 @@ static func pelamin(b: MB) -> void:
 	b.box(1.4, 0.075, 0.76, 0, 0.07, -0.14, Color(0.58, 0.12, 0.16), MB.CARVE)
 	b.box(1.42, 0.016, 0.78, 0, 0.12, -0.14, GOLD, MB.GOLD)
 	b.box(1.36, 0.006, 0.72, 0, 0.145, -0.14, Color(0.72, 0.12, 0.16), MB.PANDAN)
-	b.box(0.34, 0.008, 1.08, 0, 0.07, 0.02, Color(0.72, 0.12, 0.16), MB.SONGKET)
+	b.box(0.34, 0.008, 1.08, 0, 0.07, 0.024, Color(0.72, 0.12, 0.16), MB.SONGKET)
 	b.box(0.34, 0.036, 0.13, 0, 0.074, 0.3, Color(0.72, 0.12, 0.16), MB.SONGKET)
 	var y := 0.152
 	# backdrop with gilt posts, crest and drawn curtains
@@ -1041,6 +1044,7 @@ static func offer_qingming(b: MB) -> void:
 		var tip := Vector3(-0.1 + (k - 1) * 0.02, y + 0.15, -0.05)
 		_bar(b, Vector3(-0.1 + (k - 1) * 0.008, y + 0.05, -0.05), tip, 0.0035, Color(0.6, 0.16, 0.1), MB.WOOD, 3)
 		b.sph(0.005, tip.x, tip.y, tip.z, Color(1.0, 0.35, 0.08), MB.FIRE, Vector3.ONE, 4, 2)
+	b.smoke(-0.1, y + 0.15, -0.05, Smoke.INCENSE, 0.42, 0.75)
 	for k in 5:   # folded paper
 		b.box(0.05, 0.006, 0.035, 0.19 + 0.004 * k, 0.018 + k * 0.007, 0.08, [Color(0.95, 0.86, 0.6), Color(0.9, 0.72, 0.3)][k % 2], MB.COTTON, Vector3(0, 0.2 * k, 0))
 	for k in 3:   # chrysanthemums

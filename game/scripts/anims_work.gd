@@ -238,7 +238,7 @@ const SLOT_OF := {
 	"labu": "prop", "labu_done": "prop2", "clay_lump": "prop", "giling_slab": "prop", "giling_roller": "prop2",
 	"paddle": "r", "kawah": "prop", "steam": "prop2", "cleaver": "r", "board0": "prop", "board1": "prop", "board2": "prop", "board3": "prop", "board4": "prop", "board5": "prop", "board6": "prop",
 	"cucumber": "prop2", "serve_tray": "prop", "low_table": "prop2", "dacing_beam": "prop", "dacing_pan": "prop2", "dacing_full": "prop2", "packet": "r",
-	"count_desk": "prop", "coin": "prop2", "tajau": "prop", "herb_mortar": "l", "herb_pestle": "r", "broom": "r", "leaves": "prop", "bits_dirt": "prop2", "wet_cloth": "both", "wrung_cloth": "both",
+	"count_desk": "prop", "count_top": "prop", "coin": "prop2", "tajau": "prop", "herb_mortar": "l", "herb_pestle": "r", "broom": "r", "leaves": "prop", "bits_dirt": "prop2", "wet_cloth": "both", "wrung_cloth": "both",
 	"wash_tub": "prop", "wash_line": "prop", "hung_cloth": "prop2", "held_cloth": "both", "well_rope": "r", "well": "prop", "bucket": "prop2", "pour_stream": "r",
 	"stove": "prop", "stove_fire": "prop2", "cradle_frame": "prop", "cradle_sling": "prop2", "rotan": "r", "class_board": "prop", "pointer": "r", "rehal": "prop", "page": "prop2", "heal_bowl": "prop", "compress": "r", "cloth_bolt": "l",
 }
@@ -640,6 +640,7 @@ static func _item(id: String) -> ArrayMesh:
 			b.sph(0.012, 0.0, 0.022, 0.04, Color(1.0, 0.5, 0.14), MB.FIRE, Vector3(1.3, 0.8, 0.5), 6, 4)
 			b.lathe(PackedVector2Array([Vector2(0.02, 0.046), Vector2(0.036, 0.058), Vector2(0.039, 0.066), Vector2(0.033, 0.064)]), 0, 0, 0, iron, MB.GOLD, 10)
 			b.cyl(0.033, 0.033, 0.002, 0, 0.06, 0, Color(0.72, 0.48, 0.2), MB.GLAZE, 10)
+			b.smoke(0, 0.062, 0, Smoke.STEAM, 0.26, 0.6)
 		"chisel":   # edge down, butt up
 			b.tube(PackedVector3Array([Vector3(0, -0.012, 0), Vector3(0, 0.045, 0)]), 0.0095, wood.lightened(0.15), MB.WOOD, 7)
 			b.torus(0.0095, 0.0035, 0, 0.046, 0, iron, MB.GOLD, 8, 3)
@@ -712,10 +713,8 @@ static func _item(id: String) -> ArrayMesh:
 				b.sph(0.013 + 0.004 * (k % 3), cos(a) * 0.036 * sqrt(k), 0.125, sin(a) * 0.036 * sqrt(k), Color(0.55, 0.3, 0.13), MB.GLAZE, Vector3(1, 0.5, 1), 6, 4)
 			for s: float in [-1.0, 1.0]:
 				b.torus(0.022, 0.006, s * 0.16, 0.15, 0, iron.darkened(0.2), MB.IRON, 8, 4)
-		"steam":   # three soft puffs
-			b.sph(0.03, 0, 0, 0, Color(1.0, 0.97, 0.92), MB.COTTON, Vector3(1, 0.8, 1), 7, 5, 0.0, 0, 0.06)
-			b.sph(0.022, 0.026, 0.02, 0.008, Color(1.0, 0.97, 0.92), MB.COTTON, Vector3(1, 0.8, 1), 7, 5, 0.0, 0, 0.06)
-			b.sph(0.018, -0.018, 0.028, -0.01, Color(1.0, 0.97, 0.92), MB.COTTON, Vector3(1, 0.8, 1), 7, 5, 0.0, 0, 0.06)
+		"steam":   # off the pan (it moves by itself: Smoke)
+			b.smoke(0.02, 0, 0, Smoke.STEAM, 0.62)
 		"cleaver":   # broad blade, edge towards +z
 			b.tube(PackedVector3Array([Vector3(0, -0.032, 0), Vector3(0, 0.03, 0)]), 0.0095, dark, MB.WOOD, 6)
 			b.box(0.005, 0.095, 0.05, 0, 0.03, 0.008, iron.lightened(0.1), MB.GOLD)
@@ -774,10 +773,11 @@ static func _item(id: String) -> ArrayMesh:
 			b.box(0.0515, 0.031, 0.006, 0, -0.0083, 0.02, Color(0.95, 0.86, 0.6))
 			b.box(0.006, 0.031, 0.0435, 0, -0.0083, 0.02, Color(0.95, 0.86, 0.6))
 			b.sph(0.0065, 0, 0.024, 0.02, Color(0.95, 0.86, 0.6), MB.COL, Vector3.ONE, 5, 4)
-		"count_desk":   # low counting desk: abacus on the right, open ledger on the left, strings of cash
-			b.box(0.36, 0.02, 0.2, 0, 0.14, 0, Color(0.46, 0.17, 0.12), MB.WOOD)
-			for x: float in [-0.155, 0.155]:
-				b.box(0.022, 0.14, 0.17, x, 0, 0, Color(0.38, 0.14, 0.1), MB.WOOD)
+		"count_desk", "count_top":   # low counting desk: abacus on the right, open ledger on the left, strings of cash (the second: only what lies on it)
+			if id == "count_desk":
+				b.box(0.36, 0.02, 0.2, 0, 0.14, 0, Color(0.46, 0.17, 0.12), MB.WOOD)
+				for x: float in [-0.155, 0.155]:
+					b.box(0.022, 0.14, 0.17, x, 0, 0, Color(0.38, 0.14, 0.1), MB.WOOD)
 			var at := Transform3D(Basis(Vector3.RIGHT, 0.0), Vector3(-0.07, 0.16, -0.012))
 			b.base = at
 			b.box(0.15, 0.008, 0.09, 0, 0, 0, dark, MB.WOOD)
@@ -897,6 +897,7 @@ static func _item(id: String) -> ArrayMesh:
 		"stove":   # clay stove with a pot of rice; its mouth is towards -z
 			b.lathe(PackedVector2Array([Vector2(0.085, 0), Vector2(0.092, 0.06), Vector2(0.08, 0.075), Vector2(0.066, 0.075)]), 0, 0, 0, clay, MB.CLAY, 13)
 			b.sph(0.04, 0, 0.028, -0.066, Color(1.0, 0.52, 0.14), MB.FIRE, Vector3(1.1, 0.75, 0.6), 8, 5)
+			b.smoke(0.01, 0.17, 0, Smoke.HEARTH, 0.32, 0.9)
 			for s: float in [-1.0, 0.2, 1.0]:
 				b.tube(PackedVector3Array([Vector3(s * 0.02, 0.018, -0.06), Vector3(s * 0.05, 0.012, -0.15)]), 0.0095, dark, MB.WOOD, 5)
 			b.lathe(PackedVector2Array([Vector2(0.03, 0.07), Vector2(0.066, 0.09), Vector2(0.072, 0.118), Vector2(0.054, 0.143), Vector2(0.062, 0.153), Vector2(0.05, 0.152)]), 0, 0, 0, iron.darkened(0.25), MB.CLAY, 13)
@@ -2057,10 +2058,9 @@ static func _stir(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 
 static func _kawah(p: PackedVector3Array, t: float) -> void:
 	p[J.PROP_P] = Vector3(0, 0, 0.27)
-	var d := fposmod(t * 0.55, 1.0)
-	p[J.PROP2_P] = Vector3(0.05 * sin(float(int(t * 0.55)) * 2.3) + sin(d * 5.0) * 0.012, 0.15 + d * 0.2, 0.29)
-	p[J.PROP2_R] = Vector3(0, d * 2.0, 0)
-	p[J.PROP2_S] = Vector3.ONE * sin(d * PI) * 0.8 if d > 0.02 else NONE
+	p[J.PROP2_P] = Vector3(0, 0.125, 0.28)
+	p[J.PROP2_R] = Vector3.ZERO
+	p[J.PROP2_S] = Vector3.ONE
 
 const _BOARD := ["board0", "board1", "board2", "board3", "board4", "board5", "board6"]
 

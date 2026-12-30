@@ -176,6 +176,7 @@ static func _cook(b: MB, x: float, y: float, z: float, s := 1.0, pot := Color(0.
 	b.lathe(PackedVector2Array([Vector2(0.06, 0) * s, Vector2(0.075, 0.03) * s, Vector2(0.02, 0.085) * s]), x, y + 0.005, z, Color(1.0, 0.5, 0.12), MB.FLAME, 6)
 	b.lathe(PackedVector2Array([Vector2(0.05, 0) * s, Vector2(0.112, 0.055) * s, Vector2(0.1, 0.12) * s, Vector2(0.115, 0.14) * s]), x, y + 0.07 * s, z, pot, MB.GLAZE, 9)
 	b.cyl(0.09 * s, 0.09 * s, 0.006, x, y + 0.208 * s, z, food, MB.COL, 8)
+	b.smoke(x, y + 0.2 * s, z, Smoke.STEAM, 0.8 * s)
 
 ## Sleeping platform, head toward -z in its own frame: mattress, pillow, folded blanket and a tied-back mosquito net.
 static func _bed(b: MB, x: float, y: float, z: float, ry: float, cloth: Color, net := true, frame := WM) -> void:
@@ -739,6 +740,9 @@ static func warung(b: MB, lvl: int) -> void:
 	b.cyl(0.058, 0.058, 0.01, gx, 0.262, gz, Color(1.0, 0.46, 0.12), MB.FIRE, 8)
 	b.cyl(0.1, 0.092, 0.018, gx, 0.274, gz, Color(0.2, 0.19, 0.2), MB.IRON, 12)
 	b.cyl(0.05, 0.052, 0.008, gx - 0.02, 0.292, gz + 0.01, Color(0.96, 0.8, 0.48), MB.COL, 7)
+	b.smoke(gx, 0.3, gz - 0.02, Smoke.HEARTH, 0.6, 0.9)   # the bread browns in the open...
+	b.smoke(0.46, 0.38, 1.02, Smoke.STEAM, 0.9)   # ...and the griddle and the curry pots steam under the awning
+	b.smoke(0.92, 0.46, 1.02, Smoke.STEAM, 0.8, 0.9)
 	for k in seats.size():
 		var x: float = seats[k][0]
 		var z: float = seats[k][1]
@@ -792,6 +796,7 @@ static func _goods(b: MB, kind: String, y: float) -> void:
 		"satay":   # charcoal trough with skewers, a stack of rice cakes, peanut sauce
 			b.box(0.42, 0.06, 0.13, -0.09, y, 0.03, Color(0.22, 0.2, 0.2), MB.IRON)
 			b.box(0.39, 0.008, 0.1, -0.09, y + 0.056, 0.03, Color(1.0, 0.4, 0.08), MB.FIRE)
+			b.smoke(-0.14, y + 0.08, 0.03, Smoke.HEARTH, 0.42, 0.8)
 			for k in 7:
 				b.box(0.014, 0.014, 0.2, -0.26 + k * 0.057, y + 0.074, 0.05, WL, MB.WOOD)
 				b.box(0.028, 0.022, 0.09, -0.26 + k * 0.057, y + 0.07, 0.02, Color(0.62, 0.3, 0.1))
@@ -854,7 +859,7 @@ static func _stall(b: MB, x: float, z: float, kind: String, hi: float, lvl: int,
 	var ty := 0.3
 	b.box(w - 0.06, 0.025, 0.3, 0, ty - 0.025, 0.02, WL, MB.WOOD)
 	b.box(w - 0.1, ty - 0.05, 0.02, 0, 0.02, 0.145, c[0], MB.CLOTH, Vector3.ZERO, 0.3)
-	b.box(0.02, ty - 0.05, 0.26, w * 0.5 - 0.06, 0.02, 0.02, (c[0] as Color).darkened(0.1), MB.CLOTH, Vector3.ZERO, 0.3)
+	b.box(0.02, ty - 0.05, 0.24, w * 0.5 - 0.06, 0.02, 0.012, (c[0] as Color).darkened(0.1), MB.CLOTH, Vector3.ZERO, 0.3)
 	for s: float in [-1.0, 1.0]:
 		b.cyl(0.014, 0.018, hi, s * w * 0.48, 0, -0.27, WD.lightened(0.1), MB.WOOD, 4)
 		b.cyl(0.014, 0.018, hi - 0.2, s * w * 0.48, 0, 0.17, WD.lightened(0.1), MB.WOOD, 4)
@@ -1176,6 +1181,7 @@ static func _omega(b: MB, x: float, y: float, z: float, s: float, k: int, rich: 
 	for q in 3:
 		b.box(0.005, 0.075, 0.005, -0.012 + q * 0.012, 0.12, 0.065, Color(0.75, 0.2, 0.16))
 		b.box(0.008, 0.01, 0.008, -0.012 + q * 0.012, 0.195, 0.065, Color(1.0, 0.45, 0.12), MB.FIRE)
+	b.smoke(0, 0.2, 0.065, Smoke.INCENSE, 0.55, 0.8)
 	b.base = old
 
 ## Closed band of wall through rows of section points, flat-shaded per face.
@@ -1223,7 +1229,7 @@ static func _kubur_cina(b: MB, lvl: int) -> void:
 	# Paper-burning urn (2.42, 0, 2.62), earth god's house (0.98, 0, 2.62). Rest pavilion (level 3) (1.5, 0.56, 0.42).
 	var turn := Models.TURN
 	_hill(b)
-	b.quad(3.0, 0.42, 1.5, 0.004, 2.79, Color(0.48, 0.63, 0.32), MB.TURF)
+	b.quad(3.0, 0.4, 1.5, 0.004, 2.8, Color(0.48, 0.63, 0.32), MB.TURF)
 	# stepped path
 	var pc: Color = [Color(0.72, 0.61, 0.43), Color(0.66, 0.64, 0.59), Color(0.72, 0.68, 0.61)][lvl - 1]
 	var pm := MB.EARTH if lvl == 1 else MB.STONE
@@ -1243,6 +1249,7 @@ static func _kubur_cina(b: MB, lvl: int) -> void:
 	# paper-burning urn
 	b.lathe(PackedVector2Array([Vector2(0.09, 0), Vector2(0.06, 0.05), Vector2(0.115, 0.13), Vector2(0.1, 0.2), Vector2(0.12, 0.22)]), 2.42, 0, 2.62, Color(0.5, 0.42, 0.34), MB.GOLD if lvl > 1 else MB.CLAY, 10)
 	Models._w_flame(b, 2.42, 0.2, 2.62, 0.62)
+	b.smoke(2.42, 0.3, 2.62, Smoke.HEARTH, 0.4, 0.7)
 	# a pine and cypresses: in the corners the camera looks toward, so that no tree stands before a grave
 	var cs := Pusara.corners(turn, "kubur_cina")
 	for k in mini(2 if lvl == 1 else 3, cs.size()):
