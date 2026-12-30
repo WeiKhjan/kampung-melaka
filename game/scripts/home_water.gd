@@ -10,16 +10,17 @@ extends RefCounted
 ##   TRIP   40 in one walk, the household's vessel full: two buckets of 20 at the Well.
 ##          A house of four uses 20 a day: a trip every second day. Six: 30, three trips in four days. A full house of
 ##          nine or a longhouse goes daily or more often (a longhouse may have two people out).
-##   the jar holds three days for a full house (and never less than two loads, 80: in a
-##          smaller one a load would not fit until a single day was left, and a small household kept from the Well one
-##          evening went dry); a trip is wanted from a day and a half down, in every house: two evenings to go in.
+##   the jar holds three days for a full house (and never less than two loads and a half, 100: a load has to fit
+##          when it is wanted, in every house); a trip is wanted from two days down: two evenings to go in, and a
+##          third to spare. (From a day and a half down a household whose people were out, or came home too late, on
+##          two evenings running had an empty jar on the second afternoon, though there was water at the Well.)
 ##   ONE WELL, measured in the check (review_homewater.gd, _supply: one Well, the five workshops fully manned). Kept all
 ##   day it makes 200 to 250 a day as a rule, and 150 was seen with its keeper often away: of a shift of 382 s (458 of
 ##   water, if it were all work) some 160 to 175 go on drawing, the rest on the walks to the stores and back. The
 ##   workshops take 45 to 65 a day as they really work (133 if none ever stood: warung 47, lihing 35, kedai 21,
 ##   sinseh 17, tukang 13). That leaves about 150 for homes: 30 people.
-##     28 people use 140: with the workshops about 200. Enough: no home goes short, and the jars hold as much after
-##     five days as before.
+##     28 people use 140: with the workshops about 200. Enough: no home goes short (the emptiest jar never had less
+##     than nine tenths of a day in it, whatever the luck of the run), and the jars hold more after five days than before.
 ##     60 people use 300: with the workshops 360, half as much again as one Well gives. Homes go short from the
 ##     second or third day; the workshops do not. A second Well is wanted from about 30 people, a third from about 80.
 ##
@@ -34,9 +35,15 @@ extends RefCounted
 ##
 ## WHO GOES, AND WHEN: somebody of the household who has nothing to do (Agents._leisure, an elder in Kin._elder): not
 ## at work, not ill, not a child. Workers go after work; those without work and the old go in the morning or the late
-## afternoon. Nobody sets out who could not be back before their work begins or by bedtime (LATE: half a minute's
-## grace), so no working time is spent on it: a day's work yields what it did. At most MAX_OUT (3) are on the road
-## at once, one more for every 25 people above the first 25, never more than 8, and the last place is kept for a
+## afternoon. The old go to a Well only, the nearest that has water: a store is for those who carry for the town too.
+## A home with less than a day left (SOON) does not wait until one of them has nothing to do: as soon as one is off work
+## they go, before they stroll or go out for the evening (_call). Nobody sets out who could not be back before their
+## work begins or by bedtime (LATE: half a minute's grace), so a day's work yields what it did. The one exception, and
+## the reason why no jar runs dry while there is water to be had: a home whose jar would not last until the evening
+## sends one of its people at first light, before they go to work (never the Well's keeper).
+## At most MAX_OUT (4) are on the road at once, one more for every 25 people above the first 25, never more than 8:
+## a walk with the drawing takes 50 to 90 s and the free evening 86, so that is about how many loads an evening
+## brings; 25 people need three to four a day. (With 3 it was enough by a hair.) The last place is kept for a
 ## home that has nearly none; none set out in the rain, and none are about during a scene of a feast day, a funeral,
 ## a raid or with a tiger near: whoever is, stops, and what they carry is counted into their jar.
 ##
@@ -65,17 +72,18 @@ const USE := 5.0            # water for each person living in the house, each da
 const TRIP := 40.0          # one walk: the household's vessel full
 const BUCKET := 20.0        # one haul at the Well (two fill the vessel)
 const DAYS := 3.0           # the jar holds so many days for a full house ...
-const JAR_LEAST := 80.0     # ... and never less than two loads
-const LOW_DAYS := 1.5       # a trip is wanted from here down (and once a whole load fits)
+const JAR_LEAST := 100.0    # ... and never less than two loads and a half
+const LOW_DAYS := 2.0       # a trip is wanted from here down (and once a whole load fits)
 const KEEP := 30.0          # the stores' last water is the workshops'
 const LEAVE := 24.0         # and so is one keeper's load at each Well, while the stores hold less than KEEP
 const GRACE := 7
 const DIP := 4.0           # happiness, when every home is short; in proportion to the people in short homes
-const MAX_OUT := 3          # on the road at once ...
+const MAX_OUT := 4          # on the road at once ...
 const MORE_EACH := 25      # ... and one more for every so many people above the first 25 ...
 const MOST_OUT := 8        # ... but never more than this
 const LATE := 30.0         # seconds after bedtime by which the last of them is home
-const SOON := 0.75         # days of water: the last free place on the road is kept for a home with less
+const SOON := 1.0          # days of water: a home with less is seen to before anything else of an evening (_call), and
+                           # the last free place on the road is kept for it
 const FLAT := 0.635         # a head no higher than this has room for a pot (Anim.Rig.head_top)
 const NAME := "HomeJar"
 const BAMBOO := ["kadazan", "iban"]
@@ -206,6 +214,7 @@ func tick(dt: float) -> void:
 		if u.wt == NONE and u.loot > 0.0 and u.cargo == "air" and u.pack_own and not u.led and not u.held and u.home != null and is_home(u.home) and not hush:
 			_carry_on(u)   # the player has let them go with a full vessel: they take it home themselves
 	var low := false
+	var bare: Array[Game.Bld] = []   # homes with less than a day left and nobody on the way
 	for b in g.blds:
 		if not is_home(b):
 			continue
@@ -218,7 +227,15 @@ func tick(dt: float) -> void:
 		low = low or (b.res > 0 and days(b) < LOW_DAYS)
 		if b.res > 0 and out_of(b) == 0:
 			_least = minf(_least, days(b))
+			if days(b) < SOON and wants(b):
+				bare.append(b)
 	worst = maxi(worst, _short)
+	if not bare.is_empty() and not hold and not hush and g.phase() != "sleep":
+		bare.sort_custom(func(p: Game.Bld, q: Game.Bld) -> bool: return days(p) < days(q))
+		for b in bare:
+			if trips.size() >= cap():
+				break
+			_call(b)
 	if low and not told.has("well") and not _any_source():
 		told["well"] = true
 		g.toast.emit(L.t("water_well"), 0)
@@ -232,6 +249,24 @@ func quiet() -> bool:
 	if g.fest == null or g.fest.acts.is_empty():
 		return false
 	return not g.fest.today.is_empty() or (g.fest.events != null and g.fest.events.now.get("kind", "") == "funeral")
+
+## The jar of this home will not last another day: whoever of the household is off work, strolling or on the way out for
+## the evening (nobody who has arrived somewhere, or is with somebody) goes for water first.
+## At first light, if it would not last until the evening, also one who is about to go to work.
+func _call(home: Game.Bld) -> void:
+	var a := g.agents
+	var dawn: bool = (g.sky.t >= D.WAKE_AT or g.sky.t < 0.1) and days(home) < fposmod(D.WORK_END - g.sky.t, 1.0) + 0.1
+	for early: bool in ([false, true] if dawn else [false]):
+		for u in a.folk:
+			if u.home != home or u.mate != null or u.gr > 0.0 or u.rite != "" or u.pack != "" or u.cargo != "":
+				continue
+			if early:
+				if u.work == null or u.work.id in ["perigi", "pemburu"] or not (u.state in ["idle", "chore", "to_work"]) or a._at_leisure(u):
+					continue
+			elif not (u.state in ["idle", "stroll", "ev_walk"]) or not a._at_leisure(u):
+				continue
+			if send(u, true):
+				return
 
 func _any_source() -> bool:
 	if float(g.res.get("air", 0.0)) > KEEP + 1.0:
@@ -370,13 +405,13 @@ func spare(b: Game.Bld, but: Trip = null) -> float:
 			n -= TRIP - tr.u.loot
 	return n
 
-## The nearest place with water for this home (null: none).
-func source(home: Game.Bld) -> Game.Bld:
+## The nearest place with water for this home (null: none); for the old only a Well.
+func source(home: Game.Bld, old := false) -> Game.Bld:
 	var here := g.door(home)
 	var best: Game.Bld = null
 	var bd := 1e9
 	for b in g.blds:
-		if (b.id != "perigi" and not D.is_store(b.id)) or spare(b) < BUCKET:
+		if (b.id != "perigi" and (old or not D.is_store(b.id))) or spare(b) < BUCKET:
 			continue
 		var d := here.distance_to(g.door(b)) + (1.5 if b.id != "perigi" else 0.0)   # (of two as near, the Well)
 		if d < bd:
@@ -384,17 +419,18 @@ func source(home: Game.Bld) -> Game.Bld:
 			best = b
 	return best
 
-func _free(u: Agents.Unit) -> bool:
-	return u.wt == NONE and u.ill <= 0.0 and not u.led and not u.held and u.director == null and u.loot <= 0.0 and u.visit == null \
+## Is this one free to go? (`called`: also while still on the way to somewhere for the evening.)
+func _free(u: Agents.Unit, called := false) -> bool:
+	return u.wt == NONE and u.ill <= 0.0 and not u.led and not u.held and u.director == null and u.ride == null and u.loot <= 0.0 and (u.visit == null or (called and u.state == "ev_walk")) \
 		and u.tipsy == 0 and u.node.visible and not u.dead and not u.gone and ((u.role == "villager" and u.age == 1) or (u.role == "kin" and u.age == 2))
 
 ## Seconds until the sky's clock reads `at`.
 func _until(at: float) -> float:
 	return fposmod(at - g.sky.t, 1.0) * DaySky.DAY_LEN
 
-## Somebody with nothing to do asks: shall I go for water? True: they are on their way.
-func send(u: Agents.Unit) -> bool:
-	if hold or not on() or u.home == null or not _free(u) or not wants(u.home) or trips.size() >= cap():
+## Somebody with nothing to do asks (or is called, _call): shall I go for water? True: they are on their way.
+func send(u: Agents.Unit, called := false) -> bool:
+	if hold or not on() or u.home == null or not _free(u, called) or not wants(u.home) or trips.size() >= cap():
 		return false
 	if g.sky.raining or g.phase() == "sleep" or quiet():
 		return false
@@ -406,8 +442,8 @@ func send(u: Agents.Unit) -> bool:
 	# those with the whole day before them go in the morning or the late afternoon (at once when the jar is empty)
 	if (u.work == null or u.role == "kin") and not dry and not (t >= D.WAKE_AT or t < 0.2 or (t >= 0.36 and t < 0.6)):
 		return false
-	var src := source(home)
-	if src == null or (u.role == "kin" and D.is_store(src.id)):
+	var src := source(home, u.role == "kin")
+	if src == null:
 		return false
 	# never at the cost of work or sleep: there and back before their own work begins, and before bedtime
 	var a := g.agents
@@ -425,6 +461,7 @@ func send(u: Agents.Unit) -> bool:
 	tr.kind = 2 if _bamboo.has(home.uid) else (0 if u.fem else 1)
 	trips[u] = tr
 	most = maxi(most, trips.size())
+	a._leave_place(u)   # (the place kept for them for the evening is free again)
 	u.mate = null
 	u.beat = null
 	u.lift = 0.0
