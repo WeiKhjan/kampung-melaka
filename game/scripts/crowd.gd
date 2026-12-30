@@ -134,9 +134,9 @@ func place(s: Show, u: Agents.Unit) -> Vector2:
 				ok = ok and q.distance_to(p) > 0.45
 			for q in s.seats:
 				ok = ok and q.distance_to(p) > GAP
-			if not ok:
+			if not ok or a.g.terrain.by_laid(p, 0.05):
 				continue
-			var score := u.pos.distance_to(p) * 0.25 + ring * 0.5 + maxf(0.0, front + 0.2) * 1.2 + f.hidden(floori(p.x), floori(p.y)) * 2.0
+			var score := u.pos.distance_to(p) * 0.25 + ring * 0.5 + maxf(0.0, front + 0.2) * 1.2 + f.hidden(floori(p.x), floori(p.y)) * 2.0 + (2.5 if a.g.terrain.over_laid(u.pos, p) else 0.0)
 			if score < bs:
 				bs = score
 				best = p

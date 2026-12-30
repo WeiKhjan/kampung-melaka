@@ -12,7 +12,7 @@ const ALL := ["melayu", "cina", "india", "kadazan", "iban"]
 # yd: day of the year. comm: who celebrates. off: from when to when they do not work (day fraction, negative = before
 # dawn). big: fireworks and the grand evening. half: a quiet one. music and card: ids in sfx.gd and cards.gd.
 const CAL := [
-	{"id": "ponggal", "yd": 2, "comm": ["india"], "off": [-0.05, 0.16], "decor": "thaipusam", "pal": "thaipusam", "music": "fest_thaipusam", "card": "kolam"},
+	{"id": "ponggal", "yd": 2, "comm": ["india"], "off": [-0.05, 0.16], "decor": "ponggal", "pal": "thaipusam", "music": "fest_thaipusam", "card": "kolam"},
 	{"id": "thaipusam", "yd": 4, "comm": ["india"], "off": [-0.05, 0.24], "decor": "thaipusam", "pal": "thaipusam", "music": "fest_thaipusam", "card": "thaipusam", "major": true},
 	{"id": "cny", "yd": 6, "comm": ["cina"], "off": [-0.05, 0.5], "decor": "cny", "pal": "cny", "music": "fest_cny", "card": "cny", "big": true, "major": true},
 	{"id": "chapgoh", "yd": 8, "comm": ["cina"], "off": [0.0, 0.0], "decor": "lantern", "pal": "cny", "music": "fest_cny", "card": "cny"},
@@ -777,6 +777,13 @@ func hidden(i: int, j: int, solemn := false) -> float:
 				h += 0.5 if k < 4 and float(Terrain.site().get("palms", 0.13)) > 0.1 else 0.1   # palms
 	return h
 
+## High forest stands between this tile and the camera.
+func _under_trees(i: int, j: int) -> bool:
+	for k in range(1, 6):
+		if g.terrain.tile(i + k, j + k) == Terrain.JUNGLE:
+			return true
+	return false
+
 ## The free ground of w x d tiles nearest to a point, or as nearly free as there is.
 func open_ground(w: int, d: int, near: Vector2, key := "") -> Venue:
 	if key != "" and _venue.has(key):
@@ -794,6 +801,8 @@ func open_ground(w: int, d: int, near: Vector2, key := "") -> Venue:
 					s += 6.0
 				else:
 					s += hidden(i + q % w, j + q / w) * 9.0 / (w * d)
+					if key == "pit" and _under_trees(i + q % w, j + q / w):   # the walk over the embers is to be seen
+						s += 16.0 / (w * d)
 					if g.occ.has(Vector2i(i + q % w, j + q / w)):
 						s += 0.3
 				if s >= bs:
@@ -975,6 +984,8 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 		return _extra(who.substr(1), "special", comms, near, fem)
 	if who == "kid":
 		return _extra("", "kid", comms, near, fem) if _count("kid") < kids_max() or _pooled("kid") else null
+	if who == "elder":   # a grandparent, for whom a scene has a part of their own (Staged.Tale: "old")
+		return _extra("", "elder", comms, near, fem) if _count("elder") < 3 or _pooled("elder") else null
 	var best: Agents.Unit = null
 	var bd := 1e9
 	var keeper: Agents.Unit = null   # of a shop, and last of all of the market: only if there is nobody else for the part
@@ -1047,7 +1058,7 @@ func _extra(kind: String, what: String, comms: Array, near: Vector2, fem: int) -
 	u.role = "extra"
 	u.comm = c
 	u.fem = f
-	var age := 0 if what == "kid" else (2 if what == "kin" and _serial % 3 == 0 else 1)
+	var age := 0 if what == "kid" else (2 if what == "elder" or (what == "kin" and _serial % 3 == 0) else 1)
 	u.variant = _serial % VillageDress.count(kind, age)
 	u.at = randf() * 10.0
 	u.director = self

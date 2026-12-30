@@ -36,6 +36,8 @@ static func decor_mesh(kind: String, w: float, d: float) -> ArrayMesh:
 		var b := MB.new()
 		if kind == "founding":
 			_d_founding(b, w, d)
+		elif kind == "ponggal":
+			ModelsTamil.decor(b, w, d)
 		else:
 			_d_lantern(b, w, d)
 		_cache[key] = b.build()
@@ -150,16 +152,16 @@ static func ponggal(b: MB) -> void:
 
 ## What rises in the pot: froth with its foot at the rim, and the milk that runs down from there.
 static func ponggal_froth(b: MB) -> void:
-	b.sph(0.084, 0, 0.0, 0, Color(1.0, 0.98, 0.92), MB.GLAZE, Vector3(1, 0.75, 1), 13, 7, 0.1, 4)
+	b.sph(0.084, 0, 0.0, 0, Color(1.0, 0.98, 0.92), MB.LIMEWASH, Vector3(1, 0.75, 1), 13, 7, 0.1, 4)
 	for k in 9:
 		var a := k * 2.4
 		var r := 0.022 * sqrt(float(k))
-		b.sph(0.024 - 0.0012 * k, cos(a) * r, 0.054 - r * r * 7.0, sin(a) * r, Color(1.0, 0.99, 0.95), MB.GLAZE, Vector3(1, 0.7, 1), 7, 4)
+		b.sph(0.024 - 0.0012 * k, cos(a) * r, 0.054 - r * r * 7.0, sin(a) * r, Color(1.0, 0.99, 0.95), MB.LIMEWASH, Vector3(1, 0.7, 1), 7, 4)
 
 static func ponggal_runs(b: MB) -> void:
 	for k in 7:
 		var a := k * 0.9 + 0.2 * (k % 2)
-		b.tube(_v([Vector3(cos(a) * 0.078, 0.008, sin(a) * 0.078), Vector3(cos(a) * 0.1, -0.03, sin(a) * 0.1), Vector3(cos(a) * 0.112, -0.062, sin(a) * 0.112), Vector3(cos(a) * 0.13, -0.12 + 0.02 * (k % 3), sin(a) * 0.13)]), 0.012, Color(1.0, 0.98, 0.93), MB.GLAZE, 6, 0.015)
+		b.tube(_v([Vector3(cos(a) * 0.078, 0.008, sin(a) * 0.078), Vector3(cos(a) * 0.1, -0.03, sin(a) * 0.1), Vector3(cos(a) * 0.112, -0.062, sin(a) * 0.112), Vector3(cos(a) * 0.13, -0.12 + 0.02 * (k % 3), sin(a) * 0.13)]), 0.012, Color(1.0, 0.98, 0.93), MB.LIMEWASH, 6, 0.015)
 
 ## Garland and a blanket for the buffalo at Ponggal; laid over Chars' "kerbau" (its own origin).
 static func cattle_dress(b: MB) -> void:
