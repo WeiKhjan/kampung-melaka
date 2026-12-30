@@ -82,10 +82,35 @@ static func patch(f: Festival, key: String, away := Vector2.INF) -> Vector2:
 	var by := f.g.door(b) if b != null else _home(f, f.hall_gate())
 	if b != null:
 		by = by.lerp(f.of(b).at(1.5, 1.5), 0.3)
+	var wood := key == "bird"      # (the bird is heard at the edge of the forest)
+	if wood:
+		var most := -1e9
+		var field := by
+		for j in range(4, Terrain.N - 4, 2):
+			for i in range(4, Terrain.N - 4, 2):
+				var q := Vector2(i + 0.5, j + 0.5)
+				if q.distance_to(field) < 20.0 and f.free_at(q):
+					var w := 0.7 * minf(trees(f, q), 14.0) - q.distance_to(field) * 0.35 - 2.0 * f.hidden(i, j)
+					if w > most:
+						most = w
+						by = q
 	var at := RiceHome.clear(f, by, 3, func(q: Vector2) -> float:
-		return q.distance_to(by) + (40.0 if away != Vector2.INF and maxf(absf(q.x - away.x), absf(q.y - away.y)) < 3.0 else 0.0))
+		var s := q.distance_to(by) * 0.4
+		for n in 9:
+			@warning_ignore("integer_division")
+			s += 0.16 * f.hidden(floori(q.x) - 1 + n % 3, floori(q.y) - 1 + n / 3)
+		if wood:
+			s -= 0.5 * minf(trees(f, q), 8.0)
+		return s + (40.0 if away != Vector2.INF and maxf(absf(q.x - away.x), absf(q.y - away.y)) < 3.0 else 0.0))
 	f._venue[k] = at
 	return at
+
+static func trees(f: Festival, q: Vector2) -> float:
+	var n := 0.0
+	for j in range(-4, 5):
+		for i in range(-4, 5):
+			n += float(f.g.is_tree(floori(q.x) + i, floori(q.y) + j) or f.g.terrain.tile(floori(q.x) + i, floori(q.y) + j) == Terrain.JUNGLE)
+	return n
 
 static func _home(f: Festival, near: Vector2) -> Vector2:
 	var best := f.hall_gate()
@@ -221,17 +246,17 @@ class Bath extends ActMarch.Way:
 		# at the water
 		var t := Vector2(q.y, q.x)
 		t = t if t.dot(D) > 0.0 or (is_zero_approx(t.dot(D)) and t.dot(U) > 0.0) else -t
-		g_ = q if q.dot(D) > 0.0 else (q * 0.45 + t).normalized()
-		gm = e + q * 0.03
-		var in_ := q * 0.03
+		g_ = (q * 0.5 + t).normalized()
+		gm = e + q * 0.1       # (wet to the ankles; he to the knees)
+		var in_ := q * 0.42
 		while Terrain.water_dist(gm.x + in_.x, gm.y + in_.y) > -0.36 and in_.length() < 0.7:
 			in_ += q * 0.02
-		gf = gm + in_ - t * 0.42
+		gf = gm + in_ - t * 0.06
 		eye = {"home": yard, "river": gm - q * 0.1, "d0": yard + U * sd * 0.3, "d1": yard + U * sd * 0.1, "d2": yard}
 		tufts = [yard, yard + U, yard - U, gm - q * 0.5, gm - q * 0.5 + t * 0.6, gm - q * 0.5 - t * 0.6]
 		keep = [[gm - q * 0.4, 0.7], [yard, 0.9]]
 		_score(t, sd)
-		var who := {"GM": {"fem": 1, "old": true, "must": true}, "GF": {"fem": 0, "old": true, "must": true}, "F": {"who": "kid"}, "MO": {"fem": 1, "must": true}, "FA": {"fem": 0}, "N": {"fem": 1}, "G": {"fem": 0},
+		var who := {"GM": {"fem": 1, "old": true, "must": true}, "GF": {"fem": 0, "old": true, "must": true}, "F": {"who": "kid", "fem": 0}, "MO": {"fem": 1, "must": true}, "FA": {"fem": 0}, "N": {"fem": 1}, "G": {"fem": 0},
 			"D0": {"fem": 1}, "D1": {"fem": 0}, "D2": {"who": "kid"}}
 		for r_: String in score:
 			marks.append(stand(r_, who[r_]))
@@ -242,16 +267,16 @@ class Bath extends ActMarch.Way:
 		var to := func(a: Vector2, b: Vector2) -> float: return RiceHome.toward(a, b)
 		var face := atan2(g_.x, g_.y)
 		var see := Vector3(gm.x, 0.3, gm.y)
-		var mo := gm - q * 0.03 + t * 0.34
-		var near := gm - q * 0.02 + t * 0.29
+		var mo := gm - q * 0.4 + t * 0.05
+		var near := gm - q * 0.3 + t * 0.09
 		var up := when(rv, GO)
 		score["GM"] = [[0.0, "bb_child", inn], [when(rv, 0.6), "bb_child", {"to": gm, "a": face, "speed": 0.5}], [when(rv, LOW + 1.6), "bb_child", {"a": face, "it": {"r": "bb_shell"}}], [when(rv, UP + 0.6), "bb_child", {"a": face}], [up, "bb_child", inn]]
 		score["GF"] = [[0.0, "line_walk", inn], [when(rv, 0.2), "hd_act", {"to": gf, "a": face, "speed": 0.6}], [when(rv, LOW - 1.0), "watch", {"a": to.call(gf, gm + g_ * 0.1)}], [when(rv, POURS[1] - 1.2), "laugh"], [when(rv, POURS[2]), "watch"], [when(rv, WRAP + 1.6), "laugh"], [up + 2.4, "line_walk", inn]]
 		score["MO"] = [[0.0, "line_walk", inn], [when(rv, 0.8), "hd_both", {"to": mo, "a": to.call(mo, gm + g_ * 0.12)}], [when(rv, LOW + 0.5), "hd_both", {"it": {"both": "hd_pua_folded"}}], [when(rv, UP + 1.2), "hd_both", {"to": near, "a": to.call(near, gm + g_ * 0.12), "it": {"both": "hd_pua_folded"}}], [when(rv, WRAP + 0.5), "hd_both"], [when(rv, WRAP + 2.8), "laugh", {"to": mo}], [up + 1.0, "line_walk", inn]]
-		var fa := gm - q * 0.48 + t * 0.1
-		var n_ := gm - q * 0.5 - t * 0.34
-		var fl := gm - q * 0.3 + t * 0.68
-		var go_ := gm - q * 0.86 - t * 0.1
+		var fa := gm - q * 0.3 - t * 0.44
+		var n_ := gm - q * 0.84 - t * 0.04
+		var fl := gm - q * 0.76 + t * 0.44
+		var go_ := gm - q * 1.0 - t * 0.5
 		score["F"] = [[0.0, "bb_flag", inn], [when(rv, 1.2), "bb_flag", {"to": fl, "a": to.call(fl, gm)}], [up + 0.4, "bb_flag", inn]]
 		score["FA"] = [[0.0, "line_walk", inn], [when(rv, 1.4), "listen", {"to": fa, "a": to.call(fa, gm), "look": see}], [when(rv, POURS[1] - 1.4), "laugh"], [when(rv, POURS[2] - 1.0), "listen", {"look": see}], [when(rv, WRAP + 1.4), "clap"], [up + 1.6, "line_walk", inn]]
 		if file.has("N"):
@@ -284,7 +309,7 @@ class Bath extends ActMarch.Way:
 		if p == null:
 			return Transform3D()
 		var h := AnimsBegin.HELD.lerp(AnimsBegin.LOWERED, low(c - when("river", 0.0)))
-		return p.u.node.transform * Transform3D(Basis(Vector3.BACK, 0.16), h)
+		return p.u.node.transform * Transform3D(Basis(Vector3.RIGHT, 0.3) * Basis(Vector3.BACK, 0.34), h)   # (the face up, and a little to the side one sees)
 
 	func act(c: float, _dt: float) -> void:
 		if babe == null or not is_instance_valid(babe):
@@ -421,8 +446,12 @@ class Pun extends ActMarch.Way:
 		score["GM"] = [[0.0, "bb_reap", inn], [when(pn, 0.4), "hd_act", {"kept": true, "to": gm, "a": cam, "speed": 0.5}], [when(pn, GIVEN - 1.4), "hd_both", {"kept": true, "a": RiceHome.toward(gm, k_at) * 0.6 + cam * 0.4}], [go_ - 1.0, "line_bear", inn]]
 		score["W"] = [[0.0, "line_walk", {"file": true, "it": {"back": "rice_basket"}}], [when(pn, -9.0), "line_walk", {"file": true, "it": {"back": "rice_basket_full"}}]]
 		score["K"] = [[0.0, "line_bear", inn], [when(pn, 0.6), "line_bear", {"to": k_at, "a": RiceHome.toward(k_at, mid_), "speed": 0.7}], [when(pn, GIVEN + 1.4), "clap", {"a": RiceHome.toward(k_at, gm)}], [go_ + 1.2, "line_walk", inn]]
+		var m_at := mid_ - D * 0.72 - U * 0.16
 		if file.has("M"):
-			score["M"] = [[0.0, "line_walk", inn], [when(pn, 1.0), "line_walk", inn.merged({"look": see})], [go_, "line_walk", inn]]
+			score["M"] = [[0.0, "line_walk", inn], [when(pn, 1.0), "line_walk", {"to": m_at, "a": RiceHome.toward(m_at, mid_), "speed": 0.7, "look": see}], [go_ + 2.2, "line_walk", inn]]
+		var w_at := mid_ - D * 0.44 + U * 0.42
+		score["W"].append([when(pn, 0.8), "line_walk", {"to": w_at, "a": RiceHome.toward(w_at, mid_), "speed": 0.7, "it": {"back": "rice_basket_full"}, "look": see}])
+		score["W"].append([go_ + 0.2, "line_walk", {"file": true, "it": {"back": "rice_basket_full"}}])
 		var o := mid_ + U * 1.42 + D * 0.12
 		var g := mid_ + U * 1.36 + D * 0.62
 		score["O"] = [[0.0, "talk", {"to": o, "a": RiceHome.toward(o, mid_)}], [9.0, "watch"], [18.0, "talk", {"a": RiceHome.toward(o, g)}], [when(pn, 1.0), "watch", {"a": RiceHome.toward(o, mid_), "look": see}], [when("out", 2.0), "clap", {"a": RiceHome.toward(o, mid_ + D * 1.2)}]]

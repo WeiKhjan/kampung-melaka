@@ -10,7 +10,7 @@ const BOTH := Anim.BOTH
 const CHEST := Anim.CHEST
 const ROOT := Anim.ROOT
 const HELD := Vector3(0.0, 0.232, 0.128)       # the child in her arms...
-const LOWERED := Vector3(0.0, 0.165, 0.172)    # ...and held down for its bath (Beginnings.Bath puts it there)
+const LOWERED := Vector3(0.0, 0.186, 0.182)    # ...and held down for its bath (Beginnings.Bath puts it there)
 const SIDE_BY_SIDE := 0.27                     # how far apart those stand who tread the yarn
 
 static func install() -> void:
@@ -40,10 +40,10 @@ static func _child(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	AnimsRice._tread(p, r, t)
 	var low := clampf(r.cue.z, 0.0, 1.0)
 	var w := clampf(r.cue.y, 0.0, 1.0)
-	p[J.CHEST].x = 0.03 + 0.34 * low
-	p[J.HIPR].x += 0.2 * low
+	p[J.CHEST].x = 0.03 + 0.16 * low
+	p[J.HIPR].x += 0.1 * low
 	p[J.HIPS] += Vector3(0, -0.018 * low, -0.032 * low)
-	p[J.HEAD] = Vector3(0.12 - 0.02 * low, 0.1, 0)
+	p[J.HEAD] = Vector3(0.12 - 0.1 * low, 0.1 + 0.12 * low, 0)
 	var q := HELD.lerp(LOWERED, low)
 	Anim.hand(p, L, q + Vector3(0.052, -0.012, 0.012), ROOT, 0.5)
 	Anim.hand(p, R, (q + Vector3(-0.05, -0.014, 0.014)).lerp(r.cue2, w), ROOT, 0.5)
@@ -67,7 +67,7 @@ static func _reap(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 static func _halt(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	AnimsCore._stand(p, t * 0.4)
 	var w := clampf(r.cue.y, 0.0, 1.0)
-	Anim.hand(p, R, Vector3(-0.115, 0.19, 0.05).lerp(Vector3(-0.15, 0.375, 0.13), w), CHEST, 0.45)
+	Anim.hand(p, R, Vector3(-0.115, 0.19, 0.05).lerp(Vector3(-0.155, 0.42, 0.12), w), CHEST, 0.45)
 	p[J.HND_R] = Vector3(-1.1 * w, 0, 0)
 	p[J.HEAD] = Vector3(-0.04 * w, 0, 0.06 * w)
 
@@ -128,8 +128,8 @@ static func _tread(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	Anim.foot(p, L, Vector3(0, 0.05 * l, 0.022 * l), 0.25 * l, 0.1, 0.12)
 	Anim.foot(p, R, Vector3(0, 0.05 * o, 0.022 * o), 0.25 * o, 0.1, 0.12)
 	var reach := SIDE_BY_SIDE - 0.066
-	Anim.hand(p, L, Vector3(0.078, 0.185, 0.07).lerp(Vector3(reach, 0.318, -0.034), r.cue.y), ROOT, 0.35)
-	Anim.hand(p, R, Vector3(-0.078, 0.185, 0.07).lerp(Vector3(-reach, 0.318, -0.034), r.cue.z), ROOT, 0.35)
+	Anim.hand(p, L, Vector3(0.078, 0.185, 0.07).lerp(Vector3(reach, 0.312, 0.05), r.cue.y), ROOT, 0.35)
+	Anim.hand(p, R, Vector3(-0.078, 0.185, 0.07).lerp(Vector3(-reach, 0.312, 0.05), r.cue.z), ROOT, 0.35)
 	p[J.HND_L] = Vector3(0.3 * r.cue.y, 0, 0)
 	p[J.HND_R] = Vector3(0.3 * r.cue.z, 0, 0)
 	if slip > 0.3:

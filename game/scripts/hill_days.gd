@@ -82,6 +82,7 @@ class Bird extends Ground:
 
 	func _init() -> void:
 		length = 48.0
+		set_meta("alone", true)
 		patience = 22.0
 		ends = HillDays.BIRD_HOURS[1]
 
@@ -102,7 +103,7 @@ class Bird extends Ground:
 		score["So"] = [[0.0, "watch", {"to": so + from * 0.92, "a": cam}], [1.0, "listen", {"to": so, "a": cam, "speed": 0.42}], [POINT, "point", {"a": cam - 0.9}], [CHIN + 1.2, "watch", {"a": RiceHome.toward(so, tree) * 0.5 + cam * 0.5, "look": bird_}], [TWIG + 0.6, "watch", {"a": RiceHome.toward(so, peg), "look": Vector3(fa.x + D.x * 0.12, 0.28, fa.y + D.y * 0.12)}],
 			[DOWN + 0.5, "watch", {"a": RiceHome.toward(so, tree) * 0.5 + cam * 0.5, "look": bird_, "seat": "squat"}], [RISE + 0.6, "cheer" if good else "listen", {"a": RiceHome.toward(so, fa) * 0.5 + cam * 0.5}], [RISE + 5.6, "walk" if good else "laugh", {"to": so + off_, "a": RiceHome.toward(Vector2.ZERO, off_), "speed": 0.5}]]
 		mark("Fa", {"fem": 0, "must": true})
-		mark("So", {"who": "kid", "must": true})
+		mark("So", {"who": "kid", "fem": 0, "must": true})
 		tufts = [at_, at_ + D * 0.7, at_ + U * 0.7, at_ - U * 0.7]
 		keep = [[at_ + D * 0.6, 0.6], [at_, 0.6]]
 		solid = [[tree, 0.1]]
@@ -110,8 +111,10 @@ class Bird extends Ground:
 	func build() -> void:
 		thing(ModelsBegin.mesh("young_tree"), tree.x, tree.y, -0.5)
 		singer = put(Beginnings.one("bird"), tree.x, tree.y) as MeshInstance3D
+		singer.scale = Vector3.ONE * 1.5     # (drawn larger than it is, as the people's heads are)
 		perch = singer.position + Basis(Vector3.UP, -0.5) * ModelsBegin.PERCH
 		stick = put(Beginnings.one("twig"), peg.x, peg.y, 0.07) as MeshInstance3D
+		stick.scale = Vector3.ONE * 1.25
 		stick.visible = false
 
 	## The seconds at which it calls.
@@ -131,7 +134,7 @@ class Bird extends Ground:
 			once("joy", RISE + 0.6, func() -> void: cry("laugh", 0.4))
 		var hop := 0.012 * absf(sin(c * 5.0)) * float(fposmod(c, 9.0) > 8.2)
 		singer.position = perch + Vector3(0, hop, 0)
-		singer.rotation = Vector3(0, 2.2 + 0.5 * sin(floorf(c / 2.7) * 1.7) * hush_, 0.22 * sings + 0.1 * maxf(0.0, sin(c * 11.0)) * float(fposmod(c, 4.0) < 0.6))
+		singer.rotation = Vector3(0, -1.9 + 0.5 * sin(floorf(c / 2.7) * 1.7) * hush_, 0.22 * sings + 0.1 * maxf(0.0, sin(c * 11.0)) * float(fposmod(c, 4.0) < 0.6))
 		var p := part("Fa")
 		if p != null and p.mode == Festival.AT and p.anim == "bb_halt":
 			(p.u.node.get_meta(&"rig") as Anim.Rig).cue.y = smoothstep(HAND - 0.5, HAND + 0.3, c) * (1.0 - smoothstep(CHIN - 0.9, CHIN - 0.1, c))

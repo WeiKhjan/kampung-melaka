@@ -114,6 +114,10 @@ static func strip(m: Node, spec: String, file: String) -> void:
 			im.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS)
 			@warning_ignore("integer_division")
 			out.blit_rect(im, Rect2i(Vector2i.ZERO, cell), Vector2i((q % cols) * cell.x, (q / cols) * cell.y))
+		if m.arg("dbg") != "" and a != null:
+			for p in a.parts:
+				var rg: Anim.Rig = p.u.node.get_meta(&"rig")
+				print("BEGIN dbg %s mode %d %s cue %s cue2 %s sc %s" % [p.anim, p.mode, p.u.pos, rg.cue, rg.cue2, p.u.node.scale])
 		if a != null:
 			print("BEGIN %s: clock %.1f, %d people (%d of the kampung), %d props, draw calls %d" % [list[k], (a as Staged.Tale).clock, a.parts.size(), a.parts.filter(func(p: Festival.Part) -> bool: return p.extra == "").size(), a.props.size(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		out.save_png(file.trim_suffix(".png") + ("" if list.size() == 1 else "-%d" % k) + ".png")

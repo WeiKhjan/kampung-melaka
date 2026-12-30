@@ -45,7 +45,7 @@ func tick(dt: float) -> void:
 	if f == null:
 		return
 	for act: Festival.Act in f.acts:
-		if act.over:
+		if act.over or act.has_meta("alone"):   # (nobody goes and stands round those who listen for a bird)
 			continue
 		var still := PackedVector2Array()
 		var march := PackedVector2Array()

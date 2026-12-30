@@ -20,7 +20,7 @@ const PATCH := 1.3             # half the width of a patch
 const STEMS: Array[Vector2] = [Vector2(0, 0), Vector2(0.036, 0.01), Vector2(-0.034, 0.014), Vector2(0.014, -0.034), Vector2(-0.018, -0.03), Vector2(0.02, 0.036)]
 const RAW := Color(0.94, 0.9, 0.8)       # the yarn before it is trodden, and after
 const TRODDEN := Color(0.8, 0.38, 0.14)
-const PERCH := Vector3(0.115, 0.7, 0.05)   # where the bird sits in its young tree
+const PERCH := Vector3(0.155, 0.692, 0.062)   # where the bird sits in its young tree
 
 static var _cache := {}
 
@@ -80,12 +80,12 @@ static func pour(b: MB) -> void:
 
 ## A red cloth on a pole a child can carry.
 static func flag(b: MB) -> void:
-	b.tube(_v([Vector3(0, -0.17, 0), Vector3(0, 0.6, 0)]), 0.0085, Color(0.76, 0.66, 0.36), MB.BAMBOO, 7, 0.007)
+	b.tube(_v([Vector3(0, -0.17, 0), Vector3(0, 0.65, 0)]), 0.0095, Color(0.76, 0.66, 0.36), MB.BAMBOO, 7, 0.007)
 	b.sway = 0.3
 	for s: float in [-1.0, 1.0]:
 		var z := s * 0.003
-		Models._w_poly(b, _v([Vector3(0.006, 0.58, z), Vector3(0.2, 0.555, z), Vector3(0.17, 0.485, z), Vector3(0.2, 0.41, z), Vector3(0.006, 0.4, z)]), RED, MB.COTTON, Vector3(0, 0, s))
-		Models._w_poly(b, _v([Vector3(0.006, 0.505, z * 1.8), Vector3(0.176, 0.5, z * 1.8), Vector3(0.172, 0.475, z * 1.8), Vector3(0.006, 0.478, z * 1.8)]), YELLOW, MB.COTTON, Vector3(0, 0, s))
+		Models._w_poly(b, _v([Vector3(0.006, 0.62, z), Vector3(0.27, 0.59, z), Vector3(0.23, 0.5, z), Vector3(0.27, 0.4, z), Vector3(0.006, 0.38, z)]), RED, MB.COTTON, Vector3(0, 0, s))
+		Models._w_poly(b, _v([Vector3(0.006, 0.515, z * 1.8), Vector3(0.236, 0.515, z * 1.8), Vector3(0.232, 0.487, z * 1.8), Vector3(0.006, 0.485, z * 1.8)]), YELLOW, MB.COTTON, Vector3(0, 0, s))
 	b.sway = 0.0
 
 # ---------- the rice that is cut last ----------
@@ -178,22 +178,22 @@ static func seeds(b: MB) -> void:   # a small round basket at the hip, full of s
 ## A young tree at the edge of the forest, with one bough that is bare enough to sit on.
 static func young_tree(b: MB) -> void:
 	var bark := Color(0.46, 0.38, 0.27)
-	b.tube(_v([Vector3(0, 0, 0), Vector3(0.012, 0.35, -0.006), Vector3(-0.01, 0.7, 0.004), Vector3(0.01, 1.02, 0)]), 0.024, bark, MB.BARK, 7, 0.009)
-	b.tube(_v([Vector3(-0.002, 0.6, 0), Vector3(0.07, 0.68, 0.03), Vector3(0.2, 0.71, 0.08)]), 0.0095, bark, MB.BARK, 6, 0.005)
-	b.tube(_v([Vector3(0.004, 0.48, 0), Vector3(-0.1, 0.6, -0.02), Vector3(-0.17, 0.68, -0.03)]), 0.009, bark, MB.BARK, 6, 0.004)
+	b.tube(_v([Vector3(0, 0, 0), Vector3(0.012, 0.35, -0.006), Vector3(-0.012, 0.72, 0.004), Vector3(0.012, 1.1, 0)]), 0.034, bark, MB.BARK, 8, 0.012)
+	b.tube(_v([Vector3(-0.004, 0.58, 0), Vector3(0.09, 0.675, 0.035), Vector3(0.27, 0.7, 0.1)]), 0.013, bark, MB.BARK, 6, 0.006)
+	b.tube(_v([Vector3(0.004, 0.48, 0), Vector3(-0.12, 0.62, -0.02), Vector3(-0.21, 0.76, -0.03)]), 0.013, bark, MB.BARK, 6, 0.005)
 	b.sway = 0.2
-	for k in 26:   # leaves in tufts at the ends
-		var c: Vector3 = [Vector3(0.01, 1.04, 0), Vector3(-0.19, 0.71, -0.03), Vector3(0.24, 0.73, 0.1), Vector3(-0.04, 0.88, 0.05)][k % 4]
-		var a := k * 2.4
-		var r := 0.03 + 0.075 * _h(k, 51)
-		b.sph(0.036, c.x + cos(a) * r, c.y + 0.06 * (_h(k, 52) - 0.4), c.z + sin(a) * r, Color(0.32, 0.5, 0.2).lightened(0.16 * _h(k, 53)), MB.LEAFAGE, Vector3(1.25, 0.32, 0.8), 7, 4)
+	var n := 0
+	for e: Array in [[0.012, 1.09, 0.0, 9], [-0.21, 0.76, -0.03, 7], [-0.012, 0.86, 0.01, 6], [0.27, 0.7, 0.1, 4], [-0.12, 0.62, -0.02, 3]]:
+		for k in int(e[3]):   # broad leaves in tufts at the ends
+			n += 1
+			b.frond(0.15 + 0.05 * _h(n, 51), 0.075, 0.05, e[0], e[1], e[2], TAU * k / float(e[3]) + _h(n, 52), 0.15 + 0.7 * _h(n, 53), Color(0.33, 0.52, 0.2).lightened(0.14 * _h(n, 54)), Color(0.46, 0.62, 0.26), true)
 	b.sway = 0.0
 
 ## A small singer of the forest edge, black above and chestnut below, with a long tail. It looks towards +x.
 static func bird(b: MB) -> void:
 	var ink := Color(0.12, 0.12, 0.17)
 	b.sph(0.032, 0, 0.036, 0, ink, MB.FEATHER, Vector3(1.3, 0.95, 0.9), 12, 8)
-	b.sph(0.0285, 0.007, 0.029, 0, Color(0.74, 0.36, 0.14), MB.FEATHER, Vector3(1.25, 0.95, 0.92), 12, 8)
+	b.sph(0.0295, 0.011, 0.0275, 0, Color(0.8, 0.4, 0.14), MB.FEATHER, Vector3(1.2, 0.95, 1.0), 12, 8)
 	b.sph(0.022, 0.036, 0.062, 0, ink, MB.FEATHER, Vector3.ONE, 10, 7)
 	b.cyl(0.0, 0.0055, 0.02, 0.054, 0.061, 0, Color(0.16, 0.14, 0.13), MB.PEEL, 6, Vector3(0, 0, -PI * 0.5))
 	b.box(0.085, 0.006, 0.018, -0.074, 0.036, 0, ink, MB.FEATHER, Vector3(0, 0, -0.32))
