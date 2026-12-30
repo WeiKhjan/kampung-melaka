@@ -502,35 +502,45 @@ static func _meet(m: Node) -> void:
 	_ok(not pair.is_empty(), "two landings with a lane between them, %.1f tiles" % short)
 	if pair.is_empty():
 		return
-	await ReviewBoat._until(m, 200.0, func() -> bool: return pair.all(func(b: BoatTrips.Boat) -> bool: return b.state == "moor" and b.mem.is_empty()))
-	tr.stuck_most = 0.0
-	tr.crossed = 0
-	tr.waited_most = 0.0
 	var walkers: Array = []
-	var grown := func() -> int: return ReviewBoat.free_folk(g, 99, pair[0].berth).filter(func(u: Agents.Unit) -> bool: return u.age == 1).size()
-	await ReviewBoat._until(m, 90.0, func() -> bool: return grown.call() >= 4)   # (two parties of two, both with time to spare)
-	for a: BoatTrips.Boat in pair:   # a party from either side at once, for a ride across and back
-		var foot := BoatTrips.at_pier(a.pier, BoatTrips.FOOT)
-		var some: Array = []
-		for u: Agents.Unit in ReviewBoat.free_folk(g, 99, foot):
-			if u.age == 1 and not walkers.has(u) and some.size() < 2:
-				u.pos = g.agents.clear_spot(foot - BoatTrips.dir_pier(a.pier, Vector2(0, 1)) * (0.8 + 0.5 * some.size()))
-				u.path = PackedVector2Array()
-				some.append(u)
-				walkers.append(u)
-		a.trip = a.lanes.keys().find((pair[1 - pair.find(a)] as BoatTrips.Boat).pier.uid)   # (bound for each other's landing)
-		tr.send(a.pier, some)
-	var v := {"near": 99.0, "both": 0, "out": {}}
-	var over := await ReviewBoat._until(m, 300.0, func() -> bool:
-		var a: BoatTrips.Boat = pair[0]
-		var b: BoatTrips.Boat = pair[1]
-		for q: BoatTrips.Boat in pair:
-			if q.state == "out":
-				v["out"][q] = true
-		if a.state in ["out", "back"] and b.state in ["out", "back"]:
-			v["both"] += 1
-			v["near"] = minf(v["near"], a.pos.distance_to(b.pos))
-		return (v["out"] as Dictionary).size() == 2 and pair.all(func(q: BoatTrips.Boat) -> bool: return q.state == "moor" and q.mem.is_empty()))
+	var v := {}
+	var over := false
+	for again in 4:   # (somebody of the kampung on an errand may step into one of the boats, and it goes where they must go: then once more)
+		await ReviewBoat._until(m, 200.0, func() -> bool: return pair.all(func(b: BoatTrips.Boat) -> bool: return b.state == "moor" and b.mem.is_empty()))
+		tr.stuck_most = 0.0
+		tr.crossed = 0
+		tr.waited_most = 0.0
+		walkers.clear()
+		var grown := func() -> int: return ReviewBoat.free_folk(g, 99, pair[0].berth).filter(func(u: Agents.Unit) -> bool: return u.age == 1).size()
+		await ReviewBoat._until(m, 90.0, func() -> bool: return grown.call() >= 4)   # (two parties of two, both with time to spare)
+		for a: BoatTrips.Boat in pair:   # a party from either side at once, for a ride across and back
+			var foot := BoatTrips.at_pier(a.pier, BoatTrips.FOOT)
+			var some: Array = []
+			for u: Agents.Unit in ReviewBoat.free_folk(g, 99, foot):
+				if u.age == 1 and not walkers.has(u) and some.size() < 2:
+					u.pos = g.agents.clear_spot(foot - BoatTrips.dir_pier(a.pier, Vector2(0, 1)) * (0.8 + 0.5 * some.size()))
+					u.path = PackedVector2Array()
+					some.append(u)
+					walkers.append(u)
+			a.trip = a.lanes.keys().find((pair[1 - pair.find(a)] as BoatTrips.Boat).pier.uid)   # (bound for each other's landing)
+			tr.send(a.pier, some)
+		v = {"near": 99.0, "both": 0, "out": {}, "else": false}
+		over = await ReviewBoat._until(m, 300.0, func() -> bool:
+			var a: BoatTrips.Boat = pair[0]
+			var b: BoatTrips.Boat = pair[1]
+			for q: BoatTrips.Boat in pair:
+				if q.state == "out":
+					if not v["out"].has(q) and q.dest != (pair[1 - pair.find(q)] as BoatTrips.Boat).pier:
+						v["else"] = true
+					v["out"][q] = true
+			if a.state in ["out", "back"] and b.state in ["out", "back"]:
+				v["both"] += 1
+				v["near"] = minf(v["near"], a.pos.distance_to(b.pos))
+			return (v["out"] as Dictionary).size() == 2 and pair.all(func(q: BoatTrips.Boat) -> bool: return q.state == "moor" and q.mem.is_empty()))
+		if not v["else"]:
+			break
+		print("RIVERS   one of the two boats went elsewhere first, with somebody on an errand: set up again")
+	_ok(not v["else"], "nobody else took one of the two boats, in one of four goes")
 	_ok(walkers.size() == 4, "two parties of two at the landings on either side")
 	print("RIVERS   %d set out from two sides; taken across %d, the longest wait %.1f s; both boats out for %d pictures, nearest %.2f; held up %.1f s" % [walkers.size(), tr.crossed, tr.waited_most, v["both"], v["near"], tr.stuck_most])
 	_ok(over and (v["out"] as Dictionary).size() == 2 and int(v["both"]) > 0 and float(v["near"]) < 2.2, "two longboats set out towards each other and met (%.2f apart at the nearest)" % float(v["near"]))
