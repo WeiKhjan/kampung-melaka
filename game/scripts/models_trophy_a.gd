@@ -48,7 +48,7 @@ static func _crown(b: MB, x: float, y: float, z: float, v: int, tall := true) ->
 static func _drop(b: MB, x: float, y: float, z: float, w: float, h: float, col: Color, hem: Color) -> void:
 	b.sway = 0.1
 	Models._h_card(b, w, h, x, y - h, z, col, MB.SONGKET)
-	Models._w_poly(b, PackedVector3Array([Vector3(x - w * 0.5, y - h, z), Vector3(x + w * 0.5, y - h, z), Vector3(x, y - h - w * 0.55, z)]), hem, MB.COL, Vector3(0, 0, 1))
+	Models._w_poly(b, PackedVector3Array([Vector3(x - w * 0.5, y - h, z), Vector3(x + w * 0.5, y - h, z), Vector3(x, y - h - w * 0.55, z)]), hem, MB.SILK, Vector3(0, 0, 1))
 	b.sway = 0.0
 
 ## Lamp post of the gold look: turned gilt stem and a glowing glass.
@@ -104,7 +104,7 @@ static func rumah_api(b: MB, v := 0) -> void:
 		ModelsDecor._bar(b, Vector3(1.0 + c.x * 0.31, 0.6, 1.0 + c.y * 0.31), Vector3(1.0 + c.x * 0.47, 0.89, 1.0 + c.y * 0.47), 0.028, wood.darkened(0.25), 5)
 	for a: float in [0.0, PI * 0.5]:
 		var o := ModelsDecor._in(b, 1.0, 0.63, 1.0, a)
-		Models._h_card(b, 0.3, 0.17, 0, 0.03, 0.352, ModelsDecor.LAMP if v > 0 else ModelsDecor.WD, MB.GLOW if v > 0 else MB.COL)
+		Models._h_card(b, 0.3, 0.17, 0, 0.03, 0.352, ModelsDecor.LAMP if v > 0 else ModelsDecor.WD, MB.GLOW if v > 0 else MB.WOOD)
 		for x: float in [-0.1, 0.0, 0.1]:
 			b.box(0.022, 0.18, 0.02, x, 0.025, 0.355, wood.darkened(0.3), MB.WOOD)
 		b.base = o
@@ -140,14 +140,14 @@ static func rumah_api(b: MB, v := 0) -> void:
 		b.base = o
 	# the fire basket on its stone hearth
 	var iron: Color = [Color(0.24, 0.21, 0.2), Color(0.3, 0.3, 0.33), GOLD.darkened(0.12)][v]
-	var im := MB.GOLD if v == 2 else MB.COL
+	var im := MB.GOLD if v == 2 else MB.IRON
 	b.box(0.3, 0.05, 0.3, 1.0, ty, 1.0, ModelsDecor.STONEC, MB.STONE)
 	b.lathe(ModelsDecor._pts([0.1, 0, 0.035, 0.035, 0.15, 0.1]), 1.0, ty + 0.05, 1.0, iron, im, 10)
 	b.cyl(0.15, 0.13, 0.1, 1.0, ty + 0.13, 1.0, Color(1.0, 0.42, 0.1), MB.GLOW, 10, Vector3.ZERO, 0.0)
 	for k in 10:
 		var a := TAU * k / 10.0
 		ModelsDecor._bar(b, Vector3(1.0 + cos(a) * 0.145, ty + 0.13, 1.0 + sin(a) * 0.145), Vector3(1.0 + cos(a) * 0.185, ty + 0.27, 1.0 + sin(a) * 0.185), 0.011, iron, 3, im)
-	b.torus(0.172, 0.013, 1.0, ty + 0.235, 1.0, trim if v > 0 else iron, MB.GOLD if v > 0 else MB.COL, 12, 4)
+	b.torus(0.172, 0.013, 1.0, ty + 0.235, 1.0, trim if v > 0 else iron, MB.GOLD if v > 0 else MB.IRON, 12, 4)
 	Models._w_flame(b, 1.0, ty + 0.2, 1.0, 1.35 + 0.12 * v)
 	for k in 5:   # tongues licking up round it
 		var a := TAU * k / 5.0 + 0.5
@@ -206,7 +206,7 @@ static func rumah_api(b: MB, v := 0) -> void:
 # ---------- Tugu Helang: the sea eagle ----------
 
 ## One stiff carved feather from p along d; n is the way its broad face looks.
-static func _quill(b: MB, p: Vector3, d: Vector3, n: Vector3, ln: float, w: float, col: Color, th := 0.022, mat := MB.COL) -> void:
+static func _quill(b: MB, p: Vector3, d: Vector3, n: Vector3, ln: float, w: float, col: Color, th := 0.022, mat := MB.HAIR) -> void:
 	d = d.normalized()
 	n = (n - d * n.dot(d)).normalized()
 	var old := b.base
@@ -223,24 +223,24 @@ static func _eagle(b: MB, v: int) -> void:
 	var claw := beak if v < 2 else GOLD
 	# body: chestnut behind and below, white from the breast up
 	ModelsBorneo._swell(b, ModelsDecor._pts([-0.25, 0.13, -0.17, 0.2, -0.07, 0.31, 0.02, 0.43, 0.08, 0.55, 0.12, 0.64, 0.155, 0.71, 0.2, 0.76, 0.255, 0.775, 0.3, 0.765]),
-		ModelsDecor._pts([0.05, 0.07, 0.105, 0.115, 0.15, 0.155, 0.16, 0.165, 0.135, 0.14, 0.098, 0.105, 0.092, 0.096, 0.1, 0.098, 0.078, 0.075, 0.03, 0.03]), [red, red, red, white, white, white, white, white, white], 12)
-	b.sph(0.16, -0.05, 0.45, 0, red, MB.COL, Vector3(0.78, 1.25, 1.0), 12, 7, 0.0001)   # mantle
+		ModelsDecor._pts([0.05, 0.07, 0.105, 0.115, 0.15, 0.155, 0.16, 0.165, 0.135, 0.14, 0.098, 0.105, 0.092, 0.096, 0.1, 0.098, 0.078, 0.075, 0.03, 0.03]), [red, red, red, white, white, white, white, white, white], 12, MB.FEATHER)
+	b.sph(0.16, -0.05, 0.45, 0, red, MB.FEATHER, Vector3(0.78, 1.25, 1.0), 12, 7, 0.0001)   # mantle
 	# hooked beak, brows, eyes
-	b.tube(PackedVector3Array([Vector3(0.265, 0.768, 0), Vector3(0.34, 0.768, 0), Vector3(0.385, 0.735, 0), Vector3(0.388, 0.68, 0)]), 0.046, beak if v < 2 else GOLD, MB.COL if v < 2 else MB.GOLD, 7, 0.006)
-	b.tube(PackedVector3Array([Vector3(0.27, 0.735, 0), Vector3(0.335, 0.728, 0)]), 0.028, beak.darkened(0.15), MB.COL, 6, 0.014)
+	b.tube(PackedVector3Array([Vector3(0.265, 0.768, 0), Vector3(0.34, 0.768, 0), Vector3(0.385, 0.735, 0), Vector3(0.388, 0.68, 0)]), 0.046, beak if v < 2 else GOLD, MB.PEEL if v < 2 else MB.GOLD, 7, 0.006)
+	b.tube(PackedVector3Array([Vector3(0.27, 0.735, 0), Vector3(0.335, 0.728, 0)]), 0.028, beak.darkened(0.15), MB.PEEL, 6, 0.014)
 	for s: float in [-1.0, 1.0]:
 		b.sph(0.02, 0.247, 0.79, s * 0.068, Color(0.08, 0.06, 0.05), MB.COL, Vector3.ONE, 6, 4, 0.0001)
 		ModelsDecor._bar(b, Vector3(0.19, 0.835, s * 0.085), Vector3(0.29, 0.805, s * 0.05), 0.015, white.darkened(0.12), 5, MB.COL, 0.008)
 	# legs: feathered thighs, yellow shanks and gripping toes
 	for s: float in [-1.0, 1.0]:
 		var hip := Vector3(0.0, 0.3, s * 0.1)
-		b.tube(PackedVector3Array([hip, Vector3(0.05, 0.2, s * 0.115), Vector3(0.03, 0.11, s * 0.12)]), 0.0695, red.darkened(0.1), MB.COL, 8, 0.036)
-		ModelsDecor._bar(b, Vector3(0.03, 0.13, s * 0.12), Vector3(0.05, 0.025, s * 0.12), 0.024, claw, 6, MB.COL if v < 2 else MB.GOLD)
+		b.tube(PackedVector3Array([hip, Vector3(0.05, 0.2, s * 0.115), Vector3(0.03, 0.11, s * 0.12)]), 0.0695, red.darkened(0.1), MB.FEATHER, 8, 0.036)
+		ModelsDecor._bar(b, Vector3(0.03, 0.13, s * 0.12), Vector3(0.05, 0.025, s * 0.12), 0.024, claw, 6, MB.PEEL if v < 2 else MB.GOLD)
 		for a: float in [-0.5, 0.0, 0.5, PI]:
 			var d := Vector3(cos(a), 0, sin(a))
 			var f := Vector3(0.05, 0.03, s * 0.12)
 			var tip := f + d * (0.12 if a < 3.0 else 0.07) - Vector3(0, 0.005, 0)
-			ModelsDecor._bar(b, f, tip, 0.023, claw, 6, MB.COL if v < 2 else MB.GOLD, 0.015)
+			ModelsDecor._bar(b, f, tip, 0.023, claw, 6, MB.PEEL if v < 2 else MB.GOLD, 0.015)
 			ModelsDecor._bar(b, tip, tip + d * 0.03 - Vector3(0, 0.05, 0), 0.0139, Color(0.12, 0.1, 0.1), 4, MB.COL, 0.002)
 	# fanned tail, pale at the tips
 	for k in 7:
@@ -272,8 +272,8 @@ static func _eagle(b: MB, v: int) -> void:
 			var a := lerpf(0.9, 2.6, t)
 			var d := Vector3(-0.2, cos(a), s * sin(a))
 			var p := wr.lerp(el, minf(t * 2.0, 1.0)).lerp(sh, maxf(t * 2.0 - 1.0, 0.0))
-			_quill(b, p, d, n, 0.16, 0.115, red.lightened(0.14) if v < 2 else GOLD, 0.0299, MB.COL if v < 2 else MB.GOLD)
-		b.tube(PackedVector3Array([sh, el, wr, wr + Vector3(0.01, 0.06, s * 0.03)]), 0.068, red.lightened(0.05), MB.COL, 8, 0.03)
+			_quill(b, p, d, n, 0.16, 0.115, red.lightened(0.14) if v < 2 else GOLD, 0.0299, MB.HAIR if v < 2 else MB.GOLD)
+		b.tube(PackedVector3Array([sh, el, wr, wr + Vector3(0.01, 0.06, s * 0.03)]), 0.068, red.lightened(0.05), MB.FEATHER, 8, 0.03)
 
 static func tugu_helang(b: MB, v := 0) -> void:
 	var rng := ModelsDecor._rng(820)
@@ -284,7 +284,7 @@ static func tugu_helang(b: MB, v := 0) -> void:
 	var wy: float = [0.055, 0.11, 0.13][v]   # height of the sand or the water
 	var rim := wy + 0.07
 	if v == 0:
-		b.cyl(0.9, 0.92, 0.05, 1.0, 0, 1.0, Color(0.72, 0.62, 0.43), MB.COL, 22)
+		b.cyl(0.9, 0.92, 0.05, 1.0, 0, 1.0, Color(0.72, 0.62, 0.43), MB.EARTH, 22)
 		for k in 20:
 			var a := TAU * k / 20.0
 			var s := 0.085 + 0.025 * Models._w_h(k, 21)
@@ -298,7 +298,7 @@ static func tugu_helang(b: MB, v := 0) -> void:
 			var o := ModelsDecor._in(b, 1.0, 0, 1.0, a)
 			Models._h_card(b, 0.3, rim - 0.09, 0, 0.05, 0.948, trim, MB.CARVE, 1.3)
 			b.base = o
-	ModelsDecor._patch(b, 1.0, wy, 1.0, 0.83, Color(0.87, 0.77, 0.56) if v == 0 else ModelsDecor.WATER, MB.COL if v == 0 else MB.PADDY, 22, 0.0, 0)
+	ModelsDecor._patch(b, 1.0, wy, 1.0, 0.83, Color(0.87, 0.77, 0.56) if v == 0 else ModelsDecor.WATER, MB.EARTH if v == 0 else MB.PADDY, 22, 0.0, 0)
 	if v == 0:
 		for k in 2:   # raked ripples in the sand
 			ModelsHall._ring(b, 1.0, wy + 0.003, 1.0, 0.58 + 0.12 * k, 0.592 + 0.12 * k, 22, [Color(0.72, 0.62, 0.43)])
@@ -322,7 +322,7 @@ static func tugu_helang(b: MB, v := 0) -> void:
 	var star := ModelsDecor._in(b, 1.08, wy + 0.01, 1.7, 0.4)
 	for k in 5:
 		var d := Vector3(cos(TAU * k / 5.0), 0, sin(TAU * k / 5.0))
-		ModelsDecor._bar(b, Vector3(0, 0.012, 0), d * 0.1, 0.026, Color(0.92, 0.42, 0.2), 4, MB.COL, 0.008)
+		ModelsDecor._bar(b, Vector3(0, 0.012, 0), d * 0.1, 0.026, Color(0.92, 0.42, 0.2), 4, MB.PEEL, 0.008)
 	b.base = star
 	# the eagle
 	var old := ModelsDecor._in(b, 1.0, 0.745, 1.0, -PI * 0.25 - 0.36, 1.04)
@@ -352,8 +352,8 @@ static func _shell(b: MB, c0: Color, c1: Color) -> void:
 		var w := Vector3(sin((k - 2.5) * 0.36), 0, cos((k - 2.5) * 0.36))
 		var c := c0 if k % 2 == 0 else c1
 		var up := Vector3(0, 0.05, 0)
-		Models._w_poly(b, PackedVector3Array([Vector3(0, 0.02, 0), u * 0.07 + up, w * 0.07 + up]), c.darkened(0.08), MB.COL, Vector3(0, 1, -0.3).normalized())
-		Models._w_poly(b, PackedVector3Array([u * 0.07 + up, w * 0.07 + up, w * 0.13, u * 0.13]), c, MB.COL, (u + w + Vector3(0, 2.0, 0)).normalized())
+		Models._w_poly(b, PackedVector3Array([Vector3(0, 0.02, 0), u * 0.07 + up, w * 0.07 + up]), c.darkened(0.08), MB.GLAZE, Vector3(0, 1, -0.3).normalized())
+		Models._w_poly(b, PackedVector3Array([u * 0.07 + up, w * 0.07 + up, w * 0.13, u * 0.13]), c, MB.GLAZE, (u + w + Vector3(0, 2.0, 0)).normalized())
 
 # ---------- Astaka Juara: the champions' pavilion ----------
 
@@ -383,7 +383,7 @@ static func astaka_juara(b: MB, v := 0) -> void:
 		var x := 1.0 + c.x * px
 		var z := cz + c.y * pz
 		b.box(0.11, 0.033, 0.11, x, fy, z, trim if v > 0 else ModelsDecor.STONEC, MB.GOLD if v > 0 else MB.STONE)
-		b.cyl(0.034, 0.038, ey - fy, x, fy, z, wood, MB.WOOD if v < 2 else MB.COL, 8)
+		b.cyl(0.034, 0.038, ey - fy, x, fy, z, wood, MB.WOOD if v < 2 else MB.WOOD, 8)
 		if v > 0:
 			if c.x == c.y:   # (the other two wear the curtains)
 				b.box(0.086, 0.032, 0.086, x, fy + 0.3, z, trim, MB.GOLD)
@@ -396,7 +396,7 @@ static func astaka_juara(b: MB, v := 0) -> void:
 	var rm := _roofm(v)
 	Models._h_loft(b, 1.7, 1.26, 0.94, 0.56, 0.25, 1.0, ey, cz, rc, rm, 0.35, 0.06, 0.04)
 	Models._h_hips(b, 1.7, 1.26, 0.94, 0.56, 0.25, 1.0, ey, cz, trim if v > 0 else rc.darkened(0.35), tm, 0.35, 0.06, 0.0139)
-	b.box(0.92, 0.12, 0.54, 1.0, ey + 0.22, cz, [wood, Color(0.88, 0.7, 0.42), Color(0.5, 0.12, 0.08)][v], MB.WOOD if v == 0 else MB.COL)
+	b.box(0.92, 0.12, 0.54, 1.0, ey + 0.22, cz, [wood, Color(0.88, 0.7, 0.42), Color(0.5, 0.12, 0.08)][v], MB.WOOD if v == 0 else MB.WOOD)
 	if v > 0:
 		for q: Array in [[0.0, 0.27, 0.9], [PI * 0.5, 0.46, 0.52], [PI, 0.27, 0.9], [PI * 1.5, 0.46, 0.52]]:
 			var o := ModelsDecor._in(b, 1.0, ey + 0.235, cz, q[0])
@@ -432,7 +432,7 @@ static func astaka_juara(b: MB, v := 0) -> void:
 		for x: float in ([0.16, 1.84] if v == 1 else [1.84]):
 			Props.plant_pot(b, x, 0.1, 1.66, Color(0.16, 0.36, 0.5))
 	if v == 2:
-		b.cyl(0.0139, 0.018, 1.0, 0.24, 0.1, 1.62, Color(0.6, 0.15, 0.1), MB.COL, 6)
+		b.cyl(0.0139, 0.018, 1.0, 0.24, 0.1, 1.62, Color(0.6, 0.15, 0.1), MB.WOOD, 6)
 		b.cyl(0.215, 0.22, 0.05, 0.24, 0.97, 1.62, YELLOW, MB.SONGKET, 14)
 		b.cyl(0.0, 0.225, 0.13, 0.24, 1.02, 1.62, YELLOW, MB.SONGKET, 14)
 		b.cyl(0.0, 0.024, 0.11, 0.24, 1.13, 1.62, GOLD, MB.GOLD, 6)
@@ -446,8 +446,8 @@ static func astaka_juara(b: MB, v := 0) -> void:
 ## Yellow curtain gathered against a post.
 static func _curtain(b: MB, x: float, z: float, y1: float, y0: float) -> void:
 	var h := y1 - y0
-	b.lathe(ModelsDecor._pts([0.08, 0, 0.045, h * 0.42, 0.08, h * 0.72, 0.09, h]), x, y0, z, YELLOW, MB.CLOTH, 8, Vector3.ZERO, 0.3)
-	b.cyl(0.055, 0.055, 0.03, x, y0 + h * 0.41, z, Color(0.76, 0.14, 0.1), MB.COL, 8)
+	b.lathe(ModelsDecor._pts([0.08, 0, 0.045, h * 0.42, 0.08, h * 0.72, 0.09, h]), x, y0, z, YELLOW, MB.SONGKET, 8, Vector3.ZERO, 0.3)
+	b.cyl(0.055, 0.055, 0.03, x, y0 + h * 0.41, z, Color(0.76, 0.14, 0.1), MB.ROPE, 8)
 
 ## The prize: a great lidded vessel with two handles on a cloth-draped, carved stand. Bronze, tin, gold.
 static func _prize(b: MB, x: float, y: float, z: float, v: int) -> void:

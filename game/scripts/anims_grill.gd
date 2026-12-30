@@ -35,14 +35,15 @@ static func _item(id: String) -> ArrayMesh:
 		"grill_clamp", "grill_clamp0":   # the handle at the origin, the fish from 0.06 to 0.23 up the shaft
 			clamp_(b, id == "grill_clamp")
 		"grill_brush":   # a stalk of lemongrass, its end beaten soft
-			b.cyl(0.006, 0.0075, 0.13, 0, -0.03, 0, Color(0.72, 0.8, 0.42), MB.COL, 6)
-			b.cyl(0.014, 0.007, 0.03, 0, 0.1, 0, Color(0.93, 0.86, 0.6), MB.COL, 7)
+			b.cyl(0.006, 0.0075, 0.13, 0, -0.03, 0, Color(0.72, 0.8, 0.42), MB.BAMBOO, 6)
+			b.cyl(0.014, 0.007, 0.03, 0, 0.1, 0, Color(0.93, 0.86, 0.6), MB.BAMBOO, 7)
 		"grill_bowl":   # marinade of turmeric and chilli
 			b.lathe(PackedVector2Array([Vector2(0.012, -0.012), Vector2(0.03, 0.0), Vector2(0.04, 0.022), Vector2(0.036, 0.022), Vector2(0.026, 0.006)]), 0, 0, 0.02, Color(0.6, 0.36, 0.24), MB.GLAZE, 10)
 			b.cyl(0.034, 0.034, 0.001, 0, 0.016, 0.02, Color(0.86, 0.42, 0.1), MB.COL, 10)
 		"leaf_fish", "leaf_bare", "leaf_plated":
 			b.base = Transform3D(Basis(Vector3.UP, DISH_YAW), Vector3.ZERO if id == "leaf_fish" else LEAF_OFFSET)
 			_dish(b, id != "leaf_bare")
+	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 
 ## One ikan bakar throughout, centred on the origin. The diagonal cuts brown on both sides.
@@ -73,7 +74,7 @@ static func _dish(b: MB, full: bool) -> void:
 			Models._w_poly(b, PackedVector3Array([stem, end, stem + Vector3(0, 0, 0.004)]), Color(0.46, 0.68, 0.22), MB.COL, Vector3.UP)
 	b.tube(PackedVector3Array([Vector3(0, 0.002, -0.093), Vector3(0, 0.003, 0.093)]), 0.003, Color(0.63, 0.76, 0.3), MB.COL, 4, 0.001)
 	var lime := Vector3(-0.049, 0.022, 0.027)
-	b.cyl(0.02, 0.013, 0.014, lime.x, 0.008, lime.z, Color(0.43, 0.66, 0.08), MB.COL, 9)
+	b.cyl(0.02, 0.013, 0.014, lime.x, 0.008, lime.z, Color(0.43, 0.66, 0.08), MB.PEEL, 9)
 	Models._w_disc(b, lime + Vector3.UP * 0.001, Vector3.UP, 0.016, Color(0.96, 0.93, 0.4))
 	b.tube(PackedVector3Array([Vector3(0.044, 0.015, -0.023), Vector3(0.056, 0.017, -0.009), Vector3(0.051, 0.014, 0.038)]), 0.008, Color(0.89, 0.09, 0.03), MB.GLAZE, 6, 0.001)
 	if full:
@@ -84,9 +85,9 @@ static func _dish(b: MB, full: bool) -> void:
 static func clamp_(b: MB, fish := true) -> void:
 	var cane := Color(0.84, 0.7, 0.4)
 	for s: float in [-1.0, 1.0]:
-		b.tube(PackedVector3Array([Vector3(0, -0.03, 0), Vector3(0, 0.05, 0), Vector3(0, 0.1, 0.012 * s), Vector3(0, 0.2, 0.012 * s), Vector3(0, 0.25, 0)]), 0.0055, cane, MB.COL, 5)
+		b.tube(PackedVector3Array([Vector3(0, -0.03, 0), Vector3(0, 0.05, 0), Vector3(0, 0.1, 0.012 * s), Vector3(0, 0.2, 0.012 * s), Vector3(0, 0.25, 0)]), 0.0055, cane, MB.BAMBOO, 5)
 	for y: float in [0.055, 0.238]:
-		b.cyl(0.0095, 0.0095, 0.012, 0, y, 0, Color(0.5, 0.36, 0.2), MB.COL, 6)
+		b.cyl(0.0095, 0.0095, 0.012, 0, y, 0, Color(0.5, 0.36, 0.2), MB.ROPE, 6)
 	if fish:   # flat between the two halves, its back to one side
 		var was := b.base
 		b.base = was * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, FISH_AT, 0))

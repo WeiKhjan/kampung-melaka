@@ -500,8 +500,8 @@ func _solid(id: String, parent: Node3D) -> MeshInstance3D:
 		var b := MB.new()
 		match id:
 			"pole":   # bamboo pole with an arm
-				b.cyl(0.013, 0.018, 0.93, 0.13, 0, 0, Color(0.72, 0.66, 0.36), MB.COL, 5)
-				b.tube(PackedVector3Array([Vector3(0.15, 0.92, 0), Vector3(0.02, 0.9, 0), Vector3(-0.04, 0.87, 0)]), 0.01, Color(0.72, 0.66, 0.36), MB.COL, 4)
+				b.cyl(0.013, 0.018, 0.93, 0.13, 0, 0, Color(0.72, 0.66, 0.36), MB.BAMBOO, 5)
+				b.tube(PackedVector3Array([Vector3(0.15, 0.92, 0), Vector3(0.02, 0.9, 0), Vector3(-0.04, 0.87, 0)]), 0.01, Color(0.72, 0.66, 0.36), MB.BAMBOO, 4)
 			"string":   # paired red crackers hanging down from y = 0
 				b.box(0.006, 0.66, 0.006, 0, -0.66, 0, Color(0.85, 0.7, 0.4))
 				for k in 11:
@@ -509,7 +509,7 @@ func _solid(id: String, parent: Node3D) -> MeshInstance3D:
 						b.cyl(0.013, 0.013, 0.062, s * 0.012, -0.08 - k * 0.056, 0, Color(0.88, 0.1, 0.07), MB.COL, 4, Vector3(0.25 * (k % 2), 0, s * 2.35))
 				b.box(0.05, 0.05, 0.03, 0, -0.05, 0, Color(0.95, 0.75, 0.2), MB.GOLD)
 			"pot":   # squat clay cone
-				b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.062, 0.03), Vector2(0.022, 0.1)]), 0, 0, 0, Color(0.74, 0.4, 0.26), MB.COL, 8)
+				b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.062, 0.03), Vector2(0.022, 0.1)]), 0, 0, 0, Color(0.74, 0.4, 0.26), MB.CLAY, 8)
 				b.cyl(0.05, 0.057, 0.014, 0, 0.034, 0, Color(0.95, 0.88, 0.7), MB.COL, 8)
 		_mesh[id] = b.build()
 	var mi := MeshInstance3D.new()
