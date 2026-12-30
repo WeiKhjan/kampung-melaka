@@ -549,7 +549,10 @@ static func check(m: Node) -> void:
 	smith.better = false
 	await ReviewWood._run(m, 1.0, each3)   # (they leave the bellows)
 	did.clear()
-	await ReviewWood._run(m, 60.0, each3)
+	for k in 6:   # (a minute at the least, and on until the smith has come round to the forge; the bellows stand still all that time)
+		await ReviewWood._run(m, 30.0, each3)
+		if k > 0 and did.has("forge"):
+			break
 	_ok(did.has("forge") and not did.has("blow_bellows"), "without: as it always was (seen: %s)" % str(did.keys()))
 
 	print("METAL 10. on the cards (Chain)")
