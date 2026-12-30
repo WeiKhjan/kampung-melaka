@@ -69,7 +69,10 @@ func open(which := "") -> void:
 	if tabs.get_combined_minimum_size().x > w:   # six words are too many here: only the open one says its name
 		for k in TABS.size():
 			if TABS[k][0] != tab:
-				(tabs.get_child(k) as Button).text = "•" if (tabs.get_child(k) as Button).text.ends_with("•") else ""
+				var b := tabs.get_child(k) as Button
+				b.text = "•" if b.text.ends_with("•") else ""
+				if b.text == "":
+					b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.scroll_deadzone = 12

@@ -67,6 +67,7 @@ func _frame(p: Array, w: float) -> PanelContainer:
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(ic)
 		var l := ui.lbl(L.t("al_gone"), 16, UI.TEAK, true)
+		l.custom_minimum_size = Vector2(minf(300.0, size.x - 20.0), 0)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 		f.add_child(e)
@@ -156,7 +157,7 @@ func _turn(at: int, n: int, go: Callable) -> HBoxContainer:
 	var h := ui.hbox(10)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	var step := func(glyph: String, to: int, word: String) -> void:
-		var b := ui.ibtn(glyph, func() -> void: go.call(to), 1, word, 24)
+		var b := ui.ibtn(glyph, func() -> void: go.call(to), 1, "", 24) if glyph != "" else ui.btn(word, func() -> void: go.call(to), 1, 19)
 		b.custom_minimum_size = Vector2(62, UI.TOUCH)
 		b.disabled = to < 0 or to >= n or to == at
 		if b.disabled:
@@ -270,6 +271,7 @@ func card(p: Array) -> Image:
 	vp.add_child(r)
 	for e: Array in [[al.text(p), 38, UI.INK, 830.0], ["%s · %s" % [ui.book.title(), al.when(p)], 26, UI.TEAK, 892.0]]:
 		var l := ui.lbl(e[0], e[1], e[2])
+		l.add_theme_font_override("font", ui.font)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.position = Vector2(20, e[3])
 		l.size = Vector2(1280, 50)

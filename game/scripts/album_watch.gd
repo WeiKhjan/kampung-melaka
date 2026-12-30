@@ -17,6 +17,7 @@ const LOWER := 5                   # ...after so many tries a middling picture w
 const TRIES := 14                  # ...and after so many it is let go
 const PER_DAY := [2, 2, 3, 4]      # by rank: no such picture once there are so many today
 const QUIET_DAYS := 2              # from one quiet picture to the next
+const SAME_DAYS := 9               # ...and to the next of the same (the lights lie on the same water)
 const WEATHER_DAYS := 6            # from one picture of a storm (or of high water) to the next
 const TIGER_DAYS := 5
 const LIT := 0.35                  # darker than this (DaySky.night) no picture is taken of a building
@@ -130,9 +131,7 @@ func may(w: Wish) -> bool:
 	if al.pics.is_empty():
 		return true
 	var last: Array = al.pics[-1]
-	if last[Album.WHAT] != w.what:
-		return true
-	return w.rank >= 3 and JSON.stringify(last[Album.LINE]) != JSON.stringify(w.line)   # two weddings in a row are two weddings; anything else is more of the same
+	return last[Album.WHAT] != w.what or JSON.stringify(last[Album.LINE]) != JSON.stringify(w.line)   # two weddings in a row are two weddings, the first jetty and the first school two buildings; a storm after a storm is more of the same
 
 func _take() -> void:
 	var best: Wish
@@ -498,18 +497,43 @@ func _calm() -> void:
 	var what := ""
 	if n.key == "wide lights":
 		what = "lights"
-	elif n.key == "wide rain" and g.sky.night < 0.5 and g.sky.rain_strength > 0.4:
+	elif n.key == "wide rain" and g.sky.night < 0.25 and g.sky.rain_strength > 0.4:
 		what = "rain"
 	elif g.sky.dawn > 0.5 and g.sky.night < 0.35 and not g.sky.raining:
 		what = "dawn"
 	if what == "" or _wished(what):
 		return
 	for k: String in CALM:
-		if _since_last(k) < (QUIET_DAYS if k != what else QUIET_DAYS * 2):
+		if _since_last(k) < (QUIET_DAYS if k != what else SAME_DAYS):
 			return
+	var at := eye.rig.target
+	if what == "rain":
+		at = _roofs(at)
+		if at == Vector3.INF or eye.screen and at.distance_to(eye.rig.target) > 3.0:
+			return
+	if what == "lights" and not g.glim.spots.is_empty():   # more of the water than of the land
+		at = Vector3(g.glim.best().x - 0.3, 0, g.glim.best().y - 0.3)
 	var w := wish(what, 0, ["al_" + what], func() -> AlbumEye.Subject:
 		var s := AlbumEye.Subject.new()
-		s.at = eye.rig.target
-		s.wide = clampf(eye.rig.zoom, 7.0, 16.0 if what != "rain" else 8.5)
+		s.at = at
+		s.wide = clampf(eye.rig.zoom, 7.0, 16.0 if what == "dawn" else 8.5)
 		return s, 0.0, 6.0)
 	w.over = func() -> bool: return mo.show.now != n
+
+## Where most roofs stand together: the picture of the rain is of them. INF: nowhere three of them.
+func _roofs(near: Vector3) -> Vector3:
+	var at := Vector3.INF
+	var most := 2.0
+	var houses: Array = g.blds.filter(func(b: Game.Bld) -> bool: return D.B[b.id].has("pop") and not g.works.is_site(b))
+	for b: Game.Bld in houses:
+		var mid := Vector3.ZERO
+		var n := 0
+		for o: Game.Bld in houses:
+			if absf(o.center().x - b.center().x) + absf(o.center().z - b.center().z) < 6.0:
+				mid += o.center()
+				n += 1
+		var worth := n - 0.02 * b.center().distance_to(near)
+		if n >= 3 and worth > most:
+			most = worth
+			at = mid / n
+	return at

@@ -5,7 +5,7 @@ extends RefCounted
 ##   each time the album does anything, the same frame is looked at before and after: the player's camera and the interface
 ##   are where they were, the kampung's save reads the same and its dice are not thrown; and the kampung does not move
 ##   a tile more or less with the album than without (what is compared is told in the lines ALBUM day, --album=day);
-##   a few a day and never two alike running; the cap holds, in number and in bytes, and the kept stay;
+##   a few a day, never two alike running; the cap holds, in number and in bytes, and the kept stay;
 ##   saves with an album, without one and with a broken one; two kampungs keep apart, a copy gets a copy, a deleted one leaves
 ##   nothing, and nobody else's file is touched; a picture whose file is gone; the setting, and where the album is off;
 ##   the pages of the book on three screens in three languages, by pressing.
@@ -107,13 +107,15 @@ func _story() -> void:
 		for x: AlbumWatch.Wish in w.wishes.duplicate():
 			if not only.is_empty() and not x.what in only:
 				w.wishes.erase(x)
-		RenderingServer.render_loop_enabled = w.eye._step in ["pose", "quiet", "drawn"]
+		RenderingServer.render_loop_enabled = m.arg("cost") != "" or w.eye._step in ["pose", "quiet", "drawn"]
 		await m.get_tree().process_frame
 		t += m.get_process_delta_time()
 		while told < w.log.size():
 			var e: Array = w.log[told]
 			told += 1
 			print("ALBUM %d %s %s after %d tries: %s" % [e[0], e[1], e[2], e[4], str(e[3])])
+		if m.arg("cost") != "":   # what it costs: every frame is drawn, as for a player, and what each had to draw is told
+			_costs()
 		if g.album.pics.size() > seen:
 			seen = g.album.pics.size()
 			var p: Array = g.album.pics[-1]
@@ -130,6 +132,31 @@ func _story() -> void:
 	RenderingServer.render_loop_enabled = true
 	await RenderingServer.frame_post_draw
 	m.get_tree().quit()
+
+var _was_us := 0
+var _took: Array = []
+
+func _costs() -> void:
+	var now := Time.get_ticks_usec()
+	_took.append((now - _was_us) / 1000.0)
+	_was_us = now
+	if _took.size() > 60:
+		_took.pop_front()
+	var eye := w.eye
+	if eye._step != "" and eye._step != "side" or not eye.last.is_empty() and _was_us - _told_us < 200000:
+		var rest := _took.slice(0, maxi(1, _took.size() - 20))
+		rest.sort()
+		var main_vp := m.get_viewport().get_viewport_rid()
+		var info := func(rid: RID) -> String: return "%d draws, %d triangles, with shadows %d draws, %d triangles" % [
+			RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+			RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
+			RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+			RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)]
+		print("ALBUM frame %s %d: %.1f ms (usual, the middle one of %d: %.1f); the screen %s; the picture %s" % [eye._step, eye._wait, _took[-1], rest.size(), rest[rest.size() / 2], info.call(main_vp), info.call(eye._vp.get_viewport_rid()) if eye._vp != null else "-"])
+		if eye._step != "":
+			_told_us = now
+
+var _told_us := 0
 
 ## --album=pages --in=<folder of a story> [--page=N] [--big=N] [--gone=N] [--card=<file>], with --shot: that album in the book.
 func _pages() -> void:
@@ -278,7 +305,8 @@ func _moment(what: String, hour: float, begin: Callable, secs := 60.0, much := 1
 	if not got:
 		_ok(false, "no picture of: %s (wished for %s; %s)" % [what, w.wishes.map(func(x: AlbumWatch.Wish) -> String: return "%s after %d tries" % [x.what, x.tries]), str(w.log.slice(-3))])
 		return
-	await _go(3.0)
+	w._since = 999.0   # (another one could be taken at once: there is to be none of the same)
+	await _go(1.5)
 	var of: Array = g.album.pics.filter(func(p: Array) -> bool: return p[Album.WHAT] == what)
 	var p: Array = of[0]
 	var said := _line(p)
@@ -613,7 +641,7 @@ func _setting() -> void:
 	g.fest.forced = "raya"
 	g.fest._day = -1
 	g.fest.snap_for = 5
-	await _go(30.0)
+	await _go(16.0)
 	here.append(g.album.pics.size())
 	here.append(w.wishes.size())
 	Prefs.album = true

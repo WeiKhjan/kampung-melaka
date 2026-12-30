@@ -294,7 +294,7 @@ func _survey() -> void:
 					_boxes.append((n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb())
 	_folk = []
 	var a := g.agents
-	for l: Array in [a.folk, a.kin, a.guards, a.heroes, a.clergy, a.foes] if not _s.who.is_empty() else []:
+	for l: Array in [a.folk, a.kin, a.guards, a.heroes, a.clergy, a.foes]:
 		for u: Agents.Unit in l:
 			if fits(u) and u.pos.distance_to(mid) < 6.0:
 				_folk.append([u, _body(u)])
@@ -355,12 +355,6 @@ func _try() -> void:
 		return
 	var steep: Array = [PLACE] if _s.who.is_empty() else [LOW, HIGH]
 	var all := DIRS.size() * steep.size()
-	if m.walk.sight.on and Vector2(m.walk.sight.at.x, m.walk.sight.at.z).distance_to(Vector2(_s.at.x, _s.at.z)) < 9.0:
-		# the player is looking at it, through a window in what stands before it (Sight): it can only be seen from there
-		var d := rig.dir()
-		var seen := _seen(PI * 0.25, asin(d.y), true)
-		_best = [1.0, PI * 0.25, asin(d.y), seen, 1.0]
-		_k = all
 	if _k < all:
 		@warning_ignore("integer_division")
 		var dev := deg_to_rad(DIRS[_k / steep.size()])
@@ -429,8 +423,8 @@ func _hidden(p: Vector3, from: Vector3) -> bool:
 			return true
 	return false
 
-## How much of what is to be seen can be seen from there, 0..1. `through`: houses the player looks through do not count.
-func _seen(yaw: float, pitch: float, through := false) -> float:
+## How much of what is to be seen can be seen from there, 0..1.
+func _seen(yaw: float, pitch: float) -> float:
 	var d := way(yaw, pitch)
 	var pts: Array[Vector3] = []
 	if not _s.who.is_empty():
@@ -456,7 +450,7 @@ func _seen(yaw: float, pitch: float, through := false) -> float:
 		return 0.0
 	var clear := 0
 	for p in pts:
-		var hid := not through and _hidden(p, from)
+		var hid := _hidden(p, from)
 		if not hid:
 			for k in range(1, 7):   # a hill
 				var q := p.lerp(from, k / 7.0)
@@ -595,7 +589,7 @@ func _aim() -> void:
 		_cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 		_cam.fov = FOV
 		_cam.near = 0.6
-		_cam.far = dist + 60.0
+		_cam.far = dist + 36.0   # (beyond that is only haze)
 		_cam.look_at_from_position(st[0], st[1], Vector3.UP)
 		env.fog_depth_begin = dist + 1.5   # the haze begins behind them
 		env.fog_depth_end = dist + 34.0
@@ -616,9 +610,9 @@ func _frame() -> bool:
 	if _s.wide <= 0.0:
 		if not _s.who.is_empty() and not _s.who.any(fits):
 			return false
-		if not _last_try and not m.walk.sight.on and _before(_best[1], _best[2]) > float(_best[4]) + 0.17:   # ...and have gone behind something
+		if not _last_try and _before(_best[1], _best[2]) > float(_best[4]) + 0.17:   # ...and have gone behind something
 			return false
-		if not m.walk.sight.on and _seen(_best[1], _best[2]) < (SEEN_LAST if _last_try else SEEN_THEN):   # somebody has gone behind a house meanwhile
+		if _seen(_best[1], _best[2]) < (SEEN_LAST if _last_try else SEEN_THEN):   # somebody has gone behind a house meanwhile
 			return false
 	_aim()
 	return true

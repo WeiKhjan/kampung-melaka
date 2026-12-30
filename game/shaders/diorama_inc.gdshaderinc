@@ -107,7 +107,7 @@ void vertex() {
 void fragment() {
 #ifdef SEE_HOLE
 	float brim = 1.0;      // the cut edge stands in a soft shade, so that it reads as a cut and not as a hole
-	if (see_at.w > 0.0) {
+	if (see_at.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {   // (for the player's own flat view: not in the photographs of the album, which are taken from elsewhere)
 		vec3 sv = v_wp - see_at.xyz;
 		float along = dot(sv, see_dir);
 		float off = length(sv - see_dir * along);
