@@ -20,7 +20,7 @@ var rig: CamRig
 var ui: UI
 var main: Node
 var who: Agents.Unit
-var zoom_to := CLOSE         # how close the view goes to whoever is followed (sitting back keeps a little further off)
+var zoom_to := CLOSE         # how close the view goes to whoever is followed (further off, the way there is the long move)
 var mode := ""               # "" nobody, "card" just tapped, "follow", "walk"
 var act := ""                # while walking: "" on foot, sit, eat, join, pet
 var act_t := 0.0
