@@ -486,8 +486,11 @@ class Malay extends Day:
 				var t: float = rows[0].at(k) + 2.4 + float([1.75, 2.75, 4.9][mini(q / 3, 2)]) + 0.16 * (q % 3)
 				var on: Vector3 = [him, her, him if q % 2 == 0 else her][mini(q / 3, 2)]
 				var o := Vector3(0.03 * sin(q * 2.3 + k), 0.0, 0.026 * cos(q * 3.1 + k * 1.7))
-				list.append([t, on + Vector3(0, 0.05, 0.02), on + o + Vector3(0, -0.012, 0.012 * (q % 2)), 0.012, 0.4])
-		petals = a_shower(ModelsHands.mesh("grain"), list, [Color(0.99, 0.97, 0.93), Color(0.98, 0.5, 0.6), Color(0.3, 0.56, 0.22), V, V.lightened(0.2)], 0.9)
+				var lies := on + o + Vector3(0, -0.012, 0.012 * (q % 2))
+				if q % 3 != 0:   # most drift past the hands onto the mat before the two, where they are seen to the end
+					lies = Vector3(on.x + 0.13 * sin(q * 2.3 + k * 1.3), y + 0.158, 2.68 + 0.07 * cos(q * 3.1 + k * 1.7))
+				list.append([t, on + Vector3(0, 0.05, 0.02), lies, 0.05, 0.4 if q % 3 == 0 else 0.9])
+		petals = a_shower(ModelsHands.mesh("grain"), list, [Color(0.99, 0.97, 0.93), Color(0.98, 0.5, 0.6), Color(0.3, 0.56, 0.22), V, V.lightened(0.2)], 1.5)
 	func play(s: float, dt: float) -> void:
 		# the sash: held across the way, let go at one end, drawn in at the other
 		var a := part("c0")

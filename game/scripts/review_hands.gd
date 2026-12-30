@@ -3,7 +3,7 @@ extends RefCounted
 ## Pictures of the weddings and of a child's first days, moment by moment (tools, never in play), and their check.
 ##   --hands=malay:4:8:3,tamil:52:8:1:1.6     scene : first second : pictures : seconds between them [: zoom [: hour [: dx [: dz]]]]
 ##   Each becomes one image, <shot>-<number>.png. --cols --cw --ch: how it is laid out; --low=1: Saver; --says=1: with
-##   what people say; --cost=1: draw calls with and without the things of the story.
+##   what people say; --cost=1: draw calls with and without the things of the story.  --old=1: the short scenes of a Cabaran run, to compare with.
 ##   --check=hands: plays every one of them headless from the first second to the last and holds it to what it promises.
 
 ## scene -> [the event, the hour, minutes of what]

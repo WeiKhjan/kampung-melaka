@@ -272,23 +272,25 @@ static func knife(b: MB) -> void:
 	b.extrude(PackedVector2Array([Vector2(-0.008, 0), Vector2(0.014, 0), Vector2(0.02, 0.06), Vector2(0.004, 0.098), Vector2(-0.008, 0.06)]), 0.004, 0, 0.026, -0.002, Color(0.82, 0.83, 0.86), MB.GOLD, Vector3(0, -PI * 0.5, 0))
 
 ## A woven cloth laid round the shoulders of somebody who sits.
-static func pua_worn(b: MB) -> void:
+static func pua_worn(b: MB) -> void:   # over both shoulders and the upper arms, the two ends meeting nearly in front
 	_worn(b)
-	var deep := Color(0.5, 0.12, 0.09)
+	var deep := Color(0.55, 0.11, 0.08)
+	const ROUND := 1.08   # how far each end comes forward
+	const FOLD: Array = [[0.338, 0.062, 0.058], [0.327, 0.112, 0.078], [0.3, 0.147, 0.096], [0.262, 0.163, 0.112], [0.218, 0.168, 0.12], [0.182, 0.166, 0.122]]
 	var rows: Array = []
-	for e: Array in [[0.33, 0.058, 0.052], [0.318, 0.098, 0.068], [0.28, 0.13, 0.082], [0.23, 0.142, 0.094], [0.17, 0.142, 0.1]]:
+	for e: Array in FOLD:
 		var row := PackedVector3Array()
-		for k in 11:
-			var a := lerpf(-0.72, PI + 0.72, k / 10.0)
+		for k in 15:
+			var a := lerpf(-ROUND, PI + ROUND, k / 14.0)
 			row.append(Vector3(cos(a) * float(e[1]), float(e[0]), -sin(a) * float(e[2])))
 		rows.append(row)
-	Models._w_skin(b, rows, [deep, Color(0.6, 0.18, 0.1), deep, Color(0.42, 0.09, 0.09)], MB.CLOTH, Vector3(0, 0.0, 0.0), Vector3(0, 0.4, 0.0))
-	for e: Array in [[0.176, 0.1435, 0.1015, Color(0.93, 0.82, 0.55)], [0.24, 0.1425, 0.0955, Color(0.95, 0.74, 0.3)]]:
+	Models._w_skin(b, rows, [deep, Color(0.62, 0.18, 0.1), deep, Color(0.62, 0.18, 0.1), Color(0.36, 0.07, 0.08)], MB.CLOTH, Vector3(0, 0.0, 0.0), Vector3(0, 0.4, 0.0))
+	for e: Array in [[0.19, 0.168, 0.1235, Color(0.95, 0.88, 0.68)], [0.262, 0.1645, 0.1135, Color(0.95, 0.74, 0.3)], [0.302, 0.148, 0.097, Color(0.95, 0.88, 0.68)]]:
 		var line := PackedVector3Array()
-		for k in 13:
-			var a := lerpf(-0.72, PI + 0.72, k / 12.0)
+		for k in 15:
+			var a := lerpf(-ROUND, PI + ROUND, k / 14.0)
 			line.append(Vector3(cos(a) * float(e[1]), float(e[0]), -sin(a) * float(e[2])))
-		b.tube(line, 0.0042, e[3], MB.COTTON, 4)
+		b.tube(line, 0.0045, e[3], MB.COTTON, 4)
 
 static func pua_folded(b: MB) -> void:   # the same over two forearms, before it is laid round
 	b.box(0.19, 0.014, 0.1, 0, 0.0, 0, Color(0.5, 0.12, 0.09), MB.CLOTH)

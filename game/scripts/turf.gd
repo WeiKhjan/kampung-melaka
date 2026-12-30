@@ -122,4 +122,7 @@ func lie(tiles: Array[Vector2i], flat: bool) -> void:
 		return
 	for t in tiles:
 		for q: int in _at.get(t.y * Terrain.N + t.x, []):
-			batches.move(mi.multimesh, q, _none(_xf[q]) if flat or (_tint[q] as Color).a < 0.5 else _xf[q])
+			var up: Transform3D = _xf[q]
+			if flat:   # pressed low, not taken away: bare ground would show as a dark patch in the lawn
+				up.basis = up.basis.scaled(Vector3(1.0, 0.2, 1.0))
+			batches.move(mi.multimesh, q, _none(_xf[q]) if (_tint[q] as Color).a < 0.5 else up)
