@@ -41,16 +41,16 @@ static func _item(id: String) -> ArrayMesh:
 			b.box(0.1, 0.02, 0.02, 0, 0.04, -0.01, wood.darkened(0.1), MB.WOOD)
 		"sacks":   # full baskets with their lids on: a seat when there is nowhere left to put anything
 			b.lathe(PackedVector2Array([Vector2(0.085, 0), Vector2(0.105, 0.05), Vector2(0.1, 0.112), Vector2(0.0, 0.13)]), 0, 0, -0.015, cane, MB.WEAVE, 10)
-			b.torus(0.102, 0.008, 0, 0.108, -0.015, cane.darkened(0.25), MB.COL, 10, 4)
+			b.torus(0.102, 0.008, 0, 0.108, -0.015, cane.darkened(0.25), MB.ROPE, 10, 4)
 			b.lathe(PackedVector2Array([Vector2(0.07, 0), Vector2(0.09, 0.045), Vector2(0.084, 0.1)]), 0.2, 0, -0.05, cane.darkened(0.08), MB.WEAVE, 9)
-			b.sph(0.08, 0.2, 0.1, -0.05, Color(0.93, 0.76, 0.32), MB.COL, Vector3(1, 0.45, 1), 8, 4)
+			b.sph(0.08, 0.2, 0.1, -0.05, Color(0.93, 0.76, 0.32), MB.EARTH, Vector3(1, 0.45, 1), 8, 4)
 			b.lathe(PackedVector2Array([Vector2(0.06, 0), Vector2(0.078, 0.04), Vector2(0.072, 0.085)]), -0.18, 0, -0.07, cane.lightened(0.06), MB.WEAVE, 9)
-			b.sph(0.07, -0.18, 0.085, -0.07, Color(0.72, 0.3, 0.2), MB.COL, Vector3(1, 0.45, 1), 8, 4)
+			b.sph(0.07, -0.18, 0.085, -0.07, Color(0.72, 0.3, 0.2), MB.EARTH, Vector3(1, 0.45, 1), 8, 4)
 		"leaf_shade":   # a banana leaf held up as an umbrella: the fist round a long stalk, the blade arching well clear of the head
 			var g := Color(0.3, 0.58, 0.22)
 			var rib := Color(0.74, 0.83, 0.44)
-			b.tube(PackedVector3Array([Vector3(0, -0.075, 0), Vector3(0.004, 0.1, 0.0), Vector3(0.022, 0.25, -0.004), Vector3(0.05, 0.335, -0.008)]), 0.0115, Color(0.58, 0.72, 0.32), MB.COL, 6, 0.007)
-			b.torus(0.0125, 0.004, 0, -0.075, 0, Color(0.5, 0.62, 0.28), MB.COL, 6, 3)   # where it was cut from the plant
+			b.tube(PackedVector3Array([Vector3(0, -0.075, 0), Vector3(0.004, 0.1, 0.0), Vector3(0.022, 0.25, -0.004), Vector3(0.05, 0.335, -0.008)]), 0.0115, Color(0.58, 0.72, 0.32), MB.BAMBOO, 6, 0.007)
+			b.torus(0.0125, 0.004, 0, -0.075, 0, Color(0.5, 0.62, 0.28), MB.BAMBOO, 6, 3)   # where it was cut from the plant
 			var n := 9
 			var mid := PackedVector3Array()
 			var wide := PackedFloat32Array()
@@ -80,20 +80,21 @@ static func _item(id: String) -> ArrayMesh:
 				var d := mid[n] + Vector3(-0.02 - 0.12 * k, -0.07 - 0.02 * k, 0.0 if k == 0 else (0.15 if k == 1 else -0.14))
 				b.sph(0.006, d.x, d.y, d.z, Color(0.8, 0.9, 0.98), MB.GLAZE, Vector3(0.8, 1.5, 0.8), 5, 3)
 		"paper_umbrella":   # oiled paper on bamboo ribs
-			b.cyl(0.006, 0.006, 0.42, 0, -0.08, 0, cane.darkened(0.2), MB.COL, 5)
+			b.cyl(0.006, 0.006, 0.42, 0, -0.08, 0, cane.darkened(0.2), MB.BAMBOO, 5)
 			b.cyl(0.0, 0.2, 0.085, 0, 0.262, 0, Color(0.78, 0.26, 0.18), MB.CLOTH, 14)
-			b.torus(0.197, 0.006, 0, 0.264, 0, Color(0.92, 0.76, 0.36), MB.COL, 14, 3)
-			b.torus(0.12, 0.004, 0, 0.301, 0, Color(0.95, 0.86, 0.6), MB.COL, 14, 3)
-			b.sph(0.013, 0, 0.352, 0, Color(0.92, 0.76, 0.36), MB.COL, Vector3.ONE, 6, 4)
+			b.torus(0.197, 0.006, 0, 0.264, 0, Color(0.92, 0.76, 0.36), MB.ROPE, 14, 3)
+			b.torus(0.12, 0.004, 0, 0.301, 0, Color(0.95, 0.86, 0.6), MB.ROPE, 14, 3)
+			b.sph(0.013, 0, 0.352, 0, Color(0.92, 0.76, 0.36), MB.WOOD, Vector3.ONE, 6, 4)
 		"hand_lamp":   # a coconut-oil lamp on a carrying hoop
-			b.torus(0.03, 0.004, 0, -0.03, 0, wood, MB.COL, 8, 3, Vector3(PI * 0.5, 0, 0))
+			b.torus(0.03, 0.004, 0, -0.03, 0, wood, MB.WOOD, 8, 3, Vector3(PI * 0.5, 0, 0))
 			b.lathe(PackedVector2Array([Vector2(0.012, -0.1), Vector2(0.034, -0.086), Vector2(0.036, -0.07), Vector2(0.018, -0.066)]), 0, 0, 0, Color(0.9, 0.66, 0.26), MB.GOLD, 9)
 			b.sph(0.015, 0, -0.052, 0, Color(1.0, 0.75, 0.3), MB.GLOW, Vector3(0.8, 1.5, 0.8), 6, 5)
 		"log_shoulder":   # along z over the right shoulder
 			for q: Array in [[0.0, 0.0, 0.36], [0.034, 0.03, 0.3]]:
-				b.tube(PackedVector3Array([Vector3(float(q[0]), 0.012 + float(q[1]), -float(q[2])), Vector3(float(q[0]), 0.012 + float(q[1]), float(q[2]) - 0.06)]), 0.034, Color(0.42, 0.29, 0.18), MB.COL, 8)
+				b.tube(PackedVector3Array([Vector3(float(q[0]), 0.012 + float(q[1]), -float(q[2])), Vector3(float(q[0]), 0.012 + float(q[1]), float(q[2]) - 0.06)]), 0.034, Color(0.42, 0.29, 0.18), MB.WOOD, 8)
 				for s: float in [-1.0, 1.0]:
-					b.sph(0.03, float(q[0]), 0.012 + float(q[1]), -float(q[2]) if s < 0.0 else float(q[2]) - 0.06, Color(0.86, 0.68, 0.44), MB.COL, Vector3(1, 1, 0.12), 8, 4)
+					b.sph(0.03, float(q[0]), 0.012 + float(q[1]), -float(q[2]) if s < 0.0 else float(q[2]) - 0.06, Color(0.86, 0.68, 0.44), MB.WOOD, Vector3(1, 1, 0.12), 8, 4)
+	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 
 ## Nodding off on a stool: the head sinks in little steps, a start, a look round, and down it goes again.

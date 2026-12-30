@@ -5,6 +5,9 @@
     python3 tools/audio/check.py spec OUTDIR names...    spectrogram PNGs (log frequency, 40 Hz - 16 kHz, 80 dB)
     python3 tools/audio/check.py seam OUTDIR names...    spectrogram of the last + first second of a loop
     python3 tools/audio/check.py sheet OUTDIR TAG names...   many small spectrograms on one sheet
+    python3 tools/audio/check.py view OUTDIR mix.wav...  a minute of the game's mixed sound (tools/sound_views.sh) as a picture:
+                                                         loudness over time, spectrogram, average spectrum, and how like
+                                                         itself it is a while later (a loop heard to repeat stands out there)
     python3 tools/audio/check.py tune                    the sampan melody on paper, and against the rowing song
     python3 tools/audio/check.py roll OUTDIR names...    piano roll + melody statistics from <name>.events.json
                                                          (written when KM_AUDIO_SCRATCH=OUTDIR is set during a build)
@@ -239,8 +242,115 @@ def sheet(outdir, tag, names, cols=6, tw=232, th=150):
     out.save(os.path.join(outdir, "sheet_%s.png" % tag))
 
 
+def view(outdir, path):
+    """A mix as the player would hear it, looked at instead: is it clipped, are there holes, does it come round?"""
+    from PIL import Image, ImageDraw
+    with wave.open(path) as w:
+        rate, ch = w.getframerate(), w.getnchannels()
+        raw = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
+    full = raw.reshape(-1, ch).astype(float) / 32768.0
+    x = full.mean(axis=1)
+    name = os.path.splitext(os.path.basename(path))[0]
+    dur = len(x) / rate
+    peak = float(np.max(np.abs(full)))
+    clipped = int(np.sum(np.abs(raw) >= 32767))
+    # loudness: a tenth of a second at a time, and a second at a time
+    w10 = rate // 10
+    m = len(x) // w10
+    e10 = 10 * np.log10(np.mean(x[: m * w10].reshape(m, w10) ** 2, axis=1) + 1e-12)
+    p10 = 20 * np.log10(np.max(np.abs(full[: m * w10]).reshape(m, w10 * ch), axis=1) + 1e-9)
+    sec = 10 * np.log10(np.convolve(10 ** (e10 / 10), np.ones(10) / 10, "same") + 1e-12)
+    holes = e10 < -60.0
+    longest, run = 0, 0
+    for h in holes:
+        run = run + 1 if h else 0
+        longest = max(longest, run)
+    # how like itself a while later: the shape of the spectrum, a tenth of a second at a time
+    win = 4096
+    frames = np.lib.stride_tricks.sliding_window_view(x, win)[::w10] * np.hanning(win)
+    S = np.abs(np.fft.rfft(frames, axis=1)) ** 2
+    freqs = np.fft.rfftfreq(win, 1.0 / rate)
+    edges = np.exp(np.linspace(np.log(90.0), np.log(10000.0), 25))
+    bands = np.stack([S[:, (freqs >= a) & (freqs < b)].sum(axis=1) for a, b in zip(edges[:-1], edges[1:])], axis=1)
+    F = 10 * np.log10(bands + 1e-12)
+    F = F - F.mean(axis=0)
+    F = F / (np.linalg.norm(F, axis=1, keepdims=True) + 1e-9)
+    lags = np.arange(20, min(len(F) - 100, 500))                        # 2 s .. 50 s
+    like = np.array([float(np.mean(np.sum(F[:-l] * F[l:], axis=1))) for l in lags])
+    best = int(np.argmax(like[30:])) + 30 if len(like) > 40 else 0     # (from 5 s on: nearer than that every sound is like itself)
+    spec = 10 * np.log10(S.mean(axis=0) / (win / 4) ** 2 + 1e-14)
+    rms = 10 * np.log10(np.mean(x ** 2) + 1e-12)
+    print("%-18s %5.1f s  peak %5.1f dB  clipped samples %d  rms %5.1f dB  quietest second %5.1f dB  loudest second %5.1f dB  holes (under -60 dB) %d tenths, longest %.1f s  most like itself %.2f at %.1f s later" % (
+        name, dur, 20 * math.log10(peak + 1e-9), clipped, rms, float(sec[5:-5].min()), float(sec[5:-5].max()), int(holes.sum()), longest / 10.0, float(like[best]) if len(like) else 0.0, lags[best] / 10.0 if len(like) else 0.0))
+    # ---- the picture ----
+    W, H = 1400, 1040
+    im = Image.new("RGB", (W, H), (14, 14, 18))
+    d = ImageDraw.Draw(im)
+    white, grey, dim = (235, 235, 235), (120, 120, 130), (48, 48, 56)
+    d.text((12, 6), "%s: %.0f s, peak %.1f dB, clipped samples %d, rms %.1f dB, holes %d tenths of a second, most like itself %.2f at %.1f s later" % (
+        name, dur, 20 * math.log10(peak + 1e-9), clipped, rms, int(holes.sum()), float(like[best]) if len(like) else 0.0, lags[best] / 10.0 if len(like) else 0.0), fill=white)
+    # loudness over time
+    x0, y0, pw, ph = 60, 48, W - 80, 250
+    for db_ in range(-70, 1, 10):
+        y = y0 + int(ph * (-db_) / 70.0)
+        d.line([(x0, y), (x0 + pw, y)], fill=dim)
+        d.text((x0 - 34, y - 6), "%d" % db_, fill=grey)
+    for s_ in range(0, int(dur) + 1, 5):
+        px = x0 + int(pw * s_ / dur)
+        d.line([(px, y0), (px, y0 + ph)], fill=dim)
+        d.text((px + 2, y0 + ph + 2), "%d s" % s_, fill=grey)
+    def curve(v, col, width=1):
+        pts = [(x0 + pw * (k + 0.5) / len(v), y0 + ph * min(1.0, max(0.0, -v[k] / 70.0))) for k in range(len(v))]
+        d.line(pts, fill=col, width=width)
+    curve(p10, (90, 110, 160))
+    curve(e10, (250, 170, 60))
+    curve(sec, (255, 255, 255), 2)
+    d.text((x0, y0 - 16), "loudness over time (dB): peak of each tenth of a second (blue), its rms (orange), rms of a second (white)", fill=white)
+    # spectrogram
+    tmp = os.path.join(outdir, "_view.png")
+    spectrogram(x, rate, tmp, "", pw, 330)
+    sg = Image.open(tmp)
+    im.paste(sg.resize((pw, 330)), (x0, 344))
+    os.remove(tmp)
+    d.text((x0, 328), "spectrogram (Hz; 80 dB from black to white)", fill=white)
+    # average spectrum
+    y1, hh, sw = 720, 280, 640
+    fl, fh = 40.0, min(16000.0, rate / 2)
+    for f_ in (100, 200, 500, 1000, 2000, 5000, 10000):
+        px = x0 + int(sw * math.log(f_ / fl) / math.log(fh / fl))
+        d.line([(px, y1), (px, y1 + hh)], fill=dim)
+        d.text((px + 2, y1 + hh + 2), "%g" % f_, fill=grey)
+    top = float(spec.max())
+    pts = []
+    for k in range(1, len(freqs)):
+        if fl <= freqs[k] <= fh:
+            pts.append((x0 + sw * math.log(freqs[k] / fl) / math.log(fh / fl), y1 + hh * min(1.0, max(0.0, (top - spec[k]) / 70.0))))
+    d.line(pts, fill=(120, 220, 160))
+    d.text((x0, y1 - 16), "average spectrum (Hz; 70 dB from its top)", fill=white)
+    # like itself a while later
+    x2 = x0 + sw + 60
+    sw2 = W - 20 - x2
+    for v in (0.0, 0.25, 0.5, 0.75, 1.0):
+        y = y1 + int(hh * (1 - v))
+        d.line([(x2, y), (x2 + sw2, y)], fill=dim)
+        d.text((x2 - 30, y - 6), "%.2f" % v, fill=grey)
+    for s_ in range(0, 51, 10):
+        px = x2 + int(sw2 * s_ / 50.0)
+        d.line([(px, y1), (px, y1 + hh)], fill=dim)
+        d.text((px + 2, y1 + hh + 2), "%d s" % s_, fill=grey)
+    if len(like):
+        d.line([(x2 + sw2 * lags[k] / 500.0, y1 + hh * (1 - min(1.0, max(0.0, like[k])))) for k in range(len(like))], fill=(240, 120, 120), width=2)
+    d.text((x2, y1 - 16), "how like itself, so many seconds later (1 = the same again)", fill=white)
+    im.save(os.path.join(outdir, name + ".view.png"))
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "levels"
+    if cmd == "view":
+        os.makedirs(sys.argv[2], exist_ok=True)
+        for path in sys.argv[3:]:
+            view(sys.argv[2], path)
+        return
     if cmd == "tune":
         tune()
         return

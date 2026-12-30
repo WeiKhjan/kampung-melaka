@@ -280,6 +280,7 @@ const IDLE := {
 	"stock_full": [["sit_bench 16 prop2=sacks", "yawn_stretch 6", "sit_bench 10 prop2=sacks"], ["idle 7", "sit_bench 14 prop2=sacks", "look_up 5"]],
 	"enough": [["sit_bench 16 prop2=sacks", "yawn_stretch 6", "sit_bench 10 prop2=sacks"], ["drink 8.4", "sit_bench 14 prop2=sacks", "look_up 5"]],
 	"": [["idle 9", "yawn_stretch 6", "look_up 5"]],
+	"guest": [["talk 6 0.29,0.864 f135", "wipe_brow 3.6 0.29,0.864 f150", "talk 5 0.29,0.864 f135"]],   # the Well's keeper, while somebody of a household draws (HomeWater)
 }
 
 ## The ritual leaders, on their own spot before the place of worship: nothing but what anyone may see from the road. No image
@@ -302,6 +303,8 @@ const NOON := ["eat 12 seat=floor f45", "drink 8.4 f50", "sit_floor 12 f45", "do
 
 ## The sound that goes with a movement: animation -> [phase of the cycle 0..1, sound, loudness], ... Played as the
 ## figure itself passes that phase, so a hammer is heard when it lands whatever the person's own tempo.
+## What somebody's doing sounds like: movement -> [[point of the movement 0..1, sound (a name of Sfx.SOUNDS), loudness,
+## optionally the chance that it comes at all]]. Heard only near the view (Agents._heard). New doings: a row at the end.
 const SOUND := {
 	"plant": [[0.07, "plant", 0.5], [0.19, "plant", 0.5], [0.32, "plant", 0.5], [0.44, "plant", 0.5], [0.57, "plant", 0.5], [0.7, "plant", 0.5]],
 	"thresh": [[0.24, "thresh", 0.8], [0.59, "thresh", 0.8], [0.78, "rustle", 0.4]],
@@ -376,6 +379,26 @@ const SOUND := {
 	"gong_beat": [[0.3, "gong_small", 0.5]],
 	"gong_mourn": [[0.3, "gong_small", 0.5]],
 	"skip_rope": [[0.9, "footsteps", 0.6]],
+	# what is heard where the view is (Sfx follows the camera). A fourth number is a chance: the sound comes only now
+	# and then (thrown with the sound's own dice, not the kampung's).
+	# at a stall: the seller names a price and the buyer answers; a buyer alone is heard less often
+	"haggle_sell": [[0.08, "haggle", 0.55, 0.6]],
+	"haggle": [[0.3, "haggle", 0.45, 0.35]],
+	# on the water: the pole going down, the blade of a paddle going in
+	"pole_boat": [[0.12, "pole_dip", 0.6]],
+	"paddle_l": [[0.06, "oar", 0.5, 0.6]],
+	"paddle_r": [[0.06, "oar", 0.5, 0.6]],
+	# in the water: an arm coming over, water flung with both hands (and a laugh), a dive and coming up again
+	"swim": [[0.25, "water_plop", 0.35, 0.6]],
+	"tread": [[0.5, "water_plop", 0.25, 0.3]],
+	"splash": [[0.5, "net_splash", 0.4], [0.64, "laugh", 0.4, 0.2]],
+	"goggle_dive": [[0.56, "water_plop", 0.5], [0.89, "net_splash", 0.3]],
+	"bail": [[0.6, "pour_water", 0.5]],
+	# children at play: a shriek of laughter now and then from whoever is "it", and when the counting is done
+	"tag": [[0.5, "children_laugh", 0.45, 0.04]],
+	"hide_count": [[0.92, "children_laugh", 0.4, 0.5]],
+	# at the cradle: the sling creaks, and once in a long while she hums (the lullaby's own gap keeps it rare)
+	"cradle": [[0.2, "creak", 0.15, 0.3], [0.5, "lullaby", 0.5, 0.15]],
 }
 
 # ---------- reading the beats ----------

@@ -101,6 +101,11 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	if arg("bake") == "thumbs":   # build step: the interface's pictures, drawn once and shipped (Thumbs.bake)
+		# The land in the window is not drawn meanwhile: every page waits four pictures of it, and without a graphics
+		# card each of those took seconds. And the day stands still: every picture in the same afternoon light, however
+		# long the drawing takes (the windows of a picture drawn after dusk were lit, and the wind was that of its hour).
+		get_viewport().disable_3d = true
+		set_process(false)
 		var good: bool = await thumbs.bake()
 		get_tree().quit(0 if good else 1)
 		return
@@ -199,6 +204,8 @@ func _ready() -> void:
 		return
 	if arg("stock") != "":   # review: --stock=<pieces>: that many batches lying at every maker
 		ReviewStock.pose(self, arg("stock"))
+	if arg("homewater") != "":   # review: --homewater=<days>[,<wells kept>]: so much water in every house jar
+		ReviewHomeWater.pose(self, arg("homewater"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
 		ReviewPaddy.pose(self, arg("paddy"))
 	if arg("pen") != "":   # review: --pen=<level>[,<what the buffalo does>]: the pens so, for a picture
@@ -507,6 +514,10 @@ func _ready() -> void:
 			await ReviewStock.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "homewater":   # every household's water jar (HomeWater)
+			await ReviewHomeWater.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "wood":
 			await ReviewWood.check(self)
 			get_tree().quit()
@@ -721,6 +732,10 @@ func _follow_now() -> void:
 		var c := game.works.crew()
 		if not c.is_empty():
 			_followed = c[mini(int(arg("nth", "0")), c.size() - 1)]
+	elif want == "water":   # whoever is out for the household's water (--nth=1: the second of them)
+		var out: Array = game.homewater.trips.keys()
+		if not out.is_empty() and (_followed == null or not out.has(_followed)):
+			_followed = out[mini(int(arg("nth", "0")), out.size() - 1)]
 	elif want == "foe":   # a raider or the tiger, once it is in a fight
 		if _followed == null or not is_instance_valid(_followed.node) or _followed.dead or not _followed.fighter:
 			for u: Agents.Unit in game.agents.foes:
@@ -1101,6 +1116,8 @@ func _process(dt: float) -> void:
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("SITE ", game.piles.report())
 			print("STATE ", Demo.state(self))
+			if game.homewater.on():
+				print("HOMES ", game.homewater.report())
 			print("STORY ", Demo.tale(self))
 			_bot = false
 			get_tree().quit()
