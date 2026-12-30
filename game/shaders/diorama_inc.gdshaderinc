@@ -669,7 +669,7 @@ void fragment() {
 		float gs = seen(23.0, px);
 		float grain = 0.5, fine = 0.5;
 		if (gs > 0.0) grain = mix(0.5, vnoise(vec2(q.x * 4.0 + id * 20.0, q.y * 46.0 + knot * 3.0)), gs);
-		if (fine_detail > 0.5 && px < 0.009) fine = mix(0.5, vnoise(vec2(q.x * 11.0, q.y * 120.0)), seen(60.0, px));
+		if (fine_detail > 0.5 && px < 0.009 && coat < 0.01) fine = mix(0.5, vnoise(vec2(q.x * 11.0, q.y * 120.0)), seen(60.0, px));
 		d = mix(0.89, 0.92 + (id - 0.5) * 0.3, ps) + (grain - 0.5) * 0.36 + (fine - 0.5) * 0.16;
 		d *= 1.0 - 0.45 * smoothstep(0.1, 0.9, knot);
 		c *= mix(vec3(1.07, 0.99, 0.9), vec3(0.95, 1.0, 1.05), mix(0.5, fract(id * 7.3), ps));
@@ -1013,7 +1013,9 @@ void fragment() {
 	// where it turns away from the eye, the sun, and after dark the lamps near by.
 	if (coat * fine_detail > 0.01) {   // (none of it on Saver)
 		vec3 nc = n0 * 3.0 + n;
-		if (rough > 0.2) nc.xy += dnoise(uv * 5.0).yz * 0.16;   // laid on by hand: never dead flat
+#ifndef DIORAMA_LEAF
+		if (m == 55) nc.xy += dnoise(uv * 5.0).yz * 0.16;   // laid on by hand: never dead flat
+#endif
 		nc = normalize(nc);
 		vec3 r = reflect(-VIEW, nc);
 		float turn = 1.0 - clamp(dot(nc, VIEW), 0.0, 1.0);
