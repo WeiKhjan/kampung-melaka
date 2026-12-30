@@ -1795,9 +1795,11 @@ func _dress(mm: MultiMesh) -> void:
 	if mm.mesh != m:
 		mm.mesh = m
 
-## How large a plant is, whichever of its forms is being drawn: the time a tree takes to fall must not hang on the zoom.
-func whole_box(mm: MultiMesh) -> AABB:
-	return ((_woods[mm][0] if _woods.has(mm) else mm.mesh) as Mesh).get_aabb()
+var _high := {}        # MultiMesh -> how tall that plant is for the game, however it is drawn (Bodies)
+
+## How tall a plant is, whichever of its forms is seen: the time a tree takes to fall hangs on it.
+func high(mm: MultiMesh) -> float:
+	return _high[mm]
 
 func see_mesh(m: ArrayMesh) -> ArrayMesh:
 	if not _see.has(m):
@@ -2079,7 +2081,17 @@ func _build_plants() -> void:
 				continue
 			var b := MB.new()
 			var luck := rng.state
-			_grow(kname, vi, b, rng)
+			var body: ArrayMesh = null
+			var after := luck
+			if kname in Bodies.GRASS or kname in Bodies.FIRM:   # what the game takes it for, and the dice after it, do not hang on its looks
+				body = Bodies.of(self, kname, vi, rng)
+				after = rng.state
+				rng.state = luck
+				_grow(kname, vi, b, rng)
+				rng.state = after
+			else:
+				_grow(kname, vi, b, rng)
+				after = rng.state
 			var xs: Array = []
 			var tints: Array = []
 			for e: Array in l:
@@ -2088,7 +2100,6 @@ func _build_plants() -> void:
 			var mesh := b.build()
 			var far_mesh: ArrayMesh = null
 			var near_mesh: ArrayMesh = null
-			var after := rng.state
 			if kname in SOFT:   # the same plant with more and smaller leaves
 				rng.state = luck
 				var nb := MB.new()
@@ -2112,6 +2123,11 @@ func _build_plants() -> void:
 				_litter.append(mi)
 			_woods[mm] = [mesh, far_mesh, false, near_mesh]
 			_names[mm] = kname
+			if body == null:
+				body = mesh
+			_high[mm] = body.get_aabb().end.y
+			if kname in BLOCKS:
+				_girth[mesh] = _measure(body, kname)
 			# The tile keeps a stable index even as the visible part of the batch changes.
 			for q in l.size():
 				var key: int = l[q][2]
@@ -3024,9 +3040,8 @@ func _canopy_height(key: int) -> float:
 	for bar: Array in _bars.get(key, []):
 		var e: Array = bar[2]
 		if _names[e[0]] in SCREENS and not _aside.has(e):
-			var mesh: Mesh = _woods[e[0]][0]
 			var xf: Transform3D = e[2]
-			height = maxf(height, xf.origin.y + xf.basis.y.length() * mesh.get_aabb().end.y)
+			height = maxf(height, xf.origin.y + xf.basis.y.length() * high(e[0]))
 	return height
 
 # ---------- what stands in people's way ----------   (stand)
@@ -3034,7 +3049,7 @@ func _canopy_height(key: int) -> float:
 const TIMBER := ["rain", "rain2", "tall", "canopy", "palm"]     # kinds with a trunk for the axe
 ## Kinds one walks round. The rest (ferns, grass, reeds, litter) are waded through.
 const BLOCKS := ["rain", "rain2", "tall", "canopy", "palm", "banana", "bamboo", "nipah", "mangrove", "rock", "bush", "flower", "pitcher", "pandan", "driftwood"]
-var _girth := {}          # mesh -> how far it reaches from its root at the height of a body
+var _girth := {}          # mesh -> how far that plant reaches from its root at the height of a body (Bodies)
 var _bars := {}           # tile index -> [[place, radius, entry of tufts], ...]
 var _hidden := {}         # tile index -> true while its plants are taken away under something built
 var _aside := {}          # entry of a plant of a neighbouring tile that reaches into something built -> how many buildings it is in the way of
@@ -3060,9 +3075,7 @@ func _index_plants() -> void:
 			var kind: String = _names[mm]
 			if not (kind in BLOCKS):
 				continue
-			if not _girth.has(mm.mesh):
-				_girth[mm.mesh] = _measure(mm.mesh, kind)
-			var g: Array = _girth[mm.mesh]
+			var g: Array = _girth[_woods[mm][0]]
 			var xf: Transform3D = e[2]
 			var k := xf.basis.get_scale().x
 			var c := xf * Vector3(g[0].x, 0, g[0].y)
