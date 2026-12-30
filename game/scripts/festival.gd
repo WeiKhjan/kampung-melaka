@@ -671,6 +671,7 @@ func stop_all(now := false) -> void:
 			for p: Part in l:
 				p.u.node.queue_free()
 			l.clear()
+		Staged.Remains.sweep(get_tree())
 	today = {}
 	tomorrow = {}
 

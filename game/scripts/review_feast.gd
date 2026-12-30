@@ -51,11 +51,13 @@ static func check(m: Node) -> void:
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
 	await _frames(m, 10)
-	await _decor(m, g, f)
-	await _scenes(m, g, f)
-	await _flood(m, g, f)
-	await _grave(m, g, f)
-	await _banquet(m, g, f)
+	if m.arg("only") == "":   # (--only=tamil: the stories of the Tamil feasts alone, while working on them)
+		await _decor(m, g, f)
+		await _scenes(m, g, f)
+		await _flood(m, g, f)
+		await _grave(m, g, f)
+		await _banquet(m, g, f)
+	await ReviewTamil.check(m, _ok)
 	_family(g)
 	_child(g)
 	print("FEAST all well" if bad.is_empty() else "FEAST %d wrong: %s" % [bad.size(), ", ".join(bad)])

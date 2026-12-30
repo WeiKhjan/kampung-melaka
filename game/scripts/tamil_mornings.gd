@@ -28,15 +28,22 @@ static func yards(f: Festival) -> Array[Festival.Venue]:
 	if hs.size() < 3:
 		return hs
 	var one: Festival.Venue = hs.pop_front()
-	var shade := func(v: Festival.Venue) -> float:
-		var h := 0.0
-		for q: Vector2 in YARD:
-			var at := v.at(q.x, q.y)
-			h += f.hidden(floori(at.x), floori(at.y))
-		return h
-	hs.sort_custom(func(a: Festival.Venue, b: Festival.Venue) -> bool: return shade.call(a) < shade.call(b) - 0.01)
+	hs.sort_custom(func(a: Festival.Venue, b: Festival.Venue) -> bool: return shade(f, a) < shade(f, b) - 0.01)
 	hs.push_front(one)
 	return hs
+
+## How much of a yard is covered for the camera: by houses near it, and by whatever is high enough on the lines to it.
+static func shade(f: Festival, v: Festival.Venue) -> float:
+	var h := 0.0
+	for q: Vector2 in YARD:
+		var at := Vector2i(v.at(q.x, q.y).floor())
+		h += f.hidden(at.x, at.y) * 0.3
+		for k in range(1, 7):
+			for by: Vector2i in [Vector2i(k, k), Vector2i(k + 1, k), Vector2i(k, k + 1)]:
+				var b: Game.Bld = f.g.occ.get(at + by)
+				if b != null and is_instance_valid(b.mesh) and b.mesh.mesh != null and b.mesh.mesh.get_aabb().end.y > k * 1.06:
+					h += 1.0 if by.x == by.y else 0.5
+	return h
 
 static func toward(a: Vector2, b: Vector2) -> float:
 	return atan2(b.x - a.x, b.y - a.y)
@@ -242,7 +249,7 @@ static func bhogi(f: Festival) -> Festival.Act:
 		"woman": [[0.0, "sweep"], [13.0, "tm_wait", look], [41.0, "tm_warm", {"look": hw}], [78.0, "sweep"]],
 		"kid1": [[0.0, "tm_wait", look], [34.0, "tm_drum"], [77.0, "tm_warm", {"look": hw}]],
 		"kid2": [[0.0, "tm_wait", look], [35.0, "tm_drum"], [79.0, "tm_warm", {"look": hw}]],
-		"aunt": [[0.0, "tm_wait", look], [46.0, "tm_up", {"to": Vector2(0.62, 2.3), "a": PI, "y": 0.13, "aim": Vector3(0.62, 0.65, 2.15)}], [74.0, "tm_proud", {"to": Vector2(0.62, 2.62), "a": PI}], [81.0, "tm_warm", {"a": toward(Vector2(0.62, 2.62), h), "look": hw}]],
+		"aunt": [[0.0, "tm_wait", look], [46.0, "tm_up", {"to": Vector2(0.62, 2.3), "a": PI, "lift": 0.13, "aim": Vector3(0.62, 0.65, 2.15)}], [74.0, "tm_proud", {"to": Vector2(0.62, 2.62), "a": PI}], [81.0, "tm_warm", {"a": toward(Vector2(0.62, 2.62), h), "look": hw}]],
 		"guest": [[0.0, "tm_wait", look], [42.0, "tm_warm", {"look": hw}]]}
 	return a
 
