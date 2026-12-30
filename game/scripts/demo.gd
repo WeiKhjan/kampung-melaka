@@ -1368,6 +1368,7 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	first.append_array(FIRST_WOOD)   # (they stand only in one's own kampung)
 	first.append_array(FIRST_CLOTH)
 	first.append_array(FIRST_METAL)
+	first.append_array(FIRST_ARMOUR)
 	first.append_array(FIRST_STALL)
 	for id: String in first:
 		for b in g.blds:
@@ -1390,6 +1391,7 @@ static func plan_jobs(g: Game, goal: Dictionary) -> void:
 	rest.append_array(FIRST_WOOD)
 	rest.append_array(FIRST_CLOTH)
 	rest.append_array(FIRST_METAL)
+	rest.append_array(FIRST_ARMOUR)
 	rest.append_array(FIRST_STALL)
 	for id: String in rest:
 		for b in g.blds:
@@ -1555,6 +1557,7 @@ static func put_near(g: Game, id: String, at: Vector2i, lvl := 1) -> Game.Bld:
 const FIRST_WOOD: Array[String] = ["bangsal", "busut"]
 const FIRST_CLOTH: Array[String] = ["pondok_serat", "tenun", "celup"]   # (in this order: each works with what the one before it makes)
 const FIRST_METAL: Array[String] = ["relau"]   # (after the mound: it burns charcoal)
+const FIRST_ARMOUR: Array[String] = ["zirah"]   # (last: it needs tin, cloth and beams, and warriors to wear what it makes)
 const FIRST_STALL: Array[String] = ["gerai_kain"]   # (after the loom: somebody has to sell what it makes)
 const WOOD_SPARE := 150.0
 
@@ -1834,6 +1837,8 @@ static func bot(m: Node, dt: float) -> void:
 					break
 		if g.count("busut") > 0 and g.count("lombong") > 0:   # the metal chain: a Smelting House once there is a mine to send ore and a mound to fire it
 			wish.append_array(FIRST_METAL)
+		if g.troops > 0 and g.count("tenun") > 0 and g.count("bangsal") > 0 and g.count("lombong") > 0:   # hide armour once there are warriors, and cloth, beams and tin for it
+			wish.append_array(FIRST_ARMOUR)
 		if g.count("tenun") > 0:   # the cloth stall, where what is woven is worn
 			wish.append_array(FIRST_STALL)
 		if float(g.res["kayu"]) >= WOOD_SPARE:
@@ -1906,7 +1911,10 @@ static func bot(m: Node, dt: float) -> void:
 			for k in (g.ship["deals"] as Array).size():
 				var give: Dictionary = (g.ship["deals"] as Array)[k]["give"]
 				var get_: Dictionary = (g.ship["deals"] as Array)[k]["get"]
-				if give.has("emas"):   # buy wood or rice when there is gold to spare and room for it
+				if get_.has(Armour.COAT):   # a coat for a warrior, when the gold is not wanted for anything else
+					if spare.call(give) and spare_later(g, ist, give):
+						g.do_deal(k)
+				elif give.has("emas"):   # buy wood or rice when there is gold to spare and room for it
 					for r: String in get_:
 						if spare.call(give) and float(g.res[r]) + float(get_[r]) < g.cap * 0.7:
 							g.do_deal(k)

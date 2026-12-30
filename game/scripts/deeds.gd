@@ -317,6 +317,13 @@ const AT := {
 		{"id": "hang", "icon": "fun", "name": ["帮忙晾布", "Help hang the cloth", "Tolong sidai kain"], "anim": "hang_dyed", "secs": 8, "when": ["work"], "joy": 0.2, "say": [
 			["一排红蓝褐的布，在风里轻轻地摆。", "A row of red, blue and brown, stirring in the wind.", "Sebaris merah, biru dan perang, beralun ditiup angin."]]},
 	],
+	"zirah": [
+		{"id": "lace", "icon": "baju_kulit", "name": ["看藤条穿过甲片", "Watch the rattan go through", "Tengok rotan dijalin"], "anim": "watch", "secs": 7, "say": [
+			["藤条穿过去，拉紧，再穿下一片。", "Through goes the rattan, pulled tight, and on to the next plate.", "Rotan dijalin, ditarik ketat, lalu ke keping berikutnya."],
+			["“太紧，举不起手；太松，挡不住。”", "“Too tight and you can't lift an arm. Too loose and it's no use.”", "“Ketat sangat, tangan tak terangkat. Longgar sangat, tak berguna.”"]]},
+		{"id": "shields", "icon": "shield", "name": ["数一数晾着的盾", "Count the shields drying", "Kira perisai yang dijemur"], "anim": "count", "secs": 6, "joy": 0.2, "say": [
+			["藤盾晾在架上，一圈一圈，像水里的波纹。", "The rattan shields dry in a row, ring upon ring, like ripples on a pond.", "Perisai rotan dijemur sebaris, bulat demi bulat, macam riak air."]]},
+	],
 	"relau": [
 		{"id": "glow", "icon": "fire", "name": ["看看炉口的火", "Watch the furnace breathe", "Tengok relau bernafas"], "anim": "watch", "secs": 7, "say": [
 			["风箱压一下，炉口就亮一下。", "Each stroke of the bellows, and the mouth of the furnace brightens.", "Setiap hembusan puputan, mulut relau bertambah terang."],

@@ -173,6 +173,12 @@ const LINES := {
 		["加一点贝壳灰，颜色才牢。", "A little shell lime wakes the blue.", "Sedikit kapur, naiklah birunya."],
 	],
 	# (the Smelting House of the metal chain: ore washed, the twin bellows, blocks tied in tens)
+	"job_zirah": [
+		["皮子要刮得匀，穿着才服帖。", "Scrape the hide even and it sits well.", "Kikis kulit biar rata, baru elok dipakai."],
+		["藤条拉紧，别留缝。", "Pull the rattan tight, leave no gap.", "Tarik rotan ketat-ketat, jangan ada celah."],
+		["里头垫了木棉，不磨肩膀。", "Kapok inside, so it won't rub the shoulders.", "Ada kekabu di dalam, bahu tidak melecet."],
+		["做得再好，也盼着用不上。", "However well it's made, I hope it is never needed.", "Seelok mana pun, moga-moga tidak perlu dipakai."],
+	],
 	"job_relau": [
 		["风箱一下一下，炉火就旺。", "Stroke by stroke, the bellows wake the fire.", "Hembus demi hembus, api pun marak."],
 		["矿砂淘得净，锡才亮。", "Wash the ore clean and the tin runs bright.", "Bijih dibasuh bersih, timah pun berkilat."],
@@ -274,6 +280,7 @@ const LINES := {
 	"carry_arang": [["一担炭，一身黑。", "A load of charcoal, and I'm black all over.", "Sepikul arang, hitam satu badan."]],
 	"carry_serat": [["一大捆纤维，轻得很。", "A great bundle of fibre, light as air.", "Seberkas serat, ringan sahaja."]],
 	"carry_kain": [["新织的布，可别弄脏。", "Fresh off the loom. Clean hands only.", "Kain baru siap tenun. Jangan kotor."]],
+	"carry_baju_kulit": [["一套新皮甲，还带着藤香。", "A new set of armour, still smelling of rattan.", "Sepasang baju kulit baru, masih berbau rotan."]],
 	"carry_kain_celup": [["红的蓝的，抱了满怀。", "Reds and blues, a whole armful.", "Merah, biru, penuh sepelukan."]],
 	# ---------- on the way ----------
 	"to_work": [

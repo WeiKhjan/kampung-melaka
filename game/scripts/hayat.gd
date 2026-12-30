@@ -25,7 +25,7 @@ const GREET_AGAIN := 40.0    # seconds before a second greeting of the same pers
 const WATCH_NEAR := 1.8      # how near the door of a workplace a child must stand to be watching the work
 
 ## Which workplaces make a trade.
-const GROUPS := {"sea": ["jeti"], "land": ["sawah", "kebun", "ladang", "kandang"], "craft": ["tukang", "lombong", "balak", "bangsal", "busut", "pondok_serat", "tenun", "celup", "relau", "gerai_kain"]}
+const GROUPS := {"sea": ["jeti"], "land": ["sawah", "kebun", "ladang", "kandang"], "craft": ["tukang", "lombong", "balak", "bangsal", "busut", "pondok_serat", "tenun", "celup", "relau", "zirah", "gerai_kain"]}
 ## Marks of something left undone. An elder may yet put them right.
 # The years of a life. Everybody has a day they were born (people who were here before their years were counted are
 # given one that suits them), and from it: a child of the house joins the villagers, the grown grow old, and
