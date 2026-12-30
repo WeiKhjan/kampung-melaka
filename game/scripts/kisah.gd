@@ -865,19 +865,19 @@ static func mesh(id: String) -> ArrayMesh:
 				Models._w_boat(b, col, rail, 1.0, 0.46 if wide else 0.3)
 				if done:   # her name on the bow, and a pennant
 					for s: float in [-1.0, 1.0]:
-						b.box(0.006, 0.05, 0.16, s * (0.085 if wide else 0.06), 0.15, 0.5, MB.C("f2e6c4"), MB.COL, Vector3(0, s * 0.33, 0))
+						b.box(0.006, 0.05, 0.16, s * (0.085 if wide else 0.06), 0.15, 0.5, MB.C("f2e6c4"), MB.WOOD, Vector3(0, s * 0.33, 0))
 					b.cyl(0.008, 0.01, 0.5, 0, 0.1, -0.5, wood.darkened(0.3), MB.WOOD, 5)
-					b.box(0.004, 0.07, 0.17, 0, 0.53, -0.41, rail, MB.CLOTH)
+					b.box(0.004, 0.07, 0.17, 0, 0.53, -0.41, rail, MB.SILK)
 			"nangka":
-				b.sph(0.075, 0, 0.07, 0, MB.C("9aa24a"), MB.COL, Vector3(1.0, 0.95, 1.65), 9, 6, 0.012, 3)
+				b.sph(0.075, 0, 0.07, 0, MB.C("9aa24a"), MB.PEEL, Vector3(1.0, 0.95, 1.65), 9, 6, 0.012, 3)
 				b.cyl(0.008, 0.01, 0.05, 0, 0.08, 0.13, MB.C("5a4a2a"), MB.WOOD, 5, Vector3(1.2, 0, 0))
 			"open":   # the jackfruit opened, its golden pieces heaped on two leaves
-				b.sph(0.075, 0, 0.045, 0, MB.C("9aa24a"), MB.COL, Vector3(1.0, 0.6, 1.65), 9, 6, 0.012, 3)
-				b.cyl(0.05, 0.06, 0.012, 0, 0.078, 0, MB.C("e8b93a"), MB.COL, 9, Vector3.ZERO, 0.1)
+				b.sph(0.075, 0, 0.045, 0, MB.C("9aa24a"), MB.PEEL, Vector3(1.0, 0.6, 1.65), 9, 6, 0.012, 3)
+				b.cyl(0.05, 0.06, 0.012, 0, 0.078, 0, MB.C("e8b93a"), MB.PEEL, 9, Vector3.ZERO, 0.1)
 				for s: float in [-1.0, 1.0]:
-					b.cyl(0.085, 0.085, 0.006, s * 0.24, 0.0, 0.02, MB.C("4f8a3a"), MB.COL, 8)
+					b.cyl(0.085, 0.085, 0.006, s * 0.24, 0.0, 0.02, MB.C("4f8a3a"), MB.PEEL, 8)
 					for k in 5:
-						b.sph(0.022, s * 0.24 + 0.035 * cos(k * 1.3), 0.02 + 0.012 * (k % 2), 0.02 + 0.035 * sin(k * 1.3), MB.C("f0c040"), MB.COL, Vector3(1.0, 0.8, 1.3), 6, 4)
+						b.sph(0.022, s * 0.24 + 0.035 * cos(k * 1.3), 0.02 + 0.012 * (k % 2), 0.02 + 0.035 * sin(k * 1.3), MB.C("f0c040"), MB.PEEL, Vector3(1.0, 0.8, 1.3), 6, 4)
 			"pot":
 				b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.1, 0.04), Vector2(0.105, 0.09), Vector2(0.08, 0.12), Vector2(0.09, 0.135)]), 0, 0, 0, MB.C("8a4f32"), MB.GLAZE, 10)
 				b.cyl(0.078, 0.078, 0.004, 0, 0.118, 0, MB.C("e8d38a"), MB.COL, 10)

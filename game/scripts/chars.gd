@@ -2593,10 +2593,12 @@ static func _saddle(b: MB, w: float, dark: Color) -> void:
 		b.solid.c[i] = Color(lerpf(c.r, dark.r, k), lerpf(c.g, dark.g, k), lerpf(c.b, dark.b, k), c.a)
 
 ## Ear: a cupped leaf with a paler inside, growing from p and turned by rot.
-static func _ear(h: MB, p: Vector3, rot: Vector3, w: float, ln: float, col: Color, inner: Color) -> void:
+static func _ear(h: MB, p: Vector3, rot: Vector3, w: float, ln: float, col: Color, inner: Color, mat := MB.FUR) -> void:
 	_turn(h, p, rot)
 	var l := Loft.new([[0.0, 0, w * 0.4, w * 0.3], [ln * 0.4, 0, w, w * 0.32], [ln * 0.8, 0, w * 0.6, w * 0.22], [ln, 0, 0.001, 0.001]])
-	l.skin(h, 6, 4, col)
+	var from := h.mark()
+	l.skin(h, 6, 4, col, mat)
+	h.pattern(from, 1.6)
 	l.line(h, 0.45, FRONT, [Vector2(0, -ln * 0.3), Vector2(0, 0), Vector2(0, ln * 0.35)], w * 1.25, inner, 0.0035, 0.3)
 	h.reset()
 
@@ -2610,39 +2612,54 @@ static func _animal_meshes(kind: String, bare := false) -> Dictionary:
 	var t := MB.new()   # tail
 	var f := MB.new()   # front leg
 	var k := MB.new()   # hind leg
+	var from := 0
 	match kind:
 		"harimau":
 			var fur := MB.C("f0912a")
 			var pale := MB.C("fff0d6")
 			var bl := Loft.new([[0.285, -0.3, 0.004, 0.004], [0.275, -0.285, 0.062, 0.062], [0.262, -0.225, 0.107, 0.105], [0.252, -0.1, 0.104, 0.1], [0.256, 0.03, 0.112, 0.108], [0.268, 0.14, 0.123, 0.122], [0.282, 0.22, 0.1, 0.1], [0.29, 0.265, 0.05, 0.05], [0.29, 0.275, 0.004, 0.004]])
-			bl.skin(b, 12, 10, fur, MB.COL, pale)
+			from = b.mark()
+			bl.skin(b, 12, 10, fur, MB.FUR, pale)
+			b.pattern(from, 1.0, false, true)
 			_saddle(b, 0.12, MB.C("ce601b"))
 			for j in 9:   # flank stripes, forked in pairs from the spine down
 				var u := 0.16 + j * 0.077 + 0.009 * sin(j * 2.4)
 				var slant := 0.042 * cos(j * 2.5)
 				for s: float in [-1.0, 1.0]:
 					var reach := 1.56 + 0.29 * sin(j * 2.1 + s * 0.6)
-					bl.band(b, u, PI * 0.5 + s * 0.05, PI * 0.5 + s * reach, 0.026 if j % 2 == 0 else 0.019, INK, 0.0045, 0.12, MB.COL, 4, slant)
+					bl.band(b, u, PI * 0.5 + s * 0.05, PI * 0.5 + s * reach, 0.026 if j % 2 == 0 else 0.019, INK, 0.0045, 0.12, MB.FUR, 4, slant)
 			for s: float in [-1.0, 1.0]:   # haunch and shoulder muscle
-				_ball(b, 0.076, s * 0.066, 0.232, -0.19, fur, MB.COL, Vector3(0.72, 1.15, 1.05), 7, 5)
-				_ball(b, 0.073, s * 0.074, 0.24, 0.16, fur, MB.COL, Vector3(0.72, 1.15, 0.95), 7, 5)
+				from = b.mark()
+				_ball(b, 0.076, s * 0.066, 0.232, -0.19, fur, MB.FUR, Vector3(0.72, 1.15, 1.05), 7, 5)
+				Coat.lay(b, from, 1.6)
+				from = b.mark()
+				_ball(b, 0.073, s * 0.074, 0.24, 0.16, fur, MB.FUR, Vector3(0.72, 1.15, 0.95), 7, 5)
+				Coat.lay(b, from, 1.6)
 			var hl := Loft.new([[-0.02, -0.03, 0.07, 0.07], [0.02, 0.01, 0.115, 0.105], [0.04, 0.07, 0.137, 0.12], [0.034, 0.13, 0.126, 0.108], [0.014, 0.175, 0.085, 0.074], [0.0, 0.205, 0.06, 0.05], [-0.004, 0.226, 0.034, 0.028], [-0.004, 0.232, 0.002, 0.002]])
-			hl.skin(h, 14, 10, fur, MB.COL, pale)
+			from = h.mark()
+			hl.skin(h, 14, 10, fur, MB.FUR, pale)
+			h.pattern(from, 1.0, false, true)
 			for s: float in [-1.0, 1.0]:
-				_ball(h, 0.043, s * 0.092, 0.142, 0.05, fur, MB.COL, Vector3(1, 1, 0.5), 8, 5)
+				from = h.mark()
+				_ball(h, 0.043, s * 0.092, 0.142, 0.05, fur, MB.FUR, Vector3(1, 1, 0.5), 8, 5)
+				Coat.lay(h, from, 1.6)
 				_ball(h, 0.027, s * 0.093, 0.141, 0.065, MB.C("5a2f22"), MB.COL, Vector3(1, 1, 0.4), 6, 4)
-				_ball(h, 0.034, s * 0.03, -0.012, 0.2, pale, MB.COL, Vector3(1, 0.8, 1), 8, 5)   # muzzle pads
-				hl.dot(h, 0.52, PI * 0.5 + s * 0.52, 0.026, 0.017, pale, 0.0035, 7)   # white brow patch
-				hl.dot(h, 0.45, PI * 0.5 + s * 1.62, 0.034, 0.03, pale, 0.0035, 8)     # white cheek
+				from = h.mark()
+				_ball(h, 0.034, s * 0.03, -0.012, 0.2, pale, MB.FUR, Vector3(1, 0.8, 1), 8, 5)   # muzzle pads
+				Coat.lay(h, from, 1.6)
+				hl.dot(h, 0.52, PI * 0.5 + s * 0.52, 0.026, 0.017, pale, 0.0035, 7, MB.FUR)   # white brow patch
+				hl.dot(h, 0.45, PI * 0.5 + s * 1.62, 0.034, 0.03, pale, 0.0035, 8, MB.FUR)     # white cheek
 				for j in 3:   # cheek and crown stripes
-					hl.band(h, 0.27 + j * 0.095, PI * 0.5 + s * (1.02 + j * 0.03), PI * 0.5 + s * (1.75 - j * 0.12), 0.0155, INK, 0.006, 0.1, MB.COL, 4)
+					hl.band(h, 0.27 + j * 0.095, PI * 0.5 + s * (1.02 + j * 0.03), PI * 0.5 + s * (1.75 - j * 0.12), 0.0155, INK, 0.006, 0.1, MB.FUR, 4)
 			for j in 3:
-				hl.band(h, 0.44 + j * 0.055, PI * 0.5 - 0.42 + j * 0.09, PI * 0.5 + 0.42 - j * 0.09, 0.0125, INK, 0.005, 0.2, MB.COL, 4)
+				hl.band(h, 0.44 + j * 0.055, PI * 0.5 - 0.42 + j * 0.09, PI * 0.5 + 0.42 - j * 0.09, 0.0125, INK, 0.005, 0.2, MB.FUR, 4)
 			for j in 2:   # nape stripes, seen from above
-				hl.band(h, 0.2 + j * 0.1, PI * 0.5 - 0.6, PI * 0.5 + 0.6, 0.017, INK, 0.006, 0.1, MB.COL, 4)
+				hl.band(h, 0.2 + j * 0.1, PI * 0.5 - 0.6, PI * 0.5 + 0.6, 0.017, INK, 0.006, 0.1, MB.FUR, 4)
 			_eyes(h, hl, 0.585, 0.62, 0.0185, INK, MB.C("ffd24a"))
 			_ball(h, 0.02, 0, 0.012, 0.226, MB.C("d8605a"), MB.GLAZE, Vector3(1.2, 0.75, 0.6), 7, 4)
-			_ball(h, 0.026, 0, -0.042, 0.182, pale, MB.COL, Vector3(1.1, 0.6, 1), 7, 4)   # chin
+			from = h.mark()
+			_ball(h, 0.026, 0, -0.042, 0.182, pale, MB.FUR, Vector3(1.1, 0.6, 1), 7, 4)   # chin
+			Coat.lay(h, from, 1.6)
 			for s: float in [-1.0, 1.0]:
 				h.cyl(0.0065, 0.001, 0.022, s * 0.024, -0.052, 0.214, Color.WHITE, MB.COL, 4)   # fangs
 			var cols: Array = []
@@ -2653,110 +2670,152 @@ static func _animal_meshes(kind: String, bare := false) -> Dictionary:
 				pts.append(Vector3(sin(w * 2.6) * 0.035, -0.115 * sin(w * PI * 0.62) + 0.21 * w * w, -0.27 * sin(w * 1.75)))
 				rad.append(0.0235 - w * 0.005 if j < 10 else 0.003)
 				cols.append(INK if j % 3 == 2 or j > 8 else fur)
-			_limb(t, pts, rad, cols, MB.COL, 5)
-			_limb(f, [Vector3(0, 0.05, 0), Vector3(0, 0, 0), Vector3(0, -0.07, -0.006), Vector3(0, -0.13, 0), Vector3(0, -0.155, 0.004)], [0.03, 0.047, 0.039, 0.034, 0.03], fur, MB.COL, 7)
-			_limb(k, [Vector3(0, 0.05, 0.01), Vector3(0, 0, 0.012), Vector3(0, -0.06, 0.012), Vector3(0, -0.105, -0.016), Vector3(0, -0.155, 0.0)], [0.03, 0.05, 0.04, 0.029, 0.03], fur, MB.COL, 7)
+			_limb(t, pts, rad, cols, MB.FUR, 5)
+			_limb(f, [Vector3(0, 0.05, 0), Vector3(0, 0, 0), Vector3(0, -0.07, -0.006), Vector3(0, -0.13, 0), Vector3(0, -0.155, 0.004)], [0.03, 0.047, 0.039, 0.034, 0.03], fur, MB.FUR, 7)
+			_limb(k, [Vector3(0, 0.05, 0.01), Vector3(0, 0, 0.012), Vector3(0, -0.06, 0.012), Vector3(0, -0.105, -0.016), Vector3(0, -0.155, 0.0)], [0.03, 0.05, 0.04, 0.029, 0.03], fur, MB.FUR, 7)
 			for m: MB in [f, k]:
-				_ball(m, 0.041, 0, -0.146, 0.016, pale, MB.COL, Vector3(0.95, 0.58, 1.2), 8, 5)
+				from = m.mark()
+				_ball(m, 0.041, 0, -0.146, 0.016, pale, MB.FUR, Vector3(0.95, 0.58, 1.2), 8, 5)
+				Coat.lay(m, from, 1.6)
 				for j in 2:
-					_limb(m, [Vector3(0, -0.036 - j * 0.045, 0), Vector3(0, -0.05 - j * 0.045, 0)], [0.0455 - j * 0.004, 0.0445 - j * 0.004], INK, MB.COL, 6)
+					_limb(m, [Vector3(0, -0.036 - j * 0.045, 0), Vector3(0, -0.05 - j * 0.045, 0)], [0.0455 - j * 0.004, 0.0445 - j * 0.004], INK, MB.FUR, 6)
 		"rusa":
 			var fur := MB.C("bd7238")
 			var pale := MB.C("f8e4c2")
 			var bl := Loft.new([[0.3, -0.225, 0.003, 0.003], [0.292, -0.212, 0.045, 0.048], [0.272, -0.15, 0.083, 0.086], [0.26, -0.04, 0.083, 0.082], [0.262, 0.06, 0.084, 0.086], [0.278, 0.14, 0.074, 0.082], [0.302, 0.19, 0.05, 0.055], [0.312, 0.205, 0.004, 0.004]])
-			bl.skin(b, 12, 10, fur, MB.COL, pale)
+			from = b.mark()
+			bl.skin(b, 12, 10, fur, MB.FUR, pale)
+			b.pattern(from, 1.0, false, true)
 			_saddle(b, 0.085, MB.C("884224"))
 			for s: float in [-1.0, 1.0]:
-				_ball(b, 0.058, s * 0.045, 0.248, -0.14, fur, MB.COL, Vector3(0.75, 1.15, 1.05), 8, 5)
-				_ball(b, 0.05, s * 0.05, 0.248, 0.122, fur, MB.COL, Vector3(0.7, 1.15, 0.95), 8, 5)
+				from = b.mark()
+				_ball(b, 0.058, s * 0.045, 0.248, -0.14, fur, MB.FUR, Vector3(0.75, 1.15, 1.05), 8, 5)
+				Coat.lay(b, from, 1.6)
+				from = b.mark()
+				_ball(b, 0.05, s * 0.05, 0.248, 0.122, fur, MB.FUR, Vector3(0.7, 1.15, 0.95), 8, 5)
+				Coat.lay(b, from, 1.6)
 				for j in 11:   # rows of cream spots
 					var spot := 0.010 + 0.0025 * sin(j * 4.3 + s)
 					var angle := (0.42 if j < 6 else 0.88) + 0.085 * cos(j * 2.7 + s)
-					bl.dot(b, 0.24 + (j % 6) * 0.083 + (0.04 if j > 5 else 0.0), PI * 0.5 + s * angle, spot, spot * 1.2, Color(1.0, 0.94, 0.8), 0.005, 6)
-			bl.dot(b, 0.09, PI * 0.5, 0.036, 0.026, pale, 0.004, 8)
+					bl.dot(b, 0.24 + (j % 6) * 0.083 + (0.04 if j > 5 else 0.0), PI * 0.5 + s * angle, spot, spot * 1.2, Color(1.0, 0.94, 0.8), 0.005, 6, MB.FUR)
+			bl.dot(b, 0.09, PI * 0.5, 0.036, 0.026, pale, 0.004, 8, MB.FUR)
 			var nl := Loft.new([[-0.105, -0.085, 0.012, 0.014], [-0.06, -0.04, 0.049, 0.056], [0.0, 0.0, 0.05, 0.056], [0.06, 0.03, 0.04, 0.045], [0.11, 0.045, 0.036, 0.04]])
-			nl.skin(h, 9, 5, fur, MB.COL, pale)
+			from = h.mark()
+			nl.skin(h, 9, 5, fur, MB.FUR, pale)
+			h.pattern(from, 1.0, false, true)
 			var hl := Loft.new([[0.14, -0.012, 0.003, 0.003], [0.138, 0.0, 0.045, 0.043], [0.142, 0.045, 0.069, 0.064], [0.133, 0.09, 0.058, 0.053], [0.114, 0.135, 0.036, 0.034], [0.103, 0.166, 0.029, 0.027], [0.1, 0.18, 0.003, 0.003]])
-			hl.skin(h, 12, 9, fur, MB.COL, pale)
+			from = h.mark()
+			hl.skin(h, 12, 9, fur, MB.FUR, pale)
+			h.pattern(from, 1.0, false, true)
 			_eyes(h, hl, 0.43, 0.98, 0.0175)
 			_ball(h, 0.0165, 0, 0.115, 0.178, INK, MB.GLAZE, Vector3(1.2, 0.8, 0.7), 6, 4)
 			for s: float in [-1.0, 1.0]:
 				hl.dot(h, 0.46, PI * 0.5 + s * 0.5, 0.0125, 0.0085, pale, 0.0035, 6)
 				_ear(h, Vector3(s * 0.055, 0.17, 0.015), Vector3(-0.25, 0, -s * 1.05), 0.028, 0.092, fur.darkened(0.1), MB.C("f2c0a0"))
+				var at_ := h.mark()
 				var ant := MB.C("f0dcb0")
-				_limb(h, [Vector3(s * 0.026, 0.19, 0.03), Vector3(s * 0.05, 0.25, 0.0), Vector3(s * 0.092, 0.305, -0.01), Vector3(s * 0.098, 0.365, 0.02), Vector3(s * 0.078, 0.4, 0.04)], [0.0135, 0.012, 0.0105, 0.0085, 0.002], ant, MB.COL, 5)
-				_limb(h, [Vector3(s * 0.037, 0.217, 0.018), Vector3(s * 0.05, 0.24, 0.055), Vector3(s * 0.05, 0.272, 0.08)], [0.01, 0.008, 0.002], ant, MB.COL, 4)
-				_limb(h, [Vector3(s * 0.092, 0.305, -0.01), Vector3(s * 0.125, 0.335, -0.025), Vector3(s * 0.135, 0.372, -0.02)], [0.009, 0.0075, 0.002], ant, MB.COL, 4)
-			_limb(t, [Vector3(0, 0, 0.01), Vector3(0, 0.004, -0.02), Vector3(0, -0.03, -0.042), Vector3(0, -0.062, -0.042)], [0.012, 0.021, 0.02, 0.003], [fur, fur, pale, pale], MB.COL, 6)
-			_limb(f, [Vector3(0, 0.04, 0), Vector3(0, 0, 0), Vector3(0, -0.09, 0.003), Vector3(0, -0.105, 0.005), Vector3(0, -0.18, 0), Vector3(0, -0.188, 0)], [0.022, 0.031, 0.018, 0.0195, 0.0145, 0.016], [fur, fur, fur, fur, pale, pale], MB.COL, 6)
-			_limb(k, [Vector3(0, 0.04, 0.01), Vector3(0, 0, 0.012), Vector3(0, -0.065, 0.012), Vector3(0, -0.11, -0.022), Vector3(0, -0.18, -0.002), Vector3(0, -0.188, 0)], [0.024, 0.037, 0.024, 0.0175, 0.0145, 0.016], [fur, fur, fur, fur, pale, pale], MB.COL, 6)
+				_limb(h, [Vector3(s * 0.026, 0.19, 0.03), Vector3(s * 0.05, 0.25, 0.0), Vector3(s * 0.092, 0.305, -0.01), Vector3(s * 0.098, 0.365, 0.02), Vector3(s * 0.078, 0.4, 0.04)], [0.0135, 0.012, 0.0105, 0.0085, 0.002], ant, MB.CLAY, 5)
+				_limb(h, [Vector3(s * 0.037, 0.217, 0.018), Vector3(s * 0.05, 0.24, 0.055), Vector3(s * 0.05, 0.272, 0.08)], [0.01, 0.008, 0.002], ant, MB.CLAY, 4)
+				_limb(h, [Vector3(s * 0.092, 0.305, -0.01), Vector3(s * 0.125, 0.335, -0.025), Vector3(s * 0.135, 0.372, -0.02)], [0.009, 0.0075, 0.002], ant, MB.CLAY, 4)
+				h.pattern(at_, 1.4)   # rough and ringed as antlers are
+			_limb(t, [Vector3(0, 0, 0.01), Vector3(0, 0.004, -0.02), Vector3(0, -0.03, -0.042), Vector3(0, -0.062, -0.042)], [0.012, 0.021, 0.02, 0.003], [fur, fur, pale, pale], MB.FUR, 6)
+			_limb(f, [Vector3(0, 0.04, 0), Vector3(0, 0, 0), Vector3(0, -0.09, 0.003), Vector3(0, -0.105, 0.005), Vector3(0, -0.18, 0), Vector3(0, -0.188, 0)], [0.022, 0.031, 0.018, 0.0195, 0.0145, 0.016], [fur, fur, fur, fur, pale, pale], MB.FUR, 6)
+			_limb(k, [Vector3(0, 0.04, 0.01), Vector3(0, 0, 0.012), Vector3(0, -0.065, 0.012), Vector3(0, -0.11, -0.022), Vector3(0, -0.18, -0.002), Vector3(0, -0.188, 0)], [0.024, 0.037, 0.024, 0.0175, 0.0145, 0.016], [fur, fur, fur, fur, pale, pale], MB.FUR, 6)
 			for m: MB in [f, k]:
-				_limb(m, [Vector3(0, -0.182, 0), Vector3(0, -0.198, 0.004), Vector3(0, -0.215, 0.009)], [0.0155, 0.02, 0.0225], INK.lightened(0.08), MB.COL, 6)
+				_limb(m, [Vector3(0, -0.182, 0), Vector3(0, -0.198, 0.004), Vector3(0, -0.215, 0.009)], [0.0155, 0.02, 0.0225], INK.lightened(0.08), MB.CLAY, 6)
 		"kancil":
 			# the legendary white mouse-deer: pearl coat, gold hooves, a glowing star on the brow
 			var fur := MB.C("f6eedf")
 			var blush := MB.C("ffd9c8")
 			var bl := Loft.new([[0.155, -0.112, 0.003, 0.003], [0.15, -0.104, 0.028, 0.03], [0.142, -0.068, 0.051, 0.053], [0.134, -0.015, 0.049, 0.05], [0.137, 0.04, 0.046, 0.05], [0.147, 0.078, 0.032, 0.036], [0.152, 0.09, 0.003, 0.003]])
-			bl.skin(b, 11, 9, fur, MB.COL, Color(-1, 0, 0), 0.0, 1.0, 0.24)
+			from = b.mark()
+			bl.skin(b, 11, 9, fur, MB.FUR, Color(-1, 0, 0), 0.0, 1.0, 0.24)
+			b.pattern(from, 1.0, false, true)
 			for s: float in [-1.0, 1.0]:
-				_ball(b, 0.034, s * 0.026, 0.13, -0.062, fur, MB.COL, Vector3(0.75, 1.1, 1.05), 7, 5, 0.0, 0, 0.12)
+				from = b.mark()
+				_ball(b, 0.034, s * 0.026, 0.13, -0.062, fur, MB.FUR, Vector3(0.75, 1.1, 1.05), 7, 5, 0.0, 0, 0.12)
+				Coat.lay(b, from, 1.6)
 				for j in 4:
 					bl.dot(b, 0.27 + j * 0.12, PI * 0.5 + s * (0.55 + 0.25 * (j % 2)), 0.0075, 0.0075, Color(1.0, 0.78, 0.3), 0.004, 5, MB.FIRE)
 			b.torus(0.031, 0.0055, 0, 0.162, 0.07, GOLD, MB.GOLD, 10, 4, Vector3(0.75, 0, 0))   # gold collar
 			var nl := Loft.new([[-0.03, -0.015, 0.031, 0.034], [0.01, 0.006, 0.028, 0.031], [0.045, 0.018, 0.024, 0.026]])
-			nl.skin(h, 8, 3, fur, MB.COL, Color(-1, 0, 0), 0.0, 1.0, 0.24)
+			from = h.mark()
+			nl.skin(h, 8, 3, fur, MB.FUR, Color(-1, 0, 0), 0.0, 1.0, 0.24)
+			h.pattern(from, 1.0, false, true)
 			var hl := Loft.new([[0.065, -0.022, 0.003, 0.003], [0.064, -0.014, 0.034, 0.033], [0.066, 0.018, 0.05, 0.047], [0.059, 0.05, 0.039, 0.036], [0.048, 0.078, 0.021, 0.02], [0.045, 0.094, 0.003, 0.003]])
-			hl.skin(h, 11, 8, fur, MB.COL, Color(-1, 0, 0), 0.0, 1.0, 0.24)
+			from = h.mark()
+			hl.skin(h, 11, 8, fur, MB.FUR, Color(-1, 0, 0), 0.0, 1.0, 0.24)
+			h.pattern(from, 1.0, false, true)
 			_eyes(h, hl, 0.44, 0.92, 0.0155)
 			_ball(h, 0.0095, 0, 0.052, 0.093, MB.C("e88a80"), MB.GLAZE, Vector3(1.2, 0.8, 0.7), 5, 4)
 			hl.dot(h, 0.42, PI * 0.5, 0.0095, 0.015, Color(1.0, 0.8, 0.35), 0.005, 4, MB.FIRE)
 			for s: float in [-1.0, 1.0]:
 				hl.dot(h, 0.6, PI * 0.5 + s * 1.3, 0.0095, 0.0065, blush, 0.0035, 5)
 				_ear(h, Vector3(s * 0.034, 0.095, -0.002), Vector3(-0.2, -s * 0.35, -s * 0.9), 0.026, 0.06, fur, MB.C("ffb8a8"))
-			_limb(t, [Vector3(0, 0, 0.006), Vector3(0, 0.014, -0.014), Vector3(0, 0.038, -0.014)], [0.008, 0.014, 0.002], fur, MB.COL, 5)
-			_limb(f, [Vector3(0, 0.02, 0), Vector3(0, 0, 0), Vector3(0, -0.05, 0.002), Vector3(0, -0.095, 0)], [0.012, 0.017, 0.0095, 0.0085], fur, MB.COL, 5, 0.12)
-			_limb(k, [Vector3(0, 0.02, 0.004), Vector3(0, 0, 0.006), Vector3(0, -0.032, 0.006), Vector3(0, -0.058, -0.01), Vector3(0, -0.095, 0)], [0.012, 0.021, 0.0135, 0.0095, 0.0085], fur, MB.COL, 5, 0.12)
+			_limb(t, [Vector3(0, 0, 0.006), Vector3(0, 0.014, -0.014), Vector3(0, 0.038, -0.014)], [0.008, 0.014, 0.002], fur, MB.FUR, 5)
+			_limb(f, [Vector3(0, 0.02, 0), Vector3(0, 0, 0), Vector3(0, -0.05, 0.002), Vector3(0, -0.095, 0)], [0.012, 0.017, 0.0095, 0.0085], fur, MB.FUR, 5, 0.12)
+			_limb(k, [Vector3(0, 0.02, 0.004), Vector3(0, 0, 0.006), Vector3(0, -0.032, 0.006), Vector3(0, -0.058, -0.01), Vector3(0, -0.095, 0)], [0.012, 0.021, 0.0135, 0.0095, 0.0085], fur, MB.FUR, 5, 0.12)
 			for m: MB in [f, k]:
 				_limb(m, [Vector3(0, -0.092, 0), Vector3(0, -0.11, 0.004)], [0.0095, 0.0125], GOLD, MB.GOLD, 5)
 		"kerbau":
 			var hide := MB.C("625b60")
 			var pale := MB.C("9a8f98")
 			var bl := Loft.new([[0.3, -0.285, 0.004, 0.004], [0.29, -0.27, 0.07, 0.072], [0.272, -0.2, 0.127, 0.122], [0.254, -0.06, 0.142, 0.13], [0.258, 0.06, 0.138, 0.13], [0.278, 0.16, 0.12, 0.122], [0.3, 0.225, 0.082, 0.085], [0.31, 0.255, 0.004, 0.004]])
-			bl.skin(b, 14, 10, hide, MB.COL, pale)
+			from = b.mark()
+			bl.skin(b, 14, 10, hide, MB.FUR, pale)
+			b.pattern(from, 1.0, false, true)
 			_saddle(b, 0.17, MB.C("40383a"))
 			for s: float in [-1.0, 1.0]:
-				_ball(b, 0.082, s * 0.078, 0.232, -0.18, hide, MB.COL, Vector3(0.7, 1.12, 1.0), 9, 6)
-				_ball(b, 0.078, s * 0.082, 0.238, 0.165, hide, MB.COL, Vector3(0.7, 1.15, 0.92), 9, 6)
-			bl.band(b, 0.79, PI * 0.5 + 2.55, PI * 0.5 - 2.55, 0.026, MB.C("e8c890"), 0.007, 1.0, MB.COL, 12)   # rope collar
+				from = b.mark()
+				_ball(b, 0.082, s * 0.078, 0.232, -0.18, hide, MB.FUR, Vector3(0.7, 1.12, 1.0), 9, 6)
+				Coat.lay(b, from, 1.6)
+				from = b.mark()
+				_ball(b, 0.078, s * 0.082, 0.238, 0.165, hide, MB.FUR, Vector3(0.7, 1.15, 0.92), 9, 6)
+				Coat.lay(b, from, 1.6)
+			bl.band(b, 0.79, PI * 0.5 + 2.55, PI * 0.5 - 2.55, 0.026, MB.C("e8c890"), 0.007, 1.0, MB.ROPE, 12)   # rope collar
 			var hl := Loft.new([[0.0, -0.06, 0.07, 0.075], [0.004, -0.01, 0.083, 0.086], [0.012, 0.045, 0.092, 0.086], [-0.002, 0.095, 0.078, 0.072], [-0.024, 0.14, 0.062, 0.055], [-0.038, 0.175, 0.062, 0.05], [-0.044, 0.196, 0.04, 0.032], [-0.045, 0.202, 0.003, 0.003]])
-			hl.skin(h, 12, 11, hide, MB.COL, pale)
-			hl.shell(h, 0.0, TAU, 0.74, 1.0, 0.003, 12, 3, MB.C("c8b4b4"))   # soft muzzle
+			from = h.mark()
+			hl.skin(h, 12, 11, hide, MB.FUR, pale)
+			h.pattern(from, 1.0, false, true)
+			hl.shell(h, 0.0, TAU, 0.74, 1.0, 0.003, 12, 3, MB.C("c8b4b4"), MB.LEATHER)   # soft muzzle
 			for s: float in [-1.0, 1.0]:
 				hl.dot(h, 0.88, PI * 0.5 + s * 0.6, 0.0105, 0.008, INK, 0.007, 6)
 				if not bare:
 					_ear(h, Vector3(s * 0.082, 0.035, 0.0), Vector3(-0.2, 0, -s * 1.85), 0.03, 0.088, hide.darkened(0.1), MB.C("d8a8a0"))
+				var at_ := h.mark()
 				var hc := MB.C("4a4038")
-				_limb(h, [Vector3(s * 0.05, 0.072, 0.012), Vector3(s * 0.115, 0.092, -0.005), Vector3(s * 0.178, 0.12, -0.04), Vector3(s * 0.2, 0.17, -0.09), Vector3(s * 0.168, 0.212, -0.128)], [0.03, 0.028, 0.0235, 0.016, 0.002], [hc.lightened(0.25), hc.lightened(0.1), hc, hc.darkened(0.1), hc.darkened(0.2)], MB.COL, 7)
+				_limb(h, [Vector3(s * 0.05, 0.072, 0.012), Vector3(s * 0.115, 0.092, -0.005), Vector3(s * 0.178, 0.12, -0.04), Vector3(s * 0.2, 0.17, -0.09), Vector3(s * 0.168, 0.212, -0.128)], [0.03, 0.028, 0.0235, 0.016, 0.002], [hc.lightened(0.25), hc.lightened(0.1), hc, hc.darkened(0.1), hc.darkened(0.2)], MB.CLAY, 7)
+				h.pattern(at_, 0.6)   # the rings of its years
 			_eyes(h, hl, 0.47, 0.92, 0.0195, Color(0.13, 0.08, 0.06), Color(0.83, 0.77, 0.74))
-			_ball(h, 0.04, 0, 0.1, 0.012, hide.darkened(0.3), MB.COL, Vector3(1.1, 0.5, 1.0), 7, 4)   # tuft
+			from = h.mark()
+			_ball(h, 0.04, 0, 0.1, 0.012, hide.darkened(0.3), MB.HAIR, Vector3(1.1, 0.5, 1.0), 7, 4)   # tuft
+			Coat.lay(h, from, 1.6)
 			h.torus(0.013, 0.0035, 0, -0.058, 0.196, GOLD, MB.GOLD, 8, 3, Vector3(PI * 0.5, 0, 0))   # nose ring
-			_limb(t, [Vector3(0, 0, 0.01), Vector3(0, -0.02, -0.022), Vector3(0.006, -0.1, -0.036), Vector3(0.008, -0.145, -0.034), Vector3(0.008, -0.17, -0.034), Vector3(0.008, -0.2, -0.03)], [0.014, 0.0135, 0.0085, 0.009, 0.018, 0.002], [hide, hide, hide, INK, INK, INK], MB.COL, 6)
-			_limb(f, [Vector3(0, 0.05, 0), Vector3(0, 0, 0), Vector3(0, -0.075, 0.002), Vector3(0, -0.09, 0.004), Vector3(0, -0.13, 0)], [0.035, 0.05, 0.035, 0.037, 0.031], [hide, hide, hide, hide, pale], MB.COL, 7)
-			_limb(k, [Vector3(0, 0.05, 0.01), Vector3(0, 0, 0.012), Vector3(0, -0.055, 0.01), Vector3(0, -0.09, -0.014), Vector3(0, -0.13, 0)], [0.035, 0.054, 0.04, 0.032, 0.031], [hide, hide, hide, hide, pale], MB.COL, 7)
+			_limb(t, [Vector3(0, 0, 0.01), Vector3(0, -0.02, -0.022), Vector3(0.006, -0.1, -0.036), Vector3(0.008, -0.145, -0.034), Vector3(0.008, -0.17, -0.034), Vector3(0.008, -0.2, -0.03)], [0.014, 0.0135, 0.0085, 0.009, 0.018, 0.002], [hide, hide, hide, INK, INK, INK], MB.FUR, 6)
+			_limb(f, [Vector3(0, 0.05, 0), Vector3(0, 0, 0), Vector3(0, -0.075, 0.002), Vector3(0, -0.09, 0.004), Vector3(0, -0.13, 0)], [0.035, 0.05, 0.035, 0.037, 0.031], [hide, hide, hide, hide, pale], MB.FUR, 7)
+			_limb(k, [Vector3(0, 0.05, 0.01), Vector3(0, 0, 0.012), Vector3(0, -0.055, 0.01), Vector3(0, -0.09, -0.014), Vector3(0, -0.13, 0)], [0.035, 0.054, 0.04, 0.032, 0.031], [hide, hide, hide, hide, pale], MB.FUR, 7)
 			for m: MB in [f, k]:
-				_limb(m, [Vector3(0, -0.125, 0), Vector3(0, -0.148, 0.004), Vector3(0, -0.17, 0.01)], [0.033, 0.039, 0.043], INK.lightened(0.1), MB.COL, 7)
+				_limb(m, [Vector3(0, -0.125, 0), Vector3(0, -0.148, 0.004), Vector3(0, -0.17, 0.01)], [0.033, 0.039, 0.043], INK.lightened(0.1), MB.CLAY, 7)
 				_ball(m, 0.036, 0, -0.17, 0.012, INK, MB.COL, Vector3(1, 0.05, 1), 5, 2)
 		"ayam":
 			# junglefowl cock: golden hackle, russet back, green-black breast and plumes
 			var bl := Loft.new([[0.1, -0.078, 0.003, 0.003], [0.096, -0.066, 0.022, 0.024], [0.086, -0.03, 0.042, 0.04], [0.084, 0.01, 0.044, 0.044], [0.092, 0.042, 0.032, 0.034], [0.1, 0.058, 0.003, 0.003]])
-			bl.skin(b, 8, 6, MB.C("c0441e"), MB.COL, MB.C("1f4a3c"))
+			from = b.mark()
+			bl.skin(b, 8, 6, MB.C("c0441e"), MB.FEATHER, MB.C("1f4a3c"))
+			b.pattern(from, 1.5)
 			for s: float in [-1.0, 1.0]:   # folded wings
 				_turn(b, Vector3(s * 0.042, 0.092, -0.006), Vector3(0.12, 0, s * 0.12))
-				_ball(b, 0.034, 0, 0, 0, MB.C("e07a24"), MB.COL, Vector3(0.32, 0.72, 1.15), 6, 4)
-				_ball(b, 0.022, s * 0.004, -0.008, -0.02, MB.C("1f5a4a"), MB.COL, Vector3(0.4, 0.5, 1.2), 4, 3)
+				from = b.mark()
+				_ball(b, 0.034, 0, 0, 0, MB.C("e07a24"), MB.FEATHER, Vector3(0.32, 0.72, 1.15), 6, 4)
+				Coat.lay(b, from, 2.2)
+				from = b.mark()
+				_ball(b, 0.022, s * 0.004, -0.008, -0.02, MB.C("1f5a4a"), MB.FEATHER, Vector3(0.4, 0.5, 1.2), 4, 3)
+				Coat.lay(b, from, 2.2)
 				b.reset()
-			_limb(h, [Vector3(0, -0.02, -0.014), Vector3(0, 0.012, 0.0), Vector3(0, 0.048, 0.01), Vector3(0, 0.062, 0.012)], [0.034, 0.03, 0.019, 0.012], [MB.C("e8902a"), MB.C("f4b03a"), MB.C("f0982c"), MB.C("e07a24")], MB.COL, 7)
-			_ball(h, 0.0215, 0, 0.068, 0.016, MB.C("dc4a28"), MB.COL, Vector3(0.9, 1, 1.05), 6, 4)
+			from = h.mark()
+			_limb(h, [Vector3(0, -0.02, -0.014), Vector3(0, 0.012, 0.0), Vector3(0, 0.048, 0.01), Vector3(0, 0.062, 0.012)], [0.034, 0.03, 0.019, 0.012], [MB.C("e8902a"), MB.C("f4b03a"), MB.C("f0982c"), MB.C("e07a24")], MB.FEATHER, 7)
+			h.pattern(from, 1.8)
+			_ball(h, 0.0215, 0, 0.068, 0.016, MB.C("dc4a28"), MB.LEATHER, Vector3(0.9, 1, 1.05), 6, 4)
 			_limb(h, [Vector3(0, 0.068, 0.034), Vector3(0, 0.064, 0.056)], [0.0095, 0.0012], MB.C("f4cc4a"), MB.COL, 4)
 			for s: float in [-1.0, 1.0]:
 				_ball(h, 0.0062, s * 0.0175, 0.073, 0.024, INK, MB.GLAZE, Vector3.ONE, 5, 3)
@@ -2765,9 +2824,11 @@ static func _animal_meshes(kind: String, bare := false) -> Dictionary:
 			for j in 5:   # arching sickle feathers
 				var s := (j - 2) * 0.5
 				var hi := 0.075 - absf(s) * 0.022
-				_limb(t, [Vector3(s * 0.008, -0.012, 0.012), Vector3(s * 0.018, hi * 0.75, -0.018), Vector3(s * 0.026, hi, -0.052), Vector3(s * 0.032, hi * 0.55, -0.088)], [0.008, 0.011, 0.0095, 0.001], MB.C("1f6a54") if j % 2 == 0 else MB.C("26405a"), MB.COL, 4)
+				_limb(t, [Vector3(s * 0.008, -0.012, 0.012), Vector3(s * 0.018, hi * 0.75, -0.018), Vector3(s * 0.026, hi, -0.052), Vector3(s * 0.032, hi * 0.55, -0.088)], [0.008, 0.011, 0.0095, 0.001], MB.C("1f6a54") if j % 2 == 0 else MB.C("26405a"), MB.FEATHER, 4)
+			t.pattern(0, 1.6, false, true)
 			var shank := MB.C("eab840")
-			_limb(f, [Vector3(0, 0.012, 0), Vector3(0, -0.018, -0.002), Vector3(0, -0.02, -0.002), Vector3(0, -0.058, 0)], [0.016, 0.012, 0.0055, 0.005], [MB.C("1f4a3c"), MB.C("1f4a3c"), shank, shank], MB.COL, 5)
+			_limb(f, [Vector3(0, 0.012, 0), Vector3(0, -0.018, -0.002), Vector3(0, -0.02, -0.002), Vector3(0, -0.058, 0)], [0.016, 0.012, 0.0055, 0.005], [MB.C("1f4a3c"), MB.C("1f4a3c"), shank, shank], MB.FEATHER, 5)
+			f.pattern(0, 2.0, false, true)
 			for j in 3:
 				_limb(f, [Vector3(0, -0.057, 0), Vector3(sin((j - 1) * 0.6) * 0.024, -0.059, cos((j - 1) * 0.6) * 0.024)], [0.0048, 0.002], shank, MB.COL, 3)
 	var d := {"body": b.build(), "head": h.build(), "tail": t.build(), "front": f.build(), "back": k.build()}

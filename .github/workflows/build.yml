@@ -21,14 +21,22 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
   GODOT_VERSION: "4.6.3"
+  SEED: "1"   # the luck of every build. Other luck is tried every night (nightly.yml)
+  LOGS: check-logs
+# The checks run on several machines side by side, and the downloads are made beside them, so that a build takes as long
+# as its longest machine and not as long as all of them one after the other:
+#   tests      the test scripts and the visitors' tours
+#   roleplay   the auto-player and the role play, shared out over the machines of its list (tools/check.sh --shard)
+#   pictures   the review pictures
+#   check      waits for those three and ends well only if each of them did, and if every check of the list was played
+#              exactly once on one of the machines and passed. "check" still means: all the checks passed
+#   export     the downloads; it starts at once, and what it makes goes nowhere by itself
+#   publish    (main only) puts the downloads up; it needs every job above, so nothing is published unless all passed
 jobs:
-  # Plays the game with the built-in auto-player and takes review pictures. Any script error fails the build.
-  check:
+  # The test scripts and the visitors. Any script error fails the build.
+  tests:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    env:
-      SEED: "1"   # the luck of every build. Other luck is tried every night (nightly.yml)
-      LOGS: check-logs
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,7 +53,7 @@ jobs:
       # the same pace, so that the same code gives the same result; a failure says how to play it again at home.
       # In the browser a character that is not in the font shows as an empty box: it must be added (tools/make_font.py).
       - name: Sound, font, models, motion and weather - every place and building asks for its sounds, every character is in the font, every mesh, animation and sky is sound, every surface kind is rich close by and calm from afar
-        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" sound font models motion weather surfaces buildings
+        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" sound font models motion weather surfaces buildings things nature
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -56,19 +64,74 @@ jobs:
       # The visitors' routes fit the land of each place, and a quarter of an hour of visitors walks each of them.
       - name: Visitors land, walk their route and leave
         run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" tours
+      # What was played here and how it ended, and the whole logs of what failed: the job "check" reads them.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check-logs-tests
+          path: |
+            check-logs/*.result
+            check-logs/failed
+          overwrite: true
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Plays the game with the built-in auto-player and as a player would. Each machine of the list takes its share of
+  # what the steps name (SHARD, read by tools/check.sh): the shares are made by how long each check takes, so that the
+  # machines end together, and each check is in exactly one of them. For more machines, make the list longer.
+  roleplay:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false   # (the other machines play on: everything that fails is to be seen)
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Godot and a virtual screen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri libgl1 > /dev/null
+          curl -fsSL --retry 3 -o g.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q g.zip && sudo install -m755 Godot_v*_linux.x86_64 /usr/local/bin/godot
+      - name: Import
+        run: timeout 900 godot --headless --path game --import
       # (A run of Cabaran that the auto-player loses is a warning to look at, not a failed build.)
       - name: The auto-player - 40 game-minutes of a new kampung, and all five challenges of Cabaran
         run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" play cabaran-runs
       - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the flag at the Palace and the Great Hall, the line round what is chosen, what a building is for before it is built and what it lacks after, the goods of the workshops in the stores, the goods people carry, each seen for what it is from the taking up to the setting down, the goods lying at the work sites and what asks for them, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, the two places on the shore with the cook at the grill in plain view, land cleared by hand, updates, the loading screen, the waves on the beach, the messages one by one, the land turning with the year, what the app shops ask for, and feasts that the player builds, moves and closes the game in the middle of, and what people have on - the women at work, the outfit sets, and clothes that never change before the eyes, words over heads that fit the moment, and the wounded warriors seen waiting at the Silat Arena, on the way to a bed and back fit, and the one buffalo of the Livestock Pen, alive in its yard and at work with its herders, and play in the water at the pool and on the beach, every road taken up, the town rearranged and paved anew with nothing lost, and walking as the Sultan on his birthday, and the small animals, each where it may be, doing its things and minding people, and water fetched home from the Well for every household, and the boatman's boat at the landings
         run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" roleplay
       - uses: actions/upload-artifact@v4
-        if: always()   # (there is something in it only if a check failed)
+        if: always()   # (what this machine played and how it ended, and the whole logs of what failed, for the job "check")
         with:
-          name: failed-check-logs
-          path: check-logs/failed
+          name: check-logs-roleplay-${{ matrix.shard }}
+          path: |
+            check-logs/*.result
+            check-logs/failed
           overwrite: true
           if-no-files-found: ignore
           retention-days: 7
+
+  # Pictures of the game to look at, made once.
+  pictures:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Godot and a virtual screen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri libgl1 > /dev/null
+          curl -fsSL --retry 3 -o g.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q g.zip && sudo install -m755 Godot_v*_linux.x86_64 /usr/local/bin/godot
+      - name: Import
+        run: timeout 900 godot --headless --path game --import
       - name: Review pictures
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -94,8 +157,52 @@ jobs:
           path: shots
           retention-days: 14
 
+  # All the checks passed: what others ask this build (the merge rule, the watch). It ends well only if the three jobs
+  # of the checks did, and if their machines together played the whole list of tools/check.sh, each check exactly once,
+  # with the build's luck and pace, and each passed. A check that no machine played fails it, as one that failed does.
+  check:
+    needs: [tests, roleplay, pictures]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        continue-on-error: true   # (nothing to fetch: the next step says what was not played)
+        with:
+          pattern: check-logs-*
+          path: played
+      - name: Every check of the list was played exactly once, on one of the machines, and passed
+        run: tools/check.sh --seed="$SEED" --ran=played all
+      - name: The jobs of the checks ended well
+        if: always()
+        env:
+          TESTS: ${{ needs.tests.result }}
+          ROLEPLAY: ${{ needs.roleplay.result }}
+          PICTURES: ${{ needs.pictures.result }}
+        run: |
+          echo "tests: $TESTS, roleplay: $ROLEPLAY, pictures: $PICTURES"
+          [ "$TESTS" = success ] && [ "$ROLEPLAY" = success ] && [ "$PICTURES" = success ]
+      # The whole logs of what failed on any machine, in one download as before.
+      - name: The logs of what failed
+        if: always()
+        run: |
+          mkdir -p check-logs/failed
+          find played -path '*/failed/*' -type f -exec cp {} check-logs/failed/ \; 2> /dev/null || true
+          ls -la check-logs/failed
+      - uses: actions/upload-artifact@v4
+        if: always()   # (there is something in it only if a check failed)
+        with:
+          name: failed-check-logs
+          path: check-logs/failed
+          overwrite: true
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Makes the downloads. It does not wait for the checks: nothing it makes is put anywhere unless they all pass (publish).
   export:
-    needs: check
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -186,6 +293,8 @@ jobs:
         run: timeout 900 godot --headless --path game --import
       # The interface's pictures of buildings, people and goods are drawn here, once, and shipped in the app:
       # drawing them on the phone left most of them empty on some phones and flashed the screen black.
+      # (688 pictures on 44 pages, 30 December 2026. While they are drawn the land in the game's window is not, and the
+      # day stands still: main.gd, at "bake". Before that this step took nine and a half minutes, for the land behind.)
       - name: Draw the interface's pictures
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -318,7 +427,7 @@ jobs:
 
   # Keeps one "latest" pre-release with the newest downloads.
   publish:
-    needs: export
+    needs: [check, tests, roleplay, pictures, export]   # every check and the downloads: all of it passed, or nothing goes up
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

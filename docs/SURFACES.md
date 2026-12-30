@@ -8,7 +8,7 @@ made of; the vertex colour is the colour of the stuff itself. No kind uses a pic
 
 The board: `godot --path game -- --sheet=x:surfaces --shot=out.png` (`--t=0.75` for lamplight, `--sheet=x:surfaces:33+34`
 for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/check.sh surfaces`
-(and `buildings`: no building may be mostly plain paint).
+(and `buildings`: no building may be mostly plain paint; `things`: nor any good, tool, decoration, festival thing or thing in the hand; `nature`: nor any animal, plant or rock).
 
 ## The table
 
@@ -43,11 +43,14 @@ for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/c
 | TURF | 41 | short grass, grazed or trodden; moss | leaves and long blades (LEAF) |
 | DRESSED | 42 | stone worked with a chisel: gravestones, column bases, steps, stone lions, paving slabs | cobbles and rubble (STONE), rock (CRAG) |
 | LIMEWASH | 43 | painted stucco, limewash, mouldings and copings, in any colour | whole walls down to the ground (PLASTER: it has the grime of the foot), painted boards (WOOD) |
+| BARK | 50 | trunks, buttresses, boughs, roots; the sawn face of a trunk (the cap of a `lathe`): year rings | sawn timber (WOOD) |
+| PALM | 51 | the stem of a coconut or an areca palm: a ring for every fallen leaf | other trees (BARK) |
+| LEAFAGE | 52 | the crown of a tree, a bush or a hedge behind its loose leaves: pointed leaves lapped over each other | single leaves (LEAF) |
 | SKIN | 19 | faces and hands: no grain on them | everything else |
 
 STONE 4, TILE 5, GLOW 6, FIRE 7, PADDY 10, PLASTER 11, BRICK 12, SHINGLE 13, CARVE 14, FLAME 18, CRAG 20 are as they were.
 LEAF (100, and 101 for the rice) goes to the double-sided surface and stays the last. The ids 21 and 22 are left free.
-New kinds go after 43; ids are never changed (39 and 44 to 54 are kept for the builders of the fine surfaces).
+New kinds go after 52; ids are never changed (39 and 44 to 49 are left free).
 
 ## Which way it runs
 
@@ -56,7 +59,11 @@ New kinds go after 43; ids are never changed (39 and 44 to 54 are kept for the b
 - HAIR and FUR lie along v. FEATHER and SCALE overlap toward lower v: on a body lofted from tail to head they lie right.
 - STRIPE runs along v. CLAY has its rings round the axis of a `lathe` or `cyl`.
 - BAMBOO on something round is one culm along v; on something flat it is split culms side by side, running along u.
+- BARK runs along v, PALM has its rings across it (12 to a unit; give each piece of a stem a whole number of them).
+- LEAFAGE spreads from the top down (`Coat.flat`), its leaves 9 across and 7 along to a unit.
 - ROPE is the same both ways.
+- A ball (`sph`) has its poles above and below. On an animal the coat runs from the nose to the tail:
+  `Coat.lay(b, from)` after the ball puts it so, and `Coat.flat(b, from)` lays a pattern on top of a rough lump.
 
 When it runs wrong: `var from := b.mark()`, the primitives, then `b.pattern(from, 1.0, true)` (turned) or
 `b.pattern(from, 1.0, false, true)` (pointing back).
