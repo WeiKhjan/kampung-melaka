@@ -58,6 +58,8 @@ var q := 1.0                # a batch of it
 var aboard := 0.0
 var hand := 0.0             # in the driver's arms just now
 var lifts := 0
+var last_up := 0            # lifts onto it, and off it, the last time (checks)
+var last_down := 0
 var riding := false
 var bad := {}               # sites it found no way to, and until when it does not try again
 # the buffalo, the sledge
@@ -159,9 +161,13 @@ static func _tile(p: Vector2) -> Vector2i:
 func alive() -> bool:
 	return pen != null and g.blds.has(pen) and pen.lvl >= 2 and pen.workers > 0 and pen.woe == "" and pen.node != null
 
-## Free to come soon: at home, or on its way home with nothing more to do.
+## Free to set out now: at home, in the hours of work.
 func idle_now() -> bool:
 	return alive() and state == PARKED and g.phase() == "work" and g.on_shift(pen)
+
+## Free to come soon: at home, or on its way home with nothing aboard.
+func soon() -> bool:
+	return alive() and (state == PARKED or state >= HOME) and g.phase() == "work" and g.on_shift(pen)
 
 func name_of() -> String:
 	return NAMES[state]
@@ -265,6 +271,28 @@ func choose() -> Array:
 			bs = sc
 	return [best, g.out_res(best)] if best != null else []
 
+## Why it is not on its way to this site just now, in a few words (for the checks, and for whoever wonders).
+func why_not(b: Game.Bld) -> String:
+	if state != PARKED:
+		return "under way (%s)" % name_of()
+	if not alive():
+		return "its pen is not at work"
+	if g.phase() != "work" or not g.on_shift(pen):
+		return "not the hours of work"
+	if not _gate_free():
+		return "its gate is shut in"
+	var job := choose()
+	if job.is_empty() or job[0] != b:
+		return "it chooses %s (there: %.1f batches, far: %s, lane: %s, served by it: %s)" % ["nothing" if job.is_empty() else (job[0] as Game.Bld).id, g.stock_of(b, g.out_res(b)) / maxf(g.piles.unit(b), 0.001), m.far_raw(b), m.by_lane(b), m.served.get(b.uid) == self]
+	var bst := PenBeast.of(pen)
+	if bst == null or bst.is_away():
+		return "no animal in the yard"
+	if _way(_gate_out(), g.door(b)).is_empty():
+		return "no way there"
+	if _a_driver() == null:
+		return "nobody at work in the pen to drive it"
+	return "resting"
+
 func _begin() -> void:
 	var job := choose()
 	if job.is_empty():
@@ -331,6 +359,17 @@ func _way(a: Vector2, c: Vector2) -> PackedVector2Array:
 	out.append(c)
 	return out
 
+## How many steps of a fifth of a tile from a to c lie on ground that is built on (the tile it stands on does not count).
+func _built(a: Vector2, c: Vector2) -> int:
+	var n := 0
+	var steps := maxi(1, int(ceil(a.distance_to(c) / 0.2)))
+	var own := _tile(P)
+	for k in range(1, steps + 1):
+		var t := _tile(a.lerp(c, float(k) / steps))
+		if t != own and g.grid.is_point_solid(t):
+			n += 1
+	return n
+
 ## Round the corners of a way (twice), keeping its ends.
 static func _round(pts: PackedVector2Array) -> PackedVector2Array:
 	var cur := pts
@@ -367,15 +406,20 @@ func _to(dest: Vector2, berth: float, lead: PackedVector2Array = PackedVector2Ar
 		var first := (way[1] - way[0]).normalized()
 		if first.dot(hv) < -0.25:
 			var sv := Vector2(hv.y, -hv.x)
-			if g.grid.is_point_solid(_tile(P + sv * 0.85)) and not g.grid.is_point_solid(_tile(P - sv * 0.85)):
-				sv = -sv
-			pts.append(P)
-			pts.append(P + hv * 0.35 + sv * 0.5)
-			pts.append(P - hv * 0.3 + sv * 0.85)
 			var skip := 1
 			while skip < way.size() - 1 and way[skip].distance_to(P) < 1.5:
 				skip += 1
-			way = way.slice(skip)
+			# the side, and the width, on which nothing stands in the way of the loop (none: it turns where it stands)
+			for wide: float in [0.85, 0.6]:
+				for sg: float in [1.0, -1.0]:
+					var l1 := P + hv * 0.35 + sv * sg * wide * 0.6
+					var l2 := P - hv * 0.3 + sv * sg * wide
+					if pts.is_empty() and _built(P, l1) + _built(l1, l2) + _built(l2, way[skip]) == 0:
+						pts.append(P)
+						pts.append(l1)
+						pts.append(l2)
+			if not pts.is_empty():
+				way = way.slice(skip)
 	pts.append_array(way)
 	route = _round(pts)
 	ri = 1
@@ -714,6 +758,7 @@ func _load(dt: float) -> void:
 				if aboard <= 0.0:
 					_turn_home()
 				elif _to(g.door(dst), BERTH):
+					last_up = lifts
 					_enter(HAUL)
 				else:
 					cancel()
@@ -763,6 +808,7 @@ func _unload(dt: float) -> void:
 				_sub(0 if aboard > 0.01 else 3)
 		3:
 			if _drv(_shoulder(), dt, "walk", 1.3):
+				last_down = lifts
 				if not _again():
 					riding = homes % 2 == 0   # every other time the driver rides home on the empty sledge
 					homes += 1
@@ -800,8 +846,27 @@ func _job(b: Game.Bld, res: String) -> void:
 func _bring(n: float) -> void:
 	if n <= 0.0:
 		return
-	g.dropoff(src if src != null and g.blds.has(src) else null, dst, r, n, Vector3(driver.pos.x, 1.0, driver.pos.y))
-	carried += n
+	var fits := n
+	if r != "emas" and D.is_store(dst.id):
+		fits = clampf(g.cap - float(g.res[r]), 0.0, n)
+	if fits > 0.0:
+		g.dropoff(src if src != null and g.blds.has(src) else null, dst, r, fits, Vector3(driver.pos.x, 1.0, driver.pos.y))
+		carried += fits
+	if n - fits > 0.01:   # (the stores have filled up meanwhile: what does not go in lies on its pile again)
+		_back(n - fits)
+
+## Goods that cannot go on: onto the pile they came from again, or into the stores when that is gone; nothing is lost.
+func _back(n: float) -> void:
+	var back := 0.0
+	if src != null and g.blds.has(src):
+		back = g.stock_put(src, r, n)
+		if back > 0.0:   # (as if it had never been taken up)
+			g.piles.taken[r] = maxf(float(g.piles.taken.get(r, 0.0)) - back, 0.0)
+			g.piles.show(src)
+	if n - back > 0.01:
+		var got := g.add(r, n - back, Vector3(P.x, 1.0, P.y))
+		if n - back - got > 0.001:
+			lost += n - back - got
 
 func _turn_home() -> void:
 	if not _to(_gate_out(), OFF_GATE):
@@ -902,17 +967,8 @@ func _park() -> void:
 ## The trip ends here and now (the pen was moved or pulled down, the driver called away, no way on): what is aboard
 ## goes back to the pile it came from, or into the stores when that is gone; nothing is lost.
 func cancel() -> void:
-	var n := aboard + hand
-	if n > 0.0:
-		var back := 0.0
-		if src != null and g.blds.has(src):
-			back = g.stock_put(src, r, n)
-			if back > 0.0:   # (as if it had never been taken up)
-				g.piles.taken[r] = maxf(float(g.piles.taken.get(r, 0.0)) - back, 0.0)
-				g.piles.show(src)
-		if n - back > 0.01:
-			var got := g.add(r, n - back, Vector3(P.x, 1.0, P.y))
-			lost += n - back - got
+	if aboard + hand > 0.0:
+		_back(aboard + hand)
 	aboard = 0.0
 	hand = 0.0
 	if beast != null and is_instance_valid(beast) and g.blds.has(pen) and PenBeast.of(pen) == beast:

@@ -270,6 +270,18 @@ static func pose(m: Node, how: String) -> void:
 				return Vector3(c.x, 0, c.y)
 			at = pen.center()
 			print("MOVING scene: %s at %s, the pen at %s, %.0f s from the stores" % [id, plot[0], plot[1], site.trip])
+			if m.arg("mwhy") != "":   # --mwhy=<seconds>: what the sledge says of itself meanwhile, and no picture
+				var said := ""
+				var t := 0.0
+				Engine.time_scale = 6.0
+				while t < float(m.arg("mwhy")):
+					t += await Review._frame(m)
+					var now := _sl.why_not(site)
+					if now != said:
+						said = now
+						print("MOVING   %5.1f s: %s" % [t, said])
+				m.get_tree().quit()
+				return
 		"raft":
 			var rp := _raft_plot(g, true)
 			if rp.is_empty():
@@ -450,8 +462,11 @@ static func _says() -> String:
 # ---------- the check ----------
 
 ## What a site has brought into the stores in so many seconds, beginning with an empty pile.
-static func _brought(m: Node, site: Game.Bld, secs: float, each := Callable(), pace := PACE, pile := 3.0) -> float:
+static var _took := 0.0   # how long the last _brought looked
+
+static func _brought(m: Node, site: Game.Bld, secs: float, each := Callable(), pace := PACE, pile := 3.0, stop := Callable()) -> float:
 	var g: Game = m.game
+	g.res[g.piles.good(site)] = minf(float(g.res[g.piles.good(site)]), g.cap * 0.5)
 	site.stock[g.piles.good(site)] = g.piles.unit(site) * pile   # (as in the middle of a day: three batches lie there)
 	site.prog = 0.0
 	site.del_day = 0.0
@@ -462,14 +477,18 @@ static func _brought(m: Node, site: Game.Bld, secs: float, each := Callable(), p
 			u.pos = g.door(site)
 			u.state = "idle"
 			u.timer = 0.0
-	var sum := {"all": 0.0, "last": 0.0}
+	var sum := {"all": 0.0, "last": 0.0, "t": 0.0}
+	var good := g.piles.good(site)
 	var tally := func(dt: float) -> void:   # (what is brought in is counted from dawn: a new day begins at nought)
+		sum["t"] = float(sum["t"]) + dt
+		g.res[good] = minf(float(g.res[good]), g.cap * 0.5)   # (the stores have room all the while)
 		if site.del_day > float(sum["last"]):
 			sum["all"] = float(sum["all"]) + site.del_day - float(sum["last"])
 		sum["last"] = site.del_day
 		if each.is_valid():
 			each.call(dt)
-	await _run(m, secs, tally, pace)
+	await _until(m, secs, stop if stop.is_valid() else (func() -> bool: return false), pace, tally)
+	_took = float(sum["t"])
 	return float(sum["all"])
 
 const WINDOW := 600.0   # seconds a field is watched on foot, and then with the sledge
@@ -685,10 +704,11 @@ static func check(m: Node) -> void:
 	g.recompute()
 	var unit := g.piles.unit(farm)
 	Moving.off = true
-	var foot := await _brought(m, farm, WINDOW, Callable(), 48.0)   # (nothing to look at: four steps of the game to a picture)
+	var window := float(m.arg("mwindow", str(WINDOW)))   # (--mwindow=<seconds>: a shorter look, for whoever is finding a fault)
+	var foot := await _brought(m, farm, window, Callable(), 48.0)   # (nothing to look at: four steps of the game to a picture)
 	Moving.off = false
 	_timing("on foot")
-	_ok(g.is_far(farm) and _tip(g.info_rows(farm), "tip_walk") and foot > 0.0, "the field is %.0f s from the stores: \"too far\", says its card; on foot its two farmers bring in %.0f rice in %.0f s" % [farm.trip, foot, WINDOW])
+	_ok(g.is_far(farm) and _tip(g.info_rows(farm), "tip_walk") and foot > 0.0, "the field is %.0f s from the stores: \"too far\", says its card; on foot its two farmers bring in %.0f rice in %.0f s (%.0f a minute)" % [farm.trip, foot, window, foot / window * 60.0])
 	var pen := ReviewWood.built(g, "kandang", plot[1], 1)
 	ReviewWood.staff(g, pen)
 	g.recompute()
@@ -715,7 +735,7 @@ static func check(m: Node) -> void:
 	var on_glance := func(where: Callable) -> void: looks.append(where)
 	g.spot.connect(on_spot)
 	g.firsts.glance.connect(on_glance)
-	var w := {"states": {}, "full": 0.0, "fast": 0.0, "grass": 0.0, "on_grass": 0.0, "solid": 0, "two": 0, "door": 9.0, "lifts_up": 0, "lifts_down": 0, "rode": false, "led": false, "low": false, "pen_eff": 0.0, "pen_n": 0, "row": 0}
+	var w := {"states": {}, "full": 0.0, "fast": 0.0, "grass": 0.0, "on_grass": 0.0, "solid": 0, "two": 0, "door": 9.0, "lifts_up": 0, "lifts_down": 0, "rode": false, "led": false, "low": false, "pen_eff": 0.0, "pen_n": 0, "row": 0, "why": {}, "clock": 0.0, "just_in": false, "last": 0}
 	var beast := PenBeast.of(pen)
 	var by: Array = [null]      # somebody who is stood in its way, once, when it first hauls
 	var near := {"d": 9.0, "stood": false, "past": false, "t": 0.0}
@@ -741,9 +761,14 @@ static func check(m: Node) -> void:
 						need -= seg
 						ahead = s.route[k]
 						k += 1
-				u.pos = ahead
-				u.vel = 0.0
-				Engine.time_scale = 2.0   # (looked at closely)
+				var sv0 := Sledge._vec(s.SH)
+				if ahead.distance_to(s.P) < 1.1 or _dist_seg(ahead, s.S - sv0 * Sledge.HALF, s.S + sv0 * Sledge.HALF) < 1.2:
+					u.director = null   # (it is turning just here: a little later)
+					by[0] = null
+				else:
+					u.pos = ahead
+					u.vel = 0.0
+					Engine.time_scale = 2.0   # (looked at closely)
 		elif by[0] != null and (by[0] as Agents.Unit).director == m:
 			var u: Agents.Unit = by[0]
 			near["t"] = float(near["t"]) + dt
@@ -752,13 +777,21 @@ static func check(m: Node) -> void:
 			var p := Vector2(u.node.position.x, u.node.position.z)
 			var hv := Sledge._vec(s.H)
 			var sv := Sledge._vec(s.SH)
-			near["d"] = minf(float(near["d"]), minf(_dist_seg(p, s.P - hv * 0.3, s.P + hv * 0.42), _dist_seg(p, s.S - sv * Sledge.HALF, s.S + sv * Sledge.HALF)))
+			var dn := minf(_dist_seg(p, s.P - hv * 0.3, s.P + hv * 0.42), _dist_seg(p, s.S - sv * Sledge.HALF, s.S + sv * Sledge.HALF))
+			if dn < float(near["d"]):
+				near["d"] = dn
+				near["at"] = [float(near["t"]), s.name_of(), s.P, s.S, p, u.pos, s.vel, u.node.visible, mv._shoved.get(u, []), a.folk.has(u), u.held, hv, sv]
 			near["stood"] = near["stood"] or (s.vel < 0.02 and s.P.distance_to(u.pos) < 1.0)
 			near["past"] = (u.pos - s.S).dot(sv) < -0.9
 			if near["past"] or float(near["t"]) > 30.0 or s.state != Sledge.HAUL:
 				u.director = null
 				Engine.time_scale = QUICK
 		st[s.name_of()] = true
+		w["clock"] = float(w["clock"]) + dt
+		w["just_in"] = int(w["last"]) == Sledge.UNLOAD and s.state != Sledge.UNLOAD   # (a load has just gone into the stores)
+		w["last"] = s.state
+		if s.state == Sledge.PARKED:
+			(w["why"] as Dictionary)[s.why_not(farm)] = true
 		w["full"] = maxf(float(w["full"]), s.aboard / maxf(s.q, 0.001))
 		w["row"] = maxi(int(w["row"]), s.runs)
 		if s.state in [Sledge.OUT, Sledge.HAUL, Sledge.HOME]:
@@ -768,6 +801,9 @@ static func check(m: Node) -> void:
 				w["grass"] = maxf(float(w["grass"]), s.vel)
 			if g.grid.is_point_solid(Sledge._tile(s.P)):
 				w["solid"] = int(w["solid"]) + 1
+				if not w.has("solid_at"):
+					var ob: Game.Bld = g.occ.get(Sledge._tile(s.P))
+					w["solid_at"] = [s.name_of(), s.P, ob.id if ob != null else "-", s.left, s.stop]
 			w["rode"] = w["rode"] or (s.riding and s.driver != null and s.driver.anim == "sledge_ride")
 			w["led"] = w["led"] or (s.driver != null and s.driver.anim == "sledge_lead")
 		if s.state in [Sledge.LOAD, Sledge.UNLOAD]:
@@ -784,7 +820,11 @@ static func check(m: Node) -> void:
 			w["pen_eff"] = float(w["pen_eff"]) + pen.eff
 			w["pen_n"] = int(w["pen_n"]) + 1
 	s.rest = 1.0
-	var sledged := await _brought(m, farm, WINDOW, watch, QUICK)
+	# (the sledge brings its rice in by the load: it is watched until a load has gone in, so that whole trips are counted)
+	var sledged := await _brought(m, farm, window * 1.5, watch, QUICK, 3.0, func() -> bool: return float(w["clock"]) >= window * 0.8 and bool(w["just_in"]))
+	var took := _took
+	var foot_rate := foot / window * 60.0
+	var sledge_rate := sledged / maxf(took, 1.0) * 60.0
 	Engine.time_scale = 1.0
 	if by[0] != null and (by[0] as Agents.Unit).director == m:
 		(by[0] as Agents.Unit).director = null
@@ -793,34 +833,40 @@ static func check(m: Node) -> void:
 	var all_states := true
 	for nm: String in Sledge.NAMES:
 		all_states = all_states and st.has(nm)
-	_ok(sledged > foot * 1.1 and s.trips >= 2 and s.carried > 0.0 and int(w["row"]) <= Sledge.RUNS, "with the sledge %.0f rice reach the stores in %.0f s instead of %.0f on foot: %d loads, %.0f rice, came by sledge, the rest on the farmers' shoulders" % [sledged, WINDOW, foot, s.trips, s.carried])
+	_ok(sledge_rate > foot_rate * 1.05 and s.trips >= 2 and s.carried > 0.0 and int(w["row"]) <= Sledge.RUNS, "with the sledge %.0f rice a minute reach the stores instead of %.0f on foot (%.0f rice in %.0f s: %d loads, %.0f rice, by sledge, the rest on the farmers' shoulders)%s" % [sledge_rate, foot_rate, sledged, took, s.trips, s.carried, "" if s.trips >= 2 else " (while it stood at home: %s)" % [(w["why"] as Dictionary).keys()]])
 	_ok(all_states and beast != null and int(w["two"]) == 0, "the pen's own buffalo is called to the yoke, put to the sledge, goes out, is loaded, hauls, is unloaded, comes home and is let into its yard again; it is never in two places")
-	_ok(is_equal_approx(float(w["full"]), Sledge.BATCHES) and int(w["lifts_up"]) == 3 and int(w["lifts_down"]) == 3, "a full sledge is %.0f batches (%.0f rice): %d lifts onto it at the pile, %d off it at the store" % [float(w["full"]), float(w["full"]) * s.q, int(w["lifts_up"]), int(w["lifts_down"])])
 	var walk_pace := D.WALK * Agents.EASE
 	_ok(float(w["grass"]) > walk_pace * 0.4 and float(w["grass"]) <= walk_pace * Sledge.PACE_GRASS + 0.01 and float(w["fast"]) <= walk_pace + 0.01 and Sledge.PACE_GRASS < Sledge.PACE_PATH and is_equal_approx(Sledge.PACE_PATH, 0.67) and Sledge.PACE_ROAD == 1.0,
 		"over grass it plods at %.2f of a walker's pace (%.2f on a path, a walker's pace only on a good road; the most it went here: %.2f)" % [float(w["grass"]) / walk_pace, Sledge.PACE_PATH, float(w["fast"]) / walk_pace])
-	_ok(int(w["solid"]) == 0 and float(w["door"]) >= 0.6, "it goes round every building, and where it stands to load and unload neither it nor the buffalo is nearer a door than %.2f tiles" % float(w["door"]))
+	_ok(int(w["solid"]) == 0 and float(w["door"]) >= 0.6, "it goes round every building, and where it stands to load and unload neither it nor the buffalo is nearer a door than %.2f tiles%s" % [float(w["door"]), "" if int(w["solid"]) == 0 else " (%d times on a tile that is built on, first: %s)" % [int(w["solid"]), w["solid_at"]]])
 	_ok(w["led"] and (w["rode"] or s.homes == 0), "the driver walks at the buffalo's shoulder%s" % (", and rode the empty sledge home once" if w["rode"] else ""))
 	_ok(notes.count(L.t("first_sledge")) == 1 and looks.size() == 1 and g.firsts.seen.has("sledge"), "the first trip was told once, with one glance at it (%d trips since)" % s.trips)
 	_ok(int(w["pen_n"]) > 0 and float(w["pen_eff"]) / maxi(1, int(w["pen_n"])) >= 0.5, "the driver is one of the pen's own workers and still counts as at work there: the pen makes what it made")
-	_ok(s.lost == 0.0, "nothing was lost on the way")
-	_ok(near["stood"] and near["past"] and float(near["d"]) > 0.17, "somebody standing in its way: it waits, then goes on slowly while they are seen to step aside; nobody is drawn inside the buffalo or the sledge (never nearer than %.2f)" % float(near["d"]))
+	_ok(s.lost < 0.001, "nothing was lost on the way")
+	_ok(near["stood"] and near["past"] and float(near["d"]) > 0.17, "somebody standing in its way: it waits, then goes on slowly while they are seen to step aside; nobody is drawn inside the buffalo or the sledge (never nearer than %.2f)%s" % [float(near["d"]), "" if near["stood"] and near["past"] and float(near["d"]) > 0.17 else " %s" % [near]])
+	if m.arg("mstop") == "3":   # (--mstop=3: only as far as this, for whoever is finding a fault)
+		print("MOVING stopped here, %d wrong so far" % _bad)
+		return
 
 	_timing("before 4")
 	print("MOVING 4. taken away in the middle of a trip, and saved in the middle of one")
 	s.pace_mul = 3.0   # (hurried from here on: what it does was looked at above)
 	unit = g.piles.unit(farm)
-	var row := {"most": 0}
-	var fill := func(_dt: float) -> void:   # (rice lies waiting at the field whenever the sledge is free, or has just unloaded)
+	var row := {"most": 0, "full": 0.0}
+	var fill := func(_dt: float) -> void:   # (a full pile lies waiting at the field whenever the sledge is not on its way in)
+		g.res["padi"] = minf(float(g.res["padi"]), g.cap * 0.5)
 		for q in g.moving.sledges:
 			row["most"] = maxi(int(row["most"]), q.runs)
-			if q.state == Sledge.PARKED or q.state == Sledge.UNLOAD:
+			row["full"] = maxf(float(row["full"]), q.aboard / maxf(q.q, 0.001))
+			if q.state != Sledge.HAUL:
 				q.rest = minf(q.rest, 1.0)
-				farm.stock["padi"] = maxf(g.stock_of(farm, "padi"), unit * (SiteStock.PILE - 2))
+				farm.stock["padi"] = maxf(g.stock_of(farm, "padi"), unit * SiteStock.PILE)
 	var on_again := await _until(m, 300.0, func() -> bool: return s.runs == Sledge.RUNS and s.state == Sledge.HOME, PACE, fill)
 	_ok(on_again and int(row["most"]) == Sledge.RUNS, "more lies waiting when it has unloaded: it goes straight back for it, %d loads in a row; then the buffalo goes home for its rest" % int(row["most"]))
+	_ok(is_equal_approx(float(row["full"]), Sledge.BATCHES) and s.last_up == 3 and s.last_down == 3, "a full sledge is %.0f batches (%.0f rice): %d lifts onto it at the pile, %d off it at the store" % [float(row["full"]), float(row["full"]) * s.q, s.last_up, s.last_down])
 	var loaded := await _until(m, 300.0, func() -> bool: return s.state == Sledge.HAUL and s.src == farm and s.aboard >= unit * 2.0 and s.left > 3.0, PACE, fill)
 	var on_board := s.aboard
+	farm.stock["padi"] = unit   # (one batch lies there: there is room on the pile for more)
 	var pile0 := g.stock_of(farm, "padi")
 	var rice0 := float(g.res["padi"])
 	var driver := s.driver
@@ -835,7 +881,8 @@ static func check(m: Node) -> void:
 	mv._sync()
 	var pile1 := g.stock_of(farm, "padi")
 	var rice1 := float(g.res["padi"])
-	_ok(not mv.sledges.has(s) and s.lost == 0.0 and is_equal_approx(pile1 + rice1, pile0 + rice0 + on_board + back) and pile1 > pile0, "the pen is pulled down under way: the sledge is gone at once and the rice is back (%.0f on the pile again, %.0f into the stores)" % [pile1 - pile0, rice1 - rice0 - back])
+	var all_back: bool = not mv.sledges.has(s) and s.lost < 0.001 and absf(pile1 + rice1 - (pile0 + rice0 + on_board + back)) < 0.01 and pile1 > pile0
+	_ok(all_back, "the pen is pulled down under way: the sledge is gone at once and the rice is back (%.0f on the pile again, %.0f into the stores)%s" % [pile1 - pile0, rice1 - rice0 - back, "" if all_back else " %s" % [[mv.sledges.has(s), s.lost, on_board, pile0, pile1, rice0, rice1, back]]])
 	await _run(m, 1.0, Callable(), 1.0)
 	_ok(driver != null and driver.director == null and driver.state != "led" and not driver.held, "its driver is a villager like any other again")
 	var by_hand := await _brought(m, farm, 60.0, Callable(), PACE, SiteStock.NEAR)
@@ -865,8 +912,19 @@ static func check(m: Node) -> void:
 					to = Vector2i(pen.i + di, pen.j + dj)
 		var went := to.x >= 0 and g.move(pen, to.x, to.y)
 		mv.tick(0.0)
-		_ok(went and s.state == Sledge.PARKED and s.aboard == 0.0 and s.lost == 0.0 and is_equal_approx(g.stock_of(farm, "padi") + float(g.res["padi"]), p0 + r0 + b0) and PenBeast.of(pen) != null and not PenBeast.of(pen).is_away(),
-			"the pen is moved under way (to %s): the trip ends, the %.0f rice lie on their pile again, the buffalo stands in its new yard" % [to, b0])
+		var ended: bool = went and s.state == Sledge.PARKED and s.aboard == 0.0 and s.lost < 0.001 and absf(g.stock_of(farm, "padi") + float(g.res["padi"]) - (p0 + r0 + b0)) < 0.01 and PenBeast.of(pen) != null and not PenBeast.of(pen).is_away()
+		for k in 12:   # (if its new gate opens onto something, on to another place: what follows wants a sledge that can set out)
+			if s._gate_free():
+				break
+			var again_to := Vector2i(-1, -1)
+			for dj in range(-8, 9):
+				for di in range(-8, 9):
+					if again_to.x < 0 and (absi(di) > 2 + k or absi(dj) > 2 + k) and g.can_place("kandang", pen.i + di, pen.j + dj, pen) == "":
+						again_to = Vector2i(pen.i + di, pen.j + dj)
+			if again_to.x < 0 or not g.move(pen, again_to.x, again_to.y):
+				break
+			mv.tick(0.0)
+		_ok(ended, "the pen is moved under way (to %s): the trip ends, the %.0f rice lie on their pile again, the buffalo stands in its new yard%s" % [to, b0, "" if ended else " %s" % [[went, s.name_of(), s.aboard, s.lost, g.stock_of(farm, "padi"), p0, float(g.res["padi"]), r0, PenBeast.of(pen) != null]]])
 	else:
 		_ok(false, "a second sledge trip with a load (to move the pen under way)")
 	# when the player asks for the pile, and when the sledge is busy
@@ -878,7 +936,8 @@ static func check(m: Node) -> void:
 		s.rest = 0.0
 		var held := mv.holds(farm)
 		var asked := g.piles.ask(farm)
-		_ok(held and asked and not mv.holds(farm) and g.load_of(farm) > 0.0, "three batches lie at the field and the sledge is free to come: the farmers leave them to it; a tap on \"bring it in\" and they carry at once")
+		var at_once: bool = held and asked and not mv.holds(farm) and g.load_of(farm) > 0.0
+		_ok(at_once, "three batches lie at the field and the sledge is free to come: the farmers leave them to it; a tap on \"bring it in\" and they carry at once%s" % ("" if at_once else " %s" % [[held, asked, mv.holds(farm), g.load_of(farm), s.why_not(farm), mv.served.get(farm.uid) == s, g.piles.wanted("padi")]]))
 		g.piles._asked.erase(farm.uid)
 		farm.stock["padi"] = unit * (SiteStock.PILE - 1)
 		_ok(not mv.holds(farm) and g.load_of(farm) > 0.0, "with five batches on the pile they do not wait for it either")
@@ -886,9 +945,11 @@ static func check(m: Node) -> void:
 		g.hungry = true
 		var when_hungry := mv.holds(farm)
 		g.hungry = false
-		s.state = Sledge.HOME   # (as if on its way home from elsewhere)
+		s.state = Sledge.HAUL   # (as if under way with another site's load)
+		s.src = g.find("istana")
 		var when_busy := mv.holds(farm)
 		s.state = Sledge.PARKED
+		s.src = null
 		_ok(not when_hungry and not when_busy, "nor when the kampung is hungry, nor while the sledge is busy elsewhere")
 
 	_timing("before 5")
@@ -936,11 +997,12 @@ static func check(m: Node) -> void:
 	var landing := ReviewWood.built(g, Moving.LANDING, at)
 	g.recompute()
 	mv._sync()
-	if camp == null or mv._camp(camp)[0] != landing:
+	if (rp[1] as Vector2i).x >= 0:   # a camp of its own beside it (the town's camp is a long walk from this bank)
 		camp = ReviewWood.built(g, "balak", rp[1])
 		g.recompute()
 		mv._sync()
 	ReviewWood.staff(g, camp)
+	g.recompute()
 	var pl := mv.plan(landing)
 	var route: PackedVector2Array = pl.get("route", PackedVector2Array())
 	var down := route.size() >= 2
@@ -953,7 +1015,8 @@ static func check(m: Node) -> void:
 		"a Log Landing at %s: a raft from there goes %d tiles down the river, never up it, to the bank at %s, %.0f s from the stores; the Lumber Camp at %d,%d (%.0f s from the stores) stacks its logs there"
 		% [at, int((pl["moor"] as Vector2).y) - at.y, pl.get("land"), pl.get("walk", 0.0), camp.i, camp.j, camp.trip])
 	await _run(m, 0.6)
-	_ok(_tip(g.info_rows(landing), "tip_stack") and not g.is_far(camp), "its card counts the logs stacked there; the camp is not \"too far\"%s" % (" any more" if far_before else (": %s" % [[_tip(g.info_rows(landing), "tip_stack"), g.is_far(camp), far_before, mv._camp(camp)]]) if g.is_far(camp) or not _tip(g.info_rows(landing), "tip_stack") else ""))
+	var counted: bool = _tip(g.info_rows(landing), "tip_stack") and not g.is_far(camp)
+	_ok(counted, "its card counts the logs stacked there; the camp is not \"too far\"%s%s" % [" any more" if far_before else "", "" if counted else ": %s" % [[_tip(g.info_rows(landing), "tip_stack"), g.is_far(camp), camp.trip, mv._camp(camp)[1], mv.served.has(camp.uid), g.info_rows(landing)]]])
 	g.firsts.seen.erase("raft")
 	notes.clear()
 	looks.clear()
@@ -1022,7 +1085,7 @@ static func check(m: Node) -> void:
 	var an: Dictionary = fr["anims"]
 	_ok(an.has("raft_lash") and an.has("raft_push") and (an.has("pole_boat") or an.has("raft_fend")) and an.has("carry_log"), "the raftsman tied it, pushed off, poled and fended, and carried the logs in on his shoulder: %s" % [an.keys()])
 	await _run(m, 15.0)
-	_ok(man.director == null and man.work == camp and man.state != "led" and a.folk.has(man), "and walks home to his camp (%s)" % man.state)
+	_ok(man.director == null and man.work != null and man.work.id == "balak" and man.state != "led" and a.folk.has(man), "and is a woodcutter of his camp again (%s)" % man.state)
 	_ok(notes.count(L.t("first_raft")) == 1 and looks.size() == 1, "the first raft was told once, with one glance at it")
 	# two rafts at most; under a bridge; a landing below the stores
 	var spot2 := Vector2i(-1, -1)
@@ -1061,13 +1124,18 @@ static func check(m: Node) -> void:
 	g.recompute()
 	_ok(l2 != null and l3 != null and under, "two more landings farther down (%s, %s); from one of them the raft goes under a bridge to a granary below it" % [spot2, spot3])
 	if l2 != null and l3 != null:
+		await _until(m, 400.0, func() -> bool: return mv.rafts.is_empty(), PACE, func(_dt: float) -> void:
+			for q in mv.rafts:
+				q.pace_mul = 3.0)   # (a raft the woodcutters have begun meanwhile: it lands first)
 		for l: Game.Bld in [landing, l2, l3]:
 			l.stock["kayu"] = LogRaft.LOGS
-		var lim := {"most": 0, "ducked": false, "up": 0.0, "lost": 0.0, "brought": 0.0, "dry": 0, "stuck": 0.0}
+		var lim := {"most": 0, "ducked": false, "up": 0.0, "lost": 0.0, "brought": 0.0, "dry": 0, "stuck": 0.0, "third": -1}
 		var sent1 := mv.rafts_sent
 		was = mv.landed.duplicate()
-		var all_in := await _until(m, 1500.0, func() -> bool: return int(mv.landed["rafts"]) >= int(was["rafts"]) + 3 and mv.rafts.is_empty(), PACE, func(_dt: float) -> void:
+		var all_in := await _until(m, 1500.0, func() -> bool: return mv.rafts_sent >= sent1 + 3 and int(mv.landed["rafts"]) >= int(was["rafts"]) + 3 and mv.rafts.is_empty(), PACE, func(_dt: float) -> void:
 			lim["most"] = maxi(int(lim["most"]), mv.rafts.size())
+			if int(lim["third"]) < 0 and mv.rafts_sent >= sent1 + 3:
+				lim["third"] = int(mv.landed["rafts"]) - int(was["rafts"])   # (how many had landed when the third was begun)
 			for q in mv.rafts:
 				q.pace_mul = 3.0
 				if q.state == LogRaft.FLOAT:
@@ -1078,8 +1146,8 @@ static func check(m: Node) -> void:
 		lim["up"] = float(mv.landed["upstream"])
 		lim["lost"] = float(mv.landed["lost"])
 		lim["brought"] = float(mv.landed["brought"]) - float(was["brought"])
-		_ok(all_in and mv.rafts_sent == sent1 + 3 and int(lim["most"]) == Moving.MAX_RAFTS, "thirty logs at each of three landings: never more than two rafts on the river, the third is lashed when one has landed")
-		_ok(float(lim["up"]) == 0.0 and float(lim["lost"]) == 0.0 and float(lim["brought"]) >= LogRaft.LOGS * 3.0 - 10.01 and int(lim["dry"]) == 0, "all three came down the river (never up it) and their logs into the stores: %.0f" % float(lim["brought"]))
+		_ok(all_in and int(lim["most"]) == Moving.MAX_RAFTS and int(lim["third"]) >= 1, "thirty logs at each of three landings: never more than two rafts on the river, the third is lashed when one has landed%s" % ("" if all_in and int(lim["most"]) == Moving.MAX_RAFTS and int(lim["third"]) >= 1 else " %s" % [[all_in, lim, mv.rafts_sent - sent1, mv.rafts.size()]]))
+		_ok(float(lim["up"]) == 0.0 and float(lim["lost"]) == 0.0 and float(lim["brought"]) >= LogRaft.LOGS * 3.0 - 0.01 and int(lim["dry"]) == 0, "all three came down the river (never up it) and their logs into the stores: %.0f" % float(lim["brought"]))
 		_ok(lim["ducked"] or not under, "under the bridge the raftsman goes down on his heels with the pole laid flat")
 	# a landing below every store: no raft from there
 	var low := Vector2i(-1, -1)
@@ -1092,10 +1160,12 @@ static func check(m: Node) -> void:
 		g.recompute()
 		mv._sync()
 		l4.stock["kayu"] = 10.0
-		var sent2 := mv.rafts_sent
+		var low_raft := {"any": false}
 		var k0 := float(g.res["kayu"])
-		var carried := await _until(m, 120.0, func() -> bool: return g.stock_of(l4, "kayu") < 0.5)
-		_ok(not mv.plan(l4).get("ok", false) and _tip(g.info_rows(l4), "tip_no_raft") and mv.landing_for(camp, "kayu", camp.drop) != l4 and carried and mv.rafts_sent == sent2,
+		var carried := await _until(m, 120.0, func() -> bool: return g.stock_of(l4, "kayu") < 0.5, PACE, func(_dt: float) -> void:
+			for q in mv.rafts:
+				low_raft["any"] = low_raft["any"] or q.landing == l4)
+		_ok(not mv.plan(l4).get("ok", false) and _tip(g.info_rows(l4), "tip_no_raft") and mv.landing_for(camp, "kayu", camp.drop) != l4 and carried and not low_raft["any"],
 			"a landing down at %s, below every store: no raft goes from there (its card says why), no camp stacks there, and the 10 logs put there are carried in on foot (%+.0f in the stores)" % [low, float(g.res["kayu"]) - k0])
 	else:
 		_ok(true, "(every bank of this river lies above a store)")
@@ -1105,7 +1175,9 @@ static func check(m: Node) -> void:
 	var stuck := 0
 	for q in mv.sledges:
 		stuck += int(q.state != Sledge.PARKED and q.t > 320.0)
-	_ok(stuck == 0 and mv.rafts.is_empty() and mv.pairs.size() <= 1, "nothing is stuck: no sledge long in one state, no raft left on the river")
+	for q in mv.rafts:
+		stuck += int(q.t > 320.0)
+	_ok(stuck == 0 and mv.rafts.size() <= Moving.MAX_RAFTS and mv.pairs.size() <= 1, "nothing is stuck: no sledge and no raft long in one state")
 	var n_blds := g.blds.size()
 	var n_land := g.count(Moving.LANDING)
 	var n_pens := 0

@@ -232,20 +232,29 @@ func claimed(b: Game.Bld, but: Sledge) -> bool:
 			return true
 	return false
 
-## Game.load_of: the site's own people leave the pile alone, because a sledge is coming for it (or is free to). Never
-## when the pile is all but full, the kampung hungry, or the sledge busy elsewhere: then they carry as ever.
+## Game.load_of: the site's own people leave the pile alone, because a sledge is out for it (coming, loading, or
+## taking its last load in) or is free to come. Never when the pile is full (so the work never stops for a sledge),
+## the kampung hungry, the stores short of the good, or the sledge busy elsewhere: then they carry as ever.
 func holds(b: Game.Bld) -> bool:
 	if sledges.is_empty() or g.hungry or not g.piles.on() or g.piles._asked.has(b.uid):
 		return false   # (nor when the player has asked for the pile to be brought in: then it is, at once)
 	var q := g.piles.unit(b)
-	if q <= 0.0 or g.stock_of(b, g.piles.good(b)) >= (SiteStock.room_max - 1) * q - 0.01 or g.piles.wanted(g.piles.good(b)):
+	var r := g.piles.good(b)
+	if q <= 0.0 or g.piles.wanted(r):
 		return false
+	var have := g.stock_of(b, r)
+	if have >= SiteStock.room_max * q - 0.01:
+		return false
+	if r != "emas" and g.cap - float(g.res[r]) < Sledge.FAR_MIN * q:
+		return false   # (the stores have no room for a sledge load: it would not come)
 	for s in sledges:
-		if s.src == b and s.state != Sledge.PARKED and s.state <= Sledge.LOAD:
+		if s.src == b and s.state != Sledge.PARKED and s.state <= Sledge.UNLOAD:
 			return true
+	if have >= (SiteStock.room_max - 1) * q - 0.01:
+		return false   # (all but full, and it has not set out yet)
 	if served.has(b.uid):
 		var s: Sledge = served[b.uid]
-		return is_instance_valid(s) and s.idle_now() and s._gate_free()
+		return is_instance_valid(s) and s.soon() and s._gate_free()
 	return false
 
 ## The first sledge trip, the first raft: told once, with a glance at it (Firsts keeps what has been seen).
@@ -254,15 +263,17 @@ func first(what: String, where: Callable) -> void:
 
 ## Nobody is seen walking through the buffalo or the sledge: who crosses them is shown going round (only what is seen:
 ## where people are counted to be does not change). Sledge._process, after everybody has been placed.
+## Each keeps the side they took until animal, traces and sledge are past, and goes back to their place only when
+## the way back is clear, so that nobody is seen stepping through the traces.
 func give_room(s: Sledge) -> void:
 	if Agents.HEADLESS and not Sledge.ROOM_ALWAYS:
 		return
 	var hv := Sledge._vec(s.H)
 	var sv := Sledge._vec(s.SH)
-	var a0 := s.P - hv * 0.3
-	var a1 := s.P + hv * 0.42
-	var c0 := s.S - sv * Sledge.HALF
-	var c1 := s.S + sv * Sledge.HALF
+	var caps: Array = [[s.P - hv * 0.3, s.P + hv * 0.42, 0.3]]
+	if s.drawn_by == 2:
+		caps.append([s.S + sv * Sledge.HALF, s.P - hv * 0.3, 0.25])
+	caps.append([s.S - sv * Sledge.HALF, s.S + sv * Sledge.HALF, 0.29])
 	for list: Array in [g.agents.folk, g.agents.kin]:
 		for u: Agents.Unit in list:
 			if u == s.driver or u.node == null or not u.node.visible:
@@ -272,35 +283,62 @@ func give_room(s: Sledge) -> void:
 			if not was.is_empty() and base.is_equal_approx(was[0]):
 				base -= Vector3((was[1] as Vector2).x, 0, (was[1] as Vector2).y)   # (nobody has placed them since: not twice)
 			var p := Vector2(base.x, base.z)
-			var push := Vector2.ZERO
-			if absf(p.x - s.P.x) < 1.6 and absf(p.y - s.P.y) < 1.6:
-				push = _aside(p, a0, a1, 0.3) + _aside(p, c0, c1, 0.29)
 			var old: Vector2 = was[1] if not was.is_empty() else Vector2.ZERO
-			if push == Vector2.ZERO and old == Vector2.ZERO:
+			var near := absf(p.x - s.P.x) < 1.8 and absf(p.y - s.P.y) < 1.8
+			if not near and old == Vector2.ZERO:
+				continue
+			var now := Vector2.ZERO
+			if near:
+				# to the side they have taken; else the side they stand on; right on its line: its left (the driver walks on its right)
+				var ref := old
+				if old.length_squared() <= 0.0004:
+					var left := Vector2(hv.y, -hv.x)
+					var lat := (p - s.P).dot(left)
+					ref = left * (signf(lat) if absf(lat) > 0.03 else 1.0)
+				var more := _clear(p + old, caps, ref)   # (from where they are seen to stand)
+				if more != Vector2.ZERO:
+					now = old + more * 0.4
+				elif old != Vector2.ZERO and (_clear(p, caps, ref) != Vector2.ZERO or _clear(p + old * 0.5, caps, ref) != Vector2.ZERO):
+					now = old   # (their place, or the way back to it, is not free yet)
+				else:
+					now = old * 0.8
+			if now.length_squared() < 0.00002:
+				now = Vector2.ZERO
+			if now == Vector2.ZERO and old == Vector2.ZERO:
 				if not was.is_empty():
 					_shoved.erase(u)
 				continue
-			var now := old.lerp(push, 0.3)
-			if now.length_squared() < 0.00002 and push == Vector2.ZERO:
-				now = Vector2.ZERO
 			u.node.position = base + Vector3(now.x, 0, now.y)
-			_shoved[u] = [u.node.position, now]
+			if now == Vector2.ZERO:
+				_shoved.erase(u)
+			else:
+				_shoved[u] = [u.node.position, now]
 
-## How far a point has to go aside to be `r` clear of the line from a to c.
-static func _aside(p: Vector2, a: Vector2, c: Vector2, r: float) -> Vector2:
+## How far a point has to go to be clear of all of these (each [from, to, how near]), one after the other, twice over.
+static func _clear(p: Vector2, caps: Array, ref: Vector2) -> Vector2:
+	var push := Vector2.ZERO
+	for pass_ in 2:
+		for c: Array in caps:
+			push += _aside(p + push, c[0], c[1], c[2], ref)
+	return push
+
+## How far a point has to go aside to be `r` clear of the line from a to c: always sideways (never pushed along in
+## front), and to the side `ref` points to, the same for the animal, the traces and the sledge, so that nobody is
+## seen hopping from one side to the other as it turns.
+static func _aside(p: Vector2, a: Vector2, c: Vector2, r: float, ref: Vector2) -> Vector2:
 	var ac := c - a
-	var k := clampf((p - a).dot(ac) / maxf(ac.length_squared(), 0.0001), 0.0, 1.0)
-	var on_ := a + ac * k
-	var d := p - on_
-	var ln := d.length()
-	if ln >= r:
-		return Vector2.ZERO
+	var ln := ac.length()
 	if ln < 0.001:
-		d = Vector2(ac.y, -ac.x).normalized()
-		ln = 0.0
-	else:
-		d /= ln
-	return d * (r - ln)
+		return Vector2.ZERO
+	var ax := ac / ln
+	var nrm := Vector2(ax.y, -ax.x)
+	var along := (p - a).dot(ax)
+	var lat := (p - a).dot(nrm)
+	var deep := clampf(minf(along + r, ln + r - along) / r, 0.0, 1.0)   # 0 before its nose and behind its tail, 1 well beside it
+	if deep <= 0.0 or absf(lat) >= r:
+		return Vector2.ZERO
+	var sd := 1.0 if nrm.dot(ref) >= 0.0 else -1.0
+	return nrm * (sd * r - lat) * deep
 
 # ---------- bigger loads ----------
 
