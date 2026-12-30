@@ -174,6 +174,7 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsOuting.install(),   # the litter and the royal elephant
 	func() -> void: AnimsGhost.install(),   # the glove puppets and the joss paper of the Hungry Ghost nights
 	func() -> void: AnimsTamil.install(),   # the Tamil mornings: the pot, the kolam, oil and lamps
+	func() -> void: AnimsRaya.install(),   # the last nights of Ramadan, Hari Raya and Haji: the great pan, ketupat, lamps, the drum
 ]
 
 static var ANIMS := {}      # name -> spec

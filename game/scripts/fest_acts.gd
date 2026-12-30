@@ -937,6 +937,8 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 	var c: Array = Festival.entry(id)["comm"]
 	match id:
 		"raya":
+			if f.g.run == null:   # (a Cabaran run keeps the short scenes it always had)
+				return RayaNights.plan(f) if eve else RayaDay.plan(f)
 			if eve:
 				return [[0.47, 0.62, func() -> Festival.Act: return raya_eve(f), "main"]]
 			return [[-0.03, 0.045, func() -> Festival.Act: return worship(f, "melayu"), "main"],
@@ -1026,6 +1028,8 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["sape", "gong_beat", "tuak_toast"])), "band"],
 				[0.53, 0.61, func() -> Festival.Act: return sky_show(f, "gawai"), "fw"]]
 		"haji":
+			if f.g.run == null:
+				return [] if eve else RayaDay.haji_plan(f)
 			return [] if eve else [[-0.03, 0.045, func() -> Festival.Act: return worship(f, "melayu"), "main"], [0.05, 0.2, func() -> Festival.Act: return sharing(f), "main"]]
 		"maulid":
 			return [] if eve else [[0.46, 0.63, func() -> Festival.Act: return maulid(f), "main"]]

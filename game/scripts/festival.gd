@@ -503,6 +503,7 @@ func _direct() -> void:
 		want = _decor_for
 	if want != _decor_for or _decor_stale():
 		_decorate(want)
+	RayaLamps.keep(self)
 	for a: Act in acts:
 		if a is FestActs.Scene:
 			(a as FestActs.Scene).keep_up()
@@ -577,6 +578,8 @@ func _new_day() -> void:
 	if not tomorrow.is_empty():
 		for p: Array in FestActs.plan(self, tomorrow["id"], true):
 			_plan.append([p[0], p[1], p[2], p[3] if p.size() > 3 else "", null, false])
+	for p: Array in RayaNights.before(self):   # the lamps of the last nights begin two evenings before the eve
+		_plan.append([p[0], p[1], p[2], p[3], null, false])
 	events.new_day()
 	g.kisah.plan_evening()   # the last evening of the kampung's own story has the evening before any show
 	threads.new_day()

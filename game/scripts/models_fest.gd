@@ -223,11 +223,7 @@ static func _stake_lamp(b: MB, x: float, z: float, h := 0.3) -> void:
 
 static func _d_raya(b: MB, w: float, d: float) -> void:
 	var z := d + 0.03
-	for k in 3:   # lamps to both sides of the path, and round the corner
-		var t := k * minf(0.32, (w * 0.5 - 0.28) / 2.0)
-		_stake_lamp(b, 0.06 + t, z + 0.03)
-		_stake_lamp(b, w - 0.06 - t, z + 0.03)
-	_stake_lamp(b, w + 0.02, d - 0.5)
+	# (the lamps on stakes before it are not part of it: they are set and lit evening by evening, RayaLamps)
 	# line of ketupat and bunting between two poles
 	var top := 1.0
 	var p0 := Vector3(0.05, top, z - 0.05)
