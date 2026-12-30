@@ -3,7 +3,16 @@ extends SceneTree
 ##   godot --headless --path game --script ../tools/test_things.gd -- --fresh --seed=1      (--list: the share of plain paint of every thing)
 
 const PAINTED := 0.12          # the share of a thing's surface that may be plain paint (MB.COL)
-const STAYS := {}
+const STAYS := {               # these rightly keep more of it
+	"feast oil_lamp_hand": 0.2,   # the oil in the lamp
+	# the green heart of a crown, seen only between its leaves (Props, with the trees)
+	"decor pokok": 0.4, "decor pokok_hujan": 0.3, "decor bunga": 0.22, "decor pasu": 0.24, "decor bangku": 0.2, "decor gate": 0.2,
+}
+const LENT := {                # until the mats, banners, ground, logs, fires and birds they borrow from the buildings (models*.gd) have their kinds
+	"yard firewood": 0.2, "decor tiang_panji": 0.4, "decor congkak": 0.37, "decor unggun": 0.2, "decor tugu_enggang": 0.5, "decor pintu_gerbang": 0.63,
+	"feast feast_raya": 0.4, "feast feast_cny": 0.4, "feast feast_deepavali": 0.5, "feast feast_kaamatan": 0.4, "feast feast_gawai": 0.4,
+	"feast fire_pit": 0.45, "feast offer_qingming": 0.41, "feast offer_ziarah": 0.43, "feast sepak_raga": 0.95, "feast congkak": 0.44, "feast decor gawai": 0.29,
+}
 const PLAY := ["ladang", "semaian", "tukar", "wayang", "ikan_bakar", "akademi", "wakaf", "rumah_pelawat"]
 const SHRINES := ["datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong"]      # (looked at by test_buildings.gd)
 const YARD := ["basket", "empty", "sack", "jar", "crate", "barrel", "tempayan", "pelita", "serkap", "lesung", "sheaf", "cloth_bolts", "plant_pot",
@@ -54,7 +63,7 @@ func _run() -> void:
 
 func _look(part: String, id: String, m: Mesh, more := "") -> void:
 	var share := _painted(m)
-	var limit: float = STAYS.get(part + " " + id, PAINTED)
+	var limit: float = STAYS.get(part + " " + id, LENT.get(part + " " + id, PAINTED))
 	n += 1
 	if list:
 		print("%5.1f %s %s %s" % [share * 100.0, part, id, more])

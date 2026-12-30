@@ -12,6 +12,7 @@ extends RefCounted
 ##   k:<anim>[:time[:x:z]]   the mamak cook at work in the stall, standing at x, z of its footprint
 ##   d:<decor id>[#variant[/mask]]   d:all:<group>   d:scene:garden   d:scene:joins:<v>   d:scene:paths:<v>   (decoration catalogue, see ModelsDecor)
 ##   t:<one of the small goods and yard pieces of Props: basket, sack, jar, crate, cart... (see _thing)>   t:<look>@<way>: a load of Cargo by itself
+##   t:<find>@find: something of Finds as it lies there   t:<building>@stock: the pile beside it
 ##   a:<animal>[:speed[:time[:heading]]]   p:<Props function taking (MB, rng)>   m:all (material swatches)   x:prims (mesh-builder primitives)   x:surfaces[:23+24] (the sample board of the surface kinds)
 ## --parts also prints the triangles of every child node (body, limbs, head...). --pack=0.5 stands people closer together; --rows=3.6 sets how far apart the rows are, whatever --pack says.
 ## Prints "TRIS <item> <triangles>" for every model so that detail can be kept within budget.
@@ -274,7 +275,15 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 				"t":
 					if it.contains("@"):   # t:padi@arms: a load by itself, as large as on a person of the sheet
 						var gm := MeshInstance3D.new()
-						gm.mesh = Cargo.mesh(it.get_slice("@", 0), maxi(0, Cargo.WAYS.find(it.get_slice("@", 1))), 1)
+						var what := it.get_slice("@", 0)
+						match it.get_slice("@", 1):
+							"find":
+								gm.mesh = FindArt._mesh(Finds.kind(what))
+							"stock":
+								gm.mesh = SiteStock.mesh(what, {"balak": "kayu", "bangsal": "tarah", "pemburu": "venison", "jeti": "ikan"}.get(what, "padi"), 5)
+								gm.scale /= 3.0
+							_:
+								gm.mesh = Cargo.mesh(what, maxi(0, Cargo.WAYS.find(it.get_slice("@", 1))), 1)
 						gm.scale *= 3.0
 						gm.rotation.y = PI * 0.25
 						items.append([gm, 0.6, 0.6, "t:" + it, "centre"])
