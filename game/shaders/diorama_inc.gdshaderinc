@@ -182,25 +182,25 @@ void fragment() {
 		// brightness near and far. The Saver setting keeps the structure and drops the second and third noise.
 		bool rich = fine_detail > 0.5;
 		if (m <= 25) { // handwoven cloth: warp and weft, slubs, a soft nap. 23 plain, 24 striped, 25 checked
-			float bs = seen(20.0, px), ts = seen(54.0, px);
+			float bs = seen(20.0, px), ts = seen(100.0, px);
 			float warp = 0.5, weft = 0.5;
 			if (bs > 0.0) {
 				weft = mix(0.5, vnoise(vec2(uv.x * 2.3 + 5.0, uv.y * 19.0)), bs);
 				if (rich && px < 0.012) warp = mix(0.5, rows(uv.x * 21.0 + weft).x, bs);   // (a line of noise: half the price of a field of it)
 			}
 			float over = 0.5;
-			d = 1.0 + (warp - 0.5) * 0.2 + (weft - 0.5) * 0.24;
+			d = 1.0 + (warp - 0.5) * 0.24 + (weft - 0.5) * 0.28;
 			g = vec2(warp - 0.5, weft - 0.5) * 0.3;
 			if (ts > 0.0) {
-				vec2 q = uv * 54.26 + (vec2(weft, warp) - 0.5) * 0.9;      // beaten up by hand: no thread runs quite straight
+				vec2 q = uv * 118.26 + (vec2(weft, warp) - 0.5) * 1.3;      // beaten up by hand: no thread runs quite straight
 				vec2 cell = floor(q), f = q - cell - 0.5;
 				over = mod(cell.x + cell.y, 2.0);                          // 1 = the warp (along v) lies on top here
 				float across = mix(f.y, f.x, over), along = mix(f.x, f.y, over);
 				float yarn = hash21(vec2(mix(cell.y, cell.x, over), over * 7.0 + 2.0));
 				float body = 1.0 - 2.4 * across * across - 1.1 * along * along;
 				float clean = 1.0 - 0.45 * smoothstep(0.6, 0.92, min(c.r, min(c.g, c.b)));   // white cloth stays white
-				d *= 1.0 + (mix(0.62, 1.15, body) - 1.0 + (yarn - 0.5) * 0.26) * ts * clean;
-				g -= mix(vec2(along * 0.6, across * 1.3), vec2(across * 1.3, along * 0.6), over) * ts;
+				d *= 1.0 + (mix(0.82, 1.08, body) - 1.0 + (yarn - 0.5) * 0.22) * ts * clean;
+				g -= mix(vec2(along * 0.12, across * 0.38), vec2(across * 0.38, along * 0.12), over) * ts;
 				over = mix(0.5, over, ts);
 			}
 			if (m > 23) {

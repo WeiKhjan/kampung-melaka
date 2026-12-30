@@ -58,7 +58,7 @@ When it runs wrong: `var from := b.mark()`, the primitives, then `b.pattern(from
 
 ## How large it is
 
-Patterns are drawn in units of the world (a tile is 1): about 54 threads of COTTON to a unit, 100 pebbles of LEATHER,
+Patterns are drawn in units of the world (a tile is 1): about 118 threads of COTTON to a unit, 100 pebbles of LEATHER,
 62 hairs of FUR side by side, 22 feathers, 40 hammer marks, 5 nodes of a round BAMBOO, 30 strands of ROPE. That suits a house, an awning, a jar.
 People are drawn at 1.6 times that (`Loft.us`). `MB.grain` does the same for the lathes, tubes, tori and
 cylinders of one builder (kinds from COTTON on); figures set it to 1.6. For something small in the hand make it finer: `b.pattern(from, 2.0)`.
