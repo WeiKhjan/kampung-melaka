@@ -4,7 +4,8 @@ extends RefCounted
 ##   --lighters=<from: ming ryukyu gujarat keling arab>[,<what the camera is on: pier ship boat both>[,<merchant 0/1>[,<deals 0/1>]]]
 ##       a ship of that country comes in now. For a picture: --mfilm=<come|work1|row1|work2|row2|work3|out|clear>+<seconds>:...
 ##       (ReviewMoving.film). A longboat: --site=4 --boat=4 (ReviewBoat), --mfilm=<board|out|turn|...>
-##   --check=rivers [--part=long|lighters]
+##   --marketraft=1   the bamboo raft of the market evenings
+##   --check=rivers [--part=long|lighters|raft]
 
 static func pose(m: Node, a: String) -> void:
 	if a == "off":   # (none all through: to lay a game beside one with them)
@@ -40,6 +41,24 @@ static func pose(m: Node, a: String) -> void:
 			var c: Lighters.Craft = l.boats[mini(int(on.substr(4)), l.boats.size() - 1)]
 			return o + Vector3(c.pos.x, 0.2, c.pos.y)
 		return o + {"pier": Vector3(1.5, 0.2, 4.4), "ship": Vector3(0.1, 0.3, 8.0), "house": Vector3(1.4, 0.2, 2.6)}.get(on, Vector3(0.9, 0.2, 6.2))
+
+## --marketraft=1: the bamboo raft of the market evenings comes down now; --mfilm=<down|in|land|off|on>+<seconds>:...
+static func pose_raft(m: Node) -> void:
+	var g: Game = m.game
+	var r := g.market_raft
+	if r.market() == null:
+		ReviewBoat._put(m, "tukar")
+	var ok := r.start(true)
+	print("RAFT %s; market %s; %s" % [ok, r.market().id if r.market() != null else "none", r._none])
+	if not ok:
+		print("RAFT ", "\n     ".join(r.note))
+		return
+	print("RAFT way %.1f long from %s, puts in after %.1f at %s, the bank %s" % [r.sail.long, r.sail.way[0], r.sail.stop, r.sail.berth, r.sail.bank])
+	Lighters.watched = true
+	ReviewMoving._phase = func() -> String: return r.sail.state if r.sail != null else "none"
+	ReviewMoving._subject = func() -> Vector3:
+		g.sky.next_rain = 99999.0
+		return Vector3(r.sail.pos.x, 0.2, r.sail.pos.y) if r.sail != null else Vector3(15, 0, 25)
 
 ## A ship comes in now, whatever the hour.
 static func come(g: Game, from: String) -> void:
@@ -119,9 +138,9 @@ static func check(m: Node) -> void:
 		await _trade(m)
 		await _visit(m)
 		await _no_room(m)
-	if part in ["", "long"]:
+	if part in ["", "long", "raft"]:
 		_where()
-		for id: String in BoatTrips.RIVERS:
+		for id: String in BoatTrips.RIVERS if part != "raft" else {"rajang": []}:
 			await _river(m, id)
 	Engine.time_scale = 1.0
 	Lighters.off = false
@@ -451,6 +470,7 @@ static func _river(m: Node, id: String) -> void:
 	_ok(tr.shallow <= 0.0 and tr.astray == 0 and tr.on_shift == 0, "%s: the boat kept to the water, and no worker on shift was taken" % id)
 	if id == "kinabatangan":
 		await _meet(m)
+	_raft_way(g, id)
 	if id == "rajang":   # saved while they are out
 		tr.send(bt.pier, ReviewBoat.free_folk(g, 3, bt.berth))
 		var out := await ReviewBoat._until(m, 150.0, func() -> bool: return bt.state == "out" and bt.s > 1.0)
@@ -463,6 +483,7 @@ static func _river(m: Node, id: String) -> void:
 				wet += int(not ReviewBoat._dry(g, u) or u.director == g.boats)
 		await ReviewBoat._frames(m, 20)
 		_ok(out and wet == 0 and g.agents.folk.size() + g.agents.kin.size() == folk0 and g.boats.boats.all(func(b: BoatTrips.Boat) -> bool: return b.long and b.state == "moor"), "%s: saved with a party out on the river and loaded: all %d are there and on land, the longboat at its pier" % [id, folk0])
+		await _raft(m)
 
 ## Two landings with a lane between them: both boats set out at once and meet half way.
 static func _meet(m: Node) -> void:
@@ -511,3 +532,91 @@ static func _meet(m: Node) -> void:
 	_ok(over and (v["out"] as Dictionary).size() == 2 and int(v["both"]) > 0 and float(v["near"]) < 2.2, "two longboats set out towards each other and met (%.2f apart at the nearest)" % float(v["near"]))
 	_ok(float(v["near"]) > 0.6 and tr.stuck_most < 30.0, "they passed side by side, and neither waited for the other for good (%.1f s)" % tr.stuck_most)
 	_ok(tr.waited_most <= BoatTrips.WAIT_MOST, "nobody waited longer than %.0f s for a boat across (%.1f)" % [BoatTrips.WAIT_MOST, tr.waited_most])
+
+# ---------- the bamboo raft ----------
+
+## Is there a way down the river to the market, and does it keep to it: always down, always in clear water?
+static func _raft_way(g: Game, id: String) -> void:
+	var r := g.market_raft
+	if r.market() == null:
+		ReviewBoat._put(g.get_parent(), "tukar")
+	if r.market() == null:
+		print("RIVERS   %s: no ground for a market" % id)
+		return
+	var p := r.plan(r.market())
+	if p.is_empty():
+		print("RIVERS   %s: no market raft here: %s" % [id, r._none])
+		return
+	var up := 0.0
+	var wd := -9.0
+	var way: PackedVector2Array = p["way"]
+	for k in range(1, way.size()):
+		up = maxf(up, way[k - 1].y - way[k].y)
+	var rock := 9.0
+	var s := 0.0
+	while s < BoatTrips._length(way):
+		var q: Vector2 = BoatTrips._along(way, s)[0]
+		wd = maxf(wd, Terrain.water_dist(q.x, q.y))
+		for sn: Vector3 in g.terrain.snags + g.terrain.stones:
+			rock = minf(rock, q.distance_to(Vector2(sn.x, sn.y)) - sn.z)
+		s += 0.1
+	_ok(up <= 0.0 and wd < -0.35 and rock > 0.3, "%s: a way of %.0f tiles for the market raft, all of it down the river, %.2f from any bank and %.2f from any rock; it puts in %.1f from the market" % [id, BoatTrips._length(way), -wd, rock, (p["bank"] as Vector2).distance_to(g.door(r.market()))])
+
+## One market evening on the Rajang.
+static func _raft(m: Node) -> void:
+	var g: Game = m.game
+	var r := g.market_raft
+	Engine.time_scale = 4.0
+	g.sky.speed = 0.0
+	g.day = 6
+	r._day = -1
+	g.sky.t = 0.3
+	await ReviewBoat._until(m, 4.0, func() -> bool: return r.sail != null)
+	var none := r.sail == null
+	g.sky.t = 0.48
+	g.day = 7
+	await ReviewBoat._until(m, 4.0, func() -> bool: return r.sail != null)
+	none = none and r.sail == null
+	g.run = Cabaran.new()
+	none = none and r.shut()
+	g.run = null
+	_ok(none and r.market() != null, "no market raft in the morning, nor every evening, nor in a run of Cabaran")
+	g.day = 8
+	g.sky.t = 0.44   # (below a fall it lies at the far bank already, elsewhere it comes with the river)
+	await ReviewBoat._until(m, 9.0, func() -> bool: return r.sail != null)
+	g.sky.t = 0.48
+	var folk0 := g.agents.folk.size() + g.agents.kin.size()
+	Lighters.watched = true
+	r.hands_off = 0.0
+	var landed0 := r.landed
+	await ReviewBoat._until(m, 4.0, func() -> bool: return r.sail != null)
+	_ok(r.sail != null, "on a market evening a raft comes into sight (%s)" % r._none)
+	if r.sail == null:
+		return
+	g.agents.rig.zoom = 9.0   # (as near as one looks at hands)
+	var v := {"st": {}, "ashore": false, "dry": true}
+	var done := await ReviewBoat._until(m, 200.0, func() -> bool:
+		if r.sail == null:
+			return true
+		v["st"][r.sail.state] = true
+		if r.sail.goer.node.get_parent() == r:
+			v["ashore"] = true
+			var at := r.sail.goer.node.position
+			v["dry"] = v["dry"] and Terrain.water_dist(at.x, at.z) > -0.1
+		return false)
+	_ok(done and (v["st"] as Dictionary).size() >= 5 and v["ashore"] and v["dry"], "it came down, put in, somebody stepped ashore, and it went on to the sea (%s)" % ", ".join((v["st"] as Dictionary).keys()))
+	_ok(r.landed - landed0 == 3 and r.stack.size() == 3 and r.hands_off > 0.0 and r.hands_off < 0.24, "%d pieces from hand to hand onto the bank (hands never more than %.2f off)" % [r.landed - landed0, r.hands_off])
+	_ok(r.upstream <= 0.0001 and r.shoal < -0.3 and g.agents.folk.size() + g.agents.kin.size() == folk0, "never up the river (%.4f), never nearer a bank than %.2f, and nobody of the kampung went with it (%d of %d are there)" % [r.upstream, -r.shoal, g.agents.folk.size() + g.agents.kin.size(), folk0])
+	Lighters.watched = false
+	g.sky.t = 0.7
+	await ReviewBoat._until(m, 6.0, func() -> bool: return r.stack.is_empty())
+	_ok(r.stack.is_empty(), "by night the bank is clear again")
+	g.sky.t = 0.44
+	await ReviewBoat._frames(m, 5)   # (the clock put back counts as a new day)
+	g.day = 10
+	await ReviewBoat._until(m, 9.0, func() -> bool: return r.sail != null)
+	g.sky.t = 0.48
+	await ReviewBoat._until(m, 20.0, func() -> bool: return r.sail != null and r.sail.s > 3.0)
+	var on := r.sail != null
+	await ReviewBoat._reload(m)
+	_ok(on and m.game.market_raft.stack.is_empty() and m.game.market_raft.sail == null, "saved with a raft on the river and loaded: all is well (%s, %s, %d)" % [on, r._none, m.game.market_raft.stack.size()])

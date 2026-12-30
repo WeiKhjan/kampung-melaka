@@ -218,6 +218,8 @@ func _ready() -> void:
 		ReviewBoat.pose(self, arg("boat"))
 	if arg("lighters") != "":   # review: --lighters=<from>[,<camera on>[,<merchant>]]: a trading ship at anchor and the boats that serve her
 		ReviewRivers.pose(self, arg("lighters"))
+	if arg("marketraft") != "":
+		ReviewRivers.pose_raft(self)
 	if arg("metal") != "":   # review: --metal=<step>[,<pieces>]: the Smelting House staffed and kept at that step of a batch, the smithy with charcoal
 		ReviewMetal.pose(self, arg("metal"))
 	if arg("moving") != "" and arg("moving") != "0":   # review: --moving=<scene>: a sledge, a raft, two with a pole ... set going, for a picture (ReviewMoving)

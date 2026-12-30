@@ -546,23 +546,27 @@ func _pass(p: Dictionary, dt: float) -> void:
 		if ag.sfx != null:
 			ag.sfx.play_at("sack_drop", to_global(at), 0.3)
 
-## Moves and poses somebody whose hands are on a piece, or wait for the next. `on`: the frame they stand in.
 func _work(h: Hand, on: Transform3D, dt: float, idle: String, seen: bool, lod: int) -> void:
+	hands_off = maxf(hands_off, work(h, on, dt, idle, seen, lod, clock, h == hand))
+
+## Moves and poses somebody whose hands are on a piece, or wait for the next. `on`: the frame they stand in; `free`: there
+## is room to step about (in a boat and at a rail there is less). Returns how far the palms are from what they hold.
+static func work(h: Hand, on: Transform3D, dt: float, idle: String, seen: bool, lod: int, time: float, free: bool) -> float:
 	var want := h.base
 	var turn := h.face
+	var off_ := 0.0
 	var busy := h.piece != Vector3.INF
 	if busy:
 		var q := on.affine_inverse() * h.piece
 		var d := Vector2(q.x - h.base.x, q.z - h.base.z)
-		var more := clampf(d.length() - 0.24, 0.0, 0.32 if h != hand else 0.6)   # (in a boat and at a rail there is less room to step)
+		var more := clampf(d.length() - 0.24, 0.0, 0.6 if free else 0.32)
 		want = h.base + Vector3(d.normalized().x, 0, d.normalized().y) * more
 		turn = atan2(q.x - h.pos.x, q.z - h.pos.z)
 	var gap := Vector2(want.x - h.pos.x, want.z - h.pos.z).length()
-	h.pos = h.pos.move_toward(want, dt * ((0.95 if h != hand else 1.3) if busy else 0.6))
+	h.pos = h.pos.move_toward(want, dt * ((1.3 if free else 0.95) if busy else 0.6))
 	if gap > 0.12 and not busy:
 		turn = atan2(want.x - h.pos.x, want.z - h.pos.z)
-	h.node.position = h.pos
-	h.node.rotation.y = lerp_angle(h.node.rotation.y, turn, minf(1.0, dt * 9.0))
+	h.node.transform = Transform3D(Basis(Vector3.UP, lerp_angle(h.node.rotation.y, turn, minf(1.0, dt * 9.0))), h.pos)
 	if busy:
 		Chars.set_cue(h.node, h.node.transform.affine_inverse() * (on.affine_inverse() * h.piece))
 	else:
@@ -571,17 +575,18 @@ func _work(h: Hand, on: Transform3D, dt: float, idle: String, seen: bool, lod: i
 		var an := "hand_load"
 		if not busy:
 			an = "walk" if gap > 0.12 else idle
-		Chars.pose_lod(h.node, an, clock, lod)
-		if busy and lod == 0:   # (how far the palms are from it: for the check, and for whoever changes the poses)
+		Chars.pose_lod(h.node, an, time, lod)
+		if busy and lod == 0:   # (for the check, and for whoever changes the poses)
 			var r: Anim.Rig = h.node.get_meta(&"rig")
-			if r.t0 < clock - 0.35 and float(h.node.get_meta(&"lh", 0.0)) > 0.35:
+			if r.t0 < time - 0.35 and float(h.node.get_meta(&"lh", 0.0)) > 0.35:
 				for s in 2:
 					var palm := r.skel.get_bone_global_pose(Anim.B.HAND_R if s == 0 else Anim.B.HAND_L).origin
-					hands_off = maxf(hands_off, (palm - r.cue).length())
+					off_ = maxf(off_, (palm - r.cue).length())
 			h.node.set_meta(&"lh", float(h.node.get_meta(&"lh", 0.0)) + dt)
 	if not busy:
 		h.node.set_meta(&"lh", 0.0)
 	h.piece = Vector3.INF
+	return off_
 
 # ---------- the people of the harbour ----------
 

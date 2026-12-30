@@ -88,6 +88,7 @@ var agents: Agents
 var fest: Festival   # the calendar and its stage  # fest
 var sports: Sports   # the sports places and Sports Day's book
 var boats: BoatTrips  # the boatman's boat at every landing: rounds on the water, and across to another landing
+var market_raft: MarketRaft   # the bamboo raft of the market evenings
 var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
 var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
@@ -271,6 +272,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	sports = Sports.open(self)
 	water = WaterPlay.open(self)
 	boats = BoatTrips.open(self)
+	market_raft = MarketRaft.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
 	settled = load_game()
@@ -330,6 +332,7 @@ func new_game() -> void:
 	story.begin()
 	sports.load_from({})
 	boats.clear()
+	market_raft.clear()
 	hayat.clear()
 	piles.clear()
 	homewater.clear()
@@ -3196,6 +3199,7 @@ func _load_from(d: Dictionary) -> bool:
 		kid = Shelf.new_id()
 	saved_at = float(d.get("time", 0.0))
 	works.clear()   # site
+	market_raft.clear()
 	loading = true
 	res = {}
 	for r: String in D.RES:

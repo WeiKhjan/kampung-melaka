@@ -144,6 +144,40 @@ static func oar() -> ArrayMesh:
 	_meshes["oar"] = b.build()
 	return _meshes["oar"]
 
+## The bamboo raft of the market evenings (MarketRaft): ten long poles lashed side by side, their thin ends bent up at the
+## nose, three cross poles, and amidships a floor of split bamboo a hand above the water for the goods. The origin is at
+## the water's face, the nose toward +z.
+const RAFT := 2.5
+const RAFT_DECK := 0.1          # the floor amidships
+const RAFT_TOP := 0.045         # the top of the poles
+static func bamboo_raft() -> ArrayMesh:
+	if _meshes.has("bamboo_raft"):
+		return _meshes["bamboo_raft"]
+	var b := MB.new()
+	var green := Color(0.62, 0.63, 0.32)
+	for k in 10:
+		var x := (k - 4.5) * 0.082
+		var ln := RAFT * 0.5 - 0.05 * ((k * 7) % 4)
+		var col := green.lerp(CANE, 0.25 + 0.2 * ((k * 3) % 4)).darkened(0.05 * (k % 2))
+		b.tube(PackedVector3Array([Vector3(x, 0.004, -ln), Vector3(x, 0.0, -0.4), Vector3(x, 0.0, 0.5), Vector3(x * 0.98, 0.03, ln - 0.28), Vector3(x * 0.95, 0.12, ln)]), 0.042, col, MB.BAMBOO, 8, 0.03)
+		for q in 6:   # the knots of the bamboo
+			b.torus(0.041, 0.0045, x, 0.0, -ln + 0.18 + 0.33 * q + 0.05 * (k % 3), col.darkened(0.22), MB.BAMBOO, 8, 3, Vector3(PI * 0.5, 0, 0))
+	for z: float in [-0.92, -0.16, 0.66]:
+		b.tube(PackedVector3Array([Vector3(-0.44, 0.052, z), Vector3(0.44, 0.052, z)]), 0.02, CANE.darkened(0.12), MB.BAMBOO, 7)
+		for k in 10:
+			b.torus(0.027, 0.006, (k - 4.5) * 0.082, 0.047, z, ROPE.darkened(0.08 * (k % 2)), MB.ROPE, 7, 3, Vector3(0, 0, PI * 0.5))
+	for s: float in [-1.0, 1.0]:   # the floor for the goods, on two bearers
+		b.tube(PackedVector3Array([Vector3(s * 0.24, 0.066, -0.62), Vector3(s * 0.24, 0.066, 0.24)]), 0.022, CANE.darkened(0.2), MB.BAMBOO, 6)
+	for k in 9:
+		b.box(0.66, 0.012, 0.088, 0, RAFT_DECK - 0.012, -0.57 + 0.095 * k, CANE.darkened(0.04 + 0.05 * (k % 3)), MB.BAMBOO)
+	b.torus(0.06, 0.013, -0.24, RAFT_TOP + 0.012, 0.86, ROPE, MB.ROPE, 10, 4)
+	# a lantern on a cane at the stern: they come down in the evening
+	Models._w_bar(b, Vector3(0.33, 0.03, -1.02), Vector3(0.33, 0.62, -1.05), 0.01, CANE, 5, -1.0, MB.BAMBOO)
+	Models._w_bar(b, Vector3(0.33, 0.62, -1.05), Vector3(0.33, 0.62, -1.15), 0.007, CANE, 4, -1.0, MB.BAMBOO)
+	Models._w_lantern(b, 0.33, 0.62, -1.15, 0.036, Color(1.0, 0.72, 0.3))
+	_meshes["bamboo_raft"] = b.build()
+	return _meshes["bamboo_raft"]
+
 # ---------- what is carried ----------
 
 ## A piece of freight standing on its foot, about 0.2 wide: "bale" (0 to 3: whose cloth), "ming" (jars of porcelain in
@@ -173,6 +207,11 @@ static func piece(id: String, arms := false) -> ArrayMesh:
 				Models._w_ming(b, x, 0.02, 0, 0.56)
 		"chest":
 			Models._w_chest(b, 0, 0, 0, 0.17, Color(0.46, 0.2, 0.13))
+		"jar":   # a stout brown storage jar, a cloth tied over its mouth
+			b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.088, 0.06), Vector2(0.1, 0.12), Vector2(0.074, 0.178), Vector2(0.05, 0.19), Vector2(0.056, 0.205)]), 0, 0, 0, [Color(0.4, 0.24, 0.14), Color(0.33, 0.3, 0.2)][v % 2], MB.GLAZE, 13)
+			b.lathe(PackedVector2Array([Vector2(0.066, 0.186), Vector2(0.06, 0.212), Vector2(0.0, 0.222)]), 0, 0, 0, Color(0.88, 0.82, 0.68), MB.COTTON, 11)
+			b.torus(0.06, 0.006, 0, 0.196, 0, ROPE.darkened(0.15), MB.ROPE, 11, 4)
+			b.torus(0.1, 0.005, 0, 0.124, 0, Color(0.5, 0.32, 0.18), MB.GLAZE, 13, 3)
 		"basket":   # fruit, greens and a gourd for the ship
 			b.lathe(PackedVector2Array([Vector2(0.07, 0), Vector2(0.1, 0.05), Vector2(0.098, 0.1)]), 0, 0, 0, CANE, MB.WEAVE, 11)
 			b.torus(0.098, 0.008, 0, 0.1, 0, CANE.darkened(0.25), MB.ROPE, 11, 4)
