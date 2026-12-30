@@ -864,11 +864,14 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 					b.box(0.03, 0.008, 0.014, -0.05 + q * 0.027, 0.036, z + (0.007 if q % 2 == 0 else -0.007), Color(0.78, 0.8, 0.84), MB.GOLD, Vector3(0, 0.5 if q % 2 == 0 else -0.5, 0))
 				b.box(0.016, 0.014, 0.04, -0.068, 0.034, z, Color(0.95, 0.76, 0.26), MB.GOLD)
 				b.box(0.036, 0.02, 0.022, -0.09, 0.034, z + 0.006, Color(0.36, 0.2, 0.1), MB.WOOD, Vector3(0, 0.5, 0))
-		"baju_kulit":   # a cuirass, its padding inside, a round shield leaning on it
-			ModelsArmour.cuirass(b)
+		"baju_kulit":   # a cuirass, its padding inside, a round shield leaning on it, on a big load two, one over the other
+			ModelsArmour.cuirass(b, 1, true)
 			if s > 0:
-				_at(b, o, Vector3(0.05, 0.09, 0.115), Vector3(-0.25, 0.3, 0))
-				ModelsArmour.shield(b, 0.074)
+				_at(b, o, Vector3(0.05, 0.085, 0.084), Vector3(-0.25, 0.3, 0))
+				ModelsArmour.shield(b, 0.074, true)
+			if s > 1:
+				_at(b, o, Vector3(-0.004, 0.076, 0.108), Vector3(-0.25, 0.12, 0))
+				ModelsArmour.shield(b, 0.074, true)
 		"ubat":   # roots and leaves in a cloth, a little jar
 			var k := 0.94 + 0.07 * s
 			_at(b, o, Vector3.ZERO, Vector3.ZERO, Vector3(k, k, k))

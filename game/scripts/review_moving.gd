@@ -642,8 +642,8 @@ static func check(m: Node) -> void:
 	_ok(named and L.t("b_pangkalan_balak") == "Log Landing", "the Log Landing, the notes and the chips are worded in three languages: %s" % Chain.text(Moving.LANDING))
 	L.lang = was_lang
 	var def: Dictionary = D.B[Moving.LANDING]
-	_ok(D.cost(Moving.LANDING, 0) == {"kayu": 30} and D.slots(Moving.LANDING, 1) == 0 and def.get("water", false) and D.max_lvl(Moving.LANDING) == 1 and D.ORDER[D.ORDER.size() - 1] == Moving.LANDING
-		and D.B.keys()[D.B.size() - 1] == Moving.LANDING, "it costs 30 logs, has no workers and one level, stands by the water, and is the last in the lists")
+	_ok(D.cost(Moving.LANDING, 0) == {"kayu": 30} and D.slots(Moving.LANDING, 1) == 0 and def.get("water", false) and D.max_lvl(Moving.LANDING) == 1 and D.ORDER[D.ORDER.size() - 2] == Moving.LANDING and D.ORDER[D.ORDER.size() - 1] == "zirah"
+		and D.B.keys()[D.B.size() - 1] == Moving.LANDING, "it costs 30 logs, has no workers and one level, stands by the water, and is the last in the lists (in the order of building only the Armourer's Shed comes after it)")
 	_ok(Moving.MAX_SLEDGES == 4 and Moving.MAX_RAFTS == 2 and Sledge.BATCHES == 6 and int(LogRaft.LOGS) == 30 and Moving.SLING_BATCHES == 4 and Moving.LANE_BATCHES == 4 and Moving.SLEDGE_LEVEL == 2,
 		"four sledges and two rafts at most; a sledge takes 6 batches, a raft 30 logs, two with a pole 4 batches, a loaded sampan 4")
 

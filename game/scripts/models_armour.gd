@@ -81,21 +81,21 @@ static func _plate(b: MB, t: Chars.Loft, y: float, a: float, w: float, h: float,
 	Chars.Loft._tri(b, i0 + 4, i0 + 6, i0 + 7)
 
 ## What goes over the jacket: the hide cuirass (step 1) or the plated coat (step 2). `dy` moves it all (a cuirass by itself).
-static func wear(b: MB, step: int, dy := 0.0, bright := 0.0) -> void:   # (bright: for the small icon)
+static func wear(b: MB, step: int, dy := 0.0, bright := 0.0, light := false) -> void:   # (bright: for the small icon; light: see cuirass)
 	var t := _torso(dy)
 	if step == 1:
-		_hide(b, t, dy, dy == 0.0)
+		_hide(b, t, dy, dy == 0.0, light)
 	else:
 		_coat(b, t, dy, bright)
 
-static func _hide(b: MB, t: Chars.Loft, dy: float, flaps: bool) -> void:
+static func _hide(b: MB, t: Chars.Loft, dy: float, flaps: bool, light := false) -> void:
 	const F := Chars.FRONT
 	# the padding shows at the neck and the arms: a pale rim of kapok in cotton
 	var hi := func(a: float) -> float: return t.uy(lerpf(0.252, 0.291, pow(absf(sin(a)), 0.7)) + dy, a)
-	t.shell(b, 0.0, TAU, t.uy(0.19 + dy), hi, 0.0125, 14, 3, KAPOK.darkened(0.12), MB.COTTON)
+	t.shell(b, 0.0, TAU, t.uy(0.19 + dy), hi, 0.0125, 8 if light else 14, 1 if light else 3, KAPOK.darkened(0.12), MB.COTTON)
 	var hi2 := func(a: float) -> float: return t.uy(lerpf(0.246, 0.284, pow(absf(sin(a)), 0.7)) + dy, a)
-	t.shell(b, 0.0, TAU, func(a: float) -> float: return t.uy(0.184 - 0.006 * absf(sin(a)) + dy, a), hi2, 0.0185, 16, 3, HIDE, MB.LEATHER, 0.005)
-	Chars._belt(b, t, 0.183 + dy, 0.193 + dy, HIDE2, 0.0255, MB.LEATHER, 14)   # the hem, bound
+	t.shell(b, 0.0, TAU, func(a: float) -> float: return t.uy(0.184 - 0.006 * absf(sin(a)) + dy, a), hi2, 0.0185, 10 if light else 16, 2 if light else 3, HIDE, MB.LEATHER, 0.005)
+	Chars._belt(b, t, 0.183 + dy, 0.193 + dy, HIDE2, 0.0255, MB.LEATHER, 8 if light else 14)   # the hem, bound
 	for back in 2:
 		var mid := F + PI * back
 		for r in 2:   # two rows of horn, three plates to a row
@@ -103,15 +103,20 @@ static func _hide(b: MB, t: Chars.Loft, dy: float, flaps: bool) -> void:
 				var tone := HORN.lerp(HORN2, 0.62 if (r + c + back) % 2 == 0 else 0.12)
 				_plate(b, t, 0.2125 + 0.034 * r + dy, mid + (c - 1) * (0.42 if r == 0 else 0.4), 0.0315, 0.03, tone, MB.PEEL, 0.019, 0.0055)
 		for r in 3:   # rattan drawn through between them
-			t.band(b, t.uy(0.1955 + 0.034 * r + dy, mid), mid - 0.72, mid + 0.72, 0.0052, RATTAN, 0.0255 if r else 0.0275, 1.0, MB.ROPE, 8)
+			t.band(b, t.uy(0.1955 + 0.034 * r + dy, mid), mid - 0.72, mid + 0.72, 0.0052, RATTAN, 0.0255 if r else 0.0275, 1.0, MB.ROPE, 4 if light else 8)
 	for s: float in [0.0, PI]:   # the lacing down each side, where it is tied on
-		for k in 4:
-			var y := 0.196 + 0.0135 * k + dy
+		for k in 2 if light else 4:
+			var y := 0.196 + (0.027 if light else 0.0135) * k + dy
 			t.line(b, t.uy(y, s), s, [Vector2(-0.015, -0.005), Vector2(0.0, 0.0015), Vector2(0.015, 0.008)], 0.0052, RATTAN, 0.0215, 1.0, MB.ROPE)
 			t.line(b, t.uy(y, s), s, [Vector2(-0.015, 0.008), Vector2(0.0, 0.0015), Vector2(0.015, -0.005)], 0.0052, RATTAN.darkened(0.12), 0.0225, 1.0, MB.ROPE)
 	for s: float in [-1.0, 1.0]:   # straps over the shoulders, a pad of hide on each
-		Chars._limb(b, [Vector3(s * 0.05, 0.272 + dy, 0.074), Vector3(s * 0.058, 0.303 + dy, 0.05), Vector3(s * 0.06, 0.318 + dy, 0.0), Vector3(s * 0.058, 0.303 + dy, -0.052), Vector3(s * 0.05, 0.272 + dy, -0.076)], [0.0105, 0.012, 0.0125, 0.012, 0.0105], HIDE2, MB.LEATHER, 6)
-		Chars._ball(b, 0.044, s * 0.092, 0.312 + dy, 0.0, HIDE, MB.LEATHER, Vector3(0.95, 0.46, 1.2), 9, 5)
+		if light:
+			Chars._limb(b, [Vector3(s * 0.05, 0.272 + dy, 0.074), Vector3(s * 0.06, 0.32 + dy, 0.0), Vector3(s * 0.05, 0.272 + dy, -0.076)], [0.0105, 0.0125, 0.0105], HIDE2, MB.LEATHER, 4)
+		else:
+			Chars._limb(b, [Vector3(s * 0.05, 0.272 + dy, 0.074), Vector3(s * 0.058, 0.303 + dy, 0.05), Vector3(s * 0.06, 0.318 + dy, 0.0), Vector3(s * 0.058, 0.303 + dy, -0.052), Vector3(s * 0.05, 0.272 + dy, -0.076)], [0.0105, 0.012, 0.0125, 0.012, 0.0105], HIDE2, MB.LEATHER, 6)
+		Chars._ball(b, 0.044, s * 0.092, 0.312 + dy, 0.0, HIDE, MB.LEATHER, Vector3(0.95, 0.46, 1.2), 6 if light else 9, 3 if light else 5)
+		if light:
+			continue
 		Chars._ball(b, 0.017, s * 0.096, 0.329 + dy, 0.0, HORN.lerp(HORN2, 0.5), MB.PEEL, Vector3(1.0, 0.5, 1.25), 7, 4)
 	if flaps:   # hide over the hips, open in front (the keris) and behind
 		var h := Chars.Loft.new([[0.1, 0, 0.124, 0.112], [0.14, 0, 0.115, 0.102], [0.19, 0.002, 0.1, 0.088]])
@@ -165,11 +170,12 @@ static func cap(h: MB, cloth: Color) -> void:
 # ---------- by itself: on the post, in the arms, in a pile ----------
 
 ## A cuirass by itself, its hem at y = 0, facing +z: the hide outside, the kapok padding inside.
-static func cuirass(b: MB, step := 1) -> void:
+## `light`: fewer corners, the same plates and laces, for the load in the arms and the pile (Cargo), of which many are seen.
+static func cuirass(b: MB, step := 1, light := false) -> void:
 	var dy := -0.184
-	wear(b, step, dy)
+	wear(b, step, dy, 0.0, light)
 	# the inside, as one looks down into it: padded cotton, dark lower down
-	b.sph(0.078, 0.0, 0.075, 0.0, KAPOK.darkened(0.34), MB.COTTON, Vector3(1.0, 0.5, 0.78), 10, 4)
+	b.sph(0.078, 0.0, 0.075, 0.0, KAPOK.darkened(0.34), MB.COTTON, Vector3(1.0, 0.5, 0.78), 6 if light else 10, 3 if light else 4)
 
 ## A form of wood and stuffed sacking on a post, for the cuirass to hang on: the post at the origin, feet on y = 0.
 static func post(b: MB, form := true) -> void:
@@ -184,8 +190,18 @@ static func post(b: MB, form := true) -> void:
 		b.sph(0.034, 0, CUIRASS_Y + 0.165, 0, WL, MB.WOOD, Vector3(1, 0.9, 1), 8, 5)
 
 ## The round shield: split rattan wound ring upon ring and bound, a boss of horn. It faces +z, its grip at the origin.
-static func shield(b: MB, r := 0.088) -> void:
+static func shield(b: MB, r := 0.088, light := false) -> void:   # (light: see cuirass)
 	var z := 0.02
+	if light:   # its rings are painted on one bowl, ring by ring; the loops for the arm lie against what it leans on
+		var on := [1.0, 0.8, 0.6, 0.4, 0.03]
+		for k in 4:
+			var out := Vector2(r * float(on[k]), 0.031 * (1.0 - pow(float(on[k]), 1.7)))
+			var into := Vector2(r * float(on[k + 1]), 0.031 * (1.0 - pow(float(on[k + 1]), 1.7)))
+			b.lathe(PackedVector2Array([out, into]), 0, 0, z, RATTAN if k % 2 else RED.lerp(RATTAN, 0.25), MB.ROPE, 9, Vector3(PI * 0.5, 0, 0))
+		Models._w_disc(b, Vector3(0, 0, z), Vector3(0, 0, -1), r * 0.97, RATTAN.darkened(0.45), MB.WEAVE, 9)
+		b.lathe(PackedVector2Array([Vector2(r * 1.09, -0.004), Vector2(r * 0.96, 0.009)]), 0, 0, z, HIDE2, MB.ROPE, 9, Vector3(PI * 0.5, 0, 0))   # the bound rim
+		b.sph(0.02, 0, 0, z + 0.031, HORN.lerp(HORN2, 0.3), MB.PEEL, Vector3(1, 1, 0.6), 5, 3)
+		return
 	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.8, 0.012), Vector2(r * 0.45, 0.024), Vector2(0.002, 0.03)]), 0, 0, z, RATTAN.darkened(0.14), MB.WEAVE, 16, Vector3(PI * 0.5, 0, 0))
 	b.lathe(PackedVector2Array([Vector2(r, 0.0), Vector2(r * 0.8, 0.006), Vector2(r * 0.4, 0.016), Vector2(0.002, 0.02)]), 0, 0, z, RATTAN.darkened(0.42), MB.WEAVE, 14, Vector3(PI * 0.5, 0, 0), 0.0)
 	_back(b, r * 0.97, z - 0.001)
