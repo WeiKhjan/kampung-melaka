@@ -396,7 +396,7 @@ void fragment() {
 			c *= mix(vec3(0.93, 0.97, 1.0), vec3(1.05, 1.0, 0.94), way);
 			rough = 0.9; spec = 0.16; rim = 0.16;
 		} else if (m == 52) { // leafage: the crown behind the loose leaves, pointed leaves lapped over each other, their tips toward lower v
-			float ls = seen(13.0, px);
+			float ls = seen(23.0, px);
 			if (ls > 0.0) {   // (from afar only its colour is left)
 				vec2 q = uv * vec2(9.0, 7.0);
 				q.x += (vnoise(uv * 4.0) - 0.5) * 1.6;   // (no rows as on a fish)
