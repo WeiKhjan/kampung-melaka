@@ -22,6 +22,9 @@ func _initialize() -> void:
 	_props()
 	_outfits()
 	_blinks()
+	_elephant()
+	_rail()
+	_paddles()
 	_porters()
 	_duets()
 	_kitchen()
@@ -253,6 +256,55 @@ func _blinks() -> void:
 			if closed == 0.5:
 				_check(eye.y > 0.25 and eye.y < 0.75, "Blink skipped the half-open pose")
 		n.free()
+
+func _elephant() -> void:
+	var e := Elephant.new()
+	for low in [false, true]:
+		e.t = 2.42
+		e.pose(0.0, low)
+		_check(e.skel.get_bone_pose_scale(Elephant.EYES).y < 0.1, "Elephant blink never closed")
+		e.t = 2.8
+		e.pose(0.0, low)
+		_check(e.skel.get_bone_pose_scale(Elephant.EYES).is_equal_approx(Vector3.ONE), "Elephant blink did not reopen")
+	e.root.free()
+
+func _rail() -> void:
+	var b := MB.new()
+	ModelsStall.length(b, 2, 0)
+	var top := 0
+	var hem := 0
+	for i in b.solid.v.size():
+		var y := b.solid.v[i].y
+		if y >= -0.02:
+			top += 1
+			_check(is_equal_approx(b.solid.c[i].a, 1.0), "Wind pulls the silk away from the rail")
+		elif y < -0.41:
+			hem += 1
+			_check(b.solid.c[i].a < 0.7, "Wind cannot move the silk hem")
+	_check(top > 0 and hem > 0, "Missing hanging silk")
+
+func _paddles() -> void:
+	# A glance at the riverbank must leave both grips on the same stroke.
+	var r := Anim.Rig.new()
+	for left in [false, true]:
+		var side := 1.0 if left else -1.0
+		var z := float(ModelsBoats.PAIRS[0]) + side * ModelsBoats.PAIR_Z
+		r.cue = ModelsBoats.footing(z)
+		var a := PackedVector3Array()
+		a.resize(Anim.J.COUNT)
+		var b := a.duplicate()
+		r.seed = 5
+		AnimsBoats._long(a, r, 0.82 * AnimsBoats.STROKE, 0.0, left, 1.0)
+		r.seed = 6
+		AnimsBoats._long(b, r, 0.82 * AnimsBoats.STROKE, 0.0, left, 1.0)
+		_check(absf(a[Anim.J.HEAD].y - b[Anim.J.HEAD].y) > 0.2, "Paddlers turned together")
+		for j in [Anim.J.TGT_R, Anim.J.TGT_L, Anim.J.ITEM_R, Anim.J.ITEM_L]:
+			_check(a[j].is_equal_approx(b[j]), "Looking aside moved the paddle")
+		for foot in [Anim.J.FOOT_L, Anim.J.FOOT_R]:
+			var sole := a[foot] + Vector3(side * ModelsBoats.PAIR_X, ModelsBoats.PADDLER_Y, z)
+			sole.x += Anim.P_THIGH.x if foot == Anim.J.FOOT_L else -Anim.P_THIGH.x
+			var hull := ModelsBoats._long_at(sole.z / ModelsBoats.LONG + 0.5)
+			_check(absf(sole.y - hull[3]) < 0.003 and absf(sole.x) + 0.04 < hull[0], "Paddler's foot outside the bow")
 
 func _porters() -> void:
 	var people := Agents.new()

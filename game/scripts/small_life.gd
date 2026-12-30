@@ -1323,9 +1323,14 @@ func _kingfisher(band: Band, dt: float) -> void:
 			var water: Vector3 = e[1]
 			c.yaw = lerp_angle(c.yaw, atan2(water.x - c.pos.x, water.z - c.pos.z) + 0.5 * sin(clock * 0.4), minf(1.0, dt * 4.0))
 			var bob := 0.25 * maxf(0.0, sin(clock * 5.0)) if fmod(clock + c.ph * 5.0, 6.0) < 1.2 else 0.0
+			# Settle on the post, dip the catch and tip the bill up to swallow.
+			if c.state == "fish" or (c.n == 1 and c.t < 3.45):
+				bob = 0.18 * Anim.hill(c.t, 0.0, 0.12, 0.18, 0.43) + 0.22 * Anim.hill(c.t, 2.1, 2.4, 2.48, 2.75)
+				bob -= 0.49 * Anim.hill(c.t, 2.57, 2.94, 3.07, 3.45)
 			_show(band, c, 1 if c.state == "fish" else 0, _xf(c, 1.0, bob))
 			if c.state == "fish" and c.t > 3.0:
 				c.state = "sit"
+				c.n = 1   # finishing the swallow
 				_note(band, "swallow", 0.0)
 			var who := person_near(Vector2(c.pos.x, c.pos.z), 1.3, true)
 			if not band.want or (who != null and c.t > 3.0 and band.props.size() > 1):
@@ -1377,6 +1382,7 @@ func _kingfisher(band: Band, dt: float) -> void:
 					c.state = "sit"
 					c.t = 0.0
 					c.wait = _rng.randf_range(4.0, 10.0)
+					c.n = 0
 					c.pos = c.to
 				return
 			var p := arc(c.from, c.to, u, 0.25, 0.0, 0.0)
@@ -2653,13 +2659,22 @@ func _otters(band: Band, dt: float) -> void:
 				c.pos = ahead.pos - Vector3(sin(ahead.yaw), 0, cos(ahead.yaw)) * 0.32
 				_note(band, "fish", 3.0)
 				continue
-			_show(band, c, 0, _xf_at(c, s, 0.06 * sin(clock * 3.0 + c.ph * 6.0)))
+			# Break the surface nose first and settle into a swimming rhythm. The young dive
+			# with a little rise of the tail just before they disappear.
+			var stroke := clock * 3.0 + c.ph * TAU
+			var rise := 1.0 - smoothstep(0.0, 0.62, c.t)
+			var dive := 1.0 - smoothstep(0.0, 0.4, c.wait) if band.state == "swim" and c.k > 0 else 0.0
+			var pitch := 0.06 * sin(stroke) - 0.33 * rise + 0.51 * dive
+			var up := s * (0.006 * cos(stroke) - 0.031 * (rise + dive))
+			_show(band, c, 0, _xf_at(c, s, pitch, up, 0.08 * sin(stroke * 0.5)))
 		else:
 			var roll := 0.0
 			if there and fmod(clock * 0.5 + c.ph * 3.0, 4.0) < 1.0:   # on its back in the sand, and over again
 				roll = sin(fmod(clock * 0.5 + c.ph * 3.0, 4.0) * PI) * 2.6
 				_note(band, "roll", 0.0)
-			_show(band, c, 1, _xf_at(c, s, 0.0, 0.03 * absf(sin(roll)) + (absf(sin(clock * 12.0 + c.ph)) * 0.01 if not there else 0.0), roll))
+			# Turn about the belly so the back stays above the sand.
+			var lift := 0.05 * (1.0 - cos(roll)) if there else absf(sin(clock * 12.0 + c.ph)) * 0.01
+			_show(band, c, 1, _xf_at(c, s, 0.0, s * lift, roll))
 
 ## The water monitor on its bank: it lies in the sun, lifts its head, ambles a little way along; when people come
 ## near it turns and slides into the water, and comes out again somewhere quiet.
