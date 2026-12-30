@@ -1032,6 +1032,8 @@ func _rise() -> void:
 		play.stop()
 		play = null
 	if not _deed.is_empty():
+		if _deed.get("do", "") in ["draw", "pour"] and is_instance_valid(u.node):
+			Chars.set_cue(u.node, Vector3.ZERO)
 		_deed = {}
 		_crew = null
 		_deed_b = null
@@ -1138,7 +1140,7 @@ func _begin_deed(b: Game.Bld, d: Dictionary, errand: bool) -> void:
 	u.walking = false
 	if not _deed_to.is_empty() and u.pos.distance_to(_deed_to[0]) > 0.06:
 		u.path = a.indoors(b, u.pos, _deed_to[0], true)
-		u.speed = D.WALK * 0.8
+		u.speed = D.WALK * (0.8 if u.pos.distance_to(_deed_to[0]) <= Front.NEAR else 1.0)   # (some way round the house, to the water jar: at their usual pace)
 		u.walking = true
 	if b.id == "kandang" and not errand:
 		PenBeast.invite(b, u, d.get("anim", ""))   # the pen's buffalo comes to whoever lends a hand with it

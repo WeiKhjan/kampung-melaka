@@ -52,8 +52,8 @@ extends RefCounted
 ##   STORE  instead of HOME..DRAW when a store is nearer: the usual walk to its door, and out with a filled vessel.
 ## The house jar is ONE mesh on the house's own node (as SiteStock's pile is): it is the jar the house's model had by
 ## its steps (Models.yard_jar), with five levels: the lid on when it is full, off and the water seen lower and lower
-## below that; beside it the carrying vessels that are not out. Its things are turned about it (jar_turn) so that
-## whoever pours is seen from the side whichever way the house stands.
+## below that; beside it the carrying vessels that are not out. It stands at the edge of the plot that looks towards the
+## camera, and whoever pours stands a step outside that edge, so that they are seen whichever way the house stands (spot).
 ##
 ## Old saves have no "homewater": every jar is filled, and a kampung without a Well is told once and given GRACE days
 ## before any home counts as short. A new kampung has the same days from its founding.
@@ -101,6 +101,7 @@ var dry_time := 0.0     # home-seconds that homes were short, and
 var worst := 0          # the most of them at once (the auto-player's report)
 var ended := ""         # why the last trip that was broken off ended (checks)
 var _t := 0.0
+var _owed := 0.0        # seconds gone by that the households' use has not been taken for yet
 var _short := 0
 var _dry := 0
 var _least := 99.0      # the days of water of the home that has least
@@ -117,6 +118,7 @@ func clear() -> void:
 	used = on()
 	trips.clear()
 	told.clear()
+	_owed = 0.0
 	grace = GRACE + 1
 	most = 0
 	fetched = 0.0
@@ -179,7 +181,10 @@ func built(b: Game.Bld) -> void:
 func tick(dt: float) -> void:
 	if not on():
 		return
-	pass_time(dt)
+	_owed += dt   # (used up half a second at a time, so that a kampung that has just been read stands in the save as it was read)
+	if _owed >= 0.5:
+		pass_time(_owed)
+		_owed = 0.0
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -238,8 +243,37 @@ func _any_source() -> bool:
 
 # ---------- the places ----------
 
-## The jar, in the house's own frame (tiles from the corner of its plan, as its model is built).
+## Where the jar stands: [in the house's own frame (tiles from the corner of its plan, as its model is built), how far
+## its things are turned about it, whether whoever pours stands outside the plot]. Just inside the edge of the plot that
+## looks towards the camera, so that whoever pours stands before the house, a step outside it, three-quarters to whoever
+## looks on, and never behind or under the house: at the front, to the right of the steps (the longhouse's: to the left
+## of its ladder); by the back wall where the player has turned the front away. Where somebody else's plot, a tree or
+## water comes right up to that edge: by the steps, inside the yard, turned so as to be seen from the side.
+const EDGE := 0.08          # the jar's middle from the edge of the plot: whoever pours stands just outside
+const YAWS := [112.5, -22.5]   # which way they look, before an edge that looks along the map's +z, along its +x (degrees)
+
+func spot(b: Game.Bld) -> Array:
+	var pl := b.plan()
+	var away: bool = b.turn == 2 or b.turn == 3
+	var along: float = _steps(b).x
+	if away:
+		along = 1.5 if b.id == "rumah" else pl.x - 0.35
+	var j := Vector2(along, EDGE if away else pl.y - EDGE)
+	var turned := deg_to_rad(YAWS[b.turn % 2] - AnimsHomeWater.STAND_TURN) - b.rot
+	var t := Vector2i((_stand(b, j, turned)).floor())
+	if t.x >= 0 and t.y >= 0 and t.x < Terrain.N and t.y < Terrain.N and not g.grid.is_point_solid(t) and (g.occ.get(t) == null or (g.occ[t] as Game.Bld).id == "jalan"):
+		return [j, turned, true]
+	j = _steps(b)
+	return [j, _side_on(b), false]
+
 func jar_at(b: Game.Bld) -> Vector2:
+	return spot(b)[0]
+
+func jar_turn(b: Game.Bld) -> float:
+	return spot(b)[1]
+
+## By the steps, inside the yard.
+func _steps(b: Game.Bld) -> Vector2:
 	if b.id == "rumah":   # at the right of the steps, far enough from them for somebody to stand between
 		var dd := Models.rumah_door(b.lvl, b.variant)
 		# (and clear, as the camera looks, of the lamp post at the corner of the yard)
@@ -250,12 +284,11 @@ func jar_at(b: Game.Bld) -> Vector2:
 	var pl := b.plan()
 	return Vector2(pl.x * 0.5 - 0.4, pl.y - 0.15)
 
-## Houses stand turned every way, and pouring reads from the side: so the jar's things (and the place of whoever
-## pours with them) are turned about the jar, from the foot of the steps round its open side, until whoever pours
-## is seen in profile, a little of the face to whoever looks on. The angle, in the house's own frame.
 const LOOKS_FROM := Vector2(0.707, 0.707)   # on the ground, towards the camera (Cam.DIR)
 
-func jar_turn(b: Game.Bld) -> float:
+## The jar's things (and the place of whoever pours with them) turned about the jar, from the foot of the steps round
+## its open side, until whoever pours is seen in profile, a little of the face to whoever looks on. In the house's frame.
+func _side_on(b: Game.Bld) -> float:
 	var best := 0.0
 	var least := 9.0
 	for k in 7:
@@ -266,11 +299,14 @@ func jar_turn(b: Game.Bld) -> float:
 			best = th
 	return best
 
+func _stand(b: Game.Bld, j: Vector2, turned: float) -> Vector2:
+	var s := AnimsHomeWater.STAND.rotated(-turned)   # (about the y axis: x' = x cos + z sin)
+	return g.agents._world(b, j.x + s.x, j.y + s.y)
+
 ## Where whoever pours (or takes the vessel up) stands, on the map; and which way they look.
 func pour_at(b: Game.Bld) -> Vector2:
-	var j := jar_at(b)
-	var s := AnimsHomeWater.STAND.rotated(-jar_turn(b))   # (about the y axis: x' = x cos + z sin)
-	return g.agents._world(b, j.x + s.x, j.y + s.y)
+	var p := spot(b)
+	return _stand(b, p[0], p[1])
 
 func pour_dir(b: Game.Bld) -> Vector2:
 	return g.agents._dir(b, deg_to_rad(AnimsHomeWater.STAND_TURN) + jar_turn(b))
@@ -314,7 +350,7 @@ func out_of(b: Game.Bld) -> int:
 
 ## Does this home want a trip now?
 func wants(b: Game.Bld) -> bool:
-	if not is_home(b) or b.res <= 0 or b.woe != "":
+	if not is_home(b) or b.res <= 0 or b.woe != "" or not b.stock.has("air"):   # (no jar at all yet: it gets a full one at the next look)
 		return false
 	return jar(b) + out_of(b) * TRIP <= minf(LOW_DAYS * use(b), room(b) - TRIP) and out_of(b) < (2 if b.res >= 10 else 1)
 
@@ -435,9 +471,17 @@ func _bear(tr: Trip, full: bool, from: Game.Bld, to: Game.Bld) -> void:
 	u.beat = null
 	u.walking = false
 	u.lift = 0.0
+	_uncue(u)
 
-## To a place on a building's own plot (by the jar, at the rim): the way to its door, and the last steps from there.
+## To the jar of a house: straight to it where it is reached from outside the plot, else the way to the door and the last
+## steps from there.
 func _go_in(u: Agents.Unit, b: Game.Bld, at: Vector2) -> void:
+	if spot(b)[2]:
+		var d := Vector2i(g.door(b).floor())
+		var t := Vector2i(at.floor())
+		if t == d or not g.grid.is_point_solid(d) and not g.grid.get_id_path(d, t).is_empty():
+			g.agents.go(u, at, true)
+			return
 	g.agents.go(u, g.door(b))
 	u.path.append(at)
 
@@ -457,6 +501,11 @@ func _setting(tr: Trip) -> bool:
 func _cue(tr: Trip, y := 0.0) -> void:
 	if is_instance_valid(tr.u.node):
 		Chars.set_cue(tr.u.node, Vector3(tr.kind, y, CUE[way(tr.u, tr.kind)]))
+
+## The things of the water are out of hand: their figure is told no more of them.
+func _uncue(u: Agents.Unit) -> void:
+	if is_instance_valid(u.node):
+		Chars.set_cue(u.node, Vector3.ZERO)
 
 ## The eyes stay on the rope and the water, whoever goes by.
 func _eyes(u: Agents.Unit) -> void:
@@ -592,6 +641,9 @@ func drive(u: Agents.Unit, dt: float) -> bool:
 				u.path.insert(0, a._world(tr.src, CORNER.x, CORNER.y))
 		BACK:
 			if _haul(u, dt):
+				if u.pos.distance_to(pour_at(tr.home)) > 0.4:   # the jar has been moved meanwhile: round to where it is now
+					_go_in(u, tr.home, pour_at(tr.home))
+					return true
 				u.wt = POUR
 				u.state = "water"
 				u.pack = ""
@@ -633,7 +685,8 @@ func _into(tr: Trip) -> void:
 		if tr.src != null and not D.is_store(tr.src.id):
 			g.piles.laid(tr.src, tr.home, "air", put)
 	if n - put > 0.01:
-		g.deliver(tr.src if tr.src != null and g.blds.has(tr.src) else null, "air", n - put, Vector3(u.pos.x, 1.0, u.pos.y))
+		# (what came out of a store goes back into it: that is nothing brought home)
+		g.deliver(tr.src if tr.src != null and g.blds.has(tr.src) and not D.is_store(tr.src.id) else null, "air", n - put, Vector3(u.pos.x, 1.0, u.pos.y))
 	g.changed.emit()
 
 ## The trip ends here, whatever stage it was at: what is in hand is counted into the jar.
@@ -646,6 +699,7 @@ func let_go(u: Agents.Unit) -> void:
 	var tr: Trip = trips.get(u)
 	u.wt = NONE
 	if tr != null:
+		_uncue(u)
 		_into(tr)
 		trips.erase(u)
 		if g.blds.has(tr.home):
@@ -656,6 +710,7 @@ func _end(tr: Trip) -> void:
 	trips.erase(u)
 	var mine: bool = u.wt != NONE and u.state in ["water", "haul", "pickup"] and not u.led and not u.held
 	u.wt = NONE
+	_uncue(u)
 	if mine:
 		u.state = "idle"
 		u.timer = randf_range(0.8, 2.5)
@@ -809,11 +864,11 @@ func _show(b: Game.Bld) -> void:
 	if mi == null:
 		mi = MeshInstance3D.new()
 		mi.name = NAME
-		var j := jar_at(b)
-		mi.position = Vector3(j.x, 0.0, j.y)
-		mi.rotation.y = jar_turn(b)
 		mi.set_meta("key", "")
 		b.node.add_child(mi)
+	var at := spot(b)   # (it is moved if the house is turned, or somebody builds right before it)
+	mi.position = Vector3(at[0].x, 0.0, at[0].y)
+	mi.rotation.y = at[1]
 	var bamboo: bool = _bamboo.has(b.uid)
 	var pots := 1 if bamboo else 2
 	var pole := not bamboo
@@ -941,6 +996,7 @@ func load_from(d: Variant) -> void:
 	used = on()
 	trips.clear()
 	told.clear()
+	_owed = 0.0
 	most = 0
 	_short = 0
 	_dry = 0

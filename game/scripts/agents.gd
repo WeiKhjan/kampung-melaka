@@ -1034,6 +1034,8 @@ func _fields(from: Vector2, path: PackedVector2Array) -> PackedVector2Array:   #
 ## Advance along the path; true once the destination is reached. People turn before they set off, get going within
 ## a step or two and slow down before they stop; the cruising speed makes up for the time that takes.
 func step(u: Unit, dt: float) -> bool:
+	if dt <= 0.0:
+		return false   # (the game stands still: nobody arrives, and nothing is handed over)
 	if u.pi >= u.path.size():
 		u.vel = 0.0
 		return true
@@ -2229,6 +2231,9 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 					return
 			var why := ("guest" if g.homewater.drawing(b) else "") if b.id == "perigi" else b.idle_reason if b.idle_reason in ["no_input", "stock_full", "store_full", "enough"] else ""
 			if why != u.why:
+				if why == "guest":   # (broken off in the middle of a way round the shaft: that way is done with)
+					u.path = PackedVector2Array()
+					u.pi = 0
 				_routine(u, b, why)
 			_play(u, b, dt)
 		_:
