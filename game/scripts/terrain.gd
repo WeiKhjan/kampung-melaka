@@ -1789,11 +1789,15 @@ var _see := {}         # mesh -> its copy in the windowed materials (MB.mat_*_se
 func _dress(mm: MultiMesh) -> void:
 	var e: Array = _woods[mm]
 	var simple: bool = _far or (_small_far and _names[mm] in UNDERGROWTH) or (_broad and _names[mm] in BLADES)
-	var m: ArrayMesh = e[1] if simple and e[1] != null else (e[3] if _near and e[3] != null else e[0])
+	var m: ArrayMesh = e[1] if simple and e[1] != null else (e[3] if _near and e[3] != null and _plants.is_seen(mm) else e[0])
 	if e[2]:
 		m = see_mesh(m)
 	if mm.mesh != m:
 		mm.mesh = m
+
+## How large a plant is, whichever of its forms is being drawn: the time a tree takes to fall must not hang on the zoom.
+func whole_box(mm: MultiMesh) -> AABB:
+	return ((_woods[mm][0] if _woods.has(mm) else mm.mesh) as Mesh).get_aabb()
 
 func see_mesh(m: ArrayMesh) -> ArrayMesh:
 	if not _see.has(m):
@@ -1815,7 +1819,16 @@ func open_woods(want: Dictionary) -> void:
 # After the camera and sun have both moved, including a jump to another villager.
 func _cull_plants() -> void:
 	if is_inside_tree():
-		_plants.update(get_viewport().get_camera_3d(), sun, SLAB_Y - 0.6)
+		var cam := get_viewport().get_camera_3d()
+		_plants.update(cam, sun, SLAB_Y - 0.6)
+		if _plants.changed:   # (only a kind that is in the picture is worth its many small leaves)
+			_plants.changed = false
+			if _near:
+				for mm: MultiMesh in _woods:
+					_dress(mm)
+				_redress_picked()
+		if turf != null and turf.mi != null and turf.mi.visible:
+			turf.batches.update(cam, sun, -0.6)
 
 ## Another camera is about to look as well (AlbumEye): the plants it will see stand too, although the player's does not
 ## see them. [where it is, which way it looks, how wide (a tangent), how far]; [] = no more.

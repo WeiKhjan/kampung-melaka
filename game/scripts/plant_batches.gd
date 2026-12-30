@@ -14,6 +14,8 @@ class Batch:
 	var slot := PackedInt32Array()  # stable plant index -> GPU slot
 	var order := PackedInt32Array() # GPU slot -> stable plant index
 	var count: int
+	var shape: AABB
+	var seen := true   # one of them stands in the picture itself, not only near it for the sake of its shadow
 
 	func _init(mesh: MultiMesh, xs: Array, tints: Array) -> void:
 		mm = mesh
@@ -58,8 +60,10 @@ class Cell:
 		for batch: Batch in groups:
 			batch.show_group(groups[batch], on)
 
+var grid := CELL   # how large a cell is, in tiles
 var also: Array = []   # another camera that looks: [where, which way, how wide (a tangent), how far] (Terrain.also)
 var again := false     # ...has come or gone: look at every cell once more
+var changed := false   # which plants are seen has changed (is_seen): set by update, taken back by whoever has looked
 var _batches := {}
 var _cells := {}
 var _last := Transform3D()
@@ -67,7 +71,7 @@ var _half := Vector2.ZERO
 var _shadow := Vector2.ZERO
 
 func _cell_key(xf: Transform3D) -> Vector2i:
-	return Vector2i(int(xf.origin.x / CELL), int(xf.origin.z / CELL))
+	return Vector2i(int(xf.origin.x / grid), int(xf.origin.z / grid))
 
 func add(mm: MultiMesh, far_mesh: Mesh, xs: Array, tints: Array) -> void:
 	var batch := Batch.new(mm, xs, tints)
@@ -75,6 +79,7 @@ func add(mm: MultiMesh, far_mesh: Mesh, xs: Array, tints: Array) -> void:
 	var shape := mm.mesh.get_aabb().expand(Vector3.ZERO)
 	if far_mesh:
 		shape = shape.merge(far_mesh.get_aabb())
+	batch.shape = shape
 	# Include the overshoot of the regrowth tween and leaf movement in gusts.
 	shape = shape.merge(Transform3D.IDENTITY.scaled(Vector3.ONE * 1.11) * shape)
 	for i in xs.size():
@@ -118,11 +123,35 @@ func tint(mm: MultiMesh, i: int, c: Color) -> void:
 	if batch.slot[i] >= 0:
 		mm.set_instance_color(batch.slot[i], c)
 
+## Whether any plant of this kind is in the picture.
+func is_seen(mm: MultiMesh) -> bool:
+	return (_batches[mm] as Batch).seen
+
+func _see(seen: Dictionary, all := false) -> void:
+	for batch: Batch in _batches.values():
+		var on := all or seen.has(batch)
+		if on != batch.seen:
+			batch.seen = on
+			changed = true
+
+## Whether one of these plants of a batch is in the picture, or about to come into it.
+func _one_in(batch: Batch, ids: PackedInt32Array, view: Transform3D, half: Vector2) -> bool:
+	for i in ids:
+		var xf: Transform3D = batch.transforms[i]
+		var size := xf.basis.y.length()
+		if size > 0.0:
+			var to := xf * batch.shape.get_center() - view.origin
+			var r := batch.shape.size * (0.5 * size)
+			if absf(to.dot(view.basis.x)) < half.x + maxf(r.x, r.z) + PAN and absf(to.dot(view.basis.y)) < half.y + r.y + maxf(r.x, r.z) * 0.6 + PAN:
+				return true
+	return false
+
 func update(cam: Camera3D, sun: DirectionalLight3D, floor_y: float) -> void:
 	if not cam or cam.projection != Camera3D.PROJECTION_ORTHOGONAL or not sun or sun.global_basis.z.y <= 0.0:
 		if _half != Vector2.ZERO:
 			for cell: Cell in _cells.values():
 				cell.show(true)
+			_see({}, true)
 			_half = Vector2.ZERO
 		return
 	var view := cam.get_camera_transform()
@@ -145,9 +174,11 @@ func update(cam: Camera3D, sun: DirectionalLight3D, floor_y: float) -> void:
 	# Projection of the box's vertical axis after its shadow reaches the slab.
 	var vertical := Vector2(x.y, y.y)
 	var spread := (vertical + shadow).abs() - vertical.abs()
+	var seen := {}
 	for cell: Cell in _cells.values():
 		if not also.is_empty() and _also(cell.bounds):
 			cell.show(true)
+			seen.merge(cell.groups)
 			continue
 		var extent := cell.bounds.size * 0.5
 		var offset := cell.bounds.get_center() - view.origin
@@ -159,12 +190,17 @@ func update(cam: Camera3D, sun: DirectionalLight3D, floor_y: float) -> void:
 			cell.show(false)
 			continue
 		var radius := Vector2(x.abs().dot(extent), y.abs().dot(extent)) + half + Vector2.ONE * pad
+		if absf(center.x) < radius.x and absf(center.y) < radius.y:
+			for batch: Batch in cell.groups:
+				if not seen.has(batch) and _one_in(batch, cell.groups[batch], view, half):
+					seen[batch] = true
 		# All possible shadow receivers lie between the box and its projection on the floor.
 		var end := center + shadow * (height - extent.y)
 		var reach := radius + spread * extent.y
 		var lo := (center - radius).min(end - reach)
 		var hi := (center + radius).max(end + reach)
 		cell.show(lo.x <= 0.0 and hi.x >= 0.0 and lo.y <= 0.0 and hi.y >= 0.0)
+	_see(seen)
 
 func _also(box: AABB) -> bool:
 	var to: Vector3 = box.get_center() - also[0]

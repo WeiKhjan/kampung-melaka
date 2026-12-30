@@ -11,6 +11,7 @@ const FULL := 8.0     # zoom at which it stands at its full height
 const PER_TILE := 3
 
 var mi: MultiMeshInstance3D
+var batches := preload("res://scripts/plant_batches.gd").new()   # its own: so low a thing is gone from the draw as soon as it is out of the picture
 var _t: Terrain
 var _mat: ShaderMaterial
 var _at := {}         # tile index -> [index, ...] of its patches
@@ -53,7 +54,8 @@ func _init(t: Terrain) -> void:
 	_mat = t._shader("res://shaders/turf.gdshader")
 	t.look.bind(_mat)
 	mi = t._multi(_patch(), stand, false, _tint)
-	t._plants.add(mi.multimesh, null, stand, _tint)
+	batches.grid = 1.25
+	batches.add(mi.multimesh, null, stand, _tint)
 	mi.visible = false
 
 static func _none(xf: Transform3D) -> Transform3D:
@@ -111,5 +113,5 @@ func refresh(keys: Array) -> void:
 	for key: int in keys:
 		for q: int in _at.get(key, []):
 			_tint[q] = _green(_xf[q])
-			_t._plants.tint(mi.multimesh, q, _tint[q])
-			_t._plants.move(mi.multimesh, q, _xf[q] if (_tint[q] as Color).a > 0.5 else _none(_xf[q]))
+			batches.tint(mi.multimesh, q, _tint[q])
+			batches.move(mi.multimesh, q, _xf[q] if (_tint[q] as Color).a > 0.5 else _none(_xf[q]))
