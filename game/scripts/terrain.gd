@@ -400,6 +400,7 @@ var tufts := {}                       # tile index -> Array of [MultiMesh, stabl
 var sun: DirectionalLight3D
 var _plants := preload("res://scripts/plant_batches.gd").new()
 var water_mat: ShaderMaterial        # the river, the ponds and the sea (Glimmer gives it the lights of the night)
+var still := StillWater.new()          # what is seen in it
 var _noise := FastNoiseLite.new()
 var soft_tex: GradientTexture2D
 var _noise_tex: ImageTexture           # shared by the ground, water and waterfall shaders
@@ -2899,6 +2900,9 @@ func _process(dt: float) -> void:
 		if near != _litter[0].visible:
 			for mi in _litter:
 				mi.visible = near
+	if cam != null:
+		var size := get_viewport().get_visible_rect().size
+		still.tick(self, cam, cam.size / maxf(1.0, size.y / maxf(1.0, size.x)), dt)
 	if not _moorings.is_empty():
 		_swell += dt
 		for i in _moorings.size():
