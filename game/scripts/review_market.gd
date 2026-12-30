@@ -194,6 +194,7 @@ static func check(m: Node) -> void:
 	var only: String = m.arg("market")   # (--market=feasts: that part alone, for whoever works on it)
 	if only in ["", "day"]:
 		await _working_day(m, st)
+	st = g.find("tukar")   # (the town has been read again since)
 	if only in ["", "feasts"]:
 		await _feasts(m, st)
 	if only in ["", "weather"]:
@@ -237,12 +238,19 @@ static func _working_day(m: Node, st: Game.Bld) -> void:
 	_ok(e.wrong.is_empty(), "nobody who should not be there after work either")
 	_ok(int(e.most.get("tukar", 0)) >= 2, "the market is busy after work: %d at once" % int(e.most.get("tukar", 0)))
 	# two more such days from the same stores and the same benches: nobody goes shopping, and people do. (The first day
-	# is not weighed: a town that has only just been set down gets into its stride in it.)
-	var was := _benches(g)
+	# is not weighed: a town that has only just been set down gets into its stride in it.) Both begin with the same
+	# kampung, read from the same save, and the same luck: a day is weighed against itself, not against the day before,
+	# which had other people ill and found everybody somewhere else.
+	g.settled = true
+	var text := g.save_text()
 	var got: Array[float] = []
 	for off: bool in [true, false]:
+		seed(7)   # (where people stand when a game is loaded is luck too)
+		g._unload()
+		_ok(g._load_from(JSON.parse_string(text)), "the kampung is read again")
+		await m.get_tree().process_frame
 		g.selling.off = off
-		_begin(g, was)
+		_begin(g, _benches(g))
 		var from := _made(g)
 		await _until(m, 0.5, Seen.new())
 		got.append(_made(g) - from)
@@ -272,6 +280,11 @@ static func _feast(m: Node, st: Game.Bld, id: String) -> void:
 	var g: Game = m.game
 	var f := g.fest
 	_day(g, 0.96, id)
+	for u in g.agents.folk:   # (the clock has jumped a night: the traders are on the spot, wherever they live and the last feast had them)
+		if u.work == st and u.director == null:
+			u.pos = g.door(st)
+			u.path = PackedVector2Array()
+			u.pi = 0
 	var hrs: Array = Festival.entry(id)["off"]
 	var s := Seen.new()
 	await _until(m, 0.03, s)
