@@ -10,8 +10,9 @@ extends RefCounted
 ##   nothing, and nobody else's file is touched; a picture whose file is gone; the setting, and where the album is off;
 ##   the pages of the book on three screens in three languages, by pressing.
 ## Without a screen (--headless) nothing can be drawn: the pictures are painted ones there, and what the check does not see is
-## whether the photograph shows anything, and what it costs. With one (SCREEN=1 tools/check.sh album) they are real, and it
-## is looked at that they are not blank and that the frames they were taken in are told.
+## whether the photograph shows anything, and what it costs. By hand, in a window, one moment at a time (--part=wedding,
+## or --part=book for the pages alone): there they are real, it is looked at that they are not blank, and what the frame
+## cost is told. The whole of it in a window takes hours where a processor does the drawing.
 ## The review tools:
 ## --album=day --secs=N [--without=1]: N seconds go by with the album or without; how the kampung stands then is told.
 ## --album=story --out=<folder> with a window and --demo=city: the game goes by without being drawn, except for the frames
@@ -173,6 +174,9 @@ func _pages() -> void:
 		AlbumUI.page = int(m.arg("page"))
 	if m.arg("big") != "":
 		AlbumUI.big = g.album.pics[int(m.arg("big"))][Album.FILE]
+	if m.arg("set") != "":   # the setting
+		ui.open_settings()
+		return
 	if m.arg("back") != "":   # the card of somebody who comes back
 		g.story.away = 7200.0
 		ui.book.welcome()
@@ -249,6 +253,8 @@ func _tick(dt: float) -> void:
 			_ok(false, "the album changes something in the kampung (%s)" % w.eye._step)
 
 func _step() -> void:
+	if not Agents.HEADLESS:   # (nothing is drawn in a check, except while a picture is being taken)
+		RenderingServer.render_loop_enabled = w.eye._step in ["pose", "quiet", "drawn"]
 	await m.get_tree().process_frame
 	_tick(minf(m.get_process_delta_time() / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
 
