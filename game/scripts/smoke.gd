@@ -7,7 +7,7 @@ extends RefCounted
 ## hour is DayLamps' business, the light it has Fx's.
 
 enum { INCENSE, STEAM, HEARTH, FURNACE }
-const HIGH := [1.0, 0.55, 1.75, 1.55]     # how high each goes at size 1 (the same as in the shader)
+const HIGH := [1.0, 0.6, 1.75, 1.55]     # how high each goes at size 1 (the same as in the shader)
 const STEPS := [22, 9, 13, 13]            # corners along a wisp: incense winds the closest
 
 static var mat: ShaderMaterial
@@ -17,7 +17,7 @@ static func material() -> ShaderMaterial:
 	if mat == null:
 		mat = ShaderMaterial.new()
 		mat.shader = load("res://shaders/smoke.gdshader")
-		mat.render_priority = 2
+		mat.render_priority = 7   # after all the water, or a river behind it would be painted over it
 		DayLamps.bind(mat)
 		if DaySky.noise != null:
 			mat.set_shader_parameter("noise_tex", DaySky.noise)
@@ -93,7 +93,7 @@ static func put(node: Node3D, wisps: Mesh) -> MeshInstance3D:
 
 ## Is this place holy smoke rather than a kitchen's or a workshop's?
 static func prays(model: Mesh) -> bool:
-	return model.has_meta(&"smoke") and (model.get_meta(&"smoke") as Array).all(func(e: Array) -> bool: return e[1] == INCENSE or e[2] < 0.5)
+	return model.has_meta(&"smoke") and (model.get_meta(&"smoke") as Array).any(func(e: Array) -> bool: return e[1] == INCENSE)
 
 ## The top of what a builder has made so far at (x, z): smoke seeps out of a roof there. `none` where nothing is.
 static func roof_at(b: MB, x: float, z: float, none: float) -> float:

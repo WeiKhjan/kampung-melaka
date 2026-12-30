@@ -740,9 +740,9 @@ static func warung(b: MB, lvl: int) -> void:
 	b.cyl(0.058, 0.058, 0.01, gx, 0.262, gz, Color(1.0, 0.46, 0.12), MB.FIRE, 8)
 	b.cyl(0.1, 0.092, 0.018, gx, 0.274, gz, Color(0.2, 0.19, 0.2), MB.IRON, 12)
 	b.cyl(0.05, 0.052, 0.008, gx - 0.02, 0.292, gz + 0.01, Color(0.96, 0.8, 0.48), MB.COL, 7)
-	b.smoke(gx, 0.3, gz - 0.02, Smoke.HEARTH, 0.6, 0.9)   # the bread browns in the open...
-	b.smoke(0.46, 0.38, 1.02, Smoke.STEAM, 0.9)   # ...and the griddle and the curry pots steam under the awning
-	b.smoke(0.92, 0.46, 1.02, Smoke.STEAM, 0.8, 0.9)
+	b.smoke(gx, 0.3, gz - 0.02, Smoke.HEARTH, 0.7, 1.2)   # the bread browns in the open...
+	b.smoke(0.46, 0.38, 1.02, Smoke.HEARTH, 0.95, 1.25, 0.8)   # ...and the griddle smokes, out from under the awning, and the curry pots steam
+	b.smoke(0.92, 0.46, 1.02, Smoke.STEAM, 1.3, 1.2, 0.6)
 	for k in seats.size():
 		var x: float = seats[k][0]
 		var z: float = seats[k][1]

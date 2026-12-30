@@ -4574,9 +4574,9 @@ static func _c_urn(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 		var p := Vector3(cos(a), 0, sin(a)) * (0.02 + 0.011 * k)
 		b.cyl(0.004, 0.004, 0.12 + 0.012 * (k % 3), p.x, 0.31, p.z, Color(0.8, 0.2, 0.14), MB.COL, 3)
 		b.cyl(0.0, 0.008, 0.018, p.x, 0.43 + 0.012 * (k % 3), p.z, Color(1.0, 0.45, 0.12), MB.FIRE, 3)
-	b.smoke(0.02, 0.45, 0.01, Smoke.INCENSE, 1.6, 1.0, 0.4)
-	b.smoke(-0.05, 0.45, 0.02, Smoke.INCENSE, 1.1, 0.9, 0.4)
-	b.smoke(0.0, 0.46, -0.05, Smoke.INCENSE, 1.35, 0.85, 0.4)
+	b.smoke(0.02, 0.45, 0.01, Smoke.INCENSE, 1.9, 1.0, 0.4)
+	b.smoke(-0.05, 0.45, 0.02, Smoke.INCENSE, 1.3, 1.0, 0.4)
+	b.smoke(0.0, 0.46, -0.05, Smoke.INCENSE, 1.6, 0.9, 0.4)
 	b.base = old
 
 ## Joss-paper furnace shaped like a little six-sided pagoda.
@@ -5137,8 +5137,8 @@ static func _c_tukang(b: MB) -> void:
 		_h_card(b, 0.016, 0.07, (k - 2) * 0.08, 0, 0.01, WD, MB.WOOD)
 	b.base = old
 	_h_roof(b, 0.62, 0.17, 0.44, cx + 0.12, ry + 0.5, cz, _th(1).lightened(0.05), false, 0.05, {"trim": trim, "vent": false, "fin": lvl == 3, "thick": 0.035})
-	b.smoke(cx + 0.34, ry + 0.46, cz, Smoke.FURNACE, 0.8)   # out of the vent, at both its ends
-	b.smoke(cx - 0.1, ry + 0.46, cz, Smoke.FURNACE, 0.55, 0.7)
+	b.smoke(cx + 0.34, ry + 0.46, cz, Smoke.FURNACE, 1.0)   # out of the vent, at both its ends
+	b.smoke(cx - 0.1, ry + 0.46, cz, Smoke.FURNACE, 0.7, 0.85)
 	# clay furnace, mouth toward the viewer, with heaped coals
 	var ux := 1.2
 	var uz := 0.46

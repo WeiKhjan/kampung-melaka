@@ -161,10 +161,11 @@ func _breathe() -> void:
 	if game.day_life == null or not game.day_life.lamps.on:
 		# hearths are lit for breakfast and supper, and smoulder in between
 		much = lerpf(0.45, 0.9, DayLamps.meal(sky.t))
-	m.set_shader_parameter("amount", much * (1.0 - sky.wet * 0.5) * (0.75 if low else 1.0))
+	m.set_shader_parameter("amount", much * (1.0 - sky.wet * 0.35) * (0.75 if low else 1.0))
 	m.set_shader_parameter("tall", 1.0 + 0.4 * sky.dawn)   # (cool air: it stands taller)
 	var lit := _light()
-	m.set_shader_parameter("tint", Vector3(lit.r, lit.g, lit.b) * 0.95)
+	var dim := maxf(0.95, 0.36 / maxf(lit.get_luminance(), 0.05))   # (never darker than smoke against a night sky: one still sees it rise)
+	m.set_shader_parameter("tint", Vector3(lit.r, lit.g, lit.b) * dim)
 
 ## Looks after the buildings: gives new ones their smoke, and puts out the fires of those that stand idle.
 func _tend() -> void:
