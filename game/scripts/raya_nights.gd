@@ -665,34 +665,40 @@ static func shore(f: Festival, near: Vector2) -> Vector2:
 	var way := Staged.sunward(0.47)
 	var best := Vector2(-1, -1)
 	var bs := 1e9
-	var tiles: Array = []      # the nearest first: a good one soon found spares looking closely at the many far off
-	for j in range(3, Terrain.N - 3):
-		for i in range(3, Terrain.N - 3):
-			tiles.append([Vector2(i + 0.5, j + 0.5).distance_squared_to(near), i, j])
-	tiles.sort()
-	for one: Array in tiles:
-		var c := Vector2(int(one[1]) + 0.5, int(one[2]) + 0.5)
-		var s := c.distance_to(near) * 0.6
-		if s > bs:
-			break
-		if not f.free_at(c):
-			continue
-		for q: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1)]:
-			s += (0.0 if f.free_at(c + q) else 2.5) + (3.0 if f.g.occ.has(Vector2i((c + q).floor())) else 0.0)
-		var sea := 0
-		for k in range(1, 7):
-			for e: float in [-0.75, 0.0, 0.35]:
-				var t := (c + way.rotated(e) * k).floor()
-				if (f.g.is_solid(Vector2i(t)) or f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.JUNGLE) and k < 5:
-					s += 3.0 / k
-				if f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.WATER:
-					sea += 1
-		s += 22.0 * maxf(0.0, 4.0 - sea) / 4.0
-		if s < bs:
-			s += veil(f, c) * 2.0 + veil(f, c + way * 0.6) * 1.5 + veil(f, c + Vector2(-0.6, 1.2)) * 1.5 + 2.5 * f.g.terrain.bars(c + Vector2(-0.3, 1.4), 1.4).size()
-		if s < bs:
-			bs = s
-			best = c
+	var sea := PackedVector2Array()
+	for k in [2, 4, 6]:
+		for e: float in [-0.75, 0.0, 0.35]:
+			sea.append(way.rotated(e) * k)
+	for ring in 4:   # the near ones first: a good place soon found spares looking closely at the many far off
+		for j in range(3, Terrain.N - 3):
+			for i in range(3, Terrain.N - 3):
+				var c := Vector2(i + 0.5, j + 0.5)
+				var d := c.distance_to(near)
+				if mini(3, int(d / 9.0)) != ring:
+					continue
+				var s := d * 0.6
+				if s > bs:
+					continue
+				var wet := 0      # (water is asked for first: it costs next to nothing and tells the most)
+				for e in sea:
+					wet += int(f.g.terrain.tile(int(c.x + e.x), int(c.y + e.y)) == Terrain.WATER)
+				s += 22.0 * maxf(0.0, 2.0 - wet) / 2.0
+				if s > bs or not f.free_at(c):
+					continue
+				for q: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1)]:
+					s += (0.0 if f.free_at(c + q) else 2.5) + (3.0 if f.g.occ.has(Vector2i((c + q).floor())) else 0.0)
+				for k in range(1, 5):
+					for e: float in [-0.75, 0.0, 0.35]:
+						var t := (c + way.rotated(e) * k).floor()
+						if f.g.is_solid(Vector2i(t)) or f.g.terrain.tile(int(t.x), int(t.y)) == Terrain.JUNGLE:
+							s += 3.0 / k
+				if s < bs:
+					s += veil(f, c) * 2.0
+				if s < bs:
+					s += veil(f, c + way * 0.6) * 1.5 + veil(f, c + Vector2(-0.6, 1.2)) * 1.5 + 2.5 * f.g.terrain.bars(c + Vector2(-0.3, 1.4), 1.4).size()
+				if s < bs:
+					bs = s
+					best = c
 	return best
 
 class Moon extends Kampung:

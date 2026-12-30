@@ -907,7 +907,7 @@ const CARDS := {
 			"Ketupat ialah nasi yang direbus di dalam sarung kecil yang dianyam daripada dua helai daun kelapa muda. Apabila beras mengembang, butirnya memadat di dalam anyaman menjadi nasi himpit yang pejal, lalu dibelah dan dimakan dengan rendang atau kuah kacang. Menganyam sarung ketupat pada malam raya ialah kemahiran yang diwarisi dalam keluarga.",
 		],
 		"era": [
-			"花生来自美洲，十六世纪以后才传到这里，沙爹也是后来的事；那时的马来粽是配椰浆咖喱和香料炖肉吃的。",
+			"花生来自美洲，十六世纪以后才传到这里，沙爹也是后来的事；那时的马来粽是配用椰浆和香料煮的肉吃的。",
 			"Peanuts came from the Americas after 1500, and satay is later still; in those days ketupat was eaten with meat stewed in coconut milk and spices.",
 			"Kacang tanah datang dari benua Amerika selepas tahun 1500, dan satay lebih lewat lagi; pada zaman itu ketupat dimakan dengan daging yang dimasak bersama santan dan rempah.",
 		],

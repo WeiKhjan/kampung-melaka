@@ -93,7 +93,7 @@ const TALKS := {
 		]},
 		{"id": "seven", "night": true, "at": "eve", "say": [
 			["为什么是七盏灯？", "Why seven lamps?", "Kenapa tujuh pelita?"],
-			["每晚多点几盏，数着日子。老人家说，这样谁也不会走错去清真寺的路。", "A few more each night. The old folk say: so that nobody misses the way to the mosque.", "Tiap malam ditambah. Kata orang tua, supaya tak ada yang sesat jalan ke masjid."],
+			["每晚多点几盏，数着日子。老人家说，这样谁也不会走错去清真寺的路。", "More each night. So that nobody misses the way to the mosque, the old folk say.", "Tiap malam ditambah. Kata orang tua, supaya tak ada yang sesat jalan ke masjid."],
 			["我数过了，一盏不少！", "I counted them. All there!", "Saya dah kira. Cukup semuanya!"],
 		]},
 		{"id": "gateway", "night": true, "at": "eve", "see": ["=gateway", "=taper", "=cord"], "say": [
@@ -121,7 +121,7 @@ const TALKS := {
 		]},
 		{"id": "drum", "at": "eve", "see": ["beduk"], "say": [
 			["这面大鼓怎么敲了这么久？", "Why does the great drum go on so long?", "Kenapa beduk dipukul lama sangat?"],
-			["有人没看到月亮。听见鼓声，就知道明天过节了。", "Not everyone saw the moon. When they hear the drum, they know: Raya is tomorrow.", "Bukan semua nampak bulan. Dengar bunyi beduk, tahulah esok raya."],
+			["有人没看到月亮。听见鼓声，就知道明天过节了。", "Not everyone could see the moon. The drum tells them: tomorrow is Raya.", "Bukan semua nampak bulan. Dengar bunyi beduk, tahulah esok raya."],
 		]},
 		{"id": "rounds", "at": "eve", "night": true, "see": ["ry_murmur", "ry_sip", "torch_walk"], "say": [
 			["他们为什么一家一家地走？", "Why do they go from house to house?", "Kenapa mereka pergi dari rumah ke rumah?"],
