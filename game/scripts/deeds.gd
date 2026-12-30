@@ -26,11 +26,11 @@ extends RefCounted
 ##   card    "tale": a page for the kampung's book, if there is one left to tell
 ##   play    "wau", "congkak": it is played with one's own hands (Play) instead of watched; secs is then only the longest it may last
 ##   do      "serve": a meal or a cup from the place's own shelves; "trade": opens the ship's bargains; "about": the culture card;
-##           "crew": a talk with whoever works there
+##           "crew": a talk with whoever works there; "draw" / "pour": water for one's own house jar (HomeWater)
 
 ## Conditions. The ones in HIDE are about who one is: the deed is then not shown at all. The others show it greyed out, with the reason.
-const WHEN := ["work", "crew", "day", "evening", "ship", "dry", "lvl2", "lvl3", "drinks", "adult", "child", "own"]
-const HIDE := ["drinks", "adult", "child", "own"]
+const WHEN := ["work", "crew", "day", "evening", "ship", "dry", "lvl2", "lvl3", "drinks", "adult", "child", "own", "jar", "water"]
+const HIDE := ["drinks", "adult", "child", "own", "jar", "water"]   # (jar: their own house jar has room and there is water here; water: home with a full vessel)
 
 const MOST := 8             # deeds shown for one building
 const DRESS := ["jalan", "laluan", "pagar", "gate"]   # ground and borders: nothing to do there
@@ -50,6 +50,8 @@ const EVERY := [
 
 const KINDS := {
 	"house": [
+		{"id": "pour", "icon": "air", "name": ["倒进水缸", "Pour", "Tuang"], "anim": "water_pour", "secs": 5.3, "do": "pour", "when": ["water"], "say": [
+			["水缸又添了水，够家里用上一阵。", "The jar is fuller again: enough for the house for a while.", "Tempayan bertambah isinya: cukup untuk seisi rumah buat seketika."]]},
 		{"id": "call", "icon": "home", "name": ["敲门问好", "Call at the door", "Beri salam di pintu"], "anim": "wave", "secs": 5, "sound": "creak", "say": [
 			["“进来坐，别客气！”屋里传来笑声。", "“Come in, come in!” There is laughter inside.", "“Masuklah, jangan malu!” Terdengar gelak ketawa di dalam."],
 			["邻居从窗口探出头来，跟你聊了几句。", "A neighbour leans out of the window for a chat.", "Jiran menjenguk dari tingkap lalu berbual sebentar."]]},
@@ -222,6 +224,8 @@ const AT := {
 			["织错了三根线，老人家还是夸你。", "Three threads wrong, and still the old weaver praises you.", "Tersilap tiga benang, orang tua tetap memuji."]]},
 	],
 	"perigi": [
+		{"id": "fetch", "icon": "air", "name": ["打水回家", "Fetch water", "Ambil air"], "anim": "water_draw", "secs": 16.6, "at": [HomeWater.RIM.x, HomeWater.RIM.y, HomeWater.RIM_TURN], "do": "draw", "when": ["jar"], "sound": "water_draw", "say": [
+			["水装满了。带回家，倒进门前的水缸。", "The vessel is full. Carry it home and pour it into the jar by your steps.", "Bekas sudah penuh. Bawa pulang dan tuang ke dalam tempayan di tepi tangga."]]},
 		{"id": "drink", "icon": "air", "name": ["喝口井水", "Drink from the well", "Minum air perigi"], "anim": "drink", "secs": 6, "sound": "water_draw", "say": [
 			["又清又凉，一口就解渴。", "Clear and cold. One mouthful is enough.", "Jernih dan sejuk, seteguk pun hilang dahaga."]]},
 		{"id": "gossip", "icon": "chat", "name": ["听井边闲话", "Hear the talk at the well", "Dengar cerita di perigi"], "anim": "listen", "secs": 8, "say": [
@@ -287,6 +291,31 @@ const AT := {
 			["“烟发蓝，就快烧好了。”", "“When the smoke turns blue, it is nearly done.”", "“Bila asap jadi biru, hampir masaklah arangnya.”"]]},
 		{"id": "pat", "icon": "arang", "name": ["帮忙拍实泥土", "Help beat the earth down", "Tolong tepuk tanah"], "anim": "tend_mound", "secs": 8, "when": ["work", "adult"], "joy": 0.2, "say": [
 			["拍一下，补一把土，一丝火都不让它透出来。", "A slap, a handful of earth: not a tongue of flame gets out.", "Tepuk, tambah tanah: api tak dapat menjilat keluar."]]},
+	],
+	"pondok_serat": [
+		{"id": "beat", "icon": "serat", "name": ["帮忙捶树皮", "Help beat the bark", "Tolong pukul kulit kayu"], "anim": "beat_bark", "secs": 8, "when": ["work", "adult"], "joy": 0.2, "say": [
+			["咚、咚、咚，窄窄的树皮越捶越宽。", "Thump, thump, thump: the narrow strip grows wide and soft.", "Tum, tum, tum: kulit yang sempit makin lebar dan lembut."]]},
+		{"id": "touch", "icon": "eye", "name": ["摸摸晾着的纤维", "Feel the drying fibre", "Rasa serat yang dijemur"], "anim": "watch", "secs": 6, "say": [
+			["又细又韧，像一把浅色的长发。", "Fine and strong, like a tress of pale hair.", "Halus tetapi liat, macam rambut yang cerah."]]},
+		{"id": "comb", "icon": "tree", "name": ["试试刮叶取丝", "Try combing a leaf", "Cuba menyikat daun"], "anim": "comb_fibre", "secs": 8, "seat": "side", "when": ["work"], "joy": 0.1, "say": [
+			["绿色的叶肉刮掉了，剩下一缕白丝。", "The green comes away and leaves a skein of white.", "Hijaunya tanggal, tinggal seurat serat putih."]]},
+	],
+	"tenun": [
+		{"id": "wheel", "icon": "kain", "name": ["试试纺线", "Try the spinning wheel", "Cuba memintal"], "anim": "spin_wheel", "secs": 8, "seat": "side", "when": ["work"], "joy": 0.2, "say": [
+			["线断了三次，第四次终于拉长了。", "It broke three times. The fourth time it ran out long and even.", "Tiga kali putus. Kali keempat, barulah panjang dan rata."]]},
+		{"id": "loom", "icon": "eye", "name": ["看人织布", "Watch the loom", "Tengok orang menenun"], "anim": "watch", "secs": 7, "say": [
+			["腰往后一靠，满架的线一齐绷直。", "The weaver leans back and every thread goes taut at once.", "Penenun bersandar, semua benang tegang serentak."],
+			["梭子过去，木刀打两下，布又长了一线。", "The shuttle passes, the sword beats twice, and the cloth is one thread longer.", "Torak lalu, belera dihentak dua kali, kain panjang seurat lagi."]]},
+		{"id": "wind", "icon": "serat", "name": ["帮忙搓线", "Help twist yarn", "Tolong pintal benang"], "anim": "twist_yarn", "secs": 8, "seat": "floor", "when": ["work"], "joy": 0.1, "say": [
+			["在腿上一搓，散散的纤维就成了线。", "One roll along the thigh, and loose fibre is yarn.", "Digolek di paha, serat yang longgar jadi benang."]]},
+	],
+	"celup": [
+		{"id": "indigo", "icon": "kain_celup", "name": ["看蓝靛变色", "Watch the indigo turn", "Lihat tarum bertukar warna"], "anim": "watch", "secs": 7, "say": [
+			["刚出缸是绿的，一口气的工夫就蓝了。", "It leaves the jar green, and in a few breaths it is blue.", "Keluar dari tempayan hijau, sekejap sahaja sudah biru."]]},
+		{"id": "stir", "icon": "air", "name": ["帮忙搅染缸", "Help stir a jar", "Tolong kacau tempayan"], "anim": "stir_dye", "secs": 8, "when": ["work", "adult"], "joy": 0.2, "say": [
+			["慢慢搅，别起太多泡，颜色才匀。", "Slow and round, without too much froth, and the colour takes evenly.", "Kacau perlahan, jangan banyak buih, baru rata warnanya."]]},
+		{"id": "hang", "icon": "fun", "name": ["帮忙晾布", "Help hang the cloth", "Tolong sidai kain"], "anim": "hang_dyed", "secs": 8, "when": ["work"], "joy": 0.2, "say": [
+			["一排红蓝褐的布，在风里轻轻地摆。", "A row of red, blue and brown, stirring in the wind.", "Sebaris merah, biru dan perang, beralun ditiup angin."]]},
 	],
 	"relau": [
 		{"id": "glow", "icon": "fire", "name": ["看看炉口的火", "Watch the furnace breathe", "Tengok relau bernafas"], "anim": "watch", "secs": 7, "say": [
@@ -630,6 +659,8 @@ static func holds(g: Game, b: Game.Bld, u: Agents.Unit, w: String) -> bool:
 		"adult": return u.age > 0
 		"child": return u.age == 0
 		"own": return u.home == b
+		"jar": return g.homewater.may_draw(u, b)
+		"water": return g.homewater.may_pour(u, b)
 	push_error("deeds: unknown condition %s" % w)
 	return false
 
@@ -663,7 +694,7 @@ static func faults(id: String, l: Array) -> PackedStringArray:
 			bad.append(at + "no picture " + str(d.get("icon")))
 		if d.has("sound") and not Sfx.SOUNDS.has(d["sound"]):
 			bad.append(at + "no sound " + str(d["sound"]))
-		if d.has("do") and not (d["do"] in ["serve", "trade", "about", "crew"]):
+		if d.has("do") and not (d["do"] in ["serve", "trade", "about", "crew", "draw", "pour"]):
 			bad.append(at + "cannot do " + str(d["do"]))
 		if d.has("play") and not (d["play"] in Play.KINDS):
 			bad.append(at + "no such game " + str(d["play"]))

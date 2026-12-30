@@ -60,6 +60,9 @@ const SPOT := {
 	"kedai": [0.42, 2.88, 0.0, 0.0],
 	"bangsal": [1.5, 0.62, 0.0, 0.05],    # on the two skids under the roof (ModelsWood.SHED_PILE)
 	"busut": [1.84, 1.92, 0.0, 0.0],      # a row of baskets along the right-hand edge, clear of the mouth (ModelsWood.MOUND_PILE)
+	"pondok_serat": [1.46, 0.42, 0.0, 0.0],  # hanks hung on the rail of a rack (ModelsCloth.SHELTER_PILE)
+	"tenun": [1.72, 1.5, 0.0, 0.12],       # folded cloth on a low bench before the steps (ModelsCloth.HOUSE_PILE)
+	"celup": [1.64, 0.62, 0.0, 0.12],       # the same, in colours (ModelsCloth.YARD_PILE)
 	"relau": [1.84, 1.3, 0.0, 0.0],       # the bundles of ten, beside the board where they are tied (ModelsMetal.PILE)
 }
 ## How many pieces stand in the front row (the rest behind): two by two on a narrow plot, clear of the door.
@@ -180,8 +183,12 @@ func load_of(b: Game.Bld) -> float:
 		return q if have >= q - 0.01 else 0.0
 	var r := good(b)
 	var why := ""
+	# plenty of water in the stores (the Well's "enough"): what lies at the Well stays there, for the homes that draw at it
+	var plenty: bool = r == "air" and g.homewater.on() and float(g.res[r]) >= float(D.B[b.id].get("enough", 1e9))
 	if _asked.has(b.uid):
 		why = "asked"
+	elif plenty:
+		why = ""
 	elif wanted(r):
 		why = "store"
 	elif have >= near * q - 0.01:
@@ -256,23 +263,26 @@ func source(b: Game.Bld, r: String, n: float) -> Game.Bld:
 	return best
 
 ## Goods have been taken up at a site (Game.pickup): the reason is counted and done with.
-func took(b: Game.Bld, r: String, n: float) -> void:
+func took(b: Game.Bld, r: String, n: float, told := "") -> void:
 	if n <= 0.0 or r != good(b) or not has_pile(b.id):
 		return
 	# why: what load_of said a moment ago (the site's own worker loads at once); or somebody has walked here for it:
 	# for a workshop that is short of it, or for the stores because the pile was full (Agents._errand)
 	var why := "none"
-	var said: Array = _why.get(b.uid, [])
-	_why.erase(b.uid)
-	if not said.is_empty() and float(said[1]) == clock:
-		why = said[0]
-	elif g.agents != null:
-		for u in g.agents.folk:
-			if u.state == "pickup" and u.src == b and u.cargo == r and u.dst != null:
-				why = "short" if not D.is_store(u.dst.id) else (str(said[0]) if not said.is_empty() else "full")
-				if u.pos.distance_to(g.door(b)) < 0.8:
-					break
-	_asked.erase(b.uid)
+	if told != "":
+		why = told   # (a household at the Well for its jar: "short", as a workshop is; what the keeper was told stands)
+	else:
+		var said: Array = _why.get(b.uid, [])
+		_why.erase(b.uid)
+		if not said.is_empty() and float(said[1]) == clock:
+			why = said[0]
+		elif g.agents != null:
+			for u in g.agents.folk:
+				if u.state == "pickup" and u.src == b and u.cargo == r and u.dst != null:
+					why = "short" if not D.is_store(u.dst.id) else (str(said[0]) if not said.is_empty() else "full")
+					if u.pos.distance_to(g.door(b)) < 0.8:
+						break
+		_asked.erase(b.uid)
 	if why == "none" and r == "emas":
 		why = "store"   # the Chitty merchant's takings: the treasury always asks
 	carried[why] = int(carried.get(why, 0)) + 1
@@ -447,9 +457,12 @@ static func row(id: String) -> int:
 static func style(id: String) -> String:
 	return STYLE.get(id, "rows")
 
-const STYLE := {"balak": "stack", "pemburu": "rack", "jeti": "rack", "bangsal": "beams"}
+const STYLE := {"balak": "stack", "pemburu": "rack", "jeti": "rack", "bangsal": "beams", "pondok_serat": "fibre", "tenun": "folds", "celup": "folds"}
 const RACK_H := 0.66        # the rail of a rack above the ground
 const RACK_STEP := 0.2      # between two things hung on it
+const FIBRE_H := 0.46       # the rail the fibre dries on
+const FIBRE_HALF := 0.42
+const FIBRE_STEP := 0.135
 
 ## Where piece k stands in the pile's own frame: the front row from the middle outward, then the row behind.
 static func piece_at(k: int, row: int) -> Vector3:
@@ -487,6 +500,11 @@ static func _one(b: MB, id: String, lk: String, k: int) -> void:
 				what = "venison" if k % 2 == 0 else "fowl"
 			var x := (float(k) - 2.5) * RACK_STEP
 			Cargo._hang(b, Transform3D(Basis(Vector3.UP, 0.5 * k).scaled(Vector3.ONE * (SCALE * 0.9)), Vector3(x, RACK_H - 0.02, 0.0)), what, 1)
+		"fibre":   # pale strands thrown over a low rail to dry, side by side
+			b.base = Transform3D.IDENTITY
+			ModelsCloth.strands(b, Vector3((k - 2.5) * FIBRE_STEP, FIBRE_H, 0), 0.34 - 0.02 * (k % 3), k, 0.12)
+		"folds":   # folded cloth, two stacks side by side on a bench
+			ModelsCloth.folded(b, Transform3D(Basis(Vector3.UP, 0.05 * (k % 3 - 1)), Vector3((k % 2) * 0.2 - 0.1, (k / 2) * 0.07, 0.0)), 2, lk == "kain_celup", [1, 3, 4, 0, 2, 1][k])
 		_:
 			var o := Transform3D(Basis(Vector3.UP, 0.7 * k + 0.3).scaled(Vector3.ONE * SCALE), piece_at(k, row(id)))
 			Cargo._core(b, o, lk, 1 if k % 3 != 2 else 2)
@@ -511,6 +529,12 @@ static func mesh(id: String, lk: String, n: int, only := -1) -> ArrayMesh:
 				b.cyl(0.02, 0.026, RACK_H + 0.07, sx * half, (RACK_H + 0.07) * 0.5, 0, Cargo.WOOD, MB.COL, 6)
 				b.tube(PackedVector3Array([Vector3(sx * half, 0.0, 0.2), Vector3(sx * half, RACK_H * 0.8, 0.0), Vector3(sx * half, 0.0, -0.2)]), 0.014, Cargo.WOOD.darkened(0.1), MB.COL, 4)
 			b.tube(PackedVector3Array([Vector3(-half - 0.06, RACK_H, 0), Vector3(half + 0.06, RACK_H, 0)]), 0.018, Cargo.CANE.darkened(0.15), MB.COL, 6)
+		elif style(id) == "fibre":   # the same, small: it stands under the shelter's trees
+			b.base = Transform3D.IDENTITY
+			for sx: float in [-1.0, 1.0]:
+				b.tube(PackedVector3Array([Vector3(sx * FIBRE_HALF, 0.0, 0.1), Vector3(sx * FIBRE_HALF, FIBRE_H + 0.06, -0.015)]), 0.015, Cargo.WOOD, MB.COL, 5)
+				b.tube(PackedVector3Array([Vector3(sx * FIBRE_HALF, 0.0, -0.1), Vector3(sx * FIBRE_HALF, FIBRE_H + 0.06, 0.015)]), 0.015, Cargo.WOOD.darkened(0.1), MB.COL, 5)
+			b.tube(PackedVector3Array([Vector3(-FIBRE_HALF - 0.05, FIBRE_H, 0), Vector3(FIBRE_HALF + 0.05, FIBRE_H, 0)]), 0.012, Cargo.CANE.darkened(0.15), MB.COL, 6)
 		for k in n:
 			_one(b, id, lk, k)
 	b.reset()

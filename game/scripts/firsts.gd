@@ -1,7 +1,8 @@
 class_name Firsts
 extends RefCounted
-## The first of its kind. The first beam hewn in a kampung, the first charcoal drawn from its mound and the first
-## block of tin cast in its Smelting House are worth a look: one short note each, and the camera goes to the workshop if the player lets it (Moments, EventCam) and is
+## The first of its kind. The first beam hewn in a kampung, the first charcoal drawn from its mound, the first dyed cloth
+## on its line and the first block of tin cast in its Smelting House are worth a look: one short note each, and the camera
+## goes to the workshop if the player lets it (Moments, EventCam) and is
 ## not busy with something. Once for a kampung: what has been seen is kept in the save ("firsts"), and a save from
 ## before has seen nothing. Not in a short run, where the workshops of the product chains do not exist.
 ## It changes nothing the kampung makes or eats, and draws no random number.
@@ -12,6 +13,8 @@ const STAT := "hewn"   # stats: beams hewn so far (the task "q_tarah")
 const CAST := "cast"   # stats: blocks of tin cast in a Smelting House so far (the task "q_timah")
 ## What a workshop of the chains makes that is no workshop good, and is still a first: {building: the key it is kept by}.
 const ALSO := {"relau": "relau"}
+
+const QUIET := ["serat", "kain"]   # the steps on the way to dyed cloth: nothing is said of them
 
 var g: Game
 var seen := {}   # good -> true
@@ -45,7 +48,7 @@ func made(b: Game.Bld, r: String, n: float) -> void:
 		return   # (ore is only on its way to being tin: the block is the thing to see)
 	if r == "tarah":
 		g.stats[STAT] = float(g.stats.get(STAT, 0)) + n
-	if seen.has(r):
+	if seen.has(r) or r in QUIET:
 		return
 	seen[r] = true
 	var where := func() -> Vector3: return b.center() if g.blds.has(b) else Vector3.INF

@@ -87,11 +87,13 @@ var sky: DaySky
 var agents: Agents
 var fest: Festival   # the calendar and its stage  # fest
 var sports: Sports   # the sports places and Sports Day's book
+var boats: BoatTrips  # the boatman's boat at every landing: rounds on the water, and across to another landing
 var grid := AStarGrid2D.new()
 var orders := Orders.new(self)   # what people ask for now and then
 var bonds := Bonds.new(self)     # the player's own villager: friends, errands, places seen
 var works := Works.new(self)     # what is being built (see Works)  # site
 var piles := SiteStock.new(self)  # the goods lying at the work sites, and what asks for them (see SiteStock)
+var homewater := HomeWater.new(self)  # every household's water jar, and who goes to fill it (see HomeWater)
 var ways := Ways.new(self)       # the better way of working: beams for logs, and what the later chains bring (see Ways)
 var firsts := Firsts.new(self)   # the first beam, the first charcoal, the first block of tin: a note and a glance, once (see Firsts)
 var haz := Hazard.new(self)      # the long rain, the flood and the lightning
@@ -263,6 +265,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	fest = Festival.open(self)  # fest
 	sports = Sports.open(self)
 	water = WaterPlay.open(self)
+	boats = BoatTrips.open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
 	settled = load_game()
@@ -321,8 +324,10 @@ func new_game() -> void:
 		peace = false
 	story.begin()
 	sports.load_from({})
+	boats.clear()
 	hayat.clear()
 	piles.clear()
+	homewater.clear()
 	customs.clear()
 	court.clear()
 	kisah.clear()
@@ -422,7 +427,7 @@ const DOOR_SWING := 1.9     # radians a leaf turns from shut to open
 
 ## How far a building's lamps and windows throw their light at night (0: it has none).
 const GLOW := {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelanggang": 2.4, "pelabuhan": 2.6, "menara": 1.3, "gudang": 1.8, "balak": 1.6, "pemburu": 1.7, "jeti": 1.6, "taman": 1.5, "kandang": 1.6, "kebun": 1.8,
-	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "relau": 2.0, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
+	"warung": 2.2, "pasar": 3.0, "balai": 3.4, "masjid": 2.6, "tokong": 2.6, "kuil": 2.6, "kaamatan": 2.4, "gawai": 2.4, "tukang": 1.8, "bangsal": 1.6, "busut": 1.4, "pondok_serat": 1.4, "tenun": 1.9, "celup": 1.6, "relau": 2.0, "sinseh": 1.9, "chetti": 2.0, "lihing": 1.8, "kedai_tuak": 2.6,
 	"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}
 
 static func glow_of(id: String) -> float:
@@ -694,9 +699,11 @@ func _make_node(b: Bld) -> void:
 	b.mesh = MeshInstance3D.new()
 	if D.joins(b.id):
 		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))
+	Models.yard_jar = b.id != "rumah" or not homewater.on()   # (a house's water jar is HomeWater's: it shows what is in it. Not on a short run, which plays out to the last step as it always did)
 	if D.GRAVES.has(b.id):   # a burial ground is drawn for the way it is turned: nothing tall before its graves (Pusara)
 		b.variant = Pusara.variant(b.id, b.turn)
 	b.mesh.mesh = Models.mesh(b.id, b.lvl, b.variant)
+	Models.yard_jar = true
 	b.fruit = null
 	if D.FRUIT.has(b.id):
 		var bare := Models.bare(b.id, b.lvl)
@@ -1183,6 +1190,8 @@ func recompute(layout := true) -> void:
 			for p in perigi:
 				if p.center().distance_to(b.center()) < 4.2:
 					b.boost = maxf(b.boost, 0.05 + 0.05 * p.lvl)
+		elif b.id == "pondok_serat" and by_forest(b.center()):
+			b.boost = D.FOREST_EXTRA
 	_fit_comm()
 	_house_people()
 	_fit_workers()
@@ -1958,6 +1967,8 @@ func idle_reason(b: Bld) -> String:
 		return "no_tree"
 	var r := out_res(b)
 	if r != "" and def.has("cycle") and stock_of(b) >= stock_cap(b) - 0.01:
+		if r == "air" and homewater.on() and def.has("enough") and float(res[r]) >= float(def["enough"]):
+			return "enough"   # plenty in the stores and the Well's own jars full: it waits for the homes to come and take it
 		return "store_full" if (r != "emas" and float(res[r]) >= cap - 0.5) else "stock_full"
 	if not on_shift(b):
 		if def.get("watch", false):
@@ -1972,7 +1983,7 @@ func idle_reason(b: Bld) -> String:
 		return "no_input"   # tavern: the jars are empty
 	if def.has("grill") and float(res["ikan"]) < 1.0:
 		return "no_fish"
-	if def.has("enough") and b.prog <= 0.0 and float(res[r]) >= float(def["enough"]):
+	if def.has("enough") and b.prog <= 0.0 and float(res[r]) >= float(def["enough"]) and not (r == "air" and homewater.on() and stock_of(b, r) < stock_cap(b, r) - 0.01):   # (a Well goes on until it is full itself: the homes draw there)
 		var ch := find("chetti")
 		if ch == null or ch.workers <= 0 or not (D.B["chetti"]["sell"] as Dictionary).has(r):
 			return "enough"   # plenty in the stores and nobody to sell the surplus abroad: no point making more
@@ -2287,6 +2298,17 @@ func _regrow_all() -> void:
 
 func is_tree(i: int, j: int) -> bool:
 	return terrain.is_tree(i, j)
+
+## Is there forest close to this place (the Fibre Shelter gathers a little more there)?
+func by_forest(c: Vector3) -> bool:
+	var n := 0
+	for j in range(int(c.z) - 4, int(c.z) + 5):
+		for i in range(int(c.x) - 4, int(c.x) + 5):
+			if terrain.is_tree(i, j):
+				n += 1
+				if n >= D.FOREST_TREES:
+					return true
+	return false
 
 func is_cleared(i: int, j: int) -> bool:
 	return terrain.is_cleared(i, j)
@@ -2691,6 +2713,7 @@ func _process(dt: float) -> void:
 		court.tick(h)
 		works.tick(h)   # site
 		piles.tick(h)
+		homewater.tick(h)
 		tours.tick(h)
 	_tick_plan(dt)
 	repave.tick(dt)
@@ -2757,6 +2780,8 @@ func _step(dt: float) -> void:
 			_update_fruit(b)
 		elif def.get("chain", "") == "wood":
 			WoodScene.update(self, b, dt)   # the log that opens, the mound that is covered and drawn
+		elif def.get("chain", "") == "cloth":
+			ClothScene.update(self, b, dt)   # the cloth that grows on the loom, the lines that fill with colour
 		elif MetalScene.AT.has(b.id) and run == null:
 			if b.id == "lombong":
 				ways.settle(b)   # tin or ore: what lies there of the other is brought in when the work changes
@@ -3089,6 +3114,7 @@ func save_text() -> String:
 	if run != null:
 		d["run"] = run.to_save()
 	else:
+		d["homewater"] = homewater.save()
 		if agents != null and agents.wounded() > 0:
 			d["hurt"] = Wounded.to_save(agents)   # (never in a short run: its fights stay as they were)
 		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
@@ -3188,6 +3214,7 @@ func _load_from(d: Dictionary) -> bool:
 	day = int(d.get("day", 1))
 	fest.load_from(d.get("fest", {}))  # fest
 	sports.load_from(d.get("sport", {}) if typeof(d.get("sport")) == TYPE_DICTIONARY else {})
+	boats.clear()   # (nothing of them is saved: the boats lie at their piers, everybody is on land)
 	won = bool(d.get("won", false))
 	story.load_from(d.get("story", {}) if typeof(d.get("story")) == TYPE_DICTIONARY else {})
 	hayat.load_from(d.get("hayat", {}) if typeof(d.get("hayat")) == TYPE_DICTIONARY else {})
@@ -3281,6 +3308,7 @@ func _load_from(d: Dictionary) -> bool:
 	settle_marks()
 	if legacy:
 		auto_staff()
+	homewater.load_from(d.get("homewater"))   # the house jars (full ones for a kampung saved before there were any)
 	if not (d["res"] as Dictionary).has("air"):   # tavern: saved before water was a good: a full jar to go on with, and somebody at the well
 		res["air"] = minf(D.WATER_GIFT, cap)
 		for b in blds:
@@ -3568,6 +3596,7 @@ func _refresh_needs() -> void:
 	happy = clampf(h + float(D.HARMONY_HAPPY[harmony]), 0.0, 100.0)
 	happy = clampf(happy + (fest.happy_bonus() if fest != null else 0.0), 0.0, 100.0)  # fest
 	happy = minf(happy + orders.joy() + bonds.joy() + water.joy() + story.lift() + court.joy(), 100.0)   # (the durian season cheers everybody)
+	happy = maxf(happy - homewater.dip(), 0.0)   # (homes short of water: a little, never more than HomeWater.DIP)
 	if day <= spirit_day:
 		happy = minf(happy + D.SPIRIT_HAPPY, 100.0)   # they stood by one another when it mattered
 
@@ -3753,6 +3782,8 @@ func info_rows(b: Bld) -> Array:
 	var out: Array = []
 	if def.has("pop"):
 		out.append(_row("bed", "%d/%d" % [b.res, beds(b)], "", "tip_beds"))
+		if not homewater.row(b).is_empty():
+			out.append(homewater.row(b))   # the water jar by the steps
 	if def.has("store"):
 		out.append(_row("box", "+%d" % int((def["store"] as Array)[b.lvl]), "", "tip_store"))
 	if def.has("troops"):
@@ -3828,7 +3859,7 @@ func info_rows(b: Bld) -> Array:
 	if def.get("rest", false):
 		out.append(_row("faith", "+%d%%" % int(D.FAITH_REST * 100.0), "good", "tip_rest"))
 	if b.boost > 0.0:
-		out.append(_row("up", "+%d%%" % int(round(b.boost * 100.0)), "good", "tip_boosted"))
+		out.append(_row("up", "+%d%%" % int(round(b.boost * 100.0)), "good", "tip_forest" if b.id == "pondok_serat" else "tip_boosted"))
 	if b.silt > 0.0:
 		out.append(_row("rain", "+%d%%" % int(round(Hazard.SILT * 100.0)), "good", "tip_silt"))
 	elif b.woe == "" and b.id != "bomba" and haz.stops(b) and haz.low_ground(b):

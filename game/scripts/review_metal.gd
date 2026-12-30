@@ -152,7 +152,7 @@ static func check(m: Node) -> void:
 	var a := g.agents
 	var was_lang := L.lang
 	_calm(g)
-	for id: String in Demo.FIRST_WOOD + Demo.FIRST_METAL:   # first a kampung without any of the chains' workshops, as every kampung was
+	for id: String in Demo.FIRST_WOOD + Demo.FIRST_CLOTH + Demo.FIRST_METAL:   # first a kampung without any of the chains' workshops, as every kampung was
 		while g.find(id) != null:
 			g.demolish(g.find(id))
 	for r: String in D.WORKSHOP_GOODS:
@@ -191,6 +191,8 @@ static func check(m: Node) -> void:
 	var with := 6.0 / float(def["cycle"])
 	_ok(is_equal_approx(11.0 / float(mine_def["cycle"]), with) and with / alone > 1.45 and with / alone < 1.65, "one house smelts just what one mine sends, and that is %.2f times the tin of the mine alone (about half as much again)" % (with / alone))
 	_ok(not g.good_known("bijih") and not g.good_known("arang") and float(g.res["bijih"]) == 0.0, "this town has no house, no ore, no charcoal: neither good is known")
+	_ok(g.built("pelabuhan") > 0 and not D.WORKSHOP_GOODS.any(g.good_known) and Chain._from.get("kain") == ["tenun"] and Chain._from.get("bijih") == ["relau"],
+		"nor any other workshop good: cloth is met with at a Weaving House (the Harbour here only makes it more), ore at a Smelting House")
 
 	print("METAL 2. a kampung without the new buildings works as it did, and an old save")
 	_ok(is_same(g.recipe(mine), mine_def) and g.out_res(mine) == "timah" and not g.ways.open_at("lombong") and not MetalScene.other(g, mine), "the mine alone: its own recipe, tin")

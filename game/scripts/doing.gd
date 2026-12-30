@@ -115,6 +115,8 @@ static func task(g: Game, u: Agents.Unit) -> Array:
 			"drill":
 				return ["drill", ["keris"], ""]
 		return []
+	if u.wt != 0:   # fetching water for their own house (HomeWater): anybody of the household, the old too
+		return g.homewater.task(u)
 	if u.role != "villager":
 		return []
 	var b := u.work
@@ -128,6 +130,10 @@ static func task(g: Game, u: Agents.Unit) -> Array:
 				return ["fetch:%s:%s" % [u.cargo, _pic(u.dst)], ["walk", u.cargo], ""]
 		"fetch", "butcher", "hunt":
 			return ["hunt", ["target", "daging"], ""]
+		"thread_go", "thread_quay":   # a weaver on the way to a ship for thread
+			return ["thread", ["walk", "pelabuhan"], ""]
+		"thread_off", "thread_home":
+			return ["thread:home", ["walk", _pic(b)], ""]
 		"to_tree", "chop":
 			return ["fell", ["tree", "kayu"], ""]
 		"to_plant", "planting":
@@ -155,6 +161,8 @@ static func mine(g: Game, u: Agents.Unit, act: String, job: Game.Bld) -> Array:
 	if act == "fell" or act == "twigs":
 		return ["clear", ["tree", "kayu"], "do_clear"]
 	if u.pack != "" and u.cargo != "":
+		if u.cargo == "air" and u.dst != null and u.dst == u.home:   # drawn at the Well for their own jar
+			return ["carry:air:" + u.dst.id, ["air", "right", u.dst.id], ""]
 		return ["carry:%s:" % u.cargo, [u.cargo], ""]
 	return task(g, u)
 

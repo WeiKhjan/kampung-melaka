@@ -153,7 +153,7 @@ static func check(m: Node) -> void:
 	g.sky.speed = 0.0
 	# the big town has the two workshops: first a kampung without them, as every kampung was
 	var had := 0
-	for id: String in Demo.FIRST_WOOD + Demo.FIRST_METAL:   # (the Smelting House too: it burns charcoal)
+	for id: String in Demo.FIRST_WOOD + Demo.FIRST_CLOTH + Demo.FIRST_METAL:   # (the Smelting House too: it burns charcoal)
 		while g.find(id) != null:
 			had += 1
 			g.demolish(g.find(id))
