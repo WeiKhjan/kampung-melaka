@@ -3169,6 +3169,8 @@ func save_text() -> String:
 		d["logs"] = logs.to_save()
 	if repave.up():
 		d["repave"] = repave.save()
+	if train_t >= 0.0:   # a warrior at their lessons: they are paid for
+		d["train"] = [snappedf(train_t, 0.1), _train_keris]
 	if run != null:
 		d["run"] = run.to_save()
 	else:
@@ -3244,6 +3246,12 @@ func _load_from(d: Dictionary) -> bool:
 		res[r] = float((d["res"] as Dictionary).get(r, 0.0))
 	pop = int(d["pop"])
 	troops = int(d.get("troops", 0))
+	var lesson: Variant = d.get("train")
+	train_t = -1.0
+	_train_keris = false
+	if lesson is Array and (lesson as Array).size() == 2 and typeof(lesson[0]) in [TYPE_FLOAT, TYPE_INT]:
+		train_t = clampf(float(lesson[0]), 0.0, 12.0)
+		_train_keris = lesson[1] is bool and lesson[1]
 	comm = {}
 	tcomm = {}
 	welcomed = {}

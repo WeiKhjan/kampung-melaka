@@ -93,12 +93,14 @@ func _files() -> bool:
 	_found(1111.0)
 	main.game.save_game()
 	main.game.res["emas"] = 2222.0
+	main.game.train_t = 11.0   # (a warrior who is paid for is learning just now)
 	main.game.save_game()
 	var good := _text(SaveFile.PATH)
 	var before := _text(SaveFile.BACKUP)
 	_check(good != before and int(JSON.parse_string(before)["res"]["emas"]) == 1111, "the save before is kept as the backup")
 	await _boot()
 	_check(main.game.settled and _gold() >= 2222 and SaveFile.trouble == "", "loads as before")
+	_check(main.game.train_t > 5.0 and main.game.train_t <= 11.0, "whoever was training for a warrior goes on with it")
 	var d: Dictionary = JSON.parse_string(good)
 	d.erase("heroes")
 	for bad: Array in [["cut short", good.left(good.length() / 2)], ["empty", ""], ["a part missing", JSON.stringify(d)]]:
