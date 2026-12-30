@@ -686,8 +686,8 @@ func _ready() -> void:
 			return
 		if arg("small") != "":   # review: one kind of small animal out and under the camera, for a picture or a strip
 			await ReviewSmall.stage(self, arg("small"))
-		if arg("check") == "sitback":
-			await ReviewSitback.check(self)
+		if arg("check") in ["sitback", "sitnight"]:   # the first and the second half of it
+			await ReviewSitback.check(self, arg("check") == "sitnight")
 			get_tree().quit()
 			return
 		if arg("sitback") != "":   # review: one frame of every picture of a programme of sitting back, side by side
