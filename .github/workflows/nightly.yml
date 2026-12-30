@@ -57,15 +57,18 @@ jobs:
             echo "json=[${seeds// /,}]"
           } >> "$GITHUB_OUTPUT"
 
+  # Each round on three machines side by side, each with its share of the checks (tools/check.sh --shard: every check is
+  # in exactly one share). The table below wants every check with every seed: one that no machine played counts as failed.
   round:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 12
       matrix:
         seed: ${{ fromJSON(needs.plan.outputs.json) }}
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,24 +82,25 @@ jobs:
           sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri libgl1 > /dev/null
           curl -fsSL --retry 3 -o g.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           unzip -q g.zip && sudo install -m755 Godot_v*_linux.x86_64 /usr/local/bin/godot
-      - name: The checks with seed ${{ matrix.seed }}
+      - name: The checks with seed ${{ matrix.seed }}, share ${{ matrix.shard }} of 3
         env:
           SEED: ${{ matrix.seed }}
           CHECKS: ${{ needs.plan.outputs.checks }}
         run: |
           read -r -a which <<< "$CHECKS"
-          tools/check.sh --seed="$SEED" --logs=logs "${which[@]}"
+          tools/check.sh --seed="$SEED" --logs=logs --shard="${{ matrix.shard }}/3" "${which[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-${{ matrix.seed }}
+          name: results-${{ matrix.seed }}-${{ matrix.shard }}
           path: logs/*.result
+          if-no-files-found: ignore   # (a share with none of the checks that were asked for)
           overwrite: true
           retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()   # (there is something in it only if a check failed)
         with:
-          name: failed-logs-seed-${{ matrix.seed }}
+          name: failed-logs-seed-${{ matrix.seed }}-share-${{ matrix.shard }}
           path: logs/failed
           if-no-files-found: ignore
           overwrite: true

@@ -309,10 +309,12 @@ godot --path game -- --fresh --demo=city --t=0.3 --shot=/tmp/city.png --wait=8  
 tools/check.sh                      # role play: all of it, with the luck and the pace of every build (seed 1, 60 pictures to the second)
 tools/check.sh --seed=205 kisah     # one of them, with other luck; --seed=random: any
 tools/check.sh --list all           # which there are
+tools/check.sh --shard=2/4          # the second of four shares of them, as one of the build's machines plays it
 ```
 
 - **Every build plays with the same luck**, and by the pictures it has counted, not by the clock on the wall: the same code gives the same result. What the game does with luck or after a while of real time goes through `luck.gd`; a new check waits with `Luck.ms()` or a timer, never with `Time.get_ticks_msec()`.
 - **Every pull request to `main`** gets the whole build by itself, on the code as it would be merged. Nothing from it is published, and it sees no secret. (A draft has to be marked ready first.)
+- **The build's machines work side by side:** the test scripts, four shares of the role play, the review pictures and the downloads, each on a machine of its own. Its job `check` ends well only if every check of the list was played exactly once on one of them and passed (`tools/check.sh --ran=`), and nothing is published before that and the downloads are both there.
 - **Every night at 03:17 in Malaysia** all checks run three times with new luck (`.github/workflows/nightly.yml`). The run's page has a table of what failed, with the line that plays it again. It can be started by hand with other rounds, checks or seeds.
 - The whole log of a check that failed is kept with its run on GitHub for some days, and ends with the line that plays it again.
 
