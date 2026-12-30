@@ -243,6 +243,7 @@ func _check_light(main: Node) -> void:
 	var was: Array = [main.rig.target, main.rig.zoom, main.rig.enabled, Prefs.low]
 	main.rig.enabled = false
 	main.rig._has_goal = false
+	main.set_process(false)   # (behind the title the view drifts about)
 	Prefs.low = false
 	var river := Vector3(Terrain.river_x(24.0), 0, 24.0)
 	var dry := Vector3.INF
@@ -261,16 +262,17 @@ func _check_light(main: Node) -> void:
 		main.rig.zoom = look[2]
 		main.rig.refresh()
 		Prefs.low = look[3]
-		for frame in 40:
+		for frame in 900:
 			await process_frame
-		land.still._t = 0.0
-		await process_frame
-		_check(land.still.on == look[4], "The mirror in the water at %s: %s" % [look[0], land.still.on])
+			if land.still.on == look[4] and ("#define MIRROR" in land.water_mat.shader.code) == look[4] and frame > 30:
+				break
+		_check(land.still.on == look[4], "The mirror in the water at %s: %s (water at %d of 81 places)" % [look[0], land.still.on, StillWater.water_seen(land, main.rig.cam)])
 		_check(("#define MIRROR" in land.water_mat.shader.code) == look[4], "The water wears the wrong shader at " + str(look[0]))
 	main.rig.target = was[0]
 	main.rig.zoom = was[1]
 	main.rig.enabled = was[2]
 	Prefs.low = was[3]
+	main.set_process(true)
 	main.rig.refresh()
 	# the shadows: whoever is about has one, in the right place, and their own ball is switched off until they leave
 	var people: Agents = main.game.agents

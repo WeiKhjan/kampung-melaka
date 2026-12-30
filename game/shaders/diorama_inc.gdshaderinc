@@ -942,7 +942,7 @@ void fragment() {
 			ink = max(ink, 1.0 - smoothstep(0.04, 0.04 + w, abs(abs(fb - 0.5) - 0.42)));  // border lines
 			c = mix(c, mix(vec3(0.1, 0.2, 0.52), vec3(0.24, 0.38, 0.72), pool), ink * white * 0.86 * seen(6.0, px));
 		}
-		rough = 0.12; spec = 0.6; shine = 0.3; rim = 0.3;
+		rough = 0.12; spec = 0.6; shine = 0.38; rim = 0.3;
 		coat = 1.0;
 	}
 #endif
@@ -1018,12 +1018,14 @@ void fragment() {
 		vec3 r = reflect(-VIEW, nc);
 		float turn = 1.0 - clamp(dot(nc, VIEW), 0.0, 1.0);
 		float sky_ = smoothstep(-0.1, 0.55, dot(r, up_v));
-		float window = smoothstep(0.93, 0.985, dot(r, vec3(-0.41, 0.82, 0.4)));
+		float window = 0.6 * smoothstep(0.93, 0.985, dot(r, vec3(-0.41, 0.82, 0.4)));
+		// and a tall one on the shoulder of a jar, where one looks for it (seen from above, the first lies under the lid)
+		window += 0.85 * smoothstep(0.17, 0.03, abs(nc.x + 0.36)) * smoothstep(-0.62, -0.12, nc.y) * smoothstep(0.24, -0.08, nc.y) * smoothstep(0.0002, 0.004, bend);
 		vec3 key = mat3(VIEW_MATRIX) * sun_key.xyz;
 		float glint = pow(max(dot(r, key), 0.0), 160.0) * sun_key.w;
-		float veil = 0.05 + 0.6 * turn * turn * turn;
+		float veil = 0.07 + 0.7 * turn * turn * turn;
 		c *= 1.0 - 0.16 * coat;                                   // seen through it the stuff is deeper in colour
-		em += (sky_reflection * veil * sky_ + vec3(1.0, 0.98, 0.93) * window * 0.34 * day + vec3(1.0, 0.86, 0.62) * glint * 0.9
+		em += (sky_reflection * veil * sky_ + vec3(1.0, 0.98, 0.93) * window * 0.62 * day + vec3(1.0, 0.86, 0.62) * glint * 0.9
 			+ vec3(1.0, 0.62, 0.28) * v_lamp * smoothstep(0.35, 0.0, abs(dot(r, up_v) - 0.12)) * (0.12 + veil)) * coat;
 	}
 	float edge = 1.0 - facing;

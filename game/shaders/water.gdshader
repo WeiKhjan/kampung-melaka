@@ -25,6 +25,7 @@ varying vec3 wp;
 // The true picture of the bank in calm water (Terrain.mirror sets this up; not in the Saver setting, not from high up).
 // The view is flat (orthographic) and level from side to side, so what a spot of still water shows stands straight above
 // that spot on the screen, and is on the screen already: walk up the column until something stands before the ray.
+uniform float clear = 0.0;   // it comes and goes softly (StillWater)
 uniform sampler2D seen_tex : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 // one look at the picture beside the spot that was met: does the same thing stand there? (soft edges)
@@ -188,7 +189,7 @@ void fragment() {
 #ifdef MIRROR
 			if (PROJECTION_MATRIX[3][3] > 0.5 && foam < 0.7 && high < 1.0) {   // (the photographs of the album are taken with another lens)
 				shown = mirror(VERTEX, SCREEN_UV, bend * vec2(0.22, 0.42), VIEW_MATRIX, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-				shown.a *= mix(0.8, 0.52 + 0.06 * night_glow, smoothstep(0.33, 0.61, eye.y)) * (1.0 - foam) * (1.0 - 0.45 * precipitation) * (1.0 - high) * thin;
+				shown.a *= clear * mix(0.8, 0.52 + 0.06 * night_glow, smoothstep(0.33, 0.61, eye.y)) * (1.0 - foam) * (1.0 - 0.45 * precipitation) * (1.0 - high) * thin;
 				silhouette *= 1.0 - shown.a;
 				open_sky = min(open_sky, 1.0 - shown.a);
 			}
