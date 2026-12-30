@@ -515,6 +515,7 @@ var sitting_back := false         # TV mode: the watcher has sat back (also read
 var web_sample_budget := 560.0    # seconds of music and beds the web build may decode into memory (see WEB above, and web_budget)
 
 var _rng := Luck.dice()            # its own luck: how soon a sound has been read must not change the kampung's
+var _bed_rng := _dice_beside(_rng)   # and the beds' own: one begins when its file has been read, and that must not change which one-shots follow
 var _cache := {}                  # file -> AudioStream (null when missing)
 var _last := {}                   # name -> ticks of the last play
 var _last_take := {}
@@ -1354,6 +1355,12 @@ func mix() -> Dictionary:
 	return {"beds": beds, "music": music, "shots": shots, "ui": ui, "bed_voices": beds.size(), "music_voices": music.size(),
 		"voices": beds.size() + music.size() + shots + ui, "start": _start_peak}
 
+## A second die that goes with the first (the kampung's own count of dice stays as it is).
+static func _dice_beside(first: RandomNumberGenerator) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([first.seed, "beds"])
+	return r
+
 func _layer_step(dt: float) -> void:
 	var amb := AMB_DB + linear_to_db(maxf(1.0e-4, vol_world * lerpf(1.0, SIT_BEDS, _sit)))
 	var sounding := 0
@@ -1392,7 +1399,7 @@ func _layer_step(dt: float) -> void:
 				sounding += 1
 				l.w = minf(l.w, 0.004)   # from next to nothing, however long the frame was: a bed never begins with a step
 				l.p.volume_db = linear_to_db(l.w) + amb + l.db
-				l.p.play(_rng.randf() * l.p.stream.get_length())   # beds never start from the same place twice
+				l.p.play(_bed_rng.randf() * l.p.stream.get_length())   # beds never start from the same place twice
 				_start_peak = maxf(_start_peak, db_to_linear(l.p.volume_db))
 			_loud(l.p, linear_to_db(l.w) + amb + l.db)
 		elif l.p.playing:
