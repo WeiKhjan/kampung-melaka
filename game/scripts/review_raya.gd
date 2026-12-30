@@ -97,6 +97,8 @@ static func strip(m: Node, spec: String, file: String) -> void:
 					print("DBG %d %s %s mode %d at %.2f cue %s cue2 %s hips %s pos %s" % [q, p.u.kind, p.u.anim, p.mode, p.u.at, rg.cue, rg.cue2, rg.skel.get_bone_pose_position(Anim.B.HIPS), p.u.pos])
 			m.rig.zoom = float(s[4]) if s.size() > 4 and s[4] != "" else 3.2
 			m.rig.refresh()
+			if m.arg("says").contains(":"):
+				_speak(m, m.arg("says"))
 			for e in 2 if q > 0 else 8:
 				await RenderingServer.frame_post_draw
 			var im: Image = m.get_viewport().get_texture().get_image()
@@ -124,6 +126,28 @@ static func strip(m: Node, spec: String, file: String) -> void:
 			print("RAYA %s: %d draw calls are the story's" % [s[0], all - bare])
 		out.save_png(file.trim_suffix(".png") + ("" if spec.split(",").size() == 1 else "-%d" % k) + ".png")
 		k += 1
+
+## For a picture: two of them at one of the talks (--says=stir:1: its id, the line that is up; --lang).
+static func _speak(m: Node, spec: String) -> void:
+	var why: FestTalk = m.walk.bubbles.why
+	m.walk.talk_layer.visible = true
+	m.walk.bubbles.clear()
+	why.told.clear()
+	for k in 14:
+		var d := why.find()
+		if d.is_empty():
+			print("bad: nobody here says %s; what they can: %s" % [spec, ", ".join(why.told.keys())])
+			return
+		if str(d["talk"]["id"]) != spec.get_slice(":", 0):
+			why.told[d["key"]] = [m.game.day, Luck.ms() / 1000.0, 1]
+			continue
+		why.begin(d)
+		for n in 200:
+			if why.on.is_empty() or (int(why.on["k"]) == int(spec.get_slice(":", 1)) and float(why.on["shown"]) > 0.9):
+				return
+			run(m, 0.1)
+			m.walk.bubbles.frame(0.1)
+		return
 
 # ---------- --check=raya ----------
 ## The last nights of Ramadan, the morning of Raya and the shares of Haji, each story played from its first to its last

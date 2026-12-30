@@ -786,6 +786,7 @@ const DRUM := Vector2(0.02, 3.42)         # beside the way to the gate
 const SIDE := Vector2(0.7071, -0.7071)    # from the drum to the drummer: across the picture, so that both are seen from the side
 
 class Drum extends Kampung:
+	var stand := RayaNights.DRUM
 	func _init() -> void:
 		super._init()
 		suit = "plain"
@@ -793,7 +794,7 @@ class Drum extends Kampung:
 		patience = 10.0
 		ends = 0.585
 	func build() -> void:
-		var d := RayaNights.DRUM
+		var d := stand
 		mid = Vector3(v.at(d.x + 0.25, d.y).x, 0, v.at(d.x + 0.25, d.y).y)
 		thing(ModelsRaya.mesh("beduk"), d.x, d.y, atan2(RayaNights.SIDE.x, RayaNights.SIDE.y))
 	func stage(c: float, dt: float) -> void:
@@ -805,7 +806,7 @@ class Drum extends Kampung:
 		if dt > 0.0 and u - dt < 0.0:
 			f.sound("beduk", mid)
 		if not Agents.HEADLESS:
-			var q := RayaNights.DRUM + RayaNights.SIDE * (ModelsRaya.DRUM_Z + 0.01)
+			var q := stand + RayaNights.SIDE * (ModelsRaya.DRUM_Z + 0.01)
 			aim("drummer", world(q.x, ModelsRaya.DRUM_Y, q.y), u)
 
 ## The drum tells everybody who could not see it: tomorrow is the feast. It stands before the gate that evening.
@@ -817,14 +818,23 @@ static func drum(f: Festival) -> Festival.Act:
 	a.f = f
 	a.v = f.of(b)
 	var n := Vector2(0.7071, 0.7071)
-	var at := func(along: float, near: float) -> Vector2: return DRUM + SIDE * along + n * near
-	a.solid = [[DRUM, 0.3]]
+	var least := 1e9
+	for d: Vector2 in [DRUM, Vector2(-0.55, 3.75), Vector2(0.35, 4.0), Vector2(2.75, 3.6), Vector2(3.3, 3.75)]:   # beside the way, where trees and walls leave them to be seen
+		var s := 0.0 if d == DRUM else 0.6
+		for along: float in [0.47, 0.0, -0.55]:
+			var q := a.v.at(d.x + SIDE.x * along, d.y + SIDE.y * along)
+			s += veil(f, q) + (0.0 if f.free_at(q) or d == DRUM else 4.0)
+		if s < least:
+			least = s
+			a.stand = d
+	var at := func(along: float, near: float) -> Vector2: return a.stand + SIDE * along + n * near
+	a.solid = [[a.stand, 0.3]]
 	var me: Vector2 = at.call(0.47, 0.0)
-	a.marks = [who("drummer", me, DRUM, "beduk", {"fem": 0, "must": true}), who("old", at.call(-0.55, -0.42), DRUM, "listen", {"old": true, "fem": 0}), who("child", at.call(1.0, 0.24), DRUM, "tm_wait", {"who": "kid"})]
+	a.marks = [who("drummer", me, a.stand, "beduk", {"fem": 0, "must": true}), who("old", at.call(0.42, 1.05), a.stand, "listen", {"old": true, "fem": 0}), who("child", at.call(1.0, 0.24), a.stand, "tm_wait", {"who": "kid"})]
 	if not Prefs.low:
-		a.marks.append(who("wife", at.call(0.72, -0.55), DRUM, "listen", {"fem": 1}))
+		a.marks.append(who("wife", at.call(0.72, -0.55), a.stand, "listen", {"fem": 1}))
 	var end := 5.0 * AnimsRaya.PHRASE
-	a.score = {"drummer": [[0.0, "beduk", {"a": toward(me, DRUM)}], [end - 1.4, "wipe_brow"], [end + 3.0, "talk", {"a": 0.6}]],
+	a.score = {"drummer": [[0.0, "beduk", {"a": toward(me, a.stand)}], [end - 1.4, "wipe_brow"], [end + 3.0, "talk", {"a": 0.6}]],
 		"old": [[0.0, "listen"], [20.0, "cs_nod"], [27.0, "listen"], [end, "talk"]], "child": [[0.0, "tm_wait", {"k": 0.9}], [9.0, "cheer"], [13.0, "tm_wait", {"k": 1.0}], [end, "clap"]], "wife": [[0.0, "listen"], [12.0, "talk"], [18.0, "listen"], [end, "clap"]]}
 	return a
 
