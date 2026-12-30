@@ -36,6 +36,19 @@ static func two(f: Festival) -> Array:
 		return [null, null]
 	return [f.g.agents.by_pid(int(ids[0])), f.g.agents.by_pid(int(ids[1]))]
 
+## Holds these back while others are chosen, and gives them free again: returns those it held.
+static func kept(f: Festival, us: Array) -> Array:
+	var out: Array = []
+	for u: Agents.Unit in us:
+		if u != null and u.director == null:
+			u.director = f
+			out.append(u)
+	return out
+
+static func set_free(us: Array) -> void:
+	for u: Agents.Unit in us:
+		u.director = null
+
 ## A place in a story for one of the couple: the villager in person and in fine clothes; else as it always was.
 static func one(f: Festival, c: String, w: int, more: Dictionary) -> Dictionary:
 	var d := {"fem": w, "own": true, "must": true}
@@ -137,6 +150,10 @@ class Day extends GuestRow.Visits:
 		if k.has("garb") and Outfits.has(str(k["garb"])) and p.extra == "":
 			Chars.redress(p.u.node, f.g.agents._own_kind(p.u), p.u.variant, str(k["garb"]))   # (not in the dress of a trade)
 			_worn.append(p.u)
+	func _ours() -> void:   # whoever is in it in person is not asked for anything else besides
+		var kept := Weddings.kept(f, todo.filter(func(k: Dictionary) -> bool: return k.has("u")).map(func(k: Dictionary) -> Agents.Unit: return k["u"]))
+		super._ours()
+		Weddings.set_free(kept)
 	func start(snap: bool) -> void:
 		super.start(snap)
 		for q: Vector2 in tufts:
@@ -248,7 +265,7 @@ static func party(f: Festival) -> Festival.Act:
 	if c == "melayu":
 		rows.append(FestActs.r(1.62, 0.24, "procession", "", {"it": {"r": "manggar_1"}}))
 	var me := one(f, c, 0, {})
-	rows.append(FestActs.r(1.45, 0.0, "stroll", "wave", me))
+	rows.push_front(FestActs.r(1.45, 0.0, "stroll", "wave", me))   # (first of all: or he might be asked to drum)
 	rows.append(FestActs.r(1.62, -0.24, "stroll", "talk", {"fem": 0}))   # his friend, who has the packets
 	for k in 4:
 		rows.append(FestActs.r(1.98 + (k / 2) * 0.38, -0.2 + (k % 2) * 0.4, "carry", "", {"it": {"both": "offer_tray"}, "who": ["own", "guest"][k % 2], "fem": 1 if k < 2 else -1}))
@@ -260,6 +277,7 @@ static func party(f: Festival) -> Festival.Act:
 	a.rows = rows
 	a.his = his
 	a.hers = hers
+	a.bride = bride
 	a.pace = 0.34
 	a.garb = str(me.get("garb", ""))
 	a.groom = me.get("u")
@@ -271,8 +289,11 @@ class Party extends FestActs.March:
 	var groom: Agents.Unit
 	var his: Game.Bld      # the house he sets out from, and hers
 	var hers: Game.Bld
+	var bride: Agents.Unit
 	func start(snap: bool) -> void:
+		var kept := Weddings.kept(f, [bride])   # she waits for him, and carries no tray in his train
 		super.start(snap)
+		Weddings.set_free(kept)
 		if groom != null and garb != "" and is_instance_valid(groom.node) and groom.director == f:
 			Chars.redress(groom.node, f.g.agents._own_kind(groom), groom.variant, garb)
 		else:

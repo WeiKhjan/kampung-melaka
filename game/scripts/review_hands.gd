@@ -201,7 +201,7 @@ static func _scene(m: Node, id: String) -> void:
 			var man: Agents.Unit = Weddings.two(f)[0]
 			var woman: Agents.Unit = Weddings.two(f)[1]
 			var there := a.parts.map(func(p: Festival.Part) -> Agents.Unit: return p.u)
-			_ok(man != null and there.has(man) and (woman == null or not there.has(woman)), "%s: he comes to her: the groom walks in it, the bride does not" % id)
+			_ok(man != null and there.has(man) and (woman == null or not there.has(woman)), "%s: he comes to her: the groom walks in it, the bride does not (%s)" % [id, "nobody is chosen" if man == null else "he %s, she %s; state %s, ill %.1f, age %d" % ["walks" if there.has(man) else "is not in it", "walks too" if there.has(woman) else "waits", man.state, man.ill, man.age]])
 			var party := a as Weddings.Party
 			var way := party.line[0].distance_to(party.line[party.line.size() - 1])
 			_ok((party.his != null and party.his != party.hers) or f.homes([str(f.events.now["comm"])]).size() < 2, "...and it sets out from another house than hers, %.0f steps from the square" % way)
@@ -257,6 +257,10 @@ static func _scene(m: Node, id: String) -> void:
 			_ok(gifts.size() == row.who.size(), "...and each goes away with something in the hand (%d)" % gifts.size())
 	_ok(trod == 0 and most <= 18, "%s: nobody stands in the things, and no more people than a wedding always had (%d)" % [id, most])
 	_promise(tale, id, seen, turned)
+	if tale is Weddings.Day and str(SCENES[id][0]).begins_with("wedding"):
+		var two := Weddings.two(f).filter(func(u: Agents.Unit) -> bool: return u != null and u.age == 1 and u.ill <= 0.0)
+		var here := [tale.part("groom"), tale.part("bride")].map(func(p: Festival.Part) -> Agents.Unit: return p.u if p != null else null)
+		_ok(two.all(func(u: Agents.Unit) -> bool: return here.has(u) or (id == "henna" and not u.fem)), "%s: the two who marry are in it in person" % id)
 	# it ends, and leaves everybody as they were
 	f._close(a)
 	f.acts.erase(a)
