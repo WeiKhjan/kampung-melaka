@@ -1810,6 +1810,12 @@ func _cull_plants() -> void:
 	if is_inside_tree():
 		_plants.update(get_viewport().get_camera_3d(), sun, SLAB_Y - 0.6)
 
+## Another camera is about to look as well (AlbumEye): the plants it will see stand too, although the player's does not
+## see them. [where it is, which way it looks, how wide (a tangent), how far]; [] = no more.
+func also(eye: Array) -> void:
+	_plants.also = eye
+	_plants.again = true
+
 func _build_plants() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20

@@ -4,7 +4,7 @@ extends RefCounted
 ## milestones), a villager's life page, the name picker, the welcome-back card, and the photograph.
 ## Made anew with every UI.rebuild(), so what must outlive a turn of the screen is static.
 
-const TABS := [["log", "quest"], ["cards", "book"], ["finds", "ikan"], ["goods", "gift"], ["miles", "star"]]
+const TABS := [["log", "quest"], ["cards", "book"], ["finds", "ikan"], ["goods", "gift"], ["miles", "star"], ["album", "camera"]]
 const GROUP_ICON := {"building": "home", "festival": "star", "legend": "book", "wildlife": "tree", "food": "food", "craft": "build", "game": "fun", "people": "people", "history": "map"}
 const MILE_ICON := {"pop": "people", "day": "sun", "kinds": "star", "weddings": "heart", "births": "smile", "meals": "food", "keris": "shield", "trades": "trade",
 	"happy": "smile", "seri": "star", "comm": "harmony", "cards": "book", "goods": "gift", "photos": "camera", "friends": "heart", "errands": "quest", "places": "home", "found": "fd_kembung"}
@@ -20,6 +20,7 @@ var g: Game
 var st: Story
 var btn: Button                   # the book's button in the bottom bar
 var _fresh := -1
+var album: AlbumUI                # the last tab: the album that fills itself
 var _busy := false                # a photograph is being taken
 var _note: PanelContainer
 
@@ -27,6 +28,7 @@ func _init(u: UI) -> void:
 	ui = u
 	g = u.g
 	st = g.story
+	album = AlbumUI.new(u)
 
 ## The kampung's name: the player's, or the place's.
 func title() -> String:
@@ -34,9 +36,10 @@ func title() -> String:
 
 ## Called with the interface's own refresh: the button says when there is something new to read.
 func refresh() -> void:
-	if btn == null or not is_instance_valid(btn) or st.fresh == _fresh:
+	var n := st.fresh + g.album.fresh
+	if btn == null or not is_instance_valid(btn) or n == _fresh:
 		return
-	_fresh = st.fresh
+	_fresh = n
 	btn.text = L.t("book") + (" •" if _fresh > 0 else "")
 	btn.add_theme_color_override("font_color", UI.GOLD if _fresh > 0 else UI.CREAM)
 
@@ -52,11 +55,24 @@ func open(which := "") -> void:
 	ui.sheet_body.add_child(tabs)
 	for t: Array in TABS:
 		var id: String = t[0]
-		var b := ui.ibtn(t[1], func() -> void: open(id), 0 if id == tab else 1, L.t("book_" + id) if w >= 560.0 or id == tab else "", 24)
+		var word := L.t("book_" + id) if w >= 560.0 or id == tab else ""
+		if id == "album" and g.album.fresh > 0 and id != tab:   # a new picture: a dot, and nothing more
+			word += " •" if word != "" else "•"
+		var b := ui.ibtn(t[1], func() -> void:
+			AlbumUI.big = ""
+			AlbumUI.page = -1
+			open(id), 0 if id == tab else 1, word, 24)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if id == "finds":
 			b.icon = ui.tex_of("fd_kembung", 24, true)
 		tabs.add_child(b)
+	if tabs.get_combined_minimum_size().x > w:   # six words are too many here: only the open one says its name
+		for k in TABS.size():
+			if TABS[k][0] != tab:
+				var b := tabs.get_child(k) as Button
+				b.text = "•" if b.text.ends_with("•") else ""
+				if b.text == "":
+					b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.scroll_deadzone = 12
@@ -66,6 +82,11 @@ func open(which := "") -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(list)
 	match tab:
+		"album":
+			var room := ui._sheet_max_h() - 150.0
+			album.show(list, w, room)
+			sc.custom_minimum_size.y = clampf(list.get_combined_minimum_size().y, 160.0, room)
+			refresh()
 		"cards": _cards(list, w)
 		"goods": _goods(list)
 		"finds": _finds(list, w)
@@ -644,6 +665,7 @@ func welcome() -> void:
 	if st.news.is_empty() and gains.is_empty():
 		lines.append(L.t("away_quiet"))
 	ui._card(L.t("welcome_back"), "\n".join(lines), "", gains)
+	album.on_card(ui._card_box, "\n".join(lines), gains.size())
 	g.offline_gain = {}
 	st.news = []
 	st.away = 0.0
