@@ -58,6 +58,8 @@ class Cell:
 		for batch: Batch in groups:
 			batch.show_group(groups[batch], on)
 
+var also: Array = []   # another camera that looks: [where, which way, how wide (a tangent), how far] (Terrain.also)
+var again := false     # ...has come or gone: look at every cell once more
 var _batches := {}
 var _cells := {}
 var _last := Transform3D()
@@ -120,8 +122,9 @@ func update(cam: Camera3D, sun: DirectionalLight3D, floor_y: float) -> void:
 	var cast := -sun.global_basis.z / sun.global_basis.z.y if sun.shadow_enabled else Vector3.ZERO
 	var shadow := Vector2(cast.dot(x), cast.dot(y))
 	# Pad by the movement allowed between scans, including the changing sun angle.
-	if view.basis.is_equal_approx(_last.basis) and view.origin.distance_to(_last.origin) + half.distance_to(_half) < PAN and shadow.distance_to(_shadow) < SUN:
+	if not again and view.basis.is_equal_approx(_last.basis) and view.origin.distance_to(_last.origin) + half.distance_to(_half) < PAN and shadow.distance_to(_shadow) < SUN:
 		return
+	again = false
 	_last = view
 	_half = half
 	_shadow = shadow
@@ -132,6 +135,9 @@ func update(cam: Camera3D, sun: DirectionalLight3D, floor_y: float) -> void:
 	var vertical := Vector2(x.y, y.y)
 	var spread := (vertical + shadow).abs() - vertical.abs()
 	for cell: Cell in _cells.values():
+		if not also.is_empty() and _also(cell.bounds):
+			cell.show(true)
+			continue
 		var extent := cell.bounds.size * 0.5
 		var offset := cell.bounds.get_center() - view.origin
 		var height := cell.bounds.end.y - floor_y
@@ -148,3 +154,9 @@ func update(cam: Camera3D, sun: DirectionalLight3D, floor_y: float) -> void:
 		var lo := (center - radius).min(end - reach)
 		var hi := (center + radius).max(end + reach)
 		cell.show(lo.x <= 0.0 and hi.x >= 0.0 and lo.y <= 0.0 and hi.y >= 0.0)
+
+func _also(box: AABB) -> bool:
+	var to: Vector3 = box.get_center() - also[0]
+	var deep: float = to.dot(also[1])
+	var r := box.size.length() * 0.5
+	return deep > -r and deep < float(also[3]) and (to - (also[1] as Vector3) * deep).length() < deep * float(also[2]) + r + 1.0

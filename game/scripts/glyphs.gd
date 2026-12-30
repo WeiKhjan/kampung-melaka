@@ -39,6 +39,7 @@ const NAMES := [
 	"walk", "chat", "sit", "cat",
 	"book", "order", "tuak",
 	"garb", "undo", "axe",
+	"left",
 ]
 
 static var _cache := {}
@@ -530,6 +531,8 @@ static func _sketch(p: Pen, name: String, col: Color) -> void:
 			p.pl([6, 9.5, 12, 15.5, 18, 9.5], k, 2.5)
 		"right":
 			p.pl([9.5, 6, 15.5, 12, 9.5, 18], k, 2.5)
+		"left":
+			p.pl([14.5, 6, 8.5, 12, 14.5, 18], k, 2.5)
 		"dot":
 			p.d(12, 12, 4.0, k)
 		"info":

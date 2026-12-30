@@ -13,10 +13,13 @@ global uniform float wetness;
 global uniform float fine_detail;   // 0 in the Saver setting: skips the weathering that costs extra noise
 global uniform vec4 season;        // the year (scripts/year.gd): x wet months, y dry months, z flowers out for a feast
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;   // G = lamplight (scripts/look.gd)
+uniform sampler2D dusk_map : repeat_disable, filter_linear, hint_default_white;    // how much of that lamplight is lit already (scripts/day_lamps.gd)
+uniform sampler2D lit_map : repeat_disable, filter_nearest, hint_default_white;    // R: the lamps of the building that stands here
 uniform float map_size = 48.0;   // tiles along one side of the land, set by Look
 varying flat float v_mat;
 varying flat vec3 v_rim;   // kind of flat face (1 rectangle, 2 strip, 3 disc; 0 = not flat), its size along u and v
 varying flat float v_id;   // 0..1, one number per building: no two roofs have weathered alike
+varying flat float v_night; // how far the lamps burn: night_glow, and 0 in a house whose lamps nobody has lit yet
 varying float v_lamp;      // lamplight reaching this spot from the houses around it
 varying vec3 v_wp;      // world position before the wind moves it, so patterns never swim
 #ifdef SEE_HOLE
@@ -90,7 +93,8 @@ void vertex() {
 	}
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_id = hash21(floor(NODE_POSITION_WORLD.xz * 4.0 + 0.5) * 0.37 + 1.7);
-	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / map_size, 0.0).g * night_glow : 0.0;
+	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / map_size, 0.0).g * textureLod(dusk_map, v_wp.xz / map_size, 0.0).r * night_glow : 0.0;
+	v_night = night_glow > 0.01 && UV2.x > 5.5 && UV2.x < 6.5 ? night_glow * textureLod(lit_map, v_wp.xz / map_size, 0.0).r : night_glow;
 	float sway = 1.0 - COLOR.a;
 	if (sway > 0.002) {
 		// gusts roll across the island; leaves flutter a little on top
@@ -107,7 +111,7 @@ void vertex() {
 void fragment() {
 #ifdef SEE_HOLE
 	float brim = 1.0;      // the cut edge stands in a soft shade, so that it reads as a cut and not as a hole
-	if (see_at.w > 0.0) {
+	if (see_at.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {   // (for the player's own flat view: not in the photographs of the album, which are taken from elsewhere)
 		vec3 sv = v_wp - see_at.xyz;
 		float along = dot(sv, see_dir);
 		float off = length(sv - see_dir * along);
@@ -747,12 +751,12 @@ void fragment() {
 				panel *= 1.0 - blind * seen(14.0, px) * 0.38 * smoothstep(0.67, 1.0, fract(uv.y * 14.0));
 			}
 			c = mix(vec3(0.09, 0.15, 0.17), c * 0.48, light + (1.0 - light) * blind) * panel;
-			em = warm * panel * mix(0.045 + 0.13 * light, (1.5 + 2.6 * light) * fl * (0.72 + 0.5 * room), night_glow);
+			em = warm * panel * mix(0.045 + 0.13 * light, (1.5 + 2.6 * light) * fl * (0.72 + 0.5 * room), v_night);
 		} else {
-			em = warm * mix(0.16, 3.0 * fl, night_glow) * mix(1.12, 0.86, smoothstep(0.0, 0.4, uv.y));
+			em = warm * mix(0.16, 3.0 * fl, v_night) * mix(1.12, 0.86, smoothstep(0.0, 0.4, uv.y));
 			c *= 0.42;
 		}
-		rough = 0.35; spec = 0.4; shine = 0.18 * (1.0 - night_glow);
+		rough = 0.35; spec = 0.4; shine = 0.18 * (1.0 - v_night);
 	} else if (m == 7) { // fire: licking upwards while fire_on (see Fx: a workplace with nothing to do lets it go out)
 		float fl = vnoise(vec2(uv.x * 9.0 + v_wp.x * 5.0, uv.y * 7.0 - TIME * 5.0));
 		float beat = 0.85 + 0.3 * vnoise(vec2(TIME * 7.0, v_wp.x + v_wp.z));

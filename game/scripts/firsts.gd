@@ -17,7 +17,7 @@ const ALSO := {"relau": "relau"}
 
 const QUIET := ["serat", "kain"]   # the steps on the way to dyed cloth: nothing is said of them
 
-const MOVES := ["sledge", "raft"]   # the first trip of a buffalo sledge, the first log raft (Moving): told the same way
+const MOVES := ["sledge", "raft", "dress"]   # the first trip of a buffalo sledge, the first log raft (Moving), the first set of clothes from the stall (ClothStall): told the same way
 
 var g: Game
 var seen := {}   # good -> true
