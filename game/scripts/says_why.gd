@@ -914,7 +914,7 @@ const TALKS := {
 	"wedding_eve": [
 		{"id": "henna", "see": ["=henna_dish"], "who": "kh", "say": [
 			["她手心里绿绿的是什么？", "What's that green on her palms?", "Apa yang hijau di tapak tangannya itu?"],
-			["是捣碎的指甲花叶。明天洗掉，手就红红的，人人都知道她是新娘。", "Pounded henna leaves. By tomorrow her hands are red, and all can see she's the bride.", "Daun inai yang ditumbuk. Esok merahlah tangannya, tanda dia pengantin."],
+			["是捣碎的指甲花叶。明天洗掉，手就红红的，人人都知道她是新娘。", "Pounded henna. Tomorrow her hands are red, and all can see she's the bride.", "Daun inai yang ditumbuk. Esok merahlah tangannya, tanda dia pengantin."],
 		]},
 		{"id": "one_by_one", "see": ["hd_pillow"], "say": [
 			["为什么要一个一个来抹？", "Why does each of them put on a little?", "Kenapa setiap orang calit sedikit?"],
@@ -978,7 +978,7 @@ const TALKS := {
 		]},
 		{"id": "the_pua", "see": ["=pua_folded", "=pua_worn"], "say": [
 			["披在他们肩上的是什么布？", "What cloth is that round their shoulders?", "Kain apa yang disangkut di bahu mereka?"],
-			["是 pua kumbu，家里的女人一根线一根线织的。大事才拿出来。", "A pua kumbu. The women of the house wove it thread by thread. It's for great days.", "Pua kumbu. Orang perempuan di rumah menenunnya. Untuk hari besar sahaja."],
+			["是 pua kumbu，家里的女人一根线一根线织的。大事才拿出来。", "A pua kumbu. The women of the house wove it thread by thread. It's for great days.", "Pua kumbu, tenunan orang perempuan rumah ini. Untuk hari besar."],
 		]},
 	],
 	"wedding_kadazan": [
@@ -1019,7 +1019,7 @@ const TALKS := {
 		]},
 		{"id": "some_do_not", "say": [
 			["家家都这样庆祝吗？", "Does every family do it this way?", "Semua keluarga buat begini?"],
-			["各家不同。有的只请邻居吃一顿饭，娃娃一样有福。", "No, it differs. Some just share a meal with the neighbours. The child is as well loved.", "Lain keluarga, lain caranya. Ada yang cukup menjamu jiran."],
+			["各家不同。有的只请邻居吃一顿饭，娃娃一样有福。", "No, it differs. Some just share a meal, and the child is as well loved.", "Lain keluarga, lain caranya. Ada yang cukup menjamu jiran."],
 		]},
 	],
 	"birth_india": [
@@ -1045,7 +1045,7 @@ const TALKS := {
 	"birth_kadazan": [
 		{"id": "one_lock", "see": ["=shell_bowl"], "who": "kh", "say": [
 			["奶奶为什么剪下一撮头发？", "Why does Grandmother cut one lock?", "Kenapa nenek gunting sejemput rambut?"],
-			["第一次剪发，全家都要在。头发收在椰壳里，不能乱丢。", "It's the first haircut, and all should be there. The lock is kept in a shell, not thrown away.", "Gunting rambut pertama, semua mesti ada. Rambutnya disimpan dalam tempurung."],
+			["第一次剪发，全家都要在。头发收在椰壳里，不能乱丢。", "It's the first haircut, so we're all here. The lock is kept in a shell.", "Gunting rambut pertama, semua mesti ada. Rambutnya disimpan dalam tempurung."],
 		]},
 	],
 	"birth": [
