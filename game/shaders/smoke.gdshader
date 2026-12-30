@@ -14,7 +14,7 @@ uniform sampler2D lit_map : repeat_disable, filter_nearest, hint_default_white; 
 uniform float map_size = 64.0;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 // kinds:                    incense                     steam                       hearth                      furnace
-const vec4 SHAPE[4] = vec4[](vec4(0.016, 0.13, 1.00, 0.85), vec4(0.055, 0.17, 0.55, 0.55), vec4(0.075, 0.46, 1.75, 0.60), vec4(0.085, 0.42, 1.55, 0.80));   // half width at the foot and at the top, height, how thick
+const vec4 SHAPE[4] = vec4[](vec4(0.02, 0.17, 1.00, 1.15), vec4(0.06, 0.19, 0.55, 0.85), vec4(0.085, 0.46, 1.75, 0.95), vec4(0.10, 0.44, 1.55, 1.05));   // half width at the foot and at the top, height, how thick
 const vec4 MOVE[4] = vec4[](vec4(0.40, 0.10, 0.20, 0.0), vec4(0.60, 0.09, 0.22, 0.0), vec4(0.36, 0.07, 0.42, 0.10), vec4(0.44, 0.06, 0.42, 0.22));      // how fast, how far it sways, how far it leans, how much of the fire shows at night
 const vec3 SHADE[4] = vec3[](vec3(0.93, 0.95, 1.0), vec3(1.0, 1.0, 0.99), vec3(0.80, 0.83, 0.88), vec3(0.50, 0.48, 0.47));
 varying flat int kind;
@@ -61,12 +61,13 @@ void fragment() {
 		// two fine threads that wind about each other, part, fray and dissolve
 		float n1 = texture(noise_tex, vec2(own * 0.137, h * 0.34 * reach - rise * 0.15)).r - 0.5;
 		float n2 = texture(noise_tex, vec2(own * 0.311 + u * 0.06, h * 0.62 * reach - rise * 0.24)).r;
-		float fine = (0.0045 + 0.026 * h * h) / half_wide;    // as thin as a thread below, a veil above
+		float fine = (0.006 + 0.036 * h * h) / half_wide;    // as thin as a thread below, a veil above
+		fine = max(fine, fwidth(u) * 0.8);                   // (never thinner than a point of the screen: it would break up)
 		float d1 = (u - n1 * 2.2 * h) / fine;
 		float d2 = (u + n1 * 1.5 * h + (n2 - 0.5) * 1.3 * h) / (fine * 1.5);
 		a = 0.85 * exp(-d1 * d1) + 0.55 * smoothstep(0.08, 0.35, h) * exp(-d2 * d2);
-		a += 0.16 * smoothstep(0.2, 0.6, h) * smoothstep(0.42, 0.7, n2) * (1.0 - u * u);
-		a *= mix(1.0, 0.45, smoothstep(0.0, 0.7, h)) * (1.0 - smoothstep(0.4, 1.0, h + (n2 - 0.5) * 0.4));
+		a += 0.3 * smoothstep(0.12, 0.5, h) * smoothstep(0.36, 0.66, n2) * (1.0 - u * u);
+		a *= mix(1.0, 0.6, smoothstep(0.0, 0.7, h)) * (1.0 - smoothstep(0.45, 1.0, h + (n2 - 0.5) * 0.4));
 		body = n2;
 	} else {
 		// billows: noise bent by noise, carried upward, eaten away toward the edge and the top

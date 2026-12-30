@@ -190,8 +190,8 @@ func hearth(b: Game.Bld, t: float) -> float:
 		var night := smoothstep(0.6, 0.68, t) * (1.0 - smoothstep(0.93, 0.98, t))
 		var more := 0.25 if _feast else 0.0
 		if _burns.get(b.uid, false):   # incense: most of it morning and evening, a stick or two through the night
-			return minf(1.0, lerpf(lerpf(0.6, 0.95, meal(t)), 0.35, night) + more)
-		return minf(1.0, lerpf(lerpf(0.55, 0.95, meal(t)), 0.12, night) + more)
+			return minf(1.0, lerpf(lerpf(0.85, 1.0, meal(t)), 0.55, night) + more)
+		return minf(1.0, lerpf(lerpf(0.75, 1.0, meal(t)), 0.15, night) + more)
 	if b.res <= 0:
 		return 0.0
 	var a := (t if t > 0.5 else t + 1.0) - (float(MORNING[0]) + float(MORNING[1]) * own(b, 1))
