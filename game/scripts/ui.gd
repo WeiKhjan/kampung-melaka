@@ -283,9 +283,9 @@ func num(v: float) -> String:
 	if n >= 1000000:
 		return "%.1fM" % (floorf(n / 100000.0) / 10.0)   # (never more than there is)
 	if n >= 100000:
-		return "%.0fk" % (n / 1000.0)
+		return "%dk" % int(n / 1000.0)
 	if n >= 10000:
-		return "%.1fk" % (n / 1000.0)
+		return "%.1fk" % (floorf(n / 100.0) / 10.0)
 	return str(n)
 
 ## Makes any control answer a tap (not a swipe). With `scrolls` the press is also passed on, so that a list of
