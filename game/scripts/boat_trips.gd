@@ -138,6 +138,7 @@ class Mem:
 	var cross := false        # their way leads across (Unit.ride): not borrowed, they keep their errand
 	var to: Game.Bld          # ...to this landing
 	var resume := 0           # ...and from there on with this point of their way
+	var way := PackedVector2Array()   # ...as it was when they came to the pier: another one by now is taken up afresh
 	var me := false           # the player's own villager (Walk)
 	var pier: Game.Bld        # the landing they wait at
 	var leave := false        # wants out at the next landing the boat touches
@@ -1114,7 +1115,7 @@ func _ours(m: Mem) -> bool:
 	if m.me:
 		return u.led
 	if m.cross:
-		return u.ride == self
+		return u.ride == self and u.director == null   # (called to a funeral or the like by now: not two at once)
 	return u.director == self and u.ill <= 0.0
 
 ## Lets somebody go: home a little happier if they had their ride (`well`), or simply back into their day.
@@ -1160,6 +1161,7 @@ func _drop(m: Mem, well: bool) -> void:
 	if m.cross:
 		u.ride = null
 		u.worn = ""
+		u.lift = 0.0   # (the pier bears them as any floor does, Agents._floor: with its height kept they went on through the air behind it)
 		if not well:
 			_passed[u.get_instance_id()] = _clock + 40.0
 			if not wet and m.waited > 0.0:
@@ -1256,6 +1258,7 @@ func _crossers() -> void:
 		m.cross = true
 		m.to = to
 		m.resume = resume
+		m.way = u.path.duplicate()
 		m.st = "to_spot"
 		m.tempo = 1.0
 		u.ride = self
@@ -1698,7 +1701,10 @@ func _ashore(_bt: Boat, m: Mem) -> void:
 	var u := m.u
 	astray += int(_pier_of(u.pos) != m.to)
 	_drop(m, true)
-	if m.resume > 0 and m.resume < u.path.size():
+	if u.path != m.way:   # (given another errand on the way over, or fallen ill: from here, not from out on the water)
+		if u.pi < u.path.size():
+			g.agents.go(u, u.path[u.path.size() - 1])
+	elif m.resume > 0 and m.resume < u.path.size():
 		u.pi = m.resume
 
 # ---------- as it is seen ----------
