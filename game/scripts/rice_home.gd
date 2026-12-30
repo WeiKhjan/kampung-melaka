@@ -87,7 +87,8 @@ class Evening extends ActMarch.Way:
 	var side := 1.0                 # to which side of the screen they set out from home
 	var fore := 1.0                 # on which side of the field the head of the file stops
 	var fallen: Array[Vector2] = []
-	var stalks: MultiMesh           # the seven
+	var stalks: MultiMesh           # the seven...
+	var seven: Array[Vector3] = []  # ... and where each is (for the check: without a screen the mesh does not say)
 	var ears: MultiMesh             # what is picked up
 	var tie: MeshInstance3D
 	var basket: MeshInstance3D
@@ -316,6 +317,7 @@ class Evening extends ActMarch.Way:
 			return AnimsRice.HELD.lerp(Vector3(0.012, 0.335, 0.155), smoothstep(LIFT, LIFT + 1.4, c - when("field", 0.0)) * (1.0 - smoothstep(LIFT + 3.2, LIFT + 4.4, c - when("field", 0.0))))
 		return AnimsRice.BORNE.lerp(AnimsRice.HELD, smoothstep(-3.2, -2.4, c - when("bin", LAY)))
 	func _seven(c: float) -> void:
+		seven.resize(7)
 		var b := part("B")
 		var fc := c - when("field", 0.0)
 		var bc := c - when("bin", 0.0)
@@ -339,6 +341,7 @@ class Evening extends ActMarch.Way:
 				var lie := Transform3D(Basis(Vector3.UP, PI * 0.25 + 0.1 * (k - 3)) * Basis(Vector3.RIGHT, 1.35), q)
 				xf = xf.interpolate_with(lie, l)
 			stalks.set_instance_transform(k, xf)
+			seven[k] = xf.origin
 		var tied := smoothstep(TIE + 0.6, TIE + 2.2, fc)
 		tie.visible = tied > 0.0 and b != null
 		if tie.visible:

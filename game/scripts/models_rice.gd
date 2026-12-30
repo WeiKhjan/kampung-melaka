@@ -196,7 +196,7 @@ const JAR := 1.04
 const JAR_TOP := 0.292 * JAR
 const STRAW_R := 0.235        # how far from the middle of the jar the mouth end of a straw is...
 const STRAW_Y := 0.332        # ... and how high
-const SEATS: Array[float] = [-2.62, -1.57, -0.34]     # where the three sit round it: angle from +x towards +z
+const SEATS: Array[float] = [-2.36, -1.5, -0.34]     # where the three sit round it: angle from +x towards +z
 
 static func jar(b: MB) -> void:
 	ModelsBorneo._tajau(b, 0, 0.012, 0, JAR, Color(0.42, 0.25, 0.14), 0, true)

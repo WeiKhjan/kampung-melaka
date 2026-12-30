@@ -59,6 +59,10 @@ static func check(m: Node) -> void:
 		await _mat(m, g, f)
 		print("FEAST all well" if bad.is_empty() else "FEAST %d wrong" % bad.size())
 		return
+	if m.arg("only") == "rice":
+		await ReviewRice.check(m, _ok)
+		print("FEAST all well" if bad.is_empty() else "FEAST %d wrong" % bad.size())
+		return
 	if m.arg("only") == "":   # (--only=tamil: the stories of the Tamil feasts alone, while working on them)
 		await _decor(m, g, f)
 		await _scenes(m, g, f)
@@ -70,6 +74,7 @@ static func check(m: Node) -> void:
 	_child(g)
 	await _ghost(m, g, f)
 	await _mat(m, g, f)
+	await ReviewRice.check(m, _ok)
 	print("FEAST all well" if bad.is_empty() else "FEAST %d wrong: %s" % [bad.size(), ", ".join(bad)])
 
 ## The lamps before a house go with it.
