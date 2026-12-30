@@ -22,7 +22,7 @@ extends RefCounted
 ##     28 people use 140: with the workshops about 200. Enough: no home goes short (the emptiest jar never had less
 ##     than nine tenths of a day in it, whatever the luck of the run), and the jars hold more after five days than before.
 ##     60 people use 300: with the workshops 360, half as much again as one Well gives. Homes go short from the
-##     second or third day; the workshops do not. A second Well is wanted from about 30 people, a third from about 80.
+##     second to the fourth day; the workshops do not. A second Well is wanted from about 30 people, a third from about 80.
 ##
 ## WHERE THE WATER COMES FROM: the nearest of
 ##   - a Well with water lying at it (its pile, SiteStock): taken straight from there, counted as a "short" load;
