@@ -1487,7 +1487,7 @@ static func turtle(b: MB, rng: RandomNumberGenerator) -> void:
 		b.box(0.15, 0.014, 0.06, s * 0.17, 0.004, 0.1, skin, MB.LEATHER, Vector3(0, -s * 0.6, 0))
 		b.box(0.08, 0.012, 0.045, s * 0.13, 0.004, -0.15, skin, MB.LEATHER, Vector3(0, s * 0.7, 0))
 	for k in 5:   # the drag marks it left coming up
-		b.box(0.22, 0.004, 0.02, _r(rng, -0.02, 0.02), 0.002, -0.3 - 0.11 * k, _g("d9caa4"), MB.COL)
+		b.box(0.22, 0.004, 0.02, _r(rng, -0.02, 0.02), 0.002, -0.3 - 0.11 * k, _g("d9caa4"), MB.EARTH)
 
 ## What is left of a temple of old Kedah: a brick plinth, the stump of the sanctuary, the stone feet of the pillars
 ## that carried a hall before it. w, d: the ground it covers; great: the chief temple, with a sanctuary to walk round.

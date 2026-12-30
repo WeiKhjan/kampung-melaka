@@ -38,10 +38,10 @@ static func _v(a: Array) -> PackedVector3Array:
 
 ## Half a durian lying open: the husk, its pale lining and the pods of flesh.
 static func _half(b: MB, p: Vector3, r: float, turn: float) -> void:
-	b.sph(r, p.x, p.y + r * 0.1, p.z, HUSK.darkened(0.1), MB.COL, Vector3(1.25, 0.5, 0.9), 7, 3)
+	b.sph(r, p.x, p.y + r * 0.1, p.z, HUSK.darkened(0.1), MB.PEEL, Vector3(1.25, 0.5, 0.9), 7, 3)
 	for k in 9:
 		var a := k * 0.7 + turn
-		b.cyl(0.0, r * 0.26, r * 0.36, p.x + cos(a) * r * 1.12, p.y + r * 0.12, p.z + sin(a) * r * 0.8, HUSK.lightened(0.1), MB.COL, 3, Vector3(0.5 * sin(a), 0, -0.5 * cos(a)), 0.4)
+		b.cyl(0.0, r * 0.26, r * 0.36, p.x + cos(a) * r * 1.12, p.y + r * 0.12, p.z + sin(a) * r * 0.8, HUSK.lightened(0.1), MB.PEEL, 3, Vector3(0.5 * sin(a), 0, -0.5 * cos(a)), 0.4)
 	b.sph(r * 0.9, p.x, p.y + r * 0.36, p.z, Color(0.95, 0.91, 0.76), MB.COL, Vector3(1.2, 0.3, 0.84), 7, 3)
 	for k in 3:
 		b.sph(r * 0.36, p.x + (k - 1) * r * 0.66, p.y + r * 0.48, p.z + 0.004 * (k % 2), FLESH, MB.COL, Vector3(1, 0.7, 1.25), 6, 4)
@@ -61,7 +61,7 @@ static func _durian_heap(b: MB) -> void:
 
 static func _strip(b: MB, a: Vector2, c: Vector2, w: float, z := 0.0, col := DARK) -> void:
 	var n := (c - a).orthogonal().normalized() * w * 0.5
-	b.extrude(PackedVector2Array([a - n, c - n, c + n, a + n]), 0.003, 0, 0, z, col, MB.COL, Vector3.ZERO, 0.0)
+	b.extrude(PackedVector2Array([a - n, c - n, c + n, a + n]), 0.003, 0, 0, z, col, MB.LEATHER, Vector3.ZERO, 0.0)
 
 ## A shadow puppet, flat, looking to the right; y = 0 is where it is stuck into the banana stem.
 ## 0 a slender prince, 1 a heavy ogre, 2 the tree of life that opens and closes the play.
@@ -70,7 +70,7 @@ static func _puppet(b: MB, k: int, z := 0.0, s := 1.0, x := 0.0, y := 0.0, flip 
 		var o := PackedVector2Array()
 		for q: Vector2 in pts:
 			o.append(Vector2(x + q.x * s * flip, y + q.y * s))
-		b.extrude(o, 0.003, 0, 0, z, DARK, MB.COL, Vector3.ZERO, 0.0)
+		b.extrude(o, 0.003, 0, 0, z, DARK, MB.LEATHER, Vector3.ZERO, 0.0)
 	var ln := func(a: Vector2, c: Vector2, w: float) -> void:
 		_strip(b, Vector2(x + a.x * s * flip, y + a.y * s), Vector2(x + c.x * s * flip, y + c.y * s), w * s, z)
 	ln.call(Vector2(0, -0.06), Vector2(0, 0.06), 0.008)
@@ -101,16 +101,16 @@ static func _puppet(b: MB, k: int, z := 0.0, s := 1.0, x := 0.0, y := 0.0, flip 
 ## 1.6 wide; the audience is at z > 0.
 static func _kelir(b: MB) -> void:
 	for x: float in [-0.74, 0.74]:
-		b.tube(_v([Vector3(x, 0, 0), Vector3(x, 1.0, 0)]), 0.022, BAMBOO, MB.WOOD, 6)
-		b.tube(_v([Vector3(x, 0, -0.62), Vector3(x, 0.86, -0.62)]), 0.02, BAMBOO, MB.WOOD, 6)
-		b.tube(_v([Vector3(x, 0.98, 0.02), Vector3(x, 0.84, -0.64)]), 0.016, BAMBOO, MB.WOOD, 5)
-	b.tube(_v([Vector3(-0.78, 0.86, 0), Vector3(0.78, 0.86, 0)]), 0.018, BAMBOO, MB.WOOD, 6)
-	b.tube(_v([Vector3(-0.78, 0.2, 0), Vector3(0.78, 0.2, 0)]), 0.018, BAMBOO, MB.WOOD, 6)
+		b.tube(_v([Vector3(x, 0, 0), Vector3(x, 1.0, 0)]), 0.022, BAMBOO, MB.BAMBOO, 6)
+		b.tube(_v([Vector3(x, 0, -0.62), Vector3(x, 0.86, -0.62)]), 0.02, BAMBOO, MB.BAMBOO, 6)
+		b.tube(_v([Vector3(x, 0.98, 0.02), Vector3(x, 0.84, -0.64)]), 0.016, BAMBOO, MB.BAMBOO, 5)
+	b.tube(_v([Vector3(-0.78, 0.86, 0), Vector3(0.78, 0.86, 0)]), 0.018, BAMBOO, MB.BAMBOO, 6)
+	b.tube(_v([Vector3(-0.78, 0.2, 0), Vector3(0.78, 0.2, 0)]), 0.018, BAMBOO, MB.BAMBOO, 6)
 	b.gable(1.8, 0.2, 0.95, 0, 0.96, -0.3, Color(0.62, 0.52, 0.32), false, 0.0, MB.THATCH)
 	b.box(1.44, 0.62, 0.006, 0, 0.22, 0, Color(1.0, 0.9, 0.66), MB.GLOW)   # the cloth, lit from behind
 	b.box(1.46, 0.04, 0.012, 0, 0.82, 0, Color(0.6, 0.12, 0.1), MB.SONGKET)
 	b.box(1.46, 0.035, 0.012, 0, 0.2, 0, Color(0.6, 0.12, 0.1), MB.SONGKET)
-	b.tube(_v([Vector3(-0.72, 0.17, -0.06), Vector3(0.72, 0.17, -0.06)]), 0.04, Color(0.66, 0.72, 0.4), MB.COL, 7)   # the banana stem
+	b.tube(_v([Vector3(-0.72, 0.17, -0.06), Vector3(0.72, 0.17, -0.06)]), 0.04, Color(0.66, 0.72, 0.4), MB.PEEL, 7)   # the banana stem
 	# the lamp, hung behind the middle of the cloth
 	b.tube(_v([Vector3(0, 0.9, -0.2), Vector3(0, 0.62, -0.2)]), 0.004, DARK, MB.COL, 3)
 	b.lathe(PackedVector2Array([Vector2(0.004, 0), Vector2(0.035, 0.012), Vector2(0.045, 0.03), Vector2(0.03, 0.034)]), 0, 0.585, -0.2, BRASS, MB.GOLD, 8)
@@ -138,8 +138,8 @@ static func _ring(b: MB) -> void:
 	for q in 4:
 		var x := 1.2 * (1 if q % 2 == 1 else -1)
 		var z := 1.2 * (1 if q > 1 else -1)
-		b.tube(_v([Vector3(x, 0, z), Vector3(x, 0.78, z)]), 0.022, BAMBOO, MB.WOOD, 6)
-		b.cyl(0.04, 0.02, 0.06, x, 0.78, z, Color(0.3, 0.22, 0.16), MB.COL, 7)
+		b.tube(_v([Vector3(x, 0, z), Vector3(x, 0.78, z)]), 0.022, BAMBOO, MB.BAMBOO, 6)
+		b.cyl(0.04, 0.02, 0.06, x, 0.78, z, Color(0.3, 0.22, 0.16), MB.WOOD, 7)
 		b.sph(0.045, x, 0.86, z, Color(1.0, 0.56, 0.14), MB.FIRE, Vector3(0.8, 1.6, 0.8), 6, 4)
 	for q in 3:   # the side toward the onlookers in front is left open
 		var a: Vector3 = [Vector3(-1.2, 0.62, -1.2), Vector3(-1.2, 0.62, -1.2), Vector3(1.2, 0.62, -1.2)][q]
@@ -176,7 +176,7 @@ static func _tikar(b: MB, w: float, d: float) -> void:
 
 ## A torch of dry palm leaves on a stake stuck in the bank, to bring the fish to the light.
 static func _suluh(b: MB) -> void:
-	b.tube(_v([Vector3(0, 0, 0), Vector3(0.012, 0.2, 0), Vector3(0.03, 0.36, 0)]), 0.009, BAMBOO.darkened(0.25), MB.WOOD, 5)
+	b.tube(_v([Vector3(0, 0, 0), Vector3(0.012, 0.2, 0), Vector3(0.03, 0.36, 0)]), 0.009, BAMBOO.darkened(0.25), MB.BAMBOO, 5)
 	b.cyl(0.03, 0.014, 0.07, 0.034, 0.34, 0, Color(0.45, 0.33, 0.16), MB.THATCH, 7, Vector3(0, 0, -0.1))
 	b.cyl(0.0, 0.03, 0.1, 0.04, 0.4, 0, Color(1.0, 0.62, 0.2), MB.FIRE, 7)
 	b.cyl(0.0, 0.016, 0.07, 0.04, 0.42, 0, Color(1.0, 0.9, 0.5), MB.GLOW, 6)
@@ -193,7 +193,7 @@ static func _bakul(b: MB) -> void:
 static func _api(b: MB) -> void:
 	for k in 7:
 		var a := k * TAU / 7.0
-		b.sph(0.034, cos(a) * 0.13, 0.012, sin(a) * 0.13, Color(0.42, 0.4, 0.38).lightened(0.1 * (k % 2)), MB.COL, Vector3(1.2, 0.7, 1.0), 6, 4, 0.3, k)
+		b.sph(0.034, cos(a) * 0.13, 0.012, sin(a) * 0.13, Color(0.42, 0.4, 0.38).lightened(0.1 * (k % 2)), MB.DRESSED, Vector3(1.2, 0.7, 1.0), 6, 4, 0.3, k)
 	for k in 3:
 		var a := k * TAU / 3.0 + 0.4
 		b.cyl(0.016, 0.02, 0.2, cos(a) * 0.035, 0.025, sin(a) * 0.035, Color(0.24, 0.15, 0.09), MB.WOOD, 6, Vector3(1.2 * cos(a), 0, 1.2 * sin(a)))
@@ -201,7 +201,7 @@ static func _api(b: MB) -> void:
 	b.cyl(0.0, 0.06, 0.2, 0, 0.03, 0, Color(1.0, 0.55, 0.14), MB.FIRE, 7)
 	b.cyl(0.0, 0.035, 0.13, 0.02, 0.05, 0.01, Color(1.0, 0.86, 0.4), MB.GLOW, 6)
 	for k in 2:
-		b.sph(0.022, -0.06 + k * 0.1, 0.02, 0.07 - k * 0.02, Color(0.36, 0.24, 0.14), MB.COL, Vector3(2.0, 0.8, 0.9), 6, 4)
+		b.sph(0.022, -0.06 + k * 0.1, 0.02, 0.07 - k * 0.02, Color(0.36, 0.24, 0.14), MB.PEEL, Vector3(2.0, 0.8, 0.9), 6, 4)
 	for sgn: float in [-1.0, 1.0]:
-		b.tube(_v([Vector3(sgn * 0.2, 0, 0.05), Vector3(sgn * 0.08, 0.12, 0.02)]), 0.005, BAMBOO, MB.WOOD, 4)
+		b.tube(_v([Vector3(sgn * 0.2, 0, 0.05), Vector3(sgn * 0.08, 0.12, 0.02)]), 0.005, BAMBOO, MB.BAMBOO, 4)
 		b.sph(0.018, sgn * 0.085, 0.12, 0.02, Color(0.86, 0.68, 0.3), MB.COL, Vector3(1.5, 0.9, 0.9), 6, 4)

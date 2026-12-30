@@ -469,6 +469,64 @@ void fragment() {
 			c = mix(c, c * 1.3 + 0.05, dotted * 0.45);
 			g = vec2(cheek - 0.5, bloom - 0.5) * 0.16;
 			rough = 0.36; spec = 0.45; shine = 0.16; rim = 0.3;
+		} else if (m == 40) { // trodden earth, garden soil, sand: crumbs and grit, a pebble here and there, paler where it is dry
+			float dry = vnoise(uv * 1.7 + 4.0);
+			float patch_ = vnoise(uv * 6.3);
+			float cs = seen(27.0, px);
+			d = 0.95 + (dry - 0.5) * 0.16 + (patch_ - 0.5) * 0.14;
+			if (cs > 0.0) {
+				vec4 k = cells(uv * 25.0 + (patch_ - 0.5) * 2.0);
+				float stone = step(0.92, k.w);                                   // every twelfth crumb is a little stone
+				float lump = 1.0 - smoothstep(0.02, 0.2 + 0.1 * stone, k.z);
+				d *= 1.0 + (lump * mix(0.14, 0.28, stone) - 0.07 + (k.w - 0.5) * 0.09) * cs;
+				c = mix(c, vec3(dot(c, vec3(0.34, 0.45, 0.21))) * vec3(1.12, 1.08, 1.0), stone * lump * 0.65 * cs);
+				g = k.xy * lump * mix(0.32, 1.1, stone) * cs;
+			}
+			if (rich && px < 0.012) d *= 1.0 + (vnoise(uv * 71.0) - 0.5) * 0.26 * seen(71.0, px);
+			c *= mix(vec3(0.94, 0.96, 0.98), vec3(1.06, 1.01, 0.93), dry);
+			rough = 0.95; spec = 0.12;
+		} else if (m == 41) { // short grass, grazed or trodden: blades leaning this way and that, yellower where feet go
+			float worn = vnoise(uv * 1.9 + 2.0);
+			float tuft = vnoise(uv * 9.0 + 5.0);
+			float hs = seen(36.0, px);
+			d = 0.98 + (worn - 0.5) * 0.1 + (tuft - 0.5) * 0.16;
+			vec3 tone = mix(vec3(0.94, 1.0, 0.98), vec3(1.06, 1.0, 0.95), worn);
+			if (hs > 0.0) {
+				float b1 = vnoise(vec2(uv.x * 46.0 + uv.y * 15.0, uv.y * 14.0 - uv.x * 5.0));
+				float b2 = vnoise(vec2(uv.x * 41.0 - uv.y * 17.0 + 30.0, uv.y * 13.0 + uv.x * 5.0));
+				float tip = max(b1, b2) - 0.62;                                  // the one in front hides the other
+				d *= 1.0 + tip * 0.62 * hs;
+				tone *= mix(vec3(1.0), vec3(1.16, 1.05, 0.84), clamp(tip * 1.6, 0.0, 1.0) * hs);
+				g = vec2(b1 - b2, tip) * 0.12 * hs;
+			}
+			c *= tone;
+			rough = 0.9; spec = 0.14;
+		} else if (m == 42) { // dressed stone: strokes of the chisel, grain, weather in the hollows. STONE is the cobbles
+			float old_ = vnoise(uv * 3.1 + 6.0);
+			float ts = seen(34.0, px);
+			vec3 t = vec3(0.5, 0.0, 0.0);
+			if (ts > 0.0) t = mix(t, dnoise(vec2((uv.x + uv.y * 0.55) * 34.0 + old_ * 3.0, (uv.y - uv.x * 0.55) * 9.0)), ts);
+			float grit = 0.5;
+			if (rich && px < 0.011) grit = mix(0.5, vnoise(uv * 83.0), seen(83.0, px));
+			d = 0.97 + (old_ - 0.5) * 0.2 + (t.x - 0.5) * 0.2 + (grit - 0.5) * 0.22;
+			c *= mix(vec3(0.92, 0.96, 0.95), vec3(1.05, 1.01, 0.96), old_);
+			if (rich) c = mix(c, c * vec3(0.76, 0.84, 0.66), smoothstep(0.62, 0.88, vnoise(uv * 5.3 + 11.0)) * 0.55);   // lichen
+			g = t.yz * vec2(0.1, 0.05);
+			rough = 0.82; spec = 0.24;
+		} else if (m == 43) { // limewash and painted stucco: strokes of a broad brush one over another, hairline cracks, small chips
+			vec3 a1 = dnoise(uv * vec2(7.0, 11.0) + 3.0);
+			float bs = seen(38.0, px);
+			float brush = 0.5;
+			if (bs > 0.0) brush = mix(0.5, vnoise(mix(uv, uv.yx, step(0.5, vnoise(uv * 3.0))) * vec2(5.0, 44.0)), bs);
+			d = 0.98 + (a1.x - 0.5) * 0.14 + (brush - 0.5) * 0.17;
+			if (rich && px < 0.02) {
+				float crack = abs(vnoise(uv * vec2(8.0, 6.0) + a1.x * 0.7 + 9.0) - 0.5);
+				d *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.012 + px * 4.0, crack)) * smoothstep(0.42, 0.62, a1.x) * seen(18.0, px);
+				float chip = smoothstep(0.84, 0.92, vnoise(uv * 31.0)) * seen(31.0, px);
+				c = mix(c, c * 0.6 + vec3(0.34, 0.31, 0.26), chip * 0.5);
+			}
+			g = vec2(a1.y * 0.05, a1.z * 0.05 + (brush - 0.5) * 0.12);
+			rough = 0.88; spec = 0.18;
 		} else { // 38 forged iron: nearly black, small shallow dishes left by the hammer, a dull light, a little rust in the hollows
 			float hs = seen(42.0, px);
 			float scale = rich ? mix(0.5, vnoise(uv * 62.0 + 5.0), seen(62.0, px)) : 0.5;
