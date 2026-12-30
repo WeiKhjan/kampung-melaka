@@ -8,7 +8,7 @@ extends RefCounted
 ##   --stall=worn,<0..1> that share of the grown people in bought sets, as after some days with a stall ("worn,0": none);
 ##                       "worn,0.8,18": and 18 of them stood about before the palace
 ##   --stall=week,7,18   seven whole days with loom, Dye Yard and stall at work, then 18 people of the first day before
-##                       the palace; and <picture>_day1.png: the same people there before it all (--wait=900 --steady=20)
+##                       the palace; and <picture>_day1.png: the same people there before it all (--wait=99999 --steady=20)
 ##   --stall=panel       the panel of the stall; --stall=who: the card of somebody in a bought set;
 ##                       --stall=card: a villager one walks as, at the stall, with the sets on offer
 ##   --check=dress       everything above as rules (see the parts below)
@@ -179,6 +179,31 @@ static func street(m: Node, pick: Array[Agents.Unit]) -> void:
 		m.rig.target = Vector3(mid.x, ist.center().y + 0.4 if ist != null else 0.4, mid.y)
 		m.rig.refresh()
 
+## One picture of these people where they stand, the others out of sight: a second to settle undrawn, then a few drawn frames.
+static func _picture(m: Node, file: String, pick: Array[Agents.Unit]) -> void:
+	for q in 20:
+		await Review._frame(m)
+	var g: Game = m.game
+	var hid: Array[Agents.Unit] = []
+	var mid := Vector3.ZERO
+	for u in g.agents.folk:
+		if u in pick:
+			mid += u.node.position / pick.size()
+		elif u.node.visible:
+			u.node.visible = false
+			hid.append(u)
+	m.ui.visible = false
+	m.rig.target = mid + Vector3(0.0, 0.3, 0.0)
+	m.rig.refresh()
+	RenderingServer.render_loop_enabled = true
+	for q in 4:
+		await RenderingServer.frame_post_draw
+	m.get_viewport().get_texture().get_image().save_png(file)
+	RenderingServer.render_loop_enabled = false
+	for u in hid:
+		if is_instance_valid(u.node):
+			u.node.visible = true
+
 static func pose(m: Node, how: String) -> void:
 	var g: Game = m.game
 	var w := how.split(",")
@@ -193,12 +218,7 @@ static func pose(m: Node, how: String) -> void:
 			_dry(g)
 			g.sky.t = 0.45
 			street(m, who)
-			RenderingServer.render_loop_enabled = true
-			for q in 30:
-				await Review._frame(m)
-			await RenderingServer.frame_post_draw
-			m.get_viewport().get_texture().get_image().save_png(m.arg("shot").get_basename() + "_day1.png")
-			RenderingServer.render_loop_enabled = false
+			await _picture(m, m.arg("shot").get_basename() + "_day1.png", who)
 		await days(m, float(w[1]) if w.size() > 1 else 7.0, false, 6.0)
 		print("WEEK day %d, sets plain/good/fine %s of %d grown, well dressed %.1f" % [g.day, str(g.stall.grades()), g.stall.grown().size(), g.stall.joy()])
 		var there: Array[Agents.Unit] = []
@@ -213,6 +233,9 @@ static func pose(m: Node, how: String) -> void:
 		for u in there:
 			g.agents._change(u, true)
 		street(m, there)
+		if m.arg("shot") != "":   # (taken as soon as the days are over, however long they took: give --wait=99999)
+			await _picture(m, m.arg("shot"), there)
+			m.get_tree().quit()
 		return
 	if step == "worn":
 		wear(g, float(w[1]) if w.size() > 1 else 0.75)
