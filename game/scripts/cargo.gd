@@ -519,11 +519,11 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 				var q := 0.046 if n > 2 else 0.036
 				_at(b, o, Vector3(cos(a) * q, 0.012 + 0.03 * (k / 4), sin(a) * q), Vector3(0, a, 0.2))
 				b.sph(0.034, 0, 0.02, 0, MEAT.darkened(0.1 * (k % 2)), MB.PEEL, Vector3(1.15, 0.72, 0.85), 6, 4)
-				b.box(0.07, 0.006, 0.014, 0, 0.038, 0.0, Color(0.97, 0.9, 0.84), MB.COL)
+				b.box(0.07, 0.006, 0.014, 0, 0.038, 0.0, Color(0.97, 0.9, 0.84), MB.PEEL)
 			_at(b, o, Vector3(0, 0.03 + 0.012 * s, 0), Vector3(0, 0.6, 0))   # a joint on the bone
 			b.sph(0.036, 0.0, 0.03, 0, MEAT.lightened(0.06), MB.PEEL, Vector3(1.3, 0.8, 0.9), 6, 4)
-			b.tube(PackedVector3Array([Vector3(0.03, 0.035, 0), Vector3(0.085, 0.05, 0)]), 0.009, Color(0.98, 0.95, 0.88), MB.COL, 5)
-			b.sph(0.014, 0.088, 0.051, 0, Color(0.98, 0.95, 0.88), MB.COL, Vector3.ONE, 5, 3)
+			b.tube(PackedVector3Array([Vector3(0.03, 0.035, 0), Vector3(0.085, 0.05, 0)]), 0.009, Color(0.98, 0.95, 0.88), MB.WOOD, 5)
+			b.sph(0.014, 0.088, 0.051, 0, Color(0.98, 0.95, 0.88), MB.WOOD, Vector3.ONE, 5, 3)
 		"venison":
 			_banana_leaf(b)
 			for k in s + 1:
@@ -542,7 +542,7 @@ static func _core(b: MB, o: Transform3D, lk: String, s: int) -> void:
 				_hen(b, o * Transform3D(Basis(Vector3.UP, -a + PI * 0.5), Vector3(cos(a) * q, 0.05, sin(a) * q - 0.012)), k)
 			b.base = o
 			for k in 3 + s:
-				b.sph(0.014, -0.036 + k * 0.024, 0.06, 0.07 - absf(k - 1.5) * 0.008, Color(0.98, 0.94, 0.84), MB.COL, Vector3(1, 1.25, 1), 5, 4)
+				b.sph(0.014, -0.036 + k * 0.024, 0.06, 0.07 - absf(k - 1.5) * 0.008, Color(0.98, 0.94, 0.84), MB.PEEL, Vector3(1, 1.25, 1), 5, 4)
 		"kayu":   # short logs in their bark
 			for k in s + 1:
 				var y := 0.034 + (0.058 if k == 2 else 0.0)
@@ -721,7 +721,7 @@ static func _haunch(b: MB, o: Transform3D) -> void:
 	b.tube(PackedVector3Array([Vector3(0, -0.02, 0), Vector3(0.004, -0.085, 0), Vector3(-0.004, -0.12, 0)]), 0.01, fur.lightened(0.1), MB.FUR, 5, 0.016)
 	b.sph(0.042, -0.006, -0.16, 0, fur, MB.FUR, Vector3(0.9, 1.3, 0.72), 7, 5)
 	b.sph(0.034, -0.008, -0.2, 0, MEAT, MB.PEEL, Vector3(1.0, 0.5, 0.8), 6, 3)
-	b.sph(0.012, -0.008, -0.214, 0, Color(0.98, 0.95, 0.88), MB.COL, Vector3(1, 0.5, 1), 5, 3)
+	b.sph(0.012, -0.008, -0.214, 0, Color(0.98, 0.95, 0.88), MB.PEEL, Vector3(1, 0.5, 1), 5, 3)
 	b.sph(0.016, 0.0, -0.13, -0.026, Color(0.96, 0.94, 0.9), MB.FUR, Vector3(1, 1.4, 0.5), 5, 3)   # the white of the rump
 
 ## A jungle cock hung by the feet: feet at the origin, the head down.

@@ -271,10 +271,10 @@ func _make() -> void:
 	var cloth := MB.C("c0522c")
 	b.cyl(0.012, 0.016, 0.98, 0, 0.05, 0.14, wood, MB.WOOD, 5)
 	for k in 4:   # four cloths, each a little narrower than the one below, set a little across the boat
-		b.box(0.012, 0.165, 0.62 - k * 0.07, -0.03, 0.26 + k * 0.165, 0.1 - k * 0.02, cloth.lightened(0.07 * (k % 2)), MB.COL, Vector3(0, 0.35, 0))
-	b.box(0.014, 0.03, 0.64, -0.03, 0.245, 0.1, MB.C("e2c98a"), MB.COL, Vector3(0, 0.35, 0))
+		b.box(0.012, 0.165, 0.62 - k * 0.07, -0.03, 0.26 + k * 0.165, 0.1 - k * 0.02, cloth.lightened(0.07 * (k % 2)), MB.COTTON, Vector3(0, 0.35, 0))
+	b.box(0.014, 0.03, 0.64, -0.03, 0.245, 0.1, MB.C("e2c98a"), MB.ROPE, Vector3(0, 0.35, 0))
 	b.box(0.014, 0.022, 0.42, -0.03, 0.92, 0.04, wood.darkened(0.2), MB.WOOD, Vector3(0, 0.35, 0))
-	b.box(0.004, 0.06, 0.13, 0, 1.0, 0.08, MB.C("d0a52a"), MB.COL)
+	b.box(0.004, 0.06, 0.13, 0, 1.0, 0.08, MB.C("d0a52a"), MB.SILK)
 	_mast.add_child(b.instance())
 	node.add_child(_mast)
 	a.add_child(node)

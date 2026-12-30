@@ -1279,7 +1279,7 @@ static func plant_pot(b: MB, x: float, y: float, z: float, pot := Color(0.72, 0.
 	b.sway = 0.2
 	b.sph(0.1, x, y + 0.17, z, MB.C("4f8f3e"), MB.TURF, Vector3(1, 0.95, 1), 6, 4, 0.4, 2)
 	for k in 3:
-		b.sph(0.03, x + [0.06, -0.03, 0.03][k], y + [0.22, 0.25, 0.17][k], z + [0.03, 0.05, 0.09][k], [MB.C("e8364a"), MB.C("ff8fb0"), MB.C("e8364a")][k], MB.COL, Vector3.ONE, 4, 3)
+		b.sph(0.03, x + [0.06, -0.03, 0.03][k], y + [0.22, 0.25, 0.17][k], z + [0.03, 0.05, 0.09][k], [MB.C("e8364a"), MB.C("ff8fb0"), MB.C("e8364a")][k], MB.FEATHER, Vector3.ONE, 4, 3)
 	b.sway = 0.0
 
 ## Domed rattan birdcage hanging from (x, y, z).
