@@ -24,7 +24,7 @@ const BUILDING_FILL := 0.9   # share of its cell a building fills
 const ICON_FILL := 0.84
 const PEOPLE_FILL := 0.9     # villagers and warriors
 const HERO_FILL := 0.95      # hero portraits (raise or lower to taste)
-const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit", "air", "tarah", "arang", "serat", "kain", "kain_celup", "bijih"]
+const ICONS := ["padi", "ikan", "daging", "kayu", "rempah", "timah", "emas", "cili", "makanan", "tuak", "keris", "ubat", "seri", "hit", "air", "tarah", "arang", "serat", "kain", "kain_celup", "bijih", "baju_kulit", "baju_laut"]
 const SHIPS := ["junk", "dhow"]
 
 var tex := {}                # key -> AtlasTexture (its atlas is the placeholder until the picture is ready)
@@ -731,6 +731,14 @@ func _icon_mesh(key: String) -> Mesh:
 			b.cyl(0.115, 0.105, 0.3, 0.3, 0, 0.3, Color(0.72, 0.74, 0.36), MB.BAMBOO, 10)
 			b.cyl(0.118, 0.118, 0.03, 0.3, 0.1, 0.3, Color(0.52, 0.56, 0.24), MB.BAMBOO, 10)
 			b.cyl(0.09, 0.09, 0.012, 0.3, 0.292, 0.3, Color(0.96, 0.95, 0.88), MB.COL, 10)
+		"baju_kulit", "baju_laut":   # the hide cuirass, or the coat of plates, turned to the eye
+			b.base = Transform3D(Basis(Vector3.UP, PI * 0.25 + 0.18).scaled(Vector3.ONE * (4.7 if key == "baju_kulit" else 3.7)), Vector3(0, 0.0, 0))
+			if key == "baju_kulit":
+				ModelsArmour.cuirass(b)
+			else:
+				b.base.origin.y = -0.32
+				ModelsArmour.wear(b, 2)
+				b.sph(0.07, 0.0, 0.27, 0.0, ModelsArmour.COATCLOTH.darkened(0.3), MB.COTTON, Vector3(1.0, 0.5, 0.78), 10, 4)
 		"keris":
 			# the wavy dagger, drawn and held point up, flat towards the camera
 			b.at(0, 0, 0, PI * 0.25)

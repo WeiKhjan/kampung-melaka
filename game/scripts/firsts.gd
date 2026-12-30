@@ -10,6 +10,7 @@ extends RefCounted
 signal glance(where: Callable)   # the camera may go and see (Moments listens)
 
 const STAT := "hewn"   # stats: beams hewn so far (the task "q_tarah")
+const SETS := "armour"   # stats: sets of hide armour made so far (the task "q_zirah")
 const CAST := "cast"   # stats: blocks of tin cast in a Smelting House so far (the task "q_timah")
 ## What a workshop of the chains makes that is no workshop good, and is still a first: {building: the key it is kept by}.
 const ALSO := {"relau": "relau"}
@@ -50,6 +51,8 @@ func made(b: Game.Bld, r: String, n: float) -> void:
 		return   # (ore is only on its way to being tin: the block is the thing to see)
 	if r == "tarah":
 		g.stats[STAT] = float(g.stats.get(STAT, 0)) + n
+	if r == Armour.SET:
+		g.stats[SETS] = float(g.stats.get(SETS, 0)) + n
 	if seen.has(r) or r in QUIET:
 		return
 	seen[r] = true

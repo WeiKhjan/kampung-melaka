@@ -1901,7 +1901,10 @@ static func bot(m: Node, dt: float) -> void:
 			for k in (g.ship["deals"] as Array).size():
 				var give: Dictionary = (g.ship["deals"] as Array)[k]["give"]
 				var get_: Dictionary = (g.ship["deals"] as Array)[k]["get"]
-				if give.has("emas"):   # buy wood or rice when there is gold to spare and room for it
+				if get_.has(Armour.COAT):   # a coat for a warrior, when the gold is not wanted for anything else
+					if spare.call(give) and spare_later(g, ist, give):
+						g.do_deal(k)
+				elif give.has("emas"):   # buy wood or rice when there is gold to spare and room for it
 					for r: String in get_:
 						if spare.call(give) and float(g.res[r]) + float(get_[r]) < g.cap * 0.7:
 							g.do_deal(k)
