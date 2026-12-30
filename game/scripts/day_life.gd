@@ -35,7 +35,9 @@ const EMBERS_OUT := 0.7
 const WATCH := [0.632, 0.72]     # the round of the watch
 const OWLS := 3
 const OPEN := ["sawah", "kebun", "ladang", "lombong"]   # work under the open sky
+const BACK_BY := 0.353          # by then whoever rested at noon is at work again: a rest there is no more time for is not begun
 const REACH := 5                 # tiles from the plot to the shade
+const REST_SECS := 32.4         # what they do in the shade takes so long at the most (_sit_down)
 const BREAK := 15.0              # a woodcutter's rest, seconds
 ## Where a tree or a wall stands from a place that lies in its shade when the sun is high (it stands in the west of the map), and how much less good each is.
 const SHADES := {Vector2i(-1, 0): 0.0, Vector2i(-1, 1): 1.0, Vector2i(-1, -1): 1.2, Vector2i(0, -1): 2.0}
@@ -795,7 +797,8 @@ func _sit_down(u: Agents.Unit, b: Game.Bld, s: Array) -> void:
 	var far := 0.0
 	for k in range(1, r.path.size()):
 		far += r.path[k].distance_to(r.path[k - 1])
-	if far > 10.0:   # (a long way round: not worth it for a short rest)
+	var there := far / (D.WALK * 0.8 * u.gait * Agents.EASE * (Agents.STICK_PACE if u.age == 2 else 1.0)) + 1.0
+	if far > 10.0 or g.sky.t + (2.0 * there + REST_SECS) / DaySky.DAY_LEN > BACK_BY:   # (a long way round: not worth it for a short rest; or too late for it)
 		u.path = PackedVector2Array()
 		return
 	u.path = PackedVector2Array()
