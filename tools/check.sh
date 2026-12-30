@@ -27,7 +27,7 @@ export GODOT=${GODOT:-godot}
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
 	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave"
 # tools/test_NAME.gd
-TESTS="font sound models motion weather rendering saves places boats cabaran surfaces"
+TESTS="font sound models motion weather rendering saves places boats cabaran surfaces nature"
 # visitors at each of the eleven places
 TOURS="tours-0 tours-1 tours-2 tours-3 tours-4 tours-5 tours-6 tours-7 tours-8 tours-9 tours-10"
 # the auto-player: 40 minutes of a new kampung, and the five short runs

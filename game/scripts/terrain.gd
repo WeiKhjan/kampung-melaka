@@ -1724,7 +1724,7 @@ func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> vo
 				var x := -0.2 + i * 0.055
 				for sg: float in [-1.0, 1.0]:
 					Props._leaf(b, Vector3(x, 0.022, 0), Vector3(x + 0.09, 0.012, sg * (0.15 - absf(i - 4) * 0.022)), Vector3(0.012, 0, 0), Vector3.UP, Props._g("8a7340"), Props._g("b39a5c"), 0.3)
-			b.cyl(0.006, 0.01, 0.56, p0.x, p0.y, 0, Props._g("8d7447"), MB.COL, 3, Vector3(0, 0, -PI * 0.5))
+			b.cyl(0.006, 0.01, 0.56, p0.x, p0.y, 0, Props._g("8d7447"), MB.BARK, 3, Vector3(0, 0, -PI * 0.5))
 
 ## First entry of a [cumulative chance, kind] table that covers r ("" when none does).
 static func _pick(table: Array, r: float) -> String:

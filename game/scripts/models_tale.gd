@@ -185,7 +185,9 @@ static func _suluh(b: MB) -> void:
 static func _bakul(b: MB) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.045, 0), Vector2(0.065, 0.05), Vector2(0.05, 0.1), Vector2(0.03, 0.115), Vector2(0.03, 0.125)]), 0, 0, 0, Color(0.72, 0.56, 0.32), MB.WEAVE, 9)
 	for k in 2:
-		b.sph(0.02, 0.1 + k * 0.035, 0.012, 0.03 - k * 0.05, Color(0.72, 0.78, 0.84), MB.COL, Vector3(2.2, 0.6, 0.8), 7, 4)
+		var from := b.mark()
+		b.sph(0.02, 0.1 + k * 0.035, 0.012, 0.03 - k * 0.05, Color(0.72, 0.78, 0.84), MB.SCALE, Vector3(2.2, 0.6, 0.8), 7, 4)
+		Coat.lay(b, from, 3.5, Vector3.RIGHT)
 
 ## A small fire in a ring of stones, with tapioca roasting in the embers and two sticks of it propped to the heat.
 static func _api(b: MB) -> void:

@@ -401,8 +401,8 @@ static func _mesh(kind: Dictionary) -> Mesh:
 		"star":
 			for i in 5:
 				var an := i * TAU / 5.0
-				b.cyl(0.004, 0.02, 0.085, cos(an) * 0.04, 0.012, sin(an) * 0.04, c1, MB.COL, 5, Vector3(0, -an, -PI * 0.5), 0.3)
-			b.sph(0.024, 0, 0.012, 0, c2, MB.COL, Vector3(1, 0.6, 1), 6, 3)
+				b.cyl(0.004, 0.02, 0.085, cos(an) * 0.04, 0.012, sin(an) * 0.04, c1, MB.PEEL, 5, Vector3(0, -an, -PI * 0.5), 0.3)
+			b.sph(0.024, 0, 0.012, 0, c2, MB.PEEL, Vector3(1, 0.6, 1), 6, 3)
 		"dome":
 			b.sph(0.062, 0, 0.0, 0, c1, MB.GLAZE, Vector3(1.0, 0.6, 1.1), 9, 5)
 			b.cyl(0.002, 0.006, 0.1, 0, 0.012, 0.09, c2, MB.COL, 4, Vector3(PI * 0.5, 0, 0))
@@ -418,16 +418,16 @@ static func _mesh(kind: Dictionary) -> Mesh:
 		"fruit":
 			var which := int(a[3]) if a.size() > 3 else 0
 			if which == 2:
-				b.sph(0.075, 0, 0.065, 0, c1, MB.COL, Vector3(1.0, 1.1, 1.0), 9, 6, 0.3, 7)
+				b.sph(0.075, 0, 0.065, 0, c1, MB.PEEL, Vector3(1.0, 1.1, 1.0), 9, 6, 0.3, 7)
 			else:
 				for q: Array in [[0.0, 0.0], [0.07, 0.03], [-0.03, 0.065]]:
-					b.sph(0.04, q[0], 0.036, q[1], c1, MB.COL, Vector3.ONE, 8, 5, 0.22 if which == 0 else 0.0, 3)
+					b.sph(0.04, q[0], 0.036, q[1], c1, MB.PEEL, Vector3.ONE, 8, 5, 0.22 if which == 0 else 0.0, 3)
 					if which == 1:
-						b.sph(0.018, q[0], 0.07, q[1], c2, MB.COL, Vector3(1, 0.4, 1), 5, 3)
+						b.sph(0.018, q[0], 0.07, q[1], c2, MB.PEEL, Vector3(1, 0.4, 1), 5, 3)
 		"pod":
 			for i in 3:
 				var z := (i - 1) * 0.035
-				b.tube(PackedVector3Array([Vector3(-0.1, 0.012, z), Vector3(-0.03, 0.02, z + 0.012), Vector3(0.04, 0.016, z - 0.008), Vector3(0.1, 0.012, z + 0.006)]), 0.011, c1 if i != 1 else c2, MB.COL, 5)
+				b.tube(PackedVector3Array([Vector3(-0.1, 0.012, z), Vector3(-0.03, 0.02, z + 0.012), Vector3(0.04, 0.016, z - 0.008), Vector3(0.1, 0.012, z + 0.006)]), 0.011, c1 if i != 1 else c2, MB.PEEL, 5)
 		"curl":
 			for i in 3:
 				var x := (i - 1) * 0.05
@@ -437,18 +437,18 @@ static func _mesh(kind: Dictionary) -> Mesh:
 		"shroom":
 			for q: Array in [[0.0, 0.0, 1.0], [0.06, 0.03, 0.7], [-0.04, 0.05, 0.8]]:
 				var s: float = q[2]
-				b.cyl(0.011 * s, 0.014 * s, 0.07 * s, q[0], 0.035 * s, q[1], Color(0.96, 0.94, 0.88), MB.COL, 6)
-				b.sph(0.042 * s, q[0], 0.07 * s, q[1], c1, MB.COL, Vector3(1, 0.55, 1), 8, 4)
+				b.cyl(0.011 * s, 0.014 * s, 0.07 * s, q[0], 0.035 * s, q[1], Color(0.96, 0.94, 0.88), MB.PEEL, 6)
+				b.sph(0.042 * s, q[0], 0.07 * s, q[1], c1, MB.PEEL, Vector3(1, 0.55, 1), 8, 4)
 		"bud":
-			b.cyl(0.008, 0.01, 0.2, 0, 0.1, 0, c2, MB.COL, 5)
-			b.sph(0.034, 0, 0.22, 0, c1, MB.COL, Vector3(0.85, 1.5, 0.85), 8, 5)
+			b.cyl(0.008, 0.01, 0.2, 0, 0.1, 0, c2, MB.PEEL, 5)
+			b.sph(0.034, 0, 0.22, 0, c1, MB.PEEL, Vector3(0.85, 1.5, 0.85), 8, 5)
 			b.frond(0.2, 0.05, 0.3, 0.02, 0, 0, 0.6, 0.9, c2)
 		"tuft":
 			var broad := a.size() > 3 and int(a[3]) == 1
 			for i in 7:
 				b.frond(0.2 + 0.05 * (i % 3), 0.045 if broad else 0.014, 0.5, 0, 0, 0, i * TAU / 7.0, 0.95 + 0.15 * (i % 2), c1 if i % 2 == 0 else c2)
 		"root":
-			b.sph(0.03, 0, 0.012, 0, c1, MB.COL, Vector3(1.5, 0.7, 0.9), 7, 4, 0.2, 5)
+			b.sph(0.03, 0, 0.012, 0, c1, MB.BARK, Vector3(1.5, 0.7, 0.9), 7, 4, 0.2, 5)
 			for i in 4:
 				b.frond(0.2, 0.05, 0.4, 0, 0.01, 0, i * TAU / 4.0 + 0.4, 1.1, c2)
 		"leaf":
@@ -477,10 +477,10 @@ static func _mesh(kind: Dictionary) -> Mesh:
 			else:
 				b.sph(0.03, 0.012, 0.026, 0, c2, MB.COL, Vector3(1.4, 0.4, 0.9), 6, 3)
 		"frog":
-			b.sph(0.034, 0, 0.026, 0, c1, MB.COL, Vector3(1.2, 0.75, 1.0), 8, 5)
+			b.sph(0.034, 0, 0.026, 0, c1, MB.LEATHER, Vector3(1.2, 0.75, 1.0), 8, 5)
 			for s: float in [-1.0, 1.0]:
-				b.sph(0.011, -0.026, 0.05, s * 0.016, c2, MB.COL, Vector3.ONE, 5, 3)
-				b.sph(0.016, 0.022, 0.012, s * 0.034, c1, MB.COL, Vector3(1.4, 0.6, 0.8), 5, 3)
+				b.sph(0.011, -0.026, 0.05, s * 0.016, c2, MB.LEATHER, Vector3.ONE, 5, 3)
+				b.sph(0.016, 0.022, 0.012, s * 0.034, c1, MB.LEATHER, Vector3(1.4, 0.6, 0.8), 5, 3)
 		_:
 			b.sph(0.04, 0, 0.03, 0, c1, MB.COL)
 	return b.build()

@@ -45,7 +45,7 @@ jobs:
       # the same pace, so that the same code gives the same result; a failure says how to play it again at home.
       # In the browser a character that is not in the font shows as an empty box: it must be added (tools/make_font.py).
       - name: Sound, font, models, motion and weather - every place and building asks for its sounds, every character is in the font, every mesh, animation and sky is sound, every surface kind is rich close by and calm from afar
-        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" sound font models motion weather surfaces
+        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" sound font models motion weather surfaces nature
       - uses: actions/setup-node@v4
         with:
           node-version: 22
