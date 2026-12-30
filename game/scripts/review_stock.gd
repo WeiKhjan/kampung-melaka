@@ -460,6 +460,10 @@ static func _day(m: Node) -> void:
 		for u: Agents.Unit in g.agents.folk + g.agents.heroes:   # (not those on their way home to their own pile: that is not laid down yet)
 			if u.loot > 0.0 and u.cargo == r and u.src != null and u.dst != u.src and SiteStock.has_pile(u.src.id) and g.piles.good(u.src) == r:
 				hand += u.loot
+		for sl: Sledge in g.moving.sledges:   # (and what is on its way on a buffalo sledge, or in its driver's arms beside it)
+			var c := sl.cargo()
+			if not c.is_empty() and c[1] == r:
+				hand += float(c[2])
 		var lie: float = g.piles.lying(r) - float(lie0[r])
 		_ok(absf(made - lie - taken) < 0.5 and absf(taken + past - got - hand - straight - spilt) < 0.5, "%s: laid down %d = lying %+d + taken up %d;  taken up %d + past the pile %d = in the stores %d + in hand %d + straight to a workshop %d + no room in the stores %d" % [r, int(round(made)), int(round(lie)), int(round(taken)), int(round(taken)), int(round(past)), int(round(got)), int(round(hand)), int(round(straight)), int(round(spilt))])
 	var why := {}
@@ -522,7 +526,7 @@ static func _kept(m: Node) -> void:
 	var want := {}
 	for o: Game.Bld in _makers(g):
 		o.stock[g.piles.good(o)] = g.piles.unit(o) * (1 + (o.i + o.j) % 3)
-		want[Vector2i(o.i, o.j)] = g.stock_of(o, g.piles.good(o))
+		want[Vector2i(o.i, o.j)] = float(g.moving.stock_for_save(o).get(g.piles.good(o), 0.0))   # (what a sledge took from there comes back to it)
 	var total := 0.0
 	for r2: String in g.res:
 		total += float(g.res[r2])
