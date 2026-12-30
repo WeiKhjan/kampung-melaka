@@ -8,8 +8,9 @@ extends RefCounted
 ##   A talk hangs on what is to be seen by the names in its "see". Whoever renames an animation or a mesh, splits a
 ##   mesh into stages or replaces a scene, puts the new names here (all the stages at which it may be spoken), and the
 ##   talk goes on as before; --check=talk says which name no longer exists. For a new scene, write a talk with
-##   "see": ["the_animation"] or ["=the_mesh"] under the feast's id; nothing else needs to know. Festival.about(act,
-##   ...) and Act.key work too: "see": ["#key"]. Explain only what is there to be seen or is known by everybody of that
+##   "see": ["the_animation"] or ["=the_mesh"] under the feast's id. The two who say it must be
+##   doing something one can talk at: an animation new to the game goes into CALM, BUSY or WALKS in FestTalk as well,
+##   or its people stay silent. Festival.about(act, ...) and Act.key work too: "see": ["#key"]. Explain only what is there to be seen or is known by everybody of that
 ##   feast. A talk about a scene still to be built may wait under a name listed in TO_COME: it is silent until
 ##   something of that name is there; then take the name off the list.
 ##   Besides the feasts of Festival.CAL there are "wedding" and "birth", for anybody's, and "wedding_<community>".
@@ -305,7 +306,7 @@ const TALKS := {
 			["对。吃一口，就想起他。", "Yes. Later it was wrapped in leaves, and with every bite we think of him.", "Ya. Setiap suap, kami teringat dia."],
 		]},
 		{"id": "boats", "say": [
-			["那为什么要划龙舟？", "And why the dragon boats?", "Kenapa pula berlumba perahu naga?"],
+			["为什么要划龙舟？", "Why the dragon boats?", "Kenapa berlumba perahu naga?"],
 			["传说大家划船去找屈原。也有人说，更早以前就有了。", "Some say boats raced to find Qu Yuan. Some say the races are older still.", "Katanya, orang berdayung mencari Qu Yuan. Mungkin lebih lama lagi."],
 			["不管怎样，快划吧！", "Either way, row!", "Tak kisahlah, dayung!"],
 		]},
