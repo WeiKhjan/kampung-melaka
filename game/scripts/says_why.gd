@@ -35,7 +35,7 @@ extends RefCounted
 ## Names in "see" that nothing in the game bears yet:
 ##   gawai_gong   the late gong on the eve of Gawai, the headman raising the cup of long life
 ##   joss_...     the households at their burning paper in the seventh month, fold by fold (beside "paper_burn")
-const TO_COME: Array[String] = ["gawai_gong", "joss_feed", "joss_stir", "joss_fold", "joss_pray"]
+const TO_COME: Array[String] = ["gawai_gong"]
 
 const TALKS := {
 	# ---------- Hungry Ghost month ----------

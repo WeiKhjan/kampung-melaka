@@ -24,7 +24,7 @@ static func mesh(id: String) -> ArrayMesh:
 			Callable(ModelsStage, p[0]).call(b, int(p[1]))
 		else:
 			Callable(ModelsStage, id).call(b)
-		_cache[id] = b.build()
+		_cache[id] = JossFire.lit(id, b.build())
 	return _cache[id]
 
 ## Decorations by festival key: the kit's six, and the two made here ("founding", "lantern").
@@ -140,17 +140,26 @@ static func ponggal(b: MB) -> void:
 		b.box(0.08, 0.075, 0.06, cos(a) * 0.1, 0.0, sin(a) * 0.1, Color(0.72, 0.32, 0.2), MB.BRICK, Vector3(0, -a, 0))
 		_rod(b, Vector3(cos(a) * 0.17, 0.012, sin(a) * 0.17), Vector3(cos(a) * 0.03, 0.03, sin(a) * 0.03), 0.013, TIMBER, MB.WOOD, 5)
 		_rod(b, Vector3(cos(a + 1.0) * 0.4, 0, sin(a + 1.0) * 0.4), Vector3(0.02, 1.05, 0), 0.018, Color(0.5, 0.35, 0.42) if k % 2 else Color(0.55, 0.6, 0.3), MB.BAMBOO, 6, 0.012)
-	Models._w_flame(b, 0, 0.02, 0, 0.9)
 	b.lathe(PackedVector2Array([Vector2(0.05, 0), Vector2(0.115, 0.045), Vector2(0.122, 0.1), Vector2(0.075, 0.155), Vector2(0.09, 0.18)]), 0, 0.075, 0, CLAY, MB.CLAY, 13)
 	b.torus(0.08, 0.012, 0, 0.225, 0, Color(0.96, 0.75, 0.12), MB.COL, 12, 4)   # turmeric tied round its neck
-	b.sph(0.092, 0, 0.255, 0, Color(1.0, 0.98, 0.92), MB.COL, Vector3(1, 0.6, 1), 11, 6, 0.18, 4)   # the milk rises...
-	for k in 6:   # ...and runs down the sides
-		var a := k * 1.1
-		b.tube(_v([Vector3(cos(a) * 0.08, 0.262, sin(a) * 0.08), Vector3(cos(a) * 0.112, 0.21, sin(a) * 0.112), Vector3(cos(a) * 0.125, 0.14 + 0.02 * (k % 3), sin(a) * 0.125)]), 0.013, Color(1.0, 0.98, 0.93), MB.COL, 5, 0.016)
+	b.cyl(0.08, 0.08, 0.006, 0, 0.236, 0, Color(1.0, 0.98, 0.92), MB.COTTON, 13)   # the milk; FestActs._boil lets it rise and run over
 	for k in 5:
 		b.frond(0.3, 0.05, 0.5, 0.02, 1.02, 0, TAU * k / 5.0, 0.7, LEAF, Color(0.6, 0.74, 0.3), true, 0.3)
 	ModelsFest._diya(b, 0.3, 0.014, 0.26, 1.2)
 	ModelsFest._diya(b, -0.3, 0.014, 0.26, 1.2)
+
+## What rises in the pot: froth with its foot at the rim, and the milk that runs down from there.
+static func ponggal_froth(b: MB) -> void:
+	b.sph(0.084, 0, 0.0, 0, Color(1.0, 0.98, 0.92), MB.COTTON, Vector3(1, 0.75, 1), 13, 7, 0.1, 4)
+	for k in 9:
+		var a := k * 2.4
+		var r := 0.022 * sqrt(float(k))
+		b.sph(0.024 - 0.0012 * k, cos(a) * r, 0.054 - r * r * 7.0, sin(a) * r, Color(1.0, 0.99, 0.95), MB.COTTON, Vector3(1, 0.7, 1), 7, 4)
+
+static func ponggal_runs(b: MB) -> void:
+	for k in 7:
+		var a := k * 0.9 + 0.2 * (k % 2)
+		b.tube(_v([Vector3(cos(a) * 0.078, 0.008, sin(a) * 0.078), Vector3(cos(a) * 0.1, -0.03, sin(a) * 0.1), Vector3(cos(a) * 0.112, -0.062, sin(a) * 0.112), Vector3(cos(a) * 0.13, -0.12 + 0.02 * (k % 3), sin(a) * 0.13)]), 0.012, Color(1.0, 0.98, 0.93), MB.COTTON, 6, 0.015)
 
 ## Garland and a blanket for the buffalo at Ponggal; laid over Chars' "kerbau" (its own origin).
 static func cattle_dress(b: MB) -> void:
@@ -235,7 +244,6 @@ static func ghost_table(b: MB) -> void:
 	for s: float in [-1.0, 1.0]:
 		ModelsFest._pyramid(b, s * 0.26, 0.226, -0.06, 0.03, Color(1.0, 0.55, 0.1))
 		b.cyl(0.016, 0.018, 0.13, s * 0.13, 0.226, -0.08, RED, MB.COL, 7)
-		ModelsFest._flame(b, s * 0.13, 0.356, -0.08, 0.9)
 	b.lathe(PackedVector2Array([Vector2(0.04, 0), Vector2(0.06, 0.03), Vector2(0.052, 0.055)]), 0, 0.226, -0.08, Color(0.62, 0.46, 0.22), MB.GOLD, 10)
 	for k in 5:
 		var tip := Vector3((k - 2) * 0.018, 0.42, -0.08)
@@ -244,30 +252,12 @@ static func ghost_table(b: MB) -> void:
 	for k in 6:
 		b.box(0.09, 0.012, 0.06, 0.5 + 0.01 * (k % 2), k * 0.012, 0.12, [Color(0.95, 0.86, 0.6), Color(0.9, 0.72, 0.3)][k % 2], MB.COL, Vector3(0, 0.15 * k, 0))
 
-## Glove-puppet booth (po te hi) for the Hungry Ghost nights: a gilt frame on trestles with a curtain. 1.5 x 0.8.
+## Glove-puppet booth (po te hi) for the Hungry Ghost nights. Its actors are alive: PotehiShow moves them.
 static func puppet_booth(b: MB) -> void:
-	for x: float in [-0.66, 0.66]:
-		for z: float in [-0.32, 0.32]:
-			b.box(0.045, 1.46, 0.045, x, 0, z, Color(0.5, 0.12, 0.08), MB.WOOD)
-	b.box(1.4, 0.05, 0.72, 0, 0.5, 0, Color(0.55, 0.36, 0.2), MB.WOOD)
-	b.box(1.36, 0.46, 0.02, 0, 0.03, 0.33, RED, MB.SONGKET)
-	for k in 7:
-		Models._w_poly(b, _v([Vector3(-0.6 + k * 0.2 - 0.1, 0.5, 0.345), Vector3(-0.6 + k * 0.2 + 0.1, 0.5, 0.345), Vector3(-0.6 + k * 0.2, 0.38, 0.345)]), [GOLD, Color(0.16, 0.5, 0.4)][k % 2], MB.CLOTH, Vector3(0, 0, 1))
-	b.box(1.36, 0.8, 0.02, 0, 0.55, -0.32, Color(0.2, 0.32, 0.52), MB.SONGKET)
-	for s: float in [-1.0, 1.0]:   # carved wings and the drawn curtain
-		b.box(0.26, 0.62, 0.035, s * 0.52, 0.55, 0.3, GOLD, MB.CARVE)
-		b.box(0.2, 0.54, 0.02, s * 0.36, 0.6, 0.24, Color(0.72, 0.1, 0.16), MB.SONGKET)
-		ModelsFest._lantern(b, s * 0.74, 1.3, 0.36, 1.1, Color(0.66, 0.07, 0.03), 7)
-	b.box(1.36, 0.15, 0.04, 0, 1.17, 0.3, GOLD, MB.CARVE)
-	b.box(0.5, 0.02, 0.4, 0, 1.12, 0.0, Color(0.8, 0.45, 0.14), MB.GLOW)   # the lamp that lights the stage
-	b.roof(1.62, 0.3, 0.98, 0, 1.44, 0, Color(0.24, 0.48, 0.38), false, 0.35, 0.1, 0.05, 0.04, MB.TILE)
-	for k in 3:   # three little actors, held from below
-		var x := -0.22 + k * 0.22
-		var c: Color = [Color(0.9, 0.3, 0.5), Color(0.2, 0.5, 0.78), Color(0.95, 0.75, 0.2)][k]
-		b.cyl(0.02, 0.06, 0.15, x, 0.55, 0.14, c, MB.SONGKET, 7)
-		b.sph(0.032, x, 0.725, 0.14, Color(0.98, 0.84, 0.7), MB.COL, Vector3.ONE, 8, 6)
-		b.sph(0.03, x, 0.752, 0.135, Color(0.12, 0.1, 0.12), MB.COL, Vector3(1.1, 0.7, 1.1), 7, 4)
-		_rod(b, Vector3(x - 0.075, 0.655, 0.16), Vector3(x + 0.075, 0.665, 0.16), 0.014, c, MB.CLOTH, 5)
+	PotehiDolls.booth(b)
+
+static func potehi_drum(b: MB) -> void:
+	PotehiDolls.drum(b)
 
 ## Parcels of meat in leaf for Hari Raya Haji, on a mat with a balance basket: already shared out, nothing of the slaughter.
 static func meat_share(b: MB) -> void:
@@ -286,8 +276,6 @@ static func lemang(b: MB) -> void:
 	b.box(0.9, 0.02, 0.16, 0, 0, -0.02, Color(0.28, 0.2, 0.17), MB.COL)
 	for k in 9:
 		b.sph(0.03, -0.38 + k * 0.095, 0.02, -0.02 + 0.03 * sin(k * 2.0), Color(1.0, 0.36, 0.08), MB.FIRE, Vector3(1.2, 0.6, 1), 5, 3)
-	for k in 3:
-		Models._w_flame(b, -0.28 + k * 0.28, 0.015, -0.02, 0.6)
 	for x: float in [-0.46, 0.46]:
 		_rod(b, Vector3(x, 0, 0.1), Vector3(x, 0.34, 0.1), 0.014, TIMBER, MB.WOOD)
 	_rod(b, Vector3(-0.5, 0.33, 0.1), Vector3(0.5, 0.33, 0.1), 0.014, TIMBER, MB.WOOD)
