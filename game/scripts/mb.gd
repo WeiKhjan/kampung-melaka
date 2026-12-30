@@ -62,6 +62,7 @@ var _lamps := PackedInt32Array()   # start of each glowing primitive in the soli
 var leaf := Buf.new()
 var base := Transform3D.IDENTITY
 var _walls: Array = []   # large upright boxes of this mesh, see _join
+var grain := 1.0   # how fine the kinds from COTTON on are drawn on a lathe, tube, torus or cyl (figures: 1.6, as Chars.Loft)
 var sway := 0.0  # 0..1 wind sway baked into vertex alpha for following primitives
 
 static var mat_solid: ShaderMaterial
@@ -302,6 +303,7 @@ func box(w: float, h: float, d: float, x: float, y: float, z: float, col: Color,
 
 ## Cylinder / cone anchored at its bottom centre (rt = top radius, rb = bottom radius). Thick ones have a rounded rim.
 func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Color, mat := COL, seg := 8, rot := Vector3.ZERO, shade := 0.22) -> MB:
+	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var rm := maxf(rt, rb)
@@ -326,7 +328,7 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 		b.n.append(nn); b.n.append(nn)
 		b.c.append(dark); b.c.append(lite)
 		var u := circ * s / seg
-		b.uv.append(Vector2(u, 0)); b.uv.append(Vector2(u, (h - c) * run))
+		b.uv.append(Vector2(u, 0) * gr); b.uv.append(Vector2(u, (h - c) * run) * gr)
 		b.uv2.append(m2); b.uv2.append(m2)
 	for s in seg:
 		var a0 := i0 + s * 2
@@ -338,7 +340,7 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 			var e0 := b.v.size()
 			for s in seg + 1:
 				b.v.append(t * Vector3(un[s].x * rc, h, un[s].y * rc)); b.n.append(nt); b.c.append(lite)
-				b.uv.append(Vector2(circ * s / seg, h)); b.uv2.append(m2)
+				b.uv.append(Vector2(circ * s / seg, h) * gr); b.uv2.append(m2)
 			for s in seg:
 				var a0 := i0 + s * 2 + 1
 				b.idx.append(a0); b.idx.append(e0 + s + 1); b.idx.append(e0 + s); b.idx.append(a0); b.idx.append(a0 + 2); b.idx.append(e0 + s + 1)
@@ -574,6 +576,7 @@ func _shaded(col: Color, k: float) -> Color:
 ## For jars, turned posts, finials, domes, lanterns, drums, tree trunks with a flare.
 ## Set refine to false for a finished silhouette whose exact rings matter, such as the inside of a jar.
 func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color, mat := COL, seg := 10, rot := Vector3.ZERO, shade := 0.25, refine := true) -> MB:
+	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var m2 := Vector2(mat, 0)
@@ -610,7 +613,7 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 			b.v.append(t * Vector3(un[s].x * p.x, p.y, un[s].y * p.x))
 			b.n.append((t.basis * Vector3(un[s].x * nr.x, nr.y, un[s].y * nr.x)).normalized())
 			b.c.append(cc)
-			b.uv.append(Vector2(TAU * rmax * s / seg, run)); b.uv2.append(m2)
+			b.uv.append(Vector2(TAU * rmax * s / seg, run) * gr); b.uv2.append(m2)
 	var w := seg + 1
 	for k in n - 1:
 		for s in seg:
@@ -625,6 +628,7 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 ## Round bar swept along a list of points: ropes, railings, branches, curved beams, tusks.
 ## r1 < 0 keeps the radius constant; otherwise it tapers from r0 to r1.
 func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, r1 := -1.0, shade := 0.2, caps := true) -> MB:
+	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var m2 := Vector2(mat, 0)
 	if mat < LEAF:
@@ -652,7 +656,7 @@ func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, 
 			b.v.append(base * (pts[k] + o * r))
 			b.n.append((base.basis * o).normalized())
 			b.c.append(_shaded(col, 1.0 - shade * (0.5 - o.y * 0.5)))
-			b.uv.append(Vector2(TAU * r0 * s / seg, run)); b.uv2.append(m2)
+			b.uv.append(Vector2(TAU * r0 * s / seg, run) * gr); b.uv2.append(m2)
 	var w := seg + 1
 	for k in n - 1:
 		for s in seg:
@@ -673,6 +677,7 @@ func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, 
 
 ## Ring lying flat (axis = y) centred at (x,y,z): well rims, wheels, wreaths, hoops. arc < TAU gives an arch piece.
 func torus(big_r: float, r: float, x: float, y: float, z: float, col: Color, mat := COL, seg := 14, sides := 6, rot := Vector3.ZERO, arc := TAU, shade := 0.22) -> MB:
+	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var m2 := Vector2(mat, 0)
@@ -689,7 +694,7 @@ func torus(big_r: float, r: float, x: float, y: float, z: float, col: Color, mat
 			b.v.append(t * (c * big_r + o * r))
 			b.n.append((t.basis * o).normalized())
 			b.c.append(_shaded(col, 1.0 - shade * (0.5 - sin(ph) * 0.5)))
-			b.uv.append(Vector2(arc * big_r * k / seg, TAU * r * s / sides)); b.uv2.append(m2)
+			b.uv.append(Vector2(arc * big_r * k / seg, TAU * r * s / sides) * gr); b.uv2.append(m2)
 	var w := sides + 1
 	for k in seg:
 		for s in sides:

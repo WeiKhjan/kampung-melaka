@@ -789,8 +789,6 @@ static func _sawah(b: MB) -> void:
 	b.sph(0.075, ox, 0.67, oz, Color(0.9, 0.79, 0.54), MB.WEAVE, Vector3.ONE, 7, 5)
 	_w_hat(b, ox, 0.69, oz, 0.15)
 	_w_bunting(b, Vector3(ox + 0.27, 0.56, oz - 0.05), Vector3(hx - 0.23, 0.74, hz + 0.23), 9, [Color(0.86, 0.34, 0.26), Color(0.95, 0.88, 0.7), Color(0.24, 0.55, 0.55)], 0.09, 0.05)
-	_w_egret(b, 0.09, 0.09, 1.25, 1.0)
-	_w_egret(b, 2.45, 0.09, 2.9, 2.6, true)
 	if LV == 1:
 		# bamboo spout feeding the field from the back bund
 		_w_bar(b, Vector3(0.0, 0.2, 0.75), Vector3(0.36, 0.13, 0.75), 0.026, BAMBOO, 6, -1.0, MB.BAMBOO, true)
@@ -1093,11 +1091,7 @@ static func _pangkalan(b: MB) -> void:
 	b.at(-0.22, -0.1, 2.5, 0.06)
 	_w_boat(b, Color(0.5, 0.34, 0.22), Color(0.86, 0.72, 0.3), 0.95, 0.32)
 	b.reset()
-	b.at(2.22, -0.1, 2.42, -0.05)
-	_w_boat(b, Color(0.22, 0.46, 0.5), Color(0.92, 0.84, 0.6), 0.9, 0.3)
-	b.reset()
-	_w_rope(b, Vector3(0.11, 0.4, 2.52), Vector3(-0.2, 0.06, 2.9), 0.05)
-	_w_rope(b, Vector3(1.89, 0.4, 2.52), Vector3(2.2, 0.06, 2.84), 0.05)
+	_w_rope(b, Vector3(0.11, 0.4, 2.52), Vector3(-0.2, 0.06, 2.9), 0.05)   # (on the other side lies the boatman's boat: BoatTrips)
 	for k in 5:
 		_w_blades(b, [0.06, 1.95, 0.08, 1.4, 1.02][k], 0, [1.15, 1.2, 0.5, 1.12, 1.12][k], 5, 0.14, k + 140)
 
