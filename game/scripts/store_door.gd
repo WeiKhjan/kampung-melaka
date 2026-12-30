@@ -51,9 +51,9 @@ static func door(id: String) -> Dictionary:
 static func frame(b: MB, x: float, y: float, z: float, w: float, h: float, col: Color) -> void:
 	var old := Models._h_in(b, x, y, z)
 	Models._h_card(b, w, h, 0, 0, 0.007, DARK, MB.COL, 1.0, 0.0)
-	b.sph(0.07, -0.05, 0.05, -0.02, Color(0.34, 0.29, 0.2), MB.COL, Vector3(1.0, 0.9, 0.36), 6, 4)
-	b.sph(0.06, 0.06, 0.04, -0.02, Color(0.28, 0.24, 0.17), MB.COL, Vector3(1.0, 0.8, 0.36), 6, 4)
-	b.sph(0.05, 0.03, 0.13, -0.03, Color(0.3, 0.2, 0.14), MB.COL, Vector3(0.9, 1.2, 0.36), 6, 4)
+	b.sph(0.07, -0.05, 0.05, -0.02, Color(0.34, 0.29, 0.2), MB.SACK, Vector3(1.0, 0.9, 0.36), 6, 4)
+	b.sph(0.06, 0.06, 0.04, -0.02, Color(0.28, 0.24, 0.17), MB.SACK, Vector3(1.0, 0.8, 0.36), 6, 4)
+	b.sph(0.05, 0.03, 0.13, -0.03, Color(0.3, 0.2, 0.14), MB.CLAY, Vector3(0.9, 1.2, 0.36), 6, 4)
 	Models._h_card(b, w + 0.05, 0.075, 0, h + 0.03, 0.014, col.lerp(Models.WL, 0.6), MB.CARVE, 1.48)
 	b.box(w + 0.09, 0.03, 0.04, 0, h, 0.018, Models.WD, MB.WOOD)
 	b.box(w + 0.09, 0.02, 0.07, 0, 0, 0.03, Models.WD, MB.WOOD)

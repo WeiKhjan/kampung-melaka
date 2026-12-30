@@ -51,9 +51,9 @@ static func _item(id: String) -> ArrayMesh:
 	match id:
 		"pail":   # hung by its handle from the origin, open towards +y
 			b.lathe(PackedVector2Array([Vector2(0.03, -0.12), Vector2(0.045, -0.055), Vector2(0.039, -0.055), Vector2(0.036, -0.066)]), 0, 0, 0, WOOD.lightened(0.12), MB.WOOD, 11)
-			b.torus(0.04, 0.004, 0, -0.08, 0, iron, MB.COL, 11, 3)
+			b.torus(0.04, 0.004, 0, -0.08, 0, iron, MB.IRON, 11, 3)
 			b.cyl(0.037, 0.037, 0.002, 0, -0.066, 0, WATER, MB.GLAZE, 11)
-			b.tube(PackedVector3Array([Vector3(-0.043, -0.06, 0), Vector3(-0.03, -0.016, 0), Vector3(0, 0, 0), Vector3(0.03, -0.016, 0), Vector3(0.043, -0.06, 0)]), 0.0045, CANE, MB.COL, 5)
+			b.tube(PackedVector3Array([Vector3(-0.043, -0.06, 0), Vector3(-0.03, -0.016, 0), Vector3(0, 0, 0), Vector3(0.03, -0.016, 0), Vector3(0.043, -0.06, 0)]), 0.0045, CANE, MB.ROPE, 5)
 		"water_arc":   # a pailful in the air: thick where it leaves the pail (origin), breaking up along +z
 			for k in 6:
 				var u := k / 5.0
@@ -67,8 +67,8 @@ static func _item(id: String) -> ArrayMesh:
 			b.cyl(0.016, 0.016, 0.014, 0, -0.02, 0, WOOD.darkened(0.2), MB.WOOD, 7)
 			b.cyl(0.021, 0.019, 0.27, 0, 0.08, 0, CANE, MB.WOOD, 8)
 			for y: float in [0.08, 0.17, 0.26, 0.345]:
-				b.torus(0.021, 0.003, 0, y, 0, CANE.darkened(0.25), MB.COL, 8, 3)
-			b.cyl(0.011, 0.006, 0.05, 0, 0.35, 0, iron, MB.COL, 6)
+				b.torus(0.021, 0.003, 0, y, 0, CANE.darkened(0.25), MB.ROPE, 8, 3)
+			b.cyl(0.011, 0.006, 0.05, 0, 0.35, 0, iron, MB.IRON, 6)
 		"water_jet":   # the squirt's stream: leaves the origin along +z, rises and falls
 			var pts := PackedVector3Array()
 			for k in 9:
@@ -79,12 +79,12 @@ static func _item(id: String) -> ArrayMesh:
 				b.sph(0.016, (k % 2 - 0.5) * 0.04, 0.05 - k * 0.012, 0.5 + k * 0.03, Color(0.86, 0.94, 0.98), MB.GLAZE, Vector3(1, 0.8, 1), 5, 3)
 		"tub":   # a wooden tub of water on the ground
 			b.lathe(PackedVector2Array([Vector2(0.07, 0), Vector2(0.086, 0.085), Vector2(0.078, 0.085), Vector2(0.066, 0.02)]), 0, 0, 0, WOOD, MB.WOOD, 12)
-			b.torus(0.08, 0.005, 0, 0.03, 0, iron, MB.COL, 12, 3)
-			b.torus(0.086, 0.005, 0, 0.07, 0, iron, MB.COL, 12, 3)
+			b.torus(0.08, 0.005, 0, 0.03, 0, iron, MB.IRON, 12, 3)
+			b.torus(0.086, 0.005, 0, 0.07, 0, iron, MB.IRON, 12, 3)
 			b.cyl(0.078, 0.078, 0.002, 0, 0.07, 0, WATER, MB.GLAZE, 12)
 		"thatch_hook":   # a long pole with an iron hook, to pull burning thatch off a roof
 			b.cyl(0.0085, 0.007, 0.86, 0, -0.16, 0, CANE.darkened(0.1), MB.WOOD, 6)
-			b.tube(PackedVector3Array([Vector3(0, 0.69, 0), Vector3(0, 0.73, 0.012), Vector3(0, 0.735, 0.045), Vector3(0, 0.7, 0.06), Vector3(0, 0.665, 0.052)]), 0.006, iron, MB.COL, 5)
+			b.tube(PackedVector3Array([Vector3(0, 0.69, 0), Vector3(0, 0.73, 0.012), Vector3(0, 0.735, 0.045), Vector3(0, 0.7, 0.06), Vector3(0, 0.665, 0.052)]), 0.006, iron, MB.IRON, 5)
 		"wet_sack":   # a soaked sack held by one end, hanging along +y when swung
 			b.box(0.085, 0.24, 0.014, 0, 0.02, 0, SACK.darkened(0.35), MB.WEAVE)
 			b.box(0.07, 0.03, 0.02, 0, 0.0, 0, SACK.darkened(0.45), MB.WEAVE)
@@ -100,7 +100,7 @@ static func _item(id: String) -> ArrayMesh:
 		"kentung":   # the slit drum on its post: a hollowed log hung by a cord, the slit towards -z
 			b.cyl(0.014, 0.012, 0.47, 0, 0, 0.07, WOOD.darkened(0.25), MB.WOOD, 6)
 			b.box(0.02, 0.02, 0.12, 0, 0.46, 0.02, WOOD.darkened(0.25), MB.WOOD)
-			b.box(0.004, 0.06, 0.004, 0, 0.4, -0.03, CANE)
+			b.box(0.004, 0.06, 0.004, 0, 0.4, -0.03, CANE, MB.BAMBOO)
 			b.cyl(0.04, 0.034, 0.2, 0, 0.2, -0.03, WOOD, MB.WOOD, 9)
 			b.box(0.008, 0.14, 0.012, 0, 0.23, -0.068, Color(0.1, 0.07, 0.05))
 		"drum_stick":
@@ -108,6 +108,7 @@ static func _item(id: String) -> ArrayMesh:
 		"bundle":   # what was saved from the house, tied up in a cloth and carried on the head
 			b.sph(0.062, 0, 0.03, 0, Color(0.72, 0.3, 0.26), MB.WEAVE, Vector3(1.15, 0.72, 1.0), 8, 5)
 			b.sph(0.02, 0, 0.078, 0, Color(0.6, 0.24, 0.2), MB.WEAVE, Vector3(1, 0.8, 1), 5, 3)
+	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 
 static func _mix(a: Vector3, b: Vector3, w: float) -> Vector3:
