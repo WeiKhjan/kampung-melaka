@@ -56,6 +56,9 @@ func _run() -> void:
 	for f: Dictionary in (ModelsFest as Script).get_script_method_list():
 		if not str(f["name"]).begins_with("_") and (f["args"] as Array).size() == 1 and str(f["args"][0]["name"]) == "b":
 			_look("feast", str(f["name"]), ModelsFest.mesh(f["name"]))
+	for f: Dictionary in (ModelsTemple as Script).get_script_method_list():
+		if not str(f["name"]).begins_with("_") and (f["args"] as Array).size() == 1 and str(f["args"][0]["name"]) == "b":
+			_look("feast", str(f["name"]), ModelsTemple.mesh(f["name"]))
 	for f in ["raya", "cny", "deepavali", "thaipusam", "kaamatan", "gawai"]:
 		_look("feast", "decor " + f, ModelsFest.decor_mesh(f, 2.0, 2.0))
 	for k: Dictionary in Finds.KINDS:

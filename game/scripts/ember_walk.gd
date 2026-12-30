@@ -17,6 +17,7 @@ const INDIA := ["india"]
 const PIT := Vector2(2.2, 2.35)                 # the middle of the bed; they walk towards the player (+z)
 const START := Vector2(2.2, 1.02)
 const MILK := Vector2(2.2, 2.35 + ModelsTemple.TROUGH)
+const FEET := Vector2(2.12, 2.35 + ModelsTemple.TROUGH)   # where they stand in it, by her side
 
 const FIRST := 4.0                              # the first log sets out
 const EACH := 2.1
@@ -98,6 +99,8 @@ class Embers extends Staged.Tale:
 		for x: float in [0.8, 1.6, 2.4, 3.2]:
 			for z: float in [0.7, 1.5, 2.3, 3.1, 3.9]:
 				tufts.append(Vector2(x, z))
+		for x: float in [1.95, 2.2, 2.45]:
+			tufts.append(Vector2(x, MILK.y))
 		var right := PI * 0.5
 		var wood := TamilMornings.v3(PIT, 0.15)
 		var see := {"look": TamilMornings.v3(PIT, 0.12)}
@@ -113,12 +116,12 @@ class Embers extends Staged.Tale:
 		var r2: Array = score[crew[0]]
 		var by1 := Vector2(PIT.x - 0.06, 0.86)
 		var by2 := Vector2(PIT.x + 0.92, PIT.y + 0.62)
-		var side1 := Vector2(1.0, 0.95)
+		var side1 := Vector2(0.86, 1.25)
 		var side2 := Vector2(3.35, 2.75)
 		r1.append_array([[RAKE - 5.0, "road_rake", {"to": by1, "a": 0.0}], [FLAT, "road_hush", {"to": side1, "a": EmberWalk.toward(side1, PIT)}]])
 		r2.append_array([[RAKE - 7.0, "road_rake", {"to": by2, "a": EmberWalk.toward(by2, PIT + Vector2(0, 0.35))}], [FLAT, "road_hush", {"to": side2, "a": EmberWalk.toward(side2, PIT)}]])
 		for k in range(1, crew.size() - 1):
-			var at := Vector2(1.1 - 0.42 * (k % 2), PIT.y - 0.9 + 0.5 * k)
+			var at := Vector2(0.5, 1.5) if k == 1 else Vector2(0.92, 1.64)
 			score[crew[k]].append([BURNS + 4.0, "talk", {"to": at, "a": right}])
 			score[crew[k]].append([CALL + 8.0, "road_hush", {"a": right}])
 		# the priest
@@ -140,7 +143,7 @@ class Embers extends Staged.Tale:
 			score[r].append([w0(k + 1) - 3.2, "doa", {"to": START, "a": 0.0, "speed": 0.6}])
 			_cross(r, k + 1, [Vector2(1.5, 4.32), Vector2(1.08, 4.2), Vector2(0.66, 4.3)][k], {})
 		# she pours the milk, and takes each of them by the arm
-		var by := MILK + Vector2(-0.5, 0.03)
+		var by := MILK + Vector2(-0.41, 0.03)
 		late.append(TamilMornings.who("A1", by, MILK, "listen", {"fem": 1}))
 		score["A1"] = [[0.0, "listen", {"to": by, "a": right}], [POUR, "tm_pour", {"to": by, "a": right, "aim": TamilMornings.v3(MILK + Vector2(-0.12, 0.0), 0.05)}], [POUR + 9.4, "road_arm", {"a": right}]]
 		if not Prefs.low:
@@ -154,17 +157,25 @@ class Embers extends Staged.Tale:
 			var r := "D%d" % (k + 1)
 			late.append(TamilMornings.who(r, drums[k], PIT, "drum_stand", {"fem": 0, "off": 0.3 * k}))
 			score[r] = [[0.0, "drum_stand", {"to": drums[k], "a": EmberWalk.toward(drums[k], PIT)}], [HUSH, "road_hush", {}], [last + 2.0, "drum_stand", {}]]
-		var seats: Array[Vector2] = [Vector2(1.24, 2.0), Vector2(1.2, 2.86), Vector2(1.26, 2.44), Vector2(0.82, 2.24), Vector2(1.16, 3.28), Vector2(0.8, 2.66)]
+		var seats: Array[Vector2] = [Vector2(0.92, 2.02), Vector2(0.9, 2.84), Vector2(0.95, 2.42), Vector2(0.5, 2.2), Vector2(0.88, 3.26), Vector2(0.5, 2.64)]
 		var kinds := [{"who": "guest"}, {}, {"who": "kid"}, {"who": "guest"}, {"old": true}, {"who": "any"}]
 		for k in 3 if Prefs.low else 6:
 			var r := "V%d" % (k + 1)
-			late.append(TamilMornings.who(r, seats[k], PIT, "road_hush", kinds[k]))
 			score[r] = [[0.0, "road_hush", {"to": seats[k], "a": right}], [last + 5.0 + 0.7 * k, "tm_palms" if k % 3 == 1 else "clap", {}], [last + 11.0 + k, "talk" if k % 2 == 0 else "listen", {}]]
+			if k != 2 and k != 4:
+				late.append(TamilMornings.who(r, seats[k], PIT, "road_hush", kinds[k]))
+				continue
+			# a grandparent and a child are there from the first log
+			var by_ := seats[4] if k == 4 else Vector2(1.2, 3.42)
+			marks.append(TamilMornings.who(r, by_, PIT, "listen", kinds[k]))
+			(score[r] as Array).pop_front()
+			(score[r] as Array).insert(0, [0.0, "talk" if k == 4 else "listen", {"to": by_, "a": EmberWalk.toward(by_, PIT)}])
+			(score[r] as Array).insert(1, [CALL + 8.0, "road_hush", {"to": seats[k], "a": right}])
 
 	## Over the embers, into the milk, and out of it at the side.
 	func _cross(r: String, k: int, out: Vector2, it: Dictionary) -> void:
 		var l: Array = score[r]
-		l.append([w0(k), "milk_step", {"to": MILK, "a": 0.0, "walk": "firewalk", "speed": PACE, "it": it}])
+		l.append([w0(k), "milk_step", {"to": FEET, "a": 0.0, "walk": "firewalk", "speed": PACE, "it": it}])
 		l.append([w0(k) + ON + REST, "tm_pot" if r == "priest" else "tm_palms", {"to": out, "a": EmberWalk.toward(out, PIT), "speed": 0.55, "it": it, "walk": "pot_walk" if r == "priest" else "walk"}])
 		if r != "priest":
 			l.append([w0(k) + ON + REST + 9.0, "talk" if k % 2 == 0 else "listen", {"a": EmberWalk.toward(out, MILK)}])
@@ -182,9 +193,56 @@ class Embers extends Staged.Tale:
 				score[r].append([last + 9.0 + LAMP_EACH * k + 1.3 * s, "road_set", {"to": by, "a": EmberWalk.toward(by, at), "aim": TamilMornings.v3(at, 0.0), "speed": 0.9}])
 			score[r].append([last + 9.0 + LAMP_EACH * PER_SIDE + 1.3 * s, "doa", {}])
 
-	## Those who go over the bed are not led round it.
-	func _walls(goal: Vector2) -> Array:
-		return [] if goal.distance_to(v.at(MILK.x, MILK.y)) < 0.1 else super._walls(goal)
+	## Nobody takes the short way over the bed or through the milk: round the corners of it, unless that is where they go.
+	const HALF := Vector2(0.38, 1.4)
+	func _walls(_goal: Vector2) -> Array:
+		return []
+	func _in(q: Vector2) -> bool:
+		return absf(q.x) < HALF.x and absf(q.y) < HALF.y
+	func _cuts(a: Vector2, b: Vector2) -> bool:   # does the way from a to b lead over it?
+		for k in 25:
+			if _in(a.lerp(b, k / 24.0)):
+				return true
+		return false
+	func _round(a_: Vector2, b_: Vector2) -> PackedVector2Array:   # the corners between two points of the map
+		var c := PIT + Vector2(0, 0.12)
+		var o := v.at(c.x, c.y)
+		var a := a_ - o
+		var b := b_ - o
+		var out := PackedVector2Array()
+		if _in(a) or _in(b) or not _cuts(a, b):
+			return out
+		var e := HALF + Vector2(0.09, 0.09)
+		var corners: Array[Vector2] = [Vector2(-e.x, -e.y), Vector2(e.x, -e.y), Vector2(e.x, e.y), Vector2(-e.x, e.y)]
+		var least := 1e9
+		for i in 4:
+			for j in [i, (i + 1) % 4, (i + 3) % 4]:
+				var l := a.distance_to(corners[i]) + corners[i].distance_to(corners[j]) + corners[j].distance_to(b)
+				if l < least and not _cuts(a, corners[i]) and not _cuts(corners[j], b):
+					least = l
+					out = PackedVector2Array([corners[i] + o]) if i == j else PackedVector2Array([corners[i] + o, corners[j] + o])
+		return out
+	func _way_round(p: Festival.Part) -> void:
+		if p.mode != Festival.GO:
+			return
+		var out := PackedVector2Array()
+		var from := p.u.pos
+		var c := PIT + Vector2(0, 0.12)
+		for k in range(p.u.pi, p.u.path.size()):
+			if k < p.u.path.size() - 1 and _in(p.u.path[k] - v.at(c.x, c.y)):
+				continue
+			out.append_array(_round(from, p.u.path[k]))
+			out.append(p.u.path[k])
+			from = p.u.path[k]
+		p.u.path = out
+		p.u.pi = 0
+	func _seat(p: Festival.Part, k: Dictionary) -> void:
+		super._seat(p, k)
+		_way_round(p)
+	func go(p: Festival.Part, x: float, z: float) -> void:
+		super.go(p, x, z)
+		if not (p.anim == "milk_step" and v.at(x, z).distance_to(v.at(FEET.x, FEET.y)) < 0.05):
+			_way_round(p)
 
 	# ---------- the things ----------
 	func _one(id: String, x: float, z: float, lift := 0.0) -> MeshInstance3D:
@@ -224,16 +282,16 @@ class Embers extends Staged.Tale:
 			logs.append(m)
 			row.send(m, FIRST + EACH * k, {"hold": 0.25, "give": 0.6, "start": world(x0 + 0.05, 0.2, PIT.y), "stop": world(PIT.x - 0.34, 0.36, PIT.y), "ready": 999.0})
 		# the lumps of ember
-		var n := 46 if Prefs.low else 84
+		var n := 90 if Prefs.low else 170
 		var nh := 0
 		for k in n:
 			var h := func(s: int) -> float: return Models._w_h(k, s)
 			var a: float = TAU * h.call(1)
 			var r: float = 0.27 * sqrt(h.call(2))
 			var up: float = 0.03 + 0.2 * (1.0 - r / 0.3) * h.call(3)
-			var gl := k % 7 != 3 and k % 5 != 1
+			var gl := k % 7 != 3 and k % 4 != 1
 			nh += int(gl)
-			bed.append([Vector3(cos(a) * r, up, sin(a) * r), Vector3(((k * 0.618034) - floorf(k * 0.618034) - 0.5) * 2.0 * (ModelsTemple.BED.x - 0.03), 0.026 + 0.008 * h.call(4), (float(k) / (n - 1) - 0.5) * 2.0 * (ModelsTemple.BED.y - 0.03)), 0.85 + 0.55 * h.call(5), TAU * h.call(6), gl])
+			bed.append([Vector3(cos(a) * r, up, sin(a) * r), Vector3(((k * 0.618034) - floorf(k * 0.618034) - 0.5) * 2.0 * (ModelsTemple.BED.x - 0.03), 0.026 + 0.008 * h.call(4), (float(k) / (n - 1) - 0.5) * 2.0 * (ModelsTemple.BED.y - 0.03)), (0.62 if Prefs.low else 0.5) + 0.42 * h.call(5), TAU * h.call(6), gl])
 		var lot := put(Node3D.new(), PIT.x, PIT.y)
 		stays.append(lot)
 		hot = Staged.many(lot, ModelsTemple.mesh("ember"), nh, true)
@@ -392,7 +450,7 @@ class Embers extends Staged.Tale:
 			if e[4]:
 				hot.set_instance_transform(i, xf)
 				var bright := heat * (0.72 + 0.28 * Models._w_h(k, 11))
-				hot.set_instance_color(i, Color(0.16, 0.13, 0.125).lerp(Color(1.0, 0.24 + 0.2 * Models._w_h(k, 12), 0.04), clampf(bright, 0.0, 1.0)))
+				hot.set_instance_color(i, Color(0.16, 0.13, 0.125).lerp(Color(0.62, 0.07, 0.02).lerp(Color(1.0, 0.34, 0.05), pow(Models._w_h(k, 12), 1.4)), clampf(bright, 0.0, 1.0)))
 				i += 1
 			else:
 				cold.set_instance_transform(j, xf)

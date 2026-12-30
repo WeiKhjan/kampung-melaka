@@ -469,19 +469,19 @@ const TALKS := {
 			["今晚为什么家家点灯？", "Why is there a lamp at every door tonight?", "Kenapa setiap pintu ada pelita malam ni?"],
 			["明天要走去庙里还愿。点了灯，心也静下来。", "Tomorrow we walk to the temple. A lamp helps the heart grow quiet.", "Esok kami berjalan ke kuil. Bila pelita menyala, hati pun tenang."],
 		]},
-		{"id": "kavadi", "see": ["kavadi_walk"], "say": [
+		{"id": "kavadi", "see": ["kavadi_walk", "road_bear"], "say": [
 			["他肩上扛的是什么？", "What is he carrying on his shoulders?", "Apa yang dipikulnya tu?"],
 			["是卡瓦第，意思是担子。许过愿的人扛着它，向姆鲁甘神道谢。", "A kavadi, a \"burden\". He vowed to carry it, in thanks to Lord Murugan.", "Kavadi, maksudnya beban. Dia menunaikan nazar kepada Dewa Murugan."],
 			["看起来很重。", "It looks heavy.", "Nampak berat."],
 			["重。可是心里有感谢，脚就走得动。", "It is. But a thankful heart keeps the feet going.", "Memang berat. Tapi hati yang bersyukur menguatkan langkah."],
 		]},
-		{"id": "milk", "see": ["pot_walk", "tm_give_pot", "tm_pot"], "say": [
+		{"id": "milk", "see": ["pot_walk", "tm_give_pot", "tm_pot", "road_pot"], "say": [
 			["他们头上顶的是什么？", "What is in the pots on their heads?", "Apa dalam belanga di atas kepala mereka?"],
 			["是牛奶，洁白干净，献给姆鲁甘神。", "Milk, white and pure, for Lord Murugan.", "Susu, putih dan suci, untuk Dewa Murugan."],
 			["这么远，怎么不会洒？", "Such a long way, and not a drop spilt.", "Jauh begini, tak tumpah pun."],
 			["走得慢，心也静，就稳了。", "Walk slowly, with a quiet mind, and it stays.", "Jalan perlahan, hati tenang, tak tumpahlah."],
 		]},
-		{"id": "coconuts", "see": ["coconut", "=coconut_stone"], "say": [
+		{"id": "coconuts", "see": ["coconut", "=coconut_stone", "road_nut", "=stone"], "say": [
 			["为什么要把椰子摔开？", "Why are the coconuts broken?", "Kenapa kelapa dipecahkan?"],
 			["老人家说，硬壳像人的骄傲。摔开了，里面是干净的白。", "The old folk say the hard shell is our pride. Break it, and inside it is white.", "Kata orang, tempurung itu ego kita. Di dalamnya putih bersih."],
 			["我会记住的。", "I shall remember that.", "Saya akan ingat."],
@@ -490,7 +490,7 @@ const TALKS := {
 			["走这段路，要准备很久吗？", "Does it take long to prepare for the walk?", "Lama tak persiapan untuk berjalan ni?"],
 			["好几个星期。只吃素，早起祈祷，先把心收好。", "Weeks. Plain food without meat, and prayer, until the heart is ready.", "Berminggu-minggu. Tak makan daging, berdoa, dan sediakan hati."],
 		]},
-		{"id": "barefoot", "see": ["kavadi_walk", "pot_walk"], "say": [
+		{"id": "barefoot", "see": ["kavadi_walk", "pot_walk", "road_bear", "road_pot"], "say": [
 			["他们怎么都不穿鞋？", "Why do they all go barefoot?", "Kenapa semua berkaki ayam?"],
 			["表示谦卑。家里人也陪着走，累了就扶一把。", "To be humble. The family walks beside them, to lend an arm.", "Tanda rendah hati. Keluarga berjalan sama, boleh papah bila penat."],
 			["我去端点水来。", "I'll fetch them some water.", "Biar saya ambilkan air."],
@@ -505,10 +505,36 @@ const TALKS := {
 			["交给祭司，由他捧进去。许过的愿，到这里就还了。", "To the priest, who carries it in. With that the promise is kept.", "Kepada sami, yang membawanya masuk. Di sini nazar ditunaikan."],
 			["难怪他们脸上那么平静。", "No wonder their faces are so peaceful.", "Patutlah wajah mereka tenang."],
 		]},
+		{"id": "washed_feet", "see": ["road_wash"], "say": [
+			["为什么给他们冲脚？", "Why do you pour water over their feet?", "Kenapa air dituang ke kaki mereka?"],
+			["他们替大家走这段路，我们就给他们洗洗脚，凉一凉。", "They walk for all of us. So we cool and wash their feet.", "Mereka berjalan untuk kita semua. Jadi kami basuh dan sejukkan kaki mereka."],
+		]},
+		{"id": "shed", "see": ["=shed"], "who": "kh", "say": [
+			["这个棚子的水，要给钱吗？", "Must they pay for the drinks here?", "Minuman di pondok ni kena bayar ke?"],
+			["不用。走路的人口渴，谁来都有一杯。", "No. Whoever walks is thirsty, and whoever comes gets a cup.", "Tak. Orang berjalan tentu dahaga. Sesiapa datang, dapat secawan."],
+			["那我也来端！", "Then I'll carry cups too.", "Kalau begitu, saya pun nak tolong."],
+		]},
+		{"id": "neighbours_help", "see": ["=shed", "road_drink"], "who": "hg", "say": [
+			["这不是你们的节，你们也来端水？", "It isn't your feast, and still you bring them water?", "Ini bukan perayaan awak, tapi awak hidangkan air juga?"],
+			["邻居走远路，递杯水是应该的。", "When a neighbour has far to walk, one brings a drink.", "Jiran berjalan jauh, eloklah dihulurkan air."],
+			["轮到你们过节，我们也来帮忙。", "And when your feast comes, we shall be there.", "Bila tiba perayaan awak, kami pula datang membantu."],
+		]},
+		{"id": "chariot", "see": ["road_pull"], "say": [
+			["车上的帘子里是谁？", "Who is behind the curtains?", "Siapa di sebalik tirai tu?"],
+			["是姆鲁甘神的像。今天请他出门，和大家一起走。", "The image of Lord Murugan. Today he goes out and travels with us.", "Patung Dewa Murugan. Hari ini baginda keluar bersama kami."],
+		]},
+		{"id": "ropes", "see": ["road_pull"], "say": [
+			["这么多人拉，车子很重吗？", "Is it so heavy, that many hands must pull?", "Berat sangat ke, sampai ramai yang menarik?"],
+			["不重。可是谁都想拉一把，绳子就做长一点。", "Not at all. But everybody would like to help, so the rope is long.", "Taklah. Tapi semua nak menarik sama, jadi talinya dipanjangkan."],
+		]},
+		{"id": "swept", "see": ["=basket"], "who": "kh", "say": [
+			["碎椰子为什么要扫起来？", "Why must we sweep up the pieces?", "Kenapa serpihan kelapa mesti disapu?"],
+			["后面的人光着脚，路要干净。", "Those who come after us are barefoot. The road should be clean.", "Yang di belakang berkaki ayam. Jalan mesti bersih."],
+		]},
 	],
 	# ---------- Theemithi ----------
 	"theemithi": [
-		{"id": "why_fire", "see": ["=fire_pit", "firewalk"], "say": [
+		{"id": "why_fire", "see": ["=fire_pit", "firewalk", "=ember", "=glow_bed"], "say": [
 			["他们为什么要走过炭火？", "Why do they walk over the embers?", "Kenapa mereka berjalan di atas bara?"],
 			["有人还愿，有人道谢，把自己交托给女神。", "Some made a vow, some give thanks. They put their trust in the goddess.", "Ada yang bernazar, ada yang bersyukur. Mereka berserah kepada dewi."],
 			["他们不怕吗？", "Are they not afraid?", "Mereka tak takut?"],
@@ -523,20 +549,36 @@ const TALKS := {
 			["他们事先练习过吗？", "Do they practise beforehand?", "Mereka berlatih dulu ke?"],
 			["不是练习。是斋戒祈祷好些日子，把心准备好。", "Not practise. They fast and pray for many days, to make the heart ready.", "Bukan berlatih. Berhari-hari mereka berpuasa dan berdoa."],
 		]},
-		{"id": "no_running", "see": ["=fire_pit", "firewalk"], "say": [
+		{"id": "no_running", "see": ["=fire_pit", "firewalk", "milk_step"], "say": [
 			["他们走得真稳，怎么不跑过去？", "How steadily they go. Why does nobody run?", "Tenang sungguh. Kenapa tak ada yang berlari?"],
 			["心定了，就不用跑。一步一步，心里只想着女神。", "A quiet heart does not hurry. Step by step, with the goddess in mind.", "Bila hati tetap, tak perlu berlari. Selangkah demi selangkah."],
 		]},
-		{"id": "stand_back", "see": ["=fire_pit"], "say": [
+		{"id": "stand_back", "see": ["=fire_pit", "=glow_bed"], "say": [
 			["可以走近一点看吗？", "May we go nearer?", "Boleh kita dekat sikit?"],
 			["就站这里吧。炭火很烫，也别让他们分心。", "Let us stay here. It is very hot, and we must not disturb them.", "Di sini sajalah. Panas, dan jangan ganggu tumpuan mereka."],
 			["那我们安静地陪着。", "Then we'll keep them company quietly.", "Kalau begitu, kita temankan diam-diam."],
 		]},
-		{"id": "priest_first", "see": ["=fire_pit", "firewalk"], "say": [
+		{"id": "priest_first", "see": ["=fire_pit", "firewalk", "=trough_milk"], "say": [
 			["走在最前面的是谁？", "Who is it that goes first?", "Siapa yang berjalan paling depan?"],
 			["是庙里的大祭司，头上顶着装饰好的罐子。他先走，别人才跟着。", "The chief priest, a decorated pot on his head. The others go after him.", "Ketua sami, menjunjung belanga berhias. Yang lain mengikut selepasnya."],
 			["走完了，脚踩在什么里面？", "And what do they step into at the end?", "Di hujung sana, mereka pijak apa?"],
 			["牛奶，凉凉的。", "Milk, and it is cool.", "Susu, sejuk rasanya."],
+		]},
+		{"id": "wood", "see": ["=log_"], "say": [
+			["柴为什么要一层一层排得这么整齐？", "Why is the wood laid so neatly, layer upon layer?", "Kenapa kayu disusun kemas, selapis demi selapis?"],
+			["这样烧得匀，炭也匀，走过去才平稳。", "So it burns evenly, and the bed of embers will be even too.", "Supaya terbakar rata, dan baranya pun rata nanti."],
+		]},
+		{"id": "raked", "see": ["road_rake"], "say": [
+			["他们拿长耙做什么？", "What are they doing with the long rakes?", "Apa mereka buat dengan penyodok panjang tu?"],
+			["把炭火摊平，不高也不低。这件事要慢慢来。", "They spread the embers till the bed is flat. It takes patience.", "Meratakan bara. Kerja ini perlu sabar."],
+		]},
+		{"id": "drums_stop", "see": ["road_hush"], "say": [
+			["鼓怎么停了？", "Why have the drums stopped?", "Kenapa gendang berhenti?"],
+			["他们要走了。大家静下来，陪着他们。", "They are about to walk. We keep still, and are with them.", "Mereka akan mula berjalan. Kita diam, menemani mereka."],
+		]},
+		{"id": "lamps_after", "see": ["road_set"], "say": [
+			["炭火暗了，为什么还摆灯？", "The embers are dark. Why set lamps round them?", "Bara dah malap. Kenapa pelita diletak di sini?"],
+			["大家都平安走过来了，点几盏灯，说声谢谢。", "All came across safely. A few lamps say our thanks.", "Semua selamat menyeberang. Pelita ini tanda syukur kami."],
 		]},
 	],
 	# ---------- Deepavali ----------

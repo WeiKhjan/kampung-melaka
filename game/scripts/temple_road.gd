@@ -16,13 +16,15 @@ extends RefCounted
 ## through the skin, a trance, a sacrifice, words of a prayer, what is behind the curtains of the chariot.
 
 const INDIA := ["india"]
-const D := Vector2(0.70710678, 0.70710678)     # towards the player
+const TO_US := Vector2(0.70710678, 0.70710678) # towards the player
+const UP_VIEW := Vector2(0.562, 0.607)         # along the ground (x and z alike) and up, towards the eye (IsoCam.DIR)
 
 ## How far behind the head of the file each of them goes, and how far to its left.
 const PLACES := {"D1": Vector2(-0.5, 0.2), "D2": Vector2(-0.56, -0.2), "P1": Vector2(-1.0, 0.17), "P2": Vector2(-1.0, -0.17), "P3": Vector2(-1.42, 0.17), "P4": Vector2(-1.42, -0.17),
-	"K1": Vector2(-3.25, 0.0), "K2": Vector2(-3.92, 0.0), "M1": Vector2(-4.48, 0.0), "M2": Vector2(-4.88, 0.0), "M3": Vector2(-5.28, 0.0), "G": Vector2(-5.62, 0.14), "C": Vector2(-5.6, -0.16)}
+	"K1": Vector2(-3.25, 0.0), "K2": Vector2(-3.92, 0.0), "M1": Vector2(-4.48, 0.0), "M2": Vector2(-4.88, 0.0), "M3": Vector2(-5.28, 0.0), "G": Vector2(-5.62, 0.14), "C": Vector2(-5.6, -0.16),
+	"W1": Vector2(-6.0, 0.13), "W2": Vector2(-6.05, -0.17)}
 const CHARIOT := -2.2                          # the middle of the chariot
-const WALK := 10.0                             # how far the head goes, at most
+const WALK := 12.0                             # how far the head goes, at most
 
 const HOME := 11.0
 const WATER := 23.0
@@ -99,9 +101,10 @@ class Road extends ActMarch.Way:
 		return l
 	func plan() -> void:
 		file.assign(["priest"])
-		var few := ["D1", "P1", "P2", "K1", "M1", "M2"] if Prefs.low else ["D1", "D2", "P1", "P2", "P3", "P4", "K1", "K2", "M1", "M2", "M3", "G", "C"]
+		var few := ["D1", "P1", "P2", "K1", "M1", "M2", "W1"] if Prefs.low else ["D1", "D2", "P1", "P2", "P3", "P4", "K1", "K2", "M1", "M2", "M3", "G", "C", "W1", "W2"]
 		for r: String in few:
 			beside[r] = PLACES[r]
+		_survey(FestActs.gate(f, "kuil"))
 		var way := _road(FestActs.gate(f, "kuil"))
 		var whole := ActMarch.long(way)
 		var tail := _long() + 0.2
@@ -115,10 +118,10 @@ class Road extends ActMarch.Way:
 		for k in range(1, line.size()):
 			_cum.append(_cum[-1] + line[k].distance_to(line[k - 1]))
 		var go := whole - tail
-		var s_water := _best("water", tail + go * 0.2, 0.7, [[-2.9, 0.1], [-3.55, 0.1], [-4.48, 0.4], [-4.88, 0.4], [-5.28, 0.4]])
-		var s_nuts := _best("nuts", maxf(tail + go * 0.47, s_water + 1.2), 0.9, [[0.45, 0.45], [0.8, 0.45], [1.2, 0.45], [0.8, 0.85], [0.5, 0.85], [1.1, 0.85]])
-		var s_shed := _best("shed", maxf(tail + go * 0.76, s_nuts + 1.4), 0.9, [[-3.15, 0.95], [-3.6, 0.95], [-4.05, 0.95], [-2.8, 0.4], [-1.4, 0.55], [-4.4, 0.45]])
-		s_shed = minf(s_shed, whole - 0.8)
+		var at := _choose(tail + 0.5, whole - 1.0, go)
+		var s_water := at[0]
+		var s_nuts := at[1]
+		var s_shed := at[2]
 		stone_at = _by(s_nuts + 0.8, 0.46 * float(side["nuts"]))
 		basket_at = _by(s_nuts + 0.72, 0.86 * float(side["nuts"]))
 		shed_at = _by(s_shed - 3.6, 0.98 * float(side["shed"]))
@@ -151,7 +154,7 @@ class Road extends ActMarch.Way:
 			var s := maxf(0.0, need - l) * 4.0
 			var last := _cut(pts, maxf(0.0, l - need), l)
 			for q in last:
-				s += (f.hidden(floori(q.x), floori(q.y)) * 6.0 + (0.0 if f.free_at(q) else 30.0)) / last.size()
+				s += (_behind(q) * 7.0 + (0.0 if f.free_at(q) else 30.0)) / last.size()
 			s += 8.0 * _doubles(last)
 			if s < least:
 				least = s
@@ -185,29 +188,90 @@ class Road extends ActMarch.Way:
 	func _by(s: float, left: float) -> Vector2:
 		var h := ahead(maxf(s, 0.1))
 		return spot(s) + Vector2(h.y, -h.x) * left
-	## Where near `s` there is room for what stands beside the road, and on which side: rather on the far one, so that the
-	## player looks into their faces.
-	func _best(name: String, s: float, about: float, need: Array) -> float:
-		var best := s
+	## What needs room at each of the three stops on the way: [so far before the head, so far to the side].
+	const NEEDS := {"water": [[-2.9, 0.1], [-3.55, 0.1], [-4.48, 0.4], [-4.88, 0.4], [-5.28, 0.4]], "nuts": [[0.45, 0.45], [0.8, 0.45], [1.2, 0.45], [0.8, 0.85], [0.5, 0.85], [1.1, 0.85]],
+		"shed": [[-3.15, 0.95], [-3.6, 0.95], [-4.05, 0.95], [-2.8, 0.4], [-1.4, 0.55], [-4.4, 0.45]]}
+	## Where to stop, for all three at once: where there is room beside the road and where it can be seen, one after the
+	## other, not all in one heap; and on which side: rather on the far one, so that the player looks into their faces.
+	func _choose(from: float, to: float, go: float) -> PackedFloat32Array:
+		var n := maxi(int((to - from) / 0.25), 8)
+		var cost := {}
+		var sides := {}
+		for name: String in NEEDS:
+			var l := PackedFloat32Array()
+			var m := PackedFloat32Array()
+			for k in n + 1:
+				var e := _cost(name, lerpf(from, to, float(k) / n))
+				l.append(e[0])
+				m.append(e[1])
+			cost[name] = l
+			sides[name] = m
+		var best := [0, 0, 0]
 		var least := 1e9
-		for k in range(-6, 7):
-			var at := s + about * k / 6.0
-			for sd: float in [1.0, -1.0]:
-				var cost := absf(at - s) * 0.4
-				var h := ahead(at)
-				cost += 1.4 if Vector2(h.y, -h.x).dot(D) * sd > 0.05 else 0.0
-				for e: Array in need:
-					var q := _by(at + float(e[0]), float(e[1]) * sd)
-					if not f.free_at(q):
-						cost += 4.0
-					elif not f.g.terrain.bars(q, 0.16).is_empty():
-						cost += 1.5
-					cost += f.hidden(floori(q.x), floori(q.y)) * 0.5
-				if cost < least:
-					least = cost
-					best = at
-					side[name] = sd
+		var gap_ := minf(1.8, go * 0.2)
+		for a in n + 1:
+			for b in range(a + 1, n + 1):
+				var ab := (b - a) * (to - from) / n
+				if ab < gap_:
+					continue
+				for c in range(b + 1, n + 1):
+					var bc := (c - b) * (to - from) / n
+					if bc < gap_:
+						continue
+					var w: float = cost["water"][a] + cost["nuts"][b] + cost["shed"][c] + 0.15 * absf(ab - bc)
+					if w < least:
+						least = w
+						best = [a, b, c]
+		var out := PackedFloat32Array()
+		for k in 3:
+			var name: String = ["water", "nuts", "shed"][k]
+			side[name] = sides[name][best[k]]
+			out.append(lerpf(from, to, float(best[k]) / n))
+		return out
+	func _cost(name: String, at: float) -> Array:   # [how bad, on which side]
+		var best := [1e9, 1.0]
+		var h := ahead(at)
+		for sd: float in [1.0, -1.0]:
+			var cost := 1.4 if Vector2(h.y, -h.x).dot(TO_US) * sd > 0.05 else 0.0
+			for e: Array in NEEDS[name]:
+				var q := _by(at + float(e[0]), float(e[1]) * sd)
+				if not f.free_at(q):
+					cost += 5.0
+				elif not f.g.terrain.bars(q, 0.16).is_empty():
+					cost += 1.5
+				cost += _behind(q) * 1.2
+				cost += _behind(_by(at + float(e[0]), 0.0)) * 0.8
+			if cost < float(best[0]):
+				best = [cost, sd]
 		return best
+	## How much of what happens at a place the player would miss: houses (as two boxes: the walls and the roof) and trees
+	## between it and the eye, which looks from +x +z, some forty degrees down.
+	var _houses: Array[AABB] = []
+	func _survey(mid_: Vector2) -> void:
+		_houses = []
+		for b: Game.Bld in f.g.blds:
+			if b.mesh == null or b.mesh.mesh == null or D.flat(b.id) or Vector2(b.center().x, b.center().z).distance_to(mid_) > 22.0:
+				continue
+			var bx := b.mesh.global_transform * b.mesh.mesh.get_aabb()
+			if bx.size.y < 0.6:
+				continue
+			var n := Vector2(bx.size.x, bx.size.z) * 0.2
+			_houses.append(AABB(bx.position, Vector3(bx.size.x, bx.size.y * 0.6, bx.size.z)))
+			_houses.append(AABB(bx.position + Vector3(n.x, bx.size.y * 0.6, n.y), Vector3(bx.size.x - n.x * 2.0, bx.size.y * 0.34, bx.size.z - n.y * 2.0)))
+	func _behind(q: Vector2) -> float:
+		var h := f.hidden(floori(q.x), floori(q.y)) * 0.25
+		var a := Vector3(q.x, f.g.terrain.walk_y(q.x, q.y) + 0.3, q.y)
+		var to := a + Vector3(UP_VIEW.x, UP_VIEW.y, UP_VIEW.x) * 9.0
+		for bx in _houses:
+			if bx.intersects_segment(a, to):
+				h += 1.0
+				break
+		var wood := 0
+		for k in range(1, 9):
+			var t := a + Vector3(UP_VIEW.x, UP_VIEW.y, UP_VIEW.x) * 0.45 * k
+			if t.y - a.y < 1.7 and (f.g.is_tree(floori(t.x), floori(t.z)) or f.g.terrain.tile(floori(t.x), floori(t.z)) == Terrain.JUNGLE):
+				wood += 1
+		return h + minf(wood * 0.4, 1.0)
 	func _way(c: float, a := 0.0) -> float:   # which way the head looks, turned by a
 		var h := ahead(head(c))
 		return atan2(h.x, h.y) + a
@@ -290,22 +354,27 @@ class Road extends ActMarch.Way:
 			var l: Array = score.get(e[0], [])
 			var o := {"to": by, "a": _toward(by, _at(e[1], w)), "speed": 0.7}
 			if l.is_empty():   # they are there before anybody comes
-				var from := by + (by - _at(e[1], w)) * 0.35
-				var hold_ := from + (_at(e[1], w) - by).normalized() * 0.14
-				l.append([0.0, "tm_offer", {"to": from, "a": _toward(by, _at(e[1], w)), "aim": Vector3(hold_.x, 0.215, hold_.y), "it": {"both": "tm_brass"}}])
-			l.append([when(w, float(e[2]) - 1.0), "road_wash", o.merged({"it": {"both": "tm_brass"}, "walk": "carry"})])
+				var from := _near(e[1], w, 0.3, 0.66)
+				var hold_ := from + (_at(e[1], w) - from).normalized() * 0.14
+				l.append([0.0, "tm_offer", {"to": from, "a": _toward(from, _at(e[1], w)), "aim": Vector3(hold_.x, 0.215, hold_.y), "it": {"both": "tm_brass"}}])
+			l.append([when(w, float(e[2]) - 1.5), "road_wash", o.merged({"it": {"both": "tm_brass"}, "walk": "carry"})])
 			l.append([when(w, float(e[3])), "cs_nod", {}])
 			score[e[0]] = l
-		for r: String in ["W1", "W2"]:   # then they go on ahead with the others, to be at the temple
+		_far("temple")
+		for r: String in ["W1", "W2"]:   # then they come along behind the others, and are at the temple with them
 			if score.has(r):
-				var to := _near("K1", "temple", 0.02, 0.62) if r == "W1" else _by(float(stop("temple")[3]) - 4.6, 0.62 * _far("temple"))
-				score[r].append([leaves(w) + 0.5, "wave", {"a": _way(when(w, 1.0))}])
-				score[r].append([leaves(w) + 4.0, "doa" if r == "W2" else "listen", {"to": to, "a": _toward(to, _at("K1", "temple")), "speed": 0.62}])
+				var l: Array = score[r]
+				l.append([leaves(w) + 0.5, "wave", {"a": _way(when(w, 1.0))}])
+				l.append([leaves(w) + 11.0, "stroll", {"file": true}])
+				for n: String in ["nuts", "shed", "temple"]:
+					l.append([when(n, 0.4), "listen" if r == "W1" else "talk", {"file": true}])
+					if n != "temple":
+						l.append([leaves(n) + 0.5, "stroll", {"file": true}])
 	func _far(name: String) -> float:   # the side away from the player
 		if not side.has(name):
 			var h := ahead(float(stop(name)[3]) - 3.0)
 			var l := Vector2(h.y, -h.x)
-			var sd := -1.0 if l.dot(D) > 0.0 else 1.0
+			var sd := -1.0 if l.dot(TO_US) > 0.0 else 1.0
 			side[name] = sd if f.free_at(_by(float(stop(name)[3]) - 3.25, 0.6 * sd)) else -sd
 		return side[name]
 
@@ -339,8 +408,10 @@ class Road extends ActMarch.Way:
 		var pull2 := "P1" if float(side[n]) > 0.0 else "P2"
 		if Prefs.low:
 			pull = pull2
-		var spots := {"N1": [["K1", _near("K1", n, 0.37, 0.07)]], "N2": [["K2", _near("K2", n, 0.37, 0.07)], ["M1", _near("M1", n, 0.12, 0.36)]], "N3": [[pull, _near(pull, n, 0.1, 0.53)], [pull2, _near(pull2, n, 0.1, 0.53)]]}
-		if Prefs.low:
+		var spots := {}
+		if not Prefs.low:
+			spots = {"N1": [["K1", _near("K1", n, 0.37, 0.07)]], "N2": [["K2", _near("K2", n, 0.37, 0.07)], ["M1", _near("M1", n, 0.12, 0.36)]], "N3": [[pull, _near(pull, n, 0.1, 0.53)], [pull2, _near(pull2, n, 0.1, 0.53)]]}
+		else:
 			spots = {"N1": [["K1", _near("K1", n, 0.37, 0.07)], ["M1", _near("M1", n, 0.12, 0.36)]], "N2": [[pull, _near(pull, n, 0.1, 0.53)]]}
 		var begin_ := {"N1": 3.4, "N2": 4.4, "N3": 2.6}
 		for r: String in spots:
@@ -399,7 +470,7 @@ class Road extends ActMarch.Way:
 			l.append([when(n, DOWN + 15.0), "talk", {}])
 		var w := score["W1"] as Array
 		var by := _near("K1", n, 0.06, 0.31)
-		w.append([when(n, DOWN + 3.0), "tm_dab", {"to": by, "a": _toward(by, _at("K1", n))}])
+		w.append([when(n, DOWN + 1.0), "tm_dab", {"to": by, "a": _toward(by, _at("K1", n))}])
 		w.append([when(n, DOWN + 11.0), "laugh", {"a": _toward(by, _at("K1", n))}])
 		w.append([when(n, DOWN + 15.0), "talk", {}])
 		for r: String in ["M1", "M2", "M3"]:
