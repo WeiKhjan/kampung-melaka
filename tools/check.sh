@@ -32,7 +32,7 @@ export GODOT=${GODOT:-godot}
 
 # --check=NAME in the game, one after the other as a player would do it. The long ones first, so that none is left alone at the end.
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
-	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal market barter"
+	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal market barter sitback"
 # tools/test_NAME.gd
 TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things nature"
 # visitors at each of the eleven places
@@ -61,7 +61,7 @@ LENGTHS="carry:290 eventcam:283 market:240 pen:227 homewater:216 repave:192 pane
 	wood:127 waterplay:127 sport:123 guide:120 buildcard:118 stock:108 life:105 wounded:96 wayang:75 sultan:74 update:70
 	deeds:67 shore:63 smalllife:63 view:61 kisah:55 feel:54 garb:54 loading:48 games:47 fate:45 barter:43 calendar:43 burial:39
 	notes:38 paddy:36 hallflag:35 hazard:33 sail:32 waves:32 finds:31 shops:31 year:31 feast:28 outline:27 goodslist:26
-	flags:25 front:25 yards:24 land:19
+	flags:25 front:25 yards:24 land:19 sitback:200
 	saves:93 surfaces:35 cabaran:29 models:25 boats:18 rendering:15 motion:14 buildings:12 nature:12 font:11 sound:11 places:11 weather:9
 	tours-0:25 tours-1:25 tours-2:25 tours-3:25 tours-4:26 tours-5:25 tours-6:26 tours-7:23 tours-8:21 tours-9:19 tours-10:20
 	play:111 run-rimba:54 run-pelabuhan:53 run-gunung:47 run-sungai:42 run-pulau:41"
@@ -119,7 +119,7 @@ ran() {
 # How one is started and how it ends: sets ENGINE (before --path), SCREEN (1: not without a screen), ARGS (after --), WELL (the line it must end with) and
 # WRONG (what must not be in its log).
 how() {
-	SCREEN=0 ENGINE=() ARGS=(--fresh) WELL="" LIMIT=900 WRONG='SCRIPT ERROR|SHADER ERROR|Parse Error|^bad:'
+	SCREEN=0 ENGINE=() ARGS=(--fresh) WELL="" LIMIT=900 WRONG='SCRIPT ERROR|SHADER ERROR|Parse Error|^bad:' STEP=$PACE
 	local up; up=$(echo "$1" | tr '[:lower:]' '[:upper:]')
 	case $1 in
 		font) ENGINE=(--script ../tools/test_font.gd); WELL='Font checks finished with 0 failures$' ;;
@@ -161,7 +161,7 @@ play() {   # name, log
 		curl -fs --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$SAVES_PORT/test/log" > /dev/null
 	fi
 	if [ "$PACE" != real ]; then
-		ENGINE=(--fixed-fps "$PACE" ${ENGINE[@]+"${ENGINE[@]}"}); ARGS+=(--steady="$PACE")
+		ENGINE=(--fixed-fps "$STEP" ${ENGINE[@]+"${ENGINE[@]}"}); ARGS+=(--steady="$STEP")
 	fi
 	local on=("$GODOT" --headless)
 	if [ "$SCREEN" = 1 ]; then

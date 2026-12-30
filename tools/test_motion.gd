@@ -26,6 +26,9 @@ func _initialize() -> void:
 	_duets()
 	_kitchen()
 	_rake()
+	await process_frame   # (the camera of sitting back stands in the tree, which is up from here on)
+	for hz in [30, 60, 120]:
+		_sit(hz)
 	print("Motion and asset checks finished with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -51,11 +54,14 @@ func _pacing() -> void:
 	_check(main._auto_scale == 0, "Stable delivery should restore native scale")
 	main.free()
 
+## The walk's long move to somebody far off, which it makes whenever it keeps further off than Walk.CLOSE (5.0 was
+## the old tour's distance; sitting back itself now goes by the director's glide: _sit below).
 func _tour(hz: int) -> void:
 	var walk := Walk.new()
 	walk.rig = CamRig.new()
 	walk.rig.target = Vector3(6, 0, 8)
-	walk.zoom_to = Moments.TOUR_ZOOM
+	walk.zoom_to = 5.0
+	_check(walk.zoom_to != Walk.CLOSE, "The long move is for a view further off than the close one")
 	walk.rig.zoom = walk.zoom_to
 	walk._glide = true
 	var dest := Vector3(26, 0, 8)
@@ -71,6 +77,39 @@ func _tour(hz: int) -> void:
 	_check(widest > 10.0 and walk.rig.target.is_equal_approx(dest) and walk.rig.zoom == walk.zoom_to and not walk._glide, "Tour should pull out then settle")
 	walk.rig.free()
 	walk.free()
+
+## Sitting back: the glide from one picture to the next that is near (Programme: as far as GLIDE tiles, at the calm
+## pace for SETTLE seconds and at the camera's usual one after). It never goes past the place or the zoom it is making
+## for, it is there after the same time at every refresh rate, and it ends at rest on both.
+func _sit(hz: int) -> void:
+	var rig := CamRig.new()
+	root.add_child(rig)
+	var from := Vector3(20, 0, 30)
+	var dest := from + Vector3(Programme.GLIDE, 0, 0)
+	var zoom := EventCam.NEAREST
+	rig.target = from
+	rig.zoom = 9.5
+	rig.calm = Programme.CALM
+	rig.glide(dest, zoom)
+	# (what is left of the way after the calm seconds, at the usual pace of 2.2, down to the 0.002 at which the camera is there)
+	var left := Programme.GLIDE * exp(-Programme.CALM * Programme.SETTLE)
+	var due := Programme.SETTLE + log(left / 0.002) / 2.2
+	var there := -1.0
+	for i in 12 * hz:
+		if i >= int(Programme.SETTLE * hz):
+			rig.calm = 0.0
+		var last := rig.target.x
+		var wide := rig.zoom
+		rig._process(1.0 / hz)
+		_check(rig.target.x >= last and rig.target.x <= dest.x, "Sitting back glided past its picture")
+		_check(rig.zoom <= wide and rig.zoom >= zoom, "Sitting back zoomed past its picture")
+		if not rig._has_goal:
+			there = float(i + 1) / hz
+			break
+	_check(absf(there - due) <= 1.01 / hz, "Sitting back's glide depends on refresh rate (%.3f s at %d Hz, %.3f due)" % [there, hz, due])
+	_check(rig.target.is_equal_approx(dest) and rig.zoom == zoom and rig._zoom_goal < 0.0, "Sitting back's glide should end at rest on its picture")
+	root.remove_child(rig)
+	rig.free()
 
 func _gait(kind: String, hz: int) -> float:
 	var n := Chars.make_animal(kind)

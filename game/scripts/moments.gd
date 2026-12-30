@@ -4,8 +4,11 @@ extends RefCounted
 ##   * the camera goes by itself to what is special: a feast's scenes, a wedding, a birth, a funeral, a tiger, pirates
 ##     (Prefs.auto_cam). It waits while the player is busy with something, and gives up if they stay busy. How near it
 ##     comes, and how it stays with the people there, is EventCam's affair;
-##   * sitting back: with the interface hidden, the camera drifts from one villager to the next, to whoever is doing
-##     the most interesting thing just now (see `score`), and names them in a line at the bottom;
+##   * sitting back: with the interface hidden, a quiet programme of pictures of the kampung goes by, with a line of
+##     words at the bottom (the director: Programme; what there is to see: Shots). The eye button on the main screen
+##     begins it, and it begins by itself when nothing has been touched for a few minutes (Prefs.sit_back), unless
+##     something is open that waits for the player. Any touch gives the screen back at once, as it was, and the
+##     view too, unless that touch moves the view;
 ##   * the hours in which the whole kampung is asleep go by D.NIGHT_PACE times faster (Prefs.quick_night);
 ##   * every villager's diary: the last few things they were seen doing, for their card (Walk).
 ## Everything here runs on the clock of the player, not of the game.
@@ -15,8 +18,8 @@ const WAIT := 20.0          # how long a scene waits for that before it is let g
 const EVENT_ZOOM := 6.5     # how close the camera goes to a scene where nobody is yet (once they are: EventCam)...
 const DRAMA_ZOOM := 7.2     # ...and to a fire or a flood
 const FOE_ZOOM := 9.0       # ...and to trouble that is still on its way
-const TOUR_STAY := [14.0, 22.0]   # seconds with one villager when sitting back
-const TOUR_ZOOM := 5.0
+const SIT_AFTER := 180.0    # seconds without a touch before sitting back begins by itself
+const SIT_FADE := 1.2       # ...and the interface takes this long to fade
 const DIARY := 6            # entries kept
 const DULL := ["do_look", "do_to_work", "do_work", "do_home", "do_walk", "do_carry"]   # not worth a line in the diary
 const NIGHT_FROM := 0.7     # the taverns have shut (their shift ends at 0.68) and the last guests are home
@@ -29,18 +32,25 @@ var rig: CamRig
 var ui: UI
 var walk: Walk
 var eye: EventCam           # the camera beside the people of a scene
-var touring := false
+var show: Programme         # the director of sitting back
+var touring := false        # sitting back is on (others may read this)
+## Sitting back shows something that is not seen every day: `what` ("feast", "custom", "event", "boat", "plough"), the
+## line of words under it, and where it is. (For an album of such moments.)
+signal special(what: String, line: String, at: Vector3)
+var idle := 0.0             # seconds since the player last touched anything at all
+var by_itself := false      # the sitting back that is on began by itself
+var _home: Array = []       # the player's own view when it began: [where, how near]
+var _back := false          # a finger that ended it is still down: lifted without having moved the view, the view goes home
+var _moved := false         # ...it has moved the view
+var _eat := -9              # the frame in which a press ended it (a phone tells of one touch twice: both are that press)
+var _tap_ms := -99999       # ...and when: the tap that comes of that press does nothing else
 var pace := 1.0             # how fast the night is going by just now (1 = as always)
 var went := 0               # how often the camera has gone somewhere by itself (review)
 var on := true              # off for the automatic player and for pictures, which set their own speed
 var _touch := 99.0          # seconds since the player last moved the view
 var _acts := {}             # festival scenes already shown
 var _todo: Array = []       # [where (Callable), zoom, seconds waited]: the scene the camera is about to go to
-var _stay := 0.0
-var _recent: Array = []     # serials of the last few villagers the tour was with
-var _tour_at := Callable()  # a scene has begun while sitting back: whom to go to next
 var _diary_t := 0.0
-var _cap_t := 0.0
 
 func setup(m: Node) -> void:
 	main = m
@@ -50,10 +60,14 @@ func setup(m: Node) -> void:
 	ui = m.ui
 	walk = m.walk
 	eye = EventCam.new(m)
+	show = Programme.new(m, eye)
 	rig.dragged.connect(func() -> void:
 		_touch = 0.0
+		_moved = true
 		ui.letterbox_off())
-	rig.touched.connect(func() -> void: _touch = 0.0)
+	rig.touched.connect(func() -> void:
+		_touch = 0.0
+		_moved = true)
 	rig.tapped.connect(func(_p: Vector2) -> void: _touch = 0.0)
 	g.spot.connect(func(_text: String, kind: int, where: Callable) -> void:
 		if kind % Notes.OWN == 1:   # a warning: trouble
@@ -67,13 +81,20 @@ func setup(m: Node) -> void:
 
 func tick(dt: float) -> void:
 	_touch += dt
+	idle += dt
 	if not main.playing or ui.title != null:
 		_set_pace(1.0)
 		_todo = []
 		eye.let_go()
+		idle = 0.0
 		if touring:
 			stop_tour()
 		return
+	if not touring and idle >= SIT_AFTER and may_sit():
+		if not ui.sitting_down():
+			ui.sit_back(true)
+	elif ui.sitting_down():
+		ui.sit_up()
 	_night(dt)
 	_diary_t -= dt
 	if _diary_t <= 0.0:
@@ -96,6 +117,8 @@ func _scenes() -> void:
 		if _acts.has(act) or (act.key != "main" and act.key != "show" and act.key != Nights.KEY):
 			continue
 		_acts[act] = true
+		if touring and act.key != "main":   # an evening's small scenes: the director finds those as it finds any group (Shots)
+			continue
 		if act.key == "main" or _todo.is_empty():
 			_want(func() -> Vector3: return act.where() if f.acts.has(act) and act.where() != Vector3.ZERO else Vector3.INF, EVENT_ZOOM)
 	if _acts.size() > 40:
@@ -107,9 +130,10 @@ func _want(where: Callable, zoom: float) -> void:
 	if not on or not Prefs.auto_cam:
 		return
 	_todo = [where, zoom, 0.0]
-	if touring:   # the drifting camera takes it from here; should trouble end the sitting back, the scene is still wanted
-		_tour_at = where
-		_stay = 0.0
+	if touring:   # the director takes it from here; should trouble end the sitting back, the scene is still wanted
+		show.event(where, zoom)
+		if zoom != FOE_ZOOM:
+			_todo = []
 
 ## Is the player in the middle of something the camera should not pull them out of?
 func busy() -> bool:
@@ -134,95 +158,114 @@ func _go(dt: float) -> void:
 
 # ---------- sitting back ----------
 
-func start_tour() -> void:
+## May sitting back begin by itself now? Never where the player is in the middle of something, or was asked something.
+func may_sit() -> bool:
+	if not on or not Prefs.sit_back or g.run != null or not main.playing or ui.title != null or ui.hidden or not ui.visible:
+		return false
+	if not ui.placing.is_empty() or ui.sheet.visible or ui.pop_kind != "" or ui.card_open() or ui.rui.modal_open():
+		return false
+	if walk.mode != "" or (ui.tutor != null and ui.tutor.on) or ui.speed <= 0 or a.has_foe() or ui._alert:
+		return false
+	return not Loading.busy
+
+func start_tour(itself := false) -> void:
 	if touring:
 		return
 	touring = true
-	if walk.mode == "walk":   # whoever was walked goes their own way again, a game in hand is put away
-		walk.leave()
-	_stay = 0.0
-	_tour_at = Callable()
-	walk.zoom_to = TOUR_ZOOM
+	by_itself = itself
+	_home = [rig.target, rig.zoom]
+	_back = false
+	if walk.mode != "":   # whoever was walked goes their own way again, a game in hand is put away, a card is shut
+		walk.close()
+	show.begin()
 	ui.tour_changed()
 
 func stop_tour() -> void:
 	if not touring:
 		return
 	touring = false
-	walk.zoom_to = Walk.CLOSE
-	if walk.mode == "follow":
-		walk.close()
+	idle = 0.0
+	show.end()
 	ui.tour_changed()
-
-## How much there is to see in what somebody is doing just now.
-func score(u: Agents.Unit) -> float:
-	if u.gone or u.ill > 0.0 or not is_instance_valid(u.node) or not u.node.visible:
-		return -1.0
-	var s := 1.0
-	if u.director != null:
-		s = 6.0          # in a scene of a feast
-	elif u.song or u.clocked:
-		s = 5.0          # doing something together with others
-	elif u.visit != null and u.seat != "":
-		s = 4.0          # at table of an evening
-	elif u.state == "chat":
-		s = 3.0
-	elif u.beat != null and not u.walking and u.beat.anim != "idle":
-		s = 3.0 if u.work != null else 3.5   # at their work; children at play and the old at their chores
-	elif u.cargo != "":
-		s = 1.5
-	if _recent.has(u.serial):
-		s -= 4.0
-	return s + randf() * 2.0
-
-func _next() -> Agents.Unit:
-	var best: Agents.Unit = null
-	var top := -99.0
-	var near := Vector3.INF
-	if _tour_at.is_valid():
-		near = _tour_at.call()
-		_tour_at = Callable()
-	for l: Array in [a.folk, a.kin, a.guards]:
-		for u: Agents.Unit in l:
-			var s := score(u)
-			if s < 0.0:
-				continue
-			if near != Vector3.INF:   # a scene has begun: whoever is in it, or else nearest to it
-				s = (20.0 if u.director != null else 0.0) - u.pos.distance_to(Vector2(near.x, near.z))
-			if s > top:
-				top = s
-				best = u
-	return best
 
 func _tour(dt: float) -> void:
 	if not ui.hidden:
 		stop_tour()
 		return
-	_stay -= dt
-	var u := walk.who
-	if _stay <= 0.0 or u == null or walk.mode != "follow" or (not u.node.visible and _stay < 8.0):
-		var n := _next()
-		_stay = randf_range(TOUR_STAY[0], TOUR_STAY[1])
-		if n != null and n != u:
-			_recent.append(n.serial)
-			if _recent.size() > 6:
-				_recent.pop_front()
-			walk.zoom_to = TOUR_ZOOM
-			walk.open(n)
-			walk.follow()
-		elif n == null and walk.mode == "follow":   # nobody about (the dead of night): the view rests on the palace
-			walk.close()
-			var ist := g.find("istana")
-			if not g.glim.spots.is_empty() and not g.sky.raining:   # the lights on the water
-				var w: Vector2 = g.glim.best()
-				rig.glide(Vector3(w.x, 0, w.y) + Vector3(1.5, 0, 1.5), 9.0)
-			elif ist != null:
-				rig.glide(ist.center(), 12.0)
-	_cap_t -= dt
-	if _cap_t <= 0.0:
-		_cap_t = 0.3
-		u = walk.who
-		ui.tour_caption("%s · %s" % [a.name_of(u), L.t(Life.doing(u))] if u != null and walk.mode == "follow" else "")
+	if walk.mode != "" or a.has_foe():   # somebody has been chosen all the same; or trouble has come, which wants the player:
+		give_back(false)                   # the interface is theirs again, and the camera goes where it is wanted
+		return
+	show.tick(dt)
+
+## Back to playing: the interface is there again, whole, and (`home`) the view is where the player left it.
+func give_back(home := true) -> void:
+	if not touring:
+		return
+	var was := by_itself
+	ui.set_hidden(false)   # (ends the programme)
+	if home:
+		go_home()
+	if was and not Prefs.told_sit:   # the first time it came by itself: how to have it at will, and where to switch it off
+		Prefs.told_sit = true
+		Prefs.save_all()
+		ui.notes.news(L.t("sit_tip"), 0)
+
+## The view goes back to where the player had it, unless the camera is wanted elsewhere just now.
+func go_home() -> void:
+	if _home.is_empty() or not _todo.is_empty() or ui._alert:
+		return
+	rig.target = _home[0]
+	rig.zoom = float(_home[1])
+	rig._has_goal = false
+	rig._zoom_goal = -1.0
+	_home = []
+
+## Every touch, click, key and turn of the wheel, before anything else gets it (Main._input).
+func heard(ev: InputEvent) -> void:
+	var finger: bool = (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT) or ev is InputEventScreenTouch
+	var press: bool = (ev is InputEventMouseButton or ev is InputEventScreenTouch or ev is InputEventKey or ev is InputEventJoypadButton) and ev.is_pressed() and not ev.is_echo()
+	var moves: bool = ev is InputEventMagnifyGesture or ev is InputEventPanGesture
+	if press or moves or ev is InputEventMouseMotion or ev is InputEventScreenDrag:
+		idle = 0.0
+		ui.sit_up()
+	if finger and not ev.is_pressed():
+		if _back and not _moved:
+			go_home()
+		elif _back:
+			_tap_ms = -99999   # (it became a drag: the next tap is a tap)
+		_back = false
+		return
+	if not (press or moves):
+		return
+	if not touring:
+		if finger and Engine.get_process_frames() - _eat <= 1:   # the same press, told a second time: for the map alone, too
+			main.get_viewport().set_input_as_handled()
+			rig._unhandled_input(ev)
+		return
+	if finger and ui.on_watch(ev.position):   # one of the few buttons: that is what it does
+		return
+	_eat = Engine.get_process_frames()
+	_tap_ms = Luck.ms()
+	if finger:   # the interface is back at once; the press itself goes to the map alone, so that it can become a drag
+		_back = true
+		_moved = false
+		give_back(false)
+		main.get_viewport().set_input_as_handled()
+		rig._unhandled_input(ev)
+	elif moves or (ev is InputEventMouseButton and ev.button_index >= MOUSE_BUTTON_WHEEL_UP and ev.button_index <= MOUSE_BUTTON_WHEEL_RIGHT) \
+			or (ev is InputEventKey and ev.physical_keycode in VIEW_KEYS):
+		give_back(false)   # a wheel, a pinch, the keys that move the map: the view is the player's from where it is
+	else:
+		give_back(true)
+		main.get_viewport().set_input_as_handled()
+
+const VIEW_KEYS := [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_A, KEY_D, KEY_W, KEY_S, KEY_EQUAL, KEY_MINUS, KEY_KP_ADD, KEY_KP_SUBTRACT]
+
+## The tap that gave the screen back is not also a tap on the map (Main._on_tap asks).
+func tap_spent() -> bool:
+	var yes := Luck.ms() - _tap_ms < 700
+	_tap_ms = -99999
+	return yes
 
 # ---------- the night goes by ----------
 
