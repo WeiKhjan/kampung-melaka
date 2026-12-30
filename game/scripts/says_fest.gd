@@ -386,7 +386,7 @@ const LINES := {
 	"gawai_guests": [
 		["慢慢上来，小心脚下。", "Come on up, and mind the steps.", "Naik perlahan-lahan, jaga langkah."],
 		["往里坐，席子还宽着呢。", "Come further in, there's plenty of mat.", "Masuk ke dalam sikit, tikar masih luas."],
-		["酒还是水？都是欢迎你的。", "Wine or water? Either way, welcome!", "Tuak atau air? Dua-dua pun tanda selamat datang."],
+		["酒还是水？都是欢迎你的。", "Wine or water? Either way, welcome!", "Tuak atau air? Selamat datang!"],
 	],
 	"gawai_ring": [
 		["该你了，别害羞！", "Your turn. Don't be shy!", "Giliran awak. Jangan malu!"],

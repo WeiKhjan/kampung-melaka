@@ -392,6 +392,10 @@ class Ring extends Staged.Tale:
 		return TREE + Vector2(sin(a), cos(a)) * away
 	func cast() -> void:
 		ground = FestActs.sq(v)
+		if v.b == null:   # (on open ground: no tall grass where they dance and sit)
+			tufts.append(TREE)
+			for k in 24:
+				tufts.append(TREE + Vector2.from_angle(k * TAU / 12.0) * (RING if k < 12 else SEAT_R))
 		var places := GawaiDay.hall_places(v)
 		marks = GawaiDay.players(places, FestActs.RIGHT)
 		score = GawaiDay.play_score(places, FestActs.RIGHT)
