@@ -122,3 +122,66 @@ static func add_to(m: ArrayMesh, list: Array) -> ArrayMesh:
 		if int(e[4]) > 0:
 			p.fly((e[0] as Vector3) + Vector3(0, float(e[2]) * 0.3, 0), int(e[4]), 0, clampf(float(e[2]) * 2.4, 0.3, 1.0))
 	return p.onto(m, lit())
+
+## For the checks: how many glowing lumps of a mesh stand up like a flame that was built as a thing - warm, of MB.GLOW, taller than wide
+## and running out to a point above. (A real flame is a surface of its own, drawn by blaze.gdshader.)
+static func solid_tongues(m: Mesh) -> Array:
+	var found: Array = []
+	if m == null:
+		return found
+	for i in m.get_surface_count():
+		if is_fire(m.surface_get_material(i)):
+			continue
+		var a := m.surface_get_arrays(i)
+		if a[Mesh.ARRAY_TEX_UV2] == null or a[Mesh.ARRAY_COLOR] == null or a[Mesh.ARRAY_INDEX] == null:
+			continue
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var kind: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var lead := {}   # corner -> the corner its lump goes by
+		var root := func(k: Vector3) -> Vector3:
+			while lead[k] != k:
+				lead[k] = lead[lead[k]]
+				k = lead[k]
+			return k
+		for t in range(0, idx.size(), 3):
+			var c := col[idx[t]]
+			if int(kind[idx[t]].x) != int(MB.GLOW) or c.r < 0.8 or c.s < 0.3 or c.h > 0.17:
+				continue
+			var first := Vector3.INF
+			for q in 3:
+				var k := v[idx[t + q]].snapped(Vector3.ONE * 0.0005)
+				if not lead.has(k):
+					lead[k] = k
+				if first == Vector3.INF:
+					first = root.call(k)
+				else:
+					lead[root.call(k)] = first
+		var lumps := {}
+		for k: Vector3 in lead:
+			var r: Vector3 = root.call(k)
+			if not lumps.has(r):
+				lumps[r] = []
+			(lumps[r] as Array).append(k)
+		for r: Vector3 in lumps:
+			var box := AABB(r, Vector3.ZERO)
+			for k: Vector3 in lumps[r]:
+				box = box.expand(k)
+			var wide := maxf(box.size.x, box.size.z)
+			if minf(box.size.x, box.size.z) < wide * 0.6 or box.size.y < wide * 1.25 or box.size.y < 0.01 or (lumps[r] as Array).size() < 4:
+				continue
+			var tip := 0.0   # how wide it still is at the very top, and at its widest where that is
+			var most := 0.0
+			var where := 0.0
+			var mid := box.get_center()
+			for k: Vector3 in lumps[r]:
+				var d := Vector2(k.x - mid.x, k.z - mid.z).length()
+				if k.y > box.end.y - box.size.y * 0.04:
+					tip = maxf(tip, d)
+				if d > most + 0.0004 or (absf(d - most) <= 0.0004 and k.y < where):
+					most = d
+					where = k.y
+			if tip < most * 0.35 and where < box.position.y + box.size.y * 0.45:
+				found.append(mid)
+	return found

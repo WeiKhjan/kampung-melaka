@@ -1434,5 +1434,5 @@ static func fan_hand(b: MB) -> void:
 ## Clay oil lamp held on the palm.
 static func oil_lamp_hand(b: MB) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.018, 0), Vector2(0.034, 0.012), Vector2(0.04, 0.026)]), 0, 0, 0, CLAY, MB.CLAY, 8)
-	_disc(b, 0, 0.0275, 0, 0.034, Color(0.85, 0.62, 0.2), MB.COL, 7)
+	_disc(b, 0, 0.0275, 0, 0.034, Color(0.85, 0.62, 0.2), MB.GLAZE, 7)
 	b.flame(0.012, 0.027, 0.02, 0.021, 0.075)

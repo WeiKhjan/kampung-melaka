@@ -201,6 +201,7 @@ var _survey_t := 0.0
 var _went := {}               # pid -> the day they last went
 var _wt := 0.0                # the clock the surf is drawn by, near enough
 var _wt_from := -1.0
+var _my_leaps := 0
 var _fx: Array = []           # footprints: [node, age, life]
 var _sound_t := {}
 var _laugh_t := 4.0
@@ -621,6 +622,8 @@ func _fit_out(pl: Place) -> void:
 					cost += 0.8
 			if _wd(_snap(p + leap, -0.32)) > -0.25:
 				cost += 3.0
+			for s: Vector2 in pl.pts:   # (and not where the others play)
+				cost += 3.0 * maxf(0.0, 0.5 - s.distance_to(p))
 			if cost < least:
 				least = cost
 				pl.rock = p
@@ -1468,10 +1471,14 @@ func _next_turn(pl: Place) -> void:
 		return
 	if pl.queue.is_empty() or (pl.queue[0] as Mem).u.pos.distance_to(_waits(pl, 0)) > 0.12:
 		return
-	var m: Mem = pl.queue.pop_front()
+	var m: Mem = pl.queue[0]
+	var two := m.n % 2 == 1 and pl.queue.size() > 1 and (pl.queue[1] as Mem).u.pos.distance_to(_waits(pl, 1)) < 0.2
+	if m.n % 2 == 1 and not two and _jumpers(pl) > 1 and m.t < 8.0:   # (waits for the friend to come round)
+		return
+	pl.queue.pop_front()
 	pl.turn = m
 	m.leap = (m.n + m.u.serial) % 3
-	if m.n % 2 == 1 and not pl.queue.is_empty() and (pl.queue[0] as Mem).u.pos.distance_to(_waits(pl, 1)) < 0.2:
+	if two:
 		pl.duo = pl.queue.pop_front()
 		pl.duo.leap = 3
 		m.leap = 3
@@ -1904,9 +1911,13 @@ func _fx_tick(dt: float) -> void:
 
 # ---------- the walker's own ----------
 
-## Beside the stage, or behind it where one waits.
+## By the end of the stage, or right behind it where one waits.
 func _by_stage(pl: Place, p: Vector2, more: float) -> bool:
-	return pl.rock != Vector2.INF and (p.distance_to(pl.rock) < 0.7 + more or p.distance_to(pl.rock - pl.rock_into * 0.75) < 0.62 + more)
+	if pl.rock == Vector2.INF:
+		return false
+	var off := p - pl.rock
+	var back := -off.dot(pl.rock_into)
+	return off.length() < 0.7 + more or (back > 0.0 and back < FOOT + 0.4 + more and absf(off.dot(pl.rock_into.orthogonal())) < 0.24 + more)
 
 ## "water" where the player's villager stands at a play place by day, in fair weather; "" anywhere else.
 func offer(w) -> String:
@@ -1951,6 +1962,8 @@ func begin(w) -> void:
 	elif pl.kind == "beach" and u.age == 0:
 		_me_what = "wave"
 	_me.goal = _snap(u.pos, -0.32 if u.age == 0 else -0.46) if _me_what == "splash" else _waits(pl, pl.queue.size())
+	_me.n = _my_leaps   # (each of their leaps another way)
+	_my_leaps += int(_me_what == "jump")
 	_me.st = 0
 	w.act = "water"
 	w.act_t = 0.0

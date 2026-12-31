@@ -209,6 +209,74 @@ static func _strip(m: Node, spec: String, path: String) -> void:
 
 # ---------- the check ----------
 
+## Three children at the stage for a while: who leaps, how, and what the water does.
+static func _leaps(g: Game, pl: WaterPlay.Place) -> void:
+	print("the stage at the %s" % pl.kind)
+	var w = g.water
+	w.clear()
+	w.survey()
+	pl = w.place_of(pl.kind)
+	var who := _people(g, pl, "kkk")
+	var gr = w.spawn(pl.kind, who, ["jump", "jump", "jump"], true)
+	if gr == null or who.size() < 3:
+		_ok("three children for it", false)
+		return
+	var seen := {}          # the ways they leap
+	var was := {}           # how high each one's feet were
+	var n := Splash.made
+	var bodies := 0
+	var worst := 0.0        # how far from the water's face the feet are when it splashes
+	var ahead := true
+	var on := 0.0           # the run-up is on the planks
+	var hail := 0.0
+	var near := 9.0         # two in the queue
+	var most := 0
+	var pairs := 0
+	var apart := Vector2(9.0, 0.0)
+	var off := 0
+	var t := 0.0
+	while t < 75.0:
+		_run(g, 0.05)
+		t += 0.05
+		most = maxi(most, gr.mem.filter(func(q: WaterPlay.Mem) -> bool: return q.st == 2 or q.st == 3).size())
+		var line: Array = pl.queue.filter(func(q: WaterPlay.Mem) -> bool: return q.t > 1.5)
+		for a: WaterPlay.Mem in line:
+			hail += 0.05 * float(a.u.anim in ["cheer", "clap"])
+			for b: WaterPlay.Mem in line:
+				if a != b:
+					near = minf(near, a.u.pos.distance_to(b.u.pos))
+		if pl.duo != null and pl.turn != null and pl.turn.st == 3 and pl.duo.st == 3:
+			pairs += 1
+			var d := pl.turn.u.pos.distance_to(pl.duo.u.pos)
+			apart = Vector2(minf(apart.x, d), maxf(apart.y, d))
+		for q: WaterPlay.Mem in gr.mem:
+			var y := q.u.node.position.y
+			if q.st == 3:
+				seen[q.u.anim] = true
+			if q.u.anim == "run" and q.st == 2:
+				on = maxf(on, absf(y - pl.top))
+			off += int(q.st in [2, 3] and absf(y - pl.top) > 0.6)
+			was[q] = y
+		for k in range(maxi(0, Splash.last.size() - (Splash.made - n)), Splash.last.size()):
+			var e: Array = Splash.last[k]
+			if int(e[3]) == Splash.BODY:
+				bodies += 1
+				var best := 9.0
+				for q: WaterPlay.Mem in gr.mem:
+					if q.u.pos.distance_to(Vector2(e[1].x, e[1].z)) < 0.05:
+						best = minf(best, absf(q.u.node.position.y - Terrain.WATER_Y))
+				worst = maxf(worst, best)
+				var way: Vector3 = e[4]
+				ahead = ahead and Vector2(way.x, way.z).dot(pl.rock_into) > 0.4
+		n = Splash.made
+	_ok("they leap one after another, never more than two at once: %d leaps in %.0f seconds" % [bodies, t], bodies >= 7 and most <= 2 and off == 0)
+	_ok("in different ways (%s)" % ", ".join(seen.keys().filter(func(an: String) -> bool: return WaterPlay.LEAPS.has(an))), WaterPlay.LEAPS.filter(func(an: String) -> bool: return seen.has(an)).size() >= 3)
+	_ok("...and two of them hand in hand, side by side all the way (%.2f to %.2f apart)" % [apart.x, apart.y], pairs > 0 and apart.x > 0.14 and apart.y < 0.26)
+	_ok("the water goes up as they touch it (at most %.2f from its face) and away before them" % worst, worst < 0.14 and ahead)
+	_ok("the run-up is on the planks (%.2f), those behind wait clear of each other (%.2f) and cheer (%.0f s)" % [on, near, hail], on < 0.02 and near > 0.14 and hail > 3.0)
+	w.clear()
+	w.survey()
+
 static func check(m: Node) -> void:
 	var g: Game = m.game
 	var a = g.agents
@@ -301,8 +369,16 @@ static func check(m: Node) -> void:
 		_ok("no boat lands there and nobody works there: clear of piers, ferries, bridges and the buildings at the water", clear)
 		# where each may go at the furthest, the water stands no higher than the waist of a child (0.11) and the chest of a grown-up (0.26)
 		_ok("at the furthest a child goes the water is %.2f deep, a grown-up %.2f, an old one %.2f: all can stand" % beds, beds[0] <= 0.115 and beds[1] <= 0.26 and beds[2] <= 0.26)
+		if pl.rock != Vector2.INF:
+			var up: float = pl.top
+			var over := 9.0
+			for k in 8:
+				var q = pl.rock - pl.rock_into * 0.1 * k
+				over = minf(over, up - g.terrain.height(q.x, q.y))
+			var foot = w._waits(pl, 0)
+			_ok("a stage of planks to leap from: %.2f above the water, clear of the ground all along (%.2f), its steps and those who wait on dry land" % [up - Terrain.WATER_Y, over], up - Terrain.WATER_Y > 0.12 and up - Terrain.WATER_Y < 0.6 and over > 0.06 and WaterPlay._wd(foot) > 0.1 and WaterPlay._wd(w._waits(pl, 2)) > 0.1)
 		if kind == "pool":
-			_ok("a low rock to jump from at the pool's edge, and a place under the fall", pl.rock != Vector2.INF and absf(WaterPlay._wd(pl.rock)) < 0.25 and pl.under != Vector2.INF and WaterPlay._wd(pl.under) < -0.25)
+			_ok("its end stands at the pool's edge, and there is a place under the fall", pl.rock != Vector2.INF and absf(WaterPlay._wd(pl.rock)) < 0.25 and pl.under != Vector2.INF and WaterPlay._wd(pl.under) < -0.25)
 			var land := WaterPlay._snap(pl.rock + pl.rock_into * WaterPlay.ROCK_OUT, -0.32)
 			_ok("the leap from it comes down in water a child stands in", WaterPlay._wd(land) < -0.2 and WaterPlay._wd(land) >= -float(WaterPlay.DEPTH[0]) and land.distance_to(pl.rock) < 0.75)
 	var mid = w.place_of(want[0])
@@ -376,6 +452,10 @@ static func check(m: Node) -> void:
 		_ok("each who played makes the kampung %.2f happier: %.2f for %d (never above %.1f)" % [WaterPlay.JOY_EACH, w.joy(), w.homes, WaterPlay.JOY_MAX], w.homes == who.size() and w.joy() <= due and w.joy() > due - 0.12)
 	_ok("the dice of the game are not thrown for it", thrown == 0)
 	print("  (dice thrown by the kampung meanwhile: %d)" % (Luck._n - luck))
+
+	for kind: String in want:
+		if w.place_of(kind) != null and w.place_of(kind).rock != Vector2.INF:
+			_leaps(g, w.place_of(kind))
 
 	print("the happiness")
 	var pop_was := g.pop
@@ -506,8 +586,13 @@ static func check(m: Node) -> void:
 		var gr = w.spawn(pl.kind, who)
 		_run(g, 26.0)
 		var wet := 0
-		for u: Agents.Unit in who:
-			wet += int(WaterPlay._wd(u.pos) < 0.0)
+		for k in 600:   # (those who leap from the stage are on dry land half of the time: when two of them are in)
+			wet = 0
+			for u: Agents.Unit in who:
+				wet += int(WaterPlay._wd(u.pos) < 0.0)
+			if wet >= 2:
+				break
+			_run(g, 0.05)
 		if c == "rain":
 			g.sky.raining = true
 			g.sky.rain_left = 60.0
@@ -544,9 +629,10 @@ static func check(m: Node) -> void:
 		var gr = w.spawn(kind, mates, ["boat"], true)
 		_run(g, 14.0)
 		var kid: WaterPlay.Mem = gr.mem[0] if gr != null and not gr.mem.is_empty() else null
+		var big := {}   # how much water, by age
 		for me: Agents.Unit in [grown, child]:
 			for what: String in (["splash", "jump"] if kind == "pool" else ["splash"]):
-				if me == null or kid == null or (what == "jump" and me != child):
+				if me == null or kid == null:
 					continue
 				walk.open(me)
 				walk.walk()
@@ -580,10 +666,17 @@ static func check(m: Node) -> void:
 					if kid.role == "back":
 						var d := me.pos - kid.u.pos
 						turned = turned or (kid.u.anim == "splash_at" and absf(angle_difference(kid.u.node.rotation.y, atan2(d.x, d.y))) < 0.3)
-				var label := "%s %s at the %s" % ["a child" if me.age == 0 else "a grown-up", "leaps from the rock" if what == "jump" else ("runs from the wave" if w._me_what == "wave" else "splashes"), kind]
-				var did := anims.has("tuck_jump") and anims.has("come_up") and high > 0.1 if what == "jump" else (anims.has("splash_at") or anims.has("wave_flee"))
+				if what == "splash" and w._me_what == "jump":
+					print("    (by the stage: %.2f from its end, the child at %.2f, %s)" % [from.distance_to(pl.rock), kid.a, from - pl.rock])
+				var label := "%s %s at the %s" % ["a child" if me.age == 0 else "a grown-up", "leaps from the stage" if what == "jump" else ("runs from the wave" if w._me_what == "wave" else "splashes"), kind]
+				var did := WaterPlay.LEAPS.any(func(an: String) -> bool: return anims.has(an)) and anims.has("come_up") and high > 0.1 if what == "jump" else (anims.has("splash_at") or anims.has("wave_flee"))
 				_ok("%s: offered at the water and not away from it, done in %.0f seconds, and out again on dry land" % [label, t], far == "" and here == "water" and began and did and t < 39.0 and WaterPlay._wd(me.pos) > 0.1 and absf(me.lift) < 0.001 and me.pos.distance_to(from) < 0.2)
 				_ok("  never out of depth, the water answers (%d rings)%s" % [w.rings - rings0, ", facing the camera" if what == "jump" else ""], deep <= 0.001 and w.rings > rings0 and (faced or what != "jump"))
+				if what == "jump":
+					var body: Array = Splash.last.filter(func(e: Array) -> bool: return int(e[3]) == Splash.BODY)
+					big[me.age] = float(body.back()[2]) if not body.is_empty() else 0.0
+					if big.size() == 2:
+						_ok("  a grown-up throws up more water than a child (%.2f, %.2f)" % [big[1], big[0]], float(big[1]) > float(big[0]) * 1.2)
 				if what == "splash" and w._me_what != "wave":
 					_ok("  the child there turns and splashes back", w.backs == back0 + 1 and turned)
 				_ok("  it reads as playing in the water on their card", true if me == null else L.t("do_splash") != "do_splash" and L.t("act_water") != "act_water")
