@@ -1352,7 +1352,7 @@ static func stone_lantern(b: MB, x: float, y: float, z: float) -> void:
 ## The limestone wall of Niah: a pale fluted cliff along the north of the land, forest on its back, and holes in its
 ## face where the caves go in (Terrain.MOUTHS). In map coordinates.
 static func limestone_wall(b: MB, rng: RandomNumberGenerator) -> void:
-	const K := Terrain.K   # (the wall is as much larger as the land is)
+	var K: float = Later.of("terrain").K   # (the wall is as much larger as the land is)
 	var st := 0.4
 	var x0 := 2.2 * K
 	var nx := int((46.0 * K - x0) / st)
@@ -1365,10 +1365,10 @@ static func limestone_wall(b: MB, rng: RandomNumberGenerator) -> void:
 		streak.append(rng.randf())
 	for a in nx + 1:
 		var x := x0 + a * st
-		var f := Terrain.cliff_z(x)
-		var top := Terrain.cliff_top(x)
+		var f: float = Later.of("terrain").cliff_z(x)
+		var top: float = Later.of("terrain").cliff_top(x)
 		var foot := 0.0   # over a cave the face begins at the arch
-		for m: Array in Terrain.MOUTHS:
+		for m: Array in Later.of("terrain").MOUTHS:
 			var u: float = (x - m[0]) / m[1]
 			if absf(u) < 1.0:
 				foot = maxf(foot, float(m[2]) * sqrt(1.0 - u * u))
@@ -1474,7 +1474,7 @@ static func cave_camp(b: MB, rng: RandomNumberGenerator, m: Array) -> void:
 		var u: float = (x - cx) / float(m[1])
 		var v: float = maxf(0.0, (fz - z) / float(m[3]))
 		return float(m[2]) * sqrt(maxf(0.0, 1.0 - u * u - v * v))
-	const K := Terrain.K   # (what people made keeps its size, and stands as far apart as the cave is larger)
+	var K: float = Later.of("terrain").K   # (what people made keeps its size, and stands as far apart as the cave is larger)
 	var stone := _g("b5ac98")
 	for e: Array in [[-3.3, 0.5, 0.75], [-2.7, 1.5, 0.5], [-3.6, 1.2, 0.4], [3.2, 0.7, 0.7], [3.5, 1.7, 0.45], [2.6, 2.3, 0.55], [-1.6, 3.0, 0.5], [0.9, 3.2, 0.4], [-0.4, 3.4, 0.3]]:
 		var x: float = cx + float(e[0]) * K

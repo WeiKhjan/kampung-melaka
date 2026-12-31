@@ -266,6 +266,7 @@ const BEAUTY_EACH := 1.0
 const PATH_SPEED := 1.15    # walking speed on a garden path (a road of level 1 gives 1.3)
 
 # ---- the night ----
+const DAY_LEN := 720.0      # seconds for a full day (12 minutes at normal speed)
 const NIGHT_PACE := 5.0     # how many times faster the hours go by while the whole kampung is asleep (Prefs.quick_night)
 
 # ---- peaceful mode ----
@@ -608,10 +609,10 @@ const STORES := ["istana", "gudang"]
 
 ## Per-day rules turned into seconds with the sky's day length (so changing DaySky.DAY_LEN needs no edit here).
 static func regrow_secs() -> float:
-	return REGROW_DAYS * DaySky.DAY_LEN
+	return REGROW_DAYS * DAY_LEN
 
 static func homeless_secs() -> float:
-	return HOMELESS_DAYS * DaySky.DAY_LEN
+	return HOMELESS_DAYS * DAY_LEN
 
 static func is_store(id: String) -> bool:
 	return id in STORES

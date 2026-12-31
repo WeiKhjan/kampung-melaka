@@ -67,7 +67,7 @@ static func sling(lk: String, size: int) -> ArrayMesh:
 ## aft of the middle, as in Agents._ferry_item): what they carry lies before them, in the bows.
 static func sampan(lk: String) -> ArrayMesh:
 	var out := ArrayMesh.new()
-	var m := Rescue.sampan()
+	var m: ArrayMesh = Later.of("rescue").sampan()
 	for k in m.get_surface_count():
 		var st := SurfaceTool.new()
 		st.append_from(m, k, Transform3D(Basis(), Vector3(0, -0.035, 0.2)))
@@ -138,10 +138,10 @@ static func sledge() -> ArrayMesh:
 	for k in 6:   # the deck: split bamboo laid lengthwise, no two pieces alike
 		var x := -0.125 + 0.05 * k
 		var cane := Cargo.CANE.darkened(0.12 + 0.07 * (k % 3))
-		b.box(0.044, 0.01, 0.7 - 0.03 * (k % 2), x, Sledge.DECK - 0.003, -0.04 + 0.012 * (k % 3), cane, MB.BAMBOO)
+		b.box(0.044, 0.01, 0.7 - 0.03 * (k % 2), x, Later.of("sledge").DECK - 0.003, -0.04 + 0.012 * (k % 3), cane, MB.BAMBOO)
 	b.pattern(deck, 1.0, true)   # (the culms run the length of the sledge, their nodes across it)
 	for z: float in [-0.3, 0.22]:   # a binding of rattan across the deck at each end
-		b.tube(PackedVector3Array([Vector3(-0.15, Sledge.DECK + 0.004, z), Vector3(0.15, Sledge.DECK + 0.004, z)]), 0.0045, SL_ROPE.darkened(0.2), MB.ROPE, 3)
+		b.tube(PackedVector3Array([Vector3(-0.15, Later.of("sledge").DECK + 0.004, z), Vector3(0.15, Later.of("sledge").DECK + 0.004, z)]), 0.0045, SL_ROPE.darkened(0.2), MB.ROPE, 3)
 	# the draw rope from nose to nose
 	b.tube(PackedVector3Array([Vector3(-0.15, 0.118, 0.425), Vector3(-0.08, 0.09, 0.46), Vector3(0, 0.082, 0.47), Vector3(0.08, 0.09, 0.46), Vector3(0.15, 0.118, 0.425)]), 0.006, SL_ROPE, MB.ROPE, 4)
 	var m := _built(b)
@@ -181,7 +181,7 @@ static func sledge_load(lk: String, n: int) -> ArrayMesh:
 	var b := MB.new()
 	var lean := Props.lean
 	Props.lean = 2
-	var y0 := Sledge.DECK + 0.004
+	var y0: float = Later.of("sledge").DECK + 0.004
 	var top := y0
 	match Cargo.good(lk) if lk != "tarah" else "tarah":
 		"kayu":   # logs lengthwise: three on the deck, two on those, one on top

@@ -52,8 +52,8 @@ static var _img: Image                 # (kept for the check)
 static var _cells := {}                # name -> [pivot uv, rect uv]
 static var _shader: Shader
 
-var g: Game
-var b: Game.Bld
+var g
+var b
 var hw := 0.9                # half the width of the cloth
 var hh := 0.92
 var state := "off"           # off, play, close
@@ -72,7 +72,7 @@ var _was := ""
 var _step := -1.0
 var _snd_t := 0.0
 
-static func make(game: Game, bld: Game.Bld) -> WayangShow:
+static func make(game, bld) -> WayangShow:
 	var s := WayangShow.new()
 	s.g = game
 	s.b = bld
@@ -122,7 +122,7 @@ static func _quads(w: float, h: float) -> ArrayMesh:
 func wanted() -> bool:
 	if b == null or g == null or not g.blds.has(b) or b.woe != "" or g.sky.raining:
 		return false
-	if not D.in_shift(b.id, g.sky.t) or not D.in_shift(b.id, g.sky.t + (CLOSE + 2.5) * g.sky.speed / DaySky.DAY_LEN):
+	if not D.in_shift(b.id, g.sky.t) or not D.in_shift(b.id, g.sky.t + (CLOSE + 2.5) * g.sky.speed / Later.of("sky").DAY_LEN):
 		return false
 	return _dalang
 

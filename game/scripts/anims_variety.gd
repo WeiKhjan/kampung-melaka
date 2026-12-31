@@ -272,7 +272,7 @@ static func _spar(p: PackedVector3Array, r: Anim.Rig, t: float, k: float, off: f
 	if c < SPAR * 0.5:
 		AnimsCore._attack(p, r, t, clampf(c - 0.25, 0.0, 0.62))
 	else:
-		AnimsFight._parry(p, r, t, clampf(c - SPAR * 0.5 - 0.25 - Fight.CONTACT["attack"] + 0.04, 0.0, 0.4))
+		AnimsFight._parry(p, r, t, clampf(c - SPAR * 0.5 - 0.25 - Later.of("fight").CONTACT["attack"] + 0.04, 0.0, 0.4))
 
 # ---------- home from the tavern ----------
 

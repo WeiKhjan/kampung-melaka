@@ -35,15 +35,15 @@ static var _all := {}
 static var _busy: Array[Grid] = []
 static var _later: Array[Grid] = []   # maps nobody's work waits for (seen): read when all the others are done
 
-static func of(b: Game.Bld) -> Grid:
+static func of(b) -> Grid:
 	return _grid(b, "%s%d/%d" % [b.id, b.lvl, b.variant], false)
 
 ## The map of a building as it is seen. The same as of(b) but for the Livestock Pen, whose workers walk the yard as it
 ## was laid out before it kept one buffalo (of): whoever the player walks goes by what stands in the yard now.
-static func seen(b: Game.Bld) -> Grid:
+static func seen(b) -> Grid:
 	return _grid(b, "%s%d/%d~" % [b.id, b.lvl, b.variant], true) if b.id == "kandang" else of(b)
 
-static func _grid(b: Game.Bld, key: String, as_seen: bool) -> Grid:
+static func _grid(b, key: String, as_seen: bool) -> Grid:
 	if _all.has(key):
 		return _all[key]
 	var g := Grid.new()
@@ -405,7 +405,7 @@ class Low:
 static var _lows := {}
 
 ## The same building with everything above height y taken off, for looking inside; null until it has been made.
-static func low(b: Game.Bld, y: float) -> ArrayMesh:
+static func low(b, y: float) -> ArrayMesh:
 	var lv := int(round(y * 10.0))
 	var key := "%s%d/%d/%d" % [b.id, b.lvl, b.variant, lv]
 	var l: Low = _lows.get(key)

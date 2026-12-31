@@ -18,9 +18,9 @@ static func material() -> ShaderMaterial:
 		mat = ShaderMaterial.new()
 		mat.shader = load("res://shaders/smoke.gdshader")
 		mat.render_priority = 7   # after all the water, or a river behind it would be painted over it
-		DayLamps.bind(mat)
-		if DaySky.noise != null:
-			mat.set_shader_parameter("noise_tex", DaySky.noise)
+		Later.of("day_lamps").bind(mat)
+		if Later.of("sky").noise != null:
+			mat.set_shader_parameter("noise_tex", Later.of("sky").noise)
 	return mat
 
 ## One mesh of all the wisps in `list`: [where, kind, size, strength, 1 if it is drawn ahead of its building instead of downwind].

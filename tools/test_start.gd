@@ -4,9 +4,10 @@ extends SceneTree
 ##   godot --headless --path game --script ../tools/test_start.gd
 
 ## The most memory (MB, as the engine counts it) that reading the scripts may take. A phone closes the game a little above what
-## build 274 took (see boot.gd). Over it? Then something only the checks need is named in the game's own scripts, or it is time to
+## build 274 took (see boot.gd). Over it? Then something only the checks need is named in the game's own scripts, or
+## a script of the drawing names one of the game (later.gd), or it is time to
 ## have large tables read from files instead of written out in scripts. Do not simply raise it: no computer here shows the fault.
-const READ_MOST := 1015   # what build 229 took, which ran on the phone that closed build 274 (1176)
+const READ_MOST := 850   # build 229, which ran on the phone that closed build 274, took 1015; this one 760
 
 var failures := 0
 

@@ -38,7 +38,7 @@ static func mesh(id: String) -> ArrayMesh:
 		Callable(ModelsFest, id).call(b)
 		if FINE.has(id):
 			b.pattern(0, FINE[id])
-		_cache[id] = JossFire.lit(id, b.build())
+		_cache[id] = Later.of("joss_fire").lit(id, b.build())
 	return _cache[id]
 
 ## Mesh of a decoration set for a footprint (cached).

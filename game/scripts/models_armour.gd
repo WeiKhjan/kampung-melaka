@@ -51,7 +51,7 @@ static func build(b: MB, id: String, lvl: int) -> void:
 	match id:
 		"zirah": _zirah(b, lvl)
 		"zirah_cuirass": cuirass(b, 1)
-		_: hide_frame(b, 0.42, 0.5, float(id.right(1)) / (ArmourScene.HIDES - 1))   # zirah_hide0 .. 4: raw to clean
+		_: hide_frame(b, 0.42, 0.5, float(id.right(1)) / (Later.of("armour_scene").HIDES - 1))   # zirah_hide0 .. 4: raw to clean
 
 # ---------- on the body ----------
 

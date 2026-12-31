@@ -118,7 +118,7 @@ static func chariot(b: MB) -> void:
 	b.sway = 0.0
 	# a brass oil lamp at the front of the deck
 	b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.026, 0.008), Vector2(0.008, 0.016), Vector2(0.008, 0.05), Vector2(0.032, 0.062), Vector2(0.03, 0.066), Vector2(0.001, 0.06)]), 0, DECK, 0.31, GOLD, MB.GOLD, 10)
-	b.cyl(0.0, 0.011, 0.05, 0, DECK + 0.064, 0.31, Staged.FLAME, MB.FIRE, 5)
+	b.cyl(0.0, 0.011, 0.05, 0, DECK + 0.064, 0.31, Later.of("staged").FLAME, MB.FIRE, 5)
 
 ## A wheel that turns about x: a wooden ring with eight spokes, one of them painted.
 static func wheel(b: MB) -> void:

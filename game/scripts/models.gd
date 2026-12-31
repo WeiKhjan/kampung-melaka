@@ -142,11 +142,11 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		_upgrade(b, id, lvl, rng)
 	if id in ["istana", "balai", "masjid", "tokong", "kuil"]:
 		Coat.polish(b)
-	if Fx.SMOKE.has(id) and not b._smokes.any(func(e: Array) -> bool: return e[1] >= Smoke.HEARTH and e[2] >= 0.5):
-		var k: Array = Fx.SMOKE[id]   # its kitchen: where it comes out of the roof
+	if Later.of("fx").SMOKE.has(id) and not b._smokes.any(func(e: Array) -> bool: return e[1] >= Smoke.HEARTH and e[2] >= 0.5):
+		var k: Array = Later.of("fx").SMOKE[id]   # its kitchen: where it comes out of the roof
 		var x := float(D.B[id]["w"]) * float(k[0])
 		var z := float(D.B[id]["d"]) * float(k[2])
-		b.smoke(x, Smoke.roof_at(b, x, z, 0.4) - 0.02, z, Smoke.HEARTH, k[3], 1.0, 1.0 if id in Fx.SEAWARD else 0.0)
+		b.smoke(x, Smoke.roof_at(b, x, z, 0.4) - 0.02, z, Smoke.HEARTH, k[3], 1.0, 1.0 if id in Later.of("fx").SEAWARD else 0.0)
 	LV = 1
 	var m := b.build()
 	_cache[key] = m
@@ -773,7 +773,7 @@ static func _sawah(b: MB) -> void:
 				rows[r].append(p)
 		_w_skin(b, rows, [earth.darkened(0.1), earth.lightened(0.14), earth.darkened(0.28)], MB.EARTH, under, under, false, false)
 	# still brown water over the mud (UV2.y = 1: drawn as field water, not as a pond)
-	b.quad(2.72, 2.72, 1.5, Paddy.WATER_Y, 1.5, Color(0.44, 0.36, 0.2), MB.PADDY)
+	b.quad(2.72, 2.72, 1.5, Later.of("paddy").WATER_Y, 1.5, Color(0.44, 0.36, 0.2), MB.PADDY)
 	for k in 4:
 		b.solid.uv2[b.solid.uv2.size() - 1 - k] = Vector2(MB.PADDY, 1.0)
 	_sawah_plots(b, earth)
@@ -877,16 +877,17 @@ static func _sawah(b: MB) -> void:
 ## The bunds between the four plots of a field, the grass path across it and the buffalo's wallow (see Paddy).
 static func _sawah_plots(b: MB, earth: Color) -> void:
 	var top := earth.lightened(0.2)   # trodden bare
-	var z0 := Paddy.LANE_Z - Paddy.LANE_W * 0.5
-	var z1 := Paddy.LANE_Z + Paddy.LANE_W * 0.5
+	var paddy = Later.of("paddy")   # the game's numbers for a plot
+	var z0: float = paddy.LANE_Z - paddy.LANE_W * 0.5
+	var z1: float = paddy.LANE_Z + paddy.LANE_W * 0.5
 	# the path, with a gap at its far end where the water runs from the back plots to the front
-	b.box(2.36, 0.06, Paddy.LANE_W, 1.38, 0.0, Paddy.LANE_Z, earth.darkened(0.12), MB.EARTH)
-	b.box(2.3, 0.014, Paddy.LANE_W - 0.07, 1.38, 0.06, Paddy.LANE_Z, top, MB.EARTH)
-	b.box(0.12, 0.06, Paddy.LANE_W, 2.73, 0.0, Paddy.LANE_Z, earth.darkened(0.12), MB.EARTH)
-	b.box(0.1, 0.014, Paddy.LANE_W - 0.07, 2.73, 0.06, Paddy.LANE_Z, top, MB.EARTH)
+	b.box(2.36, 0.06, paddy.LANE_W, 1.38, 0.0, paddy.LANE_Z, earth.darkened(0.12), MB.EARTH)
+	b.box(2.3, 0.014, paddy.LANE_W - 0.07, 1.38, 0.06, paddy.LANE_Z, top, MB.EARTH)
+	b.box(0.12, 0.06, paddy.LANE_W, 2.73, 0.0, paddy.LANE_Z, earth.darkened(0.12), MB.EARTH)
+	b.box(0.1, 0.014, paddy.LANE_W - 0.07, 2.73, 0.06, paddy.LANE_Z, top, MB.EARTH)
 	# the bunds between the plots, each with its own gap
-	var w := Paddy.BUND_W
-	for e: Array in [[Paddy.BACK_X, Paddy.IN - 0.02, 0.52], [Paddy.BACK_X, 0.64, z0], [Paddy.FRONT_X, z1, 2.42], [Paddy.FRONT_X, 2.54, 3.0 - Paddy.IN + 0.02]]:
+	var w: float = paddy.BUND_W
+	for e: Array in [[paddy.BACK_X, paddy.IN - 0.02, 0.52], [paddy.BACK_X, 0.64, z0], [paddy.FRONT_X, z1, 2.42], [paddy.FRONT_X, 2.54, 3.0 - paddy.IN + 0.02]]:
 		var len := float(e[2]) - float(e[1])
 		var mid := (float(e[1]) + float(e[2])) * 0.5
 		b.box(w, 0.055, len, e[0], 0.0, mid, earth.darkened(0.12), MB.EARTH)
@@ -894,10 +895,10 @@ static func _sawah_plots(b: MB, earth: Color) -> void:
 		for k in int(len / 0.2):
 			_w_blades(b, float(e[0]) + 0.05 * (_w_h(k, 73) - 0.5), 0.07, float(e[1]) + 0.1 + k * 0.2, 3, 0.07 + 0.04 * _w_h(k, 74), k + 300, W_GRASS if k % 2 else Color(0.62, 0.7, 0.3))
 	# the wallow: churned mud, darker and deeper than the plot
-	b.cyl(0.27, 0.3, 0.004, Paddy.WALLOW.x, Paddy.WATER_Y + 0.002, Paddy.WALLOW.y, Color(0.36, 0.27, 0.19), MB.PADDY, 11)
+	b.cyl(0.27, 0.3, 0.004, paddy.WALLOW.x, paddy.WATER_Y + 0.002, paddy.WALLOW.y, Color(0.36, 0.27, 0.19), MB.PADDY, 11)
 	for k in 5:
 		var a := TAU * k / 5.0 + 0.4
-		b.sph(0.05, Paddy.WALLOW.x + cos(a) * 0.27, Paddy.WATER_Y - 0.01, Paddy.WALLOW.y + sin(a) * 0.2, earth.darkened(0.2), MB.EARTH, Vector3(1.3, 0.5, 1.0), 5, 3)
+		b.sph(0.05, paddy.WALLOW.x + cos(a) * 0.27, paddy.WATER_Y - 0.01, paddy.WALLOW.y + sin(a) * 0.2, earth.darkened(0.2), MB.EARTH, Vector3(1.3, 0.5, 1.0), 5, 3)
 
 ## The wooden plough the field's buffalo draws (its own origin; see Kerbau).
 static func _plough(b: MB) -> void:
@@ -1888,7 +1889,7 @@ static func _h_rengkiang(b: MB, cx: float, cz: float, w: float, d: float, st: fl
 	# grain hatch with a sill board, high on the front
 	b.box(0.36, 0.05, 0.16, cx, y - 0.01, cz + d * 0.5 + 0.06, WL, MB.WOOD)
 	var oldd := _h_in(b, 0, 0, 0.055)
-	StoreDoor.frame(b, cx, y + 0.03, cz + d * 0.5 + 0.03, 0.26, 0.36, StoreDoor.paint("gudang", lvl))   # (the two leaves are hung separately and open for carriers)
+	Later.of("store_door").frame(b, cx, y + 0.03, cz + d * 0.5 + 0.03, 0.26, 0.36, Later.of("store_door").paint("gudang", lvl))   # (the two leaves are hung separately and open for carriers)
 	b.base = oldd
 	var ry := y + wh
 	b.box(w + fl + 0.05, 0.04, d + fl + 0.05, cx, ry, cz, post, MB.WOOD)

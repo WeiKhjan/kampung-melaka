@@ -417,7 +417,7 @@ static func _item(id: String) -> ArrayMesh:
 			for k in 6:
 				var a := TAU * k / 6.0
 				b.box(0.03, 0.02, 0.022, cos(a) * 0.036, 0.072, sin(a) * 0.036, Color(0.95, 0.3, 0.05) if k % 2 else Color(0.2, 0.16, 0.15), MB.FIRE if k % 2 else MB.COL, Vector3(0.2, a, 0.2))
-			return JossFire.alight(b.build(), [[Vector3(0, 0.07, 0), 0.075, 0.17]])
+			return Later.of("joss_fire").alight(b.build(), [[Vector3(0, 0.07, 0), 0.075, 0.17]])
 		"paper", "paper_stack":   # joss paper with a gilt square
 			for k in (1 if id == "paper" else 5):
 				var o := Vector3(0, 0, 0) if id == "paper" else Vector3(-0.02 + 0.002 * (k % 2), 0.004 + k * 0.004, 0.025)

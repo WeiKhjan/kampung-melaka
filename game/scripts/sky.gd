@@ -4,7 +4,7 @@ extends Node3D
 
 signal thunder(pan: float, gain: float)
 
-const DAY_LEN := 720.0   # seconds for a full day (12 minutes at normal speed)
+const DAY_LEN := D.DAY_LEN   # seconds for a full day (12 minutes at normal speed)
 const LAYER := 1 << 19   # the backdrop's own: it hangs on the player's camera, and another one must not see it (AlbumEye)
 const NIGHT_CALM := 0.5  # how fast a dry spell runs out after dark, against...
 const DAY_RAIN := 1.15   # ...by day
